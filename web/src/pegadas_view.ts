@@ -142,6 +142,11 @@ export interface PegadasView {
   readonly repinturas: number;
   /** O alvo pintado (depuração: `readRenderTargetPixels`). */
   readonly alvo: THREE.WebGLRenderTarget;
+  /**
+   * AC18: compila o programa da pintura (com o alvo dela) no aquecimento do
+   * boot; sem isto ele compilava na primeira pegada na lama.
+   */
+  aquecer(renderer: THREE.WebGLRenderer): void;
   dispose(): void;
 }
 
@@ -271,6 +276,12 @@ export function criarPegadasView(): PegadasView {
       return repinturas;
     },
     alvo,
+    aquecer(renderer) {
+      const antes = renderer.getRenderTarget();
+      renderer.setRenderTarget(alvo);
+      renderer.compile(cena, camera);
+      renderer.setRenderTarget(antes);
+    },
     dispose() {
       alvo.dispose();
       geo.dispose();

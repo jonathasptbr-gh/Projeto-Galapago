@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+
+// AC18 (registro de caminhada da 0.1.169): programas compilados no meio do
+// jogo (quadros de ~0,55 s) e uma troca de janela que não estava pronta
+// (`troca_cena` 1793 ms). Aqui, com o jogo de verdade: os programas que existem
+// no fim do desenho de aquecimento do boot são TODOS os que o jogo usa num
+// percurso que cruza a janela (com o esmaecer da sombra), na tempestade e à
+// noite (vagalumes); e a troca sai pela pré-carga, sem o caminho síncrono.
+test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono', async ({ page }) => {
+  const erros = [];
+  const janelas = [];
+  page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));
+  page.on('console', (m) => {
+    const t = m.text();
+    if (m.type() === 'error' || t.includes('GALAPAGO_PREFETCH_ERRO')) erros.push(`console.${m.type()}: ${t}`);
+    if (/^GALAPAGO_JANELA\b/.test(t)) {
+      Promise.all(m.args().map((a) => a.jsonValue())).then(([, d]) => janelas.push(d)).catch(() => {});
+    }
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('galapago-sobrevivencia', '0');
+    // As chaves de programa no instante em que o boot termina o desenho de
+    // aquecimento (o log `primeiroDesenhoMs` sai logo depois dele).
+    const log = console.log;
+    console.log = function (...a) {
+      if (a[0] === 'GALAPAGO_BOOT' && a[1] && 'primeiroDesenhoMs' in a[1]) {
+        const r = window.__GALAPAGO__.pipeline.renderer;
+        window.__ac18Boot = r.info.programs.map((p) => p.cacheKey);
+      }
+      return log.apply(this, a);
+    };
+  });
+  const novos = () => page.evaluate(() => {
+    const boot = new Set(window.__ac18Boot);
+    return window.__GALAPAGO__.pipeline.renderer.info.programs
+      .filter((p) => !boot.has(p.cacheKey))
+      .map((p) => `${p.name || '?'} [${p.cacheKey.slice(0, 60)}]`);
+  });
+
+  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__ac18Boot || document.querySelector('#loading.err'), null, { timeout: 180_000 });
+  await expect(page.locator('#loading')).not.toHaveClass(/err/);
+  const nBoot = await page.evaluate(() => window.__ac18Boot.length);
+  expect(nBoot).toBeGreaterThan(40);
+
+  await test.step('cruza a janela (sol baixo: a faixa nova esmaece a sombra)', async () => {
+    const origem = await page.evaluate(() => JSON.stringify(window.__GALAPAGO__.janela.origem));
+    await page.evaluate(() => document.getElementById('testeSolTroca').click());
+    await expect.poll(() => page.evaluate(() => JSON.stringify(window.__GALAPAGO__.janela.origem)), {
+      message: 'o animal anda até a janela trocar',
+      timeout: 600_000,
+    }).not.toBe(origem);
+    // O esmaecer (~1 s de jogo) e os chunks da faixa nova terminando.
+    await page.waitForTimeout(6000);
+    const trocas = janelas.filter((d) => d && typeof d.ms === 'number');
+    expect(trocas.length).toBeGreaterThan(0);
+    // A troca usou a janela preparada (nunca o caminho síncrono da janela inteira)
+    // e o trabalho dela no quadro é curto.
+    for (const d of trocas) {
+      expect(d.prefetch).toBe(true);
+      expect(d.ms).toBeLessThan(150);
+    }
+    expect(await novos()).toEqual([]);
+  });
+
+  await test.step('tempestade e noite (chuva, vagalumes)', async () => {
+    for (let i = 0; i < 12; i++) {
+      const rotulo = await page.evaluate(() => document.getElementById('climaForcado').textContent);
+      if (/TEMPESTADE/.test(rotulo)) break;
+      await page.evaluate(() => document.getElementById('climaForcado').click());
+    }
+    await expect(page.locator('#climaForcado')).toContainText('TEMPESTADE');
+    await page.waitForTimeout(4000);
+    await page.evaluate(() => {
+      const t = window.__GALAPAGO__.tempo;
+      const e = t.estado();
+      t.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: 22 });
+    });
+    await page.waitForTimeout(8000);
+    expect(await novos()).toEqual([]);
+  });
+
+  expect(erros).toEqual([]);
+});

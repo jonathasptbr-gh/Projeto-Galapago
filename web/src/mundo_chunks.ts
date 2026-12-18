@@ -140,6 +140,7 @@ import type { ChaoDaSombra } from './sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
 import { invalidarSombra } from './sombra_cache';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
+import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
 import { OTIM } from './otim';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
@@ -1909,6 +1910,9 @@ export async function construirCenaJanela(
 
   const aoTerminarChunk = (c: ChunkCena): void => {
     if (!c.pronto || c.grupo.parent === chunksGrupo) return;
+    // AC18: o chunk montado escondido (a janela seguinte) começa a compilar o
+    // material que ainda não tem programa agora, não no desenho da troca.
+    compilarFaltantes(c.grupo);
     if (!conteudoAtual?.chunks.includes(c)) return;
     chunksGrupo.add(c.grupo);
     // AC13: o chunk da faixa nova que terminou depois da troca também esmaece.
@@ -2399,6 +2403,52 @@ export async function construirCenaJanela(
     aplicar(prep);
     return dadosVegetacao;
   };
+
+  // AC18 (`aquecer_programas`): o desenho de aquecimento do boot desenha
+  // também a flora de todos os materiais (uma instância degenerada de cada,
+  // `montarAquecimento`) e a casca de sombra das moitas, com as variantes do
+  // esmaecer vestidas em todo lançador: os programas da primeira troca e da
+  // espécie que a janela do boot não tem compilam atrás da tela de carregamento.
+  registrarAquecimento('flora-e-esmaecer', () => {
+    // Duas cópias: uma com a sombra de sempre (os programas de profundidade de
+    // cada material) e outra vestida com o esmaecer (as variantes), como os
+    // chunks da janela (o mesmo caminho da troca).
+    const grupo = new THREE.Group();
+    grupo.name = 'aquecer-programas';
+    const vestido = new THREE.Group();
+    vestido.name = 'aquecer-programas-esmaecer';
+    grupo.add(vestido);
+    const soltar: Array<() => void> = [];
+    for (const alvo of [grupo, vestido]) {
+      const flora = sistemaFlora?.montarAquecimento() ?? null;
+      if (flora) {
+        if (alvo === vestido) marcarEsmaecivel(flora.grupo);
+        alvo.add(flora.grupo);
+        soltar.push(() => flora.descartar());
+      }
+      const casca = malhaSombraMoitas(new Float32Array(9));
+      if (casca) {
+        if (alvo === vestido) marcarEsmaecivel(casca);
+        alvo.add(casca);
+        soltar.push(() => casca.geometry.dispose());
+      }
+    }
+    conteudo.add(grupo);
+    esmaecer.entrar([vestido, chunksGrupo], performance.now());
+    return {
+      // Vestir de novo marca as variantes (`needsUpdate`), como na troca: o
+      // segundo desenho compila a delas com a gêmea indexada da sombra.
+      entre: () => {
+        esmaecer.concluir();
+        esmaecer.entrar([vestido, chunksGrupo], performance.now());
+      },
+      desfazer: () => {
+        esmaecer.concluir();
+        grupo.removeFromParent();
+        for (const f of soltar) f();
+      },
+    };
+  });
 
   // Janela inicial: a tela de carregamento paga o custo uma vez.
   // M-L3 (2026-12-14): com os dados do Worker (grama, relevo, margem, lâmina

@@ -135,6 +135,7 @@ import {
 import { novoCoordenador, type Caixa } from './coordenador_fila';
 import { aquecerJanelaInteira } from './aquecer_boot';
 import { aquecerTroca } from './aquecer_troca';
+import { ESTADO_AQUECER, definirCompiladorFaltantes, prepararAquecimentos } from './aquecer_programas';
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { TesteGpuJogo } from './teste_gpu_jogo';
@@ -1752,13 +1753,19 @@ function definirCopasJunto(lista: readonly { x: number; z: number; raio: number;
   copasCenario = lista;
   particulas?.definirCopas(lista);
 }
-/** E3e: um quadro do cenário vivo, depois da microfauna (o esquilo foge junto com o bicho que foge). */
-function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
-  if (!corpo || !mapaJanela || !microCtx || !microJogador) return;
+/** O desenho do cenário vivo (nasce no primeiro quadro, ou no aquecimento do boot: AC18). */
+function garantirCenarioVivo(): void {
+  if (!mapaJanela) return;
   // R11: a rasteira lê o vento da grama (os mesmos uniforms; sem grama, parado).
   cenarioVivo ??= criarCenarioVivoView(scene, mapaJanela.semente, world?.grama
     ? { wind: world.wind, porte: world.grama.uniforms as unknown as UniformesVentoPorte }
     : undefined);
+}
+/** E3e: um quadro do cenário vivo, depois da microfauna (o esquilo foge junto com o bicho que foge). */
+function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
+  if (!corpo || !mapaJanela || !microCtx || !microJogador) return;
+  garantirCenarioVivo();
+  if (!cenarioVivo) return;
   fugindoMicro.length = 0;
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo') fugindoMicro.push(b);
   const e = tempo?.estado();
@@ -4326,6 +4333,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
+    // AC18: chunks que compilaram material novo antes da troca (e quantos objetos).
+    aquecerProgramas: ESTADO_AQUECER,
     // AC5: a emulação do mediump (bits da mantissa, só captura) e o que cada material pôs em mediump.
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
     // E1–E3: vida, necessidades, sono, frio e molhado (o mesmo do registro).
@@ -4580,11 +4589,33 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   const tAquecer = performance.now();
   // Malhas vazias (fogo, rota, poças) ficam invisíveis no jogo; aqui aparecem
   // para o programa delas compilar junto (`malhas_vazias.ts`).
+  // AC18 (`aquecer_programas`): o que só nasce no jogo nasce já (a microfauna,
+  // a pintura das pegadas) e o que os módulos registraram (a flora de todos os
+  // materiais, as variantes do esmaecer) entra neste desenho.
+  if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
+  garantirCenarioVivo();
+  pegadasView ??= criarPegadasView();
+  pegadasView.aquecer(pipeline.renderer);
+  const registrados = prepararAquecimentos(pipeline.renderer);
   const aquecidas = [...mostrarParaAquecer(scene), ...mostrarParaAquecer(pipeline.cenaPorCima)];
   // L7: a janela inteira, sem os recortes pela vista (`aquecer_boot`).
-  const desfazerAquecer = OTIM.aquecerJanelaInteira ? aquecerJanelaInteira(scene) : null;
+  const desfazerAquecer = OTIM.aquecerJanelaInteira ? aquecerJanelaInteira(scene, pipeline.cenaPorCima) : null;
+  // AC18: as luzes montadas antes do passe de sombra (`prepararLuzes`).
+  pipeline.prepararLuzes(scene, rig.camera);
+  pipeline.render(scene, rig.camera);
+  // AC18: um segundo desenho, com o mapa de sombra refeito. No primeiro, cada
+  // malha vai ao passe de sombra com a geometria original (o programa ainda
+  // não existe); a partir do segundo, com a gêmea indexada (`sombra_indexada`,
+  // só os atributos que o programa lê) — outra chave, outro programa. Sem
+  // isto, esse programa compilava no jogo (a variante do esmaecer, na troca).
+  invalidarSombra('aquecer');
+  registrados.entre();
   pipeline.render(scene, rig.camera);
   desfazerAquecer?.();
+  registrados.desfazer();
+  // AC18: daqui em diante, o chunk montado escondido compila o material novo
+  // na hora (`mundo_chunks.aoTerminarChunk`), não no desenho da troca.
+  definirCompiladorFaltantes((raiz) => pipeline.compilarFaltantes(raiz, scene, rig.camera));
   alocarOutraFaixa();
   esconderAposAquecer(aquecidas);
   // Ler 1 pixel espera a GPU acabar esse desenho (o envio é assíncrono).

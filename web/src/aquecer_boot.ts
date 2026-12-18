@@ -15,22 +15,35 @@ import { OTIM } from './otim';
 import { definirSombraSoDaTela } from './sombra_tela';
 import { invalidarSombra } from './sombra_cache';
 
-/** Liga o aquecimento da janela inteira; devolve o desfazer (chamar logo depois do desenho). */
-export function aquecerJanelaInteira(cena: THREE.Object3D): () => void {
+/**
+ * Liga o aquecimento da janela inteira; devolve o desfazer (chamar logo depois
+ * do desenho). `outras`: as cenas desenhadas à parte no mesmo quadro (a de
+ * cima, B33), com o mesmo tratamento.
+ */
+export function aquecerJanelaInteira(cena: THREE.Object3D, ...outras: THREE.Object3D[]): () => void {
   const recortadas: THREE.Object3D[] = [];
   const escondidas: THREE.Object3D[] = [];
-  cena.traverse((o) => {
-    if (o.frustumCulled) {
-      o.frustumCulled = false;
-      recortadas.push(o);
-    }
-    // Malha escondida porque ainda está vazia (os frutos antes do primeiro
-    // quadro): aparece para o programa dela compilar aqui, não no jogo.
-    if (!o.visible && (o as THREE.Mesh).isMesh) {
-      o.visible = true;
-      escondidas.push(o);
-    }
-  });
+  const mostrar = (o: THREE.Object3D): void => {
+    o.visible = true;
+    escondidas.push(o);
+  };
+  for (const raiz of [cena, ...outras]) {
+    raiz.traverse((o) => {
+      if (o.frustumCulled) {
+        o.frustumCulled = false;
+        recortadas.push(o);
+      }
+      // Malha escondida porque ainda está vazia (os frutos antes do primeiro
+      // quadro): aparece para o programa dela compilar aqui, não no jogo.
+      // AC18: também pontos, linhas e sprites (os vagalumes de dia: o programa
+      // deles compilava no primeiro anoitecer) e o que está debaixo de um grupo
+      // escondido (o marcador do destino da rota, na cena de cima).
+      const r = o as THREE.Mesh & { isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
+      if (!(r.isMesh || r.isPoints || r.isLine || r.isSprite)) return;
+      if (!o.visible) mostrar(o);
+      for (let p = o.parent; p !== null && p !== raiz.parent; p = p.parent) if (!p.visible) mostrar(p);
+    });
+  }
   const recorte = OTIM.recorteHierarquico;
   OTIM.recorteHierarquico = false;
   definirSombraSoDaTela(false);

@@ -64,8 +64,19 @@ thread principal gera o mapa, a `Mundo`, a superfície, a água e o fogo; a cena
 só monta as malhas, em fatias de ~24 ms. O Worker segue vivo como o do
 streaming. Sem Worker, com erro ou sem resposta em 120 s, o boot monta tudo
 na thread principal, como antes.
-Sem janela pronta, espera; perto da borda extrema recorre ao preparo
-síncrono, que pode travar o quadro. A cena reaproveita chunks montados e
+Sem janela pronta, espera. **AC18** (`OTIM.trocaSemParar`; registro da
+0.1.169: 2,1 s parado numa troca com a pré-carga ainda em "pedido"): com a
+troca pendente e os dados da janela sem resposta, um **Worker de socorro**
+(nasce ocioso junto com o da fila) prepara só os dados dela (mapa, vegetação,
+estático), em paralelo com o da fila, que é serial e estava ocupado com
+chunks; dados que chegam com a janela fora dos alvos ficam guardados (até 3)
+e voltam sem pedido novo. Na borda da `Mundo` (2 células) sem a janela
+pronta, o corpo **espera ali** até `ESPERA_BORDA_MS` (4 s) enquanto os dados
+chegam e a fase `dados` e os trabalhos da janela andam no orçamento do
+quadro; então troca forçada (os chunks que faltam pelo último recurso). Só
+depois disso, ou sem Worker nenhum, o preparo síncrono de antes, que trava o
+quadro. O log diz `GALAPAGO_SOCORRO`, `GALAPAGO_ESPERA_BORDA` e `espera` (ms)
+na troca. A cena reaproveita chunks montados e
 prepara só os novos. Estado de superfície, água e escavação da área comum é
 herdado em [`continuidade.ts`](../../web/src/sim/continuidade.ts); fora dela
 pode se perder. Não mover a origem gráfica sem rebase da simulação, da rota,

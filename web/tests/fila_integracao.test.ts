@@ -52,6 +52,7 @@ async function caminhar(vel: { x: number; z: number }, quadros: number, resposta
   const pos = { x: 40 * PX_CELULA, y: 40 * PX_CELULA };
   const ant = { ...pos };
   const fila: PedidoPreparo[] = [];
+  const socorro: Array<{ p: PedidoPreparo; o: OuvintePreparo }> = [];
   const logs: Array<[string, unknown]> = [];
   let ouvinte: OuvintePreparo | null = null;
   const coord = new CoordenadorFila<ConteudoJanela>({
@@ -59,6 +60,8 @@ async function caminhar(vel: { x: number; z: number }, quadros: number, resposta
     gerente,
     cena,
     criarPorta: (o) => {
+      // A primeira porta é a da fila; a segunda, a do socorro (AC18), fica com a sua fila.
+      if (ouvinte) return { enviar: (p) => socorro.push({ p, o }), encerrar: () => {} };
       ouvinte = o;
       return { enviar: (p) => fila.push(p), encerrar: () => {} };
     },
@@ -101,6 +104,9 @@ async function caminhar(vel: { x: number; z: number }, quadros: number, resposta
     ant.y = pos.y;
     // O "Worker": responde um pedido a cada `respostaACada` quadros.
     if (q % respostaACada !== 0) continue;
+    // O de socorro (AC18), em paralelo, no mesmo ritmo.
+    const ps = socorro.shift();
+    if (ps) ps.o.resposta({ id: ps.p.id, dados: prepararJanela(ps.p.origemX, ps.p.origemZ, SEMENTE, [], ps.p.edicoes ?? [], undefined, undefined, { estatico: true }), ms: 1 });
     const p = fila.shift();
     if (!p) continue;
     const d = prepararJanela(p.origemX, p.origemZ, SEMENTE, p.chunks, p.edicoes ?? [], undefined, undefined, { estatico: !!p.estatico });

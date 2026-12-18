@@ -49,7 +49,8 @@ import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos } from './sim/caidos_malha';
-import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida } from './sim/copa_deitada';
+import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
+import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
 import { aplicarCopaDeitada } from './copa_caida_view';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
@@ -82,6 +83,7 @@ import {
   type OpcoesPlanoFlora,
   type PlanoFlora,
   type TipoFlora,
+  TIPOS_FLORA,
 } from './sim/flora_plano';
 import superficieJson from './data/superficie.json';
 import { urlDoArquivo } from './arquivos';
@@ -606,6 +608,14 @@ export interface SistemaFlora {
    * `InstancedMesh` a partir dos buffers. O `plano.itens` da cena fica vazio.
    */
   montarPreparada(dados: FloraTipada): CenaFlora;
+  /**
+   * AC18: uma cena com UMA instância degenerada (matriz nula: não rasteriza)
+   * de cada combinação de material e sombra que um chunk pode pedir, de todos
+   * os tipos (`TIPOS_FLORA`) e malhas do asset. O desenho de aquecimento do
+   * boot a desenha: o programa de cor, o de sombra e as variantes do esmaecer
+   * de toda a flora compilam ali, mesmo a espécie que a janela do boot não tem.
+   */
+  montarAquecimento(): CenaFlora;
   /** Remove a cena e solta os buffers de instância; geometria/material ficam. */
   descartarCena(cena: CenaFlora): void;
   /** Descarta também as geometrias e os materiais compartilhados. */
@@ -1350,6 +1360,45 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     return montarTipada(dados, plano, performance.now());
   };
 
+  const montarAquecimento = (): CenaFlora => {
+    const nomes = Object.keys(asset.meshes).sort();
+    const folhas = nomes.filter((n) => n.startsWith('Folhas_'));
+    // A copa deitada (B49b) só existe com o nome composto (forma@copa da espécie).
+    const deitadas = folhas.map((f) => nomeDaCopaCaida(FORMAS_COPA_CAIDA[0], f));
+    const sombraDe = (tipo: TipoFlora): string =>
+      tipo === 'tronco' || tipo === 'copa' ? 'arvore' : tipo === 'arbusto' || tipo === 'sub_bosque' || tipo === 'samambaia' ? 'arbusto' : 'padrao';
+    const vistos = new Set<string>();
+    const grupos: FloraTipada['grupos'] = [];
+    for (const tipo of TIPOS_FLORA) {
+      for (const malha of tipo === 'copa_caida' ? [...deitadas, ...nomes] : nomes) {
+        // A copa (em pé) veste a geometria pelo nome: só as `Folhas_*`.
+        if ((tipo === 'copa') !== malha.startsWith('Folhas_')) continue;
+        const deitada = tipo === 'copa_caida' ? lerNomeDaCopaCaida(malha).copa : null;
+        const chave = deitada
+          ? `deitada|${deitada.startsWith('Folhas_Conifera_')}`
+          : tipo === 'copa'
+            ? `copa|${materialDoTipo(tipo, materiais, malha).uuid}|${materialDoTipo(tipo, materiais, malha, true).uuid}`
+            : `${materialDoTipo(tipo, materiais, malha).uuid}|${sombraDe(tipo)}`;
+        if (vistos.has(chave) || !geometria(malha)) continue;
+        vistos.add(chave);
+        grupos.push({ malha, tipo, sombra: true, inicio: grupos.length, quantidade: 1 });
+      }
+    }
+    const n = grupos.length;
+    return montarPreparada({
+      grupos,
+      matrizes: new Float32Array(n * 16),
+      cores: new Float32Array(n * 3),
+      curvas: new Float32Array(n * 4),
+      frutos: new Float32Array(0),
+      arvores: 0,
+      subBosque: 0,
+      contagens: {} as FloraTipada['contagens'],
+      malhas: grupos.map((g) => g.malha),
+      triangulos: 0,
+    });
+  };
+
   const descartarCena = (cena: CenaFlora): void => cena.descartar();
 
   const descartar = (): void => {
@@ -1363,5 +1412,5 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materiais.sombraCopa, materiais.sombraArbusto, materialFruto, materialCogumelo]) mat?.dispose();
   };
 
-  return { materiais, montar, montarPreparada, descartarCena, descartar };
+  return { materiais, montar, montarPreparada, montarAquecimento, descartarCena, descartar };
 }

@@ -936,6 +936,28 @@ caminho antigo no mesmo build.
   ([`aquecer_troca`](../../web/src/aquecer_troca.ts), `aquecerTroca`; a
   primeira troca não paga o código frio; teste `aquecer_troca`: o estado só é
   lido).
+  **Programas antes do jogo (AC18;** registro de caminhada da 0.1.169:
+  quadros de ~0,55 s e 0,17 s com programa novo, 68 → 71 e 74 → 75**):** o
+  desenho de aquecimento compila tudo o que o jogo vai usar, medido no
+  Chromium (e2e [`carregamento_sem_engasgo`](../../web/e2e/carregamento_sem_engasgo.spec.mjs):
+  nenhuma chave de programa nova depois dele numa troca com esmaecer, na
+  tempestade e à noite). (1) O three desenha a sombra antes de montar as
+  luzes do quadro: no 1º desenho de uma cena os programas de profundidade
+  compilavam com 0 luzes e todos de novo no quadro seguinte — agora
+  `Pipeline.prepararLuzes` monta as luzes antes. (2) Dois desenhos: no
+  segundo, a sombra vai com as gêmeas indexadas (`sombra_indexada`), outra
+  chave. (3) [`aquecer_programas`](../../web/src/aquecer_programas.ts): os
+  módulos registram o que nasce depois — a flora monta uma instância
+  degenerada de cada combinação de material e sombra de todos os tipos
+  (`SistemaFlora.montarAquecimento`, `TIPOS_FLORA`; material novo da flora
+  entra sozinho) e a casca das moitas, numa cópia normal e noutra vestida
+  com o esmaecer da sombra (AC13; antes compilava na 1ª troca); objeto fora
+  disso usa `registrarAquecimento`. (4) A microfauna, o cenário vivo e a
+  pintura das pegadas nascem no boot; o aquecimento mostra também pontos,
+  linhas e o que está sob um grupo escondido (vagalumes, marcador do
+  destino) e cobre a cena de cima. (5) O chunk montado escondido compila o
+  material que ainda não tem programa ao terminar (`Pipeline.compilarFaltantes`,
+  `__GALAPAGO__.aquecerProgramas`), não no desenho da troca.
   **Simulação de corrida sem desenho**
   ([`bench/corrida_cpu`](../../web/bench/corrida_cpu.test.ts), fora do CI:
   `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts`): cena e fila

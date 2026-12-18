@@ -721,6 +721,45 @@ ${GLSL_NITIDEZ}
   }
 
   /**
+   * AC18: o three desenha o passe de sombra ANTES de montar as luzes do
+   * quadro (usa as do quadro anterior): no primeiro desenho de uma cena os
+   * programas de profundidade compilam com zero luzes (a contagem entra na
+   * chave) e, no quadro seguinte, todos compilam de novo. Aqui as luzes da
+   * cena são montadas antes (um `compile` de um objeto vazio: nenhum material),
+   * e o desenho de aquecimento já compila os de sombra que o jogo usa.
+   */
+  prepararLuzes(scene: THREE.Scene, camera: THREE.Camera): void {
+    this.renderer.compile(new THREE.Object3D(), camera, scene);
+  }
+
+  /**
+   * AC18: compila, para a cena `scene` (as luzes e a névoa dela) e o alvo em
+   * que a cena é desenhada, os materiais de `raiz` que ainda não têm programa
+   * (`raiz` pode estar fora da cena: um chunk montado escondido). Devolve
+   * quantos objetos tinham material sem programa; nenhum, nada é feito (sem
+   * percorrer a cena). O programa compila agora — em paralelo no driver, com
+   * `KHR_parallel_shader_compile` — e não no primeiro desenho.
+   */
+  compilarFaltantes(raiz: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera): number {
+    const props = this.renderer.properties;
+    let faltam = 0;
+    raiz.traverse((o) => {
+      const r = o as THREE.Mesh;
+      if (!(r.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite)) return;
+      // Só na camada da sombra (a casca das moitas): nunca desenhado na cor.
+      if (!o.layers.test(camera.layers)) return;
+      const ms = Array.isArray(r.material) ? r.material : [r.material];
+      if (ms.some((m) => m && (props.get(m) as { programs?: unknown }).programs === undefined)) faltam++;
+    });
+    if (!faltam) return 0;
+    const antes = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.compile(raiz, camera, scene);
+    this.renderer.setRenderTarget(antes);
+    return faltam;
+  }
+
+  /**
    * Perfil de qualidade: feixes (ar e superfície), tilt-shift e FXAA. Só
    * uniforms; a resolução vai por `setDpr` e o mapa de sombra fica com o sol.
    */

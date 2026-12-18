@@ -145,6 +145,17 @@ export type EspecieFlora = 'mata' | 'tilia' | 'betula' | 'arvoreta' | 'salgueiro
 /** `arbusto`: as moitas e plantas de chão da F2 (item 3, `sim/flora_f2`). */
 export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto' | 'copa_caida';
 
+/**
+ * AC18: todos os tipos, em tempo de execução. O aquecimento dos programas da
+ * flora (`SistemaFlora.montarAquecimento`) monta um de cada material que eles
+ * pedem. Tipo novo no `TipoFlora` sem entrar aqui não compila (abaixo).
+ */
+export const TIPOS_FLORA = [
+  'tronco', 'copa', 'samambaia', 'sub_bosque', 'rocha', 'tronco_caido', 'galho', 'raiz', 'beira', 'arbusto', 'copa_caida',
+] as const satisfies readonly TipoFlora[];
+const TIPOS_FLORA_COMPLETO: [Exclude<TipoFlora, (typeof TIPOS_FLORA)[number]>] extends [never] ? true : never = true;
+void TIPOS_FLORA_COMPLETO;
+
 export interface ItemFlora {
   tipo: TipoFlora;
   /** Nome da malha no asset (`Troncos_Mata_0`, `Folhas_Mata_0`, ...). */

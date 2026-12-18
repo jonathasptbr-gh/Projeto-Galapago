@@ -91,6 +91,15 @@ export const MAX_JANELAS = 3;
  * de W2 está a 2 chunks da janela atual.
  */
 export const ANEL_GUARDA = 2;
+/**
+ * AC18: quanto o corpo espera na borda da `Mundo` pela janela pendente (dados
+ * do Worker, a fase `dados` e os trabalhos da janela no orçamento do quadro)
+ * antes do último recurso de antes (completar a janela, ou montá-la inteira,
+ * num quadro só).
+ */
+export const ESPERA_BORDA_MS = 4000;
+/** AC18: dados de janela guardados sem a janela (o alvo mudou com o pedido em voo). */
+export const MAX_ORFAS = 3;
 
 /** Retângulo no chão em células de MUNDO (`x1`, `z1` exclusivos). */
 export interface Caixa {
@@ -346,6 +355,19 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private readonly pedidosChunks = new Map<number, (dados: DadosChunks | null) => void>();
   private pedidosChunksId = 0;
   private _janelaPendente: { origemX: number; origemZ: number } | null = null;
+  /**
+   * AC18 (`OTIM.trocaSemParar`): o Worker de socorro. Só recebe o pedido dos
+   * DADOS da janela pendente (sem chunks) quando a fila ainda não os tem: o
+   * Worker da fila é serial e, ocupado com chunks, deixava a troca chegar à
+   * borda sem a janela (registro da 0.1.169: 2,1 s parado).
+   */
+  private socorro: PortaPreparo | null = null;
+  private socorroFalhou = false;
+  private emVooSocorro: PedidoJanela | null = null;
+  /** AC18: os dados de janela que chegaram sem a janela (ela pode voltar a ser alvo). */
+  private readonly orfas = new Map<string, { dados: NonNullable<JanelaFila<C>['dados']>; workerMs: number; cloneMs: number | null; selos: number }>();
+  /** AC18: desde quando o corpo espera na borda da `Mundo` pela janela (null: não espera). */
+  private bordaDesde: number | null = null;
   private _adiamentos = 0;
   private _deslocamentos = 0;
   private _ultimoShiftMs = 0;
@@ -474,7 +496,106 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     } catch (err) {
       this._workerFalhou = true;
       this.deps.log.aviso('GALAPAGO_PREFETCH_ERRO', err instanceof Error ? err.message : String(err));
+      return;
     }
+    if (!OTIM.trocaSemParar || this.socorro || this.socorroFalhou) return;
+    // AC18: o de socorro nasce junto (ocioso), para não pagar a partida a frio
+    // justamente quando a troca está pendente.
+    try {
+      this.socorro = this.deps.criarPorta({
+        resposta: (r) => this.receberSocorro(r),
+        erro: (mensagem) => this.falhaDoSocorro(mensagem),
+      });
+    } catch (err) {
+      this.socorroFalhou = true;
+      this.deps.log.aviso('GALAPAGO_SOCORRO', { erro: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  /** AC18: o Worker de socorro falhou: some (a fila segue com o dela). */
+  private falhaDoSocorro(mensagem: string): void {
+    this.socorroFalhou = true;
+    this.socorro?.encerrar();
+    this.socorro = null;
+    this.soltarSocorro();
+    this.deps.log.aviso('GALAPAGO_SOCORRO', { erro: mensagem });
+  }
+
+  /** O pedido do socorro em voo não volta: a janela pode ser pedida de novo (pela fila). */
+  private soltarSocorro(): void {
+    const voo = this.emVooSocorro;
+    this.emVooSocorro = null;
+    if (!voo) return;
+    const j = this.janelas.get(chaveOrigem(voo.origem));
+    if (j && !j.dados) j.pedida = false;
+  }
+
+  /** AC18: a resposta do socorro (só os dados de uma janela). */
+  private receberSocorro(r: RespostaPreparo): void {
+    const meta = this.emVooSocorro;
+    if (meta && meta.id === r.id) this.emVooSocorro = null;
+    const d = r.dados;
+    if (d?.mapa) this.adotarDados(d, r, meta?.selos ?? d.mapa.edicoesGrama ?? 0);
+    this.escalonar();
+  }
+
+  /**
+   * Os dados de uma janela chegaram: vão para ela (se ainda não tem) ou, sem
+   * ela (o alvo mudou com o pedido em voo), ficam guardados (AC18) — antes
+   * eram jogados fora e a janela, de volta como alvo, era pedida de novo.
+   */
+  private adotarDados(d: DadosJanelaPreparados, r: RespostaPreparo, selos: number): void {
+    const chave = chaveOrigem(d.mapa.origem);
+    const dados = { mapa: d.mapa, vegetacao: d.vegetacao, ...(d.estatico ? { estatico: d.estatico } : {}) };
+    // Os dados da janela servem a quem tem a MESMA origem, qualquer que seja
+    // o id (B21: a resposta atrasada de um vigia estourado ainda vale).
+    const j = this.janelas.get(chave);
+    if (j) {
+      if (!j.dados) {
+        j.dados = dados;
+        j.pedida = true;
+        j.workerMs = r.ms;
+        j.cloneMs = r.clone ?? null;
+      }
+      return;
+    }
+    if (!OTIM.trocaSemParar) return;
+    this.orfas.delete(chave);
+    this.orfas.set(chave, { dados, workerMs: r.ms, cloneMs: r.clone ?? null, selos });
+    while (this.orfas.size > MAX_ORFAS) this.orfas.delete(this.orfas.keys().next().value as string);
+  }
+
+  /**
+   * AC18: com a troca pendente e os dados da janela dela sem resposta (e sem
+   * o pedido deles em voo na fila), o socorro prepara só os dados.
+   */
+  private escalonarSocorro(): void {
+    const pendente = this._janelaPendente;
+    if (!this.socorro || this.emVooSocorro || !pendente) return;
+    const j = this.janelas.get(chaveOrigem([pendente.origemX, pendente.origemZ]));
+    if (!j || j.dados) return;
+    const voo = this.emVooJanela;
+    if (voo && voo.janela && voo.origem[0] === j.origem[0] && voo.origem[1] === j.origem[1]) return;
+    const edicoes = this.deps.edicoes?.() ?? [];
+    const perfilFlora = this.deps.perfilFlora?.();
+    const id = ++this.prefetchId;
+    this.emVooSocorro = { id, origem: [j.origem[0], j.origem[1]], chaves: new Set(), janela: true, selos: edicoes.length, enviadoEm: this.agora() };
+    j.pedida = true;
+    this.deps.log.info('GALAPAGO_SOCORRO', {
+      origem: j.origem,
+      fila: voo ? { origem: voo.origem, janela: voo.janela, chunks: voo.chaves.size, ms: Number((this.agora() - voo.enviadoEm).toFixed(1)) } : null,
+    });
+    this.socorro.enviar({
+      ...(perfilFlora ? { perfilFlora } : {}),
+      estatico: true,
+      id,
+      origemX: j.origem[0],
+      origemZ: j.origem[1],
+      semente: this.deps.gerente.semente,
+      chunks: [],
+      ...(edicoes.length ? { edicoes: edicoes.map((e) => ({ ...e })) } : {}),
+      janela: true,
+    });
   }
 
   pedirChunks(
@@ -532,17 +653,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       this.protecaoSuja = true;
     }
     const d: DadosJanelaPreparados | undefined = r.dados ?? undefined;
-    if (d?.mapa) {
-      // Os dados da janela servem a quem tem a MESMA origem, qualquer que seja
-      // o id (B21: a resposta atrasada de um vigia estourado ainda vale).
-      const j = this.janelas.get(chaveOrigem(d.mapa.origem));
-      if (j && !j.dados) {
-        j.dados = { mapa: d.mapa, vegetacao: d.vegetacao, ...(d.estatico ? { estatico: d.estatico } : {}) };
-        j.pedida = true;
-        j.workerMs = r.ms;
-        j.cloneMs = r.clone ?? null;
-      }
-    }
+    if (d?.mapa) this.adotarDados(d, r, meta?.selos ?? d.mapa.edicoesGrama ?? 0);
     const parte: DadosChunks | undefined = d ?? r.chunks;
     if (parte) this.guardarChunks(parte, meta?.selos ?? d?.mapa.edicoesGrama ?? 0);
     // O pedido seguinte sai agora, sem esperar a troca.
@@ -879,6 +990,17 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       prontaLogada: false,
       foraDosAlvos: 0,
     };
+    // AC18: os dados que chegaram quando ela não era alvo (sem selo novo desde o pedido).
+    const orfa = this.orfas.get(chave);
+    if (orfa) {
+      this.orfas.delete(chave);
+      if (orfa.selos === (this.deps.edicoes?.().length ?? 0)) {
+        j.dados = orfa.dados;
+        j.pedida = true;
+        j.workerMs = orfa.workerMs;
+        j.cloneMs = orfa.cloneMs;
+      }
+    }
     this.janelas.set(chave, j);
     this.protecaoSuja = true;
     return j;
@@ -1269,10 +1391,20 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       this.emVooJanela = null;
       this.protecaoSuja = true;
     }
+    const vooS = this.emVooSocorro;
+    if (vooS && this.agora() - vooS.enviadoEm > PREFETCH_VIGIA_MS) {
+      // AC18: o socorro travou: sai de vez (a fila continua com o dela).
+      this.socorroFalhou = true;
+      this.socorro?.encerrar();
+      this.socorro = null;
+      this.soltarSocorro();
+      log.aviso('GALAPAGO_SOCORRO', { erro: 'pedido sem resposta em 15 s' });
+    }
     this.manterJanelas();
     this.proteger();
     this.entregarDados();
     this.escalonar();
+    this.escalonarSocorro();
     this.montar();
     const ms = this.agora() - t0;
     if (ms > LIMIAR_TAREFA_MS) log.info('GALAPAGO_TAREFA', { onde: 'prefetch_frame', ms: Number(ms.toFixed(1)) });
@@ -1292,6 +1424,9 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const vegetacao = dados.vegetacao;
     const conteudo = j.conteudo!;
     const [dx, dz] = gerente.deslocamento;
+    // AC18: quanto o corpo esperou na borda da `Mundo` por esta janela.
+    const espera = this.bordaDesde !== null ? Math.round(inicioTroca - this.bordaDesde) : 0;
+    this.bordaDesde = null;
     this.executarFatias();
 
     const tRebase = this.agora();
@@ -1347,6 +1482,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         ...(j.cloneMs !== null ? { clone: Number(j.cloneMs.toFixed(1)) } : {}),
         faltando,
         ...(forcada ? { forcada: true } : {}),
+        ...(espera > 0 ? { espera } : {}),
       });
     };
     const logJanela = (msTotal: number): void => {
@@ -1360,6 +1496,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         fila: true,
         fatiada,
         ...(forcada ? { forcada: true } : {}),
+        ...(espera > 0 ? { espera } : {}),
         faltando,
         prefetchMs: {
           worker: Number(j.workerMs.toFixed(1)),
@@ -1389,6 +1526,33 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this._ultimoShiftMs = msTotal;
     registro(msTotal);
     logJanela(msTotal);
+  }
+
+  /**
+   * AC18: espera mais um quadro na borda da `Mundo`? Sim enquanto a janela
+   * pendente não tem a fase `dados` e os trabalhos dela feitos e ainda há o
+   * que esperar (dados em voo, ou já aqui e andando), até `ESPERA_BORDA_MS`.
+   * Não: troca forçada (os chunks que faltam pelo último recurso) ou, sem
+   * dados nem pedido, o síncrono de antes.
+   */
+  private esperarNaBorda(j: JanelaFila<C> | undefined): boolean {
+    const agora = this.agora();
+    if (this.bordaDesde === null) {
+      this.bordaDesde = agora;
+      this.deps.log.info('GALAPAGO_ESPERA_BORDA', {
+        origem: j?.origem ?? null,
+        fase: j ? this.fase(j) : null,
+        socorro: this.emVooSocorro !== null,
+      });
+    }
+    if (agora - this.bordaDesde > ESPERA_BORDA_MS) return false;
+    if (!j) return this.porta !== null && !this._workerFalhou;
+    if (j.dados) return !(j.conteudo && j.conteudo.janelaPronta);
+    const mesma = (v: PedidoJanela | null): boolean =>
+      v !== null && v.janela && v.origem[0] === j.origem[0] && v.origem[1] === j.origem[1];
+    if (mesma(this.emVooSocorro) || mesma(this.emVooJanela)) return true;
+    // Pedida e sem resposta ainda (o pedido da fila pode estar atrás de outro): espera.
+    return j.pedida ? this.porta !== null && !this._workerFalhou : this.socorro !== null || this.porta !== null;
   }
 
   /** Termina AGORA a fase `dados` e os trabalhos da janela (troca na borda da `Mundo`). */
@@ -1436,7 +1600,14 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         pref: j ? this.fase(j) : null,
       });
     }
-    if (!naBordaDaMundo(localX, localZ)) return;
+    if (!naBordaDaMundo(localX, localZ)) {
+      this.bordaDesde = null;
+      return;
+    }
+    // AC18: na borda da `Mundo` sem a janela pronta, o corpo espera ali (a
+    // `Mundo` atual acaba) enquanto os dados chegam (a fila ou o socorro) e a
+    // fase `dados` e os trabalhos da janela andam no orçamento do quadro.
+    if (OTIM.trocaSemParar && this.esperarNaBorda(j)) return;
 
     // Na borda da `Mundo` com os dados da janela pendente: termina a janela no
     // quadro e TROCA; os chunks necessários que faltam vêm pelo último recurso.
@@ -1449,6 +1620,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
 
     // --- fallback síncrono: nem os dados da janela pendente existem ----------
+    this.bordaDesde = null;
     this.executarFatias();
     if (!gerente.atualizar(localX, localZ, this.margem)) return;
     const msGerente = this.agora() - inicioTroca;

@@ -443,6 +443,17 @@ export const OTIM = {
    * adiada. Desligada: W1 inteira (dados e chunks) antes de W2.
    */
   dadosW2Antes: true,
+  /**
+   * AC18 (registro de caminhada da 0.1.169: `troca_cena` 1793 ms, 2,1 s
+   * parado, pré-carga "pedido"): com a troca pendente e os dados da janela
+   * ainda sem resposta, um SEGUNDO Worker (o de socorro) prepara só os dados
+   * dela, em paralelo com o Worker da fila (serial, ocupado com chunks); e,
+   * na borda da `Mundo` sem a janela pronta, o corpo espera ali (até
+   * `ESPERA_BORDA_MS`) enquanto o preparo anda no orçamento do quadro, em vez
+   * de montar a janela inteira num quadro só. Desligada: um Worker e o
+   * caminho síncrono na borda, como antes.
+   */
+  trocaSemParar: true,
   // --- Lote 7: CPU do quadro na ALTA ---
   /**
    * L7.2: o fogo da janela (`fogoDaJanela`, a maior parte da `prep_extras`)

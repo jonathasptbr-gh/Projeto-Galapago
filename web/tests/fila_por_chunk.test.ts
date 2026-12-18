@@ -3,6 +3,7 @@ import { OTIM } from '../src/otim';
 import {
   CoordenadorFila,
   ANEL_GUARDA,
+  ESPERA_BORDA_MS,
   LOTE_CHUNKS,
   QUADROS_PARADO,
   chunksDeOrigem,
@@ -51,17 +52,19 @@ import { selosAlcancamChunk, type EdicaoRelevo } from '../src/sim/mapa/edicao_re
 const SEMENTE = 42;
 const MARGEM_TESTE = 16;
 
-let antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada, w2: OTIM.dadosW2Antes };
+let antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada, w2: OTIM.dadosW2Antes, semParar: OTIM.trocaSemParar };
 beforeEach(() => {
-  antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada, w2: OTIM.dadosW2Antes };
+  antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada, w2: OTIM.dadosW2Antes, semParar: OTIM.trocaSemParar };
   OTIM.filaPorChunk = true;
   OTIM.trocaFatiada = true;
   OTIM.dadosW2Antes = true;
+  OTIM.trocaSemParar = true;
 });
 afterEach(() => {
   OTIM.filaPorChunk = antes.fila;
   OTIM.trocaFatiada = antes.fatiada;
   OTIM.dadosW2Antes = antes.w2;
+  OTIM.trocaSemParar = antes.semParar;
 });
 
 const k = (cx: number, cz: number): string => `${cx},${cz}`;
@@ -339,7 +342,9 @@ function montar(opcoes: Opcoes) {
     anterior.x = pos.x;
     anterior.y = pos.y;
   };
-  const porta = (): PortaFalsa => portas[portas.length - 1];
+  // A porta da fila é a primeira; a segunda é a do socorro (AC18, `OTIM.trocaSemParar`).
+  const porta = (): PortaFalsa => portas[0];
+  const socorro = (): PortaFalsa | undefined => portas[1];
   /** Responde o último pedido em aberto (o Worker é serial). */
   const responderUltimo = (): PedidoPreparo => {
     const p = porta().pedidos[porta().pedidos.length - 1];
@@ -347,7 +352,7 @@ function montar(opcoes: Opcoes) {
     return p;
   };
   const doTag = (tag: string) => logs.filter((l) => l.tag === tag);
-  return { coord, gerente, cena, relogio, ordem, logs, shifts, trocas, medidas, pos, estado, quadro, porta, responderUltimo, doTag };
+  return { coord, gerente, cena, relogio, ordem, logs, shifts, trocas, medidas, pos, estado, quadro, porta, socorro, portas, responderUltimo, doTag };
 }
 
 /** Os chunks novos da janela (16, 0) vistos da (0, 0): a coluna cx = 5. */
@@ -645,13 +650,79 @@ describe('fila por chunk — troca', () => {
     expect(m.shifts.at(-1)).toMatchObject({ prefetch: true, forcada: true });
   });
 
-  it('borda da Mundo sem os dados da janela: o síncrono de antes', () => {
+  it('borda da Mundo sem os dados da janela (trocaSemParar desligada): o síncrono de antes', () => {
+    OTIM.trocaSemParar = false;
     const m = montar({ pos: [58, 40] });
+    expect(m.portas).toHaveLength(1);
     m.quadro(2, 0); // pedido sai e nunca volta
     m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
     expect(m.cena.sincronos).toHaveLength(1);
     expect(m.ordem).toContain('cena_sync');
     expect(m.gerente.origem).toEqual([16, 0]);
+  });
+
+  it('AC18: borda da Mundo com o pedido da janela em voo: espera ali (sem síncrono) até ESPERA_BORDA_MS', () => {
+    const m = montar({ pos: [58, 40] });
+    m.quadro(2, 0); // o pedido da janela sai e não volta
+    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.gerente.origem).toEqual([0, 0]);
+    expect(m.coord.pendente).toEqual([16, 0]);
+    expect(m.doTag('GALAPAGO_ESPERA_BORDA')).toHaveLength(1);
+    // O pedido em voo na fila é o da própria janela: o socorro não repete.
+    expect(m.socorro()?.pedidos ?? []).toHaveLength(0);
+    m.relogio.t += ESPERA_BORDA_MS / 2;
+    m.quadro(0, 0);
+    expect(m.cena.sincronos).toHaveLength(0);
+    // Passou do teto: o último recurso de antes.
+    m.relogio.t += ESPERA_BORDA_MS;
+    m.quadro(0, 0);
+    expect(m.cena.sincronos).toHaveLength(1);
+    expect(m.gerente.origem).toEqual([16, 0]);
+  });
+
+  it('AC18: troca pendente com a fila ocupada em chunks: o socorro pede os dados da janela e a troca sai sem síncrono', () => {
+    OTIM.dadosW2Antes = false;
+    const m = montar({ pos: [40, 40] });
+    m.quadro(8, 0); // andando para leste: W1 = (16, 0)
+    m.responderUltimo(); // dados de W1 + chunks; o pedido seguinte (chunks) fica em voo
+    expect(m.porta().pedidos.at(-1)?.janela).toBe(false);
+    // Vira para o sul perto do disparo de baixo: a troca pendente é outra janela.
+    m.pos.x = 50 * PX_CELULA;
+    m.pos.y = 63 * PX_CELULA;
+    m.quadro(0, 2 * PX_CELULA); // cruza o disparo sul (64): pendente (0, 16)
+    expect(m.coord.pendente).toEqual([0, 16]);
+    const s = m.socorro()!;
+    expect(s.pedidos).toHaveLength(1);
+    const ps = s.pedidos[0];
+    expect([ps.origemX, ps.origemZ, ps.janela, ps.estatico, ps.chunks]).toEqual([0, 16, true, true, []]);
+    expect(m.doTag('GALAPAGO_SOCORRO')).toHaveLength(1);
+    // A fila não pede os dados da mesma janela (já pedidos pelo socorro).
+    expect(m.porta().pedidos.filter((p) => p.janela && p.origemX === 0 && p.origemZ === 16)).toHaveLength(0);
+    s.responder(ps);
+    // Até a borda de baixo, quadro a quadro: a fase `dados` e a janela andam no orçamento.
+    for (let i = 0; i < 40 && m.gerente.origem[1] === 0; i++) m.quadro(0, PX_CELULA / 2);
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.gerente.origem).toEqual([0, 16]);
+  });
+
+  it('AC18: dados de janela que chegam com ela fora dos alvos ficam guardados e voltam sem pedido novo', () => {
+    OTIM.dadosW2Antes = false;
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0); // W1 = (16, 0): o pedido dos dados sai
+    const p1 = m.porta().pedidos[0];
+    expect([p1.origemX, p1.origemZ, p1.janela]).toEqual([16, 0, true]);
+    // Para longe da borda leste por mais de 60 quadros: a janela sai dos alvos.
+    m.pos.x = 40 * PX_CELULA;
+    m.pos.y = 40 * PX_CELULA;
+    for (let i = 0; i < 80; i++) m.quadro(0, 0);
+    expect(m.coord.janelasEmPreparo()).toHaveLength(0);
+    m.porta().responder(p1); // a resposta chega sem a janela
+    const antesDoRetorno = m.porta().pedidos.length;
+    m.pos.x = 50 * PX_CELULA;
+    m.quadro(8, 0); // de volta: W1 = (16, 0) com os dados guardados
+    expect(m.coord.janelasEmPreparo().map((j) => j.mapa.origem)).toContainEqual([16, 0]);
+    expect(m.porta().pedidos.slice(antesDoRetorno).filter((p) => p.janela && p.origemX === 16)).toHaveLength(0);
   });
 
   it('troca fatiada: copas, URL e o log grande nos quadros seguintes, um por quadro', () => {
