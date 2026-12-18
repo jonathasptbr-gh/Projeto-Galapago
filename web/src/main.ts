@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ALTURA_CAMERA_PADRAO, CameraRig, aproximacao } from './controls';
+import { CameraRig, aproximacao } from './controls';
 import { NEVOA_PERTO, alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, faixaDaSombra, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
@@ -49,6 +49,7 @@ import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { colisoresDe, colisoresLocais, corridaContraArvore, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
+import { DoisDedos } from './sim/dois_dedos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
 import { type aguaMapa, X0, Z0 } from './sim/natureza';
@@ -1090,10 +1091,8 @@ let velocidade = Math.max(
 /** Sensibilidade do traço do dedo (slider em CONTROLE E CÂMERA, 2026-12-15). */
 let sensTraco = sensibilidadeTraco(lerPreferencia('galapago-sens-traco'));
 
-const pointers = new Map<number, Vec2>();
-let pinching = false;
-let pinchStart = 0;
-let pinchHeight = ALTURA_CAMERA_PADRAO;
+/** CAM1: os dedos no canvas — um dedo (gesto), pinça, giro de dois dedos e giro enquanto desenha (`sim/dois_dedos`). */
+const dedos = new DoisDedos();
 let barDrag = false;
 let barX = 0;
 
@@ -2328,6 +2327,27 @@ document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   corpo.cancelarRota();
   corpo.pos = simDeMundo(melhor.x, melhor.z + 3);
   b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(Math.sqrt(d2))} M`;
+});
+// CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
+// do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
+// os frutos do galho junto.
+document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo) return;
+  const aqui = paraCena(corpo.pos);
+  let melhor: { x: number; z: number } | null = null, d2 = Infinity;
+  for (const a of arvoresDeFrutoPerto(aqui.x, aqui.z, 80)) {
+    const d = (a.x - aqui.x) ** 2 + (a.z - aqui.z) ** 2;
+    if (d < d2) { d2 = d; melhor = a; }
+  }
+  if (!melhor) {
+    b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA PERTO';
+    return;
+  }
+  corpo.cancelarRota();
+  // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
+  corpo.pos = simDeMundo(melhor.x - Math.sin(rig.yaw) * 2.5, melhor.z - Math.cos(rig.yaw) * 2.5);
+  b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(Math.sqrt(d2))} M`;
 });
 // AC13 (teste): o sol baixo de antes do pôr (abaixo de 10°) e ela andando para
 // a borda da janela do lado do sol: a faixa nova entra entre ela e o sol, e a
@@ -4049,13 +4069,12 @@ function onBarUp(): void {
 
 function onDown(e: PointerEvent): void {
   if (!gestos || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
-  if (pointers.size >= 2) {
-    pinching = true;
-    const [a, b] = [...pointers.values()];
-    pinchStart = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-    pinchHeight = rig.height;
+  const descida = dedos.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, gestos.desenhando(), rig.height);
+  // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue);
+  // um 3º dedo não faz nada.
+  if (descida === 'giro_traco' || descida === 'ignorar') return;
+  if (descida === 'dois_dedos') {
     gestos = new Gestos(gestosJson.limiares as never);
     tracoStarted = false;
     gestoPontosMundo = [];
@@ -4070,14 +4089,11 @@ function onDown(e: PointerEvent): void {
 }
 
 function onMove(e: PointerEvent): void {
-  if (!gestos || !pointers.has(e.pointerId)) return;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pinching && pointers.size >= 2) {
-    const [a, b] = [...pointers.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-    rig.setHeight(pinchHeight * (pinchStart / d));
-    return;
-  }
+  if (!gestos) return;
+  const mov = dedos.mover(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (mov.altura !== null) rig.setHeight(mov.altura);
+  if (mov.girarPx !== 0) rig.rotatePixels(mov.girarPx);
+  if (!mov.doGesto) return;
   if (gestos.ativo() && !gestos.desenhando() && gestos.segurando()) {
     const min = gestosJson.limiares.desenho_min_px;
     const p = { x: e.clientX, y: e.clientY };
@@ -4097,12 +4113,8 @@ function onMove(e: PointerEvent): void {
 }
 
 function onUp(e: PointerEvent): void {
-  pointers.delete(e.pointerId);
-  if (!gestos) return;
-  if (pinching) {
-    if (pointers.size < 2) pinching = false;
-    return;
-  }
+  const doGesto = dedos.soltar(e.pointerId);
+  if (!gestos || !doGesto) return;
   // E2b: o que estava sob o dedo AO SOLTAR (o toque só vira evento depois da
   // janela do duplo, e o bicho anda nesse meio tempo).
   if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando()) {
@@ -4131,19 +4143,14 @@ function anularGesto(estado: GestoCancelado | null): void {
 }
 
 function onCancel(e: PointerEvent): void {
-  pointers.delete(e.pointerId);
-  if (!gestos) return;
-  if (pinching) {
-    if (pointers.size < 2) pinching = false;
-    return;
-  }
+  const doGesto = dedos.soltar(e.pointerId);
+  if (!gestos || !doGesto) return;
   anularGesto(gestos.cancelar(e.pointerId, nowMs()));
 }
 
 /** App/aba em segundo plano com o dedo na tela: o toque foi interrompido. */
 function cancelarToquesAtivos(): void {
-  pointers.clear();
-  pinching = false;
+  dedos.limpar();
   if (gestos) anularGesto(gestos.cancelarTudo(nowMs()));
 }
 

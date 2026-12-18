@@ -193,8 +193,10 @@ class Camada implements CamadaFruto {
   private readonly buf: BuffersFruto;
   private readonly atribBase: THREE.InstancedBufferAttribute;
   private readonly atribDestaque: THREE.InstancedBufferAttribute;
+  /** CAM1: 1 = segue a transparência da copa da árvore (`oclusao_view`, tipo `fruto`). */
+  private readonly atribOclusao: THREE.InstancedBufferAttribute;
   /** O que a malha desenha: os visíveis do calendário (sem recorte) ou só os da vista, na mesma ordem. */
-  private readonly desenho: { matrizes: Float32Array; cores: Float32Array; bases: Float32Array; destaques: Float32Array };
+  private readonly desenho: { matrizes: Float32Array; cores: Float32Array; bases: Float32Array; destaques: Float32Array; oclusoes: Float32Array };
   /** E3c: as árvores de fruto do chunk (base e frutos), feitas na primeira consulta. */
   private arvores: ArvoreCamada[] | null = null;
   /** Índices (no buffer do calendário) do último recorte; `null`: a malha está com todos. */
@@ -210,7 +212,7 @@ class Camada implements CamadaFruto {
   ) {
     this.total = contarDoGrupo(pontos, cogumelos);
     this.buf = novosBuffersFruto(this.total);
-    this.desenho = { matrizes: new Float32Array(this.total * 16), cores: new Float32Array(this.total * 3), bases: new Float32Array(this.total * 4), destaques: new Float32Array(this.total) };
+    this.desenho = { matrizes: new Float32Array(this.total * 16), cores: new Float32Array(this.total * 3), bases: new Float32Array(this.total * 4), destaques: new Float32Array(this.total), oclusoes: new Float32Array(this.total) };
     const base = cogumelos ? geometriaCogumelo() : geometriaFruto();
     const geo = new THREE.BufferGeometry();
     for (const nome of Object.keys(base.attributes)) geo.setAttribute(nome, base.attributes[nome]);
@@ -218,6 +220,8 @@ class Camada implements CamadaFruto {
     geo.setAttribute('aBase', this.atribBase);
     this.atribDestaque = new THREE.InstancedBufferAttribute(this.desenho.destaques, 1);
     geo.setAttribute('aDestaque', this.atribDestaque);
+    this.atribOclusao = new THREE.InstancedBufferAttribute(this.desenho.oclusoes, 1);
+    geo.setAttribute('aOclusaoFruto', this.atribOclusao);
     const malha = new THREE.InstancedMesh(geo, material, this.total);
     malha.name = cogumelos ? 'cogumelos' : 'frutos';
     malha.userData = { tipo: cogumelos ? 'cogumelo' : 'fruto', total: this.total };
@@ -358,6 +362,7 @@ class Camada implements CamadaFruto {
     d.cores.set(b.cores.subarray(0, n * 3));
     d.bases.set(b.bases.subarray(0, n * 4));
     d.destaques.set(b.destaques.subarray(0, n));
+    d.oclusoes.set(b.oclusoes.subarray(0, n));
     this.selecao = null;
     this.naVista = n;
     this.subir(n);
@@ -370,6 +375,7 @@ class Camada implements CamadaFruto {
     if (this.malha.instanceColor) this.malha.instanceColor.needsUpdate = true;
     this.atribBase.needsUpdate = true;
     this.atribDestaque.needsUpdate = true;
+    this.atribOclusao.needsUpdate = true;
   }
 
   /**
@@ -415,6 +421,7 @@ class Camada implements CamadaFruto {
       d.cores.set(src.cores.subarray(i * 3, i * 3 + 3), j * 3);
       d.bases.set(src.bases.subarray(i * 4, i * 4 + 4), j * 4);
       d.destaques[j] = src.destaques[i];
+      d.oclusoes[j] = src.oclusoes[i];
     }
     this.naVista = k;
     estadoRecorteFrutos.subidas++;
@@ -436,7 +443,7 @@ class Camada implements CamadaFruto {
     // `soltarEnvolta` da flora).
     const geo = this.malha.geometry;
     for (const nome of Object.keys(geo.attributes)) {
-      if (nome !== 'aBase' && nome !== 'aDestaque') geo.deleteAttribute(nome);
+      if (nome !== 'aBase' && nome !== 'aDestaque' && nome !== 'aOclusaoFruto') geo.deleteAttribute(nome);
     }
     geo.dispose();
   }

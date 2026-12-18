@@ -44,9 +44,26 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   entrava só de 12 a 6). O deslocamento é do quadro (`top`/`bottom` da ortográfica),
   não da câmera: ela segue no raio do foco, então o cone de oclusão, o
   tilt-shift pela distância e o modo pixel ficam iguais; a sombra e o céu
-  centram em `CameraRig.centroTela` (o centro da tela no plano do foco); barra
-  lateral gira a câmera. `pointercancel`/aba oculta cancelam o gesto inacabado,
-  sem transformá-lo em tiro.
+  centram em `CameraRig.centroTela` (o centro da tela no plano do foco); a
+  barra do topo (`#bar`, 84 px de toque desde o CAM1) gira a câmera.
+  `pointercancel`/aba oculta cancelam o gesto inacabado, sem transformá-lo em
+  tiro.
+- **Dois dedos (CAM1, 2026-12-18):** em qualquer lugar da tela, além da
+  barra. **Juntos** (o primeiro ainda não desenhava): o gesto de um dedo é
+  anulado e os dois viram GIRO (o ponto do meio anda 12 px para o lado, mais
+  do que a distância muda) ou PINÇA (a distância muda 24 px em dois eventos
+  seguidos — um evento só pode ser o passo de um dedo arrastando junto);
+  decidido, fica até um dedo sair (pinçar não gira, girar não dá zoom; a
+  pinça parte da distância da decisão). **Um desenhando e o outro
+  arrastando**: com o primeiro já desenhando, o segundo só gira e o caminho
+  continua (os pontos já traçados ficam no mundo; os novos seguem a câmera
+  girada). Um terceiro dedo não faz nada. O giro é o da barra: arraste
+  lateral em px → `rotatePixels` (0,35°/px, mesma direção). Regra pura em
+  [`sim/dois_dedos.ts`](../../web/src/sim/dois_dedos.ts), ligada no `main`;
+  [teste](../../web/tests/cam1_dois_dedos.test.ts). Gestos que já existiam:
+  um dedo (arrastar = caminho, toque = tiro, dois toques = pulo, segurar =
+  correr/cavar), pinça de dois dedos (zoom), barra do topo (giro); no
+  computador, botão direito (giro), roda (zoom) e WASD.
 - **Sensibilidade do traço (2026-12-15):** slider em Opções > CONTROLE E
   CÂMERA, de 0,5× a 3× (padrão 1×, salvo em `galapago-sens-traco`). Multiplica
   o ganho por direção (`fatorSensibilidade`): com 2×, o mesmo arrasto de dedo

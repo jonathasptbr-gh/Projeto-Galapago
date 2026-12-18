@@ -420,6 +420,15 @@ Tudo por regra, provado em várias sementes e janelas e nas quatro estações
   jogo o laço reescreve só os visíveis; sem fruto visível a instância some
   (sem chamada de desenho). O fruto no galho balança com a copa da árvore
   (a mesma conta rígida da copa); o do chão fica parado.
+- **Transparência da câmera (CAM1):** o fruto no galho de uma árvore
+  (`naCopa`: toda espécie que não é moita F2 nem cogumelo — inclui conífera e
+  tília) some junto com a copa quando o animal passa atrás: o material do
+  fruto leva o cone de [`oclusao_view`](../../web/src/oclusao_view.ts) (tipo
+  `fruto`), medido no centro da instância e multiplicado por `aOclusaoFruto`
+  (1 no galho, 0 no chão, caindo, na moita e no cogumelo; `buf.oclusoes` de
+  `preencherFrutos`). O dither é o das folhas em volta. Antes o fruto não
+  tinha oclusão e ficava solto no ar na copa transparente
+  ([teste](../../web/tests/cam1_frutos_oclusao.test.ts)).
 - **Custo** (janela `(42, 96, 144)`, 25 chunks): até ~2 900 frutos
   visíveis no pico (fim da primavera) = +58 mil triângulos (706 → 764 mil,
   abaixo dos 800 mil da flora) e até +23 chamadas de desenho (437 → 460);

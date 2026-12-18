@@ -67,6 +67,12 @@ export interface FenologiaFruto {
   arvore: boolean;
   /** E3c: se come (comestível ou tóxico, pelo registro): só o comível tem destaque e apodrece. */
   comivel: boolean;
+  /**
+   * CAM1: o fruto nasce na COPA de uma árvore (a que a câmera deixa
+   * transparente): toda espécie que não é moita (`f2` do registro) nem
+   * cogumelo. Diferente de `arvore` (E3c), que deixa de fora conífera e tília.
+   */
+  naCopa: boolean;
 }
 
 export type Rgb = [number, number, number];
@@ -99,9 +105,21 @@ const COMIVEIS: ReadonlySet<string> = (() => {
   return out;
 })();
 
+/** CAM1: as espécies que não crescem em copa de árvore (moitas F2 e cogumelos). */
+const FORA_DA_COPA: ReadonlySet<string> = (() => {
+  const reg = registroFlora as unknown as Record<string, unknown>;
+  const out = new Set<string>();
+  for (const grupo of ['f2', 'cogumelos']) {
+    const g = reg[grupo];
+    if (g && typeof g === 'object') for (const chave of Object.keys(g)) out.add(chave);
+  }
+  return out;
+})();
+
 function lerFenologia(chave: string, j: FrutoJson): FenologiaFruto {
   return {
     arvore: j.arvore === true,
+    naCopa: !FORA_DA_COPA.has(chave) && !j.forma.startsWith('cogumelo') && j.forma !== 'prateleira',
     comivel: COMIVEIS.has(chave),
     fruto: j.fruto,
     forma: j.forma as FormaFruto,
@@ -557,6 +575,21 @@ export interface BuffersFruto {
   bases: Float32Array;
   /** E3c: o destaque (0..1) por instância. */
   destaques: Float32Array;
+  /**
+   * CAM1: 1 = o fruto está no galho de uma ÁRVORE (`naCopa`) e some junto
+   * com a copa na transparência da câmera (o cone de `oclusao_view`); 0 = no
+   * chão, caindo, numa moita ou cogumelo (esses não ficam transparentes).
+   */
+  oclusoes: Float32Array;
+}
+
+/**
+ * CAM1: o fruto acompanha a transparência da copa? Só o que está no galho de
+ * uma árvore (a copa da árvore é a que o cone da câmera deixa transparente);
+ * o caído, o que está caindo e o da moita ficam como estão.
+ */
+export function frutoSegueCopa(naCopa: boolean, noChao: boolean): boolean {
+  return naCopa && !noChao;
 }
 
 export function novosBuffersFruto(capacidade: number): BuffersFruto {
@@ -565,6 +598,7 @@ export function novosBuffersFruto(capacidade: number): BuffersFruto {
     cores: new Float32Array(capacidade * 3),
     bases: new Float32Array(capacidade * 4),
     destaques: new Float32Array(capacidade),
+    oclusoes: new Float32Array(capacidade),
   };
 }
 
@@ -633,6 +667,7 @@ export function preencherFrutos(
     buf.bases[n * 4 + 2] = pontos[o + 8];
     buf.bases[n * 4 + 3] = noChao ? 0 : pontos[o + 9];
     buf.destaques[n] = e.destaque;
+    buf.oclusoes[n] = frutoSegueCopa(fen.naCopa, noChao) ? 1 : 0;
     n++;
   }
   return n;

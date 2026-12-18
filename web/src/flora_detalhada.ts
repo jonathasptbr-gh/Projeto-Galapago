@@ -844,6 +844,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const materiais = criarMateriaisFlora(opcoes, Boolean(asset.meshes.Folhas_Conifera_0));
   // Item 2: os frutos (`frutos_view`), um material para todos os chunks.
   const materialFruto = criarMaterialFruto(opcoes.wind, opcoes.passagem ?? criarUniformesPassagem());
+  // CAM1: o fruto no galho some junto com a copa da árvore na transparência da câmera.
+  aplicarOclusao(materialFruto, opcoes.oclusao, 'fruto');
   const materialCogumelo = criarMaterialCogumelo();
   const geometrias = new Map<string, THREE.BufferGeometry>();
 

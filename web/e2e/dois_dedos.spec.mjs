@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+
+// CAM1 — girar a câmera com dois dedos, com toques reais do Chromium (CDP,
+// `Input.dispatchTouchEvent` com dois pontos): os dois juntos para o lado
+// giram como a barra do topo (0,35°/px) sem mudar o zoom; um dedo desenhando e
+// o outro arrastando gira a câmera e o caminho do primeiro não se perde.
+test('dois dedos giram a câmera; o segundo dedo gira sem cancelar o caminho', async ({ page }) => {
+  test.setTimeout(900_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
+  page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
+  await page.setViewportSize({ width: 360, height: 780 });
+  // Sem a CÂMERA AUTO: só os dedos giram a câmera nesta medida.
+  await page.addInitScript(() => localStorage.setItem('galapago-camera-auto', '0'));
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
+  await expect(page.locator('#loading')).toHaveClass(/off/);
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    g.corpo._autoEspera = 1e9;
+    g.corpo.autonomia = 'parado';
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const toque = (type, pontos) => cdp.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: pontos.map(([x, y, id]) => ({ x, y, id })),
+  });
+  const camera = () => page.evaluate(() => ({ yaw: window.__GALAPAGO__.rig.yaw, altura: window.__GALAPAGO__.rig.height }));
+  const quadro = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const GRAU = Math.PI / 180;
+  const voltas = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+  await test.step('dois dedos juntos para o lado: gira 0,35°/px, sem zoom', async () => {
+    const antes = await camera();
+    await toque('touchStart', [[100, 460, 1], [260, 470, 2]]);
+    for (let k = 1; k <= 8; k++) {
+      // os dois no mesmo evento, como no aparelho
+      await toque('touchMove', [[100 + k * 10, 460, 1], [260 + k * 10, 470, 2]]);
+    }
+    await toque('touchEnd', []);
+    await quadro();
+    const depois = await camera();
+    expect(voltas(depois.yaw - antes.yaw)).toBeCloseTo(80 * 0.35 * GRAU, 3);
+    expect(depois.altura).toBeCloseTo(antes.altura, 6);
+  });
+
+  await test.step('um desenhando, o outro girando: o caminho continua', async () => {
+    await page.evaluate(() => window.__GALAPAGO__.corpo.cancelarRota());
+    await toque('touchStart', [[120, 560, 1]]);
+    for (let k = 1; k <= 5; k++) await toque('touchMove', [[120 + k * 14, 560 - k * 10, 1]]);
+    await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length >= 2), {
+      message: 'o primeiro dedo já desenha o caminho',
+    }).toBe(true);
+    const antes = await camera();
+    const tracoAntes = await page.evaluate(() => window.__GALAPAGO__.corpo.traco.length);
+    // o segundo dedo desce no alto da tela e arrasta para a esquerda; o primeiro segue
+    await toque('touchStart', [[190, 510, 1], [300, 300, 2]]);
+    for (let k = 1; k <= 6; k++) {
+      await toque('touchMove', [[190 + k * 6, 510 - k * 12, 1], [300 - k * 10, 300, 2]]);
+    }
+    await quadro();
+    const girando = await camera();
+    // o segundo dedo andou −60 px: −21°, como a barra (a câmera auto não age durante o traço)
+    expect(voltas(girando.yaw - antes.yaw)).toBeCloseTo(-60 * 0.35 * GRAU, 2);
+    expect(girando.altura).toBeCloseTo(antes.altura, 6);
+    // o dedo do giro sai; o primeiro ainda desenha e depois solta
+    await toque('touchMove', [[236 + 6, 438 - 12, 1]]);
+    for (let k = 1; k <= 3; k++) await toque('touchMove', [[242 + k * 6, 426 - k * 12, 1]]);
+    await quadro();
+    const vivo = await page.evaluate(() => ({ emRota: window.__GALAPAGO__.corpo.emRota(), traco: window.__GALAPAGO__.corpo.traco.length }));
+    expect(vivo.emRota).toBe(true);
+    expect(vivo.traco).toBeGreaterThanOrEqual(tracoAntes);
+    await toque('touchEnd', []);
+    await quadro();
+    expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(true);
+  });
+
+  expect(errors).toEqual([]);
+});

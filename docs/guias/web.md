@@ -1085,6 +1085,7 @@ experimentar ou disparam um momento. Não guardam nada.
 | LUGARES | LEVAR AOS BICHOS | a célula com pássaro e pelo menos 3 bichos de terra mais perto (até 80 m); ela fica parada no seco a 4 m; o rótulo diz quantos, os pássaros e a distância (R18, [criatura](criatura.md#comida-mínima-e-microfauna-e3d)) |
 | LUGARES | CORRER CONTRA ÁRVORE | o lobo a 7 m da árvore mais perto com um corredor livre, correndo num traço que passa por ela (B48) |
 | LUGARES | LEVAR A UM SALGUEIRO | põe o animal 3 u ao sul do salgueiro mais perto da janela, para ver as cortinas em pêndulo; o rótulo diz a distância (ou NENHUM NA JANELA) (B50, [água](agua.md#árvore-que-dobra-em-parábola-b50)) |
+| LUGARES | LEVAR A UMA ÁRVORE COM FRUTOS | põe o animal 2,5 m atrás da árvore de fruto mais perto (até 80 m), do lado oposto ao da câmera: a copa fica no cone da transparência, com os frutos do galho (CAM1); o rótulo diz a distância (ou NENHUMA PERTO) |
 | MOMENTOS | NOITE COM VAGALUMES (22 H) | pula o relógio às 22 h do mesmo dia e põe um enxame de 6 vagalumes em volta dela (somem de dia); o rótulo diz quantos (E3e) |
 | MOMENTOS | PRIMAVERA FLORIDA (10 H) | pula ao dia 12 da primavera às 10 h — mais manchas e mais flores — e põe duas borboletas, um esquilo e uma libélula em volta (E3e) |
 | MOMENTOS | VIRADA DA ESTAÇÃO | pula o relógio ao meio da próxima virada (dia 3, 12 h; grama, chão e copas a 50 %; AC10, [clima](clima.md)) |

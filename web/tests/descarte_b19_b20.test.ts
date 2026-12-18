@@ -31,7 +31,7 @@ describe('descarte — B19 e B20', () => {
       presos = Object.keys(geo.attributes);
     });
     camada!.descartar();
-    expect(presos.sort()).toEqual(['aBase', 'aDestaque']);
+    expect(presos.sort()).toEqual(['aBase', 'aDestaque', 'aOclusaoFruto']);
   });
 
   it('B20: descartarObjetos chama o dispose da InstancedMesh (instanceMatrix e instanceColor)', () => {

@@ -1,0 +1,59 @@
+{
+  "lote": "CAM1",
+  "titulo": "câmera com dois dedos e frutos na transparência",
+  "versao": "0.1.174",
+  "passos": [
+    {
+      "id": "dois-dedos-juntos",
+      "lugar": "arvore-frutos",
+      "hora": 11,
+      "botoes": ["frutosMaduros"],
+      "texto": "Ela está atrás de uma árvore com frutos (ligue FRUTOS: TODOS MADUROS abaixo se estiverem verdes). Ponha dois dedos em qualquer lugar da tela e arraste os dois juntos para o lado: a câmera gira como na barra do topo, na mesma direção e no mesmo ritmo. Abrir e fechar os dedos continua sendo o zoom (uma coisa ou outra por vez).",
+      "pergunta": "Girar com os dois dedos juntos ficou bom?",
+      "opcoes": [
+        { "rotulo": "Bom assim", "descricao": "Gira fácil e não confunde com a pinça.", "recomendada": true },
+        { "rotulo": "Confunde", "descricao": "Às vezes vira zoom quando quero girar, ou o contrário." },
+        { "rotulo": "Rápido demais", "descricao": "Gira muito para pouco arraste." },
+        { "rotulo": "Lento demais", "descricao": "Precisa arrastar muito." }
+      ]
+    },
+    {
+      "id": "giro-desenhando",
+      "lugar": "arvore-frutos",
+      "hora": 11,
+      "texto": "Desenhe um caminho com um dedo e, sem soltar, arraste outro dedo para o lado em qualquer lugar: a câmera gira e o caminho continua sendo desenhado pelo primeiro dedo (não é cancelado). Solte o primeiro dedo e ela segue o caminho.",
+      "pergunta": "Girar enquanto desenha funcionou?",
+      "opcoes": [
+        { "rotulo": "Funciona", "descricao": "Gira e o caminho segue inteiro.", "recomendada": true },
+        { "rotulo": "Caminho entorta", "descricao": "Ao girar, o traço muda de direção de um jeito estranho." },
+        { "rotulo": "Perde o caminho", "descricao": "O caminho some ou para (escreva quando)." },
+        { "rotulo": "Difícil de usar", "descricao": "Funciona, mas é desajeitado com a mão." }
+      ]
+    },
+    {
+      "id": "barra-grossa",
+      "texto": "A barra de girar no topo (a faixa escura de cima, sob a barra de estados) está mais grossa: a área de toque foi de 56 para 84 px e a faixa desenhada desce mais antes de sumir. Arraste nela para o lado.",
+      "pergunta": "A barra de girar do topo ficou na grossura certa?",
+      "opcoes": [
+        { "rotulo": "Boa assim", "descricao": "Fácil de achar e não atrapalha.", "recomendada": true },
+        { "rotulo": "Grossa demais", "descricao": "Toma tela ou pega toque que era para andar." },
+        { "rotulo": "Ainda fina", "descricao": "Pode engrossar mais." },
+        { "rotulo": "Escura demais", "descricao": "A faixa desenhada pesa no topo." }
+      ]
+    },
+    {
+      "id": "frutos-na-transparencia",
+      "lugar": "arvore-frutos",
+      "hora": 11,
+      "botoes": ["frutosMaduros"],
+      "texto": "Com ela atrás da árvore, a copa entre ela e a câmera fica transparente. Os frutos do galho agora somem junto com a copa, na mesma medida das folhas em volta; os que caíram no chão ficam. Gire a câmera em volta (com dois dedos) e ande em volta da árvore, olhando os frutos na beira da transparência.",
+      "pergunta": "Os frutos somem junto com a copa?",
+      "opcoes": [
+        { "rotulo": "Somem junto", "descricao": "Copa e frutos somem e voltam juntos.", "recomendada": true },
+        { "rotulo": "Ainda sobram", "descricao": "Frutos ficam no ar na copa transparente (escreva a árvore)." },
+        { "rotulo": "Somem demais", "descricao": "Somem frutos que não estão na frente dela." },
+        { "rotulo": "Chão errado", "descricao": "Os do chão somem, ou piscam." }
+      ]
+    }
+  ]
+}

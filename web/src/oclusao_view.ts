@@ -54,7 +54,13 @@ export interface UniformesOclusao {
   uOclusaoTroncoMinY: { value: number };
 }
 
-export type TipoOclusao = 'folha' | 'casca';
+/**
+ * `fruto` (CAM1): o fruto no galho segue a copa da árvore dele. O cone é o da
+ * copa, mas medido no CENTRO do fruto (a instância inteira some por igual,
+ * com o mesmo dither das folhas em volta) e multiplicado pelo atributo
+ * `aOclusaoFruto` (1 no galho da árvore, 0 no chão e na moita).
+ */
+export type TipoOclusao = 'folha' | 'casca' | 'fruto';
 
 function registro(v: unknown): Record<string, unknown> | null {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -127,6 +133,30 @@ export function atualizarOclusao(
   u.uOclusaoAlvo.value.copy(alvo);
 }
 
+/**
+ * A força do cone (0 = inteiro, 1 = some) num ponto de mundo, a MESMA conta
+ * do shader (copa e fruto; a casca multiplica pelo passo de `tronco_min_y`).
+ * Serve ao teste e a quem precisa saber na CPU o que o cone apaga.
+ */
+export function forcaCone(
+  u: UniformesOclusao,
+  ponto: { x: number; y: number; z: number }
+): number {
+  const cam = u.uOclusaoCam.value, alvo = u.uOclusaoAlvo.value;
+  let ex = cam.x - alvo.x, ey = cam.y - alvo.y, ez = cam.z - alvo.z;
+  const l = Math.hypot(ex, ey, ez);
+  if (l > 0.0001) { ex /= l; ey /= l; ez /= l; } else { ex = 0; ey = 1; ez = 0; }
+  const rx = ponto.x - alvo.x, ry = ponto.y - alvo.y, rz = ponto.z - alvo.z;
+  const dist = rx * ex + ry * ey + rz * ez;
+  const perp = Math.hypot(rx - ex * dist, ry - ey * dist, rz - ez * dist);
+  const raioMin = u.uOclusaoConeRaioMin.value;
+  const raio = Math.max(raioMin, u.uOclusaoConeTan.value * Math.max(0, dist - u.uOclusaoConeFolga.value));
+  const a = raio * 0.7;
+  const t = Math.min(1, Math.max(0, (perp - a) / (raio - a)));
+  const suave = t * t * (3 - 2 * t);
+  return (dist >= raioMin ? 1 : 0) * (1 - suave);
+}
+
 // --- shader ----------------------------------------------------------------
 
 const VERTICE_DECL = `varying vec3 vOclusaoMundo;
@@ -138,6 +168,24 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       #else
         vOclusaoMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
       #endif`;
+
+/** CAM1: o fruto mede o cone no centro da instância e traz a marca "segue a copa". */
+const VERTICE_DECL_FRUTO = `varying vec3 vOclusaoMundo;
+attribute float aOclusaoFruto;
+varying float vOclusaoFruto;
+`;
+
+const VERTICE_CODIGO_FRUTO = `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vOclusaoMundo = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+        vOclusaoFruto = aOclusaoFruto;
+      #else
+        vOclusaoMundo = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vOclusaoFruto = 0.0;
+      #endif`;
+
+const FRAGMENTO_DECL_FRUTO = `varying float vOclusaoFruto;
+`;
 
 const FRAGMENTO_DECL = `uniform vec3 uOclusaoCam;
 uniform vec3 uOclusaoAlvo;
@@ -162,7 +210,9 @@ float hashOclusao(vec2 p) {
  *   tronco caído ficarem. Copa não tem esse passo.
  */
 function fragmentoOclusao(tipo: TipoOclusao): string {
-  const alta = tipo === 'casca' ? ' * step(uOclusaoTroncoMinY, vOclusaoMundo.y)' : '';
+  const alta = tipo === 'casca'
+    ? ' * step(uOclusaoTroncoMinY, vOclusaoMundo.y)'
+    : tipo === 'fruto' ? ' * vOclusaoFruto' : '';
   return `#include <color_fragment>
       // CONE (os dois zooms): eixo animal→câmera, raio angular e beira suave.
       // Vai até a câmera: não há corte de comprimento nem peso de zoom.
@@ -191,9 +241,13 @@ export function aplicarOclusao(
     for (const nome of Object.keys(u) as (keyof UniformesOclusao)[]) {
       shader.uniforms[nome] = u[nome];
     }
-    shader.vertexShader = VERTICE_DECL + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
-    shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
+    const fruto = tipo === 'fruto';
+    shader.vertexShader = (fruto ? VERTICE_DECL_FRUTO : VERTICE_DECL) + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      fruto ? VERTICE_CODIGO_FRUTO : VERTICE_CODIGO
+    );
+    shader.fragmentShader = (fruto ? FRAGMENTO_DECL_FRUTO : '') + FRAGMENTO_DECL + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       fragmentoOclusao(tipo)
