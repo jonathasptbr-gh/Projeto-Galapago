@@ -136,7 +136,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     const permitidas = [
       'lerPreferencia(CHAVE_MODO)', "lerPreferencia('galapago-debug')", "lerPreferencia('galapago-debug-gpu')",
       "lerPreferencia('galapago-camera-auto')", "lerPreferencia('galapago-velocidade')", "lerPreferencia('galapago-sens-traco')",
-      'lerPreferencia(chaveSave(semente)', 'lerPreferencia(CHAVE_CAMINHO_SO_DESTINO)', "lerPreferencia('galapago-calib')",
+      'lerPreferencia(chaveSave(semente)', "lerPreferencia('galapago-calib')",
       'lerPreferencia(chave)',
     ];
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');

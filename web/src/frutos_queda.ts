@@ -7,7 +7,7 @@
  * DESTAQUE DO MADURO.
  */
 
-import { gravarPreferencia, lerPreferencia } from './armazenamento';
+import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import {
   UNIFORME_DESTAQUE, apodrecerFrutosDoChao, arvoresDeFrutoPerto, balancarArvores, estadoQuedaFrutos, refazerFrutos,
 } from './frutos_view';
@@ -78,7 +78,7 @@ export function ligarBotoesFrutos(fracao: () => number | null): void {
   const maduros = document.getElementById('frutosMaduros');
   const podres = document.getElementById('frutosApodrecer');
   const destaque = document.getElementById('frutosDestaque');
-  const salvo = lerPreferencia(CHAVE_DESTAQUE);
+  const salvo = lerEscolhaDoJogador(CHAVE_DESTAQUE);
   const daUrl = new URLSearchParams(location.search).get('destaqueMaduro');
   const v = daUrl ?? salvo;
   if (v === '0' || v === '1') UNIFORME_DESTAQUE.value = Number(v);

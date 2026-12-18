@@ -1,5 +1,5 @@
 import { criarLeitorPatas } from './patas_lobo';
-import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
+import { apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
 import type { WolfActor } from './world';
 import necessidadesJson from './data/necessidades.json';
 import {
@@ -239,7 +239,7 @@ export function criarSobrevivencia(opts: {
   const caixaVida = document.getElementById('caixaVida');
   const rastroVida = document.getElementById('rastroVida');
   let rastro = rastroInicial(nec.vida);
-  let estiloBarra = estiloBarraGuardado(lerPreferencia(CHAVE_BARRA_ESTILO), lerPreferencia(CHAVE_BARRA_ANTIGA));
+  let estiloBarra = estiloBarraGuardado(lerEscolhaDoJogador(CHAVE_BARRA_ESTILO), lerEscolhaDoJogador(CHAVE_BARRA_ANTIGA));
   /** R9 (teste): o próximo trecho que ZERAR TRECHO zera. */
   let zerarProximo = 0;
   /** R9 (teste): o estado forçado (FRIO, CALOR, ENVENENADO) ou `null`. */

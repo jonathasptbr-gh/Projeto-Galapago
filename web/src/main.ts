@@ -17,7 +17,7 @@ import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
-import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
+import { UNIFORME_DESTAQUE, arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
 import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -32,7 +32,7 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
-  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, ESTILO_RASTRO_AGUA, type FluidezQuadro, type EsteiraQuadro,
+  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, ESTILO_RASTRO_AGUA, chuvaNaAgua, type FluidezQuadro, type EsteiraQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
@@ -179,7 +179,7 @@ import {
   type TipoEdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
 import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './sim/mapa/save';
-import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
+import { ESCOLHAS_IGNORADAS, apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
 import { CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial } from './cor_caminho';
 import acoesJson from './data/acoes.json';
 import gestosJson from './data/gestos.json';
@@ -1026,6 +1026,9 @@ function configuracaoDeTeste(): Record<string, unknown> {
     esperar_gpu: sincronizarGpu,
     calib: !!painelCalib,
     sub_bosque: CHAO_MATA.fator,
+    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, destaque_maduro: UNIFORME_DESTAQUE.value > 0 },
+    // As escolhas visuais do jogador (HUD, caminho, destaque) que o ensaio deixou no padrão: chave → a dele.
+    escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
     ...estadoDosTestes(pipeline),
     sombra: { grade: OTIM.encaixeTexel, guardada_px: OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : 0, teto: tetoAtual() },
   };
@@ -1163,6 +1166,14 @@ function iniciarEnsaio(): void {
     },
     hora: (hora) => {
       tempo?.pularPara({ estacao: CONFIG_MAPA.estacao, diaDaEstacao: CONFIG_MAPA.dia, hora });
+    },
+    aguaNoChao: () => {
+      const l = corpo ? localDe(corpo.pos) : null;
+      return {
+        cheia_m: Number((agua?.sobeCheia ?? 0).toFixed(3)),
+        umidade_aqui: l && superficie ? Number(superficie.amostrar(l.x, l.y).umidade.toFixed(3)) : null,
+        chuva_na_agua: Number(chuvaNaAgua().toFixed(3)),
+      };
     },
     climaAgora: () => ({
       tipo: climaAgora?.tipo ?? '?',
@@ -3461,7 +3472,7 @@ function sincronizarContato(): void {
  * 2026-12-17): opção do jogador, gravada como as outras preferências.
  */
 function ligarModoCaminho(): void {
-  ESTILO_CAMINHO.soDestino = soDestinoInicial(lerPreferencia(CHAVE_CAMINHO_SO_DESTINO));
+  ESTILO_CAMINHO.soDestino = soDestinoInicial(lerEscolhaDoJogador(CHAVE_CAMINHO_SO_DESTINO));
   const b = document.getElementById('caminhoModo');
   const pintar = (): void => {
     if (!b) return;

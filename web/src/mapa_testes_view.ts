@@ -114,6 +114,8 @@ export interface ContextoMapa {
   clima(estado: string, hora: number): void;
   /** Só o relógio de volta à hora (no começo da medição, depois do aquecimento). */
   hora(hora: number): void;
+  /** A água que já está no chão: a cheia (m), a umidade do chão no animal e a chuva na água (0–1). */
+  aguaNoChao(): { cheia_m: number; umidade_aqui: number | null; chuva_na_agua: number };
   /** Estado do clima e hora de agora (para o resultado). */
   climaAgora(): { tipo: string; chuva: number; neblina: number; hora: number };
   /** Manda andar pelos pontos (`andando`: um passo curto de caminhada; senão a rota inteira, `correndo` com sprint). */
@@ -131,6 +133,8 @@ interface Medida {
   clima: string;
   pos: [number, number];
   clima_real: ReturnType<ContextoMapa['climaAgora']>;
+  /** No começo da medição: deixa visível a rodada que chegou mais molhada (a água acumula com o tempo real). */
+  agua_no_chao: ReturnType<ContextoMapa['aguaNoChao']> | null;
   aquecer_s: number;
   descartados: number;
   sem_pronto: boolean;
@@ -256,6 +260,7 @@ export class MapaTestes {
     this.gpu = [];
     this.medindo = false;
     this.climaInicio = null;
+    this.aguaInicio = null;
     this.mostrar(agora);
   }
 
@@ -273,6 +278,7 @@ export class MapaTestes {
       // A medição começa sempre na mesma hora, por mais que o aquecimento tenha levado.
       this.ctx.hora(p.clima.hora);
       this.climaInicio = this.ctx.climaAgora();
+      this.aguaInicio = this.ctx.aguaNoChao();
       this.gpuDescartar = DESCARTE_GPU;
     }
     // O intervalo que acaba neste quadro é do quadro anterior: só conta se ele já era medição.
@@ -284,6 +290,7 @@ export class MapaTestes {
         clima: p.clima.id,
         pos: this.posArred(),
         clima_real: this.climaInicio ?? this.ctx.climaAgora(),
+        agua_no_chao: this.aguaInicio,
         aquecer_s: f.aquecerS,
         descartados: f.descartados,
         sem_pronto: f.semPronto,
@@ -361,6 +368,7 @@ export class MapaTestes {
 
   private msTrecho: number[] = [];
   private climaInicio: ReturnType<ContextoMapa['climaAgora']> | null = null;
+  private aguaInicio: ReturnType<ContextoMapa['aguaNoChao']> | null = null;
   /** Amostras de GPU que ainda caem fora (do aquecimento). */
   private gpuDescartar = 0;
 

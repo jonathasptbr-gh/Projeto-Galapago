@@ -1415,7 +1415,9 @@ GPU sozinho depende de onde o animal está.
   do conceito) e as outras chaves de TESTES DA VERSÃO e SOMBRA (TESTE) no padrão
   do código, sem ler as do jogador (na volta vale a dele); a qualidade é a do
   jogador. Também ficam no padrão o modo, o ESPERAR GPU, o painel de debug
-  (só a URL o liga) e a calib. Tudo vai em `configuracao` no resultado. Se o
+  (só a URL o liga), a calib e as escolhas visuais (`lerEscolhaDoJogador`:
+  caminho só destino, destaque do maduro, tom e estilo da barra; as do
+  jogador vão em `configuracao.escolhas_ignoradas`). Tudo vai em `configuracao` no resultado. Se o
   boot do ensaio falhar, a tela de erro tem VOLTAR AO SEU JOGO. Vida protegida,
   relógio a 1×, câmera automática desligada, animal sem autonomia. No fim,
   no CANCELAR E VOLTAR ou com o app no fundo, o resultado vai para a aba
@@ -1440,7 +1442,9 @@ GPU sozinho depende de onde o animal está.
   estações e percurso mais ~1–2 min de etapas.
 - **Medida:** o intervalo entre quadros do jogo (o quadro inteiro, como o
   registro) — média, p50, p95, p99, pior e fração acima de 17 e 34 ms — por
-  estação × clima, por trecho e no percurso inteiro; a soma dos passes da GPU
+  estação × clima, por trecho e no percurso inteiro; `agua_no_chao` no começo
+  de cada medição (cheia, umidade do chão no animal, chuva na água: a água
+  acumula com o tempo real, e a tempestade que chega mais molhada aparece); a soma dos passes da GPU
   onde há `EXT_disjoint_timer_query`, sem as 4 primeiras amostras de cada
   medição (a consulta chega atrasada: ainda são do aquecimento); `mais_pesada` é a de maior p50.
 - **Resultado:** `mapa_testes` no COPIAR REGISTRO e o botão COPIAR RESULTADO

@@ -1,4 +1,4 @@
-import { gravarPreferencia, lerPreferencia } from './armazenamento';
+import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import necessidadesJson from './data/necessidades.json';
 import {
   TOM_ORIGINAL,
@@ -24,7 +24,7 @@ const LER_BIOMA_S = 0.5;
 export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(dt: number): void } {
   const caixa = document.getElementById('necessidades');
   const botao = document.getElementById('tomBarra') as HTMLButtonElement | null;
-  let original = lerPreferencia(CHAVE_TOM) === 'original';
+  let original = lerEscolhaDoJogador(CHAVE_TOM) === 'original';
   let bioma: string | null = null;
   let lerS = 0;
   let atual: TomBioma = original ? TOM_ORIGINAL : tomDoBioma(null, BARRA.tom);

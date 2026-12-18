@@ -24,6 +24,20 @@ export function gravacaoEstaBloqueada(): boolean {
   return gravacaoBloqueada;
 }
 
+/** AC21: as escolhas do jogador que o ensaio deixou de lado (chave → o que ele tinha), para o resultado. */
+export const ESCOLHAS_IGNORADAS: Record<string, string | null> = {};
+
+/**
+ * AC21: uma escolha visual do jogador (HUD, caminho, destaque): no ensaio vale
+ * o padrão (`null`), e o valor dele fica em `ESCOLHAS_IGNORADAS`.
+ */
+export function lerEscolhaDoJogador(chave: string, fonte: FonteArmazenamento = doNavegador): string | null {
+  const v = lerPreferencia(chave, fonte);
+  if (!gravacaoBloqueada) return v;
+  ESCOLHAS_IGNORADAS[chave] = v;
+  return null;
+}
+
 export function lerPreferencia(chave: string, fonte: FonteArmazenamento = doNavegador): string | null {
   try {
     return fonte().getItem(chave);
