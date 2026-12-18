@@ -173,7 +173,9 @@ body.teclado #tecladoDica { display: block; }
 #necessidades {
   position: absolute;
   top: calc(env(safe-area-inset-top) + var(--topo-topo, 8px));
-  left: calc(env(safe-area-inset-left) + var(--topo-esquerda, 212px));
+  /* RT2: até a borda; cada estado aceso (`--estados-n`) abre o lugar dele à esquerda. */
+  left: calc(env(safe-area-inset-left) + var(--topo-esquerda, 8px) + var(--estados-n, 0) * var(--topo-estado, 14px));
+  transition: left 0.25s ease-out;
   right: calc(env(safe-area-inset-right) + var(--topo-direita, 10px));
   display: flex; flex-direction: column; gap: 3px; pointer-events: none;
   font-size: 8px; letter-spacing: 0.1em; color: var(--dim);
@@ -245,9 +247,9 @@ body.teclado #tecladoDica { display: block; }
 #necessidades.fisica [data-nec="sono"] i { background: var(--c-sono, #c38cff); }
 /* O símbolo do alerta fica por cima da pista (a pista corta só o cheio). */
 #necessidades.fisica .trecho em { z-index: 1; }
-/* Os quatro estados juntos cabem na margem de 12 % da tela de 411 px. */
+/* RT2: cada estado aceso cabe no `barra.topo.estado_px` (12 px e o vão) que a barra abre à esquerda. */
 #necessidades.fisica #iconesNec { gap: 2px; }
-#necessidades.fisica #iconesNec .simbolo { width: 10px; height: 10px; }
+#necessidades.fisica #iconesNec .simbolo { width: 12px; height: 12px; }
 /* E1b (BARRA: ANTIGA, para comparar): caixa amarela com moldura e ícones fixos. */
 #necessidades.antiga #molduraVida {
   height: 18px; border-radius: 5px;

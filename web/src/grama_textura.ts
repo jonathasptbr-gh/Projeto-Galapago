@@ -283,6 +283,29 @@ interface HasteJunco {
 /** R6b: cachos de folhas por arbusto no atlas (a copa vazada). */
 export const ARBUSTO_CACHOS: readonly [number, number] = [11, 14];
 /**
+ * RT2: a copa do arbusto no atlas (px de 128, y para cima): a elipse de
+ * centro (64, 62) e semieixos 52 × 48. `raioCopaArbusto` dá 0 no centro e 1
+ * no contorno.
+ */
+export function raioCopaArbusto(x: number, y: number): number {
+  return Math.hypot((x - 64) / 52, (y - 62) / 48);
+}
+/** RT2: até este raio a folha sempre fica; daí até o segundo ela rareia até `ARBUSTO_BORDA_FICA`. */
+export const ARBUSTO_BORDA: readonly [number, number] = [0.5, 1.0];
+/** RT2: a chance de a folha ficar na ponta de fora (e além dela). */
+export const ARBUSTO_BORDA_FICA = 0.14;
+/** RT2: chance de a folha do arbusto ficar, pelo raio da copa (cheio no miolo, esparso na margem). */
+export function arbustoFica(rho: number): number {
+  const [a, b] = ARBUSTO_BORDA;
+  if (rho <= a) return 1;
+  const t = Math.min(1, (rho - a) / (b - a));
+  // Suave nas duas pontas: o miolo emenda na borda e as pontas soltas não cortam seco.
+  return 1 - (1 - ARBUSTO_BORDA_FICA) * t * t * (3 - 2 * t);
+}
+/** RT2: o miolo cheio — semieixos x, y e o centro y (px) da elipse e as folhas soltas nela. */
+export const ARBUSTO_MIOLO: readonly [number, number, number] = [34, 28, 64];
+export const ARBUSTO_MIOLO_FOLHAS = 220;
+/**
  * B7 (lote L3): vão mínimo (px de 128) entre duas folhas do cartão que boia
  * (nenúfar, agrião, folhas caídas) — nenhuma encosta na outra.
  */
@@ -615,7 +638,21 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     // vãos entre eles (a luz passa e o cartão de trás aparece). Antes era uma
     // elipse cheia de discos (95–99% de cobertura): de qualquer ângulo o
     // cartão lia como uma placa.
+    // RT2 (TG2): o contorno denunciava o cartão — a borda era a parte MAIS
+    // cheia (anel 0,6–0,8 da copa a ~87 %) e o miolo a mais rala. Agora o
+    // miolo fica cheio (é onde o bicho se esconde) e as margens de fora
+    // rareiam: a folha some com a chance de `arbustoFica` pelo raio da copa
+    // e fica menor, em pontas soltas.
     const nC = ARBUSTO_CACHOS[0] + Math.floor(r() * (ARBUSTO_CACHOS[1] - ARBUSTO_CACHOS[0] + 1));
+    const folha = (fx: number, fy: number, ccy: number, raio: number): void => {
+      const rho = raioCopaArbusto(fx, fy);
+      if (r() > arbustoFica(rho)) return;
+      const alto = Math.min(1, fy / (L - 8));
+      // O lado de cima do cacho mais claro (a luz vem de cima).
+      const luz = Math.min(1, alto * 0.7 + 0.35 * (fy > ccy ? 1 : 0) * r() + r() * 0.2);
+      const menor = rho > ARBUSTO_BORDA[0] ? 1 - 0.35 * Math.min(1, (rho - ARBUSTO_BORDA[0]) / (ARBUSTO_BORDA[1] - ARBUSTO_BORDA[0])) : 1;
+      disco(col, fx, Math.min(L - 4, fy), raio * menor, misturaCor(fBase, fTopo, luz));
+    };
     for (let c = 0; c < nC; c++) {
       const a = (c / nC) * Math.PI * 2 + r() * 0.5, d = 0.25 + 0.75 * Math.sqrt(r());
       const ccx = 64 + Math.cos(a) * d * 44;
@@ -625,12 +662,15 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       const nf = 16 + Math.floor(r() * 10);
       for (let i = 0; i < nf; i++) {
         const fa = r() * Math.PI * 2, fd = Math.sqrt(r()) * rc;
-        const fx = ccx + Math.cos(fa) * fd, fy = ccy + Math.sin(fa) * fd * 0.85;
-        const alto = Math.min(1, fy / (L - 8));
-        // O lado de cima do cacho mais claro (a luz vem de cima).
-        const luz = Math.min(1, alto * 0.7 + 0.35 * (fy > ccy ? 1 : 0) * r() + r() * 0.2);
-        disco(col, fx, Math.min(L - 4, fy), 2.4 + r() * 2, misturaCor(fBase, fTopo, luz));
+        folha(ccx + Math.cos(fa) * fd, ccy + Math.sin(fa) * fd * 0.85, ccy, 2.4 + r() * 2);
       }
+    }
+    // O miolo cheio: folhas soltas na elipse de dentro, por cima dos galhos.
+    for (let i = 0; i < ARBUSTO_MIOLO_FOLHAS; i++) {
+      const fa = r() * Math.PI * 2, fd = Math.sqrt(r());
+      const fx = 64 + Math.cos(fa) * fd * ARBUSTO_MIOLO[0];
+      const fy = ARBUSTO_MIOLO[2] + Math.sin(fa) * fd * ARBUSTO_MIOLO[1];
+      folha(fx, fy, ARBUSTO_MIOLO[2], 2.6 + r() * 1.8);
     }
     if (col === 7) {
       for (let f = 0; f < 34; f++) {

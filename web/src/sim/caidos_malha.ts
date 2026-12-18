@@ -391,8 +391,19 @@ function raizeiraNua(o: Oficina, anel: V3[], c: V3, rt: number, r: () => number,
   }
 }
 
-/** R6: o comprimento do tronco recente (u, em +X) e onde a copa deitada assenta. */
-export const RECENTE = { comprimento: 5.4, centroCopa: 4.55, raio: 0.19 } as const;
+/**
+ * R6: o comprimento do tronco recente (u, em +X) e onde a copa deitada
+ * assenta. RT2 (TG2, "o tronco não aparece, só a raiz"): o tronco (raio
+ * `raio` no pé → `ponta` no fim, a medida das árvores do T1) deitava com a
+ * casca em y = 0 — o topo ficava a 0,36 → 0,19 u (× a escala 0,65–1,15),
+ * ABAIXO do topo do capim (`TOPO_DO_CAPIM`, 0,4), e a grama o cobria
+ * inteiro. Agora ele fica ERGUIDO, como a árvore que acabou de cair: o pé
+ * apoiado no prato de raízes em pé e a ponta nas pernadas (`ergue`, u acima
+ * do chão no pé e na ponta, somado ao centro da seção). Só o desenho: a
+ * grossura, a forma (`caidas.formasDeCaidas`: abrigo e ponte) e o colisor
+ * (B44(a)) não mudam.
+ */
+export const RECENTE = { comprimento: 5.4, centroCopa: 4.55, raio: 0.19, ponta: 0.1, ergue: [0.4, 0.2] } as const;
 /** R6: as formas da copa deitada (a árvore que caiu: folhosa, salgueiro ou conífera). */
 export const FORMAS_COPA_CAIDA = ['folhosa', 'salgueiro', 'conifera'] as const;
 export type FormaCopaCaida = (typeof FORMAS_COPA_CAIDA)[number];
@@ -408,6 +419,11 @@ export const COPA_CAIDA = { meioComprimento: 1.75, meiaLargura: 1.45, altura: 1.
  */
 export const TOPO_DO_CAPIM = 0.4;
 
+/** RT2: quanto o eixo do tronco recente sobe (u, escala 1) em t (0 no pé, 1 na ponta). */
+export function ergueRecente(t: number): number {
+  return RECENTE.ergue[0] + (RECENTE.ergue[1] - RECENTE.ergue[0]) * t;
+}
+
 /**
  * R6 — recente: a árvore viva que acabou de cair, deitada rente ao chão. O
  * tronco ainda tem a casca fresca (sem musgo), as pernadas abertas onde a
@@ -418,12 +434,15 @@ function caidoRecente(): MalhaCaido {
   const r = sorteio(0x7c1d10);
   const o = new Oficina();
   const L = 3.9, lados = 8, x0 = 0.18;
-  const raio = (t: number): number => RECENTE.raio + (0.1 - RECENTE.raio) * t;
+  const raio = (t: number): number => RECENTE.raio + (RECENTE.ponta - RECENTE.raio) * t;
   const { centros, raios } = eixoDeitado(L, raio, 6, r, x0);
+  // RT2: erguido do pé (no prato de raízes) até a ponta (nas pernadas).
+  centros.forEach((c, s) => { c[1] += ergueRecente(s / (centros.length - 1)); });
   tubo(o, { centros, raios, lados, cor: corCasca(lados, 0.22) });
   // As pernadas: três abrem da ponta, deitadas no chão e meio erguidas.
   const fim = centros[centros.length - 1];
-  const pernadas: Array<[number, V3, number]> = [[0.78, [0.75, 0.32, 0.62], 1.25], [0.9, [0.8, 0.22, -0.6], 1.2], [1, [1, 0.12, 0.08], 1.25]];
+  // RT2: com o tronco erguido, as pernadas descem até o chão (o apoio da ponta).
+  const pernadas: Array<[number, V3, number]> = [[0.78, [0.75, -0.08, 0.62], 1.25], [0.9, [0.8, -0.1, -0.6], 1.2], [1, [1, -0.14, 0.08], 1.25]];
   for (const [t, dir, comp] of pernadas) {
     const s = Math.min(centros.length - 2, Math.floor(t * (centros.length - 1)));
     const f = t * (centros.length - 1) - s;

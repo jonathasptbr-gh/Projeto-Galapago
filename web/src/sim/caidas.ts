@@ -62,7 +62,7 @@ export const RAIO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos_1: 0.11,
   Troncos_caidos_2: 0.14,
   Troncos_caidos_3: 0.16,
-  [`${PREFIXO_RECENTE}_0`]: (RECENTE.raio + 0.1) / 2,
+  [`${PREFIXO_RECENTE}_0`]: (RECENTE.raio + RECENTE.ponta) / 2,
 };
 
 /** O que o plano diz de um tronco caído (o `ItemFlora` serve). */
@@ -120,6 +120,8 @@ export function formasDeCaidas(itens: readonly ItemCaida[]): FormaCaida[] {
     if (it.tipo !== 'tronco_caido') continue;
     const s = Math.abs(it.escala[0]) || 1;
     const { L, raio, ang, dx, dz, x1, z1 } = eixoDaCaida(it);
+    // RT2: o desenho da recente fica erguido (`ergueRecente`), mas a forma não: o vão sob o
+    // tronco faria dela ponte (`ponteDeCaidas`) no chão plano, e o pulo (B44(a)) mudaria.
     const y0 = it.y + raio * 0.92;
     const forma: FormaCaida = {
       tipo: it.caida ?? 'antiga',

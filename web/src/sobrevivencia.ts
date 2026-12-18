@@ -465,7 +465,16 @@ export function criarSobrevivencia(opts: {
       el.trecho.classList.toggle('baixo', t.alerta === 'baixo');
       el.trecho.classList.toggle('zerado', t.alerta === 'zerado');
     }
-    for (const [nome, el] of icones) el.hidden = !g.estados.includes(nome as never);
+    let acesos = 0;
+    for (const [nome, el] of icones) {
+      el.hidden = !g.estados.includes(nome as never);
+      if (!el.hidden) acesos++;
+    }
+    // RT2: a barra vai até a borda esquerda; o estado aceso abre o lugar dele (`barra.topo.estado_px`).
+    if (caixa && caixa.dataset.estados !== String(acesos)) {
+      caixa.dataset.estados = String(acesos);
+      caixa.style.setProperty('--estados-n', String(acesos));
+    }
     desenharRastro();
   };
   const porte = (): void => {

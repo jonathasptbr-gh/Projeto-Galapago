@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { lerContornosT3, validarFloraT3, type MalhaT3 } from '../src/copa_t3_view';
 import {
   ESCALA, RAMOS_POR_CARTAO, geometriaDaSombraSimples, registrarSombraSimples, simplificarCopaDaSombra,
 } from '../src/copa_sombra_simples';
-import { OTIM } from '../src/otim';
 
 /**
  * AC15: a copa T3 do mapa de sombra é uma forma mais simples (um ramo em cada
@@ -89,7 +88,6 @@ describe('AC15 — a forma simplificada da copa (pura)', () => {
 });
 
 describe('AC15 — a troca só no passe de sombra', () => {
-  afterEach(() => { OTIM.copaSombraSimplificada = true; });
 
   function copa(): { geo: THREE.BufferGeometry; curva: THREE.InstancedBufferAttribute } {
     const geo = new THREE.BufferGeometry();
@@ -132,13 +130,10 @@ describe('AC15 — a troca só no passe de sombra', () => {
     expect(geometriaDaSombraSimples(geo)!.attributes.aCurva).toBe(nova);
   });
 
-  it('chave desligada, copa não registrada ou já indexada: a original fica', () => {
+  it('copa não registrada ou já indexada: a original fica', () => {
     const { geo } = copa();
     expect(geometriaDaSombraSimples(geo)).toBeNull();
     registrarSombraSimples(geo.attributes.position, modelo());
-    OTIM.copaSombraSimplificada = false;
-    expect(geometriaDaSombraSimples(geo)).toBeNull();
-    OTIM.copaSombraSimplificada = true;
     geo.setIndex([0, 1, 2]);
     expect(geometriaDaSombraSimples(geo)).toBeNull();
   });
@@ -155,8 +150,8 @@ describe('AC15 — a troca só no passe de sombra', () => {
     expect(Object.keys(s.attributes)).toEqual([]);
   });
 
-  it('padrão ligado (o jogo de hoje desenha a simplificada)', async () => {
+  it('RT2: fixa — a chave e o botão COPA NA SOMBRA saíram', async () => {
     const { OTIM: padrao } = await import('../src/otim');
-    expect(padrao.copaSombraSimplificada).toBe(true);
+    expect('copaSombraSimplificada' in padrao).toBe(false);
   });
 });

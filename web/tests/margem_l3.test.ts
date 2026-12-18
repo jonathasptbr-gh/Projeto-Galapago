@@ -10,7 +10,7 @@ import {
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
 import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
-import { BEIRA_LADO, JUNCO_HASTE, texturaBeira } from '../src/grama_textura';
+import { ARBUSTO_BORDA, ARBUSTO_BORDA_FICA, BEIRA_LADO, JUNCO_HASTE, arbustoFica, raioCopaArbusto, texturaBeira } from '../src/grama_textura';
 import { ALFA_BOIA } from '../src/grama_view';
 import { ALFA_LEITO } from '../src/terreno_relevo_view';
 import { CILIAR_ATE, CILIAR_DE, chanceCiliar, gerarVegetacao } from '../src/sim/mapa/vegetacao';
@@ -135,7 +135,30 @@ describe('R6b — arbustos, plantas finas e mata ciliar', () => {
       process.stdout.write(`R6b atlas: copa do arbusto (coluna ${col}) ${(100 * f).toFixed(0)}% cheia\n`);
       expect(f).toBeGreaterThan(0.35);
       expect(f).toBeLessThan(0.75);
+      // RT2 (TG2): o miolo cheio e as margens de fora esparsas (era o
+      // contrário: o anel 0,6–0,8 a ~87 % e o miolo a ~25–40 %).
+      const anel = (r0: number, r1: number): number => {
+        let n = 0, c = 0;
+        for (let y = 0; y < L; y++) {
+          for (let x = 0; x < L; x++) {
+            const rho = raioCopaArbusto(x, y);
+            if (rho < r0 || rho >= r1) continue;
+            n++;
+            if (opaco(col, x, y)) c++;
+          }
+        }
+        return c / n;
+      };
+      const miolo = anel(0, 0.5), meio = anel(0.6, 0.8), borda = anel(0.8, 1);
+      process.stdout.write(`RT2 atlas: arbusto (coluna ${col}) miolo ${(100 * miolo).toFixed(0)}%, 0,6–0,8 ${(100 * meio).toFixed(0)}%, borda ${(100 * borda).toFixed(0)}%\n`);
+      expect(miolo).toBeGreaterThan(0.85);
+      expect(meio).toBeLessThan(0.8);
+      expect(borda).toBeLessThan(0.3);
+      expect(borda).toBeLessThan(0.35 * miolo);
     }
+    expect(arbustoFica(0)).toBe(1);
+    expect(arbustoFica(ARBUSTO_BORDA[0])).toBe(1);
+    expect(arbustoFica(1)).toBeCloseTo(ARBUSTO_BORDA_FICA, 5);
   });
 
   it('mata ciliar: a chance só existe na faixa junto da água; nenhuma árvore na água', () => {

@@ -386,14 +386,17 @@ export function coresNoTom(tom: TomBioma, d: DefsTomBarra): Record<CorBarra, { b
 
 /**
  * R15: a barra no TOPO da tela, dentro da área segura; R15b: sem o cartão
- * (os detalhes foram para ⚙), da borda esquerda até o ⚙ à direita. Devolve o
- * canto esquerdo e o topo, em px CSS.
+ * (os detalhes foram para ⚙), da borda esquerda até o ⚙ à direita. RT2
+ * (TG2: "maior, até as bordas"): sem estado aceso ela vai até a borda
+ * esquerda; cada estado (frio, calor, queimadura, envenenado) que acende
+ * empurra o começo `estado_px` (a barra encolhe para ele caber à esquerda).
+ * Devolve o canto esquerdo e o topo, em px CSS.
  */
 export interface LugarBarraTopo {
-  /** Da borda esquerda (dentro da área segura) até os estados. */
+  /** Da borda esquerda (dentro da área segura) até a barra, sem estado aceso. */
   esquerda_px: number;
-  /** Espaço reservado aos estados (os quatro símbolos e os vãos). */
-  estados_px: number;
+  /** O lugar de cada estado aceso à esquerda da vida (o símbolo e o vão). */
+  estado_px: number;
   /** Do topo da área segura até a barra. */
   topo_px: number;
   /** Da borda direita da tela (dentro da área segura): o ⚙ e a folga. */
@@ -404,8 +407,9 @@ export function lugarNoTopo(
   l: LugarBarraTopo,
   seguro: { topo: number; esquerda: number; direita: number },
   larguraTela: number,
+  estados = 0,
 ): { esquerda: number; topo: number; largura: number } {
-  const esquerda = seguro.esquerda + l.esquerda_px + l.estados_px;
+  const esquerda = seguro.esquerda + l.esquerda_px + estados * l.estado_px;
   const direita = larguraTela - seguro.direita - l.direita_px;
   return { esquerda, topo: seguro.topo + l.topo_px, largura: Math.max(0, direita - esquerda) };
 }

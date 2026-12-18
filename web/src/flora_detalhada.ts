@@ -49,7 +49,7 @@ import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos } from './sim/caidos_malha';
-import { deitarCopa, lerNomeDaCopaCaida } from './sim/copa_deitada';
+import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida } from './sim/copa_deitada';
 import { aplicarCopaDeitada } from './copa_caida_view';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
@@ -368,6 +368,15 @@ let contornosT3: ContornosT3 | null = null;
 export function definirCartaoAjustadoCopas(ligado: boolean): void {
   if (OTIM.cartaoAjustadoCopas === ligado) return;
   OTIM.cartaoAjustadoCopas = ligado;
+  for (const f of sistemasT3) f();
+}
+/**
+ * RT2: a copa deitada com ~50 % (ligado) ou ~70 % das folhas (`OTIM.copaCaidaRala`);
+ * troca na hora os atributos das deitadas vivas (as duas ficam guardadas).
+ */
+export function definirCopaCaidaRala(ligado: boolean): void {
+  if (OTIM.copaCaidaRala === ligado) return;
+  OTIM.copaCaidaRala = ligado;
   for (const f of sistemasT3) f();
 }
 /** Busca `flora_t3.json` uma vez (só quando a qualidade pede). */
@@ -974,14 +983,15 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const copa = lerNomeDaCopaCaida(nome).copa;
     if (!copa) return null;
     const ajustado = fonte === 't3' && OTIM.cartaoAjustadoCopas && contornosT3 !== null;
-    const chave = `${nome}|${fonte}${ajustado ? '|ajustado' : ''}`;
+    const folhas = OTIM.copaCaidaRala ? COPA_DEITADA.folhas : COPA_DEITADA.folhasAntes;
+    const chave = `${nome}|${fonte}${ajustado ? '|ajustado' : ''}|${folhas}`;
     const pronto = feitosDeitada.get(chave);
     if (pronto !== undefined) return pronto;
     let feito: AtributosMalha | null = null;
     if (fonte === 't3') {
       const original = malhasT3?.[copa];
       if (original) {
-        const d = deitarCopa(original);
+        const d = deitarCopa(original, folhas);
         const malha = ajustado ? ajustarCartoesT3(d, contornosT3!) : d;
         const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
         compactarGeometria(geo);
@@ -995,7 +1005,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     } else {
       const original = copasEstilo?.[copa];
       if (original) {
-        const d = deitarCopa(original);
+        const d = deitarCopa(original, folhas);
         const geo = makeGeometry({ v: d.v.slice(), n: d.n.slice(), c: d.c.slice(), i: [], tri: d.tri });
         feito = atributosDe(compactarGeometria(geo));
       }

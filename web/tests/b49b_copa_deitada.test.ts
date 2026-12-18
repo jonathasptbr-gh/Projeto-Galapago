@@ -38,8 +38,8 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
     expect(d.c).toEqual(r.c);
     expect('p' in d).toBe(false);
     expect(d.tri).toBe(r.c.length / 3);
-    // B49c: ~70 % das folhas da copa em pé, cartões inteiros (o sorteio igual nos 3 vértices).
-    expect(d.tri / (em.c.length / 3)).toBeGreaterThan(COPA_DEITADA.folhas - 0.06);
+    // B49c/RT2: a fração `folhas` da copa em pé (o sorteio por cartão varia ±0,08), cartões inteiros (o sorteio igual nos 3 vértices).
+    expect(d.tri / (em.c.length / 3)).toBeGreaterThan(COPA_DEITADA.folhas - 0.08);
     expect(d.tri / (em.c.length / 3)).toBeLessThan(COPA_DEITADA.folhas + 0.06);
     for (let t = 0; t < d.tri; t++) {
       expect(d.b![t * 12 + 3]).toBeLessThan(COPA_DEITADA.folhas);
@@ -92,7 +92,7 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
       const g = face(d.v, t);
       expect(f[1] * g[0] - f[0] * g[1] + f[2] * g[2]).toBeGreaterThan(0);
     }
-    expect(total).toBeGreaterThan(700);
+    expect(total).toBeGreaterThan(400);
   });
 });
 
@@ -114,5 +114,25 @@ describe('B49b — o plano: a copa deitada é a da árvore que caiu', () => {
       }
     }
     expect(n).toBeGreaterThan(0);
+  });
+});
+
+describe('RT2 — copa caída mais rala (TG2: "ainda densa a ~70 %")', () => {
+  it('~50 % das folhas da árvore em pé, e a de 70 % fica para comparar (as que ficam nos 50 % estão nos 70 %)', () => {
+    expect(COPA_DEITADA.folhas).toBe(0.5);
+    expect(COPA_DEITADA.folhasAntes).toBe(0.7);
+    for (const nome of ['Folhas_Carvalho_0', 'Folhas_Mata_0', 'Folhas_Salgueiro_0', 'Folhas_Conifera_0']) {
+      const em = T3[nome];
+      const rala = deitarCopa(em), antes = deitarCopa(em, COPA_DEITADA.folhasAntes);
+      const total = em.c.length / 3;
+      expect(rala.tri / total, nome).toBeGreaterThan(0.42);
+      expect(rala.tri / total, nome).toBeLessThan(0.58);
+      expect(antes.tri / total, nome).toBeGreaterThan(0.62);
+      expect(rala.tri / antes.tri, nome).toBeLessThan(0.78);
+      // Sorteio uniforme pelo mesmo `b.w`: a rala é um pedaço da de antes (a silhueta não muda).
+      const ws = new Set<number>();
+      for (let t = 0; t < antes.tri; t++) ws.add(antes.b![t * 12 + 3]);
+      for (let t = 0; t < rala.tri; t++) expect(ws.has(rala.b![t * 12 + 3])).toBe(true);
+    }
   });
 });

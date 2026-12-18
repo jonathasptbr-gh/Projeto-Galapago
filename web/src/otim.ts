@@ -353,13 +353,12 @@ export const OTIM = {
    */
   copaSombraCincoAmostras: true,
   /**
-   * AC15: no mapa de sombra a copa T3 vai SIMPLIFICADA (um ramo em cada 3,
-   * maior e puxado para dentro; o miolo inteiro; `copa_sombra_simples`); a
-   * cor da copa na tela é a mesma. Desligada: a copa inteira de antes. Botão
-   * COPA NA SOMBRA em ⚙ › TESTES DA VERSÃO e etapa `copas-sombra-de-antes`
-   * no TESTE DE GPU.
+   * RT2: a copa deitada da caída recente com ~50 % das folhas da árvore em pé
+   * (`COPA_DEITADA.folhas`); desligada, os ~70 % do B49c. Escolha visual do
+   * teste guiado: botão COPA CAÍDA em ⚙ › TESTES DA VERSÃO (troca ao vivo,
+   * `definirCopaCaidaRala`).
    */
-  copaSombraSimplificada: true,
+  copaCaidaRala: true,
   /**
    * AC16 [medição]: o shader da lâmina de lago e rio leva os ramos do R8 e do
    * B45 (o de hoje: o ANTIGO é fixo desde o B45d e eles nunca rodam). Só o

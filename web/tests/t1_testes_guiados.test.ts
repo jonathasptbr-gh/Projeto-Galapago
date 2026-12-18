@@ -76,18 +76,19 @@ describe('T1: os dados de dados/testes_guiados/', () => {
 
   it('T1b: os testes aprovados saíram (AU1b, R17, as escolhas do T1) e os passos aprovados também', () => {
     const lotes = testesDosDados().map((t) => t.lote);
-    // RT1: os do TG1 aplicados (B45c, R14b, B49, R15b, AC13) saíram; o RT1 traz os retoques.
-    for (const l of ['AU1b', 'R17', 'T1', 'B45c', 'R14b', 'B49', 'R15b', 'AC13']) expect(lotes).not.toContain(l);
-    expect(lotes).toContain('RT1');
+    // RT1: os do TG1 aplicados (B45c, R14b, B49, R15b, AC13) saíram. RT2: os do TG2 também (RT1, AC15); o RT2 traz os retoques.
+    for (const l of ['AU1b', 'R17', 'T1', 'B45c', 'R14b', 'B49', 'R15b', 'AC13', 'RT1', 'AC15']) expect(lotes).not.toContain(l);
+    expect(lotes).toContain('RT2');
   });
 
   it.each(arquivos)('%s: os botões citados existem em ⚙ (qualquer seção)', (f) => {
     for (const p of lerArquivo(f).passos) for (const id of p.botoes ?? []) expect(PAINEL, `${f} › ${p.id} › ${id}`).toContain(`id="${id}"`);
   });
 
-  it('o RT1 cita a SOBREVIVÊNCIA (outra seção de ⚙) no passo da barra', () => {
-    const rt1 = testesDosDados().find((t) => t.lote === 'RT1');
-    expect(rt1?.passos.find((p) => p.id === 'barra-mais-plana')?.botoes).toContain('sobrevivencia');
+  it('o RT2 cita a SOBREVIVÊNCIA (outra seção de ⚙) no passo da barra e a COPA CAÍDA no da copa', () => {
+    const rt2 = testesDosDados().find((t) => t.lote === 'RT2');
+    expect(rt2?.passos.find((p) => p.id === 'barra-maior')?.botoes).toContain('sobrevivencia');
+    expect(rt2?.passos.find((p) => p.id === 'copa-caida-50')?.botoes).toContain('testeCopaCaida');
   });
 });
 

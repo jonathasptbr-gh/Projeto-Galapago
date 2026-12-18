@@ -729,14 +729,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * Lote 6 (`OTIM.sombraIndexada`): durante `desenho`, cada malha que vai ao
    * passe com material de profundidade já compilado desenha a gêmea indexada
    * da geometria dela (`sombra_indexada`); depois a original volta.
-   * AC15 (`OTIM.copaSombraSimplificada`): a copa T3 desenha antes a forma
-   * simplificada (`copa_sombra_simples`), e a gêmea indexada sai dela.
+   * AC15 (fixa desde o RT2): a copa T3 desenha antes a forma simplificada
+   * (`copa_sombra_simples`), e a gêmea indexada sai dela.
    */
   const comGemeas = (cena: THREE.Object3D, desenho: () => void): void => {
-    if (!OTIM.sombraIndexada && !OTIM.copaSombraSimplificada) {
-      desenho();
-      return;
-    }
     let simples = 0;
     cena.traverseVisible((o) => {
       const m = o as THREE.Mesh;

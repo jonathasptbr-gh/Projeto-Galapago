@@ -5,7 +5,7 @@ import { resumoDaFlora } from '../src/sim/flora_plano';
 import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import {
   COPA_CAIDA, FORMAS_COPA_CAIDA, MEDIDA_RAIZ, PREFIXO_COPA_CAIDA, PREFIXO_RECENTE, RAIZES_ANTIGA, RAIZES_RECENTE, RECENTE,
-  malhasDeCaidos,
+  TOPO_DO_CAPIM, ergueRecente, malhasDeCaidos,
 } from '../src/sim/caidos_malha';
 import {
   ENCOSTA, PROPORCAO_RECENTE, abrigoDeCaidas, caidaMaisPerto, caidaRecente, formasDeCaidas, ponteDeCaidas, pontoDeVista,
@@ -236,5 +236,26 @@ describe('R6 — para que serve', () => {
     const p = pontoDeVista(a);
     expect(abrigoDeCaidas([a], p.x, p.z)).toBe(0);
     expect(Math.hypot(p.x - 2.15, p.z)).toBeLessThan(2);
+  });
+});
+
+describe('RT2 — o tronco da recente fica acima do capim', () => {
+  it('o tronco, da raiz até a copa deitada, passa do topo do capim (antes ficava todo abaixo)', () => {
+    const m = malhasDeCaidos('r6')[`${PREFIXO_RECENTE}_0`];
+    // A copa deitada começa em centroCopa − meioComprimento (~2,8 u): o trecho à vista vai até ali.
+    const fim = RECENTE.centroCopa - COPA_CAIDA.meioComprimento;
+    // Os anéis do tubo ficam a cada 0,65 u: a fatia de 0,7 u pega um.
+    for (let x = 0.3; x < fim; x += 0.65) {
+      let topo = -Infinity;
+      for (let i = 0; i < m.v.length; i += 3) {
+        if (m.v[i] >= x && m.v[i] < x + 0.7 && Math.abs(m.v[i + 2]) < 0.5) topo = Math.max(topo, m.v[i + 1]);
+      }
+      // Escala 1: o topo da casca bem acima do capim; na menor (0,65) o pé ainda passa.
+      expect(topo, `x = ${x.toFixed(1)}`).toBeGreaterThan(TOPO_DO_CAPIM + 0.1);
+      if (x < 1.6) expect(topo * 0.65, `x = ${x.toFixed(1)} na escala 0,65`).toBeGreaterThan(TOPO_DO_CAPIM);
+    }
+    // A grossura fica a do T1 (o colisor do B44(a) não muda).
+    expect(RECENTE.raio).toBeLessThanOrEqual(0.19);
+    expect(ergueRecente(0)).toBeGreaterThan(ergueRecente(1));
   });
 });

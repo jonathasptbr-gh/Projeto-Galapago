@@ -1,7 +1,7 @@
 import { gravarPreferencia, lerPreferencia } from './armazenamento';
 import { NITIDEZ_PADRAO, nitidezDaUrl } from './nitidez';
 import { OTIM } from './otim';
-import { definirCartaoAjustadoCopas } from './flora_detalhada';
+import { definirCartaoAjustadoCopas, definirCopaCaidaRala } from './flora_detalhada';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
@@ -127,16 +127,16 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // AC15: a copa T3 no mapa de sombra simplificada (SIMPLES) ou a inteira de antes (DE ANTES); a cor da copa é a mesma.
-    botao: 'testeCopaSombra', nome: 'COPA NA SOMBRA', param: 'copaSombra', chave: 'galapago-teste-copa-sombra',
-    ler: () => OTIM.copaSombraSimplificada, escrever: (_a, on) => { OTIM.copaSombraSimplificada = on; },
-    sim: 'SIMPLES', nao: 'DE ANTES',
-  },
-  {
     // AC16: a cáustica nova da água (rede de células numa textura, 2 leituras) × a de hoje; recompila a lâmina no próximo desenho.
     botao: 'testeCausticaNova', nome: 'CÁUSTICA', param: 'causticaNova', chave: 'galapago-teste-caustica-nova-ac16',
     ler: () => OTIM.aguaCausticaNova, escrever: (_a, on) => { OTIM.aguaCausticaNova = on; },
     sim: 'NOVA', nao: 'ATUAL',
+  },
+  {
+    // RT2: a copa deitada da caída recente com ~50 % das folhas ou os ~70 % do B49c; troca ao vivo.
+    botao: 'testeCopaCaida', nome: 'COPA CAÍDA', param: 'copaCaida', chave: 'galapago-teste-copa-caida',
+    ler: () => OTIM.copaCaidaRala, escrever: (_a, on) => { definirCopaCaidaRala(on); },
+    sim: '50 %', nao: '70 %',
   },
 ];
 

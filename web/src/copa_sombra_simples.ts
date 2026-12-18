@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { OTIM } from './otim';
 import type { ContornosT3, MalhaT3 } from './copa_t3_view';
 
 /*
- * AC15 — COPA SIMPLIFICADA SÓ NO MAPA DE SOMBRA (chave `OTIM.copaSombraSimplificada`).
+ * AC15 — COPA SIMPLIFICADA SÓ NO MAPA DE SOMBRA (aprovada no TG2; fixa desde o RT2, sem chave).
  *
  * O TESTE DE GPU da 0.1.159 mediu que a copa T3 no mapa de sombra custa ~5 ms
  * (etapa `copas-fora-da-sombra`), quase tudo vértice: o mapa roda o vértice de
@@ -153,12 +152,11 @@ function soltar(geo: THREE.BufferGeometry): void {
 
 /**
  * A geometria que o passe de sombra desenha no lugar de `geo` (a copa T3 de
- * um chunk ou de um bloco), ou `null` (chave desligada, ou não é copa T3
- * registrada). Os atributos de instância (`aCurva`) são os MESMOS objetos da
+ * um chunk ou de um bloco), ou `null` (não é copa T3 registrada). Os atributos de instância (`aCurva`) são os MESMOS objetos da
  * original; a esfera e a caixa também (o corte do passe não muda).
  */
 export function geometriaDaSombraSimples(geo: THREE.BufferGeometry): THREE.BufferGeometry | null {
-  if (!OTIM.copaSombraSimplificada || geo.index !== null) return null;
+  if (geo.index !== null) return null;
   const pos = geo.attributes.position;
   const modelo = pos ? modelos.get(pos) : undefined;
   if (modelo === undefined) return null;

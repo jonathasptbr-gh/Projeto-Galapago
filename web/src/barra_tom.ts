@@ -32,7 +32,9 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
 
   if (caixa) {
     const t = BARRA.topo;
-    caixa.style.setProperty('--topo-esquerda', `${t.esquerda_px + t.estados_px}px`);
+    // RT2: a barra começa na borda; cada estado aceso a empurra `estado_px` (`--estados-n`, de `sobrevivencia.ts`).
+    caixa.style.setProperty('--topo-esquerda', `${t.esquerda_px}px`);
+    caixa.style.setProperty('--topo-estado', `${t.estado_px}px`);
     caixa.style.setProperty('--topo-topo', `${t.topo_px}px`);
     caixa.style.setProperty('--topo-direita', `${t.direita_px}px`);
   }

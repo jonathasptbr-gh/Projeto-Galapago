@@ -40,6 +40,9 @@
  * mesmo da queda de outono — os dois triângulos do miolo têm o mesmo), na do
  * estilo (uma folha por triângulo) por um hash do triângulo. Sorteio
  * uniforme, então a silhueta e a medida não mudam.
+ *
+ * RT2 (TG2, operador: "ainda densa"): ~50 % (`COPA_DEITADA.folhas`), com a
+ * de 70 % ao lado para comparar no teste guiado (`OTIM.copaCaidaRala`).
  */
 import { COPA_CAIDA, PREFIXO_COPA_CAIDA, TOPO_DO_CAPIM, type FormaCopaCaida } from './caidos_malha';
 
@@ -58,8 +61,13 @@ export const COPA_DEITADA = {
    * capim, que a segura (no chão, sumiria nele, como a copa da 0.1.122).
    */
   chao: TOPO_DO_CAPIM - 0.1,
-  /** B49c: a fração das folhas (cartões) da copa em pé que a deitada leva. */
-  folhas: 0.7,
+  /**
+   * B49c: a fração das folhas (cartões) da copa em pé que a deitada leva.
+   * RT2 (TG2: "ainda densa a ~70 %"): 50 %; a de antes (`folhasAntes`) fica
+   * para comparar (COPA CAÍDA em ⚙ › TESTES DA VERSÃO).
+   */
+  folhas: 0.5,
+  folhasAntes: 0.7,
 } as const;
 
 /** Separador do nome: `Copas_caidas_<forma>@Folhas_<Espécie>_<n>`. */
@@ -118,8 +126,8 @@ export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = C
   return out;
 }
 
-/** A copa deitada (mesmo tipo da de entrada, sem o pêndulo e com ~70 % das folhas, B49c) e `tri`. */
-export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M): Omit<M, 'p'> & { tri: number } {
+/** A copa deitada (mesmo tipo da de entrada, sem o pêndulo e com a fração `folhas` das folhas, B49c/RT2) e `tri`. */
+export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number = COPA_DEITADA.folhas): Omit<M, 'p'> & { tri: number } {
   // A faixa da copa em pé (a inteira: a medida e a compressão não mudam com o B49c):
   // a altura pelo galho (a cortina conta de onde pende) e o raio.
   let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity, r = 0;
@@ -131,7 +139,7 @@ export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M): Omit<M, 'p'> &
     if (x > x1) x1 = x;
     r = Math.max(r, Math.hypot(x, z));
   }
-  const m = rarearCopa(emPe);
+  const m = rarearCopa(emPe, folhas);
   const nv = m.c.length;
   const queda = (i: number): number => (m.p ? Math.max(0, m.p[i * 3]) : 0);
   const { meioComprimento: A, meiaLargura: B, base, topo, escala, chao } = COPA_DEITADA;
