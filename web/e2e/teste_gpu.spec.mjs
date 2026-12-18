@@ -129,10 +129,10 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 41 etapas (sombra ×11 com a faixa esmaecendo do AC13, grama ×5, copas ×6, opacos sem ordem, sem mediump, flora, flora-recorte, troncos, água ×2, chão,
+    // ALTA: 42 etapas (sombra ×11 com a faixa esmaecendo do AC13, grama ×5, copas ×6, vento das árvores parado (B50c), opacos sem ordem, sem mediump, flora, flora-recorte, troncos, água ×2, chão,
     // céu, feixes, névoa, nitidez, partículas, cenário vivo, mancha dos cogumelos e sombra das moitas da beira (R14b; R14c tirou a mancha das plantas),
     // lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(83);
+    expect(inicio).toBe(85);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
