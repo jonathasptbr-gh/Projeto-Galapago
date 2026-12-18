@@ -289,3 +289,22 @@ afinidade para liberar o controle tende a frustrar.
   - item 18: as mensagens do pesquisador sobem de peso.
   O esqueleto não muda: ele já joga como controle direto com afinidade
   mínima.
+
+### 11.1 Bola de pelo e reprodução (operador, 2026-12-18)
+
+- **A bola de pelo é um slime peludo** ([conceito 1](estudos/bola-de-pelo/conceito-1-slime.jpg)):
+  - low-poly e sem pernas, anda quicando;
+  - quatro estados: parada, carga (achata), salto (estica) e pouso (espalha);
+  - a carga e o salto são o bote do E2b;
+  - o "splat" do pouso mostra, sem dizer, que o corpo é artificial.
+- **Só a linhagem do jogador é slime.** Você e os seus filhos nascem slime.
+  A fauna se reproduz dentro da espécie (o lobo tem lobinho) e a natureza
+  continua natural. O filhote órfão encontrado no mundo é um filhote natural
+  da espécie dele.
+- **O filho nasce de vínculo e broto, nunca de cruzamento.** Um ritual de
+  convivência com um parceiro da fauna (brincar, dividir comida, dormir
+  junto) deixa o corpo adaptável colher o DNA do parceiro e gerar um broto,
+  uma bola de pelo nova. Nenhuma espécie é incompatível.
+- **Herança:** personalidade e tendências vêm do jogador. Os traços do
+  parceiro puxam o filho para o arquétipo dele ao crescer. O ambiente onde
+  o filho vive decide o resto, pelo filtro do arquétipo.
