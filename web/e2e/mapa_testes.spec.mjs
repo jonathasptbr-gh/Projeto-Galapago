@@ -1,0 +1,98 @@
+import { expect, test } from '@playwright/test';
+
+// AC21 — MAPA DE TESTES: o roteiro curto (2 estações, 1 clima, poucos quadros, 2
+// etapas do TESTE DE GPU) roda no mundo de ensaio, volta ao jogo do jogador com
+// o save intacto e dá o mesmo roteiro duas vezes. O SwiftShader não diz nada de
+// tempo: a prova confere o JSON, a volta e a repetição, não números.
+test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async ({ page }) => {
+  test.setTimeout(900_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
+  page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
+  });
+  await page.setViewportSize({ width: 240, height: 420 });
+  // Cada carga: o localStorage inteiro no começo, antes de o jogo gravar algo.
+  await page.addInitScript(() => {
+    const o = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      o[k] = localStorage.getItem(k);
+    }
+    window.__ls0 = o;
+  });
+
+  const esperarJogo = async () => {
+    await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 300_000 });
+    await expect(page.locator('#loading')).toHaveClass(/off/);
+  };
+  const lugar = () => page.evaluate(() => {
+    const r = JSON.parse(window.__GALAPAGO__.registro());
+    return { semente: r.janela.semente, x: r.janela.origem[0] + r.corpo.pos[0] / 32, z: r.janela.origem[1] + r.corpo.pos[1] / 32 };
+  });
+
+  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await esperarJogo();
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    g.corpo._autoEspera = 1e9;
+    g.corpo.autonomia = 'parado';
+  });
+  // O botão mora em MEDIÇÃO E TESTES, com a frase do que faz.
+  await expect(page.locator('#grupoMedicao #mapaTestes')).toHaveText('MAPA DE TESTES (≈5 MIN)');
+  const antes = await lugar();
+
+  const rodar = async () => {
+    await page.evaluate(() => window.__GALAPAGO__.irAoMapaTestes(true));
+    await page.waitForURL(/ensaio=1/, { timeout: 120_000 });
+    await esperarJogo();
+    await page.waitForFunction(() => window.__GALAPAGO__?.ensaio === true, null, { timeout: 120_000 });
+    const ensaio = await page.evaluate(() => ({ ls: window.__ls0, semente: JSON.parse(window.__GALAPAGO__.registro()).janela.semente }));
+    // O roteiro anda sozinho até voltar ao endereço do jogador.
+    await page.waitForURL((u) => !u.searchParams.has('ensaio'), { timeout: 800_000 });
+    await esperarJogo();
+    await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestesResultado?.(), null, { timeout: 120_000 });
+    const volta = await page.evaluate(() => ({ ls: window.__ls0, r: window.__GALAPAGO__.mapaTestesResultado() }));
+    return { ensaio, volta, depois: await lugar() };
+  };
+
+  const a = await rodar();
+  // O ensaio é o mundo fixo, não o do jogador.
+  expect(a.ensaio.semente).toBe(20261130);
+  // Nada gravado no ensaio: o armazenamento na volta é o mesmo da chegada ao ensaio.
+  expect(a.volta.ls).toEqual(a.ensaio.ls);
+  // O jogo do jogador voltou: a mesma semente e o mesmo lugar.
+  expect(a.depois.semente).toBe(antes.semente);
+  expect(Math.hypot(a.depois.x - antes.x, a.depois.z - antes.z)).toBeLessThan(0.5);
+
+  const m = a.volta.r.mapa_testes;
+  expect(m.estado).toBe('fim');
+  expect(m.roteiro).toBe('curto');
+  expect(m).toHaveProperty('sha');
+  expect(typeof m.versao).toBe('string');
+  expect(m.qualidade).toBeTruthy();
+  expect(m.dpr).toBeGreaterThan(0);
+  expect(m.medidas.map((x) => [x.estacao, x.clima])).toEqual([['mata', 'dia_limpo'], ['campo', 'dia_limpo']]);
+  for (const x of m.medidas) {
+    expect(x.quadro.quadros).toBeGreaterThan(0);
+    for (const k of ['media_ms', 'p50_ms', 'p95_ms', 'p99_ms', 'pior_ms']) expect(x.quadro).toHaveProperty(k);
+    expect(x.clima_real.tipo).toBe('limpo');
+  }
+  expect(m.percurso.trechos.map((t) => t.modo)).toEqual(['andando', 'trotando', 'correndo']);
+  expect(m.etapas.estacao).toBe('mata');
+  expect(m.etapas.estado).toBe('fim');
+  expect(m.etapas.resultado.etapas.map((e) => e.id).sort()).toEqual(['ceu', 'lobo']);
+  // O resultado também vai no COPIAR REGISTRO e aparece em MEDIÇÃO E TESTES.
+  expect(await page.evaluate(() => JSON.parse(window.__GALAPAGO__.registro()).mapa_testes.estado)).toBe('fim');
+  await expect(page.locator('#mapaTestesCopiar')).toHaveText('COPIAR RESULTADO DO MAPA');
+
+  await test.step('duas rodadas: as mesmas posições, climas e horas', async () => {
+    const b = await rodar();
+    const roteiro = (r) => r.mapa_testes.medidas.map((x) => [x.estacao, x.clima, x.pos, x.clima_real.tipo, Math.round(x.clima_real.hora * 10)]);
+    expect(roteiro(b.volta.r)).toEqual(roteiro(a.volta.r));
+    expect(b.volta.ls).toEqual(b.ensaio.ls);
+    expect(Math.hypot(b.depois.x - antes.x, b.depois.z - antes.z)).toBeLessThan(0.5);
+  });
+  expect(errors).toEqual([]);
+});

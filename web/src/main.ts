@@ -139,7 +139,8 @@ import { aquecerTroca } from './aquecer_troca';
 import { ESTADO_AQUECER, definirCompiladorFaltantes, prepararAquecimentos } from './aquecer_programas';
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
-import { TesteGpuJogo } from './teste_gpu_jogo';
+import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
+import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, resultadoGuardado } from './mapa_testes_view';
 import { MedidorStreaming } from './metrica_streaming';
 import {
   arred,
@@ -354,7 +355,9 @@ const sobrevivencia = criarSobrevivencia({
   aoMorrer: apagarVidaGuardada,
 });
 // E5c: a vida guardada volta antes do boot (relógio e posição, em `iniciarSistemas`/`bootJanela`).
-const vidaGuardada = lerVidaGuardada();
+/** AC21: a página é o mundo de ensaio do MAPA DE TESTES (sem ler nem gravar o save do jogador). */
+const ENSAIO = modoEnsaio();
+const vidaGuardada = ENSAIO ? null : lerVidaGuardada();
 if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
 
 /**
@@ -749,6 +752,7 @@ function ligarGpuNoRegistro(): boolean {
   if (!c) return false;
   c.aoQuadro = (sombra, cena, meio, final) => {
     if (OTIM.registroDetalhado) desempenho.quadroGpu(performance.now(), sombra, cena, meio, final);
+    mapaTestes?.quadroGpu(sombra + cena + meio + final);
   };
   return true;
 }
@@ -1040,6 +1044,133 @@ const testeGpu = new TesteGpuJogo({
   dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, modo, imagem: modoImagem.nome, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
   semente: () => mapaJanela?.semente ?? gerente?.semente ?? 42,
 });
+/** AC21: o MAPA DE TESTES (só no mundo de ensaio, `?ensaio=1`). */
+let mapaTestes: MapaTestes | null = null;
+/** E5c: a gravação da vida (o MAPA DE TESTES grava antes de ir ao ensaio). */
+let salvarVidaAgora: { gravar(): void } | null = null;
+/** AC21: o save do jogador gravado agora (vida e edições), antes de ir ao ensaio. */
+function gravarSaveAgora(): void {
+  salvarEdicoesRelevo();
+  salvarVidaAgora?.gravar();
+}
+/** AC21: o zoom do começo (o ensaio o repõe a cada estação). */
+const ALTURA_ENSAIO = rig.height;
+/**
+ * AC21: liga o roteiro no mundo de ensaio — vida protegida, relógio a 1×, sem
+ * câmera automática; o animal parado, sem autonomia, nas estações.
+ */
+function iniciarEnsaio(): void {
+  sobrevivencia.proteger(true);
+  tempo?.definirVelocidade(1);
+  cameraAuto = false;
+  cameraAutoDelay = 0;
+  const pontosSim = (pontos: [number, number][]): Vec2[] => {
+    // A rota como um traço: um ponto por metro entre os pontos do trecho.
+    if (!corpo) return [];
+    const r: Vec2[] = [];
+    let [ax, az] = [paraCena(corpo.pos).x, paraCena(corpo.pos).z];
+    for (const [x, z] of pontos) {
+      const n = Math.max(1, Math.ceil(Math.hypot(x - ax, z - az)));
+      for (let k = 1; k <= n; k++) r.push(simDeMundo(ax + ((x - ax) * k) / n, az + ((z - az) * k) / n));
+      [ax, az] = [x, z];
+    }
+    return r;
+  };
+  mapaTestes = new MapaTestes({
+    pronto: () => !!corpo && !!mundo && !!tempo && !!clima && !!coordenador,
+    janelaPronta: () => !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto',
+    programasProntos: () => programasProntos(pipeline.renderer),
+    posicao: () => (corpo ? paraCena(corpo.pos) : { x: Number.NaN, z: Number.NaN }),
+    porEm: (x, z, yaw) => {
+      if (!corpo || !mundo) return;
+      corpo.cancelarRota();
+      corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, mundo, alvos);
+      corpo._autoEspera = 1e9;
+      corpo.autonomia = 'parado';
+      corpo.pos = simDeMundo(x, z);
+      corpo.olhar = v2(0, -1);
+      rig.yaw = yaw;
+      rig.setHeight(ALTURA_ENSAIO);
+    },
+    clima: (estado, hora) => {
+      if (!clima || !tempo) return;
+      clima.forcar(estado);
+      tempo.pularPara({ estacao: CONFIG_MAPA.estacao, diaDaEstacao: CONFIG_MAPA.dia, hora });
+      hud.setClimaForcado(estado.toUpperCase());
+      atualizarHudTempo();
+    },
+    hora: (hora) => {
+      tempo?.pularPara({ estacao: CONFIG_MAPA.estacao, diaDaEstacao: CONFIG_MAPA.dia, hora });
+    },
+    climaAgora: () => ({
+      tipo: climaAgora?.tipo ?? '?',
+      chuva: Number((climaAgora?.chuva ?? 0).toFixed(2)),
+      neblina: Number((climaAgora?.neblina ?? 0).toFixed(2)),
+      hora: Number((tempo?.estado().hora ?? 0).toFixed(2)),
+    }),
+    mover: (pontos, modo) => {
+      if (!corpo || !mundo) return;
+      let pts: Vec2[];
+      if (modo === 'andando') {
+        // Um passo curto de caminhada (abaixo de `caminhada_max_px`) rumo ao ponto.
+        const aqui = paraCena(corpo.pos);
+        const [x, z] = pontos[0];
+        const k = Math.min(1, 1.2 / Math.max(1e-6, Math.hypot(x - aqui.x, z - aqui.z)));
+        pts = [simDeMundo(aqui.x + (x - aqui.x) * k, aqui.z + (z - aqui.z) * k)];
+      } else pts = pontosSim(pontos);
+      if (!pts.length) return;
+      corpo.energia = 1;
+      corpo.comandar({ acao: 'mover', alvo: pts[pts.length - 1], pontos: pts, direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+      if (modo === 'correndo') corpo.comandar({ acao: 'segurar' } as ComandoCorpo, mundo, alvos);
+    },
+    emRota: () => !!corpo && (corpo.emRota() || corpo.emInercia()),
+    pular: () => {
+      if (corpo && mundo) corpo.comandar({ acao: 'pular' } as ComandoCorpo, mundo, alvos);
+    },
+    janela: () => (mapaJanela ? mapaJanela.origem.join(',') : ''),
+    testeGpu,
+    dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome, dispositivo: dispositivo() }),
+  });
+}
+/**
+ * AC21: no jogo normal, o botão do MAPA DE TESTES e o último resultado da aba
+ * (a volta do ensaio): resumo, COPIAR RESULTADO e um aviso por cima do jogo.
+ */
+function ligarMapaTestes(): void {
+  const botao = document.getElementById('mapaTestes');
+  if (ENSAIO) {
+    if (botao) botao.hidden = true;
+    return;
+  }
+  botao?.addEventListener('click', () => irAoEnsaio(gravarSaveAgora));
+  const r = resultadoGuardado()?.mapa_testes as Record<string, unknown> | undefined;
+  const saida = document.getElementById('mapaTestesResultado');
+  if (!r || !saida) return;
+  const texto = JSON.stringify({ mapa_testes: r });
+  const linha = (t: string): void => {
+    const d = document.createElement('div');
+    d.textContent = t;
+    saida.appendChild(d);
+  };
+  saida.hidden = false;
+  saida.replaceChildren();
+  const pesada = r.mais_pesada as { estacao: string; clima: string; p50_ms: number } | null;
+  const perc = r.percurso as { quadro?: { p50_ms: number; p95_ms: number } | null; trocas_janela?: number } | null;
+  linha(`MAPA DE TESTES: ${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${String(r.duracao_s)} s; o seu jogo voltou como estava.`);
+  if (pesada) linha(`mais pesada: ${pesada.estacao} · ${pesada.clima} (p50 ${pesada.p50_ms} ms)`);
+  if (perc?.quadro) linha(`percurso: p50 ${perc.quadro.p50_ms} · p95 ${perc.quadro.p95_ms} ms · ${perc.trocas_janela ?? 0} troca(s) de janela`);
+  const copiar = document.createElement('button');
+  copiar.id = 'mapaTestesCopiar';
+  copiar.textContent = 'COPIAR RESULTADO DO MAPA';
+  copiar.addEventListener('click', () => {
+    void copiarTexto(texto).then((ok) => {
+      copiar.textContent = ok ? 'COPIADO — COLE NO CHAT' : 'NÃO COPIOU: USE COPIAR REGISTRO';
+    });
+  });
+  saida.appendChild(copiar);
+  linha('Também vai em mapa_testes no COPIAR REGISTRO.');
+}
+ligarMapaTestes();
 function linhaTrabalho(): string {
   const media = medidorTrabalho.mediaMs;
   const potencial = medidorTrabalho.fpsPotencial;
@@ -2095,6 +2226,8 @@ function snapshot(): string {
         : {}),
       // TESTE DE GPU (MEDIÇÃO): o último resultado, com dispositivo e versão.
       teste_gpu: testeGpu.paraRegistro(),
+      // AC21: o último MAPA DE TESTES desta aba (o mesmo JSON do COPIAR RESULTADO).
+      mapa_testes: resultadoGuardado()?.mapa_testes ?? null,
       janela: mapaJanela
         ? {
             origem: mapaJanela.origem,
@@ -2746,6 +2879,7 @@ let saveProtegido = false;
  * outro gerador (o chão mudou, G1): nenhum (`lerSaveDaSemente`).
  */
 function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
+  if (ENSAIO) return [];
   const leitura = lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente);
   saveProtegido = leitura.protegido;
   if (leitura.aviso) console.warn(...leitura.aviso);
@@ -3670,6 +3804,8 @@ function loop(now: number): void {
   const inicioTrabalho = performance.now();
   const intervalo = now - last;
   quadroDoLaco++;
+  // AC21: o MAPA DE TESTES anda o roteiro (o intervalo é o do quadro inteiro anterior).
+  mapaTestes?.quadro(now, intervalo);
   // Lote 8: quanto o carimbo do 1º quadro é anterior ao callback (o quadro foi
   // agendado durante a última tarefa do boot e só rodou depois dela).
   if (quadroDoLaco === 1) desempenho.marcosAbertura.atrasoRafQ1 = Math.max(0, inicioTrabalho - now);
@@ -4277,7 +4413,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   tempo = new Tempo(calendarioJson as never, { segundos: vidaGuardada?.relogioS ?? segundosDoJogoNovo(calendarioJson as never) });
   tempo.definirVelocidade(velocidade);
   // E5c: grava a vida a cada poucos segundos e ao esconder/fechar a aba.
-  ligarSalvarVida({
+  salvarVidaAgora = ligarSalvarVida({
     sobrevivencia,
     relogioS: () => tempo?.segundos ?? null,
     posicao: () => corpo && gerente ? {
@@ -4290,6 +4426,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   });
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
+  if (ENSAIO) iniciarEnsaio();
   ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz, ESTILO.ceu);
   particulas = new Particulas(scene, particulasJson as never);
   if (copas) definirCopasJunto(copas);
@@ -4373,6 +4510,11 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     nevoaPerto: NEVOA_PERTO,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
+    // AC21: o MAPA DE TESTES (no ensaio), a ida (`curto`: o roteiro da prova) e o último resultado.
+    mapaTestes: () => mapaTestes,
+    irAoMapaTestes: (curto = false) => irAoEnsaio(gravarSaveAgora, curto),
+    mapaTestesResultado: resultadoGuardado,
+    ensaio: ENSAIO,
     // O JSON do GRAVAR DADOS / COPIAR REGISTRO (captura e smoke).
     registro: () => snapshot(),
     // B52: o registro por quadro (medição headless da fase `agua` e das etapas).
@@ -4986,7 +5128,8 @@ async function boot(): Promise<void> {
   });
   ligarModoCaminho();
   try {
-    const { semente, origem } = await escolherSemente();
+    // AC21: o ensaio entra direto no mundo do mapa (sem tela, sem lembrar a semente).
+    const { semente, origem } = ENSAIO ? { semente: CONFIG_MAPA.semente, origem: null } : await escolherSemente();
     await bootJanela(semente, origem);
   } catch (err) {
     console.error(err);

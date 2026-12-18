@@ -116,9 +116,12 @@ jobs:
           # AC6b de volta ao CI, no seu job (5–10 min no runner).
           - nome: sombra_teto
             specs: e2e/sombra_teto.spec.mjs
+          # AC21: o MAPA DE TESTES curto duas vezes (~2 min local), fora do resto (o dos testes guiados já leva ~11 min).
+          - nome: mapa_testes
+            specs: e2e/mapa_testes.spec.mjs
           - nome: resto
             specs: ''
-            ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs
+            ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs,mapa_testes.spec.mjs
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4

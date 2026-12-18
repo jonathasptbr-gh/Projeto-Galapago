@@ -11,6 +11,19 @@ export type FonteArmazenamento = () => Pick<Storage, 'getItem' | 'setItem' | 're
 
 const doNavegador: FonteArmazenamento = () => localStorage;
 
+/**
+ * AC21: no mundo de ensaio do MAPA DE TESTES nada é gravado nem apagado (o
+ * save e as preferências do jogador ficam como estavam); a leitura continua.
+ * Ligado já na carga do módulo pelo `?ensaio=1`, antes de qualquer gravação.
+ */
+let gravacaoBloqueada = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ensaio') === '1';
+export function bloquearGravacao(): void {
+  gravacaoBloqueada = true;
+}
+export function gravacaoEstaBloqueada(): boolean {
+  return gravacaoBloqueada;
+}
+
 export function lerPreferencia(chave: string, fonte: FonteArmazenamento = doNavegador): string | null {
   try {
     return fonte().getItem(chave);
@@ -21,6 +34,7 @@ export function lerPreferencia(chave: string, fonte: FonteArmazenamento = doNave
 
 /** Grava; devolve `false` se o armazenamento recusou (a escolha fica só nesta visita). */
 export function gravarPreferencia(chave: string, valor: string, fonte: FonteArmazenamento = doNavegador): boolean {
+  if (gravacaoBloqueada) return true;
   try {
     fonte().setItem(chave, valor);
     return true;
@@ -30,6 +44,7 @@ export function gravarPreferencia(chave: string, valor: string, fonte: FonteArma
 }
 
 export function apagarPreferencia(chave: string, fonte: FonteArmazenamento = doNavegador): void {
+  if (gravacaoBloqueada) return;
   try {
     fonte().removeItem(chave);
   } catch {

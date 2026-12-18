@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import cfgJson from '../src/data/mapa_testes.json';
+import { FaseParada, maisPesada, montarRoteiro, percentil, resumirQuadros, validarConfig, duracaoPrevistaS, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+
+const cfg = cfgJson as unknown as ConfigMapaTestes;
+
+describe('AC21 mapa de testes', () => {
+  it('os dados valem', () => {
+    expect(validarConfig(cfg)).toEqual([]);
+  });
+
+  it('roteiro completo: 5 estações × 4 climas, percurso e etapas na mata', () => {
+    const r = montarRoteiro(cfg);
+    const est = r.filter((p) => p.tipo === 'estacao');
+    expect(est).toHaveLength(cfg.estacoes.length * cfg.climas.length);
+    expect(new Set(est.map((p) => (p.tipo === 'estacao' ? p.clima.id : ''))).size).toBe(4);
+    expect(r.at(-2)?.tipo).toBe('percurso');
+    const etapas = r.at(-1);
+    expect(etapas?.tipo === 'etapas' && etapas.estacao.id).toBe('mata');
+    expect(etapas?.tipo === 'etapas' && etapas.soEtapas).toBeNull();
+    // A chuva por último em cada estação.
+    expect(est.slice(0, 4).map((p) => (p.tipo === 'estacao' ? p.clima.estado : ''))).toEqual(['limpo', 'neblina', 'limpo', 'tempestade']);
+  });
+
+  it('o roteiro é o mesmo a cada vez (repetível)', () => {
+    expect(JSON.stringify(montarRoteiro(cfg))).toBe(JSON.stringify(montarRoteiro(cfg)));
+    expect(JSON.stringify(montarRoteiro(cfg, true))).toBe(JSON.stringify(montarRoteiro(cfg, true)));
+  });
+
+  it('roteiro curto: as mesmas posições, menos passos e quadros', () => {
+    const r = montarRoteiro(cfg, true);
+    const est = r.filter((p) => p.tipo === 'estacao');
+    expect(est.map((p) => (p.tipo === 'estacao' ? p.estacao.id : ''))).toEqual(cfg.curto.estacoes);
+    const mata = cfg.estacoes.find((e) => e.id === 'mata');
+    expect(est[0].tipo === 'estacao' && est[0].estacao).toEqual(mata);
+    const perc = r.find((p) => p.tipo === 'percurso');
+    expect(perc?.tipo === 'percurso' && perc.trechos.every((t) => t.max_quadros <= cfg.curto.percurso_max_quadros)).toBe(true);
+  });
+
+  it('o percurso cruza a troca de janela (x 16) e o tempo previsto fica perto de 5 min', () => {
+    const xs = cfg.percurso.trechos.flatMap((t) => t.ate.map((p) => p[0]));
+    const de = cfg.estacoes.find((e) => e.id === cfg.percurso.de)!;
+    expect(Math.min(de.x, ...xs)).toBeLessThan(16);
+    expect(Math.max(...xs)).toBeGreaterThan(16 + 48);
+    const s = duracaoPrevistaS(cfg);
+    expect(s).toBeGreaterThan(150);
+    expect(s).toBeLessThan(260);
+  });
+
+  it('percentis e resumo', () => {
+    const v = Array.from({ length: 100 }, (_, i) => i + 1);
+    expect(percentil(v, 0.5)).toBe(50);
+    expect(percentil(v, 0.95)).toBe(95);
+    expect(percentil(v, 0.99)).toBe(99);
+    const r = resumirQuadros([16, 16, 17, 40, 16])!;
+    expect(r).toMatchObject({ quadros: 5, p50_ms: 16, pior_ms: 40, media_ms: 21, acima_34: 0.2, acima_17: 0.2 });
+    expect(resumirQuadros([])).toBeNull();
+  });
+
+  it('a mais pesada é a do maior p50', () => {
+    const q = (p50: number) => ({ ...resumirQuadros([p50])! });
+    expect(maisPesada([
+      { estacao: 'a', clima: 'x', quadro: q(20) },
+      { estacao: 'b', clima: 'y', quadro: q(30) },
+      { estacao: 'c', clima: 'z', quadro: null },
+    ])).toEqual({ estacao: 'b', clima: 'y', p50_ms: 30 });
+  });
+
+  it('fase parada: aquece até pronto e os mínimos, descarta e mede', () => {
+    const f = new FaseParada({ aquecer_s: 1, aquecer_quadros: 2, aquecer_max_s: 5, medir_s: 1, medir_quadros: 3 });
+    const fases: string[] = [];
+    let t = 0;
+    for (let i = 0; i < 40 && f.fase !== 'fim'; i++, t += 100) fases.push(f.quadro(t, t >= 1500));
+    expect(fases.slice(0, 15).every((x) => x === 'aquecer')).toBe(true);
+    expect(fases[15]).toBe('medir');
+    expect(fases.at(-1)).toBe('fim');
+    expect(f.descartados).toBe(15);
+    expect(f.semPronto).toBe(false);
+    // Nunca pronto: sai no máximo e marca.
+    const g = new FaseParada({ aquecer_s: 0, aquecer_quadros: 0, aquecer_max_s: 1, medir_s: 0, medir_quadros: 1 });
+    let k = 0;
+    while (g.fase === 'aquecer' && k < 100) g.quadro(k++ * 100, false);
+    expect(g.semPronto).toBe(true);
+  });
+});

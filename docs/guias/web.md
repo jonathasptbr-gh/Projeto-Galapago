@@ -1184,7 +1184,8 @@ publicado e o teste escrito; não é a versão em jogo) e `passos`; cada passo
 tem `id`, opcionalmente `lugar`, `momento`, `hora`, `estacao` (com `dia`,
 padrão 12) e `botoes` (ids de botões de qualquer seção de ⚙, ex.:
 `sobrevivencia`), mais `texto` (até 420 caracteres), `pergunta` (termina em "?"),
-`multipla` e `opcoes` (2 a 4, `rotulo`, `descricao`, exatamente uma
+`multipla`, `ultimo` (AC21: o passo recarrega o jogo, como o MAPA DE TESTES, e
+vai para o fim da sessão) e `opcoes` (2 a 4, `rotulo`, `descricao`, exatamente uma
 `recomendada`). [Testes](../../web/tests/t1_testes_guiados.test.ts): todo
 arquivo válido, os botões existem no `#configPanel`, a ordem da sessão, o
 retomar, o texto do resultado único, o armazenamento estragado e a rede; e2e
@@ -1360,6 +1361,53 @@ quadros).
   cancelar pelo botão e o teste inteiro, estado igual e o quadro parado de
   depois igual ao de antes, 0 bytes de diferença). No SwiftShader os números
   não valem para o aparelho.
+
+### Mapa de testes
+
+**MAPA DE TESTES (≈5 MIN)** (MEDIÇÃO E TESTES, AC21;
+[`sim/mapa_testes.ts`](../../web/src/sim/mapa_testes.ts) roteiro e contas,
+[`mapa_testes_view.ts`](../../web/src/mapa_testes_view.ts) quem roda,
+estações em [`dados/mapa_testes.json`](../../dados/mapa_testes.json)) mede o
+jogo sempre no mesmo lugar, hora e clima, para comparar versões; o TESTE DE
+GPU sozinho depende de onde o animal está.
+
+- **Mundo de ensaio:** o botão grava o save como sempre (vida e edições),
+  guarda na aba o endereço de volta e recarrega com `?ensaio=1`. Ali o boot usa
+  a semente do JSON (20261130, a do mundo padrão), sem a tela de abertura, sem
+  ler a vida nem as edições guardadas, e o armazenamento não grava nem apaga
+  nada (`armazenamento.ts`, ligado já na carga do módulo). Vida protegida,
+  relógio a 1×, câmera automática desligada, animal sem autonomia. No fim,
+  no CANCELAR E VOLTAR ou com o app no fundo, o resultado vai para a aba
+  (`sessionStorage`) e o jogo recarrega o endereço de volta, que abre o save
+  do jogador.
+- **Estações** (escolhidas uma vez com os localizadores do TELEPORTE a partir
+  do começo da semente, câmera em yaw 0, e fixadas em metros do mundo): meio
+  da mata (sub-bosque e moitas), campo florido (o pedaço de 16 m com mais
+  flores e sem árvore), beira do lago com árvores (reflexo), salgueiro e rio
+  com pedra (na janela seguinte). Cada uma em 4 climas forçados, na primavera
+  (dia 14): dia limpo 10 h, sol baixo com neblina 7 h, noite 23 h e
+  tempestade 15 h (a chuva por último).
+- **Para e anda:** em cada estação e clima, aquecimento de 2 s e 30 quadros
+  no mínimo, até a janela pronta e os programas compilados (AC17/AC18; teto de
+  20 s, `sem_pronto` no resultado), quadros descartados; o relógio volta à
+  hora e mede 6 s e 60 quadros. Depois o **percurso**: da mata, andando 6 s,
+  trotando pelo campo até o salgueiro e correndo com pulos (um a cada 1,5 s,
+  o sopro na vegetação) até o rio, cruzando a troca de janela de x 16. Por
+  fim as **etapas do TESTE DE GPU** uma vez, na mata de dia limpo (as mesmas
+  de `etapasDoJogo`: etapa nova entra sozinha). Previsto: ~3,5 min de
+  estações e percurso mais ~1–2 min de etapas.
+- **Medida:** o intervalo entre quadros do jogo (o quadro inteiro, como o
+  registro) — média, p50, p95, p99, pior e fração acima de 17 e 34 ms — por
+  estação × clima, por trecho e no percurso inteiro; a soma dos passes da GPU
+  onde há `EXT_disjoint_timer_query`; `mais_pesada` é a de maior p50.
+- **Resultado:** `mapa_testes` no COPIAR REGISTRO e o botão COPIAR RESULTADO
+  DO MAPA em MEDIÇÃO E TESTES, com versão, build, SHA (`version.json` do CI),
+  qualidade, DPR, buffer, `dispositivo`, as medidas, o percurso (trechos,
+  trocas de janela, pulos, distância) e `etapas` (o `teste_gpu` da estação).
+- **Prova:** `tests/mapa_testes.test.ts` (dados, roteiro, repetição, contas,
+  fases) e `e2e/mapa_testes.spec.mjs` (roteiro curto duas vezes: o JSON, o
+  armazenamento igual na chegada ao ensaio e na volta, o jogador no mesmo
+  lugar e as mesmas posições, climas e horas nas duas rodadas).
 
 ## Versão do jogo
 

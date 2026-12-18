@@ -728,6 +728,8 @@ export class TesteGpuJogo {
   private readonly painel: HTMLElement | null;
   /** Gancho de prova (e2e): chamado uma vez no fim (ou na interrupção), com tudo já restaurado. */
   aoFim: (() => void) | null = null;
+  /** AC21: o MAPA DE TESTES roda as etapas com o painel fechado (fechar o painel não cancela). */
+  exigirPainel = true;
 
   constructor(
     private readonly ctx: ContextoTesteGpu,
@@ -763,8 +765,11 @@ export class TesteGpuJogo {
     return this.teste.ativo;
   }
 
-  /** Começa (o laço parte do próximo quadro). `opcoes` só para a prova no navegador. */
-  iniciar(opcoes?: Partial<OpcoesTesteGpu>): void {
+  /**
+   * Começa (o laço parte do próximo quadro). `opcoes` só para a prova no
+   * navegador; `soEtapas` (AC21, roteiro curto do MAPA DE TESTES) limita as etapas.
+   */
+  iniciar(opcoes?: Partial<OpcoesTesteGpu>, soEtapas?: readonly string[]): void {
     if (this.teste.ativo) return;
     // Lote 6: blocos intercalados (chave `testeGpuIntercalado`); a prova no navegador pode pedir outro tamanho.
     this.teste.opcoes.intercalado = OTIM.testeGpuIntercalado ? { ...INTERCALADO_PADRAO } : null;
@@ -780,7 +785,7 @@ export class TesteGpuJogo {
       bruma: u.uBrumaForca.value as number,
     };
     this.registro = null;
-    const etapas = etapasDoJogo(this.ctx);
+    const etapas = etapasDoJogo(this.ctx).filter((e) => !soEtapas || soEtapas.includes(e.id));
     this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
     this.passo = 0;
     this.teste.iniciar(etapas, performance.now());
@@ -794,7 +799,7 @@ export class TesteGpuJogo {
   quadro(agora: number): boolean {
     if (!this.teste.ativo) return false;
     const ctx = this.ctx;
-    if (this.painel && !this.painel.classList.contains('on')) {
+    if (this.exigirPainel && this.painel && !this.painel.classList.contains('on')) {
       this.interromper('painel fechado');
       return false;
     }

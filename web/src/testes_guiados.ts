@@ -47,6 +47,8 @@ export interface PassoGuiado {
   pergunta: string;
   /** Várias opções ao mesmo tempo (padrão: uma só). */
   multipla?: boolean;
+  /** AC21: vai para o fim da sessão (o passo recarrega o jogo, como o MAPA DE TESTES). */
+  ultimo?: boolean;
   opcoes: OpcaoGuiada[];
 }
 
@@ -155,6 +157,7 @@ export function validarTeste(t: unknown): string[] {
     else ids.add(p.id);
     if (p.lugar !== undefined && !(p.lugar in LUGARES_GUIADOS)) e(`${onde}: lugar desconhecido (${p.lugar})`);
     if (p.momento !== undefined && !(p.momento in MOMENTOS_GUIADOS)) e(`${onde}: momento desconhecido (${p.momento})`);
+    if (p.ultimo !== undefined && typeof p.ultimo !== 'boolean') e(`${onde}: ultimo é true ou false`);
     if (p.hora !== undefined && !(typeof p.hora === 'number' && p.hora >= 0 && p.hora < 24)) e(`${onde}: hora de 0 a 24`);
     if (p.estacao !== undefined && !(Number.isInteger(p.estacao) && p.estacao >= 0 && p.estacao <= 3)) e(`${onde}: estação de 0 a 3`);
     if (p.dia !== undefined && !(Number.isInteger(p.dia) && p.dia >= 0 && p.dia < 28)) e(`${onde}: dia de 0 a 27`);
@@ -270,7 +273,9 @@ export function montarSessao(testes: readonly TesteGuiado[]): PassoDaSessao[] {
   });
   const ordem: string[] = [''];
   for (const s of todos) if (!ordem.includes(s.lugar)) ordem.push(s.lugar);
-  return ordem.flatMap((l) => todos.filter((s) => s.lugar === l));
+  const agrupados = ordem.flatMap((l) => todos.filter((s) => s.lugar === l));
+  // AC21: os passos `ultimo` (recarregam o jogo) ficam para o fim, na ordem dos dados.
+  return [...agrupados.filter((s) => !s.passo.ultimo), ...agrupados.filter((s) => s.passo.ultimo)];
 }
 
 /** Onde retomar: o passo guardado, se ainda está na sessão; senão o primeiro sem resposta (ou o primeiro). */

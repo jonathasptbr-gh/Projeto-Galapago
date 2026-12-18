@@ -153,11 +153,19 @@ describe('T1b: a sessão única', () => {
     expect(rotuloDaSessao(s)).toBe('2 LOTES · 5 PASSOS: X9, Y2');
   });
 
-  it('os dados de hoje andam menos: cada lugar aparece num bloco só', () => {
+  it('os dados de hoje andam menos: cada lugar aparece num bloco só (fora os do fim, `ultimo`)', () => {
     const s = montarSessao(testesDosDados());
-    const blocos = s.map((p) => p.lugar).filter((l, i, a) => i === 0 || a[i - 1] !== l);
+    const blocos = s.filter((p) => !p.passo.ultimo).map((p) => p.lugar).filter((l, i, a) => i === 0 || a[i - 1] !== l);
     expect(new Set(blocos).size).toBe(blocos.length);
     expect(s).toHaveLength(testesDosDados().reduce((n, t) => n + t.passos.length, 0));
+  });
+
+  it('AC21: o passo `ultimo` (recarrega o jogo) vai para o fim da sessão', () => {
+    const fim = { ...outro(), lote: 'Z1', passos: [{ ...outro().passos[0], id: 'mapa', lugar: undefined, ultimo: true }] };
+    const s = montarSessao([fim, exemplo(), outro()]);
+    expect(s.at(-1)?.chave).toBe('Z1@0.1.120/mapa');
+    expect(s.slice(0, -1).map((p) => p.chave)).toEqual(montarSessao([exemplo(), outro()]).map((p) => p.chave));
+    expect(validarTeste({ ...fim, passos: [{ ...fim.passos[0], ultimo: 'sim' as unknown as boolean }] })).toContain('passo 1: ultimo é true ou false');
   });
 
   it('COMEÇAR, SAIR e CONTINUAR: retoma no passo guardado; sem ele, no primeiro sem resposta', () => {
