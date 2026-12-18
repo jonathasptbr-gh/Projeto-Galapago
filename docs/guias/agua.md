@@ -670,6 +670,35 @@ o shader não muda.
   (`agua-chuva-1-camada`); cada uma sai quando a escolha já é ela. O teste
   espera os programas prontos antes de medir ([web](web.md#teste-de-gpu)).
 
+## AG1b: contorno na linha d'água, como opção
+
+O AG1 (0.1.175, `b025d2f`) fazia a espuma e o anel do ANTIGO nascerem na seção
+do objeto na linha d'água; foi revertido no `acf498b` depois que o S24 mostrou
+a água quebrada (lâmina sobre a lama da margem, riacho em degraus por cima do
+lago). Volta como **CONTORNO NA LINHA D'ÁGUA** em ⚙ › TESTES DA VERSÃO
+(`OTIM.aguaContornoLinha`, `?contornoLinha=1`), **desligada por padrão**.
+
+- Ligada, [`agua_contorno_linha.ts`](../../web/src/agua_contorno_linha.ts)
+  troca no JS (no `onBeforeCompile`) o laço dos obstáculos do ANTIGO pelo do
+  AG1: a cápsula da seção (`secaoPedra`: domo cortado no nível, raio
+  √(R²−h²); `secaoTronco`: o trecho que cruza a água) e a força pela parte de
+  fora no tamanho de `uAguaObstFlu.xy`; `obstaculosDoModo(…, linha)` deixa de
+  fora o objeto sem seção e o inteiro submerso; a chave de programa ganha
+  `|ag1b` e recompila no próximo desenho. Espelho sem ruído: `contornoAntigoEm`.
+- Desligada, o fragmento é byte a byte o de hoje (não há `#ifdef`; o teste
+  `ag1b_contorno_linha` confere o hash) e os uniforms também.
+- Lugares LEVAR À PEDRA MEIO AFUNDADA e LEVAR À PEDRA SUBMERSA
+  (`pedraPorFundura`); teste guiado `ag1b_contorno_linha` (as duas pedras e a
+  margem com lama, com CÁUSTICA ATUAL/NOVA).
+- **Causa da água quebrada (2026-12-18):** não reproduz no SwiftShader. O
+  código antes do AG1 (`b025d2f^`; o `ff40b85` da 0.1.174 é um commit de
+  roteiro posterior e já contém o AG1), o AG1 e o `main` desenham o mesmo no
+  encontro de riacho com lago (≈ x 158, z −70 e x 50, z −79, semente 42, ALTA):
+  ≤ 0,4 % dos pixels diferentes, no capim ao vento. O programa da água tem 5
+  samplers (limite 16). O único trecho do AG1 que toca toda a lâmina é a
+  cáustica NOVA fixa (textura com mipmap); ela segue escolha (CÁUSTICA, ATUAL
+  por padrão), e o teste guiado a separa do contorno no aparelho.
+
 ## Respingos de caminhada (A5d)
 
 [`sim/agua_respingos.ts`](../../web/src/sim/agua_respingos.ts) mantém gotas

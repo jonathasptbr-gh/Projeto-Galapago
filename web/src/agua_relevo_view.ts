@@ -36,6 +36,7 @@ import {
 import { pesoCheia } from './sim/chuva_agua';
 import { OTIM } from './otim';
 import { comChavesDaAgua, definesDaAgua, texturaDaCaustica } from './agua_medicao';
+import { comContornoNaLinha } from './agua_contorno_linha';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -331,6 +332,18 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
   const n = Math.min(obstaculosPerfil, f.obstaculos.length);
   for (let i = 0; i < n; i++) {
     const o = f.obstaculos[i];
+    if (modo === 'antigo' && OTIM.aguaContornoLinha) {
+      // AG1b (escolha): a cápsula da seção na linha d'água e a força pela
+      // parte de fora no tamanho da direção (sem correnteza, (0, 1) × força);
+      // a lista já vem só com quem tem seção (`obstaculosDoModo`).
+      const c = o.cap, r = o.corr;
+      if (c) luzAgua.uAguaObstSeg.value[i].set(c.ax, c.az, c.bx, c.bz);
+      else luzAgua.uAguaObstSeg.value[i].set(o.x, o.z, o.x, o.z);
+      const m = Math.max(0.02, Math.min(1, o.forca ?? 1));
+      const temCorr = !!r && Math.hypot(r.fx, r.fz) > 1e-6;
+      luzAgua.uAguaObstFlu.value[i].set((temCorr ? r.fx : 0) * m, (temCorr ? r.fz : 1) * m, r?.v ?? 0, c ? c.r : o.raio);
+      continue;
+    }
     // R8: sem cápsula (lista antiga) ou no ANTIGO, o círculo (x, z, raio); sem correnteza, lago.
     const c = modo !== 'antigo' ? o.cap : undefined, r = o.corr;
     if (c) luzAgua.uAguaObstSeg.value[i].set(c.ax, c.az, c.bx, c.bz);
@@ -1773,6 +1786,8 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       );
     // AC16: as chaves de medição (`agua_medicao`) entram como #define no começo.
     shader.fragmentShader = definesDaAgua(poca) + shader.fragmentShader;
+    // AG1b: o contorno na linha d'água (escolha, desligada: o mesmo texto).
+    shader.fragmentShader = comContornoNaLinha(shader.fragmentShader);
     if (OTIM.aguaCausticaNova) luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
   comChavesDaAgua(material, poca);

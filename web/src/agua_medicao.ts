@@ -32,8 +32,10 @@ import { OTIM } from './otim';
 export function estadoChavesDaAgua(poca = false): string {
   const r8 = OTIM.aguaCodigoR8B45, c = OTIM.aguaCausticasNoShader, nova = OTIM.aguaCausticaNova, d = OTIM.aguaReflexoDesfoque;
   const raio = !poca || OTIM.aguaPocasComRaio;
-  if (r8 && c && !nova && d && raio) return '';
-  return `|ac16:${r8 ? 'r8' : '-'}${nova ? 'cn' : c ? 'c' : '-'}${d ? 'd' : '-'}${raio ? '' : 'p'}`;
+  // AG1b: o contorno na linha d'água (desligado = a chave de hoje).
+  const linha = OTIM.aguaContornoLinha ? '|ag1b' : '';
+  if (r8 && c && !nova && d && raio) return linha;
+  return `|ac16:${r8 ? 'r8' : '-'}${nova ? 'cn' : c ? 'c' : '-'}${d ? 'd' : '-'}${raio ? '' : 'p'}${linha}`;
 }
 
 /** Os `#define` do estado atual, para o começo do fragmento (`poca`: a lâmina das poças e da cheia). */

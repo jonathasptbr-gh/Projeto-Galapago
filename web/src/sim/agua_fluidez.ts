@@ -284,8 +284,22 @@ export interface ObstaculoAgua {
   foraDoAntigo?: boolean;
 }
 
-/** B45c: os obstáculos que cada RASTRO NA ÁGUA desenha (ANTIGO = a lista da 0.1.106). */
-export function obstaculosDoModo(lista: readonly ObstaculoAgua[], antigo: boolean): ObstaculoAgua[] {
+/**
+ * B45c: os obstáculos que cada RASTRO NA ÁGUA desenha (ANTIGO = a lista da
+ * 0.1.106). AG1b (`linha`, a escolha CONTORNO NA LINHA D'ÁGUA): no ANTIGO,
+ * só quem a superfície corta — com seção (`cap`), sem estar inteiro debaixo
+ * d'água (`fervura`) — e o ponto da escolha dos mais perto é o meio da seção,
+ * não a raiz do tronco na margem.
+ */
+export function obstaculosDoModo(lista: readonly ObstaculoAgua[], antigo: boolean, linha = false): ObstaculoAgua[] {
+  if (antigo && linha) {
+    const out: ObstaculoAgua[] = [];
+    for (const o of lista) {
+      if (!o.cap || (o.fervura ?? 0) > 0 || !((o.forca ?? 1) > 0)) continue;
+      out.push({ ...o, x: (o.cap.ax + o.cap.bx) / 2, z: (o.cap.az + o.cap.bz) / 2 });
+    }
+    return out;
+  }
   return lista.filter((o) => (antigo ? !o.foraDoAntigo : !o.soAntigo));
 }
 

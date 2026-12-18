@@ -1,0 +1,48 @@
+{
+  "lote": "AG1b",
+  "titulo": "água: contorno na linha d'água como opção (desligada por padrão)",
+  "versao": "0.1.195",
+  "passos": [
+    {
+      "id": "pedra-meia",
+      "lugar": "pedra-meia",
+      "hora": 11,
+      "botoes": ["testeContornoLinha"],
+      "texto": "Ela está ao lado de uma pedra com boa parte dentro d'água (o botão diz quanto fica fora). CONTORNO NA LINHA D'ÁGUA troca: OFF é a água de hoje (espuma e anel no pé da pedra inteira); ON faz a espuma e os anéis nascerem onde a água corta a pedra, num círculo menor e mais fraco quanto mais ela afunda. Olhe as duas, paradas e andando em volta.",
+      "pergunta": "Com ON a espuma ficou colada na pedra?",
+      "opcoes": [
+        { "rotulo": "Colada na pedra", "descricao": "O anel segue onde a água encosta; ON fica.", "recomendada": true },
+        { "rotulo": "Pequena demais", "descricao": "Sobra pedra sem espuma em volta." },
+        { "rotulo": "Igual a OFF", "descricao": "Não vejo diferença entre as duas." },
+        { "rotulo": "A água mudou", "descricao": "Com ON a água quebrou em outro lugar (escreva onde)." }
+      ]
+    },
+    {
+      "id": "pedra-submersa",
+      "lugar": "pedra-submersa",
+      "hora": 11,
+      "botoes": ["testeContornoLinha"],
+      "texto": "Agora uma pedra inteira debaixo d'água. Com OFF (hoje) ela ganha espuma e anel do tamanho todo, às vezes só a espuma, sem a pedra. Com ON, inteira submersa, ela fica sem espuma de contorno: só a pedra vista pela água.",
+      "pergunta": "Com ON a pedra submersa ficou certa sem espuma?",
+      "opcoes": [
+        { "rotulo": "Certa assim", "descricao": "Sem espuma onde nada sai da água.", "recomendada": true },
+        { "rotulo": "Falta um sinal", "descricao": "Quero uma ondulação leve quando ela está bem rasa." },
+        { "rotulo": "Ainda vejo espuma", "descricao": "Alguma espuma sem objeto (escreva onde)." }
+      ]
+    },
+    {
+      "id": "margem-lama",
+      "lugar": "sapo-lama",
+      "hora": 11,
+      "botoes": ["testeContornoLinha", "testeCausticaNova"],
+      "texto": "Uma margem com lama. Aqui se viu na 0.1.175 a lâmina d'água flutuando sobre a lama e o riacho em degraus por cima do lago. Troque CONTORNO NA LINHA D'ÁGUA (OFF/ON) e depois CÁUSTICA (ATUAL/NOVA): a 0.1.175 tinha os dois ligados juntos. Ande até onde um riacho encontra a água parada, se houver perto. Volte CÁUSTICA para ATUAL no fim.",
+      "pergunta": "Qual troca quebra a água na margem?",
+      "opcoes": [
+        { "rotulo": "Nenhuma", "descricao": "A margem fica boa com as quatro combinações.", "recomendada": true },
+        { "rotulo": "CÁUSTICA NOVA", "descricao": "A lâmina sobre a lama ou os degraus aparecem com a cáustica NOVA." },
+        { "rotulo": "CONTORNO ON", "descricao": "A água quebra com o contorno ligado." },
+        { "rotulo": "Quebrada sempre", "descricao": "Já está quebrada com tudo desligado (a água de hoje)." }
+      ]
+    }
+  ]
+}

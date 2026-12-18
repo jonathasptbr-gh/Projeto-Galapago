@@ -379,6 +379,14 @@ export const OTIM = {
    */
   aguaCausticaNova: false,
   /**
+   * AG1b [escolha, desligada]: CONTORNO NA LINHA D'ÁGUA — a espuma, o anel e o
+   * V do rastro (ANTIGO) nascem na seção do objeto na linha d'água (pedra =
+   * domo cortado no nível, tronco = o trecho que cruza a água, objeto inteiro
+   * submerso sem contorno), com a força pela parte de fora. Desligada, o
+   * programa e os uniforms são os de hoje. O botão em TESTES DA VERSÃO liga.
+   */
+  aguaContornoLinha: false,
+  /**
    * AC16 [medição]: o reflexo por tela borra o acerto com 4 vizinhos no ALTA
    * (o de hoje). Só o TESTE DE GPU desliga (etapa `agua-reflexo-sem-desfoque`).
    */
