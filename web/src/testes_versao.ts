@@ -283,6 +283,15 @@ export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = ler
   definirFatorChaoMata(fatorChaoMataInicial(busca, ler(CHAVE_CHAO_MATA)));
 }
 
+/**
+ * AC21: o leitor do mundo de ensaio do MAPA DE TESTES — nenhuma escolha
+ * guardada vale (cada chave de TESTES DA VERSÃO e de SOMBRA (TESTE) cai no
+ * padrão do código, inclusive as que entrarem depois), só o SUB-BOSQUE do mapa.
+ */
+export function leitorDoEnsaio(subBosque: number): (chave: string) => string | null {
+  return (chave) => (chave === CHAVE_CHAO_MATA ? String(subBosque) : null);
+}
+
 /** AC21: o estado de cada teste agora (nitidez, reflexo e os liga/desliga pelo `param`), para o MAPA DE TESTES. */
 export function estadoDosTestes(alvo: AlvoTestes): { nitidez: number; reflexo: EscolhaReflexo; testes: Record<string, boolean> } {
   return {

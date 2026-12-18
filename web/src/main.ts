@@ -58,7 +58,7 @@ import { PROF_NADO, fatorVau } from './sim/agua';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
-import { CHAO_MATA, CHAVE_CHAO_MATA } from './sim/chao_mata';
+import { CHAO_MATA } from './sim/chao_mata';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
@@ -198,7 +198,7 @@ import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, planoSolNaTroca, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, estadoDosTestes, leitorDoEnsaio, ligarBotoesTestes, planoSolNaTroca, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
@@ -1014,7 +1014,7 @@ const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
  */
 function lerConfigTeste(chave: string): string | null {
   if (!modoEnsaio()) return lerPreferencia(chave);
-  return chave === CHAVE_CHAO_MATA ? String(CONFIG_MAPA.sub_bosque) : null;
+  return leitorDoEnsaio(CONFIG_MAPA.sub_bosque)(chave);
 }
 
 /** AC21: a configuração de teste em uso, para o resultado do MAPA DE TESTES (duas medidas só se comparam com a mesma). */

@@ -3,10 +3,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NITIDEZ_PADRAO } from '../src/nitidez';
 import { OTIM } from '../src/otim';
 import { ATRIBUTOS_COMPACTOS, compactaNaCopaT3 } from '../src/atributos_compactos';
+import { CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata } from '../src/sim/chao_mata';
 import {
   CHAVE_NITIDEZ,
+  CHAVE_REFLEXO,
   TESTES_LIGA_DESLIGA,
   aplicarTestesIniciais,
+  estadoDosTestes,
+  leitorDoEnsaio,
   ligadoInicial,
   nitidezInicial,
   proximaNitidez,
@@ -95,6 +99,51 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     aplicarTestesIniciais(limpo, '', () => null);
     expect(limpo).toEqual({ nitidez: 1, fxaaForcado: true });
     expect(OTIM).toEqual(OTIM_ANTES);
+  });
+
+  it('AC21: no ensaio TODA chave de TESTES DA VERSÃO (as novas também) fica no padrão e vai no estado', () => {
+    const alvo: AlvoTestes = { nitidez: 1, fxaaForcado: false };
+    aplicarTestesIniciais(alvo, '', () => null);
+    const padrao = estadoDosTestes(alvo);
+    expect(Object.keys(padrao.testes).sort()).toEqual(TESTES_LIGA_DESLIGA.map((t) => t.param).sort());
+    // O jogador com o contrário de cada uma guardado: toda chave passa pelo leitor.
+    const jogador: Record<string, string> = Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.chave, padrao.testes[t.param] ? '0' : '1']));
+    jogador[CHAVE_NITIDEZ] = '0.4';
+    jogador[CHAVE_REFLEXO] = 'ceu';
+    jogador[CHAVE_CHAO_MATA] = '1';
+    aplicarTestesIniciais(alvo, '', (k) => jogador[k] ?? null);
+    const doJogador = estadoDosTestes(alvo);
+    for (const t of TESTES_LIGA_DESLIGA) expect([t.param, doJogador.testes[t.param]]).toEqual([t.param, !padrao.testes[t.param]]);
+    expect(CHAO_MATA.fator).toBe(1);
+    // De volta ao padrão (as trocas que não são OTIM também).
+    for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, padrao.testes[t.param]);
+    // O ensaio não devolve nenhuma escolha guardada (cai no padrão do código), só o SUB-BOSQUE.
+    const ensaio = leitorDoEnsaio(3);
+    for (const k of [...TESTES_LIGA_DESLIGA.map((t) => t.chave), CHAVE_NITIDEZ, CHAVE_REFLEXO, 'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra']) {
+      expect([k, ensaio(k)]).toEqual([k, null]);
+    }
+    aplicarTestesIniciais(alvo, '', ensaio);
+    expect(estadoDosTestes(alvo)).toEqual(padrao);
+    expect(CHAO_MATA.fator).toBe(3);
+    expect(padrao.testes.causticaNova).toBe(false); // CÁUSTICA: ATUAL
+    expect(padrao.testes.contornoLinha).toBe(false); // AG1b: desligado por padrão
+    definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);
+  });
+
+  it('AC21: o main não lê preferência nova sem passar pelo ensaio', () => {
+    // Toda leitura direta de preferência no main é do jogador e foi pensada para o ensaio:
+    // a configuração de teste passa por `lerConfigTeste`; as outras são desligadas ou fixas no ensaio.
+    const permitidas = [
+      'lerPreferencia(CHAVE_MODO)', "lerPreferencia('galapago-debug')", "lerPreferencia('galapago-debug-gpu')",
+      "lerPreferencia('galapago-camera-auto')", "lerPreferencia('galapago-velocidade')", "lerPreferencia('galapago-sens-traco')",
+      'lerPreferencia(chaveSave(semente)', 'lerPreferencia(CHAVE_CAMINHO_SO_DESTINO)', "lerPreferencia('galapago-calib')",
+      'lerPreferencia(chave)',
+    ];
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    // Até o primeiro ')': `lerPreferencia(chaveSave(semente)` fica assim.
+    const achadas = [...main.matchAll(/lerPreferencia\([^)]*\)/g)].map((m) => m[0]);
+    expect(achadas.length).toBeGreaterThan(5);
+    expect(achadas.filter((a) => !permitidas.includes(a))).toEqual([]);
   });
 
   it('B53: COPA T3 COMPACTA desligada por padrão (a correção), recarrega, e só compacta com as duas chaves', () => {

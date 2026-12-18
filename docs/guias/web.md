@@ -1407,7 +1407,10 @@ GPU sozinho depende de onde o animal está.
   a semente do JSON (20261130, a do mundo padrão), sem a tela de abertura, sem
   ler a vida nem as edições guardadas, e o armazenamento não grava nem apaga
   nada (`armazenamento.ts`, ligado já na carga do módulo). A configuração de
-  teste é fixa (`lerConfigTeste`): SUB-BOSQUE 3× (`sub_bosque` do JSON, a mata
+  teste é fixa (`lerConfigTeste` → `leitorDoEnsaio`, que não devolve nenhuma
+  escolha guardada; [teste](../../web/tests/testes_versao.test.ts): toda chave
+  de TESTES DA VERSÃO, as novas também, passa por ele, e o `main` não lê
+  preferência nova fora da lista pensada para o ensaio): SUB-BOSQUE 3× (`sub_bosque` do JSON, a mata
   do conceito) e as outras chaves de TESTES DA VERSÃO e SOMBRA (TESTE) no padrão
   do código, sem ler as do jogador (na volta vale a dele); a qualidade é a do
   jogador. Também ficam no padrão o modo, o ESPERAR GPU, o painel de debug
