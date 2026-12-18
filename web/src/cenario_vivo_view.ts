@@ -500,7 +500,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     quadro(dt, j, ctx, m, fugindo, extra) {
       tempo += dt;
       // R10: borboleta e libélula no tamanho novo (fixo desde o R19).
-      const kb = BN.x, kl = LN.x;
+      const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);
       refazerPlantas(j, m);
       if (alturas.size > MAX * 4) alturas.clear();
@@ -533,6 +533,9 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       };
       for (const s of sim.seres.values()) {
         const t = tempo + s.fase * 17;
+        // R18c: no clima ruim some aos poucos (o voador desce para a vegetação e encolhe; o esquilo, na copa).
+        const al = s.alfa;
+        if (al <= 0.02) continue;
         if (s.esp === 'vagalume') {
           // Deriva lenta sobre o capim e pisca (aditivo: apagado some).
           // R18: levado pelo vento (`der`), o enxame se espalha e sobe; depois volta.
@@ -543,7 +546,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           const brilho = Math.pow(Math.max(0, Math.sin(t * 1.7 + s.fase * 20)), 3);
           // Novo: a cor está na textura (miolo e halo); o vértice só dá o pisca.
           if (nl < MAX) {
-            ponto(luzes, nl++, x, y, z, c.setRGB(1, 1, 1), VN.brilho[0] + (VN.brilho[1] - VN.brilho[0]) * brilho);
+            ponto(luzes, nl++, x, y - (1 - al) * s.alto, z, c.setRGB(1, 1, 1), (VN.brilho[0] + (VN.brilho[1] - VN.brilho[0]) * brilho) * al);
           }
           continue;
         }
@@ -559,17 +562,19 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           x = fx(t);
           z = fz(t);
           rumo = Math.atan2(fz(t + 0.05) - z, fx(t + 0.05) - x);
-          y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto + (lib ? 0.08 * Math.sin(t * 2) : 0.22 * Math.abs(Math.sin(t * 2.6))) + 0.5 * (s.der?.disp ?? 0);
+          y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto * (0.3 + 0.7 * al) + (lib ? 0.08 * Math.sin(t * 2) : 0.22 * Math.abs(Math.sin(t * 2.6))) + 0.5 * (s.der?.disp ?? 0);
         } else {
-          // Esquilo: no tronco sobe pela casca; solto pula no chão.
+          // Esquilo: no tronco, colado na casca (a sim o põe no raio do tronco, do lado dele) e de
+          // frente para o tronco; solto pula no chão (R18c: voltando, olha para onde anda).
           const noTronco = s.estado === 'no_tronco' || s.sobe > 0;
-          rumo = s.estado === 'fugindo' ? Math.atan2(s.trZ - s.z, s.trX - s.x) : s.fase * 6.28 + 0.4 * Math.sin(t * 0.3);
-          if (noTronco) {
-            const a = s.fase * 6.28;
-            x = s.trX + Math.cos(a) * 0.22;
-            z = s.trZ + Math.sin(a) * 0.22;
-          }
-          y = alturaSer(s, x, z, m, 0.3) + s.sobe + (s.estado === 'fugindo' ? Math.abs(Math.sin(t * 13)) * 0.1 : 0.06);
+          if (noTronco) rumo = s.ang + Math.PI;
+          else if (s.estado === 'fugindo') rumo = Math.atan2(s.trZ - s.z, s.trX - s.x);
+          else if (s.alvo) rumo = Math.atan2(s.alvo.z - s.z, s.alvo.x - s.x);
+          else rumo = s.fase * 6.28 + 0.4 * Math.sin(t * 0.3);
+          // A altura do chão no pé do tronco (não ao lado, onde o chão pode ser outro).
+          const yChao = noTronco ? alturaSer(s, s.trX, s.trZ, m, 0.3) : alturaSer(s, x, z, m, 0.3);
+          const andando = s.estado === 'fugindo' || (s.alvo !== null && s.sobe <= 0);
+          y = yChao + s.sobe + (andando ? Math.abs(Math.sin(t * 13)) * 0.1 : 0.06);
         }
         // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
         const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m);
@@ -585,9 +590,11 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           continue;
         }
         if (s.esp === 'borboleta') {
-          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kb, 0.11 * kb, c, BN.brilho, c2, 0);
-          corpo(x, y, z, rumo, 0.05 * kb, 0.015 * kb, 0.015 * kb, c.setHex(COR.corpoBorboleta));
+          const kba = kb * al;
+          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kba, 0.11 * kba, c, BN.brilho, c2, 0);
+          corpo(x, y, z, rumo, 0.05 * kba, 0.015 * kba, 0.015 * kba, c.setHex(COR.corpoBorboleta));
         } else if (s.esp === 'libelula') {
+          const kl = LN.x * al;
           corpo(x, y, z, rumo, 0.1 * kl, 0.014 * kl, 0.014 * kl, c, LN.brilho);
           // R17: dois pares batendo sem parar, agitados: ritmo próprio de cada
           // uma (~8–10 Hz), o par de trás defasado e um tremor na amplitude.
@@ -601,9 +608,10 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
         } else {
           const subindo = s.estado === 'no_tronco' || s.sobe > 0;
           if (subindo) {
-            // Agarrado na casca: o corpo em pé, a cauda para baixo.
-            corpo(x, y, z, rumo, 0.06, 0.11, 0.06, c);
-            corpo(x, y - 0.12, z, rumo, 0.05, 0.1, 0.07, c);
+            // Agarrado na casca: o corpo em pé, a cauda para baixo e um pouco para fora do tronco.
+            const fx = Math.cos(s.ang) * 0.04 * al, fz = Math.sin(s.ang) * 0.04 * al;
+            corpo(x, y, z, rumo, 0.06 * al, 0.11 * al, 0.06 * al, c);
+            corpo(x + fx, y - 0.12 * al, z + fz, rumo, 0.05 * al, 0.1 * al, 0.07 * al, c);
           } else {
             corpo(x, y, z, rumo, 0.12, 0.065, 0.06, c);
             corpo(x - Math.cos(rumo) * 0.13, y + 0.08, z - Math.sin(rumo) * 0.13, rumo, 0.06, 0.1, 0.06, c);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  DEFS_MICRO, Microfauna, type Bicho, type Comido, type ContextoMicro, type EspecieMicro, type ExtraMicro, type JogadorMicro, type MundoMicro,
+  DEFS_MICRO, Microfauna, alturaNoVoo, type Bicho, type Comido, type ContextoMicro, type EspecieMicro, type ExtraMicro, type JogadorMicro, type MundoMicro,
 } from './sim/microfauna';
 import { luzDaAgua } from './agua_relevo_view';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
@@ -543,25 +543,73 @@ const SAPOS = [
  * plana com batidas curtas; pousado, as asas fecham, a cabeça vira de tempos
  * em tempos e, no chão, bica.
  */
-export function poseDoPassaro(t: number, fase: number, fugindo: boolean, voo: number, noChao: boolean): { asa: number; batida: number; cabeca: number; bica: number } {
-  const abre = fugindo ? 1 : Math.min(1, Math.max(0, voo / 0.25));
+export function poseDoPassaro(
+  t: number, fase: number, fugindo: boolean, voo: number, noChao: boolean,
+  /**
+   * R18c: `subida` (m/s, no voo): subindo ou reto bate, descendo plana com
+   * batidas curtas; `bicando`: a sim diz quando ele bica (no chão); `salto`:
+   * o pulinho no chão (u 0–1), com batida de asa na caminhada.
+   */
+  r18c?: { subida?: number; bicando?: boolean; salto?: { u: number; asa: boolean } | null },
+): { asa: number; batida: number; cabeca: number; bica: number } {
+  let abre = fugindo ? 1 : Math.min(1, Math.max(0, voo / 0.25));
   let batida = 0;
-  if (abre > 0) {
+  const bateFase = t * Math.PI * 2 * 8 + fase * 6;
+  if (r18c?.subida !== undefined) {
+    abre = 1;
+    const bate = r18c.subida > -0.5 || ((t * 0.8 + fase) % 1) < 0.35;
+    batida = bate ? 0.15 + 0.75 * Math.sin(bateFase) : 0.12 + 0.04 * Math.sin(t * 3);
+  } else if (r18c?.salto?.asa) {
+    // O pulinho da caminhada: a asa abre meio e bate rápido enquanto está no ar.
+    abre = 0.75 * Math.sin(Math.PI * r18c.salto.u);
+    batida = 0.2 + 0.7 * Math.sin(t * Math.PI * 2 * 11 + fase * 6);
+  } else if (abre > 0) {
     const bate = fugindo || ((t * 0.8 + fase) % 1) < 0.35;
-    batida = bate ? 0.15 + 0.75 * Math.sin(t * Math.PI * 2 * 8 + fase * 6) : 0.12 + 0.04 * Math.sin(t * 3);
+    batida = bate ? 0.15 + 0.75 * Math.sin(bateFase) : 0.12 + 0.04 * Math.sin(t * 3);
   }
   // Cabeça: vira rápido para um lado novo a cada ~1,6 s.
   const s = t / 1.6 + fase * 7, k = Math.floor(s), u = s - k;
   const alvo = (i: number): number => 0.9 * Math.sin(i * 2.39 + fase * 11);
   const w = Math.min(1, u / 0.15);
   const cabeca = abre > 0.5 ? 0 : alvo(k - 1) + (alvo(k) - alvo(k - 1)) * w * w * (3 - 2 * w);
-  // Bicada: duas bicadas a cada 2,5–4 s, só no chão e pousado.
+  // Bicada: duas bicadas a cada 2,5–4 s, só no chão e pousado. R18c: com a sim dizendo, bica
+  // seguido enquanto procura (a cada ~0,9–1,4 s) e não bica no resto.
   let bica = 0;
-  if (noChao && abre < 0.05) {
-    const P = 2.5 + 1.5 * fase, c = (((t + fase * 13) % P) + P) % P;
+  if (noChao && abre < 0.05 && (r18c?.bicando ?? true)) {
+    const P = r18c?.bicando ? 0.9 + 0.5 * fase : 2.5 + 1.5 * fase, c = (((t + fase * 13) % P) + P) % P;
     if (c < 0.5) bica = 0.95 * Math.abs(Math.sin((c / 0.5) * Math.PI * 2));
   }
-  return { asa: abre, batida, cabeca, bica };
+  return { asa: abre, batida, cabeca: r18c?.bicando && bica > 0 ? 0 : cabeca, bica };
+}
+
+/** R18c: o desenho do pássaro de um quadro para o outro (posição, rumo e inclinação alisados). */
+export interface AveDesenhada { x: number; y: number; z: number; rumo: number; incl: number }
+
+/** R18c: a inclinação máxima do corpo no voo (rad): subindo aponta para cima, descendo para baixo. */
+export const INCLINACAO_MAX = 0.75;
+
+/**
+ * R18c: alisa o rumo e a inclinação do pássaro para a direção 3D do
+ * movimento no quadro (`nx, ny, nz` a posição nova). Em voo (`voando`),
+ * aponta para onde vai — o rumo pela velocidade no chão e a inclinação pela
+ * subida; parado, para o rumo da sim (`rumoParado`) e de nível. Devolve a
+ * velocidade vertical (m/s), que decide bater ou planar.
+ */
+export function orientarAve(a: AveDesenhada, nx: number, ny: number, nz: number, dt: number, voando: boolean, rumoParado: number): number {
+  const k = dt > 0 ? 1 / dt : 0;
+  const vx = (nx - a.x) * k, vy = (ny - a.y) * k, vz = (nz - a.z) * k;
+  const vh = Math.hypot(vx, vz);
+  const alvoRumo = voando && vh > 0.25 ? Math.atan2(vz, vx) : rumoParado;
+  const alvoIncl = voando ? Math.max(-INCLINACAO_MAX, Math.min(INCLINACAO_MAX, Math.atan2(vy, Math.max(vh, 0.4)))) : 0;
+  const aR = 1 - Math.exp(-dt / (voando ? 0.12 : 0.07)), aI = 1 - Math.exp(-dt / 0.1);
+  let d = alvoRumo - a.rumo;
+  d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
+  a.rumo += d * aR;
+  a.incl += (alvoIncl - a.incl) * aI;
+  a.x = nx;
+  a.y = ny;
+  a.z = nz;
+  return vy;
 }
 
 // ---------------------------------------------------------------------------
@@ -816,8 +864,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   const estadoAntes = new Map<string, string>();
   /** B51b: o arranque do peixe e o pulinho do sapo do quadro anterior (a onda nasce no começo). */
   const cicloAntes = new Map<string, boolean>();
-  /** R18: a altura desenhada do pássaro (sobe da copa e desce no pouso sem saltar). */
-  const alturaPassaro = new Map<string, number>();
+  /** R18c: o pássaro desenhado (posição, rumo e inclinação alisados: aponta para onde vai). */
+  const aveDesenho = new Map<string, AveDesenhada>();
   /** R18b: a espécie de cada pássaro (pelo bioma da casa, uma vez). */
   const especieAve = new Map<string, Ave>();
   let alturaCam = ALTURA_CAMERA_MAX;
@@ -826,6 +874,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   for (const e of Object.keys(FORMA) as EspecieMicro[]) cores.set(e, new THREE.Color(FORMA[e].cor));
   const cor = new THREE.Color();
   const o = new THREE.Object3D();
+  // R18c: o rumo (y) e depois a inclinação do pássaro no eixo dele (z); os outros só usam o rumo.
+  o.rotation.order = 'YZX';
   /** A altura do chão de cada bicho (só reconsulta quando ele anda). */
   const alturas = new Map<string, { x: number; z: number; y: number }>();
   const alturaDe = (b: Bicho, x: number, z: number, m: MundoMicroView): number => {
@@ -1012,25 +1062,26 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         if (b.estado === 'escondido') continue;
         const chao = alturaDe(b, b.x, b.z, m);
         const longe = dist > D.perto_m;
+        // R18c: no clima ruim a nuvem e a cigarra descem e somem aos poucos (e voltam do mesmo jeito).
+        if (b.alfa <= 0.02) continue;
+        const baixa = (1 - b.alfa) * f.alto * 0.8;
         if (b.esp === 'insetos') {
           // R18: a nuvem levada pelo vento se desfaz — abre e se estica pelo caminho — e se junta de novo.
           const disp = b.der?.disp ?? 0, ox = b.der?.ox ?? 0, oz = b.der?.oz ?? 0;
-          for (let k = 0; k < PONTOS_NUVEM && np < MAX_PONTOS; k++) {
+          const nPontos = Math.ceil(PONTOS_NUVEM * b.alfa);
+          for (let k = 0; k < nPontos && np < MAX_PONTOS; k++) {
             const a = t * (1.3 + k * 0.17) + k * 0.9;
             const r = (0.25 + 0.12 * Math.sin(t * 0.7 + k)) * (1 + NUVEM_ABRE * disp);
             const atras = 0.7 * disp * (k / (PONTOS_NUVEM - 1));
-            const yk = chao + f.alto + (0.25 + 0.5 * disp) * Math.sin(t * 1.9 + k * 1.3);
+            const yk = chao + f.alto - baixa + (0.25 + 0.5 * disp) * Math.sin(t * 1.9 + k * 1.3);
             ponto(np++, b.x - ox * atras + Math.cos(a) * r, yk, b.z - oz * atras + Math.sin(a) * r, corEsp);
           }
           continue;
         }
         let x = b.x, z = b.z, y = chao + f.alto + b.voo;
         if (b.esp === 'passaro') {
-          // R18: no alto da copa (ou no chão), e a subida e a descida suaves (≤ 4 m/s).
-          const alvo = (b.poleiroY ?? chao + f.alto) + b.voo;
-          const yAntes = alturaPassaro.get(b.id);
-          y = yAntes === undefined ? alvo : yAntes + Math.max(-4 * dt, Math.min(4 * dt, alvo - yAntes));
-          alturaPassaro.set(b.id, y);
+          // R18c: no voo, o arco entre a altura de partida e a de pouso (copa ou chão); parado, o poleiro
+          // ou o chão; saltitando, o pulinho. Uma trava (8 m/s) só contra salto de teleporte.
           if (nf >= MAX) continue;
           // R18b: o pássaro com forma, a qualquer distância.
           let ave = especieAve.get(b.id);
@@ -1038,13 +1089,36 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             ave = aveDe(m.bioma(b.casaX, b.casaZ), b.fase);
             especieAve.set(b.id, ave);
           }
-          const fugindo = b.estado === 'fugindo';
-          const subindo = Math.abs(alvo - y) > 0.05;
-          const p = poseDoPassaro(t, b.fase, fugindo || subindo, b.voo, b.poleiroY === null);
-          if (p.asa > 0) y += 0.04 * Math.sin(t * Math.PI * 2 * 8 + b.fase * 6) * (fugindo ? 1 : 0.3);
-          const rumo = fugindo ? Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x) : b.fase * Math.PI * 2 + 0.3 * Math.sin(t * 0.4);
           const s = tamanhoDeLeitura(ave.tam, PISO_LEITURA.passaro, alturaCam) / COMPRIMENTO_MALHA.passaro;
-          const i = forma(x, y, z, rumo, s, s, s);
+          const L = s * COMPRIMENTO_MALHA.passaro;
+          const g = chao + f.alto;
+          const voando = b.trajeto !== null;
+          let alvo = b.trajeto ? alturaNoVoo(b.trajeto, g) : (b.poleiroY ?? g);
+          if (b.salto) alvo += Math.sin(Math.PI * b.salto.u) * L * (b.salto.asa ? 0.4 : 0.22);
+          let a = aveDesenho.get(b.id);
+          if (!a) {
+            a = { x, y: alvo, z, rumo: b.rumo, incl: 0 };
+            aveDesenho.set(b.id, a);
+          }
+          y = a.y + Math.max(-8 * dt, Math.min(8 * dt, alvo - a.y));
+          const ociosa = b.poleiroY !== null || b.acao === 'bica' ? 0 : 0.3 * Math.sin(t * 0.4);
+          const subida = orientarAve(a, x, y, z, dt, voando, b.rumo + ociosa);
+          const p = poseDoPassaro(t, b.fase, false, 0, b.poleiroY === null && !voando, {
+            subida: voando ? subida : undefined, bicando: b.acao === 'bica' && !b.salto, salto: b.salto,
+          });
+          // O corpo reage à batida: sobe na descida da asa e desce na subida (e balança o bico junto).
+          let arfa = 0, inclBate = 0;
+          if (voando && p.batida > 0.13) {
+            const fb = t * Math.PI * 2 * 8 + b.fase * 6;
+            arfa = -Math.sin(fb) * L * 0.06;
+            inclBate = 0.07 * Math.cos(fb);
+          }
+          o.position.set(x, y + arfa, z);
+          o.rotation.set(0, -a.rumo, a.incl + inclBate);
+          o.scale.set(s, s, s);
+          o.updateMatrix();
+          formas.setMatrixAt(nf, o.matrix);
+          const i = nf++;
           rgb(formas.instanceColor as THREE.InstancedBufferAttribute, i, ave.dorso);
           rgb(instCorA, i, ave.ventre, p.bica);
           rgb(instCorB, i, ave.asa);
@@ -1087,7 +1161,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         if (b.esp === 'cigarra') {
           x += Math.cos(t * 0.8) * 0.6;
           z += Math.sin(t * 1.1) * 0.6;
-          y += 0.3 * Math.sin(t * 2.3);
+          y += 0.3 * Math.sin(t * 2.3) - baixa;
         } else if (b.estado === 'fugindo' && b.esp === 'rato') {
           y += Math.abs(Math.sin(t * 14)) * 0.12;
         }
@@ -1096,8 +1170,11 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           continue;
         }
         if (nf >= MAX) continue;
-        const rumo = b.estado === 'fugindo' ? Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x) : b.fase * Math.PI * 2 + 0.3 * Math.sin(t * 0.4);
-        const i = forma(x, y, z, rumo, f.e[0], f.e[1], f.e[2]);
+        // R18c: voltando a pé para casa, olha para onde anda.
+        const rumo = b.estado === 'fugindo' ? Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x)
+          : b.passo ? b.rumo : b.fase * Math.PI * 2 + 0.3 * Math.sin(t * 0.4);
+        const k = b.esp === 'cigarra' ? b.alfa : 1;
+        const i = forma(x, y, z, rumo, f.e[0] * k, f.e[1] * k, f.e[2] * k);
         formas.setColorAt(i, corEsp);
         instPose.setXYZW(i, DESENHO.ico, 0, 0, 0);
       }
@@ -1137,8 +1214,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       if (cicloAntes.size > MAX * 4) {
         for (const id of cicloAntes.keys()) if (!sim.bichos.has(id)) cicloAntes.delete(id);
       }
-      if (alturaPassaro.size > MAX * 2) {
-        for (const id of alturaPassaro.keys()) if (!sim.bichos.has(id)) alturaPassaro.delete(id);
+      if (aveDesenho.size > MAX * 2) {
+        for (const id of aveDesenho.keys()) if (!sim.bichos.has(id)) aveDesenho.delete(id);
       }
       if (especieAve.size > MAX * 4) {
         for (const id of especieAve.keys()) if (!sim.bichos.has(id)) especieAve.delete(id);

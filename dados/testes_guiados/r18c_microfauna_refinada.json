@@ -1,0 +1,113 @@
+{
+  "lote": "R18c",
+  "titulo": "microfauna, refinada (voo, chão, volta lenta, esquilo no tronco, clima)",
+  "versao": "0.1.168",
+  "passos": [
+    {
+      "id": "voo-orientado",
+      "lugar": "bichos",
+      "hora": 10,
+      "estacao": 0,
+      "texto": "Ela está parada a 4 m de um pássaro. Ande até ele: ele levanta voo num arco. Olhe o corpo: subindo, aponta para cima; descendo para pousar, aponta para baixo; e vira para onde vai. A cada batida de asa o corpo sobe e desce um pouco (subindo bate, descendo plana com batidas curtas). Saindo da copa, desce em curva, sem cair reto.",
+      "pergunta": "O voo ficou natural?",
+      "opcoes": [
+        { "rotulo": "Sim, natural", "descricao": "Aponta para onde vai e o corpo acompanha a batida.", "recomendada": true },
+        { "rotulo": "Ainda duro", "descricao": "Parece um objeto reto deslizando." },
+        { "rotulo": "Exagerado", "descricao": "Inclina ou balança demais." },
+        { "rotulo": "Outro problema", "descricao": "Descrevo no campo." }
+      ]
+    },
+    {
+      "id": "passaro-no-chao",
+      "texto": "Fique parada e olhe um pássaro no chão (REPETIR O LUGAR, se ele fugiu). Ele não fica parado esperando: bica seguido, dá saltinhos curtos procurando e, de vez em quando, uma caminhada mais longa de 3 a 5 pulinhos com batida de asa, sempre perto do lugar dele. No alto da copa ele só vira a cabeça.",
+      "pergunta": "O pássaro no chão parece procurar comida?",
+      "opcoes": [
+        { "rotulo": "Sim", "descricao": "Bica, saltita e caminha com pulinhos de asa.", "recomendada": true },
+        { "rotulo": "Agitado demais", "descricao": "Pula sem parar, parece nervoso." },
+        { "rotulo": "Parado ainda", "descricao": "Quase não se mexe." },
+        { "rotulo": "Pulos estranhos", "descricao": "Altos, longos ou sem asa. Descrevo no campo." }
+      ]
+    },
+    {
+      "id": "volta-lenta",
+      "texto": "Pule ou dê o bote perto dos bichos, afaste-se uns 10 m e fique parada. Eles demoram a confiar: o pássaro fica onde pousou ~10 s e volta em voos curtos com pausa; rato e lagartixa saem da toca depois de ~12 s e voltam a pé, em arrancadas; a nuvem de insetos fica desfeita ~3 s e volta devagar, juntando em ~10–15 s. Chegar perto andando faz desconfiar de novo.",
+      "pergunta": "A volta depois do susto ficou lenta e aos poucos?",
+      "opcoes": [
+        { "rotulo": "Sim, na medida", "descricao": "Demoram, voltam devagar e em etapas.", "recomendada": true },
+        { "rotulo": "Ainda rápida", "descricao": "Voltam logo, quase de uma vez." },
+        { "rotulo": "Lenta demais", "descricao": "Somem por muito tempo; a área fica vazia." },
+        { "rotulo": "Volta estranha", "descricao": "Pulos, teleporte ou caminho esquisito. Descrevo no campo." }
+      ]
+    },
+    {
+      "id": "esquilo-tronco",
+      "momento": "primavera",
+      "texto": "Primavera florida: um esquilo ao pé de uma árvore. Ande até ele: corre até a casca do tronco, do lado em que estava, e sobe colado nela (de frente para o tronco, sem flutuar ao lado). Afaste-se uns 10 m: depois de ~14 s ele desce aos poucos, em trechos com pausas, e volta ao lugar dele em arrancadas. Borboletas e libélulas empurradas (RAJADA FORTE AGORA) também voltam devagar.",
+      "pergunta": "O esquilo sobe e desce pelo tronco de verdade?",
+      "opcoes": [
+        { "rotulo": "Sim, colado", "descricao": "Sobe e desce pela casca, sem flutuar.", "recomendada": true },
+        { "rotulo": "Ainda flutua", "descricao": "Fica longe da casca ou dentro do tronco." },
+        { "rotulo": "Volta lenta demais", "descricao": "Demora muito para descer ou voltar." },
+        { "rotulo": "Outro problema", "descricao": "Descrevo no campo." }
+      ]
+    },
+    {
+      "id": "clima-tempestade",
+      "lugar": "bichos",
+      "hora": 10,
+      "estacao": 0,
+      "botoes": [
+        "climaForcado"
+      ],
+      "texto": "Toque CLIMA até TEMPESTADE e espere ~20 s perto dos bichos: quase todos se abrigam aos poucos — os pássaros voam para as copas ou para longe, ratos e lagartixas vão para a toca, as nuvens de insetos e as borboletas descem e somem, o esquilo sobe para a copa. Sapos e peixes ficam. Volte para CLIMA: AUTO: eles voltam aos poucos.",
+      "pergunta": "Na tempestade eles se abrigam (e voltam) aos poucos?",
+      "opcoes": [
+        {
+          "rotulo": "Sim",
+          "descricao": "Quase todos somem aos poucos e voltam devagar.",
+          "recomendada": true
+        },
+        {
+          "rotulo": "Fica gente demais",
+          "descricao": "Muitos continuam fora na tempestade."
+        },
+        {
+          "rotulo": "Somem de uma vez",
+          "descricao": "Ou voltam de uma vez."
+        },
+        {
+          "rotulo": "Outro problema",
+          "descricao": "Descrevo no campo."
+        }
+      ]
+    },
+    {
+      "id": "clima-outros",
+      "botoes": [
+        "climaForcado"
+      ],
+      "multipla": true,
+      "texto": "Agora outros climas pelo botão CLIMA, ~15 s cada: CHUVA (somem borboletas, lagartixas e a maioria dos insetos; metade dos ratos fica), VENTANIA (somem os voadores pequenos), NEVE (sem insetos, borboletas e lagartixas; poucos pássaros), NEBLINA (menos voadores) e ENSOLARADO ao meio-dia (calor: menos ratos e pássaros; a cigarra fica). Marque o que ficou errado (ou só a primeira, se tudo certo).",
+      "pergunta": "Cada clima muda quem aparece de um jeito coerente?",
+      "opcoes": [
+        {
+          "rotulo": "Tudo coerente",
+          "descricao": "Cada clima filtra do seu jeito.",
+          "recomendada": true
+        },
+        {
+          "rotulo": "Chuva errada",
+          "descricao": "Somem demais ou de menos."
+        },
+        {
+          "rotulo": "Vento ou neve errados",
+          "descricao": "Somem demais ou de menos."
+        },
+        {
+          "rotulo": "Neblina ou calor errados",
+          "descricao": "Somem demais ou de menos."
+        }
+      ]
+    }
+  ]
+}

@@ -51,6 +51,10 @@ export interface DefsReacao {
   /** Tempo de resposta da velocidade (s), volta para casa (s), a nuvem se desfaz (s por unidade) e o teto (m). */
   reage_s: number;
   junta_s: number;
+  /** R18c: parado onde o vento o deixou (s), a confiança que cresce (s) e o teto da volta (m/s). */
+  espera_s: number;
+  confia_s: number;
+  volta_ms: number;
   dispersa_s: number;
   deriva_max_m: number;
 }
@@ -70,17 +74,21 @@ export interface Deriva {
   ex: number;
   ez: number;
   es: number;
+  /** R18c: segundos sem vento nem empurrão (a confiança para voltar). */
+  calma: number;
 }
 
 export function novaDeriva(): Deriva {
-  return { ox: 0, oz: 0, vx: 0, vz: 0, disp: 0, ex: 0, ez: 0, es: 0 };
+  return { ox: 0, oz: 0, vx: 0, vz: 0, disp: 0, ex: 0, ez: 0, es: 0, calma: 0 };
 }
 
 /**
  * Um quadro da deriva. `w`: o vento no ponto (o empurrão do abalo soma por
  * cima enquanto dura). Acima do `limiar`, a velocidade vai para o vento; sem
- * ele, volta para casa (exponencial, ~95 % em `junta_s`). Devolve o quanto o
- * vento passou do limiar (0: parado).
+ * ele (R18c: demoram a confiar), fica parado onde está por `espera_s` s e
+ * depois volta para casa devagar: a velocidade cresce em `confia_s` s até no
+ * máximo `volta_ms` (perto de casa, exponencial). Devolve o quanto o vento
+ * passou do limiar (0: parado).
  */
 export function passoDaDeriva(d: Deriva, w: { x: number; z: number }, dt: number, R: DefsReacao = DEFS_REACAO): number {
   if (!(dt > 0)) return 0;
@@ -96,11 +104,20 @@ export function passoDaDeriva(d: Deriva, w: { x: number; z: number }, dt: number
   if (f > 0) {
     tx = (wx / l) * f * R.empurra_ms;
     tz = (wz / l) * f * R.empurra_ms;
+  } else if (d.calma < R.espera_s) {
+    tx = 0;
+    tz = 0;
   } else {
     const k = 3 / R.junta_s;
     tx = -d.ox * k;
     tz = -d.oz * k;
+    const teto = R.volta_ms * Math.min(1, (d.calma - R.espera_s) / R.confia_s), v = Math.hypot(tx, tz);
+    if (v > teto) {
+      tx *= teto / v;
+      tz *= teto / v;
+    }
   }
+  d.calma = f > 0 || d.es > 0 ? 0 : d.calma + dt;
   const a = 1 - Math.exp(-dt / R.reage_s);
   d.vx += (tx - d.vx) * a;
   d.vz += (tz - d.vz) * a;
@@ -111,7 +128,7 @@ export function passoDaDeriva(d: Deriva, w: { x: number; z: number }, dt: number
     d.ox *= R.deriva_max_m / o;
     d.oz *= R.deriva_max_m / o;
   }
-  d.disp = f > 0 ? Math.min(1, d.disp + (f * dt) / R.dispersa_s) : Math.max(0, d.disp - dt / R.junta_s);
+  d.disp = f > 0 ? Math.min(1, d.disp + (f * dt) / R.dispersa_s) : d.calma < R.espera_s ? d.disp : Math.max(0, d.disp - dt / R.junta_s);
   if (o < 1e-3 && f === 0 && d.es <= 0 && Math.hypot(d.vx, d.vz) < 1e-3) {
     d.ox = d.oz = d.vx = d.vz = 0;
   }
@@ -139,6 +156,7 @@ export function empurrarDeriva(d: Deriva, a: { x: number; z: number }, x: number
   d.ez = (ax * sn + az * c) * forca;
   d.es = s;
   d.disp = 1;
+  d.calma = 0;
 }
 
 /** O raio do abalo (m). */

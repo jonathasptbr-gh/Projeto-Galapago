@@ -49,8 +49,50 @@
     "raio_bote_m": 1.1,
     "mira_cone_graus": 50
   },
-  "volta": { "longe_m": 8, "seguro_s": 5 },
-  "_leia_reacao": "R18 (operador, 2026-12-17; lido por web/src/sim/abalo.ts): a microfauna e o cenário vivo reagem a ABALOS — `raio` do susto por tipo (pouso de um pulo, pouso do bote, fogo, água, cratera, vento da habilidade): no raio, o bicho do chão foge para o refúgio dele ou para o primeiro abrigo (consulta de esconder-se) até `abrigo_busca_m`, o pássaro levanta voo e pousa longe, o voador é empurrado (`empurrao` por `empurrao_s` s; o vento da habilidade `vento_forca` por `vento_s`, como rajada forte) e a nuvem se desfaz; `cheio_m`: o pulo em cheio pega o bicho do chão (o bote usa `captura.raio_bote_m`). FOGO: queima a até `queima_m` do impacto por `queima_s` s e em toda célula em chamas (o ser do cenário volta em `volta_queimado_s` s; a microfauna, como o comido). DERIVA dos voadores: vento (rajada × rumo + sopro) acima de `limiar` leva a `empurra_ms` m/s por unidade (resposta `reage_s`), a nuvem se desfaz em `dispersa_s` s por unidade e, sem vento, tudo volta para casa em ~`junta_s` s (teto `deriva_max_m`). PÁSSARO: `copa` é a fração dos pássaros que pousam no alto de uma copa a até 4 m da célula.",
+  "volta": {
+    "longe_m": 8,
+    "seguro_s": 5,
+    "_leia_lenta": "R18c (operador, 2026-12-18, TG1: 'demoram a confiar'): as `especies` lentas voltam devagar e aos poucos. Escondidas, saem depois de `seguro_s` s seguros (não os 5 de cima) e andam até a casa em arrancadas de `passo_m` a `anda_ms` m/s com pausas de `pausa_s`; à vista longe de casa (a fuga sem abrigo), esperam `confia_s` s seguras antes. Seguro: ela a mais de `perto_x` × o susto, ou parada, e sem correr nem pular.",
+    "lenta": { "especies": ["rato", "lagartixa", "passaro"], "seguro_s": 12, "confia_s": 8, "perto_x": 2.5, "passo_m": [0.25, 0.6], "pausa_s": [1.5, 4], "anda_ms": 0.9 }
+  },
+  "_leia_ave": "R18c (operador, 2026-12-18, TG1): o pássaro. VOO: todo voo (fuga, volta, abrigo) é um arco de (início) a (fim) com altura `altura_m` [base, por metro, teto] e a velocidade que acelera e desacelera; a fuga a `fuga_ms` da espécie, a volta e o abrigo a `volta_ms`. VOLTA: depois do susto ele pousa longe, à vista, espera `confia_s` s seguros e volta para casa aos poucos: voos curtos de `passo_voo_m` com `pausa_s` entre eles (perto, a pé: a caminhada). CHÃO: nunca parado esperando — bica por `bica_s` (chance `p_bica`), saltita `saltito_m` (chance `p_saltito`) e para `parado_s`, ou caminha `caminhada` saltos de `passo_m` com batida de asa; cada salto dura `salto_s` (`salto_asa_s` com a asa); fica a até `raio_m` do lugar. ABRIGO (clima): voa para a copa a até `abrigo_copa_m`; sem copa, para longe a `abrigo_longe_m`.",
+  "ave": {
+    "altura_m": [0.5, 0.35, 3],
+    "volta_ms": 2.4,
+    "confia_s": 10,
+    "passo_voo_m": [1.5, 3.5],
+    "pausa_s": [4, 9],
+    "bica_s": [1.2, 3.2],
+    "p_bica": 0.45,
+    "saltito_m": [0.1, 0.28],
+    "p_saltito": 0.35,
+    "parado_s": [0.4, 1.2],
+    "caminhada": [3, 5],
+    "passo_m": [0.22, 0.42],
+    "salto_s": 0.2,
+    "salto_asa_s": 0.28,
+    "raio_m": 1.2,
+    "abrigo_copa_m": 12,
+    "abrigo_longe_m": 12
+  },
+  "_leia_clima": "R18c (operador, 2026-12-18, TG1: 'microfauna por clima'; lido por web/src/sim/clima_fauna.ts): o clima muda quem sai e quem aparece. As condições (0–1) saem dos canais do clima (as faixas medidas nos climas do botão CLIMA, que já trazem o ruído: a CHUVA dá chuva ~0,47, a TEMPESTADE ~0,82 com vento ~1,9): chuva em `chuva`, neve em `neve`; tempestade = chuva em `tempestade_chuva` × vento em `tempestade_vento`; vento forte em `vento`; neblina em `neblina`; calor em `calor_c` (°C). A `tabela` dá, por espécie, o fator na condição cheia (1 não liga, 0 todos se abrigam); a presença é o produto. Cada bicho tem um limiar fixo e sai quando a presença cai abaixo dele (com `folga`); a presença é suavizada em `suave_s` s, então a saída e a volta se espalham. A noite segue pela `noite` de cada espécie. Sapo, peixe e lagostim fora da tabela (o B51c fechou; o sapo gosta de chuva e o peixe está debaixo d'água). Quem se abriga: o bicho do chão vai para o refúgio, o pássaro para a copa, o esquilo sobe para a copa, a nuvem de insetos, a cigarra, a borboleta, a libélula e o vagalume descem e somem aos poucos.",
+  "clima": {
+    "faixas": { "chuva": [0.05, 0.45], "neve": [0.05, 0.4], "tempestade_chuva": [0.55, 0.8], "tempestade_vento": [1.2, 1.8], "vento": [1.2, 1.9], "neblina": [0.3, 0.65], "calor_c": [29, 33] },
+    "suave_s": 4,
+    "folga": 0.04,
+    "tabela": {
+      "insetos": { "chuva": 0.3, "tempestade": 0, "vento": 0.2, "neve": 0, "neblina": 0.8, "calor": 0.9 },
+      "cigarra": { "chuva": 0.15, "tempestade": 0, "vento": 0.4, "neve": 0, "neblina": 0.6, "calor": 1 },
+      "rato": { "chuva": 0.5, "tempestade": 0.1, "vento": 0.8, "neve": 0.4, "neblina": 1, "calor": 0.5 },
+      "passaro": { "chuva": 0.35, "tempestade": 0.03, "vento": 0.4, "neve": 0.5, "neblina": 0.6, "calor": 0.6 },
+      "lagartixa": { "chuva": 0.2, "tempestade": 0, "vento": 0.7, "neve": 0, "neblina": 0.5, "calor": 1 },
+      "vagalume": { "chuva": 0.2, "tempestade": 0, "vento": 0.3, "neve": 0, "neblina": 0.7, "calor": 1 },
+      "borboleta": { "chuva": 0.1, "tempestade": 0, "vento": 0.25, "neve": 0, "neblina": 0.4, "calor": 0.8 },
+      "libelula": { "chuva": 0.25, "tempestade": 0, "vento": 0.3, "neve": 0, "neblina": 0.5, "calor": 1 },
+      "esquilo": { "chuva": 0.4, "tempestade": 0.05, "vento": 0.6, "neve": 0.6, "neblina": 0.9, "calor": 0.6 }
+    }
+  },
+  "_leia_reacao": "R18 (operador, 2026-12-17; lido por web/src/sim/abalo.ts): a microfauna e o cenário vivo reagem a ABALOS — `raio` do susto por tipo (pouso de um pulo, pouso do bote, fogo, água, cratera, vento da habilidade): no raio, o bicho do chão foge para o refúgio dele ou para o primeiro abrigo (consulta de esconder-se) até `abrigo_busca_m`, o pássaro levanta voo e pousa longe, o voador é empurrado (`empurrao` por `empurrao_s` s; o vento da habilidade `vento_forca` por `vento_s`, como rajada forte) e a nuvem se desfaz; `cheio_m`: o pulo em cheio pega o bicho do chão (o bote usa `captura.raio_bote_m`). FOGO: queima a até `queima_m` do impacto por `queima_s` s e em toda célula em chamas (o ser do cenário volta em `volta_queimado_s` s; a microfauna, como o comido). DERIVA dos voadores: vento (rajada × rumo + sopro) acima de `limiar` leva a `empurra_ms` m/s por unidade (resposta `reage_s`), a nuvem se desfaz em `dispersa_s` s por unidade e, sem vento (R18c: 'demoram a confiar'), o voador fica parado onde o vento o deixou por `espera_s` s, depois volta para casa devagar — a velocidade cresce em `confia_s` s até no máximo `volta_ms` m/s — e a nuvem se junta de novo em ~`junta_s` s (teto `deriva_max_m`). PÁSSARO: `copa` é a fração dos pássaros que pousam no alto de uma copa a até 4 m da célula.",
   "reacao": {
     "raio": { "pouso": 3, "bote": 4.5, "fogo": 6, "agua": 3.5, "cratera": 6, "vento": 6 },
     "cheio_m": 0.7,
@@ -65,7 +107,10 @@
     "limiar": 0.35,
     "empurra_ms": 4,
     "reage_s": 0.35,
-    "junta_s": 3,
+    "junta_s": 10,
+    "espera_s": 3,
+    "confia_s": 3,
+    "volta_ms": 0.45,
     "dispersa_s": 0.5,
     "deriva_max_m": 9
   },

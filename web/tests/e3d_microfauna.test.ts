@@ -166,15 +166,15 @@ describe('E3d — microfauna', () => {
     expect(mf.alvoDoBote(de, { x: 1, z: 0 }, 4.5, 0.5, ctx({ come: () => false }))).toBeNull();
   });
 
-  it('volta quando é seguro: ela longe (> 8 m) por 5 s, ou parada escondida; perto e andando, não', () => {
+  it('volta quando é seguro: ela longe (> 8 m) por 12 s (R18c: o rato demora a confiar; eram 5 s), ou parada escondida; perto e andando, não', () => {
     const mf = new Microfauna(7);
     mf.chamar(0, 0, mundo);
     const r = mf.bichos.get('teste:rato')!;
     r.estado = 'escondido';
     for (let t = 0; t < 60; t++) mf.passo(0.1, jog({ x: r.x + 2, z: r.z, movendo: true }), ctx(), mundo, null);
     expect(r.estado).toBe('escondido');
-    // parada escondida a 2 m: volta em ~5 s
-    for (let t = 0; t < 45; t++) mf.passo(0.1, jog({ x: r.x + 2, z: r.z, escondida: true }), ctx(), mundo, null);
+    // parada escondida a 2 m: volta em ~12 s
+    for (let t = 0; t < 115; t++) mf.passo(0.1, jog({ x: r.x + 2, z: r.z, escondida: true }), ctx(), mundo, null);
     expect(r.estado).toBe('escondido');
     for (let t = 0; t < 10; t++) mf.passo(0.1, jog({ x: r.x + 2, z: r.z, escondida: true }), ctx(), mundo, null);
     expect(r.estado).toBe('livre');
@@ -182,7 +182,7 @@ describe('E3d — microfauna', () => {
     r.estado = 'escondido';
     for (let t = 0; t < 80; t++) mf.passo(0.1, jog({ x: r.x + 12, z: r.z, movendo: true, correndo: true }), ctx(), mundo, null);
     expect(r.estado).toBe('escondido');
-    for (let t = 0; t < 55; t++) mf.passo(0.1, jog({ x: r.x + 12, z: r.z, movendo: true }), ctx(), mundo, null);
+    for (let t = 0; t < 125; t++) mf.passo(0.1, jog({ x: r.x + 12, z: r.z, movendo: true }), ctx(), mundo, null);
     expect(r.estado).toBe('livre');
   });
 

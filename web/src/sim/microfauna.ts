@@ -28,6 +28,7 @@ import { hash2 } from './mapa/ruido';
 import {
   DEFS_REACAO, empurrarDeriva, fugaDoAbalo, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro,
 } from './abalo';
+import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'lagartixa' | 'sapo' | 'peixe' | 'lagostim';
 export const ESPECIES_MICRO: readonly EspecieMicro[] = ['insetos', 'cigarra', 'rato', 'passaro', 'lagartixa', 'sapo', 'peixe', 'lagostim'];
@@ -58,7 +59,18 @@ export interface DefsMicro {
     celulas_por_quadro?: number;
   };
   captura: { raio_passar_m: number; raio_corrida_m: number; raio_bote_m: number; mira_cone_graus: number };
-  volta: { longe_m: number; seguro_s: number };
+  volta: {
+    longe_m: number; seguro_s: number;
+    /** R18c: as espécies que voltam devagar e aos poucos (`dados/microfauna.json`, `_leia_lenta`). */
+    lenta: { especies: EspecieMicro[]; seguro_s: number; confia_s: number; perto_x: number; passo_m: [number, number]; pausa_s: [number, number]; anda_ms: number };
+  };
+  /** R18c: o pássaro — o voo em arco, a volta aos poucos e o chão (`_leia_ave`). */
+  ave: {
+    altura_m: [number, number, number]; volta_ms: number; confia_s: number; passo_voo_m: [number, number]; pausa_s: [number, number];
+    bica_s: [number, number]; p_bica: number; saltito_m: [number, number]; p_saltito: number; parado_s: [number, number];
+    caminhada: [number, number]; passo_m: [number, number]; salto_s: number; salto_asa_s: number; raio_m: number;
+    abrigo_copa_m: number; abrigo_longe_m: number;
+  };
   desenho: { perto_m: number; ponto_m: number };
 }
 
@@ -126,7 +138,16 @@ export interface ContextoMicro {
   come(e: EspecieMicro): boolean;
   /** Ela não está saciada (o comido ao passar só com fome). */
   comFome: boolean;
+  /** R18c: as condições do clima agora (`sim/clima_fauna`); sem elas, tempo bom. */
+  clima?: Condicoes;
 }
+
+/** R18c: o que o pássaro faz no chão. */
+export type AcaoAve = 'parado' | 'bica';
+/** R18c: um voo do pássaro (fuga, volta, abrigo): de `(sx, sz)` a `(ex, ez)`, a altura de pouso de cada ponta (`null` = o chão). */
+export interface VooAve { sx: number; sz: number; ex: number; ez: number; p: number; dur: number; h: number; deY: number | null; paraY: number | null }
+/** R18c: um salto no chão (o pássaro saltitando): de `(sx, sz)` a `(ex, ez)`, `u` 0–1, com batida de asa ou não. */
+export interface SaltoAve { sx: number; sz: number; ex: number; ez: number; u: number; dur: number; asa: boolean }
 
 export type EstadoBicho = 'livre' | 'fugindo' | 'escondido';
 
@@ -161,6 +182,31 @@ export interface Bicho {
   fugaZ: number | null;
   /** R18: a fuga do abalo sem abrigo: ao chegar, fica ali à vista (não se esconde). */
   fugaAberta: boolean;
+  /** R18c: para onde olha (rad, `atan2(z, x)`), posto pela sim no pássaro e na volta a pé. */
+  rumo: number;
+  /** R18c: longe de casa depois do susto ou do abrigo: volta devagar, aos poucos. */
+  fora: boolean;
+  /** R18c: segundos seguros acumulados longe de casa (a confiança). */
+  confiaS: number;
+  /** R18c: a pausa entre um passo e outro da volta (s). */
+  pausaS: number;
+  /** R18c: o passo da volta a pé em curso (o alvo), ou `null`. */
+  passo: { x: number; z: number } | null;
+  /** R18c: o pássaro — o poleiro de casa (`null` no chão), o voo em curso, o salto, a ação no chão e onde ele cisca. */
+  casaY: number | null;
+  trajeto: VooAve | null;
+  salto: SaltoAve | null;
+  acao: AcaoAve;
+  acaoS: number;
+  passos: number;
+  nAcao: number;
+  ancX: number;
+  ancZ: number;
+  /** R18c: abrigado do clima (escondido até o clima deixar) e o limiar fixo dele. */
+  abrigo: boolean;
+  limiar: number;
+  /** R18c: a presença visível (0–1) de quem some aos poucos no clima (nuvem de insetos, cigarra). */
+  alfa: number;
 }
 
 /** O habitat de um ponto: na água rasa, na beira, nas pedras, na mata ou no campo; `null` sem lugar (fundo, mar). */
@@ -239,6 +285,8 @@ export class Microfauna {
   /** R18: onde o fogo acertou e por quanto tempo ainda queima quem fica perto (s). */
   private readonly fogos: { x: number; z: number; s: number }[] = [];
   private fogoCelulasS = 0;
+  /** R18c: a presença de cada espécie no clima, suavizada no tempo. */
+  readonly presenca = new PresencaClima();
 
   constructor(readonly semente: number, readonly defs: DefsMicro = DEFS_MICRO) {}
 
@@ -291,6 +339,8 @@ export class Microfauna {
     for (const { b } of desejados) {
       if (n >= P.max) break;
       if (this.bichos.has(b.id)) continue;
+      // R18c: quem o clima esconde agora já nasce abrigado (sai aos poucos quando o clima deixa).
+      if (abrigadoNoClima(b.limiar, this.presenca.agora(b.esp), false)) nascerAbrigado(b);
       this.bichos.set(b.id, b);
       n++;
     }
@@ -361,7 +411,7 @@ export class Microfauna {
         refZ = c.junco.z;
       }
       const nb = novoBicho(id, esp, x, z, refX, refZ, hash2(i, k + j, this.semente ^ (SAL + 7)), false);
-      nb.poleiroY = poleiroY;
+      nb.poleiroY = nb.casaY = poleiroY;
       out.push(nb);
     }
     return out;
@@ -380,6 +430,8 @@ export class Microfauna {
     const C = this.defs.captura;
     const V = this.defs.volta;
     const comidos: Comido[] = [];
+    // R18c: a presença de cada espécie no clima (uma vez por quadro, suavizada).
+    this.presenca.avancar(ESPECIES_MICRO, ctx.clima, dt);
     // R18: os abalos do quadro (pulo, bote, habilidades) antes do susto de sempre; o fogo queima.
     for (const a of extra.abalos ?? []) this.abalo(a, j, ctx, m, comidos);
     const queimados = this.passoDoFogo(dt, m);
@@ -410,22 +462,31 @@ export class Microfauna {
           b.z = b.casaZ + b.der.oz;
         }
       }
+      // R18c: o clima esconde (o bicho vai para o abrigo; a nuvem e a cigarra somem aos poucos) e deixa sair.
+      const abr = abrigadoNoClima(b.limiar, this.presenca.agora(b.esp), b.abrigo);
+      if (abr !== b.abrigo) {
+        b.abrigo = abr;
+        if (abr && b.estado === 'livre' && !b.der) this.abrigar(b, m);
+      }
+      if (b.der) b.alfa = b.abrigo ? Math.max(0, b.alfa - dt / 2.5) : Math.min(1, b.alfa + dt / 2.5);
       const dist = Math.hypot(b.x - j.x, b.z - j.z);
-      if (b.estado !== 'escondido') {
+      if (b.estado !== 'escondido' && b.alfa > 0.05) {
         const como = capturaDe(b, d.captura, dist, j, ctx, pouso, C);
         if (como) {
           comidos.push({ id: b.id, esp: b.esp, x: b.x, z: b.z, como });
           continue;
         }
       }
+      const lenta = V.lenta.especies.includes(b.esp);
       if (b.estado === 'livre') {
-        // R18: o pássaro que pousou longe desce devagar.
-        if (b.voo > 0 && forte === 0) b.voo = Math.max(0, b.voo - 2.5 * dt);
-        // O susto: ela chega perto andando (parada, ou no ar do bote, não assusta).
-        if (d.captura !== 'passar' && dist < d.susto_m && !j.noAr && (j.movendo || dist < 1.2)) {
+        // O susto: ela chega perto andando (parada, ou no ar do bote, não assusta). R18c: quem
+        // ainda desconfia (longe de casa) assusta um pouco antes.
+        const susto = d.susto_m * (b.fora ? 1.3 : 1);
+        if (d.captura !== 'passar' && dist < susto && !j.noAr && (j.movendo || dist < 1.2)) {
           if (b.esp === 'passaro') this.voar(b, j.x, j.z);
           else {
             b.estado = 'fugindo';
+            b.passo = null;
             if (d.captura === 'agua') {
               // Mergulha para longe dela.
               const ax = b.x - j.x, az = b.z - j.z, l = Math.hypot(ax, az) || 1;
@@ -433,43 +494,67 @@ export class Microfauna {
               b.refZ = b.z + (az / l) * d.refugio_m;
             }
           }
+          continue;
         }
+        if (b.esp === 'passaro') this.passoDaAve(b, dt, j, dist);
+        else if (lenta && b.fora) this.voltarAPe(b, dt, j, dist);
         continue;
       }
       if (b.estado === 'fugindo') {
+        if (b.esp === 'passaro') {
+          // R18c: o voo em arco; pousa longe, à vista (ou, abrigando-se do clima, some na copa).
+          if (this.passoDoVoo(b, dt)) this.pousou(b);
+          continue;
+        }
         const tx = b.fugaX ?? b.refX, tz = b.fugaZ ?? b.refZ;
         const ax = tx - b.x, az = tz - b.z, l = Math.hypot(ax, az);
-        const passo = d.fuga_ms * dt;
-        if (b.esp === 'passaro') b.voo = Math.min(3, b.voo + 3 * dt);
+        // R18c: indo ao abrigo pelo clima, sem pressa.
+        const passo = d.fuga_ms * dt * (b.abrigo ? 0.5 : 1);
         if (l <= passo || l < 0.05) {
           b.x = tx;
           b.z = tz;
           b.fugaX = b.fugaZ = null;
           b.seguroS = 0;
-          if (b.esp === 'passaro' || b.fugaAberta) {
-            // R18: o pássaro pousa longe, à vista (e o bicho sem abrigo fica onde parou): a casa nova.
+          b.confiaS = 0;
+          if (b.fugaAberta && !b.abrigo) {
+            // R18: o bicho sem abrigo fica onde parou, à vista; R18c: e volta para casa aos poucos.
             b.estado = 'livre';
-            b.casaX = b.x;
-            b.casaZ = b.z;
-            b.poleiroY = null;
             b.fugaAberta = false;
-          } else b.estado = 'escondido';
+            b.fora = lenta;
+            if (!lenta) {
+              b.casaX = b.x;
+              b.casaZ = b.z;
+            }
+          } else {
+            b.estado = 'escondido';
+            b.fugaAberta = false;
+          }
         } else {
           b.x += (ax / l) * passo;
           b.z += (az / l) * passo;
+          b.rumo = Math.atan2(az, ax);
         }
         continue;
       }
-      // Escondido: volta depois de `seguro_s` seguros.
+      // Escondido: volta depois de `seguro_s` seguros (R18c: o lento espera mais e sai aos poucos; o clima segura).
       const seguro = dist > V.longe_m || (!j.movendo && j.escondida);
       const brusco = j.correndo || j.noAr;
-      b.seguroS = seguro && !brusco ? b.seguroS + dt : 0;
-      if (b.seguroS >= V.seguro_s) {
+      b.seguroS = seguro && !brusco && !b.abrigo ? b.seguroS + dt : 0;
+      if (b.seguroS >= (lenta ? V.lenta.seguro_s : V.seguro_s)) {
         b.estado = 'livre';
-        b.x = b.casaX;
-        b.z = b.casaZ;
         b.voo = 0;
         b.seguroS = 0;
+        if (lenta) {
+          // Sai de onde se escondeu e volta para casa devagar (já confia: esperou escondido).
+          b.fora = Math.hypot(b.x - b.casaX, b.z - b.casaZ) > 0.15 || b.poleiroY !== b.casaY;
+          b.confiaS = b.esp === 'passaro' ? this.defs.ave.confia_s * 0.5 : V.lenta.confia_s;
+          b.pausaS = entre(V.lenta.pausa_s, sorteioDoBicho(b.fase, b.nAcao++, 1));
+          b.ancX = b.x;
+          b.ancZ = b.z;
+        } else {
+          b.x = b.casaX;
+          b.z = b.casaZ;
+        }
       }
     }
     for (const c of comidos) {
@@ -551,6 +636,227 @@ export class Microfauna {
     b.estado = 'fugindo';
     b.fugaX = b.x + (ax * c - az * s) * d.refugio_m;
     b.fugaZ = b.z + (ax * s + az * c) * d.refugio_m;
+    this.iniciarVoo(b, b.fugaX, b.fugaZ, null, d.fuga_ms);
+  }
+
+  /** R18c: começa um voo em arco do pássaro até `(ex, ez)`, pousando a `paraY` (`null`: o chão), a `ms` m/s. */
+  private iniciarVoo(b: Bicho, ex: number, ez: number, paraY: number | null, ms: number): void {
+    const A = this.defs.ave;
+    const L = Math.hypot(ex - b.x, ez - b.z);
+    // Saindo do meio de outro voo: parte da altura de pouso dele (o desenho alisa o resto).
+    const deY = b.trajeto ? (b.trajeto.paraY ?? b.trajeto.deY) : b.poleiroY;
+    b.trajeto = {
+      sx: b.x, sz: b.z, ex, ez, p: 0, dur: Math.max(0.6, L / ms), h: Math.min(A.altura_m[2], A.altura_m[0] + A.altura_m[1] * L), deY, paraY,
+    };
+    b.poleiroY = null;
+    b.salto = null;
+    if (L > 1e-3) b.rumo = Math.atan2(ez - b.z, ex - b.x);
+  }
+
+  /** R18c: um quadro do voo do pássaro; `true` quando pousou. */
+  private passoDoVoo(b: Bicho, dt: number): boolean {
+    const v = b.trajeto;
+    if (!v) return true;
+    v.p = Math.min(1, v.p + dt / v.dur);
+    const e = avancoDoVoo(v.p);
+    b.x = v.sx + (v.ex - v.sx) * e;
+    b.z = v.sz + (v.ez - v.sz) * e;
+    b.voo = v.h * Math.sin(Math.PI * e);
+    if (v.p < 1) return false;
+    b.trajeto = null;
+    b.voo = 0;
+    b.poleiroY = v.paraY;
+    return true;
+  }
+
+  /** R18c: o pássaro pousou de uma fuga ou de um voo de abrigo: fica à vista e desconfia; abrigando-se, some. */
+  private pousou(b: Bicho): void {
+    b.fugaX = b.fugaZ = null;
+    b.seguroS = 0;
+    b.confiaS = 0;
+    b.ancX = b.x;
+    b.ancZ = b.z;
+    b.acao = 'parado';
+    b.acaoS = 0.6;
+    b.pausaS = entre(this.defs.ave.pausa_s, sorteioDoBicho(b.fase, b.nAcao++, 2));
+    b.fora = Math.hypot(b.x - b.casaX, b.z - b.casaZ) > 0.15 || b.poleiroY !== b.casaY;
+    b.estado = b.abrigo ? 'escondido' : 'livre';
+  }
+
+  /**
+   * R18c: o pássaro livre — no voo calmo (volta) segue o arco; no chão nunca
+   * fica parado esperando: bica, saltita procurando e, numa caminhada mais
+   * longa, dá pequenos pulos com batida de asa. Longe de casa, depois de
+   * `confia_s` s seguros, volta aos poucos: voos curtos com pausa (perto, a pé).
+   */
+  private passoDaAve(b: Bicho, dt: number, j: JogadorMicro, dist: number): void {
+    const A = this.defs.ave;
+    const d = this.defs.especies[b.esp];
+    if (b.trajeto) {
+      if (this.passoDoVoo(b, dt)) this.pousou(b);
+      return;
+    }
+    // A confiança: só cresce com ela longe (ou parada) e sem correr nem pular.
+    const calmo = (dist > d.susto_m * this.defs.volta.lenta.perto_x || !j.movendo) && !j.correndo && !j.noAr;
+    b.confiaS = calmo ? b.confiaS + dt : 0;
+    b.pausaS = Math.max(0, b.pausaS - dt);
+    if (b.salto) {
+      const s = b.salto;
+      s.u = Math.min(1, s.u + dt / s.dur);
+      b.x = s.sx + (s.ex - s.sx) * s.u;
+      b.z = s.sz + (s.ez - s.sz) * s.u;
+      if (s.u < 1) return;
+      b.salto = null;
+      if (b.passos > 0) {
+        // Na caminhada, o próximo pulo logo depois.
+        b.acaoS = 0.08 + 0.1 * sorteioDoBicho(b.fase, b.nAcao, 3);
+        b.acao = 'parado';
+        return;
+      }
+    }
+    if ((b.acaoS -= dt) > 0) return;
+    // Voltando: chegou em casa?
+    if (b.fora && b.poleiroY === b.casaY && Math.hypot(b.x - b.casaX, b.z - b.casaZ) < 0.15) {
+      b.fora = false;
+      b.ancX = b.casaX;
+      b.ancZ = b.casaZ;
+    }
+    const h = sorteioDoBicho(b.fase, b.nAcao++);
+    if (b.passos > 0) {
+      // A caminhada: o próximo pulo com batida de asa no mesmo rumo (voltando, sem passar de casa).
+      b.passos--;
+      let l = entre(A.passo_m, h);
+      if (b.fora && b.casaY === null && b.poleiroY === null) {
+        const dc = Math.hypot(b.casaX - b.x, b.casaZ - b.z);
+        if (dc < 2.2) {
+          b.rumo = Math.atan2(b.casaZ - b.z, b.casaX - b.x);
+          l = Math.min(dc, l);
+        }
+      }
+      if (l > 0.02) this.saltar(b, b.rumo, l, true);
+      return;
+    }
+    if (b.fora && b.confiaS >= A.confia_s && b.pausaS <= 0) {
+      // A volta aos poucos: um voo curto para casa (ou o último, para o poleiro dela); perto, a pé.
+      const dc = Math.hypot(b.casaX - b.x, b.casaZ - b.z);
+      if (b.casaY === null && b.poleiroY === null && dc < 2.2) {
+        b.rumo = Math.atan2(b.casaZ - b.z, b.casaX - b.x);
+        b.passos = Math.max(0, Math.ceil(dc / A.passo_m[1]) - 1);
+        this.saltar(b, b.rumo, Math.min(dc, A.passo_m[1]), true);
+        b.pausaS = entre(A.pausa_s, h);
+        return;
+      }
+      const L = entre(A.passo_voo_m, h);
+      if (dc - L < 0.6) this.iniciarVoo(b, b.casaX, b.casaZ, b.casaY, A.volta_ms);
+      else this.iniciarVoo(b, b.x + ((b.casaX - b.x) / dc) * L, b.z + ((b.casaZ - b.z) / dc) * L, null, A.volta_ms);
+      return;
+    }
+    if (b.poleiroY !== null) {
+      // No poleiro: fica (o desenho vira a cabeça); de tempos em tempos se ajeita.
+      b.acao = 'parado';
+      b.acaoS = entre(A.bica_s, h) * 1.5;
+      b.rumo += (sorteioDoBicho(b.fase, b.nAcao, 4) - 0.5) * 1.2;
+      return;
+    }
+    // No chão: bica, saltita ou caminha, sempre perto do lugar dele.
+    const ancX = b.fora ? b.ancX : b.casaX, ancZ = b.fora ? b.ancZ : b.casaZ;
+    const da = Math.hypot(ancX - b.x, ancZ - b.z);
+    const h2 = sorteioDoBicho(b.fase, b.nAcao, 5);
+    let rumo = h2 * Math.PI * 2;
+    if (da > A.raio_m * 0.6) rumo = Math.atan2(ancZ - b.z, ancX - b.x) + (h2 - 0.5) * 1.2;
+    if (h < A.p_bica) {
+      b.acao = 'bica';
+      b.acaoS = entre(A.bica_s, h2);
+    } else if (h < A.p_bica + A.p_saltito) {
+      this.saltar(b, rumo, entre(A.saltito_m, h2), false);
+      b.acaoS += entre(A.parado_s, sorteioDoBicho(b.fase, b.nAcao, 6));
+    } else {
+      b.passos = Math.round(entre(A.caminhada, h2)) - 1;
+      this.saltar(b, rumo, entre(A.passo_m, h2), true);
+    }
+  }
+
+  /** R18c: um pulo no chão do pássaro, de `l` m no `rumo` (com batida de asa na caminhada). */
+  private saltar(b: Bicho, rumo: number, l: number, asa: boolean): void {
+    const A = this.defs.ave;
+    b.rumo = rumo;
+    b.acao = 'parado';
+    const dur = asa ? A.salto_asa_s : A.salto_s;
+    b.salto = { sx: b.x, sz: b.z, ex: b.x + Math.cos(rumo) * l, ez: b.z + Math.sin(rumo) * l, u: 0, dur, asa };
+    b.acaoS = dur;
+  }
+
+  /**
+   * R18c: o bicho do chão longe de casa (saiu do refúgio, ou fugiu sem
+   * abrigo) volta devagar e aos poucos: espera `confia_s` s seguros e anda em
+   * arrancadas curtas com pausas.
+   */
+  private voltarAPe(b: Bicho, dt: number, j: JogadorMicro, dist: number): void {
+    const L = this.defs.volta.lenta;
+    const d = this.defs.especies[b.esp];
+    const calmo = (dist > d.susto_m * L.perto_x || !j.movendo) && !j.correndo && !j.noAr;
+    b.confiaS = calmo ? b.confiaS + dt : 0;
+    if (b.confiaS < L.confia_s) {
+      b.passo = null;
+      return;
+    }
+    if (b.passo) {
+      const ax = b.passo.x - b.x, az = b.passo.z - b.z, l = Math.hypot(ax, az), s = L.anda_ms * dt;
+      if (l <= s) {
+        b.x = b.passo.x;
+        b.z = b.passo.z;
+        b.passo = null;
+        b.pausaS = entre(L.pausa_s, sorteioDoBicho(b.fase, b.nAcao++, 7));
+      } else {
+        b.x += (ax / l) * s;
+        b.z += (az / l) * s;
+      }
+      return;
+    }
+    if ((b.pausaS -= dt) > 0) return;
+    const dc = Math.hypot(b.casaX - b.x, b.casaZ - b.z);
+    if (dc < 0.05) {
+      b.fora = false;
+      b.x = b.casaX;
+      b.z = b.casaZ;
+      return;
+    }
+    let l = Math.min(dc, entre(L.passo_m, sorteioDoBicho(b.fase, b.nAcao++, 8)));
+    // O último trecho vai até a casa (sem sobra que pule no fim).
+    if (dc - l < 0.15) l = dc;
+    b.rumo = Math.atan2(b.casaZ - b.z, b.casaX - b.x);
+    b.passo = { x: b.x + ((b.casaX - b.x) / dc) * l, z: b.z + ((b.casaZ - b.z) / dc) * l };
+  }
+
+  /**
+   * R18c: o clima o manda para o abrigo — o bicho do chão vai para o refúgio
+   * dele sem pressa; o pássaro voa para a copa mais perto (sem copa, para
+   * longe) e some ali.
+   */
+  private abrigar(b: Bicho, m: MundoMicro): void {
+    const d = this.defs.especies[b.esp];
+    if (d.captura === 'passar') return;
+    b.passo = null;
+    if (b.esp === 'passaro') {
+      const A = this.defs.ave;
+      const cp = m.copa?.(b.x, b.z, A.abrigo_copa_m);
+      b.estado = 'fugindo';
+      if (cp) {
+        b.fugaX = cp.x;
+        b.fugaZ = cp.z;
+        this.iniciarVoo(b, cp.x, cp.z, cp.topo + 0.6, A.volta_ms);
+      } else {
+        const a = b.fase * Math.PI * 2;
+        b.fugaX = b.x + Math.cos(a) * A.abrigo_longe_m;
+        b.fugaZ = b.z + Math.sin(a) * A.abrigo_longe_m;
+        this.iniciarVoo(b, b.fugaX, b.fugaZ, null, A.volta_ms);
+      }
+      return;
+    }
+    // O da água (peixe, lagostim) e o sapo ficam fora da tabela; se um dia entrarem, mergulham no refúgio.
+    b.estado = 'fugindo';
+    b.fugaX = null;
+    b.fugaZ = null;
   }
 
   /**
@@ -645,7 +951,18 @@ export class Microfauna {
       porEsp[b.esp] = (porEsp[b.esp] ?? 0) + 1;
       porEstado[b.estado]++;
     }
-    return { total: this.bichos.size, porEsp, porEstado, comidos: { ...this.contagem }, aVoltar: this.comidos.size, queimados: this.queimados, abalos: { ...this.abalos } };
+    // R18c: a presença de cada espécie no clima agora (1 = todos fora) e quantos estão abrigados dele.
+    const clima: Record<string, number> = {};
+    for (const e of ESPECIES_MICRO) if (this.presenca.agora(e) < 0.999) clima[e] = +this.presenca.agora(e).toFixed(2);
+    let abrigados = 0, fora = 0;
+    for (const b of this.bichos.values()) {
+      if (b.abrigo) abrigados++;
+      if (b.fora) fora++;
+    }
+    return {
+      total: this.bichos.size, porEsp, porEstado, comidos: { ...this.contagem }, aVoltar: this.comidos.size, queimados: this.queimados, abalos: { ...this.abalos },
+      clima, abrigados, longeDeCasa: fora,
+    };
   }
 }
 
@@ -653,7 +970,50 @@ export function novoBicho(id: string, esp: EspecieMicro, x: number, z: number, r
   return {
     id, esp, casaX: x, casaZ: z, x, z, voo: 0, estado: 'livre', refX, refZ, seguroS: 0, fase, teste, buraco: esp === 'rato',
     der: esp === 'insetos' || esp === 'cigarra' ? novaDeriva() : null, poleiroY: null, fugaX: null, fugaZ: null, fugaAberta: false,
+    rumo: fase * Math.PI * 2, fora: false, confiaS: 0, pausaS: 0, passo: null,
+    casaY: null, trajeto: null, salto: null, acao: 'parado', acaoS: 0.3 + fase, passos: 0, nAcao: 0, ancX: x, ancZ: z,
+    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
   };
+}
+
+/**
+ * R18c: o bicho que nasce no anel com o clima mandando abrigar: já escondido
+ * no refúgio (o pássaro, longe; a nuvem e a cigarra, apagadas). Sai aos
+ * poucos quando o clima deixa, e volta para casa como quem se escondeu.
+ */
+function nascerAbrigado(b: Bicho): void {
+  b.abrigo = true;
+  if (b.der) {
+    b.alfa = 0;
+    return;
+  }
+  b.estado = 'escondido';
+  b.x = b.refX;
+  b.z = b.refZ;
+  b.poleiroY = null;
+}
+
+/** R18c: um sorteio fixo (0–1) do bicho para a `n`-ésima escolha (sem `Math.random`). */
+export function sorteioDoBicho(fase: number, n: number, sal = 0): number {
+  const v = Math.sin(fase * 91.7 + n * 12.9898 + sal * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+}
+const entre = ([a, b]: readonly [number, number], h: number): number => a + (b - a) * h;
+
+/** R18c: o avanço do voo (0–1) que acelera na saída e desacelera no pouso. */
+export function avancoDoVoo(p: number): number {
+  const q = Math.min(1, Math.max(0, p));
+  return 0.5 * (q + q * q * (3 - 2 * q));
+}
+
+/**
+ * R18c: a altura (m) do pássaro no voo `v` acima da base: o arco (`h`) e a
+ * base que vai da altura de partida à de pouso (`chao`: a do chão agora).
+ */
+export function alturaNoVoo(v: VooAve, chao: number): number {
+  const e = avancoDoVoo(v.p);
+  const de = v.deY ?? chao, para = v.paraY ?? chao;
+  return de + (para - de) * e + v.h * Math.sin(Math.PI * e);
 }
 
 /** Onde o bicho vai estar daqui a `t` s (a fuga anda até o refúgio). */

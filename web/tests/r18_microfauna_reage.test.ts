@@ -73,7 +73,14 @@ describe('R18 — fuga no raio do pouso e do bote', () => {
     const b = mf.bichos.get(id)!;
     expect(b.estado).toBe('livre');
     expect(b.z).toBeLessThan(1);
-    expect(b.casaZ).toBeCloseTo(b.z, 5);
+    // R18c: à vista, longe de casa; a casa continua a dela e ela volta aos poucos (não na hora).
+    expect(b.fora).toBe(true);
+    expect(b.casaZ).toBe(3);
+    for (let k = 0; k < 30 * 4; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, null);
+    expect(b.z).toBeLessThan(1);
+    for (let k = 0; k < 30 * 40; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, null);
+    expect(Math.hypot(b.x, b.z - 3)).toBeLessThan(0.06);
+    expect(b.fora).toBe(false);
   });
 
   it('o pássaro levanta voo, se afasta e pousa longe, à vista (não some)', () => {
@@ -132,14 +139,29 @@ describe('R18 — bote ou pulo em cheio vira comida', () => {
 });
 
 describe('R18 — a nuvem de insetos se desfaz no vento e se junta de novo', () => {
-  it('a rajada forte leva a nuvem e a desfaz; sem vento ela volta e se junta em poucos segundos', () => {
+  it('a rajada forte leva a nuvem e a desfaz; sem vento (R18c) ela desconfia, volta devagar e se junta aos poucos', () => {
     const mf = new Microfauna(1);
     const id = por(mf, 'insetos', 0, 0);
     const b = mf.bichos.get(id)!;
     rodar(mf, 2, [], () => ({ x: 1, z: 0 }));
     expect(b.x).toBeGreaterThan(2);
     expect(b.der!.disp).toBe(1);
-    rodar(mf, 4, [], () => ({ x: 0, z: 0 }));
+    const longe = b.x;
+    // Os primeiros segundos: parada onde o vento a deixou (o empurrão acaba e ela freia), ainda desfeita.
+    rodar(mf, DEFS_REACAO.espera_s, [], () => ({ x: 0, z: 0 }));
+    expect(b.x).toBeGreaterThan(longe - 0.3);
+    expect(b.der!.disp).toBe(1);
+    // R18c: antes voltava em ~3 s; agora, em 6 s ainda está longe…
+    rodar(mf, 6 - DEFS_REACAO.espera_s, [], () => ({ x: 0, z: 0 }));
+    expect(Math.hypot(b.x, b.z)).toBeGreaterThan(1);
+    // …e volta devagar (nunca mais rápido que `volta_ms`), juntando aos poucos.
+    let antes = b.x, vMax = 0;
+    for (let k = 0; k < 30 * 30; k++) {
+      mf.passo(1 / 30, jog(), ctx(), vazio, null, { vento: () => ({ x: 0, z: 0 }) });
+      vMax = Math.max(vMax, Math.abs(b.x - antes) * 30);
+      antes = b.x;
+    }
+    expect(vMax).toBeLessThanOrEqual(DEFS_REACAO.volta_ms + 1e-6);
     expect(Math.hypot(b.x, b.z)).toBeLessThan(0.3);
     expect(b.der!.disp).toBeLessThan(0.05);
   });
@@ -175,10 +197,12 @@ describe('R18 — a nuvem de insetos se desfaz no vento e se junta de novo', () 
     expect(v.x - 2).toBeGreaterThan(a.x - 2);
   });
 
-  it('a deriva pura: volta exponencial para casa', () => {
+  it('a deriva pura (R18c): espera, volta devagar e chega em casa', () => {
     const d = novaDeriva();
     d.ox = 4;
-    for (let k = 0; k < 30 * DEFS_REACAO.junta_s; k++) passoDaDeriva(d, { x: 0, z: 0 }, 1 / 30);
+    for (let k = 0; k < 30 * DEFS_REACAO.espera_s; k++) passoDaDeriva(d, { x: 0, z: 0 }, 1 / 30);
+    expect(d.ox).toBe(4);
+    for (let k = 0; k < 30 * 30; k++) passoDaDeriva(d, { x: 0, z: 0 }, 1 / 30);
     expect(Math.abs(d.ox)).toBeLessThan(0.3);
   });
 });
@@ -295,7 +319,10 @@ describe('R18 — o cenário vivo reage', () => {
     cv.passo(1 / 30, jc(), { posicao: 0, noite: false }, mundoCena, [], { abalos: [{ tipo: 'pouso', x: casa.x - 1, z: casa.z }] });
     for (let k = 0; k < 30; k++) cv.passo(1 / 30, jc(), { posicao: 0, noite: false }, mundoCena);
     expect(b.x - casa.x).toBeGreaterThan(1);
+    // R18c: demora a confiar — em 5 s ainda está fora; volta devagar.
     for (let k = 0; k < 150; k++) cv.passo(1 / 30, jc(), { posicao: 0, noite: false }, mundoCena);
+    expect(Math.hypot(b.x - casa.x, b.z - casa.z)).toBeGreaterThan(0.5);
+    for (let k = 0; k < 30 * 25; k++) cv.passo(1 / 30, jc(), { posicao: 0, noite: false }, mundoCena);
     expect(Math.hypot(b.x - casa.x, b.z - casa.z)).toBeLessThan(0.3);
     for (let k = 0; k < 60; k++) cv.passo(1 / 30, jc(), { posicao: 0, noite: false }, mundoCena, [], { vento: () => ({ x: 0, z: 1 }) });
     expect(b.z - casa.z).toBeGreaterThan(2);

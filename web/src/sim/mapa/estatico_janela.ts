@@ -241,12 +241,14 @@ const TRONCO_COPA: Record<string, number> = { mata: 3, tilia: 2.4, betula: 4.8, 
 export function copasParaParticulas(
   vegetacao: VegetacaoMapa,
   chaoEm?: (x: number, z: number) => number,
-): { x: number; z: number; raio: number; topo: number }[] {
+): { x: number; z: number; raio: number; topo: number; porte: number }[] {
   return vegetacao.arvores.map((a) => ({
     x: a.x,
     z: a.z,
     raio: a.raio * 2.2 * (a.largura ?? 1),
     topo: (chaoEm ? chaoEm(a.x, a.z) : alturaDoNivel(a.nivel)) + (TRONCO_COPA[a.especie] ?? 3) * (a.porte ?? 1),
+    // R18c: o porte da árvore (o raio do tronco em pé sai dele, `contato.raioDoTroncoEmPe`; o esquilo sobe na casca).
+    porte: a.porte ?? 1,
   }));
 }
 
@@ -260,15 +262,15 @@ function alturaDoNivel(nivel: number): number {
  */
 export function copasDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): Float64Array {
   const lista = copasParaParticulas(vegetacao, (x, z) => alturaVisivel(mapa, x, z));
-  const out = new Float64Array(lista.length * 4);
-  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo], i * 4));
+  const out = new Float64Array(lista.length * 5);
+  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo, c.porte], i * 5));
   return out;
 }
 
 /** As copas de `copasDaJanela` de volta em objetos. */
-export function copasDeBuffer(b: Float64Array): { x: number; z: number; raio: number; topo: number }[] {
-  const out: { x: number; z: number; raio: number; topo: number }[] = [];
-  for (let i = 0; i < b.length; i += 4) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3] });
+export function copasDeBuffer(b: Float64Array): { x: number; z: number; raio: number; topo: number; porte: number }[] {
+  const out: { x: number; z: number; raio: number; topo: number; porte: number }[] = [];
+  for (let i = 0; i < b.length; i += 5) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3], porte: b[i + 4] });
   return out;
 }
 

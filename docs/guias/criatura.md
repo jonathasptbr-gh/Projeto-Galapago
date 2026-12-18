@@ -633,7 +633,8 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     perto, a linha d'água ao lado do junco (`beiraDoSapo`, o do B51); sem os
     dois, a célula não tem sapo. Um pulinho a cada 6–9 s (na água, abre uma
     ondulação).
-  - **Volta quando é seguro:** escondido, volta ao lugar depois de 5 s com
+  - **Volta quando é seguro:** escondido, volta ao lugar depois de 5 s (rato,
+    lagartixa e pássaro: 12 s e aos poucos, R18c abaixo) com
     ela a mais de 8 m, ou parada escondida (copa ≥ 50 % ou junco a 1,2 m — o
     capim alto ainda não tem consulta), sem correr nem pular. Desde o R6 a
     árvore caída também esconde: debaixo da copa deitada da recente ou
@@ -662,8 +663,69 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     borboleta, libélula e vagalume): o vento no ponto — a rajada
     (`vento.rajada` × o rumo) mais o sopro do pulo (`soproEm`) — acima de
     0,35 leva a 4 m/s por unidade; a nuvem **se desfaz** (abre até 6× o raio
-    e se estica pelo caminho) e, sem vento, tudo **volta e se junta** em
-    ~3 s. O pássaro no vento forte levanta voo a favor dele.
+    e se estica pelo caminho) e, sem vento, tudo **volta e se junta** — desde
+    o R18c devagar: fica parado onde o vento o deixou 3 s (`espera_s`), a
+    velocidade da volta cresce em 3 s até no máximo 0,45 m/s (`volta_ms`) e
+    a nuvem se junta em ~10 s (`junta_s`; eram 3 s para tudo). O pássaro no
+    vento forte levanta voo a favor dele.
+- **Refinada (R18c, TG1, operador 2026-12-18)** — testes em
+  [`r18c_microfauna_refinada.test.ts`](../../web/tests/r18c_microfauna_refinada.test.ts):
+  - **Voo do pássaro:** todo voo (fuga, volta, abrigo) é um **arco** na sim
+    (`VooAve`, `alturaNoVoo`): sai da altura de partida (o chão ou o
+    poleiro na copa), sobe até 0,5 + 0,35 m por metro (teto 3 m) e pousa na
+    de chegada, acelerando na saída e freando no pouso (`avancoDoVoo`). O
+    desenho aponta o corpo para a **direção 3D do movimento** — o rumo pela
+    velocidade no chão e a inclinação pela subida, até ±0,75 rad, alisados
+    (`orientarAve`): subindo aponta para cima e bate as asas, descendo
+    aponta para baixo e plana com batidas curtas; a cada batida o corpo
+    **sobe e desce** (6 % do comprimento, em fase com a asa) e o bico
+    balança junto (±0,07 rad). Antes subia reto e descia reto, a 2,5 m/s.
+  - **Pássaro no chão** (bloco `ave`): nunca parado esperando — **bica**
+    seguido (1,2–3,2 s, a cabeça bica a cada ~1 s), **saltita** 10–28 cm
+    procurando e para 0,4–1,2 s, ou faz uma **caminhada** de 3 a 5 pulinhos
+    de 22–42 cm com **batida de asa** (a asa abre meio e bate rápido no
+    ar); fica a até 1,2 m do lugar dele. No poleiro só vira a cabeça.
+  - **Demora a confiar** (`volta.lenta`: rato, lagartixa, pássaro): o
+    pássaro pousa longe, à vista, e a casa continua a dele (antes o pouso
+    virava a casa nova); depois de **10 s seguros** (ela a mais de 2,5× o
+    susto, ou parada, sem correr nem pular) volta em **voos curtos** de
+    1,5–3,5 m a 2,4 m/s com **pausas de 4–9 s** (perto, a pé, na
+    caminhada); o último voo pousa no poleiro dela. O rato e a lagartixa
+    saem da toca depois de **12 s** (eram 5 s, e apareciam já em casa) e
+    voltam **a pé em arrancadas** de 25–60 cm a 0,9 m/s com pausas de
+    1,5–4 s; o que fugiu sem abrigo espera 8 s à vista antes. Longe de
+    casa, o susto é 1,3× maior. Os voadores do cenário e as nuvens: a
+    deriva acima.
+  - **Microfauna por clima** ([`sim/clima_fauna.ts`](../../web/src/sim/clima_fauna.ts),
+    bloco `clima`): as **condições** (0–1) saem dos canais do clima
+    (chuva, neve, tempestade = chuva forte × vento forte, vento forte,
+    neblina e calor acima de 29 °C; faixas medidas nos climas do botão
+    CLIMA) e a **presença** de cada espécie é o produto, por condição, de
+    `1 − intensidade × (1 − fator)`. Cada bicho tem um **limiar fixo**
+    (pelo sorteio dele) e se abriga quando a presença cai abaixo dele (com
+    folga de 0,04, sem piscar); a presença anda suavizada (4 s), então a
+    saída e a volta se espalham. A noite segue pela `noite` de cada espécie.
+    Fatores (chuva · tempestade · vento · neve · neblina · calor): insetos
+    0,3 · 0 · 0,2 · 0 · 0,8 · 0,9; cigarra 0,15 · 0 · 0,4 · 0 · 0,6 · 1;
+    rato 0,5 · 0,1 · 0,8 · 0,4 · 1 · 0,5; pássaro 0,35 · 0,03 · 0,4 · 0,5 ·
+    0,6 · 0,6; lagartixa 0,2 · 0 · 0,7 · 0 · 0,5 · 1; vagalume 0,2 · 0 ·
+    0,3 · 0 · 0,7 · 1; borboleta 0,1 · 0 · 0,25 · 0 · 0,4 · 0,8; libélula
+    0,25 · 0 · 0,3 · 0 · 0,5 · 1; esquilo 0,4 · 0,05 · 0,6 · 0,6 · 0,9 ·
+    0,6. Sapo, peixe e lagostim ficam fora (o B51c fechou; o sapo gosta de
+    chuva, o peixe está debaixo d'água). Nos climas do botão: TEMPESTADE
+    deixa fora ~4 % dos ratos e ≤ 1 % das outras espécies da tabela; CHUVA, o fator de chuva; NEVE,
+    VENTANIA e NEBLINA o fator delas; ENSOLARADO ao meio-dia (~32 °C) tira
+    ~1/3 dos ratos, pássaros e esquilos. **Quem se abriga:** o bicho do chão
+    vai para o refúgio a meia velocidade e fica escondido até o clima
+    deixar (depois volta aos poucos, como acima); o pássaro voa para a copa
+    a até 12 m (some dentro dela) ou, sem copa, para longe; a nuvem e a
+    cigarra (e, no cenário vivo, borboleta, libélula e vagalume) descem
+    para a vegetação e somem em 2,5 s; quem nasce no anel com o clima
+    ruim já nasce abrigado. O registro traz em `microfauna` a presença
+    (`clima`), os `abrigados` e os `longeDeCasa`.
+  - **Custo:** nenhuma chamada nem triângulo a mais (as mesmas 4 da
+    microfauna e 5 do cenário vivo); a CPU soma uma conta por espécie por
+    quadro e o rumo/inclinação de cada pássaro.
 - **População:** células de 5 m num anel de 28 m em volta dela, no máximo 64
   bichos; cada célula sorteia uma espécie pelo habitat (raso, beira, pedra,
   tronco — a casca do tronco caído antigo, R6: insetos e lagartixa —, mata,
@@ -801,7 +863,16 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
     andando a 2,5 m (era 5 m até o R18; ou a 1,5 m parada), **quando um bicho
     da microfauna foge a até 2,5 m** ou no raio de um abalo (R18, acima):
     correm ao tronco e sobem 2,6 m; descem e voltam depois de
-    6 s com ela a mais de 9 m, sem correr nem pular. Ninguém os pega.
+    14 s com ela a mais de 9 m, sem correr nem pular (eram 6 s). Ninguém os
+    pega. **R18c:** correm até a **casca** do tronco, do lado em que estão,
+    e sobem colados nela — o raio do tronco em pé é o do contato
+    (`raioDoTroncoEmPe`: 0,3 m × o porte, 0,2–0,6 m; o porte vem na lista
+    de copas), afinando 25 % até 3 m, com o corpo a 7 cm da casca e de
+    frente para ela (antes ficavam a 22 cm do centro, num lado fixo, e
+    flutuavam ao lado do tronco grosso); descem **aos poucos**, em trechos
+    de 0,5–0,9 m a 0,9 m/s com pausas de 0,8–2,2 s, e voltam ao lugar em
+    arrancadas de 0,6–1,2 m com pausas (`desce`, `volta`). No clima ruim
+    sobem até 4,5 m (a copa) e somem ali; voltam quando o clima deixa.
 - **Manchas** de flor e folhagem rasteira em células de 5 m num anel de
   36 m, no máximo 720 plantas: cada bioma tem, por estação, **uma ou duas
   espécies** de flor e a chance da célula ter mancha (planície: margarida e

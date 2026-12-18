@@ -46,7 +46,8 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
-import { colisoresDe, colisoresLocais, corridaContraArvore, marcarPontes } from './sim/contato';
+import { colisoresDe, colisoresLocais, corridaContraArvore, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
+import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
@@ -1534,6 +1535,8 @@ function contextoMicro(): ContextoMicro {
   return {
     estacao: e?.estacao ?? 0, noite: (e?.luzSolar ?? 1) < 0.15, dias: microDias,
     come: (esp) => sobrevivencia.comeMicro(esp), comFome: sobrevivencia.comFome(),
+    // R18c: o clima muda quem sai e quem aparece (a microfauna e o cenário vivo).
+    clima: condicoesDoClima(climaAgora),
   };
 }
 /** E3d: um quadro da microfauna; o pouso do bote pega, a mira automática do bote mira nela. */
@@ -1626,7 +1629,7 @@ document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {
 /** E3e: o cenário vivo (vagalumes, borboletas, libélulas, esquilos e manchas; `cenario_vivo_view.ts`). Só visual. */
 let cenarioVivo: CenarioVivoView | null = null;
 /** E3e: as copas da janela (m, mundo), para o tronco do esquilo; as mesmas das partículas. */
-let copasCenario: readonly { x: number; z: number; raio: number; topo?: number }[] = [];
+let copasCenario: readonly { x: number; z: number; raio: number; topo?: number; porte?: number }[] = [];
 const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
@@ -1635,20 +1638,21 @@ const mundoCena: MundoCenaView = {
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
   semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(crateras(edicoesRelevo), x, z),
   tronco: (x, z, raio) => {
-    let melhor: { x: number; z: number } | null = null;
+    let melhor: { x: number; z: number; raio: number } | null = null;
     let dMin = raio;
     for (const c of copasCenario) {
       if (Math.abs(c.x - x) > dMin || Math.abs(c.z - z) > dMin) continue;
       const d = Math.hypot(c.x - x, c.z - z);
       if (d <= dMin) {
         dMin = d;
-        melhor = { x: c.x, z: c.z };
+        // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
+        melhor = { x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) };
       }
     }
     return melhor;
   },
 };
-function definirCopasJunto(lista: readonly { x: number; z: number; raio: number; topo?: number }[]): void {
+function definirCopasJunto(lista: readonly { x: number; z: number; raio: number; topo?: number; porte?: number }[]): void {
   copasCenario = lista;
   particulas?.definirCopas(lista);
 }
@@ -1662,7 +1666,7 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   fugindoMicro.length = 0;
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo') fugindoMicro.push(b);
   const e = tempo?.estado();
-  cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite }, mundoCena, fugindoMicro,
+  cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
     { abalos: abalosMicro, vento: ventoMicro });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;

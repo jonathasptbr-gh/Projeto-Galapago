@@ -23,6 +23,7 @@ import { hash2 } from './mapa/ruido';
 import { habitatEm, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
+import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 /** R18: os abalos do quadro e o vento que leva os voadores (os mesmos da microfauna). */
 export interface ExtraCena {
@@ -51,7 +52,13 @@ export interface TipoMancha { flores: string[]; densidade: number }
 export interface DefsCena {
   especies: Record<EspecieCena, DefSer>;
   populacao: { celula_m: number; raio_m: number; max: number; refaz_s: number };
-  esquilo: { tronco_m: number; susto_m: number; susto_micro_m: number; fuga_ms: number; sobe_m: number; sobe_ms: number; longe_m: number; seguro_s: number };
+  esquilo: {
+    tronco_m: number; susto_m: number; susto_micro_m: number; fuga_ms: number; sobe_m: number; sobe_ms: number; longe_m: number; seguro_s: number;
+    /** R18c: o tronco quando o mundo não diz (m), a subida do abrigo (m) e a descida e a volta aos poucos. */
+    raio_tronco_m: number; abrigo_sobe_m: number;
+    desce: { passo_m: [number, number]; ms: number; pausa_s: [number, number] };
+    volta: { passo_m: [number, number]; ms: number; pausa_s: [number, number] };
+  };
   flores: Record<string, number>;
   folhagem: { verde: number[]; outono: number; inverno: number };
   manchas: {
@@ -89,14 +96,16 @@ export const DEFS_CENA: Readonly<DefsCena> = cenaJson as unknown as DefsCena;
 
 /** O mundo da microfauna mais o tronco (m, mundo). */
 export interface MundoCena extends MundoMicro {
-  /** O tronco (base da copa) mais perto até `raio` m, ou `null`. */
-  tronco(x: number, z: number, raio: number): { x: number; z: number } | null;
+  /** O tronco (base da copa) mais perto até `raio` m, ou `null`; R18c: `raio` é o do tronco em pé (m), quando se sabe. */
+  tronco(x: number, z: number, raio: number): { x: number; z: number; raio?: number } | null;
 }
 
 export interface ContextoCena {
   /** A posição contínua na roda das estações (`EstadoTempo.posicaoEstacao`; inteiro = estação firme). */
   posicao: number;
   noite: boolean;
+  /** R18c: as condições do clima agora (`sim/clima_fauna`); sem elas, tempo bom. */
+  clima?: Condicoes;
 }
 
 export type EstadoSer = 'livre' | 'fugindo' | 'no_tronco';
@@ -123,6 +132,17 @@ export interface Ser {
   teste: boolean;
   /** R18: o voador (borboleta, libélula, vagalume) levado pelo vento e pelos abalos; `null` no esquilo. */
   der: Deriva | null;
+  /** R18c: o raio do tronco do esquilo (m) e o lado dele em que o esquilo sobe (rad). */
+  trR: number;
+  ang: number;
+  /** R18c: a pausa entre um trecho e outro da descida e da volta (s), o trecho em curso e quantos sorteios já fez. */
+  pausaS: number;
+  alvo: { x: number; z: number; sobe: number } | null;
+  n: number;
+  /** R18c: abrigado do clima, o limiar fixo dele e a presença visível (0–1: some e volta aos poucos). */
+  abrigo: boolean;
+  limiar: number;
+  alfa: number;
 }
 
 export interface Planta {
@@ -180,7 +200,7 @@ export function corFolhagem(estacao: number, h: number, defs: DefsCena = DEFS_CE
   return v[Math.min(v.length - 1, Math.floor(h * v.length))];
 }
 
-interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: { x: number; z: number } | null }
+interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: { x: number; z: number; raio?: number } | null }
 
 /**
  * Os seres e as manchas em volta da criatura. `passo` a cada quadro; `refazer`
@@ -206,6 +226,8 @@ export class CenarioVivo {
   private readonly fogos: { x: number; z: number; s: number }[] = [];
   private fogoCelulasS = 0;
   queimados = 0;
+  /** R18c: a presença de cada espécie no clima, suavizada no tempo. */
+  readonly presenca = new PresencaClima();
 
   constructor(readonly semente: number, readonly defs: DefsCena = DEFS_CENA) {}
 
@@ -341,7 +363,12 @@ export class CenarioVivo {
         if (this.relogio < volta) continue;
         this.fora.delete(id);
       }
-      out.push(novoSer(id, esp, x, z, alto, trX, trZ, h(9), false));
+      const ser = novoSer(id, esp, x, z, alto, trX, trZ, h(9), false);
+      if (esp === 'esquilo') {
+        ser.trR = c.tronco?.raio ?? this.defs.esquilo.raio_tronco_m;
+        ser.ang = Math.atan2(z - trZ, x - trX);
+      }
+      out.push(ser);
     }
     return out;
   }
@@ -375,6 +402,16 @@ export class CenarioVivo {
     for (const { s } of desejados) {
       if (n >= P.max) break;
       if (this.seres.has(s.id)) continue;
+      // R18c: quem o clima esconde agora já nasce abrigado (o voador apagado; o esquilo no alto do tronco).
+      if (abrigadoNoClima(s.limiar, this.presenca.agora(s.esp), false)) {
+        s.abrigo = true;
+        s.alfa = 0;
+        if (s.esp === 'esquilo') {
+          s.estado = 'no_tronco';
+          s.sobe = this.defs.esquilo.abrigo_sobe_m;
+          naCasca(s);
+        }
+      }
       this.seres.set(s.id, s);
       n++;
     }
@@ -393,9 +430,18 @@ export class CenarioVivo {
     for (const a of extra.abalos ?? []) this.abalo(a);
     this.passoDoFogo(dt, m);
     const E = this.defs.esquilo;
+    // R18c: a presença de cada espécie no clima (uma vez por quadro, suavizada).
+    this.presenca.avancar(ESPECIES_CENA, ctx.clima, dt);
     for (const s of this.seres.values()) {
+      // R18c: o clima esconde e deixa sair (o voador some aos poucos; o esquilo sobe para a copa).
+      const abr = abrigadoNoClima(s.limiar, this.presenca.agora(s.esp), s.abrigo);
+      if (abr !== s.abrigo) {
+        s.abrigo = abr;
+        if (abr && s.esp === 'esquilo' && s.estado === 'livre') this.fugirAoTronco(s);
+      }
       if (s.der) {
-        // R18: o vento leva o voador; sem vento, ele volta para o lugar dele.
+        s.alfa = s.abrigo ? Math.max(0, s.alfa - dt / 2.5) : Math.min(1, s.alfa + dt / 2.5);
+        // R18: o vento leva o voador; sem vento, ele volta para o lugar dele (R18c: devagar, depois de desconfiar).
         passoDaDeriva(s.der, extra.vento ? extra.vento(s.casaX + s.der.ox, s.casaZ + s.der.oz) : ZERO, dt);
         s.x = s.casaX + s.der.ox;
         s.z = s.casaZ + s.der.oz;
@@ -406,27 +452,75 @@ export class CenarioVivo {
       if (s.estado === 'livre') {
         const susto = (dist < E.susto_m && j.movendo) || dist < 1.5 || fugindo.some((f) => Math.hypot(f.x - s.x, f.z - s.z) < E.susto_micro_m);
         if (susto) {
-          s.estado = 'fugindo';
+          this.fugirAoTronco(s);
           continue;
         }
-        // Descendo e voltando para o lugar dele, sem pressa.
-        if (s.sobe > 0) s.sobe = Math.max(0, s.sobe - E.sobe_ms * dt);
-        else andar(s, s.casaX, s.casaZ, E.fuga_ms * 0.4 * dt);
+        // R18c: desce aos poucos (trechos com pausa, olhando) e volta para o lugar dele em arrancadas.
+        this.voltaDoEsquilo(s, dt);
         continue;
       }
       if (s.estado === 'fugindo') {
-        if (andar(s, s.trX, s.trZ, E.fuga_ms * dt)) {
+        // R18c: corre até a casca do tronco, do lado em que vem (não ao centro dele).
+        if (andar(s, s.trX + Math.cos(s.ang) * (s.trR + CASCA_M), s.trZ + Math.sin(s.ang) * (s.trR + CASCA_M), E.fuga_ms * dt)) {
           s.estado = 'no_tronco';
           s.seguroS = 0;
         }
         continue;
       }
-      // No tronco: sobe e espera ela ir longe (correr ou pular perto zera a espera).
-      s.sobe = Math.min(E.sobe_m, s.sobe + E.sobe_ms * dt);
-      const seguro = dist > E.longe_m && !j.correndo && !j.noAr;
+      // No tronco: sobe e espera ela ir longe (correr ou pular perto zera a espera). R18c: no clima ruim,
+      // sobe até a copa e some ali; volta a aparecer quando o clima deixa.
+      const topo = s.abrigo ? E.abrigo_sobe_m : E.sobe_m;
+      s.sobe = s.sobe > topo ? Math.max(topo, s.sobe - E.desce.ms * dt) : Math.min(topo, s.sobe + E.sobe_ms * dt);
+      naCasca(s);
+      if (s.abrigo && s.sobe >= topo - 0.05) s.alfa = Math.max(0, s.alfa - dt / 2);
+      else if (!s.abrigo) s.alfa = Math.min(1, s.alfa + dt / 2);
+      const seguro = dist > E.longe_m && !j.correndo && !j.noAr && !s.abrigo && s.alfa >= 1;
       s.seguroS = seguro ? s.seguroS + dt : 0;
-      if (s.seguroS >= E.seguro_s) s.estado = 'livre';
+      if (s.seguroS >= E.seguro_s) {
+        s.estado = 'livre';
+        s.alvo = null;
+        s.pausaS = 0;
+      }
     }
+  }
+
+  /** R18c: o esquilo foge para o tronco: o lado da casca de onde ele está. */
+  private fugirAoTronco(s: Ser): void {
+    s.estado = 'fugindo';
+    s.alvo = null;
+    if (Math.hypot(s.x - s.trX, s.z - s.trZ) > s.trR + 0.05) s.ang = Math.atan2(s.z - s.trZ, s.x - s.trX);
+  }
+
+  /**
+   * R18c: o esquilo livre fora do lugar: desce o tronco em trechos de
+   * `desce.passo_m` com pausas (olhando), depois volta para casa em
+   * arrancadas de `volta.passo_m` com pausas — devagar, aos poucos.
+   */
+  private voltaDoEsquilo(s: Ser, dt: number): void {
+    const E = this.defs.esquilo;
+    if (s.alvo) {
+      if (s.sobe > 0 || s.alvo.sobe > 0) {
+        s.sobe = Math.max(s.alvo.sobe, s.sobe - E.desce.ms * dt);
+        naCasca(s);
+        if (s.sobe > s.alvo.sobe) return;
+        s.alvo = null;
+        s.pausaS = sorteioDoSer(s, s.n++, E.desce.pausa_s);
+        return;
+      }
+      if (!andar(s, s.alvo.x, s.alvo.z, E.volta.ms * dt)) return;
+      s.alvo = null;
+      s.pausaS = sorteioDoSer(s, s.n++, E.volta.pausa_s);
+      return;
+    }
+    if ((s.pausaS -= dt) > 0) return;
+    if (s.sobe > 0) {
+      s.alvo = { x: s.x, z: s.z, sobe: Math.max(0, s.sobe - sorteioDoSer(s, s.n++, E.desce.passo_m)) };
+      return;
+    }
+    const dc = Math.hypot(s.casaX - s.x, s.casaZ - s.z);
+    if (dc < 0.05) return;
+    const l = Math.min(dc, sorteioDoSer(s, s.n++, E.volta.passo_m));
+    s.alvo = { x: s.x + ((s.casaX - s.x) / dc) * l, z: s.z + ((s.casaZ - s.z) / dc) * l, sobe: 0 };
   }
 
   /**
@@ -443,7 +537,7 @@ export class CenarioVivo {
       if (s.der) {
         const vento = a.tipo === 'vento';
         empurrarDeriva(s.der, a, s.x, s.z, s.fase, vento ? R.vento_forca : R.empurrao, vento ? R.vento_s : R.empurrao_s);
-      } else if (s.estado === 'livre') s.estado = 'fugindo';
+      } else if (s.estado === 'livre') this.fugirAoTronco(s);
     }
   }
 
@@ -491,7 +585,11 @@ export class CenarioVivo {
   private chamarDeDia(x: number, z: number, m: MundoCena, novos: Ser[]): void {
     for (let j = 0; j < 2; j++) novos.push(novoSer(`teste:borboleta:${j}`, 'borboleta', x + 2.5 - j, z - 2 + j, 0.6, x, z, 0.4 + j * 0.3, true));
     const tr = m.tronco(x, z, 15);
-    if (tr) novos.push(novoSer('teste:esquilo', 'esquilo', tr.x + 1.5, tr.z + 1.5, 0, tr.x, tr.z, 0.7, true));
+    if (tr) {
+      const e = novoSer('teste:esquilo', 'esquilo', tr.x + 1.5, tr.z + 1.5, 0, tr.x, tr.z, 0.7, true);
+      e.trR = tr.raio ?? this.defs.esquilo.raio_tronco_m;
+      novos.push(e);
+    }
     for (let r = 1; r <= 10; r++) {
       if (habitatEm(m, x + r, z) === 'raso') {
         novos.push(novoSer('teste:libelula', 'libelula', x + r, z, 0.5, x, z, 0.9, true));
@@ -510,7 +608,32 @@ export class CenarioVivo {
 }
 
 function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: number, trX: number, trZ: number, fase: number, teste: boolean): Ser {
-  return { id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva() };
+  return {
+    id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva(),
+    trR: DEFS_CENA.esquilo.raio_tronco_m, ang: Math.atan2(z - trZ, x - trX) || fase * Math.PI * 2, pausaS: 0, alvo: null, n: 0,
+    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
+  };
+}
+
+/** R18c: o raio do tronco (m) a `h` m do chão: afina ~25 % até 3 m (o pé engrossado do R7 embaixo). */
+export function raioDoTroncoEm(raioBase: number, h: number): number {
+  return raioBase * (1 - 0.25 * Math.min(1, Math.max(0, h) / 3));
+}
+
+/** R18c: o corpo do esquilo fica a esta distância (m) da casca. */
+export const CASCA_M = 0.07;
+
+/** R18c: o esquilo no tronco fica colado na casca, do lado `ang`, à altura em que está (o corpo a ~7 cm do eixo da casca). */
+export function naCasca(s: Ser): void {
+  const r = raioDoTroncoEm(s.trR, s.sobe) + CASCA_M;
+  s.x = s.trX + Math.cos(s.ang) * r;
+  s.z = s.trZ + Math.sin(s.ang) * r;
+}
+
+/** R18c: um sorteio fixo do ser (sem `Math.random`) dentro de `[a, b]`. */
+function sorteioDoSer(s: Ser, n: number, [a, b]: readonly [number, number]): number {
+  const v = Math.sin(s.fase * 91.7 + n * 12.9898) * 43758.5453;
+  return a + (b - a) * (v - Math.floor(v));
 }
 
 /** Anda até `(tx, tz)`; `true` quando chegou. */

@@ -77,7 +77,10 @@ custo de sprint; no banhado (R4) o chão não seca e a lama tira 25% da marcha. 
 [`neve_objetos.ts`](../../web/src/neve_objetos.ts) conectam regra e desenho.
 [`folhagem.ts`](../../web/src/sim/folhagem.ts) e
 [`folhagem_view.ts`](../../web/src/folhagem_view.ts) dão cor sazonal, umidade
-e neve às copas. [`particulas_view.ts`](../../web/src/particulas_view.ts)
+e neve às copas. O clima também muda quem da microfauna e do cenário vivo
+sai e quem aparece (R18c, [`sim/clima_fauna.ts`](../../web/src/sim/clima_fauna.ts);
+a tabela em [criatura](criatura.md#comida-mínima-e-microfauna-e3d)).
+[`particulas_view.ts`](../../web/src/particulas_view.ts)
 desenha chuva, neve e folhas; **partículas estão sempre ligadas** no jogo,
 sem botão de modo. A classe interna de autoqualidade permanece no módulo,
 mas o modo da partida é `ligado`.
