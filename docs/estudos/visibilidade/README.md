@@ -181,11 +181,11 @@ da medida no S24.
 
 | nº | proposta | ganho estimado (S24) | risco visual | etapa que mede |
 |---|---|---|---|---|
-| 1 | **Chão fora do mapa de sombra onde o relevo não faz sombra**: por chunk, o maior declive contra a altura do sol decide se o chão entra no passe | 1–3 ms por redesenho da sombra (12–18 chamadas a menos no envio, 25–37 mil triângulos, o retângulo inteiro de profundidade) | nenhum onde o relevo é baixo; morro e borda de cratera com sol baixo ficam (o teste por chunk os mantém) | `vis-sombra-sem-chao` (o teto: tira o chão todo) |
-| 2 | **Recorte por instância no passe de sombra, pela tesoura** (o do lote 9b, sem desfazer na sombra; com as plantas baixas e rochas primeiro) | 1–2 ms por redesenho (~15–20 % dos triângulos do passe) | nenhum: o que sai fica fora da tesoura e não escreve | sem etapa própria; o teto da parte das plantas é `vis-sombra-sem-plantas` |
-| 3 | **Recorte por instância da grama na tela** (baldes como o da flora; 30–77 % das instâncias saem) | 0,5–1,5 ms se o S24 pesar vértice na grama; ~0,05 ms de CPU e a subida da seleção ao mexer a câmera | nenhum: os fragmentos saíram iguais, número a número | `vis-grama-recorte` |
+| 1 | **Chão fora do mapa de sombra onde o relevo não faz sombra**: por chunk, o maior declive contra a altura do sol decide se o chão entra no passe | 1–3 ms por redesenho **com o sol alto** (12–18 chamadas a menos no envio, 25–37 mil triângulos, o retângulo inteiro de profundidade); some de manhã cedo e no fim da tarde | baixo, com os cuidados das ressalvas (cratera, divisa de chunks, margem, sol baixo) | `vis-sombra-sem-chao` (o teto: tira o chão todo) |
+| 2 | **Recorte por instância no passe de sombra, pela tesoura** (o do lote 9b, sem desfazer na sombra; com as plantas baixas e rochas primeiro) | 1–2 ms por redesenho (~15–20 % dos triângulos do passe) | baixo: vento, sopro e trilha tiram vértice da esfera da instância (folga pelo teto do deslocamento) | sem etapa própria; o teto da parte das plantas é `vis-sombra-sem-plantas` |
+| 3 | **Recorte por instância da grama na tela** (baldes como o da flora; 30–77 % das instâncias saem) | 0,5–1,5 ms se o S24 pesar vértice na grama; ~0,05 ms de CPU e a subida da seleção ao mexer a câmera | baixo: iguais parado, número a número; com rajada uma ponta pode sumir na borda sem folga pelo teto do deslocamento | `vis-grama-recorte` |
 | 4 | **Grama da frente para trás** (2 a 4 ordens guardadas por trecho, a do quadrante da câmera) | 0,3–1 ms (−20 a −27 % do pré-passe) | baixo: empate exato entre cartões coplanares; memória: uma cópia das instâncias por ordem guardada | `vis-grama-frente` |
-| 5 | **Copas, plantas, troncos e bichos antes do pré-passe da grama** (só `renderOrder`) | 0,2–0,8 ms (o pré-passe da grama pinta 7–30 % menos, mais onde há copa; a cor do cartão 6–8 % menos) | nenhum: a profundidade decide igual; só empate exato de profundidade poderia trocar 1 pixel | `vis-opacos-antes-da-grama` |
+| 5 | **Copas, plantas, troncos e bichos antes do pré-passe da grama** (só `renderOrder`) | 0,2–0,8 ms (o pré-passe da grama pinta 7–30 % menos, mais onde há copa; a cor do cartão 6–8 % menos) | baixo: empates de profundidade já mudaram pixels antes (AC5, AC8) | `vis-opacos-antes-da-grama` |
 | 6 | **Troncos na sombra só até a base da copa** (a parte de cima cai dentro da sombra da copa) | até ~1 ms por redesenho (75–93 % da sombra do tronco não aparece) | baixo: pelos furos da renda da copa, a linha do tronco deixa de aparecer dentro da sombra dela | `vis-sombra-sem-troncos` (o teto: tira o tronco todo) |
 | 7 | **Faixa do junco só onde há faixa** (a geometria cortada na largura da faixa) | até o custo da etapa `grama-sem-sombra-junco` (já existe), na beira d'água | nenhum: fora da faixa ela multiplica por 1 | `grama-sem-sombra-junco` |
 | 8 | **Bichos fora da vista sem matriz nem subida** (a simulação continua; folga para não pipocar na borda) | ≤ 0,7 ms de GPU (75 % de 0,9) e a parte de desenho do `quadro` deles na CPU | baixo: com folga de alguns metros, nenhum | `cenario-vivo` e `microfauna` (já existem) × fração fora |
@@ -195,6 +195,42 @@ Dependências: a 5 depende do B53 (o PRÉ-PASSE DAS COPAS sai; sem ele a cor
 da copa, que tem `discard`, iria antes da grama — ainda vale, mas o custo
 muda); a 2 e a 3 usam o mesmo mecanismo do recorte da flora; a 1, a 2 e a 6 só
 valem nos quadros que redesenham a sombra (andando, sol mexendo).
+
+## Ressalvas da revisão
+
+Revisão da gerência (2026-12-18): o estudo não muda o jogo, as etapas
+restauram tudo e o método vale. O texto das propostas foi corrigido assim:
+
+- **Propostas 2 e 3 (recorte por instância na sombra e na tela): risco
+  baixo, não nenhum.** O vento (B50), o sopro e a trilha levam vértices para
+  fora da esfera da instância, e a folga do censo (1 u na contagem, 0,6 u na
+  variante `grama-recorte`) foi medida com o quadro parado. Com rajada, uma
+  ponta pode sumir na borda da vista ou da tesoura. A proposta precisa de
+  folga pelo teto do deslocamento, como o recorte da flora do lote 9b.
+- **Proposta 5 (opacos antes da grama): risco baixo, não nenhum.** Empates
+  de profundidade já mudaram pixels antes (MEDIUMP do AC5, ordem dos opacos
+  do AC8). Pedem prova byte a byte no SwiftShader antes do lote.
+- **Proposta 1 (chão fora da sombra), cuidados:**
+  - o declive é recalculado a cada selo de edição do relevo (a borda da
+    cratera nasce no meio do jogo);
+  - o declive é medido por triângulo, com a costura entre chunks (penhasco
+    na divisa);
+  - a sombra do barranco da margem cai na água e nas plantas, não só no
+    chão; o censo só olhou o chão como receptor;
+  - com o sol baixo quase todo chunk volta ao mapa: o ganho de 1–3 ms é o
+    das 10 h e some de manhã cedo e no fim da tarde;
+  - falta conferir quem lê o mapa além dos receptores. O corte do passe
+    (`ChaoDaSombra` em `sombra_tela`) usa as caixas das malhas de chão, não
+    a profundidade do chão no mapa. Os feixes leem o mapa ao longo do raio
+    da vista: sem o chão no mapa, eles podem mudar abaixo da superfície
+    (conferir em print).
+- **Custo das etapas:** as 6 novas somam ~20–40 s ao TESTE DE GPU e ao MAPA
+  DE TESTES.
+- **Subida depois das variantes de grama:** o desfazer de `vis-grama-recorte`
+  e `vis-grama-frente` solta a geometria rasa, e com ela os buffers de
+  vértice (pequenos) que ela dividia com a original. O primeiro quadro
+  seguinte os sobe de novo, num pico curto. O teste descarta os primeiros
+  quadros de cada bloco, então a medida não pega esse pico.
 
 ## Etapas novas no TESTE DE GPU
 
