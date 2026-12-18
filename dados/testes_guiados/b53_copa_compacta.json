@@ -1,0 +1,47 @@
+{
+  "lote": "B53",
+  "titulo": "árvores sem folha no S24: a copa T3 fora dos atributos compactos",
+  "versao": "0.1.201",
+  "passos": [
+    {
+      "id": "correcao",
+      "lugar": "salgueiro",
+      "hora": 21,
+      "botoes": ["testeCopaT3Compacta"],
+      "texto": "COPA T3 COMPACTA deve estar em OFF (a correção: a copa das árvores lê os dados em Float32; o resto segue compacto). Ande pelo menos 5 minutos pela mata e pelo campo, à noite e, se quiser, de dia, com a câmera alta, olhando as árvores de todas as espécies (finas e grandes).",
+      "pergunta": "Apareceu alguma árvore só com os galhos?",
+      "opcoes": [
+        { "rotulo": "Nenhuma", "descricao": "Todas com folha nos 5 minutos.", "recomendada": true },
+        { "rotulo": "Apareceu", "descricao": "Alguma árvore pelada (escreva onde e depois de quanto tempo)." },
+        { "rotulo": "Outra falha", "descricao": "Copa com furos, piscando ou no lugar errado (escreva)." }
+      ]
+    },
+    {
+      "id": "antes",
+      "lugar": "salgueiro",
+      "hora": 21,
+      "botoes": ["testeCopaT3Compacta"],
+      "texto": "Agora toque COPA T3 COMPACTA para ON (o caminho de antes; o jogo recarrega; depois, CONTINUAR em ⚙ › TESTES GUIADOS volta aqui). Ande de novo pelo menos 5 minutos, como no passo anterior.",
+      "pergunta": "Com ON, as árvores peladas voltaram?",
+      "opcoes": [
+        { "rotulo": "Voltaram", "descricao": "Com ON aparecem árvores só com os galhos (escreva depois de quanto tempo).", "recomendada": true },
+        { "rotulo": "Não voltaram", "descricao": "Nem com ON apareceu árvore pelada em 5 minutos." }
+      ]
+    },
+    {
+      "id": "volta",
+      "lugar": "salgueiro",
+      "hora": 21,
+      "botoes": ["testeCopaT3Compacta"],
+      "texto": "Volte COPA T3 COMPACTA para OFF (recarrega) e olhe as árvores em volta mais uma vez. Se lembrar: nos dois relatos de antes (verão às 18 h e primavera às 20:54), as árvores peladas apareceram logo ao abrir o jogo ou depois de um tempo jogando?",
+      "pergunta": "Com OFF de novo, as árvores estão com folha?",
+      "multipla": true,
+      "opcoes": [
+        { "rotulo": "Com folha", "descricao": "Tudo certo de volta no OFF.", "recomendada": true },
+        { "rotulo": "Logo ao abrir", "descricao": "Antes, as peladas já estavam lá ao abrir o jogo." },
+        { "rotulo": "Depois de jogar", "descricao": "Antes, só apareciam depois de um tempo andando." },
+        { "rotulo": "Não sei", "descricao": "Não reparei quando começava." }
+      ]
+    }
+  ]
+}

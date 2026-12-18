@@ -32,7 +32,24 @@ import * as THREE from 'three';
  * Chave: ⚙ › TESTES DA VERSÃO › ATRIBUTOS COMPACTOS (`?atributosCompactos=0`
  * volta ao Float32). Lida quando a geometria nasce: o botão grava e recarrega.
  */
-export const ATRIBUTOS_COMPACTOS = { ligado: true };
+export const ATRIBUTOS_COMPACTOS = {
+  ligado: true,
+  /**
+   * B53 (S24, Adreno 750, 2026-12-18): com a copa T3 compacta, árvores de
+   * várias espécies apareciam só com os galhos no aparelho (no SwiftShader,
+   * certas); com ATRIBUTOS COMPACTOS desligado o operador não achou mais
+   * nenhuma. A copa T3 (em pé, deitada e a forma simples da sombra) fica em
+   * Float32 por padrão (~84 mil vértices × 36 B ≈ +3 MB, mais as gêmeas
+   * indexadas); o resto segue compacto. Ligada: o caminho de antes (botão
+   * COPA T3 COMPACTA, recarrega).
+   */
+  copaT3: false,
+};
+
+/** B53: a copa T3 compacta só com as duas chaves ligadas. */
+export function compactaNaCopaT3(): boolean {
+  return ATRIBUTOS_COMPACTOS.ligado && ATRIBUTOS_COMPACTOS.copaT3;
+}
 
 type Regra = 'f16' | 'snorm8' | 'unorm8' | 'unorm16';
 

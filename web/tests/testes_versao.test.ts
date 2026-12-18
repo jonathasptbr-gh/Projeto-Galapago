@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NITIDEZ_PADRAO } from '../src/nitidez';
 import { OTIM } from '../src/otim';
+import { ATRIBUTOS_COMPACTOS, compactaNaCopaT3 } from '../src/atributos_compactos';
 import {
   CHAVE_NITIDEZ,
   TESTES_LIGA_DESLIGA,
@@ -64,8 +65,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     ]);
     // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
-      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas', 'testePrepasseCopas',
-      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeReflexo', 'testeSemR8B45', 'testeAneisChuva', 'testeContornoLinha',
+      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
+      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCopaT3Compacta', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeReflexo', 'testeSemR8B45', 'testeAneisChuva', 'testeContornoLinha',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
@@ -96,16 +97,18 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(OTIM).toEqual(OTIM_ANTES);
   });
 
-  it('B53: PRÉ-PASSE DAS COPAS liga e desliga a chave do AC1, ligado por padrão (a imagem de hoje)', () => {
-    const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testePrepasseCopas')!;
-    expect(t).toBeDefined();
-    expect(OTIM_ANTES.prepasseCopasT3).toBe(true);
+  it('B53: COPA T3 COMPACTA desligada por padrão (a correção), recarrega, e só compacta com as duas chaves', () => {
+    const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeCopaT3Compacta')!;
+    expect(t.recarrega).toBe(true);
+    expect(ATRIBUTOS_COMPACTOS.copaT3).toBe(false);
+    expect(compactaNaCopaT3()).toBe(false);
     const alvo: AlvoTestes = { nitidez: 1, fxaaForcado: false };
-    aplicarTestesIniciais(alvo, '?prepasseCopas=0', () => null);
-    expect(OTIM.prepasseCopasT3).toBe(false);
-    t.escrever(alvo, true);
-    expect(t.ler(alvo)).toBe(true);
-    expect(OTIM.prepasseCopasT3).toBe(true);
-    Object.assign(OTIM, OTIM_ANTES);
+    aplicarTestesIniciais(alvo, '?copaT3Compacta=1', () => null);
+    expect(compactaNaCopaT3()).toBe(true);
+    ATRIBUTOS_COMPACTOS.ligado = false;
+    expect(compactaNaCopaT3()).toBe(false);
+    Object.assign(ATRIBUTOS_COMPACTOS, { ligado: true, copaT3: false });
+    // O diagnóstico do pré-passe (descartado no S24) saiu.
+    expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testePrepasseCopas')).toBeUndefined();
   });
 });

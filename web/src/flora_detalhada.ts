@@ -54,7 +54,7 @@ import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
 import { aplicarCopaDeitada } from './copa_caida_view';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
-import { compactarGeometria, compactarSolto } from './atributos_compactos';
+import { compactaNaCopaT3, compactarGeometria, compactarSolto } from './atributos_compactos';
 import { ajustarCartoesT3, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, carregarAtlasT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
@@ -950,11 +950,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (malha) {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
-      compactarGeometria(geo);
+      compactarGeometria(geo, compactaNaCopaT3());
       feito = {
         ...atributosDe(geo),
-        uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
-        bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
+        uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2), compactaNaCopaT3()),
+        bT3: compactarSolto('aT3', atributoT3(malha.b, 4), compactaNaCopaT3()),
       };
       // O billboard abre além do centro gravado na posição.
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
@@ -975,11 +975,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     let feito: ModeloSombraSimples | null = null;
     if (s) {
       const geo = makeGeometry({ v: s.v.slice(), n: s.n.slice(), c: s.c.slice(), i: [], tri: s.c.length / 3 });
-      compactarGeometria(geo);
+      compactarGeometria(geo, compactaNaCopaT3());
       feito = {
         position: geo.getAttribute('position'),
-        aUvT3: compactarSolto('aUvT3', atributoT3(s.uv, 2)),
-        aT3: compactarSolto('aT3', atributoT3(s.b, 4)),
+        aUvT3: compactarSolto('aUvT3', atributoT3(s.uv, 2), compactaNaCopaT3()),
+        aT3: compactarSolto('aT3', atributoT3(s.b, 4), compactaNaCopaT3()),
       };
     }
     sombrasSimples.set(nome, feito);
@@ -1006,11 +1006,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         const d = deitarCopa(original, folhas);
         const malha = ajustado ? ajustarCartoesT3(d, contornosT3!) : d;
         const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
-        compactarGeometria(geo);
+        compactarGeometria(geo, compactaNaCopaT3());
         feito = {
           ...atributosDe(geo),
-          uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
-          bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
+          uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2), compactaNaCopaT3()),
+          bT3: compactarSolto('aT3', atributoT3(malha.b, 4), compactaNaCopaT3()),
         };
         feito.esfera.radius += maiorBillboard(malha) * 0.75;
       }

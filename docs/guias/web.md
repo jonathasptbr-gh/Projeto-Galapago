@@ -583,6 +583,11 @@ caminho antigo no mesmo build.
   VERSÃO, recarrega; `?atributosCompactos=0` volta ao Float32). Sem etapa no
   TESTE DE GPU: a troca refaz as geometrias. Teste:
   [`ac9_atributos_compactos.test.ts`](../../web/tests/ac9_atributos_compactos.test.ts).
+  **B53:** a copa T3 (em pé, deitada e a forma simples da sombra) saiu do
+  caminho compacto e lê tudo em Float32 (`ATRIBUTOS_COMPACTOS.copaT3`,
+  padrão desligado; +3 MB). No S24 havia árvores só com os galhos, que
+  sumiram com a chave desligada ([guia da flora](flora.md#folhagem-de-ramos-e-billboards-t3)).
+  Botão COPA T3 COMPACTA (ON = o de antes; recarrega).
 - **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**
   o chunk cuja caixa (a união do que o three testaria por objeto) fica fora da
   vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra
@@ -1042,6 +1047,7 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | ATRIBUTOS COMPACTOS | **ON** / OFF | atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × Float32 (AC9); **recarrega o jogo** | `?atributosCompactos=0` | `galapago-teste-atributos-compactos` |
+| COPA T3 COMPACTA | ON / **OFF** | B53: a copa T3 nos atributos compactos (ON, o caminho de antes) × em Float32 (OFF, a correção); só vale com ATRIBUTOS COMPACTOS ligado; **recarrega o jogo** | `?copaT3Compacta=1` | `galapago-teste-copa-t3-compacta-b53` |
 | COPA CAÍDA | **50 %** / 70 % | a copa deitada da caída recente com ~50 % das folhas da árvore em pé ou os ~70 % do B49c (`copaCaidaRala`, RT2, [`sim/copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)); troca ao vivo (`definirCopaCaidaRala`) | `?copaCaida=0` | `galapago-teste-copa-caida` |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador

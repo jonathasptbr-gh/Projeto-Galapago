@@ -115,12 +115,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.cartaoAjustadoCopas, escrever: (_a, on) => { definirCartaoAjustadoCopas(on); },
   },
   {
-    // B53: o pré-passe de profundidade da copa T3 (AC1) × a copa em LessEqual sem gêmea; troca ao vivo.
-    // Diagnóstico no aparelho das arvoretas sem folha (o SwiftShader desenha igual com e sem).
-    botao: 'testePrepasseCopas', nome: 'PRÉ-PASSE DAS COPAS', param: 'prepasseCopas', chave: 'galapago-teste-prepasse-copas-b53',
-    ler: () => OTIM.prepasseCopasT3, escrever: (_a, on) => { OTIM.prepasseCopasT3 = on; },
-  },
-  {
     // AC8: ordem dos opacos (sem discard primeiro).
     botao: 'testeOrdemOpacos', nome: 'ORDEM DOS OPACOS', param: 'ordemOpacos', chave: 'galapago-teste-ordem-opacos',
     ler: () => OTIM.ordemOpacos, escrever: (_a, on) => { OTIM.ordemOpacos = on; },
@@ -134,6 +128,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // AC9: atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × todos em Float32.
     botao: 'testeAtributosCompactos', nome: 'ATRIBUTOS COMPACTOS', param: 'atributosCompactos', chave: 'galapago-teste-atributos-compactos',
     ler: () => ATRIBUTOS_COMPACTOS.ligado, escrever: (_a, on) => { ATRIBUTOS_COMPACTOS.ligado = on; },
+    recarrega: true,
+  },
+  {
+    // B53: a copa T3 compacta (o caminho de antes, ON) × em Float32 (a correção, OFF); vale com ATRIBUTOS COMPACTOS ligado.
+    botao: 'testeCopaT3Compacta', nome: 'COPA T3 COMPACTA', param: 'copaT3Compacta', chave: 'galapago-teste-copa-t3-compacta-b53',
+    ler: () => ATRIBUTOS_COMPACTOS.copaT3, escrever: (_a, on) => { ATRIBUTOS_COMPACTOS.copaT3 = on; },
     recarrega: true,
   },
   {

@@ -943,21 +943,28 @@ Decisão do operador (2026-12-14), opção E do
   [verão](../estudos/t3/t3_antes_depois_verao.jpg),
   [de perto](../estudos/t3/t3_antes_depois_perto.jpg) e
   [outono e inverno](../estudos/t3/t3_outono_inverno.jpg).
-- **B53 (aberto, 2026-12-18): arvoretas sem folha no S24.** No verão, as
-  arvoretas da faixa da beira (atrás do salgueiro) aparecem só com os galhos
-  no aparelho do operador, em ALTA. No SwiftShader a arvoreta isolada tem a
-  copa cheia, e o asset cobre 82–90 % da árvore com folha, como a mata.
-  Descartados fora do aparelho:
-  - a desfolha (`uQuedaT3` = 0 no verão);
+- **B53 (2026-12-18): árvores sem folha no S24 → copa T3 em Float32.** No
+  S24 (Adreno 750, ALTA), árvores de várias espécies (arvoretas no verão;
+  carvalhos, castanheiros, cerejeiras e macieiras jovens na primavera, à
+  noite) apareciam só com os galhos. No SwiftShader as mesmas árvores, no
+  mesmo enquadramento, têm a copa cheia. Descartados fora do aparelho:
+  - a desfolha (`uQuedaT3` = 0);
   - o mip do recorte (simulado com viés de até +2 níveis);
   - o `mediump` (emulado a 10 e 8 bits);
-  - a curva da beira;
-  - as instâncias e os atributos desenhados.
+  - a curva da beira, as instâncias e os atributos desenhados;
+  - o cache do PWA.
 
-  Para isolar no aparelho: botão **PRÉ-PASSE DAS COPAS** em TESTES DA VERSÃO
-  (`OTIM.prepasseCopasT3`, ao vivo; ON = hoje) e o teste guiado
-  `b53_arvoretas`. Um passo por chave (pré-passe, MEDIUMP, ATRIBUTOS
-  COMPACTOS), cada uma voltando a ON antes do próximo passo.
+  No aparelho, o pré-passe e o MEDIUMP desligados não trouxeram a folha. Com
+  ATRIBUTOS COMPACTOS desligado, o operador não achou mais nenhuma árvore
+  pelada. A causa provável é o caminho dos atributos compactos (AC9) da copa
+  T3 no ANGLE/Vulkan do Adreno; não está provada. Correção: a copa T3 (em pé,
+  deitada da caída e a forma simples da sombra do AC15) fica em Float32
+  (`ATRIBUTOS_COMPACTOS.copaT3`, padrão desligado; `compactaNaCopaT3`). O
+  resto segue compacto. Custo: ~84 mil vértices × 36 B ≈ +3 MB de buffer,
+  mais as gêmeas indexadas. Botão **COPA T3 COMPACTA** em TESTES DA VERSÃO
+  (ON = o caminho de antes; recarrega) e teste guiado `b53_copa_compacta`
+  (≥ 5 min andando com OFF e com ON). Teste:
+  [`b53_copa_float32.test.ts`](../../web/tests/b53_copa_float32.test.ts).
 - Não verificado: o FPS no aparelho (o recorte desliga o descarte antecipado
   do GPU móvel; se perder quadros, os recuos são `T3.porFolha` 2 — ou um
   perfil com menos cartões na média — e, por último, a média voltar às
