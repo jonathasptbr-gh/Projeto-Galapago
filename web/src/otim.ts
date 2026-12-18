@@ -353,6 +353,14 @@ export const OTIM = {
    */
   copaSombraCincoAmostras: true,
   /**
+   * AC15: no mapa de sombra a copa T3 vai SIMPLIFICADA (um ramo em cada 3,
+   * maior e puxado para dentro; o miolo inteiro; `copa_sombra_simples`); a
+   * cor da copa na tela é a mesma. Desligada: a copa inteira de antes. Botão
+   * COPA NA SOMBRA em ⚙ › TESTES DA VERSÃO e etapa `copas-sombra-de-antes`
+   * no TESTE DE GPU.
+   */
+  copaSombraSimplificada: true,
+  /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.

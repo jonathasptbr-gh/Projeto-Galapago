@@ -50,7 +50,7 @@ const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
-  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
+  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores', 'copaSombraSimplificada',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -339,6 +339,15 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
           otim();
         };
       },
+    },
+    {
+      // AC15: o bloco volta a copa T3 INTEIRA no mapa de sombra (a de antes; a
+      // referência desenha a simplificada, `copa_sombra_simples`). A cor fica.
+      // Positivo = quanto a copa simplificada poupa; com `copas-fora-da-sombra`,
+      // o quanto da copa na sombra ainda resta.
+      id: 'copas-sombra-de-antes',
+      rotulo: 'copas inteiras no mapa de sombra (a de antes do AC15)',
+      aplicar: () => trocarOtim({ copaSombraSimplificada: false }),
     },
     {
       // AC14: o bloco DESLIGA o balanço do vento por árvore no vértice da copa

@@ -52,7 +52,7 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     return folha;
   };
   let total = 0;
-  /** O lote do passo 3 (o primeiro do rio com pedra; hoje o RT1, B45d). */
+  /** O lote do passo 3 (o primeiro do primeiro lugar da sessão: a ordem dos arquivos; hoje o AC15, ao pé da árvore). */
   let lote3 = '';
 
   await test.step('⚙ › TESTES GUIADOS: um COMEÇAR para todos os lotes; sem teste avulso', async () => {
@@ -91,9 +91,10 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     await page.locator('#guiadoAvancar').click();
     await expect(progresso).toHaveText(new RegExp(`^PASSO 3 DE ${total} · `));
     lote3 = (await progresso.textContent()).split(' · ')[1].replace(' ✓', '');
-    expect(lote3).toBe('RT1');
-    await expect(cartao).toHaveAttribute('data-lugar', 'rio-pedra');
-    await expect(cartao.locator('.guiadoLugar')).toContainText('LOBO NO RIO COM PEDRA');
+    expect(lote3).toMatch(/^[A-Z]+\d+[a-z]?$/);
+    // O passo 3 já é de um lugar: o cartão diz qual (o botão do TELEPORTE que levou até ele).
+    await expect(cartao).toHaveAttribute('data-lugar', /^[a-z-]+$/);
+    await expect(cartao.locator('.guiadoLugar')).not.toBeEmpty();
   });
 
   await test.step('REPETIR O LUGAR volta ao ponto do passo', async () => {

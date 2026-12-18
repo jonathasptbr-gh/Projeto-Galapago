@@ -1,0 +1,162 @@
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { afterEach, describe, expect, it } from 'vitest';
+import { lerContornosT3, validarFloraT3, type MalhaT3 } from '../src/copa_t3_view';
+import {
+  ESCALA, RAMOS_POR_CARTAO, geometriaDaSombraSimples, registrarSombraSimples, simplificarCopaDaSombra,
+} from '../src/copa_sombra_simples';
+import { OTIM } from '../src/otim';
+
+/**
+ * AC15: a copa T3 do mapa de sombra é uma forma mais simples (um ramo em cada
+ * 3, maior e puxado para dentro; o miolo e as cortinas inteiros), trocada só
+ * no passe de sombra. A cor da copa (a malha da cena) não muda.
+ */
+const T3_JSON = JSON.parse(readFileSync('public/data/flora_t3.json', 'utf8'));
+const MALHAS = validarFloraT3(T3_JSON);
+const GRADE = lerContornosT3(T3_JSON)!;
+
+/** Os cartões da malha: billboards (6 vértices) e triângulos soltos. */
+function contar(m: MalhaT3): { bill: number; tri: number } {
+  let bill = 0, tri = 0;
+  for (let t = 0; t < m.c.length; ) {
+    if (m.b[t * 4 + 2] > 0) { bill++; t += 6; } else { tri++; t += 3; }
+  }
+  return { bill, tri };
+}
+
+function centroERaio(v: readonly number[]): { c: number[]; r: number } {
+  const n = v.length / 3;
+  const c = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) c[k] += v[i * 3 + k] / n;
+  let r = 0;
+  for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(v[i * 3] - c[0], v[i * 3 + 1] - c[1], v[i * 3 + 2] - c[2]));
+  return { c, r };
+}
+
+describe('AC15 — a forma simplificada da copa (pura)', () => {
+  it('um ramo em cada 3, o miolo inteiro: a mata, o carvalho e a tília com ~metade dos vértices', () => {
+    for (const nome of ['Folhas_Mata_0', 'Folhas_Carvalho_0', 'Folhas_Tilia_0', 'Folhas_Conifera_0']) {
+      const m = MALHAS[nome];
+      const s = simplificarCopaDaSombra(m, GRADE)!;
+      const a = contar(m), b = contar(s);
+      expect(b.bill, nome).toBe(a.bill);
+      expect(b.tri, nome).toBe(Math.ceil(a.tri / RAMOS_POR_CARTAO));
+      expect(s.c.length / m.c.length, nome).toBeLessThan(0.55);
+      expect(s.tri, nome).toBe(s.c.length / 3);
+    }
+  });
+
+  it('o salgueiro guarda as cortinas (o que não é ramo fica inteiro)', () => {
+    const m = MALHAS.Folhas_Salgueiro_0;
+    const s = simplificarCopaDaSombra(m, GRADE)!;
+    // 1708 ramos → 570; 2382 triângulos de cortina e 434 billboards ficam.
+    expect(contar(s)).toEqual({ bill: 434, tri: 570 + 2382 });
+    expect(s.p).toHaveLength(s.v.length);
+  });
+
+  it('o ramo que fica é o mesmo pedaço do atlas, maior, com o mesmo sorteio da queda', () => {
+    const m = MALHAS.Folhas_Mata_0;
+    const s = simplificarCopaDaSombra(m, GRADE)!;
+    // O 1º ramo do asset (depois dos billboards que vêm antes dele) é o 1º ramo da simplificada.
+    const primeiro = (x: MalhaT3): number => { let t = 0; while (x.b[t * 4 + 2] > 0) t += 6; return t; };
+    const i = primeiro(m), j = primeiro(s);
+    expect(s.uv.slice(j * 2, j * 2 + 6)).toEqual(m.uv.slice(i * 2, i * 2 + 6));
+    expect(s.b.slice(j * 4, j * 4 + 12)).toEqual(m.b.slice(i * 4, i * 4 + 12));
+    const lado = (x: MalhaT3, t: number): number =>
+      Math.hypot(x.v[t * 3] - x.v[t * 3 + 3], x.v[t * 3 + 1] - x.v[t * 3 + 4], x.v[t * 3 + 2] - x.v[t * 3 + 5]);
+    expect(lado(s, j) / lado(m, i)).toBeCloseTo(ESCALA, 5);
+  });
+
+  it('o contorno não incha: o puxão para dentro segura a copa no raio de antes', () => {
+    for (const nome of Object.keys(MALHAS)) {
+      const m = MALHAS[nome];
+      const s = simplificarCopaDaSombra(m, GRADE);
+      if (!s) continue;
+      const a = centroERaio(m.v);
+      const b = centroERaio(s.v);
+      // O raio a partir do centro de antes (a esfera de corte da copa não muda).
+      let r = 0;
+      for (let i = 0; i < s.v.length / 3; i++) r = Math.max(r, Math.hypot(s.v[i * 3] - a.c[0], s.v[i * 3 + 1] - a.c[1], s.v[i * 3 + 2] - a.c[2]));
+      expect(r, nome).toBeLessThanOrEqual(a.r * 1.02);
+      expect(b.r, nome).toBeGreaterThan(a.r * 0.85);
+    }
+  });
+
+  it('sem a grade do atlas não simplifica (não dá para saber o que é ramo)', () => {
+    expect(simplificarCopaDaSombra(MALHAS.Folhas_Mata_0, null)).toBeNull();
+  });
+});
+
+describe('AC15 — a troca só no passe de sombra', () => {
+  afterEach(() => { OTIM.copaSombraSimplificada = true; });
+
+  function copa(): { geo: THREE.BufferGeometry; curva: THREE.InstancedBufferAttribute } {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    const curva = new THREE.InstancedBufferAttribute(new Float32Array(8), 4);
+    geo.setAttribute('aCurva', curva);
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(1, 2, 3), 4);
+    return { geo, curva };
+  }
+  const modelo = () => ({
+    position: new THREE.BufferAttribute(new Float32Array(3), 3),
+    aUvT3: new THREE.BufferAttribute(new Float32Array(2), 2),
+    aT3: new THREE.BufferAttribute(new Float32Array(4), 4),
+  });
+
+  it('a copa registrada troca pela simplificada, com a instância e a esfera da original', () => {
+    const { geo, curva } = copa();
+    const mod = modelo();
+    registrarSombraSimples(geo.attributes.position, mod);
+    const s = geometriaDaSombraSimples(geo)!;
+    expect(s).not.toBeNull();
+    expect(s.attributes.position).toBe(mod.position);
+    expect(s.attributes.aUvT3).toBe(mod.aUvT3);
+    expect(s.attributes.aT3).toBe(mod.aT3);
+    expect(s.attributes.aCurva).toBe(curva);
+    expect(s.boundingSphere).toBe(geo.boundingSphere);
+    // A mesma geometria nas próximas (a gêmea indexada lembra por geometria).
+    expect(geometriaDaSombraSimples(geo)).toBe(s);
+    // O bloco de sombra (outra geometria, a mesma posição) também troca, com a instância dele.
+    const bloco = new THREE.BufferGeometry();
+    bloco.setAttribute('position', geo.attributes.position);
+    const curvaBloco = new THREE.InstancedBufferAttribute(new Float32Array(16), 4);
+    bloco.setAttribute('aCurva', curvaBloco);
+    const sb = geometriaDaSombraSimples(bloco)!;
+    expect(sb).not.toBe(s);
+    expect(sb.attributes.aCurva).toBe(curvaBloco);
+    // A instância trocada na original vai junto.
+    const nova = new THREE.InstancedBufferAttribute(new Float32Array(8), 4);
+    geo.setAttribute('aCurva', nova);
+    expect(geometriaDaSombraSimples(geo)!.attributes.aCurva).toBe(nova);
+  });
+
+  it('chave desligada, copa não registrada ou já indexada: a original fica', () => {
+    const { geo } = copa();
+    expect(geometriaDaSombraSimples(geo)).toBeNull();
+    registrarSombraSimples(geo.attributes.position, modelo());
+    OTIM.copaSombraSimplificada = false;
+    expect(geometriaDaSombraSimples(geo)).toBeNull();
+    OTIM.copaSombraSimplificada = true;
+    geo.setIndex([0, 1, 2]);
+    expect(geometriaDaSombraSimples(geo)).toBeNull();
+  });
+
+  it('soltar a original solta a simplificada sem apagar os buffers divididos', () => {
+    const { geo } = copa();
+    const mod = modelo();
+    registrarSombraSimples(geo.attributes.position, mod);
+    const s = geometriaDaSombraSimples(geo)!;
+    let soltou = false;
+    s.addEventListener('dispose', () => { soltou = true; });
+    geo.dispose();
+    expect(soltou).toBe(true);
+    expect(Object.keys(s.attributes)).toEqual([]);
+  });
+
+  it('padrão ligado (o jogo de hoje desenha a simplificada)', async () => {
+    const { OTIM: padrao } = await import('../src/otim');
+    expect(padrao.copaSombraSimplificada).toBe(true);
+  });
+});

@@ -1,0 +1,34 @@
+{
+  "lote": "AC15",
+  "titulo": "sombra das copas mais leve: simplificada × de antes",
+  "versao": "0.1.167",
+  "passos": [
+    {
+      "id": "sombra-no-chao",
+      "lugar": "arvore",
+      "hora": 10,
+      "botoes": ["testeCopaSombra"],
+      "texto": "Ela está ao pé de uma árvore, de manhã. Olhe a sombra das copas no chão e troque COPA NA SOMBRA abaixo entre SIMPLES e DE ANTES algumas vezes. A SIMPLES desenha a sombra com um terço dos ramos, maiores: a forma, a densidade e os furos de luz devem ler como antes, com as folhas da sombra um pouco maiores. A cor da copa não muda.",
+      "pergunta": "A sombra SIMPLES lê como a de antes?",
+      "opcoes": [
+        { "rotulo": "Igual na leitura", "descricao": "Mesma forma, densidade e furos; fica a SIMPLES.", "recomendada": true },
+        { "rotulo": "Furos diferentes", "descricao": "A renda ficou grossa ou fechada demais." },
+        { "rotulo": "Forma diferente", "descricao": "O contorno ou a força da sombra mudou." },
+        { "rotulo": "Fica a de antes", "descricao": "A diferença incomoda: voltar a DE ANTES." }
+      ]
+    },
+    {
+      "id": "sombra-longa-e-copa",
+      "lugar": "salgueiro",
+      "hora": 17,
+      "botoes": ["testeCopaSombra"],
+      "texto": "Fim de tarde ao lado de um salgueiro, com as sombras compridas. Troque COPA NA SOMBRA de novo e olhe duas coisas: a sombra longa das árvores no chão e a sombra que a copa faz nela mesma (o lado de dentro das folhas, mais escuro). Nenhuma das duas deve ganhar listras, pontos ou manchas novas.",
+      "pergunta": "No sol baixo e dentro da copa, a SIMPLES ficou boa?",
+      "opcoes": [
+        { "rotulo": "Boa", "descricao": "Sem diferença que incomode.", "recomendada": true },
+        { "rotulo": "Copa manchada", "descricao": "Pontos ou listras escuras dentro da copa." },
+        { "rotulo": "Sombra longa pior", "descricao": "A sombra comprida ficou mais grossa ou falhada." }
+      ]
+    }
+  ]
+}

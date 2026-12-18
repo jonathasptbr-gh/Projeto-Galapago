@@ -3,6 +3,7 @@ import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
 import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
+import { estadoSombraSimples, geometriaDaSombraSimples } from './copa_sombra_simples';
 import {
   AJUSTE_CACHE,
   Assinatura,
@@ -728,23 +729,29 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * Lote 6 (`OTIM.sombraIndexada`): durante `desenho`, cada malha que vai ao
    * passe com material de profundidade já compilado desenha a gêmea indexada
    * da geometria dela (`sombra_indexada`); depois a original volta.
+   * AC15 (`OTIM.copaSombraSimplificada`): a copa T3 desenha antes a forma
+   * simplificada (`copa_sombra_simples`), e a gêmea indexada sai dela.
    */
   const comGemeas = (cena: THREE.Object3D, desenho: () => void): void => {
-    if (!OTIM.sombraIndexada) {
+    if (!OTIM.sombraIndexada && !OTIM.copaSombraSimplificada) {
       desenho();
       return;
     }
+    let simples = 0;
     cena.traverseVisible((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || !m.castShadow || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.customDepthMaterial) return;
-      const ativos = ativosDe(m.customDepthMaterial);
-      if (ativos === null) return;
-      const g = gemeaDeSombra(m.geometry, ativos);
+      const s = geometriaDaSombraSimples(m.geometry);
+      const base = s ?? m.geometry;
+      const ativos = OTIM.sombraIndexada ? ativosDe(m.customDepthMaterial) : null;
+      const g = (ativos === null ? null : gemeaDeSombra(base, ativos)) ?? s;
       if (g === null) return;
+      if (s !== null) simples++;
       _trocadas.push(m);
       _originais.push(m.geometry);
       m.geometry = g;
     });
+    estadoSombraSimples.trocadas = simples;
     estadoSombraIndexada.trocadas = _trocadas.length;
     try {
       desenho();

@@ -529,6 +529,18 @@ caminho antigo no mesmo build.
   cabe no retângulo do redesenho. Chaves `tesouraSombra` (o retângulo) e
   `corteNaTesoura` (o corte das malhas); `__GALAPAGO__.cacheSombra.tesoura`
   e `corteSombra.pelaTesoura` dizem o retângulo e quantas saíram.
+- **Copa simplificada no mapa de sombra (AC15, [`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)):**
+  no passe de sombra a copa T3 desenha uma forma mais simples, e a cor da
+  copa na tela fica a mesma: um ramo em cada 3 (na ordem do asset), maior
+  (lado × 3^0,4) e puxado para o centro da copa o tanto que a ponta cresceu,
+  com o mesmo pedaço do atlas (o recorte do alfa continua dando a renda); o
+  miolo e as cortinas do salgueiro ficam inteiros. A forma sai uma vez por
+  copa, ligada à posição da copa da tela (os chunks e os blocos dividem), e
+  a troca existe só no passe, antes da gêmea indexada (abaixo). Medido fora
+  do jogo (sol a 50°, texel do mapa): a mesma área de sombra (±3 %), o
+  contorno com IoU ~0,91 e 44–52 % dos vértices (77 % no salgueiro). Chave
+  `copaSombraSimplificada` (botão COPA NA SOMBRA);
+  `__GALAPAGO__.sombraSimples.trocadas` conta as copas trocadas.
 - **Sombra indexada (lote 6, [`sombra_indexada.ts`](../../web/src/sombra_indexada.ts)):**
   a flora vem em triângulos soltos; no passe de sombra cada malha sem índice
   desenha uma gêmea indexada só com os atributos que o programa de
@@ -1006,6 +1018,7 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | ATRIBUTOS COMPACTOS | **ON** / OFF | atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × Float32 (AC9); **recarrega o jogo** | `?atributosCompactos=0` | `galapago-teste-atributos-compactos` |
+| COPA NA SOMBRA | **SIMPLES** / DE ANTES | a copa T3 no mapa de sombra simplificada (um ramo em cada 3, maior e puxado para dentro, o miolo inteiro) ou a inteira de antes (`copaSombraSimplificada`, AC15, [`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)); a cor da copa é a mesma; troca ao vivo | `?copaSombra=0` | `galapago-teste-copa-sombra` |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
 (2026-12-17), junto com SOMBRA NA GRADE ON, SOMBRA GUARDADA 1 px e TETO DA
@@ -1253,7 +1266,10 @@ quadros).
   (AC7c, `copa-com-cartao-ajustado`: `cartaoAjustadoCopas` ligado no bloco;
   nenhum programa novo, as duas formas guardadas: positiva = quanto o
   contorno custa), copas fora do mapa
-  de sombra (AC14: a cor fica; `copas` − esta = a copa na cor), copas sem o
+  de sombra (AC14: a cor fica; `copas` − esta = a copa na cor), copas
+  inteiras no mapa de sombra (AC15, `copas-sombra-de-antes`:
+  `copaSombraSimplificada` desligada no bloco; nenhum programa novo:
+  positiva = quanto a copa simplificada poupa), copas sem o
   vento por árvore no vértice (AC14, `copaVentoNoVertice` desligada no bloco,
   cor e pré-passe: desde o B50c, o que sobrou do vento no vértice: a leitura
   do campo e os pesos), o vento das árvores parado (B50c,

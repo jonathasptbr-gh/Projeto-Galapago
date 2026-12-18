@@ -89,6 +89,7 @@ import { OTIM } from './otim';
 import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
+import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimples } from './copa_sombra_simples';
 
 // --- asset ------------------------------------------------------------------
 
@@ -936,8 +937,31 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       };
       // O billboard abre além do centro gravado na posição.
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
+      // AC15: a forma simplificada que o mapa de sombra desenha no lugar desta (das duas formas do cartão).
+      const simples = sombraSimplesDe(nome);
+      if (simples) registrarSombraSimples(feito.position, simples);
     }
     feitosT3.set(chave, feito);
+    return feito;
+  }
+  /** AC15: a copa T3 simplificada do mapa de sombra, por copa (da malha inteira, com o cartão inteiro). */
+  const sombrasSimples = new Map<string, ModeloSombraSimples | null>();
+  function sombraSimplesDe(nome: string): ModeloSombraSimples | null {
+    const pronto = sombrasSimples.get(nome);
+    if (pronto !== undefined) return pronto;
+    const original = malhasT3?.[nome];
+    const s = original ? simplificarCopaDaSombra(original, contornosT3) : null;
+    let feito: ModeloSombraSimples | null = null;
+    if (s) {
+      const geo = makeGeometry({ v: s.v.slice(), n: s.n.slice(), c: s.c.slice(), i: [], tri: s.c.length / 3 });
+      compactarGeometria(geo);
+      feito = {
+        position: geo.getAttribute('position'),
+        aUvT3: compactarSolto('aUvT3', atributoT3(s.uv, 2)),
+        aT3: compactarSolto('aT3', atributoT3(s.b, 4)),
+      };
+    }
+    sombrasSimples.set(nome, feito);
     return feito;
   }
   /** Instâncias de copa vivas, para trocar o material quando a qualidade muda. */

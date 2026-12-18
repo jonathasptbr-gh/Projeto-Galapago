@@ -12,6 +12,7 @@ import { ultimoEncaixe } from './sombra_encaixe';
 import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
 import { aplicarTeto, proximoTeto, rotuloTeto, tetoAtual, tetoInicial } from './sombra_teto';
 import { estadoIndexadaTela, estadoSombraIndexada, ligarIndexadaNaTela } from './sombra_indexada';
+import { estadoSombraSimples } from './copa_sombra_simples';
 import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
@@ -4183,6 +4184,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     conferenciaSombra: () => criarConferenciaSombra(pipeline.renderer),
     // Lote 6: gêmeas indexadas do passe de sombra (trocadas no último passe, compactações e ms).
     sombraIndexada: estadoSombraIndexada,
+    // AC15: copas trocadas pela forma simplificada no último passe de sombra.
+    sombraSimples: estadoSombraSimples,
     indexadaTela: estadoIndexadaTela,
     // Lote 6: frutos visíveis no calendário × na vista no último quadro, e as subidas.
     recorteFrutos: estadoRecorteFrutos,

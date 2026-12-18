@@ -6,6 +6,7 @@ import folhagemJson from '../src/data/folhagem.json';
 import floraJson from '../public/data/flora.json';
 import type { ChaoUniforms } from '../src/chao_view';
 import { ajustarCartoesT3, lerContornosT3, validarFloraT3 } from '../src/copa_t3_view';
+import { geometriaDaSombraSimples, simplificarCopaDaSombra } from '../src/copa_sombra_simples';
 import { criarSistemaFlora, definirCartaoAjustadoCopas, definirFolhagemT3, reiniciarFolhagemT3ParaTeste, type FloraAsset } from '../src/flora_detalhada';
 import { criarFolhagem } from '../src/folhagem_view';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
@@ -89,6 +90,23 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     console.info(`[D-L3 revertido] copas T3 na sombra: ${copasT3} malhas, ${triT3} triângulos`);
     // AC7b: 262 005 com os cartões inteiros; o contorno (ramo 1 → 2 triângulos, tufo 2 → 4) dá 1,86×.
     expect(triT3).toMatchInlineSnapshot(`487662`);
+    // AC15: no passe, cada copa T3 (das duas formas do cartão) troca pela forma
+    // simplificada da mesma copa, rendada (o mesmo recorte do atlas); a malha da cena fica.
+    for (const ajustado of [true, false]) {
+      definirCartaoAjustadoCopas(ajustado);
+      let triSimples = 0;
+      for (const c of copas) {
+        const s = geometriaDaSombraSimples(c.geometry);
+        expect(s, c.name).not.toBeNull();
+        expect(s!.getAttribute('aUvT3')).toBeTruthy();
+        expect(c.geometry.getAttribute('position')).not.toBe(s!.getAttribute('position'));
+        expect(tris(s!)).toBe(simplificarCopaDaSombra(MALHAS[c.userData.malha as string], CONTORNOS)!.tri);
+        triSimples += tris(s!) * c.count;
+      }
+      console.info(`[AC15] copas T3 simplificadas na sombra: ${triSimples} triângulos (inteiras: 262005)`);
+      // 145 567 de 262 005 (56 % dos triângulos; o miolo, 2 triângulos por tufo, fica inteiro).
+      expect(triSimples).toBe(145567);
+    }
     sistema.descartar();
   });
 });

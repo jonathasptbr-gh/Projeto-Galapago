@@ -126,6 +126,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => ATRIBUTOS_COMPACTOS.ligado, escrever: (_a, on) => { ATRIBUTOS_COMPACTOS.ligado = on; },
     recarrega: true,
   },
+  {
+    // AC15: a copa T3 no mapa de sombra simplificada (SIMPLES) ou a inteira de antes (DE ANTES); a cor da copa é a mesma.
+    botao: 'testeCopaSombra', nome: 'COPA NA SOMBRA', param: 'copaSombra', chave: 'galapago-teste-copa-sombra',
+    ler: () => OTIM.copaSombraSimplificada, escrever: (_a, on) => { OTIM.copaSombraSimplificada = on; },
+    sim: 'SIMPLES', nao: 'DE ANTES',
+  },
 ];
 
 /**
