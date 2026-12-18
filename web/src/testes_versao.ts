@@ -265,6 +265,15 @@ export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = ler
   definirFatorChaoMata(fatorChaoMataInicial(busca, ler(CHAVE_CHAO_MATA)));
 }
 
+/** AC21: o estado de cada teste agora (nitidez, reflexo e os liga/desliga pelo `param`), para o MAPA DE TESTES. */
+export function estadoDosTestes(alvo: AlvoTestes): { nitidez: number; reflexo: EscolhaReflexo; testes: Record<string, boolean> } {
+  return {
+    nitidez: alvo.nitidez,
+    reflexo: escolhaDoReflexo(),
+    testes: Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.param, t.ler(alvo)])),
+  };
+}
+
 /** FL1: rótulo do botão SUB-BOSQUE (o fator do chão da mata). */
 export function rotuloChaoMata(fator: number): string {
   return `SUB-BOSQUE: ${fator}×${fator === FATOR_CHAO_MATA_PADRAO ? ' (PADRÃO)' : ''}`;

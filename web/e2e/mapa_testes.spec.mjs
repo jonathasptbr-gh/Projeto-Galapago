@@ -32,8 +32,15 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     return { semente: r.janela.semente, x: r.janela.origem[0] + r.corpo.pos[0] / 32, z: r.janela.origem[1] + r.corpo.pos[1] / 32 };
   });
 
+  // O jogador com uma configuração de teste fora do padrão: SUB-BOSQUE 1× e MEDIUMP OFF.
   await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => {
+    localStorage.setItem('galapago-teste-sub-bosque', '1');
+    localStorage.setItem('galapago-teste-mediump', '0');
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await esperarJogo();
+  await expect(page.locator('#testeSubBosque')).toHaveText('SUB-BOSQUE: 1×');
   await page.evaluate(() => {
     const g = window.__GALAPAGO__;
     g.corpo._autoEspera = 1e9;
@@ -73,6 +80,14 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(typeof m.versao).toBe('string');
   expect(m.qualidade).toBeTruthy();
   expect(m.dpr).toBeGreaterThan(0);
+  // A configuração do ensaio é a fixa do mapa (3×, o resto no padrão), não a do jogador; e vai no JSON.
+  expect(m.configuracao.sub_bosque).toBe(3);
+  expect(m.configuracao.testes.mediump).toBe(true);
+  expect(m.configuracao.qualidade).toBe(m.qualidade);
+  expect(m.configuracao.sombra).toHaveProperty('teto');
+  // Na volta vale a do jogador.
+  await expect(page.locator('#testeSubBosque')).toHaveText('SUB-BOSQUE: 1×');
+  await expect(page.locator('#testeMediump')).toHaveText('MEDIUMP: OFF');
   expect(m.medidas.map((x) => [x.estacao, x.clima])).toEqual([['mata', 'dia_limpo'], ['campo', 'dia_limpo']]);
   for (const x of m.medidas) {
     expect(x.quadro.quadros).toBeGreaterThan(0);

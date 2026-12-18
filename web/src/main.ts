@@ -58,7 +58,7 @@ import { PROF_NADO, fatorVau } from './sim/agua';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
-import { CHAO_MATA } from './sim/chao_mata';
+import { CHAO_MATA, CHAVE_CHAO_MATA } from './sim/chao_mata';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
@@ -196,7 +196,7 @@ import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, planoSolNaTroca, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, planoSolNaTroca, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
@@ -252,7 +252,8 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
 // Testes da versão (⚙ MEDIÇÃO E TESTES): nitidez, FXAA, lâmina, ordem, mediump.
-aplicarTestesIniciais(pipeline, location.search);
+// AC21: no ensaio a configuração de teste é a fixa do mapa (`lerConfigTeste`), não a do jogador nem a da URL.
+aplicarTestesIniciais(pipeline, modoEnsaio() ? '' : location.search, lerConfigTeste);
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
@@ -986,9 +987,9 @@ function criarPainelDebug(forcar = false): void {
 const ATRASO_SOMBRA_PADRAO = 1;
 const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
 {
-  const grade = lerPreferencia('galapago-sombra-grade');
+  const grade = lerConfigTeste('galapago-sombra-grade');
   if (grade !== null) OTIM.encaixeTexel = grade === '1';
-  const guardada = Number(lerPreferencia('galapago-sombra-guardada') ?? 'NaN');
+  const guardada = Number(lerConfigTeste('galapago-sombra-guardada') ?? 'NaN');
   if ((ATRASOS_SOMBRA_GUARDADA as readonly number[]).includes(guardada)) {
     OTIM.cacheSombra = true;
     AJUSTE_CACHE.atrasoMaxPx = guardada;
@@ -998,7 +999,28 @@ const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
     AJUSTE_CACHE.atrasoMaxPx = ATRASO_SOMBRA_PADRAO;
   }
   // AC6b: o teto da sombra guardada (`?tetoSombra=8|32|0` ou o botão).
-  aplicarTeto(tetoInicial(location.search, lerPreferencia('galapago-teto-sombra')));
+  aplicarTeto(tetoInicial(modoEnsaio() ? '' : location.search, lerConfigTeste('galapago-teto-sombra')));
+}
+
+/**
+ * AC21: a configuração de teste (TESTES DA VERSÃO e SOMBRA (TESTE)) lida no
+ * boot. No mundo de ensaio é a fixa do MAPA DE TESTES — o SUB-BOSQUE do
+ * `mapa_testes.json` (3×) e o resto no padrão do código —, sem ler a
+ * guardada pelo jogador (nada é gravado ali; na volta vale a dele).
+ */
+function lerConfigTeste(chave: string): string | null {
+  if (!modoEnsaio()) return lerPreferencia(chave);
+  return chave === CHAVE_CHAO_MATA ? String(CONFIG_MAPA.sub_bosque) : null;
+}
+
+/** AC21: a configuração de teste em uso, para o resultado do MAPA DE TESTES (duas medidas só se comparam com a mesma). */
+function configuracaoDeTeste(): Record<string, unknown> {
+  return {
+    qualidade,
+    sub_bosque: CHAO_MATA.fator,
+    ...estadoDosTestes(pipeline),
+    sombra: { grade: OTIM.encaixeTexel, guardada_px: OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : 0, teto: tetoAtual() },
+  };
 }
 
 /** AC6b: SEM → 8 → 32 quadros (`sombra_teto`). */
@@ -1160,7 +1182,10 @@ function iniciarEnsaio(): void {
     },
     janela: () => (mapaJanela ? mapaJanela.origem.join(',') : ''),
     testeGpu,
-    dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome, dispositivo: dispositivo() }),
+    dadosRegistro: () => ({
+      versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome,
+      configuracao: configuracaoDeTeste(), dispositivo: dispositivo(),
+    }),
   });
 }
 /**

@@ -53,6 +53,8 @@ export interface ConfigMapaTestes {
   semente: number;
   estacao: number;
   dia: number;
+  /** SUB-BOSQUE fixo no ensaio (1–3; o chão da mata, FL1). */
+  sub_bosque: number;
   climas: ClimaEnsaio[];
   estacoes: EstacaoEnsaio[];
   etapas_em: string;
@@ -80,6 +82,7 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
   const estacoes = new Set(cfg.estacoes.map((e) => e.id));
   const climas = new Set(cfg.climas.map((c) => c.id));
   if (!Number.isInteger(cfg.semente)) erros.push('semente');
+  if (![1, 2, 3].includes(cfg.sub_bosque)) erros.push('sub_bosque');
   if (!cfg.estacoes.length) erros.push('sem estações');
   if (!cfg.climas.length) erros.push('sem climas');
   if (estacoes.size !== cfg.estacoes.length) erros.push('estação repetida');

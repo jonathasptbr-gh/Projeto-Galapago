@@ -1377,7 +1377,11 @@ GPU sozinho depende de onde o animal está.
   guarda na aba o endereço de volta e recarrega com `?ensaio=1`. Ali o boot usa
   a semente do JSON (20261130, a do mundo padrão), sem a tela de abertura, sem
   ler a vida nem as edições guardadas, e o armazenamento não grava nem apaga
-  nada (`armazenamento.ts`, ligado já na carga do módulo). Vida protegida,
+  nada (`armazenamento.ts`, ligado já na carga do módulo). A configuração de
+  teste é fixa (`lerConfigTeste`): SUB-BOSQUE 3× (`sub_bosque` do JSON, a mata
+  do conceito) e as outras chaves de TESTES DA VERSÃO e SOMBRA (TESTE) no padrão
+  do código, sem ler as do jogador (na volta vale a dele); a qualidade é a do
+  jogador. Tudo vai em `configuracao` no resultado. Vida protegida,
   relógio a 1×, câmera automática desligada, animal sem autonomia. No fim,
   no CANCELAR E VOLTAR ou com o app no fundo, o resultado vai para a aba
   (`sessionStorage`) e o jogo recarrega o endereço de volta, que abre o save
@@ -1404,7 +1408,8 @@ GPU sozinho depende de onde o animal está.
   onde há `EXT_disjoint_timer_query`; `mais_pesada` é a de maior p50.
 - **Resultado:** `mapa_testes` no COPIAR REGISTRO e o botão COPIAR RESULTADO
   DO MAPA em MEDIÇÃO E TESTES, com versão, build, SHA (`version.json` do CI),
-  qualidade, DPR, buffer, `dispositivo`, as medidas, o percurso (trechos,
+  qualidade, DPR, buffer, `configuracao` (qualidade, sub-bosque, nitidez,
+  reflexo, cada liga/desliga e a sombra de teste), `dispositivo`, as medidas, o percurso (trechos,
   trocas de janela, pulos, distância) e `etapas` (o `teste_gpu` da estação).
 - **Prova:** `tests/mapa_testes.test.ts` (dados, roteiro, repetição, contas,
   fases) e `e2e/mapa_testes.spec.mjs` (roteiro curto duas vezes: o JSON, o

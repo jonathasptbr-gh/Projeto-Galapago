@@ -5,8 +5,10 @@ import { FaseParada, maisPesada, montarRoteiro, percentil, resumirQuadros, valid
 const cfg = cfgJson as unknown as ConfigMapaTestes;
 
 describe('AC21 mapa de testes', () => {
-  it('os dados valem', () => {
+  it('os dados valem; a mata do ensaio no 3×', () => {
     expect(validarConfig(cfg)).toEqual([]);
+    expect(cfg.sub_bosque).toBe(3);
+    expect(validarConfig({ ...cfg, sub_bosque: 4 })).toContain('sub_bosque');
   });
 
   it('roteiro completo: 5 estações × 4 climas, percurso e etapas na mata', () => {

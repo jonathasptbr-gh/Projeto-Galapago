@@ -1,7 +1,7 @@
 {
   "lote": "AC21",
   "titulo": "mapa de testes: uma medida repetível para comparar versões",
-  "versao": "0.1.192",
+  "versao": "0.1.195",
   "passos": [
     {
       "id": "rodar-mapa",
