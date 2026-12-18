@@ -61,6 +61,10 @@ Estado medido (data): HEAD <sha>, site serve <sha>, CI <verde/vermelho>,
   basta. O relatório diz o nome do botão.
 - Relatório curto, com o link https://jonathasptbr-gh.github.io/Projeto-Galapago/
   para testar no celular; dizer o que não foi verificado.
+- Sessão aberta pela gerência: o relatório vai **só** por `send_message` a
+  `@parent`, em formato seco (SHA, CI, versão, o que mudou, números, teste
+  guiado, não verificado), sem prosa para o operador; no chat da sessão, uma
+  linha só ("relatório enviado à gerência"). A gerência traduz para o operador.
 ```
 
 ## Regras
