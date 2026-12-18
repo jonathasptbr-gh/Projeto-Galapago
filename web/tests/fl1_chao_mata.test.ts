@@ -18,7 +18,7 @@ import { ancorasDoCaido } from '../src/sim/flora_f2';
 import { ancorasDoAsset } from '../src/sim/frutos';
 import { ESPECIES_F2, malhaDaEspecieF2 } from '../src/sim/flora_f2';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
-import { plantasDaBeiraDoRelevo, aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo, aguaComBordaEm, moitasDaMataDoRelevo } from '../src/sim/mapa/relevo';
 import { mataEm, MATA_CAMPO } from '../src/sim/mapa/beira_plantas';
 import { CenarioVivo, DEFS_CENA, type MundoCena } from '../src/sim/cenario_vivo';
 import { lugarNaMata, BEIRA_FAIXA, MEIO_LONGE_AGUA } from '../src/sim/mapa/lugares_mata';
@@ -74,6 +74,14 @@ function plantasDaMata(s: number, x: number, z: number, fator: number) {
   return plano(s, x, z, fator).itens.filter((i) => PLANTA.has(i.tipo) && !i.margem && biomaDe(mapa, i.x, i.z) === 'floresta');
 }
 const chave = (i: { tipo: string; malha: string; x: number; z: number }) => `${i.tipo}|${i.malha}|${i.x}|${i.z}`;
+/** FL1c: as moitas de esconder da mata (cartões da moita da beira) nas células de floresta. */
+function moitasDaMataNaFloresta(s: number, x: number, z: number, fator: number): number {
+  const { mapa } = janela(s, x, z);
+  definirFatorChaoMata(fator);
+  const ms = moitasDaMataDoRelevo(mapa.origem[0], mapa.origem[1], mapa.origem[0] + mapa.largura, mapa.origem[1] + mapa.altura, s);
+  definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);
+  return ms.filter((p) => biomaDe(mapa, p.x, p.z) === 'floresta').length;
+}
 
 describe('FL1: o fator', () => {
   it('lê 1, 2 e 3; URL vence a preferência; o botão gira 1 → 2 → 3 → 1', () => {
@@ -106,13 +114,14 @@ describe('FL1: a camada a mais da flora', () => {
     }
   });
 
-  it('quantidade: o 2× e o 3× têm ~2 e ~3 vezes o chão de hoje na mata (somando as janelas)', () => {
-    const tot = [1, 2, 3].map((f) => JANELAS.reduce((n, [s, x, z]) => n + plantasDaMata(s, x, z, f).length, 0));
+  it('quantidade: o 2× e o 3× têm ~2 e ~3 vezes o chão de hoje na mata (somando as janelas; FL1c: com a moita da mata)', () => {
+    const tot = [1, 2, 3].map((f) => JANELAS.reduce((n, [s, x, z]) => n + plantasDaMata(s, x, z, f).length + moitasDaMataNaFloresta(s, x, z, f), 0));
+    process.stdout.write(`FL1 chão da floresta (4 janelas): 1× ${tot[0]} · 2× ${tot[1]} (${(tot[1] / tot[0]).toFixed(2)}) · 3× ${tot[2]} (${(tot[2] / tot[0]).toFixed(2)})\n`);
     expect(tot[0]).toBeGreaterThan(500);
     expect(tot[1] / tot[0]).toBeGreaterThan(1.8);
-    expect(tot[1] / tot[0]).toBeLessThan(2.25);
+    expect(tot[1] / tot[0]).toBeLessThan(2.5);
     expect(tot[2] / tot[0]).toBeGreaterThan(2.6);
-    expect(tot[2] / tot[0]).toBeLessThan(3.4);
+    expect(tot[2] / tot[0]).toBeLessThan(3.8);
   });
 
   it('só as plantas que já existem: samambaia, sub-bosque, moitas da F2 (com mirtilo e morango); nenhuma espécie nova', () => {

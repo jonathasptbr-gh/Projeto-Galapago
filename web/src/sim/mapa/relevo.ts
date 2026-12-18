@@ -34,7 +34,7 @@ import {
 } from './hidrografia';
 
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
-import { plantasDaBeira, type PlantaBeira } from './beira_plantas';
+import { moitasDaMata, plantasDaBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { inclinacaoEm, receitaDaBeira, type ReceitaBeira } from '../beira_viva';
 export type { PlantaBeira } from './beira_plantas';
@@ -107,6 +107,40 @@ export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: n
       const sa = Math.max(az, z0), sb = Math.min(az + L, z1);
       if (ra < rb && sa < sb && aguaPodeTocar(ra, sa, rb - ra, sb - sa, semente, baseJogo)) {
         for (const p of plantasDaBeira(ra, sa, rb, sb, semente, baseJogo)) out.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * FL1c: as moitas de esconder do meio da mata (`beira_plantas.moitasDaMata`)
+ * com o ponto no retângulo, guardadas por ladrilho de chunk como as da beira
+ * (a grama, o abrigo e a sombra pedem o mesmo chunk). Nada no 1×.
+ */
+const MEMO_MOITA_MATA = new Map<string, PlantaBeira[]>();
+function moitasMataDoLadrilho(tx: number, tz: number, semente: number): PlantaBeira[] {
+  const chave = `${semente}:${CHAO_MATA.fator}:${tx},${tz}`;
+  const memo = MEMO_MOITA_MATA.get(chave);
+  if (memo) {
+    MEMO_MOITA_MATA.delete(chave);
+    MEMO_MOITA_MATA.set(chave, memo);
+    return memo;
+  }
+  const L = TAMANHO_CHUNK;
+  const lista = moitasDaMata(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda);
+  MEMO_MOITA_MATA.set(chave, lista);
+  if (MEMO_MOITA_MATA.size > MEMO_BEIRA_MAX) MEMO_MOITA_MATA.delete(MEMO_MOITA_MATA.keys().next().value as string);
+  return lista;
+}
+export function moitasDaMataDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
+  if (CHAO_MATA.fator <= 1) return [];
+  const L = TAMANHO_CHUNK;
+  const out: PlantaBeira[] = [];
+  for (let tx = Math.floor(x0 / L); tx * L < x1; tx++) {
+    for (let tz = Math.floor(z0 / L); tz * L < z1; tz++) {
+      for (const p of moitasMataDoLadrilho(tx, tz, semente)) {
+        if (p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1) out.push(p);
       }
     }
   }

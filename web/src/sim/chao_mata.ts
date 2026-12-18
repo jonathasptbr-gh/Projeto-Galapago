@@ -71,17 +71,24 @@ export function camadasExtras(fator = CHAO_MATA.fator): number {
 export const CHANCE_EXTRA_CELULA = 0.075;
 
 /**
- * O que a camada põe, em peso: as plantas que já existem. `f2` são as moitas
- * que o chunk já tem (`especiesDoBloco`); `mirtilo` e `morango`, as plantas
- * pequenas de chão da F2.
+ * O que a camada põe, em peso (somam 1): as plantas que já existem. `f2` são
+ * as moitas que o chunk já tem (`especiesDoBloco`); `mirtilo` e `morango`, as
+ * plantas pequenas de chão da F2. FL1c (operador, 2026-12-18): a samambaia e
+ * a folha larga (`sub_bosque`) ficam com METADE do que o FL1 somou (0,26 e
+ * 0,30 → 0,13 e 0,15); a parte que sobra (`livre`) não põe planta nesta
+ * grade — a principal da camada passa a ser a moita de esconder em touceiras
+ * (`MOITA_MATA`, cartões da moita da beira).
  */
-export const MISTURA_EXTRA: ReadonlyArray<readonly ['samambaia' | 'sub_bosque' | 'f2' | 'mirtilo' | 'morango', number]> = [
-  ['samambaia', 0.26],
-  ['sub_bosque', 0.3],
+export const MISTURA_EXTRA: ReadonlyArray<readonly ['samambaia' | 'sub_bosque' | 'f2' | 'mirtilo' | 'morango' | 'livre', number]> = [
+  ['samambaia', 0.13],
+  ['sub_bosque', 0.15],
   ['f2', 0.14],
   ['mirtilo', 0.16],
   ['morango', 0.14],
+  ['livre', 0.28],
 ];
+/** FL1: os pesos de samambaia e sub-bosque do FL1 (0.1.180), para os testes da metade. */
+export const MISTURA_FL1_ANTES = { samambaia: 0.26, sub_bosque: 0.3 } as const;
 
 /**
  * Escala da camada a mais: o mesmo teto de hoje, o piso mais baixo (plantas
@@ -118,6 +125,47 @@ export const BEIRA_EXTRA = {
   /** Escala das moitas a mais (as de hoje: 0,8–1,25): menores. */
   escala: [0.45, 0.85] as const,
 };
+
+// --- FL1c: a moita de esconder no meio da mata (`beira_plantas.moitasDaMata`) ------
+
+/**
+ * FL1c (operador, 2026-12-18, sobre a 0.1.180: "eu queria aqueles que se pode
+ * esconder, aqueles que já eram nativos da beira dos rios, que tem o miolo
+ * mais denso e folhas mais esparsas nas margens"): a moita da beira do RT2
+ * (cartões da grama, miolo cheio e borda vazada; esconderijo) é a PRINCIPAL
+ * da camada a mais da mata. Vem em TOUCEIRAS de 3 a 6, com clareiras entre
+ * elas: uma grade de mundo de `grade` u, por camada; cada célula tem uma
+ * touceira com chance `chance`, o centro sorteado no meio da célula (folga
+ * `centro` de cada lado, então duas touceiras vizinhas ficam a ≥ 2 × folga ×
+ * grade uma da outra) e as moitas num anel de até `anel` u em volta dele.
+ * Tamanho de 0,45 a 1,25 (a do meio da touceira tende à maior): muitas cabem
+ * a criatura. Só na mata (`mataEm` ≥ `mataMin`), fora da serra e longe da
+ * água (a beira tem as suas). A camada 2 (3×) usa a grade deslocada de meia
+ * célula. Abrigo (`mancha_contato`, espécie `moita_beira`) e sombra do sol
+ * como as da beira.
+ */
+export const MOITA_MATA = {
+  /** Lado da célula da grade das touceiras (u). */
+  grade: 8,
+  /** Chance de uma touceira por célula e por camada. */
+  chance: 0.72,
+  /** Folga do centro em cada lado da célula (fração): o centro cai em [folga, 1 − folga]. */
+  centro: 0.3,
+  /** Moitas por touceira [mín, máx]. */
+  porTouceira: [3, 6] as const,
+  /** Distância das moitas ao centro da touceira [mín, máx] (u, × o tamanho). */
+  anel: [0.75, 1.55] as const,
+  /** Tamanho (escala da moita da beira: raio 0,75 × escala; cartões 1,0–1,4 u × escala). */
+  escala: [0.45, 1.25] as const,
+  /** A do meio da touceira: no terço de cima. */
+  escalaMeio: [0.85, 1.25] as const,
+  /** Mata mínima do clima (`mataEm`) no centro e em cada moita. */
+  mataMin: 0.5,
+  /** Serra máxima (a serra não é mata). */
+  serraMax: 0.5,
+  /** Distância mínima da linha d'água (u): fora da faixa das moitas da beira (`ALCANCE_ARBUSTO`). */
+  longeAgua: 3.4,
+} as const;
 
 // --- flores e folhagem rasteira (`cenario_vivo`) ----------------------------------
 

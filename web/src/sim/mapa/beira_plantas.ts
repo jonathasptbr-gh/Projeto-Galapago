@@ -41,7 +41,7 @@ import { hash2, ruidoValor } from './ruido';
 import { aguaEm, ondaAltaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
 import { AVANCO_MAX } from '../beira_viva';
 import { elevacao, ruidoBordaH, ruidoBordaU, umidade } from './campo';
-import { BEIRA_EXTRA, camadasExtras } from '../chao_mata';
+import { BEIRA_EXTRA, MOITA_MATA, camadasExtras } from '../chao_mata';
 
 /**
  * R6 (resto da F3 e beira de mata, 2026-12-13): três tipos novos, todos
@@ -94,6 +94,8 @@ export interface PlantaBeira {
   longe?: number;
   /** FL1: arbusto da camada a mais da beira (`sim/chao_mata`): menor, também na mata. */
   fl1?: boolean;
+  /** FL1c: a moita de esconder do meio da mata (`moitasDaMata`), em touceira. */
+  mata?: boolean;
 }
 
 /** Grade dos candidatos (u). */
@@ -494,6 +496,74 @@ function plantaNoPonto(
   };
 }
 
+// --- FL1c: a moita de esconder no meio da mata ----------------------------------
+
+/** Sal das touceiras da mata (por camada: + 1000 × camada). */
+const S_MOITA_MATA = 91019;
+
+/**
+ * FL1c (`sim/chao_mata.MOITA_MATA`): as moitas da beira do meio da mata, em
+ * touceiras de 3 a 6 com clareiras entre elas, com o ponto no retângulo
+ * `[x0, x1) × [z0, z1)`. Puro e de mundo: a touceira é a mesma em qualquer
+ * chunk (a célula da grade sorteia o centro, e cada moita é emitida pelo
+ * retângulo onde o PONTO dela cai). `bordaEm` é a distância com sinal à linha
+ * d'água (negativa na terra; `relevo.aguaComBordaEm`). Nada no 1×.
+ */
+export function moitasDaMata(
+  x0: number, z0: number, x1: number, z1: number, semente: number, bordaEm: (x: number, z: number) => number,
+  camadas = camadasExtras(),
+): PlantaBeira[] {
+  const out: PlantaBeira[] = [];
+  if (camadas <= 0) return out;
+  const M = MOITA_MATA;
+  const G = M.grade;
+  // A touceira passa da célula até o anel máximo × o maior tamanho (+ o raio da moita).
+  const alcance = M.anel[1] * M.escala[1] + 1;
+  const clima = new Map<number, { mata: number; serra: number }>();
+  const naMata = (x: number, z: number): boolean => {
+    const c = climaNaGrade(clima, x, z, semente);
+    return c.mata >= M.mataMin && c.serra <= M.serraMax;
+  };
+  for (let c = 1; c <= camadas; c++) {
+    const desl = c === 1 ? 0 : G / 2;
+    const s = (S_MOITA_MATA + 1000 * c + semente) | 0;
+    const i0 = Math.floor((x0 - alcance - desl) / G), i1 = Math.floor((x1 + alcance - desl) / G);
+    const k0 = Math.floor((z0 - alcance - desl) / G), k1 = Math.floor((z1 + alcance - desl) / G);
+    for (let i = i0; i <= i1; i++) {
+      for (let k = k0; k <= k1; k++) {
+        if (hash2(i, k, s) >= M.chance) continue;
+        const cx = desl + (i + M.centro + hash2(i, k, s + 1) * (1 - 2 * M.centro)) * G;
+        const cz = desl + (k + M.centro + hash2(i, k, s + 2) * (1 - 2 * M.centro)) * G;
+        // Toda a touceira longe do retângulo: nada a emitir.
+        if (cx + alcance < x0 || cx - alcance >= x1 || cz + alcance < z0 || cz - alcance >= z1) continue;
+        if (elevacao(cx, cz, semente) <= 0 || !naMata(cx, cz)) continue;
+        const [n0, n1] = M.porTouceira;
+        const n = n0 + Math.min(n1 - n0, Math.floor(hash2(i, k, s + 3) * (n1 - n0 + 1)));
+        const a0 = hash2(i, k, s + 4) * Math.PI * 2;
+        for (let j = 0; j < n; j++) {
+          // A do meio (j = 0) fica no centro, a maior; as outras num anel em
+          // volta, uma por setor (encostadas: a touceira fecha).
+          const [e0, e1] = j === 0 ? M.escalaMeio : M.escala;
+          const escala = e0 + (e1 - e0) * hash2(i * 7 + j, k * 5 - j, s + 5);
+          let x = cx, z = cz;
+          if (j > 0) {
+            const a = a0 + ((j - 1) / (n - 1)) * Math.PI * 2 + (hash2(i + j * 31, k, s + 6) - 0.5) * (Math.PI / (n - 1));
+            const r = (M.anel[0] + (M.anel[1] - M.anel[0]) * hash2(i, k + j * 17, s + 7)) * Math.max(0.6, escala);
+            x = cx + Math.cos(a) * r;
+            z = cz + Math.sin(a) * r;
+          }
+          if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
+          if (j > 0 && !naMata(x, z)) continue;
+          if (!(bordaEm(x, z) <= -M.longeAgua)) continue;
+          const giro = hash2(i * 3 + j, k, s + 8) * Math.PI * 2;
+          out.push({ tipo: 'arbusto', x, z, escala, giro, naAgua: false, nivel: Number.NaN, fl1: true, mata: true });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /** Tipo do cartão da beira (a coluna do atlas: `grama_textura.texturaBeira`). */
 export const CARTAO_JUNCO = 0;
 export const CARTAO_CIPERACEA = 1;
@@ -513,6 +583,8 @@ export const NENUFAR_BOIA = 0.04;
 export const CARTAO_AGRIAO = 4;
 export const CARTAO_FOLHAS = 5;
 export const CARTAO_ARBUSTO = 6;
+/** FL1c: o tom do cartão da moita da mata vai somado disto (o tom é 0–1; `grama_view` tira). */
+export const TOM_MOITA_MATA = 2;
 export const CARTAO_ARBUSTO_FLOR = 7;
 /** O cartão deita no nível da água (nenúfar, agrião, folhas)? */
 export function cartaoPlano(tipo: number): boolean {
@@ -774,6 +846,9 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       out.push({ ...m, giro: m.giro + 0.7, largura: m.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.7 });
       const b = out[primeiro + 1 + Math.floor(hash2(qx, qz, S_MOLHO + 17) * (n - 1))];
       out.push({ ...b, giro: b.giro + 1.9, largura: b.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.5 });
+      // FL1c: a moita da mata leva o tom + `TOM_MOITA_MATA` (o shader tira; a
+      // etapa do TESTE DE GPU a acha por ele). O desenho é o mesmo.
+      if (p.mata) for (let q = primeiro; q < out.length; q++) out[q].tom += TOM_MOITA_MATA;
       continue;
     }
     if (p.tipo === 'junco') {

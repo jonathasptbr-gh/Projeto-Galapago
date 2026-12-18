@@ -31,7 +31,7 @@ import { ESPECIES_F2, malhaDaEspecieF2 } from '../flora_f2';
 import type { PlantaBeira } from './beira_plantas';
 import { hash2 } from './ruido';
 import { TAMANHO_CHUNK } from './campo';
-import { plantasDaBeiraDoRelevo } from './relevo';
+import { moitasDaMataDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 
 /** Os números da mancha (o padrão segue o junco do B43: força 0,6, alcance 0,9). */
 export const MANCHA_CONTATO = {
@@ -131,6 +131,8 @@ export interface PlantaChao {
   z: number;
   raio: number;
   especie: string;
+  /** FL1c: a moita de esconder do meio da mata (a mesma moita da beira, em touceira). */
+  mata?: boolean;
 }
 
 /**
@@ -143,7 +145,7 @@ export function moitasDaBeira(
   const out: PlantaChao[] = [];
   for (const p of plantas) {
     if (p.tipo !== 'arbusto' || p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
-    out.push({ x: p.x, z: p.z, raio: RAIO_PLANTA.moita_beira * p.escala, especie: 'moita_beira' });
+    out.push({ x: p.x, z: p.z, raio: RAIO_PLANTA.moita_beira * p.escala, especie: 'moita_beira', ...(p.mata ? { mata: true } : {}) });
   }
   return out;
 }
@@ -312,10 +314,22 @@ export function abrigoMaisPerto(plantas: readonly PlantaChao[], x: number, z: nu
 
 /**
  * R14b: as moitas da beira do chunk `(cx, cz)` (as plantas da beira guardadas
- * por ladrilho em `relevo`, a mesma consulta da grama e da taboa).
+ * por ladrilho em `relevo`, a mesma consulta da grama e da taboa). FL1c: e as
+ * moitas de esconder do meio da mata (`moitasDaMataDoRelevo`), POR ÚLTIMO —
+ * a casca da sombra delas fica no fim da malha (`moitasDaMataNoChunk` conta
+ * quantas; a etapa do TESTE DE GPU corta por ali).
  */
 export function moitasDaBeiraDoChunk(cx: number, cz: number, semente: number): PlantaChao[] {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
   const x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
-  return moitasDaBeira(plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1);
+  return [
+    ...moitasDaBeira(plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
+    ...moitasDaBeira(moitasDaMataDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
+  ];
+}
+
+/** FL1c: quantas moitas da mata o chunk tem (as últimas de `moitasDaBeiraDoChunk`). */
+export function moitasDaMataNoChunk(cx: number, cz: number, semente: number): number {
+  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
+  return moitasDaMataDoRelevo(x0, z0, x0 + TAMANHO_CHUNK, z0 + TAMANHO_CHUNK, semente).length;
 }

@@ -1037,6 +1037,7 @@ const testeGpu = new TesteGpuJogo({
     ignorarQuadroLento = true;
   },
   dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, modo, imagem: modoImagem.nome, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
+  semente: () => mapaJanela?.semente ?? gerente?.semente ?? 42,
 });
 function linhaTrabalho(): string {
   const media = medidorTrabalho.mediaMs;
@@ -2333,7 +2334,7 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
   corpo.cancelarRota();
   // A 1,2 raio da borda, do lado da câmera (+z): a moita e a mancha à frente dela.
   corpo.pos = simDeMundo(p.x, p.z + p.raio * 2.2);
-  b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M`;
+  b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M${p.mata ? ' (DA MATA)' : ''}`;
 });
 // FL1 (teste): põe ela no meio da mata (floresta longe da água) ou na beira de um rio dentro da mata, o mais perto na janela.
 for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA MATA'], ['testeBeiraMata', 'beira', 'LEVAR À BEIRA DE RIO NA MATA']] as const) {

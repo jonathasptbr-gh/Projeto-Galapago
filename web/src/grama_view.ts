@@ -6,7 +6,7 @@ import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from '
 import { BEIRA_COLUNAS, CARTAO_CONTORNO, mipsDaBeira, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
-import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
+import { PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
 import { FAIXA_JUNCO, FLOATS_FAIXA } from './sim/mapa/abrigo_junco';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
@@ -535,6 +535,9 @@ export function geometriaBeira(): THREE.BufferGeometry {
   return g;
 }
 
+/** FL1c: o uniforme que tira a moita da mata do desenho (só a etapa do TESTE DE GPU o liga). */
+export const SEM_MOITA_MATA: { value: number } = { value: 0 };
+
 /** Quanto o junco e a ciperácea secam (mistura para palha) por estação. */
 const BEIRA_SECURA = [0, 0.06, 0.4, 0.62];
 
@@ -543,6 +546,7 @@ uniform vec2 uVentoDir;
 uniform float uVentoForca;
 uniform float uCartaoVento;
 uniform float uBeiraCheia;
+uniform float uSemMoitaMata;
 varying float vBeiraTom;
 varying float vBeiraY;
 varying float vBeiraLado;
@@ -573,6 +577,9 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         vBeiraTom = instanceColor.g;
         beiraTampa = instanceColor.b;
       #endif
+      // FL1c: a moita da mata leva o tom + ${TOM_MOITA_MATA} (beira_plantas.TOM_MOITA_MATA).
+      float beiraMata = step(${(TOM_MOITA_MATA - 0.5).toFixed(1)}, vBeiraTom);
+      vBeiraTom -= ${TOM_MOITA_MATA.toFixed(1)} * beiraMata;
       // L7: no junco (coluna 0) o canal b é o segundo plano do molho (codificado).
       float beiraPar = 0.0;
       if (beiraCol < 0.5) {
@@ -654,6 +661,8 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
           vBeiraLado = abs(dot(beiraN, normalize(cameraPosition - beiraMundo.xyz)));
         }
       }
+      // FL1c: a etapa do TESTE DE GPU tira a moita da mata (triângulos degenerados: a GPU descarta).
+      if (beiraMata * uSemMoitaMata > 0.5) transformed = vec3(0.0);
       ${NORMAL_CIMA_VERTICE}`;
 
 /**
@@ -1798,6 +1807,8 @@ export function criarSistemaGrama(
     uBeiraSecura: { value: 0 },
     // N3b: a subida da cheia (A7e, `Agua.sobeCheia`): o nenúfar boia com ela.
     uBeiraCheia: { value: 0 },
+    // FL1c: 1 tira os cartões da moita da mata (a etapa `sub-bosque-fl1` do TESTE DE GPU).
+    uSemMoitaMata: SEM_MOITA_MATA,
     // V1/B16: a passada do animal (`sim/passagem`): o `main.ts` copia
     // `Passagem.dados`, `Passagem.caixa` e `Passagem.grupos` (L1.12c) aqui a
     // cada quadro. Raio < 0: nada.

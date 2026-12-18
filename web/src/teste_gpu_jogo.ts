@@ -24,6 +24,8 @@ import { chuvaNaAgua, configurarQualidadeAgua, escolhaDoReflexo } from './agua_r
 import { OTIM } from './otim';
 import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
+import { SEM_MOITA_MATA } from './grama_view';
+import { moitasDaMataNoChunk, TRIANGULOS_SOMBRA_MOITA } from './sim/mapa/mancha_contato';
 import { etapasPintura } from './estilo_pintura';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
@@ -45,6 +47,8 @@ export interface ContextoTesteGpu {
   aoTerminar(): void;
   /** Para o registro: dispositivo, versão, qualidade. */
   dadosRegistro(): Record<string, unknown>;
+  /** FL1c: a semente do mundo (a etapa `sub-bosque-fl1` acha as moitas da mata de cada chunk). */
+  semente?(): number;
 }
 
 const PIXEL = new Uint8Array(4);
@@ -505,15 +509,29 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       // FL1: só as plantas da camada a mais do chão da mata (as últimas de cada
       // grupo, `userData.fl1`): o grupo desenha as de antes (`count`); o grupo
       // só de camada a mais some. Mede o custo do fator em uso (no 1×, nada).
-      // A moita da beira a mais (cartões da grama) e a rasteira a mais ficam.
+      // FL1c: e a moita de esconder da mata — os cartões (o shader da beira os
+      // colapsa com `SEM_MOITA_MATA`) e a casca da sombra delas (as últimas da
+      // malha `sombra-moita-beira` do chunk). A moita da beira a mais (FL1) e a
+      // rasteira a mais ficam.
       id: 'sub-bosque-fl1',
-      rotulo: 'sub-bosque a mais do FL1 (fator em uso)',
+      rotulo: 'sub-bosque a mais do FL1 e moita da mata do FL1c (fator em uso)',
       aplicar: () => {
         const achados: [THREE.InstancedMesh, number, boolean][] = [];
+        const cascas: [THREE.Mesh, number, boolean][] = [];
+        const semente = ctx.semente?.();
         cena.traverse((o) => {
           const m = o as THREE.InstancedMesh;
           const fl1 = Number(m.userData?.fl1 ?? 0);
           if (m.isInstancedMesh && m.name.startsWith('flora:') && fl1 > 0) achados.push([m, m.count, m.visible]);
+          if (semente !== undefined && (o as THREE.Mesh).isMesh && o.name === 'sombra-moita-beira') {
+            const c = /^chunk:(-?\d+),(-?\d+)$/.exec(o.parent?.name ?? '');
+            if (c) {
+              const casca = o as THREE.Mesh;
+              const total = casca.geometry.getAttribute('position').count;
+              const resto = Math.max(0, total - moitasDaMataNoChunk(Number(c[1]), Number(c[2]), semente) * TRIANGULOS_SOMBRA_MOITA * 3);
+              cascas.push([casca, resto, casca.visible]);
+            }
+          }
         });
         // Sem os blocos de sombra, como a etapa `flora` (a sombra das plantas a mais sai também).
         const otim = trocarOtim({ blocosSombra: false });
@@ -522,11 +540,21 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
           m.count = resto;
           if (!resto) m.visible = false;
         }
+        for (const [c, resto] of cascas) {
+          c.geometry.setDrawRange(0, resto);
+          if (!resto) c.visible = false;
+        }
+        SEM_MOITA_MATA.value = 1;
         return () => {
           for (const [m, n, v] of achados) {
             m.count = n;
             m.visible = v;
           }
+          for (const [c, , v] of cascas) {
+            c.geometry.setDrawRange(0, Infinity);
+            c.visible = v;
+          }
+          SEM_MOITA_MATA.value = 0;
           otim();
         };
       },

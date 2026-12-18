@@ -924,6 +924,8 @@ export function planejarFlora(
             if (u < p) { qual = k; break; }
             u -= p;
           }
+          // FL1c: a parte livre é da moita de esconder (as touceiras de `beira_plantas.moitasDaMata`).
+          if (qual === 'livre') continue;
           let especie: EspecieF2 | undefined;
           if (qual === 'f2') {
             const doBloco = especiesDoBloco(Math.floor(wx / BLOCO_F2), Math.floor(wz / BLOCO_F2), mapa.semente);

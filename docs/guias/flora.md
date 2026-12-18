@@ -697,14 +697,16 @@ existem, e o **fator** diz quantas vezes ela entra. Regra e números em
   das clareiras, das crateras e a mais de 0,4 u da água, cada camada sorteia
   uma planta com a **mesma chance em toda parte** (`CHANCE_EXTRA_CELULA`
   0,075 na densidade do jogo; sem colônia: espalhado por igual, escolha do
-  operador): samambaia 26 %, sub-bosque 30 %, moita da F2 que o chunk já tem
-  14 %, mirtilo 16 % e morango 14 %. **Tamanhos:** samambaia 0,3–1,0 e
+  operador): samambaia 13 %, sub-bosque 15 % (FL1c: a metade dos 26 % e
+  30 % do FL1), moita da F2 que o chunk já tem 14 %, mirtilo 16 %, morango
+  14 % e 28 % livre (a parte da moita de esconder, abaixo). **Tamanhos:** samambaia 0,3–1,0 e
   sub-bosque 0,3–1,15 (os de antes: 0,55–1,13 e 0,55–1,3), puxados para o
   piso; a moita da F2 a 0,5–1,0 da faixa da espécie; a altura varia à parte
   da largura (0,8–1,25). O item leva `fl1: true`; o fruto da moita a mais
   nasce como o da de hoje. Medido nas janelas 42/96,144, 7/48,48,
-  1234/-64,32 e 99/160,-96: o 2× tem 1,95–2,07× as plantas de antes nas
-  células de floresta, o 3× ~2,9×.
+  1234/-64,32 e 99/160,-96 (FL1, 0.1.180): o 2× tinha 1,95–2,07× as plantas
+  de antes nas células de floresta, o 3× ~2,9×. Com o FL1c, contando a moita
+  da mata: 1× 778 · 2× 1839 (2,36×) · 3× 2878 (3,70×).
 - **Grupos:** a camada usa as malhas que o chunk já tem, mais mirtilo e
   morango (podem passar do teto de 2 espécies da F2 por chunk). Em
   `floraTipada` as plantas a mais ficam **no fim** do grupo da malha
@@ -718,6 +720,35 @@ existem, e o **fator** diz quantas vezes ela entra. Regra e números em
   só no campo aberto; na mata 0,7 da chance). Abrigo e sombra do sol seguem
   a moita (`moitasDaBeira`); sem mancha de contato (R14c). Nas áreas do teste:
   75 moitas no 1×, 169 no 2×, 275 no 3×.
+- **Moita de esconder no meio da mata (FL1c**, operador, 2026-12-18, sobre a
+  0.1.180: "eu queria aqueles que se pode esconder, aqueles que já eram
+  nativos da beira dos rios"**):** a moita da beira do RT2 é a **principal da
+  camada a mais da mata** (`chao_mata.MOITA_MATA`,
+  `beira_plantas.moitasDaMata`, memória por ladrilho em
+  `relevo.moitasDaMataDoRelevo`). Vem em **touceiras de 3 a 6 com clareiras**:
+  grade de mundo de 8 u por camada (a camada 2 deslocada de meia célula),
+  touceira com chance 0,72 por célula, centro no meio da célula (folga 0,3 de
+  cada lado), a do meio da touceira 0,85–1,25 e as outras num anel de
+  0,75–1,55 u × o tamanho; **tamanho 0,45–1,25**. Só com `mataEm` ≥ 0,5, fora
+  da serra e a ≥ 3,4 u da água (a faixa da beira é das moitas da beira); não
+  desvia do tronco (a moita encosta na árvore). Desenho, sombra e abrigo são
+  os da moita da beira: os cartões entram na camada `beira` da grama
+  (`grama_chunk`, com o tom + 2 para a etapa do TESTE DE GPU achar; o
+  shader tira), a casca da sombra e o abrigo vêm de `moitasDaBeiraDoChunk`
+  (espécie `moita_beira`, `mata: true`, **no fim** da lista), então a
+  consulta única de esconder-se (criatura, caçador e microfauna) a vê. Teste
+  [`fl1c_moita_mata.test.ts`](../../web/tests/fl1c_moita_mata.test.ts):
+  na floresta, no 2×, 482 moitas contra 101 samambaias, 121 folhas largas e
+  357 moitas F2 com mirtilo e morango (45 % da camada); 123 de 129 grupos com
+  3 a 6; blocos de 4 u da mata 58–71 % vazios; 64 % das moitas com escala
+  ≥ 0,8. **Custo** (chunks inteiros de 42/96,144 e 99/160,-96): 2× 7,6
+  moitas por chunk, 61 cartões (242 triângulos) e 265 triângulos de casca no
+  passe de sombra; 3× 15,3 moitas, 491 e 537; nenhuma chamada nova (a casca
+  ganha uma no chunk que não tinha moita). A flora a mais caiu para +6,7 % de
+  triângulos no 2× e +13,0 % no 3× (+10,3 e +19,8 plantas por chunk). A etapa
+  `sub-bosque-fl1` do TESTE DE GPU tira as plantas a mais **e** a moita da
+  mata (cartões pelo uniforme `SEM_MOITA_MATA`, que colapsa os vértices; a
+  casca pelo `drawRange`, cortando as do fim).
 - **Flores e folhagem rasteira** (cenário vivo, `rasteiraExtra`): cada célula
   de mata (5 m) ganha, por camada, ~2,2 × `plantas_x` da estação plantas
   espalhadas na célula inteira (não em mancha), menores (flor 0,05–0,1,

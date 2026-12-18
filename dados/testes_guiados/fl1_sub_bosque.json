@@ -1,6 +1,6 @@
 {
   "lote": "FL1",
-  "titulo": "sub-bosque: a mata com chão vivo",
+  "titulo": "sub-bosque: a mata com chão vivo e a moita de esconder",
   "versao": "0.1.180",
   "passos": [
     {
@@ -8,8 +8,8 @@
       "lugar": "meio-mata",
       "hora": 10,
       "botoes": ["testeSubBosque"],
-      "texto": "Ela está no meio da mata. O chão agora tem cerca de 2× as plantas de antes: samambaias, plantas do sub-bosque, moitas, mirtilo e morango, também menores, e mais flores e folhagem rasteira. SUB-BOSQUE abaixo troca 1× (o de antes), 2× (padrão) e 3×; o jogo recarrega: depois, CONTINUAR em ⚙ › TESTES GUIADOS volta aqui.",
-      "pergunta": "Qual quantidade fica no chão da mata?",
+      "texto": "Ela está no meio da mata. FL1c: a planta principal do chão novo é a moita de esconder (a da beira dos rios, miolo cheio e folhas esparsas nas margens); samambaia e folha larga ficaram com metade do que o FL1 somou. SUB-BOSQUE abaixo troca 1× (o chão de antes), 2× (padrão) e 3×; o jogo recarrega: depois, CONTINUAR em ⚙ › TESTES GUIADOS volta aqui.",
+      "pergunta": "Qual quantidade fica no chão da mata, com a moita de esconder?",
       "opcoes": [
         { "rotulo": "2×", "descricao": "O chão vivo sem fechar a mata.", "recomendada": true },
         { "rotulo": "3×", "descricao": "Mais cheio ainda (pesa mais)." },
@@ -18,16 +18,30 @@
       ]
     },
     {
-      "id": "espalhado",
+      "id": "touceiras",
       "lugar": "meio-mata",
       "hora": 10,
-      "texto": "Ainda no meio da mata, ande um pouco e rode a câmera. As plantas a mais estão espalhadas por igual (sem manchas nem passagens desenhadas, como você escolheu), com tamanhos variados: muitas pequenas, algumas do tamanho das de antes, a altura variando à parte da largura.",
-      "pergunta": "O chão espalhado por igual lê como mata?",
+      "texto": "Ainda no meio da mata, ande e rode a câmera. A moita de esconder vem em touceiras de 3 a 6, com clareiras entre elas (cerca de uma touceira a cada 8 m), em tamanhos de 0,45 a 1,25; a do meio da touceira é das maiores. As plantas pequenas (samambaia, folha larga, mirtilo, morango) seguem espalhadas por igual.",
+      "pergunta": "As touceiras de moita leem como mata?",
       "opcoes": [
-        { "rotulo": "Lê como mata", "descricao": "Variado e natural.", "recomendada": true },
-        { "rotulo": "Parece plantado", "descricao": "Uniforme demais, pede algum agrupamento." },
-        { "rotulo": "Pequenas demais", "descricao": "As novas somem no capim." },
-        { "rotulo": "Repetido", "descricao": "Muita planta igual lado a lado (escreva qual)." }
+        { "rotulo": "Lê como mata", "descricao": "Touceiras e clareiras naturais, como pedido.", "recomendada": true },
+        { "rotulo": "Poucas touceiras", "descricao": "Pode pôr mais (ou maiores)." },
+        { "rotulo": "Demais", "descricao": "Fecha a mata, pouca clareira." },
+        { "rotulo": "Tamanho", "descricao": "Pequenas ou grandes demais (escreva qual)." }
+      ]
+    },
+    {
+      "id": "esconder-moita",
+      "lugar": "meio-mata",
+      "hora": 10,
+      "botoes": ["testeMoitaBeira", "chamarCarnivoro", "testeEsconder", "chamarMicro"],
+      "texto": "LEVAR A UMA MOITA DA BEIRA põe ela ao lado da moita mais perto (o botão diz DA MATA quando é da touceira); ande para dentro e pare. Para ver o esconderijo: CARNÍVORO PERTO e depois ESCONDER PERTO DO CARNÍVORO (ela vai à moita; o caçador só a vê de perto); ou MICROFAUNA EM VOLTA: parada dentro da moita, os bichos não se assustam.",
+      "pergunta": "Ela se esconde na moita da mata?",
+      "opcoes": [
+        { "rotulo": "Esconde", "descricao": "Cabe dentro e funciona como esconderijo.", "recomendada": true },
+        { "rotulo": "Não cabe", "descricao": "A moita é pequena demais para ela (escreva o tamanho)." },
+        { "rotulo": "Não esconde", "descricao": "Parada dentro, o caçador ou os bichos ainda a veem." },
+        { "rotulo": "Difícil achar", "descricao": "Não fica claro onde está a moita de esconder." }
       ]
     },
     {
@@ -48,7 +62,7 @@
       "lugar": "meio-mata",
       "hora": 12,
       "botoes": ["testeSubBosque"],
-      "texto": "Ande e corra pela mata uns 30 s no 2× e, se quiser, no 3×. A flora pesa ~+12 % de triângulos no 2× e ~+23 % no 3×, com ~2 a 3 chamadas a mais por chunk. A otimização (planta pequena na sombra da árvore não faz sombra) vem no FL1b; o TESTE DE GPU tem a etapa do sub-bosque a mais.",
+      "texto": "Ande e corra pela mata uns 30 s no 2× e, se quiser, no 3×. A flora a mais caiu para ~+7 % de triângulos no 2× (~+13 % no 3×); a moita da mata soma ~8 por chunk no 2× (~240 triângulos de cartão e ~270 da casca da sombra), sem chamada nova. A etapa do sub-bosque a mais do TESTE DE GPU mede as duas juntas.",
       "pergunta": "O jogo segue fluido na mata?",
       "opcoes": [
         { "rotulo": "Fluido no 2×", "descricao": "Sem queda perceptível.", "recomendada": true },

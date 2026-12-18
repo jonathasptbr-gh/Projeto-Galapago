@@ -36,7 +36,7 @@ import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
-import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
+import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, moitasDaMataDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 import { cartoesDaBeira, MOLHO_RAIO } from './beira_plantas';
 import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea } from './abrigo_junco';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
@@ -553,15 +553,9 @@ export function gramaDosChunks(
   // raio do molho em volta (o molho do vizinho que entra no chunk); cada
   // cartão fica no chunk onde cai (`repartir`).
   const folga = MOLHO_RAIO * 1.5;
-  const cartoesBeira = cartoesDaBeira(
-    plantasDaBeiraDoRelevo(
-      cx0 * TAMANHO_CHUNK - folga,
-      cz0 * TAMANHO_CHUNK - folga,
-      (cx1 + 1) * TAMANHO_CHUNK + folga,
-      (cz1 + 1) * TAMANHO_CHUNK + folga,
-      semente,
-    ),
-  );
+  const areaBeira = [cx0 * TAMANHO_CHUNK - folga, cz0 * TAMANHO_CHUNK - folga, (cx1 + 1) * TAMANHO_CHUNK + folga, (cz1 + 1) * TAMANHO_CHUNK + folga] as const;
+  // FL1c: e as moitas de esconder do meio da mata (os mesmos cartões da moita da beira).
+  const cartoesBeira = cartoesDaBeira([...plantasDaBeiraDoRelevo(...areaBeira, semente), ...moitasDaMataDoRelevo(...areaBeira, semente)]);
   const lote = instanciarGrama(campos, superficieJson, {
     beira: cartoesBeira,
     semTeto: true,
