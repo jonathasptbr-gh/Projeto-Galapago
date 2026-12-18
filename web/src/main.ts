@@ -409,7 +409,8 @@ aplicarModo();
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
 /** RV-D: medidor de FPS para o aparelho (`?perf=1`); desligado é `null` e não custa nada. */
-const perf = perfPedido(location.search, lerPreferencia, (k, v) => {
+// AC21: no ensaio o medidor só vem da URL do ensaio (que não o pede), nunca do guardado.
+const perf = perfPedido(modoEnsaio() ? '' : location.search, lerEscolhaDoJogador, (k, v) => {
   if (v === null) apagarPreferencia(k);
   else gravarPreferencia(k, v);
 })
@@ -530,7 +531,7 @@ const rngRaio = new Rng(0x5eed1234);
  * vento. Cada uma liga e desliga no SELETOR de ⚙ (todas ligadas por padrão);
  * todas gastam fome. O raio da tempestade seca continua: é do ambiente.
  */
-let habilidades: Seletor = seletorInicial(lerPreferencia, false);
+let habilidades: Seletor = seletorInicial(lerEscolhaDoJogador, false);
 /**
  * Rajada do bote (habilidade VENTO): força, raio e duração das fontes. A força
  * é 2× a de um vendaval (E2b): o clima VENTANIA multiplica o campo por 2,0 e

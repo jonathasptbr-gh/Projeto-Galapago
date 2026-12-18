@@ -1,5 +1,5 @@
 import { criarLeitorPatas } from './patas_lobo';
-import { apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
+import { apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import type { WolfActor } from './world';
 import necessidadesJson from './data/necessidades.json';
 import {
@@ -177,8 +177,9 @@ export function criarSobrevivencia(opts: {
   const FS = DEFS.frio_sono;
   // B35: a bola de pelo guardada pelo E1 não vale mais (a fase é do E5).
   for (const k of CHAVES_ANTIGAS) apagarPreferencia(k);
-  let ligada = sobrevivenciaLigada(lerPreferencia(CHAVE_SOBREVIVENCIA));
-  const guardado = Number(lerPreferencia(CHAVE_RELOGIO));
+  // AC21: no ensaio do MAPA DE TESTES a sobrevivência, o relógio e a dieta ficam no padrão.
+  let ligada = sobrevivenciaLigada(lerEscolhaDoJogador(CHAVE_SOBREVIVENCIA));
+  const guardado = Number(lerEscolhaDoJogador(CHAVE_RELOGIO));
   let relogio = DEFS.relogio_teste.includes(guardado) ? guardado : 1;
   const nec = new Necessidades(DEFS, opts.sPorDia);
   const ciclo = new CicloDeVida(DEFS.fases, opts.sPorDia, Math.random);
@@ -218,7 +219,7 @@ export function criarSobrevivencia(opts: {
   /** A marca já recusada (o aviso e a perda de afinidade uma vez por marca). */
   let recusouMarca = '';
   // E3d: a dieta (guardada), o pasto e o contador do que ela comeu.
-  let dieta: Dieta = dietaInicial(lerPreferencia(CHAVE_DIETA));
+  let dieta: Dieta = dietaInicial(lerEscolhaDoJogador(CHAVE_DIETA));
   let pastoS = 1e9;
   let contadorLigado = false;
   const comeu = new Map<ItemEscada, number>();

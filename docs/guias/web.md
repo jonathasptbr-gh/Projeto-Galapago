@@ -1410,13 +1410,14 @@ GPU sozinho depende de onde o animal está.
   nada (`armazenamento.ts`, ligado já na carga do módulo). A configuração de
   teste é fixa (`lerConfigTeste` → `leitorDoEnsaio`, que não devolve nenhuma
   escolha guardada; [teste](../../web/tests/testes_versao.test.ts): toda chave
-  de TESTES DA VERSÃO, as novas também, passa por ele, e o `main` não lê
-  preferência nova fora da lista pensada para o ensaio): SUB-BOSQUE 3× (`sub_bosque` do JSON, a mata
+  de TESTES DA VERSÃO, as novas também, passa por ele, e nenhum módulo de
+  `web/src` lê preferência nova fora da lista pensada para o ensaio): SUB-BOSQUE 3× (`sub_bosque` do JSON, a mata
   do conceito) e as outras chaves de TESTES DA VERSÃO e SOMBRA (TESTE) no padrão
   do código, sem ler as do jogador (na volta vale a dele); a qualidade é a do
   jogador. Também ficam no padrão o modo, o ESPERAR GPU, o painel de debug
   (só a URL o liga), a calib e as escolhas visuais (`lerEscolhaDoJogador`:
-  caminho só destino, destaque do maduro, tom e estilo da barra; as do
+  caminho só destino, destaque do maduro, tom e estilo da barra,
+  sobrevivência, relógio e dieta, habilidades e o medidor `?perf`; as do
   jogador vão em `configuracao.escolhas_ignoradas`). Tudo vai em `configuracao` no resultado. Se o
   boot do ensaio falhar, a tela de erro tem VOLTAR AO SEU JOGO. Vida protegida,
   relógio a 1×, câmera automática desligada, animal sem autonomia. No fim,

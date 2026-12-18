@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NITIDEZ_PADRAO } from '../src/nitidez';
 import { OTIM } from '../src/otim';
@@ -130,20 +130,35 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);
   });
 
-  it('AC21: o main não lê preferência nova sem passar pelo ensaio', () => {
-    // Toda leitura direta de preferência no main é do jogador e foi pensada para o ensaio:
-    // a configuração de teste passa por `lerConfigTeste`; as outras são desligadas ou fixas no ensaio.
-    const permitidas = [
-      'lerPreferencia(CHAVE_MODO)', "lerPreferencia('galapago-debug')", "lerPreferencia('galapago-debug-gpu')",
-      "lerPreferencia('galapago-camera-auto')", "lerPreferencia('galapago-velocidade')", "lerPreferencia('galapago-sens-traco')",
-      'lerPreferencia(chaveSave(semente)', "lerPreferencia('galapago-calib')",
-      'lerPreferencia(chave)',
-    ];
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    // Até o primeiro ')': `lerPreferencia(chaveSave(semente)` fica assim.
-    const achadas = [...main.matchAll(/lerPreferencia\([^)]*\)/g)].map((m) => m[0]);
-    expect(achadas.length).toBeGreaterThan(5);
-    expect(achadas.filter((a) => !permitidas.includes(a))).toEqual([]);
+  it('AC21: nenhum módulo lê preferência nova sem passar pelo ensaio', () => {
+    // Toda leitura direta de preferência em web/src foi pensada para o ensaio: a
+    // configuração de teste passa por `lerConfigTeste`/`leitorDoEnsaio`, as escolhas
+    // visuais e de jogo por `lerEscolhaDoJogador`; as daqui são desligadas, fixas ou
+    // puladas no ensaio (save, vida), ou não mudam o quadro (som, sessão guiada).
+    const permitidas = new Set([
+      'main.ts: lerPreferencia(CHAVE_MODO)', "main.ts: lerPreferencia('galapago-debug')", "main.ts: lerPreferencia('galapago-debug-gpu')",
+      "main.ts: lerPreferencia('galapago-camera-auto')", "main.ts: lerPreferencia('galapago-velocidade')", "main.ts: lerPreferencia('galapago-sens-traco')",
+      'main.ts: lerPreferencia(chaveSave(semente)', "main.ts: lerPreferencia('galapago-calib')", 'main.ts: lerPreferencia(chave)',
+      'salvar_vida_view.ts: lerPreferencia(CHAVE_VIDA)',
+      'testes_guiados_view.ts: lerPreferencia(CHAVE_ENTREGUES)', 'testes_guiados_view.ts: lerPreferencia(CHAVE_SESSAO)',
+      // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (o main passa `lerConfigTeste`).
+      'audio/som_jogo.ts: = lerPreferencia,', 'testes_versao.ts: = lerPreferencia)',
+    ]);
+    const raiz = new URL('../src/', import.meta.url);
+    const arquivos = (readdirSync(raiz, { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('armazenamento.ts'));
+    const achadas: string[] = [];
+    for (const f of arquivos) {
+      for (const linha of readFileSync(new URL(f, raiz), 'utf8').split('\n')) {
+        if (/^\s*import\b/.test(linha) || /^\s*(\/\/|\*)/.test(linha)) continue;
+        // Até o primeiro ')': `lerPreferencia(chaveSave(semente)` fica assim; sem parêntese, o leitor passado adiante.
+        for (const m of linha.matchAll(/lerPreferencia\([^)]*\)|= lerPreferencia[,)]|[(,] ?lerPreferencia\b(?!\()/g)) {
+          achadas.push(`${f.replaceAll('\\', '/')}: ${m[0]}`);
+        }
+      }
+    }
+    expect(achadas.length).toBeGreaterThan(10);
+    expect(achadas.filter((a) => !permitidas.has(a))).toEqual([]);
   });
 
   it('B53: COPA T3 COMPACTA desligada por padrão (a correção), recarrega, e só compacta com as duas chaves', () => {
