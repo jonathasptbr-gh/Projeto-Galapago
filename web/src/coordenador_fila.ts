@@ -614,6 +614,13 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       this.emVooSocorro = null;
       this.deps.log.info('GALAPAGO_SOCORRO', { largou: vooS.origem, pendente: [pendente.origemX, pendente.origemZ] });
     }
+    // A pendente voltou a uma janela largada ainda em voo: retoma o pedido (sem repetir).
+    for (const [id, l] of this.socorroLargados) {
+      if (l.origem[0] !== pendente.origemX || l.origem[1] !== pendente.origemZ) continue;
+      this.socorroLargados.delete(id);
+      this.emVooSocorro = l;
+      return;
+    }
     const j = this.janelas.get(chaveOrigem([pendente.origemX, pendente.origemZ]));
     if (!j || j.dados) return;
     const voo = this.emVooJanela;

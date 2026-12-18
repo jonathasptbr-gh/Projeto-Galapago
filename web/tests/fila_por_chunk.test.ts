@@ -765,6 +765,35 @@ describe('fila por chunk — troca', () => {
     expect(m.gerente.origem).toEqual([-16, 0]);
   });
 
+  it('RV1: a pendente volta à janela largada ainda em voo: o socorro retoma o pedido, sem repetir', () => {
+    OTIM.dadosW2Antes = false;
+    const m = montar({ pos: [40, 40] });
+    m.quadro(8, 0);
+    m.responderUltimo();
+    m.pos.x = 50 * PX_CELULA;
+    m.pos.y = 63 * PX_CELULA;
+    m.quadro(0, 2 * PX_CELULA); // pendente (0, 16)
+    m.pos.x = 17 * PX_CELULA;
+    m.pos.y = 40 * PX_CELULA;
+    m.quadro(-2 * PX_CELULA, 0);
+    m.quadro(0, 0); // pendente (−16, 0): o sul largado
+    const s = m.socorro()!;
+    expect(s.pedidos).toHaveLength(2);
+    // De volta ao sul antes de qualquer resposta.
+    m.pos.x = 50 * PX_CELULA;
+    m.pos.y = 63 * PX_CELULA;
+    m.quadro(0, 2 * PX_CELULA);
+    m.quadro(0, 0);
+    expect(m.coord.pendente).toEqual([0, 16]);
+    expect(s.pedidos).toHaveLength(2);
+    // As respostas chegam em ordem; a do sul leva a troca sem o síncrono.
+    s.responder(s.pedidos[0]);
+    s.responder(s.pedidos[1]);
+    for (let i = 0; i < 40 && m.gerente.origem[1] === 0; i++) m.quadro(0, PX_CELULA / 2);
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.gerente.origem).toEqual([0, 16]);
+  });
+
   it('RV1: o socorro cai com um pedido largado em voo: a janela dele volta a poder ser pedida', () => {
     OTIM.dadosW2Antes = false;
     const m = montar({ pos: [40, 40] });
