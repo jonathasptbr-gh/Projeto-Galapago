@@ -119,9 +119,14 @@ jobs:
           # AC21: o MAPA DE TESTES curto duas vezes (~2 min local), fora do resto (o dos testes guiados já leva ~11 min).
           - nome: mapa_testes
             specs: e2e/mapa_testes.spec.mjs
-          # B53: os TESTES GUIADOS no seu job (~11 min no runner; cada teste guiado novo come a folga do corte de 15 min).
-          - nome: testes_guiados
-            specs: e2e/testes_guiados.spec.mjs
+          # B53: os TESTES GUIADOS em 2 jobs (o spec é dividido em testes de ≤ 5 min, mas
+          # somados passavam de 18 min de 25 e crescem a cada lote). `--fully-parallel`
+          # deixa o shard dividir por TESTE (sem ele, por arquivo: o 2º ficaria vazio);
+          # com 1 worker os testes seguem em série dentro do job.
+          - nome: testes_guiados_1
+            specs: e2e/testes_guiados.spec.mjs --fully-parallel --shard 1/2
+          - nome: testes_guiados_2
+            specs: e2e/testes_guiados.spec.mjs --fully-parallel --shard 2/2
           - nome: resto
             specs: ''
             ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs,mapa_testes.spec.mjs,testes_guiados.spec.mjs
