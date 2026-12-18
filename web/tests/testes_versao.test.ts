@@ -64,7 +64,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     ]);
     // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
-      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
+      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas', 'testePrepasseCopas',
       'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeReflexo', 'testeSemR8B45', 'testeAneisChuva',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
@@ -94,5 +94,18 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     aplicarTestesIniciais(limpo, '', () => null);
     expect(limpo).toEqual({ nitidez: 1, fxaaForcado: true });
     expect(OTIM).toEqual(OTIM_ANTES);
+  });
+
+  it('B53: PRÉ-PASSE DAS COPAS liga e desliga a chave do AC1, ligado por padrão (a imagem de hoje)', () => {
+    const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testePrepasseCopas')!;
+    expect(t).toBeDefined();
+    expect(OTIM_ANTES.prepasseCopasT3).toBe(true);
+    const alvo: AlvoTestes = { nitidez: 1, fxaaForcado: false };
+    aplicarTestesIniciais(alvo, '?prepasseCopas=0', () => null);
+    expect(OTIM.prepasseCopasT3).toBe(false);
+    t.escrever(alvo, true);
+    expect(t.ler(alvo)).toBe(true);
+    expect(OTIM.prepasseCopasT3).toBe(true);
+    Object.assign(OTIM, OTIM_ANTES);
   });
 });

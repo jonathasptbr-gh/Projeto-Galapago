@@ -115,6 +115,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.cartaoAjustadoCopas, escrever: (_a, on) => { definirCartaoAjustadoCopas(on); },
   },
   {
+    // B53: o pré-passe de profundidade da copa T3 (AC1) × a copa em LessEqual sem gêmea; troca ao vivo.
+    // Diagnóstico no aparelho das arvoretas sem folha (o SwiftShader desenha igual com e sem).
+    botao: 'testePrepasseCopas', nome: 'PRÉ-PASSE DAS COPAS', param: 'prepasseCopas', chave: 'galapago-teste-prepasse-copas-b53',
+    ler: () => OTIM.prepasseCopasT3, escrever: (_a, on) => { OTIM.prepasseCopasT3 = on; },
+  },
+  {
     // AC8: ordem dos opacos (sem discard primeiro).
     botao: 'testeOrdemOpacos', nome: 'ORDEM DOS OPACOS', param: 'ordemOpacos', chave: 'galapago-teste-ordem-opacos',
     ler: () => OTIM.ordemOpacos, escrever: (_a, on) => { OTIM.ordemOpacos = on; },
