@@ -1,23 +1,13 @@
 {
   "lote": "AC18",
   "titulo": "carregamento: trocar de janela e anoitecer sem engasgo",
-  "versao": "0.1.182",
+  "versao": "0.1.186",
   "passos": [
     {
-      "id": "troca-sol-baixo",
-      "momento": "sol-troca",
-      "texto": "O animal anda sozinho até a janela trocar, com o sol baixo (a sombra da faixa nova entra aos poucos). Olhe o quadro na hora da troca e logo depois: antes, a primeira troca compilava as sombras do esmaecer e o quadro parava. A imagem é a mesma de antes.",
-      "pergunta": "A troca passou sem parar o quadro?",
-      "opcoes": [
-        { "rotulo": "Sem engasgo", "descricao": "Nenhuma parada visível na troca nem logo depois.", "recomendada": true },
-        { "rotulo": "Engasgo curto", "descricao": "Um tranco rápido (escreva quando)." },
-        { "rotulo": "Parada longa", "descricao": "O quadro parou perceptivelmente (escreva quanto)." }
-      ]
-    },
-    {
       "id": "caminhada-registro",
-      "botoes": ["record"],
-      "texto": "Toque GRAVAR DADOS e caminhe uns 10 min sem parar, cruzando várias janelas (reto, e virando perto dos cantos), correndo em parte; se der, deixe anoitecer ou chover. Não precisa parar em nada: a janela nova deve chegar pronta. No fim, grave e mande o arquivo (o registro mostra troca_cena e os programas por quadro).",
+      "lugar": "salgueiro",
+      "botoes": ["testeSolTroca", "record"],
+      "texto": "Toque SOL BAIXO NA TROCA DE FAIXA: o animal anda até a janela trocar (a sombra nova entra aos poucos; antes o quadro parava aí). Depois toque GRAVAR DADOS e caminhe uns 10 min sem parar, cruzando várias janelas (reto e virando perto dos cantos), correndo em parte; se der, deixe anoitecer ou chover. No fim, grave e mande o arquivo.",
       "pergunta": "Na caminhada houve parada ou engasgo?",
       "opcoes": [
         { "rotulo": "Nenhum", "descricao": "Andou e trocou de janela sem parar.", "recomendada": true },

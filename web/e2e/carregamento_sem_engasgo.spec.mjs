@@ -30,6 +30,12 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
       return log.apply(this, a);
     };
   });
+  // Quadros do jogo, não relógio: no runner (SwiftShader) um quadro leva segundos.
+  const quadros = (n) => page.evaluate((n) => new Promise((ok) => {
+    let k = 0;
+    const passo = () => (++k >= n ? ok() : requestAnimationFrame(passo));
+    requestAnimationFrame(passo);
+  }), n);
   const novos = () => page.evaluate(() => {
     const boot = new Set(window.__ac18Boot);
     return window.__GALAPAGO__.pipeline.renderer.info.programs
@@ -50,13 +56,15 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
       message: 'o animal anda até a janela trocar',
       timeout: 600_000,
     }).not.toBe(origem);
-    // O esmaecer (~1 s de jogo) e os chunks da faixa nova terminando.
-    await page.waitForTimeout(6000);
-    const trocas = janelas.filter((d) => d && typeof d.ms === 'number');
-    expect(trocas.length).toBeGreaterThan(0);
+    // O log da troca sai uns quadros depois (troca fatiada); o esmaecer (~1 s
+    // de jogo) termina e os chunks da faixa nova montam.
+    const trocas = () => janelas.filter((d) => d && typeof d.ms === 'number');
+    await expect.poll(() => trocas().length, { timeout: 600_000 }).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas), { timeout: 600_000 }).toBe(0);
+    await quadros(8);
     // A troca usou a janela preparada (nunca o caminho síncrono da janela inteira)
     // e o trabalho dela no quadro é curto.
-    for (const d of trocas) {
+    for (const d of trocas()) {
       expect(d.prefetch).toBe(true);
       expect(d.ms).toBeLessThan(150);
     }
@@ -70,13 +78,13 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
       await page.evaluate(() => document.getElementById('climaForcado').click());
     }
     await expect(page.locator('#climaForcado')).toContainText('TEMPESTADE');
-    await page.waitForTimeout(4000);
+    await quadros(6);
     await page.evaluate(() => {
       const t = window.__GALAPAGO__.tempo;
       const e = t.estado();
       t.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: 22 });
     });
-    await page.waitForTimeout(8000);
+    await quadros(10);
     expect(await novos()).toEqual([]);
   });
 
