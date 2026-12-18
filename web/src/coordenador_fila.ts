@@ -379,6 +379,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
    * selos do pedido; se o socorro cair, as janelas deles voltam a ser pedidas.
    */
   private readonly socorroLargados = new Map<number, PedidoJanela>();
+  /** RV1: o id do pedido de aquecimento do socorro (descartável; null: nenhum em voo). */
+  private aquecendoSocorro: number | null = null;
   /** AC18: os dados de janela que chegaram sem a janela (ela pode voltar a ser alvo). */
   private readonly orfas = new Map<string, { dados: NonNullable<JanelaFila<C>['dados']>; workerMs: number; cloneMs: number | null; selos: number }>();
   /** AC18: desde quando o corpo espera na borda da `Mundo` pela janela (null: não espera). */
@@ -530,7 +532,39 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     } catch (err) {
       this.socorroFalhou = true;
       this.deps.log.aviso('GALAPAGO_SOCORRO', { erro: err instanceof Error ? err.message : String(err) });
+      return;
     }
+    this.aquecerSocorro();
+  }
+
+  /**
+   * RV1: o 1º pedido de um Worker novo é frio (600–720 ms no Node contra
+   * 72–213 ms dos seguintes: JIT e memória da semente). No boot, atrás da tela
+   * de carga, o socorro prepara a janela atual uma vez e responde só o tempo
+   * (`aquecer`): a resposta é descartada sem tocar em janelas, órfãs, voos.
+   * Chromium do contêiner (build de produção): 1ª resposta real 435–506 ms
+   * sem aquecer, 43–68 ms depois dele; o aquecimento leva ~0,5–0,66 s no
+   * Worker e responde 19 bytes; boot 13,6–14,7 s com × 13,8–14,7 s sem.
+   */
+  private aquecerSocorro(): void {
+    if (!this.socorro) return;
+    const origem = this.deps.gerente.origem;
+    const perfilFlora = this.deps.perfilFlora?.();
+    const edicoes = this.deps.edicoes?.() ?? [];
+    const id = ++this.prefetchId;
+    this.aquecendoSocorro = id;
+    this.socorro.enviar({
+      ...(perfilFlora ? { perfilFlora } : {}),
+      estatico: true,
+      id,
+      origemX: origem[0],
+      origemZ: origem[1],
+      semente: this.deps.gerente.semente,
+      chunks: [],
+      ...(edicoes.length ? { edicoes: edicoes.map((e) => ({ ...e })) } : {}),
+      janela: true,
+      aquecer: true,
+    });
   }
 
   /** AC18: o Worker de socorro falhou: some (a fila segue com o dela). */
@@ -538,6 +572,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this.socorroFalhou = true;
     this.socorro?.encerrar();
     this.socorro = null;
+    this.aquecendoSocorro = null;
     this.soltarSocorro();
     this.deps.log.aviso('GALAPAGO_SOCORRO', { erro: mensagem });
   }
@@ -556,6 +591,12 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
 
   /** AC18: a resposta do socorro (só os dados de uma janela). */
   private receberSocorro(r: RespostaPreparo): void {
+    if (r.id === this.aquecendoSocorro) {
+      // RV1: o aquecimento do boot: só o tempo, descartado.
+      this.aquecendoSocorro = null;
+      this.deps.log.info('GALAPAGO_SOCORRO', { aquecido: Number(r.ms.toFixed(1)) });
+      return;
+    }
     const atual = this.emVooSocorro;
     let meta: PedidoJanela | undefined;
     if (atual && atual.id === r.id) {

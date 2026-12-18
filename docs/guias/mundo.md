@@ -67,8 +67,11 @@ na thread principal, como antes.
 Sem janela pronta, espera. **AC18** (`OTIM.trocaSemParar`; registro da
 0.1.169: 2,1 s parado numa troca com a pré-carga ainda em "pedido"): com a
 troca pendente e os dados da janela sem resposta, um **Worker de socorro**
-(nasce ocioso junto com o da fila: ~1,1 MB de heap parado; nascer na hora
-atrasaria a 1ª resposta ~60–80 ms) prepara só os dados dela (mapa, vegetação,
+(nasce junto com o da fila: ~1,1 MB de heap parado; nascer na hora
+atrasaria a 1ª resposta ~60–80 ms; e já no boot prepara a janela atual uma
+vez, um pedido `aquecer` cuja resposta é só o tempo e é descartada: a 1ª
+resposta real cai de ~0,45–0,5 s para ~45–70 ms no Chromium, sem custo
+visível no boot) prepara só os dados dela (mapa, vegetação,
 estático), em paralelo com o da fila, que é serial e estava ocupado com
 chunks; se a pendente vira outra janela com o pedido em voo (o animal mudou
 de borda), o socorro larga o pedido e pede a nova (RV1); dados que chegam com

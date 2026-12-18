@@ -82,6 +82,12 @@ export interface PedidoPreparo {
    * mas com a grama numa região só). Ausente: `true`, como antes.
    */
   janela?: boolean;
+  /**
+   * RV1: aquecimento do Worker de socorro no boot. Prepara a janela (JIT e
+   * memória da semente quentes) e responde só `{ id, ms }`: nada atravessa
+   * para a thread principal e o par não fica guardado.
+   */
+  aquecer?: boolean;
 }
 
 /** Resposta de um pedido `soChunks` (ou `janela: false`). */
@@ -114,6 +120,10 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   const reuso = pares.pegar(chave);
   const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && janela, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA, ...(reuso ? { par: reuso } : {}) });
   const ms = performance.now() - t0;
+  if (ev.data.aquecer) {
+    escopo.postMessage({ id, ms: Number(ms.toFixed(1)) });
+    return;
+  }
   // O mapa fica guardado: na resposta da janela os buffers dele são copiados.
   pares.guardar(chave, { mapa: dados.mapa, vegetacao: dados.vegetacao });
   if (!janela) {

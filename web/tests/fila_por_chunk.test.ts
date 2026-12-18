@@ -256,6 +256,8 @@ interface Opcoes {
   pos: [number, number];
   /** Meio-lado (células) da pegada em volta do corpo; ausente = sem pegada. */
   pegada?: number;
+  /** RV1: deixa o aquecimento do socorro sem resposta (padrão: respondido e tirado da lista no boot). */
+  semAquecer?: boolean;
 }
 
 function montar(opcoes: Opcoes) {
@@ -334,6 +336,11 @@ function montar(opcoes: Opcoes) {
     },
   });
   coord.iniciarPrefetch();
+  // RV1: o aquecimento do socorro responde atrás da tela de carga (antes do 1º quadro).
+  if (!opcoes.semAquecer && portas[1]) {
+    const aq = portas[1].pedidos.splice(0);
+    for (const p of aq) portas[1].responder(p);
+  }
   const quadro = (dxPx = 0, dzPx = 0): void => {
     pos.x += dxPx;
     pos.y += dzPx;
@@ -717,7 +724,7 @@ describe('fila por chunk — troca', () => {
     expect(s.pedidos).toHaveLength(1);
     const ps = s.pedidos[0];
     expect([ps.origemX, ps.origemZ, ps.janela, ps.estatico, ps.chunks]).toEqual([0, 16, true, true, []]);
-    expect(m.doTag('GALAPAGO_SOCORRO')).toHaveLength(1);
+    expect(m.doTag('GALAPAGO_SOCORRO').filter((l) => !('aquecido' in (l.dados as object)))).toHaveLength(1);
     // A fila não pede os dados da mesma janela (já pedidos pelo socorro).
     expect(m.porta().pedidos.filter((p) => p.janela && p.origemX === 0 && p.origemZ === 16)).toHaveLength(0);
     s.responder(ps);
@@ -763,6 +770,50 @@ describe('fila por chunk — troca', () => {
     for (let i = 0; i < 40 && m.gerente.origem[0] === 0; i++) m.quadro(-PX_CELULA / 2, 0);
     expect(m.cena.sincronos).toHaveLength(0);
     expect(m.gerente.origem).toEqual([-16, 0]);
+  });
+
+  it('RV1: o aquecimento do socorro no boot é descartado sem efeito no estado (mesmo chegando com um pedido real em voo)', () => {
+    OTIM.dadosW2Antes = false;
+    const m = montar({ pos: [40, 40], semAquecer: true });
+    const s = m.socorro()!;
+    // No boot: um pedido só, da janela atual, marcado `aquecer` (o Worker responde só o tempo).
+    expect(s.pedidos).toHaveLength(1);
+    const aq = s.pedidos[0];
+    expect([aq.origemX, aq.origemZ, aq.aquecer, aq.janela, aq.estatico, aq.chunks]).toEqual([0, 0, true, true, true, []]);
+    // A fila não recebeu nada por causa dele.
+    expect(m.porta().pedidos).toHaveLength(0);
+    const interno = m.coord as unknown as {
+      orfas: Map<string, unknown>;
+      socorroLargados: Map<number, unknown>;
+      emVooSocorro: { id: number; origem: number[] } | null;
+      aquecendoSocorro: number | null;
+      _emVoo: number;
+    };
+    // Uma troca pendente com a fila ocupada: o pedido real do socorro sai atrás do aquecimento.
+    m.quadro(8, 0);
+    m.responderUltimo();
+    m.pos.x = 50 * PX_CELULA;
+    m.pos.y = 63 * PX_CELULA;
+    m.quadro(0, 2 * PX_CELULA);
+    expect(s.pedidos).toHaveLength(2);
+    const real = s.pedidos[1];
+    expect([real.origemX, real.origemZ, real.aquecer]).toEqual([0, 16, undefined]);
+    const janelasAntes = m.coord.janelasEmPreparo().map((j) => j.mapa.origem);
+    const emVoo = interno._emVoo;
+    // A resposta do aquecimento chega (pior caso: com dados, como a porta falsa responde).
+    s.responder(aq);
+    expect(interno.aquecendoSocorro).toBeNull();
+    expect(interno.orfas.size).toBe(0);
+    expect(interno.socorroLargados.size).toBe(0);
+    expect(interno.emVooSocorro?.id).toBe(real.id);
+    expect(interno._emVoo).toBe(emVoo);
+    expect(m.coord.janelasEmPreparo().map((j) => j.mapa.origem)).toEqual(janelasAntes);
+    expect(m.doTag('GALAPAGO_SOCORRO').some((l) => 'aquecido' in (l.dados as object))).toBe(true);
+    // O pedido real segue valendo: a troca sai pelo socorro, sem síncrono.
+    s.responder(real);
+    for (let i = 0; i < 40 && m.gerente.origem[1] === 0; i++) m.quadro(0, PX_CELULA / 2);
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.gerente.origem).toEqual([0, 16]);
   });
 
   it('RV1: a pendente volta à janela largada ainda em voo: o socorro retoma o pedido, sem repetir', () => {
