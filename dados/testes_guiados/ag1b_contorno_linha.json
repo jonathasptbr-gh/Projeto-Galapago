@@ -32,16 +32,17 @@
     },
     {
       "id": "margem-lama",
-      "lugar": "sapo-lama",
+      "lugar": "riacho-lago",
       "hora": 11,
       "botoes": ["testeContornoLinha", "testeCausticaNova"],
-      "texto": "Uma margem com lama. Aqui se viu na 0.1.175 a lâmina d'água flutuando sobre a lama e o riacho em degraus por cima do lago. Troque CONTORNO NA LINHA D'ÁGUA (OFF/ON) e depois CÁUSTICA (ATUAL/NOVA): a 0.1.175 tinha os dois ligados juntos. Ande até onde um riacho encontra a água parada, se houver perto. Volte CÁUSTICA para ATUAL no fim.",
-      "pergunta": "Qual troca quebra a água na margem?",
+      "texto": "Ela está onde um riacho entra no lago, com a margem de lama ao lado: o tipo de lugar onde a 0.1.175 mostrou a lâmina d'água flutuando sobre a lama e o riacho em degraus por cima do lago. Olhe as quatro combinações de CONTORNO NA LINHA D'ÁGUA e CÁUSTICA (a 0.1.175 tinha os dois ligados). Volte CÁUSTICA para ATUAL e CONTORNO para OFF no fim. Se já estiver quebrada com tudo desligado, escreva no campo.",
+      "pergunta": "Com quais trocas a água quebra na margem (pode marcar mais de uma)?",
+      "multipla": true,
       "opcoes": [
-        { "rotulo": "Nenhuma", "descricao": "A margem fica boa com as quatro combinações.", "recomendada": true },
-        { "rotulo": "CÁUSTICA NOVA", "descricao": "A lâmina sobre a lama ou os degraus aparecem com a cáustica NOVA." },
-        { "rotulo": "CONTORNO ON", "descricao": "A água quebra com o contorno ligado." },
-        { "rotulo": "Quebrada sempre", "descricao": "Já está quebrada com tudo desligado (a água de hoje)." }
+        { "rotulo": "Nenhuma", "descricao": "A margem fica boa nas quatro combinações.", "recomendada": true },
+        { "rotulo": "CÁUSTICA NOVA", "descricao": "Quebra com a cáustica NOVA, mesmo com o CONTORNO em OFF." },
+        { "rotulo": "CONTORNO ON", "descricao": "Quebra com o contorno ligado, mesmo com a cáustica ATUAL." },
+        { "rotulo": "Só os dois juntos", "descricao": "Quebra só com CONTORNO ON e CÁUSTICA NOVA ao mesmo tempo (a 0.1.175)." }
       ]
     }
   ]

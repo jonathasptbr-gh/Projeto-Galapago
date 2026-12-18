@@ -62,7 +62,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual([
       'testeRioPedra', 'testeTroncoAgua', 'testePedraMeia', 'testePedraSubmersa', 'testeNadaRio', 'testeNadaLago', 'testeCaidaRecente', 'testeCaidaAntiga',
       'testePonte', 'testeLevarMoita', 'testeMoitaBeira', 'testeAguaPeixes', 'testePeixeRio', 'testeSapoLama', 'testeLevarBichos', 'testeCorrerArvore', 'testeSalgueiro', 'testeArvoreFrutos',
-      'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores',
+      'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons', 'testeSolTroca',

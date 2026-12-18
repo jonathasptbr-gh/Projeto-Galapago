@@ -657,6 +657,47 @@ export interface ObstaculoComCorrente {
   forca?: number;
 }
 
+/** O que `encontroRioLago` lê da água fixa num ponto (`aguaFixaEm`). */
+export interface AguaTipo { tipo: 'lago' | 'rio'; turvo?: number }
+
+/**
+ * AG1b: o encontro de riacho com lago mais perto de (cx, cz), até `raio`:
+ * numa grade de `passo` u, o ponto de lago a até `perto` u de um de rio (o
+ * lago claro vence o turvo do pântano). Devolve o ponto do lago (onde o lobo
+ * fica) e o do rio; `null` se não há encontro.
+ */
+export function encontroRioLago(
+  aguaEm: (x: number, z: number) => AguaTipo | null, cx: number, cz: number, raio = 120, passo = 2, perto = 4,
+): { lago: [number, number]; rio: [number, number] } | null {
+  const n = Math.round(raio / passo), lado = 2 * n + 1;
+  const rio = new Uint8Array(lado * lado);
+  const lagos: [number, number, number][] = [];
+  for (let j = 0; j < lado; j++) {
+    for (let i = 0; i < lado; i++) {
+      const a = aguaEm(cx + (i - n) * passo, cz + (j - n) * passo);
+      if (!a) continue;
+      if (a.tipo === 'rio') rio[j * lado + i] = 1;
+      else lagos.push([i, j, a.turvo ?? 0]);
+    }
+  }
+  const k = Math.floor(perto / passo);
+  let melhor: { lago: [number, number]; rio: [number, number] } | null = null, nota = Infinity;
+  for (const [i, j, turvo] of lagos) {
+    const d = Math.hypot(i - n, j - n) * passo + (turvo > 0.3 ? 1000 : 0);
+    if (d >= nota) continue;
+    for (let dj = -k; dj <= k && nota !== d; dj++) {
+      for (let di = -k; di <= k; di++) {
+        const ri = i + di, rj = j + dj;
+        if (ri < 0 || rj < 0 || ri >= lado || rj >= lado || !rio[rj * lado + ri] || Math.hypot(di, dj) * passo > perto) continue;
+        nota = d;
+        melhor = { lago: [cx + (i - n) * passo, cz + (j - n) * passo], rio: [cx + (ri - n) * passo, cz + (rj - n) * passo] };
+        break;
+      }
+    }
+  }
+  return melhor;
+}
+
 /** AG1b: a fundura da pedra que os lugares do TELEPORTE procuram. */
 export type FunduraPedra = 'meia' | 'submersa';
 

@@ -8,7 +8,7 @@ import { OTIM } from '../src/otim';
 import { TESTES_LIGA_DESLIGA, rotuloPedraFundura } from '../src/testes_versao';
 import { LUGARES_GUIADOS } from '../src/testes_guiados';
 import { obstaculosDoModo, obstaculosNaAgua, type ObstaculoAgua } from '../src/sim/agua_fluidez';
-import { ALTURA_PEDRA, contornoAntigoEm, pedraPorFundura, secaoPedra, type Capsula } from '../src/sim/agua_esteira';
+import { ALTURA_PEDRA, contornoAntigoEm, encontroRioLago, pedraPorFundura, secaoPedra, type Capsula } from '../src/sim/agua_esteira';
 
 /**
  * AG1b — o CONTORNO NA LINHA D'ÁGUA (o AG1, revertido no acf498b) como
@@ -164,5 +164,19 @@ describe('AG1b — lugares das pedras', () => {
     expect(rotuloPedraFundura('submersa', null)).toBe('LEVAR À PEDRA SUBMERSA: NADA AQUI');
     expect(LUGARES_GUIADOS['pedra-meia'].botao).toBe('testePedraMeia');
     expect(LUGARES_GUIADOS['pedra-submersa'].botao).toBe('testePedraSubmersa');
+  });
+
+  it('encontroRioLago: o lago mais perto a até 4 u de um rio; o turvo só sem claro; nenhum = null', () => {
+    // Rio em x ≥ 10 (z ∈ [0, 4]); lago claro em x ≤ 7 e lago turvo em x ≤ -30.
+    const agua = (x: number, z: number): { tipo: 'lago' | 'rio'; turvo?: number } | null =>
+      x >= 10 && z >= 0 && z <= 4 ? { tipo: 'rio' } : x <= 7 && x > 0 && z >= -6 && z <= 6 ? { tipo: 'lago' } : null;
+    const r = encontroRioLago(agua, 0, 0, 20)!;
+    expect(r.lago[0]).toBeGreaterThanOrEqual(6);
+    expect(Math.hypot(r.rio[0] - r.lago[0], r.rio[1] - r.lago[1])).toBeLessThanOrEqual(4);
+    expect(agua(...r.rio)!.tipo).toBe('rio');
+    const turvo = (x: number, z: number) => (x >= 10 && z >= 0 && z <= 4 ? { tipo: 'rio' as const } : x <= 7 && x > 5 && Math.abs(z) < 6 ? { tipo: 'lago' as const, turvo: 1 } : null);
+    expect(encontroRioLago(turvo, 0, 0, 20)?.lago[0]).toBeGreaterThan(5);
+    expect(encontroRioLago(() => ({ tipo: 'lago' }), 0, 0, 10)).toBeNull();
+    expect(LUGARES_GUIADOS['riacho-lago'].botao).toBe('testeRiachoLago');
   });
 });

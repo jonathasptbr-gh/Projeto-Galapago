@@ -38,7 +38,7 @@ import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeCorrenteza, velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
-import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
+import { avancarEsteira, criarEsteira, encontroRioLago, forcaVAnimal, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { beiraComReflexo } from './sim/beira_reflexo';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
@@ -2593,6 +2593,23 @@ document.getElementById('testeLagoArvores')?.addEventListener('click', (ev) => {
   corpo.cancelarRota();
   corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
   b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${Math.round(Math.hypot(r.arvore.x - aqui.x, r.arvore.z - aqui.z))} M`;
+});
+// AG1b (teste): o encontro de riacho com lago mais perto (até 120 m), onde a
+// 0.1.175 mostrou a lâmina sobre a lama e o riacho em degraus: ela fica no lago,
+// ao lado da boca do riacho.
+document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  const aqui = paraCena(corpo.pos);
+  const semente = mapaJanela.semente;
+  const r = encontroRioLago((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
+  if (!r) {
+    b.textContent = 'LEVAR AO RIACHO QUE ENCONTRA O LAGO: NENHUM ATÉ 120 M';
+    return;
+  }
+  corpo.cancelarRota();
+  corpo.pos = simDeMundo(r.lago[0], r.lago[1]);
+  b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
