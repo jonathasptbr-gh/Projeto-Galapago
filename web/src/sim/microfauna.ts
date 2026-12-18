@@ -11,8 +11,8 @@
  *   passa por cima (andando ou correndo), se a dieta come e ela não está
  *   saciada.
  * - **Fogem:** rato (para o buraco, visível), pássaro (voa alto), lagartixa
- *   (para a fresta), sapo (para o junco da água) e, na água, peixe e lagostim
- *   (para o fundo). Só o **bote** (com mira automática) ou a **corrida**
+ *   (para a fresta), sapo (para o junco da água) e, na água, peixe (B51d: para
+ *   o junco ou o mato alto da beira; sem eles, o fundo) e lagostim (para o fundo). Só o **bote** (com mira automática) ou a **corrida**
  *   (sprint) os pegam; a caminhada não. Nadando ela não pega nada.
  * - **Voltam quando é seguro:** escondido, volta depois de `seguro_s` s com
  *   ela a mais de `longe_m` m, ou parada escondida (arbusto, capim alto,
@@ -72,7 +72,37 @@ export interface DefsMicro {
     abrigo_copa_m: number; abrigo_longe_m: number;
   };
   desenho: { perto_m: number; ponto_m: number };
+  /** B51d: o peixe no rio e o esconderijo na beira (`_leia_peixe_rio`). */
+  peixe_rio?: PeixeRio;
 }
+
+/** B51d: os números do peixe no rio e do esconderijo (`dados/microfauna.json`). */
+export interface PeixeRio {
+  /** No rio, o raso conta a partir de `borda_m` para dentro da lâmina (o rio é estreito; no lago vale `raso_borda_m`). */
+  borda_m: number;
+  /** A corrente forte (m/s): dali para cima ele fica parado no lugar, de frente para ela. */
+  forte_ms: number;
+  /** A grade de pontos (n × n) em que a célula da beira procura o rio. */
+  amostras: number;
+  /** O cardume na corrente forte: um atrás do outro, a este passo (m) ao longo dela. */
+  fila_m: number;
+  /** Até onde (m) ele procura o junco ou o mato alto da beira para se esconder. */
+  esconde_m: number;
+  /** O ponto da água é esconderijo com a cobertura a até `cobre_m` m (o junco na água, o capim alto ou a moita na margem). */
+  cobre_m: number;
+}
+
+/** B51d: a que distância dela (m) o peixe à vista já procura o esconderijo, antes do susto (`susto_m` 3). */
+export const ANTECIPA_ESCONDERIJO_M = 14;
+
+const PEIXE_RIO_PADRAO: PeixeRio = { borda_m: 0.25, forte_ms: 0.55, amostras: 4, fila_m: 0.5, esconde_m: 4, cobre_m: 0.7 };
+/** B51d: os números do peixe no rio (os do dado, ou o padrão). */
+export function defsPeixeRio(defs: DefsMicro = DEFS_MICRO): PeixeRio {
+  return defs.peixe_rio ?? PEIXE_RIO_PADRAO;
+}
+
+/** B51d: a corrente num ponto do rio: a direção (unitária, para onde a água vai) e a velocidade (m/s). */
+export interface CorrenteMicro { x: number; z: number; v: number }
 
 export const DEFS_MICRO: Readonly<DefsMicro> = microJson as unknown as DefsMicro;
 
@@ -104,6 +134,18 @@ export interface MundoMicro {
    * (a mesma que guarda as pegadas, P1).
    */
   lama?(x: number, z: number): number;
+  /**
+   * B51d: a corrente do RIO no ponto (a direção e a velocidade desenhadas,
+   * rápida no meio e parada na beira); `null` fora do rio (no lago, no seco).
+   */
+  corrente?(x: number, z: number): CorrenteMicro | null;
+  /**
+   * B51d: a cobertura alta da beira em volta de `(x, z)` até `raio` m, numa
+   * consulta só: devolve se um ponto da água tem o junco, o capim alto ou a
+   * moita da margem a até `perto` m (a margem limpa de cascalho ou barro não
+   * cobre). Sem ela, vale o pé de junco (`junco`).
+   */
+  cobertura?(x: number, z: number, raio: number): (px: number, pz: number, perto: number) => boolean;
 }
 
 /** B51b: a margem aberta onde o sapo fica (o chão descoberto, lama ou cascalho). */
@@ -207,6 +249,10 @@ export interface Bicho {
   limiar: number;
   /** R18c: a presença visível (0–1) de quem some aos poucos no clima (nuvem de insetos, cigarra). */
   alfa: number;
+  /** B51d: a corrente do rio na casa do peixe (`null` no lago): forte, ele fica parado de frente para ela. */
+  corrente: CorrenteMicro | null;
+  /** B51d: o esconderijo do peixe (o junco ou o mato alto da beira); `undefined` = ainda não procurado. */
+  esconderijo?: { x: number; z: number } | null;
 }
 
 /** O habitat de um ponto: na água rasa, na beira, nas pedras, na mata ou no campo; `null` sem lugar (fundo, mar). */
@@ -276,6 +322,8 @@ export class Microfauna {
     junco?: { x: number; z: number } | null;
     /** B51b: o lugar do sapo na lama aberta e o refúgio dele (a água ou o junco). */
     lama?: { x: number; z: number; refX: number; refZ: number };
+    /** B51d: o lugar do peixe no rio da célula (`undefined` = não procurado; `null` = sem rio). */
+    rio?: LugarNoRio | null;
   }>();
   private refazS = 0;
   /** R18: quantos o fogo queimou (sessão; voltam como o comido). */
@@ -287,6 +335,10 @@ export class Microfauna {
   private fogoCelulasS = 0;
   /** R18c: a presença de cada espécie no clima, suavizada no tempo. */
   readonly presenca = new PresencaClima();
+  /** B51d: o esconderijo do peixe por célula da casa (`null` = nada que esconda) e quantas buscas (medição). */
+  private readonly esconderijos = new Map<string, { x: number; z: number } | null>();
+  buscasEsconderijo = 0;
+  private anelLido = false;
 
   constructor(readonly semente: number, readonly defs: DefsMicro = DEFS_MICRO) {}
 
@@ -361,8 +413,22 @@ export class Microfauna {
       this.celulas.set(chave, c);
     }
     if (!c.hab) return [];
-    const esp = sorteioDaCelula(hash2(i, k, this.semente ^ SAL), c.hab, ctx.estacao, ctx.noite, this.defs);
+    let esp = sorteioDaCelula(hash2(i, k, this.semente ^ SAL), c.hab, ctx.estacao, ctx.noite, this.defs);
+    // B51d: o peixe também no rio. O rio é estreito (a lâmina mal passa de 1 m da beira) e a célula
+    // dele quase sempre cai na beira: a que ficou sem sorteio (o sapo, o pássaro e a nuvem não mudam)
+    // procura o rio dentro dela, uma vez, e tem peixe com a mesma densidade do raso. O peixe do raso
+    // que cai num rio também vai para o lugar do rio (a corrente forte, ou a beira calma).
+    if (m.corrente && (esp === 'peixe' || (!esp && c.hab === 'beira'))) {
+      if (c.rio === undefined) {
+        const noRio = esp !== 'peixe' || !!m.corrente(c.x, c.z);
+        c.rio = noRio ? lugarNoRio(m, i * cel, k * cel, cel, this.defs) : null;
+      }
+      if (!esp && c.rio && hash2(i, k, this.semente ^ (SAL + 10)) < densidade('peixe', ctx.estacao, ctx.noite, this.defs)) esp = 'peixe';
+    }
     if (!esp) return [];
+    const rio = esp === 'peixe' ? c.rio ?? null : null;
+    const PR = defsPeixeRio(this.defs);
+    const forte = !!rio && rio.cor.v >= PR.forte_ms;
     // B51b: o sapo fica na lama aberta da margem (à vista) e foge para a água;
     // sem lama perto, na linha d'água ao lado do junco (B51); sem os dois, nenhum.
     // (o achado fica na célula; sem achado, tenta de novo: a malha da beira pode não ter carregado.)
@@ -386,10 +452,18 @@ export class Microfauna {
       const a = ang(hash2(i * 7 + j, k, this.semente ^ (SAL + 5)));
       const off = j === 0 ? 0 : 0.5 + 0.5 * hash2(i, k * 3 + j, this.semente ^ (SAL + 6));
       if (esp === 'sapo' && !c.lama && c.junco) c.sapo ??= beiraDoSapo(m, c.x, c.z, c.junco);
-      const base = esp === 'sapo' ? (c.lama ?? c.sapo ?? c) : c;
+      const base = esp === 'sapo' ? (c.lama ?? c.sapo ?? c) : rio ?? c;
       let x = base.x + Math.cos(a) * off, z = base.z + Math.sin(a) * off;
-      // O cardume fica todo no raso.
-      if (d.captura === 'agua' && habitatEm(m, x, z, this.defs) !== 'raso') continue;
+      if (rio && j) {
+        // B51d: no rio o cardume se espalha ao longo da água, não para o meio: na corrente forte em
+        // fila, um atrás do outro (cada um de frente para ela); no rio lento, ao longo da beira calma.
+        const lado = (hash2(i, k * 3 + j, this.semente ^ (SAL + 6)) - 0.5) * (forte ? 0.5 : 0.2);
+        const s = forte ? PR.fila_m * j : (j % 2 ? 1 : -1) * Math.ceil(j / 2) * (0.5 + 0.3 * hash2(i + j, k, this.semente ^ (SAL + 11)));
+        x = rio.x + rio.cor.x * s - rio.cor.z * lado;
+        z = rio.z + rio.cor.z * s + rio.cor.x * lado;
+      }
+      // O cardume fica todo no raso (B51d: no rio, o raso do rio).
+      if (d.captura === 'agua' && !(rio ? !!aguaDoPeixeNoRio(m, x, z, this.defs) : habitatEm(m, x, z, this.defs) === 'raso')) continue;
       // R18: parte dos pássaros pousa no alto de uma copa perto (na borda, onde se vê).
       let poleiroY: number | null = null;
       if (esp === 'passaro' && d.copa && m.copa && hash2(i, k + j, this.semente ^ (SAL + 8)) < d.copa) {
@@ -412,6 +486,7 @@ export class Microfauna {
       }
       const nb = novoBicho(id, esp, x, z, refX, refZ, hash2(i, k + j, this.semente ^ (SAL + 7)), false);
       nb.poleiroY = nb.casaY = poleiroY;
+      if (rio) nb.corrente = m.corrente?.(x, z) ?? rio.cor;
       out.push(nb);
     }
     return out;
@@ -426,6 +501,7 @@ export class Microfauna {
       // B51c: no máximo `celulas_por_quadro` células novas por quadro; faltando, o resto no quadro seguinte.
       const completo = this.refazer(j.x, j.z, m, ctx, this.defs.populacao.celulas_por_quadro ?? Infinity);
       this.refazS = completo ? this.defs.populacao.refaz_s : 0;
+      this.anelLido = completo;
     }
     const C = this.defs.captura;
     const V = this.defs.volta;
@@ -434,6 +510,8 @@ export class Microfauna {
     this.presenca.avancar(ESPECIES_MICRO, ctx.clima, dt);
     // R18: os abalos do quadro (pulo, bote, habilidades) antes do susto de sempre; o fogo queima.
     for (const a of extra.abalos ?? []) this.abalo(a, j, ctx, m, comidos);
+    // B51d: só com o anel inteiro lido (a abertura já reparte a leitura do mundo).
+    if (this.anelLido) this.anteciparEsconderijo(j, m);
     const queimados = this.passoDoFogo(dt, m);
     const fora = new Set<string>(queimados);
     for (const c of comidos) fora.add(c.id);
@@ -487,7 +565,8 @@ export class Microfauna {
           else {
             b.estado = 'fugindo';
             b.passo = null;
-            if (d.captura === 'agua') {
+            if (b.esp === 'peixe') this.fugaDoPeixe(b, j.x, j.z, m);
+            else if (d.captura === 'agua') {
               // Mergulha para longe dela.
               const ax = b.x - j.x, az = b.z - j.z, l = Math.hypot(ax, az) || 1;
               b.refX = b.x + (ax / l) * d.refugio_m;
@@ -604,6 +683,11 @@ export class Microfauna {
         continue;
       }
       if (b.estado === 'escondido') continue;
+      if (b.esp === 'peixe') {
+        b.estado = 'fugindo';
+        this.fugaDoPeixe(b, a.x, a.z, m);
+        continue;
+      }
       if (d.captura === 'agua') {
         const ax = b.x - a.x, az = b.z - a.z, l = Math.hypot(ax, az) || 1;
         b.estado = 'fugindo';
@@ -617,6 +701,60 @@ export class Microfauna {
       b.fugaX = f.x;
       b.fugaZ = f.z;
       b.fugaAberta = !f.abrigo;
+    }
+  }
+
+  /**
+   * B51d: para onde o peixe assustado por `(deX, deZ)` foge — o junco ou o
+   * mato alto da beira a até `esconde_m` (procurado uma vez, da casa), se o
+   * caminho não passa por ela; sem esconderijo, o fundo, para longe dela.
+   * Nunca a margem limpa (cascalho ou barro): ali não há onde se esconder.
+   */
+  private fugaDoPeixe(b: Bicho, deX: number, deZ: number, m: MundoMicro): void {
+    const e = this.esconderijoDe(b, m);
+    // (o caminho não passa por ela: nem rente, nem de volta para o lado dela)
+    const perto = Math.min(1, 0.8 * Math.hypot(b.x - deX, b.z - deZ));
+    const alvo = e && Math.hypot(e.x - deX, e.z - deZ) >= 1.5 && distAoSegmento(deX, deZ, b.x, b.z, e.x, e.z) >= perto
+      ? e
+      : fundoLonge(m, b.x, b.z, deX, deZ, this.defs.especies[b.esp].refugio_m);
+    b.refX = alvo.x;
+    b.refZ = alvo.z;
+    b.fugaX = b.fugaZ = null;
+    b.fugaAberta = false;
+  }
+
+  /**
+   * B51d: o esconderijo do peixe, procurado uma vez por célula da casa (o
+   * cardume divide o mesmo; a consulta das plantas da beira custa ~1 ms).
+   */
+  private esconderijoDe(b: Bicho, m: MundoMicro): { x: number; z: number } | null {
+    if (b.esconderijo !== undefined) return b.esconderijo;
+    const PR = defsPeixeRio(this.defs);
+    const cel = this.defs.populacao.celula_m;
+    const chave = `${Math.floor(b.casaX / cel)},${Math.floor(b.casaZ / cel)}`;
+    let e = this.esconderijos.get(chave);
+    if (e === undefined) {
+      e = esconderijoNaBeira(m, b.casaX, b.casaZ, PR.esconde_m, PR.cobre_m);
+      if (this.esconderijos.size > 512) this.esconderijos.clear();
+      this.esconderijos.set(chave, e);
+      this.buscasEsconderijo++;
+    }
+    b.esconderijo = e;
+    return e;
+  }
+
+  /**
+   * B51d: antes do susto — no máximo um peixe por quadro, à vista e a até
+   * `ANTECIPA_ESCONDERIJO_M` dela, já sabe onde se esconder (a busca não cai
+   * toda no quadro do susto, com o cardume inteiro fugindo).
+   */
+  private anteciparEsconderijo(j: JogadorMicro, m: MundoMicro): void {
+    for (const b of this.bichos.values()) {
+      if (b.esp !== 'peixe' || b.esconderijo !== undefined || b.estado !== 'livre') continue;
+      if (Math.hypot(b.x - j.x, b.z - j.z) > ANTECIPA_ESCONDERIJO_M) continue;
+      const antes = this.buscasEsconderijo;
+      this.esconderijoDe(b, m);
+      if (this.buscasEsconderijo > antes) return;
     }
   }
 
@@ -961,7 +1099,7 @@ export class Microfauna {
     }
     return {
       total: this.bichos.size, porEsp, porEstado, comidos: { ...this.contagem }, aVoltar: this.comidos.size, queimados: this.queimados, abalos: { ...this.abalos },
-      clima, abrigados, longeDeCasa: fora,
+      clima, abrigados, longeDeCasa: fora, buscasEsconderijo: this.buscasEsconderijo,
     };
   }
 }
@@ -972,7 +1110,7 @@ export function novoBicho(id: string, esp: EspecieMicro, x: number, z: number, r
     der: esp === 'insetos' || esp === 'cigarra' ? novaDeriva() : null, poleiroY: null, fugaX: null, fugaZ: null, fugaAberta: false,
     rumo: fase * Math.PI * 2, fora: false, confiaS: 0, pausaS: 0, passo: null,
     casaY: null, trajeto: null, salto: null, acao: 'parado', acaoS: 0.3 + fase, passos: 0, nAcao: 0, ancX: x, ancZ: z,
-    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
+    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1, corrente: null,
   };
 }
 
@@ -1169,6 +1307,8 @@ export function sapoNaLama(
  */
 export function aguaComPeixes(
   mf: Microfauna, x: number, z: number, m: MundoMicro, ctx: ContextoMicro, raio = 80, afastar = 2.5,
+  /** B51d: só a célula cujo peixe passa (o rio de corrente forte com esconderijo, no LEVAR AO PEIXE NO RIO). */
+  filtro: (b: Bicho) => boolean = () => true,
 ): { peixe: { x: number; z: number }; lobo: { x: number; z: number }; n: number } | null {
   const cel = mf.defs.populacao.celula_m;
   const ci = Math.floor(x / cel), ck = Math.floor(z / cel);
@@ -1177,7 +1317,7 @@ export function aguaComPeixes(
   for (let i = ci - anel; i <= ci + anel; i++) {
     for (let k = ck - anel; k <= ck + anel; k++) {
       const bs = mf.daCelula(i, k, m, ctx).filter((b) => b.esp === 'peixe');
-      if (!bs.length) continue;
+      if (!bs.length || !filtro(bs[0])) continue;
       const d = Math.hypot(bs[0].casaX - x, bs[0].casaZ - z);
       if (d <= raio) achados.push({ d, bs });
     }
@@ -1262,4 +1402,118 @@ export function acharRaso(m: MundoMicro, x: number, z: number, raio: number, def
     }
   }
   return null;
+}
+
+/** B51d: o lugar do peixe no rio de uma célula e a corrente ali. */
+export interface LugarNoRio { x: number; z: number; cor: CorrenteMicro }
+
+/**
+ * B51d: o ponto `(x, z)` é água do peixe no RIO? O raso (até `raso_max` de
+ * fundo, mais de 3 cm) a pelo menos `borda_m` para dentro da lâmina, com
+ * corrente. Devolve a corrente ali, ou `null`.
+ */
+export function aguaDoPeixeNoRio(m: MundoMicro, x: number, z: number, defs: DefsMicro = DEFS_MICRO): CorrenteMicro | null {
+  if (!m.corrente) return null;
+  const p = m.prof(x, z);
+  if (p <= 0.03 || p > defs.populacao.raso_max) return null;
+  if (m.borda && m.borda(x, z) < defsPeixeRio(defs).borda_m) return null;
+  return m.corrente(x, z);
+}
+
+/**
+ * B51d: onde o peixe fica no rio dentro da célula `[x0, x0+lado]²` (uma
+ * grade de `amostras`²): com a corrente forte (≥ `forte_ms` em algum ponto),
+ * no ponto de corrente mais forte, parado de frente para ela; no rio lento,
+ * no ponto mais perto da beira (a água mais calma). `null`: sem rio raso.
+ */
+export function lugarNoRio(m: MundoMicro, x0: number, z0: number, lado: number, defs: DefsMicro = DEFS_MICRO): LugarNoRio | null {
+  const PR = defsPeixeRio(defs);
+  const n = Math.max(1, PR.amostras);
+  let forte: LugarNoRio | null = null, calmo: LugarNoRio | null = null, bordaCalmo = Infinity;
+  for (let a = 0; a < n; a++) {
+    for (let b = 0; b < n; b++) {
+      // No meio metro (a memória da água do mundo só guarda esse passo: a borda e a corrente caem nela).
+      const x = meioMetro(x0 + ((a + 0.5) / n) * lado), z = meioMetro(z0 + ((b + 0.5) / n) * lado);
+      const cor = aguaDoPeixeNoRio(m, x, z, defs);
+      if (!cor) continue;
+      if (!forte || cor.v > forte.cor.v) forte = { x, z, cor };
+      const bd = m.borda ? m.borda(x, z) : 0;
+      if (bd < bordaCalmo) {
+        bordaCalmo = bd;
+        calmo = { x, z, cor };
+      }
+    }
+  }
+  if (!forte) return null;
+  if (forte.cor.v >= PR.forte_ms || !calmo || !m.borda) return forte.cor.v >= PR.forte_ms ? forte : calmo;
+  // No rio lento, chega mais perto da beira do que a grade (passos de 0,5 m nas 8 direções, ainda no raso do rio).
+  let melhor = calmo;
+  for (let k = 0; k < 8; k++) {
+    const dx = [0.5, 0.5, 0, -0.5, -0.5, -0.5, 0, 0.5][k], dz = [0, 0.5, 0.5, 0.5, 0, -0.5, -0.5, -0.5][k];
+    for (let s = 1; s <= 3; s++) {
+      const x = calmo.x + dx * s, z = calmo.z + dz * s;
+      const cor = aguaDoPeixeNoRio(m, x, z, defs);
+      if (!cor) break;
+      const bd = m.borda(x, z);
+      if (bd < bordaCalmo) {
+        bordaCalmo = bd;
+        melhor = { x, z, cor };
+      }
+    }
+  }
+  return melhor;
+}
+
+const meioMetro = (v: number): number => Math.round(v * 2) / 2;
+
+/** B51d: a distância de `(px, pz)` ao segmento de `(ax, az)` a `(bx, bz)`. */
+export function distAoSegmento(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+/**
+ * B51d: o ESCONDERIJO do peixe — o ponto da água mais perto de `(x, z)` (anéis
+ * de 0,5 m até `raio`) com o junco, o capim alto ou a moita da margem a até
+ * `perto` m (`MundoMicro.cobertura`, uma consulta só para a área). A margem
+ * limpa de cascalho ou barro não cobre. Sem a consulta, o pé de junco
+ * (`junco`, que fica na água). `null`: nada que esconda.
+ */
+export function esconderijoNaBeira(m: MundoMicro, x: number, z: number, raio: number, perto: number): { x: number; z: number } | null {
+  if (!m.cobertura) return m.junco(x, z, raio);
+  const cobre = m.cobertura(x, z, raio + perto);
+  for (let r = 0.5; r <= raio + 1e-9; r += 0.5) {
+    const n = Math.max(8, Math.ceil((Math.PI * 2 * r) / 0.5));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (m.prof(px, pz) <= 0.03) continue;
+      if (cobre(px, pz, perto)) return { x: px, z: pz };
+    }
+  }
+  return null;
+}
+
+/**
+ * B51d: sem esconderijo, o peixe foge para o fundo: a `dist` m, para longe
+ * de `(deX, deZ)` (um leque de até ~100°), a água mais funda e mais para
+ * dentro da lâmina — nunca para a beira.
+ */
+export function fundoLonge(m: MundoMicro, x: number, z: number, deX: number, deZ: number, dist: number): { x: number; z: number } {
+  const base = Math.atan2(z - deZ, x - deX);
+  let melhor = { x: x + Math.cos(base) * dist, z: z + Math.sin(base) * dist };
+  let nota = -Infinity;
+  for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.75, -1.75]) {
+    const px = x + Math.cos(base + da) * dist, pz = z + Math.sin(base + da) * dist;
+    const p = m.prof(px, pz);
+    if (p <= 0.03) continue;
+    // O fundo vale mais; entre iguais, o mais para dentro da água; o leque aberto perde um pouco.
+    const n = p + 0.1 * Math.min(3, m.borda ? m.borda(px, pz) : 0) - 0.02 * Math.abs(da);
+    if (n > nota + 1e-9) {
+      nota = n;
+      melhor = { x: px, z: pz };
+    }
+  }
+  return melhor;
 }

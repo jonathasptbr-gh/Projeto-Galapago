@@ -1,0 +1,54 @@
+{
+  "lote": "B51d",
+  "titulo": "peixes com volume, mais escuros e nos rios",
+  "versao": "0.1.171",
+  "passos": [
+    {
+      "id": "rio-contra-corrente",
+      "lugar": "peixe-rio",
+      "hora": 11,
+      "texto": "Ela está parada no seco, na beira de um rio de corrente forte com peixes. Olhe a água a 2–4 m: os peixes ficam no lugar, de frente para a corrente (a cabeça rio acima), com a cauda batendo e um balanço leve; o cardume fica em fila, um atrás do outro. De tempos em tempos, uma arrancada curta contra a água (o flanco brilha) e a corrente o devolve devagar.",
+      "pergunta": "Os peixes do rio parecem nadar parados contra a corrente?",
+      "opcoes": [
+        { "rotulo": "Sim, natural", "descricao": "De frente para a água, parados no lugar, nadando.", "recomendada": true },
+        { "rotulo": "Parecem presos", "descricao": "Parados demais, sem nadar." },
+        { "rotulo": "Virados errado", "descricao": "De lado ou de costas para a corrente." },
+        { "rotulo": "Não vi peixe", "descricao": "O lugar não mostrou peixe no rio." }
+      ]
+    },
+    {
+      "id": "volume-cor",
+      "texto": "No mesmo lugar, olhe o corpo: agora mais gordo (uns 35 % mais alto e largo), com dorso quase preto-oliva, flanco oliva escuro e ventre mais apagado, e a sombra no leito um pouco mais forte — para se destacar na água clara. A forma e o nado são os do B51c.",
+      "pergunta": "O peixe agora se destaca na água clara?",
+      "opcoes": [
+        { "rotulo": "Sim, na medida", "descricao": "Leio o peixe escuro e encorpado na água.", "recomendada": true },
+        { "rotulo": "Ainda claro", "descricao": "Some na água; precisa escurecer mais." },
+        { "rotulo": "Escuro demais", "descricao": "Vira uma mancha preta sem forma." },
+        { "rotulo": "Ainda magro", "descricao": "Precisa de mais volume." }
+      ]
+    },
+    {
+      "id": "esconde-junco-mato",
+      "texto": "Ainda ali, ande até a beira na direção dos peixes: eles fogem para a água junto do junco ou do capim alto da margem (o mais perto, sem passar por ela) e afundam ali, sumindo aos poucos. Não vão mais para a margem limpa de cascalho ou barro; sem nada que esconda perto, fogem para o fundo. Afaste-se uns 10 m e espere: eles voltam do esconderijo.",
+      "pergunta": "Para onde os peixes fogem quando assustados?",
+      "opcoes": [
+        { "rotulo": "Junco e mato alto", "descricao": "Somem junto da vegetação da beira.", "recomendada": true },
+        { "rotulo": "Margem limpa ainda", "descricao": "Ainda vão para o cascalho ou o barro." },
+        { "rotulo": "Longe demais", "descricao": "Nadam muito até se esconder." },
+        { "rotulo": "Não deu para ver", "descricao": "Fugiram rápido ou para fora da tela." }
+      ]
+    },
+    {
+      "id": "rios-lentos-corregos",
+      "hora": 11,
+      "texto": "Ande livre por um ou dois minutos ao longo de rios e córregos. Agora há peixe neles, não só nos lagos: na corrente forte, parados de frente para ela; nos rios largos e lentos, na beira, onde a água é calma, nadando em volta como no lago.",
+      "pergunta": "Os peixes nos rios aparecem na medida e no lugar certo?",
+      "opcoes": [
+        { "rotulo": "Na medida", "descricao": "Vejo peixe nos rios e na beira calma dos lentos.", "recomendada": true },
+        { "rotulo": "Poucos", "descricao": "Ainda difícil achar peixe no rio." },
+        { "rotulo": "Demais", "descricao": "Peixe em todo trecho de rio." },
+        { "rotulo": "No meio do rio lento", "descricao": "Deviam ficar mais na beira." }
+      ]
+    }
+  ]
+}

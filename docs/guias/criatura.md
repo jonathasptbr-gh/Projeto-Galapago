@@ -811,6 +811,31 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   (`primeiro_ms`, `pior_ms`, `abertura_ms`). Etapa `microfauna` no TESTE
   DE GPU (as 4 chamadas); testes em [`b51c_peixes_sapos.test.ts`](../../web/tests/b51c_peixes_sapos.test.ts). **Sapos (B51c):** densidade 0,18 → 0,27 na beira
   ("um pouco mais frequentes"; continuam só na margem aberta).
+- **Peixes nos rios, com volume e escondidos na beira (B51d**, operador,
+  2026-12-18, TG2**):** o corpo é ~35 % mais alto e largo (`FUSO_PEIXE`; a
+  sombra no leito mais larga e forte) e bem mais escuro (dorso quase
+  preto-oliva), para contrastar com a água clara; mesma malha (60
+  triângulos), mesma chamada. **Rio:** antes o raso pedia 0,6 m para dentro
+  da lâmina e o rio é estreito (a lâmina mal passa de 1 m da beira): não
+  havia peixe de rio. Agora a consulta `corrente` (a do desenho: direção e
+  velocidade, rápida no meio e parada na beira) define o raso do rio a
+  `peixe_rio.borda_m` (0,25 m) da beira; a célula da beira sem sorteio (o
+  sapo, o pássaro e a nuvem não mudam) procura o rio numa grade de 4×4
+  (`lugarNoRio`, uma vez por célula) e tem peixe com a densidade do raso.
+  Com corrente ≥ `forte_ms` (0,55 m/s) ele fica no ponto mais forte, parado
+  no lugar e de frente para ela (`passoDoPeixe(…, contra)`: o corpo aponta
+  rio acima, a cauda bate na velocidade da água, balanço leve; o arranque é
+  uma arrancada curta contra a água), o cardume em fila; no rio lento, na
+  beira calma, nadando em volta como no lago. **Esconderijo:** assustado,
+  vai para o ponto da água a até `esconde_m` (4 m) com o junco, a
+  ciperácea, a taboa, o arbusto da beira, o capim alto ou a moita a
+  `cobre_m` (0,7 m) — a consulta `cobertura` (capim e moita primeiro; as
+  plantas da beira por ladrilho de 4 m, lidas só quando um ponto pede) —,
+  se o caminho não passa por ela; sem nada, o fundo, para dentro da água.
+  Nunca a margem limpa de cascalho ou barro. A busca é uma por célula e
+  antecipada (um peixe por quadro, a até 14 m dela; `buscasEsconderijo` no
+  registro). Números em `dados/microfauna.json` (`peixe_rio`); testes em
+  [`b51d_peixes_rio.test.ts`](../../web/tests/b51d_peixes_rio.test.ts).
 - **Testes** em ⚙ › SOBREVIVÊNCIA: **MICROFAUNA EM VOLTA (TESTE)** põe rato,
   pássaro, lagartixa, sapo e peixe (este só com água rasa a até 12 m) a 2 m
   dela, dentro do bote da bola de pelo (o rótulo diz quantos); **CONTADOR DO QUE COMEU: ON/OFF** mostra na
@@ -824,6 +849,9 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   **LEVAR AOS BICHOS** (R18) acha a célula mais perto (até 80 m) com um
   pássaro e pelo menos 3 bichos de terra a até 6 m dele (`lugarComBichos`) e
   a deixa parada no seco a 4 m (o rótulo diz quantos, os pássaros e a distância).
+  **LEVAR AO PEIXE NO RIO** (B51d) acha o peixe na corrente forte com
+  junco ou mato alto perto (sem esse, só a corrente forte; até 120 m) e a
+  deixa no seco a 2,5 m.
   **LEVAR AO SAPO NA LAMA** (B51b) acha o sapo na margem aberta mais perto
   (até 80 m, `sapoNaLama`) e a deixa parada no seco a 3,2 m, do lado oposto
   à água; testes em [`b51b_r18b_bichos.test.ts`](../../web/tests/b51b_r18b_bichos.test.ts).

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
-  DEFS_MICRO, Microfauna, alturaNoVoo, type Bicho, type Comido, type ContextoMicro, type EspecieMicro, type ExtraMicro, type JogadorMicro, type MundoMicro,
+  DEFS_MICRO, Microfauna, alturaNoVoo, defsPeixeRio, type Bicho, type Comido, type ContextoMicro, type CorrenteMicro, type EspecieMicro, type ExtraMicro,
+  type JogadorMicro, type MundoMicro,
 } from './sim/microfauna';
 import { luzDaAgua } from './agua_relevo_view';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
@@ -108,9 +109,9 @@ export const AGUA_MICRO = {
   /** B51c: o comprimento real do peixe (m): 26 a 35 cm pela fase (era 22–30: "um pouco maiores"); a sombra tem `largura` × o comprimento. */
   peixeMin: 0.26,
   peixeVar: 0.09,
-  largura: 0.4,
+  largura: 0.5,
   /** B51c: o dorso do peixe 3D fica `fundo` abaixo da superfície; o centro desce mais `dorso` × o comprimento. */
-  dorso: 0.095,
+  dorso: 0.13,
   lagostim: [0.3, 0.15] as const,
   /** Abaixo da superfície (m): o lagostim e o dorso do peixe; a sombra fica no leito, um pouco mais funda e deslocada. */
   fundo: 0.012,
@@ -119,7 +120,7 @@ export const AGUA_MICRO = {
   /** Opacidade da silhueta (o peixe nada no raso; o lagostim fica no leito, mais apagado) e da sombra. */
   alfaPeixe: 0.9,
   alfaLagostim: 0.55,
-  alfaSombra: 0.32,
+  alfaSombra: 0.38,
   /** O nado em volta da casa (m) e a volta (s). */
   raioNado: 0.35,
   voltaNado: 9,
@@ -182,8 +183,15 @@ export interface PeixeDesenhado {
   sup: number;
 }
 
-/** B51c: um passo do peixe desenhado rumo ao ponto `(px, pz)`; `alvoAlfa` 1 à vista, 0 sumindo. */
-export function passoDoPeixe(p: PeixeDesenhado, dt: number, px: number, pz: number, fuga: boolean, alvoAlfa: number, alvoFlanco: number): void {
+/**
+ * B51c: um passo do peixe desenhado rumo ao ponto `(px, pz)`; `alvoAlfa` 1 à vista, 0 sumindo.
+ * B51d: `contra` é a corrente forte em que ele fica parado: o corpo vira de frente para ela (não
+ * para onde anda) e a cauda bate como quem nada na velocidade da água.
+ */
+export function passoDoPeixe(
+  p: PeixeDesenhado, dt: number, px: number, pz: number, fuga: boolean, alvoAlfa: number, alvoFlanco: number,
+  contra: CorrenteMicro | null = null,
+): void {
   // Passos de no máximo 1/30 s: a mola fica estável com o quadro longo.
   const n = Math.max(1, Math.ceil(dt / (1 / 30)));
   const h = dt / n;
@@ -200,12 +208,14 @@ export function passoDoPeixe(p: PeixeDesenhado, dt: number, px: number, pz: numb
     p.z += p.vz * h;
   }
   const v = Math.hypot(p.vx, p.vz);
-  // O rumo segue a velocidade com virada limitada (parado, fica como está).
+  // O rumo segue a velocidade com virada limitada (parado, fica como está); B51d: na corrente forte, de frente para ela.
+  // (longe do lugar, voltando do esconderijo, ele ainda nada para onde vai)
+  const naCorrente = !!contra && !fuga && contra.v > 0 && Math.hypot(px - p.x, pz - p.z) < 0.6;
   let giro = 0;
-  if (v > 0.02 && dt > 0) {
-    let d = Math.atan2(p.vz, p.vx) - p.rumo;
+  if ((v > 0.02 || naCorrente) && dt > 0) {
+    let d = (naCorrente ? Math.atan2(-contra!.z, -contra!.x) : Math.atan2(p.vz, p.vx)) - p.rumo;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    const lim = NADO.virada * dt * Math.min(1, v / 0.15);
+    const lim = NADO.virada * dt * (naCorrente ? 0.5 : Math.min(1, v / 0.15));
     const g = Math.max(-lim, Math.min(lim, d));
     p.rumo += g;
     giro = g / dt;
@@ -214,7 +224,7 @@ export function passoDoPeixe(p: PeixeDesenhado, dt: number, px: number, pz: numb
   p.giro += (giro - p.giro) * k;
   p.curva = Math.max(-NADO.curvaMax, Math.min(NADO.curvaMax, p.giro * NADO.curva));
   // A cauda: a fase SOMA (frequência pela velocidade), nunca salta.
-  const corpos = v / Math.max(0.05, p.real);
+  const corpos = (naCorrente ? Math.max(v, contra!.v * 0.6) : v) / Math.max(0.05, p.real);
   const hz = Math.min(NADO.hzMax, NADO.hzBase + NADO.hzPorCorpo * corpos);
   p.fase = (p.fase + dt * hz * Math.PI * 2) % (Math.PI * 2000);
   const alvoAmp = NADO.ampBase + NADO.ampGanho * Math.min(1, corpos / NADO.ampCorpos);
@@ -625,11 +635,12 @@ export const TRIANGULOS_AGUA = { quad: 2, peixe: 60 } as const;
  * x = +0,5, ponta da cauda em −0,5): as estações do fuso (x, meia-altura de
  * cima, de baixo, meia-largura), entre a ponta do focinho e o pedúnculo.
  */
-const FUSO_PEIXE: ReadonlyArray<readonly [number, number, number, number]> = [
-  [0.3, 0.07, 0.055, 0.07],
-  [0.1, 0.095, 0.075, 0.095],
-  [-0.12, 0.07, 0.055, 0.06],
-  [-0.26, 0.03, 0.025, 0.018],
+export const FUSO_PEIXE: ReadonlyArray<readonly [number, number, number, number]> = [
+  // B51d: ~35 % mais alto e mais largo ("mais gordo/volumoso"; era 0,095 de meia-altura no meio).
+  [0.3, 0.095, 0.075, 0.095],
+  [0.1, 0.13, 0.105, 0.13],
+  [-0.12, 0.1, 0.08, 0.088],
+  [-0.26, 0.04, 0.033, 0.026],
 ];
 
 /**
@@ -691,12 +702,12 @@ export function geometriaDaAgua(): THREE.BufferGeometry {
     tri(fim, z[i2], z[i], [-0.27, 0, 0], PARTE_AGUA.peixe, tomFace(i));
   }
   // Cauda bifurcada (vertical), a dorsal e as peitorais (abertas para os lados: de cima se leem).
-  const pc: V3 = [-0.28, 0.028, 0], pb: V3 = [-0.28, -0.024, 0], entalhe: V3 = [-0.42, 0.004, 0];
-  fina(pc, [-0.5, 0.13, 0], entalhe);
+  const pc: V3 = [-0.28, 0.036, 0], pb: V3 = [-0.28, -0.03, 0], entalhe: V3 = [-0.42, 0.004, 0];
+  fina(pc, [-0.5, 0.15, 0], entalhe);
   fina(pc, entalhe, pb);
-  fina(pb, entalhe, [-0.5, -0.11, 0]);
-  fina([0.08, 0.09, 0], [-0.1, 0.075, 0], [-0.06, 0.14, 0]);
-  for (const l of [1, -1]) fina([0.22, -0.03, 0.07 * l], [0.14, -0.035, 0.08 * l], [0.1, -0.05, 0.14 * l]);
+  fina(pb, entalhe, [-0.5, -0.13, 0]);
+  fina([0.08, 0.124, 0], [-0.1, 0.1, 0], [-0.06, 0.18, 0]);
+  for (const l of [1, -1]) fina([0.22, -0.04, 0.095 * l], [0.14, -0.045, 0.11 * l], [0.1, -0.065, 0.18 * l]);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -776,11 +787,12 @@ function criarMalhaAgua(): {
         vec3 cor;
         float luz = clamp(max(max(uLuz.r, uLuz.g), uLuz.b), 0.0, 1.0);
         if (vDado.x < 0.5) {
-          // B51c: o peixe 3D — dorso escuro, flanco oliva-prata, ventre claro; luz da face (chapada).
-          if (vTom < 0.5) cor = vec3(0.15, 0.18, 0.11);
-          else if (vTom < 1.5) cor = vec3(0.38, 0.42, 0.31);
-          else if (vTom < 2.5) cor = vec3(0.58, 0.58, 0.5);
-          else cor = vec3(0.14, 0.15, 0.1);
+          // B51c: o peixe 3D — dorso escuro, flanco oliva, ventre mais claro; luz da face (chapada).
+          // B51d: tudo bem mais escuro (contraste com a água clara: o dorso quase preto-oliva).
+          if (vTom < 0.5) cor = vec3(0.06, 0.075, 0.05);
+          else if (vTom < 1.5) cor = vec3(0.17, 0.2, 0.14);
+          else if (vTom < 2.5) cor = vec3(0.3, 0.3, 0.25);
+          else cor = vec3(0.06, 0.065, 0.045);
           cor *= (0.45 + 0.75 * vLuzFace) * (0.65 + 0.35 * luz);
           // O arranque acende o flanco (o brilho prateado que se vê de cima).
           float fl = vTom > 0.5 && vTom < 1.5 ? vDado.z : vTom < 0.5 ? vDado.z * 0.35 : 0.0;
@@ -819,6 +831,7 @@ function criarMalhaAgua(): {
 export function criarMicrofaunaView(scene: THREE.Scene, semente: number): MicrofaunaView {
   const sim = new Microfauna(semente);
   const D = DEFS_MICRO.desenho;
+  const forteMs = defsPeixeRio(DEFS_MICRO).forte_ms;
 
   const geoFormas = geometriaDasFormas();
   const instPose = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -1028,8 +1041,20 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           const peixe = b.esp === 'peixe';
           let px = b.x, pz = b.z, flanco = 0;
           const fuga = b.estado === 'fugindo';
+          // B51d: na corrente forte do rio ele fica parado no lugar, de frente para ela.
+          const contra = peixe && b.corrente && b.corrente.v >= forteMs ? b.corrente : null;
           if (fuga) flanco = peixe ? 0.8 : 0;
-          else if (b.estado === 'livre' && peixe) {
+          else if (b.estado === 'livre' && contra) {
+            // Mantém o lugar: só um balanço lento de lado e de leve para trás e para a frente; o arranque
+            // é uma arrancada curta contra a corrente (o flanco acende) e a água o devolve devagar.
+            const ar = arranqueDoPeixe(t, b.fase);
+            const lado = 0.07 * Math.sin(t * 0.53 + b.fase * 7);
+            const frente = 0.06 * Math.sin(t * 0.29 + b.fase * 4) + (ar.u >= 0 ? 0.3 * Math.sin(ar.u * Math.PI) : 0);
+            px += -contra.x * frente - contra.z * lado;
+            pz += -contra.z * frente + contra.x * lado;
+            if (ar.u >= 0) flanco = Math.sin(ar.u * Math.PI);
+            if (comecou(b.id, ar.u >= 0) && dist < ONDA_MICRO.arranqueAte) onda(px, pz, ONDA_MICRO.arranque);
+          } else if (b.estado === 'livre' && peixe) {
             // Nada em volta da casa; o arranque adianta a volta (somado, sem voltar), acende o flanco e abre uma onda.
             const ar = arranqueDoPeixe(t, b.fase);
             const w = (Math.PI * 2) / AGUA_MICRO.voltaNado * (b.fase < 0.5 ? 1 : -1);
@@ -1053,7 +1078,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             };
             peixes.set(b.id, v);
           }
-          passoDoPeixe(v, dt, px, pz, fuga, b.estado === 'escondido' ? 0 : 1, flanco);
+          passoDoPeixe(v, dt, px, pz, fuga, b.estado === 'escondido' ? 0 : 1, flanco, b.estado === 'livre' ? contra : null);
           if (!peixe) v.rumo = b.fase * Math.PI * 2 + 0.4 * Math.sin(t * 0.2);
           v.sup = alturaDe(b, b.x, b.z, m);
           na = desenharPeixe(v, na);

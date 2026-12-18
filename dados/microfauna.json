@@ -114,5 +114,7 @@
     "dispersa_s": 0.5,
     "deriva_max_m": 9
   },
-  "desenho": { "perto_m": 12, "ponto_m": 0.13 }
+  "desenho": { "perto_m": 12, "ponto_m": 0.13 },
+  "_leia_peixe_rio": "B51d (operador, 2026-12-18, TG2): o peixe também nos rios e córregos e o esconderijo. RIO: o rio é estreito, então o raso dele conta a partir de `borda_m` para dentro da lâmina (no lago, `populacao.raso_borda_m`); a célula da beira sem sorteio procura o rio numa grade de `amostras`² e tem peixe com a densidade do raso. Com a corrente a `forte_ms` m/s ou mais, o peixe fica no ponto de corrente mais forte, parado no lugar e de frente para ela (o cardume em fila, a `fila_m` m um do outro); no rio lento, no ponto mais perto da beira, onde a água é calma. ESCONDERIJO: assustado, vai para o ponto da água a até `esconde_m` m com o junco, o capim alto ou a moita da margem a até `cobre_m` m (nunca a margem limpa de cascalho ou barro); sem nenhum, para o fundo, longe dela.",
+  "peixe_rio": { "borda_m": 0.25, "forte_ms": 0.55, "amostras": 4, "fila_m": 0.5, "esconde_m": 4, "cobre_m": 0.7 }
 }

@@ -36,8 +36,8 @@ import {
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
-  velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
-import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
+  velocidadeCorrenteza, velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
+import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
@@ -217,7 +217,9 @@ import { corridaMaxima } from './sim/perigo';
 import { CACADORES_TESTE } from './sim/cacadores';
 import perigoDadosJson from './data/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
-import { aguaComPeixes, lugarComBichos, sapoNaLama, type ContextoMicro, type JogadorMicro } from './sim/microfauna';
+import {
+  aguaComPeixes, defsPeixeRio, esconderijoNaBeira, lugarComBichos, sapoNaLama, type Bicho, type ContextoMicro, type JogadorMicro,
+} from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
@@ -1500,7 +1502,65 @@ const mundoMicro: MundoMicroView = {
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
+  // B51d: a corrente do rio (a desenhada: rápida no meio, parada na beira); fora do rio (lago, poça da várzea), nenhuma.
+  corrente: (x, z) => {
+    if (!mapaJanela) return null;
+    const a = aguaComBordaEm(x, z, mapaJanela.semente).agua;
+    if (!a || a.tipo !== 'rio' || (a.poca ?? 0) > 0.5) return null;
+    const l = Math.hypot(a.direcao.x, a.direcao.y);
+    if (l < 1e-6) return null;
+    return { x: a.direcao.x / l, z: a.direcao.y / l, v: velocidadeCorrenteza(a.declive, 'rio') * (a.corrente ?? 1) };
+  },
+  // B51d: o esconderijo do peixe — o junco, o capim alto ou a moita da beira (não a margem limpa).
+  cobertura: (x, z, raio) => coberturaDaBeira(x, z, raio),
 };
+
+/** B51d: as plantas altas da beira (junco, ciperácea, taboa, arbusto) por ladrilho de `LADO_ALTAS_BEIRA` m (~0,5–0,8 ms cada). */
+const LADO_ALTAS_BEIRA = 4;
+const altasBeira = new Map<string, readonly { x: number; z: number }[]>();
+function altasDaBeiraNoLadrilho(tx: number, tz: number): readonly { x: number; z: number }[] {
+  if (!mapaJanela) return [];
+  const L = LADO_ALTAS_BEIRA, chave = `${mapaJanela.semente}:${tx}:${tz}`;
+  let v = altasBeira.get(chave);
+  if (!v) {
+    v = plantasDaBeiraDoRelevo(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, mapaJanela.semente)
+      .filter((p) => p.tipo === 'junco' || p.tipo === 'ciperacea' || p.tipo === 'taboa' || p.tipo === 'arbusto')
+      .map((p) => ({ x: p.x, z: p.z }));
+    if (altasBeira.size > 256) altasBeira.clear();
+    altasBeira.set(chave, v);
+  }
+  return v;
+}
+/** B51d: o capim da beira nasce onde a margem não é limpa (L17: `crescerDaGramaEm` ≥ 0,44, como na lama do sapo). */
+const CAPIM_DA_BEIRA = 0.44;
+/**
+ * B51d: a cobertura alta da beira em volta de `(x, z)` até `raio` m, numa
+ * consulta só (as plantas da beira da área e as moitas perto): um ponto da
+ * água está coberto com um molho de junco, ciperácea, taboa ou arbusto da
+ * beira a até `perto` m (o molho abre ~0,3 m), ou com a margem seca a `perto`
+ * m tendo capim alto ou moita. A margem limpa (lama ou cascalho) não cobre.
+ */
+function coberturaDaBeira(x: number, z: number, raio: number): (px: number, pz: number, perto: number) => boolean {
+  const moitas = (cenaJanela?.abrigosPlantas() ?? []).filter((q) => Math.abs(q.x - x) <= raio + 3 && Math.abs(q.z - z) <= raio + 3);
+  return (px, pz, perto) => {
+    // Primeiro o barato: a margem seca a `perto` m com capim alto ou moita.
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const qx = px + Math.cos(a) * perto, qz = pz + Math.sin(a) * perto;
+      if (profundidadeAguaEm(qx, qz) > 0.03) continue;
+      if (crescerDaGramaEm(qx, qz) >= CAPIM_DA_BEIRA) return true;
+      if (moitas.length && abrigoDePlantasEm(moitas, qx, qz) >= 0.5) return true;
+    }
+    // Depois as plantas altas da beira, pelos ladrilhos de 4 m (lidos só quando um ponto da água pede).
+    const r = perto + 0.3, L = LADO_ALTAS_BEIRA;
+    for (let tx = Math.floor((px - r) / L); tx <= Math.floor((px + r) / L); tx++) {
+      for (let tz = Math.floor((pz - r) / L); tz <= Math.floor((pz + r) / L); tz++) {
+        for (const p of altasDaBeiraNoLadrilho(tx, tz)) if (Math.hypot(p.x - px, p.z - pz) <= r) return true;
+      }
+    }
+    return false;
+  };
+}
 /**
  * R18: os ABALOS do quadro (o pouso do pulo e do bote, o fogo, a água, a
  * cratera e o vento da habilidade), lidos pela microfauna e pelo cenário vivo
@@ -1594,6 +1654,26 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
+});
+// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com junco ou mato alto da beira perto
+// (onde ele se esconde), mais perto; sem esconderijo perto, só a corrente forte. Ela fica no seco a 2,5 m.
+document.getElementById('testePeixeRio')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !microfauna || !microCtx) return;
+  const aqui = localDe(corpo.pos);
+  const PR = defsPeixeRio();
+  const forte = (p: Bicho): boolean => !!p.corrente && p.corrente.v >= PR.forte_ms;
+  const coberto = (p: Bicho): boolean => forte(p) && !!esconderijoNaBeira(mundoMicro, p.casaX, p.casaZ, PR.esconde_m, PR.cobre_m);
+  const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, coberto)
+    ?? aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, forte);
+  if (!r) {
+    b.textContent = 'LEVAR AO PEIXE NO RIO: NENHUM ATÉ 120 M';
+    return;
+  }
+  corpo.cancelarRota();
+  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
+  b.textContent = `LEVAR AO PEIXE NO RIO: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
 // B51b (TELEPORTE › LUGARES): o sapo na lama aberta da margem mais perto; ela fica parada no seco a ~3 m.
 document.getElementById('testeSapoLama')?.addEventListener('click', (ev) => {
