@@ -1208,7 +1208,12 @@ arquivo válido, os botões existem no `#configPanel`, a ordem da sessão, o
 retomar, o texto do resultado único, o armazenamento estragado e a rede; e2e
 [`testes_guiados.spec.mjs`](../../web/e2e/testes_guiados.spec.mjs): começar,
 passo n de N com botão de outra seção, REPETIR, sair, continuar, ◂, um
-resultado com dois lotes respondidos, copiar e baixar, nada pendente.
+resultado com dois lotes respondidos, copiar e baixar, nada pendente. Desde
+o B53 a sessão é dividida (o corte do Playwright é por teste). Um teste de
+ponta a ponta retoma no último passo pelo andamento guardado. Os outros,
+um por trecho de 8 passos, retomam no começo do trecho e conferem a chave
+(`data-passo`) e o lugar de cada passo, do 4 ao último. A ordem esperada sai
+dos JSON pela regra da `montarSessao`.
 Capturas a 360×780: [cartão](../estudos/t1b/t1b_cartao.png) e
 [resumo](../estudos/t1b/t1b_resumo.png).
 

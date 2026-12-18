@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 // T1/T1b — TESTES GUIADOS em sessão única: jogo real (SwiftShader), tela de
@@ -7,8 +8,49 @@ import { expect, test } from '@playwright/test';
 // CONTINUAR retoma; ◂ volta um passo; no fim, UM resultado com todos os lotes
 // (a versão em jogo no cabeçalho), copiado e baixado; nada fica pendente.
 // Com GALAPAGO_CAPTURAS=<pasta> grava o cartão, as opções e o resumo.
-test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resultado só', async ({ page, context }) => {
+// B53 (revisão, 2026-12-18): o corte do Playwright é POR teste e a sessão
+// inteira num teste só já levava ~11,4 min no CI (cresce a cada lote). A
+// sessão é dividida: um teste de ponta a ponta (começar, recolher, responder,
+// repetir, sair e continuar, ◂, retomar no ÚLTIMO passo pelo andamento
+// guardado e o resultado único) e um teste por trecho de `TRECHO` passos, que
+// retoma a sessão no primeiro passo do trecho e avança um a um, conferindo a
+// chave e o lugar de cada passo. Juntos cobrem do passo 4 ao último, como o
+// AVANÇAR até o fim de antes.
+
+/** Os testes dos dados (a mesma ordem do `import.meta.glob` do jogo: por nome). */
+const DIR = new URL('../src/data/testes_guiados/', import.meta.url);
+const TESTES = readdirSync(DIR).filter((n) => n.endsWith('.json')).sort()
+  .map((n) => JSON.parse(readFileSync(new URL(n, DIR), 'utf8')));
+/**
+ * A sessão como o jogo a monta (`testes_guiados.montarSessao`): primeiro os
+ * passos sem lugar, depois um grupo por lugar na ordem em que aparece (o passo
+ * sem lugar fica com o do anterior do mesmo teste) e, no fim, os `ultimo`. A
+ * chave é `lote@versão/id`.
+ * O teste confere cada chave no cartão (`data-passo`): divergir é falha.
+ */
+const SESSAO = (() => {
+  const todos = [];
+  for (const t of TESTES) {
+    let lugar = '';
+    for (const p of t.passos) {
+      if (p.lugar) lugar = p.lugar;
+      todos.push({ chave: `${t.lote}@${t.versao}/${p.id}`, lugar, ultimo: p.ultimo === true });
+    }
+  }
+  const ordem = [''];
+  for (const s of todos) if (!ordem.includes(s.lugar)) ordem.push(s.lugar);
+  const agrupados = ordem.flatMap((l) => todos.filter((s) => s.lugar === l));
+  // AC21: os passos `ultimo` (recarregam o jogo) ficam para o fim, na ordem dos dados.
+  return [...agrupados.filter((s) => !s.ultimo), ...agrupados.filter((s) => s.ultimo)];
+})();
+/** Passos por teste de trecho (~0,2 min por passo no CI: cada um bem abaixo de 5 min). */
+const TRECHO = 8;
+
+/** O jogo aberto e parado, com os ajudantes da sessão (o mesmo começo de todos os testes). */
+async function abrirJogo(page, context, andamento = null) {
   test.setTimeout(900_000);
+  // O andamento guardado ANTES do jogo abrir (a lista lê a sessão ao nascer).
+  if (andamento) await context.addInitScript((v) => localStorage.setItem('galapago-guiados-sessao', v), JSON.stringify(andamento));
   const errors = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
@@ -51,6 +93,11 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     await page.locator('#guiadoCampo').fill(texto);
     return folha;
   };
+  return { errors, capturar, versaoJogo, cartao, progresso, abrirGuiados, responder, janelaParada };
+}
+
+test('testes guiados: a sessão de ponta a ponta — sair e continuar, retomar no último passo, um resultado só', async ({ page, context }) => {
+  const { errors, capturar, versaoJogo, cartao, progresso, abrirGuiados, responder, janelaParada } = await abrirJogo(page, context);
   let total = 0;
   /** O lote do passo 3 (o primeiro do primeiro lugar da sessão: a ordem dos arquivos; hoje o AC15, ao pé da árvore). */
   let lote2 = '';
@@ -126,16 +173,21 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     await expect(progresso).toHaveText(new RegExp(`^PASSO 4 DE ${total} · `));
   });
 
-  await test.step('AVANÇAR até o fim: o lugar que manda andar para no começo', async () => {
-    for (let n = 4; n < total; n++) {
-      await expect(progresso).toHaveText(new RegExp(`^PASSO ${n} DE ${total} · `));
-      // Lugares cujo botão manda andar (nado, ponte, corrida): o teste para no começo.
-      if (['nado-rio', 'nado-lago', 'ponte', 'arvore'].includes(await cartao.getAttribute('data-lugar'))) {
-        await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.rota.length), { timeout: 10_000 }).toBe(0);
-      }
-      await page.locator('#guiadoAvancar').click();
-    }
+  await test.step('o andamento guardado retoma no ÚLTIMO passo (os do meio: testes de trecho abaixo)', async () => {
+    expect(total).toBe(SESSAO.length);
+    await page.locator('#guiadoSair').click();
+    await expect(cartao).toBeHidden();
+    await page.evaluate((ultimo) => {
+      const a = JSON.parse(localStorage.getItem('galapago-guiados-sessao'));
+      a.atual = ultimo;
+      localStorage.setItem('galapago-guiados-sessao', JSON.stringify(a));
+    }, SESSAO[total - 1].chave);
+    await abrirGuiados();
+    // A lista foi desenhada no SAIR (passo 4); o CONTINUAR lê o andamento na hora.
+    await expect(page.locator('#guiadosComecar')).toHaveText(/^CONTINUAR · PASSO \d+ DE /);
+    await page.locator('#guiadosComecar').click();
     await expect(progresso).toHaveText(new RegExp(`^PASSO ${total} DE ${total} · `));
+    await expect(cartao).toHaveAttribute('data-passo', SESSAO[total - 1].chave);
     await expect(page.locator('#guiadoAvancar')).toHaveText('FIM');
     await page.locator('#guiadoAvancar').click();
   });
@@ -172,3 +224,30 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
 
   expect(errors).toEqual([]);
 });
+
+// Os passos do 4 ao último, em trechos: cada teste retoma a sessão no começo
+// do trecho e avança passo a passo (o lugar que manda andar para no começo).
+for (let a = 3; a < SESSAO.length; a += TRECHO) {
+  const b = Math.min(SESSAO.length, a + TRECHO);
+  test(`testes guiados: passos ${a + 1} a ${b} de ${SESSAO.length}`, async ({ page, context }) => {
+    const { errors, cartao, progresso, abrirGuiados } = await abrirJogo(page, context, { atual: SESSAO[a].chave, respostas: {} });
+    const total = SESSAO.length;
+    await abrirGuiados();
+    await expect(page.locator('#guiadosComecar')).toHaveText(`CONTINUAR · PASSO ${a + 1} DE ${total}`);
+    await page.locator('#guiadosComecar').click();
+    for (let n = a; n < b; n++) {
+      await test.step(`passo ${n + 1}: ${SESSAO[n].chave}`, async () => {
+        await expect(progresso).toHaveText(new RegExp(`^PASSO ${n + 1} DE ${total} · `));
+        await expect(cartao).toHaveAttribute('data-passo', SESSAO[n].chave);
+        if (SESSAO[n].lugar) await expect(cartao).toHaveAttribute('data-lugar', SESSAO[n].lugar);
+        // Lugares cujo botão manda andar (nado, ponte, corrida): o teste para no começo.
+        if (['nado-rio', 'nado-lago', 'ponte', 'arvore'].includes(await cartao.getAttribute('data-lugar'))) {
+          await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.rota.length), { timeout: 10_000 }).toBe(0);
+        }
+        if (n + 1 < b) await page.locator('#guiadoAvancar').click();
+      });
+    }
+    if (b === total) await expect(page.locator('#guiadoAvancar')).toHaveText('FIM');
+    expect(errors).toEqual([]);
+  });
+}
