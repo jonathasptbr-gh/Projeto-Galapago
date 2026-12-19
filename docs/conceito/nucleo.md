@@ -165,10 +165,10 @@ para a fila.**
   - A tela acinzenta, e os pontos de interesse (comida, rastros, água,
     perigo) ganham cor.
   - O **tempo quase para** (~0,2×) para ler o ambiente.
-- **Barra em círculo no chão**, em volta do animal:
-  - um anel de **vida** vermelho por fora;
-  - por dentro, um anel em **3 arcos**: fome, sede e sono;
-  - o anel de dentro encolhe com a vida, então o aperto fica visível.
+- **Barras em semicírculo no chão**, em volta do animal (operador, 2026-12-19):
+  - vida, fome, sede e sono, cada uma num **semicírculo próprio**, sem um anel de vida apertando as outras;
+  - cada semicírculo **estica e encolhe** conforme o valor;
+  - quando a vida cai, os semicírculos das necessidades **encolhem também**.
 - **Quando a barra aparece:**
   - escondida no jogo normal;
   - inteira no modo foco;
