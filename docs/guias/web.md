@@ -671,12 +671,8 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   versão (2×2 sub-baldes de 8 u reordenados) dava 13-17 px de até 7 níveis.
   Medido (SwiftShader, semente 42, mata e dia): 24.096 → 18.167 instâncias
   de grama no quadro (−25%, com o L2.3), 11 → 39 desenhos; 0 px contra o
-  3a4d39c em dia, giro, andar, noite e mata. A subida
-  dos buffers na montagem (C8, `subirGramaNaMontagem`) fica **[reserva,
-  desligada]**: subia todos os trechos da janela (~200 mil instâncias,
-  ~14 MB de GPU, contra só os desenhados) e alongava o job de montagem
-  (o `andar` saiu com 4.580 px por montagem atrasada); falta medir
-  `gramaMs` e memória no aparelho. Teste: `grama_subbaldes`.
+  3a4d39c em dia, giro, andar, noite e mata. Os buffers sobem no quadro em
+  que o trecho entra na tela. Teste: `grama_subbaldes`.
 - **Estilo da grama por instância (L2.3):** a mancha quente/fria e a
   clareira de terra na base do cartão e da cerda (17 hashes por vértice)
   saem uma vez por instância no preparo do lote
@@ -692,9 +688,8 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   alfa e sem cor. O cartão pinta depois em `EqualDepth`, sem gravar
   profundidade: o chão e as camadas de cartão escondidas não são mais
   sombreados (SwiftShader: quadro −30 a −35%, 0 px). Risco no aparelho: um
-  driver que não respeite o `invariant` abre furos pontilhados no carpete; aí
-  vale a reserva `gramaAntesDoChao` (grama a −1 e chão em `LessDepth`, 0 px,
-  desligada). Chave `prepasseCartoes` **ligada por padrão desde
+  driver que não respeite o `invariant` abre furos pontilhados no carpete.
+  Chave `prepasseCartoes` **ligada por padrão desde
   2026-12-16**: no aparelho (0.1.38, TESTE DE GPU parado na mata) o
   pré-passe poupou 14,9 ms do quadro medido (−22 %, os 8 blocos de 3 a
   21 ms) — a grama é limitada por fragmento também no celular, ao contrário
@@ -731,12 +726,14 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   `grama-sem-lamina-minima` no TESTE DE GPU. Teste: `grama_lamina_minima`;
   prints em [`docs/estudos/ac3`](../estudos/ac3/).
 - **Cartão ajustado ao contorno (AC7):** o cartão do carpete era o quadrado
-  inteiro da textura, e 56 % dele é alfa 0 (o fino de reserva: 65 %); a
+  inteiro da textura, e 56 % dele é alfa 0; a
   grama tem de 14 a 24 camadas por pixel, então o pixel vazio rasterizado e
   descartado pelo alfa (no pré-passe e no passe de cor) é a maior parte do
   custo. O `CARTAO_CONTORNO`
   ([`grama_textura.ts`](../../web/src/grama_textura.ts)) é um quadrilátero
-  gerado offline por `contornoDoCartao`: o casco do alfa acima do corte
+  gerado offline por `contornoDoCartao` (ferramenta do teste,
+  [`contorno_cartao.ts`](../../web/tests/ferramentas/contorno_cartao.ts)):
+  o casco do alfa acima do corte
   (0,3, o `alphaTest`) no filtro bilinear dos mips 0..4 (cadeia em caixa),
   1,5 texel de margem e simplificado por fora sem sair do quadrado. Ele
   ocupa 74 % do quadrado (o casco exato: 69 %; um octógono: 72 %, não paga

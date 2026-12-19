@@ -4,8 +4,9 @@
  * O operador pediu um gramado CHEIO (leitura de Breath of the Wild), não uma
  * cerda solta: a camada de base do gramado é feita de **cartões** — quadrados
  * retos, baratos (4 triângulos por tufo) — cobertos por esta textura alfa. Ela
- * desenha um TUFO de lâminas curvas de larguras, alturas e vergas diferentes,
- * então o que a tela mostra é silhueta orgânica, nunca um retângulo.
+ * desenha um TUFO de pinceladas curvas de larguras, alturas e vergas
+ * diferentes, então o que a tela mostra é silhueta orgânica, nunca um
+ * retângulo.
  *
  * Regras daqui (as mesmas de `chao_view.ts` para a textura de detalhe):
  *
@@ -15,51 +16,28 @@
  * - **128×128 RGBA, fundo transparente**: a linha 0 do `Uint8Array` é a BASE do
  *   cartão (a textura é usada com `flipY = false` e `uv.y = 0` na base), e os
  *   quatro cantos ficam com alfa 0.
- * - **Lâmina curva e afilada**: a largura cai de `largura` (7–14 px) na base
- *   até quase nada na ponta, e o centro anda com a verga (`verga · t²`) — é o
- *   que dá a curva; reta é o que o operador recusou.
- * - **Sombreamento gravado na arte** (2026-11-30): o operador reclamou que a
- *   grama era chapada. Cada lâmina carrega um gradiente vertical de
- *   `CARTAO_TOM_BASE` (0,45) na base a `CARTAO_TOM_PONTA` (1,0) na ponta e a
- *   **borda da silhueta** escurece até `CARTAO_TOM_BORDA` (0,62) — é ela que lê
- *   como o vão/sombra entre uma lâmina e a que está atrás. O `shader` ainda
- *   multiplica um AO por cima (vertical, por instância e de contato); a arte
- *   entrega a sombra onde o alfa é opaco, sem custo de fragmento.
+ * - **Arte pintada (E5)**: `CARTAO_PINTADO_LAMINAS` pinceladas largas
+ *   (16–30 px), curvas e afiladas — a largura cai da base até quase nada na
+ *   ponta e o centro anda com a verga (`verga · t²`); reta é o que o operador
+ *   recusou.
+ * - **Sombreamento gravado fraco**: cada pincelada vai de
+ *   `CARTAO_PINTADO_TOM_BASE` na base a `CARTAO_TOM_PONTA` na ponta, e a
+ *   **borda da silhueta** escurece até `CARTAO_PINTADO_TOM_BORDA` — o vão
+ *   entre uma pincelada e a de trás. Quem pinta a base escura e fria e a
+ *   ponta clara é o shader (`COR_PINTADA` em `grama_view.ts`).
  * - **Cor quase neutra**: a lâmina é um cinza-esverdeado claro. O MATIZ vem da
  *   estação (`uGramaA`/`uGramaB` multiplicam esta textura no fragmento); pintar
  *   verde aqui escureceria tudo (verde × verde).
  *
- * Quem desenha os cartões é `grama_view.ts` (`geometriaCartao`), e a prova de
- * silhueta está em `tests/vegetacao.test.ts`.
+ * Quem desenha os cartões é `grama_view.ts` (`geometriaCartao`), e a prova da
+ * arte está em `tests/chao_estilo.test.ts`.
  */
 
 /** Lado da textura em pixels (quadrada, potência de dois: mipmap sem dor). */
 export const CARTAO_LADO = 128;
 
-/** Quantas lâminas o tufo do cartão desenha (o pedido: ~8–12). */
-export const CARTAO_LAMINAS = 12;
-
-/** Faixa aceita pela prova: nem um borrão de uma lâmina, nem uma moita. */
-export const CARTAO_LAMINAS_MIN = 8;
-export const CARTAO_LAMINAS_MAX = 12;
-
-/** Semente fixa: o cartão é sempre o mesmo (e o mesmo em todo aparelho). */
-export const SEMENTE_CARTAO = 20261130;
-
-/**
- * O gradiente vertical GRAVADO na textura: a base da lâmina recebe 0,45 da cor
- * e a ponta 1,0. É o grosso do sombreamento entre lâminas (o shader soma um AO
- * por cima); sem ele a lâmina saía chapada e o gramado lia como um tapete.
- */
-export const CARTAO_TOM_BASE = 0.45;
+/** O tom gravado na PONTA da lâmina (a base fica mais escura). */
 export const CARTAO_TOM_PONTA = 1.0;
-
-/**
- * Quanto a SILHUETA da lâmina escurece (1 = sem sombra, 0,62 = beira escura).
- * A beira de cada lâmina fica mais escura que o miolo; onde outra lâmina
- * encosta/sobrepõe, esse fio vira o vão sombreado entre as duas.
- */
-export const CARTAO_TOM_BORDA = 0.62;
 
 /** Uma lâmina da textura, em pixels (a base é a linha 0). */
 export interface LaminaCartao {
@@ -75,7 +53,7 @@ export interface LaminaCartao {
   tom: number;
 }
 
-/** O que `texturaCartao` devolve: bytes RGBA + as lâminas que os geraram. */
+/** O que `texturaCartaoPintada` devolve: bytes RGBA + as lâminas que os geraram. */
 export interface TexturaCartao {
   /** RGBA, `lado · lado · 4` bytes, alfa 0 no fundo. */
   dados: Uint8Array;
@@ -90,51 +68,6 @@ function sorteio(semente: number): () => number {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
-}
-
-/**
- * As lâminas do cartão. Tudo é sorteado DENTRO de faixas que garantem três
- * coisas: nenhuma base encosta na borda (o canto tem de ficar vazio), nenhuma
- * ponta sai da textura (nada de lâmina cortada em reta) e as larguras/alturas
- * variam de verdade (é a variedade que lê como grama, não como pente).
- */
-export function laminasDoCartao(semente = SEMENTE_CARTAO): LaminaCartao[] {
-  const r = sorteio(semente);
-  // 12 lâminas: ~43% da área do cartão vira folha (o resto é vão entre elas).
-  // Com menos que isso o cartão some no mipmap distante (alfa médio < 0,3 e o
-  // `alphaTest` descarta tudo); com mais, vira um retângulo pintado.
-  const total = CARTAO_LAMINAS;
-  const out: LaminaCartao[] = [];
-  for (let i = 0; i < total; i++) {
-    // A base anda pela largura toda, com margem: x ∈ [16, 112].
-    const x = 16 + r() * (CARTAO_LADO - 32);
-    // Larguras bem diferentes (7..14 px) — 2:1 entre a mais fina e a mais larga.
-    const largura = 7 + r() * 7;
-    // Alturas 62..124 px: o topo do cartão fica irregular, nunca uma linha reta.
-    const altura = 62 + r() * (CARTAO_LADO - 4 - 62);
-    // Algumas lâminas do tufo nascem mais escuras (0,76…1,0): é a variação que
-    // evita a cara de pente, mesmo antes do gradiente vertical.
-    const tom = 0.76 + r() * 0.24;
-    // A verga é limitada pelo espaço até a borda, para a ponta não ser cortada.
-    const limite = Math.max(4, Math.min(x - 8, CARTAO_LADO - 8 - x));
-    const verga = (r() - 0.5) * 2 * limite;
-    out.push({ x, largura, altura, verga, tom });
-  }
-  return out;
-}
-
-/**
- * Rasteriza as lâminas num RGBA 128×128. Alfa é BINÁRIO (0 ou 255) de
- * propósito: com `alphaTest` no material, alfa parcial viraria serrilhado
- * piscando com a câmera; o mipmap já suaviza a distância.
- *
- * A cor não é plana: cada linha escurece em direção à base (gradiente vertical)
- * e cada coluna escurece em direção à silhueta da lâmina. Os dois juntos dão o
- * sombreamento entre lâminas sobrepostas que o operador pediu, sem um único
- * fragmento a mais — é arte gravada, não luz.
- */
-export function texturaCartao(semente = SEMENTE_CARTAO): TexturaCartao {
-  return rasterizar(laminasDoCartao(semente), CARTAO_TOM_BASE, CARTAO_TOM_BORDA);
 }
 
 /**
@@ -170,6 +103,15 @@ export function texturaCartaoPintada(semente = SEMENTE_CARTAO_PINTADO): TexturaC
   return rasterizar(laminasDoCartaoPintado(semente), CARTAO_PINTADO_TOM_BASE, CARTAO_PINTADO_TOM_BORDA);
 }
 
+/**
+ * Rasteriza as lâminas num RGBA 128×128. Alfa é BINÁRIO (0 ou 255) de
+ * propósito: com `alphaTest` no material, alfa parcial viraria serrilhado
+ * piscando com a câmera; o mipmap já suaviza a distância.
+ *
+ * A cor não é plana: cada linha escurece em direção à base (gradiente vertical)
+ * e cada coluna escurece em direção à silhueta da lâmina — arte gravada, não
+ * luz, sem um único fragmento a mais.
+ */
 function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number): TexturaCartao {
   const lado = CARTAO_LADO;
   const dados = new Uint8Array(lado * lado * 4);
@@ -181,7 +123,7 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
       // Curva: o centro anda com t² e a largura afila (base larga, ponta fina).
       const cx = l.x + l.verga * t * t;
       const hw = (l.largura * 0.5) * Math.pow(1 - t, 0.7);
-      // Gradiente vertical GRAVADO: base funda (0,45) → ponta clara (1,0).
+      // Gradiente vertical GRAVADO: `tomBase` na base → ponta clara (1,0).
       const vertical = tomBase + (CARTAO_TOM_PONTA - tomBase) * t;
       const x0 = Math.ceil(cx - hw - 0.5);
       const x1 = Math.floor(cx + hw + 0.5);
@@ -798,44 +740,21 @@ export function mipsDaBeira(t: TexturaBeira): NivelMip[] {
 }
 
 /**
- * AC7 — O CONTORNO DO CARTÃO: um polígono convexo (no espaço do `uv`, 0..1)
- * que cobre tudo o que o `alphaTest` do cartão pode deixar passar, para a
- * geometria do cartão trocar o quadrado inteiro por ele (`grama_view`,
- * `OTIM.cartaoAjustado`). Menos pixel vazio rasterizado e descartado pelo
- * alfa (no pré-passe e no passe de cor), alguns vértices a mais.
+ * AC7 — O CONTORNO DO CARTÃO PINTADO (o do jogo): um polígono convexo (no
+ * espaço do `uv`, 0..1) que cobre tudo o que o `alphaTest` do cartão pode
+ * deixar passar, para a geometria do cartão trocar o quadrado inteiro por ele
+ * (`grama_view`, `OTIM.cartaoAjustado`). Menos pixel vazio rasterizado e
+ * descartado pelo alfa (no pré-passe e no passe de cor), alguns vértices a
+ * mais.
  *
- * Conservador, para nada da lâmina ser cortado:
- *
- * - **todos os mips que o cartão usa na tela** (`CONTORNO_NIVEIS`: 0..4; do 5
- *   em diante a textura inteira cabe em ≤ 4 texels e o cartão inteiro em
- *   poucos pixels): a cadeia em caixa 2×2 (a do `generateMipmap`) e, em cada
- *   nível, o filtro bilinear de verdade (centro do texel, `ClampToEdge`),
- *   numa grade de `CONTORNO_GRADE` pontos por lado. O trilinear mistura dois
- *   níveis: passa do corte só se um deles passa, então a união basta;
- * - **margem** (`CONTORNO_MARGEM`, em texels do nível 0) em volta do casco,
- *   que cobre o vão da grade, o arredondamento do filtro na GPU e uma cadeia
- *   de mips um pouco diferente da caixa;
- * - **simplificado por fora**: cada passo tira a aresta cujo prolongamento
- *   das vizinhas soma menos área, sem sair do quadrado (fora dele o
- *   `ClampToEdge` repetiria a base da lâmina), até `CONTORNO_VERTICES`.
- *
- * O teste (`tests/ac7_cartao_ajustado.test.ts`) confere numa grade 4× mais
- * fina, nas duas texturas, que nenhum ponto acima do corte fica fora.
- */
-export const CONTORNO_CORTE = 0.3;
-export const CONTORNO_NIVEIS = 4;
-export const CONTORNO_GRADE = 256;
-export const CONTORNO_MARGEM = 1.5;
-export const CONTORNO_VERTICES = 4;
-
-/**
- * O contorno do cartão PINTADO (o do jogo), gerado offline por
- * `contornoDoCartao(texturaCartaoPintada())` e arredondado para fora: um
+ * Gerado offline por `contornoDoCartao(texturaCartaoPintada())` (a ferramenta
+ * mora em `tests/ferramentas/contorno_cartao.ts`) e arredondado para fora: um
  * quadrilátero (base em v = 0, topo inclinado), os MESMOS 4 vértices e 2
  * triângulos por quadrado do cartão de antes, com 74 % da área (medido: 56 %
  * do quadrado é alfa 0 no nível 0; o casco dos níveis 0..4 é 69 %; o
- * octógono, 72 %, não paga os vértices a mais). O teste refaz a conta e
- * confere que ele contém o da textura de agora.
+ * octógono, 72 %, não paga os vértices a mais). O teste
+ * (`tests/ac7_cartao_ajustado.test.ts`) refaz a conta e confere que ele
+ * contém o da textura de agora.
  */
 export const CARTAO_CONTORNO: readonly (readonly [number, number])[] = [
   [0.0774, 0],
@@ -843,160 +762,3 @@ export const CARTAO_CONTORNO: readonly (readonly [number, number])[] = [
   [0.8723, 0.8871],
   [0.1142, 0.9325],
 ];
-
-/** Um nível da cadeia de mips do ALFA (0..1), lado × lado. */
-export interface NivelAlfa {
-  lado: number;
-  alfa: Float32Array;
-}
-
-/** A cadeia do alfa em caixa 2×2, do nível 0 até `ate` (inclusive). */
-export function mipsDoAlfa(t: { dados: Uint8Array; lado: number }, ate = CONTORNO_NIVEIS): NivelAlfa[] {
-  const alfa = new Float32Array(t.lado * t.lado);
-  for (let i = 0; i < alfa.length; i++) alfa[i] = t.dados[i * 4 + 3] / 255;
-  const niveis: NivelAlfa[] = [{ lado: t.lado, alfa }];
-  while (niveis.length <= ate && niveis[niveis.length - 1].lado > 1) {
-    const { lado, alfa: a } = niveis[niveis.length - 1];
-    const m = lado >> 1;
-    const b = new Float32Array(m * m);
-    for (let y = 0; y < m; y++) {
-      for (let x = 0; x < m; x++) {
-        const k = 2 * y * lado + 2 * x;
-        b[y * m + x] = (a[k] + a[k + 1] + a[k + lado] + a[k + lado + 1]) / 4;
-      }
-    }
-    niveis.push({ lado: m, alfa: b });
-  }
-  return niveis;
-}
-
-/** O alfa bilinear do nível em (u, v) ∈ [0, 1]² (centro do texel, `ClampToEdge`). */
-export function alfaBilinear(n: NivelAlfa, u: number, v: number): number {
-  const L = n.lado;
-  const x = u * L - 0.5;
-  const y = v * L - 0.5;
-  const x0 = Math.floor(x);
-  const y0 = Math.floor(y);
-  const fx = x - x0;
-  const fy = y - y0;
-  const at = (i: number, j: number): number =>
-    n.alfa[Math.min(L - 1, Math.max(0, j)) * L + Math.min(L - 1, Math.max(0, i))];
-  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
-}
-
-type Ponto = [number, number];
-
-/** Casco convexo (cadeia monótona), anti-horário, sem pontos colineares. */
-export function cascoConvexo(pontos: Ponto[]): Ponto[] {
-  const p = [...pontos].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (p.length < 3) return p;
-  const cruz = (o: Ponto, a: Ponto, b: Ponto): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const baixo: Ponto[] = [];
-  for (const q of p) {
-    while (baixo.length >= 2 && cruz(baixo[baixo.length - 2], baixo[baixo.length - 1], q) <= 0) baixo.pop();
-    baixo.push(q);
-  }
-  const cima: Ponto[] = [];
-  for (let i = p.length - 1; i >= 0; i--) {
-    const q = p[i];
-    while (cima.length >= 2 && cruz(cima[cima.length - 2], cima[cima.length - 1], q) <= 0) cima.pop();
-    cima.push(q);
-  }
-  return baixo.slice(0, -1).concat(cima.slice(0, -1));
-}
-
-/** Área de um polígono simples (positiva se anti-horário). */
-export function areaPoligono(p: readonly (readonly [number, number])[]): number {
-  let s = 0;
-  for (let i = 0; i < p.length; i++) {
-    const a = p[i];
-    const b = p[(i + 1) % p.length];
-    s += a[0] * b[1] - b[0] * a[1];
-  }
-  return s / 2;
-}
-
-/**
- * Tira, por fora, a aresta (i, i+1) do polígono convexo: i e i+1 viram o
- * encontro das retas (i−1 → i) e (i+2 → i+1). Devolve o ponto e a área que
- * entra, ou null se as retas não se encontram à frente ou o ponto sai do
- * quadrado [0, 1]².
- */
-function tirarAresta(p: readonly Ponto[], i: number): { ponto: Ponto; area: number } | null {
-  const n = p.length;
-  const a = p[(i - 1 + n) % n];
-  const b = p[i];
-  const c = p[(i + 1) % n];
-  const d = p[(i + 2) % n];
-  const r: Ponto = [b[0] - a[0], b[1] - a[1]];
-  const s: Ponto = [c[0] - d[0], c[1] - d[1]];
-  const den = r[0] * s[1] - r[1] * s[0];
-  if (Math.abs(den) < 1e-12) return null;
-  // b + t·r = c + w·s
-  const t = ((c[0] - b[0]) * s[1] - (c[1] - b[1]) * s[0]) / den;
-  const w = ((c[0] - b[0]) * r[1] - (c[1] - b[1]) * r[0]) / den;
-  if (t < 0 || w < 0) return null;
-  const ponto: Ponto = [b[0] + t * r[0], b[1] + t * r[1]];
-  const eps = 1e-9;
-  if (ponto[0] < -eps || ponto[0] > 1 + eps || ponto[1] < -eps || ponto[1] > 1 + eps) return null;
-  ponto[0] = Math.min(1, Math.max(0, ponto[0]));
-  ponto[1] = Math.min(1, Math.max(0, ponto[1]));
-  return { ponto, area: Math.abs(areaPoligono([b, ponto, c])) };
-}
-
-/** Simplifica por fora (o resultado contém o polígono de entrada) até `n` vértices. */
-export function simplificarPorFora(poligono: readonly Ponto[], n: number): Ponto[] {
-  let p = poligono.map((q) => [q[0], q[1]] as Ponto);
-  while (p.length > n) {
-    let melhor = -1;
-    let menor = Infinity;
-    let ponto: Ponto = [0, 0];
-    for (let i = 0; i < p.length; i++) {
-      const r = tirarAresta(p, i);
-      if (r && r.area < menor) {
-        menor = r.area;
-        melhor = i;
-        ponto = r.ponto;
-      }
-    }
-    if (melhor < 0) break;
-    const j = (melhor + 1) % p.length;
-    const novo: Ponto[] = [];
-    for (let i = 0; i < p.length; i++) {
-      if (i === melhor) novo.push(ponto);
-      else if (i !== j) novo.push(p[i]);
-    }
-    p = cascoConvexo(novo);
-  }
-  return p;
-}
-
-/**
- * O contorno do cartão (uv, anti-horário, ≤ `vertices` pontos). Determinístico:
- * a textura é de semente fixa, então o polígono é o mesmo em todo aparelho.
- */
-export function contornoDoCartao(
-  t: { dados: Uint8Array; lado: number },
-  opcoes: { niveis?: number; grade?: number; margem?: number; vertices?: number; corte?: number } = {}
-): Ponto[] {
-  const niveis = mipsDoAlfa(t, opcoes.niveis ?? CONTORNO_NIVEIS);
-  const G = opcoes.grade ?? CONTORNO_GRADE;
-  const corte = (opcoes.corte ?? CONTORNO_CORTE) - 0.5 / 255;
-  const pontos: Ponto[] = [];
-  for (const n of niveis) {
-    for (let j = 0; j <= G; j++) {
-      for (let i = 0; i <= G; i++) {
-        if (alfaBilinear(n, i / G, j / G) >= corte) pontos.push([i / G, j / G]);
-      }
-    }
-  }
-  if (pontos.length === 0) return [[0, 0], [1, 0], [1, 1], [0, 1]];
-  const m = (opcoes.margem ?? CONTORNO_MARGEM) / t.lado;
-  const comMargem: Ponto[] = [];
-  for (const [u, v] of cascoConvexo(pontos)) {
-    for (const [du, dv] of [[-m, -m], [m, -m], [m, m], [-m, m]]) {
-      comMargem.push([Math.min(1, Math.max(0, u + du)), Math.min(1, Math.max(0, v + dv))]);
-    }
-  }
-  return simplificarPorFora(cascoConvexo(comMargem), opcoes.vertices ?? CONTORNO_VERTICES);
-}

@@ -13,7 +13,7 @@ function campos() {
 describe('grama — baldes de desenho (2026-12-03)', () => {
   it('ordena cada camada por balde, com cortes que somam a contagem', () => {
     const c = campos();
-    const lote = instanciarGrama(c, superficieJson, { semTeto: true });
+    const lote = instanciarGrama(c, superficieJson);
     const { baldes } = lote;
     expect(baldes.lado).toBe(LADO_BALDE_GRAMA);
     expect([baldes.colunas, baldes.linhas]).toEqual([3, 2]);
@@ -49,12 +49,8 @@ describe('grama — baldes de desenho (2026-12-03)', () => {
 
   it('o mesmo conjunto de instâncias de antes, só reordenado', () => {
     const c = campos();
-    const a = instanciarGrama(c, superficieJson, { semTeto: true });
-    const b = instanciarGrama(c, superficieJson, { semTeto: true });
+    const a = instanciarGrama(c, superficieJson);
+    const b = instanciarGrama(c, superficieJson);
     expect(Array.from(a.matrizesTufos)).toEqual(Array.from(b.matrizesTufos));
-    // Sem teto: mais instâncias (ou as mesmas) que com o teto padrão.
-    const comTeto = instanciarGrama(c, superficieJson);
-    expect(a.tufos).toBeGreaterThanOrEqual(comTeto.tufos);
-    expect(a.cartoes).toBeGreaterThanOrEqual(comTeto.cartoes);
   });
 });

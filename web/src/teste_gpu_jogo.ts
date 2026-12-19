@@ -84,7 +84,7 @@ const CHAVES_OTIM = [
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
-  'aguaCausticasNoShader', 'aguaCausticaNova', 'aguaReflexoDesfoque', 'aguaPocasComRaio',
+  'aguaCausticaNova', 'aguaPocasComRaio',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */

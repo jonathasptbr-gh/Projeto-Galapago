@@ -34,19 +34,21 @@ describe('AG1b — chave desligada: a água de hoje', () => {
     expect(OTIM.aguaContornoLinha).toBe(false);
     expect(estadoChavesDaAgua()).toBe('');
     expect(estadoChavesDaAgua(true)).toBe('');
-    for (const op of [{}, { contorno: true }, { contorno: true, fixa: true }]) {
+    for (const op of [{}, { fixa: true }]) {
       const sh = compilar(materialAguaRasa(undefined, op));
-      // O vértice é o do main 43f66c6 (antes do AG1b); o fragmento, regravado
-      // quando o R8/B45 saiu do shader e o reflexo do ALTA ficou em 16 passos.
-      expect(hash(sh.vertexShader)).toBe('3edec656439fef81');
-      expect(hash(sh.fragmentShader)).toBe('708263d57af722a2');
+      // Regravados no lote 4 da revisão: saíram a variante sem contorno (os
+      // `#ifdef AGUA_CONTORNO`), as chaves da cáustica e do desfoque e os
+      // uniforms sem leitor. Pré-processado, o programa é o de antes menos as
+      // declarações mortas: a imagem não muda.
+      expect(hash(sh.vertexShader)).toBe('032fbcb4a6f44f7d');
+      expect(hash(sh.fragmentShader)).toBe('235c22b12cf6c1f9');
       expect(sh.fragmentShader).toContain(LACO_ANTIGO_HOJE);
       expect(sh.fragmentShader).not.toContain('AG1b');
     }
   });
 
   it('uniforms do ANTIGO desligado: o círculo (x, z, raio) do pé, direção unitária', () => {
-    const sh = compilar(materialAguaRasa(undefined, { contorno: true }));
+    const sh = compilar(materialAguaRasa());
     const s = 0.5, H = ALTURA_PEDRA * s;
     const [meia] = obstaculosNaAgua([{ tipo: 'rocha', x: 3, z: -2, escala: [s, s, s], giro: 0, y: -0.75 * H }], lago(0));
     atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo([meia], true) });
@@ -68,7 +70,7 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
     t.escrever(null as never, true);
     expect(OTIM.aguaContornoLinha).toBe(true);
     expect(estadoChavesDaAgua()).toBe('|ag1b');
-    const f = compilar(materialAguaRasa(undefined, { contorno: true, fixa: true })).fragmentShader;
+    const f = compilar(materialAguaRasa(undefined, { fixa: true })).fragmentShader;
     expect(f).not.toContain(LACO_ANTIGO_HOJE);
     expect(f.split(LACO_ANTIGO_LINHA).length).toBe(2);
     const laco = LACO_ANTIGO_LINHA;
@@ -96,7 +98,7 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
 
   it('a pedra meio afundada manda a seção ao shader: círculo menor e a força no tamanho da direção', () => {
     OTIM.aguaContornoLinha = true;
-    const { uniforms: u } = compilar(materialAguaRasa(undefined, { contorno: true }));
+    const { uniforms: u } = compilar(materialAguaRasa());
     const s = 0.5, H = ALTURA_PEDRA * s;
     const pedra = { tipo: 'rocha', x: 3, z: -2, escala: [s, s, s], giro: 0 };
     const [inteira] = obstaculosNaAgua([{ ...pedra, y: 0.01 }], lago(0));
@@ -124,7 +126,7 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
     const fundo = obstaculosNaAgua([{ ...pedra, y: -H - 2 }], lago(0));
     expect(obstaculosDoModo(fundo, true, true)).toEqual([]);
     OTIM.aguaContornoLinha = true;
-    const { uniforms: u } = compilar(materialAguaRasa(undefined, { contorno: true }));
+    const { uniforms: u } = compilar(materialAguaRasa());
     atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo(raso, true, true) });
     expect(u.uAguaObstN.value).toBe(0);
     const [encosta] = obstaculosNaAgua([{ ...pedra, y: -H + 0.01 }], lago(0));

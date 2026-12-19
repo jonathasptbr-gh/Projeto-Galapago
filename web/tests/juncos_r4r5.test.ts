@@ -198,7 +198,7 @@ describe('B40 — a faixa do junco na água', () => {
     ];
     const linhas = Array.from({ length: 16 }, () => '#'.repeat(16));
     const campos = prepararCamposGrama(linhas, { origem: [0, 0] });
-    const lote = instanciarGrama(campos, superficieJson, { semTeto: true, beira: cartoes });
+    const lote = instanciarGrama(campos, superficieJson, { beira: cartoes });
     expect(lote.beira).toBe(2);
     const iJunco = lote.tonsBeira[0] === CARTAO_JUNCO ? 0 : 1;
     expect(lote.aguaBeira![iJunco]).toBeCloseTo(0.42);

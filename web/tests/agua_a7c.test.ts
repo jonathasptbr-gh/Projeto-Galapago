@@ -187,7 +187,7 @@ describe('A7c — lâmina só no recorte da câmera', () => {
 
 describe('A7c — lama × poça sem bordas retas', () => {
   const compilarAgua = () => {
-    const mat = materialAguaRasa(undefined, { contorno: true });
+    const mat = materialAguaRasa();
     const shader = {
       uniforms: {} as Record<string, THREE.IUniform>,
       vertexShader: THREE.ShaderLib.lambert.vertexShader,

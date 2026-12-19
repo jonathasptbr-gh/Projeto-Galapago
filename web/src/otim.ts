@@ -113,13 +113,6 @@ export const OTIM = {
   sombraFragmentoVazio: true,
   // --- Grama ---
   /**
-   * L2.1/C8 [reserva, desligada]: os buffers de instância da grama sobem na
-   * montagem do chunk, e não no quadro em que o trecho entra na tela. Sobe
-   * TODOS os trechos montados (os que nunca entram na tela também): mais
-   * memória de GPU e job de montagem mais longo, não medidos no aparelho.
-   */
-  subirGramaNaMontagem: false,
-  /**
    * L2.2: pré-passe de profundidade dos cartões. Uma gêmea de cada malha de
    * cartão (mesma geometria, mesmo buffer de instância, `renderOrder` −2) grava
    * só a profundidade com o MESMO vértice e o mesmo teste de alfa; o cartão
@@ -130,8 +123,7 @@ export const OTIM = {
    * Ligada por padrão desde 2026-12-16 (operador): no aparelho (S24 Ultra,
    * 0.1.38, TESTE DE GPU na mata) o pré-passe poupou 14,9 ms do quadro medido
    * (−22 %), com os 8 blocos entre 3 e 21 ms — a grama é limitada por
-   * fragmento também no celular. Sem furos vistos pelo operador; se aparecerem
-   * (driver que ignore o `invariant`), a reserva é `gramaAntesDoChao`.
+   * fragmento também no celular. Sem furos vistos pelo operador.
    */
   prepasseCartoes: true,
   /**
@@ -235,12 +227,6 @@ export const OTIM = {
    */
   copaCaidaRala: true,
   /**
-   * AC16 [medição]: a lâmina calcula as cáusticas (o de hoje). Nenhuma etapa
-   * do TESTE DE GPU a desliga hoje; desligada, o programa sem elas (o teto do
-   * que qualquer cáustica custa).
-   */
-  aguaCausticasNoShader: true,
-  /**
    * AC16 [escolha, desligada]: a cáustica nova (rede de células numa textura
    * pequena, duas leituras) no lugar da de hoje (dois ruídos de valor). O
    * botão CÁUSTICA em TESTES DA VERSÃO e a etapa `agua-caustica-nova` ligam.
@@ -255,24 +241,12 @@ export const OTIM = {
    */
   aguaContornoLinha: false,
   /**
-   * AC16 [medição]: o reflexo por tela borra o acerto com 4 vizinhos no ALTA
-   * (o de hoje). Nenhuma etapa do TESTE DE GPU a desliga hoje; desligada, o
-   * acerto sem desfoque.
-   */
-  aguaReflexoDesfoque: true,
-  /**
    * AC16 [medição]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
    * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças
    * refletem só o céu pintado.
    */
   aguaPocasComRaio: true,
-  /**
-   * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
-   * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
-   * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.
-   */
-  gramaAntesDoChao: false,
   // --- Passe final ---
   /**
    * AC4: nitidez (RCAS do FSR 1) dentro do passe final, contra o amolecido da

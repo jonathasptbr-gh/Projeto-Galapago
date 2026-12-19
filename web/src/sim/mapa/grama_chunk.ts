@@ -578,7 +578,6 @@ export function gramaDosChunks(
   const cartoesBeira = cartoesDaBeira([...plantasDaBeiraDoRelevo(...areaBeira, semente), ...moitasDaMataDoRelevo(...areaBeira, semente)]);
   const lote = instanciarGrama(campos, superficieJson, {
     beira: cartoesBeira,
-    semTeto: true,
     alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
     pertoDaAgua: beira?.perto,
     deitarNaAgua: beira?.deitar,

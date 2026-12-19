@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { criarChao } from '../src/chao_view';
-import { criarGrama } from '../src/grama_view';
-import { CARTAO_LADO, texturaCartao } from '../src/grama_textura';
+import { criarGrama } from './ferramentas/grama_janela';
+import { CARTAO_LADO, texturaCartaoPintada } from '../src/grama_textura';
 import { criarNuvens } from '../src/nuvens';
 import superficieJson from '../src/data/superficie.json';
 import { X0 } from '../src/sim/natureza';
@@ -18,8 +18,9 @@ import { X0 } from '../src/sim/natureza';
  *   desligado: grama fina não paga o passe de sombra);
  * - o patch de nuvem (`comSombraDeNuvens`) ficou ENCADEADO nos dois materiais,
  *   com os MESMOS uniforms do chão, e as âncoras continuam únicas;
- * - a textura do cartão ficou escura na base e clara na ponta (gradiente
- *   gravado na arte), com o alfa binário e vazio nos cantos;
+ * - a textura do cartão (a pintada, E5) é mais escura na base que na ponta
+ *   (gradiente gravado fraco; o forte é do shader), com o alfa binário e
+ *   vazio nos cantos;
  * - o AO por instância (hash da posição) está no shader das duas camadas;
  * - o chão escurece 10% onde a máscara de grama diz que há grama.
  *
@@ -167,7 +168,7 @@ describe('grama — orla encolhida no desenho', () => {
 
 describe('grama — sombreamento artificial', () => {
   it('a textura do cartão é escura na base e clara na ponta, alfa binário', () => {
-    const tex = texturaCartao();
+    const tex = texturaCartaoPintada();
     const dados = tex.dados;
     const lado = CARTAO_LADO;
 
@@ -188,9 +189,9 @@ describe('grama — sombreamento artificial', () => {
     };
     const baixo = media(0, lado / 2);
     const alto = media(lado / 2, lado);
-    // O gradiente gravado (0,45 → 1,0) tem de aparecer na média: a metade de
-    // baixo é bem mais escura que a de cima.
-    expect(baixo).toBeLessThan(alto * 0.85);
+    // O gradiente gravado (fraco na arte pintada: 0,78 → 1,0; a base escura e
+    // fria é do shader) aparece na média: a metade de baixo é mais escura.
+    expect(baixo).toBeLessThan(alto * 0.95);
     expect(alto).toBeGreaterThan(150);
 
     // Alfa continua BINÁRIO (0 ou 255) e os cantos continuam vazios.

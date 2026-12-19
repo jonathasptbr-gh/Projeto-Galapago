@@ -7,7 +7,7 @@ import { obstaculosDoModo, obstaculosNaAgua } from '../src/sim/agua_fluidez';
  * botão; o R8 e o B45 saíram do shader e da CPU.
  */
 function fragmento(): { f: string; u: Record<string, { value: unknown }> } {
-  const mat = materialAguaRasa(undefined, { contorno: true });
+  const mat = materialAguaRasa();
   const shader = {
     uniforms: {} as Record<string, { value: unknown }>,
     vertexShader: '#include <common>\n#include <begin_vertex>',

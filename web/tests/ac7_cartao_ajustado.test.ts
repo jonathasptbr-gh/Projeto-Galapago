@@ -1,16 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { CARTAO_CONTORNO, texturaCartaoPintada } from '../src/grama_textura';
 import {
-  CARTAO_CONTORNO,
   CONTORNO_CORTE,
   CONTORNO_NIVEIS,
   alfaBilinear,
   areaPoligono,
   contornoDoCartao,
   mipsDoAlfa,
-  texturaCartao,
-  texturaCartaoPintada,
-} from '../src/grama_textura';
+} from './ferramentas/contorno_cartao';
 import { INDICES_CARTAO, comCartaoAjustado, geometriaCartao } from '../src/grama_view';
 import { OTIM } from '../src/otim';
 
@@ -45,12 +43,11 @@ describe('AC7 — cartão ajustado ao contorno', () => {
     OTIM.cartaoAjustado = chave;
   });
 
-  it('mede o vazio: mais da metade do quadrado é alfa 0 nas duas texturas', () => {
-    for (const t of [texturaCartaoPintada(), texturaCartao()]) {
-      let cheio = 0;
-      for (let i = 3; i < t.dados.length; i += 4) if (t.dados[i] > 0) cheio++;
-      expect(1 - cheio / (t.lado * t.lado)).toBeGreaterThan(0.5);
-    }
+  it('mede o vazio: mais da metade do quadrado é alfa 0', () => {
+    const t = texturaCartaoPintada();
+    let cheio = 0;
+    for (let i = 3; i < t.dados.length; i += 4) if (t.dados[i] > 0) cheio++;
+    expect(1 - cheio / (t.lado * t.lado)).toBeGreaterThan(0.5);
   });
 
   it('o contorno gravado contém todo alfa acima do corte do cartão do jogo (mips 0..4, grade 4× mais fina)', () => {
@@ -73,13 +70,12 @@ describe('AC7 — cartão ajustado ao contorno', () => {
     expect(areaPoligono(CARTAO_CONTORNO) - areaPoligono(gerado)).toBeLessThan(0.002);
   });
 
-  it('o gerador cobre também a textura fina (de reserva) e com mais vértices', () => {
-    for (const t of [texturaCartao(), texturaCartaoPintada()]) {
-      for (const n of [4, 8]) {
-        const p = contornoDoCartao(t, { vertices: n });
-        expect(p.length).toBeLessThanOrEqual(n);
-        expect(cortados(t, p, 512)).toBe(0);
-      }
+  it('o gerador cobre a textura também com mais vértices', () => {
+    const t = texturaCartaoPintada();
+    for (const n of [4, 8]) {
+      const p = contornoDoCartao(t, { vertices: n });
+      expect(p.length).toBeLessThanOrEqual(n);
+      expect(cortados(t, p, 512)).toBe(0);
     }
   });
 

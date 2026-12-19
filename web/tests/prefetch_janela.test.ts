@@ -21,7 +21,7 @@ import {
   prepararCamposGrama,
 } from '../src/sim/grama_lote';
 import { alturaEm, lerGrama, semearCartoes } from '../src/sim/vegetacao';
-import { criarGrama } from '../src/grama_view';
+import { criarGrama } from './ferramentas/grama_janela';
 import { criarChao } from '../src/chao_view';
 import {
   campoAguaDaJanela,

@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemFlora } from '../src/sim/flora_plano';
 import {
   ABRIGA, MANCHA_CONTATO, MANCHA_PADRAO, RAIO_PLANTA, SOMBRA_MOITA, TRIANGULOS_SOMBRA_MOITA,
-  abrigoDePlantasEm, abrigoMaisPerto, escuroDoCampo, escuroNaAltura, manchaComSol, moitasDaBeira,
-  pesoDaCamada, plantasDeAbrigo, sombraDasMoitas,
+  abrigoDePlantasEm, abrigoMaisPerto, manchaComSol, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
 import type { PlantaBeira } from '../src/sim/mapa/beira_plantas';
 import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
@@ -32,11 +31,6 @@ describe('R14c: sem mancha nas plantas e nos bichos; o aprovado fica fixo', () =
 });
 
 describe('R14: a conta da mancha (a do disco do cogumelo)', () => {
-  it('na borda a escuridão é a força; some no alcance', () => {
-    expect(escuroDoCampo(0, MANCHA_PADRAO.alcance)).toBe(1);
-    expect(escuroDoCampo(MANCHA_PADRAO.alcance, MANCHA_PADRAO.alcance)).toBe(0);
-    expect(escuroDoCampo(Infinity, 1)).toBe(0);
-  });
   it('sem sol: mais fraca, mais difusa e no pé; com sol, puxada para o lado oposto', () => {
     const semSol = manchaComSol(MANCHA_PADRAO, 0);
     expect(semSol.desvio).toBe(0);
@@ -45,13 +39,7 @@ describe('R14: a conta da mancha (a do disco do cogumelo)', () => {
     expect(semSol.alcance).toBeGreaterThan(MANCHA_PADRAO.alcance);
     expect(manchaComSol(MANCHA_PADRAO, 1).desvio).toBeCloseTo(MANCHA_CONTATO.desvio);
   });
-  it('a grama escurece a partir da base; a camada de cima é oca debaixo do pé', () => {
-    const e = 0.6;
-    const [c0, c1, c2] = MANCHA_CONTATO.camadas;
-    expect(escuroNaAltura(e, 0)).toBeCloseTo(e, 6);
-    expect(escuroNaAltura(e, (c0 + c1) / 2)).toBeGreaterThan(escuroNaAltura(e, (c1 + c2) / 2));
-    expect(escuroNaAltura(e, c2 + 0.05)).toBe(0);
-    expect(pesoDaCamada(2, -1)).toBe(0);
+  it('as partes das camadas da grama somam a escuridão inteira', () => {
     expect(MANCHA_CONTATO.pesos.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
   });
 });

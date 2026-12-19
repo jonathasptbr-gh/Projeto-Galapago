@@ -89,8 +89,6 @@ function materialSoSombra(): THREE.MeshBasicMaterial {
 
 /** Lados do disco da mancha de ponto. */
 const LADOS_PONTO = 6;
-/** Triângulos de uma mancha de ponto: 3 camadas × (miolo em leque + anel). */
-export const TRIANGULOS_PONTO = MANCHA_CONTATO.camadas.length * LADOS_PONTO * 3;
 
 let geoPonto: THREE.BufferGeometry | null = null;
 /**

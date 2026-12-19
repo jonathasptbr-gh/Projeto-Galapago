@@ -430,11 +430,9 @@ FPS não medidos.
 
 O [estudo AC16](../estudos/agua/README.md) mede onde a água gasta. O jogo não
 muda: [`agua_medicao.ts`](../../web/src/agua_medicao.ts) põe, no começo do
-fragmento da lâmina, `#define`s que recolocam os trechos de hoje
-(`AGUA_CAUSTICA_RUIDO`, `AGUA_REF_DESFOQUE`); as chaves
-`OTIM.aguaCausticasNoShader`, `aguaReflexoDesfoque` e `aguaPocasComRaio`
-(ligadas) só o TESTE DE GPU troca, nas etapas `agua-*` depois de
-`agua-luz`. A chave das poças vale só na lâmina das poças e da cheia
+fragmento da lâmina, os `#define`s das chaves fora do padrão; a chave
+`OTIM.aguaPocasComRaio` (ligada) só o TESTE DE GPU troca, nas etapas
+`agua-*` depois de `agua-luz`, e vale só na lâmina das poças e da cheia
 (`AGUA_SEM_RAIO`).
 
 **Cáustica nova** (escolha, desligada): `OTIM.aguaCausticaNova` troca os dois
@@ -586,8 +584,7 @@ não é a GPU do celular: FPS real se confere no aparelho com `?debug=1`.
 
 A lâmina da grade viva — poças da chuva, água que escorre ou acumula depois
 de cratera/aterro, o trecho solto do rio e o depósito do tiro de teste — usa
-o **mesmo material com contorno** dos lagos e rios (`AGUA_CONTORNO`, mesmo
-programa): linha d'água com espuma fina e marola de beira, transparência pela
+o **mesmo material com contorno** dos lagos e rios (mesmo programa): linha d'água com espuma fina e marola de beira, transparência pela
 profundidade com cáusticas (A2), reflexo R2, brilho B2, correnteza, marolas,
 anéis de chuva, rastro e contato da criatura, anéis em pedra/tronco (A5) e a
 turbidez do pântano na costura (A6). Os perfis seguem só por uniforms. A malha

@@ -41,8 +41,7 @@ describe('estilo E6 — água e céu', () => {
   it('a água usa a paleta dos dados e a mesma em todos os materiais', () => {
     const s = compilar(materialAguaRasa());
     expect(s.fragmentShader).toContain('mix(uAguaRasa, uAguaFunda, profCor)');
-    expect(s.fragmentShader).toContain('uAguaReflexo * diffuseColor.a');
-    expect(s.fragmentShader).toContain('reflexoSol');
+    expect(s.fragmentShader).toContain('fresnelRef * uAguaReflexo');
     expect(s.fragmentShader).not.toContain('uAguaEstilo');
     configurarEstiloAgua(ESTILO_PADRAO.agua);
     const u = s.uniforms;
@@ -75,7 +74,7 @@ describe('estilo E6 — água e céu', () => {
   });
 
   it('A2: lago com leito, absorção por canal, refração e cáusticas por perfil', () => {
-    const s = compilar(materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true }));
+    const s = compilar(materialAguaRasa(PALETA_AGUA_INTERIOR));
     expect(s.vertexShader).toContain('vProfAgua = profAgua;');
     // A6: no pântano a absorção mistura para a turva pela turbidez do vértice.
     expect(s.fragmentShader).toContain('exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo)');
@@ -120,11 +119,8 @@ describe('estilo E6 — água e céu', () => {
   });
 
   it('A3: reflexo por tela — raio na cena, céu pintado, cópia de profundidade por perfil', () => {
-    const lago = materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true });
+    const lago = materialAguaRasa(PALETA_AGUA_INTERIOR);
     const s = compilar(lago);
-    // O raio e o céu pintado só existem no lago (a poça segue no material antigo).
-    expect(lago.defines).toHaveProperty('AGUA_CONTORNO');
-    expect(materialAguaRasa().defines).toBeUndefined();
     expect(s.fragmentShader).toContain('vec4 aguaReflexoTela(vec3 origem, vec3 dir)');
     expect(s.fragmentShader).toContain('reflect(uAguaCamDir, normalRef)');
     expect(s.fragmentShader).toContain('smoothstep(-0.06, 0.6, dirRef.y)');

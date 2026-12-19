@@ -128,9 +128,6 @@ describe('T5 — chuva, encosta e poça visível', () => {
     expect(shader.vertexShader).toContain('vAguaXZ = vAguaMundo.xz;');
     expect(shader.fragmentShader).toContain('float cobertura = diffuseColor.a;');
     expect(shader.fragmentShader).toContain('aguaRuido(vAguaXZ');
-    expect(shader.fragmentShader).toContain('float contato = smoothstep');
-    expect(shader.fragmentShader).toContain('vec3 vistaAgua = normalize');
-    expect(shader.fragmentShader).toContain('float reflexoSol = pow');
     const outro = materialAguaRasa();
     const shaderFixo = {
       vertexShader: THREE.ShaderLib.lambert.vertexShader,
@@ -140,13 +137,14 @@ describe('T5 — chuva, encosta e poça visível', () => {
     outro.onBeforeCompile(shaderFixo as never, undefined as never);
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 1, 200);
     camera.position.set(0, 30, 0);
-    atualizarLuzDaAgua(2, new THREE.Color('#8a98aa'), new THREE.Vector3(0, 1, 0),
+    camera.updateMatrixWorld();
+    atualizarLuzDaAgua(2, new THREE.Color('#8a98aa'),
       new THREE.Color('#709ac7'), camera, new THREE.Color('#78b4cf'));
     expect(shader.uniforms.uAguaTempo).toBe(shaderFixo.uniforms.uAguaTempo);
     expect(shader.uniforms.uAguaTempo.value).toBe(2);
     expect(shader.uniforms.uAguaCeu.value).toEqual(new THREE.Color('#709ac7'));
     expect(shader.uniforms.uAguaZenite.value).toEqual(new THREE.Color('#78b4cf'));
-    expect((shader.uniforms.uAguaCamera.value as THREE.Vector3).y).toBe(30);
+    expect((shader.uniforms.uAguaCamPos.value as THREE.Vector3).y).toBe(30);
     expect(mat.vertexColors).toBe(true);
     expect(mat.transparent).toBe(true);
     mat.dispose();

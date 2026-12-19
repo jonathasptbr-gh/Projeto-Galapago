@@ -72,8 +72,8 @@ export const Y_NIVEL_1_JOGO = NIVEL_CHAO * ALTURA_NIVEL;
 /**
  * A grama do JOGO numa região: densidade de projeto, sem o teto por janela
  * (decisão do operador, 2026-12-03). A cena em chunks usa `gramaDosChunks`,
- * que passa pela mesma porta (`semTeto`); esta fica para quem semeia uma região
- * já preparada (testes e ferramentas).
+ * que passa pela mesma porta (`instanciarGrama`); esta fica para quem semeia
+ * uma região já preparada (testes e ferramentas).
  */
 export function instanciarGramaDoJogo(
   campos: CamposGrama,
@@ -85,7 +85,7 @@ export function instanciarGramaDoJogo(
   // R1: e deita na água rasa do gramado (as células já vêm de `celulasComGramaNaAgua`).
   const beira = semente === undefined ? undefined
     : margemDaGramaNaArea(campos.origem[0], campos.origem[1], campos.largura, campos.altura, semente);
-  return instanciarGrama(campos, superficieJson, { semTeto: true, alturaChao, pertoDaAgua: beira?.perto, deitarNaAgua: beira?.deitar, crescerNaAgua: beira?.crescer, gastarNaAgua: beira?.gastar });
+  return instanciarGrama(campos, superficieJson, { alturaChao, pertoDaAgua: beira?.perto, deitarNaAgua: beira?.deitar, crescerNaAgua: beira?.crescer, gastarNaAgua: beira?.gastar });
 }
 
 export interface TempoPreparo {

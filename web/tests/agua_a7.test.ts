@@ -228,10 +228,10 @@ describe('água A7 — a lâmina da grade no estilo dos lagos', () => {
     const mat = mesh.material as THREE.MeshLambertMaterial;
     expect(mat.name).toBe('agua_contorno');
     // R7: a poça e a cheia ficam sem maré (só o micro-contorno, BEIRA_POCA).
-    expect(mat.defines).toEqual({ AGUA_CONTORNO: '', BEIRA_POCA: '' });
+    expect(mat.defines).toEqual({ BEIRA_POCA: '' });
     expect(mesh.renderOrder).toBe(3);
     expect(mesh.onBeforeRender.name).toBe('copiarFundoAgua');
-    const lago = materialAguaRasa(undefined, { contorno: true });
+    const lago = materialAguaRasa();
     // Mesmo código de compilação: o three reaproveita o programa dos lagos.
     expect(mat.customProgramCacheKey()).toBe(lago.customProgramCacheKey());
     lago.dispose();

@@ -49,8 +49,6 @@ const VIZINHOS_TRELICA: ReadonlyArray<readonly [number, number]> = [
 ];
 /** Profundidade abaixo da qual a célula conta como seca para o desenho. */
 export const LIMIAR_POCA = 0.005;
-/** Profundidade (unidades) a partir da qual a cobertura é total. */
-export const PROF_CHEIA = 0.03;
 /** Folga da película acima do chão (evita disputa de profundidade com a malha). */
 export const PELICULA = 0.012;
 /**
@@ -99,9 +97,7 @@ const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: numb
 const luzAgua = {
   uAguaTempo: { value: 0 },
   uAguaLuz: { value: new THREE.Color(1, 1, 1) },
-  uAguaSol: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
   uAguaCeu: { value: new THREE.Color('#8eabc1') },
-  uAguaCamera: { value: new THREE.Vector3(0, 20, 10) },
   // A cor do vértice codifica a profundidade na reta rasa→funda da malha;
   // cada material informa os extremos próprios (poça ≠ lago).
   uAguaRasa: { value: new THREE.Color(ESTILO_PADRAO.agua.rasa) },
@@ -149,7 +145,7 @@ const luzAgua = {
   uAguaRaioSol: { value: 0.0133 },
   uAguaRaioLua: { value: 0.0107 },
   // Fluidez (A5): densidade dos anéis de chuva (0 = sem chuva) e camadas pelo
-  // perfil; marolas do lago (0/1); criatura (x, z, anéis, esteira) e a direção
+  // perfil; marolas do lago (0/1); criatura (x, z, anéis; w sem uso) e a direção
   // do movimento; rochas/troncos da margem (x, z, raio), os N mais perto.
   uAguaChuva: { value: 0 },
   // A7c: a casca de lama do chão (relevo_view) levanta `(1 − cobreNeve)·G·lama`
@@ -217,7 +213,7 @@ export function obstaculosDoPerfilAgua(): number {
  */
 export interface FluidezQuadro {
   chuva: number;
-  criatura: { x: number; z: number; aneis: number; esteira: number; dirX: number; dirZ: number } | null;
+  criatura: { x: number; z: number; aneis: number; dirX: number; dirZ: number } | null;
   obstaculos: readonly ObstaculoAgua[];
   epicentros?: readonly EpicentroAgua[];
   /** Quatro patas em mundo (x0, z0, …, x3, z3), dos ossos do modelo. */
@@ -228,20 +224,26 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
   luzAgua.uAguaChuva.value = Math.max(0, Math.min(1, f.chuva));
   const c = f.criatura;
   if (c) {
-    luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, c.esteira);
+    luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, 0);
     const l = Math.hypot(c.dirX, c.dirZ);
     if (l > 1e-4) luzAgua.uAguaCriaturaDir.value.set(c.dirX / l, c.dirZ / l);
-    const d = luzAgua.uAguaCriaturaDir.value;
-    // Sem ossos: a pegada do corpo orientada pela direção (frente ±0,34, lado ±0,18).
-    const pe = (frente: number, lado: number): number[] =>
-      [c.x + d.x * frente - d.y * lado, c.z + d.y * frente + d.x * lado];
-    const p = f.patas?.length === 8 ? f.patas
-      : [...pe(0.34, 0.18), ...pe(0.34, -0.18), ...pe(-0.34, 0.18), ...pe(-0.34, -0.18)];
-    luzAgua.uAguaPatas.value[0].set(p[0], p[1], p[2], p[3]);
-    luzAgua.uAguaPatas.value[1].set(p[4], p[5], p[6], p[7]);
+    // As patas só valem com anéis (o shader as lê dentro de `uAguaCriatura.z > 0`).
+    if (c.aneis > 0) {
+      const [p0, p1] = luzAgua.uAguaPatas.value;
+      const p = f.patas;
+      if (p?.length === 8) {
+        p0.set(p[0], p[1], p[2], p[3]);
+        p1.set(p[4], p[5], p[6], p[7]);
+      } else {
+        // Sem ossos: a pegada do corpo orientada pela direção (frente ±0,34, lado ±0,18).
+        const d = luzAgua.uAguaCriaturaDir.value;
+        const fx = d.x * 0.34, fz = d.y * 0.34, lx = -d.y * 0.18, lz = d.x * 0.18;
+        p0.set(c.x + fx + lx, c.z + fz + lz, c.x + fx - lx, c.z + fz - lz);
+        p1.set(c.x - fx + lx, c.z - fz + lz, c.x - fx - lx, c.z - fz - lz);
+      }
+    }
   } else {
     luzAgua.uAguaCriatura.value.z = 0;
-    luzAgua.uAguaCriatura.value.w = 0;
   }
   const ondas = selecionarEpicentros(f.epicentros ?? [], epicentrosPerfil);
   luzAgua.uAguaEpicentrosN.value = ondas.length;
@@ -390,10 +392,10 @@ export function configurarEstiloAgua(e: EstiloAgua): void {
 }
 
 /**
- * Por quadro: tempo, luz, sol e as cores do céu (horizonte = `ceu`, a da névoa;
+ * Por quadro: tempo, luz e as cores do céu (horizonte = `ceu`, a da névoa;
  * `zenite` o alto do domo; o reflexo pinta o gradiente entre as duas). A câmera
- * é a do jogo: as poças leem a posição dela; o lago relê a matriz exata do
- * quadro em `copiarFundoAgua`.
+ * é a do jogo: a lâmina relê a matriz exata do quadro (`atualizarCameraAgua`).
+ * Os astros (`LuminaresAgua`) acendem o brilho do sol e da lua.
  */
 export interface LuminaresAgua {
   sol: THREE.Vector3;
@@ -447,17 +449,15 @@ export function luzDaAgua(): THREE.Color {
 }
 
 export function atualizarLuzDaAgua(
-  tempo: number, luz: THREE.Color, sol: THREE.Vector3,
+  tempo: number, luz: THREE.Color,
   ceu: THREE.Color, camera: THREE.Camera, zenite?: THREE.Color,
   astros?: LuminaresAgua, corSol?: THREE.Color,
 ): void {
   luzAgua.uAguaTempo.value = tempo;
   atualizarBeiraViva(tempo);
   luzAgua.uAguaLuz.value.copy(luz);
-  luzAgua.uAguaSol.value.copy(sol);
   luzAgua.uAguaCeu.value.copy(ceu);
   if (zenite) luzAgua.uAguaZenite.value.copy(zenite);
-  luzAgua.uAguaCamera.value.copy(camera.position);
   atualizarCameraAgua(camera);
   copiarSplatAgua();
   luzAgua.uAguaBrilhoSol.value.setRGB(0, 0, 0);
@@ -507,10 +507,10 @@ export function materialAguaRasa(
   /**
    * Água A1: a malha traz `margemAgua` (distância com sinal à margem, ver
    * `sim/agua_margem`) — água inteira até a beira, linha d'água nítida com
-   * espuma fina e transparência pela profundidade. Sem isto (poças da
-   * simulação), a borda continua saindo da cobertura.
+   * espuma fina e transparência pela profundidade. `fixa`: a lâmina de lagos
+   * e rios (beira viva); sem ela, a das poças e da cheia (água de grade).
    */
-  opcoes: { contorno?: boolean; fixa?: boolean } = {},
+  opcoes: { fixa?: boolean } = {},
 ): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
@@ -523,13 +523,13 @@ export function materialAguaRasa(
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  material.name = opcoes.contorno ? 'agua_contorno' : 'agua_rasa';
+  material.name = 'agua_contorno';
   // AC16: a lâmina das poças e da cheia (grade, sem a fixa) tem a chave própria do raio do reflexo.
-  const poca = !!opcoes.contorno && !opcoes.fixa;
+  const poca = !opcoes.fixa;
   // R7: a beira viva — micro-relevo e ondulação da margem na lâmina fixa (lagos e
   // rios); a poça e a cheia (água de grade) ficam sem ondulação, só com o
   // micro-contorno recuando a borda.
-  if (opcoes.contorno) material.defines = opcoes.fixa ? { AGUA_CONTORNO: '', BEIRA_VIVA: '' } : { AGUA_CONTORNO: '', BEIRA_POCA: '' };
+  material.defines = opcoes.fixa ? { BEIRA_VIVA: '' } : { BEIRA_POCA: '' };
   if (opcoes.fixa) {
     materiaisFixos.add(material);
     material.addEventListener('dispose', () => materiaisFixos.delete(material));
@@ -544,7 +544,6 @@ export function materialAguaRasa(
       .replace('#include <common>', `#include <common>
 varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
-#ifdef AGUA_CONTORNO
 attribute float margemAgua;
 attribute float profAgua;
 attribute vec4 fluxoAgua;
@@ -558,7 +557,6 @@ uniform vec2 uAguaSplatOrigem;
 uniform vec2 uAguaSplatTam;
 uniform float uAguaLama;
 uniform vec2 uAguaSplatNeve;
-#endif
 #ifdef BEIRA_VIVA
 ${BEIRA_VIVA_GLSL}
 attribute vec4 beiraViva;
@@ -574,7 +572,6 @@ varying float vBeiraRecuo;
         '#include <begin_vertex>',
         `#include <begin_vertex>
   vAguaMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
-#ifdef AGUA_CONTORNO
   {
     // A7c: sobe com a casca de lama (mesma conta do relevo_view) e uma folga.
     vec2 aguaSplatUv = (vAguaMundo.xz - uAguaSplatOrigem) / max(uAguaSplatTam, vec2(0.001));
@@ -584,7 +581,6 @@ varying float vBeiraRecuo;
     transformed.y += aguaSobe;
     vAguaMundo.y += aguaSobe;
   }
-#endif
 #ifdef BEIRA_VIVA
   {
     // R7: o nível desenhado sobe e desce com a ondulação da margem (a
@@ -599,12 +595,10 @@ varying float vBeiraRecuo;
   }
 #endif
   vAguaXZ = vAguaMundo.xz;
-#ifdef AGUA_CONTORNO
   vMargemAgua = margemAgua;
   vProfAgua = profAgua;
   vFluxoAgua = fluxoAgua;
-  vTurvoAgua = turvoAgua;
-#endif`,
+  vTurvoAgua = turvoAgua;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -623,9 +617,7 @@ varying float vBeiraAnel;
 varying float vBeiraRecuo;
 #endif
 uniform vec3 uAguaLuz;
-uniform vec3 uAguaSol;
 uniform vec3 uAguaCeu;
-uniform vec3 uAguaCamera;
 uniform vec3 uAguaRasaAntiga;
 uniform vec3 uAguaFundaAntiga;
 uniform vec3 uAguaRasa;
@@ -666,7 +658,6 @@ uniform float uAguaRaioLua;
 float aguaEspumaLinha = 0.0;
 // B45d: a parte da espuma que é o risco da correnteza (a cor dele é suavizada).
 float aguaRiscosLinha = 0.0;
-#ifdef AGUA_CONTORNO
 varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
@@ -690,7 +681,6 @@ uniform float uAguaObstN;
 // Cada obstáculo: o segmento (ou o centro duas vezes) e a correnteza com o raio.
 uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];
 uniform vec4 uAguaObstFlu[${MAX_OBSTACULOS_AGUA}];
-#endif
 // Hash INTEIRO do canto da grade (A5c, rodada 3). O de seno amplificava 1 ulp:
 // o compilador do celular reassocia dot(i + (1,0), k) e o mesmo canto saía com
 // dois valores nas duas células vizinhas — cortes retos na linha d'água (o
@@ -710,7 +700,6 @@ float aguaRuido(vec2 p) {
   return mix(mix(aguaHash(i), aguaHash(i + vec2(1.0, 0.0)), u.x),
              mix(aguaHash(i + vec2(0.0, 1.0)), aguaHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
-#ifdef AGUA_CONTORNO
 // Fluidez (A5). Correnteza: ruído levado pelo fluxo em DUAS fases (mapa de
 // fluxo): cada fase anda dir·v·t e reinicia a cada ciclo; o peso triangular
 // esconde o reinício. É uma fase só desta camada — as ondas da normal e a
@@ -887,11 +876,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         // compatível. MÉDIA não paga essas quatro amostras adicionais.
         float raioPx = (1.0 - uAguaRefNitidez) * (1.5 + 9.0 * fracao);
         vec3 cor = amostra.rgb;
-#ifdef AGUA_REF_DESFOQUE
         if (uAguaRefRefino > 3.0 && raioPx > 0.75) {
-#else
-        if (false) {
-#endif
           vec2 r = raioPx / uAguaTela;
           cor = cor * 0.4 + 0.15 * (aguaCorRef(uvh + vec2(r.x, 0.0), prof, amostra.rgb) +
                                     aguaCorRef(uvh - vec2(r.x, 0.0), prof, amostra.rgb) +
@@ -907,8 +892,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     dAnt = diff;
   }
   return vec4(0.0);
-}
-#endif`,
+}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -920,8 +904,6 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     vec3 eixoAgua = uAguaFundaAntiga - uAguaRasaAntiga;
     float profCor = clamp(dot(diffuseColor.rgb - uAguaRasaAntiga, eixoAgua) / max(1e-5, dot(eixoAgua, eixoAgua)), 0.0, 1.0);
     diffuseColor.rgb = mix(uAguaRasa, uAguaFunda, profCor);
-    float n = aguaRuido(vAguaXZ * 1.1) * 0.7 + aguaRuido(vAguaXZ * 2.9) * 0.3;
-#ifdef AGUA_CONTORNO
     // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
     // Cristalino (A1): a margem é a linha onde o plano encontra o chão; um
@@ -1115,48 +1097,28 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
     aguaCobertura = recorte * cobertura;
     diffuseColor.a = aguaCobertura;
-#else
-    float borda = smoothstep(0.06, 0.36, cobertura + (n - 0.5) * 0.24);
-    // Brilho de contato com terra/pedra: acompanha o recorte, nunca vira
-    // uma fita reta. Duas oscilações lentas custam menos que outra textura.
-    float contato = smoothstep(0.12, 0.42, cobertura) *
-                    (1.0 - smoothstep(0.64, 0.95, cobertura));
-    float marola = 0.5 + 0.5 * sin(vAguaXZ.x * 2.1 + vAguaXZ.y * 1.4 - uAguaTempo * 0.8 + n * 2.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, uAguaEspuma, contato * marola * uAguaEspumaForca);
-    diffuseColor.a = borda * (0.40 + 0.50 * cobertura);
-#endif
   }`,
       )
       .replace(
         'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
         `vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-  // Vista: a câmera é ortográfica, então no lago a direção de visão é uma só (a
-  // do quadro). As poças (material antigo) aproximam o reflexo do céu pela
-  // posição da câmera, sem tela extra nem deslocar a altura (a linha segue o chão).
-#ifdef AGUA_CONTORNO
+  // Vista: a câmera é ortográfica, então a direção de visão é uma só (a do quadro).
   vec3 vistaAgua = -uAguaCamDir;
-#else
-  vec3 vistaAgua = normalize(uAguaCamera - vAguaMundo);
-#endif
   vec3 normalAgua = vec3(
     0.055 * sin(vAguaXZ.x * 1.7 + vAguaXZ.y * 0.8 - uAguaTempo * 1.0),
     1.0,
     0.045 * sin(vAguaXZ.x * 0.9 - vAguaXZ.y * 1.6 + uAguaTempo * 0.72)
   );
-#ifdef AGUA_CONTORNO
   // A4: terceira direção não comensurável quebra a repetição das duas ondas;
   // só a normal muda. Mantém a ondulação pequena da refração e do R2 nítido.
   float ondaCurta = sin(dot(vAguaXZ, vec2(-2.63, 1.17)) - uAguaTempo * 1.23);
   normalAgua.xz += vec2(-0.012, 0.006) * ondaCurta;
   // Soma limitada: capilar B2 continua no mundo, sem nova textura ou passe.
   normalAgua.xz += aguaRastroInclinacao / max(1.0, length(aguaRastroInclinacao) / 0.14);
-#endif
   normalAgua = normalize(normalAgua);
   float luzSuperficie = clamp(max(uAguaLuz.r, max(uAguaLuz.g, uAguaLuz.b)), 0.0, 1.0);
-  float fresnelAgua = pow(1.0 - clamp(dot(normalAgua, vistaAgua), 0.0, 1.0), 3.0);
   // A espuma é branca e fosca: nem reflexo de céu nem brilho por cima dela.
   float semEspuma = 1.0 - aguaEspumaLinha;
-#ifdef AGUA_CONTORNO
   {
     // Transparência e profundidade (A2). Lei de Beer por canal: o vermelho
     // some primeiro, então o raso deixa o leito em verde-água e o fundo fica
@@ -1169,7 +1131,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     vec3 transm = exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
     // Cáusticas: a rede clara onde dois ruídos em deriva se cruzam, no leito
     // raso e só com luz; somem no fundo.
-#if defined(AGUA_CAUSTICA_NOVA)
+#ifdef AGUA_CAUSTICA_NOVA
     // AC16 (escolha, desligada): a rede de células numa textura de 128² que
     // repete a cada ~3,3 u, lida duas vezes em escalas e derivas diferentes; o
     // mínimo das duas dá linhas finas que se cruzam e mudam devagar (a forma
@@ -1178,14 +1140,11 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
     float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
     float causticaRede = min(1.0, min(k1, k2) * 1.5);
-#elif defined(AGUA_CAUSTICA_RUIDO)
+#else
     vec2 pc = vAguaXZ * 3.2 + normalAgua.xz * 2.0;
     float c1 = aguaRuido(pc + vec2(uAguaTempo * 0.21, uAguaTempo * 0.13));
     float c2 = aguaRuido(pc * 1.37 + vec2(-uAguaTempo * 0.17, uAguaTempo * 0.19) + 7.3);
     float causticaRede = 1.0 - smoothstep(0.0, 0.1, abs(c1 - c2));
-#else
-    // AC16 (medição): sem cáustica nenhuma.
-    float causticaRede = 0.0;
 #endif
     float caustica = causticaRede *
                      smoothstep(0.01, 0.05, profAgua) * (1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua)) *
@@ -1279,18 +1238,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     if (dot(uAguaBrilhoLua, vec3(1.0)) > 0.0)
       brilho += uAguaBrilhoLua * min(60.0 * aguaReflexoAstro(uAguaAstroLua, uAguaRaioLua, gAgua, vistaAgua), 2.0);
   }
-  outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);
-#else
-  outgoingLight = mix(outgoingLight, uAguaCeu * luzSuperficie,
-                      (0.08 + fresnelAgua * 0.38) * uAguaReflexo * diffuseColor.a * semEspuma);
-  // Poças: material anterior, sem a trilha de lago/rio.
-  float reflexoSol = pow(max(0.0, dot(reflect(-normalize(uAguaSol), normalAgua), vistaAgua)), 42.0);
-  float faisca = aguaRuido(vAguaXZ * 3.1 + vec2(uAguaTempo * 0.35, -uAguaTempo * 0.22)) *
-                 aguaRuido(vAguaXZ * 4.7 + vec2(-uAguaTempo * 0.27, uAguaTempo * 0.31) + 17.3);
-  float cintilacao = smoothstep(0.5, 0.8, faisca);
-  outgoingLight += uAguaLuz * (0.18 * reflexoSol + 0.04 * cintilacao)
-                   * diffuseColor.a * semEspuma;
-#endif`,
+  outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);`,
       );
     // AC16: as chaves de medição (`agua_medicao`) entram como #define no começo.
     shader.fragmentShader = definesDaAgua(poca) + shader.fragmentShader;
@@ -1720,7 +1668,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   const estado = { pedacos: 0, quadros: 0, maiorPorQuadro: 0, recomecos: 0 };
   // A7: o mesmo material com contorno dos lagos e rios (linha d'água, A2, R2,
   // B2, fluidez), o mesmo programa: os perfis só trocam uniforms.
-  const material = materialAguaRasa([RASA, FUNDA], { contorno: true });
+  const material = materialAguaRasa([RASA, FUNDA]);
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
   mesh.name = 'pocas_relevo';
   // Ordem fixa: lagos/rios (2) e depois esta lâmina (3), que cobre a faixa

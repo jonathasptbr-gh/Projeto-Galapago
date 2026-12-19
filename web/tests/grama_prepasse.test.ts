@@ -4,7 +4,6 @@ import superficieJson from '../src/data/superficie.json';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import {
   DEFINE_INVARIANTE,
-  ORDEM_GRAMA_ANTES_DO_CHAO,
   ORDEM_PREPASSE,
   criarSistemaGrama,
 } from '../src/grama_view';
@@ -17,8 +16,8 @@ import { OTIM } from '../src/otim';
  * passagem) com `invariant gl_Position` nos dois; (2) o fragmento do
  * pré-passe só faz o teste de alfa do three; (3) o estado de profundidade
  * segue a chave; (4) cada malha de cartão tem a gêmea com a mesma geometria,
- * o mesmo buffer de instância, o mesmo recorte e a mesma visibilidade; (5) a
- * reserva põe a grama antes do chão. A imagem (0 px) é a captura à parte.
+ * o mesmo buffer de instância, o mesmo recorte e a mesma visibilidade. A
+ * imagem (0 px) é a captura à parte.
  */
 
 interface ShaderFalso {
@@ -55,7 +54,6 @@ beforeEach(() => {
 
 afterEach(() => {
   OTIM.prepasseCartoes = true;
-  OTIM.gramaAntesDoChao = false;
 });
 
 describe('L2.2 — pré-passe de profundidade dos cartões', () => {
@@ -181,14 +179,5 @@ describe('L2.2 — pré-passe de profundidade dos cartões', () => {
     for (const g of gemeas) g.addEventListener('dispose', () => soltas++);
     m.dispose();
     expect(soltas).toBe(gemeas.length);
-  });
-
-  it('reserva: com gramaAntesDoChao as quatro camadas vão a renderOrder −1 (a gêmea segue antes)', () => {
-    const { m, gemeas } = montar();
-    const todas = [...m.camadas.cartoes, ...m.camadas.tufos, ...m.camadas.flores, ...m.camadas.beira];
-    expect(todas.every((c) => c.renderOrder === 0)).toBe(true);
-    OTIM.gramaAntesDoChao = true;
-    expect(todas.every((c) => c.renderOrder === ORDEM_GRAMA_ANTES_DO_CHAO)).toBe(true);
-    expect(gemeas.every((g) => g.renderOrder < ORDEM_GRAMA_ANTES_DO_CHAO)).toBe(true);
   });
 });

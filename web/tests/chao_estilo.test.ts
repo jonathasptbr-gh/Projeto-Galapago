@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { criarChao } from '../src/chao_view';
 import { criarSistemaGrama } from '../src/grama_view';
-import {
-  CARTAO_LADO,
-  laminasDoCartao,
-  laminasDoCartaoPintado,
-  texturaCartao,
-  texturaCartaoPintada,
-} from '../src/grama_textura';
+import { CARTAO_LADO, laminasDoCartaoPintado, texturaCartaoPintada } from '../src/grama_textura';
 import { NOMES_ESTILO_CHAO, matiz } from '../src/estilo_chao';
 import { ESTILO_PADRAO } from '../src/estilo';
 import { criarNuvens } from '../src/nuvens';
@@ -71,8 +65,8 @@ describe('estilo E5 — chão e grama pintados', () => {
     const pintada = texturaCartaoPintada();
     expect(mat.map).not.toBeNull();
     expect((mat.map!.image as { width: number }).width).toBe(pintada.lado);
-    // 7 pinceladas largas, não as 12 lâminas finas da arte-base.
-    expect(laminasDoCartaoPintado().length).toBeLessThan(laminasDoCartao().length);
+    // 7 pinceladas largas, não as 12 lâminas finas da arte-base de antes.
+    expect(laminasDoCartaoPintado().length).toBeLessThan(12);
   });
 
   it('estados (E8): o matiz pintado da lâmina segue a estação sem recompilar', () => {
@@ -108,13 +102,13 @@ describe('estilo E5 — chão e grama pintados', () => {
   });
 
   it('a arte pintada tem lâminas mais largas e cobre ao menos o mesmo que a antiga', () => {
-    const antiga = laminasDoCartao();
+    // A arte-base de antes: 12 lâminas de 7–14 px, 35 % do quadrado com alfa.
     const pintada = laminasDoCartaoPintado();
-    expect(Math.min(...pintada.map((l) => l.largura))).toBeGreaterThan(Math.max(...antiga.map((l) => l.largura)));
-    expect(pintada.length).toBeLessThan(antiga.length);
+    expect(Math.min(...pintada.map((l) => l.largura))).toBeGreaterThan(14);
+    expect(pintada.length).toBeLessThan(12);
     const t = texturaCartaoPintada();
     expect(t.lado).toBe(CARTAO_LADO);
-    expect(cobertura(t.dados)).toBeGreaterThanOrEqual(cobertura(texturaCartao().dados));
+    expect(cobertura(t.dados)).toBeGreaterThanOrEqual(0.35);
     const alfa = (x: number, y: number) => t.dados[(y * CARTAO_LADO + x) * 4 + 3];
     const ult = CARTAO_LADO - 1;
     for (const [x, y] of [[0, 0], [ult, 0], [0, ult], [ult, ult]]) expect(alfa(x, y)).toBe(0);

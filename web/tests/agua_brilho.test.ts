@@ -82,8 +82,8 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     expect(ceu.luminaresAgua.raioLua).toBeCloseTo((escala * 0.5 * 0.46) / 90, 6);
     expect(ceu.luminaresAgua.raioLua).toBeLessThan(ceu.luminaresAgua.raioSol);
     const cam = new THREE.OrthographicCamera(-8, 8, 4, -4, 1, 200);
-    atualizarLuzDaAgua(1, ceu.luzCena, new THREE.Vector3(0, 1, 0), ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
-    const mat = materialAguaRasa(undefined, { contorno: true });
+    atualizarLuzDaAgua(1, ceu.luzCena, ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
+    const mat = materialAguaRasa();
     const shader = { uniforms: {} as Record<string, THREE.IUniform>,
       vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
     mat.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
@@ -108,7 +108,7 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
 
   it('liga cor, intensidade e vista ortográfica por uniforms em todos os perfis', () => {
     const { ceu, atualizar } = preparar();
-    const mat = materialAguaRasa(undefined, { contorno: true });
+    const mat = materialAguaRasa();
     const shader = { uniforms: {} as Record<string, THREE.IUniform>,
       vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
     mat.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
@@ -121,7 +121,7 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     for (const modo of ['cheio', 'reduzido', 'ceu'] as const) {
       configurarQualidadeAgua(modo === 'cheio', modo !== 'ceu', modo);
       atualizar(14, 12);
-      atualizarLuzDaAgua(5, ceu.luzCena, new THREE.Vector3(0, 1, 0), ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
+      atualizarLuzDaAgua(5, ceu.luzCena, ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
       expect(u.uAguaAstroSol.value).toEqual(ceu.luminaresAgua.sol);
       expect((u.uAguaBrilhoSol.value as THREE.Color).r).toBeGreaterThan(0);
       expect((u.uAguaBrilhoLua.value as THREE.Color).r).toBe(0);
@@ -133,14 +133,14 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     const dourado = feixesDoHorario(e.elevacaoSol, ESTILO_PADRAO.atmosfera);
     expect(dourado.dourado).toBeGreaterThan(0.5);
     const cor = new THREE.Color(ESTILO_PADRAO.atmosfera.feixesCorTarde);
-    atualizarLuzDaAgua(6, ceu.luzCena, new THREE.Vector3(0, 1, 0), ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua, cor);
+    atualizarLuzDaAgua(6, ceu.luzCena, ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua, cor);
     expect(u.uAguaBrilhoSol.value).toEqual(cor.clone().multiplyScalar(ceu.luminaresAgua.forcaSol));
     atualizar(14, 0);
-    atualizarLuzDaAgua(7, ceu.luzCena, new THREE.Vector3(0, 1, 0), ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
+    atualizarLuzDaAgua(7, ceu.luzCena, ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
     const luar = u.uAguaBrilhoLua.value as THREE.Color;
     expect(luar.r).toBeGreaterThan(0);
     expect(luar.b / luar.r).toBeLessThan(1.4); // prateado frio, não azul ambiente
-    atualizarLuzDaAgua(8, ceu.luzCena, new THREE.Vector3(0, 1, 0), ceu.corHorizonte, cam);
+    atualizarLuzDaAgua(8, ceu.luzCena, ceu.corHorizonte, cam);
     expect((u.uAguaBrilhoSol.value as THREE.Color).r).toBe(0);
     expect((u.uAguaBrilhoLua.value as THREE.Color).r).toBe(0);
     configurarEstiloAgua({ ...ESTILO_PADRAO.agua, brilho: 0 });

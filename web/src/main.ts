@@ -210,7 +210,6 @@ import { MedidorPerf, perfPedido } from './medidor_perf';
 import { OTIM } from './otim';
 import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
 import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
-import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { criarSobrevivencia } from './sobrevivencia';
@@ -256,8 +255,6 @@ aplicarTestesIniciais(pipeline, modoEnsaio() ? '' : location.search, lerConfigTe
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
-// L2.1/C8: a grama sobe os buffers de instância na montagem do chunk.
-definirSubidaDaGrama(pipeline.renderer);
 const scene = new THREE.Scene();
 // L1.2: a cena nunca se move (o GL1 só mexe na câmera).
 congelarFixo(scene);
@@ -4166,7 +4163,7 @@ function loop(now: number): void {
     const horaBrilho = feixesDoHorario(ceu.elevacaoSolAgora, ESTILO.atmosfera);
     corFeixeLua.set(ceu.tardeAgora ? ESTILO.atmosfera.feixesCorTarde : ESTILO.atmosfera.feixesCorManha)
       .lerp(ceu.luminaresAgua.corSol, 1 - horaBrilho.dourado);
-    atualizarLuzDaAgua(time, ceu.luzCena, world.sunDir, corCeu, rig.camera, ceu.corZenite,
+    atualizarLuzDaAgua(time, ceu.luzCena, corCeu, rig.camera, ceu.corZenite,
       ceu.luminaresAgua, corFeixeLua);
   }
   const tFluidez = performance.now();

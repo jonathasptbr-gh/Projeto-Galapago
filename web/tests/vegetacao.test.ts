@@ -36,14 +36,9 @@ import {
 } from '../src/sim/vegetacao';
 import { ALTURA, LARGURA, X0, Z0 } from '../src/sim/natureza';
 import { criarChao } from '../src/chao_view';
-import { criarGrama, geometriaCartao, geometriaCerdas } from '../src/grama_view';
-import {
-  CARTAO_LADO,
-  CARTAO_LAMINAS,
-  CARTAO_LAMINAS_MAX,
-  CARTAO_LAMINAS_MIN,
-  texturaCartao,
-} from '../src/grama_textura';
+import { geometriaCartao, geometriaCerdas } from '../src/grama_view';
+import { criarGrama } from './ferramentas/grama_janela';
+import { CARTAO_LADO } from '../src/grama_textura';
 import superficieJson from '../src/data/superficie.json';
 import terrenosJson from '../src/data/terrenos.json';
 
@@ -904,68 +899,6 @@ describe('vegetação — altura do plantio', () => {
   });
 });
 
-describe('grama — textura do cartão (silhueta gerada em código)', () => {
-  const tex = texturaCartao();
-  const alfa = (x: number, y: number) => tex.dados[(y * CARTAO_LADO + x) * 4 + 3];
-
-  it('é RGBA 128×128 determinística e sem alfa no fundo', () => {
-    expect(tex.lado).toBe(CARTAO_LADO);
-    expect(tex.dados.length).toBe(CARTAO_LADO * CARTAO_LADO * 4);
-    const deNovo = texturaCartao();
-    expect(Array.from(deNovo.dados)).toEqual(Array.from(tex.dados));
-    // Nada de retângulo: boa parte do cartão é vazia.
-    let opacos = 0;
-    for (let i = 3; i < tex.dados.length; i += 4) if (tex.dados[i] > 0) opacos++;
-    expect(opacos / (CARTAO_LADO * CARTAO_LADO)).toBeLessThan(0.8);
-    expect(opacos / (CARTAO_LADO * CARTAO_LADO)).toBeGreaterThan(0.25);
-  });
-
-  it('tem 8–12 lâminas curvas de larguras e alturas diferentes', () => {
-    expect(tex.laminas.length).toBe(CARTAO_LAMINAS);
-    expect(tex.laminas.length).toBeGreaterThanOrEqual(CARTAO_LAMINAS_MIN);
-    expect(tex.laminas.length).toBeLessThanOrEqual(CARTAO_LAMINAS_MAX);
-    const larguras = tex.laminas.map((l) => l.largura);
-    const alturas = tex.laminas.map((l) => l.altura);
-    const vergas = tex.laminas.map((l) => l.verga);
-    expect(Math.max(...larguras) - Math.min(...larguras)).toBeGreaterThanOrEqual(2);
-    expect(Math.max(...alturas) - Math.min(...alturas)).toBeGreaterThan(10);
-    // Curva de verdade: alguma lâmina verga bem para o lado.
-    expect(Math.max(...vergas.map(Math.abs))).toBeGreaterThan(4);
-    // Nenhuma lâmina é cortada pela borda da textura.
-    for (const l of tex.laminas) {
-      expect(l.x).toBeGreaterThan(l.largura);
-      expect(l.x).toBeLessThan(CARTAO_LADO - l.largura);
-    }
-  });
-
-  it('tem alfa na base e zero nos quatro cantos', () => {
-    // A linha 0 é a BASE do cartão (flipY = false, uv.y = 0): é ela que encosta
-    // no chão — se fosse vazia, a grama flutuaria.
-    let base = 0;
-    for (let x = 0; x < CARTAO_LADO; x++) if (alfa(x, 0) > 0) base++;
-    expect(base).toBeGreaterThan(20);
-    // E o topo do cartão tem lâminas mais finas que a base (afila).
-    let topo = 0;
-    for (let x = 0; x < CARTAO_LADO; x++) if (alfa(x, CARTAO_LADO - 1) > 0) topo++;
-    expect(topo).toBeLessThan(base);
-    expect(alfa(0, 0)).toBe(0);
-    expect(alfa(CARTAO_LADO - 1, 0)).toBe(0);
-    expect(alfa(0, CARTAO_LADO - 1)).toBe(0);
-    expect(alfa(CARTAO_LADO - 1, CARTAO_LADO - 1)).toBe(0);
-    // Cor quase neutra: o matiz vem da estação, não da textura. A amostra é da
-    // PONTA da lâmina mais alta (a base é escura de propósito desde o
-    // sombreamento gravado em 2026-11-30).
-    const alta = tex.laminas.reduce((a, b) => (a.altura > b.altura ? a : b));
-    const t = 0.92;
-    const ky = Math.round(alta.altura * t);
-    const kx = Math.round(alta.x + alta.verga * t * t);
-    const k = (ky * CARTAO_LADO + kx) * 4;
-    expect(tex.dados[k + 3]).toBe(255);
-    expect(tex.dados[k]).toBeGreaterThan(150);
-    expect(Math.abs(tex.dados[k] - tex.dados[k + 2])).toBeLessThan(40);
-  });
-});
-
 describe('grama — geometria orgânica', () => {
   it('a cerda é uma lâmina curva em leque: base larga, ponta fina, verga lateral', () => {
     const g = geometriaCerdas(0.07);
@@ -1159,9 +1092,8 @@ describe('vegetação — reserva e robustez', () => {
     expect(tex.unpackAlignment).toBe(1);
     // O chão recebe a MESMA textura (mesmo objeto), não uma cópia.
     expect(chao.uniforms.tMascaraGrama.value).toBe(tex);
-    // Splat e detalhe também são os mesmos objetos: a grama vê o upload do chão.
+    // O splat também é o mesmo objeto: a grama vê o upload do chão.
     expect(grama.uniforms.tSplat).toBe(chao.uniforms.tSplat);
-    expect(grama.uniforms.tDetalhe).toBe(chao.uniforms.tDetalhe);
 
     // TRÊS camadas (carpete, cerdas e flores), uma malha por balde de 16×16.
     expect(grama.mesh.children.map((c) => c.name)).toEqual(['cartoes', 'tufos', 'flores', 'beira']);

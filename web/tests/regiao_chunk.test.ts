@@ -62,7 +62,6 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
     const campos = prepararCamposGrama(celulas, { origem: mapa.origem, yNivel1: 0.4, niveis: mapa.alturas });
     const beira = margemDaGramaNaArea(mapa.origem[0], mapa.origem[1], mapa.largura, mapa.altura, SEMENTE);
     const grama = instanciarGrama(campos, superficieJson, {
-      semTeto: true,
       alturaChao: (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z),
       // A8b: a grama encolhe pela distância à água, a mesma conta do chunk.
       pertoDaAgua: beira?.perto,

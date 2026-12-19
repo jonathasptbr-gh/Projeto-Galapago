@@ -158,8 +158,8 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     // O hash de seno amplificava 1 ulp da reassociação do compilador do celular:
     // o mesmo canto valia diferente nas duas células — cortes retos na linha
     // d'água e mosaico nas cáusticas, presos ao mapa. Não prova imagem.
-    for (const contorno of [true, false]) {
-      const mat = materialAguaRasa(undefined, { contorno });
+    {
+      const mat = materialAguaRasa();
       const shader = {
         uniforms: {} as Record<string, unknown>,
         vertexShader: '#include <common>\n#include <begin_vertex>',
@@ -171,12 +171,12 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
       expect(f).toContain('highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);');
       expect(f).not.toMatch(/fract\(sin\(dot\(/);
       expect(f).not.toContain('43758');
-      if (contorno) expect(f).toContain('float aguaHashF(vec2 p) { return aguaHash(p); }');
+      expect(f).toContain('float aguaHashF(vec2 p) { return aguaHash(p); }');
     }
   });
 
   it('o shader usa o fluxo em fase própria, sem mexer na capilar do B2', () => {
-    const mat = materialAguaRasa(undefined, { contorno: true });
+    const mat = materialAguaRasa();
     const shader = {
       uniforms: {} as Record<string, unknown>,
       vertexShader: '#include <common>\n#include <begin_vertex>',

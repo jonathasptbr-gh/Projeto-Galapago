@@ -8,31 +8,27 @@ import { OTIM } from './otim';
  * trechos que o TESTE DE GPU troca para medir no aparelho, cada um atrás de um
  * `#define` posto aqui, no começo do fragmento:
  *
- * - `AGUA_CAUSTICA_RUIDO` (`OTIM.aguaCausticasNoShader`, ligada): a cáustica de
- *   hoje (dois ruídos de valor e a linha onde eles se cruzam).
- *   `AGUA_CAUSTICA_NOVA` (`OTIM.aguaCausticaNova`, desligada): a alternativa,
- *   uma rede de células numa textura de 128² (`pixelsCaustica`) lida duas
- *   vezes, em escalas e derivas diferentes, com o mínimo das duas. Sem nenhuma
- *   das duas, a cáustica é zero.
- * - `AGUA_REF_DESFOQUE` (`OTIM.aguaReflexoDesfoque`, ligada): as 4 amostras do
- *   desfoque do reflexo por tela no ALTA.
+ * - `AGUA_CAUSTICA_NOVA` (`OTIM.aguaCausticaNova`, desligada): no lugar da
+ *   cáustica de hoje (dois ruídos de valor e a linha onde eles se cruzam), uma
+ *   rede de células numa textura de 128² (`pixelsCaustica`) lida duas vezes,
+ *   em escalas e derivas diferentes, com o mínimo das duas.
  * - `AGUA_SEM_RAIO` (só na lâmina das poças e da cheia, quando
  *   `OTIM.aguaPocasComRaio` desliga): a poça reflete só o céu pintado, sem o
  *   raio na cena; lagos e rios seguem com ele.
  *
- * Com as chaves no padrão, o texto do programa é o de antes (os defines
- * recolocam cada trecho) e a chave de programa não muda. Trocar recompila no
- * próximo desenho (o `needsUpdate` no `onBeforeRender`, como no AC14).
+ * Com as chaves no padrão, nenhum define entra e a chave de programa não muda.
+ * Trocar recompila no próximo desenho (o `needsUpdate` no `onBeforeRender`,
+ * como no AC14).
  */
 
 /** O estado das chaves na chave do programa ('' no padrão: a chave de hoje). `poca`: a lâmina das poças. */
 export function estadoChavesDaAgua(poca = false): string {
-  const c = OTIM.aguaCausticasNoShader, nova = OTIM.aguaCausticaNova, d = OTIM.aguaReflexoDesfoque;
+  const nova = OTIM.aguaCausticaNova;
   const raio = !poca || OTIM.aguaPocasComRaio;
   // AG1b: o contorno na linha d'água (desligado = a chave de hoje).
   const linha = OTIM.aguaContornoLinha ? '|ag1b' : '';
-  if (c && !nova && d && raio) return linha;
-  return `|ac16:${nova ? 'cn' : c ? 'c' : '-'}${d ? 'd' : '-'}${raio ? '' : 'p'}${linha}`;
+  if (!nova && raio) return linha;
+  return `|ac16:${nova ? 'cn' : 'c'}d${raio ? '' : 'p'}${linha}`;
 }
 
 /** Os `#define` do estado atual, para o começo do fragmento (`poca`: a lâmina das poças e da cheia). */
@@ -40,8 +36,6 @@ export function definesDaAgua(poca = false): string {
   const linhas: string[] = [];
   if (poca && !OTIM.aguaPocasComRaio) linhas.push('#define AGUA_SEM_RAIO');
   if (OTIM.aguaCausticaNova) linhas.push('#define AGUA_CAUSTICA_NOVA');
-  else if (OTIM.aguaCausticasNoShader) linhas.push('#define AGUA_CAUSTICA_RUIDO');
-  if (OTIM.aguaReflexoDesfoque) linhas.push('#define AGUA_REF_DESFOQUE');
   return linhas.join('\n') + '\n';
 }
 

@@ -169,13 +169,6 @@ const CARPETE_BASE = 0.7;
 
 export interface OpcoesInstanciar {
   /**
-   * Sem o teto de orçamento da janela (2026-12-03, decisão do operador): a
-   * densidade de projeto em todo lugar. O teto espaçava a lista da JANELA
-   * inteira, então a mesma área tinha grama diferente em janelas diferentes.
-   * O custo é pago pelo descarte por balde (a câmera vê uma fração da janela).
-   */
-  semTeto?: boolean;
-  /**
    * Altura do chão em unidades de mundo (T2 do relevo): quando dada, a grama
    * nasce nela (2 cm abaixo) em vez do campo de altura por nível. É a MESMA
    * consulta triangular da malha do terreno, então a grama não flutua nem
@@ -227,7 +220,13 @@ function orlaCrescida(orla: number, k: number): number {
 /** Inclinação máxima (rad) do fio deitado na água rasa (R1): ~52°, a ponta ainda fura a lâmina. */
 const DEITA_MAX = 0.9;
 
-/** Teto que, na prática, não corta: finito, porque o cfg só aceita finito. */
+/**
+ * Sem o teto de orçamento da janela (2026-12-03, decisão do operador): a
+ * densidade de projeto em todo lugar. O teto espaçava a lista da JANELA
+ * inteira, então a mesma área tinha grama diferente em janelas diferentes. O
+ * custo é pago pelo descarte por balde (a câmera vê uma fração da janela).
+ * Este teto, na prática, não corta: finito, porque o cfg só aceita finito.
+ */
 const SEM_TETO = 2 ** 31 - 1;
 
 /**
@@ -276,9 +275,9 @@ export interface OpcoesCamposGrama extends GramaOpcoes {
 }
 
 /**
- * Máscara + campos de borda/água/altura de uma janela. É a metade "dados" do
- * `criarGrama`: o preparo pode rodar num Worker e o resultado (buffers
- * tipados) atravessa para a thread principal sem tocar no desenho.
+ * Máscara + campos de borda/água/altura de uma região. É a metade "dados" da
+ * grama: o preparo pode rodar num Worker e o resultado (buffers tipados)
+ * atravessa para a thread principal sem tocar no desenho.
  */
 export function prepararCamposGrama(
   celulas: string[],
@@ -378,9 +377,8 @@ export function juncoNoChao(out: Float32Array, i: number, b: CartaoBeira, chao: 
 }
 
 /**
- * Semeia as três camadas e devolve as matrizes prontas. Mesmas contas do
- * `criarGrama` (a ordem dos elementos e a semente são as mesmas), só que sem
- * `InstancedMesh` — o desenho só copia o buffer.
+ * Semeia as três camadas e devolve as matrizes prontas, sem `InstancedMesh`
+ * — o desenho (`criarSistemaGrama().malhas`) só copia o buffer.
  */
 export function instanciarGrama(
   campos: CamposGrama,
@@ -392,11 +390,9 @@ export function instanciarGrama(
   const origem = campos.origem;
   g.origem = origem;
   f.origem = origem;
-  if (opcoes.semTeto) {
-    g.limite = SEM_TETO;
-    g.limite_cartoes = SEM_TETO;
-    f.limite = SEM_TETO;
-  }
+  g.limite = SEM_TETO;
+  g.limite_cartoes = SEM_TETO;
+  f.limite = SEM_TETO;
 
   const perto = opcoes.pertoDaAgua;
   const extras = {

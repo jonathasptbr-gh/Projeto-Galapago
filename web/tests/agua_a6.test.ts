@@ -85,9 +85,9 @@ describe('água A6 — pântano parado e turvo (só desenho)', () => {
     expect(comum.turvo.every((t) => t === 0)).toBe(true);
   });
 
-  it('shader: absorção e cor turvas pela turbidez, sem cáusticas e com menos marolas; poças sem mudança', () => {
-    const compilar = (contorno: boolean) => {
-      const mat = materialAguaRasa(undefined, { contorno });
+  it('shader: absorção e cor turvas pela turbidez, sem cáusticas e com menos marolas', () => {
+    const compilar = () => {
+      const mat = materialAguaRasa();
       const shader = {
         uniforms: {} as Record<string, unknown>,
         vertexShader: '#include <common>\n#include <begin_vertex>',
@@ -97,16 +97,13 @@ describe('água A6 — pântano parado e turvo (só desenho)', () => {
       mat.onBeforeCompile(shader as never, undefined as never);
       return shader;
     };
-    const s = compilar(true);
+    const s = compilar();
     expect(s.vertexShader).toContain('attribute float turvoAgua;');
     const f = s.fragmentShader;
     expect(f).toContain('diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);');
     expect(f).toContain('exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo)');
     expect(f).toMatch(/caustica = [^;]*\(1\.0 - turvo\);/);
     expect(f).toContain('(1.0 - 0.7 * turvo)');
-    // O contorno da poça (agua_rasa) é declarado, mas não usa a turbidez.
-    const p = compilar(false);
-    expect(p.vertexShader).toContain('#ifdef AGUA_CONTORNO\nattribute float margemAgua;');
   });
 
   it('estilo: cor e absorção turvas vêm dos dados e chegam aos uniforms', () => {
@@ -120,7 +117,7 @@ describe('água A6 — pântano parado e turvo (só desenho)', () => {
     configurarEstiloAgua({ ...e.agua, turva: '#102030', absorcaoTurva: [1, 2, 3] });
     const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '#include <common>\n#include <begin_vertex>',
       fragmentShader: '#include <common>\n#include <color_fragment>\nvec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;' };
-    materialAguaRasa(undefined, { contorno: true }).onBeforeCompile(shader as never, undefined as never);
+    materialAguaRasa().onBeforeCompile(shader as never, undefined as never);
     expect((shader.uniforms.uAguaTurva.value as THREE.Color).getHexString()).toBe('102030');
     expect((shader.uniforms.uAguaAbsorcaoTurva.value as THREE.Vector3).toArray()).toEqual([1, 2, 3]);
   });

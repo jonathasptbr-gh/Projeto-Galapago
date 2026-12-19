@@ -141,7 +141,6 @@ import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './s
 import { invalidarSombra } from './sombra_cache';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
-import { OTIM } from './otim';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
 
@@ -1277,12 +1276,11 @@ export async function construirCenaJanela(
   comBiomasRelevo(chaoMat);
   // AC5: mediump no fragmento do chão, por último na cadeia.
   comMediumpNoFragmento(chaoMat, MEDIUMP_CHAO);
-  // L2.2 [reserva `gramaAntesDoChao`]: com a grama desenhada antes, o chão
-  // empata com ela só onde ela venceria (desenhada depois, `LessEqual`): LESS
-  // mantém a mesma imagem e não sombreia o chão sob o carpete.
+  // O chão desenha em `LessEqual` a cada desenho, mesmo depois de quem troca o
+  // `depthFunc` dos materiais (o censo de `visibilidade.ts` o põe em `Equal`).
   const chaoAntes = chaoMat.onBeforeRender;
   chaoMat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
-    chaoMat.depthFunc = OTIM.gramaAntesDoChao ? THREE.LessDepth : THREE.LessEqualDepth;
+    chaoMat.depthFunc = THREE.LessEqualDepth;
     chaoAntes.apply(this, args);
   };
   // Um sistema de grama para a cena inteira: materiais/geometrias/textura
@@ -1319,7 +1317,7 @@ export async function construirCenaJanela(
   });
   // Lagos e afluentes: o material das poças em modo contorno (água A1: linha
   // d'água pela distância à margem, espuma fina, transparência pela profundidade).
-  const matAguaInterior = materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true, fixa: true });
+  const matAguaInterior = materialAguaRasa(PALETA_AGUA_INTERIOR, { fixa: true });
   const folhagem: UniformesFolhagem = criarFolhagem(folhagemJson);
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
@@ -1378,7 +1376,6 @@ export async function construirCenaJanela(
   // sistema (antes de qualquer programa compilar): todo chunk o herda.
   sistemaGrama.uniforms.uVentoTime = wind.time;
   sistemaGrama.uniforms.uVentoDir = wind.dir;
-  sistemaGrama.uniforms.uVentoForca = wind.force;
 
   let origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
   let vegetacao: VegetacaoMapa = opcoes.vegetacao ?? gerarVegetacaoDaJanela(mapa);

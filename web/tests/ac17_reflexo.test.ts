@@ -29,7 +29,7 @@ function montar() {
   } as unknown as THREE.WebGLRenderer;
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100);
   camera.updateMatrixWorld();
-  const mat = materialAguaRasa(undefined, { contorno: true });
+  const mat = materialAguaRasa();
   const sh = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
   mat.onBeforeCompile(sh as never, null as never);
   const desenhar = (): number => {

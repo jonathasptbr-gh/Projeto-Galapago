@@ -7,8 +7,7 @@
  * (d − r) / r: 0 na borda, negativo debaixo); a escuridão é
  * `força × (1 − suave(u / alcance))`, desenhada multiplicando a cor da tela,
  * sem passada extra, em três camadas de altura (a grama escurece pela base).
- * Puro e determinístico: os números e as contas da vista estão aqui para os
- * testes.
+ * Puro e determinístico: os números que o shader da vista lê moram aqui.
  *
  * R14b (teste guiado do R14, operador, 2026-12-17): as moitas que ele quer são
  * as da BEIRA de rio e lago — os arbustos do R6 (`beira_plantas`, tipo
@@ -24,7 +23,7 @@
  * grande). A malha da mancha por chunk e a dos vivos saíram; a mancha fica só
  * nos cogumelos (aprovada), um disco por cogumelo (`materialPonto`), no
  * padrão A fixo (`MANCHA_PADRAO`; o botão A/B/C/OFF saiu). Ficam aqui os
- * números e as contas que o shader dela segue.
+ * números que o shader dela segue.
  */
 import type { ItemFlora } from '../flora_plano';
 import { ESPECIES_F2, malhaDaEspecieF2 } from '../flora_f2';
@@ -179,13 +178,6 @@ export function plantasDeAbrigo(itens: readonly ItemFlora[]): PlantaChao[] {
   return out;
 }
 
-/** 0–1: o quanto `u` escurece com o alcance dado (1 na borda e debaixo da planta, 0 em `alcance`). */
-export function escuroDoCampo(u: number, alcance: number): number {
-  if (!Number.isFinite(u)) return 0;
-  const t = Math.min(1, Math.max(0, u / Math.max(1e-6, alcance)));
-  return 1 - t * t * (3 - 2 * t);
-}
-
 /**
  * O sol na mancha: com `sol` (0–1; 0 no céu fechado e à noite) a força, o
  * alcance e o desvio para o lado oposto ao sol (em raios). Sem sol a mancha
@@ -199,38 +191,6 @@ export function manchaComSol(preset: { forca: number; alcance: number }, sol: nu
     alcance: preset.alcance * (M.alcanceSemSol + (1 - M.alcanceSemSol) * s),
     desvio: M.desvio * s,
   };
-}
-
-/** R14b: o quanto da parte dela a camada de cima leva em `u` (0 debaixo do miolo da planta, 1 fora). */
-export function ocoDaCamadaDeCima(u: number): number {
-  const [a, b] = MANCHA_CONTATO.oco;
-  const t = Math.min(1, Math.max(0, (u - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
-/**
- * O expoente da camada `i` (0 = a de baixo): a parte dela da escuridão; a de
- * cima com o oco debaixo da planta. O shader faz a mesma conta.
- */
-export function pesoDaCamada(i: number, u: number): number {
-  const M = MANCHA_CONTATO;
-  return M.pesos[i] * (i === M.camadas.length - 1 ? ocoDaCamadaDeCima(u) : 1);
-}
-
-/**
- * A grama e a flor dentro da mancha escurecem a partir da base: a camada `i`
- * leva `1 − (1 − escuro)^peso_i` e escurece o que está abaixo dela, então à
- * altura `h` (u acima do chão) a escuridão é a das camadas acima. As alturas
- * crescem com a grama (`grama`, × a do campo); `u` é o campo no ponto (o oco
- * da camada de cima debaixo da planta).
- */
-export function escuroNaAltura(escuro: number, h: number, grama = 1, u = Infinity): number {
-  const e = Math.min(1, Math.max(0, escuro));
-  let expoente = 0;
-  MANCHA_CONTATO.camadas.forEach((c, i) => {
-    if (h < c * grama) expoente += pesoDaCamada(i, u);
-  });
-  return 1 - Math.pow(1 - e, expoente);
 }
 
 /**
