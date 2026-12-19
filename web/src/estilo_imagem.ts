@@ -1,7 +1,7 @@
 /**
  * OPÇÃO DE IMAGEM nas configurações (decisão do operador, 2026-12-14, sobre o
- * estudo PX — `docs/ESTUDO-PX-ESTILO.md`). A lógica pura (escolha, degraus,
- * Automática) mora em `sim/imagem.ts`; aqui ela liga no `Pipeline`.
+ * estudo PX — `docs/ESTUDO-PX-ESTILO.md`). A lógica pura (degraus da câmera
+ * do pixel) mora em `sim/imagem.ts`; aqui ela liga no `Pipeline`.
  *
  * - **Normal**: sem gancho e com o passe final de sempre — o quadro é o mesmo
  *   de antes da opção existir.
@@ -14,25 +14,16 @@
  *   conteúdo no degrau. Sem FXAA e sem tilt-shift (desfoque sobre pixel vira
  *   borrão); os feixes ficam, no passe em meia resolução do alvo pequeno. O
  *   HUD é HTML e continua nítido.
- * - **Automática** (D-L2): DPR com teto no da tela e escala de render que
- *   desce em degraus (100 → 85 → 70 → 50%) quando o FPS médio fica abaixo de
- *   45 e volta quando sobra. Não troca a qualidade nem a grama.
  */
 import * as THREE from 'three';
 import type { GanchoEstiloImagem, Pipeline } from './render';
 import {
   DEGRAUS_PIXEL,
   ESCALA_PIXEL,
-  ROTULO_IMAGEM,
   afimDeTresPontos,
   alturaEmDegrau,
   anguloEmDegrau,
-  dprAuto,
-  escalaAuto,
-  estadoAutoInicial,
-  passoAuto,
   travarNaGrade,
-  type EstadoAuto,
   type NomeImagem,
 } from './sim/imagem';
 
@@ -230,30 +221,18 @@ export class GanchoPixel implements GanchoEstiloImagem {
 
 /**
  * A opção de imagem ligada no `Pipeline`. `aplicar` troca o modo na hora (o
- * programa do Pixel 1/3 compila na primeira vez que ele é escolhido);
- * `ajustarAuto` recebe o FPS medido e mexe na escala só na Automática.
+ * programa do Pixel 1/3 compila na primeira vez que ele é escolhido).
  */
 export class ModoImagem {
   nome: NomeImagem = 'normal';
   private pixel: GanchoPixel | null = null;
-  private auto: EstadoAuto = estadoAutoInicial();
 
   constructor(
     private readonly p: Pipeline,
-    private readonly foco: THREE.Vector3,
-    private readonly dprTela: () => number = () => window.devicePixelRatio || 1
+    private readonly foco: THREE.Vector3
   ) {}
 
-  /** O DPR a usar com o perfil de qualidade: com teto no da tela só na Automática. */
-  dprPara(dprPerfil: number): number {
-    return this.nome === 'auto' ? dprAuto(dprPerfil, this.dprTela()) : dprPerfil;
-  }
-
-  get rotulo(): string {
-    return this.nome === 'auto' ? `${ROTULO_IMAGEM.auto} · ${Math.round(escalaAuto(this.auto))}%` : ROTULO_IMAGEM[this.nome];
-  }
-
-  aplicar(nome: NomeImagem, dprPerfil: number): void {
+  aplicar(nome: NomeImagem, dpr: number): void {
     const p = this.p;
     if (nome === 'pixel3') {
       if (!this.pixel) {
@@ -267,7 +246,6 @@ export class ModoImagem {
       }
     }
     this.nome = nome;
-    const dpr = this.dprPara(dprPerfil);
     if (nome === 'pixel3' && this.pixel) {
       this.pixel.reiniciar();
       p.estiloImagem = this.pixel;
@@ -278,25 +256,9 @@ export class ModoImagem {
     }
     p.estiloImagem = null;
     p.trocarMaterialFinal(null);
-    this.auto = estadoAutoInicial();
-    const escala = nome === 'auto' ? escalaAuto(this.auto) : 100;
-    if (p.dpr !== dpr || p.scale !== escala) {
+    if (p.dpr !== dpr || p.scale !== 100) {
       p.dpr = dpr;
-      p.setScale(escala);
+      p.setScale(100);
     }
-  }
-
-  /**
-   * FPS médio de uma janela de `dt` s. Na Automática, pode trocar a escala de
-   * render; devolve `true` quando trocou (o rótulo muda).
-   */
-  ajustarAuto(fps: number, dt: number): boolean {
-    if (this.nome !== 'auto') return false;
-    const antes = escalaAuto(this.auto);
-    this.auto = passoAuto(this.auto, fps, dt);
-    const escala = escalaAuto(this.auto);
-    if (escala === antes) return false;
-    this.p.setScale(escala);
-    return true;
   }
 }

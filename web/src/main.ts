@@ -214,7 +214,6 @@ import { conferirMatrizes, congelarFixo, sincronizarCongelados } from './matrize
 import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
-import { CHAVE_IMAGEM } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
 import { apagarVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
 import { posicaoNaJanela } from './sim/salvar_vida';
@@ -372,12 +371,11 @@ pipeline.configurarAtmosfera(ESTILO.atmosfera);
 
 /**
  * PERFIL DE QUALIDADE (`qualidade.ts`): ALTA, fora do menu (o menu só tem o
- * MODO); `?qualidade=media|baixa` na URL para os testes. A escolha antiga
- * guardada não vale mais (MÉDIA/BAIXA voltam a ALTA). Aplicado na partida;
+ * MODO); `?qualidade=media|baixa` na URL para os testes; nada guardado o
+ * escolhe. Aplicado na partida;
  * o mapa de sombra e as partículas entram quando a cena existe.
  */
 const qualidade: NomeQualidade = qualidadeInicial(location.search, null);
-apagarPreferencia('galapago-qualidade');
 /** O `dpr` do perfil atual, com o lado menor do desenho travado em 720 px (2026-12-16). */
 function dprDoPerfil(): number {
   return dprTravado(PERFIS[qualidade].dpr, window.innerWidth, window.innerHeight);
@@ -388,12 +386,10 @@ ligarFundoAgua(pipeline.fundoAgua);
 configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
-// Opção de imagem (Normal / Pixel 1/3 / Automática): fora do menu desde o MODO
-// (2026-12-16); começa Normal e a escolha antiga guardada é apagada. Os testes
-// trocam por `__GALAPAGO__.imagem.aplicar`.
+// Opção de imagem (Normal / Pixel 1/3): fora do menu desde o MODO (2026-12-16);
+// começa Normal. Os testes trocam por `__GALAPAGO__.imagem.aplicar`.
 const modoImagem = new ModoImagem(pipeline, rig.focus);
 modoImagem.aplicar('normal', dprDoPerfil());
-apagarPreferencia(CHAVE_IMAGEM);
 // ESTILO2 (docs/ESTUDO-ESTILO2.md): xBR e pintura. `?estilo2=` vence o MODO;
 // sem ele, o MODO ARTÍSTICO usa a pintura e o NATURAL o quadro de sempre.
 const estilo2 = new Estilo2(pipeline, rig.focus);
@@ -2244,9 +2240,6 @@ function snapshot(): string {
       build: BUILD,
       gerado_em: now,
       fps: Number(lastFps.toFixed(1)),
-      // Mantido no relatório por compatibilidade: desde a remoção do mundo
-      // antigo (2026-12-02) o único valor é 'chunks'.
-      cena: 'chunks',
       debug: {
         fps: Number(lastFps.toFixed(1)),
         // Intervalo de quadro REAL nos últimos 10 s (ms, posto mais próximo).
@@ -3348,7 +3341,7 @@ function aplicarQualidade(): void {
   const p = PERFIS[qualidade];
   pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
   configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
-  const dpr = modoImagem.dprPara(dprDoPerfil());
+  const dpr = dprDoPerfil();
   if (pipeline.dpr !== dpr) pipeline.setDpr(dpr);
   modoParticulas = p.particulas;
   particulas?.definirModo(modoParticulas);
@@ -3616,7 +3609,7 @@ function atualizarCameraAuto(dt: number): void {
 function resize(): void {
   rig.setViewport(window.innerWidth, window.innerHeight);
   // 720p no lado menor: a janela (PC) ou o giro do aparelho mudam o `dpr`.
-  pipeline.dpr = modoImagem.dprPara(dprDoPerfil());
+  pipeline.dpr = dprDoPerfil();
   pipeline.resize(window.innerWidth, window.innerHeight);
   // Lote 12: a caixa da sombra segue o aspecto da tela (giro do aparelho, janela).
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
@@ -4280,8 +4273,6 @@ function loop(now: number): void {
     atualizarPainelDebug();
     hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
-    // A Automática (escala 100 → 50 % pelo fps) só age com a imagem em 'auto', fora do menu.
-    modoImagem.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
     atualizarHudTempo();
     /* estado detalhado fica só no registro, não na tela
     hud.setState({
@@ -4855,10 +4846,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
         agua.passo(1 / 30);
       }
     },
-    // `mundoModo`, `modo` e `cena` ficam por compatibilidade com quem lê o
-    // estado e o log: desde a remoção do mundo antigo (2026-12-02) o único
-    // valor é 'chunks'.
-    mundoModo: 'chunks',
   };
   // M-L3: o primeiro desenho (programas compilados e a janela inteira subindo
   // à GPU, ~0,7 s no S24 Ultra) acontece ainda atrás da tela de carregamento,
@@ -4915,8 +4902,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   } else tirarTela();
   console.log('GALAPAGO_BOOT', { primeiroDesenhoMs: Number(msAquecer.toFixed(1)), bootMs: Math.round(performance.now()) });
   console.log('GALAPAGO_PORT_READY', {
-    modo: 'chunks',
-    cena: 'chunks',
     start: corpo.pos,
     alvos: alvos.length,
     origem: origemMundo,

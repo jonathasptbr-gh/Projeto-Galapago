@@ -223,8 +223,7 @@ números provisórios no bloco `barra` de
   (azul-gelo), calor **círculo com 8 raios** (laranja), queimadura
   **triângulo** (laranja-fogo), envenenado **X** (verde). Os emojis ficam só
   na R9 e na ANTIGA. **BARRA: FÍSICA → R9 → ANTIGA** (⚙ › SOBREVIVÊNCIA,
-  salvo em `galapago-barra-estilo`; a escolha antiga de
-  `galapago-barra-antiga` é respeitada) compara as três.
+  salvo em `galapago-barra-estilo`) compara as três.
 - **No topo e no tom do bioma (R15):** a barra fica no **topo da tela**, à
   direita do cartão (marca, versão e ⚙), abaixo da área segura (câmera
   furada do S24) e recuada da lateral segura na paisagem; a fase e o aviso

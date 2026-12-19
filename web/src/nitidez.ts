@@ -9,8 +9,8 @@
  * estouro) e reduzido onde a vizinhança parece ruído.
  *
  * Vai DENTRO do passe final, logo depois da leitura da cena (e do FXAA): 4
- * leituras a mais por pixel, nenhum passe novo. Só no modo Normal (e na
- * Automática): a opção IMAGEM Pixel 1/3 e o `?estilo2=` montam o passe deles
+ * leituras a mais por pixel, nenhum passe novo. Só no modo Normal: a opção
+ * IMAGEM Pixel 1/3 e o `?estilo2=` montam o passe deles
  * sem esta linha (`Pipeline.fragmentoFinal`) e o `Pipeline` zera a força
  * quando o material do passe não é o dele.
  *

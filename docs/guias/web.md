@@ -26,7 +26,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`world.ts`](../../web/src/world.ts), [`world_gen.ts`](../../web/src/world_gen.ts), [`types.ts`](../../web/src/types.ts) | contrato `World` da cena, materiais e geometria da flora, terreno e mata da janela, carga do lobo |
 | [`estilo.ts`](../../web/src/estilo.ts), [`estilo_chao.ts`](../../web/src/estilo_chao.ts), [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts), [`qualidade.ts`](../../web/src/qualidade.ts) | paleta e passe do visual, chão pintado, pelo do lobo, perfis ALTA/MÉDIA/BAIXA ([arte](arte.md)) |
 | `*_view.ts`, [`nuvens.ts`](../../web/src/nuvens.ts), [`grama_textura.ts`](../../web/src/grama_textura.ts) | desenho de cada sistema; o guia do sistema aponta o seu |
-| [`estilo_imagem.ts`](../../web/src/estilo_imagem.ts), [`sim/imagem.ts`](../../web/src/sim/imagem.ts) | opção **IMAGEM**, fora do menu desde o MODO ([abaixo](#opção-de-imagem)); a lógica pura (escolha, degraus da câmera do pixel, Automática) fica em `sim/` |
+| [`estilo_imagem.ts`](../../web/src/estilo_imagem.ts), [`sim/imagem.ts`](../../web/src/sim/imagem.ts) | opção **IMAGEM**, fora do menu desde o MODO ([abaixo](#opção-de-imagem)); a lógica pura (degraus da câmera do pixel) fica em `sim/` |
 | [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts), [`metrica_streaming.ts`](../../web/src/metrica_streaming.ts), [`registro_desempenho.ts`](../../web/src/registro_desempenho.ts), [`contador_gl.ts`](../../web/src/contador_gl.ts) | medições do `?debug=1` e do registro |
 | [`calibracao_view.ts`](../../web/src/calibracao_view.ts) | painel `?calib=1` de clima e calendário ([clima](clima.md#painel-de-calibração-calib1-item-5)) |
 | [`sombra_tela.ts`](../../web/src/sombra_tela.ts) | mapa de sombra só com o que pode sombrear a tela |
@@ -263,7 +263,7 @@ ALTA** devolve o corte de 2 e nasce **ligado**: o operador escolheu a nitidez
 cheia com o FXAA como "configurações ideais de visual" (2026-12-17, na
 0.1.73); `?fxaaAlta=0` volta ao corte de 1,7 ([abaixo](#testes-da-versão)).
 `?nitidez=0` (ou a chave desligada) é o quadro de antes, com o FXAA, byte a
-byte. Só no modo Normal e na Automática: o Pixel 1/3 e o `?estilo2=` recebem
+byte. Só no modo Normal: o Pixel 1/3 e o `?estilo2=` recebem
 o passe final sem a linha (`Pipeline.fragmentoFinal`) e a força vai a 0
 quando o material do passe não é o do `Pipeline`. O EASU (ampliar com borda
 dirigida) ficou de fora: exigiria o passe final na resolução da tela (4× os
@@ -328,15 +328,12 @@ O menu (⚙ > IMAGEM E DESEMPENHO) tem um botão só (operador, 2026-12-16):
   pintura do `?estilo2=pintura` (AC11a, encerrado; `Estilo2.usar('pintura')`).
   O `?estilo2=` na URL vence o modo.
 
-QUALIDADE (ALTA/MÉDIA/BAIXA) e IMAGEM (Normal/Pixel 1/3/Automática) **saíram do
-menu** e seguem no código para os testes e o TESTE DE GPU: `?qualidade=media|baixa`,
-`?estilo2=xbr|pintura` e `__GALAPAGO__.imagem.aplicar('pixel3'|'auto')`. As
-escolhas antigas guardadas (`galapago-qualidade`, `galapago-imagem`) são
-apagadas ao abrir: quem tinha MÉDIA ou BAIXA volta para ALTA (NATURAL) e quem
-tinha Pixel 1/3 ou Automática volta para Normal. **Queda automática:** a única
-que existe é a da IMAGEM Automática (escala do desenho 100 → 85 → 70 → 50 %
-pelo fps, abaixo); fora do menu, ela não liga sozinha. As partículas têm um
-modo `auto` parecido, que nenhum perfil usa.
+QUALIDADE (ALTA/MÉDIA/BAIXA) e IMAGEM (Normal/Pixel 1/3) **saíram do
+menu** e seguem no código para os testes: `?qualidade=media|baixa`,
+`?estilo2=xbr|pintura` e `__GALAPAGO__.imagem.aplicar('pixel3')`. Nada
+guardado escolhe o perfil nem a imagem: sem a URL, ALTA (NATURAL) e Normal.
+Não há queda automática de resolução pelo fps. As partículas têm um modo
+`auto` que nenhum perfil usa.
 
 ## Opção de imagem
 
@@ -354,13 +351,6 @@ operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
   foco), então o movimento na tela continua liso e os texels só trocam de
   conteúdo no degrau; névoa, bruma e feixes reconstroem o mundo com a câmera
   que desenhou o alvo. O HUD é HTML e continua nítido.
-- **AUTOMÁTICA** (D-L2 do [RV-D](../revisao/RV-D-desempenho.md)): o DPR do
-  perfil com teto no `devicePixelRatio` da tela, e a escala de render
-  (`pipeline.setScale`) em degraus 100 → 85 → 70 → 50%: desce um degrau com
-  3 s seguidos de FPS médio abaixo de 45 e sobe com 8 s seguidos a 56 ou
-  mais; entre os dois fica onde está. Se subir e cair de volta em menos de
-  12 s, a próxima subida espera o dobro (até 64 s). O botão mostra a escala
-  do momento (`AUTOMÁTICA · 85%`). Não troca ALTA/MÉDIA/BAIXA nem a grama.
 
 Protótipo do [estudo ESTILO2](../ESTUDO-ESTILO2.md) atrás de `?estilo2=`
 (`xbr`, `pintura` ou `normal`; [`estilo2.ts`](../../web/src/estilo2.ts)): sem o
@@ -1050,7 +1040,7 @@ operador aprova a entrega, o liga/desliga sai e o valor fica fixo: em TESTES
 DA VERSÃO ficam só os de desempenho, as escolhas visuais ainda abertas e as
 entregas que ele ainda não viu (2026-12-17). As categorias do ⚙ abrem **sempre
 recolhidas**, também ao reabrir na mesma partida, e nada lembra quais
-estavam abertas (a chave antiga `galapago-opcoes-abertas` é apagada).
+estavam abertas.
 
 [`testes_versao.ts`](../../web/src/testes_versao.ts) monta o subgrupo
 **TESTES DA VERSÃO**. Cada botão troca em tempo real o que a etapa do TESTE
@@ -1249,8 +1239,7 @@ quadros).
   `programas_quebrados` no registro. No 1º TESTE DE GPU da 0.1.169 quatro
   etapas da água mediram a água inteira. Teste:
   [`ac17_teste_gpu_aquecer`](../../web/tests/ac17_teste_gpu_aquecer.test.ts).
-- **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), mapa de
-  sombra na densidade do 2048, mapa na densidade do 3072 (AC14), caixa de antes (68 × 92 u, 4096²), sombra em
+- **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), caixa de antes (68 × 92 u, 4096²), sombra em
   24 bits, sombra sem o fragmento vazio (as três do lote 12: negativa = quanto
   a novidade poupa; a do fragmento compila o programa de antes no 1º bloco,
   descartado), sombra de uma faixa esmaecendo (AC13, `sombra-esmaecendo`: a

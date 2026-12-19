@@ -309,23 +309,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       ctx.invalidarSombra('teste_gpu');
     };
   };
-  if (sombraMapa > 2048) {
-    const k = 2048 / sombraMapa;
-    etapas.push({
-      id: 'sombra-mapa-2048',
-      rotulo: `mapa de sombra na densidade do 2048 (${k} × o de ${sombraMapa})`,
-      aplicar: () => comMapa((x) => Math.round(x * k), (y) => Math.round(y * k), OTIM.sombraD16),
-    });
-  }
-  if (sombraMapa > 3072) {
-    // AC14: o meio-termo (0,56 × os texels): o desfoque cresce 1,33×, não 2×.
-    const k = 3072 / sombraMapa;
-    etapas.push({
-      id: 'sombra-mapa-3072',
-      rotulo: `mapa de sombra na densidade do 3072 (${k} × o de ${sombraMapa}, AC14)`,
-      aplicar: () => comMapa((x) => Math.round(x * k), (y) => Math.round(y * k), OTIM.sombraD16),
-    });
-  }
   etapas.push(
     {
       // Lote 12: a caixa de antes (68 × 92 u, mapa quadrado do perfil); negativo = a caixa nova custa mais.

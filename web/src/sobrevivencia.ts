@@ -62,16 +62,13 @@ import { geometriaBarra, passoRastro, formaFisica, rastroInicial, svgDoSimbolo }
  */
 const DEFS = necessidadesJson as unknown as DefsNecessidades;
 const CHAVE_RELOGIO = 'galapago-relogio-teste';
-/** R9: a chave antiga do BARRA: NOVA / ANTIGA (`1` = antiga), lida só para migrar. */
-const CHAVE_BARRA_ANTIGA = 'galapago-barra-antiga';
 /** R12: BARRA: FÍSICA → R9 → ANTIGA (botão de comparação). */
 const CHAVE_BARRA_ESTILO = 'galapago-barra-estilo';
 const ESTILOS_BARRA = ['fisica', 'r9', 'antiga'] as const;
 type EstiloBarra = (typeof ESTILOS_BARRA)[number];
 const NOME_ESTILO_BARRA = { fisica: 'FÍSICA', r9: 'R9', antiga: 'ANTIGA' } as const;
-function estiloBarraGuardado(novo: string | null, antigo: string | null): EstiloBarra {
-  if ((ESTILOS_BARRA as readonly string[]).includes(novo ?? '')) return novo as EstiloBarra;
-  return antigo === '1' ? 'antiga' : 'fisica';
+function estiloBarraGuardado(salvo: string | null): EstiloBarra {
+  return (ESTILOS_BARRA as readonly string[]).includes(salvo ?? '') ? (salvo as EstiloBarra) : 'fisica';
 }
 /** R9 (teste): o estado forçado pelo botão ESTADO (TESTE); R12: + QUEIMADURA e TODOS, para ver os símbolos. */
 const ESTADOS_TESTE = [null, 'frio', 'calor', 'queimadura', 'veneno', 'todos'] as const;
@@ -240,7 +237,7 @@ export function criarSobrevivencia(opts: {
   const caixaVida = document.getElementById('caixaVida');
   const rastroVida = document.getElementById('rastroVida');
   let rastro = rastroInicial(nec.vida);
-  let estiloBarra = estiloBarraGuardado(lerEscolhaDoJogador(CHAVE_BARRA_ESTILO), lerEscolhaDoJogador(CHAVE_BARRA_ANTIGA));
+  let estiloBarra = estiloBarraGuardado(lerEscolhaDoJogador(CHAVE_BARRA_ESTILO));
   /** R9 (teste): o próximo trecho que ZERAR TRECHO zera. */
   let zerarProximo = 0;
   /** R9 (teste): o estado forçado (FRIO, CALOR, ENVENENADO) ou `null`. */

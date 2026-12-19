@@ -187,7 +187,6 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       // Reabrir: tudo recolhido de novo, nada guardado.
       await page.getByRole('button', { name: 'Opções', exact: true }).click();
       await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
-      expect(await page.evaluate(() => localStorage.getItem('galapago-opcoes-abertas'))).toBeNull();
       // TESTES DA VERSÃO: cada botão troca o rótulo, a chave e a preferência; dois cliques voltam.
       await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
       // Padrões de visual do operador (2026-12-17): nitidez 1×, FXAA ligado, sombra guardada 1 px.

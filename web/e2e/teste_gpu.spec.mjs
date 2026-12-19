@@ -129,11 +129,11 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 52 etapas (AC17: saíram 3 da água que não mediam nada, e as 2 das poças só entram com poças na tela — aqui céu limpo; FL1: o sub-bosque a mais; sombra ×11 com a faixa esmaecendo do AC13, grama ×5, copas ×6 (RT2: a copa inteira no mapa do AC15 saiu), vento das árvores parado (B50c), opacos sem ordem, sem mediump, flora, flora-recorte, troncos, água ×4 (água, luz da água, reflexo só do céu, cáustica nova), chão,
+    // ALTA: 50 etapas (AC17: saíram 3 da água que não mediam nada, e as 2 das poças só entram com poças na tela — aqui céu limpo; FL1: o sub-bosque a mais; sombra ×9 com a faixa esmaecendo do AC13, grama ×5, copas ×6 (RT2: a copa inteira no mapa do AC15 saiu), vento das árvores parado (B50c), opacos sem ordem, sem mediump, flora, flora-recorte, troncos, água ×4 (água, luz da água, reflexo só do céu, cáustica nova), chão,
     // céu, feixes, névoa, nitidez, partículas, microfauna (B51c), cenário vivo, mancha dos cogumelos e sombra das moitas da beira (R14b; R14c tirou a mancha das plantas),
     // lobo, AC20 ×6: grama recortada, grama da frente, opacos antes da grama e troncos, plantas e chão fora da sombra;
     // resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(105);
+    expect(inicio).toBe(101);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -159,7 +159,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect([...visto].sort()).toEqual([
       'agua', 'agua-caustica-nova', 'agua-luz', 'agua-reflexo-ceu', 'arvores-campo-parado', 'cenario-vivo', 'ceu', 'chao', 'copa-com-cartao-ajustado', 'copas', 'copas-fora-da-sombra', 'copas-sem-prepasse', 'copas-sem-vento', 'copas-sombra-1-amostra', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
       'grama-sem-cartao-ajustado', 'grama-sem-lamina-minima', 'grama-sem-prepasse', 'grama-sem-sombra-junco', 'lobo', 'mancha-pontos', 'microfauna', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sem-mediump', 'sombra', 'sombra-andando',
-      'sombra-caixa', 'sombra-d24', 'sombra-esmaecendo', 'sombra-frag', 'sombra-l5', 'sombra-mapa-2048', 'sombra-mapa-3072', 'sombra-moitas-beira', 'sombra-p0', 'sombra-p1', 'sub-bosque-fl1', 'troncos',
+      'sombra-caixa', 'sombra-d24', 'sombra-esmaecendo', 'sombra-frag', 'sombra-l5', 'sombra-moitas-beira', 'sombra-p0', 'sombra-p1', 'sub-bosque-fl1', 'troncos',
       'vis-grama-frente', 'vis-grama-recorte', 'vis-opacos-antes-da-grama', 'vis-sombra-sem-chao', 'vis-sombra-sem-plantas', 'vis-sombra-sem-troncos',
     ]);
     expect(fim.estadoFim).toEqual(antes.estado);
@@ -169,9 +169,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas).toHaveLength(54);
+    expect(reg.resultado.etapas).toHaveLength(50);
     for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
-    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(56);
+    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(52);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
   });
 

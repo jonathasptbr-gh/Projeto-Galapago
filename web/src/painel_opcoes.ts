@@ -1,5 +1,3 @@
-import { apagarPreferencia } from './armazenamento';
-
 /**
  * Painel de opções (⚙): categorias recolhíveis, toque fora fecha e altura
  * presa à tela visível. As categorias são `<details class="grupo">` do
@@ -8,9 +6,6 @@ import { apagarPreferencia } from './armazenamento';
  * aberto: o toque fora fecha o painel e morre ali — não chega ao canvas nem à
  * barra de giro, então não manda o lobo andar nem mexe a câmera.
  */
-/** Chave antiga que lembrava as categorias abertas: apagada ao abrir o jogo. */
-export const CHAVE_GRUPOS_ABERTOS = 'galapago-opcoes-abertas';
-
 /** Recolhe todas as categorias. */
 export function recolherGrupos(grupos: readonly { open: boolean }[]): void {
   for (const g of grupos) g.open = false;
@@ -33,7 +28,6 @@ export class PainelOpcoes {
   ) {
     this.grupos = Array.from(painel.querySelectorAll<HTMLDetailsElement>('details.grupo'));
     recolherGrupos(this.grupos);
-    apagarPreferencia(CHAVE_GRUPOS_ABERTOS);
 
     abrirBtn.addEventListener('click', () => (this.aberto ? this.fechar() : this.abrir()));
     fecharBtn?.addEventListener('click', () => this.fechar());

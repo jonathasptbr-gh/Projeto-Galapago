@@ -9,8 +9,7 @@
  * Os perfis ALTA, MÉDIA e BAIXA continuam no código para os testes e o TESTE
  * DE GPU, fora do menu: `?qualidade=alta|media|baixa` na URL. MÉDIA e BAIXA
  * cortam o que mais pesa na GPU do celular; trocar de perfil só mexe em
- * uniforms, resolução e tamanho do mapa de sombra (nenhum programa novo). A
- * escolha antiga guardada (`galapago-qualidade`) não vale mais: sem
+ * uniforms, resolução e tamanho do mapa de sombra (nenhum programa novo). Sem
  * `?qualidade=`, o perfil é ALTA.
  */
 

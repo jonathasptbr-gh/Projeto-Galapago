@@ -44,7 +44,7 @@ export interface QuadroEstilo {
 
 /**
  * Gancho da opção de imagem Pixel 1/3 (`estilo_imagem.ts`): sem ele (`null`,
- * a Normal e a Automática) o quadro é o de sempre.
+ * a Normal) o quadro é o de sempre.
  */
 export interface GanchoEstiloImagem {
   /** Depois de recriar o alvo da cena (`resize`). */

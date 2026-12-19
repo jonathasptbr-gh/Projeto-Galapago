@@ -323,7 +323,7 @@ export function textoResultado(r: ResultadoCalculado): string[] {
   linhas.push(
     `Quadro parado (referência): ${fmt(r.ref_ms)} ms de desenho (${fmt(r.ref_cpu_ms)} ms de envio na CPU, o resto é GPU).`,
   );
-  const cortes = r.etapas.filter((e) => !e.id.startsWith('dpr') && !e.id.startsWith('sombra-mapa') && !e.id.startsWith('sombra-p'));
+  const cortes = r.etapas.filter((e) => !e.id.startsWith('dpr') && !e.id.startsWith('sombra-p'));
   const ordem = [...cortes].sort((a, b) => b.dif_ms - a.dif_ms);
   for (const e of ordem) {
     if (!(e.dif_ms > 0.05)) continue;

@@ -167,7 +167,7 @@ etapa nova do TESTE DE GPU mede o teto. Nenhuma está ligada no jogo.
 |---|---|---|---|---|---|
 | 1 | **Vento por árvore fora do vértice.** O deslocamento rígido da copa (e depois o do tronco e dos frutos) é calculado uma vez por instância visível, por quadro: na CPU, com as contas que o `sim/` já espelha (`vento_copa`, `sopro`), ou num passe pequeno. Ele vai como atributo de instância, na mesma cópia compacta do recorte por instância (lote 9b), e o vértice só o soma. A cor e o pré-passe leem o mesmo atributo, então o `invariant` fica de pé. | **2–5 ms parado** (o teto vem da etapa); ganha também andando. É o único item que ataca o vértice da copa sem tirar triângulo | médio: CPU por quadro (centenas de instâncias), a subida do buffer e a paridade CPU × GPU (erro ~1e-6 u) | **nada** (o mesmo balanço) | `copas-sem-vento` (teto) |
 | 2 | **A copa recebe a sombra com 1 amostra**, como a grama (D-L5): o `texture` do `sampler2DShadow` já filtra 2×2 | 0,5–1,5 ms em todo quadro | baixo (o trecho já roda na grama) | a borda da sombra dentro da copa fica 1 texel mais dura, escondida pela renda do recorte | `copas-sombra-1-amostra` |
-| 3 | **Mapa de sombra na densidade do 3072**, o meio-termo entre o de hoje e o 2048 já medido (−5,2 ms) | ~3 ms quando o mapa é redesenhado (sol baixo, sol andando, faixas do AC2); ~0 parado com o P1. Menos memória (−44 % no mapa) | baixo (troca do tamanho, nenhum programa novo) | a borda da sombra 1,33× mais macia (no 2048 seria 2×); a renda da copa no chão um pouco menos nítida | `sombra-mapa-3072` |
+| 3 | **Mapa de sombra na densidade do 3072**, o meio-termo entre o de hoje e o 2048 já medido (−5,2 ms) | ~3 ms quando o mapa é redesenhado (sol baixo, sol andando, faixas do AC2); ~0 parado com o P1. Menos memória (−44 % no mapa) | baixo (troca do tamanho, nenhum programa novo) | a borda da sombra 1,33× mais macia (no 2048 seria 2×); a renda da copa no chão um pouco menos nítida | recusada pelo operador (o mapa fica no 4096); a etapa saiu |
 | 4 | **Sol baixo pelo cache.** Abaixo de ~17° de sol o mapa é redesenhado em todo quadro (`SOL_BAIXO`), mesmo com o atraso medido abaixo de 1 px. A regra passaria a ser só a do atraso, que já mede a sombra comprida do sol baixo | até a economia do P1 (~14 ms) nos quadros do amanhecer e do entardecer em que o sol anda pouco | baixo a médio (a regra do 1 px já existe; conferir com o `e2e/sombra_teto` ao nascer e ao pôr do sol); conversa com o AC13 | nada (a mesma tolerância de 1 px) | — (o teste é parado). Medir pelo registro: a parte de `solBaixo` em `sombra.cache.motivos` |
 | 5 | **Recorte por instância no passe de sombra**: o lote 9b feito na região do redesenho (no espaço do sol), por bloco de 2×2 | −15 a −30 % dos vértices da sombra, ~2–4 ms por redesenho | médio (os blocos juntam as instâncias; a assinatura do cache conta as cortadas) | nada (o mesmo mapa, byte a byte) | — (precisa ser montado); a etapa `sombra-l5` dá a ordem de grandeza do corte por malha |
 | 6 | **LOD do tronco pelo zoom** (item 5 do estudo GEO): tronco simplificado na oficina (meshoptimizer, erro < 1 px) no zoom afastado | parte do teto da etapa nova; o tronco é 40–55 % dos triângulos da árvore | médio (oficina, troca pelo zoom, curva da beira e neve na versão simples) | nada no zoom afastado (erro abaixo de 1 px); de perto fica o tronco de hoje | `troncos` (teto) |
@@ -194,7 +194,6 @@ negativo é o que a etapa tira do quadro de referência.
 
 | etapa | o que faz no bloco | para que serve |
 |---|---|---|
-| `sombra-mapa-3072` | o mapa do sol a 0,75 do lado (0,56 dos texels) | proposta 3; com o `sombra-mapa-2048`, dá a curva texel × ms |
 | `copas-fora-da-sombra` | as copas saem só do mapa de sombra (a cor fica; sem os blocos, como a etapa `copas`) | separa o custo da copa na sombra do custo dela na cor (`copas` − esta) |
 | `copas-sem-vento` | a copa T3 (cor e pré-passe) sem o balanço por árvore; chave `OTIM.copaVentoNoVertice` | o teto da proposta 1 |
 | `copas-sombra-1-amostra` | a copa T3 lê a sombra com 1 amostra; chave `OTIM.copaSombraCincoAmostras` | proposta 2 |
@@ -213,8 +212,8 @@ COPIAR REGISTRO. O que cada resultado decide:
 
 - **`copas-sem-vento`** decide se a proposta 1 vale um lote. Abaixo de ~1,5 ms,
   não compensa a CPU por quadro.
-- **`copas-sombra-1-amostra`** e **`sombra-mapa-3072`** são candidatas a lote
-  pequeno. Se poupam, o operador olha a borda da sombra no jogo antes.
+- **`copas-sombra-1-amostra`** é candidata a lote
+  pequeno. Se poupa, o operador olha a borda da sombra no jogo antes.
 - **`copas-fora-da-sombra`** e **`troncos`** dizem onde está o resto da flora:
   na sombra ou na cor, na copa ou no tronco. Isso decide entre a proposta 5
   (sombra) e a 6 (tronco).
