@@ -4,13 +4,10 @@ import { OTIM } from './otim';
 /**
  * AC16 — CHAVES DE MEDIÇÃO DA ÁGUA (estudo `docs/estudos/agua`).
  *
- * O shader da lâmina de lago e rio (`materialAguaRasa`, com contorno) tem três
+ * O shader da lâmina de lago e rio (`materialAguaRasa`, com contorno) tem
  * trechos que o TESTE DE GPU troca para medir no aparelho, cada um atrás de um
  * `#define` posto aqui, no começo do fragmento:
  *
- * - `AGUA_R8_B45` (`OTIM.aguaCodigoR8B45`, ligada): os ramos do R8 e do B45 no
- *   laço dos obstáculos e do animal. O ANTIGO é fixo desde o B45d e os ramos
- *   nunca rodam; sem eles o programa é menor e a imagem é a mesma.
  * - `AGUA_CAUSTICA_RUIDO` (`OTIM.aguaCausticasNoShader`, ligada): a cáustica de
  *   hoje (dois ruídos de valor e a linha onde eles se cruzam).
  *   `AGUA_CAUSTICA_NOVA` (`OTIM.aguaCausticaNova`, desligada): a alternativa,
@@ -30,19 +27,18 @@ import { OTIM } from './otim';
 
 /** O estado das chaves na chave do programa ('' no padrão: a chave de hoje). `poca`: a lâmina das poças. */
 export function estadoChavesDaAgua(poca = false): string {
-  const r8 = OTIM.aguaCodigoR8B45, c = OTIM.aguaCausticasNoShader, nova = OTIM.aguaCausticaNova, d = OTIM.aguaReflexoDesfoque;
+  const c = OTIM.aguaCausticasNoShader, nova = OTIM.aguaCausticaNova, d = OTIM.aguaReflexoDesfoque;
   const raio = !poca || OTIM.aguaPocasComRaio;
   // AG1b: o contorno na linha d'água (desligado = a chave de hoje).
   const linha = OTIM.aguaContornoLinha ? '|ag1b' : '';
-  if (r8 && c && !nova && d && raio) return linha;
-  return `|ac16:${r8 ? 'r8' : '-'}${nova ? 'cn' : c ? 'c' : '-'}${d ? 'd' : '-'}${raio ? '' : 'p'}${linha}`;
+  if (c && !nova && d && raio) return linha;
+  return `|ac16:${nova ? 'cn' : c ? 'c' : '-'}${d ? 'd' : '-'}${raio ? '' : 'p'}${linha}`;
 }
 
 /** Os `#define` do estado atual, para o começo do fragmento (`poca`: a lâmina das poças e da cheia). */
 export function definesDaAgua(poca = false): string {
   const linhas: string[] = [];
   if (poca && !OTIM.aguaPocasComRaio) linhas.push('#define AGUA_SEM_RAIO');
-  if (OTIM.aguaCodigoR8B45) linhas.push('#define AGUA_R8_B45');
   if (OTIM.aguaCausticaNova) linhas.push('#define AGUA_CAUSTICA_NOVA');
   else if (OTIM.aguaCausticasNoShader) linhas.push('#define AGUA_CAUSTICA_RUIDO');
   if (OTIM.aguaReflexoDesfoque) linhas.push('#define AGUA_REF_DESFOQUE');

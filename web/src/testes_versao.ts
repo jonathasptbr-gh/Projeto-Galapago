@@ -2,7 +2,6 @@ import { gravarPreferencia, lerPreferencia } from './armazenamento';
 import { NITIDEZ_PADRAO, nitidezDaUrl } from './nitidez';
 import { OTIM } from './otim';
 import { definirCartaoAjustadoCopas, definirCopaCaidaRala } from './flora_detalhada';
-import { ESCOLHAS_REFLEXO, definirEscolhaReflexo, escolhaDoReflexo, type EscolhaReflexo } from './agua_relevo_view';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
@@ -149,19 +148,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     sim: '50 %', nao: '70 %',
   },
   {
-    // AC17: o programa da água sem os ramos do R8 e do B45 (o ANTIGO é fixo e
-    // eles nunca rodam: mesma imagem; 1,9 ms no 2º TESTE DE GPU da 0.1.169).
-    // Desligado = a água de hoje; recompila no próximo desenho.
-    botao: 'testeSemR8B45', nome: 'ÁGUA SEM R8/B45', param: 'aguaSemR8B45', chave: 'galapago-teste-agua-sem-r8-b45',
-    ler: () => !OTIM.aguaCodigoR8B45, escrever: (_a, on) => { OTIM.aguaCodigoR8B45 = !on; },
-  },
-  {
-    // AC17: os anéis de chuva numa grade só (de 2 no ALTA); só o uniform.
-    botao: 'testeAneisChuva', nome: 'ANÉIS DE CHUVA', param: 'aneisChuva', chave: 'galapago-teste-aneis-chuva',
-    ler: () => OTIM.aguaChuvaUmaGrade, escrever: (_a, on) => { OTIM.aguaChuvaUmaGrade = on; },
-    sim: '1 GRADE', nao: '2 GRADES',
-  },
-  {
     // AG1b: a espuma, o anel e o V do rastro na seção do objeto na linha
     // d'água (o AG1, revertido no acf498b, agora como escolha isolada).
     // Desligado = a água de hoje; recompila a lâmina no próximo desenho.
@@ -194,31 +180,6 @@ export function rotuloSoproPulo(n: number): string {
 }
 
 export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';
-
-/**
- * AC17 (operador, 2026-12-18): REFLEXO da cena na água, para o operador testar —
- * DE HOJE (o raio do perfil), SÓ DO CÉU (sem o raio: as árvores somem do
- * espelho) ou 16 PASSOS (o raio com metade dos passos no ALTA). Troca ao vivo.
- */
-export const CHAVE_REFLEXO = 'galapago-teste-reflexo';
-export const ROTULOS_REFLEXO: Readonly<Record<EscolhaReflexo, string>> = { hoje: 'DE HOJE', ceu: 'SÓ DO CÉU', '16': '16 PASSOS' };
-
-/** `?reflexo=hoje|ceu|16` vence o guardado; senão DE HOJE. */
-export function reflexoInicial(busca: string, salvo: string | null): EscolhaReflexo {
-  for (const v of [new URLSearchParams(busca).get('reflexo'), salvo]) {
-    if (v && (ESCOLHAS_REFLEXO as readonly string[]).includes(v)) return v as EscolhaReflexo;
-  }
-  return 'hoje';
-}
-
-/** DE HOJE → SÓ DO CÉU → 16 PASSOS → DE HOJE. */
-export function proximoReflexo(atual: EscolhaReflexo): EscolhaReflexo {
-  return ESCOLHAS_REFLEXO[(ESCOLHAS_REFLEXO.indexOf(atual) + 1) % ESCOLHAS_REFLEXO.length];
-}
-
-export function rotuloReflexo(e: EscolhaReflexo): string {
-  return `REFLEXO: ${ROTULOS_REFLEXO[e]}`;
-}
 
 /**
  * AC10: VIRADA DA ESTAÇÃO pula o relógio para o MEIO da próxima virada (dia 3
@@ -277,7 +238,6 @@ export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
 /** Estado inicial: URL, senão guardado, senão o padrão de agora (o do código). */
 export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = lerPreferencia): void {
   alvo.nitidez = nitidezInicial(busca, ler(CHAVE_NITIDEZ));
-  definirEscolhaReflexo(reflexoInicial(busca, ler(CHAVE_REFLEXO)));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
   // FL1: o fator do chão da mata antes de qualquer flora planejada (e antes do Worker nascer).
   definirFatorChaoMata(fatorChaoMataInicial(busca, ler(CHAVE_CHAO_MATA)));
@@ -292,11 +252,10 @@ export function leitorDoEnsaio(subBosque: number): (chave: string) => string | n
   return (chave) => (chave === CHAVE_CHAO_MATA ? String(subBosque) : null);
 }
 
-/** AC21: o estado de cada teste agora (nitidez, reflexo e os liga/desliga pelo `param`), para o MAPA DE TESTES. */
-export function estadoDosTestes(alvo: AlvoTestes): { nitidez: number; reflexo: EscolhaReflexo; testes: Record<string, boolean> } {
+/** AC21: o estado de cada teste agora (nitidez e os liga/desliga pelo `param`), para o MAPA DE TESTES. */
+export function estadoDosTestes(alvo: AlvoTestes): { nitidez: number; testes: Record<string, boolean> } {
   return {
     nitidez: alvo.nitidez,
-    reflexo: escolhaDoReflexo(),
     testes: Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.param, t.ler(alvo)])),
   };
 }
@@ -333,19 +292,6 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
       location.reload();
     });
   }
-  const refl = document.getElementById('testeReflexo');
-  const pintarReflexo = (): void => {
-    if (!refl) return;
-    refl.textContent = rotuloReflexo(escolhaDoReflexo());
-    refl.classList.toggle('on', escolhaDoReflexo() !== 'hoje');
-  };
-  refl?.addEventListener('click', () => {
-    const e = proximoReflexo(escolhaDoReflexo());
-    definirEscolhaReflexo(e);
-    gravarPreferencia(CHAVE_REFLEXO, e);
-    pintarReflexo();
-  });
-  pintarReflexo();
   for (const t of TESTES_LIGA_DESLIGA) {
     const b = document.getElementById(t.botao);
     if (!b) continue;

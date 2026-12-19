@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createHash } from 'node:crypto';
-import { ESTILO_RASTRO_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { LACO_ANTIGO_HOJE, LACO_ANTIGO_LINHA } from '../src/agua_contorno_linha';
 import { estadoChavesDaAgua } from '../src/agua_medicao';
 import { OTIM } from '../src/otim';
@@ -30,15 +30,16 @@ const lago = (nivel: number) => (): unknown => ({ nivel });
 afterEach(() => { OTIM.aguaContornoLinha = false; });
 
 describe('AG1b — chave desligada: a água de hoje', () => {
-  it('padrão desligado; o programa gerado é o de hoje (hash do main 43f66c6) e a chave de programa não muda', () => {
+  it('padrão desligado; o programa gerado é o de hoje (hash gravado) e a chave de programa não muda', () => {
     expect(OTIM.aguaContornoLinha).toBe(false);
     expect(estadoChavesDaAgua()).toBe('');
     expect(estadoChavesDaAgua(true)).toBe('');
     for (const op of [{}, { contorno: true }, { contorno: true, fixa: true }]) {
       const sh = compilar(materialAguaRasa(undefined, op));
-      // Medido no main de 2026-12-18 (43f66c6), antes do AG1b.
+      // O vértice é o do main 43f66c6 (antes do AG1b); o fragmento, regravado
+      // quando o R8/B45 saiu do shader e o reflexo do ALTA ficou em 16 passos.
       expect(hash(sh.vertexShader)).toBe('3edec656439fef81');
-      expect(hash(sh.fragmentShader)).toBe('3d7d3d50d4d87281');
+      expect(hash(sh.fragmentShader)).toBe('708263d57af722a2');
       expect(sh.fragmentShader).toContain(LACO_ANTIGO_HOJE);
       expect(sh.fragmentShader).not.toContain('AG1b');
     }
@@ -48,7 +49,6 @@ describe('AG1b — chave desligada: a água de hoje', () => {
     const sh = compilar(materialAguaRasa(undefined, { contorno: true }));
     const s = 0.5, H = ALTURA_PEDRA * s;
     const [meia] = obstaculosNaAgua([{ tipo: 'rocha', x: 3, z: -2, escala: [s, s, s], giro: 0, y: -0.75 * H }], lago(0));
-    expect(ESTILO_RASTRO_AGUA.modo).toBe('antigo');
     atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo([meia], true) });
     const seg = sh.uniforms.uAguaObstSeg.value as V4[], fl = sh.uniforms.uAguaObstFlu.value as V4[];
     expect(seg[0]).toMatchObject({ x: 3, y: -2, z: 3, w: -2 });

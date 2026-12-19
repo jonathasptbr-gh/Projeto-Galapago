@@ -1088,7 +1088,7 @@ disco e as cascas escuras saíram do `PathView`), FAIXA DO JUNCO (fica a A,
 **Aplicados no RT1** (retoques do TG1, 2026-12-18; saíram o botão, a chave
 e o parâmetro): SOMBRA DA FAIXA NOVA (fica ESMAECE; a chave `esmaecerSombra`
 saiu do `OTIM`), SOMBRA DO ARBUSTO (fica a NOVA, 1,3×), RASTRO NA ÁGUA (fica
-o ANTIGO; o R8 e o B45 seguem no shader até o estudo AC16) e MANCHA DE
+o ANTIGO; o R8 e o B45 saíram do shader) e MANCHA DE
 CONTATO (R14c: a mancha saiu das plantas, da moita da beira, das flores, da
 rasteira e dos bichos; fica só nos cogumelos, no A).
 
@@ -1097,12 +1097,11 @@ e o parâmetro): COPA NA SOMBRA (fica a SIMPLES do AC15; a chave
 `copaSombraSimplificada` saiu do `OTIM` e a etapa `copas-sombra-de-antes`
 do TESTE DE GPU).
 
-**AC17** (2026-12-18): entram **REFLEXO** (DE HOJE / SÓ DO CÉU / 16 PASSOS,
-`?reflexo=hoje|ceu|16`, padrão DE HOJE), **ÁGUA SEM R8/B45** e **ANÉIS DE
-CHUVA** (2 GRADES / 1 GRADE), as duas desligadas — mudança na água só como
-opção, o padrão é a água de hoje (operador, 2026-12-18) —
-([água](agua.md#ac17-água-mais-leve-como-opções)), o lugar LEVAR À BEIRA DO
-LAGO COM ÁRVORES em TELEPORTE.
+**Aplicados do AC17** (saíram o botão, a chave e o parâmetro): REFLEXO (fica
+16 PASSOS no ALTA), ÁGUA SEM R8/B45 (fica sem: o R8 e o B45 saíram do
+shader) e ANÉIS DE CHUVA (ficam as 2 GRADES do ALTA)
+([água](agua.md#ac17-água-mais-leve-como-opções)); fica o lugar LEVAR À
+BEIRA DO LAGO COM ÁRVORES em TELEPORTE.
 
 **AG1b** (2026-12-18): entra **CONTORNO NA LINHA D'ÁGUA** (OFF/ON,
 `?contornoLinha=1`), desligada — o AG1 como opção isolada
@@ -1394,7 +1393,7 @@ GPU sozinho depende de onde o animal está.
 - **Resultado:** `mapa_testes` no COPIAR REGISTRO e o botão COPIAR RESULTADO
   DO MAPA em MEDIÇÃO E TESTES, com versão, build, SHA (`version.json` do CI),
   qualidade, DPR, buffer, `configuracao` (qualidade, sub-bosque, nitidez,
-  reflexo, cada liga/desliga e a sombra de teste), `dispositivo`, as medidas, o percurso (trechos,
+  cada liga/desliga e a sombra de teste), `dispositivo`, as medidas, o percurso (trechos,
   trocas de janela, pulos, distância) e `etapas` (o `teste_gpu` da estação).
 - **Prova:** `tests/mapa_testes.test.ts` (dados, roteiro, repetição, contas,
   fases) e `e2e/mapa_testes.spec.mjs` (roteiro curto duas vezes: o JSON, o

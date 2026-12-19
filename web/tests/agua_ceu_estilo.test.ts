@@ -165,7 +165,7 @@ describe('estilo E6 — água e céu', () => {
     copiarFundoAgua(renderer, undefined, camera);
     expect(chamadas).toEqual(['cor', 'prof', 'religa']);
     expect(u.tAguaProf.value).toBe(profundidade);
-    expect(u.uAguaRefPassos.value).toBe(32);
+    expect(u.uAguaRefPassos.value).toBe(16);
     expect(u.uAguaRefRefino.value).toBe(6);
 
     // A câmera do shader reproduz a projeção do three: tela (NDC) e profundidade

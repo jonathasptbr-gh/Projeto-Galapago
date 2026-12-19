@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ESPUMA_BRANCA, ESTILO_RASTRO_AGUA, GANHO_RASTRO_AGUA, MODOS_RASTRO_AGUA, atualizarFluidezAgua,
-  materialAguaRasa } from '../src/agua_relevo_view';
+import { ESPUMA_BRANCA, materialAguaRasa } from '../src/agua_relevo_view';
 import { obstaculosDoModo, obstaculosNaAgua } from '../src/sim/agua_fluidez';
 
 /**
- * B45c: o RASTRO NA ÁGUA volta ao ANTIGO (o de antes do R8, 0.1.106) como
- * padrão; R8 e B45 ficam no botão só para comparar.
+ * B45c: o RASTRO NA ÁGUA é o ANTIGO (o de antes do R8, 0.1.106), fixo e sem
+ * botão; o R8 e o B45 saíram do shader e da CPU.
  */
 function fragmento(): { f: string; u: Record<string, { value: unknown }> } {
   const mat = materialAguaRasa(undefined, { contorno: true });
@@ -20,23 +19,19 @@ function fragmento(): { f: string; u: Record<string, { value: unknown }> } {
 }
 
 describe('B45c — o rio de antes como padrão', () => {
-  it('ANTIGO é o padrão, primeiro do botão, com o ganho fixo', () => {
-    expect(ESTILO_RASTRO_AGUA.modo).toBe('antigo');
-    expect(MODOS_RASTRO_AGUA[0]).toBe('antigo');
-    expect(ESTILO_RASTRO_AGUA.ganho).toBe(GANHO_RASTRO_AGUA);
-    const { u } = fragmento();
-    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [] });
-    expect(u.uAguaR8.value).toMatchObject({ x: 0 });
+  it('só o ANTIGO: sem os ramos, as funções e os uniforms do R8/B45', () => {
+    const { f, u } = fragmento();
+    for (const fora of ['uAguaR8', 'uAguaCriaV', 'uAguaCriaFlu', 'rB45', 'aguaEsteiraV', 'aguaObstaculoB45', 'aguaFervuraB45', 'AGUA_R8_B45']) {
+      expect(f).not.toContain(fora);
+    }
+    for (const fora of ['uAguaR8', 'uAguaCriaV', 'uAguaCriaV2', 'uAguaCriaFlu']) expect(u).not.toHaveProperty(fora);
   });
 
-  it('a espuma do B45b (curva, cobertura e brilho) não vaza para o ANTIGO; o ANTIGO a deixa mais branca', () => {
+  it('a espuma do ANTIGO: a cobertura da 0.1.106, mais branca, sem a curva nem o brilho do B45b', () => {
     const { f } = fragmento();
-    // A linha da espuma do fluxo da 0.1.106 vale fora do B45.
-    expect(f).toContain(': espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));');
-    expect(f).toMatch(/aguaEspumaLinha = max\(aguaEspumaLinha, rB45\s+\? \(1\.0 - pow/);
-    // Brilho 1,3× só no B45; o branco (neutro na mesma luminância) só no ANTIGO.
-    expect(f).toContain('if (uAguaR8.x > 1.5) corEspuma *= 1.30;');
-    expect(f).toContain(`else if (uAguaR8.x < 0.5) {`);
+    expect(f).toContain('aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));');
+    expect(f).not.toContain('pow(1.0 - clamp(espumaFluxo');
+    expect(f).not.toContain('corEspuma *= 1.30');
     expect(f).toContain(`, ${ESPUMA_BRANCA.toFixed(2)})`);
     expect(ESPUMA_BRANCA).toBeGreaterThan(0);
     expect(ESPUMA_BRANCA).toBeLessThanOrEqual(1);
@@ -47,16 +42,9 @@ describe('B45c — o rio de antes como padrão', () => {
     // O círculo (x, z, raio) e o rastro A8c pela correnteza do fragmento.
     expect(f).toContain('vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);');
     expect(f).toContain('float compRastro = o.z * (1.5 + 4.0 * corre);');
-    // Os epicentros fora do B45: deriva, abertura e espuma de antes.
-    expect(f).toContain(': dirF * (vel * ');
-    expect(f).toContain('(rB45 ? 0.75 : (andou ? 0.48 : 0.55))');
-    // Sem os anéis do R8/B45 parado: a esteira não acende no ANTIGO.
-    const { u } = fragmento();
-    ESTILO_RASTRO_AGUA.modo = 'antigo';
-    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [],
-      esteira: { x: 1, z: 1, dirX: 1, dirZ: 0, forcaV: 0.9, velRel: 1, forcaAneis: 0.8, t0Aneis: 1,
-        correnteX: 0, correnteZ: 0, olharX: 1, olharZ: 0 } });
-    expect(u.uAguaCriaV2.value).toMatchObject({ x: 0, y: 0, z: 0, w: 0 });
+    // Os epicentros: deriva, abertura e espuma de antes.
+    expect(f).toContain('vec2 deriva = dirF * (vel * ');
+    expect(f).toContain('float espumaRastro = onda * (andou ? 0.48 : 0.55) * quebra;');
   });
 
   it('a lista de obstáculos do ANTIGO é a da 0.1.106 (centro e quatro pontos da pegada)', () => {

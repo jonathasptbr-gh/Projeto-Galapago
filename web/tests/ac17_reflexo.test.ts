@@ -1,15 +1,14 @@
 /**
- * AC17 — o REFLEXO da cena (operador, 2026-12-18): DE HOJE / SÓ DO CÉU /
- * 16 PASSOS em ⚙ › TESTES DA VERSÃO, padrão DE HOJE. Só uniforms e a cópia da
- * profundidade: o programa da água é o mesmo.
+ * AC17 — o REFLEXO da cena: o ALTA marcha 16 passos (escolha do operador), o
+ * modo reduzido 12; só do céu zera o raio e não copia a profundidade. Só
+ * uniforms e a cópia da profundidade: o programa da água é o mesmo.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { configurarQualidadeAgua, copiarFundoAgua, definirEscolhaReflexo, escolhaDoReflexo, ligarFundoAgua, materialAguaRasa } from '../src/agua_relevo_view';
-import { CHAVE_REFLEXO, aplicarTestesIniciais, proximoReflexo, reflexoInicial, rotuloReflexo } from '../src/testes_versao';
+import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, materialAguaRasa } from '../src/agua_relevo_view';
 
 afterEach(() => {
-  definirEscolhaReflexo('hoje');
+  configurarQualidadeAgua(true, true, 'cheio');
   ligarFundoAgua(null);
 });
 
@@ -42,44 +41,24 @@ function montar() {
 }
 
 describe('AC17 — REFLEXO da cena', () => {
-  it('DE HOJE: 32 passos no ALTA, 12 no MÉDIA; 16 PASSOS só muda o ALTA; SÓ DO CÉU zera o raio e não copia a profundidade', () => {
-    const { desenhar, copias, mat } = montar();
+  it('16 passos no ALTA, 12 no reduzido; só do céu zera o raio e não copia a profundidade', () => {
+    const { desenhar, copias, mat, sh } = montar();
     const chave = mat.customProgramCacheKey();
     configurarQualidadeAgua(true, true, 'cheio');
-    expect(desenhar()).toBe(32);
-    expect(copias.prof).toBe(1);
-    definirEscolhaReflexo('16');
     expect(desenhar()).toBe(16);
+    expect(copias.prof).toBe(1);
     configurarQualidadeAgua(true, true, 'reduzido');
     expect(desenhar()).toBe(12);
-    configurarQualidadeAgua(true, true, 'cheio');
-    definirEscolhaReflexo('ceu');
+    configurarQualidadeAgua(true, true, 'ceu');
     const antes = copias.prof;
     expect(desenhar()).toBe(0);
     // Sem o raio, a profundidade não é copiada; a cor segue (a refração a lê).
     expect(copias.prof).toBe(antes);
     expect(copias.cor).toBeGreaterThan(0);
-    definirEscolhaReflexo('hoje');
-    expect(desenhar()).toBe(32);
-    // O programa é o mesmo nas três.
+    configurarQualidadeAgua(true, true, 'cheio');
+    expect(desenhar()).toBe(16);
+    // O programa é o mesmo, e o laço do raio para em 16.
     expect(mat.customProgramCacheKey()).toBe(chave);
-  });
-
-  it('o botão: DE HOJE → SÓ DO CÉU → 16 PASSOS → DE HOJE; URL vence o guardado; padrão DE HOJE', () => {
-    expect(proximoReflexo('hoje')).toBe('ceu');
-    expect(proximoReflexo('ceu')).toBe('16');
-    expect(proximoReflexo('16')).toBe('hoje');
-    expect(rotuloReflexo('hoje')).toBe('REFLEXO: DE HOJE');
-    expect(rotuloReflexo('ceu')).toBe('REFLEXO: SÓ DO CÉU');
-    expect(rotuloReflexo('16')).toBe('REFLEXO: 16 PASSOS');
-    expect(reflexoInicial('', null)).toBe('hoje');
-    expect(reflexoInicial('', 'ceu')).toBe('ceu');
-    expect(reflexoInicial('?reflexo=16', 'ceu')).toBe('16');
-    expect(reflexoInicial('?reflexo=xx', 'lixo')).toBe('hoje');
-    const alvo = { nitidez: 1, fxaaForcado: false };
-    aplicarTestesIniciais(alvo, '', (k) => (k === CHAVE_REFLEXO ? 'ceu' : null));
-    expect(escolhaDoReflexo()).toBe('ceu');
-    aplicarTestesIniciais(alvo, '', () => null);
-    expect(escolhaDoReflexo()).toBe('hoje');
+    expect(sh.fragmentShader).toContain('for (int k = 0; k < 16; k++) {\n    if (float(k) >= passos) break;');
   });
 });

@@ -16,7 +16,7 @@
 import { OTIM } from './otim';
 
 /** O laço do ANTIGO de hoje (o círculo), exatamente como está no fragmento da lâmina. */
-export const LACO_ANTIGO_HOJE = `        // ANTIGO: o círculo (x, z, raio) vem nos mesmos uniforms do R8.
+export const LACO_ANTIGO_HOJE = `        // ANTIGO: o círculo (x, z, raio) vem em uAguaObstSeg.xy e uAguaObstFlu.w.
         vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);
         vec2 rel0 = vAguaXZ - o.xy;
         // A8c: no rio o obstáculo deixa rastro levado pela corrente. aoLongo

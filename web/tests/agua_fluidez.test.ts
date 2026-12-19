@@ -195,15 +195,14 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(f).toContain(`uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];`);
     expect(f).toContain('float idade = uAguaTempo - e.z;');
     // Anel orientado pelo passo e espuma no caminho (A5b, revisão).
-    // B45: vec4 (zw = a correnteza onde nasceu), o mesmo registro do vec2 de antes.
-    expect(f).toContain(`uniform vec4 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];`);
+    expect(f).toContain(`uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];`);
     // Envelope circular: sinal positivo da tangência, sem braços retos/recortes.
     expect(f).toContain('(dot(radial, ed) - c / vRel) / abertura');
     expect(f).toContain('angular = exp(-tangencia * tangencia)');
     expect(f).toContain('(d - raio) / largura');
     expect(f).not.toContain('ql.x >= lq *');
-    // R8/ANTIGO: a deriva do fragmento; B45: a do epicentro (zw).
-    expect(f).toContain('vec2 deriva = rB45 ? ed4.zw : dirF * (vel * ');
+    // A deriva da correnteza do fragmento.
+    expect(f).toContain('vec2 deriva = dirF * (vel * ');
     expect(f).toContain('vec2 material = vAguaXZ - deriva * idade;');
     expect(f).toContain('float vidaMax');
     expect(f).toContain('aguaRuidoF(material * 7.0)');
@@ -211,22 +210,22 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(inclinacao).toBeGreaterThan(0);
     expect(inclinacao).toBeLessThan(f.indexOf('vec2 pc = vAguaXZ'));
     expect(inclinacao).toBeLessThan(f.indexOf('vec3 normalRef ='));
-    expect(f).toContain('length(aguaRastroInclinacao) / (uAguaR8.x > 1.5 ? 0.22 : 0.14)');
+    expect(f).toContain('length(aguaRastroInclinacao) / 0.14)');
     expect(f).toContain('float espumaRastro');
     expect(mat.depthWrite).toBe(false);
     expect(f).not.toContain('step(0.01, vel)');
     // Destaque +15% só na amplitude: centros, hora e velocidade não mudam.
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [
-      { x: 10, z: 20, t0: 3, forca: 1, tipo: 'passo', dx: 0.6, dz: -0.8, cx: 0.3, cz: 0 },
+      { x: 10, z: 20, t0: 3, forca: 1, tipo: 'passo', dx: 0.6, dz: -0.8 },
       { x: 11, z: 21, t0: 4, forca: 1, tipo: 'acao', dx: 0, dz: 0 },
     ] });
     const e = (shader.uniforms.uAguaEpicentros as { value: { x: number; y: number; z: number; w: number }[] }).value;
     expect(e[0]).toMatchObject({ x: 10, y: 20, z: 3 });
     expect(e[0].w).toBeCloseTo(0.8 * 1.15, 10);
     expect(e[1].w).toBeCloseTo(1.15, 10);
-    const direcoes = (shader.uniforms.uAguaEpicentrosDir as { value: { x: number; y: number; z: number; w: number }[] }).value;
-    expect(direcoes[0]).toMatchObject({ x: 0.6, y: -0.8, z: 0.3, w: 0 });
-    expect(direcoes[1]).toMatchObject({ x: 0, y: 0, z: 0, w: 0 });
+    const direcoes = (shader.uniforms.uAguaEpicentrosDir as { value: { x: number; y: number }[] }).value;
+    expect(direcoes[0]).toMatchObject({ x: 0.6, y: -0.8 });
+    expect(direcoes[1]).toMatchObject({ x: 0, y: 0 });
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [] });
     for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN', 'uAguaEpicentros', 'uAguaEpicentrosN']) {
       expect(shader.uniforms).toHaveProperty(u);

@@ -161,7 +161,7 @@ fica por baixo do reflexo.
 
 | perfil | reflexo da cena | alcance | refino | desfoque |
 |---|---|---|---|---|
-| ALTA | até 32 passos | 14 u | 6 passos | pela nitidez |
+| ALTA | até 16 passos | 14 u | 6 passos | pela nitidez |
 | MÉDIA | só céu; sem cópias (D-L7, 2026-12-14) | — | — | não |
 | BAIXA | só céu; sem cópias | — | — | não |
 
@@ -323,8 +323,7 @@ travessia ou a hidráulica.
   d'água, então ficam na margem); por quadro, `obstaculosPerto` manda ao
   shader os mais perto da criatura. Linha de contato, anéis lentos e, no rio,
   a espuma escorrendo corrente abaixo. Este é o desenho do **RASTRO NA ÁGUA
-  ANTIGO**, de novo o padrão desde o B45c ([o rio de antes](#b45c-o-rio-de-antes));
-  o R8 e o B45 (abaixo) ficam no botão só para comparar.
+  ANTIGO**, o único ([o rio de antes](#b45c-o-rio-de-antes)).
 
 **Perfis** (`fluidezAgua` em [`qualidade.ts`](../../web/src/qualidade.ts),
 só uniforms, nenhum programa novo na troca): correnteza, pluma, corredeiras e
@@ -362,274 +361,83 @@ Os [testes](../../web/tests/agua_fluidez.test.ts) cobrem as regras, o declive
 na semente 42, o atributo nos chunks e na divisa, os perfis e a forma do
 shader. Não provam movimento nem FPS.
 
-## Esteira no rio (R8)
+## Pedra e tronco na água
 
-Conceito fechado em 2026-12-17 ([mundo](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fechado-2026-12-17)).
-Regras e espelho da forma em [`sim/agua_esteira.ts`](../../web/src/sim/agua_esteira.ts);
-desenho no shader da lâmina ([`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts),
-`aguaEsteiraV`), só por uniforms.
+Regras em [`sim/agua_esteira.ts`](../../web/src/sim/agua_esteira.ts); a lista
+sai de `obstaculosNaAgua` ([`sim/agua_fluidez.ts`](../../web/src/sim/agua_fluidez.ts)),
+no chunk e no Worker.
 
-- **Por que o rastro antigo ficava torto:** cada fragmento usava a **sua**
-  correnteza (o atributo `fluxoAgua` interpolado). A pedra e a raiz do tronco
-  ficam na beira, onde o N2 zera a velocidade; com velocidade zero
-  `fluxoVisual` devolve direção (0, 0) e o shader caía no padrão (0, 1): o
-  rastro apontava para +Z do mundo e girava de um fragmento para o outro. E o
-  tronco era um círculo em volta da raiz (na margem), não o tronco que entra no
-  rio. Pela mesma beira parada, a força (`corre`) quase zerava: daí o "quase
-  não aparece".
-- **Pedra e tronco:** `obstaculosNaAgua` (no chunk, também no Worker) guarda a
-  **cápsula** do objeto (`capsulaDoItem`: a pedra pelo giro na
-  escala 1, ~1,7 × 1,2 u de pegada; o tronco da raiz à ponta, `COMPRIMENTO_CAIDO` em +X girado) e a
-  **correnteza no objeto** (`correntezaNoObstaculo`: a mais rápida entre o
-  centro, o tronco e uma volta a 1,4 r — o lado do rio, não a beira parada; sem
-  as bocas da pluma). O shader desenha, preso ao objeto e alinhado a essa
-  correnteza: a **faixa de espuma branca na frente** (a casca olhando rio
-  acima, largura 0,07 + 0,22 k), os **dois braços do V** saindo das pontas
-  laterais (meio-ângulo tg 0,42 → 0,30 no rápido, comprimento até 8 u), um miolo
-  turbulento logo atrás e cristas transversais paradas dentro do V (só na
-  normal). A espuma desce pelo V com a água; o V fica parado. Força
-  k = √suave(0,05; 1,2; v): zero no lago, ~0,5 a 0,4 u/s, cheia a 1,2 u/s.
-  No lago e no remanso ficam a linha de contato e os anéis lentos de antes.
-- **O animal:** `avancarEsteira` (velocidade real filtrada, 0,12 s) decide
-  **andando ou nadando** (> 0,15 u/s, molhado) → um **V** preso ao peito
-  (0,45 u à frente), na direção do passo em relação à água (contra a corrente,
-  a água que passa por ele), forte já a passo (0,7 + 0,3 pela velocidade);
-  **parado** → **anéis que se abrem** do corpo alongado pelo olhar, um a cada
-  1,1 s (raio 0,35 + 0,55·idade, três vivos), levados pela correnteza. Vau
-  raso marca menos (0,55 a 3 cm, 1 a 20 cm). O envelope do histórico (A5b), os
-  respingos (A5d) e o contato das patas continuam por baixo.
-- **Botões** (⚙ › TESTES DA VERSÃO): RASTRO NA ÁGUA (hoje ANTIGO → R8 → B45,
-  [B45c](#b45c-o-rio-de-antes); no ANTIGO o shader roda o laço de antes, com o
-  círculo) e LOBO NO RIO COM PEDRA (`pedraNoRio`: a pedra no rio mais rápido da
-  janela, senão o tronco; o lobo vai para o lado dela, na água rasa se houver).
-- **Perfis:** os mesmos 12/6/0 obstáculos de ALTA/MÉDIA/BAIXA (no BAIXA, sem
-  V de pedra); o V e os anéis do animal em todos.
-- **Custo:** nenhum passe, textura, malha ou programa novo; troca NOVO/ANTIGO
-  e intensidade só por uniform. Uniforms do fragmento: o `vec3 uAguaObst[12]`
-  saiu e entraram `uAguaObstSeg[12]`, `uAguaObstFlu[12]` (vec4), três vec4 do
-  animal e um vec2 — +16 vetores; o programa da lâmina fica com ≤ 175 vetores
-  ativos (vértice e fragmento somados, conta por cima, no headless), abaixo do
-  mínimo de 224 do WebGL2 para o fragmento. Por fragmento de água: por obstáculo, a
-  distância à cápsula (~12 operações) e a rejeição; só perto da casca ou
-  dentro do V entram as exponenciais e dois ruídos de valor (o laço antigo
-  tinha o mesmo tanto); o animal soma um V e até três gaussianas. CPU: a
-  correnteza do objeto sai no chunk (Worker); por quadro, um passo de
-  `avancarEsteira` (dezenas de operações). FPS no aparelho não medido.
+- **Cápsula e correnteza do objeto:** `capsulaDoItem` guarda a pedra pelo giro
+  (na escala 1, ~1,7 × 1,2 u de pegada) e o tronco da raiz à ponta
+  (`COMPRIMENTO_CAIDO` em +X girado); `correntezaNoObstaculo` fica com a mais
+  rápida entre o centro, o tronco e uma volta a 1,4 r — o lado do rio, não a
+  beira parada do N2.
+- **Seção na linha d'água** (`secaoPedra`, `secaoTronco`; `secaoDoItem` em
+  `obstaculosNaAgua`): o corte do objeto no nível, não a pegada no chão.
+  Pedra: meio elipsoide de altura 0,78 × escala (`ALTURA_PEDRA`) sobre a base
+  do item; com h = nível − base, o corte encolhe por √(1 − (h/H)²) (a esfera
+  de raio R corta √(R² − (nível − centro)²)) e a força cai por √(1 − h/H).
+  Base acima da água (pedra da beira em chão seco): a pegada inteira. Tronco:
+  o cilindro inclinado (raio 0,28 × escala) só corta onde |nível − eixo| <
+  raio — a cápsula fica nesse trecho, com a largura √(raio² − (nível − eixo)²);
+  a raiz em terra sai, e todo acima da água (ponte) não marca. Inteiro abaixo
+  da água: a `fervura`, que some com ~0,25 + 0,5·H de lâmina por cima. A
+  seção serve ao [contorno do AG1b](#ag1b-contorno-na-linha-dágua-como-opção)
+  e aos botões.
+- **Botões** (⚙ › TELEPORTE): LOBO NO RIO COM PEDRA (`pedraNoRio`: a pedra no
+  rio mais rápido da janela, senão o tronco; a céu aberto — o `abrigoEm` do
+  `main` < 0,2 no centro e a 1,5 e 3 u rio abaixo — vence a de baixo do
+  salgueiro, e a submersa fica por último; o lobo vai para o lado dela, na
+  água rasa se houver), LOBO NO TRONCO NA ÁGUA (`troncoNaAgua`) e LOBO
+  NADANDO NO RIO / NA ÁGUA PARADA (`rotaDeNado`: trecho reto ≥ 3 u, rio acima
+  no rio).
 
-[Testes](../../web/tests/r8_esteira.test.ts): V alinhado à correnteza do
-objeto (gira junto), espuma do lado de onde vem a água, força crescendo com a
-velocidade, pedra da beira pegando a correnteza do lado do rio, tronco como
-cápsula, uniforms, V do animal andando e contra a corrente, anéis parado e
-abrindo, seco/no ar/teleporte e os botões. Captura por software (semente 42):
-NOVO mostra a espuma na frente da pedra e o braço do V rio abaixo, e o V/anéis
-do lobo; ANTIGO quase nada. Não provam movimento nem FPS no celular.
-
-## Rastro na água (B45)
-
-O R8 ficou mal: no rio, a pedra e o tronco abriam **anéis que subiam contra a
-corrente** (o `aguaAneisContato` de antes, que no rio a 0,3 u/s ainda saía a
-65%), e o animal ganhou um V próprio no peito, empilhado sobre o envelope dos
-epicentros (A5b), que já fazia o V e só estava fraco. O B45 refaz os dois a
-partir do que existia, pelo comportamento de esteiras reais; foi o padrão do
-RASTRO NA ÁGUA até o B45c, que voltou ao ANTIGO (o B45 e o R8 ficam no botão, no mesmo shader). Forma e
-números em [`sim/agua_esteira.ts`](../../web/src/sim/agua_esteira.ts) (espelho
-sem ruído: `obstaculoB45Em`, `ondaEpicentroB45`, `redemoinhosKarman`); desenho
-em `aguaObstaculoB45` e no laço dos epicentros de
-[`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts).
-
-- **Obstáculo fixo (pedra, tronco):** no referencial do objeto o rio é uma
-  fonte parada numa correnteza v, e o padrão é **estacionário nele** (a
-  esteira de um barco vista do barco). Rio acima, a **almofada**: lombada no
-  peito (a água sobe ~v²/2g), espuma cheia na casca e em flocos mais fora, e
-  os "bigodes" escorrendo pelos ombros; no tronco, a face de montante
-  inteira (a silhueta pela lateral: o ponto do segmento com a mesma lateral).
-  Dos lados, as **ondas paradas em V**: braços das pontas laterais, abrindo
-  rio abaixo na meia-abertura de Kelvin (tg 0,354, 19,5°) e fechando até
-  ~12° (tg 0,21) de 0,6 a 1,6 u/s, como a esteira de barco rápido (Rabaud &
-  Moisy 2013); cristas divergentes de λ ≈ 0,43 v² por dentro de cada braço,
-  espuma na crista perto do vértice, e transversais de λ = 2πv²/g entre os
-  braços (só na normal). Rio abaixo, a **esteira turbulenta**: o corpo (largura
-  ~meia·(0,85 + 0,3√sd)) e as linhas de cisalhamento das bordas, com fios de
-  espuma esticados na correnteza e levados a 0,9 v, e **redemoinhos de von
-  Kármán** alternados (Strouhal 0,2: espaço a = 4,25 D, de 1,6 a 5 u,
-  fileiras a 0,28 a; descem a 0,85 v, a superfície afunda no miolo, espuma
-  em espiral quebrada pelo ruído), que se desfazem rio abaixo. Objeto largo
-  (tronco atravessado): o miolo fica abrigado, a espuma mora nas bordas.
-  **Nada anda para montante:** as ondas não dependem do tempo; só fios e
-  redemoinhos andam, rio abaixo. Forças pela velocidade no objeto: almofada
-  suave(0,08; 1), V suave(0,3; 1,3), esteira suave(0,05; 0,9) — no rio lento
-  (~0,3 u/s) quase sem V, só leve esteira. Os anéis de contato que se abrem
-  ficam só na água parada (v < 0,12, somem de 0,03 a 0,12).
-- **O animal:** o mesmo envelope de epicentros (A5b), agora no referencial da
-  **água**: cada epicentro guarda a correnteza onde nasceu (`cx, cz`, no zw de
-  `uAguaEpicentrosDir`, que virou vec4 — mesmo registro) e o centro deriva com
-  ela; c = |U|/3 (teto 1,2 u/s), então o envelope abre em asin(1/3) =
-  **19,47°**, o ângulo de Kelvin (a energia anda na velocidade de grupo,
-  metade da de fase), com uma segunda crista por dentro (as divergentes,
-  λ ≈ 0,43 U²), amplitude ×1,7 e vida 3,6 / (1 + 0,5|c|) s. Por cima, a
-  **proa** (`proaAnimal`): a ferradura da onda de proa no peito (0,18 u de
-  lado a 0,45 u de frente pela água que passa), com espuma, abrindo para trás
-  no ângulo de Kelvin, e as transversais de λ = 2πU²/g atrás — tudo pela
-  velocidade **relativa à água** (`relX, relZ` filtrados em `avancarEsteira`),
-  então parado no rio ele vira obstáculo (proa rio acima, V rio abaixo) e
-  nadando a favor da correnteza quase não marca. No rio o V, as ondas e os
-  anéis do animal parado (os do R8, agora a 1·v) **descem com a água**.
-  Teto da inclinação do rastro: 0,22 (era 0,14).
-- **Botões:** RASTRO NA ÁGUA (ANTIGO → R8 → B45 desde o B45c); LOBO NO RIO COM
-  PEDRA; LOBO NO TRONCO NA ÁGUA; LOBO NADANDO NO RIO e NA ÁGUA PARADA
-  (`rotaDeNado`: trecho reto ≥ 3 u, rio acima no rio).
-- **Custo:** nenhuma uniform, passe ou programa novo (o vec2 dos epicentros
-  virou vec4 no mesmo registro). Por obstáculo, a rejeição antes de ruído e
-  exponencial; dentro da esteira, até três ruídos de valor e dois
-  redemoinhos (um `atan` cada).
-
-[Testes](../../web/tests/b45_rastro.test.ts): rio acima do obstáculo nada
-além da almofada, em qualquer hora; V e transversais estacionários; V preso
-ao objeto (anda e gira com ele); Kelvin no comum e mais fechado no rápido;
-rio lento sem V; von Kármán alternado descendo a 0,85 v; almofada ao longo
-do tronco; envelope do animal a ~19,5°; epicentros e anéis descendo com a
-água; parado no rio, proa rio acima; uniforms e botões.
-FPS no aparelho não medido.
-
-**Capturas** ([`docs/estudos/agua/`](../estudos/agua/), semente 42, render por
-software): `banco_b45.jpg`, `banco_r8.jpg` e `banco_antigo.jpg` são o GLSL
-real da lâmina (`aguaObstaculoB45` e o laço dos epicentros, extraídos do
-material) sobre água plana de 12 × 6,75 u, correnteza para a direita: pedra a
-0,35 / 0,8 (e +0,6 s: a esteira anda, o V fica) / 1,4 u/s, tronco a 35°, o
-animal nadando no lago, rio acima, atravessando, parado no rio e no lago. No
-jogo (câmera parada, de cima): `lago_r8_b45.jpg` (R8: duas faixas claras
-retas; B45: V de espuma quebrada em arcos, mais fechado), `rio_r8_b45.jpg`
-(rio acima, 1,2 s depois de entrar: o anel da entrada descendo com a água, o V
-ainda curto sob os riscos da correnteza), `tronco_r8_b45.jpg` (a espuma da
-almofada por toda a face de montante), `pedra_r8_b45.jpg` (a pedra do botão
-fica sob um salgueiro na semente 42: quase nada nas duas) e
-`antes_pedra_r8_jogo.jpg` (a 0.1.107 na câmera do jogo). Pedras e troncos
-nascem na margem: metade do padrão cai em terra ou sob o capim; por isso os
-botões preferem o objeto com mais água em volta.
-
-### B45b: o objeto meio afundado, o V no rio e a espuma
-
-- **Seção na linha d'água** (`secaoPedra`, `secaoTronco` em
-  [`sim/agua_esteira.ts`](../../web/src/sim/agua_esteira.ts); `secaoDoItem` em
-  `obstaculosNaAgua`, no chunk e no Worker, junto com a correnteza): o padrão
-  nasce do corte do objeto no nível, não da pegada no chão. Pedra: meio
-  elipsoide de altura 0,78 × escala (`ALTURA_PEDRA`) sobre a base do item; com
-  h = nível − base, o corte encolhe por √(1 − (h/H)²) (a esfera de raio R corta
-  √(R² − (nível − centro)²)) e a força cai por √(1 − h/H). Base acima da água
-  (pedra da beira em chão seco): a pegada inteira. Tronco: o cilindro inclinado
-  (raio 0,28 × escala) só corta onde |nível − eixo| < raio — a cápsula fica
-  nesse trecho, com a largura √(raio² − (nível − eixo)²); a raiz em terra sai, e
-  todo acima da água (ponte) não marca. Na semente 42, das ~31 peças na água,
-  a maioria das pedras fica com força 0,3–0,8 e 6 ficam submersas.
-- **Inteiro abaixo da água:** só o "boil" (`aguaFervuraB45`, espelho
-  `fervuraEm`): lombada larga e lisa 0,3–0,8 r rio abaixo, manchas claras que
-  sobem levadas pela água, sem anel, contato nem V; some com ~0,25 + 0,5·H de
-  lâmina por cima e na água parada.
-- **Sem uniform nova:** no B45 o tamanho de `uAguaObstFlu.xy` leva a força
-  (0..1) ou, acima de 1,5, 2 + a fervura; `.w` segue com o r do corte. R8 e
-  ANTIGO recebem a direção unitária.
-- **V do animal no rio:** a onda do epicentro ganha `ganhoRioEpicentro`
-  (1 + 0,9·suave(0,1; 0,8; |c|), até 1,9×) e vive 3,6/(1 + 0,3|c|) s (era
-  0,5|c|): no rio ela lê pelo menos como no lago (teste), por cima dos riscos
-  da correnteza.
-- **Pedra e tronco da margem pela metade:** diagnóstico na semente 42 (8
-  objetos de rio): de 18% a 86% do padrão cai sobre água, e **nenhum** ponto
-  sobre água fica sem triângulo da lâmina — não há corte pela beira da malha
-  nem pelo anel seco; o que falta é terra, e fica.
-- **LOBO NO RIO COM PEDRA:** `pedraNoRio` ganhou o predicado `aberta` (o
-  `abrigoEm` do `main` < 0,2 no centro e a 1,5 e 3 u rio abaixo): a pedra a
-  céu aberto vence a de baixo do salgueiro; a submersa (só ferve) fica por
-  último.
-- **Espuma:** a 720p (S24 por software) a espuma mais clara do V lia bege e
-  translúcida, p98 a 1,32× a luminância da água. A cor sobe 1,3× a irradiância
-  (`ESPUMA_BRILHO`: a espuma espalha mais luz que a água lisa) e a espuma do
-  fluxo e do rastro cobre por 1 − (1 − e)^1,4 (`ESPUMA_CURVA`), com teto 0,99
-  (`uAguaEspumaForca` × 2,2): p98 a 1,41× e 8% da área clara (era 2,8%), no
-  mesmo quadro do nado. A cor `#eaf4dc` e a força 0,45 do estilo não mudaram.
-
-[Testes](../../web/tests/b45_rastro.test.ts) (B45b): raio da esfera cortada,
-força caindo, submersa só fervendo, tronco no trecho molhado, corte em
-`obstaculosNaAgua`, a força no tamanho da direção, onda no rio ≥ no lago, céu
-aberto no botão. Capturas: `banco_b45b.jpg` (GLSL real, B45 × B45b: pedra 3/4
-afundada, submersa, tronco), `nado_rio_b45_b45b.jpg` (0.1.125 × B45b, LOBO
-NADANDO NO RIO) e `pedra_botao_b45_b45b.jpg` (o botão: antes sob o salgueiro,
-depois a céu aberto, com o capim da beira na frente). FPS e cor no aparelho
-não medidos.
+[Testes](../../web/tests/r8_esteira.test.ts) e
+[seção](../../web/tests/b45_rastro.test.ts): pedra da beira pegando a
+correnteza do lado do rio, tronco como cápsula, raio da esfera cortada, força
+caindo, submersa só fervendo, tronco no trecho molhado, corte em
+`obstaculosNaAgua` e os botões.
 
 ### B45c: o rio de antes
 
-O operador reprovou o R8/B45/B45b no teste guiado (espuma amarelada que
-"corre contra o rio" como uma camada à parte, V das pedras "bugado", V do
-animal "tudo muito errado") e pediu o modelo suave antigo, "aquele que
-ainda tinha espuma e rastro". O **ANTIGO** (o de antes do R8, 0.1.106) volta
-a ser o padrão do RASTRO NA ÁGUA (`ESTILO_RASTRO_AGUA.modo`, botão ANTIGO →
-R8 → B45 só para comparar, chave nova `galapago-teste-rastro-agua-b45c`: o
-B45 guardado antes não vale). A refeita do rastro fica para depois da fila,
-partindo deste sistema, não de uma camada separada.
+O RASTRO NA ÁGUA é o **ANTIGO** (o de antes do R8, 0.1.106), fixo e sem
+botão.
 
 - **Conferido contra a 0.1.106** (`git show a1655b9:…`): o laço dos
-  epicentros fora do B45, o contato parado (corpo e patas) e o laço dos
-  obstáculos (círculo, anéis, almofada e rastro A8c pela correnteza do
-  fragmento) são os mesmos. Vazavam para o ANTIGO e voltaram: a curva
-  1 − (1 − e)^1,4 e o teto × 2,2 da espuma do fluxo e o brilho 1,3× da
-  espuma (B45b; agora só no B45), e a **lista de obstáculos** — o B45b corta
-  pela seção na linha d'água e o R8 toca pela cápsula do tronco; o ANTIGO usa
-  a de então (`obstaculosDoModo`: `foraDoAntigo` = tronco que só toca pela
-  cápsula; `soAntigo` = sem seção, como a pedra funda demais ou o tronco-ponte).
-  Os anéis do animal parado do R8/B45 não acendem no ANTIGO; fica o contato
-  antigo (anéis curtos do corpo e das patas).
-- **Espuma mais branca** (só no ANTIGO): a cor `#eaf4dc` e a luz que a acende
-  vão ESPUMA_BRANCA = 0,7 para o neutro na mesma luminância (a margem também:
-  é a mesma espuma). Na conta com a cor do sol do estilo (`#ffe0a8`, linear),
-  a espuma ia a azul/vermelho 0,34 (amarelada) e fica em 0,75, com a mesma
+  epicentros, o contato parado (corpo e patas) e o laço dos obstáculos
+  (círculo, anéis, almofada e rastro A8c pela correnteza do fragmento) são os
+  de então. A espuma do fluxo cobre `espumaFluxo` × `uAguaEspumaForca` × 2, e
+  a **lista de obstáculos** é a de então (`obstaculosDoModo`: `foraDoAntigo` =
+  tronco que só toca pela cápsula; `soAntigo` = sem seção, como a pedra funda
+  demais ou o tronco-ponte).
+- **Espuma mais branca:** a cor `#eaf4dc` e a luz que a acende vão
+  ESPUMA_BRANCA = 0,7 para o neutro na mesma luminância (a margem também: é a
+  mesma espuma). Na conta com a cor do sol do estilo (`#ffe0a8`, linear), a
+  espuma ia a azul/vermelho 0,34 (amarelada) e fica em 0,75, com a mesma
   luminância (0,68).
-- **Intensidade:** o botão saiu; `GANHO_RASTRO_AGUA` = 1 vale para o R8/B45
-  da comparação. O ANTIGO não tem ganho: é o da 0.1.106, que pela conta do
-  shader dá ~0,6 da espuma do B45 SUAVE no lago e ~0,35 no rio (o B45 tinha
-  amplitude × 1,7, espuma 0,75 em vez de 0,48 e o ganho do rio até 1,9×) —
-  equivale a um ganho de ~0,2–0,35 no B45, abaixo do SUAVE (0,6).
-- **Custo:** no ANTIGO o shader pula o padrão do B45 (almofada, V, esteira e
-  dois redemoinhos por obstáculo) e a proa; nenhuma uniform nova.
-
-[Testes](../../web/tests/b45c_agua_antigo.test.ts): ANTIGO padrão, a espuma
-do B45b fora do ANTIGO, os laços da 0.1.106 e as duas listas de obstáculos.
-Capturas (render por software, semente 42, o mesmo ponto do rio, 11 h):
-`rio_b45c_0106.jpg` (0.1.106, agora e o B45 para comparar; parado e depois de
-nadar 2 u): na água em volta do lobo a diferença média para a 0.1.106 é
-1,7/765 por pixel e 1,4% dos pixels mudam mais que 12 (flores e microfauna de
-outros lotes); o B45 mostra os anéis amarelados que o operador viu. Nesse
-trecho calmo a espuma é fraca demais para medir o branco no print. Cor no
-aparelho e FPS não medidos.
-
-### B45d: o ANTIGO fixo e a cor da espuma
-
-Aprovado no TG1 como **a referência** (o rio de antes, o modelo antigo de
-espuma e ondulação): o botão RASTRO NA ÁGUA, a chave e o `?rastroAgua=`
-saíram; `ESTILO_RASTRO_AGUA.modo` fica no ANTIGO (o R8 e o B45 seguem no
-shader só até o estudo AC16 da água). Só a **cor** mudou, no ANTIGO — forma,
-cobertura e movimento são os mesmos:
-
-- **Espuma um pouco mais visível** (parecia transparente/sutil demais): a cor
-  de antes × `ESPUMA_ANTIGO_BRILHO` = 1,18 (a da beira, das pedras, do
-  rastro, da corredeira e da chuva).
-- **Riscos da correnteza mais suaves** (os contornos orgânicos que mudam o
-  tempo todo): onde o risco é a espuma do pixel (`aguaRiscosLinha` ÷
+- **Espuma um pouco mais visível** (B45d, TG1): a cor de antes ×
+  `ESPUMA_ANTIGO_BRILHO` = 1,18 (a da beira, das pedras, do rastro, da
+  corredeira e da chuva); forma, cobertura e movimento iguais.
+- **Riscos da correnteza mais suaves** (B45d, os contornos orgânicos que mudam
+  o tempo todo): onde o risco é a espuma do pixel (`aguaRiscosLinha` ÷
   `aguaEspumaLinha`, à 4ª potência, para não pegar a espuma das pedras e da
   corredeira), a cor vai `RISCOS_SUAVE` = 0,35 para a da água ali — o
   meio-termo. Nenhuma uniform nova; uma variável e três contas no fragmento.
 
-Cor no aparelho não medida.
+[Testes](../../web/tests/b45c_agua_antigo.test.ts): só o ANTIGO no shader, a
+espuma, os laços da 0.1.106 e as duas listas de obstáculos. Cor no aparelho e
+FPS não medidos.
 
 ## Medição da luz da água (AC16)
 
 O [estudo AC16](../estudos/agua/README.md) mede onde a água gasta. O jogo não
 muda: [`agua_medicao.ts`](../../web/src/agua_medicao.ts) põe, no começo do
 fragmento da lâmina, `#define`s que recolocam os trechos de hoje
-(`AGUA_R8_B45`, `AGUA_CAUSTICA_RUIDO`, `AGUA_REF_DESFOQUE`); as chaves
-`OTIM.aguaCodigoR8B45`, `aguaCausticasNoShader`, `aguaReflexoDesfoque` e
-`aguaPocasComRaio` (ligadas) e `aguaReflexo16Passos` (desligada) só o TESTE
-DE GPU troca, nas dez etapas `agua-*` depois de `agua-luz`. A chave das
-poças vale só na lâmina das poças e da cheia (`AGUA_SEM_RAIO`).
+(`AGUA_CAUSTICA_RUIDO`, `AGUA_REF_DESFOQUE`); as chaves
+`OTIM.aguaCausticasNoShader`, `aguaReflexoDesfoque` e `aguaPocasComRaio`
+(ligadas) só o TESTE DE GPU troca, nas etapas `agua-*` depois de
+`agua-luz`. A chave das poças vale só na lâmina das poças e da cheia
+(`AGUA_SEM_RAIO`).
 
 **Cáustica nova** (escolha, desligada): `OTIM.aguaCausticaNova` troca os dois
 ruídos de valor por uma rede de células numa textura de 128² que repete
@@ -644,29 +452,21 @@ operador (2026-12-18, depois de reverter o AG1): **toda mudança na água entra
 como opção** em ⚙ › TESTES DA VERSÃO, desligada; o padrão é a água de hoje e
 o shader não muda.
 
-- **ÁGUA SEM R8/B45** (desligada): troca `OTIM.aguaCodigoR8B45`, que tira do
-  programa da lâmina os ramos do R8 e do B45 (`AGUA_R8_B45`); o ANTIGO é fixo
-  e eles nunca rodam, então a imagem é a mesma (1,9 ms no teste). Recompila
-  no próximo desenho.
-- **ANÉIS DE CHUVA** (2 GRADES / 1 GRADE): `OTIM.aguaChuvaUmaGrade` põe o
-  uniform `uAguaChuvaCamadas` em 1 no ALTA (refeito a cada lâmina, em
-  `copiarFundoAgua`). Os 0,8 ms vieram de um teste sem chuva, onde o trecho
-  dos anéis nem roda (`uAguaChuva > 0` é uniforme): ruído. Na chuva uma
-  grade só teria 0,81 células por u² contra 2,37 das duas (0,81 + 1,56):
-  ~1/3 dos anéis — por isso fica a de hoje por padrão e a outra é opção.
-- **REFLEXO** (DE HOJE / SÓ DO CÉU / 16 PASSOS; `definirEscolhaReflexo`): SÓ
-  DO CÉU tira o raio e a cópia da profundidade (poupou 4,3 ms; as árvores
-  somem do espelho); 16 PASSOS corta o raio do ALTA de 32 para 16 (~1,1 ms,
-  ruidoso). Só uniforms e a cópia.
+- **Reflexo do ALTA:** o raio marcha 16 passos (alcance e refino iguais;
+  ~1,1 ms no teste). Só do céu (sem o raio e a cópia da profundidade) poupava
+  4,3 ms, mas as árvores somem do espelho; fica como etapa de medição.
+- **Anéis de chuva:** duas grades no ALTA (0,81 + 1,56 células por u²), uma
+  no MÉDIA e no BAIXA; `uAguaChuvaCamadas` sai do perfil
+  (`configurarQualidadeAgua`).
 - Lugar LEVAR À BEIRA DO LAGO COM ÁRVORES em ⚙ › TELEPORTE
   (`sim/beira_reflexo.ts`: a árvore da margem com a água entre ela e a
   câmera; ela no seco do lado da câmera) para ver o reflexo.
 - **Etapas da água no TESTE DE GPU:** saíram `agua-sem-refracao`,
   `agua-sem-causticas` e `agua-reflexo-sem-desfoque` (não mediram nada; as
-  chaves e o shader ficam). As da chuva só entram com poças na tela
-  (`agua-sem-pocas`, `agua-pocas-so-ceu`) ou chovendo
-  (`agua-chuva-1-camada`); cada uma sai quando a escolha já é ela. O teste
-  espera os programas prontos antes de medir ([web](web.md#teste-de-gpu)).
+  chaves e o shader ficam). `agua-reflexo-ceu` mede o raio no ALTA; as das
+  poças só entram com poças na tela (`agua-sem-pocas`, `agua-pocas-so-ceu`);
+  `agua-caustica-nova` sai quando a CÁUSTICA já é a nova. O teste espera os
+  programas prontos antes de medir ([web](web.md#teste-de-gpu)).
 
 ## AG1b: contorno na linha d'água, como opção
 

@@ -42,7 +42,6 @@ import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profu
   suavizarProfundidade } from './sim/agua_poca';
 import { fluxoVisual, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA,
   RASTRO_TANGENCIA, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
-import { FRENTE_ESTEIRA, ONDA_KELVIN_MAX, PERIODO_ANEIS, RAZAO_KELVIN } from './sim/agua_esteira';
 
 /** Os 8 vizinhos de um vértice da treliça (em passos da treliça). */
 const VIZINHOS_TRELICA: ReadonlyArray<readonly [number, number]> = [
@@ -67,11 +66,7 @@ const FUNDA = new THREE.Color('#245f86');
 const DESTAQUE_RASTRO = 1.15;
 /** Teto do vetor de obstáculos (rocha/tronco) do shader; o perfil usa até isto. */
 export const MAX_OBSTACULOS_AGUA = 12;
-/** B45b: brilho da espuma sobre a irradiância da lâmina (a espuma espalha mais luz que a água lisa). */
-export const ESPUMA_BRILHO = 1.3;
-/** B45b: curva de cobertura da espuma do fluxo e do rastro, 1 − (1 − e)^c. */
-export const ESPUMA_CURVA = 1.4;
-/** B45c: no ANTIGO, quanto a cor da espuma e a luz que a acende vão para o neutro (0 = a 0.1.106). */
+/** B45c: quanto a cor da espuma e a luz que a acende vão para o neutro (0 = a 0.1.106). */
 export const ESPUMA_BRANCA = 0.7;
 /**
  * B45d (TG1: a espuma do ANTIGO parecia transparente/sutil demais): o quanto a
@@ -94,7 +89,7 @@ const FORCA_REFRACAO = 0.12;
  * árvores mais altas ficam a ~10 u acima da água). `ceu` = só o céu pintado.
  */
 const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: number; alcance: number }>> = {
-  cheio: { passos: 32, refino: 6, alcance: 14 },
+  cheio: { passos: 16, refino: 6, alcance: 14 },
   reduzido: { passos: 12, refino: 3, alcance: 10 },
   ceu: { passos: 0, refino: 0, alcance: 0 },
 };
@@ -173,53 +168,15 @@ const luzAgua = {
   uAguaCriaturaDir: { value: new THREE.Vector2(0, 1) },
   uAguaEpicentros: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector4()) },
   uAguaEpicentrosN: { value: 0 },
-  // Velocidade relativa em u/s (0, 0 = ação isotrópica), não direção unitária;
-  // B45: zw = a correnteza onde nasceu (o centro deriva com ela). vec4 ocupa o
-  // mesmo registro que o vec2 de antes: nenhum vetor de uniform a mais.
-  uAguaEpicentrosDir: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector4()) },
+  // Velocidade relativa em u/s (0, 0 = ação isotrópica), não direção unitária.
+  uAguaEpicentrosDir: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector2()) },
   // Patas (x, z) da criatura, duas por vec4: o contato parado tem a forma delas.
   uAguaPatas: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uAguaObstN: { value: 0 },
-  // R8: (modo 0 ANTIGO · 1 R8 · 2 B45, ganho), a cápsula e a correnteza de cada obstáculo, e o animal.
-  uAguaR8: { value: new THREE.Vector2(0, 1) },
+  // A cápsula (ou o círculo) e a correnteza de cada obstáculo.
   uAguaObstSeg: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
   uAguaObstFlu: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
-  // Vértice do V (x, z) e direção do passo em relação à água (x, z).
-  uAguaCriaV: { value: new THREE.Vector4(0, 0, 0, 1) },
-  // (força do V, velocidade relativa, força dos anéis, hora em que parou).
-  uAguaCriaV2: { value: new THREE.Vector4() },
-  // (correnteza no animal x, z; olhar x, z unitário).
-  uAguaCriaFlu: { value: new THREE.Vector4(0, 0, 0, 1) },
 };
-
-/**
- * RASTRO NA ÁGUA, três desenhos no mesmo shader. B45d (TG1): o ANTIGO foi
- * aprovado como a referência e fica fixo — o botão saiu de ⚙ (e o
- * `?rastroAgua=`); o R8 e o B45 seguem no shader só até o estudo AC16 da água:
-
- * - `antigo` (padrão desde o B45c): o de antes do R8 (A5/A8c, a 0.1.106),
- *   com a lista de obstáculos de então e a espuma mais branca;
- * - `r8`: o da 0.1.107 (V preso à cápsula, anéis em volta, V no peito);
- * - `b45`: o padrão parado no obstáculo (almofada, V de Kelvin, esteira e
- *   redemoinhos rio abaixo) e o envelope dos epicentros do animal no
- *   referencial da água, com a proa (`sim/agua_esteira`, B45/B45b).
- * R8 e B45 ficam só para comparar. `ganho` é fixo (`GANHO_RASTRO_AGUA`).
- */
-export type ModoRastroAgua = 'b45' | 'r8' | 'antigo';
-export const MODOS_RASTRO_AGUA: readonly ModoRastroAgua[] = ['antigo', 'r8', 'b45'];
-/** B45c: o ganho do rastro, fixo (o botão INTENSIDADE DO RASTRO saiu). */
-export const GANHO_RASTRO_AGUA = 1;
-export const ESTILO_RASTRO_AGUA = { modo: 'antigo' as ModoRastroAgua, ganho: GANHO_RASTRO_AGUA };
-const CODIGO_MODO_RASTRO: Readonly<Record<ModoRastroAgua, number>> = { antigo: 0, r8: 1, b45: 2 };
-
-/** O estado do animal para o V e os anéis do R8 (`sim/agua_esteira`); B45: a proa. */
-export interface EsteiraQuadro {
-  x: number; z: number; dirX: number; dirZ: number;
-  forcaV: number; velRel: number; forcaAneis: number; t0Aneis: number;
-  correnteX: number; correnteZ: number; olharX: number; olharZ: number;
-  /** B45 (`proaAnimal`): vértice, direção relativa à água, força e |U|. */
-  proa?: { x: number; z: number; dirX: number; dirZ: number; forca: number; velRel: number } | null;
-}
 
 /**
  * Fundo da água (A2/A3): a `Pipeline` guarda a textura no tamanho do alvo da
@@ -236,39 +193,6 @@ export interface FundoAgua {
 let fundoAgua: FundoAgua | null = null;
 let refracaoLigada = true;
 let reflexoModo: ModoReflexo = 'cheio';
-
-/**
- * AC17 (operador, 2026-12-18): o REFLEXO da cena em ⚙ › TESTES DA VERSÃO, para
- * o operador testar. `hoje`: o raio do perfil (32 passos no ALTA, 12 no MÉDIA);
- * `ceu`: só o céu pintado, sem o raio nem a cópia da profundidade (no 2º
- * TESTE DE GPU da 0.1.169 poupou 4,3 ms; a imagem muda: as árvores somem do
- * espelho); `16`: o raio com 16 passos no lugar de 32 (só muda o ALTA; ~1,1 ms,
- * ruidoso). Só uniforms e a cópia; o programa é o mesmo.
- */
-export type EscolhaReflexo = 'hoje' | 'ceu' | '16';
-export const ESCOLHAS_REFLEXO: readonly EscolhaReflexo[] = ['hoje', 'ceu', '16'];
-let escolhaReflexo: EscolhaReflexo = 'hoje';
-
-export function definirEscolhaReflexo(e: EscolhaReflexo): void {
-  escolhaReflexo = ESCOLHAS_REFLEXO.includes(e) ? e : 'hoje';
-  if (escolhaReflexo === 'ceu') luzAgua.uAguaRefPassos.value = 0;
-}
-
-/** As grades de anéis de chuva do perfil (2 no ALTA). */
-let camadasChuvaPerfil = 2;
-
-/**
- * AC17 (chave ANÉIS DE CHUVA em TESTES DA VERSÃO, desligada): uma grade só no
- * lugar das duas do ALTA. Só o uniform; refeito a cada lâmina desenhada
- * (`copiarFundoAgua`), então vale também no quadro parado do TESTE DE GPU.
- */
-function camadasDaChuva(): number {
-  return OTIM.aguaChuvaUmaGrade ? Math.min(1, camadasChuvaPerfil) : camadasChuvaPerfil;
-}
-
-export function escolhaDoReflexo(): EscolhaReflexo {
-  return escolhaReflexo;
-}
 
 /** A chuva que a água desenha agora (0–1, `atualizarFluidezAgua`). */
 export function chuvaNaAgua(): number {
@@ -298,8 +222,6 @@ export interface FluidezQuadro {
   epicentros?: readonly EpicentroAgua[];
   /** Quatro patas em mundo (x0, z0, …, x3, z3), dos ossos do modelo. */
   patas?: readonly number[];
-  /** R8: o V (andando/nadando) e os anéis (parado) do animal. */
-  esteira?: EsteiraQuadro | null;
 }
 
 export function atualizarFluidezAgua(f: FluidezQuadro): void {
@@ -326,17 +248,19 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
   for (let i = 0; i < ondas.length; i++) {
     const e = ondas[i];
     luzAgua.uAguaEpicentros.value[i].set(e.x, e.z, e.t0, e.forca * (e.tipo === 'acao' ? 1 : 0.8) * DESTAQUE_RASTRO);
-    luzAgua.uAguaEpicentrosDir.value[i].set(e.dx, e.dz, e.cx ?? 0, e.cz ?? 0);
+    luzAgua.uAguaEpicentrosDir.value[i].set(e.dx, e.dz);
   }
-  const modo = ESTILO_RASTRO_AGUA.modo;
+  // RASTRO NA ÁGUA: o ANTIGO (o de antes do R8, A5/A8c, a 0.1.106), com a
+  // lista de obstáculos de então (`obstaculosDoModo`) e a espuma mais branca.
   const n = Math.min(obstaculosPerfil, f.obstaculos.length);
   for (let i = 0; i < n; i++) {
     const o = f.obstaculos[i];
-    if (modo === 'antigo' && OTIM.aguaContornoLinha) {
+    const r = o.corr;
+    if (OTIM.aguaContornoLinha) {
       // AG1b (escolha): a cápsula da seção na linha d'água e a força pela
       // parte de fora no tamanho da direção (sem correnteza, (0, 1) × força);
       // a lista já vem só com quem tem seção (`obstaculosDoModo`).
-      const c = o.cap, r = o.corr;
+      const c = o.cap;
       if (c) luzAgua.uAguaObstSeg.value[i].set(c.ax, c.az, c.bx, c.bz);
       else luzAgua.uAguaObstSeg.value[i].set(o.x, o.z, o.x, o.z);
       const m = Math.max(0.02, Math.min(1, o.forca ?? 1));
@@ -344,38 +268,11 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
       luzAgua.uAguaObstFlu.value[i].set((temCorr ? r.fx : 0) * m, (temCorr ? r.fz : 1) * m, r?.v ?? 0, c ? c.r : o.raio);
       continue;
     }
-    // R8: sem cápsula (lista antiga) ou no ANTIGO, o círculo (x, z, raio); sem correnteza, lago.
-    const c = modo !== 'antigo' ? o.cap : undefined, r = o.corr;
-    if (c) luzAgua.uAguaObstSeg.value[i].set(c.ax, c.az, c.bx, c.bz);
-    else luzAgua.uAguaObstSeg.value[i].set(o.x, o.z, o.x, o.z);
-    // B45b: no B45 o tamanho da direção leva a força (parte fora d'água) ou,
-    // acima de 1,5, 2 + a fervura do objeto afundado; R8 e ANTIGO, unitária.
-    const m = modo !== 'b45' ? 1 : (o.fervura ?? 0) > 0 ? 2 + (o.fervura ?? 0) : Math.max(0.02, Math.min(1, o.forca ?? 1));
-    luzAgua.uAguaObstFlu.value[i].set((r?.fx ?? 0) * m, (r?.fz ?? 1) * m, r?.v ?? 0, c ? c.r : o.raio);
+    // O círculo (x, z, raio); sem correnteza, lago.
+    luzAgua.uAguaObstSeg.value[i].set(o.x, o.z, o.x, o.z);
+    luzAgua.uAguaObstFlu.value[i].set(r?.fx ?? 0, r?.fz ?? 1, r?.v ?? 0, o.raio);
   }
   luzAgua.uAguaObstN.value = n;
-  luzAgua.uAguaR8.value.set(CODIGO_MODO_RASTRO[modo] ?? 0, ESTILO_RASTRO_AGUA.ganho);
-  const e = f.esteira;
-  if (e && modo === 'b45') {
-    // B45: a proa (vértice no peito, direção da água passando) e os anéis parado.
-    const p = e.proa;
-    if (p) luzAgua.uAguaCriaV.value.set(p.x, p.z, p.dirX, p.dirZ);
-    luzAgua.uAguaCriaV2.value.set(p ? p.forca : 0, p ? p.velRel : 0, e.forcaAneis, e.t0Aneis);
-    const ol = Math.hypot(e.olharX, e.olharZ) || 1;
-    luzAgua.uAguaCriaFlu.value.set(e.correnteX, e.correnteZ, e.olharX / ol, e.olharZ / ol);
-    luzAgua.uAguaCriatura.value.x = e.x;
-    luzAgua.uAguaCriatura.value.y = e.z;
-  } else if (e && modo === 'r8') {
-    luzAgua.uAguaCriaV.value.set(e.x + e.dirX * FRENTE_ESTEIRA, e.z + e.dirZ * FRENTE_ESTEIRA, e.dirX, e.dirZ);
-    luzAgua.uAguaCriaV2.value.set(e.forcaV, e.velRel, e.forcaAneis, e.t0Aneis);
-    const ol = Math.hypot(e.olharX, e.olharZ) || 1;
-    luzAgua.uAguaCriaFlu.value.set(e.correnteX, e.correnteZ, e.olharX / ol, e.olharZ / ol);
-    // Os anéis nascem do corpo: o centro é o do animal (uAguaCriatura.xy).
-    luzAgua.uAguaCriatura.value.x = e.x;
-    luzAgua.uAguaCriatura.value.y = e.z;
-  } else {
-    luzAgua.uAguaCriaV2.value.set(0, 0, 0, 0);
-  }
 }
 
 export function ligarFundoAgua(f: FundoAgua | null): void {
@@ -390,8 +287,7 @@ export function configurarQualidadeAgua(
   refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cheio',
   fluidez: FluidezAgua = { aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, epicentros: MAX_EPICENTROS_AGUA, marolas: true },
 ): void {
-  camadasChuvaPerfil = Math.max(0, Math.min(2, fluidez.aneisChuva));
-  luzAgua.uAguaChuvaCamadas.value = camadasDaChuva();
+  luzAgua.uAguaChuvaCamadas.value = Math.max(0, Math.min(2, fluidez.aneisChuva));
   luzAgua.uAguaMarolas.value = fluidez.marolas ? 1 : 0;
   // R7: a ondulação da margem anda com as marolas (ALTA e MÉDIA); no BAIXA, parada.
   definirOndaDoPerfil(fluidez.marolas);
@@ -440,11 +336,10 @@ export function copiarFundoAgua(
   // Também no BAIXA: a direção ortográfica do céu não pode ficar presa ao
   // quadro anterior quando a câmera gira (o renderer já atualizou a matriz).
   if (camera) atualizarCameraAgua(camera);
-  luzAgua.uAguaChuvaCamadas.value = camadasDaChuva();
   const f = fundoAgua;
   const alvo = renderer.getRenderTarget();
   const img = f?.textura.image as { width: number; height: number } | undefined;
-  const querReflexo = reflexoModo !== 'ceu' && escolhaReflexo !== 'ceu';
+  const querReflexo = reflexoModo !== 'ceu';
   if (!f || !img || !(refracaoLigada || querReflexo) || !alvo || alvo.width !== img.width || alvo.height !== img.height) {
     luzAgua.uAguaRefracao.value = 0;
     luzAgua.uAguaRefPassos.value = 0;
@@ -472,9 +367,7 @@ export function copiarFundoAgua(
   const ortografica = !!camera && (camera as THREE.OrthographicCamera).isOrthographicCamera === true;
   const modo = MODOS_REFLEXO[reflexoModo];
   const raio = querReflexo && profundidadeCopiada && ortografica;
-  // AC16: a etapa `agua-reflexo-16-passos` do TESTE DE GPU; AC17: o REFLEXO 16 PASSOS (só no cheio).
-  const passos = (OTIM.aguaReflexo16Passos || escolhaReflexo === '16') && modo.passos > 16 ? 16 : modo.passos;
-  luzAgua.uAguaRefPassos.value = raio ? passos : 0;
+  luzAgua.uAguaRefPassos.value = raio ? modo.passos : 0;
   luzAgua.uAguaRefRefino.value = modo.refino;
   luzAgua.uAguaRefAlcance.value = modo.alcance;
 }
@@ -788,19 +681,15 @@ uniform vec4 uAguaCriatura;
 uniform vec2 uAguaCriaturaDir;
 uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];
 uniform float uAguaEpicentrosN;
-uniform vec4 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];
+uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];
 // Inclinação e presença do rastro, calculadas uma vez no laço já existente.
 vec2 aguaRastroInclinacao = vec2(0.0);
 float aguaRastroPresenca = 0.0;
 uniform vec4 uAguaPatas[2];
 uniform float uAguaObstN;
-// R8: (novo 0/1, ganho); cápsula e correnteza de cada obstáculo; o animal.
-uniform vec2 uAguaR8;
+// Cada obstáculo: o segmento (ou o centro duas vezes) e a correnteza com o raio.
 uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];
 uniform vec4 uAguaObstFlu[${MAX_OBSTACULOS_AGUA}];
-uniform vec4 uAguaCriaV;
-uniform vec4 uAguaCriaV2;
-uniform vec4 uAguaCriaFlu;
 #endif
 // Hash INTEIRO do canto da grade (A5c, rodada 3). O de seno amplificava 1 ulp:
 // o compilador do celular reassocia dot(i + (1,0), k) e o mesmo canto saía com
@@ -869,206 +758,6 @@ float aguaAneisContato(float d, float t, float ritmo, float alcance) {
   float c = 0.5 + 0.5 * cos(d * 10.0 - t * ritmo);
   c *= c; c *= c; c *= c; c *= c;
   return c * (1.0 - d / alcance) * (1.0 - d / alcance);
-}
-// R8: distância à casca de uma cápsula (segmento a→b de raio r).
-float aguaDistCapsula(vec2 p, vec2 a, vec2 b, float r) {
-  vec2 sg = b - a;
-  float l2 = dot(sg, sg);
-  float t = l2 > 1e-9 ? clamp(dot(p - a, sg) / l2, 0.0, 1.0) : 0.0;
-  return length(p - a - sg * t) - r;
-}
-// R8: V de esteira PRESO a uma cápsula (pedra, tronco, o peito do animal),
-// alinhado pela correnteza f do OBJETO (não a do fragmento), com a faixa de
-// espuma na frente (a casca olhando rio acima), os dois braços abrindo das
-// pontas laterais e cristas transversais paradas dentro do V. k: força 0..1.
-// deriva: para onde a espuma é levada (a água). Soma a inclinação em incl.
-// Espelho em TypeScript (sem ruído): sim/agua_esteira.ts, esteiraEm.
-float aguaEsteiraV(vec2 p, vec2 a, vec2 b, float r, vec2 f, float v, float k, float t, vec2 deriva, inout vec2 incl) {
-  vec2 n = vec2(-f.y, f.x);
-  vec2 c = 0.5 * (a + b);
-  float meia = abs(dot(a - c, n)) + r;
-  float traseira = abs(dot(a - c, f)) + r * 0.5;
-  float s = dot(p - c, f) - traseira;
-  float lat = dot(p - c, n);
-  float L = meia * 0.85 + max(s, 0.0) * mix(0.42, 0.3, k);
-  float len = min(8.0, (1.6 + 4.4 * k) * (1.0 + 0.6 * meia));
-  float wA = 0.09 + 0.045 * max(s, 0.0);
-  float wF = 0.07 + 0.22 * k;
-  vec2 sg = b - a;
-  float l2 = dot(sg, sg);
-  vec2 pq = p - a - sg * (l2 > 1e-9 ? clamp(dot(p - a, sg) / l2, 0.0, 1.0) : 0.0);
-  float dq = length(pq);
-  float d = dq - r;
-  // Rejeição antes das exponenciais e dos ruídos: longe da casca e fora do V.
-  if (d > wF + 0.05 && (s < -meia - 0.2 || s > len || abs(lat) > L + 3.0 * wA)) return 0.0;
-  float olha = dq > 1e-6 ? -dot(pq, f) / dq : 1.0;
-  float faixa = d < -0.03 ? 0.0 : 1.0 - smoothstep(0.0, wF, max(d, 0.0));
-  float frente = faixa * smoothstep(-0.35, 0.55, olha) * (0.35 + 0.65 * k);
-  float qa = (abs(lat) - L) / wA;
-  float some = 1.0 - smoothstep(0.35 * len, len, s);
-  float braco = exp(-qa * qa) * smoothstep(-meia - 0.2, 0.2, s) * some;
-  float bracos = braco * k / (1.0 + 0.1 * max(s, 0.0));
-  incl += n * (lat >= 0.0 ? 1.0 : -1.0) * (-2.0 * qa / wA * braco * k * 0.008);
-  float lambda = clamp(6.2832 * v * v / 9.8, 0.35, 1.0);
-  float dentro = s > 0.0 ? (1.0 - smoothstep(L - wA, L + wA, abs(lat))) * some : 0.0;
-  incl += f * cos(s / lambda * 6.2832 - t * 0.6) * dentro * k * 0.02;
-  // A espuma desce com a água pelo V, que fica parado no objeto.
-  vec2 m = p - deriva * t;
-  float rq = aguaRuidoF(m * 3.1) * 0.6 + aguaRuidoF(m * 8.3 + 1.7) * 0.4;
-  float quebraF = 0.75 + 0.25 * smoothstep(0.3, 0.7, rq);
-  float quebraB = 0.6 + 0.4 * smoothstep(0.25, 0.6, rq);
-  // Miolo turbulento logo atrás do objeto, entre os braços.
-  float ql = lat / (meia * 0.8 + 0.15 * max(s, 0.0));
-  float miolo = s > -meia ? exp(-ql * ql) * exp(-max(s, 0.0) / (0.6 + 1.2 * k)) * k * smoothstep(0.45, 0.75, rq) * 0.55 : 0.0;
-  return max(max(frente * 0.95 * quebraF, bracos * 0.9 * quebraB), miolo);
-}
-// B45: obstáculo fixo (pedra, tronco) na correnteza f a v u/s. O padrão é
-// PARADO no objeto, como a esteira de um barco vista do barco: a almofada
-// (a água sobe ~v²/2g no peito e quebra em espuma na face de montante; no
-// tronco, a face inteira), as ondas em V das pontas laterais (meia-abertura
-// de Kelvin, tg 0,354, fechando a 0,21 no rápido), com as divergentes de
-// λ ≈ 0,43 v² dentro de cada braço e as transversais de λ = 2πv²/g entre
-// eles; rio abaixo, a esteira turbulenta: fios de espuma esticados na
-// correnteza e levados a 0,9 v, e redemoinhos alternados de von Kármán
-// (Strouhal 0,2: espaço ≈ 4,25 D, fileiras a 0,28 dele) descendo a 0,85 v e
-// se desfazendo. Nada anda para montante. sal: semente do ruído por objeto.
-// Espelho (sem ruído): sim/agua_esteira.ts, obstaculoB45Em.
-float aguaObstaculoB45(vec2 p, vec2 a, vec2 b, float r, vec2 f, float v, float t, float sal, inout vec2 incl) {
-  float kA = smoothstep(0.08, 1.0, v);
-  float kV = smoothstep(0.3, 1.3, v);
-  float kE = smoothstep(0.05, 0.9, v);
-  vec2 n = vec2(-f.y, f.x);
-  vec2 c = 0.5 * (a + b);
-  float la = dot(a - c, n);
-  float meia = abs(la) + r;
-  float s = dot(p - c, f);
-  float lat = dot(p - c, n);
-  // A silhueta nesta faixa lateral: o ponto do segmento com a mesma lateral
-  // (o tronco atravessado tem a face de jusante inclinada).
-  float tq = abs(la) > 1e-4 ? clamp((lat - la) / (-2.0 * la), 0.0, 1.0) : 0.5;
-  float sd = s - dot(mix(a, b, tq) - c, f) - r * 0.6;
-  float tgA = mix(0.354, 0.21, smoothstep(0.6, 1.6, v));
-  float L = meia * 0.8 + max(sd, 0.0) * tgA;
-  float lenV = min(9.0, (1.5 + 6.0 * kV) * (0.8 + meia));
-  float lenE = min(10.0, (2.0 + 7.0 * kE) * (0.6 + meia));
-  vec2 sg = b - a;
-  float l2 = dot(sg, sg);
-  vec2 pq = p - a - sg * (l2 > 1e-9 ? clamp(dot(p - a, sg) / l2, 0.0, 1.0) : 0.0);
-  float dq = length(pq);
-  float d = dq - r;
-  float wP = 0.1 + 0.3 * kA * min(1.0, 0.5 + meia);
-  // Rejeição antes das exponenciais e dos ruídos: longe da casca e fora da esteira.
-  if (d > 2.5 * wP && (sd < -0.3 || sd > max(lenV, lenE) || abs(lat) > L + 0.5 + 0.35 * meia)) return 0.0;
-  float esp = 0.0;
-  float olha = dq > 1e-6 ? -dot(pq, f) / dq : 1.0;
-  float frente = smoothstep(-0.25, 0.6, olha);
-  if (kA > 0.01 && d > -0.03 && d < 2.5 * wP) {
-    // Almofada: lombada parada no peito; a espuma ferve no lugar (o ruído
-    // desce com a água por uma faixa que não anda).
-    float hq = max(d, 0.0) / wP;
-    float almof = exp(-hq * hq) * frente * kA;
-    incl += pq / max(dq, 1e-4) * (2.0 * hq / wP) * almof * 0.08;
-    float wF = 0.06 + 0.26 * kA * min(1.0, 0.4 + meia);
-    vec2 m = p * 5.3 - f * (v * t * 0.8) + sal;
-    float rq = aguaRuidoF(m) * 0.6 + aguaRuidoF(m * 2.3 + 1.7) * 0.4;
-    float quebra = 0.55 + 0.45 * smoothstep(0.3, 0.65, rq);
-    // Cheia junto à casca, em flocos mais para fora (a borda da lombada quebrando).
-    float fora = clamp(max(d, 0.0) / (1.6 * wF), 0.0, 1.0);
-    float flocos = smoothstep(0.2 + 0.45 * fora, 0.5 + 0.35 * fora, rq);
-    esp = max(esp, (1.0 - smoothstep(0.0, 1.6 * wF, max(d, 0.0))) * frente * (0.35 + 0.65 * kA) * mix(quebra, flocos, fora));
-    // Os bigodes: a espuma da almofada escorre pelos ombros e entra nas bordas da esteira.
-    float ombro = exp(-(d / (0.6 * wF + 0.02)) * (d / (0.6 * wF + 0.02))) * (1.0 - smoothstep(-0.1, 0.7, olha)) * smoothstep(-0.9, -0.3, olha);
-    esp = max(esp, ombro * kA * 0.7 * quebra);
-  }
-  if (kV > 0.01 && sd > -meia && sd < lenV) {
-    // V parado: cristas divergentes por dentro de cada braço (e = 0 na linha do braço).
-    float lamD = clamp(0.43 * v * v, 0.18, 0.9);
-    float e = abs(lat) - L;
-    float lado = lat >= 0.0 ? 1.0 : -1.0;
-    float nasce = smoothstep(-meia * 0.6, 0.3, sd);
-    float some = 1.0 - smoothstep(0.4 * lenV, lenV, sd);
-    float amp = kV * nasce * some / sqrt(max(1.0 + sd / (0.5 + meia), 1.0));
-    float env = e > 0.0 ? exp(-(e / 0.07) * (e / 0.07)) : exp(e / (1.4 * lamD));
-    float ph = 6.2832 * e / lamD;
-    if (env * amp > 0.003) {
-      incl += n * lado * (6.2832 / lamD) * sin(ph) * env * amp * 0.012;
-      float cr = max(cos(ph), 0.0);
-      cr *= cr;
-      cr *= cr;
-      vec2 m = p * 3.7 - f * (v * t * 0.9) + sal * 1.3;
-      float rq = aguaRuidoF(m) * 0.6 + aguaRuidoF(m * 2.6 + 4.1) * 0.4;
-      esp = max(esp, cr * env * amp * exp(-max(sd, 0.0) / (1.0 + 3.0 * kV)) * smoothstep(0.2, 0.55, rq));
-    }
-    // Transversais paradas entre os braços, λ = 2πv²/g.
-    float lamT = clamp(6.2832 * v * v / 9.8, 0.3, 1.4);
-    float dentro = (1.0 - smoothstep(L * 0.55, L * 0.9, abs(lat))) * smoothstep(0.2, 0.2 + lamT, sd);
-    float trans = dentro * kV * exp(-max(sd, 0.0) / (2.5 * lamT + meia));
-    incl += f * (6.2832 / lamT) * sin(6.2832 * sd / lamT) * trans * 0.006;
-  }
-  if (kE > 0.01 && sd > -0.3 && sd < lenE) {
-    // Esteira turbulenta: o corpo (abre ~√sd) e as linhas de cisalhamento
-    // das bordas; fios de ruído esticados na correnteza, levados a 0,9 v.
-    float wk = meia * (0.85 + 0.3 * sqrt(max(sd, 0.0)));
-    float ql = lat / wk;
-    float corpo = exp(-ql * ql * 1.2);
-    float cis = exp(-(abs(ql) - 0.9) * (abs(ql) - 0.9) * 10.0) * exp(-max(sd, 0.0) / (1.0 + 2.5 * kE));
-    float some = (1.0 - smoothstep(0.35 * lenE, lenE, sd)) * smoothstep(-0.3, 0.25, sd);
-    float q = clamp(sd / lenE, 0.0, 1.0);
-    float sm = sd - 0.9 * v * t;
-    float fio = aguaRuidoF(vec2(sm * 0.8, lat * 3.6) + sal) * 0.65 + aguaRuidoF(vec2(sm * 2.1, lat * 7.0) + sal + 3.1) * 0.35;
-    float quebra = smoothstep(0.4 + 0.3 * q, 0.66 + 0.22 * q, fio);
-    // Largo (tronco atravessado): o miolo fica abrigado, a espuma mora nas bordas.
-    float abrigo = 1.0 / (1.0 + max(meia - 0.5, 0.0));
-    esp = max(esp, max(corpo * 0.55 * abrigo, cis * 0.9) * quebra * some * (0.3 + 0.7 * kE));
-    // Von Kármán: os dois redemoinhos vizinhos deste ponto, lados alternados.
-    float D = 2.0 * meia;
-    float aK = clamp(4.25 * D, 1.6, 5.0);
-    float uc = 0.85 * v;
-    float j0 = floor((sd - uc * t) / (0.5 * aK));
-    for (int i = 0; i < 2; i++) {
-      float j = j0 + float(i);
-      float sj = j * 0.5 * aK + uc * t;
-      float ladoK = mod(j, 2.0) < 0.5 ? 1.0 : -1.0;
-      vec2 w = vec2(sd - sj, lat - ladoK * 0.14 * aK);
-      float rv = 0.3 * min(D, 1.4) + 0.06 * max(sj, 0.0);
-      float rho = length(w);
-      if (rho > 1.6 * rv || sj < 0.4 * D) continue;
-      float vive = exp(-sj / (0.6 * lenE)) * smoothstep(0.4 * D, 0.4 * D + 0.6, sj) * kE;
-      // O de +n gira num sentido, o de −n no outro (o cisalhamento de cada borda).
-      float ang = atan(w.y, w.x);
-      float espiral = 0.5 + 0.5 * cos(2.0 * ang + ladoK * (4.0 * rho / rv + t * 2.2));
-      float qa = (rho - 0.55 * rv) / (0.4 * rv);
-      // A espiral quebrada pelo mesmo ruído dos fios: espuma enrolada, não um desenho.
-      esp = max(esp, smoothstep(0.45, 0.95, espiral * (0.55 + 0.6 * fio)) * exp(-qa * qa) * vive * 0.65);
-      // A superfície afunda no miolo.
-      float h = exp(-(rho / rv) * (rho / rv)) * vive;
-      vec2 gw = -(2.0 / (rv * rv)) * w * h;
-      incl += (f * gw.x + n * gw.y) * 0.04;
-    }
-  }
-  return esp;
-}
-// B45b: o objeto inteiro abaixo da água — só o "boil": a superfície sobe numa
-// lombada larga e lisa um pouco rio abaixo dele (0,3–0,8 r), com manchas
-// claras que sobem e se abrem levadas pela água; sem anel nem V. Só na água
-// que corre. Espelho (sem ruído): sim/agua_esteira.ts, fervuraEm.
-float aguaFervuraB45(vec2 p, vec2 a, vec2 b, float r, vec2 f, float v, float ferve, float t, float sal, inout vec2 incl) {
-  float kv = smoothstep(0.05, 0.5, v) * ferve;
-  if (kv < 0.003) return 0.0;
-  vec2 sh = f * r * (0.3 + 0.5 * smoothstep(0.2, 1.2, v));
-  vec2 sg = b - a;
-  float l2 = dot(sg, sg);
-  vec2 q = p - sh - a;
-  vec2 pq = q - sg * (l2 > 1e-9 ? clamp(dot(q, sg) / l2, 0.0, 1.0) : 0.0);
-  float rb = 1.3 * r + 0.15;
-  float dq = length(pq) / rb;
-  if (dq > 2.2) return 0.0;
-  float h = exp(-dq * dq) * kv;
-  incl -= pq / (rb * rb) * 2.0 * h * 0.08;
-  // Manchas que sobem e se espalham: o ruído anda com a água e pulsa devagar.
-  vec2 m = (p - f * v * t) * 4.2 + sal;
-  float rq = aguaRuidoF(m + vec2(0.0, t * 0.35)) * 0.6 + aguaRuidoF(m * 2.1 + 2.3) * 0.4;
-  return smoothstep(0.5, 0.82, rq) * h * 0.6;
 }
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
 // capilares moram em coordenadas de mundo e só servem ao brilho: refração,
@@ -1159,7 +848,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
   float tAnt = 0.04;
   vec3 inicio = s0 + ds * tAnt;
   float dAnt = inicio.z - aguaProfCena(inicio.xy * 0.5 + 0.5);
-  for (int k = 0; k < 32; k++) {
+  for (int k = 0; k < 16; k++) {
     if (float(k) >= passos) break;
     float f = (float(k) + 1.0) / passos;
     float t = alcance * f * f + 0.04;
@@ -1310,39 +999,24 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       // A5b: família de ondas CIRCULARES; a tangência ao movimento relativo
       // concentra a energia (radial·Uhat = c/|U|). Sem seta/recorte lateral.
       // Centros/hora/direção do histórico fazem a curva abrir fora e comprimir dentro.
-      // B45 (uAguaR8.x = 2): c = |U|/3 — o envelope abre na meia-abertura de
-      // Kelvin, asin(1/3) = 19,47° — e o centro deriva com a correnteza de
-      // onde nasceu (zw), não com a do fragmento (que zera na beira); uma
-      // segunda crista por dentro (as divergentes, λ ≈ 0,43 U²) e o ganho.
-#ifdef AGUA_R8_B45
-      bool rB45 = uAguaR8.x > 1.5;
-#else
-      // AC16: sem os ramos do R8 e do B45, o ANTIGO fixo (o B45d) é o único caminho.
-      const bool rB45 = false;
-#endif
       for (int k = 0; k < ${MAX_EPICENTROS_AGUA}; k++) {
         if (float(k) >= uAguaEpicentrosN) break;
         vec4 e = uAguaEpicentros[k];
-        vec4 ed4 = uAguaEpicentrosDir[k];
         float idade = uAguaTempo - e.z;
-        // B45b: no rio a onda vive um pouco mais e ganha até 1,9× (ganhoRioEpicentro, sim/agua_esteira).
-        float cvE = length(ed4.zw);
-        float vidaMax = rB45 ? ${VIDA_EPICENTRO.toFixed(1)} / (1.0 + 0.3 * cvE)
-          : ${VIDA_EPICENTRO.toFixed(1)} / (1.0 + ${RASTRO_VIDA_CORRENTE.toFixed(2)} * vel);
+        float vidaMax = ${VIDA_EPICENTRO.toFixed(1)} / (1.0 + ${RASTRO_VIDA_CORRENTE.toFixed(2)} * vel);
         if (idade < 0.0 || idade >= vidaMax) continue;
         float vida = 1.0 - idade / vidaMax;
-        vec2 deriva = rB45 ? ed4.zw : dirF * (vel * ${RASTRO_ARRASTO.toFixed(2)});
+        vec2 deriva = dirF * (vel * ${RASTRO_ARRASTO.toFixed(2)});
         vec2 material = vAguaXZ - deriva * idade;
         vec2 rel = material - e.xy;
         float d = length(rel);
         vec2 radial = rel / max(d, 1e-3);
-        vec2 ed = ed4.xy;
+        vec2 ed = uAguaEpicentrosDir[k];
         float vRel = length(ed);
         bool andou = vRel > 0.1;
-        float c = andou ? (rB45 ? min(${ONDA_KELVIN_MAX.toFixed(2)}, vRel * ${RAZAO_KELVIN.toFixed(4)})
-          : min(${RASTRO_ONDA_MAX.toFixed(2)}, vRel * ${RASTRO_RAZAO_ONDA.toFixed(2)})) : 0.65;
-        float raio = (andou && !rB45 ? 0.22 : 0.18) + c * idade;
-        float largura = rB45 ? 0.07 + 0.03 * idade : 0.085 + 0.025 * idade;
+        float c = andou ? min(${RASTRO_ONDA_MAX.toFixed(2)}, vRel * ${RASTRO_RAZAO_ONDA.toFixed(2)}) : 0.65;
+        float raio = (andou ? 0.22 : 0.18) + c * idade;
+        float largura = 0.085 + 0.025 * idade;
         // Rejeição conservadora antes das exponenciais e dos dois ruídos:
         // longe tanto da crista (3 larguras) quanto da cápsula não há rastro.
         float alcanceEspuma = ${PASSO_EPICENTRO.toFixed(2)} + 0.2 + idade * 0.06;
@@ -1352,36 +1026,28 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         if (andou) {
           ed /= vRel;
           // Um pouco mais largo ao nascer conecta frente/ombros, sem gola circular.
-          float abertura = (rB45 ? 0.34 : ${RASTRO_TANGENCIA.toFixed(2)}) + 0.2 * exp(-idade / 0.22);
+          float abertura = ${RASTRO_TANGENCIA.toFixed(2)} + 0.2 * exp(-idade / 0.22);
           float tangencia = (dot(radial, ed) - c / vRel) / abertura;
           angular = exp(-tangencia * tangencia);
         }
         float g1 = exp(-faixa * faixa);
         float perfil = g1, dPerfil = 2.0 * faixa * g1;
-        if (rB45 && andou) {
-          float q2 = faixa + clamp(0.43 * vRel * vRel, 0.12, 0.45) / largura;
-          float g2 = 0.45 * exp(-q2 * q2);
-          perfil += g2;
-          dPerfil += 2.0 * q2 * g2;
-        }
-        float amp = rB45 ? angular * vida * sqrt(max(vida, 0.0)) * e.w * 1.7 * uAguaR8.y * (1.0 + 0.9 * smoothstep(0.1, 0.8, cvE)) / (1.0 + raio * 0.35)
-          : angular * vida * vida * e.w / (1.0 + raio * 0.6);
+        float amp = angular * vida * vida * e.w / (1.0 + raio * 0.6);
         float onda = perfil * amp;
         // Derivada radial da crista: deforma refração, reflexo e cáusticas,
         // não só a cor. Limite global abaixo evita brilho grosseiro na sobreposição.
-        aguaRastroInclinacao += radial * (dPerfil / largura) * amp * (rB45 ? 0.045 : 0.028);
+        aguaRastroInclinacao += radial * (dPerfil / largura) * amp * 0.028;
         aguaRastroPresenca = max(aguaRastroPresenca, onda);
         // Espuma fraca, fosca e transportada no mesmo referencial da emissão.
         // Limiar cresce com a idade, sem ferver num ruído fixo enquanto deriva.
         float r = aguaRuidoF(material * 7.0) * 0.6 + aguaRuidoF(material * 17.0 + 3.7) * 0.4;
-        float quebra = rB45 ? smoothstep(0.22 + 0.35 * (1.0 - vida), 0.55 + 0.3 * (1.0 - vida), r)
-          : smoothstep(0.3 + 0.35 * (1.0 - vida), 0.64 + 0.25 * (1.0 - vida), r);
-        float espumaRastro = onda * (rB45 ? 0.75 : (andou ? 0.48 : 0.55)) * quebra;
+        float quebra = smoothstep(0.3 + 0.35 * (1.0 - vida), 0.64 + 0.25 * (1.0 - vida), r);
+        float espumaRastro = onda * (andou ? 0.48 : 0.55) * quebra;
         if (andou) {
           float s = clamp(-dot(rel, ed), 0.0, ${PASSO_EPICENTRO.toFixed(2)});
           float dl = length(rel + ed * s);
           espumaRastro = max(espumaRastro, (1.0 - smoothstep(0.08, 0.2 + idade * 0.06, dl)) *
-            e.w * vida * vida * quebra * (rB45 ? 0.45 * uAguaR8.y : 0.32));
+            e.w * vida * vida * quebra * 0.32);
         }
         espumaFluxo = max(espumaFluxo, espumaRastro);
       }
@@ -1398,155 +1064,9 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
       }
-#ifdef AGUA_R8_B45
-      if (rB45) {
-        // B45: a proa no peito, na direção da água que passa pelo animal
-        // (nadando, andando ou parado no rio): a ferradura da onda de proa
-        // com espuma, abrindo para trás no ângulo de Kelvin (os braços seguem
-        // no envelope dos epicentros), e as transversais de λ = 2πU²/g atrás.
-        if (uAguaCriaV2.x > 0.01) {
-          vec2 dv = uAguaCriaV.zw;
-          vec2 nv = vec2(-dv.y, dv.x);
-          vec2 rp = vAguaXZ - uAguaCriaV.xy;
-          float pu = dot(rp, dv), pl = dot(rp, nv);
-          float U = uAguaCriaV2.y, kb = uAguaCriaV2.x * uAguaR8.y;
-          float lamT = clamp(6.2832 * U * U / 9.8, 0.3, 1.4);
-          if (pu < 0.6 && pu > -0.35 - 4.0 * lamT && abs(pl) < 0.5 + 1.6 * lamT) {
-            float rb = 0.16 + 0.06 * min(U, 2.0);
-            float dc = pu > 0.0 ? length(vec2(pu, pl)) - rb : abs(pl) - (rb - pu * 0.3536);
-            vec2 gd = pu > 0.0 ? vec2(pu, pl) / max(length(vec2(pu, pl)), 1e-4)
-              : vec2(0.3536, pl >= 0.0 ? 1.0 : -1.0) * 0.9428;
-            float wb = 0.05 + 0.03 * min(U, 2.0);
-            float qb = dc / wb;
-            float proa = exp(-qb * qb) * smoothstep(-1.4, -0.2, pu) * kb * smoothstep(0.1, 0.8, U);
-            aguaRastroInclinacao += (dv * gd.x + nv * gd.y) * (2.0 * qb / wb) * proa * 0.03;
-            aguaRastroPresenca = max(aguaRastroPresenca, proa);
-            // Espuma da proa: água, então o ruído anda com a correnteza.
-            vec2 mp = (vAguaXZ - uAguaCriaFlu.xy * uAguaTempo) * 6.0;
-            float rq = aguaRuidoF(mp) * 0.6 + aguaRuidoF(mp * 2.4 + 5.1) * 0.4;
-            float peito = 0.45 + 0.55 * smoothstep(-0.7, 0.1, pu);
-            espumaFluxo = max(espumaFluxo, proa * peito * (0.5 + 0.5 * smoothstep(0.3, 0.65, rq)) * 0.9);
-            float st = -pu - 0.15;
-            if (st > 0.0) {
-              float dentro = 1.0 - smoothstep(0.15 + st * 0.177, 0.2 + st * 0.3, abs(pl));
-              float tr = dentro * kb * exp(-st / (2.2 * lamT)) * smoothstep(0.0, 0.3 * lamT, st) * smoothstep(0.2, 0.9, U);
-              aguaRastroInclinacao -= dv * (6.2832 / lamT) * sin(6.2832 * st / lamT) * tr * 0.008;
-            }
-          }
-        }
-        // Parado: os anéis do R8, que descem com a correnteza (1·v).
-        if (uAguaCriaV2.z > 0.01) {
-          float tt = uAguaTempo - uAguaCriaV2.w;
-          float fase = mod(max(tt, 0.0), ${PERIODO_ANEIS.toFixed(2)});
-          for (int i = 0; i < 3; i++) {
-            float idade = fase + float(i) * ${PERIODO_ANEIS.toFixed(2)};
-            if (idade > tt) break;
-            vec2 rel = vAguaXZ - uAguaCriatura.xy - uAguaCriaFlu.xy * idade;
-            float sb = clamp(dot(rel, uAguaCriaFlu.zw), -0.28, 0.28);
-            vec2 radial = rel - uAguaCriaFlu.zw * sb;
-            float dd = length(radial);
-            float w = 0.06 + 0.03 * idade;
-            float q = (dd - 0.35 - 0.55 * idade) / w;
-            if (abs(q) > 3.0) continue;
-            float vida = 1.0 - idade / ${(3 * PERIODO_ANEIS).toFixed(2)};
-            float anel = exp(-q * q) * vida * vida * uAguaCriaV2.z;
-            espumaFluxo = max(espumaFluxo, anel * 0.75 * uAguaR8.y);
-            aguaRastroInclinacao += radial / max(dd, 1e-3) * (-2.0 * q / w) * anel * 0.007 * uAguaR8.y;
-            aguaRastroPresenca = max(aguaRastroPresenca, anel);
-          }
-        }
-        // Pedra e tronco: o padrão parado no objeto (aguaObstaculoB45). Os
-        // anéis que se abrem só na água parada (lago, remanso).
-        for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
-          if (float(k) >= uAguaObstN) break;
-          vec4 sg = uAguaObstSeg[k];
-          vec4 fl = uAguaObstFlu[k];
-          // B45b: |fl.xy| leva a força pela parte fora d'água (0..1); acima de
-          // 1,5, o objeto está inteiro abaixo dela e o resto (− 2) é a fervura.
-          float fm = length(fl.xy);
-          vec2 fd = fl.xy / max(fm, 1e-4);
-          bool afundado = fm > 1.5;
-          float forca = afundado ? 0.0 : min(fm, 1.0);
-          float esp = 0.0;
-          vec2 inc = vec2(0.0);
-          if (afundado) {
-            esp = aguaFervuraB45(vAguaXZ, sg.xy, sg.zw, fl.w, fd, fl.z, fm - 2.0, uAguaTempo, float(k) * 7.31, inc) * uAguaR8.y;
-          } else {
-            float d0 = aguaDistCapsula(vAguaXZ, sg.xy, sg.zw, fl.w);
-            float parada = 1.0 - smoothstep(0.03, 0.12, fl.z);
-            if (d0 < 0.9) {
-              float contato = exp(-(d0 / 0.05) * (d0 / 0.05));
-              float aneis = parada > 0.0 ? aguaAneisContato(d0, uAguaTempo, 1.6, 0.9) * 0.45 * parada * forca : 0.0;
-              esp = max(contato * 0.75, aneis);
-            }
-            if (fl.z > 0.05) {
-              esp = max(esp, aguaObstaculoB45(vAguaXZ, sg.xy, sg.zw, fl.w, fd, fl.z, uAguaTempo, float(k) * 7.31, inc) * uAguaR8.y * forca);
-              inc *= forca;
-            }
-          }
-          aguaRastroInclinacao += inc * uAguaR8.y;
-          espumaFluxo = max(espumaFluxo, esp);
-        }
-      } else if (uAguaR8.x > 0.5) {
-        // R8 (NOVO): o animal andando ou nadando deixa um V preso ao peito,
-        // na direção do passo em relação à água; a espuma fica na água.
-        if (uAguaCriaV2.x > 0.01) {
-          vec2 inc = vec2(0.0);
-          float ev = aguaEsteiraV(vAguaXZ, uAguaCriaV.xy, uAguaCriaV.xy, 0.16, -uAguaCriaV.zw, uAguaCriaV2.y,
-            uAguaCriaV2.x, uAguaTempo, uAguaCriaFlu.xy, inc);
-          espumaFluxo = max(espumaFluxo, ev * uAguaR8.y);
-          aguaRastroInclinacao += inc * uAguaR8.y;
-          aguaRastroPresenca = max(aguaRastroPresenca, ev);
-        }
-        // Parado: anéis que se abrem do corpo (alongado pelo olhar), um a
-        // cada ${PERIODO_ANEIS.toFixed(2)} s, levados pela correnteza.
-        if (uAguaCriaV2.z > 0.01) {
-          float tt = uAguaTempo - uAguaCriaV2.w;
-          float fase = mod(max(tt, 0.0), ${PERIODO_ANEIS.toFixed(2)});
-          for (int i = 0; i < 3; i++) {
-            float idade = fase + float(i) * ${PERIODO_ANEIS.toFixed(2)};
-            if (idade > tt) break;
-            vec2 rel = vAguaXZ - uAguaCriatura.xy - uAguaCriaFlu.xy * idade * 0.9;
-            float sb = clamp(dot(rel, uAguaCriaFlu.zw), -0.28, 0.28);
-            vec2 radial = rel - uAguaCriaFlu.zw * sb;
-            float dd = length(radial);
-            float w = 0.06 + 0.03 * idade;
-            float q = (dd - 0.35 - 0.55 * idade) / w;
-            if (abs(q) > 3.0) continue;
-            float vida = 1.0 - idade / ${(3 * PERIODO_ANEIS).toFixed(2)};
-            float anel = exp(-q * q) * vida * vida * uAguaCriaV2.z;
-            espumaFluxo = max(espumaFluxo, anel * 0.6 * uAguaR8.y);
-            aguaRastroInclinacao += radial / max(dd, 1e-3) * (-2.0 * q / w) * anel * 0.004 * uAguaR8.y;
-            aguaRastroPresenca = max(aguaRastroPresenca, anel);
-          }
-        }
-        // Pedra e tronco: cápsula, correnteza do objeto, V e espuma na frente;
-        // no lago e no remanso, a linha de contato e os anéis lentos.
-        for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
-          if (float(k) >= uAguaObstN) break;
-          vec4 sg = uAguaObstSeg[k];
-          vec4 fl = uAguaObstFlu[k];
-          float kk = sqrt(max(smoothstep(0.05, 1.2, fl.z), 0.0));
-          float d0 = aguaDistCapsula(vAguaXZ, sg.xy, sg.zw, fl.w);
-          float esp = 0.0;
-          if (d0 < 0.9) {
-            float contato = exp(-(d0 / 0.05) * (d0 / 0.05));
-            float aneis = aguaAneisContato(d0, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - kk);
-            esp = max(contato * 0.75, aneis);
-          }
-          if (kk > 0.01) {
-            vec2 inc = vec2(0.0);
-            esp = max(esp, aguaEsteiraV(vAguaXZ, sg.xy, sg.zw, fl.w, fl.xy, fl.z, kk, uAguaTempo,
-              fl.xy * fl.z * 0.9, inc) * uAguaR8.y);
-            aguaRastroInclinacao += inc * uAguaR8.y;
-          }
-          espumaFluxo = max(espumaFluxo, esp);
-        }
-      } else
-#endif
       for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
         if (float(k) >= uAguaObstN) break;
-        // ANTIGO: o círculo (x, z, raio) vem nos mesmos uniforms do R8.
+        // ANTIGO: o círculo (x, z, raio) vem em uAguaObstSeg.xy e uAguaObstFlu.w.
         vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);
         vec2 rel0 = vAguaXZ - o.xy;
         // A8c: no rio o obstáculo deixa rastro levado pela corrente. aoLongo
@@ -1589,11 +1109,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         }
         espumaFluxo = max(espumaFluxo, esp);
       }
-      // B45b: no B45 a espuma do rastro e dos objetos cobre um pouco mais
-      // (curva 1 − (1 − e)^1,4); B45c: ANTIGO e R8 como eram (0.1.106/0.1.107).
-      aguaEspumaLinha = max(aguaEspumaLinha, rB45
-        ? (1.0 - pow(1.0 - clamp(espumaFluxo, 0.0, 1.0), ${ESPUMA_CURVA.toFixed(2)})) * clamp(uAguaEspumaForca * 2.2, 0.0, 1.0)
-        : espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
+      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
     }
     // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
     // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
@@ -1633,8 +1149,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
   float ondaCurta = sin(dot(vAguaXZ, vec2(-2.63, 1.17)) - uAguaTempo * 1.23);
   normalAgua.xz += vec2(-0.012, 0.006) * ondaCurta;
   // Soma limitada: capilar B2 continua no mundo, sem nova textura ou passe.
-  // B45: teto 0,22 (as cristas do V e a proa precisam pegar luz no celular).
-  normalAgua.xz += aguaRastroInclinacao / max(1.0, length(aguaRastroInclinacao) / (uAguaR8.x > 1.5 ? 0.22 : 0.14));
+  normalAgua.xz += aguaRastroInclinacao / max(1.0, length(aguaRastroInclinacao) / 0.14);
 #endif
   normalAgua = normalize(normalAgua);
   float luzSuperficie = clamp(max(uAguaLuz.r, max(uAguaLuz.g, uAguaLuz.b)), 0.0, 1.0);
@@ -1698,26 +1213,19 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       alfaAgua = clamp(1.0 - dot(transm, vec3(0.3333)), 0.2, 1.0);
       outgoingLight = corpoAgua + irradAgua * caustica * 0.18 * (1.0 - alfaAgua) / alfaAgua;
     }
-    // B45b: a espuma lia bege e translúcida (p98 1,33× a luminância da água a
-    // 720p): ela devolve mais luz que a superfície lisa (espalha em todas as
-    // direções), então a cor sobe 1,3× a irradiância.
-    // B45c: só no B45. No ANTIGO a espuma é a da 0.1.106, mais branca: a cor
-    // e a luz que a acende puxadas para o neutro (o sol da tarde a deixava
-    // amarelada), na mesma luminância (ESPUMA_BRANCA).
-    vec3 corEspuma = uAguaEspuma * irradAgua;
-    if (uAguaR8.x > 1.5) corEspuma *= ${ESPUMA_BRILHO.toFixed(2)};
-    else if (uAguaR8.x < 0.5) {
-      vec3 cinza = vec3(dot(irradAgua, vec3(0.2126, 0.7152, 0.0722)));
-      // B45d: a espuma lia transparente demais: a mesma cor, um pouco mais
-      // clara (ESPUMA_ANTIGO_BRILHO); a forma e a cobertura não mudam.
-      corEspuma = mix(uAguaEspuma, vec3(dot(uAguaEspuma, vec3(0.2126, 0.7152, 0.0722))), ${ESPUMA_BRANCA.toFixed(2)})
-        * mix(irradAgua, cinza, ${ESPUMA_BRANCA.toFixed(2)}) * ${ESPUMA_ANTIGO_BRILHO.toFixed(2)};
-      // B45d: o risco orgânico da correnteza (onde ele é a espuma do pixel)
-      // vai para o meio-termo entre a espuma e a água (RISCOS_SUAVE).
-      float soRisco = clamp(aguaRiscosLinha / max(aguaEspumaLinha, 1e-4), 0.0, 1.0);
-      soRisco *= soRisco;
-      corEspuma = mix(corEspuma, outgoingLight, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco);
-    }
+    // B45c: a espuma é a da 0.1.106, mais branca: a cor e a luz que a acende
+    // puxadas para o neutro (o sol da tarde a deixava amarelada), na mesma
+    // luminância (ESPUMA_BRANCA).
+    vec3 cinza = vec3(dot(irradAgua, vec3(0.2126, 0.7152, 0.0722)));
+    // B45d: a espuma lia transparente demais: a mesma cor, um pouco mais
+    // clara (ESPUMA_ANTIGO_BRILHO); a forma e a cobertura não mudam.
+    vec3 corEspuma = mix(uAguaEspuma, vec3(dot(uAguaEspuma, vec3(0.2126, 0.7152, 0.0722))), ${ESPUMA_BRANCA.toFixed(2)})
+      * mix(irradAgua, cinza, ${ESPUMA_BRANCA.toFixed(2)}) * ${ESPUMA_ANTIGO_BRILHO.toFixed(2)};
+    // B45d: o risco orgânico da correnteza (onde ele é a espuma do pixel)
+    // vai para o meio-termo entre a espuma e a água (RISCOS_SUAVE).
+    float soRisco = clamp(aguaRiscosLinha / max(aguaEspumaLinha, 1e-4), 0.0, 1.0);
+    soRisco *= soRisco;
+    corEspuma = mix(corEspuma, outgoingLight, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco);
     outgoingLight = mix(outgoingLight, corEspuma, aguaEspumaLinha);
     float alfaCorpo = max(alfaAgua, aguaEspumaLinha * 0.92);
     // Reflexo por tela (A3), por cima do corpo da água (leito refratado + luz

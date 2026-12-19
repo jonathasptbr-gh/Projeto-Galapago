@@ -6,7 +6,6 @@ import { ATRIBUTOS_COMPACTOS, compactaNaCopaT3 } from '../src/atributos_compacto
 import { CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata } from '../src/sim/chao_mata';
 import {
   CHAVE_NITIDEZ,
-  CHAVE_REFLEXO,
   TESTES_LIGA_DESLIGA,
   aplicarTestesIniciais,
   estadoDosTestes,
@@ -70,13 +69,14 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
       'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
-      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCopaT3Compacta', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeReflexo', 'testeSemR8B45', 'testeAneisChuva', 'testeContornoLinha',
+      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCopaT3Compacta', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeContornoLinha',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
       'testeCaminhoPorCima', 'testeJuncoLonge', 'testeSombraJunco', 'testeCenarioVivo', 'testePuloAuto',
       'testeContato', 'testeCacadores', 'testeVagalume', 'testeBorboleta', 'testeLibelula', 'testeFloresNaGrama',
-      'testeFloresVento', 'testeVentoVisivel', 'testeFrutosChao', 'testeVentoPulo', 'testeCaidas', 'testeIntensidadeRastro']) {
+      'testeFloresVento', 'testeVentoVisivel', 'testeFrutosChao', 'testeVentoPulo', 'testeCaidas', 'testeIntensidadeRastro',
+      'testeReflexo', 'testeSemR8B45', 'testeAneisChuva']) {
       expect(html).not.toContain(`id="${id}"`);
     }
   });
@@ -109,7 +109,6 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // O jogador com o contrário de cada uma guardado: toda chave passa pelo leitor.
     const jogador: Record<string, string> = Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.chave, padrao.testes[t.param] ? '0' : '1']));
     jogador[CHAVE_NITIDEZ] = '0.4';
-    jogador[CHAVE_REFLEXO] = 'ceu';
     jogador[CHAVE_CHAO_MATA] = '1';
     aplicarTestesIniciais(alvo, '', (k) => jogador[k] ?? null);
     const doJogador = estadoDosTestes(alvo);
@@ -119,7 +118,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, padrao.testes[t.param]);
     // O ensaio não devolve nenhuma escolha guardada (cai no padrão do código), só o SUB-BOSQUE.
     const ensaio = leitorDoEnsaio(3);
-    for (const k of [...TESTES_LIGA_DESLIGA.map((t) => t.chave), CHAVE_NITIDEZ, CHAVE_REFLEXO, 'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra']) {
+    for (const k of [...TESTES_LIGA_DESLIGA.map((t) => t.chave), CHAVE_NITIDEZ, 'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra']) {
       expect([k, ensaio(k)]).toEqual([k, null]);
     }
     aplicarTestesIniciais(alvo, '', ensaio);

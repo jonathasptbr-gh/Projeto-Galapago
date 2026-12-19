@@ -32,13 +32,13 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
-  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, ESTILO_RASTRO_AGUA, chuvaNaAgua, type FluidezQuadro, type EsteiraQuadro,
+  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeCorrenteza, velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
-import { avancarEsteira, criarEsteira, encontroRioLago, forcaVAnimal, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
+import { encontroRioLago, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { beiraComReflexo } from './sim/beira_reflexo';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
@@ -1364,8 +1364,6 @@ function indiceAguaEm(x: number, z: number): number {
  * relógio da água (`time`), e o contato parado usa os pés do modelo.
  */
 let historicoAgua = criarRastroAgua();
-/** R8: o estado do V e dos anéis do animal (`sim/agua_esteira`). */
-let esteiraAgua = criarEsteira();
 let ultimosObstaculosAgua: readonly ObstaculoAgua[] = [];
 let bocasRastro: readonly BocaPluma[] = [];
 let chaveBocasRastro = '';
@@ -1540,18 +1538,17 @@ function obstaculosDoQuadro(lista: ObstaculoAgua[], x: number, z: number, n: num
   return m.r;
 }
 /**
- * B45c: a lista do RASTRO NA ÁGUA em uso (ANTIGO = a da 0.1.106), guardada
- * por lista e modo para o memo de `obstaculosDoQuadro` (que compara a lista).
+ * B45c: a lista do RASTRO NA ÁGUA (o ANTIGO, a da 0.1.106), guardada por
+ * lista e escolha para o memo de `obstaculosDoQuadro` (que compara a lista).
  */
-const memoModoObst = { lista: null as readonly ObstaculoAgua[] | null, antigo: false, linha: false, r: [] as ObstaculoAgua[] };
+const memoModoObst = { lista: null as readonly ObstaculoAgua[] | null, linha: false, r: [] as ObstaculoAgua[] };
 function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoAgua[] {
-  const antigo = ESTILO_RASTRO_AGUA.modo === 'antigo';
   // AG1b: a escolha CONTORNO NA LINHA D'ÁGUA (desligada: a lista de hoje).
   const linha = OTIM.aguaContornoLinha;
   const m = memoModoObst;
-  if (m.lista !== lista || m.antigo !== antigo || m.linha !== linha) {
-    m.r = obstaculosDoModo(lista, antigo, linha);
-    m.lista = lista; m.antigo = antigo; m.linha = linha;
+  if (m.lista !== lista || m.linha !== linha) {
+    m.r = obstaculosDoModo(lista, true, linha);
+    m.lista = lista; m.linha = linha;
   }
   return m.r;
 }
@@ -1562,7 +1559,6 @@ function atualizarFluidez(): void {
   let criatura: FluidezQuadro['criatura'] = null;
   let obstaculos: ObstaculoAgua[] = [];
   let patas: number[] | undefined;
-  let esteira: EsteiraQuadro | null = null;
   if (corpo) {
     const x = origemMundo.x + corpo.pos.x / PX, z = origemMundo.y + corpo.pos.y / PX;
     const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
@@ -1576,13 +1572,6 @@ function atualizarFluidez(): void {
     historicoAgua = avancarRastroAgua(historicoAgua, amostra);
     atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
-    // R8: o V andando/nadando e os anéis parado (só lê o corpo).
-    esteiraAgua = avancarEsteira(esteiraAgua, { x, z, tempo: time, profundidade, correnteX, correnteZ,
-      olharX: corpo.olhar.x, olharZ: corpo.olhar.y, noAr: corpo.noAr() });
-    esteira = { x, z, dirX: esteiraAgua.dirX, dirZ: esteiraAgua.dirZ, forcaV: forcaVAnimal(esteiraAgua),
-      velRel: esteiraAgua.velRel, forcaAneis: esteiraAgua.forcaAneis * esteiraAgua.fundo, t0Aneis: esteiraAgua.t0Aneis,
-      correnteX, correnteZ, olharX: corpo.olhar.x, olharZ: corpo.olhar.y,
-      proa: proaAnimal(esteiraAgua, corpo.olhar.x, corpo.olhar.y) };
     const pes = patasDoLobo();
     if (r.aneis > 0) patas = pes;
     peitoLobo ??= world?.wolf.root.getObjectByName('Torso3');
@@ -1608,7 +1597,7 @@ function atualizarFluidez(): void {
   const epicentros = ondasMicro.length
     ? historicoAgua.epicentros.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
     : historicoAgua.epicentros;
-  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas, esteira });
+  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   pipeline.renderer.getDrawingBufferSize(tamanhoRespingo);
   respingosAgua.atualizar(time, tamanhoRespingo.y, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, tamanhoRespingo.y, ceu?.luzCena ?? world!.hemi.color);
@@ -4720,8 +4709,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // AC12: o vento visível (contadores do pool) e o botão RAJADA FORTE AGORA.
     ventoVisivel: ventoVisivel.simulacao,
     rajadaForte: () => document.getElementById('testeRajada')?.click(),
-    // R8: o estado do V/anéis do animal e os obstáculos do último quadro (cápsula e correnteza).
-    rastroAgua: () => ({ esteira: esteiraAgua, obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time }),
+    // Os obstáculos do último quadro (cápsula e correnteza) e os epicentros do rastro.
+    rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time }),
     // B45: a profundidade e a correnteza num ponto de mundo (captura das cenas de rastro).
     profundidadeAgua: (x: number, z: number) => profundidadeAguaEm(x, z),
     correnteAgua: (x: number, z: number) => correnteVisualEm(x, z),

@@ -20,7 +20,7 @@
  * A leitura do fim deixa a GPU vazia para o quadro seguinte.
  */
 import * as THREE from 'three';
-import { chuvaNaAgua, configurarQualidadeAgua, escolhaDoReflexo } from './agua_relevo_view';
+import { configurarQualidadeAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
 import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
@@ -84,7 +84,7 @@ const CHAVES_OTIM = [
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
-  'aguaCodigoR8B45', 'aguaCausticasNoShader', 'aguaCausticaNova', 'aguaReflexoDesfoque', 'aguaReflexo16Passos', 'aguaPocasComRaio', 'aguaChuvaUmaGrade',
+  'aguaCausticasNoShader', 'aguaCausticaNova', 'aguaReflexoDesfoque', 'aguaPocasComRaio',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -164,10 +164,9 @@ function soltarMapasGuardados(): void {
  *
  * AC17 (2º TESTE DE GPU da 0.1.169): saíram as etapas que não mediram nada —
  * `agua-sem-refracao`, `agua-sem-causticas` e `agua-reflexo-sem-desfoque` (as
- * chaves e o shader ficam como estão). As da chuva só entram com poças na
- * tela ou chovendo (em céu limpo não mediam nada); cada uma sai quando a
- * escolha em TESTES DA VERSÃO já é ela (REFLEXO, SEM R8/B45, ANÉIS DE CHUVA,
- * CÁUSTICA).
+ * chaves e o shader ficam como estão). As das poças só entram com poças na
+ * tela (em céu limpo não mediam nada); a da cáustica sai quando a escolha em
+ * TESTES DA VERSÃO já é ela.
  */
 function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   /** O perfil com uma troca; o desfazer devolve o perfil inteiro. */
@@ -181,17 +180,13 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   ctx.cena.traverse((o) => {
     if (o.name === 'pocas_relevo' && o.visible) pocas = true;
   });
-  const chuva = chuvaNaAgua() > 0;
-  // Só o que o perfil e as escolhas desenham (no MÉDIA e no BAIXA o reflexo já é o céu).
-  const raio = p.reflexoAgua !== 'ceu' && escolhaDoReflexo() !== 'ceu';
+  // Só o que o perfil desenha (no MÉDIA e no BAIXA o reflexo já é o céu).
+  const raio = p.reflexoAgua !== 'ceu';
   const vale: Record<string, boolean> = {
     'agua-sem-pocas': pocas,
     'agua-pocas-so-ceu': pocas && raio,
     'agua-reflexo-ceu': raio,
-    'agua-reflexo-16-passos': p.reflexoAgua === 'cheio' && escolhaDoReflexo() === 'hoje',
     'agua-caustica-nova': p.causticas && !OTIM.aguaCausticaNova,
-    'agua-sem-r8-b45': OTIM.aguaCodigoR8B45,
-    'agua-chuva-1-camada': chuva && p.fluidezAgua.aneisChuva > 1 && !OTIM.aguaChuvaUmaGrade,
   };
   const todas: EtapaGpu[] = [
     {
@@ -214,26 +209,9 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
     },
     {
-      id: 'agua-reflexo-16-passos',
-      rotulo: 'água: reflexo com 16 passos (de 32, AC16)',
-      aplicar: () => trocarOtim({ aguaReflexo16Passos: true }),
-    },
-    {
       id: 'agua-caustica-nova',
       rotulo: 'água: cáustica nova, textura em 2 leituras (AC16)',
       aplicar: () => trocarOtim({ aguaCausticaNova: true }),
-    },
-    {
-      // Mesma imagem: o ANTIGO é fixo e os ramos do R8/B45 nunca rodam.
-      id: 'agua-sem-r8-b45',
-      rotulo: 'água: programa sem o R8 e o B45 (AC16)',
-      aplicar: () => trocarOtim({ aguaCodigoR8B45: false }),
-    },
-    {
-      // Na chuva o ALTA desenha duas grades de anéis; o MÉDIA, uma.
-      id: 'agua-chuva-1-camada',
-      rotulo: 'água: anéis de chuva numa grade só (de 2, AC16)',
-      aplicar: () => trocarOtim({ aguaChuvaUmaGrade: true }),
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);

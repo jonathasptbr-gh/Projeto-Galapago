@@ -154,12 +154,6 @@ export interface EpicentroAgua {
   tipo: 'passo' | 'acao';
   /** Velocidade RELATIVA à água (u/s), não unitária; zero na ação isotrópica. */
   dx: number; dz: number;
-  /**
-   * B45: a correnteza (u/s) onde e quando nasceu. O shader do B45 leva o
-   * centro com ela (o V e os anéis descem com a água), em vez da correnteza
-   * de cada fragmento, que zera na beira.
-   */
-  cx?: number; cz?: number;
 }
 export interface AmostraRastro {
   x: number; z: number; tempo: number; profundidade: number;
@@ -209,19 +203,17 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
     const usarCorpo = distancia / dt > 0.08 && orientacao > 1e-4;
     const fx = usarCorpo ? a.dirX! / orientacao : dx / v;
     const fz = usarCorpo ? a.dirZ! / orientacao : dz / v;
-    const cx = ((p.correnteX ?? 0) + (a.correnteX ?? 0)) * 0.5, cz = ((p.correnteZ ?? 0) + (a.correnteZ ?? 0)) * 0.5;
     for (let d = PASSO_EPICENTRO - percorrido; d <= relativa + 1e-9; d += PASSO_EPICENTRO) {
       const u = Math.min(1, d / relativa);
       epicentros.push({ x: p.x + (a.x - p.x) * u + fx * RASTRO_FRENTE_CORPO,
         z: p.z + (a.z - p.z) * u + fz * RASTRO_FRENTE_CORPO,
-        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, cx, cz });
+        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz });
     }
     percorrido = (percorrido + relativa) % PASSO_EPICENTRO;
     if (percorrido < 1e-9 || PASSO_EPICENTRO - percorrido < 1e-9) percorrido = 0;
   }
   if (molhado && !voltou && !salto && (a.acao || (p !== null && !eraMolhado))) {
-    epicentros.push({ x: a.x, z: a.z, t0: a.tempo, forca: contato.aneis, tipo: 'acao', dx: 0, dz: 0,
-      cx: a.correnteX ?? 0, cz: a.correnteZ ?? 0 });
+    epicentros.push({ x: a.x, z: a.z, t0: a.tempo, forca: contato.aneis, tipo: 'acao', dx: 0, dz: 0 });
   }
   return { epicentros: epicentros.slice(-MAX_EPICENTROS_AGUA), anterior: { ...a }, percorrido };
 }
