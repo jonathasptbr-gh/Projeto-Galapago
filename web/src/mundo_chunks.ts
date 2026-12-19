@@ -203,7 +203,7 @@ export const RETENCAO_CHUNKS = 1;
 /**
  * Etapas da montagem de um chunk (`criarChunk`): região e relevo do chunk,
  * margem da água, malha do terreno e casca do relevo (L7: cada par em dois
- * jobs com `OTIM.jobsMenores`), lâmina d'água, flora, plantio da grama,
+ * jobs), lâmina d'água, flora, plantio da grama,
  * malhas da grama e POIs. Cada uma cabe
  * num passo; o progresso da janela conta por elas.
  */
@@ -211,15 +211,15 @@ const JOBS_POR_CHUNK = 10;
 
 /**
  * L7: estimativa (ms) de cada job da montagem, média móvel do que ele levou
- * nos últimos chunks (`passoChunks` com `OTIM.orcamentoPrevisto`).
+ * nos últimos chunks (`passoChunks`).
  */
 const ESTIMATIVA_JOB: number[] = [];
 const PESO_ESTIMATIVA = 0.3;
 
-/** Nomes dos jobs da montagem de um chunk, na ordem (o registro detalhado usa os mesmos). */
-export const NOMES_JOBS_CHUNK = ['regiao', 'relevo', 'margem', 'malha', 'casca', 'lamina', 'flora', 'plantio', 'grama', 'pois'] as const;
-
-/** Lote 8: o job mais lento de uma chamada de montagem (índice em `NOMES_JOBS_CHUNK`; −1 = nenhum). */
+/**
+ * Lote 8: o job mais lento de uma chamada de montagem (índice em
+ * `registro_desempenho.NOMES_JOBS`, a ordem dos jobs do chunk; −1 = nenhum).
+ */
 export interface PicoPasso {
   job: number;
   ms: number;
@@ -232,7 +232,7 @@ export interface PicoPasso {
 }
 
 /**
- * Medidor opcional de cada job da montagem de chunk (índice 0–7, ms, chunk,
+ * Medidor opcional de cada job da montagem de chunk (índice 0–9 em `NOMES_JOBS`, ms, chunk,
  * se tinha os dados do Worker): a simulação de corrida (`bench/corrida_cpu`)
  * o liga para achar o job que estoura o orçamento. `null` no jogo.
  */
@@ -511,7 +511,7 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, e
   };
   // L4: exposição, lama e piso do Worker, se ele viu os mesmos selos (a
   // cratera tira árvores, e com elas a copa): o construtor só os recebe.
-  const pronto = OTIM.superficieNoWorker && estatico?.superficie && estatico.superficie.selos === selosDoCampo(mapa)
+  const pronto = estatico?.superficie && estatico.superficie.selos === selosDoCampo(mapa)
     ? estatico.superficie
     : null;
   // Copas e banhado vão também no caminho rápido: se o construtor recusar o
@@ -1036,11 +1036,10 @@ export interface CenaJanela extends World {
    * (pelo menos um, se houver). Devolve quantos jobs rodou.
    */
   /**
-   * L7 (`OTIM.orcamentoPrevisto`): com `obrigatorio` falso (o quadro já fez
-   * outro trabalho), nem o primeiro job roda se a estimativa dele (média
-   * móvel do mesmo job) passa do orçamento; e entre jobs, o próximo só roda
-   * se a estimativa cabe no que resta. Desligada: o laço de antes (pelo
-   * menos um job; o próximo enquanto não estourou).
+   * L7: com `obrigatorio` falso (o quadro já fez outro trabalho), nem o
+   * primeiro job roda se a estimativa dele (média móvel do mesmo job) passa
+   * do orçamento; e entre jobs, o próximo só roda se a estimativa cabe no que
+   * resta.
    */
   passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
   /** Último recurso: monta o chunk inteiro agora (calcula o que faltar no quadro). */
@@ -1179,7 +1178,7 @@ export async function carregarFloraDaCena(): Promise<FloraAsset | null> {
 }
 
 /**
- * Lote 8 (`OTIM.aquecerFlora`): a geometria compartilhada de cada malha da
+ * Lote 8: a geometria compartilhada de cada malha da
  * flora (o tronco do asset, a versão do estilo e a copa T3, ~15 mil vértices
  * com a cor em texto) nasce na PRIMEIRA vez que a malha aparece num chunk —
  * dentro do job `flora` da montagem. No Node isso leva 2–7 ms por malha
@@ -1569,16 +1568,14 @@ export async function construirCenaJanela(
     };
 
     /**
-     * L11 (`OTIM.pesosDoWorker`): os pesos do relevo que o Worker mandou com a
-     * margem, se valem pela regra dela (etapa 1b: nenhum selo que ele não viu
-     * alcança o chunk); senão `undefined` e o relevo os calcula aqui.
+     * L11: os pesos do relevo que o Worker mandou com a margem, se valem pela
+     * regra dela (etapa 1b: nenhum selo que ele não viu alcança o chunk);
+     * senão `undefined` e o relevo os calcula aqui.
      */
     const pesosDoWorker = (): Uint8Array | undefined =>
-      OTIM.pesosDoWorker && aguaDada?.pesos && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz)
+      aguaDada?.pesos && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz)
         ? aguaDada.pesos
         : undefined;
-    /** L7: as etapas 1a e 1c divididas em duas (lido ao criar o chunk). */
-    const jobsMenores = OTIM.jobsMenores;
     /** A casca do relevo sobre a malha do terreno (neve, lama). */
     const cascaDoChunk = (): void => {
       if (!terreno) return;
@@ -1605,14 +1602,13 @@ export async function construirCenaJanela(
         const t = performance.now();
         selosDoRelevo = edicoesRelevo();
         // A mesma chamada do Worker (`sim/mapa/margem_chunk`); a memória já
-        // traz os chunks do mapa que ele gerou. L7 (`OTIM.jobsMenores`): a
-        // região aqui e o relevo sobre ela no job seguinte (as mesmas contas).
+        // traz os chunks do mapa que ele gerou. L7: a região aqui e o relevo
+        // sobre ela no job seguinte (as mesmas contas).
         regiao = regiaoDoChunk(cx, cz, mapaJanela, memo);
-        if (!jobsMenores) relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker());
         medicao.terrenoMs += performance.now() - t;
       },
       () => {
-        if (!jobsMenores || !regiao) return;
+        if (!regiao) return;
         const t = performance.now();
         relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker());
         medicao.terrenoMs += performance.now() - t;
@@ -1643,12 +1639,9 @@ export async function construirCenaJanela(
         grupoChunk.add(terreno);
         medicao.triangulosTerreno = (terreno.geometry.index?.count ?? 0) / 3;
         medicao.terrenoMs += performance.now() - t;
-        if (!jobsMenores) cascaDoChunk();
       },
-      // 1c'. L7 (`OTIM.jobsMenores`): a casca do relevo no job seguinte.
-      () => {
-        if (jobsMenores) cascaDoChunk();
-      },
+      // 1c'. L7: a casca do relevo no job seguinte.
+      cascaDoChunk,
 
       // 1d. Lâmina de lago/rio do chunk (`aguaFixaEm` e fluxo por vértice).
       () => {
@@ -2455,7 +2448,7 @@ export async function construirCenaJanela(
   // e flora dos 25 chunks), a thread principal só monta as malhas, em fatias
   // que devolvem a vez ao navegador; sem eles, o caminho síncrono de sempre.
   // Lote 8: as geometrias da flora antes de esperar o Worker (o tempo dele cobre).
-  if (OTIM.aquecerFlora && sistemaFlora && assetFlora) {
+  if (sistemaFlora && assetFlora) {
     const t = performance.now();
     const malhas = aquecerGeometriasFlora(sistemaFlora, assetFlora);
     console.log('GALAPAGO_BOOT', { aquecerFlora: malhas, ms: Number((performance.now() - t).toFixed(1)) });
@@ -2563,7 +2556,6 @@ export async function construirCenaJanela(
     },
     obstaculosAgua(): ObstaculoAgua[] {
       if (!conteudoAtual) return [];
-      if (!OTIM.obstaculosMemo) return conteudoAtual.chunks.flatMap((c) => c.obstaculosAgua);
       // N1: a lista achatada muda só com a janela ou com a lista de algum
       // chunk (cada uma é trocada inteira, nunca mexida): parada, é a mesma.
       const chunks = conteudoAtual.chunks;
@@ -2683,7 +2675,6 @@ export async function construirCenaJanela(
     passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio = true): number {
       const t0 = performance.now();
       let jobs = 0;
-      const previsto = OTIM.orcamentoPrevisto;
       zerarPico();
       for (const [cx, cz] of ordem) {
         const c = cache.get(chaveDe(cx, cz));
@@ -2692,15 +2683,11 @@ export async function construirCenaJanela(
         while (!c.pronto) {
           const gasto = performance.now() - t0;
           const k = c.proximoJob;
-          if (previsto) {
-            if ((jobs > 0 || !obrigatorio) && gasto + (ESTIMATIVA_JOB[k] ?? 0) > orcamentoMs) return jobs;
-          } else if (jobs > 0 && gasto >= orcamentoMs) return jobs;
+          if ((jobs > 0 || !obrigatorio) && gasto + (ESTIMATIVA_JOB[k] ?? 0) > orcamentoMs) return jobs;
           const tj = performance.now();
           c.passoJob();
           const ms = performance.now() - tj;
-          if (previsto) {
-            ESTIMATIVA_JOB[k] = ESTIMATIVA_JOB[k] === undefined ? ms : ESTIMATIVA_JOB[k] + (ms - ESTIMATIVA_JOB[k]) * PESO_ESTIMATIVA;
-          }
+          ESTIMATIVA_JOB[k] = ESTIMATIVA_JOB[k] === undefined ? ms : ESTIMATIVA_JOB[k] + (ms - ESTIMATIVA_JOB[k]) * PESO_ESTIMATIVA;
           notarPico(k, ms, c);
           jobs++;
         }

@@ -1737,7 +1737,6 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
     mesh.visible = (mesh.geometry.index?.count ?? 0) > 0 || !OTIM.pocasVaziasInvisiveis;
   };
   mostrarSeTem();
-  mesh.userData.aquecer = true;
   grupo.add(mesh);
   let ultimaAgua: Agua | null = null;
   let ultimoMapa: MapaGerado | null = null;

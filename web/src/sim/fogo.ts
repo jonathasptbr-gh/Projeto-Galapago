@@ -693,50 +693,11 @@ export class Fogo {
    * origem nova − origem antiga). Combustível, fogo, aquecimento e marca
    * passam; a CARGA e a umidade de base são desta janela (as fichas já
    * definidas). O que sai da janela se perde (memória da queimada é da G4).
+   *
+   * L4: por linha da sobreposição (cópia de trecho nos arrays e o mínimo com
+   * a carga camada a camada); focos e conjunto ativo na ordem da anterior.
    */
-  copiarSobreposicaoDe(anterior: Fogo, dx: number, dz: number, rapida = false): number {
-    if (rapida) return this.copiarSobreposicaoRapidaDe(anterior, dx, dz);
-    if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
-    let n = 0;
-    for (let iAnt = 0; iAnt < anterior.calor.length; iAnt++) {
-      const x = (iAnt % anterior.largura) - dx;
-      const y = Math.floor(iAnt / anterior.largura) - dz;
-      if (x < 0 || y < 0 || x >= this.largura || y >= this.altura) continue;
-      const i = y * this.largura + x;
-      for (const k of CAMADAS) this.resta[k][i] = Math.min(this.carga[k][i], anterior.resta[k][iAnt]);
-      this.calor[i] = anterior.calor[iAnt];
-      this.acesas[i] = anterior.acesas[iAnt];
-      this.aquecimento[i] = anterior.aquecimento[iAnt];
-      this.queimado[i] = anterior.queimado[iAnt];
-      this.foco[i] = anterior.foco[iAnt];
-      n++;
-    }
-    // Focos em coordenadas de mundo: passam como estão; as referências são
-    // recontadas pelas células que continuam queimando nesta grade.
-    for (const [id, f] of anterior._focos) this._focos.set(id, { ...f, refs: 0 });
-    this._proxFoco = Math.max(this._proxFoco, anterior._proxFoco);
-    for (let i = 0; i < this.calor.length; i++) {
-      if (this.calor[i] <= 0) continue;
-      const f = this._focos.get(this.foco[i]);
-      if (f) f.refs++;
-    }
-    for (const [id, f] of this._focos) if (f.refs <= 0) this._focos.delete(id);
-    for (const iAnt of anterior._ativos) {
-      const x = (iAnt % anterior.largura) - dx;
-      const y = Math.floor(iAnt / anterior.largura) - dz;
-      if (x < 0 || y < 0 || x >= this.largura || y >= this.altura) continue;
-      this._ativos.add(y * this.largura + x);
-    }
-    if (n > 0) this.versao++;
-    return n;
-  }
-
-  /**
-   * L4 (`OTIM.herancaRapida`): o mesmo `copiarSobreposicaoDe`, por linha da
-   * sobreposição (cópia de trecho nos arrays e o mínimo com a carga camada a
-   * camada); focos e conjunto ativo como antes, na mesma ordem.
-   */
-  private copiarSobreposicaoRapidaDe(anterior: Fogo, dx: number, dz: number): number {
+  copiarSobreposicaoDe(anterior: Fogo, dx: number, dz: number): number {
     if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
     const L = this.largura, La = anterior.largura;
     const x0 = Math.max(0, -dx), x1 = Math.min(L, La - dx);
@@ -759,6 +720,8 @@ export class Fogo {
       }
       n = w * (y1 - y0);
     }
+    // Focos em coordenadas de mundo: passam como estão; as referências são
+    // recontadas pelas células que continuam queimando nesta grade.
     for (const [id, f] of anterior._focos) this._focos.set(id, { ...f, refs: 0 });
     this._proxFoco = Math.max(this._proxFoco, anterior._proxFoco);
     for (let i = 0; i < this.calor.length; i++) {

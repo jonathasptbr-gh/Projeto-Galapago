@@ -8,7 +8,7 @@ import type { ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import type { MemoChunks } from '../src/sim/mapa/regiao';
 
 /**
- * Lote 11 (`OTIM.pesosDoWorker`): o relevo do chunk feito com os pesos que o
+ * Lote 11: o relevo do chunk feito com os pesos que o
  * Worker manda com a margem é o MESMO, byte a byte (alturas, pesos e
  * normais), do relevo que calcula os pesos na thread principal — com lago e
  * com cratera — e não lê a hidrografia (as bacias frias eram o pico de 60–80

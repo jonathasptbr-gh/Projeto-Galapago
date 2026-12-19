@@ -41,7 +41,6 @@ export function aquecerTroca(
   mapa: MapaGerado,
   vegetacao: VegetacaoMapa,
   construir: ConstrutoresAquecer,
-  rapida: boolean,
 ): number {
   const t0 = performance.now();
   // Descartáveis, reaproveitados entre as direções (a herança só escreve neles).
@@ -60,8 +59,8 @@ export function aquecerTroca(
       superficie: construir.superficie(deslocado, vegetacao),
       agua,
     };
-    herdarSobreposicao(atual, nova, rapida);
-    if (fogo) construir.fogo(deslocado, vegetacao).copiarSobreposicaoDe(fogo, dx, dz, rapida);
+    herdarSobreposicao(atual, nova);
+    if (fogo) construir.fogo(deslocado, vegetacao).copiarSobreposicaoDe(fogo, dx, dz);
   }
   return performance.now() - t0;
 }

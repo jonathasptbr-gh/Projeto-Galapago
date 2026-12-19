@@ -93,7 +93,6 @@ export class PathView {
     this.dots.count = 0;
     mostrarSeTem(this.dots);
     // Sem rota fica fora da lista; compila no desenho de aquecimento do boot.
-    this.dots.userData.aquecer = true;
     this.dots.frustumCulled = false;
     this.dots.renderOrder = 3;
     this.dots.name = 'caminho-pontos';

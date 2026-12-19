@@ -17,7 +17,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`copiar_baixar.ts`](../../web/src/copiar_baixar.ts) | copiar um texto e baixar um arquivo (COPIAR REGISTRO, GRAVAR DADOS, resultado do MAPA DE TESTES); a área de transferência recusada cai no `textarea` |
 | [`abertura.ts`](../../web/src/abertura.ts) | tela de abertura: escolhe a semente antes do boot ([mundo](mundo.md#semente-e-abertura-s1)) |
 | [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) | cena 3D, vegetação, terreno e objetos por janela |
-| [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem; andando, o prefetch mira a borda que o movimento alcança primeiro (tempo, não distância); parado, a mais próxima. É o caminho com `OTIM.filaPorChunk` desligada |
+| [`streaming_comum.ts`](../../web/src/streaming_comum.ts) | limiares do streaming (`MARGEM_SHIFT`, `PREFETCH_DISTANCIA`), tipos das dependências do coordenador e funções puras: a borda que o movimento alcança primeiro (tempo, não distância; parado, a mais próxima), a borda da `Mundo`, o relatório |
 | [`coordenador_fila.ts`](../../web/src/coordenador_fila.ts) | L4: o streaming do jogo — fila por chunk (W1 e W2 pela trajetória, prioridade pela pegada da câmera, troca com chunks fora da tela montando, último recurso de um chunk por quadro, troca fatiada) |
 | [`controls.ts`](../../web/src/controls.ts), [`render.ts`](../../web/src/render.ts) | câmera e pipeline gráfico |
 | [`hud.ts`](../../web/src/hud.ts), [`painel_opcoes.ts`](../../web/src/painel_opcoes.ts), [`overlays.ts`](../../web/src/overlays.ts) | opções (painel ⚙ em categorias recolhíveis, ver [criatura](criatura.md#painel-de-opções-)), energia e sinais no chão |
@@ -77,7 +77,7 @@ pode ser copiado pelas opções. [`metrica_quadros.ts`](../../web/src/metrica_qu
 mede intervalo real, sem esconder travadas pelo `dt` fixo.
 
 **Registro detalhado** ([`registro_desempenho.ts`](../../web/src/registro_desempenho.ts),
-chave `OTIM.registroDetalhado`, ligada): o laço é medido em fases (`entrada`,
+sempre ligado): o laço é medido em fases (`entrada`,
 `corpo`, `janela`, `preparo`, `lobo`, `camera`, `ceu`, `render`, `resto`…) e
 as etapas da troca e do preparo (`troca_*`, `prep_*`, `msg_worker`) à parte;
 [`contador_gl.ts`](../../web/src/contador_gl.ts) conta envios e bytes à GPU,
@@ -859,7 +859,7 @@ caminho antigo no mesmo build.
   preparo passa a mirar a janela diagonal e a troca é de ponteiros. Medido
   no Chromium com a CPU 4× mais lenta, da diagonal exata e fora dela, a 6 e
   a 12 células/s: nenhuma troca pelo caminho síncrono (antes do M-L7, 7,2 s
-  num quadro). Teste no `coordenador_janela`.
+  num quadro).
 - **Quadro da troca** (M-L8): as copas das partículas da janela nova vêm
   do Worker (`copasDaJanela`, com o chão visível já nos selos do pedido) e
   o fogo da janela é montado na fase `dados` (`construir.extras`); na troca
@@ -869,13 +869,13 @@ caminho antigo no mesmo build.
   (um caso de 240–280 ms: o `aguaFixaEm` das copas com a hidrografia fria
   na thread principal) para 3,5–9 ms; quadro da troca de 19–63 ms para
   10–36 ms.
-- **Fila por chunk** (L4, `OTIM.filaPorChunk`): o que o Worker devolve e o
+- **Fila por chunk** (L4, [`coordenador_fila`](../../web/src/coordenador_fila.ts)): o que o Worker devolve e o
   que a cena monta fica guardado por chunk; mudar o alvo não joga fora nem
   dado de chunk nem chunk montado. Um pedido de janela em voo por vez (até 3
   chunks contíguos; o Worker guarda os 3 últimos pares mapa/vegetação e não
   os gera de novo); a resposta chegando, o próximo pedido sai na hora, para a
   próxima janela (W1) e a seguinte pela trajetória (W2, `preverSequencia`).
-  Ordem por prazo (`OTIM.dadosW2Antes`): dados de W1, os chunks que a troca
+  Ordem por prazo: dados de W1, os chunks que a troca
   para W1 exige até o instante dela, os dados de W2 sozinhos, os chunks que a
   troca para W2 exige, e o resto pela urgência (W1 e a atual antes de W2).
   Um quadro sem passo de física não conta como parado (só 10 seguidos), e a
@@ -886,28 +886,23 @@ caminho antigo no mesmo build.
   cruzam a pegada +8 células; os outros terminam depois e entram na tela
   inteiros. Chunk da janela atual na pegada e não montado é montado no quadro,
   um por quadro (`GALAPAGO_CHUNK_SINC`); o síncrono da janela inteira só sem
-  os dados da janela pendente. Troca fatiada (`OTIM.trocaFatiada`): as copas
+  os dados da janela pendente. Troca fatiada: as copas
   das partículas, a URL e o `GALAPAGO_JANELA` nos quadros seguintes, um por
   quadro (o fogo troca no próprio `trocarJanela`, abaixo). A
   grama de um chunk sai da região do pedido dele (1 a 3 chunks): posição,
   altura, giro e estilo são por célula do mundo e saem iguais; só o
   espelhamento de cada cartão (`grama_lote.ts`, paridade do índice na região)
   pode mudar quando o chunk é refeito, sempre fora da tela.
-  Testes: `fila_por_chunk`, `cena_por_chunk` (o de antes segue em
-  `coordenador_janela`). **Voltar ao caminho de antes** pede desligar
-  `filaPorChunk`, `herancaRapida` e `superficieNoWorker`, e ainda ficam sem
-  chave a validade dos dados de água/flora por chunk (`selosAlcancamChunk`) e
-  o Worker com 3 pares, copiando o mapa (revisão da gerência, 2026-12-15).
+  Testes: `fila_por_chunk`, `cena_por_chunk`, `streaming_comum`.
 - **Herança e Superfície leves** (lote 4): a herança da troca
-  (`herdarSobreposicao`) vai pelo caminho barato com o mesmo resultado, bit
-  a bit (`OTIM.herancaRapida`): a textura da superfície copiada por linha
+  (`herdarSobreposicao`) vai pelo caminho barato: a textura da superfície copiada por linha
   (ela é sempre os bytes dos floats), a umidade de fora só na faixa nova, a
   água e o fogo por linha com a máscara do rio/mar, a película típica por
   seleção. O fogo troca no próprio `trocarJanela` (o quadro lê a grade dele
   pelo índice local junto com a água e a `Mundo` novas); só as copas das
   partículas, de mundo, podem chegar um quadro depois. A exposição, a lama e
-  o piso da `Superficie` vêm do Worker (`OTIM.superficieNoWorker`,
-  `superficieEstaticaDaJanela`); selo novo depois do pedido, a conta de
+  o piso da `Superficie` vêm do Worker
+  (`superficieEstaticaDaJanela`); selo novo depois do pedido, a conta de
   sempre. No Node: herança 3,5–4,6 → 1,1–1,2 ms, construtor da `Superficie`
   2,2–2,6 → 0,2 ms. Teste: `heranca_rapida.test`.
 - **Memória do Worker** (M-L4): entre pedidos, o Worker guarda os chunks do
@@ -934,19 +929,19 @@ caminho antigo no mesmo build.
   A paridade é testada (`boot_worker`: a cena do boot com os dados do Worker
   é a do boot síncrono, malha a malha).
 
-- **CPU do quadro na ALTA** (lote 7, chaves em [`otim.ts`](../../web/src/otim.ts)):
-  o fogo da janela (`prep_extras`) pelo caminho barato, valor a valor o mesmo
-  (`fogoRapido`, Node 3,5 → 0,6 ms; teste `fogo_rapido`); a montagem do chunk
-  em 10 jobs (região | relevo, malha | casca: `jobsMenores`); o orçamento de
-  5 ms com previsão — a etapa ou o job seguinte só começa se a média móvel
-  dele cabe no que resta (`orcamentoPrevisto`; antes o quadro levava 5 ms +
-  um job inteiro); a pegada da câmera também com o plano a 15 u acima do foco
-  (`pegadaAlta`: a árvore de um chunk além da borda de baixo aparecia antes do
-  chunk montar). O chunk do último recurso conta em `prep_ultimo` no registro
-  (antes somava em `prep_passo`). Na abertura: o desenho do boot sobe a
+- **CPU do quadro na ALTA** (lote 7):
+  o fogo da janela (`prep_extras`, `fogoDaJanela`) pelo caminho barato: a
+  espécie por célula num array, a ficha uma vez por (bioma, espécie,
+  sub-bosque) (Node 0,6 ms); a montagem do chunk em 10 jobs (região |
+  relevo, malha | casca; nomes em `registro_desempenho.NOMES_JOBS`); o
+  orçamento de 5 ms com previsão — a etapa ou o job seguinte só começa se a
+  média móvel dele cabe no que resta (o primeiro do quadro sempre roda); a
+  pegada da câmera também com o plano a 15 u acima do foco (a árvore de um
+  chunk além da borda de baixo não aparece antes do chunk montar). O chunk
+  do último recurso conta em `prep_ultimo` no registro. Na abertura: o desenho do boot sobe a
   janela inteira à GPU, sem os recortes pela vista e com as malhas vazias
   aparecendo só nele ([`aquecer_boot`](../../web/src/aquecer_boot.ts),
-  `aquecerJanelaInteira`; medido no SwiftShader: o 1º quadro do jogo subia
+  `aquecerJanelaInteira`, que mostra toda malha escondida; medido no SwiftShader: o 1º quadro do jogo subia
   200 buffers, 2,2 MB e um programa, o 2º mais 60 → 0 buffers e 0 programas;
   sobra a criação de alvos de render do pipeline nos dois primeiros
   quadros), e a herança da troca roda uma vez sobre cópias descartáveis
@@ -983,26 +978,26 @@ caminho antigo no mesmo build.
   diagonal, gesto adiantando a câmera, giro, zoom 8/25, Worker lento e
   atrasado). Imprime quadro máximo, CPU por fase e por job, adiamentos,
   último recurso e os chunk-quadros que a tela mostra sem montar.
-  `GALAPAGO_OTIM_OFF=chave,…` compara com a chave desligada.
-- **Abertura e montagem sem caminho frio** (lote 8, chaves em [`otim.ts`](../../web/src/otim.ts)):
+  `GALAPAGO_OTIM_OFF=chave,…` compara com uma chave de [`otim.ts`](../../web/src/otim.ts) desligada.
+- **Abertura e montagem sem caminho frio** (lote 8):
   a "trava de 1,15 s" da abertura era, em boa parte, medida: o carimbo do rAF
   do 1º quadro é o do quadro agendado durante a última tarefa do boot (no
   SwiftShader, 6–7 s antes do callback), e o intervalo seguinte somava o fim
   do boot (desenho de aquecimento e leitura de pixel), atrás da tela. Agora a
-  tela sai no começo do 2º quadro (`telaAteSegundoQuadro`); os quadros de
+  tela sai no começo do 2º quadro; os quadros de
   antes vão para `abertura` no registro (trabalho, intervalo depois, long
   tasks, `atraso_raf_q1_ms`, `espera_gpu_q1_ms` — a GPU esperada por 1 pixel
   atrás da tela — e quando o desvanecer começou) e ficam fora do histograma,
   dos lentos e dos máximos. As geometrias compartilhadas da flora (tronco,
   estilo e copa T3 de cada malha) são feitas no boot, enquanto o Worker
-  prepara a janela (`aquecerFlora`, ~25 ms no Node): antes nasciam no job
+  prepara a janela (`aquecerGeometriasFlora`, ~25 ms no Node), e não no job
   `flora` do primeiro chunk de cada espécie (até 4,7 ms no Node por job; teste
   `aquecer_flora`: a mesma cena byte a byte, sem geometria feita no job;
   bench `geometria_fria`). O registro guarda os 10 piores da sessão por
   intervalo, trabalho e fase `preparo`, cada um com o job da montagem que mais
   pesou (`pico_job`: nome, chunk, ms, dados do Worker) e a coleta vista logo
   depois, mais os piores long animation frames (scripts × navegador).
-- **Pesos do relevo do Worker** (lote 11, `OTIM.pesosDoWorker`): o pico do
+- **Pesos do relevo do Worker** (lote 11): o pico do
   job `relevo` (60–80 ms no aparelho, `pico_job` com dados do Worker) eram as
   bacias frias da hidrografia na thread principal: os pesos da célula de água
   fixa pedem `pesosHabitat` → `hidroDoRelevo`, e a memória das bacias é por
@@ -1217,7 +1212,7 @@ quadros).
   antes), mediana por item. Sem a vsync no meio: dá ms, não 60/30 fps. A
   sombra é redesenhada inteira a cada quadro (como explorando), menos na
   etapa "sombra guardada".
-- **Sequência (lote 6, chave `testeGpuIntercalado`, ligada):** uma
+- **Sequência (lote 6):** uma
   referência longa e, para cada etapa, 8 blocos curtos em ABBA (referência,
   etapa, etapa, referência…; 2 quadros descartados + 6 medidos por bloco). A
   etapa é comparada só com as referências dos blocos dela, vizinhas no tempo:
@@ -1226,8 +1221,9 @@ quadros).
   maior diferença bloco a bloco: larga ou cruzando o zero = ruído. Numa
   simulação com regulador (custos 15/5/0/2/10/3 ms), a sequência antiga mediu
   12,1/3,2/−0,35/1,7/8,2/2,0 e a intercalada 15,3/5,0/0,0/2,0/10,3/3,0.
-  Desligada: a de antes (referência, metade das etapas, referência, a outra
-  metade, referência; a diferença contra a referência interpolada).
+  A sequência sem intercalar (referência, metade das etapas, referência, a
+  outra metade, referência; a diferença contra a referência interpolada) só
+  serve à medição curta do MAPA DE TESTES (`intercalado: null`).
 - **Programas prontos antes de medir (AC17):** depois de cada quadro do teste
   o jogo pergunta se todo programa da cena terminou de compilar
   (`programasProntos`: `isReady` do three, pelo KHR_parallel_shader_compile;

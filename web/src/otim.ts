@@ -157,42 +157,10 @@ export const OTIM = {
    */
   sombraFragmentoVazio: true,
   // --- CPU: checagens repetidas por quadro (todas com o mesmo número) ---
-  /** L1.1/L1.5/N3: o teto do nível da água pula a hidrografia (câmera, chão, corpo, respingo). */
-  tetoDaAgua: true,
-  /** L1.5: memória de 1 entrada da água fixa por ponto (correnteza, cada pata) e chave das bocas sem texto. */
-  memoDaAgua: true,
-  /**
-   * B39: as bocas dos rios que a correnteza do rastro lê vêm do Worker, por
-   * célula de 32 da janela (`sim/mapa/bocas_janela`), no estático da janela.
-   * Perto da divisa de uma bacia a consulta daqui pedia bacias frias (~90 ms
-   * na fase `luz_agua`). Desligada: a consulta na thread principal, como antes.
-   */
-  bocasDoWorker: true,
-  /**
-   * B52: as bacias que a janela pode pedir vêm descritas do Worker, no
-   * estático da janela (`MARGEM_BACIAS`), e entram na memória da hidrografia
-   * daqui (`instalarBacias`). Uma bacia fria descrita no quadro (o traçado
-   * dos rios) custava ~45 ms na fase `agua` do headless (a mancha dos vivos e
-   * a flor pedem a margem da grama de um quadrado de 32 novo). Desligada: a
-   * bacia é descrita aqui, na primeira consulta, como antes.
-   */
-  baciasDoWorker: true,
   /** L1.5: os marcadores do corpo só leem a altura do chão quando algum aparece. */
   alturaSoComMarcador: true,
-  /** L1.13b: patas e peito pela matriz de mundo já feita no quadro (sem refazer a cadeia). */
-  ossosDoQuadro: true,
-  /** L1.13c: o estado do relógio depois do avanço é calculado uma vez. */
-  estadoUmaVez: true,
-  /** L1.13d: com céu, só o `ceu.atualizar` põe o sol no foco. */
-  umSolSo: true,
-  /** L1.4: a altura do chão de cada pontinho da rota é guardada. */
-  cacheCaminho: true,
-  /** L1.6: fogo apagado sem montar o ambiente nem subir os buffers vazios. */
-  fogoApagado: true,
   /** L1.2: cena e contêineres sem `matrixAutoUpdate` (sem recalcular ~980 matrizes por quadro). */
   congelarCena: true,
-  /** N1: obstáculos da água achatados uma vez por janela e os mais perto só quando o ponto muda. */
-  obstaculosMemo: true,
   /** N2: janela seca não refaz a malha vazia das poças a cada região da câmera. */
   pocasSecas: true,
   /** N4: respingos sem gota viva não preenchem os buffers. */
@@ -201,24 +169,6 @@ export const OTIM = {
   copaEmGrade: true,
   /** L1.13a: a varredura do splat para a casca sai assim que a resposta já é "aparece". */
   cascaSaiCedo: true,
-  // --- Lote 4: o quadro da troca de janela ---
-  /**
-   * L4: a herança da troca (`sim/continuidade`) pelo caminho barato, com o
-   * MESMO resultado: textura da superfície copiada por linha (ela é sempre os
-   * bytes dos floats), umidade de fora só na faixa nova e mediana pelo byte da
-   * textura; água e fogo por linha, sem fecho nem `{x,y}` novo por célula, a
-   * máscara do rio/mar no lugar do `Map.has` e a película típica por ordenação
-   * numérica; o destino da gota com a máscara. Desligada: o código de antes.
-   */
-  herancaRapida: true,
-  /**
-   * L4: o Worker calcula os arrays estáticos da `Superficie` (exposição com a
-   * cobertura de copa, lama e piso do banhado: `estaticoDaJanela`) e o
-   * construtor da fase `dados` só os recebe (transferidos) e faz a umidade e a
-   * textura. Sem o estático (boot, caminho síncrono, selo novo desde o pedido)
-   * ou desligada: o construtor de antes, conta inteira na thread principal.
-   */
-  superficieNoWorker: true,
   // --- Lote 2: grama ---
   /**
    * L2.1: recorte da grama por TRECHO do chunk (até 8 pedaços contíguos da
@@ -397,142 +347,7 @@ export const OTIM = {
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.
    */
   gramaAntesDoChao: false,
-  // --- Medição (não muda a imagem) ---
-  /**
-   * Registro detalhado de desempenho (`registro_desempenho.ts`): fases do
-   * quadro, envios à GPU, histograma, quadros lentos com causa, janelas de
-   * troca e série de 10 s no GRAVAR DADOS / COPIAR REGISTRO. Desligada: o
-   * registro volta ao de antes (quadros lentos > 50 ms, 12 últimos).
-   */
-  registroDetalhado: true,
-  /**
-   * Lote 6: o TESTE DE GPU mede cada etapa em blocos curtos intercalados com a
-   * referência (ABBA, `teste_gpu.INTERCALADO_PADRAO`) e compara só com as
-   * referências vizinhas; o texto mostra a faixa bloco a bloco. Desligada: a
-   * sequência de antes (referência no início, meio e fim, interpolada).
-   */
-  testeGpuIntercalado: true,
-  // --- Lote 4: núcleo do streaming ---
-  /**
-   * L4.1–L4.4: o streaming guarda o preparo POR CHUNK (dados do Worker e
-   * montagem), pede a próxima região assim que a resposta anterior chega
-   * (janelas W1 e W2 pela trajetória), ordena pelo tempo até a tela, troca com
-   * os chunks fora da tela ainda montando e, em último recurso, monta UM chunk
-   * no quadro (`coordenador_fila`). Desligada: o coordenador de antes, um
-   * preparo por vez para uma janela-alvo (`coordenador_janela`). Lida quando o
-   * coordenador é criado.
-   */
-  filaPorChunk: true,
-  /**
-   * L4.5: no quadro da troca ficam rebase, ponteiros, alvos e `cena.aplicar`;
-   * copas/fogo (`definirCopas`), URL e o log `GALAPAGO_JANELA` vão para os
-   * quadros seguintes, um por quadro (só no coordenador da fila). Desligada:
-   * tudo no quadro da troca, como antes.
-   */
-  trocaFatiada: true,
-  /**
-   * L4.6: com a fila por chunk, o pedido seguinte aos dados de W1 é o dos dados
-   * de W2 sozinhos (sem chunks); depois os chunks de W1 e da atual pela
-   * urgência, e por fim os de W2. Medido na diagonal 8,76 / zoom 25 (celular emulado): os
-   * chunks fora da tela de W1 seguravam os dados de W2 e a troca seguinte saía
-   * adiada. Desligada: W1 inteira (dados e chunks) antes de W2.
-   */
-  dadosW2Antes: true,
-  /**
-   * AC18 (registro de caminhada da 0.1.169: `troca_cena` 1793 ms, 2,1 s
-   * parado, pré-carga "pedido"): com a troca pendente e os dados da janela
-   * ainda sem resposta, um SEGUNDO Worker (o de socorro) prepara só os dados
-   * dela, em paralelo com o Worker da fila (serial, ocupado com chunks); e,
-   * na borda da `Mundo` sem a janela pronta, o corpo espera ali (até
-   * `ESPERA_BORDA_MS`) enquanto o preparo anda no orçamento do quadro, em vez
-   * de montar a janela inteira num quadro só. Desligada: um Worker e o
-   * caminho síncrono na borda, como antes.
-   */
-  trocaSemParar: true,
-  // --- Lote 7: CPU do quadro na ALTA ---
-  /**
-   * L7.2: o fogo da janela (`fogoDaJanela`, a maior parte da `prep_extras`)
-   * pelo caminho barato, valor a valor o mesmo: a espécie por célula num
-   * array, a ficha gravada uma vez por (bioma, espécie, sub-bosque) e a
-   * configuração mesclada uma vez. Node: 3,5 → 0,6 ms. Desligada: o de antes.
-   */
-  fogoRapido: true,
-  /**
-   * L7.1: a montagem de um chunk em 10 jobs em vez de 8: a região de pesos e o
-   * relevo do chunk em dois, a malha do terreno e a casca do relevo em dois
-   * (as mesmas funções, na mesma ordem: a geometria sai igual). Lida ao criar
-   * cada chunk. Desligada: os dois pares num job só, como antes.
-   */
-  jobsMenores: true,
-  /**
-   * L7.1: o orçamento da montagem (5 ms) com previsão: cada etapa da fase
-   * `dados` e cada job de chunk guardam a média móvel do que levaram, e a
-   * etapa ou o job seguinte só começa se a estimativa cabe no que resta do
-   * quadro (o primeiro trabalho do quadro sempre roda). Antes, o laço parava
-   * só DEPOIS de passar do orçamento: o quadro levava 5 ms + um job inteiro,
-   * e a montagem começava mesmo com a fase `dados` já tendo gasto o orçamento.
-   * Desligada: o laço de antes.
-   */
-  orcamentoPrevisto: true,
-  /**
-   * L7.5: a pegada da câmera (`main`, `pegadaDaCamera`) cobre também o plano
-   * a 15 u acima do foco: a árvore de um chunk além da borda de baixo da tela
-   * (o lado da câmera) aparece na tela antes do chão dele. Medido na corrida
-   * sem desenho (sul, zoom 8, carregamento atrasado): 569 quadros×chunk com
-   * árvore na tela e o chunk não montado → 0. Desligada: só o chão (foco e 3 u
-   * abaixo), como antes.
-   */
-  pegadaAlta: true,
-  /**
-   * L7.3: o primeiro desenho do boot (atrás da tela de carregamento) sobe a
-   * janela inteira à GPU: sem o recorte por chunk, sem o de cada malha e sem o
-   * corte da sombra pela tela, só nesse desenho (`aquecer_boot`). Medido no
-   * SwiftShader: o primeiro quadro do jogo subia 200 buffers (2,2 MB), um
-   * programa e 5 texturas; o segundo, 60 buffers. Desligada: o desenho do
-   * boot só com o que a vista daquele instante via, como antes.
-   */
-  aquecerJanelaInteira: true,
-  /**
-   * L7.4: a herança da troca (`herdarSobreposicao` e a do fogo) roda no boot,
-   * atrás da tela de carregamento, sobre cópias descartáveis da janela com o
-   * canto deslocado (`aquecer_troca`; o estado do jogo só é lido, teste
-   * `aquecer_troca`). No aparelho a primeira troca levava 14–17 ms de rebase e
-   * 11–15 ms de herança; as seguintes, 1–3 ms (código frio). Custo no boot:
-   * ~50 ms no Node. Desligada: sem o aquecimento.
-   */
-  aquecerTroca: true,
-  /**
-   * Lote 8: as geometrias compartilhadas da flora (tronco, estilo e copa T3
-   * de cada malha do asset) são feitas no boot, enquanto o Worker prepara a
-   * janela (`aquecerGeometriasFlora` em `mundo_chunks`). Antes nasciam no job
-   * `flora` do primeiro chunk em que a espécie aparecia (2–7 ms por malha no
-   * Node): o `prep_passo` de 53–65 ms ao entrar numa mata nova. Desligada:
-   * cada geometria nasce no primeiro chunk que a usa, como antes.
-   */
-  aquecerFlora: true,
-  /**
-   * Lote 8: a tela de carregamento só desvanece no começo do 2º quadro do
-   * laço (a classe `off` entra no fim do boot, com `segura` a mantendo opaca).
-   * O "quadro de 1,15 s" da abertura somava o fim do boot: o carimbo do rAF do
-   * 1º quadro é o do quadro agendado durante a última tarefa do boot
-   * (`atraso_raf_q1_ms`). Assim o 1º quadro roda inteiro atrás da tela, os
-   * intervalos de antes do 2º não entram no histograma, nos lentos nem nos
-   * piores (vão para `abertura` no registro) e o 1º quadro mede a espera da
-   * GPU (`espera_gpu_q1_ms`, leitura de 1 pixel, atrás da tela). Desligada: a
-   * tela sai no fim do boot, como antes.
-   */
-  telaAteSegundoQuadro: true,
-  // --- Lote 11: picos do job `relevo` ---
-  /**
-   * Lote 11: o relevo do chunk usa os pesos (RGBA por vértice) que o Worker já
-   * calculou junto com a margem (`MargemChunk.pesos`), com a mesma regra de
-   * validade da margem (nenhum selo novo alcança o chunk). Os pesos da célula
-   * de água fixa pedem `pesosHabitat` → `hidroDoRelevo`: na thread principal,
-   * com as bacias da área ainda frias (a memória da hidrografia é por thread),
-   * o job `relevo` levava 60–80 ms no aparelho (Node: até ~200 ms por chunk
-   * com lago; o resto, 1–3 ms). Desligada: os pesos calculados aqui, como antes.
-   */
-  pesosDoWorker: true,
+  // --- Passe final ---
   /**
    * AC4: nitidez (RCAS do FSR 1) dentro do passe final, contra o amolecido da
    * tela ampliando os 720p (`nitidez.ts`; força em `?nitidez=`). Só no modo

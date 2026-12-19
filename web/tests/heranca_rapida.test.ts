@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import terrenosJson from '../src/data/terrenos.json';
 import aguaJson from '../src/data/agua.json';
 import fogoJson from '../src/data/fogo.json';
@@ -14,7 +14,6 @@ import { fogoDaJanela } from '../src/sim/fogo_janela';
 import { herdarSobreposicao, type EstadoJanela } from '../src/sim/continuidade';
 import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from '../src/sim/mapa/estatico_janela';
 import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
-import { OTIM } from '../src/otim';
 import {
   campoAguaDaJanela,
   gerarVegetacaoDaJanela,
@@ -23,11 +22,11 @@ import {
   superficieDaJanela,
 } from '../src/mundo_chunks';
 
-// L4 (lote 4): a herança barata da troca de janela (`OTIM.herancaRapida`) e a
-// `Superficie` com os arrays estáticos do Worker (`OTIM.superficieNoWorker`)
-// dão o MESMO resultado das contas de antes, bit a bit, em janelas reais com
-// estado não trivial (neve, pegadas, chuva, poça com movimento, fonte e fogo
-// aceso).
+// L4 (lote 4): a herança da troca de janela é determinística e mantém a
+// textura da superfície igual aos bytes dos floats; a `Superficie` com os
+// arrays estáticos do Worker dá o MESMO resultado da conta inteira, bit a bit,
+// em janelas reais com estado não trivial (neve, pegadas, chuva, poça com
+// movimento, fonte e fogo aceso).
 const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
 const [OX, OZ] = origemDoSelo(SEMENTE);
@@ -195,7 +194,7 @@ function janelaComEstado(): Janela {
   return a;
 }
 
-describe('L4 — herança rápida da troca de janela (OTIM.herancaRapida)', () => {
+describe('L4 — herança da troca de janela', () => {
   let a: Janela;
   beforeAll(() => {
     a = janelaComEstado();
@@ -208,25 +207,25 @@ describe('L4 — herança rápida da troca de janela (OTIM.herancaRapida)', () =
     ['diagonal', 16, 16],
     ['diagonal oposta', -16, -16],
     ['sem sobreposição', 96, 0],
-  ])('%s: as duas chaves dão o mesmo estado, bit a bit, e o passo seguinte também', (_n, dx, dz) => {
-    const lenta = janela(OX + dx, OZ + dz);
-    const rapida = janela(OX + dx, OZ + dz);
-    const h1 = herdarSobreposicao(a, lenta, false);
-    const h2 = herdarSobreposicao(a, rapida, true);
+  ])('%s: duas heranças da mesma janela dão o mesmo estado, bit a bit, e o passo seguinte também', (_n, dx, dz) => {
+    const uma = janela(OX + dx, OZ + dz);
+    const outra = janela(OX + dx, OZ + dz);
+    const h1 = herdarSobreposicao(a, uma);
+    const h2 = herdarSobreposicao(a, outra);
     expect(h2).toEqual(h1);
-    compararSuperficie(lenta.superficie, rapida.superficie);
-    expect(rapida.superficie.consumirSujo()).toBe(lenta.superficie.consumirSujo());
-    texturaConfereComFloats(rapida.superficie);
-    compararAgua(lenta.agua, rapida.agua);
-    expect(lenta.fogo.copiarSobreposicaoDe(a.fogo, dx, dz, false)).toBe(rapida.fogo.copiarSobreposicaoDe(a.fogo, dx, dz, true));
-    compararFogo(lenta.fogo, rapida.fogo);
+    compararSuperficie(uma.superficie, outra.superficie);
+    expect(outra.superficie.consumirSujo()).toBe(uma.superficie.consumirSujo());
+    texturaConfereComFloats(outra.superficie);
+    compararAgua(uma.agua, outra.agua);
+    expect(uma.fogo.copiarSobreposicaoDe(a.fogo, dx, dz)).toBe(outra.fogo.copiarSobreposicaoDe(a.fogo, dx, dz));
+    compararFogo(uma.fogo, outra.fogo);
     if (dx === 16 && dz === 0) {
       // A chuva guardada passa à faixa nova pelo destino da gota.
-      expect((rapida.agua as unknown as Privado)._destinoGota).not.toBeNull();
+      expect((outra.agua as unknown as Privado)._destinoGota).not.toBeNull();
     }
 
     // A ordem do conjunto ativo e do fogo decide as somas dos próximos passos.
-    for (const j of [lenta, rapida]) {
+    for (const j of [uma, outra]) {
       for (let k = 0; k < 20; k++) {
         chover(j.agua, 1, 1 / 30, k);
         j.agua.passo(1 / 30);
@@ -234,9 +233,9 @@ describe('L4 — herança rápida da troca de janela (OTIM.herancaRapida)', () =
       }
       j.superficie.passo(300, NEVANDO, 3);
     }
-    compararAgua(lenta.agua, rapida.agua);
-    compararFogo(lenta.fogo, rapida.fogo);
-    compararSuperficie(lenta.superficie, rapida.superficie);
+    compararAgua(uma.agua, outra.agua);
+    compararFogo(uma.fogo, outra.fogo);
+    compararSuperficie(uma.superficie, outra.superficie);
   });
 
   it('a textura da janela de origem continua sendo os bytes dos floats', () => {
@@ -244,12 +243,7 @@ describe('L4 — herança rápida da troca de janela (OTIM.herancaRapida)', () =
   });
 });
 
-describe('L4 — a Superficie com o estático do Worker (OTIM.superficieNoWorker)', () => {
-  const antes = OTIM.superficieNoWorker;
-  afterEach(() => {
-    OTIM.superficieNoWorker = antes;
-  });
-
+describe('L4 — a Superficie com o estático do Worker', () => {
   /** O estático como chega do Worker: clonado com os buffers transferidos. */
   function doWorker(b: Base): EstaticoJanela {
     const est = estaticoDaJanela(b.mapa, {}, b.vegetacao);
@@ -266,7 +260,6 @@ describe('L4 — a Superficie com o estático do Worker (OTIM.superficieNoWorker
     ['norte', 0, -32],
   ])('%s: o construtor com o estático dá a mesma superfície, bit a bit, sem copiar os arrays', (_n, dx, dz) => {
     const b = base(OX + dx, OZ + dz);
-    OTIM.superficieNoWorker = true;
     const est = doWorker(b);
     const sozinha = superficieDaJanela(b.mapa, b.vegetacao);
     const pronta = superficieDaJanela(b.mapa, b.vegetacao, est);
@@ -287,20 +280,16 @@ describe('L4 — a Superficie com o estático do Worker (OTIM.superficieNoWorker
     texturaConfereComFloats(pronta);
   });
 
-  it('chave desligada ou selo novo depois do pedido: o construtor de antes', () => {
+  it('selo novo depois do pedido ou outra chave: a conta inteira aqui', () => {
     const b = base(OX, OZ);
     const est = doWorker(b);
-    OTIM.superficieNoWorker = false;
-    const desligada = superficieDaJanela(b.mapa, b.vegetacao, est) as unknown as Privado;
-    expect(desligada.exposicao).not.toBe(est.superficie!.exposicao);
-    OTIM.superficieNoWorker = true;
     const velho = { ...est, superficie: { ...est.superficie!, selos: est.superficie!.selos - 1 } };
     const comSelo = superficieDaJanela(b.mapa, b.vegetacao, velho) as unknown as Privado;
     expect(comSelo.exposicao).not.toBe(est.superficie!.exposicao);
     const outraChave = { ...est, superficie: { ...est.superficie!, chave: 'outra' } };
     expect((superficieDaJanela(b.mapa, b.vegetacao, outraChave) as unknown as Privado).exposicao)
       .not.toBe(est.superficie!.exposicao);
-    compararSuperficie(superficieDaJanela(b.mapa, b.vegetacao), desligada as unknown as Superficie);
+    compararSuperficie(superficieDaJanela(b.mapa, b.vegetacao), comSelo as unknown as Superficie);
   });
 });
 

@@ -1,7 +1,8 @@
 // GEOMETRIA FRIA DA FLORA (lote 8): quanto custa fazer, pela primeira vez, a
 // geometria compartilhada de cada malha (`makeGeometry` com a cor em texto
-// por vértice, mais os atributos da T3). Sem `OTIM.aquecerFlora`, isso caía
-// no job `flora` do primeiro chunk em que a espécie aparecia. Node ≠ aparelho
+// por vértice, mais os atributos da T3). Sem o aquecimento do boot
+// (`aquecerGeometriasFlora`), isso cairia no job `flora` do primeiro chunk em
+// que a espécie aparece. Node ≠ aparelho
 // (~3×). Rodar: `tools/bench.sh bench/geometria_fria.test.ts`.
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';

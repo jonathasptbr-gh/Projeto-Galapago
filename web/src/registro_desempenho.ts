@@ -2,7 +2,7 @@
  * REGISTRO DETALHADO DE DESEMPENHO (2026-12-15) — onde vai o tempo do quadro.
  *
  * O registro do jogo (GRAVAR DADOS / COPIAR REGISTRO) dizia QUANTO o quadro
- * demorava, não ONDE. Esta camada, sempre ligada (`OTIM.registroDetalhado`),
+ * demorava, não ONDE. Esta camada, sempre ligada,
  * mede o laço do `main` em FASES sequenciais e guarda o bastante para um
  * registro copiado do celular apontar a causa:
  *
@@ -197,7 +197,7 @@ export const X = (() => {
 export const COLUNAS = N_FASES + N_ETAPAS + 17;
 /**
  * Nomes dos jobs da montagem de um chunk, na ordem de `mundo_chunks`
- * (`NOMES_JOBS_CHUNK`; o registro é puro e não importa a cena).
+ * (`criarChunk`; a lista única: o registro é puro e não importa a cena).
  */
 export const NOMES_JOBS = ['regiao', 'relevo', 'margem', 'malha', 'casca', 'lamina', 'flora', 'plantio', 'grama', 'pois'] as const;
 /** Piores quadros guardados por critério (intervalo, trabalho, preparo). */
@@ -598,8 +598,6 @@ export interface AmostraSerie {
 }
 
 export class RegistroDesempenho {
-  /** Ligado no quadro corrente (`OTIM.registroDetalhado`, lido no início). */
-  ativo = true;
   private readonly agora: () => number;
   /** Fases e etapas do quadro em andamento. */
   private readonly atual = new Float64Array(COLUNAS);

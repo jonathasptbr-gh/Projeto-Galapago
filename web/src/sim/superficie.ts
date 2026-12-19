@@ -162,7 +162,7 @@ export const PADRAO: SuperficieConfig = {
 };
 
 /**
- * L4 (`OTIM.superficieNoWorker`): os arrays ESTÁTICOS da superfície de uma
+ * L4: os arrays ESTÁTICOS da superfície de uma
  * janela (o que o construtor calcula por texel), feitos no Worker por
  * `Superficie.estaticoDe` e entregues ao construtor da thread principal, que
  * só faz a umidade e a textura. `chave` confere a grade e os números do cfg
@@ -349,7 +349,7 @@ export class Superficie {
   private sujo = false;
 
   /**
-   * `estatico` (L4, `OTIM.superficieNoWorker`): os arrays que o Worker já
+   * `estatico` (L4): os arrays que o Worker já
    * calculou (`Superficie.estaticoDe`) para ESTE cfg e esta grade; passam a
    * ser desta superfície (sem cópia). Com a chave ou o tamanho diferentes, a
    * conta de sempre (o `mapa` precisa trazer as copas e o banhado).
@@ -661,88 +661,19 @@ export class Superficie {
    * da textura), para não perder o acúmulo ainda abaixo de 1/255. A máscara de
    * exposição e as copas são desta janela e não mudam. Devolve os texels
    * copiados (0 sem sobreposição ou com grades incompatíveis).
+   *
+   * L4: a textura também é copiada por linha. Vale porque ela é SEMPRE os
+   * bytes dos floats: todo caminho que escreve neve/umidade/serapilheira/
+   * pegada (construtor, `preencherLama`, `passo`, `pisar`, as heranças) chama
+   * `escreverTexel` no texel, e o `passo` só pula o texel cujos floats não
+   * mudaram. Então os bytes da anterior são os `escreverTexel` dos floats
+   * copiados.
    */
-  copiarSobreposicaoDe(anterior: Superficie, rapida = false): number {
-    if (rapida) return this.copiarSobreposicaoRapidaDe(anterior);
+  copiarSobreposicaoDe(anterior: Superficie): number {
     if (anterior === this) return 0;
     const res = this.cfg.resolucao;
     if (anterior.cfg.resolucao !== res) return 0;
     // O texel `i` daqui é o `i + dx` da anterior (mesmo ponto do mundo).
-    const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
-    const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
-    if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
-    const i0 = Math.max(0, -dx);
-    const i1 = Math.min(this.larguraTex, anterior.larguraTex - dx);
-    const j0 = Math.max(0, -dz);
-    const j1 = Math.min(this.alturaTex, anterior.alturaTex - dz);
-    if (i1 <= i0 || j1 <= j0) return 0;
-    const n = i1 - i0;
-    for (let j = j0; j < j1; j++) {
-      const destino = j * this.larguraTex + i0;
-      const origem = (j + dz) * anterior.larguraTex + i0 + dx;
-      this.neve.set(anterior.neve.subarray(origem, origem + n), destino);
-      this.umidade.set(anterior.umidade.subarray(origem, origem + n), destino);
-      this.serapilheira.set(anterior.serapilheira.subarray(origem, origem + n), destino);
-      this.pegada.set(anterior.pegada.subarray(origem, origem + n), destino);
-      for (let k = destino; k < destino + n; k++) this.escreverTexel(k);
-    }
-    this.sujo = true;
-    return n * (j1 - j0);
-  }
-
-  /**
-   * A7c: os texels daqui que NÃO existiam na anterior (a faixa nova da troca
-   * de janela) recebem a umidade MEDIANA da anterior, se ela for maior que a
-   * deles — a chuva molha a janela inteira e a faixa nova não nasce seca. Só a
-   * umidade: neve, serapilheira e pegada seguem a regra da B1. Devolve os
-   * texels molhados.
-   */
-  preencherUmidadeFora(anterior: Superficie, rapida = false): number {
-    if (rapida) return this.preencherUmidadeForaRapida(anterior);
-    if (anterior === this) return 0;
-    const res = this.cfg.resolucao;
-    if (anterior.cfg.resolucao !== res) return 0;
-    const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
-    const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
-    if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
-    // Mediana (pelo byte da textura, histograma de 256): a pisada molha um
-    // pouco o chão por onde passa e não pode molhar a faixa nova inteira.
-    const hist = new Uint32Array(256);
-    for (let k = 0; k < anterior.umidade.length; k++) hist[Math.round(clamp01(anterior.umidade[k]) * 255)]++;
-    let acum = 0;
-    let byte = 0;
-    while (byte < 255 && (acum += hist[byte]) * 2 < anterior.umidade.length) byte++;
-    const mediana = Math.fround(byte / 255);
-    if (!(mediana > 0)) return 0;
-    let n = 0;
-    for (let j = 0; j < this.alturaTex; j++) {
-      const jAnt = j + dz;
-      const linhaFora = jAnt < 0 || jAnt >= anterior.alturaTex;
-      for (let i = 0; i < this.larguraTex; i++) {
-        const iAnt = i + dx;
-        if (!linhaFora && iAnt >= 0 && iAnt < anterior.larguraTex) continue;
-        const k = j * this.larguraTex + i;
-        if (mediana <= this.umidade[k]) continue;
-        this.umidade[k] = mediana;
-        if (this.escreverTexel(k)) this.sujo = true;
-        n++;
-      }
-    }
-    return n;
-  }
-
-  /**
-   * L4 (`OTIM.herancaRapida`): o mesmo `copiarSobreposicaoDe`, com a textura
-   * copiada por linha. Vale porque a textura é SEMPRE os bytes dos floats:
-   * todo caminho que escreve neve/umidade/serapilheira/pegada (construtor,
-   * `preencherLama`, `passo`, `pisar`, as heranças) chama `escreverTexel` no
-   * texel, e o `passo` só pula o texel cujos floats não mudaram. Então
-   * `escreverTexel` dos floats copiados dá os bytes da anterior.
-   */
-  private copiarSobreposicaoRapidaDe(anterior: Superficie): number {
-    if (anterior === this) return 0;
-    const res = this.cfg.resolucao;
-    if (anterior.cfg.resolucao !== res) return 0;
     const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
     const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
     if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
@@ -766,13 +697,18 @@ export class Superficie {
   }
 
   /**
-   * L4 (`OTIM.herancaRapida`): o mesmo `preencherUmidadeFora`. A mediana sai
-   * do byte G da textura da anterior, que é `round(clamp01(umidade) * 255)`
-   * (a mesma conta do histograma de antes; ver `copiarSobreposicaoRapidaDe`),
-   * e só a faixa nova é visitada (cada texel é independente: a ordem não
-   * muda nada).
+   * A7c: os texels daqui que NÃO existiam na anterior (a faixa nova da troca
+   * de janela) recebem a umidade MEDIANA da anterior, se ela for maior que a
+   * deles — a chuva molha a janela inteira e a faixa nova não nasce seca. Só a
+   * umidade: neve, serapilheira e pegada seguem a regra da B1. Devolve os
+   * texels molhados.
+   *
+   * Mediana pelo byte da textura (histograma de 256): a pisada molha um pouco
+   * o chão por onde passa e não pode molhar a faixa nova inteira. O byte G da
+   * textura da anterior é `round(clamp01(umidade) * 255)` (ver
+   * `copiarSobreposicaoDe`), e só a faixa nova é visitada.
    */
-  private preencherUmidadeForaRapida(anterior: Superficie): number {
+  preencherUmidadeFora(anterior: Superficie): number {
     if (anterior === this) return 0;
     const res = this.cfg.resolucao;
     if (anterior.cfg.resolucao !== res) return 0;

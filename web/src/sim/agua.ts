@@ -621,64 +621,14 @@ export class Agua {
    * são desta janela e não mudam. O conjunto ativo é remapeado NA MESMA ORDEM
    * (a soma em ponto flutuante do próximo passo depende dela). O que ficou
    * fora da janela nova se perde. Devolve as células copiadas.
+   *
+   * L4: por linha da sobreposição, sem fecho nem `Map.has` por célula (a
+   * máscara do rio/mar fixo dos dois lados, `bloqueioDaTroca`: fica a regra
+   * estática desta janela) e sem `{x,y}` novo: cada célula tem o SEU objeto
+   * de fluxo (construtor, `rio` e o passo sempre põem um novo; nenhum é
+   * compartilhado), então os valores são escritos nele.
    */
-  copiarSobreposicaoDe(anterior: Agua, dx: number, dz: number, rapida = false): number {
-    if (rapida) return this.copiarSobreposicaoRapidaDe(anterior, dx, dz);
-    if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
-    const destino = (iAnt: number): number => {
-      const x = (iAnt % anterior.largura) - dx;
-      const y = Math.floor(iAnt / anterior.largura) - dz;
-      if (x < 0 || y < 0 || x >= this.largura || y >= this.altura) return -1;
-      const i = y * this.largura + x;
-      // Rio/mar fixo de qualquer lado: fica a regra estática desta janela.
-      return this.rios.has(i) || anterior.rios.has(iAnt) ? -1 : i;
-    };
-    let n = 0;
-    for (let iAnt = 0; iAnt < anterior.agua.length; iAnt++) {
-      const i = destino(iAnt);
-      if (i < 0) continue;
-      this.agua[i] = anterior.agua[iAnt];
-      this.umidade[i] = anterior.umidade[iAnt];
-      const f = anterior.fluxo[iAnt];
-      this.fluxo[i] = { x: f.x, y: f.y };
-      for (let k = 0; k < 4; k++) this.canos[i * 4 + k] = anterior.canos[iAnt * 4 + k];
-      n++;
-    }
-    for (const [iAnt, vazao] of anterior.fontes) {
-      const i = destino(iAnt);
-      if (i >= 0) this.fontes.set(i, vazao);
-    }
-    const ativar = (lista: number[], alvo: number[]): void => {
-      for (const iAnt of lista) {
-        const i = destino(iAnt);
-        if (i < 0 || this._ativos.has(i)) continue;
-        this._ativos.set(i, true);
-        alvo.push(i);
-      }
-    };
-    ativar(anterior._lista, this._lista);
-    ativar(anterior._novos, this._novos);
-    // A7d: o encharque é regional (vale para a janela nova inteira); a chuva
-    // guardada atravessa na proporção da água de terra que atravessou.
-    this.encharque = anterior.encharque;
-    // A7e: a cheia também (os rios/lagos daqui chegam no mesmo nível).
-    this.cheia = anterior.cheia;
-    this.aplicarCheia(anterior.sobeCheia);
-    const aguaAntes = anterior.retido > 0 ? anterior.aguaNaTerra() : 0;
-    this.retido = aguaAntes > 0 ? anterior.retido * Math.min(1, this.aguaNaTerra() / aguaAntes) : 0;
-    if (n > 0) this.versao += 1;
-    return n;
-  }
-
-  /**
-   * L4 (`OTIM.herancaRapida`): o mesmo `copiarSobreposicaoDe`, por linha da
-   * sobreposição, sem fecho nem `Map.has` por célula (a máscara do rio/mar
-   * fixo dos dois lados, `bloqueioDaTroca`) e sem `{x,y}` novo: cada célula
-   * tem o SEU objeto de fluxo (construtor, `rio` e o passo sempre põem um
-   * novo; nenhum é compartilhado), então os valores são escritos nele. O
-   * conjunto ativo é remapeado na mesma ordem (a lista da anterior).
-   */
-  private copiarSobreposicaoRapidaDe(anterior: Agua, dx: number, dz: number): number {
+  copiarSobreposicaoDe(anterior: Agua, dx: number, dz: number): number {
     if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
     const bloq = this.bloqueioDaTroca(anterior, dx, dz);
     const L = this.largura, La = anterior.largura;
@@ -720,7 +670,10 @@ export class Agua {
         alvo.push(i);
       }
     }
+    // A7d: o encharque é regional (vale para a janela nova inteira); a chuva
+    // guardada atravessa na proporção da água de terra que atravessou.
     this.encharque = anterior.encharque;
+    // A7e: a cheia também (os rios/lagos daqui chegam no mesmo nível).
     this.cheia = anterior.cheia;
     this.aplicarCheia(anterior.sobeCheia);
     const aguaAntes = anterior.retido > 0 ? anterior.aguaNaTerra() : 0;
@@ -932,22 +885,24 @@ export class Agua {
    * terra sem margem, da água limitada a `ESCOA_MIN` (a lâmina que fica parada
    * no plano) e da umidade. Mediana, não média: uma poça isolada (tiro, bola,
    * cratera) não molha a faixa nova; a chuva, que molha a janela toda, sim.
+   * L4: sem `Map.has` por célula e com a mediana por seleção
+   * (`medianaPorSelecao`: os mesmos valores do meio da ordenação).
    */
   filmeTipico(): { agua: number; umidade: number } {
-    const a: number[] = [];
-    const u: number[] = [];
-    for (let i = 0; i < this.agua.length; i++) {
-      if (this.rios.has(i) || this._margens.has(i)) continue;
-      a.push(Math.min(this.agua[i], ESCOA_MIN));
-      u.push(this.umidade[i]);
+    const N = this.agua.length;
+    const fora = this.mascaraRios();
+    for (const i of this._margens.keys()) fora[i] = 1;
+    const a = new Float64Array(N);
+    const u = new Float64Array(N);
+    let m = 0;
+    for (let i = 0; i < N; i++) {
+      if (fora[i]) continue;
+      a[m] = Math.min(this.agua[i], ESCOA_MIN);
+      u[m] = this.umidade[i];
+      m++;
     }
-    if (!a.length) return { agua: 0, umidade: 0 };
-    const mediana = (v: number[]): number => {
-      v.sort((p, q) => p - q);
-      const m = v.length >> 1;
-      return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-    };
-    return { agua: mediana(a), umidade: mediana(u) };
+    if (!m) return { agua: 0, umidade: 0 };
+    return { agua: medianaPorSelecao(a, m), umidade: medianaPorSelecao(u, m) };
   }
 
   /**
@@ -957,9 +912,13 @@ export class Agua {
    * nascer secas no meio da chuva. Rio/mar fixo fica como está. A água entra
    * no conjunto ativo depois das copiadas (ordem determinística) e escorre
    * para as bacias pelo passo normal. Devolve as células preenchidas.
+   *
+   * L4: visita só a faixa nova, linha a linha (j crescente, i crescente: a
+   * ordem em que as células entram no conjunto ativo e chegam às bacias), com
+   * a máscara do rio/mar no lugar do `Map.has`, a película típica por seleção
+   * e a chegada por depressão em arrays (despejo na ordem da primeira chegada).
    */
-  preencherFaixaNova(anterior: Agua, dx: number, dz: number, rapida = false): number {
-    if (rapida) return this.preencherFaixaNovaRapida(anterior, dx, dz);
+  preencherFaixaNova(anterior: Agua, dx: number, dz: number): number {
     if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
     const filme = anterior.filmeTipico();
     const agua = filme.agua >= SECO ? filme.agua : 0;
@@ -970,59 +929,6 @@ export class Agua {
     // Só com chuva (encharque): a poça da bola ou da cratera não enche nada.
     const bolsoes = anterior.encharque > 0 ? anterior.bolsoesCheios() : { fracao: 0, agua: 0 };
     // A película já é parte da chuva guardada: entra só o que passa dela.
-    const porCelula = Math.max(0, (anterior.retido - bolsoes.agua) / Math.max(1, anterior.celulasTerra()) - agua);
-    if (agua <= 0 && umidade <= 0 && bolsoes.fracao <= 0 && porCelula <= 0) return 0;
-    const destino = porCelula > 0 ? this.destinosDaGota() : null;
-    const chegada = this.chegadaVazia();
-    let n = 0;
-    let somado = 0;
-    for (let y = 0; y < this.altura; y++) {
-      const yAnt = y + dz;
-      const linhaFora = yAnt < 0 || yAnt >= anterior.altura;
-      for (let x = 0; x < this.largura; x++) {
-        const xAnt = x + dx;
-        if (!linhaFora && xAnt >= 0 && xAnt < anterior.largura) continue;
-        const i = y * this.largura + x;
-        if (this.rios.has(i)) continue;
-        if (agua > this.agua[i]) {
-          somado += agua - this.agua[i];
-          this.agua[i] = agua;
-        }
-        const cheio = this.bolsao ? this.bolsao[i] * bolsoes.fracao : 0;
-        if (cheio > this.agua[i]) {
-          somado += cheio - this.agua[i];
-          this.agua[i] = cheio;
-        }
-        if (umidade > this.umidade[i]) this.umidade[i] = umidade;
-        if (this.agua[i] > 0 || this.umidade[i] > 0) this.marcar(i);
-        n++;
-        const j = destino ? destino[i] : -1;
-        if (j >= 0) {
-          this.somarChegada(chegada, j, porCelula);
-        }
-      }
-    }
-    // B1: a chuva guardada da faixa inteira enche as bacias pelo nível.
-    somado += this.despejarChegada(chegada);
-    this.retido += somado;
-    if (n > 0) this.versao += 1;
-    return n;
-  }
-
-  /**
-   * L4 (`OTIM.herancaRapida`): o mesmo `preencherFaixaNova`. Visita só a
-   * faixa nova, linha a linha na MESMA ordem (j crescente, i crescente: a
-   * ordem em que as células entram no conjunto ativo e chegam às bacias), com
-   * a máscara do rio/mar no lugar do `Map.has`, a película típica por
-   * ordenação numérica e a chegada por depressão em arrays (mesma soma, mesma
-   * ordem de despejo: a da primeira chegada).
-   */
-  private preencherFaixaNovaRapida(anterior: Agua, dx: number, dz: number): number {
-    if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
-    const filme = anterior.filmeTipicoRapido();
-    const agua = filme.agua >= SECO ? filme.agua : 0;
-    const umidade = clamp(filme.umidade, 0, 1);
-    const bolsoes = anterior.encharque > 0 ? anterior.bolsoesCheios() : { fracao: 0, agua: 0 };
     const porCelula = Math.max(0, (anterior.retido - bolsoes.agua) / Math.max(1, anterior.celulasTerra()) - agua);
     if (agua <= 0 && umidade <= 0 && bolsoes.fracao <= 0 && porCelula <= 0) return 0;
     const N = this.agua.length;
@@ -1089,28 +995,6 @@ export class Agua {
     const m = new Uint8Array(this.agua.length);
     for (const i of this.rios.keys()) m[i] = 1;
     return m;
-  }
-
-  /**
-   * L4: o mesmo `filmeTipico`, sem `Map.has` por célula e com a mediana por
-   * seleção (`medianaPorSelecao`: os mesmos valores do meio da ordenação;
-   * só −0 e +0, iguais para a conta, podem trocar de lugar).
-   */
-  private filmeTipicoRapido(): { agua: number; umidade: number } {
-    const N = this.agua.length;
-    const fora = this.mascaraRios();
-    for (const i of this._margens.keys()) fora[i] = 1;
-    const a = new Float64Array(N);
-    const u = new Float64Array(N);
-    let m = 0;
-    for (let i = 0; i < N; i++) {
-      if (fora[i]) continue;
-      a[m] = Math.min(this.agua[i], ESCOA_MIN);
-      u[m] = this.umidade[i];
-      m++;
-    }
-    if (!m) return { agua: 0, umidade: 0 };
-    return { agua: medianaPorSelecao(a, m), umidade: medianaPorSelecao(u, m) };
   }
 
   /**

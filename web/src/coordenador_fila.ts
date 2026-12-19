@@ -1,10 +1,10 @@
 /**
  * COORDENADOR DO STREAMING COM FILA POR CHUNK (L4, 2026-12-15).
  *
- * O coordenador de antes (`coordenador_janela`) preparava UMA janela-alvo por
- * vez: o pedido seguinte ao Worker só saía depois da troca (o Worker ficava
- * ocioso 20–51% no celular), e mudar o alvo jogava o preparo fora inteiro — a
- * troca caía no caminho síncrono (3–4,5 s de tela travada). Aqui:
+ * Preparar UMA janela-alvo por vez deixava o Worker ocioso 20–51% no celular
+ * (o pedido seguinte só saía depois da troca), e mudar o alvo jogava o preparo
+ * fora inteiro — a troca caía no caminho síncrono (3–4,5 s de tela travada).
+ * Aqui:
  *
  * 1. O que o Worker devolve e o que a cena monta fica guardado POR CHUNK; mudar
  *    o alvo não joga fora dado de chunk nem chunk montado.
@@ -19,11 +19,11 @@
  * 5. Último recurso: um chunk que a câmera vê e não está montado é montado
  *    inteiro no quadro (um por quadro). O caminho síncrono da janela inteira
  *    fica para quando nem os dados da janela pendente existem.
- * 6. Troca fatiada (`OTIM.trocaFatiada`): copas/fogo, URL e o log grande vão
- *    para os quadros seguintes.
+ * 6. Troca fatiada: copas/fogo, URL e o log grande vão para os quadros
+ *    seguintes.
  *
- * A interface pública é a do coordenador de antes (`CoordenadorStreaming`);
- * `novoCoordenador` escolhe um ou outro pela chave `OTIM.filaPorChunk`.
+ * Os tipos, limiares e funções puras que o streaming usa moram em
+ * `streaming_comum`; o `main` cria o coordenador por `novoCoordenador`.
  */
 
 import type { Agua } from './sim/agua';
@@ -39,9 +39,7 @@ import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import type { DadosDoChunk, FonteChunk, PicoPasso } from './mundo_chunks';
 import type { DadosChunks } from './prefetch_worker';
-import { OTIM } from './otim';
 import {
-  CoordenadorJanela,
   LIMIAR_TAREFA_MS,
   MARGEM_SHIFT,
   PREFETCH_DISCORDANCIA_QUADROS,
@@ -62,7 +60,7 @@ import {
   type PortaPreparo,
   type RespostaPreparo,
   type ResumoPrefetch,
-} from './coordenador_janela';
+} from './streaming_comum';
 
 /** Chunks por pedido de janela ao Worker (contíguos: a grama planta no retângulo que os envolve). */
 export const LOTE_CHUNKS = 3;
@@ -365,7 +363,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private pedidosChunksId = 0;
   private _janelaPendente: { origemX: number; origemZ: number } | null = null;
   /**
-   * AC18 (`OTIM.trocaSemParar`): o Worker de socorro. Só recebe o pedido dos
+   * AC18: o Worker de socorro. Só recebe o pedido dos
    * DADOS da janela pendente (sem chunks) quando a fila ainda não os tem: o
    * Worker da fila é serial e, ocupado com chunks, deixava a troca chegar à
    * borda sem a janela (registro da 0.1.169: 2,1 s parado).
@@ -423,7 +421,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private readonly bufIdx: number[] = [];
   private readonly bufPrio: number[] = [];
   private readonly bufJanelas: Array<JanelaFila<C>> = [];
-  /** L7: média móvel (ms) de cada etapa da fase `dados` (`OTIM.orcamentoPrevisto`). */
+  /** L7: média móvel (ms) de cada etapa da fase `dados` (a previsão do orçamento). */
   private readonly estimativas = new Map<EtapaStreaming, number>();
 
   constructor(deps: DepsFila<C>) {
@@ -515,7 +513,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       this.deps.log.aviso('GALAPAGO_PREFETCH_ERRO', err instanceof Error ? err.message : String(err));
       return;
     }
-    if (!OTIM.trocaSemParar || this.socorro || this.socorroFalhou) return;
+    if (this.socorro || this.socorroFalhou) return;
     // AC18: o de socorro nasce junto (ocioso), para não pagar a partida a frio
     // justamente quando a troca está pendente. RV1 (2026-12-18, Chromium do
     // contêiner, build de produção): ocioso ele pesa ~1,1 MB de heap usado
@@ -632,7 +630,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       }
       return;
     }
-    if (!OTIM.trocaSemParar) return;
     this.orfas.delete(chave);
     this.orfas.set(chave, { dados, workerMs: r.ms, cloneMs: r.clone ?? null, selos });
     while (this.orfas.size > MAX_ORFAS) this.orfas.delete(this.orfas.keys().next().value as string);
@@ -819,25 +816,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     // 1. Os dados da janela W1 (com os chunks mais urgentes dela).
     if (!j1.dados && !j1.pedida) {
       this.enviar(j1.origem, true, this.lote(this.faltandoEm(this.candFalta1.de(j1.origem), this.bufFaltaB), j1.origem));
-      return;
-    }
-    if (!OTIM.dadosW2Antes) {
-      // 2. Os chunks mais urgentes de W1 (e da atual, depois de uma troca forçada).
-      const grupoA = this.faltandoEm(this.candFaltaA.de(j1.origem, atual), this.bufFaltaA);
-      if (grupoA.length) {
-        const [cx, cz] = grupoA[0];
-        const origem = dentro(j1.origem, cx, cz) ? j1.origem : atual;
-        this.enviar(origem, false, this.lote(grupoA, origem));
-        return;
-      }
-      // 3. W2 só depois de W1 inteira guardada ou pedida.
-      if (!j2) return;
-      const grupoB = this.faltandoEm(this.candFaltaB.de(j2.origem), this.bufFaltaB);
-      if (!j2.dados && !j2.pedida) {
-        this.enviar(j2.origem, true, this.lote(grupoB, j2.origem));
-        return;
-      }
-      if (grupoB.length) this.enviar(j2.origem, false, this.lote(grupoB, j2.origem));
       return;
     }
     // L4 (medido na diagonal 8,76 / zoom 25): o Worker fica perto de 100% de uso
@@ -1267,7 +1245,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       for (const [cx, cz] of chunksDeOrigem(j.origem[0], j.origem[1])) cena.garantirChunk(cx, cz, fonte);
       j.conteudo = cena.preparar(d.mapa, j.mundo, { vegetacao: d.vegetacao, gramaChunks: [] });
     }
-    // Registro detalhado (`registro_desempenho`): as mesmas etapas do coordenador de antes.
+    // Registro detalhado (`registro_desempenho`): uma etapa `prep_*` por passo.
     this.deps.medir?.(etapa, this.agora() - t);
     return etapa;
   }
@@ -1355,10 +1333,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const { cena, log, gerente } = this.deps;
     const t0 = this.agora();
     let fez = false;
-    const previsto = OTIM.orcamentoPrevisto;
-    // L7: com a previsão, a etapa seguinte só roda se a estimativa dela cabe no que resta.
-    const resta = (estimativa = 0): boolean =>
-      !fez || this.agora() - t0 + (previsto ? estimativa : 0) < PREFETCH_ORCAMENTO_MS;
+    // L7: a etapa seguinte só roda se a estimativa dela cabe no que resta.
+    const resta = (estimativa = 0): boolean => !fez || this.agora() - t0 + estimativa < PREFETCH_ORCAMENTO_MS;
     const janelas = this.ordemJanelas();
     for (const j of janelas) {
       while (j.dados && !j.conteudo && resta(this.estimativaDados(j))) {
@@ -1386,7 +1362,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       if (ordem.length) {
         const t = this.agora();
         const orcamento = Math.max(0, PREFETCH_ORCAMENTO_MS - (t - t0));
-        const jobs = previsto ? cena.passoChunks(orcamento, ordem, !fez) : cena.passoChunks(orcamento, ordem);
+        const jobs = cena.passoChunks(orcamento, ordem, !fez);
         const ms = this.agora() - t;
         this.deps.medir?.('prep_passo', ms);
         if (cena.picoPasso) this.deps.medirPico?.('prep_passo', cena.picoPasso);
@@ -1530,7 +1506,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const tCena = this.agora();
     cena.aplicar(conteudo);
     const msCena = this.agora() - tCena;
-    // Registro detalhado: como no coordenador de antes (troca_rebase inclui a troca dos ponteiros e a herança).
+    // Registro detalhado: troca_rebase inclui a troca dos ponteiros e a herança.
     this.deps.medir?.('troca_rebase', msRebase);
     this.deps.medir?.('troca_alvos', msAlvos);
     this.deps.medir?.('troca_cena', msCena);
@@ -1542,10 +1518,9 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const corpo = this.deps.corpo();
     const corpoLog = [Number(corpo.x.toFixed(1)), Number(corpo.y.toFixed(1))];
     const alvos = this.deps.contarAlvos();
-    const fatiada = OTIM.trocaFatiada;
     let msCopas = 0;
-    // Registro detalhado: troca_copas no quadro em que copas e URL rodam (com a
-    // troca fatiada, nos quadros seguintes).
+    // Registro detalhado: troca_copas no quadro em que copas e URL rodam (os
+    // quadros seguintes ao da troca).
     const copas = (): void => {
       const t = this.agora();
       efeitos.definirCopas(vegetacao, j.extras);
@@ -1560,22 +1535,23 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       msCopas += ms;
       this.deps.medir?.('troca_copas', ms);
     };
-    const registro = (msTotal: number): void => {
-      efeitos.registrarShift({
-        origem: [nova.origem[0], nova.origem[1]],
-        ms: Number(msTotal.toFixed(1)),
-        prefetch: true,
-        adiado: false,
-        worker: Math.round(j.workerMs),
-        cena: Number(j.msCena.toFixed(1)),
-        sim: Number(j.msDados.toFixed(1)),
-        ...(j.cloneMs !== null ? { clone: Number(j.cloneMs.toFixed(1)) } : {}),
-        faltando,
-        ...(forcada ? { forcada: true } : {}),
-        ...(espera > 0 ? { espera } : {}),
-      });
-    };
-    const logJanela = (msTotal: number): void => {
+    // No quadro da troca: rebase, ponteiros, alvos e cena (e o registro curto).
+    const msTotal = this.agora() - inicioTroca;
+    this._ultimoShiftMs = msTotal;
+    efeitos.registrarShift({
+      origem: [nova.origem[0], nova.origem[1]],
+      ms: Number(msTotal.toFixed(1)),
+      prefetch: true,
+      adiado: false,
+      worker: Math.round(j.workerMs),
+      cena: Number(j.msCena.toFixed(1)),
+      sim: Number(j.msDados.toFixed(1)),
+      ...(j.cloneMs !== null ? { clone: Number(j.cloneMs.toFixed(1)) } : {}),
+      faltando,
+      ...(forcada ? { forcada: true } : {}),
+      ...(espera > 0 ? { espera } : {}),
+    });
+    const logJanela = (): void => {
       log.info('GALAPAGO_JANELA', {
         origem: origemMundo,
         deslocamento: [dx, dz],
@@ -1584,7 +1560,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         ms: Number(msTotal.toFixed(1)),
         prefetch: true,
         fila: true,
-        fatiada,
         ...(forcada ? { forcada: true } : {}),
         ...(espera > 0 ? { espera } : {}),
         faltando,
@@ -1602,20 +1577,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         },
       });
     };
-    if (fatiada) {
-      // No quadro da troca: rebase, ponteiros, alvos e cena (e o registro curto).
-      const msTotal = this.agora() - inicioTroca;
-      this._ultimoShiftMs = msTotal;
-      registro(msTotal);
-      this.fatias.push(copas, url, () => logJanela(msTotal));
-      return;
-    }
-    copas();
-    url();
-    const msTotal = this.agora() - inicioTroca;
-    this._ultimoShiftMs = msTotal;
-    registro(msTotal);
-    logJanela(msTotal);
+    this.fatias.push(copas, url, logJanela);
   }
 
   /**
@@ -1697,7 +1659,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     // AC18: na borda da `Mundo` sem a janela pronta, o corpo espera ali (a
     // `Mundo` atual acaba) enquanto os dados chegam (a fila ou o socorro) e a
     // fase `dados` e os trabalhos da janela andam no orçamento do quadro.
-    if (OTIM.trocaSemParar && this.esperarNaBorda(j)) return;
+    if (this.esperarNaBorda(j)) return;
 
     // Na borda da `Mundo` com os dados da janela pendente: termina a janela no
     // quadro e TROCA; os chunks necessários que faltam vêm pelo último recurso.
@@ -1809,10 +1771,7 @@ function dentro(origem: readonly [number, number], cx: number, cz: number, anel 
   );
 }
 
-/**
- * O coordenador do streaming do jogo: a fila por chunk (`OTIM.filaPorChunk`,
- * ligada) ou o de antes, um preparo por vez.
- */
+/** O coordenador do streaming do jogo: a fila por chunk. */
 export function novoCoordenador<C extends ConteudoFila>(deps: DepsFila<C>): CoordenadorStreaming {
-  return OTIM.filaPorChunk ? new CoordenadorFila<C>(deps) : new CoordenadorJanela<C>(deps);
+  return new CoordenadorFila<C>(deps);
 }

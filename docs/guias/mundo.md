@@ -42,9 +42,9 @@ A vegetação por bioma e POIs são gerados em
 
 [`gerenciador.ts`](../../web/src/sim/mapa/gerenciador.ts) desloca a janela
 quando o corpo chega a 24 células da borda. O
-[`coordenador_fila.ts`](../../web/src/coordenador_fila.ts) (L4; o de antes,
-[`coordenador_janela.ts`](../../web/src/coordenador_janela.ts), fica com
-`OTIM.filaPorChunk` desligada) pede preparo antecipado por chunk ao
+[`coordenador_fila.ts`](../../web/src/coordenador_fila.ts) (L4; limiares,
+tipos e funções puras em [`streaming_comum.ts`](../../web/src/streaming_comum.ts))
+pede preparo antecipado por chunk ao
 [`prefetch_worker.ts`](../../web/src/prefetch_worker.ts) para a próxima
 janela e a seguinte, monta chunks em fatias pela ordem em que entram na tela
 e troca os ponteiros/rebaseia as posições uma única vez. O
@@ -64,7 +64,7 @@ thread principal gera o mapa, a `Mundo`, a superfície, a água e o fogo; a cena
 só monta as malhas, em fatias de ~24 ms. O Worker segue vivo como o do
 streaming. Sem Worker, com erro ou sem resposta em 120 s, o boot monta tudo
 na thread principal, como antes.
-Sem janela pronta, espera. **AC18** (`OTIM.trocaSemParar`; registro da
+Sem janela pronta, espera. **AC18** (registro da
 0.1.169: 2,1 s parado numa troca com a pré-carga ainda em "pedido"): com a
 troca pendente e os dados da janela sem resposta, um **Worker de socorro**
 (nasce junto com o da fila: ~1,1 MB de heap parado; nascer na hora

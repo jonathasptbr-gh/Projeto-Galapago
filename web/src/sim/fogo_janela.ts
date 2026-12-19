@@ -16,7 +16,6 @@ import {
   Fogo,
   biomaFogoDoRotulo,
   cfgFogoMesclada,
-  fichaDaCelula,
   fichaDaCelulaMesclada,
 } from './fogo';
 import type { MapaGerado } from './mapa/janela';
@@ -30,62 +29,21 @@ export const TERRA_EXPOSTA = 0.12;
 /** Biomas com sub-bosque (o mesmo critério de `planejarFlora`). */
 const COM_SUB_BOSQUE = new Set(['floresta', 'planicie', 'margem', 'pantano']);
 
-/** Grade de fogo da janela, com as fichas de combustível de cada célula. */
+/**
+ * Grade de fogo da janela, com as fichas de combustível de cada célula. A
+ * ficha só depende de (bioma, espécie, sub-bosque): umas poucas dezenas por
+ * janela, gravadas uma vez, com a configuração mesclada uma vez e sem objeto
+ * por célula (L7: 3–3,5 → ~1 ms no Node; 7–11 ms no aparelho na `prep_extras`).
+ */
 export function fogoDaJanela(
   mapa: MapaGerado,
   vegetacao: VegetacaoMapa | null,
   edicoes: readonly EdicaoRelevo[] = [],
   cfg: unknown = {},
-  /**
-   * L7 (`OTIM.fogoRapido`): o mesmo resultado, valor a valor, sem a chave em
-   * texto nem o objeto por célula e com a configuração mesclada uma vez
-   * (3–3,5 → ~1 ms no Node; 7–11 ms no aparelho na `prep_extras`).
-   */
-  rapido = true,
-): Fogo {
-  if (rapido) return fogoDaJanelaRapido(mapa, vegetacao, edicoes, cfg);
-  const fogo = new Fogo(mapa.largura, mapa.altura, mapa.origem, mapa.semente, cfg);
-  const arvores = new Map<number, string>();
-  for (const a of vegetacao?.arvores ?? []) {
-    const lx = Math.floor(a.x) - mapa.origem[0], lz = Math.floor(a.z) - mapa.origem[1];
-    if (lx < 0 || lz < 0 || lx >= mapa.largura || lz >= mapa.altura) continue;
-    arvores.set(lz * mapa.largura + lx, a.especie);
-  }
-  // A ficha só depende de (bioma, espécie, sub-bosque): umas poucas dezenas
-  // por janela. Montá-la célula a célula mesclava a configuração 6400 vezes
-  // (~100 ms na troca de janela, o engasgo medido no aparelho em 2026-12-10).
-  // `definirCelula` copia os valores, então a mesma ficha serve a várias.
-  const fichas = new Map<string, ReturnType<typeof fichaDaCelula>>();
-  for (let z = 0; z < mapa.altura; z++) {
-    for (let x = 0; x < mapa.largura; x++) {
-      const rotulo = mapa.biomas[z]?.[x] ?? 'planicie';
-      const agua = rotulo === 'oceano' || mapa.celulas[z]?.[x] === '~';
-      const bioma = agua ? 'agua' : biomaFogoDoRotulo(rotulo);
-      const arvore = agua ? null : arvores.get(z * mapa.largura + x) ?? null;
-      const subBosque = !agua && COM_SUB_BOSQUE.has(rotulo);
-      const chave = `${bioma}|${arvore ?? ''}|${subBosque ? 1 : 0}`;
-      let ficha = fichas.get(chave);
-      if (!ficha) {
-        ficha = fichaDaCelula(bioma, arvore, subBosque, cfg);
-        fichas.set(chave, ficha);
-      }
-      fogo.definirCelula({ x, y: z }, ficha);
-    }
-  }
-  for (const e of edicoes) aplicarSeloAoFogo(fogo, e);
-  return fogo;
-}
-
-/** `fogoDaJanela` pelo caminho barato: as mesmas fichas, nas mesmas células. */
-function fogoDaJanelaRapido(
-  mapa: MapaGerado,
-  vegetacao: VegetacaoMapa | null,
-  edicoes: readonly EdicaoRelevo[],
-  cfg: unknown,
 ): Fogo {
   const fogo = new Fogo(mapa.largura, mapa.altura, mapa.origem, mapa.semente, cfg);
   const L = mapa.largura;
-  // A espécie da última árvore de cada célula (o `Map.set` de antes também fica com a última).
+  // A espécie da última árvore de cada célula.
   const arvores: Array<string | undefined> = new Array(L * mapa.altura);
   for (const a of vegetacao?.arvores ?? []) {
     const lx = Math.floor(a.x) - mapa.origem[0], lz = Math.floor(a.z) - mapa.origem[1];

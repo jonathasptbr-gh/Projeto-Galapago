@@ -18,7 +18,6 @@
 import * as THREE from 'three';
 import type { Fogo } from './sim/fogo';
 import { mostrarSeTem } from './malhas_vazias';
-import { OTIM } from './otim';
 
 /** Lista vazia de chamas escolhidas (só lida; trocada inteira quando há fogo). */
 const SEM_CHAMAS: readonly number[] = [];
@@ -93,7 +92,6 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   chao.count = 0;
   mostrarSeTem(chao);
   // Invisível sem fogo, mas o programa compila no desenho de aquecimento do boot.
-  chao.userData.aquecer = true;
   chao.frustumCulled = false;
   chao.renderOrder = 2;
   grupo.add(chao);
@@ -112,7 +110,6 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   chamas.setColorAt(0, new THREE.Color(1, 1, 1));
   chamas.count = 0;
   mostrarSeTem(chamas);
-  chamas.userData.aquecer = true;
   chamas.frustumCulled = false;
   chamas.renderOrder = 3;
   grupo.add(chamas);
@@ -280,7 +277,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
 
   const escolherChamas = (fogo: Fogo, foco: { x: number; z: number }): void => {
     // L1.6: fogo apagado, nenhuma candidata (sem copiar a lista vazia).
-    if (fogo.nAtivos === 0 && OTIM.fogoApagado) {
+    if (fogo.nAtivos === 0) {
       escolhidas = SEM_CHAMAS;
       return;
     }
@@ -318,7 +315,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     }
     // L1.6: sem chama agora nem no quadro anterior não há o que subir (os
     // buffers não mudaram desde a última subida, e 0 instâncias não pintam).
-    const vazioDeNovo = n === 0 && chamas.count === 0 && OTIM.fogoApagado;
+    const vazioDeNovo = n === 0 && chamas.count === 0;
     chamas.count = n;
     mostrarSeTem(chamas);
     if (vazioDeNovo) return;

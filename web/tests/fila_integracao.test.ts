@@ -7,7 +7,7 @@ import { prepararJanela } from '../src/sim/mapa/preparo';
 import type { Terrenos } from '../src/sim/mundo';
 import * as worldGen from '../src/world_gen';
 import { CoordenadorFila, chunksDeOrigem } from '../src/coordenador_fila';
-import { PX_CELULA, type OuvintePreparo } from '../src/coordenador_janela';
+import { PX_CELULA, type OuvintePreparo } from '../src/streaming_comum';
 import type { PedidoPreparo } from '../src/prefetch_worker';
 import {
   campoAguaDaJanela,

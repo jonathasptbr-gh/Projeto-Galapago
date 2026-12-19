@@ -42,7 +42,7 @@ describe('aquecimento da troca', () => {
       superficie: (m, v) => superficieDaJanela(m, v),
       agua: (m) => campoAguaDaJanela(m, aguaJson),
       fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson),
-    }, true);
+    });
     expect(ms).toBeGreaterThan(0);
     // Informativo: a 2ª rodada (código quente) contra a 1ª.
     const ms2 = aquecerTroca(atual, fogo, mapa, veg, {
@@ -50,7 +50,7 @@ describe('aquecimento da troca', () => {
       superficie: (m, v) => superficieDaJanela(m, v),
       agua: (m) => campoAguaDaJanela(m, aguaJson),
       fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson),
-    }, true);
+    });
     console.info(`[aquecer_troca] 1ª ${ms.toFixed(1)} ms · 2ª ${ms2.toFixed(1)} ms (${(performance.now() - t1).toFixed(0)} ms no total)`);
     expect(ler()).toEqual(antes);
   });

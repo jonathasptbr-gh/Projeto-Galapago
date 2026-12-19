@@ -94,7 +94,7 @@ export function copasDaSuperficie(vegetacao: VegetacaoMapa): CopaCenario[] {
 }
 
 /**
- * L4 (`OTIM.superficieNoWorker`): os arrays estáticos da `Superficie` da
+ * L4: os arrays estáticos da `Superficie` da
  * janela (a conta do construtor), com o banhado já medido.
  */
 export function superficieEstaticaDaJanela(

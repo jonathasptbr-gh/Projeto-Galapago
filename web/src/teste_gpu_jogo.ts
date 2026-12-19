@@ -787,8 +787,9 @@ export class TesteGpuJogo {
    */
   iniciar(opcoes?: Partial<OpcoesTesteGpu>, soEtapas?: readonly string[]): void {
     if (this.teste.ativo) return;
-    // Lote 6: blocos intercalados (chave `testeGpuIntercalado`); a prova no navegador pode pedir outro tamanho.
-    this.teste.opcoes.intercalado = OTIM.testeGpuIntercalado ? { ...INTERCALADO_PADRAO } : null;
+    // Lote 6: blocos intercalados; a prova no navegador pode pedir outro tamanho
+    // (e o roteiro curto do MAPA DE TESTES, a sequência sem blocos: `null`).
+    this.teste.opcoes.intercalado = { ...INTERCALADO_PADRAO };
     if (opcoes) Object.assign(this.teste.opcoes, opcoes);
     const sol = this.ctx.sol();
     const u = this.ctx.pipeline.uniforms;

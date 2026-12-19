@@ -33,23 +33,18 @@ export interface Herdado {
   celulasAgua: number;
 }
 
-/**
- * `rapida` (L4, `OTIM.herancaRapida`, ligada por padrão): as mesmas cópias
- * pelo caminho barato (`copiarSobreposicaoDe`/`preencherFaixaNova`/
- * `preencherUmidadeFora` com `rapida`); `false`, o código de antes. O
- * resultado é o mesmo, bit a bit (`tests/heranca_rapida.test.ts`).
- */
-export function herdarSobreposicao(anterior: EstadoJanela, nova: EstadoJanela, rapida = true): Herdado {
+/** A superfície e a água da anterior passam para a nova onde as duas se sobrepõem. */
+export function herdarSobreposicao(anterior: EstadoJanela, nova: EstadoJanela): Herdado {
   const dx = nova.origem.x - anterior.origem.x;
   const dz = nova.origem.y - anterior.origem.y;
   const herdado = {
-    texels: nova.superficie.copiarSobreposicaoDe(anterior.superficie, rapida),
-    celulasAgua: nova.agua.copiarSobreposicaoDe(anterior.agua, dx, dz, rapida),
+    texels: nova.superficie.copiarSobreposicaoDe(anterior.superficie),
+    celulasAgua: nova.agua.copiarSobreposicaoDe(anterior.agua, dx, dz),
   };
   // A7c: a chuva cai na janela inteira, então a faixa NOVA (fora da
   // sobreposição) não nasce seca: recebe a película e a umidade típicas (medianas) da
   // anterior (água de grade e chão molhado do splat).
-  nova.agua.preencherFaixaNova(anterior.agua, dx, dz, rapida);
-  nova.superficie.preencherUmidadeFora(anterior.superficie, rapida);
+  nova.agua.preencherFaixaNova(anterior.agua, dx, dz);
+  nova.superficie.preencherUmidadeFora(anterior.superficie);
   return herdado;
 }

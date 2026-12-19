@@ -7,7 +7,7 @@
 // os causa. Não mede desenho. Node ≠ aparelho: vale a proporção.
 // Rodar: `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` (fora do CI:
 // ~1–2 min; GALAPAGO_CORRIDA=2 imprime os 6 piores quadros com os jobs;
-// GALAPAGO_OTIM_OFF=chave,chave desliga chaves para comparar antes/depois).
+// GALAPAGO_OTIM_OFF=chave,chave desliga chaves de `otim.ts` para comparar).
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
@@ -21,10 +21,11 @@ import { trocarMemoriaHidro, type MemoriaHidro } from '../src/sim/mapa/hidrograf
 import type { Terrenos } from '../src/sim/mundo';
 import * as worldGen from '../src/world_gen';
 import { CoordenadorFila, chunksDeOrigem } from '../src/coordenador_fila';
-import { PX_CELULA, type EtapaStreaming, type OuvintePreparo } from '../src/coordenador_janela';
+import { PX_CELULA, type EtapaStreaming, type OuvintePreparo } from '../src/streaming_comum';
 import type { PedidoPreparo } from '../src/prefetch_worker';
 import { CameraRig } from '../src/controls';
 import { OTIM } from '../src/otim';
+import { NOMES_JOBS } from '../src/registro_desempenho';
 import { lerEstilo } from '../src/estilo';
 import {
   campoAguaDaJanela,
@@ -48,9 +49,6 @@ const TERRENOS = terrenosJson as unknown as Terrenos;
 const ALTURA_OBJETOS = 15;
 const ESTILO_GRAMA = lerEstilo(estiloJson).chao;
 const DETALHE = process.env.GALAPAGO_CORRIDA === '2';
-const NOMES_JOB = OTIM.jobsMenores
-  ? ['regiao', 'relevo', 'margem', 'malha', 'casca', 'lamina', 'flora', 'plantio', 'grama', 'pois']
-  : ['relevo', 'margem', 'malha', 'lamina', 'flora', 'plantio', 'grama', 'pois'];
 
 export interface Corrida {
   semente: number;
@@ -127,7 +125,7 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
   const somar = (fase: string, ms: number): void => {
     quadro.fases[fase] = (quadro.fases[fase] ?? 0) + ms;
   };
-  definirMedidorJobs((job, ms, cx, cz, dados) => quadro.jobs.push({ job: NOMES_JOB[job] ?? String(job), ms, chunk: [cx, cz], dados }));
+  definirMedidorJobs((job, ms, cx, cz, dados) => quadro.jobs.push({ job: NOMES_JOBS[job] ?? String(job), ms, chunk: [cx, cz], dados }));
   const coord = new CoordenadorFila<ConteudoJanela>({
     agora: () => performance.now(),
     gerente,
@@ -150,7 +148,7 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
       // Como o `main`: copas do Worker (mesmos selos) e o fogo da janela.
       extras: (m, v, e) => ({
         copas: e?.copas && e.selos === 0 ? copasDeBuffer(e.copas) : copasParaParticulas(v, (x, z) => alturaDoPonto(m, x, z)),
-        fogo: fogoDaJanela(m, v, [], fogoJson, OTIM.fogoRapido),
+        fogo: fogoDaJanela(m, v, [], fogoJson),
       }),
     },
     corpo: () => pos,
@@ -166,7 +164,7 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
       const lead = g && q % g.ciclo < g.ligado ? g.lead : 0;
       rig.focus.set(fx + (vel.x / v) * lead, 0, fz + (vel.z / v) * lead);
       rig.updatePosition();
-      return pegadaDoRig(rig, OTIM.pegadaAlta ? [ALTURA_OBJETOS, 0, -3] : [0, -3]);
+      return pegadaDoRig(rig, [ALTURA_OBJETOS, 0, -3]);
     },
     efeitos: {
       rebasear: (dx, dz) => {
@@ -354,7 +352,7 @@ describe.skipIf(!process.env.GALAPAGO_CORRIDA)('corrida sem desenho (lote 7)', (
     ] }],
     ['sul sprint, Worker muito lento', { semente: 42, vel: { x: 0, z: 0.15 }, quadros: 900, worker: MUITO_LENTO }],
     // Lote 11: a semente do registro do aparelho (0.1.28), zoom 25 e giro dele;
-    // e a diagonal da semente 7 em zoom 25 (relevo de 61 ms sem `pesosDoWorker`).
+    // e a diagonal da semente 7 em zoom 25 (relevo de 61 ms com os pesos calculados aqui).
     ['aparelho (semente 1691292606), zoom 25, rota com curvas', { semente: 1691292606, vel: { x: 0.1, z: 0.06 }, quadros: 1500, worker: NORMAL, altura: 25, yaw: -0.64,
       roteiro: [{ q: 500, vel: { x: -0.05, z: 0.12 } }, { q: 1000, vel: { x: 0.12, z: -0.02 } }] }],
     ['diagonal sprint, zoom 25, Worker lento', { semente: 7, vel: { x: 0.11, z: 0.11 }, quadros: 1200, worker: LENTO, altura: 25 }],

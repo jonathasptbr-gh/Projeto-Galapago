@@ -3,11 +3,10 @@
  * `EXT_disjoint_timer_query_webgl2`.
  *
  * Existe com a extensão presente (no Chrome do Android ela costuma faltar: o
- * painel diz isso e segue sem) e o medidor do `?perf=1` ou a chave
- * `OTIM.registroDetalhado` ligados — esta é ligada por padrão, então onde a
- * extensão existe há uma consulta `TIME_ELAPSED` por trecho e um `coletar()`
- * por quadro sempre. Com a chave desligada (no boot ou depois, sem `?perf=1`)
- * o `Pipeline` tem `cronometro = null` e não faz nenhuma chamada de GL a mais.
+ * painel diz isso e segue sem). O registro detalhado (sempre ligado) o cria
+ * quando o `?perf=1` não criou, então onde a extensão existe há uma consulta
+ * `TIME_ELAPSED` por trecho e um `coletar()` por quadro sempre. Sem a
+ * extensão o `Pipeline` tem `cronometro = null` e não faz chamada de GL a mais.
  *
  * Uma consulta de tempo por trecho, uma de cada vez (o GL não aninha
  * `TIME_ELAPSED`): o passe da cena é partido em volta do da sombra, que

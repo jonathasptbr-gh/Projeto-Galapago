@@ -6,7 +6,6 @@ import { prepararJanela } from '../src/sim/mapa/preparo';
 import type { Terrenos } from '../src/sim/mundo';
 import * as worldGen from '../src/world_gen';
 import * as terrenoView from '../src/terreno_relevo_view';
-import { OTIM } from '../src/otim';
 import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { chunksDeOrigem } from '../src/coordenador_fila';
@@ -174,29 +173,23 @@ describe('cena — dados do Worker e selos (revisão do L4)', () => {
 
 describe('superficieDaJanela — estático recusado', () => {
   it('sem o estático aceito, a conta inteira com copas e banhado (a mesma de sem estático)', () => {
-    const antes = OTIM.superficieNoWorker;
-    OTIM.superficieNoWorker = true;
-    try {
-      const { mapa, vegetacao } = janela(16, 16);
-      const est = estaticoDaJanela(mapa, {}, vegetacao);
-      expect(est.superficie).toBeDefined();
-      // Chave que o construtor recusa (como outro tamanho ou outra config).
-      est.superficie!.chave = 'outra';
-      // Os arrays estáticos são privados da `Superficie`.
-      type Estaticos = { exposicao: Float32Array; lama: Float32Array; piso: Float32Array; textura: Uint8Array };
-      const campos = (s: unknown): Estaticos => s as Estaticos;
-      const recusada = campos(superficieDaJanela(mapa, vegetacao, est));
-      const conta = campos(superficieDaJanela(mapa, vegetacao));
-      expect(vegetacao.arvores.length).toBeGreaterThan(0);
-      expect(recusada.exposicao).toEqual(conta.exposicao);
-      expect(recusada.lama).toEqual(conta.lama);
-      expect(recusada.piso).toEqual(conta.piso);
-      expect(recusada.textura).toEqual(conta.textura);
-      // E o aceito dá o mesmo resultado.
-      const aceito = campos(superficieDaJanela(mapa, vegetacao, estaticoDaJanela(mapa, {}, vegetacao)));
-      expect(aceito.exposicao).toEqual(conta.exposicao);
-    } finally {
-      OTIM.superficieNoWorker = antes;
-    }
+    const { mapa, vegetacao } = janela(16, 16);
+    const est = estaticoDaJanela(mapa, {}, vegetacao);
+    expect(est.superficie).toBeDefined();
+    // Chave que o construtor recusa (como outro tamanho ou outra config).
+    est.superficie!.chave = 'outra';
+    // Os arrays estáticos são privados da `Superficie`.
+    type Estaticos = { exposicao: Float32Array; lama: Float32Array; piso: Float32Array; textura: Uint8Array };
+    const campos = (s: unknown): Estaticos => s as Estaticos;
+    const recusada = campos(superficieDaJanela(mapa, vegetacao, est));
+    const conta = campos(superficieDaJanela(mapa, vegetacao));
+    expect(vegetacao.arvores.length).toBeGreaterThan(0);
+    expect(recusada.exposicao).toEqual(conta.exposicao);
+    expect(recusada.lama).toEqual(conta.lama);
+    expect(recusada.piso).toEqual(conta.piso);
+    expect(recusada.textura).toEqual(conta.textura);
+    // E o aceito dá o mesmo resultado.
+    const aceito = campos(superficieDaJanela(mapa, vegetacao, estaticoDaJanela(mapa, {}, vegetacao)));
+    expect(aceito.exposicao).toEqual(conta.exposicao);
   });
 });

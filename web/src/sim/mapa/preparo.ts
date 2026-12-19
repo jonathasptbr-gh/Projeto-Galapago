@@ -120,7 +120,7 @@ export interface MargemChunk {
   /**
    * Lote 11: os pesos do relevo do chunk (`ChunkRelevo.pesos`, 33×33 RGBA) que
    * o Worker calculou para a margem: a thread principal não lê a hidrografia
-   * para eles (`OTIM.pesosDoWorker`). Ausente em dados antigos.
+   * para eles. Ausente em dados antigos.
    */
   pesos?: Uint8Array;
 }

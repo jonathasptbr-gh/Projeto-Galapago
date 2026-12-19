@@ -177,7 +177,7 @@ mesmos chunks duas vezes no mesmo preparo.
 - **`floras` do Worker descartadas:** `prepararJanela` planeja a flora dos
   chunks pedidos e a transfere, mas `CoordenadorJanela.atualizarPrefetch`
   monta o `DadosConteudo` só com `chunksMapa` e `margens`
-  ([`coordenador_janela.ts`](../../web/src/coordenador_janela.ts), fase
+  (`coordenador_janela.ts`, já apagado, fase
   `dados`). `criarChunk` não acha `floraDada` e chama `sistemaFlora.montar`
   na thread principal. A paridade do caminho preparado já é testada
   (`flora_worker.test`).

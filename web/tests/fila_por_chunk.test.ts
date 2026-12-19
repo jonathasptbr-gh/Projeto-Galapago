@@ -1,5 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OTIM } from '../src/otim';
+import { describe, expect, it } from 'vitest';
 import {
   CoordenadorFila,
   ANEL_GUARDA,
@@ -14,14 +13,13 @@ import {
   type ConteudoFila,
 } from '../src/coordenador_fila';
 import {
-  CoordenadorJanela,
   PREFETCH_DISCORDANCIA_QUADROS,
   PREFETCH_VIGIA_MS,
   PX_CELULA,
   type JanelaTrocada,
   type OuvintePreparo,
   type PortaPreparo,
-} from '../src/coordenador_janela';
+} from '../src/streaming_comum';
 import type { DadosDoChunk, FonteChunk, MedicaoJanela } from '../src/mundo_chunks';
 import type { DadosChunks, PedidoPreparo } from '../src/prefetch_worker';
 import type { Agua } from '../src/sim/agua';
@@ -51,21 +49,6 @@ import { selosAlcancamChunk, type EdicaoRelevo } from '../src/sim/mapa/edicao_re
 
 const SEMENTE = 42;
 const MARGEM_TESTE = 16;
-
-let antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada, w2: OTIM.dadosW2Antes, semParar: OTIM.trocaSemParar };
-beforeEach(() => {
-  antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada, w2: OTIM.dadosW2Antes, semParar: OTIM.trocaSemParar };
-  OTIM.filaPorChunk = true;
-  OTIM.trocaFatiada = true;
-  OTIM.dadosW2Antes = true;
-  OTIM.trocaSemParar = true;
-});
-afterEach(() => {
-  OTIM.filaPorChunk = antes.fila;
-  OTIM.trocaFatiada = antes.fatiada;
-  OTIM.dadosW2Antes = antes.w2;
-  OTIM.trocaSemParar = antes.semParar;
-});
 
 const k = (cx: number, cz: number): string => `${cx},${cz}`;
 
@@ -349,7 +332,7 @@ function montar(opcoes: Opcoes) {
     anterior.x = pos.x;
     anterior.y = pos.y;
   };
-  // A porta da fila é a primeira; a segunda é a do socorro (AC18, `OTIM.trocaSemParar`).
+  // A porta da fila é a primeira; a segunda é a do socorro (AC18).
   const porta = (): PortaFalsa => portas[0];
   const socorro = (): PortaFalsa | undefined => portas[1];
   /** Responde o último pedido em aberto (o Worker é serial). */
@@ -410,40 +393,14 @@ describe('fila por chunk — regras puras', () => {
     expect(longe.mapa.origem).toEqual([32, 0]);
   });
 
-  it('novoCoordenador escolhe pela chave filaPorChunk', () => {
+  it('novoCoordenador cria o coordenador da fila', () => {
     const m = montar({ pos: [40, 40] });
     const deps = (m.coord as unknown as { deps: never }).deps;
     expect(novoCoordenador(deps)).toBeInstanceOf(CoordenadorFila);
-    OTIM.filaPorChunk = false;
-    expect(novoCoordenador(deps)).toBeInstanceOf(CoordenadorJanela);
   });
 });
 
 describe('fila por chunk — Worker', () => {
-  it('pede a próxima região assim que a resposta chega, antes da troca (W1 e depois W2)', () => {
-    OTIM.dadosW2Antes = false; // a ordem de antes: W1 inteira, depois W2
-    const m = montar({ pos: [50, 40] });
-    m.quadro(8, 0); // andando para leste: W1 = (16, 0), W2 = (32, 0)
-    const p1 = m.porta().pedidos[0];
-    expect(m.porta().pedidos).toHaveLength(1);
-    expect([p1.origemX, p1.origemZ, p1.janela, p1.estatico]).toEqual([16, 0, true, true]);
-    expect(p1.chunks).toHaveLength(LOTE_CHUNKS);
-    // Resposta → o próximo pedido sai NA HORA (sem quadro, sem troca).
-    m.responderUltimo();
-    expect(m.porta().pedidos).toHaveLength(2);
-    const p2 = m.porta().pedidos[1];
-    expect([p2.origemX, p2.janela]).toEqual([16, false]);
-    expect([...chavesDe(p1), ...chavesDe(p2)].sort()).toEqual([...COLUNA_LESTE].sort());
-    m.responderUltimo();
-    // W1 inteira guardada: entra W2, com os dados da janela dela.
-    const p3 = m.porta().pedidos[2];
-    expect([p3.origemX, p3.origemZ, p3.janela]).toEqual([32, 0, true]);
-    expect(chavesDe(p3).every((c) => c.startsWith('6,'))).toBe(true);
-    m.responderUltimo();
-    expect(m.porta().pedidos[3].janela).toBe(false);
-    expect(m.coord.deslocamentos).toBe(0);
-  });
-
   it('os chunks de um pedido são contíguos (4-vizinhos)', () => {
     const m = montar({ pos: [50, 40] });
     m.quadro(8, 0);
@@ -468,12 +425,16 @@ describe('fila por chunk — Worker', () => {
     expect(chavesDe(s.porta().pedidos[0])[0]).toBe(k(5, 0));
   });
 
-  it('dadosW2Antes: depois dos dados de W1, os dados de W2 sozinhos; depois os chunks de W1, e os de W2', () => {
+  it('pede a próxima região assim que a resposta chega: dados de W1, os de W2 sozinhos, depois os chunks de W1, e os de W2', () => {
     const m = montar({ pos: [50, 40] });
     m.quadro(8, 0); // leste: W1 = (16, 0), W2 = (32, 0)
     const p1 = m.porta().pedidos[0];
-    expect([p1.origemX, p1.origemZ, p1.janela]).toEqual([16, 0, true]);
+    expect(m.porta().pedidos).toHaveLength(1);
+    expect([p1.origemX, p1.origemZ, p1.janela, p1.estatico]).toEqual([16, 0, true, true]);
+    expect(p1.chunks).toHaveLength(LOTE_CHUNKS);
+    // Resposta → o próximo pedido sai NA HORA (sem quadro, sem troca).
     m.responderUltimo();
+    expect(m.porta().pedidos).toHaveLength(2);
     const p2 = m.porta().pedidos[1];
     expect([p2.origemX, p2.origemZ, p2.janela, p2.estatico]).toEqual([32, 0, true, true]);
     expect(p2.chunks).toEqual([]);
@@ -486,7 +447,7 @@ describe('fila por chunk — Worker', () => {
     expect(m.coord.deslocamentos).toBe(0);
   });
 
-  it('dadosW2Antes com pegada: os chunks que a troca para W1 exige vêm antes dos dados de W2', () => {
+  it('com pegada: os chunks que a troca para W1 exige vêm antes dos dados de W2', () => {
     const m = montar({ pos: [50, 40] });
     // A pegada já cruza a coluna nova de W1 (cx = 5, x 80–96) com a margem de 8.
     m.estado.caixa = { x0: 40, z0: 20, x1: 76, z1: 60 };
@@ -508,11 +469,12 @@ describe('fila por chunk — Worker', () => {
   });
 
   it('mudar o alvo não joga fora dados de chunk nem chunk montado', () => {
-    OTIM.dadosW2Antes = false; // a contagem de pedidos abaixo é a da ordem de antes
     const m = montar({ pos: [50, 50] });
     m.quadro(8, 0); // leste
-    // Lotes contíguos pela urgência: 3 + 1 + 1 (o (5,0) não é vizinho do (5,4)).
-    for (let i = 0; i < 3; i++) m.responderUltimo();
+    // Dados de W1 com 3 chunks, os dados de W2 sozinhos, e os 2 chunks que
+    // faltam de W1 em lotes contíguos pela urgência: 1 + 1 (o (5,0) não é
+    // vizinho do (5,4)).
+    for (let i = 0; i < 4; i++) m.responderUltimo();
     for (let i = 0; i < 20; i++) m.quadro(0, 0);
     const comDados = COLUNA_LESTE.filter((c) => m.cena.chunkTemDados(...(c.split(',').map(Number) as [number, number])));
     expect(comDados).toHaveLength(5);
@@ -657,17 +619,6 @@ describe('fila por chunk — troca', () => {
     expect(m.shifts.at(-1)).toMatchObject({ prefetch: true, forcada: true });
   });
 
-  it('borda da Mundo sem os dados da janela (trocaSemParar desligada): o síncrono de antes', () => {
-    OTIM.trocaSemParar = false;
-    const m = montar({ pos: [58, 40] });
-    expect(m.portas).toHaveLength(1);
-    m.quadro(2, 0); // pedido sai e nunca volta
-    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
-    expect(m.cena.sincronos).toHaveLength(1);
-    expect(m.ordem).toContain('cena_sync');
-    expect(m.gerente.origem).toEqual([16, 0]);
-  });
-
   it('AC18: borda da Mundo com o pedido da janela em voo: espera ali (sem síncrono) até ESPERA_BORDA_MS', () => {
     const m = montar({ pos: [58, 40] });
     m.quadro(2, 0); // o pedido da janela sai e não volta
@@ -699,21 +650,24 @@ describe('fila por chunk — troca', () => {
     expect(ESPERA_BORDA_MS).toBeLessThanOrEqual(2000);
   });
 
-  it('RV1: a troca sem espera na borda não marca espera nem síncrono depois dela', () => {
-    OTIM.trocaSemParar = false;
+  it('RV1: a troca sem espera na borda (Worker caído) não marca espera nem síncrono depois dela', () => {
     const m = montar({ pos: [58, 40] });
     m.quadro(2, 0);
+    m.porta().ouvinte.erro('quebrou');
+    m.socorro()?.ouvinte.erro('quebrou');
     m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
     expect(m.cena.sincronos).toHaveLength(1);
+    expect(m.ordem).toContain('cena_sync');
+    expect(m.gerente.origem).toEqual([16, 0]);
     expect(m.shifts.at(-1)).not.toHaveProperty('espera');
     expect(m.shifts.at(-1)).not.toHaveProperty('sincAposEspera');
   });
 
   it('AC18: troca pendente com a fila ocupada em chunks: o socorro pede os dados da janela e a troca sai sem síncrono', () => {
-    OTIM.dadosW2Antes = false;
     const m = montar({ pos: [40, 40] });
     m.quadro(8, 0); // andando para leste: W1 = (16, 0)
-    m.responderUltimo(); // dados de W1 + chunks; o pedido seguinte (chunks) fica em voo
+    m.responderUltimo(); // dados de W1 + chunks
+    m.responderUltimo(); // dados de W2 sozinhos; o pedido seguinte (chunks) fica em voo
     expect(m.porta().pedidos.at(-1)?.janela).toBe(false);
     // Vira para o sul perto do disparo de baixo: a troca pendente é outra janela.
     m.pos.x = 50 * PX_CELULA;
@@ -735,10 +689,9 @@ describe('fila por chunk — troca', () => {
   });
 
   it('RV1: a pendente vira outra janela com o socorro em voo: ele larga o pedido e pede a nova; a resposta tardia não se perde', () => {
-    OTIM.dadosW2Antes = false;
     const m = montar({ pos: [40, 40] });
     m.quadro(8, 0); // andando para leste: W1 = (16, 0)
-    m.responderUltimo(); // dados de W1 + chunks; o pedido seguinte (chunks) fica em voo
+    m.responderUltimo(); // dados de W1 + chunks; o pedido seguinte (dados de W2) fica em voo
     // Vira para o sul: pendente (0, 16), o socorro pede os dados dela.
     m.pos.x = 50 * PX_CELULA;
     m.pos.y = 63 * PX_CELULA;
@@ -773,7 +726,6 @@ describe('fila por chunk — troca', () => {
   });
 
   it('RV1: o aquecimento do socorro no boot é descartado sem efeito no estado (mesmo chegando com um pedido real em voo)', () => {
-    OTIM.dadosW2Antes = false;
     const m = montar({ pos: [40, 40], semAquecer: true });
     const s = m.socorro()!;
     // No boot: um pedido só, da janela atual, marcado `aquecer` (o Worker responde só o tempo).
@@ -817,7 +769,6 @@ describe('fila por chunk — troca', () => {
   });
 
   it('RV1: a pendente volta à janela largada ainda em voo: o socorro retoma o pedido, sem repetir', () => {
-    OTIM.dadosW2Antes = false;
     const m = montar({ pos: [40, 40] });
     m.quadro(8, 0);
     m.responderUltimo();
@@ -846,7 +797,6 @@ describe('fila por chunk — troca', () => {
   });
 
   it('RV1: o socorro cai com um pedido largado em voo: a janela dele volta a poder ser pedida', () => {
-    OTIM.dadosW2Antes = false;
     const m = montar({ pos: [40, 40] });
     m.quadro(8, 0);
     m.responderUltimo();
@@ -880,7 +830,6 @@ describe('fila por chunk — troca', () => {
   });
 
   it('AC18: dados de janela que chegam com ela fora dos alvos ficam guardados e voltam sem pedido novo', () => {
-    OTIM.dadosW2Antes = false;
     const m = montar({ pos: [50, 40] });
     m.quadro(8, 0); // W1 = (16, 0): o pedido dos dados sai
     const p1 = m.porta().pedidos[0];
@@ -927,15 +876,6 @@ describe('fila por chunk — troca', () => {
     m.medidas.length = 0;
     m.quadro(0, 0);
     expect(m.medidas).toContain('troca_copas');
-  });
-
-  it('troca fatiada desligada: tudo no quadro da troca, na ordem de antes', () => {
-    OTIM.trocaFatiada = false;
-    const m = prepararLeste(6);
-    m.ordem.length = 0;
-    m.quadro(6 * PX_CELULA, 0);
-    const naTroca = m.ordem.filter((o) => ['rebase', 'trocar', 'alvos', 'aplicar', 'copas', 'url', 'registro', 'log_janela'].includes(o));
-    expect(naTroca).toEqual(['rebase', 'trocar', 'alvos', 'aplicar', 'copas', 'url', 'registro', 'log_janela']);
   });
 
   it('montagem: pelo menos um job por quadro, e os chunks da W1 antes dos da W2', () => {

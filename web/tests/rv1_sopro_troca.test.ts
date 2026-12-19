@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import acoesJson from '../src/data/acoes.json';
-import { PX_CELULA } from '../src/coordenador_janela';
+import { PX_CELULA } from '../src/streaming_comum';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { dadosDoSopro } from '../src/sim/sopro';
 import { SoprosBaixos, soproBaixoEm } from '../src/sim/sopro_baixo';

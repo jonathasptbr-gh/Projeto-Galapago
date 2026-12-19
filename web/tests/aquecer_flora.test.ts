@@ -13,7 +13,7 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 
 /**
- * Lote 8 (`OTIM.aquecerFlora`): as geometrias da flora feitas no boot por um
+ * Lote 8: as geometrias da flora feitas no boot por um
  * plano vazio são as mesmas que o job `flora` faria no primeiro chunk de cada
  * espécie — a montagem depois do aquecimento sai igual, sem fazer geometria.
  */
