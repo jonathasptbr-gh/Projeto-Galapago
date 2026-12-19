@@ -60,9 +60,6 @@ function geometriaFruto(): THREE.BufferGeometry {
   return geometriaBase;
 }
 
-/** Triângulos de um fruto (para a medição do orçamento). */
-export const TRIANGULOS_POR_FRUTO = 20;
-
 /**
  * F2 (item 3): o cogumelo — chapéu em cúpula achatada (8 gomos, 2 anéis) e pé
  * de 6 lados, base na origem, chapéu de raio 1 a ~1,1 de altura. O atributo
@@ -98,7 +95,6 @@ export function geometriaCogumelo(): THREE.BufferGeometry {
   geometriaCogumeloBase = geo;
   return geo;
 }
-export const TRIANGULOS_POR_COGUMELO = 40;
 
 /** O material dos cogumelos: o pé e o avesso do chapéu claros, o chapéu na cor da instância. */
 export function criarMaterialCogumelo(): THREE.MeshLambertMaterial {
@@ -570,12 +566,6 @@ function contarDoGrupo(pontos: Float32Array, cogumelos: boolean): number {
   return n;
 }
 
-/** A camada de um chunk, ou `null` se o chunk não tem fruto possível. */
-export function criarCamadaFruto(pontos: Float32Array, material: THREE.Material): CamadaFruto | null {
-  if (pontos.length < PASSO_FRUTO) return null;
-  return criarCamadasFruto(pontos, material, null)[0] ?? null;
-}
-
 /**
  * F2: as camadas de um chunk — a dos frutos (icosaedro) e, com
  * `materialCogumelo`, a dos cogumelos (chapéu e pé), cada uma uma instância
@@ -613,17 +603,6 @@ export function atualizarFrutos(fracao: number): void {
 export function refazerFrutos(): void {
   if (ultimaFracao === null) return;
   for (const c of vivas) c.atualizar(ultimaFracao);
-}
-
-/** Medição: camadas vivas, frutos visíveis e triângulos deles. */
-export function medirFrutos(): { camadas: number; desenhos: number; visiveis: number; triangulos: number } {
-  let desenhos = 0, visiveis = 0, triangulos = 0;
-  for (const c of vivas) {
-    if (c.visiveis > 0) desenhos++;
-    visiveis += c.visiveis;
-    triangulos += c.visiveis * (c.malha.userData.tipo === 'cogumelo' ? TRIANGULOS_POR_COGUMELO : TRIANGULOS_POR_FRUTO);
-  }
-  return { camadas: vivas.size, desenhos, visiveis, triangulos };
 }
 
 // --- E3c: balançar e derrubar ---------------------------------------------------

@@ -16,13 +16,7 @@ const doNavegador: FonteArmazenamento = () => localStorage;
  * save e as preferências do jogador ficam como estavam); a leitura continua.
  * Ligado já na carga do módulo pelo `?ensaio=1`, antes de qualquer gravação.
  */
-let gravacaoBloqueada = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ensaio') === '1';
-export function bloquearGravacao(): void {
-  gravacaoBloqueada = true;
-}
-export function gravacaoEstaBloqueada(): boolean {
-  return gravacaoBloqueada;
-}
+const gravacaoBloqueada = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ensaio') === '1';
 
 /** AC21: as escolhas do jogador que o ensaio deixou de lado (chave → o que ele tinha), para o resultado. */
 export const ESCOLHAS_IGNORADAS: Record<string, string | null> = {};

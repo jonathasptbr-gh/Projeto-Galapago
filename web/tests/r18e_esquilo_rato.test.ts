@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CenarioVivo, DEFS_CENA, alturaDoBuraco, type ContextoCena, type MundoCena, type Ser } from '../src/sim/cenario_vivo';
 import { DEFS_MICRO, ESPECIES_MICRO, Microfauna, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
-import { DEGRAUS, ESCADA, NOME_ITEM } from '../src/sim/dieta';
+import { ESCADA, NOME_ITEM } from '../src/sim/dieta';
 import { ESCALA_ARVORE, ESCALA_FLORA, galhoDaArvore, type AssetPlanoFlora } from '../src/sim/flora_plano';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
 import type { ArvoreMapa } from '../src/sim/mapa/vegetacao';
-import { DESENHO_CENA, TRIANGULOS_CENA, geometriaDoCenario, orientacaoDoEsquilo } from '../src/cenario_vivo_view';
-import { DESENHO, TRIANGULOS_DESENHO, geometriaDasFormas } from '../src/microfauna_view';
+import { DESENHO_CENA, geometriaDoCenario, orientacaoDoEsquilo } from '../src/cenario_vivo_view';
+import { DESENHO, geometriaDasFormas } from '../src/microfauna_view';
+import { TRIANGULOS_CENA, TRIANGULOS_DESENHO } from './triangulos_bichos';
 import { COMPRIMENTO_BICHO, desenharEsquilo, desenharRato, novaMalhaBicho, poseDoBicho } from '../src/bichos_forma';
 import microDados from '../../dados/microfauna.json';
 
@@ -27,7 +28,6 @@ describe('R18e — sem lagostim e sem lagartixa', () => {
       expect(ESPECIES_MICRO as readonly string[]).not.toContain(nome);
       expect(Object.keys(ESCADA)).not.toContain(nome);
       expect(Object.keys(NOME_ITEM)).not.toContain(nome);
-      expect(DEGRAUS.flat() as string[]).not.toContain(nome);
       expect(Object.keys(DEFS_MICRO.especies)).not.toContain(nome);
       expect(JSON.stringify(microDados).toLowerCase()).not.toContain(nome);
     }

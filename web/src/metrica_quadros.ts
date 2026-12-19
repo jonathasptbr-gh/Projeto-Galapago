@@ -77,11 +77,6 @@ export class MetricaQuadros {
     return this._duracaoJanelaMs;
   }
 
-  /** Quantos quadros estão na janela rolante. */
-  get quadros(): number {
-    return this.quantidade;
-  }
-
   /** O próximo intervalo não entra (primeiro quadro, volta de aba oculta). */
   ignorarProximo(): void {
     this.ignorar = true;
@@ -151,15 +146,6 @@ export class MetricaQuadros {
   /** Percentil `p` (0–100) do intervalo de quadro, em ms, na janela rolante. */
   percentil(p: number): number {
     return percentilOrdenado(this.ordenadas(), p);
-  }
-
-  /** Maior intervalo de quadro (ms) na janela rolante. */
-  get maximo(): number {
-    let maior = 0;
-    for (let i = 0; i < this.quantidade; i++) {
-      maior = Math.max(maior, this.buffer[(this.inicio + i) % MAX_AMOSTRAS]);
-    }
-    return maior;
   }
 
   /** FPS, p95, p99 e máximo de uma vez (uma ordenação só). */

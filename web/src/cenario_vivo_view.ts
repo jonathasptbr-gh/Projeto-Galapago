@@ -6,7 +6,7 @@ import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { CenarioVivo, DEFS_CENA, maxPlantasCena, raioDoTroncoEm, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
-import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho, triangulosDe, type V3 } from './bichos_forma';
+import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho, type V3 } from './bichos_forma';
 
 /**
  * CENÁRIO VIVO (E3e): o desenho e a ligação. A regra é `sim/cenario_vivo.ts`.
@@ -257,8 +257,6 @@ const COR = { esquilo: 0x8a4e2a, corpoBorboleta: 0x2a2420, buraco: 0x120c08 };
 export const DESENHO_CENA = { ico: 0, esquilo: 1, buraco: 2 } as const;
 /** R18e: as partes da malha (`aParte`): o icosaedro, o corpo do esquilo, o que se mexe nele (patas e cauda) e o buraco. */
 const PARTE_CENA = { ico: 0, esquilo: 1, esquiloMove: 2, buraco: 3 } as const;
-/** R18e: triângulos por desenho (a instância processa todos; só os dela ganham pixel). */
-export const TRIANGULOS_CENA = { ico: 20, esquilo: triangulosDe(desenharEsquilo), buraco: 8 } as const;
 /**
  * R18e/R18d: o comprimento desenhado do esquilo (m, focinho à ponta da
  * cauda), o mesmo de perto e de longe. O real é ~0,4 m; o piso de leitura é o

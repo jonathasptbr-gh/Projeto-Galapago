@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import defsJson from '../src/data/necessidades.json';
 import calendario from '../src/data/calendario.json';
-import { Necessidades, fraseDaMorte, type DefsNecessidades } from '../src/sim/necessidades';
+import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
 import {
   COMIDAS,
   Comidos,
@@ -85,15 +85,8 @@ describe('comer e beber (E2)', () => {
     expect(m.vida).toBe(1);
   });
 
-  it('o dano direto da mordida (comer com vida) ainda mata com a causa veneno', () => {
-    const n = new Necessidades(DEFS, S_DIA);
-    n.fome = 0.5;
+  it('a mordida do tóxico dá a fome do tóxico', () => {
     expect(fomeDaMordida(C, 'mata_moscas')).toBe(C.toxico_fome);
-    let morreu = false;
-    for (let i = 0; i < 20 && !morreu; i++) morreu = n.comer(0, 0.25);
-    expect(morreu).toBe(true);
-    expect(n.morta).toBe(true);
-    expect(fraseDaMorte(n.causa)).toBe('MORREU ENVENENADO');
   });
 
   it('bebe na beira de qualquer água e beber repõe a sede', () => {
@@ -104,7 +97,7 @@ describe('comer e beber (E2)', () => {
     expect(naBeira(prof, 2, 0, C.beira)).toBe(false);
     const n = new Necessidades(DEFS, S_DIA);
     n.sede = 0.1;
-    const base = { ligada: true, morta: false, parada: true, paradaS: 1, desdeMordidaS: 0, fome: 1, sede: n.sede, naBeira: true, temComida: false };
+    const base = { ligada: true, morta: false, parada: true, paradaS: 1, desdeMordidaS: 0, fome: 1, sede: n.sede, naBeira: true };
     expect(decidirComer(base, C)).toBe('beber');
     expect(decidirComer({ ...base, naBeira: false }, C)).toBe('nada');
     for (let t = 0; t < 10; t += 1 / 60) n.beber(1 / 60, C.sede_por_segundo);
@@ -114,7 +107,7 @@ describe('comer e beber (E2)', () => {
   });
 
   it('só come parada há tempo, com fome e no ritmo da mordida', () => {
-    const base = { ligada: true, morta: false, parada: true, paradaS: 1, desdeMordidaS: 5, fome: 0.5, sede: 1, naBeira: false, temComida: true };
+    const base = { ligada: true, morta: false, parada: true, paradaS: 1, desdeMordidaS: 5, fome: 0.5, sede: 1, naBeira: false };
     expect(decidirComer(base, C)).toBe('morder');
     expect(decidirComer({ ...base, parada: false }, C)).toBe('nada');
     expect(decidirComer({ ...base, paradaS: C.parado_para_agir / 2 }, C)).toBe('nada');
@@ -178,7 +171,7 @@ describe('comer e beber (E2)', () => {
   });
 
   it('desligada, nada muda: sem decisão, sem nada escondido', () => {
-    const base = { ligada: false, morta: false, parada: true, paradaS: 9, desdeMordidaS: 9, fome: 0, sede: 0, naBeira: true, temComida: true };
+    const base = { ligada: false, morta: false, parada: true, paradaS: 9, desdeMordidaS: 9, fome: 0, sede: 0, naBeira: true };
     expect(decidirComer(base, C)).toBe('nada');
     // Sem registro (a opção desligada limpa o registro), o desenho é o de antes.
     const p = moita('mirtilo');

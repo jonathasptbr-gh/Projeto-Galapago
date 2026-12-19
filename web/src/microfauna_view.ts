@@ -5,7 +5,7 @@ import {
 } from './sim/microfauna';
 import { luzDaAgua } from './agua_relevo_view';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
-import { GLSL_BICHO_ANIMA, desenharRato, novaMalhaBicho, poseDoBicho, triangulosDe, COMPRIMENTO_BICHO } from './bichos_forma';
+import { GLSL_BICHO_ANIMA, desenharRato, novaMalhaBicho, poseDoBicho, COMPRIMENTO_BICHO } from './bichos_forma';
 
 /**
  * MICROFAUNA (E3d): o desenho e a ligação. A regra é `sim/microfauna.ts`.
@@ -283,8 +283,6 @@ export function pontoDaCabeca(p: readonly [number, number, number], bicaCabeca: 
 export const COMPRIMENTO_MALHA = { passaro: 0.93, sapo: 0.82 } as const;
 
 type V3 = [number, number, number];
-/** Triângulos por instância, por desenho (a instância processa todos; só os dela ganham pixel). */
-export const TRIANGULOS_DESENHO = { ico: 20, passaro: 39, sapo: 98, rato: triangulosDe(desenharRato) } as const;
 /** R18e: o rato (`bichos_forma.desenharRato`, focinho à ponta da cauda): cores do dorso, do ventre e da pele (orelha, pata, cauda). */
 export const RATO = { real: 0.3, dorso: 0x6e6258, ventre: 0xcdbfa8, pele: 0xc4978a } as const;
 
@@ -684,8 +682,6 @@ export function orientarAve(a: AveDesenhada, nx: number, ny: number, nz: number,
 const PARTE_AGUA = { quad: 0, peixe: 1 } as const;
 /** B51c: o tom de cada face do peixe (`aTom`). */
 const TOM_PEIXE = { dorso: 0, flanco: 1, ventre: 2, nadadeira: 3 } as const;
-/** B51c: triângulos da malha da água: o quad (2) e o peixe (corpo 48, cauda 6, dorsal 2, peitorais 4). */
-export const TRIANGULOS_AGUA = { quad: 2, peixe: 60 } as const;
 /**
  * B51c: o corpo do peixe (unidades da malha, comprimento 1: focinho em
  * x = +0,5, ponta da cauda em −0,5): as estações do fuso (x, meia-altura de

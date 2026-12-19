@@ -135,14 +135,6 @@ export function montarRoteiro(cfg: ConfigMapaTestes, curto = false): PassoMapa[]
   return passos;
 }
 
-/** Duração prevista no aparelho (s), sem as esperas de carga nem as etapas. */
-export function duracaoPrevistaS(cfg: ConfigMapaTestes): number {
-  const t = cfg.tempos;
-  const estacoes = cfg.estacoes.length * cfg.climas.length * (t.aquecer_s + t.medir_s);
-  const percurso = cfg.percurso.trechos.reduce((s, tr) => s + tr.max_s, 0);
-  return estacoes + percurso;
-}
-
 export interface ResumoQuadros {
   quadros: number;
   media_ms: number;

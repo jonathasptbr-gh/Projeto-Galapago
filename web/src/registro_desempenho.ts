@@ -137,7 +137,6 @@ export const ETAPAS = [
 ] as const;
 
 export type NomeFase = (typeof FASES)[number];
-export type NomeEtapa = (typeof ETAPAS)[number];
 
 function indices<T extends readonly string[]>(nomes: T, base: number): { [K in T[number]]: number } {
   const r = {} as Record<string, number>;
@@ -170,31 +169,28 @@ export const X = (() => {
     buffers: b + 5,
     /** Texturas de GL criadas. */
     texturas: b + 6,
-    /** Geometrias e texturas do `renderer.info.memory` no fim do quadro. */
-    geo: b + 7,
-    tex: b + 8,
     /**
      * Coletas de lixo GRANDES vistas no intervalo até este quadro (o canário
      * de `FinalizationRegistry` do `main`; as pequenas, do jovem, não contam).
      */
-    gc: b + 9,
+    gc: b + 7,
     /**
      * Lote 8: o job mais lento da montagem de chunk neste quadro (`prep_passo`
      * ou `prep_ultimo`): índice + 1 em `NOMES_JOBS` (0 = nenhum), ms, chunk,
      * se tinha os dados do Worker (1/0), a etapa (índice em `E`) e quantos
      * jobs o quadro rodou.
      */
-    picoJob: b + 10,
-    picoMs: b + 11,
-    picoCx: b + 12,
-    picoCz: b + 13,
-    picoDados: b + 14,
-    picoEtapa: b + 15,
-    jobs: b + 16,
+    picoJob: b + 8,
+    picoMs: b + 9,
+    picoCx: b + 10,
+    picoCz: b + 11,
+    picoDados: b + 12,
+    picoEtapa: b + 13,
+    jobs: b + 14,
   } as const;
 })();
 /** Colunas por quadro no anel. */
-export const COLUNAS = N_FASES + N_ETAPAS + 17;
+export const COLUNAS = N_FASES + N_ETAPAS + 15;
 /**
  * Nomes dos jobs da montagem de um chunk, na ordem de `mundo_chunks`
  * (`criarChunk`; a lista única: o registro é puro e não importa a cena).
@@ -580,8 +576,6 @@ export interface ContadoresQuadro {
   programas: number;
   buffers: number;
   texturas: number;
-  geo: number;
-  tex: number;
 }
 
 /** Instantâneo para a série (lido pelo `main` a cada 10 s). */
@@ -782,7 +776,6 @@ export class RegistroDesempenho {
   /** Soma `ms` a uma etapa (medida por quem a executou). */
   etapa(e: number, ms: number): void {
     if (this.emQuadro) this.atual[e] += ms;
-    else if (e === E.msg_worker) this.msgPendente += ms;
   }
 
   /** A mensagem do Worker chegou fora do quadro. */
@@ -853,8 +846,6 @@ export class RegistroDesempenho {
     a[X.programas] = c.programas;
     a[X.buffers] = c.buffers;
     a[X.texturas] = c.texturas;
-    a[X.geo] = c.geo;
-    a[X.tex] = c.tex;
     // Anel.
     if (this.nAnel === CAP_QUADROS) {
       this.inicioAnel = (this.inicioAnel + 1) % CAP_QUADROS;
@@ -918,12 +909,6 @@ export class RegistroDesempenho {
     return ((this.inicioAnel + this.nAnel - 1) % CAP_QUADROS) * COLUNAS;
   }
 
-  /** Trabalho (ms) do último quadro fechado. */
-  get ultimoTrabalho(): number {
-    const off = this.ultimaLinha();
-    return off < 0 ? 0 : this.anel[off + X.trabalho];
-  }
-
   /**
    * Um intervalo longo (chamado no início do quadro que o fecha, depois do
    * `iniciarQuadro`): guarda numa vaga as fases do quadro anterior. `heapMb`
@@ -958,11 +943,6 @@ export class RegistroDesempenho {
     v.gc = this.atual[X.gc];
     const p = this.pioresIntervalo.oferecer(ms);
     if (p) copiarVaga(v, p);
-  }
-
-  /** Quantos quadros lentos guardados. */
-  get quantidadeLentos(): number {
-    return this.nLentos;
   }
 
   /**

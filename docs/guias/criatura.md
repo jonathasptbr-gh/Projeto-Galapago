@@ -227,7 +227,7 @@ números provisórios no bloco `barra` de
 - **No topo e no tom do bioma (R15):** a barra fica no **topo da tela**, à
   direita do cartão (marca, versão e ⚙), abaixo da área segura (câmera
   furada do S24) e recuada da lateral segura na paisagem; a fase e o aviso
-  ficam logo embaixo dela (bloco `barra.topo`, `lugarNoTopo`). As cores
+  ficam logo embaixo dela (bloco `barra.topo`). As cores
   ficam as mesmas, mas o **tom** segue o bioma onde ela está
   (`biomaNoPonto`, lido a cada 0,5 s em [`barra_tom.ts`](../../web/src/barra_tom.ts)):
   saturação × 0,62–0,82, brilho × 0,86–0,97 e o matiz puxado de leve para

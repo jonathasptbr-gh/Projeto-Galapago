@@ -168,19 +168,3 @@ export function chaoDaCelula(c: CampoNiveis, x: number, z: number, modo: 'min' |
   }
   return modo === 'min' ? min : modo === 'max' ? max : soma / (r * r);
 }
-
-/** Perfil de diagnóstico, passo máximo em u e extremos inclusos.
- * NÃO é teste de colisão varrida; a regra de andar só muda na T3.
- */
-export function amostrarSegmento(
-  c: CampoNiveis, a: [number, number], b: [number, number], passo = 0.125,
-): Array<{ x: number; z: number; altura: number }> {
-  const distancia = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (!Number.isFinite(passo) || passo <= 0 || !Number.isFinite(distancia)) throw new Error('segmento inválido');
-  const n = Math.max(1, Math.ceil(distancia / passo));
-  if (n > 100_000) throw new Error('segmento excede o orçamento de amostras');
-  return Array.from({ length: distancia === 0 ? 1 : n + 1 }, (_, i) => {
-    const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n;
-    return { x, z, altura: alturaEm(c, x, z) };
-  });
-}

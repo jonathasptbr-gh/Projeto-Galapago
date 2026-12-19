@@ -678,7 +678,7 @@ export function criarSobrevivencia(opts: {
     // E1b: saciada é relativo à caixa (a fome não passa da vida).
     const teto = Math.max(1e-6, nec.vida);
     const base = { ligada, morta: nec.morta, parada, paradaS, desdeMordidaS: desdeMordida, fome: nec.fome / teto, sede: nec.sede / teto, naBeira: beira };
-    const faz = decidirComer({ ...base, temComida: true, bebendo }, C);
+    const faz = decidirComer({ ...base, bebendo }, C);
     if (faz === 'beber') {
       if (!bebendo) afinidade.atender('beber', nec.sede / teto);
       bebendo = true;
@@ -736,12 +736,11 @@ export function criarSobrevivencia(opts: {
     if (pelaMarca && jaRecusava) afinidade.mandouRecusado(true);
     if (semComerS > 10) afinidade.atender('comer', nec.fome / teto);
     semComerS = 0;
-    let morreu = false;
     if (achado.podre && !toxico) {
       // E3c: o podre faz mal leve — o envenenado curto e pouca fome; não vira recusa da espécie.
       const m = mordidaPodre(C, achado.especie);
       nec.envenenar(m.venenoS);
-      morreu = nec.comer(m.fome * aproveitamento(dieta, 'fruta'), 0, m.sede);
+      nec.comer(m.fome * aproveitamento(dieta, 'fruta'), m.sede);
       contar('fruta');
       avisar(`${nome} PODRE: FEZ MAL`, 2.4);
     } else if (toxico) {
@@ -749,13 +748,12 @@ export function criarSobrevivencia(opts: {
       const g = recusas.passouMal(achado.especie);
       avisar(`${nome}: FEZ MAL${g > 1 ? ` (RECUSA ${g})` : ''}`, 2.4);
     } else {
-      morreu = nec.comer(nutricao(dieta, 'fruta', fomeDaMordida(C, achado.especie)), 0, sedeDaMordida(C, achado.especie));
+      nec.comer(nutricao(dieta, 'fruta', fomeDaMordida(C, achado.especie)), sedeDaMordida(C, achado.especie));
       contar('fruta');
       ciclo.viver('fruta');
       avisar(`COMEU ${nome}`, 1.6);
     }
     desenharBarras();
-    if (morreu) morrer();
   };
 
   /**

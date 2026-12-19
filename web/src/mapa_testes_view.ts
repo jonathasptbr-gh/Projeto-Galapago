@@ -5,7 +5,7 @@
  * Entrar: o botão grava o save do jogador como sempre (vida e edições), guarda
  * na aba (`sessionStorage`) o endereço de volta e recarrega com `?ensaio=1`.
  * No ensaio o boot usa a semente do `mapa_testes.json`, não lê a vida nem as
- * edições guardadas e o armazenamento não grava nada (`bloquearGravacao`): o
+ * edições guardadas e o armazenamento não grava nada (o `?ensaio=1` em `armazenamento.ts`): o
  * save do jogador não é tocado. No fim (ou CANCELAR, ou o app para o fundo) o
  * resultado vai para a aba e o jogo recarrega o endereço de volta, que abre o
  * save dele; ali o resultado aparece em MEDIÇÃO E TESTES (COPIAR RESULTADO) e

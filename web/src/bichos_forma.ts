@@ -253,13 +253,6 @@ export function desenharRato(m: MalhaBicho, parte: number, parteMove: number): v
   }
 }
 
-/** Triângulos de cada desenho (a malha inteira de cada um). */
-export function triangulosDe(desenhar: (m: MalhaBicho, p: number, q: number) => void): number {
-  const m = novaMalhaBicho();
-  desenhar(m, 0, 0);
-  return m.pos.length / 9;
-}
-
 /**
  * GLSL: a pose do vértice do bicho — `passada` (rad) gira as pernas no
  * quadril (× o sinal), `cauda` (rad) balança a cauda de lado e `curva` (rad)

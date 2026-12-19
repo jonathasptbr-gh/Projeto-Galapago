@@ -40,15 +40,6 @@ export interface DefsDieta {
 export const ESCADA: Readonly<Record<ItemEscada, number>> = (microJson as unknown as { escada: Record<ItemEscada, number> }).escada;
 export const DEFS_DIETA: Readonly<DefsDieta> = (microJson as unknown as { dieta: DefsDieta }).dieta;
 
-/** Os degraus da escada, do mais fraco ao mais forte (cada grupo com a mesma qualidade). */
-export const DEGRAUS: readonly (readonly ItemEscada[])[] = [
-  ['grama', 'insetos'],
-  ['rato', 'passaro', 'sapo', 'cigarra'],
-  ['peixe'],
-  ['fruta'],
-  ['presa'],
-];
-
 export function categoriaDe(item: ItemEscada): Categoria {
   if (item === 'grama' || item === 'fruta' || item === 'presa') return item;
   return 'micro';

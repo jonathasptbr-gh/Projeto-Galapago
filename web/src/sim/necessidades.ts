@@ -44,8 +44,6 @@ export type Receita = Partial<Record<Necessidade, number>>;
 export type Evento = 'comando' | 'pulo' | 'bote' | 'cratera' | 'fogo' | 'vento' | 'esbarrao' | 'mordida';
 /** Gastos contínuos, por segundo real de uso (correr = água, E2b). */
 export type EventoContinuo = 'agua';
-/** As habilidades (fome zerada não as deixa sair). */
-export const HABILIDADES: readonly (Evento | EventoContinuo)[] = ['cratera', 'agua', 'vento', 'fogo'];
 /** Eventos de movimento: sede zerada não os deixa sair. */
 const MOVIMENTO: readonly Evento[] = ['pulo', 'bote', 'esbarrao'];
 
@@ -332,24 +330,13 @@ export class Necessidades {
   }
 
   /**
-   * E2: uma mordida — repõe `fome` (até a vida) e tira `vida` (dano direto;
-   * o tóxico do E3b é `envenenar`). E3b: a fruta suculenta repõe também
-   * `sede`. Devolve true se a mordida matou.
+   * E2: uma mordida — repõe `fome` (até a vida; o tóxico do E3b é
+   * `envenenar`). E3b: a fruta suculenta repõe também `sede`.
    */
-  comer(fome: number, vida = 0, sede = 0): boolean {
-    if (this.morta) return false;
+  comer(fome: number, sede = 0): void {
+    if (this.morta) return;
     this.fome = Math.min(clamp01(this.vida), this.fome + Math.max(0, fome));
     if (sede > 0) this.sede = Math.min(clamp01(this.vida), this.sede + sede);
-    if (vida > 0) {
-      this.vida = Math.max(0, this.vida - vida);
-      this.apertar();
-      if (this.vida <= 0) {
-        this.causa = 'veneno';
-        this.morta = true;
-        return true;
-      }
-    }
-    return false;
   }
 
   /** E2: beber `dt` segundos a `porSegundo` de sede por segundo (até a vida). */

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Comidos, procurarNoBuffer } from '../src/sim/comer';
 import {
-  DEGRAUS, ESCADA, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta,
+  ESCADA, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta, type ItemEscada,
 } from '../src/sim/dieta';
 import {
   E3C, ESPECIES_FRUTO, FRUTOS_TESTE, PASSO_FRUTO, estadoAgora, fenologiaDe, indiceDaEspecie, novosBuffersFruto, posicaoNaQueda, preencherFrutos,
@@ -72,6 +72,15 @@ describe('E3d — dieta', () => {
 });
 
 describe('E3d — escada de qualidade', () => {
+  /** Os degraus da escada, do mais fraco ao mais forte (cada grupo com a mesma qualidade). */
+  const DEGRAUS: readonly (readonly ItemEscada[])[] = [
+    ['grama', 'insetos'],
+    ['rato', 'passaro', 'sapo', 'cigarra'],
+    ['peixe'],
+    ['fruta'],
+    ['presa'],
+  ];
+
   it('grama e insetos < rato, pássaro, sapo, cigarra < peixe < fruta < presa', () => {
     for (let i = 0; i < DEGRAUS.length; i++) {
       const v = ESCADA[DEGRAUS[i][0]];

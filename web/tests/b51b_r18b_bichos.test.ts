@@ -4,9 +4,10 @@ import {
   DEFS_MICRO, LAMA_SAPO_FOLGA, Microfauna, lamaDoSapo, margemAberta, sapoNaLama, type ContextoMicro, type MundoMicro,
 } from '../src/sim/microfauna';
 import {
-  AVES, COMPRIMENTO_MALHA, ONDA_MICRO, PISO_LEITURA, TRIANGULOS_DESENHO, aveDe, criarMicrofaunaView, geometriaDasFormas,
+  AVES, COMPRIMENTO_MALHA, ONDA_MICRO, PISO_LEITURA, aveDe, criarMicrofaunaView, geometriaDasFormas,
   grupoDeAves, poseDoPassaro, tamanhoDeLeitura, type MundoMicroView,
 } from '../src/microfauna_view';
+import { TRIANGULOS_DESENHO } from './triangulos_bichos';
 
 /**
  * B51b: um lago de mentira — água visível para x ≥ 21 (`borda` = x − 21),

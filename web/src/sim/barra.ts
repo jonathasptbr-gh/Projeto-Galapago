@@ -390,7 +390,7 @@ export function coresNoTom(tom: TomBioma, d: DefsTomBarra): Record<CorBarra, { b
  * (TG2: "maior, até as bordas"): sem estado aceso ela vai até a borda
  * esquerda; cada estado (frio, calor, queimadura, envenenado) que acende
  * empurra o começo `estado_px` (a barra encolhe para ele caber à esquerda).
- * Devolve o canto esquerdo e o topo, em px CSS.
+ * Medidas em px CSS; o CSS faz a conta (variáveis postas por `barra_tom.ts`).
  */
 export interface LugarBarraTopo {
   /** Da borda esquerda (dentro da área segura) até a barra, sem estado aceso. */
@@ -401,15 +401,4 @@ export interface LugarBarraTopo {
   topo_px: number;
   /** Da borda direita da tela (dentro da área segura): o ⚙ e a folga. */
   direita_px: number;
-}
-
-export function lugarNoTopo(
-  l: LugarBarraTopo,
-  seguro: { topo: number; esquerda: number; direita: number },
-  larguraTela: number,
-  estados = 0,
-): { esquerda: number; topo: number; largura: number } {
-  const esquerda = seguro.esquerda + l.esquerda_px + estados * l.estado_px;
-  const direita = larguraTela - seguro.direita - l.direita_px;
-  return { esquerda, topo: seguro.topo + l.topo_px, largura: Math.max(0, direita - esquerda) };
 }

@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DEFS_MICRO, Microfauna, type ContextoMicro, type MundoMicro } from '../src/sim/microfauna';
 import {
-  AGUA_MICRO, ARRANQUE_AVANCO, COMPRIMENTO_MALHA, NADO, TRIANGULOS_AGUA, TRIANGULOS_DESENHO, avancoDoArranque, criarMicrofaunaView,
+  AGUA_MICRO, ARRANQUE_AVANCO, COMPRIMENTO_MALHA, NADO, avancoDoArranque, criarMicrofaunaView,
   geometriaDaAgua, geometriaDasFormas, passoDoPeixe, type MundoMicroView, type PeixeDesenhado,
 } from '../src/microfauna_view';
+import { TRIANGULOS_AGUA, TRIANGULOS_DESENHO } from './triangulos_bichos';
 
 /** B51c: o lago de mentira do B51b — água visível para x ≥ 21, margem aberta em 17 ≤ x < 20 (z ≥ 0). */
 const mundo: MundoMicro = {

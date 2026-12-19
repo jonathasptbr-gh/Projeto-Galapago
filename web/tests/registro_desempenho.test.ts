@@ -40,7 +40,7 @@ function relogio(): { agora: () => number; passo: (ms: number) => void; t: () =>
   return { agora: () => t, passo: (ms) => (t += ms), t: () => t };
 }
 
-const SEM: ContadoresQuadro = { envios: 0, bytes: 0, programas: 0, buffers: 0, texturas: 0, geo: 0, tex: 0 };
+const SEM: ContadoresQuadro = { envios: 0, bytes: 0, programas: 0, buffers: 0, texturas: 0 };
 
 /** Um quadro com `corpo` e `render` em ms; o resto do intervalo fica fora. */
 function quadro(r: RegistroDesempenho, c: ReturnType<typeof relogio>, intervalo: number, corpo: number, render: number,
@@ -116,7 +116,6 @@ describe('registro detalhado — fases do quadro', () => {
     r.marca(F.render);
     c.passo(0.5);
     r.fecharQuadro(SEM, false);
-    expect(r.ultimoTrabalho).toBeCloseTo(9.5, 9);
     const res = r.resumoFases(10) as { fases: Record<string, number[]>; etapas_streaming: Record<string, number[]>; trabalho: number[] };
     expect(res.fases.corpo[0]).toBe(3);
     expect(res.fases.resto[0]).toBe(0.5);
@@ -418,7 +417,7 @@ describe('registro detalhado — lote 8: piores da sessão, pico de job e abertu
       r.marca(F.render);
       r.fecharQuadro(SEM, false);
     }
-    expect(r.quantidadeLentos).toBe(MAX_LENTOS);
+    expect(r.lentos(true).length).toBe(MAX_LENTOS);
     expect(r.lentos(true).some((l) => l.ms === 1148)).toBe(false);
     const piores = r.piores(true) as { por_intervalo: Array<{ ms: number; pref: string }> };
     expect(piores.por_intervalo.length).toBe(MAX_PIORES);
@@ -476,7 +475,7 @@ describe('registro detalhado — lote 8: piores da sessão, pico de job e abertu
     r.marcosAbertura.quadroDaTela = 2;
     r.marcosAbertura.esperaGpuMs = 980;
     expect(Array.from(r.histograma.sessao).reduce((a, b) => a + b, 0)).toBe(1);
-    expect(r.quantidadeLentos).toBe(0);
+    expect(r.lentos(true).length).toBe(0);
     expect(r.maxSessao[F.render]).toBe(4);
     const a = r.resumoAbertura() as { quadros: Array<Record<string, unknown>>; tela_saiu_no_quadro: number; espera_gpu_q1_ms: number };
     expect(a.tela_saiu_no_quadro).toBe(2);

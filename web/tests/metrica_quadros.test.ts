@@ -92,7 +92,7 @@ describe('métrica de quadros — FPS real', () => {
     expect(r.p99).toBe(1000);
     expect(r.p95).toBe(16.7);
     // O grampo antigo (dt ≤ 0,1 s) teria contado 100 ms, não 1000.
-    expect(m.maximo).toBe(1000);
+    expect(m.resumo().maximo).toBe(1000);
   });
 
   it('o engasgo sai da janela rolante depois de 10 s de quadros', () => {
@@ -100,10 +100,10 @@ describe('métrica de quadros — FPS real', () => {
     m.registrar(1000);
     // 10 s depois (600 × 16,7 = 10 020 ms) o engasgo já não cabe na janela.
     rodar(m, 16.7, 600);
-    expect(m.maximo).toBe(16.7);
+    expect(m.resumo().maximo).toBe(16.7);
     expect(m.resumo().p99).toBe(16.7);
     // A janela cobre pelo menos 10 s e não sobra amostra além do necessário.
-    const q = m.quadros;
+    const q = m.resumo().quadros;
     expect(q * 16.7).toBeGreaterThanOrEqual(JANELA_ROLANTE_MS);
     expect((q - 1) * 16.7).toBeLessThan(JANELA_ROLANTE_MS);
   });
@@ -111,8 +111,8 @@ describe('métrica de quadros — FPS real', () => {
   it('o teto de amostras encurta a janela em tempo, sem crescer', () => {
     const m = new MetricaQuadros();
     rodar(m, 1, 3 * MAX_AMOSTRAS); // 3600 quadros de 1 ms = 3,6 s
-    expect(m.quadros).toBe(MAX_AMOSTRAS);
-    expect(m.maximo).toBe(1);
+    expect(m.resumo().quadros).toBe(MAX_AMOSTRAS);
+    expect(m.resumo().maximo).toBe(1);
   });
 
   it('percentis corretos numa amostra conhecida (posto mais próximo)', () => {
@@ -131,7 +131,7 @@ describe('métrica de quadros — FPS real', () => {
     expect(m.percentil(95)).toBe(19);
     expect(m.percentil(99)).toBe(20);
     expect(m.percentil(50)).toBe(10);
-    expect(m.maximo).toBe(20);
+    expect(m.resumo().maximo).toBe(20);
     expect(m.resumo()).toMatchObject({ p95: 19, p99: 20, maximo: 20, quadros: 20 });
   });
 
@@ -142,12 +142,12 @@ describe('métrica de quadros — FPS real', () => {
     m.ignorarProximo();
     m.reiniciar();
     expect(m.fps).toBeNull();
-    expect(m.quadros).toBe(0);
-    expect(m.maximo).toBe(0);
+    expect(m.resumo().quadros).toBe(0);
+    expect(m.resumo().maximo).toBe(0);
     expect(m.resumo()).toEqual({ fps: null, p95: 0, p99: 0, maximo: 0, quadros: 0 });
     // O "ignorar" também foi esquecido: o próximo quadro conta.
     m.registrar(16.7);
-    expect(m.quadros).toBe(1);
+    expect(m.resumo().quadros).toBe(1);
     // E a janela curta recomeça do zero (não herda os 30 quadros de antes).
     rodar(m, 16.7, 22);
     expect(m.fps).toBeNull();
@@ -159,10 +159,10 @@ describe('métrica de quadros — FPS real', () => {
     const m = new MetricaQuadros();
     m.ignorarProximo();
     expect(m.registrar(5000)).toBe(false); // a pausa da aba não vira engasgo
-    expect(m.quadros).toBe(0);
+    expect(m.resumo().quadros).toBe(0);
     m.registrar(16.7);
-    expect(m.quadros).toBe(1);
-    expect(m.maximo).toBe(16.7);
+    expect(m.resumo().quadros).toBe(1);
+    expect(m.resumo().maximo).toBe(16.7);
   });
 
   it('intervalo inválido não entra', () => {
@@ -170,7 +170,7 @@ describe('métrica de quadros — FPS real', () => {
     m.registrar(-3);
     m.registrar(Number.NaN);
     m.registrar(Number.POSITIVE_INFINITY);
-    expect(m.quadros).toBe(0);
+    expect(m.resumo().quadros).toBe(0);
     expect(m.fps).toBeNull();
   });
 });

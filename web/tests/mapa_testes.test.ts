@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import cfgJson from '../src/data/mapa_testes.json';
-import { FaseParada, maisPesada, montarRoteiro, percentil, resumirQuadros, validarConfig, duracaoPrevistaS, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { FaseParada, maisPesada, montarRoteiro, percentil, resumirQuadros, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+
+/** Duração prevista no aparelho (s), sem as esperas de carga nem as etapas. */
+function duracaoPrevistaS(cfg: ConfigMapaTestes): number {
+  const t = cfg.tempos;
+  const estacoes = cfg.estacoes.length * cfg.climas.length * (t.aquecer_s + t.medir_s);
+  const percurso = cfg.percurso.trechos.reduce((s, tr) => s + tr.max_s, 0);
+  return estacoes + percurso;
+}
 
 const cfg = cfgJson as unknown as ConfigMapaTestes;
 

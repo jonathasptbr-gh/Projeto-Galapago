@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   criarCampoNiveis, alturaEm, normalEm, normalDoVertice, inclinacaoEm,
-  chaoDaCelula, amostrarSegmento,
+  chaoDaCelula,
 } from '../src/sim/niveis';
 
 describe('campo de níveis — unidades e interpolação triangular', () => {
@@ -46,15 +46,6 @@ describe('campo de níveis — unidades e interpolação triangular', () => {
     }
   });
 
-  it('perfil inclui extremos, ponto parado e espaçamento máximo', () => {
-    const c = criarCampoNiveis([0, 0], 2, 2, 2, (x, z) => x + z);
-    const p = amostrarSegmento(c, [0, 0], [1, 1], 0.25);
-    expect(p[0]).toEqual({ x: 0, z: 0, altura: 0 });
-    expect(p.at(-1)).toEqual({ x: 1, z: 1, altura: 2 });
-    for (let i = 1; i < p.length; i++) expect(Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z)).toBeLessThanOrEqual(0.25);
-    expect(amostrarSegmento(c, [0, 0], [0, 0])).toHaveLength(1);
-  });
-
   it('recusa fora/NaN/infinito e orçamentos inválidos em vez de esconder com clamp', () => {
     const c = criarCampoNiveis([0, 0], 1, 1, 2, () => 0);
     for (const x of [-0.01, 1.01, NaN, Infinity]) expect(() => alturaEm(c, x, 0)).toThrow();
@@ -64,7 +55,5 @@ describe('campo de níveis — unidades e interpolação triangular', () => {
     expect(() => criarCampoNiveis([0, 0], 1, 1, 2, () => NaN)).toThrow();
     expect(() => criarCampoNiveis([0, 0], 1, 1, 2, () => 1e100)).toThrow();
     expect(() => criarCampoNiveis([0, 0], 1024, 1024, 4, () => 0)).toThrow();
-    expect(() => amostrarSegmento(c, [0, 0], [1, 1], 0)).toThrow();
-    expect(() => amostrarSegmento(c, [0, 0], [1, 1], 1e-10)).toThrow();
   });
 });

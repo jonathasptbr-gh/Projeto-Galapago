@@ -47,7 +47,6 @@ import { velocidadeDoPredador, type DefsPerigo } from './perigo';
 export type Especie = 'carnivoro' | 'herbivoro';
 export const ESPECIES: readonly Especie[] = ['carnivoro', 'herbivoro'];
 export type Motivo = 'fome' | 'territorio' | 'disputa' | 'cria';
-export const MOTIVOS: readonly Motivo[] = ['fome', 'territorio', 'disputa', 'cria'];
 export type TipoAtaque = 'mordida' | 'salto' | 'esbarrao';
 export type Trato = 'presa' | 'meio' | 'concorrente';
 export type Estado =

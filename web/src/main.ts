@@ -6,12 +6,11 @@ import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
-import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, sombraGuardada, ultimoCorteSombra } from './sombra_tela';
+import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, sombraGuardada, ultimoCorteSombra } from './sombra_tela';
 import { criarConferenciaSombra } from './sombra_conferencia';
-import { ultimoEncaixe } from './sombra_encaixe';
 import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
 import { aplicarTeto, proximoTeto, rotuloTeto, tetoAtual, tetoInicial } from './sombra_teto';
-import { estadoIndexadaTela, estadoSombraIndexada, ligarIndexadaNaTela } from './sombra_indexada';
+import { estadoSombraIndexada, ligarIndexadaNaTela } from './sombra_indexada';
 import { estadoSombraSimples } from './copa_sombra_simples';
 import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
@@ -658,7 +657,7 @@ desempenho.ignorarProximo();
 /** Envios à GPU, buffers/texturas criados e programas ligados (invólucros no contexto). */
 const contadorGl = ContadorGl.instalar(pipeline.renderer.getContext());
 /** O que o quadro passa ao fechar (reaproveitado: nada de objeto por quadro). */
-const contadoresQuadro: ContadoresQuadro = { envios: 0, bytes: 0, programas: 0, buffers: 0, texturas: 0, geo: 0, tex: 0 };
+const contadoresQuadro: ContadoresQuadro = { envios: 0, bytes: 0, programas: 0, buffers: 0, texturas: 0 };
 const amostraSerie: AmostraSerie = {
   fps: 0, p95: 0, heapMb: 0, geometrias: 0, texturas: 0, programas: 0, chunks: 0, triangulos: 0, chamadas: 0,
 };
@@ -2353,7 +2352,6 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   const ponto = solto ? solto.ponto : pontoEvento;
   const tocaveis = solto ? solto.tocaveis : tocaveisAgora(ponto);
   const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX);
-  ultimoToque = { ponto, tocaveis: tocaveis.map((t) => `${t.id}@${t.pos.x.toFixed(0)},${t.pos.y.toFixed(0)}`), acao: r.acao };
   if (r.acao === 'nada') return;
   if (!sobrevivencia.comando(r.acao)) return;
   // E3b: o toque no próprio animal a faz deitar (com sono) ou acordar.
@@ -2416,9 +2414,6 @@ function naTelaMundo(x: number, y: number, z: number): boolean {
   _vTela.set(x, y, z).project(rig.camera);
   return Math.abs(_vTela.x) <= 1 && Math.abs(_vTela.y) <= 1 && _vTela.z <= 1;
 }
-/** E2b: o último toque resolvido (conferência no navegador). */
-let ultimoToque: unknown = null;
-let ultimoImpacto: unknown = null;
 /** E2b: o ponto e os tocáveis do instante em que o dedo do toque saiu. */
 let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; t: number } | null = null;
 
@@ -3942,7 +3937,7 @@ function loop(now: number): void {
   // E2b: tiro = fogo — o impacto acende fogo (o gasto foi no toque). A
   // posição vem rebaseada após o shift acima.
   for (const p of corpo.drenarImpactos()) {
-    if (fogo) ultimoImpacto = { celula: mundo.celulaDe(p), acendeu: fogo.acender(mundo.celulaDe(p), ambienteDoFogo(0), agua ?? undefined) };
+    if (fogo) fogo.acender(mundo.celulaDe(p), ambienteDoFogo(0), agua ?? undefined);
     // R18: o fogo espanta e queima a microfauna perto do impacto.
     if (corpo.tiroComElemento) {
       const li = localDe(p);
@@ -4205,27 +4200,6 @@ function loop(now: number): void {
     hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
     atualizarHudTempo();
-    /* estado detalhado fica só no registro, não na tela
-    hud.setState({
-      emRota: corpo.emRota(),
-      barrado: corpo.barrado(),
-      trote: corpo.trotando(),
-      ataque: corpo.ataque,
-      carregando: corpo.carregando(),
-      carga: corpo.carga(),
-      cargaTiroS: corpo.cargaTiroS,
-      energia: corpo.energia,
-      correndo: corpo.correndo(),
-      atordoado: corpo.atordoado(),
-      planejando: !!gestos?.planejando(),
-      miraFinal: corpo.miraFinalId,
-      rotaT: corpo.rotaT,
-      totalRota: corpo.totalRota,
-      autonomia: corpo.autonomia,
-      noAr: corpo.noAr(),
-      habilidade: corpo.habilidadeAtiva(),
-    });
-    */
   }
   fecharQuadroDetalhado(preparando);
   if (telaCobrindo && quadroDoLaco === 1) {
@@ -4247,8 +4221,6 @@ function fecharQuadroDetalhado(preparando: boolean): void {
   c.programas = contadorGl?.programas ?? 0;
   c.buffers = contadorGl?.buffers ?? 0;
   c.texturas = contadorGl?.texturas ?? 0;
-  c.geo = mem.geometries;
-  c.tex = mem.textures;
   desempenho.fecharQuadro(c, preparando);
   const t = performance.now();
   if (!desempenho.serieDevida(t)) return;
@@ -4462,12 +4434,9 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     pipeline,
     // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).
     som: () => som.resumo(),
-    perf,
     imagem: modoImagem,
     // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
     estilo2,
-    // Conferência da otimização da sombra: compara o quadro com e sem o corte.
-    sombraSoDaTela: definirSombraSoDaTela,
     // L3.1: o y do chão do último passe de sombra (NaN = rastro inteiro) e quantos saíram.
     corteSombra: ultimoCorteSombra,
     // L3.2: chunks e objetos fora do percurso da câmera; `conferir` liga o teste objeto a objeto.
@@ -4476,8 +4445,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     get blocosSombra() {
       return cenaJanela?.blocosSombra.estado ?? null;
     },
-    // L3.4: o encaixe da câmera da sombra no último passe (fração de texel corrigida em x e y).
-    encaixeSombra: ultimoEncaixe,
     // L3.5: o cache do mapa de sombra (redesenhos, remendos, motivos, atraso do sol em px do buffer).
     cacheSombra: estadoCacheSombra,
     // AC13: o esmaecer da sombra na troca de faixa (a duração e as transições).
@@ -4489,7 +4456,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     sombraIndexada: estadoSombraIndexada,
     // AC15: copas trocadas pela forma simplificada no último passe de sombra.
     sombraSimples: estadoSombraSimples,
-    indexadaTela: estadoIndexadaTela,
     // Lote 6: frutos visíveis no calendário × na vista no último quadro, e as subidas.
     recorteFrutos: estadoRecorteFrutos,
     // Lote 9b: malhas de flora cortadas por instância na tela e instâncias desenhadas no último quadro.
@@ -4506,16 +4472,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     aquecerProgramas: ESTADO_AQUECER,
     // AC5: a emulação do mediump (bits da mantissa, só captura) e o que cada material pôs em mediump.
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
-    // E1–E3: vida, necessidades, sono, frio e molhado (o mesmo do registro).
-    sobrevivencia: () => sobrevivencia.estado(),
-    // E3d: a microfauna (a sim em `.sim`) para a conferência no navegador.
-    microfauna: () => microfauna,
-    // B51: as consultas do mundo da microfauna (censo do raso e da população na conferência).
-    mundoMicro,
-    // E3e: o cenário vivo (a sim em `.sim`).
-    cenarioVivo: () => cenarioVivo,
-    // R18: as consultas do mundo do cenário vivo (censo de pássaros e esquilos por janela).
-    mundoCena,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
     // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).
@@ -4549,29 +4505,15 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     ensaio: ENSAIO,
     // O JSON do GRAVAR DADOS / COPIAR REGISTRO (captura e smoke).
     registro: () => snapshot(),
-    // B52: o registro por quadro (medição headless da fase `agua` e das etapas).
-    desempenho,
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
     conferirMatrizes: () => conferirMatrizes(scene),
     corpo,
-    // R7: os colisores do corpo na janela (px locais: árvores, pedras, troncos caídos).
-    colisores: () => (mundo ? colisoresDe(mundo).lista() : []),
     world,
-    // R14: a cena (capturas: ligar e desligar malhas) e a consulta única de abrigo (esconder-se).
+    // R14: a cena (capturas: ligar e desligar malhas).
     scene,
-    abrigoParaEsconder,
-    // R14b: as plantas de abrigo da janela (capturas: a moita da beira).
-    abrigosPlantas: () => cenaJanela?.abrigosPlantas() ?? [],
-    escondida: () => escondidaAgora,
     rig,
     pathView,
     passagem,
-    // P1: as pegadas e um trecho andado pela passada do lobo (captura/testes
-    // no navegador: o render por software é lento demais para andar).
-    pegadas,
-    get pegadasView() {
-      return pegadasView;
-    },
     // R7: captura da beira viva — o relógio da maré fixo num instante (null solta).
     fixarTempoDaBeira,
     lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z),
@@ -4579,6 +4521,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // ponto — abaixo de 0,45 (`GRAMA_SOME`) não nasce grama. A captura das
     // pegadas procura lama descoberta por ele. 1 sem água perto.
     gramaEm: crescerDaGramaEm,
+    // P1: um trecho andado pela passada do lobo, marcando as pegadas (captura:
+    // o render por software é lento demais para andar).
     andarPegadas: (x0: number, z0: number, x1: number, z1: number, galope = false) => {
       const chunksModelo = cenaJanela?.conteudoAtual?.chunks;
       // L14: o MODELO anda o trecho (clipe, ossos, toque) — o mesmo caminho do jogo.
@@ -4605,15 +4549,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       return marcou;
     },
     tempo,
-    definirHabilidades: (on: boolean) => {
-      habilidades = { fogo: on, cratera: on, agua: on, vento: on };
-      hud.setHabilidades(habilidades);
-    },
-    // B38: o sopro do bote em curso (linha, idade, força) e, para a captura
-    // antes/depois, um sopro posto à mão na linha do olhar (3 m) com a idade dada.
-    sopro: () => soproBote,
-    // B48: as batidas na árvore em curso (só a árvore batida balança).
-    batidas: () => batidas.map((b) => ({ ...b })),
     // E3c: balanços e frutos derrubados (rajada e corrida).
     frutos: () => quedaFrutos.estado(),
     /** E3c: as árvores de fruto (base, m, cena) até `raio` m da criatura. */
@@ -4621,101 +4556,17 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       const p = corpo ? paraCena(corpo.pos) : null;
       return p ? arvoresDeFrutoPerto(p.x, p.z, raio).map((a) => ({ chave: a.chave, x: a.x, z: a.z })) : [];
     },
-    // AC12: o vento visível (contadores do pool) e o botão RAJADA FORTE AGORA.
-    ventoVisivel: ventoVisivel.simulacao,
-    rajadaForte: () => document.getElementById('testeRajada')?.click(),
     // Os obstáculos do último quadro (cápsula e correnteza) e os epicentros do rastro.
     rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time }),
     // B45: a profundidade e a correnteza num ponto de mundo (captura das cenas de rastro).
     profundidadeAgua: (x: number, z: number) => profundidadeAguaEm(x, z),
     correnteAgua: (x: number, z: number) => correnteVisualEm(x, z),
-    origemMundo: () => ({ x: origemMundo.x, z: origemMundo.y }),
-    // Captura por software (~1 quadro/s): avança o vento visível (e o sopro) em
-    // `n` passos de 1/60 s, como no aparelho, sem mexer no resto do jogo.
-    ventoPassos: (n = 30) => {
-      if (!world?.grama || !corpo) return;
-      const d = world.grama.uniforms.uSopro.value as Float32Array;
-      const aqui = localDe(corpo.pos);
-      for (let i = 0; i < n; i++) {
-        if (soproBote) {
-          soproBote.idade += 1 / 60;
-          dadosDoSopro(d, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
-        }
-        SOPROS_BAIXOS_JOGO.passo(d, 1 / 60);
-        passoDasBatidas(batidas, 1 / 60);
-        dadosDaBatida(UNIFORME_BATIDA.value, batidas);
-        passoVentoVisivel(1 / 60, aqui, tempo?.estado().posicaoEstacao ?? 0);
-      }
-    },
-    soprar: (idade = 0, fator = 1) => {
-      if (!corpo) return;
-      const o = corpo.olhar;
-      const a = localDe({ x: corpo.pos.x - o.x * 48, y: corpo.pos.y - o.y * 48 });
-      const b = localDe({ x: corpo.pos.x + o.x * 48, y: corpo.pos.y + o.y * 48 });
-      soproBote = { a, b, idade, forca: PULO_VENTO.forca * fator };
-    },
     clima,
-    ceu,
-    particulas,
-    nuvemCratera,
     get mundo() {
       return mundo;
     },
     get alvos() {
       return alvos;
-    },
-    // E2b (conferência no navegador): a marca, o seletor e onde cada bicho
-    // aparece na tela (px do cliente), para tocar nele com um dedo real.
-    e2b: {
-      get marca() {
-        return corpo?.marcaId ?? '';
-      },
-      get habilidades() {
-        return { ...habilidades };
-      },
-      chamar: () => perigoView?.chamar(),
-      /** E4b-1: o estado dos caçadores (e o teste CARNÍVORO / HERBÍVORO PERTO). */
-      get perigo() {
-        return perigoView?.estado() ?? null;
-      },
-      trazer: (esp: 'carnivoro' | 'herbivoro') => perigoView?.trazer(esp) ?? false,
-      get pos() {
-        return corpo ? { ...corpo.pos, z: corpo.z } : null;
-      },
-      get tiros() {
-        return corpo?.efeitos.length ?? 0;
-      },
-      get ultimoToque() {
-        return ultimoToque;
-      },
-      get ultimoImpacto() {
-        return ultimoImpacto;
-      },
-      get fogosAtivos() {
-        return fogo?.nAtivos ?? 0;
-      },
-      /** E3b: um ponto de mundo (m) na tela (px do cliente) — o animal, a comida. */
-      naTelaPonto(x: number, z: number): { x: number; y: number } {
-        const v = new THREE.Vector3(x, alturaCorpoEm({ x, z }) + 0.3, z).project(rig.camera);
-        const r = canvas.getBoundingClientRect();
-        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
-      },
-      /** E3b: a criatura (m, mundo) e o comível mais perto dela até `raio` m. */
-      get mundoPos() {
-        return corpo ? paraCena(corpo.pos) : null;
-      },
-      comidaPerto(raio: number) {
-        const r = world?.wolf.root.position;
-        const a = r && tempo ? procurarComida(r.x, r.y + world!.wolf.foot, r.z, fracaoDoAno(tempo.estado()), raio, 2.2) : null;
-        return a ? { especie: a.especie, x: a.x, z: a.z, podre: a.podre } : null;
-      },
-      naTela(quem: Quem): { x: number; y: number } | null {
-        const b = perigoView?.bicho(quem);
-        if (!b) return null;
-        const v = new THREE.Vector3(b.x, alturaCorpoEm({ x: b.x, z: b.z }) + 0.3, b.z).project(rig.camera);
-        const r = canvas.getBoundingClientRect();
-        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
-      },
     },
     get superficie() {
       return superficie;
@@ -4731,17 +4582,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     get relevo() {
       return world?.relevo ?? null;
-    },
-    folhagem: world.folhagem,
-    oclusao: world.oclusao,
-    get cameraAuto() {
-      return cameraAuto;
-    },
-    get velocidade() {
-      return velocidade;
-    },
-    get gerente() {
-      return gerente;
     },
     get janela() {
       return mapaJanela;

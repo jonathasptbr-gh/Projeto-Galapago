@@ -84,12 +84,11 @@ export interface DefsCena {
     bioma: Record<string, TipoMancha[]>;
   };
   /**
-   * `vagalume_px`: o vagalume tem tamanho fixo na tela (px), para se ver da
-   * câmera alta (o quadrado antigo). R10: os novos vagalume, borboleta e
-   * libélula (cor e brilho, quase sem crescer) e as flores dentro da grama.
+   * R10: os vagalume, borboleta e libélula (cor e brilho, quase sem crescer)
+   * e as flores dentro da grama.
    */
   desenho: {
-    perto_m: number; ponto_m: number; vagalume_px: number; flor_perto_m: number;
+    perto_m: number; ponto_m: number; flor_perto_m: number;
     vagalume_novo: { px: number; textura_px: number; miolo: number; halo: number; brilho: [number, number] };
     borboleta_nova: { x: number; cores: number[]; brilho: number };
     libelula_nova: { x: number; corpo: number; asa: number; brilho: number };

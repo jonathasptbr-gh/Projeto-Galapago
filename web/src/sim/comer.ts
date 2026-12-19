@@ -278,8 +278,8 @@ export type AcaoComer = 'nada' | 'morder' | 'beber';
 
 /**
  * O que a criatura faz neste quadro. Desligada, morta ou andando: nada. Parada
- * há tempo: bebe se está na beira e com sede; senão morde se há comível e
- * ela não está saciada (e já passou o intervalo da mordida).
+ * há tempo: bebe se está na beira e com sede; senão morde (quem chama procura
+ * o comível) se ela não está saciada e já passou o intervalo da mordida.
  */
 export function decidirComer(c: {
   ligada: boolean;
@@ -290,14 +290,13 @@ export function decidirComer(c: {
   fome: number;
   sede: number;
   naBeira: boolean;
-  temComida: boolean;
   /** E3b: já está bebendo (segue até encher); senão só começa abaixo de `saciada`. */
   bebendo?: boolean;
 }, defs: DefsComer): AcaoComer {
   if (!c.ligada || c.morta || !c.parada || c.paradaS < defs.parado_para_agir) return 'nada';
   // E3b: a sede que mal caiu (cheia) não prende ela na beira: começa abaixo de saciada.
   if (c.naBeira && c.sede < 1 && (c.bebendo || c.sede < defs.saciada)) return 'beber';
-  if (c.temComida && c.fome < defs.saciada && c.desdeMordidaS >= defs.segundos_por_mordida) return 'morder';
+  if (c.fome < defs.saciada && c.desdeMordidaS >= defs.segundos_por_mordida) return 'morder';
   return 'nada';
 }
 

@@ -88,21 +88,21 @@ describe('E3b: nutrição — carne > fruta e verdura; fruta dá sede', () => {
     const n = new Necessidades(DEFS, S_DIA);
     n.fome = 0.5;
     n.sede = 0.5;
-    n.comer(fomeDaMordida(C, 'macieira'), 0, sedeDaMordida(C, 'macieira'));
+    n.comer(fomeDaMordida(C, 'macieira'), sedeDaMordida(C, 'macieira'));
     expect(n.fome).toBeCloseTo(0.5 + C.fome_por_mordida.macieira, 6);
     expect(n.sede).toBeCloseTo(0.5 + C.sede_por_mordida.macieira, 6);
     // a caixa ferida aperta também a sede reposta
     const f = new Necessidades(DEFS, S_DIA);
     f.vida = 0.4;
     f.sede = 0.39;
-    f.comer(0, 0, 0.5);
+    f.comer(0, 0.5);
     expect(f.sede).toBeCloseTo(0.4, 6);
   });
 });
 
 describe('E3b: beber automático', () => {
   it('na beira, parada, ela bebe sozinha (antes de comer) e a sede enche', () => {
-    const base = { ligada: true, morta: false, parada: true, paradaS: C.parado_para_agir, desdeMordidaS: 9, fome: 0.3, sede: 0.3, naBeira: true, temComida: true };
+    const base = { ligada: true, morta: false, parada: true, paradaS: C.parado_para_agir, desdeMordidaS: 9, fome: 0.3, sede: 0.3, naBeira: true };
     expect(decidirComer(base, C)).toBe('beber');
     // a sede que mal caiu (99,9 %) não a prende na beira: ela come; bebendo, segue até encher
     expect(decidirComer({ ...base, sede: 0.999, desdeMordidaS: 9 }, C)).toBe('morder');

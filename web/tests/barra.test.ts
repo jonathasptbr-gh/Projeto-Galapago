@@ -30,7 +30,6 @@ import {
   contraste,
   difMatiz,
   hexParaRgb,
-  lugarNoTopo,
   passoTom,
   rgbParaHsl,
   tomDoBioma,
@@ -370,13 +369,13 @@ describe('E1b — a caixa ferida aperta os três trechos', () => {
     n.passo(30, 'parado');
     expect(n.vida).toBeGreaterThan(0.6);
     expect(n.fome).toBeLessThanOrEqual(0.6);
-    expect(n.comer(1)).toBe(false);
+    n.comer(1);
     expect(n.fome).toBeCloseTo(n.vida, 9);
   });
 
-  it('o veneno e a fome zerada também apertam', () => {
+  it('o dano e a fome zerada também apertam', () => {
     const n = new Necessidades(DEFS, S_DIA);
-    n.comer(0, 0.25);
+    n.ferir(0.25, 'predador');
     expect(n.sede).toBeCloseTo(0.75, 9);
     n.fome = 0;
     rodar(n, 60, 'parado');
@@ -579,32 +578,22 @@ describe('R15 — tons pelo bioma e a barra no topo', () => {
     expect(o.saturacao).toBeGreaterThan(0.99);
   });
 
-  it('a posição no topo: dentro da área segura, da borda esquerda até o ⚙ (R15b, sem o cartão)', () => {
-    // S24 em retrato: 411 px CSS, câmera furada no topo.
-    const r = lugarNoTopo(TOPO, { topo: 32, esquerda: 0, direita: 0 }, 411);
-    expect(r.topo).toBeGreaterThanOrEqual(32);
+  it('as medidas do topo: da borda esquerda até o ⚙ (R15b, sem o cartão)', () => {
+    // O CSS (variáveis postas por barra_tom.ts) põe a barra de
+    // `esquerda_px` + `estado_px` × estados acesos até `direita_px` da borda.
     // RT2 (TG2): sem estado aceso a barra começa na borda (era 10 + 48 px reservados).
-    expect(r.esquerda).toBe(TOPO.esquerda_px);
     expect(TOPO.esquerda_px).toBeLessThanOrEqual(10);
-    expect(r.esquerda + r.largura).toBeLessThanOrEqual(411 - TOPO.direita_px);
     // O ⚙ (30 px a 10 px da borda) fica fora da barra.
     expect(TOPO.direita_px).toBeGreaterThanOrEqual(10 + 30 + 4);
     // RT2: na tela de 360 px, a barra passa de 300 px (era ~256).
-    expect(lugarNoTopo(TOPO, { topo: 32, esquerda: 0, direita: 0 }, 360).largura).toBeGreaterThan(300);
+    expect(360 - TOPO.esquerda_px - TOPO.direita_px).toBeGreaterThan(300);
     // Cada estado aceso (símbolo de 12 px e 2 px de vão) abre o lugar dele e a barra encolhe.
     expect(TOPO.estado_px).toBeGreaterThanOrEqual(12 + 2);
-    const com2 = lugarNoTopo(TOPO, { topo: 32, esquerda: 0, direita: 0 }, 411, 2);
-    expect(com2.esquerda).toBe(TOPO.esquerda_px + 2 * TOPO.estado_px);
-    expect(com2.largura).toBe(r.largura - 2 * TOPO.estado_px);
     // Os quatro juntos ainda deixam a barra com mais de 2/3 da tela de 360 px.
-    expect(lugarNoTopo(TOPO, { topo: 32, esquerda: 0, direita: 0 }, 360, 4).largura).toBeGreaterThan(240);
+    expect(360 - TOPO.esquerda_px - 4 * TOPO.estado_px - TOPO.direita_px).toBeGreaterThan(240);
     // RT2: mais alta (grossa) para ler melhor (era 18 px), centrada no ⚙ (30 px, 8 px abaixo da área segura).
     const F = (defsJson as unknown as { barra: { fisica: { altura_px: number } } }).barra.fisica;
     expect(F.altura_px).toBeGreaterThanOrEqual(22);
     expect(TOPO.topo_px + F.altura_px / 2).toBeCloseTo(8 + 15, 0);
-    // Paisagem: a câmera furada vai para o lado; a barra recua junto.
-    const p = lugarNoTopo(TOPO, { topo: 0, esquerda: 40, direita: 0 }, 840);
-    expect(p.esquerda).toBe(40 + TOPO.esquerda_px);
-    expect(p.largura).toBeGreaterThan(r.largura);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { criarCamadaFruto, type CamadaFruto } from '../src/frutos_view';
+import { criarCamadasFruto, type CamadaFruto } from '../src/frutos_view';
 import { descartarObjetos } from '../src/mundo_chunks';
 import { PASSO_FRUTO } from '../src/sim/frutos';
 
@@ -17,7 +17,7 @@ describe('descarte — B19 e B20', () => {
       const pontos = new Float32Array(PASSO_FRUTO * 2);
       pontos[10] = fen;
       pontos[PASSO_FRUTO + 10] = fen;
-      camada = criarCamadaFruto(pontos, new THREE.MeshBasicMaterial());
+      camada = criarCamadasFruto(pontos, new THREE.MeshBasicMaterial(), null)[0] ?? null;
     }
     expect(camada).not.toBeNull();
     const geo = camada!.malha.geometry;
