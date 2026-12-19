@@ -299,15 +299,6 @@ export class Clima {
     this._forcadoFrio = this._forcado ? num(frioC, 0) : 0;
   }
 
-  /** Limites do multiplicador de vento que o campo aceita. */
-  get ventoMinimo(): number {
-    return this.cfg.ventoMin;
-  }
-
-  get ventoMaximo(): number {
-    return this.cfg.ventoMax;
-  }
-
   /**
    * Plano do dia (1–2 segmentos que cobrem 24 h). Determinístico: o mesmo
    * (dia, estação) devolve sempre o mesmo plano; fica em cache.

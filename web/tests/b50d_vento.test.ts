@@ -5,16 +5,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  CampoVentoArvores, CAMPO_SOPRO, GLSL_CAMPO_ARVORES, TEXELS, type AmostraCampo, type EntradasCampo,
+  CampoVentoArvores, CAMPO_SOPRO, GLSL_CAMPO_ARVORES, TEXELS,
 } from '../src/sim/vento_arvores';
-import { GLSL_DOBRA_ARVORE, dobraDaArvore, dobraNoPonto, pesoDaDobra } from '../src/sim/dobra_arvore';
+import { GLSL_DOBRA_ARVORE } from '../src/sim/dobra_arvore';
 import {
-  EMPURRAO_ARVORE, EMPURRAO_FOLHAS, GLSL_SOPRO, SOPRO_ALTURA, SOPRO_COPA, SOPRO_FOLHAS,
+  EMPURRAO_ARVORE, EMPURRAO_FOLHAS, SOPRO_ALTURA, SOPRO_COPA, SOPRO_FOLHAS,
   alturaDoSopro, curvaDasFolhas, curvaDoEmpurrao, dadosDoSopro, forcaDoSoproNaAltura,
-  soproNaPonta, subidaAdiantada,
+  subidaAdiantada,
 } from '../src/sim/sopro';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
-import { GLSL_SOPRO_BAIXO } from '../src/sim/sopro_baixo';
+import { GLSL_SOPRO_BAIXO, soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { BRISAS_MAX } from '../src/sim/brisas';
 import {
   LINHA_CURVA, LINHA_DIFUSA, LINHA_ESPIRAL_RAIO, MAX_LINHAS, PONTOS_LINHA, VentoVisivel,
@@ -87,51 +87,6 @@ describe('B50d — sem a parada: o empurrão contínuo do começo ao fim', () =>
     // A volta das folhas assenta (com o balanço pequeno do outro lado).
     expect(Math.abs(curvaDasFolhas(tp + 2.5, EMPURRAO_ARVORE, EMPURRAO_FOLHAS))).toBeLessThan(0.02);
   });
-
-  it('o shader repete a curva das folhas', () => {
-    expect(GLSL_SOPRO).toContain('float folhasEmp(float t)');
-    expect(GLSL_SOPRO).toContain('fo += q.xy * folhasEmp(q.z);');
-  });
-
-  it('o pulo pela cadeia inteira (campo → árvore → ponto da copa): sobe sem parar', () => {
-    const c = new CampoVentoArvores();
-    const sopro = new Float32Array(8);
-    const v: number[] = [];
-    for (let t = 0; t < 4; t += QUADRO) {
-      dadosDoSopro(sopro, { x: 9, y: 8 }, { x: 11, y: 8 }, t, 2.2);
-      c.passo(QUADRO, {
-        fundo: 0, dir, tempo: 0, rajadas: new Float32Array(RAJADAS_MAX * 4), brisas: new Float32Array(BRISAS_MAX * 4),
-        sopro, batida: null, centro: { x: 10, z: 10 },
-      });
-      const a = dobraDaArvore(c.amostra(10, 10), 1, 0, 10, 10);
-      a.s = 0; a.c = 0;
-      v.push(dobraNoPonto(a, 1.8, 2, { x: 0, z: 1 }).z);
-    }
-    expect(Math.max(...v)).toBeGreaterThan(0.05);
-    const r = semParada(v);
-    expect(r.recua).toBeLessThan(1e-6);
-    expect(r.reacelera).toBe(false);
-  });
-
-  it('a ventania (rajada em degrau) no topo da copa: sobe sem parar', () => {
-    const c = new CampoVentoArvores();
-    const v: number[] = [];
-    for (let t = 0; t < 10; t += QUADRO) {
-      const rajadas = new Float32Array(RAJADAS_MAX * 4);
-      if (t >= 1) rajadas.set([0, 1.2, 0, 0], 0);
-      const e: EntradasCampo = {
-        fundo: 0.3, dir, tempo: 0, rajadas, brisas: new Float32Array(BRISAS_MAX * 4),
-        sopro: new Float32Array(8), batida: null, centro: { x: 10, z: 10 },
-      };
-      c.passo(QUADRO, e);
-      const a = dobraDaArvore(c.amostra(10, 10), 1, 0, 10, 10);
-      a.s = 0; a.c = 0;
-      v.push(dobraNoPonto(a, 5, 2.5, dir).x);
-    }
-    const r = semParada(v);
-    expect(r.recua).toBeLessThan(1e-6);
-    expect(r.reacelera).toBe(false);
-  });
 });
 
 describe('B50d — a altura do vento: o sopro nasce perto do chão', () => {
@@ -153,37 +108,19 @@ describe('B50d — a altura do vento: o sopro nasce perto do chão', () => {
     expect(alturaDoSopro(15)).toBeLessThan(6);
   });
 
-  /** Uma amostra só com o sopro (u do mundo à DOBRA_ALTURA) e a mesma com ele somado ao clima (como era). */
-  const soSopro: AmostraCampo = {
-    tronco: { x: 0, z: 0 }, folhas: { x: 0, z: 0 }, cortina: 0, pontas: 0,
-    sopro: { tronco: { x: 0.12, z: 0 }, folhas: { x: 0.05, z: 0 } },
-  };
-  const comoEra: AmostraCampo = { tronco: { x: 0.12, z: 0 }, folhas: { x: 0.05, z: 0 }, cortina: 0, pontas: 0 };
-  const ponto = (am: AmostraCampo, h: number, r = 1): number => {
-    const a = dobraDaArvore(am, 1, 0, 0, 0);
-    a.s = 0; a.c = 0;
-    return dobraNoPonto(a, h, r, dir).x;
-  };
-
-  it('a copa da árvore alta quase não sente o pulo; a baixa sente como antes', () => {
-    // Topo de uma árvore de 15 u: menos de 1/4 do que era (e nunca contra o vento).
-    expect(ponto(soSopro, 15)).toBeGreaterThan(0);
-    expect(ponto(soSopro, 15)).toBeLessThan(0.25 * ponto(comoEra, 15));
-    // Copa de uma árvore de 7 u: bem menos.
-    expect(ponto(soSopro, 7)).toBeLessThan(0.6 * ponto(comoEra, 7));
-    // Abaixo da altura do sopro: igual.
-    for (const h of [0.5, 1, 1.5, SOPRO_ALTURA]) expect(ponto(soSopro, h)).toBeCloseTo(ponto(comoEra, h), 9);
-  });
-
-  it('a ventania (o vento do clima) continua igual na árvore alta', () => {
-    const clima: AmostraCampo = { tronco: { x: 0.1, z: 0 }, folhas: { x: 0, z: 0 }, cortina: 0, pontas: 0 };
-    for (const h of [2, 7, 12]) expect(ponto(clima, h, 0)).toBeCloseTo(0.1 * pesoDaDobra(h), 9);
-  });
 
   it('a planta alta da flora também: a ponta de 6 u anda pouco mais que a de 2 u', () => {
-    const d = new Float32Array(8);
-    dadosDoSopro(d, { x: 0, y: 0 }, { x: 0, y: 0.01 }, 0.6, 2.2);
-    const em = (h: number): number => Math.hypot(soproNaPonta(d, 2, 0, h).x, soproNaPonta(d, 2, 0, h).z);
+    // B50f: o pico da ponta das plantas baixas (`sim/sopro_baixo`, o que o shader usa).
+    const em = (h: number): number => {
+      const d = new Float32Array(8);
+      let pico = 0;
+      for (let t = 0; t < 3; t += 1 / 60) {
+        dadosDoSopro(d, { x: 0, y: 0 }, { x: 0, y: 0.01 }, t, 2.2);
+        const s = soproBaixoNaPonta(d, 2, 0, h);
+        pico = Math.max(pico, Math.hypot(s.x, s.z));
+      }
+      return pico;
+    };
     expect(em(1)).toBeGreaterThan(0);
     // Antes a ponta crescia com a altura (6 u: 3× a de 2 u).
     expect(em(6) / em(2)).toBeLessThan(2.1);

@@ -103,7 +103,7 @@ export const ACUMULO_PONTAS: Acumulo = { carga: 0.8, solta: 1.4 };
  */
 export const CAMPO_TRONCO = 0.26;
 export const CAMPO_FOLHAS = 0.14;
-/** A brisa (`brisaNaCopa`, até 0,25 u): fração no tronco e nas folhas. */
+/** A brisa na copa (até `COPA_TETO`, 0,25 u): fração no tronco e nas folhas. */
 export const CAMPO_BRISA_TRONCO = 0.45;
 export const CAMPO_BRISA_FOLHAS = 0.5;
 /** O sopro do bote e a batida: fração do empurrão do B50b. */
@@ -129,7 +129,7 @@ export const SOPROS_ANTES_CORTINA = 2;
 
 /**
  * B50e: o que saiu da vaga. `antes` são os blocos de 8 números (a forma do
- * `uSopro` e de cada vaga do `uBatida`: 4 de lugar, idade, força, alcance, 0)
+ * `uSopro` e de cada vaga do `UNIFORME_BATIDA`: 4 de lugar, idade, força, alcance, 0)
  * vivos no quadro anterior; `agora`, os de agora. O bloco que continua (mesmo
  * lugar, idade que não voltou) segue; o que sumiu ou recomeçou antes de
  * assentar vai para `herdados`, envelhecido `dt` — o campo segue a curva dele
@@ -210,7 +210,7 @@ export interface EntradasCampo {
   rajadas: ArrayLike<number>;
   /** As brisas (`uBrisas`). */
   brisas: ArrayLike<number>;
-  /** O sopro do bote (`uSopro`, 8 números) e a batida (`uBatida`). */
+  /** O sopro do bote (`uSopro`, 8 números) e a batida (`UNIFORME_BATIDA`). */
   sopro: ArrayLike<number>;
   batida: ArrayLike<number> | null;
   /** O centro da janela (mundo xz: o animal). */
@@ -233,8 +233,6 @@ export class CampoVentoArvores {
   private readonly estado = new Float32Array(CAMPO_LADO * CAMPO_LADO * ESTADO);
   /** As brisas vivas do quadro: centro e os dois pesos (copa, sopro cru). */
   private readonly brisas = new Float64Array(BRISAS_MAX * 4);
-  /** Células calculadas no último passo (medição). */
-  celulas = 0;
   /** B50e: os sopros e as batidas que perderam a vaga e ainda não assentaram (`herdar`). */
   private readonly soprosHerdados: Float32Array[] = [];
   private readonly batidasHerdadas: Float32Array[] = [];
@@ -338,7 +336,7 @@ export class CampoVentoArvores {
         const raj = rajadaEm(e.rajadas, x - dx * DOBRA_RAJADA_ATRASO, z - dz * DOBRA_RAJADA_ATRASO);
         const forte = forteDaArvore(fundo + raj);
         const onda = ondaDaCopa(x, z, x * dx + z * dz, -x * dz + z * dx, e.tempo, fundo);
-        // A brisa: `brisaNaCopa` e `brisaEm` com a parte do tempo já feita por sopro.
+        // A brisa na copa (lei da altura, `RIGIDEZ_LENHOSA`) com a parte do tempo já feita por sopro.
         let somaC = 0, somaR = 0;
         for (let b = 0; b < nb; b++) {
           const ox = x - br[b * 4], oz = z - br[b * 4 + 1];
@@ -424,7 +422,6 @@ export class CampoVentoArvores {
         out[t + 11] = cfz;
       }
     }
-    this.celulas = CAMPO_LADO * CAMPO_LADO;
   }
 }
 

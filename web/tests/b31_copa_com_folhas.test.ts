@@ -10,7 +10,6 @@ import {
   criarSistemaFlora,
   definirFolhagemT3,
   falhasDaCopa,
-  folhagemT3Falhou,
   instalarQuedaSeguraT3,
   reiniciarFolhagemT3ParaTeste,
   type FloraAsset,
@@ -169,7 +168,6 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
     const { sistema, copas } = montarCopas();
     await esperarCarga();
     expect(estado(copas)).toBe('vazia');
-    expect(folhagemT3Falhou()).toBe(true);
     expect(falhasDaCopa().join('\n')).toContain('flora_t3.json');
     expect(erro.mock.calls.some((c) => String(c[0]).includes('sem copa de reserva'))).toBe(true);
     semReserva();

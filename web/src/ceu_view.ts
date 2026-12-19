@@ -216,8 +216,6 @@ export class Ceu {
   private readonly corAux = new THREE.Color();
   private readonly hemiCeuDiaAgora = new THREE.Color();
   private readonly hemiChaoDiaAgora = new THREE.Color();
-  /** Uniforme da luz da água (o rio é ShaderMaterial: não recebe luz sozinho). */
-  private readonly aguaLuz: { value: THREE.Color } | null;
   /** A luz do cenário num tom só: partículas e superfícies sem iluminação leem. */
   readonly luzCena = new THREE.Color(1, 1, 1);
   /**
@@ -274,7 +272,6 @@ export class Ceu {
     this.sol = world.sun;
     this.hemi = world.hemi;
     this.dirAlvo = world.sunDir;
-    this.aguaLuz = world.waterUniforms.uLuz ?? null;
     this.sol.castShadow = true;
     // R14b: a câmera da sombra vê também as malhas só de sombra (a casca das moitas da beira).
     this.sol.shadow.camera.layers.enable(CAMADA_SO_SOMBRA);
@@ -573,20 +570,6 @@ export class Ceu {
       .multiplyScalar(this.hemi.intensity)
       .add(this.corAux.copy(this.corLuz).multiplyScalar(intensidade * Math.max(0.25, this.dirLuminar.y)))
       .multiplyScalar(ESCALA_LUZ_GOTAS);
-
-    // O rio é ShaderMaterial e não recebe luz: a mesma luz dele vai por
-    // uniforme. Noon ≈ 0,8 (o rio fica como era); madrugada escura e azul.
-    if (this.aguaLuz) {
-      const solFator = Math.min(1, intensidadeSol / Math.max(0.001, pal.intensidadeSol));
-      const luaFator = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax));
-      const forca = Math.max(0.12, solFator, luaFator * 0.45);
-      const ambiente = Math.max(0.25, Math.min(1, this.hemi.intensity / Math.max(0.001, pal.hemiDia)));
-      this.aguaLuz.value
-        .copy(this.hemi.color)
-        .multiplyScalar(0.5 * ambiente)
-        .add(this.corAux.copy(this.corLuz).multiplyScalar(0.55 * forca))
-        .multiplyScalar(1 - 0.3 * nuvens);
-    }
 
     // Névoa e fundo acompanham o horizonte; chuva e neblina encurtam a vista.
     if (this.cena.fog instanceof THREE.Fog) {

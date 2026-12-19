@@ -54,15 +54,14 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     expect(() => validarFloraEstilo({ meshes: { Troncos_X_0: { v: [0, 0, 0], c: ['#000000'], n: [0, 1, 0] } } })).toThrow();
   });
 
-  it('o verso do cartão não inverte a normal só com o uniforme ligado (sem recompilar)', () => {
+  it('o verso do cartão não inverte a normal (a normal esférica vale dos dois lados)', () => {
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.customProgramCacheKey = () => 'copa-teste';
-    const u = { value: 0 };
-    aplicarCopaEsferica(mat, u);
+    aplicarCopaEsferica(mat);
     const shader = { uniforms: {} as Record<string, unknown>, vertexShader: '', fragmentShader: 'a\n#include <normal_fragment_begin>\nb' };
     mat.onBeforeCompile(shader as never, {} as never);
-    expect(shader.uniforms.uCopaEsferica).toBe(u);
-    expect(shader.fragmentShader).toContain('normal *= mix(1.0, faceDirection, uCopaEsferica);');
+    expect(shader.uniforms.uCopaEsferica).toBeUndefined();
+    expect(shader.fragmentShader).toContain('normal *= faceDirection;');
     expect(mat.customProgramCacheKey()).toBe('copa-teste|copa-esferica');
   });
 
@@ -82,8 +81,6 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     const posTronco = tronco.geometry.getAttribute('position');
     const chao = ['Samambaias_', 'Rochas_'].map((p) => cena.grupo.children.find((c) => c.name.startsWith(`flora:${p}`)) as THREE.InstancedMesh);
     const chaoBase = chao.map((m) => m.geometry.getAttribute('normal'));
-    // As copas (T3 ou estilo) têm normal esférica desde o começo.
-    expect(s.materiais.copaEsferica.value).toBe(1);
 
     await vi.waitFor(() => expect(copa.geometry.getAttribute('position').count).toBeGreaterThan(0));
     await vi.waitFor(() => expect(chao[0].geometry.getAttribute('normal')).not.toBe(chaoBase[0]));

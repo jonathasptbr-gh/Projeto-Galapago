@@ -10,7 +10,7 @@
  * Agora tronco, copa, frutos e o pé das cortinas do salgueiro usam a MESMA
  * conta, em duas partes:
  *
- * 1. **Por árvore** (`dobraDaArvore`, GLSL `dobraDaArvore`): só da base da
+ * 1. **Por árvore** (GLSL `dobraDaArvore`): só da base da
  *    instância, da escala e do tempo — o vento forte com a rajada NO LUGAR da
  *    árvore (a banda que passa, não a do animal: as árvores entram uma depois
  *    da outra), as ondas, a brisa e o sopro do bote (com a mola do B41). Dá um
@@ -18,7 +18,7 @@
  *    vibração das pontas. É o termo que a proposta nº 1 do AC14 levaria para
  *    um atributo de instância (calculado uma vez por árvore): no vértice, ele
  *    é a única coisa que depende do vento.
- * 2. **Por vértice** (`dobraNoPonto`, GLSL `dobraNoVertice`): só pesos —
+ * 2. **Por vértice** (GLSL `dobraNoVertice`): só pesos —
  *    `(h / DOBRA_ALTURA)²` da altura acima da base (base parada, topo mais
  *    longe), a vibração das pontas pela distância ao eixo (o miolo e o tronco
  *    não vibram) com a fase atrasada para fora, a descida do arco (o ponto
@@ -40,15 +40,14 @@
  * - a rigidez cresce com o CUBO da esbeltez (`DOBRA_RIGIDEZ` mais larga): o
  *   tronco grosso quase não dobra; as folhas só sentem a raiz dela;
  * - o peso da altura é a parábola até `DOBRA_ALTURA` e daí a RETA tangente
- *   (`pesoDaDobra`): o alto da árvore alta segue inclinado com o corpo. Antes
+ *   (`2s − 1`): o alto da árvore alta segue inclinado com o corpo. Antes
  *   o (h/5)² da árvore alta batia no teto de 1,2 u do vértice: a copa parava
  *   e o corpo seguia curvando ("arco e flecha"). O teto agora é macio e por
  *   árvore (`CAMPO_TETO_TRONCO`), e o do vértice só sobra como folga.
  */
 
 import { RAJADAS_MAX } from './vento_porte';
-import type { AmostraCampo } from './vento_arvores';
-import { alturaDoSopro, forcaDoSoproNaAltura, glslAlturaDoSopro, glslForcaDoSoproNaAltura } from './sopro';
+import { glslAlturaDoSopro, glslForcaDoSoproNaAltura } from './sopro';
 
 /** A altura (u do mundo acima da base) em que o peso da dobra vale 1. */
 export const DOBRA_ALTURA = 5;
@@ -88,18 +87,6 @@ export const DOBRA_RAJADA_ENTRADA = 15;
 /** As vagas de rajada das árvores (`RAJADAS_MAX` × 4, como `uRajadas`); o `main` enche, o campo (`sim/vento_arvores`) lê. */
 export const UNIFORME_RAJADAS_ARVORE = { value: new Float32Array(RAJADAS_MAX * 4) };
 
-/**
- * B50b: o peso das PONTAS (0..1) de um ponto a `h` u acima da base e a `r` u
- * do eixo: 0 no pé, cresce para cima e para fora — o miolo da copa ~0,6, a
- * ponta do galho 1. B50c: é o peso da camada das FOLHAS do campo (leve e
- * rápida, sai antes do tronco) por cima da dobra do tronco.
- */
-export function pontaDaDobra(h: number, r: number): number {
-  const s = Math.max(0, Number.isFinite(h) ? h : 0) / DOBRA_ALTURA;
-  const rr = Math.min(1, Math.max(0, Number.isFinite(r) ? r : 0) / PONTA_RAIO);
-  return clamp(0.5 * s + 0.6 * rr, 0, 1);
-}
-
 function clamp(x: number, a: number, b: number): number {
   return x < a ? a : x > b ? b : x;
 }
@@ -109,16 +96,6 @@ function smoothstep(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/**
- * O peso da dobra na altura `h` (u acima da base): 0 no pé, 1 em
- * `DOBRA_ALTURA`, parábola até lá e daí a reta tangente (`2s − 1`, B50c): o
- * alto da árvore alta segue o corpo, inclinado, sem o arco crescer sem fim.
- */
-export function pesoDaDobra(h: number): number {
-  const s = Math.max(0, Number.isFinite(h) ? h : 0) / DOBRA_ALTURA;
-  return s <= 1 ? s * s : 2 * s - 1;
-}
-
 /** A rigidez como fator de amplitude: `(esbeltez / ref)³` (B50c), na faixa. `sx`, `sy`: largura e altura da instância. */
 export function rigidezDaArvore(sx: number, sy: number): number {
   if (!(sx > 0) || !(sy > 0)) return 1;
@@ -126,90 +103,9 @@ export function rigidezDaArvore(sx: number, sy: number): number {
   return clamp(e ** DOBRA_RIGIDEZ_EXPOENTE, DOBRA_RIGIDEZ[0], DOBRA_RIGIDEZ[1]);
 }
 
-/** B50c: as folhas sentem só a raiz da rigidez do tronco (a árvore grossa ainda mexe as folhas). */
-export function rigidezDasFolhas(rigidez: number): number {
-  return Math.sqrt(Math.max(0, rigidez));
-}
-
 /** O vento forte da árvore (0..teto) pela força no lugar dela: entra e sai sem quina. */
 export function forteDaArvore(forca: number): number {
   return smoothstep(DOBRA_FORCA[0], DOBRA_FORCA[1], Number.isFinite(forca) ? forca : 0) * DOBRA_FORCA_TETO;
-}
-
-/** O termo POR ÁRVORE: deslocamento (u do mundo, à `DOBRA_ALTURA`) e o par em quadratura das pontas (u). */
-export interface DobraDaArvore {
-  dx: number;
-  dz: number;
-  s: number;
-  c: number;
-  /** B50c: a camada das folhas (u do mundo, à `DOBRA_ALTURA`): × `pontaDaDobra` no ponto. */
-  ax?: number;
-  az?: number;
-  /** B50d: o sopro do pulo e do bote (tronco e folhas, com a rigidez), dobrado pela altura efetiva. */
-  stx?: number;
-  stz?: number;
-  sfx?: number;
-  sfz?: number;
-}
-
-/**
- * B50c: o termo da árvore com base em (x, z) a partir da amostra do campo
- * (`CampoVentoArvores.amostra`) — o que o `dobraDaArvoreK` do shader faz com
- * os dois texels: a rigidez no tronco, a raiz dela nas folhas e na
- * vibração, e a fase das pontas pela base.
- */
-export function dobraDaArvore(a: AmostraCampo, rigidez: number, tempo: number, x: number, z: number): DobraDaArvore {
-  const kf = rigidezDasFolhas(rigidez);
-  const amp = a.pontas * kf;
-  const fase = tempo * PONTA_RITMO + x * 0.5 + z * 0.4;
-  return {
-    dx: a.tronco.x * rigidez,
-    dz: a.tronco.z * rigidez,
-    s: amp * Math.sin(fase),
-    c: amp * Math.cos(fase),
-    ax: a.folhas.x * kf,
-    az: a.folhas.z * kf,
-    stx: (a.sopro?.tronco.x ?? 0) * rigidez,
-    stz: (a.sopro?.tronco.z ?? 0) * rigidez,
-    sfx: (a.sopro?.folhas.x ?? 0) * kf,
-    sfz: (a.sopro?.folhas.z ?? 0) * kf,
-  };
-}
-
-/**
- * O deslocamento (u do mundo) de um ponto a `h` acima da base e a `r` do
- * eixo do tronco, com o termo da árvore `a` e o rumo do vento `dir`. `y` é a
- * descida do arco (≤ 0). O mesmo que `dobraNoVertice` faz no espaço local.
- */
-export function dobraNoPonto(
-  a: DobraDaArvore, h: number, r: number, dir: { x: number; z: number },
-): { x: number; y: number; z: number } {
-  const hh = Math.max(0, h);
-  const s = hh / DOBRA_ALTURA;
-  const w = pesoDaDobra(hh);
-  const rr = Math.min(1, Math.max(0, r) / PONTA_RAIO);
-  const wp = rr * rr * Math.min(s, 1.5);
-  const l = Math.min(1.2, PONTA_ATRASO * (rr + s));
-  const co = 1 - 0.5 * l * l;
-  const si = l - (l * l * l) / 6;
-  // sen(φ − λ) e cos(φ − λ) a partir do par da árvore.
-  const ao = (a.s * co - a.c * si) * wp;
-  const tr = PONTA_TRAVES * (a.c * co + a.s * si) * wp;
-  const pk = pontaDaDobra(hh, r);
-  // B50c: as folhas não crescem com a altura acima da dobra (são o galho, não o tronco).
-  const wf = pk * Math.min(w, 1);
-  // B50d: o sopro nasce perto do chão — a dobra dele usa a altura efetiva, e as folhas a força na altura.
-  const ws = pesoDaDobra(alturaDoSopro(hh));
-  const wsf = pk * Math.min(ws, 1) * forcaDoSoproNaAltura(hh);
-  let x = a.dx * w + (a.ax ?? 0) * wf + (a.stx ?? 0) * ws + (a.sfx ?? 0) * wsf + dir.x * ao - dir.z * tr;
-  let z = a.dz * w + (a.az ?? 0) * wf + (a.stz ?? 0) * ws + (a.sfz ?? 0) * wsf + dir.z * ao + dir.x * tr;
-  const d = Math.hypot(x, z);
-  if (d > DOBRA_TETO) {
-    x *= DOBRA_TETO / d;
-    z *= DOBRA_TETO / d;
-  }
-  const d2 = x * x + z * z;
-  return { x, y: -(2 / 3) * d2 / Math.max(hh, 0.5), z };
 }
 
 const f4 = (n: number): string => n.toFixed(4);
@@ -223,8 +119,9 @@ const f4 = (n: number): string => n.toFixed(4);
  *   rigidez; zw: o par das pontas). B50c (AC14 nº 1): LÊ o campo (dois
  *   texels), calculado na CPU uma vez por célula; o vento não é mais
  *   calculado no vértice.
- * - `vec3 dobraNoMundo(float h, float r, vec4 arv)`: o `dobraNoPonto` (u do
- *   mundo), para quem está no mundo (os frutos).
+ * - `vec3 dobraNoMundo(float h, float r, vec4 arv)`: o deslocamento (u do
+ *   mundo) de um ponto a `h` acima da base e a `r` do eixo, para quem está
+ *   no mundo (os frutos).
  * - `vec3 dobraNoVertice(vec3 p, float altura, vec4 arv, mat3 rot)`: o mesmo
  *   no espaço LOCAL (antes da matriz da instância) de um vértice `p` da malha
  *   cuja altura (na malha) é `altura` (o pé das cortinas do salgueiro troca a

@@ -6,7 +6,6 @@ import { planejarFlora, faixaYDaMalha, type AssetPlanoFlora } from '../src/sim/f
 import { comRaizes } from '../src/flora_detalhada';
 import { engrossarTroncosF1 } from '../src/sim/tronco_grosso';
 import { CURVA_FATOR, curvarPonto, eixoDaCurva, type CurvaArvore } from '../src/sim/curva_arvore';
-import { balancoDaCortina, PORTE_CORTINA } from '../src/sim/pendulo';
 import { atributoPendulo } from '../src/pendulo_view';
 
 /**
@@ -124,46 +123,6 @@ describe('T2b — salgueiro cheio e cortinas em pêndulo', () => {
     }
   });
 
-  it('a cortina balança mais que a copa comum, desde a brisa, e fica presa onde pende', () => {
-    // O balanço rígido da copa (`world.makeLeafMaterial`): 0,1 × força (até 1,6)
-    // de tremor mais, com vento forte (> 0,35), até 0,85 do tronco.
-    const copaMax = (f: number) => 0.1 * Math.min(f, 1.6) + 0.85 * Math.min(1, Math.max(0, (f - 0.35) / 1.2));
-    for (const forca of [0.15, 0.3, 0.5, 1.2]) {
-      for (const l of [1.5, 3, 4.5]) {
-        let max = 0, min = Infinity;
-        for (let t = 0; t < 20; t += 0.1) {
-          // Dentro de um sopro de brisa (V2b: fora dele tudo fica quase parado).
-          const b = balancoDaCortina(l, l, forca, t, 7, 1.3, 0, 1);
-          max = Math.max(max, Math.abs(b.x));
-          min = Math.min(min, b.x);
-          expect(Math.abs(b.x)).toBeLessThanOrEqual(PORTE_CORTINA.teto + 1e-9);
-          expect(b.y).toBeGreaterThanOrEqual(0);
-        }
-        // Na brisa a copa só treme; a cortina anda várias vezes isso. No vento
-        // forte a cortina soma o pêndulo ao balanço da copa (o vértice leva os dois).
-        if (forca <= 0.35) expect(max, `força ${forca}, ℓ ${l}`).toBeGreaterThan(3 * copaMax(forca));
-        else expect(max).toBeGreaterThan(0.1);
-        // A rajada que passa pela árvore (as bandas do V2, as da grama) a empurra mais.
-        let comRajada = 0, semRajada = 0;
-        for (let t = 0; t < 20; t += 0.1) {
-          comRajada = Math.max(comRajada, Math.abs(balancoDaCortina(l, l, forca, t, 7, 1.3, 1).x));
-          semRajada = Math.max(semRajada, Math.abs(balancoDaCortina(l, l, forca, t, 7, 1.3, 0).x));
-        }
-        expect(comRajada).toBeGreaterThan(semRajada);
-        expect(max - Math.min(min, max), 'vaivém').toBeGreaterThan(0);
-        expect(balancoDaCortina(0, l, forca, 3, 7, 1.3)).toEqual({ x: 0, y: 0 }); // preso no galho
-        // B50: o meio anda menos que a ponta, com a fase atrasada até ela; B50c: t^1,4
-        // (era a parábola, ~¼): o balanço chega mais longe pela mecha, ~0,38 da ponta.
-        let meio = 0, ponta = 0;
-        for (let t = 0; t < 20; t += 0.05) {
-          meio = Math.max(meio, Math.abs(balancoDaCortina(l / 2, l, forca, t, 7, 1.3).x));
-          ponta = Math.max(ponta, Math.abs(balancoDaCortina(l, l, forca, t, 7, 1.3).x));
-        }
-        expect(meio / ponta).toBeGreaterThan(0.3);
-        expect(meio / ponta).toBeLessThan(0.45);
-      }
-    }
-  });
 
   it('o atributo do pêndulo segue a troca de vértices do makeGeometry', () => {
     const a = atributoPendulo([1, 2, 3, 4, 5, 6, 7, 8, 9]);

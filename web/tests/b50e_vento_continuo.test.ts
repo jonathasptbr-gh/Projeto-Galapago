@@ -17,7 +17,7 @@ import {
   SOPRO_VIDA_ARVORE, baterArvore, dadosDaBatida, dadosDoSopro, empurraoDasParcelas, parcelaDoSopro,
   passoDasBatidas, type Batida,
 } from '../src/sim/sopro';
-import { GLSL_PENDULO_FUNCOES, soproNaCortina } from '../src/sim/pendulo';
+import { GLSL_PENDULO_FUNCOES } from '../src/sim/pendulo';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { BRISAS_MAX } from '../src/sim/brisas';
 
@@ -131,28 +131,6 @@ describe('B50e — o pulo novo soma ao movimento, não o cancela', () => {
 });
 
 describe('B50e — as cortinas do salgueiro: a onda antiga não some', () => {
-  it('a ponta da mecha é contínua quando o pulo novo chega', () => {
-    const c = new CampoVentoArvores();
-    const sopro = new Float32Array(8);
-    const serie = (troca: number | null): number[] => {
-      const cc = troca === null ? new CampoVentoArvores() : c;
-      const v: number[] = [];
-      let inicio = 0;
-      for (let q = 0; q * QUADRO < 3; q++) {
-        const t = q * QUADRO;
-        if (troca !== null && Math.abs(t - troca) < QUADRO / 2) inicio = t;
-        dadosDoSopro(sopro, LINHA.a, LINHA.b, t - inicio, 2.2);
-        cc.passo(QUADRO, entradas(sopro));
-        const s = soproNaCortina(sopro, 11, 9.5, 3, 0.4, cc.soproAntes);
-        v.push(s.z);
-      }
-      return v;
-    };
-    const so = saltos(serie(null));
-    const r = saltos(serie(0.7));
-    expect(Math.max(...r.dx)).toBeLessThan(1.3 * Math.max(...so.dx));
-  });
-
   it('o shader soma os sopros antigos, cada um só quando vivo', () => {
     expect(GLSL_PENDULO_FUNCOES).toContain('uniform vec4 uSoproAntes[4];');
     expect(GLSL_PENDULO_FUNCOES).toContain('if (uSoproAntes[1].y > 0.0) s += pendSoproDe(uSoproAntes[0], uSoproAntes[1], p, atraso);');

@@ -6,9 +6,10 @@ import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Colisor, colisoresDe, corridaContraArvore } from '../src/sim/contato';
 import { Esbarrao } from '../src/sim/derrubar';
 import {
-  BATIDA_RAIO, BATIDA_VAGAS, type Batida, GLSL_SOPRO, SOPRO_VIDA_ARVORE, baterArvore, batidaNaCopa, dadosDaBatida,
-  passoDasBatidas, soproEm, soproNaPonta,
+  BATIDA_RAIO, BATIDA_VAGAS, type Batida, GLSL_SOPRO, SOPRO_VIDA_ARVORE, baterArvore, dadosDaBatida,
+  empurraoDasParcelas, parcelasDaBatida, passoDasBatidas, soproEm,
 } from '../src/sim/sopro';
+import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { type ObjetoMapa, type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
@@ -127,6 +128,9 @@ describe('B48 — o esbarrão na árvore para e desfaz o caminho', () => {
 });
 
 describe('B48 — a batida balança só a árvore batida, sem vento', () => {
+  /** O empurrão do tronco que a batida dá no ponto (o que o campo das árvores soma). */
+  const batidaNaCopa = (d: ArrayLike<number>, x: number, z: number): { x: number; z: number } =>
+    empurraoDasParcelas(parcelasDaBatida(d, x, z)).tronco;
   const de = { x: 10, z: 10 };
   const arv = { x: 11, z: 10 };
   const vizinha = { x: 11, z: 12.2 };
@@ -140,13 +144,12 @@ describe('B48 — a batida balança só a árvore batida, sem vento', () => {
       dadosDaBatida(d, lista);
       for (const p of [de, arv, { x: 10.5, z: 10.4 }]) {
         expect(soproEm(sopro, p.x, p.z)).toEqual({ x: 0, z: 0 });
-        expect(soproNaPonta(sopro, p.x, p.z, 0.5)).toEqual({ x: 0, z: 0 });
+        expect(soproBaixoNaPonta(sopro, p.x, p.z, 0.5)).toEqual({ x: 0, z: 0 });
         expect(ventoVisivelEm({ bandas: [], base: 0, dirX: 1, dirZ: 0, sopro }, p.x, p.z).sopro).toBe(false);
       }
     }
-    // a batida tem o seu uniforme, fora do `soproEm` da grama
-    expect(GLSL_SOPRO).toContain('uniform vec4 uBatida[');
-    expect(GLSL_SOPRO.split('vec2 soproEm(')[1].split('}\n')[0]).not.toContain('uBatida');
+    // a batida não entra em shader nenhum: a CPU a lê no campo das árvores (`sim/vento_arvores`)
+    expect(GLSL_SOPRO).not.toContain('uBatida');
   });
 
   it('a árvore batida curva com um tempinho, para longe de quem bateu, e volta devagar; a vizinha não mexe', () => {

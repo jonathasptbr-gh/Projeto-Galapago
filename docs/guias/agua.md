@@ -2730,7 +2730,8 @@ e rajadas ocasionais mais fortes e mais raras.
   com semente (a do mundo), sem `Math.random`. O `main` copia a cada quadro
   as até `BRISAS_MAX` 6 brisas vivas das 3×3 células em volta do animal
   (`Vento.brisasPerto`) no uniforme `uBrisas`; o peso no espaço é
-  `(1 − d²/R²)²` (`brisaEm`). O que a planta faz dentro do sopro mudou no
+  `(1 − d²/R²)²` (a mesma conta no `brisaResposta` do shader e no campo
+  das árvores). O que a planta faz dentro do sopro mudou no
   [V2c](#resposta-à-brisa-pela-altura-v2c): pêndulo amortecido pela altura
   (fora do sopro, < 0,5 px).
 - **Rajada**: `rajada.periodo_s` 34 em [vento.json](../../dados/vento.json),
@@ -2808,10 +2809,9 @@ dá um tremido de ~2 px e assenta em ~2 s (o sopro dura 6); a grama mais alta
 - **Quem lê**: a cerda, o cartão, a flor e a beira da grama
   ([grama_view](../../web/src/grama_view.ts)) e a taboa, samambaia e
   sub-bosque ([flora_vento](../../web/src/flora_vento.ts)) chamam
-  `ventoPorte(p, fase, ritmo, altura)` com a altura da planta no mundo. A
-  versão de 3 argumentos `ventoPorte(p, fase, ritmo)` continua para as
-  cortinas do salgueiro ([flora](flora.md)): a altura sai do ritmo,
-  `h = (1,5 / ritmo)²` (cortina de 3 u ≈ 2,6 u). No TS, o `brisa` de
+  `ventoPorte(p, fase, ritmo, altura)` com a altura da planta no mundo (é a
+  única versão; as cortinas do salgueiro leem o campo das árvores,
+  [flora](flora.md)). No TS, o `brisa` de
   `totalDoVento`/`balancoDaPonta` passou a ser a **resposta** da planta
   (`respostaBrisaEm`), não a força do sopro.
 - **Fica como estava**: a rajada no ponto (`rajadaEm`) e o vento forte
@@ -2945,9 +2945,9 @@ em todas as árvores), cada árvore na sua fase.
 - **Rigidez** ([resposta_altura](../../web/src/sim/resposta_altura.ts)):
   `leiDaAltura(h, r)` ganhou um fator contínuo `r` (0 = haste fina, 1 =
   lenhoso), sem tabela por espécie: amplitude × `1 − 0,75·r`, constante de
-  tempo × `1 − 0,6·r` (assenta mais rápido) e período × `1 − 0,3·r`. No
-  shader é a sobrecarga `brisaResposta(p, altura, rigidez)`; a de 2
-  argumentos (grama e flora fina) não mudou.
+  tempo × `1 − 0,6·r` (assenta mais rápido) e período × `1 − 0,3·r`. O
+  shader só tem a `brisaResposta(p, altura)` da grama e da flora fina; a
+  copa (rígida) é contada na CPU, no campo das árvores (B50c).
 - **Copa** ([vento_copa](../../web/src/sim/vento_copa.ts)): toda árvore
   entra com `ALTURA_COPA` 6 u (as escalas por espécie já as levam a ~5–9 u;
   o shader não sabe a altura da malha) e `RIGIDEZ_LENHOSA` 1. A brisa no
@@ -2998,8 +2998,8 @@ a copa inteira transladava de pé por cima (lia-se como peça deslizando).
   (`rajadaEm`, a banda que passa, ouvida 1,5 u atrás: a árvore entra depois
   da grama e uma depois da outra; antes era a rajada no animal, igual para
   todas), entrando por `smoothstep` 0,35 → 1,55 (sem quina), × 0,5 u ×
-  `copaOnda`; a brisa (`copaBrisa`); o sopro do bote e a batida
-  (`soproCopa`, com a mola do B41); e o par em quadratura da vibração das
+  a onda da copa (`ondaDaCopa`); a brisa; o sopro do bote e a batida
+  (B41); e o par em quadratura da vibração das
   pontas (0,035 u na calma + 0,07 u × vento, 1,7 rad/s). É o termo que a
   proposta nº 1 do [AC14](../estudos/flora-sombra/README.md) levaria para um
   atributo de instância: o vértice não lê vento nenhum além dele.
@@ -3018,8 +3018,8 @@ a copa inteira transladava de pé por cima (lia-se como peça deslizando).
   (`sim/frutos`, × o balanço da moita).
 - **Salgueiro** ([pendulo](../../web/src/sim/pendulo.ts)): a mecha toda vai
   com o galho de onde pende (a altura da dobra é a do galho), e o pêndulo
-  por cima também é parábola: `t²` da queda (`pesoNaCortina`, o meio anda ¼
-  da ponta), a fase atrasa 0,7 rad até a ponta e a ponta sobe o arco
+  por cima também é parábola: `t²` da queda (desde o B50c `t^1,4`,
+  `PENDULO_EXPOENTE`), a fase atrasa até a ponta e a ponta sobe o arco
   `⅔ · x² / queda`.
 - **TESTE DE GPU:** a etapa `copas-sem-vento` (AC14) tira a soma
   `transformed += dobraCopa;` da copa T3. **TELEPORTE › LUGARES › LEVAR A UM
@@ -3059,14 +3059,15 @@ reagirem antes do tronco".
   assenta). O tronco começa 0,3 s depois (`EMPURRAO_ATRASO_TRONCO`) e sobe
   exatamente na duração da volta; as pontas da copa saem na hora e chegam ao
   pico junto com ele; a parte rápida das folhas (a mola das folhas, também
-  com a subida no ritmo da volta dela) fica só nas pontas. O shader
-  (`soproCopa`, agora `vec4`: o empurrão do tronco e o das pontas) mede a
-  geometria uma vez por parcela (`soproParcela`, `batidaParcela`) e aplica
-  as três curvas. O uniforme do sopro vive 5,4 s (era 4,6).
+  com a subida no ritmo da volta dela) fica só nas pontas. A conta
+  (`empurraoDasParcelas` em [sopro](../../web/src/sim/sopro.ts): o empurrão do
+  tronco e o das pontas; desde o B50c a CPU a soma no campo das árvores) mede a
+  geometria uma vez por parcela (`parcelaDoSopro`, `parcelasDaBatida`) e
+  aplica as três curvas. O uniforme do sopro vive 5,4 s (era 4,6).
 - **Pontas antes do tronco** ([dobra_arvore](../../web/src/sim/dobra_arvore.ts)):
   o termo por árvore deixa também o **avanço** (`dobraAvanco`: o que as
-  pontas andam a mais na subida) e o vértice o soma × `pontaDaDobra`
-  (`0,5·h/5 + 0,6·r/2,5`, até 1: 0 no pé, ~0,6 no miolo da copa, 1 na ponta
+  pontas andam a mais na subida) e o vértice o soma × o peso das pontas
+  (`dPk`, `0,5·h/5 + 0,6·r/2,5`, até 1: 0 no pé, ~0,6 no miolo da copa, 1 na ponta
   do galho) — o atraso cresce para a base. Na rajada, as pontas ouvem a
   banda 2 u mais contra o vento (`DOBRA_RAJADA_AVANCO`, ~0,6 s antes) e
   valem o maior dos dois, então só a subida adianta.
@@ -3107,7 +3108,7 @@ O que muda no que está acima (B50, B50b):
   a CPU calcula o vento das árvores uma vez por **célula de 2 u** numa grade
   de 32 × 32 presa ao mundo e dobrada como toro (a janela de 64 u anda com o
   animal; a árvore fica sempre na mesma vaga), com as mesmas contas de antes
-  (a rajada das árvores 1,5 u atrás, `copaOnda`, `copaBrisa`, o sopro e a
+  (a rajada das árvores 1,5 u atrás, a onda e a brisa da copa, o sopro e a
   batida). Sai numa textura `64 × 32` RGBA float (`uCampoArvores`, ligada em
   `ligarVentoCopa`): o `dobraDaArvoreK` lê dois texels (`campoArvores`) e só
   aplica a rigidez e a fase das pontas. A CPU leva ~0,2 ms por quadro num
@@ -3120,14 +3121,14 @@ O que muda no que está acima (B50, B50b):
   O sopro e a batida somam por cima (× 0,75), com as curvas do B50b; a
   batida vale na célula da árvore batida.
 - **Folhas** (`ACUMULO_FOLHAS`, `MOLA_FOLHAS`): uma camada leve à parte
-  (0,9 s / 0,35 s, mola de 1,1 s) somada × `pontaDaDobra` — saem antes do
+  (0,9 s / 0,35 s, mola de 1,1 s) somada × o peso das pontas (`dPk`) — saem antes do
   tronco. O avanço das pontas na rajada (`DOBRA_RAJADA_AVANCO`) saiu.
 - **Força menor e rigidez mais forte:** tronco 0,26 u (era 0,5) e folhas
   0,14 u por vento forte cheio à altura de 5 u, com teto macio (`tanh`) por
   árvore; a rigidez é o **cubo** da esbeltez, entre 0,3 e 1,25 (era o
   quadrado, 0,55–1,6), e as folhas e a vibração sentem só a raiz dela.
 - **Sem arco e flecha:** o peso da altura é `(h/5)²` até 5 u e daí a reta
-  tangente `2·h/5 − 1` (`pesoDaDobra`); as folhas não crescem acima de 5 u.
+  tangente `2·h/5 − 1` (no `dobraNoVertice`); as folhas não crescem acima de 5 u.
   Antes, na árvore alta e esguia, o `(h/5)²` batia no teto de 1,2 u do
   vértice a partir de ~6 u: o alto parava e o meio seguia. Agora até 10 u o
   deslocamento cresce até o topo sem tocar o teto, e a forma é a mesma em

@@ -3306,7 +3306,7 @@ const quadroEstilo: QuadroEstilo = {
   feixes: new THREE.Color(),
   tempo: 0,
   sombra: new THREE.DirectionalLight().shadow,
-  nuvens: { tNuvem: { value: new THREE.Texture() }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemForca: { value: 0 }, uNuvens: { value: 0 }, uNuvemEscala: { value: 0 }, uNuvemTinta: { value: new THREE.Color() } },
+  nuvens: { tNuvem: { value: new THREE.Texture() }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemForca: { value: 0 }, uNuvemEscala: { value: 0 }, uNuvemTinta: { value: new THREE.Color() } },
   nublado: 0,
   nevoa: 1,
   fechado: 0,
@@ -4138,15 +4138,13 @@ function loop(now: number): void {
   // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.
   if (world.nuvens) {
     const nuvensAgora = climaAgora?.nuvens ?? 0;
-    world.nuvens.uNuvens.value = nuvensAgora;
     world.nuvens.uNuvemForca.value = 0.35 + 0.3 * nuvensAgora;
     // A sombra anda com o vento a ~0,35 unidade/s (a máscara cobre ~36).
     const passo = dt * 0.01;
     world.nuvens.uNuvemOff.value.x = (world.nuvens.uNuvemOff.value.x + world.wind.dir.value.x * passo) % 1000;
     world.nuvens.uNuvemOff.value.y = (world.nuvens.uNuvemOff.value.y + world.wind.dir.value.y * passo) % 1000;
   }
-  world.waterUniforms.uTime.value = time;
-  // B39: a fase em etapas (luz, fluidez, neblina), para o registro dizer onde pesou.
+  // B39: a fase em etapas (luz e fluidez), para o registro dizer onde pesou.
   const tLuzAgua = performance.now();
   if (ceu) {
     const corCeu = scene.fog instanceof THREE.Fog ? scene.fog.color : ceu.luzCena;
@@ -4160,15 +4158,7 @@ function loop(now: number): void {
   const tFluidez = performance.now();
   desempenho.etapa(E.agua_luz, tFluidez - tLuzAgua);
   atualizarFluidez();
-  const tNeblina = performance.now();
-  desempenho.etapa(E.agua_fluidez, tNeblina - tFluidez);
-  if (world.waterUniforms.uNeblina && world.waterUniforms.uNeblinaCor) {
-    world.waterUniforms.uNeblina.value = climaAgora?.neblina ?? 0;
-    const cena = world.group.parent;
-    const nevoa = cena instanceof THREE.Scene ? cena.fog : null;
-    if (nevoa instanceof THREE.Fog) world.waterUniforms.uNeblinaCor.value.copy(nevoa.color);
-  }
-  desempenho.etapa(E.agua_neblina, performance.now() - tNeblina);
+  desempenho.etapa(E.agua_fluidez, performance.now() - tFluidez);
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
   quadroDoSom(dt, eventosCorpo, pausa);
@@ -4374,7 +4364,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   overlays = new Overlays(scene);
   // B33: o pontilhado vai à cena desenhada depois do passe final (por cima de tudo).
   pathView = new PathView(pipeline.cenaPorCima);
-  world.path.mesh.visible = false;
 
   // TERRENO (regra da C4 LIGADA): a superfície fala em unidades de MUNDO e o
   // corpo, em px da SIM. O adaptador lê `superficie` e `origemMundo` VIVOS, então

@@ -19,7 +19,7 @@ import {
 } from '../src/sim/sopro_baixo';
 import { SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, dadosDoSopro } from '../src/sim/sopro';
 import { GLSL_VENTO_PORTE } from '../src/sim/vento_porte';
-import { GLSL_FLOR_VENTO, soproNaFlor } from '../src/sim/flor_vento';
+import { GLSL_FLOR_VENTO } from '../src/sim/flor_vento';
 import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem, makePlantaMaterial } from '../src/flora_vento';
 import { criarSistemaGrama } from '../src/grama_view';
 import { GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
@@ -208,14 +208,8 @@ describe('B50f — o sopro do pulo nas plantas baixas', () => {
     expect(SOPROS_BAIXOS).toBeGreaterThanOrEqual(5);
   });
 
-  it('a flor e a rasteira fazem a mesma curva da grama', () => {
-    const s = new SoprosBaixos();
-    const d = new Float32Array(8);
-    for (let t = 0; t < 2.5; t += QUADRO) {
-      dadosDoSopro(d, LINHA.a, LINHA.b, t, FORCA);
-      s.passo(d, QUADRO);
-      expect(soproNaFlor(s.dados, 10, 10, 0.2)).toEqual(soproBaixoNaPonta(s.dados, 10, 10, 0.2));
-    }
+  it('a flor faz a mesma curva da grama (o shader dela chama a ponta do sopro baixo)', () => {
+    expect(GLSL_FLOR_VENTO).toContain('return soproPonta(p, max(altura, ');
   });
 });
 

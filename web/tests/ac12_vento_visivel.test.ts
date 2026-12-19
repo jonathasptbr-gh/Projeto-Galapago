@@ -6,9 +6,6 @@ import {
 } from '../src/sim/vento_visivel';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { dadosDoSopro } from '../src/sim/sopro';
-import {
-  PENDULO_CALMA, PORTE_CORTINA, amplitudeDaCortina, atrasoDaMecha, balancoDaCortina, soproNaCortina, vaivemDaCortina,
-} from '../src/sim/pendulo';
 import { RAJADA_TESTE, TESTES_LIGA_DESLIGA, rotuloRajadaTeste } from '../src/testes_versao';
 
 /** Uma banda de rajada no shader da grama passando pela origem (`[s, forca, dx, dz]`, largura 8,5). */
@@ -162,45 +159,6 @@ describe('AC12 — vento visível', () => {
     expect(ventoVisivelEm(v, 0, 9).i).toBe(0);
   });
 
-  it('o salgueiro pendula sempre e a amplitude cresce com o vento', () => {
-    // Amplitude: nunca zero, cresce com a rajada, o vento forte e o sopro.
-    expect(amplitudeDaCortina(0.2, 0, 0)).toBeCloseTo(PENDULO_CALMA, 9);
-    expect(amplitudeDaCortina(0.2, 0.5, 0)).toBeGreaterThan(amplitudeDaCortina(0.2, 0, 0));
-    expect(amplitudeDaCortina(0.2, 1.2, 0)).toBeGreaterThan(amplitudeDaCortina(0.2, 0.5, 0));
-    expect(amplitudeDaCortina(1.8, 0, 0)).toBeGreaterThan(amplitudeDaCortina(0.2, 0, 0));
-    expect(amplitudeDaCortina(0.2, 0, 2)).toBeGreaterThan(amplitudeDaCortina(0.2, 0, 0));
-    const l = 3;
-    const varredura = (forca: number, rajada: number): { min: number; max: number } => {
-      let min = Infinity, max = -Infinity;
-      for (let t = 0; t < 30; t += 0.05) {
-        const x = balancoDaCortina(l, l, forca, t, 0, 1.1, rajada).x;
-        min = Math.min(min, x);
-        max = Math.max(max, x);
-        expect(Math.abs(x)).toBeLessThanOrEqual(PORTE_CORTINA.teto + 1e-9);
-      }
-      return { min, max };
-    };
-    // Na brisa (fora de sopro de brisa) ela vai e VOLTA, devagar e curto.
-    const calma = varredura(0.2, 0);
-    expect(calma.max - calma.min).toBeGreaterThan(0.15);
-    expect(calma.min).toBeLessThan(0);
-    // Na rajada o vaivém é bem maior.
-    const forte = varredura(0.2, 1.2);
-    expect(forte.max - forte.min).toBeGreaterThan(2 * (calma.max - calma.min));
-    // Mechas com fases diferentes não andam juntas (o atraso entre elas).
-    expect(vaivemDaCortina(l, 0.2, 5, 0.2)).not.toBeCloseTo(vaivemDaCortina(l, 0.2, 5, 2.6), 3);
-    // O sopro: para fora da linha do bote, com atraso por mecha.
-    const d = new Float32Array(8);
-    dadosDoSopro(d, { x: -1, y: 0 }, { x: 1, y: 0 }, 0.45, 2.2);
-    const s1 = soproNaCortina(d, 0, 1.2, l, 0.3);
-    expect(s1.z).toBeGreaterThan(0);
-    expect(atrasoDaMecha(0.3)).not.toBeCloseTo(atrasoDaMecha(3.5), 3);
-    expect(soproNaCortina(d, 0, 1.2, l, 3.5).z).not.toBeCloseTo(s1.z, 4);
-    // Antes do atraso a mecha ainda não sentiu o sopro.
-    const cedo = new Float32Array(8);
-    dadosDoSopro(cedo, { x: -1, y: 0 }, { x: 1, y: 0 }, 0.01, 2.2);
-    expect(soproNaCortina(cedo, 0, 1.2, l, 0.3)).toEqual({ x: 0, z: 0 });
-  });
 
   it('VENTO VISÍVEL fixo desde o R19 (sem botão); a RAJADA FORTE passa do limiar no dia limpo', () => {
     expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeVentoVisivel')).toBeUndefined();

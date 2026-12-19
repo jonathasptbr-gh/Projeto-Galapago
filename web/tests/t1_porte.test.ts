@@ -143,14 +143,12 @@ describe('T1 — porte das árvores', () => {
 describe('T1 — troncos caídos e galhos', () => {
   it('as versões novas existem, na medida das árvores (raio de 7 a 18 cm; galho até 3,5 cm)', () => {
     const malhas = malhasDeCaidos();
-    // R6: e a recente com as três copas deitadas (`r6_caidas.test`).
+    // R6: e a recente (a copa deitada é a copa em pé da espécie, `sim/copa_deitada`).
     expect(Object.keys(malhas).sort()).toEqual([
-      'Copas_caidas_conifera', 'Copas_caidas_folhosa', 'Copas_caidas_salgueiro',
       'Galhos_caidos_0', 'Galhos_caidos_1', 'Galhos_caidos_2', 'Troncos_caidos_1', 'Troncos_caidos_2', 'Troncos_caidos_3',
       'Troncos_caidos_recente_0',
     ]);
     for (const [nome, m] of Object.entries(malhas)) {
-      if (nome.startsWith('Copas_caidas')) continue;
       expect(m.v.length, nome).toBe(m.c.length * 3);
       expect(m.n.length, nome).toBe(m.v.length);
       // R6: a recente leva o torrão e as raízes inteiras (~730 tri; a copa deitada é outra malha).

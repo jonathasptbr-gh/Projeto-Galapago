@@ -372,11 +372,12 @@ nas receitas `bote`, `fogo` e `agua` de
   **B41** (operador, 2026-12-17: as árvores saltavam para o lado): a copa e o
   tronco (e os frutos, que seguem a copa) não seguem mais a crista, e sim
   uma **mola amortecida** que conta da chegada da crista à árvore
-  (`soproNaCopa`/`soproCopa`, `SOPRO_ARVORE_*`: período 2,4 s,
+  (`SOPRO_ARVORE_*` em [`sim/sopro`](../../web/src/sim/sopro.ts), somada pela
+  CPU no campo das árvores desde o B50c, `sim/vento_arvores`: período 2,4 s,
   amortecimento 0,45, entrada 0,45 s): começa parada, chega ao pico ~0,5 s
   depois, volta devagar com um balanço de ~20 % do outro lado e assenta em
   ~3 s. Na copa entra também uma mola mais rápida, a das **folhas**
-  (`soproFolhas`, período 1,1 s, pico em ~0,25 s, até 0,09 u × força): ela
+  (período 1,1 s, pico em ~0,25 s, até 0,09 u × força): ela
   começa o movimento e a lenta pesa depois. As duas vão num deslocamento só,
   porque a copa é rígida (V3b: frutos e topo do tronco andam com ela); as
   folhas não se mexem cada uma por si. A causa do salto: a crista do B38 já
@@ -385,7 +386,9 @@ nas receitas `bote`, `fogo` e `agua` de
   até 4,6 s (`SOPRO_VIDA_ARVORE`) para a árvore voltar, e a grama segue
   sumindo em 1,7 s. Limite: um bote novo antes disso troca o sopro, e a
   árvore que ainda voltava recomeça do zero. Testes em
-  [`b41_arvore_elastica.test.ts`](../../web/tests/b41_arvore_elastica.test.ts).
+  [`b41_arvore_elastica.test.ts`](../../web/tests/b41_arvore_elastica.test.ts)
+  (a vida do uniforme) e [`b50b_empurrao.test.ts`](../../web/tests/b50b_empurrao.test.ts)
+  (a curva do empurrão que o campo soma).
 - **Segurar parado = cratera** à frente (3 células), com recarga de 0,8 s;
   gasta fome 0,04.
 - **Correr = água:** correndo (sprint ou cauda) com ÁGUA ligada, no seco ela
@@ -522,7 +525,7 @@ Pelo [conceito](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fe
   tronco (evento `esbarrao:arvore`, uma vez por árvore). B48: o esbarrão
   **para o animal e desfaz o caminho** (`rota:cancelada`; o jogador traça de
   novo) e **não gera vento**: só aquela árvore balança, isolada, pela mola do
-  B41 (`uBatida` em [`sim/sopro.ts`](../../web/src/sim/sopro.ts), duas vagas,
+  B41 (`UNIFORME_BATIDA` em [`sim/sopro.ts`](../../web/src/sim/sopro.ts), que a CPU soma no campo das árvores; duas vagas,
   raio 0,9 m da base; só a copa, o tronco e os frutos a leem — a grama, a
   flora e o vento visível não). Os frutos que caem são do
   [E3c](#frutos-em-destaque-e-derrubar-e3c). Pedra, tronco caído e ponte
@@ -1007,9 +1010,8 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   cabeça da flor e o alto da moita balançam como o capim da mesma altura
   no mesmo ponto (`sim/flor_vento`: porte do capim, ponta 0,35 × h, ritmo
   1,5/√h rad/s — ~4 rad/s numa flor de 14 cm; a mesma fase da cerda) e, no
-  sopro do bote, pela mola rápida do B41 (`MOLA_FOLHAS`, período 1,1 s):
-  parte parada, sobe em ~0,17 s, pico ~0,25 s depois da crista do capim,
-  volta ~30 % do outro lado e assenta em ~2,2 s. Só o patch do material
+  sopro do bote, pela mesma ponta do sopro baixo da grama (B50f,
+  `soproPonta` de [`sim/sopro_baixo`](../../web/src/sim/sopro_baixo.ts)). Só o patch do material
   (atributo `aRasteira` = altura do topo e tipo); o ponto de longe fica
   parado. A camada `flores` da grama usa a mesma conta. **R17 (detalhe,
   sem chamada a mais):** as asas leem um atlas de 64×32 com mipmap

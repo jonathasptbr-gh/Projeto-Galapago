@@ -11,7 +11,7 @@ import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import type { ChaoUniforms } from '../src/chao_view';
 import { criarMateriaisFlora } from '../src/flora_detalhada';
-import { FORMAS_FLORA, criarUniformesPassagem, pesoDoVertice } from '../src/flora_vento';
+import { FORMAS_FLORA, criarUniformesPassagem } from '../src/flora_vento';
 import { criarMaterialFruto } from '../src/frutos_view';
 import { malhasDaBeira } from '../src/sim/beira_malha';
 import { Passagem, PASSAGEM_AMOSTRAS } from '../src/sim/passagem';
@@ -65,7 +65,7 @@ describe('L13 — materiais da taboa, samambaia e sub-bosque', () => {
     for (const [nome, mat] of Object.entries(mats)) {
       const forma = FORMAS_FLORA[nome as keyof typeof FORMAS_FLORA];
       const sh = compilar(mat);
-      expect(sh.vertexShader).toContain('float ventoPorte(vec2 p, float fase, float ritmo)');
+      expect(sh.vertexShader).toContain('float ventoPorte(vec2 p, float fase, float ritmo, float altura)');
       expect(sh.uniforms.uRajadas).toBe(passagem.uRajadas);
       expect(sh.vertexShader).toContain(`uniform vec4 uPassagem[${PASSAGEM_AMOSTRAS}];`);
       expect(sh.vertexShader).toContain('passagemEm(plantaRepouso.xz)');
@@ -88,11 +88,11 @@ describe('L13 — materiais da taboa, samambaia e sub-bosque', () => {
       expect(compilar(mat).vertexShader).not.toContain('passagemEm');
     }
     for (const mat of [m.copa, m.copaPerene!, m.cascaArvore, criarMaterialFruto(wind, criarUniformesPassagem())]) {
-      expect(compilar(mat).vertexShader).toContain('copaBrisa(');
+      expect(compilar(mat).vertexShader).toContain('dobraDaArvore(');
     }
     expect(compilar(m.casca).vertexShader).not.toContain('ventoPorte');
-    expect(m.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
-    expect(compilar(m.copa).vertexShader).toContain('float forcaTronco = clamp((uWindForce - 0.35) / 1.2, 0.0, 1.0) * 0.85;');
+    expect(m.copa.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
+    expect(compilar(m.copa).vertexShader).not.toContain('uWindForce');
   });
 });
 
@@ -114,16 +114,6 @@ describe('L13 — medida e porte', () => {
         expect(r / forma.raio, nome).toBeLessThan(1.15);
       }
     }
-  });
-
-  it('o pé fica preso e a ponta (alto da taboa, beira da fronde) solta', () => {
-    const { taboa, samambaia } = FORMAS_FLORA;
-    expect(pesoDoVertice(taboa, 0, 0, 0)).toBe(0);
-    expect(pesoDoVertice(taboa, 0, 0.2, 0)).toBeLessThan(0.05);
-    expect(pesoDoVertice(taboa, 0.05, 1.65, 0)).toBe(1);
-    // A fronde deitada abre pela distância ao centro, não pela altura.
-    expect(pesoDoVertice(samambaia, 1.2, 0.15, 0)).toBeGreaterThan(0.9);
-    expect(pesoDoVertice(samambaia, 0.1, 0.1, 0)).toBeLessThan(0.1);
   });
 
   it('vento por porte: brisa pouco, tempestade até o teto; a taboa é firme como o junco', () => {

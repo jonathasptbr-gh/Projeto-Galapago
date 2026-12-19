@@ -23,13 +23,13 @@ import caidasJson from '../data/caidas.json';
 
 /**
  * B49: a densidade das caídas e a raridade da ponte (`dados/caidas.json`):
- * a chance por célula no chão da mata, a dos troncos do rio e a fração das
- * caídas do chão que ficam quando deitariam sobre água ou vala.
+ * a chance por célula no chão da mata e a fração das caídas do chão que
+ * ficam quando deitariam sobre água ou vala (a dos troncos do rio,
+ * `rio.prob`, é lida por `mapa/beira_mata`).
  */
 export const CAIDAS_DADOS = {
   probChao: caidasJson.chao.prob_celula,
   proporcaoRecente: caidasJson.chao.proporcao_recente,
-  probRio: caidasJson.rio.prob,
   chancePonte: caidasJson.ponte.chance,
 } as const;
 

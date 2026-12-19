@@ -16,14 +16,33 @@ import {
   brisaNoPonto,
   brisasPerto as brisasPertoPuro,
 } from '../src/sim/brisas';
-import { BRISAS_MAX, PORTES, RAJADAS_MAX, balancoDaPonta, brisaEm, rajadaEm, totalDoVento } from '../src/sim/vento_porte';
-import { picoDaResposta } from '../src/sim/resposta_altura';
+import { BRISAS_MAX, PORTES, RAJADAS_MAX, balancoDaPonta, rajadaEm, totalDoVento } from '../src/sim/vento_porte';
+import { envelopeDoSopro, picoDaResposta } from '../src/sim/resposta_altura';
 import ventoJson from '../src/data/vento.json';
 
 /** Um píxel na câmera padrão: 25 u de altura de vista em ~800 px de tela. */
 const PIXEL = 25 / 800;
 const RUMO = { x: Math.cos(0.6), y: Math.sin(0.6) };
 const SEMENTES = [0, 7, 42, 1234, 99991];
+
+/**
+ * A força do sopro no ponto lida do formato que o `Vento` entrega
+ * (`brisasPerto`: `[x, z, pico × some, s]` por sopro): `pico·env(s)·(1 - d²/R²)²`.
+ * É como o campo das árvores e o `brisaResposta` do shader leem o uniforme.
+ */
+function brisaEm(brisas: ArrayLike<number>, x: number, z: number): number {
+  const r2 = 1 / (BRISA_RAIO * BRISA_RAIO);
+  let soma = 0;
+  for (let i = 0; i < BRISAS_MAX; i++) {
+    const peso = brisas[i * 4 + 2];
+    if (!(peso > 0)) continue;
+    const dx = x - brisas[i * 4];
+    const dz = z - brisas[i * 4 + 1];
+    const q = Math.max(0, 1 - (dx * dx + dz * dz) * r2);
+    soma += peso * envelopeDoSopro(brisas[i * 4 + 3]) * q * q;
+  }
+  return Math.min(1, soma);
+}
 
 /** Deslocamento máximo − mínimo da ponta em 20 s, com brisa/rajada fixas. */
 function amplitude(porte: (typeof PORTES)[keyof typeof PORTES], altura: number, forca: number, rajada = 0, brisa = 0): { lo: number; hi: number } {
@@ -61,7 +80,7 @@ describe('V2b — fora de um sopro a planta fica quase parada', () => {
 
   it('não há onda correndo: sem sopro, plantas em pontos diferentes ficam iguais', () => {
     for (let t = 0; t < 10; t += 0.37) {
-      expect(totalDoVento(0.2, t, 0, 1, 1.5)).toBeCloseTo(totalDoVento(0.2, t, 13.7, 1, 1.5), 9);
+      expect(totalDoVento(0.2, t, 0, 1, 1.5, 0, 0, 0, 1)).toBeCloseTo(totalDoVento(0.2, t, 13.7, 1, 1.5, 0, 0, 0, 1), 9);
     }
   });
 
@@ -303,7 +322,7 @@ describe('V2 — a rajada atravessa a grama (rara e forte no V2b)', () => {
   it('bandas e sopros vazios e entrada inválida não empurram', () => {
     expect(rajadaEm(new Float32Array(RAJADAS_MAX * 4), 10, 10)).toBe(0);
     expect(brisaEm(new Float32Array(BRISAS_MAX * 4), 10, 10)).toBe(0);
-    expect(totalDoVento(0, 1, 0, 0, 0, Number.NaN, Number.NaN)).toBeCloseTo(totalDoVento(0, 1, 0, 0, 0, 0, 0), 9);
+    expect(totalDoVento(0, 1, 0, 0, 0, Number.NaN, Number.NaN, 0, 1)).toBeCloseTo(totalDoVento(0, 1, 0, 0, 0, 0, 0, 0, 1), 9);
     const v = new Vento(ventoJson);
     const saida = new Float32Array(RAJADAS_MAX * 4).fill(9);
     v.bandasDeRajada(saida, RAJADAS_MAX, { x: 0, y: 0 }, 1);

@@ -81,8 +81,8 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
   para cima) e grava [`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json),
   a copa da qualidade baixa (`carregarCopasEstilo`). A cena veste a
   geometria compartilhada de cada copa com ela (ou com a T3), sem recriar
-  instâncias; no verso do cartão a normal não é invertida (uniforme
-  `uCopaEsferica`, sempre 1: a T3 também tem normal esférica).
+  instâncias; no verso do cartão a normal não é invertida
+  (`aplicarCopaEsferica`: a T3 também tem normal esférica).
 - Samambaia, rocha e tronco caído (E4): o mesmo comando grava no [`flora_estilo.json`](../../web/public/data/flora_estilo.json)
   **samambaias, rochas e o tronco caído** refeitos (`samambaiaEstilo`,
   `rochaEstilo`, `troncoCaidoEstilo` com `OficinaSuave` em `geometry.mjs`):
@@ -212,8 +212,8 @@ Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
   copas em pé (folhagem da estação, normal esférica, atlas, tom, mediump),
   **sem a dobra do vento do B50** (a caída não balança), sem curva, sem
   pêndulo, sem pré-passe e sem sombra; a **passagem** da grama abre a beira
-  e o pé quando o animal passa. O desenho do R6 (cartões de cor, `corFraca`,
-  material `copa-caida`) fica só para o asset sem a copa da espécie.
+  e o pé quando o animal passa. Sem a copa da espécie no asset, a caída
+  fica antiga (o desenho de cartões do R6 saiu).
   Custo (SwiftShader, semente 42, mesmo quadro): a copa vai de 244 → 776–3370
   tri na folhosa (com o cartão ajustado do AC7b) e 204 → 7534 no salgueiro;
   o quadro +2,6 mil tri (548 704 → 551 308) com 3 copas na tela e +7,3 mil
@@ -290,7 +290,7 @@ na passagem do animal como os cartões da beira do
   malha sem grupos). Os
   uniformes são os mesmos da grama (`mundo_chunks` passa os da grama; o
   `main` os enche a cada quadro).
-- **Peso do vértice** (`pesoDoVertice`): (o maior entre a fração da altura
+- **Peso do vértice** (`plantaPeso` no shader): (o maior entre a fração da altura
   e a fração do raio da malha)^1,5. Assim a taboa dobra pela altura, a fronde
   deitada da samambaia pela distância ao centro, e o pé fica preso. As
   medidas (taboa 1,65 × 0,68 u; samambaia 0,7 × 1,25; sub-bosque
@@ -387,10 +387,7 @@ malha, 3 malhas); `flora_estilo.json` 2 050 289 → 2 052 758 B. Por vértice da
 samambaia, a dobra (1 consulta à passada) dá lugar a 2 consultas do grupo e
 um Rodrigues — o laço das amostras só roda perto do animal. Teste:
 [`fronde_l15.test.ts`](../../web/tests/fronde_l15.test.ts) (4 grupos de
-2 frondes vizinhas com o centro certo; o atributo; rígido — distância ao pivô
-e entre vértices — em 3 malhas × 4 janelas/giros/escalas × posições do
-animal; abre para longe e só o grupo tocado; o animal em cima deita a
-fronde; volta ao repouso; o shader). Conferido no navegador (SwiftShader):
+2 frondes vizinhas com o centro certo; o atributo; o texto do shader). Conferido no navegador (SwiftShader):
 as 62 malhas de samambaia da semente 42 levam os grupos e o programa
 compila. Não verificado: a abertura em movimento e o FPS no aparelho.
 
@@ -412,7 +409,7 @@ que giram pela base, sem trilho, e voltam com a mola da passada.
   gerador e na mesma ordem — a geometria não muda. O jogo lê isso no
   `aFronde` (`comFrondes` inclui `Sub_bosque_`).
 - **Giro, ajustado à forma** ([`sim/fronde`](../../web/src/sim/fronde.ts),
-  `giroDaFronde(…, dePe)` e `frondeGiroDePe` no shader): a fronde deitada da
+  `frondeGiro` e `frondeGiroDePe` no shader): a fronde deitada da
   samambaia gira em torno da vertical e deita sempre para fora; a haste de pé
   **tomba no rumo do empurrão** somado nas duas amostras do eixo, `w = up ×
   Σp × FRONDE_GIRO` (até 0,6 rad). Ao lado do animal a haste tocada tomba
@@ -425,10 +422,8 @@ desenho a mais; um vec4 por vértice (357 × 16 B ≈ 5,7 KB por malha, 3
 malhas); `flora.json` 2 988 691 → 2 989 973 B. Por vértice, 2 consultas à
 passada no lugar de 1 (o laço das amostras só roda perto do animal). Teste:
 [`v3b_copa_subbosque.test.ts`](../../web/tests/v3b_copa_subbosque.test.ts)
-(7 hastes de pé com o pivô no pé, o pack é a regra; rígido — distância ao
-pivô e entre vértices — em 3 malhas × 3 janelas/giros/escalas × 4 posições
-do animal; tomba para longe; o animal em cima abre a touceira; volta ao
-repouso; o shader). Não verificado: a abertura em movimento e o FPS no
+(7 hastes de pé com o pivô no pé, o pack é a regra; o atributo; o texto do
+shader). Não verificado: a abertura em movimento e o FPS no
 aparelho.
 
 ## Frutos nas árvores (item 2, F1)
@@ -572,11 +567,12 @@ e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
   e cada ponto anda em proporção à queda e sobe no arco. Num sopro a
   cortina anda várias vezes o tremor da copa. Desde o V2c a resposta ao
   sopro é o pêndulo amortecido pela altura
-  ([guia do vento](agua.md#resposta-à-brisa-pela-altura-v2c)); a cortina
-  usa o `ventoPorte` de 3 argumentos, com a altura tirada do ritmo
-  (`(1,5 / ritmo)²`), então cortina longa balança mais e mais devagar.
+  ([guia do vento](agua.md#resposta-à-brisa-pela-altura-v2c)); desde o
+  B50c o vento das mechas é o do campo das árvores (`dobraCortina`,
+  [vento_arvores](../../web/src/sim/vento_arvores.ts)), e o ritmo ÷ √ℓ faz a
+  cortina longa balançar mais devagar.
   **AC12** (operador, 2026-12-17: as cortinas reagiam pouco): por cima da
-  inclinação, a ponta **vai e volta sempre** (`vaivemDaCortina`) no ritmo
+  inclinação, a ponta **vai e volta sempre** (`pendVai` no shader) no ritmo
   do pêndulo, com amplitude `0,045 + 0,16 × vento` do comprimento, em que
   o vento é a rajada no ponto + a parte forte do fundo + 0,6 × o sopro do
   bote (teto 1,8); com vento entra um segundo harmônico mais rápido. Na
@@ -584,9 +580,10 @@ e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
   fase dela (atraso entre as mechas). O **sopro do bote** empurra a mecha
   para fora da linha do bote (o rumo da onda, não o do vento), com a onda
   do B38 (crista e volta) atrasada 0,05–0,35 s por mecha
-  (`soproNaCortina`, `pendSopro` no shader). O deslocamento todo fica no
-  teto de 0,8 u (a folga do recorte). Testes em
-  [`ac12_vento_visivel.test.ts`](../../web/tests/ac12_vento_visivel.test.ts).
+  (`pendSopro` no shader). O deslocamento todo fica no
+  teto de 0,8 u (a folga do recorte). A conta mora só no shader; os testes
+  conferem o texto dele ([`b50e_vento_continuo.test.ts`](../../web/tests/b50e_vento_continuo.test.ts),
+  [`b50c_vento_arvores.test.ts`](../../web/tests/b50c_vento_arvores.test.ts)).
 - **Custo** (plano da flora da janela inteira, perfil F1, copas de cartões;
   outra medida que a do T2, que contava por chunk): 42/96,144 1 772 651 →
   1 836 439 triângulos (74 salgueiros); 42/0,0 195 016 → 208 808; 7/48,48

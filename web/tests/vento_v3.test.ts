@@ -271,7 +271,7 @@ describe('V3 (parte 4) — vento forte em camadas e ondas, nunca em uníssono', 
   it('no dia limpo nada muda: o total não depende do lugar nem da altura', () => {
     for (const forca of [0, 0.2, 0.6, 0.8]) {
       for (const t of [0, 3.3, 17]) {
-        const ref = totalDoVento(forca, t, 0, 0.3, 1.5, 0.2, 0.4);
+        const ref = totalDoVento(forca, t, 0, 0.3, 1.5, 0.2, 0.4, 0, 1);
         for (const [ao, at, h] of [[5, 0, 0.4], [-12, 7, 1.2], [40, -3, 3]]) {
           expect(totalDoVento(forca, t, ao, 0.3, 1.5, 0.2, 0.4, at, h)).toBe(ref);
         }

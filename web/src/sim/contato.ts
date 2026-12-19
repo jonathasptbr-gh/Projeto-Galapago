@@ -9,7 +9,7 @@
  *   volta com folga andando ou trotando; na CORRIDA ACELERADA ela esbarra
  *   (o esbarrão do E3c balança a copa e derruba fruto); B48: o esbarrão
  *   para o animal e desfaz o caminho, e só aquela árvore balança (a mola do
- *   B41, `sim/sopro` `uBatida`), sem vento;
+ *   B41, `sim/sopro` `UNIFORME_BATIDA`), sem vento;
  * - **pedra:** círculo com a altura da pedra;
  * - **tronco caído:** cápsula (segmento + raio) com a altura da casca.
  *

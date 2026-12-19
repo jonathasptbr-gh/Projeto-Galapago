@@ -5,7 +5,6 @@ import { chunksDaJanela, DENSIDADE_SUB_BOSQUE_JOGO, prepararJanela, type FloraCh
 import { caidaProvavel, caidaSeriaPonte, resumoDaFlora } from '../src/sim/flora_plano';
 import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import { CAIDAS_DADOS, PROPORCAO_RECENTE, caidaMaisPerto, ponteDeCaidas, ponteFica, type FormaCaida } from '../src/sim/caidas';
-import { FORMAS_COPA_CAIDA, PREFIXO_COPA_CAIDA, TOPO_DO_CAPIM, malhasDeCaidos } from '../src/sim/caidos_malha';
 import { TRONCO_PROB } from '../src/sim/mapa/beira_mata';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
@@ -146,14 +145,3 @@ describe('B49 — os botões LEVAR À… seguem achando alvo', () => {
   });
 });
 
-describe('B49 — a copa deitada da recente aparece: folhas acima do capim', () => {
-  const malhas = malhasDeCaidos();
-  it.each(FORMAS_COPA_CAIDA)('%s: a maior parte da folhagem fica acima do topo do capim', (forma) => {
-    const v = malhas[`${PREFIXO_COPA_CAIDA}_${forma}`].v;
-    let acima = 0, n = 0, soma = 0;
-    for (let i = 1; i < v.length; i += 3) { n++; soma += v[i]; if (v[i] >= TOPO_DO_CAPIM) acima++; }
-    // Na 0.1.122 a folhosa tinha ~20% dos vértices acima de 0,4 u e média ~0,3 u.
-    expect(acima / n, forma).toBeGreaterThan(0.5);
-    expect(soma / n, forma).toBeGreaterThan(TOPO_DO_CAPIM);
-  });
-});

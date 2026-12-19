@@ -298,9 +298,6 @@ export function definirFolhagemT3(ligada: boolean): void {
   folhagemT3Ligada = ligada;
   for (const f of sistemasT3) f();
 }
-export function folhagemT3Desejada(): boolean {
-  return folhagemT3Ligada;
-}
 /**
  * Fim das copas de reserva (decisão do operador, 2026-12-14: "não precisamos
  * de reserva, o objetivo é fazer a T3 funcionar"): a alta e a média baixam e
@@ -313,9 +310,6 @@ export function folhagemT3Desejada(): boolean {
  */
 let folhagemT3Quebrada = false;
 const falhas: string[] = [];
-export function folhagemT3Falhou(): boolean {
-  return folhagemT3Quebrada;
-}
 /** As falhas de copa desta sessão, para o painel `?debug=1`. */
 export function falhasDaCopa(): readonly string[] {
   return falhas;
@@ -532,12 +526,6 @@ export interface MateriaisFlora {
   };
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
   copaPerene?: THREE.MeshLambertMaterial;
-  /**
-   * 1 com as copas de `flora_estilo.json`: o verso do cartão NÃO inverte a
-   * normal (a normal esférica já aponta para fora da copa). 0 enquanto só há
-   * as malhas do `flora.json`.
-   */
-  copaEsferica: { value: number };
   /** T3: as copas de ramos e billboards (comum, salgueiro, perene) e as sombras delas. */
   t3: {
     u: UniformesT3;
@@ -553,20 +541,18 @@ export interface MateriaisFlora {
 
 /**
  * Copa de cartões (E3): no verso de um triângulo o three inverte a normal
- * (`DoubleSide`); com normal esférica isso escureceria metade dos cartões do
- * lado do sol. Com o uniforme em 0 vale a inversão padrão, sem recompilar
- * quando as malhas do estilo chegam.
+ * (`DoubleSide`); com normal esférica (as copas da T3 e do estilo) isso
+ * escureceria metade dos cartões do lado do sol: o verso não inverte.
  */
-export function aplicarCopaEsferica(mat: THREE.MeshLambertMaterial, uniforme: { value: number }): void {
+export function aplicarCopaEsferica(mat: THREE.MeshLambertMaterial): void {
   const anterior = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     anterior?.call(mat, shader, renderer);
-    shader.uniforms.uCopaEsferica = uniforme;
-    shader.fragmentShader = 'uniform float uCopaEsferica;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       `#include <normal_fragment_begin>
       #ifdef DOUBLE_SIDED
-        normal *= mix(1.0, faceDirection, uCopaEsferica);
+        normal *= faceDirection;
       #endif`
     );
   };
@@ -642,16 +628,15 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarOclusao(cascaArvore, opcoes.oclusao, 'casca');
   aplicarCurva(cascaArvore);
 
-  const copaEsferica = { value: 0 };
-  const copa = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
+  const copa = makeLeafMaterial(opcoes.wind, passagem);
   aplicarFolhagem(copa, opcoes.folhagem, true);
-  aplicarCopaEsferica(copa, copaEsferica);
+  aplicarCopaEsferica(copa);
   aplicarOclusao(copa, opcoes.oclusao, 'folha');
   aplicarCurva(copa);
 
-  const copaSalgueiro = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
+  const copaSalgueiro = makeLeafMaterial(opcoes.wind, passagem);
   aplicarFolhagem(copaSalgueiro, opcoes.folhagem, true);
-  aplicarCopaEsferica(copaSalgueiro, copaEsferica);
+  aplicarCopaEsferica(copaSalgueiro);
   aplicarOclusao(copaSalgueiro, opcoes.oclusao, 'folha');
   aplicarCurva(copaSalgueiro);
 
@@ -687,10 +672,10 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   const perene = { ...opcoes.folhagem, uQueda: { value: 0 }, uQuedaT3: { value: 0 }, uMistura: { value: 0 } };
   const prepassesT3 = new Map<THREE.Material, THREE.MeshLambertMaterial>();
   const copaT3 = (folhagem: UniformesFolhagem, salgueiro: boolean): THREE.MeshLambertMaterial => {
-    const m = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
+    const m = makeLeafMaterial(opcoes.wind, passagem);
     m.name = 'copa-t3';
     aplicarFolhagem(m, folhagem, true, true);
-    aplicarCopaEsferica(m, copaEsferica);
+    aplicarCopaEsferica(m);
     aplicarOclusao(m, opcoes.oclusao, 'folha');
     aplicarCurva(m);
     if (salgueiro) aplicarPendulo(m, opcoes.wind, passagem);
@@ -719,10 +704,10 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   // atlas da T3, mediump), sem curva, sem pêndulo, sem pré-passe, e a dobra do
   // vento trocada pela passagem.
   const deitada = (folhagem: UniformesFolhagem, comT3: boolean): THREE.MeshLambertMaterial => {
-    const m = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
+    const m = makeLeafMaterial(opcoes.wind, passagem);
     m.name = comT3 ? 'copa-deitada-t3' : 'copa-deitada';
     aplicarFolhagem(m, folhagem, true, comT3);
-    aplicarCopaEsferica(m, copaEsferica);
+    aplicarCopaEsferica(m);
     aplicarCopaDeitada(m, passagem);
     if (comT3) {
       aplicarCopaT3(m, uT3);
@@ -736,17 +721,17 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     estilo: deitada(opcoes.folhagem, false),
     estiloPerene: deitada(perene, false),
   };
-  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaEsferica, sombraArvore, sombraCopa, sombraArbusto, t3 };
-  const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
+  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  const copaPerene = makeLeafMaterial(opcoes.wind, passagem);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
     uQueda: { value: 0 },
     uMistura: { value: 0 },
   }, true);
-  aplicarCopaEsferica(copaPerene, copaEsferica);
+  aplicarCopaEsferica(copaPerene);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, copaEsferica, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
 }
 
 /**
@@ -1165,10 +1150,6 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   /** Samambaia, rocha e tronco caído: a malha do estilo (E4) sobre a do \`flora.json\`. */
   function vestir(nome: string, geo: THREE.BufferGeometry): void {
-    if (nome.startsWith('Folhas_')) {
-      vestirCopaGeo(nome, geo);
-      return;
-    }
     const antigo = antigos.get(nome);
     if (!antigo) return;
     const novo = novoDe(nome);
@@ -1246,8 +1227,6 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     malhasEstilo = malhas;
     aplicarEstilo();
   });
-  // As copas (T3 e a do estilo) têm normal esférica: o verso não inverte.
-  materiais.copaEsferica.value = 1;
   aplicarCopas();
 
   /**

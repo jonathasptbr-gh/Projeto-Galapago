@@ -53,7 +53,7 @@ const MARGEM_TESTE = 16;
 const k = (cx: number, cz: number): string => `${cx},${cz}`;
 
 function medicaoFalsa(): MedicaoJanela {
-  return { descarteMs: 0, terrenoMs: 0, relevoMs: 0, floraMs: 0, poisMs: 0, gramaMs: 0, marMs: 0, totalMs: 0, triangulosTerreno: 0, triangulosGrama: 0 };
+  return { terrenoMs: 0, relevoMs: 0, floraMs: 0, poisMs: 0, gramaMs: 0, marMs: 0, totalMs: 0, triangulosTerreno: 0, triangulosGrama: 0 };
 }
 
 function mapaFalso(origemX: number, origemZ: number): MapaGerado {

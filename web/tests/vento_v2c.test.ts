@@ -182,8 +182,8 @@ describe('V2c — a lei pela altura', () => {
   it('o shader tem a lei da altura e toda a vegetação passa a altura', () => {
     expect(GLSL_VENTO_PORTE).toContain(GLSL_RESPOSTA_ALTURA);
     expect(GLSL_VENTO_PORTE).toContain('float ventoPorte(vec2 p, float fase, float ritmo, float altura)');
-    // Compatível: a versão de 3 argumentos (cortinas do salgueiro) segue.
-    expect(GLSL_VENTO_PORTE).toContain('float ventoPorte(vec2 p, float fase, float ritmo) {');
+    // Só a versão com a altura (a de 3 argumentos saiu: nenhum shader a chamava).
+    expect(GLSL_VENTO_PORTE).not.toContain('float ventoPorte(vec2 p, float fase, float ritmo) {');
     // Grama, cartão, flor, beira e a flora do sub-bosque chamam com a altura.
     const fonte = (f: string): string => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
     const chamadas = [...fonte('grama_view.ts').matchAll(/ventoPorte\(([^;]*)\)\s*,\s*-/g), ...fonte('flora_vento.ts').matchAll(/ventoPorte\(([^;]*)\)\s*,\s*-/g),

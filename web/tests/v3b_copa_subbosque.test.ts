@@ -15,17 +15,17 @@ import type { ChaoUniforms } from '../src/chao_view';
 import { comFrondes, criarMateriaisFlora } from '../src/flora_detalhada';
 import { FORMAS_FLORA, atributoFronde, criarUniformesPassagem } from '../src/flora_vento';
 import { criarMaterialFruto } from '../src/frutos_view';
-import { FRONDE_GIRO, GLSL_FRONDE, giroDaFronde, verticeDaFronde, type InstanciaFronde, type V3 } from '../src/sim/fronde';
+import { GLSL_FRONDE } from '../src/sim/fronde';
 import { ANIMAL_MEIA_LARGURA, GLSL_PASSAGEM, Passagem, PASSAGEM_RAIO_BAIXA, PASSAGEM_VIDA, contatoBaixo, molaBaixa } from '../src/sim/passagem';
 import { GLSL_TRILHA_BAIXA, RIGIDEZ_BAIXA, aberturaBaixa, empurraoBaixo, pontaDaTrilha } from '../src/sim/trilha_baixa';
 import { BRISA_CAUDA, BRISA_DURACAO, BRISAS_MAX } from '../src/sim/brisas';
-import { GLSL_RESPOSTA_ALTURA, envelopeDoSopro, leiDaAltura, respostaBrisaEm } from '../src/sim/resposta_altura';
+import { envelopeDoSopro, leiDaAltura, respostaBrisaEm } from '../src/sim/resposta_altura';
+import { CampoVentoArvores } from '../src/sim/vento_arvores';
+import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import {
   ALTURA_COPA,
   COPA_TETO,
-  GLSL_VENTO_COPA,
   RIGIDEZ_LENHOSA,
-  brisaNaCopa,
   ondaDaCopa,
 } from '../src/sim/vento_copa';
 import floraJson from '../public/data/flora.json';
@@ -36,30 +36,8 @@ interface MalhaF { v: number[]; c: string[]; tri: number; fr: number[]; frondes:
 const antigo = floraJson.meshes as unknown as Record<string, MalhaF>;
 const NOMES = ['Sub_bosque_0', 'Sub_bosque_1', 'Sub_bosque_2'];
 
-function instancia(x: number, y: number, z: number, giro: number, s: V3): InstanciaFronde {
-  const c = Math.cos(giro), sn = Math.sin(giro);
-  return { base: [x, y, z], c0: [c * s[0], 0, -sn * s[0]], c1: [0, s[1], 0], c2: [sn * s[2], 0, c * s[2]] };
-}
-const mundo = (inst: InstanciaFronde, p: V3): V3 => [
-  inst.base[0] + inst.c0[0] * p[0] + inst.c1[0] * p[1] + inst.c2[0] * p[2],
-  inst.base[1] + inst.c0[1] * p[0] + inst.c1[1] * p[1] + inst.c2[1] * p[2],
-  inst.base[2] + inst.c0[2] * p[0] + inst.c1[2] * p[1] + inst.c2[2] * p[2],
-];
-const dist = (a: V3, b: V3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+type V3 = [number, number, number];
 const vert = (m: MalhaF, i: number): V3 => [m.v[i * 3], m.v[i * 3 + 1], m.v[i * 3 + 2]];
-
-/** Janelas longe da origem, giros e as escalas do plano do sub-bosque (0,55–1,3). */
-const INSTANCIAS: InstanciaFronde[] = [
-  instancia(157.2, 3.1, 205.6, 0.4, [1.3, 1.3, 1.3]),
-  instancia(-812.5, 12.4, 33.9, 2.7, [0.55, 0.55, 0.55]),
-  instancia(4021.7, -1.5, -2960.3, -1.9, [0.85, 0.95, 0.85]),
-];
-function animalEm(x: number, z: number): Passagem {
-  const p = new Passagem();
-  p.atualizar(10, x, z, true);
-  return p;
-}
-const emp = (p: Passagem) => (x: number, z: number) => p.empurraoEm(x, z);
 
 describe('V3b (2b) — a planta do sub-bosque em hastes', () => {
   it('é a malha do sub-bosque (~1,05 × 0,68 u) e cada uma tem 7 hastes de pé com pivô no pé', () => {
@@ -105,85 +83,7 @@ describe('V3b (2b) — a planta do sub-bosque em hastes', () => {
     }
   });
 
-  it('cada haste gira rígida: a distância ao pivô e entre vértices fica (malhas × janelas × animal)', () => {
-    for (const nome of NOMES) {
-      const m = antigo[nome];
-      for (const inst of INSTANCIAS) {
-        for (const [ax, az] of [[0.15, 0.05], [-0.3, 0.2], [0, 0], [0.5, -0.4]]) {
-          const pa = mundo(inst, [ax, 0, az]);
-          const p = animalEm(pa[0], pa[2]);
-          for (let g = 0; g < SUB_BOSQUE_HASTES; g++) {
-            const w = giroDaFronde(inst, m.frondes[g] as V3, 0, emp(p), true);
-            expect(Math.hypot(...w)).toBeLessThanOrEqual(FRONDE_GIRO + 1e-9);
-            const idx = m.fr.map((x, t) => (x === g ? t : -1)).filter((t) => t >= 0).flatMap((t) => [t * 3, t * 3 + 1, t * 3 + 2]);
-            const pivo = mundo(inst, [0, 0, 0]);
-            const antes = idx.map((i) => mundo(inst, vert(m, i)));
-            const depois = idx.map((i) => mundo(inst, verticeDaFronde(inst, vert(m, i), w, 0)));
-            for (let k = 0; k < idx.length; k += 7) {
-              expect(Math.abs(dist(depois[k], pivo) - dist(antes[k], pivo))).toBeLessThan(1e-6);
-              const j = (k + 11) % idx.length;
-              expect(Math.abs(dist(depois[k], depois[j]) - dist(antes[k], antes[j]))).toBeLessThan(1e-6);
-            }
-          }
-        }
-      }
-    }
-  });
 
-  it('ao lado, a haste tocada tomba para longe do animal; longe, nada se mexe', () => {
-    const m = antigo.Sub_bosque_0;
-    for (const inst of INSTANCIAS) {
-      for (let g = 0; g < SUB_BOSQUE_HASTES; g++) {
-        // O animal do lado de fora da haste, além do centro dela.
-        const c = mundo(inst, m.frondes[g] as V3);
-        const pivo = mundo(inst, [0, 0, 0]);
-        const fora: V3 = [c[0] - pivo[0], 0, c[2] - pivo[2]];
-        const l = Math.hypot(fora[0], fora[2]);
-        const a: [number, number] = [c[0] + (fora[0] / l) * 0.35, c[2] + (fora[2] / l) * 0.35];
-        const w = giroDaFronde(inst, m.frondes[g] as V3, 0, emp(animalEm(a[0], a[1])), true);
-        expect(Math.hypot(...w)).toBeGreaterThan(0.05);
-        const topoLocal = m.frondes[g] as V3;
-        const antes = mundo(inst, topoLocal);
-        const depois = mundo(inst, verticeDaFronde(inst, topoLocal, w, 0));
-        // O centro da haste se afasta do animal (mesmo vindo de fora: tomba para dentro).
-        const d0 = Math.hypot(antes[0] - a[0], antes[2] - a[1]);
-        const d1 = Math.hypot(depois[0] - a[0], depois[2] - a[1]);
-        expect(d1, `haste ${g}`).toBeGreaterThan(d0);
-      }
-      const longe = animalEm(inst.base[0] + 5, inst.base[2] - 5);
-      for (let g = 0; g < SUB_BOSQUE_HASTES; g++) expect(Math.hypot(...giroDaFronde(inst, m.frondes[g] as V3, 0, emp(longe), true))).toBe(0);
-    }
-  });
-
-  it('com o animal em cima, a touceira se abre: as hastes tocadas deitam para fora', () => {
-    for (const nome of NOMES) {
-      const m = antigo[nome];
-      for (const inst of INSTANCIAS) {
-        const p = animalEm(inst.base[0], inst.base[2]);
-        let deitadas = 0;
-        for (let g = 0; g < SUB_BOSQUE_HASTES; g++) {
-          const w = giroDaFronde(inst, m.frondes[g] as V3, 0, emp(p), true);
-          const c = m.frondes[g] as V3;
-          const antes = mundo(inst, c), depois = mundo(inst, verticeDaFronde(inst, c, w, 0));
-          const r0 = Math.hypot(antes[0] - inst.base[0], antes[2] - inst.base[2]);
-          const r1 = Math.hypot(depois[0] - inst.base[0], depois[2] - inst.base[2]);
-          expect(r1).toBeGreaterThanOrEqual(r0 - 1e-9);
-          if (r1 > r0 + 0.05) deitadas++;
-        }
-        expect(deitadas, nome).toBeGreaterThanOrEqual(5);
-      }
-    }
-  });
-
-  it('volta ao repouso com a mola, sem trilho', () => {
-    const m = antigo.Sub_bosque_2;
-    const inst = INSTANCIAS[0];
-    const p = new Passagem();
-    p.atualizar(10, inst.base[0], inst.base[2], true);
-    p.atualizar(10.5, inst.base[0] + 3, inst.base[2], true);
-    p.atualizar(10.5 + PASSAGEM_VIDA + 0.1, inst.base[0] + 20, inst.base[2], true);
-    for (let g = 0; g < SUB_BOSQUE_HASTES; g++) expect(Math.hypot(...giroDaFronde(inst, m.frondes[g] as V3, 0, emp(p), true))).toBe(0);
-  });
 
   it('o shader gerado tomba a haste (up × Σp) e o sub-bosque usa o giro de pé', () => {
     expect(GLSL_FRONDE).toContain('vec3 frondeGiroDePe(vec4 fronde, vec3 base, mat3 rot)');
@@ -249,21 +149,33 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
     }
   });
 
-  it('a brisa na copa: zero fora do sopro, no teto, e varia com o lugar (cada árvore no seu tempo)', () => {
-    const vazio = new Float32Array(BRISAS_MAX * 4);
-    for (const [x, z] of [[0, 0], [153, 206], [-4000, 812]]) {
-      expect(brisaNaCopa(vazio, x, z, 0.2)).toBe(0);
+  it('a brisa na copa (pelo campo das árvores): zero fora do sopro, no teto, e varia com o lugar', () => {
+    const RAJ = new Float32Array(RAJADAS_MAX * 4);
+    /** O pico do tronco no campo em (x, z) ao longo de um sopro de brisa centrado em (bx, bz). */
+    const picoNoCampo = (x: number, z: number, bx: number, bz: number, comSopro = true): number => {
+      const c = new CampoVentoArvores();
       let pico = 0;
-      for (let s = 0; s < BRISA_DURACAO + BRISA_CAUDA; s += 0.05) {
-        const d = brisaNaCopa(sopro(x, z, s), x, z, 0.2);
-        expect(Math.abs(d)).toBeLessThanOrEqual(COPA_TETO);
-        pico = Math.max(pico, d);
+      for (let s = 0; s < BRISA_DURACAO + BRISA_CAUDA; s += 1 / 30) {
+        c.passo(1 / 30, {
+          fundo: 0.2, dir: { x: 1, z: 0 }, tempo: s, rajadas: RAJ,
+          brisas: comSopro ? sopro(bx, bz, s) : new Float32Array(BRISAS_MAX * 4),
+          sopro: new Float32Array(8), batida: null, centro: { x, z },
+        });
+        const a = c.amostra(x, z);
+        const t = Math.hypot(a.tronco.x, a.tronco.z);
+        expect(t).toBeLessThanOrEqual(COPA_TETO);
+        pico = Math.max(pico, t);
       }
-      // Anda de verdade (alguns centímetros na copa), mas pouco.
-      expect(pico).toBeGreaterThan(0.05);
+      return pico;
+    };
+    for (const [x, z] of [[0, 0], [153, 206], [-4000, 812]]) {
+      expect(picoNoCampo(x, z, x, z, false)).toBe(0);
+      const pico = picoNoCampo(x, z, x, z);
+      // Anda de verdade, mas pouco.
+      expect(pico).toBeGreaterThan(0.01);
       expect(pico).toBeLessThan(COPA_TETO);
       // Fora do disco do sopro, nada.
-      expect(brisaNaCopa(sopro(x, z, 2), x + 8, z, 0.2)).toBe(0);
+      expect(picoNoCampo(x + 8, z, x, z)).toBe(0);
     }
   });
 
@@ -310,10 +222,8 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
       const termo = v.slice(v.indexOf('vec4 dobraDaArvoreK('), v.indexOf('vec3 dobraNoMundo('));
       // B50c (AC14 nº 1): a brisa, as ondas, a rajada e o sopro foram ao campo (sim/vento_arvores); o termo o lê.
       expect(termo).toContain('campoArvores(dBase.xz, dA, dB)');
-      expect(termo).not.toContain('copaBrisa(');
       expect(termo).not.toMatch(/position|transformed/);
       // Uma declaração só, mesmo com o pêndulo do salgueiro.
-      expect(v.split('float copaBrisa(').length).toBe(2);
       expect(v.split('float ventoPorte(vec2 p, float fase, float ritmo, float altura)').length).toBe(2);
       expect((sh.uniforms as Record<string, unknown>).uBrisas).toBeDefined();
     }
@@ -324,9 +234,6 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
     const fruto = compilar(criarMaterialFruto(wind, criarUniformesPassagem())).vertexShader;
     // B50: o fruto dobra com a árvore dele (a rigidez vem no aBase.w).
     expect(fruto).toContain('dobraDaArvoreK(aBase.xyz, aBase.w)');
-    // A regra do shader é a do TS.
-    expect(GLSL_VENTO_COPA).toContain(`brisaResposta(p, ${ALTURA_COPA.toFixed(4)}, ${RIGIDEZ_LENHOSA.toFixed(4)})`);
-    expect(GLSL_RESPOSTA_ALTURA).toContain('float brisaResposta(vec2 p, float altura, float rigidez)');
   });
 });
 

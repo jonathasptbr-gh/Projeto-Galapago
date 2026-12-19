@@ -6,16 +6,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  BATIDA_VAGAS, EMPURRAO_ARVORE, EMPURRAO_FOLHAS, GLSL_SOPRO, SOPRO_ARVORE_AMORTECE, SOPRO_ARVORE_ENTRADA,
-  SOPRO_ARVORE_PERIODO, SOPRO_VELOCIDADE, SOPRO_VIDA_ARVORE, type Batida, baterArvore, batidaNaCopa,
-  curvaDoEmpurrao, dadosDaBatida, dadosDoSopro, empurraoNaCopa, passoDasBatidas, respostaDaMola, soproNaCopa,
+  BATIDA_VAGAS, EMPURRAO_ARVORE, EMPURRAO_FOLHAS, SOPRO_VELOCIDADE, SOPRO_VIDA_ARVORE, type Batida, type Parcela,
+  baterArvore, curvaDoEmpurrao, dadosDaBatida, dadosDoSopro, empurraoDasParcelas, parcelaDoSopro, parcelasDaBatida,
+  passoDasBatidas,
 } from '../src/sim/sopro';
-import {
-  DOBRA_RAJADA_ATRASO, DOBRA_RAJADA_ENTRADA, GLSL_DOBRA_ARVORE, UNIFORME_RAJADAS_ARVORE,
-  dobraDaArvore, dobraNoPonto, pontaDaDobra,
-} from '../src/sim/dobra_arvore';
+import { DOBRA_RAJADA_ATRASO, DOBRA_RAJADA_ENTRADA, GLSL_DOBRA_ARVORE, UNIFORME_RAJADAS_ARVORE } from '../src/sim/dobra_arvore';
 import { GLSL_PENDULO_CORPO } from '../src/sim/pendulo';
-import { CAMPO_SOPRO } from '../src/sim/vento_arvores';
 import { RAJADAS_MAX, rajadaEm } from '../src/sim/vento_porte';
 import { Vento } from '../src/sim/vento';
 import { RAJADA_TESTE } from '../src/testes_versao';
@@ -40,13 +36,6 @@ function serie(f: (t: number) => number, fim = 6): number[] {
 }
 
 describe('B50b — a curva do empurrão: sobe no ritmo da volta', () => {
-  it('onde estava o degrau: a mola de hoje subia ~2× mais rápido do que voltava', () => {
-    const mola = tempos(serie((t) => respostaDaMola(t, SOPRO_ARVORE_PERIODO, SOPRO_ARVORE_AMORTECE, SOPRO_ARVORE_ENTRADA)));
-    expect(mola.sobe / mola.volta).toBeLessThan(0.6);
-    // A volta de hoje (do pico ao zero) é a que a curva nova guarda.
-    expect(EMPURRAO_ARVORE.volta).toBeCloseTo(mola.volta, 1);
-  });
-
   it('sem salto no início: parte de zero, parada, e nenhum quadro anda mais que na volta', () => {
     for (const [e, ini] of [[EMPURRAO_ARVORE, EMPURRAO_ARVORE.atraso], [EMPURRAO_ARVORE, 0], [EMPURRAO_FOLHAS, 0]] as const) {
       const v = serie((t) => curvaDoEmpurrao(t, e, ini));
@@ -92,6 +81,20 @@ function sopro(idade: number): Float32Array {
   dadosDoSopro(d, A, B, idade, 2.2);
   return d;
 }
+
+/** O empurrão (tronco ou pontas) que o campo das árvores soma das parcelas (`sim/vento_arvores`). */
+const parte = (ps: Parcela[], ponta: number): { x: number; z: number } => {
+  const e = empurraoDasParcelas(ps);
+  return ponta ? e.pontas : e.tronco;
+};
+const doSopro = (d: Float32Array, x: number, z: number): Parcela[] => {
+  const p = parcelaDoSopro(d, x, z);
+  return p ? [p] : [];
+};
+const soproNaCopa = (d: Float32Array, x: number, z: number, ponta: number): { x: number; z: number } =>
+  parte(doSopro(d, x, z), ponta);
+const batidaNaCopa = (d: Float32Array, x: number, z: number, ponta: number): { x: number; z: number } =>
+  parte(parcelasDaBatida(d, x, z), ponta);
 
 describe('B50b — sopro do bote e do pulo, e a batida: as pontas antes do tronco', () => {
   it('no sopro, a ponta sai antes do tronco, chegam juntos ao pico e voltam juntos', () => {
@@ -142,48 +145,10 @@ describe('B50b — sopro do bote e do pulo, e a batida: as pontas antes do tronc
     passoDasBatidas(lista, 0.6);
     const b = new Float32Array(8 * BATIDA_VAGAS);
     dadosDaBatida(b, lista);
-    const e = empurraoNaCopa(sopro(1.2), b, 11.5, 12);
+    const e = empurraoDasParcelas([...parcelasDaBatida(b, 11.5, 12), ...doSopro(sopro(1.2), 11.5, 12)]);
     const so = soproNaCopa(sopro(1.2), 11.5, 12, 0);
     const ba = batidaNaCopa(b, 11.5, 12, 0);
     expect(e.tronco.z).toBeCloseTo(so.z + ba.z, 6);
-  });
-});
-
-describe('B50b — a dobra: o peso das pontas e o avanço', () => {
-  it('o peso das pontas é 0 no pé e cresce para cima e para fora', () => {
-    expect(pontaDaDobra(0, 0)).toBe(0);
-    expect(pontaDaDobra(2, 0)).toBeLessThan(pontaDaDobra(6, 0));
-    expect(pontaDaDobra(6, 0)).toBeLessThan(pontaDaDobra(6, 2.5));
-    expect(pontaDaDobra(8, 2.5)).toBe(1);
-    expect(pontaDaDobra(Number.NaN, -1)).toBe(0);
-  });
-
-  it('a folha (ponta da copa) se move antes do tronco: série do sopro pela dobra inteira', () => {
-    const dir = { x: 0, z: 1 };
-    const folha: number[] = [];
-    const tronco: number[] = [];
-    for (let t = 0; t < SOPRO_VIDA_ARVORE; t += QUADRO) {
-      const e = empurraoNaCopa(sopro(t), null, 11.5, 12);
-      // B50c: o sopro entra no campo por cima do acúmulo (× CAMPO_SOPRO): tronco e folhas.
-      const a = dobraDaArvore({
-        tronco: { x: e.tronco.x * CAMPO_SOPRO, z: e.tronco.z * CAMPO_SOPRO },
-        folhas: { x: (e.pontas.x - e.tronco.x) * CAMPO_SOPRO, z: (e.pontas.z - e.tronco.z) * CAMPO_SOPRO },
-        cortina: 0, pontas: 0,
-      }, 1, 0, 11.5, 12);
-      // Sem a vibração das pontas (calma 0): só o empurrão.
-      a.s = 0; a.c = 0;
-      // B50d: na altura do sopro (≤ SOPRO_ALTURA); acima dela as folhas quase não o sentem.
-      folha.push(dobraNoPonto(a, 2, 2.5, dir).z / (2 / 5) ** 2);
-      tronco.push(dobraNoPonto(a, 2, 0.2, dir).z / (2 / 5) ** 2);
-    }
-    const f = tempos(folha);
-    const t = tempos(tronco);
-    // A 25 % do próprio pico: a folha chega ≥ 0,1 s antes (o tronco mistura ~30 % das pontas).
-    const a25 = (v: number[], p: number): number => v.findIndex((x) => x >= 0.25 * p);
-    expect(a25(folha, f.pico)).toBeLessThan(a25(tronco, t.pico) - 0.1 / QUADRO);
-    // A 30 % da subida, a folha já foi mais longe (relativo ao pico dela) que o tronco.
-    const k = t.inicio + Math.round(0.3 * t.sobe / QUADRO);
-    expect(folha[k] / f.pico).toBeGreaterThan(tronco[k] / t.pico + 0.1);
   });
 });
 
@@ -245,11 +210,6 @@ describe('B50b — a rajada (RAJADA FORTE AGORA e a série) não nasce empurrand
     expect(GLSL_DOBRA_ARVORE).toContain('dobraAvanco = ');
     expect(GLSL_DOBRA_ARVORE).toContain('dobraAvanco * (dPk * min(dW, 1.0))');
     expect(GLSL_DOBRA_ARVORE.split('vec4 dobraDaArvoreK(')[1]).not.toContain('rajadaEm(');
-    expect(GLSL_SOPRO).toContain('vec4 soproCopa(vec2 p)');
-    expect(GLSL_SOPRO).toContain((EMPURRAO_ARVORE.atraso + EMPURRAO_ARVORE.volta).toFixed(4));
-    // B50d: as folhas voltam pela mola delas a partir do pico do tronco (`folhasEmp`).
-    expect(GLSL_SOPRO).toContain('float folhasEmp(float t)');
-    expect(GLSL_SOPRO).toContain(EMPURRAO_FOLHAS.tpk.toFixed(4));
     // As cortinas do salgueiro: o vento da cortina do campo (a mesma leitura da copa).
     expect(GLSL_PENDULO_CORPO).toContain('dobraCortina');
     expect(GLSL_PENDULO_CORPO).not.toContain('rajadaArvoreEm(');

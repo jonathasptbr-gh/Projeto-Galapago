@@ -24,7 +24,10 @@ import {
 } from '../src/sim/mapa/mancha_contato';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { lugarNaMata } from '../src/sim/mapa/lugares_mata';
-import { FATOR_CHAO_MATA_PADRAO, MISTURA_EXTRA, MISTURA_FL1_ANTES, MOITA_MATA, definirFatorChaoMata } from '../src/sim/chao_mata';
+import { FATOR_CHAO_MATA_PADRAO, MISTURA_EXTRA, MOITA_MATA, definirFatorChaoMata } from '../src/sim/chao_mata';
+
+/** FL1: os pesos de samambaia e sub-bosque do FL1 (0.1.180), para os testes da metade. */
+const MISTURA_FL1_ANTES = { samambaia: 0.26, sub_bosque: 0.3 } as const;
 
 const ler = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const base = ler('public/data/flora.json') as FloraAsset;

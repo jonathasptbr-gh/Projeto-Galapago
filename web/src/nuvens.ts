@@ -17,8 +17,6 @@ export interface NuvensUniforms {
   uNuvemOff: { value: THREE.Vector2 };
   /** Quanto a nuvem escurece o chão (0–1). */
   uNuvemForca: { value: number };
-  /** Cobertura do céu (0–1): decide a NITIDEZ do contorno da sombra. */
-  uNuvens: { value: number };
   /** Tamanho da nuvem no chão (frequência da amostra). */
   uNuvemEscala: { value: number };
   /**
@@ -84,7 +82,6 @@ export function criarNuvens(): NuvensUniforms {
     tNuvem: { value: texturaNuvem() },
     uNuvemOff: { value: new THREE.Vector2() },
     uNuvemForca: { value: 0.35 },
-    uNuvens: { value: 0 },
     // ~36 unidades por volta: uma ou duas nuvens grandes na vista.
     uNuvemEscala: { value: 0.028 },
     uNuvemTinta: { value: new THREE.Color(0, 0, 0) },

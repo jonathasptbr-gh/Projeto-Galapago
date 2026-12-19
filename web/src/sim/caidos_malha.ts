@@ -399,9 +399,8 @@ export const PREFIXO_COPA_CAIDA = 'Copas_caidas';
 export const COPA_CAIDA = { meioComprimento: 1.75, meiaLargura: 1.45, altura: 1.1 } as const;
 /**
  * B49: a altura (u) do topo do tapete de capim. A folhagem da copa deitada
- * fica acima disto — na 0.1.122 ela nascia a 0,05–0,6 u, enterrada no capim,
- * e no jogo lia como uma mancha escura, sem folhas. Só as folhas rentes ao
- * chão (as que a passagem empurra) ficam abaixo.
+ * fica acima disto (`sim/copa_deitada`) — na 0.1.122 ela nascia a 0,05–0,6 u,
+ * enterrada no capim, e no jogo lia como uma mancha escura, sem folhas.
  */
 export const TOPO_DO_CAPIM = 0.4;
 
@@ -413,7 +412,7 @@ export function ergueRecente(t: number): number {
 /**
  * R6 — recente: a árvore viva que acabou de cair, deitada rente ao chão. O
  * tronco ainda tem a casca fresca (sem musgo), as pernadas abertas onde a
- * copa deitada assenta (`Copas_caidas_*`, outra malha, mesma instância) e, na
+ * copa deitada assenta (a copa da espécie, `sim/copa_deitada`) e, na
  * ponta da raiz, o torrão redesenhado de pé, com as raízes expostas.
  */
 function caidoRecente(): MalhaCaido {
@@ -545,124 +544,6 @@ function torraoRecente(o: Oficina, c0: V3, r: () => number): void {
   }
 }
 
-/** Cartão de folha (losango, 2 triângulos) em `c`, comprido em `a`, largo em `b`. */
-function cartao(o: Oficina, c: V3, a: V3, b: V3, comp: number, larg: number, cores: [string, string], n: V3): void {
-  const p0 = soma(c, mul(a, -comp * 0.5)), p1 = soma(c, mul(b, larg * 0.5));
-  const p2 = soma(c, mul(a, comp * 0.5)), p3 = soma(c, mul(b, -larg * 0.5));
-  o.tri(p0, p1, p2, [cores[0], cores[1], cores[1]], [n, n, n], n);
-  o.tri(p0, p2, p3, [cores[0], cores[1], cores[0]], [n, n, n], n);
-}
-
-/** Cor de folha "mais fraca" (R6): a do vivo puxada para o palha e o cinza. */
-function corFraca(verde: string, r: () => number): string {
-  return misturar(verde, '#a7a27a', 0.28 + 0.2 * r());
-}
-
-/**
- * R6 — a copa deitada simplificada (`Copas_caidas_<forma>`): origem no chão
- * sob o centro da copa, +X para longe da raiz (o mesmo giro do tronco).
- * Poucos cartões, cor mais fraca, a forma que a gravidade dá a cada árvore:
- * a folhosa achata em tufos baixos, mais altos sobre as pernadas; o salgueiro
- * perde as cortinas penduradas, que agora escorrem pelo chão em leque; a
- * conífera é a flecha deitada, os ramos de baixo esmagados rente ao chão e
- * os de cima em pé. Há folhas rentes ao chão em todas: são as que a
- * passagem do animal empurra (`flora_vento`, forma `copa_caida`).
- */
-function copaCaida(forma: FormaCopaCaida): MalhaCaido {
-  const r = sorteio(0x7c1d20 + FORMAS_COPA_CAIDA.indexOf(forma) * 131);
-  const o = new Oficina();
-  const { meioComprimento: X, meiaLargura: Z } = COPA_CAIDA;
-  if (forma === 'folhosa') {
-    const verdes = ['#7fa858', '#8cb262', '#99b96a'];
-    for (let t = 0; t < 16; t++) {
-      const cx = (r() * 2 - 1) * X * 0.8, cz = (r() * 2 - 1) * Z * 0.75;
-      // Mais alto sobre o eixo (as pernadas), baixo nas beiras: a gravidade.
-      // B49: o tufo mais baixo fica acima do capim.
-      const cy = TOPO_DO_CAPIM + 0.12 + 0.42 * (1 - Math.abs(cz) / Z) * (0.6 + 0.4 * r());
-      const raioTufo = 0.3 + 0.12 * r();
-      const verde = verdes[t % 3];
-      for (let k = 0; k < 7; k++) {
-        const th = r() * TAU, ph = (r() - 0.5) * 1.2;
-        const dir: V3 = [Math.cos(th) * Math.cos(ph), Math.sin(ph) * 0.55, Math.sin(th) * Math.cos(ph)];
-        const c = soma([cx, cy, cz], mul(dir, raioTufo * (0.4 + 0.6 * r())));
-        c[1] = Math.max(c[1], 0.05);
-        const a = unit([Math.cos(th + 1.3), (r() - 0.5) * 0.5, Math.sin(th + 1.3)]);
-        const b = unit(cruz(a, unit(soma(dir, [0, 0.8, 0]))));
-        c[1] = Math.max(c[1], TOPO_DO_CAPIM);
-        cartao(o, c, a, b, 0.42 + 0.14 * r(), 0.3 + 0.08 * r(), [corFraca(verde, r), corFraca(verdes[(t + 1) % 3], r)], unit(soma(dir, [0, 0.7, 0])));
-      }
-    }
-    // Folhas rentes ao chão na beira da copa.
-    for (let k = 0; k < 10; k++) {
-      const th = (k / 10) * TAU + r() * 0.4;
-      const c: V3 = [Math.cos(th) * X * (0.8 + 0.2 * r()), 0.04 + 0.04 * r(), Math.sin(th) * Z * (0.8 + 0.2 * r())];
-      const a = unit([Math.cos(th), 0.05, Math.sin(th)]);
-      cartao(o, c, a, unit(cruz([0, 1, 0], a)), 0.55, 0.4, [corFraca(verdes[k % 3], r), corFraca(verdes[(k + 2) % 3], r)], unit([Math.cos(th) * 0.4, 1, Math.sin(th) * 0.4]));
-    }
-  } else if (forma === 'salgueiro') {
-    const amarelos = ['#93ad55', '#a5bd63', '#86a04c'];
-    // As cortinas: fitas que saem das pontas das pernadas e escorrem no chão, em leque.
-    for (let k = 0; k < 18; k++) {
-      const phi = ((k / 17) * 2 - 1) * 1.9 + (r() - 0.5) * 0.2;
-      const dir: V3 = [Math.cos(phi), 0, Math.sin(phi)];
-      const lado = unit(cruz([0, 1, 0], dir));
-      // B49: as fitas saem acima do capim e escorrem devagar até o chão.
-      const de: V3 = [-X * 0.45 + r() * X * 0.6, TOPO_DO_CAPIM + 0.35 + 0.15 * r(), (r() - 0.5) * 0.7];
-      const comp = 1.3 + 0.8 * r();
-      const segs = 5;
-      const pts: V3[] = [];
-      for (let s = 0; s <= segs; s++) {
-        const t = s / segs;
-        const y = 0.03 + (de[1] - 0.03) * Math.max(0, 1 - t) + 0.025 * Math.sin(t * 9 + k);
-        pts.push([de[0] + dir[0] * comp * t + lado[0] * Math.sin(t * 4 + k) * 0.12, y, de[2] + dir[2] * comp * t + lado[2] * Math.sin(t * 4 + k) * 0.12]);
-      }
-      const cor0 = corFraca(amarelos[k % 3], r), cor1 = corFraca(amarelos[(k + 1) % 3], r);
-      for (let s = 0; s < segs; s++) {
-        const w0 = 0.16 * (1 - 0.5 * (s / segs)), w1 = 0.16 * (1 - 0.5 * ((s + 1) / segs));
-        const a0 = soma(pts[s], mul(lado, w0)), b0 = soma(pts[s], mul(lado, -w0));
-        const a1 = soma(pts[s + 1], mul(lado, w1)), b1 = soma(pts[s + 1], mul(lado, -w1));
-        const n: V3 = unit([dir[0] * 0.2, 1, dir[2] * 0.2]);
-        o.tri(a0, a1, b1, [cor0, cor1, cor1], [n, n, n], n);
-        o.tri(a0, b1, b0, [cor0, cor1, cor0], [n, n, n], n);
-      }
-    }
-    // O miolo da copa (os raminhos de cima, ainda erguidos).
-    for (let k = 0; k < 12; k++) {
-      const c: V3 = [(r() - 0.5) * X, TOPO_DO_CAPIM + 0.15 + 0.3 * r(), (r() - 0.5) * Z * 0.6];
-      const th = r() * TAU;
-      const a = unit([Math.cos(th), 0.4, Math.sin(th)]);
-      cartao(o, c, a, unit(cruz([0, 1, 0], a)), 0.45, 0.22, [corFraca(amarelos[k % 3], r), corFraca(amarelos[(k + 1) % 3], r)], [0, 1, 0]);
-    }
-  } else {
-    const verdes = ['#5a7d4c', '#668a55', '#73955e'];
-    // A flecha deitada em +X: verticilos de ramos; os de baixo esmagados no chão.
-    const verticilos = 8;
-    for (let v = 0; v < verticilos; v++) {
-      const t = v / (verticilos - 1);
-      const x = -X * 0.95 + t * X * 1.9;
-      // B49: o eixo da flecha acima do capim; os ramos de baixo descem até o chão.
-      const cy = TOPO_DO_CAPIM + 0.05 + 0.2 * (1 - t);
-      const compRamo = 1.05 * (1 - t) + 0.3;
-      for (let k = 0; k < 6; k++) {
-        const a0 = (k / 6) * TAU + v * 0.5;
-        let dir: V3 = [0.35, Math.cos(a0), Math.sin(a0)];
-        // Gravidade: o ramo de baixo deita no chão; o de cima fica meio erguido.
-        if (dir[1] < 0) dir = [dir[0], -0.6, Math.sign(dir[2] || 1) * 1];
-        else dir = [dir[0], dir[1] * 0.3, dir[2]];
-        const erguido = dir[1] > 0.1, deitado = dir[1] < 0;
-        dir = unit(dir);
-        const comp = erguido ? compRamo * 0.6 : compRamo;
-        const c = soma([x, cy, 0], mul(dir, comp * 0.5));
-        c[1] = Math.max(c[1], 0.04);
-        const b = unit(cruz(dir, [1, 0, 0]));
-        const n = unit(soma(mul(deitado ? [dir[0], 0, dir[2]] : dir, 0.5), [0, 1, 0]));
-        cartao(o, c, dir, Math.hypot(b[0], b[1], b[2]) > 0.1 ? b : [1, 0, 0], comp, 0.26, [corFraca(verdes[k % 3], r), corFraca(verdes[(k + 1) % 3], r)], n);
-      }
-    }
-  }
-  return o.malha();
-}
-
 const RAIZ = '#5a4130';
 const RAIZ_CLARA = '#86694c';
 
@@ -763,9 +644,9 @@ function galhoCaido(variante: number): MalhaCaido {
 }
 
 /**
- * As versões com os nomes do asset (`Troncos_caidos_1..3`, `Galhos_caidos_0..2`),
- * a recente (`Troncos_caidos_recente_0`) e as copas deitadas
- * (`Copas_caidas_<forma>`).
+ * As versões com os nomes do asset (`Troncos_caidos_1..3`, `Galhos_caidos_0..2`)
+ * e a recente (`Troncos_caidos_recente_0`). A copa deitada não tem malha
+ * própria: é a copa em pé da espécie, deitada no jogo (`sim/copa_deitada`).
  */
 export function malhasDeCaidos(): Record<string, MalhaCaido> {
   const out: Record<string, MalhaCaido> = {};
@@ -773,7 +654,6 @@ export function malhasDeCaidos(): Record<string, MalhaCaido> {
   for (let i = 0; i < VARIANTES_CAIDO; i++) out[`${PREFIXO_CAIDO}_${i + 1}`] = caidos[i]();
   for (let i = 0; i < VARIANTES_GALHO; i++) out[`${PREFIXO_GALHO}_${i}`] = galhoCaido(i);
   out[`${PREFIXO_RECENTE}_0`] = caidoRecente();
-  for (const f of FORMAS_COPA_CAIDA) out[`${PREFIXO_COPA_CAIDA}_${f}`] = copaCaida(f);
   return out;
 }
 

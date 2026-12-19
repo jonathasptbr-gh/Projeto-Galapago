@@ -87,8 +87,6 @@ export const MISTURA_EXTRA: ReadonlyArray<readonly ['samambaia' | 'sub_bosque' |
   ['morango', 0.14],
   ['livre', 0.28],
 ];
-/** FL1: os pesos de samambaia e sub-bosque do FL1 (0.1.180), para os testes da metade. */
-export const MISTURA_FL1_ANTES = { samambaia: 0.26, sub_bosque: 0.3 } as const;
 
 /**
  * Escala da camada a mais: o mesmo teto de hoje, o piso mais baixo (plantas

@@ -20,8 +20,8 @@
  * cfg PARCIAL (mescla seção a seção sobre o padrão). Nada de relógio real: só
  * `avancar(dt)` move o relógio.
  *
- * A apresentação (shader, fatia seguinte) lê `uniformizar()` para os campos de
- * largo alcance e `vetor(p)`/`campo(p)` para o vento em cada ponto do mapa.
+ * A apresentação lê `uniformizar()` para os campos de largo alcance e
+ * `vetor(p)`/`direcao(p)`/`rajada(p)` para o vento em cada ponto do mapa.
  */
 
 import { type Vec2, add, distance, dot, fromAngle, length, mul, normalized, sub } from './vec';
@@ -91,30 +91,16 @@ export interface Fonte {
   idade: number;
 }
 
-/** O campo num ponto, para quem desenha. */
-export interface CampoVento {
-  direcao: Vec2;
-  forca: number;
-  vetor: Vec2;
-  rajada: number;
-}
-
-/** Campos de largo alcance que a apresentação (shader) consome. */
+/** Campos de largo alcance que a apresentação consome. */
 export interface VentoUniforme {
   direcao: Vec2;
   forca: number;
-  frente: Vec2;
-  frente_forca: number;
-  frente2: Vec2;
-  frente2_forca: number;
   /**
    * Soma de TODAS as frentes vivas no ponto (não só as duas mais fortes).
    * É esta que o desenho usa: trocar "as duas mais fortes" dava um degrau
    * quando uma banda nova passava a segunda — a árvore pulava.
    */
   frente_total: number;
-  frente_largura: number;
-  turbulencia: number;
   tempo: number;
 }
 
@@ -227,28 +213,9 @@ export class Vento {
     return this.unitario(this.vetor(p), p);
   }
 
-  /** Força do vento em `p` (>= 0). */
-  forca(p: Vec2): number {
-    return length(this.vetor(p));
-  }
-
   /** Vetor do vento em `p`: direção × força. */
   vetor(p: Vec2): Vec2 {
     return add(add(this.baseVetor(p), this.frentesVetor(p)), this.fontesVetor(p));
-  }
-
-  /**
-   * O campo num ponto, para quem desenha: direção, força, vetor e o quanto de
-   * rajada há ali (0..1).
-   */
-  campo(p: Vec2): CampoVento {
-    const v = this.vetor(p);
-    return {
-      direcao: this.unitario(v, p),
-      forca: length(v),
-      vetor: v,
-      rajada: this.rajada(p),
-    };
   }
 
   /** Soma das bandas de rajada em `p` (0..1) — adimensional, sem a brisa. */
@@ -308,37 +275,13 @@ export class Vento {
   }
 
   /**
-   * Campos de largo alcance (a fatia do shader usa estes nomes, exatamente).
-   * Devolve as DUAS bandas mais percebidas em `referencia` (o foco da câmera, em
-   * coordenadas locais): o desenho soma as duas gaussianas, então a troca de uma
-   * frente por outra não corta o movimento (sem emenda de laço). `frente_forca`
-   * já vem com o envelope de entrada/saída; sem frente, ZERO.
+   * Campos de largo alcance em `referencia` (o foco da câmera, em coordenadas
+   * locais): a direção ambiente, a força de largo alcance e a soma de todas as
+   * frentes vivas no ponto (`frente_total`, já com o envelope de
+   * entrada/saída; sem frente, ZERO).
    */
   uniformizar(referencia: Vec2 = { x: 0, y: 0 }): VentoUniforme {
     const largura = Math.max(LARGURA_MIN, num(this.secao('rajada'), 'largura', 8.5));
-    let melhor: Frente | null = null;
-    let melhorPeso = -1.0;
-    let segundo: Frente | null = null;
-    let segundoPeso = -1.0;
-    for (const f of this._frentes) {
-      const q = distance(referencia, f.pos) / largura;
-      const peso = f.forca * this.envelope(f) * Math.exp(-q * q);
-      if (peso > melhorPeso) {
-        segundo = melhor;
-        segundoPeso = melhorPeso;
-        melhor = f;
-        melhorPeso = peso;
-      } else if (peso > segundoPeso) {
-        segundo = f;
-        segundoPeso = peso;
-      }
-    }
-    const frente = melhor ? { x: melhor.pos.x, y: melhor.pos.y } : { x: 0, y: 0 };
-    let frenteForca = 0.0;
-    if (melhor) frenteForca = melhor.forca * this.envelope(melhor);
-    const frente2 = segundo ? { x: segundo.pos.x, y: segundo.pos.y } : { x: 0, y: 0 };
-    let frente2Forca = 0.0;
-    if (segundo) frente2Forca = segundo.forca * this.envelope(segundo);
     let frenteTotal = 0.0;
     for (const f of this._frentes) {
       const d = distance(referencia, f.pos) / largura;
@@ -350,13 +293,7 @@ export class Vento {
       // o tempo todo. O `vetor(p)`/`direcao(p)` continuam com o desvio.
       direcao: this.direcaoAmbiente(),
       forca: Math.max(0.0, this.forcaLarga()) * Math.max(0.0, this.ambiente) + this.forteDoClima(),
-      frente,
-      frente_forca: frenteForca,
-      frente2,
-      frente2_forca: frente2Forca,
       frente_total: frenteTotal,
-      frente_largura: largura,
-      turbulencia: num(this.secao('turbulencia'), 'forca', 0.0),
       tempo: this.tempo,
     };
   }
@@ -393,7 +330,8 @@ export class Vento {
   /**
    * V2b: as brisas espaçadas (`sim/brisas`) vivas em volta de `referencia`
    * no instante de agora, no rumo ambiente, para o shader da grama
-   * (`sim/vento_porte`, `brisaEm`; V2c: `sim/resposta_altura`): `[x, z, pico × some, s]` por sopro.
+   * (`uBrisas`, lido pelo `brisaResposta` de `sim/resposta_altura`) e o campo das
+   * árvores: `[x, z, pico × some, s]` por sopro.
    */
   brisasPerto(saida: Float32Array, n: number, referencia: Vec2): number {
     return brisasPerto(saida, n, referencia, this.tempo, this.direcaoAmbiente(), this.semente);

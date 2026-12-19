@@ -12,7 +12,7 @@ import {
   PASSAGEM_VIDA,
   Passagem,
 } from '../src/sim/passagem';
-import { BRISAS_MAX, GLSL_VENTO_PORTE, RAJADAS_MAX, rajadaEm, brisaEm } from '../src/sim/vento_porte';
+import { BRISAS_MAX, GLSL_VENTO_PORTE, RAJADAS_MAX, rajadaEm } from '../src/sim/vento_porte';
 import { GLSL_RESPOSTA_ALTURA, respostaBrisaEm } from '../src/sim/resposta_altura';
 import { brisaViva, juntarVagas, rajadaViva } from '../src/sim/vagas';
 import { DESLOCA_TRILHA, DOBRA_TRILHA, RIGIDEZ_BAIXA } from '../src/sim/trilha_baixa';
@@ -262,7 +262,6 @@ describe('L1.12b — vagas do vento juntas no começo', () => {
         const x = (r() - 0.5) * 30;
         const z = (r() - 0.5) * 30;
         expect(Object.is(rajadaEm(raj, x, z), rajadaEm(raj0, x, z))).toBe(true);
-        expect(Object.is(brisaEm(bri, x, z), brisaEm(bri0, x, z))).toBe(true);
         for (const h of [0.2, 0.6, 3]) {
           expect(Object.is(respostaBrisaEm(bri, x, z, h), respostaBrisaEm(bri0, x, z, h))).toBe(true);
           expect(Object.is(respostaBrisaEm(bri, x, z, h, 0.7), respostaBrisaEm(bri0, x, z, h, 0.7))).toBe(true);
@@ -300,8 +299,9 @@ describe('L1.12b — vagas do vento juntas no começo', () => {
 
   it('o GLSL para na primeira vaga vazia (rajada e brisa) e só calcula a lei com sopro vivo', () => {
     expect(GLSL_VENTO_PORTE).toContain('if (b.y <= 0.0) break;');
-    expect(GLSL_RESPOSTA_ALTURA.match(/if \(!\(b\.z > 0\.0\)\) break;/g)?.length).toBe(2);
-    expect(GLSL_RESPOSTA_ALTURA.match(/if \(uBrisas\[0\]\.z > 0\.0\) \{/g)?.length).toBe(2);
+    // Uma `brisaResposta` só (a da vegetação fina; a rígida das copas saiu: as copas leem o campo).
+    expect(GLSL_RESPOSTA_ALTURA.match(/if \(!\(b\.z > 0\.0\)\) break;/g)?.length).toBe(1);
+    expect(GLSL_RESPOSTA_ALTURA.match(/if \(uBrisas\[0\]\.z > 0\.0\) \{/g)?.length).toBe(1);
   });
 });
 

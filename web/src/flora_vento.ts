@@ -99,12 +99,6 @@ export type NomeForma = keyof typeof FORMAS_FLORA;
 
 const f3 = (n: number): string => n.toFixed(3);
 
-/** O peso (0..1) de um vértice local (x, y, z) da malha: a mesma conta do shader. */
-export function pesoDoVertice(forma: FormaPlanta, x: number, y: number, z: number): number {
-  const frac = Math.min(1, Math.max(0, Math.max(y / forma.altura, Math.hypot(x, z) / forma.raio)));
-  return Math.pow(frac, 1.5);
-}
-
 /** O trecho do vertex shader (depois do `begin_vertex`) de uma forma. */
 export function glslPlanta(forma: FormaPlanta): string {
   const { porte } = forma;

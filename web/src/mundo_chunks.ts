@@ -610,8 +610,6 @@ export function aguaSobreSelo(agua: Agua, mapa: MapaGerado, selo: EdicaoRelevo):
  * descarte de GPU, não a semeadura pura).
  */
 export interface MedicaoJanela {
-  /** Remoção/descarte do terreno e do relevo da janela anterior. */
-  descarteMs: number;
   /** Chunks que esta janela montou (os outros já estavam guardados). */
   chunksNovos?: number;
   terrenoMs: number;
@@ -750,8 +748,6 @@ export interface ConteudoJanela {
   readonly grama: Grama;
   readonly flora: CenaFlora | null;
   readonly relevo: Relevo | null;
-  /** Sempre `null` desde a T2: o mar é por chunk (fica na interface por compatibilidade). */
-  readonly texturaMar: THREE.Texture | null;
   readonly medicao: MedicaoJanela;
   readonly pronto: boolean;
   /** 0..1, para o relatório da pré-construção. */
@@ -1334,27 +1330,6 @@ export async function construirCenaJanela(
     : null;
   resumoFloraCena = assetFlora ? resumoDaFlora(assetFlora) : null;
 
-  const waterUniforms: World['waterUniforms'] = {
-    uTime: { value: 0 },
-    uLuz: { value: new THREE.Color(1, 1, 1) },
-  };
-
-  const pathMesh = new THREE.Mesh(
-    new THREE.BufferGeometry(),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  );
-  pathMesh.visible = false;
-  scene.add(pathMesh);
-  const path = {
-    mesh: pathMesh,
-    update(): void {
-      // O caminho vivo é o `PathView` do `main`; esta fita fica desligada.
-    },
-    clear(): void {
-      // idem
-    },
-  };
-
   // O vento da grama é o MESMO objeto do vento das árvores, ligado UMA vez no
   // sistema (antes de qualquer programa compilar): todo chunk o herda.
   sistemaGrama.uniforms.uVentoTime = wind.time;
@@ -1907,7 +1882,6 @@ export async function construirCenaJanela(
     grupoJanela.name = 'janela_conteudo_montada';
     congelarFixo(grupoJanela);
     const medicao: MedicaoJanela = {
-      descarteMs: 0,
       chunksNovos: 0,
       terrenoMs: 0,
       relevoMs: 0,
@@ -2111,10 +2085,6 @@ export async function construirCenaJanela(
       },
       get relevo(): Relevo | null {
         for (const c of chunks) if (c.relevo) return c.relevo;
-        return null;
-      },
-      get texturaMar(): THREE.Texture | null {
-        // O mar é por chunk (T2): a janela não tem textura própria.
         return null;
       },
       medicao,
@@ -2482,9 +2452,7 @@ export async function construirCenaJanela(
   const cena: CenaJanela = {
     group: grupo,
     wolf,
-    waterUniforms,
     wind,
-    path,
     sun,
     hemi,
     sunDir,
@@ -2499,11 +2467,7 @@ export async function construirCenaJanela(
     get relevo(): Relevo | undefined {
       return conteudoAtual?.relevo ?? undefined;
     },
-    start: [worldX, worldZ],
     updateSun,
-    setWolfAt(x: number, z: number): void {
-      wolf.root.position.set(x, cena.alturaChao(x, z) - wolf.foot, z);
-    },
     alturaChao(x: number, z: number): number {
       const mapaAtual = conteudoAtual?.mapa ?? mapa;
       return alturaDoPonto(mapaAtual, x, z);

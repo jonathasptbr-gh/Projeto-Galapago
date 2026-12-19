@@ -28,14 +28,8 @@ export const UNIFORME_CAMPO_ARVORES = { value: textura };
  */
 export const UNIFORME_SOPRO_ANTES = { value: CAMPO_ARVORES.soproAntes };
 
-/** Medição: o tempo (ms) do último passo do campo na CPU. */
-export const estadoCampoArvores = { ms: 0, celulas: 0 };
-
 /** Avança o campo `dt` s com o vento do quadro e marca a textura para subir. */
 export function passoCampoArvores(dt: number, e: EntradasCampo): void {
-  const t0 = performance.now();
   CAMPO_ARVORES.passo(dt, e);
   textura.needsUpdate = true;
-  estadoCampoArvores.ms = performance.now() - t0;
-  estadoCampoArvores.celulas = CAMPO_ARVORES.celulas;
 }

@@ -82,7 +82,7 @@ export const FASES = [
 
 /**
  * Etapas do streaming (dentro de `janela`/`preparo`), as partes de `luz_agua`
- * (`agua_luz`, `agua_fluidez`, `agua_neblina`, `agua_bocas`), as da fase
+ * (`agua_luz`, `agua_fluidez`, `agua_bocas`), as da fase
  * `vida` (AC19: `vida_eventos` … `vida_plantas`) e as da fase `agua` (B52:
  * `agua_passo`, `agua_pocas`); não somam no total.
  */
@@ -116,8 +116,6 @@ export const ETAPAS = [
   'agua_luz',
   /** B39: dentro de `luz_agua` — `atualizarFluidez` (correnteza, patas, respingos, anéis, rastro). */
   'agua_fluidez',
-  /** B39: dentro de `luz_agua` — a neblina da água. */
-  'agua_neblina',
   /** B39: dentro de `agua_fluidez` — as bocas do rastro, quando o animal muda de célula de 32. */
   'agua_bocas',
   /** AC19: dentro de `vida` — eventos do corpo, frutos e a batida na árvore. */

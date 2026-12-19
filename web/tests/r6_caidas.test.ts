@@ -4,7 +4,7 @@ import { chunksDaJanela, prepararJanela, type FloraChunk } from '../src/sim/mapa
 import { resumoDaFlora } from '../src/sim/flora_plano';
 import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import {
-  COPA_CAIDA, FORMAS_COPA_CAIDA, MEDIDA_RAIZ, PREFIXO_COPA_CAIDA, PREFIXO_RECENTE, RAIZES_ANTIGA, RAIZES_RECENTE, RECENTE,
+  COPA_CAIDA, MEDIDA_RAIZ, PREFIXO_RECENTE, RAIZES_ANTIGA, RAIZES_RECENTE, RECENTE,
   TOPO_DO_CAPIM, ergueRecente, malhasDeCaidos,
 } from '../src/sim/caidos_malha';
 import {
@@ -73,7 +73,7 @@ describe('R6 — a regra: 1 recente para 3 antigas, e não envelhece', () => {
 
   it('um asset sem as malhas da recente faz todas antigas e nenhuma copa deitada', () => {
     const comTudo = comRaizes({ meshes: { ...base.meshes } });
-    const semRecente = { meshes: Object.fromEntries(Object.entries(comTudo.meshes).filter(([k]) => !k.startsWith(PREFIXO_RECENTE) && !k.startsWith(PREFIXO_COPA_CAIDA))) };
+    const semRecente = { meshes: Object.fromEntries(Object.entries(comTudo.meshes).filter(([k]) => !k.startsWith(PREFIXO_RECENTE))) };
     const [s, x, z] = JANELAS[0];
     const fl = prepararJanela(x, z, s, chunksDaJanela(x, z), [], resumoDaFlora(semRecente as never)).floras!;
     expect(fl.flatMap((f) => f.caidas).length).toBeGreaterThan(0);
@@ -101,40 +101,7 @@ describe('R6 — o desenho: recente com torrão e copa deitada; antiga sem torr�
     expect(alto(malhas[RECENTE_0].v)).toBeGreaterThan(1.0);
   });
 
-  it('a copa deitada é simplificada: poucos cartões (≤ 260 tri, contra 196–784 da copa de pé), baixa e larga', () => {
-    for (const f of FORMAS_COPA_CAIDA) {
-      const m = malhas[`${PREFIXO_COPA_CAIDA}_${f}`];
-      // B49: mais cartões, menores, para a copa ler como folhas acima do capim.
-      expect(m.tri, f).toBeLessThanOrEqual(260);
-      let y1 = 0, x0 = 0, x1 = 0, z1 = 0, rentes = 0;
-      for (let i = 0; i < m.v.length; i += 3) {
-        y1 = Math.max(y1, m.v[i + 1]); x0 = Math.min(x0, m.v[i]); x1 = Math.max(x1, m.v[i]); z1 = Math.max(z1, Math.abs(m.v[i + 2]));
-        if (m.v[i + 1] < 0.12) rentes++;
-      }
-      expect(y1, f).toBeLessThanOrEqual(COPA_CAIDA.altura + 0.1);
-      expect(x1 - x0, f).toBeGreaterThan(2.5);
-      expect(z1, f).toBeGreaterThan(1.1);
-      // Há folhas rentes ao chão (as que a passagem empurra).
-      expect(rentes, f).toBeGreaterThan(12);
-    }
-  });
 
-  it('a cor da copa deitada é mais fraca (menos saturada) que o verde vivo', () => {
-    const sat = (h: string): number => {
-      const n = parseInt(h.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-      return (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(1, Math.max(r, g, b));
-    };
-    for (const f of FORMAS_COPA_CAIDA) {
-      const c = malhas[`${PREFIXO_COPA_CAIDA}_${f}`].c;
-      const media = c.reduce((s, h) => s + sat(h), 0) / c.length;
-      expect(media, f).toBeLessThan(0.45);
-    }
-  });
-
-  it('o salgueiro muda o desenho todo: as cortinas escorrem pelo chão em leque (mais largo que a folhosa)', () => {
-    const largura = (n: string): number => { const v = malhas[n].v; let z = 0; for (let i = 2; i < v.length; i += 3) z = Math.max(z, Math.abs(v[i])); return z; };
-    expect(largura(`${PREFIXO_COPA_CAIDA}_salgueiro`)).toBeGreaterThan(largura(`${PREFIXO_COPA_CAIDA}_folhosa`));
-  });
 
   it('no plano, a copa deitada assenta sobre as pernadas: na mesma rotação, a RECENTE.centroCopa × escala do pé', () => {
     for (const [s, x, z] of JANELAS) {

@@ -9,8 +9,9 @@ import { UNIFORME_CAMPO_ARVORES } from '../src/vento_arvores_view';
 import { GLSL_VENTO_PORTE } from '../src/sim/vento_porte';
 import {
   GLSL_SOPRO, SOPRO_ALCANCE, SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, SOPRO_VIDA,
-  dadosDoSopro, soproEm, soproNaCopa, soproNaPonta,
+  dadosDoSopro, soproEm,
 } from '../src/sim/sopro';
+import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 
 // B38 — o vento do bote não movia nada: as fontes do bote só entravam no campo
 // da CPU (Vento.vetor); os materiais da grama, da flora e das copas leem as
@@ -60,19 +61,17 @@ describe('B38 — o sopro do bote (lógica pura)', () => {
     expect(forte(0.5, SOPRO_ALCANCE + 0.1)).toBe(0);
   });
 
-  it('FORTE: na crista a grama deita (≥ metade da altura) e a copa anda ≥ 0,4 u', () => {
+  it('FORTE: no pico a grama deita (≥ metade da altura), sem passar do teto', () => {
     const t = 1 / SOPRO_VELOCIDADE;
     const h = 0.5;
-    const p = soproNaPonta(sopro(t), 11.5, 11, h);
-    expect(Math.hypot(p.x, p.z)).toBeGreaterThanOrEqual(0.5 * h);
-    expect(Math.hypot(p.x, p.z)).toBeLessThanOrEqual(SOPRO_PONTA_TETO * h + 1e-9);
-    // B41: a copa é elástica (sobe depois da crista); o PICO dela segue ≥ 0,4 u.
+    // B50f: a ponta da grama é a do sopro baixo (o que o shader usa, `soproPonta`).
     let pico = 0;
     for (let s = t; s < t + 1.5; s += 0.02) {
-      const c = soproNaCopa(sopro(s), 11.5, 11);
-      pico = Math.max(pico, Math.hypot(c.x, c.z));
+      const p = soproBaixoNaPonta(sopro(s), 11.5, 11, h);
+      pico = Math.max(pico, Math.hypot(p.x, p.z));
+      expect(Math.hypot(p.x, p.z)).toBeLessThanOrEqual(SOPRO_PONTA_TETO * h + 1e-9);
     }
-    expect(pico).toBeGreaterThanOrEqual(0.4);
+    expect(pico).toBeGreaterThanOrEqual(0.5 * h);
   });
 
   it('linha degenerada (bote parado no lugar) vira um ponto, sem NaN', () => {
@@ -84,11 +83,9 @@ describe('B38 — o sopro do bote (lógica pura)', () => {
     expect(soproEm(d, A.x, A.y)).toEqual({ x: 0, z: 0 });
   });
 
-  it('o GLSL usa os mesmos números e vai dentro do vento por porte', () => {
-    expect(GLSL_SOPRO).toContain(SOPRO_VELOCIDADE.toFixed(4));
-    expect(GLSL_SOPRO).toContain(SOPRO_VIDA.toFixed(4));
-    expect(GLSL_VENTO_PORTE).toContain('uniform vec4 uSopro[2];');
-    expect(GLSL_VENTO_PORTE.split('vec2 soproEm(vec2 p)').length - 1).toBe(1);
+  it('o GLSL declara o uniforme do sopro dentro do vento por porte', () => {
+    expect(GLSL_SOPRO).toBe('uniform vec4 uSopro[2];\n');
+    expect(GLSL_VENTO_PORTE.split('uniform vec4 uSopro[2];').length - 1).toBe(1);
   });
 });
 
@@ -131,7 +128,7 @@ describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
     expect(planta.vertexShader).toContain('soproPonta(plantaBaseMundo.xz, plantaAltura)');
     expect(planta.uniforms.uSopro).toBe(passagem.uSopro);
 
-    const copa = makeLeafMaterial(wind, 0.3, 9, true, passagem);
+    const copa = makeLeafMaterial(wind, passagem);
     const shCopa = compilar(copa);
     // B50c: na copa o sopro chega pelo campo de vento das árvores (a CPU lê o uSopro, sim/vento_arvores).
     expect(shCopa.vertexShader).toContain('campoArvores(dBase.xz, dA, dB);');
@@ -147,7 +144,7 @@ describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
     expect(fruto.vertexShader).toContain('dobraDaArvoreK(aBase.xyz, aBase.w)');
     expect(fruto.uniforms.uSopro).toBe(passagem.uSopro);
 
-    const salgueiro = makeLeafMaterial(wind, 0.3, 9, true, passagem);
+    const salgueiro = makeLeafMaterial(wind, passagem);
     aplicarPendulo(salgueiro, wind, passagem);
     const shS = compilar(salgueiro);
     expect(shS.uniforms.uSopro).toBe(passagem.uSopro);

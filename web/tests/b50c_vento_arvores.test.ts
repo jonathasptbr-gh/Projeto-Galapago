@@ -7,16 +7,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  ACUMULO, CAMPO_CELULA, CAMPO_LADO, CAMPO_TETO_FOLHAS, CAMPO_TETO_TRONCO, CampoVentoArvores, GLSL_CAMPO_ARVORES,
+  ACUMULO, CAMPO_CELULA, CAMPO_LADO, CAMPO_TETO_TRONCO, CampoVentoArvores, GLSL_CAMPO_ARVORES,
   acumular, passoDaMola, tetoMacio, MOLA_TRONCO, type EntradasCampo,
 } from '../src/sim/vento_arvores';
 import {
-  DOBRA_ALTURA, DOBRA_FORCA_TETO, DOBRA_RIGIDEZ, DOBRA_TETO, GLSL_DOBRA_ARVORE, dobraDaArvore, dobraNoPonto,
-  pesoDaDobra, rigidezDaArvore,
+  DOBRA_FORCA_TETO, DOBRA_RIGIDEZ, GLSL_DOBRA_ARVORE, rigidezDaArvore,
 } from '../src/sim/dobra_arvore';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { BRISAS_MAX } from '../src/sim/brisas';
-import { GLSL_PENDULO_CORPO, PENDULO_EXPOENTE, pesoNaCortina } from '../src/sim/pendulo';
+import { GLSL_PENDULO_CORPO, PENDULO_EXPOENTE } from '../src/sim/pendulo';
 
 const QUADRO = 1 / 60;
 const dir = { x: 1, z: 0 };
@@ -115,54 +114,19 @@ describe('B50c — o vento acumula energia na árvore', () => {
   });
 });
 
-describe('B50c — tronco rígido, folhas soltas, árvore alta coerente', () => {
-  // O campo no máximo (os dois tetos macios).
-  const amostra = { tronco: { x: CAMPO_TETO_TRONCO, z: 0 }, folhas: { x: CAMPO_TETO_FOLHAS, z: 0 }, cortina: 1, pontas: 0.1 };
-
-  it('o tronco grosso quase não dobra; as folhas dele ainda mexem', () => {
+describe('B50c — tronco rígido, folhas soltas', () => {
+  it('o tronco grosso quase não dobra', () => {
     const grosso = rigidezDaArvore(1.3, 0.9);
     const esguio = rigidezDaArvore(0.8, 1.2);
     expect(grosso).toBeLessThan(0.35);
     expect(esguio).toBe(DOBRA_RIGIDEZ[1]);
     expect(rigidezDaArvore(10, 1)).toBe(DOBRA_RIGIDEZ[0]);
-    const g = dobraDaArvore(amostra, grosso, 0, 0, 0);
-    const e = dobraDaArvore(amostra, esguio, 0, 0, 0);
-    expect(g.dx / e.dx).toBeLessThan(0.3);
     // Antes (B50, o quadrado na faixa 0,55–1,6) a grossa dobrava 0,55 da de esbeltez 1; agora ~0,33.
     expect(grosso).toBeLessThan(0.55 * 0.7);
-    // As folhas sentem só a raiz da rigidez: a grossa ainda mexe mais que a metade das da esguia.
-    expect(g.ax! / e.ax!).toBeGreaterThan(0.45);
   });
 
-  it('sem "arco e flecha": na árvore alta (até 10 u) e esguia o deslocamento cresce até o topo, sem bater no teto', () => {
-    const a = dobraDaArvore(amostra, DOBRA_RIGIDEZ[1], 0, 0, 0);
-    a.s = 0; a.c = 0;
-    let antes = 0;
-    for (let h = 0.5; h <= 10; h += 0.5) {
-      const d = Math.hypot(dobraNoPonto(a, h, 0, dir).x, dobraNoPonto(a, h, 0, dir).z);
-      expect(d, `h ${h}`).toBeGreaterThan(antes);
-      expect(d, `h ${h}`).toBeLessThan(DOBRA_TETO);
-      antes = d;
-    }
-    // Acima da altura da dobra o peso é a reta tangente: o alto segue inclinado com o corpo.
-    expect(pesoDaDobra(DOBRA_ALTURA)).toBe(1);
-    expect(pesoDaDobra(2 * DOBRA_ALTURA)).toBeCloseTo(3, 12);
-    const e = 1e-6;
-    expect((pesoDaDobra(DOBRA_ALTURA + e) - pesoDaDobra(DOBRA_ALTURA - e)) / (2 * e)).toBeCloseTo(2 / DOBRA_ALTURA, 4);
-  });
-
-  it('copa e corpo juntos: a razão topo ÷ meio do tronco não muda com a força', () => {
-    const razao = (k: number): number => {
-      const a = dobraDaArvore({ ...amostra, tronco: { x: CAMPO_TETO_TRONCO * k, z: 0 }, folhas: { x: 0, z: 0 } }, DOBRA_RIGIDEZ[1], 0, 0, 0);
-      a.s = 0; a.c = 0;
-      return dobraNoPonto(a, 10, 0, dir).x / dobraNoPonto(a, 5, 0, dir).x;
-    };
-    expect(razao(0.2)).toBeCloseTo(razao(1), 9);
-  });
-
-  it('o salgueiro: o balanço chega à ponta fina da mecha (t^1,4, o meio a ~0,38)', () => {
+  it('o salgueiro: o balanço chega à ponta fina da mecha (t^1,4)', () => {
     expect(PENDULO_EXPOENTE).toBeLessThan(2);
-    expect(pesoNaCortina(1, 2)).toBeCloseTo(0.5 ** PENDULO_EXPOENTE, 12);
     expect(GLSL_PENDULO_CORPO).toContain(`pow(max(pendT, 0.0), ${PENDULO_EXPOENTE.toFixed(4)})`);
   });
 });

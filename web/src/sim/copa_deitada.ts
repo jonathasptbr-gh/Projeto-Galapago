@@ -4,7 +4,7 @@
  * mesmo estilo"). LÓGICA PURA (sem `three`).
  *
  * A copa da caída recente deixou de ser um desenho à parte (cartões de cor
- * por vértice, `caidos_malha.copaCaida`): agora é a MESMA copa em pé da
+ * por vértice, que saíram): agora é a MESMA copa em pé da
  * espécie da árvore que caiu (`Folhas_<Espécie>_<n>`, a T3 do atlas na alta e
  * na média, a do estilo na baixa), só deitada e assentada acima do capim. O
  * jogo a desenha com o programa das copas (cor, atlas, luz, estação), sem a
@@ -73,7 +73,7 @@ export const COPA_DEITADA = {
 /** Separador do nome: `Copas_caidas_<forma>@Folhas_<Espécie>_<n>`. */
 const SEP = '@';
 
-/** O nome da malha da copa deitada; sem a copa da espécie, o da forma (o desenho do R6). */
+/** O nome da malha da copa deitada; sem a copa da espécie, só o da forma (a caída fica antiga). */
 export function nomeDaCopaCaida(forma: FormaCopaCaida, copa?: string | null): string {
   return copa ? `${PREFIXO_COPA_CAIDA}_${forma}${SEP}${copa}` : `${PREFIXO_COPA_CAIDA}_${forma}`;
 }

@@ -7,7 +7,7 @@
  * salgueiro já era um `InstancedMesh` próprio; é só um programa a mais.
  */
 import * as THREE from 'three';
-import { GLSL_PENDULO_CORPO, GLSL_PENDULO_FUNCOES, GLSL_PENDULO_TOPO } from './sim/pendulo';
+import { GLSL_PENDULO_CORPO, GLSL_PENDULO_FUNCOES } from './sim/pendulo';
 import type { WindUniforms } from './world';
 import { UNIFORME_SOPRO_ANTES } from './vento_arvores_view';
 
@@ -43,7 +43,7 @@ export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, vento: U
     shader.uniforms.uSoproAntes = UNIFORME_SOPRO_ANTES; // B50e: os sopros que perderam a vaga somam
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('pêndulo: o material não é a copa rígida');
     // V3b: a copa com brisa já trouxe o `ventoPorte` e os uniformes; só falta o atributo.
-    const topo = shader.vertexShader.includes('float ventoPorte(') ? 'attribute vec3 aPendulo;\n' : GLSL_PENDULO_TOPO;
+    const topo = 'attribute vec3 aPendulo;\n';
     // AC12: o sopro atrasado por mecha (`pendSopro`) vai antes do main (depois dos uniformes).
     if (!shader.vertexShader.includes(ALTURA_DOBRA_COPA)) throw new Error('pêndulo: a copa não tem a dobra do B50');
     shader.vertexShader = (topo + shader.vertexShader.replace(ALTURA_DOBRA_COPA, ALTURA_DOBRA_CORTINA)
