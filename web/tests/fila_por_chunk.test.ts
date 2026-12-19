@@ -7,7 +7,7 @@ import {
   QUADROS_PARADO,
   chunksDeOrigem,
   novoCoordenador,
-  tempoAteRetangulo,
+  tempoAteRetanguloEm,
   type Caixa,
   type CenaFila,
   type ConteudoFila,
@@ -370,12 +370,13 @@ describe('fila por chunk — regras puras', () => {
     expect(preverSequencia(0, 0, 40, 40, { x: 0, z: 0 }, 16, 2)).toEqual([]);
   });
 
-  it('tempoAteRetangulo: quando a pegada andando alcança a caixa', () => {
-    const chunk = { x0: 80, z0: 32, x1: 96, z1: 48 };
-    expect(tempoAteRetangulo(chunk, { x0: 40, z0: 34, x1: 70, z1: 46 }, 2, 0)).toBeCloseTo(5, 6);
-    expect(tempoAteRetangulo(chunk, { x0: 85, z0: 34, x1: 90, z1: 46 }, 0, 0)).toBe(0);
-    expect(tempoAteRetangulo(chunk, { x0: 40, z0: 0, x1: 70, z1: 10 }, 2, 0)).toBe(Infinity);
-    expect(tempoAteRetangulo(chunk, { x0: 40, z0: 34, x1: 70, z1: 46 }, -1, 0)).toBe(Infinity);
+  it('tempoAteRetanguloEm: quando a pegada andando alcança a caixa', () => {
+    // O chunk (80, 32)–(96, 48).
+    const ate = (r: Caixa, vx: number, vz: number): number => tempoAteRetanguloEm(80, 32, 96, 48, r, vx, vz);
+    expect(ate({ x0: 40, z0: 34, x1: 70, z1: 46 }, 2, 0)).toBeCloseTo(5, 6);
+    expect(ate({ x0: 85, z0: 34, x1: 90, z1: 46 }, 0, 0)).toBe(0);
+    expect(ate({ x0: 40, z0: 0, x1: 70, z1: 10 }, 2, 0)).toBe(Infinity);
+    expect(ate({ x0: 40, z0: 34, x1: 70, z1: 46 }, -1, 0)).toBe(Infinity);
   });
 
   it('preparo com o par guardado (mesma janela e selos) dá os mesmos chunks sem gerar o mapa', () => {

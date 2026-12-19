@@ -166,33 +166,13 @@ export function chunksDeOrigem(ox: number, oz: number): Array<[number, number]> 
   return out;
 }
 
-/** A caixa (células de mundo) do chunk. */
-export function caixaDoChunk(cx: number, cz: number): Caixa {
-  return { x0: cx * TAMANHO_CHUNK, z0: cz * TAMANHO_CHUNK, x1: (cx + 1) * TAMANHO_CHUNK, z1: (cz + 1) * TAMANHO_CHUNK };
-}
-
-/** As caixas se cruzam (com `margem` células a mais na segunda)? */
-export function cruza(a: Caixa, b: Caixa, margem = 0): boolean {
-  return a.x0 < b.x1 + margem && a.x1 > b.x0 - margem && a.z0 < b.z1 + margem && a.z1 > b.z0 - margem;
-}
-
-/** Distância Chebyshev entre duas caixas (0 se se cruzam). */
-export function distanciaChebyshev(a: Caixa, b: Caixa): number {
-  const dx = Math.max(0, b.x0 - a.x1, a.x0 - b.x1);
-  const dz = Math.max(0, b.z0 - a.z1, a.z0 - b.z1);
-  return Math.max(dx, dz);
-}
-
 /**
  * Quando o retângulo `r`, andando com `(vx, vz)` por unidade de tempo, começa a
- * cruzar a caixa `b` (teste de lajes). 0 se já cruza; `Infinity` se nunca.
+ * cruzar a caixa `(bx0, bz0)–(bx1, bz1)` (teste de lajes). 0 se já cruza;
+ * `Infinity` se nunca. A caixa vai em números: roda por chunk e por quadro sem
+ * alocar.
  */
-export function tempoAteRetangulo(b: Caixa, r: Caixa, vx: number, vz: number): number {
-  return tempoAteRetanguloEm(b.x0, b.z0, b.x1, b.z1, r, vx, vz);
-}
-
-/** `tempoAteRetangulo` com a caixa em números (sem alocar: roda por chunk e por quadro). */
-function tempoAteRetanguloEm(bx0: number, bz0: number, bx1: number, bz1: number, r: Caixa, vx: number, vz: number): number {
+export function tempoAteRetanguloEm(bx0: number, bz0: number, bx1: number, bz1: number, r: Caixa, vx: number, vz: number): number {
   let entra = 0;
   let sai = Infinity;
   // r0 + v·t < b1 e r1 + v·t > b0, eixo a eixo.
@@ -1266,12 +1246,18 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     return e ? this.estimativas.get(e) ?? 0 : 0;
   }
 
-  /** Chunks da janela que a troca exige montados (os que a câmera vê ou vai ver logo). */
-  private necessarios(j: { origem: readonly [number, number] }): Array<[number, number]> {
-    const todos = chunksDeOrigem(j.origem[0], j.origem[1]);
+  /** Quantos chunks da janela a troca exige montados (os que a câmera vê ou vai ver logo). */
+  private necessarios(j: { origem: readonly [number, number] }): number {
     const peg = this.peg;
-    if (!peg) return todos;
-    return todos.filter(([cx, cz]) => cruza(caixaDoChunk(cx, cz), peg, MARGEM_NECESSARIA));
+    const cx0 = Math.floor(j.origem[0] / TAMANHO_CHUNK);
+    const cz0 = Math.floor(j.origem[1] / TAMANHO_CHUNK);
+    let n = 0;
+    for (let z = 0; z < CHUNKS_JANELA; z++) {
+      for (let x = 0; x < CHUNKS_JANELA; x++) {
+        if (!peg || chunkCruza(cx0 + x, cz0 + z, peg, MARGEM_NECESSARIA)) n++;
+      }
+    }
+    return n;
   }
 
   /** Pronta para trocar: trabalhos da janela feitos e os necessários montados (sem alocar). */
@@ -1374,7 +1360,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       if (j.prontaLogada || !this.pronta(j)) continue;
       j.prontaLogada = true;
       const atual = gerente.mapa.origem;
-      const necessarios = this.necessarios(j);
       log.info('GALAPAGO_PREFETCH', {
         origem: j.origem,
         atual: [atual[0], atual[1]],
@@ -1382,7 +1367,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         workerMs: Number(j.workerMs.toFixed(1)),
         dadosMs: Number(j.msDados.toFixed(1)),
         cenaMs: Number(j.msCena.toFixed(1)),
-        necessarios: necessarios.length,
+        necessarios: this.necessarios(j),
         montados: chunksDeOrigem(j.origem[0], j.origem[1]).filter(([cx, cz]) => cena.chunkMontado(cx, cz)).length,
         totalMs: Number((this.agora() - j.criadaEm).toFixed(1)),
       });
