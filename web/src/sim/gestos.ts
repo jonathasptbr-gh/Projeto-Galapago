@@ -136,7 +136,7 @@ export class Gestos {
     return this.pontosAgora.map((p) => ({ ...p }));
   }
 
-  iniciar(dedo: number, pos: Vec2, tMs: number, _criatura: Vec2 = { x: 0, y: 0 }): EventoGesto[] {
+  iniciar(dedo: number, pos: Vec2, tMs: number): EventoGesto[] {
     this.agora = tMs;
     if (this.caminho === -1) return this.iniciarCaminho(dedo, pos, tMs);
     this.umDedo = false;

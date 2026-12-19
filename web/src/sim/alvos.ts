@@ -5,7 +5,6 @@ import type { Vec2 } from './vec';
 export interface AlvoReativo {
   pos: Vec2;
   raio: number;
-  alvo_visivel?(): boolean;
   alvoVisivel?(): boolean;
   empurrar?(dir: Vec2, forca: number): void;
 }
@@ -70,7 +69,6 @@ function visivel(dados: unknown): boolean {
   if (!dados || typeof dados !== 'object') return false;
   const d = dados as AlvoReativo;
   if (typeof d.alvoVisivel === 'function') return d.alvoVisivel();
-  if (typeof d.alvo_visivel === 'function') return d.alvo_visivel();
   return true;
 }
 
@@ -95,6 +93,5 @@ export function reage(a: Alvo): boolean {
   const dados = a.dados as AlvoReativo;
   if (!dados || typeof dados.empurrar !== 'function') return false;
   if (typeof dados.alvoVisivel === 'function') return dados.alvoVisivel();
-  if (typeof dados.alvo_visivel === 'function') return dados.alvo_visivel();
   return true;
 }

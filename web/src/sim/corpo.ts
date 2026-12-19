@@ -142,8 +142,6 @@ export interface BoteDef {
   raio_acerto_px?: number;
   /** Empurrão do esbarrão do bote (px). */
   empurrao?: number;
-  /** Dano do bote (0..1 da vida do bicho), entre o esbarrão e a mordida. */
-  dano?: number;
 }
 
 export interface SprintDef {
@@ -179,11 +177,6 @@ export interface CombateDef {
   tiro_carga_alcance_x?: number;
   tiro_carga_raio_x?: number;
   tiro_carga_empurrao_x?: number;
-  tiro_agua?: boolean;
-  tiro_agua_volume?: number;
-  tiro_agua_raio?: number;
-  tiro_carga_agua_x?: number;
-  tiro_carga_agua_raio_x?: number;
   mira_final_raio?: number;
   mira_final_empurrao?: number;
   // `_escalaCarga` lê grandezas por chave dinâmica (`tiro_carga_*_x`).
@@ -257,22 +250,15 @@ export interface EfeitoTiro {
   tipo: 'tiro';
   pos: Vec2;
   dir: Vec2;
-  elemento: 'agua' | 'pedra' | 'fogo';
+  /** E2b: o tiro é sempre de fogo (acende onde cai). */
+  elemento: 'fogo';
   raio: number;
   andado: number;
   alcance: number;
-  /** Distância até o destino capturado, sem alterar o alcance máximo da carga. */
+  /** Distância até o alvo marcado, sem alterar o alcance máximo da carga. */
   distanciaDestino?: number;
   empurrao: number;
   velocidade: number;
-  agua_volume?: number;
-  agua_raio?: number;
-}
-
-export interface Deposito {
-  pos: Vec2;
-  volume: number;
-  raio: number;
 }
 
 export interface GolpeAtivo {
@@ -283,13 +269,10 @@ export interface GolpeAtivo {
 
 export interface Projecao {
   s: number;
-  i: number;
-  d: number;
 }
 
 export interface AlvoVisivel {
   s: number;
-  beyond: boolean;
   contorno: boolean;
 }
 
@@ -339,11 +322,10 @@ export class Corpo {
    */
   terreno: RegraTerreno | null = null;
 
-  // rota (pontos de referência; `_rotaI` = o próximo que ela procura)
+  // rota (pontos de referência)
   rota: Vec2[] = [];
   rotaT = 0;
   totalRota = 0;
-  _rotaI = 0;
   _barrado = false;
   _desvios = 0;
   _desvioLado = 0; // lado do desvio em curso (histerese no tronco)
@@ -372,10 +354,6 @@ export class Corpo {
   tracoT = 0; // arco JÁ ANDADO do traço cru (a linha apaga)
   marcas: Marca[] = []; // {tipo, ponto, chave, dir, ...} a acender (batidas)
   efeitos: EfeitoTiro[] = []; // tiros vivos (o jogo desenha)
-  /** Compatibilidade com a configuração antiga: tiros novos são sempre crateras. */
-  tiroAgua = false;
-  /** Água emitida pelo corpo num toque parado, sem alvo/caminho. */
-  depositos: Deposito[] = [];
   /** Impactos dos tiros dirigidos; a apresentação abre cratera no mundo. */
   impactos: Vec2[] = [];
   miraFinalId = ''; // adversário marcado pelo fim do caminho
@@ -427,8 +405,6 @@ export class Corpo {
   _cargaT = 0;
   _cargaMaxS = 0.5; // `cargaTiroS` travado no começo da carga
   _cargaAlvoId = ''; // alvo marcado copiado no início da carga
-  _cargaDestino: Vec2 = v2(0, 0); // DESTINO FINAL do caminho (sem alvo vivo)
-  _cargaTemDestino = false; // a rota tinha >= 2 pontos ao carregar?
   // SPRINT (v0.11): segurar DURANTE um caminho acelera e gasta ENERGIA.
   energia = 1;
   _sprint = false;
@@ -528,7 +504,7 @@ export class Corpo {
   // ---------------------------------------------------------------- consultas
 
   emRota(): boolean {
-    return this.rota.length >= 2 && this._rotaI < this.rota.length;
+    return this.rota.length >= 2;
   }
 
   /** Está FREANDO depois do fim da rota (a mini inércia da v0.11.1)? */
@@ -664,18 +640,6 @@ export class Corpo {
     return e;
   }
 
-  /** Compatibilidade com testes/cliente antigo; o tiro agora nunca despeja água. */
-  definirTiroAgua(ligado: boolean): void {
-    this.tiroAgua = ligado;
-  }
-
-  /** Os depósitos de água feitos desde a última drenagem (devolve e limpa). */
-  drenarDepositos(): Deposito[] {
-    const d = this.depositos;
-    this.depositos = [];
-    return d;
-  }
-
   /** Impactos de tiros desde a última drenagem (em px locais). */
   drenarImpactos(): Vec2[] {
     const impactos = this.impactos;
@@ -688,7 +652,7 @@ export class Corpo {
    *
    * Quando a janela procedural anda `delta` células, a `Mundo` muda de origem e
    * o mesmo ponto de mundo passa a ter `-delta` células de coordenada local. O
-   * corpo, o traço, a rota, as marcas, os tiros e os depósitos são rebaseados
+   * corpo, o traço, a rota, as marcas, os tiros e os impactos são rebaseados
    * juntos — nenhum efeito fica para trás. A posição de MUNDO não muda.
    */
   rebasear(dxPx: number, dzPx: number): void {
@@ -709,10 +673,8 @@ export class Corpo {
     for (const p of this.rota) mexer(p);
     for (const m of this.marcas) mexer(m.ponto);
     for (const e of this.efeitos) mexer(e.pos);
-    for (const d of this.depositos) mexer(d.pos);
     for (const p of this.impactos) mexer(p);
     mexer(this._autoDestino);
-    mexer(this._cargaDestino);
     // B37: o bote em voo e a decolagem do pulo também são posições locais.
     // Sem isso, a troca de janela no meio do voo puxava o corpo de volta para
     // a reta antiga (16 células de teletransporte, e a troca seguinte de novo).
@@ -778,11 +740,6 @@ export class Corpo {
     switch (a) {
       case 'mover':
         return this._cmdMover(cmd, mundo, alvos);
-      case 'olhar': {
-        const v = sub(cmd.alvo ?? this.pos, this.pos);
-        if (length(v) > 1) this.olhar = normalized(v);
-        return 'ok';
-      }
       case 'ataque':
         return this._cmdAtaque();
       case 'pular':
@@ -884,7 +841,6 @@ export class Corpo {
     this.autonomia = '';
     this._autoDestino = ZERO();
     if (reiniciar) {
-      this._rotaI = 0;
       this.rotaT = 0;
       this._desvios = 0;
       this._desvioLado = 0;
@@ -899,8 +855,6 @@ export class Corpo {
       this._cargaAtiva = false;
       this._cargaT = 0;
       this._cargaAlvoId = '';
-      this._cargaTemDestino = false;
-      this._cargaDestino = ZERO();
       // rota nova em cima de um TROTE já em curso mantém a velocidade da corrida
       if (!this._sprint && !this.trote) this._rampaT = 0;
       this.marcas = [];
@@ -914,7 +868,6 @@ export class Corpo {
       this._fase2 = this.rng.next() * TAU;
       this.eventos.push('rota:nova');
     }
-    if (this._rotaI >= this.rota.length) this._rotaI = Math.max(0, this.rota.length - 1);
   }
 
   // ---------------------------------------------------------------- marcas (travessias)
@@ -1037,11 +990,6 @@ export class Corpo {
     return 0.15 + 0.85 * (u * u * (3 - 2 * u));
   }
 
-  /** Deslocamento do quadro (px) com todos os fatores da regra de movimento. */
-  _passoCamera(v: number, dt: number): number {
-    return v * dt;
-  }
-
   /**
    * Fator de velocidade do TERRENO externo no ponto atual (0..1).
    * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 1 (chão neutro).
@@ -1120,7 +1068,6 @@ export class Corpo {
       this.rota.length > 0 || this.traco.length > 0 || this.emInercia() || this._perseguindo;
     this.rota = [];
     this._arcosRota = [];
-    this._rotaI = 0;
     this.rotaT = 0;
     this.totalRota = 0;
     this.traco = [];
@@ -1364,7 +1311,6 @@ export class Corpo {
     // salta junto; recuado pelo relevo, a projeção de sempre o alcança).
     if (this._boteRotaS >= 0 && this._boteRota === this.rota && this.emRota() && distance(this.pos, this._boteAte) < 6) {
       this.rotaT = Math.max(this.rotaT, Math.min(this._boteRotaS, this.totalRota));
-      this._rotaI = this._indiceEm(this.rotaT);
     }
     this._boteRotaS = -1;
     this._boteRota = null;
@@ -1413,7 +1359,7 @@ export class Corpo {
   /**
    * Cria o projétil. `carga` (0..1) escala `raio`, `alcance` e `empurrao`.
    * `distancia` (px) é a distância até o ponto marcado (>= 0 encurta o voo da
-   * tiro dirigido; -1 = sem destino). O impacto abre cratera, sem depósito.
+   * tiro dirigido; -1 = sem destino).
    */
   _atirar(dir: Vec2, carga = 0, distancia = -1): void {
     const c = clamp(carga, 0, 1);
@@ -1475,11 +1421,9 @@ export class Corpo {
     return 'ok';
   }
 
-  /** Copia o DESTINO FINAL do caminho e o alvo marcado no começo da carga. */
+  /** Copia o alvo marcado no começo da carga. */
   _capturarCarga(): void {
     // E2b: o tiro mira só a MARCA do toque (não o fim da rota)
-    this._cargaTemDestino = false;
-    this._cargaDestino = ZERO();
     this._cargaAlvoId = this.marcaId;
   }
 
@@ -1496,13 +1440,11 @@ export class Corpo {
     this._cargaAtiva = false;
     this._cargaT = 0;
     this._cargaAlvoId = '';
-    this._cargaTemDestino = false;
-    this._cargaDestino = ZERO();
   }
 
   /**
-   * Dispara a CARGA no teto. Direção: alvo marcado vivo → destino capturado →
-   * `olhar`. A carga passada ao `_atirar` é o TAMANHO do tiro.
+   * Dispara a CARGA no teto. Direção: alvo marcado vivo → `olhar`. A carga
+   * passada ao `_atirar` é o TAMANHO do tiro.
    */
   _dispararCarga(alvos: Alvo[]): void {
     let dir = ZERO();
@@ -1513,10 +1455,6 @@ export class Corpo {
         dir = sub(a.pos, this.pos);
         distancia = length(dir);
       }
-    }
-    if (length(dir) < 0.5 && this._cargaTemDestino) {
-      dir = sub(this._cargaDestino, this.pos);
-      distancia = length(dir);
     }
     if (length(dir) < 0.5) dir = this.olhar;
     if (length(dir) < 0.01) dir = RIGHT();
@@ -1935,16 +1873,12 @@ export class Corpo {
     const fatorChao = this._fatorTerreno() * mundo.fatorInclinacao(this.pos);
     // o avanço esperado desempata a projeção num cruzamento/bico
     const esperado = Math.max(
-      this._passoCamera(
-        this.velocidadeBase() * fatorSprint * fatorAr * this._fatorEmbalo() * fatorRampa * fatorChao,
-        dt
-      ) * 2,
+      this.velocidadeBase() * fatorSprint * fatorAr * this._fatorEmbalo() * fatorRampa * fatorChao * dt * 2,
       2
     );
     const proj = this._projetar(base, esperado);
     // teto de segurança: um cruzamento/laço não pode "teleportar" para o fim
     this.rotaT = Math.min(proj.s, this.rotaT + Math.max(esperado * 4, 24));
-    this._rotaI = this._indiceEm(this.rotaT);
     if (this.rotaT >= this.totalRota - (this.rotaCfg.parada_px ?? 4)) {
       return this._terminarRota(alvos);
     }
@@ -1956,10 +1890,7 @@ export class Corpo {
         this._embaloFinalFeito = true;
       }
     }
-    let passo = this._passoCamera(
-      this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao,
-      dt
-    );
+    let passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao * dt;
     // R7: o tranco do esbarrão na árvore; no ar do pulo automático, a
     // velocidade que leva ao pouso do outro lado do obstáculo.
     if (this._esbarraoT > 0) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
@@ -2135,16 +2066,14 @@ export class Corpo {
   /**
    * Projeta a criatura na rota somando um desvio de ARCO em relação ao avanço
    * esperado: o ponto certo fica perto DESTA criatura e na CONTINUAÇÃO do
-   * trecho já andado. Devolve {s, i, d}.
+   * trecho já andado. Devolve {s}.
    */
   _projetar(q: Vec2, esperado = -1): Projecao {
-    if (this.rota.length < 2 || this._arcosRota.length < 2) return { s: 0, i: 0, d: Infinity };
+    if (this.rota.length < 2 || this._arcosRota.length < 2) return { s: 0 };
     const alvoS = esperado < 0 ? this.rotaT : this.rotaT + esperado;
     const peso = this.rotaCfg.projecao_peso ?? 0.25;
     let melhorCusto = Infinity;
     let melhorS = 0;
-    let melhorD = Infinity;
-    let melhorI = 0;
     for (let i = 0; i < this.rota.length - 1; i++) {
       const a = this.rota[i];
       const b = this.rota[i + 1];
@@ -2158,12 +2087,10 @@ export class Corpo {
       const custo = d + peso * Math.abs(s - alvoS);
       if (custo < melhorCusto) {
         melhorCusto = custo;
-        melhorD = d;
-        melhorI = i;
         melhorS = s;
       }
     }
-    return { s: melhorS, i: melhorI, d: melhorD };
+    return { s: melhorS };
   }
 
   /**
@@ -2255,15 +2182,7 @@ export class Corpo {
     // durante o desvio de um tronco, mantém o alvo ALÉM dele
     if (contorno) melhor = sNom;
     else if (this._desvios > 0 && sNom > melhor) melhor = sNom;
-    return { s: melhor, beyond: melhor > sNom + 1, contorno };
-  }
-
-  /** Índice do segmento que contém o arco `s`. */
-  _indiceEm(s: number): number {
-    if (this._arcosRota.length < 2) return 0;
-    let i = 0;
-    while (i < this._arcosRota.length - 2 && this._arcosRota[i + 1] < s) i++;
-    return i;
+    return { s: melhor, contorno };
   }
 
   /** Ponto da rota a `s` px de arco do começo. */
@@ -2594,7 +2513,6 @@ export class Corpo {
     if (fator > 1) freio *= Math.max(this.rotaCfg.freio_sprint_x ?? 1.6, 1);
     this.rota = [];
     this._arcosRota = [];
-    this._rotaI = 0;
     this.rotaT = 0;
     this.totalRota = 0;
     this._barrado = false;
@@ -2637,7 +2555,7 @@ export class Corpo {
   _avancarInercia(dt: number, mundo: Mundo): void {
     const u = clamp(1 - this._inerciaT / Math.max(this._inerciaDur, 0.0001), 0, 1);
     const velocidadeAgora = this._inerciaV0 * (1 - u);
-    const passo = this._passoCamera(velocidadeAgora, dt);
+    const passo = velocidadeAgora * dt;
     this._inerciaT = Math.max(this._inerciaT - dt, 0);
     if (passo <= 0.001) return;
     const ideal = add(this.pos, mul(this._inerciaDir, passo));
@@ -2672,10 +2590,7 @@ export class Corpo {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
     const fatorChao = this._fatorTerreno() * mundo.fatorInclinacao(this.pos);
-    const passo = this._passoCamera(
-      this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao,
-      dt
-    );
+    const passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
@@ -2753,7 +2668,7 @@ export class Corpo {
       return;
     }
     dir = normalized(dir);
-    const passo = this._passoCamera(this.velocidadeBase() * this._fatorEmbalo(), dt);
+    const passo = this.velocidadeBase() * this._fatorEmbalo() * dt;
     const novo = this._passoComDesvio(this.pos, dir, passo, alvo, mundo);
     if (distance(novo, this.pos) < 0.001) {
       this._barrado = true;
@@ -2788,7 +2703,7 @@ export class Corpo {
     }
     // vaguear é DEVAGAR
     const vel = this.velocidade * 0.35;
-    const passoV = mul(normalized(v), Math.min(this._passoCamera(vel, dt), length(v)));
+    const passoV = mul(normalized(v), Math.min(vel * dt, length(v)));
     const novo = mundo.limitarSegmento(base, add(base, passoV), SUPERFICIE);
     if (distance(novo, base) < 0.01) {
       this._autoEspera = 0.5;

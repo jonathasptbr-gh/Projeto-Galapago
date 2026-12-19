@@ -31,7 +31,7 @@ describe('caminho: o pontilhado começa à frente do corpo (0.1.77)', () => {
   });
 
   it('nenhum ponto cai entre o centro do lobo e meio corpo além do focinho', () => {
-    const v = new PathView(new THREE.Scene(), new THREE.Scene());
+    const v = new PathView(new THREE.Scene());
     const tracoT = 50, corpo = 32;
     v.update(traco, tracoT, local, undefined, corpo);
     const p = xs(v);
@@ -42,7 +42,7 @@ describe('caminho: o pontilhado começa à frente do corpo (0.1.77)', () => {
   });
 
   it('segue o tamanho do corpo (fases do E5): lobo maior, folga maior', () => {
-    const v = new PathView(new THREE.Scene(), new THREE.Scene());
+    const v = new PathView(new THREE.Scene());
     v.update(traco, 50, local, undefined, 20);
     const pequeno = Math.min(...xs(v));
     v.update(traco, 50, local, undefined, 60);
@@ -51,7 +51,7 @@ describe('caminho: o pontilhado começa à frente do corpo (0.1.77)', () => {
   });
 
   it('perto do destino o último ponto não cai no corpo; o marcador fica', () => {
-    const v = new PathView(new THREE.Scene(), new THREE.Scene());
+    const v = new PathView(new THREE.Scene());
     v.update(traco, 290, local, undefined, 32);
     expect(v.dots.count).toBe(0);
     expect(v.marker.visible).toBe(true);
@@ -81,7 +81,7 @@ describe('caminho: cor menos saturada (0.1.77); creme A fixo, sem contorno (T1b)
   });
 
   it('pontos, anel e diamante no creme', () => {
-    const v = new PathView(new THREE.Scene(), new THREE.Scene());
+    const v = new PathView(new THREE.Scene());
     v.update(traco, 0, local);
     const cores = [v.dots, ...v.marker.children].map((o) => ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).color.getHex());
     expect(cores).toEqual([COR_CAMINHO, COR_CAMINHO, COR_CAMINHO]);
@@ -123,7 +123,7 @@ describe('CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador, 2026-12-17)', (
   });
 
   it('SÓ DESTINO oculta o pontilhado e mantém o marcador; volta na hora', () => {
-    const v = new PathView(new THREE.Scene(), new THREE.Scene());
+    const v = new PathView(new THREE.Scene());
     ESTILO_CAMINHO.soDestino = true;
     v.update(traco, 0, local);
     expect(v.dots.count).toBe(0);

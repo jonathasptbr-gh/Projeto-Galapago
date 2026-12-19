@@ -85,11 +85,6 @@ export class DoisDedos {
     private readonly limiarPinca = LIMIAR_PINCA_PX
   ) {}
 
-  /** Quantos dedos estão na tela. */
-  get quantos(): number {
-    return this.dedos.size;
-  }
-
   /**
    * Um dedo desceu. `desenhando`: o dedo do gesto já desenha o caminho
    * (`Gestos.desenhando()`); `altura`: a altura da câmera agora (base da pinça).

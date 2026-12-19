@@ -9,27 +9,20 @@ describe('caminho por cima (B33)', () => {
   const mat = (o: THREE.Object3D) => (o as THREE.Mesh).material as THREE.MeshBasicMaterial;
 
   it('mora na cena de cima, sem profundidade, sem contorno', () => {
-    const cena = new THREE.Scene();
     const cima = new THREE.Scene();
-    const v = new PathView(cena, cima);
+    const v = new PathView(cima);
     v.update(traco, 0, local);
     expect(v.dots.parent).toBe(cima);
     expect(v.marker.parent).toBe(cima);
     expect(mat(v.dots).depthTest).toBe(false);
     expect(mat(v.dots).blending).toBe(THREE.NormalBlending);
+    for (const filho of v.marker.children) {
+      expect(mat(filho).depthTest).toBe(false);
+      expect(mat(filho).blending).toBe(THREE.NormalBlending);
+    }
     // T1b: só os pontos, o anel e o diamante (saíram o contorno e as cascas escuras).
     expect(cima.children).toHaveLength(2);
     expect(v.marker.children).toHaveLength(2);
     expect(cima.getObjectByName('caminho-contorno')).toBeUndefined();
-  });
-
-  it('sem a cena de cima (R19: o por cima é fixo): na cena do jogo, aditivo, com profundidade', () => {
-    const cena = new THREE.Scene();
-    const v = new PathView(cena);
-    v.update(traco, 0, local);
-    expect(v.dots.parent).toBe(cena);
-    expect(v.marker.parent).toBe(cena);
-    expect(mat(v.dots).depthTest).toBe(true);
-    expect(mat(v.dots).blending).toBe(THREE.AdditiveBlending);
   });
 });

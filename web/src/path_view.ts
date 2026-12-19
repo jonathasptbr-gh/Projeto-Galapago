@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec2 } from './sim/vec';
+import { comprimento, pontoEm } from './sim/trajetoria';
 import { mostrarSeTem } from './malhas_vazias';
 import { COR_CAMINHO, ESTILO_CAMINHO } from './cor_caminho';
 
@@ -24,29 +25,6 @@ export function inicioDoPontilhado(tracoT: number, comprimentoCorpoPx: number): 
   return tracoT + FOLGA_CORPO * c;
 }
 
-export function pontoEm(traco: Vec2[], s: number): Vec2 | null {
-  if (!traco.length) return null;
-  if (s <= 0) return { ...traco[0] };
-  let acc = 0;
-  for (let i = 0; i < traco.length - 1; i++) {
-    const a = traco[i];
-    const b = traco[i + 1];
-    const d = Math.hypot(b.x - a.x, b.y - a.y);
-    if (acc + d >= s) {
-      const t = d < 1e-6 ? 0 : (s - acc) / d;
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    }
-    acc += d;
-  }
-  return { ...traco[traco.length - 1] };
-}
-
-export function comprimentoTraco(traco: Vec2[]): number {
-  let total = 0;
-  for (let i = 0; i < traco.length - 1; i++) total += Math.hypot(traco[i + 1].x - traco[i].x, traco[i + 1].y - traco[i].y);
-  return total;
-}
-
 /**
  * Caminho pontilhado, apagando o trecho já andado, com marca no destino.
  *
@@ -61,21 +39,14 @@ export class PathView {
   /** Ponto reaproveitado da amostragem (o `local` só lê x/y). */
   private readonly ponto: Vec2 = { x: 0, y: 0 };
   private readonly last: THREE.Vector3 = new THREE.Vector3();
-  /** Materiais do caminho (pontos, anel, diamante). */
-  private readonly ouro: THREE.MeshBasicMaterial[] = [];
-  private readonly todos: THREE.Object3D[];
-  /** Estado aplicado (por cima); `null` força a primeira aplicação. */
-  private aplicado: boolean | null = null;
 
   /**
-   * `scene` é a cena do jogo; `cenaPorCima` (B33, `Pipeline.cenaPorCima`) é a
-   * desenhada depois do passe final. Com ela o caminho mora lá, sem
-   * profundidade (fixo desde o R19); sem ela (testes), na cena do jogo.
+   * B33: `cenaPorCima` (`Pipeline.cenaPorCima`) é a cena desenhada depois do
+   * passe final; o caminho mora nela, por cima de tudo (fixo desde o R19):
+   * sem teste de profundidade e com mistura normal (o aditivo sumia na neve e
+   * na grama clara). Sem contorno (T1b: o contorno escuro saiu).
    */
-  constructor(
-    private readonly scene: THREE.Scene,
-    private readonly cenaPorCima: THREE.Scene | null = null
-  ) {
+  constructor(cenaPorCima: THREE.Scene) {
     const geo = new THREE.CircleGeometry(0.055, 10);
     geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
@@ -83,11 +54,9 @@ export class PathView {
       transparent: true,
       opacity: 0.95,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      depthTest: false,
       side: THREE.DoubleSide,
     });
-    mat.userData.aditivo = true;
-    this.ouro.push(mat);
     this.dots = new THREE.InstancedMesh(geo, mat, MAX_DOTS);
     this.dots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.dots.count = 0;
@@ -99,42 +68,19 @@ export class PathView {
 
     this.marker = new THREE.Group();
     this.marker.name = 'caminho-destino';
-    const matAnel = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-    matAnel.userData.aditivo = true;
-    this.ouro.push(matAnel);
+    const matAnel = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 24), matAnel);
     ring.rotation.x = -Math.PI / 2;
     ring.renderOrder = 4;
     this.marker.add(ring);
-    const matDiamante = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9 });
-    this.ouro.push(matDiamante);
+    const matDiamante = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, depthTest: false });
     const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), matDiamante);
     diamond.position.y = 0.22;
     diamond.renderOrder = 4;
     this.marker.add(diamond);
     this.marker.visible = false;
     this.marker.renderOrder = 4;
-    this.todos = [this.dots, this.marker];
-    this.aplicarModo();
-  }
-
-  /**
-   * B33: aplica a cena de cima. Por cima: sem teste de profundidade, mistura
-   * normal (o aditivo some na neve e na grama clara) e na cena do passe
-   * final. Sem contorno (T1b: o contorno escuro saiu).
-   */
-  aplicarModo(): void {
-    const porCima = this.cenaPorCima !== null;
-    if (porCima === this.aplicado) return;
-    this.aplicado = porCima;
-    const destino = porCima ? this.cenaPorCima! : this.scene;
-    for (const o of this.todos) if (o.parent !== destino) destino.add(o);
-    for (const m of this.ouro) {
-      m.depthTest = !porCima;
-      // pontos e anel eram aditivos (o diamante, normal): por cima, normais
-      if (m.userData.aditivo === true) m.blending = porCima ? THREE.NormalBlending : THREE.AdditiveBlending;
-      m.needsUpdate = true;
-    }
+    cenaPorCima.add(this.dots, this.marker);
   }
 
   /**
@@ -154,8 +100,7 @@ export class PathView {
       const h = alturaEm?.(l);
       return typeof h === 'number' && Number.isFinite(h) ? h : 0;
     };
-    this.aplicarModo();
-    const total = comprimentoTraco(traco);
+    const total = comprimento(traco);
     if (!traco.length || total < 1) {
       this.dots.count = 0;
       mostrarSeTem(this.dots);
@@ -168,7 +113,7 @@ export class PathView {
     // amostragem começasse em `tracoT`, todos deslizariam como uma cobra.
     // Percorre o traço UMA vez, com o segmento avançando junto com `s` (antes
     // cada ponto refazia a soma desde o começo: pontos × segmentos por quadro).
-    // Mesma conta do `pontoEm` acima (mesmo acúmulo, mesma ordem): o
+    // Mesma conta do `pontoEm` de sim/trajetoria (mesmo acúmulo, mesma ordem): o
     // resultado é idêntico, só não recomeça do zero a cada ponto.
     let i = 0;
     let acc = 0;

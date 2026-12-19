@@ -4,7 +4,7 @@ import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, faixaDaSombra, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
-import { PathView, comprimentoTraco, pontoEm } from './path_view';
+import { PathView } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
 import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, sombraGuardada, ultimoCorteSombra } from './sombra_tela';
 import { criarConferenciaSombra } from './sombra_conferencia';
@@ -60,7 +60,7 @@ import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
-import { passoTraco } from './sim/trajetoria';
+import { comprimento as comprimentoTraco, passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
@@ -327,7 +327,7 @@ const sobrevivencia = criarSobrevivencia({
   irPara: (x, z) => {
     if (!corpo || !mundo) return false;
     const alvo = simDeMundo(x, z);
-    const r = corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+    const r = corpo.comandar({ acao: 'mover', alvo, pontos: [alvo] } as ComandoCorpo, mundo, alvos);
     return !r.startsWith('recusado') && corpo.emRota();
   },
   cancelarRota: () => {
@@ -1142,7 +1142,7 @@ function iniciarEnsaio(): void {
       } else pts = pontosSim(pontos);
       if (!pts.length) return;
       corpo.energia = 1;
-      corpo.comandar({ acao: 'mover', alvo: pts[pts.length - 1], pontos: pts, direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+      corpo.comandar({ acao: 'mover', alvo: pts[pts.length - 1], pontos: pts } as ComandoCorpo, mundo, alvos);
       if (modo === 'correndo') corpo.comandar({ acao: 'segurar' } as ComandoCorpo, mundo, alvos);
     },
     emRota: () => !!corpo && (corpo.emRota() || corpo.emInercia()),
@@ -2378,7 +2378,7 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   // solta só um ROSNADO (intimidação), sem projétil e sem gastar fome.
   const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
   corpo.tiroComElemento = comFogo;
-  const resp = corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'toque' } as ComandoCorpo, mundo, alvos);
+  const resp = corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [] } as ComandoCorpo, mundo, alvos);
   if (resp.startsWith('ok') && comFogo) sobrevivencia.habilidade('fogo');
 }
 
@@ -2440,7 +2440,7 @@ for (const [botao, t] of [['testeCeder', 'ceder'], ['testeEsconder', 'esconder']
   document.getElementById(botao)?.addEventListener('click', (ev) => {
     const alvo = t === 'esconder' ? procurarPerto(18, abrigoParaEsconder)
       : t === 'terreno' ? procurarPerto(24, (x, z) => ponteEm(x, z) !== null || profundidadeAguaEm(x, z) > 0.4) : null;
-    if (alvo && corpo && mundo) corpo.comandar({ acao: 'mover', alvo: simDeMundo(alvo.x, alvo.z), pontos: [simDeMundo(alvo.x, alvo.z)], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+    if (alvo && corpo && mundo) corpo.comandar({ acao: 'mover', alvo: simDeMundo(alvo.x, alvo.z), pontos: [simDeMundo(alvo.x, alvo.z)] } as ComandoCorpo, mundo, alvos);
     (ev.currentTarget as HTMLElement).textContent = perigoView?.testeSaida(t as TesteSaida) ?? 'LIGUE SOBREVIVÊNCIA';
   });
 }
@@ -2455,7 +2455,7 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
     return;
   }
   const alvo = simDeMundo(p.x, p.z);
-  corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+  corpo.comandar({ acao: 'mover', alvo, pontos: [alvo] } as ComandoCorpo, mundo, alvos);
   b.textContent = `LEVAR A UMA MOITA: ${NOME_ABRIGO[p.especie] ?? p.especie.toUpperCase()} A ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M`;
 });
 // R14b (teste): põe ela ao lado da moita da beira de rio ou lago mais perto (na janela), de frente para ela.
@@ -2588,7 +2588,7 @@ document.getElementById('testeSolTroca')?.addEventListener('click', (ev) => {
   corpo.cancelarRota();
   corpo.pos = { x: plano.de.x * PX, y: plano.de.z * PX };
   const alvo = { x: plano.para.x * PX, y: plano.para.z * PX };
-  corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+  corpo.comandar({ acao: 'mover', alvo, pontos: [alvo] } as ComandoCorpo, mundo, alvos);
   b.textContent = `SOL BAIXO NA TROCA DE FAIXA: ${formatarHora(hora)}, ANDANDO PARA ${plano.lado.toUpperCase()}`;
 });
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
@@ -3949,7 +3949,6 @@ function loop(now: number): void {
       abalar('fogo', li.x, li.y);
     }
   }
-  corpo.drenarDepositos();
   desempenho.marca(F.acoes);
   tEtapaAgua = performance.now();
   rastroDeAgua(dt);
@@ -4299,7 +4298,7 @@ function onDown(e: PointerEvent): void {
   gestoPontosMundo = [];
   gestoIndice = 0;
   cameraAutoDelay = CAMERA_AUTO_DELAY;
-  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs(), gestoCorpoInicio);
+  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs());
 }
 
 function onMove(e: PointerEvent): void {
@@ -4405,7 +4404,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   gestos = new Gestos(gestosJson.limiares as never);
   overlays = new Overlays(scene);
   // B33: o pontilhado vai à cena desenhada depois do passe final (por cima de tudo).
-  pathView = new PathView(scene, pipeline.cenaPorCima);
+  pathView = new PathView(pipeline.cenaPorCima);
   world.path.mesh.visible = false;
 
   // TERRENO (regra da C4 LIGADA): a superfície fala em unidades de MUNDO e o
@@ -5035,7 +5034,7 @@ async function boot(): Promise<void> {
       corpo.pos.x = (r.de[0] - origemMundo.x) * PX;
       corpo.pos.y = (r.de[1] - origemMundo.y) * PX;
       const alvo = simDeMundo(r.para[0], r.para[1]);
-      const res = corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+      const res = corpo.comandar({ acao: 'mover', alvo, pontos: [alvo] } as ComandoCorpo, mundo, alvos);
       b.dataset.resposta = res;
       b.textContent = rotuloNado(rio, res.startsWith('recusado') ? null : r.v);
     });
@@ -5123,7 +5122,7 @@ async function boot(): Promise<void> {
     corpo.pos = simDeMundo(ini.x, ini.z);
     const pontos: Vec2[] = [];
     for (let i = 1; i <= 24; i++) pontos.push(simDeMundo(ini.x + ((fim.x - ini.x) * i) / 24, ini.z + ((fim.z - ini.z) * i) / 24));
-    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos, direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos } as ComandoCorpo, mundo, alvos);
     ponteBotao.textContent = `LEVAR À PONTE (${Math.round(dm)} M)`;
   });
   // B48: CORRER CONTRA ÁRVORE — o lobo a 7 m da árvore mais perto com um
@@ -5144,7 +5143,7 @@ async function boot(): Promise<void> {
     corpo.energia = Math.max(corpo.energia, 0.9);
     const pontos: Vec2[] = [];
     for (let i = 1; i <= 30; i++) pontos.push({ x: r.de.x + ((r.ate.x - r.de.x) * i) / 30, y: r.de.y + ((r.ate.y - r.de.y) * i) / 30 });
-    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos, direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, m, alvos);
+    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos } as ComandoCorpo, m, alvos);
     const res = corpo.comandar({ acao: 'segurar' } as ComandoCorpo, m, alvos);
     correrArvore.dataset.resposta = res;
     correrArvore.textContent = res.startsWith('recusado') ? `CORRER CONTRA ÁRVORE: ${res.toUpperCase()}` : 'CORRER CONTRA ÁRVORE';

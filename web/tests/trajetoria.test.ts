@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  amostrar,
   comprimento,
   descontarInicio,
   limparAmontoados,
@@ -12,20 +11,17 @@ import { type Vec2, v2 } from '../src/sim/vec';
 const p = (x: number, y: number): Vec2 => v2(x, y);
 
 describe('trajetória', () => {
-  it('amostra pontos próximos e guarda o final', () => {
-    const pontos = [p(0, 0), p(1, 0), p(5, 0), p(6, 0)];
-    expect(amostrar(pontos, 3)).toEqual([p(0, 0), p(5, 0), p(6, 0)]);
-    expect(amostrar([], 3)).toHaveLength(0);
-  });
-
   it('mede o comprimento e anda sobre os segmentos', () => {
     const pontos = [p(0, 0), p(3, 0), p(3, 4)];
     expect(comprimento(pontos)).toBeCloseTo(7, 5);
     expect(pontoEm(pontos, 0)).toEqual(p(0, 0));
-    expect(pontoEm(pontos, 1.5).x).toBeCloseTo(1.5, 5);
-    expect(pontoEm(pontos, 5).y).toBeCloseTo(2, 5);
+    expect(pontoEm(pontos, 1.5)!.x).toBeCloseTo(1.5, 5);
+    expect(pontoEm(pontos, 5)!.y).toBeCloseTo(2, 5);
     expect(pontoEm(pontos, 99)).toEqual(p(3, 4));
     expect(pontoEm(pontos, -1)).toEqual(p(0, 0));
+    // sem pontos não há ponto; o devolvido é uma cópia, não o do traço
+    expect(pontoEm([], 1)).toBeNull();
+    expect(pontoEm(pontos, 99)).not.toBe(pontos[2]);
   });
 
   it('simplifica reta, preserva canto e ponta do bico', () => {

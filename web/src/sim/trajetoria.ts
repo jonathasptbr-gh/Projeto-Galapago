@@ -1,17 +1,5 @@
 import { type Vec2, distance, dot, lerp, same, sub } from './vec';
 
-/** Distância mínima entre pontos amostrados; o ponto final é sempre preservado. */
-export function amostrar(pontos: Vec2[], distMin: number): Vec2[] {
-  const out: Vec2[] = [];
-  for (const p of pontos) {
-    if (!out.length || distance(out[out.length - 1], p) >= distMin) out.push(p);
-  }
-  if (pontos.length && !same(out[out.length - 1], pontos[pontos.length - 1])) {
-    out.push(pontos[pontos.length - 1]);
-  }
-  return out;
-}
-
 export function simplificar(pontos: Vec2[], tolerancia: number): Vec2[] {
   if (pontos.length < 3 || tolerancia <= 0) return pontos;
   return rdp(pontos, 0, pontos.length - 1, tolerancia);
@@ -155,14 +143,24 @@ export function comprimento(pontos: Vec2[]): number {
   return total;
 }
 
-export function pontoEm(pontos: Vec2[], d: number): Vec2 {
-  if (!pontos.length) return { x: 0, y: 0 };
-  if (d <= 0 || pontos.length === 1) return pontos[0];
-  let resto = d;
-  for (let i = 1; i < pontos.length; i++) {
-    const seg = distance(pontos[i - 1], pontos[i]);
-    if (resto <= seg && seg > 0) return lerp(pontos[i - 1], pontos[i], resto / seg);
-    resto -= seg;
+/**
+ * O ponto a `s` px de arco do começo do traço (uma cópia; `null` sem pontos).
+ * O `PathView` refaz a mesma conta no laço do pontilhado (mesmo acúmulo, mesma
+ * ordem): mudar uma pede mudar a outra.
+ */
+export function pontoEm(traco: Vec2[], s: number): Vec2 | null {
+  if (!traco.length) return null;
+  if (s <= 0) return { ...traco[0] };
+  let acc = 0;
+  for (let i = 0; i < traco.length - 1; i++) {
+    const a = traco[i];
+    const b = traco[i + 1];
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    if (acc + d >= s) {
+      const t = d < 1e-6 ? 0 : (s - acc) / d;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    acc += d;
   }
-  return pontos[pontos.length - 1];
+  return { ...traco[traco.length - 1] };
 }

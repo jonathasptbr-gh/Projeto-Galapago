@@ -59,7 +59,7 @@ export function direcaoTeclado(
 
 
 function cmd(acao: string): Comando {
-  return { acao, alvo: v2(0, 0), pontos: [], direcao: v2(0, 0), alcance: 0, gesto: 'teclado' };
+  return { acao, alvo: v2(0, 0), pontos: [] };
 }
 
 /**
@@ -92,18 +92,6 @@ export class ControleTeclado {
   soltarTudo(): void {
     this.baixas.clear();
     this.puloPedido = false;
-  }
-
-  apertada(t: Tecla): boolean {
-    return this.baixas.has(t);
-  }
-
-  /** Alguma tecla de movimento apertada? */
-  movendo(): boolean {
-    return (
-      this.baixas.has('frente') || this.baixas.has('tras') ||
-      this.baixas.has('esquerda') || this.baixas.has('direita')
-    );
   }
 
   direcao(yaw: number): Vec2 {

@@ -6,8 +6,8 @@ amostram a mesma função global, sem um rio que mude ao trocar a janela.
 [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) converte o mapa para
 [`Agua`](../../web/src/sim/agua.ts): campo de grade com volume, fluxo e
 umidade, com rios e lagos fixos fora das áreas editadas. O ciclo de
-[chuva](../../web/src/sim/chuva_agua.ts) alimenta o campo; o tiro da criatura
-deposita água **somente** com habilidades de teste habilitadas.
+[chuva](../../web/src/sim/chuva_agua.ts) alimenta o campo; a criatura deposita
+água só com a habilidade de água (o rastro da corrida); o tiro não deposita.
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha poças,
 filmes finos e luz por cima do relevo; os leitos e margens usam
@@ -583,7 +583,7 @@ não é a GPU do celular: FPS real se confere no aparelho com `?debug=1`.
 ## Água dinâmica no estilo (A7)
 
 A lâmina da grade viva — poças da chuva, água que escorre ou acumula depois
-de cratera/aterro, o trecho solto do rio e o depósito do tiro de teste — usa
+de cratera/aterro e o trecho solto do rio — usa
 o **mesmo material com contorno** dos lagos e rios (mesmo programa): linha d'água com espuma fina e marola de beira, transparência pela
 profundidade com cáusticas (A2), reflexo R2, brilho B2, correnteza, marolas,
 anéis de chuva, rastro e contato da criatura, anéis em pedra/tronco (A5) e a

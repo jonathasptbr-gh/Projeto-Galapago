@@ -826,8 +826,6 @@ describe('corpo', () => {
   /** TOQUE = TIRO CARREGADO: dispara sozinho no fim do caminho. */
   it('toque carrega e dispara sozinho no fim do caminho', () => {
     const [m, c] = setup(MAPA);
-    // A PEDRA mantém o alcance máximo da carga.
-    c.definirTiroAgua(false);
     perto(c.cargaTiroS, 0.5, 0.001, 'o padrão da carga vem do JSON (0,5 s)');
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     const toque = add(c.pos, v2(0, 100)); // para baixo (o fim do caminho é +x)
@@ -869,7 +867,6 @@ describe('corpo', () => {
   /** O TEMPO escolhido define o tamanho: 1,5 s = tiro máximo. */
   it('carga de um e meio segundo é o tiro máximo', () => {
     const [m, c] = setup(MAPA);
-    c.definirTiroAgua(false);
     perto(c.tiroCargaMaxS(), 1.5, 0.001, 'o teto do slider vem do JSON (1,5 s)');
     c.cargaTiroS = 1.5;
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
@@ -895,7 +892,6 @@ describe('corpo', () => {
   /** No MEIO do caminho a escala é linear: 0,75 s de 1,5 s = carga 1/2. */
   it('carga de três quartos de segundo escala no meio', () => {
     const [m, c] = setup(MAPA);
-    c.definirTiroAgua(false);
     c.cargaTiroS = 0.75;
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
@@ -919,7 +915,6 @@ describe('corpo', () => {
   /** `cargaTiroS` = 0 é o tiro INSTANTÂNEO: dispara no comando, tiro BASE. */
   it('carga zero dispara na hora com o tiro base', () => {
     const [m, c] = setup(MAPA);
-    c.definirTiroAgua(false);
     c.cargaTiroS = 0.0;
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     c.drenarEventos();
@@ -969,7 +964,6 @@ describe('corpo', () => {
   /** O slider vale para o PRÓXIMO tiro; mudar durante a carga não a quebra. */
   it('slider muda o próximo tiro sem quebrar a carga em curso', () => {
     const [m, c] = setup(MAPA);
-    c.definirTiroAgua(false);
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
       c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
@@ -1006,17 +1000,15 @@ describe('corpo', () => {
     perto(ef2.empurrao, 36.0, 0.01, 'o próximo tiro usa o tempo novo: empurrão');
   });
 
-  /** E2b: sem alvo MARCADO não há tiro — nem água do corpo, nem tiro no fim da rota. */
-  it('sem marca o toque não atira, não solta água nem mira o fim da rota', () => {
+  /** E2b: sem alvo MARCADO não há tiro — nem tiro no fim da rota. */
+  it('sem marca o toque não atira nem mira o fim da rota', () => {
     const [m, c] = setup(MAPA);
     c.cargaTiroS = 0;
-    c.definirTiroAgua(true); // a configuração legada não ressuscita o jato
     igual(c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []), 'recusado: sem alvo marcado');
     c.comandar({ acao: 'mover', pontos: [add(c.pos, v2(128, 0))] }, m, []);
     igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo marcado');
     checar(!c.carregando(), 'nenhuma carga');
     checar(c.efeitos.length === 0, 'nenhum projétil criado');
-    igual(c.drenarDepositos(), [], 'sem água do corpo');
     igual(c.drenarImpactos(), [], 'sem impacto');
   });
 
@@ -1033,14 +1025,12 @@ describe('corpo', () => {
     const [impacto] = c.drenarImpactos();
     checar(!!impacto && distance(impacto, v2(160, 48)) < 20, 'impacto no alvo');
     checar(c.drenarEventos().some((evento) => evento.startsWith('acerto:')), 'acerto preservado');
-    igual(c.drenarDepositos(), [], 'acerto não deposita água');
   });
 
-  it('toque em movimento sem caminho/alvo não inventa depósito', () => {
+  it('toque em movimento sem caminho/alvo não atira', () => {
     const [m, c] = setup(MAPA);
     c.autonomia = 'vagar';
     igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo marcado');
-    igual(c.drenarDepositos(), []);
     igual(c.drenarImpactos(), []);
   });
 

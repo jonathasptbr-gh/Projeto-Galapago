@@ -147,10 +147,9 @@ describe('CAM1: um desenhando, o outro girando', () => {
   it('o segundo dedo gira e o caminho do primeiro não se perde', () => {
     const g = new Gestos(gestosJson.limiares as never);
     const d = new DoisDedos();
-    const criatura = { x: 0, y: 0 };
     // 1º dedo desce e desenha
     expect(d.baixar(1, { x: 200, y: 900 }, g.desenhando(), H)).toBe('um_dedo');
-    g.iniciar(1, { x: 200, y: 900 }, 0, criatura);
+    g.iniciar(1, { x: 200, y: 900 }, 0);
     let t = 0;
     for (let k = 1; k <= 5; k++) {
       t += 30;
@@ -243,7 +242,6 @@ describe('CAM1: um dedo só não gira', () => {
     d.baixar(2, { x: 300, y: 800 }, true, H);
     d.limpar();
     expect(d.modo).toBe('livre');
-    expect(d.quantos).toBe(0);
     expect(d.mover(2, { x: 400, y: 800 }).girarPx).toBe(0);
   });
 });

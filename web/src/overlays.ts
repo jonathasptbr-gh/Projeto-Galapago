@@ -8,7 +8,6 @@ type Local = (q: Vec2) => { x: number; z: number };
 type Ground = (q: Vec2) => number;
 
 const GOLD = 0xffe066;
-const BLUE = 0x59cfe0;
 const FOGO = 0xff7a2a;
 
 export class Overlays {
@@ -83,7 +82,7 @@ export class Overlays {
     for (let i = 0; i < 16; i++) {
       const m = new THREE.Mesh(
         new THREE.SphereGeometry(0.18, 12, 8),
-        new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.9 })
+        new THREE.MeshBasicMaterial({ color: FOGO, transparent: true, opacity: 0.9 })
       );
       m.visible = false;
       m.renderOrder = 5;
@@ -157,7 +156,6 @@ export class Overlays {
       m.visible = true;
       m.position.set(l.x, ground(e.pos) + 0.45 + Math.sin(time * 12) * 0.06, l.z);
       m.scale.setScalar(Math.max(0.2, e.raio / 32));
-      (m.material as THREE.MeshBasicMaterial).color.setHex(e.elemento === 'agua' ? BLUE : e.elemento === 'fogo' ? FOGO : GOLD);
     }
     while (si < this.shots.length) this.shots[si++].visible = false;
   }

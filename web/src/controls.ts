@@ -131,12 +131,6 @@ export class CameraRig {
     }
   }
 
-  follow(x: number, y: number, z: number, dt: number): void {
-    const k = 1 - Math.exp(-8 * Math.max(0, dt));
-    this.focus.lerp(new THREE.Vector3(x, y, z), k);
-    this.updatePosition();
-  }
-
   /**
    * Segue um alvo com mola-amortecedor (elástico). Arrancadas e recuos do alvo
    * não sacodem a câmera: ela ganha velocidade aos poucos e assenta.
