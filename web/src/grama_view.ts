@@ -818,7 +818,7 @@ void main() {
     blendSrcAlpha: THREE.ZeroFactor,
     blendDstAlpha: THREE.OneFactor,
   });
-  // A chave OTIM.sombraJunco (botão SOMBRA DO JUNCO) liga e desliga sem refazer a malha.
+  // A chave OTIM.sombraJunco (a etapa `grama-sem-sombra-junco` do TESTE DE GPU) liga e desliga sem refazer a malha.
   Object.defineProperty(m, 'visible', { configurable: true, get: (): boolean => OTIM.sombraJunco, set: (): void => {} });
   return m;
 }
@@ -826,14 +826,10 @@ void main() {
 // --- shader do carpete (cartões) -------------------------------------------
 
 /**
- * L2.3: o define que troca o estilo calculado por vértice pelo atributo
- * `aEstilo` (quente, terra) da instância. Entra no programa pela chave
- * `OTIM.estiloPorInstancia` (`comEstiloPorInstancia`).
+ * L2.3: o estilo estático da instância (`aEstilo` = quente, terra), feito no
+ * preparo do lote (`sim/grama_estilo`), no lugar dos hashes por vértice.
  */
-export const DEFINE_ESTILO_INST = 'GRAMA_ESTILO_INST';
-const ESTILO_ATRIBUTO_DECL = `#ifdef ${DEFINE_ESTILO_INST}
-attribute vec2 aEstilo;
-#endif`;
+const ESTILO_ATRIBUTO_DECL = 'attribute vec2 aEstilo;';
 
 const CARTAO_VERTICE_DECL = `uniform sampler2D tSplat;
 uniform vec2 uChaoOrigem;
@@ -856,27 +852,17 @@ ${GLSL_ESTILO_CHAO}
 ${GLSL_COMUM}`;
 
 /**
- * E5: mancha quente/fria e clareira de terra lidas na BASE da
- * instância (uma vez por vértice, não por fragmento); a grama fica com
- * \`uGramaAltura\` da altura e some na clareira (a terra é pintada no chão
- * pela mesma função).
+ * E5: mancha quente/fria e clareira de terra da BASE da instância (as mesmas
+ * funções que pintam o chão); a grama fica com \`uGramaAltura\` da altura e
+ * encolhe na clareira. L2.3: o estilo da instância já vem pronto
+ * (`sim/grama_estilo`, as mesmas contas em float32), e as instâncias que a
+ * clareira apaga (o tufo some com chance = terra: miolo vazio, borda
+ * esparsa) nem estão no lote.
  */
-const ESTILO_VERTICE = (base: string): string => `
-#ifdef ${DEFINE_ESTILO_INST}
-      // L2.3: o estilo da instância já vem pronto (sim/grama_estilo, as
-      // mesmas contas em float32); as que a clareira apaga nem estão no lote.
+const ESTILO_VERTICE = `
       vQuente = aEstilo.x;
       float estiloTerraInst = aEstilo.y;
-      float estiloSome = 0.0;
-#else
-      vQuente = estiloQuente(${base});
-      float estiloTerraInst = estiloTerra(${base});
-      // Na clareira a grama RAREIA: o tufo some com chance = terra (hash da
-      // base) e o que fica encolhe. Miolo vazio, borda esparsa.
-      float estiloSome = step(estiloHash(${base} * 1.37 + vec2(5.1, 9.7)), estiloTerraInst);
-#endif
-      transformed.y *= uGramaAltura * (1.0 - estiloSome) * (1.0 - 0.5 * estiloTerraInst);
-      transformed.xz *= 1.0 - estiloSome;`;
+      transformed.y *= uGramaAltura * (1.0 - 0.5 * estiloTerraInst);`;
 
 /**
  * Depois do `begin_vertex` (o `instanceMatrix` só entra no `project_vertex`,
@@ -898,7 +884,7 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       vec3 cartaoMundo = (modelMatrix * vec4(cartaoBase, 1.0)).xyz;
       vBase = cartaoMundo.xz;
       vUvY = uv.y;
-      ${ESTILO_VERTICE('cartaoMundo.xz')}
+      ${ESTILO_VERTICE}
 
       vec2 cartaoUv = (cartaoMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 cartaoSp = texture2D(tSplat, cartaoUv);
@@ -1047,7 +1033,7 @@ const LAMINA_MINIMA_VERTICE = `#include <project_vertex>
       float laminaLado = uv.x * 2.0 - 1.0;
       if (laminaLado != 0.0) {
         mat3 laminaMV = mat3(modelViewMatrix);
-        vec3 laminaLadoV = laminaMV * (gramaRot * (${ATRIBUTO_LADO} * (uGramaLargura * (1.0 - estiloSome))));
+        vec3 laminaLadoV = laminaMV * (gramaRot * (${ATRIBUTO_LADO} * uGramaLargura));
         vec3 laminaEixoV = laminaMV * gramaRot[1];
         // Pixels por unidade de vista neste vértice (ortográfica: w = 1).
         vec2 laminaEsc = 0.5 * uTelaPx * vec2(projectionMatrix[0][0], projectionMatrix[1][1]) / gl_Position.w;
@@ -1120,7 +1106,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       vUvY = uv.y;
       // E5: a cerda alarga (lâmina larga de pincel) antes do vento e da pegada.
       transformed.xz *= uGramaLargura;
-      ${ESTILO_VERTICE('gramaMundo.xz')}
+      ${ESTILO_VERTICE}
 
       vec2 gramaUv = (gramaMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 gramaSp = texture2D(tSplat, gramaUv);
@@ -1505,36 +1491,13 @@ export function definirSubidaDaGrama(renderer: THREE.WebGLRenderer | null): void
   subida = { renderer, cena, camera, mat };
 }
 
-/**
- * L2.3: liga o define do estilo por instância no programa do material
- * conforme `OTIM.estiloPorInstancia`. O `defines` entra na chave do programa;
- * se a chave muda (captura A/B), o próximo desenho troca de programa
- * (`needsUpdate` no `onBeforeRender` do material, antes do `setProgram`).
- */
-export function comEstiloPorInstancia(mat: THREE.Material): void {
-  const defines = (mat.defines ??= {}) as Record<string, string>;
-  const aplicar = (): void => {
-    const quer = OTIM.estiloPorInstancia;
-    if ((DEFINE_ESTILO_INST in defines) === quer) return;
-    if (quer) defines[DEFINE_ESTILO_INST] = '';
-    else delete defines[DEFINE_ESTILO_INST];
-    mat.needsUpdate = true;
-  };
-  aplicar();
-  const anterior = mat.onBeforeRender;
-  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
-    aplicar();
-    anterior.apply(this, args);
-  };
-}
-
 const TELA_PX = new THREE.Vector2();
 
 /**
  * AC3: a espessura mínima da lâmina na cerda (`OTIM.laminaMinima`). O trecho
  * entra depois do `project_vertex` (todos os patches de antes já rodaram) e
- * vale só com o define, que segue a chave como o `aEstilo` (`defines` na chave
- * do programa). `uTelaPx` é o tamanho do alvo de agora (o buffer da tela ou o
+ * vale só com o define, que segue a chave (`defines` na chave do programa).
+ * `uTelaPx` é o tamanho do alvo de agora (o buffer da tela ou o
  * alvo do passe), lido a cada desenho. `aoTrocar` acompanha a troca (o índice
  * das cerdas: a 2ª ponta só entra com a chave).
  */
@@ -1630,7 +1593,6 @@ export function comPrepasseDeProfundidade(mat: THREE.MeshLambertMaterial): THREE
     shader.fragmentShader = shader.fragmentShader.replace(/void main\(\) \{[\s\S]*$/, PREPASSE_FRAGMENTO_MAIN);
   };
   pre.customProgramCacheKey = () => `${chaveCartao()}|pre`;
-  comEstiloPorInstancia(pre);
 
   const defines = (mat.defines ??= {}) as Record<string, string>;
   const aplicar = (): void => {
@@ -1897,7 +1859,6 @@ export function criarSistemaGrama(
     CARTAO_FRAGMENTO_CODIGO,
     'grama-cartao'
   );
-  comEstiloPorInstancia(matCartao);
   // L2.2: o pré-passe de profundidade do carpete (depois de TODOS os patches
   // do cartão: o clone compila pelo mesmo `onBeforeCompile`).
   const matCartaoPre = comPrepasseDeProfundidade(matCartao);
@@ -1916,7 +1877,6 @@ export function criarSistemaGrama(
     GRAMA_FRAGMENTO_CODIGO,
     'grama'
   );
-  comEstiloPorInstancia(matGrama);
 
   const matFlor = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matFlor.name = 'flor';
@@ -1989,9 +1949,8 @@ export function criarSistemaGrama(
     // trechos contíguos da ordem de antes (`baldes.trechos`, ver
     // `sim/mapa/grama_chunk`): cada trecho é uma malha com a sua caixa, todas
     // com a esfera do chunk — a ordem dos opacos e a das instâncias ficam as
-    // de antes (empates de profundidade iguais). A chave `subBaldesGrama`
-    // desligada volta a recortar pela caixa do chunk inteiro. No lote da
-    // janela (baldes de 16 sem trechos) cada balde é o seu próprio "pai".
+    // de antes (empates de profundidade iguais). No lote da janela (baldes
+    // de 16 sem trechos) cada balde é o seu próprio "pai".
     const colunas = baldes.colunas;
     const nBaldes = baldes.cortesCartoes.length - 1;
     const trechos = baldes.trechos;
@@ -2013,8 +1972,8 @@ export function criarSistemaGrama(
       );
     /** O balde de 16 u (`colunas` × `linhas`) que contém o balde/trecho `b`. */
     const paiDe = (b: number): number => (trechos ? 0 : b);
-    /** A esfera (ordem dos opacos, sempre a do pai) e as caixas de folga fixa do balde `b` e do pai. */
-    const formasDoBalde = (b: number): { esferaPai: THREE.Sphere; caixa: THREE.Box3; caixaPai: THREE.Box3 } => {
+    /** A esfera (ordem dos opacos, sempre a do pai) e a caixa de folga fixa do balde `b`. */
+    const formasDoBalde = (b: number): { esferaPai: THREE.Sphere; caixa: THREE.Box3 } => {
       const pai = paiDe(b);
       let yMin = Infinity;
       let yMax = -Infinity;
@@ -2025,14 +1984,12 @@ export function criarSistemaGrama(
       }
       const xp = origemLote[0] + (pai % colunas) * baldes.lado;
       const zp = origemLote[1] + Math.floor(pai / colunas) * baldes.lado;
-      const caixaPai = caixa(xp, zp, xp + baldes.lado, zp + baldes.lado, yMin, yMax);
       return {
         esferaPai: esfera(xp, zp, baldes.lado, yMin, yMax),
         // O trecho: o retângulo das posições dele (o Worker mede) e os y dele.
         caixa: trechos
           ? caixa(trechos[b * 4], trechos[b * 4 + 1], trechos[b * 4 + 2], trechos[b * 4 + 3], baldes.yMin[b], baldes.yMax[b])
-          : caixaPai,
-        caixaPai,
+          : caixa(xp, zp, xp + baldes.lado, zp + baldes.lado, yMin, yMax),
       };
     };
     const camada = (
@@ -2097,11 +2054,9 @@ export function criarSistemaGrama(
           ? baldes.extensao.subarray((indiceCamada * nBaldes + b) * EXTENSAO_POR_BALDE, (indiceCamada * nBaldes + b + 1) * EXTENSAO_POR_BALDE)
           : null;
         const caixaReal = new THREE.Box3();
-        const caixaDoRecorte = (): THREE.Box3 => !OTIM.subBaldesGrama
-          ? formas.caixaPai
-          : real && OTIM.caixaRealGrama
-            ? caixaRealDaGrama(real, nome, uniforms, caixaReal)
-            : formas.caixa;
+        const caixaDoRecorte = (): THREE.Box3 => real
+          ? caixaRealDaGrama(real, nome, uniforms, caixaReal)
+          : formas.caixa;
         malha.intersectsFrustum = function (this: THREE.InstancedMesh, frustum: THREE.Frustum): boolean {
           return frustum.intersectsBox(_caixaGrama.copy(caixaDoRecorte()).applyMatrix4(this.matrixWorld));
         };

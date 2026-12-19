@@ -1,39 +1,15 @@
 /**
- * CHAVES DAS OTIMIZAÇÕES DO QUADRO (L0.1, estudo de 2026-12-15).
+ * CHAVES DAS OTIMIZAÇÕES DO QUADRO.
  *
- * Cada otimização tem o caminho antigo e o novo no mesmo build: a captura
- * (`__GALAPAGO__.otim`) desliga uma chave, desenha o MESMO quadro e compara
- * byte a byte. Ligadas por padrão (salvo as marcadas [reserva], caminhos
- * alternativos prontos que nascem desligados); o jogo nunca as mexe. Fatias novas
- * acrescentam a sua chave aqui, lida no ponto da mudança.
+ * Cada chave escolhe entre dois caminhos do desenho e é lida no ponto de uso;
+ * o valor daqui é o padrão do jogo. Podem escrevê-las as etapas do TESTE DE
+ * GPU (`teste_gpu_jogo`), os botões de ⚙ › TESTES DA VERSÃO e SOMBRA (TESTE),
+ * o censo de visibilidade (`visibilidade.ts`) e a captura
+ * (`__GALAPAGO__.otim`). Marcas: [reserva] caminho alternativo pronto que
+ * nasce desligado; [escolha] opção visual que um botão liga; [medição] só
+ * uma etapa do TESTE DE GPU a desliga, para medir o custo.
  */
 export const OTIM = {
-  /** L1.9: sem passe de sombra com o sol (ou a sombra) em intensidade 0 e os feixes sem ler o mapa. */
-  pularSombraApagada: true,
-  /** L1.10: profundidade da sombra sem escrever cor (`colorWrite`) e a cor do mapa descartada. */
-  sombraSemCor: true,
-  /** L1.3a: material de profundidade compartilhado por variante (sem troca de programa no passe). */
-  profundidadePorVariante: true,
-  /** L1.8: sem os `clear()` que o fundo da cena e o `autoClear` já fazem. */
-  semClearsRepetidos: true,
-  /** L1.3b: malha instanciada com 0 instâncias fica invisível (fogo, caminho). */
-  esconderVazias: true,
-  /** L1.7: poças sem triângulo ficam invisíveis (e não copiam o fundo da água). */
-  pocasVaziasInvisiveis: true,
-  /**
-   * L3.1: o rastro do corte da sombra (`sombra_tela`) vai só até o chão mais
-   * baixo sob a vista, e não até o fundo da câmera da sombra. Desligada (ou
-   * com a vista fora do chão montado, ou o sol rasante): o rastro inteiro.
-   */
-  rastroAteOChao: true,
-  /**
-   * L3.2: o chunk cuja caixa (a união dos volumes que o three testa por
-   * objeto) fica fora da vista sai do percurso da câmera principal sem o
-   * three testar cada filho (`recorte_chunks`). O passe de sombra vê a cena
-   * inteira (os chunks voltam na entrada dele). Desligada: o teste objeto a
-   * objeto de antes.
-   */
-  recorteHierarquico: true,
   /**
    * L3.3: a flora de cada bloco de 2×2 chunks vai ao passe de sombra numa
    * malha só de sombra por espécie (`sombra_blocos`): as mesmas instâncias,
@@ -43,32 +19,23 @@ export const OTIM = {
    */
   blocosSombra: true,
   /**
-   * L3.4 [P2] LIGADA por decisão do operador (2026-12-15: no aparelho a sombra
-   * melhora um pouco e a qualidade fica igual). Histórico: a câmera da sombra encaixada na grade de
-   * texels do mapa (`sombra_encaixe`), com a fase presa a uma âncora de 16 u
-   * perto do foco: andando, a borda das sombras não cintila com o passo do
-   * foco. Desligada porque, parado, a mudança medida contra o caminho de antes
-   * é muito maior que a aprovada no P2 (~5-9 px > 2 níveis, máx 4): dezenas a
-   * ~120 mil px > 2 níveis por quadro, máx 25-98 (meio texel ≈ 0,75-1 px do
-   * buffer no zoom padrão move toda borda de sombra). E o ganho a 1x é pequeno:
-   * o giro do sol já embaralha a fase perto do foco (medido andando, passo
-   * médio de fase 0,17 → 0,15 texel; parado, 0,18 nos dois). Espera nova
-   * decisão do operador. Desligada: a câmera no foco contínuo, como antes.
+   * L3.4 [P2]: a câmera da sombra encaixada na grade de texels do mapa
+   * (`sombra_encaixe`), com a fase presa a uma âncora de 16 u perto do foco:
+   * andando, a borda das sombras não cintila com o passo do foco. Ligada por
+   * decisão do operador (no aparelho a sombra melhora um pouco e a qualidade
+   * fica igual); o botão SOMBRA NA GRADE em SOMBRA (TESTE) troca. Desligada:
+   * a câmera no foco contínuo.
    */
   encaixeTexel: true,
   /**
-   * L3.5 [P1] LIGADA (0,5 px) por decisão do operador (2026-12-15: no
-   * aparelho, sem perda de qualidade nem diferença de FPS percebida; o
-   * registro detalhado mede se entra). Histórico: o mapa de sombra estático fica guardado
-   * (`sombra_cache`) e só é redesenhado quando algo muda (cena na região, sol
-   * além de 0,5 px do buffer, foco, vista fora da região, uniforme da
-   * profundidade, a cada ≤ 8 quadros, sol baixo); nos outros quadros só o lobo
-   * é redesenhado num retângulo do mapa (remendo). Desligada porque de dia a 1x
-   * o passo do sol de um quadro passa de 0,5 px na maioria das vistas, o foco
-   * precisa estar parado ao bit (a mola da câmera leva ~10 s para assentar) e o
-   * redesenho com a folga e a sonda custam mais que o passe de antes: no jogo
-   * normal ele quase não entra. Só ligar depois de medir no aparelho.
-   * Desligada: o mapa inteiro todo quadro, como antes.
+   * L3.5 [P1]: o mapa de sombra estático fica guardado (`sombra_cache`) e só
+   * é redesenhado quando algo muda (cena na região, sol além do atraso
+   * tolerado — 1 px do buffer por padrão, 0,5 px no botão SOMBRA GUARDADA em
+   * SOMBRA (TESTE) —, foco, vista fora da região, uniforme da profundidade,
+   * o teto de quadros, sol baixo); nos outros quadros só o lobo é redesenhado
+   * num retângulo do mapa (remendo). Ligada por decisão do operador (no
+   * aparelho, sem perda de qualidade nem diferença de FPS percebida); o botão
+   * também a desliga. Desligada: o mapa inteiro todo quadro.
    */
   cacheSombra: true,
   /**
@@ -78,12 +45,6 @@ export const OTIM = {
    * (`sombra_tela`). Desligada: o foco andou, o mapa é redesenhado inteiro.
    */
   sombraPresaAoMundo: true,
-  /**
-   * L1.11 [C]: os feixes leem a matriz e o mapa da sombra DEPOIS do passe dela
-   * (os do próprio quadro). Desligada, volta a cópia de antes do passe (a
-   * matriz do quadro anterior: desalinha em movimento).
-   */
-  matrizFeixesDoQuadro: true,
   /**
    * L5 (lote 6 da ALTA): o passe de sombra desenha só no retângulo do mapa
    * que a vista pode ler (a caixa da vista entre o chão visto e o topo de quem
@@ -109,21 +70,15 @@ export const OTIM = {
    */
   sombraIndexada: true,
   /**
-   * Lote 6 (decisão 5 do operador): na tela, a flora (`flora:*`) desenha a
-   * gêmea indexada com todos os atributos que o programa da tela lê, sem
-   * vértices repetidos (o billboard da copa T3 de 6 vira 4; troncos chapados
-   * quase não mudam). Troca no `onBeforeRender` da cena; a sombra e o fim
-   * do desenho devolvem as originais. Desligada: a geometria original.
+   * Lote 6 [medição] (decisão 5 do operador): na tela, a flora (`flora:*`)
+   * desenha a gêmea indexada com todos os atributos que o programa da tela
+   * lê, sem vértices repetidos (o billboard da copa T3 de 6 vira 4; troncos
+   * chapados quase não mudam). Troca no `onBeforeRender` da cena; a sombra e
+   * o fim do desenho devolvem as originais. Só a contagem de triângulos com
+   * pixel (`tools/captura/id_triangulos.mjs`, o id é `gl_VertexID / 3`) a
+   * desliga. Desligada: a geometria original.
    */
   floraIndexadaTela: true,
-  /**
-   * Lote 6: as malhas de fruto (uma por chunk, a esfera do chunk inteiro)
-   * desenham só os frutos cuja esfera + 3 u de folga (o vento da copa) toca a
-   * vista, na mesma ordem (`frutos_view.recortarFrutos`, no `onBeforeRender`
-   * da cena); só sobe os buffers quando a seleção muda. Medido na mata: 1905
-   * frutos desenhados para 46 na vista. Desligada: todos os do calendário.
-   */
-  recorteFrutos: true,
   /**
    * Lote 9b: na tela, cada malha de flora desenha só as instâncias cuja
    * esfera (com a folga do vento, do pêndulo, da passagem e das frondes) toca
@@ -156,29 +111,7 @@ export const OTIM = {
    * fragmento. Desligada: o fragmento do three (empacota a profundidade).
    */
   sombraFragmentoVazio: true,
-  // --- CPU: checagens repetidas por quadro (todas com o mesmo número) ---
-  /** L1.5: os marcadores do corpo só leem a altura do chão quando algum aparece. */
-  alturaSoComMarcador: true,
-  /** L1.2: cena e contêineres sem `matrixAutoUpdate` (sem recalcular ~980 matrizes por quadro). */
-  congelarCena: true,
-  /** N2: janela seca não refaz a malha vazia das poças a cada região da câmera. */
-  pocasSecas: true,
-  /** N4: respingos sem gota viva não preenchem os buffers. */
-  respingosVazios: true,
-  /** L1.13f: cobertura de copa das partículas por grade de 4 u e memória do foco. */
-  copaEmGrade: true,
-  /** L1.13a: a varredura do splat para a casca sai assim que a resposta já é "aparece". */
-  cascaSaiCedo: true,
-  // --- Lote 2: grama ---
-  /**
-   * L2.1: recorte da grama por TRECHO do chunk (até 8 pedaços contíguos da
-   * ordem de antes, `sim/mapa/grama_chunk`). A esfera (ordem dos opacos) e a
-   * ordem das instâncias são as de antes nos dois lados da chave. Desligada:
-   * todos os trechos usam a caixa do chunk de 16 u (o recorte de antes).
-   */
-  subBaldesGrama: true,
-  /** L2.1/C7: a caixa do trecho é a real (Worker + escala do estilo + folga do shader), não a folga fixa de 1,5 u. */
-  caixaRealGrama: true,
+  // --- Grama ---
   /**
    * L2.1/C8 [reserva, desligada]: os buffers de instância da grama sobem na
    * montagem do chunk, e não no quadro em que o trecho entra na tela. Sobe
@@ -186,14 +119,6 @@ export const OTIM = {
    * memória de GPU e job de montagem mais longo, não medidos no aparelho.
    */
   subirGramaNaMontagem: false,
-  /**
-   * L2.3: o vértice do cartão e da cerda lê o estilo estático da instância
-   * (`aEstilo` = quente, terra; feito no preparo do lote, `sim/grama_estilo`)
-   * em vez de recalcular os 17 hashes por vértice. Desligada: o shader volta a
-   * calcular (troca de programa no próximo desenho). As instâncias que a
-   * clareira apaga já saem do lote nos dois casos.
-   */
-  estiloPorInstancia: true,
   /**
    * L2.2: pré-passe de profundidade dos cartões. Uma gêmea de cada malha de
    * cartão (mesma geometria, mesmo buffer de instância, `renderOrder` −2) grava
@@ -310,9 +235,9 @@ export const OTIM = {
    */
   copaCaidaRala: true,
   /**
-   * AC16 [medição]: a lâmina calcula as cáusticas (o de hoje). Só o TESTE DE
-   * GPU desliga (etapa `agua-sem-causticas`): o programa sem elas, o teto do
-   * que qualquer cáustica custa.
+   * AC16 [medição]: a lâmina calcula as cáusticas (o de hoje). Nenhuma etapa
+   * do TESTE DE GPU a desliga hoje; desligada, o programa sem elas (o teto do
+   * que qualquer cáustica custa).
    */
   aguaCausticasNoShader: true,
   /**
@@ -331,7 +256,8 @@ export const OTIM = {
   aguaContornoLinha: false,
   /**
    * AC16 [medição]: o reflexo por tela borra o acerto com 4 vizinhos no ALTA
-   * (o de hoje). Só o TESTE DE GPU desliga (etapa `agua-reflexo-sem-desfoque`).
+   * (o de hoje). Nenhuma etapa do TESTE DE GPU a desliga hoje; desligada, o
+   * acerto sem desfoque.
    */
   aguaReflexoDesfoque: true,
   /**
@@ -356,10 +282,10 @@ export const OTIM = {
   nitidezFinal: true,
   // --- R5/B40: juncos da beira ---
   /**
-   * B40 (antes R5): a faixa escura da água ao longo da touceira de junco
+   * B40 [medição]: a faixa escura da água ao longo da touceira de junco
    * (`grama_view`, malha `sombra-junco`, uma chamada por chunk com junco na
-   * água). Fixa ligada desde o R19 (sem botão); a chave fica só para a etapa
-   * `grama-sem-sombra-junco` do TESTE DE GPU medir o custo dela.
+   * água). Só a etapa `grama-sem-sombra-junco` do TESTE DE GPU a desliga,
+   * para medir o custo dela.
    */
   sombraJunco: true,
 };

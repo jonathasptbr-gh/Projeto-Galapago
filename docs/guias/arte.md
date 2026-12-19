@@ -71,8 +71,7 @@ e a grama, a água, o céu e o material da criatura:
   e a névoa da cena começa 25 u mais longe na altura 6 (menos quanto mais o
   clima fecha). Na altura de partida nada muda; o véu fraco de todo dia do
   clima (neblina < 0,12: limpo, nublado) alivia junto, mas a neblina de
-  verdade (chuva, tempestade, neblina) e a do pântano valem inteiras. `__GALAPAGO__.nevoaPerto.ligada = false` volta ao
-  caminho de antes no mesmo build (captura). O passe em
+  verdade (chuva, tempestade, neblina) e a do pântano valem inteiras. O passe em
   meia resolução só roda quando há feixe ou tilt-shift.
 - **Árvores** (E3): copas em cartões de folha com normais esféricas, de
   [`flora_estilo.json`](../../web/public/data/flora_estilo.json); veja o

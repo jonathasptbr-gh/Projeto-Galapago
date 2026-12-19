@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { OTIM } from './otim';
 
 /**
  * RECORTE HIERÁRQUICO POR CHUNK, SÓ PARA A CÂMERA PRINCIPAL (L3.2, 2026-12-15).
@@ -386,6 +385,14 @@ export function cortarChunks(grupo: THREE.Object3D, camera: THREE.Camera): numbe
   return escondidos.length;
 }
 
+/** Desligado só no desenho de aquecimento do boot (`aquecer_boot`): os chunks todos vão ao percurso. */
+let recorteLigado = true;
+
+/** Liga ou desliga o recorte por chunk (o aquecimento do boot desliga e religa). */
+export function definirRecorteDeChunks(ligado: boolean): void {
+  recorteLigado = ligado;
+}
+
 /** O que o recorte precisa de fora (`main.ts`). */
 export interface OpcoesRecorteChunks {
   /** A câmera principal (o recorte só vale para ela). */
@@ -413,7 +420,7 @@ export function ligarRecorteDeChunks(renderer: THREE.WebGLRenderer, cena: THREE.
     antes.apply(this, args);
     restaurarChunks();
     const camera = args[2];
-    if (!OTIM.recorteHierarquico || (camera as { isArrayCamera?: boolean }).isArrayCamera) return;
+    if (!recorteLigado || (camera as { isArrayCamera?: boolean }).isArrayCamera) return;
     if (camera !== opcoes.camera()) return;
     const grupo = opcoes.chunks();
     if (!grupo) return;

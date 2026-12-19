@@ -21,7 +21,6 @@
  */
 
 import * as THREE from 'three';
-import { OTIM } from './otim';
 import { geometriaPonto, materialPonto, ORDEM_MANCHA } from './mancha_contato_view';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
@@ -171,7 +170,7 @@ const vivas = new Set<Camada>();
 let ultimaFracao: number | null = null;
 
 /**
- * Lote 6 (`OTIM.recorteFrutos`): folga (u) em volta de cada fruto no recorte
+ * Lote 6: folga (u) em volta de cada fruto no recorte
  * pela vista: o raio do fruto mais o vento da copa (vaivém ≤ ~1 u e a brisa).
  */
 export const FOLGA_RECORTE_FRUTO = 3;
@@ -428,11 +427,6 @@ class Camada implements CamadaFruto {
     this.subir(k);
   }
 
-  /** Volta ao caminho de antes (chave desligada). */
-  semRecorte(): void {
-    if (this.selecao !== null) this.copiarTodos();
-  }
-
   descartar(): void {
     vivas.delete(this);
     this.malha.removeFromParent();
@@ -520,27 +514,19 @@ const _pv = new THREE.Matrix4();
 export const estadoRecorteFrutos = { visiveis: 0, naVista: 0, subidas: 0 };
 
 /**
- * Lote 6 (`OTIM.recorteFrutos`): recorta os frutos de todas as camadas pela
- * vista da `camera` (antes do percurso do three: o `onBeforeRender` da cena).
+ * Lote 6: recorta os frutos de todas as camadas pela vista da `camera`
+ * (antes do percurso do three: o `onBeforeRender` da cena).
  */
 export function recortarFrutos(camera: THREE.Camera): void {
   let visiveis = 0, naVista = 0;
-  if (!OTIM.recorteFrutos) {
-    for (const c of vivas) {
-      c.semRecorte();
-      visiveis += c.visiveis;
-      naVista += c.naVista;
-    }
-  } else {
-    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    _vista.setFromProjectionMatrix(_pv, camera.coordinateSystem, (camera as { reversedDepth?: boolean }).reversedDepth);
-    for (const c of vivas) {
-      // O chunk que o recorte de chunks (L3.2) já tirou da vista: nada a fazer.
-      if (paiEscondido(c.malha)) continue;
-      c.recortar(_vista);
-      visiveis += c.visiveis;
-      naVista += c.naVista;
-    }
+  _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  _vista.setFromProjectionMatrix(_pv, camera.coordinateSystem, (camera as { reversedDepth?: boolean }).reversedDepth);
+  for (const c of vivas) {
+    // O chunk que o recorte de chunks (L3.2) já tirou da vista: nada a fazer.
+    if (paiEscondido(c.malha)) continue;
+    c.recortar(_vista);
+    visiveis += c.visiveis;
+    naVista += c.naVista;
   }
   estadoRecorteFrutos.visiveis = visiveis;
   estadoRecorteFrutos.naVista = naVista;

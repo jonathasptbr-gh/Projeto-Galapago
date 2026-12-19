@@ -3,7 +3,6 @@ import { arvores } from './sim/natureza';
 import type { EstadoClima } from './sim/clima';
 import type { EstadoTempo } from './sim/tempo';
 import { GradeCopas, coberturaDeCopa } from './sim/cobertura_copa';
-import { OTIM } from './otim';
 
 /**
  * PARTÍCULAS DO CLIMA — chuva, neve e folhas (fatia C3 do plano de clima).
@@ -397,9 +396,7 @@ export class Particulas {
     this.suave.neve += (alvo.neve - this.suave.neve) * kSuave;
     this.suave.folhas += (alvo.folhas - this.suave.folhas) * kSuave;
     const inten = this.suave;
-    const copa = OTIM.copaEmGrade
-      ? (this.grade ??= new GradeCopas(this.copas)).cobertura(foco.x, foco.z)
-      : coberturaDeCopa(this.copas, foco.x, foco.z);
+    const copa = (this.grade ??= new GradeCopas(this.copas)).cobertura(foco.x, foco.z);
     const caixa = this.cfg.caixa;
     this.centro.set(foco.x, foco.y + caixa.altura * 0.4, foco.z);
 

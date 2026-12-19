@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CameraRig, aproximacao } from './controls';
-import { NEVOA_PERTO, alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
+import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, faixaDaSombra, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
@@ -209,7 +209,7 @@ import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, 
 import { MedidorPerf, perfPedido } from './medidor_perf';
 import { OTIM } from './otim';
 import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
-import { conferirMatrizes, congelarFixo, sincronizarCongelados } from './matrizes_fixas';
+import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
 import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
@@ -4183,7 +4183,6 @@ function loop(now: number): void {
   desempenho.etapa(E.agua_neblina, performance.now() - tNeblina);
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
-  sincronizarCongelados(scene);
   quadroDoSom(dt, eventosCorpo, pausa);
   perf?.antes(scene);
   desempenho.marca(F.estilo);
@@ -4521,8 +4520,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     cenarioVivo: () => cenarioVivo,
     // R18: as consultas do mundo do cenário vivo (censo de pássaros e esquilos por janela).
     mundoCena,
-    // Névoa de perto: `ligada = false` volta ao caminho de antes (`nevoa_perto.ts`).
-    nevoaPerto: NEVOA_PERTO,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
     // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).

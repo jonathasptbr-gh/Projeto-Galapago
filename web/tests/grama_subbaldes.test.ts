@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { FAIXA_TRECHO_GRAMA, gramaDosChunks, repartir, TRECHOS_GRAMA } from '../src/sim/mapa/grama_chunk';
 import { LADO_BALDE_GRAMA, type LoteGrama } from '../src/sim/grama_lote';
@@ -21,7 +21,6 @@ import {
   SOBE_BEIRA,
 } from '../src/grama_view';
 import { lerGrama } from '../src/sim/vegetacao';
-import { OTIM } from '../src/otim';
 import superficieJson from '../src/data/superficie.json';
 
 /** Um lote sintético: instâncias numeradas (`m[0]` = ordem de chegada) nas posições dadas. */
@@ -231,12 +230,7 @@ describe('L2.1/C7 — formas e caixa real', () => {
 });
 
 describe('L2.1 — a vista', () => {
-  afterEach(() => {
-    OTIM.subBaldesGrama = true;
-    OTIM.caixaRealGrama = true;
-  });
-
-  it('uma malha por trecho, matriz congelada, TODAS com a esfera do chunk (a ordem de antes); a chave desligada volta à caixa do chunk', () => {
+  it('uma malha por trecho, matriz congelada, TODAS com a esfera do chunk (a ordem de antes); o recorte é pela caixa do trecho', () => {
     const sis = criarSistemaGrama({}, superficieJson);
     const [{ cx, cz, lote }] = gramaDosChunks([[-2, -2]], 20261130);
     const m = sis.malhas(lote, [cx * 16, cz * 16]);
@@ -260,8 +254,8 @@ describe('L2.1 — a vista', () => {
     expect(esfera.center.x).toBe(cx * 16 + 8);
     expect(esfera.center.z).toBe(cz * 16 + 8);
     expect(total).toBe(lote.cartoes);
-    // O chunk de 16 u (folga fixa) aceita a câmera que vê só um canto do
-    // chunk; o trecho do canto oposto, não.
+    // A câmera vê só um canto do chunk: o trecho do canto oposto fica fora
+    // (a caixa do chunk inteiro a aceitaria).
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     cam.position.set(cx * 16 + 1, 60, cz * 16 + 1);
     cam.lookAt(cx * 16 + 1, 0, cz * 16 + 1);
@@ -276,9 +270,5 @@ describe('L2.1 — a vista', () => {
     })!;
     expect(longe).toBeDefined();
     expect(longe.intersectsFrustum(frustum)).toBe(false);
-    OTIM.caixaRealGrama = false;
-    expect(longe.intersectsFrustum(frustum)).toBe(false);
-    OTIM.subBaldesGrama = false;
-    expect(longe.intersectsFrustum(frustum)).toBe(true);
   });
 });

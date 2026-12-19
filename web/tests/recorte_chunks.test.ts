@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   cortarChunks,
+  definirRecorteDeChunks,
   definirVolumeDeRecorte,
   estadoRecorte,
   ligarRecorteDeChunks,
   restaurarChunks,
 } from '../src/recorte_chunks';
-import { OTIM } from '../src/otim';
 
 /** L3.2: recorte hierárquico por chunk, só para a câmera principal. */
 
@@ -111,7 +111,7 @@ function mesmoConjunto(a: Set<THREE.Object3D>, b: Set<THREE.Object3D>): boolean 
 
 afterEach(() => {
   restaurarChunks();
-  OTIM.recorteHierarquico = true;
+  definirRecorteDeChunks(true);
   estadoRecorte.conferir = false;
 });
 
@@ -235,7 +235,8 @@ describe('recorte hierárquico por chunk', () => {
     expect(vistosNaSombra.every((v) => v)).toBe(true);
     expect(chunks.children.every((g) => g.visible)).toBe(true);
     expect(desenhar(camera(8, 8, 0.4, 8))).toBe(0);
-    OTIM.recorteHierarquico = false;
+    // Desligado (o aquecimento do boot): nenhum chunk sai.
+    definirRecorteDeChunks(false);
     expect(desenhar(principal)).toBe(0);
   });
 });

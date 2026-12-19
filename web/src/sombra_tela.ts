@@ -340,19 +340,14 @@ export function chaveProfundidade(malha: THREE.Mesh): number {
 
 const variantes = new Map<number, THREE.MeshDepthMaterial>();
 const materiaisVariante = new Set<THREE.Material>();
-/** Materiais de profundidade do jogo (variantes e os das árvores): `colorWrite` segue a chave. */
-const materiaisSemCor = new Set<THREE.Material>();
-let semCorAplicado = true;
 
 /**
  * Material de profundidade do jogo (o `customDepthMaterial` das árvores e da
  * copa T3, e as variantes): a sombra só usa a profundidade, a cor do alvo
- * nunca é lida (L1.10). Devolve o próprio material.
+ * nunca é lida (L1.10): sem `colorWrite`. Devolve o próprio material.
  */
 export function profundidadeSemCor<M extends THREE.Material>(m: M): M {
-  m.colorWrite = !semCorAplicado;
-  materiaisSemCor.add(m);
-  m.addEventListener('dispose', () => materiaisSemCor.delete(m));
+  m.colorWrite = false;
   return m;
 }
 
@@ -414,19 +409,13 @@ function varianteDe(chave: number): THREE.MeshDepthMaterial {
   return m;
 }
 
-/** Põe (ou tira, com a chave desligada) a variante de profundidade da malha. */
-export function vestirProfundidade(malha: THREE.Mesh, ligado: boolean): void {
+/** Põe a variante de profundidade da malha (ou tira, se o material deixou de aceitá-la). */
+export function vestirProfundidade(malha: THREE.Mesh): void {
   const atual = malha.customDepthMaterial;
   if (atual !== undefined && !materiaisVariante.has(atual)) return;
-  const chave = ligado && aceitaProfundidadeComum(malha.material) ? chaveProfundidade(malha) : -1;
+  const chave = aceitaProfundidadeComum(malha.material) ? chaveProfundidade(malha) : -1;
   const nova = chave < 0 ? undefined : varianteDe(chave);
   if (atual !== nova) malha.customDepthMaterial = nova;
-}
-
-function aplicarSemCor(ligado: boolean): void {
-  if (ligado === semCorAplicado) return;
-  semCorAplicado = ligado;
-  for (const m of materiaisSemCor) m.colorWrite = !ligado;
 }
 
 /*
@@ -594,7 +583,7 @@ function somarTopo(corte: Corte, o: THREE.Object3D, a: -1 | 0 | 1): void {
 function separarDinamico(raiz: THREE.Object3D, corte: Corte | null): void {
   raiz.traverseVisible((o) => {
     if (!projeta(o)) return;
-    if ((o as THREE.Mesh).isMesh) vestirProfundidade(o as THREE.Mesh, OTIM.profundidadePorVariante);
+    if ((o as THREE.Mesh).isMesh) vestirProfundidade(o as THREE.Mesh);
     if (corte) {
       o.castShadow = false;
       corte.desligados.push(o);
@@ -616,7 +605,7 @@ function marcarForaDaTela(no: THREE.Object3D, corte: Corte, comprimento: number,
   const malha = no as THREE.Mesh;
   const b = (no.userData.blocoSombra as string | undefined) ?? bloco;
   if (malha.isMesh && malha.castShadow) {
-    vestirProfundidade(malha, OTIM.profundidadePorVariante);
+    vestirProfundidade(malha);
     if (b !== undefined && corte.blocos !== null && (malha as THREE.InstancedMesh).isInstancedMesh) {
       corte.blocos.candidata(malha as THREE.InstancedMesh, b);
     }
@@ -703,14 +692,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const c = opcoes.cronometro?.() ?? null;
     const medir = c !== null && c.medindo;
     if (medir) c.trocar('sombra');
-    const semCor = OTIM.sombraSemCor;
-    aplicarSemCor(semCor);
     aplicarFragmentoVazio(OTIM.sombraFragmentoVazio);
-    if (semCor) {
-      // O clear do mapa continua limpando a cor (nada a carregar da memória).
-      mascaraCor.setMask(true);
-      sombraEmCurso = sol.shadow;
-    }
+    // O clear do mapa continua limpando a cor (nada a carregar da memória).
+    mascaraCor.setMask(true);
+    sombraEmCurso = sol.shadow;
     try {
       desenho();
     } finally {
@@ -986,7 +971,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     for (let i = 0; i < 16; i++) saida.push(p[i]);
     const m = sol.shadow.map;
     saida.push(
-      m?.width ?? -1, m?.height ?? -1, m?.depthTexture?.type ?? -1, OTIM.encaixeTexel ? 1 : 0, OTIM.profundidadePorVariante ? 1 : 0,
+      m?.width ?? -1, m?.height ?? -1, m?.depthTexture?.type ?? -1, OTIM.encaixeTexel ? 1 : 0,
       presaAoMundo() ? 1 : 0,
       cam.up.x, cam.up.y, cam.up.z, cam.layers.mask, camera.layers.mask, mapa.type,
       renderer.state.buffers.depth.getReversed() ? 1 : 0,
@@ -1022,7 +1007,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     if (projeta(no)) {
       const malha = no as THREE.Mesh;
-      if (malha.isMesh) vestirProfundidade(malha, OTIM.profundidadePorVariante);
+      if (malha.isMesh) vestirProfundidade(malha);
       const a = naRegiao(malha);
       let topo = a === -1 ? topoForaDoCorte(no) : _esfera.center.y + _esfera.radius;
       // A esfera de um chão largo fica muito acima dele: a caixa aperta o topo
@@ -1272,7 +1257,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const limpar = renderer.clear;
     renderer.clear = (): void => {
       // O three limpa ao entrar no alvo: aqui ele fica, só a cor é descartada.
-      if (OTIM.sombraSemCor) gl.invalidateFramebuffer(gl.FRAMEBUFFER, COR_DO_ALVO);
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, COR_DO_ALVO);
     };
     const mL = sol.matrixWorld.elements, mA = sol.target.matrixWorld.elements;
     const l0 = mL[12], l1 = mL[13], l2 = mL[14], a0 = mA[12], a1 = mA[13], a2 = mA[14];
@@ -1679,7 +1664,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     // L1.9: noite sem lua ou céu fechado, e os feixes sem ler o mapa — o mapa
     // antigo fica, multiplicado por zero.
     const leitor = opcoes.leitorDoMapa ? opcoes.leitorDoMapa() : true;
-    if (OTIM.pularSombraApagada && sombraDispensavel(sol.intensity, sol.shadow.intensity, sol.shadow.map !== null, leitor)) {
+    if (sombraDispensavel(sol.intensity, sol.shadow.intensity, sol.shadow.map !== null, leitor)) {
       // C12: o mapa fica velho; quando a luz volta, ele é redesenhado.
       if (!referencia) {
         soltarCache('noite');
@@ -1710,7 +1695,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       }
     }
     // L3.1: o rastro só até o chão que a vista enxerga (sol rasante: inteiro).
-    corte.yChao = cortar && OTIM.rastroAteOChao && -_dir.y > DIR_Y_RASANTE ? chaoDaVista(_pv, camera) : Number.NaN;
+    corte.yChao = cortar && -_dir.y > DIR_Y_RASANTE ? chaoDaVista(_pv, camera) : Number.NaN;
     // L3.3: os blocos de sombra da flora (chave desligada: os originais, como antes).
     const blocos = OTIM.blocosSombra ? blocosDaSombra : null;
     // L3.5: o mapa estático guardado e o remendo dos dinâmicos.

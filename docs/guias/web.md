@@ -385,14 +385,15 @@ IMAGEM (`__GALAPAGO__.imagem.aplicar`) com o medidor aberto e esperar uns 5 s po
 
 Regra das otimizações: a imagem e as mecânicas ficam iguais; sai só trabalho
 que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
-(comparação byte a byte) onde dá. Cada uma tem a sua chave em
-[`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`): desligada, volta o
-caminho antigo no mesmo build.
+(comparação byte a byte) onde dá. A otimização decidida fica fixa, sem
+chave; as que uma etapa do TESTE DE GPU mede, um botão escolhe ou que ficam
+de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
+(`__GALAPAGO__.otim`): desligada, volta o outro caminho no mesmo build.
 
 - **Sombra:** objeto cuja sombra não alcança o volume da câmera (varrido no
   sentido da luz, com 3 u de folga para o filtro e os feixes) fica fora do mapa
   de sombra daquele quadro — cerca de metade dos desenhos da sombra. O rastro
-  para no chão mais baixo que a vista enxerga (L3.1, chave `rastroAteOChao`);
+  para no chão mais baixo que a vista enxerga (L3.1, `rastroAteOChao`);
   com a vista fora do chão montado ou o sol rasante, vai até o fundo da câmera
   da sombra. Com o sol (ou a sombra) em intensidade 0 e os feixes sem ler o
   mapa, o passe inteiro é pulado (o mapa velho é multiplicado por zero). A profundidade
@@ -601,8 +602,9 @@ caminho antigo no mesmo build.
 - **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**
   o chunk cuja caixa (a união do que o three testaria por objeto) fica fora da
   vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra
-  vê os chunks todos. Chave `recorteHierarquico`
-  (`__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0).
+  vê os chunks todos, e o desenho de aquecimento do boot o desliga
+  (`definirRecorteDeChunks`). `__GALAPAGO__.recorteChunks.conferir` conta
+  divergências: tem de dar 0.
 - **Recorte dos frutos (lote 6, [`frutos_view.ts`](../../web/src/frutos_view.ts)):**
   a malha de frutos de cada chunk era recortada pela esfera do chunk inteiro
   (medido na mata: 1905 frutos desenhados, 46 na vista). No `onBeforeRender`
@@ -611,7 +613,7 @@ caminho antigo no mesmo build.
   pinta pixel, então o quadro é o mesmo byte a byte. Só sobe os buffers quando
   a seleção muda, e o chunk já escondido pelo recorte de chunks é pulado. Na
   mata o passe principal cai ~10 % em triângulos (259 → 232 mil) e 8
-  chamadas. Chave `recorteFrutos`; `__GALAPAGO__.recorteFrutos` conta.
+  chamadas. `__GALAPAGO__.recorteFrutos` conta.
 - **Recorte da flora por instância na tela (lote 9b, [`recorte_flora.ts`](../../web/src/recorte_flora.ts)):**
   cada malha `flora:*` (uma por espécie e chunk) desenhava todas as
   instâncias do chunk. No `onBeforeRender` da cena, depois da gêmea indexada,
@@ -669,8 +671,7 @@ caminho antigo no mesmo build.
   versão (2×2 sub-baldes de 8 u reordenados) dava 13-17 px de até 7 níveis.
   Medido (SwiftShader, semente 42, mata e dia): 24.096 → 18.167 instâncias
   de grama no quadro (−25%, com o L2.3), 11 → 39 desenhos; 0 px contra o
-  3a4d39c em dia, giro, andar, noite e mata. Chaves `subBaldesGrama`
-  (desligada: a caixa do chunk; 0 px também) e `caixaRealGrama`. A subida
+  3a4d39c em dia, giro, andar, noite e mata. A subida
   dos buffers na montagem (C8, `subirGramaNaMontagem`) fica **[reserva,
   desligada]**: subia todos os trechos da janela (~200 mil instâncias,
   ~14 MB de GPU, contra só os desenhados) e alongava o job de montagem
@@ -684,8 +685,7 @@ caminho antigo no mesmo build.
   `aEstilo`, e as instâncias que a clareira apagava (~6%, tamanho 0) saem do
   lote depois de y, caixas e cortes (C7). Uma GPU que contraia em FMA pode
   discordar em ~0,3% das instâncias de dentro das clareiras (tufo fixo a mais
-  ou a menos) e em ≤0,03 do quente (P3). Chave `estiloPorInstancia`
-  (desligada: o shader recalcula). Teste: `grama_estilo`.
+  ou a menos) e em ≤0,03 do quente (P3). Teste: `grama_estilo`.
 - **Pré-passe de profundidade do carpete (L2.2):** cada malha de cartão tem
   uma gêmea (`renderOrder` −2, mesma geometria e buffer, mesmo recorte) com o
   clone do material: o MESMO vértice, `invariant gl_Position`, só o teste de

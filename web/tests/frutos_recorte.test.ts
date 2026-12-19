@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { criarCamadasFruto, estadoRecorteFrutos, recortarFrutos } from '../src/frutos_view';
 import { ESPECIES_FRUTO, pontosDoFruto, preencherFrutos, novosBuffersFruto } from '../src/sim/frutos';
-import { OTIM } from '../src/otim';
 
 /** Árvores de fruto numa fila em x (0..60 u), com âncoras de mentira. */
 function pontos(): Float32Array {
@@ -15,7 +14,7 @@ function pontos(): Float32Array {
 }
 
 describe('recorte dos frutos pela vista (lote 6)', () => {
-  it('a malha fica só com os frutos da vista, na ordem do calendário; desligada, todos', () => {
+  it('a malha fica só com os frutos da vista, na ordem do calendário', () => {
     const p = pontos();
     // Uma época com fruto à vista na árvore.
     let fracao = 0;
@@ -38,7 +37,6 @@ describe('recorte dos frutos pela vista (lote 6)', () => {
     cam.up.set(0, 0, -1);
     cam.lookAt(2, 0, 0);
     cam.updateMatrixWorld();
-    OTIM.recorteFrutos = true;
     recortarFrutos(cam);
     const n = malha.count;
     expect(n).toBeGreaterThan(0);
@@ -57,12 +55,6 @@ describe('recorte dos frutos pela vista (lote 6)', () => {
     const subidas = estadoRecorteFrutos.subidas;
     recortarFrutos(cam);
     expect(estadoRecorteFrutos.subidas).toBe(subidas);
-    // Desligada: de volta a todos, na mesma ordem.
-    OTIM.recorteFrutos = false;
-    recortarFrutos(cam);
-    expect(malha.count).toBe(todos);
-    expect(Array.from(malha.instanceMatrix.array.subarray(0, todos * 16))).toEqual(Array.from(fonte));
-    OTIM.recorteFrutos = true;
     camada.descartar();
   });
 });

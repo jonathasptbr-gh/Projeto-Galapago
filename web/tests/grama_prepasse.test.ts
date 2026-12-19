@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import superficieJson from '../src/data/superficie.json';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import {
-  DEFINE_ESTILO_INST,
   DEFINE_INVARIANTE,
   ORDEM_GRAMA_ANTES_DO_CHAO,
   ORDEM_PREPASSE,
@@ -57,7 +56,6 @@ beforeEach(() => {
 afterEach(() => {
   OTIM.prepasseCartoes = true;
   OTIM.gramaAntesDoChao = false;
-  OTIM.estiloPorInstancia = true;
 });
 
 describe('L2.2 — pré-passe de profundidade dos cartões', () => {
@@ -78,7 +76,7 @@ describe('L2.2 — pré-passe de profundidade dos cartões', () => {
     expect(pre.customProgramCacheKey()).toBe(`${matCartao.customProgramCacheKey()}|pre`);
     expect(matCartao.customProgramCacheKey()).toContain('nuvem');
 
-    // C6: o vértice é o mesmo texto; os defines também (estilo + invariante).
+    // C6: o vértice é o mesmo texto; os defines também (o invariante).
     const shC = compilar(matCartao);
     const shP = compilar(pre);
     expect(shP.vertexShader).toBe(shC.vertexShader);
@@ -88,7 +86,6 @@ describe('L2.2 — pré-passe de profundidade dos cartões', () => {
     expect(shP.vertexShader).toContain('passagemEm(');
     expect(pre.defines).toEqual(matCartao.defines);
     expect(pre.defines?.[DEFINE_INVARIANTE]).toBe('');
-    expect(pre.defines?.[DEFINE_ESTILO_INST]).toBe('');
     // Os uniforms vivos são os mesmos objetos (vento, passagem, splat).
     for (const k of ['uPassagem', 'uVentoTime', 'tSplat', 'uGramaAltura']) expect(shP.uniforms[k]).toBe(shC.uniforms[k]);
 
@@ -120,25 +117,11 @@ describe('L2.2 — pré-passe de profundidade dos cartões', () => {
     expect(mat.depthWrite).toBe(true);
     expect(mat.defines && DEFINE_INVARIANTE in mat.defines).toBe(false);
     expect(mat.version).toBeGreaterThan(v);
-    // O estilo continua com a chave dele.
-    expect(mat.defines?.[DEFINE_ESTILO_INST]).toBe('');
     OTIM.prepasseCartoes = true;
     quadro(mat, cartao);
     expect(mat.depthFunc).toBe(THREE.EqualDepth);
     expect(mat.depthWrite).toBe(false);
     expect(mat.defines?.[DEFINE_INVARIANTE]).toBe('');
-  });
-
-  it('o estilo por instância desligado chega também ao pré-passe (C6)', () => {
-    const { cartao, gemeas } = montar();
-    const mat = cartao.material as THREE.Material;
-    const pre = gemeas[0].material as THREE.Material;
-    OTIM.estiloPorInstancia = false;
-    quadro(mat, cartao);
-    quadro(pre, gemeas[0]);
-    expect(mat.defines && DEFINE_ESTILO_INST in mat.defines).toBe(false);
-    expect(pre.defines && DEFINE_ESTILO_INST in pre.defines).toBe(false);
-    expect(compilar(pre).vertexShader).toBe(compilar(mat).vertexShader);
   });
 
   it('uma gêmea por malha de cartão: mesma geometria, mesmo buffer, mesmo recorte, renderOrder −2', () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   aceitaProfundidadeComum,
@@ -8,7 +8,6 @@ import {
   sombraDispensavel,
   vestirProfundidade,
 } from '../src/sombra_tela';
-import { OTIM } from '../src/otim';
 
 /** Renderer de mentira: só o que o envoltório da sombra toca. */
 function rendererFalso() {
@@ -73,11 +72,6 @@ describe('passe de sombra dispensável (L1.9)', () => {
 });
 
 describe('envoltório do passe de sombra', () => {
-  afterEach(() => {
-    OTIM.pularSombraApagada = true;
-    OTIM.sombraSemCor = true;
-  });
-
   it('pula o passe com o sol apagado e o mapa pronto; com leitor, desenha', () => {
     const { r, passes } = rendererFalso();
     let leitor = false;
@@ -93,10 +87,6 @@ describe('envoltório do passe de sombra', () => {
     leitor = true;
     r.shadowMap.render([sol], cena, cam);
     expect(passes).toHaveLength(2);
-    leitor = false;
-    OTIM.pularSombraApagada = false;
-    r.shadowMap.render([sol], cena, cam);
-    expect(passes).toHaveLength(3);
   });
 
   it('descarta a cor só ao sair do alvo da sombra e religa a máscara de cor (C13)', () => {
@@ -115,26 +105,10 @@ describe('envoltório do passe de sombra', () => {
     r.setRenderTarget(sol.shadow.map as THREE.WebGLRenderTarget);
     r.setRenderTarget(null);
     expect(gl.invalidateFramebuffer).toHaveBeenCalledTimes(1);
-    // Chave desligada: nem descarte, e a máscara volta mesmo assim.
-    OTIM.sombraSemCor = false;
-    r.shadowMap.render([sol], new THREE.Scene(), camera());
-    expect(gl.invalidateFramebuffer).toHaveBeenCalledTimes(1);
-    expect(setMask).toHaveBeenLastCalledWith(true);
   });
 
-  it('o colorWrite dos materiais de profundidade segue a chave', () => {
-    const { r } = rendererFalso();
-    ligarSombraSoDaTela(r, { leitorDoMapa: () => false });
-    // O estado aplicado é o do último passe: um passe com a chave ligada antes.
-    r.shadowMap.render([solComSombra()], new THREE.Scene(), camera());
-    const m = profundidadeSemCor(new THREE.MeshDepthMaterial());
-    expect(m.colorWrite).toBe(false);
-    OTIM.sombraSemCor = false;
-    r.shadowMap.render([solComSombra()], new THREE.Scene(), camera());
-    expect(m.colorWrite).toBe(true);
-    OTIM.sombraSemCor = true;
-    r.shadowMap.render([solComSombra()], new THREE.Scene(), camera());
-    expect(m.colorWrite).toBe(false);
+  it('os materiais de profundidade do jogo não escrevem cor', () => {
+    expect(profundidadeSemCor(new THREE.MeshDepthMaterial()).colorWrite).toBe(false);
   });
 
   it('veste a variante de profundidade de quem projeta sombra, no próprio passe', () => {
@@ -150,10 +124,6 @@ describe('envoltório do passe de sombra', () => {
     expect(chao.customDepthMaterial).toBeInstanceOf(THREE.MeshDepthMaterial);
     expect(chao.customDepthMaterial!.colorWrite).toBe(false);
     expect(semSombra.customDepthMaterial).toBeUndefined();
-    OTIM.profundidadePorVariante = false;
-    r.shadowMap.render([solComSombra()], cena, camera());
-    expect(chao.customDepthMaterial).toBeUndefined();
-    OTIM.profundidadePorVariante = true;
   });
 });
 
@@ -190,9 +160,9 @@ describe('material de profundidade por variante (L1.3a)', () => {
     const a = new THREE.Mesh(geo, mat);
     const b = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 'red' }));
     const c = new THREE.InstancedMesh(geo, mat, 3);
-    vestirProfundidade(a, true);
-    vestirProfundidade(b, true);
-    vestirProfundidade(c, true);
+    vestirProfundidade(a);
+    vestirProfundidade(b);
+    vestirProfundidade(c);
     expect(a.customDepthMaterial).toBeDefined();
     expect(a.customDepthMaterial).toBe(b.customDepthMaterial);
     expect(c.customDepthMaterial).not.toBe(a.customDepthMaterial);
@@ -200,20 +170,17 @@ describe('material de profundidade por variante (L1.3a)', () => {
     const arvore = new THREE.InstancedMesh(geo, mat, 1);
     const propria = new THREE.MeshDepthMaterial();
     arvore.customDepthMaterial = propria;
-    vestirProfundidade(arvore, true);
+    vestirProfundidade(arvore);
     expect(arvore.customDepthMaterial).toBe(propria);
     // Material que passa a exigir a cópia do three: a variante sai.
     b.material = new THREE.MeshLambertMaterial({ map: new THREE.Texture(), alphaTest: 0.5 });
-    vestirProfundidade(b, true);
+    vestirProfundidade(b);
     expect(b.customDepthMaterial).toBeUndefined();
-    // Chave desligada: volta ao material único do three.
-    vestirProfundidade(a, false);
-    expect(a.customDepthMaterial).toBeUndefined();
   });
 
   it('a variante é um MeshDepthMaterial padrão (o mesmo programa do interno do three)', () => {
     const a = new THREE.Mesh(geo, new THREE.MeshLambertMaterial());
-    vestirProfundidade(a, true);
+    vestirProfundidade(a);
     const v = a.customDepthMaterial as THREE.MeshDepthMaterial;
     const padrao = new THREE.MeshDepthMaterial();
     expect(v.depthPacking).toBe(padrao.depthPacking);

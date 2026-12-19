@@ -4,7 +4,6 @@ import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
 import { BEIRA_VIVA_GLSL } from './beira_viva_view';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import { lerVolume, type Volume } from './sim/relevo';
-import { OTIM } from './otim';
 
 /**
  * RELEVO VOLUMÉTRICO DO CHÃO — a metade de desenho (fatia C6 do plano de clima).
@@ -543,7 +542,7 @@ export function cascaPodeAparecer(
     if (g > gMax) gMax = g;
     // L1.13a: a soma só cresce com os máximos; passou do limiar com folga
     // (acima do erro de arredondamento da conta), a resposta já é "sim".
-    if (OTIM.cascaSaiCedo && soma(rMax, gMax) >= LIMIAR + 1e-9) return true;
+    if (soma(rMax, gMax) >= LIMIAR + 1e-9) return true;
   }
   return soma(rMax, gMax) >= LIMIAR;
 }

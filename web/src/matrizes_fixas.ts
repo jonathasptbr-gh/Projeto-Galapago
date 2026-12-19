@@ -12,26 +12,11 @@
  * matriz de mundo fica com o mesmo número (`conferirMatrizes` confere).
  */
 import type * as THREE from 'three';
-import { OTIM } from './otim';
 
 /** Congela um contêiner que nunca se move (a matriz local é feita uma vez). */
 export function congelarFixo(o: THREE.Object3D): void {
-  o.userData.congelado = true;
   o.updateMatrix();
-  o.matrixAutoUpdate = !OTIM.congelarCena;
-}
-
-let congeladosAgora = true;
-
-/** A chave `congelarCena` mudou (captura antigo × novo): aplica nos marcados. */
-export function sincronizarCongelados(cena: THREE.Object3D): void {
-  if (OTIM.congelarCena === congeladosAgora) return;
-  congeladosAgora = OTIM.congelarCena;
-  cena.traverse((o) => {
-    if (o.userData.congelado !== true) return;
-    o.updateMatrix();
-    o.matrixAutoUpdate = !congeladosAgora;
-  });
+  o.matrixAutoUpdate = false;
 }
 
 /**

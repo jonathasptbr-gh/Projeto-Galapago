@@ -11,7 +11,7 @@
  */
 
 import type * as THREE from 'three';
-import { OTIM } from './otim';
+import { definirRecorteDeChunks } from './recorte_chunks';
 import { definirSombraSoDaTela } from './sombra_tela';
 import { invalidarSombra } from './sombra_cache';
 
@@ -44,13 +44,12 @@ export function aquecerJanelaInteira(cena: THREE.Object3D, ...outras: THREE.Obje
       for (let p = o.parent; p !== null && p !== raiz.parent; p = p.parent) if (!p.visible) mostrar(p);
     });
   }
-  const recorte = OTIM.recorteHierarquico;
-  OTIM.recorteHierarquico = false;
+  definirRecorteDeChunks(false);
   definirSombraSoDaTela(false);
   return () => {
     for (const o of recortadas) o.frustumCulled = true;
     for (const o of escondidas) o.visible = false;
-    OTIM.recorteHierarquico = recorte;
+    definirRecorteDeChunks(true);
     definirSombraSoDaTela(true);
     invalidarSombra('aquecer');
   };

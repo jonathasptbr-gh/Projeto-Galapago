@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import estiloJson from '../src/data/estilo.json';
 import superficieJson from '../src/data/superficie.json';
@@ -13,8 +13,7 @@ import {
   type ParamsEstiloGrama,
 } from '../src/sim/grama_estilo';
 import { buffersDoLote, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
-import { DEFINE_ESTILO_INST, criarSistemaGrama } from '../src/grama_view';
-import { OTIM } from '../src/otim';
+import { criarSistemaGrama } from '../src/grama_view';
 
 /**
  * L2.3 — estilo estático da grama por instância. Prova por leitura e conta:
@@ -22,7 +21,7 @@ import { OTIM } from '../src/otim';
  * de `estilo_chao` em float32; (2) quantas instâncias trocariam de `some`
  * numa GPU que contraia em FMA ou divida pelo recíproco (P3); (3) o lote
  * perde só as instâncias apagadas, na mesma ordem, com y e extensão de
- * antes (C7); (4) a vista monta o atributo e o programa pela chave.
+ * antes (C7); (4) a vista monta o atributo e o programa o lê.
  * A imagem não é provada aqui (captura pontual à parte).
  */
 
@@ -90,7 +89,7 @@ function glsl(modo: Modo) {
     const l = F(limiar);
     return smoothstep(l, add(l, c(0.12)), n);
   };
-  // float estiloSome = step(estiloHash(base * 1.37 + vec2(5.1, 9.7)), estiloTerraInst)
+  // A regra da clareira, no GLSL: step(estiloHash(base * 1.37 + vec2(5.1, 9.7)), terra)
   const some = (xz: V, t: number): number => {
     const h = estiloHash([mad(xz[0], c(1.37), c(5.1)), mad(xz[1], c(1.37), c(9.7))]);
     return t < h ? 0 : 1;
@@ -108,10 +107,6 @@ function amostra(n: number, raio: number, semente = 9001): Float32Array {
 }
 
 describe('L2.3 — estilo da grama por instância', () => {
-  afterEach(() => {
-    OTIM.estiloPorInstancia = true;
-  });
-
   it('o GLSL transcrito ainda é o do estilo_chao (as linhas que este teste imita)', () => {
     for (const linha of [
       'vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
@@ -272,7 +267,7 @@ describe('L2.3 — estilo da grama por instância', () => {
     expect(r.sumiram + r.n).toBe(5);
   });
 
-  it('a vista: geometria por malha com os MESMOS atributos de forma + aEstilo, programa pela chave, dispose sem soltar a forma', () => {
+  it('a vista: geometria por malha com os MESMOS atributos de forma + aEstilo, o programa o lê, dispose sem soltar a forma', () => {
     const sis = criarSistemaGrama({}, superficieJson);
     const [{ lote }] = gramaDosChunks([[8, 11]], 42, undefined, undefined, PARAMS);
     // O uniform de reserva é o ESTILO_PADRAO; o lote foi feito com o estilo.json.
@@ -292,23 +287,13 @@ describe('L2.3 — estilo da grama por instância', () => {
     expect(aE).toBeInstanceOf(THREE.InstancedBufferAttribute);
     expect(aE.count).toBe(malha.count);
     expect(m.camadas.flores[0]?.geometry.getAttribute('aEstilo')).toBeUndefined();
-    // Programa: o define segue a chave (troca no próximo desenho).
+    // O shader lê o estilo do atributo (sem os hashes por vértice).
     const mat = malha.material as THREE.Material;
-    expect(mat.defines?.[DEFINE_ESTILO_INST]).toBe('');
-    const versao = mat.version;
-    OTIM.estiloPorInstancia = false;
-    mat.onBeforeRender(null as never, null as never, null as never, malha.geometry, malha, null as never);
-    expect(mat.defines && DEFINE_ESTILO_INST in mat.defines).toBe(false);
-    expect(mat.version).toBeGreaterThan(versao);
-    OTIM.estiloPorInstancia = true;
-    mat.onBeforeRender(null as never, null as never, null as never, malha.geometry, malha, null as never);
-    expect(mat.defines?.[DEFINE_ESTILO_INST]).toBe('');
-    // O shader lê o atributo só com o define; sem ele, o cálculo de antes.
     const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
     mat.onBeforeCompile(sh as never, null as never);
-    expect(sh.vertexShader).toContain(`#ifdef ${DEFINE_ESTILO_INST}\nattribute vec2 aEstilo;`);
-    expect(sh.vertexShader).toMatch(/#ifdef GRAMA_ESTILO_INST\s+\/\/[^\n]*\n[^\n]*\n\s+vQuente = aEstilo\.x;/);
-    expect(sh.vertexShader).toContain('float estiloSome = step(estiloHash(gramaMundo.xz * 1.37 + vec2(5.1, 9.7)), estiloTerraInst);');
+    expect(sh.vertexShader).toContain('attribute vec2 aEstilo;');
+    expect(sh.vertexShader).toMatch(/vQuente = aEstilo\.x;\s+float estiloTerraInst = aEstilo\.y;/);
+    expect(sh.vertexShader).not.toContain('estiloQuente(gramaMundo.xz)');
     // Dispose: a malha solta o aEstilo dela e deixa a forma compartilhada.
     const pos = malha.geometry.getAttribute('position');
     const geo = malha.geometry;

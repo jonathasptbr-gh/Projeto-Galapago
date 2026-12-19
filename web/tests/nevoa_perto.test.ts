@@ -3,12 +3,14 @@ import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, aproximacao, pitchDaAltura } from
 import {
   EMPURRA_CENA_PERTO,
   FORCA_PERTO,
-  NEVOA_PISO_ANTIGO,
   NEVOA_PISO_SENO,
   alivioNevoa,
   empurraCenaComClima,
   neblinaClimaDePerto,
 } from '../src/nevoa_perto';
+
+/** O piso fixo do divisor antes da névoa de perto (a régua do "antes"). */
+const NEVOA_PISO_ANTIGO = 0.2;
 
 /** O caminho da névoa baixa como o shader conta: profundidade na camada / max(piso, seno do pitch). */
 function caminho(altura: number, piso: number): number {
@@ -17,7 +19,7 @@ function caminho(altura: number, piso: number): number {
 
 describe('névoa de perto', () => {
   it('na altura de partida nada muda', () => {
-    const a = alivioNevoa(aproximacao(ALTURA_CAMERA_MAX), true);
+    const a = alivioNevoa(aproximacao(ALTURA_CAMERA_MAX));
     expect(a.nevoaHora).toBe(1);
     expect(a.bruma).toBe(1);
     expect(a.empurraCena).toBe(0);
@@ -36,15 +38,15 @@ describe('névoa de perto', () => {
   });
 
   it('mais perto, menos névoa: monótono na pinça', () => {
-    let antes = alivioNevoa(0, true);
+    let antes = alivioNevoa(0);
     for (let h = ALTURA_CAMERA_MAX; h >= ALTURA_CAMERA_MIN; h -= 0.5) {
-      const agora = alivioNevoa(aproximacao(h), true);
+      const agora = alivioNevoa(aproximacao(h));
       expect(agora.nevoaHora).toBeLessThanOrEqual(antes.nevoaHora);
       expect(agora.bruma).toBeLessThanOrEqual(antes.bruma);
       expect(agora.empurraCena).toBeGreaterThanOrEqual(antes.empurraCena);
       antes = agora;
     }
-    const min = alivioNevoa(1, true);
+    const min = alivioNevoa(1);
     expect(min.nevoaHora).toBeCloseTo(FORCA_PERTO);
     expect(min.empurraCena).toBeCloseTo(EMPURRA_CENA_PERTO);
   });
@@ -55,14 +57,10 @@ describe('névoa de perto', () => {
   });
 
   it('só o véu fraco do clima alivia; chuva e neblina valem inteiras de perto', () => {
-    const resta = alivioNevoa(1, true).nevoaHora;
+    const resta = alivioNevoa(1).nevoaHora;
     expect(neblinaClimaDePerto(0.1, resta)).toBeCloseTo(0.1 * FORCA_PERTO);
     expect(neblinaClimaDePerto(0.25, resta)).toBe(0.25);
     expect(neblinaClimaDePerto(0.8, resta)).toBe(0.8);
     expect(neblinaClimaDePerto(0.1, 1)).toBe(0.1);
-  });
-
-  it('a chave desligada volta ao caminho de antes', () => {
-    expect(alivioNevoa(1, false)).toEqual({ piso: NEVOA_PISO_ANTIGO, nevoaHora: 1, bruma: 1, empurraCena: 0 });
   });
 });

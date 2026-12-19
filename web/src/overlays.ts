@@ -3,7 +3,6 @@ import type { Alvo } from './sim/alvos';
 import { porId } from './sim/alvos';
 import type { Corpo } from './sim/corpo';
 import type { Vec2 } from './sim/vec';
-import { OTIM } from './otim';
 
 type Local = (q: Vec2) => { x: number; z: number };
 type Ground = (q: Vec2) => number;
@@ -97,8 +96,7 @@ export class Overlays {
     const cl = local(corpo.pos);
     // L1.5: a altura do corpo só é lida se carga, atingido ou golpe aparecem
     // (o mesmo número, sem a conta do chão nos quadros sem nenhum deles).
-    const precisa = !OTIM.alturaSoComMarcador ||
-      corpo.carregando() || corpo.invencivel() || corpo.atordoado() || !!corpo.golpeAtivo();
+    const precisa = corpo.carregando() || corpo.invencivel() || corpo.atordoado() || !!corpo.golpeAtivo();
     const cy = precisa ? ground(corpo.pos) + 0.06 : 0;
     this.charge.visible = corpo.carregando();
     if (this.charge.visible) {

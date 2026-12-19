@@ -10,9 +10,8 @@
  * a primeira rota, a primeira poça): o desenho de aquecimento do boot
  * (`aquecer_boot`) mostra toda malha escondida só durante ele.
  */
-import { OTIM } from './otim';
 
-/** Visível só com alguma instância (ou sempre, com a chave desligada). */
+/** Visível só com alguma instância. */
 export function mostrarSeTem(malha: { count: number; visible: boolean }): void {
-  malha.visible = malha.count > 0 || !OTIM.esconderVazias;
+  malha.visible = malha.count > 0;
 }

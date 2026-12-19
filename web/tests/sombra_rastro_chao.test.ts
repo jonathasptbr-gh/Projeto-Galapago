@@ -10,7 +10,6 @@ import {
   sombraPodeAparecer,
   ultimoCorteSombra,
 } from '../src/sombra_tela';
-import { OTIM } from '../src/otim';
 
 /** L3.1: rastro do corte da sombra só até o chão que a vista enxerga. */
 
@@ -223,7 +222,6 @@ describe('comprimento do rastro', () => {
 
 describe('envoltório: o passe usa o rastro até o chão', () => {
   afterEach(() => {
-    OTIM.rastroAteOChao = true;
     definirChaoDaSombra(null);
   });
 
@@ -289,7 +287,7 @@ describe('envoltório: o passe usa o rastro até o chão', () => {
     return { r, visto, cena, cam, sol, caixas, longe };
   }
 
-  it('com o chão, sai do passe o que só o rastro de antes alcançava; a chave volta ao de antes', () => {
+  it('com o chão, sai do passe o que só o rastro inteiro alcançava; sol rasante, rastro inteiro', () => {
     const { r, visto, cena, cam, sol, caixas, longe } = cenario();
     // Conferência: com o rastro inteiro a esfera de longe entra.
     r.shadowMap.render([sol], cena, cam);
@@ -304,12 +302,7 @@ describe('envoltório: o passe usa o rastro até o chão', () => {
     // Depois do passe o castShadow volta.
     expect(longe.castShadow).toBe(true);
 
-    OTIM.rastroAteOChao = false;
-    r.shadowMap.render([sol], cena, cam);
-    expect(visto).toEqual({ longe: true, perto: true });
-
     // Sol rasante: rastro inteiro.
-    OTIM.rastroAteOChao = true;
     sol.position.copy(sol.target.position).addScaledVector(new THREE.Vector3(-1, 0.01, 0.2).normalize(), 70);
     sol.updateMatrixWorld();
     r.shadowMap.render([sol], cena, cam);

@@ -9,7 +9,27 @@ import { GradeCopas, coberturaDeCopa, type CopaCobertura } from '../src/sim/cobe
 import { AMBIENTE_NEUTRO, type AmbienteFogo, Fogo, fichaDaCelula } from '../src/sim/fogo';
 import { Rng } from '../src/sim/rng';
 import { cascaPodeAparecer } from '../src/relevo_view';
-import { OTIM } from '../src/otim';
+
+/** A varredura inteira, sem a saída antecipada: a régua do L1.13a. */
+function cascaVarrendoTudo(
+  textura: Uint8Array,
+  bordaN: readonly [number, number],
+  bordaL: readonly [number, number],
+  ruido: number,
+): boolean {
+  const passo = (a: number, b: number, x: number): number => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  let rMax = 0, gMax = 0;
+  for (let p = 0; p < textura.length; p += 4) {
+    rMax = Math.max(rMax, textura[p]);
+    gMax = Math.max(gMax, textura[p + 1]);
+  }
+  const soma = passo(bordaN[0] - ruido, bordaN[1] - ruido, (rMax + 1) / 255)
+    + passo(bordaL[0] - ruido, bordaL[1] - ruido, (gMax + 1) / 255);
+  return soma >= 0.02 - 1e-3;
+}
 
 describe('N1 — os obstáculos mais perto sem ordenar a lista inteira', () => {
   it('mesma lista, na mesma ordem, com empates e qualquer máximo', () => {
@@ -65,7 +85,7 @@ describe('L1.13f — cobertura de copa por grade', () => {
 });
 
 describe('L1.13a — a casca sai cedo da varredura do splat', () => {
-  it('mesma resposta com e sem a saída antecipada', () => {
+  it('mesma resposta da varredura inteira', () => {
     const rng = new Rng(23);
     const bordas: Array<[[number, number], [number, number], number]> = [
       [[0.18, 0.55], [0.35, 0.75], 0.2], [[0.3, 0.6], [0.5, 0.9], 0.05], [[0.02, 0.1], [0.9, 0.95], 0],
@@ -76,9 +96,7 @@ describe('L1.13a — a casca sai cedo da varredura do splat', () => {
       const teto = Math.floor(rng.next() * 256);
       for (let i = 0; i < t.length; i++) t[i] = Math.floor(rng.next() * (rng.next() < 0.9 ? teto / 4 : teto));
       for (const [n, l, r] of bordas) {
-        OTIM.cascaSaiCedo = false;
-        const antes = cascaPodeAparecer(t, n, l, r);
-        OTIM.cascaSaiCedo = true;
+        const antes = cascaVarrendoTudo(t, n, l, r);
         expect(cascaPodeAparecer(t, n, l, r)).toBe(antes);
         if (antes) sim++; else nao++;
       }

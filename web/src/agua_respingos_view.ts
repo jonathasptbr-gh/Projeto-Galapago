@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { MAX_RESPINGOS, RespingosAgua } from './sim/agua_respingos';
-import { OTIM } from './otim';
 
 /** Gotas A5d: um único Points/material, buffers fixos; nada segue a câmera.
  * O clima reenrola partículas em volta do foco, portanto não serve para estes
@@ -60,7 +59,7 @@ export class RespingosAguaView {
   atualizar(tempo: number, alturaPixels: number, luz: THREE.Color): void {
     // N4: sem gota viva, preencher só zeraria formas que já são zero (ou que
     // não sobem com os pontos escondidos; a próxima gota preenche tudo).
-    if (OTIM.respingosVazios && this.simulacao.ativos === 0) {
+    if (this.simulacao.ativos === 0) {
       this.pontos.visible = false;
       return;
     }

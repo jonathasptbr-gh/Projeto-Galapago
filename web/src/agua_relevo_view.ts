@@ -1734,7 +1734,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   // cópia só serve a uma lâmina desenhada) e não troca de programa. Compila
   // no desenho de aquecimento do boot (`malhas_vazias.ts`).
   const mostrarSeTem = (): void => {
-    mesh.visible = (mesh.geometry.index?.count ?? 0) > 0 || !OTIM.pocasVaziasInvisiveis;
+    mesh.visible = (mesh.geometry.index?.count ?? 0) > 0;
   };
   mostrarSeTem();
   grupo.add(mesh);
@@ -1842,7 +1842,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
       if (mudou === 0 && ultimaVersao === agua.versao && !novaRegiao) return;
       // N2: janela seca (nenhuma profundidade desenhada passa do limiar) e a
       // malha já vazia: a nova também sairia vazia. Só a memória anda.
-      if (OTIM.pocasSecas && (mesh.geometry.getAttribute('position')?.count ?? 0) === 0 && !temPoca(visual)) {
+      if ((mesh.geometry.getAttribute('position')?.count ?? 0) === 0 && !temPoca(visual)) {
         ultimaAgua = agua;
         ultimoMapa = mapa;
         ultimaVersao = agua.versao;

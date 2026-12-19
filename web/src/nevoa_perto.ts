@@ -25,18 +25,10 @@ import { PITCH_LONGE_GRAUS } from './controls';
  * continua sendo o seno da câmera, bit a bit como antes.
  */
 export const NEVOA_PISO_SENO = Math.sin((-PITCH_LONGE_GRAUS * Math.PI) / 180) * 0.9999;
-/** O piso antigo do divisor (só a chave desligada o usa). */
-export const NEVOA_PISO_ANTIGO = 0.2;
 /** Fração da névoa da hora e da bruma que fica na altura mínima. */
 export const FORCA_PERTO = 0.4;
 /** Quanto a névoa da cena (near e far) vai mais longe na altura mínima, em unidades. */
 export const EMPURRA_CENA_PERTO = 25;
-
-/**
- * Chave da captura (`__GALAPAGO__.nevoaPerto`): desligada volta ao caminho de
- * antes no mesmo build, para comparar o MESMO quadro. O jogo nunca a mexe.
- */
-export const NEVOA_PERTO = { ligada: true };
 
 export interface AlivioNevoa {
   /** Piso do seno no divisor do caminho da névoa baixa. */
@@ -50,8 +42,7 @@ export interface AlivioNevoa {
 }
 
 /** O alívio da névoa para `aproximacao` (0 na altura de partida, 1 na mínima). */
-export function alivioNevoa(aproximacao: number, ligada = NEVOA_PERTO.ligada): AlivioNevoa {
-  if (!ligada) return { piso: NEVOA_PISO_ANTIGO, nevoaHora: 1, bruma: 1, empurraCena: 0 };
+export function alivioNevoa(aproximacao: number): AlivioNevoa {
   const a = Math.min(1, Math.max(0, aproximacao));
   const resta = 1 - (1 - FORCA_PERTO) * a;
   return { piso: NEVOA_PISO_SENO, nevoaHora: resta, bruma: resta, empurraCena: EMPURRA_CENA_PERTO * a };

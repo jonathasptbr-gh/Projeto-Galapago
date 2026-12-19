@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { conferirMatrizes, congelarFixo, sincronizarCongelados } from '../src/matrizes_fixas';
-import { OTIM } from '../src/otim';
+import { conferirMatrizes, congelarFixo } from '../src/matrizes_fixas';
 
 /**
  * L1.2 (2026-12-15): a cena e os contêineres dos chunks sem
@@ -72,19 +71,6 @@ describe('L1.2 — contêineres parados', () => {
       for (let k = 0; k < ma.length; k++) expect(Object.is(ma[k], mb[k])).toBe(true);
       expect(conferirMatrizes(b.cena)).toBe(0);
     }
-  });
-
-  it('a chave desligada volta a auto-atualização', () => {
-    const b = montar(true);
-    OTIM.congelarCena = false;
-    try {
-      sincronizarCongelados(b.cena);
-      expect(b.cena.matrixAutoUpdate).toBe(true);
-    } finally {
-      OTIM.congelarCena = true;
-      sincronizarCongelados(b.cena);
-    }
-    expect(b.cena.matrixAutoUpdate).toBe(false);
   });
 
   it('acusa a matriz de mundo velha', () => {

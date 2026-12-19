@@ -1,19 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { mostrarSeTem } from '../src/malhas_vazias';
 import { aquecerJanelaInteira } from '../src/aquecer_boot';
-import { OTIM } from '../src/otim';
 import { PathView } from '../src/path_view';
 import { criarFogoView } from '../src/fogo_view';
 import { criarPocas } from '../src/agua_relevo_view';
 
 describe('malhas vazias fora da lista de desenho (L1.3b, L1.7)', () => {
-  afterEach(() => {
-    OTIM.esconderVazias = true;
-    OTIM.pocasVaziasInvisiveis = true;
-  });
-
-  it('visível só com instâncias; a chave desligada volta ao de antes', () => {
+  it('visível só com instâncias', () => {
     const m = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 4);
     m.count = 0;
     mostrarSeTem(m);
@@ -21,10 +15,9 @@ describe('malhas vazias fora da lista de desenho (L1.3b, L1.7)', () => {
     m.count = 3;
     mostrarSeTem(m);
     expect(m.visible).toBe(true);
-    OTIM.esconderVazias = false;
     m.count = 0;
     mostrarSeTem(m);
-    expect(m.visible).toBe(true);
+    expect(m.visible).toBe(false);
   });
 
   it('fogo, rota e poças nascem invisíveis e aparecem no desenho de aquecimento', () => {
