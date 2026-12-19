@@ -23,35 +23,72 @@ permissions:
   contents: read
 
 jobs:
+  # Push só de documentação (todo arquivo mudado é .md ou está em docs/) não
+  # muda o jogo: o gate roda só o guardião dos docs, os e2e não rodam e o
+  # build (o mesmo jogo, a mesma versão 0.S.P) é republicado com o SHA novo,
+  # para o site continuar servindo o HEAD (tools/estado.sh --ci).
+  mudancas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      so_docs: ${{ steps.ver.outputs.so_docs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: ver
+        env:
+          ANTES: ${{ github.event.before }}
+        run: |
+          so_docs=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$ANTES" ] && ! [[ "$ANTES" =~ ^0+$ ]] \
+            && git cat-file -e "$ANTES^{commit}" 2>/dev/null; then
+            mudados=$(git diff --name-only "$ANTES" "$GITHUB_SHA")
+            if [ -n "$mudados" ] && ! grep -vE '(^docs/|\.md$)' <<<"$mudados" >/dev/null; then
+              so_docs=true
+            fi
+          fi
+          echo "so_docs=$so_docs" | tee -a "$GITHUB_OUTPUT"
+
   # Divisão de 2026-12-17: o job único (gate + bench + e2e em série) levava
   # 17–25 min de 35 e o sombra_teto tinha saído do CI. Agora o gate e o build
   # correm lado a lado; cada e2e roda no seu job, todos sobre o MESMO build
   # (o artefato `web-dist`), que é o que vai para o Pages — só com tudo verde.
   gate:
+    needs: mudancas
     runs-on: ubuntu-24.04
     # ~3–5 min (guardião + node --test + vitest + build).
     timeout-minutes: 20
+    env:
+      SO_DOCS: ${{ needs.mudancas.outputs.so_docs }}
     steps:
       # Histórico inteiro: a versão 0.S.P conta commits de web/ (build/versao.ts).
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
+        if: env.SO_DOCS != 'true'
         with:
           version: 11
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          cache: ${{ env.SO_DOCS != 'true' && 'pnpm' || '' }}
           cache-dependency-path: web/pnpm-lock.yaml
+      - name: Guardião dos docs (push só de documentação)
+        if: env.SO_DOCS == 'true'
+        run: tools/docs.sh
       - name: Instalar
+        if: env.SO_DOCS != 'true'
         working-directory: web
         run: pnpm install --frozen-lockfile
       - name: Gate (guardião + testes + build)
+        if: env.SO_DOCS != 'true'
         run: tools/testes.sh
       # L16: o limite de tempo roda sozinho, depois do gate. Não bloqueia o
       # Pages: estourar aparece como aviso no passo, não derruba a publicação.
       - name: Bench de tempo (sozinho, fora do gate paralelo)
+        if: env.SO_DOCS != 'true'
         continue-on-error: true
         run: tools/bench.sh
 
@@ -101,7 +138,8 @@ jobs:
   # Playwright corta cada teste em 15 min (playwright.config.mjs). `resto`
   # roda todo spec sem job próprio: spec novo entra lá sem mexer aqui.
   e2e:
-    needs: build
+    needs: [mudancas, build]
+    if: needs.mudancas.outputs.so_docs != 'true'
     name: e2e (${{ matrix.nome }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -181,7 +219,11 @@ jobs:
 
   publicar:
     needs: [gate, build, e2e]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Com os e2e pulados (push só de docs), publica o mesmo jogo com o SHA novo.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && needs.gate.result == 'success' && needs.build.result == 'success'
+      && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

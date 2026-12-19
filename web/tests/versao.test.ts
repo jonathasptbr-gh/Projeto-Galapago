@@ -67,10 +67,25 @@ describe('versão 0.S.P', () => {
     expect(calcularVersao(web)).toMatchObject({ versao: '0.2.1', serie: 2, patch: 1 });
   });
 
-  it('série inválida não passa', () => {
+  it('commit só de teste não conta; patchInicial é o marco', () => {
+    const { web, commit } = repo();
+    commit('web/versao.json', '{"serie":1,"patchInicial":214}');
+    expect(calcularVersao(web).versao).toBe('0.1.214');
+    commit('web/tests/a.test.ts');
+    commit('web/e2e/a.spec.mjs');
+    commit('web/bench/a.bench.ts');
+    commit('web/vitest.config.ts');
+    expect(calcularVersao(web).versao).toBe('0.1.214');
+    commit('web/src/a.ts');
+    expect(calcularVersao(web).versao).toBe('0.1.215');
+  });
+
+  it('série ou marco inválidos não passam', () => {
     const { web } = repo();
     writeFileSync(join(web, 'versao.json'), '{"serie":0}');
     expect(() => calcularVersao(web)).toThrow(/serie/);
+    writeFileSync(join(web, 'versao.json'), '{"serie":1,"patchInicial":-1}');
+    expect(() => calcularVersao(web)).toThrow(/patchInicial/);
   });
 
   it('avisa só de versão publicada mais nova', () => {

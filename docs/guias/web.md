@@ -1474,15 +1474,17 @@ GRAVAR DADOS, junto de `build`) e na primeira linha do painel de debug.
 Calculada no build por [`build/versao.ts`](../../web/build/versao.ts):
 
 - **S** (série, mudança grande) vem de [`web/versao.json`](../../web/versao.json).
-- **P** (correções e incrementos) = commits que tocam `web/` desde o último
-  commit que mudou `web/versao.json`
-  (`git rev-list --count --no-merges <esse>..HEAD -- web/`). Commit só de
-  docs, roadmap ou ferramentas não muda o número: o jogo publicado é o mesmo;
-  merge de integração também não conta. Sem zeros à
+- **P** (correções e incrementos) = `patchInicial` de `web/versao.json` +
+  commits que tocam o que entra no build (`web/` menos `FORA_DO_BUILD`:
+  testes, e2e, bench e configs de teste) desde o último commit que mudou
+  `web/versao.json`. Commit só de docs, roadmap, ferramentas ou teste não
+  muda o número: o jogo publicado é o mesmo; merge de integração também não
+  conta. `patchInicial` é o marco que impede o número de voltar quando a
+  contagem muda; zera ao subir a série. Sem zeros à
   esquerda (`0.1.7`, `0.1.42`); P acima de 999 **falha o build**, pedindo
   subir a série.
 - **Subir a série** é decisão do operador: trocar `"serie"` em
-  `web/versao.json` e publicar; esse commit vira `0.S.0`.
+  `web/versao.json` (com `"patchInicial": 0`) e publicar; esse commit vira `0.S.0`.
 - Servidor de dev, fora do git ou clone raso sem o commit da série:
   `0.S.dev`. O CI faz checkout com o histórico inteiro (`fetch-depth: 0`) e
   falha se o build sair `.dev`.

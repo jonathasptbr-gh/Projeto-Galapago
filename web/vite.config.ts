@@ -27,6 +27,9 @@ export default defineConfig(({ command }) => {
   }
   return {
     base: './',
+    // O jogo importa JSON de `../dados`, fora da pasta do Vite: sem isto o
+    // servidor de dev responde 403 e o `pnpm dev` não abre.
+    server: { fs: { allow: [resolve(raiz, '..')] } },
     plugins: [serviceWorkerVersionado(), versaoNoBuild(versao)],
     define: {
       __GALAPAGO_VERSAO__: JSON.stringify(versao.versao),
