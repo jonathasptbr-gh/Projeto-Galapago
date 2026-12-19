@@ -1420,8 +1420,8 @@ persiste entre versões, com chave `arquivo?v=<hash>` (os bundles já têm hash
 no nome). Uma versão nova baixa **só os arquivos cujo hash mudou**, confere
 cada corpo pelo hash e, ao assumir, apaga o que não é dela. Medido no
 Chromium (build real, deploy que muda só o código): **0,69 MB** crus
-(0,25 MB gzip) contra 18,1 MB do SW anterior; o primeiro deploy depois do
-anterior também reaproveita o cache antigo quando o hash confere (1,3 MB).
+(0,25 MB gzip) contra 18,1 MB do SW anterior. Caches de versões antigas do
+SW (outros `galapago-web-*`, `galapago-port-v1`) saem ao assumir.
 - A página pede dados e modelo com `?v=<hash>` (`src/arquivos.ts`; o mapa
   vem do build em `__GALAPAGO_ARQUIVOS__`): cada versão recebe os bytes
   dela, e a aba antiga nunca lê o dado da nova.

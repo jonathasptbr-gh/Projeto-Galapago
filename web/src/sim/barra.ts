@@ -259,9 +259,6 @@ export interface DefsTomBarra {
   padrao: TomBioma;
 }
 
-/** O tom neutro: as cores originais, sem mudança. */
-export const TOM_ORIGINAL: TomBioma = { saturacao: 1, brilho: 1, matiz: '#000000', puxa: 0 };
-
 /** As cores originais da barra (R9/R12), em que os tons se apoiam. */
 export const CORES_BARRA = {
   vida: '#d62828',

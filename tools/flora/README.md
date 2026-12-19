@@ -126,18 +126,15 @@ baixo, o líquen na mesma rocha e os dados do GL3, em 3 sementes.
 
 ## Lote 9 — o que a câmera e o sol nunca veem do tronco (medição)
 
-```sh
-node tools/flora/cli-corte.mjs [--so Mata_0,Carvalho_1] [--workers 4]   # ~4–10 min por tronco
-node --test tools/flora/corte.test.mjs
-```
-
-`corte.mjs` rasteriza por software o tronco e a copa T3 (recorte do atlas no
+A ferramenta saiu no lote 4 da revisão (veredito negativo); `corte.mjs`,
+`cli-corte.mjs` e `corte.test.mjs` estão no git até o commit `433502f`.
+Ela rasterizava por software o tronco e a copa T3 (recorte do atlas no
 mip 0, billboards virados para quem olha) de todas as direções possíveis — na
 tela, pitch 35°–60° e giro livre; no mapa de sombra, a luz de 2° a 86°, só as
 faces de trás — com a razão largura/altura da instância (0,67–1,57) e uma
-folga para a copa andar em relação ao tronco (vento forte e brisa), e marca os
+folga para a copa andar em relação ao tronco (vento forte e brisa), e marcava os
 triângulos do tronco que ganham ao menos um pixel. Abaixo da base da copa nada
-sai. A saída vai para `candidates/corte` (fora do git): máscaras e resumo por
+sai. A saída ia para `candidates/corte` (fora do git): máscaras e resumo por
 malha. Medido (lote 9, 2026-12-15, 18 troncos): **fica 96–100 % do tronco**
 na tela e 93–100 % na sombra (98 % no total) (sem folga e só 8 giros, o piso otimista da mata: 83 % e
 87 %). A copa T3 é rendada: um galho escondido de um lado aparece por outro.

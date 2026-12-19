@@ -429,8 +429,6 @@ export function fraseDaMorte(causa: CausaMorte | 'predador' | null): string {
 }
 
 export const CHAVE_SOBREVIVENCIA = 'galapago-sobrevivencia';
-/** Chaves de versões antigas que não valem mais (o E1 guardava a bola de pelo; B35). */
-export const CHAVES_ANTIGAS: readonly string[] = ['galapago-bola-de-pelo'];
 
 /** SOBREVIVÊNCIA começa DESLIGADA (operador, 2026-12-17): só `'1'` guardado liga. */
 export function sobrevivenciaLigada(guardado: string | null): boolean {

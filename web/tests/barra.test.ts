@@ -4,7 +4,6 @@ import calendario from '../src/data/calendario.json';
 import acoesJson from '../src/data/acoes.json';
 import terrenosJson from '../src/data/terrenos.json';
 import {
-  CHAVES_ANTIGAS,
   ICONES,
   NECESSIDADES,
   Necessidades,
@@ -25,7 +24,6 @@ import {
   rastroInicial,
   svgDoSimbolo,
   CORES_BARRA,
-  TOM_ORIGINAL,
   coresNoTom,
   contraste,
   difMatiz,
@@ -36,6 +34,7 @@ import {
   type DefsTomBarra,
   type LugarBarraTopo,
   type Retangulo,
+  type TomBioma,
 } from '../src/sim/barra';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
@@ -46,6 +45,8 @@ import { distance, v2 } from '../src/sim/vec';
 const DEFS = defsJson as unknown as DefsNecessidades;
 const B = DEFS.barra;
 const S_DIA = calendario.escala.segundos_reais_por_dia;
+/** O tom neutro (as cores originais, sem mudança): a régua do `coresNoTom`. */
+const TOM_ORIGINAL: TomBioma = { saturacao: 1, brilho: 1, matiz: '#000000', puxa: 0 };
 
 /** Roda `seg` segundos reais (1×) numa ação; devolve a criatura. */
 function rodar(n: Necessidades, seg: number, acao: Parameters<Necessidades['passo']>[1]): Necessidades {
@@ -430,8 +431,7 @@ describe('B35 — desligar a SOBREVIVÊNCIA volta o lobo ao tamanho normal', () 
     expect(porteDoLobo(true, 1, base)).toEqual(base);
   });
 
-  it('a bola de pelo guardada pelo E1 é apagada; a opção nasce desligada', () => {
-    expect(CHAVES_ANTIGAS).toContain('galapago-bola-de-pelo');
+  it('a opção nasce desligada', () => {
     expect(sobrevivenciaLigada(null)).toBe(false);
   });
 });

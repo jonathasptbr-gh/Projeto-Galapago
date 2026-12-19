@@ -209,7 +209,7 @@ números provisórios no bloco `barra` de
   pedaço perdido fica em tom claro (`#ffb4a8`) por 0,6 s e some em ~0,8 s.
   **Estados** (❄️ frio, ☀️ calor, 🔥 queimadura, ☠️ envenenado): um ícone
   pequeno por estado, à esquerda da ponta da vida, pulsando.
-- **Barra física (R12, o padrão):** a mesma barra com corpo. A vida é uma
+- **Barra física (R12, a de hoje):** a mesma barra com corpo. A vida é uma
   **cápsula** de 18 px (raio 9) e a linha fome | sede | sono corre **dentro**
   dela, com **margem de 4 px em cima e embaixo e 5 px nas pontas** (no
   máximo 15 % da largura da vida, para a vida curta); linha e trechos têm
@@ -221,9 +221,8 @@ números provisórios no bloco `barra` de
   SVG, na cor sólida do trecho (`SIMBOLOS` em `sim/barra`): fome
   **círculo**, sede **gota**, sono **meia-lua**; frio **floco de 3 traços**
   (azul-gelo), calor **círculo com 8 raios** (laranja), queimadura
-  **triângulo** (laranja-fogo), envenenado **X** (verde). Os emojis ficam só
-  na R9 e na ANTIGA. **BARRA: FÍSICA → R9 → ANTIGA** (⚙ › SOBREVIVÊNCIA,
-  salvo em `galapago-barra-estilo`) compara as três.
+  **triângulo** (laranja-fogo), envenenado **X** (verde), no lugar dos
+  emojis.
 - **No topo e no tom do bioma (R15):** a barra fica no **topo da tela**, à
   direita do cartão (marca, versão e ⚙), abaixo da área segura (câmera
   furada do S24) e recuada da lateral segura na paisagem; a fase e o aviso
@@ -234,9 +233,7 @@ números provisórios no bloco `barra` de
   a cor do lugar (grama, mata, lama, areia, água; a montanha só esmaece),
   **no máximo 8°**; contraste ≥ 3 contra a pista escura, para o cheio e o
   alerta piscando; a troca assenta em ~2 s (bloco `barra.tom`, `tonar` e
-  `passoTom` em `sim/barra`). **TOM DA BARRA: BIOMA / ORIGINAL** (⚙ ›
-  SOBREVIVÊNCIA, salvo em `galapago-barra-tom`) volta às cores do R12. A
-  ANTIGA também vai para o topo (os estados dela, embaixo da caixa), sem tom. Ligada, a barra da estamina some:
+  `passoTom` em `sim/barra`). Ligada, a barra da estamina some:
   **não há estamina separada**, os três trechos são a energia.
 - **Receitas** (por dia de jogo de 386 s reais; o pulo e as habilidades por
   vez): **sede = movimento** (parado 0,15, andando 0,4, trote 0,55, sprint
@@ -281,10 +278,9 @@ números provisórios no bloco `barra` de
   pelo toque), **ESTADO (TESTE): OFF → FRIO → CALOR → QUEIMADURA →
   ENVENENADO → TODOS** (força a temperatura, a queimadura ou o veneno de
   verdade: o ícone na ponta, o dano e o gasto; TODOS acende os quatro
-  juntos) e **BARRA: FÍSICA / R9 / ANTIGA**.
+  juntos).
 - **Tamanho (B35):** o porte sai sempre da medida de nascença do lobo
-  (`porteDoLobo`); desligar volta à escala normal. A chave antiga
-  `galapago-bola-de-pelo` do E1 é apagada no boot.
+  (`porteDoLobo`); desligar volta à escala normal.
 - No corpo ([`sim/corpo.ts`](../../web/src/sim/corpo.ts)): `bloqueio`
   (`correr`, `pular`, `quieta`); no `main.ts`, cada gesto passa por
   `sobrevivencia.comando` e cada habilidade por

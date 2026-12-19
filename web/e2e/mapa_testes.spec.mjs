@@ -38,7 +38,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     localStorage.setItem('galapago-teste-sub-bosque', '1');
     localStorage.setItem('galapago-teste-mediump', '0');
     localStorage.setItem('galapago-debug-gpu', '1');
-    localStorage.setItem('galapago-barra-tom', 'original');
+    localStorage.setItem('galapago-teste-destaque-maduro', '0');
     localStorage.setItem('galapago-caminho-so-destino', '1');
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -93,7 +93,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.configuracao.calib).toBe(false);
   expect(m.configuracao.modo).toBe(m.modo);
   // As escolhas visuais do jogador ficam no padrão no ensaio e vão listadas.
-  expect(m.configuracao.escolhas_ignoradas).toMatchObject({ 'galapago-barra-tom': 'original', 'galapago-caminho-so-destino': '1' });
+  expect(m.configuracao.escolhas_ignoradas).toMatchObject({ 'galapago-teste-destaque-maduro': '0', 'galapago-caminho-so-destino': '1' });
   expect(m.configuracao.hud.caminho_so_destino).toBe(false);
   for (const x of m.medidas) expect(x.agua_no_chao).toHaveProperty('cheia_m');
   // Na volta vale a do jogador.

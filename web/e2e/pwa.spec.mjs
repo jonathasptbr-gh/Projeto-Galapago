@@ -38,7 +38,7 @@ test('PWA: instala, atualiza só o que mudou, não mistura versões e abre offli
     res.setHeader('Cache-Control', 'no-store');
     if (p === 'sw.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(sw(atual)); return; }
     if (p === 'prep.html') {
-      // A versão anterior do SW guardava cada arquivo sem `?v`, num cache por build.
+      // Um cache de uma versão antiga do SW (um por build, sem `?v`): sai no activate.
       res.setHeader('Content-Type', 'text/html');
       res.end(`<script>caches.open('galapago-web-velho').then(c=>c.put(new URL('./models/Lobo.glb',location).href,new Response(${JSON.stringify(A.arquivos['models/Lobo.glb'][1])}))).then(()=>{document.title='pronto'})</script>`);
       return;
@@ -62,9 +62,8 @@ test('PWA: instala, atualiza só o que mudou, não mistura versões e abre offli
     await page.goto(origem + '/pwa/');
     await page.evaluate(() => navigator.serviceWorker.ready);
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-    // Instalação: os obrigatórios uma vez; o lobo veio do cache antigo (mesmo
-    // hash) e a copa T3 (sob demanda) não foi baixada.
-    expect(caminhos()).toEqual(['assets/app-aaa.js', 'assets/app-aaa.js', 'data/flora.json', 'index.html', 'index.html']);
+    // Instalação: os obrigatórios uma vez; a copa T3 (sob demanda) não foi baixada.
+    expect(caminhos()).toEqual(['assets/app-aaa.js', 'assets/app-aaa.js', 'data/flora.json', 'index.html', 'index.html', 'models/Lobo.glb']);
     expect(await page.evaluate(() => dado('data/flora.json').then((r) => r.json()))).toEqual({ flora: 1 });
     expect(caminhos()).toEqual([]);
     // Sob demanda: a primeira vez vem da rede e fica guardada.

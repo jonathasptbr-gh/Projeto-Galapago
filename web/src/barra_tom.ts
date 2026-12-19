@@ -1,33 +1,20 @@
-import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import necessidadesJson from './data/necessidades.json';
-import {
-  TOM_ORIGINAL,
-  coresNoTom,
-  passoTom,
-  tomDoBioma,
-  type DefsTomBarra,
-  type LugarBarraTopo,
-  type TomBioma,
-} from './sim/barra';
+import { coresNoTom, passoTom, tomDoBioma, type DefsTomBarra, type LugarBarraTopo, type TomBioma } from './sim/barra';
 
 /**
  * R15 — o TOM da barra pelo bioma e o lugar dela no topo (a regra é
- * `sim/barra`; aqui só as variáveis de CSS em `#necessidades` e o botão
- * TOM DA BARRA: BIOMA / ORIGINAL em ⚙). Fica fora de `sobrevivencia.ts`:
- * quem chama é o laço do `main.ts`, com o bioma onde ela está.
+ * `sim/barra`; aqui só as variáveis de CSS em `#necessidades`). Fica fora de
+ * `sobrevivencia.ts`: quem chama é o laço do `main.ts`, com o bioma onde ela está.
  */
 const BARRA = (necessidadesJson as unknown as { barra: { tom: DefsTomBarra; topo: LugarBarraTopo } }).barra;
-const CHAVE_TOM = 'galapago-barra-tom';
 /** O bioma não precisa ser lido a cada quadro. */
 const LER_BIOMA_S = 0.5;
 
 export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(dt: number): void } {
   const caixa = document.getElementById('necessidades');
-  const botao = document.getElementById('tomBarra') as HTMLButtonElement | null;
-  let original = lerEscolhaDoJogador(CHAVE_TOM) === 'original';
   let bioma: string | null = null;
   let lerS = 0;
-  let atual: TomBioma = original ? TOM_ORIGINAL : tomDoBioma(null, BARRA.tom);
+  let atual: TomBioma = tomDoBioma(null, BARRA.tom);
   let pintado = '';
 
   if (caixa) {
@@ -51,17 +38,6 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
       s.setProperty(`--c-${nome}-escuro`, v.escuro);
     }
   };
-  const desenharBotao = (): void => {
-    if (!botao) return;
-    botao.textContent = `TOM DA BARRA: ${original ? 'ORIGINAL' : 'BIOMA'}`;
-    botao.classList.toggle('on', original);
-  };
-  botao?.addEventListener('click', () => {
-    original = !original;
-    gravarPreferencia(CHAVE_TOM, original ? 'original' : 'bioma');
-    desenharBotao();
-  });
-  desenharBotao();
   pintar();
 
   return {
@@ -72,8 +48,7 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
         lerS = LER_BIOMA_S;
         bioma = opts.bioma();
       }
-      const alvo = original ? TOM_ORIGINAL : tomDoBioma(bioma, BARRA.tom);
-      atual = passoTom(atual, alvo, dt, BARRA.tom);
+      atual = passoTom(atual, tomDoBioma(bioma, BARRA.tom), dt, BARRA.tom);
       pintar();
     },
   };

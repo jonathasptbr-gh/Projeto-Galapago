@@ -54,25 +54,6 @@ async function guardado(cache, chave, hash) {
   return Boolean(r && r.headers.get(CABECALHO_HASH) === hash);
 }
 
-/**
- * Migração da versão antiga do SW (um cache por build, chaves sem `?v`): se o
- * corpo guardado lá tem o mesmo hash, copia em vez de baixar de novo.
- */
-async function deCacheAntigo(cache, nome, hash) {
-  const url = new URL(nome, scope).href;
-  for (const antigo of await caches.keys()) {
-    if (antigo === CACHE || !(antigo.startsWith(CACHE_PREFIX) || antigo === 'galapago-port-v1')) continue;
-    const r = await (await caches.open(antigo)).match(url);
-    if (!r) continue;
-    const corpo = await r.arrayBuffer();
-    if (corpo.byteLength && (await hashDe(corpo)) === hash) {
-      await cache.put(chaveDe(nome, hash), respostaGuardada(corpo, r, hash));
-      return true;
-    }
-  }
-  return false;
-}
-
 /** Baixa um arquivo desta versão, confere o hash e guarda. */
 async function baixar(cache, nome, hash) {
   const chave = chaveDe(nome, hash);
@@ -87,10 +68,9 @@ async function baixar(cache, nome, hash) {
   await cache.put(chave, respostaGuardada(corpo, resposta, hash));
 }
 
-/** Um arquivo pronto no cache: já guardado, copiado do cache antigo ou baixado. */
+/** Um arquivo pronto no cache: já guardado ou baixado. */
 async function garantir(cache, nome, hash) {
   if (await guardado(cache, chaveDe(nome, hash), hash)) return;
-  if (await deCacheAntigo(cache, nome, hash)) return;
   await baixar(cache, nome, hash);
 }
 
