@@ -334,8 +334,8 @@ export function tetoDoRecuo(margem: Float32Array | null, lado: number, total: nu
 /** Lâmina d'água do chunk (`null`: sem água desenhada nele). Ver `geometriaAguaInterior`. */
 export function laminaDoCampo(
   c: ChunkRelevo,
-  /** Peso visual da água editável (0..1); aceita boolean nos testes legados. */
-  solto?: (x: number, z: number) => number | boolean,
+  /** Peso visual da água editável (0..1). */
+  solto?: (x: number, z: number) => number,
 ): LaminaAgua | null {
   if (!aguaPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
   const r = c.campo.resolucao;
@@ -404,8 +404,7 @@ export function laminaDoCampo(
     prof[i] = d;
     comNivel[i] = 1;
     mistura[i] = Math.min(1, d / 0.6);
-    const visual = solto?.(wx, wz) ?? 0;
-    const peso = typeof visual === 'boolean' ? Number(visual) : Math.min(1, Math.max(0, visual));
+    const peso = Math.min(1, Math.max(0, solto?.(wx, wz) ?? 0));
     // Água A1: cobertura cheia até a beira (a margem é a interseção com o chão
     // e a `margemAgua` desenha a linha d'água); só a faixa solta esmaece.
     alfa[i] = 1 - peso;

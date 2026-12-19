@@ -566,8 +566,8 @@ export const PALETA_AGUA_INTERIOR = [
  */
 export function geometriaAguaInterior(
   c: ChunkRelevo,
-  /** Peso visual da água editável (0..1); aceita boolean nos testes legados. */
-  solto?: (x: number, z: number) => number | boolean,
+  /** Peso visual da água editável (0..1). */
+  solto?: (x: number, z: number) => number,
 ): THREE.BufferGeometry | null {
   // A conta é pura (`sim/mapa/margem_chunk.laminaDoCampo`): o Worker da
   // pré-construção faz a mesma e a cena só monta a malha (`geometriaDaLamina`).

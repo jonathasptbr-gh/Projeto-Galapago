@@ -274,7 +274,7 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
     const { cx, cz } = chunkDeCelula(Math.floor(wx), Math.floor(wz));
     const c = gerarChunkRelevo(cx, cz, S);
     const inteira = geometriaAguaInterior(c)!;
-    const solta = geometriaAguaInterior(c, (x, z) => trechoSolto([selo], x, z));
+    const solta = geometriaAguaInterior(c, (x, z) => Number(trechoSolto([selo], x, z)));
     const tri = (g: typeof inteira | null) => (g ? g.getIndex()!.count / 3 : 0);
     expect(tri(solta)).toBeLessThan(tri(inteira));
     // Nenhum triângulo todo dentro do trecho solto (folga da borda: 1 célula).

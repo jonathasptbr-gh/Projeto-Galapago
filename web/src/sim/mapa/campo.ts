@@ -58,7 +58,7 @@ const PISO_JOELHO = 0.06;
  * `montanha` é a **serra**, `planicie` é o **campo**; `margem` (perto da água)
  * ocupa o antigo índice 0 da praia; `pantano` (banhado em volta do terminal)
  * fica no índice 5, porque o 4 continua sendo a água fixa. A **borda da mata**
- * não é bioma próprio: é a faixa de transição da floresta (`bordaDaMata`).
+ * não é bioma próprio: é a faixa de transição do peso da floresta.
  */
 export const BIOMAS_TERRA = ['margem', 'montanha', 'floresta', 'planicie', 'pantano'] as const;
 export type BiomaTerra = (typeof BIOMAS_TERRA)[number];
@@ -243,16 +243,6 @@ export function materiaisDoBioma(pesos: ArrayLike<number>, saida = new Float32Ar
   saida[2] = floresta + 0.55 * pantano;
   saida[3] = planicie + 0.65 * margem;
   return saida;
-}
-
-/**
- * Borda da mata (G2): não é bioma próprio, é onde o peso da floresta está na
- * faixa de transição (~0,3 a ~0,7) — a regra de ecótono do mapa procedural.
- * 0 fora da faixa, 1 no meio dela.
- */
-export function bordaDaMata(pesos: ArrayLike<number>): number {
-  const f = pesos[2];
-  return smoothstep(0.3, 0.42, f) * smoothstep(0.7, 0.58, f);
 }
 
 /**

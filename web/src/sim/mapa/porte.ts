@@ -18,8 +18,6 @@ import { hash2, ruidoValor } from './ruido';
 
 /** As faixas, da muda à anciã: multiplicador da altura da árvore. */
 export const FAIXAS_PORTE = [0.6, 0.85, 1.1, 1.45, 1.9] as const;
-export const NOMES_PORTE = ['muda', 'jovem', 'adulta', 'grande', 'anciã'] as const;
-export type NomePorte = (typeof NOMES_PORTE)[number];
 
 /** A largura (e o raio do tronco) cresce com porte^isto. */
 export const LARGURA_EXPOENTE = 1.15;

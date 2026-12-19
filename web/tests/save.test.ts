@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   VERSAO_GERADOR,
   VERSAO_SAVE,
-  chaveEdicao,
   criarSave,
-  edicaoEm,
   interpretarChave,
   parseSave,
   serializarSave,
@@ -22,12 +20,10 @@ describe('save do mapa (F4)', () => {
     expect(save.gerador).toBe(VERSAO_GERADOR);
     const lido = parseSave(serializarSave(save));
     expect(lido).toEqual(save);
-    expect(edicaoEm(lido, 12, -3)).toBe('escavado');
-    expect(edicaoEm(lido, 0, 0)).toBeUndefined();
+    expect(lido.edits['12,-3']).toBe('escavado');
   });
 
   it('aceita chave e leitura de coordenadas negativas', () => {
-    expect(chaveEdicao(-8, 4)).toBe('-8,4');
     expect(interpretarChave('-8,4')).toEqual([-8, 4]);
     expect(interpretarChave('8,4')).toEqual([8, 4]);
     expect(interpretarChave('8.5,4')).toBeNull();

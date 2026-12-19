@@ -1,10 +1,12 @@
 /**
  * Save do mundo procedural (F4) — só o que NÃO pode ser regenerado.
  *
- * O mapa não é salvo: semente + versão do gerador reproduzem o mundo. O save
- * guarda a posição do jogador e as EDIÇÕES (célula escavada, árvore removida)
- * em coordenadas de mundo, num dicionário esparso. Versão futura é recusada em
- * vez de carregar um mundo diferente por baixo dos pés.
+ * O mapa não é salvo: semente + versão do gerador reproduzem o mundo. O que o
+ * jogo lê de volta são os selos do RELEVO (cratera/aterro, T6), em coordenadas
+ * de mundo e na ordem. `posicao` e `edits` (dicionário esparso de célula
+ * escavada/árvore removida) continuam no formato por compatibilidade: o jogo
+ * grava a posição e `edits` vazio, e não lê nenhum dos dois. Versão futura é
+ * recusada em vez de carregar um mundo diferente por baixo dos pés.
  *
  * Puro: sem DOM, `Math.random`, `Date` ou storage. Quem grava/lê o arquivo é a
  * camada de apresentação.
@@ -43,11 +45,6 @@ const TIPOS: ReadonlySet<string> = new Set<TipoEdicao>(['escavado', 'arvore_remo
 const CHAVE = /^-?\d+,-?\d+$/;
 /** Sem borda do mundo: só o limite de sanidade das coordenadas (G1). */
 const MEIA = LIMITE_COORDENADA;
-
-/** Chave estável de edição por célula de mundo. */
-export function chaveEdicao(x: number, z: number): string {
-  return `${x},${z}`;
-}
 
 /** Lê uma chave `"x,z"`; devolve `null` se o formato estiver errado. */
 export function interpretarChave(chave: string): [number, number] | null {
@@ -203,9 +200,4 @@ function saveMaisNovo(texto: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** Edição de uma célula de mundo, se existir. */
-export function edicaoEm(save: SaveMapa, x: number, z: number): TipoEdicao | undefined {
-  return save.edits[chaveEdicao(x, z)];
 }

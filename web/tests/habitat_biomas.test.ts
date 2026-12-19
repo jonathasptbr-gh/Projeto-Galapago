@@ -7,7 +7,6 @@ import {
   BIOMAS_TERRA,
   SEM_AGUA,
   SEMENTE_MUNDO,
-  bordaDaMata,
   indiceBioma,
   materiaisDoBioma,
   pesosBioma,
@@ -46,12 +45,6 @@ describe('pesos e materiais', () => {
       expect(p[0]).toBe(0);
       expect(p[4]).toBe(0);
     }
-  });
-
-  it('a borda da mata é só a faixa de transição da floresta', () => {
-    expect(bordaDaMata([0, 0, 0.1, 0.9, 0])).toBe(0);
-    expect(bordaDaMata([0, 0, 0.95, 0.05, 0])).toBe(0);
-    expect(bordaDaMata([0, 0, 0.5, 0.5, 0])).toBe(1);
   });
 });
 

@@ -1959,8 +1959,6 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
     escrever nela. Uma chamada por chunk; força e largura são uniforms.
   - Padrão A: força 0,6, largura 0,9 u (B43, operador 2026-12-17; era
     1,2 u). A malha cobre até 2 u.
-  - Para a sim: `abrigoJuncoEm(x, z, semente)` dá 0–1, a mesma conta com a
-    largura padrão (aceita a lista de pés de uma área, `pesDeJuncoNaArea`).
   - Captura (semente 42, lobo em 167, 217; à esquerda a mancha R5b, à
     direita a faixa A): [faixa_b40_antes_depois](../estudos/juncos/faixa_b40_antes_depois.jpg).
 - O junco de longe (mip pintado) e a faixa são fixos desde o R19 (a faixa

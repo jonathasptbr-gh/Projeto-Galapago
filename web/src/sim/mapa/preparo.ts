@@ -22,7 +22,6 @@
 import superficieJson from '../../data/superficie.json';
 import { instanciarGrama, type CamposGrama, type LoteGrama } from '../grama_lote';
 import type { ParamsEstiloGrama } from '../grama_estilo';
-import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
 import { buffersDoLote, gramaDosChunks, margemDaGramaNaArea, type GramaChunk } from './grama_chunk';
 import { chunkDaMemoria, gerarJanela, type MapaGerado, type MemoriaJanela } from './janela';
@@ -65,9 +64,6 @@ export const DENSIDADE_ARVORES_JOGO = 0.18;
 
 /** Sub-bosque: 0,5 do padrão para manter o orçamento da flora após a G1. */
 export const DENSIDADE_SUB_BOSQUE_JOGO = 0.5;
-
-/** Altura do plantio: o piso do nível 1 é 0,4; a grama nasce 2 cm abaixo. */
-export const Y_NIVEL_1_JOGO = NIVEL_CHAO * ALTURA_NIVEL;
 
 /**
  * A grama do JOGO numa região: densidade de projeto, sem o teto por janela
@@ -401,18 +397,14 @@ export class ParesGuardados<P> {
   }
 }
 
-/** Buffers que podem atravessar o Worker sem cópia (transferables). */
-export function buffersDePreparo(
-  dados: DadosJanelaPreparados,
-  /**
-   * L4: o Worker guarda o mapa para o pedido seguinte da mesma janela: os
-   * buffers dele são copiados na mensagem, não transferidos (transferir os
-   * soltaria do lado de quem guarda).
-   */
-  manterMapa = false
-): ArrayBuffer[] {
-  const out: ArrayBuffer[] = manterMapa ? [] : [dados.mapa.pesos.buffer as ArrayBuffer];
-  if (dados.mapa.relevo && !manterMapa) out.push(dados.mapa.relevo.base.buffer as ArrayBuffer);
+/**
+ * Buffers que podem atravessar o Worker sem cópia (transferables). L4: o
+ * Worker guarda o mapa para o pedido seguinte da mesma janela, então os
+ * buffers do mapa (pesos e relevo) ficam de fora: são copiados na mensagem,
+ * não transferidos (transferir os soltaria do lado de quem guarda).
+ */
+export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
+  const out: ArrayBuffer[] = [];
   if (dados.estatico) out.push(...buffersDoEstatico(dados.estatico));
   out.push(...buffersDosChunks(dados));
   // Um buffer só pode aparecer uma vez na lista de transferência.

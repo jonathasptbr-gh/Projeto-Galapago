@@ -1,7 +1,6 @@
 /**
  * B40 (operador, 2026-12-17: "Faixa contínua"): a faixa escura da água ao
- * longo da touceira de junco — a zona de abrigo que a microfauna (E3d) vai
- * usar para peixes e sapos.
+ * longo da touceira de junco.
  *
  * Por quê: a sombra R5/R5b era uma mancha por plano (meio-eixo 0,85 × a
  * largura do plano, ~0,4 u) centrada no pé; as hastes (1,1–1,45 u) a cobrem
@@ -10,8 +9,8 @@
  * ponto ao pé de junco mais perto, suavizada até a largura, vezes a água
  * (há lâmina sobre o chão). Fora da água não há faixa.
  *
- * Puro e determinístico: o worker monta a malha por chunk (`faixaDoJunco`) e
- * a consulta `abrigoJuncoEm` dá o mesmo número para a sim.
+ * Puro e determinístico: o worker monta a malha por chunk (`faixaDoJunco`);
+ * a escuridão (1 no pé, 0 em `largura`) é feita no shader da faixa.
  */
 import { TAMANHO_CHUNK } from './campo';
 import { CARTAO_JUNCO, cartoesDaBeira, type CartaoBeira } from './beira_plantas';
@@ -119,12 +118,6 @@ export function aguaCobre(chao: number, nivel: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** 1 no pé, 0 em `largura` (suave). */
-export function escuroDaDistancia(d: number, largura: number): number {
-  const t = Math.min(1, Math.max(0, d / largura));
-  return 1 - t * t * (3 - 2 * t);
-}
-
 /**
  * A malha da faixa do quadrado [x0, x0+lado]²: triângulos soltos,
  * `FLOATS_FAIXA` por vértice (x, y, z, d, água). Só as células com algum
@@ -193,23 +186,4 @@ export function faixaDoJuncoNoChunk(cx: number, cz: number, semente: number, pes
   const x0 = cx * L, z0 = cz * L;
   const lista = pes ?? pesDeJuncoNaArea(x0, z0, x0 + L, z0 + L, semente, FAIXA_JUNCO.alcance);
   return faixaDoJunco(lista, x0, z0, L, aguaDoJogo(semente));
-}
-
-/**
- * Para a microfauna (E3d): 0–1, o quanto (x, z) é abrigo do junco — a mesma
- * conta da faixa na tela com a largura padrão (1 no pé, 0 a `largura` dele
- * ou no seco). `pes` opcional (a lista de uma área já pedida, para não
- * refazer as plantas a cada consulta).
- */
-export function abrigoJuncoEm(
-  x: number, z: number, semente: number,
-  opcoes: { pes?: readonly PeJunco[]; agua?: AguaNoPonto; largura?: number } = {},
-): number {
-  const largura = opcoes.largura ?? FAIXA_JUNCO.largura;
-  const pes = opcoes.pes ?? pesDeJuncoNaArea(x, z, x, z, semente, largura);
-  const { d, pe } = new PertoDoJunco(pes, largura).maisPerto(x, z);
-  if (!pe) return 0;
-  const a = (opcoes.agua ?? aguaDoJogo(semente))(x, z);
-  if (!a) return 0;
-  return escuroDaDistancia(d, largura) * aguaCobre(a.chao, a.nivel);
 }

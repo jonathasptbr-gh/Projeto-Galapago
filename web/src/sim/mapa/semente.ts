@@ -6,7 +6,7 @@
  * padrão; a origem inválida vira `null` e a página decide onde abrir.
  */
 
-import { LIMITE_COORDENADA, SEMENTE_MUNDO, TAMANHO_CHUNK } from './campo';
+import { LIMITE_COORDENADA, TAMANHO_CHUNK } from './campo';
 
 /** Sem borda do mundo: só o limite de sanidade das coordenadas (G1). */
 const MEIA = LIMITE_COORDENADA;
@@ -30,12 +30,6 @@ export function normalizarSemente(bruto: string): number | null {
 export function sementeCruaDaBusca(search: string): string | null {
   const params = new URLSearchParams(search);
   return params.get('semente') ?? params.get('seed');
-}
-
-/** Semente inteira não negativa da query; inválida/ausente = `SEMENTE_MUNDO`. */
-export function sementeDaBusca(search: string): number {
-  const bruto = sementeCruaDaBusca(search);
-  return (bruto === null ? null : normalizarSemente(bruto)) ?? SEMENTE_MUNDO;
 }
 
 /** Semente sorteada a partir de uma fração `[0, 1)` (o sorteio fica fora da sim). */

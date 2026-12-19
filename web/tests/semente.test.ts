@@ -1,19 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LIMITE_COORDENADA, SEMENTE_MUNDO } from '../src/sim/mapa/campo';
-import { SEMENTE_MAX, normalizarSemente, origemDaBusca, sementeDaBusca, sementeDaFracao } from '../src/sim/mapa/semente';
+import { SEMENTE_MAX, normalizarSemente, origemDaBusca, sementeDaFracao } from '../src/sim/mapa/semente';
 import { decidirAbertura, urlSemMundo } from '../src/abertura';
 
-describe('semente e origem da URL (F4)', () => {
-  it('lê semente e seed; ausente/inválida cai na padrão', () => {
-    expect(sementeDaBusca('')).toBe(SEMENTE_MUNDO);
-    expect(sementeDaBusca('?semente=42')).toBe(42);
-    expect(sementeDaBusca('?seed=7')).toBe(7);
-    expect(sementeDaBusca('?semente=0')).toBe(0);
-    expect(sementeDaBusca('?semente=-1')).toBe(SEMENTE_MUNDO);
-    expect(sementeDaBusca('?semente=abc')).toBe(SEMENTE_MUNDO);
-    expect(sementeDaBusca('?semente=2.5')).toBe(SEMENTE_MUNDO);
-  });
-
+describe('origem da URL (F4)', () => {
   it('lê origem múltipla de 16 dentro do limite de coordenadas; resto é null', () => {
     expect(origemDaBusca('')).toBeNull();
     expect(origemDaBusca('?x=-80&z=-64')).toEqual([-80, -64]);
@@ -37,9 +27,6 @@ describe('S1 — a mesma regra para a URL e a tela de abertura', () => {
     for (const ruim of ['', '   ', '-1', '2.5', 'abc', String(SEMENTE_MAX + 1), '99999999999', 'Infinity', 'NaN']) {
       expect(normalizarSemente(ruim), ruim).toBeNull();
     }
-    // A URL usa a mesma regra: `?semente=` vazio não vira 0, cai na padrão.
-    expect(sementeDaBusca('?semente=')).toBe(SEMENTE_MUNDO);
-    expect(sementeDaBusca(`?semente=${SEMENTE_MAX + 1}`)).toBe(SEMENTE_MUNDO);
   });
 
   it('sementeDaFracao cobre a faixa inteira e nunca sai dela', () => {

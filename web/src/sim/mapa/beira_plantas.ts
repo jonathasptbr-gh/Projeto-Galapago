@@ -782,39 +782,26 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       // Um tapete (ou mancha de folhas) por ponto.
       const agriao = p.tipo === 'agriao';
       const [l0, l1] = agriao ? AGRIAO_LADO : FOLHAS_LADO;
-      // B7 (lote L3): um tapete só — o segundo, a 0,18 u, colava os
-      // raminhos de um nos do outro. O contorno já é solto (raminhos).
-      const n = 1;
+      // B7 (lote L3): um tapete só, no centro do ponto — o segundo, a
+      // 0,18 u, colava os raminhos de um nos do outro. O contorno já é
+      // solto (raminhos).
       const alcance = agriao ? ALCANCE_DESENHO.agriao : ALCANCE_DESENHO.folhas;
-      const partes: { r: number; a: number; lado: number }[] = [];
-      let ocupa = 0;
-      for (let j = 0; j < n; j++) {
-        const a = hash2(qx + j * 29, qz, S_MOLHO + 8) * Math.PI * 2;
-        const r = j === 0 ? 0 : 0.18 * p.escala;
-        const lado = (l0 + (l1 - l0) * hash2(qx, qz + j * 3, S_MOLHO + 6)) * p.escala * (j === 0 ? 1 : 0.7);
-        partes.push({ r, a, lado });
-        ocupa = Math.max(ocupa, r + alcance * lado);
-      }
-      // B3: o tapete inteiro (os dois cartões) cabe no raio livre da vaga.
+      const lado = (l0 + (l1 - l0) * hash2(qx, qz, S_MOLHO + 6)) * p.escala;
+      const ocupa = alcance * lado;
+      // B3: o tapete inteiro cabe no raio livre da vaga.
       const k = p.raio !== undefined && ocupa > p.raio ? p.raio / ocupa : 1;
-      const [gx, gz] = p.inclina ?? [0, 0];
-      for (let j = 0; j < n; j++) {
-        const { r, a, lado } = partes[j];
-        const tom = hash2(qx + j, qz, S_MOLHO + 5);
-        const dx = Math.cos(a) * r * k, dz = Math.sin(a) * r * k;
-        out.push({
-          x: p.x + dx,
-          z: p.z + dz,
-          giro: p.giro + j * 2.1,
-          largura: lado * k,
-          altura: 1,
-          tipo: agriao ? CARTAO_AGRIAO : CARTAO_FOLHAS,
-          tom,
-          // O segundo tapete segue o nível onde está (o rio desce).
-          nivel: p.nivel + gx * dx + gz * dz + AGRIAO_BOIA + 0.006 * tom + 0.002 * j,
-          inclina: p.inclina,
-        });
-      }
+      const tom = hash2(qx, qz, S_MOLHO + 5);
+      out.push({
+        x: p.x,
+        z: p.z,
+        giro: p.giro,
+        largura: lado * k,
+        altura: 1,
+        tipo: agriao ? CARTAO_AGRIAO : CARTAO_FOLHAS,
+        tom,
+        nivel: p.nivel + AGRIAO_BOIA + 0.006 * tom,
+        inclina: p.inclina,
+      });
       continue;
     }
     if (p.tipo === 'arbusto') {

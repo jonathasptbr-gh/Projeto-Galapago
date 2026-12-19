@@ -276,20 +276,22 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     const dados = janelaPreparada();
     // Os buffers que atravessam o Worker são todos buffers reais.
     const buffers = buffersDePreparo(dados);
-    // Os pesos do mapa + o relevo (T2) + 14 por chunk de grama (3 camadas, 3
-    // cortes, yMin, yMax, desde a N3b a camada da beira: matrizes, tons e
-    // cortes, desde a L2.1 a extensão real e o retângulo dos trechos, e
-    // desde a R5b o nível da água do junco, e desde o B40 a faixa do junco
-    // na água, só no chunk que a tem); depois as margens d'água e os chunks
-    // do mapa. Cada buffer uma vez só (a transferência recusa repetidos).
+    // O mapa fica guardado no Worker (L4): os pesos e o relevo NÃO são
+    // transferidos. Antes da grama vêm os do estático, quando há; depois, 14 por chunk
+    // de grama (3 camadas, 3 cortes, yMin, yMax, desde a N3b a camada da
+    // beira: matrizes, tons e cortes, desde a L2.1 a extensão real e o
+    // retângulo dos trechos, e desde a R5b o nível da água do junco, e desde
+    // o B40 a faixa do junco na água, só no chunk que a tem); depois as
+    // margens d'água e os chunks do mapa. Cada buffer uma vez só (a
+    // transferência recusa repetidos).
+    expect(buffers).not.toContain(dados.mapa.pesos.buffer);
+    expect(buffers).not.toContain(dados.mapa.relevo!.base.buffer);
     const daGrama = dados.gramaChunks.flatMap((g) => buffersDoLote(g.lote));
     expect(daGrama.length).toBeGreaterThanOrEqual(25 * 14);
     expect(daGrama.length).toBeLessThanOrEqual(25 * 15);
-    expect(buffers.slice(0, 2 + daGrama.length)).toEqual([
-      dados.mapa.pesos.buffer,
-      dados.mapa.relevo!.base.buffer,
-      ...daGrama,
-    ]);
+    const inicioGrama = buffers.indexOf(daGrama[0]);
+    expect(inicioGrama).toBeGreaterThanOrEqual(0);
+    expect(buffers.slice(inicioGrama, inicioGrama + daGrama.length)).toEqual(daGrama);
     expect(new Set(buffers).size).toBe(buffers.length);
     expect(dados.margens).toHaveLength(25);
     expect(dados.chunksMapa!.length).toBeGreaterThanOrEqual(25);

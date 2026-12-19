@@ -3182,7 +3182,8 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 /**
  * R7: até onde a crista da ondulação leva a linha d'água no ponto (u; +
  * terra adentro) — `beira_viva.avancoDaOndaAlta` com a receita do ponto (a
- * mesma de `relevo.receitaBeiraEm`: o chão perto da água é `aguaEm().chao`).
+ * mesma que os vértices levam, `margem_chunk.vivaDoCampo`: o chão perto da
+ * água é `aguaEm().chao`).
  * A planta de terra, o seixo seco e a grama nascem além disto.
  */
 export function ondaAltaEm(x: number, z: number, semente: number, base: BaseRelevo): number {

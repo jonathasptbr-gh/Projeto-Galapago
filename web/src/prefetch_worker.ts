@@ -130,5 +130,5 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
     escopo.postMessage({ id, chunks: parte, ms: Number(ms.toFixed(1)) }, [...new Set(buffersDosChunks(parte))]);
     return;
   }
-  escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados, true));
+  escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados));
 };

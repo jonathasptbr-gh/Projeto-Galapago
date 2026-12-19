@@ -70,7 +70,7 @@ export const FAIXA_TRECHO_GRAMA = 8;
 /** Trechos por chunk (4 peças × 2 faixas; os vazios não viram malha). */
 export const TRECHOS_GRAMA = 8;
 
-/** Altura do plantio do jogo (a mesma de `preparo.Y_NIVEL_1_JOGO`). */
+/** Altura do plantio: o piso do nível 1 é 0,4; a grama nasce 2 cm abaixo. */
 const Y_NIVEL_1 = NIVEL_CHAO * ALTURA_NIVEL;
 
 /**

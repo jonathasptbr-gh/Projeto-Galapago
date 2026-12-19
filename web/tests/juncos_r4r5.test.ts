@@ -4,7 +4,7 @@ import {
 } from '../src/grama_textura';
 import { SOMBRA_JUNCO, geometriaFaixaJunco } from '../src/grama_view';
 import {
-  FAIXA_JUNCO, FLOATS_FAIXA, abrigoJuncoEm, aguaDoJogo, escuroDaDistancia, faixaDoJunco, pesDeJunco,
+  FAIXA_JUNCO, FLOATS_FAIXA, aguaDoJogo, faixaDoJunco, pesDeJunco,
   type AguaNoPonto, type PeJunco,
 } from '../src/sim/mapa/abrigo_junco';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -118,7 +118,6 @@ describe('B40 — a faixa do junco na água', () => {
     for (let t = 0; t < vs.length; t += 3) {
       expect(Math.max(vs[t].m, vs[t + 1].m, vs[t + 2].m)).toBeGreaterThan(0);
     }
-    expect(abrigoJuncoEm(6, 8, 0, { pes, agua })).toBe(0);
   });
 
   it('cobre a touceira: cada pé na água está dentro da faixa, escura no pé, e ela vai à largura', () => {
@@ -127,7 +126,6 @@ describe('B40 — a faixa do junco na água', () => {
       const perto = vs.filter((v) => Math.hypot(v.x - p.x, v.z - p.z) < FAIXA_JUNCO.passo);
       expect(perto.length).toBeGreaterThan(0);
       expect(Math.min(...perto.map((v) => v.d))).toBeLessThan(FAIXA_JUNCO.passo);
-      expect(abrigoJuncoEm(p.x, p.z, 0, { pes, agua })).toBeGreaterThan(0.95);
     }
     // Contínua ao longo da beira: de z 6 a 10 a faixa tem vértice com água a cada passo.
     for (let z = 6; z <= 10; z += FAIXA_JUNCO.passo) {
@@ -136,12 +134,6 @@ describe('B40 — a faixa do junco na água', () => {
     // Sai da touceira para a água até o alcance, e some suave.
     const xMin = Math.min(...vs.filter((v) => v.m > 0).map((v) => v.x));
     expect(4.6 - xMin).toBeGreaterThanOrEqual(FAIXA_JUNCO.largura);
-    const meio = abrigoJuncoEm(4.6 - FAIXA_JUNCO.largura / 2, 8, 0, { pes, agua });
-    expect(meio).toBeGreaterThan(0.3);
-    expect(meio).toBeLessThan(0.7);
-    expect(abrigoJuncoEm(4.6 - FAIXA_JUNCO.largura - 0.1, 8, 0, { pes, agua })).toBe(0);
-    expect(escuroDaDistancia(0, 1)).toBe(1);
-    expect(escuroDaDistancia(1, 1)).toBe(0);
   });
 
   it('sem junco com água não há faixa nem malha', () => {

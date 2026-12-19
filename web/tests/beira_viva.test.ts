@@ -6,7 +6,7 @@ import {
   type OndaBeira, type ReceitaBeira,
 } from '../src/sim/beira_viva';
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
-import { aguaComBordaEm, alturaProcedural, baseJogo, margemVivaDoRelevo, receitaBeiraEm } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm, alturaProcedural, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { CANAIS_VIVA, margemDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
@@ -16,6 +16,12 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
  * pura que a lâmina, o chão, a lama e a flora leem.
  */
 const SEMENTES = [42, 7, 1234];
+
+/** Receita da beira no ponto, a mesma que os vértices levam (`margem_chunk.vivaDoCampo`). */
+function receitaBeiraEm(x: number, z: number, semente: number): ReceitaBeira {
+  const v = margemVivaDoRelevo(x, z, semente);
+  return receitaDaBeira(v, inclinacaoEm((a, b) => alturaProcedural(a, b, semente), x, z));
+}
 
 interface Beira { x: number; z: number; nx: number; nz: number; semente: number }
 
