@@ -168,7 +168,9 @@ para a fila.**
 - **Barras em semicírculo no chão**, em volta do animal (operador, 2026-12-19):
   - vida, fome, sede e sono, cada uma num **semicírculo próprio**, sem um anel de vida apertando as outras;
   - cada semicírculo **estica e encolhe** conforme o valor;
-  - quando a vida cai, os semicírculos das necessidades **encolhem também**.
+  - quando a vida cai, ela **consome** as necessidades (o que está cheio
+    diminui), mas o total delas não muda: a ideia é que é preciso
+    reabastecer a vida, e não que o limite fica menor (operador, 2026-12-19).
 - **Quando a barra aparece:**
   - escondida no jogo normal;
   - inteira no modo foco;
