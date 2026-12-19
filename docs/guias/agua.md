@@ -618,8 +618,7 @@ cobertura e movimento são os mesmos:
   corredeira), a cor vai `RISCOS_SUAVE` = 0,35 para a da água ali — o
   meio-termo. Nenhuma uniform nova; uma variável e três contas no fragmento.
 
-Teste guiado `b45d_rt1_retoques` (passo do rio com pedra). Cor no aparelho não
-medida.
+Cor no aparelho não medida.
 
 ## Medição da luz da água (AC16)
 
@@ -636,8 +635,7 @@ poças vale só na lâmina das poças e da cheia (`AGUA_SEM_RAIO`).
 ruídos de valor por uma rede de células numa textura de 128² que repete
 (`pixelsCaustica`, F2 − F1 de Voronoi numa grade que dá a volta), lida duas
 vezes em escalas e derivas diferentes, com o mínimo das duas; mesma força,
-profundidade e turvo. Botão CÁUSTICA (ATUAL/NOVA) em ⚙ › TESTES DA VERSÃO e
-teste guiado `ac16_caustica`.
+profundidade e turvo. Botão CÁUSTICA (ATUAL/NOVA) em ⚙ › TESTES DA VERSÃO.
 
 ## AC17: água mais leve, como opções
 
@@ -655,14 +653,14 @@ o shader não muda.
   `copiarFundoAgua`). Os 0,8 ms vieram de um teste sem chuva, onde o trecho
   dos anéis nem roda (`uAguaChuva > 0` é uniforme): ruído. Na chuva uma
   grade só teria 0,81 células por u² contra 2,37 das duas (0,81 + 1,56):
-  ~1/3 dos anéis — por isso fica a de hoje por padrão e vai ao teste guiado.
+  ~1/3 dos anéis — por isso fica a de hoje por padrão e a outra é opção.
 - **REFLEXO** (DE HOJE / SÓ DO CÉU / 16 PASSOS; `definirEscolhaReflexo`): SÓ
   DO CÉU tira o raio e a cópia da profundidade (poupou 4,3 ms; as árvores
   somem do espelho); 16 PASSOS corta o raio do ALTA de 32 para 16 (~1,1 ms,
   ruidoso). Só uniforms e a cópia.
-- Teste guiado `ac17_reflexo` (3 passos) no lugar LEVAR À BEIRA DO LAGO COM
-  ÁRVORES (`sim/beira_reflexo.ts`: a árvore da margem com a água entre ela e
-  a câmera; ela no seco do lado da câmera) e no LOBO NO RIO COM PEDRA.
+- Lugar LEVAR À BEIRA DO LAGO COM ÁRVORES em ⚙ › TELEPORTE
+  (`sim/beira_reflexo.ts`: a árvore da margem com a água entre ela e a
+  câmera; ela no seco do lado da câmera) para ver o reflexo.
 - **Etapas da água no TESTE DE GPU:** saíram `agua-sem-refracao`,
   `agua-sem-causticas` e `agua-reflexo-sem-desfoque` (não mediram nada; as
   chaves e o shader ficam). As da chuva só entram com poças na tela
@@ -688,8 +686,7 @@ lago). Volta como **CONTORNO NA LINHA D'ÁGUA** em ⚙ › TESTES DA VERSÃO
 - Desligada, o fragmento é byte a byte o de hoje (não há `#ifdef`; o teste
   `ag1b_contorno_linha` confere o hash) e os uniforms também.
 - Lugares LEVAR À PEDRA MEIO AFUNDADA e LEVAR À PEDRA SUBMERSA
-  (`pedraPorFundura`); teste guiado `ag1b_contorno_linha` (as duas pedras e a
-  margem com lama, com CÁUSTICA ATUAL/NOVA).
+  (`pedraPorFundura`).
 - **Causa da água quebrada (2026-12-18):** não reproduz no SwiftShader. O
   código antes do AG1 (`b025d2f^`; o `ff40b85` da 0.1.174 é um commit de
   roteiro posterior e já contém o AG1), o AG1 e o `main` desenham o mesmo no
@@ -697,7 +694,7 @@ lago). Volta como **CONTORNO NA LINHA D'ÁGUA** em ⚙ › TESTES DA VERSÃO
   ≤ 0,4 % dos pixels diferentes, no capim ao vento. O programa da água tem 5
   samplers (limite 16). O único trecho do AG1 que toca toda a lâmina é a
   cáustica NOVA fixa (textura com mipmap); ela segue escolha (CÁUSTICA, ATUAL
-  por padrão), e o teste guiado a separa do contorno no aparelho.
+  por padrão), separada do contorno.
 
 ## Respingos de caminhada (A5d)
 
@@ -3357,8 +3354,6 @@ e assentando; folhas antes do tronco; cortina com a volta > 2× a subida;
 tronco abaixo do B50; a grossa a < 0,3 da esguia e as folhas dela ainda
 mexendo; a árvore alta crescendo até o topo sem teto; a mesma forma em
 qualquer força; a vaga presa ao mundo; o módulo do GLSL igual ao do TS).
-Teste guiado: `b50c_vento_arvores` (saiu no B50d: árvore alta e cortinas
-aprovadas no TG2).
 
 Conferir no celular: perto do salgueiro, SOPRO DO PULO AGORA e RAJADA FORTE
 AGORA — a árvore não leva o tranco de uma vez: vai e volta no mesmo ritmo;
@@ -3399,7 +3394,7 @@ Teste: [`b50d_vento.test.ts`](../../web/tests/b50d_vento.test.ts) (a curva
 antiga reacelerava e a nova não; a cadeia campo → árvore → ponto da copa
 sobe sem parar no pulo e na rajada em degrau; a força e a altura efetiva
 pela altura; topo de 15 u < 1/4 do que era, igual abaixo de 2 u, o clima
-igual; o sopro no 3º texel com a marca; o GLSL). Teste guiado: `b50d_vento`.
+igual; o sopro no 3º texel com a marca; o GLSL).
 
 #### Sem interromper a animação (B50e)
 
@@ -3435,7 +3430,6 @@ Teste: [`b50e_vento_continuo.test.ts`](../../web/tests/b50e_vento_continuo.test.
 (dois e quatro pulos seguidos: sem degrau de posição nem de velocidade no
 tronco e nas folhas; o segundo soma e tudo assenta; a cortina contínua; a
 batida de novo e a vaga tomada; a rajada que reforça ou some; `herdar`).
-Teste guiado: passo `sem-interromper` no `b50d_vento`.
 
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 

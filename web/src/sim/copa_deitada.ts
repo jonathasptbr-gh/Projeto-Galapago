@@ -42,7 +42,7 @@
  * uniforme, então a silhueta e a medida não mudam.
  *
  * RT2 (TG2, operador: "ainda densa"): ~50 % (`COPA_DEITADA.folhas`), com a
- * de 70 % ao lado para comparar no teste guiado (`OTIM.copaCaidaRala`).
+ * de 70 % ao lado para o operador comparar (`OTIM.copaCaidaRala`).
  */
 import { COPA_CAIDA, PREFIXO_COPA_CAIDA, TOPO_DO_CAPIM, type FormaCopaCaida } from './caidos_malha';
 

@@ -462,8 +462,8 @@ export function urlDoRecomeco(href: string): string {
 }
 
 /**
- * T1 — rede de segurança do TESTE GUIADO: durante o teste a criatura não
- * morre. Segura a vida e os três trechos num piso (fração da caixa), desfaz
+ * Rede de segurança do MAPA DE TESTES (AC21): durante o roteiro a criatura
+ * não morre. Segura a vida e os três trechos num piso (fração da caixa), desfaz
  * a morte do quadro e devolve se precisou mexer. Acima do piso, nada muda:
  * a fome, a sede e o sono seguem caindo e o operador vê o efeito.
  */

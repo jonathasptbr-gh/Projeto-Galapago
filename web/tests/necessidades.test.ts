@@ -5,6 +5,7 @@ import { decidirAbertura } from '../src/abertura';
 import {
   Necessidades,
   acaoDoCorpo,
+  amparar,
   escalaDoPorte,
   passoDaOpcao,
   proximoRelogioTeste,
@@ -117,5 +118,35 @@ describe('recomeço e opção SOBREVIVÊNCIA', () => {
     expect(sobrevivenciaLigada(null)).toBe(false);
     expect(sobrevivenciaLigada('1')).toBe(true);
     expect(sobrevivenciaLigada('0')).toBe(false);
+  });
+});
+
+describe('a rede de segurança do MAPA DE TESTES (amparar)', () => {
+  it('desfaz a morte e segura a vida e os trechos no piso', () => {
+    const n = new Necessidades(DEFS, 600);
+    n.ferir(2, 'predador');
+    expect(n.morta).toBe(true);
+    expect(amparar(n, 0.15)).toBe(true);
+    expect(n.morta).toBe(false);
+    expect(n.causaDano).toBeNull();
+    expect(n.vida).toBeCloseTo(0.15);
+    for (const k of ['fome', 'sede', 'sono'] as const) expect(n[k]).toBeGreaterThanOrEqual(0.15 * 0.15 - 1e-9);
+  });
+  it('acima do piso não mexe', () => {
+    const n = new Necessidades(DEFS, 600);
+    n.fome = 0.5;
+    expect(amparar(n)).toBe(false);
+    expect(n.fome).toBe(0.5);
+    expect(n.vida).toBe(1);
+  });
+  it('com o amparo a cada quadro, a fome zerada não mata', () => {
+    const n = new Necessidades(DEFS, 60);
+    for (let i = 0; i < 2000; i++) {
+      amparar(n);
+      n.passo(5, 'sprint');
+    }
+    amparar(n);
+    expect(n.morta).toBe(false);
+    expect(n.vida).toBeGreaterThan(0);
   });
 });

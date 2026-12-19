@@ -87,7 +87,7 @@ export interface Sobrevivencia {
   ligada(): boolean;
   relogio(): number;
   morta(): boolean;
-  /** T1: no TESTE GUIADO a criatura não morre (`amparar`: vida e trechos num piso). */
+  /** AC21: no MAPA DE TESTES a criatura não morre (`amparar`: vida e trechos num piso). */
   proteger(on: boolean): void;
   /** E4b-2: a vida (0..1), que pesa na intimidação e no trato dos caçadores. */
   vida(): number;
@@ -606,7 +606,7 @@ export function criarSobrevivencia(opts: {
   desenharBarras();
   desenharFase();
 
-  /** T1: o TESTE GUIADO segura a vida (a criatura não morre durante o teste). */
+  /** AC21: o MAPA DE TESTES segura a vida (a criatura não morre durante o roteiro). */
   let protegida = false;
   const morrer = (): void => {
     if (protegida) {
@@ -862,7 +862,7 @@ export function criarSobrevivencia(opts: {
       }
       // E5: o relatório aberto (E5b: ou o da lua) pausa tudo até a escolha.
       if (ciclo.relatorioAberto || painelLua) return;
-      // T1: no teste guiado os trechos e a vida não passam do piso.
+      // AC21: no MAPA DE TESTES os trechos e a vida não passam do piso.
       if (protegida) amparar(nec);
       // E3: o ambiente não precisa ser lido a cada quadro.
       if ((ambS -= dt) <= 0) {

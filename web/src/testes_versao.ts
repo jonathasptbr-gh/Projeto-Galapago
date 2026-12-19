@@ -24,8 +24,8 @@ import {
  * aprovada perde o liga/desliga e fica fixa. Levar a um lugar ou disparar um
  * momento mora na aba TELEPORTE de ⚙ (LUGARES e MOMENTOS), com os mesmos ids.
  *
- * T1b (operador, 2026-12-17): quem aplica o resultado de um teste guiado tira,
- * no mesmo commit, o teste e o liga/desliga do que foi aprovado. Saíram assim
+ * T1b (operador, 2026-12-17): quem aplica o resultado de um teste do operador
+ * tira, no mesmo commit, o liga/desliga do que foi aprovado. Saíram assim
  * SOM: AU1b / AU1 (AU1b aprovado) e as escolhas do T1 — COR DO CAMINHO (A,
  * creme), CONTORNO DO CAMINHO (sem), FAIXA DO JUNCO (A, 0,6 · 0,9 u) e SOPRO
  * DO BOTE (1×).
@@ -196,7 +196,7 @@ export function rotuloSoproPulo(n: number): string {
 export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';
 
 /**
- * AC17 (operador, 2026-12-18): REFLEXO da cena na água, para o teste guiado —
+ * AC17 (operador, 2026-12-18): REFLEXO da cena na água, para o operador testar —
  * DE HOJE (o raio do perfil), SÓ DO CÉU (sem o raio: as árvores somem do
  * espelho) ou 16 PASSOS (o raio com metade dos passos no ALTA). Troca ao vivo.
  */

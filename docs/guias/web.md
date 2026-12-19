@@ -14,6 +14,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 |---|---|
 | [`main.ts`](../../web/src/main.ts) | boot, ciclo fixo, entrada, save, HUD e depuração |
 | [`armazenamento.ts`](../../web/src/armazenamento.ts) | todo acesso a `localStorage` (preferências e save); sem armazenamento, o jogo abre e a escolha vale só na visita |
+| [`copiar_baixar.ts`](../../web/src/copiar_baixar.ts) | copiar um texto e baixar um arquivo (COPIAR REGISTRO, GRAVAR DADOS, resultado do MAPA DE TESTES); a área de transferência recusada cai no `textarea` |
 | [`abertura.ts`](../../web/src/abertura.ts) | tela de abertura: escolhe a semente antes do boot ([mundo](mundo.md#semente-e-abertura-s1)) |
 | [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) | cena 3D, vegetação, terreno e objetos por janela |
 | [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem; andando, o prefetch mira a borda que o movimento alcança primeiro (tempo, não distância); parado, a mais próxima. É o caminho com `OTIM.filaPorChunk` desligada |
@@ -66,9 +67,7 @@ aponta o executável para o smoke e para a captura.
 **No CI** ([web.yml](../../.github/workflows/web.yml)) os jobs são `gate`
 (`tools/testes.sh` + bench) e `build` lado a lado; o `build` carimba o SHA e
 sobe o artefato `web-dist`, que os jobs `e2e (smoke)`, `e2e (teste_gpu)`,
-`e2e (sombra_teto)`, `e2e (mapa_testes)`, `e2e (testes_guiados_1)` e
-`e2e (testes_guiados_2)` (B53: o spec em 2 shards, `--fully-parallel
---shard n/2`, que divide por teste) e `e2e (resto)` testam em paralelo e o `publicar` manda
+`e2e (sombra_teto)`, `e2e (mapa_testes)` e `e2e (resto)` testam em paralelo e o `publicar` manda
 ao Pages só com todos verdes. O `resto` roda todo spec sem job próprio
 (`GALAPAGO_E2E_IGNORAR` lista os que têm): spec novo entra sozinho; spec
 pesado novo ganha linha na matriz. Um spec sozinho:
@@ -185,7 +184,6 @@ mesmo artefato:
 | `teste_gpu` | `teste_gpu.spec.mjs` |
 | `sombra_teto` | `sombra_teto.spec.mjs` |
 | `mapa_testes` | `mapa_testes.spec.mjs` |
-| `testes_guiados_1`, `testes_guiados_2` | `testes_guiados.spec.mjs` em 2 shards (sai com o sistema) |
 | `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `dois_dedos.spec.mjs`, `pwa.spec.mjs` e todo spec novo |
 
 O guardião exige que todo spec e todo job da matriz apareçam nesta tabela.
@@ -1092,29 +1090,24 @@ e o parâmetro): SOMBRA DA FAIXA NOVA (fica ESMAECE; a chave `esmaecerSombra`
 saiu do `OTIM`), SOMBRA DO ARBUSTO (fica a NOVA, 1,3×), RASTRO NA ÁGUA (fica
 o ANTIGO; o R8 e o B45 seguem no shader até o estudo AC16) e MANCHA DE
 CONTATO (R14c: a mancha saiu das plantas, da moita da beira, das flores, da
-rasteira e dos bichos; fica só nos cogumelos, no A). Teste guiado
-`b45d_rt1_retoques` (saiu no RT2).
+rasteira e dos bichos; fica só nos cogumelos, no A).
 
 **Aplicados no RT2** (retoques do TG2, 2026-12-18; saíram o botão, a chave
 e o parâmetro): COPA NA SOMBRA (fica a SIMPLES do AC15; a chave
 `copaSombraSimplificada` saiu do `OTIM` e a etapa `copas-sombra-de-antes`
-do TESTE DE GPU). Saíram os testes guiados `b45d_rt1_retoques` e
-`ac15_copa_sombra`; entra `rt2_retoques_tg2` (barra maior e mais alta,
-moita da beira com a borda vazada, copa caída a 50 % × 70 % e o tronco da
-caída erguido acima do capim).
+do TESTE DE GPU).
 
 **AC17** (2026-12-18): entram **REFLEXO** (DE HOJE / SÓ DO CÉU / 16 PASSOS,
 `?reflexo=hoje|ceu|16`, padrão DE HOJE), **ÁGUA SEM R8/B45** e **ANÉIS DE
 CHUVA** (2 GRADES / 1 GRADE), as duas desligadas — mudança na água só como
 opção, o padrão é a água de hoje (operador, 2026-12-18) —
 ([água](agua.md#ac17-água-mais-leve-como-opções)), o lugar LEVAR À BEIRA DO
-LAGO COM ÁRVORES em TELEPORTE e o teste guiado `ac17_reflexo`.
+LAGO COM ÁRVORES em TELEPORTE.
 
 **AG1b** (2026-12-18): entra **CONTORNO NA LINHA D'ÁGUA** (OFF/ON,
 `?contornoLinha=1`), desligada — o AG1 como opção isolada
 ([água](agua.md#ag1b-contorno-na-linha-dágua-como-opção)) —, os lugares LEVAR
-À PEDRA MEIO AFUNDADA e LEVAR À PEDRA SUBMERSA e o teste guiado
-`ag1b_contorno_linha`.
+À PEDRA MEIO AFUNDADA e LEVAR À PEDRA SUBMERSA.
 
 **Solidificados no R19** (sem botão, sem chave guardada, sem parâmetro na
 URL; valor de hoje fixo): CAMINHO POR CIMA, JUNCO DE LONGE (o mip do
@@ -1160,84 +1153,6 @@ experimentar ou disparam um momento. Não guardam nada.
 | MOMENTOS | SOPRO DO PULO AGORA | solta o sopro do bote como num pulo de 2,5 m para a frente do olhar, sem pular (R13, [clima](clima.md#vento-visível-ac12)) |
 | MOMENTOS | TESTAR SONS | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal ([abaixo](#som-au1)); destrava o som se ainda estiver calado |
 | MOMENTOS | SOL BAIXO NA TROCA DE FAIXA | pula o relógio para a primeira hora antes do pôr do sol com o sol abaixo de 10° e leva o animal a 38 células da borda da janela do lado do sol, andando até 20: a janela troca no caminho e a faixa nova entra entre ele e o sol (AC13, [acima](#trabalho-que-o-quadro-não-faz)) |
-
-### Testes guiados
-
-**Regra (operador, 2026-12-17, T1):** toda sessão, ao terminar, prepara no
-mesmo commit o teste guiado do que o operador precisa avaliar; o teste sai
-dos dados quando o resultado dele chega e é aplicado. Os liga/desliga
-continuam em ⚙, e o passo pode repeti-los no cartão.
-
-**Regra (operador, 2026-12-17, T1b):** quem aplica um resultado tira, **no
-mesmo commit**, o teste (o arquivo inteiro, ou só os passos aprovados) e o
-liga/desliga do que foi aprovado (botão, chave guardada, parâmetro da URL e,
-quando contido, o caminho antigo no código): o aprovado fica fixo no valor
-escolhido.
-
-**Sessão única (T1b**, operador: "faça todos os testes em sequência, não
-separe eles; quando for testar, eles são testados todos juntos para gerar um
-único relatório"**).** Seção própria do ⚙ (**TESTES GUIADOS**, recolhida
-como as outras) com o resumo dos pendentes da versão ("7 LOTES · 18 PASSOS:
-B45b, B49…") e um botão só: **COMEÇAR** percorre todos os passos de todos os
-lotes, agrupados por lugar para andar menos (`montarSessao`: primeiro os
-que ficam onde ela está, depois um bloco por lugar; passo sem lugar vale o
-lugar do passo anterior do mesmo teste). Não há teste avulso por lote.
-COMEÇAR fecha o ⚙, leva ao lugar do passo e mostra um **cartão** no canto
-de baixo à esquerda: **PASSO n DE N · lote** (✓ se respondido), o título do
-lote, o que o botão do lugar disse, o texto do que observar, os botões de
-⚙ citados (de qualquer seção; trocam ali mesmo) e RESPONDER (REFAZER, se já
-respondido) · REPETIR O LUGAR · AVANÇAR · SAIR; ◂ volta um passo (para
-refazer) e ▾ recolhe o cartão (some o texto; ficam as ações). RESPONDER abre
-a folha das opções (a recomendada marcada, escolha única ou várias) com o
-campo para escrever; SALVAR E AVANÇAR vai ao próximo passo. **SAIR** guarda
-onde parou e as respostas (`galapago-guiados-sessao`, pela chave do passo
-`lote@versão/id`); o botão vira **CONTINUAR · PASSO n DE N** e retoma ali
-(se o passo saiu numa versão nova, no primeiro sem resposta). No fim, **um
-resultado só**: **COPIAR RESULTADO** (texto curto para o chat) e **BAIXAR
-ARQUIVO** (o mesmo em `.md`, com aparelho, renderizador e data), com o
-cabeçalho na **versão em jogo** (`VERSAO`) e um bloco por lote, na ordem dos
-dados, com a versão em que o lote foi publicado ao lado — as duas nunca se
-confundem (o T1 mostrava a do dado). Passo pulado diz qual era a
-recomendada. Copiado ou baixado, todos os lotes da sessão entram em
-`galapago-guiados-entregues` (`lote@versão`) e saem dos pendentes —
-reescrito numa versão nova, o teste volta.
-
-**Rede de segurança:** durante o teste a criatura não morre (`amparar` em
-[`sim/necessidades.ts`](../../web/src/sim/necessidades.ts): vida e trechos
-num piso de 15 %, a morte do quadro desfeita); REPETIR O LUGAR põe o animal
-no ponto em que o passo o deixou (metros do mundo), dispara o momento de
-novo e volta à hora e à estação; nada se move sozinho — o lugar que manda
-andar (nado, ponte, corrida) para no começo, e a moita põe o animal no fim
-da rota. SAIR guarda o andamento e desliga a rede.
-
-| onde | papel |
-|---|---|
-| [`testes_guiados.ts`](../../web/src/testes_guiados.ts) | o formato, `validarTeste`, os registros `LUGARES_GUIADOS` e `MOMENTOS_GUIADOS` (os botões do [TELEPORTE](#teleporte); lugar novo = uma linha com o botão que leva até ele), a sessão (`montarSessao`, `passoParaRetomar`), o texto e o `.md` do resultado único |
-| [`testes_guiados_view.ts`](../../web/src/testes_guiados_view.ts) | a entrada (COMEÇAR/CONTINUAR), o cartão, a folha e o resumo; os ganchos do `main` (`JogoGuiado`) |
-| [`copiar_baixar.ts`](../../web/src/copiar_baixar.ts) | copiar e baixar, também do COPIAR REGISTRO e do GRAVAR DADOS |
-| [`dados/testes_guiados/`](../../dados/testes_guiados/) | um arquivo por lote (cópia em `web/src/data/testes_guiados/`, conferida pelo teste das cópias) |
-
-Formato de um teste: `lote`, `titulo`, `versao` (`0.S.P` em que o lote foi
-publicado e o teste escrito; não é a versão em jogo) e `passos`; cada passo
-tem `id`, opcionalmente `lugar`, `momento`, `hora`, `estacao` (com `dia`,
-padrão 12) e `botoes` (ids de botões de qualquer seção de ⚙, ex.:
-`sobrevivencia`), mais `texto` (até 420 caracteres), `pergunta` (termina em "?"),
-`multipla`, `ultimo` (AC21: o passo recarrega o jogo, como o MAPA DE TESTES, e
-vai para o fim da sessão) e `opcoes` (2 a 4, `rotulo`, `descricao`, exatamente uma
-`recomendada`). [Testes](../../web/tests/t1_testes_guiados.test.ts): todo
-arquivo válido, os botões existem no `#configPanel`, a ordem da sessão, o
-retomar, o texto do resultado único, o armazenamento estragado e a rede; e2e
-[`testes_guiados.spec.mjs`](../../web/e2e/testes_guiados.spec.mjs): começar,
-passo n de N com botão de outra seção, REPETIR, sair, continuar, ◂, um
-resultado com dois lotes respondidos, copiar e baixar, nada pendente. Desde
-o B53 a sessão é dividida (o corte do Playwright é por teste). Um teste de
-ponta a ponta retoma no último passo pelo andamento guardado. Os outros,
-um por trecho de 8 passos sobrepostos em 1 (toda fronteira passa pelo
-AVANÇAR), retomam no começo do trecho e conferem a chave
-(`data-passo`) e o lugar de cada passo, do 4 ao último. A ordem esperada sai
-dos JSON pela regra da `montarSessao`.
-Capturas a 360×780: [cartão](../estudos/t1b/t1b_cartao.png) e
-[resumo](../estudos/t1b/t1b_resumo.png).
 
 ### Som (AU1)
 
@@ -1446,7 +1361,8 @@ GPU sozinho depende de onde o animal está.
   caminho só destino, destaque do maduro, tom e estilo da barra,
   sobrevivência, relógio e dieta, habilidades e o medidor `?perf`; as do
   jogador vão em `configuracao.escolhas_ignoradas`). Tudo vai em `configuracao` no resultado. Se o
-  boot do ensaio falhar, a tela de erro tem VOLTAR AO SEU JOGO. Vida protegida,
+  boot do ensaio falhar, a tela de erro tem VOLTAR AO SEU JOGO. Vida protegida
+  (`amparar` em [`sim/necessidades.ts`](../../web/src/sim/necessidades.ts): vida e trechos num piso de 15 %),
   relógio a 1×, câmera automática desligada, animal sem autonomia. No fim,
   no CANCELAR E VOLTAR ou com o app no fundo, o resultado vai para a aba
   (`sessionStorage`) e o jogo recarrega o endereço de volta, que abre o save

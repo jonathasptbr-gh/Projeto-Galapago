@@ -6,7 +6,6 @@ import { LACO_ANTIGO_HOJE, LACO_ANTIGO_LINHA } from '../src/agua_contorno_linha'
 import { estadoChavesDaAgua } from '../src/agua_medicao';
 import { OTIM } from '../src/otim';
 import { TESTES_LIGA_DESLIGA, rotuloPedraFundura } from '../src/testes_versao';
-import { LUGARES_GUIADOS } from '../src/testes_guiados';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { obstaculosDoModo, obstaculosNaAgua, type ObstaculoAgua } from '../src/sim/agua_fluidez';
 import { ALTURA_PEDRA, contornoAntigoEm, encontroRioLago, pedraPorFundura, secaoPedra, type Capsula } from '../src/sim/agua_esteira';
@@ -163,8 +162,6 @@ describe('AG1b — lugares das pedras', () => {
     expect(pedraPorFundura([lista[0]], 'submersa')).toBeNull();
     expect(rotuloPedraFundura('meia', 0.36)).toBe("LEVAR À PEDRA MEIO AFUNDADA: 36% FORA D'ÁGUA");
     expect(rotuloPedraFundura('submersa', null)).toBe('LEVAR À PEDRA SUBMERSA: NADA AQUI');
-    expect(LUGARES_GUIADOS['pedra-meia'].botao).toBe('testePedraMeia');
-    expect(LUGARES_GUIADOS['pedra-submersa'].botao).toBe('testePedraSubmersa');
   });
 
   it('encontroRioLago: o lago mais perto a até 4 u de um rio; o turvo só sem claro; nenhum = null', () => {
@@ -186,7 +183,6 @@ describe('AG1b — lugares das pedras', () => {
     expect(claro.lago[1]).toBeGreaterThanOrEqual(10);
     expect(dois(...claro.lago)!.turvo ?? 0).toBe(0);
     expect(encontroRioLago(() => ({ tipo: 'lago' }), 0, 0, 10)).toBeNull();
-    expect(LUGARES_GUIADOS['riacho-lago'].botao).toBe('testeRiachoLago');
   });
 
   it('encontroRioLago no mapa real (semente do mundo 20261130): há encontro a ≤ 120 m de (10,5; −78,5)', () => {

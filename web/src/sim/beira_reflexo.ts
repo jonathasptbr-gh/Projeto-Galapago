@@ -1,5 +1,5 @@
 /**
- * AC17 — o lugar do teste guiado do REFLEXO (LEVAR À BEIRA DO LAGO COM
+ * AC17 — o lugar do TELEPORTE para ver o REFLEXO (LEVAR À BEIRA DO LAGO COM
  * ÁRVORES): uma árvore na margem com a água entre ela e a câmera, e ela (a
  * criatura) no seco do outro lado, perto da câmera. O raio do reflexo por tela
  * sai da água para longe da câmera e para cima, então é a árvore da margem de

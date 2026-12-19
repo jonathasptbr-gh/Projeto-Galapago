@@ -26,14 +26,4 @@ describe('dados/ e web/src/data/', () => {
     expect(ler(path.join(COPIA, nome))).toEqual(ler(path.join(FONTE, nome)));
   });
 
-  // T1: os testes guiados moram numa subpasta, um arquivo por lote.
-  const SUB = 'testes_guiados';
-  const subFontes = fs.readdirSync(path.join(FONTE, SUB)).filter(f => f.endsWith('.json'));
-  const subCopias = fs.readdirSync(path.join(COPIA, SUB)).filter(f => f.endsWith('.json'));
-  it('testes_guiados/: as mesmas listas', () => {
-    expect(subCopias.sort()).toEqual(subFontes.sort());
-  });
-  it.each(subCopias)('testes_guiados/%s é igual à fonte', nome => {
-    expect(ler(path.join(COPIA, SUB, nome))).toEqual(ler(path.join(FONTE, SUB, nome)));
-  });
 });

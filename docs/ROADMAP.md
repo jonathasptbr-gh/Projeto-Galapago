@@ -6,7 +6,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada muda na tela, salvo o lote de bugs.
 - Só o operador abre sessões, uma por vez, até o último lote. Depois, a gerência abre até o número que ele puser aqui.
-- Próximo: lote 2, testes guiados fora.
+- Próximo: lote 3, chaves decididas e sobras do R19.
 - Em paralelo, sem sessão: o operador joga o esqueleto (E6).
 
 ## Decisões pendentes

@@ -239,7 +239,7 @@ let reflexoModo: ModoReflexo = 'cheio';
 
 /**
  * AC17 (operador, 2026-12-18): o REFLEXO da cena em ⚙ › TESTES DA VERSÃO, para
- * o teste guiado. `hoje`: o raio do perfil (32 passos no ALTA, 12 no MÉDIA);
+ * o operador testar. `hoje`: o raio do perfil (32 passos no ALTA, 12 no MÉDIA);
  * `ceu`: só o céu pintado, sem o raio nem a cópia da profundidade (no 2º
  * TESTE DE GPU da 0.1.169 poupou 4,3 ms; a imagem muda: as árvores somem do
  * espelho); `16`: o raio com 16 passos no lugar de 32 (só muda o ALTA; ~1,1 ms,

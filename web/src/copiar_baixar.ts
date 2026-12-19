@@ -1,7 +1,6 @@
 /**
  * Copiar um texto e baixar um arquivo, do jeito que o COPIAR REGISTRO e o
- * GRAVAR DADOS já faziam (agora também o COPIAR RESULTADO e o BAIXAR ARQUIVO
- * dos testes guiados, T1). A área de transferência pode recusar (página sem
+ * GRAVAR DADOS já faziam. A área de transferência pode recusar (página sem
  * foco, permissão, navegador velho): cai no `textarea` + `execCommand`.
  */
 

@@ -134,13 +134,12 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // Toda leitura direta de preferência em web/src foi pensada para o ensaio: a
     // configuração de teste passa por `lerConfigTeste`/`leitorDoEnsaio`, as escolhas
     // visuais e de jogo por `lerEscolhaDoJogador`; as daqui são desligadas, fixas ou
-    // puladas no ensaio (save, vida), ou não mudam o quadro (som, sessão guiada).
+    // puladas no ensaio (save, vida), ou não mudam o quadro (som).
     const permitidas = new Set([
       'main.ts: lerPreferencia(CHAVE_MODO)', "main.ts: lerPreferencia('galapago-debug')", "main.ts: lerPreferencia('galapago-debug-gpu')",
       "main.ts: lerPreferencia('galapago-camera-auto')", "main.ts: lerPreferencia('galapago-velocidade')", "main.ts: lerPreferencia('galapago-sens-traco')",
       'main.ts: lerPreferencia(chaveSave(semente)', "main.ts: lerPreferencia('galapago-calib')", 'main.ts: lerPreferencia(chave)',
       'salvar_vida_view.ts: lerPreferencia(CHAVE_VIDA)',
-      'testes_guiados_view.ts: lerPreferencia(CHAVE_ENTREGUES)', 'testes_guiados_view.ts: lerPreferencia(CHAVE_SESSAO)',
       // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (o main passa `lerConfigTeste`).
       'audio/som_jogo.ts: = lerPreferencia,', 'testes_versao.ts: = lerPreferencia)',
     ]);

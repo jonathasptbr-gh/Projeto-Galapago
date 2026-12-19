@@ -276,7 +276,7 @@ describe('FL1: flores e folhagem rasteira na mata', () => {
   });
 });
 
-describe('FL1: os lugares do teste guiado', () => {
+describe('FL1: os lugares do TELEPORTE', () => {
   it('o meio da mata é floresta longe da água; a beira na mata fica rente a um rio', () => {
     const { mapa } = janela(42, 96, 144);
     const meio = lugarNaMata(mapa, 'meio', 136, 184)!;

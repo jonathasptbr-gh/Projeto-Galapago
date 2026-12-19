@@ -355,8 +355,7 @@ a crista de antes; com 5 vivos (pulos a cada 0,4 s), ~3,7×, só enquanto
 eles vivem (um pulo isolado: ≤ 3,6 s). +10 `vec4` de uniforme no vértice.
 Teste: [`b50f_plantas_baixas.test.ts`](../../web/tests/b50f_plantas_baixas.test.ts)
 (curva, GLSL traduzido = TS, atraso pela distância, 2, 4 e 6 pulos sem degrau
-de posição nem de velocidade, assenta, uniformes ligados). Teste guiado
-`b50f_plantas_baixas`. Não verificado: o movimento no aparelho (S24) e o
+de posição nem de velocidade, assenta, uniformes ligados). Não verificado: o movimento no aparelho (S24) e o
 FPS com pulos seguidos.
 
 ## Samambaia em frondes na passagem (L15, B28)
@@ -815,7 +814,7 @@ existem, e o **fator** diz quantas vezes ela entra. Regra e números em
   FL1b.
 - **Lugares** em ⚙ › TELEPORTE (`sim/mapa/lugares_mata`): LEVAR AO MEIO DA
   MATA (floresta com clima de mata, a ≥ 8 u da água) e LEVAR À BEIRA DE RIO NA
-  MATA (terra a 1,2–2,6 u de um rio); teste guiado `fl1_sub_bosque`.
+  MATA (terra a 1,2–2,6 u de um rio).
 
 ## Folhagem de ramos e billboards (T3)
 
@@ -962,8 +961,7 @@ Decisão do operador (2026-12-14), opção E do
   (`ATRIBUTOS_COMPACTOS.copaT3`, padrão desligado; `compactaNaCopaT3`). O
   resto segue compacto. Custo: ~84 mil vértices × 36 B ≈ +3 MB de buffer,
   mais as gêmeas indexadas. Botão **COPA T3 COMPACTA** em TESTES DA VERSÃO
-  (ON = o caminho de antes; recarrega) e teste guiado `b53_copa_compacta`
-  (≥ 5 min andando com OFF e com ON). Teste:
+  (ON = o caminho de antes; recarrega). Teste:
   [`b53_copa_float32.test.ts`](../../web/tests/b53_copa_float32.test.ts).
 - Não verificado: o FPS no aparelho (o recorte desliga o descarte antecipado
   do GPU móvel; se perder quadros, os recuos são `T3.porFolha` 2 — ou um

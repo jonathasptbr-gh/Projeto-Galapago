@@ -19,7 +19,6 @@ Cada uma só muda com o operador (regra do operador).
 - **Desempenho:** resolução travada em 720p no lado curto; pré-passe da grama é padrão. A meta de ~250 mil triângulos e menos de 150 chamadas por quadro é do modo Artístico; o Natural não tem teto, só a melhor otimização sem perder qualidade.
 - **Água:** toda mudança na água entra como opção desligada até o operador aprovar.
 - **Testes do operador:** o que ele precisa testar ganha um botão em ⚙ (MEDIÇÃO E TESTES; lugar ou momento no TELEPORTE) no mesmo commit; aprovado, o liga/desliga sai e o valor fica fixo, sem chave guardada nem parâmetro na URL. As seções de ⚙ abrem recolhidas.
-- **Testes guiados** foram abandonados: nenhum teste novo; o sistema sai do código na limpeza da revisão. O TELEPORTE e o MAPA DE TESTES ficam.
 - **PC** só testa desempenho e movimento, sem teclas novas para ações. **Esqueleto:** sem arte nova; tudo atrás da opção SOBREVIVÊNCIA em ⚙, desligada por padrão (desligada, o jogo e o lobo são os de sempre).
 
 ## Como trabalhamos

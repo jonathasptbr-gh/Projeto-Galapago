@@ -101,7 +101,6 @@ import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
 import { baixarTexto, copiarTexto } from './copiar_baixar';
-import { ligarTestesGuiados } from './testes_guiados_view';
 import { ligarTeclado } from './teclado';
 import { botaoDeGesto, ligarMouse } from './mouse';
 import type { ControleTeclado } from './sim/teclado';
@@ -5255,27 +5254,6 @@ async function boot(): Promise<void> {
     const res = corpo.comandar({ acao: 'segurar' } as ComandoCorpo, m, alvos);
     correrArvore.dataset.resposta = res;
     correrArvore.textContent = res.startsWith('recusado') ? `CORRER CONTRA ÁRVORE: ${res.toUpperCase()}` : 'CORRER CONTRA ÁRVORE';
-  });
-  // T1: TESTES GUIADOS — usa os botões do TELEPORTE; o jogo só entrega estes ganchos.
-  ligarTestesGuiados({
-    pronto: () => !!corpo && !!mundo && !!tempo,
-    // Em metros do mundo (a janela pode recentrar entre o passo e o REPETIR).
-    posicao: () => (corpo ? { x: origemMundo.x + corpo.pos.x / PX, y: origemMundo.y + corpo.pos.y / PX } : null),
-    porEm: (p) => { if (corpo) { corpo.cancelarRota(); corpo.pos = simDeMundo(p.x, p.y); } },
-    parar: () => {
-      if (!corpo || !mundo) return;
-      corpo.cancelarRota();
-      corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, mundo, alvos);
-    },
-    destinoDaRota: () => {
-      const d = corpo?.rota[corpo.rota.length - 1];
-      return d ? { x: origemMundo.x + d.x / PX, y: origemMundo.y + d.y / PX } : null;
-    },
-    tempo: () => (tempo ? { estacao: tempo.estado().estacao, diaDaEstacao: tempo.estado().diaDaEstacao, hora: tempo.estado().hora } : null),
-    pularTempo: (t) => { if (tempo) { tempo.pularPara(t); atualizarHudTempo(); } },
-    proteger: (on) => sobrevivencia.proteger(on),
-    fecharOpcoes: () => hud.opcoes.fechar(),
-    renderizador: () => String(dispositivo().gpu ?? ''),
   });
   ligarModoCaminho();
   try {

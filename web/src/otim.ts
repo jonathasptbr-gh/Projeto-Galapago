@@ -355,7 +355,7 @@ export const OTIM = {
   /**
    * RT2: a copa deitada da caída recente com ~50 % das folhas da árvore em pé
    * (`COPA_DEITADA.folhas`); desligada, os ~70 % do B49c. Escolha visual do
-   * teste guiado: botão COPA CAÍDA em ⚙ › TESTES DA VERSÃO (troca ao vivo,
+   * operador: botão COPA CAÍDA em ⚙ › TESTES DA VERSÃO (troca ao vivo,
    * `definirCopaCaidaRala`).
    */
   copaCaidaRala: true,
