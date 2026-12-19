@@ -53,8 +53,8 @@ import { traduzir } from './sim/comandos';
 import { DoisDedos } from './sim/dois_dedos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import { SUPERFICIE, type Mundo, type Terrenos } from './sim/mundo';
-import { type aguaMapa, X0, Z0 } from './sim/natureza';
-import { PROF_NADO, fatorVau } from './sim/agua';
+import { X0, Z0 } from './sim/natureza';
+import { PROF_NADO, fatorVau, type Agua } from './sim/agua';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
@@ -498,7 +498,7 @@ function prepararGramaEm(x: number, z: number, prazo: number): boolean {
 /** As patas que pousaram neste quadro (lidas logo depois do mixer, em `syncViews`). */
 let pousosLobo: PataNoChao[] = [];
 let pegadasView: PegadasView | null = null;
-let agua: ReturnType<typeof aguaMapa> | null = null;
+let agua: Agua | null = null;
 let aguaAcc = 0;
 let passoChuva = 0;
 let superficie: Superficie | null = null;

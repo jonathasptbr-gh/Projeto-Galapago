@@ -31,7 +31,7 @@ import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
 import superficieJson from '../../data/superficie.json';
 
-/** Altura de um nível do mapa (o `PISO_NIVEL_1` da cena). */
+/** Altura de um nível do mapa (o piso do nível 1 da cena). */
 const UNIDADE_POR_NIVEL = NIVEL_CHAO * ALTURA_NIVEL;
 /** Parâmetros de cada célula de rio/lago em `rioPar`. */
 const RIO_PAR = 5;

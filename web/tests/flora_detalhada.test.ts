@@ -9,7 +9,6 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
 import type { Arvore } from '../src/sim/natureza';
-import type { Mundo } from '../src/sim/mundo';
 import { construirMata } from '../src/world_gen';
 import {
   ESCALA_ARVORE,
@@ -69,16 +68,11 @@ function alturaDaMataSimples(especie: (typeof ESPECIES)[number]): number {
     yaw: 0,
     escala: 1,
     especie,
-    nivel: 1,
     altura: 1,
     largura: 1,
   };
-  const mundoFalso = { altura: () => 1 } as unknown as Mundo;
-  const mata = construirMata(mundoFalso, vento(), undefined, undefined, undefined, {
-    arvores: [arvore],
-    rochas: false,
-    troncosCaidos: false,
-  });
+  // Chão no nível 1 (0,4 u), como no mapa de antes.
+  const mata = construirMata(vento(), { arvores: [arvore], alturaChao: () => 0.4 });
   const [troncos, copas] = mata.grupo.children as THREE.InstancedMesh[];
   const m = new THREE.Matrix4();
   const p = new THREE.Vector3();

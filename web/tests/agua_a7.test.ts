@@ -4,11 +4,20 @@ import { Agua } from '../src/sim/agua';
 import { CORRENTEZA_MAX } from '../src/sim/agua_fluidez';
 import {
   CORREDEIRA_GRADE_MAX, FATOR_VEL_GRADE, LIMIAR_MARGEM_POCA, TAU_PROF_VISUAL, VEL_GRADE_PARADA, fluxoVisualGrade,
-  margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana, relaxarProfundidade, suavizarProfundidade,
+  misturarFluxos, obraMargemDaGrade, pesoEmpocada, profundidadePlana, relaxarProfundidade, suavizarProfundidade,
 } from '../src/sim/agua_poca';
 import { chaoDaCelula, criarCampoNiveis } from '../src/sim/niveis';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 import { criarPocas, geometriaPocas, materialAguaRasa } from '../src/agua_relevo_view';
+
+/** A margem da grade inteira de uma vez (a obra em pedaços, drenada). */
+function margemDaGrade(prof: ArrayLike<number>, lado: number, linhas: number, passo: number): Float32Array {
+  const obra = obraMargemDaGrade(prof, lado, linhas, passo);
+  for (;;) {
+    const r = obra.next();
+    if (r.done) return r.value;
+  }
+}
 
 describe('água A7 — regras puras da lâmina da grade', () => {
   it('fluxo visual: vazão ÷ profundidade, parada abaixo da zona morta, teto do rio', () => {
@@ -186,8 +195,11 @@ describe('água A7 — a lâmina da grade no estilo dos lagos', () => {
     const mapa = { origem: [0, 0], relevo: campo, semente: 1 } as MapaGerado;
     const g = new Agua(6, 12, { campo: { evaporacao: 0 } });
     for (let z = 0; z < 12; z++) for (let x = 0; x < 6; x++) g.definirChao({ x, y: z }, chaoDaCelula(campo, x, z, 'media'));
-    g.fonte({ x: 3, y: 1 }, 0.4);
-    for (let i = 0; i < 60; i++) g.passo(1 / 30);
+    // Uma bica no alto da encosta: 0,4/s despejados quadro a quadro.
+    for (let i = 0; i < 60; i++) {
+      g.adicionarAgua({ x: 3, y: 1 }, 0.4 / 30, 0.5);
+      g.passo(1 / 30);
+    }
     const geo = geometriaPocas(g, mapa);
     const f = geo.getAttribute('fluxoAgua'), m = geo.getAttribute('margemAgua');
     let correndo = 0;

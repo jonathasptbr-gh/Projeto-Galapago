@@ -15,39 +15,19 @@ import {
   fatorEscoa,
   VIZINHOS,
 } from '../src/sim/agua';
-import {
-  ALTURA,
-  CORRENTE_RIO,
-  FUNDO_RIO,
-  LARGURA,
-  MARGEM_VAU,
-  SUPERFICIE_RIO,
-  VAU_CHAO,
-  aguaMapa,
-  centroLocal,
-  direcaoRio,
-  mundoDict,
-  rioX,
-} from '../src/sim/natureza';
 import { type Vec2, clamp, distance, length, lerp, normalized } from '../src/sim/vec';
 import aguaJson from '../src/data/agua.json';
 
 /**
- * Porte de `testes/test_agua.gd` + `testes/test_natureza_agua.gd`: o campo de
- * água de grade (conserva, desce a rampa, empoça, não sobe parede, o rio mantém
- * o nível e leva o resto, evapora, o chão úmido seca devagar, a margem não seca,
- * a bola distribui sem tocar no rio, a fonte enche e o CONJUNTO ATIVO não muda o
- * resultado) e o campo do mapa NATUREZA.
- *
- * `test_agua_tiro.gd` depende de `sim/corpo.gd` (ainda não portado); a parte do
- * CAMPO que ele cobre — o depósito da bola virando água — está no último teste.
+ * Porte de `testes/test_agua.gd`: o campo de água de grade (conserva, desce a
+ * rampa, empoça, não sobe parede, o rio mantém o nível e leva o resto, evapora,
+ * o chão úmido seca devagar, a bola distribui sem tocar no rio e o CONJUNTO
+ * ATIVO não muda o resultado).
  */
 
 interface DadosAgua {
   _leia: string;
   campo: Record<string, number>;
-  rio: Record<string, number>;
-  bola: Record<string, number>;
 }
 
 const dados = aguaJson as unknown as DadosAgua;
@@ -80,7 +60,7 @@ function rampa(w = 9, h = 12, cfg: Cfg = {}): Agua {
   return g;
 }
 
-/** Grade pequena com rampa, bacia, rio, fonte e uma poça inicial. */
+/** Grade pequena com rampa, bacia, rio e duas poças iniciais. */
 function gradeEquivalencia(): Agua {
   const g = new Agua(9, 7);
   for (let y = 0; y < 7; y++) {
@@ -94,7 +74,7 @@ function gradeEquivalencia(): Agua {
     g.definirChao({ x, y: 6 }, 1.0 - 6 * 0.12 - 0.15);
     g.rio({ x, y: 6 }, 0.2, { x: 0, y: 1 }, 0.4);
   }
-  g.fonte({ x: 3, y: 0 }, 0.3);
+  g.definirAgua({ x: 3, y: 0 }, 0.3);
   g.definirAgua({ x: 6, y: 1 }, 0.15);
   return g;
 }
@@ -108,7 +88,6 @@ function subpassoCompleto(g: Agua, dt: number): void {
   const w = g.largura;
   const h = g.altura;
   const guarda = Math.pow(ATRITO, dt);
-  for (const [fi, vazao] of g.fontes) g.agua[fi] = g.agua[fi] + vazao * dt;
   // 1) fluxos de saída de todas as células
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -177,7 +156,7 @@ function subpassoCompleto(g: Agua, dt: number): void {
     if (a > 0.0 && EVAPORA > 0.0) {
       const parada = 1.0 - clamp(length(g.fluxo[i]) / CORRENTE, 0.0, 0.85);
       a = Math.max(0.0, a - EVAPORA * parada * dt);
-      if (a < SECO && !g.fontes.has(i)) a = 0.0;
+      if (a < SECO) a = 0.0;
     }
     g.agua[i] = a;
     const molhado = clamp(a / ENCHARCA, 0.0, 1.0);
@@ -192,9 +171,7 @@ describe('campo de água', () => {
     expect(typeof dados._leia).toBe('string');
     expect(dados._leia.length).toBeGreaterThan(0);
     const esperado: Record<string, string[]> = {
-      campo: ['evaporacao', 'margem_umidade', 'margem_raio', 'subpasso_max'],
-      rio: ['superficie', 'corrente', 'fundo'],
-      bola: ['volume', 'raio', 'carga_volume_x', 'carga_raio_x'],
+      campo: ['evaporacao', 'subpasso_max'],
     };
     for (const secao of Object.keys(esperado)) {
       expect(dados).toHaveProperty(secao);
@@ -265,10 +242,9 @@ describe('campo de água', () => {
       g.definirChao({ x, y: 11 }, 1.0 - 11 * 0.08 - 0.3);
       g.rio({ x, y: 11 }, 0.15);
     }
-    g.fonte({ x: 4, y: 1 }, 0.6);
+    g.adicionarAgua({ x: 4, y: 1 }, 1.8, 1.5);
     for (let i = 0; i < 30; i++) g.passo(0.1);
     expect(g.agua[g.indice({ x: 4, y: 5 })]).toBeGreaterThan(0.05);
-    g.fonte({ x: 4, y: 1 }, 0.0);
     // A7b: escoamento raso e evaporação mais lentos — 240 s (eram 40).
     for (let i = 0; i < 2400; i++) g.passo(0.1);
     perto(g.agua[g.indice({ x: 4, y: 11 })], 0.15, 0.0001);
@@ -303,9 +279,6 @@ describe('campo de água', () => {
     perto(g.agua[1], 0.0, 0.000001);
     perto(g.agua[2], 0.3, 0.00001);
     perto(g.total(), 0.3, 0.00001);
-    expect(g.fontes.size).toBe(0);
-    g.fonte({ x: 2, y: 0 }, 0.5);
-    expect(g.fontes.size).toBe(0);
   });
 
   it('evapora água parada', () => {
@@ -333,7 +306,7 @@ describe('campo de água', () => {
     expect(f.agua[1]).toBeLessThan(ESCOA_MIN * 4.0);
   });
 
-  it('chão úmido seca devagar e a margem não seca', () => {
+  it('chão úmido seca devagar', () => {
     const g = new Agua(1, 1);
     g.definirAgua({ x: 0, y: 0 }, 0.04);
     g.passo(0.05);
@@ -351,30 +324,13 @@ describe('campo de água', () => {
     perto(g.agua[0], 0.0, 0.000001);
     for (let i = 0; i < 400; i++) g.passo(0.05);
     perto(g.umidade[0], 0.0, 0.000001);
-    // margem: piso permanente de umidade, que o passo não seca
-    const m = new Agua(2, 2);
-    m.margem({ x: 0, y: 0 }, 0.4);
-    perto(m.umidade[0], 0.4, 0.000001);
-    for (let i = 0; i < 200; i++) m.passo(0.05);
-    perto(m.umidade[0], 0.4, 0.000001);
-    m.margem({ x: 0, y: 0 }, 0.2);
-    perto(m.umidade[0], 0.4, 0.000001);
-    m.margem({ x: 0, y: 0 }, 2.0);
-    perto(m.umidade[0], 1.0, 0.000001);
-    // sem valor, o piso vem de campo.margem_umidade (0,55 na reserva)
-    const padrao = new Agua(1, 1);
-    padrao.margem({ x: 0, y: 0 });
-    perto(padrao.umidade[0], 0.55, 0.000001);
-    const outro = new Agua(1, 1, { campo: { margem_umidade: 0.7 } });
-    outro.margem({ x: 0, y: 0 });
-    perto(outro.umidade[0], 0.7, 0.000001);
   });
 
   it('é determinístico com os mesmos passos', () => {
     const a = rampa(9, 12);
     const b = rampa(9, 12);
     for (const g of [a, b]) {
-      g.fonte({ x: 4, y: 1 }, 0.5);
+      g.definirAgua({ x: 4, y: 1 }, 0.5);
       g.adicionarAgua({ x: 4, y: 5 }, 0.2, 1.5);
       for (let i = 0; i < 25; i++) g.passo(0.1);
     }
@@ -409,19 +365,6 @@ describe('campo de água', () => {
     perto(z.adicionarAgua({ x: 0, y: 0 }, 0.35, 0.9), 0.0, 0.000001);
   });
 
-  it('fonte enche', () => {
-    const g = new Agua(1, 1);
-    g.fonte({ x: 0, y: 0 }, 0.5);
-    for (let i = 0; i < 40; i++) g.passo(0.05);
-    // 2 s a 0,5/s menos 2 s de evaporação (a taxa do PADRAO)
-    perto(g.agua[0], 2.0 * 0.5 - EVAPORA * 2.0, 0.002);
-    g.fonte({ x: 0, y: 0 }, 0.0);
-    expect(g.fontes.size).toBe(0);
-    const antes = g.agua[0];
-    for (let i = 0; i < 40; i++) g.passo(0.05);
-    expect(g.agua[0]).toBeLessThan(antes);
-  });
-
   it('passo inválido não muda nada', () => {
     const g = rampa(5, 5, semEvap());
     g.definirAgua({ x: 2, y: 2 }, 0.3);
@@ -448,133 +391,5 @@ describe('campo de água', () => {
       perto(ativo.umidade[i], cheio.umidade[i], 0.0001);
     }
     perto(ativo.total(), cheio.total(), 0.001);
-  });
-});
-
-describe('campo de água do mapa NATUREZA', () => {
-  it('grade do campo casa com o mapa', () => {
-    const g = aguaMapa(dados);
-    expect(g.largura).toBe(LARGURA);
-    expect(g.altura).toBe(ALTURA);
-    // a contagem de células "~" do mundoDict é a dos rios do campo
-    const mapa = mundoDict();
-    let til = 0;
-    const vaus: { x: number; y: number }[] = [];
-    for (let cz = 0; cz < ALTURA; cz++) {
-      const linha = mapa.celulas[cz];
-      for (let cx = 0; cx < LARGURA; cx++) {
-        if (linha[cx] === '~') til += 1;
-        else if (linha[cx] === 'v') vaus.push({ x: cx, y: cz });
-      }
-    }
-    expect(til).toBeGreaterThan(100);
-    expect(g.rios.size).toBe(til);
-    expect(vaus.length).toBeGreaterThan(0);
-    // profundidade FIXA 0,36 = SUPERFICIE_RIO − FUNDO_RIO em TODA célula de rio
-    const prof = SUPERFICIE_RIO - FUNDO_RIO;
-    perto(prof, 0.36, 0.000001);
-    for (const [i, nivel] of g.rios) {
-      perto(nivel, prof, 0.000001);
-      perto(g.agua[i], prof, 0.000001);
-      perto(g.umidade[i], 1.0, 0.000001);
-      perto(g.chao[i], FUNDO_RIO, 0.000001);
-    }
-    // fluxo prescrito: unitário × CORRENTE_RIO, apontando para o sul (z+)
-    for (const [i] of g.rios) {
-      const c = { x: i % g.largura, y: Math.trunc(i / g.largura) };
-      const f = g.fluxo[i];
-      perto(length(f), CORRENTE_RIO, 0.000001);
-      expect(f.y).toBeGreaterThan(0.0);
-      pertoV(normalized(f), direcaoRio(centroLocal(c).y), 0.000001);
-    }
-    // o vau NÃO é rio: cascalho acima da água, umidade da travessia
-    for (const c of vaus) {
-      const i = g.indice(c);
-      expect(g.rios.has(i)).toBe(false);
-      perto(g.chao[i], VAU_CHAO, 0.000001);
-      perto(g.umidade[i], MARGEM_VAU, 0.000001);
-      expect(g.chao[i]).toBeGreaterThan(SUPERFICIE_RIO);
-    }
-    // margem úmida > 0 e nenhuma água dinâmica fora do rio
-    let margens = 0;
-    for (let cz = 0; cz < g.altura; cz++) {
-      for (let cx = 0; cx < g.largura; cx++) {
-        const i = g.indice({ x: cx, y: cz });
-        if (g.rios.has(i)) continue;
-        perto(g.agua[i], 0.0, 0.000001);
-        if (g.umidade[i] > 0.0) margens += 1;
-      }
-    }
-    expect(margens).toBeGreaterThan(0);
-    // conservação do que existe: só o rio tem água
-    perto(g.total(), g.rios.size * prof, 0.001);
-    // o nó de desenho lê `versao`; o campo nasce "sujo"
-    expect(g.versao).toBeGreaterThan(0);
-  });
-
-  it('direção do rio é unitária e para o sul', () => {
-    for (const z of [-38.0, -27.5, -13.0, -0.5, 9.5, 22.0]) {
-      const d = direcaoRio(z);
-      perto(length(d), 1.0, 0.000001);
-      expect(d.y).toBeGreaterThan(0.0);
-      // a tangente acompanha o meandro: dx/dz do canal
-      const h = 0.01;
-      const esperado = normalized({ x: (rioX(z + h) - rioX(z - h)) / (2.0 * h), y: 1.0 });
-      pertoV(d, esperado, 0.0001);
-    }
-  });
-
-  it('passo não muda o rio nem cria água', () => {
-    const g = aguaMapa(dados);
-    const profundidades = new Map<number, number>();
-    const fluxos = new Map<number, Vec2>();
-    for (const [i] of g.rios) {
-      profundidades.set(i, g.agua[i]);
-      fluxos.set(i, g.fluxo[i]);
-    }
-    const total0 = g.total();
-    const versao0 = g.versao;
-    for (let i = 0; i < 90; i++) g.passo(1.0 / 30.0);
-    for (const [i] of g.rios) {
-      expect(g.agua[i]).toBe(profundidades.get(i));
-      expect(g.fluxo[i]).toEqual(fluxos.get(i));
-    }
-    perto(g.total(), total0, 0.000001);
-    expect(g.versao).toBe(versao0);
-    // e nenhuma célula de terra ganhou água do rio
-    for (let cz = 0; cz < g.altura; cz++) {
-      for (let cx = 0; cx < g.largura; cx++) {
-        const i = g.indice({ x: cx, y: cz });
-        if (g.rios.has(i)) continue;
-        perto(g.agua[i], 0.0, 0.000001);
-      }
-    }
-  });
-
-  it('o depósito da bola vira água no campo do riacho', () => {
-    // Parte do `test_agua_tiro.gd::test_deposito_vira_agua_no_campo` que não
-    // depende de `sim/corpo.gd` (ainda não portado): o depósito com o volume e o
-    // raio da bola (data/agua.json → seção `bola`) despejado na célula do início
-    // do mapa, que é terra.
-    const mapa = mundoDict();
-    const g = aguaMapa(dados);
-    const cel = { x: mapa.inicio[0], y: mapa.inicio[1] };
-    expect(g.rios.has(g.indice(cel))).toBe(false);
-    const antes = g.total();
-    const versao0 = g.versao;
-    const aplicado = g.adicionarAgua(cel, dados.bola.volume, dados.bola.raio);
-    expect(aplicado).toBeGreaterThan(0.0);
-    expect(g.agua[g.indice(cel)]).toBeGreaterThan(0.0);
-    expect(g.versao).toBeGreaterThan(versao0);
-    expect(g.total()).toBeGreaterThan(antes);
-    // a lâmina escorre com o passo; o rio continua no nível prescrito
-    const nivelRio = new Map<number, number>();
-    for (const [i] of g.rios) nivelRio.set(i, g.agua[i]);
-    for (let i = 0; i < 90; i++) g.passo(1.0 / 30.0);
-    for (const [i, nivel] of nivelRio) {
-      expect(g.agua[i]).toBe(nivel);
-      expect(g.rios.has(i)).toBe(true);
-    }
-    expect(g.total()).toBeGreaterThan(g.rios.size * (SUPERFICIE_RIO - FUNDO_RIO) - 0.001);
   });
 });

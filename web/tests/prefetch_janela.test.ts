@@ -23,7 +23,6 @@ import {
 import { alturaEm, lerGrama, semearCartoes } from '../src/sim/vegetacao';
 import { criarGrama } from '../src/grama_view';
 import { criarChao } from '../src/chao_view';
-import { construirTerreno } from '../src/world_gen';
 import {
   campoAguaDaJanela,
   gerarVegetacaoDaJanela,
@@ -479,48 +478,3 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
   });
 });
 
-describe('terreno fatiado em chunks — sem emenda', () => {
-  it('25 regiões somam a mesma malha da janela inteira', () => {
-    const mapa = janelaGerada();
-    const vegetacao = gerarVegetacaoDaJanela(mapa);
-    const mundo = mundoDaJanela(mapa, TERRENOS, vegetacao);
-    const origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
-
-    const inteiro = construirTerreno(mundo, { origem, saia: false, fundo: false });
-    const inteiroPos = inteiro.mesh.geometry.getAttribute('position').count;
-    inteiro.mesh.geometry.dispose();
-    (inteiro.mesh.material as THREE.Material).dispose();
-
-    let triangulos = 0;
-    let vertices = 0;
-    let menor = Infinity;
-    let maior = -Infinity;
-    for (let cz = 0; cz < 5; cz++) {
-      for (let cx = 0; cx < 5; cx++) {
-        const t = construirTerreno(mundo, {
-          origem,
-          saia: false,
-          fundo: false,
-          regiao: { x0: cx * 16, z0: cz * 16, largura: 16, altura: 16 },
-        });
-        triangulos += t.triangulos;
-        vertices += t.mesh.geometry.getAttribute('position').count;
-        const pos = t.mesh.geometry.getAttribute('position');
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i);
-          const z = pos.getZ(i);
-          menor = Math.min(menor, x - origem[0], z - origem[1]);
-          maior = Math.max(maior, x - origem[0], z - origem[1]);
-        }
-        t.mesh.geometry.dispose();
-        (t.mesh.material as THREE.Material).dispose();
-      }
-    }
-    // Mesma topologia: cada célula do recorte entra uma vez, e as paredes
-    // consultam o mapa inteiro (o vizinho do chunk vizinho é conhecido).
-    expect(triangulos).toBe(inteiro.triangulos);
-    expect(vertices).toBe(inteiroPos);
-    expect(menor).toBeGreaterThanOrEqual(0);
-    expect(maior).toBeLessThanOrEqual(80);
-  });
-});

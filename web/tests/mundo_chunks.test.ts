@@ -7,7 +7,8 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { Corpo } from '../src/sim/corpo';
-import { construirMata, construirTerreno } from '../src/world_gen';
+import { construirMata } from '../src/world_gen';
+import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import {
   alvosDaJanela,
   arvoresDaCena,
@@ -169,44 +170,16 @@ describe('mundo em chunks — superfície, água e alturas', () => {
 });
 
 describe('mundo em chunks — cena sem WebGL', () => {
-  it('o terreno da janela não põe saia nem fundo: nada abaixo do mar', () => {
-    const t = construirTerreno(MUNDO, {
-      origem: MAPA.origem,
-      saia: false,
-      fundo: false,
-    });
-    expect(t.triangulos).toBeGreaterThanOrEqual(MAPA.largura * MAPA.altura * 2);
-    const pos = t.mesh.geometry.getAttribute('position');
-    expect(pos.count).toBe(t.triangulos * 3);
-    let menor = Infinity;
-    let maior = -Infinity;
-    let invalidos = 0;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      if (!Number.isFinite(y)) invalidos++;
-      if (y < menor) menor = y;
-      if (y > maior) maior = y;
-    }
-    expect(invalidos).toBe(0);
-    expect(menor).toBeGreaterThanOrEqual(-1e-6);
-    expect(maior).toBeLessThanOrEqual(3.2 + 1e-6);
-    t.mesh.geometry.dispose();
-    (t.mesh.material as THREE.Material).dispose();
-  });
-
-  it('a mata da janela usa a lista da vegetação e desliga pedras/troncos fixos', () => {
+  it('a mata da janela usa a lista da vegetação', () => {
     const w = vento();
-    const mata = construirMata(MUNDO, w, undefined, undefined, undefined, {
+    const mata = construirMata(w, {
       arvores: arvoresDaCena(VEGETACAO),
-      origem: MAPA.origem,
-      rochas: false,
-      troncosCaidos: false,
+      alturaChao: (x, z) => alturaChao(MAPA.relevo, x, z, MAPA.semente),
     });
     expect(mata.arvores).toBe(VEGETACAO.arvores.length);
     expect(mata.copas).toBeGreaterThan(mata.arvores);
-    expect(mata.rochas).toBe(0);
     expect(mata.triangulos).toBeGreaterThan(0);
-    expect(mata.grupo.children.length).toBeGreaterThanOrEqual(2);
+    expect(mata.grupo.children.length).toBe(2);
   });
 });
 

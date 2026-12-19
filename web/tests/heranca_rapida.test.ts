@@ -100,7 +100,6 @@ function compararAgua(a: Agua, b: Agua): void {
   igual('agua.canos', a.canos, b.canos);
   igual('agua.fluxo', vetorFluxo(a), vetorFluxo(b));
   expect(a.ativos()).toEqual(b.ativos());
-  expect([...a.fontes]).toEqual([...b.fontes]);
   expect([...a.rios]).toEqual([...b.rios]);
   expect(Object.is(a.retido, b.retido)).toBe(true);
   expect([a.encharque, a.cheia, a.versao]).toEqual([b.encharque, b.cheia, b.versao]);
@@ -178,7 +177,7 @@ function janelaComEstado(): Janela {
     a.superficie.pisar(a.origem.x + c.x + 0.3, a.origem.y + c.y + 0.6);
   }
   a.agua.adicionarAgua(terra[3], 0.6, 2.5);
-  a.agua.fonte(terra[8], 0.05);
+  a.agua.adicionarAgua(terra[8], 0.3, 1.5);
   for (let k = 0; k < 600; k++) {
     chover(a.agua, 1, 1 / 30, k);
     a.agua.passo(1 / 30);

@@ -298,7 +298,6 @@ export function arvoresDaCena(vegetacao: VegetacaoMapa): Arvore[] {
       yaw: a.giro,
       escala,
       especie: a.especie,
-      nivel: a.nivel,
       altura: 1,
       largura,
       inclinacao: 0,
@@ -372,8 +371,8 @@ export function alvosDaJanela(
 /**
  * Legenda do mundo procedural: rio e lago (`~`) são ANDÁVEIS — a criatura
  * entra na água, mais devagar quanto mais funda (`fatorVau`), e nada onde não
- * dá pé (operador, 2026-12-04). Os mapas de teste antigos (NATUREZA, com o vau
- * `v`) seguem com a legenda original.
+ * dá pé (operador, 2026-12-04). Os mapas de teste antigos (com o vau `v`)
+ * seguem com a legenda original.
  */
 export function legendaDoMundo(terrenos: Terrenos): Terrenos {
   const agua = terrenos['~'];
@@ -2008,13 +2007,10 @@ export async function construirCenaJanela(
       () => {
         if (sistemaFlora) return;
         const t = performance.now();
-        mata = construirMata(novoMundo, wind, folhagem, chao.uniforms, oclusao, {
+        mata = construirMata(wind, {
           arvores: arvoresDaCena(dados.vegetacao),
-          origem: novoOrigem,
-          rochas: false,
-          troncosCaidos: false,
           alturaChao: (x: number, z: number) => alturaChao(novoMapa.relevo, x, z, novoMapa.semente),
-        });
+        }, folhagem, chao.uniforms, oclusao);
         grupoJanela.add(mata.grupo);
         medicao.floraMs += performance.now() - t;
       },

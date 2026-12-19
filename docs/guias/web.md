@@ -39,8 +39,8 @@ worker), [`grama_lote.ts`](../../web/src/sim/grama_lote.ts) (lote de
 instâncias da grama), [`camera3d.ts`](../../web/src/sim/camera3d.ts) (giro
 automático e pitch que não deixa o morro tapar a criatura; a conta do pitch
 fica guardada enquanto foco, giro e janela não mudam) e
-[`natureza.ts`](../../web/src/sim/natureza.ts), o mapa fixo NATUREZA que é
-base dos testes e origem padrão de `world_gen.ts`.
+[`natureza.ts`](../../web/src/sim/natureza.ts) (escala e canto do mapa de
+base, e a mata fixa que as partículas usam até a janela entregar a dela).
 
 ## Rodar e verificar
 
