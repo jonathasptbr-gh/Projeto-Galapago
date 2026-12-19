@@ -170,6 +170,26 @@ Por isso [`ceder_laco.ts`](../../web/tests/ceder_laco.ts) (`setupFiles`)
 cede uma macrotarefa depois de cada caso. O arquivo mais longo
 (`t1_porte`) leva ~60 s no gate e ~67 s no CI.
 
+### e2e e CI
+
+Os testes de navegador moram em `web/e2e/` e rodam sobre o build publicado
+(`pnpm run test:e2e` em `web/`). No CI ([`web.yml`](../../.github/workflows/web.yml))
+o job `mudancas` decide se o push é só de documentação (aí roda só o
+guardião, os e2e não rodam e o mesmo jogo é republicado); senão o gate e o
+`build` correm lado a lado e cada spec pesado tem seu job, todos sobre o
+mesmo artefato:
+
+| job | spec |
+|---|---|
+| `smoke` | `smoke.spec.mjs` |
+| `teste_gpu` | `teste_gpu.spec.mjs` |
+| `sombra_teto` | `sombra_teto.spec.mjs` |
+| `mapa_testes` | `mapa_testes.spec.mjs` |
+| `testes_guiados_1`, `testes_guiados_2` | `testes_guiados.spec.mjs` em 2 shards (sai com o sistema) |
+| `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `dois_dedos.spec.mjs`, `pwa.spec.mjs` e todo spec novo |
+
+O guardião exige que todo spec e todo job da matriz apareçam nesta tabela.
+
 ### Print do jogo, quando precisar
 
 Ferramenta **opcional** (nada no gate depende dela), para ver o que o jogo
@@ -1497,7 +1517,7 @@ Calculada no build por [`build/versao.ts`](../../web/build/versao.ts):
   rede, então abre a versão nova).
 
 Toda ENTREGA ao operador cita a versão publicada
-([protocolo](../PROTOCOLO-AGENTES.md#fechar)).
+([protocolo](../PROTOCOLO-AGENTES.md#relatar)).
 
 ## PWA e publicação
 

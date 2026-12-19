@@ -1,5 +1,8 @@
 # Estudo AC20 — quem não é visto, não é lembrado
 
+Estado: aberto
+Destino: [decisões pendentes do roadmap](../../ROADMAP.md#decisões-pendentes)
+
 > Pedido do operador (2026-12-18): "descobrir tudo que processamos
 > graficamente que não precisam ser processados, pois não estão aparecendo na
 > tela [...] mesma qualidade atual, não exatamente pixel a pixel, mas

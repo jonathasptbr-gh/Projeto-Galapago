@@ -1,0 +1,11 @@
+# Nomes que os docs citam em crase e o repositório não tem (regra IDENT do
+# tools/docs.mjs). Um por linha; `#` comenta.
+version.json
+GITHUB_TOKEN
+SKETCHFAB_TOKEN
+GALAPAGO_CHROMIUM
+LD_PRELOAD
+send_message
+create_session
+archive_session
+extraHeader

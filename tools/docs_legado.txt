@@ -1,0 +1,29 @@
+# LEGADO do guardião (tools/docs.mjs): documentos que ainda não estão no
+# formato novo. Ficam isentos de ESTRUTURA, ESTUDO, CONCEITO e ORFAOS até a
+# limpeza da revisão migrá-los. A lista só encolhe: quem migra ou apaga um
+# arquivo tira a linha no mesmo commit (linha de arquivo inexistente é erro).
+# Pasta termina em `/`.
+docs/CONCEITO.md
+docs/ESTUDO-ARTISTICO.md
+docs/ESTUDO-CONCEITO-NARRATIVO.md
+docs/ESTUDO-ESTILO2.md
+docs/ESTUDO-GEOMETRIA.md
+docs/ESTUDO-M0-MONTANHAS.md
+docs/ESTUDO-PX-ESTILO.md
+docs/ESTUDO-R7-BEIRA-VIVA.md
+docs/ESTUDO-T3-FOLHAGEM.md
+docs/ESTUDO-WEB-GRAFICO.md
+docs/ROADMAP-HISTORICO.md
+docs/revisao/
+docs/conceito/agua.md
+docs/conceito/audio.md
+docs/conceito/biomas.md
+docs/conceito/ecossistema.md
+docs/conceito/elementos.md
+docs/conceito/estilo.md
+docs/conceito/montanha.md
+docs/conceito/mundo.md
+docs/conceito/nucleo.md
+docs/conceito/tabela-elementos-criatura.md
+docs/estudos/agua/
+docs/estudos/flora-sombra/
