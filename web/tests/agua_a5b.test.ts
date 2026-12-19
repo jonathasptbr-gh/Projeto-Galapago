@@ -214,7 +214,7 @@ describe('água A5b — pluma da foz (só desenho)', () => {
   });
 
   it('a malha do chunk da foz leva a pluma (mais lenta que qualquer rio)', () => {
-    const geo = geometriaAguaInterior(gerarChunkRelevo(9, -5, 42, 'jogo'))!;
+    const geo = geometriaAguaInterior(gerarChunkRelevo(9, -5, 42))!;
     const f = geo.getAttribute('fluxoAgua');
     let pluma = 0;
     for (let i = 0; i < f.count; i++) if (f.getZ(i) > 0 && f.getZ(i) < CORRENTEZA_MIN) pluma++;

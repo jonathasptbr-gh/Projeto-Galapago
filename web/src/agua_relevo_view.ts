@@ -148,7 +148,7 @@ const luzAgua = {
   // perfil; marolas do lago (0/1); criatura (x, z, anéis; w sem uso) e a direção
   // do movimento; rochas/troncos da margem (x, z, raio), os N mais perto.
   uAguaChuva: { value: 0 },
-  // A7c: a casca de lama do chão (relevo_view) levanta `(1 − cobreNeve)·G·lama`
+  // A7c: a casca de lama do chão (relevo_view) levanta `(1 − smoothstep(N))·G·lama`
   // sobre o terreno; a lâmina com contorno sobe o MESMO tanto (mais uma folga),
   // senão a poça rasa some sob a lama e a funda corta a casca em polígonos
   // retos (a casca é deslocada por vértice, 1 por célula). O splat é o do

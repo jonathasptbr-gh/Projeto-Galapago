@@ -300,7 +300,7 @@ describe('R7 — regra pura da beira viva', () => {
   it('inclinação: a dos vértices do chunk é a do ponto (a lâmina, o chão e a flora concordam)', () => {
     for (const s of SEMENTES) {
       const p = PONTOS.get(s)![Math.floor(PONTOS.get(s)!.length / 3)];
-      const c = gerarChunkRelevo(Math.floor(p.x / TAMANHO_CHUNK), Math.floor(p.z / TAMANHO_CHUNK), s, 'jogo');
+      const c = gerarChunkRelevo(Math.floor(p.x / TAMANHO_CHUNK), Math.floor(p.z / TAMANHO_CHUNK), s);
       const viva = vivaDoCampo(c, margemDoCampo(c))!;
       expect(viva).toBeTruthy();
       const r = c.campo.resolucao, lado = c.campo.largura * r + 1;
@@ -310,7 +310,7 @@ describe('R7 — regra pura da beira viva', () => {
         const k = i * CANAIS_VIVA;
         if (viva[k + 11] <= 0) continue;
         const wx = c.campo.origem[0] + (i % lado) / r, wz = c.campo.origem[1] + Math.floor(i / lado) / r;
-        const ponto = Math.max(INCL_MIN, inclinacaoEm((a, b) => alturaProcedural(a, b, s, 'jogo'), wx, wz, 1 / r));
+        const ponto = Math.max(INCL_MIN, inclinacaoEm((a, b) => alturaProcedural(a, b, s), wx, wz, 1 / r));
         difs.push(Math.abs(viva[k + 9] - ponto) / ponto);
         const rp = receitaBeiraEm(wx, wz, s);
         expect(viva[k + 10]).toBeCloseTo(rp.fator, 5);

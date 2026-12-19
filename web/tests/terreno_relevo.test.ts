@@ -43,7 +43,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
         const wz = mapa.origem[1] + z;
         const h = elevacao(wx, wz, SEMENTE);
         const centro = alturaEm(campo, wx + 0.5, wz + 0.5);
-        expect(centro).toBeCloseTo(Math.fround(alturaProcedural(wx + 0.5, wz + 0.5, SEMENTE, 'jogo')), 5);
+        expect(centro).toBeCloseTo(Math.fround(alturaProcedural(wx + 0.5, wz + 0.5, SEMENTE)), 5);
         const nivel = mapa.alturas![z][x];
         if (nivel > 0) {
           terra++;
@@ -78,13 +78,13 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
   it('chunk copiado do campo da janela = chunk calculado sozinho; divisas idênticas', () => {
     const cx = ORIGEM[0] / 16 + 1;
     const cz = ORIGEM[1] / 16 + 2;
-    const copiado = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo', { fonte: mapa.relevo });
-    const sozinho = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo');
+    const copiado = gerarChunkRelevo(cx, cz, SEMENTE, { fonte: mapa.relevo });
+    const sozinho = gerarChunkRelevo(cx, cz, SEMENTE);
     expect(copiado.campo.base).toEqual(sozinho.campo.base);
     expect(copiado.pesos).toEqual(sozinho.pesos);
     expect(copiado.normais).toEqual(sozinho.normais);
-    const leste = gerarChunkRelevo(cx + 1, cz, SEMENTE, 'jogo');
-    const sul = gerarChunkRelevo(cx, cz + 1, SEMENTE, 'jogo');
+    const leste = gerarChunkRelevo(cx + 1, cz, SEMENTE);
+    const sul = gerarChunkRelevo(cx, cz + 1, SEMENTE);
     for (let t = 0; t <= 32; t++) {
       const a = t * 33 + 32;
       const b = t * 33;
@@ -94,7 +94,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
       const c = 32 * 33 + t;
       expect(copiado.pesos.slice(c * 4, c * 4 + 4)).toEqual(sul.pesos.slice(t * 4, t * 4 + 4));
     }
-    expect(() => gerarChunkRelevo(ORIGEM[0] / 16 + 6, cz, SEMENTE, 'jogo', { fonte: mapa.relevo })).toThrow();
+    expect(() => gerarChunkRelevo(ORIGEM[0] / 16 + 6, cz, SEMENTE, { fonte: mapa.relevo })).toThrow();
   });
 
   it('pesos do jogo: o vértice do centro da célula é o peso da célula (água = fundo)', () => {
@@ -106,7 +106,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
     for (let dc = 0; dc < 6; dc++) {
       const cx = ORIGEM[0] / 16 + 2 + dc;
       const cz = ORIGEM[1] / 16 + 2;
-      const c = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo');
+      const c = gerarChunkRelevo(cx, cz, SEMENTE);
       const regiao = regiaoDosPesos(cx, cz, SEMENTE);
       const n = regiao.largura * regiao.altura;
       for (let k = 0; k < 16; k++) {
@@ -162,7 +162,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
 
 describe('G1 — malha, material e água interior (sem WebGL)', () => {
   const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
-  const chunk = gerarChunkRelevo(ORIGEM[0] / 16 + 1, ORIGEM[1] / 16 + 1, SEMENTE, 'jogo', { fonte: mapa.relevo });
+  const chunk = gerarChunkRelevo(ORIGEM[0] / 16 + 1, ORIGEM[1] / 16 + 1, SEMENTE, { fonte: mapa.relevo });
 
   it('2.048 triângulos, sem parede, posição = consulta da sim; pesos e cor por vértice', () => {
     const geo = geometriaTerrenoRelevo(chunk);
@@ -226,7 +226,7 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
     let secos = 0;
     for (let cz = 0; cz < 5; cz++) {
       for (let cx = 0; cx < 5; cx++) {
-        const c = gerarChunkRelevo(ORIGEM[0] / 16 + cx, ORIGEM[1] / 16 + cz, SEMENTE, 'jogo', { fonte: mapa.relevo });
+        const c = gerarChunkRelevo(ORIGEM[0] / 16 + cx, ORIGEM[1] / 16 + cz, SEMENTE, { fonte: mapa.relevo });
         const geo = geometriaAguaInterior(c);
         if (!geo) { secos++; continue; }
         molhados++;
@@ -246,8 +246,8 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
 
 describe('água A1 — distância à margem nos chunks (semente 42, lago do início)', () => {
   // Chunks (9,-5) e (9,-6): o lago e o rio que chega nele (x 144..160).
-  const a = gerarChunkRelevo(9, -5, 42, 'jogo');
-  const b = gerarChunkRelevo(9, -6, 42, 'jogo');
+  const a = gerarChunkRelevo(9, -5, 42);
+  const b = gerarChunkRelevo(9, -6, 42);
 
   it('a lâmina e o chão recebem a margem; o sinal segue a água fixa', () => {
     // O tempo (< 400 ms) é medido sozinho em `bench/tempo.test.ts` (L16).

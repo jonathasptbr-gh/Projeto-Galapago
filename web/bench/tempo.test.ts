@@ -23,7 +23,7 @@ describe('tempo de geração (sozinho)', () => {
     // melhor de 5 mede o código, não um vizinho que roubou CPU na rodada.
     const tempos: number[] = [];
     for (let i = 0; i < 5; i++) {
-      const a = gerarChunkRelevo(9, -5, 42, 'jogo');
+      const a = gerarChunkRelevo(9, -5, 42);
       const [m, ms] = medir(() => margemDoChunk(a));
       expect(m).not.toBeNull();
       tempos.push(ms);

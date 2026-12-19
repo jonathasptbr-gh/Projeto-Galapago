@@ -27,8 +27,6 @@ import { pesosHabitat } from './habitat';
 
 const LADO_CONTEUDO = TAMANHO_CHUNK;
 const LADO_HALO = TAMANHO_CHUNK + 2; // 18: células de mundo cx*16-1 .. cx*16+16
-const LADO_AMOSTRA = TAMANHO_CHUNK + 4; // 20: +1 para a diferença central do halo
-const MARGEM_AMOSTRA = 2;
 const CELULAS_CONTEUDO = LADO_CONTEUDO * LADO_CONTEUDO;
 const CELULAS_HALO = LADO_HALO * LADO_HALO;
 
@@ -37,7 +35,7 @@ export interface ChunkMapa {
   cz: number;
   /** Altura contínua do miolo 16×16, linha-major `z*16+x`. */
   h: Float32Array;
-  /** Nível de jogo (0 no mar, 1..8 na terra, passo 0,25) do miolo. */
+  /** Nível de jogo (0 na água fixa, 1..8 na terra, passo 0,25) do miolo. */
   nivel: Float32Array;
   /** Índice do bioma dominante do miolo (0..3 terra, 4 água fixa, 5 pântano). */
   bioma: Uint8Array;
@@ -77,9 +75,9 @@ function exigirInteiro(v: number, nome: string): void {
 /**
  * Gera um chunk puro. Só lê `(cx, cz, semente)`.
  *
- * `h` é amostrada uma vez numa grade 20×20 (halo + 1 célula para a diferença
- * central); o gradiente de cada célula sai do próprio array, sem chamar
- * `declive` de novo. `u` e os ruídos de borda são calculados só para a terra.
+ * `h` é amostrada uma vez por célula do halo 18×18 (guardada em Float32, e é
+ * esse valor que as regras leem). `u` e os ruídos de borda são calculados só
+ * para a terra.
  */
 export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUNDO): ChunkMapa {
   exigirInteiro(cx, 'cx');
@@ -87,19 +85,7 @@ export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUN
   const baseX = cx * TAMANHO_CHUNK;
   const baseZ = cz * TAMANHO_CHUNK;
 
-  // 1) Altura contínua numa grade 20×20: halo 18×18 + 1 célula de cada lado,
-  //    o suficiente para a diferença central do halo ser idêntica à de
-  //    `campo.declive` (e, portanto, à do chunk vizinho).
-  const amostra = new Float32Array(LADO_AMOSTRA * LADO_AMOSTRA);
-  for (let az = 0; az < LADO_AMOSTRA; az++) {
-    const z = baseZ + az - MARGEM_AMOSTRA;
-    for (let ax = 0; ax < LADO_AMOSTRA; ax++) {
-      const x = baseX + ax - MARGEM_AMOSTRA;
-      amostra[az * LADO_AMOSTRA + ax] = elevacao(x, z, semente);
-    }
-  }
-
-  // 2) Halo 18×18: h, nível, bioma e os pesos (que o miolo copia).
+  // 1) Halo 18×18: h, nível, bioma e os pesos (que o miolo copia).
   const haloH = new Float32Array(CELULAS_HALO);
   const haloNivel = new Float32Array(CELULAS_HALO);
   const haloBioma = new Uint8Array(CELULAS_HALO);
@@ -107,39 +93,28 @@ export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUN
   const material = new Float32Array(4);
 
   for (let hz = 0; hz < LADO_HALO; hz++) {
-    const az = hz + 1;
     const z = baseZ + hz - 1;
     for (let hx = 0; hx < LADO_HALO; hx++) {
-      const ax = hx + 1;
       const x = baseX + hx - 1;
       const i = hz * LADO_HALO + hx;
-      const h = amostra[az * LADO_AMOSTRA + ax];
-      haloH[i] = h;
+      haloH[i] = elevacao(x, z, semente);
+      const h = haloH[i];
       haloNivel[i] = nivelDeJogo(h);
 
       // O selo vive em coordenadas de mundo: a mesma célula é rio/lago no
       // halo, no chunk isolado e em qualquer janela. Mantém h original para
       // as cotas de bioma; a escavação visível vem do campo de relevo.
-      if (h > 0 && aguaFixaEm(x + 0.5, z + 0.5, semente)) {
+      if (aguaFixaEm(x + 0.5, z + 0.5, semente)) {
         haloNivel[i] = 0;
         haloBioma[i] = BIOMA_OCEANO;
         continue;
       }
-      if (h <= 0) {
-        haloBioma[i] = BIOMA_OCEANO;
-        continue;
-      }
 
-      const dx =
-        (amostra[az * LADO_AMOSTRA + ax + 1] - amostra[az * LADO_AMOSTRA + ax - 1]) / 2;
-      const dz =
-        (amostra[(az + 1) * LADO_AMOSTRA + ax] - amostra[(az - 1) * LADO_AMOSTRA + ax]) / 2;
-      const grad = Math.hypot(dx, dz);
       const u = umidade(x, z, h, semente);
       const hb = h + ruidoBordaH(x, z, semente);
       const ub = u + ruidoBordaU(x, z, semente);
-      const habitat = pesosHabitat(x, z, h, u, grad, hb, ub, semente);
-      haloBioma[i] = indiceBioma(rotuloBioma(habitat, h));
+      const habitat = pesosHabitat(x, z, h, u, hb, ub, semente);
+      haloBioma[i] = indiceBioma(rotuloBioma(habitat));
       materiaisDoBioma(habitat, material);
       const p = i * 4;
       pesosHalo[p] = material[0];
@@ -149,7 +124,7 @@ export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUN
     }
   }
 
-  // 3) Miolo 16×16: copiado do halo, para o teste de emenda ser exato.
+  // 2) Miolo 16×16: copiado do halo, para o teste de emenda ser exato.
   const h = new Float32Array(CELULAS_CONTEUDO);
   const nivel = new Float32Array(CELULAS_CONTEUDO);
   const bioma = new Uint8Array(CELULAS_CONTEUDO);

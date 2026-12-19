@@ -155,7 +155,7 @@ describe('R2 — canais da margem viva no chão', () => {
     }
     expect(banco && barranco).toBeTruthy();
     const canais = (l: Lado): Float32Array => {
-      const c = gerarChunkRelevo(Math.floor((l.x + l.nx * 2) / TAMANHO_CHUNK), Math.floor((l.z + l.nz * 2) / TAMANHO_CHUNK), S, 'jogo');
+      const c = gerarChunkRelevo(Math.floor((l.x + l.nx * 2) / TAMANHO_CHUNK), Math.floor((l.z + l.nz * 2) / TAMANHO_CHUNK), S);
       return vivaDoCampo(c, margemDoCampo(c))!;
     };
     const maior = (v: Float32Array, k: number): number => {

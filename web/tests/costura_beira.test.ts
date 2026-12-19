@@ -69,7 +69,7 @@ function acharPares(s: number): Par[] {
         const bx = cx + (eixo === 'x' ? 1 : 0), bz = cz + (eixo === 'z' ? 1 : 0);
         const ox = cx * TAMANHO_CHUNK, oz = cz * TAMANHO_CHUNK;
         if (!aguaPodeTocarArea(ox, oz, TAMANHO_CHUNK * 2, TAMANHO_CHUNK * 2, s)) continue;
-        const a = lado(gerarChunkRelevo(cx, cz, s, 'jogo'));
+        const a = lado(gerarChunkRelevo(cx, cz, s));
         if (!a) continue;
         const beira = divisa(eixo).filter(([ia]) => NA_BEIRA(a.margem[ia]));
         if (beira.length < 2) continue;
@@ -114,8 +114,8 @@ describe('costura da beira na divisa de chunk (B6, B14)', () => {
   it('sem selo: margem, teto e viva iguais nos dois lados (o teto sem halo não era)', () => {
     let naBeira = 0, tetoSemHalo = 0;
     for (const p of PARES) {
-      const ca = gerarChunkRelevo(p.a[0], p.a[1], p.s, 'jogo');
-      const cb = gerarChunkRelevo(p.b[0], p.b[1], p.s, 'jogo');
+      const ca = gerarChunkRelevo(p.a[0], p.a[1], p.s);
+      const cb = gerarChunkRelevo(p.b[0], p.b[1], p.s);
       const a = lado(ca)!, b = lado(cb)!;
       const d = comparar(a, b, p.eixo);
       expect(d, `semente ${p.s} ${p.a}|${p.b}`).toMatchObject({ margem: 0, teto: 0, viva: 0 });
@@ -140,8 +140,8 @@ describe('costura da beira na divisa de chunk (B6, B14)', () => {
           ...SELO_RELEVO[tipo],
         };
         const selos = [selo];
-        const ca = gerarChunkRelevo(p.a[0], p.a[1], p.s, 'jogo', { edicoes: selos });
-        const cb = gerarChunkRelevo(p.b[0], p.b[1], p.s, 'jogo', { edicoes: selos });
+        const ca = gerarChunkRelevo(p.a[0], p.a[1], p.s, { edicoes: selos });
+        const cb = gerarChunkRelevo(p.b[0], p.b[1], p.s, { edicoes: selos });
         const a = lado(ca)!, b = lado(cb)!;
         expect(comparar(a, b, p.eixo), `${tipo} semente ${p.s} ${p.a}|${p.b}`).toMatchObject({ margem: 0, teto: 0, viva: 0 });
         // A recortado da janela editada (o caso da cena perto da borda da janela).
@@ -163,7 +163,7 @@ describe('costura da beira na divisa de chunk (B6, B14)', () => {
 
   it('longe da divisa o teto não muda (só a borda ganhou o halo)', () => {
     for (const p of PARES) {
-      const a = lado(gerarChunkRelevo(p.a[0], p.a[1], p.s, 'jogo'))!;
+      const a = lado(gerarChunkRelevo(p.a[0], p.a[1], p.s))!;
       const antigo = tetoDoRecuo(a.margem, N + 1, a.margem.length);
       for (let z = 4; z <= N - 4; z++) for (let x = 4; x <= N - 4; x++) {
         const i = z * (N + 1) + x;

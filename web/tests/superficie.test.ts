@@ -114,7 +114,6 @@ describe('configuração', () => {
       meia_vida_h: 72,
     });
     expect(BASE.velocidade).toMatchObject({
-      ativo: true,
       neve_funda: 0.5,
       atraso: 0.35,
       trilha: 0.6,
@@ -423,17 +422,8 @@ describe('determinismo e bordas', () => {
 describe('gancho de velocidade', () => {
   const p = centroTexel(3, 3);
 
-  it('é 1 com a regra desligada', () => {
-    // O JSON nasce LIGADO; aqui desligamos de propósito para provar o gancho.
-    const s = new Superficie(config({ velocidade: { ativo: false } }), mapa());
-    s.passo(2 * H, clima({ temperatura: 0, neve: 1 }), 3);
-    expect(s.amostrar(p.x, p.z).neve).toBe(1);
-    expect(s.fatorVelocidade(p.x, p.z)).toBe(1);
-    expect(s.ganhoEnergia(p.x, p.z)).toBe(0);
-  });
-
   it('atrasa na neve funda e devolve a velocidade na trilha', () => {
-    const s = new Superficie(config({ velocidade: { ativo: true } }), mapa());
+    const s = new Superficie(config(), mapa());
     s.passo(2 * H, clima({ temperatura: 0, neve: 1 }), 3);
     expect(s.amostrar(p.x, p.z).neve).toBeGreaterThan(0.5);
     expect(s.amostrar(p.x, p.z).pegada).toBe(0);

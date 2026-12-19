@@ -754,7 +754,7 @@ Pedido do operador depois de ver a A7b (2026-12-12).
 - **Lama × poça.** A casca de lama ([`relevo_view.ts`](../../web/src/relevo_view.ts))
   sobe até 5 cm por vértice (1 por célula): a poça rasa sumia sob ela e a funda
   a cortava em polígonos retos. Agora a lâmina com contorno (poças, lagos e
-  rios) lê o mesmo splat (`ligarSplatAgua`) e sobe `(1 − cobreNeve)·G·lama`
+  rios) lê o mesmo splat (`ligarSplatAgua`) e sobe `(1 − smoothstep(N))·G·lama`
   mais 1,5 cm (`FOLGA_LAMA_AGUA`): a borda volta a ser a linha d'água
   orgânica. A vala da pisada (afundar o vértice com A alto) vale só na neve;
   na lama ela desenhava a pegada como triângulos.

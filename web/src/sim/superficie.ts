@@ -124,12 +124,8 @@ export interface SuperficieConfig {
      */
     meia_vida_sem_neve_h?: number;
   };
+  /** Regra de terreno (sempre ligada, decisão do operador em 2026-11-29). */
   velocidade?: {
-    /**
-     * Regra de terreno LIGADA por decisão do operador em 2026-11-29; com
-     * `false` o gancho fica desligado e a neve é só visual.
-     */
-    ativo?: boolean;
     neve_funda?: number;
     atraso?: number;
     trilha?: number;
@@ -158,7 +154,7 @@ export const PADRAO: SuperficieConfig = {
   umidade: { chuva_hora: 0.5, secagem_meia_vida_h: 24, banhado: 0.8, banhado_entre: 0.35 },
   serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.0625, meia_vida_h: 720 },
   pisada: { raio: 0.4, pegada: 0.4, neve_baixa: 0.14, umidade: 0.1, meia_vida_h: 72, meia_vida_sem_neve_h: 0.6 },
-  velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3, lama: 0.25 },
+  velocidade: { neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3, lama: 0.25 },
 };
 
 /**
@@ -194,7 +190,6 @@ interface Resolvido {
   serapilheira: { por_estacao: number[]; taxa_hora: number; meia_vida_h: number };
   pisada: { raio: number; pegada: number; neve_baixa: number; umidade: number; meia_vida_h: number; meia_vida_sem_neve_h: number };
   velocidade: {
-    ativo: boolean;
     neve_funda: number;
     atraso: number;
     trilha: number;
@@ -294,7 +289,6 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
       meia_vida_sem_neve_h: positivo(pi.meia_vida_sem_neve_h, PADRAO.pisada!.meia_vida_sem_neve_h!),
     },
     velocidade: {
-      ativo: typeof ve.ativo === 'boolean' ? ve.ativo : PADRAO.velocidade!.ativo!,
       neve_funda: fracao(ve.neve_funda, PADRAO.velocidade!.neve_funda!),
       atraso: fracao(ve.atraso, PADRAO.velocidade!.atraso!),
       trilha: fracao(ve.trilha, PADRAO.velocidade!.trilha!),
@@ -762,14 +756,12 @@ export class Superficie {
   }
 
   /**
-   * Multiplicador de velocidade no ponto.
-   * A regra nasce LIGADA (`velocidade.ativo: true`, decisão do operador em
-   * 2026-11-29): a neve funda atrasa e a trilha compacta devolve a velocidade
-   * normal. Com `ativo: false` é SEMPRE 1.
+   * Multiplicador de velocidade no ponto (regra ligada por decisão do
+   * operador em 2026-11-29): a neve funda atrasa e a trilha compacta devolve
+   * a velocidade normal.
    */
   fatorVelocidade(x: number, z: number): number {
     const v = this.cfg.velocidade;
-    if (!v.ativo) return 1;
     const a = this.amostrar(x, z);
     // R4: a lama do banhado atrasa a marcha (a neve funda, quando há, manda).
     if (a.neve > v.neve_funda && a.pegada < v.trilha) return 1 - v.atraso;
@@ -785,10 +777,9 @@ export class Superficie {
     return this.lama[j * this.larguraTex + i];
   }
 
-  /** Bônus de energia por passo na neve funda (0 com a regra desligada/na trilha). */
+  /** Bônus de energia por passo na neve funda (0 fora dela ou na trilha). */
   ganhoEnergia(x: number, z: number): number {
     const v = this.cfg.velocidade;
-    if (!v.ativo) return 0;
     const a = this.amostrar(x, z);
     if (a.neve > v.neve_funda && a.pegada < v.trilha) return v.ganho_energia;
     return 0;

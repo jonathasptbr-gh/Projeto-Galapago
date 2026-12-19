@@ -61,8 +61,8 @@ describe('T6 — fundo de cratera sem vegetação, chão de terra e escombros', 
   it('o chão do chunk vira terra no fundo e fica igual longe da cratera', () => {
     const { selo } = cenario();
     const { cx, cz } = chunkDeCelula(Math.floor(selo.x), Math.floor(selo.z));
-    const limpo = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo');
-    const cratera = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo', { edicoes: [selo] });
+    const limpo = gerarChunkRelevo(cx, cz, SEMENTE);
+    const cratera = gerarChunkRelevo(cx, cz, SEMENTE, { edicoes: [selo] });
     const r = limpo.campo.resolucao, lado = TAMANHO_CHUNK * r + 1;
     const v = (x: number, z: number) => (Math.round((z - cz * TAMANHO_CHUNK) * r) * lado + Math.round((x - cx * TAMANHO_CHUNK) * r)) * 4;
     expect(cratera.pesos[v(selo.x, selo.z)]).toBeGreaterThan(240);
@@ -80,7 +80,7 @@ describe('T6 — fundo de cratera sem vegetação, chão de terra e escombros', 
     const { gx, gz } = baciaEm(0, 0, SEMENTE);
     const b = descreverBacia(gx, gz, SEMENTE, baseJogo);
     const { cx, cz } = chunkDeCelula(Math.floor(b.lagoX), Math.floor(b.lagoZ));
-    const c = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo');
+    const c = gerarChunkRelevo(cx, cz, SEMENTE);
     const r = c.campo.resolucao, lado = TAMANHO_CHUNK * r + 1;
     const ix = Math.round((Math.floor(b.lagoX) + 0.5 - cx * TAMANHO_CHUNK) * r);
     const iz = Math.round((Math.floor(b.lagoZ) + 0.5 - cz * TAMANHO_CHUNK) * r);

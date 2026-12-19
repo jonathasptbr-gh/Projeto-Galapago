@@ -49,7 +49,7 @@ function partidos(comTeto: boolean): { cortes: number; corpos: number } {
   let cortes = 0, corpos = 0;
   const cx0 = Math.floor(229 / TAMANHO_CHUNK), cz0 = Math.floor(-21 / TAMANHO_CHUNK);
   for (let cz = cz0 - 1; cz <= cz0 + 1; cz++) for (let cx = cx0 - 1; cx <= cx0 + 1; cx++) {
-    const c = gerarChunkRelevo(cx, cz, S, 'jogo');
+    const c = gerarChunkRelevo(cx, cz, S);
     const margem = margemDoCampo(c);
     const lamina = margem && laminaDoCampo(c);
     if (!margem || !lamina) continue;

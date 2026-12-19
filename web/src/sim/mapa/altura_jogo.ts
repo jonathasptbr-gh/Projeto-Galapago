@@ -14,15 +14,12 @@ import { alturaEm, chaoDaCelula, criarCampoNiveis, type CampoNiveis } from '../n
 import { SEMENTE_MUNDO } from './campo';
 import { NIVEL_MAR_RELEVO, RESOLUCAO_RELEVO, alturaProcedural } from './relevo';
 
-/** O perfil do jogo. */
-export const PERFIL_JOGO = 'jogo' as const;
-
 /** Superfície do mar (y). */
 export const Y_MAR_JOGO = NIVEL_MAR_RELEVO;
 
 /** Altura procedural do perfil do jogo num vértice da treliça (Float32, como no campo). */
 function amostraJogo(x: number, z: number, semente: number): number {
-  return Math.fround(alturaProcedural(x, z, semente, PERFIL_JOGO));
+  return Math.fround(alturaProcedural(x, z, semente));
 }
 
 /** Campo de níveis do jogo para o retângulo de células `[x0, x0+largura) × [z0, z0+altura)`. */
@@ -36,7 +33,7 @@ export function campoDoJogo(
   anterior?: CampoNiveis,
 ): CampoNiveis {
   return criarCampoNiveis([x0, z0], largura, altura, RESOLUCAO_RELEVO, (x, z) =>
-    alturaProcedural(x, z, semente, PERFIL_JOGO),
+    alturaProcedural(x, z, semente),
   anterior);
 }
 

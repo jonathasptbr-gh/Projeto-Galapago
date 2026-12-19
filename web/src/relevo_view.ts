@@ -28,8 +28,9 @@ import { lerVolume, type Volume } from './sim/relevo';
  * - **vértice**: calcula posição e normal de MUNDO (com `#ifdef USE_INSTANCING`,
  *   como o `chao_view.ts`), amostra o splat `R`/`G`/`A` ali e levanta
  *   `R·neve + (1 − smoothstep(N))·G·lama`, MENOS a vala da trilha
- *   (`smoothstep(vala_borda, A)·vala`). Paredes (`normalY ≤ 0.55`) não
- *   levantam: ficam onde estão e o fragmento as descarta.
+ *   (`smoothstep(vala_borda, A)·vala·smoothstep(N)`, só na neve). Paredes
+ *   (`normalY ≤ 0.55`) não levantam: ficam onde estão e o fragmento as
+ *   descarta.
  * - **fragmento**: amostra o splat DE NOVO em `vRelevoXZ` (é o que tira a
  *   borda serrilhada: R/G por vértice faziam a cobertura seguir os triângulos)
  *   e decide cobertura, descarte, cor e trilha ali, com o limiar do

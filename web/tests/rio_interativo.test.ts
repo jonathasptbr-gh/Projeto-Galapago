@@ -227,7 +227,7 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
       const [ax, az] = mundo(mapa, { x, y: z });
       const s = { x: ax, z: az, ...SELO_RELEVO.cratera };
       const { cx, cz } = chunkDeCelula(Math.floor(ax), Math.floor(az));
-      const g = geometriaAguaInterior(gerarChunkRelevo(cx, cz, S, 'jogo'), (px, pz) => pesoAguaEditavel([s], px, pz));
+      const g = geometriaAguaInterior(gerarChunkRelevo(cx, cz, S), (px, pz) => pesoAguaEditavel([s], px, pz));
       g?.dispose();
       return g !== null;
     });
@@ -236,7 +236,7 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
     aplicarEdicoes(mapa.relevo!, [selo]);
     const agua = campoAguaDaJanela(mapa, aguaJson);
     const { cx, cz } = chunkDeCelula(Math.floor(wx), Math.floor(wz));
-    const c = gerarChunkRelevo(cx, cz, S, 'jogo', { fonte: mapa.relevo });
+    const c = gerarChunkRelevo(cx, cz, S, { fonte: mapa.relevo });
     const fixa = geometriaAguaInterior(c, (x, z) => pesoAguaEditavel([selo], x, z))!;
     // A7b: o trecho solto é só o selo + 1,5 célula; a costura fica perto da
     // cratera, que primeiro enche com o rio (o nível da grade volta ao do rio).
@@ -272,7 +272,7 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
     const [wx, wz] = mundo(mapa, rio);
     const selo: EdicaoRelevo = { x: wx, z: wz, ...SELO_RELEVO.cratera };
     const { cx, cz } = chunkDeCelula(Math.floor(wx), Math.floor(wz));
-    const c = gerarChunkRelevo(cx, cz, S, 'jogo');
+    const c = gerarChunkRelevo(cx, cz, S);
     const inteira = geometriaAguaInterior(c)!;
     const solta = geometriaAguaInterior(c, (x, z) => trechoSolto([selo], x, z));
     const tri = (g: typeof inteira | null) => (g ? g.getIndex()!.count / 3 : 0);

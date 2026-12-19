@@ -1,24 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import {
-  alturaRelevo,
-  cobreLama,
-  cobreNeve,
-  cobreTrilha,
-  lerVolume,
-  PADRAO,
-  valaRelevo,
-  type Volume,
-} from '../src/sim/relevo';
+import { cobreLama, lerVolume, PADRAO, type Volume } from '../src/sim/relevo';
 import { criarChao } from '../src/chao_view';
 import { criarRelevo } from '../src/relevo_view';
 import superficieJson from '../src/data/superficie.json';
 
 /**
- * Relevo volumétrico (C6): a CONTA (quanto a casca levanta) é provada pelos
- * números; o desenho é um PATCH de shader, então as últimas provas checam a
- * INJEÇÃO no fonte real do three (`THREE.ShaderLib.lambert`) e a duplicação da
- * malha, sem executar GLSL — o WebGL local perde o contexto na cena inteira.
+ * Relevo volumétrico (C6): a conta de quanto a casca levanta mora no shader;
+ * aqui se provam a leitura dos números (`lerVolume`, `cobreLama`) e, como o
+ * desenho é um PATCH de shader, a INJEÇÃO no fonte real do three
+ * (`THREE.ShaderLib.lambert`) e a duplicação da malha, sem executar GLSL — o
+ * WebGL local perde o contexto na cena inteira.
  */
 
 const VOLUME = superficieJson.visual.volume as Volume;
@@ -52,74 +44,8 @@ function chaoDeProva(): ReturnType<typeof criarChao> {
   return criarChao(new THREE.MeshLambertMaterial(), superficieJson);
 }
 
-describe('relevo (regra pura)', () => {
-  it('sem neve e sem umidade o chão não levanta', () => {
-    expect(alturaRelevo(0, 0, VOLUME)).toBe(0);
-    // Negativo e NaN caem em 0 (nada de altura negativa).
-    expect(alturaRelevo(-1, -2, VOLUME)).toBe(0);
-    expect(alturaRelevo(Number.NaN, Number.NaN, VOLUME)).toBe(0);
-    // Só uma das máscaras inválida vira 0 NAQUELE canal: a outra continua.
-    expect(alturaRelevo(Number.NaN, 0.8, VOLUME)).toBeCloseTo(alturaRelevo(0, 0.8, VOLUME), 6);
-    expect(alturaRelevo(0.8, Number.NaN, VOLUME)).toBeGreaterThan(0);
-  });
-
-  it('a altura cresce com a neve e com a umidade', () => {
-    const neveBaixa = alturaRelevo(0.3, 0, VOLUME);
-    const neveAlta = alturaRelevo(0.6, 0, VOLUME);
-    expect(neveBaixa).toBeGreaterThan(0);
-    expect(neveAlta).toBeGreaterThan(neveBaixa);
-
-    const lamaFraca = alturaRelevo(0, 0.5, VOLUME);
-    const lamaForte = alturaRelevo(0, 0.9, VOLUME);
-    expect(lamaFraca).toBeGreaterThan(0);
-    expect(lamaForte).toBeGreaterThan(lamaFraca);
-  });
-
-  it('a neve domina: cobre a lama e levanta mais que ela', () => {
-    // Com R = 1 a neve cobre por inteiro: a altura é só a da neve.
-    expect(alturaRelevo(1, 1, VOLUME)).toBeCloseTo(VOLUME.neve_altura, 6);
-    expect(alturaRelevo(1, 1, VOLUME)).toBeGreaterThan(alturaRelevo(0, 1, VOLUME));
-    expect(VOLUME.neve_altura).toBeGreaterThan(VOLUME.lama_altura);
-    expect(cobreLama(1, 1, VOLUME)).toBe(0);
-  });
-
-  it('a lama some onde a neve cobre', () => {
-    // Umidade máxima sem neve: lama cheia.
-    expect(cobreLama(1, 0, VOLUME)).toBeCloseTo(1, 6);
-    expect(alturaRelevo(0, 1, VOLUME)).toBeCloseTo(VOLUME.lama_altura, 6);
-    // A mesma umidade com neve cheia não levanta nada de lama.
-    expect(cobreLama(1, 1, VOLUME)).toBe(0);
-    expect(alturaRelevo(1, 1, VOLUME)).toBeCloseTo(VOLUME.neve_altura, 6);
-  });
-
-  it('entrada absurda não produz NaN nem negativo', () => {
-    const casos: [number, number][] = [
-      [Number.NaN, Number.NaN],
-      [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY],
-      [99, 99],
-      [-99, 99],
-      [0.001, Number.NaN],
-    ];
-    for (const [neve, umidade] of casos) {
-      const h = alturaRelevo(neve, umidade, VOLUME);
-      expect(Number.isFinite(h)).toBe(true);
-      expect(h).toBeGreaterThanOrEqual(0);
-      expect(h).toBeLessThanOrEqual(VOLUME.neve_altura + VOLUME.lama_altura);
-    }
-  });
-});
-
-describe('cobertura de neve e de lama', () => {
+describe('cobertura de lama', () => {
   it('as bordas do JSON viram 0 e 1 (e o meio fica entre eles)', () => {
-    const [n0, n1] = VOLUME.neve_borda;
-    expect(cobreNeve(0, VOLUME)).toBe(0);
-    expect(cobreNeve(n0, VOLUME)).toBe(0);
-    expect(cobreNeve((n0 + n1) / 2, VOLUME)).toBeGreaterThan(0);
-    expect(cobreNeve((n0 + n1) / 2, VOLUME)).toBeLessThan(1);
-    expect(cobreNeve(n1, VOLUME)).toBe(1);
-    expect(cobreNeve(1, VOLUME)).toBe(1);
-    expect(cobreNeve(Number.NaN, VOLUME)).toBe(0);
-
     const [l0, l1] = VOLUME.lama_borda;
     expect(cobreLama(0, 0, VOLUME)).toBe(0);
     expect(cobreLama(l0, 0, VOLUME)).toBe(0);
@@ -130,13 +56,16 @@ describe('cobertura de neve e de lama', () => {
 
   it('a lama é o complemento da neve: cobreLama = lama·(1 − neve)', () => {
     const umidade = 1;
-    const comNeve = cobreLama(umidade, 1, VOLUME);
-    expect(comNeve).toBeCloseTo(0, 6);
+    expect(cobreLama(umidade, 1, VOLUME)).toBeCloseTo(0, 6);
     expect(cobreLama(umidade, 0, VOLUME)).toBeCloseTo(1, 6);
-    // Meia neve: a lama perde exatamente a fração coberta.
-    const neve = 0.4;
-    const coberta = cobreNeve(neve, VOLUME);
-    expect(cobreLama(umidade, neve, VOLUME)).toBeCloseTo(1 - coberta, 6);
+    // Neve abaixo da borda não tira lama; neve no meio da borda tira uma parte.
+    const [n0, n1] = VOLUME.neve_borda;
+    expect(cobreLama(umidade, n0, VOLUME)).toBeCloseTo(1, 6);
+    const meia = cobreLama(umidade, (n0 + n1) / 2, VOLUME);
+    expect(meia).toBeGreaterThan(0);
+    expect(meia).toBeLessThan(1);
+    expect(cobreLama(umidade, n1, VOLUME)).toBe(0);
+    expect(cobreLama(umidade, Number.NaN, VOLUME)).toBeCloseTo(1, 6);
   });
 
   it('a reserva do código repete o JSON', () => {
@@ -152,32 +81,6 @@ describe('cobertura de neve e de lama', () => {
 });
 
 describe('trilha: cor e vala (2026-11-30)', () => {
-  it('a cobertura da trilha segue `trilha_borda` em A', () => {
-    const [t0, t1] = VOLUME.trilha_borda;
-    expect(cobreTrilha(0, VOLUME)).toBe(0);
-    expect(cobreTrilha(t0, VOLUME)).toBe(0);
-    expect(cobreTrilha((t0 + t1) / 2, VOLUME)).toBeGreaterThan(0);
-    expect(cobreTrilha((t0 + t1) / 2, VOLUME)).toBeLessThan(1);
-    expect(cobreTrilha(t1, VOLUME)).toBe(1);
-    expect(cobreTrilha(1, VOLUME)).toBe(1);
-    expect(cobreTrilha(Number.NaN, VOLUME)).toBe(0);
-    // Uma pegada ISOLADA (um carimbo, A = 0,40) já pinta parte da trilha: é o
-    // que faz a marca aparecer sem geometria.
-    expect(cobreTrilha(0.4, VOLUME)).toBeGreaterThan(0.5);
-  });
-
-  it('a vala só abre com A alto (passagem repetida) e nunca passa de `vala`', () => {
-    const [v0] = VOLUME.vala_borda;
-    expect(valaRelevo(0, VOLUME)).toBe(0);
-    expect(valaRelevo(0.3, VOLUME)).toBe(0);
-    expect(valaRelevo(v0, VOLUME)).toBe(0);
-    // Meio da rampa: abre devagar; A cheio: a vala inteira.
-    expect(valaRelevo((VOLUME.vala_borda[0] + VOLUME.vala_borda[1]) / 2, VOLUME)).toBeGreaterThan(0);
-    expect(valaRelevo(1, VOLUME)).toBeCloseTo(VOLUME.vala, 6);
-    expect(valaRelevo(Number.NaN, VOLUME)).toBe(0);
-    expect(valaRelevo(-5, VOLUME)).toBe(0);
-  });
-
   it('a trilha é mais ESCURA que a neve e a vala não cava abaixo do chão', () => {
     const neve = VOLUME.cor_neve;
     const trilha = VOLUME.cor_trilha;
@@ -187,9 +90,9 @@ describe('trilha: cor e vala (2026-11-30)', () => {
     // Azul-acinzentada: o azul é o canal mais alto.
     expect(trilha[2]).toBeGreaterThan(trilha[0]);
     expect(trilha[2]).toBeGreaterThan(trilha[1]);
-    // Mesmo com neve cheia e trilha cheia, o deslocamento fica ACIMA do chão
-    // (senão a casca entraria no terreno).
-    expect(alturaRelevo(1, 0, VOLUME) - valaRelevo(1, VOLUME)).toBeGreaterThan(0);
+    // Com neve cheia e trilha cheia, a neve levanta mais do que a vala afunda
+    // (o shader ainda grampeia em 0, senão a casca entraria no terreno).
+    expect(VOLUME.neve_altura - VOLUME.vala).toBeGreaterThan(0);
   });
 
   it('a reserva do código repete a trilha do JSON', () => {

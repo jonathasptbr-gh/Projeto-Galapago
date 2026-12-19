@@ -115,8 +115,8 @@ describe('água A5 — fluidez no mundo (semente 42)', () => {
 
   it('a malha do lago/rio leva o fluxo, e os chunks vizinhos concordam na divisa', () => {
     // Chunks (9,-5) e (9,-6): o lago e o rio que chega nele.
-    const a = gerarChunkRelevo(9, -5, 42, 'jogo');
-    const b = gerarChunkRelevo(9, -6, 42, 'jogo');
+    const a = gerarChunkRelevo(9, -5, 42);
+    const b = gerarChunkRelevo(9, -6, 42);
     const fa = geometriaAguaInterior(a)!.getAttribute('fluxoAgua');
     const fb = geometriaAguaInterior(b)!.getAttribute('fluxoAgua');
     const lado = a.campo.largura * a.campo.resolucao + 1;

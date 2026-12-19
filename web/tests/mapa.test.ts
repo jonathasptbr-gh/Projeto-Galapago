@@ -324,7 +324,7 @@ describe('mundo sem mar e sem borda (G1)', () => {
       expect(Number.isFinite(h)).toBe(true);
       expect(h).toBeGreaterThan(0.029);
       expect(nivelDeJogo(h)).toBeGreaterThanOrEqual(1);
-      expect(rotuloBioma(pesosHabitat(x, z, h), h)).not.toBe('oceano');
+      expect(rotuloBioma(pesosHabitat(x, z, h))).not.toBe('oceano');
     }
     let menor = Infinity;
     for (let z = -2048; z < 2048; z += 7) {
@@ -363,7 +363,7 @@ describe('calibração dos biomas', () => {
       for (let x = -192; x < 192; x += 2) {
         amostras++;
         const h = elevacao(x, z);
-        const bioma = rotuloBioma(pesosHabitat(x, z, h), h);
+        const bioma = rotuloBioma(pesosHabitat(x, z, h));
         if (bioma === 'oceano') continue;
         terra++;
         contagem.set(bioma, (contagem.get(bioma) ?? 0) + 1);
@@ -406,7 +406,7 @@ describe('início do mundo', () => {
     expect(nivelDeJogo(h)).toBeGreaterThanOrEqual(1);
     expect(nivelDeJogo(h)).toBeLessThanOrEqual(4);
     expect(declive(x, z)).toBeLessThanOrEqual(0.5);
-    const bioma = rotuloBioma(pesosHabitat(x, z, h), h);
+    const bioma = rotuloBioma(pesosHabitat(x, z, h));
     // R4: o banhado do lago comum (bioma pântano) também serve de início.
     expect(['planicie', 'floresta', 'margem', 'pantano']).toContain(bioma);
     let menor = Infinity;
@@ -436,7 +436,7 @@ describe('cotas globais do mundo', () => {
     for (let z = -1024; z < 1024; z += 24) {
       for (let x = -1024; x < 1024; x += 24) {
         const h = elevacao(x, z);
-        const bioma = rotuloBioma(pesosHabitat(x, z, h), h);
+        const bioma = rotuloBioma(pesosHabitat(x, z, h));
         c[bioma]++;
         if (bioma === 'pantano' && brejoDePassagem(x, z, SEMENTE_MUNDO, baseJogo) > 0.05) brejos++;
         amostras++;

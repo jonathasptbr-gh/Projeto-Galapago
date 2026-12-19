@@ -256,12 +256,12 @@ function celulaDeMundo(
     celula = { nivel: alturas[lz][lx], bioma: mapa.biomas[lz][lx] };
   } else {
     const h = elevacao(x, z, semente);
-    if (h <= 0 || aguaFixaEm(x + 0.5, z + 0.5, semente)) {
+    if (aguaFixaEm(x + 0.5, z + 0.5, semente)) {
       celula = { nivel: 0, bioma: 'oceano' };
     } else {
       const u = umidade(x, z, h, semente);
-      const pesos = pesosHabitat(x, z, h, u, undefined, undefined, undefined, semente);
-      celula = { nivel: nivelDeJogo(h), bioma: rotuloBioma(pesos, h) };
+      const pesos = pesosHabitat(x, z, h, u, undefined, undefined, semente);
+      celula = { nivel: nivelDeJogo(h), bioma: rotuloBioma(pesos) };
     }
   }
   memo.set(chave, celula);

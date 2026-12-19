@@ -54,7 +54,7 @@ export function aguaDoJogo(semente: number): AguaNoPonto {
   return (x, z) => {
     const { agua } = aguaComBordaEm(x, z, semente);
     if (!agua) return null;
-    return { chao: alturaProcedural(x, z, semente, 'jogo'), nivel: agua.nivel };
+    return { chao: alturaProcedural(x, z, semente), nivel: agua.nivel };
   };
 }
 

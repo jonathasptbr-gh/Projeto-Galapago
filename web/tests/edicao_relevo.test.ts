@@ -109,14 +109,14 @@ describe('T6 — selos do relevo (puro)', () => {
     aplicarEdicoes(mapa.relevo!, [selo]);
     expect(chunksDoSelo(selo)).toEqual(expect.arrayContaining([[cx, cz], [cx + 1, cz]]));
     for (const [qx, qz] of [[cx, cz], [cx + 1, cz]] as const) {
-      const avulso = gerarChunkRelevo(qx, qz, SEMENTE, 'jogo', { edicoes: [selo] });
-      const copiado = gerarChunkRelevo(qx, qz, SEMENTE, 'jogo', { fonte: mapa.relevo });
+      const avulso = gerarChunkRelevo(qx, qz, SEMENTE, { edicoes: [selo] });
+      const copiado = gerarChunkRelevo(qx, qz, SEMENTE, { fonte: mapa.relevo });
       expect(Array.from(avulso.campo.base)).toEqual(Array.from(copiado.campo.base));
       expect(Array.from(avulso.normais)).toEqual(Array.from(copiado.normais));
       expect((copiado.campo as CampoEditavel).edicoes).toBe(1);
     }
-    const a = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo', { edicoes: [selo] });
-    const b = gerarChunkRelevo(cx + 1, cz, SEMENTE, 'jogo', { edicoes: [selo] });
+    const a = gerarChunkRelevo(cx, cz, SEMENTE, { edicoes: [selo] });
+    const b = gerarChunkRelevo(cx + 1, cz, SEMENTE, { edicoes: [selo] });
     for (let j = -1; j <= 33; j++) {
       expect(a.campo.base[indiceNivel(a.campo, 32, j)]).toBe(b.campo.base[indiceNivel(b.campo, 0, j)]);
     }
@@ -261,8 +261,8 @@ describe('T6 — água, troca de janela e save', () => {
     ];
     const lido = parseSave(serializarSave(criarSave(SEMENTE, [1, 2], {}, VERSAO_GERADOR, selos)));
     expect(lido.relevo).toEqual(selos);
-    const a = gerarChunkRelevo(7, -3, SEMENTE, 'jogo', { edicoes: selos });
-    const b = gerarChunkRelevo(7, -3, SEMENTE, 'jogo', { edicoes: lido.relevo });
+    const a = gerarChunkRelevo(7, -3, SEMENTE, { edicoes: selos });
+    const b = gerarChunkRelevo(7, -3, SEMENTE, { edicoes: lido.relevo });
     expect(Array.from(b.campo.base)).toEqual(Array.from(a.campo.base));
     expect(validarSave({ versao: 1, gerador: 1, semente: 3, posicao: [0, 0], edits: {} })).toEqual([]);
     expect(validarSave({ ...lido, relevo: [{ x: 0, z: 0, raio: -1, altura: 1 }] })).not.toEqual([]);

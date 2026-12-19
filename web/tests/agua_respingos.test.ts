@@ -27,13 +27,13 @@ describe('A5d — nível no contato e máscara da lâmina desenhada', () => {
         const f = aguaFixaEm(gx, gz, semente);
         if (!f || f.tipo !== 'rio') continue;
         if (aguaFixaEm(Math.floor(gx) + 0.5, Math.floor(gz) + 0.5, semente)) continue;
-        if (f.nivel - alturaProcedural(gx, gz, semente, 'jogo') <= 0.2) continue;
+        if (f.nivel - alturaProcedural(gx, gz, semente) <= 0.2) continue;
         x = gx; z = gz;
         break busca;
       }
     }
     const fixa = aguaFixaEm(x, z, semente)!;
-    const leito = alturaProcedural(x, z, semente, 'jogo');
+    const leito = alturaProcedural(x, z, semente);
     expect(fixa).not.toBeNull();
     expect(aguaFixaEm(Math.floor(x) + 0.5, Math.floor(z) + 0.5, semente)).toBeNull();
     expect(fixa.nivel - leito).toBeGreaterThan(0.2);

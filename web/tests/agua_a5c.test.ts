@@ -17,7 +17,7 @@ function viradasDaMargem(semente: number, ox: number, oz: number): [number[], nu
   const borda = new Float32Array(lado * lado);
   for (let z = 0; z < lado; z++) for (let x = 0; x < lado; x++) {
     const wx = ox + (x - HALO) * P, wz = oz + (z - HALO) * P, k = z * lado + x;
-    chao[k] = alturaProcedural(wx, wz, semente, 'jogo');
+    chao[k] = alturaProcedural(wx, wz, semente);
     const e = aguaComBordaEm(wx, wz, semente);
     borda[k] = e.borda;
     if (e.agua) nivel[k] = e.agua.nivel;

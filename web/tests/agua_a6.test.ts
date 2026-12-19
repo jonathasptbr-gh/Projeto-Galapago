@@ -68,8 +68,8 @@ describe('água A6 — pântano parado e turvo (só desenho)', () => {
 
   it('a lâmina leva a turbidez por vértice e os chunks vizinhos concordam na divisa', () => {
     const cx = Math.floor(pantano.lagoX / 16), cz = Math.floor(pantano.lagoZ / 16);
-    const a = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo');
-    const b = gerarChunkRelevo(cx - 1, cz, SEMENTE, 'jogo');
+    const a = gerarChunkRelevo(cx, cz, SEMENTE);
+    const b = gerarChunkRelevo(cx - 1, cz, SEMENTE);
     const ta = geometriaAguaInterior(a)!.getAttribute('turvoAgua');
     const tb = geometriaAguaInterior(b)!.getAttribute('turvoAgua');
     const lado = a.campo.largura * a.campo.resolucao + 1;
@@ -81,7 +81,7 @@ describe('água A6 — pântano parado e turvo (só desenho)', () => {
     }
     // Lago comum: lâmina inteira com turbidez zero.
     const lx = Math.floor(lagoComum.lagoX / 16), lz = Math.floor(lagoComum.lagoZ / 16);
-    const comum = laminaDoCampo(gerarChunkRelevo(lx, lz, SEMENTE, 'jogo'))!;
+    const comum = laminaDoCampo(gerarChunkRelevo(lx, lz, SEMENTE))!;
     expect(comum.turvo.every((t) => t === 0)).toBe(true);
   });
 

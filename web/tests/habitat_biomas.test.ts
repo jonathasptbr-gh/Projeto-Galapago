@@ -42,7 +42,7 @@ describe('pesos e materiais', () => {
   it('sem água medida não há margem nem pântano', () => {
     for (let i = 0; i < 300; i++) {
       const x = i * 13 - 2000, z = i * 7 - 900;
-      const p = pesosBioma(x, z, undefined, undefined, undefined, undefined, undefined, SEMENTE_MUNDO, SEM_AGUA);
+      const p = pesosBioma(x, z, undefined, undefined, undefined, undefined, SEMENTE_MUNDO, SEM_AGUA);
       expect(p[0]).toBe(0);
       expect(p[4]).toBe(0);
     }

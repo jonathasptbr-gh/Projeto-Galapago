@@ -1,37 +1,19 @@
 /**
- * RELEVO DO CHÃO — LÓGICA PURA (fatia C6 do plano de clima).
+ * RELEVO DO CHÃO — números e leitura (fatia C6 do plano de clima).
  *
- * O operador pediu neve e lama com volume: o chão da C4 tem cor de neve, trilha
- * e umidade, mas é liso. Aqui mora a CONTA que decide quanto a casca de relevo
- * levanta em cada ponto; o desenho (malha duplicada + patch de shader) é
- * `web/src/relevo_view.ts`.
+ * A casca de neve e lama é desenhada pela `web/src/relevo_view.ts`: a conta de
+ * quanto ela levanta (neve, lama) e afunda (vala da trilha, só na neve) mora
+ * no shader de lá, e é ele que vale. Aqui fica só o que a CPU também lê:
  *
- * Duas máscaras do splat da `sim/superficie.ts` mandam:
- *
- * - **R (neve)**: levanta `neve_altura` em unidades de mundo. A neve cobre a
- *   lama, então onde ela cobre a lama não levanta nada.
- * - **G (umidade)**: levanta `lama_altura`, mas só onde a neve ainda NÃO cobre:
- *   lama e neve não somam no mesmo ponto (a neve está por cima).
- * - **A (pegada)**: AFUNDA `vala` onde a trilha está compactada (A alto). A
- *   casca desenha a trilha primeiro na COR (neve compactada, `cor_trilha`) e
- *   perturba a normal no fragmento; a vala é o degrau de geometria que só
- *   aparece depois de várias passadas no mesmo texel — o deslocamento é por
- *   vértice (1 vértice por célula), então uma pegada isolada de 0,26 unidade de
- *   raio não teria como ser cavada por ele.
- *
- * A cobertura usa `smoothstep` das bordas do JSON, então a casca não tem
- * degrau: é a mesma borda orgânica que o shader do chão pinta.
+ * - `lerVolume`: resolve `dados/superficie.json` → `visual.volume` (cópia em
+ *   `web/src/data/`) contra o `PADRAO`, que repete os MESMOS valores, no
+ *   padrão de `sim/superficie.ts` e `sim/folhagem.ts`; o desenho lê por aqui.
+ * - `cobreLama`: quanto a lama cobre o chão onde a neve ainda não cobre, com
+ *   a mesma borda `smoothstep` do shader; as pegadas de lama leem por aqui.
  *
  * PURO, como o resto da `sim/`: sem DOM, sem `three`, sem `Math.random`, sem
  * relógio. Entrada NaN/negativa vira 0; o resultado é sempre finito e ≥ 0.
- *
- * Unidades: altura em unidades de mundo (1 unidade = 1 célula do mapa), a mesma
- * escala do deslocamento do vértice em `relevo_view.ts`.
- *
- * Números de desenho: `dados/superficie.json` → `visual.volume` (cópia em
- * `web/src/data/`); o `PADRAO` abaixo repete os MESMOS valores, no padrão de
- * `sim/superficie.ts` e `sim/folhagem.ts`. A sim NÃO lê essa seção: é só
- * desenho.
+ * A sim NÃO lê esses números: são só desenho.
  */
 
 import { clamp01, smoothstep } from './rng';
@@ -179,63 +161,11 @@ function cobertura(x: number, [a, b]: [number, number]): number {
   return b > a ? smoothstep(a, b, x) : x >= a ? 1 : 0;
 }
 
-/** Quanto a neve cobre o chão (0..1): só a máscara R interessa. */
-export function cobreNeve(neve: number, cfg: VolumeCfg): number {
-  return cobertura(fracao(neve), lerVolume(cfg).neve_borda);
-}
-
 /**
  * Quanto a lama cobre o chão (0..1). A neve cobre a lama: o fator
- * `(1 − cobreNeve)` é o que impede as duas de levantarem no mesmo ponto.
+ * `(1 − cobertura da neve)` é o que impede as duas de levantarem no mesmo ponto.
  */
 export function cobreLama(umidade: number, neve: number, cfg: VolumeCfg): number {
   const v = lerVolume(cfg);
   return cobertura(fracao(umidade), v.lama_borda) * (1 - cobertura(fracao(neve), v.neve_borda));
-}
-
-/**
- * Cobertura da TRILHA em 0..1: quanto da neve compactada aparece, entre as
- * bordas `trilha_borda` do A do splat. É a máscara da cor e do bump da trilha.
- */
-export function cobreTrilha(pegada: number, cfg: VolumeCfg): number {
-  return cobertura(fracao(pegada), lerVolume(cfg).trilha_borda);
-}
-
-/**
- * Quanto a casca AFUNDA na trilha, em unidades de mundo (≥ 0):
- *
- * ```
- * vala = smoothstep(vala_borda) · vala
- * ```
- *
- * `vala_borda` é alta de propósito (0,55–0,95 de A): só a passagem REPETIDA no
- * mesmo texel cava geometria. A pegada isolada aparece pela cor e pelo bump —
- * o deslocamento é por vértice e a malha tem ~1 vértice por célula, então não
- * teria resolução para cavar um disco de 0,26 unidade.
- */
-export function valaRelevo(pegada: number, cfg: VolumeCfg): number {
-  const v = lerVolume(cfg);
-  const vala = cobertura(fracao(pegada), v.vala_borda) * v.vala;
-  return Number.isFinite(vala) && vala > 0 ? vala : 0;
-}
-
-/**
- * Altura do relevo em unidades de mundo:
- *
- * ```
- * altura = neve·neve_altura + (1 − cobreNeve)·umidade·lama_altura
- * ```
- *
- * Grampeado em 0..1 na entrada e ≥ 0 na saída; NaN e negativo viram 0.
- *
- * Esta função é só o que LEVANTA. O que AFUNDA é `valaRelevo`, subtraído pelo
- * desenho: `alturaFinal = alturaRelevo(...) − valaRelevo(...)`.
- */
-export function alturaRelevo(neve: number, umidade: number, cfg: VolumeCfg): number {
-  const v = lerVolume(cfg);
-  const n = fracao(neve);
-  const u = fracao(umidade);
-  const neveCobre = cobertura(n, v.neve_borda);
-  const altura = n * v.neve_altura + (1 - neveCobre) * u * v.lama_altura;
-  return Number.isFinite(altura) && altura > 0 ? altura : 0;
 }

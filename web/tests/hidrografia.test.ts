@@ -26,7 +26,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     const lago = aguaFixaEm(b.lagoX, b.lagoZ)!;
     expect(lago?.tipo).toBe('lago');
     expect(lago.nivel).toBeCloseTo(b.nivelLago, 5);
-    expect(alturaProcedural(b.lagoX, b.lagoZ, S, 'jogo')).toBeLessThan(lago.nivel);
+    expect(alturaProcedural(b.lagoX, b.lagoZ, S)).toBeLessThan(lago.nivel);
     expect(aguaFixaEm(sx + 0.5, sz + 0.5)).toBeNull();
     const x = Math.floor(b.lagoX), z = Math.floor(b.lagoZ);
     const mapa = gerarJanela(Math.floor((sx - 40) / 16) * 16, Math.floor((sz - 40) / 16) * 16);
@@ -38,7 +38,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     expect(g.campo(c).agua).toBeGreaterThan(0);
     expect(g.chao[g.indice(c)] + g.campo(c).agua).toBeCloseTo(aguaFixaEm(x + 0.5, z + 0.5)!.nivel, 5);
     const { cx, cz } = chunkDeCelula(x, z);
-    const geo = geometriaAguaInterior(gerarChunkRelevo(cx, cz, S, 'jogo'));
+    const geo = geometriaAguaInterior(gerarChunkRelevo(cx, cz, S));
     expect(geo).not.toBeNull();
     expect(geo!.getIndex()!.count).toBeGreaterThan(0);
     const pos = geo!.getAttribute('position');
@@ -92,7 +92,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
           if (barraDoLago(b, x, z) > -0.3) continue;
           const agua = aguaFixaEm(x, z);
           expect(agua, `trecho molhado ${gx},${gz}:${i}`).not.toBeNull();
-          expect(alturaProcedural(x, z, S, 'jogo')).toBeLessThan(agua!.nivel);
+          expect(alturaProcedural(x, z, S)).toBeLessThan(agua!.nivel);
         }
         if (!r.afluente) {
           expect(r.niveis.at(-1)).toBe(b.nivelLago);
@@ -157,11 +157,11 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
   it('borda entre chunks e regiões, 10.000 pares de mundo, não depende da ordem', () => {
     const b = baciaInicial();
     const { cx, cz } = chunkDeCelula(Math.floor(b.lagoX), Math.floor(b.lagoZ));
-    const a = gerarChunkRelevo(cx, cz, S, 'jogo');
-    const vizinho = gerarChunkRelevo(cx + 1, cz, S, 'jogo');
+    const a = gerarChunkRelevo(cx, cz, S);
+    const vizinho = gerarChunkRelevo(cx + 1, cz, S);
     for (let j = 0; j <= 32; j++) {
       const wz = cz * 16 + j / 2;
-      expect(alturaProcedural((cx + 1) * 16, wz, S, 'jogo')).toBeCloseTo(a.campo.base[(j + 1) * 35 + 33], 5);
+      expect(alturaProcedural((cx + 1) * 16, wz, S)).toBeCloseTo(a.campo.base[(j + 1) * 35 + 33], 5);
       expect(a.campo.base[(j + 1) * 35 + 33]).toBe(vizinho.campo.base[(j + 1) * 35 + 1]);
     }
     const ca = gerarChunk(cx, cz), cb = gerarChunk(cx + 1, cz);
@@ -172,16 +172,16 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
       const z = Math.floor(i / 100) * 16 - 800;
       pontos.push([x, z]);
     }
-    const antes = pontos.map(([x, z]) => [aguaFixaEm(x, z), alturaProcedural(x, z, S, 'jogo')]);
+    const antes = pontos.map(([x, z]) => [aguaFixaEm(x, z), alturaProcedural(x, z, S)]);
     pontos.reverse();
     for (let i = 0; i < pontos.length; i++) {
       const [x, z] = pontos[i];
-      expect([aguaFixaEm(x, z), alturaProcedural(x, z, S, 'jogo')]).toEqual(antes[antes.length - 1 - i]);
+      expect([aguaFixaEm(x, z), alturaProcedural(x, z, S)]).toEqual(antes[antes.length - 1 - i]);
       // 10 mil pares ladeando bordas de chunk, inclusive divisores de bacia:
       // o leito escavado não pode criar degrau na malha compartilhada.
       const zz = z + (i * 0.6180339887 % 16);
-      const left = alturaProcedural(x - 0.001, zz, S, 'jogo');
-      const right = alturaProcedural(x + 0.001, zz, S, 'jogo');
+      const left = alturaProcedural(x - 0.001, zz, S);
+      const right = alturaProcedural(x + 0.001, zz, S);
       expect(Math.abs(left - right), `degrau na emenda ${x},${zz}`).toBeLessThan(0.04);
     }
     expect(aguaPodeTocarArea(Math.floor(b.lagoX / 16) * 16, Math.floor(b.lagoZ / 16) * 16, 16, 16, S)).toBe(true);
@@ -254,7 +254,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
           // N6: a junção pode cair numa lagoa de passagem (água de lago,
           // funda de propósito); o poço que este teste veda é o do canal.
           if (!a || a.tipo === 'lago') continue;
-          const fundo = a.nivel - alturaProcedural(jx + dx, jz + dz, seed, 'jogo');
+          const fundo = a.nivel - alturaProcedural(jx + dx, jz + dz, seed);
           expect(fundo, `${seed} ${gx},${gz} junção +${dx},${dz}`).toBeLessThan(0.36);
         }
       }

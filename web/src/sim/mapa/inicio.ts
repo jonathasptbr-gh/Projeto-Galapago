@@ -24,7 +24,7 @@ function celulaPlana(x: number, z: number, semente: number, hMax: number): boole
   if (h > hMax) return false;
   const grad = declive(x, z, semente);
   if (grad > 0.3) return false;
-  const bioma = rotuloBioma(pesosHabitat(x, z, h, umidade(x, z, h, semente), grad, undefined, undefined, semente), h);
+  const bioma = rotuloBioma(pesosHabitat(x, z, h, umidade(x, z, h, semente), undefined, undefined, semente));
   // R4: o banhado do lago (bioma pântano) também serve: desde que todo lago
   // tem banhado no lado baixo e plano, era justo ali que o início caía.
   if (bioma !== 'planicie' && bioma !== 'floresta' && bioma !== 'margem' && bioma !== 'pantano') return false;
@@ -85,7 +85,7 @@ function mataEmVolta(x: number, z: number, semente: number): number {
     for (let dx = -36; dx <= 36; dx += 8) {
       const px = x + dx, pz = z + dz;
       const h = elevacao(px, pz, semente);
-      soma += pesosBioma(px, pz, h, umidade(px, pz, h, semente), declive(px, pz, semente), undefined, undefined, semente)[2];
+      soma += pesosBioma(px, pz, h, umidade(px, pz, h, semente), undefined, undefined, semente)[2];
       n++;
     }
   }

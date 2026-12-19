@@ -70,7 +70,7 @@ export function relevoDoChunkComRegiao(
     z0 >= fonte.origem[1] &&
     x0 + TAMANHO_CHUNK <= fonte.origem[0] + fonte.largura &&
     z0 + TAMANHO_CHUNK <= fonte.origem[1] + fonte.altura;
-  const relevo = gerarChunkRelevo(cx, cz, mapa.semente, 'jogo', {
+  const relevo = gerarChunkRelevo(cx, cz, mapa.semente, {
     fonte: cobre ? fonte : undefined,
     regiao,
     // T6: o campo da janela já vem editado; o chunk avulso soma os selos.

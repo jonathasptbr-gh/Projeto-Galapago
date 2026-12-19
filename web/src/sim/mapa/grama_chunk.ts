@@ -252,7 +252,7 @@ export function* obraMargemDaGrama(
   const rIncl = new Float32Array(nx * nz).fill(1);
   const rAmp = new Float32Array(nx * nz);
   const rGrao = new Float32Array(nx * nz);
-  const chao = (a: number, b: number): number => alturaProcedural(a, b, semente, 'jogo');
+  const chao = (a: number, b: number): number => alturaProcedural(a, b, semente);
   let algum = false;
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
@@ -276,7 +276,7 @@ export function* obraMargemDaGrama(
           rAmp[i] = rb.amp;
           rGrao[i] = rb.grao;
         }
-        if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente, 'jogo') - v.nivel);
+        if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente) - v.nivel);
       }
     }
     yield;

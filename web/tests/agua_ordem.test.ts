@@ -15,7 +15,7 @@ function valores(x: number, z: number, s: number): number[] {
   const out = [a.chao, a.borda];
   if (a.agua) for (const v of Object.values(a.agua)) if (typeof v === 'number') out.push(v);
   const b = aguaComBordaEm(x, z, s);
-  out.push(b.borda, b.agua ? b.agua.nivel : -1, alturaProcedural(x, z, s, 'jogo'));
+  out.push(b.borda, b.agua ? b.agua.nivel : -1, alturaProcedural(x, z, s));
   return out;
 }
 

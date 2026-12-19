@@ -69,7 +69,7 @@ describe('R6 — beira de mata e resto da F3', () => {
         if (mv.nascente > 0.35) continue;
         expect(agua!.tipo).toBe('rio');
         expect(agua!.corrente ?? 1).toBeLessThanOrEqual(AGRIAO_CORRENTE);
-        expect(agua!.nivel - alturaProcedural(p.x, p.z, S, 'jogo')).toBeLessThanOrEqual(AGRIAO_FUNDO + 1e-6);
+        expect(agua!.nivel - alturaProcedural(p.x, p.z, S)).toBeLessThanOrEqual(AGRIAO_FUNDO + 1e-6);
       }
     }
     process.stdout.write(`R6 agrião (2 janelas de 80 u): ${n}\n`);
@@ -224,7 +224,7 @@ describe('R6 — beira de mata e resto da F3', () => {
   });
 
   it('troncos caídos: na curva de fora, da beira para dentro do rio; o recorte por chunk é o mesmo', () => {
-    const chao = (x: number, z: number): number => alturaProcedural(x, z, S, 'jogo');
+    const chao = (x: number, z: number): number => alturaProcedural(x, z, S);
     const curva = (x: number, z: number) => margemVivaDoRelevo(x, z, S);
     const [cx, cz] = MATA;
     const x0 = cx - RAIO, z0 = cz - RAIO, x1 = cx + RAIO, z1 = cz + RAIO;

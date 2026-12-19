@@ -2,13 +2,10 @@
  * Estrutura clonável/transferível. Separada de ChunkMapa (o kernel da regra
  * não paga nada por ela).
  */
-import { criarCampoNiveis, alturaEm, inclinacaoEm, indiceNivel, normalDoVertice, type CampoNiveis } from '../niveis';
+import { criarCampoNiveis, indiceNivel, normalDoVertice, type CampoNiveis } from '../niveis';
 import { TAMANHO_CHUNK, SEMENTE_MUNDO, materiaisDoBioma } from './campo';
 import { pesosHabitat } from './habitat';
-import {
-  alturaDoPerfil, alturaProcedural, elevacaoRelevo, pesosRelevo, pesosEmBytes,
-  RESOLUCAO_RELEVO, NIVEL_MAR_RELEVO, VERSAO_RELEVO, type PerfilRelevo,
-} from './relevo';
+import { alturaProcedural, pesosEmBytes, RESOLUCAO_RELEVO, VERSAO_RELEVO } from './relevo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import type { MapaGerado } from './janela';
 import { aplicarEdicoes, crateras, terraDeCratera, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
@@ -17,7 +14,6 @@ export interface ChunkRelevo {
   cx: number;
   cz: number;
   semente: number;
-  perfil: PerfilRelevo;
   versao: number;
   campo: CampoNiveis;
   pesos: Uint8Array; // RGBA intercalado, 33×33; soma de cada vértice = 255
@@ -30,7 +26,7 @@ export interface OpcoesChunkRelevo {
    * COPIADAS dele em vez de recalculadas. Mesma treliça global, mesmos valores.
    */
   fonte?: CampoNiveis;
-  /** Recorte da regra `(x0−1, z0−1, 18×18)` já gerado (perfil `jogo`). */
+  /** Recorte da regra `(x0−1, z0−1, 18×18)` já gerado. */
   regiao?: MapaGerado;
   /** Memória de chunks da regra, para gerar o recorte sem refazer vizinhos. */
   memo?: MemoChunks;
@@ -41,16 +37,16 @@ export interface OpcoesChunkRelevo {
   edicoes?: readonly EdicaoRelevo[];
   /**
    * Lote 11: os pesos finais (`pesos` de um `ChunkRelevo` do mesmo chunk,
-   * perfil `jogo`, com as crateras) já calculados — pelo Worker. Usados no lugar
+   * com as crateras) já calculados — pelo Worker. Usados no lugar
    * de `pesosJogo` + crateras (que leem a hidrografia nas células de água).
    */
   pesos?: Uint8Array;
 }
 
-/** Lado do recorte da regra que os pesos do perfil `jogo` leem (chunk + 1 de cada lado). */
+/** Lado do recorte da regra que os pesos leem (chunk + 1 de cada lado). */
 export const LADO_REGIAO_PESOS = TAMANHO_CHUNK + 2;
 
-/** O recorte de células da regra que o chunk precisa para os pesos (`jogo`). */
+/** O recorte de células da regra que o chunk precisa para os pesos. */
 export function regiaoDosPesos(cx: number, cz: number, semente: number, memo?: MemoChunks): MapaGerado {
   return gerarRegiao(
     cx * TAMANHO_CHUNK - 1,
@@ -63,7 +59,7 @@ export function regiaoDosPesos(cx: number, cz: number, semente: number, memo?: M
 }
 
 /**
- * Pesos do perfil `jogo`: os pesos das CÉLULAS da regra, interpolados na
+ * Pesos do chão: os pesos das CÉLULAS da regra, interpolados na
  * treliça de 0,5. O centro da célula (vértice ímpar) recebe o peso dela; a
  * aresta, a média de duas; o canto, a de quatro.
  *
@@ -85,7 +81,7 @@ function pesosJogo(regiao: MapaGerado, r: number, lado: number): Uint8Array {
     for (let x = 0; x < regiao.largura; x++) {
       const i = z * regiao.largura + x;
       if (regiao.biomas[z][x] === 'oceano') {
-        const seco = materiaisDoBioma(pesosHabitat(regiao.origem[0] + x, regiao.origem[1] + z, undefined, undefined, undefined, undefined, undefined, regiao.semente));
+        const seco = materiaisDoBioma(pesosHabitat(regiao.origem[0] + x, regiao.origem[1] + z, undefined, undefined, undefined, undefined, regiao.semente));
         const somaSeco = seco[0] + seco[1] + seco[2] + seco[3];
         for (let k = 0; k < 4; k++) {
           celula[i * 4 + k] = (k === 0 ? 0.75 : 0) + (somaSeco > 0 ? 0.25 * seco[k] / somaSeco : k === 3 ? 0.25 : 0);
@@ -120,18 +116,17 @@ function pesosJogo(regiao: MapaGerado, r: number, lado: number): Uint8Array {
   return out;
 }
 
+/** Relevo do chunk no perfil do jogo: alturas com halo, pesos do chão e normais. */
 export function gerarChunkRelevo(
   cx: number,
   cz: number,
   semente = SEMENTE_MUNDO,
-  perfil: PerfilRelevo = 'referencia',
   opcoes: OpcoesChunkRelevo = {},
 ): ChunkRelevo {
   if (![cx, cz, semente].every(Number.isInteger)) throw new Error('chunk/semente precisam ser inteiros');
   const r = RESOLUCAO_RELEVO, n = TAMANHO_CHUNK * r, lado = n + 1;
   const ox = cx * TAMANHO_CHUNK, oz = cz * TAMANHO_CHUNK;
-  const jogo = perfil === 'jogo';
-  let pesos: Uint8Array = new Uint8Array(lado * lado * 4);
+  let pesos: Uint8Array;
   const fonte = opcoes.fonte;
   let campo: CampoNiveis;
   if (fonte) {
@@ -151,21 +146,13 @@ export function gerarChunkRelevo(
     const selos = (fonte as CampoEditavel).selos;
     if (selos !== undefined) (campo as CampoEditavel).selos = selos;
   } else {
-    campo = criarCampoNiveis([ox, oz], TAMANHO_CHUNK, TAMANHO_CHUNK, r, (x, z) => {
-      if (jogo) return alturaProcedural(x, z, semente, 'jogo');
-      const h = elevacaoRelevo(x, z, semente, perfil);
-      const ix = (x - ox) * r, iz = (z - oz) * r;
-      if (ix >= 0 && iz >= 0 && ix <= n && iz <= n) {
-        pesos.set(pesosEmBytes(pesosRelevo(x, z, h, semente)), (iz * lado + ix) * 4);
-      }
-      return alturaDoPerfil(h, perfil);
-    });
-    if (jogo && opcoes.edicoes?.length) aplicarEdicoes(campo, opcoes.edicoes);
+    campo = criarCampoNiveis([ox, oz], TAMANHO_CHUNK, TAMANHO_CHUNK, r, (x, z) => alturaProcedural(x, z, semente));
+    if (opcoes.edicoes?.length) aplicarEdicoes(campo, opcoes.edicoes);
   }
-  if (jogo && opcoes.pesos) {
+  if (opcoes.pesos) {
     if (opcoes.pesos.length !== lado * lado * 4) throw new Error('pesos do chunk com tamanho errado');
     pesos = opcoes.pesos;
-  } else if (jogo) {
+  } else {
     pesos = pesosJogo(opcoes.regiao ?? regiaoDosPesos(cx, cz, semente, opcoes.memo), r, lado);
     // Fundo de cratera: terra revolvida, sem a cor do bioma.
     const crs = fonte ? (fonte as CampoEditavel).crateras ?? [] : crateras(opcoes.edicoes ?? []);
@@ -179,63 +166,11 @@ export function gerarChunkRelevo(
         pesos.set(pesosEmBytes(p), k);
       }
     }
-  } else if (fonte) {
-    for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
-      const x = ox + ix / r, z = oz + iz / r;
-      pesos.set(pesosEmBytes(pesosRelevo(x, z, elevacaoRelevo(x, z, semente, perfil), semente)), (iz * lado + ix) * 4);
-    }
   }
   const normais = new Float32Array(lado * lado * 3);
   for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) {
     const normal = normalDoVertice(campo, x, z);
     normais.set([normal.x, normal.y, normal.z], (z * lado + x) * 3);
   }
-  return { cx, cz, semente, perfil, versao: VERSAO_RELEVO, campo, pesos, normais };
-}
-
-export function buffersRelevo(chunks: readonly ChunkRelevo[]): ArrayBuffer[] {
-  return chunks.flatMap((c) => [c.campo.base.buffer, c.pesos.buffer, c.normais.buffer] as ArrayBuffer[]);
-}
-
-export interface EstatisticasRelevo {
-  amostras: number;
-  terra: number;
-  min: number;
-  max: number;
-  /** Faixas absolutas: <mar, mar..1, 1..2, 2..5, 5..8, 8..12, >=12 u. */
-  alturas: number[];
-  /** Só terra: <5, 5..15, 15..35, 35..45, >=45 graus. */
-  inclinacoes: number[];
-}
-
-/** Um ponto no interior de CADA triângulo: sem duplicar bordas entre chunks.
- * Histograma de área, não de vértices; máximo/mínimo também incluem vértices.
- */
-export function medirRelevo(chunks: readonly ChunkRelevo[]): EstatisticasRelevo {
-  if (!chunks.length) throw new Error('medição sem chunks');
-  const out: EstatisticasRelevo = { amostras: 0, terra: 0, min: Infinity, max: -Infinity, alturas: Array(7).fill(0), inclinacoes: Array(5).fill(0) };
-  const faixa = (v: number, limites: number[]): number => {
-    const i = limites.findIndex((limite) => v < limite);
-    return i < 0 ? limites.length : i;
-  };
-  for (const { campo: c } of chunks) {
-    const r = c.resolucao, n = c.largura * r;
-    for (let z = 0; z <= c.altura * r; z++) for (let x = 0; x <= n; x++) {
-      const h = c.base[(z + 1) * (n + 3) + x + 1];
-      out.min = Math.min(out.min, h); out.max = Math.max(out.max, h);
-    }
-    for (let z = 0; z < c.altura * r; z++) for (let x = 0; x < n; x++) {
-      for (const [fx, fz] of [[2 / 3, 1 / 3], [1 / 3, 2 / 3]]) {
-        const wx = c.origem[0] + (x + fx) / r, wz = c.origem[1] + (z + fz) / r;
-        const h = alturaEm(c, wx, wz);
-        out.amostras++;
-        out.alturas[faixa(h, [NIVEL_MAR_RELEVO, 1, 2, 5, 8, 12])]++;
-        if (h >= NIVEL_MAR_RELEVO) {
-          out.terra++;
-          out.inclinacoes[faixa(inclinacaoEm(c, wx, wz), [5, 15, 35, 45])]++;
-        }
-      }
-    }
-  }
-  return out;
+  return { cx, cz, semente, versao: VERSAO_RELEVO, campo, pesos, normais };
 }

@@ -126,7 +126,7 @@ describe('margem R3 — várzea / brejo', () => {
     const l = comVarzea[0];
     const cx = Math.floor((l.x + l.nx * (l.beira + 1.5)) / TAMANHO_CHUNK);
     const cz = Math.floor((l.z + l.nz * (l.beira + 1.5)) / TAMANHO_CHUNK);
-    const c = gerarChunkRelevo(cx, cz, S, 'jogo');
+    const c = gerarChunkRelevo(cx, cz, S);
     const v = vivaDoCampo(c, margemDoCampo(c));
     expect(v).not.toBeNull();
     let m = 0;

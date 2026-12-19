@@ -63,7 +63,7 @@ function hashDaSemente(s: number): { chunks: string; pontos: string; n: number }
   const hc = new Hash(), hp = new Hash();
   const cs = chunksDe(s);
   for (const [cx, cz] of cs) {
-    const c = gerarChunkRelevo(cx, cz, s, 'jogo');
+    const c = gerarChunkRelevo(cx, cz, s);
     hc.arr(c.campo.base);
     const m = margemDoCampo(c);
     hc.arr(m);
@@ -80,7 +80,6 @@ function hashDaSemente(s: number): { chunks: string; pontos: string; n: number }
         const b = aguaComBordaEm(x, z, s);
         hp.num(b.borda); hp.num(b.agua ? b.agua.nivel : -1);
         hp.num(alturaProcedural(x, z, s));
-        hp.num(alturaProcedural(x, z, s, 'jogo'));
       }
     }
   }
@@ -88,9 +87,9 @@ function hashDaSemente(s: number): { chunks: string; pontos: string; n: number }
 }
 
 const GRAVADO: Record<number, { chunks: string; pontos: string; n: number }> = {
-  42: { chunks: '2f1a3a9e', pontos: '01619fd5', n: 5 },
-  7: { chunks: '96c91077', pontos: 'a1d4b06a', n: 4 },
-  2024: { chunks: '6324704c', pontos: 'ebc68327', n: 5 },
+  42: { chunks: '2f1a3a9e', pontos: '9ee539cb', n: 5 },
+  7: { chunks: '96c91077', pontos: 'a545b45a', n: 4 },
+  2024: { chunks: '6324704c', pontos: '06b508a3', n: 5 },
 };
 
 describe('M-L1/M-L5 — água, margem e lâmina iguais às de antes', () => {

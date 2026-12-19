@@ -25,6 +25,11 @@ import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { hash2, ruidoValor } from './ruido';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
+/**
+ * Relevo SEM água. No jogo é sempre `relevo.baseJogo`: o parâmetro existe só
+ * para quebrar o ciclo de import (`relevo.ts` importa esta hidrografia). Por
+ * isso as memórias abaixo (bacias, `aguaEm`, vizinhança) não olham a base.
+ */
 export type BaseRelevo = (x: number, z: number, semente: number) => number;
 
 /** Água fixa que bloqueia e que a grade da água recebe com nível próprio. */
@@ -276,14 +281,14 @@ let caches = new Map<number, Map<number, Bacia>>();
  */
 export function esquecerBacias(): void {
   caches.clear();
-  memoAgua = { base: null, semente: 0, nova: new Map(), velha: new Map() };
+  memoAgua = { semente: 0, nova: new Map(), velha: new Map() };
 }
 
 /** O que a hidrografia guarda entre consultas (bacias, memória de `aguaEm`, vizinhança). */
 export interface MemoriaHidro {
   caches: Map<number, Map<number, Bacia>>;
   memoAgua: typeof memoAgua;
-  vizinhanca: [number, number, BaseRelevo | null, Bacia[]];
+  vizinhanca: [number, number, Bacia[]];
 }
 
 /**
@@ -297,11 +302,11 @@ export function trocarMemoriaHidro(nova?: MemoriaHidro): MemoriaHidro {
   const antes: MemoriaHidro = {
     caches,
     memoAgua,
-    vizinhanca: [vizinhancaChave, vizinhancaSemente, vizinhancaBase, vizinhanca],
+    vizinhanca: [vizinhancaChave, vizinhancaSemente, vizinhanca],
   };
   caches = nova?.caches ?? new Map();
-  memoAgua = nova?.memoAgua ?? { base: null, semente: 0, nova: new Map(), velha: new Map() };
-  [vizinhancaChave, vizinhancaSemente, vizinhancaBase, vizinhanca] = nova?.vizinhanca ?? [NaN, NaN, null, []];
+  memoAgua = nova?.memoAgua ?? { semente: 0, nova: new Map(), velha: new Map() };
+  [vizinhancaChave, vizinhancaSemente, vizinhanca] = nova?.vizinhanca ?? [NaN, NaN, []];
   return antes;
 }
 
@@ -1536,7 +1541,6 @@ function naCaixa(c: [number, number, number, number], x0: number, z0: number, x1
 /** Última vizinhança 3×3 consultada (a consulta por vértice repete a célula). */
 let vizinhancaChave = NaN;
 let vizinhancaSemente = NaN;
-let vizinhancaBase: BaseRelevo | null = null;
 let vizinhanca: Bacia[] = [];
 
 /** Bacias cuja caixa toca o retângulo (as 3×3 células de grade vizinhas bastam). */
@@ -1548,7 +1552,7 @@ function baciasNaArea(
   const cz0 = Math.floor(z0 / PASSO_BACIA), cz1 = Math.floor(z1 / PASSO_BACIA);
   if (cx0 === cx1 && cz0 === cz1) {
     const chave = chaveGrade(cx0, cz0);
-    if (chave !== vizinhancaChave || semente !== vizinhancaSemente || base !== vizinhancaBase) {
+    if (chave !== vizinhancaChave || semente !== vizinhancaSemente) {
       const lista: Bacia[] = [];
       for (let gz = cz0 - 1; gz <= cz0 + 1; gz++) {
         for (let gx = cx0 - 1; gx <= cx0 + 1; gx++) lista.push(descreverBacia(gx, gz, semente, base));
@@ -1556,7 +1560,6 @@ function baciasNaArea(
       vizinhanca = lista;
       vizinhancaChave = chave;
       vizinhancaSemente = semente;
-      vizinhancaBase = base;
     }
     for (const b of vizinhanca) if (naCaixa(b.caixa, x0, z0, x1, z1)) out.push(b);
     return out;
@@ -2728,8 +2731,8 @@ function maxSuave(a: number, b: number, k: number): number {
  * M-L5 (2026-12-14): uma conta por ponto. A janela consulta o mesmo ponto
  * ~5 vezes (margem, lâmina, viva, campo de relevo, `aguaFixaEm`, o halo do
  * vizinho), sempre na treliça de 0,5 u; esses pontos ficam guardados por
- * semente e base, em duas gerações de até `MEMO_AGUA_GERACAO` (a mais velha
- * cai inteira quando a nova enche). O resultado é o mesmo com ou sem a
+ * semente (a base é sempre a do jogo), em duas gerações de até
+ * `MEMO_AGUA_GERACAO` (a mais velha cai inteira quando a nova enche). O resultado é o mesmo com ou sem a
  * memória (`agua_ordem.test`, `agua_memo.test`). Quem recebe não altera.
  */
 export function aguaEm(
@@ -2739,8 +2742,8 @@ export function aguaEm(
   if (!memoriaAguaLigada || !Number.isInteger(ix) || !Number.isInteger(iz) || Math.abs(ix) >= 0x1000000 || Math.abs(iz) >= 0x1000000) {
     return calcularAguaEm(x, z, semente, base);
   }
-  if (memoAgua.base !== base || memoAgua.semente !== semente) {
-    memoAgua = { base, semente, nova: new Map(), velha: new Map() };
+  if (memoAgua.semente !== semente) {
+    memoAgua = { semente, nova: new Map(), velha: new Map() };
   }
   const chave = (ix + 0x1000000) * 0x2000000 + (iz + 0x1000000);
   let r = memoAgua.nova.get(chave);
@@ -2758,8 +2761,8 @@ export type ResultadoAgua = { chao: number; agua: AguaFixa | null; borda: number
 
 /** Pontos por geração da memória de `aguaEm` (uma janela tem ~46 mil distintos). */
 const MEMO_AGUA_GERACAO = 65_536;
-let memoAgua: { base: BaseRelevo | null; semente: number; nova: Map<number, ResultadoAgua>; velha: Map<number, ResultadoAgua> } =
-  { base: null, semente: 0, nova: new Map(), velha: new Map() };
+let memoAgua: { semente: number; nova: Map<number, ResultadoAgua>; velha: Map<number, ResultadoAgua> } =
+  { semente: 0, nova: new Map(), velha: new Map() };
 
 /** Liga e desliga a memória de `aguaEm`, sem esvaziá-la (teste: janelas iguais com e sem). */
 export function memoriaDaAgua(ligada: boolean): void {

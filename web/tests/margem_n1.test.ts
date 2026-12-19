@@ -128,7 +128,7 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
       const cx = Math.floor(l.x / TAMANHO_CHUNK), cz = Math.floor(l.z / TAMANHO_CHUNK);
       if (feitos.has(`${cx},${cz}`)) continue;
       feitos.add(`${cx},${cz}`);
-      const c = gerarChunkRelevo(cx, cz, S, 'jogo');
+      const c = gerarChunkRelevo(cx, cz, S);
       const margem = margemDoCampo(c);
       if (!margem) continue;
       const v = vivaDoCampo(c, margem)!;

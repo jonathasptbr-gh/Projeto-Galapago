@@ -188,15 +188,14 @@ export function declive(x: number, z: number, semente: number = SEMENTE_MUNDO): 
  * vegetação (somar a umidade da água à floresta foi medido e estourava o
  * orçamento de flora da janela inicial). Nenhuma fronteira é reta:
  * altitude e umidade levam o ruído de borda, e a distância à água é contínua.
- * O declive (`grad`) não entra na regra, para o chunk e o campo puro darem o
- * mesmo rótulo bit a bit.
+ * O declive não entra na regra, para o chunk e o campo puro darem o mesmo
+ * rótulo bit a bit.
  */
 export function pesosBioma(
   x: number,
   z: number,
   h?: number,
   u?: number,
-  grad?: number,
   hb?: number,
   ub?: number,
   semente: number = SEMENTE_MUNDO,
@@ -204,9 +203,7 @@ export function pesosBioma(
 ): Float32Array {
   const alt = h ?? elevacao(x, z, semente);
   const pesos = new Float32Array(NUM_BIOMAS);
-  if (alt <= 0) return pesos;
 
-  void grad;
   const umi = u ?? umidade(x, z, alt, semente);
   const bordaH = hb ?? alt + ruidoBordaH(x, z, semente);
   const bordaU = ub ?? umi + ruidoBordaU(x, z, semente);
@@ -258,9 +255,11 @@ export function bordaDaMata(pesos: ArrayLike<number>): number {
   return smoothstep(0.3, 0.42, f) * smoothstep(0.7, 0.58, f);
 }
 
-/** Rótulo dominante: água se `h <= 0`, senão o maior dos cinco pesos. */
-export function rotuloBioma(pesos: ArrayLike<number>, h: number): Bioma {
-  if (h <= 0) return 'oceano';
+/**
+ * Rótulo dominante: o maior dos pesos de terra. A água fixa é decidida antes,
+ * por `aguaFixaEm` (a elevação nunca chega a 0).
+ */
+export function rotuloBioma(pesos: ArrayLike<number>): Bioma {
   let melhor = 0;
   let valor = -Infinity;
   const n = Math.min(pesos.length, BIOMAS_TERRA.length);
@@ -273,9 +272,11 @@ export function rotuloBioma(pesos: ArrayLike<number>, h: number): Bioma {
   return BIOMAS_TERRA[melhor];
 }
 
-/** Nível de jogo: mar 0; terra 1,00..8,00 em passos de 0,25. */
+/**
+ * Nível de jogo da terra: 1,00..8,00 em passos de 0,25 (a elevação nunca
+ * chega a 0; a água fixa ganha nível 0 em quem a consulta, por `aguaFixaEm`).
+ */
 export function nivelDeJogo(h: number): number {
-  if (h <= 0) return 0;
   return clamp(1 + Math.round(h * 28) / 4, 1, 8);
 }
 

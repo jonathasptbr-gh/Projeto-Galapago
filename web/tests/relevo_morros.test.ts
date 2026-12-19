@@ -5,10 +5,11 @@ import terrenosJson from '../src/data/terrenos.json';
 import { criarChao } from '../src/chao_view';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { pitchSemOclusao, PitchSemOclusaoMemo, SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';
-import { inclinacaoEm } from '../src/sim/niveis';
+import { alturaEm, inclinacaoEm } from '../src/sim/niveis';
 import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { gerarChunkRelevo, medirRelevo } from '../src/sim/mapa/relevo_chunk';
+import { NIVEL_MAR_RELEVO } from '../src/sim/mapa/relevo';
+import { gerarChunkRelevo, type ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { ENCOSTA_MAX_ARVORE, gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { hash2 } from '../src/sim/mapa/ruido';
@@ -17,10 +18,44 @@ import { celulaInicial, gerarVegetacaoDaJanela, mundoDaJanela, origemDoSelo } fr
 const SEMENTE = 20261130;
 const terrenos = terrenosJson as unknown as Terrenos;
 
+/**
+ * Histograma de área do relevo: um ponto no interior de CADA triângulo (sem
+ * duplicar bordas entre chunks); máximo e mínimo também incluem os vértices.
+ * Alturas: <mar, mar..1, 1..2, 2..5, 5..8, 8..12, >=12 u; inclinações (só
+ * terra): <5, 5..15, 15..35, 35..45, >=45 graus.
+ */
+function medirRelevo(chunks: readonly ChunkRelevo[]) {
+  const out = { amostras: 0, terra: 0, min: Infinity, max: -Infinity, alturas: Array<number>(7).fill(0), inclinacoes: Array<number>(5).fill(0) };
+  const faixa = (v: number, limites: number[]): number => {
+    const i = limites.findIndex((limite) => v < limite);
+    return i < 0 ? limites.length : i;
+  };
+  for (const { campo: c } of chunks) {
+    const r = c.resolucao, n = c.largura * r;
+    for (let z = 0; z <= c.altura * r; z++) for (let x = 0; x <= n; x++) {
+      const h = c.base[(z + 1) * (n + 3) + x + 1];
+      out.min = Math.min(out.min, h); out.max = Math.max(out.max, h);
+    }
+    for (let z = 0; z < c.altura * r; z++) for (let x = 0; x < n; x++) {
+      for (const [fx, fz] of [[2 / 3, 1 / 3], [1 / 3, 2 / 3]]) {
+        const wx = c.origem[0] + (x + fx) / r, wz = c.origem[1] + (z + fz) / r;
+        const h = alturaEm(c, wx, wz);
+        out.amostras++;
+        out.alturas[faixa(h, [NIVEL_MAR_RELEVO, 1, 2, 5, 8, 12])]++;
+        if (h >= NIVEL_MAR_RELEVO) {
+          out.terra++;
+          out.inclinacoes[faixa(inclinacaoEm(c, wx, wz), [5, 15, 35, 45])]++;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 describe('T4 — morros de verdade', () => {
   it('escala D1 e encosta D2 no perfil do jogo (amostra espalhada do mundo)', () => {
     const chunks = [];
-    for (let cz = -48; cz < 48; cz += 12) for (let cx = -48; cx < 48; cx += 12) chunks.push(gerarChunkRelevo(cx, cz, SEMENTE, 'jogo'));
+    for (let cz = -48; cz < 48; cz += 12) for (let cx = -48; cx < 48; cx += 12) chunks.push(gerarChunkRelevo(cx, cz, SEMENTE));
     const m = medirRelevo(chunks);
     // serras de 6–10 u, teto 12
     expect(m.max).toBeGreaterThan(6);

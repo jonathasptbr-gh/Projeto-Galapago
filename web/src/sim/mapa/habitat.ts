@@ -9,7 +9,7 @@
  * então a mesma célula tem o mesmo bioma em qualquer caminho.
  */
 
-import { SEMENTE_MUNDO, declive, elevacao, pesosBioma, rotuloBioma, umidade } from './campo';
+import { SEMENTE_MUNDO, elevacao, pesosBioma, rotuloBioma, umidade } from './campo';
 import type { AguaHabitat, Bioma } from './campo';
 import { hidroDoRelevo } from './relevo';
 
@@ -27,18 +27,16 @@ export function pesosHabitat(
   z: number,
   h?: number,
   u?: number,
-  grad?: number,
   hb?: number,
   ub?: number,
   semente: number = SEMENTE_MUNDO,
 ): Float32Array {
   const alt = h ?? elevacao(x, z, semente);
   const umi = u ?? umidade(x, z, alt, semente);
-  return pesosBioma(x, z, alt, umi, grad, hb, ub, semente, aguaDaCelula(x, z, semente));
+  return pesosBioma(x, z, alt, umi, hb, ub, semente, aguaDaCelula(x, z, semente));
 }
 
 /** Bioma dominante da célula `(x, z)`, sem olhar a água fixa (a célula seca). */
 export function biomaDaCelula(x: number, z: number, semente: number = SEMENTE_MUNDO): Bioma {
-  const h = elevacao(x, z, semente);
-  return rotuloBioma(pesosHabitat(x, z, h, undefined, declive(x, z, semente), undefined, undefined, semente), h);
+  return rotuloBioma(pesosHabitat(x, z, undefined, undefined, undefined, undefined, semente));
 }

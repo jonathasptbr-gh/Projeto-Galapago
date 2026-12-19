@@ -88,9 +88,9 @@ const SAL_CELULA = 53011;
 /** Bioma dominante num ponto pelo campo puro (o mesmo rótulo da vegetação). */
 export function biomaNoPonto(x: number, z: number, semente: number): string {
   const h = elevacao(x, z, semente);
-  if (h <= 0 || aguaFixaEm(x + 0.5, z + 0.5, semente)) return 'oceano';
+  if (aguaFixaEm(x + 0.5, z + 0.5, semente)) return 'oceano';
   const u = umidade(x, z, h, semente);
-  return rotuloBioma(pesosHabitat(x, z, h, u, undefined, undefined, undefined, semente), h);
+  return rotuloBioma(pesosHabitat(x, z, h, u, undefined, undefined, semente));
 }
 
 const memoBlocos = new Map<string, readonly EspecieF2[]>();
