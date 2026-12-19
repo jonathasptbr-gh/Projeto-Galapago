@@ -151,13 +151,13 @@ já para o esqueleto: a versão crua pode ser simples no desenho, não na regra.
 - **Leitura do drone:** serve **só para o ambiente** (uma leitura rápida e
   pontual), não para o estado da criatura.
 
-## Modo foco e barra em círculo — conceito, 2026-12-19
+## Modo foco e barra em círculo — ideia em estudo, 2026-12-19
 
 Avaliação do operador sobre a barra do R12/R15b: o conceito (vida como corpo
 que aperta as necessidades) vale, mas a leitura visual pesa. A vida lê como
 moldura, o vazio vinho parece dano e a faixa do máximo ocupa a tela toda.
-Conceito sem lote: entra na fila quando a fila fixada esvaziar e o operador
-liberar.
+**Só ideia em estudo (operador, 2026-12-19): nada decidido, nada vai
+para a fila.**
 
 - **Modo foco.** Ativa com um **caminho curto e o dedo quase parado** por
   alguns segundos. Não é o gesto parado da habilidade, que continua sendo
