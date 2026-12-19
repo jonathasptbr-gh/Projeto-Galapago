@@ -60,19 +60,19 @@ function topoDaMalha(nome: string): number {
  */
 const PARTES = 2;
 const floras = new Map<string, FloraTipada[]>();
-function florasDaParte(s: number, x: number, z: number, perfil: 'f1' | undefined, parte: number): FloraTipada[] {
-  const k = `${s},${x},${z},${perfil},${parte}`;
+function florasDaParte(s: number, x: number, z: number, parte: number): FloraTipada[] {
+  const k = `${s},${x},${z},${parte}`;
   if (!floras.has(k)) {
     const todos = chunksDaJanela(x, z);
     const n = Math.ceil(todos.length / PARTES);
     const chunks = todos.slice(parte * n, (parte + 1) * n);
-    floras.set(k, prepararJanela(x, z, s, chunks, [], perfil, RESUMO).floras!.map((f) => f.flora));
+    floras.set(k, prepararJanela(x, z, s, chunks, [], RESUMO).floras!.map((f) => f.flora));
   }
   return floras.get(k)!;
 }
-function florasDaJanela(s: number, x: number, z: number, perfil?: 'f1'): FloraTipada[] {
+function florasDaJanela(s: number, x: number, z: number): FloraTipada[] {
   const out: FloraTipada[] = [];
-  for (let p = 0; p < PARTES; p++) out.push(...florasDaParte(s, x, z, perfil, p));
+  for (let p = 0; p < PARTES; p++) out.push(...florasDaParte(s, x, z, p));
   return out;
 }
 const PARTES_IDX = Array.from({ length: PARTES }, (_, p) => p);
@@ -200,27 +200,25 @@ describe('T1 — troncos caídos e galhos', () => {
     }
     return { maiorTronco, maiorAltura, maiorCaido, maisLongo };
   }
-  const PERFIS = [undefined, 'f1'] as const;
-  const JANELAS_CAIDOS = JANELAS.flatMap(([s, x, z]) => PERFIS.map((perfil) => [s, x, z, perfil] as const));
-  const PARTES_CAIDOS = JANELAS_CAIDOS.flatMap((j) => PARTES_IDX.map((parte) => [...j, parte] as const));
+  const PARTES_CAIDOS = JANELAS.flatMap((j) => PARTES_IDX.map((parte) => [...j, parte] as const));
 
   // Um caso por metade de janela prepara a flora e confere o limite por chunk;
   // um por janela compara os caídos com as árvores vivas da janela inteira
   // (lê as duas metades da memória); o último soma as versões vistas.
-  it.each(PARTES_CAIDOS)('versões por chunk limitadas (até 2 caídos e 1 galho): semente %i, janela %i,%i, perfil %s, metade %i', (s, x, z, perfil, parte) => {
-    medirCaidos(florasDaParte(s, x, z, perfil, parte));
+  it.each(PARTES_CAIDOS)('versões por chunk limitadas (até 2 caídos e 1 galho): semente %i, janela %i,%i, metade %i', (s, x, z, parte) => {
+    medirCaidos(florasDaParte(s, x, z, parte));
   });
 
-  it.each(JANELAS_CAIDOS)('nenhum tronco caído é mais grosso que o tronco anciã das espécies da janela, nem mais comprido que a maior árvore viva: semente %i, janela %i,%i, perfil %s', (s, x, z, perfil) => {
-    const m = medirCaidos(florasDaJanela(s, x, z, perfil));
+  it.each(JANELAS)('nenhum tronco caído é mais grosso que o tronco anciã das espécies da janela, nem mais comprido que a maior árvore viva: semente %i, janela %i,%i', (s, x, z) => {
+    const m = medirCaidos(florasDaJanela(s, x, z));
     if (!m.maiorCaido) return;
-    expect(m.maiorCaido, `${s} ${x},${z} ${perfil}`).toBeLessThanOrEqual(m.maiorTronco);
-    expect(m.maisLongo, `${s} ${x},${z} ${perfil}`).toBeLessThanOrEqual(m.maiorAltura);
+    expect(m.maiorCaido, `${s} ${x},${z}`).toBeLessThanOrEqual(m.maiorTronco);
+    expect(m.maisLongo, `${s} ${x},${z}`).toBeLessThanOrEqual(m.maiorAltura);
   });
 
   it('no conjunto das janelas, todas as versões de caídos e galhos aparecem', () => {
     const vistas = new Set<string>();
-    for (const [s, x, z, perfil] of JANELAS_CAIDOS) medirCaidos(florasDaJanela(s, x, z, perfil), vistas);
+    for (const [s, x, z] of JANELAS) medirCaidos(florasDaJanela(s, x, z), vistas);
     for (const nome of [...Object.keys(COMPRIMENTO_CAIDO), 'Galhos_caidos_0', 'Galhos_caidos_1', 'Galhos_caidos_2']) {
       expect(vistas.has(nome), nome).toBe(true);
     }
@@ -264,7 +262,7 @@ describe('L5 — a árvore da beira curva para a água', () => {
     const memo = medidasCurva.get(chave);
     if (memo) return memo;
     let curvas = 0, paraAgua = 0;
-    for (const flora of florasDaParte(s, x, z, undefined, parte)) {
+    for (const flora of florasDaParte(s, x, z, parte)) {
       for (const g of flora.grupos) {
         if (g.tipo !== 'tronco' && g.tipo !== 'copa') {
           for (let k = g.inicio; k < g.inicio + g.quantidade; k++) expect(flora.curvas[k * 4 + 2]).toBe(0);

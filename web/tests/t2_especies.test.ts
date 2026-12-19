@@ -29,7 +29,7 @@ const F0 = ler('flora.json').meshes, F1 = ler('flora_f1.json').meshes, ESTILO = 
 const vegetacoes = new Map<string, ArvoreMapa[]>();
 function arvoresDe(s: number, x: number, z: number): ArvoreMapa[] {
   const k = `${s},${x},${z}`;
-  if (!vegetacoes.has(k)) vegetacoes.set(k, gerarVegetacao(gerarJanela(x, z, s), s, { perfilFlora: 'f1' }).arvores);
+  if (!vegetacoes.has(k)) vegetacoes.set(k, gerarVegetacao(gerarJanela(x, z, s), s).arvores);
   return vegetacoes.get(k)!;
 }
 

@@ -64,11 +64,10 @@ function biomaDaArvore(mapa: MapaGerado, arvore: ArvoreMapa): string | null {
 
 interface ContagemSobreposta {
   arvores: number;
-  tufos: number;
 }
 
 /**
- * Compara árvores e tufos na região que as duas varreduras compartilham.
+ * Compara as árvores na região que as duas varreduras compartilham.
  *
  * A região é a interseção dos domínios varridos (janela + margem de 2), e não
  * só a interseção das janelas: assim os 2 anéis de margem entram no teste — uma
@@ -102,12 +101,7 @@ function compararSobreposicao(
     expect(outra.altura).toBe(arvore.altura);
   }
 
-  const tufosA = new Set(va.tufos.filter(naRegiao).map((v) => chave(v.x, v.z)));
-  const tufosB = new Set(vb.tufos.filter(naRegiao).map((v) => chave(v.x, v.z)));
-  expect(tufosA.size).toBe(tufosB.size);
-  for (const k of tufosA) expect(tufosB.has(k), `tufo ${k} só aparece em uma janela`).toBe(true);
-
-  return { arvores: arvoresA.size, tufos: tufosA.size };
+  return { arvores: arvoresA.size };
 }
 
 describe('vegetação e POIs por janela (F3)', () => {
@@ -120,9 +114,8 @@ describe('vegetação e POIs por janela (F3)', () => {
   it('só gera em terra, com números finitos e nível 0..8', () => {
     const vegetacao = VEGETACAO_0;
     expect(vegetacao.arvores.length).toBeGreaterThan(0);
-    expect(vegetacao.tufos.length).toBeGreaterThan(0);
 
-    // Acumula os problemas e falha no fim: um `expect` por tufo custa mais que
+    // Acumula os problemas e falha no fim: um `expect` por item custa mais que
     // gerar a janela inteira.
     const problemas: string[] = [];
     const exigir = (condicao: boolean, mensagem: string): void => {
@@ -148,21 +141,6 @@ describe('vegetação e POIs por janela (F3)', () => {
       );
       exigir(arvore.giro >= 0 && arvore.giro < TAU + 1e-9, `giro ${arvore.giro} fora de 0..2π`);
       exigir(arvore.tom >= 0.85 - 1e-9 && arvore.tom <= 1.15 + 1e-9, `tom ${arvore.tom} fora de 0,85..1,15`);
-    }
-
-    for (const tufo of vegetacao.tufos) {
-      exigir(
-        finitos([tufo.x, tufo.z, tufo.nivel, tufo.altura, tufo.raio, tufo.giro]),
-        `tufo com número não finito em (${tufo.x},${tufo.z})`,
-      );
-      exigir(tufo.nivel > 0 && tufo.nivel <= 8, `tufo com nível ${tufo.nivel} fora de 0..8`);
-      const [x, z] = celulaDe(tufo);
-      exigir(elevacao(x, z) > 0, `tufo em célula de mar (${x},${z})`);
-      exigir(
-        tufo.altura >= 0.12 - 1e-9 && tufo.altura <= 0.32 + 1e-9,
-        `altura ${tufo.altura} fora de 0,12..0,32`,
-      );
-      exigir(tufo.raio >= 0.05 - 1e-9 && tufo.raio <= 0.1 + 1e-9, `raio ${tufo.raio} fora de 0,05..0,1`);
     }
 
     expect(problemas.slice(0, 10)).toEqual([]);
@@ -194,11 +172,6 @@ describe('vegetação e POIs por janela (F3)', () => {
         if (distancia(arvore, poi) < poi.raio - 1e-9) {
           problemas.push(`${arvore.especie} dentro de ${poi.tipo}`);
         }
-      }
-    }
-    for (const tufo of vegetacao.tufos) {
-      for (const poi of vegetacao.pois) {
-        if (distancia(tufo, poi) < poi.raio - 1e-9) problemas.push(`tufo dentro de ${poi.tipo}`);
       }
     }
     expect(problemas.slice(0, 10)).toEqual([]);
@@ -239,7 +212,7 @@ describe('vegetação e POIs por janela (F3)', () => {
     let maiorX = -Infinity;
     let menorZ = Infinity;
     let maiorZ = -Infinity;
-    for (const item of [...vegetacao.arvores, ...vegetacao.tufos]) {
+    for (const item of vegetacao.arvores) {
       const lx = item.x - mapa.origem[0];
       const lz = item.z - mapa.origem[1];
       menorX = Math.min(menorX, lx);
@@ -262,10 +235,9 @@ describe('vegetação e POIs por janela (F3)', () => {
   it('não pula ao deslizar a janela: mesma célula, mesma árvore (inclusive na margem)', () => {
     const sobreposta = compararSobreposicao(gerarJanela(-32, -32), gerarJanela(0, 0));
     console.log(
-      `sobreposição (-32,-32)×(0,0): ${sobreposta.arvores} árvores · ${sobreposta.tufos} tufos idênticos`,
+      `sobreposição (-32,-32)×(0,0): ${sobreposta.arvores} árvores idênticas`,
     );
     expect(sobreposta.arvores).toBeGreaterThan(0);
-    expect(sobreposta.tufos).toBeGreaterThan(0);
   });
 
   it('mantém a vegetação em volta de um POI de grade nas duas janelas', () => {
@@ -296,11 +268,9 @@ describe('vegetação e POIs por janela (F3)', () => {
     // O tempo é medido sozinho em `bench/tempo.test.ts` (L16).
     const vegetacao: VegetacaoMapa = VEGETACAO_SELO;
     console.log(
-      `F3 vegetação: árvores ${vegetacao.arvores.length} · tufos ${vegetacao.tufos.length} · ` +
-        `POIs ${vegetacao.pois.length}`,
+      `F3 vegetação: árvores ${vegetacao.arvores.length} · POIs ${vegetacao.pois.length}`,
     );
     expect(vegetacao.arvores.length).toBeGreaterThan(0);
-    expect(vegetacao.tufos.length).toBeGreaterThan(0);
     expect(vegetacao.pois.length).toBeGreaterThan(0);
   });
 });

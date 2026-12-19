@@ -1,8 +1,8 @@
 /**
  * Vegetação e POIs puros por janela (F3).
  *
- * Nada aqui usa three, DOM ou `Math.random`: a posição de cada árvore, tufo e
- * POI é hash da CÉLULA DE MUNDO, então a mesma célula dá o mesmo resultado em
+ * Nada aqui usa three, DOM ou `Math.random`: a posição de cada árvore e POI
+ * é hash da CÉLULA DE MUNDO, então a mesma célula dá o mesmo resultado em
  * qualquer janela que a contenha. A janela só decide o intervalo varrido (com
  * margem de 2 células para copas que invadem a borda); dentro dela os arrays de
  * `MapaGerado` são a fonte, fora dela o campo puro é a fonte.
@@ -41,7 +41,7 @@ export interface ArvoreMapa {
   z: number;
   nivel: number;
   especie: Especie;
-  /** Espécie F1 (perfil `f1`); `especie` guarda a espécie-base como fallback seguro. */
+  /** Espécie F1; `especie` guarda a espécie-base como fallback seguro. */
   especieF1?: EspecieF1;
   altura: number;
   raio: number;
@@ -56,15 +56,6 @@ export interface ArvoreMapa {
   faixaPorte?: number;
 }
 
-export interface TufoMapa {
-  x: number;
-  z: number;
-  nivel: number;
-  altura: number;
-  raio: number;
-  giro: number;
-}
-
 export interface PoiMapa {
   x: number;
   z: number;
@@ -74,7 +65,6 @@ export interface PoiMapa {
 
 export interface VegetacaoMapa {
   arvores: ArvoreMapa[];
-  tufos: TufoMapa[];
   pois: PoiMapa[];
 }
 
@@ -90,7 +80,6 @@ const DECLIVE_ARVORE = 0.75;
  * nível de célula) continua valendo junto.
  */
 export const ENCOSTA_MAX_ARVORE = 30;
-const DECLIVE_TUFO = 0.6;
 
 const POI_GRADE = 128;
 const POI_MARGEM = 8;
@@ -113,12 +102,6 @@ const SAL_GIRO = 15013;
 const SAL_TOM = 16001;
 const SAL_ARVORE_X = 17011;
 const SAL_ARVORE_Z = 18013;
-const SAL_TUFO_QTD = 19001;
-const SAL_TUFO_ALTURA = 20011;
-const SAL_TUFO_RAIO = 21001;
-const SAL_TUFO_GIRO = 22003;
-const SAL_TUFO_X = 23003;
-const SAL_TUFO_Z = 24007;
 const SAL_POI = 25013;
 const SAL_POI_TIPO = 26003;
 const SAL_POI_X = 27011;
@@ -219,13 +202,6 @@ export function chanceCiliar(longe: number, bioma: string): number {
   const faixa = suave(CILIAR_DE, CILIAR_DE + 0.6, longe) * (1 - suave(CILIAR_ATE - 0.9, CILIAR_ATE, longe));
   return CILIAR_DENSIDADE * (CILIAR_BIOMA[bioma] ?? 0) * faixa;
 }
-
-const BIOMAS_TUFO: Readonly<Record<string, true>> = {
-  planicie: true,
-  floresta: true,
-  margem: true,
-  pantano: true,
-};
 
 const VIZINHOS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
@@ -411,25 +387,12 @@ function gerarPois(
 
 export interface OpcoesVegetacao {
   /**
-   * Multiplica SÓ a probabilidade de árvore por célula (padrão 1). Os tufos e
-   * os POIs não mudam. O jogo usa 0,28 porque cada árvore em chunks vira uma
-   * malha detalhada de ~4 mil triângulos, não um cilindro; os testes e a
-   * prévia continuam no padrão.
+   * Multiplica SÓ a probabilidade de árvore por célula (padrão 1). Os POIs
+   * não mudam. O jogo usa 0,28 porque cada árvore em chunks vira uma
+   * malha detalhada de ~4 mil triângulos, não um cilindro; os testes
+   * continuam no padrão.
    */
   densidade?: number;
-  /**
-   * Não gera a lista `tufos` (2026-12-03). O JOGO não a desenha — a grama é o
-   * sistema instanciado de `grama_lote` — e a lista (~14 mil objetos por
-   * janela) custava 6–17 ms de desserialização na thread principal a cada
-   * resposta do Worker (medido no aparelho). Prévia e testes continuam com ela.
-   */
-  semTufos?: boolean;
-  /**
-   * `f1`: espécies da F1 (o jogo usa; oficial desde 2026-12-04). Ausente: a
-   * flora anterior, byte a byte (testes). Só muda a
-   * espécie; posição, colisão e contagem das árvores são as mesmas.
-   */
-  perfilFlora?: 'f1';
 }
 
 function comPorte(p: { faixa: number; porte: number; largura: number }): Pick<ArvoreMapa, 'porte' | 'largura' | 'faixaPorte'> {
@@ -437,9 +400,10 @@ function comPorte(p: { faixa: number; porte: number; largura: number }): Pick<Ar
 }
 
 /**
- * Gera árvores, tufos e POIs da janela. Puro e determinístico: só lê o mapa, a
+ * Gera árvores e POIs da janela. Puro e determinístico: só lê o mapa, a
  * semente e o campo; a ordem das listas é estável (varredura z, x e, nos POIs,
- * o selo primeiro e a grade em gz, gx).
+ * o selo primeiro e a grade em gz, gx). A espécie é a da F1 (oficial desde
+ * 2026-12-04): o sorteio da F1 escolhe a espécie, `especie` guarda a base dela.
  */
 export function gerarVegetacao(
   mapa: MapaGerado,
@@ -451,7 +415,6 @@ export function gerarVegetacao(
   const densidadePedida = opcoes.densidade ?? 1;
   const fatorArvore = Number.isFinite(densidadePedida) && densidadePedida >= 0 ? densidadePedida : 1;
   const arvores: ArvoreMapa[] = [];
-  const tufos: TufoMapa[] = [];
   const memo: MemoCelulas = new Map();
 
   for (let lz = -MARGEM; lz < ALTURA_JANELA + MARGEM; lz++) {
@@ -481,7 +444,7 @@ export function gerarVegetacao(
         const az = wz + jitter(wx, wz, SAL_ARVORE_Z);
         if (especie && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
           temArvore = true;
-          const especieF1 = opcoes.perfilFlora === 'f1' ? escolherArvoreF1(celula.bioma, wx, wz) : null;
+          const especieF1 = escolherArvoreF1(celula.bioma, wx, wz);
           arvores.push({
             x: ax,
             z: az,
@@ -513,8 +476,8 @@ export function gerarVegetacao(
           const p = agua ? 0 : chanceCiliar(-borda, celula.bioma) * fatorArvore;
           if (sorte < p && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
             const especie = -borda <= SALGUEIRO_ATE ? ESPECIE_BEIRA : ESPECIE_CILIAR;
-            // Também no perfil F1 ficam o salgueiro e a arvoreta (as antigas seguem no
-            // sorteio dele): espécie F1 sorteada abria até 12 malhas novas por chunk.
+            // Fica o salgueiro ou a arvoreta, sem sorteio da F1: espécie F1
+            // sorteada abria até 12 malhas novas por chunk.
             arvores.push({
               x: ax,
               z: az,
@@ -529,28 +492,12 @@ export function gerarVegetacao(
           }
         }
       }
-
-      // Tufos: 1..3 por célula, independentes da árvore da mesma célula.
-      if (opcoes.semTufos) continue;
-      if (declive > DECLIVE_TUFO || !BIOMAS_TUFO[celula.bioma]) continue;
-      const quantidade = 1 + Math.floor(hash2(wx, wz, SAL_TUFO_QTD) * 3);
-      for (let i = 0; i < quantidade; i++) {
-        tufos.push({
-          x: wx + jitter(wx, wz, SAL_TUFO_X + i * 37),
-          z: wz + jitter(wx, wz, SAL_TUFO_Z + i * 37),
-          nivel: celula.nivel,
-          altura: 0.12 + hash2(wx, wz, SAL_TUFO_ALTURA + i * 41) * 0.2,
-          raio: 0.05 + hash2(wx, wz, SAL_TUFO_RAIO + i * 43) * 0.05,
-          giro: hash2(wx, wz, SAL_TUFO_GIRO + i * 47) * TAU,
-        });
-      }
     }
   }
 
   const pois = gerarPois(mapa, semente, memo);
   return {
     arvores: removerDentroDePoi(arvores, pois.remocao),
-    tufos: removerDentroDePoi(tufos, pois.remocao),
     pois: pois.saida,
   };
 }

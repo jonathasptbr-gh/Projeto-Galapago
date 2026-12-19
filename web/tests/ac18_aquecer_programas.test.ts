@@ -97,7 +97,7 @@ describe('AC18 — a flora de aquecimento (`SistemaFlora.montarAquecimento`)', (
       expect(m.castShadow).toBe(true);
     }
     // Toda combinação que a montagem de verdade dos chunks da janela usa está no aquecimento.
-    const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunksDaJanela(ORIGEM[0], ORIGEM[1]), [], 'f1', resumoDaFlora(ASSET));
+    const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunksDaJanela(ORIGEM[0], ORIGEM[1]), [], resumoDaFlora(ASSET));
     const cobertas = combinacoes(aquecer.grupo);
     const usadas = new Set<string>();
     for (const f of dados.floras!) {

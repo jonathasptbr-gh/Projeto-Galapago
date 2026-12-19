@@ -211,8 +211,6 @@ export interface DepsCoordenador<C extends ConteudoPreparavel> {
    * Worker plantar a grama sobre o chão editado. Sem o método, nenhum.
    */
   edicoes?(): EdicaoRelevo[];
-  /** Perfil de flora (F1 oficial): vai no pedido para o Worker gerar a mesma vegetação do síncrono. */
-  perfilFlora?(): 'f1' | undefined;
   /**
    * Registro detalhado (2026-12-15): ms de cada etapa da troca e do preparo,
    * no quadro em que acontece (`registro_desempenho`). Sem o método, nada.

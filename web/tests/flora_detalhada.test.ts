@@ -279,12 +279,6 @@ describe('flora detalhada — densidade de árvores do jogo', () => {
       const ps = new Set(p.arvores.map((a) => `${a.x},${a.z},${a.especie},${a.nivel}`));
       for (const a of j.arvores) expect(ps.has(`${a.x},${a.z},${a.especie},${a.nivel}`)).toBe(true);
     }
-    // O jogo não gera a lista de tufos (o desenho é a grama instanciada); a
-    // densidade não mexe nela onde ela existe.
-    expect(jogo.tufos).toEqual([]);
-    expect(gerarVegetacao(MAPA, MAPA.semente, { densidade: DENSIDADE_ARVORES_JOGO }).tufos).toEqual(
-      padrao.tufos
-    );
     expect(jogo.pois).toEqual(padrao.pois);
     // Subconjunto: toda árvore do jogo existe na lista padrão, com os mesmos dados.
     const chave = (a: (typeof padrao.arvores)[number]) => `${a.x},${a.z},${a.especie},${a.nivel}`;
@@ -539,7 +533,7 @@ describe('flora por chunk (etapa 2)', () => {
         const regiao = gerarRegiao(x0 - 1, z0 - 1, 18, 18, SEMENTE);
         const plano = planejarFlora(
           regiao,
-          { arvores: vegetacao.arvores.filter((a) => dentro(a.x, a.z)), tufos: [], pois: vegetacao.pois },
+          { arvores: vegetacao.arvores.filter((a) => dentro(a.x, a.z)), pois: vegetacao.pois },
           ASSET,
           opcoes
         );

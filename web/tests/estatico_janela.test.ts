@@ -71,7 +71,7 @@ describe('M-L6 — estático da janela (banhado e água fixa) fora da thread pri
     const [ox, oz] = origemDoSelo(42);
     const selo = (x: number, z: number): EdicaoRelevo => ({ x: ox + x, z: oz + z, ...SELO_RELEVO.cratera });
     const antes = [selo(30.5, 40.5)];
-    const dados = prepararJanela(ox, oz, 42, [[ox / 16 + 1, oz / 16 + 2]], antes, undefined, undefined, { estatico: true });
+    const dados = prepararJanela(ox, oz, 42, [[ox / 16 + 1, oz / 16 + 2]], antes, undefined, { estatico: true });
     expect(dados.estatico?.agua.selos).toBe(1);
     const mapa = janela(42, 0, antes);
     expect(hash(campoAguaDaJanela(mapa, aguaJson, dados.estatico))).toBe(hash(campoAguaDaJanela(mapa, aguaJson)));
@@ -87,7 +87,7 @@ describe('M-L6 — estático da janela (banhado e água fixa) fora da thread pri
     for (const semente of [42, 7, 1234]) {
       const [ox, oz] = origemDoSelo(semente);
       const selo: EdicaoRelevo = { x: ox + 40.5, z: oz + 40.5, ...SELO_RELEVO.cratera };
-      const dados = prepararJanela(ox + 16, oz, semente, [[ox / 16 + 5, oz / 16]], [selo], undefined, undefined, { estatico: true });
+      const dados = prepararJanela(ox + 16, oz, semente, [[ox / 16 + 5, oz / 16]], [selo], undefined, { estatico: true });
       const copas = structuredClone(dados.estatico!.copas!);
       expect(dados.estatico!.selos).toBe(1);
       const mapa = janela(semente, 16, [selo]);

@@ -265,7 +265,7 @@ describe('R6 — beira de mata e resto da F3', () => {
     // FL1: o custo da R6 é o do chão de antes (1×); o 2× e o 3× em `fl1_chao_mata`.
     const antes = CHAO_MATA.fator;
     definirFatorChaoMata(1);
-    const d = prepararJanela(CUSTO[0], CUSTO[1], S, todos.slice(metade * n, (metade + 1) * n), [], undefined, resumoDaFlora(asset as never));
+    const d = prepararJanela(CUSTO[0], CUSTO[1], S, todos.slice(metade * n, (metade + 1) * n), [], resumoDaFlora(asset as never));
     definirFatorChaoMata(antes);
     let tri = 0, grupos = 0;
     for (const f of d.floras!) {

@@ -53,8 +53,8 @@ function sistemaDe(asset: FloraAsset) {
 }
 
 /** Os chunks da janela com mais árvores (floresta), em ordem estável. */
-function chunksDeFloresta(perfil: 'f1' | undefined, quantos: number): Array<[number, number]> {
-  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, [], [], perfil);
+function chunksDeFloresta(quantos: number): Array<[number, number]> {
+  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, [], []);
   return chunksDaJanela(ORIGEM[0], ORIGEM[1])
     .map(([cx, cz]) => ({ c: [cx, cz] as [number, number], n: entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, dados.vegetacao).vegetacao.arvores.length }))
     .sort((a, b) => b.n - a.n || a.c[1] - b.c[1] || a.c[0] - b.c[0])
@@ -94,8 +94,8 @@ function esperadoPeloThree(plano: PlanoFlora): Map<string, { m: Float32Array; c:
   return out;
 }
 
-function conferir(perfil: 'f1' | undefined, asset: FloraAsset, edicoes: EdicaoRelevo[], chunks: Array<[number, number]>): number {
-  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunks, edicoes, perfil, resumoDaFlora(asset));
+function conferir(asset: FloraAsset, edicoes: EdicaoRelevo[], chunks: Array<[number, number]>): number {
+  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunks, edicoes, resumoDaFlora(asset));
   // O plano atravessa o Worker por transferência: os buffers estão na lista.
   const transferidos = new Set(buffersDePreparo(dados));
   expect(dados.floras).toHaveLength(chunks.length);
@@ -161,16 +161,16 @@ function conferir(perfil: 'f1' | undefined, asset: FloraAsset, edicoes: EdicaoRe
 }
 
 describe('flora no Worker — paridade com a thread principal', () => {
-  it('janela com floresta, flora-base: plano, matrizes, cores, anéis e userData iguais', () => {
-    const chunks = chunksDeFloresta(undefined, 3);
-    expect(conferir(undefined, BASE, [], chunks)).toBeGreaterThan(100);
+  it('janela com floresta, só o asset congelado (F1 na espécie-base): plano, matrizes, cores, anéis e userData iguais', () => {
+    const chunks = chunksDeFloresta(3);
+    expect(conferir(BASE, [], chunks)).toBeGreaterThan(100);
   });
 
-  it('perfil F1 com uma cratera no meio da mata: iguais também', () => {
-    const chunks = chunksDeFloresta('f1', 3);
+  it('asset com a F1 e uma cratera no meio da mata: iguais também', () => {
+    const chunks = chunksDeFloresta(3);
     const [cx, cz] = chunks[0];
     const cratera: EdicaoRelevo = { x: cx * TAMANHO_CHUNK + 8, z: cz * TAMANHO_CHUNK + 8, raio: 3, altura: -1.2 };
-    expect(conferir('f1', UNIDA, [cratera], chunks)).toBeGreaterThan(100);
+    expect(conferir(UNIDA, [cratera], chunks)).toBeGreaterThan(100);
   });
 
   it('sem o resumo do asset o Worker não manda flora (a cena planeja no quadro)', () => {

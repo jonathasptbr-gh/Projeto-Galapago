@@ -164,10 +164,10 @@ const pedidoBase = {
 describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
   it('manda o resumo antes do pedido e entrega o Worker quente depois da resposta', async () => {
     const w = new WorkerFalso();
-    const p = pedirPreparoDoBoot({ ...pedidoBase, resumo: { malhas: {} } as never, perfilFlora: 'f1', criarWorker: () => w });
+    const p = pedirPreparoDoBoot({ ...pedidoBase, resumo: { malhas: {} } as never, criarWorker: () => w });
     expect(w.recebidas).toHaveLength(2);
     expect(w.recebidas[0]).toHaveProperty('resumoFlora');
-    expect(w.recebidas[1]).toMatchObject({ id: ID_BOOT, origemX: 112, origemZ: -128, semente: 42, perfilFlora: 'f1' });
+    expect(w.recebidas[1]).toMatchObject({ id: ID_BOOT, origemX: 112, origemZ: -128, semente: 42 });
     expect((w.recebidas[1] as { chunks?: unknown }).chunks).toBeUndefined();
     // Antes da resposta o Worker não sai (ainda é do boot).
     expect(p.entregarWorker()).toBeNull();

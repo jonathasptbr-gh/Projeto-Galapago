@@ -527,12 +527,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private aquecerSocorro(): void {
     if (!this.socorro) return;
     const origem = this.deps.gerente.origem;
-    const perfilFlora = this.deps.perfilFlora?.();
     const edicoes = this.deps.edicoes?.() ?? [];
     const id = ++this.prefetchId;
     this.aquecendoSocorro = id;
     this.socorro.enviar({
-      ...(perfilFlora ? { perfilFlora } : {}),
       estatico: true,
       id,
       origemX: origem[0],
@@ -644,7 +642,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const voo = this.emVooJanela;
     if (voo && voo.janela && voo.origem[0] === j.origem[0] && voo.origem[1] === j.origem[1]) return;
     const edicoes = this.deps.edicoes?.() ?? [];
-    const perfilFlora = this.deps.perfilFlora?.();
     const id = ++this.prefetchId;
     this.emVooSocorro = { id, origem: [j.origem[0], j.origem[1]], chaves: new Set(), janela: true, selos: edicoes.length, enviadoEm: this.agora() };
     j.pedida = true;
@@ -653,7 +650,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       fila: voo ? { origem: voo.origem, janela: voo.janela, chunks: voo.chaves.size, ms: Number((this.agora() - voo.enviadoEm).toFixed(1)) } : null,
     });
     this.socorro.enviar({
-      ...(perfilFlora ? { perfilFlora } : {}),
       estatico: true,
       id,
       origemX: j.origem[0],
@@ -674,10 +670,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     if (!this.porta || this._workerFalhou) return false;
     const id = -++this.pedidosChunksId;
     this.pedidosChunks.set(id, responder);
-    const perfilFlora = this.deps.perfilFlora?.();
     this._emVoo++;
     this.porta.enviar({
-      ...(perfilFlora ? { perfilFlora } : {}),
       id,
       origemX: origem[0],
       origemZ: origem[1],
@@ -913,7 +907,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private enviar(origem: readonly [number, number], janela: boolean, chunks: Array<[number, number]>): void {
     if (!this.porta) return;
     const edicoes = this.deps.edicoes?.() ?? [];
-    const perfilFlora = this.deps.perfilFlora?.();
     const id = ++this.prefetchId;
     const meta: PedidoJanela = {
       id,
@@ -932,7 +925,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
     this._emVoo++;
     this.porta.enviar({
-      ...(perfilFlora ? { perfilFlora } : {}),
       estatico: janela,
       id,
       origemX: origem[0],

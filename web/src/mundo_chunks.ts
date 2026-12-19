@@ -154,17 +154,11 @@ export { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO };
  * `gerarVegetacao` direto). A redução é só de probabilidade de árvore; a mata
  * reduzida é subconjunto determinístico da padrão.
  */
-/**
- * Perfil de flora, fixado no boot antes da primeira vegetação: o jogo liga a
- * F1 (oficial); sem perfil (`undefined`) é a flora-base, usada nos testes.
- * Sem `definirPerfilFlora` (testes, páginas de debug), a flora de antes.
- */
-let perfilFloraJogo: 'f1' | undefined;
-export function definirPerfilFlora(perfil: 'f1' | undefined): void {
-  perfilFloraJogo = perfil;
-}
-export function perfilFloraAtual(): 'f1' | undefined {
-  return perfilFloraJogo;
+export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
+  const vegetacao = gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO });
+  // T6: árvore no fundo de uma cratera do jogador não existe (nem colide).
+  removerArvoresDasCrateras(vegetacao, (mapa.relevo as CampoEditavel | undefined)?.crateras ?? []);
+  return vegetacao;
 }
 
 /**
@@ -175,17 +169,6 @@ export function perfilFloraAtual(): 'f1' | undefined {
 let resumoFloraCena: ResumoFlora | null = null;
 export function resumoFloraAtual(): ResumoFlora | null {
   return resumoFloraCena;
-}
-
-export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
-  const vegetacao = gerarVegetacao(mapa, mapa.semente, {
-    densidade: DENSIDADE_ARVORES_JOGO,
-    semTufos: true,
-    ...(perfilFloraJogo ? { perfilFlora: perfilFloraJogo } : {}),
-  });
-  // T6: árvore no fundo de uma cratera do jogador não existe (nem colide).
-  removerArvoresDasCrateras(vegetacao, (mapa.relevo as CampoEditavel | undefined)?.crateras ?? []);
-  return vegetacao;
 }
 
 /** A regra mora na simulação (B2): o preparo do Worker usa a mesma. */
@@ -382,7 +365,7 @@ export function legendaDoMundo(terrenos: Terrenos): Terrenos {
 export function mundoDaJanela(
   mapa: MapaGerado,
   terrenos: Terrenos,
-  vegetacao: VegetacaoMapa = gerarVegetacao(mapa),
+  vegetacao: VegetacaoMapa,
 ): Mundo {
   const mundo = Mundo.criar(
     {
@@ -1172,7 +1155,7 @@ export interface OpcoesCenaJanela {
  * memorizado: o boot pede cedo, para o resumo ir ao Worker antes da cena.
  */
 export async function carregarFloraDaCena(): Promise<FloraAsset | null> {
-  return (perfilFloraJogo === 'f1' ? await carregarFloraF1() : null) ?? await carregarFloraDetalhada();
+  return (await carregarFloraF1()) ?? await carregarFloraDetalhada();
 }
 
 /**

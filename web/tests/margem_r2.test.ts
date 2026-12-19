@@ -253,7 +253,7 @@ describe('R2 — raízes no chão desenhado', () => {
     chunks.sort((a, b) => b.n - a.n);
     for (const { s: S, cx, cz } of chunks.slice(0, 8)) {
       if (n > 3) break;
-      const d = prepararJanela(cx * TAMANHO_CHUNK - 32, cz * TAMANHO_CHUNK - 32, S, [[cx, cz]], [], undefined, resumo);
+      const d = prepararJanela(cx * TAMANHO_CHUNK - 32, cz * TAMANHO_CHUNK - 32, S, [[cx, cz]], [], resumo);
       const { regiao, relevo } = relevoDoChunkNaJanela(cx, cz, d.mapa, new Map(), []);
       const h = (x: number, z: number): number => alturaChao(relevo.campo, x, z, S);
       const plano = planejarFlora(regiao, entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, d.vegetacao).vegetacao, resumo, { alturaChao: h });

@@ -123,7 +123,7 @@ async function cenaComCratera(
     esperouSemMontar = cena.refeitosPendentes === sujos.length;
     if (comWorker === 'responde') {
       // O que o Worker faz (`soChunks`): o preparo desses chunks com os selos.
-      const d = prepararJanela(p.origem[0], p.origem[1], SEMENTE, p.chunks, p.selos, undefined, undefined, { gramaPorChunk: true });
+      const d = prepararJanela(p.origem[0], p.origem[1], SEMENTE, p.chunks, p.selos, undefined, { gramaPorChunk: true });
       p.responder({ gramaChunks: d.gramaChunks, margens: d.margens, floras: d.floras, chunksMapa: d.chunksMapa });
     } else {
       p.responder(null);

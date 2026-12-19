@@ -66,8 +66,6 @@ export interface PedidoPreparo {
   chunks?: Array<[number, number]>;
   /** T6: selos de cratera/aterro já feitos (a thread principal soma os que vierem depois). */
   edicoes?: EdicaoRelevo[];
-  /** Perfil de flora (F1 oficial; ausente = flora-base): o mesmo da thread principal. */
-  perfilFlora?: 'f1';
   /** M-L6: calcular também o estático da janela (banhado e água fixa). */
   estatico?: boolean;
   /**
@@ -95,7 +93,7 @@ export type DadosChunks = Pick<DadosJanelaPreparados, 'gramaChunks' | 'margens' 
 
 /**
  * L4: os últimos pares (mapa já com os selos, vegetação) por chave `origem +
- * número de selos` (e semente e perfil da flora), até `TETO_PARES_WORKER`
+ * número de selos` (e semente), até `TETO_PARES_WORKER`
  * (LRU): o pedido seguinte de chunks de W1 ou de W2 não gera o mapa de novo,
  * mesmo com o pedido da outra janela no meio.
  */
@@ -112,13 +110,13 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
     definirFatorChaoMata(ev.data.fatorChaoMata);
     return;
   }
-  const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora, estatico, soChunks } = ev.data;
+  const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;
   const janela = !soChunks && ev.data.janela !== false;
   const t0 = performance.now();
   if (!memoria || memoria.semente !== semente) memoria = novaMemoriaJanela(semente);
-  const chave = chaveDoPar(semente, origemX, origemZ, edicoes?.length ?? 0, perfilFlora);
+  const chave = chaveDoPar(semente, origemX, origemZ, edicoes?.length ?? 0);
   const reuso = pares.pegar(chave);
-  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && janela, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA, ...(reuso ? { par: reuso } : {}) });
+  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, resumoFlora, { estatico: !!estatico && janela, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA, ...(reuso ? { par: reuso } : {}) });
   const ms = performance.now() - t0;
   if (ev.data.aquecer) {
     escopo.postMessage({ id, ms: Number(ms.toFixed(1)) });

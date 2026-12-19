@@ -52,7 +52,7 @@ function assinatura(g: THREE.Object3D): unknown[] {
 }
 
 describe('aquecer as geometrias da flora (lote 8)', () => {
-  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunksDaJanela(ORIGEM[0], ORIGEM[1]), [], 'f1', resumoDaFlora(ASSET));
+  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunksDaJanela(ORIGEM[0], ORIGEM[1]), [], resumoDaFlora(ASSET));
   // Os chunks de mata mais densa da janela do selo.
   const floras = [...dados.floras!]
     .sort((a, b) => entradaFloraDoChunk(b.cx, b.cz, TAMANHO_CHUNK, dados.vegetacao).vegetacao.arvores.length

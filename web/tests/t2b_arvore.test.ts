@@ -68,7 +68,7 @@ describe('T2b — a árvore em duas metades', () => {
 
   it.each(JANELAS)('árvores da beira: tronco curvado e copa de pé, encaixe sem quebra: semente %i, janela %i,%i', (s, x, z) => {
     const mapa = gerarJanela(x, z, s);
-    const plano = planejarFlora(mapa, gerarVegetacao(mapa, s, { perfilFlora: 'f1' }), ASSET);
+    const plano = planejarFlora(mapa, gerarVegetacao(mapa, s), ASSET);
     const troncos = new Map(plano.itens.filter((i) => i.tipo === 'tronco').map((i) => [i.arvore, i]));
     let curvadas = 0;
     for (const copa of plano.itens.filter((i) => i.tipo === 'copa')) {

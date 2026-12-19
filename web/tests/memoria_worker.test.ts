@@ -57,8 +57,8 @@ describe('M-L4 — memória do Worker entre pedidos', () => {
       const novos = k === 0 ? todos : todos.filter((c) => !anteriores.has(c.join()));
       anteriores = new Set(todos.map((c) => c.join()));
       const edicoes = k >= 2 ? [selo] : [];
-      const comMemoria = prepararJanela(x, z, semente, novos, edicoes, undefined, undefined, { estatico: true, memoria });
-      const doZero = prepararJanela(x, z, semente, novos, edicoes, undefined, undefined, { estatico: true });
+      const comMemoria = prepararJanela(x, z, semente, novos, edicoes, undefined, { estatico: true, memoria });
+      const doZero = prepararJanela(x, z, semente, novos, edicoes, undefined, { estatico: true });
       expect(hashDoPreparo(comMemoria), `passo ${k} (${x}, ${z})`).toBe(hashDoPreparo(doZero));
       // O que sai é cópia: zerar (como a transferência faz) não toca a memória.
       for (const c of comMemoria.chunksMapa ?? []) c.h.fill(0);

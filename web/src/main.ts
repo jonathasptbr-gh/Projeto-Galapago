@@ -111,8 +111,6 @@ import {
   construirCenaJanela,
   copasParaParticulas,
   gerarVegetacaoDaJanela,
-  definirPerfilFlora,
-  perfilFloraAtual,
   resumoFloraAtual,
   mundoDaJanela,
   origemDoSelo,
@@ -3127,7 +3125,6 @@ function criarCoordenador(
     corpoAnterior: () => posAnterior,
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
-    perfilFlora: () => perfilFloraAtual(),
     // Registro detalhado: as etapas da troca e do preparo no quadro corrente.
     medir: (etapa, ms) => desempenho.etapa(E[etapa], ms),
     // Lote 8: o job da montagem que mais pesou no quadro (piores da sessão).
@@ -4687,9 +4684,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
  */
 async function bootJanela(semente: number, origemUrl: [number, number] | null): Promise<void> {
   hud.setSemente(semente);
-  // Flora F1 (oficial), antes da primeira vegetação
-  // — boot, Worker e fallback síncrono leem o mesmo perfil.
-  definirPerfilFlora('f1');
   // E5c: a janela de onde ela estava (mesma semente), mesmo sem `?x=&z=` na URL.
   const salva = vidaGuardada?.posicao?.semente === semente ? vidaGuardada.posicao : null;
   const origemPedida: [number, number] = salva ? [salva.origemX, salva.origemZ] : origemUrl ?? origemDoSelo(semente);
@@ -4714,7 +4708,6 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
       origem: origemDaJanela(...origemPedida),
       semente,
       edicoes: edicoesRelevo,
-      perfilFlora: perfilFloraAtual(),
       resumo: assetFlora ? resumoDaFlora(assetFlora) : null,
     });
   }

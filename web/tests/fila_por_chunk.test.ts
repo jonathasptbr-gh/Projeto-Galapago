@@ -382,14 +382,14 @@ describe('fila por chunk — regras puras', () => {
   it('preparo com o par guardado (mesma janela e selos) dá os mesmos chunks sem gerar o mapa', () => {
     const base = prepararJanela(16, 0, SEMENTE, [[5, 1]]);
     const outro = prepararJanela(16, 0, SEMENTE, [[5, 2], [5, 3]]);
-    const comPar = prepararJanela(16, 0, SEMENTE, [[5, 2], [5, 3]], [], undefined, undefined, {
+    const comPar = prepararJanela(16, 0, SEMENTE, [[5, 2], [5, 3]], [], undefined, {
       par: { mapa: base.mapa, vegetacao: base.vegetacao },
     });
     expect(comPar.mapa).toBe(base.mapa);
     expect(comPar.gramaChunks).toEqual(outro.gramaChunks);
     expect(comPar.margens).toEqual(outro.margens);
     // Par de outra origem não serve: gera de novo.
-    const longe = prepararJanela(32, 0, SEMENTE, [[6, 1]], [], undefined, undefined, { par: { mapa: base.mapa, vegetacao: base.vegetacao } });
+    const longe = prepararJanela(32, 0, SEMENTE, [[6, 1]], [], undefined, { par: { mapa: base.mapa, vegetacao: base.vegetacao } });
     expect(longe.mapa).not.toBe(base.mapa);
     expect(longe.mapa.origem).toEqual([32, 0]);
   });

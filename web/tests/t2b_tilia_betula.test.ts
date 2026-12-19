@@ -35,7 +35,7 @@ function plano(s: number, x: number, z: number) {
   const k = `${s},${x},${z}`;
   if (!planos.has(k)) {
     const mapa = gerarJanela(x, z, s);
-    const veg = gerarVegetacao(mapa, s, { perfilFlora: 'f1' });
+    const veg = gerarVegetacao(mapa, s);
     planos.set(k, planejarFlora(mapa, veg, RESUMO));
   }
   return planos.get(k)!;
@@ -65,7 +65,7 @@ describe('T2b — tília e bétula no lugar da figueira e da emergente', () => {
   });
 
   it.each(JANELAS)('mesmo papel e densidade: a tília e a bétula nascem na mata e no campo como as de antes: semente %i, janela %i,%i', (s, x, z) => {
-    const veg = gerarVegetacao(gerarJanela(x, z, s), s, { perfilFlora: 'f1' });
+    const veg = gerarVegetacao(gerarJanela(x, z, s), s);
     const especies = new Set(veg.arvores.map((a) => a.especie));
     expect(especies.has('figueira' as never)).toBe(false);
     expect(especies.has('emergente' as never)).toBe(false);

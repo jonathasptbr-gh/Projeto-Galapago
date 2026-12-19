@@ -36,7 +36,6 @@ export interface PedidoBoot {
   origem: [number, number];
   semente: number;
   edicoes: readonly EdicaoRelevo[];
-  perfilFlora?: 'f1';
   resumo: ResumoFlora | null;
   /** Sem resposta até aqui (ms), o boot segue sem o Worker. */
   limiteMs?: number;
@@ -98,7 +97,6 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
         origemZ: p.origem[1],
         semente: p.semente,
         ...(p.edicoes.length ? { edicoes: p.edicoes.map((e) => ({ ...e })) } : {}),
-        ...(p.perfilFlora ? { perfilFlora: p.perfilFlora } : {}),
       };
       w.postMessage(pedido);
     } catch (err) {

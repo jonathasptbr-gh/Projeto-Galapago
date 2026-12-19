@@ -2,7 +2,7 @@ import registro from '../../../../dados/flora_especies.json';
 import { hash2 } from './ruido';
 import type { Especie as EspecieAtual } from './vegetacao';
 
-/** Espécies da F1 (perfil `f1`, o do jogo); sem o perfil ficam os cinco tipos anteriores. */
+/** Espécies da F1 (as do jogo); `escolherArvoreF1` nulo deixa a espécie anterior do bioma. */
 export type EspecieF1 = keyof typeof registro.especies;
 export const ESPECIES_F1 = Object.keys(registro.especies) as EspecieF1[];
 

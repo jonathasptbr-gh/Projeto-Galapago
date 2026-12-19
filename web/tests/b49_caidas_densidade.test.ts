@@ -32,7 +32,7 @@ const memo = new Map<string, Conta>();
 function contar(ox: number, oz: number): Conta {
   const k = `${ox},${oz}`;
   if (memo.has(k)) return memo.get(k)!;
-  const prep = prepararJanela(ox, oz, S, chunksDaJanela(ox, oz), [], undefined, RESUMO);
+  const prep = prepararJanela(ox, oz, S, chunksDaJanela(ox, oz), [], RESUMO);
   const chao = (x: number, z: number): number => alturaChao(prep.mapa.relevo, x, z, S);
   const agua = (x: number, z: number): number => (aguaComBordaEm(x, z, S).borda > 0 ? 1 : 0);
   const c: Conta = { recentes: 0, antigas: 0, rio: 0, pontes: 0, floras: prep.floras! };
@@ -134,7 +134,7 @@ describe('B49 — os botões LEVAR À… seguem achando alvo', () => {
     expect(p).not.toBeNull();
     // A janela que segue o animal: ele no meio dela.
     const ox = Math.round((p!.x - 40) / 16) * 16, oz = Math.round((p!.z - 40) / 16) * 16;
-    const prep = prepararJanela(ox, oz, S, chunksDaJanela(ox, oz), [], undefined, RESUMO);
+    const prep = prepararJanela(ox, oz, S, chunksDaJanela(ox, oz), [], RESUMO);
     const formas: FormaCaida[] = prep.floras!.flatMap((f) => f.caidas);
     if (tipo === 'ponte') {
       const agua = (x: number, z: number): number => (aguaComBordaEm(x, z, S).borda > 0 ? 1 : 0);

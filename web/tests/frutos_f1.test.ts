@@ -39,7 +39,7 @@ function plano(s: number, x: number, z: number): PlanoFlora {
   const k = `${s},${x},${z}`;
   if (!planos.has(k)) {
     const mapa = gerarJanela(x, z, s);
-    const veg = gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true, perfilFlora: 'f1' });
+    const veg = gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO });
     planos.set(k, planejarFlora(mapa, veg, RESUMO, { alturaChao: (px, pz) => alturaJogoEm(px, pz, s) }));
   }
   return planos.get(k)!;
@@ -277,7 +277,7 @@ describe('item 2 — frutos nas árvores do plano', () => {
   it('é determinístico: a mesma janela dá os mesmos frutos', () => {
     const [s, x, z] = JANELAS[1];
     const mapa = gerarJanela(x, z, s);
-    const veg = gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true, perfilFlora: 'f1' });
+    const veg = gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO });
     const outro = planejarFlora(mapa, veg, RESUMO, { alturaChao: (px, pz) => alturaJogoEm(px, pz, s) }).frutos;
     expect(outro).toEqual(plano(s, x, z).frutos);
   });

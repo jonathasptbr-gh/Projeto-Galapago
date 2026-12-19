@@ -78,7 +78,7 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     // AC7b: desligado, ao vivo, volta a malha inteira (a contagem de antes); ligado de novo, a ajustada.
     definirCartaoAjustadoCopas(false);
     contar(false);
-    expect(triT3).toBe(262005);
+    expect(triT3).toBe(254471);
     definirCartaoAjustadoCopas(true);
     contar(true);
     // Nenhum filho de sombra (a forma opaca do 83c0e0a) e nenhuma copa T3 fora da sombra.
@@ -88,8 +88,8 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     expect(copasT3).toBe(copas.length);
     // Contagem exata da janela inteira (a câmera da sombra corta pelo alcance dela).
     console.info(`[D-L3 revertido] copas T3 na sombra: ${copasT3} malhas, ${triT3} triângulos`);
-    // AC7b: 262 005 com os cartões inteiros; o contorno (ramo 1 → 2 triângulos, tufo 2 → 4) dá 1,86×.
-    expect(triT3).toMatchInlineSnapshot(`487662`);
+    // AC7b: 254 471 com os cartões inteiros; o contorno (ramo 1 → 2 triângulos, tufo 2 → 4) dá 1,87×.
+    expect(triT3).toMatchInlineSnapshot(`474694`);
     // AC15: no passe, cada copa T3 (das duas formas do cartão) troca pela forma
     // simplificada da mesma copa, rendada (o mesmo recorte do atlas); a malha da cena fica.
     for (const ajustado of [true, false]) {
@@ -103,9 +103,9 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
         expect(tris(s!)).toBe(simplificarCopaDaSombra(MALHAS[c.userData.malha as string], CONTORNOS)!.tri);
         triSimples += tris(s!) * c.count;
       }
-      console.info(`[AC15] copas T3 simplificadas na sombra: ${triSimples} triângulos (inteiras: 262005)`);
-      // 145 567 de 262 005 (56 % dos triângulos; o miolo, 2 triângulos por tufo, fica inteiro).
-      expect(triSimples).toBe(145567);
+      console.info(`[AC15] copas T3 simplificadas na sombra: ${triSimples} triângulos (inteiras: 254471)`);
+      // 141 665 de 254 471 (56 % dos triângulos; o miolo, 2 triângulos por tufo, fica inteiro).
+      expect(triSimples).toBe(141665);
     }
     sistema.descartar();
   });

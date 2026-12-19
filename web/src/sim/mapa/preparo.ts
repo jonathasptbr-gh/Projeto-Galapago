@@ -202,7 +202,7 @@ export interface OpcoesPreparo {
    * L4: o mapa (já com os selos do pedido) e a vegetação desta MESMA janela,
    * guardados de um pedido anterior com a mesma origem e os mesmos selos: um
    * pedido só de chunks não gera o mapa de novo. Quem passa garante a chave
-   * (origem, semente, número de selos, perfil da flora).
+   * (origem, semente, número de selos).
    */
   par?: { mapa: MapaGerado; vegetacao: VegetacaoMapa };
 }
@@ -261,7 +261,6 @@ export function prepararJanela(
   semente: number,
   chunks: ReadonlyArray<readonly [number, number]> = chunksDaJanela(origemX, origemZ),
   edicoes: readonly EdicaoRelevo[] = [],
-  perfilFlora?: 'f1',
   /** Nomes e triângulos das malhas da flora (o asset fica na thread principal). */
   resumoFlora?: ResumoFlora,
   opcoes: OpcoesPreparo = {}
@@ -282,11 +281,7 @@ export function prepararJanela(
   if (par) {
     vegetacao = par.vegetacao;
   } else {
-    vegetacao = gerarVegetacao(mapa, semente, {
-      densidade: DENSIDADE_ARVORES_JOGO,
-      semTufos: true,
-      ...(perfilFlora ? { perfilFlora } : {}),
-    });
+    vegetacao = gerarVegetacao(mapa, semente, { densidade: DENSIDADE_ARVORES_JOGO });
     // B2 (2026-12-14): árvore no fundo de cratera não existe, como no caminho
     // síncrono (`gerarVegetacaoDaJanela`); sem isto ela voltava na `Mundo`.
     removerArvoresDasCrateras(vegetacao, crateras(edicoes));
@@ -371,9 +366,9 @@ export function prepararJanela(
  */
 export const TETO_PARES_WORKER = 3;
 
-/** L4: a chave do par guardado: semente, origem, número de selos e perfil da flora. */
-export function chaveDoPar(semente: number, origemX: number, origemZ: number, selos: number, perfilFlora?: string): string {
-  return `${semente}:${origemX},${origemZ}:${selos}:${perfilFlora ?? ''}`;
+/** L4: a chave do par guardado: semente, origem e número de selos. */
+export function chaveDoPar(semente: number, origemX: number, origemZ: number, selos: number): string {
+  return `${semente}:${origemX},${origemZ}:${selos}`;
 }
 
 /** L4: os pares guardados por chave, até o teto; sai o usado há mais tempo (LRU). */

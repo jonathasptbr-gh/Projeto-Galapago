@@ -1307,7 +1307,7 @@ export function entradaFloraDoChunk(
       p.z + p.raio >= z0 - 1 &&
       p.z - p.raio <= z0 + tamanho + 1,
   );
-  return { vegetacao: { arvores, tufos: [], pois: poisPerto }, poisDoChunk };
+  return { vegetacao: { arvores, pois: poisPerto }, poisDoChunk };
 }
 
 /** T6: as crateras que tocam o chunk (o fundo fica sem planta e com escombros). */

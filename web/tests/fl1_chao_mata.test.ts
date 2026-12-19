@@ -46,7 +46,7 @@ function janela(s: number, x: number, z: number) {
   const k = `${s},${x},${z}`;
   if (!mapas.has(k)) {
     const mapa = gerarJanela(x, z, s);
-    mapas.set(k, { mapa, veg: gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true, perfilFlora: 'f1' }) });
+    mapas.set(k, { mapa, veg: gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO }) });
   }
   return mapas.get(k)!;
 }
@@ -299,7 +299,7 @@ describe('FL1: custo por chunk (o caminho do jogo: preparo do Worker)', () => {
       definirFatorChaoMata(f);
       let plantas = 0, tri = 0, chamadas = 0, chunks = 0;
       for (const [s, x, z] of [[42, 96, 144], [99, 160, -96]] as const) {
-        const d = prepararJanela(x, z, s, chunksDaJanela(x, z), [], 'f1', RESUMO);
+        const d = prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO);
         for (const fl of d.floras!) {
           chunks++;
           tri += fl.flora.triangulos;

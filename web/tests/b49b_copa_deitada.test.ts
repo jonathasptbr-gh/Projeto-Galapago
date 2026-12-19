@@ -100,7 +100,7 @@ describe('B49b — o plano: a copa deitada é a da árvore que caiu', () => {
   it('cada copa deitada nas janelas leva uma copa Folhas_* da espécie, e a forma bate com ela', () => {
     let n = 0;
     for (const [s, x, z] of [[42, 96, 144], [7, 48, 48], [1234, -64, 32]] as const) {
-      for (const f of prepararJanela(x, z, s, chunksDaJanela(x, z), [], undefined, RESUMO).floras!) {
+      for (const f of prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO).floras!) {
         for (const g of f.flora.grupos) {
           if (g.tipo !== 'copa_caida') continue;
           n++;

@@ -48,8 +48,9 @@ describe('flora — fallback real da cena em Node, sem WebGL', () => {
       cena = await construirCenaJanela(scene, mapa, mundo, {
         inicio: mundo.centro(celulaInicial(mapa, mundo, semente)),
       });
-      expect(fetchFlora).toHaveBeenCalledTimes(1);
-      expect(fetchFlora.mock.calls[0][0]).toMatch(/data\/flora\.json$/);
+      // O asset congelado é pedido uma vez só (a F1 e a reserva leem a mesma promessa).
+      const pedidos = fetchFlora.mock.calls.length;
+      expect(fetchFlora.mock.calls.filter((c) => /data\/flora\.json$/.test(String(c[0])))).toHaveLength(1);
       expect(aviso).toHaveBeenCalledWith(expect.stringContaining('mata simples'), erro);
       expect(lobo).toHaveBeenCalledTimes(1);
 
@@ -92,7 +93,7 @@ describe('flora — fallback real da cena em Node, sem WebGL', () => {
       expect(conferirMata()).not.toBe(mataInicial);
       expect(cena.origem).toEqual(proximo.origem);
       expect(cena.vegetacao).toBe(vegetacaoNova);
-      expect(fetchFlora).toHaveBeenCalledTimes(1);
+      expect(fetchFlora).toHaveBeenCalledTimes(pedidos);
       expect(lobo).toHaveBeenCalledTimes(1);
       expect(cena.processarDescarte(Infinity)).toBe(1);
     } finally {

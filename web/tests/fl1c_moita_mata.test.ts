@@ -45,7 +45,7 @@ function janela(s: number, x: number, z: number) {
   const k = `${s},${x},${z}`;
   if (!mapas.has(k)) {
     const mapa = gerarJanela(x, z, s);
-    mapas.set(k, { mapa, veg: gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true, perfilFlora: 'f1' }) });
+    mapas.set(k, { mapa, veg: gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO }) });
   }
   return mapas.get(k)!;
 }

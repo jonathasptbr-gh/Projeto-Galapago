@@ -106,10 +106,10 @@ async function caminhar(vel: { x: number; z: number }, quadros: number, resposta
     if (q % respostaACada !== 0) continue;
     // O de socorro (AC18), em paralelo, no mesmo ritmo.
     const ps = socorro.shift();
-    if (ps) ps.o.resposta({ id: ps.p.id, dados: prepararJanela(ps.p.origemX, ps.p.origemZ, SEMENTE, [], ps.p.edicoes ?? [], undefined, undefined, { estatico: true }), ms: 1 });
+    if (ps) ps.o.resposta({ id: ps.p.id, dados: prepararJanela(ps.p.origemX, ps.p.origemZ, SEMENTE, [], ps.p.edicoes ?? [], undefined, { estatico: true }), ms: 1 });
     const p = fila.shift();
     if (!p) continue;
-    const d = prepararJanela(p.origemX, p.origemZ, SEMENTE, p.chunks, p.edicoes ?? [], undefined, undefined, { estatico: !!p.estatico });
+    const d = prepararJanela(p.origemX, p.origemZ, SEMENTE, p.chunks, p.edicoes ?? [], undefined, { estatico: !!p.estatico });
     if (p.janela === false) {
       ouvinte!.resposta({ id: p.id, chunks: { gramaChunks: d.gramaChunks, margens: d.margens, chunksMapa: d.chunksMapa }, ms: 1 } as never);
     } else {

@@ -31,10 +31,8 @@ import {
   campoAguaDaJanela,
   construirCenaJanela,
   definirMedidorJobs,
-  definirPerfilFlora,
   gerarVegetacaoDaJanela,
   mundoDaJanela,
-  perfilFloraAtual,
   resumoFloraAtual,
   superficieDaJanela,
   alturaDoPonto,
@@ -98,7 +96,6 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
   servirArquivos();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
-  definirPerfilFlora('f1');
   const root = new THREE.Group();
   vi.spyOn(worldGen, 'carregarLobo').mockResolvedValue({
     wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
@@ -154,7 +151,6 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     corpo: () => pos,
     corpoAnterior: () => ant,
     contarAlvos: () => 0,
-    perfilFlora: () => perfilFloraAtual(),
     medir: (etapa: EtapaStreaming, ms: number) => somar(etapa, ms),
     pegada: () => {
       const fx = gerente.origem[0] + pos.x / PX_CELULA;
@@ -188,13 +184,13 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
   let hidroWorker: MemoriaHidro | undefined;
   const preparar = (item: (typeof fila)[number]): void => {
     const p = item.p;
-    const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora, estatico, soChunks } = p;
+    const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = p;
     const janela = !soChunks && p.janela !== false;
     const t0 = performance.now();
-    const chave = chaveDoPar(semente, origemX, origemZ, edicoes?.length ?? 0, perfilFlora);
+    const chave = chaveDoPar(semente, origemX, origemZ, edicoes?.length ?? 0);
     const reuso = pares.pegar(chave);
     const hidroPrincipal = trocarMemoriaHidro(hidroWorker);
-    const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFloraAtual() ?? undefined, {
+    const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, resumoFloraAtual() ?? undefined, {
       estatico: !!estatico && janela, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA, ...(reuso ? { par: reuso } : {}),
     });
     hidroWorker = trocarMemoriaHidro(hidroPrincipal);

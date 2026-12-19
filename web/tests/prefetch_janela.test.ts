@@ -230,7 +230,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     const dados = janelaPreparada();
     const mapa = janelaGerada();
     expect(dados.vegetacao).toEqual(
-      gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true })
+      gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO })
     );
   });
 
