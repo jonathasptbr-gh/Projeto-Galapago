@@ -171,6 +171,16 @@ para a fila.**
   - quando a vida cai, ela **consome** as necessidades (o que está cheio
     diminui), mas o total delas não muda: a ideia é que é preciso
     reabastecer a vida, e não que o limite fica menor (operador, 2026-12-19).
+  - **um nível do anel para cada um** (operador, 2026-12-19): vida por fora,
+    depois fome, sede e sono, sempre nessa ordem, com um espaço entre os
+    níveis;
+  - a **capacidade é o ângulo** do arco (de 180° até ~300° no máximo), para
+    comparar de forma justa entre níveis de raios diferentes. Cada barra
+    cresce sozinha conforme a espécie e o treino (mais estômago, mais
+    resistência à sede ou ao cansaço), e cada arquétipo ganha uma silhueta
+    própria;
+  - cuidado: 4 anéis finos podem embolar na câmera distante do celular. No
+    foco os anéis podem ser mais grossos.
 - **Quando a barra aparece:**
   - escondida no jogo normal;
   - inteira no modo foco;
