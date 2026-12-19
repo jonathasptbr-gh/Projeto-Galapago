@@ -12,14 +12,7 @@
  * Sem nada vivo, as duas ficam escondidas (custo zero na brisa calma).
  */
 import * as THREE from 'three';
-import { LINHAS, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, VentoVisivel, estiloDasLinhas } from './sim/vento_visivel';
-
-/**
- * Largura do traço (px de CSS) e o piso dela (px do buffer). R13: 1,6 → 1,2
- * (`data/vento_visivel.json`, `linhas`); o lote de linhas segue UMA malha.
- */
-export const LARGURA_LINHA_CSS = LINHAS.larguraCss;
-/* R13b: a largura e a suavidade do estilo ligado vêm de `estiloDasLinhas()` a cada quadro. */
+import { LINHAS, LINHAS_R13B, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, VentoVisivel } from './sim/vento_visivel';
 
 export class VentoVisivelView {
   readonly simulacao = new VentoVisivel(4242);
@@ -189,10 +182,9 @@ export class VentoVisivelView {
       const u = this.linhas.material.uniforms;
       // `uTela` é a meia tela (NDC × meia tela = px a partir do centro).
       (u.uTela.value as THREE.Vector2).set(Math.max(1, largura) * 0.5, Math.max(1, altura) * 0.5);
-      // Meia largura em px do buffer.
-      const estilo = estiloDasLinhas();
-      u.uLargura.value = 0.5 * Math.max(LINHAS.pisoPx, estilo.larguraCss * dpr);
-      u.uSuave.value = estilo.suavidade;
+      // Meia largura em px do buffer (R13b: a fita em véu, `linhas_r13b`; o piso é `linhas.piso_px`).
+      u.uLargura.value = 0.5 * Math.max(LINHAS.pisoPx, LINHAS_R13B.larguraCss * dpr);
+      u.uSuave.value = LINHAS_R13B.suavidade;
       (u.uLuz.value as THREE.Color).copy(luz);
     }
     const vivasP = this.simulacao.preencherParticulas(this.posP, this.corP, this.tamP, this.formaP);

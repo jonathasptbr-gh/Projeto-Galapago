@@ -52,7 +52,7 @@ import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
 import { DoisDedos } from './sim/dois_dedos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
-import type { Mundo, Terrenos } from './sim/mundo';
+import { SUPERFICIE, type Mundo, type Terrenos } from './sim/mundo';
 import { type aguaMapa, X0, Z0 } from './sim/natureza';
 import { PROF_NADO, fatorVau } from './sim/agua';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
@@ -340,7 +340,7 @@ const sobrevivencia = criarSobrevivencia({
   },
   emRota: () => !!corpo && corpo.emRota(),
   naBeira: (raio) => !!corpo && naBeira(profundidadeAguaEm, origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX, raio),
-  noSeco: () => !!corpo && corpo.camada === 'superficie' && profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) < 0.05,
+  noSeco: () => !!corpo && profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) < 0.05,
   aoDesligar: () => refazerFrutos(),
   // E3: ar (estação, hora, clima), lugar (GL1), chuva, copa, água e luz.
   ambiente: () => {
@@ -350,7 +350,7 @@ const sobrevivencia = criarSobrevivencia({
     return {
       arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
       copa: abrigoEm(r.x, r.z), aguaProf: profundidadeAguaEm(x, z),
-      toca: corpo.camada === 'subsolo', luzSolar: tempo.estado().luzSolar,
+      toca: false, luzSolar: tempo.estado().luzSolar,
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
   },
@@ -576,12 +576,12 @@ function procurarPerto(raio: number, ok: (x: number, z: number) => boolean): { x
   return null;
 }
 /**
- * E2b: o predador e a presa do perigo como ALVOS do corpo (o tiro e o bote
- * miram e esbarram neles). A posição é a do quadro (px da sim); o esbarrão
- * do tiro e do bote empurra o predador; a presa só é pega pelo bote (evento).
+ * E2b: a presa e os caçadores como ALVOS do corpo (o tiro e o bote miram e
+ * esbarram neles). A posição é a do quadro (px da sim); o esbarrão do tiro e
+ * do bote empurra o caçador; a presa só é pega pelo bote (evento).
  */
 /** E4b-1: o raio de toque e de alvo de cada bicho (px da sim). */
-const RAIO_BICHO: Record<Quem, number> = { predador: 14, presa: 8, carnivoro: 14, herbivoro: 18 };
+const RAIO_BICHO: Record<Quem, number> = { presa: 8, carnivoro: 14, herbivoro: 18 };
 const bichosAlvo: AlvoReativo[] = QUEM.map((quem) => ({
   pos: { x: 0, y: 0 },
   raio: RAIO_BICHO[quem],
@@ -1583,7 +1583,7 @@ function atualizarFluidez(): void {
       superficieRespingo(contatoCorpo);
     }
     respingosAgua.simulacao.atualizar({ tempo: time, x, z,
-      andando: corpo.emDeslocamento() && !corpo.ataque && corpo.camada === 'superficie',
+      andando: corpo.emDeslocamento() && !corpo.ataque,
       noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
       contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined }, PERFIS[qualidade].respingosAgua);
     const n = obstaculosDoPerfilAgua();
@@ -1631,8 +1631,8 @@ function quadroDoPerigo(dt: number): void {
   const l = localDe(corpo.pos);
   const golpe = perigoView.quadro(dt, {
     x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
-    escondido: corpo.camada !== 'superficie' || profundidadeAguaEm(l.x, l.y) >= PROF_NADO,
-    // B43 (c): a corrida máxima dela (fase × traço do E5): o predador corre um pouco menos.
+    escondido: profundidadeAguaEm(l.x, l.y) >= PROF_NADO,
+    // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.
     corridaMax: corridaMaxima(corpo.velocidade, sobrevivencia.fatorCorrida(), (acoesJson as { sprint?: { fator?: number } }).sprint?.fator ?? 1.7, PX),
     // E4b-2: as saídas — o abrigo, a água e a ponte, o porte da fase e o fruto marcado (o que ela cede).
     abrigada: escondidaAgora, profAgua: profundidadeAguaEm(l.x, l.y), naPonte: ponteEm(l.x, l.y) !== null, porte: corpo.porte,
@@ -2011,7 +2011,7 @@ function ligarBotoesCenario(): void {
  * (sem vau, sem nado) e, no seco, deixa rastro de água.
  */
 function correSobreAgua(): boolean {
-  return !!corpo && habilidades.agua && corpo.correndo() && corpo.camada === 'superficie' && sobrevivencia.podeHabilidade();
+  return !!corpo && habilidades.agua && corpo.correndo() && sobrevivencia.podeHabilidade();
 }
 
 /** A lâmina d'água (topo) no ponto de mundo; sem água, -∞. */
@@ -2213,7 +2213,6 @@ function snapshot(): string {
   const body = corpo
     ? {
         pos: [Number(corpo.pos.x.toFixed(2)), Number(corpo.pos.y.toFixed(2))],
-        camada: corpo.camada,
         emRota: corpo.emRota(),
         rotaT: Number(corpo.rotaT.toFixed(1)),
         totalRota: Number(corpo.totalRota.toFixed(1)),
@@ -2376,7 +2375,7 @@ function processar(evs: EventoGesto[]): void {
 }
 
 /**
- * E2b — os TOCÁVEIS de agora (px da sim): o predador e a presa (inimigos, com
+ * E2b — os TOCÁVEIS de agora (px da sim): a presa e os caçadores (inimigos, com
  * SOBREVIVÊNCIA), a comida marcada (ou a que estiver sob o dedo) e o próprio
  * animal. `ponto` acha a comida sob o dedo (o comível mais perto, ao alcance).
  */
@@ -2491,7 +2490,7 @@ let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; t: number } | null = 
 
 /** E2b: liga ou desliga uma habilidade do seletor (e grava). */
 document.getElementById('chamarBichos')?.addEventListener('click', () => perigoView?.chamar());
-// B43 (c): um predador a `perto_teste_m` dela (com SOBREVIVÊNCIA), para testar a corrida.
+// B43 (c): o carnívoro perto dela (com SOBREVIVÊNCIA), para testar a corrida.
 document.getElementById('predadorPerto')?.addEventListener('click', () => perigoView?.predadorPerto());
 // E4b-1 (teste): o caçador com o lugar perto dela; o motivo forçado (NATURAL → FOME → TERRITÓRIO → DISPUTA → CRIA).
 for (const [botao, esp] of [['chamarCarnivoro', 'carnivoro'], ['chamarHerbivoro', 'herbivoro']] as const) {
@@ -3208,7 +3207,7 @@ function criarCoordenador(
       rebasear: (dx, dz) => rebasearJanela(dx, dz),
       trocarJanela: (j) => {
         // B1: a área que continua visível herda o que aconteceu nela (neve,
-        // pegadas, umidade, água, escavações), no instante da troca.
+        // pegadas, umidade, água), no instante da troca.
         sincronizarCampo(j.mapa);
         if (mundo && superficie && agua && mundo !== j.mundo) {
           const tHeranca = performance.now();
@@ -3443,8 +3442,7 @@ const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, o
 
 /**
  * R7 (`sim/contato.ts`): as pedras e os troncos caídos dos chunks da janela
- * viram colisores do corpo (px locais). O contato novo é fixo desde o R19
- * (`corpo.contatoNovo` nasce do dado); o pulo automático é o PULO AUTO de
+ * viram colisores do corpo (px locais); o pulo automático é o PULO AUTO de
  * CONTROLE E CÂMERA.
  */
 function sincronizarContato(): void {
@@ -3674,7 +3672,7 @@ function seguirFaixaSombra(): void {
  */
 function patasQueTocaram(dt: number): PataNoChao[] {
   if (!corpo) return [];
-  const noChao = patasNoChao(corpo.camada === 'superficie', corpo.noAr(),
+  const noChao = patasNoChao(corpo.noAr(),
     profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX));
   const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
   const leitor = world?.wolf.patas;
@@ -3954,7 +3952,7 @@ function loop(now: number): void {
   tomDaBarra.quadro(dt);
   // E5 + E1b: fase, sprint pela sede e bloqueios do trecho zerado no corpo.
   sobrevivencia.aplicarCorpo(corpo);
-  // E4: predador, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
+  // E4: caçadores, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
   if (!pausa) quadroDoPerigo(dt);
   quadroDaMarca();
   desempenho.marca(F.corpo);
@@ -3998,7 +3996,7 @@ function loop(now: number): void {
   // E3e: o cenário vivo (só visual).
   if (!pausa) quadroDoCenario(dt, etapaAgua);
   desempenho.marca(F.vida);
-  // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
+  // E2b: o bote que cai sobre a presa a pega (e come).
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
   // E4b-1: o bote, o esbarrão (batida da rota) e o tiro de fogo ferem o caçador.
   for (const esp of ['carnivoro', 'herbivoro'] as const) {
@@ -4008,7 +4006,7 @@ function loop(now: number): void {
     if (eventosCorpo.includes('batida:' + id)) perigoView?.ferir(esp, 'esbarrao', kd);
     else if (eventosCorpo.includes('acerto:' + id) && corpo.tiroComElemento) perigoView?.ferir(esp, 'fogo', kd);
   }
-  // E2b: o rosnado (tiro sem elemento) faz o predador perto hesitar.
+  // E2b: o rosnado (tiro sem elemento) faz o caçador perto hesitar.
   if (eventosCorpo.some((e) => e.startsWith('rosnado:'))) {
     const l = localDe(corpo.pos);
     perigoView?.rosnado(l.x, l.y);
@@ -4114,13 +4112,11 @@ function loop(now: number): void {
       // Pisada: carimba a cada 0,30 unidade andada na superfície (o raio do
       // disco é 0,4, então os carimbos se sobrepõem de propósito: o rastro
       // fica contínuo; o que se evita é carimbar todo quadro parado).
-      if (corpo.camada === 'superficie') {
-        const w = localDe(corpo.pos);
-        const ult = ultimoCarimbo;
-        if (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA) {
-          superficie.pisar(w.x, w.y);
-          ultimoCarimbo = { x: w.x, y: w.y };
-        }
+      const w = localDe(corpo.pos);
+      const ult = ultimoCarimbo;
+      if (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA) {
+        superficie.pisar(w.x, w.y);
+        ultimoCarimbo = { x: w.x, y: w.y };
       }
       world.chao?.atualizar(superficie, climaAgora, et.posicaoEstacao);
     }
@@ -4201,7 +4197,7 @@ function loop(now: number): void {
   // V1/B16: a passada do animal abre a vegetação alta e ela volta (sem trilho).
   if (world?.grama) {
     const c = paraCena(corpo.pos);
-    passagem.atualizar(time, c.x, c.z, !corpo.noAr() && corpo.camada === 'superficie');
+    passagem.atualizar(time, c.x, c.z, !corpo.noAr());
     (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
@@ -4291,7 +4287,6 @@ function loop(now: number): void {
     hud.setState({
       emRota: corpo.emRota(),
       barrado: corpo.barrado(),
-      subsolo: corpo.camada === 'subsolo',
       trote: corpo.trotando(),
       ataque: corpo.ataque,
       carregando: corpo.carregando(),
@@ -5227,7 +5222,7 @@ async function boot(): Promise<void> {
   correrArvore?.addEventListener('click', () => {
     if (!corpo || !mundo) return;
     const m = mundo;
-    const r = corridaContraArvore(colisoresDe(m).lista(), corpo.pos, PX, (a, b) => m.caminhoLivre(a, b, corpo!.camada));
+    const r = corridaContraArvore(colisoresDe(m).lista(), corpo.pos, PX, (a, b) => m.caminhoLivre(a, b, SUPERFICIE));
     if (!r) {
       correrArvore.textContent = 'CORRER CONTRA ÁRVORE: NENHUMA LIVRE NA JANELA';
       return;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import terrenosJson from '../src/data/terrenos.json';
 import aguaJson from '../src/data/agua.json';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { SUBSOLO, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
+import type { Terrenos } from '../src/sim/mundo';
 import type { EstadoClima } from '../src/sim/clima';
 import { herdarSobreposicao, type EstadoJanela } from '../src/sim/continuidade';
 import {
@@ -103,7 +103,7 @@ describe('continuidade na troca de janela (B1) — superfície', () => {
     const a = janela(OX, OZ);
     for (let h = 0; h < 6; h++) a.superficie.passo(600, NEVANDO, 3);
     const b = janela(OX + 96, OZ);
-    expect(herdarSobreposicao(a, b)).toEqual({ escavadas: 0, texels: 0, celulasAgua: 0 });
+    expect(herdarSobreposicao(a, b)).toEqual({ texels: 0, celulasAgua: 0 });
   });
 
   it('sem alias: mexer numa janela depois da cópia não mexe na outra', () => {
@@ -115,18 +115,6 @@ describe('continuidade na troca de janela (B1) — superfície', () => {
     expect(b.superficie.amostrar(p.x, p.z).pegada).toBe(0);
     b.superficie.pisar(p.x + 2, p.z);
     expect(a.superficie.amostrar(p.x + 2, p.z).pegada).toBe(0);
-  });
-});
-
-describe('continuidade na troca de janela (B1) — escavações', () => {
-  it('túnel cavado na área comum continua andável no subsolo; fora dela se perde', () => {
-    const a = janela(OX, OZ);
-    const b = janela(OX + 16, OZ + 16);
-    a.mundo.escavar({ x: 40, y: 40 }, SUPERFICIE); // dentro das duas
-    a.mundo.escavar({ x: 5, y: 40 }, SUPERFICIE); // só em A
-    expect(herdarSobreposicao(a, b).escavadas).toBe(1);
-    expect(b.mundo.andavel({ x: 24, y: 24 }, SUBSOLO)).toBe(true);
-    expect(b.mundo.totalEscavadas).toBe(1);
   });
 });
 

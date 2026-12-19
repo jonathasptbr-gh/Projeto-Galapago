@@ -119,16 +119,6 @@ describe('E2b — sem elemento, o tiro é um rosnado', () => {
     expect(c.efeitos.length).toBe(0);
     expect(c.drenarImpactos().length).toBe(0);
   });
-
-  it('o rosnado faz o predador perto hesitar; longe, nada', () => {
-    const p = new Perigo(perigoJson as unknown as DefsPerigo, 3);
-    p.predador = { x: 4, z: 0, rumo: 0, t: 0, estado: 'perseguindo', perto: false, perseguido: 0, escondidoT: 0, mordidaT: 0 };
-    expect(p.rosnado(0, 0)).toBe('predador:hesitou');
-    expect(p.predador.estado).toBe('pausado');
-    p.predador.estado = 'perseguindo';
-    p.predador.x = 20;
-    expect(p.rosnado(0, 0)).toBe('');
-  });
 });
 
 describe('E2b — o pulo é um bote', () => {
@@ -194,12 +184,11 @@ describe('E2b — o pulo é um bote', () => {
 });
 
 describe('E2b — segurar parado = cratera', () => {
-  it('segurar sem caminho pede cratera (o escavar antigo não sai)', () => {
+  it('segurar sem caminho pede cratera', () => {
     const [m, c] = setup();
     expect(c.comandar({ acao: 'segurar' } as never, m, [])).toBe('ok: cratera');
     expect(c.drenarEventos()).toContain('cratera:pedido');
-    expect(c.escavando).toBe(false);
-    expect(c.camada).toBe('superficie');
+    expect(c.habilidadeAtiva()).toBe(false);
   });
 });
 
@@ -235,16 +224,10 @@ describe('E2b — gastos e bloqueio por trecho zerado', () => {
 });
 
 describe('E2b — esbarrão nos bichos', () => {
-  it('o esbarrão empurra o predador e ele perde o rastro; a presa é pega', () => {
+  it('a presa é pega pelo bote', () => {
     const p = new Perigo(perigoJson as unknown as DefsPerigo, 3);
-    p.predador = { x: 5, z: 5, rumo: 0, t: 0, estado: 'perseguindo', perto: false, perseguido: 0, escondidoT: 0, mordidaT: 0 };
     p.presa = { x: 8, z: 8, rumo: 0, t: 0, estado: 'vagando', idade: 0, vagarT: 0 };
-    expect(p.esbarrao('predador', 1, 0, 1.2)).toBe('predador:esbarrado');
-    expect(p.predador.estado).toBe('pausado');
-    const q = { livre: () => true, queimando: () => false };
-    p.passo(1 / 30, 1, { x: 0, z: 0, correndo: false, noAr: false, escondido: false }, q);
-    expect(p.predador!.x).toBeCloseTo(6.2, 1);
-    expect(p.esbarrao('presa', 0, 0, 0)).toBe('presa:pega');
+    expect(p.pegarPresa()).toBe('presa:pega');
     expect(p.presa).toBeNull();
   });
 });

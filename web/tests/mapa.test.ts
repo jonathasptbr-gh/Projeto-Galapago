@@ -23,7 +23,7 @@ import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 
 const TERRENOS: Terrenos = {
   '~': { altura: 0, andavel: false },
-  '.': { altura: 1, andavel: true, escavavel: true },
+  '.': { altura: 1, andavel: true },
   ',': { altura: 1, andavel: true },
   '^': { altura: 3, andavel: true },
 };

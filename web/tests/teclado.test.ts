@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { type Terrenos, Mundo } from '../src/sim/mundo';
+import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { ControleTeclado, direcaoTeclado, teclaDeCodigo } from '../src/sim/teclado';
 import { type Vec2, distance, v2 } from '../src/sim/vec';
@@ -148,9 +148,8 @@ describe('teclado: corpo', () => {
     const k = new ControleTeclado();
     k.pressionar('ShiftLeft');
     rodar(c, m, k, 0.2);
-    expect(c.correndo()).toBe(false); // parado não vira a habilidade de cavar
+    expect(c.correndo()).toBe(false); // parado não vira a habilidade
     expect(c.habilidade).toBe('');
-    expect(c.escavando).toBe(false);
     k.pressionar('KeyW');
     rodar(c, m, k, 0.6);
     expect(c.correndo()).toBe(true);
@@ -180,7 +179,7 @@ describe('teclado: corpo', () => {
     k.pressionar('KeyD');
     rodar(c, m, k, 2);
     expect(c.pos.x).toBeLessThan(128);
-    expect(m.bloqueio(m.celulaDe(c.pos), c.camada)).toBe('');
+    expect(m.bloqueio(m.celulaDe(c.pos), SUPERFICIE)).toBe('');
     expect(c.barrado()).toBe(true);
     expect(c.emDeslocamento()).toBe(false);
   });

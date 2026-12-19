@@ -9,7 +9,7 @@ import {
   BATIDA_RAIO, BATIDA_VAGAS, type Batida, GLSL_SOPRO, SOPRO_VIDA_ARVORE, baterArvore, batidaNaCopa, dadosDaBatida,
   passoDasBatidas, soproEm, soproNaPonta,
 } from '../src/sim/sopro';
-import { type ObjetoMapa, type Terrenos, Mundo } from '../src/sim/mundo';
+import { type ObjetoMapa, type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 import { ventoVisivelEm } from '../src/sim/vento_visivel';
@@ -215,7 +215,7 @@ describe('B48 — CORRER CONTRA ÁRVORE (teste da versão)', () => {
     const pedra: Colisor = { tipo: 'pedra', a: v2(8 * PX, 4.5 * PX), b: v2(8 * PX, 4.5 * PX), raio: 0.4 * PX, altura: 0.6 };
     colisoresDe(m).definir('teste', [arv, pedra]);
     const c = corpo(v2(3 * PX, 4.5 * PX));
-    const r = corridaContraArvore(colisoresDe(m).lista(), c.pos, PX, (a, b) => m.caminhoLivre(a, b, c.camada), 7, 3);
+    const r = corridaContraArvore(colisoresDe(m).lista(), c.pos, PX, (a, b) => m.caminhoLivre(a, b, SUPERFICIE), 7, 3);
     expect(r).not.toBeNull();
     expect(r!.arvore).toBe(arv);
     // o corredor não passa pela pedra

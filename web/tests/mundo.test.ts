@@ -37,14 +37,10 @@ describe('mundo lógico', () => {
     expect(m.andavel(m.celulaDe(p), SUPERFICIE)).toBe(true);
   });
 
-  it('escava, anda no túnel e sobe', () => {
-    const m = mundo([':,,,:'], ['=====']);
-    expect(m.podeEscavar({ x: 0, y: 0 }, SUPERFICIE)).toBe(true);
-    expect(m.podeEscavar({ x: 1, y: 0 }, SUPERFICIE)).toBe(false);
-    expect(m.escavar({ x: 0, y: 0 }, SUPERFICIE)).toBe(SUBSOLO);
+  it('anda no túnel do subsolo', () => {
+    const m = mundo([':,,,:'], ['===  ']);
     expect(m.podeAndar({ x: 0, y: 0 }, { x: 1, y: 0 }, SUBSOLO)).toBe(true);
-    expect(m.podeEscavar({ x: 4, y: 0 }, SUBSOLO)).toBe(true);
-    expect(m.podeEscavar({ x: 2, y: 0 }, SUBSOLO)).toBe(false);
+    expect(m.podeAndar({ x: 2, y: 0 }, { x: 3, y: 0 }, SUBSOLO)).toBe(false);
   });
 
   it('distingue objeto de terreno', () => {

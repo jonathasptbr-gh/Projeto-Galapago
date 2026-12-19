@@ -3,8 +3,9 @@
  * "manter só o que continua visível, por enquanto").
  *
  * Quando a janela de 80×80 anda, a `Mundo`, a `Superficie` e o campo de `Agua`
- * da janela nova nascem do mapa (estado inicial). Esta função leva para eles o
- * que aconteceu na janela ANTERIOR só onde as duas se sobrepõem: escavações,
+ * da janela nova nascem do mapa (estado inicial). Esta função leva para as duas
+ * últimas (a `Mundo` não guarda edição a herdar) o
+ * que aconteceu na janela ANTERIOR só onde as duas se sobrepõem:
  * neve/umidade/serapilheira/pegada e a água com seu movimento. O que saiu da
  * janela nova se perde — não há histórico nem save guardando o mundo de fora.
  * Exceção (A7c): a faixa nova recebe a película de chuva e a umidade TÍPICAS
@@ -28,7 +29,6 @@ export interface EstadoJanela {
 }
 
 export interface Herdado {
-  escavadas: number;
   texels: number;
   celulasAgua: number;
 }
@@ -43,7 +43,6 @@ export function herdarSobreposicao(anterior: EstadoJanela, nova: EstadoJanela, r
   const dx = nova.origem.x - anterior.origem.x;
   const dz = nova.origem.y - anterior.origem.y;
   const herdado = {
-    escavadas: nova.mundo.copiarEscavadasDe(anterior.mundo),
     texels: nova.superficie.copiarSobreposicaoDe(anterior.superficie, rapida),
     celulasAgua: nova.agua.copiarSobreposicaoDe(anterior.agua, dx, dz, rapida),
   };

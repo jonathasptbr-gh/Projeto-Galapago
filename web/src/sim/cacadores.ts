@@ -80,7 +80,6 @@ interface DefEspecie {
 }
 
 export interface DefsCacadores {
-  novos_padrao: boolean;
   aparecer_s: [number, number];
   lugar_m: [number, number];
   some_m: number;
@@ -141,7 +140,7 @@ export interface JogadorCacador {
   x: number;
   z: number;
   noAr: boolean;
-  /** Na água funda ou no subsolo: ele não alcança. */
+  /** Na água funda: ele não alcança. */
   escondido: boolean;
   dieta: Dieta;
   /** A comida em disputa (a presa do E4), se houver. */

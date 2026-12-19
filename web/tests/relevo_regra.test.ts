@@ -18,8 +18,8 @@ const ALT = 4;
 const GRAMA = Array.from({ length: ALT }, () => ','.repeat(LARG));
 
 /** Mundo de grama com o relevo `y(x)` (unidades) — a origem é (0, 0). */
-function mundoCom(y: (x: number, z: number) => number, celulas = GRAMA): Mundo {
-  const relevo = criarCampoNiveis([0, 0], LARG, ALT, 2, y);
+function mundoCom(y: (x: number, z: number) => number, celulas = GRAMA, resolucao = 2): Mundo {
+  const relevo = criarCampoNiveis([0, 0], LARG, ALT, resolucao, y);
   return Mundo.criar({ celula_px: 32, celulas, relevo }, terrenos);
 }
 
@@ -119,26 +119,23 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     expect(m.pousoValido(v2(330, 48), v2(48, 48), SUPERFICIE)).toBe(true); // desce
   });
 
-  it('pulo automático DESCE a falésia que não dá para andar, e segue', () => {
-    // Planalto em 1,6 até x = 5, queda de 1,2 u em meia célula (67°), chão em 0,4.
-    const m = mundoCom((x) => (x <= 5 ? 1.6 : x >= 5.5 ? 0.4 : 1.6 - (x - 5) * 2.4));
+  it('pulo automático DESCE a falésia que não dá para andar (R7: até 0,9 m × porte), e segue', () => {
+    // Planalto em 1,2 até x = 5, queda de 0,8 u em meia célula (58°), chão em 0,4.
+    const m = mundoCom((x) => (x <= 5 ? 1.2 : x >= 5.5 ? 0.4 : 1.2 - (x - 5) * 1.6));
     const c = corpoEm(100);
     c.puloAuto = true;
-    // a régua da T4 (até `puloSobe`, descer qualquer altura) segue no contato
-    // ANTIGO; a do R7 (degrau baixo pelo porte) está em `r7_contato.test.ts`
-    c.contatoNovo = false;
     expect(c.comandar({ acao: 'mover', pontos: [v2(360, 48)] }, m, []).startsWith('ok')).toBe(true);
     const evs = rodar(c, m, 5);
     expect(evs).toContain('pulo:auto');
     expect(c.pos.x).toBeGreaterThan(200);
   });
 
-  it('pulo automático SOBE o ressalto de 0,6 u que não dá para andar (D3: 0,8 u)', () => {
-    const m = mundoCom((x) => (x <= 5 ? 0.4 : x >= 5.5 ? 1.0 : 0.4 + (x - 5) * 1.2));
+  it('pulo automático SOBE o ressalto de 0,4 u que não dá para andar (R7: até 0,45 m × porte)', () => {
+    // 0,4 u num quarto de célula (58°): falésia, baixa para o pulo automático.
+    const m = mundoCom((x) => (x <= 5 ? 0.4 : x >= 5.1 ? 0.8 : 0.4 + (x - 5) * 4), GRAMA, 4);
     expect(m.caminhoLivre(v2(100, 48), v2(300, 48), SUPERFICIE)).toBe(false);
     const c = corpoEm(100);
     c.puloAuto = true;
-    c.contatoNovo = false; // a régua da T4 (o R7 está em `r7_contato.test.ts`)
     c.comandar({ acao: 'mover', pontos: [v2(360, 48)] }, m, []);
     const evs = rodar(c, m, 5);
     expect(evs).toContain('pulo:auto');

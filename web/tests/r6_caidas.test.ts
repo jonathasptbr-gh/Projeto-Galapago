@@ -71,16 +71,14 @@ describe('R6 — a regra: 1 recente para 3 antigas, e não envelhece', () => {
     expect(a.map((f) => f.caidas)).toEqual(b.map((f) => f.caidas));
   });
 
-  it('sem as malhas da recente (CAÍDAS: ANTIGAS), todas antigas e nenhuma copa deitada', () => {
-    const antes = comRaizes({ meshes: { ...base.meshes } });
-    // `comRaizes` lê ESTILO_CAIDAS; aqui tira as da recente à mão.
-    const semRecente = { meshes: Object.fromEntries(Object.entries(antes.meshes).filter(([k]) => !k.startsWith(PREFIXO_RECENTE) && !k.startsWith(PREFIXO_COPA_CAIDA))) };
+  it('um asset sem as malhas da recente faz todas antigas e nenhuma copa deitada', () => {
+    const comTudo = comRaizes({ meshes: { ...base.meshes } });
+    const semRecente = { meshes: Object.fromEntries(Object.entries(comTudo.meshes).filter(([k]) => !k.startsWith(PREFIXO_RECENTE) && !k.startsWith(PREFIXO_COPA_CAIDA))) };
     const [s, x, z] = JANELAS[0];
     const fl = prepararJanela(x, z, s, chunksDaJanela(x, z), [], undefined, resumoDaFlora(semRecente as never)).floras!;
     expect(fl.flatMap((f) => f.caidas).length).toBeGreaterThan(0);
     expect(fl.flatMap((f) => f.caidas).every((c) => c.tipo === 'antiga')).toBe(true);
     expect(fl.flatMap((f) => f.flora.grupos).some((g) => g.tipo === 'copa_caida')).toBe(false);
-    expect(Object.keys(malhasDeCaidos('antes')).some((k) => k.startsWith(PREFIXO_RECENTE))).toBe(false);
   });
 });
 
@@ -95,13 +93,12 @@ describe('R6 — o desenho: recente com torrão e copa deitada; antiga sem torr�
       const ca = cores(nome, malhas);
       for (const t of TERRA) expect(ca.has(t), `${nome} ${t}`).toBe(false);
     }
-    // O de antes (botão ANTIGAS) ainda tem o prato de terra.
-    expect(TERRA.some((t) => cores('Troncos_caidos_2', malhasDeCaidos('antes')).has(t))).toBe(true);
   });
 
-  it('o torrão da recente é maior que o prato de antes e fica de pé na ponta da raiz', () => {
+  it('o torrão da recente é grande (passa de ~1 u de altura) e fica de pé na ponta da raiz', () => {
     const alto = (v: number[]): number => { let y = 0; for (let i = 0; i < v.length; i += 3) if (v[i] < 0.4) y = Math.max(y, v[i + 1]); return y; };
-    expect(alto(malhas[RECENTE_0].v)).toBeGreaterThan(alto(malhasDeCaidos('antes').Troncos_caidos_2.v) + 0.1);
+    // Medido: ~1,23 u (o prato de terra que o R6 trocou chegava a ~0,88 u).
+    expect(alto(malhas[RECENTE_0].v)).toBeGreaterThan(1.0);
   });
 
   it('a copa deitada é simplificada: poucos cartões (≤ 260 tri, contra 196–784 da copa de pé), baixa e larga', () => {
@@ -162,14 +159,17 @@ describe('R6 — as raízes: restos mais grossos, inteiras mais longas e numeros
     expect(RAIZES_ANTIGA.inteiras).toBeGreaterThan(6);
   });
 
-  it('a raizeira da antiga espalha mais longe que o prato de antes', () => {
+  it('a raizeira da antiga espalha longe do pé', () => {
     const alcance = (v: number[]): number => { let r = 0; for (let i = 0; i < v.length; i += 3) if (v[i] < 0.3) r = Math.max(r, Math.hypot(v[i], v[i + 2])); return r; };
-    expect(alcance(malhasDeCaidos().Troncos_caidos_2.v)).toBeGreaterThan(alcance(malhasDeCaidos('antes').Troncos_caidos_2.v));
+    // Medido: ~1,29 u (o prato de terra que o R6 trocou ia a ~1,01 u).
+    expect(alcance(malhasDeCaidos().Troncos_caidos_2.v)).toBeGreaterThan(1.1);
     expect(alcance(malhasDeCaidos()[RECENTE_0].v)).toBeGreaterThan(1.2);
   });
 
   it('o longo (1) ganha os restos grossos no pé, sem torrão', () => {
-    expect(malhasDeCaidos().Troncos_caidos_1.tri).toBeGreaterThan(malhasDeCaidos('antes').Troncos_caidos_1.tri);
+    // Medido: 388 triângulos (sem os restos, o tronco com galhos tem 238).
+    expect(malhasDeCaidos().Troncos_caidos_1.tri).toBeGreaterThan(300);
+    for (const t of TERRA) expect(cores('Troncos_caidos_1').has(t), t).toBe(false);
   });
 });
 
@@ -241,7 +241,7 @@ describe('R6 — para que serve', () => {
 
 describe('RT2 — o tronco da recente fica acima do capim', () => {
   it('o tronco, da raiz até a copa deitada, passa do topo do capim (antes ficava todo abaixo)', () => {
-    const m = malhasDeCaidos('r6')[`${PREFIXO_RECENTE}_0`];
+    const m = malhasDeCaidos()[`${PREFIXO_RECENTE}_0`];
     // A copa deitada começa em centroCopa − meioComprimento (~2,8 u): o trecho à vista vai até ali.
     const fim = RECENTE.centroCopa - COPA_CAIDA.meioComprimento;
     // Os anéis do tubo ficam a cada 0,65 u: a fatia de 0,7 u pega um.

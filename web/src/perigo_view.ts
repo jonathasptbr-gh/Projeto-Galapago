@@ -10,8 +10,7 @@ import type { Sobrevivencia } from './sobrevivencia';
 /**
  * PERIGO (E4 → E4b-1 do esqueleto): os CAÇADORES (um carnívoro solitário e
  * um herbívoro de manada, cada um no seu lugar de afinidade), a presa, a
- * ZONA VERMELHA dos ataques e o fogo que queima. Com CAÇADORES: ANTIGO (teste
- * da versão) volta o predador genérico do E4. A regra é `sim/cacadores.ts` e
+ * ZONA VERMELHA dos ataques e o fogo que queima. A regra é `sim/cacadores.ts` e
  * `sim/perigo.ts`; aqui só o desenho (formas simples, sem arte nova) e a
  * ligação com a SOBREVIVÊNCIA. O motivo se lê pela POSTURA e pelo RITMO, sem
  * ícone: agachado e parado (fome), trote rodeando (território), corrida
@@ -22,8 +21,8 @@ import type { Sobrevivencia } from './sobrevivencia';
 const DEFS = perigoJson as unknown as DefsPerigo;
 const DC = perigoJson.cacadores as unknown as DefsCacadores;
 
-export type Quem = 'predador' | 'presa' | Especie;
-export const QUEM: readonly Quem[] = ['predador', 'presa', 'carnivoro', 'herbivoro'];
+export type Quem = 'presa' | Especie;
+export const QUEM: readonly Quem[] = ['presa', 'carnivoro', 'herbivoro'];
 
 export interface MundoDoPerigo extends ConsultasPerigo, ConsultasCacador {
   /** Altura do chão (onde o corpo pisa) no ponto de mundo. */
@@ -58,9 +57,9 @@ export interface PerigoView {
   bicho(quem: Quem): { x: number; z: number } | null;
   /** E2b: o rosnado (tiro sem elemento) a partir da criatura em (x, z). */
   rosnado(x: number, z: number): string;
-  /** Teste: a presa e o predador (ANTIGO) ou o carnívoro (NOVOS) no próximo quadro. */
+  /** Teste: a presa e o carnívoro no próximo quadro. */
   chamar(): void;
-  /** B43 (teste): um predador novo a `perto_teste_m` dela; com os caçadores novos, o carnívoro perto. */
+  /** B43 (teste): o carnívoro perto dela. */
   predadorPerto(): void;
   /** Teste (E4b-1): o caçador com o lugar a ~7 m dela (CARNÍVORO / HERBÍVORO PERTO). */
   trazer(esp: Especie): boolean;
@@ -226,23 +225,7 @@ function postura(c: Cacador, tempo: number): { baixa: number; cabeca: number; ri
 
 export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia, semente: number): PerigoView {
   const perigo = new Perigo(DEFS, semente);
-  // R19: os caçadores do E4b são fixos; o predador genérico do E4 não nasce mais.
-  perigo.semPredador = true;
   const cacadores = new Cacadores(DC, DEFS.predador, semente);
-
-  const predador = new THREE.Group();
-  const corpoPred = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.32, 0.8, 3, 8),
-    new THREE.MeshLambertMaterial({ color: 0x4a2a24 }),
-  );
-  corpoPred.rotation.z = Math.PI / 2; // deitada ao longo do x local
-  const cabeca = new THREE.Mesh(
-    new THREE.BoxGeometry(0.34, 0.3, 0.3),
-    new THREE.MeshLambertMaterial({ color: 0x8a1f17 }),
-  );
-  cabeca.position.set(0.72, 0.12, 0);
-  predador.add(corpoPred, cabeca);
-  predador.visible = false;
 
   const presa = new THREE.Mesh(
     new THREE.SphereGeometry(0.2, 10, 8),
@@ -250,7 +233,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
   );
   presa.scale.set(1.3, 0.9, 1);
   presa.visible = false;
-  scene.add(predador, presa);
+  scene.add(presa);
 
   const vistas: Record<Especie, CorpoCacador> = {
     carnivoro: montarCacador(scene, 'carnivoro'),
@@ -342,12 +325,6 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
         golpe = rc.golpe;
       }
 
-      const p = perigo.predador;
-      predador.visible = !!p;
-      if (p) {
-        predador.position.set(p.x, m.altura(p.x, p.z) + 0.34, p.z);
-        predador.rotation.y = -p.rumo;
-      }
       const s = perigo.presa;
       presa.visible = !!s;
       if (s) {
@@ -364,7 +341,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
     estado: () => ({ ...perigo.estado(), cacadores: cacadores.estado() }),
     rosnado(x, z) {
       const d = DEFS.predador;
-      return cacadores.rosnado(x, z, d.raio_rosnado_m ?? 6, d.pausa_rosnado_s ?? 1.5) || perigo.rosnado(x, z);
+      return cacadores.rosnado(x, z, d.raio_rosnado_m ?? 6, d.pausa_rosnado_s ?? 1.5);
     },
     chamar() {
       perigo.proxPresa = 0;
@@ -418,7 +395,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
       }
     },
     bicho: (quem) => {
-      const b = quem === 'predador' ? perigo.predador : quem === 'presa' ? perigo.presa : cacadores.bichos[quem];
+      const b = quem === 'presa' ? perigo.presa : cacadores.bichos[quem];
       if (!b || ('estado' in b && b.estado === 'ausente')) return null;
       return { x: b.x, z: b.z };
     },
@@ -429,7 +406,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
         if (c && l > 1e-6) c.empurrao = { x: (dx / l) * metros, z: (dz / l) * metros };
         return c ? `${quem}:esbarrado` : '';
       }
-      const r = perigo.esbarrao(quem, dx, dz, metros);
+      const r = perigo.pegarPresa();
       if (r === 'presa:pega') sobrevivencia.reporFome(DEFS.presa.fome);
       return r;
     },

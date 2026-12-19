@@ -1,9 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  FOLHA_SOPRO, LINHAS, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, TIPO_FOLHA_SOPRO,
-  VENTO_PULO, VentoVisivel, trajetoDaFolhaDoSopro, type AmostraChao, type QuadroVentoVisivel,
+  FOLHA_SOPRO, LINHAS, MAX_LINHAS, MAX_PARTICULAS, TIPO_FOLHA_SOPRO,
+  VentoVisivel, type AmostraChao, type QuadroVentoVisivel,
 } from '../src/sim/vento_visivel';
-import { LARGURA_LINHA_CSS } from '../src/vento_visivel_view';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { dadosDoSopro } from '../src/sim/sopro';
 import { SOPRO_PULO_TESTE, rotuloSoproPulo } from '../src/testes_versao';
@@ -60,60 +59,14 @@ function rodar(quadros: number): { nasceu: Map<number, Folha>; depois: Map<numbe
 }
 
 describe('R13 — vento do pulo mais natural', () => {
-  // R13b virou o padrão; aqui vale o R13 (o botão VENTO DO PULO: R13).
-  beforeAll(() => { VENTO_PULO.r13b = false; });
-  afterAll(() => { VENTO_PULO.r13b = true; });
-  it('os números moram nos dados (as duas cópias iguais) e as linhas usam os novos', () => {
+  it('os números moram nos dados (as duas cópias iguais)', () => {
     expect(dados).toEqual(dadosRaiz);
     expect(MAX_LINHAS).toBe(dados.linhas.max);
-    expect(LINHAS.opacidade).toBe(dados.linhas.opacidade);
-    expect(LARGURA_LINHA_CSS).toBe(dados.linhas.largura_css);
-    // Mais transparentes, mais finas e em maior número que no AC12 (0,9 · 1,6 px · 28).
-    expect(LINHAS.opacidade).toBeLessThan(0.9);
-    expect(LARGURA_LINHA_CSS).toBeLessThan(1.6);
+    expect(LINHAS.pisoPx).toBe(dados.linhas.piso_px);
+    // Em maior número que no AC12 (28).
     expect(MAX_LINHAS).toBeGreaterThan(28);
-    expect(FOLHA_SOPRO.subida[0]).toBe(dados.folha_sopro.subida[0]);
-    expect(FOLHA_SOPRO.giroPorM).toBe(dados.folha_sopro.giro_por_m);
-    // As linhas no ar saem com a opacidade nova na cabeça (o rabo vai a zero).
-    const s = new VentoVisivel(3);
-    for (let q = 0; q < 30; q++) s.atualizar(quadro(soproDoPulo(0.1 + q / 60)), () => campo());
-    const pos = new Float32Array(MAX_LINHAS * PONTOS_LINHA * 3);
-    const outro = new Float32Array(MAX_LINHAS * PONTOS_LINHA * 3);
-    const alfa = new Float32Array(MAX_LINHAS * PONTOS_LINHA);
-    expect(s.preencherLinhas(pos, outro, alfa)).toBeGreaterThan(0);
-    let maior = 0;
-    for (let i = 0; i < alfa.length; i++) maior = Math.max(maior, alfa[i]);
-    expect(maior).toBeGreaterThan(0.2);
-    expect(maior).toBeLessThanOrEqual(LINHAS.opacidade + 1e-6);
-  });
-
-  it('o trajeto: parada no chão, sobe, avança, desacelera e pousa', () => {
-    const vida = 1.8;
-    expect(trajetoDaFolhaDoSopro(0, vida)).toEqual({ avanco: 0, altura: 0 });
-    // Nasce parada: no primeiro quadro quase não andou.
-    const q1 = trajetoDaFolhaDoSopro(1 / 60, vida);
-    expect(q1.avanco).toBeLessThan(0.005);
-    expect(q1.altura).toBeLessThan(0.05);
-    // O avanço só cresce; a velocidade sobe e depois cai (desacelera).
-    let antes = 0, vMax = 0, tMax = 0;
-    const dt = 1 / 120;
-    for (let t = dt; t < vida; t += dt) {
-      const a = trajetoDaFolhaDoSopro(t, vida).avanco;
-      expect(a).toBeGreaterThanOrEqual(antes - 1e-12);
-      const v = (a - antes) / dt;
-      if (v > vMax) { vMax = v; tMax = t; }
-      antes = a;
-    }
-    expect(tMax).toBeGreaterThan(0.03);
-    expect(tMax).toBeLessThan(0.4 * vida);
-    const fim = trajetoDaFolhaDoSopro(FOLHA_SOPRO.pouso * vida * 0.97, vida);
-    const vFim = (fim.avanco - trajetoDaFolhaDoSopro(FOLHA_SOPRO.pouso * vida * 0.97 - dt, vida).avanco) / dt;
-    expect(vFim).toBeLessThan(0.1 * vMax);
-    // Sobe até o pico e volta ao chão: pousada depois de `pouso`.
-    let pico = 0;
-    for (let t = 0; t < vida; t += dt) pico = Math.max(pico, trajetoDaFolhaDoSopro(t, vida).altura);
-    expect(pico).toBeGreaterThan(0.99);
-    expect(trajetoDaFolhaDoSopro(FOLHA_SOPRO.pouso * vida + 0.01, vida)).toEqual({ avanco: 1, altura: 0 });
+    expect(FOLHA_SOPRO.alturaNascer[0]).toBe(dados.folha_sopro.altura_nascer[0]);
+    expect(FOLHA_SOPRO.tamanho[1]).toBe(dados.folha_sopro.tamanho[1]);
   });
 
   it('a folha nasce rente ao chão, na área do sopro', () => {
@@ -125,50 +78,6 @@ describe('R13 — vento do pulo mais natural', () => {
       expect(f.y - 0.3).toBeGreaterThanOrEqual(FOLHA_SOPRO.alturaNascer[0] - 1e-6);
       expect(f.y - 0.3).toBeLessThan(0.08);
       expect(Math.abs(f.z)).toBeLessThan(5.5);
-    }
-  });
-
-  it('a folha sobe e avança no sentido do pulo, e gira', () => {
-    const s = new VentoVisivel(21);
-    const nasceu = new Map<number, Folha>();
-    const meio = new Map<number, Folha>();
-    let idade = 0;
-    // Os primeiros 0,3 s nascem; 0,5 s depois cada uma está no ar, adiante.
-    for (let q = 0; q < 18; q++) {
-      idade += 1 / 60;
-      s.atualizar(quadro(soproDoPulo(idade)), () => campo());
-      for (const [i, f] of folhas(s)) if (!nasceu.has(i)) nasceu.set(i, f);
-    }
-    for (let q = 0; q < 30; q++) {
-      idade += 1 / 60;
-      // Sem novas: o sopro já passou da vida da onda para o vento visível.
-      s.atualizar(quadro(soproDoPulo(5)), () => campo());
-    }
-    for (const [i, f] of folhas(s)) if (nasceu.has(i)) meio.set(i, f);
-    expect(meio.size).toBeGreaterThan(3);
-    let somaAvanco = 0, somaSubida = 0;
-    for (const [i, f] of meio) {
-      const n = nasceu.get(i)!;
-      // No rumo do pulo (+x): avança; e sobe bem acima do ponto de nascer.
-      expect(f.x - n.x).toBeGreaterThan(0.1);
-      expect(f.y - n.y).toBeGreaterThan(0.1);
-      // Rolando: o giro andou.
-      expect(Math.abs(f.giro - n.giro)).toBeGreaterThan(1);
-      somaAvanco += f.x - n.x;
-      somaSubida += f.y - n.y;
-    }
-    expect(somaAvanco / meio.size).toBeGreaterThan(0.4);
-    expect(somaSubida / meio.size).toBeGreaterThan(0.2);
-    // Depois de pousar, o giro para (assenta) e ela está no chão.
-    for (let q = 0; q < 90; q++) s.atualizar(quadro(soproDoPulo(5)), () => campo());
-    const a = folhas(s);
-    for (let q = 0; q < 6; q++) s.atualizar(quadro(soproDoPulo(5)), () => campo());
-    const b = folhas(s);
-    for (const [i, f] of b) {
-      const g = a.get(i);
-      if (!g) continue;
-      expect(f.y).toBeLessThan(0.3 + 0.08);
-      expect(Math.abs(f.giro - g.giro)).toBeLessThan(1e-3);
     }
   });
 

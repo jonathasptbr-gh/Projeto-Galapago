@@ -177,17 +177,6 @@ describe('R7 — pulo automático no obstáculo', () => {
     expect(r.perto).toBeGreaterThan(p.raio);
     expect(c.pos.x).toBeGreaterThan(16 * PX);
   });
-
-  it('contato antigo: pedra e tronco não existem para o corpo', () => {
-    const m = mapa();
-    const log = atravessado(0.6);
-    colisoresDe(m).definir('flora', [log]);
-    const c = corpo(v2(4 * PX, 4.5 * PX));
-    c.contatoNovo = false;
-    const r = andar(m, c, v2(18 * PX, 4.5 * PX), 12);
-    expect(r.passou).toBe(true);
-    expect(r.eventos).not.toContain('pulo:obstaculo:tronco');
-  });
 });
 
 describe('R7 — árvore: contorna andando, esbarra correndo', () => {

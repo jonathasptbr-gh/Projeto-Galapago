@@ -432,7 +432,6 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
           mira: g.corpo.miraFinalId,
           carregando: g.corpo.carregando(),
           correndo: g.corpo.correndo(),
-          escavando: g.corpo.escavando,
           chamadas: window.__e2eChamadas,
         };
       });
@@ -441,7 +440,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         contentType: 'application/json',
       });
       expect(depois).toMatchObject({
-        emRota: false, traco: 0, mira: '', carregando: false, correndo: false, escavando: false,
+        emRota: false, traco: 0, mira: '', carregando: false, correndo: false,
       });
       const antes = depois.chamadas.filter((c) => !c.depois);
       const apos = depois.chamadas.filter((c) => c.depois);

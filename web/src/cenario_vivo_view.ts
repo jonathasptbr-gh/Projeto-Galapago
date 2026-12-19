@@ -3,7 +3,6 @@ import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
-import { uFloresNoVento } from './flores_vento_view';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { CenarioVivo, DEFS_CENA, maxPlantasCena, raioDoTroncoEm, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
@@ -415,7 +414,7 @@ export interface VentoDaRasteira {
  * cabeça da flor anda inteira com a ponta (a haste é invisível); a moita de
  * folhagem dobra pelo alto e o pé fica. A instância só gira em Y e escala:
  * o empurrão do mundo vai ao local pelas colunas. `aRasteira` = (altura do
- * topo em m, 1 = cabeça rígida / 0 = moita). `uFloresNoVento` 0: parada.
+ * topo em m, 1 = cabeça rígida / 0 = moita).
  */
 export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -423,7 +422,7 @@ export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
         mat3 rasteiraRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
         float rasteiraH = max(aRasteira.x, 0.05);
         float rasteiraPeso = aRasteira.y > 0.5 ? 1.0 : clamp(0.5 + 0.5 * position.y, 0.0, 1.0);
-        vec2 rasteiraEmpurra = florEmpurra(rasteiraBase.xz, rasteiraH) * (uFloresNoVento * rasteiraPeso);
+        vec2 rasteiraEmpurra = florEmpurra(rasteiraBase.xz, rasteiraH) * rasteiraPeso;
         // A haste não estica: a ponta desce o que a inclinação pede.
         float rasteiraK = min(0.95, length(rasteiraEmpurra) / rasteiraH);
         vec3 rasteiraM = vec3(rasteiraEmpurra.x, -rasteiraH * (1.0 - sqrt(max(1.0 - rasteiraK * rasteiraK, 0.0))), rasteiraEmpurra.y);
@@ -461,10 +460,9 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
     sh.uniforms.uVentoBase = vento.porte.uVentoBase;
     sh.uniforms.uSopro = vento.porte.uSopro ?? { value: new Float32Array(8) };
     sh.uniforms.uSoproBaixo = UNIFORME_SOPRO_BAIXO; // B50f: os sopros somados (onda e mola)
-    sh.uniforms.uFloresNoVento = uFloresNoVento;
     sh.uniforms.uFlorCartao = { value: cartao };
     sh.vertexShader =
-      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\nuniform float uFloresNoVento;\nattribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
+      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\nattribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
       sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO + GLSL_RASTEIRA_PARTE);
     sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
       sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);

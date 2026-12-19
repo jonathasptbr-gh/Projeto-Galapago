@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Boneco } from './boneco';
 import { type Alvo, montar, sincronizar } from '../src/sim/alvos';
 import { Corpo, type Defs, type EfeitoTiro, type RegraTerreno } from '../src/sim/corpo';
-import { type ObjetoMapa, type Terrenos, Mundo, SUBSOLO, SUPERFICIE } from '../src/sim/mundo';
+import { type ObjetoMapa, type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { comprimento } from '../src/sim/trajetoria';
 import { type Vec2, add, distance, dot, normalized, sub, v2, wrapPi } from '../src/sim/vec';
@@ -23,8 +23,6 @@ const MAPA = [
   ',,,,,,,,,,,,', ',,,,,,,,,,,,', ',,,,,,,,,,,,', ',,,,,,,,,,,,',
 ];
 const AGUA = [',,,,,,,,,,,,', ',,~~,,,,,,,,', ',,,,,,,,,,,,'];
-const TERRA = [',,,,,,,,,,,,', ':,,,:,,,,,,,', ',,,,,,,,,,,,'];
-const TUNEL = ['', '=====,,,,,,,', ''];
 
 const COSTA = [
   '~~~~~~~~~~~~', '~~~~~~~~~~~~',
@@ -139,10 +137,14 @@ function marcado(c: Corpo, m: Mundo, lugar: Vec2 = v2(240, 48)): Alvo[] {
   return alvos;
 }
 
-/** E2b: a config antiga do segurar parado (cavar), que o jogo trocou pela cratera. */
-function comCavar(): Defs {
+/**
+ * Uma habilidade de si mesmo COM DURAÇÃO (a do jogo, a cratera, é só o
+ * evento): segurar parado a liga e ela dura `duracao` s.
+ */
+function comUivo(): Defs {
   const cfg = cloneAcoes();
-  cfg.habilidade = { ...cfg.habilidade, nome: 'cavar' };
+  cfg.habilidade = { ...cfg.habilidade, nome: 'uivo' };
+  cfg.uivo = { duracao: 1.0, recarga: 0.4 };
   return cfg;
 }
 
@@ -467,21 +469,13 @@ describe('corpo', () => {
     checar(c.pos.x > 200, 'seguiu pela terra depois da água');
   });
 
-  it('escavar desce, anda no túnel e sobe', () => {
-    const [m, c] = setup(TERRA, TUNEL, 5, comCavar());
-    c.pos = v2(16, 48); // célula (0,1) = terra fofa
-    checar(c.comandar({ acao: 'habilidade' }, m, []).startsWith('ok'), 'escava');
+  it('a habilidade com duração liga, dura e desliga', () => {
+    const [m, c] = setup(MAPA, [], 5, comUivo());
+    igual(c.comandar({ acao: 'habilidade' }, m, []), 'ok: uivo', 'liga');
+    checar(c.habilidadeAtiva(), 'em curso');
+    igual(c.comandar({ acao: 'habilidade' }, m, []), 'recusado: habilidade em curso', 'uma por vez');
     rodar(c, m, 1.2);
-    igual(c.camada, SUBSOLO, 'no subsolo');
-    checar(
-      c.comandar({ acao: 'mover', pontos: [v2(144, 48)] }, m, []).startsWith('ok'),
-      'rota no túnel'
-    );
-    seguirAteFim(c, m);
-    igual(m.celulaDe(c.pos), { x: 4, y: 1 }, 'andou no túnel até a saída');
-    checar(c.comandar({ acao: 'habilidade' }, m, []).startsWith('ok'), 'escava para subir');
-    rodar(c, m, 1.2);
-    igual(c.camada, SUPERFICIE, 'voltou à superfície');
+    checar(!c.habilidadeAtiva(), 'acabou');
   });
 
   // ---------------------------------------------------------------- v0.6: rota por waypoints
@@ -1253,14 +1247,13 @@ describe('corpo', () => {
     checar(!c.carregando(), 'continua sem carga');
   });
 
-  /** SEGURAR sem caminho nem alvo = HABILIDADE (cavar). */
-  it('segurar sem caminho cava (config antiga, nome = cavar)', () => {
-    const [m, c] = setup(TERRA, TUNEL, 5, comCavar());
-    c.pos = v2(16, 48); // célula (0,1) = terra fofa
-    checar(c.comandar({ acao: 'segurar' }, m, []).startsWith('ok'), 'segurar sem caminho cava');
-    checar(c.escavando, 'cavando já');
+  /** SEGURAR sem caminho nem alvo = HABILIDADE (a dos dados). */
+  it('segurar sem caminho liga a habilidade', () => {
+    const [m, c] = setup(MAPA, [], 5, comUivo());
+    igual(c.comandar({ acao: 'segurar' }, m, []), 'ok: uivo', 'segurar sem caminho liga a habilidade');
+    checar(c.habilidadeAtiva(), 'em curso já');
     rodar(c, m, 1.2);
-    igual(c.camada, SUBSOLO, 'desceu');
+    checar(!c.habilidadeAtiva(), 'acabou');
   });
 
   /** v0.11.3: a LINHA apaga o trecho já andado (`tracoT`, nunca volta). */
@@ -1795,15 +1788,8 @@ describe('Corpo.levarGolpe — reação direta', () => {
     },
   );
 
-  it('recusa no subsolo e enquanto atordoado mesmo após vencer a invencibilidade', () => {
+  it('recusa enquanto atordoado mesmo após vencer a invencibilidade', () => {
     const [m, c] = setup(MAPA);
-    c.camada = SUBSOLO;
-    expect(c.levarGolpe(v2(1, 0), 30, 1.2)).toBe(false);
-    expect(c.atordoadoT).toBe(0);
-    expect(c.invencivel()).toBe(false);
-    expect(c._empurraoExt).toEqual(v2(0, 0));
-    expect(c.drenarEventos()).toEqual([]);
-    c.camada = SUPERFICIE;
     expect(c.levarGolpe(v2(1, 0), 0, 1.2)).toBe(true);
     c.drenarEventos();
     c.passo(acoesJson.reacao.invencivel_s + 0.01, m);
@@ -1859,22 +1845,17 @@ describe('toque interrompido (B2): o corpo anula o que o toque começou', () => 
     expect(c.energia).toBeGreaterThan(energia);
   });
 
-  it('cavar iniciado pelo segurar é abortado: não muda de camada nem entra em recarga', () => {
-    const [m, c] = setup(TERRA, TUNEL, 5, comCavar());
-    c.pos = v2(16, 48); // terra fofa
-    expect(c.comandar({ acao: 'segurar' }, m)).toMatch(/^ok/);
-    expect(c.escavando).toBe(true);
+  it('habilidade iniciada pelo segurar é abortada: não entra em recarga', () => {
+    const [m, c] = setup(MAPA, [], 5, comUivo());
+    expect(c.comandar({ acao: 'segurar' }, m)).toBe('ok: uivo');
+    expect(c.habilidadeAtiva()).toBe(true);
     rodar(c, m, 0.3);
     c.drenarEventos();
     expect(c.cancelarSegurar()).toBe(true);
     expect(c.drenarEventos()).toEqual(['habilidade:off']);
-    expect(c.escavando).toBe(false);
-    rodar(c, m, 1.2);
-    expect(c.camada).toBe(SUPERFICIE);
-    // Nada se completou: pode cavar de novo na hora, e aí desce.
-    expect(c.comandar({ acao: 'segurar' }, m)).toMatch(/^ok/);
-    rodar(c, m, 1.2);
-    expect(c.camada).toBe(SUBSOLO);
+    expect(c.habilidadeAtiva()).toBe(false);
+    // Nada se completou: pode ligar de novo na hora.
+    expect(c.comandar({ acao: 'segurar' }, m)).toBe('ok: uivo');
   });
 
   it('não anula o que veio de outro toque: carga de tiro em curso continua', () => {

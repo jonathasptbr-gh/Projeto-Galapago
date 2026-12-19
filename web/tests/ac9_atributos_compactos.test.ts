@@ -48,7 +48,7 @@ function geoFlora(m: Malha, ligado: boolean, opc: { fronde?: boolean; t3?: boole
 const flora = ler('flora.json');
 const estilo = ler('flora_estilo.json');
 const t3 = ler('flora_t3.json');
-const caidos = malhasDeCaidos('r6') as unknown as Record<string, Malha>;
+const caidos = malhasDeCaidos() as unknown as Record<string, Malha>;
 
 const TIPOS: Array<[string, (ligado: boolean) => THREE.BufferGeometry]> = [
   ['tronco', (l) => geoFlora(flora.Troncos_Betula_0, l)],

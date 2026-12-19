@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  FOLHA_REDEMOINHO, LINHAS, LINHAS_R13B, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, TIPO_FOLHA_SOPRO,
-  VENTO_PULO, VentoVisivel, estiloDasLinhas, trajetoDoRedemoinho, type AmostraChao, type QuadroVentoVisivel,
+  FOLHA_REDEMOINHO, LINHAS_R13B, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, TIPO_FOLHA_SOPRO,
+  VentoVisivel, trajetoDoRedemoinho, type AmostraChao, type QuadroVentoVisivel,
 } from '../src/sim/vento_visivel';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { dadosDoSopro } from '../src/sim/sopro';
@@ -37,8 +37,6 @@ function folhas(s: VentoVisivel): Map<number, { x: number; y: number; giro: numb
   }
   return m;
 }
-
-afterEach(() => { VENTO_PULO.r13b = true; });
 
 describe('R13b — folhas do sopro em redemoinho e linhas em véu', () => {
   it('o laço: sobe, inverte o sentido no topo, o centro do rolo avança e pousa à frente', () => {
@@ -120,16 +118,15 @@ describe('R13b — folhas do sopro em redemoinho e linhas em véu', () => {
     expect(vistas).toBeGreaterThan(2);
   });
 
-  it('as linhas em véu: o estilo vem dos dados, mais translúcido e mais largo de borda suave', () => {
+  it('as linhas em véu: o estilo vem dos dados, translúcido e de borda suave', () => {
     expect(dados).toEqual(dadosRaiz);
-    expect(LINHAS_R13B.opacidade).toBe(dados.linhas_r13b.opacidade);
-    expect(estiloDasLinhas()).toEqual(LINHAS_R13B);
-    expect(LINHAS_R13B.opacidade).toBeLessThan(LINHAS.opacidade / 2);
-    expect(LINHAS_R13B.larguraCss).toBeGreaterThan(LINHAS.larguraCss);
+    expect(LINHAS_R13B).toEqual({
+      opacidade: dados.linhas_r13b.opacidade,
+      larguraCss: dados.linhas_r13b.largura_css,
+      suavidade: dados.linhas_r13b.suavidade,
+    });
+    expect(LINHAS_R13B.opacidade).toBeLessThan(0.5);
     expect(LINHAS_R13B.suavidade).toBeGreaterThan(0.5);
-    VENTO_PULO.r13b = false;
-    expect(estiloDasLinhas()).toEqual({ opacidade: LINHAS.opacidade, larguraCss: LINHAS.larguraCss, suavidade: 0 });
-    VENTO_PULO.r13b = true;
     // A cabeça da linha sai com a opacidade do véu; o pool é o mesmo.
     const s = new VentoVisivel(3);
     for (let q = 0; q < 30; q++) s.atualizar(quadro(soproDoPulo(0.1 + q / 60)), () => campo());
@@ -140,18 +137,7 @@ describe('R13b — folhas do sopro em redemoinho e linhas em véu', () => {
     expect(maior).toBeLessThanOrEqual(LINHAS_R13B.opacidade + 1e-6);
   });
 
-  it('VENTO_PULO.r13b (fixo ligado desde o R19, sem botão) troca a folha que nasce', () => {
+  it('o vento do pulo não tem botão de liga/desliga', () => {
     expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeVentoPulo')).toBeUndefined();
-    expect(VENTO_PULO.r13b).toBe(true);
-    VENTO_PULO.r13b = false;
-    // No R13 a folha não volta no topo (a frente só cresce).
-    const s = new VentoVisivel(31);
-    const xs = new Map<number, number[]>();
-    for (let q = 0; q < 120; q++) {
-      s.atualizar(quadro(soproDoPulo(q < 18 ? (q + 1) / 60 : 5)), () => campo());
-      for (const [i, f] of folhas(s)) xs.set(i, [...(xs.get(i) ?? []), f.x]);
-    }
-    for (const l of xs.values()) for (let j = 1; j < l.length; j++) expect(l[j]).toBeGreaterThanOrEqual(l[j - 1] - 1e-4);
-    VENTO_PULO.r13b = true;
   });
 });

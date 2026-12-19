@@ -8,7 +8,6 @@ import { SOPRO_PONTA_TETO, SOPRO_VIDA_ARVORE, dadosDoSopro, soproNaPonta } from 
 import { lerGrama } from '../src/sim/vegetacao';
 import superficie from '../src/data/superficie.json';
 import { GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
-import { FLORES_VENTO, definirFloresNoVento, uFloresNoVento } from '../src/flores_vento_view';
 
 const A = { x: 10, y: 10 };
 const B = { x: 13, y: 10 };
@@ -51,8 +50,8 @@ describe('R11 — flores no vento', () => {
     // A cerda usa a mesma fase (x·0,45 + z·0,33) e a flor da grama passa pela conta do R11.
     expect(grama).toContain('gramaBase.x * 0.45 + gramaBase.z * 0.33');
     expect(grama).toContain('float florVento = ventoFlor(florMundo, florH);');
-    expect(grama).toContain('soproFlor(florMundo, florH) : soproPonta(florMundo, florH)');
-    expect(GLSL_RASTEIRA_VENTO).toContain('florEmpurra(rasteiraBase.xz, rasteiraH) * (uFloresNoVento * rasteiraPeso)');
+    expect(grama).toContain('vec2 florSopro = soproFlor(florMundo, florH);');
+    expect(GLSL_RASTEIRA_VENTO).toContain('florEmpurra(rasteiraBase.xz, rasteiraH) * rasteiraPeso');
   });
 
   it('no sopro do bote a flor curva pela mola (sem salto) e volta', () => {
@@ -82,15 +81,5 @@ describe('R11 — flores no vento', () => {
         expect(iP).toBeGreaterThan(iG);
       }
     }
-  });
-
-  it('OFF não move', () => {
-    const v = serie(0.2, 2, (d, x, z) => soproNaFlor(d, x, z, 0.2, false).z);
-    expect(v.every((x) => x === 0)).toBe(true);
-    definirFloresNoVento(false);
-    expect(uFloresNoVento.value).toBe(0);
-    expect(FLORES_VENTO.ligado).toBe(false);
-    definirFloresNoVento(true);
-    expect(uFloresNoVento.value).toBe(1);
   });
 });

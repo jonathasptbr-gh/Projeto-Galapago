@@ -2,9 +2,8 @@
  * R7 — CONTATO E PULO AUTOMÁTICO (conceito fechado em 2026-12-17,
  * `docs/conceito/mundo.md`). Regra pura: sem DOM, `three` nem `Math.random`.
  *
- * O contato ANTIGO bloqueava a CÉLULA inteira da árvore (1 m) e não via pedra
- * nem tronco caído (só desenho). O contato NOVO troca a célula por COLISORES
- * finos, em px locais da `Mundo`:
+ * No lugar da CÉLULA inteira da árvore (1 m), o contato usa COLISORES finos,
+ * em px locais da `Mundo`, e vê também pedra e tronco caído:
  *
  * - **árvore em pé:** círculo do tronco; sempre alta e estreita — ela dá a
  *   volta com folga andando ou trotando; na CORRIDA ACELERADA ela esbarra
@@ -71,8 +70,6 @@ export interface ColisorMundo {
 }
 
 export interface DefsContato {
-  /** O contato novo nasce ligado (o botão CONTATO: NOVO/ANTIGO compara). */
-  novo_padrao?: boolean;
   /** Raio do corpo do adulto (m). */
   raio_corpo_m?: number;
   passa_por_cima_m?: number;
@@ -103,7 +100,6 @@ export interface DefsContato {
 }
 
 export const CONTATO_PADRAO: Required<DefsContato> = {
-  novo_padrao: true,
   raio_corpo_m: 0.2,
   passa_por_cima_m: 0.12,
   pulo_auto_sobe_m: 0.45,

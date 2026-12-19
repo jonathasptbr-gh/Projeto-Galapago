@@ -3,7 +3,7 @@ import { Boneco } from './boneco';
 import { CameraRig, FOCO_SALTO_M } from '../src/controls';
 import { montar } from '../src/sim/alvos';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { type Terrenos, Mundo } from '../src/sim/mundo';
+import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { destinoDoBote } from '../src/sim/marca';
 import { distance, v2, type Vec2 } from '../src/sim/vec';
@@ -120,7 +120,7 @@ describe('B37 — o bote não quebra o jogo', () => {
     const [m, c] = setup(agua, v2(4 * 32 + 16, 300));
     pular(c, m);
     rodar(c, m, 0.8);
-    expect(m.andavel(m.celulaDe(c.pos), c.camada)).toBe(true);
+    expect(m.andavel(m.celulaDe(c.pos), SUPERFICIE)).toBe(true);
   });
 
   it('bote com o alvo marcado EM CIMA dela (distância zero): finito, fica no lugar', () => {

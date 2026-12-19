@@ -144,18 +144,13 @@ viva. Tudo por regra, provado em várias sementes e janelas
 - **Troncos caídos** ([caidos_malha](../../web/src/sim/caidos_malha.ts), gerados
   no jogo como as raízes): o de antes (`Troncos_caidos`) fica, a 0,62 da
   escala (0,22–0,39 u de diâmetro), e entram três versões: longo com tocos de
-  galho e um galho inteiro (5,2 u), arrancado com o prato de raízes e terra
-  (4,3 u) e partido em dois com o pedaço oco (4 u); raio de 7 a 18 cm, normal
-  por vértice. A escala (0,65–1,15) segue a idade do bosque. Nenhum caído é
-  mais grosso que o tronco anciã das espécies da janela.
-  Desde o [R6](#árvores-caídas-em-dois-tipos-r6-das-caídas) o arrancado
-  antigo perdeu a terra (raízes nuas) e o torrão ficou na recente; o prato
-  abaixo é o desenho de antes (`malhasDeCaidos('antes')`, régua dos testes).
-  O prato do arrancado é 3D (L10, B21, `pratoDeRaizes`): um bolo de terra e
-  raiz em pé, grosso no meio (~0,45 u) e fino na borda (~0,1 u), frente
-  abaulada e verso onde o tronco entra, raízes com espessura que saem da
-  borda e da frente e se curvam para o chão, e torrões de terra presos
-  (463 triângulos). Teste: [`l10_arvores`](../../web/tests/l10_arvores.test.ts).
+  galho e um galho inteiro (5,2 u), arrancado com as raízes nuas (4,3 u) e
+  partido em dois com o pedaço oco (4 u); raio de 7 a 18 cm, normal por
+  vértice. A escala (0,65–1,15) segue a idade do bosque. Nenhum caído é
+  mais grosso que o tronco anciã das espécies da janela. O arrancado antigo
+  não tem terra (raízes nuas); o torrão fica na recente
+  ([R6](#árvores-caídas-em-dois-tipos-r6-das-caídas)). Teste:
+  [`l10_arvores`](../../web/tests/l10_arvores.test.ts).
 - **Galhos caídos** (`Galhos_caidos_0..2`): haste seca de 0,8–1,5 u com 2–4
   ramos, 4% das células de floresta e margem; sem sombra.
 - **Custo**: cada versão num chunk é um grupo de instância; o chunk usa no

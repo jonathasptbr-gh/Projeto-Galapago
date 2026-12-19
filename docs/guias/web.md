@@ -1113,13 +1113,10 @@ URL; valor de hoje fixo): CAMINHO POR CIMA, JUNCO DE LONGE (o mip do
 `generateMipmap` saiu), SOMBRA DO JUNCO (a chave `OTIM.sombraJunco` fica só
 para a etapa `grama-sem-sombra-junco` do TESTE DE GPU), VENTO VISÍVEL,
 CENÁRIO VIVO, VAGALUME, BORBOLETA, LIBÉLULA e FLORES (os desenhos de antes
-saíram), FLORES NO VENTO (o uniform `uFloresNoVento` fica em 1), FRUTOS NO
-CHÃO (o tamanho de antes saiu), PULO AUTOMÁTICO (fica o PULO AUTO de
-CONTROLE E CÂMERA), CONTATO (`corpo.contatoNovo` nasce do dado e fica como
-régua dos testes da T4), CAÇADORES (o predador genérico do E4 não nasce:
-`Perigo.semPredador` fixo), VENTO DO PULO (`VENTO_PULO.r13b` fixo; o R13
-fica como régua dos testes) e CAÍDAS (o `'antes'` de `malhasDeCaidos` fica
-como régua dos testes).
+saíram), FLORES NO VENTO, FRUTOS NO CHÃO (o tamanho de antes saiu), PULO
+AUTOMÁTICO (fica o PULO AUTO de CONTROLE E CÂMERA), CONTATO, CAÇADORES (o
+predador genérico do E4 saiu), VENTO DO PULO e CAÍDAS (os desenhos de antes
+saíram).
 
 ### Teleporte
 

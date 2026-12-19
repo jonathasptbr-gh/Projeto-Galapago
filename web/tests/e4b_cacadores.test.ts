@@ -4,7 +4,7 @@ import {
   CACADORES_TESTE, Cacadores, escolherMotivo, limiarFome, tratoDaDieta, zonaAcerta,
   type Cacador, type ConsultasCacador, type DefsCacadores, type JogadorCacador, type Zona,
 } from '../src/sim/cacadores';
-import { Perigo, type DefsPerigo } from '../src/sim/perigo';
+import type { DefsPerigo } from '../src/sim/perigo';
 
 const DEFS = perigoJson.cacadores as unknown as DefsCacadores;
 const PRED = (perigoJson as unknown as DefsPerigo).predador;
@@ -74,14 +74,6 @@ describe('E4b-1 caçadores: lugar e área', () => {
       expect(d).toBeLessThanOrEqual(DEFS.lugar_m[1]);
       expect(d).toBeGreaterThan(DEFS[c.especie].raio_area_m);
     }
-  });
-
-  it('com os caçadores novos o predador genérico não aparece', () => {
-    const p = new Perigo(perigoJson as unknown as DefsPerigo, 3);
-    p.semPredador = true;
-    p.proxPredador = 0;
-    p.passo(DT, 1, { x: 0, z: 0, correndo: false, noAr: false, escondido: false }, { livre: () => true, queimando: () => false });
-    expect(p.predador).toBeNull();
   });
 });
 

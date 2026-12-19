@@ -1,8 +1,8 @@
 /**
- * PERIGO MÍNIMO (E4 do esqueleto, 2026-12-16): um predador que aparece às
- * vezes, a qualquer hora, persegue e morde; uma presa pequena que foge e pode
- * ser comida; o fogo que queima quem está nele. Regra pura (sem DOM, `three`
- * nem `Math.random`): quem chama passa o corpo do lobo e duas consultas do
+ * PERIGO MÍNIMO (E4 do esqueleto, 2026-12-16): uma presa pequena que foge e
+ * pode ser comida e o fogo que queima quem está nele (quem caça são os
+ * caçadores do E4b, `sim/cacadores.ts`). Regra pura (sem DOM, `three` nem
+ * `Math.random`): quem chama passa o corpo do lobo e duas consultas do
  * mundo. Posições em coordenada de MUNDO (células = metros), então a troca de
  * janela não mexe aqui. Números em `dados/perigo.json`.
  */
@@ -12,9 +12,8 @@ import { Rng } from './rng';
 export interface DefsPerigo {
   /** E4b-1: os caçadores (`sim/cacadores.ts`). */
   cacadores?: import('./cacadores').DefsCacadores;
+  /** A corrida e o rosnado do carnívoro dos caçadores (`velocidadeDoPredador`). */
   predador: {
-    intervalo_s: [number, number];
-    distancia_m: number;
     /** Sem a corrida dela (`JogadorPerigo.corridaMax`): a velocidade fixa (m/s). */
     velocidade: number;
     /**
@@ -22,21 +21,9 @@ export interface DefsPerigo {
      * cheio × fase × traço de velocidade do E5): um pouco mais lento.
      */
     fracao_da_corrida_dela: number;
-    /** B43 (teste): PREDADOR PERTO aparece a esta distância (m). */
-    perto_teste_m: number;
-    raio_mordida_m: number;
-    dano_mordida: number;
-    intervalo_mordida_s: number;
-    desiste_m: number;
-    pausa_pulo_s: number;
     /** E2b: o rosnado faz hesitar a até este raio (m), por este tempo (s). */
     raio_rosnado_m?: number;
     pausa_rosnado_s?: number;
-    raio_pulo_m: number;
-    desiste_escondido_s: number;
-    perseguicao_max_s: number;
-    velocidade_fuga: number;
-    some_m: number;
   };
   presa: {
     intervalo_s: [number, number];
@@ -62,11 +49,11 @@ export interface JogadorPerigo {
   /** Na corrida (sprint): não muda a regra, só vai para o registro. */
   correndo: boolean;
   noAr: boolean;
-  /** Na água funda (onde não dá pé) ou no subsolo: o predador não alcança. */
+  /** Na água funda (onde não dá pé): os caçadores não alcançam. */
   escondido: boolean;
   /**
    * B43 (c): a corrida máxima dela agora (m/s; `corridaMaxima`). Sem ela o
-   * predador usa `velocidade` fixa.
+   * carnívoro usa `velocidade` fixa.
    */
   corridaMax?: number;
 }
@@ -81,7 +68,7 @@ export function corridaMaxima(trotePx: number, fatorFase: number, sprintFator: n
 }
 
 /**
- * B43 (c): a velocidade do predador na perseguição: `fracao_da_corrida_dela`
+ * B43 (c): a velocidade do carnívoro na perseguição: `fracao_da_corrida_dela`
  * × a corrida máxima dela — um pouco mais lento, em qualquer fase e traço.
  * Ele só a alcança desprevenida (parada, andando, trotando) ou quando ela
  * para de correr no máximo.
@@ -97,7 +84,8 @@ export interface ConsultasPerigo {
   queimando(x: number, z: number): boolean;
 }
 
-export type CausaDano = 'predador' | 'fogo';
+/** O perigo só fere pelo fogo (o dano dos caçadores vem de `sim/cacadores.ts`). */
+export type CausaDano = 'fogo';
 
 export interface Bicho {
   x: number;
@@ -106,17 +94,6 @@ export interface Bicho {
   rumo: number;
   /** Tempo restante no estado (pausa, fôlego, cansaço). */
   t: number;
-}
-
-export interface Predador extends Bicho {
-  estado: 'perseguindo' | 'pausado' | 'indo';
-  /** Já chegou a menos de `desiste_m`: daí em diante, abrir distância o faz desistir. */
-  perto: boolean;
-  perseguido: number;
-  escondidoT: number;
-  mordidaT: number;
-  /** E2b: empurrão do esbarrão (tiro ou bote) a aplicar no próximo passo (m). */
-  empurrao?: { x: number; z: number };
 }
 
 export interface Presa extends Bicho {
@@ -159,20 +136,16 @@ function mover(b: Bicho, dx: number, dz: number, passo: number, q: ConsultasPeri
 }
 
 export class Perigo {
-  predador: Predador | null = null;
   presa: Presa | null = null;
-  /** Segundos (× relógio de teste) até o próximo aparecer. */
-  proxPredador: number;
+  /** Segundos (× relógio de teste) até a próxima presa aparecer. */
   proxPresa: number;
-  /** B43 (teste): o próximo predador aparece a esta distância (m) no próximo passo. */
-  pertoPedido = 0;
-  /** E4b-1: com os CAÇADORES novos, o predador genérico não aparece mais (fica para o teste ANTIGO). */
-  semPredador = false;
   private readonly rng: Rng;
 
   constructor(private readonly defs: DefsPerigo, semente: number) {
     this.rng = new Rng((semente ^ 0x5e4f1a) >>> 0);
-    this.proxPredador = this.rng.range(...defs.predador.intervalo_s);
+    // O 1º sorteio era o relógio do predador genérico do E4 (que saiu):
+    // descartado, para a presa nascer igual por semente.
+    this.rng.next();
     this.proxPresa = this.rng.range(...defs.presa.intervalo_s);
   }
 
@@ -181,7 +154,6 @@ export class Perigo {
     const r = vazio();
     if (!(dt > 0)) return r;
     this.aparecer(dt * Math.max(1, relogio), j, q, r);
-    this.passoPredador(dt, j, q, r);
     this.passoPresa(dt, j, q, r);
     if (q.queimando(j.x, j.z)) {
       r.dano += this.defs.fogo.dano_por_s * dt;
@@ -191,64 +163,28 @@ export class Perigo {
   }
 
   /**
-   * E2b — ESBARRÃO no bicho (o tiro e o bote acertam): o predador é empurrado
-   * `metros` na direção (dx, dz) e perde o rastro por `pausa_pulo_s`, como no
-   * pulo perto (o dano é do E4b); a presa é pega (o bote em cima dela a come).
+   * E2b — o bote acerta a presa: ela é pega (o bote em cima dela a come).
    * Devolve o que aconteceu ('' = nada).
    */
-  esbarrao(quem: 'predador' | 'presa', dx: number, dz: number, metros: number): string {
-    if (quem === 'predador' && this.predador) {
-      const p = this.predador;
-      const l = Math.hypot(dx, dz);
-      if (l > 1e-6) p.empurrao = { x: (dx / l) * metros, z: (dz / l) * metros };
-      if (p.estado === 'perseguindo') {
-        p.estado = 'pausado';
-        p.t = this.defs.predador.pausa_pulo_s;
-      }
-      return 'predador:esbarrado';
-    }
-    if (quem === 'presa' && this.presa) {
+  pegarPresa(): string {
+    if (this.presa) {
       this.presa = null;
       return 'presa:pega';
     }
     return '';
   }
 
-  /**
-   * E2b — ROSNADO (o tiro sem elemento): intimidação mínima. O predador que
-   * persegue a até `raio_rosnado_m` da criatura hesita (para) por
-   * `pausa_rosnado_s`; a intimidação completa é do E4b.
-   */
-  rosnado(jx: number, jz: number): string {
-    const p = this.predador;
-    const d = this.defs.predador;
-    if (!p || p.estado !== 'perseguindo') return '';
-    if (Math.hypot(p.x - jx, p.z - jz) > (d.raio_rosnado_m ?? 6)) return '';
-    p.estado = 'pausado';
-    p.t = d.pausa_rosnado_s ?? 1.5;
-    return 'predador:hesitou';
-  }
-
-  /** B43 (teste): troca o predador por um novo a `perto_teste_m` dela, no próximo passo. */
-  predadorPerto(): void {
-    this.predador = null;
-    this.pertoPedido = this.defs.predador.perto_teste_m;
-  }
-
-  /** Some com tudo (opção desligada, morte). Os relógios de aparecer continuam onde estavam. */
+  /** Some com tudo (opção desligada, morte). O relógio de aparecer continua onde estava. */
   limpar(): void {
-    this.predador = null;
     this.presa = null;
   }
 
   /** Para o registro. */
   estado(): Record<string, unknown> {
-    const p = this.predador, s = this.presa;
+    const s = this.presa;
     const r1 = (v: number) => Number(v.toFixed(1));
     return {
-      predador: p ? { estado: p.estado, x: r1(p.x), z: r1(p.z) } : null,
       presa: s ? { estado: s.estado, x: r1(s.x), z: r1(s.z) } : null,
-      proxPredador: r1(this.proxPredador),
       proxPresa: r1(this.proxPresa),
     };
   }
@@ -266,23 +202,7 @@ export class Perigo {
   }
 
   private aparecer(dtRel: number, j: JogadorPerigo, q: ConsultasPerigo, r: ResultadoPerigo): void {
-    const dp = this.defs.predador, ds = this.defs.presa;
-    if (this.semPredador) this.predador = null;
-    else if (!this.predador) {
-      this.proxPredador -= dtRel;
-      if (this.proxPredador <= 0 || this.pertoPedido > 0) {
-        const p = this.pontoEmVolta(j, this.pertoPedido > 0 ? this.pertoPedido : dp.distancia_m, q);
-        this.pertoPedido = 0;
-        if (p) {
-          this.predador = {
-            x: p.x, z: p.z, rumo: p.a + Math.PI, t: 0,
-            estado: 'perseguindo', perto: false, perseguido: 0, escondidoT: 0, mordidaT: 0,
-          };
-          this.proxPredador = this.rng.range(...dp.intervalo_s);
-          r.eventos.push('predador:apareceu');
-        } else this.proxPredador = 2;
-      }
-    }
+    const ds = this.defs.presa;
     if (!this.presa) {
       this.proxPresa -= dtRel;
       if (this.proxPresa <= 0) {
@@ -293,65 +213,6 @@ export class Perigo {
           r.eventos.push('presa:apareceu');
         } else this.proxPresa = 2;
       }
-    }
-  }
-
-  private passoPredador(dt: number, j: JogadorPerigo, q: ConsultasPerigo, r: ResultadoPerigo): void {
-    const p = this.predador;
-    if (!p) return;
-    const d = this.defs.predador;
-    if (p.empurrao) {
-      const e = p.empurrao;
-      p.empurrao = undefined;
-      const l = Math.hypot(e.x, e.z);
-      if (l > 1e-6) mover(p, e.x, e.z, l, q);
-    }
-    const dx = j.x - p.x, dz = j.z - p.z;
-    const dist = Math.hypot(dx, dz);
-    const desistir = (motivo: string): void => {
-      p.estado = 'indo';
-      r.eventos.push(`predador:desistiu:${motivo}`);
-    };
-    if (p.estado === 'indo') {
-      if (dist > d.some_m) {
-        this.predador = null;
-        return;
-      }
-      mover(p, -dx, -dz, d.velocidade_fuga * dt, q);
-      return;
-    }
-    p.perseguido += dt;
-    p.mordidaT = Math.max(0, p.mordidaT - dt);
-    if (q.queimando(p.x, p.z)) return desistir('fogo');
-    if (p.perseguido > d.perseguicao_max_s) return desistir('cansou');
-    if (dist < d.desiste_m) p.perto = true;
-    else if (p.perto) return desistir('longe');
-    if (j.escondido) {
-      p.escondidoT += dt;
-      if (p.escondidoT > d.desiste_escondido_s) return desistir('agua');
-    } else p.escondidoT = 0;
-    // O pulo perto: perde o rastro (e no ar não se morde).
-    if (j.noAr && dist < d.raio_pulo_m && p.estado === 'perseguindo') {
-      p.estado = 'pausado';
-      p.t = d.pausa_pulo_s;
-      r.eventos.push('predador:perdeu');
-    }
-    if (p.estado === 'pausado') {
-      p.t -= dt;
-      if (p.t <= 0) p.estado = 'perseguindo';
-      return;
-    }
-    // Persegue até a boca encostar (não atravessa o lobo).
-    // B43 (c): um pouco mais lento que a corrida máxima dela.
-    const passo = Math.min(velocidadeDoPredador(d, j.corridaMax) * dt, Math.max(0, dist - d.raio_mordida_m * 0.7));
-    if (passo > 0) mover(p, dx, dz, passo, q);
-    else p.rumo = Math.atan2(dz, dx);
-    const dist2 = Math.hypot(j.x - p.x, j.z - p.z);
-    if (dist2 <= d.raio_mordida_m && !j.noAr && !j.escondido && p.mordidaT <= 0) {
-      p.mordidaT = d.intervalo_mordida_s;
-      r.dano += d.dano_mordida;
-      r.causa = 'predador';
-      r.eventos.push('predador:mordeu');
     }
   }
 

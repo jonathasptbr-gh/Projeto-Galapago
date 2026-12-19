@@ -119,7 +119,8 @@ describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
     const camadas = { cerda: m.camadas.tufos, cartao: m.camadas.cartoes, beira: m.camadas.beira, flor: m.camadas.flores };
     for (const [nome, camada] of Object.entries(camadas)) {
       const sh = compilar(camada[0].material as THREE.Material);
-      expect(sh.vertexShader, nome).toMatch(/soproPonta\(\w+\.?\w*, \w+\)/);
+      // A flor passa pelo `soproFlor` do R11 (o `soproPonta` na altura da flor).
+      expect(sh.vertexShader, nome).toMatch(nome === 'flor' ? /soproFlor\(\w+, \w+\)/ : /soproPonta\(\w+\.?\w*, \w+\)/);
       expect(sh.uniforms.uSopro, nome).toBe(sistema.uniforms.uSopro);
     }
   });

@@ -30,7 +30,7 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   o pouso, manual ou automático, segue a regra do relevo (até `puloSobe`
   acima da decolagem, nunca na falésia) e, fora dela, recua pela linha do
   salto até o pouso válido. Segurar com rota: sprint; segurar parado:
-  cratera (o escavar saiu do gesto). Ver [abaixo](#toque-marca-e-habilidades-e2b). Pinça controla zoom (altura
+  cratera. Ver [abaixo](#toque-marca-e-habilidades-e2b). Pinça controla zoom (altura
   ortográfica de 6 a 18,75, partida na máxima; o pitch segue a reta de
   `pitchDaAltura`, ≈ −50,8° longe — faixa do operador em
   2026-12-15, antes 8 a 25 com partida em 18,75). **Vista íntima**
@@ -62,7 +62,7 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   [`sim/dois_dedos.ts`](../../web/src/sim/dois_dedos.ts), ligada no `main`;
   [teste](../../web/tests/cam1_dois_dedos.test.ts). Gestos que já existiam:
   um dedo (arrastar = caminho, toque = tiro, dois toques = pulo, segurar =
-  correr/cavar), pinça de dois dedos (zoom), barra do topo (giro); no
+  correr/cratera), pinça de dois dedos (zoom), barra do topo (giro); no
   computador, botão direito (giro), roda (zoom) e WASD.
 - **Sensibilidade do traço (2026-12-15):** slider em Opções > CONTROLE E
   CÂMERA, de 0,5× a 3× (padrão 1×, salvo em `galapago-sens-traco`). Multiplica
@@ -306,14 +306,14 @@ nas receitas `bote`, `fogo` e `agua` de
 [`e2b_controle.test.ts`](../../web/tests/e2b_controle.test.ts).
 
 - **O toque marca, não anda.** Toque simples só vale num **tocável** (folga
-  de 26 px ≈ 0,8 m do dedo): o **predador** e a **presa** do E4 (inimigos), a
+  de 26 px ≈ 0,8 m do dedo): os **caçadores** e a **presa** (inimigos), a
   **comida** ao alcance (fruto maduro ou caído, planta de chão, cogumelo; com
   SOBREVIVÊNCIA) e o **próprio animal** (deita ou acorda: [E3b](#comer-beber-dormir-e-afinidade-e3b)). Toque no vazio não cria caminho nem solta água: **andar é só pelo
   traço**. O teclado (WASD) segue igual.
 - **A marca é uma trava de mira** (anel vermelho no alvo, por cima de tudo):
   tocar de novo no marcado desmarca, tocar noutro troca; ela sai sozinha
   quando o alvo some (o bicho foi embora ou morreu, a comida foi comida) e,
-  se não é bicho inimigo, também quando o alvo **sai da tela** (predador e
+  se não é bicho inimigo, também quando o alvo **sai da tela** (caçador e
   presa seguem marcados fora dela). Vale com a SOBREVIVÊNCIA ligada ou
   desligada (desligada não há bicho nem comida marcável). O toque usa o que
   estava sob o dedo **ao soltar** (o toque só vira evento depois da janela
@@ -324,10 +324,10 @@ nas receitas `bote`, `fogo` e `agua` de
   0,5 s provisório; ela para enquanto carrega). Com **FOGO** ligado o
   projétil é laranja e **acende fogo** onde cai (pela regra do fogo: célula
   úmida ou sem combustível não pega), gastando fome 0,03; o acerto empurra o
-  predador, que perde o rastro por 2,5 s (o dano é do E4b), e o fogo queima
+  caçador (o dano é do E4b), e o fogo queima
   a presa. **Sem elemento** (FOGO desligado ou fome zerada) a mesma carga
-  solta só um **rosnado**, sem projétil nem fome: o predador que persegue a
-  até 6 m hesita (para) 1,5 s (`predador.raio_rosnado_m`,
+  solta só um **rosnado**, sem projétil nem fome: o caçador a até
+  6 m hesita (para) 1,5 s (`predador.raio_rosnado_m`,
   `pausa_rosnado_s` em `perigo.json`; o rosnado também pesa na [intimidação](#saídas-além-de-fugir-e-lutar-e4b-2) do E4b-2).
   Sem marca não há tiro.
 - **Pulo = bote:** dois toques (ou Espaço) dão um impulso para cima e para
@@ -392,7 +392,7 @@ nas receitas `bote`, `fogo` e `agua` de
   árvore que ainda voltava recomeça do zero. Testes em
   [`b41_arvore_elastica.test.ts`](../../web/tests/b41_arvore_elastica.test.ts).
 - **Segurar parado = cratera** à frente (3 células), com recarga de 0,8 s;
-  gasta fome 0,04. O escavar antigo (descer à toca) saiu do gesto.
+  gasta fome 0,04.
 - **Correr = água:** correndo (sprint ou cauda) com ÁGUA ligada, no seco ela
   deixa um rastro de água (0,12 a cada 0,25 s) e **sobre a água corre por
   cima** (na lâmina, sem vau e sem nado); gasta fome 0,015 por segundo; a
@@ -402,10 +402,10 @@ nas receitas `bote`, `fogo` e `agua` de
   (operador, 2026-12-17). Tudo desligado: o tiro é o rosnado, o bote sai sem
   vento e só gasta sede, segurar parado não abre cratera e correr não solta
   água.
-- **Teste:** SOBREVIVÊNCIA › CHAMAR PREDADOR E PRESA (TESTE) faz os dois
-  aparecerem no próximo quadro (com SOBREVIVÊNCIA ligada), para marcar,
-  atirar e dar o bote sem esperar. **PREDADOR PERTO (TESTE)** (B43) troca o
-  predador por um novo a 6 m dela (`perto_teste_m`), para testar a corrida.
+- **Teste:** SOBREVIVÊNCIA › CHAMAR PREDADOR E PRESA (TESTE) faz a presa e
+  o carnívoro aparecerem no próximo quadro (com SOBREVIVÊNCIA ligada), para
+  marcar, atirar e dar o bote sem esperar. **PREDADOR PERTO (TESTE)** (B43)
+  traz o carnívoro perto dela, como o CARNÍVORO PERTO, para testar a corrida.
 
 ## Comer, beber, dormir e afinidade (E3b)
 
@@ -543,11 +543,9 @@ Pelo [conceito](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fe
   seguia em paralelo ao caminho, a 1–2 m dele, e acabava fora do fim ou
   parava. Água, rocha do mapa e desnível contornam como antes.
 - **Medida (janela real da semente 42, rotas retas de 10 m com árvore no
-  meio):** contato antigo, 254 de 394 terminam no fim; novo, 394 de 394
-  andando, correndo e na bola de pelo.
-- O contato novo é fixo desde o R19 (`corpo.contatoNovo` nasce do dado; o
-  antigo fica só como régua dos testes da T4); o pulo automático é o PULO
-  AUTO de CONTROLE E CÂMERA (nasce ON). Testar: ⚙ › TELEPORTE › LUGARES ›
+  meio):** 394 de 394 terminam no fim, andando, correndo e na bola de pelo
+  (a célula inteira da árvore, que o contato fino trocou, levava 254).
+- O pulo automático é o PULO AUTO de CONTROLE E CÂMERA (nasce ON). Testar: ⚙ › TELEPORTE › LUGARES ›
   **CORRER CONTRA ÁRVORE**. O teclado (WASD)
   usa os mesmos colisores, sem contorno nem pulo automático.
 
@@ -1101,7 +1099,7 @@ ligada; desligada, nada muda (nem a energia do sprint).
   Andar ou outro toque acorda; de dia, com o sono cheio, ela acorda sozinha
   (à noite segue deitada). Sem arte nova (deitar é ficar parada).
 - **Sono:** dormindo ao relento ele vai de 0 a 100 % em 8 h de jogo
-  (≈ 2 min reais); **sob copa cheia ou na toca (subsolo), 2× mais rápido**
+  (≈ 2 min reais); **sob copa cheia, 2× mais rápido**
   (a copa parcial fica no meio; a cobertura é a mesma das partículas).
   Dormindo, fome e sede caem a 0,6× e o sono não cai.
 - **Temperatura sentida** = ar (base da estação + ciclo do dia + estado do
@@ -1133,8 +1131,7 @@ ligada; desligada, nada muda (nem a energia do sprint).
 ## Caçadores (E4b-1)
 
 Pelo [conceito](../conceito/nucleo.md#caçadores) (2026-12-17). Substitui o
-predador genérico do [E4](#perigo-mínimo-e4) (que não nasce mais: fixo
-desde o R19, `Perigo.semPredador`). Regra pura em
+predador genérico do [E4](#perigo-mínimo-e4). Regra pura em
 [`sim/cacadores.ts`](../../web/src/sim/cacadores.ts); desenho em
 [`perigo_view.ts`](../../web/src/perigo_view.ts); números no bloco
 `cacadores` de [`perigo.json`](../../dados/perigo.json). Só com
@@ -1167,7 +1164,7 @@ SOBREVIVÊNCIA. Testes em
 - **Fome e fôlego:** a fome do carnívoro sobe 0,004/s (× relógio) e cai
   quando ele come a presa (−0,5) ou morde na caça (−0,25). **Saciado** só
   liga para ela dentro da área; **faminto** (≥ 0,6) caça até 8 m além. A
-  corrida dele é a do predador do **B43c** (0,95 × a corrida máxima dela:
+  corrida dele é a do **B43c** (0,95 × a corrida máxima dela:
   um pouco mais lenta que o sprint dela, em qualquer fase), gasta o fôlego em 9 s e o salto gasta 0,1; sem
   fôlego, ou longe do lugar, desiste e recua.
 - **Ataques com zona vermelha** (círculo ou faixa no chão, por cima de tudo;
@@ -1232,7 +1229,7 @@ não.
     rampa suave não conta;
   - a **ponte do R6**: ninguém sobe no tronco atrás dela;
   - **fogo entre os dois** (5 pontos da reta queimando): barra os dois.
-  A água onde não dá pé e o subsolo seguem como no E4b-1 (ele recua na hora).
+  A água onde não dá pé segue como no E4b-1 (ele recua na hora).
 - **Intimidar (automático):** ela a até 5 m dele, sem recuar (afastando-se a
   menos de 0,4 m/s), a cada 1 s ele sorteia ceder. Chance = 0,15 + 0,5 ×
   (porte dela ÷ porte dele − 1) + 0,3 × (vida − 0,5) − 0,3 × fome dele − 0,3
@@ -1269,26 +1266,17 @@ Regra pura em [`sim/perigo.ts`](../../web/src/sim/perigo.ts); malhas em
 [`perigo_view.ts`](../../web/src/perigo_view.ts); números provisórios em
 [`perigo.json`](../../dados/perigo.json). Só existe com **SOBREVIVÊNCIA**
 ligada: desligada (ou morto), nada aparece, nada morde e nada queima.
-Posições em coordenada de mundo (célula = metro), sem arte nova. Desde o
-E4b-1 o predador genérico não nasce (o botão CAÇADORES saiu no R19): são os
-[caçadores](#caçadores-e4b-1). A presa e o fogo seguem iguais.
+Posições em coordenada de mundo (célula = metro), sem arte nova. O
+predador são os [caçadores](#caçadores-e4b-1); aqui ficam a presa e o fogo.
 
-- **Predador** (cápsula escura com cabeça vermelha): aparece a cada 70–160 s
-  (vezes o RELÓGIO DE TESTE), a qualquer hora, a 13 m, e morde a 1,1 m: 0,2
-  de vida a cada 1,4 s (parado, morre em ≈ 6 s, "MORTO POR PREDADOR").
-  **Corrida** (B43, operador 2026-12-17): relativa à dela — 0,95 × a
-  corrida máxima dela (`fracao_da_corrida_dela`), a corrida máxima sendo o
-  sprint cheio × a velocidade da fase × o traço de velocidade do E5
-  (`corridaMaxima` em `sim/perigo.ts`; o cansaço da sede zerada não entra).
-  Adulta sem traço: ela 5,84 m/s, ele 5,55; filhote 4,96 / 4,71; bola de
-  pelo 4,09 / 3,88. Ele só a alcança desprevenida (parada, andando,
-  trotando) ou quando ela para de correr no máximo. Escapa-se **correndo**
-  (depois de chegar a menos de 4,5 m, se o lobo abre mais que isso ele
-  desiste — no sprint cheio a distância abre devagar, 5 % da corrida —;
-  desde o E1b o sprint só gasta sede (sem SOBREVIVÊNCIA não há predador);
-  trotando ele segue mordendo), **pulando** perto dele (perde o rastro
-  por 2,5 s e não morde no ar) ou na **água funda** / no subsolo (não entra,
-  não morde e desiste em 3 s). Também desiste depois de 30 s e foge do fogo.
+- **Corrida do carnívoro** (B43, operador 2026-12-17; bloco `predador` de
+  `perigo.json`, com o rosnado): relativa à dela — 0,95 × a corrida máxima
+  dela (`fracao_da_corrida_dela`), a corrida máxima sendo o sprint cheio ×
+  a velocidade da fase × o traço de velocidade do E5 (`corridaMaxima` e
+  `velocidadeDoPredador` em `sim/perigo.ts`; o cansaço da sede zerada não
+  entra). Adulta sem traço: ela 5,84 m/s, ele 5,55; filhote 4,96 / 4,71;
+  bola de pelo 4,09 / 3,88. Ele só a alcança desprevenida ou quando ela
+  para de correr no máximo.
 - **Presa** (bolinha clara): aparece a cada 35–80 s a 8 m, vaga devagar e,
   com o lobo a menos de 5 m, foge a 4,4 m/s por 4 s e cansa (2,2 m/s) por
   4 s: o trote não a alcança na fuga, o sprint sim. Pegá-la é comê-la:
@@ -1296,9 +1284,9 @@ E4b-1 o predador genérico não nasce (o botão CAÇADORES saiu no R19): são os
 - **Fogo** ([`sim/fogo.ts`](../../web/src/sim/fogo.ts)): estar numa célula
   queimando acende a queimadura (E1b: ícone por 4 s, 0,03 da vida por
   segundo, "QUEIMADO"; antes tirava 0,25 por segundo).
-- Predador e presa não entram em água funda nem em célula não andável e
-  contornam com desvios curtos; fora da janela carregada ficam parados.
-- O registro traz `perigo` (estado de cada um e os relógios de aparecer).
+- A presa não entra em água funda nem em célula não andável e contorna com
+  desvios curtos; fora da janela carregada fica parada.
+- O registro traz `perigo` (estado da presa e o relógio de aparecer).
 
 ## Fases e relatório (E5b)
 

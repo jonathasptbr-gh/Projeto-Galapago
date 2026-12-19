@@ -155,9 +155,8 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
 export function comRaizes(asset: FloraAsset): FloraAsset {
   // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
-  // R6: a recente e as copas deitadas (fixo desde o R19; o `'antes'` de
-  // `malhasDeCaidos` fica só como régua dos testes).
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos('r6'), ...engrossarTroncosF1(asset.meshes) } };
+  // R6: os caídos, a recente e as copas deitadas.
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /**

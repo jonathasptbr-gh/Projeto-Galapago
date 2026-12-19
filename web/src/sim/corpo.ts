@@ -8,7 +8,7 @@
  * DUAS COISAS ANDAM JUNTAS (é o que este módulo garante):
  *
  * - a **ROTA** (o traço riscado): a criatura segue até o fim. Só perde a rota
- *   se o jogador riscar OUTRA ou se escavar (troca de camada). A rota é uma
+ *   se o jogador riscar OUTRA. A rota é uma
  *   SÉRIE DE PONTOS de referência (`Trajetoria.simplificar`) procurados na
  *   ordem; a criatura pode se desviar para contornar OBJETOS. Água, rocha e
  *   altura são BARREIRAS: ela para e a rota continua guardada — um pulo
@@ -47,7 +47,7 @@ import {
   wrapPi,
 } from './vec';
 import { Rng } from './rng';
-import { type Camada, Mundo, REGRA_RELEVO, SUBSOLO, SUPERFICIE } from './mundo';
+import { type Camada, Mundo, REGRA_RELEVO, SUPERFICIE } from './mundo';
 import {
   arcosPontos,
   comprimento,
@@ -220,7 +220,6 @@ export interface Defs {
   habilidade?: HabilidadeDef;
   ataque?: AcaoDef;
   batida?: AcaoDef;
-  cavar?: AcaoDef;
   /** R7: contato fino e pulo automático (`sim/contato.ts`). */
   contato?: DefsContato;
   [nome: string]: unknown;
@@ -312,7 +311,6 @@ export class Corpo {
   /** altura no ar (pulo) */
   z = 0;
   olhar: Vec2 = v2(1, 0);
-  camada: Camada = SUPERFICIE;
   velocidade = 110;
   /**
    * Marcha da ROTA (v0.45): caminho curto = CAMINHADA
@@ -367,7 +365,6 @@ export class Corpo {
   ataque = ''; // "" = nenhum
   ataqueT = 0;
   ataqueDir: Vec2 = v2(1, 0);
-  escavando = false;
   _recargas: Record<string, number> = {};
 
   // o desenho CRU, as marcas de ataque e os efeitos vivos
@@ -440,11 +437,6 @@ export class Corpo {
   _rampaT = 0;
   /** PULO AUTOMÁTICO (v0.13): a HUD liga/desliga; R7: nasce ligado (`pular.auto_padrao`). */
   puloAuto = false;
-  /**
-   * R7 — CONTATO NOVO: árvore, pedra e tronco caído são colisores finos
-   * (`sim/contato.ts`), não a célula inteira; falso = o contato antigo.
-   */
-  contatoNovo = true;
   /** R7: o porte (a escala da fase do E5: 0,5 · 0,75 · 1) mede os limites. */
   porte = 1;
   _contato: Required<DefsContato>;
@@ -514,10 +506,6 @@ export class Corpo {
 
   eventos: string[] = [];
 
-  _escavarT = 0;
-  _escavarDur = 0;
-  _escavarCelula: Vec2i = { x: 0, y: 0 };
-
   constructor(definicoes: Defs = {}) {
     this.defs = definicoes;
     const mover = definicoes.mover ?? {};
@@ -532,7 +520,6 @@ export class Corpo {
     this._reacaoCfg = definicoes.reacao ?? {};
     this.puloAuto = definicoes.pular?.auto_padrao ?? false;
     this._contato = defsContato(definicoes.contato);
-    this.contatoNovo = this._contato.novo_padrao;
     // No Godot o `rng` nasce com `RandomNumberGenerator.new()`; aqui a semente
     // padrão é fixa (determinismo) e os testes a trocam por `new Rng(semente)`.
     this.rng = new Rng(1);
@@ -666,9 +653,9 @@ export class Corpo {
     return this._puloT > 0;
   }
 
-  /** Uma habilidade de si mesmo está em curso (cavar inclusive)? */
+  /** Uma habilidade de si mesmo está em curso? */
   habilidadeAtiva(): boolean {
-    return this.escavando || this.habilidade !== '';
+    return this.habilidade !== '';
   }
 
   drenarEventos(): string[] {
@@ -733,10 +720,6 @@ export class Corpo {
     mexer(this._boteAte);
     mexer(this._puloDecolagem);
     mexer(this._ultimaPosValida);
-    this._escavarCelula = {
-      x: this._escavarCelula.x - dxPx / 32,
-      y: this._escavarCelula.y - dzPx / 32,
-    };
   }
 
   /** A criatura está atordoada (não obedece comando e não anda)? */
@@ -766,11 +749,10 @@ export class Corpo {
 
   /**
    * O INIMIGO acertou (v0.14): empurra `forcaPx` na direção `dir` e deixa
-   * `atordoamentoS` sem agir. Devolve `false` se não valeu (invencível, no
-   * subsolo ou já atordoada).
+   * `atordoamentoS` sem agir. Devolve `false` se não valeu (invencível ou já
+   * atordoada).
    */
   levarGolpe(dir: Vec2, forcaPx: number, atordoamentoS: number): boolean {
-    if (this.camada === SUBSOLO) return false;
     if (this.atordoadoT > 0 || this._invencivelT > 0) return false;
     let d = dir;
     if (length(d) < 0.001) d = length(this.olhar) > 0.01 ? mul(this.olhar, -1) : RIGHT();
@@ -806,11 +788,11 @@ export class Corpo {
       case 'pular':
         return this._cmdPular(cmd, alvos);
       case 'habilidade':
-        return this._cmdHabilidade(mundo);
+        return this._cmdHabilidade();
       case 'tiro':
         return this._cmdTiro(cmd, alvos);
       case 'segurar':
-        return this._cmdSegurar(mundo);
+        return this._cmdSegurar();
       case 'soltar_segurar':
         return this._cmdSoltarSegurar();
     }
@@ -865,11 +847,11 @@ export class Corpo {
     if (cortado.length < pontos.length && cortado.length >= 2) {
       // se a reta até o ponto de alinhamento atravessa parede, o desvio
       // inicial era necessário: não corta.
-      if (mundo.caminhoLivre(pontos[0], cortado[1], this.camada)) pontos = cortado;
+      if (mundo.caminhoLivre(pontos[0], cortado[1], SUPERFICIE)) pontos = cortado;
     }
     let nova = simplificar(pontos, this.rotaCfg.simplificar_px ?? 10);
     // AMONTOADO: retorno a uma zona do tamanho do animal em poucos px de arco.
-    const livre = (a: Vec2, b: Vec2): boolean => mundo.caminhoLivre(a, b, this.camada);
+    const livre = (a: Vec2, b: Vec2): boolean => mundo.caminhoLivre(a, b, SUPERFICIE);
     nova = limparAmontoados(
       nova,
       this.rotaCfg.amontoado_raio_px ?? 24,
@@ -1167,8 +1149,8 @@ export class Corpo {
 
   /**
    * TOQUE INTERROMPIDO (B2) durante um SEGURAR: o sprint para sem cauda e a
-   * habilidade iniciada pelo segurar (cavar ou outra) é abortada antes de
-   * terminar — a camada não muda e não há recarga, porque nada se completou.
+   * habilidade iniciada pelo segurar é abortada antes de terminar — não há
+   * recarga, porque nada se completou.
    */
   cancelarSegurar(): boolean {
     let havia = false;
@@ -1177,12 +1159,6 @@ export class Corpo {
       this._sprint = false;
       this._sprintCaudaT = 0;
       this.eventos.push('sprint:off');
-    }
-    if (this.escavando) {
-      havia = true;
-      this.escavando = false;
-      this._escavarT = 0;
-      this.eventos.push('habilidade:off');
     }
     if (this.habilidade !== '') {
       havia = true;
@@ -1282,7 +1258,6 @@ export class Corpo {
   }
 
   _cmdPular(_cmd: Comando, alvos: Alvo[] = []): string {
-    if (this.camada === SUBSOLO) return 'recusado: no subsolo não dá para pular';
     if (this.bloqueio.pular) return 'recusado: sem sede';
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
     if (this.noAr()) {
@@ -1374,14 +1349,14 @@ export class Corpo {
    */
   _pousarBote(mundo: Mundo, alvos: Alvo[]): void {
     this._bote = false;
-    if (!mundo.andavel(mundo.celulaDe(this.pos), this.camada)) {
+    if (!mundo.andavel(mundo.celulaDe(this.pos), SUPERFICIE)) {
       const de = this._boteDe;
       const total = distance(de, this.pos);
       const dir = total > 0.01 ? normalized(sub(this.pos, de)) : ZERO();
       let ok = { ...de };
       for (let s = 0; s <= total; s += 4) {
         const p = add(de, mul(dir, s));
-        if (mundo.andavel(mundo.celulaDe(p), this.camada)) ok = p;
+        if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE)) ok = p;
       }
       this.pos = ok;
     }
@@ -1469,9 +1444,9 @@ export class Corpo {
   /**
    * SEGURAR (v0.16) — **CORRER**; sem caminho, a HABILIDADE:
    * zera a carga em curso; com caminho e energia liga o SPRINT CONTÍNUO; sem
-   * caminho (ou sem energia) ativa a habilidade em si mesmo (cavar).
+   * caminho (ou sem energia) ativa a habilidade em si mesmo (a cratera).
    */
-  _cmdSegurar(mundo: Mundo): string {
+  _cmdSegurar(): string {
     if (this._cargaAtiva) this._zerarCarga();
     if (this.emRota() || this._diretaAtiva) {
       if (this.bloqueio.correr) return 'recusado: sem sede';
@@ -1487,7 +1462,7 @@ export class Corpo {
       return 'ok: sprint';
     }
     this._sprint = false;
-    return this._cmdHabilidade(mundo);
+    return this._cmdHabilidade();
   }
 
   /** SOLTAR o segurar: desliga o sprint, com a CAUDA mantendo o embalo. */
@@ -1557,20 +1532,19 @@ export class Corpo {
 
   /**
    * HABILIDADE EM SI MESMO (v0.9): dura um tempo e acontece sem sair do lugar.
-   * A primeira é `cavar`.
+   * A do jogo é a `cratera`.
    */
-  _cmdHabilidade(mundo: Mundo): string {
+  _cmdHabilidade(): string {
     if (this.habilidadeAtiva()) return 'recusado: habilidade em curso';
     if ((this._recargas['habilidade'] ?? 0) > 0) return 'recusado: recarga';
-    const nome = this.defs.habilidade?.nome ?? 'cavar';
-    // E2b: segurar parado = CRATERA (o escavar antigo saiu do gesto); quem
-    // abre a cratera no relevo é a apresentação, no evento.
+    const nome = this.defs.habilidade?.nome ?? 'cratera';
+    // E2b: segurar parado = CRATERA; quem abre a cratera no relevo é a
+    // apresentação, no evento.
     if (nome === 'cratera') {
       this._recargas['habilidade'] = this.defs.habilidade?.recarga ?? 0.4;
       this.eventos.push('cratera:pedido');
       return 'ok: cratera';
     }
-    if (nome === 'cavar') return this._cmdCavar(mundo);
     if (!this._temDef(nome)) return `recusado: habilidade desconhecida (${nome})`;
     const d = this.acaoDef(nome);
     this.habilidade = nome;
@@ -1578,20 +1552,6 @@ export class Corpo {
     this.habilidadeT = 0;
     this.eventos.push('habilidade:on');
     return `ok: ${nome}`;
-  }
-
-  _cmdCavar(mundo: Mundo): string {
-    if (this.escavando) return 'recusado: cavando';
-    const c = mundo.celulaDe(this.pos);
-    if (!mundo.podeEscavar(c, this.camada)) return 'recusado: aqui não dá para cavar';
-    this.escavando = true;
-    const d = this.defs.cavar ?? {};
-    const f = fasesDe(d, [0.15, 0.55, 0.15]);
-    this._escavarDur = Math.max(f[1], 0.1);
-    this._escavarT = 0;
-    this._escavarCelula = { ...c };
-    this.eventos.push('habilidade:on');
-    return 'ok: cavando';
   }
 
   // ---------------------------------------------------------------- avanço
@@ -1617,10 +1577,10 @@ export class Corpo {
   }
 
   /**
-   * A `Mundo` que o corpo usa no quadro. Contato antigo: a própria. Contato
-   * novo: uma cópia rasa em que a CÉLULA da árvore é chão (a árvore é o
-   * colisor fino) e o `limitarSegmento` corta nos colisores; o resto (água,
-   * falésia, escavação) é o da `Mundo` de sempre.
+   * A `Mundo` que o corpo usa no quadro (R7, contato fino): uma cópia rasa em
+   * que a CÉLULA da árvore é chão (a árvore é o colisor fino) e o
+   * `limitarSegmento` corta nos colisores; o resto (água, falésia) é o da
+   * `Mundo` de sempre.
    */
   _mundoDoPasso(mundo: Mundo): Mundo {
     this._mundoReal = mundo;
@@ -1628,7 +1588,6 @@ export class Corpo {
     if (this._naPonte && distanciaAoEixo(this.pos, this._naPonte) > this._naPonte.raio + (this.limitesContato().raioCorpo + 0.1) * mundo.celulaPx) {
       this._naPonte = null;
     }
-    if (!this.contatoNovo) return mundo;
     if (this._mc && this._mc.base === mundo && this._mc.objetos === mundo.objetos) return this._mc.m;
     const col = colisoresDe(mundo);
     // Mapa sem colisores das árvores (teste, mapa antigo): o centro da célula.
@@ -1660,7 +1619,7 @@ export class Corpo {
     const corpo = this; // eslint-disable-line @typescript-eslint/no-this-alias
     m.limitarSegmento = function (this: Mundo, a: Vec2, b: Vec2, camada: Camada): Vec2 {
       const p = Mundo.prototype.limitarSegmento.call(this, a, b, camada);
-      return camada === SUBSOLO ? p : corpo._cortarContato(mundo, a, p);
+      return corpo._cortarContato(mundo, a, p);
     };
     this._mc = { base: mundo, objetos: mundo.objetos, m };
     return m;
@@ -1736,7 +1695,7 @@ export class Corpo {
    */
   _seguirPonte(novo: Vec2, mundo: Mundo, passo: number): Vec2 {
     const real = this._mundoReal;
-    if (!this.contatoNovo || !real || this.camada === SUBSOLO) {
+    if (!real) {
       this._naPonte = null;
       return novo;
     }
@@ -1795,7 +1754,7 @@ export class Corpo {
    */
   _tentarPuloObstaculo(mundo: Mundo, base: Vec2, dir: Vec2, passo: number): boolean {
     const real = this._mundoReal;
-    if (!this.contatoNovo || !this.puloAuto || !real || this.noAr() || this.camada === SUBSOLO) return false;
+    if (!this.puloAuto || !real || this.noAr()) return false;
     if (this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0) return false;
     if (length(dir) < 0.01) return false;
     const px = mundo.celulaPx;
@@ -1813,8 +1772,8 @@ export class Corpo {
     const dist = saida + this._contato.pouso_margem_m * this.porte * px;
     if (this.totalRota - this.rotaT < dist * 0.6) return false; // o caminho acaba antes
     const pouso = add(base, mul(d, dist));
-    if (mundo.bloqueio(mundo.celulaDe(pouso), this.camada) !== '') return false;
-    if (mundo.relevo && !mundo.pousoValido(base, pouso, this.camada)) return false;
+    if (mundo.bloqueio(mundo.celulaDe(pouso), SUPERFICIE) !== '') return false;
+    if (mundo.relevo && !mundo.pousoValido(base, pouso, SUPERFICIE)) return false;
     const outros = colisoresDe(real).perto(pouso, pouso, 2 * px);
     if (outros.some((c) => distanciaAoEixo(pouso, c) < this._raioContato(real, c, lim))) return false;
     const alturaPadrao = this.defs.pular?.altura ?? 26;
@@ -1905,11 +1864,6 @@ export class Corpo {
     } else {
       this.energia = Math.min(1, this.energia + (this._sprintCfg.recarga_s ?? 0.22) * dt);
     }
-    if (this.escavando) {
-      this._atualizarEscavar(dt, mundo);
-      this.pos = mundo.centro(this._escavarCelula);
-      return;
-    }
     // GOLPE DO INIMIGO (v0.14): o empurrão desliza e, atordoada, ela não anda
     if (length(this._empurraoExt) > 0.01) this._aplicarEmpurrao(dt, mundo);
     if (this.atordoadoT > 0) return;
@@ -1950,7 +1904,7 @@ export class Corpo {
   _aplicarEmpurrao(dt: number, mundo: Mundo): void {
     const dir = normalized(this._empurraoExt);
     const quanto = Math.min((this._reacaoCfg.empurrao_velocidade ?? 420) * dt, length(this._empurraoExt));
-    const novo = mundo.limitarSegmento(this.pos, add(this.pos, mul(dir, quanto)), this.camada);
+    const novo = mundo.limitarSegmento(this.pos, add(this.pos, mul(dir, quanto)), SUPERFICIE);
     const andado = distance(novo, this.pos);
     this.pos = novo;
     this._empurraoExt = sub(this._empurraoExt, mul(dir, andado));
@@ -2035,8 +1989,8 @@ export class Corpo {
       if (
         length(dd) > 0.5 &&
         dot(normalized(dd), dc) >= 0.5 &&
-        mundo.caminhoLivre(base, desviado, this.camada) &&
-        mundo.bloqueio(mundo.celulaDe(desviado), this.camada) === ''
+        mundo.caminhoLivre(base, desviado, SUPERFICIE) &&
+        mundo.bloqueio(mundo.celulaDe(desviado), SUPERFICIE) === ''
       ) {
         destino = desviado;
       }
@@ -2056,7 +2010,7 @@ export class Corpo {
     this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
     this._contatoUltimo = null;
     let novo = this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
-    const esbarrou = this.contatoNovo && this._checarEsbarrao(base);
+    const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
     // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
     if (esbarrou) {
@@ -2071,7 +2025,7 @@ export class Corpo {
     }
     this._barrado = false;
     // B44b: a ponte (sobe, anda centrada no eixo, desce)
-    if (this.contatoNovo) novo = this._seguirPonte(novo, mundo, passo);
+    novo = this._seguirPonte(novo, mundo, passo);
     const real = normalized(sub(novo, base));
     this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
     this.olhar = this._olharSuave;
@@ -2085,7 +2039,7 @@ export class Corpo {
    * bloqueada que já é o degrau ou um VÃO DE ÁGUA curto antes dele.
    */
   _tentarPuloAuto(mundo: Mundo, base: Vec2, dir: Vec2, passo: number): boolean {
-    if (!this.puloAuto || this.noAr() || this.camada === SUBSOLO) return false;
+    if (!this.puloAuto || this.noAr()) return false;
     if ((this._recargas['pular'] ?? 0) > 0) return false;
     if (length(dir) < 0.01 || this.totalRota - this.rotaT < PASSO_TERRENO * 2) return false;
     // olha um pouco ALÉM do passo: a criatura para até 4 px antes da borda
@@ -2100,11 +2054,11 @@ export class Corpo {
     // a falésia: o bloqueio de terreno numa célula andável é a encosta);
     // formato 2: um vão de água (altura 0) curto antes do degrau.
     const degrauNaCelula =
-      mundo.andavel(c, this.camada) && (mundo.relevo ? true : this._umNivelAcima(mundo, c, h0));
+      mundo.andavel(c, SUPERFICIE) && (mundo.relevo ? true : this._umNivelAcima(mundo, c, h0));
     const vaoDeAgua =
-      !mundo.andavel(c, this.camada) &&
+      !mundo.andavel(c, SUPERFICIE) &&
       mundo.altura(c) <= 0.01 &&
-      mundo.bloqueio(c, this.camada) === 'terreno';
+      mundo.bloqueio(c, SUPERFICIE) === 'terreno';
     if (!degrauNaCelula && !vaoDeAgua) return false;
     // ALCANCE do pulo com os fatores de AGORA (sprint alonga o ar)
     const fs = this._fatorSprint();
@@ -2114,7 +2068,7 @@ export class Corpo {
     let alcance = this.velocidadeBase() * fs * fatorAr * this._fatorEmbalo() * dur * 0.9;
     // R7: andando, o pulo automático do degrau ainda alcança 1,5 m × o porte
     // (o arco leva o corpo ao pouso; antes, a passo, ele nem saía do lugar).
-    if (this.contatoNovo) alcance = Math.max(alcance, 1.5 * this.porte * mundo.celulaPx);
+    alcance = Math.max(alcance, 1.5 * this.porte * mundo.celulaPx);
     // O PONTO DE POUSO (1 nível acima) adiante na ROTA e a CONTINUAÇÃO depois
     const cp = mundo.celulaPx;
     const fim = Math.min(this.rotaT + cp * 3, this.totalRota - PASSO_TERRENO);
@@ -2124,8 +2078,8 @@ export class Corpo {
       const pc = mundo.celulaDe(p);
       if (
         (pc.x !== c0.x || pc.y !== c0.y) &&
-        mundo.andavel(pc, this.camada) &&
-        mundo.bloqueio(pc, this.camada) === '' &&
+        mundo.andavel(pc, SUPERFICIE) &&
+        mundo.bloqueio(pc, SUPERFICIE) === '' &&
         this._pousoDoPuloAuto(mundo, p, base, h0)
       ) {
         if (distance(p, base) > alcance) return false; // o pulo não chega
@@ -2136,16 +2090,16 @@ export class Corpo {
           const p2 = mundo.celulaDe(q2);
           if (
             (p2.x !== pc.x || p2.y !== pc.y) &&
-            mundo.andavel(p2, this.camada) &&
-            mundo.bloqueio(p2, this.camada) === '' &&
+            mundo.andavel(p2, SUPERFICIE) &&
+            mundo.bloqueio(p2, SUPERFICIE) === '' &&
             (mundo.relevo
               ? mundo.alturaEm(q2) <= mundo.alturaEm(base) + REGRA_RELEVO.puloSobe + 1e-6
               : mundo.altura(p2) <= h0 + 1.01)
           ) {
             this._iniciarPulo();
-            if (this.contatoNovo) this._puloAutoVel = salto / Math.max(this._puloDur, 0.1);
+            this._puloAutoVel = salto / Math.max(this._puloDur, 0.1);
             this.eventos.push('pulo:auto');
-            if (this.contatoNovo) this.eventos.push('pulo:degrau');
+            this.eventos.push('pulo:degrau');
             return true;
           }
           s2 += PASSO_TERRENO;
@@ -2165,13 +2119,11 @@ export class Corpo {
    */
   _pousoDoPuloAuto(mundo: Mundo, p: Vec2, base: Vec2, h0: number): boolean {
     if (!mundo.relevo) return this._umNivelAcima(mundo, mundo.celulaDe(p), h0);
-    if (this.contatoNovo) {
-      // R7: só o degrau BAIXO para o porte; o alto pede o bote do jogador
-      const lim = this.limitesContato();
-      const dh = mundo.alturaEm(p) - mundo.alturaEm(base);
-      if (dh > lim.sobe + 1e-6 || -dh > lim.desce + 1e-6) return false;
-    }
-    return mundo.pousoValido(base, p, this.camada) && !mundo.caminhoLivre(base, p, this.camada);
+    // R7: só o degrau BAIXO para o porte; o alto pede o bote do jogador
+    const lim = this.limitesContato();
+    const dh = mundo.alturaEm(p) - mundo.alturaEm(base);
+    if (dh > lim.sobe + 1e-6 || -dh > lim.desce + 1e-6) return false;
+    return mundo.pousoValido(base, p, SUPERFICIE) && !mundo.caminhoLivre(base, p, SUPERFICIE);
   }
 
   /** A célula `c` está exatamente UM nível acima de `h0`? */
@@ -2228,7 +2180,7 @@ export class Corpo {
     while (
       sNom < this.totalRota - 0.01 &&
       pulo < puloMax &&
-      mundo.bloqueio(mundo.celulaDe(this._pontoEmRota(sNom)), this.camada) === 'objeto'
+      mundo.bloqueio(mundo.celulaDe(this._pontoEmRota(sNom)), SUPERFICIE) === 'objeto'
     ) {
       sNom = Math.min(sNom + 6, this.totalRota);
       pulo += 6;
@@ -2248,7 +2200,7 @@ export class Corpo {
     while (sT <= horizonte) {
       const pT = this._pontoEmRota(sT);
       // BARREIRA = não dá para ANDAR da amostra anterior até esta
-      if (!mundo.caminhoLivre(pAntes, pT, this.camada)) {
+      if (!mundo.caminhoLivre(pAntes, pT, SUPERFICIE)) {
         achouBarreira = true;
         break;
       }
@@ -2264,10 +2216,9 @@ export class Corpo {
         // a continuação precisa ser ANDÁVEL e de um nível alcançável
         // Com relevo (T3) a altura não decide sozinha: o caminho até lá é que
         // decide (`caminhoLivre` abaixo), pela inclinação.
-        const nivelOk =
-          this.camada === SUBSOLO || Boolean(mundo.relevo) || mundo.altura(cT) <= alturaBase + 0.5;
+        const nivelOk = Boolean(mundo.relevo) || mundo.altura(cT) <= alturaBase + 0.5;
         if (
-          mundo.bloqueio(cT, this.camada) === '' &&
+          mundo.bloqueio(cT, SUPERFICIE) === '' &&
           nivelOk &&
           distance(pT, base) <= contornoRaio
         ) {
@@ -2293,8 +2244,8 @@ export class Corpo {
         continue;
       }
       if (
-        mundo.bloqueio(mundo.celulaDe(p), this.camada) === '' &&
-        mundo.caminhoLivre(base, p, this.camada)
+        mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) === '' &&
+        mundo.caminhoLivre(base, p, SUPERFICIE)
       ) {
         melhor = s;
       }
@@ -2425,7 +2376,7 @@ export class Corpo {
     permitirTerreno = false
   ): Vec2 {
     const r = this._passoComDesvio0(base, dir, passo, alvo, mundo, permitirTerreno);
-    if (r !== base || !this.contatoNovo || this._semFolga) return r;
+    if (r !== base || this._semFolga) return r;
     this._semFolga = true;
     try {
       return this._passoComDesvio0(base, dir, passo, alvo, mundo, permitirTerreno);
@@ -2448,10 +2399,10 @@ export class Corpo {
       return base;
     }
     // caiu na água/rocha? só outro pulo sai de lá
-    if (mundo.bloqueio(mundo.celulaDe(base), this.camada) === 'terreno') return base;
+    if (mundo.bloqueio(mundo.celulaDe(base), SUPERFICIE) === 'terreno') return base;
     const antes = this._contatoUltimo;
     this._contatoUltimo = null;
-    const fim = mundo.limitarSegmento(base, ideal, this.camada);
+    const fim = mundo.limitarSegmento(base, ideal, SUPERFICIE);
     const bateu = this._contatoUltimo as Colisor | null;
     if (!bateu) this._contatoUltimo = antes;
     if (!bateu && distance(fim, ideal) < 0.01) this._deslizeC = null;
@@ -2463,7 +2414,7 @@ export class Corpo {
         // renovava a cada quadro: ela nunca saía do contorno e seguia em
         // paralelo ao caminho, a 1–2 m dele, até acabar fora do fim ou travar)
         // (só no contorno de colisor fino; água, rocha e desnível seguem como eram)
-        const contorno = this._desvioLeque(base, dir, passo, alvo, mundo, !(this.contatoNovo && this._desvioFino));
+        const contorno = this._desvioLeque(base, dir, passo, alvo, mundo, !this._desvioFino);
         if (contorno !== base) return contorno;
       } else {
         this._desvios = 0;
@@ -2477,8 +2428,8 @@ export class Corpo {
     const bloq = this._primeiroBloqueio(base, ideal, mundo);
     const tipo = bloq.tipo ?? '';
     // no meio de um contorno ele CONTINUA mesmo que o alvo já não veja o lago
-    // R7: no contato novo, o passo barrado sem célula bloqueada é um colisor fino
-    const fino = this.contatoNovo && tipo === '';
+    // R7: o passo barrado sem célula bloqueada é um colisor fino
+    const fino = tipo === '';
     // R7: barrado por um colisor fino, primeiro ESCORREGA pela tangente dele
     // (contorna o tronco rente, passa entre dois troncos); o leque é o reserva.
     if (fino && bateu) {
@@ -2523,7 +2474,7 @@ export class Corpo {
       for (const fora of [0, 0.15, 0.35]) {
         const d = normalized(add(tang, mul(n, fora)));
         const cand = add(base, mul(d, passo));
-        const fim = mundo.limitarSegmento(base, cand, this.camada);
+        const fim = mundo.limitarSegmento(base, cand, SUPERFICIE);
         if (distance(fim, cand) < 0.01) {
           this._deslizeLado = lado;
           return cand;
@@ -2563,7 +2514,7 @@ export class Corpo {
     for (const lista of tentativas) {
       for (const a of lista) {
         const candIdeal = add(base, mul(rotated(dir, degToRad(a)), passo));
-        const cand = mundo.limitarSegmento(base, candIdeal, this.camada);
+        const cand = mundo.limitarSegmento(base, candIdeal, SUPERFICIE);
         if (distance(cand, candIdeal) > 0.01) continue;
         const d = distance(cand, alvo);
         if (d < melhorD) {
@@ -2598,22 +2549,22 @@ export class Corpo {
       const c = mundo.celulaDe(p);
       // Falésia do relevo (T3): a mesma do `Mundo.limitarSegmento`, mas aqui
       // dentro da própria célula também (a encosta não respeita a grade).
-      if (mundo.passoIngreme(anterior, p, this.camada)) {
-        const b = mundo.bloqueio(c, this.camada);
+      if (mundo.passoIngreme(anterior, p, SUPERFICIE)) {
+        const b = mundo.bloqueio(c, SUPERFICIE);
         return { tipo: b === 'objeto' ? 'objeto' : 'terreno', celula: c };
       }
       anterior = p;
       if (c.x === c0.x && c.y === c0.y) continue;
-      const b = mundo.bloqueio(c, this.camada);
+      const b = mundo.bloqueio(c, SUPERFICIE);
       if (b !== '') return { tipo: b, celula: c };
-      if (!mundo.podeAndar(c0, c, this.camada)) return { tipo: 'terreno', celula: c };
+      if (!mundo.podeAndar(c0, c, SUPERFICIE)) return { tipo: 'terreno', celula: c };
       // mesma regra da DIAGONAL do `Mundo.limitarSegmento`
       if (c.x !== c0.x && c.y !== c0.y) {
         const h: Vec2i = { x: c.x, y: c0.y };
         const v: Vec2i = { x: c0.x, y: c.y };
-        if (!(mundo.podeAndar(c0, h, this.camada) || mundo.podeAndar(c0, v, this.camada))) {
-          const bh = mundo.bloqueio(h, this.camada);
-          const bv = mundo.bloqueio(v, this.camada);
+        if (!(mundo.podeAndar(c0, h, SUPERFICIE) || mundo.podeAndar(c0, v, SUPERFICIE))) {
+          const bh = mundo.bloqueio(h, SUPERFICIE);
+          const bv = mundo.bloqueio(v, SUPERFICIE);
           const tipo = bh === 'objeto' || bv === 'objeto' ? 'objeto' : 'terreno';
           return { tipo, celula: bh !== '' ? h : v };
         }
@@ -2694,7 +2645,7 @@ export class Corpo {
     if (this.noAr()) {
       if (!mundo.dentro(mundo.celulaDe(ideal))) novo = this.pos;
     } else {
-      novo = mundo.limitarSegmento(this.pos, ideal, this.camada);
+      novo = mundo.limitarSegmento(this.pos, ideal, SUPERFICIE);
     }
     if (distance(novo, this.pos) < 0.001) {
       this._inerciaT = 0;
@@ -2755,8 +2706,8 @@ export class Corpo {
   _passoDireto(base: Vec2, dir: Vec2, passo: number, mundo: Mundo): Vec2 {
     const ideal = add(base, mul(dir, passo));
     if (this.noAr()) return mundo.dentro(mundo.celulaDe(ideal)) ? ideal : base;
-    if (mundo.bloqueio(mundo.celulaDe(base), this.camada) === 'terreno') return base;
-    return mundo.limitarSegmento(base, ideal, this.camada);
+    if (mundo.bloqueio(mundo.celulaDe(base), SUPERFICIE) === 'terreno') return base;
+    return mundo.limitarSegmento(base, ideal, SUPERFICIE);
   }
 
   /** O alcance de um golpe físico no alvo `a`. */
@@ -2838,7 +2789,7 @@ export class Corpo {
     // vaguear é DEVAGAR
     const vel = this.velocidade * 0.35;
     const passoV = mul(normalized(v), Math.min(this._passoCamera(vel, dt), length(v)));
-    const novo = mundo.limitarSegmento(base, add(base, passoV), this.camada);
+    const novo = mundo.limitarSegmento(base, add(base, passoV), SUPERFICIE);
     if (distance(novo, base) < 0.01) {
       this._autoEspera = 0.5;
       return;
@@ -2858,7 +2809,7 @@ export class Corpo {
     for (let i = 0; i < 8; i++) {
       const ang = this.rng.range(0, TAU);
       const p = add(this.pos, mul(fromAngle(ang), this.rng.range(30, 80)));
-      if (mundo.andavel(mundo.celulaDe(p), this.camada)) {
+      if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE)) {
         this._autoDestino = p;
         return;
       }
@@ -2901,11 +2852,11 @@ export class Corpo {
    * (mapas de teste antigos), nada muda.
    */
   _validarPouso(mundo: Mundo): void {
-    if (!mundo.relevo || this.camada === SUBSOLO) return;
+    if (!mundo.relevo) return;
     const de = this._puloDecolagem;
     const subida = mundo.alturaEm(this.pos) - mundo.alturaEm(de);
     if (!mundo.falesiaEm(this.pos) && subida <= REGRA_RELEVO.puloSobe + 1e-6) return;
-    this.pos = mundo.pouso(de, this.pos, distance(de, this.pos), this.camada);
+    this.pos = mundo.pouso(de, this.pos, distance(de, this.pos), SUPERFICIE);
     this._inerciaT = 0;
   }
 
@@ -2923,7 +2874,7 @@ export class Corpo {
     }
   }
 
-  /** Habilidade de si mesmo que NÃO é a cavar (a cavar tem fases próprias). */
+  /** Habilidade de si mesmo com duração (a cratera é instantânea: só o evento). */
   _atualizarHabilidade(dt: number): void {
     if (this.habilidade === '') return;
     this.habilidadeT += dt;
@@ -2931,37 +2882,6 @@ export class Corpo {
       const nome = this.habilidade;
       this.habilidade = '';
       this._recargas[nome] = this.acaoDef(nome).recarga ?? 0.4;
-      this.eventos.push('habilidade:off');
-    }
-  }
-
-  _atualizarEscavar(dt: number, mundo: Mundo): void {
-    this._escavarT += dt;
-    const f = fasesDe(this.defs.cavar, [0.15, 0.55, 0.15]);
-    const total = f[0] + f[1] + f[2];
-    if (this._escavarT >= total) {
-      this.escavando = false;
-      this.camada = mundo.escavar(this._escavarCelula, this.camada);
-      this.pos = mundo.centro(this._escavarCelula);
-      this.rota = [];
-      this._rotaI = 0;
-      this.rotaT = 0;
-      this.totalRota = 0;
-      this._inerciaT = 0;
-      this._barrado = false;
-      this._desvios = 0;
-      this._desvioLado = 0;
-      this._desvioRef = 0;
-      this._desvioInicioS = 0;
-      this._desvioAngulo = 0;
-      this.marcas = [];
-      this.miraFinalId = '';
-      this._perseguindo = false;
-      // escavar troca de camada e a rota some — a carga também
-      this._zerarCarga();
-      this._arcosRota = [];
-      this._recargas['habilidade'] = this.defs.habilidade?.recarga ?? 0.4;
-      this.eventos.push('camada:' + this.camada);
       this.eventos.push('habilidade:off');
     }
   }

@@ -73,7 +73,7 @@ export interface Ambiente {
   copa: number;
   /** Profundidade da água onde ela está (u). */
   aguaProf: number;
-  /** Na toca (subsolo): abrigo cheio. */
+  /** Na toca: abrigo cheio (o jogo não tem toca hoje; `main` passa falso). */
   toca: boolean;
   /** 0 noite fechada … 1 dia claro. */
   luzSolar: number;

@@ -770,8 +770,8 @@ export function planejarFlora(
         if (!lista.length) continue;
         if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(bioma)) continue;
         let malha = varianteNoBloco(lista, wx, wz, VARIANTES_POR_BLOCO[spec.tipo]);
-        // R6: 1 recente para 3 antigas, pela regra do mapa (`sim/caidas`); sem
-        // as malhas da recente no asset (CAÍDAS: ANTIGAS), todas antigas.
+        // R6: 1 recente para 3 antigas, pela regra do mapa (`sim/caidas`); um
+        // asset sem as malhas da recente (sem `malhasDeCaidos`) faz todas antigas.
         const copaCaida = spec.tipo === 'tronco_caido' && caidaRecente(wx, wz) && asset.meshes[MALHA_RECENTE]
           ? malhaDaCopaCaida(wx + 0.5, wz + 0.5, vegetacao.arvores, bioma, asset)
           : null;

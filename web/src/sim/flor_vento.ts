@@ -53,11 +53,9 @@ export function balancoDaFlor(
 /**
  * O sopro do bote na ponta de uma flor de `altura` m (m, vetor xz): B50f, a
  * onda e mola da grama (`soproBaixoNaPonta`; `d` são os sopros do
- * `uSoproBaixo`, 8 números cada). `ligado` falso (o botão FLORES NO VENTO em
- * OFF): nada.
+ * `uSoproBaixo`, 8 números cada).
  */
-export function soproNaFlor(d: ArrayLike<number>, x: number, z: number, altura: number, ligado = true): { x: number; z: number } {
-  if (!ligado) return { x: 0, z: 0 };
+export function soproNaFlor(d: ArrayLike<number>, x: number, z: number, altura: number): { x: number; z: number } {
   return soproBaixoNaPonta(d, x, z, Math.max(altura, FLOR_ALTURA_MIN));
 }
 

@@ -3,7 +3,7 @@ import terrenosJson from '../src/data/terrenos.json';
 import aguaJson from '../src/data/agua.json';
 import fogoJson from '../src/data/fogo.json';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
-import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
+import type { Terrenos } from '../src/sim/mundo';
 import type { EstadoClima } from '../src/sim/clima';
 import type { Superficie } from '../src/sim/superficie';
 import { CAMADAS, type Fogo } from '../src/sim/fogo';
@@ -26,8 +26,8 @@ import {
 // L4 (lote 4): a herança barata da troca de janela (`OTIM.herancaRapida`) e a
 // `Superficie` com os arrays estáticos do Worker (`OTIM.superficieNoWorker`)
 // dão o MESMO resultado das contas de antes, bit a bit, em janelas reais com
-// estado não trivial (neve, pegadas, chuva, poça com movimento, fonte,
-// escavações e fogo aceso).
+// estado não trivial (neve, pegadas, chuva, poça com movimento, fonte e fogo
+// aceso).
 const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
 const [OX, OZ] = origemDoSelo(SEMENTE);
@@ -177,7 +177,6 @@ function janelaComEstado(): Janela {
   expect(terra.length).toBeGreaterThan(20);
   for (const c of terra.slice(0, 30)) {
     a.superficie.pisar(a.origem.x + c.x + 0.3, a.origem.y + c.y + 0.6);
-    a.mundo.escavar(c, SUPERFICIE);
   }
   a.agua.adicionarAgua(terra[3], 0.6, 2.5);
   a.agua.fonte(terra[8], 0.05);
@@ -215,7 +214,6 @@ describe('L4 — herança rápida da troca de janela (OTIM.herancaRapida)', () =
     const h1 = herdarSobreposicao(a, lenta, false);
     const h2 = herdarSobreposicao(a, rapida, true);
     expect(h2).toEqual(h1);
-    expect(lenta.mundo.totalEscavadas).toBe(rapida.mundo.totalEscavadas);
     compararSuperficie(lenta.superficie, rapida.superficie);
     expect(rapida.superficie.consumirSujo()).toBe(lenta.superficie.consumirSujo());
     texturaConfereComFloats(rapida.superficie);

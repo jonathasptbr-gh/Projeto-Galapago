@@ -168,9 +168,8 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   nunca passa; na chuva só as mais fortes (~0,8) acendem de leve; na
   tempestade e na ventania toda rajada acende, e entre elas fica limpo. O
   sopro conta pelo empurrão dele (0,15 a 0,9).
-- **Linhas de vento**: traços brancos de 1,2 px de CSS (× a densidade de
-  pixels; R13, era 1,6), com a cabeça a 0,55 de opacidade (era 0,9), de 1,6 a
-  2,8 m, que correm no rumo do vento (no sopro, para fora da linha do bote,
+- **Linhas de vento**: traços brancos em véu (estilo no R13b, abaixo), de
+  1,6 a 2,8 m, que correm no rumo do vento (no sopro, para fora da linha do bote,
   junto da crista) e somem em 0,45–0,85 s. **B50d** (TG2, 2026-12-18: "hoje
   serpenteiam"): a trilha é **reta** com uma curva leve e constante
   (`LINHA_CURVA`, ±0,008/m: ≤ ~0,2 m num traço de 5 m) e uma espiral mínima
@@ -188,16 +187,12 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   **microgotículas** respingando onde passa sobre a água.
 - **Folhas do sopro do pulo** (R13, operador 2026-12-17: "vêm do chão e
   sobem rolando, indo para a frente"): onde o sopro passa sobre planta, a
-  folha nasce **parada, rente ao chão** (1–4 cm), arranca em ~0,22 s, sobe
-  até 0,45–0,95 m (o pico a ~1/3 do voo) e avança 1,6–3,0 m **no rumo do
-  pulo** (da decolagem ao pouso, com 0,35 do rumo para fora da linha e
-  espalhada de lado), desacelera, desce planando e **pousa** em 80 % da
-  vida (1,5–2,1 s), sumindo no chão (`trajetoDaFolhaDoSopro`). Rola: o giro
-  é 7,5 rad por metro andado (rápido no arranque, parado ao assentar); no
-  desenho é um retângulo de 0,11–0,15 m que gira devagar no plano e achata
-  e abre com o giro, com o verso mais escuro (atributo `forma` do mesmo
-  `Points`, sem chamada nova). A folha da rajada não muda. Todos os números
-  em [`dados/vento_visivel.json`](../../dados/vento_visivel.json).
+  folha nasce **parada, rente ao chão** (1–4 cm), no rumo do pulo (com 0,35
+  do rumo para fora da linha e espalhada de lado), e segue o redemoinho
+  abaixo. No desenho é um retângulo de 0,11–0,15 m que gira devagar no
+  plano e achata e abre com o giro, com o verso mais escuro (atributo
+  `forma` do mesmo `Points`, sem chamada nova). A folha da rajada não muda.
+  Todos os números em [`dados/vento_visivel.json`](../../dados/vento_visivel.json).
 - **Redemoinho e véu** (R13b, operador 2026-12-17, sobre a 0.1.112: "o
   vento vem de baixo e levanta; a resistência faz a folha subir e torcer de
   volta para trás, como num redemoinho"; é o padrão): a folha do sopro faz um
@@ -211,8 +206,8 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   (perfil `smoothstep` de lado a lado no fragmento, `uSuave`) e 0,2 de
   opacidade no miolo da cabeça. O pool, a malha única e os vértices são os
   mesmos; só preenche mais pixels, e fracos. Números em `linhas_r13b` e
-  `folha_redemoinho`; fixo desde o R19 (`VENTO_PULO.r13b`; o R13 fica como régua dos
-  testes em [`r13b_redemoinho.test.ts`](../../web/tests/r13b_redemoinho.test.ts)).
+  `folha_redemoinho`; teste em
+  [`r13b_redemoinho.test.ts`](../../web/tests/r13b_redemoinho.test.ts).
 - **Custo**: orçamento fixo (pool) de 40 traços (R13; eram 28) × 8 pontos e 160
   partículas (metade na BAIXA); duas chamadas de desenho (uma malha de
   fitas abertas na tela e um `Points`), escondidas quando nada vive; nada
