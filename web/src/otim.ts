@@ -263,5 +263,3 @@ export const OTIM = {
    */
   sombraJunco: true,
 };
-
-export type ChaveOtim = keyof typeof OTIM;

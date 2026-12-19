@@ -6,7 +6,6 @@ import {
   esmaecerFixoParaTeste,
   injetarEsmaecer,
   lancadoresEsmaeciveis,
-  limiarEsmaecer,
   marcarEsmaecivel,
 } from '../src/sombra_esmaecer';
 import { CAMADA_SO_SOMBRA } from '../src/mancha_contato_view';
@@ -37,19 +36,6 @@ function chunk(nome: string): { grupo: THREE.Group; flora: THREE.Group; arvore: 
 describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
   afterEach(() => {
     ESMAECER.duracaoS = 1;
-  });
-
-  it('a grade de Bayer 4×4 tem os 16 limiares, de 1/32 a 31/32', () => {
-    const vistos = new Set<number>();
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) vistos.add(limiarEsmaecer(x, y));
-    expect(vistos.size).toBe(16);
-    expect(Math.min(...vistos)).toBeCloseTo(1 / 32);
-    expect(Math.max(...vistos)).toBeCloseTo(31 / 32);
-    expect(limiarEsmaecer(5, 6)).toBe(limiarEsmaecer(1, 2));
-    // A meio caminho, metade dos texels fica.
-    let ficam = 0;
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (limiarEsmaecer(x, y) <= 0.5) ficam++;
-    expect(ficam).toBe(8);
   });
 
   it('o descarte entra no começo do main, também no fragmento vazio', () => {

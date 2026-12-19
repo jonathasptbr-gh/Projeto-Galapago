@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PERFIS, ROTULO_MODO, modoInicial, proximaQualidade, proximoModo, qualidadeInicial } from '../src/qualidade';
+import { PERFIS, ROTULO_MODO, modoInicial, proximoModo, qualidadeInicial } from '../src/qualidade';
 
 describe('perfis de qualidade', () => {
   it('ALTA é o visual cheio; MÉDIA e BAIXA só cortam', () => {
@@ -22,11 +22,10 @@ describe('perfis de qualidade', () => {
     expect(PERFIS.baixa.reflexoAgua).toBe('ceu');
   });
 
-  it('URL vence a escolha salva; sem nada, ALTA', () => {
-    expect(qualidadeInicial('?qualidade=baixa', 'media')).toBe('baixa');
-    expect(qualidadeInicial('?qualidade=ultra', 'media')).toBe('media');
-    expect(qualidadeInicial('', 'lixo')).toBe('alta');
-    expect(qualidadeInicial('', null)).toBe('alta');
+  it('a URL escolhe o perfil; sem ela ou com valor estranho, ALTA', () => {
+    expect(qualidadeInicial('?qualidade=baixa')).toBe('baixa');
+    expect(qualidadeInicial('?qualidade=ultra')).toBe('alta');
+    expect(qualidadeInicial('')).toBe('alta');
   });
 
   it('MODO: NATURAL por padrão; URL vence o guardado; o botão alterna', () => {
@@ -40,11 +39,5 @@ describe('perfis de qualidade', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     expect(html).toContain('<button id="modo">MODO: NATURAL</button>');
     expect(html).not.toMatch(/id="(qualidade|imagem)"/);
-  });
-
-  it('ALTA → MÉDIA → BAIXA → ALTA (fora do menu)', () => {
-    expect(proximaQualidade('alta')).toBe('media');
-    expect(proximaQualidade('media')).toBe('baixa');
-    expect(proximaQualidade('baixa')).toBe('alta');
   });
 });

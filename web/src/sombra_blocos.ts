@@ -24,12 +24,6 @@ import type { BlocosDaSombra } from './sombra_tela';
  *   tirou (desenhar a mais é o de antes do corte, sem mudar a imagem), e só
  *   se usa quando esses triângulos a mais custam menos que as chamadas
  *   poupadas (`usarBloco`).
- * Opção `niveis: 2` (fora do padrão: medido no r33, poupa poucas chamadas a
- * mais que o 2×2 e dobraria a memória): os blocos de 2×2 também se juntam de
- * quatro em quatro (4×4 chunks); esse entra quando junta originais soltos de
- * blocos vizinhos e o custo (chamadas × `TRIS_POR_CHAMADA` + triângulos a
- * mais) fica menor. Os 2×2 só são montados onde o 4×4 foi recusado e um 4×4
- * pronto solta os 2×2 de dentro dele (nenhuma instância em dois blocos).
  * Senão, os originais vão como antes. Um bloco que não confere é remontado
  * depois do passe, AOS PEDAÇOS: cada passo copia um original (um chunk de
  * uma malha) e o orçamento do quadro é conferido antes de cada passo, então
@@ -64,9 +58,6 @@ export const TRIS_POR_CHAMADA = 2000;
  * passo, que copia um original; pelo menos um passo sempre).
  */
 export const ORCAMENTO_MS = 1;
-
-/** Níveis de bloco por padrão: 1, só os de 2×2 (o de 4×4 é a opção `niveis: 2`). */
-export const NIVEIS_PADRAO: 1 | 2 = 1;
 
 /**
  * Vale desenhar o bloco no lugar dos `sobreviventes` originais (os que o
@@ -120,18 +111,10 @@ interface Montagem {
 
 interface Registro {
   chave: string;
-  /** 1: bloco de 2×2 chunks; 2: de 4×4 (os quatro de 2×2 juntos). */
-  nivel: 1 | 2;
-  /** Nível 1: o de 4×4 que o contém. */
-  pai: Registro | null;
-  /** Nível 2: os de 2×2 vistos nesta volta. */
-  filhos: Registro[];
   /** Nesta volta: o bloco é dos originais vistos; sobreviventes do corte e triângulos cortados. */
   pronto: boolean;
   vivos: number;
   cortados: number;
-  /** Volta em que um bloco de 4×4 já desenhou estes originais. */
-  coberto: number;
   /** Última volta em que algum original foi visto. */
   passe: number;
   /** Os originais vistos nessa volta. */
@@ -148,9 +131,8 @@ interface Registro {
 export interface EstadoBlocosSombra {
   /** Blocos montados agora. */
   blocos: number;
-  /** No último passe: blocos desenhados (os de 4×4 entre eles) e originais que eles substituíram. */
+  /** No último passe: blocos desenhados e originais que eles substituíram. */
   ligados: number;
-  ligados2: number;
   trocados: number;
   /** No último passe: triângulos a mais (instâncias que o corte tiraria). */
   trisAMais: number;
@@ -180,8 +162,6 @@ export interface OpcoesBlocos {
   orcamentoMs?: number;
   trisPorChamada?: number;
   agora?: () => number;
-  /** 1 (padrão, `NIVEIS_PADRAO`): só os blocos de 2×2; 2: também os de 4×4. */
-  niveis?: 1 | 2;
 }
 
 export interface GerenteBlocosSombra extends BlocosDaSombra {
@@ -213,7 +193,6 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
   const orcamento = opcoes.orcamentoMs ?? ORCAMENTO_MS;
   const trisPorChamada = opcoes.trisPorChamada ?? TRIS_POR_CHAMADA;
   const agora = opcoes.agora ?? ((): number => performance.now());
-  const niveis = opcoes.niveis ?? NIVEIS_PADRAO;
   const grupo = new THREE.Group();
   grupo.name = 'sombra_blocos';
   grupo.visible = false;
@@ -226,7 +205,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
   const ligados: THREE.InstancedMesh[] = [];
   let passe = 0;
   const estado: EstadoBlocosSombra = {
-    blocos: 0, ligados: 0, ligados2: 0, trocados: 0, trisAMais: 0, naoConferem: 0, sozinhos: 0, caros: 0, pendentes: 0, refeitos: 0, sincronias: 0,
+    blocos: 0, ligados: 0, trocados: 0, trisAMais: 0, naoConferem: 0, sozinhos: 0, caros: 0, pendentes: 0, refeitos: 0, sincronias: 0,
     montando: 0, passos: 0, copiadas: 0, instancias: 0, bytes: 0, msRefazer: 0, msRefazerMax: 0, msPassoMax: 0,
   };
 
@@ -441,8 +420,6 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     estado.refeitos++;
     estado.instancias += b.malha.count;
     estado.bytes += b.bytes;
-    // Um 4×4 pronto solta os 2×2 de dentro dele (nenhuma instância em dois blocos).
-    if (r.nivel === 2) for (const f of r.filhos) soltarRegistro(f);
   };
 
   /**
@@ -519,13 +496,14 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     return true;
   };
 
-  const registro = (chave: string, nivel: 1 | 2): Registro => {
-    const k = `${nivel}:${chave}`;
+  const registro = (chave: string): Registro => {
+    // O `1:` (o bloco de 2×2) fica no nome da malha do bloco (`sombra-bloco:1:…`).
+    const k = `1:${chave}`;
     let r = porChave.get(k);
     if (!r) {
       r = {
-        chave: k, nivel, pai: null, filhos: [], passe: -1, vistos: [], bloco: null, montagem: null, recusados: null, morto: false,
-        pronto: false, vivos: 0, cortados: 0, coberto: -1,
+        chave: k, passe: -1, vistos: [], bloco: null, montagem: null, recusados: null, morto: false,
+        pronto: false, vivos: 0, cortados: 0,
       };
       porChave.set(k, r);
     }
@@ -536,7 +514,6 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     if (r.passe !== passe) {
       r.passe = passe;
       r.vistos.length = 0;
-      r.filhos.length = 0;
       ativos.push(r);
     }
     r.vistos.push(malha);
@@ -577,22 +554,13 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
       if (!malha.name.startsWith('flora:')) return;
       let r = porMalha.get(malha);
       if (!r || r.morto) {
-        r = registro(`${bloco}|${String(malha.userData.malha ?? malha.name)}`, 1);
+        r = registro(`${bloco}|${String(malha.userData.malha ?? malha.name)}`);
         porMalha.set(malha, r);
       }
       visto(r, malha);
-      if (niveis < 2) return;
-      if (!r.pai || r.pai.morto) {
-        // O bloco de 4×4 chunks que contém este (as chaves do bloco de 2×2 divididas por 2).
-        const [bx, bz] = bloco.split(',').map(Number);
-        r.pai = registro(`${Math.floor(bx / 2)},${Math.floor(bz / 2)}|${String(malha.userData.malha ?? malha.name)}`, 2);
-      }
-      visto(r.pai, malha);
-      if (!r.pai.filhos.includes(r)) r.pai.filhos.push(r);
     },
     ativar(desligados: THREE.Object3D[]): void {
       estado.ligados = 0;
-      estado.ligados2 = 0;
       estado.trocados = 0;
       estado.trisAMais = 0;
       estado.naoConferem = 0;
@@ -620,37 +588,18 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
         r.pronto = true;
       }
       // A fila de montagem: os grupos sem bloco do conjunto visto (menos os
-      // recusados e, com dois níveis, os 2×2 de um 4×4 que não foi recusado:
-      // nenhuma instância em dois blocos).
+      // recusados).
       for (const r of ativos) {
         if (r.pronto) {
           if (!r.montagem) pendentes.delete(r);
           continue;
         }
         if (recusado(r)) continue;
-        if (r.nivel === 1 && r.pai !== null && !recusado(r.pai)) {
-          soltarRegistro(r);
-          continue;
-        }
         pendentes.add(r);
       }
-      // 2. O bloco de 4×4 entra quando custa menos (chamadas × peso + triângulos
-      // a mais) que o melhor dos de 2×2 e dos originais juntos.
+      // 2. Os blocos que valem (as chamadas poupadas pagam os triângulos a mais).
       for (const r of ativos) {
-        if (r.nivel !== 2 || !r.pronto || r.vivos < 2) continue;
-        let custoFilhos = 0;
-        for (const f of r.filhos) {
-          if (f.vivos === 0) continue;
-          custoFilhos += f.pronto && usarBloco(f.vivos, f.cortados, trisPorChamada) ? trisPorChamada + f.cortados : f.vivos * trisPorChamada;
-        }
-        if (trisPorChamada + r.cortados >= custoFilhos) continue;
-        if (!ligar(r, desligados)) continue;
-        estado.ligados2++;
-        for (const f of r.filhos) f.coberto = passe;
-      }
-      // 3. Os de 2×2 que sobraram.
-      for (const r of ativos) {
-        if (r.nivel !== 1 || r.coberto === passe || !r.pronto) continue;
+        if (!r.pronto) continue;
         if (!usarBloco(r.vivos, r.cortados, trisPorChamada)) {
           if (r.vivos === 1) estado.sozinhos++;
           else if (r.vivos > 1) estado.caros++;

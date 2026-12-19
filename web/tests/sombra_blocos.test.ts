@@ -114,8 +114,6 @@ function envolta(base: THREE.BufferGeometry, n: number, r: () => number): THREE.
 
 interface OpcoesJanela {
   lado?: number;
-  /** Sem valor: o padrão do gerente (`NIVEIS_PADRAO`). */
-  niveis?: 1 | 2;
   trisPorChamada?: number;
   /** Sem valor: sem limite (tudo montado no passe). */
   orcamentoMs?: number;
@@ -129,7 +127,6 @@ function janela(opcoes: OpcoesJanela = {}): Janela {
   cena.add(chunks);
   const gerente = criarBlocosDaSombra({
     orcamentoMs: opcoes.orcamentoMs ?? Infinity,
-    ...(opcoes.niveis !== undefined ? { niveis: opcoes.niveis } : {}),
     ...(opcoes.trisPorChamada !== undefined ? { trisPorChamada: opcoes.trisPorChamada } : {}),
     ...(opcoes.agora !== undefined ? { agora: opcoes.agora } : {}),
   });
@@ -263,21 +260,11 @@ describe('blocos de sombra da flora (L3.3)', () => {
     const { on, off } = ab(j, cam);
     expect(on.instancias).toEqual(off.instancias);
     expect(on.instancias.length).toBe(16 * (3 + 2) + 16);
-    // Padrão, só 2×2: 16 chunks × 2 espécies + 16 POIs, contra 4 blocos × 2 + 16 POIs.
+    // Blocos de 2×2: 16 chunks × 2 espécies + 16 POIs, contra 4 blocos × 2 + 16 POIs.
     expect(off.chamadas).toBe(48);
     expect(on.chamadas).toBe(24);
     expect(on.nomes.filter((n) => n.startsWith('sombra-bloco:1:')).length).toBe(8);
     expect(j.gerente.estado.trocados).toBe(32);
-    expect(j.gerente.estado.ligados2).toBe(0);
-    // Opção de dois níveis: 1 bloco de 4×4 × 2 + 16 POIs, as mesmas instâncias.
-    const k = janela({ niveis: 2 });
-    definirSombraSoDaTela(false);
-    k.passe(cam);
-    const so2 = ab(k, cam);
-    expect(so2.on.instancias).toEqual(so2.off.instancias);
-    expect(so2.on.chamadas).toBe(18);
-    expect(so2.on.nomes.filter((n) => n.startsWith('sombra-bloco:2:')).length).toBe(2);
-    expect(k.gerente.estado.ligados2).toBe(2);
     // Depois do passe tudo volta: os originais projetam, os blocos não, o grupo some.
     for (const g of j.chunks.children) g.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) expect(o.castShadow).toBe(true);
@@ -301,33 +288,24 @@ describe('blocos de sombra da flora (L3.3)', () => {
   });
 
   it('com o corte e sem pagar triângulo a mais (peso 0): exatamente as instâncias de antes', () => {
-    for (const niveis of [1, 2] as const) {
-      const j = janela({ niveis, trisPorChamada: 0 });
-      const cam = camera(20, 20, 6);
-      j.passe(cam);
-      const { on, off } = ab(j, cam);
-      expect(on.instancias).toEqual(off.instancias);
-      expect(j.gerente.estado.trisAMais).toBe(0);
-    }
+    const j = janela({ trisPorChamada: 0 });
+    const cam = camera(20, 20, 6);
+    j.passe(cam);
+    const { on, off } = ab(j, cam);
+    expect(on.instancias).toEqual(off.instancias);
+    expect(j.gerente.estado.trisAMais).toBe(0);
   });
 
-  it('dois níveis: 2×2 só onde o 4×4 é recusado (nenhuma instância duplicada duas vezes)', () => {
+  it('cada instância em um bloco só; os bytes são só os dos blocos', () => {
     definirSombraSoDaTela(false);
     const cam = camera(32, 32, 10);
-    // Uma janela de cada vez (o gerente do passe é o da última criada).
-    const um = janela({ niveis: 1 });
+    const um = janela();
     for (let i = 0; i < 3; i++) um.passe(cam);
-    const dois = janela({ niveis: 2 });
-    for (let i = 0; i < 3; i++) dois.passe(cam);
-    // 16 chunks × (3 + 2) instâncias: cada uma em um bloco só, nos dois casos.
+    // 16 chunks × (3 + 2) instâncias: cada uma em um bloco só.
     expect(um.gerente.estado.instancias).toBe(80);
-    expect(dois.gerente.estado.instancias).toBe(80);
-    expect(dois.gerente.estado.blocos).toBe(2);
-    expect(dois.gerente.grupo.children.every((b) => b.name.startsWith('sombra-bloco:2:'))).toBe(true);
     // Bytes só dos blocos: matriz (16) + cor (3) por instância e o aCurva (4) dos troncos.
     expect(um.gerente.estado.bytes).toBe((80 * 19 + 32 * 4) * 4);
-    expect(dois.gerente.estado.bytes).toBe(um.gerente.estado.bytes);
-    expect(dois.gerente.estado.pendentes).toBe(0);
+    expect(um.gerente.estado.pendentes).toBe(0);
   });
 
   it('malha de bloco: matriz congelada, sem recorte do three, mesma cor por instância e mesmo material de profundidade', () => {
@@ -454,13 +432,13 @@ describe('blocos de sombra da flora (L3.3)', () => {
   });
 
   it('custo (relógio injetado): nenhum quadro passa do orçamento por mais que a cópia de um chunk de uma malha', () => {
-    // Relógio: copiar uma instância custa 4 µs (um bloco de 4×4 com ~1100
-    // instâncias, ~4,5 ms, como o pico de um bloco inteiro medido no desktop).
+    // Relógio: copiar uma instância custa 4 µs (~1100 instâncias, ~4,5 ms,
+    // como o pico de um bloco grande medido no desktop).
     const US = 0.004;
-    const medir = (niveis: 1 | 2): { picoMs: number; maiorChunkMs: number; maiorBlocoMs: number; quadros: number; refeitos: number } => {
+    const medir = (): { picoMs: number; maiorChunkMs: number; maiorBlocoMs: number; quadros: number; refeitos: number } => {
       let g: GerenteBlocosSombra | null = null;
       const agora = (): number => (g?.estado.copiadas ?? 0) * US;
-      g = criarBlocosDaSombra({ orcamentoMs: 1, agora, niveis });
+      g = criarBlocosDaSombra({ orcamentoMs: 1, agora });
       const r = sorteio(7);
       const geo = new THREE.BoxGeometry();
       const mat = new THREE.MeshLambertMaterial();
@@ -480,8 +458,8 @@ describe('blocos de sombra da flora (L3.3)', () => {
         const bloco = chaveDoBloco(cx, cz);
         malhas.push({ m, bloco });
         maiorChunk = Math.max(maiorChunk, n);
-        const k4 = `${Math.floor(cx / 4)},${Math.floor(cz / 4)}|${nome}`;
-        porBloco.set(k4, (porBloco.get(k4) ?? 0) + n);
+        const k = `${bloco}|${nome}`;
+        porBloco.set(k, (porBloco.get(k) ?? 0) + n);
       }
       cena.updateMatrixWorld(true);
       let pico = 0;
@@ -497,15 +475,13 @@ describe('blocos de sombra da flora (L3.3)', () => {
       }
       return { picoMs: pico, maiorChunkMs: maiorChunk * US, maiorBlocoMs: Math.max(...porBloco.values()) * US, quadros, refeitos: g.estado.refeitos };
     };
-    for (const niveis of [1, 2] as const) {
-      const x = medir(niveis);
-      // Montar um bloco de 4×4 inteiro (o de antes, num quadro só) passaria de 4 ms.
-      expect(x.maiorBlocoMs).toBeGreaterThan(4);
-      expect(x.picoMs).toBeLessThanOrEqual(1 + x.maiorChunkMs + 1e-9);
-      expect(x.quadros).toBeLessThan(500);
-      // Só 2×2: 16 blocos × 2 malhas; dois níveis: só os 4×4 (4 × 2 malhas).
-      expect(x.refeitos).toBe(niveis === 1 ? 32 : 8);
-    }
+    const x = medir();
+    // Montar um bloco inteiro (o de antes, num quadro só) passaria do orçamento.
+    expect(x.maiorBlocoMs).toBeGreaterThan(1);
+    expect(x.picoMs).toBeLessThanOrEqual(1 + x.maiorChunkMs + 1e-9);
+    expect(x.quadros).toBeLessThan(500);
+    // 16 blocos de 2×2 × 2 malhas.
+    expect(x.refeitos).toBe(32);
   });
 
   it('montagem aos pedaços: originais até o bloco ficar completo; mudança no meio recopia ou recomeça', () => {

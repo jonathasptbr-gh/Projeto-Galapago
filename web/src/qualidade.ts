@@ -71,29 +71,14 @@ export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
   baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, epicentros: 6, marolas: false }, respingosAgua: { max: 24, gotas: 2 }, folhagemT3: false },
 };
 
-export const ROTULO_QUALIDADE: Readonly<Record<NomeQualidade, string>> = {
-  alta: 'ALTA',
-  media: 'MÉDIA',
-  baixa: 'BAIXA',
-};
-
-const ORDEM: readonly NomeQualidade[] = ['alta', 'media', 'baixa'];
-
 function valida(v: string | null): v is NomeQualidade {
   return v === 'alta' || v === 'media' || v === 'baixa';
 }
 
-/** `?qualidade=` vence, depois a escolha salva, depois ALTA. */
-export function qualidadeInicial(busca: string, salvo: string | null): NomeQualidade {
+/** `?qualidade=` escolhe o perfil; sem ela, ALTA. */
+export function qualidadeInicial(busca: string): NomeQualidade {
   const daUrl = new URLSearchParams(busca).get('qualidade');
-  if (valida(daUrl)) return daUrl;
-  if (valida(salvo)) return salvo;
-  return 'alta';
-}
-
-/** ALTA → MÉDIA → BAIXA → ALTA (fora do menu; testes). */
-export function proximaQualidade(q: NomeQualidade): NomeQualidade {
-  return ORDEM[(ORDEM.indexOf(q) + 1) % ORDEM.length];
+  return valida(daUrl) ? daUrl : 'alta';
 }
 
 /** O modo do menu: Natural (o perfil ALTA) ou Artístico (marcador, em construção). */

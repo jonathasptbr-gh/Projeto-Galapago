@@ -118,10 +118,7 @@ describe('neve nos objetos (2026-11-30)', () => {
   it('a borda é ruído no limiar, não degrau, e o cfg de verdade manda', () => {
     const mat = new THREE.MeshLambertMaterial();
     const u = aplicarNeveNoObjeto(mat, chaoDeProva().uniforms, {
-      limiar_neve: 0.4,
-      limiar_normal: 0.6,
-      cor: [0.8, 0.85, 1],
-      forca: 0.5,
+      neve_objetos: { limiar_neve: 0.4, limiar_normal: 0.6, cor: [0.8, 0.85, 1], forca: 0.5 },
     });
     const sh = compilar(mat);
 
@@ -137,9 +134,9 @@ describe('neve nos objetos (2026-11-30)', () => {
     expect(u.uNeveBorda.value).toBeGreaterThan(0);
   });
 
-  it('lê a seção solta, `neve_objetos` ou `visual.neve_objetos`, com reserva', () => {
-    // Seção solta.
-    expect(lerNeveObjetos({ limiar_neve: 0.3 }).limiar_neve).toBe(0.3);
+  it('lê `neve_objetos` ou `visual.neve_objetos`, com reserva', () => {
+    // Campo solto na raiz não é a seção: cai na reserva.
+    expect(lerNeveObjetos({ limiar_neve: 0.3 }).limiar_neve).toBe(NEVE_PADRAO.limiar_neve);
     // Na raiz.
     expect(lerNeveObjetos({ neve_objetos: { limiar_normal: 0.5 } }).limiar_normal).toBe(0.5);
     // Em `visual`, como as outras seções de desenho.
@@ -155,7 +152,7 @@ describe('neve nos objetos (2026-11-30)', () => {
     });
     // Lixo cai na reserva e o ruído nunca vira a rampa (o smoothstep
     // inverteria e metade da neve sumiria).
-    const lixo = lerNeveObjetos({ limiar_neve: Number.NaN, cor: [1], borda: 5, grao: -1 });
+    const lixo = lerNeveObjetos({ neve_objetos: { limiar_neve: Number.NaN, cor: [1], borda: 5, grao: -1 } });
     expect(lixo.limiar_neve).toBe(NEVE_PADRAO.limiar_neve);
     expect(lixo.cor).toEqual(NEVE_PADRAO.cor);
     expect(lixo.grao).toBe(NEVE_PADRAO.grao);

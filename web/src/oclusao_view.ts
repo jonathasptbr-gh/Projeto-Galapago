@@ -78,7 +78,7 @@ function angulo(v: unknown, padrao: number): number {
 
 function secao(cfg: unknown): Record<string, unknown> {
   const raiz = registro(cfg) ?? {};
-  return registro(raiz.clareira) ?? registro(raiz.oclusao) ?? raiz;
+  return registro(raiz.clareira) ?? raiz;
 }
 
 /** Resolve o cfg parcial contra a reserva; lixo cai na reserva. */
@@ -100,8 +100,6 @@ export function coneTan(anguloGraus: number): number {
   return Math.tan(((a * 0.5) * Math.PI) / 180);
 }
 
-const CFGS = new WeakMap<UniformesOclusao, OclusaoResolvida>();
-
 export function criarOclusao(cfg?: unknown): UniformesOclusao {
   const c = lerOclusao(cfg);
   const u: UniformesOclusao = {
@@ -112,12 +110,7 @@ export function criarOclusao(cfg?: unknown): UniformesOclusao {
     uOclusaoConeFolga: { value: c.cone_folga },
     uOclusaoTroncoMinY: { value: c.tronco_min_y },
   };
-  CFGS.set(u, c);
   return u;
-}
-
-export function configOclusao(u: UniformesOclusao): OclusaoResolvida {
-  return CFGS.get(u) ?? OCLUSAO_PADRAO;
 }
 
 /**
@@ -131,30 +124,6 @@ export function atualizarOclusao(
 ): void {
   u.uOclusaoCam.value.copy(cam);
   u.uOclusaoAlvo.value.copy(alvo);
-}
-
-/**
- * A força do cone (0 = inteiro, 1 = some) num ponto de mundo, a MESMA conta
- * do shader (copa e fruto; a casca multiplica pelo passo de `tronco_min_y`).
- * Serve ao teste e a quem precisa saber na CPU o que o cone apaga.
- */
-export function forcaCone(
-  u: UniformesOclusao,
-  ponto: { x: number; y: number; z: number }
-): number {
-  const cam = u.uOclusaoCam.value, alvo = u.uOclusaoAlvo.value;
-  let ex = cam.x - alvo.x, ey = cam.y - alvo.y, ez = cam.z - alvo.z;
-  const l = Math.hypot(ex, ey, ez);
-  if (l > 0.0001) { ex /= l; ey /= l; ez /= l; } else { ex = 0; ey = 1; ez = 0; }
-  const rx = ponto.x - alvo.x, ry = ponto.y - alvo.y, rz = ponto.z - alvo.z;
-  const dist = rx * ex + ry * ey + rz * ez;
-  const perp = Math.hypot(rx - ex * dist, ry - ey * dist, rz - ez * dist);
-  const raioMin = u.uOclusaoConeRaioMin.value;
-  const raio = Math.max(raioMin, u.uOclusaoConeTan.value * Math.max(0, dist - u.uOclusaoConeFolga.value));
-  const a = raio * 0.7;
-  const t = Math.min(1, Math.max(0, (perp - a) / (raio - a)));
-  const suave = t * t * (3 - 2 * t);
-  return (dist >= raioMin ? 1 : 0) * (1 - suave);
 }
 
 // --- shader ----------------------------------------------------------------

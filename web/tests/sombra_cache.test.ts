@@ -4,7 +4,6 @@ import {
   AJUSTE_CACHE,
   ATRASO_MAX_PX,
   Assinatura,
-  REMENDOS_MAX,
   SONDA_SOL,
   alturaSobreOChao,
   andarDaSombra,
@@ -30,6 +29,10 @@ import {
   retanguloDosPontos,
   type Ret,
 } from '../src/sombra_cache';
+import { remendosDoTeto } from '../src/sombra_teto';
+
+/** O teto de 8 quadros (opção de teste do AC6b): 7 remendos e o 8º redesenha. */
+const REMENDOS_MAX = remendosDoTeto(8);
 import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { OTIM } from '../src/otim';
 

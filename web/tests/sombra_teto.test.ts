@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { AJUSTE_CACHE, REMENDOS_MAX } from '../src/sombra_cache';
+import { AJUSTE_CACHE } from '../src/sombra_cache';
 import { aplicarTeto, proximoTeto, remendosDoTeto, rotuloTeto, tetoAtual, tetoInicial } from '../src/sombra_teto';
 
 /** AC6b: o teto da sombra guardada (opção de teste do operador). */
@@ -16,7 +16,7 @@ describe('teto da sombra guardada', () => {
   });
 
   it('o teto de 8 quadros é o de antes (7 remendos); sem teto, remendos ilimitados', () => {
-    expect(remendosDoTeto(8)).toBe(REMENDOS_MAX);
+    expect(remendosDoTeto(8)).toBe(7);
     expect(remendosDoTeto(32)).toBe(31);
     expect(remendosDoTeto(0)).toBe(Infinity);
     aplicarTeto(8);

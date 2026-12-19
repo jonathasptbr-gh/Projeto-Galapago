@@ -193,7 +193,6 @@ export class Pipeline {
   private cssH = 1;
   scale = 100;
   dpr = 2;
-  msaa = 0;
   private estiloPos: EstiloPos | null = null;
   /** Perfil de qualidade (`qualidade.ts`): o que MÉDIA e BAIXA cortam. */
   private feixesLigados = true;
@@ -499,7 +498,6 @@ ${GLSL_NITIDEZ}
       depthTexture: depth,
       depthBuffer: true,
       stencilBuffer: false,
-      samples: this.msaa,
     });
     target.texture.minFilter = THREE.LinearFilter;
     target.texture.magFilter = THREE.LinearFilter;
@@ -769,11 +767,6 @@ ${GLSL_NITIDEZ}
 
   setScale(scale: number): void {
     this.scale = scale;
-    this.resize(this.cssW, this.cssH);
-  }
-
-  setMsaa(samples: number): void {
-    this.msaa = samples;
     this.resize(this.cssW, this.cssH);
   }
 

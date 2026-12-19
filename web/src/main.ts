@@ -371,7 +371,7 @@ pipeline.configurarAtmosfera(ESTILO.atmosfera);
  * escolhe. Aplicado na partida;
  * o mapa de sombra e as partículas entram quando a cena existe.
  */
-const qualidade: NomeQualidade = qualidadeInicial(location.search, null);
+const qualidade: NomeQualidade = qualidadeInicial(location.search);
 /** O `dpr` do perfil atual, com o lado menor do desenho travado em 720 px (2026-12-16). */
 function dprDoPerfil(): number {
   return dprTravado(PERFIS[qualidade].dpr, window.innerWidth, window.innerHeight);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { aplicarOclusao, atualizarOclusao, criarOclusao, forcaCone } from '../src/oclusao_view';
+import { aplicarOclusao, atualizarOclusao, criarOclusao } from '../src/oclusao_view';
 import {
   E3C, ESPECIES_FRUTO, fenologiaDe, frutoSegueCopa, novosBuffersFruto, PASSO_FRUTO, pontosDoFruto, preencherFrutos,
   type ArvoreComFruto,
@@ -96,22 +96,6 @@ describe('CAM1: o fruto some com a copa', () => {
   const alvo = new THREE.Vector3(0, 0.5, 0);
   const cam = new THREE.Vector3(0, 0.5 + 60 * Math.sin(0.9), 60 * Math.cos(0.9));
   atualizarOclusao(u, cam, alvo);
-  const eixo = cam.clone().sub(alvo).normalize();
-
-  it('no eixo da câmera a copa some, e o fruto ali tem a MESMA força (o cone da copa)', () => {
-    // um ponto da copa no eixo, a 6 u do animal
-    const naCopa = alvo.clone().addScaledVector(eixo, 6);
-    expect(forcaCone(u, naCopa)).toBe(1);
-    // fora do cone (2 u ao lado, perto do animal): a copa fica, o fruto também
-    const fora = alvo.clone().addScaledVector(eixo, 2).add(new THREE.Vector3(3, 0, 0));
-    expect(forcaCone(u, fora)).toBe(0);
-    // na beira suave: entre 0 e 1, igual para folha e fruto (mesma conta)
-    const raio = Math.max(0.35, Math.tan((25 * Math.PI) / 180) * (6 - 0.8));
-    const beira = alvo.clone().addScaledVector(eixo, 6).add(new THREE.Vector3(raio * 0.85, 0, 0));
-    const f = forcaCone(u, beira);
-    expect(f).toBeGreaterThan(0);
-    expect(f).toBeLessThan(1);
-  });
 
   it('o material do fruto ganha o cone no centro da instância, vezes a marca do galho', () => {
     const wind = { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0 } };

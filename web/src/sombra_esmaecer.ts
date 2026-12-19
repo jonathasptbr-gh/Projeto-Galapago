@@ -53,14 +53,6 @@ export function marcarEsmaecivel(o: THREE.Object3D): void {
   o.userData[MARCA_ESMAECER] = true;
 }
 
-/** O limiar de Bayer 4×4 do texel `(x, y)` (o mesmo do shader): 16 valores de 1/32 a 31/32. */
-export function limiarEsmaecer(x: number, y: number): number {
-  const qx = ((Math.floor(x) % 4) + 4) % 4;
-  const qy = ((Math.floor(y) % 4) + 4) % 4;
-  const b2 = (a: number, b: number): number => (2 * a + 3 * b) % 4;
-  return (4 * b2(qx % 2, qy % 2) + b2(Math.floor(qx / 2), Math.floor(qy / 2)) + 0.5) / 16;
-}
-
 const GLSL_ESMAECER = `
 uniform float uEsmaecer;
 float esmaecerLimiar(vec2 p) {

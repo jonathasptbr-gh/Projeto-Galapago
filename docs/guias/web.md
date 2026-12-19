@@ -406,9 +406,7 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   quando elas conferem e as chamadas poupadas pagam os triângulos a mais;
   senão vão as originais. O bloco que muda é remontado depois do passe aos
   pedaços (um chunk de uma malha por passo, orçamento de 1 ms por quadro) e
-  só entra completo. O nível de 4×4 é opção (`niveis: 2`), fora do padrão:
-  sem duplicar instâncias, poupa poucas chamadas além do 2×2 por muitos
-  triângulos a mais. Chave `blocosSombra`.
+  só entra completo. Chave `blocosSombra`.
 - **Câmera da sombra na grade de texels (L3.4, [`sombra_encaixe.ts`](../../web/src/sombra_encaixe.ts)) — ligada por decisão do operador (2026-12-15), depois de comparar no aparelho:**
   a câmera da sombra anda até meio texel para uma âncora perto do foco (pula a
   cada ~16 u) cair num canto de texel; andando, a borda das sombras não
@@ -426,7 +424,7 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   mostra a parte dos quadros que remendou.
 - **Sem o teto de 8 quadros (AC6b, [`sombra_teto.ts`](../../web/src/sombra_teto.ts)):**
   o lote 3 redesenhava o mapa guardado a cada ≤ 8 quadros mesmo sem mudança
-  (`REMENDOS_MAX = 7`, sem motivo escrito: rede de segurança). A prova
+  (7 remendos, sem motivo escrito: rede de segurança). A prova
   ([`e2e/sombra_teto.spec.mjs`](../../web/e2e/sombra_teto.spec.mjs), no CI em job próprio por ser lenta no runner, SwiftShader,
   MÉDIA, sem teto) copia o mapa guardado depois de até 18 remendos e o
   compara texel a texel ([`sombra_conferencia.ts`](../../web/src/sombra_conferencia.ts))

@@ -4,7 +4,7 @@ import {
   OCLUSAO_PADRAO,
   aplicarOclusao,
   atualizarOclusao,
-  configOclusao,
+  coneTan,
   criarOclusao,
   lerOclusao,
 } from '../src/oclusao_view';
@@ -129,11 +129,15 @@ describe('oclusão — uniformes', () => {
     expect(u.uOclusaoCam.value.toArray()).toEqual([4, 60.5, 4]);
   });
 
-  it('configOclusao devolve a configuração resolvida', () => {
+  it('os uniformes nascem da configuração resolvida', () => {
     const u = criarOclusao({ clareira: { cone_angulo_graus: 40, cone_folga: 1.2 } });
-    expect(configOclusao(u).cone_angulo_graus).toBe(40);
-    expect(configOclusao(u).cone_folga).toBe(1.2);
-    expect(configOclusao(criarOclusao(undefined))).toEqual(OCLUSAO_PADRAO);
+    expect(u.uOclusaoConeTan.value).toBe(coneTan(40));
+    expect(u.uOclusaoConeFolga.value).toBe(1.2);
+    const p = criarOclusao(undefined);
+    expect(p.uOclusaoConeTan.value).toBe(coneTan(OCLUSAO_PADRAO.cone_angulo_graus));
+    expect(p.uOclusaoConeRaioMin.value).toBe(OCLUSAO_PADRAO.cone_raio_min);
+    expect(p.uOclusaoConeFolga.value).toBe(OCLUSAO_PADRAO.cone_folga);
+    expect(p.uOclusaoTroncoMinY.value).toBe(OCLUSAO_PADRAO.tronco_min_y);
   });
 });
 

@@ -30,10 +30,10 @@ import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
  *   pedras, troncos e troncos caídos são os três `InstancedMesh`/`Mesh` da
  *   cena, e a normal de objeto não serve quando a matriz roda a instância.
  *
- * Números: `NEVE_PADRAO` abaixo. O `cfg` aceita tanto a seção solta
- * (`{ limiar_neve: 0.3 }`) quanto um JSON inteiro com `neve_objetos` na raiz ou
- * em `visual.neve_objetos` — então o `main` pode passar o `superficie.json` sem
- * saber de nada. Ausente ou inválido cai na reserva.
+ * Números: `NEVE_PADRAO` abaixo. O `cfg` é um JSON inteiro, com a seção
+ * `neve_objetos` na raiz ou em `visual.neve_objetos` — então quem chama passa o
+ * `superficie.json` sem saber de nada (hoje ele não tem a seção). Ausente ou
+ * inválido cai na reserva.
  */
 
 /** Configuração lida do JSON; TUDO opcional, com reserva no `NEVE_PADRAO`. */
@@ -102,11 +102,11 @@ function triplo(v: unknown, padrao: [number, number, number]): [number, number, 
   ];
 }
 
-/** Acha a seção do cfg: solta, `neve_objetos` na raiz ou `visual.neve_objetos`. */
+/** Acha a seção do cfg: `neve_objetos` na raiz ou `visual.neve_objetos`; sem ela, vazia (reserva). */
 function secao(cfg: unknown): Record<string, unknown> {
   const raiz = registro(cfg) ?? {};
   const visual = registro(raiz.visual) ?? {};
-  return registro(raiz.neve_objetos) ?? registro(visual.neve_objetos) ?? raiz;
+  return registro(raiz.neve_objetos) ?? registro(visual.neve_objetos) ?? {};
 }
 
 /** Resolve o cfg parcial contra o `NEVE_PADRAO` (nada quebra com lixo). */

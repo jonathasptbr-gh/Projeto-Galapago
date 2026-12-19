@@ -1118,7 +1118,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     for (let i = 0; i < _parametros.length; i++) if (_parametros[i] !== cache.parametros[i]) return 'parametros';
     if (estadoCacheSombra.seguidos >= AJUSTE_CACHE.remendosMax) return 'teto';
     if (vigiadosMudaram()) return 'uniforme';
-    if (-_dir.y < SOL_BAIXO) return 'solBaixo';
+    // O sol baixo já sai antes, em `semCache` ('solBaixo').
     if (pedidosSombra.objetos.length !== 0 && produtorNaRegiao()) return 'produtor';
     // O rastro do redesenho parou no chão dele: a vista não pode descer abaixo.
     if (!cache.mundo && Number.isFinite(cache.yChao) && !(corte.yChao >= cache.yChao)) return 'chao';
