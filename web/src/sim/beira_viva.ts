@@ -250,7 +250,7 @@ export function ondaDaBeira(t: TipoOnda): OndaBeira {
  * trechos vizinhos não repetem o mesmo desenho. O peso nunca passa de
  * `ONDA_PESOS[i]`.
  */
-export function tremEm(x: number, z: number): { pesos: [number, number, number]; fases: [number, number, number] } {
+function tremEm(x: number, z: number): { pesos: [number, number, number]; fases: [number, number, number] } {
   const n1 = beiraRuido(x * 0.05 + 2.3, z * 0.05 + 8.1);
   const n2 = beiraRuido(x * 0.09 + 4.7, z * 0.09 + 1.9);
   return {

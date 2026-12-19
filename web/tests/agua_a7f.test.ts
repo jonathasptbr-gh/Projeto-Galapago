@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BEIRA_CHEIA, LIMIAR_MARGEM_POCA, RAIO_ZONA_CHEIA, TOLERANCIA_NIVEL_CHEIA, celulaDaCheia, margemDaGrade,
+  BEIRA_CHEIA, LIMIAR_MARGEM_POCA, RAIO_ZONA_CHEIA, TOLERANCIA_NIVEL_CHEIA, celulaDaCheia, obraMargemDaGrade,
   profundidadeCheia, profundidadePlana, suavizarProfundidade, zonaDaCheia,
 } from '../src/sim/agua_poca';
+
+/** A margem da grade inteira de uma vez (a obra em pedaços, drenada). */
+function margemDaGrade(prof: ArrayLike<number>, lado: number, linhas: number, passo: number): Float32Array {
+  const obra = obraMargemDaGrade(prof, lado, linhas, passo);
+  for (;;) {
+    const r = obra.next();
+    if (r.done) return r.value;
+  }
+}
 
 describe('A7f: zona da cheia', () => {
   it('marca as células até o raio do rio com o maior nível vizinho', () => {

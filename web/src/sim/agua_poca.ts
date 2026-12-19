@@ -233,26 +233,11 @@ export function misturarFluxos(
 
 /**
  * Margem d'água da lâmina da grade numa treliça `lado × linhas` (passo
- * `passo` u). `prof[i]` é a profundidade visual do vértice; `NaN` marca um
- * vértice fora da malha (seco, sem vizinho molhado). Positiva na água,
- * negativa em terra, grampeada em ±`maximo`.
+ * `passo` u), em pedaços (AC19, `obraDistanciaMargem`). `prof[i]` é a
+ * profundidade visual do vértice; `NaN` marca um vértice fora da malha (seco,
+ * sem vizinho molhado). Positiva na água, negativa em terra, grampeada em
+ * ±`maximo`.
  */
-export function margemDaGrade(
-  prof: ArrayLike<number>,
-  lado: number,
-  linhas: number,
-  passo: number,
-  limiar = LIMIAR_MARGEM_POCA,
-  maximo = MARGEM_MAX,
-): Float32Array {
-  const obra = obraMargemDaGrade(prof, lado, linhas, passo, limiar, maximo);
-  for (;;) {
-    const r = obra.next();
-    if (r.done) return r.value;
-  }
-}
-
-/** AC19: `margemDaGrade` em pedaços (`obraDistanciaMargem`); o resultado é o mesmo. */
 export function* obraMargemDaGrade(
   prof: ArrayLike<number>,
   lado: number,
