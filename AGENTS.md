@@ -34,7 +34,7 @@ Cada uma só muda com o operador (regra do operador).
 | trabalho | executa um lote, publica e relata | este contrato, §Começar e §Verificar do protocolo, a linha do item, o guia do sistema |
 | gerência | mantém §Agora e §Bugs do roadmap e abre sessões; não escreve código | roadmap, §Papéis e §Relatar |
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
-| revisor | confere o diff de um lote publicado e manda os achados; não edita | §Revisar, o diff e o guia |
+| revisor | confere o diff de um lote antes da publicação e manda os achados; não edita | §Revisar, o diff e o guia |
 
 - **Até o fim da limpeza da revisão, só o operador abre sessões, uma por vez.** Depois, a gerência abre até o número que ele puser no §Agora do roadmap.
 - **Teste no aparelho:** o agente diz o que olhar no celular, mas o item conta como pronto; só volta a ser problema quando o operador relatar um erro.

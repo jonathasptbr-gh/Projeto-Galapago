@@ -97,12 +97,17 @@ No chat da sessão, uma linha só. A gerência traduz para o operador.
 
 ## Revisar
 
-O revisor é uma sessão separada (Opus) que confere o diff de cada lote publicado: bugs, regra do contrato, testes que provam o que dizem e guia contra o código. Não edita: manda os achados a quem abriu o lote, que corrige na sessão do lote; a sessão só arquiva depois da revisão.
+O revisor é uma sessão separada (Opus) que confere o diff de cada lote **antes da publicação**: requisitos ausentes, regressões, regra do contrato, testes que provam o que dizem e guia contra o código; sugestão de estilo não vira fila. Não edita.
+
+- A sessão do lote, com o gate verde, faz push só no próprio branch `claude/*` (não publica) e relata à gerência; o revisor lê `origin/main...origin/<branch>` e manda os achados à gerência, que os passa à sessão do lote.
+- Com o ok do revisor, a sessão leva o commit ao `main` (§Publicar). Lote só de documentação ou trivial (texto, número, uma linha) dispensa o revisor.
+- **Bug:** a sessão primeiro reproduz e mostra a causa (teste, medida ou registro); correção sem causa provada não publica. No relatório, o que só o aparelho confirma fica marcado como pendente do aparelho.
 
 ## Papéis
 
 - **Trabalho:** executa um lote, publica, relata e para. Não abre outra sessão.
 - **Gerência:** mantém §Agora e §Bugs do roadmap, transforma itens em lotes, abre as sessões de trabalho e o revisor, recolhe os relatórios e arquiva. Não escreve código.
+- **Gerência, limites:** troca de sessão perto de 60 % do contexto, com o roadmap como passagem; mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: mantém o foco, as camadas, o Estacionamento e o conceito, e fecha o conceito com o operador antes de um item entrar na fila. Não escreve código; o que ela fecha chega à gerência pelo operador.
 - **Revisor:** ver §Revisar.
 - Quem abre sessões: até o fim da limpeza da revisão, só o operador, uma por vez. Depois, a gerência abre até o número que ele puser no §Agora, sem duas sessões nos mesmos arquivos.
