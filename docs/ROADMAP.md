@@ -22,7 +22,7 @@ Os 40 bugs da revisão completa (14 médios) estão no apêndice e saem no lote 
 
 | # | bug | onde | estado |
 |---|-----|------|--------|
-| B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada (0.1.213); a pista dos atributos compactos não se sustentou. Operador (12-20): nunca diante da câmera, só fora dela; suspeita de bug no carregamento do mapa | flora, copas | causa não achada; a limpeza procura causa comum |
+| B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada (0.1.213); a pista dos atributos compactos não se sustentou. Operador (12-20): nunca diante da câmera, só fora dela; suspeita de bug no carregamento do mapa; árvores caídas recentes também ficam sem folhas na mesma área | flora, copas | causa não achada; a limpeza procura causa comum |
 | B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213) | teleporte, mapa de testes | aberto |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B56 | pico de CPU da microfauna: `vida_micro` até 72 ms nos 4 registros da 0.1.213; maior tranco de CPU hoje. Suspeitos: `beiraDoSapo` na 1ª célula de sapo e o `refazer` da microfauna | microfauna | aberto; parte no lote 5 da limpeza |
