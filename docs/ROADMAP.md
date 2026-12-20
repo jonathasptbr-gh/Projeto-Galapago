@@ -105,13 +105,13 @@ Ideias e retoques que apareceram no meio do caminho. Não é fila: revê-se quan
 | R2 | o fruto das moitas balança com a brisa da copa sem a redução de balanço da moita; conferir no aparelho | flora, frutos |
 | R3 | afinar os degraus do Pixel 1/3 (1,5° / 1° / 10 %) se o operador pedir | estilo de imagem |
 | R16 | resumo da vida em números na tela da morte (dias, comidas, caças, fugas, dano por causa); rever depois do E6 | morte, HUD |
-| CAM1b | o segundo toque pausa a câmera automática do caminho até o fim daquele caminho; um caminho novo a religa | câmera |
+| CAM1b, R24 | segundo toque pausa a câmera automática até o fim daquele caminho; caminho novo a religa. Zoom próximo: deslocar a câmera também para o lado (e para baixo) da corrida, o lobo fica do lado oposto da tela, mostrando o que vem pela frente | câmera |
 | R20 | espuma da pedra alongada pela correnteza e quase sumindo do lado em que a corrente bate; pedra quase submersa sem ondulação (limiar) | água |
-| R21 | plantas e arbustos do sub-bosque "emborrachados" no vento (deformação de proporção grande demais): inclinar fisicamente como as árvores, com um pouco de desproporção se precisar | flora, vento |
-| R22 | vento visível como fumaça ou vapor: muito mais fino e difuso, só algumas linhas um pouco marcadas no corpo (hoje em espinha de peixe). Grama levada pelo vento menor, mais fina e com a cor do ambiente, em geral a das árvores | vento visível, flora |
+| R21 | plantas e arbustos do sub-bosque "emborrachados" no vento: inclinar fisicamente como as árvores, com pouca desproporção se precisar. Bétulas: tronco mais mesclado e natural, não 2–3 faixas de troncos emendados; conferir se as folhas amarelam no outono | flora, vento, copas |
+| R22 | vento visível como fumaça ou vapor, fino e difuso, poucas linhas marcadas (hoje espinha de peixe). Grama e folhas no vento numa mecânica só: grama menor, fina, com a cor do ambiente; mínimo de folhas no ar proporcional às árvores da área, nunca acima das copas | vento visível, flora |
 | R23 | sombra das moitas densas (de esconder) enorme e escura, em todas as direções mesmo com sol inclinado; ver se é resquício do arbusto antigo; talvez margens mais vazadas no desenho da sombra, como mudou no arbusto | sombra, beira |
-| R24 | zoom próximo: além do meio termo com o destino, deslocar a câmera para o lado (e para baixo) da corrida; correndo para a esquerda, antes da tela girar, o lobo fica à direita da tela, mostrando o que vem pela frente | câmera |
-| R25 | peixes fogem pelo rio para bem longe, até um feixe de juncos, e somem dentro dele (hoje somem antes), de preferência indo ao fundo. Borboletas demais: mais em grupos, não em toda parte, perto de flores | peixes, microfauna |
+| R25 | peixes fogem para bem longe até um feixe de juncos e somem dentro dele (hoje antes), de preferência indo ao fundo. Borboletas em grupos, perto de flores, não em toda parte. Esquilo entra de cabeça no tronco em vez de sumir de qualquer jeito | peixes, microfauna, esquilo |
+| R26 | tempo: velocidade com valores negativos, para parar o dia ou voltá-lo com coerência. Modo foco: ao traçar a caminhada, o mundo inteiro desacelera junto com o animal (vento, rios, outros animais), não só ele | tempo, modo foco |
 
 ## Regras da lista
 
