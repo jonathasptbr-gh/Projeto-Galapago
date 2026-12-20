@@ -31,6 +31,7 @@ Os 40 bugs da revisão completa (14 médios) estão no apêndice e saem no lote 
 | B59 | enchente: (1) sombra dos juncos cortada nos limites do rio, mesmo com a água plana passando dele; (2) no início do alagamento, barranco de lama destacado entre a margem da enchente (bem azul) e a margem original do rio (operador, 2026-12-20) | enchente, sombra, lama | aberto |
 | B60 | riacho flutuante fora do canal: as pernas do lobo aparecem abaixo da linha d'água vista de lado; no mesmo lugar, morros cortados em outro sentido, como fronteira mal encaixada entre zonas do terreno (operador, 2026-12-20) | água, relevo | aberto |
 | B61 | vagalumes aparecem em dia de chuva ou temporal; não devem voar com chuva (operador, 2026-12-20) | microfauna, clima | aberto |
+| B62 | esquilo erra o tronco com frequência e escala no ar (operador, 2026-12-20) | esquilo | aberto |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
