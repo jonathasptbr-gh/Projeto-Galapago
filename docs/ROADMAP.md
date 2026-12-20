@@ -22,12 +22,13 @@ Os 40 bugs da revisão completa (14 médios) estão no apêndice e saem no lote 
 
 | # | bug | onde | estado |
 |---|-----|------|--------|
-| B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada, a qualquer momento (visto na 0.1.213); a pista dos atributos compactos não se sustentou | flora, copas | causa não achada; a limpeza procura causa comum |
+| B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada (0.1.213); a pista dos atributos compactos não se sustentou. Operador (12-20): nunca diante da câmera, só fora dela; suspeita de bug no carregamento do mapa | flora, copas | causa não achada; a limpeza procura causa comum |
 | B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213) | teleporte, mapa de testes | aberto |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B56 | pico de CPU da microfauna: `vida_micro` até 72 ms nos 4 registros da 0.1.213; maior tranco de CPU hoje. Suspeitos: `beiraDoSapo` na 1ª célula de sapo e o `refazer` da microfauna | microfauna | aberto; parte no lote 5 da limpeza |
 | B57 | tranco de 0,65 s no `render` a meio do jogo (0.1.212) e de 0,11 s (0.1.213); suspeita: programa novo compilando | render | aberto |
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
+| B59 | enchente: (1) sombra dos juncos cortada nos limites do rio, mesmo com a água plana passando dele; (2) no início do alagamento, barranco de lama destacado entre a margem da enchente (bem azul) e a margem original do rio (operador, 2026-12-20) | enchente, sombra, lama | aberto |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
@@ -106,9 +107,11 @@ Ideias e retoques que apareceram no meio do caminho. Não é fila: revê-se quan
 | R16 | resumo da vida em números na tela da morte (dias, comidas, caças, fugas, dano por causa); rever depois do E6 | morte, HUD |
 | CAM1b | o segundo toque pausa a câmera automática do caminho até o fim daquele caminho; um caminho novo a religa | câmera |
 | R20 | espuma da pedra alongada pela correnteza e quase sumindo do lado em que a corrente bate; pedra quase submersa sem ondulação (limiar) | água |
-| R21 | plantas "emborrachadas" no vento: inclinar fisicamente em vez de deformar a imagem | flora, vento |
-| R22 | linhas do vento em leque radial de 360° (hoje em espinha de peixe) | vento visível |
-| R23 | sombra das moitas densas (de esconder) enorme, escura e desproporcional | sombra, beira |
+| R21 | plantas e arbustos do sub-bosque "emborrachados" no vento (deformação de proporção grande demais): inclinar fisicamente como as árvores, com um pouco de desproporção se precisar | flora, vento |
+| R22 | vento visível como fumaça ou vapor: muito mais fino e difuso, só algumas linhas um pouco marcadas no corpo (hoje em espinha de peixe). Grama levada pelo vento menor, mais fina e com a cor do ambiente, em geral a das árvores | vento visível, flora |
+| R23 | sombra das moitas densas (de esconder) enorme e escura, em todas as direções mesmo com sol inclinado; ver se é resquício do arbusto antigo; talvez margens mais vazadas no desenho da sombra, como mudou no arbusto | sombra, beira |
+| R24 | zoom próximo: além do meio termo com o destino, deslocar a câmera para o lado (e para baixo) da corrida; correndo para a esquerda, antes da tela girar, o lobo fica à direita da tela, mostrando o que vem pela frente | câmera |
+| R25 | peixes fogem pelo rio para bem longe, até um feixe de juncos, e somem dentro dele (hoje somem antes), de preferência indo ao fundo. Borboletas demais: mais em grupos, não em toda parte, perto de flores | peixes, microfauna |
 
 ## Regras da lista
 
