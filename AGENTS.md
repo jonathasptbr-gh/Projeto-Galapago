@@ -64,7 +64,7 @@ Seis tipos, cada um com nascimento e morte ([§Documentar](docs/PROTOCOLO-AGENTE
 
 #### Método, máquina e roadmap
 
-- [Protocolo](docs/PROTOCOLO-AGENTES.md) (≤170), [ambiente](docs/AMBIENTE.md) (≤60), [roadmap](docs/ROADMAP.md) (≤133).
+- [Protocolo](docs/PROTOCOLO-AGENTES.md) (≤170), [ambiente](docs/AMBIENTE.md) (≤60), [roadmap](docs/ROADMAP.md) (≤130).
 
 #### Guias
 
