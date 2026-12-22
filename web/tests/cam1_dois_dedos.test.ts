@@ -198,14 +198,19 @@ describe('CAM1: um desenhando, o outro girando', () => {
     expect(d.modo).toBe('livre');
   });
 
-  it('o primeiro solta antes: o caminho fecha e o do giro segue girando até sair', () => {
+  it('o primeiro solta antes: o do giro segue girando, e o dedo novo desenha outro caminho', () => {
     const d = new DoisDedos();
     d.baixar(1, { x: 200, y: 900 }, false, H);
     expect(d.baixar(2, { x: 600, y: 400 }, true, H)).toBe('giro_traco');
     expect(d.soltar(1)).toBe(true); // vai ao gesto: a trajetória sai normal
     expect(d.mover(2, { x: 630, y: 400 }).girarPx).toBe(30);
-    expect(d.baixar(3, { x: 100, y: 100 }, false, H)).toBe('ignorar');
-    d.soltar(3);
+    // três traços seguidos com o dedo da câmera na tela
+    for (const id of [3, 4, 5]) {
+      expect(d.baixar(id, { x: 100, y: 100 }, false, H)).toBe('um_dedo');
+      expect(d.mover(id, { x: 140, y: 100 })).toEqual({ altura: null, girarPx: 0, doGesto: true });
+      expect(d.mover(2, { x: 630 + id * 10, y: 400 }).girarPx).toBe(id === 3 ? 30 : 10);
+      expect(d.soltar(id)).toBe(true);
+    }
     d.soltar(2);
     expect(d.modo).toBe('livre');
   });
@@ -306,15 +311,19 @@ describe('CAM1: um dedo só não gira', () => {
     const conferir = (seq: readonly number[], desenhando: boolean): void => {
       const d = new DoisDedos();
       const embaixo = new Set<number>();
-      let dono = -1;
+      let dono = -1, daCamera = -1;
       for (const id of seq) {
         if (embaixo.delete(id)) {
           // Só quem começou o gesto (e não o teve anulado) o termina.
           if (d.soltar(id) !== (id === dono)) erros.push(`${seq}: soltar ${id}`);
           if (id === dono) dono = -1;
+          if (id === daCamera) daCamera = -1;
         } else {
           const descida = d.baixar(id, { x: 100 * id, y: 500 }, desenhando && dono !== -1, H);
-          if ((descida === 'um_dedo') !== (embaixo.size === 0)) erros.push(`${seq}: ${descida} em ${id}`);
+          // O gesto nasce com a tela vazia, ou com só o dedo da câmera nela.
+          const nasce = embaixo.size === 0 || (daCamera !== -1 && dono === -1);
+          if ((descida === 'um_dedo') !== nasce) erros.push(`${seq}: ${descida} em ${id}`);
+          if (descida === 'giro_traco') daCamera = id;
           if (descida === 'um_dedo') dono = id;
           else if (descida === 'dois_dedos') dono = -1;
           embaixo.add(id);

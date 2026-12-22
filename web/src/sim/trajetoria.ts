@@ -39,18 +39,16 @@ function distanciaReta(p: Vec2, a: Vec2, b: Vec2): number {
  * mundo a partir do último ponto, e não como posição absoluta — é isso que deixa
  * o desenho parado no chão enquanto a câmera acompanha o animal.
  *
- * Devolve `ultimo + (b - a) * ganho`, ou `null` quando algum valor não é finito
- * ou quando o passo pedido passa de `limitePx`. A segunda regra é a blindagem
- * contra o "vai e vem": quando a projeção tela→chão falha (o raio não corta o
- * plano), o ponto devolvido vira o corpo e o delta entre dois eventos pode ser
- * uma tela inteira; esse salto não pode entrar no traço.
+ * Devolve `ultimo + (b - a) * ganho`, ou `null` quando algum valor não é finito.
+ * Não há teto: o navegador entrega um ponto por quadro, e com o quadro lento um
+ * arrasto rápido anda metros entre dois pontos. A projeção que falha (o raio não
+ * corta o chão) não chega aqui: quem chama pula o ponto.
  */
 export function passoTraco(
   ultimo: Vec2,
   a: Vec2,
   b: Vec2,
-  ganho: number,
-  limitePx: number
+  ganho: number
 ): Vec2 | null {
   if (
     !Number.isFinite(ultimo.x) ||
@@ -59,15 +57,12 @@ export function passoTraco(
     !Number.isFinite(a.y) ||
     !Number.isFinite(b.x) ||
     !Number.isFinite(b.y) ||
-    !Number.isFinite(ganho) ||
-    !Number.isFinite(limitePx)
+    !Number.isFinite(ganho)
   ) {
     return null;
   }
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-  const passo = Math.hypot(dx, dy) * ganho;
-  if (!(passo <= limitePx)) return null;
   return { x: ultimo.x + dx * ganho, y: ultimo.y + dy * ganho };
 }
 

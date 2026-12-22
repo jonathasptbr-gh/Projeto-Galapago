@@ -125,6 +125,9 @@ export function podeDormirPorToque(sono: number, luzSolar: number, d: DefsFrioSo
   return sono < (noite ? d.sono_toque_noite : d.sono_toque_dia);
 }
 
+/** Sono que conta como cheio: a vida sobe enquanto ela dorme, e o sono a segue um passo atrás. */
+const SONO_CHEIO = 0.995;
+
 /**
  * Segue dormindo neste quadro? (E3b: deitar é pelo toque no animal ou pelo
  * sono zerado; parar não deita mais.) Andar acorda; de dia, com o sono cheio,
@@ -133,9 +136,10 @@ export function podeDormirPorToque(sono: number, luzSolar: number, d: DefsFrioSo
 export function decidirDormir(c: {
   dormindo: boolean;
   parada: boolean;
+  /** Fração do que cabe agora (ferida, o sono não passa da vida). */
   sono: number;
   luzSolar: number;
 }, d: DefsFrioSono): boolean {
   if (!c.dormindo || !c.parada) return false;
-  return c.luzSolar < d.luz_noite || c.sono < 1;
+  return c.luzSolar < d.luz_noite || c.sono < SONO_CHEIO;
 }

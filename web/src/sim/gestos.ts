@@ -92,6 +92,8 @@ export class Gestos {
   private pendenteEv: EventoGesto | null = null;
   private pendenteT = -1;
   private pendentePos: Vec2 = { x: 0, y: 0 };
+  /** O dedo de agora desceu a tempo e perto do toque pendente: se for um toque, os dois são um duplo. */
+  private segundoToque = false;
 
   constructor(limiares: Partial<Limiares> = {}) {
     this.lim = { ...PADRAO };
@@ -189,15 +191,22 @@ export class Gestos {
     return estado;
   }
 
-  tick(tMs: number): EventoGesto[] {
+  /**
+   * `subindo`: o dedo está saindo agora. O toque anterior vencido sai, mas o
+   * segurar não nasce na subida.
+   */
+  tick(tMs: number, subindo = false): EventoGesto[] {
     this.agora = tMs;
     const out: EventoGesto[] = [];
-    if (this.pendenteT >= 0 && tMs - this.pendenteT > this.lim.toque_duplo_janela_ms) {
+    // O segundo toque desceu dentro da janela: o primeiro espera ele se decidir.
+    const espera = this.segundoToque && this.caminho !== -1 && !this.desenhoFlag && !this.segurandoAgora
+      && tMs - this.t0 <= this.lim.toque_max_ms;
+    if (this.pendenteT >= 0 && !espera && tMs - this.pendenteT > this.lim.toque_duplo_janela_ms) {
       if (this.pendenteEv) out.push(this.pendenteEv);
       this.pendenteT = -1;
     }
     if (this.caminho === -1 || this.desenhoFlag || this.segurandoAgora) return out;
-    if (tMs - this.t0 >= this.lim.segurar_min_ms && this.desvioMax() <= this.lim.toque_max_px) {
+    if (!subindo && tMs - this.t0 >= this.lim.segurar_min_ms && this.desvioMax() <= this.lim.toque_max_px) {
       this.segurandoAgora = true;
       out.push(this.evento('segurar_inicio', tMs));
     }
@@ -211,6 +220,9 @@ export class Gestos {
     this.t0 = tMs;
     this.inicioAgora = pos;
     this.segurandoAgora = false;
+    this.segundoToque = this.pendenteT >= 0
+      && tMs - this.pendenteT <= this.lim.toque_duplo_janela_ms
+      && distance(pos, this.pendentePos) <= this.lim.toque_duplo_dist_px;
     return [];
   }
 
@@ -234,11 +246,7 @@ export class Gestos {
     if (this.desvioMax() > this.lim.toque_max_px || dur > this.lim.toque_max_ms) {
       return [this.evento('nada', tMs)];
     }
-    if (
-      this.pendenteT >= 0 &&
-      tMs - this.pendenteT <= this.lim.toque_duplo_janela_ms &&
-      distance(pos, this.pendentePos) <= this.lim.toque_duplo_dist_px
-    ) {
+    if (this.pendenteT >= 0 && this.segundoToque) {
       this.pendenteT = -1;
       return [this.evento('toque_duplo', tMs)];
     }

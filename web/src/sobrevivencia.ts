@@ -19,7 +19,7 @@ import {
   type DefsNecessidades,
   type Evento,
 } from './sim/necessidades';
-import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, mordidaPodre, nomeDoItem, sedeDaMordida } from './sim/comer';
+import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, mordidaPodre, nomeDoItem, sedeDaMordida, segueBebendo } from './sim/comer';
 import { Afinidade, Recusas, decidirApagar, decidirIda, decidirMordida, forcaInstinto, hesitacaoDoTraco, ignoraComando, raioDoInstinto } from './sim/instinto';
 import type { VidaSobrevivencia } from './sim/salvar_vida';
 import { CicloDeVida, TRACOS, fatoresDoCiclo, habilidadesLiberadas, nomeDoTraco, textoDaVivencia, textoDoEfeito, type Opcao, type TrocaDeLua } from './sim/fases';
@@ -96,7 +96,11 @@ export interface Sobrevivencia {
    * trecho; desligada, 1. O predador mede a corrida dele por ele.
    */
   fatorCorrida(): number;
-  /** E1b: um comando do jogador (custa sono). False = ela está apagada e o ignora. */
+  /** Ela segue o jogador agora? (sem gastar) Não: morta, apagada (também a caminho da copa) ou com o painel aberto. */
+  obedece(): boolean;
+  /** Está dormindo (ou apagada)? */
+  dormindo(): boolean;
+  /** E1b: um comando do jogador (custa sono). False = ela não obedece agora e o ignora. */
   comando(acao?: string): boolean;
   /** E1b: uma habilidade pontual (gasta fome). False = fome zerada, não sai. */
   habilidade(nome: Extract<Evento, 'cratera' | 'fogo' | 'vento'>): boolean;
@@ -672,8 +676,8 @@ export function criarSobrevivencia(opts: {
     const faz = decidirComer({ ...base, bebendo }, C);
     if (faz === 'beber') {
       if (!bebendo) afinidade.atender('beber', nec.sede / teto);
-      bebendo = true;
       nec.beber(dt, C.sede_por_segundo);
+      bebendo = segueBebendo(nec.sede, teto);
       avisar(nec.sede >= teto ? 'SEDE MATADA' : 'BEBENDO', 0.8);
       return;
     }
@@ -831,8 +835,11 @@ export function criarSobrevivencia(opts: {
     }
   };
 
-  /** A opção está valendo agora (ligada, viva e sem o relatório aberto). */
+  /** A opção está valendo agora (ligada e viva). */
   const ativa = (): boolean => ligada && !nec.morta && mortoS < 0;
+  /** O relatório da noite ou o painel da lua está aberto. */
+  const painel = (): boolean => ciclo.relatorioAberto || !!painelLua;
+  const obedece = (): boolean => !ligada || (ativa() && !nec.apagada && !painel());
 
   return {
     quadro(dt, acao) {
@@ -857,7 +864,8 @@ export function criarSobrevivencia(opts: {
       const parada = acao === 'parado';
       // E1b: apagada (sono zerado), ela dorme, parada ou não. E3b: deitar é
       // pelo toque no animal (`toqueNoAnimal`); andar acorda.
-      dormindo = nec.apagada || (amb ? decidirDormir({ dormindo, parada, sono: nec.sono, luzSolar: amb.luzSolar }, FS) : dormindo && parada);
+      dormindo = nec.apagada || (amb ? decidirDormir({ dormindo, parada, sono: nec.sono / Math.max(1e-6, nec.vida), luzSolar: amb.luzSolar }, FS) : dormindo && parada);
+      if (dormindo) bebendo = false;
       if (amb) {
         molhado = passoMolhado(molhado, amb, dt, FS);
         sentidaC = temperaturaSentida(amb, molhado, FS);
@@ -872,7 +880,9 @@ export function criarSobrevivencia(opts: {
       if ((estadoTeste === 'queimadura' || todos) && nec.queimaduraS < 1) nec.queimar();
       const ambPasso = amb && sentidaC !== null ? { sentidaC, calorC: calorC ?? sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS), molhado } : undefined;
       // E5: a idade (no tempo do E1); B43: o relatório só dormindo à noite.
-      const fase = ciclo.passo(dt * relogio, amb ? amb.luzSolar : DEFS.fases.luz_anoitecer, dormindo);
+      // Exausta, só depois de deitar: não no quadro em que apaga nem a caminho da copa.
+      const deitada = dormindo && !abrigo && !(nec.apagada && !apagadaAntes);
+      const fase = ciclo.passo(dt * relogio, amb ? amb.luzSolar : DEFS.fases.luz_anoitecer, deitada);
       if (fase.mudouFase) {
         porte();
         aplicarCiclo();
@@ -960,7 +970,7 @@ export function criarSobrevivencia(opts: {
       else desenharOpcoes();
     },
     sinaisSom() {
-      return ligada ? { bebendo, dormindo, mordidas, vida: nec.vida, sono: nec.sono } : null;
+      return ligada ? { bebendo: bebendo && !dormindo && !painel(), dormindo, mordidas, vida: nec.vida, sono: nec.sono } : null;
     },
     estado() {
       const r1 = (v: number) => Number(v.toFixed(2));
@@ -1023,20 +1033,24 @@ export function criarSobrevivencia(opts: {
       corpo.bloqueio.correr = !!b?.correr;
       corpo.bloqueio.pular = !!b?.pular;
       // E3b: exausta, ela anda sozinha até a copa (a rota é dela, não do jogador).
-      corpo.bloqueio.quieta = !!b?.semControle && !abrigo;
+      // Morta, ela para onde está.
+      const morta = ligada && !on;
+      corpo.bloqueio.quieta = morta || (!!b?.semControle && !abrigo);
       // B69: o passeio contaria como andar, e andar acorda.
       corpo.bloqueio.passeio = on && dormindo;
       // Apagada, a rota (ou o traço ao vivo) não vale: ela ignora o comando.
-      if (b?.semControle && !abrigo && corpo.emRota()) corpo.cancelarRota();
+      if (corpo.bloqueio.quieta && corpo.emRota()) corpo.cancelarRota();
     },
-    pausado: () => ligada && (ciclo.relatorioAberto || !!painelLua) && !nec.morta,
+    pausado: () => ligada && painel() && !nec.morta,
+    obedece,
+    dormindo: () => ligada && (dormindo || nec.apagada),
     fatorDano: () => fatoresDoCiclo(ligada, ciclo).dano,
     fatorCorrida: () => fatoresDoCiclo(ligada, ciclo).velocidade,
     comando(acao) {
-      if (!ativa() || acao === 'soltar_segurar') return true;
+      if (!ligada || acao === 'soltar_segurar') return true;
       // E1b (c): apagada, o toque nela passa (é o jeito de acordá-la a partir de 25 %).
-      if (acao === 'animal' && nec.apagada) return true;
-      if (!nec.gastar('comando')) return false;
+      if (acao === 'animal' && ativa() && nec.apagada && !painel()) return true;
+      if (!obedece() || !nec.gastar('comando')) return false;
       afinidade.comando();
       return true;
     },

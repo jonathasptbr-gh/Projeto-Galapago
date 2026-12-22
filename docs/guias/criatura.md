@@ -27,12 +27,17 @@ Dados: `gestos.json`, `acoes.json`
 | dois toques | bote |
 | segurar com rota | corrida (sprint), até soltar |
 | segurar com rota e arrastar o mesmo dedo | corrida travada, com rota nova |
-| segurar parada | cratera |
+| segurar parada | cratera (no embalo do fim da rota, nada) |
 | dois dedos | giro ou zoom |
 
-- **Rota:** o traço curto anda, o longo trota (`caminhada_max_px`). A saída tem rampa; no fim sobra um pouco de inércia. Depois de `auto_espera_s` sem comando, ela passeia sozinha.
+- **Rota:** o traço curto anda, o longo trota (`caminhada_max_px`). A saída tem rampa; no fim sobra um pouco de inércia. Depois de `auto_espera_s` sem comando, ela passeia sozinha, devagar: vira no ritmo da rota, segue a fase, a fraqueza e o chão, e não entra em chamas.
+- **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada; se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
+- **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.
 - **O chão freia:** neve funda, lama e vau tiram velocidade.
-- **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O limite do passo (`LIMITE_PASSO_TRACO_PX`) cresce junto, para o arrasto rápido não ser descartado.
+- **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O traço sai igual em qualquer velocidade do dedo: não há teto por passo.
+- **O tempo do toque** é o do dedo (`timeStamp` do evento), não o do quadro que o tratou: com o jogo engasgado, um toque curto segue sendo toque. Depois de um quadro lento (`ENGASGO_MS`), o gesto só é decidido com a fila de toques vazia.
+- **Dois toques:** conta a hora em que o segundo dedo **desce** (`toque_duplo_janela_ms` depois do primeiro sair).
+- **Quem não obedece não desenha** (`Sobrevivencia.obedece`): morta, apagada (também a caminho da copa) ou com o relatório aberto, traço, toque e tecla não valem nem custam. Na pausa o gesto em curso acaba e o caminho já desenhado fica. Só o toque nela passa quando apagada.
 - **Cancelar:** `pointercancel` e aba escondida anulam o gesto inacabado, sem virar tiro.
 - **Bater na árvore desenhando** encerra o traço: o resto daquele arrasto não vale, e ela só volta a andar com um toque novo. Se o dedo só segurava, arrastá-lo depois da batida é traço novo.
 
@@ -45,9 +50,10 @@ Dados: `gestos.json`, `acoes.json`
 **Dois dedos** ([`dois_dedos.ts`](../../web/src/sim/dois_dedos.ts)), em qualquer lugar da tela:
 
 - **Juntos:** o gesto de um dedo é anulado. Se o meio anda para o lado (`LIMIAR_DOIS_DEDOS_PX`), é giro; se a distância muda (`LIMIAR_PINCA_PX`, em dois eventos seguidos), é pinça. Decidido, fica até um dedo sair: pinçar não gira e girar não dá zoom.
-- **Um já desenhando:** o segundo só gira a câmera e o caminho continua. Um terceiro dedo não faz nada; se os outros dois saem, ele espera sair ou fazer par com um dedo novo.
+- **Um já desenhando:** o segundo só gira a câmera e o caminho continua. O papel é do dedo: se o que desenha sai e o da câmera fica, o próximo dedo desenha outro caminho. Um terceiro dedo não faz nada; se os outros dois saem, ele espera sair ou fazer par com um dedo novo.
+- **Na barra do topo** (`BarraGiro`) o giro é o do ponto do meio dos dedos que estão nela: entrar ou sair um não faz a vista saltar. O dedo na barra é da câmera; outro no jogo desenha.
 
-**Conferir:** `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts`, `corrida_travada.test.ts` (do toque até cada parada) e o e2e `dois_dedos`.
+**Conferir:** `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts`, `corrida_travada.test.ts` (do toque até cada parada), `cb1_rota.test.ts`, `cb1_toque.test.ts` e o e2e `dois_dedos`.
 
 **Armadilhas:**
 
@@ -65,7 +71,7 @@ Arquivos: `controls.ts`, `sim/camera3d.ts`
 - **O deslocamento é do quadro, não da câmera:** ela segue no raio do foco. Sombra e céu se centram em `CameraRig.centroTela`, que é o centro da tela no plano do foco.
 - **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`.
 - **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`).
-- **CÂMERA AUTO** (`galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho.
+- **CÂMERA AUTO** (`galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para, mesmo com o dedo na tela.
 
 **Armadilhas:**
 
@@ -79,7 +85,7 @@ Arquivos: `teclado.ts`, `sim/teclado.ts`, `mouse.ts`
 Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta não mudam.
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelo mesmo corpo (`Corpo.dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
-- **Espaço** dá o bote. **Shift** andando corre; parado, não cava.
+- **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Acabou a estamina com ele apertado, ela volta a correr em `ENERGIA_VOLTA_A_CORRER`.
 - **Não há contorno, pulo automático nem ponte** no teclado. Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - **O botão esquerdo no canvas não faz nada:** nem rota, nem toque. Painéis seguem clicáveis.
@@ -134,6 +140,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
 - **A marca é uma trava de mira** (anel vermelho por cima de tudo). Tocar de novo desmarca; tocar noutro troca. Sai sozinha quando o alvo some e, se é comida, também quando sai da tela.
 - **Vale o que estava sob o dedo ao soltar:** o toque só vira evento depois da janela do duplo, e o bicho anda nesse meio-tempo.
+- **O alvo é o desenho do bicho:** a folga vale do pé ao meio do corpo como aparecem na tela (`pontoVisto`), também de perto e com ele mais alto que ela.
 - **Seletor de habilidades** (⚙ › CONTROLE E CÂMERA, `galapago-hab-<nome>`): FOGO, CRATERA, ÁGUA e VENTO, **todas desligadas por padrão**. Não desliga clima, raio nem os sistemas do mundo.
 
 | ação | sem a habilidade | com ela |
@@ -143,12 +150,13 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 | segurar parada | nada | cratera à frente |
 | correr | nada | rastro de água no seco; sobre a água, corre na lâmina |
 
-- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega. Só sai com inimigo marcado. Sem fome, sai o rosnado.
+- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega. Só sai com inimigo marcado. Sem fome, sai o rosnado. A fome é gasta no **disparo**: carga desfeita ou toque repetido não custa.
+- **Cratera recusada** (chão mexido demais, fora da janela) não gasta fome.
 - **Fogo** só pega em célula com combustível e seca.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo e muda com a fase.
   - Com alvo marcado a até `mira_x` do alcance, cai nele. Sem marca, mira sozinho o [bicho miúdo](fauna.md#comida-mínima-e-microfauna-e3d) à frente.
   - Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
-  - O pouso empurra o que está perto. Em célula não andável, na falésia ou alto demais ([regra do pulo](mundo.md#andar-no-relevo)), recua pela linha do salto.
+  - O pouso empurra o que está perto. Em célula não andável, dentro de tronco em pé ou pedra alta, na falésia ou alto demais ([regra do pulo](mundo.md#andar-no-relevo)), recua pela linha do salto.
   - Pedido no ar, o bote espera o pouso (`buffer_s`).
 - **Trecho zerado barra a ação:** sem fome não há habilidade; sem sede não há bote nem corrida ([sobrevivência](#sobrevivência-e1)).
 - **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`).
@@ -184,6 +192,8 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, passa rente.
 - **Esbarrão:** na corrida, e no freio do fim dela, não há folga. Ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la.
 - **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas). Se o traço corre junto dele, ela sobe com um pulinho, anda no topo sem contar a água e desce na ponta ou onde o traço sai. O traço que só cruza segue a tabela. Tronco em terra firme não vira ponte.
+- **Em cima da ponte**, o puxão para o meio do tronco é de meio passo por passo, no máximo: nunca desfaz o andar.
+- **Batida** num bicho: uma por traço, mesmo que ele ande e o dedo continue na tela.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts` e `b75_b76_contato.test.ts`.
@@ -221,7 +231,7 @@ Dados: `necessidades.json`
 |---|---|
 | fome | as habilidades não saem |
 | sede | não corre nem dá bote, e anda devagar (`fraco_velocidade`) |
-| sono | procura copa perto por uns segundos; sem copa, apaga onde está e ignora traço e toques. Acorda com o sono cheio, ou no toque nela a partir de `sono_acorda_toque` |
+| sono | procura copa perto por uns segundos, sem ouvir o jogador; sem copa, apaga onde está e ignora traço e toques. Acorda com o sono cheio, ou no toque nela a partir de `sono_acorda_toque` |
 
 - **Fogo:** pisar em célula queimando acende a queimadura, que segue uns segundos depois de sair.
 - **Morte:** a tela escurece com a causa e o jogo recomeça na mesma semente, na origem e na data inicial do calendário, como bola de pelo. As edições do relevo ficam; a [vida salva](#salvar-a-vida-e5c) é apagada.
@@ -284,7 +294,7 @@ Arquivos: `sim/frio_sono.ts`
 
 Números no bloco `frio_sono` de [`necessidades.json`](../../dados/necessidades.json).
 
-- **Dormir é tocar nela.** De dia só com sono baixo; à noite, com mais folga. Mandar andar ou tocar nela de novo acorda; dormindo, ela não passeia sozinha. Descansada e com luz, acorda sozinha.
+- **Dormir é tocar nela.** De dia só com sono baixo; à noite, com mais folga. Mandar andar ou tocar nela de novo acorda; dormindo, ela não passeia sozinha. Com o sono no que cabe na vida de agora e com luz, acorda sozinha. Dormindo ou atordoada, ela não morde.
 - **Abrigo:** dormindo debaixo de copa cheia o sono volta duas vezes mais rápido. Contam a copa e a [árvore caída](flora.md#árvores-caídas), não a moita. A regra aceita toca, mas o jogo não tem nenhuma. Dormindo, fome e sede caem menos.
 - **Temperatura sentida:** ar e lugar ([clima](clima.md#temperatura)), menos o molhado, mais o abrigo. Para o calor, a sombra refresca.
 - **Frio** abaixo de `limiar_c`: tira pouca vida e gasta fome. **Calor** acima de `limiar_calor_c`: tira pouca vida e gasta sede.
@@ -315,7 +325,8 @@ Arquivos: `sim/fases.ts`
 Números no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json). Três fases, **bola de pelo**, **filhote** e **adulto**, mudam tamanho, velocidade, pulo, resistência ao frio e dano. As duas primeiras duram uma troca de lua cada, no relógio das necessidades.
 
 - **Vivência:** o que ela faz conta no dia e na semana: correr, nadar, passar frio, caçar, comer fruta, usar habilidade. O `ref` diz quanto de cada uma vale um ponto.
-- **Relatório:** abre quando ela **dorme à noite**, uma vez por noite, e pausa o jogo: corpo, bichos, relógio, chão, fogo, chuva nas poças, rastro na água e folha molhada seguem de onde estavam ao fechar. Mostra o dia e três opções do tema da fase, as que mais casam com a vivência.
+- **Relatório:** abre quando ela **dorme à noite** (exausta, só depois de deitar), uma vez por noite, e pausa o jogo: corpo, bichos, relógio, chão, fogo, chuva nas poças, rastro na água e folha molhada seguem de onde estavam ao fechar.
+- **O relatório** mostra o dia e três opções do tema da fase, as que mais casam com a vivência.
 - **As noites acumulam, a lua aplica:** cada escolha soma peso; na troca de lua a vivência da semana soma mais e uma opção é **sorteada pelos pesos**. Favorece, não garante. Sem nada, nada muda.
 - **Cada mudança** pode baratear uma receita de gasto, somar a um número da fase e tem nome e efeito escritos. O modelo do lobo não muda.
 

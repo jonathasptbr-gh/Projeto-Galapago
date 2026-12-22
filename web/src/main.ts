@@ -43,13 +43,13 @@ import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
 import {
-  type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
+  type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, pontoVisto, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
-import { DoisDedos } from './sim/dois_dedos';
+import { BarraGiro, DoisDedos } from './sim/dois_dedos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import { SUPERFICIE, type Mundo, type Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
@@ -613,6 +613,14 @@ let last = performance.now();
 let acc = 0;
 let time = 0;
 let tracoStarted = false;
+/** Quadro (ms) depois do qual o gesto não é decidido na hora: o dedo que subiu ou desceu pode estar na fila. */
+const ENGASGO_MS = 100;
+/** O gesto de um quadro lento, decidido depois da fila: os eventos do dedo que esperavam chegam antes. */
+function decidirDepoisDaFila(): void {
+  window.setTimeout(() => {
+    if (gestos && !sobrevivencia.pausado()) processar(gestos.tick(nowMs()));
+  }, 0);
+}
 let gestoPontosMundo: Vec2[] = [];
 let gestoIndice = 0;
 let gestoCorpoInicio: Vec2 = v2(0, 0);
@@ -1267,11 +1275,16 @@ let sensTraco = sensibilidadeTraco(lerPreferencia('galapago-sens-traco'));
 
 /** CAM1: os dedos no canvas — um dedo (gesto), pinça, giro de dois dedos e giro enquanto desenha (`sim/dois_dedos`). */
 const dedos = new DoisDedos();
-let barDrag = false;
-let barX = 0;
+const giroDaBarra = new BarraGiro();
 
 function nowMs(): number {
   return performance.now();
+}
+
+/** Quando o dedo se mexeu de verdade (não quando a fila chegou a ele: com o quadro lento, um toque virava segurar). */
+function quandoFoi(e: Event): number {
+  const agora = nowMs(), atraso = agora - e.timeStamp;
+  return atraso >= 0 && atraso <= 2000 ? e.timeStamp : agora;
 }
 
 function localDe(q: Vec2): Vec2 {
@@ -1560,13 +1573,15 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
 }
 
 let perigoView: PerigoView | null = null;
+/** O chão está em chamas no ponto de mundo? */
+const queimandoEm = (x: number, z: number): boolean =>
+  !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
 /** E4: as consultas do perigo, em ponto de mundo (células). */
 const mundoDoPerigo: MundoDoPerigo = {
   livre: (x, z) =>
     !!mundo && mundo.andavel({ x: Math.floor(x - origemMundo.x), y: Math.floor(z - origemMundo.y) }, 'superficie') &&
     profundidadeAguaEm(x, z) < PROF_NADO,
-  queimando: (x, z) =>
-    !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando',
+  queimando: queimandoEm,
   altura: (x, z) => alturaCorpoEm({ x, z }),
   // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
   mata: (x, z) => particulas?.coberturaEm(x, z) ?? 0,
@@ -1598,7 +1613,7 @@ function quadroDoPerigo(dt: number): void {
   // A mordida dela: com o caçador marcado e perto, parada no chão, ela morde (gasta fome).
   mordidaDelaS = Math.max(0, mordidaDelaS - dt);
   for (const esp of ['carnivoro', 'herbivoro'] as const) {
-    if (corpo.marcaId !== ID_BICHO[esp] || mordidaDelaS > 0 || corpo.emDeslocamento() || corpo.noAr()) continue;
+    if (corpo.marcaId !== ID_BICHO[esp] || mordidaDelaS > 0 || corpo.emDeslocamento() || corpo.noAr() || corpo.atordoado() || sobrevivencia.dormindo()) continue;
     const b = perigoView.bicho(esp);
     if (!b || Math.hypot(b.x - l.x, b.z - l.y) > DEFS_CRIATURA_CACADOR.mordida_m) continue;
     mordidaDelaS = DEFS_CRIATURA_CACADOR.mordida_s;
@@ -2098,21 +2113,13 @@ function pontosMundo(screen: Vec2[]): Vec2[] {
 }
 
 /**
- * Teto de um passo do traço, em px de mundo: 96 px = 3 células. Um arrasto
- * legítimo anda poucos px de mundo por evento (o ganho de 2× no máximo
- * dobra); o que passa disto é projeção que falhou, não dedo rápido.
- */
-const LIMITE_PASSO_TRACO_PX = 96;
-
-/**
  * Traço FIXO no chão: cada novo ponto de tela entra como DELTA de mundo a partir
  * do ponto anterior. O primeiro ponto nasce no corpo, não no dedo. Como a
  * câmera acompanha o animal, converter a tela absoluta a cada quadro moveria o
  * traço; acumular os deltas mantém o desenho parado no chão.
  *
  * Ponto de tela sem projeção no chão é PULADO (o índice avança mesmo assim, para
- * o ponto não ser reprocessado a cada quadro), e passo acima do limite também:
- * os dois eram o "vai e vem" enorme ao atravessar a borda da janela.
+ * o ponto não ser reprocessado a cada quadro).
  */
 function pontosMundoGest(): Vec2[] {
   if (!gestos) return [];
@@ -2135,13 +2142,12 @@ function pontosMundoGest(): Vec2[] {
       // (2× para os lados e para baixo, 1× para cima) e ele multiplica o delta
       // de mundo. No retrato, o traço lateral e o para baixo param de morrer na
       // borda antes de a câmera girar.
-      // Sensibilidade do traço (slider, 2026-12-15) multiplica o ganho; o limite
-      // do passo cresce junto para o arrasto rápido não ser descartado.
+      // Sensibilidade do traço (slider, 2026-12-15) multiplica o ganho.
       const ganho = fatorSensibilidade(
         screen[i].x - screen[i - 1].x,
         screen[i].y - screen[i - 1].y
       ) * sensTraco;
-      const passo = passoTraco(last, a, b, ganho, LIMITE_PASSO_TRACO_PX * Math.max(1, sensTraco));
+      const passo = passoTraco(last, a, b, ganho);
       if (!passo) {
         gestoIndice = i + 1;
         pontosPerdidos++;
@@ -2323,7 +2329,7 @@ function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
   if (!corpo) return out;
   for (const quem of QUEM) {
     const b = perigoView?.bicho(quem);
-    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', pos: simDeMundo(b.x, b.z), raio: RAIO_BICHO[quem] });
+    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', ...vistoEm(simDeMundo(b.x, b.z)), raio: RAIO_BICHO[quem] });
   }
   if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: 6 });
   if (ponto && sobrevivencia.ligada() && tempo) {
@@ -2336,8 +2342,17 @@ function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
       if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(achado.x, achado.z), raio: 6 });
     }
   }
-  out.push({ id: 'animal', tipo: 'animal', pos: { ...corpo.pos }, raio: 12 });
+  out.push({ id: 'animal', tipo: 'animal', ...vistoEm({ ...corpo.pos }), raio: 12 });
   return out;
+}
+
+/** O meio do corpo de um animal, em m acima do pé (o toque mira o que se vê, não o pé). */
+const MEIO_CORPO_M = 0.45;
+/** O pé (px da sim) e onde o meio do corpo aparece no plano em que `mundoDeTela` lê o dedo. */
+function vistoEm(pos: Vec2): { pos: Vec2; visto: Vec2 } {
+  const chao = corpo ? alturaChaoEm(paraCena(corpo.pos)) : 0;
+  rig.camera.getWorldDirection(_vTela);
+  return { pos, visto: pontoVisto(pos, alturaCorpoEm(paraCena(pos)) + MEIO_CORPO_M - chao, _vTela, PX) };
 }
 
 /** Ponto de mundo (m) → px da sim (local da janela). */
@@ -2463,8 +2478,8 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   // solta só um ROSNADO (intimidação), sem projétil e sem gastar fome.
   const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
   corpo.tiroComElemento = comFogo;
-  const resp = corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [] } as ComandoCorpo, mundo, alvos);
-  if (resp.startsWith('ok') && comFogo) sobrevivencia.habilidade('fogo');
+  // a fome é gasta no disparo (`tiro:disparo`, no laço): a carga desfeita não custa nada
+  corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [] } as ComandoCorpo, mundo, alvos);
 }
 
 /**
@@ -2763,9 +2778,15 @@ function comprimentoLoboPx(): number {
   return w.comprimento * (w.root.scale.x / w.escalaNascenca) * PX;
 }
 
+/** O caminho está valendo: ela anda por ele, ou o dedo o desenha e ela obedece. Já andado até o fim, não. */
+function caminhoVale(): boolean {
+  if (!corpo) return false;
+  return corpo.emRota() || (!!gestos?.desenhando() && sobrevivencia.obedece() && !corpo.tracoFeito());
+}
+
 function livePath(): void {
   if (!corpo || !mundo || !gestos || !world) return;
-  if (gestos.desenhando()) {
+  if (gestos.desenhando() && sobrevivencia.obedece()) {
     const pts = pontosMundoGest();
     if (pts.length >= 2) {
       // E3b: com a afinidade baixa ela hesita um pouco antes de seguir.
@@ -2774,7 +2795,7 @@ function livePath(): void {
       tracoStarted = true;
     }
   }
-  if (corpo.emRota() || gestos.desenhando()) {
+  if (caminhoVale()) {
     pathView?.update(
       corpo.traco,
       corpo.tracoT,
@@ -2822,6 +2843,15 @@ function rebasearJanela(dx: number, dz: number): void {
   }
   gestoCorpoInicio.x -= dx * PX;
   gestoCorpoInicio.y -= dz * PX;
+  // o toque que ainda espera virar evento e os bichos mirados também são locais
+  for (const p of [
+    ...bichosAlvo.map((b) => b.pos),
+    ...(toqueSolto ? [toqueSolto.ponto, ...toqueSolto.tocaveis.flatMap((t) => [t.pos, t.visto])] : []),
+  ]) {
+    if (!p) continue;
+    p.x -= dx * PX;
+    p.y -= dz * PX;
+  }
   ultimoCarimbo = null;
 }
 
@@ -3052,7 +3082,7 @@ function textoRelevo(extra = ''): string {
  * afetados e vai para o save. O tiro não deposita água: somente um rio/lago
  * adjacente pode encher naturalmente a cratera pelo sistema de água interativo.
  */
-function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }): void {
+function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }, cobrar: () => boolean = () => true): void {
   if (!corpo || !mapaJanela || !cenaJanela || !agua) return;
   const l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1;
   const arred = (v: number): number => Math.round(v * 100) / 100;
@@ -3072,6 +3102,8 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
     hud.setRelevo(textoRelevo(`recusado: ${recusa}`));
     return;
   }
+  // a fome só é gasta com o chão aceito
+  if (!cobrar()) return;
   const t0 = performance.now();
   // M-L9: a nuvem nasce no chão de ANTES do tiro (o que a cena ainda mostra)
   // ou na lâmina, se o centro do selo está na água.
@@ -3635,9 +3667,10 @@ const oclusaoAlvo = new THREE.Vector3();
 function atualizarCameraAuto(dt: number): void {
   if (!cameraAuto || !corpo || !gestos) return;
   let alvo: Vec2 | null = null;
-  if (corpo.traco.length && (corpo.emRota() || gestos.desenhando())) {
+  if (!caminhoVale()) return;
+  if (corpo.traco.length) {
     alvo = corpo.traco[corpo.traco.length - 1];
-  } else if (gestos.desenhando() && gestoPontosMundo.length) {
+  } else if (gestoPontosMundo.length) {
     alvo = gestoPontosMundo[gestoPontosMundo.length - 1];
   }
   if (!alvo) return;
@@ -3768,7 +3801,7 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
 }
 
-function syncViews(dt: number): void {
+function syncViews(dt: number, pausa: boolean): void {
   ossosFrescos = false;
   if (!world || !mundo || !corpo) return;
   const local = localDe(corpo.pos);
@@ -3780,7 +3813,7 @@ function syncViews(dt: number): void {
   // ANDAR NÃO É SÓ ROTA (2026-11-29): a inércia de chegada, a perseguição e o
   // VAGAR da autonomia movem o corpo com `emRota()` falso. Antes o clipe caía
   // em Idle e o lobo "travava duro" escorregando pelo chão.
-  const andando = corpo.emDeslocamento();
+  const andando = !pausa && corpo.emDeslocamento();
   const clipe = corpo.ataque
     ? 'Attack'
     : corpo.noAr()
@@ -3816,7 +3849,7 @@ function syncViews(dt: number): void {
   let fx = local.x;
   let fy = chaoY + 0.55;
   let fz = local.y;
-  if (corpo.traco.length >= 2 && (corpo.emRota() || gestos?.desenhando())) {
+  if (corpo.traco.length >= 2 && caminhoVale()) {
     const total = corpo.totalTraco();
     const restante = Math.max(0, total - corpo.tracoT);
     if (restante > 8) {
@@ -3988,11 +4021,17 @@ function loop(now: number): void {
     return;
   }
 
-  if (gestos) processar(gestos.tick(now));
-  teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
   // E5: o relatório noturno aberto pausa o corpo, o perigo e o relógio.
   const pausa = sobrevivencia.pausado();
-  const escala = pausa ? 0 : gestos?.planejando() ? gestosJson.planejamento.escala_tempo : 1;
+  if (gestos) {
+    // Na pausa o dedo não desenha nem segura: o gesto acaba, e o caminho já desenhado fica.
+    if (pausa) anularGesto(gestos.cancelarTudo(nowMs()), true);
+    if (intervalo > ENGASGO_MS) decidirDepoisDaFila();
+    else processar(gestos.tick(now));
+  }
+  if (sobrevivencia.obedece()) teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
+  else teclado?.ignorar(corpo);
+  const escala = pausa ? 0 : gestos?.planejando() && sobrevivencia.obedece() ? gestosJson.planejamento.escala_tempo : 1;
   const dtSim = dt * escala;
   // O passo de quem anda em segundos de JOGO (superfície, pegadas, neve da
   // copa): para com o relógio.
@@ -4077,9 +4116,10 @@ function loop(now: number): void {
     perigoView?.rosnado(l.x, l.y);
   }
   // E2b: segurar parado = cratera, à frente da criatura.
-  if (eventosCorpo.includes('cratera:pedido') && habilidades.cratera && sobrevivencia.habilidade('cratera')) editarRelevo('cratera');
-  // E2b: tiro = fogo — o impacto acende fogo (o gasto foi no toque). A
+  if (eventosCorpo.includes('cratera:pedido') && habilidades.cratera) editarRelevo('cratera', undefined, () => sobrevivencia.habilidade('cratera'));
+  // E2b: tiro = fogo — a fome sai no disparo, e o impacto acende fogo. A
   // posição vem rebaseada após o shift acima.
+  if (eventosCorpo.includes('tiro:disparo') && corpo.tiroComElemento) sobrevivencia.habilidade('fogo');
   for (const p of corpo.drenarImpactos()) {
     if (fogo) fogo.acender(mundo.celulaDe(p), ambienteDoFogo(0), agua ?? undefined);
     // R18: o fogo espanta e queima a microfauna perto do impacto.
@@ -4124,7 +4164,7 @@ function loop(now: number): void {
 
   livePath();
   desempenho.marca(F.caminho);
-  syncViews(dt);
+  syncViews(dt, pausa);
   desempenho.marca(F.camera);
   // L1.13c: o estado do relógio depois do avanço, uma vez (as partículas o reusam).
   let etQuadro: ReturnType<Tempo['estado']> | null = null;
@@ -4372,17 +4412,15 @@ function fecharQuadroDetalhado(preparando: boolean): void {
 }
 
 function onBarDown(e: PointerEvent): void {
-  barDrag = true;
-  barX = e.clientX;
+  giroDaBarra.baixar(e.pointerId, e.clientX);
   bar.setPointerCapture(e.pointerId);
 }
 function onBarMove(e: PointerEvent): void {
-  if (!barDrag) return;
-  rig.rotatePixels(e.clientX - barX);
-  barX = e.clientX;
+  const px = giroDaBarra.mover(e.pointerId, e.clientX);
+  if (px !== 0) rig.rotatePixels(px);
 }
-function onBarUp(): void {
-  barDrag = false;
+function onBarUp(e: PointerEvent): void {
+  giroDaBarra.soltar(e.pointerId);
 }
 
 function onDown(e: PointerEvent): void {
@@ -4402,7 +4440,7 @@ function onDown(e: PointerEvent): void {
   gestoPontosMundo = [];
   gestoIndice = 0;
   cameraAutoDelay = CAMERA_AUTO_DELAY;
-  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs());
+  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
 }
 
 function onMove(e: PointerEvent): void {
@@ -4419,11 +4457,11 @@ function onMove(e: PointerEvent): void {
       gestoPontosMundo = [];
       gestoIndice = 0;
       cameraAutoDelay = CAMERA_AUTO_DELAY;
-      gestos.recomecar(p, nowMs());
+      gestos.recomecar(p, quandoFoi(e));
       tracoStarted = false;
     }
   }
-  gestos.mover(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs());
+  gestos.mover(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
   // Aqui NÃO se refaz a rota: o laço chama `livePath()` uma vez por quadro. Um
   // `livePath` por evento de ponteiro repetia Douglas-Peucker + limpeza +
   // marcas dezenas de vezes no mesmo quadro e deixava o arrasto pesado.
@@ -4432,13 +4470,16 @@ function onMove(e: PointerEvent): void {
 function onUp(e: PointerEvent): void {
   const doGesto = dedos.soltar(e.pointerId);
   if (!gestos || !doGesto) return;
+  const t = quandoFoi(e);
+  // o toque anterior, vencido, sai com o retrato dele (o de baixo o trocaria); o segurar não nasce na subida
+  processar(gestos.tick(t, true));
   // E2b: o que estava sob o dedo AO SOLTAR (o toque só vira evento depois da
   // janela do duplo, e o bicho anda nesse meio tempo).
   if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando()) {
     const ponto = mundoDeTela({ x: e.clientX, y: e.clientY });
     toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), t: nowMs() };
   }
-  processar(gestos.soltar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs()));
+  processar(gestos.soltar(e.pointerId, { x: e.clientX, y: e.clientY }, t));
   // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
 }
 
@@ -4446,12 +4487,13 @@ function onUp(e: PointerEvent): void {
  * TOQUE INTERROMPIDO (B2, decisão do operador 2026-12-02): `pointercancel` NÃO
  * é soltar. O que o toque começou é anulado — o traço ao vivo deixa de ser
  * caminho, o segurar não deixa cauda nem termina a habilidade — e nada do que
- * a soltura faria (tiro, pulo, fechar a rota) acontece.
+ * a soltura faria (tiro, pulo, fechar a rota) acontece. `ficaRota` (a pausa): o
+ * caminho já desenhado continua valendo.
  */
-function anularGesto(estado: GestoCancelado | null): void {
+function anularGesto(estado: GestoCancelado | null, ficaRota = false): void {
   if (!estado) return;
   if (corpo) {
-    if (estado.desenhando && tracoStarted) corpo.cancelarRota();
+    if (estado.desenhando && tracoStarted && !ficaRota) corpo.cancelarRota();
     if (estado.segurando) corpo.cancelarSegurar();
   }
   tracoStarted = false;
@@ -4468,6 +4510,7 @@ function onCancel(e: PointerEvent): void {
 /** App/aba em segundo plano com o dedo na tela: o toque foi interrompido. */
 function cancelarToquesAtivos(): void {
   dedos.limpar();
+  giroDaBarra.limpar();
   if (gestos) anularGesto(gestos.cancelarTudo(nowMs()));
 }
 
@@ -4520,6 +4563,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       (correSobreAgua() ? 1 : fatorVau(profundidadeAguaEm(origemMundo.x + x / PX, origemMundo.y + y / PX))),
     ganhoEnergia: (x, y) =>
       superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX) : 0,
+    emChamas: (x, y) => queimandoEm(origemMundo.x + x / PX, origemMundo.y + y / PX),
   };
 
   // Jogo novo depois da brotação (dia 9 da primavera, 9 h): copa já cheia.

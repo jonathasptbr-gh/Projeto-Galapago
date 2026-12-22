@@ -126,6 +126,24 @@ class Jogo {
 const correndo = (j: Jogo): boolean => j.corpo.correndo();
 
 describe('corrida travada — do toque até parar', () => {
+  it.each([[200, 0], [150, 60], [150, -60], [120, 100]])('o arrasto que começa devagar (%i, %i) também trava a corrida', (dx, dy) => {
+    for (const px of [2, 3, 5]) {
+      const j = new Jogo();
+      j.tracoComum(600);
+      j.segurar();
+      expect(correndo(j)).toBe(true);
+      const l = Math.hypot(dx, dy);
+      // do limiar em diante, uns quadros de poucos px; depois o arrasto de sempre
+      j.arrastar((dx / l) * 18, (dy / l) * 18, 1);
+      j.arrastar((dx / l) * px * 2, (dy / l) * px * 2, 2);
+      j.arrastar(dx, dy);
+      j.soltar();
+      j.rodar(0.2);
+      expect(j.eventos).not.toContain('rota:fim');
+      expect(correndo(j)).toBe(true);
+    }
+  });
+
   it('arrastar o mesmo dedo troca a rota sem parar a corrida, e ao soltar ela segue correndo', () => {
     const j = new Jogo();
     j.travar(500, 120);

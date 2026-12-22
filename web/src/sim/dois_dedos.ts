@@ -13,7 +13,8 @@
  *   giro leva o que o meio já andou (soma igual à da barra).
  * - **Um desenhando e o outro arrastando**: com o primeiro dedo já desenhando o
  *   caminho, o segundo só gira a câmera; o primeiro continua no gesto e o
- *   caminho não é cancelado.
+ *   caminho não é cancelado. O papel é do dedo, não da ordem: o da câmera fica
+ *   nela até sair, e outro dedo que desça desenha um caminho novo.
  *
  * O giro é o da barra: o arraste LATERAL em px vai para `CameraRig.rotatePixels`
  * (0,35°/px, a mesma direção). No giro de dois dedos conta o ponto do meio
@@ -65,6 +66,34 @@ export interface MovimentoDedos {
   doGesto: boolean;
 }
 
+/**
+ * A BARRA do topo gira a câmera pelo ponto do meio dos dedos que estão nela: um
+ * segundo dedo não faz a vista saltar, e o que fica continua girando.
+ */
+export class BarraGiro {
+  private readonly dedos = new Map<number, number>();
+
+  baixar(id: number, x: number): void {
+    this.dedos.set(id, x);
+  }
+
+  /** px de arraste para `rotatePixels` (0: o dedo não desceu na barra). */
+  mover(id: number, x: number): number {
+    const antes = this.dedos.get(id);
+    if (antes === undefined) return 0;
+    this.dedos.set(id, x);
+    return (x - antes) / this.dedos.size;
+  }
+
+  soltar(id: number): void {
+    this.dedos.delete(id);
+  }
+
+  limpar(): void {
+    this.dedos.clear();
+  }
+}
+
 export class DoisDedos {
   modo: ModoDedos = 'livre';
   private readonly dedos = new Map<number, PontoTela>();
@@ -112,6 +141,11 @@ export class DoisDedos {
         this.comecarPar(outro, id, altura);
         return 'dois_dedos';
       }
+      case 'giro_traco':
+        // O dedo do traço saiu e o da câmera ficou: o novo é outra vez o do traço.
+        if (this.primeiro !== -1) return 'ignorar';
+        this.primeiro = id;
+        return 'um_dedo';
       default:
         return 'ignorar';
     }

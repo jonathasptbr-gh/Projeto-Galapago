@@ -1,3 +1,4 @@
+import { clamp01 } from './rng';
 import { type Vec2, distance } from './vec';
 
 /**
@@ -23,6 +24,29 @@ export interface Tocavel {
   pos: Vec2;
   /** Raio do corpo (px). */
   raio: number;
+  /** Onde o MEIO do corpo aparece no plano em que o dedo é lido (`pontoVisto`); sem ele, só o pé conta. */
+  visto?: Vec2;
+}
+
+/**
+ * O dedo é lido no plano do chão DELA. Um ponto `alturaM` acima desse plano (o
+ * corpo do bicho, ou ele inteiro num barranco) aparece deslocado para longe da
+ * câmera: `olhar` é o rumo da câmera (y para baixo é negativo). O deslocamento
+ * é em px da sim.
+ */
+export function pontoVisto(pos: Vec2, alturaM: number, olhar: { x: number; y: number; z: number }, px: number): Vec2 {
+  if (!(olhar.y < -1e-3) || !Number.isFinite(alturaM)) return { ...pos };
+  const k = (alturaM / -olhar.y) * px;
+  return { x: pos.x + olhar.x * k, y: pos.y + olhar.z * k };
+}
+
+/** Distância do ponto ao que se vê do tocável: do pé ao meio do corpo. */
+function distanciaVista(p: Vec2, t: Tocavel): number {
+  if (!t.visto) return distance(p, t.pos);
+  const dx = t.visto.x - t.pos.x, dy = t.visto.y - t.pos.y;
+  const l2 = dx * dx + dy * dy;
+  const k = l2 > 0 ? clamp01(((p.x - t.pos.x) * dx + (p.y - t.pos.y) * dy) / l2) : 0;
+  return distance(p, { x: t.pos.x + dx * k, y: t.pos.y + dy * k });
 }
 
 export type ResultadoToque =
@@ -40,7 +64,7 @@ export function tocavelEm(ponto: Vec2, tocaveis: readonly Tocavel[], folgaPx: nu
   let melhor: Tocavel | null = null;
   let melhorD = Infinity;
   for (const t of tocaveis) {
-    const d = distance(ponto, t.pos) - t.raio;
+    const d = distanciaVista(ponto, t) - t.raio;
     if (d <= folgaPx && d < melhorD) {
       melhor = t;
       melhorD = d;

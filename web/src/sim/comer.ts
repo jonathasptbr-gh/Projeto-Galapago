@@ -200,6 +200,11 @@ export function naBeira(prof: (x: number, z: number) => number, x: number, z: nu
 
 // --- a decisão do quadro ------------------------------------------------------
 
+/** Depois de um gole: segue bebendo? Só até encher (a sede cai um pouco a cada quadro, e nunca seria lida cheia). */
+export function segueBebendo(sede: number, teto: number): boolean {
+  return sede < teto;
+}
+
 export type AcaoComer = 'nada' | 'morder' | 'beber';
 
 /**

@@ -117,6 +117,32 @@ test('dois dedos giram a câmera; o segundo dedo gira sem cancelar o caminho', a
     });
   });
 
+  await test.step('com o dedo da câmera na tela, o outro desenha de novo; parado no fim do traço, ela chega e para', async () => {
+    const corpo = () => page.evaluate(() => {
+      const c = window.__GALAPAGO__.corpo;
+      return { emRota: c.emRota(), feito: c.tracoFeito(), anda: c.emDeslocamento(), x: c.pos.x, y: c.pos.y };
+    });
+    // desenha com o 1, gira com o 2, o 1 sai e um dedo novo desenha
+    await toque('touchStart', [[120, 560, 1]]);
+    for (let k = 1; k <= 5; k++) await toque('touchMove', [[120 + k * 10, 560, 1]]);
+    await toque('touchStart', [[170, 560, 1], [300, 300, 2]]);
+    await toque('touchEnd', [[170, 560, 1]]); // no CDP, a lista do touchEnd é a dos dedos que saem
+    await quadro();
+    await page.evaluate(() => window.__GALAPAGO__.corpo.cancelarRota());
+    await toque('touchStart', [[300, 300, 2], [180, 560, 3]]);
+    for (let k = 1; k <= 4; k++) await toque('touchMove', [[300, 300, 2], [180, 560 - k * 12, 3]]);
+    await expect.poll(async () => (await corpo()).emRota, { message: 'o traço novo vale com o dedo da câmera na tela' }).toBe(true);
+    // o dedo fica: ela chega ao fim e não recomeça
+    await expect.poll(async () => { const c = await corpo(); return c.feito && !c.anda; }, { timeout: 240_000 }).toBe(true);
+    const chegou = await corpo();
+    await page.evaluate(() => { window.__GALAPAGO__.corpo._autoEspera = 1e9; });
+    for (let k = 0; k < 6; k++) await quadro();
+    expect(await corpo()).toEqual(chegou);
+    await toque('touchEnd', []);
+    await quadro();
+    expect(await corpo()).toEqual(chegou);
+  });
+
   // B71: ela bate na árvore com o dedo ainda desenhando. O traço em curso não
   // a põe de novo a andar; o toque novo, sim.
   await test.step('a batida na árvore encerra o traço em curso; um traço novo a leva', async () => {

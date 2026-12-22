@@ -239,6 +239,8 @@ export interface RegraTerreno {
   fatorVelocidade(x: number, y: number): number;
   /** Bônus de gasto de energia no sprint (0..1; 0 = chão neutro). */
   ganhoEnergia(x: number, y: number): number;
+  /** O chão está em chamas ali? O passeio sozinho não entra. */
+  emChamas?(x: number, y: number): boolean;
 }
 
 export interface Marca {
@@ -356,6 +358,17 @@ export class Corpo {
   // o desenho CRU, as marcas de ataque e os efeitos vivos
   traco: Vec2[] = [];
   tracoT = 0; // arco JÁ ANDADO do traço cru (a linha apaga)
+  /** Quantos pontos o desenho ao vivo tinha quando foi adotado, e onde (índice, ponto) o traço de agora começa nele. */
+  _tracoN = 0;
+  _tracoCorte: { n: number; de: Vec2 } | null = null;
+  /**
+   * O traço do dedo que ainda está na tela já acabou (chegou ao fim ou foi desfeito):
+   * quantos pontos tinha e o último. Com o dedo parado nada recomeça; se ele segue,
+   * só o pedaço novo vale.
+   */
+  _tracoFeito: { n: number; fim: Vec2 } | null = null;
+  /** A próxima rota aceita começa do zero: o primeiro pedaço do desenho pode ser curto demais para virar rota. */
+  _recomeco: '' | 'traco' | 'pedaco' = '';
   marcas: Marca[] = []; // {tipo, ponto, chave, dir, ...} a acender (batidas)
   efeitos: EfeitoTiro[] = []; // tiros vivos (o jogo desenha)
   /** Impactos dos tiros dirigidos; a apresentação abre cratera no mundo. */
@@ -533,10 +546,6 @@ export class Corpo {
     return this._inerciaT > 0;
   }
 
-  emAutonomia(): boolean {
-    return !this.emRota() && !this.emInercia() && !this._diretaAtiva;
-  }
-
   /** Está andando pela DIREÇÃO DIRETA (teclado)? */
   dirigindo(): boolean {
     return this._diretaAtiva;
@@ -596,16 +605,28 @@ export class Corpo {
   }
 
   /**
-   * O corpo está se DESLOCANDO agora? Junta as quatro marchas que não são
+   * O corpo está se DESLOCANDO agora? Junta à rota as marchas que não são
    * rota: a inércia de chegada, a perseguição final e o VAGAR da autonomia
-   * (que anda mesmo com `emRota()` falso). A apresentação usa isto para não
-   * deixar o lobo em Idle escorregando pelo chão (2026-11-29).
+   * (que anda mesmo com `emRota()` falso). Ter rota não basta: segurada
+   * (`segurada`) ou barrada, ela está parada. A apresentação escolhe por aqui
+   * entre andar e parar, e o jogo, se ela pode comer, beber e morder.
    */
   emDeslocamento(): boolean {
-    if (this._diretaAtiva) return !this._barrado;
-    if (this.emRota() || this.emInercia()) return true;
-    if (this._perseguindo) return true;
-    return this.emAutonomia() && this.autonomia === 'vagar';
+    if (this.segurada()) return false;
+    if (this._diretaAtiva || this.emRota()) return !this._barrado;
+    if (this.emInercia()) return true;
+    if (this._perseguindo) return !this._barrado;
+    return this.autonomia === 'vagar';
+  }
+
+  /** Parada sem ser pelo caminho, com ou sem rota: apagada, atordoada, hesitando, carregando o tiro ou na pausa dele. */
+  segurada(): boolean {
+    return this.bloqueio.quieta || this.atordoado() || this.hesitarS > 0 || this._pausaT > 0 || this._cargaAtiva;
+  }
+
+  /** O traço ao vivo já foi andado até o fim (ou desfeito), com o dedo ainda na tela? */
+  tracoFeito(): boolean {
+    return this._tracoFeito !== null;
   }
 
   /**
@@ -694,6 +715,8 @@ export class Corpo {
     // Os pontos andaram no lugar: os arcos são refeitos com as contas da origem nova.
     this._arcosTracoDe = null;
     for (const p of this.rota) mexer(p);
+    if (this._tracoCorte) mexer(this._tracoCorte.de);
+    if (this._tracoFeito) mexer(this._tracoFeito.fim);
     for (const m of this.marcas) mexer(m.ponto);
     for (const e of this.efeitos) mexer(e.pos);
     for (const p of this.impactos) mexer(p);
@@ -800,7 +823,8 @@ export class Corpo {
 
   /**
    * TRAÇO AO VIVO (v0.7): a rota é refeita a cada quadro com o desenho até
-   * agora; a criatura já caminha por ela. `pontos[0]` é a ORIGEM congelada.
+   * agora; a criatura já caminha por ela. `pontos[0]` é a ORIGEM congelada, e a
+   * lista só cresce até o próximo `inicio`.
    */
   tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: Alvo[] = []): string {
     return this._adotarTraco(pontos, mundo, inicio, alvos);
@@ -809,19 +833,42 @@ export class Corpo {
   /** Guarda o traço cru, monta a rota e as marcas (travessias). */
   _adotarTraco(pontos: Vec2[], mundo: Mundo, inicio: boolean, alvos: Alvo[]): string {
     if (pontos.length < 2) return 'recusado: caminho vazio';
-    if (inicio) this.tracoT = 0;
-    this.traco = pontos.map((p) => ({ ...p }));
+    if (inicio) {
+      this._tracoCorte = null;
+      this._tracoFeito = null;
+      this._recomeco = 'traco';
+      this.tracoT = 0;
+    } else if (this._tracoFeito) {
+      const { n, fim } = this._tracoFeito;
+      // o dedo parado treme uns px: só conta o que passa da folga de chegada
+      if (pontos.length <= n || distance(pontos[pontos.length - 1], fim) <= (this.rotaCfg.chegada_px ?? 12)) {
+        return 'ok: traço já andado';
+      }
+      this._tracoCorte = { n, de: { ...this.pos } };
+      this._tracoFeito = null;
+      this._recomeco = 'pedaco';
+      this.tracoT = 0;
+    }
+    this._tracoN = pontos.length;
+    const corte = this._tracoCorte;
+    this.traco = (corte ? [corte.de, ...pontos.slice(corte.n)] : pontos).map((p) => ({ ...p }));
     let nova = this._pontosDeRota(this.traco, this._mundoDoPasso(mundo));
     if (!nova.length) return 'recusado: caminho curto';
-    if (inicio) {
+    if (this._recomeco === 'traco') {
       // ela andou enquanto o dedo descia: põe NA FRENTE o trecho que a traz de
       // volta ao começo do traço (depois da simplificação).
       const base = { ...this.pos };
       if (distance(base, nova[0]) > (this.rotaCfg.chegada_px ?? 12)) nova = [base, ...nova];
     }
-    this._guardarRota(nova, inicio);
+    this._guardarRota(nova, this._recomeco !== '');
+    this._recomeco = '';
     this._montarMarcas(alvos);
     return `ok: rota de ${Math.trunc(this.totalRota)} px`;
+  }
+
+  /** O traço de agora acabou (chegou ou foi desfeito): o dedo que ficou na tela não o recomeça. */
+  _encerrarTraco(): void {
+    if (this.traco.length) this._tracoFeito = { n: this._tracoN, fim: { ...this.traco[this.traco.length - 1] } };
   }
 
   /**
@@ -861,6 +908,7 @@ export class Corpo {
   _guardarRota(nova: Vec2[], reiniciar: boolean): void {
     // MARCHA (v0.45): sair do repouso decide de novo; crescer o traço só PROMOVE.
     const partindo = this.rota.length === 0 && !this.emInercia();
+    const andava = !partindo && !this._barrado && !this.segurada();
     this.rota = nova;
     this.totalRota = comprimento(this.rota);
     if (partindo) this.trote = false;
@@ -888,7 +936,8 @@ export class Corpo {
       this._contornoS = 0;
       this._contornoPx = 0;
       this._contornoPos = this.pos;
-      this._dirSuave = ZERO();
+      // andando, ela vira a partir do rumo em que vai (o traço para trás a fazia deslizar de costas)
+      this._dirSuave = andava && length(this.olhar) > 0.01 ? { ...this.olhar } : ZERO();
       this._olharSuave = ZERO();
       // um traço ao vivo que CONTINUA um SEGURAR não corta o sprint nem a cauda
       if (!this._sprint) this._sprintCaudaT = 0;
@@ -959,7 +1008,9 @@ export class Corpo {
         }
       }
       if (melhor.x === 0 && melhor.y === 0 && melhorD >= limite) continue;
-      const chave = `batida:${a.id}:${Math.round(melhor.x)},${Math.round(melhor.y)}`;
+      // uma batida por alvo em cada traço: ele anda (e o empurrão o move), e a
+      // chave com o ponto renascia a cada quadro com o dedo na tela
+      const chave = `batida:${a.id}`;
       if (this._disparadas[chave] || this._temMarca(chave)) continue;
       this.marcas.push({
         tipo: 'batida',
@@ -1107,6 +1158,7 @@ export class Corpo {
   cancelarRota(): boolean {
     const havia =
       this.rota.length > 0 || this.traco.length > 0 || this.emInercia() || this._perseguindo;
+    this._encerrarTraco();
     this.rota = [];
     this._arcosRota = [];
     this.rotaT = 0;
@@ -1331,20 +1383,29 @@ export class Corpo {
   }
 
   /**
-   * O pouso do bote: se a célula não é andável (objeto, falésia), recua pela
-   * linha do salto até a última andável; depois, o ESBARRÃO concentrado em
+   * O pouso do bote: se ela não cabe ali (célula não andável, falésia, dentro
+   * de um tronco ou de uma pedra alta), recua pela linha do salto até o último
+   * ponto em que cabe; depois, o ESBARRÃO concentrado em
    * quem estiver no raio do pouso (o empurrão do bote é maior que o da batida).
    */
   _pousarBote(mundo: Mundo, alvos: Alvo[]): void {
     this._bote = false;
-    if (!mundo.andavel(mundo.celulaDe(this.pos), SUPERFICIE)) {
+    const real = this._mundoReal ?? mundo, lim = this.limitesContato();
+    // dentro do tronco de árvore ou da pedra alta (o tronco-ponte é chão: ela pousa em cima)
+    const cabe = (p: Vec2): boolean =>
+      mundo.andavel(mundo.celulaDe(p), SUPERFICIE) &&
+      !colisoresDe(real).perto(p, p, 2 * mundo.celulaPx).some((c) => {
+        const r = c.ponte ? 0 : this._raioContato(real, c, lim, true);
+        return r > 0 && distanciaAoEixo(p, c) < r;
+      });
+    if (!cabe(this.pos)) {
       const de = this._boteDe;
       const total = distance(de, this.pos);
       const dir = total > 0.01 ? normalized(sub(this.pos, de)) : ZERO();
       let ok = { ...de };
       for (let s = 0; s <= total; s += 4) {
         const p = add(de, mul(dir, s));
-        if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE)) ok = p;
+        if (cabe(p)) ok = p;
       }
       this.pos = ok;
     }
@@ -1449,6 +1510,8 @@ export class Corpo {
       return 'ok: sprint';
     }
     this._sprint = false;
+    // segurar no fim do caminho é querer correr: ela ainda anda, e a cratera é de quem está parada
+    if (this.emInercia() || this._perseguindo) return 'recusado: andando';
     return this._cmdHabilidade();
   }
 
@@ -1626,12 +1689,12 @@ export class Corpo {
   }
 
   /** Raio inflado (px) do colisor para ESTE corpo agora; 0 = ela passa. */
-  _raioContato(mundo: Mundo, c: Colisor, lim: Limites): number {
+  _raioContato(mundo: Mundo, c: Colisor, lim: Limites, semFolga = this._correndo() || this._semFolga): number {
     const px = mundo.celulaPx;
     if (c.tipo === 'arvore') {
       // a cratera tirou a árvore: o colisor some junto
       if (c.celula && mundo.bloqueio(c.celula, SUPERFICIE) !== 'objeto') return 0;
-      return c.raio + (lim.raioCorpo + (this._correndo() || this._semFolga ? 0 : lim.folgaArvore)) * px;
+      return c.raio + (lim.raioCorpo + (semFolga ? 0 : lim.folgaArvore)) * px;
     }
     if (c.altura <= lim.passaPorCima) return 0;
     // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
@@ -1675,7 +1738,11 @@ export class Corpo {
     this.eventos.push(evento);
   }
 
-  /** Em cima, o centro dela volta para perto do eixo (até `ponte_centro_fracao` × o raio). */
+  /**
+   * Em cima, o centro dela volta para perto do eixo (até `ponte_centro_fracao` × o raio),
+   * no máximo meio passo por passo: o puxão nunca desfaz o passo inteiro, senão, com o
+   * traço indo de lado, ela galopava sem sair do lugar em cima do tronco.
+   */
   _centrarNaPonte(p: Vec2, c: Colisor, passo: number): Vec2 {
     const e = sub(c.b, c.a);
     const no = add(c.a, mul(e, tNoEixo(p, c)));
@@ -1683,7 +1750,7 @@ export class Corpo {
     const len = length(off);
     const lim = c.raio * clamp(this._contato.ponte_centro_fracao, 0, 1);
     if (len <= lim) return p;
-    const novoLen = Math.max(lim, len - Math.max(passo, (len - lim) * 0.5));
+    const novoLen = Math.max(lim, len - passo * 0.5);
     return add(no, mul(off, novoLen / len));
   }
 
@@ -1842,6 +1909,12 @@ export class Corpo {
     this._atualizarHabilidade(dt);
     this._atualizarEfeitos(dt, alvos);
     this._turboT = Math.max(this._turboT - dt, 0);
+    // o bicho mirado pelo fim do traço foi embora ou morreu: a mira sai, e ela não o persegue
+    if (this.miraFinalId !== '' && !this._vivo(alvos, this.miraFinalId)) {
+      this.miraFinalId = '';
+      this._perseguindo = false;
+      this.eventos.push('mira_final:perde');
+    }
     this._sprintCaudaT = Math.max(this._sprintCaudaT - dt, 0);
     // E1b: sede zerada corta a corrida em curso (sem cauda).
     if (this.bloqueio.correr && (this._sprint || this._sprintCaudaT > 0)) {
@@ -1867,8 +1940,12 @@ export class Corpo {
     // GOLPE DO INIMIGO (v0.14): o empurrão desliza e, atordoada, ela não anda
     if (length(this._empurraoExt) > 0.01) this._aplicarEmpurrao(dt, mundo);
     if (this.atordoadoT > 0) return;
-    // E1b: apagada (sono zerado), ela fica deitada onde está.
-    if (this.bloqueio.quieta) return;
+    // E1b: apagada (sono zerado), ela fica deitada onde está, sem passeio nem embalo pendentes.
+    if (this.bloqueio.quieta) {
+      this.autonomia = 'parado';
+      this._inerciaT = 0;
+      return;
+    }
     // E3b: afinidade baixa — ela hesita um pouco antes de seguir o traço.
     if (this.hesitarS > 0) {
       this.hesitarS = Math.max(0, this.hesitarS - dt);
@@ -1899,6 +1976,12 @@ export class Corpo {
     else if (this.bloqueio.passeio) this.autonomia = 'parado';
     else this._autonomia(dt, mundo);
     this._checarMarcas(alvos);
+  }
+
+  /** O alvo `id` ainda existe? O bicho que some segue na lista, com a última posição. */
+  _vivo(alvos: Alvo[], id: string): boolean {
+    const a = porId(alvos, id);
+    return !!a && reage(a);
   }
 
   /** Desliza o empurrão externo até gastá-lo; o mundo corta o passo. */
@@ -1940,8 +2023,10 @@ export class Corpo {
       2
     );
     const proj = this._projetar(base, esperado);
-    // teto de segurança: um cruzamento/laço não pode "teleportar" para o fim
-    this.rotaT = Math.min(proj.s, this.rotaT + Math.max(esperado * 4, 24));
+    // teto de segurança: um cruzamento/laço não pode "teleportar" para o fim.
+    // Piso: o caminho andado não volta. No contorno de um sólido a projeção
+    // saltava para a perna já andada, e ela refazia a ponta sem fim.
+    this.rotaT = clamp(proj.s, this.rotaT, this.rotaT + Math.max(esperado * 4, 24));
     if (this.rotaT >= this.totalRota - (this.rotaCfg.parada_px ?? 4)) {
       return this._terminarRota(alvos);
     }
@@ -1960,7 +2045,16 @@ export class Corpo {
     if (!this.noAr()) this._puloAutoVel = 0;
     else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);
     // ALVO: o ponto MAIS LONGE da estrada que a linha reta alcança andando
-    const alvo = this._alvoVisivel(base, mundo);
+    let alvo = this._alvoVisivel(base, mundo);
+    // Chegou à continuação do traço depois do obstáculo: o avanço passa para lá.
+    // Sem isso ele fica preso antes da ponta de um vaivém, e ela gira em volta
+    // da mira (o raio é o da curva mais fechada que ela faz nesta velocidade).
+    const giroRad = degToRad(Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 1));
+    const raioCurva = Math.max(this.rotaCfg.chegada_px ?? 12, (passo / Math.max(dt, 1e-6) / giroRad) * 1.2);
+    if (alvo.contorno && alvo.s > this.rotaT && distance(base, this._pontoEmRota(alvo.s)) <= raioCurva) {
+      this.rotaT = alvo.s;
+      alvo = this._alvoVisivel(base, mundo);
+    }
     const contorno = alvo.contorno;
     const sAlvo = alvo.s;
     const centro = this._pontoEmRota(sAlvo);
@@ -2227,9 +2321,9 @@ export class Corpo {
         // decide (`caminhoLivre` abaixo), pela inclinação.
         const nivelOk = Boolean(mundo.relevo) || mundo.altura(cT) <= alturaBase + 0.5;
         if (
-          mundo.bloqueio(cT, SUPERFICIE) === '' &&
           nivelOk &&
-          distance(pT, base) <= contornoRaio
+          distance(pT, base) <= contornoRaio &&
+          !this._ocupado(pT, mundo)
         ) {
           sTerra = sV;
           contorno = true;
@@ -2470,14 +2564,17 @@ export class Corpo {
     return base;
   }
 
+  /** O corpo não cabe em `p`: célula bloqueada, ou dentro de um colisor fino (a célula da árvore é chão). */
+  _ocupado(p: Vec2, mundo: Mundo): boolean {
+    const real = this._mundoReal ?? mundo, lim = this.limitesContato();
+    return mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) !== ''
+      || colisoresDe(real).perto(p, p, 2 * mundo.celulaPx).some((c) => distanciaAoEixo(p, c) < this._raioContato(real, c, lim) + 1);
+  }
+
   /** B75: o primeiro ponto livre do traço (px de arco) depois do obstáculo que a barrou em `_contornoS`. */
   _depoisDoObstaculo(mundo: Mundo): number {
-    const real = this._mundoReal ?? mundo, lim = this.limitesContato(), px = mundo.celulaPx;
-    const ocupado = (s: number): boolean => {
-      const p = this._pontoEmRota(s);
-      return mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) !== ''
-        || colisoresDe(real).perto(p, p, 2 * px).some((c) => distanciaAoEixo(p, c) < this._raioContato(real, c, lim) + 1);
-    };
+    const px = mundo.celulaPx;
+    const ocupado = (s: number): boolean => this._ocupado(this._pontoEmRota(s), mundo);
     const fim = this.totalRota, passo = px / 8;
     let s = Math.min(this._contornoS, fim);
     const naoAchou = Math.min(s + 2 * px, fim);
@@ -2711,6 +2808,7 @@ export class Corpo {
     this._desvioAngulo = 0;
     this._sprint = false;
     this.marcas = [];
+    this._encerrarTraco();
     this._autoDestino = fim;
     this._autoT = 3.3; // decide JÁ quando a pausa abaixo terminar
     // PAUSA MÍNIMA depois de um caminho (o operador pediu 5 s em 2026-11-29):
@@ -2878,8 +2976,21 @@ export class Corpo {
       return;
     }
     this._barrado = false;
-    this.olhar = normalized(sub(novo, this.pos));
+    this._virarPara(sub(novo, this.pos), dt);
     this.pos = novo;
+  }
+
+  /** Vira o olhar para `dir` no ritmo do giro da rota (sem rota: o passeio e a perseguição). */
+  _virarPara(dir: Vec2, dt: number): void {
+    this.olhar = this._suavizarDirecao(
+      this.olhar, dir, dt,
+      Math.max(this.rotaCfg.giro_suavidade ?? 10, 0),
+      Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0)
+    );
+  }
+
+  _emChamas(p: Vec2): boolean {
+    return this.terreno?.emChamas?.(p.x, p.y) === true;
   }
 
   _autonomia(dt: number, mundo: Mundo): void {
@@ -2904,21 +3015,30 @@ export class Corpo {
       this._autoEspera = 0.6;
       return;
     }
-    // vaguear é DEVAGAR
-    const vel = this.velocidade * 0.35;
+    // vira para o destino antes de sair (o corpo inteiro girava num quadro)
+    this._virarPara(v, dt);
+    if (dot(this.olhar, normalized(v)) < 0.5) return;
+    // vaguear é DEVAGAR, e a fase, a fraqueza e o chão valem como na rota
+    const vel = this.velocidade * 0.35 * this.fatorVelocidade * this._fatorTerreno() * mundo.fatorInclinacao(base);
     const passoV = mul(normalized(v), Math.min(vel * dt, length(v)));
     const novo = mundo.limitarSegmento(base, add(base, passoV), SUPERFICIE);
+    if (this._emChamas(novo) && !this._emChamas(base)) {
+      // o fogo chegou ao caminho: escolhe outro rumo
+      this._autoDestino = base;
+      return;
+    }
     if (distance(novo, base) < 0.01) {
       this._autoEspera = 0.5;
       return;
     }
-    this.olhar = normalized(sub(novo, base));
     this.pos = novo;
   }
 
   _decidirAutonomia(mundo: Mundo): void {
     const dado = this.rng.next();
-    if (dado < 0.45) {
+    // no meio das chamas ela não fica: o próximo passeio é para fora
+    const queimando = this._emChamas(this.pos);
+    if (dado < 0.45 && !queimando) {
       this.autonomia = 'parado';
       this._autoEspera = this.rng.range(0.8, 2.0);
       return;
@@ -2927,13 +3047,39 @@ export class Corpo {
     for (let i = 0; i < 8; i++) {
       const ang = this.rng.range(0, TAU);
       const p = add(this.pos, mul(fromAngle(ang), this.rng.range(30, 80)));
-      if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE)) {
+      if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE) && !this._emChamas(p) && (queimando || !this._chamasNoCaminho(p))) {
         this._autoDestino = p;
         return;
       }
     }
+    // o fogo é maior que um passeio: vai para a beira mais perto
+    const saida = queimando ? this._saidaDasChamas(mundo) : null;
+    if (saida) {
+      this._autoDestino = saida;
+      return;
+    }
     this.autonomia = 'parado';
     this._autoEspera = 1.0;
+  }
+
+  /** O ponto sem chamas mais perto, em linha reta por chão livre, até 16 m. */
+  _saidaDasChamas(mundo: Mundo): Vec2 | null {
+    const giro = this.rng.range(0, TAU);
+    for (let d = 32; d <= 512; d += 16) {
+      for (let k = 0; k < 16; k++) {
+        const p = add(this.pos, mul(fromAngle(giro + (k * TAU) / 16), d));
+        if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE) && !this._emChamas(p) && mundo.caminhoLivre(this.pos, p, SUPERFICIE)) return p;
+      }
+    }
+    return null;
+  }
+
+  /** Há chamas na reta até `p` (de meia em meia célula)? */
+  _chamasNoCaminho(p: Vec2): boolean {
+    if (!this.terreno?.emChamas) return false;
+    const n = Math.ceil(distance(this.pos, p) / 16);
+    for (let i = 1; i < n; i++) if (this._emChamas(lerp(this.pos, p, i / n))) return true;
+    return false;
   }
 
   _atualizarPulo(dt: number, mundo?: Mundo, alvos: Alvo[] = []): void {

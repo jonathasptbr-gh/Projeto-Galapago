@@ -23,8 +23,8 @@ describe('sensibilidade do traço (slider, 2026-12-15)', () => {
   it('o mesmo arrasto rende traço proporcional ao multiplicador', () => {
     const a = { x: 0, y: 0 };
     const b = { x: 10, y: 0 };
-    const um = passoTraco({ x: 0, y: 0 }, a, b, 2 * 1, 96)!;
-    const dois = passoTraco({ x: 0, y: 0 }, a, b, 2 * 2, 96 * 2)!;
+    const um = passoTraco({ x: 0, y: 0 }, a, b, 2 * 1)!;
+    const dois = passoTraco({ x: 0, y: 0 }, a, b, 2 * 2)!;
     expect(um.x).toBeCloseTo(20, 6);
     expect(dois.x).toBeCloseTo(40, 6);
   });

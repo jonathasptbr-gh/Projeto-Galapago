@@ -1887,7 +1887,7 @@ describe('fim de rota: trote e pausa', () => {
     const [m, c] = setup(MAPA);
     checar(c.comandar({ acao: 'mover', pontos: [v2(220, 48)] }, m, []).startsWith('ok'), 'rota');
     ateParar(c, m);
-    checar(c.emAutonomia(), 'parou de andar');
+    checar(!c.emRota() && !c.emInercia(), 'parou de andar');
     const p0 = { ...c.pos };
     // 4,5 s: a autonomia ainda NÃO se mexeu (nem sorteou destino).
     rodar(c, m, 4.5);

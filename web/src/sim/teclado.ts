@@ -58,6 +58,9 @@ export function direcaoTeclado(
 
 
 
+/** Energia com que o Shift segurado volta a correr depois de a estamina zerar (com menos, ligaria e desligaria sem parar). */
+export const ENERGIA_VOLTA_A_CORRER = 0.3;
+
 function cmd(acao: string): Comando {
   return { acao, alvo: v2(0, 0), pontos: [] };
 }
@@ -94,6 +97,17 @@ export class ControleTeclado {
     this.puloPedido = false;
   }
 
+  /**
+   * Ela não obedece agora (jogo em pausa, apagada, morta): larga a direção e
+   * esquece o pulo pedido. As teclas seguem apertadas e voltam a valer depois.
+   */
+  ignorar(corpo: Corpo): void {
+    this.puloPedido = false;
+    if (this.dirigia) corpo.dirigir(v2(0, 0));
+    this.dirigia = false;
+    this.sprintPedido = false;
+  }
+
   direcao(yaw: number): Vec2 {
     return direcaoTeclado(
       {
@@ -124,7 +138,9 @@ export class ControleTeclado {
     this.dirigia = anda && corpo.dirigindo();
     // SHIFT = corrida acelerada, só andando (parado não vira a habilidade do segurar)
     const querCorrer = this.baixas.has('corrida') && this.dirigia;
-    if (querCorrer && !this.sprintPedido) {
+    // a corrida parou sozinha (estamina no fim) e a tecla segue apertada: volta quando há fôlego
+    const volta = this.sprintPedido && !corpo.correndo() && !corpo.bloqueio.correr && corpo.energia >= ENERGIA_VOLTA_A_CORRER;
+    if (querCorrer && (!this.sprintPedido || volta)) {
       comandar('segurar');
       this.sprintPedido = true;
     } else if (!querCorrer && this.sprintPedido) {
