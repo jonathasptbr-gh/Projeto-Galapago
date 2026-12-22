@@ -59,7 +59,7 @@ import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
-import { comprimento as comprimentoTraco, passoTraco, pontoEm } from './sim/trajetoria';
+import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
@@ -2614,7 +2614,8 @@ function livePath(): void {
       corpo.tracoT,
       paraCena,
       alturaCaminho,
-      comprimentoLoboPx()
+      comprimentoLoboPx(),
+      corpo.totalTraco()
     );
   } else {
     pathView?.update(
@@ -3629,7 +3630,7 @@ function syncViews(dt: number): void {
   let fy = chaoY + 0.55;
   let fz = local.y;
   if (corpo.traco.length >= 2 && (corpo.emRota() || gestos?.desenhando())) {
-    const total = comprimentoTraco(corpo.traco);
+    const total = corpo.totalTraco();
     const restante = Math.max(0, total - corpo.tracoT);
     if (restante > 8) {
       const leadPx = Math.min(restante * 0.42, 10 * PX);

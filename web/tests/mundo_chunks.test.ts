@@ -7,6 +7,7 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { Corpo } from '../src/sim/corpo';
+import { arcosPontos, comprimento } from '../src/sim/trajetoria';
 import { construirMata } from '../src/world_gen';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import {
@@ -299,6 +300,34 @@ describe('mundo em chunks — rebase do streaming', () => {
       { x: -482, y: 40 },
     ]);
     expect(corpo.marcas[0].ponto).toEqual({ x: -482, y: 40 });
+  });
+
+  it('os arcos do traço são medidos uma vez e refeitos na troca do traço, no rebase e no cancelamento', () => {
+    const corpo = new Corpo();
+    const mundo = Mundo.criar(
+      { celula_px: 32, celulas: Array.from({ length: 20 }, () => ','.repeat(40)), objetos: [] },
+      TERRENOS
+    );
+    const confere = (): void => {
+      expect(corpo.arcosTraco()).toEqual(arcosPontos(corpo.traco));
+      expect(corpo.totalTraco()).toBe(comprimento(corpo.traco));
+    };
+    confere();
+    corpo.pos = { x: 100, y: 100 };
+    const pontos = Array.from({ length: 40 }, (_, i) => ({ x: 100 + i * 7.3, y: 100 + 60 * Math.sin(i / 5) }));
+    corpo.tracar(pontos.slice(0, 20), mundo, true);
+    confere();
+    const arcos = corpo.arcosTraco();
+    corpo._atualizarTracoT(1 / 60, corpo.pos);
+    expect(corpo.arcosTraco()).toBe(arcos);
+    corpo.tracar(pontos, mundo);
+    confere();
+    // O rebase mexe nos pontos no lugar (mesmo array): as contas saem da origem nova.
+    corpo.rebasear(1e9 / 3, -512);
+    confere();
+    corpo.cancelarRota();
+    confere();
+    expect(corpo.totalTraco()).toBe(0);
   });
 
   it('uma rota feita pelo traçado sobrevive ao rebase com a mesma forma no mundo', () => {

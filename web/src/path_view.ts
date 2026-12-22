@@ -88,19 +88,20 @@ export class PathView {
    * acréscimo de Y naquele ponto de mundo — o chão sobe com a neve, o caminho
    * sobe junto. `comprimentoCorpoPx`: o corpo do lobo (px da sim) — o
    * pontilhado começa em `inicioDoPontilhado` e não atravessa o corpo.
+   * `total`: o comprimento do traço, de quem já o tem (`Corpo.totalTraco`).
    */
   update(
     traco: Vec2[],
     tracoT: number,
     local: (q: Vec2) => { x: number; z: number },
     alturaEm?: (l: { x: number; z: number }) => number,
-    comprimentoCorpoPx = 0
+    comprimentoCorpoPx = 0,
+    total = comprimento(traco)
   ): void {
     const emAltura = (l: { x: number; z: number }): number => {
       const h = alturaEm?.(l);
       return typeof h === 'number' && Number.isFinite(h) ? h : 0;
     };
-    const total = comprimento(traco);
     if (!traco.length || total < 1) {
       this.dots.count = 0;
       mostrarSeTem(this.dots);

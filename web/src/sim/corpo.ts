@@ -393,6 +393,8 @@ export class Corpo {
   _combate: CombateDef = {};
   _embalo: EmbaloDef = {};
   _arcosRota: number[] = []; // arco acumulado em cada ponto da rota
+  _arcosTraco: number[] = []; // o mesmo no traço cru (ver `arcosTraco`)
+  _arcosTracoDe: Vec2[] | null = null; // o traço de que `_arcosTraco` saiu; `null`: refazer
   _fase1 = 0; // fases do desvio orgânico (semente da rota)
   _fase2 = 0;
   _pausaT = 0; // pausa curta ao disparar o tiro
@@ -670,6 +672,8 @@ export class Corpo {
     };
     mexer(this.pos);
     for (const p of this.traco) mexer(p);
+    // Os pontos andaram no lugar: os arcos são refeitos com as contas da origem nova.
+    this._arcosTracoDe = null;
     for (const p of this.rota) mexer(p);
     for (const m of this.marcas) mexer(m.ponto);
     for (const e of this.efeitos) mexer(e.pos);
@@ -2246,12 +2250,30 @@ export class Corpo {
   }
 
   /**
+   * O arco acumulado em cada ponto do traço cru, medido uma vez por traço: o
+   * traço é trocado inteiro (nunca cresce no lugar) e só o rebase mexe nos pontos.
+   */
+  arcosTraco(): readonly number[] {
+    if (this._arcosTracoDe !== this.traco) {
+      this._arcosTraco = arcosPontos(this.traco);
+      this._arcosTracoDe = this.traco;
+    }
+    return this._arcosTraco;
+  }
+
+  /** O comprimento do traço cru (px da sim); 0 sem traço. */
+  totalTraco(): number {
+    const arcos = this.arcosTraco();
+    return arcos.length ? arcos[arcos.length - 1] : 0;
+  }
+
+  /**
    * Atualiza o arco ANDADO do traço cru (v0.11.3): a linha apaga o pedaço que
    * a criatura já passou. NUNCA volta.
    */
   _atualizarTracoT(dt: number, pAtual: Vec2): void {
     if (this.traco.length < 2) return;
-    const arcos = arcosPontos(this.traco);
+    const arcos = this.arcosTraco();
     const total = arcos[arcos.length - 1];
     const esperado = Math.max(this.velocidadeBase() * Math.max(dt, 0) * 2, 2);
     const alvo = this.tracoT + esperado;
