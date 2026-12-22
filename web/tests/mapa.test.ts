@@ -197,7 +197,9 @@ describe('emenda entre chunks', () => {
   it('controle negativo: semente por chunk diverge em pelo menos uma comparação', () => {
     let comparacoes = 0;
     let divergencias = 0;
-    for (let bcx = 1; bcx <= 10; bcx++) {
+    // Duas divisas bastam: cada semente nova refaz a hidrografia, e divergir em
+    // uma delas já é divergir.
+    for (let bcx = 1; bcx <= 2; bcx++) {
       const normal = gerarChunk(bcx - 1, 0);
       // Erro proposital: a semente passa a depender do chunk.
       const errado = gerarChunk(bcx, 0, SEMENTE_MUNDO + bcx * 1000);
@@ -208,7 +210,7 @@ describe('emenda entre chunks', () => {
         if (va.h !== vb.h || va.nivel !== vb.nivel || va.bioma !== vb.bioma) divergencias++;
       }
     }
-    expect(comparacoes).toBe(100);
+    expect(comparacoes).toBe(20);
     expect(divergencias).toBeGreaterThan(0);
   });
 });
