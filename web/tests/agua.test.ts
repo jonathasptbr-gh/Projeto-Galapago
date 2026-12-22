@@ -371,6 +371,39 @@ describe('campo de água', () => {
     expect([...(b as unknown as typeof p)._rio].reduce((s, v) => s + v, 0)).toBe(1);
   });
 
+  it('a célula ativa que vira rio guarda o fluxo prescrito e sai do conjunto ativo na hora', () => {
+    // Antes do primeiro passo (só marcada) e depois dele (já na lista).
+    for (const passosAntes of [0, 1, 10]) {
+      const g = rampa(9, 12, semEvap());
+      const c = { x: 4, y: 2 };
+      const i = g.indice(c);
+      g.definirAgua(c, 0.5);
+      for (let k = 0; k < passosAntes; k++) g.passo(0.05);
+      expect(g.ativos()).toContain(i);
+      g.rio(c, 0.3, { x: 0, y: 1 }, 0.9);
+      expect(g.ativos(), `${passosAntes} passos antes`).not.toContain(i);
+      for (let k = 0; k < 20; k++) g.passo(0.05);
+      pertoV(g.fluxo[i], { x: 0, y: 0.9 }, 0.00001);
+      expect(g.agua[i]).toBe(Math.fround(0.3));
+    }
+  });
+
+  it('a célula que vira rio e é solta antes do passo entra uma vez só nos ativos e conserva a água', () => {
+    for (const passosAntes of [0, 1, 10]) {
+      const g = rampa(9, 12, semEvap());
+      const c = { x: 4, y: 2 };
+      g.definirAgua(c, 0.5);
+      for (let k = 0; k < passosAntes; k++) g.passo(0.05);
+      g.rio(c, 0.5);
+      expect(g.soltar(c)).toBe(true);
+      const ativos = g.ativos();
+      expect(new Set(ativos).size, `${passosAntes} passos antes`).toBe(ativos.length);
+      const antes = g.total();
+      for (let k = 0; k < 200; k++) g.passo(0.05);
+      perto(g.total(), antes, 0.0001);
+    }
+  });
+
   it('adicionarAgua distribui e não mexe no rio', () => {
     const g = new Agua(7, 1, semEvap());
     g.rio({ x: 6, y: 0 }, 0.3);

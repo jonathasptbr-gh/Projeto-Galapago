@@ -461,7 +461,7 @@ export class Agua {
     } else {
       this.fluxo[i] = { x: 0, y: 0 };
     }
-    this._ativos[i] = 0;
+    if (this._ativos[i]) this.tirarDosAtivos(i);
     this.versao += 1;
   }
 
@@ -1064,13 +1064,12 @@ export class Agua {
       const seco = umidade[i] - SECA_UMIDADE * dt;
       umidade[i] = Math.max(molhado, seco);
     }
-    // 5) tira do conjunto ativo quem secou de vez (sem água nem umidade). O
-    //    rio também sai, se alguém o tornou rio depois. A ordem dos que ficam
-    //    não muda (a soma do próximo passo depende dela).
+    // 5) tira do conjunto ativo quem secou de vez (sem água nem umidade). A
+    //    ordem dos que ficam não muda (a soma do próximo passo depende dela).
     let ficam = 0;
     for (const i of lista) {
       const secou = agua[i] <= 0.0 && umidade[i] <= 0.000001;
-      if (rio[i] || secou) {
+      if (secou) {
         this._ativos[i] = 0;
         fluxo[i].x = 0;
         fluxo[i].y = 0;
@@ -1262,6 +1261,20 @@ export class Agua {
     if (i < 0 || this._rio[i] || this._ativos[i]) return;
     this._ativos[i] = 1;
     this._novos.push(i);
+  }
+
+  /**
+   * A célula ativa virou rio: sai já das listas, sem esperar o próximo passo
+   * (ele zeraria o fluxo prescrito, e `soltar` antes dele a poria de novo). A
+   * ordem das outras não muda.
+   */
+  private tirarDosAtivos(i: number): void {
+    this._ativos[i] = 0;
+    for (const l of [this._lista, this._novos]) {
+      const k = l.indexOf(i);
+      if (k >= 0) l.splice(k, 1);
+    }
+    for (let k = 0; k < 4; k++) this.canos[i * 4 + k] = 0.0;
   }
 
   /** Junta as células marcadas à lista de iteração, na ordem em que nasceram. */
