@@ -194,7 +194,7 @@ describe('V2c — a lei pela altura', () => {
     expect(GLSL_VENTO_PORTE).not.toContain('float ventoPorte(vec2 p, float fase, float ritmo) {');
     // Grama, cartão, flor, beira e a flora do sub-bosque chamam com a altura.
     const fonte = (f: string): string => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-    const chamadas = [...fonte('grama_view.ts').matchAll(/ventoPorte\(([^;]*)\)\s*,\s*-/g), ...fonte('flora_vento.ts').matchAll(/ventoPorte\(([^;]*)\)\s*,\s*-/g),
+    const chamadas = [...fonte('grama_view.ts').matchAll(/ventoPorte\(([^;]*)\)\s*,\s*-/g), ...fonte('sim/tomba_planta.ts').matchAll(/ventoPorte\(([^;]*)\)\s*,\s*-/g),
       // R11: a flor (da grama e da rasteira) chama em sim/flor_vento, com a altura dela (fh).
       ...fonte('sim/flor_vento.ts').matchAll(/ventoPorte\(([^;]*)\)\s*,\s*-/g)];
     expect(chamadas.length).toBe(5);

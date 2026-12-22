@@ -12,6 +12,7 @@ import { crescerDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { CenarioVivo, REVER_MANCHAS_S, type MundoCena } from '../src/sim/cenario_vivo';
+import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import { criarMicrofaunaView, type MundoMicroView } from '../src/microfauna_view';
 
 const ctx: ContextoMicro = { estacao: 0, noite: true, dias: 0, come: () => false, comFome: false };
@@ -306,6 +307,19 @@ describe('DS18 — a mancha de flor acompanha a água da cratera com ela parada'
   const j: JogadorMicro = { x: 0.5, z: 0.5, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
   const c18 = { posicao: 1.5, noite: false } as never;
   const nadaMolhado = (cv: CenarioVivo, prof: (x: number, z: number) => number): number => cv.plantas.filter((p) => prof(p.x, p.z) > 0.03).length;
+  it('a cena leva o relevo editado às manchas', () => {
+    let agua = false;
+    const m = { ...SEM_MAPA, prof: () => (agua ? 0.4 : 0), bioma: () => 'planicie', aguaMudou: () => agua, tronco: () => null, grama: () => 1 } as unknown as MundoCenaView;
+    const raiz = new THREE.Scene();
+    const v = criarCenarioVivoView(raiz, 42);
+    const rasteira = raiz.getObjectByName('cenario-rasteira') as THREE.InstancedMesh;
+    const rodar = (): number => { for (let q = 0; q < 120; q++) v.quadro(1 / 30, j, c18, m, []); return rasteira.count; };
+    expect(rodar()).toBeGreaterThan(0);
+    agua = true;
+    v.chaoMudou({ x: 0, z: 0, raio: 4 });
+    expect(rodar()).toBe(0);
+  });
+
   it.each([42, 7, 1234, 5, 9001])('semente %i: a água sobe aos poucos, e nenhuma planta fica dentro dela', (semente) => {
     let raio = 0, solto = false;
     const prof = (x: number, z: number): number => (Math.hypot(x, z) < raio ? 0.4 : 0);

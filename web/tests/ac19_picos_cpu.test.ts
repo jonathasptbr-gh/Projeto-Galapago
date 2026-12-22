@@ -13,6 +13,7 @@ import {
 } from '../src/agua_relevo_view';
 import { chover } from '../src/sim/chuva_agua';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
+import { campoGramaAlta } from '../src/sim/mapa/grama_alta';
 import { crescerDaGramaNaArea, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { PREPARO_PLANTAS, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
@@ -180,12 +181,14 @@ describe('AC19 — a grama da beira por ponto', () => {
       const x0 = Math.floor(ox / 32) * 32 + a * 32, z0 = Math.floor(oz / 32) * 32 + b * 32;
       const ref = margemDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
       if (!ref) continue;
-      const nova = crescerDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
+      const nova = crescerDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO), alta = campoGramaAlta(SEMENTE_MUNDO);
+      // R27: a grama alta soma ao fator da margem, menos onde a margem encurta a grama.
+      const esperado = (x: number, z: number): number => { const k = ref.crescer(x, z); return k < 1 ? k : Math.max(k, alta(x, z)); };
       expect(nova.lidos()).toBe(0);
       let naBeira = 0;
       for (let i = 0; i < 400; i++) {
         const x = x0 + ((i * 7.31) % 32), z = z0 + ((i * 3.77) % 32);
-        expect(nova.crescer(x, z)).toBe(ref.crescer(x, z));
+        expect(nova.crescer(x, z)).toBe(esperado(x, z));
         if (ref.crescer(x, z) !== 1) naBeira++;
       }
       expect(naBeira).toBeGreaterThan(5);
@@ -204,7 +207,7 @@ describe('AC19 — a grama da beira por ponto', () => {
         const d = -aguaComBordaEm(x, z, SEMENTE_MUNDO).borda;
         if (!(d > 4.3 && d < 5.4)) continue;
         const so = crescerDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
-        expect(so.crescer(x, z)).toBe(ref.crescer(x, z));
+        expect(so.crescer(x, z)).toBe(esperado(x, z));
         expect(so.lidos()).toBeLessThan(100);
         logoAlem++;
       }

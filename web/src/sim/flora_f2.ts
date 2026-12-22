@@ -153,6 +153,23 @@ export function especieF2DaCelula(wx: number, wz: number, bioma: string, semente
   return null;
 }
 
+/** R27: chance por célula (na densidade cheia) de um arbusto pequeno no lugar da samambaia e da folha larga que saíram. */
+const CHANCE_MIUDO = 0.028;
+/** R27: a escala do arbusto pequeno, × a da espécie. */
+export const ESCALA_MIUDO: readonly [number, number] = [0.45, 0.75];
+const SAL_MIUDO = 55021;
+
+/**
+ * R27: a moita pequena e solta da célula, fora da colônia: uma das espécies
+ * do bloco (nenhuma chamada de desenho de espécie nova), onde o nicho dela
+ * aceita o bioma; ou `null`.
+ */
+export function arbustoMiudoDaCelula(wx: number, wz: number, bioma: string, semente: number, densidade = 1): EspecieF2 | null {
+  if (hash2(wx, wz, SAL_MIUDO) >= CHANCE_MIUDO * densidade) return null;
+  const servem = especiesDoBloco(Math.floor(wx / BLOCO_F2), Math.floor(wz / BLOCO_F2), semente).filter((e) => (e.nicho[bioma] ?? 0) > 0);
+  return servem[Math.floor(hash2(wx, wz, SAL_MIUDO + 1) * servem.length)] ?? null;
+}
+
 // --- cogumelos -----------------------------------------------------------------
 
 /**

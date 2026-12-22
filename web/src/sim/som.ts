@@ -27,6 +27,8 @@ export interface ChaoSom {
   lama: number;
   serapilheira: number;
   copa: number;
+  /** R27: quantas vezes a grama do ponto cresceu (`crescerDaGramaEm`; ausente = 1). */
+  capim?: number;
 }
 
 export interface LimiaresPasso {
@@ -183,16 +185,17 @@ export class BatidaPassada {
 export interface DefsRocar {
   mata: number;
   beira_m: number;
+  capim: number;
   contatos: readonly string[];
 }
 
 /**
- * Mato alto sob a criatura: o sub-bosque (peso de mata) ou o capim alto da
- * beira (água a até `beira_m`, sem estar dentro dela).
+ * Mato alto sob a criatura: o sub-bosque (peso de mata), a grama alta (R27) ou
+ * o capim da beira (água a até `beira_m`, sem estar dentro dela).
  */
 export function matoAlto(c: Readonly<ChaoSom>, distAgua: number, d: Readonly<DefsRocar>, aguaProf: number): boolean {
   if (c.profAgua >= aguaProf) return false;
-  return c.mata >= d.mata || (Number.isFinite(distAgua) && distAgua <= d.beira_m);
+  return c.mata >= d.mata || (c.capim ?? 1) >= d.capim || (Number.isFinite(distAgua) && distAgua <= d.beira_m);
 }
 
 /** Algum evento do corpo é um contato (esbarrão, empurrão, pulo automático)? */

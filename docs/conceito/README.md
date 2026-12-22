@@ -31,20 +31,15 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 
 | # | item | ideia ou retoque | onde |
 |---|------|------------------|------|
-| R2 | RT4 | o fruto das moitas balança com a brisa da copa sem a redução de balanço da moita; conferir no aparelho | flora, frutos |
 | R3 | 21 | afinar os degraus do Pixel 1/3 (1,5° / 1° / 10 %) se o operador pedir | estilo de imagem |
 | R16 | 11 | resumo da vida em números na tela da morte (dias, comidas, caças, fugas, dano por causa); rever depois do E6 | morte, HUD |
 | R20 | RT7 | espuma da pedra alongada pela correnteza e quase sumindo do lado em que a corrente bate; pedra quase submersa sem ondulação (limiar) | água |
-| R21 | RT4 | plantas e arbustos do sub-bosque "emborrachados" no vento: inclinar fisicamente como as árvores, com pouca desproporção se precisar. Bétulas: tronco mais mesclado e natural, não 2–3 faixas de troncos emendados; conferir se as folhas amarelam no outono | flora, vento, copas |
-| R27 | RT4 | menos samambaias e sub-bosque no mapa: repartir com arbustos pequenos e grama alta. A grama alta também em tufos e montes ocasionais no meio do campo e da floresta, não só na beira dos rios, para dar mais volume aos campos e florestas | flora, mundo |
 | R32 | RT6 | outono: versão da grama ou camada extra (se o peso permitir) de folhas secas cobrindo o chão, podendo até substituir a grama normal; manter o deslocamento da grama pelo animal | flora, grama |
 | R33 | RT7 | vitórias-régias (ou similar) nos lagos e rios reagem à passagem do animal, movendo e ondulando | água, flora |
 | R35 | RT6 | inverno: pesquisar quais árvores perdem as folhas; muitas espécies não perdem, e hoje todas perdem | flora, copas, estações |
 | R36 | RT5 | árvore caída: touceira de raízes com tufo de grama de verdade, verdejante, não só cor verde em superfície lisa; e uma pequena cratera no lugar de onde foi arrancada | árvore caída, relevo |
 | R37 | RT5 | árvore caída em 3 seções (touceira, tronco, copa com galhos), reaproveitando o tronco das árvores normais; hoje o tronco é simplificado demais. Refazer a copa: mais achatada, com abertura de galhos na proporção da árvore normal (as vistas são pequenas) | árvore caída |
 | R38 | RT8 | relevo (observação maior): o mapa é plano e liso demais em todas as regiões, não só nas montanhas; usar mais encostas, morros, barrancos e ravinas. Abre espaço para cavernas, tocas e túneis simples, importantes para a narrativa e para vários elementos de interação | relevo, mundo, conceito |
-| R39 | RT4 | flores rasteiras e simplificadas ganham um caule, pois há momentos em que aparecem com pouca grama em volta | flora, flores |
-| R40 | RT4 | planta baixa de folhas largas únicas (um dos tipos de sub-bosque): o 3D está ok, mas as folhas grandes de polígonos simples mostram a falta de textura; dar um desenho básico à superfície das folhas (nervuras etc.) | flora, sub-bosque |
 | DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
@@ -58,4 +53,3 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS12 | RT8 | umidade mais esticada, para andar no eixo x trocar de bioma mais depressa | mundo |
 | DS13 | RT4 | espécies novas de sub-bosque, além das que existem (adiado no FL1) | flora |
 | DS14 | 22 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
-| DS18 | RT4 | depois de uma cratera que muda a água, a mancha de flor só se acerta quando ela anda ou a estação muda (visto no B63) | flora, cratera |

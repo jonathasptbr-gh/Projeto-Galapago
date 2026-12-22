@@ -42,8 +42,8 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
 
   it('cada copa T3 tem o material de pré-passe: clone, mesmo vértice com invariant, fragmento cortado no alfa', () => {
     const m = materiais();
-    const copas = { copa: m.t3.copa, salgueiro: m.t3.copaSalgueiro, perene: m.t3.copaPerene! };
-    expect(m.t3.pre.size).toBe(3);
+    const copas = { copa: m.t3.copa, salgueiro: m.t3.copaSalgueiro, perene: m.t3.copaPerene!, betula: m.t3.copaBetula! };
+    expect(m.t3.pre.size).toBe(4);
     for (const [nome, mat] of Object.entries(copas)) {
       const pre = m.t3.pre.get(mat)!;
       expect(pre, nome).toBeDefined();

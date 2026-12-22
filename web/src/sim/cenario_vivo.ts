@@ -258,7 +258,7 @@ interface CelulaCena {
 /** Os seres que seguem a água. */
 const DA_AGUA: ReadonlySet<EspecieCena | null> = new Set<EspecieCena | null>(['vagalume', 'libelula']);
 
-/** DS18: por quanto tempo (s) as manchas são revistas depois de uma cratera ou aterro: a água leva um tempo para encher ou secar. */
+/** DS18: por quanto tempo (s) as manchas são revistas depois de uma cratera ou aterro: a água leva um tempo para encher ou secar (até 26 s nos casos medidos, na margem de três sementes). */
 export const REVER_MANCHAS_S = 45;
 
 /**

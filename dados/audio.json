@@ -10,7 +10,7 @@
     "batidas": { "Walk": [0.048], "Gallop": [0.185] },
     "rocar": {
       "arquivo": "passo_folhas", "cortes": [0.24, 1.28, 2.85, 3.93, 4.5], "golpe": 0.42, "taxa": 0.8, "corte_hz": 1400,
-      "volume": 0.2, "volume_contato": 0.28, "mata": 0.45, "beira_m": 2.5, "pausa_contato_s": 0.4,
+      "volume": 0.2, "volume_contato": 0.28, "mata": 0.45, "beira_m": 2.5, "capim": 1.7, "pausa_contato_s": 0.4,
       "contatos": ["esbarrao:arvore", "batida:", "pulo:auto"]
     },
     "tipos": {

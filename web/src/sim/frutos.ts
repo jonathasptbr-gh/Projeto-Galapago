@@ -436,7 +436,7 @@ export const PASSO_FRUTO = 12;
 /*
  * Layout de um fruto (12 floats):
  *  0..2  ponto no galho (mundo)     3..5  ponto no chão (mundo; y = chão)
- *  6..8  base da árvore (mundo)     9     rigidez da árvore × balanço (vento, B50)
+ *  6..8  base da árvore (mundo)     9     vento (B50): rigidez da árvore; negativo, o código da moita (R2, `codigoDaPlanta`); 0, parado
  *  10    índice da espécie          11    semente inteira do fruto (gera h1..h3)
  * O y do chão é NaN quando o fruto cairia na água (ele some em vez de cair).
  */
