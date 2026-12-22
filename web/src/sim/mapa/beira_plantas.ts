@@ -272,7 +272,7 @@ export function mataEm(x: number, z: number, semente: number): number {
 }
 
 /** Mata e serra (0..1) do ponto, como em `pesosBioma` (sem a água). */
-function climaEm(x: number, z: number, semente: number): { mata: number; serra: number } {
+export function climaEm(x: number, z: number, semente: number): { mata: number; serra: number } {
   const h = elevacao(x, z, semente);
   const ruido = ruidoBordaH(x, z, semente);
   const peso = pesoDaMontanha(x, z, semente);

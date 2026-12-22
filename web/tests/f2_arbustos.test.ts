@@ -22,7 +22,7 @@ import { criarOclusao } from '../src/oclusao_view';
 import { criarUniformesPassagem } from '../src/flora_vento';
 import type { ChaoUniforms } from '../src/chao_view';
 import {
-  BLOCO_F2, COGUMELOS_F2, ESPECIES_F2, MAX_F2_POR_BLOCO, biomaNoPonto, especieDaMalhaF2, especiesDoBloco, malhaDaEspecieF2,
+  BLOCO_F2, COGUMELOS_F2, ESCALA_MIUDO, ESPECIES_F2, MAX_F2_POR_BLOCO, biomaNoPonto, especieDaMalhaF2, especiesDoBloco, malhaDaEspecieF2,
 } from '../src/sim/flora_f2';
 import {
   estadoDoFruto, fenologiaDe, indiceDaEspecie, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, contagemVazia,
@@ -145,13 +145,16 @@ describe('item 3 — a regra no mapa', () => {
       const bioma = mapa.biomas[lz][lx];
       expect(e.nicho[bioma] ?? 0, `${e.chave} em ${bioma}`).toBeGreaterThan(0);
       expect(aguaComBordaEm(it.x, it.z, s).borda).toBeLessThanOrEqual(-0.4);
-      expect(it.escala[0]).toBeGreaterThanOrEqual(e.escala[0] - 1e-9);
-      expect(it.escala[0]).toBeLessThanOrEqual(e.escala[1] + 1e-9);
+      // R27: a moita pequena solta é menor que a da colônia.
+      const [menor, maior] = it.miudo ? ESCALA_MIUDO : [1, 1];
+      expect(it.escala[0]).toBeGreaterThanOrEqual(e.escala[0] * menor - 1e-9);
+      expect(it.escala[0]).toBeLessThanOrEqual(e.escala[1] * maior + 1e-9);
       expect(it.sombra).toBe(e.sombra);
       const k = `${Math.floor(it.x / BLOCO_F2)},${Math.floor(it.z / BLOCO_F2)}`;
       if (!porBloco.has(k)) porBloco.set(k, new Set());
       porBloco.get(k)!.add(it.malha);
     }
+    expect(itens.some((it) => it.miudo)).toBe(true);
     for (const [k, set] of porBloco) expect(set.size, k).toBeLessThanOrEqual(MAX_F2_POR_BLOCO);
     // Nenhuma moita dentro de uma clareira de POI nem na célula de uma árvore.
     const celulas = new Set(veg.arvores.map((a) => `${Math.floor(a.x)},${Math.floor(a.z)}`));

@@ -39,6 +39,7 @@ import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, moitasDaMataDoRelevo } from './relevo';
 import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira } from './beira_plantas';
+import { campoGramaAlta } from './grama_alta';
 import type { MapaGerado } from './janela';
 import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea, plantasDosPes } from './abrigo_junco';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
@@ -220,7 +221,7 @@ export function margemDaGramaNaArea(
 
 /** O fator de crescer da grama numa área, lido do mundo ponto a ponto. */
 export interface CrescerDaGrama {
-  /** O mesmo número de `MargemDaGrama.crescer` (1 sem água perto). */
+  /** O mesmo número da grama desenhada: `MargemDaGrama.crescer` perto da água e a grama alta (R27) longe dela; 1 no resto. */
   crescer: (x: number, z: number) => number;
   /** Quantos pontos da grade já foram lidos do mundo — medição. */
   lidos: () => number;
@@ -240,18 +241,24 @@ export function crescerDaGramaNaArea(
   semente: number,
 ): CrescerDaGrama {
   const grade = gradeDaMargem(x0, z0, largura, altura, semente);
-  if (!grade) return { crescer: () => 1, lidos: () => 0 };
+  const alta = campoGramaAlta(semente);
+  if (!grade) return { crescer: alta, lidos: () => 0 };
   return {
     crescer: (x, z) => {
-      // Longe da beira o fator é 1 com ou sem água na área.
-      if (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8) return 1;
+      // Longe da beira só a grama alta (R27) muda o fator, com ou sem água na área.
+      if (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8) return alta(x, z);
       grade.alocar();
       const k = grade.margem.crescer(x, z);
       // A busca da beira (`temBeira`) pode varrer a área: só quando a resposta depende dela.
-      return k === 1 || !grade.temBeira() ? 1 : k;
+      return comGramaAlta(k === 1 || !grade.temBeira() ? 1 : k, alta, x, z);
     },
     lidos: grade.lidos,
   };
+}
+
+/** R27: o fator da margem com o da grama alta: onde a margem encurta a grama (orla, trilho do bebedouro), vale o dela. */
+function comGramaAlta(margem: number, alta: (x: number, z: number) => number, x: number, z: number): number {
+  return margem < 1 ? margem : Math.max(margem, alta(x, z));
 }
 
 /** Um campo da grade da margem ainda não criado (`alocar`). */
@@ -600,12 +607,14 @@ export function gramaDaRegiao(
     niveis: regiao.alturas,
   });
   const margem = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
+  const alta = campoGramaAlta(semente);
   return instanciarGrama(campos, superficieJson, {
     beira,
     alturaChao,
     pertoDaAgua: margem?.perto,
     deitarNaAgua: margem?.deitar,
-    crescerNaAgua: margem?.crescer,
+    // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
+    crescerNaAgua: margem ? (x, z) => comGramaAlta(margem.crescer(x, z), alta, x, z) : alta,
     gastarNaAgua: margem?.gastar,
   });
 }

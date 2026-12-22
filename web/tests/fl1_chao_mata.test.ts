@@ -91,14 +91,15 @@ describe('FL1: a camada a mais da flora', () => {
     }
   });
 
-  it('quantidade: o 2× e o 3× têm ~2 e ~3 vezes o chão de hoje na mata (somando as janelas; FL1c: com a moita da mata)', () => {
+  // R27: o 1× ficou com menos samambaia e folha larga, e a mesma camada pesa mais sobre ele.
+  it('quantidade: o 2× e o 3× têm ~2,5 e ~4 vezes o chão do 1× na mata (somando as janelas; FL1c: com a moita da mata)', () => {
     const tot = [1, 2, 3].map((f) => JANELAS.reduce((n, [s, x, z]) => n + plantasDaMata(s, x, z, f).length + moitasDaMataNaFloresta(s, x, z, f), 0));
     process.stdout.write(`FL1 chão da floresta (4 janelas): 1× ${tot[0]} · 2× ${tot[1]} (${(tot[1] / tot[0]).toFixed(2)}) · 3× ${tot[2]} (${(tot[2] / tot[0]).toFixed(2)})\n`);
     expect(tot[0]).toBeGreaterThan(500);
     expect(tot[1] / tot[0]).toBeGreaterThan(1.8);
-    expect(tot[1] / tot[0]).toBeLessThan(2.5);
+    expect(tot[1] / tot[0]).toBeLessThan(3);
     expect(tot[2] / tot[0]).toBeGreaterThan(2.6);
-    expect(tot[2] / tot[0]).toBeLessThan(3.8);
+    expect(tot[2] / tot[0]).toBeLessThan(4.6);
   });
 
   it('só as plantas que já existem: samambaia, sub-bosque, moitas da F2 (com mirtilo e morango); nenhuma espécie nova', () => {
@@ -167,7 +168,7 @@ describe('FL1: a camada a mais da flora', () => {
       const m = v.reduce((a, b) => a + b, 0) / v.length;
       const varianca = v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length;
       // Poisson: variância ≈ média (a árvore tira a célula dela; a mancha daria muito mais).
-      expect(m).toBeGreaterThan(3);
+      expect(m).toBeGreaterThan(2.3);
       expect(varianca / m).toBeLessThan(1.8);
     }
   });

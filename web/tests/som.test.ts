@@ -335,6 +335,8 @@ describe('AU1b — sons mais sutis', () => {
     const L = DEFS_SOM.passos.limiar;
     expect(matoAlto(chao({ campo: 0.8 }), Infinity, R, L.agua_prof)).toBe(false);
     expect(matoAlto(chao({ mata: 0.7 }), Infinity, R, L.agua_prof)).toBe(true);
+    expect(matoAlto(chao({ campo: 0.8, capim: 2.4 }), Infinity, R, L.agua_prof)).toBe(true);
+    expect(matoAlto(chao({ campo: 0.8, capim: 1.2 }), Infinity, R, L.agua_prof)).toBe(false);
     expect(matoAlto(chao({ campo: 0.8 }), 1.5, R, L.agua_prof)).toBe(true);
     expect(matoAlto(chao({ campo: 0.8, profAgua: 0.2 }), 0, R, L.agua_prof)).toBe(false);
     expect(contatoNosEventos(['rota:nova', 'sprint:on'], R.contatos)).toBe(false);

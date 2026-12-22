@@ -13,7 +13,7 @@ As malhas nascem na [oficina](../../tools/flora/README.md) ou, as que são regra
 
 ## Assets e copa por qualidade
 
-Arquivos: `flora_detalhada.ts`, `flora_t3_bin.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
+Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
 
 [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts) carrega os pacotes, monta geometrias e materiais e desenha cada chunk com uma malha instanciada por tipo.
 
@@ -51,7 +51,7 @@ Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader
 
 ## Onde cada planta nasce
 
-Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`
+Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`
 
 Dados: `flora_especies.json`
 
@@ -72,7 +72,8 @@ Dados: `flora_especies.json`
 - **Onde não nasce árvore**, em corte seco: encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE`.
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque.
-- **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e faixa de escala por célula. Não há na serra. Fica fora da célula de árvore, dos POIs, das crateras e da faixa da água (`SUB_LONGE_AGUA`).
+- **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e faixa de escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs, das crateras e da faixa da água (`SUB_LONGE_AGUA`).
+- **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** ocasionais, altos no miolo. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
 - Galho caído só existe em floresta e margem, sem sombra. Cratera ganha escombros de rocha.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais.
@@ -205,7 +206,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 ## Chão da mata
 
-Arquivos: `sim/chao_mata.ts`, `sim/mapa/lugares_mata.ts`
+Arquivos: `sim/chao_mata.ts`, `sim/mapa/lugares_mata.ts`, `nervura_view.ts`
 
 Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que já existem, para a mata não parecer árvores num campo.
 
@@ -217,11 +218,13 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 - **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
 - **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`, `serraMax`), sem olhar o bioma.
 
-**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~10 plantas, +7 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~8 moitas, que são ~60 cartões da grama, os mesmos na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
+**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~9 plantas, +5 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~8 moitas, que são ~60 cartões da grama, os mesmos na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
 
 **Conferir:** TELEPORTE › LUGARES › **LEVAR AO MEIO DA MATA** e **LEVAR À BEIRA DE RIO NA MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 
 **Samambaia e folha larga em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
+
+**Nervura da folha larga** ([`nervura_view.ts`](../../web/src/nervura_view.ts)): desenho por pixel sobre a malha, sem textura. **Casca da bétula** ([`casca_betula.ts`](../../web/src/casca_betula.ts)): idem, reconhecida pela cor clara do vértice; no outono a copa dela só amarela (`betula_outono`).
 
 **Armadilhas:**
 
@@ -234,7 +237,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 Arquivos: `sim/flora_f2.ts`
 
-Somam ao sub-bosque, sem trocar nada dele (decisão do operador). Espécie, nicho, escala e comida estão em `flora_especies.json` (`f2` e `cogumelos`); a regra, em [`flora_f2.ts`](../../web/src/sim/flora_f2.ts).
+Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.json` (`f2` e `cogumelos`); a regra, em [`flora_f2.ts`](../../web/src/sim/flora_f2.ts).
 
 | planta | onde | forma | comida |
 |---|---|---|---|
@@ -251,7 +254,7 @@ Somam ao sub-bosque, sem trocar nada dele (decisão do operador). Espécie, nich
 
 - **Teto por chunk:** cada bloco sorteia no máximo `MAX_F2_POR_BLOCO` espécies de moita, pelo nicho do lugar. Segura as chamadas e faz manchas.
 - **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
-- **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar.
+- **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 - A cenoura-selvagem entrou sem a cicuta, por decisão do operador.
@@ -271,7 +274,7 @@ As seis árvores de fruto, a tília (flor e semente) e os arbustos frutificam na
 - **No chão** cai sob o galho dele, a até `ROLA_NO_CHAO`; o que cai na água some. Fica maior e erguido (`chao_x`, `chao_sobe`), senão a grama o esconde.
 - **Escala:** o fruto é exagerado de propósito; no tamanho real sumiria na tela.
 - **Desenho:** uma malha instanciada por chunk, sem sombra, mais uma de boleto e mata-moscas onde há, com a mancha de contato deles; a ostra vai com os frutos. Só os visíveis são escritos, a cada 1/8 de dia de jogo; sem nenhum, não há chamada.
-- O fruto no galho balança com a copa; no chão fica parado.
+- O fruto no galho balança com a copa, e o da moita, com a moita (`frutoDaPlanta`); no chão fica parado.
 
 O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na janela, a 20 triângulos cada. No inverno, quase nada.
 
