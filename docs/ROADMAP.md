@@ -4,7 +4,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- A limpeza da revisão completa terminou. Aprovado e ainda sem sessão: LR1 e LR2, na [fila do acabamento](#acabamento--fila-única-ao-lado-do-esqueleto).
+- **Em andamento:** estudo de confiabilidade (código, testes, revisão e método), numa sessão; só estudo e plano, e a mudança espera a aprovação do operador.
+- **Esperam esse estudo:** LR1 e LR2, na [fila do acabamento](#acabamento--fila-única-ao-lado-do-esqueleto), e os lotes de bugs (bichos; flora).
 - A gerência abre até **4 sessões** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 - Sem sessão: o operador joga o esqueleto (E6).
 
