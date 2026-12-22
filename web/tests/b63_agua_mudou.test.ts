@@ -7,7 +7,7 @@ import { alturaDoLeito, aguaSobreSelo, campoAguaDaJanela, origemDoSelo } from '.
 import { bordaDaGrade, consultasComSelos } from '../src/sim/agua_editada';
 import { Microfauna, beiraDoSapo, habitatEm, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
-import { SELO_RELEVO, aplicarEdicoes, crateras, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
+import { SELO_RELEVO, aplicarEdicoes, crateras, trechoSolto, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { crescerDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
@@ -124,6 +124,11 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
         jogar(c, mf, { x: b.casaX, z: b.casaZ }, 45);
         const errados = bichosDaAgua(mf).filter((q) => !noLugar(c, q)).map((q) => `${tipo} ${q.id} em ${q.casaX.toFixed(1)}, ${q.casaZ.toFixed(1)}`);
         expect(errados).toEqual([]);
+        // Nenhum peixe dentro do chão: na encosta do aterro a célula é molhada, mas o ponto não.
+        for (const q of bichosDaAgua(mf)) {
+          if (q.esp !== 'peixe' || !trechoSolto(c.selos, q.casaX, q.casaZ)) continue;
+          expect(c.lamina(q.casaX, q.casaZ)! - alturaDoLeito(c.mapa, q.casaX, q.casaZ)).toBeGreaterThan(0.04);
+        }
         const novos = bichosDaAgua(mf).filter((q) => q.esp === 'peixe' && secoAntes(q.casaX, q.casaZ));
         soma.novos += novos.length;
         // Desenhado na lâmina que se vê, não no fundo da cratera.

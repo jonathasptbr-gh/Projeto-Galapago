@@ -29,6 +29,9 @@ export function bordaDaGrade(prof: (x: number, z: number) => number, x: number, 
   return molhado ? BORDA_ATE : -Infinity;
 }
 
+/** Com menos lâmina que isto (m) sobre o chão do ponto não cabe peixe; a borda ali vale a da beira. */
+const LAMINA_MIN = 0.08, BEIRA_RASA = 0.1;
+
 /** As consultas do mapa que o relevo editado desmente. */
 export interface ConsultasDaAgua {
   prof(x: number, z: number): number;
@@ -48,7 +51,13 @@ export function consultasComSelos(
 ): Omit<ConsultasDaAgua, 'leito' | 'lamina'> & { aguaMudou(x: number, z: number, raio: number): boolean } {
   return {
     prof: m.prof,
-    borda: (x, z) => (trechoSolto(selos(), x, z) ? bordaDaGrade(m.prof, x, z) : m.borda(x, z)),
+    borda: (x, z) => {
+      if (!trechoSolto(selos(), x, z)) return m.borda(x, z);
+      const b = bordaDaGrade(m.prof, x, z);
+      // A profundidade é a média da célula: na encosta do aterro o chão do ponto pode furar a lâmina. É beira.
+      const y = b > BEIRA_RASA ? m.lamina(x, z) : null;
+      return y !== null && y - m.leito(x, z) < LAMINA_MIN ? BEIRA_RASA : b;
+    },
     // O junco do trecho que secou não é mais lugar de sapo.
     junco: (x, z, raio) => {
       const j = m.junco(x, z, raio);
@@ -65,7 +74,7 @@ export function consultasComSelos(
       const leito = m.leito(x, z);
       return Math.max(leito, m.lamina(x, z) ?? leito);
     },
-    aguaMudou: (x, z, raio) => selos().some((e) => Math.hypot(x - e.x, z - e.z) < raioSoltura(e) + raio),
+    aguaMudou: (x, z, raio) => selos().some((e) => (x - e.x) ** 2 + (z - e.z) ** 2 < (raioSoltura(e) + raio) ** 2),
   };
 }
 
