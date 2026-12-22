@@ -6,7 +6,6 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 
 1. Confirmar clone e estado numa chamada: `tools/estado.sh --resumo` (HEAD, árvore, distância do origin; com `--ci`, também o que o site serve). Não repetir a cada etapa.
 2. Ler a linha do item no [roadmap](ROADMAP.md) e só os guias e o código que ele toca. Não reler o acervo.
-3. Item aprovado é executado até o fim: implementar, testar, atualizar guia e roadmap, commit, publicar. Perguntar só em decisão de design, gasto ou mudança de escopo.
 
 ## Escolher caminho
 
@@ -47,10 +46,7 @@ O contêiner não tem GPU: o SwiftShader leva 1–2 s por quadro e seus tempos n
 4. **Print no SwiftShader** só quando a mudança mexe no desenho: tela pequena, poucos quadros, relógio virtual, uma rodada antes e uma depois; nunca medição de tempo.
 5. **Desempenho real** só no aparelho do operador (registro detalhado, TESTE DE GPU, MAPA DE TESTES).
 
-- O guardião (`tools/docs.mjs`) confere links, âncoras, o Mapa do contrato, a estrutura de `docs/`, os caminhos de docs citados no código, as ferramentas documentadas aqui, tamanho, linhas, diário e nomes em crase. Todo doc do Mapa leva teto `(≤N)`.
-  Cada arquivo TypeScript de `web/src` e cada JSON de `dados/` tem uma seção de guia dona, nas linhas `Arquivos:` e `Dados:`: arquivo novo entra numa delas no mesmo commit.
-  Nomes de fora do repositório que o doc pode citar: `tools/docs_externos.txt`.
-- Teste lógico, typecheck e build não provam imagem nem FPS. Mudança visível: dizer ao operador o que olhar; o item conta como pronto até ele relatar um erro.
+O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A seção dona que ele cobra de cada TypeScript de `web/src` e JSON de `dados/` é a linha `Arquivos:` ou `Dados:` de um guia.
 
 ## Reparar
 
@@ -60,25 +56,43 @@ O contêiner não tem GPU: o SwiftShader leva 1–2 s por quadro e seus tempos n
 
 ## Git
 
-- `git add <caminhos>` explícitos; nunca `-A`, `.` ou `commit -a`. Conferir o diff antes do commit; commits seriais.
-- Não usar `checkout`/`reset`/`stash`/`clean`/`restore` para apagar trabalho. Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
+O que é proibido está no [contrato](../AGENTS.md#regras-do-código).
+
+- Conferir o diff antes do commit.
+- Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
 - Conflito em pull ou push: mostrar o trecho e pedir decisão.
 
 ## Documentar
 
-Checklist do fechamento, no mesmo commit do código:
+No mesmo commit do código. O que nasce e morre em cada tipo de doc está no [contrato](../AGENTS.md#documentação).
 
-- O guia do sistema que mudou descreve o presente: sem data, versão, "antes/era" nem medição de sessão. O porquê fica no commit; o "por que não" que vale guardar vira até 5 linhas em §Armadilhas da seção dona.
-- A seção de conceito implementada sai do conceito.
-- A linha do item sai do roadmap no commit que publica; o que sobrou vira uma linha nova de uma frase.
-- Estudo decidido: o feito vai ao guia, o que falta vira linha do roadmap, e a pasta é apagada.
+- O guia do sistema que mudou descreve o presente, sem data, versão, "antes/era" nem medição de sessão. O porquê fica no commit; o "por que não" que vale guardar vira até 5 linhas em §Armadilhas da seção dona.
+- **Sobra vista** (código morto, cópia, defeito antigo) vira linha de uma frase no roadmap ou descarte com motivo no relatório, antes de fechar o lote. Defeito vai para §Bugs, e o resto, para o Estacionamento; a linha registra, não aprova.
+- Parte do item que faltou sempre vira linha nova, na seção do item, e segue aprovada.
 - Lista que o código mantém não se copia: o doc dá o nome da constante.
+
+## Revisar
+
+Com o gate verde e **antes de publicar**, a sessão do lote chama um ou mais agentes (Opus) que não escreveram o código. Eles recebem o diff, a linha do item e esta seção; não a conclusão do autor. Não editam o clone.
+Lote só de documentação ou trivial (texto, número, uma linha) dispensa a revisão.
+
+1. **Funciona?** O pedido vale no caso vizinho: duas coisas juntas, dedo ainda na tela, outra semente? Executar.
+2. **Irmãos:** quem mais lê, guarda, copia, limpa, desloca ou redimensiona o que mudou? Qual ficou de fora?
+3. **Prova:** que mudança faz cada teste novo falhar? Ele exige o que o guia diz?
+4. **Já existe?** Procurar pela constante e pela forma, não só pelo nome.
+5. **Sobra:** o que perdeu o último uso no jogo? Que opção não pode mais ter outro valor?
+6. **Custo:** o que passou a rodar por quadro, por troca de janela ou na suíte?
+7. **Texto:** comentário e guia dos arquivos tocados ainda são verdade?
+
+- O revisor aponta também regressão, pedido que faltou e regra do contrato ferida; sugestão de estilo não vira fila. Defeito que já existia vem à parte e é sobra vista (§Documentar).
+- A sessão corrige cada achado ou o descarta com motivo no relatório. Código mudado depois da revisão pede nova olhada.
+- **Bug:** a sessão primeiro reproduz e mostra a causa (teste, medida ou registro); correção sem causa provada não publica. No relatório, o que só o aparelho confirma fica marcado como pendente do aparelho.
 
 ## Publicar
 
-- Gate verde (`tools/testes.sh`) e, na nuvem, o e2e local antes do push.
+- Gate verde (`tools/testes.sh`), revisão feita (§Revisar) e, na nuvem, o e2e local antes do push.
 - Na sessão na nuvem o operador autorizou push direto em `main`; o branch `claude/*` da sessão não publica. Clone raso: `git fetch --unshallow` antes do build (senão a versão sai `.dev`).
-- Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`. No roadmap, mexer só na linha do próprio item.
+- Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`. No roadmap, mexer só na linha do próprio item e nas das sobras do lote.
 - Conferir com `tools/estado.sh --ci` que o site serve o HEAD. Push só de documentação roda só o guardião e republica o mesmo jogo.
 - Reverter: `git revert` do commit e novo push em `main` (republica o anterior).
 
@@ -87,37 +101,28 @@ Checklist do fechamento, no mesmo commit do código:
 Mensagens ao operador, em português, marcadas no início:
 
 - **DECISÃO**: só o que o agente não pode escolher; numerada, com opções, a recomendada e o que acontece sem resposta. O operador responde numa linha ("1a 2b").
-- **ENTREGA**: até ~5 linhas: o que muda para o operador, a versão publicada ([como se calcula](guias/web.md#versão-do-jogo)), commit e link do jogo; onde ver só quando não é visível; risco só se for real e específico.
+- **ENTREGA**: até ~5 linhas: o que muda para o operador, a versão publicada ([como se calcula](guias/web.md#versão-do-jogo)), commit e link do jogo; onde ver só quando não é visível; risco só se for real e específico; achado ou sobra descartada, com o motivo, se houver.
 - **AVISO**: o que mudou o plano (atraso, bloqueio, limite de uso).
 - **ESTADO**: quadro geral, quando o operador pedir.
 
 Fora sempre: seção vazia, pedido óbvio ("teste no aparelho"), número que não muda decisão e repetição. O link do jogo vai sem debug; o PWA já está instalado, e o encaminhamento do link ao app depende do Android.
 
-Sessão aberta pela gerência manda o relatório inteiro por `send_message` (`@parent`) neste formato: **entregue** (uma ou duas frases), **commit e versão**, **como testar** (com o link), **sem verificar**, **decisão pendente** (ou "nenhuma").
+Sessão aberta pela gerência manda o relatório inteiro por `send_message` (`@parent`) neste formato: **entregue** (uma ou duas frases), **commit e versão**, **como testar** (com o link), **sem verificar**, **descartado** (achado ou sobra, com o motivo; se houver), **decisão pendente** (ou "nenhuma").
 No chat da sessão, uma linha só. A gerência traduz para o operador.
-
-## Revisar
-
-O revisor é uma sessão separada (Opus) que confere o diff de cada lote **antes da publicação**: requisitos ausentes, regressões, regra do contrato, testes que provam o que dizem e guia contra o código; sugestão de estilo não vira fila. Não edita.
-
-- A sessão do lote, com o gate verde, faz push só no próprio branch `claude/*` (não publica) e relata à gerência; o revisor lê `origin/main...origin/<branch>` e manda os achados à gerência, que os passa à sessão do lote.
-- Com o ok do revisor, a sessão leva o commit ao `main` (§Publicar). Lote só de documentação ou trivial (texto, número, uma linha) dispensa o revisor.
-- **Bug:** a sessão primeiro reproduz e mostra a causa (teste, medida ou registro); correção sem causa provada não publica. No relatório, o que só o aparelho confirma fica marcado como pendente do aparelho.
 
 ## Papéis
 
-- **Trabalho:** executa um lote, publica, relata e para. Não abre outra sessão.
-- **Gerência:** mantém §Agora e §Bugs do roadmap, transforma itens em lotes, abre as sessões de trabalho e o revisor, recolhe os relatórios e arquiva. Não escreve código.
+O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-trabalhamos); aqui, o detalhe.
+
+- **Gerência:** transforma itens em lotes, abre as sessões de trabalho, recolhe os relatórios e arquiva. Junta o que chegou na rodada (mensagem do operador, relatórios) num só commit de roadmap, não um por observação.
 - **Gerência, limites:** troca de sessão perto de 60 % do contexto, com o roadmap como passagem; mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
-- **Direção:** aberta pelo operador ao lado da gerência, não acima: mantém o foco, as camadas, o Estacionamento e o conceito, e fecha o conceito com o operador antes de um item entrar na fila. Não escreve código; o que ela fecha chega à gerência pelo operador.
-- **Revisor:** ver §Revisar.
-- Quem abre sessões: até o fim da limpeza da revisão, só o operador, uma por vez. Depois, a gerência abre até o número que ele puser no §Agora, sem duas sessões nos mesmos arquivos.
+- **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
 - Retoque no mesmo assunto, pouco depois da entrega e com contexto moderado, volta à sessão que fez o lote; com muito tempo, contexto grande ou outros lotes nos mesmos arquivos, sessão nova.
 
-## Passagem
+## Abrir uma sessão
 
-Quando a sessão passa de ~120 chamadas de ferramenta, ou ao fechar o item e trocar de tarefa: relatar, perguntar ao operador se há observações e, com o sinal verde, passar.
-Na nuvem, `create_session` (mesmo ambiente e repositório) com o prompt abaixo, e a sessão nova arquiva a anterior (`archive_session`); sem essas ferramentas, o prompt vai na resposta, num bloco de código para copiar.
+Para quem abre (gerência ou operador). Na nuvem, `create_session` (mesmo ambiente e repositório) com o prompt abaixo; sem a ferramenta, o prompt vai na resposta, num bloco de código para copiar.
+Na troca de sessão da própria gerência: perguntar ao operador se há observações e, com o sinal verde, abrir; a nova arquiva a anterior (`archive_session`).
 O prompt preenchido é efêmero: não vai ao repositório.
 
 ```md
@@ -128,14 +133,14 @@ Decisões já tomadas pelo operador: <...>. O que não presumir: <...>.
 Estado medido: HEAD <sha>, site serve <sha>, CI <verde/vermelho>, árvore <limpa/suja>.
 Confirmar com `tools/estado.sh --ci`: medição anterior não é verificação.
 
-Ler: AGENTS.md; protocolo §Começar, §Verificar, §Publicar; guia <sistema> §<seções>;
-<arquivos de código>. Não ler: acervo inteiro, material passado.
+Ler: AGENTS.md; protocolo §Começar, §Verificar, §Documentar, §Revisar,
+§Publicar; guia <sistema> §<seções>; <arquivos de código>. Não ler: acervo inteiro, material passado.
 
 Armadilhas já achadas:
 - <o que quebrou, causa e contorno>
 
-Fechar: `tools/testes.sh`, push conforme §Publicar, `tools/estado.sh --ci`,
-relatório conforme §Relatar.
+Fechar: `tools/testes.sh`, revisão conforme §Revisar, push conforme §Publicar,
+`tools/estado.sh --ci`, relatório conforme §Relatar.
 ```
 
 O prompt não repete o contrato (aponta o trecho), não leva token nem dado pessoal e descreve o estado atual do clone, não o plano antigo.

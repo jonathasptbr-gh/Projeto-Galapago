@@ -1,9 +1,9 @@
 # Confiabilidade — como o código fica limpo sem outra revisão
 
 Estado: aberto
-Destino: [protocolo](../../PROTOCOLO-AGENTES.md), [contrato](../../../AGENTS.md) e o gate; aprovado, cada lote vira linha do [roadmap](../../ROADMAP.md).
+Destino: [protocolo](../../PROTOCOLO-AGENTES.md), [contrato](../../../AGENTS.md) e o gate; os lotes estão no §Agora do [roadmap](../../ROADMAP.md).
 
-Nada foi mudado no código nem no método: o plano espera o operador. Quatro agentes que não o escreveram tentaram derrubá-lo; o que caiu já saiu daqui.
+O plano foi aprovado inteiro; o lote 1 está feito, faltam o 2 e o 3. Quatro agentes que não o escreveram tentaram derrubá-lo; o que caiu já saiu daqui.
 
 ## Em resumo
 
@@ -13,17 +13,13 @@ Nada foi mudado no código nem no método: o plano espera o operador. Quatro age
 - **O que mais rende:** dar ao revisor perguntas certas. No teste cego, ele passou de 3 para 14 acertos em 20.
 - **Perdeu-se no chat:** a revisão já tinha proposto um guardião do código. A pergunta ficou sem registro, e a própria limpeza criou sobras novas.
 
-## Decisões para o operador
+## Decisões do operador
 
-| # | decisão | opções | recomendada |
-|---|---|---|---|
-| 1 | Plano, com uma ferramenta nova gratuita (knip, não vai ao jogo) | **a** os 3 lotes, cerca de US$ 85 a 190 · **b** só o lote 1, US$ 14 a 27 · **c** nada | **a** |
-| 2 | Quem revisa cada lote | **a** agentes da própria sessão, antes de publicar, como na limpeza · **b** sessão separada, como está escrito | **a** |
-| 3 | Quem abre sessões | **a** a gerência, até o número do §Agora; sem número, só o operador · **b** só o operador | **a** |
-| 4 | Limite de ~120 chamadas por sessão | **a** sai; fica "uma sessão, um lote" · **b** fica | **a** |
-| 5 | Varredura de prova, um mês depois do lote 3 | **a** uma vez, até US$ 50, e só repete se achar o que o resto deixou passar · **b** não | **a** |
+As cinco respondidas, todas na opção recomendada.
 
-Basta responder "todas as recomendadas" ou "1a 2a…". Sem resposta, nada muda. Na decisão 3, o número de hoje é 4.
+1. **Plano:** os 3 lotes, cerca de US$ 85 a 190, com uma ferramenta nova gratuita (knip, não vai ao jogo).
+2. **Quem revisa, quem abre sessões e o limite de chamadas** (2, 3 e 4): já valem, no [protocolo](../../PROTOCOLO-AGENTES.md#revisar) e no [contrato](../../../AGENTS.md#como-trabalhamos).
+3. **Varredura de prova** (5): uma vez, um mês depois do lote 3, até US$ 50; só repete se achar o que o resto deixou passar.
 
 ## O que deixou cada tipo entrar
 
@@ -74,11 +70,11 @@ Teste cego: 10 commits antigos com defeito conhecido, cada um revisto 2 vezes co
 
 | lista | acertos em 20 | defeitos distintos, de 10 |
 |---|---|---|
-| a de hoje ("regressões, testes que provam…") | 3 | 2 |
+| a antiga ("regressões, testes que provam…") | 3 | 2 |
 | perguntas fixas, primeira versão | 14 | 9 |
 
 - **Alarme falso:** 31 dos 69 achados foram conferidos. Nenhum era falso; 2 eram exagerados.
-- **As listas se completam:** cada uma viu cinco defeitos de comportamento que a outra não viu. Por isso a [lista final](#perguntas-do-revisor) soma a pergunta 1. Essa versão final não foi testada.
+- **As listas se completam:** cada uma viu cinco defeitos de comportamento que a outra não viu. Por isso a [lista final](../../PROTOCOLO-AGENTES.md#revisar) soma a pergunta 1. Essa versão final não foi testada.
 - **Viés:** as perguntas foram escritas conhecendo os tipos de defeito. O ganho em lote novo deve ser menor.
 - **Separado ou interno:** os casos não dizem qual é melhor; mudam junto o modelo, o momento e o tipo de lote. O interno é o que roda de fato e revisa antes de publicar.
 
@@ -87,7 +83,7 @@ Teste cego: 10 commits antigos com defeito conhecido, cada um revisto 2 vezes co
 - **Regra sem conferência não segura:** o teto de 120 chamadas foi passado em 8 de 14 sessões. O revisor separado nunca rodou depois de virar regra.
 - **Tamanho da sessão:** a amostra não mostra relação com retrabalho, e é pequena demais para negar.
 - **O retrabalho veio do celular:** peixe invisível e água quebrada passaram por mais de 2.400 testes. Nada daqui evita isso; o olho do operador continua necessário.
-- **Gerência:** ajuda ao virar relato em lote. O peso é o roadmap: na semana mais cheia, 388 de 804 commits só mexeram nele, boa parte dela. Proposta: um commit por rodada.
+- **Gerência:** ajuda ao virar relato em lote. O peso é o roadmap: na semana mais cheia, 388 de 804 commits só mexeram nele, boa parte dela.
 - **Direção:** faltou evidência para mudar. Fica como está.
 
 ## Estrutura de arquivos
@@ -101,12 +97,9 @@ Teste cego: 10 commits antigos com defeito conhecido, cada um revisto 2 vezes co
 
 Uma sessão por lote, em ordem. Preço pela referência medida na limpeza: US$ 14 a 27 em lote de texto, 35 a 80 em lote de código.
 
-### Lote 1 — Método e revisor (só texto)
+### Lote 1 — Método e revisor: feito
 
-- **Entra:** as perguntas do revisor; "sobra vista vira linha no roadmap ou descarte com motivo, antes de fechar"; "procurar antes de escrever; se é privado, exportar; quem extrai migra os usos".
-- **Sai:** o revisor como sessão e papel, as 120 chamadas, "até o fim da limpeza" e a passagem que contradiz "trabalho não abre sessão".
-- **Princípio:** o que o gate cobra não se escreve no contrato; a mensagem de erro ensina.
-- **Aceite:** menos regras de lembrança do que hoje, contadas antes e depois. **Prova:** `tools/docs.sh`.
+Está no protocolo e no contrato.
 
 ### Lote 2 — Guardião do código: sobras e chaves
 
@@ -125,20 +118,6 @@ Uma sessão por lote, em ordem. Preço pela referência medida na limpeza: US$ 1
 - **Aceite:** as cópias verdadeiras de hoje saem ou ganham motivo, com no máximo 10 s a mais no gate.
 - **Prova:** o detector acusa a cópia que a própria limpeza criou.
 
-## Perguntas do revisor
-
-Agentes que não escreveram o código, antes de publicar. Recebem o diff, a linha do item e as perguntas; não a conclusão do autor.
-
-1. **Funciona?** O pedido vale no caso vizinho: duas coisas juntas, dedo ainda na tela, outra semente? Executar.
-2. **Irmãos:** quem mais lê, guarda, copia, limpa, desloca ou redimensiona o que mudou? Qual ficou de fora?
-3. **Prova:** que mudança faz cada teste novo falhar? Ele exige o que o guia diz?
-4. **Já existe?** Procurar pela constante e pela forma, não só pelo nome.
-5. **Sobra:** o que perdeu o último uso no jogo? Que opção não pode mais ter outro valor?
-6. **Custo:** o que passou a rodar por quadro, por troca de janela ou na suíte?
-7. **Texto:** comentário e guia dos arquivos tocados ainda são verdade?
-
-O defeito que já existia vem à parte e vira linha. Código mudado depois da revisão pede nova olhada.
-
 ## Como saber, daqui a um mês
 
 - **Todo dia, sem ninguém:** o gate reprova sobra nova, e o teto das exceções não sobe sem aparecer.
@@ -156,18 +135,7 @@ O defeito que já existia vem à parte e vira linha. Código mudado depois da re
 
 ## Defeitos vivos achados no caminho
 
-Nenhum está no roadmap; a gerência decide o destino. Provados em Node, sem imagem nem aparelho, salvo os marcados.
-
-- **Esbarrão falso:** correndo em volta de pedra com árvore perto, ela para e perde o caminho sem tocar na árvore.
-- **Caminho volta sozinho:** bate na árvore com o dedo ainda desenhando, e no quadro seguinte segue andando.
-- A batida balança também a árvore vizinha, se os troncos estão a menos de 0,9 m.
-- Conífera solta folha laranja no outono, e um teste exige isso.
-- Árvore queimada que sai de cena pode voltar queimada depois de o fogo a dar como viva (a saída de cena foi simulada).
-- Pássaro volta a pousar no ar depois que a cratera tira a árvore.
-- Depois de um aterro, as folhas caem até o chão antigo.
-- Flor fica no ar por ~0,2 s depois da cratera.
-- O botão CORRER CONTRA ÁRVORE aceita um corredor cortado por tronco (visto no commit antigo; hoje, só lido).
-- Vagalumes e outros pontos crescem com a imagem reduzida, no modo Artístico (só lido no código).
+Estão nos [Bugs](../../ROADMAP.md#bugs): B54 (o corredor cortado por tronco) e B70 a B74.
 
 Outras sobras sem registro: a proposta de um canal de teste separado do jogo publicado; a área guardada da sombra sem teste que a prenda; a guarda das preferências que não vê chamada em duas linhas.
 

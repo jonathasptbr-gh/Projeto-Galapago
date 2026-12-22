@@ -26,17 +26,16 @@ Cada uma só muda com o operador (regra do operador).
 - **O roadmap é a lista única.** O operador aprova um item; o agente executa até o fim (código, teste, guia, roadmap, commit e publicação) e só para em **decisão de design**, **gasto** ou **mudança de escopo**.
 - **Conceito antes da fila:** nenhum item entra sem o conceito polido com o operador; versão crua é execução barata de um conceito sólido, não conceito raso.
 - **Camadas** esqueleto → músculo → pele: detalhe que aparece no meio vai para o Estacionamento do roadmap com uma linha, e o trabalho segue.
-- **Uma sessão = um lote:** publica, relata e para. Passando de ~120 chamadas de ferramenta, relata e [passa a sessão](docs/PROTOCOLO-AGENTES.md#passagem).
+- **Uma sessão = um lote:** publica, relata e para.
 - **Papéis** ([detalhe](docs/PROTOCOLO-AGENTES.md#papéis)):
 
 | papel | faz | lê ao abrir |
 |---|---|---|
-| trabalho | executa um lote, publica e relata | este contrato, §Começar e §Verificar do protocolo, a linha do item, o guia do sistema |
-| gerência | mantém §Agora e §Bugs do roadmap e abre sessões; não escreve código | roadmap, §Papéis e §Relatar |
+| trabalho | executa um lote, passa-o pela [revisão](docs/PROTOCOLO-AGENTES.md#revisar), publica e relata | este contrato, §Começar, §Verificar, §Documentar, §Revisar e §Publicar do protocolo, a linha do item, o guia do sistema |
+| gerência | mantém §Agora e §Bugs do roadmap e abre sessões; não escreve código | roadmap, §Executar ou delegar, §Publicar, §Relatar, §Papéis e §Abrir uma sessão |
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
-| revisor | confere o diff de um lote antes da publicação e manda os achados; não edita | §Revisar, o diff e o guia |
 
-- **Até o fim da limpeza da revisão, só o operador abre sessões, uma por vez.** Depois, a gerência abre até o número que ele puser no §Agora do roadmap.
+- **Quem abre sessões:** a gerência, até o número de sessões ao mesmo tempo que o operador puser no §Agora do roadmap; sem número, só o operador. Nunca duas nos mesmos arquivos. Sessão de trabalho não abre outra sessão; pode chamar agentes dentro dela.
 - **Teste no aparelho:** o agente diz o que olhar no celular, mas o item conta como pronto; só volta a ser problema quando o operador relatar um erro.
 - **Relatório:** curto — o que mudou, a **versão publicada** (`0.S.P`, a do canto do jogo) e o link https://jonathasptbr-gh.github.io/Projeto-Galapago/ (sem parâmetro de debug); formato em [§Relatar](docs/PROTOCOLO-AGENTES.md#relatar). Sem resumo de consumo ou desempenho, salvo pedido.
 - O operador fala português, usa o celular e decide o design. O agente faz o código e nunca pede que ele mexa no repositório.
@@ -47,18 +46,21 @@ Cada uma só muda com o operador (regra do operador).
 - Repositório **público**: nenhum segredo, token ou credencial em commit, documento ou chat.
 - **Duas camadas:** `web/src/sim/` é lógica pura e determinística, sem DOM, `three` nem `Math.random`; regra nova de jogo mora ali e ganha teste.
 - **Preservação:** limpeza e refatoração não reduzem funções, mecânicas, assets nem qualidade visual sem decisão do operador.
-- **Git:** `git add <caminhos>` explícitos, nunca `-A`; commits seriais; não usar `checkout`, `reset`, `stash` ou `clean` para desfazer trabalho.
-- Teste lógico não prova imagem nem FPS: diga o que ficou sem verificar.
+- **Procurar antes de escrever**, pela constante e pela forma, não só pelo nome. Se já existe e é privado, exportar; quem extrai migra os usos.
+- **Git:** `git add <caminhos>` explícitos, nunca `-A`, `.` ou `commit -a`; commits seriais; não usar `checkout`, `reset`, `stash`, `clean` ou `restore` para apagar ou desfazer trabalho.
+- Teste lógico, typecheck e build não provam imagem nem FPS: diga o que ficou sem verificar.
 
 ## Documentação
 
-Seis tipos, cada um com nascimento e morte ([§Documentar](docs/PROTOCOLO-AGENTES.md#documentar)):
+Seis tipos, cada um com nascimento e morte; o fechamento do lote está em [§Documentar](docs/PROTOCOLO-AGENTES.md#documentar):
 
 - **Guia** do que existe (`docs/guias/`): presente, sem diário; muda no mesmo commit do código.
 - **Conceito** (`docs/conceito/`): ideia ainda não implementada; a seção sai no commit que a implementa.
-- **Estudo aberto** (`docs/estudos/<id>/README.md`): morre com a decisão; o feito vai ao guia e o que falta vira linha do roadmap.
+- **Estudo aberto** (`docs/estudos/<id>/README.md`): morre com a decisão, e a pasta é apagada; o feito vai ao guia e o que falta vira linha do roadmap.
 - **Roadmap:** só o vivo; a linha sai no commit que publica.
-- **Método** (este contrato e o protocolo) e **máquina** (ambiente): não descrevem estado; estado se mede com `tools/estado.sh`. Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bug relatado pelo operador vai para [Bugs](docs/ROADMAP.md#bugs).
+- **Método** (este contrato e o protocolo) e **máquina** (ambiente): não descrevem estado; estado se mede com `tools/estado.sh`. O que o gate cobra não se escreve no método: a mensagem de erro ensina.
+
+Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bug relatado pelo operador vai para [Bugs](docs/ROADMAP.md#bugs).
 
 ### Mapa documental
 
