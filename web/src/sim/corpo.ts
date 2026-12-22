@@ -2528,8 +2528,8 @@ export class Corpo {
         const q = add(c.a, mul(ab, l2 < 1e-9 ? 0 : clamp(dot(sub(base, c.a), ab) / l2, 0, 1)));
         const n = normalized(sub(base, q));
         const tang = mul(v2(-n.y, n.x), this._deslizeLado);
-        // rente: a sobra até o contato (com 1/4 px de folga) puxa de volta à parede
-        const sobra = this._raioContato(real, c, this.limitesContato()) + 0.25 - distance(base, q);
+        // rente: a sobra até o contato (quase sem folga: ela sai pelo mesmo vão justo por onde entrou) puxa de volta à parede
+        const sobra = this._raioContato(real, c, this.limitesContato()) + 0.02 - distance(base, q);
         let outro: Colisor | null = null;
         for (const fora of [clamp(sobra / Math.max(passo, 0.01), -1, 1), 0.15, 0.35]) {
           const cand = add(base, mul(normalized(add(tang, mul(n, fora))), passo));

@@ -103,6 +103,8 @@ describe('B75 — a pedra alta no caminho', () => {
     const grupos = [
       [pedra(12.59, 11.31, 0.33), pedra(11.42, 11.65, 0.47), pedra(12.21, 11.95, 0.47)],
       [pedra(11.23, 12.31, 0.63), pedra(11.54, 12.04, 0.34), pedra(12.6, 11.58, 0.37), pedra(12.6, 12.38, 0.53)],
+      [pedra(11.8, 12.78, 0.62), pedra(11.54, 11.39, 0.39), pedra(12.6, 11.79, 0.4)],
+      [{ ...pedra(11.44, 12.59, 0.57), altura: 0.35 }, pedra(12.03, 12.21, 0.39), pedra(11.23, 12.47, 0.64), pedra(12.78, 11.41, 0.56)],
       [pedra(12.51, 12.02, 0.56), pedra(11.94, 11.15, 0.64), pedra(11.9, 12.73, 0.55), pedra(12.66, 11.9, 0.46)],
     ];
     const presas: string[] = [];
@@ -112,6 +114,41 @@ describe('B75 — a pedra alta no caminho', () => {
         if (r !== 'chegou') presas.push(`${i} semente ${s} ${correndo ? 'corre' : 'anda'}: ${r}`);
       }
     });
+    expect(presas).toEqual([]);
+  });
+
+  it('num U com uma pedra baixa dentro ela sai rodeando: não fica pulando de volta para dentro', () => {
+    const rng = new Rng(6);
+    const presas: string[] = [];
+    for (let k = 0; k < 40; k++) {
+      const braco = 1 + rng.next() * 2, meio = 1.2 + rng.next() * 1.2;
+      const u: Colisor[] = [];
+      for (let y = -meio; y <= meio; y += 0.4) u.push(pedra(12, 12 + y, 0.35));
+      for (let x = 0.4; x <= braco; x += 0.4) u.push(pedra(12 - x, 12 - meio, 0.35), pedra(12 - x, 12 + meio, 0.35));
+      const baixa = { ...pedra(11.5 - braco + rng.next() * 0.8, 12 + (rng.next() - 0.5) * 2 * meio, 0.42), altura: 0.35 };
+      const r = atravessar([...u, baixa], k + 1, k % 2 === 0);
+      if (r !== 'chegou') presas.push(`${k}: ${r}`);
+    }
+    expect(presas).toEqual([]);
+  });
+
+  it('num renque comprido no sentido do traço, a volta de mais de 14 m segue enquanto ela avança', () => {
+    const presas: string[] = [];
+    for (const meio of [1.6, 2, 2.4]) for (const correndo of [true, false]) {
+      const flora: Colisor[] = [];
+      for (let x = 9; x <= 28; x += 0.4) for (let y = -meio; y <= meio; y += 0.4) flora.push(pedra(x, 20 + y, 0.35));
+      const m = campo(flora, 40);
+      const c = new Corpo(acoesJson as unknown as Defs);
+      c.rng = new Rng(3);
+      c.pos = v2(5 * PX, 20 * PX);
+      c.comandar({ acao: 'mover', pontos: reta(v2(5, 20), v2(33, 20), 60) }, m, []);
+      if (correndo) c.comandar({ acao: 'segurar', pontos: [] }, m, []);
+      for (let t = 0; t < 45 && c.emRota(); t += DT) {
+        c.energia = 1;
+        c.passo(DT, m, []);
+      }
+      if (c.emRota()) presas.push(`${meio} ${correndo ? 'corre' : 'anda'}: em ${(c.pos.x / PX).toFixed(1)}`);
+    }
     expect(presas).toEqual([]);
   });
 
