@@ -6,7 +6,9 @@ import {
 import { luzDaAgua } from './agua_relevo_view';
 import { subirAte } from './subir_atributo';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
-import { GLSL_BICHO_ANIMA, desenharRato, novaMalhaBicho, poseDoBicho, COMPRIMENTO_BICHO } from './bichos_forma';
+import { GLSL_BICHO_ANIMA, anel, desenharRato, novaMalhaBicho, poseDoBicho, viradoParaFora, COMPRIMENTO_BICHO, type Estacao } from './bichos_forma';
+import { clamp01, smoothstep } from './sim/rng';
+import type { V3 } from './sim/v3';
 
 /**
  * MICROFAUNA (E3d): o desenho e a ligação. A regra é `sim/microfauna.ts`.
@@ -14,16 +16,17 @@ import { GLSL_BICHO_ANIMA, desenharRato, novaMalhaBicho, poseDoBicho, COMPRIMENT
  * `populacao.max` bichos):
  * - **pontos** (`THREE.Points`): a nuvem de insetos (sempre pontos, 7 por
  *   nuvem) e, de longe (além de `desenho.perto_m`), o bicho miúdo vira um ponto;
- * - **formas** (`InstancedMesh` de UMA malha com três desenhos, R18b): o corpo
+ * - **formas** (`InstancedMesh` de UMA malha com quatro desenhos): o corpo
  *   mínimo (icosaedro, com a proporção e a cor da espécie), o **pássaro**
  *   (corpo, cabeça com bico, cauda e asas que abrem, batem, planam e fecham;
- *   a cabeça vira e bica) e o **sapo** (corpo achatado, olhos e pernas que
- *   esticam no pulo). Cada instância mostra só o desenho dela (os outros
- *   triângulos colapsam num ponto no vértice): nenhuma chamada a mais. O
- *   pássaro e o sapo ficam em forma a qualquer distância;
+ *   a cabeça vira e bica), o **sapo** (corpo achatado, olhos e pernas que
+ *   esticam no pulo) e o **rato** (`bichos_forma.desenharRato`, R18e). Cada
+ *   instância mostra só o desenho dela (os outros triângulos colapsam num
+ *   ponto no vértice): nenhuma chamada a mais. O pássaro, o sapo e o rato
+ *   ficam em forma a qualquer distância;
  * - **buracos** (`InstancedMesh` de um disco escuro): a toca do rato;
- * - **água** (`microfauna-agua`, B51): o peixe, silhueta logo
- *   abaixo da superfície desenhadas DEPOIS da lâmina (`ORDEM_AGUA_MICRO`).
+ * - **água** (`microfauna-agua`, B51): o peixe (a sombra no leito e o
+ *   corpo, logo abaixo da superfície), desenhado DEPOIS da lâmina (`ORDEM_AGUA_MICRO`).
  * Sem sombra projetada, sem textura.
  *
  * B51b: o anel na água saiu desta vista (era um quad claro que piscava por
@@ -237,7 +240,7 @@ export function pulinhoDoSapo(t: number, fase: number): { u: number; anel: numbe
 }
 
 // ---------------------------------------------------------------------------
-// R18b: a malha única das formas (corpo mínimo, pássaro e sapo).
+// A malha única das formas (corpo mínimo, pássaro, sapo e rato).
 
 /** O desenho de cada instância (`aPose.x`). */
 export const DESENHO = { ico: 0, passaro: 1, sapo: 2, rato: 3 } as const;
@@ -285,7 +288,6 @@ export function pontoDaCabeca(p: readonly [number, number, number], bicaCabeca: 
 /** Comprimento da malha do pássaro (bico à cauda) e do sapo (focinho ao fim), para a escala real. */
 export const COMPRIMENTO_MALHA = { passaro: 0.93, sapo: 0.82 } as const;
 
-type V3 = [number, number, number];
 /** R18e: o rato (`bichos_forma.desenharRato`, focinho à ponta da cauda): cores do dorso, do ventre e da pele (orelha, pata, cauda). */
 export const RATO = { real: 0.3, dorso: 0x6e6258, ventre: 0xcdbfa8, pele: 0xc4978a } as const;
 
@@ -294,10 +296,7 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
   const pos: number[] = [], alt: number[] = [], parte: number[] = [], tom: number[] = [];
   /** Um triângulo voltado para fora de `centro`; `fa` = a posição alternativa de cada vértice. */
   const tri = (a: V3, b: V3, c: V3, centro: V3, p: number, t: number, fa?: [V3, V3, V3]): void => {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const g = [(a[0] + b[0] + c[0]) / 3 - centro[0], (a[1] + b[1] + c[1]) / 3 - centro[1], (a[2] + b[2] + c[2]) / 3 - centro[2]];
-    const fora = n[0] * g[0] + n[1] * g[1] + n[2] * g[2] >= 0;
+    const fora = viradoParaFora(a, b, c, centro);
     const vs: V3[] = fora ? [a, b, c] : [a, c, b];
     const fs: V3[] = fa ? (fora ? fa : [fa[0], fa[2], fa[1]]) : vs;
     for (let k = 0; k < 3; k++) {
@@ -379,19 +378,16 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
   // com os olhos saltados no alto, e as pernas de trás dobradas em Z rente ao
   // corpo (coxa para a frente, canela para trás, pé espalmado) — o desenho
   // que se lê como sapo de cima. Estações do corpo: (x, topo, ventre, meia-largura).
-  const corpoSapo: Array<[number, number, number, number]> = [
+  const corpoSapo: Estacao[] = [
     [0.36, 0.19, 0.1, 0.17],
     [0.2, 0.26, 0.07, 0.25],
     [0.0, 0.25, 0.04, 0.25],
     [-0.2, 0.19, 0.03, 0.2],
     [-0.31, 0.12, 0.04, 0.1],
   ];
-  const anelDoSapo = ([x, t, b, w]: [number, number, number, number]): V3[] => [
-    [x, t, 0], [x, b + 0.72 * (t - b), 0.86 * w], [x, b + 0.22 * (t - b), w], [x, b, 0], [x, b + 0.22 * (t - b), -w], [x, b + 0.72 * (t - b), -0.86 * w],
-  ];
   // Dorso no alto; a dobra do flanco (a mancha clara de cada lado) e o ventre.
   const tomSapo = (i: number): number => (i === 0 || i === 5 ? TOM.dorso : i === 1 || i === 4 ? TOM.cabeca : TOM.ventre);
-  const aneisSapo = corpoSapo.map(anelDoSapo);
+  const aneisSapo = corpoSapo.map(anel);
   const focinhoSapo: V3 = [0.44, 0.13, 0], trasSapo: V3 = [-0.38, 0.09, 0];
   for (let i = 0; i < 6; i++) {
     const i2 = (i + 1) % 6;
@@ -619,7 +615,7 @@ export function poseDoPassaro(
    */
   r18c?: { subida?: number; bicando?: boolean; salto?: { u: number; asa: boolean } | null },
 ): { asa: number; batida: number; cabeca: number; bica: number } {
-  let abre = fugindo ? 1 : Math.min(1, Math.max(0, voo / 0.25));
+  let abre = fugindo ? 1 : clamp01(voo / 0.25);
   let batida = 0;
   const bateFase = t * Math.PI * 2 * 8 + fase * 6;
   if (r18c?.subida !== undefined) {
@@ -690,7 +686,7 @@ const TOM_PEIXE = { dorso: 0, flanco: 1, ventre: 2, nadadeira: 3 } as const;
  * x = +0,5, ponta da cauda em −0,5): as estações do fuso (x, meia-altura de
  * cima, de baixo, meia-largura), entre a ponta do focinho e o pedúnculo.
  */
-export const FUSO_PEIXE: ReadonlyArray<readonly [number, number, number, number]> = [
+export const FUSO_PEIXE: readonly Estacao[] = [
   // B51d: ~35 % mais alto e mais largo ("mais gordo/volumoso"; era 0,095 de meia-altura no meio).
   [0.3, 0.095, 0.075, 0.095],
   [0.1, 0.13, 0.105, 0.13],
@@ -707,14 +703,7 @@ export const FUSO_PEIXE: ReadonlyArray<readonly [number, number, number, number]
 export function geometriaDaAgua(): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], parte: number[] = [], tom: number[] = [];
   const tri = (a: V3, b: V3, c: V3, centro: V3 | null, p: number, t: number): void => {
-    let vs: V3[] = [a, b, c];
-    if (centro) {
-      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      const g = [(a[0] + b[0] + c[0]) / 3 - centro[0], (a[1] + b[1] + c[1]) / 3 - centro[1], (a[2] + b[2] + c[2]) / 3 - centro[2]];
-      if (n[0] * g[0] + n[1] * g[1] + n[2] * g[2] < 0) vs = [a, c, b];
-    }
-    for (const q of vs) {
+    for (const q of !centro || viradoParaFora(a, b, c, centro) ? [a, b, c] : [a, c, b]) {
       pos.push(...q);
       uv.push(0.5 - q[0], 0.5 - q[2]);
       parte.push(p);
@@ -737,11 +726,11 @@ export function geometriaDaAgua(): THREE.BufferGeometry {
     }
   }
   // O fuso: anel de 6 (topo, flanco de cima, flanco de baixo, ventre, e o outro lado).
-  const anel = ([x, t, b, w]: readonly [number, number, number, number]): V3[] => [
+  const anelPeixe = ([x, t, b, w]: Estacao): V3[] => [
     [x, t, 0], [x, 0.4 * t, w], [x, -0.45 * b, 0.88 * w], [x, -b, 0], [x, -0.45 * b, -0.88 * w], [x, 0.4 * t, -w],
   ];
   const tomFace = (i: number): number => (i === 0 || i === 5 ? TOM_PEIXE.dorso : i === 1 || i === 4 ? TOM_PEIXE.flanco : TOM_PEIXE.ventre);
-  const aneis = FUSO_PEIXE.map(anel);
+  const aneis = FUSO_PEIXE.map(anelPeixe);
   const focinho: V3 = [0.5, 0.005, 0], fim: V3 = [-0.31, 0.003, 0];
   for (let i = 0; i < 6; i++) {
     const i2 = (i + 1) % 6;
@@ -980,7 +969,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   /** B51c: o peixe (sombra no leito + corpo 3D) na chamada da água; devolve o próximo índice. */
   const desenharPeixe = (v: PeixeDesenhado, na: number): number => {
     if (v.alfa < 0.01 || na + 2 > MAX_AGUA) return na;
-    const a = v.alfa * v.alfa * (3 - 2 * v.alfa);
+    const a = smoothstep(0, 1, v.alfa);
     const L = tamanhoDeLeitura(v.real, PISO_LEITURA.peixe);
     const [sx, sz] = AGUA_MICRO.sombraDesloc, k = L / v.real;
     o.position.set(v.x + sx * k, v.sup - AGUA_MICRO.sombraFundo - (1 - a) * NADO.fundoSai, v.z + sz * k);
@@ -1215,7 +1204,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           rgb(instCorB, i, sp.pernas);
           rgb(instCorC, i, sp.mancha, MANCHA.cabeca);
           // B51c: a garganta pulsa parado (duas ou três vezes, depois descansa).
-          const ciclo = Math.min(1, Math.max(0, (Math.sin(t * 0.7 + b.fase * 4) - 0.1) / 0.3));
+          const ciclo = clamp01((Math.sin(t * 0.7 + b.fase * 4) - 0.1) / 0.3);
           const r = b.estado === 'fugindo' ? 0 : (1 - salto) * Math.max(0, Math.sin(t * 5)) * ciclo;
           instPose.setXYZW(i, DESENHO.sapo, salto, r, 0);
           nSapos++;

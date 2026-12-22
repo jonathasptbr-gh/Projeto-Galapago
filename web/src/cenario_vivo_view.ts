@@ -7,7 +7,10 @@ import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { CenarioVivo, DEFS_CENA, maxPlantasCena, raioDoTroncoEm, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
-import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho, type V3 } from './bichos_forma';
+import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho } from './bichos_forma';
+import { GRAMA_SOME } from './sim/grama_lote';
+import { smoothstep } from './sim/rng';
+import type { V3 } from './sim/v3';
 
 /**
  * CENÁRIO VIVO (E3e): o desenho e a ligação. A regra é `sim/cenario_vivo.ts`.
@@ -72,9 +75,6 @@ export interface OpcoesCenarioView {
   relogio?: () => number;
 }
 
-/** Grama abaixo deste crescer não nasce (o `GRAMA_SOME` do `grama_lote`). */
-const GRAMA_SOME = 0.45;
-
 /**
  * Altura do topo da planta acima do chão (m). Na grama (R10): `fracao` (de
  * `h`, 0–1, fixo por planta) da grama local, nunca abaixo de `min_m` (fixo
@@ -97,15 +97,11 @@ export function pixelsDiscoSuave(n: number, miolo = 0xffffff, halo = 0xffffff): 
   const rgb = (h: number): { r: number; g: number; b: number } => ({ r: ((h >> 16) & 255) / 255, g: ((h >> 8) & 255) / 255, b: (h & 255) / 255 });
   const cm = rgb(miolo), ch = rgb(halo);
   const r = n / 2;
-  const suave = (a: number, b: number, v: number): number => {
-    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const d = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r;
-      const a = 1 - suave(0.2, 1, d);
-      const k = suave(0.15, 0.55, d);
+      const a = 1 - smoothstep(0.2, 1, d);
+      const k = smoothstep(0.15, 0.55, d);
       const i = (y * n + x) * 4;
       px[i] = Math.round((cm.r + (ch.r - cm.r) * k) * 255);
       px[i + 1] = Math.round((cm.g + (ch.g - cm.g) * k) * 255);
@@ -115,12 +111,6 @@ export function pixelsDiscoSuave(n: number, miolo = 0xffffff, halo = 0xffffff): 
   }
   return px;
 }
-
-/** Suave de `a` a `b` (0 a 1), como o `smoothstep` do GLSL. */
-const suave = (a: number, b: number, v: number): number => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 /**
  * Pinta `n`×`n` canais com 4×4 amostras por pixel (borda sem serrilhado e
@@ -191,8 +181,8 @@ export function pixelsCartaoFlor(n: number): Uint8Array {
     const r = Math.hypot(qx, qy);
     const petala = Math.pow(Math.abs(Math.cos(2.5 * Math.atan2(qy, qx))), 0.6);
     if (r > 0.6 + 0.38 * petala) return [0, 0, 0, 0];
-    const miolo = 1 - suave(0.24, 0.3, r);
-    const sombra = (0.72 + 0.28 * petala) * (0.85 + 0.15 * suave(0.3, 0.5, r));
+    const miolo = 1 - smoothstep(0.24, 0.3, r);
+    const sombra = (0.72 + 0.28 * petala) * (0.85 + 0.15 * smoothstep(0.3, 0.5, r));
     return [miolo, miolo > 0.5 ? 1 : sombra, 0, 1];
   });
   return px;
@@ -700,7 +690,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     if (s.buraco > 0.01 && nf < MAX_FORMAS) {
       // O círculo escuro na casca, do lado em que ele sobe, logo abaixo do 1º galho; aparece e some crescendo/encolhendo.
       const rb = raioDoTroncoEm(s.trR, s.trG) + 0.012;
-      const k = s.buraco * s.buraco * (3 - 2 * s.buraco);
+      const k = smoothstep(0, 1, s.buraco);
       o.position.set(s.trX + ca * rb, yChao + s.trG, s.trZ + sa * rb);
       o.rotation.set(0, -s.ang, 0);
       o.scale.setScalar(BURACO.raio * k);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cruz, ponto, sub, type V3 } from './sim/v3';
 
 /**
  * R18e — FORMAS 3D DO ESQUILO E DO RATO (operador, 2026-12-18: "um 3d mais
@@ -19,8 +20,6 @@ import * as THREE from 'three';
  * Unidades da malha: +x é o focinho, y para cima, os pés em y = 0.
  */
 
-export type V3 = [number, number, number];
-
 /** Os tons de cada face (`aTom`): o dorso (a cor da instância), o ventre claro, o escuro (olho, nariz, unha) e o claro da pele (orelha, pata, cauda do rato). */
 export const TOM_BICHO = { dorso: 0, ventre: 1, escuro: 4, pele: 2 } as const;
 
@@ -38,25 +37,22 @@ export function novaMalhaBicho(): MalhaBicho {
 
 const SEM_OSSO: readonly [number, number, number, number] = [0, 0, 0, 0];
 
-/** Um triângulo voltado para fora de `centro`. */
+/** O triângulo `a, b, c` já está voltado para fora de `centro`? */
+export function viradoParaFora(a: V3, b: V3, c: V3, centro: V3): boolean {
+  const g: V3 = [(a[0] + b[0] + c[0]) / 3 - centro[0], (a[1] + b[1] + c[1]) / 3 - centro[1], (a[2] + b[2] + c[2]) / 3 - centro[2]];
+  return ponto(cruz(sub(b, a), sub(c, a)), g) >= 0;
+}
+
+/** Um triângulo voltado para fora de `centro`, todo do mesmo osso. */
 export function triBicho(m: MalhaBicho, a: V3, b: V3, c: V3, centro: V3, parte: number, tom: number, osso: readonly number[] = SEM_OSSO): void {
-  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-  const g = [(a[0] + b[0] + c[0]) / 3 - centro[0], (a[1] + b[1] + c[1]) / 3 - centro[1], (a[2] + b[2] + c[2]) / 3 - centro[2]];
-  const vs = n[0] * g[0] + n[1] * g[1] + n[2] * g[2] >= 0 ? [a, b, c] : [a, c, b];
-  for (const q of vs) {
-    m.pos.push(q[0], q[1], q[2]);
-    m.parte.push(parte);
-    m.tom.push(tom);
-    m.osso.push(osso[0], osso[1], osso[2], osso[3]);
-  }
+  triOsso(m, [a, b, c], [osso, osso, osso], centro, parte, tom);
 }
 
 /** Estação de um corpo de anéis: (x, topo, ventre, meia-largura). */
 export type Estacao = readonly [number, number, number, number];
 
 /** Anel de 6 pontos de uma estação: topo, cima-esq., baixo-esq., ventre, baixo-dir., cima-dir. */
-function anel([x, t, b, w]: Estacao): V3[] {
+export function anel([x, t, b, w]: Estacao): V3[] {
   return [[x, t, 0], [x, b + 0.72 * (t - b), 0.86 * w], [x, b + 0.22 * (t - b), w], [x, b, 0], [x, b + 0.22 * (t - b), -w], [x, b + 0.72 * (t - b), -0.86 * w]];
 }
 
@@ -69,7 +65,7 @@ export function corpoDeAneis(m: MalhaBicho, estacoes: readonly Estacao[], frente
   for (let i = 0; i < 6; i++) {
     const i2 = (i + 1) % 6;
     const e0 = estacoes[0];
-    tri0(m, frente, aneis[0][i], aneis[0][i2], [e0[0] - 0.03, (e0[1] + e0[2]) / 2, 0], parte, tomFrente ?? tomDoAnel(i));
+    triBicho(m, frente, aneis[0][i], aneis[0][i2], [e0[0] - 0.03, (e0[1] + e0[2]) / 2, 0], parte, tomFrente ?? tomDoAnel(i));
     for (let s = 0; s + 1 < aneis.length; s++) {
       const A = aneis[s], B = aneis[s + 1];
       const c: V3 = [(estacoes[s][0] + estacoes[s + 1][0]) / 2, (estacoes[s][1] + estacoes[s][2]) / 2, 0];
@@ -79,9 +75,6 @@ export function corpoDeAneis(m: MalhaBicho, estacoes: readonly Estacao[], frente
     const ult = aneis[aneis.length - 1], eu = estacoes[estacoes.length - 1];
     triBicho(m, tras, ult[i2], ult[i], [eu[0] + 0.03, (eu[1] + eu[2]) / 2, 0], parte, tomDoAnel(i));
   }
-}
-function tri0(m: MalhaBicho, a: V3, b: V3, c: V3, centro: V3, parte: number, tom: number): void {
-  triBicho(m, a, b, c, centro, parte, tom);
 }
 
 /**
@@ -132,13 +125,9 @@ export function tubo(
   }
 }
 
-/** Um triângulo com o osso de cada vértice. */
-function triOsso(m: MalhaBicho, v: [V3, V3, V3], ossos: [number[], number[], number[]], centro: V3, parte: number, tom: number): void {
-  const [a, b, c] = v;
-  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-  const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-  const g = [(a[0] + b[0] + c[0]) / 3 - centro[0], (a[1] + b[1] + c[1]) / 3 - centro[1], (a[2] + b[2] + c[2]) / 3 - centro[2]];
-  const ordem = n[0] * g[0] + n[1] * g[1] + n[2] * g[2] >= 0 ? [0, 1, 2] : [0, 2, 1];
+/** Um triângulo voltado para fora de `centro`, com o osso de cada vértice. */
+function triOsso(m: MalhaBicho, v: [V3, V3, V3], ossos: [readonly number[], readonly number[], readonly number[]], centro: V3, parte: number, tom: number): void {
+  const ordem = viradoParaFora(v[0], v[1], v[2], centro) ? [0, 1, 2] : [0, 2, 1];
   for (const i of ordem) {
     m.pos.push(v[i][0], v[i][1], v[i][2]);
     m.parte.push(parte);
@@ -179,7 +168,7 @@ export function piramide(m: MalhaBicho, base: [V3, V3, V3], topo: V3, parte: num
 /** Um disco (leque de `lados` triângulos) no plano dado pelos eixos `u` e `v`, em volta de `centro`. */
 export function disco(m: MalhaBicho, centro: V3, u: V3, v: V3, raio: number, lados: number, parte: number, tom: number, fundo = 0): void {
   // `fundo`: o miolo afunda na direção da normal (u × v), para o disco abraçar uma superfície curva.
-  const n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const n = cruz(u, v);
   const meio: V3 = [centro[0] - n[0] * fundo, centro[1] - n[1] * fundo, centro[2] - n[2] * fundo];
   const fora: V3 = [meio[0] - n[0], meio[1] - n[1], meio[2] - n[2]];
   for (let i = 0; i < lados; i++) {

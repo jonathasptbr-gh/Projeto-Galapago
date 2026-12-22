@@ -3,6 +3,7 @@ import { aguaEm, descreverBacia, fendaDaLaje, margemVivaEm, rochaDaLaje } from '
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
 import { margemDaGramaNaArea, meioDaPraia } from '../src/sim/mapa/grama_chunk';
 import { JUNCO_TERRA, plantasDaBeira } from '../src/sim/mapa/beira_plantas';
+import { GRAMA_SOME } from '../src/sim/grama_lote';
 
 /**
  * Lote L11 — chão mineral da beira.
@@ -16,8 +17,7 @@ import { JUNCO_TERRA, plantasDaBeira } from '../src/sim/mapa/beira_plantas';
  * Por regra, em várias sementes e lados de rio (6 bacias em volta da origem).
  */
 const SEMENTES = [42, 7, 1234];
-/** O limiar da grama (`grama_lote.GRAMA_SOME`) e o recorte da borda (±`RECORTE` / 2). */
-const GRAMA_SOME = 0.45;
+/** O recorte da borda (±`RECORTE` / 2). */
 const RECORTE = 0.125;
 
 interface Lado { x: number; z: number; nx: number; nz: number; beira: number }

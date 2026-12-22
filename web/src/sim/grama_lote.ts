@@ -158,7 +158,7 @@ export interface LoteGrama {
  * com fios curtos soltos por cima. Onde a grama some, some inteira; a borda
  * é recortada por um ruído de ~0,6 u (`RECORTE`), não por fios avulsos.
  */
-const GRAMA_SOME = 0.45;
+export const GRAMA_SOME = 0.45;
 const RECORTE = 0.25;
 const S_RECORTE = 71057;
 /** CB3: fração dos fios que somem no miolo do trilho do bebedouro. */
