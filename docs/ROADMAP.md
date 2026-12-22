@@ -4,8 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** estudo de confiabilidade (código, testes, revisão e método), numa sessão; só estudo e plano, e a mudança espera a aprovação do operador.
-- **Esperam esse estudo:** LR1 e LR2, na [fila do acabamento](#acabamento--fila-única-ao-lado-do-esqueleto), e os lotes de bugs (bichos; flora).
+- **Espera o operador:** o [estudo de confiabilidade](estudos/confiabilidade/README.md), pronto, com plano em 3 lotes e 5 decisões. LR1 e LR2, na [fila do acabamento](#acabamento--fila-única-ao-lado-do-esqueleto), e os lotes de bugs vêm depois.
 - A gerência abre até **4 sessões** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 - Sem sessão: o operador joga o esqueleto (E6).
 
@@ -25,7 +24,7 @@ Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada (0.1.213); a pista dos atributos compactos não se sustentou. Operador (12-20): nunca diante da câmera, só fora dela; suspeita de bug no carregamento do mapa; árvores caídas recentes também ficam sem folhas na mesma área | flora, copas | causa não achada |
-| B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213) | teleporte, mapa de testes | aberto |
+| B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213); CORRER CONTRA ÁRVORE aceita corredor cortado por tronco (só lido no código) | teleporte, mapa de testes | aberto |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B57 | tranco de 0,65 s no `render` a meio do jogo (0.1.212) e de 0,11 s (0.1.213); suspeita: programa novo compilando | render | aberto |
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
@@ -39,6 +38,11 @@ Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção
 | B67 | três dedos: solto o que gira a câmera e o que desenha, o próximo toque dá erro e a tela só volta a responder quando todos saem (achado na limpeza; é antigo) | toque | reproduzido em Node |
 | B68 | em terreno alto, pedra, tronco caído e galho somem junto com a copa quando a câmera abre a vista em volta dela; deviam ficar (achado na limpeza) | flora, câmera | suspeita: só lido no código |
 | B69 | dormindo pelo toque, ela pode acordar sozinha em poucos segundos: o passeio automático não é barrado (achado na limpeza) | sono | suspeita: só lido no código |
+| B70 | esbarrão: (1) falso, correndo em volta de pedra com árvore perto, ela para e perde o caminho sem tocar na árvore; (2) a batida balança também a árvore vizinha, com troncos a menos de 0,9 m (achado no estudo) | contato, controle | reproduzido em Node |
+| B71 | caminho volta sozinho: ela bate na árvore com o dedo ainda desenhando e, no quadro seguinte, segue andando (achado no estudo) | contato, toque | reproduzido em Node |
+| B72 | relevo editado: o pássaro volta a pousar no ar onde a cratera tirou a árvore, a flor fica ~0,2 s no ar e, depois de um aterro, as folhas caem até o chão antigo (achado no estudo) | cratera, vida, partículas | reproduzido em Node |
+| B73 | folhas e fogo: conífera solta folha laranja no outono (um teste exige isso); árvore queimada que sai de cena pode voltar queimada depois de o fogo a dar como viva (achado no estudo) | flora, fogo | reproduzido em Node, a saída de cena simulada |
+| B74 | vagalumes e outros pontos crescem com a imagem reduzida, no modo Artístico (achado no estudo) | partículas, estilo | suspeita: só lido no código |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
