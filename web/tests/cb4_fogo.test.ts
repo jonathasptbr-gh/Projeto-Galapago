@@ -183,6 +183,13 @@ describe('a árvore que queima', () => {
       anterior = frutos.visiveis;
     }
     expect(frutos.visiveis).toBe(0);
+    // Dias depois, o que queimou não aparece caído sob a árvore.
+    for (let d = 2; d <= 28; d += 2) {
+      atualizarFrutos((fracao + d / 112) % 1);
+      expect(frutos.visiveis, `dia +${d}`).toBe(0);
+      expect(procurarComida(4.3, 0, 4.6, (fracao + d / 112) % 1, 3, 9)).toBeNull();
+    }
+    atualizarFrutos(fracao);
     // Não se come nem se derruba o que queimou.
     expect(procurarComida(4.3, 0, 4.6, fracao, 3, 9)).toBeNull();
     expect(balancarArvores(arvoresDeFrutoPerto(4.3, 4.6, 3), fracao, 'corrida')).toBe(0);
@@ -256,12 +263,29 @@ describe('a grama queimada', () => {
     }
   });
 
-  it('a cerda, o cartão e a flor perdem a altura pela mesma conta', () => {
+  it.each(SEMENTES)('encurta junto com o capim que arde, também sob chuva, e a queimada fria não sobe à GPU (semente %i)', async (s) => {
+    const { UNIFORMES_QUEIMA: { tQueima } } = await import('../src/queima_grama');
+    for (const amb of [SECO, { ...SECO, chuva: 0.55 }]) {
+      const f = mata(s), view = criarFogoView(new THREE.Group());
+      for (let k = 0; k < 300; k++) {
+        f.passo(1 / 30, amb);
+        view.atualizar(f, k / 30, 1 / 30, { x: 0, z: 0 }, () => 0);
+        if (k > 10) expect(Math.abs((tQueima.value.image.data as Uint8Array)[6 * 13 + 6] / 255 - f.capimQueimado(6 * 13 + 6))).toBeLessThan(0.15);
+      }
+      rodar(f, 60, SECO);
+      for (let k = 0; k < 20; k++) view.atualizar(f, k, 0.1, { x: 0, z: 0 }, () => 0);
+      const v = tQueima.value.version;
+      for (let k = 0; k < 50; k++) view.atualizar(f, k, 0.1, { x: 0, z: 0 }, () => 0);
+      expect(tQueima.value.version).toBe(v);
+    }
+  });
+
+  it('a cerda, o cartão, a moita e a flor perdem a altura pela mesma conta', () => {
     const m = materiaisDaGrama(criarSistemaGrama({}, superficieJson));
-    for (const mat of [m.tufos, m.cartoes, m.flores]) {
+    for (const mat of [m.tufos, m.cartoes, m.flores, m.beira]) {
       const vs = compilar(mat).vertexShader;
       expect(vs.split('float sobraDaQueima(').length - 1).toBe(1);
-      expect(vs).toMatch(/transformed(\.y)? \*= [^;]*sobraDaQueima\((grama|cartao|flor)Mundo(\.xz)?\);/);
+      expect(vs).toMatch(/sobraDaQueima\((grama|cartao|flor|beiraBase)Mundo(\.xz)?\);/);
     }
   });
 });

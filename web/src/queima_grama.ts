@@ -34,6 +34,9 @@ float sobraDaQueima(vec2 p) {
 }
 `;
 
+/** As células com valor na textura. */
+let pintadas: number[] = [];
+
 /** Leva o estado do fogo à textura. */
 export function pintarQueima(fogo: Fogo | null): void {
   const caixa = UNIFORMES_QUEIMA.uQueimaCaixa.value;
@@ -43,6 +46,7 @@ export function pintarQueima(fogo: Fogo | null): void {
     return;
   }
   const { largura: L, altura: A } = fogo;
+  let mudou = false;
   let t = UNIFORMES_QUEIMA.tQueima.value;
   if (t.image.width !== L || t.image.height !== A) {
     t.dispose();
@@ -50,10 +54,15 @@ export function pintarQueima(fogo: Fogo | null): void {
     t.minFilter = t.magFilter = THREE.LinearFilter;
     t.unpackAlignment = 1;
     UNIFORMES_QUEIMA.tQueima.value = t;
+    pintadas = [];
+    mudou = true;
   }
   const dados = t.image.data as Uint8Array;
-  dados.fill(0);
-  for (const i of marcadas) dados[i] = Math.round(fogo.capimQueimado(i) * 255);
-  t.needsUpdate = true;
+  // Só sobe quando um byte muda: a queimada fria passa dias parada.
+  const agora = new Map(marcadas.map((i) => [i, Math.round(fogo.capimQueimado(i) * 255)]));
+  for (const i of pintadas) if (!agora.has(i)) { dados[i] = 0; mudou = true; }
+  for (const [i, v] of agora) if (dados[i] !== v) { dados[i] = v; mudou = true; }
+  pintadas = marcadas;
+  if (mudou) t.needsUpdate = true;
   caixa.set(fogo.origem[0], fogo.origem[1], 1 / L, 1 / A);
 }

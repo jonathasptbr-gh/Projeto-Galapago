@@ -610,6 +610,9 @@ export function frutoQueimado(resta: number, s: number): boolean {
   return resta < 0.6 + 0.35 * hash2(s, 0, SAL_FRUTO + 7);
 }
 
+/** O fruto nasce num galho que o fogo leva (o cogumelo, não)? */
+export const frutoDoGalho = (fen: FenologiaFruto): boolean => !FORMAS_COGUMELO.has(fen.forma);
+
 /** O galho de um fruto (base da planta e semente dele) queimou? `naCopa` falso: é arbusto. */
 export type GalhoQueimado = (baseX: number, baseZ: number, semente: number, naCopa: boolean) => boolean;
 
@@ -653,7 +656,8 @@ export function preencherFrutos(
     if (e.fase === 'nada' || e.tamanho <= 0.02) continue;
     const noChao = e.fase === 'chao' || e.fase === 'podre';
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
-    if (queimado && !noChao && !FORMAS_COGUMELO.has(fen.forma) && queimado(pontos[o + 6], pontos[o + 8], pontos[o + 11] | 0, fen.naCopa)) continue;
+    // O que queimou não cai depois: some também do chão.
+    if (queimado && frutoDoGalho(fen) && queimado(pontos[o + 6], pontos[o + 8], pontos[o + 11] | 0, fen.naCopa)) continue;
     const flor = e.fase === 'flor';
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.
     const b42 = !flor;

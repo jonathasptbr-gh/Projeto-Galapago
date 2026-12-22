@@ -126,7 +126,7 @@ const DISTANCIA_LUMINAR = 90;
 /** Lado (px da tela) do ponto da estrela. */
 const ESTRELA_PX = 2.4;
 /** Força da luz em que a cor dela passa da noite (sem luminar no céu) à do sol ou da lua. */
-const LUZ_SEM_LUMINAR = [0.005, 0.12] as const;
+const LUZ_SEM_LUMINAR = [0.002, 0.03] as const;
 /** Fim do núcleo claro das texturas do sol e da lua (fração do meio-tamanho). */
 const NUCLEO_SOL = 0.4;
 const NUCLEO_LUA = 0.46;

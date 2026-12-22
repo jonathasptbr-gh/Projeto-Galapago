@@ -13,7 +13,7 @@
  * sessão — nada vai ao save (a memória do mundo é músculo).
  */
 
-import { COMIDAS, PASSO_FRUTO, estadoAgora, fenologiaDe, seCome, type FaseFruto, type GalhoQueimado, type RegistroQuedas } from './frutos';
+import { COMIDAS, PASSO_FRUTO, estadoAgora, fenologiaDe, frutoDoGalho, seCome, type FaseFruto, type GalhoQueimado, type RegistroQuedas } from './frutos';
 import { RegistroPorLugar } from './registro_lugar';
 
 export function ehToxico(especie: string): boolean {
@@ -147,7 +147,7 @@ export function procurarNoBuffer(
   aceita?: (especie: string) => boolean,
   /** E3c: os derrubados (o estado do chão desde a queda). */
   quedas?: RegistroQuedas | null,
-  /** O fruto do galho que queimou não se come. */
+  /** O fruto do galho que queimou não se come, nem depois de cair. */
   queimado?: GalhoQueimado | null,
 ): Achado | null {
   const total = Math.floor(pontos.length / PASSO_FRUTO);
@@ -167,13 +167,13 @@ export function procurarNoBuffer(
     const e = estadoAgora(fen, fracao, s, gx, gz, quedas);
     if (!faseComivel(e.fase) || e.tamanho <= 0.02) continue;
     if (comidos.tem(s, gx, gz)) continue;
+    if (queimado && frutoDoGalho(fen) && queimado(pontos[o + 6], pontos[o + 8], s, fen.naCopa)) continue;
     const noChao = e.fase !== 'maduro';
     let d: number, y: number;
     if (noChao) {
       if (!Number.isFinite(pontos[o + 4])) continue; // caiu na água
       d = dc; y = pontos[o + 4];
     } else {
-      if (queimado?.(pontos[o + 6], pontos[o + 8], s, fen.naCopa)) continue;
       d = dg; y = pontos[o + 1];
     }
     if (d > dMax || y - chaoY > alcanceAlto) continue;

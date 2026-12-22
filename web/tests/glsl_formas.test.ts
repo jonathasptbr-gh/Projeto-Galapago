@@ -110,7 +110,7 @@ describe('a forma do cartão da beira', () => {
   ['USE_INSTANCING', 'USE_INSTANCING_COLOR']);
   const I = new THREE.Matrix4();
   g.por({
-    modelMatrix: I.elements, cameraPosition: [0, 5, 9], uVentoTime: 0, uVentoDir: [1, 0], uVentoBase: 0, uBeiraCheia: 0, uSemMoitaMata: 0,
+    modelMatrix: I.elements, cameraPosition: [0, 5, 9], uVentoTime: 0, uVentoDir: [1, 0], uVentoBase: 0, uBeiraCheia: 0, uSemMoitaMata: 0, uQueimaCaixa: [0, 0, 0, 0],
     uRajadas: Array(16).fill(0), uSoproBaixo: Array(40).fill(0), uPassagemCaixa: [0, 0, -1],
   });
   g.por({ uBrisas: Array(numeros(vs, 'uBrisas')).fill(0) });

@@ -159,6 +159,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   let tChamas = 0;
   let tFlora = 0;
   let tChao = 0;
+  let tGrama = 0;
   let versaoChao = -1;
   let fogoChao: Fogo | null = null;
 
@@ -404,9 +405,14 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       if (trocou || (fogo.versao !== versaoChao && tChao <= 0)) {
         tChao = REFRESCO_CHAO_S;
         atualizarChao(fogo, alturaChao);
-        pintarQueima(fogo);
         versaoChao = fogo.versao;
         fogoChao = fogo;
+        tGrama = 0;
+      }
+      // O capim que arde encurta sem mudar a versão do fogo: com célula ativa, a grama relê.
+      if ((tGrama -= dt) <= 0) {
+        tGrama = REFRESCO_CHAO_S;
+        pintarQueima(fogo);
       }
       tChamas -= dt;
       if (trocou || tChamas <= 0) {

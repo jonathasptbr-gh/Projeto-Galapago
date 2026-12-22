@@ -251,7 +251,7 @@ Somam ao sub-bosque, sem trocar nada dele (decisão do operador). Espécie, nich
 - **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
-- A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque.
+- A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 - A cenoura-selvagem entrou sem a cicuta, por decisão do operador.
 
 **Conferir:** `f2_arbustos.test.ts`.

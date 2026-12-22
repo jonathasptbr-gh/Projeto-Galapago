@@ -20,7 +20,7 @@ export class Overlays {
   private readonly marca: THREE.Mesh;
 
   constructor(scene: THREE.Scene) {
-    // Os anéis da carga, do atingido e do golpe também: rente ao chão, a grama e a neve os cobriam.
+    // Os anéis da carga, do atingido, do golpe e as marcas de mira também: rente ao chão, a grama e a neve os cobriam.
     this.charge = new THREE.Mesh(
       new THREE.RingGeometry(0.56, 0.7, 32),
       new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
@@ -63,11 +63,11 @@ export class Overlays {
       const g = new THREE.Group();
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.2, 0.28, 20),
-        new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+        new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
       );
       ring.rotation.x = -Math.PI / 2;
       g.add(ring);
-      const barMat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, depthWrite: false });
+      const barMat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false });
       for (const a of [0.785, -0.785]) {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.025, 0.025), barMat);
         bar.rotation.y = a;

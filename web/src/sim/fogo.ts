@@ -20,7 +20,8 @@
  *   inflamabilidade (capim seco rápido, mata lenta, úmido quase nunca);
  * - o VENTO multiplica o aquecimento a favor e corta contra; vento forte
  *   apaga um foco pequeno (≤ 1 vizinha queimando, sem árvore);
- * - CHUVA e NEVE molham tudo; a ÁGUA de grade apaga e molha a célula; sem
+ * - CHUVA e NEVE molham tudo: a tempestade apaga já, a chuva comum abafa e apaga
+ *   devagar, a neve caindo só enfraquece e a do chão apaga a célula dela; a ÁGUA de grade apaga e molha a célula; sem
  *   combustível (rio, lago, rocha, chão de cratera ou aterro) não há fogo —
  *   é o aceiro;
  * - a SECURA (estação e chuva recente) desconta a umidade de base;

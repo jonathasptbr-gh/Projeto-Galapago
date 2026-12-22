@@ -236,7 +236,7 @@ Dados: `necessidades.json`
 | sede | não corre nem dá bote, e anda devagar (`fraco_velocidade`) |
 | sono | procura copa perto por uns segundos, sem ouvir o jogador; sem copa, apaga onde está e ignora traço e toques. Acorda com o sono cheio, ou no toque nela a partir de `sono_acorda_toque` |
 
-- **Fogo:** pisar em célula queimando acende a queimadura, que segue uns segundos depois de sair.
+- **Fogo:** passar por uma célula queimando, no chão ou no bote por cima das chamas, acende a queimadura, que segue uns segundos depois de sair.
 - **Morte:** a tela escurece com a causa e o jogo recomeça na mesma semente, na origem e na data inicial do calendário, como bola de pelo. As edições do relevo ficam; a [vida salva](#salvar-a-vida-e5c) é apagada.
 - **Relógio:** as necessidades andam no tempo real, não no ACELERADOR do calendário.
 

@@ -5,6 +5,7 @@
  */
 
 import { Clima, type ClimaConfig } from './clima';
+import { passoNeveCopa, type FolhagemCfg } from './folhagem';
 import type { Superficie } from './superficie';
 import { Tempo, segundosDoJogoNovo, type CalendarioConfig } from './tempo';
 
@@ -12,17 +13,26 @@ import { Tempo, segundosDoJogoNovo, type CalendarioConfig } from './tempo';
 const DIAS_ATRAS = 56;
 const HORA = 3600;
 
-/** Põe em `superficie` o chão da hora `segundos` do calendário, desde o começo do jogo ou `DIAS_ATRAS` antes. */
-export function superficieNaVolta(superficie: Superficie, segundos: number, calendario: CalendarioConfig, clima: ClimaConfig): void {
-  const inicio = Math.max(segundosDoJogoNovo(calendario), segundos - DIAS_ATRAS * 24 * HORA);
-  if (!(segundos > inicio)) return;
+interface HoraPassada { dt: number; clima: ReturnType<Clima['atualizar']>; estacao: number }
+
+/** As horas de clima até `segundos` do calendário, desde o começo do jogo ou `DIAS_ATRAS` antes. */
+function* horasAte(segundos: number, calendario: CalendarioConfig, clima: ClimaConfig): Generator<HoraPassada> {
   const c = new Clima(clima);
-  function* horas(): Generator<{ dt: number; clima: ReturnType<Clima['atualizar']>; estacao: number }> {
-    for (let s = inicio; s < segundos; s += HORA) {
-      const dt = Math.min(HORA, segundos - s);
-      const e = new Tempo(calendario, { segundos: s + dt / 2 }).estado();
-      yield { dt, clima: c.atualizar(e), estacao: e.estacao };
-    }
+  for (let s = Math.max(segundosDoJogoNovo(calendario), segundos - DIAS_ATRAS * 24 * HORA); s < segundos; s += HORA) {
+    const dt = Math.min(HORA, segundos - s);
+    const e = new Tempo(calendario, { segundos: s + dt / 2 }).estado();
+    yield { dt, clima: c.atualizar(e), estacao: e.estacao };
   }
-  superficie.reconstituir(horas());
+}
+
+/** Põe em `superficie` o chão da hora `segundos`. */
+export function superficieNaVolta(superficie: Superficie, segundos: number, calendario: CalendarioConfig, clima: ClimaConfig): void {
+  if (segundos > segundosDoJogoNovo(calendario)) superficie.reconstituir(horasAte(segundos, calendario, clima));
+}
+
+/** A neve nas copas (0..1) na hora `segundos`. */
+export function neveDaCopaNaVolta(segundos: number, calendario: CalendarioConfig, clima: ClimaConfig, folhagem: FolhagemCfg): number {
+  let n = 0;
+  for (const h of horasAte(segundos, calendario, clima)) n = passoNeveCopa(n, h.dt, h.clima, folhagem);
+  return n;
 }

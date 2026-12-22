@@ -92,7 +92,8 @@ export function fogoDaJanela(
  * ele só, ou pelo rebaixo somado das crateras de `todas` (o chão sem planta).
  */
 export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo, todas: readonly EdicaoRelevo[] = [e]): number {
-  const crs = crateras(todas);
+  // Só as que alcançam este selo: a janela com muitas crateras aplica uma por uma.
+  const crs = crateras(todas).filter((c) => Math.hypot(c.x - e.x, c.z - e.z) < c.raio + e.raio + 3);
   const [ox, oz] = fogo.origem;
   const r = Math.ceil(e.raio) + 1;
   let n = 0;
@@ -123,11 +124,22 @@ export class CopasDoFogo<C extends { x: number; z: number }> {
   private espera = 0;
   private fogo: Fogo | null = null;
   private versao = -1;
+  /** Quantas das próximas janelas podem ter o chão coberto por copas que não são as da lista delas. */
+  private soltas = 0;
+  /** A última `definir` pede que a cobertura do chão seja refeita? (a janela nova já nasce com a de todas) */
+  refazerChao = false;
+
+  /** `n` janelas em preparo perderam árvores depois de calcular a cobertura do chão: as próximas `n` `definir` a refazem. */
+  soltar(n: number): void {
+    this.soltas = Math.max(this.soltas, n);
+  }
 
   /** A lista nova da janela (troca ou cratera), já sem as queimadas. */
-  definir(todas: readonly C[], fogo: Fogo | null): readonly C[] {
+  definir(todas: readonly C[], fogo: Fogo | null, cortou = false): readonly C[] {
     this.todas = todas;
     this.fora = this.queimadas(fogo);
+    this.refazerChao = cortou || this.soltas > 0 || this.fora.length > 0;
+    this.soltas = Math.max(0, this.soltas - 1);
     return this.inteiras();
   }
 
@@ -139,6 +151,8 @@ export class CopasDoFogo<C extends { x: number; z: number }> {
     const fora = this.queimadas(fogo);
     if (fora.length === this.fora.length && fora.every((v, k) => v === this.fora[k])) return null;
     this.fora = fora;
+    // No quadro da troca o fogo e o chão já são os novos e a lista ainda é a velha.
+    this.soltar(1);
     return this.inteiras();
   }
 

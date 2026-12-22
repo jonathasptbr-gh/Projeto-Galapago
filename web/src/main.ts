@@ -86,7 +86,7 @@ import { criarPegadasView, type PegadasView } from './pegadas_view';
 import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
-import { superficieNaVolta } from './sim/superficie_volta';
+import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
 import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
 import { Rng, clamp, clamp01 } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
@@ -195,6 +195,7 @@ import ventoJson from '../../dados/vento.json';
 import aguaJson from '../../dados/agua.json';
 import fogoJson from '../../dados/fogo.json';
 import calendarioJson from '../../dados/calendario.json';
+import folhagemJson from '../../dados/folhagem.json';
 import climaJson from '../../dados/clima.json';
 import particulasJson from '../../dados/particulas.json';
 import terrenosJson from '../../dados/terrenos.json';
@@ -1922,10 +1923,10 @@ function definirCopasJunto(lista: readonly CopaParticula[], cortou = false): voi
   cenarioVivo?.troncosMudaram();
   microfauna?.sim.copasMudaram(mundoMicro);
   // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
-  const inteiras = copasDoFogo.definir(lista, fogo);
+  const inteiras = copasDoFogo.definir(lista, fogo, cortou);
   particulas?.definirCopas(inteiras);
   // A neve cai cheia onde a copa queimou ou a árvore saiu com a cratera (a janela nova já nasce com todas).
-  if (cortou || inteiras !== lista) superficie?.definirCopas(copasDoChao(inteiras));
+  if (copasDoFogo.refazerChao) superficie?.definirCopas(copasDoChao(inteiras));
 }
 /** O desenho do cenário vivo (nasce no primeiro quadro, ou no aquecimento do boot: AC18). */
 function garantirCenarioVivo(): void {
@@ -3138,6 +3139,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
     for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, edicoesRelevo);
   }
   if (copasVelhas) definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })), true);
+  copasDoFogo.soltar(preparo.length);
   if (selo.altura < 0) superficie?.tirarNeve(selo.x, selo.z, selo.raio, (x, z) => fundoDeCratera(craterasAtuais(edicoesRelevo), x, z));
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
   const solto = { ...selo, raio: raioSoltura(selo) + FAIXA_AGUA };
@@ -4221,8 +4223,8 @@ function loop(now: number): void {
         superficie.passo(superficieAcc, climaAgora, et.estacao);
         superficieAcc = 0;
         superficieReal = 0;
-        // A água que encheu uma cratera derrete a neve que cai nela.
-        if (climaAgora.neve > 0) for (const c of craterasAtuais(edicoesRelevo)) {
+        // A água que encheu uma cratera derrete a neve que cai nela (ou que a volta ao jogo pôs ali).
+        for (const c of craterasAtuais(edicoesRelevo)) {
           superficie.tirarNeve(c.x, c.z, c.raio, (x, z) => profundidadeAguaEm(x, z) > 0.02);
         }
       }
@@ -4974,6 +4976,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   etapasBoot.esperaWorker = Math.round(tEspera);
   console.log('GALAPAGO_BOOT', etapasBoot);
   cenaJanela = world as CenaJanela;
+  if (vidaGuardada) world.folhagem.uNeveCopa.value = neveDaCopaNaVolta(vidaGuardada.relogioS, calendarioJson as never, climaJson as never, folhagemJson);
   sobrevivencia.aplicarPorte(world.wolf);
   // L3.1: o rastro da sombra para no chão montado que a vista enxerga.
   const cenaChao = cenaJanela;

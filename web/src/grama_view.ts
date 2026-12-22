@@ -583,6 +583,11 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
           vBeiraLado = abs(dot(beiraN, normalize(cameraPosition - beiraMundo.xyz)));
         }
       }
+      // A moita da mata queima com o capim do lugar (a tampa dela, no ar, some inteira); a folha que boia, não.
+      if (beiraPlano < 0.5 || beiraTampa > 0.5) {
+        float beiraSobra = sobraDaQueima(beiraBaseMundo.xz);
+        transformed *= beiraTampa > 0.5 ? step(0.5, beiraSobra) : beiraSobra;
+      }
       // FL1c: a etapa do TESTE DE GPU tira a moita da mata (triângulos degenerados: a GPU descarta).
       if (beiraMata * uSemMoitaMata > 0.5) transformed = vec3(0.0);
       ${NORMAL_CIMA_VERTICE}`;
@@ -808,7 +813,7 @@ const ESTILO_VERTICE = `
  * Depois do `begin_vertex` (o `instanceMatrix` só entra no `project_vertex`,
  * então aqui `transformed` ainda é espaço local).
  *
- * **UMA amostra de splat** fora da trilha: o carpete tem 8 vértices por
+ * **UMA amostra de splat** fora da trilha (com capim queimado na janela, mais uma, da queima): o carpete tem 8 vértices por
  * instância e ~52 mil instâncias. O gradiente de `A` (duas amostras a mais) só
  * é lido no ramo da pegada (`cartaoPegada > 0`), que é a fração pisada do
  * carpete; ali o cartão INCLINA como a cerda — na grama a pisada penteia, não

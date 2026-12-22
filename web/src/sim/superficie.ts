@@ -278,6 +278,8 @@ export const NEVE_TRILHA = 0.05;
 /** Larguras das rampas da marcha: acima da neve funda e abaixo da trilha feita. */
 const RAMPA_NEVE = 0.08;
 const RAMPA_TRILHA = 0.4;
+/** Quanto a leitura entorta para seguir a trilha em curva (1/u): a de uma volta de 2 u de raio. */
+const CURVA_DA_TRILHA = 0.25;
 
 /** A que distância (u) à frente a marcha lê a neve: além do disco da última pisada. */
 const A_FRENTE = 0.8;
@@ -769,14 +771,23 @@ export class Superficie {
   private adiante(x: number, z: number, olhar?: { x: number; y: number }): { neve: number; pegada: number } {
     const l = olhar ? Math.hypot(olhar.x, olhar.y) : 0;
     if (!(l > 1e-6)) return this.amostrar(x, z);
-    // Média de três pontos em fila: a trilha não é lida texel a texel.
-    const media = { neve: 0, pegada: 0 };
-    for (const d of [A_FRENTE, A_FRENTE + 0.3, A_FRENTE + 0.6]) {
-      const a = this.amostrar(x + (olhar!.x / l) * d, z + (olhar!.y / l) * d);
-      media.neve += a.neve / 3;
-      media.pegada += a.pegada / 3;
+    // Três pontos em fila (a trilha não é lida texel a texel), em frente e nas duas
+    // curvas: vale a fila em que a neve pesa menos, que é a trilha que ela segue. A curva só
+    // conta pisada de ponta a ponta: a trilha vizinha, vista de relance, não alivia.
+    const ox = olhar!.x / l, oz = olhar!.y / l;
+    let melhor = { neve: 0, pegada: 0 }, menor = Infinity;
+    for (const lado of [0, -CURVA_DA_TRILHA, CURVA_DA_TRILHA]) {
+      let neve = 0, pegada = lado ? 1 : 0;
+      for (const d of [A_FRENTE, A_FRENTE + 0.3, A_FRENTE + 0.6]) {
+        const s = lado * d * d;
+        const a = this.amostrar(x + ox * d - oz * s, z + oz * d + ox * s);
+        neve = lado ? Math.max(neve, a.neve) : neve + a.neve / 3;
+        pegada = lado ? Math.min(pegada, a.pegada) : pegada + a.pegada / 3;
+      }
+      const peso = this.pesoDaNeve({ neve, pegada });
+      if (peso < menor) { menor = peso; melhor = { neve, pegada }; }
     }
-    return media;
+    return melhor;
   }
 
   /** Neve (0..1) no ponto em unidades de mundo; fora do mapa 0. */
