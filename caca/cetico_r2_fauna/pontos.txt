@@ -1,0 +1,13 @@
+SEM 42
+PT 163.278 -70.918 pousou em 0.27 m de agua (3 s depois prof 0.27, bicando 50%, desenhado a 0.50 m da lamina, fundo a 0.77)
+{"beira":[6,1],"seco":[4,0]} [pousos, na agua] []
+SEM 7
+PT -46.866 -134.277 pousou em 0.12 m de agua (3 s depois prof 0.11, bicando 0%, desenhado a 0.50 m da lamina, fundo a 0.61)
+PT -38.347 -112.979 pousou em 0.23 m de agua (3 s depois prof 0.23, bicando 0%, desenhado a 0.50 m da lamina, fundo a 0.73)
+{"beira":[5,2],"seco":[5,0]} [pousos, na agua] []
+SEM 1234
+PT 138.121 -132.904 pousou em 0.17 m de agua (3 s depois prof 0.17, bicando 29%, desenhado a 0.50 m da lamina, fundo a 0.67)
+{"beira":[8,1],"seco":[2,0]} [pousos, na agua] []
+SEM 99
+PT 172.322 134.651 pousou em 0.24 m de agua (3 s depois prof 0.24, bicando 39%, desenhado a 0.50 m da lamina, fundo a 0.74)
+{"beira":[2,1],"seco":[8,0]} [pousos, na agua] []

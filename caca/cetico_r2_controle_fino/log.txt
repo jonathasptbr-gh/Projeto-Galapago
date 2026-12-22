@@ -1,0 +1,106 @@
+7 fimdedo fim do arraste {"X":-36.37,"Z":-136.67,"d":5.96,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimdedo +1s {"X":-35.88,"Z":-137.69,"d":4.83,"rota":true,"fins":0,"esb":0,"yaw":-11.5}
+7 fimdedo +2s {"X":-35.52,"Z":-138.83,"d":3.65,"rota":true,"fins":0,"esb":0,"yaw":-20.4}
+7 fimdedo +3s {"X":-34.8,"Z":-139.78,"d":2.48,"rota":true,"fins":0,"esb":0,"yaw":-23.8}
+7 fimdedo +4s {"X":-34.31,"Z":-140.87,"d":1.28,"rota":true,"fins":0,"esb":0,"yaw":-22.7}
+7 fimdedo +5s {"X":-33.99,"Z":-142.03,"d":0.19,"rota":true,"fins":0,"esb":0,"yaw":-22.7}
+7 fimdedo +6s {"X":-33.71,"Z":-142.54,"d":0.5,"rota":true,"fins":3,"esb":0,"yaw":-22.7}
+7 fimdedo +7s {"X":-33.34,"Z":-143.02,"d":1.08,"rota":true,"fins":5,"esb":0,"yaw":-22.7}
+7 fimdedo +8s {"X":-32.97,"Z":-143.39,"d":1.58,"rota":true,"fins":7,"esb":0,"yaw":8.8}
+7 fimdedo +9s {"X":-32.74,"Z":-143.93,"d":2.16,"rota":true,"fins":10,"esb":0,"yaw":53.8}
+7 fimdedo +10s {"X":-32.6,"Z":-144.52,"d":2.75,"rota":true,"fins":12,"esb":0,"yaw":98.8}
+7 fimdedo soltou +2s {"X":-32.51,"Z":-145.09,"d":3.3,"rota":false,"fins":13,"esb":0,"yaw":101}
+[]
+7 fimtreme fim do arraste {"X":-36.41,"Z":-136.62,"d":5.51,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimtreme +1s {"X":-35.9,"Z":-137.58,"d":4.93,"rota":true,"fins":0,"esb":0,"yaw":-11.3}
+7 fimtreme +2s {"X":-35.56,"Z":-138.73,"d":3.76,"rota":true,"fins":0,"esb":0,"yaw":-20.2}
+7 fimtreme +3s {"X":-34.87,"Z":-139.7,"d":2.58,"rota":true,"fins":0,"esb":0,"yaw":-23.9}
+7 fimtreme +4s {"X":-34.34,"Z":-140.77,"d":1.39,"rota":true,"fins":0,"esb":0,"yaw":-22.8}
+7 fimtreme +5s {"X":-34.04,"Z":-141.93,"d":0.26,"rota":true,"fins":0,"esb":0,"yaw":-22.8}
+7 fimtreme +6s {"X":-33.78,"Z":-142.46,"d":0.41,"rota":true,"fins":3,"esb":0,"yaw":-22.8}
+7 fimtreme +7s {"X":-33.44,"Z":-143,"d":1.02,"rota":true,"fins":5,"esb":0,"yaw":-22.8}
+7 fimtreme +8s {"X":-33.06,"Z":-143.44,"d":1.58,"rota":true,"fins":7,"esb":0,"yaw":4.2}
+7 fimtreme +9s {"X":-32.75,"Z":-143.82,"d":2.06,"rota":true,"fins":10,"esb":0,"yaw":49.2}
+7 fimtreme +10s {"X":-32.54,"Z":-144.42,"d":2.69,"rota":true,"fins":12,"esb":0,"yaw":94.2}
+7 fimtreme soltou +2s {"X":-32.5,"Z":-145.09,"d":3.31,"rota":false,"fins":13,"esb":0,"yaw":98}
+[]
+7 fimsolta fim do arraste {"X":-36.37,"Z":-136.67,"d":5.96,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimsolta +1s {"X":-34.92,"Z":-139.66,"d":2.64,"rota":true,"fins":0,"esb":0,"yaw":-12.1}
+7 fimsolta +2s {"X":-33.78,"Z":-142.48,"d":0.43,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+7 fimsolta +3s {"X":-33.76,"Z":-142.5,"d":0.45,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+7 fimsolta +4s {"X":-33.76,"Z":-142.5,"d":0.45,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+7 fimsolta +5s {"X":-33.76,"Z":-142.5,"d":0.45,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+7 fimsolta +6s {"X":-33.76,"Z":-142.5,"d":0.45,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+7 fimsolta +7s {"X":-33.76,"Z":-142.5,"d":0.45,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+7 fimsolta +8s {"X":-32.67,"Z":-142.63,"d":1.28,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+7 fimsolta +9s {"X":-31.51,"Z":-142.77,"d":2.41,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+7 fimsolta +10s {"X":-31.51,"Z":-142.77,"d":2.41,"rota":false,"fins":1,"esb":0,"yaw":-15.1}
+[]
+7 fimsem fim do arraste {"X":-36.41,"Z":-136.62,"d":5.51,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimsem +1s {"X":-35.9,"Z":-137.58,"d":4.93,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimsem +2s {"X":-35.56,"Z":-138.73,"d":3.76,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimsem +3s {"X":-34.87,"Z":-139.7,"d":2.58,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimsem +4s {"X":-34.34,"Z":-140.77,"d":1.39,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimsem +5s {"X":-34.04,"Z":-141.93,"d":0.26,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 fimsem +6s {"X":-33.78,"Z":-142.46,"d":0.41,"rota":true,"fins":3,"esb":0,"yaw":0}
+7 fimsem +7s {"X":-33.44,"Z":-143,"d":1.02,"rota":true,"fins":5,"esb":0,"yaw":0}
+7 fimsem +8s {"X":-33.06,"Z":-143.44,"d":1.58,"rota":true,"fins":7,"esb":0,"yaw":0}
+7 fimsem +9s {"X":-32.75,"Z":-143.82,"d":2.06,"rota":true,"fins":10,"esb":0,"yaw":0}
+7 fimsem +10s {"X":-32.54,"Z":-144.42,"d":2.69,"rota":true,"fins":12,"esb":0,"yaw":0}
+7 fimsem soltou +2s {"X":-32.5,"Z":-145.09,"d":3.31,"rota":false,"fins":13,"esb":0,"yaw":0}
+[]
+7 giro antes {"X":-36.36,"Z":-140.37,"d":11.1,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 giro girou -200px (-70) {"X":-36.45,"Z":-141.51,"d":9.96,"rota":true,"fins":0,"esb":0,"yaw":-57.4}
+7 giro +0.5s {"X":-36.58,"Z":-143.19,"d":8.28,"rota":true,"fins":0,"esb":0,"yaw":-29.7}
+7 giro +1s {"X":-36.35,"Z":-144.88,"d":6.59,"rota":true,"fins":0,"esb":0,"yaw":-18.7}
+7 giro +1.5s {"X":-36.64,"Z":-146.57,"d":4.9,"rota":true,"fins":0,"esb":0,"yaw":-12.6}
+7 giro +2s {"X":-36.36,"Z":-148.25,"d":3.22,"rota":true,"fins":0,"esb":0,"yaw":-8.1}
+7 giro +2.5s {"X":-36.67,"Z":-149.93,"d":1.54,"rota":true,"fins":0,"esb":0,"yaw":-5.5}
+[]
+7 girosolta antes {"X":-36.36,"Z":-140.37,"d":11.1,"rota":true,"fins":0,"esb":0,"yaw":0}
+7 girosolta girou -200px (-70) {"X":-36.45,"Z":-141.51,"d":9.96,"rota":true,"fins":0,"esb":0,"yaw":-57.4}
+7 girosolta +0.5s {"X":-36.58,"Z":-143.19,"d":8.28,"rota":true,"fins":0,"esb":0,"yaw":-29.7}
+7 girosolta +1s {"X":-36.35,"Z":-144.88,"d":6.59,"rota":true,"fins":0,"esb":0,"yaw":-18.7}
+7 girosolta +1.5s {"X":-36.64,"Z":-146.57,"d":4.9,"rota":true,"fins":0,"esb":0,"yaw":-12.6}
+7 girosolta +2s {"X":-36.36,"Z":-148.25,"d":3.22,"rota":true,"fins":0,"esb":0,"yaw":-8.1}
+7 girosolta +2.5s {"X":-36.67,"Z":-149.93,"d":1.54,"rota":true,"fins":0,"esb":0,"yaw":-5.5}
+[]
+7 girosemrota antes {"X":-36.5,"Z":-136.5,"d":null,"rota":false,"fins":0,"esb":0,"yaw":0}
+7 girosemrota girou -200px (-70) {"X":-36.5,"Z":-136.5,"d":null,"rota":false,"fins":0,"esb":0,"yaw":-70}
+7 girosemrota +0.5s {"X":-36.5,"Z":-136.5,"d":null,"rota":false,"fins":0,"esb":0,"yaw":-70}
+7 girosemrota +1s {"X":-36.5,"Z":-136.5,"d":null,"rota":false,"fins":0,"esb":0,"yaw":-70}
+7 girosemrota +1.5s {"X":-36.5,"Z":-136.5,"d":null,"rota":false,"fins":0,"esb":0,"yaw":-70}
+7 girosemrota +2s {"X":-36.5,"Z":-136.5,"d":null,"rota":false,"fins":0,"esb":0,"yaw":-70}
+7 girosemrota +2.5s {"X":-36.24,"Z":-136.5,"d":null,"rota":false,"fins":0,"esb":0,"yaw":-70}
+[]
+toque 60 ms, vão 180 ms, toque 60 ms -> bote SIM
+toque 60 ms, vão 180 ms, toque 120 ms -> bote NAO
+toque 60 ms, vão 120 ms, toque 120 ms -> bote SIM
+toque 60 ms, vão 120 ms, toque 180 ms -> bote NAO
+toque 120 ms, vão 120 ms, toque 240 ms -> bote NAO
+toque 60 ms, vão 250 ms, toque 30 ms -> bote SIM
+[]
+1 toque(s) a 0 ms: disparos 1 fome gasta 0.031 carga:on,tiro:disparo
+2 toque(s) a 400 ms: disparos 1 fome gasta 0.061 carga:on,tiro:disparo,acerto:reativo:1
+2 toque(s) a 1100 ms: disparos 1 fome gasta 0.049 carga:on,tiro:disparo,acerto:reativo:1
+2 toque(s) a 340 ms: disparos 1 fome gasta 0.069 carga:on,tiro:disparo,acerto:reativo:1
+[]
+Shift segurado 1 s corre/energia/dirige/rota true 0.55 true false
+Shift segurado 2 s corre/energia/dirige/rota true 0.1 true false
+Shift segurado 3 s corre/energia/dirige/rota false 0.17 true false
+Shift segurado 4 s corre/energia/dirige/rota false 0.39 true false
+Shift segurado 5 s corre/energia/dirige/rota false 0.61 true false
+Shift segurado 6 s corre/energia/dirige/rota false 0.83 true false
+Shift segurado 7 s corre/energia/dirige/rota false 1 true false
+Shift segurado 8 s corre/energia/dirige/rota false 1 true false
+Shift segurado 9 s corre/energia/dirige/rota false 1 true false
+Shift segurado 10 s corre/energia/dirige/rota false 1 true false
+Shift segurado 11 s corre/energia/dirige/rota false 1 true false
+Shift segurado 12 s corre/energia/dirige/rota false 1 true false
+CONTROLE: soltou e apertou true 0.87 true false
+[]
+semente 99 zoom 11: 38/42 toques certeiros marcaram; falhas: dh 1.17 d 5.0 erro_bicho 42px erro_ela 100px; dh 0.96 d 3.8 erro_bicho 32px erro_ela 154px; dh 0.92 d 5.9 erro_bicho 30px erro_ela 218px; dh 0.98 d 4.4 erro_bicho 33px erro_ela 174px | acertos dh: 0.53 0.46 0.36 0.32 0.66 0.55 0.39 0.28 0.29 0.24 0.04 0.08 0.25 0.22 0.73 0.65 0.07 -0.07 0.79 0.56 0.12 0.22 0.69 0.66 0.05 0.12 0.39 0.43 0.53 0.55 0.58 0.33 0.14 0.20 0.26 0.61 -0.31 0.31
+semente 99 zoom 8: 24/28 toques certeiros marcaram; falhas: dh 0.72 d 4.1 erro_bicho 30px erro_ela 161px; dh 0.65 d 3.3 erro_bicho 26px erro_ela 130px; dh 0.85 d 5.3 erro_bicho 39px erro_ela 211px; dh 0.88 d 3.4 erro_bicho 41px erro_ela 146px | acertos dh: 0.36 0.35 0.43 0.46 0.11 0.24 0.19 0.58 0.58 0.56 0.54 0.54 0.17 0.24 0.59 0.11 0.33 0.55 0.53 0.47 0.28 0.61 0.62 0.41
+semente 99 zoom 6: 20/23 toques certeiros marcaram; falhas: dh 0.42 d 2.4 erro_bicho 18px erro_ela 96px; dh 0.65 d 2.8 erro_bicho 35px erro_ela 123px; dh 0.56 d 3.8 erro_bicho 29px erro_ela 67px | acertos dh: 0.40 0.37 0.26 0.44 0.35 0.28 0.11 0.11 0.50 -0.22 0.33 0.11 0.11 0.14 0.40 0.18 0.31 0.14 0.34 0.34
+[]
+ACABOU

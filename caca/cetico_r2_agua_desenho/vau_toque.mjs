@@ -1,0 +1,9 @@
+// AGD6: semente 1, travessia sorteada (2,4 u de água visível, corpo lê seco) por DEDO; controle: a mesma linha 1 u e 2 u ao lado.
+import { comecar } from '../cetico_janela/apoio.mjs';
+const [P, ang, sem] = process.argv[2] === 'b' ? [[75.9, -3.9], 4.63, 42] : [[128.5, 87.1], 6.23, 1];
+const j = await comecar({ semente: sem, query: sem === 1 ? 'x=112&z=32' : 'x=32&z=-48', pref: { 'galapago-camera-auto': '0' } }); await j.andar(20);
+for (const lado of [0, 1, -1]) { const T = await j.ev(async ([P, ang, lado]) => { const g = window.__GALAPAGO__, k = window.__k, d = [Math.cos(ang), Math.sin(ang)], p = [P[0] - d[1] * lado, P[1] + d[0] * lado]; k.por(...p); await k.andar(60, 2); k.virar(p[0] + d[0] * 8, p[1] + d[1] * 8); k.por(...p); await k.andar(90, 2); k.virar(p[0] + d[0] * 8, p[1] + d[1] * 8); k.por(...p); await k.andar(1, 1); window.__e0 = Math.max(-1, ...g.rastroAgua().epicentros.map((e) => e.t0)); const T = []; for (let s = 0; s <= 8; s += .5) T.push(k.tela(p[0] + d[0] * s, p[1] + d[1] * s)); return T; }, [P, ang, lado]);
+  await j.toque('touchStart', [[...T[0], 1]]); for (const p of T.slice(1)) { await j.toque('touchMove', [[...p, 1]]); await j.andar(1, 1); } await j.soltar();
+  console.log('desvio lateral', lado, JSON.stringify(await j.ev(async () => { const g = window.__GALAPAGO__, k = window.__k, vis = new Set(); let pm = 0, vmin = 9, molh = 0, q = 0; let a = k.eu(); const ini = a; for (; q < 400 && (g.corpo.emRota() || q < 5); q++) { await k.andar(1, 1); const e = k.eu(), v = Math.hypot(e.x - a.x, e.z - a.z) * 60; a = e; if (q > 25) vmin = Math.min(vmin, v); const p = g.profundidadeAgua(e.x, e.z); pm = Math.max(pm, p); if (p > .05) molh++; for (const w of g.rastroAgua().epicentros) if (w.t0 > window.__e0) vis.add(w.t0); } return { andou: +Math.hypot(a.x - ini.x, a.z - ini.z).toFixed(2), quadros: q, 'prof máx lida': +pm.toFixed(2), 'quadros molhada': molh, ondas: vis.size }; })));
+}
+await j.fechar(); process.exit(0);

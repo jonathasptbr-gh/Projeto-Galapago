@@ -1,0 +1,10 @@
+import { abrir } from '../jogo.mjs'; import { servir } from '../clima_tempo/servidor.mjs';
+const base = await servir(), D = +process.argv[2];
+const vida = { 'galapago-sobrevivencia': '1', 'galapago-vida-v1': JSON.stringify({ versao: 1, relogioS: D * 86400, posicao: null, sobrevivencia: { necessidades: { fome: 1, sede: 1, sono: 1, vida: 1 }, ciclo: { idadeDias: 1.2, luas: 0, dia: {}, semana: {}, adulto: {}, pesos: {}, escolhas: [], lembrar: [], mudancas: [], opcoes: [] }, afinidade: 1, recusas: {}, dormindo: false, molhado: 0 } }) };
+const j = await abrir({ base, semente: +(process.argv[3] ?? 7), pref: vida, largura: 360, altura: 640 });
+await j.passar(6000, 33);
+await j.ev(() => { window.__caca.desenho = true; }); await j.passar(100, 33);
+const u = await j.ev(() => { const c = document.querySelector('canvas'); window.__caca.quadro(16); return c.toDataURL('image/png'); });
+(await import('fs')).writeFileSync(new URL(`foto_${D}.png`, import.meta.url), Buffer.from(u.split(',')[1], 'base64'));
+console.log(await j.ev(() => { const g = window.__GALAPAGO__; let p; g.scene.traverse((o) => { if (o.name === 'particulas_folhas') p = o; }); const a = p.geometry.getAttribute('position'), n = p.visible ? p.geometry.drawRange.count : 0, s = new Set(); let tela = 0; const V = g.rig.camera.position.constructor; for (let i = 0; i < n; i++) { s.add(a.getY(i).toFixed(3)); const v = new V(a.getX(i), a.getY(i) + 1.5, a.getZ(i)).project(g.rig.camera); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1) tela++; } return { folhas: n, arvores: s.size, naTela: tela }; }));
+console.log(D, j.erros.length); process.exit(0);

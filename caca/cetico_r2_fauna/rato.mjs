@@ -1,0 +1,12 @@
+// CETICO r2_fauna-8: botao MICROFAUNA EM VOLTA (rato de teste), ela anda ate ele e vai embora; giros e o instante (b.passo liga/desliga); controle: quadros sem troca.
+import { jogo } from '../r2_fauna/apoio.mjs';
+const j = await jogo({ semente: +(process.argv[2] ?? 1234) }); await j.passar(1000);
+const r = await j.ev(async () => { const g = __GALAPAGO__, c = __caca, mF = g.scene.getObjectByName('microfauna-formas'), out = [];
+  for (let v = 0; v < 12 && ![...F.bichos.values()].some((b) => b.esp === 'rato'); v++) { const q = F.pos(); F.ir(q.x + (v % 2 ? 12 : -9), q.z + (v % 3 - 1) * 9); for (let k = 0; k < 40; k++) c.quadro(33); }
+  const rumo = (b) => { const a = mF.instanceMatrix.array; let y = null, d0 = .03; for (let i = 0; i < mF.count; i++) { const d = Math.hypot(a[i * 16 + 12] - b.x, a[i * 16 + 14] - b.z); if (d < d0) { d0 = d; y = Math.atan2(-a[i * 16 + 2], a[i * 16]); } } return y; };
+  const p0 = F.pos(); const b = [...F.bichos.values()].filter((b) => b.esp === 'rato' && !b.teste).sort((a, b) => Math.hypot(a.x - p0.x, a.z - p0.z) - Math.hypot(b.x - p0.x, b.z - p0.z))[0]; if (!b) return ['sem rato'];
+  F.ir(b.x + 3, b.z); const al = { x: (b.x - g.origem.x) * 32, y: (b.z - g.origem.y) * 32 }; g.corpo.comandar({ acao: 'mover', alvo: al, pontos: [al] }, g.mundo, g.alvos); for (let k = 0; k < 90 && b.estado === 'livre'; k++) c.quadro(16.7); out.push('estado ' + b.estado);
+  g.corpo.cancelarRota(); F.ir(b.casaX + 11, b.casaZ); let ant = null, pa = null, troca = [], sem = 0; for (let k = 0; k < 1700; k++) { c.quadro(33.3); if (k % 40 === 0) await new Promise((r) => setTimeout(r)); const ru = b.estado === 'livre' ? rumo(b) : null; if (ru !== null && ant !== null) { let d = Math.abs(Math.atan2(Math.sin(ru - ant), Math.cos(ru - ant))) * 57.3; if (!!b.passo !== pa) troca.push(Math.round(d)); else sem = Math.max(sem, d); } ant = ru; pa = !!b.passo; }
+  const v = g.rig.camera, y = g.rig.focus.y, V = v.position.clone(); const px = (x, z) => { const q = V.clone().set(x, y, z).project(v); return [q.x * 120, q.y * 240]; }; const A = px(b.x, b.z), B = px(b.x + .3, b.z);
+  out.push(`giro num quadro quando comeca/acaba o passinho: ${troca.join(', ')} graus; nos outros quadros (controle) max ${sem.toFixed(1)}; 0,3 m valem ${Math.hypot(A[0] - B[0], A[1] - B[1]).toFixed(0)} px em tela de 240 px`); return out; });
+console.log(r.join('\n'), j.erros); await j.fechar(); process.exit(0);
