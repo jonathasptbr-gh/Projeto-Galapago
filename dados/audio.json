@@ -50,7 +50,7 @@
     "corredeira": { "volume": 0.7, "expoente": 1.5, "raio": 22, "pontos": 160, "por_quadro": 4 },
     "bichos": {
       "distancia": { "ref": 6, "max": 36, "queda": 0.6 },
-      "passaros_soma": 1.6, "insetos_soma": 1.6, "sapos_soma": 0.8, "cigarra_dia": 0.35,
+      "passaros_soma": 5, "insetos_soma": 5, "sapos_soma": 0.8, "cigarra_dia": 0.35,
       "segundo": { "taxa": 0.94, "volume": 0.7 }
     },
     "rampa_agua_s": 1.2,

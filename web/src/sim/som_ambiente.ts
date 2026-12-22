@@ -65,10 +65,13 @@ export function volumeCorredeira(branca: number, d: Readonly<DefsArea['corredeir
 /**
  * A corredeira que mais soa em volta dela, procurada aos poucos: uma espiral
  * de `pontos` até `raio`, `por_quadro` por vez; a volta inteira dá a resposta.
- * A de antes concorre na volta seguinte, para o som não pular entre iguais.
+ * A de antes concorre na volta seguinte, para o som não pular entre iguais; e
+ * cada volta olha pontos novos (a espiral gira e desliza), para o trecho curto
+ * que caiu num vão ser achado com ela parada.
  */
 export class ProcuraCorredeira {
   private k = 0;
+  private volta = 0;
   private melhor: (PontoPerto & { volume: number }) | null = null;
   achada: (PontoPerto & { volume: number }) | null = null;
   constructor(private readonly d: Readonly<DefsArea['corredeira']>, private readonly dist: Readonly<Distancia>) {}
@@ -85,13 +88,15 @@ export class ProcuraCorredeira {
   passo(x: number, z: number, agua: PontoPerto | null, em: (x: number, z: number) => AguaQueSoa | null): void {
     if (this.k === 0) for (const p of [this.achada, agua]) if (p) this.provar(p.x, p.z, x, z, em);
     for (let i = 0; i < this.d.por_quadro && this.k < this.d.pontos; i++, this.k++) {
-      const r = this.d.raio * Math.sqrt(this.k / this.d.pontos), a = this.k * 2.399963;
-      this.provar(x + Math.cos(a) * r, z + Math.sin(a) * r, x, z, em);
+      const r = this.d.raio * Math.sqrt((this.k + (this.volta * 0.618034) % 1) / this.d.pontos), a = this.k * 2.399963 + this.volta * 1.17;
+      // De meio em meio metro, o passo da memória da água fixa.
+      this.provar(Math.round((x + Math.cos(a) * r) * 2) / 2, Math.round((z + Math.sin(a) * r) * 2) / 2, x, z, em);
     }
     if (this.k < this.d.pontos) return;
     this.achada = this.melhor;
     this.melhor = null;
     this.k = 0;
+    this.volta++;
   }
 
   zerar(): void {
@@ -101,17 +106,18 @@ export class ProcuraCorredeira {
 }
 
 /** Quanta água branca um lugar precisa ter para o TELEPORTE o chamar de corredeira. */
-const CORREDEIRA_LUGAR = 0.85;
+export const CORREDEIRA_LUGAR = 0.85;
 
-/** O ponto de corredeira cheia mais perto de (x, z) na janela `j`, numa grade de 1 m; `null` sem nenhum. */
+/** O ponto de corredeira cheia mais perto de (x, z) na janela `j`, numa grade de 1 m, que `serve`; `null` sem nenhum. */
 export function corredeiraMaisPerto(
   j: Readonly<{ x: number; z: number; largura: number; altura: number }>, x: number, z: number, em: (x: number, z: number) => AguaQueSoa | null,
+  serve: (p: { x: number; z: number }) => boolean = () => true,
 ): PontoPerto | null {
   let melhor: PontoPerto | null = null;
   for (let pz = j.z + 4.5; pz < j.z + j.altura - 4; pz++) for (let px = j.x + 4.5; px < j.x + j.largura - 4; px++) {
     const d = Math.hypot(px - x, pz - z);
     if (melhor && d >= melhor.d) continue;
-    if ((em(px, pz)?.branca ?? 0) >= CORREDEIRA_LUGAR) melhor = { x: px, z: pz, d };
+    if ((em(px, pz)?.branca ?? 0) >= CORREDEIRA_LUGAR && serve({ x: px, z: pz })) melhor = { x: px, z: pz, d };
   }
   return melhor;
 }
@@ -167,7 +173,7 @@ export interface EntradaArea extends Omit<EntradaAmbiente, 'distAgua'> {
 /** De quanto em quanto (s) se contam os bichos em volta. */
 const CONTA_S = 0.5;
 /** Andar mais que isto num quadro é teleporte: as rampas recomeçam do silêncio. */
-const SALTO_M = 8;
+export const SALTO_M = 8;
 
 /** O ambiente do lugar, quadro a quadro. Os volumes já são os finais (antes do geral). */
 export class AmbienteDaArea {
@@ -190,6 +196,9 @@ export class AmbienteDaArea {
   private somaSapos = 0;
   private coaxoS = 0;
   private antes: { x: number; z: number } | null = null;
+  /** A água já lida e como ela corre: só se lê de novo quando a busca traz outra. */
+  private lida: PontoPerto | null = null;
+  private corre = 0;
 
   constructor(
     private readonly d: Readonly<DefsArea>,
@@ -213,10 +222,12 @@ export class AmbienteDaArea {
     // --- a água mansa e a corredeira
     let mansa = 0;
     if (e.agua) {
-      const m = aguaMansa(e.aguaSom(e.agua.x, e.agua.z)?.v ?? 0, d.agua);
+      if (e.agua !== this.lida) this.corre = e.aguaSom(e.agua.x, e.agua.z)?.v ?? 0;
+      const m = aguaMansa(this.corre, d.agua);
       mansa = m.volume * ganhoPorDistancia(e.agua.d, this.dist);
       this.corteHz += (m.corteHz - this.corteHz) * (1 - Math.exp(-e.dt / d.rampa_agua_s));
     }
+    this.lida = e.agua;
     this.agua.andar(e.dt, mansa, e.agua, d.rampa_agua_s);
     this.procura.passo(e.x, e.z, e.agua, e.aguaSom);
     const c = this.procura.achada;
