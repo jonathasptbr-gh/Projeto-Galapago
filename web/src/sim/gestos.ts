@@ -8,6 +8,8 @@ export interface Limiares {
   segurar_min_ms: number;
   desenho_min_px: number;
   desenho_min_ms: number;
+  /** Dedo sem mexer por mais que isto (ms), no meio do traço: não está desenhando, e a câmera lenta solta. */
+  desenho_parado_ms: number;
 }
 
 export interface EventoGesto {
@@ -39,6 +41,7 @@ const PADRAO: Limiares = {
   segurar_min_ms: 380,
   desenho_min_px: 16,
   desenho_min_ms: 150,
+  desenho_parado_ms: 200,
 };
 
 /**
@@ -85,6 +88,8 @@ export class Gestos {
   private agora = 0;
   private caminho = -1;
   private tDesenho = 0;
+  /** Quando o dedo mexeu pela última vez. */
+  private tMexeu = 0;
   private pontosAgora: Vec2[] = [];
   private t0 = 0;
   private inicioAgora: Vec2 = { x: 0, y: 0 };
@@ -122,11 +127,14 @@ export class Gestos {
     this.inicioAgora = pos;
     this.t0 = tMs;
     this.tDesenho = tMs;
+    this.tMexeu = tMs;
     this.desenhoFlag = true;
   }
 
+  /** O traço está sendo desenhado agora (câmera lenta do mundo todo); com o dedo parado, não. */
   planejando(): boolean {
-    return this.desenhoFlag && this.agora - this.tDesenho >= this.lim.desenho_min_ms;
+    return this.desenhoFlag && this.agora - this.tDesenho >= this.lim.desenho_min_ms
+      && this.agora - this.tMexeu <= this.lim.desenho_parado_ms;
   }
 
   inicio(): Vec2 {
@@ -227,7 +235,10 @@ export class Gestos {
   }
 
   private moverCaminho(pos: Vec2, tMs: number): void {
-    if (distance(this.pontosAgora[this.pontosAgora.length - 1], pos) > 1) this.pontosAgora.push(pos);
+    if (distance(this.pontosAgora[this.pontosAgora.length - 1], pos) > 1) {
+      this.pontosAgora.push(pos);
+      this.tMexeu = tMs;
+    }
     if (!this.desenhoFlag && distance(pos, this.inicioAgora) > this.lim.desenho_min_px) {
       this.desenhoFlag = true;
       this.tDesenho = tMs;

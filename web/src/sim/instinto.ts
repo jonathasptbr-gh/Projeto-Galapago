@@ -222,10 +222,12 @@ export function decidirIda(c: {
   forca: number;
   efetiva: number;
   recusas: Recusas;
+  /** Bebendo, ou com sede e na beira: o instinto espera ela acabar (a marca do jogador, não). */
+  bebe: boolean;
 }, di: DefsInstinto, da: DefsAfinidade): Ida {
   if (c.ocupada || c.saciada) return { ir: false };
   if (c.marcada && segueMarca(c.efetiva, da) && c.recusas.obedece(c.marcada.especie, c.efetiva, da)) return { ir: true, por: 'marca' };
-  if (c.instinto && c.forca >= di.forca_desvia && !c.recusas.recusa(c.instinto.especie)) return { ir: true, por: 'instinto' };
+  if (!c.bebe && c.instinto && c.forca >= di.forca_desvia && !c.recusas.recusa(c.instinto.especie)) return { ir: true, por: 'instinto' };
   return { ir: false };
 }
 

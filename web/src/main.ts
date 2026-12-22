@@ -231,7 +231,7 @@ import { criarTomDaBarra } from './barra_tom';
 import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
 import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
 import { corridaMaxima } from './sim/perigo';
-import { CACADORES_TESTE } from './sim/cacadores';
+import { CACADORES_TESTE, golpesDela } from './sim/cacadores';
 import perigoDadosJson from '../../dados/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import {
@@ -3801,7 +3801,7 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
 }
 
-function syncViews(dt: number, pausa: boolean): void {
+function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   ossosFrescos = false;
   if (!world || !mundo || !corpo) return;
   const local = localDe(corpo.pos);
@@ -3865,8 +3865,8 @@ function syncViews(dt: number, pausa: boolean): void {
       }
     }
   }
-  rig.elasticFollow(fx, fy, fz, dt);
-  atualizarCameraAuto(dt);
+  rig.elasticFollow(fx, fy, fz, dtReal);
+  atualizarCameraAuto(dtReal);
   // MORRO NÃO TAPA A CRIATURA (T4, decisão D4): se o chão entre a câmera e o
   // animal subir acima do eixo de visão, a câmera fica mais íngreme (sobe) só o
   // necessário; sobe depressa e volta devagar, para não pulsar no relevo.
@@ -3883,7 +3883,7 @@ function syncViews(dt: number, pausa: boolean): void {
     (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0
   );
   const ajusteAlvo = pitchLivre - rig.pitch;
-  const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dt));
+  const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
   rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
   rig.updatePosition();
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
@@ -4013,9 +4013,8 @@ function loop(now: number): void {
   ignorarQuadroLento = false;
   const preparando = fasePreparo !== undefined && fasePreparo !== 'pronto';
   medidorStreaming.quadro(intervalo, preparando);
-  const dt = Math.min(0.1, Math.max(0.0001, intervalo / 1000));
+  const dtReal = Math.min(0.1, Math.max(0.0001, intervalo / 1000));
   last = now;
-  time += dt;
   if (!mundo || !corpo || !world) {
     pipeline.render(scene, rig.camera);
     return;
@@ -4031,8 +4030,11 @@ function loop(now: number): void {
   }
   if (sobrevivencia.obedece()) teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
   else teclado?.ignorar(corpo);
-  const escala = pausa ? 0 : gestos?.planejando() && sobrevivencia.obedece() ? gestosJson.planejamento.escala_tempo : 1;
-  const dtSim = dt * escala;
+  // CÂMERA LENTA (decisão do operador, 2026-12-22): enquanto o traço é desenhado, o MUNDO TODO
+  // anda devagar (ela, caçadores, fome, relógio, água, vento). Só a câmera, a barra e o som seguem no tempo real.
+  const dt = dtReal * (gestos?.planejando() && sobrevivencia.obedece() ? gestosJson.planejamento.escala_tempo : 1);
+  time += dt;
+  const dtSim = pausa ? 0 : dt;
   // O passo de quem anda em segundos de JOGO (superfície, pegadas, neve da
   // copa): para com o relógio.
   const dtJogo = tempo && !pausa ? tempo.segundosDeJogo(dt) : 0;
@@ -4049,7 +4051,7 @@ function loop(now: number): void {
     correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
   }));
   // R15: o tom da barra segue o bioma onde ela está (`barra_tom.ts`).
-  tomDaBarra.quadro(dt);
+  tomDaBarra.quadro(dtReal);
   // E5 + E1b: fase, sprint pela sede e bloqueios do trecho zerado no corpo.
   sobrevivencia.aplicarCorpo(corpo);
   // E4: caçadores, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
@@ -4102,13 +4104,11 @@ function loop(now: number): void {
   desempenho.marca(F.vida);
   // E2b: o bote que cai sobre a presa a pega (e come).
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
-  // E4b-1: o bote, o esbarrão (batida da rota) e o tiro de fogo ferem o caçador.
+  // E4b-1: o bote, o esbarrão (batida da rota), o golpe do fim do traço e o tiro de fogo ferem o caçador.
   for (const esp of ['carnivoro', 'herbivoro'] as const) {
     const id = ID_BICHO[esp];
     const kd = sobrevivencia.fatorDano(); // E5b: fase, adaptação e aperfeiçoamento
-    if (eventosCorpo.includes('bote:acerto:' + id)) perigoView?.ferir(esp, 'bote', kd);
-    if (eventosCorpo.includes('batida:' + id)) perigoView?.ferir(esp, 'esbarrao', kd);
-    else if (eventosCorpo.includes('acerto:' + id) && corpo.tiroComElemento) perigoView?.ferir(esp, 'fogo', kd);
+    for (const golpe of golpesDela(eventosCorpo, id, corpo.tiroComElemento)) perigoView?.ferir(esp, golpe, kd);
   }
   // E2b: o rosnado (tiro sem elemento) faz o caçador perto hesitar.
   if (eventosCorpo.some((e) => e.startsWith('rosnado:'))) {
@@ -4164,7 +4164,7 @@ function loop(now: number): void {
 
   livePath();
   desempenho.marca(F.caminho);
-  syncViews(dt, pausa);
+  syncViews(dt, dtReal, pausa);
   desempenho.marca(F.camera);
   // L1.13c: o estado do relógio depois do avanço, uma vez (as partículas o reusam).
   let etQuadro: ReturnType<Tempo['estado']> | null = null;
@@ -4347,7 +4347,7 @@ function loop(now: number): void {
   desempenho.etapa(E.agua_fluidez, performance.now() - tFluidez);
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
-  quadroDoSom(dt, eventosCorpo, pausa);
+  quadroDoSom(dtReal, eventosCorpo, pausa);
   perf?.antes(scene);
   desempenho.marca(F.estilo);
   pipeline.render(scene, rig.camera);

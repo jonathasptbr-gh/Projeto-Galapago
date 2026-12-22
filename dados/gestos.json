@@ -7,7 +7,8 @@
   "toque_duplo_dist_px": 70,
   "segurar_min_ms": 380,
   "desenho_min_px": 16,
-  "desenho_min_ms": 150
+  "desenho_min_ms": 150,
+  "desenho_parado_ms": 200
  },
  "planejamento": {
   "escala_tempo": 0.35

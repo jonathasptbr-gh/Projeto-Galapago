@@ -221,7 +221,7 @@ Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no 
 | investida do herbívoro: linha longa | pulo de lado |
 
 - No ar ninguém a acerta. O golpe que acerta empurra e atordoa um instante.
-- **A defesa dela** (`criatura.dano`): fogo, bote, esbarrão e mordida no marcado. O fogo o afugenta; com pouca vida ele foge; sem vida, morre e outro demora a aparecer.
+- **A defesa dela** (`criatura.dano`): fogo, bote, esbarrão, mordida no marcado e o [golpe do fim do traço](criatura.md#toque-marca-e-habilidades-e2b). O fogo o afugenta; com pouca vida ele foge; sem vida, morre e outro demora a aparecer.
 
 **Conferir** (⚙ › SOBREVIVÊNCIA): **CARNÍVORO PERTO**, **HERBÍVORO PERTO** e **MOTIVO**, que força o motivo do carnívoro (CRIA vale também para o herbívoro; DISPUTA chama a presa). O registro traz `perigo.cacadores`. Teste `e4b_cacadores.test.ts`.
 

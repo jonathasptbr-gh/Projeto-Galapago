@@ -109,6 +109,10 @@ export interface DefsFases {
   vivencias: Record<Vivencia, DefsVivencia>;
   temas: Record<Tema, { nome: string; opcoes: Record<string, DefsOpcao> }>;
   aperfeicoamento: Partial<Record<Traco, DefsAperfeicoamento>>;
+  /** Teto da soma das melhoras das luas em cada número (0,35 = +35 %). */
+  teto_melhoras: Record<Traco, number>;
+  /** O menos que uma especialização deixa o gasto (0,5 = metade). */
+  receita_min: number;
 }
 
 /** Uma opção do relatório (ou uma mudança já aplicada). */
@@ -368,7 +372,20 @@ export class CicloDeVida {
   receita(): Record<string, number> {
     const r: Record<string, number> = {};
     for (const m of this.mudancas) for (const [k, x] of Object.entries(m.receita)) r[k] = (r[k] ?? 1) * x;
+    for (const k of Object.keys(r)) r[k] = Math.max(this.defs.receita_min, r[k]);
     return r;
+  }
+
+  /** As melhoras das luas num número, sem o teto. */
+  private somaDasLuas(t: Traco): number {
+    let soma = 0;
+    for (const m of this.mudancas) soma += m.numeros[t] ?? 0;
+    return soma;
+  }
+
+  /** As luas já deram a este número tudo o que podem? */
+  noTeto(t: Traco): boolean {
+    return this.somaDasLuas(t) >= this.defs.teto_melhoras[t] - 1e-9;
   }
 
   /** Aperfeiçoamento do adulto (0..max) de um traço. */
@@ -378,11 +395,9 @@ export class CicloDeVida {
     return Math.min(a.max, (this.adulto[a.de] ?? 0) * a.por);
   }
 
-  /** O número que vale agora: o da fase × (1 + adaptações) × (1 + aperfeiçoamento). */
+  /** O número que vale agora: o da fase × (1 + adaptações, até o teto) × (1 + aperfeiçoamento). */
   fator(t: Traco): number {
-    let soma = 0;
-    for (const m of this.mudancas) soma += m.numeros[t] ?? 0;
-    return this.fase()[t] * (1 + soma) * (1 + this.aperfeicoamento(t));
+    return this.fase()[t] * (1 + Math.min(this.defs.teto_melhoras[t], this.somaDasLuas(t))) * (1 + this.aperfeicoamento(t));
   }
 
   /** E5c: o que vai ao save (cópias; as opções são dados planos). */

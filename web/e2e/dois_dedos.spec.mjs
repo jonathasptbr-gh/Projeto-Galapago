@@ -45,7 +45,14 @@ test('dois dedos giram a câmera; o segundo dedo gira sem cancelar o caminho', a
   });
 
   await test.step('um desenhando, o outro girando: o caminho continua', async () => {
-    await page.evaluate(() => window.__GALAPAGO__.corpo.cancelarRota());
+    await page.evaluate(() => {
+      const c = window.__GALAPAGO__.corpo;
+      c.cancelarRota();
+      // A um décimo do passo: sem GPU o quadro leva segundos, o dedo conta como parado (sem câmera lenta) e ela
+      // chegaria ao fim do caminho curto no meio da prova.
+      const passo = c.passo.bind(c);
+      c.passo = (dt, m, alvos) => passo(dt / 10, m, alvos);
+    });
     await toque('touchStart', [[120, 560, 1]]);
     for (let k = 1; k <= 5; k++) await toque('touchMove', [[120 + k * 14, 560 - k * 10, 1]]);
     await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length >= 2), {
@@ -73,6 +80,7 @@ test('dois dedos giram a câmera; o segundo dedo gira sem cancelar o caminho', a
     await toque('touchEnd', []);
     await quadro();
     expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(true);
+    await page.evaluate(() => { delete window.__GALAPAGO__.corpo.passo; });
   });
 
   // LR2: a corrida travada (função aprovada), do toque até parar. As regras de parada: tests/corrida_travada.test.ts.

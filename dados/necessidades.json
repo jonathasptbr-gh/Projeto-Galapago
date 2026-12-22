@@ -163,6 +163,8 @@
     }
    }
   },
+  "teto_melhoras": {"velocidade": 0.35, "pulo": 0.4, "frio": 0.6, "dano": 0.5},
+  "receita_min": 0.5,
   "aperfeicoamento": {
    "velocidade": {"de": "correr", "por": 0.0005, "max": 0.1},
    "pulo": {"de": "pular", "por": 0.004, "max": 0.1},

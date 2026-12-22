@@ -171,7 +171,7 @@ describe('ela só segue quem manda quando pode', () => {
   });
   afterAll(() => vi.unstubAllGlobals());
 
-  function cena(o: { luz?: number; copa?: { x: number; z: number }; beira?: boolean; nec?: Record<string, number> } = {}) {
+  function cena(o: { luz?: number; copa?: { x: number; z: number }; beira?: boolean; nada?: boolean; comida?: { x: number; z: number }; nec?: Record<string, number> } = {}) {
     guardado = { [CHAVE_SOBREVIVENCIA]: '1', [CHAVE_DIETA]: 'herbivora' };
     const corpo = new Corpo(acoesJson as unknown as Defs), luz = { v: o.luz ?? 1 };
     corpo.rng = new Rng(9);
@@ -185,7 +185,7 @@ describe('ela só segue quem manda quando pode', () => {
       antesDoRecomeco: () => true,
       aoCancelarRecomeco: () => undefined,
       voltarAVidaGuardada: () => false,
-      procurarComida: () => null,
+      procurarComida: (alcance) => (o.comida && Math.hypot(o.comida.x - corpo.pos.x / 32, o.comida.z - corpo.pos.y / 32) <= alcance ? { especie: 'amora', ...o.comida, comer: () => undefined } : null),
       comidaMarcada: () => null,
       posicao: () => ({ x: corpo.pos.x / 32, z: corpo.pos.y / 32 }),
       procurarAbrigo: () => o.copa ?? null,
@@ -203,7 +203,7 @@ describe('ela só segue quem manda quando pode', () => {
       for (let t = 0; t < s && !ate(); t += 1 / 30) {
         corpo._autoEspera = 1e9;
         if (!vida.pausado()) corpo.passo(1 / 30, mundo, []);
-        vida.quadro(1 / 30, acaoDoCorpo({ nadando: false, correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando() }));
+        vida.quadro(1 / 30, acaoDoCorpo({ nadando: !!o.nada, correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando() }));
         vida.aplicarCorpo(corpo);
         mordidas = (vida.sinaisSom()?.mordidas ?? 0);
       }
@@ -263,6 +263,47 @@ describe('ela só segue quem manda quando pode', () => {
     c.quadros(8);
     expect(c.mordidas()).toBeGreaterThan(0);
     expect(c.vida.estado().sede as number).toBeGreaterThan(0.95);
+  });
+
+  it('com fome e comida à vista: na beira bebe antes de ir; nadando, onde não bebe, vai logo', () => {
+    for (const [dx, dz] of [[4, 0], [0, 4], [-3, 3]]) {
+      const comida = { x: 20 + dx, z: 20 + dz }, nec = { sede: 0.7, fome: 0.15 };
+      const c = cena({ beira: true, comida, nec });
+      c.quadros(60, () => c.corpo.emRota());
+      expect(c.corpo.emRota()).toBe(true);
+      expect(c.vida.estado().sede as number).toBeGreaterThan(0.95);
+      const n = cena({ beira: true, nada: true, comida, nec });
+      n.quadros(5, () => n.corpo.emRota());
+      expect(n.corpo.emRota()).toBe(true);
+    }
+  });
+
+  it('dormindo, o golpe e o fogo a acordam no lugar; exausta, só com algum sono de volta', () => {
+    for (const causa of ['predador', 'fogo'] as const) {
+      const c = cena({ nec: { sono: 0.3 } });
+      c.vida.toqueNoAnimal();
+      c.quadros(1);
+      expect(c.vida.dormindo()).toBe(true);
+      const p = { ...c.corpo.pos };
+      c.vida.ferir(0.05, causa);
+      c.quadros(1);
+      expect(c.vida.dormindo()).toBe(false);
+      expect(c.vida.obedece()).toBe(true);
+      expect(c.corpo.emRota()).toBe(false);
+      expect(distance(c.corpo.pos, p)).toBeLessThan(0.01);
+
+      const e = cena({ nec: { sono: 0.0001 } });
+      e.quadros(1);
+      expect(e.vida.estado().apagada).toBe(true);
+      e.vida.ferir(0.05, causa);
+      e.quadros(0.1);
+      expect(e.vida.dormindo()).toBe(true);
+      e.quadros(300, () => (e.vida.estado().sono as number) > 0.3);
+      expect(e.vida.dormindo()).toBe(true);
+      e.vida.ferir(0.05, causa);
+      e.quadros(0.1);
+      expect(e.vida.dormindo()).toBe(false);
+    }
   });
 
   it('dormindo ou em pausa, o som não a ouve beber', () => {

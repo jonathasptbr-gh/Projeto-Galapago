@@ -19,7 +19,7 @@ const S_DIA = calendario.escala.segundos_reais_por_dia;
 
 const idaBase = {
   ocupada: false, saciada: false, marcada: null as { especie: string } | null,
-  instinto: null as { especie: string } | null, forca: 0, efetiva: 0.5, recusas: new Recusas(),
+  instinto: null as { especie: string } | null, forca: 0, efetiva: 0.5, recusas: new Recusas(), bebe: false,
 };
 
 describe('E3b: comer pela marca e o instinto', () => {

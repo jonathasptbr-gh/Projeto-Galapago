@@ -1359,14 +1359,26 @@ export class Corpo {
     // E3d: sem marca, a mira automática (microfauna) vale como alvo marcado.
     const auto = !marcado && this.miraAuto ? this.miraAuto(this.pos, dir, comprimento * miraX) : null;
     const r = destinoDoBote(this.pos, dir, comprimento, miraX, marcado ? marcado.pos : auto, naRota);
+    // o tronco de árvore em pé no meio do voo: ela para antes dele (baixo, ela passa por cima)
+    const ate = this._ateOTronco(r.ate);
+    const parou = distance(ate, r.ate) > 0.5;
     this._bote = true;
     this._boteDe = { ...this.pos };
-    this._boteAte = r.ate;
-    this._boteRotaS = r.mirou || !naRota ? -1 : rotaS;
+    this._boteAte = ate;
+    this._boteRotaS = r.mirou || !naRota || parou ? -1 : rotaS;
     this._boteRota = this._boteRotaS >= 0 ? this.rota : null;
     const v = sub(r.ate, this.pos);
     if (length(v) > 0.5) this.olhar = normalized(v);
     this.eventos.push(r.mirou ? 'bote:mira' : 'bote:on');
+  }
+
+  /** O ponto mais longe do bote até `ate` sem entrar num tronco de árvore em pé. */
+  _ateOTronco(ate: Vec2): Vec2 {
+    const real = this._mundoReal;
+    if (!real || !Number.isFinite(ate.x) || !Number.isFinite(ate.y)) return ate;
+    const lim = this.limitesContato();
+    const arvores = colisoresDe(real).perto(this.pos, ate, 2 * real.celulaPx).filter((c) => c.tipo === 'arvore');
+    return cortar(this.pos, ate, arvores, (c) => this._raioContato(real, c, lim, true)).p;
   }
 
   /** Um quadro do voo do bote: a posição segue a reta de-até pelo arco. */

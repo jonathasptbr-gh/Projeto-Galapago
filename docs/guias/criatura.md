@@ -36,6 +36,7 @@ Dados: `gestos.json`, `acoes.json`
 - **O chão freia:** neve funda, lama e vau tiram velocidade.
 - **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O traço sai igual em qualquer velocidade do dedo: não há teto por passo.
 - **O tempo do toque** é o do dedo (`timeStamp` do evento), não o do quadro que o tratou: com o jogo engasgado, um toque curto segue sendo toque. Depois de um quadro lento (`ENGASGO_MS`), o gesto só é decidido com a fila de toques vazia.
+- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, caçadores, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
 - **Dois toques:** conta a hora em que o segundo dedo **desce** (`toque_duplo_janela_ms` depois do primeiro sair).
 - **Quem não obedece não desenha** (`Sobrevivencia.obedece`): morta, apagada (também a caminho da copa) ou com o relatório aberto, traço, toque e tecla não valem nem custam. Na pausa o gesto em curso acaba e o caminho já desenhado fica. Só o toque nela passa quando apagada.
 - **Cancelar:** `pointercancel` e aba escondida anulam o gesto inacabado, sem virar tiro.
@@ -155,13 +156,15 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 - **Fogo** só pega em célula com combustível e seca.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo e muda com a fase.
   - Com alvo marcado a até `mira_x` do alcance, cai nele. Sem marca, mira sozinho o [bicho miúdo](fauna.md#comida-mínima-e-microfauna-e3d) à frente.
+  - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima.
   - Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
   - O pouso empurra o que está perto. Em célula não andável, dentro de tronco em pé ou pedra alta, na falésia ou alto demais ([regra do pulo](mundo.md#andar-no-relevo)), recua pela linha do salto.
   - Pedido no ar, o bote espera o pouso (`buffer_s`).
 - **Trecho zerado barra a ação:** sem fome não há habilidade; sem sede não há bote nem corrida ([sobrevivência](#sobrevivência-e1)).
+- **Golpe do fim do traço** (no inimigo marcado): tem dano próprio (`criatura.dano.golpe`), sem fogo e sem gastar fome, com FOGO ligada ou não.
 - **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`).
 
-**Conferir:** ⚙ › SOBREVIVÊNCIA › **CHAMAR PREDADOR E PRESA** traz alvos na hora, com a sobrevivência ligada. Testes `e2b_controle.test.ts` e `b36_b37_bote.test.ts`.
+**Conferir:** ⚙ › SOBREVIVÊNCIA › **CHAMAR PREDADOR E PRESA** traz alvos na hora, com a sobrevivência ligada. Testes `e2b_controle.test.ts` e `b36_b37_bote.test.ts` e `cb1_decisoes.test.ts`.
 
 **Armadilhas:**
 
@@ -263,6 +266,8 @@ Não há botão de comer. Parada um instante (`parado_para_agir`), ela age sozin
 
 **Instinto de fome:** abaixo de `instinto.inicio` ele cresce com a fome. Ela enxerga comida mais longe, vai sozinha à mais perto que não recusa e pode ignorar o traço que a afasta. Se não chega a tempo, desiste e evita aquele ponto por um tempo.
 
+**Bebendo**, ou com sede na beira, o instinto de fome espera ela acabar; a marca do jogador, não.
+
 **Tóxico:** azevinho e mata-moscas não alimentam e envenenam. Na primeira vez ela não sabe. Cada mal-estar sobe um grau de **recusa** da espécie: o instinto a ignora, e marcada só obedece com afinidade maior a cada grau (`recusa_limiar`). A recusa vale pela vida.
 
 **DIETA** (⚙ › SOBREVIVÊNCIA, `galapago-dieta`, padrão onívora; bloco `dieta` de [`microfauna.json`](../../dados/microfauna.json)):
@@ -295,6 +300,7 @@ Arquivos: `sim/frio_sono.ts`
 Números no bloco `frio_sono` de [`necessidades.json`](../../dados/necessidades.json).
 
 - **Dormir é tocar nela.** De dia só com sono baixo; à noite, com mais folga. Mandar andar ou tocar nela de novo acorda; dormindo, ela não passeia sozinha. Com o sono no que cabe na vida de agora e com luz, acorda sozinha. Dormindo ou atordoada, ela não morde.
+- **Golpe ou fogo a acordam**, com o aviso, sem fuga: ela só não fica dentro das chamas. Exausta, só a partir de `sono_acorda_toque`, como no toque.
 - **Abrigo:** dormindo debaixo de copa cheia o sono volta duas vezes mais rápido. Contam a copa e a [árvore caída](flora.md#árvores-caídas), não a moita. A regra aceita toca, mas o jogo não tem nenhuma. Dormindo, fome e sede caem menos.
 - **Temperatura sentida:** ar e lugar ([clima](clima.md#temperatura)), menos o molhado, mais o abrigo. Para o calor, a sombra refresca.
 - **Frio** abaixo de `limiar_c`: tira pouca vida e gasta fome. **Calor** acima de `limiar_calor_c`: tira pouca vida e gasta sede.
@@ -337,6 +343,7 @@ Números no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json
 | adulto | desempenho; às vezes a terceira opção é o segundo elemento |
 
 - **O adulto se aperfeiçoa** no uso: correr, pular e caçar melhoram o próprio número, até um teto (`aperfeicoamento`).
+- **As luas têm teto:** a soma das melhoras de cada número para em `teto_melhoras`, e o gasto não cai abaixo de `receita_min`. Números provisórios. O painel da lua avisa o que já está no teto.
 - A liberação das habilidades pelo elemento é só texto: no jogo as quatro seguem no seletor.
 
 **Conferir** (⚙ › SOBREVIVÊNCIA): **ABRIR RELATÓRIO AGORA**, **PULAR PARA A TROCA DA LUA** e **FASE**. Teste `fases.test.ts`.

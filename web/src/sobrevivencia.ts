@@ -410,7 +410,8 @@ export function criarSobrevivencia(opts: {
     if (relatorioRegraEl) {
       const m = l.mudanca;
       const por = l.soVivencia ? 'SEM ESCOLHAS: A VIVÊNCIA DECIDIU' : `PESOS: ${Object.entries(l.pesos).map(([k, p]) => `${l.nomes[k] ?? k} ${p.toFixed(1).replace('.', ',')}`).join(' · ')}`;
-      let texto = m ? `${F5.temas[l.tema].nome}: ${m.nome}\n${textoDoEfeito(m)}\n${por}` : 'NADA MUDOU (NEM ESCOLHA NEM VIVÊNCIA)';
+      const teto = m ? TRACOS.filter((t) => m.numeros[t] && ciclo.noTeto(t)).map(nomeDoTraco) : [];
+      let texto = m ? `${F5.temas[l.tema].nome}: ${m.nome}\n${textoDoEfeito(m)}${teto.length ? ` (NO TETO: ${teto.join(', ')})` : ''}\n${por}` : 'NADA MUDOU (NEM ESCOLHA NEM VIVÊNCIA)';
       if (m?.elemento && !m.segundo) {
         const lib = habilidadesLiberadas(m.elemento, F5.libera_dias * 3, F5.libera_dias).map((e) => e.toUpperCase()).join(', ');
         texto += `\nNO JOGO: LIBERA ${m.elemento.toUpperCase()} E MAIS UMA A CADA ${F5.libera_dias} DIAS (ORDEM: ${lib}). NO TESTE AS QUATRO SEGUEM NO SELETOR.`;
@@ -540,10 +541,11 @@ export function criarSobrevivencia(opts: {
     nec.sono = Math.min(nec.sono, 0.4 * nec.vida);
     desenharBarras();
   });
-  // R9 (teste): fere a vida em 30 % (sem matar), para ver o rastro e a sombra.
+  // R9 (teste): fere a vida em 30 % (sem matar), para ver o rastro, a sombra e, dormindo, o acordar.
   ferirBtn?.addEventListener('click', () => {
     if (!ativa()) return;
     nec.ferir(Math.min(0.3, nec.vida - 0.02), 'predador');
+    acordarComDor('ACORDOU: GOLPE');
     desenharBarras();
   });
   // R9 (teste): zera FOME → SEDE → SONO, um por toque, para ver o ícone piscando.
@@ -624,10 +626,31 @@ export function criarSobrevivencia(opts: {
   let acumulado = 0;
   let paradaS = 0;
   let desdeMordida = 1e9;
-  let consultaS = 0;
   let beira = false;
+  let beiraLida = false;
+  let beiraLidaS = 0;
+  /** Ela está na beira? Relida a cada 0,2 s (17 pontos da grade de água). */
+  const lerBeira = (): boolean => {
+    if (beiraLidaS <= 0) {
+      beiraLidaS = 0.2;
+      beiraLida = opts.naBeira(C.beira);
+    }
+    return beiraLida;
+  };
   // E3: sono, frio e molhado.
   let dormindo = false;
+  /** Acorda (a exausta, só a partir de `sono_acorda_toque`), com o aviso. Devolve se acordou. */
+  const acordar = (aviso: string): boolean => {
+    if (nec.apagada && !nec.acordarPorToque()) return false;
+    dormindo = false;
+    abrigo = null;
+    avisar(aviso, 1.2);
+    return true;
+  };
+  /** Um golpe ou o fogo a acordam, no lugar: ela não foge sozinha. */
+  const acordarComDor = (aviso: string): void => {
+    if (!nec.morta && (dormindo || nec.apagada)) acordar(aviso);
+  };
   let molhado = 0;
   let sentidaC: number | null = null;
   let calorC: number | null = null;
@@ -659,17 +682,13 @@ export function criarSobrevivencia(opts: {
     desdeMordida += dt;
     semComerS += dt;
     pastoS += dt;
+    beiraLidaS -= dt;
     if (!parada || paradaS < C.parado_para_agir) {
       beira = false;
       bebendo = false;
-      consultaS = 0;
       return;
     }
-    // A beira não precisa ser lida a cada quadro (17 pontos da grade de água).
-    if ((consultaS -= dt) <= 0) {
-      consultaS = 0.2;
-      beira = opts.naBeira(C.beira);
-    }
+    beira = lerBeira();
     // E1b: saciada é relativo à caixa (a fome não passa da vida).
     const teto = Math.max(1e-6, nec.vida);
     const base = { ligada, morta: nec.morta, parada, paradaS, desdeMordidaS: desdeMordida, fome: nec.fome / teto, sede: nec.sede / teto, naBeira: beira };
@@ -757,7 +776,7 @@ export function criarSobrevivencia(opts: {
    * não recusa, num raio que cresce com a fome). Chegou (a rota acabou), fica
    * parada e a mordida faz o resto.
    */
-  const quadroDaIda = (dt: number, ocupadaJogador: boolean): void => {
+  const quadroDaIda = (dt: number, ocupadaJogador: boolean, acao: AcaoCorpo): void => {
     const f = forca();
     if ((procuraS -= dt) <= 0) {
       procuraS = DEFS.instinto.procura_s;
@@ -786,10 +805,13 @@ export function criarSobrevivencia(opts: {
     }
     const teto = Math.max(1e-6, nec.vida);
     const marcada = come(dieta, 'fruta') ? opts.comidaMarcada() : null;
+    const ocupada = ocupadaJogador || dormindo || nec.apagada || !pos;
     const decide = decidirIda({
-      ocupada: ocupadaJogador || dormindo || nec.apagada || !pos,
+      ocupada,
       saciada: nec.fome / teto >= C.saciada,
       marcada, instinto: instintoAlvo, forca: f, efetiva: efetiva(), recusas,
+      // nadando ela não bebe: a beira não a segura
+      bebe: bebendo || (!ocupada && !!instintoAlvo && acao !== 'nado' && nec.sede / teto < C.saciada && lerBeira()),
     }, DEFS.instinto, DEFS.afinidade);
     if (!decide.ir || !pos) return;
     const alvo = decide.por === 'marca' ? marcada! : instintoAlvo!;
@@ -919,7 +941,7 @@ export function criarSobrevivencia(opts: {
             avisar('LARGOU A ROTA', 1.4);
           }
         }
-        quadroDaIda(dt, opts.emRota() && !ida && !abrigo);
+        quadroDaIda(dt, opts.emRota() && !ida && !abrigo, acao);
         if (!dormindo) comerEBeber(dt, acao);
         mostrarEstado(dt);
       }
@@ -1000,7 +1022,11 @@ export function criarSobrevivencia(opts: {
       if (!ligada) return;
       // E1b: o fogo não arranca vida de uma vez: acende a queimadura (ícone, dano baixo).
       if (causa === 'fogo') nec.queimar();
-      else if (nec.ferir(dano, causa)) morrer();
+      else if (nec.ferir(dano, causa)) {
+        morrer();
+        return;
+      }
+      acordarComDor(causa === 'fogo' ? 'ACORDOU: FOGO' : 'ACORDOU: GOLPE');
     },
     reporFome(q) {
       // E3d: a presa pela dieta (a herbívora não aproveita carne; a carnívora aproveita mais).
@@ -1058,18 +1084,11 @@ export function criarSobrevivencia(opts: {
       if (!ativa() || ciclo.relatorioAberto || painelLua) return;
       // E1b (c): apagada, o toque a acorda a partir de 25 % do sono; antes disso, não.
       if (nec.apagada) {
-        if (!nec.acordarPorToque()) {
-          avisar('EXAUSTA: AINDA NÃO ACORDA', 1.4);
-          return;
-        }
-        dormindo = false;
-        abrigo = null;
-        avisar('ACORDOU', 1.2);
+        if (!acordar('ACORDOU')) avisar('EXAUSTA: AINDA NÃO ACORDA', 1.4);
         return;
       }
       if (dormindo) {
-        dormindo = false;
-        avisar('ACORDOU', 1.2);
+        acordar('ACORDOU');
         return;
       }
       const luz = amb ? amb.luzSolar : 1;

@@ -54,7 +54,23 @@ export type Estado =
   | 'aviso' | 'descanso' | 'ataque' | 'vigiar' | 'recuar' | 'fugir' | 'ausente';
 
 /** O que a criatura faz contra ele. */
-export type GolpeDela = 'fogo' | 'bote' | 'esbarrao' | 'mordida';
+export type GolpeDela = 'fogo' | 'bote' | 'esbarrao' | 'mordida' | 'golpe';
+
+/**
+ * Os golpes dela em `id` nos eventos do corpo deste quadro. O golpe que fecha
+ * o traço tem número próprio (`dano.golpe`): não é tiro, com ou sem FOGO. O
+ * `acerto:` que sobra da batida e desse golpe é o do tiro.
+ */
+export function golpesDela(eventos: readonly string[], id: string, tiroDeFogo: boolean): GolpeDela[] {
+  const n = (e: string): number => eventos.reduce((s, x) => s + (x === e ? 1 : 0), 0);
+  const batidas = n('batida:' + id), finais = n('golpe_final:' + id);
+  const r: GolpeDela[] = [];
+  if (n('bote:acerto:' + id) > 0) r.push('bote');
+  if (batidas > 0) r.push('esbarrao');
+  if (finais > 0) r.push('golpe');
+  if (tiroDeFogo && n('acerto:' + id) > batidas + finais) r.push('fogo');
+  return r;
+}
 
 interface DefAtaque { prep_s: number; dano: number; empurra_m: number }
 interface DefCirculo extends DefAtaque { raio_m: number; alcance_m: number; alcance_min_m?: number }
