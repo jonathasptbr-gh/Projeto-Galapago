@@ -1,22 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import * as THREE from 'three';
-import terrenosJson from '../../dados/terrenos.json';
 import aguaJson from '../../dados/agua.json';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
 import { prepararJanela } from '../src/sim/mapa/preparo';
-import type { Terrenos } from '../src/sim/mundo';
-import * as worldGen from '../src/world_gen';
 import { CoordenadorFila, chunksDeOrigem } from '../src/coordenador_fila';
 import { PX_CELULA, type OuvintePreparo } from '../src/streaming_comum';
 import type { PedidoPreparo } from '../src/prefetch_worker';
 import {
   campoAguaDaJanela,
-  construirCenaJanela,
   gerarVegetacaoDaJanela,
   mundoDaJanela,
   superficieDaJanela,
   type ConteudoJanela,
 } from '../src/mundo_chunks';
+import { TERRENOS, janelaDoMapa, montarCenaNode } from './apoio/cena_node';
 
 /**
  * L4 (2026-12-15) — A FILA POR CHUNK DE PONTA A PONTA, em Node: a cena de
@@ -26,23 +22,11 @@ import {
  * prontos da janela atual. Não prova imagem nem tempo de quadro.
  */
 
-const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
 
 async function caminhar(vel: { x: number; z: number }, quadros: number, respostaACada: number) {
-  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  vi.spyOn(console, 'log').mockImplementation(() => {});
-  const root = new THREE.Group();
-  vi.spyOn(worldGen, 'carregarLobo').mockResolvedValue({
-    wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
-    foot: 0,
-  });
   const gerente = new GerenciadorJanela(0, 0, SEMENTE);
-  const veg0 = gerarVegetacaoDaJanela(gerente.mapa);
-  const mundo0 = mundoDaJanela(gerente.mapa, TERRENOS, veg0);
-  const scene = new THREE.Scene();
-  const cena = await construirCenaJanela(scene, gerente.mapa, mundo0, { inicio: { x: 40 * PX_CELULA, y: 40 * PX_CELULA }, vegetacao: veg0 });
+  const { cena, soltar } = await montarCenaNode(janelaDoMapa(gerente.mapa), { inicio: { x: 40 * PX_CELULA, y: 40 * PX_CELULA } });
   let sincronos = 0;
   const atualizar = cena.atualizar.bind(cena);
   cena.atualizar = (...a) => {
@@ -126,8 +110,7 @@ async function caminhar(vel: { x: number; z: number }, quadros: number, resposta
     todosDaAtual: naTela.every((g) => atuais.has(g.name)),
     todosMontados: naTela.every((g) => g.children.length > 0),
   };
-  cena.conteudoAtual?.dispose();
-  scene.clear();
+  soltar();
   vi.restoreAllMocks();
   return resultado;
 }

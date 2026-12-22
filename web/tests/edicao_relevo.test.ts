@@ -1,6 +1,5 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import * as THREE from 'three';
-import terrenosJson from '../../dados/terrenos.json';
+import type * as THREE from 'three';
 import aguaJson from '../../dados/agua.json';
 import { alturaEm, chaoDaCelula, indiceNivel } from '../src/sim/niveis';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -23,21 +22,15 @@ import {
   type EdicaoRelevo,
 } from '../src/sim/mapa/edicao_relevo';
 import { VERSAO_GERADOR, criarSave, parseSave, serializarSave, validarSave } from '../src/sim/mapa/save';
-import type { Terrenos } from '../src/sim/mundo';
-import * as worldGen from '../src/world_gen';
 import {
   aguaSobreSelo,
   alturaDoPonto,
   campoAguaDaJanela,
-  celulaInicial,
-  construirCenaJanela,
-  gerarVegetacaoDaJanela,
-  mundoDaJanela,
   origemDoSelo,
   type CenaJanela,
 } from '../src/mundo_chunks';
+import { janelaDeTeste, montarCenaNode, type CenaNode } from './apoio/cena_node';
 
-const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
 
 afterEach(() => vi.restoreAllMocks());
@@ -129,9 +122,7 @@ describe('T6 — selos do relevo (puro)', () => {
 
   it('a Mundo lê o campo editado: o chão sob a cratera desce sem refazer nada', () => {
     const [ox, oz] = origemDoSelo(SEMENTE);
-    const mapa = gerarJanela(ox, oz, SEMENTE);
-    const vegetacao = gerarVegetacaoDaJanela(mapa);
-    const mundo = mundoDaJanela(mapa, TERRENOS, vegetacao);
+    const { mapa, mundo } = janelaDeTeste(ox, oz, SEMENTE);
     const selo = seloEmTerra([ox, oz], 'cratera');
     const pos = { x: (selo.x - ox) * 32, y: (selo.z - oz) * 32 };
     const antes = mundo.alturaEm(pos);
@@ -287,29 +278,8 @@ describe('T6 — água, troca de janela e save', () => {
 });
 
 describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à troca', () => {
-  async function cenaEm(
-    origem: [number, number],
-    edicoes: () => readonly EdicaoRelevo[],
-  ): Promise<{ cena: CenaJanela; scene: THREE.Scene }> {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline no teste'));
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const root = new THREE.Group();
-    vi.spyOn(worldGen, 'carregarLobo').mockResolvedValue({
-      wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
-      foot: 0,
-    });
-    const mapa = gerarJanela(origem[0], origem[1], SEMENTE);
-    aplicarEdicoes(mapa.relevo!, edicoes());
-    const vegetacao = gerarVegetacaoDaJanela(mapa);
-    const mundo = mundoDaJanela(mapa, TERRENOS, vegetacao);
-    const scene = new THREE.Scene();
-    const cena = await construirCenaJanela(scene, mapa, mundo, {
-      inicio: mundo.centro(celulaInicial(mapa, mundo, SEMENTE)),
-      edicoes,
-    });
-    return { cena, scene };
-  }
+  const cenaEm = ([ox, oz]: [number, number], edicoes: () => readonly EdicaoRelevo[]): Promise<CenaNode> =>
+    montarCenaNode(janelaDeTeste(ox, oz, SEMENTE, edicoes()), { edicoes });
 
   const terreno = (cena: CenaJanela, cx: number, cz: number): number[] => {
     const grupo = cena.grupoConteudo.getObjectByName(`chunk:${cx},${cz}`);
@@ -326,7 +296,7 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
    * dos 20 s). Qualquer caso pode rodar sozinho: quem chegar primeiro monta.
    */
   interface Editada {
-    cena: CenaJanela; scene: THREE.Scene; selo: EdicaoRelevo; edicoes: EdicaoRelevo[];
+    cena: CenaJanela; soltar: () => void; selo: EdicaoRelevo; edicoes: EdicaoRelevo[];
     sujos: Array<[number, number]>; antesObjs: unknown[]; antes: number[][]; refeitos: number; depois: number[][];
     noTiro: number[][]; pendentesNoTiro: number; objsNoTiro: unknown[]; trocadosNoPrimeiro: number;
   }
@@ -336,7 +306,7 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
       const [ox, oz] = origemDoSelo(SEMENTE);
       const selo = seloEmTerra([ox, oz], 'cratera');
       const edicoes: EdicaoRelevo[] = [];
-      const { cena, scene } = await cenaEm([ox, oz], () => edicoes);
+      const { cena, soltar } = await cenaEm([ox, oz], () => edicoes);
       const sujos = chunksDoSelo(selo);
       const antesObjs = [...cena.conteudoAtual!.chunks];
       const antes = sujos.map(([cx, cz]) => terreno(cena, cx, cz));
@@ -352,17 +322,14 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
       while (cena.refeitosPendentes > 0) cena.processarRefeitos(Infinity);
       const depois = sujos.map(([cx, cz]) => terreno(cena, cx, cz));
       return {
-        cena, scene, selo, edicoes, sujos, antesObjs, antes, refeitos, depois,
+        cena, soltar, selo, edicoes, sujos, antesObjs, antes, refeitos, depois,
         noTiro, pendentesNoTiro, objsNoTiro, trocadosNoPrimeiro,
       };
     })();
     return editada;
   }
   afterAll(async () => {
-    if (!editada) return;
-    const { cena, scene } = await editada;
-    cena.conteudoAtual?.dispose();
-    scene.clear();
+    (await editada)?.soltar();
   });
 
   // L16: montar e editar a cena (~9 s) e trocar de janela num caso só
@@ -395,10 +362,8 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     const { cena, edicoes, sujos, depois } = await cenaEditada();
     // A janela 16 células a leste (campo novo, editado como o `main` faz):
     // os chunks sujos que continuam vêm do cache, já com a cratera.
-    const prox = gerarJanela(ox + 16, oz, SEMENTE);
-    aplicarEdicoes(prox.relevo!, edicoes);
-    const veg = gerarVegetacaoDaJanela(prox);
-    cena.atualizar(prox, mundoDaJanela(prox, TERRENOS, veg), veg);
+    const prox = janelaDeTeste(ox + 16, oz, SEMENTE, edicoes);
+    cena.atualizar(prox.mapa, prox.mundo, prox.vegetacao);
     sujos.forEach(([cx, cz], i) => expect(terreno(cena, cx, cz)).toEqual(depois[i]));
     cena.processarDescarte(Infinity);
   });
@@ -409,10 +374,8 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     // A janela em preparo 16 células a leste da atual: a coluna nova de chunks
     // fica fora do campo da atual e passa a ser usada (usos > 0).
     const atual = cena.conteudoAtual!.mapa.origem;
-    const prox = gerarJanela(atual[0] + 16, atual[1], SEMENTE);
-    aplicarEdicoes(prox.relevo!, edicoes);
-    const veg = gerarVegetacaoDaJanela(prox);
-    const prep = cena.preparar(prox, mundoDaJanela(prox, TERRENOS, veg), { vegetacao: veg, gramaChunks: [] });
+    const { mapa: prox, vegetacao: veg, mundo } = janelaDeTeste(atual[0] + 16, atual[1], SEMENTE, edicoes);
+    const prep = cena.preparar(prox, mundo, { vegetacao: veg, gramaChunks: [] });
     while (!prep.passo(Infinity)) { /* monta até o fim */ }
     const fora: [number, number] = [(atual[0] + 80) / 16, Math.floor(oz / 16) + 2];
     expect(ox).toBeLessThan(atual[0] + 80);
@@ -442,8 +405,7 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     try {
       sujos.forEach(([cx, cz], i) => expect(terreno(b.cena, cx, cz)).toEqual(depois[i]));
     } finally {
-      b.cena.conteudoAtual?.dispose();
-      b.scene.clear();
+      b.soltar();
     }
   });
 });

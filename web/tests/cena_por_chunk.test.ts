@@ -1,22 +1,11 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import * as THREE from 'three';
-import terrenosJson from '../../dados/terrenos.json';
-import { gerarJanela } from '../src/sim/mapa/janela';
 import { prepararJanela } from '../src/sim/mapa/preparo';
-import type { Terrenos } from '../src/sim/mundo';
-import * as worldGen from '../src/world_gen';
 import * as terrenoView from '../src/terreno_relevo_view';
 import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { chunksDeOrigem } from '../src/coordenador_fila';
-import {
-  celulaInicial,
-  construirCenaJanela,
-  gerarVegetacaoDaJanela,
-  mundoDaJanela,
-  superficieDaJanela,
-  type CenaJanela,
-} from '../src/mundo_chunks';
+import { superficieDaJanela, type CenaJanela } from '../src/mundo_chunks';
+import { janelaDeTeste, montarCenaNode, type CenaNode, type JanelaDeTeste } from './apoio/cena_node';
 
 /**
  * L4 (2026-12-15) — A MONTAGEM POR CHUNK DA CENA (a API da fila por chunk):
@@ -26,50 +15,21 @@ import {
  * Uma cena de verdade (three em Node), montada uma vez (~8 s).
  */
 
-const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
-
-function janela(ox: number, oz: number) {
-  const mapa = gerarJanela(ox, oz, SEMENTE);
-  const vegetacao = gerarVegetacaoDaJanela(mapa);
-  return { mapa, vegetacao, mundo: mundoDaJanela(mapa, TERRENOS, vegetacao) };
-}
 
 /** Os selos que a cena vê (vazio fora do teste dos selos). */
 const selosTeste: EdicaoRelevo[] = [];
 
-let boot: Promise<{ cena: CenaJanela; scene: THREE.Scene }> | null = null;
-function cenaDoBoot() {
-  boot ??= (async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline no teste'));
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const root = new THREE.Group();
-    vi.spyOn(worldGen, 'carregarLobo').mockResolvedValue({
-      wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
-      foot: 0,
-    });
-    const { mapa, mundo } = janela(0, 0);
-    const scene = new THREE.Scene();
-    const cena = await construirCenaJanela(scene, mapa, mundo, {
-      inicio: mundo.centro(celulaInicial(mapa, mundo, SEMENTE)),
-      edicoes: () => selosTeste,
-    });
-    return { cena, scene };
-  })();
-  return boot;
-}
+let boot: Promise<CenaNode> | null = null;
+const cenaDoBoot = () => (boot ??= montarCenaNode(janelaDeTeste(0, 0, SEMENTE), { edicoes: () => selosTeste }));
 afterAll(async () => {
   vi.restoreAllMocks();
-  if (!boot) return;
-  const { cena, scene } = await boot;
-  cena.conteudoAtual?.dispose();
-  scene.clear();
+  (await boot)?.soltar();
 });
 
 const leste = (() => {
-  let j: ReturnType<typeof janela> | null = null;
-  return () => (j ??= janela(16, 0));
+  let j: JanelaDeTeste | null = null;
+  return () => (j ??= janelaDeTeste(16, 0, SEMENTE));
 })();
 
 const naTela = (cena: CenaJanela, cx: number, cz: number): boolean =>
@@ -121,7 +81,7 @@ describe('cena — montagem por chunk (L4)', () => {
 
   it('o despejo não solta os chunks protegidos', async () => {
     const { cena } = await cenaDoBoot();
-    const longe = janela(160, 0);
+    const longe = janelaDeTeste(160, 0, SEMENTE);
     cena.garantirChunk(12, 0, { mapa: longe.mapa, vegetacao: longe.vegetacao });
     cena.garantirChunk(12, 1, { mapa: longe.mapa, vegetacao: longe.vegetacao });
     cena.protegerChunks(new Set(['12,0']));
@@ -142,7 +102,7 @@ describe('cena — montagem por chunk (L4)', () => {
 describe('cena — dados do Worker e selos (revisão do L4)', () => {
   it('selo que não alcança o chunk: a água e a flora do Worker continuam valendo; o que alcança solta os dados', async () => {
     const { cena } = await cenaDoBoot();
-    const viz = janela(32, 0);
+    const viz = janelaDeTeste(32, 0, SEMENTE);
     const fonte = { mapa: viz.mapa, vegetacao: viz.vegetacao };
     const d = prepararJanela(32, 0, SEMENTE, [[6, 0], [6, 1], [6, 2]]);
     const dados = (i: number) => ({ lote: d.gramaChunks[i].lote, agua: d.margens?.[i], baseSelos: 0 });
@@ -175,7 +135,7 @@ describe('cena — dados do Worker e selos (revisão do L4)', () => {
 
 describe('superficieDaJanela — estático recusado', () => {
   it('sem o estático aceito, a conta inteira com copas e banhado (a mesma de sem estático)', () => {
-    const { mapa, vegetacao } = janela(16, 16);
+    const { mapa, vegetacao } = janelaDeTeste(16, 16, SEMENTE);
     const est = estaticoDaJanela(mapa, {}, vegetacao);
     expect(est.superficie).toBeDefined();
     // Chave que o construtor recusa (como outro tamanho ou outra config).

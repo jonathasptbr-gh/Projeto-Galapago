@@ -1,20 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import terrenosJson from '../../dados/terrenos.json';
-import { gerarJanela } from '../src/sim/mapa/janela';
-import type { Terrenos } from '../src/sim/mundo';
-import * as worldGen from '../src/world_gen';
-import { SELO_RELEVO, aplicarEdicoes, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
+import { SELO_RELEVO, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
 import { origemDaJanela } from '../src/sim/mapa/gerenciador';
-import {
-  celulaInicial,
-  construirCenaJanela,
-  gerarVegetacaoDaJanela,
-  mundoDaJanela,
-  origemDoSelo,
-} from '../src/mundo_chunks';
+import { origemDoSelo } from '../src/mundo_chunks';
 import { ID_BOOT, pedirPreparoDoBoot, type WorkerPreparo } from '../src/preparo_boot';
+import { janelaDeTeste, montarCenaNode } from './apoio/cena_node';
 
 /**
  * M-L3 (RV-M, 2026-12-14): o boot pelo Worker. A cena montada com os dados do
@@ -24,7 +15,6 @@ import { ID_BOOT, pedirPreparoDoBoot, type WorkerPreparo } from '../src/preparo_
  * reserva: sem Worker, com erro ou sem resposta, o boot segue sem ele.
  */
 
-const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 7;
 
 afterEach(() => vi.restoreAllMocks());
@@ -79,39 +69,24 @@ function cratera(origem: [number, number]): EdicaoRelevo {
 interface Boot { hash: string; malhas: number; chunks: number; peloWorker: boolean }
 
 async function boot(comWorker: boolean): Promise<Boot> {
-  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline no teste'));
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  const root = new THREE.Group();
-  vi.spyOn(worldGen, 'carregarLobo').mockResolvedValue({
-    wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
-    foot: 0,
-  });
   const origem = origemDoSelo(SEMENTE);
   const edicoes = [cratera(origem)];
   // Como o `main`: o mapa do gerente com os selos do save, a vegetação e a `Mundo`.
-  const mapa = gerarJanela(origem[0], origem[1], SEMENTE);
-  aplicarEdicoes(mapa.relevo!, edicoes);
-  const vegetacao = gerarVegetacaoDaJanela(mapa);
-  const mundo = mundoDaJanela(mapa, TERRENOS, vegetacao);
-  const scene = new THREE.Scene();
-  const cena = await construirCenaJanela(scene, mapa, mundo, {
-    inicio: mundo.centro(celulaInicial(mapa, mundo, SEMENTE)),
+  const { cena, espioes, soltar } = await montarCenaNode(janelaDeTeste(...origem, SEMENTE, edicoes), {
     edicoes: () => edicoes,
     ...(comWorker
       ? {
-          vegetacao,
           // O que o Worker do boot faz (sem o resumo da flora: o teste é offline).
           preparo: async (): Promise<DadosJanelaPreparados> =>
             prepararJanela(...origemDaJanela(origem[0], origem[1]), SEMENTE, undefined, edicoes),
         }
-      : {}),
+      // O boot de referência gera a própria vegetação, sem recebê-la pronta.
+      : { vegetacao: undefined }),
   });
   const r = hashDaCena(cena.grupoConteudo.getObjectByName('chunks')!);
   const chunks = cena.chunksGuardados;
-  const peloWorker = log.mock.calls.some(([tag, d]) => tag === 'GALAPAGO_BOOT' && (d as { worker?: boolean }).worker === true);
-  cena.conteudoAtual?.dispose();
-  scene.clear();
+  const peloWorker = espioes.log.mock.calls.some(([tag, d]) => tag === 'GALAPAGO_BOOT' && (d as { worker?: boolean }).worker === true);
+  soltar();
   return { ...r, chunks, peloWorker };
 }
 

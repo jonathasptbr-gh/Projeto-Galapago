@@ -1,22 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import terrenosJson from '../../dados/terrenos.json';
-import { gerarJanela } from '../src/sim/mapa/janela';
-import type { Terrenos } from '../src/sim/mundo';
-import * as worldGen from '../src/world_gen';
 import * as gramaChunk from '../src/sim/mapa/grama_chunk';
 import { SELO_RELEVO, aplicarEdicoes, chunksDoSelo, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import {
-  celulaInicial,
-  construirCenaJanela,
-  gerarVegetacaoDaJanela,
   limparCrateraDaJanela,
-  mundoDaJanela,
   origemDoSelo,
   type CenaJanela,
 } from '../src/mundo_chunks';
 import type { DadosChunks } from '../src/prefetch_worker';
+import { janelaDeTeste, montarCenaNode } from './apoio/cena_node';
 
 /**
  * M-L6 (RV-M, 2026-12-14): os chunks refeitos por uma cratera têm grama,
@@ -26,7 +19,6 @@ import type { DadosChunks } from '../src/prefetch_worker';
  * na thread principal, como antes.
  */
 
-const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
 
 afterEach(() => vi.restoreAllMocks());
@@ -81,25 +73,10 @@ function selo(origem: [number, number]): EdicaoRelevo {
 async function cenaComCratera(
   comWorker: 'nao' | 'responde' | 'falha'
 ): Promise<{ hash: string; esperouSemMontar: boolean; gramaNoQuadro: number; sujos: Array<[number, number]> }> {
-  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline no teste'));
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  vi.spyOn(console, 'log').mockImplementation(() => {});
-  const root = new THREE.Group();
-  vi.spyOn(worldGen, 'carregarLobo').mockResolvedValue({
-    wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
-    foot: 0,
-  });
   const origem = origemDoSelo(SEMENTE);
   const edicoes: EdicaoRelevo[] = [];
-  const mapa = gerarJanela(origem[0], origem[1], SEMENTE);
-  const vegetacao = gerarVegetacaoDaJanela(mapa);
-  const mundo = mundoDaJanela(mapa, TERRENOS, vegetacao);
-  const scene = new THREE.Scene();
-  const cena = await construirCenaJanela(scene, mapa, mundo, {
-    inicio: mundo.centro(celulaInicial(mapa, mundo, SEMENTE)),
-    edicoes: () => edicoes,
-    vegetacao,
-  });
+  const janela = janelaDeTeste(...origem, SEMENTE);
+  const { cena, soltar } = await montarCenaNode(janela, { edicoes: () => edicoes });
   const pedidos: Array<{ origem: [number, number]; chunks: Array<[number, number]>; selos: readonly EdicaoRelevo[]; responder: (d: DadosChunks | null) => void }> = [];
   if (comWorker !== 'nao') {
     cena.ligarPreparoDeChunks((o, chunks, selos, responder) => {
@@ -111,7 +88,7 @@ async function cenaComCratera(
   const s = selo(origem);
   edicoes.push(s);
   aplicarEdicoes(cena.conteudoAtual!.mapa.relevo!, edicoes);
-  limparCrateraDaJanela(cena.conteudoAtual!.mapa, cena.vegetacao, mundo, s);
+  limparCrateraDaJanela(cena.conteudoAtual!.mapa, cena.vegetacao, janela.mundo, s);
   const sujos = chunksDoSelo({ ...s, raio: s.raio + 6 });
   cena.refazerChunks(sujos);
   let esperouSemMontar = false;
@@ -134,8 +111,7 @@ async function cenaComCratera(
   while (cena.refeitosPendentes > 0) cena.processarRefeitos(Infinity);
   const hash = hashDosChunks(cena, sujos);
   const gramaNoQuadro = grama.mock.calls.length;
-  cena.conteudoAtual?.dispose();
-  scene.clear();
+  soltar();
   return { hash, esperouSemMontar, gramaNoQuadro, sujos };
 }
 

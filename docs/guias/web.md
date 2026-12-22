@@ -134,6 +134,9 @@ sozinho é dividido**, não ganha limite maior. Os modos usados:
   `cache_chunks`); quem transfere ou muta clona antes; o gerenciador reusa os
   chunks entre janelas (`MemoriaJanela`), e quem compara o conteúdo com o
   feito do zero desliga essa memória;
+- a montagem que vários arquivos usam vem de `web/tests/apoio/`: a cena de
+  verdade em Node (`cena_node`), o asset da flora pelas funções do jogo
+  (`flora`) e a água de grade (`agua`);
 - gerar só o necessário (`prepararJanela` só com os chunks que o caso olha, e
   com `semGrama` quando ele só lê a flora ou as margens: a grama é a maior
   parte do preparo) e não amostrar duas vezes o mesmo ponto;
