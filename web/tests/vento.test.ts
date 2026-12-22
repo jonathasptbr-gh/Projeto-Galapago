@@ -178,8 +178,26 @@ describe('campo de vento', () => {
     const vel = dados.rajada.velocidade;
     expect(em(vel)).toBeGreaterThan(em(vel - 0.3));
     expect(em(vel)).toBeGreaterThan(em(vel + 0.3));
-    expect(em(vel)).toBeGreaterThan(em(vel, 0.3));
-    expect(em(vel)).toBeGreaterThan(em(vel, -0.3));
+    // De lado a banda é uma faixa inteira: a força é a mesma.
+    for (const l of [-60, -0.3, 0.3, 60]) perto(em(vel, l), em(vel), 0.000001);
+  });
+
+  it('a rajada de largo alcance é a do ponto, por mais de lado que o animal esteja', () => {
+    // O animal andou de lado depois que a banda nasceu: `centro` fica para trás.
+    for (const [cx, cy, lado] of [[0, 0, 30], [480, -730, -45], [-91, 37, 12]]) {
+      const v = new Vento(dados);
+      v.centro = { x: cx, y: cy };
+      const r = rumo(dados.brisa.direcao_rad);
+      const aqui = { x: cx - r.y * lado, y: cy + r.x * lado };
+      let maior = 0;
+      for (let k = 0; k < 1200; k++) {
+        v.avancar(0.1);
+        const total = v.uniformizar(aqui).frente_total;
+        perto(Math.min(1, total), v.rajada(aqui), 0.000001);
+        maior = Math.max(maior, total);
+      }
+      expect(maior).toBeGreaterThan(0.3);
+    }
   });
 
   it('fonte de habilidade soma e decai', () => {

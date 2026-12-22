@@ -281,12 +281,8 @@ export class Vento {
    * entrada/saída; sem frente, ZERO).
    */
   uniformizar(referencia: Vec2 = { x: 0, y: 0 }): VentoUniforme {
-    const largura = Math.max(LARGURA_MIN, num(this.secao('rajada'), 'largura', 8.5));
     let frenteTotal = 0.0;
-    for (const f of this._frentes) {
-      const d = distance(referencia, f.pos) / largura;
-      frenteTotal += f.forca * this.envelope(f) * Math.exp(-d * d);
-    }
+    for (const f of this._frentes) frenteTotal += f.forca * this.banda(f, referencia);
     return {
       // Direção AMBIENTE, sem o desvio local: o uniforme é o retrato de largo
       // alcance, e o desvio (seno de ~7 s) fazia chuva/folhas trocarem de lado
