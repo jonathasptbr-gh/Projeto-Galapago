@@ -116,7 +116,8 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Chão do passo**, na ordem: água rasa, neve, lama, pedra, folhas, terra ou grama. Em mato alto (sub-bosque, capim da beira) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam.
 - **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto.
-  - **Água:** a mansa, na água mais perto, é o som do rio abafado: baixa no lago, um pouco mais no rio lento e no ligeiro. A corredeira é outra camada, na água branca que mais soa em volta (`ProcuraCorredeira`), e só o trecho íngreme chega ao volume cheio.
+  - **Água:** a mansa, no meio da que se ouve em volta (`EscutaDaAgua`; poça e filme de chuva não contam), é o som do rio abafado: baixa no lago, um pouco mais no rio lento e no ligeiro.
+  - **Corredeira:** outra camada, na água branca que mais soa em volta (`ProcuraCorredeira`), e só o trecho íngreme chega ao volume cheio.
   - **Bichos:** canto, grilos e coaxo vêm dos pássaros, insetos, cigarras e sapos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d) em volta; escondido ou fugindo, cala. O canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Rato e peixe não têm som. O coaxo é sintetizado.
   - **SOM AMBIENTE** nos [testes da versão](medicao.md#testes-da-versão) volta ao ambiente de antes, para comparar.
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.
