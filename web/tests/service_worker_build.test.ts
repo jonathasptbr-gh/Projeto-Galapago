@@ -59,8 +59,10 @@ describe('service worker carimbado pelo build (C-L4: cache por conteúdo)', () =
     expect(mudaram).toEqual(['assets/index-abc.js']);
     expect(b['data/flora.json']).toBe(createHash('sha256').update('{"v":1}').digest('hex').slice(0, 16));
   });
-  it('lista HTML, Worker, código e assets; não inclui o próprio SW nem o carimbo do CI', () => {
+  it('lista HTML, Worker, código e assets; não inclui o próprio SW, o carimbo do CI nem o crédito dos sons', () => {
     const dir = fixture();
+    mkdirSync(join(dir, 'audio'));
+    writeFileSync(join(dir, 'audio/CREDITOS.md'), 'CC0');
     writeFileSync(join(dir, 'version.json'), '{"sha":"teste"}');
     const versao = carimbarServiceWorker(dir);
     const script = readFileSync(join(dir, 'sw.js'), 'utf8');

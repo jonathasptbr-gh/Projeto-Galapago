@@ -18,8 +18,8 @@ export const SOB_DEMANDA: readonly string[] = [
     'vento', 'passaros', 'insetos', 'rio', 'chuva', 'fogo'].map((n) => `audio/${n}.ogg`),
 ];
 
-/** Fora da lista do SW: o próprio script e o carimbo do CI (rede sempre). */
-const FORA = new Set(['sw.js', 'version.json']);
+/** Fora da lista do SW (rede sempre): o próprio script, o carimbo do CI e o crédito dos sons, que o jogo não lê. */
+const FORA = new Set(['sw.js', 'version.json', 'audio/CREDITOS.md']);
 
 /** Lista determinística do diretório, incluindo dados/modelos públicos. */
 function arquivos(dir: string, prefixo = ''): string[] {
@@ -34,7 +34,7 @@ export function hashDoConteudo(bytes: Uint8Array | string): string {
   return createHash('sha256').update(bytes).digest('hex').slice(0, 16);
 }
 
-/** `caminho → hash` de cada arquivo do diretório (sem o SW e o carimbo do CI). */
+/** `caminho → hash` de cada arquivo do diretório (sem os de `FORA`). */
 export function hashesDosArquivos(dir: string): Record<string, string> {
   const out: Record<string, string> = {};
   if (!existsSync(dir)) return out;

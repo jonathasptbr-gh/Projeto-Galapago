@@ -1185,7 +1185,8 @@ da interface.
   escondida o contexto suspende.
 - **Carga:** os arquivos baixam um por vez 1,5 s depois que a tela de
   abertura sai; o service worker os trata como sob demanda (fora do
-  precache obrigatório). Camada calada por 3 s para de tocar.
+  precache obrigatório) e deixa de fora o `CREDITOS.md`, que segue no site.
+  Camada calada por 3 s para de tocar.
 - `__GALAPAGO__.som()` (debug) dá o estado: contexto, decodificados, bytes,
   camadas tocando, golpes, último passo e o custo médio do quadro.
 
