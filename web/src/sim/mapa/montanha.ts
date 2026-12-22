@@ -268,11 +268,3 @@ export function bordaDaMontanha(bordaH: number, ruido: number, peso: number, alt
   const rocha = 0.45 + 0.21 * smoothstep(ROCHA_INCLINADA[0], ROCHA_INCLINADA[1], graus) + ruido;
   return bordaH + peso * (Math.max(sobe, rocha) - bordaH);
 }
-
-/** Algum ponto da linha (x, z intercalados) cai no disco da montanha? Com a opção desligada, nunca. */
-export function tocaMontanha(pontos: Float64Array, semente: number): boolean {
-  if (!MONTANHA.ligada) return false;
-  const m = primeiraMontanha(semente);
-  for (let i = 0; i < pontos.length; i += 2) if (Math.hypot(pontos[i] - m.x, pontos[i + 1] - m.z) < RAIO_MACICO) return true;
-  return false;
-}

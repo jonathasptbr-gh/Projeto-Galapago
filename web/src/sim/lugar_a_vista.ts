@@ -4,7 +4,7 @@
  * um alvo. Puro; m, no mundo. A câmera fica em +(sen yaw, cos yaw) dela.
  */
 
-interface PontoXZ {
+export interface PontoXZ {
   x: number;
   z: number;
 }
@@ -33,6 +33,27 @@ export function pontoAoLado(alvo: PontoXZ, dist: number, rumo: number, livre: (x
     const a = rumo + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
     const p = { x: alvo.x + Math.sin(a) * dist, z: alvo.z + Math.cos(a) * dist };
     if (livre(p.x, p.z)) return p;
+  }
+  return null;
+}
+
+/** A grade (m) e o alcance (m) de `pontoAlem`, e o que as janelas olhadas já cobrem: cada uma mostra ao menos 24 m para cada lado do ponto dela, então a 48 m não fica vão. */
+const GRADE_ALEM = 8;
+const ALCANCE_ALEM = 480;
+const JA_OLHADO = 48;
+
+/** O ponto que `serve` mais perto do 1º dos `vistos`, em anéis, fora do que as janelas em volta deles já mostraram. */
+export function pontoAlem(vistos: readonly PontoXZ[], serve: (x: number, z: number) => boolean): PontoXZ | null {
+  const { x, z } = vistos[0];
+  for (let anel = JA_OLHADO / GRADE_ALEM; anel * GRADE_ALEM <= ALCANCE_ALEM; anel++) {
+    let melhor: PontoXZ | null = null, dm = Infinity;
+    for (let i = -anel; i <= anel; i++) for (let k = -anel; k <= anel; k += Math.abs(i) === anel ? 1 : 2 * anel) {
+      const p = { x: x + i * GRADE_ALEM, z: z + k * GRADE_ALEM }, d = Math.hypot(i, k);
+      if (d >= dm || vistos.some((v) => Math.max(Math.abs(v.x - p.x), Math.abs(v.z - p.z)) < JA_OLHADO) || !serve(p.x, p.z)) continue;
+      melhor = p;
+      dm = d;
+    }
+    if (melhor) return melhor;
   }
   return null;
 }

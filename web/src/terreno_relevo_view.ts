@@ -31,7 +31,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
-import { corDoTopo, coresDe } from './world_gen';
+import { coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
 import { encadearRemendo, remendar } from './remendo';
@@ -131,13 +131,8 @@ export const BORDA_PADRAO = {
   rochaEncosta: [22, 32] as [number, number],
 };
 
-// Temporárias dos laços (sem lixo por vértice).
-const COR = new THREE.Color();
-const SOMA = new THREE.Color();
-
 /**
- * Geometria do chunk em coordenadas de MUNDO: posição, normal, cor (a mistura
- * por vértice, reserva do patch), pesos (`pesosBioma`, RGBA8 normalizado) e
+ * Geometria do chunk em coordenadas de MUNDO: posição, normal, pesos (`pesosBioma`, RGBA8 normalizado) e
  * índices dos triângulos NW–SE.
  */
 export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
@@ -148,7 +143,6 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   const lado = nx + 1;
   const total = lado * (nz + 1);
   const pos = new Float32Array(total * 3);
-  const cores = new Float32Array(total * 3);
   const indices = new Uint16Array(nx * nz * 6);
   for (let z = 0; z <= nz; z++) {
     for (let x = 0; x <= nx; x++) {
@@ -158,18 +152,6 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
       pos[i * 3] = wx;
       pos[i * 3 + 1] = campo.base[indiceNivel(campo, x, z)];
       pos[i * 3 + 2] = wz;
-      SOMA.setRGB(0, 0, 0);
-      for (let k = 0; k < 4; k++) {
-        const w = c.pesos[i * 4 + k] / 255;
-        if (w <= 0) continue;
-        corDoTopo(SIMBOLOS_PESO[k], wx, wz, COR);
-        SOMA.r += COR.r * w;
-        SOMA.g += COR.g * w;
-        SOMA.b += COR.b * w;
-      }
-      cores[i * 3] = SOMA.r;
-      cores[i * 3 + 1] = SOMA.g;
-      cores[i * 3 + 2] = SOMA.b;
       if (x < nx && z < nz) {
         const a = i, b = i + 1, s = i + lado, d = s + 1;
         // a→d→b e a→s→d: viradas para cima (+y) e cortadas na diagonal NW–SE,
@@ -187,7 +169,6 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(c.normais, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
   geo.setAttribute('pesosBioma', new THREE.BufferAttribute(c.pesos, 4, true));
   // Faixa de terra molhada (água A1): 0 a `MARGEM_MAX` unidades em terra, 1 na
   // linha d'água; acima de 1 é o leito (A2), até 2 a `MARGEM_MAX` dentro da
@@ -299,13 +280,11 @@ varying float vChaoY;
 
 /**
  * Entra logo depois do \`map_fragment\`, ANTES do código do \`chao_view\` (que
- * começa por \`cor = diffuseColor.rgb * vCorVertice\`): escreve a cor de base já
- * dividida pela do vértice, então o \`chao_view\` parte exatamente desta cor e
- * o resto do pipeline (detalhe, umidade, neve, pegada, tinta, nuvem) segue igual.
+ * começa por \`cor = diffuseColor.rgb\`): escreve a cor de base, de onde partem
+ * detalhe, umidade, neve, pegada, tinta e nuvem.
  */
 const FRAGMENTO_CODIGO = `#include <map_fragment>
       float leitoMarca = 1.0;
-      #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
       {
         vec4 pesoBase = vPesosBioma / max(dot(vPesosBioma, vec4(1.0)), 1e-4);
         // Rocha pela encosta: a normal suave do chão (a do vértice) decide;
@@ -498,9 +477,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corLeito = mix(corLeito, corLajeLeito, laje * 0.85);
         corBioma = mix(corBioma, corLeito, dentroAgua);
         leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
-        diffuseColor.rgb = corBioma / max(vColor.rgb, vec3(1e-3));
-      }
-      #endif`;
+        diffuseColor.rgb = corBioma;
+      }`;
 
 /**
  * M0 (só com a MONTANHA ligada): a rocha da encosta, em camadas de ~1 u de

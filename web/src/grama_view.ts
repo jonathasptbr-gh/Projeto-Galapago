@@ -701,15 +701,14 @@ export function geometriaFaixaJunco(dados: Float32Array | undefined): THREE.Buff
 }
 
 /**
- * B59: a malha da faixa. Sem `OTIM.juncoNaCheia` ou com o rio no nível normal,
- * só os triângulos de sempre se desenham (os da cheia vêm no fim do buffer), e
+ * B59: a malha da faixa. Com o rio no nível normal, só os triângulos de sempre se desenham (os da cheia vêm no fim do buffer), e
  * a malha que só tem os da cheia some.
  */
 export function malhaFaixaJunco(dados: Float32Array | undefined, mat: THREE.Material, cheia: { readonly value: number }): THREE.Mesh | null {
   const geo = geometriaFaixaJunco(dados);
   if (!dados || !geo) return null;
   const todos = dados.length / FLOATS_FAIXA, semCheia = verticesSemCheia(dados);
-  const conta = (): number => (OTIM.juncoNaCheia && cheia.value > 0 ? todos : semCheia);
+  const conta = (): number => (cheia.value > 0 ? todos : semCheia);
   const malha = new THREE.Mesh(geo, mat);
   geo.setDrawRange(0, conta());
   // O three lê o `drawRange` depois do `onBeforeRender` da malha.
@@ -720,8 +719,7 @@ export function malhaFaixaJunco(dados: Float32Array | undefined, mat: THREE.Mate
 
 /**
  * O material da faixa: multiplica a cor da tela (o alfa da cena fica). B59:
- * com `OTIM.juncoNaCheia`, sobe com `cheia` (`uBeiraCheia`) e cobre a terra
- * que ela alaga.
+ * sobe com `cheia` (`uBeiraCheia`) e cobre a terra que ela alaga.
  */
 export function materialFaixaJunco(cheia: { readonly value: number }): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
@@ -729,8 +727,8 @@ export function materialFaixaJunco(cheia: { readonly value: number }): THREE.Sha
     uniforms: {
       uFaixaForca: { value: FAIXA_JUNCO.forca },
       uFaixaLargura: { value: FAIXA_JUNCO.largura },
-      uFaixaSobe: { get value(): number { return OTIM.juncoNaCheia ? cheia.value : 0; } },
-      uFaixaPeso: { get value(): number { return OTIM.juncoNaCheia ? pesoCheia(cheia.value) : 0; } },
+      uFaixaSobe: { get value(): number { return cheia.value; } },
+      uFaixaPeso: { get value(): number { return pesoCheia(cheia.value); } },
     },
     vertexShader: `attribute vec3 aFaixa;
 uniform float uFaixaSobe;

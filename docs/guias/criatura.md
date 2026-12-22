@@ -315,7 +315,7 @@ Arquivos: `sim/fases.ts`
 Números no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json). Três fases, **bola de pelo**, **filhote** e **adulto**, mudam tamanho, velocidade, pulo, resistência ao frio e dano. As duas primeiras duram uma troca de lua cada, no relógio das necessidades.
 
 - **Vivência:** o que ela faz conta no dia e na semana: correr, nadar, passar frio, caçar, comer fruta, usar habilidade. O `ref` diz quanto de cada uma vale um ponto.
-- **Relatório:** abre quando ela **dorme à noite**, uma vez por noite, e pausa o jogo. Mostra o dia e três opções do tema da fase, as que mais casam com a vivência.
+- **Relatório:** abre quando ela **dorme à noite**, uma vez por noite, e pausa o jogo: corpo, bichos, relógio, chão, fogo, chuva nas poças, rastro na água e folha molhada seguem de onde estavam ao fechar. Mostra o dia e três opções do tema da fase, as que mais casam com a vivência.
 - **As noites acumulam, a lua aplica:** cada escolha soma peso; na troca de lua a vivência da semana soma mais e uma opção é **sorteada pelos pesos**. Favorece, não garante. Sem nada, nada muda.
 - **Cada mudança** pode baratear uma receita de gasto, somar a um número da fase e tem nome e efeito escritos. O modelo do lobo não muda.
 

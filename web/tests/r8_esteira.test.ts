@@ -54,7 +54,6 @@ describe('R8 — pedra e tronco no rio: cápsula e correnteza do objeto', () => 
     expect(Math.abs(p[0] - 5)).toBeCloseTo(1.6, 6);
     expect(p[1]).toBeLessThan(0);
     expect(rotuloRioPedra()).toBe('LOBO NO RIO COM PEDRA');
-    expect(rotuloRioPedra(null)).toBe('LOBO NO RIO COM PEDRA: NADA AQUI');
     expect(rotuloRioPedra(1.26, true)).toBe('LOBO NO RIO COM PEDRA: PEDRA · 1,3 U/S');
   });
 });

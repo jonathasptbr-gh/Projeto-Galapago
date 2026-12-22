@@ -57,8 +57,10 @@ export function lugarNaMata(
     const d = -borda + 0.6;
     let achou = false;
     for (let j = 0; j < 8 && !achou; j++) {
-      const a = (j / 8) * Math.PI * 2;
-      achou = aguaComBordaEm(px + Math.cos(a) * d, pz + Math.sin(a) * d, sem).agua?.tipo === (qual === 'lago' ? 'lago' : 'rio');
+      const a = (j / 8) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), tipo = qual === 'lago' ? 'lago' : 'rio';
+      achou = aguaComBordaEm(px + c * d, pz + s * d, sem).agua?.tipo === tipo;
+      // o lago aberto, não a boca do riacho que chega nele: 4 m adiante ainda é lago
+      if (achou && qual === 'lago') achou = aguaComBordaEm(px + c * (d + 4), pz + s * (d + 4), sem).agua?.tipo === tipo;
     }
     if (achou) return { x: px, z: pz };
   }

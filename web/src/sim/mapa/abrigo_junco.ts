@@ -17,6 +17,7 @@ import { smoothstep } from './ruido';
 import { CARTAO_JUNCO, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { chaveInteira } from '../vec';
+import { chaveDoMundo } from './montanha';
 import { CHEIA_MAX } from '../chuva_agua';
 import { aguaComBordaEm, alturaProcedural, juncosDaBeiraDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 
@@ -26,11 +27,11 @@ export const FAIXA_JUNCO = {
   /** Até onde a malha cobre (u da touceira): folga acima da largura. */
   alcance: 2,
   /**
-   * Largura da faixa (u da touceira até a escuridão sumir). B43 (operador,
-   * 2026-12-17): 0,9 u (era 1,2). Com a `forca`, a faixa A, escolhida no teste
-   * guiado do T1.
+   * Largura da faixa (u da touceira até a escuridão sumir). R41 (operador,
+   * 2026-12-22): 0,5 u (era 0,9): a sombra fica entre as hastes e quase não
+   * avança na água aberta.
    */
-  largura: 0.9,
+  largura: 0.5,
   /** Quanto a faixa escurece a água junto da touceira (0–1). */
   forca: 0.6,
   /** Lâmina (u) acima da qual a água conta inteira (a borda some suave até ela). */
@@ -102,12 +103,13 @@ function porLadrilho<T>(ler: (x0: number, z0: number, x1: number, z1: number, se
   const MAX = 1024;
   const memo = new Map<number, readonly T[]>();
   const conta = { lidos: 0 };
-  let sementeMemo = NaN, fatorMemo = NaN;
+  let mundoMemo = NaN, fatorMemo = NaN;
   const em = (tx: number, tz: number, semente: number): readonly T[] => {
-    // O fator do chão da mata muda os arbustos da beira.
-    if (sementeMemo !== semente || fatorMemo !== CHAO_MATA.fator) {
+    // O fator do chão da mata muda os arbustos da beira; a montanha, a água (`chaveDoMundo`).
+    const mundo = chaveDoMundo(semente);
+    if (mundoMemo !== mundo || fatorMemo !== CHAO_MATA.fator) {
       memo.clear();
-      sementeMemo = semente;
+      mundoMemo = mundo;
       fatorMemo = CHAO_MATA.fator;
     }
     const chave = (tx + 0x1000000) * 0x2000000 + (tz + 0x1000000);

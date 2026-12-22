@@ -1,17 +1,22 @@
 /**
  * MAIN-01: com o relatório noturno aberto o jogo pausa, e tudo o que anda em
  * tempo de jogo para com o relógio — neve e umidade do chão, pegadas, neve da
- * copa e fogo. O laço dá a todos o mesmo passo (`Tempo.segundosDeJogo`).
+ * copa e fogo. O laço dá a todos o mesmo passo (`Tempo.segundosDeJogo`). Param
+ * também, em tempo real, a chuva enchendo as poças, o rastro na água e a folha
+ * molhada.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import calendarioJson from '../../dados/calendario.json';
 import folhagemJson from '../../dados/folhagem.json';
 import superficieJson from '../../dados/superficie.json';
+import { Agua } from '../src/sim/agua';
+import { adiarEpicentros, avancarRastroAgua, criarRastroAgua } from '../src/sim/agua_fluidez';
+import { chover } from '../src/sim/chuva_agua';
 import type { EstadoClima } from '../src/sim/clima';
 import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula } from '../src/sim/fogo';
 import { raioDaTempestade } from '../src/sim/fogo_janela';
-import { passoNeveCopa, type FolhagemCfg } from '../src/sim/folhagem';
+import { passoMolhado, passoNeveCopa, type FolhagemCfg } from '../src/sim/folhagem';
 import { Pegadas } from '../src/sim/pegadas';
 import { Rng } from '../src/sim/rng';
 import { Superficie, type SuperficieConfig } from '../src/sim/superficie';
@@ -59,6 +64,30 @@ function mundo(semente: number) {
   };
 }
 
+/** O que anda em tempo real na água e na folha, como no laço: chuva forte, a criatura parada na correnteza. */
+function agua(semente: number) {
+  const grade = new Agua(16, 16, { campo: { evaporacao: 0 } });
+  grade.encharque = 1; // terra já encharcada: a chuva junta em poça
+  const rng = new Rng(semente);
+  for (let k = 0; k < 40; k++) grade.chao[rng.int(0, 255)] = 0.2;
+  let rastro = criarRastroAgua(), time = 0, atraso = 0, molhada = 0, passo = 0;
+  return {
+    quadro(pausa: boolean): void {
+      time += DT;
+      if (!pausa) {
+        chover(grade, 1, DT, passo++);
+        grade.passo(DT);
+      }
+      molhada = passoMolhado(molhada, pausa ? 0 : DT, 1, folhagemJson as unknown as FolhagemCfg);
+      if (pausa) atraso += DT;
+      else rastro = avancarRastroAgua(rastro, { x: 0, z: 0, tempo: time - atraso, profundidade: 0.3, correnteX: 0.8, correnteZ: 0 });
+    },
+    /** A idade de cada onda do rastro, como o shader a vê (o relógio da água não para). */
+    idades: () => adiarEpicentros(rastro.epicentros, atraso).map((e) => time - e.t0),
+    foto: () => ({ poca: Array.from(grade.agua), encharque: grade.encharque, molhada }),
+  };
+}
+
 describe('MAIN-01 — a pausa para tudo o que anda em tempo de jogo', () => {
   it('10 s de relatório aberto não mexem em nada; fechado, tudo volta a andar de onde parou', () => {
     for (const semente of [1, 7, 42]) {
@@ -78,6 +107,45 @@ describe('MAIN-01 — a pausa para tudo o que anda em tempo de jogo', () => {
       expect(depois.pegada).toBeLessThan(antes.pegada!);
       expect(depois.calor).not.toEqual(antes.calor);
     }
+  });
+
+  it('a chuva nas poças, o rastro na água e a folha molhada param e seguem de onde estavam, sem salto', () => {
+    for (const semente of [1, 7, 42]) {
+      const a = agua(semente), b = agua(semente);
+      for (let k = 0; k < 90; k++) { a.quadro(false); b.quadro(false); }
+      const antes = a.foto(), ondas = a.idades();
+      expect(ondas.length).toBeGreaterThan(1);
+      const perto = (x: number[], y: number[]): void => {
+        expect(x).toHaveLength(y.length);
+        x.forEach((v, i) => expect(v).toBeCloseTo(y[i], 6));
+      };
+      for (let k = 0; k < 600; k++) a.quadro(true);
+      expect(a.foto()).toEqual(antes);
+      perto(a.idades(), ondas);
+      for (let k = 0; k < 60; k++) { a.quadro(false); b.quadro(false); }
+      expect(a.foto()).toEqual(b.foto());
+      perto(a.idades(), b.idades());
+      expect(a.foto().molhada).toBeGreaterThan(antes.molhada);
+      expect(a.foto().poca).not.toEqual(antes.poca);
+    }
+  });
+
+  it('o `main` dá o passo pausado às poças, ao rastro, aos respingos e à folha molhada', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main).toContain('aguaAcc = Math.min(aguaAcc + (pausa ? 0 : dt), 1 / 10);');
+    expect(main).toContain('pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,');
+    expect(main).toContain('if (!pausa) rastroDeAgua(dt);');
+    expect(main.split('atualizarFolhagem(\n')[1].split(');')[0]).toContain('      pausa ? 0 : dt,\n');
+    expect(main).toContain('  atualizarFluidez(dt, pausa);');
+    const fluidez = main.split('function atualizarFluidez(')[1].split('\n}\n')[0];
+    expect(fluidez).toContain('if (pausa) atrasoRastro += dt;');
+    expect(fluidez).toContain('if (!pausa) respingosAgua.simulacao.atualizar({ tempo: tempoRastro,');
+    expect(fluidez).toContain('respingosAgua.atualizar(tempoRastro,');
+    expect(fluidez).toContain('adiarEpicentros(historicoAgua.epicentros, atrasoRastro)');
+    // O pulo pedido com o relatório aberto espera o primeiro quadro depois dele: soma-se, e só se gasta sem pausa.
+    expect(main).toContain("pulsoAgua ||= eventosCorpo.includes('pulo:on')");
+    expect(main.match(/pulsoAgua = /g)).toHaveLength(2);
+    expect(fluidez).toContain('if (!pausa) pulsoAgua = false;');
   });
 
   it('o passo de jogo é o do relógio, em qualquer velocidade', () => {

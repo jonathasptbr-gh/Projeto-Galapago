@@ -16,9 +16,8 @@ import { urlDoArquivo } from './arquivos';
 
 /**
  * PEÇAS DE CENA A PARTIR DA SIM, usadas pela janela em chunks
- * (`mundo_chunks.ts`): as cores do topo do terreno (`corDoTopo`, lidas pelo
- * `terreno_relevo_view`), a mata simples (`construirMata`) e o lobo
- * (`carregarLobo`). A montagem da cena inteira saiu: o `main` monta a janela
+ * (`mundo_chunks.ts`): as cores dos símbolos (`coresDe`), a mata simples
+ * (`construirMata`) e o lobo (`carregarLobo`). A montagem da cena inteira saiu: o `main` monta a janela
  * em `mundo_chunks.ts`.
  *
  * Escala (a mesma da sim e do `main`): 1 célula da grade = 1 unidade = 32 px.
@@ -48,44 +47,6 @@ export function coresDe(chave: string): [string, string] {
     return [def.cores[0], def.cores[1]];
   }
   return COR_RESERVA;
-}
-
-/**
- * As duas cores do símbolo já convertidas (`Color.set('#hex')` lê a string a
- * cada chamada; o terreno pede isso até 4× por vértice ao montar um chunk).
- * Mesmos valores de antes, lidos uma vez por símbolo.
- */
-const CORES_TOPO = new Map<string, readonly [THREE.Color, THREE.Color]>();
-function coresTopoDe(chave: string): readonly [THREE.Color, THREE.Color] {
-  let par = CORES_TOPO.get(chave);
-  if (!par) {
-    const [a, b] = coresDe(chave);
-    par = [new THREE.Color().set(a), new THREE.Color().set(b)];
-    CORES_TOPO.set(chave, par);
-  }
-  return par;
-}
-
-/**
- * Ruído barato e determinístico (senos dessincronizados). Não é RNG: o mesmo
- * (x,z) sempre devolve o mesmo valor; serve para variar a cor do chão sem
- * xadrez de célula e sem `Math.random`.
- */
-function ruido(x: number, z: number): number {
-  const a = Math.sin(x * 0.63 + Math.sin(z * 0.31) * 0.9) * 0.5 + 0.5;
-  const b = Math.cos(z * 0.57 - x * 0.23) * 0.5 + 0.5;
-  return a * 0.55 + b * 0.45;
-}
-
-/** Cor do topo de uma célula, calculada no ponto do vértice (gradiente suave). */
-export function corDoTopo(chave: string, x: number, z: number, out: THREE.Color): THREE.Color {
-  const [a, b] = coresTopoDe(chave);
-  const t = 0.12 + 0.76 * ruido(x, z);
-  out.copy(a).lerp(b, t);
-  const luz = 0.9 + 0.18 * ruido(x * 1.7 + 11.3, z * 1.7 - 7.1);
-  out.multiplyScalar(luz);
-  if (chave === '~') out.multiplyScalar(0.55); // leito do rio, visto sob a água
-  return out;
 }
 
 // --- vento nas copas -------------------------------------------------------

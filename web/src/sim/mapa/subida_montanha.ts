@@ -1,10 +1,10 @@
 /**
  * M0: a subida da montanha — de onde se começa a andar para chegar ao cume. É
- * o lugar MONTANHA do TELEPORTE e o caminho que o teste anda.
+ * o caminho que o teste anda; o lugar MONTANHA do TELEPORTE para na encosta, no cume e no pé dele.
  */
-import { RAIO_MACICO, primeiraMontanha } from './montanha';
+import { LINHA_ARVORE_MONTANHA, RAIO_MACICO, primeiraMontanha } from './montanha';
 import { REGRA_RELEVO } from '../mundo';
-import { inclinacaoJogoEm } from './altura_jogo';
+import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 
 /** Quantos rumos em volta do cume são comparados. */
@@ -13,6 +13,9 @@ const RUMOS = 32;
 const PASSO_SUBIDA = 2;
 /** Passo (u) da conferência do rumo escolhido: menor que um triângulo do chão. */
 const PASSO_FINO = 0.25;
+/** Quanto (u) o chão tem de subir em `A_FRENTE` u (o que a tela mostra) para ler como encosta. */
+const SOBE_NA_TELA = 3;
+const A_FRENTE = 12;
 
 export interface Subida {
   /** O pé: na borda do maciço, no seco. */
@@ -59,4 +62,24 @@ export function subidaDaMontanha(semente: number): Subida {
     if (melhor.graus < REGRA_RELEVO.andarMaxGraus - 1) break;
   }
   return melhor!;
+}
+
+/**
+ * B54: onde a subida já lê como montanha na tela — o sopé tem centenas de
+ * metros quase planos, e a câmera só mostra uns 12 à frente. O primeiro ponto
+ * seco da reta do pé ao cume acima da linha das árvores (rocha, nenhum tronco)
+ * em que o chão à frente sobe `SOBE_NA_TELA`; sem nenhum, o que mais sobe.
+ */
+export function encostaDaSubida(s: Subida, semente: number): { x: number; z: number } {
+  const r = Math.hypot(s.x - s.cume.x, s.z - s.cume.z), c = (s.x - s.cume.x) / r, k = (s.z - s.cume.z) / r;
+  const altura = (d: number): number => alturaJogoEm(s.cume.x + c * d, s.cume.z + k * d, semente);
+  let melhor = { x: s.cume.x, z: s.cume.z }, sobeMais = -Infinity;
+  for (let d = r; d >= A_FRENTE; d -= PASSO_SUBIDA) {
+    const x = s.cume.x + c * d, z = s.cume.z + k * d, h = altura(d);
+    if (h < LINHA_ARVORE_MONTANHA + 1 || aguaFixaEm(x, z, semente)) continue;
+    const sobe = altura(d - A_FRENTE) - h;
+    if (sobe >= SOBE_NA_TELA) return { x, z };
+    if (sobe > sobeMais) { sobeMais = sobe; melhor = { x, z }; }
+  }
+  return melhor;
 }

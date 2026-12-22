@@ -32,7 +32,7 @@ describe('AG1b — chave desligada: a água de hoje', () => {
       const sh = compilar(materialAguaRasa(undefined, op));
       // Regravar só depois de conferir a diferença do texto do programa.
       expect(hash(sh.vertexShader)).toBe('ca98e1ad8d929692');
-      expect(hash(sh.fragmentShader)).toBe('0590f11f4df27a73');
+      expect(hash(sh.fragmentShader)).toBe('fa74c1903d06cd7f');
       expect(sh.fragmentShader).toContain(LACO_ANTIGO_HOJE);
       expect(sh.fragmentShader).not.toContain('AG1b');
     }
@@ -154,7 +154,6 @@ describe('AG1b — lugares das pedras', () => {
     expect(pedraPorFundura(lista, 'submersa')).toBe(lista[3]);
     expect(pedraPorFundura([lista[0]], 'submersa')).toBeNull();
     expect(rotuloPedraFundura('meia', 0.36)).toBe("LEVAR À PEDRA MEIO AFUNDADA: 36% FORA D'ÁGUA");
-    expect(rotuloPedraFundura('submersa', null)).toBe('LEVAR À PEDRA SUBMERSA: NADA AQUI');
   });
 
   it('encontroRioLago: o lago mais perto a até 4 u de um rio; o turvo só sem claro; nenhum = null', () => {

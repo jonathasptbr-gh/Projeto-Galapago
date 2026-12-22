@@ -195,7 +195,7 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(f).toContain('aguaRuido(material * 7.0)');
     const inclinacao = f.indexOf('normalAgua.xz += aguaRastroInclinacao');
     expect(inclinacao).toBeGreaterThan(0);
-    expect(inclinacao).toBeLessThan(f.indexOf('vec2 pc = vAguaXZ'));
+    expect(inclinacao).toBeLessThan(f.indexOf('vec2 pn = vAguaXZ'));
     expect(inclinacao).toBeLessThan(f.indexOf('vec3 normalRef ='));
     expect(f).toContain('length(aguaRastroInclinacao) / 0.14)');
     expect(f).toContain('float espumaRastro');

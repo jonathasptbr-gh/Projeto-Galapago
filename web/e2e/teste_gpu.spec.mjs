@@ -134,7 +134,8 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       return { total: t.progresso.total, etapas: [...new Set(t.seq.flatMap((i) => (i.etapa ? [i.etapa.id] : [])))] };
     });
     // Uma de cada parte da lista; com céu limpo, as das poças ficam de fora.
-    expect(etapas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'dpr-1', 'dpr-1.5', 'agua-caustica-nova']));
+    expect(etapas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'dpr-1', 'dpr-1.5']));
+    expect(etapas).not.toContain('agua-caustica-nova');
     expect(etapas).not.toContain('agua-pocas-so-ceu');
     expect(etapas).not.toContain('agua-sem-pocas');
     // Cada etapa em 2 blocos (referência, etapa), mais a referência longa.

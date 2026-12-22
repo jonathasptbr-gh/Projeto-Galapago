@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** LR1 com LR3; LR2; B54; caça a bugs. A direção fecha com o operador a segunda fatia da montanha.
+- **Em andamento:** MA1 (montanha alta); LR2; caça a bugs. **Aprovados, conforme vagar:** CB1, CB2, CB3 e CB4; o CB5, por último (água, nunca junto da MA1).
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -15,7 +15,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho).
 4. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 5. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-6. **Montanha crua (M0):** o operador achou baixa, "um morro grande que não foi renderizado". Quer altura extrema, penhascos e volume (pedras, cascalho, formações, relevo do terreno). A direção fecha o conceito com ele; a sessão abre depois do LR3.
+6. **Montanha crua (M0):** julgada baixa e lisa. A opção MONTANHA segue desligada até o operador aprovar a versão alta (MA1); fixar pede subir `VERSAO_GERADOR`.
 
 ## Bugs
 
@@ -24,13 +24,16 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B53 | árvores **caídas** recentes sem folhas (operador, 2026-12-20). As em pé tinham causa e foram corrigidas; a copa deitada não passa por ela e nunca sumiu nas conferências. Pode ser caída antiga ou galho, que não têm folha | flora, copas | não reproduzido; pendente do aparelho |
-| B54 | TELEPORTE quase nunca leva ao lugar certo, MONTANHA inclusive (operador, 0.1.360). Falta: MONTANHA põe no sopé quase plano, com o pico fora da tela; e o botão que não acha o lugar na janela só avisa e não sai do lugar (56 de 276 apertos em 12 sementes) | teleporte | em curso, na frente |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
-| B59 | enchente: (1) a faixa escura dos juncos cortada no limite do rio, com a água passando dele; (2) no início, por ~8 s, um barranco de lama entre a água da enchente e a do rio (operador, 2026-12-20) | enchente, juncos, lama | corrigido nas opções SOMBRA DO JUNCO NA CHEIA e BEIRA DA CHEIA (⚙ › TESTES DA VERSÃO); o operador aprovou, e o LR3 as fixa |
-| B60 | riacho flutuante: as pernas do lobo aparecem abaixo da linha d'água vista de lado; no mesmo lugar, morros cortados (operador, 2026-12-20). A lagoa de baixada guardava o nível de cima depois de o rio descer, e dois aterros se encontravam em degrau | água, relevo | corrigido na opção LAGOA SEM ÁGUA NO AR, desligada; o operador aprovou, e o LR3 a fixa. Sobram: água no ar onde a lagoa de baixo encosta na de cima (semente 6, -226/-13) e paredes: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u |
+| B60 | riacho flutuante e morros cortados (operador, 2026-12-20): sobram água no ar onde a lagoa de baixada de baixo encosta na de cima (semente 6, -226/-13) e paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
 | B77 | a neve no chão sob a árvore queimada segue rala, como se a copa ainda cobrisse: a exposição é calculada uma vez por janela e o fogo não a avisa (achado no B64) | fogo, superfície | suspeita: só lido no código |
+| CB1 | **rota, contato e toque** ([lista da caça](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/caca-bugs/caca/ACHADOS.md), 104 defeitos com prova): dedo parado no fim do traço reinicia a rota; ida e volta rente a um sólido galopa em círculo; trava no tronco-ponte; barra de cima com dois dedos | controle | reproduzidos |
+| CB2 | **abertura, rede e vida salva** (mesma lista): sinal fraco não abre o app; queda de rede prende na abertura; aba esquecida regrava a vida velha; tela preta ao perder o contexto gráfico | boot, saves | reproduzidos |
+| CB3 | **bichos** (mesma lista): vento comum leva os pássaros; somem na virada do dia e com poça de chuva perto de cratera (veio do B63); caçador treme | fauna | reproduzidos |
+| CB4 | **fogo, clima e neve** (mesma lista): luz da chuva salta; folhas viram hélice; copa queimada encolhe; fruto no ar; neve some ao recarregar | clima, fogo | reproduzidos |
+| CB5 | **água e câmera** (mesma lista): filhote some debaixo d'água; cratera seca o riacho; rastro some acima de 60 Hz; ela sai da tela no zoom próximo | água, câmera | reproduzidos |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
@@ -48,8 +51,6 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| LR1 | **Decisões da revisão no jogo** (aprovado) | no relatório noturno, poças, rastro na água e folha molhada também param; sai a conta da cor por vértice do chão (GRAM-09); cáustica NOVA fixa, sem botão |
-| LR3 | **Opções da água aprovadas** (com o LR1) | ficam fixas, sem botão, as três opções do B59 e do B60; sobe `VERSAO_GERADOR`, e as crateras salvas se perdem (o operador sabe). Junto, o R41: sombra dos juncos menor |
 | LR2 | **Testes que faltam** (aprovado) | cada conta do shader repetida em TypeScript comparada com o shader, começando pela beira viva, o rastro e a bicada; e o gesto da [corrida travada](guias/criatura.md#gestos-e-traço), do toque até parar |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
@@ -91,7 +92,9 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola |
 | GL7 | **Faixas quentes** (futuro) | estepe, deserto, savana; pede rever o modelo de globo |
-| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o operador julgar a [primeira montanha](guias/mundo.md#montanha) e o E6 |
+| MA1 | **Montanha alta, com paredões e pedras** (em curso) | ~120 u, ~20 % em penhasco com um gigante de ~30 u, rocha com relevo na parede, pedras por zona; na opção MONTANHA ([conceito](conceito/montanha.md#próxima-fatia-montanha-alta-e-com-volume)); nunca junto de outro lote de água, relevo ou flora |
+| MA2, MA3 | **Formações; vida e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; depois musgo, plantas frias, tom da altitude e silhueta do lobo |
+| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera a MA3 e o E6 |
 
 ## Pele — depois do músculo
 

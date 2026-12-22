@@ -34,7 +34,7 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
+import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { encontroRioLago, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -58,12 +58,12 @@ import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAnti
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
-import { BAIXADA } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
-import { subidaDaMontanha } from './sim/mapa/subida_montanha';
-import { RAIO_LAMINA, lugarComLaminaNoAr } from './sim/mapa/lamina_no_ar';
-import { lugarNaMata } from './sim/mapa/lugares_mata';
-import { pontoAoLado } from './sim/lugar_a_vista';
+import { encostaDaSubida, subidaDaMontanha } from './sim/mapa/subida_montanha';
+import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA } from './sim/mapa/lugares_mata';
+import { mataEm } from './sim/mapa/beira_plantas';
+import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
+import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
@@ -95,7 +95,8 @@ import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
-import { GerenciadorJanela, origemDaJanela } from './sim/mapa/gerenciador';
+import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
+import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
@@ -367,7 +368,10 @@ const sobrevivencia = criarSobrevivencia({
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
   },
-  aoMorrer: () => { if (!SAVE_INTOCADO) apagarVidaGuardada(); },
+  aoMorrer: () => {
+    procuraLugar.parar();
+    if (!SAVE_INTOCADO) apagarVidaGuardada();
+  },
 });
 // E5c: a vida guardada volta antes do boot (relógio e posição, em `iniciarSistemas`/`bootJanela`).
 const vidaGuardada = ENSAIO || SAVE_INTOCADO ? null : lerVidaGuardada();
@@ -1288,9 +1292,12 @@ function indiceAguaEm(x: number, z: number): number {
  * precipitação do clima, rastro da criatura pela água onde ela está e anéis nas
  * rochas/troncos da margem mais perto dela (listas que a janela já tem).
  * A5b: o rastro vira epicentros fixos no mapa (`avancarRastroAgua`), no mesmo
- * relógio da água (`time`), e o contato parado usa os pés do modelo.
+ * relógio da água (`time`), e o contato parado usa os pés do modelo. MAIN-01: na
+ * pausa o rastro e os respingos ficam na idade em que estavam (`atrasoRastro`).
  */
 let historicoAgua = criarRastroAgua();
+/** Segundos que o relógio da água andou com o jogo pausado: o rastro não os viveu. */
+let atrasoRastro = 0;
 let ultimosObstaculosAgua: readonly ObstaculoAgua[] = [];
 let bocasRastro: readonly BocaPluma[] = [];
 let sementeBocas = Number.NaN, cxBocas = Number.NaN, czBocas = Number.NaN;
@@ -1471,20 +1478,24 @@ function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoAgua[] {
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
 let atacavaNaAgua = false;
-function atualizarFluidez(): void {
+function atualizarFluidez(dt: number, pausa: boolean): void {
+  if (pausa) atrasoRastro += dt;
+  const tempoRastro = time - atrasoRastro;
   let criatura: FluidezQuadro['criatura'] = null;
   let obstaculos: ObstaculoAgua[] = [];
   let patas: number[] | undefined;
   if (corpo) {
     const { x, z } = paraCena(corpo.pos);
-    const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
-    // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
-    const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
-    const [correnteX, correnteZ] = correnteVisualEm(x, z);
-    historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: time, profundidade, correnteX, correnteZ,
-      dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
+    if (!pausa) {
+      const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
+      // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
+      const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
+      const [correnteX, correnteZ] = correnteVisualEm(x, z);
+      historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoRastro, profundidade, correnteX, correnteZ,
+        dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
+      atacavaNaAgua = !!corpo.ataque;
+    }
     const r = historicoAgua.contato;
-    atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
     const pes = patasDoLobo();
     if (r.aneis > 0) patas = pes;
@@ -1496,24 +1507,25 @@ function atualizarFluidez(): void {
       contatoCorpo.y = pataMundo.y - 0.14;
       superficieRespingo(contatoCorpo);
     }
-    respingosAgua.simulacao.atualizar({ tempo: time, x, z,
+    if (!pausa) respingosAgua.simulacao.atualizar({ tempo: tempoRastro, x, z,
       andando: corpo.emDeslocamento() && !corpo.ataque,
       noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
       contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined }, PERFIS[qualidade].respingosAgua);
     const n = obstaculosDoPerfilAgua();
     if (n > 0 && cenaJanela) obstaculos = obstaculosDoQuadro(obstaculosDoRastro(cenaJanela.obstaculosAgua()), x, z, n);
   }
-  pulsoAgua = false;
+  if (!pausa) pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
   // lista, como a ondulação ANTIGA do animal (no máximo 4, sobre o rastro mais velho dela).
   const ondasMicro = microfauna?.ondas(time) ?? [];
+  const doRastro = adiarEpicentros(historicoAgua.epicentros, atrasoRastro);
   const epicentros = ondasMicro.length
-    ? historicoAgua.epicentros.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
-    : historicoAgua.epicentros;
+    ? doRastro.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
+    : doRastro;
   atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
-  respingosAgua.atualizar(time, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
+  respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
 }
 
@@ -1754,7 +1766,7 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   const aqui = localDe(corpo.pos);
   const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
   if (!r) {
-    b.textContent = 'LEVAR À ÁGUA COM PEIXES: NENHUM ATÉ 80 M';
+    procuraLugar.alem(b, 'LEVAR À ÁGUA COM PEIXES', naAguaAlem(null));
     return;
   }
   porNoPonto(r.lobo.x, r.lobo.z);
@@ -1773,7 +1785,7 @@ document.getElementById('testePeixeRio')?.addEventListener('click', (ev) => {
   const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, coberto)
     ?? aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, forte);
   if (!r) {
-    b.textContent = 'LEVAR AO PEIXE NO RIO: NENHUM ATÉ 120 M';
+    procuraLugar.alem(b, 'LEVAR AO PEIXE NO RIO', naAguaAlem('rio'));
     return;
   }
   porNoPonto(r.lobo.x, r.lobo.z);
@@ -1787,7 +1799,7 @@ document.getElementById('testeSapoLama')?.addEventListener('click', (ev) => {
   const aqui = localDe(corpo.pos);
   const r = sapoNaLama(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
   if (!r) {
-    b.textContent = 'LEVAR AO SAPO NA LAMA: NENHUM ATÉ 80 M';
+    procuraLugar.alem(b, 'LEVAR AO SAPO NA LAMA', naAguaAlem(null));
     return;
   }
   porNoPonto(r.lobo.x, r.lobo.z);
@@ -1801,7 +1813,7 @@ document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {
   const aqui = localDe(corpo.pos);
   const r = lugarComBichos(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
   if (!r) {
-    b.textContent = 'LEVAR AOS BICHOS: NENHUM ATÉ 80 M';
+    procuraLugar.alem(b, 'LEVAR AOS BICHOS', naTerraAlem);
     return;
   }
   porNoPonto(r.lobo.x, r.lobo.z);
@@ -2333,6 +2345,46 @@ function aoLadoDoMaisPerto(alvos: readonly { x: number; z: number }[], de: { x: 
   return null;
 }
 
+/** B54: os lugares que a janela não tem são procurados nas seguintes. */
+const procuraLugar = new ProcuraLugar({
+  onde: () => (corpo ? paraCena(corpo.pos) : { x: 0, z: 0 }),
+  por: (p) => porNoPonto(p.x, p.z),
+  // ela no miolo da janela (fora da margem que troca), nenhuma troca em preparo e todo chunk
+  // montado: a pedra, o tronco e a moita só existem para os botões depois disso
+  pronta: () => {
+    if (!corpo || !mapaJanela || !cenaJanela || coordenador?.pendente) return false;
+    const { largura, altura, origem: [ox, oz] } = mapaJanela, x = corpo.pos.x / PX, z = corpo.pos.y / PX;
+    if (Math.min(x, z, largura - x, altura - z) < MARGEM_JANELA) return false;
+    for (let a = 0; a < largura; a += TAMANHO_CHUNK) for (let b = 0; b < altura; b += TAMANHO_CHUNK) {
+      if (!cenaJanela.chunkMontado((ox + a) / TAMANHO_CHUNK, (oz + b) / TAMANHO_CHUNK)) return false;
+    }
+    return true;
+  },
+  mandou: () => !!corpo?.emRota(),
+  depois: (f, ms) => void setTimeout(f, ms),
+});
+for (const caixa of ['lugaresBox', 'momentosBox']) {
+  document.getElementById(caixa)?.addEventListener('click', (ev) => {
+    const b = (ev.target as HTMLElement).closest('button');
+    if (b && procuraLugar.apertou(b)) ev.stopPropagation();
+  }, true);
+}
+/** B54: além da janela, o próximo ponto na água do `tipo` (ou de qualquer), a `dentro` m da beira ao menos. */
+const naAguaAlem = (tipo: 'rio' | 'lago' | null, dentro = 0, mata = 0): Proximo => (vistos) => {
+  const semente = mapaJanela?.semente ?? 42;
+  return pontoAlem(vistos, (x, z) => {
+    const { agua, borda } = aguaComBordaEm(x, z, semente);
+    return !!agua && borda >= dentro && (!tipo || agua.tipo === tipo) && (mata <= 0 || mataEm(x, z, semente) >= mata);
+  });
+};
+/** Idem, em qualquer chão seco. */
+const naTerraAlem: Proximo = (vistos) => pontoAlem(vistos, (x, z) => aguaComBordaEm(x, z, mapaJanela?.semente ?? 42).borda < -2);
+/** Idem, no miolo da mata, longe da água. */
+const naMataAlem: Proximo = (vistos) => {
+  const semente = mapaJanela?.semente ?? 42;
+  return pontoAlem(vistos, (x, z) => mataEm(x, z, semente) >= MATA_LUGAR && aguaComBordaEm(x, z, semente).borda <= -MEIO_LONGE_AGUA);
+};
+
 /** As árvores da janela (mundo), as que os lugares do TELEPORTE prometem. */
 const arvoresDaJanela = (mapa: MapaGerado): VegetacaoMapa['arvores'] => (vegetacaoDoMapa.get(mapa) ?? gerarVegetacaoDaJanela(mapa)).arvores;
 
@@ -2450,13 +2502,13 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
   const aqui = paraCena(corpo.pos);
   const p = abrigoMaisPerto(cenaJanela?.abrigosPlantas() ?? [], aqui.x, aqui.z, 30);
   if (!p) {
-    b.textContent = 'LEVAR A UMA MOITA: NADA PERTO';
+    procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
     return;
   }
   // B54: posta ao lado, ela só anda o último metro; a pé desde longe podia parar no caminho.
   const ao = pontoAoLado(p, p.raio + 1, rig.yaw, chaoLivre);
   if (!ao) {
-    b.textContent = 'LEVAR A UMA MOITA: A MAIS PERTO NÃO TEM CHÃO LIVRE EM VOLTA';
+    procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
     return;
   }
   porNoPonto(ao.x, ao.z);
@@ -2470,14 +2522,14 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
   const aqui = paraCena(corpo.pos);
   const p = abrigoMaisPerto((cenaJanela?.abrigosPlantas() ?? []).filter((a) => a.especie === 'moita_beira'), aqui.x, aqui.z, Infinity);
   if (!p) {
-    b.textContent = 'LEVAR A UMA MOITA DA BEIRA: NENHUMA NA JANELA';
+    procuraLugar.alem(b, 'LEVAR A UMA MOITA DA BEIRA', naAguaAlem(null));
     return;
   }
   const d = Math.hypot(p.x - aqui.x, p.z - aqui.z);
   // A 1,2 raio da borda, no seco, do lado da câmera se der: a moita e a mancha à frente dela.
   const ao = pontoAoLado(p, p.raio * 2.2, rig.yaw, chaoLivre);
   if (!ao) {
-    b.textContent = 'LEVAR A UMA MOITA DA BEIRA: A MAIS PERTO NÃO TEM CHÃO SECO EM VOLTA';
+    procuraLugar.alem(b, 'LEVAR A UMA MOITA DA BEIRA', naAguaAlem(null));
     return;
   }
   porNoPonto(ao.x, ao.z);
@@ -2491,7 +2543,7 @@ for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA M
     const aqui = paraCena(corpo.pos);
     const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z, arvoresDaJanela(mapaJanela), rig.yaw, chaoLivre);
     if (!p) {
-      b.textContent = `${nome}: NENHUM NA JANELA`;
+      procuraLugar.alem(b, nome, qual === 'meio' ? naMataAlem : naAguaAlem('rio', 0, MATA_LUGAR));
       return;
     }
     porNoPonto(p.x, p.z);
@@ -2507,7 +2559,7 @@ document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   // Do lado da câmera se der, no seco (B54: o salgueiro da margem a punha na água).
   const ao = aoLadoDoMaisPerto(arvoresDaJanela(mapaJanela).filter((a) => a.especie === 'salgueiro' && !a.especieF1), aqui, 3, rig.yaw);
   if (!ao) {
-    b.textContent = 'LEVAR A UM SALGUEIRO: NENHUM COM CHÃO LIVRE NA JANELA';
+    procuraLugar.alem(b, 'LEVAR A UM SALGUEIRO', naAguaAlem(null));
     return;
   }
   porNoPonto(ao.x, ao.z);
@@ -2526,11 +2578,13 @@ document.getElementById('testeLagoArvores')?.addEventListener('click', (ev) => {
   if (!r) {
     // B54: sem árvore do outro lado da água, a margem de lago com árvore na tela.
     const p = lugarNaMata(mapaJanela, 'lago', aqui.x, aqui.z, arvores, rig.yaw, chaoLivre);
-    if (p) {
-      porNoPonto(p.x, p.z);
-      rig.setHeight(ALTURA_CAMERA_MAX);
+    if (!p) {
+      procuraLugar.alem(b, 'LEVAR À BEIRA DO LAGO COM ÁRVORES', naAguaAlem('lago'));
+      return;
     }
-    b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${p ? `${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M (SEM REFLEXO)` : 'NENHUMA NA JANELA'}`;
+    porNoPonto(p.x, p.z);
+    rig.setHeight(ALTURA_CAMERA_MAX);
+    b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M (SEM REFLEXO)`;
     return;
   }
   porNoPonto(r.lobo.x, r.lobo.z);
@@ -2552,20 +2606,8 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
-// B60 (TELEPORTE › LUGARES): a lagoa com lâmina no ar mais perto, o mesmo lugar com LAGOA SEM ÁGUA NO AR ligada ou não.
-document.getElementById('testeLagoaNoAr')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  const aqui = paraCena(corpo.pos);
-  const l = lugarComLaminaNoAr(aqui.x, aqui.z, mapaJanela.semente);
-  if (!l) {
-    b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: NENHUMA ATÉ ${RAIO_LAMINA} M (A SEMENTE 12 TEM)`;
-    return;
-  }
-  porNoPonto(l.x, l.z);
-  b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: ${Math.round(Math.hypot(l.x - aqui.x, l.z - aqui.z))} M`;
-});
-// M0 (TELEPORTE › LUGARES): o pé da montanha, com a câmera virada para o cume (em frente, reto).
+// M0/B54 (TELEPORTE › LUGARES): a encosta da montanha, o cume e o pé, um por toque; a câmera virada para o cume (em frente, reto).
+let paradaMontanha = 0;
 document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mapaJanela) return;
@@ -2579,10 +2621,13 @@ document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
     if (!corpo || !mapaJanela) return;
     const s = subidaDaMontanha(mapaJanela.semente);
     const dx = s.cume.x - s.x, dz = s.cume.z - s.z;
-    porNoPonto(s.x, s.z);
+    const parada = (['encosta', 'cume', 'pe'] as const)[paradaMontanha++ % 3];
+    const p = parada === 'pe' ? s : parada === 'cume' ? s.cume : encostaDaSubida(s, mapaJanela.semente);
+    porNoPonto(p.x, p.z);
     corpo.olhar = v2(dx / Math.hypot(dx, dz), dz / Math.hypot(dx, dz));
     rig.yaw = Math.atan2(-dx, -dz);
-    b.textContent = `MONTANHA: PICO EM FRENTE, A ${Math.round(Math.hypot(dx, dz))} M (O CHÃO LEVA ALGUNS SEGUNDOS)`;
+    const falta = Math.round(Math.hypot(s.cume.x - p.x, s.cume.z - p.z));
+    b.textContent = `MONTANHA: ${parada === 'cume' ? 'NO CUME' : `${parada === 'pe' ? 'NO PÉ (QUASE PLANO)' : 'NA ENCOSTA'}, CUME EM FRENTE A ${falta} M`} · O CHÃO LEVA ALGUNS SEGUNDOS`;
   }, 60);
 });
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
@@ -2595,7 +2640,7 @@ document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => 
   // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
   const ao = aoLadoDoMaisPerto(arvoresDeFrutoPerto(aqui.x, aqui.z, 80), aqui, 2.5, rig.yaw + Math.PI);
   if (!ao) {
-    b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA COM CHÃO LIVRE PERTO';
+    procuraLugar.alem(b, 'LEVAR A UMA ÁRVORE COM FRUTOS', naTerraAlem);
     return;
   }
   porNoPonto(ao.x, ao.z);
@@ -3076,9 +3121,7 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // B60: o Worker gera o mesmo chão e a mesma água da thread principal.
-  w.postMessage({ baixadaEncaixada: BAIXADA.encaixada });
-  // M0: e a mesma montanha.
+  // M0: o Worker gera o mesmo chão da thread principal.
   w.postMessage({ montanhaLigada: MONTANHA.ligada });
   return w;
 }
@@ -3959,8 +4002,8 @@ function loop(now: number): void {
   // `agua` (`agua_passo`, `agua_pocas`), para o registro dizer onde pesou.
   tEtapaAgua = performance.now();
   const eventosCorpo = corpo.drenarEventos();
-  // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro.
-  pulsoAgua = eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
+  // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro (na pausa, no primeiro depois dela).
+  pulsoAgua ||= eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
   // E1b: o pulo gasta sede; cada habilidade gasta fome e não sai com ela zerada.
   sobrevivencia.eventosCorpo(eventosCorpo);
   // E2b: o bote solta o vento (se ligado no seletor; gasta fome).
@@ -4013,8 +4056,8 @@ function loop(now: number): void {
   }
   desempenho.marca(F.acoes);
   tEtapaAgua = performance.now();
-  rastroDeAgua(dt);
-  aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
+  if (!pausa) rastroDeAgua(dt);
+  aguaAcc = Math.min(aguaAcc + (pausa ? 0 : dt), 1 / 10);
   let passosAgua = 0;
   while (aguaAcc >= 1 / 30 && passosAgua < 3) {
     if (agua) {
@@ -4030,7 +4073,7 @@ function loop(now: number): void {
   etapaAgua(E.agua_passo);
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
-    pocas.atualizar(agua, mapaJanela, dt,
+    pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
       regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura));
   }
   // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
@@ -4076,7 +4119,7 @@ function loop(now: number): void {
       et.estacao,
       climaAgora,
       dtJogo,
-      dt,
+      pausa ? 0 : dt,
       world.sunDir,
       ceu.luzBrilho,
       fracaoDoAno(et)
@@ -4226,7 +4269,7 @@ function loop(now: number): void {
   }
   const tFluidez = performance.now();
   desempenho.etapa(E.agua_luz, tFluidez - tLuzAgua);
-  atualizarFluidez();
+  atualizarFluidez(dt, pausa);
   desempenho.etapa(E.agua_fluidez, performance.now() - tFluidez);
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
@@ -4612,7 +4655,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       return p ? arvoresDeFrutoPerto(p.x, p.z, raio).map((a) => ({ chave: a.chave, x: a.x, z: a.z })) : [];
     },
     // Os obstáculos do último quadro (cápsula e correnteza) e os epicentros do rastro.
-    rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time }),
+    rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time - atrasoRastro }),
     // B45: a profundidade e a correnteza num ponto de mundo (captura das cenas de rastro).
     profundidadeAgua: (x: number, z: number) => profundidadeAguaEm(x, z),
     correnteAgua: (x: number, z: number) => correnteVisualEm(x, z),
@@ -4867,7 +4910,7 @@ async function boot(): Promise<void> {
     if (!corpo || !cenaJanela) return;
     // B45b: a pedra a céu aberto (sem copa por cima) vence a de baixo do salgueiro.
     const o = pedraNoRio(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05, (x, z) => abrigoEm(x, z) < 0.2);
-    if (!o) { rioPedra.textContent = rotuloRioPedra(null); return; }
+    if (!o) { procuraLugar.alem(rioPedra, rotuloRioPedra(), naAguaAlem('rio')); return; }
     const pts = pontosPertoDaPedra(o);
     porNoPonto(...(pontoRaso(pts) ?? pontoSeco(pts) ?? pts[0]));
     rioPedra.textContent = rotuloRioPedra(o.corr?.v ?? 0, !!o.pedra);
@@ -4879,7 +4922,7 @@ async function boot(): Promise<void> {
     b?.addEventListener('click', () => {
       if (!corpo || !cenaJanela) return;
       const o = pedraPorFundura(cenaJanela.obstaculosAgua(), fundura, (x, z) => abrigoEm(x, z) < 0.2);
-      if (!o) { b.textContent = rotuloPedraFundura(fundura, null); return; }
+      if (!o) { procuraLugar.alem(b, rotuloPedraFundura(fundura), naAguaAlem(null)); return; }
       const pts = pontosPertoDaPedra(o);
       porNoPonto(...(pontoRaso(pts) ?? pontoSeco(pts) ?? pts[0]));
       b.textContent = rotuloPedraFundura(fundura, (o.forca ?? 1) ** 2);
@@ -4891,7 +4934,7 @@ async function boot(): Promise<void> {
   tronco?.addEventListener('click', () => {
     if (!corpo || !cenaJanela) return;
     const o = troncoNaAgua(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05);
-    if (!o) { tronco.textContent = rotuloTroncoAgua(null); return; }
+    if (!o) { procuraLugar.alem(tronco, rotuloTroncoAgua(), naAguaAlem('rio')); return; }
     const pts = pontosPertoDaPedra(o);
     porNoPonto(...(pontoRaso(pts) ?? pts[0]));
     tronco.textContent = rotuloTroncoAgua(o.corr?.v ?? 0);
@@ -4908,11 +4951,12 @@ async function boot(): Promise<void> {
         const v = Math.hypot(cx, cz);
         return { prof, v, fx: v > 1e-6 ? cx / v : 0, fz: v > 1e-6 ? cz / v : 0 };
       }, aqui.x, aqui.z, rio);
-      if (!r) { b.textContent = rotuloNado(rio, null); return; }
+      if (!r) { procuraLugar.alem(b, rotuloNado(rio), naAguaAlem(rio ? 'rio' : 'lago', rio ? 1.5 : 3)); return; }
       porNoPonto(r.de[0], r.de[1]);
       const res = moverPara([simDeMundo(r.para[0], r.para[1])]);
       b.dataset.resposta = res;
-      b.textContent = rotuloNado(rio, res.startsWith('recusado') ? null : r.v);
+      if (res.startsWith('recusado')) { porNoPonto(aqui.x, aqui.z); procuraLugar.alem(b, rotuloNado(rio), naAguaAlem(rio ? 'rio' : 'lago', rio ? 1.5 : 3)); return; }
+      b.textContent = rotuloNado(rio, r.v);
     });
   }
   ligarBotoesFrutos(() => (tempo ? fracaoDoAno(tempo.estado()) : null));
@@ -4937,17 +4981,17 @@ async function boot(): Promise<void> {
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
   /**
-   * B49: nenhuma do tipo na janela — o animal vai ao candidato mais perto
-   * além dela (`caidaProvavel`, a regra do mapa) e a janela segue; apertado
-   * de novo, o botão acha a caída de fato.
+   * B49: nenhuma do tipo na janela — o candidato mais perto além dela
+   * (`caidaProvavel`, a regra do mapa); se ali não nasceu, o de outro rumo.
    */
-  const levarAlemDaJanela = (rotulo: string, aqui: { x: number; z: number }, tipo: TipoCaida | 'ponte'): string => {
-    if (!corpo) return rotulo;
+  const caidaAlem = (tipo: TipoCaida | 'ponte'): Proximo => (vistos) => {
     const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
-    const p = caidaProvavel(aqui.x, aqui.z, semente, tipo, DENSIDADE_SUB_BOSQUE_JOGO);
-    if (!p) return `${rotulo}: NENHUMA ATÉ 400 M`;
-    porNoPonto(p.x, p.z);
-    return `${rotulo}: FORA DA JANELA (${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M) — APERTE DE NOVO`;
+    for (let n = vistos.length - 1; n < vistos.length + 11; n++) {
+      const de = { x: vistos[0].x + 40 * n * Math.cos(n * 2.4), z: vistos[0].z + 40 * n * Math.sin(n * 2.4) };
+      const p = caidaProvavel(de.x, de.z, semente, tipo, DENSIDADE_SUB_BOSQUE_JOGO);
+      if (p && !vistos.some((v) => Math.max(Math.abs(v.x - p.x), Math.abs(v.z - p.z)) < 24)) return p;
+    }
+    return null;
   };
   // R6: LEVAR À CAÍDA RECENTE / ANTIGA — o animal ao lado da caída do tipo mais perto (na janela).
   for (const [id, tipo, rotulo] of [['testeCaidaRecente', 'recente', 'LEVAR À CAÍDA RECENTE'], ['testeCaidaAntiga', 'antiga', 'LEVAR À CAÍDA ANTIGA']] as const) {
@@ -4958,7 +5002,7 @@ async function boot(): Promise<void> {
       const f = caidaMaisPerto(caidasDaJanela(), aqui.x, aqui.z, tipo);
       if (!f) {
         // B49: as caídas ficaram raras — sem nenhuma na janela, vai aonde a regra do mapa põe uma.
-        b.textContent = levarAlemDaJanela(rotulo, aqui, tipo);
+        procuraLugar.alem(b, rotulo, caidaAlem(tipo));
         return;
       }
       const p = pontoDeVista(f);
@@ -4982,7 +5026,7 @@ async function boot(): Promise<void> {
     }
     if (!f) {
       // B49: a ponte é rara — sem nenhuma na janela, vai ao tronco do rio mais perto.
-      ponteBotao.textContent = levarAlemDaJanela('LEVAR À PONTE', aqui, 'ponte');
+      procuraLugar.alem(ponteBotao, 'LEVAR À PONTE', caidaAlem('ponte'));
       return;
     }
     const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0) || 1;
@@ -5005,7 +5049,7 @@ async function boot(): Promise<void> {
     const m = mundo;
     const r = corridaContraArvore(colisoresDe(m).lista(), corpo.pos, PX, (a, b) => m.caminhoLivre(a, b, SUPERFICIE));
     if (!r) {
-      correrArvore.textContent = 'CORRER CONTRA ÁRVORE: NENHUMA LIVRE NA JANELA';
+      procuraLugar.alem(correrArvore, 'CORRER CONTRA ÁRVORE', naTerraAlem);
       return;
     }
     corpo.cancelarRota();

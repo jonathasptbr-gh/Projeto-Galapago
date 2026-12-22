@@ -84,14 +84,16 @@ Os botões de **TESTES DA VERSÃO** são a NITIDEZ, o SUB-BOSQUE (recarrega) e o
 
 ## Teleporte
 
-Arquivos: `sim/lugar_a_vista.ts`
+Arquivos: `sim/lugar_a_vista.ts`, `procura_lugar.ts`
 
 Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
 
 - **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago. O rótulo diz o achado e a distância, ou que não há.
-- A maioria procura na janela carregada. Caída e ponte são raras: sem nenhuma, o animal vai aonde a regra do mapa põe uma, e se aperta de novo.
+- Procura na janela montada. Sem o lugar nela, `ProcuraLugar` leva o animal ao próximo ponto em que a regra do mapa diz que pode haver um, espera a janela chegar e tenta de novo, até 8 vezes; o rótulo diz PROCURANDO.
+- Se não acha, ele volta e o botão avisa. Outro botão do TELEPORTE, um traço do jogador ou a morte encerram a busca.
+- **MONTANHA** alterna a encosta (acima das árvores, com o chão subindo na tela), o cume e o pé, que é quase plano por centenas de metros.
 - **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência, sol baixo na troca de faixa.
-- Lugar novo usa regra (o mais perto que cumpre), não coordenada: o que o nome promete aparece na tela no giro de agora e no zoom de partida (`aVista`; mata e lago voltam a ele), ela fica no seco e fora de pedra e tronco (`chaoLivre`), e sem lugar assim o botão avisa.
+- Lugar novo usa regra (o mais perto que cumpre), não coordenada: o que o nome promete aparece na tela no giro de agora e no zoom de partida (`aVista`; mata e lago voltam a ele), ela fica no seco e fora de pedra e tronco (`chaoLivre`). Sem lugar assim, chama `procuraLugar.alem`, nunca só avisa.
 
 ## Censo de visibilidade
 
@@ -121,4 +123,4 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
 | `copaCaidaRala` | ligada | escolha visual (COPA CAÍDA) |
-| `aguaCausticaNova`, `aguaContornoLinha`, `aguaBeiraDaCheia`, `juncoNaCheia` | desligadas | escolha visual na [água](agua.md) |
+| `aguaContornoLinha` | desligada | escolha visual na [água](agua.md) |

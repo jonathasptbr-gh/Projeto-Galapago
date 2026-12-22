@@ -21,7 +21,7 @@ import { smoothstep } from './sim/rng';
  *
  * Por que duplicar a malha em vez de deslocar o chão:
  *
- * - o chão tem cor por vértice, patch de nuvem e patch de splat; deslocá-lo
+ * - o chão tem patch de biomas, de nuvem e de splat; deslocá-lo
  *   mudaria a superfície inteira (inclusive as paredes) e o relevo precisa de
  *   um material próprio para descartar o que não é neve/lama;
  * - uma cópia com a mesma `geometry` custa uma referência, não 22 mil

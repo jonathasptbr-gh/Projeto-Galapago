@@ -1237,7 +1237,7 @@ export async function construirCenaJanela(
   // O chão é UM material para todas as janelas: o `chao_view` é um patch de
   // shader com os uniforms vivos (splat sobe, origem/tamanho mudam) e recriar
   // o material a cada shift recompilaria o programa sem necessidade.
-  const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const chaoMat = new THREE.MeshLambertMaterial();
   chaoMat.name = 'chao';
   comSombraDeNuvens(chaoMat, nuvens);
   const chao: Chao = criarChao(chaoMat, superficieJson, nuvens);

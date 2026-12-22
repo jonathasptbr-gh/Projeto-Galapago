@@ -29,7 +29,7 @@ function vetor(v: unknown): THREE.Vector3 {
 
 describe('chão (camada de desenho C4)', () => {
   it('injeta o splat no fragmento e a posição de mundo no vértice', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
     const sh = compilar(mat);
 
@@ -46,20 +46,17 @@ describe('chão (camada de desenho C4)', () => {
     expect(sh.vertexShader).toContain('varying vec3 vChaoNormal');
   });
 
-  it('a cor do vértice entra no patch (e sai compensada do color_fragment)', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  it('GRAM-09: a cor sai do patch como entrou no `diffuseColor`, sem passar pela do vértice', () => {
+    const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
     const sh = compilar(mat);
-    // A neve precisa saber sobre que cor está cobrindo: a cor do vértice entra
-    // em `vCorVertice` e o `diffuseColor` sai dividido por ela, porque o
-    // `color_fragment` multiplica de novo logo depois.
-    expect(sh.fragmentShader).toContain('vCorVertice = vColor.rgb');
-    expect(sh.fragmentShader).toContain('/ max(vCorVertice, vec3(1e-3))');
-    expect(sh.fragmentShader).toContain('diffuseColor.rgb = clamp(cor, 0.0, 1.0)');
+    expect(sh.fragmentShader).toContain('vec3 cor = diffuseColor.rgb;');
+    expect(sh.fragmentShader).toContain('diffuseColor.rgb = clamp(cor, 0.0, 1.0);');
+    expect(sh.fragmentShader).not.toMatch(/USE_COLOR|vColor|vCorVertice/);
   });
 
   it('convive com o patch de nuvens (um color_fragment, um map_fragment)', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     const nuvens = criarNuvens();
     comSombraDeNuvens(mat, nuvens);
     criarChao(mat, superficieJson, nuvens);
@@ -76,7 +73,7 @@ describe('chão (camada de desenho C4)', () => {
   });
 
   it('os uniformes do desenho existem com os valores do JSON', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     const chao = criarChao(mat, superficieJson);
     const u = chao.uniforms;
 
@@ -99,7 +96,7 @@ describe('chão (camada de desenho C4)', () => {
   });
 
   it('sobe o splat só quando a sim suja', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     const chao = criarChao(mat, superficieJson);
     const s = superficiePequena();
 
@@ -128,7 +125,7 @@ describe('chão (camada de desenho C4)', () => {
   });
 
   it('troca a tinta ao trocar a estação', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     const chao = criarChao(mat, superficieJson);
     const s = superficiePequena();
 
@@ -152,7 +149,7 @@ describe('chão (camada de desenho C4)', () => {
   });
 
   it('a textura de detalhe é 128×128, tem variação e nenhum byte fora de 0–255', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     const chao = criarChao(mat, superficieJson);
     const tex = chao.uniforms.tDetalhe.value as THREE.DataTexture;
 

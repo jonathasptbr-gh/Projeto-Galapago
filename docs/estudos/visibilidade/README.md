@@ -82,7 +82,7 @@ inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 
 ### P7 — Faixa do junco só onde há faixa
 
-- **O que é:** cortar a malha da faixa escura na largura dela: hoje vai a 2 u do junco e a cor some em 0,9 u (`FAIXA_JUNCO`).
+- **O que é:** cortar a malha da faixa escura na largura dela: hoje vai a 2 u do junco e a cor some em 0,5 u (`FAIXA_JUNCO`).
 - **Por quê:** 105 a 261 mil fragmentos por quadro na beira d'água, boa parte multiplicando a cor por 1.
 - **Ganho:** no máximo o custo da etapa `grama-sem-sombra-junco`, só perto de junco.
 - **Risco à imagem:** nenhum, com a borda do corte além da largura.

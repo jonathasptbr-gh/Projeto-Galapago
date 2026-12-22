@@ -116,7 +116,7 @@ describe('T4 — morros de verdade', () => {
   });
 
   it('rocha pela encosta entra no patch, antes da cor do chão', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
     const u = comBiomasRelevo(mat);
     const v = u.uRochaNormalY.value as THREE.Vector2;

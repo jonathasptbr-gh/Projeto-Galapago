@@ -228,12 +228,6 @@ export const OTIM = {
    */
   copaCaidaRala: true,
   /**
-   * AC16 [escolha, desligada] [decisão: LR1]: a cáustica nova (rede de células numa textura
-   * pequena, duas leituras) no lugar da de hoje (dois ruídos de valor). O
-   * botão CÁUSTICA em TESTES DA VERSÃO e a etapa `agua-caustica-nova` ligam.
-   */
-  aguaCausticaNova: false,
-  /**
    * AG1b [escolha, desligada] [decisão: B55]: CONTORNO NA LINHA D'ÁGUA — a espuma, o anel e o
    * V do rastro (ANTIGO) nascem na seção do objeto na linha d'água (pedra =
    * domo cortado no nível, tronco = o trecho que cruza a água, objeto inteiro
@@ -241,18 +235,6 @@ export const OTIM = {
    * programa e os uniforms são os de hoje. O botão em TESTES DA VERSÃO liga.
    */
   aguaContornoLinha: false,
-  /**
-   * B59 [escolha, desligada] [decisão: B59]: BEIRA DA CHEIA — no começo da
-   * cheia a terra alagada junto do rio já nasce coberta de água
-   * (`sim/agua_poca.coberturaNaCheia`) e, na vazante, segue coberta até secar,
-   * sem a faixa de lama entre as duas.
-   */
-  aguaBeiraDaCheia: false,
-  /**
-   * B59 [escolha, desligada] [decisão: B59]: SOMBRA DO JUNCO NA CHEIA — a faixa
-   * escura do junco sobe com o nível e cobre a terra alagada (`grama_view`).
-   */
-  juncoNaCheia: false,
   /**
    * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de

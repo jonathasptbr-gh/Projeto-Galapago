@@ -22,7 +22,7 @@ import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { chaveInteira } from '../vec';
-import { MONTANHA, chaveDoMundo, pesoDaMontanha, tocaMontanha } from './montanha';
+import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -641,26 +641,6 @@ function lagoasDaPlanicie(
   return out;
 }
 
-/**
- * B60 [decisão: B60]: a baixada encaixada (⚙ › TESTES DA VERSÃO, desligada).
- * Ligada, a lagoa de passagem acaba onde o rio dela já desceu e onde começa a
- * baixada mais baixa, e o aterro de cima desce em rampa até o de baixo.
- * Desligada, a água fica no nível de cima sobre o chão de baixo (lâmina no ar)
- * e os dois aterros se encontram em degrau. Muda chão e água: quem a troca
- * recarrega o jogo, e o Worker recebe o mesmo valor quando nasce.
- */
-export const BAIXADA = { encaixada: false };
-
-/** M0: por bacia, se algum rio dela passa na montanha. */
-const BACIA_NA_MONTANHA = new WeakMap<Bacia, boolean>();
-/** As baixadas da bacia são encaixadas? Pela opção, e sempre na bacia de um rio da montanha: ele desce mais, e a lagoa solta ficaria no ar. */
-function encaixada(b: Bacia, semente: number): boolean {
-  if (BAIXADA.encaixada) return true;
-  if (!MONTANHA.ligada) return false;
-  let v = BACIA_NA_MONTANHA.get(b);
-  if (v === undefined) BACIA_NA_MONTANHA.set(b, v = b.rios.some((r) => tocaMontanha(r.pontos, semente)));
-  return v;
-}
 /** B60: queda do nível do rio (u) que já põe o ponto fora da lagoa de cima. */
 const DESCIDA_LAGOA = 0.03;
 /** B60: descida do aterro de cima sobre o de baixo, por u de diferença entre as distâncias (até o dobro disto de inclinação). */
@@ -677,7 +657,10 @@ function saidaDaBaixada(r: Rio, pa: Passagem): number {
 
 /**
  * B60: as baixadas do rio `r` no ponto, encaixadas: o chão delas juntas, e o
- * contorno e o nível da lagoa mais dentro (`-Infinity`: sem lagoa).
+ * contorno e o nível da lagoa mais dentro (`-Infinity`: sem lagoa). A lagoa
+ * acaba onde o rio dela já desceu e onde começa a baixada mais baixa, e o
+ * aterro de cima desce em rampa até o de baixo: sem isso a água fica no nível
+ * de cima sobre o chão de baixo, e os aterros se encontram em degrau.
  */
 function baixadasEncaixadas(
   r: Rio, x: number, z: number, original: number, semente: number, base: BaseRelevo,
@@ -719,17 +702,17 @@ function lagoaDaPlanicie(pa: Passagem, x: number, z: number): number {
 
 /**
  * N6: a baixada `pa` do rio `r` no ponto, dado o ponto `p` do rio mais
- * perto: `peso` (1 dentro do alcance, 0 além da faixa), o `contorno` da
- * lagoa (u com sinal, > 0 na água; `-Infinity` no brejo e fora) e o chão
+ * perto: o `contorno` da lagoa (u com sinal, > 0 na água; `-Infinity` no
+ * brejo e fora) e o chão
  * (`chao`: o fundo da lagoa ou o aterro do brejo sobre `original`).
  * `teto` (B60) limita o contorno da lagoa.
  */
 function passagemEm(
-  pa: Passagem, x: number, z: number, original: number, semente: number, base: BaseRelevo, teto = Infinity,
-): { peso: number; contorno: number; chao: number; dist: number } {
+  pa: Passagem, x: number, z: number, original: number, semente: number, base: BaseRelevo, teto: number,
+): { contorno: number; chao: number } {
   const dist = distanciaAoTrecho(pa, x, z);
   const peso = 1 - smoothstep(pa.alcance, pa.alcance + pa.banda, dist);
-  if (peso <= 0) return { peso: 0, contorno: -Infinity, chao: original, dist };
+  if (peso <= 0) return { contorno: -Infinity, chao: original };
   if (pa.aberta) {
     // Planície: aterro rente ao nível com o dique na beira; as lagoas
     // afundam o chão até o fundo da N5 sob o nível (o chão original já
@@ -741,7 +724,7 @@ function passagemEm(
     alvo = Math.max(alvo, LEITO_MIN);
     // Na lagoa o chão também é cavado até o fundo dela (`cava` em `aguaEm`).
     const muda = original < alvo || c > -0.6;
-    return { peso, contorno: c, dist, chao: muda ? original + (alvo - original) * peso : original };
+    return { contorno: c, chao: muda ? original + (alvo - original) * peso : original };
   }
   let contorno = -Infinity;
   if (pa.lagoa && original < pa.nivel + 0.5) {
@@ -751,10 +734,10 @@ function passagemEm(
     contorno = Math.min((pa.nivel - 0.02 - original) / grad, pa.alcance - dist, teto);
   }
   if (contorno > 0) {
-    return { peso, contorno, dist, chao: Math.max(original, LEITO_MIN, pa.nivel - LABIO - TALUDE_PASSAGEM * contorno) };
+    return { contorno, chao: Math.max(original, LEITO_MIN, pa.nivel - LABIO - TALUDE_PASSAGEM * contorno) };
   }
   const aterro = pa.nivel + SOLEIRA_PASSAGEM;
-  return { peso, contorno, dist, chao: original < aterro ? original + (aterro - original) * peso : original };
+  return { contorno, chao: original < aterro ? original + (aterro - original) * peso : original };
 }
 
 /**
@@ -3019,36 +3002,14 @@ function calcularAguaEm(
   for (const b of bacias) {
     for (const rr of b.rios) {
       if (!rr.passagens.length || !naCaixa(rr.caixa, x, z, x, z)) continue;
-      if (encaixada(b, semente)) {
-        const e = baixadasEncaixadas(rr, x, z, original, semente, base);
-        cava = Math.min(cava, e.cava);
-        if (e.contorno > -Infinity) borda = maxSuave(borda, e.contorno, UNIAO);
-        if (e.contorno > lagoaContorno) {
-          lagoaContorno = e.contorno;
-          lagoaNivel = e.nivel;
-        }
-        solo = Math.max(solo, e.chao);
-        continue;
+      const e = baixadasEncaixadas(rr, x, z, original, semente, base);
+      cava = Math.min(cava, e.cava);
+      if (e.contorno > -Infinity) borda = maxSuave(borda, e.contorno, UNIAO);
+      if (e.contorno > lagoaContorno) {
+        lagoaContorno = e.contorno;
+        lagoaNivel = e.nivel;
       }
-      // Do mesmo rio vale a baixada mais perto: a planície de cima (nível
-      // mais alto) não aterra por cima da de baixo, ao longo do rio.
-      let maisPerto = Infinity, soloRio = original;
-      for (const pa of rr.passagens) {
-        if (!naCaixa(pa.caixa, x, z, x, z)) continue;
-        const ps = passagemEm(pa, x, z, original, semente, base);
-        if (ps.peso <= 0) continue;
-        if (ps.dist < maisPerto) {
-          maisPerto = ps.dist;
-          soloRio = ps.chao;
-        }
-        if (pa.aberta && ps.contorno > -0.6) cava = Math.min(cava, ps.chao);
-        if (ps.contorno > -Infinity) borda = maxSuave(borda, ps.contorno, UNIAO);
-        if (ps.contorno > lagoaContorno) {
-          lagoaContorno = ps.contorno;
-          lagoaNivel = pa.nivel;
-        }
-      }
-      solo = Math.max(solo, soloRio);
+      solo = Math.max(solo, e.chao);
     }
   }
   solo = Math.min(solo, cava);
@@ -3061,7 +3022,7 @@ function calcularAguaEm(
     borda = maxSuave(borda, cLago, UNIAO);
     if (noAlcanceDoLago(b, r)) {
       // B60: o alcance do lago não desfaz o aterro da baixada.
-      const g = chaoDoLago(b, x, z, cLago, encaixada(b, semente) ? solo : original, semente, base);
+      const g = chaoDoLago(b, x, z, cLago, solo, semente, base);
       if (g < chao) chao = g;
       else if (cLago <= 0 && g > original) {
         // Terra fora da água nunca abaixo do nível: a baixada rente ao lago e

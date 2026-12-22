@@ -97,7 +97,7 @@ describe('tamanho dos pontos com a escala de render', () => {
   it('o main mede os pontos pelo alvo da cena, não pelo buffer da tela', () => {
     expect(MAIN).not.toContain('getDrawingBufferSize');
     expect(MAIN).toMatch(/const alturaAlvo = pipeline\.getSize\(\)\.h;/);
-    expect(MAIN).toMatch(/respingosAgua\.atualizar\(time, alturaAlvo,/);
+    expect(MAIN).toMatch(/respingosAgua\.atualizar\(tempoRastro, alturaAlvo,/);
     expect(MAIN).toMatch(/nuvemCratera\.atualizar\(time, refeitoPendente, alturaAlvo,/);
     expect(MAIN).toMatch(/const alvo = pipeline\.getSize\(\);\s+ventoVisivel\.atualizar\(alvo\.w, alvo\.h, alvo\.dpr \* \(pipeline\.scale \/ 100\),/);
     expect(MAIN).toMatch(/ceu\.luzCena,\s+pipeline\.scale \/ 100,/);

@@ -1,17 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BAIXADA, descreverBacia, distanciaALinha, esquecerBacias, tetoNivelAguaEm, type Bacia, type Passagem } from '../src/sim/mapa/hidrografia';
+import { baciasDescritasNaArea, descreverBacia, distanciaALinha, esquecerBacias, tetoNivelAguaEm, type Bacia, type Passagem } from '../src/sim/mapa/hidrografia';
+import { MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaComBordaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
-import { LAMINA_A_VISTA, laminaDaBaixada, lugarComLaminaNoAr, type Lamina } from '../src/sim/mapa/lamina_no_ar';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { laminaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { laminaDaBaixada, type Lamina } from './apoio/lamina';
 
 /**
- * B60: a baixada cheia no caminho do rio. Com a opção ligada, nenhuma lagoa
- * fica no nível de cima sobre o chão de baixo, e o chão não tem degrau onde a
- * baixada mais perto muda. As bacias são varridas inteiras: a regra, não um lugar.
+ * B60: a baixada cheia no caminho do rio. Nenhuma lagoa fica no nível de cima
+ * sobre o chão de baixo, e o chão não tem degrau onde a baixada mais perto
+ * muda. As bacias são varridas inteiras: a regra, não um lugar.
  */
-const SEMENTES = [2, 9, 12, 14];
+/** Semente → pontos molhados das lagoas antes da regra, quando a pior ficava 1,5 a 2,6 u no ar. */
+const MOLHADOS_ANTES: ReadonlyMap<number, number> = new Map([[2, 3914], [9, 12474], [12, 9518], [14, 6247]]);
+const SEMENTES = [...MOLHADOS_ANTES.keys()];
 const GRADES = [[0, 0], [0, 1], [1, 1], [0, 2], [1, 2]] as const;
 
 function comBaixadas(s: number): Array<{ b: Bacia; pas: Passagem[] }> {
@@ -58,92 +61,61 @@ function degrausNaTroca(s: number): number[] {
   return out;
 }
 
-/** O pior ponto de cada semente com a opção desligada (a varredura é cara: uma vez só). */
-const piores = new Map<number, Lamina>();
-function piorDesligada(s: number): Lamina {
-  let p = piores.get(s);
-  if (!p) piores.set(s, p = maiorLaminaNoAr(s));
-  return p;
-}
-
 describe('B60 — baixada encaixada', () => {
   beforeEach(() => esquecerBacias());
   afterEach(() => {
-    BAIXADA.encaixada = false;
+    MONTANHA.ligada = false;
     esquecerBacias();
   });
 
-  it.each(SEMENTES)('semente %i: desligada, há lâmina no ar; ligada, a lagoa acaba na soleira', (s) => {
-    const antes = piorDesligada(s);
-    expect(antes.alto).toBeGreaterThan(0.9);
-    BAIXADA.encaixada = true;
-    esquecerBacias();
-    const depois = maiorLaminaNoAr(s);
-    expect(depois.alto, `${depois.x},${depois.z}`).toBeLessThan(0.5);
-    // A lagoa não some: só perde a água pendurada.
-    expect(depois.molhados).toBeGreaterThan(antes.molhados * 0.8);
+  it.each(SEMENTES)('semente %i: a lagoa acaba na soleira, sem lâmina no ar, e não some', (s) => {
+    const agora = maiorLaminaNoAr(s);
+    expect(agora.alto, `${agora.x},${agora.z}`).toBeLessThan(0.5);
+    // Só perde a água pendurada.
+    expect(agora.molhados).toBeGreaterThan(MOLHADOS_ANTES.get(s)! * 0.8);
   }, 60_000); // ~8 s; a varredura inteira passa dos 20 s com a máquina ocupada
 
-  it.each([200, 204])('semente %i: a lagoa sem lâmina no ar não some debaixo do aterro de outra baixada', (s) => {
-    const antes = laminasNoAr(s);
-    BAIXADA.encaixada = true;
-    esquecerBacias();
-    const depois = laminasNoAr(s);
-    let sadias = 0;
-    antes.forEach((l, i) => {
-      if (l.alto > 0.35 || l.molhados < 20) return;
-      sadias++;
-      expect(depois[i].molhados, `${l.x},${l.z}`).toBeGreaterThan(l.molhados * 0.6);
-    });
-    expect(sadias).toBeGreaterThan(3);
+  // Os pontos molhados de cada lagoa antes da regra; nenhuma tinha lâmina no ar.
+  it.each([
+    [200, [403, 545, 278, 503, 1798, 797, 520, 461, 674, 1031]],
+    [204, [590, 868, 815, 655, 421, 495, 335, 404, 761, 746, 749]],
+  ] as const)('semente %i: a lagoa sem lâmina no ar não some debaixo do aterro de outra baixada', (s, antes) => {
+    const agora = laminasNoAr(s);
+    expect(agora).toHaveLength(antes.length);
+    antes.forEach((molhados, i) => expect(agora[i].molhados, `${agora[i].x},${agora[i].z}`).toBeGreaterThan(molhados * 0.6));
   }, 60_000);
 
-  it.each([2, 12, 14])('semente %i: o botão leva à lâmina no ar, a mesma com a opção ligada ou não', (s) => {
-    const { x, z } = piorDesligada(s);
-    const desligada = lugarComLaminaNoAr(x, z, s)!;
-    expect(desligada.alto).toBeGreaterThanOrEqual(LAMINA_A_VISTA);
-    BAIXADA.encaixada = true;
-    esquecerBacias();
-    // A água do jogo já consultada no lugar não muda com a procura.
-    const { x: px, z: pz } = desligada;
-    const antes = [alturaProcedural(px, pz, s), aguaComBordaEm(px, pz, s).agua];
-    expect(lugarComLaminaNoAr(x, z, s)).toEqual(desligada);
-    expect(BAIXADA.encaixada).toBe(true);
-    expect([alturaProcedural(px, pz, s), aguaComBordaEm(px, pz, s).agua]).toEqual(antes);
+  it.each([22, 42, 12, 7])('semente %i: com a MONTANHA ligada, as lagoas das bacias em volta dela também acabam na soleira', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), R = RAIO_MACICO;
+    const lagoas = baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, s, baseJogo)
+      .flatMap((b) => b.rios.flatMap((r) => r.passagens)).filter((pa) => pa.lagoa || pa.lagoas.length);
+    expect(lagoas.length).toBeGreaterThan(0);
+    for (const pa of lagoas) {
+      const l = laminaDaBaixada(pa, s);
+      expect(l.alto, `${l.x},${l.z}`).toBeLessThan(0.6);
+    }
   }, 60_000);
 
   it('o chão desce em rampa de um aterro ao outro, sem degrau na troca', () => {
-    const grandes = (): [number, number] => {
-      const d = SEMENTES.flatMap(degrausNaTroca);
-      return [d.length, d.filter((v) => v > 0.3).length];
-    };
-    const [n, antes] = grandes();
-    expect(n).toBeGreaterThan(100);
-    expect(antes).toBeGreaterThan(20);
-    BAIXADA.encaixada = true;
-    esquecerBacias();
-    expect(grandes()).toEqual([n, 0]);
+    const d = SEMENTES.flatMap(degrausNaTroca);
+    expect(d.length).toBeGreaterThan(100);
+    expect(d.filter((v) => v > 0.3)).toEqual([]);
   });
 
   it('a malha desenhada também não tem água no ar, e o teto do nível segue valendo', () => {
-    // O chunk do pior ponto da semente 12 com a opção desligada, achado pela regra.
-    const s = 12;
-    const { x, z } = piorDesligada(s);
-    const maior = (): number => {
-      const c = gerarChunkRelevo(Math.floor(x / TAMANHO_CHUNK), Math.floor(z / TAMANHO_CHUNK), s);
-      const l = laminaDoCampo(c)!;
-      let alto = 0;
-      for (let i = 0; i < l.prof.length; i++) {
-        if (!l.anel[i]) continue;
-        alto = Math.max(alto, l.prof[i]);
-        const wx = l.pos[i * 3], wz = l.pos[i * 3 + 2];
-        expect(tetoNivelAguaEm(wx, wz, s, baseJogo)).toBeGreaterThanOrEqual(aguaComBordaEm(wx, wz, s).agua!.nivel);
-      }
-      return alto;
-    };
-    expect(maior()).toBeGreaterThan(1.5);
-    BAIXADA.encaixada = true;
-    esquecerBacias();
-    expect(maior()).toBeLessThan(0.8);
+    // O chunk da semente 12 em que a lâmina ficava 2,58 u no ar antes da regra.
+    const s = 12, x = 335.5, z = 601.5;
+    const l = laminaDoCampo(gerarChunkRelevo(Math.floor(x / TAMANHO_CHUNK), Math.floor(z / TAMANHO_CHUNK), s))!;
+    let alto = 0, anel = 0;
+    for (let i = 0; i < l.prof.length; i++) {
+      if (!l.anel[i]) continue;
+      anel++;
+      alto = Math.max(alto, l.prof[i]);
+      const wx = l.pos[i * 3], wz = l.pos[i * 3 + 2];
+      expect(tetoNivelAguaEm(wx, wz, s, baseJogo)).toBeGreaterThanOrEqual(aguaComBordaEm(wx, wz, s).agua!.nivel);
+    }
+    expect(anel).toBeGreaterThan(10);
+    expect(alto).toBeLessThan(0.8);
   });
 });

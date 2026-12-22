@@ -5,7 +5,6 @@ import { definirCartaoAjustadoCopas, definirCopaCaidaRala } from './flora_detalh
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
-import { BAIXADA } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
 import { clamp } from './sim/rng';
 import {
@@ -133,12 +132,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // AC16: a cáustica nova da água (rede de células numa textura, 2 leituras) × a de hoje; recompila a lâmina no próximo desenho.
-    botao: 'testeCausticaNova', nome: 'CÁUSTICA', param: 'causticaNova', chave: 'galapago-teste-caustica-nova-ac16',
-    ler: () => OTIM.aguaCausticaNova, escrever: (_a, on) => { OTIM.aguaCausticaNova = on; },
-    sim: 'NOVA', nao: 'ATUAL',
-  },
-  {
     // RT2: a copa deitada da caída recente com ~50 % das folhas ou os ~70 % do B49c; troca ao vivo.
     botao: 'testeCopaCaida', nome: 'COPA CAÍDA', param: 'copaCaida', chave: 'galapago-teste-copa-caida',
     ler: () => OTIM.copaCaidaRala, escrever: (_a, on) => { definirCopaCaidaRala(on); },
@@ -150,24 +143,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // Desligado = a água de hoje; recompila a lâmina no próximo desenho.
     botao: 'testeContornoLinha', nome: "CONTORNO NA LINHA D'ÁGUA", param: 'contornoLinha', chave: 'galapago-teste-contorno-linha-ag1b',
     ler: () => OTIM.aguaContornoLinha, escrever: (_a, on) => { OTIM.aguaContornoLinha = on; },
-  },
-  {
-    // B60: a lagoa de baixada acaba onde o rio desce e os aterros se encontram em rampa; muda chão e água do mundo.
-    botao: 'testeBaixada', nome: 'LAGOA SEM ÁGUA NO AR', param: 'baixadaEncaixada', chave: 'galapago-teste-baixada-encaixada-b60',
-    ler: () => BAIXADA.encaixada, escrever: (_a, on) => { BAIXADA.encaixada = on; },
-    recarrega: true,
-  },
-  {
-    // B59: a terra alagada junto do rio coberta desde o começo da cheia; vale na próxima malha das poças.
-    botao: 'testeBeiraCheia', nome: 'BEIRA DA CHEIA', param: 'beiraCheia', chave: 'galapago-teste-beira-cheia-b59',
-    ler: () => OTIM.aguaBeiraDaCheia, escrever: (_a, on) => { OTIM.aguaBeiraDaCheia = on; },
-    sim: 'NOVA', nao: 'ATUAL',
-  },
-  {
-    // B59: a faixa escura do junco acompanha a água da cheia; troca ao vivo.
-    botao: 'testeJuncoCheia', nome: 'SOMBRA DO JUNCO NA CHEIA', param: 'juncoCheia', chave: 'galapago-teste-junco-cheia-b59',
-    ler: () => OTIM.juncoNaCheia, escrever: (_a, on) => { OTIM.juncoNaCheia = on; },
-    sim: 'NOVA', nao: 'ATUAL',
   },
   {
     // M0: a primeira montanha, crua, longe do início; muda chão, água e flora em volta dela.
@@ -220,17 +195,15 @@ export function rotuloVirada(nomeDestino?: string): string {
 
 const virgula = (v: number): string => String(v).replace('.', ',');
 
-/** B45: rótulos dos botões de nado e do tronco depois do clique (null = nada na janela). */
-export function rotuloNado(rio: boolean, v?: number | null): string {
+/** B45: rótulos dos botões de nado e do tronco; com `v`, depois do clique. */
+export function rotuloNado(rio: boolean, v?: number): string {
   const nome = rio ? 'LOBO NADANDO NO RIO' : 'LOBO NADANDO NA ÁGUA PARADA';
   if (v === undefined) return nome;
-  if (v === null) return `${nome}: NADA AQUI`;
   return rio ? `${nome} · ${virgula(Math.round(v * 10) / 10)} U/S` : nome;
 }
 
-export function rotuloTroncoAgua(v?: number | null): string {
+export function rotuloTroncoAgua(v?: number): string {
   if (v === undefined) return 'LOBO NO TRONCO NA ÁGUA';
-  if (v === null) return 'LOBO NO TRONCO NA ÁGUA: NADA AQUI';
   return `LOBO NO TRONCO NA ÁGUA · ${virgula(Math.round(v * 10) / 10)} U/S`;
 }
 
@@ -238,17 +211,15 @@ export function rotuloTroncoAgua(v?: number | null): string {
 export const NOME_PEDRA_FUNDURA = { meia: 'LEVAR À PEDRA MEIO AFUNDADA', submersa: 'LEVAR À PEDRA SUBMERSA' } as const;
 
 /** AG1b: rótulo depois do clique — a fração da altura da pedra fora d'água (`fora`, 0..1) ou null (nenhuma na janela). */
-export function rotuloPedraFundura(fundura: keyof typeof NOME_PEDRA_FUNDURA, fora?: number | null): string {
+export function rotuloPedraFundura(fundura: keyof typeof NOME_PEDRA_FUNDURA, fora?: number): string {
   const nome = NOME_PEDRA_FUNDURA[fundura];
   if (fora === undefined) return nome;
-  if (fora === null) return `${nome}: NADA AQUI`;
   return fundura === 'submersa' ? `${nome}: INTEIRA NA ÁGUA` : `${nome}: ${Math.round(fora * 100)}% FORA D'ÁGUA`;
 }
 
-/** R8: rótulo do LOBO NO RIO COM PEDRA depois do clique (null = nada na janela). */
-export function rotuloRioPedra(v?: number | null, pedra = true): string {
+/** R8: rótulo do LOBO NO RIO COM PEDRA; com `v`, depois do clique. */
+export function rotuloRioPedra(v?: number, pedra = true): string {
   if (v === undefined) return 'LOBO NO RIO COM PEDRA';
-  if (v === null) return 'LOBO NO RIO COM PEDRA: NADA AQUI';
   return `LOBO NO RIO COM PEDRA: ${pedra ? 'PEDRA' : 'TRONCO'} · ${virgula(Math.round(v * 10) / 10)} U/S`;
 }
 
