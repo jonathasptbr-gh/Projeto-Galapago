@@ -351,7 +351,7 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
   for (const f of caminhos) {
     const m = f.match(/^tools\/([^/]+\.(?:sh|mjs))$/);
     if (!m || /\.test\.mjs$/.test(f)) continue;
-    if (!emCrase(verificarProtocolo, f) && !emCrase(crases(guiaWeb), f)) {
+    if (!emCrase(verificarProtocolo, f) && !emCrase(crases(semBlocos(guiaWeb)), f)) {
       erro('FERRAMENTAS', f, 1, 'ferramenta sem menção em crase no PROTOCOLO §Verificar nem no guia web');
     }
   }

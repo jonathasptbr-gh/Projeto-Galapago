@@ -278,6 +278,11 @@ aceita('ferramenta citada no §Verificar passa; teste não precisa', (a, c) => {
   c.add('tools/nova.sh'); c.add('tools/nova.test.mjs');
   a.set('docs/PROTOCOLO-AGENTES.md', a.get('docs/PROTOCOLO-AGENTES.md') + '| x | `tools/nova.sh --ci` |\n');
 });
+aceita('ferramenta citada no guia web passa, mesmo depois de um bloco de código', (a, c) => {
+  c.add('tools/nova.sh'); c.add('docs/guias/web.md');
+  a.set('docs/guias/web.md', '# Web\n\n```bash\npnpm dev\n```\n\nAbre por `tools/nova.sh`.\n');
+  a.set('AGENTS.md', a.get('AGENTS.md') + '\n#### Guias\n\n- [w](docs/guias/web.md)\n');
+});
 rejeita('spec de e2e fora do guia web reprova', 'FERRAMENTAS', (a, c) => c.add('web/e2e/novo.spec.mjs'));
 rejeita('job do CI fora do guia web reprova', 'FERRAMENTAS', (a, c, o) => o.codigo.set('.github/workflows/web.yml', 'matrix:\n  include:\n    - nome: novo\n'));
 aceita('spec e job em §e2e e CI passam', (a, c, o) => {
