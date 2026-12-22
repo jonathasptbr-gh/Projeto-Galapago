@@ -97,7 +97,7 @@ import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
-import { TAMANHO_CHUNK } from './sim/mapa/campo';
+import { LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
@@ -3572,7 +3572,7 @@ function ligarModoCaminho(): void {
 
 function toggleCameraAuto(): void {
   cameraAuto.ligada = !cameraAuto.ligada;
-  if (cameraAuto.ligada) cameraAuto.esperar();
+  if (cameraAuto.ligada) cameraAuto.tracoNovo();
   gravarPreferencia('galapago-camera-auto', cameraAuto.ligada ? '1' : '0');
   hud.setCameraAuto(cameraAuto.ligada);
 }
@@ -3662,7 +3662,7 @@ const oclusaoAlvo = new THREE.Vector3();
 /** O giro do jogador (barra, dedos, mouse): a câmera automática espera o próximo traço. */
 function girarNaMao(px: number): void {
   if (px === 0) return;
-  cameraAuto.girouNaMao();
+  cameraAuto.girouNaMao(px);
   rig.rotatePixels(px);
 }
 
@@ -3881,6 +3881,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
   rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
   rig.updatePosition();
+  if (mapaJanela) rig.manterNaJanela(LARGURA_JANELA);
   // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
   rig.manterNaVista(local.x, chaoY + 0.55, local.y);
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
@@ -4239,7 +4240,7 @@ function loop(now: number): void {
     world.grama?.atualizar(et.posicaoEstacao, climaAgora);
   }
   pathView?.rotateMarker(time);
-  overlays?.update(corpo, alvos, time, paraCena, alturaCaminhoDeSim,
+  overlays?.update(corpo, corpo.vista(acc / FIXED), alvos, time, paraCena, alturaCaminhoDeSim,
     comidaMarcada && corpo.marcaId === comidaMarcada.id ? simDeMundo(comidaMarcada.x, comidaMarcada.z) : null);
   vento?.avancar(dt);
   if (vento && world) {

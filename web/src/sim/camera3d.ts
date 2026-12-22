@@ -35,6 +35,9 @@ export function distanciaMinimaCameraAuto(altura: number): number {
 /** Espera (s) antes de a câmera automática girar num caminho novo: um recuo curto do dedo não a vira. */
 const CAMERA_AUTO_ESPERA_S = 0.7;
 
+/** Giro (px de dedo, ~2°) a partir do qual a mão manda: encostar na barra não cala a câmera. */
+export const GIRO_NA_MAO_PX = 6;
+
 /** O que a câmera automática precisa saber do quadro. */
 export interface QuadroCameraAuto {
   /** Do animal ao fim do caminho (px da sim). */
@@ -59,23 +62,26 @@ export interface QuadroCameraAuto {
 export class CameraAuto {
   private espera = 0;
   private naMao = false;
+  private girado = 0;
 
   constructor(public ligada: boolean) {}
 
-  /** Um dedo desceu para um gesto, ou ela acabou de ser ligada: a espera recomeça. */
+  /** Um dedo desceu para um gesto: a espera recomeça. */
   esperar(): void {
     this.espera = CAMERA_AUTO_ESPERA_S;
   }
 
-  /** Um traço novo começou: a câmera volta a ser automática. */
+  /** Um traço novo começou, ou ela acabou de ser ligada: a câmera volta a ser automática. */
   tracoNovo(): void {
     this.naMao = false;
+    this.girado = 0;
     this.esperar();
   }
 
-  /** O jogador girou a vista: ela fica onde ele a pôs até o próximo traço. */
-  girouNaMao(): void {
-    this.naMao = true;
+  /** O jogador girou a vista `px`: ela fica onde ele a pôs até o próximo traço. */
+  girouNaMao(px: number): void {
+    this.girado += px;
+    if (Math.abs(this.girado) >= GIRO_NA_MAO_PX) this.naMao = true;
   }
 
   /** Quanto girar o yaw neste quadro (rad). */

@@ -64,10 +64,25 @@ export function deslocamentoDaTela(altura: number): number {
  */
 export const LIMITE_VISTA = { x: 0.78, baixo: 0.85, cima: 0.7 };
 
+/** Quanto (unidades) o corpo passa do ponto medido na tela: para os lados, para baixo (patas) e para cima. */
+const CORPO_NA_TELA = { x: 0.6, baixo: 0.75, cima: 0.6 };
+
+/** `LIMITE_VISTA` na altura e no aspecto dados: perto, o corpo ocupa mais tela e o limite aperta, para ele caber inteiro. */
+export function limitesDaVista(altura: number, aspect: number): typeof LIMITE_VISTA {
+  const hh = altura / 2;
+  return {
+    x: Math.min(LIMITE_VISTA.x, 1 - CORPO_NA_TELA.x / (hh * aspect)),
+    baixo: Math.min(LIMITE_VISTA.baixo, 1 - CORPO_NA_TELA.baixo / hh),
+    cima: Math.min(LIMITE_VISTA.cima, 1 - CORPO_NA_TELA.cima / hh),
+  };
+}
+
 /** Quanto (células) o foco se adianta ao animal na rota, já sem o atraso da mola, com folga para a troca que atrasa. */
 const ADIANTO_FOCO = 5.5;
 /** Mais que isto e ela trocaria de janela ao ir e voltar (a troca anda 16, a janela tem 80). */
 const MARGEM_JANELA_MAX = 30;
+/** Folga (células) do canto da tela à borda da janela: o chão mais baixo que o foco leva o canto mais longe. */
+const FOLGA_CANTO = 0.5;
 
 /**
  * A que distância da borda (células) a janela anda, pelo aspecto da tela: a
@@ -194,7 +209,26 @@ export class CameraRig {
   }
 
   /**
-   * O animal nunca sai da tela: se `(x, y, z)` passa de `LIMITE_VISTA`, o foco
+   * O vazio não aparece: se um canto da tela passa da janela do mapa (um quadrado de 0 a `lado`), o foco recua só
+   * o que falta. É para a tela muito larga, que `margemDaVista` não cobre com a vista adiantada na rota.
+   */
+  manterNaJanela(lado: number): void {
+    const hh = this.height / 2;
+    const hw = hh * this.aspect;
+    const fundo = hh / Math.max(0.1, -Math.sin(this.pitch + this.ajustePitch));
+    const sen = Math.abs(Math.sin(this.yaw));
+    const cos = Math.abs(Math.cos(this.yaw));
+    const recuo = (v: number, meia: number): number => (2 * meia >= lado ? 0 : THREE.MathUtils.clamp(v, meia, lado - meia) - v);
+    const dx = recuo(this.centroTela.x, cos * hw + sen * fundo + FOLGA_CANTO);
+    const dz = recuo(this.centroTela.z, sen * hw + cos * fundo + FOLGA_CANTO);
+    if (!Number.isFinite(dx + dz) || (dx === 0 && dz === 0)) return;
+    this.focus.x += dx;
+    this.focus.z += dz;
+    this.updatePosition();
+  }
+
+  /**
+   * O animal nunca sai da tela: se `(x, y, z)` passa de `limitesDaVista`, o foco
    * anda no chão só o que falta. Vale depois da mola e do giro do quadro.
    */
   manterNaVista(x: number, y: number, z: number): void {
@@ -210,8 +244,9 @@ export class CameraRig {
     const direita = dx * cos - dz * sen;
     const sobe = -Math.sin(p);
     const alto = (-dx * sen - dz * cos) * sobe + (y - this.focus.y) * Math.cos(p) - (this.camera.top + this.camera.bottom) / 2;
-    const foraX = direita - THREE.MathUtils.clamp(direita, -LIMITE_VISTA.x * hw, LIMITE_VISTA.x * hw);
-    const foraY = (alto - THREE.MathUtils.clamp(alto, -LIMITE_VISTA.baixo * hh, LIMITE_VISTA.cima * hh)) / sobe;
+    const lim = limitesDaVista(this.height, this.aspect);
+    const foraX = direita - THREE.MathUtils.clamp(direita, -lim.x * hw, lim.x * hw);
+    const foraY = (alto - THREE.MathUtils.clamp(alto, -lim.baixo * hh, lim.cima * hh)) / sobe;
     if (foraX === 0 && foraY === 0) return;
     this.focus.x += foraX * cos - foraY * sen;
     this.focus.z += -foraX * sen - foraY * cos;

@@ -92,12 +92,13 @@ export class Overlays {
     }
   }
 
-  update(corpo: Corpo, alvos: Alvo[], time: number, local: Local, ground: Ground, marcaExtra: Vec2 | null = null): void {
-    const cl = local(corpo.pos);
+  /** `visto`: onde ela é desenhada neste quadro (`Corpo.vista`). */
+  update(corpo: Corpo, visto: Vec2, alvos: Alvo[], time: number, local: Local, ground: Ground, marcaExtra: Vec2 | null = null): void {
+    const cl = local(visto);
     // L1.5: a altura do corpo só é lida se carga, atingido ou golpe aparecem
     // (o mesmo número, sem a conta do chão nos quadros sem nenhum deles).
     const precisa = corpo.carregando() || corpo.invencivel() || corpo.atordoado() || !!corpo.golpeAtivo();
-    const cy = precisa ? ground(corpo.pos) + 0.06 : 0;
+    const cy = precisa ? ground(visto) + 0.06 : 0;
     this.charge.visible = corpo.carregando();
     if (this.charge.visible) {
       this.charge.position.set(cl.x, cy, cl.z);
