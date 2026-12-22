@@ -509,7 +509,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       sistema.materiais.sombraCopa.onBeforeCompile(sombraCopa as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
       expect(sombraCopa.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       expect(sombraCopa.vertexShader).toContain('uniform float uQueda;');
-      expect(sombraCopa.vertexShader).toContain('vec2(12.9898, 78.233))) * 43758.5453) < uQueda) transformed = vec3(0.0);');
+      expect(sombraCopa.vertexShader).toContain('if (hashFolha(instanceMatrix[3].xz) < uQueda) transformed = vec3(0.0);');
       expect(sombraCopa.vertexShader.indexOf('< uQueda)')).toBeLessThan(sombraCopa.vertexShader.indexOf('#include <project_vertex>'));
       expect(sombraCopa.uniforms.uQueda).toBe(folhagem.uQueda);
       expect(sistema.materiais.sombraCopa.customProgramCacheKey()).not.toBe(sistema.materiais.sombraArvore.customProgramCacheKey());

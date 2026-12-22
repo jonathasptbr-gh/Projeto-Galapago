@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import type { EstiloAtmosfera, EstiloPos } from './estilo';
+import { glslRuido } from './glsl_comum';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
 import { ligarSombraSoDaTela } from './sombra_tela';
 import { desenharComOrigemFlutuante } from './origem_render';
 import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
-import { GLSL_RUIDO_HOSKINS } from './estilo_chao';
 import { alivioNevoa } from './nevoa_perto';
 import { criarOrdemOpacos } from './ordem_opacos';
 import { CORTE_FXAA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, NITIDEZ_PADRAO } from './nitidez';
@@ -72,7 +72,7 @@ const GLSL_ATMOSFERA = `
   uniform float uTempo;
   uniform float uTilt;
 
-  ${GLSL_RUIDO_HOSKINS}
+  ${glslRuido('estiloRuido', 'estiloHash')}
   // Ponto do mundo visto no pixel uv à profundidade prof (câmera ortográfica).
   vec3 pontoMundo(vec2 uv, float prof) {
     vec2 ndc = uv * 2.0 - 1.0;

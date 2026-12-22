@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
+import { glslRuido } from './glsl_comum';
 
 /**
  * CHÃO E GRAMA PINTADOS (E5 da adaptação, `docs/conceito/estilo.md`).
@@ -27,24 +28,6 @@ export const NOMES_ESTILO_CHAO = [
   'uChaoTerraLimiar',
 ] as const;
 
-/** Hash de Hoskins e o ruído de valor sobre ele: o do chão, da grama e o do passe final (`render.ts`). */
-export const GLSL_RUIDO_HOSKINS = `float estiloHash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-// Ruído de valor com período de 289 células (precisão longe da origem).
-float estiloRuido(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float a = estiloHash(mod(i, 289.0));
-  float b = estiloHash(mod(i + vec2(1.0, 0.0), 289.0));
-  float c = estiloHash(mod(i + vec2(0.0, 1.0), 289.0));
-  float d = estiloHash(mod(i + vec2(1.0, 1.0), 289.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}`;
-
 /** Declarações + ruído + as duas máscaras. Entra nos dois estágios. */
 export const GLSL_ESTILO_CHAO = `uniform vec3 uChaoQuente;
 uniform vec3 uChaoFrio;
@@ -55,7 +38,7 @@ uniform vec3 uChaoTerra;
 uniform float uChaoTerraForca;
 uniform float uChaoTerraEscala;
 uniform float uChaoTerraLimiar;
-${GLSL_RUIDO_HOSKINS}
+${glslRuido('estiloRuido', 'estiloHash')}
 // 0 = mancha fria, 1 = mancha quente (manchas largas, de pincel).
 float estiloQuente(vec2 xz) {
   vec2 p = xz * uChaoManchaEscala;

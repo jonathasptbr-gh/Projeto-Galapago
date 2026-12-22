@@ -36,7 +36,7 @@ import type { MeshData } from './types';
 import { makeBarkMaterial, makeGeometry, makeLeafMaterial, type WindUniforms } from './world';
 import { atributoFronde, criarUniformesPassagem, makePlantaMaterial, type FormaPlanta, type MalhaComFrondes, type UniformesPassagem } from './flora_vento';
 import { PORTES } from './sim/vento_porte';
-import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
+import { HASH_FOLHA, QUEDA_CODIGO, aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { comFragmentoVazio, profundidadeSemCor } from './sombra_tela';
@@ -51,7 +51,8 @@ import { malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos } from './sim/caidos_malha';
 import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
 import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
-import { aplicarCopaDeitada } from './copa_caida_view';
+import { ABRE_COPA_CAIDA, aplicarCopaDeitada } from './copa_caida_view';
+import { encadearRemendo, remendar } from './remendo';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactaNaCopaT3, compactarGeometria, compactarSolto } from './atributos_compactos';
@@ -164,7 +165,7 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
  * animal (as folhas rentes ao chão, na beira da copa, são as que mais andam:
  * o peso do vértice é a distância ao centro, `flora_vento`).
  */
-export const FORMA_COPA_CAIDA: FormaPlanta = { porte: PORTES.sub_bosque, abre: 0.2, altura: COPA_CAIDA.altura, raio: 1.6 };
+export const FORMA_COPA_CAIDA: FormaPlanta = { porte: PORTES.sub_bosque, abre: ABRE_COPA_CAIDA, altura: COPA_CAIDA.altura, raio: 1.6 };
 
 /** Confere o formato mínimo; um asset corrompido cai no caminho simples. */
 export function validarFlora(json: unknown): FloraAsset {
@@ -545,19 +546,12 @@ export interface MateriaisFlora {
  * escureceria metade dos cartões do lado do sol: o verso não inverte.
  */
 export function aplicarCopaEsferica(mat: THREE.MeshLambertMaterial): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      `#include <normal_fragment_begin>
+  encadearRemendo(mat, 'copa-esferica', (shader) => remendar(shader, {
+    fragmento: [['#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       #ifdef DOUBLE_SIDED
         normal *= faceDirection;
-      #endif`
-    );
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|copa-esferica`;
+      #endif`]],
+  }));
 }
 
 export interface CenaFlora {
@@ -644,6 +638,8 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   // material (vento por porte e passagem); as árvores não passam por aqui.
   // T2b: as cortinas do salgueiro sentem os mesmos sopros e rajadas no ponto que a grama (V2/V2b).
   aplicarPendulo(copaSalgueiro, opcoes.wind, passagem);
+  // As perenes (azevinho, conífera): neve e chuva sim, a queda e a cor do outono não.
+  const perene = { ...opcoes.folhagem, uQueda: { value: 0 }, uQuedaT3: { value: 0 }, uMistura: { value: 0 } };
   const subBosque = makePlantaMaterial(opcoes.wind, passagem, 'sub_bosque');
   const samambaia = makePlantaMaterial(opcoes.wind, passagem, 'samambaia');
   const taboa = makePlantaMaterial(opcoes.wind, passagem, 'taboa');
@@ -655,8 +651,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   };
   const copaCaida = makePlantaMaterial(opcoes.wind, passagem, 'copa-caida', FORMA_COPA_CAIDA);
   for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva, copaCaida]) aplicarFolhagem(mat, opcoes.folhagem, false);
-  // O azevinho é perene: neve e chuva sim, a cor do outono não (como a conífera).
-  aplicarFolhagem(f2.perene, { ...opcoes.folhagem, uQueda: { value: 0 }, uMistura: { value: 0 } }, false);
+  aplicarFolhagem(f2.perene, perene, false);
 
   // Lote 12: sem `alphaTest` na malha (a flora não recorta), fragmento vazio (`OTIM.sombraFragmentoVazio`).
   const sombraArvore = comFragmentoVazio(criarSombraCurva());
@@ -669,7 +664,6 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   vigiarNaSombra(opcoes.folhagem.uQuedaT3, [0, 1]);
   // T3: as mesmas cadeias de patch, com a queda por cartão e o atlas por último.
   const uT3 = criarUniformesT3();
-  const perene = { ...opcoes.folhagem, uQueda: { value: 0 }, uQuedaT3: { value: 0 }, uMistura: { value: 0 } };
   const prepassesT3 = new Map<THREE.Material, THREE.MeshLambertMaterial>();
   const copaT3 = (folhagem: UniformesFolhagem, salgueiro: boolean): THREE.MeshLambertMaterial => {
     const m = makeLeafMaterial(opcoes.wind, passagem);
@@ -723,11 +717,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   };
   if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
   const copaPerene = makeLeafMaterial(opcoes.wind, passagem);
-  aplicarFolhagem(copaPerene, {
-    ...opcoes.folhagem,
-    uQueda: { value: 0 },
-    uMistura: { value: 0 },
-  }, true);
+  aplicarFolhagem(copaPerene, perene, true);
   aplicarCopaEsferica(copaPerene);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
@@ -740,17 +730,15 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
  * O material passa a exigir o atributo `aCurva` (vec4 por instância).
  */
 export function aplicarCurva(mat: THREE.Material): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    shader.vertexShader = GLSL_CURVA + shader.vertexShader
-      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      objectNormal = curvarNormal(objectNormal, position, aCurva);`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-      transformed = curvarPonto(transformed, aCurva);`);
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|curva-arvore`;
+  encadearRemendo(mat, 'curva-arvore', (shader) => remendar(shader, {
+    verticeDecl: GLSL_CURVA,
+    vertice: [
+      ['#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      objectNormal = curvarNormal(objectNormal, position, aCurva);`],
+      ['#include <begin_vertex>', `#include <begin_vertex>
+      transformed = curvarPonto(transformed, aCurva);`],
+    ],
+  }));
 }
 
 /** Sombra da árvore com a mesma curva (o material de profundidade padrão a ignoraria). */
@@ -777,35 +765,29 @@ function criarSombraArbusto(): THREE.MeshDepthMaterial {
   const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   mat.name = 'sombra-arbusto';
   const largura = { value: LARGURA_SOMBRA_ARBUSTO };
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uSombraLargura = largura;
-    shader.vertexShader = 'uniform float uSombraLargura;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      transformed.xz *= uSombraLargura;`);
-  };
+  mat.onBeforeCompile = (shader) => remendar(shader, {
+    uniforms: { uSombraLargura: largura },
+    verticeDecl: 'uniform float uSombraLargura;\n',
+    vertice: [['#include <begin_vertex>', '#include <begin_vertex>\n      transformed.xz *= uSombraLargura;']],
+  });
   mat.customProgramCacheKey = () => 'sombra-arbusto';
   return mat;
 }
 
 /**
  * B9: sombra da copa rígida sem T3 — a curva e a MESMA queda por árvore do
- * desenho (`QUEDA_CODIGO` da folhagem: hash da posição da instância abaixo
- * de `uQueda`). Sem isso, a caduca nua no inverno fazia sombra de copa cheia.
+ * desenho (`QUEDA_CODIGO` da folhagem). Sem isso, a caduca nua no inverno
+ * faria sombra de copa cheia.
  * A conífera e as perenes seguem com `sombraArvore` (queda 0).
  */
 function criarSombraCopa(queda: { value: number }): THREE.MeshDepthMaterial {
   const mat = criarSombraCurva();
   mat.name = 'sombra-copa';
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior.call(mat, shader, renderer);
-    shader.uniforms.uQueda = queda;
-    shader.vertexShader = 'uniform float uQueda;\n' + shader.vertexShader.replace('#include <project_vertex>', `#ifdef USE_INSTANCING
-        if (fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453) < uQueda) transformed = vec3(0.0);
-      #endif
-      #include <project_vertex>`);
-  };
-  const chave = mat.customProgramCacheKey.call(mat);
-  mat.customProgramCacheKey = () => `${chave}|queda-copa`;
+  encadearRemendo(mat, 'queda-copa', (shader) => remendar(shader, {
+    uniforms: { uQueda: queda },
+    verticeDecl: `uniform float uQueda;\n${HASH_FOLHA}\n`,
+    vertice: [['#include <project_vertex>', QUEDA_CODIGO]],
+  }));
   return mat;
 }
 

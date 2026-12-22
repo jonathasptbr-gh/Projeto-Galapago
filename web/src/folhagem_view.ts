@@ -7,6 +7,8 @@ import {
   passoNeveCopa,
   type FolhagemCfg,
 } from './sim/folhagem';
+import { glslHash } from './glsl_comum';
+import { encadearRemendo, remendar } from './remendo';
 
 /**
  * FOLHAGEM — a metade de desenho da vegetação (fatia "folhagem" do plano de
@@ -14,8 +16,8 @@ import {
  *
  * Sem asset novo: o patch entra nos materiais que JÁ desenham as copas
  * (`MeshLambertMaterial` com cor por instância, vento em `begin_vertex`). O
- * patch de vento não é tocado — este é encadeado DEPOIS dele (`onBeforeCompile`
- * anterior primeiro), em âncoras distintas:
+ * patch de vento não é tocado — este é encadeado DEPOIS dele (`remendo.ts`),
+ * em âncoras distintas:
  *
  * - `begin_vertex` (vértice): normal de MUNDO (`vFolhaNormal`), posição de
  *   mundo (`vFolhaXZ`) e ALTURA da folha sobre a base da instância (`vFolhaY`
@@ -66,10 +68,8 @@ export interface UniformesFolhagem {
  */
 const CFGS = new WeakMap<UniformesFolhagem, FolhagemCfg>();
 
-/** Hash GLSL 2D (mesmo de `chao_view.ts`/`nuvens.ts`): grão estável por folha. */
-const HASH_GLSL = `float hashFolha(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-}`;
+/** O sorteio por folha e por árvore; a queda na sombra (`criarSombraT3`, `criarSombraCopa`) usa o mesmo. */
+export const HASH_FOLHA = glslHash('hashFolha');
 
 /** Declarações do vértice (antes do shader do Lambert). */
 const VERTICE_DECL = `uniform float uQueda;
@@ -78,7 +78,7 @@ varying vec3 vFolhaNormal;
 varying vec2 vFolhaXZ;
 varying float vFolhaY;
 varying float vFolhaBaseY;
-${HASH_GLSL}
+${HASH_FOLHA}
 `;
 
 /**
@@ -105,9 +105,10 @@ const VERTICE_CODIGO = `#include <begin_vertex>
  * Antes do `project_vertex`, DEPOIS do vento: a copa rígida perde o tufo de
  * folha quando o hash da posição da instância cai abaixo de `uQueda`.
  * `transformed = vec3(0.0)` leva os três vértices ao mesmo ponto — triângulo
- * degenerado, sem fragmento (e sem custo de fragmento).
+ * degenerado, sem fragmento (e sem custo de fragmento). A sombra da copa sem
+ * T3 entra com este mesmo trecho (precisa de `uQueda` e `HASH_FOLHA`).
  */
-const QUEDA_CODIGO = `#ifdef USE_INSTANCING
+export const QUEDA_CODIGO = `#ifdef USE_INSTANCING
         // Queda de folha: mesmo hash da cor, para o tufo que some ser sempre o
         // mesmo dentro da estação (nada de folha piscando a cada quadro).
         if (hashFolha(instanceMatrix[3].xz) < uQueda) transformed = vec3(0.0);
@@ -119,9 +120,10 @@ const QUEDA_CODIGO = `#ifdef USE_INSTANCING
  * tem o seu sorteio (`aT3.w`; o billboard do miolo sorteia baixo e cai
  * primeiro), misturado a 25% com o hash da árvore para as copas vizinhas não
  * desfolharem iguais. `t3Escala` zera também o quad do billboard, que abre
- * depois (`copa_t3_view`).
+ * depois (`copa_t3_view`). A sombra T3 entra com este mesmo trecho (precisa de
+ * `uQuedaT3`, `aT3` e `HASH_FOLHA`).
  */
-const QUEDA_T3_CODIGO = `float t3Escala = 1.0;
+export const QUEDA_T3_CODIGO = `float t3Escala = 1.0;
       #ifdef USE_INSTANCING
         float t3Sorteio = mix(aT3.w, hashFolha(instanceMatrix[3].xz), 0.25);
         if (t3Sorteio < uQuedaT3) { transformed = vec3(0.0); t3Escala = 0.0; }
@@ -142,7 +144,7 @@ varying vec3 vFolhaNormal;
 varying vec2 vFolhaXZ;
 varying float vFolhaY;
 varying float vFolhaBaseY;
-${HASH_GLSL}
+${HASH_FOLHA}
 `;
 
 /**
@@ -253,8 +255,7 @@ export function atualizarFolhagem(
 
 /**
  * Aplica o patch de folhagem num `MeshLambertMaterial` que já pode ter o patch
- * de VENTO (é o caso das copas): o `onBeforeCompile` anterior roda primeiro e
- * não é alterado; este só acrescenta âncoras próprias.
+ * de VENTO (é o caso das copas): este só acrescenta âncoras próprias.
  *
  * `rigido` distingue a copa de árvore (perde folha inteira e recebe a paleta
  * cheia) do sub-bosque/capim (só ondula, 65% de paleta e nunca some).
@@ -266,32 +267,17 @@ export function aplicarFolhagem(
   /** T3: a copa de ramos — queda por cartão (`aT3.w`) em vez da árvore inteira. */
   cartoes = false
 ): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    for (const nome of Object.keys(u) as (keyof UniformesFolhagem)[]) {
-      shader.uniforms[nome] = u[nome];
-    }
-
-    shader.vertexShader = VERTICE_DECL + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
-    if (rigido) {
-      shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', cartoes ? QUEDA_T3_CODIGO : QUEDA_CODIGO);
-    }
-
-    shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      fragmentoCor(rigido)
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      FRAGMENTO_BRILHO
-    );
-  };
-
-  // Programa próprio: o material já pode ter a chave do vento (o `leaf-…` de
-  // `world.ts`), então a folhagem entra como sufixo em vez de substituir.
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|folhagem-${rigido ? 'r' : 'f'}${cartoes ? '-t3' : ''}`;
+  encadearRemendo(mat, `folhagem-${rigido ? 'r' : 'f'}${cartoes ? '-t3' : ''}`, (shader) => remendar(shader, {
+    uniforms: { ...u },
+    verticeDecl: VERTICE_DECL,
+    vertice: [
+      ['#include <begin_vertex>', VERTICE_CODIGO],
+      ...(rigido ? [['#include <project_vertex>', cartoes ? QUEDA_T3_CODIGO : QUEDA_CODIGO] as const] : []),
+    ],
+    fragmentoDecl: FRAGMENTO_DECL,
+    fragmento: [
+      ['#include <color_fragment>', fragmentoCor(rigido)],
+      ['#include <opaque_fragment>', FRAGMENTO_BRILHO],
+    ],
+  }));
 }

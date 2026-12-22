@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { cantosDoRamo, copiarVertice, naCelula } from './malha_t3';
+import { HASH_FOLHA, QUEDA_T3_CODIGO } from './folhagem_view';
 import { OTIM } from './otim';
+import { defineDaChave, encadearRemendo, remendar } from './remendo';
+import { hexParaRgb, rgbParaHex } from './sim/cor';
 import { profundidadeSemCor } from './sombra_tela';
 
 /**
@@ -41,8 +44,8 @@ varying vec2 vUvT3;
 varying vec3 vBillT3;
 `;
 
-/** Abre o billboard depois do `project_vertex` (o `mvPosition` segue para a névoa e a luz). */
-const ABRE = `#include <project_vertex>
+/** Abre o billboard depois do `project_vertex` (o `mvPosition` segue para a névoa e a luz); `escala` é a da queda. */
+const abre = (escala: 't3Escala' | '1.0'): string => `#include <project_vertex>
       vUvT3 = aUvT3;
       vBillT3 = vec3(aT3.xy, step(0.001, aT3.z));
       if (aT3.z > 0.0) {
@@ -51,12 +54,11 @@ const ABRE = `#include <project_vertex>
         #else
           float t3Inst = 1.0;
         #endif
-        mvPosition.xy += aT3.xy * aT3.z * t3Inst * T3_ESCALA;
+        mvPosition.xy += aT3.xy * aT3.z * t3Inst * ${escala};
         gl_Position = projectionMatrix * mvPosition;
       }`;
 
-const FRAG_DECL = `uniform sampler2D uAtlasT3;
-uniform float uTomT3;
+const RECORTE_DECL = `uniform sampler2D uAtlasT3;
 varying vec2 vUvT3;
 varying vec3 vBillT3;
 `;
@@ -68,27 +70,22 @@ const RECORTE = `vec4 t3Tex = texture2D(uAtlasT3, vUvT3);
 
 /** Patch da copa T3 num material de copa (depois da folhagem: ela já pôs `t3Escala`). */
 export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    shader.uniforms.uAtlasT3 = u.uAtlasT3;
-    shader.uniforms.uTomT3 = u.uTomT3;
-    shader.vertexShader = VERTICE_DECL + shader.vertexShader.replace(
-      '#include <project_vertex>',
-      ABRE.replace('T3_ESCALA', shader.vertexShader.includes('t3Escala') ? 't3Escala' : '1.0'),
-    );
-    shader.fragmentShader = FRAG_DECL + shader.fragmentShader
-      .replace('#include <alphamap_fragment>', `${RECORTE}
+  encadearRemendo(mat, 'copa-t3', (shader) => remendar(shader, {
+    uniforms: { uAtlasT3: u.uAtlasT3, uTomT3: u.uTomT3 },
+    verticeDecl: VERTICE_DECL,
+    vertice: [['#include <project_vertex>', abre(shader.vertexShader.includes('t3Escala') ? 't3Escala' : '1.0')]],
+    fragmentoDecl: `uniform float uTomT3;\n${RECORTE_DECL}`,
+    fragmento: [
+      ['#include <alphamap_fragment>', `${RECORTE}
       diffuseColor.rgb *= t3Tex.r * ${GANHO} * uTomT3;
-      #include <alphamap_fragment>`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #include <alphamap_fragment>`],
+      ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (vBillT3.z > 0.5) {
         vec2 t3C = vBillT3.xy * 2.0;
         normal = normalize(mix(normal, vec3(t3C, sqrt(max(0.0, 1.0 - dot(t3C, t3C)))), 0.55));
-      }`);
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|copa-t3`;
+      }`],
+    ],
+  }));
 }
 
 /** AC1: o define que põe `invariant gl_Position` no vértice da copa T3 (cor e pré-passe). */
@@ -130,6 +127,7 @@ export function fragmentoDePrepasseT3(fragmento: string): string {
  * programa e o estado de antes.
  */
 export function comPrepasseT3(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+  // Sem `encadearRemendo`: a chave dos patches de antes muda em jogo (mediump, medição) e ele a congelaria.
   const compilar = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     compilar.call(mat, shader, renderer);
@@ -148,22 +146,12 @@ export function comPrepasseT3(mat: THREE.MeshLambertMaterial): THREE.MeshLambert
   };
   pre.customProgramCacheKey = () => `${chaveCor()}|pre`;
 
-  const defines = (mat.defines ??= {}) as Record<string, string>;
-  const aplicar = (): void => {
-    const quer = OTIM.prepasseCopasT3;
-    mat.depthFunc = quer ? THREE.EqualDepth : THREE.LessEqualDepth;
-    mat.depthWrite = !quer;
-    if ((DEFINE_INVARIANTE_T3 in defines) === quer) return;
-    if (quer) defines[DEFINE_INVARIANTE_T3] = '';
-    else delete defines[DEFINE_INVARIANTE_T3];
-    mat.needsUpdate = true;
-  };
-  aplicar();
-  const anterior = mat.onBeforeRender;
-  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
-    aplicar();
-    anterior.apply(this, args);
-  };
+  defineDaChave(mat, DEFINE_INVARIANTE_T3, () => OTIM.prepasseCopasT3, {
+    aoConferir: (ligada) => {
+      mat.depthFunc = ligada ? THREE.EqualDepth : THREE.LessEqualDepth;
+      mat.depthWrite = !ligada;
+    },
+  });
   return pre;
 }
 
@@ -210,28 +198,23 @@ export function gemeaDePrepasseT3(
 }
 
 /**
- * Sombra da copa T3: curva da beira (como `sombraArvore`), queda gradual,
- * abertura do billboard (voltado para o sol) e o recorte do atlas.
+ * Sombra da copa T3: curva da beira (como `sombraArvore`), a queda gradual e a
+ * abertura do billboard (voltado para o sol) da cor, e o recorte do atlas.
  */
 export function criarSombraT3(u: UniformesT3, quedaT3: { value: number }): THREE.MeshDepthMaterial {
   const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   mat.name = 'sombra-copa-t3';
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uAtlasT3 = u.uAtlasT3;
-    shader.uniforms.uQuedaT3 = quedaT3;
-    shader.vertexShader = GLSL_CURVA + VERTICE_DECL + 'uniform float uQuedaT3;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-      transformed = curvarPonto(transformed, aCurva);
-      float t3Escala = 1.0;
-      #ifdef USE_INSTANCING
-        float t3H = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
-        if (mix(aT3.w, t3H, 0.25) < uQuedaT3) { transformed = vec3(0.0); t3Escala = 0.0; }
-      #endif`)
-      .replace('#include <project_vertex>', ABRE.replace('T3_ESCALA', 't3Escala'));
-    shader.fragmentShader = 'uniform sampler2D uAtlasT3;\nvarying vec2 vUvT3;\nvarying vec3 vBillT3;\n' + shader.fragmentShader
-      .replace('void main() {', `void main() {
-      ${RECORTE}`);
-  };
+  mat.onBeforeCompile = (shader) => remendar(shader, {
+    uniforms: { uAtlasT3: u.uAtlasT3, uQuedaT3: quedaT3 },
+    verticeDecl: `${GLSL_CURVA}${VERTICE_DECL}uniform float uQuedaT3;\n${HASH_FOLHA}\n`,
+    vertice: [
+      ['#include <begin_vertex>', '#include <begin_vertex>\n      transformed = curvarPonto(transformed, aCurva);'],
+      ['#include <project_vertex>', QUEDA_T3_CODIGO],
+      ['#include <project_vertex>', abre('t3Escala')],
+    ],
+    fragmentoDecl: RECORTE_DECL,
+    fragmento: [['void main() {', `void main() {\n      ${RECORTE}`]],
+  });
   mat.customProgramCacheKey = () => 'sombra-copa-t3';
   return mat;
 }
@@ -323,8 +306,7 @@ export function lerContornosT3(json: unknown): ContornosT3 | null {
   return c;
 }
 
-const hexRgb = (h: string): number[] => [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16));
-const rgbHex = (c: number[]): string => `#${c.map((x) => Math.min(255, Math.max(0, Math.round(x))).toString(16).padStart(2, '0')).join('')}`;
+
 /** Área com sinal de um polígono (o mesmo sentido do `areaPoligono` da oficina). */
 const areaComSinal = (p: readonly (readonly number[])[]): number =>
   p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
@@ -392,7 +374,8 @@ export function ajustarCartoesT3(m: MalhaT3, ct: ContornosT3): MalhaT3 {
     }
     const [a, b, c] = cantos;
     const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-    const cores = ids.map((i) => hexRgb(m.c[i]));
+    const cores = ids.map((i) => hexParaRgb(m.c[i]));
+    const corEm = (w: readonly number[], q: 0 | 1 | 2): number => w[0] * cores[0][q] + w[1] * cores[1][q] + w[2] * cores[2][q];
     const mesmaCor = m.c[t] === m.c[t + 1] && m.c[t] === m.c[t + 2];
     const p = noSentido(poli, areaComSinal([a, b, c]));
     for (let k = 1; k + 1 < p.length; k++) {
@@ -405,7 +388,7 @@ export function ajustarCartoesT3(m: MalhaT3, ct: ContornosT3): MalhaT3 {
         out.v.push(mix(m.v, 3, 0), mix(m.v, 3, 1), mix(m.v, 3, 2));
         const nx = mix(m.n, 3, 0), ny = mix(m.n, 3, 1), nz = mix(m.n, 3, 2), nl = Math.hypot(nx, ny, nz) || 1;
         out.n.push(nx / nl, ny / nl, nz / nl);
-        out.c.push(mesmaCor ? m.c[t] : rgbHex([0, 1, 2].map((q) => w[0] * cores[0][q] + w[1] * cores[1][q] + w[2] * cores[2][q])));
+        out.c.push(mesmaCor ? m.c[t] : rgbParaHex([corEm(w, 0), corEm(w, 1), corEm(w, 2)]));
         const [u, v] = uvDe(cx, cy, x, y);
         out.uv.push(u, v);
         out.b.push(m.b[t * 4], m.b[t * 4 + 1], m.b[t * 4 + 2], m.b[t * 4 + 3]);

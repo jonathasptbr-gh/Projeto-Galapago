@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, smoothstep, sorteio } from './sim/rng';
+import { encadearRemendo, remendar } from './remendo';
 
 /**
  * NUVENS — textura compartilhada pelo céu e pelo chão.
@@ -90,33 +91,18 @@ export function criarNuvens(): NuvensUniforms {
  * anda quando o deslocamento muda.
  */
 export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    shader.uniforms.tNuvem = uni.tNuvem;
-    shader.uniforms.uNuvemOff = uni.uNuvemOff;
-    shader.uniforms.uNuvemForca = uni.uNuvemForca;
-    shader.uniforms.uNuvemEscala = uni.uNuvemEscala;
-    shader.uniforms.uNuvemTinta = uni.uNuvemTinta;
-    shader.vertexShader =
-      // `modelMatrix` já vem no prelúdio do three: redeclarar quebra o shader.
-      'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nvarying vec2 vNuvemXZ;\n' +
-      shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
+  encadearRemendo(mat, 'nuvem', (shader) => remendar(shader, {
+    uniforms: { ...uni },
+    // `modelMatrix` já vem no prelúdio do three: redeclarar quebra o shader.
+    verticeDecl: 'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nvarying vec2 vNuvemXZ;\n',
+    vertice: [['#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vNuvemXZ = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;
       #else
         vNuvemXZ = (modelMatrix * vec4(transformed, 1.0)).xz;
-      #endif`
-    );
-    shader.fragmentShader =
-      'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nuniform vec3 uNuvemTinta;\nvarying vec2 vNuvemXZ;\n' +
-      shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
+      #endif`]],
+    fragmentoDecl: 'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nuniform vec3 uNuvemTinta;\nvarying vec2 vNuvemXZ;\n',
+    fragmento: [['#include <color_fragment>', `#include <color_fragment>
       float nuvemMascara = texture2D(tNuvem, vNuvemXZ * uNuvemEscala + uNuvemOff).r;
       // DENSIDADE CONTÍNUA (2026-11-29): a rampa larga substitui o limiar em
       // 0,5 com borda que encolhia no céu limpo. Aquele limiar virava um
@@ -126,9 +112,6 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
       float sombraNuvem = smoothstep(0.28, 0.82, nuvemMascara);
       // Tinta preta = 1 - força × sombra; colorida, o canal da tinta
       // escurece menos (sombra azulada, E6).
-      diffuseColor.rgb *= mix(vec3(1.0), uNuvemTinta, uNuvemForca * sombraNuvem);`
-    );
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|nuvem`;
+      diffuseColor.rgb *= mix(vec3(1.0), uNuvemTinta, uNuvemForca * sombraNuvem);`]],
+  }));
 }

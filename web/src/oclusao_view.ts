@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { glslHash } from './glsl_comum';
+import { encadearRemendo, remendar } from './remendo';
+import { numero, positivo, registro } from './sim/cfg';
 
 /**
  * OCLUSÃO DA VEGETAÇÃO — UM CONE SÓ, NOS DOIS ZOOMS (revisão de 2026-12-01).
@@ -20,8 +23,7 @@ import * as THREE from 'three';
  * curto com alcance proporcional ao zoom. Agora é o cone do íntimo, inteiro,
  * até a câmera — o mesmo desenho nos dois zooms.
  *
- * O patch encadeia o `onBeforeCompile` anterior (vento, folhagem, neve) e
- * sufixa a assinatura de programa.
+ * O patch encadeia os anteriores (vento, folhagem, neve; `remendo.ts`).
  */
 
 export interface OclusaoCfg {
@@ -62,28 +64,20 @@ export interface UniformesOclusao {
  */
 export type TipoOclusao = 'folha' | 'casca' | 'fruto';
 
-function registro(v: unknown): Record<string, unknown> | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-}
-
-function positivo(v: unknown, padrao: number): number {
-  const n = typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-  return n > 0 ? n : padrao;
-}
-
 function angulo(v: unknown, padrao: number): number {
-  const n = typeof v === 'number' && Number.isFinite(v) ? v : padrao;
+  const n = numero(v, padrao);
   return n > 0 && n < 90 ? n : padrao;
 }
 
-function secao(cfg: unknown): Record<string, unknown> {
+/** A seção `clareira` do cfg, ou ele mesmo (quem já passa só a seção). */
+function secaoClareira(cfg: unknown): Record<string, unknown> {
   const raiz = registro(cfg) ?? {};
   return registro(raiz.clareira) ?? raiz;
 }
 
 /** Resolve o cfg parcial contra a reserva; lixo cai na reserva. */
 export function lerOclusao(cfg: unknown): OclusaoResolvida {
-  const c = secao(cfg);
+  const c = secaoClareira(cfg);
   const p = OCLUSAO_PADRAO;
   const r: OclusaoResolvida = {
     cone_angulo_graus: angulo(c.cone_angulo_graus, p.cone_angulo_graus),
@@ -163,9 +157,7 @@ uniform float uOclusaoConeRaioMin;
 uniform float uOclusaoConeFolga;
 uniform float uOclusaoTroncoMinY;
 varying vec3 vOclusaoMundo;
-float hashOclusao(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-}
+${glslHash('hashOclusao')}
 `;
 
 /**
@@ -204,24 +196,12 @@ export function aplicarOclusao(
   u: UniformesOclusao,
   tipo: TipoOclusao
 ): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    for (const nome of Object.keys(u) as (keyof UniformesOclusao)[]) {
-      shader.uniforms[nome] = u[nome];
-    }
-    const fruto = tipo === 'fruto';
-    shader.vertexShader = (fruto ? VERTICE_DECL_FRUTO : VERTICE_DECL) + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      fruto ? VERTICE_CODIGO_FRUTO : VERTICE_CODIGO
-    );
-    shader.fragmentShader = (fruto ? FRAGMENTO_DECL_FRUTO : '') + FRAGMENTO_DECL + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      fragmentoOclusao(tipo)
-    );
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|oclusao-${tipo}`;
+  const fruto = tipo === 'fruto';
+  encadearRemendo(mat, `oclusao-${tipo}`, (shader) => remendar(shader, {
+    uniforms: { ...u },
+    verticeDecl: fruto ? VERTICE_DECL_FRUTO : VERTICE_DECL,
+    vertice: [['#include <begin_vertex>', fruto ? VERTICE_CODIGO_FRUTO : VERTICE_CODIGO]],
+    fragmentoDecl: (fruto ? FRAGMENTO_DECL_FRUTO : '') + FRAGMENTO_DECL,
+    fragmento: [['#include <color_fragment>', fragmentoOclusao(tipo)]],
+  }));
 }

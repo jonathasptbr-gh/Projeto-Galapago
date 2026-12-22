@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { encadearRemendo, remendar } from './remendo';
+import { fracao, positivo, registro, secao, triploAparado } from './sim/cfg';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 
 /**
@@ -10,14 +12,12 @@ import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
  * Este patch amostra o MESMO splat da `sim/superficie.ts` na posição de MUNDO
  * do objeto e mistura um branco-azulado onde a face aponta para cima e o chão
  * em volta já tem neve. Nada de material novo, textura nova ou malha nova: é um
- * `onBeforeCompile` num Lambert que já existe.
+ * remendo num Lambert que já existe.
  *
  * Detalhes que importam:
  *
- * - **Encadeia o patch anterior**: a casca do `makeBarkMaterial` (`world.ts`) já tem o patch de
- *   vento (`casca-vento`). O `onBeforeCompile` de antes roda primeiro e a
- *   assinatura de programa é preservada como prefixo — sem isso os dois
- *   materiais dividiriam o mesmo programa em cache.
+ * - **Encadeia o patch anterior** (`remendo.ts`): a casca do
+ *   `makeBarkMaterial` (`world.ts`) já tem o patch de vento (`casca-vento`).
  * - **A âncora é o primeiro `#include <begin_vertex>`**: como o patch de vento
  *   substitui esse include por um bloco que começa com ele, o nosso código cai
  *   ANTES do deslocamento do vento. É o que se quer: a neve fica presa ao
@@ -75,48 +75,14 @@ interface Resolvido {
 /** Largura do `smoothstep` da neve em R (constante de shader, como o resto). */
 const RAMPA = 0.22;
 
-/** Registro não-array, para as seções do cfg. */
-function registro(v: unknown): Record<string, unknown> | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-}
-
-/** Fração 0..1; lixo cai na reserva. */
-function fracao(v: unknown, padrao: number): number {
-  const n = typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-  return Math.min(1, Math.max(0, n));
-}
-
-/** Número positivo (grão); zero/negativo cai na reserva. */
-function positivo(v: unknown, padrao: number): number {
-  const n = typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-  return n > 0 ? n : padrao;
-}
-
-/** Cor 0..1 de três componentes. */
-function triplo(v: unknown, padrao: [number, number, number]): [number, number, number] {
-  if (!Array.isArray(v) || v.length < 3) return [padrao[0], padrao[1], padrao[2]];
-  return [
-    fracao(v[0], padrao[0]),
-    fracao(v[1], padrao[1]),
-    fracao(v[2], padrao[2]),
-  ];
-}
-
-/** Acha a seção do cfg: `neve_objetos` na raiz ou `visual.neve_objetos`; sem ela, vazia (reserva). */
-function secao(cfg: unknown): Record<string, unknown> {
-  const raiz = registro(cfg) ?? {};
-  const visual = registro(raiz.visual) ?? {};
-  return registro(raiz.neve_objetos) ?? registro(visual.neve_objetos) ?? {};
-}
-
 /** Resolve o cfg parcial contra o `NEVE_PADRAO` (nada quebra com lixo). */
 export function lerNeveObjetos(cfg: unknown): Resolvido {
-  const c = secao(cfg);
+  const c = registro(registro(cfg)?.neve_objetos) ?? secao(secao(cfg, 'visual'), 'neve_objetos');
   const p = NEVE_PADRAO;
   return {
     limiar_normal: fracao(c.limiar_normal, p.limiar_normal!),
     limiar_neve: fracao(c.limiar_neve, p.limiar_neve!),
-    cor: triplo(c.cor, p.cor!),
+    cor: triploAparado(c.cor, p.cor!),
     forca: fracao(c.forca, p.forca!),
     grao: positivo(c.grao, p.grao!),
     // O ruído nunca pode virar a rampa: com borda > RAMPA o par do smoothstep
@@ -178,7 +144,7 @@ const FRAGMENTO_CODIGO = `#include <color_fragment>
 
 /**
  * Aplica a neve num `MeshLambertMaterial` que já pode ter outro patch (o vento
- * do `barkMat`): o `onBeforeCompile` de antes roda primeiro e não é alterado.
+ * do `barkMat`).
  *
  * `chao` são os uniforms VIVOS do `chao_view.ts` — splat, detalhe, canto e
  * tamanho entram por REFERÊNCIA, então o upload do splat continua sendo um só.
@@ -204,20 +170,13 @@ export function aplicarNeveNoObjeto(
     uNeveCor: { value: new THREE.Vector3(c.cor[0], c.cor[1], c.cor[2]) },
   };
 
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    for (const nome of Object.keys(uniforms)) shader.uniforms[nome] = uniforms[nome];
-
-    shader.vertexShader = VERTICE_DECL + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
-    shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', FRAGMENTO_CODIGO);
-  };
-
-  // Programa próprio sem perder a chave do patch anterior (o vento do tronco).
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|neve-obj`;
+  encadearRemendo(mat, 'neve-obj', (shader) => remendar(shader, {
+    uniforms,
+    verticeDecl: VERTICE_DECL,
+    vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
+    fragmentoDecl: FRAGMENTO_DECL,
+    fragmento: [['#include <color_fragment>', FRAGMENTO_CODIGO]],
+  }));
 
   return uniforms;
 }

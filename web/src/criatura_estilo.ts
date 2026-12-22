@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { EstiloCriatura } from './estilo';
+import { encadearRemendo } from './remendo';
 
 /**
  * E7: pinta o pelo do Lobo.glb, não o modelo. O GLB não tem textura/UV:
@@ -36,11 +37,7 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
     ) },
   };
   for (const mat of materiais) {
-    const antes = mat.onBeforeCompile;
-    // Captura ANTES de trocar onBeforeCompile: o padrão do three lê a função.
-    const chaveAnterior = mat.customProgramCacheKey();
-    mat.onBeforeCompile = (shader, renderer) => {
-      antes.call(mat, shader, renderer);
+    encadearRemendo(mat, 'criatura-pintada-e7', (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
@@ -80,8 +77,7 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
         `#include <metalnessmap_fragment>
         metalnessFactor = 0.0;`
       );
-    };
-    mat.customProgramCacheKey = () => `${chaveAnterior}|criatura-pintada-e7`;
+    });
     // Uma compilação inicial; o patch é compartilhado por todas as janelas.
     mat.needsUpdate = true;
   }

@@ -14,8 +14,9 @@ import { ANCORA_COPA } from './pendulo_view';
 import { GLSL_PASSAGEM } from './sim/passagem';
 import { COPA_DEITADA } from './sim/copa_deitada';
 import type { UniformesPassagem } from './flora_vento';
+import { encadearRemendo, remendar } from './remendo';
 
-/** Quanto a ponta abre (u) quando o animal passa (a do R6, `FORMA_COPA_CAIDA`). */
+/** Quanto a ponta da copa caída abre (u) quando o animal passa. */
 export const ABRE_COPA_CAIDA = 0.2;
 
 const f3 = (n: number): string => n.toFixed(3);
@@ -35,17 +36,12 @@ export const GLSL_COPA_DEITADA = `#ifdef USE_INSTANCING
 
 /** Troca a dobra da copa pela passagem (logo depois do `makeLeafMaterial`, antes do resto da cadeia). */
 export function aplicarCopaDeitada(mat: THREE.MeshLambertMaterial, passagem: UniformesPassagem): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
+  encadearRemendo(mat, 'copa-deitada', (shader) => {
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('copa deitada: o material não é a copa rígida');
-    shader.uniforms.uPassagem = passagem.uPassagem;
-    shader.uniforms.uPassagemCaixa = passagem.uPassagemCaixa;
-    shader.uniforms.uPassagemGrupos = passagem.uPassagemGrupos;
-    shader.vertexShader = shader.vertexShader
-      .replace(ANCORA_COPA, GLSL_COPA_DEITADA)
-      .replace('void main() {', `${GLSL_PASSAGEM}\nvoid main() {`);
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|copa-deitada`;
+    const { uPassagem, uPassagemCaixa, uPassagemGrupos } = passagem;
+    remendar(shader, {
+      uniforms: { uPassagem, uPassagemCaixa, uPassagemGrupos },
+      vertice: [[ANCORA_COPA, GLSL_COPA_DEITADA], ['void main() {', `${GLSL_PASSAGEM}\nvoid main() {`]],
+    });
+  });
 }
