@@ -11,6 +11,7 @@
  * linhas).
  */
 
+import { fracao } from './sim/cfg';
 import {
   AVANCO_MAX, INCL_MIN, MICRO_ESCALAS, MICRO_GANHO, MICRO_PESOS_FINO, MICRO_PESOS_LARGO, ONDA_AMP,
   ONDA_ESPERA, ONDA_PERIODOS, ONDA_PESOS, RECUO_MAX,
@@ -51,7 +52,7 @@ export function definirOndaDoPerfil(ligada: boolean): void {
 
 /** A7e: a ondulação some com a cheia (0 sem cheia, 1 cheia inteira). */
 export function definirCheiaDaBeira(peso: number): void {
-  pesoDaCheia = Number.isFinite(peso) ? Math.min(1, Math.max(0, peso)) : 0;
+  pesoDaCheia = fracao(peso, 0);
   aplicarOnda();
 }
 

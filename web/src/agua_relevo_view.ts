@@ -29,6 +29,8 @@ import {
   AVANCO_MAX_GLSL, BEIRA_VIVA_GLSL, atualizarBeiraViva, definirCheiaDaBeira, definirOndaDoPerfil, uniformsBeira,
 } from './beira_viva_view';
 import { pesoCheia } from './sim/chuva_agua';
+import { fracao } from './sim/cfg';
+import { clamp01 } from './sim/rng';
 import { OTIM } from './otim';
 import { comChavesDaAgua, definesDaAgua, texturaDaCaustica } from './agua_medicao';
 import { comContornoNaLinha } from './agua_contorno_linha';
@@ -216,7 +218,7 @@ export interface FluidezQuadro {
 }
 
 export function atualizarFluidezAgua(f: FluidezQuadro): void {
-  luzAgua.uAguaChuva.value = Math.max(0, Math.min(1, f.chuva));
+  luzAgua.uAguaChuva.value = clamp01(f.chuva);
   const c = f.criatura;
   if (c) {
     luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, 0);
@@ -484,7 +486,7 @@ function aplicarPesoCheia(m: THREE.Material): void {
  * dela, até sumir (sem desenho) com a cheia inteira.
  */
 export function definirPesoCheia(peso: number): void {
-  const p = Number.isFinite(peso) ? Math.min(1, Math.max(0, peso)) : 0;
+  const p = fracao(peso, 0);
   if (p === pesoCheiaAtual) return;
   pesoCheiaAtual = p;
   definirCheiaDaBeira(p);

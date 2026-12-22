@@ -32,6 +32,7 @@
  * `beira_viva_view.ts`) e esta conta dão o mesmo campo. Sem `Math.random`.
  * Só desenho e flora: nível, travessia, respingos e hidráulica não mudam.
  */
+import { clamp01 } from './rng';
 
 /** Amplitude da ondulação (u) com fator 1 (rio correndo). Operador: ~2 cm. */
 export const ONDA_AMP = 0.02;
@@ -131,7 +132,7 @@ export function formaMicro(x: number, z: number, grao: number): number {
   const rx = 0.8 * x - 0.6 * z, rz = 0.6 * x + 0.8 * z;
   const o2 = beiraRuido(rx * e2 + 3.1, rz * e2 + 3.1);
   const o3 = beiraRuido(rz * e3 + 7.7, -rx * e3 + 7.7);
-  const g = Math.min(1, Math.max(0, grao));
+  const g = clamp01(grao);
   const w1 = MICRO_PESOS_LARGO[0] + (MICRO_PESOS_FINO[0] - MICRO_PESOS_LARGO[0]) * g;
   const w2 = MICRO_PESOS_LARGO[1] + (MICRO_PESOS_FINO[1] - MICRO_PESOS_LARGO[1]) * g;
   const w3 = MICRO_PESOS_LARGO[2] + (MICRO_PESOS_FINO[2] - MICRO_PESOS_LARGO[2]) * g;
@@ -172,11 +173,11 @@ export interface TipoBeira {
  * ondulação fraca.
  */
 export function fatorOndulacao(t: Pick<TipoBeira, 'lago' | 'corrente' | 'varzea' | 'banhado' | 'laje'>): number {
-  const c = Math.min(1, Math.max(0, t.corrente));
-  const l = Math.min(1, Math.max(0, t.lago));
+  const c = clamp01(t.corrente);
+  const l = clamp01(t.lago);
   const agitacao = (FATOR_REMANSO + (1 - FATOR_REMANSO) * c) * (1 - l) + FATOR_LAGO * l;
-  const brejo = Math.min(1, Math.max(0, Math.max(t.varzea, t.banhado)));
-  const laje = Math.min(1, Math.max(0, t.laje));
+  const brejo = clamp01(Math.max(t.varzea, t.banhado));
+  const laje = clamp01(t.laje);
   return agitacao * (1 - BREJO_TIRA * brejo) * (1 - LAJE_TIRA * laje);
 }
 
@@ -186,9 +187,9 @@ export function fatorOndulacao(t: Pick<TipoBeira, 'lago' | 'corrente' | 'varzea'
  * gramado e na beira comum; no barranco a inclinação alta já segura a linha.
  */
 export function receitaDaBeira(t: TipoBeira, inclinacao: number): ReceitaBeira {
-  const brejo = Math.min(1, Math.max(0, Math.max(t.varzea, t.banhado)));
+  const brejo = clamp01(Math.max(t.varzea, t.banhado));
   const amp = MICRO_COMUM + 0.018 * t.cascalho + 0.01 * brejo + 0.006 * t.lago - 0.004 * t.gramado - 0.004 * t.laje;
-  const grao = Math.min(1, Math.max(0, 0.5 + 0.5 * t.cascalho - 0.5 * brejo));
+  const grao = clamp01(0.5 + 0.5 * t.cascalho - 0.5 * brejo);
   return {
     incl: Math.max(INCL_MIN, Number.isFinite(inclinacao) ? inclinacao : INCL_MIN),
     fator: fatorOndulacao(t),
@@ -230,9 +231,9 @@ export type TipoOnda = Pick<TipoBeira, 'lago' | 'corrente' | 'varzea' | 'banhado
 
 /** Ritmo da ondulação 0..1 pela corrente: 0 no lago e no remanso, 1 na corredeira; o brejo freia. */
 export function ritmoDaOndulacao(t: Pick<TipoBeira, 'lago' | 'corrente' | 'varzea' | 'banhado'>): number {
-  const c = Math.min(1, Math.max(0, t.corrente));
-  const l = Math.min(1, Math.max(0, t.lago));
-  const brejo = Math.min(1, Math.max(0, Math.max(t.varzea, t.banhado)));
+  const c = clamp01(t.corrente);
+  const l = clamp01(t.lago);
+  const brejo = clamp01(Math.max(t.varzea, t.banhado));
   return c * (1 - l) * (1 - BREJO_RITMO * brejo);
 }
 
@@ -273,13 +274,13 @@ export function ondulacaoEm(x: number, z: number, t: number, fator: number, onda
   if (!(fator > 0)) return 0;
   const m = Math.hypot(onda.c, onda.s);
   if (m < 1e-4) return 0;
-  const sumico = Math.min(1, Math.max(0, (m - 0.2) / 0.6));
+  const sumico = clamp01((m - 0.2) / 0.6);
   const c1 = onda.c / m, s1 = onda.s / m;
   // Harmônicos: (cos kθ, sen kθ) pelo produto complexo.
   const c2 = c1 * c1 - s1 * s1, s2 = 2 * c1 * s1;
   const c3 = c2 * c1 - s2 * s1, s3 = c2 * s1 + s2 * c1;
   const zs: ReadonlyArray<readonly [number, number]> = [[c1, s1], [c2, s2], [c3, s3]];
-  const r = Math.min(1, Math.max(0, onda.ritmo));
+  const r = clamp01(onda.ritmo);
   const { pesos, fases } = tremEm(x, z);
   let soma = 0;
   for (let i = 0; i < 3; i++) {

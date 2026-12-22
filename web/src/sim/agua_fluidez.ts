@@ -12,6 +12,7 @@
 
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
 import { ALTURA_PEDRA, correntezaNoObstaculo, secaoPedra, secaoTronco, type Capsula, type Correnteza, type SecaoNaAgua } from './agua_esteira';
+import { smoothstep } from './rng';
 
 /** Velocidade mínima da correnteza (u/s): rio plano ainda escorre. */
 export const CORRENTEZA_MIN = 0.3;
@@ -22,11 +23,6 @@ const GANHO_MANNING = 3.2;
 /** Faixa de declive onde a água vira branca (≈ p88 → p97 da semente 42). */
 export const CORREDEIRA_INICIO = 0.05;
 export const CORREDEIRA_CHEIA = 0.12;
-
-function suave(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 
 /**
  * Velocidade da correnteza (u/s) pelo declive do nível (queda por unidade de
@@ -42,7 +38,7 @@ export function velocidadeCorrenteza(declive: number, tipo: 'lago' | 'rio' = 'ri
 /** Água branca 0..1: zero no rio calmo, cheia onde o nível cai rápido. */
 export function corredeira(declive: number, tipo: 'lago' | 'rio' = 'rio'): number {
   if (tipo === 'lago' || !Number.isFinite(declive)) return 0;
-  return suave(CORREDEIRA_INICIO, CORREDEIRA_CHEIA, declive);
+  return smoothstep(CORREDEIRA_INICIO, CORREDEIRA_CHEIA, declive);
 }
 
 /**
@@ -106,17 +102,17 @@ export function fluxoVisual(
     const s = rx * b.dx + rz * b.dz;
     const l = -rx * b.dz + rz * b.dx;
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
-    const dentro = 1 - suave(b.margem, b.margem + PLUMA_MISTURA, r);
+    const dentro = 1 - smoothstep(b.margem, b.margem + PLUMA_MISTURA, r);
     if (dentro <= 0) continue;
     const w0 = b.meiaLargura * 1.3;
     const w = w0 + Math.max(0, s) * tg;
-    const lateral = 1 - suave(w, w + b.meiaLargura * 1.5 + Math.max(0, s) * tg, Math.abs(l));
-    const atras = suave(-3 * PLUMA_MISTURA, -1.5 * PLUMA_MISTURA, s);
+    const lateral = 1 - smoothstep(w, w + b.meiaLargura * 1.5 + Math.max(0, s) * tg, Math.abs(l));
+    const atras = smoothstep(-3 * PLUMA_MISTURA, -1.5 * PLUMA_MISTURA, s);
     const alcance = PLUMA_ALCANCE * b.margem;
     // Além do alcance a pluma solta o ponto: não apaga o rio da margem oposta.
-    const k = dentro * lateral * atras * (1 - suave(0.5 * alcance, alcance, s));
+    const k = dentro * lateral * atras * (1 - smoothstep(0.5 * alcance, alcance, s));
     if (k <= 0) continue;
-    const vp = velocidadeCorrenteza(b.declive) * (1 - suave(0, alcance, s));
+    const vp = velocidadeCorrenteza(b.declive) * (1 - smoothstep(0, alcance, s));
     // Leque: radial a partir de uma fonte virtual atrás da boca.
     const s0 = w0 / tg;
     const ls = Math.max(0.1, s + s0);
@@ -140,9 +136,9 @@ export const PROF_RASTRO = 0.03;
  * (o V atrás dela, cresce com a velocidade em u/s). Zero em seco.
  */
 export function rastroCriatura(profundidade: number, velocidade: number): { aneis: number; esteira: number } {
-  const molhado = suave(PROF_RASTRO, PROF_RASTRO + 0.12, profundidade);
+  const molhado = smoothstep(PROF_RASTRO, PROF_RASTRO + 0.12, profundidade);
   if (molhado <= 0) return { aneis: 0, esteira: 0 };
-  return { aneis: molhado, esteira: molhado * suave(0.15, 1.6, Math.max(0, velocidade)) };
+  return { aneis: molhado, esteira: molhado * smoothstep(0.15, 1.6, Math.max(0, velocidade)) };
 }
 
 /** Histórico visual limitado; posições em MUNDO, tempo no relógio da água. */

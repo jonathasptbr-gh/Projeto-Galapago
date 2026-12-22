@@ -1,5 +1,7 @@
 /** A5d: gotas balísticas de caminhada. Só apresentação, não altera a água.
  * Pool e memória das patas reutilizados; coordenadas sempre em MUNDO. */
+import { clamp01 } from './rng';
+
 export const MAX_RESPINGOS = 96;
 export const GRAVIDADE_RESPINGO = 7;
 export interface PerfilRespingos { max: number; gotas: number }
@@ -25,7 +27,7 @@ export function nivelContatoRespingo(q: {
 }): number | null {
   const fixa = q.nivelFixo !== null && Number.isFinite(q.nivelFixo) ? q.nivelFixo : null;
   const viva = q.nivelVivo !== null && Number.isFinite(q.nivelVivo) ? q.nivelVivo : null;
-  const peso = Math.min(1, Math.max(0, q.pesoAguaEditavel));
+  const peso = clamp01(q.pesoAguaEditavel);
   const nivel = fixa !== null && peso < 1
     ? viva !== null ? fixa + (viva - fixa) * peso : fixa
     : viva;

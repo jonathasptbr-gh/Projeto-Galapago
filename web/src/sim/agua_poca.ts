@@ -22,6 +22,7 @@
 
 import { CORRENTEZA_MAX } from './agua_fluidez';
 import { MARGEM_MAX, obraDistanciaMargem } from './agua_margem';
+import { clamp01, smoothstep } from './rng';
 
 /**
  * Profundidade (u) onde a linha d'água da poça é desenhada. A7b: 3 → 6 mm — a
@@ -45,11 +46,6 @@ export const CORREDEIRA_GRADE_CHEIA = 1.6;
 /** Teto da corredeira da grade (a película é rasa: menos branca que um rio). */
 export const CORREDEIRA_GRADE_MAX = 0.6;
 
-function suave(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
 /** Água que conta como empoçada (beira pelo plano do nível), pela célula mais funda ao lado. */
 export const EMPOCADA_INICIO = 0.02;
 export const EMPOCADA_CHEIA = 0.08;
@@ -59,7 +55,7 @@ export const SECO_FORA = -0.1;
 
 /** 0..1: o quanto a água em volta do vértice é empoçada (pela célula mais funda ao lado). */
 export function pesoEmpocada(profMax: number): number {
-  return suave(EMPOCADA_INICIO, EMPOCADA_CHEIA, profMax);
+  return smoothstep(EMPOCADA_INICIO, EMPOCADA_CHEIA, profMax);
 }
 
 /**
@@ -104,7 +100,7 @@ export function suavizarProfundidade(
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const p = prof[i];
-    const w = Math.min(1, Math.max(0, peso[i]));
+    const w = clamp01(peso[i]);
     if (!Number.isFinite(p)) out[i] = Number.NaN;
     // Molhado: só o desvio do desfoque volta (a profundidade funda fica).
     else if (p > LIMIAR_MARGEM_POCA) out[i] = p + (a[i] - base[i]) * w;
@@ -193,7 +189,7 @@ export function celulaDaCheia(nivel: number, nivelZona: number): boolean {
  * continua alagada e o baixio junto dela enche até o nível.
  */
 export function profundidadeCheia(nivel: number, chao: number, pocaPlana: number, peso: number): number {
-  const w = Math.min(1, Math.max(0, peso));
+  const w = clamp01(peso);
   if (!(w > 0) || !Number.isFinite(nivel - chao)) return pocaPlana;
   return Math.max(pocaPlana, pocaPlana + (nivel - chao - pocaPlana) * w);
 }
@@ -209,7 +205,7 @@ export function fluxoVisualGrade(fx: number, fz: number, prof: number): [number,
   const v = FATOR_VEL_GRADE * q / Math.max(prof, PROF_FLUXO_MIN);
   if (v < VEL_GRADE_PARADA) return [0, 0, 0, 0];
   const vel = Math.min(CORRENTEZA_MAX, v);
-  const corr = suave(CORREDEIRA_GRADE_INICIO, CORREDEIRA_GRADE_CHEIA, vel) * CORREDEIRA_GRADE_MAX;
+  const corr = smoothstep(CORREDEIRA_GRADE_INICIO, CORREDEIRA_GRADE_CHEIA, vel) * CORREDEIRA_GRADE_MAX;
   return [fx / q, fz / q, vel, corr];
 }
 
@@ -223,7 +219,7 @@ export function misturarFluxos(
   b: readonly [number, number, number, number],
   pesoA: number,
 ): [number, number, number, number] {
-  const w = Math.min(1, Math.max(0, pesoA));
+  const w = clamp01(pesoA);
   const vx = a[0] * a[2] * w + b[0] * b[2] * (1 - w);
   const vz = a[1] * a[2] * w + b[1] * b[2] * (1 - w);
   const v = Math.hypot(vx, vz);

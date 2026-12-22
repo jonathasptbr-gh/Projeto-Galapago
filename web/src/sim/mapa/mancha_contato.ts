@@ -28,7 +28,7 @@
 import type { ItemFlora } from '../flora_plano';
 import { ESPECIES_F2, malhaDaEspecieF2 } from '../flora_f2';
 import type { PlantaBeira } from './beira_plantas';
-import { hash2 } from './ruido';
+import { clamp01, hash2, smoothstep } from './ruido';
 import { TAMANHO_CHUNK } from './campo';
 import { moitasDaMataDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 
@@ -184,7 +184,7 @@ export function plantasDeAbrigo(itens: readonly ItemFlora[]): PlantaChao[] {
  * volta ao pé, mais fraca e mais difusa — nunca some.
  */
 export function manchaComSol(preset: { forca: number; alcance: number }, sol: number): { forca: number; alcance: number; desvio: number } {
-  const s = Math.min(1, Math.max(0, sol));
+  const s = clamp01(sol);
   const M = MANCHA_CONTATO;
   return {
     forca: preset.forca * (M.forcaSemSol + (1 - M.forcaSemSol) * s),
@@ -251,8 +251,7 @@ export function abrigoDePlantasEm(plantas: readonly PlantaChao[], x: number, z: 
   for (const q of plantas) {
     const d = Math.hypot(x - q.x, z - q.z);
     if (d >= q.raio * 1.15) continue;
-    const t = Math.min(1, Math.max(0, (d - q.raio * 0.8) / (q.raio * 0.35)));
-    const v = 1 - t * t * (3 - 2 * t);
+    const v = 1 - smoothstep(0, 1, (d - q.raio * 0.8) / (q.raio * 0.35));
     if (v > melhor) melhor = v;
   }
   return melhor;

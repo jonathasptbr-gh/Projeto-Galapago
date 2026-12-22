@@ -3,15 +3,14 @@ import {
   ATRITO,
   Agua,
   CORRENTE,
-  type Cfg,
   ENCHARCA,
   ESCOA_MIN,
   EVAPORA,
   GRAVIDADE,
-  PADRAO,
   SECA_UMIDADE,
   SECO,
   SUAVE_FLUXO,
+  SUBPASSO_MAX,
   fatorEscoa,
   VIZINHOS,
 } from '../src/sim/agua';
@@ -43,12 +42,12 @@ function pertoV(veio: Vec2, esperado: Vec2, tol = 0.001): void {
 }
 
 /** cfg que desliga a evaporação (a conservação é testada sem ela). */
-function semEvap(): Cfg {
+function semEvap(): Record<string, unknown> {
   return { campo: { evaporacao: 0.0 } };
 }
 
 /** Rampa de norte (alta) para sul (baixa) com uma bacia no meio. */
-function rampa(w = 9, h = 12, cfg: Cfg = {}): Agua {
+function rampa(w = 9, h = 12, cfg: Record<string, unknown> = {}): Agua {
   const g = new Agua(w, h, cfg);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -165,24 +164,13 @@ function subpassoCompleto(g: Agua, dt: number): void {
 }
 
 describe('campo de água', () => {
-  it('dados/agua.json tem as seções e os números do PADRAO', () => {
+  it('dados/agua.json tem os números das reservas EVAPORA e SUBPASSO_MAX', () => {
     expect(typeof dados).toBe('object');
     expect(dados).not.toBeNull();
     expect(typeof dados._leia).toBe('string');
     expect(dados._leia.length).toBeGreaterThan(0);
-    const esperado: Record<string, string[]> = {
-      campo: ['evaporacao', 'subpasso_max'],
-    };
-    for (const secao of Object.keys(esperado)) {
-      expect(dados).toHaveProperty(secao);
-      const valores = (dados as unknown as Record<string, Record<string, number>>)[secao];
-      expect(typeof valores).toBe('object');
-      const padrao = PADRAO[secao] as Record<string, number>;
-      for (const chave of esperado[secao]) {
-        expect(valores).toHaveProperty(chave);
-        perto(valores[chave], padrao[chave], 0.000001);
-      }
-    }
+    expect(dados.campo.evaporacao).toBe(EVAPORA);
+    expect(dados.campo.subpasso_max).toBe(SUBPASSO_MAX);
   });
 
   it('indice, dentro, chao, agua, total e campo', () => {
@@ -285,7 +273,7 @@ describe('campo de água', () => {
     const g = new Agua(1, 1);
     g.definirAgua({ x: 0, y: 0 }, 0.2);
     for (let i = 0; i < 200; i++) g.passo(0.05);
-    // 10 s na taxa do PADRAO (0,006/s → 0,2 − 0,06).
+    // 10 s na taxa de EVAPORA.
     perto(g.agua[0], 0.2 - EVAPORA * 10.0, 0.001);
   });
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MANCHA_CONTATO, MANCHA_PADRAO, manchaComSol } from './sim/mapa/mancha_contato';
+import { smoothstep } from './sim/rng';
 
 /**
  * R14: a MANCHA DE CONTATO (`sim/mapa/mancha_contato`), a sombra do sol do
@@ -38,8 +39,7 @@ export const LARGURA_SOMBRA_ARBUSTO = 1.3;
  * sol da mancha; `dirSol` é a direção do astro (do chão para o sol).
  */
 export function solDaMancha(forcaSolVisivel: number): number {
-  const t = Math.min(1, Math.max(0, (forcaSolVisivel - 0.35) / 0.45));
-  return t * t * (3 - 2 * t);
+  return smoothstep(0, 1, (forcaSolVisivel - 0.35) / 0.45);
 }
 
 export function atualizarSolDaMancha(forcaSolVisivel: number, dirSol: { x: number; z: number }): void {

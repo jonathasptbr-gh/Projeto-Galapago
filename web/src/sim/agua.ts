@@ -37,17 +37,15 @@
  * única vez), sem cópia do array inteiro por subpasso — os fluxos já foram
  * calculados antes de aplicar.
  *
- * A evaporação e o subpasso vêm da seção `campo` de `dados/agua.json`; o
- * `PADRAO` abaixo repete os MESMOS valores (cfg ausente, parcial ou inválido
- * não quebra). Os outros números da física são as constantes do topo deste
- * arquivo. `versao` incrementa quando o campo muda (o desenho só reenvia a
- * textura então).
+ * A evaporação e o subpasso vêm da seção `campo` de `dados/agua.json`;
+ * `EVAPORA` e `SUBPASSO_MAX` repetem os MESMOS valores (cfg ausente, parcial ou
+ * inválido não quebra). Os outros números da física são as constantes do topo
+ * deste arquivo. `versao` incrementa quando o campo muda (o desenho só reenvia
+ * a textura então).
  */
 
+import { numero, secao } from './cfg';
 import { type Vec2, type Vec2i, clamp, distance, length, mul, normalized } from './vec';
-
-/** Configuração em forma de dicionário (as seções do JSON). */
-export type Cfg = Record<string, unknown>;
 
 /** Gravidade dos canos virtuais (unidades/s²). */
 export const GRAVIDADE = 9.0;
@@ -127,14 +125,6 @@ export const SUAVE_FLUXO = 2.0;
 /** Abaixo disto a direção prescrita do rio é "sem fluxo". */
 export const MIN_DIR = 0.0001;
 
-/** Reserva do JSON (mesmos valores), usada com cfg ausente, parcial ou inválido. */
-export const PADRAO: Cfg = {
-  campo: {
-    evaporacao: 0.0015,
-    subpasso_max: 0.05,
-  },
-};
-
 /**
  * VAU (2026-12-04): rio e lago são andáveis. Até `VAU_RASO` de água a marcha é
  * normal; daí até `PROF_NADO` cai linearmente até `FATOR_NADO`; mais fundo que
@@ -165,37 +155,6 @@ export interface CampoAgua {
   agua: number;
   umidade: number;
   fluxo: Vec2;
-}
-
-/** Valor que é dicionário (e não array) — equivalente a `TYPE_DICTIONARY`. */
-function registro(v: unknown): Cfg | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Cfg) : null;
-}
-
-/** Cópia profunda de um valor de configuração. */
-function clonar(v: unknown): unknown {
-  const r = registro(v);
-  if (!r) return Array.isArray(v) ? v.map(clonar) : v;
-  const out: Cfg = {};
-  for (const chave of Object.keys(r)) out[chave] = clonar(r[chave]);
-  return out;
-}
-
-/**
- * Mescla `sobre` no `base`, seção a seção (cfg parcial é aceito). Valor de tipo
- * errado que não seja dicionário sobrescreve; `secao` cai na reserva.
- */
-function mesclar(base: Cfg, sobre: unknown): Cfg {
-  const out = clonar(base) as Cfg;
-  const s = registro(sobre);
-  if (!s) return out;
-  for (const chave of Object.keys(s)) {
-    const v = s[chave];
-    const atual = registro(out[chave]);
-    const novo = registro(v);
-    out[chave] = atual && novo ? mesclar(atual, novo) : v;
-  }
-  return out;
 }
 
 /**
@@ -235,12 +194,6 @@ export function medianaPorSelecao(v: Float64Array, m: number): number {
   return (antes + v[k]) / 2;
 }
 
-/** Número da configuração com reserva: valor de tipo errado, NaN ou infinito não contamina. */
-function num(d: Cfg, chave: string, reserva: number): number {
-  const v = d[chave];
-  return typeof v === 'number' && Number.isFinite(v) ? v : reserva;
-}
-
 export class Agua {
   largura: number;
   altura: number;
@@ -267,7 +220,6 @@ export class Agua {
   /** Incrementa quando o campo muda (o desenho só reenvia a textura então). */
   versao = 0;
 
-  private readonly _cfg: Cfg;
   private readonly _viz: Int32Array;
   /** 1 nas células de `rios`: a consulta de quem percorre a grade a cada passo. */
   private readonly _rio: Uint8Array;
@@ -323,10 +275,9 @@ export class Agua {
   constructor(w: number, h: number, cfg: unknown = {}) {
     this.largura = Math.max(1, Math.trunc(w));
     this.altura = Math.max(1, Math.trunc(h));
-    this._cfg = mesclar(PADRAO, cfg);
-    const campo = this.secao('campo');
-    this._evaporacao = Math.max(0.0, num(campo, 'evaporacao', EVAPORA));
-    this._subpassoMax = clamp(num(campo, 'subpasso_max', SUBPASSO_MAX), SUBPASSO_MIN, SUBPASSO_MAX);
+    const campo = secao(cfg, 'campo');
+    this._evaporacao = Math.max(0.0, numero(campo.evaporacao, EVAPORA));
+    this._subpassoMax = clamp(numero(campo.subpasso_max, SUBPASSO_MAX), SUBPASSO_MIN, SUBPASSO_MAX);
     const n = this.largura * this.altura;
     this.chao = new Float32Array(n);
     this.agua = new Float32Array(n);
@@ -1289,15 +1240,5 @@ export class Agua {
     for (const i of pend) {
       if (this._ativos[i] && !this._rio[i]) this._lista.push(i);
     }
-  }
-
-  // --- configuração ---------------------------------------------------------
-
-  /** Seção da configuração (sempre completa: veio do PADRAO mesclado). */
-  private secao(nome: string): Cfg {
-    const s = this._cfg[nome];
-    const r = registro(s);
-    if (r) return r;
-    return registro(PADRAO[nome]) ?? {};
   }
 }

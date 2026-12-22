@@ -16,7 +16,7 @@
  */
 import { indiceNivel, type CampoNiveis } from '../niveis';
 import { TAMANHO_CHUNK } from './campo';
-import { hash2 } from './ruido';
+import { hash2, smoothstep } from './ruido';
 
 export type TipoEdicaoRelevo = 'cratera' | 'aterro';
 
@@ -128,8 +128,7 @@ export function pesoAguaEditavel(selos: readonly EdicaoRelevo[], x: number, z: n
     const d2 = (x - e.x) ** 2 + (z - e.z) ** 2;
     if (d2 >= (r + FAIXA_AGUA) ** 2) continue;
     if (d2 <= (r - FAIXA_AGUA) ** 2) return 1;
-    const t = (r + FAIXA_AGUA - Math.sqrt(d2)) / (2 * FAIXA_AGUA);
-    peso = Math.max(peso, t * t * (3 - 2 * t));
+    peso = Math.max(peso, smoothstep(0, 1, (r + FAIXA_AGUA - Math.sqrt(d2)) / (2 * FAIXA_AGUA)));
   }
   return peso;
 }
@@ -182,8 +181,7 @@ function rebaixo(crs: readonly EdicaoRelevo[], x: number, z: number): number {
  */
 export function terraDeCratera(crs: readonly EdicaoRelevo[], x: number, z: number): number {
   if (!crs.length) return 0;
-  const t = Math.min(1, Math.max(0, (rebaixo(crs, x, z) - 0.08) / 0.3));
-  return t * t * (3 - 2 * t);
+  return smoothstep(0, 1, (rebaixo(crs, x, z) - 0.08) / 0.3);
 }
 
 /** O ponto é fundo de cratera (grama, sub-bosque e árvore não ficam)? */

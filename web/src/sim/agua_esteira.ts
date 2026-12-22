@@ -7,6 +7,7 @@
  * (`contornoAntigoEm`) e os pontos dos botões de teste (pedra, tronco e nado).
  * O RASTRO NA ÁGUA desenhado é o ANTIGO (`agua_relevo_view`).
  */
+import { clamp01, smoothstep } from './rng';
 
 /** Uma cápsula na água: segmento (ax, az) → (bx, bz) de raio `r`. */
 export interface Capsula {
@@ -17,11 +18,6 @@ export interface Capsula {
 export interface Correnteza {
   fx: number; fz: number; v: number;
 }
-
-const suave = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 /**
  * Amostra a correnteza num obstáculo: a mais rápida entre o centro, os pontos
@@ -71,7 +67,7 @@ const escalarCapsula = (c: Capsula, q: number): Capsula => {
 
 /** Fervura de um objeto inteiro abaixo da água, pela lâmina por cima dele (u); 0 a ~0,25 + 0,5·altura. */
 export function fervuraSubmersa(laminaPorCima: number, altura: number): number {
-  return 1 - suave(0, 0.25 + 0.5 * altura, laminaPorCima);
+  return 1 - smoothstep(0, 0.25 + 0.5 * altura, laminaPorCima);
 }
 
 /**
@@ -141,9 +137,9 @@ export function secaoTronco(cap: Capsula, base: number, raio: number, inclina: n
 export function contornoAntigoEm(x: number, z: number, c: Capsula, forca = 1): { d0: number; contato: number; aneis: number } {
   const sx = c.bx - c.ax, sz = c.bz - c.az;
   const l2 = sx * sx + sz * sz;
-  const t = l2 > 1e-9 ? Math.min(1, Math.max(0, ((x - c.ax) * sx + (z - c.az) * sz) / l2)) : 0;
+  const t = l2 > 1e-9 ? clamp01(((x - c.ax) * sx + (z - c.az) * sz) / l2) : 0;
   const d0 = Math.hypot(x - c.ax - sx * t, z - c.az - sz * t) - c.r;
-  const aneis = d0 >= 0 && d0 <= 0.9 ? 0.45 * Math.max(0, Math.min(1, forca)) * (1 - d0 / 0.9) ** 2 : 0;
+  const aneis = d0 >= 0 && d0 <= 0.9 ? 0.45 * clamp01(forca) * (1 - d0 / 0.9) ** 2 : 0;
   return { d0, contato: Math.exp(-((d0 / 0.05) ** 2)), aneis };
 }
 

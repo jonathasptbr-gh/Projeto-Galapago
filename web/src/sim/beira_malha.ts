@@ -18,6 +18,9 @@
  * (`sim/mapa/beira_plantas.cartoesDaBeira`, `grama_view`), que é o que deixa
  * a densidade de touceira fechada caber no orçamento.
  */
+import { misturarHex } from './cor';
+import { sorteio } from './rng';
+import type { V3 } from './v3';
 
 export interface MalhaBeira {
   v: number[];
@@ -33,25 +36,6 @@ const SEMENTE_ESPECIE: Record<EspecieBeira, number> = { Taboa: 2 };
 export const VARIANTES_BEIRA = 2;
 /** Prefixo dos nomes no asset da flora (`Beira_<Especie>_<n>`). */
 export const PREFIXO_BEIRA = 'Beira';
-
-type V3 = [number, number, number];
-
-function sorteio(semente: number): () => number {
-  let s = semente >>> 0 || 1;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-function misturar(a: string, b: string, t: number): string {
-  const ca = parseInt(a.slice(1), 16), cb = parseInt(b.slice(1), 16);
-  const canal = (k: number): number => {
-    const x = (ca >> k) & 255, y = (cb >> k) & 255;
-    return Math.round(x + (y - x) * Math.min(1, Math.max(0, t)));
-  };
-  return `#${((canal(16) << 16) | (canal(8) << 8) | canal(0)).toString(16).padStart(6, '0')}`;
-}
 
 class Construtor {
   v: number[] = [];
@@ -76,7 +60,7 @@ class Construtor {
     };
     for (let s = 0; s < segs; s++) {
       const t0 = s / segs, t1 = (s + 1) / segs;
-      const c0 = misturar(base, ponta, t0), c1 = misturar(base, ponta, t1);
+      const c0 = misturarHex(base, ponta, t0), c1 = misturarHex(base, ponta, t1);
       const a = borda(t0, -1), b = borda(t0, 1);
       if (s === segs - 1) {
         this.tri(a, b, eixo(1), c0, c0, c1);
