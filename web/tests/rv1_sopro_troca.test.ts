@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../src/data/acoes.json';
 import { PX_CELULA } from '../src/streaming_comum';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { dadosDoSopro } from '../src/sim/sopro';
+import { SOPRO_VIDA_ARVORE, passoDoSoproDoBote, soproDoBote, type SoproDoBote } from '../src/sim/sopro';
 import { SoprosBaixos, soproBaixoEm } from '../src/sim/sopro_baixo';
 import { v2, type Vec2 } from '../src/sim/vec';
 
@@ -39,8 +39,10 @@ describe('RV1 — o sopro do pulo na troca de janela', () => {
     c._boteDe = v2(58 * PX, 40 * PX);
     c._boteAte = v2(62 * PX, 40 * PX);
     let origem = { x: 1600, y: -320 };
-    // O pulo: o sopro nasce em mundo (como `ventoDoPulo`).
-    const sopro = { a: localDe(origem, c._boteDe), b: localDe(origem, c._boteAte) };
+    // O pulo: o sopro nasce em mundo (o que o `ventoDoPulo` guarda).
+    const sopro = soproDoBote(origem, c._boteDe, c._boteAte, PX, FORCA);
+    expect(sopro.a).toEqual({ x: 1658, y: -280 });
+    expect(sopro.b).toEqual({ x: 1662, y: -280 });
     const corpoAntes = localDe(origem, c.pos);
     origem = trocar(c, origem, 16, 0);
     // Depois da troca o corpo e o bote em mundo não mudaram: o sopro guardado continua certo.
@@ -49,29 +51,53 @@ describe('RV1 — o sopro do pulo na troca de janela', () => {
     expect(localDe(origem, c._boteAte)).toEqual(sopro.b);
   });
 
+  it('o sopro guardado envelhece quadro a quadro, acaba no fim da vida e zera o uniforme', () => {
+    const saida = new Float32Array(8);
+    let sopro: SoproDoBote | null = soproDoBote({ x: 0, y: 0 }, v2(0, 0), v2(PX, 0), PX, FORCA);
+    for (let q = 1; q <= 5; q++) {
+      sopro = passoDoSoproDoBote(sopro, 1, saida);
+      expect(sopro).not.toBeNull();
+      expect([saida[4], saida[5]]).toEqual([q, Math.fround(FORCA)]);
+    }
+    sopro = passoDoSoproDoBote(sopro, SOPRO_VIDA_ARVORE - 5, saida);
+    expect(sopro).toBeNull();
+    expect(saida[5]).toBe(0);
+    saida[5] = 1;
+    expect(passoDoSoproDoBote(null, 1, saida)).toBeNull();
+    expect(saida[5]).toBe(0);
+  });
+
   it('a onda nas plantas baixas (o sopro de agora e os herdados) é a mesma com ou sem a troca', () => {
     const empurroes = (comTroca: boolean, rebasearSopro: boolean, planta = { x: 45, z: 41 }): number[] => {
       const c = new Corpo(acoes);
-      c._boteDe = v2(40 * PX, 40 * PX);
-      c._boteAte = v2(44 * PX, 40 * PX);
+      c.pos = v2(40 * PX, 40 * PX);
       let origem = { x: 0, y: 0 };
+      let sopro: SoproDoBote | null = null;
+      /** Pula de onde o corpo está (posição local da janela do momento), 4 u para o leste. */
+      const pular = (): void => {
+        c._boteDe = v2(c.pos.x, c.pos.y);
+        c._boteAte = v2(c.pos.x + 4 * PX, c.pos.y);
+        sopro = soproDoBote(origem, c._boteDe, c._boteAte, PX, FORCA);
+      };
       const baixos = new SoprosBaixos();
       const atual = new Float32Array(8);
-      // Dois pulos seguidos: o 1º perde a vaga e vira herdado.
-      let bote = { a: localDe(origem, c._boteDe), b: localDe(origem, c._boteAte), idade: 0 };
       const fora: number[] = [];
       const dt = 1 / 60;
       for (let q = 0; q < 180; q++) {
-        if (q === 30) bote = { a: { x: 41, y: 42 }, b: { x: 45, y: 42 }, idade: 0 };
+        // Três pulos seguidos, de lugares vizinhos: o anterior perde a vaga e
+        // vira herdado. A troca vem entre o 2º e o 3º.
+        if (q === 30) c.pos = v2(c.pos.x + PX, c.pos.y + 2 * PX);
+        if (q === 60) c.pos = v2(c.pos.x + PX, c.pos.y - 2 * PX);
+        if (q === 0 || q === 30 || q === 60) pular();
         if (comTroca && q === 45) {
           origem = trocar(c, origem, 16, 0);
           if (rebasearSopro) {
             // O que o RV1 pedia: deslocar o sopro guardado junto com o px.
-            bote = { ...bote, a: { x: bote.a.x - 16, y: bote.a.y }, b: { x: bote.b.x - 16, y: bote.b.y } };
+            sopro!.a.x -= 16;
+            sopro!.b.x -= 16;
           }
         }
-        bote.idade += dt;
-        dadosDoSopro(atual, bote.a, bote.b, bote.idade, FORCA);
+        sopro = passoDoSoproDoBote(sopro, dt, atual);
         baixos.passo(atual, dt);
         const s = soproBaixoEm(baixos.dados, planta.x, planta.z);
         fora.push(Math.hypot(s.x, s.z));
@@ -80,7 +106,8 @@ describe('RV1 — o sopro do pulo na troca de janela', () => {
     };
     const sem = empurroes(false, false);
     expect(Math.max(...sem)).toBeGreaterThan(0);
-    // Sem mexer no sopro, a troca não muda nada (quadro a quadro, número a número).
+    // Sem mexer no sopro, a troca não muda nada (quadro a quadro, número a
+    // número), nem no pulo seguinte, que já sai das posições rebaseadas.
     expect(empurroes(true, false)).toEqual(sem);
     // Rebasear o sopro (o que o RV1 pedia) põe uma onda falsa 16 células a
     // oeste, onde não houve pulo (prova de que não se deve).

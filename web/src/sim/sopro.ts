@@ -175,6 +175,45 @@ export function dadosDoSopro(
   saida[6] = SOPRO_ALCANCE;
 }
 
+/** O sopro do pulo que o jogo guarda: a linha em coordenada de MUNDO (m), a idade (s) e a força. */
+export interface SoproDoBote {
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+  idade: number;
+  forca: number;
+}
+
+/**
+ * O sopro nasce da linha do bote (`de`→`ate`, posições locais da janela, com
+ * `px` por unidade) já em mundo (`origem` = o canto da janela): a troca de
+ * janela não mexe nele.
+ */
+export function soproDoBote(
+  origem: { x: number; y: number },
+  de: { x: number; y: number },
+  ate: { x: number; y: number },
+  px: number,
+  forca: number
+): SoproDoBote {
+  return {
+    a: { x: origem.x + de.x / px, y: origem.y + de.y / px },
+    b: { x: origem.x + ate.x / px, y: origem.y + ate.y / px },
+    idade: 0,
+    forca,
+  };
+}
+
+/** Um quadro do sopro guardado: envelhece `dt` e enche `saida` (o `uSopro`). Devolve o que segue guardado (nulo: acabou). */
+export function passoDoSoproDoBote(sopro: SoproDoBote | null, dt: number, saida: Float32Array): SoproDoBote | null {
+  if (!sopro) {
+    if (saida[5] !== 0) saida.fill(0);
+    return null;
+  }
+  sopro.idade += Math.max(0, dt);
+  dadosDoSopro(saida, sopro.a, sopro.b, sopro.idade, sopro.forca);
+  return saida[5] > 0 ? sopro : null;
+}
+
 /**
  * O empurrão (vetor xz, adimensional: força × forma da onda) do sopro no
  * ponto (x, z) do mundo. Para fora da linha; zero sem sopro ou fora do alcance.

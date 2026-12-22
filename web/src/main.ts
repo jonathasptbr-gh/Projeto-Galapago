@@ -198,7 +198,10 @@ import {
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
-import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, soproEm, type Batida } from './sim/sopro';
+import {
+  UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, passoDoSoproDoBote, soproDoBote, soproEm,
+  type Batida, type SoproDoBote,
+} from './sim/sopro';
 import { SOPROS_BAIXOS_JOGO } from './flora_vento';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
@@ -2704,7 +2707,7 @@ function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
  * a linha do bote (m, coordenadas da cena), a idade (s) e a força. As fontes
  * do `Vento` (abaixo) só mexem o campo da CPU; sem isto nada se mexia na tela.
  */
-let soproBote: { a: Vec2; b: Vec2; idade: number; forca: number } | null = null;
+let soproBote: SoproDoBote | null = null;
 
 /**
  * B48: as BATIDAS na árvore (`sim/sopro`, `uBatida`): o esbarrão da corrida
@@ -2733,12 +2736,7 @@ function ventoDoPulo(): void {
   const de = localDe(corpo._boteDe), ate = localDe(corpo._boteAte);
   quedaFrutos.bote({ x: de.x, z: de.y }, { x: ate.x, z: ate.y });
   // B38: o sopro visível, 1× (escolha do teste guiado do T1; fixo no T1b).
-  soproBote = {
-    a: localDe(corpo._boteDe),
-    b: localDe(corpo._boteAte),
-    idade: 0,
-    forca: PULO_VENTO.forca,
-  };
+  soproBote = soproDoBote(origemMundo, corpo._boteDe, corpo._boteAte, PX, PULO_VENTO.forca);
   const c = localDe(corpo.pos);
   // R18: o vento da habilidade empurra a microfauna como uma rajada forte.
   abalar('vento', c.x, c.y);
@@ -4037,11 +4035,7 @@ function loop(now: number): void {
       world.grama.uniforms.uVentoBase.value = u.forca;
       // B38: o sopro do bote envelhece e chega aos materiais (força 0: nada).
       const dSopro = world.grama.uniforms.uSopro.value as Float32Array;
-      if (soproBote) {
-        soproBote.idade += Math.max(0, dt);
-        dadosDoSopro(dSopro, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
-        if (dSopro[5] <= 0) soproBote = null;
-      } else if (dSopro[5] !== 0) dSopro.fill(0);
+      soproBote = passoDoSoproDoBote(soproBote, dt, dSopro);
       // B50f: as plantas baixas somam este sopro e os que perderam a vaga (onda e mola).
       SOPROS_BAIXOS_JOGO.passo(dSopro, dt);
       passoVentoVisivel(dt, aqui, etQuadro?.posicaoEstacao ?? 0);
@@ -4844,8 +4838,7 @@ async function boot(): Promise<void> {
   soproPuloBotao?.addEventListener('click', () => {
     if (!corpo) return;
     const o = corpo.olhar, d = SOPRO_PULO_TESTE.avanco * PX_CELULA;
-    soproBote = { a: localDe(corpo.pos), b: localDe({ x: corpo.pos.x + o.x * d, y: corpo.pos.y + o.y * d }),
-      idade: 0, forca: PULO_VENTO.forca };
+    soproBote = soproDoBote(origemMundo, corpo.pos, { x: corpo.pos.x + o.x * d, y: corpo.pos.y + o.y * d }, PX, PULO_VENTO.forca);
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
   /**
