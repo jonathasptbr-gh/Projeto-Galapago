@@ -1,0 +1,11 @@
+import { abrir as ab } from '../jogo.mjs';
+import { servir } from '../quadro/servir.mjs';
+export const save = (semente, n = {}, c = {}, extra = {}, h = 810000) => JSON.stringify({ versao: 1, relogioS: h, posicao: null, sobrevivencia: { necessidades: { fome: .9, sede: .9, sono: .9, vida: 1, venenoS: 0, queimaduraS: 0, apagada: false, ...n }, ciclo: { idadeDias: 1, luas: 0, ...c }, afinidade: .6, recusas: {}, dormindo: false, molhado: 0, ...extra } });
+export const HAB = { 'galapago-sobrevivencia': '1', 'galapago-hab-fogo': '1', 'galapago-hab-cratera': '1', 'galapago-hab-vento': '1', 'galapago-hab-agua': '1' };
+export const abrir = async (o = {}) => { const j = await ab({ largura: 300, altura: 600, ...o, pref: { ...HAB, ...(o.pref ?? {}) }, base: await servir() }); await leve(j); return j; };
+export const leve = (j) => j.ev(() => { const g = __GALAPAGO__, p = g.pipeline; p.compilarFaltantes = () => 0; p.render = (s, c) => { c.updateMatrixWorld(); };
+  window.S = () => { const r = JSON.parse(g.registro()); return { ...(r.sobrevivencia ?? r.jogo.sobrevivencia), perigo: r.perigo ?? r.jogo?.perigo }; };
+  window.P = () => [g.origem.x + g.corpo.pos.x / 32, g.origem.y + g.corpo.pos.y / 32];
+  window.aviso = () => { const a = document.getElementById('avisoNec'); return a.hidden ? '' : a.textContent; };
+  window.painel = () => document.getElementById("relatorio").hidden === false; window.morte = () => document.getElementById("morte").hidden === false;
+  window.telaDe = (x, z, dy = .25) => { const v = g.world.wolf.root.position.clone(); v.x = x; v.z = z; v.y += dy; v.project(g.rig.camera); return [(v.x + 1) * innerWidth / 2, (1 - v.y) * innerHeight / 2]; }; });

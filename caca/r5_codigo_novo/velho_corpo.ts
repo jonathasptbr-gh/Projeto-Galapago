@@ -1,0 +1,2864 @@
+/**
+ * O CORPO da criatura — LÓGICA PURA, avançado por `passo(dt, mundo, alvos)`.
+ *
+ * Porte fiel de `sim/corpo.gd` (v0.48.1). Nada de DOM, three.js ou
+ * `Math.random`: o sorteio é o `Rng` (mesma semente = mesmo passeio) e o mundo,
+ * a trajetória e os alvos são as classes já portadas em `sim/`.
+ *
+ * DUAS COISAS ANDAM JUNTAS (é o que este módulo garante):
+ *
+ * - a **ROTA** (o traço riscado): a criatura segue até o fim. Só perde a rota
+ *   se o jogador riscar OUTRA. A rota é uma
+ *   SÉRIE DE PONTOS de referência (`Trajetoria.simplificar`) procurados na
+ *   ordem; a criatura pode se desviar para contornar OBJETOS. Água, rocha e
+ *   altura são BARREIRAS: ela para e a rota continua guardada — um pulo
+ *   durante a rota passa por cima e retoma o percurso;
+ * - os **OVERLAYS** (pulo, golpes, tiros e habilidade) acontecem POR CIMA da
+ *   rota sem cancelá-la.
+ *
+ * v0.19 — TOQUE = TIRO CARREGADO com TEMPO CONFIGURÁVEL (`_cmdTiro`): o toque
+ * começa a carga (o animal para e `_cargaT` cresce) e o disparo sai sozinho ao
+ * completar `cargaTiroS`; o TAMANHO é proporcional a esse tempo (0 = base
+ * 9/280/24, `tiroCargaMaxS()` = máximo 13,5/448/48). A direção é o ALVO MARCADO
+ * vivo; senão o DESTINO FINAL capturado no começo; senão `olhar` — nunca o
+ * toque. SEGURAR = CORRER (`_cmdSegurar`) com caminho, ou a HABILIDADE sem
+ * caminho. RAMPA de aceleração (`rota.rampa_s`), MARCHA caminhada/trote pelo
+ * tamanho do caminho (`mover.caminhada_max_px`), INÉRCIA depois do fim, pulo
+ * automático e alongado no sprint, autonomia sorteada — tudo portado.
+ */
+
+import {
+  type Vec2,
+  type Vec2i,
+  add,
+  angle,
+  cellKey,
+  clamp,
+  distance,
+  dot,
+  fromAngle,
+  length,
+  lerp,
+  mul,
+  normalized,
+  rotated,
+  sub,
+  v2,
+  TAU,
+  wrapPi,
+} from '../../web/src/sim/vec';
+import { Rng, smoothstep } from '../../web/src/sim/rng';
+import { type Camada, Mundo, REGRA_RELEVO, SUPERFICIE } from '../../web/src/sim/mundo';
+import {
+  arcosPontos,
+  comprimento,
+  descontarInicio,
+  limparAmontoados,
+  simplificar,
+} from '../../web/src/sim/trajetoria';
+import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from '../../web/src/sim/alvos';
+import { destinoDoBote } from '../../web/src/sim/marca';
+import {
+  type Colisor,
+  type DefsContato,
+  type Limites,
+  aderePonte,
+  colisoresDe,
+  cortar,
+  decidir,
+  defsContato,
+  distanciaAoEixo,
+  limitesDoPorte,
+  saidaDoColisor,
+  tNoEixo,
+} from './velho_contato';
+
+/** Passo da varredura de TERRENO na rota (v0.11.2). */
+const PASSO_TERRENO = 4;
+const ZERO = (): Vec2 => ({ x: 0, y: 0 });
+const RIGHT = (): Vec2 => ({ x: 1, y: 0 });
+const degToRad = (graus: number): number => (graus * Math.PI) / 180;
+const signf = (v: number): number => (v > 0 ? 1 : v < 0 ? -1 : 0);
+/** Godot: `Vector2.orthogonal()` devolve (y, -x). */
+const orthogonalGodot = (a: Vec2): Vec2 => ({ x: a.y, y: -a.x });
+
+// ---------------------------------------------------------------- definições
+
+export interface MoverDef {
+  velocidade?: number;
+  velocidade_caminhada?: number;
+  caminhada_max_px?: number;
+}
+
+export interface RotaDef {
+  simplificar_px?: number;
+  desconto_raio_px?: number;
+  desconto_janela_px?: number;
+  amontoado_raio_px?: number;
+  amontoado_janela_px?: number;
+  chegada_px?: number;
+  desvio_angulos?: number[];
+  desvios_max?: number;
+  desvio_folga_px?: number;
+  desvio_teimoso_apos?: number;
+  desvio_teimoso_px?: number;
+  olhar_px?: number;
+  alvo_pulo_objeto_px?: number;
+  contorno_alcance_px?: number;
+  contorno_raio_px?: number;
+  projecao_peso?: number;
+  estrada_largura_px?: number;
+  estrada_desvio_px?: number;
+  estrada_onda_px?: number;
+  estrada_onda2_px?: number;
+  giro_suavidade?: number;
+  giro_max_graus_s?: number;
+  freio_extra_px?: number;
+  freio_sprint_x?: number;
+  parada_px?: number;
+  rampa_s?: number;
+  /** Pausa mínima depois do fim da rota, antes da AUTONOMIA (s). */
+  auto_espera_s?: number;
+}
+
+export interface PularDef {
+  fases?: number[];
+  altura?: number;
+  recarga?: number;
+  buffer_s?: number;
+  auto_padrao?: boolean;
+  sprint_fator?: number;
+  /** E2b: o pulo manual é um BOTE (impulso para cima e para frente). */
+  bote?: BoteDef;
+}
+
+/** E2b — o BOTE (docs/guias/criatura.md#toque-marca-e-habilidades-e2b). */
+export interface BoteDef {
+  /** Comprimento do bote parado (px; 32 px = 1 m). */
+  distancia_px?: number;
+  /** Com alvo marcado a até `mira_x` × o comprimento, mira nele. */
+  mira_x?: number;
+  /** Raio concentrado do esbarrão do pouso (px). */
+  raio_acerto_px?: number;
+  /** Empurrão do esbarrão do bote (px). */
+  empurrao?: number;
+}
+
+export interface SprintDef {
+  fator?: number;
+  gasto_s?: number;
+  recarga_s?: number;
+  cauda_s?: number;
+  minimo?: number;
+}
+
+export interface EmbaloDef {
+  curto_s?: number;
+  curto_fator?: number;
+  longo_s?: number;
+  longo_fator?: number;
+  gatilho_px?: number;
+  perseguir_s?: number;
+}
+
+export interface CombateDef {
+  batida_gatilho_px?: number;
+  batida_cruza_px?: number;
+  batida_tol_px?: number;
+  batida_empurrao?: number;
+  tiro_velocidade?: number;
+  tiro_alcance?: number;
+  tiro_raio?: number;
+  tiro_empurrao?: number;
+  tiro_recarga_s?: number;
+  tiro_pausa_s?: number;
+  tiro_carga_s?: number;
+  tiro_carga_max_s?: number;
+  tiro_carga_alcance_x?: number;
+  tiro_carga_raio_x?: number;
+  tiro_carga_empurrao_x?: number;
+  mira_final_raio?: number;
+  mira_final_empurrao?: number;
+  // `_escalaCarga` lê grandezas por chave dinâmica (`tiro_carga_*_x`).
+  [chave: string]: number | boolean | undefined;
+}
+
+export interface ReacaoDef {
+  invencivel_s?: number;
+  empurrao_velocidade?: number;
+}
+
+export interface AcaoDef {
+  fases?: number[];
+  alcance?: number;
+  arco?: number;
+  recarga?: number;
+  duracao?: number;
+}
+
+export interface HabilidadeDef {
+  nome?: string;
+  recarga?: number;
+}
+
+/** O JSON de `dados/acoes.json` (chaves em snake_case, como no Godot). */
+export interface Defs {
+  mover?: MoverDef;
+  rota?: RotaDef;
+  combate?: CombateDef;
+  embalo?: EmbaloDef;
+  sprint?: SprintDef;
+  reacao?: ReacaoDef;
+  pular?: PularDef;
+  habilidade?: HabilidadeDef;
+  ataque?: AcaoDef;
+  batida?: AcaoDef;
+  /** R7: contato fino e pulo automático (`sim/contato.ts`). */
+  contato?: DefsContato;
+  [nome: string]: unknown;
+}
+
+// ---------------------------------------------------------------- tipos de estado
+
+export interface Comando {
+  acao?: string;
+  pontos?: Vec2[];
+  alvo?: Vec2;
+}
+
+/**
+ * Regra EXTERNA de terreno (ex.: neve funda/trilha do `superficie`), em
+ * coordenadas da SIM (px). É injetada pelo jogo para o `Corpo` continuar
+ * puro: ele não importa `superficie` nem sabe o que é neve.
+ */
+export interface RegraTerreno {
+  /** Multiplicador de velocidade (0..1; 1 = chão neutro). */
+  fatorVelocidade(x: number, y: number): number;
+  /** Bônus de gasto de energia no sprint (0..1; 0 = chão neutro). */
+  ganhoEnergia(x: number, y: number): number;
+}
+
+export interface Marca {
+  tipo: string; // hoje só "batida"
+  ponto: Vec2;
+  alvo_id?: string;
+  dir: Vec2;
+  chave: string;
+}
+
+export interface EfeitoTiro {
+  tipo: 'tiro';
+  pos: Vec2;
+  dir: Vec2;
+  /** E2b: o tiro é sempre de fogo (acende onde cai). */
+  elemento: 'fogo';
+  raio: number;
+  andado: number;
+  alcance: number;
+  /** Distância até o alvo marcado, sem alterar o alcance máximo da carga. */
+  distanciaDestino?: number;
+  empurrao: number;
+  velocidade: number;
+}
+
+export interface GolpeAtivo {
+  alcance: number;
+  arco: number;
+  dir: Vec2;
+}
+
+export interface Projecao {
+  s: number;
+}
+
+export interface AlvoVisivel {
+  s: number;
+  contorno: boolean;
+}
+
+export interface Bloqueio {
+  tipo?: 'objeto' | 'terreno';
+  celula?: Vec2i;
+}
+
+function fasesDe(d: AcaoDef | undefined, padrao: number[]): number[] {
+  return d?.fases ?? padrao;
+}
+
+export class Corpo {
+  // --- estado ---
+  defs: Defs = {};
+  rotaCfg: RotaDef = {};
+  /** posição no chão */
+  pos: Vec2 = v2(0, 0);
+  /** altura no ar (pulo) */
+  z = 0;
+  olhar: Vec2 = v2(1, 0);
+  velocidade = 110;
+  /**
+   * Marcha da ROTA (v0.45): caminho curto = CAMINHADA
+   * (`velocidadeCaminhada`), caminho maior que `caminhadaMaxPx` = TROTE
+   * (`velocidade`). O trote TRAVA até a rota acabar.
+   */
+  trote = false;
+  velocidadeCaminhada = 28;
+  /** E5 (fases e relatório noturno): multiplicadores da velocidade e da altura do pulo; 1 = o de sempre. */
+  fatorVelocidade = 1;
+  fatorPulo = 1;
+  /**
+   * E1b (barra unificada): o trecho zerado bloqueia — sede zerada não corre
+   * nem pula; sono zerado deixa ela quieta (apagada, não anda). `passeio`
+   * (B69): dormindo, ela não sai a passear sozinha; o comando ainda vale.
+   * Tudo falso = o de sempre.
+   */
+  bloqueio = { correr: false, pular: false, quieta: false, passeio: false };
+  /** E3b: segundos que ela ainda hesita antes de seguir o traço (afinidade baixa). */
+  hesitarS = 0;
+  caminhadaMaxPx = 45;
+  /**
+   * Regra EXTERNA de terreno (neve funda/trilha, ver `RegraTerreno`), em
+   * coordenadas da SIM (px). `null` = chão neutro. O jogo liga o adaptador de
+   * unidades; a regra vale só para a MARCHA da criatura, não para o pulo,
+   * a inércia nem o empurrão.
+   */
+  terreno: RegraTerreno | null = null;
+
+  // rota (pontos de referência)
+  rota: Vec2[] = [];
+  rotaT = 0;
+  totalRota = 0;
+  _barrado = false;
+  _desvios = 0;
+  _desvioLado = 0; // lado do desvio em curso (histerese no tronco)
+  _desvioRef = 0; // arco do último desvio (só encerra depois de folga)
+  _desvioInicioS = 0; // arco onde o contorno começou (teto de teimosia)
+  _desvioAngulo = 0; // ângulo do contorno em curso (anti-tremor)
+  // DIREÇÃO SUAVE (v0.11.3): o alvo pode mudar 2 px por quadro; a criatura não.
+  _dirSuave: Vec2 = v2(0, 0);
+  _olharSuave: Vec2 = v2(0, 0);
+
+  // overlays
+  _puloT = 0;
+  _puloDur = 0;
+  _puloAltura = 0;
+  /** B1: de onde o pulo saiu — o pouso é julgado contra este ponto. */
+  _puloDecolagem: Vec2 = v2(0, 0);
+  /** PULO NA FILA (v0.11.4): pedido feito NO AR, executado no pouso. */
+  _puloFilaT = 0;
+  ataque = ''; // "" = nenhum
+  ataqueT = 0;
+  ataqueDir: Vec2 = v2(1, 0);
+  _recargas: Record<string, number> = {};
+
+  // o desenho CRU, as marcas de ataque e os efeitos vivos
+  traco: Vec2[] = [];
+  tracoT = 0; // arco JÁ ANDADO do traço cru (a linha apaga)
+  marcas: Marca[] = []; // {tipo, ponto, chave, dir, ...} a acender (batidas)
+  efeitos: EfeitoTiro[] = []; // tiros vivos (o jogo desenha)
+  /** Impactos dos tiros dirigidos; a apresentação abre cratera no mundo. */
+  impactos: Vec2[] = [];
+  miraFinalId = ''; // adversário marcado pelo fim do caminho
+  /**
+   * E2b: a MARCA do toque — a trava de mira ("foque aqui"). O tiro e o bote
+   * miram nela; '' = nada marcado. Quem decide o toque é `sim/marca.ts`.
+   */
+  marcaId = '';
+  /**
+   * E2b: o tiro leva elemento (FOGO ligado no seletor, com fome)? Sem
+   * elemento, a mesma carga solta só um ROSNADO (intimidação), sem projétil.
+   */
+  tiroComElemento = true;
+  /**
+   * E3d: a MIRA AUTOMÁTICA do bote sem marca — quem chama devolve o bicho
+   * da microfauna a pegar (px da sim) a até `alcance` px de `de`, no rumo
+   * `dir`, ou `null`. Ausente, o bote é o de sempre.
+   */
+  miraAuto: ((de: Vec2, dir: Vec2, alcance: number) => Vec2 | null) | null = null;
+  /** E2b: o bote em curso (o pulo manual), de onde para onde. */
+  _bote = false;
+  _boteDe: Vec2 = v2(0, 0);
+  _boteAte: Vec2 = v2(0, 0);
+  /**
+   * B36: o arco da rota (px) do ponto em que o bote cai, quando ele mira o
+   * caminho (−1: não mira), e a rota de quando saiu — no pouso ela segue dali.
+   */
+  _boteRotaS = -1;
+  _boteRota: Vec2[] | null = null;
+  /** B37: a última posição finita (o `passo` volta a ela se algo der NaN). */
+  _ultimaPosValida: Vec2 = v2(0, 0);
+  _perseguindo = false;
+  _perseguirT = 0;
+  habilidade = ''; // habilidade de si mesmo em curso ("" = nenhuma)
+  habilidadeT = 0;
+  habilidadeDur = 0;
+  _combate: CombateDef = {};
+  _embalo: EmbaloDef = {};
+  _arcosRota: number[] = []; // arco acumulado em cada ponto da rota
+  _arcosTraco: number[] = []; // o mesmo no traço cru (ver `arcosTraco`)
+  _arcosTracoDe: Vec2[] | null = null; // o traço de que `_arcosTraco` saiu; `null`: refazer
+  _fase1 = 0; // fases do desvio orgânico (semente da rota)
+  _fase2 = 0;
+  _pausaT = 0; // pausa curta ao disparar o tiro
+  /**
+   * TEMPO DA CARGA do tiro do TOQUE (v0.19): 0 = instantâneo/tiro base e
+   * `tiroCargaMaxS()` = máximo. Vale `combate.tiro_carga_s`; nada na tela o muda.
+   */
+  cargaTiroS = 0.5;
+  _cargaAtiva = false;
+  _cargaT = 0;
+  _cargaMaxS = 0.5; // `cargaTiroS` travado no começo da carga
+  _cargaAlvoId = ''; // alvo marcado copiado no início da carga
+  // SPRINT (v0.11): segurar DURANTE um caminho acelera e gasta ENERGIA.
+  energia = 1;
+  _sprint = false;
+  _sprintCfg: SprintDef = {};
+  /** RAMPA (v0.18): tempo desde o começo da rota ATUAL. */
+  _rampaT = 0;
+  /** PULO AUTOMÁTICO (v0.13): a HUD liga/desliga; R7: nasce ligado (`pular.auto_padrao`). */
+  puloAuto = false;
+  /** R7: o porte (a escala da fase do E5: 0,5 · 0,75 · 1) mede os limites. */
+  porte = 1;
+  _contato: Required<DefsContato>;
+  /** A `Mundo` do contato novo (cópia rasa sem as células das árvores), por mundo. */
+  _mc: { base: Mundo; objetos: unknown; m: Mundo } | null = null;
+  /** A `Mundo` real do quadro (os colisores ficam guardados nela). */
+  _mundoReal: Mundo | null = null;
+  /** O último colisor que barrou um segmento testado (também os que ela só sonda). */
+  _contatoUltimo: Colisor | null = null;
+  /**
+   * B70: o colisor em que o PASSO RETO dela bateu. As tentativas do contorno
+   * (tangente e leque) não contam: elas sondam a árvore ao lado sem tocá-la.
+   */
+  _tocado: Colisor | null = null;
+  /** A inércia de agora veio de uma corrida: a chegada ainda esbarra na árvore. */
+  _inerciaCorrendo = false;
+  /** Esbarrão na árvore (corrida): o tempo que falta do tranco. */
+  _esbarraoT = 0;
+  /** Árvores já esbarradas (rearmam quando ela se afasta). */
+  _esbarradas = new Set<Colisor>();
+  /**
+   * B48: o último esbarrão na árvore — de onde ela vinha e a base da árvore
+   * (px da sim). O `main` balança só aquela árvore (sem sopro) e derruba fruto.
+   */
+  esbarraoEm: { de: Vec2; arvore: Vec2 } | null = null;
+  /** Sem a folga da árvore (o passo com folga não passou). */
+  _semFolga = false;
+  /** O contorno em curso começou num colisor fino (e não em água/rocha/desnível). */
+  _desvioFino = false;
+  /** O colisor em que ela escorrega agora e o lado escolhido (+1/−1). */
+  _deslizeC: Colisor | null = null;
+  _deslizeLado = 1;
+  /** Pulo automático: a velocidade no ar que leva o corpo ao pouso. */
+  _puloAutoVel = 0;
+  /** B44b: o tronco-ponte em que ela anda agora (o colisor dele não barra). */
+  _naPonte: Colisor | null = null;
+  /** B44b: a ponte de que ela acabou de descer (só volta a subir depois de se afastar). */
+  _ponteSaida: Colisor | null = null;
+  /** B44b: o traço adere a cada ponte perto? (por quadro) */
+  _adereCache = new Map<Colisor, boolean>();
+  /** CAUDA do sprint (v0.11.4): ao soltar, o embalo cai aos poucos. */
+  _sprintCaudaT = 0;
+  // EMBALO dos golpes físicos (v0.9.2)
+  _turboT = 0;
+  _turboDur = 0;
+  _turboFator = 1;
+  _embaloFinalFeito = false;
+  _disparadas: Record<string, boolean> = {}; // chaves de marcas já acesas
+  // INÉRCIA do fim (v0.11.1): desacelera FORA da rota
+  _inerciaT = 0;
+  _inerciaDur = 0;
+  _inerciaDir: Vec2 = v2(0, 0);
+  _inerciaV0 = 0;
+  /**
+   * DIREÇÃO DIRETA (teclado do computador, 2026-12-15): sem rota nem traço, o
+   * corpo anda para `_direta` (unitária) com os MESMOS fatores da marcha da
+   * rota (rampa, sprint, embalo, terreno, encosta, pulo) e a MESMA colisão.
+   */
+  _direta: Vec2 = v2(0, 0);
+  _diretaAtiva = false;
+
+  // autonomia
+  autonomia = 'parado'; // parado | vagar
+  _autoT = 0;
+  _autoDestino: Vec2 = v2(0, 0);
+  _autoEspera = 0;
+  rng: Rng;
+
+  // GOLPE DO INIMIGO (v0.14): empurrão externo + atordoamento curto.
+  atordoadoT = 0;
+  _invencivelT = 0;
+  _empurraoExt: Vec2 = v2(0, 0);
+  _reacaoCfg: ReacaoDef = {};
+
+  eventos: string[] = [];
+
+  constructor(definicoes: Defs = {}) {
+    this.defs = definicoes;
+    const mover = definicoes.mover ?? {};
+    this.velocidade = mover.velocidade ?? 110;
+    this.velocidadeCaminhada = Math.max(mover.velocidade_caminhada ?? 28, 0);
+    this.caminhadaMaxPx = Math.max(mover.caminhada_max_px ?? 45, 1);
+    this.rotaCfg = definicoes.rota ?? {};
+    this._combate = definicoes.combate ?? {};
+    this.cargaTiroS = Math.max(this._combate.tiro_carga_s ?? 0.5, 0);
+    this._embalo = definicoes.embalo ?? {};
+    this._sprintCfg = definicoes.sprint ?? {};
+    this._reacaoCfg = definicoes.reacao ?? {};
+    this.puloAuto = definicoes.pular?.auto_padrao ?? false;
+    this._contato = defsContato(definicoes.contato);
+    // No Godot o `rng` nasce com `RandomNumberGenerator.new()`; aqui a semente
+    // padrão é fixa (determinismo) e os testes a trocam por `new Rng(semente)`.
+    this.rng = new Rng(1);
+  }
+
+  // ---------------------------------------------------------------- consultas
+
+  emRota(): boolean {
+    return this.rota.length >= 2;
+  }
+
+  /** Está FREANDO depois do fim da rota (a mini inércia da v0.11.1)? */
+  emInercia(): boolean {
+    return this._inerciaT > 0;
+  }
+
+  emAutonomia(): boolean {
+    return !this.emRota() && !this.emInercia() && !this._diretaAtiva;
+  }
+
+  /** Está andando pela DIREÇÃO DIRETA (teclado)? */
+  dirigindo(): boolean {
+    return this._diretaAtiva;
+  }
+
+  /**
+   * DIREÇÃO DIRETA (teclado): `dir` no plano do mundo (px); comprimento > 1 é
+   * normalizado, ~0 SOLTA. Começar a dirigir cancela a rota em curso (como um
+   * traço novo) e parte da RAMPA; soltar sai na INÉRCIA de fim de rota e
+   * devolve o descanso antes da autonomia. Sprint e pulo continuam sendo os
+   * comandos `segurar`/`soltar_segurar`/`pular`.
+   */
+  dirigir(dir: Vec2): void {
+    const l = length(dir);
+    if (!Number.isFinite(l) || l < 0.01) {
+      if (this._diretaAtiva) this._pararDireta();
+      return;
+    }
+    this._direta = l > 1 ? normalized(dir) : { ...dir };
+    if (this._diretaAtiva) return;
+    if (this.atordoado()) return;
+    const sprint = this._sprint;
+    const emMovimento = this.emRota() || this.emInercia();
+    if (this.rota.length > 0 || this.traco.length > 0 || this._perseguindo) this.cancelarRota();
+    this._inerciaT = 0;
+    this._diretaAtiva = true;
+    this._sprint = sprint;
+    this.trote = true; // corrida simples: a marcha do teclado é o trote
+    if (!emMovimento && !sprint) this._rampaT = 0;
+    this._barrado = false;
+    this._desvios = 0;
+    this.autonomia = '';
+    this._autoDestino = ZERO();
+    if (length(this._dirSuave) < 0.01) this._dirSuave = length(this.olhar) > 0.01 ? this.olhar : this._direta;
+    if (length(this._olharSuave) < 0.01) this._olharSuave = this._dirSuave;
+    this.eventos.push('direta:on');
+  }
+
+  /** Solta a direção direta: freia como no fim de uma rota e descansa. */
+  _pararDireta(): void {
+    const fator = this._fatorSprint();
+    const v0 = this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa();
+    let freio = Math.max(this.rotaCfg.freio_extra_px ?? 16, 0);
+    if (fator > 1) freio *= Math.max(this.rotaCfg.freio_sprint_x ?? 1.6, 1);
+    const dir = length(this._dirSuave) > 0.01 ? this._dirSuave : this.olhar;
+    this._diretaAtiva = false;
+    this._direta = ZERO();
+    this._barrado = false;
+    if (this._sprint) this.eventos.push('sprint:off');
+    this._sprint = false;
+    this._autoDestino = { ...this.pos };
+    this._autoT = 3.3;
+    this.autonomia = 'parado';
+    this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
+    this.eventos.push('direta:off');
+    this._iniciarInercia(dir, v0, freio, fator > 1);
+  }
+
+  /**
+   * O corpo está se DESLOCANDO agora? Junta as quatro marchas que não são
+   * rota: a inércia de chegada, a perseguição final e o VAGAR da autonomia
+   * (que anda mesmo com `emRota()` falso). A apresentação usa isto para não
+   * deixar o lobo em Idle escorregando pelo chão (2026-11-29).
+   */
+  emDeslocamento(): boolean {
+    if (this._diretaAtiva) return !this._barrado;
+    if (this.emRota() || this.emInercia()) return true;
+    if (this._perseguindo) return true;
+    return this.emAutonomia() && this.autonomia === 'vagar';
+  }
+
+  /**
+   * A carga do tiro do TOQUE, de 0 a 1 (0 quando não está carregando): é o
+   * PREENCHIMENTO do preparo (`_cargaT / _cargaMaxS`), NÃO o tamanho do tiro
+   * (esse vem de `cargaTiroS`).
+   */
+  carga(): number {
+    if (!this._cargaAtiva) return 0;
+    if (this._cargaMaxS <= 0.001) return 1;
+    return clamp(this._cargaT / this._cargaMaxS, 0, 1);
+  }
+
+  /** O TETO do tempo de carga do tiro, em segundos (`combate.tiro_carga_max_s`). */
+  tiroCargaMaxS(): number {
+    return Math.max(this._combate.tiro_carga_max_s ?? 1.5, 0.001);
+  }
+
+  /** Está CARREGANDO o tiro agora (parada, sem andar)? */
+  carregando(): boolean {
+    return this._cargaAtiva;
+  }
+
+  /** Está parada numa barreira de terreno (a rota continua guardada)? */
+  barrado(): boolean {
+    return this._barrado;
+  }
+
+  /**
+   * Golpe valendo agora (fase ativa)? A apresentação usa para desenhar o
+   * arco. Devolve `null` quando não há golpe (o `{}` do Godot).
+   */
+  golpeAtivo(): GolpeAtivo | null {
+    if (this.ataque === '') return null;
+    const d = this.acaoDef(this.ataque);
+    const f = fasesDe(d, [0.1, 0.15, 0.2]);
+    if (this.ataqueT < f[0] || this.ataqueT > f[0] + f[1]) return null;
+    return { alcance: d.alcance ?? 40, arco: d.arco ?? 80, dir: this.ataqueDir };
+  }
+
+  noAr(): boolean {
+    return this._puloT > 0;
+  }
+
+  /** Uma habilidade de si mesmo está em curso? */
+  habilidadeAtiva(): boolean {
+    return this.habilidade !== '';
+  }
+
+  drenarEventos(): string[] {
+    const e = this.eventos;
+    this.eventos = [];
+    return e;
+  }
+
+  /** Impactos de tiros desde a última drenagem (em px locais). */
+  drenarImpactos(): Vec2[] {
+    const impactos = this.impactos;
+    this.impactos = [];
+    return impactos;
+  }
+
+  /**
+   * REBASE DA JANELA (streaming): desloca TODAS as posições locais em px.
+   *
+   * Quando a janela procedural anda `delta` células, a `Mundo` muda de origem e
+   * o mesmo ponto de mundo passa a ter `-delta` células de coordenada local. O
+   * corpo, o traço, a rota, as marcas, os tiros e os impactos são rebaseados
+   * juntos — nenhum efeito fica para trás. A posição de MUNDO não muda.
+   */
+  rebasear(dxPx: number, dzPx: number): void {
+    if (!Number.isFinite(dxPx) || !Number.isFinite(dzPx)) return;
+    // CADA PONTO UMA VEZ SÓ (2026-12-03): a rota sai do traço por
+    // simplificação e reaproveita os MESMOS objetos de ponto; mexer o traço e
+    // depois a rota andava esses pontos duas vezes, e a cada troca de janela o
+    // caminho desenhado saltava 16 células e virava uma forma aleatória.
+    const movidos = new Set<Vec2>();
+    const mexer = (p: Vec2): void => {
+      if (movidos.has(p)) return;
+      movidos.add(p);
+      p.x -= dxPx;
+      p.y -= dzPx;
+    };
+    mexer(this.pos);
+    for (const p of this.traco) mexer(p);
+    // Os pontos andaram no lugar: os arcos são refeitos com as contas da origem nova.
+    this._arcosTracoDe = null;
+    for (const p of this.rota) mexer(p);
+    for (const m of this.marcas) mexer(m.ponto);
+    for (const e of this.efeitos) mexer(e.pos);
+    for (const p of this.impactos) mexer(p);
+    mexer(this._autoDestino);
+    // B37: o bote em voo e a decolagem do pulo também são posições locais.
+    // Sem isso, a troca de janela no meio do voo puxava o corpo de volta para
+    // a reta antiga (16 células de teletransporte, e a troca seguinte de novo).
+    mexer(this._boteDe);
+    mexer(this._boteAte);
+    mexer(this._puloDecolagem);
+    mexer(this._ultimaPosValida);
+    // A batida na árvore é lida depois da troca de janela, no mesmo quadro.
+    if (this.esbarraoEm) {
+      mexer(this.esbarraoEm.de);
+      mexer(this.esbarraoEm.arvore);
+    }
+  }
+
+  /** A criatura está atordoada (não obedece comando e não anda)? */
+  atordoado(): boolean {
+    return this.atordoadoT > 0;
+  }
+
+  /** Está no SPRINT do segurar (correndo)? Só leitura. */
+  correndo(): boolean {
+    return this._sprint;
+  }
+
+  /** Marcha da rota: true = TROTE, false = CAMINHADA. */
+  trotando(): boolean {
+    return this.trote;
+  }
+
+  /** Velocidade de CRUZEIRO da marcha atual (px/s), sem sprint/rampa/embalo. */
+  velocidadeBase(): number {
+    return (this.trote ? this.velocidade : this.velocidadeCaminhada) * this.fatorVelocidade;
+  }
+
+  /** Ainda no curto período de invencibilidade depois de um golpe? */
+  invencivel(): boolean {
+    return this._invencivelT > 0;
+  }
+
+  /**
+   * O INIMIGO acertou (v0.14): empurra `forcaPx` na direção `dir` e deixa
+   * `atordoamentoS` sem agir. Devolve `false` se não valeu (invencível ou já
+   * atordoada).
+   */
+  levarGolpe(dir: Vec2, forcaPx: number, atordoamentoS: number): boolean {
+    if (this.atordoadoT > 0 || this._invencivelT > 0) return false;
+    let d = dir;
+    if (length(d) < 0.001) d = length(this.olhar) > 0.01 ? mul(this.olhar, -1) : RIGHT();
+    this._empurraoExt = add(this._empurraoExt, mul(normalized(d), Math.max(forcaPx, 0)));
+    this.atordoadoT = Math.max(this.atordoadoT, Math.max(atordoamentoS, 0));
+    this._invencivelT = Math.max(this._reacaoCfg.invencivel_s ?? 0.8, 0);
+    // o susto corta o sprint (a rota continua guardada)
+    this._sprint = false;
+    this._sprintCaudaT = 0;
+    this.eventos.push('levou:golpe');
+    return true;
+  }
+
+  // ---------------------------------------------------------------- comandos
+
+  /**
+   * Recebe um comando (`sim/comandos`). Devolve "ok", "ok: <detalhe>" ou
+   * "recusado: <motivo>" — quem mostra é a HUD.
+   */
+  comandar(cmd: Comando, mundo: Mundo, alvos: Alvo[] = []): string {
+    if (this.atordoado()) return 'recusado: atordoado';
+    const a = cmd.acao ?? '';
+    switch (a) {
+      case 'mover':
+        return this._cmdMover(cmd, mundo, alvos);
+      case 'ataque':
+        return this._cmdAtaque();
+      case 'pular':
+        return this._cmdPular(cmd, alvos);
+      case 'habilidade':
+        return this._cmdHabilidade();
+      case 'tiro':
+        return this._cmdTiro(cmd, alvos);
+      case 'segurar':
+        return this._cmdSegurar();
+      case 'soltar_segurar':
+        return this._cmdSoltarSegurar();
+    }
+    if (!this._temDef(a)) return `recusado: ação desconhecida (${a})`;
+    return 'recusado: nada a fazer';
+  }
+
+  _cmdMover(cmd: Comando, mundo: Mundo, alvos: Alvo[]): string {
+    const pts = [{ ...this.pos }, ...(cmd.pontos ?? [])];
+    if (pts.length < 2) return 'recusado: caminho vazio';
+    return this._adotarTraco(pts, mundo, true, alvos);
+  }
+
+  /**
+   * TRAÇO AO VIVO (v0.7): a rota é refeita a cada quadro com o desenho até
+   * agora; a criatura já caminha por ela. `pontos[0]` é a ORIGEM congelada.
+   */
+  tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: Alvo[] = []): string {
+    return this._adotarTraco(pontos, mundo, inicio, alvos);
+  }
+
+  /** Guarda o traço cru, monta a rota e as marcas (travessias). */
+  _adotarTraco(pontos: Vec2[], mundo: Mundo, inicio: boolean, alvos: Alvo[]): string {
+    if (pontos.length < 2) return 'recusado: caminho vazio';
+    if (inicio) this.tracoT = 0;
+    this.traco = pontos.map((p) => ({ ...p }));
+    let nova = this._pontosDeRota(this.traco, this._mundoDoPasso(mundo));
+    if (!nova.length) return 'recusado: caminho curto';
+    if (inicio) {
+      // ela andou enquanto o dedo descia: põe NA FRENTE o trecho que a traz de
+      // volta ao começo do traço (depois da simplificação).
+      const base = { ...this.pos };
+      if (distance(base, nova[0]) > (this.rotaCfg.chegada_px ?? 12)) nova = [base, ...nova];
+    }
+    this._guardarRota(nova, inicio);
+    this._montarMarcas(alvos);
+    return `ok: rota de ${Math.trunc(this.totalRota)} px`;
+  }
+
+  /**
+   * O traço vira PONTOS DE REFERÊNCIA: DESCONTO INICIAL, Douglas-Peucker e a
+   * LIMPEZA DOS AMONTOADOS (v0.11.1).
+   */
+  _pontosDeRota(pts: Vec2[], mundo: Mundo): Vec2[] {
+    if (pts.length < 2) return [];
+    let pontos = pts;
+    const cortado = descontarInicio(
+      pontos,
+      this.rotaCfg.desconto_raio_px ?? 44,
+      this.rotaCfg.desconto_janela_px ?? 140
+    );
+    if (cortado.length < pontos.length && cortado.length >= 2) {
+      // se a reta até o ponto de alinhamento atravessa parede, o desvio
+      // inicial era necessário: não corta.
+      if (mundo.caminhoLivre(pontos[0], cortado[1], SUPERFICIE)) pontos = cortado;
+    }
+    let nova = simplificar(pontos, this.rotaCfg.simplificar_px ?? 10);
+    // AMONTOADO: retorno a uma zona do tamanho do animal em poucos px de arco.
+    const livre = (a: Vec2, b: Vec2): boolean => mundo.caminhoLivre(a, b, SUPERFICIE);
+    nova = limparAmontoados(
+      nova,
+      this.rotaCfg.amontoado_raio_px ?? 24,
+      this.rotaCfg.amontoado_janela_px ?? 100,
+      livre
+    );
+    if (nova.length < 2 || comprimento(nova) < 6) return [];
+    return nova;
+  }
+
+  /**
+   * Adota `nova` como rota. `reiniciar` zera o progresso (rota nova); sem ele
+   * o progresso é preservado (o traço ao vivo só CRESCE no fim).
+   */
+  _guardarRota(nova: Vec2[], reiniciar: boolean): void {
+    // MARCHA (v0.45): sair do repouso decide de novo; crescer o traço só PROMOVE.
+    const partindo = this.rota.length === 0 && !this.emInercia();
+    this.rota = nova;
+    this.totalRota = comprimento(this.rota);
+    if (partindo) this.trote = false;
+    if (this.totalRota > this.caminhadaMaxPx && !this.trote) {
+      this.trote = true;
+      this._rampaT = 0; // acelera da caminhada para o trote, sem salto
+    }
+    this._arcosRota = arcosPontos(this.rota);
+    this._inerciaT = 0; // caminho novo cancela a inércia do antigo
+    this._diretaAtiva = false; // e a direção direta do teclado
+    this._direta = ZERO();
+    this._barrado = false;
+    this.autonomia = '';
+    this._autoDestino = ZERO();
+    if (reiniciar) {
+      this.rotaT = 0;
+      this._desvios = 0;
+      this._desvioLado = 0;
+      this._desvioRef = 0;
+      this._desvioInicioS = 0;
+      this._desvioAngulo = 0;
+      this._dirSuave = ZERO();
+      this._olharSuave = ZERO();
+      // um traço ao vivo que CONTINUA um SEGURAR não corta o sprint nem a cauda
+      if (!this._sprint) this._sprintCaudaT = 0;
+      // rota nova joga fora a CARGA e REARMA a rampa de aceleração
+      this._cargaAtiva = false;
+      this._cargaT = 0;
+      this._cargaAlvoId = '';
+      // rota nova em cima de um TROTE já em curso mantém a velocidade da corrida
+      if (!this._sprint && !this.trote) this._rampaT = 0;
+      this.marcas = [];
+      this._disparadas = {};
+      this.miraFinalId = '';
+      this._perseguindo = false;
+      this._embaloFinalFeito = false;
+      this._turboT = 0;
+      // a "estrada" ganha fases próprias (mesma semente = mesmo passeio)
+      this._fase1 = this.rng.next() * TAU;
+      this._fase2 = this.rng.next() * TAU;
+      this.eventos.push('rota:nova');
+    }
+  }
+
+  // ---------------------------------------------------------------- marcas (travessias)
+
+  /** Monta as marcas pendentes: as TRAVESSIAS de alvo na rota. */
+  _montarMarcas(alvos: Alvo[]): void {
+    // travessias: refeitas a cada atualização (a rota cresce)
+    this.marcas = this.marcas.filter((m) => m.tipo !== 'batida');
+    this._marcasDeTravessia(alvos);
+    // a MARCA do alvo nasce durante o caminho, quando a PONTA do traço o alcança
+    if (this.rota.length >= 2) {
+      const ponta = this.rota[this.rota.length - 1];
+      this._soltarMarcaLongeDaPonta(alvos, ponta);
+      this._marcarAlvoNoFim(alvos, ponta);
+    }
+  }
+
+  _temMarca(chave: string): boolean {
+    return this.marcas.some((m) => m.chave === chave);
+  }
+
+  /**
+   * Alvos que a ROTA atravessa: marca de BATIDA no ponto mais perto da rota.
+   */
+  _marcasDeTravessia(alvos: Alvo[]): void {
+    if (this.rota.length < 2 || alvos.length === 0) return;
+    const cruza = this._combate.batida_cruza_px ?? 8;
+    for (const a of alvos) {
+      if (!a.travavel) continue;
+      const alvoP = a.pos;
+      const limite = a.raio + cruza;
+      let melhor = ZERO();
+      let melhorD = limite;
+      let melhorDir = ZERO();
+      for (let i = 1; i < this.rota.length; i++) {
+        const a0 = this.rota[i - 1];
+        const a1 = this.rota[i];
+        const ab = sub(a1, a0);
+        const l2 = dot(ab, ab);
+        if (l2 < 0.0001) continue;
+        const t = clamp(dot(sub(alvoP, a0), ab) / l2, 0, 1);
+        const q = add(a0, mul(ab, t));
+        const d = distance(q, alvoP);
+        if (d <= melhorD) {
+          melhorD = d;
+          melhor = q;
+          melhorDir = normalized(ab);
+        }
+      }
+      if (melhor.x === 0 && melhor.y === 0 && melhorD >= limite) continue;
+      const chave = `batida:${a.id}:${Math.round(melhor.x)},${Math.round(melhor.y)}`;
+      if (this._disparadas[chave] || this._temMarca(chave)) continue;
+      this.marcas.push({
+        tipo: 'batida',
+        ponto: melhor,
+        alvo_id: a.id,
+        dir: melhorDir,
+        chave,
+      });
+    }
+  }
+
+  /** O gatilho: a criatura passou pelo ponto da marca (até `batida_gatilho_px`). */
+  _checarMarcas(alvos: Alvo[]): void {
+    if (this.marcas.length === 0) return;
+    const raio = this._combate.batida_gatilho_px ?? 24;
+    for (const m of [...this.marcas]) {
+      if (distance(this.pos, m.ponto) <= raio) this._disparar(m, alvos);
+    }
+  }
+
+  _disparar(m: Marca, alvos: Alvo[]): void {
+    this.marcas = this.marcas.filter((x) => x !== m);
+    this._disparadas[m.chave] = true;
+    if (m.tipo === 'batida') {
+      const id = m.alvo_id ?? '';
+      const a = porId(alvos, id);
+      if (!a) return;
+      if (distance(this.pos, a.pos) > (this._combate.batida_tol_px ?? 34) + a.raio) return;
+      empurrarAlvo(alvos, id, m.dir, this._combate.batida_empurrao ?? 26);
+      this._cmdGolpe('batida', m.dir);
+      // EMBALO LONGO do empurrão: passa mais rápido e desacelera
+      this._iniciarEmbalo(this._embalo.longo_s ?? 0.6, this._embalo.longo_fator ?? 2.0);
+      this.eventos.push('batida:' + id);
+      this.eventos.push('acerto:' + id);
+    }
+  }
+
+  /** EMBALO (v0.9.2): um "pico" de velocidade que sobe e desce suave. */
+  _iniciarEmbalo(duracao: number, fator: number): void {
+    this._turboDur = Math.max(duracao, 0.05);
+    this._turboT = this._turboDur;
+    this._turboFator = Math.max(fator, 1);
+  }
+
+  _fatorEmbalo(): number {
+    if (this._turboT <= 0 || this._turboDur <= 0) return 1;
+    const u = clamp(1 - this._turboT / this._turboDur, 0, 1);
+    return 1 + (this._turboFator - 1) * Math.sin(Math.PI * u);
+  }
+
+  /** Quanto o SPRINT acelera AGORA (1 = normal), com a CAUDA caindo aos poucos. */
+  _fatorSprint(): number {
+    const cheio = Math.max(this._sprintCfg.fator ?? 1.7, 1);
+    if (this._sprint && this.energia > 0) return cheio;
+    if (this._sprintCaudaT <= 0) return 1;
+    const dur = Math.max(this._sprintCfg.cauda_s ?? 0.6, 0.01);
+    const u = clamp(this._sprintCaudaT / dur, 0, 1);
+    return 1 + (cheio - 1) * u;
+  }
+
+  /** Duração da RAMPA de aceleração do começo da caminhada. */
+  _rampaS(): number {
+    return Math.max(this.rotaCfg.rampa_s ?? 0.3, 0.0001);
+  }
+
+  /** Quanto da velocidade vale AGORA: 0,15 → 1,0 em `_rampaS()`, smoothstep. */
+  _fatorRampa(): number {
+    const u = clamp(this._rampaT / this._rampaS(), 0, 1);
+    return 0.15 + 0.85 * smoothstep(0, 1, u);
+  }
+
+  /**
+   * Fator de velocidade do TERRENO externo no ponto atual (0..1).
+   * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 1 (chão neutro).
+   */
+  _fatorTerreno(): number {
+    const regra = this.terreno;
+    if (!regra) return 1;
+    const f = regra.fatorVelocidade(this.pos.x, this.pos.y);
+    if (!Number.isFinite(f) || f <= 0) return 1;
+    return clamp(f, 0, 1);
+  }
+
+  /**
+   * Ganho de energia do TERRENO externo no ponto atual (0..1).
+   * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 0 (sem custo extra).
+   */
+  _ganhoTerreno(): number {
+    const regra = this.terreno;
+    if (!regra) return 0;
+    const g = regra.ganhoEnergia(this.pos.x, this.pos.y);
+    if (!Number.isFinite(g) || g <= 0) return 0;
+    return clamp(g, 0, 1);
+  }
+
+  // ---------------------------------------------------------------- efeitos
+
+  /** Tiros: andam na direção do disparo e param no primeiro alvo. */
+  _atualizarEfeitos(dt: number, alvos: Alvo[]): void {
+    for (const e of [...this.efeitos]) {
+      if (e.tipo !== 'tiro') continue;
+      const limite = Math.min(e.alcance, e.distanciaDestino ?? e.alcance);
+      const quanto = Math.min(e.velocidade * dt, Math.max(0, limite - e.andado));
+      e.pos = add(e.pos, mul(e.dir, quanto));
+      e.andado += quanto;
+      let bateu = '';
+      for (const a of alvos) {
+        if (!reage(a)) continue;
+        if (distance(e.pos, a.pos) <= e.raio + a.raio) {
+          bateu = a.id;
+          break;
+        }
+      }
+      if (bateu !== '') {
+        // o empurrão do tiro vem do EFEITO (a carga o escala)
+        empurrarAlvo(alvos, bateu, e.dir, e.empurrao ?? (this._combate.tiro_empurrao ?? 24));
+        this.eventos.push('acerto:' + bateu);
+        this.impactos.push({ ...e.pos });
+        this.efeitos = this.efeitos.filter((x) => x !== e);
+      } else if (e.andado >= limite) {
+        this.impactos.push({ ...e.pos });
+        this.efeitos = this.efeitos.filter((x) => x !== e);
+      }
+    }
+  }
+
+  /**
+   * O FIM do traço: se ele terminou EM CIMA de um adversário, ele fica marcado
+   * como alvo do golpe final. Devolve o texto para a HUD.
+   */
+  finalizarRota(alvos: Alvo[] = []): string {
+    this._montarMarcas(alvos);
+    this._checarMarcas(alvos);
+    if (this.rota.length === 0) return '';
+    return this._marcarAlvoNoFim(alvos, this.rota[this.rota.length - 1]);
+  }
+
+  /**
+   * TOQUE INTERROMPIDO (B2): o caminho que estava sendo desenhado é anulado.
+   * Sem golpe final, sem inércia, sem marca e sem mira: o animal para onde
+   * está e descansa como depois de um caminho (a autonomia espera a pausa
+   * mínima). Não mexe no que veio de OUTRO toque (carga de tiro, pulo, golpe
+   * do inimigo). Devolve se havia algo a anular.
+   */
+  cancelarRota(): boolean {
+    const havia =
+      this.rota.length > 0 || this.traco.length > 0 || this.emInercia() || this._perseguindo;
+    this.rota = [];
+    this._arcosRota = [];
+    this.rotaT = 0;
+    this.totalRota = 0;
+    this.traco = [];
+    this.tracoT = 0;
+    this._barrado = false;
+    this._desvios = 0;
+    this._desvioLado = 0;
+    this._desvioRef = 0;
+    this._desvioInicioS = 0;
+    this._desvioAngulo = 0;
+    this._inerciaT = 0;
+    this.marcas = [];
+    this._disparadas = {};
+    this.miraFinalId = '';
+    this._perseguindo = false;
+    this._embaloFinalFeito = false;
+    this._sprint = false;
+    this._sprintCaudaT = 0;
+    this.autonomia = 'parado';
+    this._autoDestino = { ...this.pos };
+    this._autoT = 0;
+    this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
+    if (havia) this.eventos.push('rota:cancelada');
+    return havia;
+  }
+
+  /**
+   * TOQUE INTERROMPIDO (B2) durante um SEGURAR: o sprint para sem cauda e a
+   * habilidade iniciada pelo segurar é abortada antes de terminar — não há
+   * recarga, porque nada se completou.
+   */
+  cancelarSegurar(): boolean {
+    let havia = false;
+    if (this._sprint || this._sprintCaudaT > 0) {
+      havia = true;
+      this._sprint = false;
+      this._sprintCaudaT = 0;
+      this.eventos.push('sprint:off');
+    }
+    if (this.habilidade !== '') {
+      havia = true;
+      this.habilidade = '';
+      this.habilidadeT = 0;
+      this.eventos.push('habilidade:off');
+    }
+    return havia;
+  }
+
+  /**
+   * A MARCA do alvo (v0.10): o FIM do caminho alcançou um adversário? A marca
+   * ANDA com ele e vale para o TIRO e para o GOLPE FINAL.
+   */
+  _marcarAlvoNoFim(alvos: Alvo[], fim: Vec2): string {
+    let melhor: Alvo | null = null;
+    let melhorD = this._combate.mira_final_raio ?? 34;
+    for (const a of alvos) {
+      if (!reage(a)) continue;
+      const d = distance(fim, a.pos) - a.raio;
+      if (d <= melhorD) {
+        melhor = a;
+        melhorD = d;
+      }
+    }
+    if (!melhor) return '';
+    if (this.miraFinalId === melhor.id) return 'ok: alvo marcado';
+    this.miraFinalId = melhor.id;
+    this._embaloFinalFeito = false;
+    this.eventos.push('mira_final:' + this.miraFinalId);
+    return 'ok: alvo marcado';
+  }
+
+  /**
+   * v0.11.4 — a MARCA acompanha a PONTA: se o caminho passou por cima e
+   * continuou, terminando LONGE dele, a marca SAI.
+   */
+  _soltarMarcaLongeDaPonta(alvos: Alvo[], ponta: Vec2): void {
+    if (this.miraFinalId === '') return;
+    const a = porId(alvos, this.miraFinalId);
+    if (!a) {
+      this.miraFinalId = '';
+      this.eventos.push('mira_final:perde');
+      return;
+    }
+    const d = distance(ponta, a.pos) - a.raio;
+    if (d > (this._combate.mira_final_raio ?? 34)) {
+      this.miraFinalId = '';
+      this._embaloFinalFeito = false;
+      this.eventos.push('mira_final:');
+    }
+  }
+
+  /**
+   * O golpe físico que FECHA o caminho: perto do alvo marcado, bate e empurra,
+   * e a MARCA SAI (ela está ligada ao caminho).
+   */
+  _golpeFinal(alvos: Alvo[]): void {
+    const id = this.miraFinalId;
+    this.miraFinalId = '';
+    this._perseguindo = false;
+    if (id === '') return;
+    const a = porId(alvos, id);
+    if (!a) {
+      this.eventos.push('mira_final:perde');
+      return;
+    }
+    let dir = sub(a.pos, this.pos);
+    if (length(dir) < 0.5) dir = this.olhar;
+    dir = normalized(dir);
+    this._cmdGolpe('ataque', dir);
+    empurrarAlvo(alvos, id, dir, this._combate.mira_final_empurrao ?? 44);
+    this.eventos.push('acerto:' + id);
+    this.eventos.push('golpe_final:' + id);
+  }
+
+  _cmdAtaque(): string {
+    // a direção do golpe NÃO vem do gesto: é a ROTA (sem rota, o olhar)
+    let para = this.olhar;
+    if (this.emRota()) para = this._tangenteEmRota(this.rotaT);
+    return this._cmdGolpe('ataque', para);
+  }
+
+  /** Golpe genérico (ataque físico ou batida): mesma máquina de fases e recarga. */
+  _cmdGolpe(nome: string, dir: Vec2): string {
+    if (!this._temDef(nome)) return `recusado: sem ${nome} definido`;
+    if ((this._recargas[nome] ?? 0) > 0) return 'recusado: recarga';
+    if (this.ataque !== '') return 'recusado: golpe em curso';
+    let d = dir;
+    if (length(d) < 0.01) d = this.olhar;
+    this.ataque = nome;
+    this.ataqueT = 0;
+    this.ataqueDir = normalized(d);
+    this.olhar = this.ataqueDir;
+    this.eventos.push('golpe:' + nome);
+    return `ok: ${nome === 'ataque' ? 'atacando' : 'batendo'}`;
+  }
+
+  _cmdPular(_cmd: Comando, alvos: Alvo[] = []): string {
+    if (this.bloqueio.pular) return 'recusado: sem sede';
+    if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
+    if (this.noAr()) {
+      // o pulo pedido NO AR é PERCEBIDO na hora e executado no fim do atual
+      const buffer = Math.max(this.defs.pular?.buffer_s ?? 0.6, 0);
+      if (buffer <= 0) return 'recusado: já está no ar';
+      if (this._puloFilaT > 0) return 'ok: pulo já na fila';
+      this._puloFilaT = buffer;
+      this.eventos.push('pulo:fila');
+      return 'ok: pulo na fila';
+    }
+    this._iniciarPulo(true, alvos);
+    return this._bote ? 'ok: bote' : 'ok: pulando';
+  }
+
+  /**
+   * Começa o arco do pulo em si (fases em `dados/acoes.json`). `bote` (E2b):
+   * o pulo MANUAL é um bote — impulso para cima e para frente, parado também;
+   * o pulo automático do degrau segue o arco antigo, sem impulso.
+   */
+  _iniciarPulo(bote = false, alvos: Alvo[] = []): void {
+    const d = this.defs.pular ?? { fases: [0.06, 0.42, 0.06], altura: 26 };
+    const f = fasesDe(d, [0.06, 0.42, 0.06]);
+    this._puloDur = Math.max(f[1], 0.1);
+    this._puloT = this._puloDur;
+    this._puloAltura = (d.altura ?? 26) * this.fatorPulo;
+    this._puloDecolagem = { ...this.pos };
+    this._bote = false;
+    this.eventos.push('pulo:on');
+    if (bote && d.bote) this._armarBote(d, alvos);
+  }
+
+  /** Comprimento do bote agora: base × fase (E5) × embalo da corrida. */
+  comprimentoBote(): number {
+    const d = this.defs.pular;
+    const base = (d?.bote?.distancia_px ?? 0) * this.fatorPulo;
+    const correndo = this._fatorSprint() > 1.001;
+    return base * (correndo ? Math.max(d?.sprint_fator ?? 1, 1) : 1);
+  }
+
+  /**
+   * E2b — o BOTE: escolhe o destino (alvo marcado perto → cai nele; senão
+   * reto na direção em que vai) e o corpo voa até lá durante o arco.
+   */
+  _armarBote(d: PularDef, alvos: Alvo[]): void {
+    let dir = this.olhar;
+    if (this.emRota()) dir = this._tangenteEmRota(this.rotaT);
+    else if (this._diretaAtiva && length(this._dirSuave) > 0.01) dir = this._dirSuave;
+    if (length(dir) < 0.01) dir = this.olhar;
+    const marcado = this.marcaId ? porId(alvos, this.marcaId) : null;
+    const comprimento = this.comprimentoBote();
+    // B36: andando pela rota, o bote mira o ponto do CAMINHO no fim do
+    // alcance, contado ao longo da rota a partir de onde ela está (atalho em
+    // linha reta, mesmo com curvas); o caminho acabando antes, o fim dele.
+    let rotaS = -1;
+    if (this.emRota() && this.totalRota > 0) rotaS = Math.min(this.rotaT + comprimento, this.totalRota);
+    const naRota = rotaS >= 0 ? this._pontoEmRota(rotaS) : null;
+    const miraX = d.bote?.mira_x ?? 1.5;
+    // E3d: sem marca, a mira automática (microfauna) vale como alvo marcado.
+    const auto = !marcado && this.miraAuto ? this.miraAuto(this.pos, dir, comprimento * miraX) : null;
+    const r = destinoDoBote(this.pos, dir, comprimento, miraX, marcado ? marcado.pos : auto, naRota);
+    this._bote = true;
+    this._boteDe = { ...this.pos };
+    this._boteAte = r.ate;
+    this._boteRotaS = r.mirou || !naRota ? -1 : rotaS;
+    this._boteRota = this._boteRotaS >= 0 ? this.rota : null;
+    const v = sub(r.ate, this.pos);
+    if (length(v) > 0.5) this.olhar = normalized(v);
+    this.eventos.push(r.mirou ? 'bote:mira' : 'bote:on');
+  }
+
+  /** Um quadro do voo do bote: a posição segue a reta de-até pelo arco. */
+  _voarBote(mundo: Mundo): void {
+    const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
+    const ideal = add(this._boteDe, mul(sub(this._boteAte, this._boteDe), clamp(u, 0, 1)));
+    // B37: ponto inválido cancela o voo (o `_sanear` cuida do resto).
+    if (!Number.isFinite(ideal.x) || !Number.isFinite(ideal.y)) {
+      this._bote = false;
+      this._boteRotaS = -1;
+      return;
+    }
+    if (mundo.dentro(mundo.celulaDe(ideal))) this.pos = ideal;
+  }
+
+  /**
+   * O pouso do bote: se a célula não é andável (objeto, falésia), recua pela
+   * linha do salto até a última andável; depois, o ESBARRÃO concentrado em
+   * quem estiver no raio do pouso (o empurrão do bote é maior que o da batida).
+   */
+  _pousarBote(mundo: Mundo, alvos: Alvo[]): void {
+    this._bote = false;
+    if (!mundo.andavel(mundo.celulaDe(this.pos), SUPERFICIE)) {
+      const de = this._boteDe;
+      const total = distance(de, this.pos);
+      const dir = total > 0.01 ? normalized(sub(this.pos, de)) : ZERO();
+      let ok = { ...de };
+      for (let s = 0; s <= total; s += 4) {
+        const p = add(de, mul(dir, s));
+        if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE)) ok = p;
+      }
+      this.pos = ok;
+    }
+    // B36: caiu no ponto do caminho que mirou — a rota segue dali (o arco
+    // salta junto; recuado pelo relevo, a projeção de sempre o alcança).
+    if (this._boteRotaS >= 0 && this._boteRota === this.rota && this.emRota() && distance(this.pos, this._boteAte) < 6) {
+      this.rotaT = Math.max(this.rotaT, Math.min(this._boteRotaS, this.totalRota));
+    }
+    this._boteRotaS = -1;
+    this._boteRota = null;
+    // E3d: o pouso do bote pega a microfauna perto (quem ouve é o `main`).
+    this.eventos.push('bote:pouso');
+    const b = this.defs.pular?.bote;
+    const raio = b?.raio_acerto_px ?? 20;
+    for (const a of alvos) {
+      if (!reage(a)) continue;
+      if (distance(this.pos, a.pos) > raio + a.raio) continue;
+      let dir = sub(a.pos, this.pos);
+      if (length(dir) < 0.5) dir = this.olhar;
+      empurrarAlvo(alvos, a.id, normalized(dir), b?.empurrao ?? 40);
+      this.eventos.push('bote:acerto:' + a.id);
+    }
+  }
+
+  /** E2b: marca um alvo (trava de mira) ou desmarca com ''. */
+  marcar(id: string): void {
+    if (this.marcaId === id) return;
+    this.marcaId = id;
+    this.eventos.push(id ? 'marca:' + id : 'marca:');
+  }
+
+  /**
+   * TIRO DO TOQUE (v0.18/v0.19) — **CARREGADO**. O `cmd` continua na
+   * assinatura porque o gesto carrega o toque em `alvo`, mas ele NÃO é usado.
+   * Sem alvo marcado nem rota ativa, e com o corpo parado, o toque emite água
+   * na posição da criatura em vez de iniciar um tiro.
+   */
+  _cmdTiro(_cmd: Comando, alvos: Alvo[]): string {
+    if (this._cargaAtiva) return 'ok: carregando';
+    if ((this._recargas['tiro'] ?? 0) > 0) return 'recusado: recarga';
+    // E2b: sem alvo MARCADO (vivo) não há tiro — nem para o fim da rota.
+    if (this.marcaId === '' || !porId(alvos, this.marcaId)) return 'recusado: sem alvo marcado';
+    this._capturarCarga();
+    // v0.19: TEMPO 0 = INSTANTÂNEO (tiro base sai agora, sem estado de carga)
+    if (this.cargaTiroS <= 0.001) {
+      this._dispararCarga(alvos);
+      return 'ok: tiro';
+    }
+    this._iniciarCarga();
+    return 'ok: carregando';
+  }
+
+  /**
+   * Cria o projétil. `carga` (0..1) escala `raio`, `alcance` e `empurrao`.
+   * `distancia` (px) é a distância até o ponto marcado (>= 0 encurta o voo da
+   * tiro dirigido; -1 = sem destino).
+   */
+  _atirar(dir: Vec2, carga = 0, distancia = -1): void {
+    const c = clamp(carga, 0, 1);
+    const alcance = (this._combate.tiro_alcance ?? 280) * this._escalaCarga(c, 'tiro_carga_alcance_x');
+    const e: EfeitoTiro = {
+      tipo: 'tiro',
+      pos: { ...this.pos },
+      dir: { ...dir },
+      elemento: 'fogo', // E2b: tiro = fogo (acende onde cai)
+      raio: (this._combate.tiro_raio ?? 9) * this._escalaCarga(c, 'tiro_carga_raio_x'),
+      andado: 0,
+      alcance,
+      empurrao: (this._combate.tiro_empurrao ?? 24) * this._escalaCarga(c, 'tiro_carga_empurrao_x'),
+      velocidade: this._combate.tiro_velocidade ?? 420,
+    };
+    // O destino marcado encurta o voo; sem alvo o impacto é no fim da rota.
+    if (distancia >= 0) e.distanciaDestino = distancia;
+    this.efeitos.push(e);
+  }
+
+  /** Quanto uma grandeza do tiro cresce com a carga: `1 + (x - 1) * carga`. */
+  _escalaCarga(carga: number, chave: string): number {
+    const bruto = this._combate[chave];
+    const x = Math.max(typeof bruto === 'number' ? bruto : 1, 1);
+    return 1 + (x - 1) * clamp(carga, 0, 1);
+  }
+
+  /**
+   * SEGURAR (v0.16) — **CORRER**; sem caminho, a HABILIDADE:
+   * zera a carga em curso; com caminho e energia liga o SPRINT CONTÍNUO; sem
+   * caminho (ou sem energia) ativa a habilidade em si mesmo (a cratera).
+   */
+  _cmdSegurar(): string {
+    if (this._cargaAtiva) this._zerarCarga();
+    if (this.emRota() || this._diretaAtiva) {
+      if (this.bloqueio.correr) return 'recusado: sem sede';
+      if (this.energia <= (this._sprintCfg.minimo ?? 0.08)) return 'recusado: sem energia';
+      if (this._sprint) return 'ok: já em sprint';
+      if (!this.trote) {
+        // corrida acelerada não existe em cima de uma caminhada
+        this.trote = true;
+        this._rampaT = 0;
+      }
+      this._sprint = true;
+      this.eventos.push('sprint:on');
+      return 'ok: sprint';
+    }
+    this._sprint = false;
+    return this._cmdHabilidade();
+  }
+
+  /** SOLTAR o segurar: desliga o sprint, com a CAUDA mantendo o embalo. */
+  _cmdSoltarSegurar(): string {
+    if (this._sprint) {
+      this._sprint = false;
+      this._sprintCaudaT = Math.max(this._sprintCfg.cauda_s ?? 0.6, 0);
+      this.eventos.push('sprint:off');
+    }
+    return 'ok';
+  }
+
+  /** Copia o alvo marcado no começo da carga. */
+  _capturarCarga(): void {
+    // E2b: o tiro mira só a MARCA do toque (não o fim da rota)
+    this._cargaAlvoId = this.marcaId;
+  }
+
+  /** Começa a CARGA: o corpo para e `_cargaT` cresce até `cargaTiroS`. */
+  _iniciarCarga(): void {
+    this._cargaAtiva = true;
+    this._cargaT = 0;
+    this._cargaMaxS = Math.max(this.cargaTiroS, 0);
+    if (this._cargaMaxS > 0.001) this.eventos.push('carga:on');
+  }
+
+  /** Zera a carga (depois do disparo, de uma recusa ou de um cancelamento). */
+  _zerarCarga(): void {
+    this._cargaAtiva = false;
+    this._cargaT = 0;
+    this._cargaAlvoId = '';
+  }
+
+  /**
+   * Dispara a CARGA no teto. Direção: alvo marcado vivo → `olhar`. A carga
+   * passada ao `_atirar` é o TAMANHO do tiro.
+   */
+  _dispararCarga(alvos: Alvo[]): void {
+    let dir = ZERO();
+    let distancia = -1;
+    if (this._cargaAlvoId !== '') {
+      const a = porId(alvos, this._cargaAlvoId);
+      if (a) {
+        dir = sub(a.pos, this.pos);
+        distancia = length(dir);
+      }
+    }
+    if (length(dir) < 0.5) dir = this.olhar;
+    if (length(dir) < 0.01) dir = RIGHT();
+    dir = normalized(dir);
+    if (this.tiroComElemento) this._atirar(dir, clamp(this.cargaTiroS / this.tiroCargaMaxS(), 0, 1), distancia);
+    else this.eventos.push('rosnado:' + this._cargaAlvoId);
+    this.olhar = dir;
+    this._recargas['tiro'] = this._combate.tiro_recarga_s ?? 1.0;
+    this._pausaT = Math.max(this._pausaT, this._combate.tiro_pausa_s ?? 0.25);
+    this.eventos.push('tiro:disparo');
+    this._zerarCarga();
+  }
+
+  /**
+   * HABILIDADE EM SI MESMO (v0.9): dura um tempo e acontece sem sair do lugar.
+   * A do jogo é a `cratera`.
+   */
+  _cmdHabilidade(): string {
+    if (this.habilidadeAtiva()) return 'recusado: habilidade em curso';
+    if ((this._recargas['habilidade'] ?? 0) > 0) return 'recusado: recarga';
+    const nome = this.defs.habilidade?.nome ?? 'cratera';
+    // E2b: segurar parado = CRATERA; quem abre a cratera no relevo é a
+    // apresentação, no evento.
+    if (nome === 'cratera') {
+      this._recargas['habilidade'] = this.defs.habilidade?.recarga ?? 0.4;
+      this.eventos.push('cratera:pedido');
+      return 'ok: cratera';
+    }
+    if (!this._temDef(nome)) return `recusado: habilidade desconhecida (${nome})`;
+    const d = this.acaoDef(nome);
+    this.habilidade = nome;
+    this.habilidadeDur = Math.max(d.duracao ?? 1.0, 0.1);
+    this.habilidadeT = 0;
+    this.eventos.push('habilidade:on');
+    return `ok: ${nome}`;
+  }
+
+  // ---------------------------------------------------------------- avanço
+
+  passo(dt: number, mundo: Mundo, alvos: Alvo[] = []): void {
+    // B37: um dt inválido (aba voltando, relógio torto) não entra na conta.
+    const d = Number.isFinite(dt) ? Math.max(dt, 0) : 0;
+    this._esbarraoT = Math.max(0, this._esbarraoT - d);
+    this._passoCorpo(d, this._mundoDoPasso(mundo), alvos);
+    this._sanear();
+  }
+
+  // ------------------------------------------------------------ R7: contato
+
+  /** Os limites do porte de agora (m). */
+  limitesContato(): Limites {
+    return limitesDoPorte(this._contato, this.porte);
+  }
+
+  /** Correndo acelerado (sprint ou a cauda dele)? */
+  _correndo(): boolean {
+    return this._sprint || this._sprintCaudaT > 0;
+  }
+
+  /**
+   * A `Mundo` que o corpo usa no quadro (R7, contato fino): uma cópia rasa em
+   * que a CÉLULA da árvore é chão (a árvore é o colisor fino) e o
+   * `limitarSegmento` corta nos colisores; o resto (água, falésia) é o da
+   * `Mundo` de sempre.
+   */
+  _mundoDoPasso(mundo: Mundo): Mundo {
+    this._mundoReal = mundo;
+    this._adereCache.clear();
+    if (this._naPonte && distanciaAoEixo(this.pos, this._naPonte) > this._naPonte.raio + (this.limitesContato().raioCorpo + 0.1) * mundo.celulaPx) {
+      this._naPonte = null;
+    }
+    if (this._mc && this._mc.base === mundo && this._mc.objetos === mundo.objetos) return this._mc.m;
+    const col = colisoresDe(mundo);
+    // Mapa sem colisores das árvores (teste, mapa antigo): o centro da célula.
+    if (!col.tem('arvores')) {
+      const px = mundo.celulaPx;
+      col.definir(
+        'arvores',
+        mundo.objetos
+          .filter((o) => o.tipo === 'arvore')
+          .map((o) => {
+            const p = mundo.centro({ x: o.celula[0], y: o.celula[1] });
+            return {
+              tipo: 'arvore' as const,
+              a: p,
+              b: { ...p },
+              raio: this._contato.raio_arvore_m * px,
+              altura: 99,
+              celula: { x: o.celula[0], y: o.celula[1] },
+            };
+          })
+      );
+    }
+    const m = Object.create(mundo) as Mundo;
+    const livres = new Set((mundo as unknown as { bloqueadas: Set<string> }).bloqueadas);
+    for (const o of mundo.objetos) {
+      if (o.tipo === 'arvore') livres.delete(cellKey({ x: o.celula[0], y: o.celula[1] }));
+    }
+    Object.defineProperty(m, 'bloqueadas', { value: livres });
+    const corpo = this; // eslint-disable-line @typescript-eslint/no-this-alias
+    m.limitarSegmento = function (this: Mundo, a: Vec2, b: Vec2, camada: Camada): Vec2 {
+      const p = Mundo.prototype.limitarSegmento.call(this, a, b, camada);
+      return corpo._cortarContato(mundo, a, p);
+    };
+    this._mc = { base: mundo, objetos: mundo.objetos, m };
+    return m;
+  }
+
+  /** Raio inflado (px) do colisor para ESTE corpo agora; 0 = ela passa. */
+  _raioContato(mundo: Mundo, c: Colisor, lim: Limites): number {
+    const px = mundo.celulaPx;
+    if (c.tipo === 'arvore') {
+      // a cratera tirou a árvore: o colisor some junto
+      if (c.celula && mundo.bloqueio(c.celula, SUPERFICIE) !== 'objeto') return 0;
+      return c.raio + (lim.raioCorpo + (this._correndo() || this._semFolga ? 0 : lim.folgaArvore)) * px;
+    }
+    if (c.altura <= lim.passaPorCima) return 0;
+    // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
+    if (c.ponte && this._podePonte(c, px)) return 0;
+    return c.raio + lim.raioCorpo * px;
+  }
+
+  // ------------------------------------------------------------ B44b: ponte
+
+  /** O traço (rota) adere ao tronco-ponte `c`? (`aderePonte`, guardado por quadro). */
+  _podePonte(c: Colisor, px: number): boolean {
+    if (c === this._naPonte || c === this._ponteSaida) return true;
+    if (!this.emRota()) return false;
+    const guardado = this._adereCache.get(c);
+    if (guardado !== undefined) return guardado;
+    const frente: Vec2[] = [];
+    const passo = 0.1 * px;
+    const ate = Math.min(this.totalRota, this.rotaT + this._contato.ponte_olhar_m * px);
+    for (let s = this.rotaT; s <= ate + 1e-6; s += passo) frente.push(this._pontoEmRota(s));
+    const r = aderePonte(c, frente, this._tangenteEmRota(this.rotaT), this._contato, px);
+    this._adereCache.set(c, r);
+    return r;
+  }
+
+  /** Distância (px) do ponto à RETA do eixo do colisor (o desvio lateral, sem as pontas). */
+  _lateralPonte(p: Vec2, c: Colisor): number {
+    const e = sub(c.b, c.a);
+    const l = length(e);
+    if (l < 1e-6) return distance(p, c.a);
+    const q = sub(p, c.a);
+    return Math.abs(q.x * e.y - q.y * e.x) / l;
+  }
+
+  /** O pulinho automático de subir ou descer da ponte (o dos obstáculos baixos). */
+  _pulinhoPonte(c: Colisor, px: number, evento: string): void {
+    if (!this.puloAuto || this.noAr() || this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0) return;
+    const alturaPadrao = this.defs.pular?.altura ?? 26;
+    this._iniciarPulo();
+    this._puloAltura = Math.min(alturaPadrao * this.fatorPulo, Math.max(c.altura * px * 1.6, alturaPadrao * 0.35));
+    this.eventos.push('pulo:auto');
+    this.eventos.push(evento);
+  }
+
+  /** Em cima, o centro dela volta para perto do eixo (até `ponte_centro_fracao` × o raio). */
+  _centrarNaPonte(p: Vec2, c: Colisor, passo: number): Vec2 {
+    const e = sub(c.b, c.a);
+    const no = add(c.a, mul(e, tNoEixo(p, c)));
+    const off = sub(p, no);
+    const len = length(off);
+    const lim = c.raio * clamp(this._contato.ponte_centro_fracao, 0, 1);
+    if (len <= lim) return p;
+    const novoLen = Math.max(lim, len - Math.max(passo, (len - lim) * 0.5));
+    return add(no, mul(off, novoLen / len));
+  }
+
+  /**
+   * B44b — a PONTE no passo da rota: perto de um tronco-ponte a que o traço
+   * adere, ela SOBE (o pulinho automático) e anda centrada no eixo; quando o
+   * traço sai do tronco (ou passa da ponta), ela DESCE (pelo lado, o pulinho;
+   * na ponta, andando).
+   */
+  _seguirPonte(novo: Vec2, mundo: Mundo, passo: number): Vec2 {
+    const real = this._mundoReal;
+    if (!real) {
+      this._naPonte = null;
+      return novo;
+    }
+    const px = mundo.celulaPx;
+    const lim = this.limitesContato();
+    const dist = this._contato.ponte_dist_m * px;
+    const c = this._naPonte;
+    if (c) {
+      const t = tNoEixo(novo, c);
+      const fora = distanciaAoEixo(novo, c) > c.raio + lim.raioCorpo * px;
+      // o caminho à frente (além da distância de aderir) ainda corre sobre o tronco?
+      const sFrente = Math.min(this.totalRota, this.rotaT + dist + (lim.raioCorpo + 0.2) * px);
+      const segue = this._lateralPonte(this._pontoEmRota(sFrente), c) <= dist;
+      if (fora || t <= 0 || t >= 1 || !segue) {
+        this._naPonte = null;
+        this._ponteSaida = c;
+        this.eventos.push('ponte:desce');
+        if (!fora && t > 0.02 && t < 0.98) this._pulinhoPonte(c, px, 'pulo:ponte:desce');
+        return novo;
+      }
+      return this._centrarNaPonte(novo, c, passo);
+    }
+    const alcance = Math.max(lim.raioCorpo * px, dist);
+    const saida = this._ponteSaida;
+    if (saida && distanciaAoEixo(novo, saida) > saida.raio + lim.raioCorpo * px + dist) this._ponteSaida = null;
+    for (const k of colisoresDe(real).perto(novo, novo, alcance + px)) {
+      if (!k.ponte || k.tipo !== 'tronco' || k === this._ponteSaida) continue;
+      const t = tNoEixo(novo, k);
+      if (t <= 0 || t >= 1) continue;
+      if (distanciaAoEixo(novo, k) > Math.max(k.raio + lim.raioCorpo * px, dist)) continue;
+      if (!this._podePonte(k, px)) continue;
+      this._naPonte = k;
+      this.eventos.push('ponte:sobe');
+      this._pulinhoPonte(k, px, 'pulo:ponte');
+      return this._centrarNaPonte(novo, k, passo);
+    }
+    return novo;
+  }
+
+  /** Corta o passo a→b no primeiro colisor em que ele entra. */
+  _cortarContato(mundo: Mundo, a: Vec2, b: Vec2): Vec2 {
+    const lim = this.limitesContato();
+    const px = mundo.celulaPx;
+    const cands = colisoresDe(mundo).perto(a, b, (lim.raioCorpo + lim.folgaArvore) * px + px);
+    if (!cands.length) return b;
+    const r = cortar(a, b, cands, (c) => this._raioContato(mundo, c, lim));
+    if (r.c) this._contatoUltimo = r.c;
+    return r.p;
+  }
+
+  /**
+   * R7 — PULO AUTOMÁTICO NO OBSTÁCULO: pedra ou tronco caído logo à frente,
+   * BAIXO e LARGO para o porte (`decidir` = 'pula'), com o pouso livre do
+   * outro lado e o caminho seguindo depois dele: ela pula sozinha (o arco do
+   * pulo, não o bote) com a velocidade que a leva ao pouso.
+   */
+  _tentarPuloObstaculo(mundo: Mundo, base: Vec2, dir: Vec2, passo: number): boolean {
+    const real = this._mundoReal;
+    if (!this.puloAuto || !real || this.noAr()) return false;
+    if (this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0) return false;
+    if (length(dir) < 0.01) return false;
+    const px = mundo.celulaPx;
+    const lim = this.limitesContato();
+    const d = normalized(dir);
+    const olhar = passo + (lim.raioCorpo + this._contato.olhar_pulo_m * this.porte) * px;
+    const fimOlhar = add(base, mul(d, olhar));
+    const cands = colisoresDe(real).perto(base, fimOlhar, lim.raioCorpo * px + px);
+    if (!cands.length) return false;
+    const r = cortar(base, fimOlhar, cands, (c) => (c.tipo === 'arvore' ? 0 : this._raioContato(real, c, lim)));
+    if (!r.c || decidir(r.c, d, lim, px) !== 'pula') return false;
+    const R = this._raioContato(real, r.c, lim);
+    const saida = saidaDoColisor(base, d, r.c, R, olhar + 2 * R + 3 * px);
+    if (saida === null) return false;
+    const dist = saida + this._contato.pouso_margem_m * this.porte * px;
+    if (this.totalRota - this.rotaT < dist * 0.6) return false; // o caminho acaba antes
+    const pouso = add(base, mul(d, dist));
+    if (mundo.bloqueio(mundo.celulaDe(pouso), SUPERFICIE) !== '') return false;
+    if (mundo.relevo && !mundo.pousoValido(base, pouso, SUPERFICIE)) return false;
+    const outros = colisoresDe(real).perto(pouso, pouso, 2 * px);
+    if (outros.some((c) => distanciaAoEixo(pouso, c) < this._raioContato(real, c, lim))) return false;
+    const alturaPadrao = this.defs.pular?.altura ?? 26;
+    this._iniciarPulo();
+    this._puloAutoVel = dist / Math.max(this._puloDur, 0.1);
+    // o arco acompanha o obstáculo (o pulinho na pedra baixa não vira salto)
+    this._puloAltura = Math.min(alturaPadrao * this.fatorPulo, Math.max(r.c.altura * px * 1.6, alturaPadrao * 0.35));
+    this.eventos.push('pulo:auto');
+    this.eventos.push(`pulo:obstaculo:${r.c.tipo}`);
+    return true;
+  }
+
+  /** Correndo, o corpo bateu numa árvore: o esbarrão (uma vez por árvore). */
+  _checarEsbarrao(base: Vec2, correndo = this._correndo()): boolean {
+    const c = this._tocado;
+    for (const a of this._esbarradas) {
+      if (distanciaAoEixo(base, a) > a.raio + 48) this._esbarradas.delete(a);
+    }
+    if (!c || c.tipo !== 'arvore' || !correndo || this._esbarradas.has(c)) return false;
+    this._esbarradas.add(c);
+    this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
+    this.esbarraoEm = { de: { ...base }, arvore: { ...c.a } };
+    this.eventos.push('esbarrao:arvore');
+    return true;
+  }
+
+  /**
+   * B37 — a PROTEÇÃO: posição, altura e velocidades nunca saem inválidas de
+   * um quadro. Posição não finita volta à última boa (e o bote em curso é
+   * cancelado); altura e empurrão não finitos zeram; direções viram o olhar.
+   */
+  _sanear(): void {
+    const ok = (v: Vec2): boolean => Number.isFinite(v.x) && Number.isFinite(v.y);
+    if (!ok(this.pos)) {
+      this.pos.x = this._ultimaPosValida.x;
+      this.pos.y = this._ultimaPosValida.y;
+      this._bote = false;
+      this._boteRotaS = -1;
+      this.eventos.push('corpo:saneado');
+    } else {
+      this._ultimaPosValida.x = this.pos.x;
+      this._ultimaPosValida.y = this.pos.y;
+    }
+    if (!Number.isFinite(this.z)) this.z = 0;
+    if (!ok(this.olhar) || length(this.olhar) < 1e-6) this.olhar = v2(1, 0);
+    for (const v of [this._empurraoExt, this._dirSuave, this._olharSuave, this._inerciaDir, this._direta]) {
+      if (!ok(v)) {
+        v.x = 0;
+        v.y = 0;
+      }
+    }
+    if (this._bote && (!ok(this._boteDe) || !ok(this._boteAte))) {
+      this._bote = false;
+      this._boteRotaS = -1;
+    }
+  }
+
+  _passoCorpo(dt: number, mundo: Mundo, alvos: Alvo[] = []): void {
+    this._invencivelT = Math.max(this._invencivelT - dt, 0);
+    this.atordoadoT = Math.max(this.atordoadoT - dt, 0);
+    for (const k of Object.keys(this._recargas)) {
+      this._recargas[k] = Math.max(0, this._recargas[k] - dt);
+    }
+    this._atualizarPulo(dt, mundo, alvos);
+    this._atualizarAtaque(dt);
+    this._atualizarHabilidade(dt);
+    this._atualizarEfeitos(dt, alvos);
+    this._turboT = Math.max(this._turboT - dt, 0);
+    this._sprintCaudaT = Math.max(this._sprintCaudaT - dt, 0);
+    // E1b: sede zerada corta a corrida em curso (sem cauda).
+    if (this.bloqueio.correr && (this._sprint || this._sprintCaudaT > 0)) {
+      if (this._sprint) this.eventos.push('sprint:off');
+      this._sprint = false;
+      this._sprintCaudaT = 0;
+    }
+    // ENERGIA do sprint: gasta acelerando no caminho, recupera parada/andando
+    if (this._sprint && (this.emRota() || this._diretaAtiva) && this.energia > 0) {
+      // o TERRENO pode encarecer o sprint (neve funda: +30% com ganho 0,3)
+      this.energia = Math.max(
+        0,
+        this.energia - (this._sprintCfg.gasto_s ?? 0.45) * (1 + this._ganhoTerreno()) * dt
+      );
+      if (this.energia <= 0) {
+        this._sprint = false;
+        this._sprintCaudaT = Math.max(this._sprintCfg.cauda_s ?? 0.6, 0);
+        this.eventos.push('sprint:off');
+      }
+    } else {
+      this.energia = Math.min(1, this.energia + (this._sprintCfg.recarga_s ?? 0.22) * dt);
+    }
+    // GOLPE DO INIMIGO (v0.14): o empurrão desliza e, atordoada, ela não anda
+    if (length(this._empurraoExt) > 0.01) this._aplicarEmpurrao(dt, mundo);
+    if (this.atordoadoT > 0) return;
+    // E1b: apagada (sono zerado), ela fica deitada onde está.
+    if (this.bloqueio.quieta) return;
+    // E3b: afinidade baixa — ela hesita um pouco antes de seguir o traço.
+    if (this.hesitarS > 0) {
+      this.hesitarS = Math.max(0, this.hesitarS - dt);
+      return;
+    }
+    // E2b: no ar do bote quem move é o próprio bote; a rota espera o pouso
+    if (this._bote) {
+      this._checarMarcas(alvos);
+      return;
+    }
+    // pausa curta do tiro: para para atirar e depois segue
+    if (this._pausaT > 0) {
+      this._pausaT = Math.max(this._pausaT - dt, 0);
+      this._checarMarcas(alvos);
+      return;
+    }
+    // CARGA do tiro do TOQUE: o animal PARA enquanto carrega
+    if (this._cargaAtiva) {
+      this._cargaT = Math.min(this._cargaT + dt, this._cargaMaxS);
+      if (this._cargaT >= this._cargaMaxS - 0.0001) this._dispararCarga(alvos);
+      else this._checarMarcas(alvos);
+      return;
+    }
+    if (this._diretaAtiva) this._avancarDireta(dt, mundo);
+    else if (this.emRota()) this.pos = this._avancarRota(dt, mundo, alvos);
+    else if (this.emInercia()) this._avancarInercia(dt, mundo);
+    else if (this._perseguindo) this._perseguir(dt, mundo, alvos);
+    else if (this.bloqueio.passeio) this.autonomia = 'parado';
+    else this._autonomia(dt, mundo);
+    this._checarMarcas(alvos);
+  }
+
+  /** Desliza o empurrão externo até gastá-lo; o mundo corta o passo. */
+  _aplicarEmpurrao(dt: number, mundo: Mundo): void {
+    const dir = normalized(this._empurraoExt);
+    const quanto = Math.min((this._reacaoCfg.empurrao_velocidade ?? 420) * dt, length(this._empurraoExt));
+    const novo = mundo.limitarSegmento(this.pos, add(this.pos, mul(dir, quanto)), SUPERFICIE);
+    const andado = distance(novo, this.pos);
+    this.pos = novo;
+    this._empurraoExt = sub(this._empurraoExt, mul(dir, andado));
+    if (andado < 0.01) this._empurraoExt = ZERO();
+  }
+
+  /**
+   * Avança a rota como uma ESTRADA (v0.9.1/v0.11.1): segue o traço por dentro
+   * de uma FAIXA, mira o ponto mais LONGE que a VISÃO alcança andando e vai até
+   * o FIM na velocidade normal. Se um passo for barrado, a rota NÃO é apagada.
+   */
+  _avancarRota(dt: number, mundo: Mundo, alvos: Alvo[]): Vec2 {
+    if (this.rota.length === 0 || this.totalRota <= 0.001) return this._terminarRota(alvos);
+    const base = { ...this.pos };
+    // RAMPA DE ACELERAÇÃO: o começo da caminhada NOVA é mais lento
+    this._rampaT = Math.min(this._rampaT + dt, this._rampaS());
+    const fatorRampa = this._fatorRampa();
+    const fatorSprint = this._fatorSprint();
+    // PULO ACELERADO (v0.13): no AR o sprint (ou a cauda) alonga o avanço
+    let fatorAr = 1;
+    if (this.noAr() && fatorSprint > 1.001) {
+      fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
+    }
+    // TERRENO (neve funda/trilha): amostrado UMA vez por quadro. O MESMO fator
+    // escala a projeção (`esperado`) e o deslocamento real (`passo`); sem isso
+    // o `rotaT` avança mais que o corpo e a rota "foge".
+    // ENCOSTA (T3, D2): 35–45° anda mais devagar; o mesmo fator, pelo mesmo motivo.
+    const fatorChao = this._fatorTerreno() * mundo.fatorInclinacao(this.pos);
+    // o avanço esperado desempata a projeção num cruzamento/bico
+    const esperado = Math.max(
+      this.velocidadeBase() * fatorSprint * fatorAr * this._fatorEmbalo() * fatorRampa * fatorChao * dt * 2,
+      2
+    );
+    const proj = this._projetar(base, esperado);
+    // teto de segurança: um cruzamento/laço não pode "teleportar" para o fim
+    this.rotaT = Math.min(proj.s, this.rotaT + Math.max(esperado * 4, 24));
+    if (this.rotaT >= this.totalRota - (this.rotaCfg.parada_px ?? 4)) {
+      return this._terminarRota(alvos);
+    }
+    // EMBALO CURTO da marcação: acelera para o golpe, uma vez por marca
+    if (this.miraFinalId !== '' && !this._embaloFinalFeito) {
+      const alvoF = posDe(alvos, this.miraFinalId);
+      if ((alvoF.x !== 0 || alvoF.y !== 0) && distance(this.pos, alvoF) <= (this._embalo.gatilho_px ?? 70)) {
+        this._iniciarEmbalo(this._embalo.curto_s ?? 0.25, this._embalo.curto_fator ?? 1.7);
+        this._embaloFinalFeito = true;
+      }
+    }
+    let passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao * dt;
+    // R7: o tranco do esbarrão na árvore; no ar do pulo automático, a
+    // velocidade que leva ao pouso do outro lado do obstáculo.
+    if (this._esbarraoT > 0) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
+    if (!this.noAr()) this._puloAutoVel = 0;
+    else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);
+    // ALVO: o ponto MAIS LONGE da estrada que a linha reta alcança andando
+    const alvo = this._alvoVisivel(base, mundo);
+    const contorno = alvo.contorno;
+    const sAlvo = alvo.s;
+    const centro = this._pontoEmRota(sAlvo);
+    let tang = this._tangenteEmRota(sAlvo);
+    if (length(tang) < 0.01) tang = length(this.olhar) > 0.01 ? this.olhar : RIGHT();
+    const meia = Math.max((this.rotaCfg.estrada_largura_px ?? 30) * 0.5, 0);
+    const desvio = clamp(this._desvioOrganico(sAlvo), -meia, meia);
+    let destino = centro;
+    const paraCentro = sub(centro, base);
+    if (Math.abs(desvio) > 0.01 && length(paraCentro) > 0.5) {
+      // a onda lateral encolhe quando o alvo está PERTO e nunca puxa para trás
+      const escal = clamp(
+        length(paraCentro) / Math.max(this.rotaCfg.olhar_px ?? 22, 1),
+        0,
+        1
+      );
+      const desviado = add(centro, mul(orthogonalGodot(tang), desvio * escal));
+      const dc = normalized(paraCentro);
+      const dd = sub(desviado, base);
+      if (
+        length(dd) > 0.5 &&
+        dot(normalized(dd), dc) >= 0.5 &&
+        mundo.caminhoLivre(base, desviado, SUPERFICIE) &&
+        mundo.bloqueio(mundo.celulaDe(desviado), SUPERFICIE) === ''
+      ) {
+        destino = desviado;
+      }
+    }
+    let para = sub(destino, base);
+    if (length(para) < 0.01) para = tang;
+    const desejado = normalized(para);
+    // DIREÇÃO ESTÁVEL: filtra o alvo e limita o giro por quadro
+    const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
+    const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
+    if (length(this._dirSuave) < 0.01) this._dirSuave = desejado;
+    this._dirSuave = this._suavizarDirecao(this._dirSuave, desejado, dt, suavidade, giroMax);
+    if (length(this._olharSuave) < 0.01) {
+      this._olharSuave = length(this.olhar) > 0.01 ? this.olhar : desejado;
+    }
+    // R7: obstáculo baixo e largo logo à frente? pula sozinha (sem o bote).
+    this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
+    this._tocado = null;
+    let novo = this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
+    const esbarrou = this._checarEsbarrao(base);
+    // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
+    // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
+    if (esbarrou) {
+      this.cancelarRota();
+      return base;
+    }
+    if (distance(novo, base) < 0.001) {
+      this._barrado = true;
+      this._atualizarTracoT(dt, base);
+      this._tentarPuloAuto(mundo, base, this._dirSuave, passo);
+      return base;
+    }
+    this._barrado = false;
+    // B44b: a ponte (sobe, anda centrada no eixo, desce)
+    novo = this._seguirPonte(novo, mundo, passo);
+    const real = normalized(sub(novo, base));
+    this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
+    this.olhar = this._olharSuave;
+    this._atualizarTracoT(dt, novo);
+    return novo;
+  }
+
+  /**
+   * PULO AUTOMÁTICO (v0.13): a rota parou diante de uma escada de UM nível
+   * para CIMA e o desenho CONTINUA em cima dela? Pula sozinho. Aceita a célula
+   * bloqueada que já é o degrau ou um VÃO DE ÁGUA curto antes dele.
+   */
+  _tentarPuloAuto(mundo: Mundo, base: Vec2, dir: Vec2, passo: number): boolean {
+    if (!this.puloAuto || this.noAr()) return false;
+    if ((this._recargas['pular'] ?? 0) > 0) return false;
+    if (length(dir) < 0.01 || this.totalRota - this.rotaT < PASSO_TERRENO * 2) return false;
+    // olha um pouco ALÉM do passo: a criatura para até 4 px antes da borda
+    const olharAlem = Math.max(passo + PASSO_TERRENO * 2, PASSO_TERRENO * 2);
+    const bloq = this._primeiroBloqueio(base, add(base, mul(normalized(dir), olharAlem)), mundo);
+    if (!bloq.tipo || bloq.tipo !== 'terreno') return false;
+    const c = bloq.celula as Vec2i;
+    const c0 = mundo.celulaDe(base);
+    // Altura de decolagem: com relevo, a do PONTO (contínua); sem, a da célula.
+    const h0 = mundo.relevo ? mundo.nivelEm(base) : mundo.altura(c0);
+    // formato 1: a própria célula bloqueada é o degrau de 1 nível (com relevo,
+    // a falésia: o bloqueio de terreno numa célula andável é a encosta);
+    // formato 2: um vão de água (altura 0) curto antes do degrau.
+    const degrauNaCelula =
+      mundo.andavel(c, SUPERFICIE) && (mundo.relevo ? true : this._umNivelAcima(mundo, c, h0));
+    const vaoDeAgua =
+      !mundo.andavel(c, SUPERFICIE) &&
+      mundo.altura(c) <= 0.01 &&
+      mundo.bloqueio(c, SUPERFICIE) === 'terreno';
+    if (!degrauNaCelula && !vaoDeAgua) return false;
+    // ALCANCE do pulo com os fatores de AGORA (sprint alonga o ar)
+    const fs = this._fatorSprint();
+    let fatorAr = 1;
+    if (fs > 1.001) fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
+    const dur = Math.max(fasesDe(this.defs.pular, [0.06, 0.42, 0.06])[1], 0.1);
+    let alcance = this.velocidadeBase() * fs * fatorAr * this._fatorEmbalo() * dur * 0.9;
+    // R7: andando, o pulo automático do degrau ainda alcança 1,5 m × o porte
+    // (o arco leva o corpo ao pouso; antes, a passo, ele nem saía do lugar).
+    alcance = Math.max(alcance, 1.5 * this.porte * mundo.celulaPx);
+    // O PONTO DE POUSO (1 nível acima) adiante na ROTA e a CONTINUAÇÃO depois
+    const cp = mundo.celulaPx;
+    const fim = Math.min(this.rotaT + cp * 3, this.totalRota - PASSO_TERRENO);
+    let s = this.rotaT + PASSO_TERRENO;
+    while (s <= fim) {
+      const p = this._pontoEmRota(s);
+      const pc = mundo.celulaDe(p);
+      if (
+        (pc.x !== c0.x || pc.y !== c0.y) &&
+        mundo.andavel(pc, SUPERFICIE) &&
+        mundo.bloqueio(pc, SUPERFICIE) === '' &&
+        this._pousoDoPuloAuto(mundo, p, base, h0)
+      ) {
+        if (distance(p, base) > alcance) return false; // o pulo não chega
+        const salto = distance(p, base);
+        let s2 = s + cp * 0.75;
+        while (s2 <= Math.min(this.rotaT + cp * 4, this.totalRota)) {
+          const q2 = this._pontoEmRota(s2);
+          const p2 = mundo.celulaDe(q2);
+          if (
+            (p2.x !== pc.x || p2.y !== pc.y) &&
+            mundo.andavel(p2, SUPERFICIE) &&
+            mundo.bloqueio(p2, SUPERFICIE) === '' &&
+            (mundo.relevo
+              ? mundo.alturaEm(q2) <= mundo.alturaEm(base) + REGRA_RELEVO.puloSobe + 1e-6
+              : mundo.altura(p2) <= h0 + 1.01)
+          ) {
+            this._iniciarPulo();
+            this._puloAutoVel = salto / Math.max(this._puloDur, 0.1);
+            this.eventos.push('pulo:auto');
+            this.eventos.push('pulo:degrau');
+            return true;
+          }
+          s2 += PASSO_TERRENO;
+        }
+        return false; // achou o degrau, mas o caminho acaba em cima dele
+      }
+      s += PASSO_TERRENO;
+    }
+    return false;
+  }
+
+  /**
+   * O ponto `p` da rota serve de pouso do pulo automático? Sem relevo: a célula
+   * exatamente UM nível acima (o degrau). Com relevo (T3): o pouso é válido pela
+   * regra do pulo (até `puloSobe` acima; descer, qualquer altura) e fica do outro
+   * lado de uma falésia — de `base` até lá não se chega andando.
+   */
+  _pousoDoPuloAuto(mundo: Mundo, p: Vec2, base: Vec2, h0: number): boolean {
+    if (!mundo.relevo) return this._umNivelAcima(mundo, mundo.celulaDe(p), h0);
+    // R7: só o degrau BAIXO para o porte; o alto pede o bote do jogador
+    const lim = this.limitesContato();
+    const dh = mundo.alturaEm(p) - mundo.alturaEm(base);
+    if (dh > lim.sobe + 1e-6 || -dh > lim.desce + 1e-6) return false;
+    return mundo.pousoValido(base, p, SUPERFICIE) && !mundo.caminhoLivre(base, p, SUPERFICIE);
+  }
+
+  /** A célula `c` está exatamente UM nível acima de `h0`? */
+  _umNivelAcima(mundo: Mundo, c: Vec2i, h0: number): boolean {
+    const dh = mundo.altura(c) - h0;
+    return dh >= 0.99 && dh <= 1.01;
+  }
+
+  /**
+   * Projeta a criatura na rota somando um desvio de ARCO em relação ao avanço
+   * esperado: o ponto certo fica perto DESTA criatura e na CONTINUAÇÃO do
+   * trecho já andado. Devolve {s}.
+   */
+  _projetar(q: Vec2, esperado = -1): Projecao {
+    if (this.rota.length < 2 || this._arcosRota.length < 2) return { s: 0 };
+    const alvoS = esperado < 0 ? this.rotaT : this.rotaT + esperado;
+    const peso = this.rotaCfg.projecao_peso ?? 0.25;
+    let melhorCusto = Infinity;
+    let melhorS = 0;
+    for (let i = 0; i < this.rota.length - 1; i++) {
+      const a = this.rota[i];
+      const b = this.rota[i + 1];
+      const ab = sub(b, a);
+      const l2 = dot(ab, ab);
+      let t = 0;
+      if (l2 > 0.0001) t = clamp(dot(sub(q, a), ab) / l2, 0, 1);
+      const p = add(a, mul(ab, t));
+      const d = distance(p, q);
+      const s = this._arcosRota[i] + length(ab) * t;
+      const custo = d + peso * Math.abs(s - alvoS);
+      if (custo < melhorCusto) {
+        melhorCusto = custo;
+        melhorS = s;
+      }
+    }
+    return { s: melhorS };
+  }
+
+  /**
+   * O ALVO da estrada: o ponto mais LONGE (até `olhar_px`) que a linha reta de
+   * `base` alcança ANDANDO. Dois freios: o ponto precisa estar NA FRENTE do
+   * sentido atual e o alvo nominal dentro de um tronco é pulado.
+   */
+  _alvoVisivel(base: Vec2, mundo: Mundo): AlvoVisivel {
+    const olharPx = Math.max(this.rotaCfg.olhar_px ?? 22, 1);
+    const sIni = Math.min(this.rotaT + 1, this.totalRota);
+    let sNom = Math.min(this.rotaT + olharPx, this.totalRota);
+    let pulo = 0;
+    const puloMax = Math.max(this.rotaCfg.alvo_pulo_objeto_px ?? 56, 0);
+    while (
+      sNom < this.totalRota - 0.01 &&
+      pulo < puloMax &&
+      mundo.bloqueio(mundo.celulaDe(this._pontoEmRota(sNom)), SUPERFICIE) === 'objeto'
+    ) {
+      sNom = Math.min(sNom + 6, this.totalRota);
+      pulo += 6;
+    }
+    // CONTORNO DE TERRENO (v0.11.2): a ROTA entra em água/rocha perto do
+    // horizonte e logo VOLTA a uma célula andável dentro de um raio? Então o
+    // destino é a continuação do desenho.
+    let contorno = false;
+    let sTerra = -1;
+    const contornoAlcance = Math.max(this.rotaCfg.contorno_alcance_px ?? 260, 8);
+    const contornoRaio = Math.max(this.rotaCfg.contorno_raio_px ?? 128, 8);
+    const horizonte = Math.min(this.rotaT + olharPx + 24, this.totalRota);
+    const alturaBase = mundo.relevo ? mundo.nivelEm(base) : mundo.altura(mundo.celulaDe(base));
+    let sT = Math.min(this.rotaT + 2, this.totalRota);
+    let pAntes = this._pontoEmRota(this.rotaT);
+    let achouBarreira = false;
+    while (sT <= horizonte) {
+      const pT = this._pontoEmRota(sT);
+      // BARREIRA = não dá para ANDAR da amostra anterior até esta
+      if (!mundo.caminhoLivre(pAntes, pT, SUPERFICIE)) {
+        achouBarreira = true;
+        break;
+      }
+      pAntes = pT;
+      sT += PASSO_TERRENO;
+    }
+    if (achouBarreira) {
+      const fimT = Math.min(this.rotaT + contornoAlcance, this.totalRota);
+      let sV = sT + PASSO_TERRENO;
+      while (sV <= fimT) {
+        const pT = this._pontoEmRota(sV);
+        const cT = mundo.celulaDe(pT);
+        // a continuação precisa ser ANDÁVEL e de um nível alcançável
+        // Com relevo (T3) a altura não decide sozinha: o caminho até lá é que
+        // decide (`caminhoLivre` abaixo), pela inclinação.
+        const nivelOk = Boolean(mundo.relevo) || mundo.altura(cT) <= alturaBase + 0.5;
+        if (
+          mundo.bloqueio(cT, SUPERFICIE) === '' &&
+          nivelOk &&
+          distance(pT, base) <= contornoRaio
+        ) {
+          sTerra = sV;
+          contorno = true;
+          break;
+        }
+        sV += PASSO_TERRENO;
+      }
+    }
+    if (contorno) sNom = sTerra;
+    let tangAgora = this._tangenteEmRota(this.rotaT);
+    if (length(tangAgora) < 0.01) tangAgora = length(this.olhar) > 0.01 ? this.olhar : RIGHT();
+    const limite = Math.max(sNom, sIni);
+    let melhor = -1;
+    let s = sIni;
+    while (s <= limite + 0.01) {
+      const p = this._pontoEmRota(s);
+      const para = sub(p, base);
+      // só o que está NA FRENTE: num bico o braço de volta fica atrás
+      if (length(para) > 0.5 && dot(normalized(para), tangAgora) < -0.05) {
+        s += 2;
+        continue;
+      }
+      if (
+        mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) === '' &&
+        mundo.caminhoLivre(base, p, SUPERFICIE)
+      ) {
+        melhor = s;
+      }
+      s += 2;
+    }
+    if (melhor < 0) melhor = sNom; // sem visão: tenta o nominal
+    // durante o desvio de um tronco, mantém o alvo ALÉM dele
+    if (contorno) melhor = sNom;
+    else if (this._desvios > 0 && sNom > melhor) melhor = sNom;
+    return { s: melhor, contorno };
+  }
+
+  /** Ponto da rota a `s` px de arco do começo. */
+  _pontoEmRota(s: number): Vec2 {
+    if (this.rota.length === 0) return ZERO();
+    if (s <= 0) return { ...this.rota[0] };
+    if (s >= this.totalRota || this._arcosRota.length < 2) {
+      return { ...this.rota[this.rota.length - 1] };
+    }
+    for (let i = 1; i < this.rota.length; i++) {
+      if (this._arcosRota[i] >= s) {
+        const seg = this._arcosRota[i] - this._arcosRota[i - 1];
+        const t = (s - this._arcosRota[i - 1]) / Math.max(seg, 0.0001);
+        return lerp(this.rota[i - 1], this.rota[i], t);
+      }
+    }
+    return { ...this.rota[this.rota.length - 1] };
+  }
+
+  /** Direção da rota a `s` px de arco. */
+  _tangenteEmRota(s: number): Vec2 {
+    if (this.rota.length < 2 || this._arcosRota.length < 2) return this.olhar;
+    let i = 0;
+    while (i < this.rota.length - 2 && this._arcosRota[i + 1] < s) i++;
+    const d = sub(this.rota[i + 1], this.rota[i]);
+    return length(d) > 0.01 ? normalized(d) : this.olhar;
+  }
+
+  /**
+   * Desvio lateral do "caminho orgânico": duas senoides de fases sorteadas (a
+   * mesma semente dá o mesmo passeio).
+   */
+  _desvioOrganico(s: number): number {
+    const o1 = Math.max(this.rotaCfg.estrada_onda_px ?? 120, 1);
+    const o2 = Math.max(this.rotaCfg.estrada_onda2_px ?? 47, 1);
+    const amp = this.rotaCfg.estrada_desvio_px ?? 9;
+    return (
+      amp *
+      (0.68 * Math.sin((TAU * s) / o1 + this._fase1) +
+        0.32 * Math.sin((TAU * s) / o2 + this._fase2))
+    );
+  }
+
+  /** Suaviza uma DIREÇÃO: mistura exponencial e limita a velocidade angular. */
+  _suavizarDirecao(
+    atual: Vec2,
+    alvo: Vec2,
+    dt: number,
+    suavidade: number,
+    maxGrausS: number
+  ): Vec2 {
+    if (length(alvo) < 0.01) return atual;
+    const destino = normalized(alvo);
+    if (length(atual) < 0.01) return destino;
+    const ang = angle(atual);
+    const delta = wrapPi(angle(destino) - ang);
+    let passo = delta * clamp(dt * Math.max(suavidade, 0), 0, 1);
+    const maxp = degToRad(Math.max(maxGrausS, 0)) * dt;
+    if (maxp > 0) passo = clamp(passo, -maxp, maxp);
+    return fromAngle(ang + passo);
+  }
+
+  /**
+   * O arco acumulado em cada ponto do traço cru, medido uma vez por traço: o
+   * traço é trocado inteiro (nunca cresce no lugar) e só o rebase mexe nos pontos.
+   */
+  arcosTraco(): readonly number[] {
+    if (this._arcosTracoDe !== this.traco) {
+      this._arcosTraco = arcosPontos(this.traco);
+      this._arcosTracoDe = this.traco;
+    }
+    return this._arcosTraco;
+  }
+
+  /** O comprimento do traço cru (px da sim); 0 sem traço. */
+  totalTraco(): number {
+    const arcos = this.arcosTraco();
+    return arcos.length ? arcos[arcos.length - 1] : 0;
+  }
+
+  /**
+   * Atualiza o arco ANDADO do traço cru (v0.11.3): a linha apaga o pedaço que
+   * a criatura já passou. NUNCA volta.
+   */
+  _atualizarTracoT(dt: number, pAtual: Vec2): void {
+    if (this.traco.length < 2) return;
+    const arcos = this.arcosTraco();
+    const total = arcos[arcos.length - 1];
+    const esperado = Math.max(this.velocidadeBase() * Math.max(dt, 0) * 2, 2);
+    const alvo = this.tracoT + esperado;
+    const peso = 0.25;
+    let melhor = Infinity;
+    let melhorS = 0;
+    for (let i = 0; i < this.traco.length - 1; i++) {
+      const a = this.traco[i];
+      const b = this.traco[i + 1];
+      const ab = sub(b, a);
+      const l2 = dot(ab, ab);
+      let t = 0;
+      if (l2 > 0.0001) t = clamp(dot(sub(pAtual, a), ab) / l2, 0, 1);
+      const d = distance(add(a, mul(ab, t)), pAtual);
+      const s = arcos[i] + length(ab) * t;
+      const custo = d + peso * Math.abs(s - alvo);
+      if (custo < melhor) {
+        melhor = custo;
+        melhorS = s;
+      }
+    }
+    this.tracoT = Math.max(
+      this.tracoT,
+      Math.min(melhorS, this.tracoT + Math.max(esperado * 4, 24))
+    );
+    this.tracoT = clamp(this.tracoT, 0, total);
+  }
+
+  /**
+   * Um passo em direção a `dir`. No ar (pulo) ignora o chão. No chão, OBJETO
+   * pode ser contornado com um pequeno desvio angular; TERRENO para a criatura.
+   * R7: a FOLGA da árvore é preferência — se nada passa com ela (duas árvores
+   * juntas), o mesmo passo é tentado sem ela, rente aos troncos.
+   */
+  _passoComDesvio(
+    base: Vec2,
+    dir: Vec2,
+    passo: number,
+    alvo: Vec2,
+    mundo: Mundo,
+    permitirTerreno = false
+  ): Vec2 {
+    const r = this._passoComDesvio0(base, dir, passo, alvo, mundo, permitirTerreno);
+    if (r !== base || this._semFolga) return r;
+    this._semFolga = true;
+    try {
+      return this._passoComDesvio0(base, dir, passo, alvo, mundo, permitirTerreno);
+    } finally {
+      this._semFolga = false;
+    }
+  }
+
+  _passoComDesvio0(
+    base: Vec2,
+    dir: Vec2,
+    passo: number,
+    alvo: Vec2,
+    mundo: Mundo,
+    permitirTerreno: boolean
+  ): Vec2 {
+    const ideal = add(base, mul(dir, passo));
+    if (this.noAr()) {
+      if (mundo.dentro(mundo.celulaDe(ideal))) return ideal;
+      return base;
+    }
+    // caiu na água/rocha? só outro pulo sai de lá
+    if (mundo.bloqueio(mundo.celulaDe(base), SUPERFICIE) === 'terreno') return base;
+    this._contatoUltimo = null;
+    const fim = mundo.limitarSegmento(base, ideal, SUPERFICIE);
+    const bateu = this._contatoUltimo as Colisor | null;
+    this._tocado = bateu;
+    if (!bateu && distance(fim, ideal) < 0.01) this._deslizeC = null;
+    if (distance(fim, ideal) < 0.01) {
+      // o passo direto ESTÁ livre; enquanto o contorno não ANDOU uma folga, ele
+      // não "volta" para a reta
+      if (this._desvios > 0 && this.rotaT - this._desvioRef < (this.rotaCfg.desvio_folga_px ?? 14)) {
+        // R7: com o passo direto livre, o leque NÃO renova a folga (antes a
+        // renovava a cada quadro: ela nunca saía do contorno e seguia em
+        // paralelo ao caminho, a 1–2 m dele, até acabar fora do fim ou travar)
+        // (só no contorno de colisor fino; água, rocha e desnível seguem como eram)
+        const contorno = this._desvioLeque(base, dir, passo, alvo, mundo, !this._desvioFino);
+        if (contorno !== base) return contorno;
+      } else {
+        this._desvios = 0;
+        this._desvioLado = 0;
+        this._desvioRef = 0;
+        this._desvioInicioS = 0;
+        this._desvioAngulo = 0;
+      }
+      return fim;
+    }
+    const bloq = this._primeiroBloqueio(base, ideal, mundo);
+    const tipo = bloq.tipo ?? '';
+    // no meio de um contorno ele CONTINUA mesmo que o alvo já não veja o lago
+    // R7: o passo barrado sem célula bloqueada é um colisor fino
+    const fino = tipo === '';
+    // R7: barrado por um colisor fino, primeiro ESCORREGA pela tangente dele
+    // (contorna o tronco rente, passa entre dois troncos); o leque é o reserva.
+    if (fino && bateu) {
+      const s = this._deslizar(base, dir, passo, alvo, bateu, mundo, this._semFolga);
+      if (s) return s;
+      // com a folga, o sentido escolhido não passa: tenta rente aos troncos
+      // (o vão entre dois troncos) antes de virar o sentido ou abrir o leque
+      if (!this._semFolga) return base;
+    }
+    if (tipo === 'objeto' || fino || (tipo === 'terreno' && (permitirTerreno || this._desvios > 0))) {
+      if (this._desvios === 0) this._desvioFino = fino;
+      return this._desvioLeque(base, dir, passo, alvo, mundo);
+    }
+    return base;
+  }
+
+  /** O passo pela tangente do colisor `c` (o lado que leva ao alvo); null se não passa. */
+  _deslizar(base: Vec2, dir: Vec2, passo: number, alvo: Vec2, c: Colisor, mundo: Mundo, virar = true): Vec2 | null {
+    const ab = sub(c.b, c.a);
+    const l2 = dot(ab, ab);
+    const t = l2 < 1e-9 ? 0 : clamp(dot(sub(base, c.a), ab) / l2, 0, 1);
+    const q = add(c.a, mul(ab, t));
+    let n = sub(base, q);
+    if (length(n) < 1e-6) return null;
+    n = normalized(n);
+    const dn = dot(dir, n);
+    if (dn >= 0) return null;
+    const perp = v2(-n.y, n.x);
+    // o SENTIDO do giro (horário/anti-horário) fica escolhido enquanto ela
+    // encosta (sem isso a tangente vira de um lado para o outro diante do
+    // tronco); o mesmo sentido contorna um grupo de troncos inteiro
+    if (this._deslizeC === null) {
+      const cru = sub(dir, mul(n, dn));
+      this._deslizeLado =
+        length(cru) >= 0.15 ? Math.sign(dot(perp, cru)) || 1 : Math.sign(dot(perp, sub(alvo, base))) || this._desvioLado || 1;
+    }
+    this._deslizeC = c;
+    // no canto entre dois troncos o sentido escolhido não passa: vira uma vez
+    for (const lado of virar ? [this._deslizeLado, -this._deslizeLado] : [this._deslizeLado]) {
+      const tang = mul(perp, lado);
+      // um pouco para fora: o arredondado do tronco não prende o passo
+      for (const fora of [0, 0.15, 0.35]) {
+        const d = normalized(add(tang, mul(n, fora)));
+        const cand = add(base, mul(d, passo));
+        const fim = mundo.limitarSegmento(base, cand, SUPERFICIE);
+        if (distance(fim, cand) < 0.01) {
+          this._deslizeLado = lado;
+          return cand;
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * O LEQUE de desvios (v0.6/v0.11.1): mantém o LADO escolhido (histerese) e
+   * troca de lado se aquele não passar. Devolve `base` se nada passar.
+   */
+  _desvioLeque(base: Vec2, dir: Vec2, passo: number, alvo: Vec2, mundo: Mundo, renovar = true): Vec2 {
+    if (this._desvios >= (this.rotaCfg.desvios_max ?? 80)) return base;
+    // TEIMOSIA (v0.11.2): contorno que rodeia sem a rota andar PARA na fronteira
+    if (
+      this._desvios >= (this.rotaCfg.desvio_teimoso_apos ?? 36) &&
+      this.rotaT - this._desvioInicioS < (this.rotaCfg.desvio_teimoso_px ?? 6)
+    ) {
+      return base;
+    }
+    const angulos = this.rotaCfg.desvio_angulos ?? [
+      20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120,
+    ];
+    // primeiro o ÂNGULO do quadro anterior: o contorno vira uma linha estável
+    const tentativas: number[][] = [];
+    if (Math.abs(this._desvioAngulo) > 0.01) tentativas.push([this._desvioAngulo]);
+    if (this._desvioLado !== 0) {
+      const mesmo = angulos.filter((a) => signf(a) === this._desvioLado);
+      if (mesmo.length) tentativas.push(mesmo);
+    }
+    tentativas.push(angulos);
+    let melhor = base;
+    let melhorD = Infinity;
+    let escolhido = 0;
+    for (const lista of tentativas) {
+      for (const a of lista) {
+        const candIdeal = add(base, mul(rotated(dir, degToRad(a)), passo));
+        const cand = mundo.limitarSegmento(base, candIdeal, SUPERFICIE);
+        if (distance(cand, candIdeal) > 0.01) continue;
+        const d = distance(cand, alvo);
+        if (d < melhorD) {
+          melhor = cand;
+          melhorD = d;
+          escolhido = a;
+        }
+      }
+      if (melhor !== base) break;
+    }
+    if (melhor === base) return base;
+    if (this._desvios === 0) this._desvioInicioS = this.rotaT;
+    this._desvioLado = signf(escolhido);
+    this._desvioAngulo = escolhido;
+    if (renovar) this._desvioRef = this.rotaT;
+    this._desvios += 1;
+    return melhor;
+  }
+
+  /**
+   * A primeira célula DIFERENTE da atual que o passo encontraria e que está
+   * bloqueada: devolve {tipo, celula}. Decide entre contornar e parar.
+   */
+  _primeiroBloqueio(base: Vec2, ideal: Vec2, mundo: Mundo): Bloqueio {
+    const dist = distance(base, ideal);
+    if (dist < 0.01) return {};
+    const passos = Math.max(1, Math.ceil(dist));
+    const c0 = mundo.celulaDe(base);
+    let anterior = base;
+    for (let i = 1; i <= passos; i++) {
+      const p = lerp(base, ideal, i / passos);
+      const c = mundo.celulaDe(p);
+      // Falésia do relevo (T3): a mesma do `Mundo.limitarSegmento`, mas aqui
+      // dentro da própria célula também (a encosta não respeita a grade).
+      if (mundo.passoIngreme(anterior, p, SUPERFICIE)) {
+        const b = mundo.bloqueio(c, SUPERFICIE);
+        return { tipo: b === 'objeto' ? 'objeto' : 'terreno', celula: c };
+      }
+      anterior = p;
+      if (c.x === c0.x && c.y === c0.y) continue;
+      const b = mundo.bloqueio(c, SUPERFICIE);
+      if (b !== '') return { tipo: b, celula: c };
+      if (!mundo.podeAndar(c0, c, SUPERFICIE)) return { tipo: 'terreno', celula: c };
+      // mesma regra da DIAGONAL do `Mundo.limitarSegmento`
+      if (c.x !== c0.x && c.y !== c0.y) {
+        const h: Vec2i = { x: c.x, y: c0.y };
+        const v: Vec2i = { x: c0.x, y: c.y };
+        if (!(mundo.podeAndar(c0, h, SUPERFICIE) || mundo.podeAndar(c0, v, SUPERFICIE))) {
+          const bh = mundo.bloqueio(h, SUPERFICIE);
+          const bv = mundo.bloqueio(v, SUPERFICIE);
+          const tipo = bh === 'objeto' || bv === 'objeto' ? 'objeto' : 'terreno';
+          return { tipo, celula: bh !== '' ? h : v };
+        }
+      }
+    }
+    return {};
+  }
+
+  /**
+   * Fim da rota: o GOLPE FINAL (se o fim caiu em cima de um adversário) ou a
+   * INÉRCIA (v0.11.1), com o sentido e a velocidade do FIM calculados ANTES de
+   * limpar a rota.
+   */
+  _terminarRota(alvos: Alvo[]): Vec2 {
+    const fim = this.rota.length
+      ? { ...this.rota[this.rota.length - 1] }
+      : { ...this.pos };
+    // a rota pode acabar DURANTE o desenho (traço ao vivo): marca aqui também
+    if (this.miraFinalId === '' && this.rota.length) this._marcarAlvoNoFim(alvos, fim);
+    const mirado = this.miraFinalId !== '';
+    let dir = this._tangenteEmRota(this.totalRota);
+    if (length(dir) < 0.01) dir = this.olhar;
+    const fator = this._fatorSprint();
+    // a INÉRCIA sai com a velocidade de CHEGADA
+    const v0 = this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa();
+    let freio = Math.max(this.rotaCfg.freio_extra_px ?? 16, 0);
+    if (fator > 1) freio *= Math.max(this.rotaCfg.freio_sprint_x ?? 1.6, 1);
+    this.rota = [];
+    this._arcosRota = [];
+    this.rotaT = 0;
+    this.totalRota = 0;
+    this._barrado = false;
+    this._desvios = 0;
+    this._desvioLado = 0;
+    this._desvioRef = 0;
+    this._desvioInicioS = 0;
+    this._desvioAngulo = 0;
+    this._sprint = false;
+    this.marcas = [];
+    this._autoDestino = fim;
+    this._autoT = 3.3; // decide JÁ quando a pausa abaixo terminar
+    // PAUSA MÍNIMA depois de um caminho (o operador pediu 5 s em 2026-11-29):
+    // o animal termina o trote/inércia, respira parado e só então a autonomia
+    // (vagar/parar, sorteada) pode agir. O relógio da pausa só corre na
+    // `_autonomia`, isto é, depois da inércia de chegada.
+    this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
+    this.eventos.push('rota:fim');
+    if (mirado) this._iniciarFinal(alvos);
+    else this._iniciarInercia(dir, v0, freio, fator > 1);
+    return this.pos;
+  }
+
+  /** INÉRCIA (v0.11.1): um "passo extra" fora da rota, desacelerando. */
+  _iniciarInercia(dir: Vec2, v0: number, distancia: number, correndo = false): void {
+    this._inerciaT = 0;
+    if (distancia <= 0.01 || v0 <= 1) return;
+    let d = dir;
+    if (length(d) < 0.01) d = this.olhar;
+    if (length(d) < 0.01) return;
+    this._inerciaCorrendo = correndo;
+    this._inerciaDir = normalized(d);
+    this._dirSuave = this._inerciaDir;
+    this._olharSuave = this._inerciaDir;
+    this._inerciaV0 = v0;
+    this._inerciaDur = Math.max((2 * distancia) / v0, 0.05);
+    this._inerciaT = this._inerciaDur;
+  }
+
+  /** Anda o pedaço de inércia (desacelerando) e para. */
+  _avancarInercia(dt: number, mundo: Mundo): void {
+    const u = clamp(1 - this._inerciaT / Math.max(this._inerciaDur, 0.0001), 0, 1);
+    const velocidadeAgora = this._inerciaV0 * (1 - u);
+    const passo = velocidadeAgora * dt;
+    this._inerciaT = Math.max(this._inerciaT - dt, 0);
+    if (passo <= 0.001) return;
+    const ideal = add(this.pos, mul(this._inerciaDir, passo));
+    let novo = ideal;
+    if (this.noAr()) {
+      if (!mundo.dentro(mundo.celulaDe(ideal))) novo = this.pos;
+    } else {
+      // A chegada de uma corrida é corrida: sem a folga da árvore, e o tronco esbarra.
+      this._contatoUltimo = null;
+      this._semFolga = this._inerciaCorrendo;
+      novo = mundo.limitarSegmento(this.pos, ideal, SUPERFICIE);
+      this._semFolga = false;
+      this._tocado = this._contatoUltimo;
+      if (this._checarEsbarrao({ ...this.pos }, this._inerciaCorrendo)) {
+        this.cancelarRota();
+        return;
+      }
+    }
+    if (distance(novo, this.pos) < 0.001) {
+      this._inerciaT = 0;
+      return;
+    }
+    this.olhar = normalized(sub(novo, this.pos));
+    this.pos = novo;
+  }
+
+  /**
+   * Um passo da DIREÇÃO DIRETA (teclado): a velocidade é a da marcha da rota
+   * (mesmos fatores, mesma ordem), a direção é filtrada pelo mesmo giro e o
+   * passo passa pela mesma colisão do mundo. Barrado de frente, ESCORREGA ao
+   * longo da parede (o maior dos dois eixos que andar); no ar ignora o chão
+   * como o pulo da rota. Não há contorno automático nem pulo automático: sem
+   * rota não há "continuação" a procurar — o pulo é o Espaço.
+   */
+  _avancarDireta(dt: number, mundo: Mundo): void {
+    const base = { ...this.pos };
+    this._rampaT = Math.min(this._rampaT + dt, this._rampaS());
+    const fatorSprint = this._fatorSprint();
+    let fatorAr = 1;
+    if (this.noAr() && fatorSprint > 1.001) {
+      fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
+    }
+    const fatorChao = this._fatorTerreno() * mundo.fatorInclinacao(this.pos);
+    const passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
+    const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
+    const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
+    this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
+    this._contatoUltimo = null;
+    let novo = this._passoDireto(base, this._dirSuave, passo, mundo);
+    // Correndo no teclado ela também esbarra (balança e solta fruto), mas
+    // não para: escorrega, como em qualquer parede.
+    this._tocado = this._contatoUltimo;
+    this._checarEsbarrao(base);
+    if (distance(novo, base) < passo * 0.5) {
+      // ESCORREGAR: tenta as duas componentes da direção (parede de lado)
+      let melhor = novo;
+      for (const eixo of [v2(this._dirSuave.x, 0), v2(0, this._dirSuave.y)]) {
+        const l = length(eixo);
+        if (l < 0.2) continue;
+        const q = this._passoDireto(base, normalized(eixo), passo * l, mundo);
+        if (distance(q, base) > distance(melhor, base)) melhor = q;
+      }
+      novo = melhor;
+    }
+    if (distance(novo, base) < 0.001) {
+      this._barrado = true;
+      return;
+    }
+    this._barrado = false;
+    const real = normalized(sub(novo, base));
+    this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
+    this.olhar = this._olharSuave;
+    this.pos = novo;
+  }
+
+  /** Passo reto sem contorno: no ar só o limite do mapa; no chão, a colisão. */
+  _passoDireto(base: Vec2, dir: Vec2, passo: number, mundo: Mundo): Vec2 {
+    const ideal = add(base, mul(dir, passo));
+    if (this.noAr()) return mundo.dentro(mundo.celulaDe(ideal)) ? ideal : base;
+    if (mundo.bloqueio(mundo.celulaDe(base), SUPERFICIE) === 'terreno') return base;
+    return mundo.limitarSegmento(base, ideal, SUPERFICIE);
+  }
+
+  /** O alcance de um golpe físico no alvo `a`. */
+  _alcanceFinal(a: Alvo): number {
+    return (this.defs.ataque?.alcance ?? 40) + a.raio + 10;
+  }
+
+  /** O caminho acabou com alvo marcado: bate se já alcança; senão persegue. */
+  _iniciarFinal(alvos: Alvo[]): void {
+    const a = porId(alvos, this.miraFinalId);
+    if (!a) {
+      this.miraFinalId = '';
+      this.eventos.push('mira_final:perde');
+      return;
+    }
+    if (distance(this.pos, a.pos) <= this._alcanceFinal(a)) {
+      this._golpeFinal(alvos);
+      return;
+    }
+    this._perseguindo = true;
+    this._perseguirT = Math.max(this._embalo.perseguir_s ?? 3.0, 0.3);
+    this._iniciarEmbalo(this._embalo.curto_s ?? 0.25, this._embalo.curto_fator ?? 1.7);
+  }
+
+  /** PERSEGUIÇÃO FINAL (v0.10): vai ATRÁS do alvo marcado a pé. */
+  _perseguir(dt: number, mundo: Mundo, alvos: Alvo[]): void {
+    this._perseguirT -= dt;
+    const a = porId(alvos, this.miraFinalId);
+    if (!a || this._perseguirT <= 0) {
+      this._perseguindo = false;
+      this.miraFinalId = '';
+      this.eventos.push('mira_final:perde');
+      return;
+    }
+    const alvo = a.pos;
+    if (distance(this.pos, alvo) <= this._alcanceFinal(a)) {
+      this._golpeFinal(alvos);
+      return;
+    }
+    let dir = sub(alvo, this.pos);
+    if (length(dir) < 0.01) {
+      this._golpeFinal(alvos);
+      return;
+    }
+    dir = normalized(dir);
+    const passo = this.velocidadeBase() * this._fatorEmbalo() * dt;
+    const novo = this._passoComDesvio(this.pos, dir, passo, alvo, mundo);
+    if (distance(novo, this.pos) < 0.001) {
+      this._barrado = true;
+      return;
+    }
+    this._barrado = false;
+    this.olhar = normalized(sub(novo, this.pos));
+    this.pos = novo;
+  }
+
+  _autonomia(dt: number, mundo: Mundo): void {
+    // vaguear não é rota: a marcha volta à caminhada (a animação também).
+    this.trote = false;
+    this._autoT += dt;
+    let base = { ...this.pos };
+    if (this._autoEspera > 0) {
+      this._autoEspera -= dt;
+      this.autonomia = 'parado';
+      return;
+    }
+    // a cada ~3 s, ou ao chegar no destino, decide de novo
+    if (this._autoT >= 3.2 || distance(this._autoDestino, base) < 6) {
+      this._autoT = 0;
+      this._decidirAutonomia(mundo);
+      base = { ...this.pos };
+    }
+    if (this.autonomia === 'parado') return;
+    const v = sub(this._autoDestino, base);
+    if (length(v) < 3) {
+      this._autoEspera = 0.6;
+      return;
+    }
+    // vaguear é DEVAGAR
+    const vel = this.velocidade * 0.35;
+    const passoV = mul(normalized(v), Math.min(vel * dt, length(v)));
+    const novo = mundo.limitarSegmento(base, add(base, passoV), SUPERFICIE);
+    if (distance(novo, base) < 0.01) {
+      this._autoEspera = 0.5;
+      return;
+    }
+    this.olhar = normalized(sub(novo, base));
+    this.pos = novo;
+  }
+
+  _decidirAutonomia(mundo: Mundo): void {
+    const dado = this.rng.next();
+    if (dado < 0.45) {
+      this.autonomia = 'parado';
+      this._autoEspera = this.rng.range(0.8, 2.0);
+      return;
+    }
+    this.autonomia = 'vagar';
+    for (let i = 0; i < 8; i++) {
+      const ang = this.rng.range(0, TAU);
+      const p = add(this.pos, mul(fromAngle(ang), this.rng.range(30, 80)));
+      if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE)) {
+        this._autoDestino = p;
+        return;
+      }
+    }
+    this.autonomia = 'parado';
+    this._autoEspera = 1.0;
+  }
+
+  _atualizarPulo(dt: number, mundo?: Mundo, alvos: Alvo[] = []): void {
+    this._puloFilaT = Math.max(this._puloFilaT - dt, 0);
+    if (this._puloT <= 0) {
+      this.z = 0;
+      return;
+    }
+    this._puloT = Math.max(this._puloT - dt, 0);
+    const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
+    this.z = Math.sin(Math.PI * u) * this._puloAltura;
+    // E2b: o bote voa sozinho pela reta de-até (a rota espera o pouso)
+    if (this._bote && mundo) this._voarBote(mundo);
+    if (this._puloT <= 0) {
+      this.z = 0;
+      if (mundo) this._validarPouso(mundo);
+      if (this._bote && mundo) this._pousarBote(mundo, alvos);
+      this._bote = false;
+      this._recargas['pular'] = this.defs.pular?.recarga ?? 0.08;
+      this.eventos.push('pulo:off');
+      // o pulo PEDIDO durante o ar sai NESTE quadro (emenda o próximo bote)
+      if (this._puloFilaT > 0) {
+        this._puloFilaT = 0;
+        this._iniciarPulo(true, alvos);
+      }
+    }
+  }
+
+  /**
+   * B1: o pouso — do pulo manual, do automático ou da inércia no ar — segue
+   * a regra do relevo (`Mundo.pousoValido`): até `puloSobe` acima da
+   * decolagem, nunca na falésia. Fora dela, recua pela linha do salto até o
+   * pouso válido mais longe (`Mundo.pouso`), ou volta à decolagem. Sem relevo
+   * (mapas de teste antigos), nada muda.
+   */
+  _validarPouso(mundo: Mundo): void {
+    if (!mundo.relevo) return;
+    const de = this._puloDecolagem;
+    const subida = mundo.alturaEm(this.pos) - mundo.alturaEm(de);
+    if (!mundo.falesiaEm(this.pos) && subida <= REGRA_RELEVO.puloSobe + 1e-6) return;
+    this.pos = mundo.pouso(de, this.pos, distance(de, this.pos), SUPERFICIE);
+    this._inerciaT = 0;
+  }
+
+  _atualizarAtaque(dt: number): void {
+    if (this.ataque === '') return;
+    this.ataqueT += dt;
+    const f = fasesDe(this.acaoDef(this.ataque), [0.1, 0.15, 0.2]);
+    const total = f[0] + f[1] + f[2];
+    if (this.ataqueT >= total) {
+      const nome = this.ataque;
+      this.ataque = '';
+      this.ataqueT = 0;
+      this._recargas[nome] = this.acaoDef(nome).recarga ?? 0.15;
+      this.eventos.push('golpe:fim');
+    }
+  }
+
+  /** Habilidade de si mesmo com duração (a cratera é instantânea: só o evento). */
+  _atualizarHabilidade(dt: number): void {
+    if (this.habilidade === '') return;
+    this.habilidadeT += dt;
+    if (this.habilidadeT >= this.habilidadeDur) {
+      const nome = this.habilidade;
+      this.habilidade = '';
+      this._recargas[nome] = this.acaoDef(nome).recarga ?? 0.4;
+      this.eventos.push('habilidade:off');
+    }
+  }
+
+  /** O `defs.has(nome)` do Godot (sem herdar chaves do protótipo). */
+  private _temDef(nome: string): boolean {
+    return Object.prototype.hasOwnProperty.call(this.defs, nome);
+  }
+
+  /** Definição de uma ação/golpe nomeada (vazia quando não existe no JSON). */
+  private acaoDef(nome: string): AcaoDef {
+    const d = this.defs[nome];
+    return d && typeof d === 'object' ? (d as AcaoDef) : {};
+  }
+}

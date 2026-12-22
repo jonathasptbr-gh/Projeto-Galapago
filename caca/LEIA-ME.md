@@ -2,7 +2,7 @@
 
 Ramo só de prova; não entra no `main`. Cada defeito foi achado por um agente e refeito por outro, que tentou derrubá-lo.
 
-- **`ACHADOS.md`**: a tabela dos defeitos em aberto, por gravidade, com a prova de cada um.
+- **`ACHADOS.md`**: os defeitos em aberto, por gravidade, com lote e prova; depois, os que pedem decisão do operador e os de mesma causa.
 - **`confirmados.json`**: por id, a causa, o comando da prova e o medido. As linhas de código são do commit em que o achado foi feito.
 - **`jogo.mjs`**: a bancada. Abre o `web/dist` no Chromium, com relógio virtual e toques reais; o uso está no cabeçalho e em `exemplo.mjs`.
 - **`<área>/`**: provas de quem achou. **`cetico_<área>/`**: provas de quem tentou derrubar.

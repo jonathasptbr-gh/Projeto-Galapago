@@ -1291,5 +1291,49 @@
   "comando": "timeout 170 node caca/r4_imagem/giro_cheia.mjs 42 25 240 480 60 4 167 -76",
   "medido": "Esperado: 0 células com água (> 5 cm) à vista sem malha em todo quadro. Obtido, semente 42, giro de 84 graus em 10 quadros: até 23 de 68 células sem malha, falta em 7 a 8 quadros seguidos ou não; 8,77 % dos pixels diferem da mesma pose assentada (controle da bancada: até 0,32 %). Giro mais lento, 84 graus em 20 quadros: até 10 de 79 e 6,43 % da tela. Semente 7, 10 quadros: até 10 de 102. Parada e afastando o zoom: 0. O tempo de CPU foi multiplicado por 4 para imitar o celular: a malha troca a cada ~10 quadros x 3 ms, cerca de 30 ms, perto dos ~27 ms no S24 anotados no próprio código. Na velocidade desta máquina (fator 1) só faltou 1 célula em 1 quadro, então o tamanho no aparelho real depende dele.",
   "correcao": "Na cheia, um arrasto muito rápido na barra de girar (cerca de 70 graus ou mais em até 0,15 s) mostra por 1 a 8 quadros um pedaço do rio, lago ou alagado sem água, com corte reto, até a malha da grade alcançar o giro. No mesmo giro em 0,3 s, com a obra em cerca de 27 ms, quase não aparece. Depende de a obra da malha custar em torno de 15 a 27 ms ou mais no aparelho, o que não foi medido no celular. A gravidade é menor, não 'quebra a imagem'."
+ },
+ {
+  "id": "r5_habilidades-1",
+  "area": "r5_habilidades",
+  "defeito": "Com ÁGUA ligada, o painel da troca de lua aberto durante a corrida travada não para a habilidade: a fome segue caindo e a água segue sendo despejada no mesmo ponto, com o jogo em pausa.",
+  "onde": "web/src/main.ts:1930-1938 (rastroDeAgua), chamado sem olhar a pausa em loop (~4019); web/src/sobrevivencia.ts:1082 (habilidadeContinua) e o 'ativa()' de lá",
+  "causa": "A pausa zera dtSim (o corpo não anda, _sprint continua ligado e a rota nunca acaba) e sobrevivencia.quadro sai cedo, mas rastroDeAgua(dt) recebe o dt real e não consulta sobrevivencia.pausado(). habilidadeContinua só confere ativa(), cujo comentário diz 'sem o relatório aberto', mas o código não testa relatorioAberto nem painelLua. Um lado pausou, o outro ficou. O que o VIDA-4 relata (pernas marchando na pausa) é outro defeito.",
+  "prova": "caca/r5_habilidades/pausa_agua.mjs (toques reais: traço, segurar, arrastar o mesmo dedo, soltar; o painel abre pelo botão PULAR LUA, que chama o mesmo mostrarLua da troca natural)",
+  "comando": "cd caca/r5_habilidades && timeout 170 node pausa_agua.mjs 42 -3 1 ; timeout 170 node pausa_agua.mjs 7 -3 1 ; timeout 170 node pausa_agua.mjs 42 -3 0",
+  "medido": "20 s de pausa. ESPERADO: fome e água iguais. OBTIDO com ÁGUA: semente 42, fome 0,971 -> 0,671, sede 0,982 -> 0,922, água em volta 0,69 -> 2,58 m3 (17 -> 59 células molhadas); semente 7, fome 0,971 -> 0,671, água 0,57 -> 3,48 m3 (16 -> 73 células). Controle com ÁGUA desligada, mesma cena: fome 0,997 -> 0,997, sede 0,987 -> 0,987, água 0.",
+  "correcao": "A fome cai 0,015 por segundo: uma fome cheia zera em cerca de 65 s de painel aberto. A água em volta cresce nos primeiros ~10 s e se estabiliza em ~1,8 m3 nesta cena; é uma poça, não um alagamento. Que as habilidades parem e a vida caia depois de zerar não foi medido."
+ },
+ {
+  "id": "r5_habilidades-2",
+  "area": "r5_habilidades",
+  "defeito": "Abrir uma cratera junto da ponta de um tronco caído faz o tronco inteiro sumir, mesmo com o pé dele fora do buraco.",
+  "onde": "web/src/sim/flora_plano.ts:850-851 (caidaSeriaPonte + ponteFica), com o alturaChao já editado que vem de web/src/mundo_chunks.ts:1633 e web/src/sim/mapa/preparo.ts:285",
+  "causa": "A regra do B49, que deixa nascer só 20 % das caídas que deitariam sobre uma vala, serve para sortear o mundo. Ela mede o vão com o chão que já inclui os selos. A cratera sob o tronco vira 'vala', e no chunk refeito a regra decide que aquele tronco nunca nasceu. A regra própria da cratera (fundoDeCratera, no pé da planta) o manteria.",
+  "prova": "caca/r5_habilidades/tronco_gesto.mjs (segurar parada de verdade, CRATERA ligada, ela a 3 m do centro do selo) e caca/r5_habilidades/tronco_some.mjs (todos os troncos da janela; confere forma, colisor e desenho)",
+  "comando": "cd caca/r5_habilidades && timeout 80 node tronco_gesto.mjs 6 0 ; timeout 80 node tronco_gesto.mjs 6 1 ; timeout 170 node tronco_some.mjs 6",
+  "medido": "ESPERADO: 0 troncos somem com o pé a 2,6 ou 2,8 m do centro (rebaixo no pé de cerca de 0,05, contra o limite de 0,12). OBTIDO pelo gesto real, semente 6: 2 de 2 sumiram (4,8 m e 3,8 m de comprimento, pé a 2,80 m do centro). Varredura nas sementes 42, 7, 6 e 3: 3 de 10 sumiram, com forma, colisor e instância desenhada de 1 para 0. Na semente 6, depois de recarregar, continuam fora.",
+  "correcao": "Basta a cratera pegar a ponta: o tronco some mesmo com o pé a 4,8 m do centro, 1,8 m fora da borda. A causa são os pontos 0,3, 0,5 e 0,7 do eixo medidos no chão já cavado. Vale também para a caída recente, com copa. Na minha amostra sumiram 5 de 10."
+ },
+ {
+  "id": "r5_sequencias_longas-1",
+  "area": "r5_sequencias_longas",
+  "defeito": "Ferida, ela não acorda sozinha de dia com o sono cheio: segue DORMINDO até a vida também encher (ou até o jogador mandar).",
+  "onde": "web/src/sim/frio_sono.ts:~146 (decidirDormir: `return c.luzSolar < d.luz_noite || c.sono < 1`), chamado em web/src/sobrevivencia.ts:842",
+  "causa": "decidirDormir compara o sono com 1, mas a caixa ferida aperta os trechos (Necessidades.apertar: nenhum passa da vida). Com vida < 1 o sono nunca chega a 1, então 'sono cheio' nunca é verdade. O outro caminho, o da apagada (necessidades.ts, fim de passo), já compara com a vida (`this.sono >= clamp01Seguro(this.vida) - 1e-9`). O guia da criatura diz 'Descansada e com luz, acorda sozinha'.",
+  "prova": "caca/r5_sequencias_longas/nao_acorda_ferida.mjs: o mesmo save (dormindo, 8 h da manhã, relógio 1x, nenhum toque) com vida 1 e com vida 0,6. Rodado nas sementes 42, 7 e 2024, com resultado idêntico (a regra não depende do mapa).",
+  "comando": "cd . && timeout 170 node caca/r5_sequencias_longas/nao_acorda_ferida.mjs 42",
+  "medido": "Esperado: acordar logo que o sono enche, nas duas. Obtido: vida 1 encheu o sono em 38,5 s e acordou em 39 s; vida 0,6 encheu o sono (até a caixa) em 28,5 s e ainda estava DORMINDO aos 170 s, às 18,6 h, com vida 0,858 e sono 0,858 (mais de 141 s além do previsto; a rodada parou aí).",
+  "correcao": "A fome e a sede gastam devagar enquanto ela dorme (cerca de 0,03 da barra em 85 s na minha medida), então o que o jogador nota é ela continuar deitada em dia claro, não o gasto. Acontece também depois de apagar de sono com a vida abaixo de 100 %, não só quando dorme pelo toque."
+ },
+ {
+  "id": "r5_sequencias_longas-2",
+  "area": "r5_sequencias_longas",
+  "defeito": "Se o sono zera enquanto ela passeia sozinha e não há abrigo a procurar (campo sem copa por perto, ou já debaixo da copa), ela dorme apagada com a animação de andar, marchando no lugar.",
+  "onde": "web/src/sim/corpo.ts:1871 (`if (this.bloqueio.quieta) return;`), com web/src/sobrevivencia.ts:789-803 (quadroDoAbrigo) e web/src/main.ts:3706-3714 (clipe por emDeslocamento)",
+  "causa": "Ao apagar, bloqueio.quieta faz o passo do corpo retornar antes da linha que poria autonomia = 'parado' (corpo.ts:1899). A autonomia fica congelada em 'vagar', e emDeslocamento() devolve true com 'vagar', o que escolhe o clipe Walk. No caminho com abrigo, a rota e o cancelarRota limpam a autonomia; sem abrigo a andar ninguém a limpa, porque aplicarCorpo só cancela se houver rota.",
+  "prova": "caca/r5_sequencias_longas/apagou_campo.mjs acha o ponto mais longe de árvores, mede quando ela passeia ali e planta um save com o sono que acaba sozinho no meio do passeio (relógio 1x, sem toque). Reproduziu na semente 11, com a árvore mais próxima a 17,6 m. Na semente 3 o ponto tinha árvore a 10,1 m, ela achou abrigo e não reproduziu. O caso 'já debaixo da copa' saiu só pelo botão ZERAR TRECHO (zerar2.mjs, semente 42): 2 de 8 ensaios. Em pontos cobertos com o sono acabando sozinho não reproduzi.",
+  "comando": "cd . && timeout 170 node caca/r5_sequencias_longas/apagou_campo.mjs 11",
+  "medido": "Esperado: 0 s com o clipe de andar enquanto apagada. Obtido (semente 11): 128,7 de 128,7 s com o clipe Walk, 31 voltas do clipe, deslocamento 0 m. Pelo botão, semente 42: 300 de 300 e 264 de 300 quadros em Walk, 0 m; nos outros 6 ensaios, 0 quadros.",
+  "correcao": "O jogo não tem pose de deitar: o clipe esperado é o parado (Idle), então o certo é 'em vez de ficar parada', não 'em vez de deitar'. Só acontece em clareira sem copa a 12 m, quando o sono zera no meio de um passeio dela; ali foi a maioria dos casos (7 de 10). O caso 'já debaixo da copa' não se reproduziu com o sono acabando sozinho (0 de 30) e deve sair do texto. É outro gatilho do VIDA-4: a correção do clipe em syncViews, ou zerar a autonomia quando `bloqueio.quieta` liga, cobre este."
  }
 ]
