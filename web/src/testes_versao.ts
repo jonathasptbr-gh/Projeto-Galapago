@@ -5,6 +5,7 @@ import { definirCartaoAjustadoCopas, definirCopaCaidaRala } from './flora_detalh
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
+import { BAIXADA } from './sim/mapa/hidrografia';
 import { clamp } from './sim/rng';
 import {
   CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata, fatorChaoMataInicial, proximoFatorChaoMata,
@@ -154,6 +155,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // Desligado = a água de hoje; recompila a lâmina no próximo desenho.
     botao: 'testeContornoLinha', nome: "CONTORNO NA LINHA D'ÁGUA", param: 'contornoLinha', chave: 'galapago-teste-contorno-linha-ag1b',
     ler: () => OTIM.aguaContornoLinha, escrever: (_a, on) => { OTIM.aguaContornoLinha = on; },
+  },
+  {
+    // B60: a lagoa de baixada acaba onde o rio desce e os aterros se encontram em rampa; muda chão e água do mundo.
+    botao: 'testeBaixada', nome: 'LAGOA SEM ÁGUA NO AR', param: 'baixadaEncaixada', chave: 'galapago-teste-baixada-encaixada-b60',
+    ler: () => BAIXADA.encaixada, escrever: (_a, on) => { BAIXADA.encaixada = on; },
+    recarrega: true,
   },
 ];
 

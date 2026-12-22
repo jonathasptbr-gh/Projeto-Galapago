@@ -58,6 +58,8 @@ import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAnti
 import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
+import { BAIXADA } from './sim/mapa/hidrografia';
+import { RAIO_LAMINA, lugarComLaminaNoAr } from './sim/mapa/lamina_no_ar';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
@@ -2486,6 +2488,19 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
+// B60 (TELEPORTE › LUGARES): a lagoa com lâmina no ar mais perto, o mesmo lugar com LAGOA SEM ÁGUA NO AR ligada ou não.
+document.getElementById('testeLagoaNoAr')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  const aqui = paraCena(corpo.pos);
+  const l = lugarComLaminaNoAr(aqui.x, aqui.z, mapaJanela.semente);
+  if (!l) {
+    b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: NENHUMA ATÉ ${RAIO_LAMINA} M (A SEMENTE 12 TEM)`;
+    return;
+  }
+  porNoPonto(l.x, l.z);
+  b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: ${Math.round(Math.hypot(l.x - aqui.x, l.z - aqui.z))} M`;
+});
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
 // os frutos do galho junto.
@@ -2975,6 +2990,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
+  // B60: o Worker gera o mesmo chão e a mesma água da thread principal.
+  w.postMessage({ baixadaEncaixada: BAIXADA.encaixada });
   return w;
 }
 
