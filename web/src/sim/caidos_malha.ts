@@ -17,6 +17,10 @@
  * convenção do asset que `makeGeometry` inverte.
  */
 
+import { misturarHex } from './cor';
+import { sorteio } from './rng';
+import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
+
 export interface MalhaCaido {
   v: number[];
   c: string[];
@@ -29,6 +33,19 @@ export const PREFIXO_GALHO = 'Galhos_caidos';
 /** Versões novas de tronco caído (`_1..`) e de galho (`_0..`). */
 export const VARIANTES_CAIDO = 3;
 export const VARIANTES_GALHO = 3;
+/**
+ * R6: o comprimento do tronco recente (u, em +X) e onde a copa deitada
+ * assenta. RT2 (TG2, "o tronco não aparece, só a raiz"): o tronco (raio
+ * `raio` no pé → `ponta` no fim, a medida das árvores do T1) deitava com a
+ * casca em y = 0 — o topo ficava a 0,36 → 0,19 u (× a escala 0,65–1,15),
+ * ABAIXO do topo do capim (`TOPO_DO_CAPIM`, 0,4), e a grama o cobria
+ * inteiro. Agora ele fica ERGUIDO, como a árvore que acabou de cair: o pé
+ * apoiado no prato de raízes em pé e a ponta nas pernadas (`ergue`, u acima
+ * do chão no pé e na ponta, somado ao centro da seção). Só o desenho: a
+ * grossura, a forma (`caidas.formasDeCaidas`: abrigo e ponte) e o colisor
+ * (B44(a)) não mudam.
+ */
+export const RECENTE = { comprimento: 5.4, centroCopa: 4.55, raio: 0.19, ponta: 0.1, ergue: [0.4, 0.2] } as const;
 /** Comprimento (u, em +X) de cada tronco caído na escala 1, a malha antiga inclusa. */
 export const COMPRIMENTO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos: 3.7,
@@ -36,37 +53,10 @@ export const COMPRIMENTO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos_2: 4.3,
   Troncos_caidos_3: 4.0,
   // R6: a recente, com as pernadas abertas na ponta.
-  Troncos_caidos_recente_0: 5.4,
+  Troncos_caidos_recente_0: RECENTE.comprimento,
 };
 
-type V3 = [number, number, number];
-const soma = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const mul = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
-const cruz = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const ponto = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a: V3): V3 => {
-  const l = Math.hypot(a[0], a[1], a[2]) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
-};
 const TAU = Math.PI * 2;
-
-function sorteio(semente: number): () => number {
-  let s = semente >>> 0 || 1;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-function misturar(a: string, b: string, t: number): string {
-  const ca = parseInt(a.slice(1), 16), cb = parseInt(b.slice(1), 16);
-  const canal = (k: number): number => {
-    const x = (ca >> k) & 255, y = (cb >> k) & 255;
-    return Math.round(x + (y - x) * Math.min(1, Math.max(0, t)));
-  };
-  return `#${((canal(16) << 16) | (canal(8) << 8) | canal(0)).toString(16).padStart(6, '0')}`;
-}
 
 const CASCA = '#77492c';
 const CASCA_ESCURA = '#4e2f1c';
@@ -203,7 +193,7 @@ function musgo(o: Oficina, centros: V3[], raios: number[], r: () => number, n: n
         return soma(soma(c, mul(tx, Math.cos(ang) * tam * 1.3)), mul(ty, Math.sin(ang) * tam));
       }) as [V3, V3, V3];
       const nn = unit(soma(nrm, [0, 0.3, 0]));
-      o.tri(q[0], q[1], q[2], [MUSGO, misturar(MUSGO, MUSGO_CLARO, 0.6), MUSGO_CLARO], [nn, nn, nn], nrm);
+      o.tri(q[0], q[1], q[2], [MUSGO, misturarHex(MUSGO, MUSGO_CLARO, 0.6), MUSGO_CLARO], [nn, nn, nn], nrm);
     }
   }
 }
@@ -224,7 +214,7 @@ function eixoDeitado(L: number, raio: (t: number) => number, segs: number, r: ()
 
 const corCasca = (lados: number, escura = 0.34) => (s: number, k: number): string => {
   const cima = 0.5 + 0.5 * Math.cos((k / lados) * TAU);
-  return misturar(misturar(CASCA_ESCURA, CASCA, 1 - escura * (1 - cima)), '#a07656', 0.12 * cima + 0.05 * Math.sin(s * 2.1 + k));
+  return misturarHex(misturarHex(CASCA_ESCURA, CASCA, 1 - escura * (1 - cima)), '#a07656', 0.12 * cima + 0.05 * Math.sin(s * 2.1 + k));
 };
 
 /** Galho saindo de `de` na direção `dir`: tubo afinando, ponta fechada. */
@@ -237,7 +227,7 @@ function galho(o: Oficina, de: V3, dir: V3, comprimento: number, r0: number, r1:
     centros.push(soma(de, mul(d, comprimento * t)));
     raios.push(r0 + (r1 - r0) * t);
   }
-  const aneis = tubo(o, { centros, raios, lados, cor: (s) => misturar(cor, corPonta, s / segs) });
+  const aneis = tubo(o, { centros, raios, lados, cor: (s) => misturarHex(cor, corPonta, s / segs) });
   const fim = aneis[aneis.length - 1];
   const ponta = soma(centros[segs], mul(d, r1 * 1.5));
   for (let k = 0; k < lados; k++) {
@@ -325,7 +315,7 @@ function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number,
     centros.push(p);
     raios.push(rr);
   }
-  const aneis = tubo(o, { centros, raios, lados: opc.lados, cor: (s) => misturar(opc.cor[0], opc.cor[1], s / opc.segs) });
+  const aneis = tubo(o, { centros, raios, lados: opc.lados, cor: (s) => misturarHex(opc.cor[0], opc.cor[1], s / opc.segs) });
   const fim = aneis[opc.segs];
   const dFim = unit(sub(centros[opc.segs], centros[opc.segs - 1]));
   if (opc.ponta === 'quebrada') {
@@ -377,19 +367,6 @@ function raizeiraNua(o: Oficina, anel: V3[], c: V3, rt: number, r: () => number,
   }
 }
 
-/**
- * R6: o comprimento do tronco recente (u, em +X) e onde a copa deitada
- * assenta. RT2 (TG2, "o tronco não aparece, só a raiz"): o tronco (raio
- * `raio` no pé → `ponta` no fim, a medida das árvores do T1) deitava com a
- * casca em y = 0 — o topo ficava a 0,36 → 0,19 u (× a escala 0,65–1,15),
- * ABAIXO do topo do capim (`TOPO_DO_CAPIM`, 0,4), e a grama o cobria
- * inteiro. Agora ele fica ERGUIDO, como a árvore que acabou de cair: o pé
- * apoiado no prato de raízes em pé e a ponta nas pernadas (`ergue`, u acima
- * do chão no pé e na ponta, somado ao centro da seção). Só o desenho: a
- * grossura, a forma (`caidas.formasDeCaidas`: abrigo e ponte) e o colisor
- * (B44(a)) não mudam.
- */
-export const RECENTE = { comprimento: 5.4, centroCopa: 4.55, raio: 0.19, ponta: 0.1, ergue: [0.4, 0.2] } as const;
 /** R6: as formas da copa deitada (a árvore que caiu: folhosa, salgueiro ou conífera). */
 export const FORMAS_COPA_CAIDA = ['folhosa', 'salgueiro', 'conifera'] as const;
 export type FormaCopaCaida = (typeof FORMAS_COPA_CAIDA)[number];
@@ -471,9 +448,9 @@ function torraoRecente(o: Oficina, c0: V3, r: () => number): void {
   const corEm = (k: number, t: number, lado: number): string => {
     const h = Math.sin(k * 12.9898 + t * 78.233 + lado * 3.1) * 43758.5453;
     const f = h - Math.floor(h);
-    if (lado > 0) return t > 0.35 ? misturar(VERDE_TORRAO, VERDE_TORRAO_CLARO, f) : misturar(TERRA_CLARA, VERDE_TORRAO, f);
-    if (k % 2 === 0 && t > 0.25) return misturar(RAIZ, RAIZ_CLARA, 0.4 * t);
-    return misturar(TERRA, '#8a6a48', f);
+    if (lado > 0) return t > 0.35 ? misturarHex(VERDE_TORRAO, VERDE_TORRAO_CLARO, f) : misturarHex(TERRA_CLARA, VERDE_TORRAO, f);
+    if (k % 2 === 0 && t > 0.25) return misturarHex(RAIZ, RAIZ_CLARA, 0.4 * t);
+    return misturarHex(TERRA, '#8a6a48', f);
   };
   for (const lado of [-1, 1]) {
     const ts = lado < 0 ? [0, 0.45, 0.8, 1] : [0, 0.6, 1];
@@ -624,7 +601,7 @@ function galhoCaido(variante: number): MalhaCaido {
     centros.push([L * t, rr, Math.sin(fase + t * 4) * 0.06 * t]);
     raios.push(rr);
   }
-  const aneis = tubo(o, { centros, raios, lados: 5, cor: (s, k) => misturar(SECO, SECO_CLARO, 0.25 * s / segs + 0.3 * (0.5 + 0.5 * Math.cos((k / 5) * TAU))) });
+  const aneis = tubo(o, { centros, raios, lados: 5, cor: (s, k) => misturarHex(SECO, SECO_CLARO, 0.25 * s / segs + 0.3 * (0.5 + 0.5 * Math.cos((k / 5) * TAU))) });
   tampaCortada(o, aneis[0], centros[0], [-1, 0, 0]);
   const fim = aneis[segs], ponta = soma(centros[segs], [raios[segs] * 2, 0, 0]);
   for (let k = 0; k < 5; k++) {
@@ -659,7 +636,7 @@ export function malhasDeCaidos(): Record<string, MalhaCaido> {
 
 /**
  * R6 — 1 antigo: o longo com os tocos de galho ganha, no pé, só os restos
- * curtos e grossos das raízes que partiram (sem torrão), no lugar do corte.
+ * curtos e grossos das raízes que partiram (sem torrão), em volta do corte.
  */
 function caidoComGalhosR6(): MalhaCaido {
   const m = caidoComGalhos();

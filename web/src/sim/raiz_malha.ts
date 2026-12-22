@@ -13,6 +13,10 @@
  * vista de fora, a convenção que `makeGeometry` inverte).
  */
 
+import { misturarHex } from './cor';
+import { sorteio } from './rng';
+import { cruz, ponto, sub, type V3 } from './v3';
+
 export interface MalhaRaiz {
   v: number[];
   c: string[];
@@ -33,31 +37,6 @@ export const RAIZ_PAREDE = 2;
 export const RAIZ_ESTICA_MAX = 2;
 /** Prefixo dos nomes no asset da flora. */
 export const PREFIXO_RAIZ = 'Raizes';
-
-type V3 = [number, number, number];
-
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cruz = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const ponto = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-/** Gerador congruencial simples: o mesmo número para a mesma semente. */
-function sorteio(semente: number): () => number {
-  let s = semente >>> 0 || 1;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-/** Cor entre `a` e `b` (hex #rrggbb), `t` 0..1. */
-function misturar(a: string, b: string, t: number): string {
-  const ca = parseInt(a.slice(1), 16), cb = parseInt(b.slice(1), 16);
-  const canal = (k: number): number => {
-    const x = (ca >> k) & 255, y = (cb >> k) & 255;
-    return Math.round(x + (y - x) * t);
-  };
-  return `#${((canal(16) << 16) | (canal(8) << 8) | canal(0)).toString(16).padStart(6, '0')}`;
-}
 
 /** Terra-raiz: mais escura junto ao chão, um pouco mais clara na ponta. */
 const COR_BASE = '#5a4130';
@@ -100,7 +79,7 @@ export function malhaRaiz(variante: number): MalhaRaiz {
       return [ce[0] + Math.cos(a) * raios[s], ce[1], ce[2] + Math.sin(a) * raios[s]];
     };
     for (let s = 0; s < segs; s++) {
-      const c0 = misturar(COR_BASE, COR_PONTA, s / segs), c1 = misturar(COR_BASE, COR_PONTA, (s + 1) / segs);
+      const c0 = misturarHex(COR_BASE, COR_PONTA, s / segs), c1 = misturarHex(COR_BASE, COR_PONTA, (s + 1) / segs);
       for (let k = 0; k < lados; k++) {
         const n = (k + 1) % lados;
         const a = anel(s, k), b = anel(s + 1, k), d = anel(s + 1, n), e = anel(s, n);
