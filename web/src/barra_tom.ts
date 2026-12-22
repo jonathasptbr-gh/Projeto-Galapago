@@ -16,6 +16,8 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
   let lerS = 0;
   let atual: TomBioma = tomDoBioma(null, BARRA.tom);
   let pintado = '';
+  /** O último tom conferido: igual, nem monta a chave (o tom assentado é o mesmo número a cada quadro). */
+  let visto: TomBioma | null = null;
 
   if (caixa) {
     const t = BARRA.topo;
@@ -27,6 +29,8 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
   }
   const pintar = (): void => {
     if (!caixa) return;
+    if (visto && visto.saturacao === atual.saturacao && visto.brilho === atual.brilho && visto.puxa === atual.puxa && visto.matiz === atual.matiz) return;
+    visto = atual;
     const chave = `${atual.saturacao.toFixed(3)}|${atual.brilho.toFixed(3)}|${atual.puxa.toFixed(3)}|${atual.matiz}`;
     if (chave === pintado) return;
     pintado = chave;

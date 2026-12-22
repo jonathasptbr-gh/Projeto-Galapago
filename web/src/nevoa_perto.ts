@@ -41,11 +41,21 @@ export interface AlivioNevoa {
   empurraCena: number;
 }
 
-/** O alívio da névoa para `aproximacao` (0 na altura de partida, 1 na mínima). */
-export function alivioNevoa(aproximacao: number): AlivioNevoa {
+let ultimaAproximacao = Number.NaN;
+let ultimoAlivio: Readonly<AlivioNevoa>;
+
+/**
+ * O alívio da névoa para `aproximacao` (0 na altura de partida, 1 na mínima).
+ * O quadro pergunta três vezes (céu, feixes, passe final) com a mesma
+ * aproximação: a mesma pergunta seguida devolve o mesmo objeto.
+ */
+export function alivioNevoa(aproximacao: number): Readonly<AlivioNevoa> {
+  if (aproximacao === ultimaAproximacao) return ultimoAlivio;
   const a = Math.min(1, Math.max(0, aproximacao));
   const resta = 1 - (1 - FORCA_PERTO) * a;
-  return { piso: NEVOA_PISO_SENO, nevoaHora: resta, bruma: resta, empurraCena: EMPURRA_CENA_PERTO * a };
+  ultimaAproximacao = aproximacao;
+  ultimoAlivio = { piso: NEVOA_PISO_SENO, nevoaHora: resta, bruma: resta, empurraCena: EMPURRA_CENA_PERTO * a };
+  return ultimoAlivio;
 }
 
 /**

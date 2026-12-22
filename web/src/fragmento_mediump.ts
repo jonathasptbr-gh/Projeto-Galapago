@@ -223,9 +223,13 @@ export function aplicarMediump(
   return r;
 }
 
-/** O estado que entra na chave do programa. */
-function estadoAtual(): string {
-  return OTIM.mediumpFragmento ? `mp${EMULACAO_MEDIUMP.bits}` : 'hp';
+/** O estado da chave: os bits da emulação (0: sem ela), ou `-1` com a chave desligada. */
+function estadoAtual(): number {
+  return OTIM.mediumpFragmento ? EMULACAO_MEDIUMP.bits : -1;
+}
+/** O estado como entra na chave do programa. */
+function chaveDoEstado(estado: number): string {
+  return estado < 0 ? 'hp' : `mp${estado}`;
 }
 
 /** Por material (nome), o que a última compilação com a chave fez. */
@@ -248,15 +252,16 @@ export function comMediumpNoFragmento(mat: THREE.Material, p: PrecisaoFragmento)
     ULTIMO_MEDIUMP.set(mat.name, { uniformes: r.uniformes, varyings: r.varyings, locais: r.locais, doVertice: r.doVertice });
   };
   const chaveAnterior = mat.customProgramCacheKey;
-  mat.customProgramCacheKey = () => `${chaveAnterior.call(mat)}|${estadoAtual()}`;
+  mat.customProgramCacheKey = () => `${chaveAnterior.call(mat)}|${chaveDoEstado(estadoAtual())}`;
   let aplicado = estadoAtual();
   const anterior = mat.onBeforeRender;
-  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
+  // Roda a cada desenho da malha: compara números, sem montar texto nem lista.
+  mat.onBeforeRender = function (this: THREE.Material, renderer, cena, camera, geometria, objeto, grupo): void {
     const agora = estadoAtual();
     if (agora !== aplicado) {
       aplicado = agora;
       mat.needsUpdate = true;
     }
-    anterior.apply(this, args);
+    anterior.call(this, renderer, cena, camera, geometria, objeto, grupo);
   };
 }

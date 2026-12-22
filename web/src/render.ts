@@ -199,6 +199,10 @@ export class Pipeline {
   private tiltLigado = true;
   private fxaaLigado = true;
   private atmosfera: EstiloAtmosfera | null = null;
+  /** As cores fixas do estilo e da atmosfera, já lineares (o quadro só copia e multiplica). */
+  private readonly corBruma = new THREE.Color();
+  private readonly corLuzLado = new THREE.Color();
+  private readonly corNevoa = new THREE.Color();
   /** Passe em meia resolução do estilo (tilt-shift + feixes). */
   private readonly meioScene = new THREE.Scene();
   private meioTarget: THREE.WebGLRenderTarget;
@@ -616,6 +620,8 @@ ${GLSL_NITIDEZ}
     u.uForcaLuz.value = p.forcaLuz;
     u.uBrumaForca.value = p.brumaForca;
     u.uLadoForca.value = p.luzLadoForca;
+    this.corBruma.set(p.brumaCor);
+    this.corLuzLado.set(p.luzLadoCor);
     this.estiloPos = p;
     this.atualizarFxaa();
   }
@@ -628,6 +634,7 @@ ${GLSL_NITIDEZ}
     u.uNevoaVar.value = a.nevoaVariacao;
     u.uNevoaEscala.value = a.nevoaEscala;
     u.uTiltRaio.value = a.tiltRaio;
+    this.corNevoa.set(a.nevoaCor);
     this.atmosfera = a;
   }
 
@@ -645,8 +652,8 @@ ${GLSL_NITIDEZ}
     u.uBrumaForca.value = p.brumaForca * alivio.bruma;
     u.uBrumaIni.value = q.distanciaFoco + p.brumaInicio;
     u.uBrumaFim.value = q.distanciaFoco + Math.max(p.brumaFim, p.brumaInicio + 0.5);
-    (u.uBrumaCor.value as THREE.Color).set(p.brumaCor).multiply(q.luz);
-    (u.uLadoCor.value as THREE.Color).set(p.luzLadoCor).multiplyScalar(Math.max(0, q.forcaSol));
+    (u.uBrumaCor.value as THREE.Color).copy(this.corBruma).multiply(q.luz);
+    (u.uLadoCor.value as THREE.Color).copy(this.corLuzLado).multiplyScalar(Math.max(0, q.forcaSol));
     (u.uLadoDir.value as THREE.Vector2).set(q.ladoX, q.ladoY);
     const aspecto = this.cssW / Math.max(1, this.cssH);
     u.uAspecto.value = aspecto;
@@ -688,7 +695,7 @@ ${GLSL_NITIDEZ}
 
     // Névoa clara na luminância da luz (sem herdar o amarelo do sol).
     const luzLum = 0.2126 * q.luz.r + 0.7152 * q.luz.g + 0.0722 * q.luz.b;
-    (u.uNevoaCor.value as THREE.Color).set(a.nevoaCor).multiplyScalar(luzLum);
+    (u.uNevoaCor.value as THREE.Color).copy(this.corNevoa).multiplyScalar(luzLum);
     u.uNevoaTopo.value = q.focoY + a.nevoaAltura;
     u.uNevoaPiso.value = alivio.piso;
     u.uNevoaForca.value = a.nevoaForca * q.nevoa;

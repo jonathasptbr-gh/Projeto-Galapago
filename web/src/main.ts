@@ -362,6 +362,12 @@ if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
 const ESTILO = lerEstilo(estiloJson);
 pipeline.configurarEstilo(ESTILO.pos);
 pipeline.configurarAtmosfera(ESTILO.atmosfera);
+/** As cores dos feixes já lineares (o quadro só copia). */
+const CORES_FEIXES = {
+  dia: new THREE.Color(ESTILO.atmosfera.feixesCor),
+  manha: new THREE.Color(ESTILO.atmosfera.feixesCorManha),
+  tarde: new THREE.Color(ESTILO.atmosfera.feixesCorTarde),
+};
 
 /**
  * PERFIL DE QUALIDADE (`qualidade.ts`): ALTA, fora do menu (o menu só tem o
@@ -3329,8 +3335,8 @@ function atualizarEstiloDoQuadro(): void {
   const contraste = atm.feixesCeuLimpo + (1 - atm.feixesCeuLimpo) * q.nublado;
   const hora = feixesDoHorario(ceu.elevacaoSolAgora, atm);
   q.feixes
-    .set(atm.feixesCor)
-    .lerp(corFeixeLua.set(ceu.tardeAgora ? atm.feixesCorTarde : atm.feixesCorManha), hora.dourado)
+    .copy(CORES_FEIXES.dia)
+    .lerp(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha, hora.dourado)
     .multiplyScalar(ceu.forcaFeixes * contraste * hora.fator);
   // E6: a neblina do clima engrossa a névoa baixa (na cor do estilo).
   // Câmera próxima: a névoa da hora e o véu fraco do clima aliviam com a
@@ -4143,7 +4149,7 @@ function loop(now: number): void {
     const corCeu = scene.fog instanceof THREE.Fog ? scene.fog.color : ceu.luzCena;
     // B2 reaproveita a hora dourada e suas tintas, sem outro relógio solar.
     const horaBrilho = feixesDoHorario(ceu.elevacaoSolAgora, ESTILO.atmosfera);
-    corFeixeLua.set(ceu.tardeAgora ? ESTILO.atmosfera.feixesCorTarde : ESTILO.atmosfera.feixesCorManha)
+    corFeixeLua.copy(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha)
       .lerp(ceu.luminaresAgua.corSol, 1 - horaBrilho.dourado);
     atualizarLuzDaAgua(time, ceu.luzCena, corCeu, rig.camera, ceu.corZenite,
       ceu.luminaresAgua, corFeixeLua);

@@ -37,6 +37,13 @@ describe('névoa de perto', () => {
     expect(caminho(ALTURA_CAMERA_MIN, NEVOA_PISO_ANTIGO) / partida).toBeGreaterThan(1.9);
   });
 
+  it('a mesma aproximação seguida devolve o mesmo alívio; outra refaz', () => {
+    const a = alivioNevoa(0.25);
+    expect(alivioNevoa(0.25)).toBe(a);
+    expect(alivioNevoa(0.5)).not.toEqual(a);
+    expect(alivioNevoa(0.25)).toEqual(a);
+  });
+
   it('mais perto, menos névoa: monótono na pinça', () => {
     let antes = alivioNevoa(0);
     for (let h = ALTURA_CAMERA_MAX; h >= ALTURA_CAMERA_MIN; h -= 0.5) {
