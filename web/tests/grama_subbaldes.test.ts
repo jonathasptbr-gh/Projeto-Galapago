@@ -257,7 +257,7 @@ describe('L2.1/C7 — formas e caixa real', () => {
     if (comSopro) expect(maiorSopro).toBeGreaterThan(0.9);
     // A menor sobra (u) entre um vértice e a caixa, já descontada a folga do shader.
     expect(pior).toBeGreaterThanOrEqual(0);
-  }, 60_000);
+  });
 });
 
 describe('L2.1 — a vista', () => {
