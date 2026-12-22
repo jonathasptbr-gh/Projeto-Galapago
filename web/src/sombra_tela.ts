@@ -550,7 +550,37 @@ function topoForaDoCorte(o: THREE.Object3D): number {
   return _esfera.center.y + _esfera.radius;
 }
 
-const _caixaTopo = new THREE.Box3();
+const _caixaMalha = new THREE.Box3();
+/**
+ * A caixa de mundo de uma malha cortável em `_caixaMalha` (falso sem caixa).
+ * O topo que conta é o dela + 2 u de folga, limitado pelo da esfera.
+ */
+function caixaDaMalha(malha: THREE.Mesh): boolean {
+  const inst = malha as THREE.InstancedMesh;
+  let bb: THREE.Box3 | null;
+  if (inst.isInstancedMesh) {
+    if (inst.boundingBox === null) inst.computeBoundingBox();
+    bb = inst.boundingBox;
+  } else {
+    const geo = malha.geometry;
+    if (geo.boundingBox === null) geo.computeBoundingBox();
+    bb = geo.boundingBox;
+  }
+  if (!bb || bb.isEmpty()) return false;
+  _caixaMalha.copy(bb).applyMatrix4(malha.matrixWorld);
+  return true;
+}
+
+/** Quanto (u) o ponto que lê a sombra pode sair do lugar: o `normalBias` e uma sobra. */
+function folgaDoBias(sol: THREE.DirectionalLight): number {
+  return Math.abs(sol.shadow.normalBias) + 0.05;
+}
+
+/** A folga (texels) do filtro em volta da região lida: o PCF (`FOLGA_CAIXA_TEXELS` ou o raio da sombra + 2) e 1 do encaixe. */
+function folgaDoFiltro(sol: THREE.DirectionalLight): number {
+  return Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
+}
+
 /**
  * L5: soma o topo de quem projeta ao `corte.topo`, com a conta do
  * `conferirCena` do cache: a esfera (deixada em `_esfera` pelo `alcanca`),
@@ -565,18 +595,7 @@ function somarTopo(corte: Corte, o: THREE.Object3D, a: -1 | 0 | 1): void {
   }
   let topo = _esfera.center.y + _esfera.radius;
   if (!(topo > corte.topo)) return;
-  const malha = o as THREE.Mesh;
-  const inst = malha as THREE.InstancedMesh;
-  let bb: THREE.Box3 | null;
-  if (inst.isInstancedMesh) {
-    if (inst.boundingBox === null) inst.computeBoundingBox();
-    bb = inst.boundingBox;
-  } else {
-    const geo = malha.geometry;
-    if (geo.boundingBox === null) geo.computeBoundingBox();
-    bb = geo.boundingBox;
-  }
-  if (bb && !bb.isEmpty()) topo = Math.min(topo, _caixaTopo.copy(bb).applyMatrix4(malha.matrixWorld).max.y + 2);
+  if (caixaDaMalha(o as THREE.Mesh)) topo = Math.min(topo, _caixaMalha.max.y + 2);
   if (topo > corte.topo) corte.topo = topo;
 }
 
@@ -825,6 +844,30 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     return n;
   };
 
+  /**
+   * A base da câmera da sombra de agora em `_ex`/`_ey`/`_ez` e `_pLuz` (a do
+   * `lookAt`, sem o encaixe: ≤ meio texel), com o alvo em `_pAlvo`. Falso com
+   * a luz no eixo do `up`.
+   */
+  const baseDaLuz = (sol: THREE.DirectionalLight): boolean => {
+    _pLuz.setFromMatrixPosition(sol.matrixWorld);
+    _pAlvo.setFromMatrixPosition(sol.target.matrixWorld);
+    _ez.subVectors(_pLuz, _pAlvo).normalize();
+    _ex.crossVectors(sol.shadow.camera.up, _ez);
+    if (_ex.lengthSq() < 1e-12) return false;
+    _ex.normalize();
+    _ey.crossVectors(_ez, _ex);
+    return true;
+  };
+  /** AC2: a mesma base, a da câmera que desenhou o mapa guardado. */
+  const baseDoMapaGuardado = (): void => {
+    const m = cache.camMundo.elements;
+    _ex.set(m[0], m[1], m[2]);
+    _ey.set(m[4], m[5], m[6]);
+    _ez.set(m[8], m[9], m[10]);
+    _pLuz.set(m[12], m[13], m[14]);
+  };
+
   const _tes: [number, number, number, number] = [0, 0, 0, 0];
   const _vertsTes: number[] = [];
   const _extremos: number[] = [0, 0, 0, 0];
@@ -865,17 +908,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (!OTIM.tesouraSombra || alvo === null || !Number.isFinite(yAlto)) return null;
     cantosDaVista(_pv, camera);
     const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _vertsTes);
-    if (n <= 0) return null;
-    _pLuz.setFromMatrixPosition(sol.matrixWorld);
-    _pAlvo.setFromMatrixPosition(sol.target.matrixWorld);
-    _ez.subVectors(_pLuz, _pAlvo).normalize();
-    _ex.crossVectors(sol.shadow.camera.up, _ez);
-    if (_ex.lengthSq() < 1e-12) return null;
-    _ex.normalize();
-    _ey.crossVectors(_ez, _ex);
+    if (n <= 0 || !baseDaLuz(sol)) return null;
     const p = sol.shadow.camera.projectionMatrix.elements;
-    const extra = Math.abs(sol.shadow.normalBias) + 0.05 + folgaU;
-    const folga = Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
+    const extra = folgaDoBias(sol) + folgaU;
+    const folga = folgaDoFiltro(sol);
     const t = tesouraDosPontos(_vertsTes, n, _pLuz, _ex, _ey, p, alvo.width, alvo.height,
       extra * Math.abs(p[0]), extra * Math.abs(p[5]), folga, _tes, _extremos);
     if (t !== null) medirFolgaCaixa(p, alvo.width, alvo.height, folga, yBaixo - _pAlvo.y, yAlto - _pAlvo.y);
@@ -954,26 +990,6 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     /** Chão mais baixo que a vista enxerga e as caixas de chão (para `hMapa`). */
     yRef: Number.NaN,
     chao: null as ArrayLike<number> | null,
-  };
-  const _caixaMalha = new THREE.Box3();
-  /**
-   * A caixa de mundo de uma malha cortável em `_caixaMalha` (falso sem caixa).
-   * O topo que conta é o dela + 2 u de folga, limitado pelo da esfera.
-   */
-  const caixaDaMalha = (malha: THREE.Mesh): boolean => {
-    const inst = malha as THREE.InstancedMesh;
-    let bb: THREE.Box3 | null;
-    if (inst.isInstancedMesh) {
-      if (inst.boundingBox === null) inst.computeBoundingBox();
-      bb = inst.boundingBox;
-    } else {
-      const geo = malha.geometry;
-      if (geo.boundingBox === null) geo.computeBoundingBox();
-      bb = geo.boundingBox;
-    }
-    if (!bb || bb.isEmpty()) return false;
-    _caixaMalha.copy(bb).applyMatrix4(malha.matrixWorld);
-    return true;
   };
   // Cena de mentira para o passe dos dinâmicos: o three só lê visível, camadas e filhos.
   const cenaDinamica = { visible: true, layers: new THREE.Layers(), isMesh: false, children: _dinamicos } as unknown as THREE.Scene;
@@ -1076,23 +1092,16 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const p = sol.shadow.camera.projectionMatrix.elements;
     const larg = sol.shadow.map?.width ?? sol.shadow.mapSize.x;
     const alt = sol.shadow.map?.height ?? sol.shadow.mapSize.y;
-    const extra = Math.abs(sol.shadow.normalBias) + 0.05;
+    const extra = folgaDoBias(sol);
     const mx = (2 * FOLGA_CAIXA_TEXELS) / larg + extra * Math.abs(p[0]);
     const my = (2 * FOLGA_CAIXA_TEXELS) / alt + extra * Math.abs(p[5]);
-    // Base da câmera da sombra de agora (a do `lookAt`, sem o encaixe: ≤ meio texel).
-    _pLuz.setFromMatrixPosition(sol.matrixWorld);
-    _pAlvo.setFromMatrixPosition(sol.target.matrixWorld);
-    _ez.subVectors(_pLuz, _pAlvo).normalize();
-    _ex.crossVectors(sol.shadow.camera.up, _ez);
-    if (_ex.lengthSq() < 1e-12) return false;
-    _ex.normalize();
-    _ey.crossVectors(_ez, _ex);
+    if (!baseDaLuz(sol)) return false;
     const fora = (x: number, y: number, z: number): boolean => {
       const nx = p[0] * x + p[12], ny = p[5] * y + p[13], nz = p[10] * z + p[14];
       return !(Math.abs(nx) <= 1 - mx && Math.abs(ny) <= 1 - my && nz > -1 + 1e-3 && nz < 1 - 1e-3);
     };
     const planos = cache.frustum.planes;
-    const fT = Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
+    const fT = folgaDoFiltro(sol);
     const fx = extra * Math.abs(p[0]) * larg / 2 + fT, fy = extra * Math.abs(p[5]) * alt / 2 + fT;
     for (let i = 0; i < n; i++) {
       _q.set(_verts[i * 3], _verts[i * 3 + 1], _verts[i * 3 + 2]);
@@ -1284,15 +1293,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     const limpar = renderer.clear;
     renderer.clear = soDescartarCor;
-    const mL = sol.matrixWorld.elements, mA = sol.target.matrixWorld.elements;
-    const l0 = mL[12], l1 = mL[13], l2 = mL[14], a0 = mA[12], a1 = mA[13], a2 = mA[14];
-    mL[12] = cache.posLuz.x; mL[13] = cache.posLuz.y; mL[14] = cache.posLuz.z;
-    mA[12] = cache.posAlvo.x; mA[13] = cache.posAlvo.y; mA[14] = cache.posAlvo.z;
     try {
-      original(luzes, cenaDinamica, camera);
+      naPoseDoCache(sol, () => original(luzes, cenaDinamica, camera));
     } finally {
-      mL[12] = l0; mL[13] = l1; mL[14] = l2;
-      mA[12] = a0; mA[13] = a1; mA[14] = a2;
       renderer.clear = limpar;
       alvo.scissorTest = false;
       alvo.scissor.set(0, 0, alvo.width, alvo.height);
@@ -1447,19 +1450,14 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (n <= 0) return 'vista';
     const W = alvo.width, H = alvo.height;
     const p = sol.shadow.camera.projectionMatrix.elements;
-    const m = cache.camMundo.elements;
-    _ex.set(m[0], m[1], m[2]);
-    _ey.set(m[4], m[5], m[6]);
-    _ez.set(m[8], m[9], m[10]);
-    _pLuz.set(m[12], m[13], m[14]);
+    baseDoMapaGuardado();
     for (let i = 0; i < n; i++) {
       const x = _verts[i * 3] - _pLuz.x, y = _verts[i * 3 + 1] - _pLuz.y, z = _verts[i * 3 + 2] - _pLuz.z;
       const nz = p[10] * (x * _ez.x + y * _ez.y + z * _ez.z) + p[14];
       if (!(nz > -1 + 1e-3 && nz < 1 - 1e-3)) return 'profundidade';
     }
-    const extra = Math.abs(sol.shadow.normalBias) + 0.05;
-    const fT = Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
-    if (retanguloDosPontos(_verts, n, _pLuz, _ex, _ey, p, W, H, extra * Math.abs(p[0]), extra * Math.abs(p[5]), fT, _rMundo) === null) return 'vista';
+    const extra = folgaDoBias(sol);
+    if (retanguloDosPontos(_verts, n, _pLuz, _ex, _ey, p, W, H, extra * Math.abs(p[0]), extra * Math.abs(p[5]), folgaDoFiltro(sol), _rMundo) === null) return 'vista';
     // O mapa que o passe de antes usaria (centrado na luz de agora), em texels do mapa guardado.
     _q.setFromMatrixPosition(sol.matrixWorld).sub(cache.posLuz);
     const dx = Math.round((_q.dot(_ex) * p[0] * W) / 2), dy = Math.round((_q.dot(_ey) * p[5] * H) / 2);
@@ -1550,10 +1548,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     try {
       marcarForaDaTela(cena, corte, 0, true, undefined);
       const base = corte.desligados.length;
-      const m = cache.camMundo.elements;
-      _ex.set(m[0], m[1], m[2]);
-      _ey.set(m[4], m[5], m[6]);
-      _pLuz.set(m[12], m[13], m[14]);
+      baseDoMapaGuardado();
       naPoseDoCache(sol, () => {
         for (let i = 0; i + 3 < _faixas.length; i += 4) {
           const t = _tesFaixa;

@@ -582,7 +582,8 @@ export function retanguloNoMapa(
  * `n` pontos de `verts` (mundo, x y z em sequência) na base da luz (`pLuz`,
  * `ex`, `ey`: a do `lookAt` da câmera da sombra) e na projeção ortográfica
  * `p` (`elements`), com `mx`/`my` de folga em NDC e `folga` texels em volta.
- * Recortado ao mapa; `null` se não sobra nada.
+ * Recortado ao mapa; `null` se não sobra nada. `extremos`: os da
+ * `retanguloDosPontos`.
  */
 export function tesouraDosPontos(
   verts: ArrayLike<number>,
@@ -599,29 +600,10 @@ export function tesouraDosPontos(
   saida: [number, number, number, number],
   extremos?: number[],
 ): [number, number, number, number] | null {
-  if (n <= 0) return null;
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (let i = 0; i < n; i++) {
-    const x = verts[i * 3] - pLuz.x, y = verts[i * 3 + 1] - pLuz.y, z = verts[i * 3 + 2] - pLuz.z;
-    const nx = p[0] * (x * ex.x + y * ex.y + z * ex.z) + p[12];
-    const ny = p[5] * (x * ey.x + y * ey.y + z * ey.z) + p[13];
-    if (nx < x0) x0 = nx;
-    if (nx > x1) x1 = nx;
-    if (ny < y0) y0 = ny;
-    if (ny > y1) y1 = ny;
-  }
-  if (!(Number.isFinite(x0) && Number.isFinite(x1) && Number.isFinite(y0) && Number.isFinite(y1))) return null;
-  if (extremos) {
-    // Lote 12: a região lida, com as margens, em coordenadas da caixa (±1 = a borda).
-    extremos[0] = x0 - mx;
-    extremos[1] = x1 + mx;
-    extremos[2] = y0 - my;
-    extremos[3] = y1 + my;
-  }
-  const tx0 = Math.max(0, Math.floor(((x0 - mx + 1) / 2) * largura) - folga);
-  const tx1 = Math.min(largura, Math.ceil(((x1 + mx + 1) / 2) * largura) + folga);
-  const ty0 = Math.max(0, Math.floor(((y0 - my + 1) / 2) * altura) - folga);
-  const ty1 = Math.min(altura, Math.ceil(((y1 + my + 1) / 2) * altura) + folga);
+  const r = retanguloDosPontos(verts, n, pLuz, ex, ey, p, largura, altura, mx, my, folga, _semCorte, extremos);
+  if (r === null) return null;
+  const tx0 = Math.max(0, r[0]), ty0 = Math.max(0, r[1]);
+  const tx1 = Math.min(largura, r[2]), ty1 = Math.min(altura, r[3]);
   if (!(tx1 > tx0 && ty1 > ty0)) return null;
   saida[0] = tx0;
   saida[1] = ty0;
@@ -649,12 +631,15 @@ export const FOLGA_MUNDO_U = 2;
 export const FAIXA_MAX_PARTE = 0.6;
 
 export type Ret = [number, number, number, number];
+/** O retângulo da `tesouraDosPontos` antes do corte no mapa. */
+const _semCorte: Ret = [0, 0, 0, 0];
 
 /**
  * Retângulo de texels (sem cortar no mapa) que cobre os `n` pontos de `verts`
  * (mundo, x y z em sequência) na base da câmera da sombra (`pLuz`, `ex`, `ey`)
  * e na projeção ortográfica `p` (`elements`), com `mx`/`my` de folga em NDC e
- * `folga` texels. A mesma conta da `tesouraDosPontos`, sem o corte.
+ * `folga` texels. `extremos` recebe a região com as margens em coordenadas da
+ * caixa (±1 = a borda): `[x0, x1, y0, y1]`.
  */
 export function retanguloDosPontos(
   verts: ArrayLike<number>,
@@ -669,6 +654,7 @@ export function retanguloDosPontos(
   my: number,
   folga: number,
   saida: Ret,
+  extremos?: number[],
 ): Ret | null {
   if (n <= 0) return null;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -682,6 +668,12 @@ export function retanguloDosPontos(
     if (ny > y1) y1 = ny;
   }
   if (!(Number.isFinite(x0) && Number.isFinite(x1) && Number.isFinite(y0) && Number.isFinite(y1))) return null;
+  if (extremos) {
+    extremos[0] = x0 - mx;
+    extremos[1] = x1 + mx;
+    extremos[2] = y0 - my;
+    extremos[3] = y1 + my;
+  }
   saida[0] = Math.floor(((x0 - mx + 1) / 2) * largura) - folga;
   saida[1] = Math.floor(((y0 - my + 1) / 2) * altura) - folga;
   saida[2] = Math.ceil(((x1 + mx + 1) / 2) * largura) + folga;
