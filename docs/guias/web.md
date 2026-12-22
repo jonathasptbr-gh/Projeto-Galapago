@@ -87,7 +87,8 @@ Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o S
 | `sombra_teto` | `sombra_teto.spec.mjs` |
 | `mapa_testes` | `mapa_testes.spec.mjs` |
 | `dois_dedos` | `dois_dedos.spec.mjs` |
-| `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
+| `carregamento` | `carregamento_sem_engasgo.spec.mjs` |
+| `resto` | `abertura.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
 
 - Spec novo entra sozinho no `resto`; o pesado ganha linha na matriz e entra em `ignorar` do `resto`. O guardião exige todo spec e todo job da matriz nesta tabela.
 - Commit de código só vai ao ar pelo run dele, com os e2e dele verdes; run que falha se repete. Os deploys esperam em fila, e não publica quem já tem um descendente no ar (`tools/ordem_publicacao.mjs`): runs terminam fora de ordem.
@@ -151,7 +152,6 @@ Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 Arquivos: `painel_opcoes.ts`, `hud.ts`
 
 O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O cabeçalho traz versão, relógio, data, lua, clima, fps e potencial.
-
 As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
 
 | categoria | o que tem | guia |

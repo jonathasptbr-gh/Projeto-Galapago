@@ -155,9 +155,12 @@ jobs:
           # Os gestos com dois dedos (5–7 min), fora do resto: junto, ele passava do teto do job.
           - nome: dois_dedos
             specs: e2e/dois_dedos.spec.mjs
+          # A abertura e a troca de janela sem compilar nada (5–8 min).
+          - nome: carregamento
+            specs: e2e/carregamento_sem_engasgo.spec.mjs
           - nome: resto
             specs: ''
-            ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs,mapa_testes.spec.mjs,dois_dedos.spec.mjs
+            ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs,mapa_testes.spec.mjs,dois_dedos.spec.mjs,carregamento_sem_engasgo.spec.mjs
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
@@ -181,11 +184,18 @@ jobs:
       - name: Instalar Chromium do Playwright
         if: steps.chromium.outputs.cache-hit != 'true'
         working-directory: web
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Dependências do sistema do Chromium (com cache)
-        if: steps.chromium.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install chromium
+      # A imagem do runner já traz as bibliotecas (tem o Chrome). O `apt` só entra se faltar
+      # alguma: com o espelho lento ele levou 11 min e derrubou o run.
+      - name: Dependências do sistema do Chromium
         working-directory: web
-        run: pnpm exec playwright install-deps chromium
+        run: |
+          binarios=$(find ~/.cache/ms-playwright -type f \( -name chrome -o -name chrome-headless-shell -o -name headless_shell \))
+          test -n "$binarios"
+          faltam=$(ldd $binarios | grep 'not found' || true)
+          if [ -z "$faltam" ]; then echo 'nada a instalar'; exit 0; fi
+          echo "$faltam"
+          pnpm exec playwright install-deps chromium
       - name: Baixar o build
         uses: actions/download-artifact@v5
         with:
