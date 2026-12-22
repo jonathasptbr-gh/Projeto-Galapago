@@ -26,23 +26,21 @@
 import * as THREE from 'three';
 import { GLSL_FRONDE } from './sim/fronde';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
-import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX, type Porte } from './sim/vento_porte';
+import { BRISAS_MAX, GLSL_VENTO_PORTE, GLSL_VENTO_TOPO, PORTES, RAJADAS_MAX, type Porte } from './sim/vento_porte';
 import { SoprosBaixos } from './sim/sopro_baixo';
+import { remendar } from './remendo';
+import type { UniformesVentoPorte } from './pendulo_view';
 import type { WindUniforms } from './world';
 
-/** Os uniformes da passada: os MESMOS objetos da grama (o `main` os enche). */
-export interface UniformesPassagem {
+/**
+ * Os uniformes da passada (`sim/passagem`) e do vento por porte: os MESMOS
+ * objetos da grama, que o `main` enche a cada quadro.
+ */
+export interface UniformesPassagem extends UniformesVentoPorte {
   uPassagem: { value: Float32Array };
   uPassagemCaixa: { value: Float32Array };
   /** L1.12c: os círculos dos grupos de amostras (`Passagem.grupos`). */
   uPassagemGrupos: { value: Float32Array };
-  /** V2: as bandas de rajada (`sim/vento_porte`, `rajadaEm`), as MESMAS da grama. */
-  uRajadas: { value: Float32Array };
-  /** V2b: as brisas espaçadas e a força de fundo sem rajada, as MESMAS da grama. */
-  uBrisas: { value: Float32Array };
-  uVentoBase: { value: number };
-  /** B38: o sopro do bote (`sim/sopro`), o MESMO da grama. */
-  uSopro?: { value: Float32Array };
 }
 
 /**
@@ -53,7 +51,19 @@ export interface UniformesPassagem {
 export const SOPROS_BAIXOS_JOGO = new SoprosBaixos();
 export const UNIFORME_SOPRO_BAIXO = { value: SOPROS_BAIXOS_JOGO.dados };
 
-/** Uniformes vazios (raio < 0: nada empurra) para quem não tem a grama. */
+/** Liga tudo o que `GLSL_VENTO_TOPO` e `GLSL_VENTO_PORTE` declaram. */
+export function ligarVentoPorte(uniforms: Record<string, THREE.IUniform>, wind: WindUniforms, vento: UniformesVentoPorte): void {
+  uniforms.uVentoTime = wind.time;
+  uniforms.uVentoDir = wind.dir;
+  uniforms.uVentoForca = wind.force;
+  uniforms.uRajadas = vento.uRajadas;
+  uniforms.uBrisas = vento.uBrisas;
+  uniforms.uVentoBase = vento.uVentoBase;
+  uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
+  uniforms.uSoproBaixo = UNIFORME_SOPRO_BAIXO;
+}
+
+/** Uniformes parados (raio < 0: nada empurra; força 0: nenhuma banda nem sopro): os da grama nascem daqui. */
 export function criarUniformesPassagem(): UniformesPassagem {
   return {
     uPassagem: { value: new Float32Array(PASSAGEM_AMOSTRAS * 4) },
@@ -175,21 +185,14 @@ export function makePlantaMaterial(
   mat.name = `planta-${nome}`;
   mat.shadowSide = THREE.DoubleSide;
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uVentoTime = wind.time;
-    shader.uniforms.uVentoDir = wind.dir;
-    shader.uniforms.uVentoForca = wind.force;
-    shader.uniforms.uPassagem = passagem.uPassagem;
-    shader.uniforms.uPassagemCaixa = passagem.uPassagemCaixa;
-    shader.uniforms.uPassagemGrupos = passagem.uPassagemGrupos;
-    shader.uniforms.uRajadas = passagem.uRajadas;
-    shader.uniforms.uBrisas = passagem.uBrisas;
-    shader.uniforms.uVentoBase = passagem.uVentoBase;
-    shader.uniforms.uSopro = passagem.uSopro ?? { value: new Float32Array(8) };
-    shader.uniforms.uSoproBaixo = UNIFORME_SOPRO_BAIXO; // B50f: os sopros somados (onda e mola)
+    ligarVentoPorte(shader.uniforms, wind, passagem);
+    const { uPassagem, uPassagemCaixa, uPassagemGrupos } = passagem;
     const fronde = forma.frondes ? `attribute vec4 aFronde;\n${GLSL_FRONDE}` : '';
-    shader.vertexShader =
-      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${fronde}` +
-      shader.vertexShader.replace('#include <begin_vertex>', glslPlanta(forma));
+    remendar(shader, {
+      uniforms: { uPassagem, uPassagemCaixa, uPassagemGrupos },
+      verticeDecl: `${GLSL_VENTO_TOPO}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${fronde}`,
+      vertice: [['#include <begin_vertex>', glslPlanta(forma)]],
+    });
   };
   mat.customProgramCacheKey = () => `planta-${nome}`;
   return mat;

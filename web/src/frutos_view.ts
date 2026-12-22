@@ -126,7 +126,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPort
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nattribute vec4 aBase;\n' +
       'attribute float aDestaque;\nuniform float uDestaque;\nvarying float vDestaque;\n' +
-      topoVentoCopa(shader.vertexShader, true) +
+      topoVentoCopa(shader.vertexShader) +
       shader.vertexShader.replace(
         '#include <color_vertex>',
         `#include <color_vertex>

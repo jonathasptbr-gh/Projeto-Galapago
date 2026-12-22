@@ -8,6 +8,8 @@
  */
 import * as THREE from 'three';
 import { GLSL_PENDULO_CORPO, GLSL_PENDULO_FUNCOES } from './sim/pendulo';
+import { ligarVentoPorte } from './flora_vento';
+import { encadearRemendo, remendar } from './remendo';
 import type { WindUniforms } from './world';
 import { UNIFORME_SOPRO_ANTES } from './vento_arvores_view';
 
@@ -22,7 +24,9 @@ const ALTURA_DOBRA_CORTINA = 'float alturaDobra = position.y + max(aPendulo.x, 0
 
 /** Os uniformes do vento por porte que a grama enche a cada quadro (V2/V2b: rajadas, brisas e força de fundo). */
 export interface UniformesVentoPorte {
+  /** As bandas de rajada (`sim/vento_porte`, `rajadaEm`). */
   uRajadas: { value: Float32Array };
+  /** As brisas espaçadas e a força de fundo do vento SEM a rajada. */
   uBrisas: { value: Float32Array };
   uVentoBase: { value: number };
   /** B38: o sopro do bote (`sim/sopro`); sem ele, nada sopra. */
@@ -30,28 +34,22 @@ export interface UniformesVentoPorte {
 }
 
 export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, vento: UniformesVentoPorte): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    shader.uniforms.uVentoTime = wind.time;
-    shader.uniforms.uVentoDir = wind.dir;
-    shader.uniforms.uVentoForca = wind.force;
-    shader.uniforms.uRajadas = vento.uRajadas;
-    shader.uniforms.uBrisas = vento.uBrisas;
-    shader.uniforms.uVentoBase = vento.uVentoBase;
-    shader.uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
-    shader.uniforms.uSoproAntes = UNIFORME_SOPRO_ANTES; // B50e: os sopros que perderam a vaga somam
+  encadearRemendo(mat, 'pendulo', (shader) => {
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('pêndulo: o material não é a copa rígida');
-    // V3b: a copa com brisa já trouxe o `ventoPorte` e os uniformes; só falta o atributo.
-    const topo = 'attribute vec3 aPendulo;\n';
-    // AC12: o sopro atrasado por mecha (`pendSopro`) vai antes do main (depois dos uniformes).
     if (!shader.vertexShader.includes(ALTURA_DOBRA_COPA)) throw new Error('pêndulo: a copa não tem a dobra do B50');
-    shader.vertexShader = (topo + shader.vertexShader.replace(ALTURA_DOBRA_COPA, ALTURA_DOBRA_CORTINA)
-      .replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`))
-      .replace('void main() {', `${GLSL_PENDULO_FUNCOES}void main() {`);
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|pendulo`;
+    ligarVentoPorte(shader.uniforms, wind, vento);
+    remendar(shader, {
+      uniforms: { uSoproAntes: UNIFORME_SOPRO_ANTES }, // B50e: os sopros que perderam a vaga somam
+      // V3b: a copa com brisa já declara o `ventoPorte` e os uniformes; só falta o atributo.
+      verticeDecl: 'attribute vec3 aPendulo;\n',
+      vertice: [
+        [ALTURA_DOBRA_COPA, ALTURA_DOBRA_CORTINA],
+        [ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`],
+        // AC12: o sopro atrasado por mecha (`pendSopro`) vai antes do main (depois dos uniformes).
+        ['void main() {', `${GLSL_PENDULO_FUNCOES}void main() {`],
+      ],
+    });
+  });
 }
 
 /**

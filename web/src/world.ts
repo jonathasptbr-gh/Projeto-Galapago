@@ -14,11 +14,14 @@ import type { LeitorPatas } from './patas_lobo';
 import type { NuvensUniforms } from './nuvens';
 import type { Chao } from './chao_view';
 import type { Grama } from './grama_view';
-import type { Relevo } from './relevo_view';
+
 import type { UniformesFolhagem } from './folhagem_view';
 import type { UniformesOclusao } from './oclusao_view';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { GLSL_VENTO_PORTE } from './sim/vento_porte';
+import { ligarVentoPorte } from './flora_vento';
+
+import { hexParaRgb01 } from './sim/cor';
+import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
 import { GLSL_DOBRA_ARVORE } from './sim/dobra_arvore';
 import { GLSL_CAMPO_ARVORES } from './sim/vento_arvores';
 import { UNIFORME_CAMPO_ARVORES } from './vento_arvores_view';
@@ -28,21 +31,14 @@ import { UNIFORME_CAMPO_ARVORES } from './vento_arvores_view';
  * `sim/vento_porte`, o campo de `sim/vento_arvores` e a dobra de
  * `sim/dobra_arvore`). Quem já o trouxe não o repete.
  */
-export function topoVentoCopa(vertexShader: string, declaraTempo: boolean): string {
+export function topoVentoCopa(vertexShader: string): string {
   if (vertexShader.includes('float dobraCortina;')) return '';
-  const tempo = declaraTempo ? 'uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n' : '';
-  return tempo + GLSL_VENTO_PORTE + GLSL_CAMPO_ARVORES + GLSL_DOBRA_ARVORE;
+  return GLSL_VENTO_TOPO + GLSL_VENTO_PORTE + GLSL_CAMPO_ARVORES + GLSL_DOBRA_ARVORE;
 }
 
 /** V3b: liga os uniformes da brisa e do vento forte (os MESMOS objetos da grama). */
 export function ligarVentoCopa(uniforms: Record<string, THREE.IUniform>, wind: WindUniforms, vento: UniformesVentoPorte): void {
-  uniforms.uVentoTime = wind.time;
-  uniforms.uVentoDir = wind.dir;
-  uniforms.uVentoForca = wind.force;
-  uniforms.uRajadas = vento.uRajadas;
-  uniforms.uBrisas = vento.uBrisas;
-  uniforms.uVentoBase = vento.uVentoBase;
-  uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
+  ligarVentoPorte(uniforms, wind, vento);
   uniforms.uCampoArvores = UNIFORME_CAMPO_ARVORES; // B50c: o vento por árvore (sim/vento_arvores), calculado na CPU
 }
 
@@ -88,8 +84,7 @@ export interface World {
   folhagem: UniformesFolhagem;
   /** Oclusão: um cone no eixo da câmera, até ela em qualquer zoom (copa/casca). */
   oclusao: UniformesOclusao;
-  /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
-  relevo?: Relevo;
+
   updateSun(focus: THREE.Vector3): void;
 }
 
@@ -98,9 +93,7 @@ const COLOR_CACHE = new Map<string, [number, number, number]>();
 function hexToLinear(hex: string): [number, number, number] {
   const hit = COLOR_CACHE.get(hex);
   if (hit) return hit;
-  const n = parseInt(hex.slice(1), 16);
-  const srgb = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-  const lin = srgb.map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  const lin = hexParaRgb01(hex).map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
   const out: [number, number, number] = [lin[0], lin[1], lin[2]];
   COLOR_CACHE.set(hex, out);
   return out;
@@ -170,13 +163,9 @@ export function makeBarkMaterial(wind: WindUniforms, vento?: UniformesVentoPorte
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.name = 'casca';
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uVentoTime = wind.time;
-    shader.uniforms.uVentoDir = wind.dir;
-    shader.uniforms.uVentoForca = wind.force;
     if (vento) ligarVentoCopa(shader.uniforms, wind, vento);
-    shader.vertexShader =
-      'uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n' +
-      (vento ? topoVentoCopa(shader.vertexShader, false) : '') + shader.vertexShader;
+    else Object.assign(shader.uniforms, { uVentoTime: wind.time, uVentoDir: wind.dir, uVentoForca: wind.force });
+    shader.vertexShader = (vento ? topoVentoCopa(shader.vertexShader) : GLSL_VENTO_TOPO) + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -228,7 +217,7 @@ export function makeLeafMaterial(wind: WindUniforms, vento: UniformesVentoPorte)
     ligarVentoCopa(shader.uniforms, wind, vento);
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\n' +
-      topoVentoCopa(shader.vertexShader, true) +
+      topoVentoCopa(shader.vertexShader) +
       shader.vertexShader;
     const balanco = `vec3 baseCopa = instanceMatrix[3].xyz;
          // B50: a copa dobra com o tronco, em parábola (sim/dobra_arvore): o

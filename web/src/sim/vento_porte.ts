@@ -41,6 +41,7 @@ import { clamp, clamp01 } from './rng';
 import { GLSL_VENTO_FORTE, ondasDoForte } from './vento_forte';
 import { GLSL_SOPRO } from './sopro';
 import { GLSL_SOPRO_BAIXO } from './sopro_baixo';
+import { clamp01 } from './rng';
 
 /** Força de fundo em que os sopros já estão inteiros (a brisa comum é ~0,2). */
 export const BRISA_CHEIA = 0.2;
@@ -179,17 +180,27 @@ export function balancoDaPonta(
 }
 
 /**
+ * Os uniformes do vento das árvores (o tempo, o rumo e a força com a rajada
+ * dentro), que o `GLSL_VENTO_PORTE` lê e quem inclui declara antes.
+ */
+export const GLSL_VENTO_TOPO = `uniform float uVentoTime;
+uniform vec2 uVentoDir;
+uniform float uVentoForca;
+`;
+
+/**
  * O mesmo em GLSL: `ventoPorte(p, fase, ritmo, altura)` devolve o total no
  * ponto `p` (xz do mundo) de uma planta de `altura` u do mundo (V2c: a
  * resposta ao sopro, `brisaResposta`, sai da altura). `uVentoTime`/
- * `uVentoDir` são os uniformes do vento das árvores (declarados por quem
- * inclui; o `uVentoForca` das árvores tem a rajada dentro e não entra aqui).
+ * `uVentoDir` são os uniformes do vento das árvores (`GLSL_VENTO_TOPO`; o
+ * `uVentoForca` tem a rajada dentro e não entra aqui).
  * Declarados aqui: `uVentoBase` (a força de fundo, sem rajada), `uRajadas`
  * (as bandas) e `uBrisas` (os sopros), que o `main` copia do `Vento` a cada
  * quadro. B38: também o uniforme do sopro do bote (`uSopro`, `sim/sopro`:
  * as cortinas do salgueiro o leem). B50f: a ponta das plantas baixas
  * (`soproPonta`) lê os sopros somados (`uSoproBaixo`, `sim/sopro_baixo`:
- * onda e mola, sem tranco), que cada material soma ao seu empurrão.
+ * onda e mola, sem tranco), que cada material soma ao seu empurrão. Quem liga
+ * todos é `flora_vento.ligarVentoPorte`.
  */
 export const GLSL_VENTO_PORTE = `${GLSL_SOPRO}${GLSL_SOPRO_BAIXO}uniform float uVentoBase;
 uniform vec4 uRajadas[${RAJADAS_MAX}];

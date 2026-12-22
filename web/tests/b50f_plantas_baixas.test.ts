@@ -252,7 +252,7 @@ describe('B50f — o shader soma os sopros em todas as plantas baixas', () => {
       expect(sh.uniforms.uSoproBaixo, forma).toBe(UNIFORME_SOPRO_BAIXO);
     }
     const rasteira = readFileSync(new URL('../src/cenario_vivo_view.ts', import.meta.url), 'utf8');
-    expect(rasteira).toContain('sh.uniforms.uSoproBaixo = UNIFORME_SOPRO_BAIXO;');
+    expect(rasteira).toContain('ligarVentoPorte(sh.uniforms, vento.wind, vento.porte);');
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toContain('SOPROS_BAIXOS_JOGO.passo(dSopro, dt);');
   });

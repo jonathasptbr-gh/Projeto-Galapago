@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
-import { GLSL_VENTO_PORTE } from './sim/vento_porte';
+import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
 import { subirAte } from './subir_atributo';
-import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
+import { criarUniformesPassagem, ligarVentoPorte } from './flora_vento';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { CenarioVivo, DEFS_CENA, maxPlantasCena, raioDoTroncoEm, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
@@ -434,17 +434,10 @@ const GLSL_FLOR_CARTAO = `#include <color_fragment>
 /** R11: liga o vento da flor no material da rasteira (só uniforms; nenhuma chamada a mais). R17: e o cartão da flor. */
 function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, cartao: THREE.Texture): void {
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uVentoTime = vento.wind.time;
-    sh.uniforms.uVentoDir = vento.wind.dir;
-    sh.uniforms.uVentoForca = vento.wind.force;
-    sh.uniforms.uRajadas = vento.porte.uRajadas;
-    sh.uniforms.uBrisas = vento.porte.uBrisas;
-    sh.uniforms.uVentoBase = vento.porte.uVentoBase;
-    sh.uniforms.uSopro = vento.porte.uSopro ?? { value: new Float32Array(8) };
-    sh.uniforms.uSoproBaixo = UNIFORME_SOPRO_BAIXO; // B50f: os sopros somados (onda e mola)
+    ligarVentoPorte(sh.uniforms, vento.wind, vento.porte);
     sh.uniforms.uFlorCartao = { value: cartao };
     sh.vertexShader =
-      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\nattribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
+      `${GLSL_VENTO_TOPO}attribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
       sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO + GLSL_RASTEIRA_PARTE);
     sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
       sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);
