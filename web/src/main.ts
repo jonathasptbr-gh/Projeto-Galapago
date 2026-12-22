@@ -4202,10 +4202,9 @@ function onDown(e: PointerEvent): void {
   // um 3º dedo não faz nada.
   if (descida === 'giro_traco' || descida === 'ignorar') return;
   if (descida === 'dois_dedos') {
-    gestos = new Gestos(gestosJson.limiares as never);
-    tracoStarted = false;
-    gestoPontosMundo = [];
-    gestoIndice = 0;
+    // Cancela o que o 1º dedo começou: segurando, o sprint para aqui (o soltar
+    // dele já não é do gesto e não o pararia).
+    anularGesto(gestos.cancelarTudo(nowMs()));
     return;
   }
   gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);

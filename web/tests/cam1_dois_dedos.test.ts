@@ -1,4 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import acoesJson from '../src/data/acoes.json';
+import terrenosJson from '../src/data/terrenos.json';
+import { traduzir } from '../src/sim/comandos';
+import { Corpo, type Comando as ComandoCorpo, type Defs } from '../src/sim/corpo';
+import { Mundo, type Terrenos } from '../src/sim/mundo';
+import { v2 } from '../src/sim/vec';
 import { DoisDedos, LIMIAR_DOIS_DEDOS_PX } from '../src/sim/dois_dedos';
 import { Gestos, type EventoGesto } from '../src/sim/gestos';
 import gestosJson from '../src/data/gestos.json';
@@ -209,6 +216,47 @@ describe('CAM1: um desenhando, o outro girando', () => {
     d.baixar(2, { x: 600, y: 400 }, true, H);
     expect(d.baixar(3, { x: 50, y: 50 }, true, H)).toBe('ignorar');
     expect(d.mover(3, { x: 150, y: 50 })).toEqual({ girarPx: 0, altura: null, doGesto: false });
+  });
+});
+
+describe('CRIA-01: a pinça no meio do segurar solta o sprint', () => {
+  it('correndo com o dedo segurado, o segundo dedo para a corrida, sem cauda e sem segurar_fim', () => {
+    const m = Mundo.criar({ celula_px: 32, celulas: Array.from({ length: 5 }, () => ','.repeat(40)) }, terrenosJson as unknown as Terrenos);
+    const c = new Corpo(acoesJson as unknown as Defs);
+    c.pos = v2(48, 80);
+    c.comandar({ acao: 'mover', pontos: [v2(1200, 80)] } as ComandoCorpo, m, []);
+    const g = new Gestos(gestosJson.limiares as never);
+    const d = new DoisDedos();
+    const p = { x: 200, y: 900 };
+    expect(d.baixar(1, p, g.desenhando(), H)).toBe('um_dedo');
+    g.iniciar(1, p, 0);
+    const evs = g.tick(gestosJson.limiares.segurar_min_ms + 20);
+    expect(nomes(evs)).toEqual(['segurar_inicio']);
+    for (const ev of evs) c.comandar(traduzir({ ...ev, pontos_mundo: ev.pontos, alvo: c.pos }, gestosJson.mapa) as ComandoCorpo, m, []);
+    c.passo(1 / 60, m, []);
+    expect(c.correndo()).toBe(true);
+
+    // O segundo dedo: a pinça começa e o gesto de um dedo é cancelado.
+    expect(d.baixar(2, { x: 400, y: 900 }, g.desenhando(), H)).toBe('dois_dedos');
+    const estado = g.cancelarTudo(500);
+    expect(estado.segurando).toBe(true);
+    if (estado.segurando) c.cancelarSegurar();
+    c.passo(1 / 60, m, []);
+    expect(c.correndo()).toBe(false);
+    expect(c._correndo()).toBe(false); // nem a cauda
+    expect(c.emRota()).toBe(true); // o caminho já traçado segue
+    // Soltar os dedos não traz evento: quem para a corrida é o cancelar.
+    expect(d.soltar(1)).toBe(false);
+    expect(g.soltar(1, p, 600)).toEqual([]);
+  });
+
+  it('o `main` cancela o gesto no segundo dedo, em vez de trocar o `Gestos`', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const ramo = main.split("if (descida === 'dois_dedos') {")[1].split('return;')[0];
+    expect(ramo).toContain('anularGesto(gestos.cancelarTudo(');
+    expect(ramo).not.toContain('new Gestos(');
+    const anular = main.split('function anularGesto(')[1].split('\n}\n')[0];
+    expect(anular).toContain('if (estado.segurando) corpo.cancelarSegurar();');
   });
 });
 
