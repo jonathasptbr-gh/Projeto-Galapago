@@ -335,10 +335,15 @@ export class Tempo {
     this._segundos = Number.isFinite(v) ? Math.max(0, v) : 0;
   }
 
+  /** Quantos segundos de jogo passam em `dtReal` segundos reais, já acelerado. */
+  segundosDeJogo(dtReal: number): number {
+    if (!Number.isFinite(dtReal) || dtReal <= 0) return 0;
+    return dtReal * this.fator * this._velocidade;
+  }
+
   /** Avança o relógio com o tempo real decorrido (segundos), já acelerado. */
   avancar(dtReal: number): void {
-    if (!Number.isFinite(dtReal) || dtReal <= 0) return;
-    this._segundos += dtReal * this.fator * this._velocidade;
+    this._segundos += this.segundosDeJogo(dtReal);
   }
 
   /** Pula para estação/dia/hora (ferramenta de teste e de aparelho). */

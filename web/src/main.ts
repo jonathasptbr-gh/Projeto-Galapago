@@ -2760,7 +2760,7 @@ function ventoDoPulo(): void {
 /** Ambiente do fogo neste quadro: clima, estação, vento por célula e rebrota. */
 function ambienteDoFogo(dt: number): AmbienteFogo {
   const et = tempo?.estado();
-  const dias = tempo ? (dt * tempo.fator * tempo.velocidade) / 86400 : 0;
+  const dias = tempo ? tempo.segundosDeJogo(dt) / 86400 : 0;
   const chuva = climaAgora?.chuva ?? 0;
   chuvaRecente = Math.max(chuva, chuvaRecente * Math.exp(-dias));
   let neve = climaAgora?.neve ?? 0;
@@ -2785,30 +2785,32 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
 
 /**
  * Um quadro do fogo: rastro da corrida rápida (TESTE), raio da tempestade
- * seca, o passo da grade (com a água) e o desenho.
+ * seca, o passo da grade (com a água) e o desenho. Com o jogo pausado só o
+ * desenho anda: as chamas ondulam, nada queima nem rebrota e raio não cai.
  */
-function atualizarFogo(dt: number): void {
+function atualizarFogo(dt: number, pausa: boolean): void {
   if (!fogo || !mundo || !corpo) return;
+  const dtSim = pausa ? 0 : dt;
   if (fogo.nAtivos === 0) {
     // L1.6: fogo apagado. O subpasso vazio não lê o ambiente; só a chuva
     // recente anda (a mesma conta) e o raio é sorteado igual (mesmo RNG).
-    const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
+    const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dtSim, fogo.largura, fogo.altura);
     if (raio) {
-      const amb = ambienteDoFogo(dt);
+      const amb = ambienteDoFogo(dtSim);
       fogo.acender(raio, amb, agua ?? undefined);
-      fogo.passo(dt, amb, agua ?? undefined);
+      fogo.passo(dtSim, amb, agua ?? undefined);
     } else {
-      const dias = tempo ? (dt * tempo.fator * tempo.velocidade) / 86400 : 0;
+      const dias = tempo ? tempo.segundosDeJogo(dtSim) / 86400 : 0;
       chuvaRecente = Math.max(climaAgora?.chuva ?? 0, chuvaRecente * Math.exp(-dias));
-      fogo.passo(dt, AMBIENTE_NEUTRO, agua ?? undefined);
+      fogo.passo(dtSim, AMBIENTE_NEUTRO, agua ?? undefined);
     }
     fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
     return;
   }
-  const amb = ambienteDoFogo(dt);
-  const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
+  const amb = ambienteDoFogo(dtSim);
+  const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dtSim, fogo.largura, fogo.altura);
   if (raio) fogo.acender(raio, amb, agua ?? undefined);
-  fogo.passo(dt, amb, agua ?? undefined);
+  fogo.passo(dtSim, amb, agua ?? undefined);
   fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
 }
 const alturaChaoDoFogo = (x: number, z: number): number => alturaChaoEm({ x, z });
@@ -3568,7 +3570,8 @@ function patasQueTocaram(dt: number): PataNoChao[] {
   return passadaLobo.avancar(c.x, c.z, rumo, marcha, noChao);
 }
 
-function atualizarPegadas(dt: number): void {
+/** `dtJogo`: segundos de jogo do quadro (0 com o jogo pausado). */
+function atualizarPegadas(dt: number, dtJogo: number): void {
   if (!corpo) return;
   const c = paraCena(corpo.pos);
   const chunks = cenaJanela?.conteudoAtual?.chunks;
@@ -3576,7 +3579,7 @@ function atualizarPegadas(dt: number): void {
     pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z));
   }
   pousosLobo = [];
-  if (tempo) pegadas.passo(dt * tempo.fator * tempo.velocidade, climaAgora?.chuva ?? 0);
+  pegadas.passo(dtJogo, climaAgora?.chuva ?? 0);
   pegadasView ??= criarPegadasView();
   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
 }
@@ -3807,6 +3810,9 @@ function loop(now: number): void {
   const pausa = sobrevivencia.pausado();
   const escala = pausa ? 0 : gestos?.planejando() ? 0.35 : 1;
   const dtSim = dt * escala;
+  // O passo de quem anda em segundos de JOGO (superfície, pegadas, neve da
+  // copa): para com o relógio.
+  const dtJogo = tempo && !pausa ? tempo.segundosDeJogo(dt) : 0;
   desempenho.marca(F.entrada);
   acc += dtSim;
   sincronizarContato();
@@ -3923,7 +3929,7 @@ function loop(now: number): void {
   if (uCheiaBeira) uCheiaBeira.value = agua ? agua.sobeCheia : 0;
   etapaAgua(E.agua_pocas);
   desempenho.marca(F.agua);
-  atualizarFogo(dt);
+  atualizarFogo(dt, pausa);
   desempenho.marca(F.fogo);
 
   livePath();
@@ -3956,7 +3962,7 @@ function loop(now: number): void {
       world.folhagem,
       et.estacao,
       climaAgora,
-      dt * tempo.fator * tempo.velocidade,
+      dtJogo,
       dt,
       world.sunDir,
       ceu.luzBrilho,
@@ -3972,7 +3978,7 @@ function loop(now: number): void {
       // 3 passos de 0,1 s + o resto a cada quadro — 4 varreduras da grade
       // inteira por quadro, o maior custo de CPU do laço; neve, umidade e
       // serapilheira mudam em horas de jogo e a pisada é imediata (abaixo).
-      superficieAcc += dt * tempo.fator * tempo.velocidade;
+      superficieAcc += dtJogo;
       superficieReal += dt;
       if (superficieReal >= CADENCIA_SUPERFICIE && superficieAcc > 0) {
         superficie.passo(superficieAcc, climaAgora, et.estacao);
@@ -4072,7 +4078,7 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }
-  atualizarPegadas(dt);
+  atualizarPegadas(dt, dtJogo);
   desempenho.marca(F.pegadas);
   if (particulas && tempo && climaAgora && ceu && world) {
     particulas.atualizar(
