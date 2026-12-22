@@ -330,7 +330,13 @@ export function textoResultado(r: ResultadoCalculado): string[] {
     const faixa = e.faixa_ms ? ` [${fmt(e.faixa_ms[0])} a ${fmt(e.faixa_ms[1])}]` : '';
     linhas.push(`${e.rotulo}: custa ${fmt(e.dif_ms)} ms de ${fmt(e.ref_ms)} (${fmt(e.pct, 0)}%)${faixa}.`);
   }
-  const nada = ordem.filter((e) => !(e.dif_ms > 0.05)).map((e) => e.rotulo);
+  // Diferença negativa: aplicar a etapa custa mais (o que ela tira ou troca economiza). Da pior para a menor.
+  for (const e of [...ordem].reverse()) {
+    if (!(e.dif_ms < -0.05)) continue;
+    const faixa = e.faixa_ms ? ` [${fmt(-e.faixa_ms[1])} a ${fmt(-e.faixa_ms[0])}]` : '';
+    linhas.push(`${e.rotulo}: a etapa deixa o quadro ${fmt(-e.dif_ms)} ms mais lento que os ${fmt(e.ref_ms)} (${fmt(-e.pct, 0)}%)${faixa}.`);
+  }
+  const nada = ordem.filter((e) => !(Math.abs(e.dif_ms) > 0.05)).map((e) => e.rotulo);
   if (nada.length) linhas.push(`Sem custo medível: ${nada.join(', ')}.`);
   for (const e of r.etapas) {
     if (cortes.includes(e)) continue;

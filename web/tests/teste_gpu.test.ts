@@ -245,6 +245,30 @@ describe('TESTE DE GPU — cálculo', () => {
     expect(textoResultado(r)).toContain('Sem custo medível: nada, nada 2.');
   });
 
+  it('etapa que deixa o quadro mais lento tem a linha dela, fora do "Sem custo medível"', () => {
+    const med = (indice: number, id: string, rotulo: string, ms: number): MedidaItem => ({ indice, id, rotulo, cpu: [5], total: [ms] });
+    const r = calcularResultado([
+      med(0, 'referencia', 'r', 30),
+      med(1, 'ceu', 'céu', 29),
+      med(2, 'nada', 'nada', 30.05),
+      med(3, 'sem-ordem', 'opacos sem a ordem', 31.5),
+      med(4, 'sem-prepasse', 'copas sem o pré-passe', 36),
+      med(5, 'referencia', 'r', 30),
+    ]);
+    const texto = textoResultado(r);
+    expect(texto.slice(1)).toEqual([
+      'céu: custa 1,0 ms de 30,0 (3%).',
+      'copas sem o pré-passe: a etapa deixa o quadro 6,0 ms mais lento que os 30,0 (20%).',
+      'opacos sem a ordem: a etapa deixa o quadro 1,5 ms mais lento que os 30,0 (5%).',
+      'Sem custo medível: nada.',
+    ]);
+    // No modo intercalado a faixa acompanha o sinal da frase.
+    const etapa = { ...r.etapas[3], faixa_ms: [-7, -4.5] as [number, number] };
+    expect(textoResultado({ ...r, etapas: [etapa] })[1]).toBe(
+      'copas sem o pré-passe: a etapa deixa o quadro 6,0 ms mais lento que os 30,0 (20%) [4,5 a 7,0].',
+    );
+  });
+
   it('registro sem medida de referência não inventa números', () => {
     const t = new TesteGpu(RAPIDO);
     t.iniciar(cenario(2).etapas, 0);

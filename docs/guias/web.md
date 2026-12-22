@@ -1310,8 +1310,9 @@ quadros).
 - **Resultado:** tabela no painel (etapa desligada, ms, diferença, % do
   quadro), frases ("copas: custa X ms de Y (Z%)") e `teste_gpu` no COPIAR
   REGISTRO / GRAVAR DADOS, com versão, build, qualidade, buffer e
-  `dispositivo`. Uma etapa sem custo medível (diferença ≤ 0,05 ms ou negativa)
-  é ruído.
+  `dispositivo`. Uma etapa sem custo medível (diferença de até 0,05 ms, para
+  mais ou para menos) é ruído; a que deixa o quadro mais lento (o que ela
+  desliga economiza) tem a frase dela.
 - **Prova:** `tests/teste_gpu.test.ts` (sequência, restauração, interrupção,
   erro, cálculo) e `e2e/teste_gpu.spec.mjs` (SwiftShader, relógio virtual:
   cancelar pelo botão e o teste inteiro, estado igual e o quadro parado de
