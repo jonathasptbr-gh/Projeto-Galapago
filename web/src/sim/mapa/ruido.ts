@@ -5,6 +5,9 @@
  * não é bit-idêntico entre motores), ruído de valor com interpolação quíntica,
  * fBm e `ridged`. O resultado de `fbm` e `ridged` é 0..1 — o campo depende
  * disso para calibrar o nível do mar e os biomas.
+ *
+ * `fogo`, `brisas` e `vegetacao` têm hashes próprios, parecidos com estes, e
+ * eles não se fundem: a troca muda o mundo semeado (decisão do operador).
  */
 
 import { clamp01, smoothstep } from '../rng';

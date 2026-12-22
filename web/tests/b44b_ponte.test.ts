@@ -10,7 +10,7 @@ import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 
-// B44(b) (docs/conceito/mundo.md, item Ponte, 2026-12-17): subir na ponte.
+// B44(b) (docs/guias/criatura.md#contato-e-pulo-automático-r7): subir na ponte.
 const terrenos = terrenosJson as unknown as Terrenos;
 const acoes = acoesJson as unknown as Defs;
 const DT = 1 / 30;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp } from './sim/rng';
 
 /*
- * AC9 · ATRIBUTOS DE VÉRTICE COMPACTOS (item 4 do estudo WEB, 2026-12-17).
+ * AC9 · ATRIBUTOS DE VÉRTICE COMPACTOS.
  *
  * A flora e a grama mandavam tudo em `Float32`, inclusive a cor (hex → 3
  * floats). Aqui cada atributo por vértice conhecido vai ao menor formato que

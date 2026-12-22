@@ -1,5 +1,5 @@
 /**
- * R14 (operador, 2026-12-17; conceito em `docs/conceito/estilo.md#sombras-de-contato--conceito-fechado-2026-12-17`):
+ * R14 (operador, 2026-12-17; guia em `docs/guias/arte.md#o-visual-do-jogo`):
  * a MANCHA DE CONTATO (hoje só a dos cogumelos) e o ABRIGO das plantas
  * (arbusto e moita).
  *

@@ -123,7 +123,7 @@ e a grama, a água, o céu e o material da criatura:
   chamadas de desenho e ~68 mil triângulos a mais no passe de sombra, sem
   programa novo. O vento move a malha no desenho, mas a sombra
   projetada é a da pose de repouso — vale para copas e troncos também.
-- **Sombra do arbusto e mancha de contato** (R14, [conceito](../conceito/estilo.md#sombras-de-contato--conceito-fechado-2026-12-17)):
+- **Sombra do arbusto e mancha de contato** (R14):
   - Quem projeta sombra do sol fica só com ela. A do arbusto (F2 com
     `sombra: true`), do sub-bosque e da samambaia usa `sombra-arbusto`
     (`flora_detalhada.criarSombraArbusto`): no passe de sombra a malha abre

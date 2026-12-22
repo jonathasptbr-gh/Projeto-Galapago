@@ -1,12 +1,11 @@
 # Roadmap
 
-Lista única do que fazer, só com o vivo; é a tela do operador. O método está no [protocolo](PROTOCOLO-AGENTES.md) e as regras do produto no [contrato](../AGENTS.md#regras-do-produto). O que já existe está nos guias e no git; linhas antigas, no [histórico](ROADMAP-HISTORICO.md) até a limpeza apagá-lo.
+Lista única do que fazer, só com o vivo; é a tela do operador. O método está no [protocolo](PROTOCOLO-AGENTES.md) e as regras do produto no [contrato](../AGENTS.md#regras-do-produto). O que já existe está nos guias; o que saiu, no git.
 
 ## Agora
 
-- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). O lote de bugs, já publicado, era o único que mudava a tela.
+- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada mais muda na tela. Próximo: lote 9, os guias no formato novo, em 5 sessões; a primeira é a do guia web e do desenho (9a).
 - Até o último lote, cada sessão de lote revisa, publica e abre a seguinte, uma por vez ([decisão 11](revisao/2026-12-19.md#decisões-do-operador-2026-12-19), do operador). Depois, a gerência abre até o número que ele puser aqui.
-- Próximo: lote 8, conceito e material passado.
 - Em paralelo, sem sessão: o operador joga o esqueleto (E6).
 
 ## Decisões pendentes
@@ -19,6 +18,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 6. **Cor por vértice do chão (GRAM-09):** tirar a conta poupa ~0,3 ms por trecho novo do mapa (estimado) e muda 3–4 pixels isolados. Recomendado: tirar.
 7. **Corte de serra no tronco caído com galhos (`Troncos_caidos_1`):** fica ou vira só raiz partida? Tirar muda a imagem. Sem resposta, fica.
 8. **Contas do shader repetidas em TypeScript só para os testes:** manter e criar um teste que compare cada uma com o shader (recomendado), gerar as duas de uma fonte só, ou apagar as repetidas. Sem resposta, ficam.
+9. **Cáustica da água:** a NOVA foi aprovada, mas voltou a ser só escolha (botão CÁUSTICA em ⚙, desligada) quando a mudança da linha d'água foi desfeita. Fixar a NOVA ou ficar com a ATUAL? Sem resposta, fica a ATUAL.
+10. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. Recomendado: medir pela etapa `agua-pocas-so-ceu` antes de decidir. Sem resposta, fica como está.
+11. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 
 ## Bugs
 
@@ -57,18 +59,18 @@ Uma sessão por vez, na ordem, com o "sim" do operador. Cada lote que precisa de
 
 | # | item | o que entrega |
 |---|------|---------------|
-| AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estudo](ESTUDO-ARTISTICO.md); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
+| AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 
 ## Músculo — depois do teste do esqueleto
 
-A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada grupo já tem conceito; o drone saiu (premissa do [núcleo](conceito/nucleo.md): IA num corpo, sintonia, uma vida é uma partida).
+A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada grupo já tem [conceito](conceito/README.md), pela premissa do [núcleo](conceito/nucleo.md): IA num corpo, sintonia, uma vida é uma partida.
 
 **Fauna** ([ecossistema](conceito/ecossistema.md)):
 
 | # | item | o que entrega |
 |---|------|---------------|
-| 6 | **Microfauna** | reação a clima e fogo, espécies a mais |
+| 6 | **Microfauna** | espécies a mais (já reage a clima e fogo) |
 | 7 | **Arquétipos da fauna** | presa (coelho, cervo), manada (bisão), predador (lobo, víbora, águia), oportunista (javali) |
 | 8 | **Fauna grande** | os animais do item 7, com movimento sazonal vale/serra; substituem os caçadores do esqueleto |
 | 9 | **IA dos animais** | buscar água e comida, fugir de fogo e predador, migrar, caçar, disputar território |
@@ -79,13 +81,13 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | # | item | o que entrega |
 |---|------|---------------|
 | 11 | **Saúde completa** | a barra no desenho final, linguagem corporal (medo, vontades, personalidade), cargas de salvamento ocultas e raras |
-| 12 | **Adaptação completa** | arquétipo pelo filtro do ambiente vivido, relatório com todas as categorias, espécie variável, ritmo real das fases |
-| 13 | **Elementos** | só no adulto, como build refazível vinda de comida rara num lugar certo (e caça); antes, rever a [tabela](conceito/tabela-elementos-criatura.md) |
-| 14 | **Sinal e sintonia** | o gesto vira pedido que a criatura atende conforme a sintonia (necessidade atendida, sinal coerente, tempo junto); gestos como sinais que ela aprende |
-| 15 | **Genoma** | poucos genes legíveis; herdam-se personalidade e tendências, não o corpo |
+| 12 | **Adaptação completa** | arquétipo pelo filtro do ambiente vivido, relatório que escolhe a forma do corpo, espécie variável, ritmo real das fases |
+| 13 | **Elementos** | build refazível vinda de comida rara num lugar certo (e caça); antes, decidir a fase em que entra e rever a [tabela](conceito/nucleo.md#elementos) |
+| 14 | **Sintonia** | a IA domina o corpo: os instintos dele cedem conforme a sintonia (necessidade atendida, sinal coerente, tempo de convivência), até o controle direto; treino pelo uso |
+| 15 | **Filhote, genoma e metamorfose** | órfão ou filho por broto; poucos genes legíveis, herdam-se personalidade e tendências, não o corpo; a planta que devolve ao slime |
 | 20 | **Cenário destrutível** | vegetação removida por elementos, árvore que cai pelo impacto, tronco vira obstáculo, rebrota |
 
-**Narrativa** ([estudo](ESTUDO-CONCEITO-NARRATIVO.md)): **18** mensagens com o pesquisador (relatório noturno como canal, ambíguo até o fim); **19** eventos narrativos procedurais (anomalia, falha; a simulação revelada só no fim).
+**Narrativa** ([conceito](conceito/narrativa.md)): **18** mensagens com o pesquisador (relatório noturno como canal, ambíguo até o fim); **19** eventos narrativos procedurais (anomalia, falha; a simulação revelada só no fim).
 
 **Mundo que a gameplay pedir** ([biomas](conceito/biomas.md), [montanha](conceito/montanha.md)):
 
@@ -104,12 +106,12 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | # | item | o que entrega |
 |---|------|---------------|
 | 5b | **Revisão visual da neve** | levantar com capturas (chão, copas, flora, água, criatura, céu, partículas, transições) e corrigir; a chuva é a referência |
-| 21 | **Calibragem visual** | passada única sobre luz, paleta, neblina, partículas, UI e feedback; ataca o Estacionamento de uma vez |
-| 22 | **Otimização final** | o que sobrar do acabamento, com a fauna e a criatura na conta: 60 fps no celular alvo |
+| 21 | **Calibragem visual** | passada única sobre luz, paleta, neblina, partículas, UI, feedback e som (caçador, interface e música, que faltam); ataca o Estacionamento de uma vez |
+| 22 | **Otimização final** | o que sobrar do acabamento, com a fauna e a criatura na conta: 60 fps no celular alvo; propostas DS1 a DS4 do Estacionamento |
 
 ## Estacionamento
 
-Ideias e retoques que apareceram no meio do caminho ficam no [Estacionamento](CONCEITO.md#estacionamento), fora desta lista. Não é fila: revê-se quando uma camada fecha. Retoque de gosto vai para o item 21; ideia de mecânica, para a revisão do músculo.
+Ideias e retoques que apareceram no meio do caminho ficam no [Estacionamento](conceito/README.md#estacionamento), fora desta lista. Não é fila: revê-se quando uma camada fecha. Retoque de gosto vai para o item 21; ideia de mecânica, para a revisão do músculo.
 
 ## Regras da lista
 
@@ -124,5 +126,5 @@ O que existe e cada decisão do operador estão nos guias; o detalhe de cada eta
 ## Fora do roadmap (confirmados)
 
 - Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29), plano de otimização do Godot (P25). O esqueleto não é a fatia vertical: a fatia é um pedaço polido; o esqueleto é o jogo inteiro em versão crua.
-- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa simplificada (D-L3, rejeitada no aparelho); aquarela e chão pintado do ESTILO2; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
-- Próximo jogo (civilizado estilo Pokémon utópico): fora de escopo; gancho no item 19.
+- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado do ESTILO2; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
+- Próximo jogo (civilizado estilo Pokémon utópico): fora de escopo; gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.

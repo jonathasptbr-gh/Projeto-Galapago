@@ -132,7 +132,7 @@ export interface PularDef {
   bote?: BoteDef;
 }
 
-/** E2b — o BOTE (docs/conceito/nucleo.md#toque-marca-e-habilidades). */
+/** E2b — o BOTE (docs/guias/criatura.md#toque-marca-e-habilidades-e2b). */
 export interface BoteDef {
   /** Comprimento do bote parado (px; 32 px = 1 m). */
   distancia_px?: number;

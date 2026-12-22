@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OTIM } from './otim';
 
 /**
- * AC16 — CHAVES DE MEDIÇÃO DA ÁGUA (estudo `docs/estudos/agua`).
+ * AC16 — CHAVES DE MEDIÇÃO DA ÁGUA (guia em `docs/guias/agua.md#medição-da-luz-da-água-ac16`).
  *
  * O shader da lâmina de lago e rio (`materialAguaRasa`, com contorno) tem
  * trechos que o TESTE DE GPU troca para medir no aparelho, cada um atrás de um

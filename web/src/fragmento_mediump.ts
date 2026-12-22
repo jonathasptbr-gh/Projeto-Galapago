@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OTIM } from './otim';
 
 /**
- * AC5 — `mediump` NO FRAGMENTO (item 8 do estudo WEB, `OTIM.mediumpFragmento`).
+ * AC5 — `mediump` NO FRAGMENTO (`OTIM.mediumpFragmento`).
  *
  * Na Adreno o `mediump` (fp16) dá até 2× de ALU no fragmento e metade dos
  * registros. Não é um `precision mediump float` geral: cada material diz, nome

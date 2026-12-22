@@ -183,7 +183,7 @@ export function fatorOndulacao(t: Pick<TipoBeira, 'lago' | 'corrente' | 'varzea'
 }
 
 /**
- * Receita da beira (tabela do estudo): micro-relevo mais forte e fino no
+ * Receita da beira: micro-relevo mais forte e fino no
  * banco de cascalho, lóbulos largos no brejo, médio no lago, fraco no
  * gramado e na beira comum; no barranco a inclinação alta já segura a linha.
  */

@@ -41,7 +41,7 @@ import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { distance, v2 } from '../src/sim/vec';
 
-// E1b — barra unificada (conceito: docs/conceito/nucleo.md#necessidades-e-barra-unificada).
+// E1b — barra unificada (guia: docs/guias/criatura.md#sobrevivência-e1).
 const DEFS = defsJson as unknown as DefsNecessidades;
 const B = DEFS.barra;
 const S_DIA = calendario.escala.segundos_reais_por_dia;

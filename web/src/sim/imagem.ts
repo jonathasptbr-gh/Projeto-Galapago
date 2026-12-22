@@ -1,5 +1,5 @@
 /**
- * OPÇÃO DE IMAGEM (decisão do operador, 2026-12-14, sobre o estudo PX) —
+ * OPÇÃO DE IMAGEM (decisão do operador, 2026-12-14) —
  * lógica pura, sem DOM nem `three`.
  *
  * - **Normal**: o padrão; o quadro de sempre.

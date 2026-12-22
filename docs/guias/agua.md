@@ -25,7 +25,7 @@ como uniforms, sem refazer malha nem mudar nível ou travessia. Veja o
 
 ## Contorno da água (A1)
 
-Direção escolhida: cristalino ([conceito](../conceito/agua.md)).
+Direção escolhida pelo operador: cristalino.
 [`sim/agua_margem.ts`](../../web/src/sim/agua_margem.ts) calcula, por
 vértice da treliça, a distância horizontal com sinal até a linha d'água
 (positiva na água, negativa em terra, grampeada em ±2 u): a travessia de cada
@@ -399,7 +399,9 @@ caindo, submersa só fervendo, tronco no trecho molhado, corte em
 ### B45c: o rio de antes
 
 O RASTRO NA ÁGUA é o **ANTIGO** (o de antes do R8, 0.1.106), fixo e sem
-botão.
+botão. Armadilha: o R8 e o B45, com a espuma em camada separada, foram
+rejeitados pelo operador: ela saía amarelada, corria contra o rio e quebrava o
+V. Rastro novo parte da espuma e da ondulação daqui.
 
 - **Conferido contra a 0.1.106** (`git show a1655b9:…`): o laço dos
   epicentros, o contato parado (corpo e patas) e o laço dos obstáculos
@@ -428,7 +430,7 @@ FPS não medidos.
 
 ## Medição da luz da água (AC16)
 
-O [estudo AC16](../estudos/agua/README.md) mede onde a água gasta. O jogo não
+O AC16 mede onde a água gasta. O jogo não
 muda: [`agua_medicao.ts`](../../web/src/agua_medicao.ts) põe, no começo do
 fragmento da lâmina, os `#define`s das chaves fora do padrão; a chave
 `OTIM.aguaPocasComRaio` (ligada) só o TESTE DE GPU troca, nas etapas
@@ -622,8 +624,7 @@ enchendo pela faixa solta, poça e escorrimento em encosta; dia, noite e chuva;
 ALTA, MÉDIA e BAIXA. Os [testes](../../web/tests/agua_a7.test.ts) cobrem as
 regras, a beira redonda de uma bacia em equilíbrio, a direção da correnteza,
 os atributos e o programa compartilhado. **Limite:** a grama não lê a água da
-grade, então a poça no gramado fica quase toda sob as lâminas
-([conceito](../conceito/agua.md#fora-do-que-existe)).
+grade, então a poça no gramado fica quase toda sob as lâminas.
 
 O campo vivo é local, não uma simulação global e persistente de todas as
 bacias.
@@ -962,7 +963,7 @@ poça rasa deitada no chão sob a grama e a casca de lama) e o FPS
 
 ## Rios orgânicos: hierarquia e bordas (A8)
 
-Direção B do estudo (operador, 2026-12-12), em duas fatias. **A8a, na
+Direção escolhida pelo operador (2026-12-12), em duas fatias. **A8a, na
 [hidrografia](../../web/src/sim/mapa/hidrografia.ts):**
 
 - **Hierarquia:** a nascente é um fio d'água — lâmina de ~0,8 u (era 1,5) e
@@ -1095,8 +1096,7 @@ rastro dos obstáculos em movimento e o FPS no aparelho (`?debug=1`).
 ## Receita de margem e gramado até a água (R1)
 
 Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#blocos-fechados)
-(2026-12-13), da análise em
-[tipos de margem](../conceito/agua.md#tipos-de-margem-análise-2026-12-13).
+(2026-12-13).
 
 - **Receita de margem** ([hidrografia](../../web/src/sim/mapa/hidrografia.ts),
   `ReceitaMargem`, `receitaEm`): cada lado do rio tem pesos contínuos por
@@ -1331,7 +1331,7 @@ grama cobre boa parte da casca de lama), a névoa na tela (a captura é sempre
 ## Beira pela altura e vegetação como padrão (N1)
 
 Primeira etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
-(2026-12-13), da [revisão de naturalidade](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13):
+(2026-12-13):
 as faixas da beira eram paralelas à linha d'água, de largura quase fixa, e a
 lama era o padrão de todo lado sem receita (e de toda a volta dos lagos).
 
@@ -1382,8 +1382,7 @@ a beira dele são da N4.
 ## Energia do rio e seção assimétrica (N2)
 
 Segunda etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
-(2026-12-13), da [revisão de naturalidade](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)
-e da [análise da linha da margem](../conceito/agua.md#linha-da-margem-e-correnteza-análise-2026-12-13):
+(2026-12-13):
 as receitas trocavam por ruídos soltos de 9–16 u, a seção era uma concha
 simétrica e a correnteza desenhada tinha a mesma velocidade de beira a beira.
 
@@ -1450,7 +1449,7 @@ desenhado (parede baixa do rio calmo) e não aparece.
 
 ## Chão da beira: grama, lama e tufos
 
-Etapa própria antes da N3 (2026-12-13), da [análise do chão da beira](../conceito/agua.md#chão-da-beira-cor-lama-e-tufos-análise-2026-12-13):
+Etapa própria antes da N3 (2026-12-13):
 nos prints do aparelho havia tufos verdes na água, tufinhos soltos sobre a
 lama e cores demais no chão. O operador prefere grama (tapete cheio) onde o
 chão seria verde, e a lama variando pela textura e pela saliência, não pela
@@ -1517,8 +1516,7 @@ junto ao lago, já de uma cor, ainda lê marrom-alaranjada sob o sol da manhã
 
 ## Beira exuberante: grama alta e descidas de lama (CB2)
 
-Pedido do operador depois da CB (print no aparelho, 2026-12-13;
-[observação](../conceito/agua.md#beira-exuberante-observação-2026-12-13)): o
+Pedido do operador depois da CB (print no aparelho, 2026-12-13): o
 tapete baixo leu como grama rasa, não como musgo; a grama deve ficar
 gradualmente MAIOR perto do rio, a mancha de lama ganha uma "entrada" de
 grama baixa do lado do campo (a descida para a água), e as fronteiras de cor
@@ -1857,8 +1855,7 @@ material do sub-bosque tinge pela estação).
 
 ## Beira de junco: densidade e custo (N3b)
 
-Ajuste do operador depois da [N3](#vegetação-da-beira-n3) (2026-12-13;
-[observação](../conceito/agua.md#beira-de-junco-densidade-e-custo-observação-2026-12-13)):
+Ajuste do operador depois da [N3](#vegetação-da-beira-n3) (2026-12-13):
 a ciperácea não se distinguia do capim, o junco era ralo na água, faltava
 vegetação na beira do rio de pouca correnteza, e o jogo ficou pesado. No meio
 da etapa o operador pediu também o nenúfar sem malha 3D, boiando na cheia.
@@ -1974,8 +1971,7 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
 
 ## Lago pelo relevo e delta na foz (N4)
 
-Etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
-([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
+Etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados):
 o lago era um disco cavado (±18% de ruído) e a foz uma trombeta. Tudo na
 [hidrografia](../../web/src/sim/mapa/hidrografia.ts); nível, travessia e a
 regra da água não mudam.
@@ -2035,8 +2031,7 @@ relevo a mais).
 
 ## Planície: dique e lagoas (N5)
 
-Etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
-([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
+Etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados):
 a várzea da [R3](#várzea--brejo-r3) era uma faixa plana com dedos d'água
 perpendiculares ao rio (cápsulas em pente) e o banhado da
 [R4](#pântano-completo-r4), dedos rumo ao centro do lago. Tudo na
@@ -2080,6 +2075,8 @@ perpendiculares ao rio (cápsulas em pente) e o banhado da
   contorno), `FUNDO_LAGOA` (0,32 u) a partir de ~1,3 u para dentro — além do
   raso do junco (0,3 u), um espelho aberto que o nenúfar pode ocupar; sem
   passar do fundo máximo do rio (a lâmina desceria). Água parada, a vau.
+- **Armadilha:** terraço em dois níveis na margem não entra: na escala de 1 a
+  5 u ele lê como degrau. O lugar dele é o dique com a baixada atrás.
 
 Testes: `margem_n5.test.ts` (dique mais alto que a baixada; sem água rente
 ao rio onde eram os dedos; lagoas alongadas, paralelas ao rio, paradas, com
@@ -2105,8 +2102,7 @@ lagoas.
 
 ## Rio no vale (N6)
 
-Última etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
-([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
+Última etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados):
 o rio era a reta nascente → destino com duas senoides de onda longa (50–100
 u); onde o chão subia ele cortava canal de até ~3 u com encosta de 1:1,6, e
 numa baixada o nível descia com o chão e subia de volta. Tudo na
@@ -2283,7 +2279,7 @@ do degrau). A vegetação da beira e a grama na laje: ver o
 
 Última etapa do bloco [rios, margens e pântano](../ROADMAP.md#blocos-fechados)
 (2026-12-13): o que a [N3](#vegetação-da-beira-n3) não cobriu e a beira de
-mata do [conceito](../conceito/agua.md#tipos-de-margem-análise-2026-12-13).
+mata (árvore inclinada sobre a água, raízes, folhas boiando).
 Seguiu a lição de custo da [N3b](#beira-de-junco-densidade-e-custo-n3b):
 planta pequena e numerosa é cartão da camada `beira`; malha 3D só para peça
 grande e pouca, e reaproveitada (nenhuma malha nova).
@@ -2365,8 +2361,7 @@ criatura trata o tronco caído na água (passa por ele ou esbarra).
 
 Rodada de ajuste da [N3b](#beira-de-junco-densidade-e-custo-n3b) e da
 [R6](#beira-de-mata-e-resto-da-f3-r6) pelos bugs B2–B4 do operador
-(2026-12-13), mais a parte flutuante da R6b
-([conceito](../conceito/agua.md#beira-de-mata-arbustos-flutuantes-e-mata-ciliar-observação-2026-12-13)).
+(2026-12-13), mais a parte flutuante da R6b.
 Tudo em [beira_plantas](../../web/src/sim/mapa/beira_plantas.ts),
 [grama_lote](../../web/src/sim/grama_lote.ts),
 [grama_view](../../web/src/grama_view.ts) e
@@ -2430,7 +2425,6 @@ se a colônia de nenúfar ficou rala demais para o gosto do operador.
 ## Mata ciliar, arbustos vazados e o lote L3 (R6b)
 
 Fecha a beira de mata pedida depois da [R6](#beira-de-mata-e-resto-da-f3-r6)
-([conceito](../conceito/agua.md#beira-de-mata-arbustos-flutuantes-e-mata-ciliar-observação-2026-12-13))
 e os bugs B5 e B6 do operador (2026-12-13). A densidade do que boia (lote L2)
 não mudou.
 
@@ -3003,9 +2997,9 @@ a copa inteira transladava de pé por cima (lia-se como peça deslizando).
   todas), entrando por `smoothstep` 0,35 → 1,55 (sem quina), × 0,5 u ×
   a onda da copa (`ondaDaCopa`); a brisa; o sopro do bote e a batida
   (B41); e o par em quadratura da vibração das
-  pontas (0,035 u na calma + 0,07 u × vento, 1,7 rad/s). É o termo que a
-  proposta nº 1 do [AC14](../estudos/flora-sombra/README.md) levaria para um
-  atributo de instância: o vértice não lê vento nenhum além dele.
+  pontas (0,035 u na calma + 0,07 u × vento, 1,7 rad/s). É o termo que o
+  [B50c](#acúmulo-de-energia-tronco-rígido-e-o-campo-por-árvore-b50c) tirou do
+  vértice: o vértice não lê vento nenhum além dele.
 - **Por vértice** (`dobraNoVertice`, só pesos): `(h / 5 u)²` da altura acima
   da base (o pé parado, o topo de uma árvore de 7 u anda ~2× a altura de 5
   u); a vibração pela distância ao eixo (`(r / 2,5 u)²`: o miolo e o tronco
@@ -3103,7 +3097,7 @@ rígido e o movimento nas folhas; o vento **acumula energia** (empurrão bem
 mais lento e sem tranco, volta elástica e mais rápida); sem o "arco e
 flecha" das árvores altas (a copa parava e o corpo seguia curvando); força
 geral menor; salgueiro com pêndulo mais longo até a ponta fina, mais leve e
-com a volta lenta. Junto, a proposta nº 1 do [AC14](../estudos/flora-sombra/README.md).
+com a volta lenta. Junto, o vento por árvore sai do vértice (AC14 nº 1).
 O que muda no que está acima (B50, B50b):
 
 - **O termo por árvore saiu do vértice** ([vento_arvores](../../web/src/sim/vento_arvores.ts),
@@ -3341,8 +3335,7 @@ captura.
 
 ## Beira viva: micro-relevo e ondulação da margem (R7)
 
-Pedido do operador (2026-12-14): a beira dos rios era linear e fixa. Opção D
-do [estudo](../ESTUDO-R7-BEIRA-VIVA.md) (B + C), regra pura em
+Pedido do operador (2026-12-14): a beira dos rios era linear e fixa. Regra pura em
 [`sim/beira_viva.ts`](../../web/src/sim/beira_viva.ts) e o mesmo campo em
 GLSL em [`beira_viva_view.ts`](../../web/src/beira_viva_view.ts), de onde a
 lâmina tira também o `aguaHash` e o `aguaRuido` das outras camadas.
@@ -3479,3 +3472,11 @@ shader).
 ![Gramado (semente 42, 25,163)](../estudos/r7/r7_gramado_flora_prancha.jpg)
 
 [Animação da laje](../estudos/r7/r7_laje7_mare.gif).
+
+### Armadilhas da linha d'água
+
+- **Não recortar a lâmina onde o nível encontra o chão** (por vértice ou pela
+  profundidade da cena): o perfil da margem deixa o chão até `LABIO` sob o
+  nível na beira e por `PRAIA_BEIRA` além dela. A linha entraria 0,5–0,8 u
+  terra adentro e voltariam os dentes da treliça; e no BAIXA não há cópia da
+  profundidade. Quem decide a beira é o contorno (`margemAgua`).

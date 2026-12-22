@@ -1,5 +1,5 @@
 /**
- * ESTILO VISUAL (E1 da adaptação, `docs/conceito/estilo.md`) — leitura pura
+ * ESTILO VISUAL (E1 da adaptação, `docs/guias/arte.md#o-visual-do-jogo`) — leitura pura
  * de `dados/estilo.json`, sem DOM nem `three`, para ser testada em Node.
  *
  * O visual do jogo: luz quente, sombra colorida e macia, luz envolvente,

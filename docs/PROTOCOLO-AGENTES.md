@@ -142,3 +142,4 @@ O prompt não repete o contrato (aponta o trecho), não leva token nem dado pess
 ## Consultar o passado
 
 O git guarda o que saiu dos docs: `git log --oneline -- <arquivo>` acha o commit, e `git show <commit>:<arquivo>` mostra o texto de então. Material apagado na limpeza da revisão (estudos, relatórios, histórico do roadmap) se lê assim, a partir do commit anterior ao que o apagou.
+A lista do que saiu, com o commit de cada um: `git log --diff-filter=D --no-renames --name-only -- docs/`.

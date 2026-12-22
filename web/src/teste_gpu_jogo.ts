@@ -176,7 +176,7 @@ function soltarMapasGuardados(): void {
 }
 
 /**
- * AC16 (estudo `docs/estudos/agua`): as partes da luz da água que ainda valem
+ * AC16 (guia em `docs/guias/agua.md#medição-da-luz-da-água-ac16`): as partes da luz da água que ainda valem
  * medir, logo depois de `agua-luz` (que tira as três juntas). Negativo = o que
  * a parte custa; positivo = o que a candidata custaria a mais.
  *

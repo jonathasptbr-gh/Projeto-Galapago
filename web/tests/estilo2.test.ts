@@ -7,7 +7,7 @@ import { ESTILOS2, PINTURA_PADRAO, estilo2DaUrl, pinturaDaUrl } from '../src/sim
 import { LEITURA_XBR, LINHA_BRUMA, PALETA, etapasPintura, fragmentoFinalPintura, fragmentoPintura } from '../src/estilo_pintura';
 import type { GanchoEstiloImagem, Pipeline } from '../src/render';
 
-describe('estudo ESTILO2: parâmetro do endereço', () => {
+describe('ESTILO2: parâmetro do endereço', () => {
   it('sem ?estilo2= quem escolhe é o MODO', () => {
     expect(estilo2DaUrl('')).toBeNull();
     expect(estilo2DaUrl('?semente=42&debug=1')).toBeNull();
@@ -15,7 +15,7 @@ describe('estudo ESTILO2: parâmetro do endereço', () => {
     expect(ESTILO2_INICIAL).toBeNull();
   });
 
-  it('cada nome conhecido volta igual; desconhecido liga o estudo no Normal', () => {
+  it('cada nome conhecido volta igual; desconhecido liga o ESTILO2 no Normal', () => {
     for (const n of ESTILOS2) expect(estilo2DaUrl(`?estilo2=${n}`)).toBe(n);
     expect(estilo2DaUrl('?estilo2=')).toBe('normal');
     expect(estilo2DaUrl('?estilo2=pixel9')).toBe('normal');
@@ -28,7 +28,7 @@ describe('estudo ESTILO2: parâmetro do endereço', () => {
   });
 });
 
-describe('estudo ESTILO2: trechos de shader', () => {
+describe('ESTILO2: trechos de shader', () => {
   const render = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
   const base = `varying vec2 vUv;\nconst vec3 LUMA = vec3(1.0);\nvoid main(){ ${LEITURA_PADRAO}\n  gl_FragColor = vec4(srgb, 1.0);\n}`;
 

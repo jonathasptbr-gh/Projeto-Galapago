@@ -3,7 +3,7 @@ import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { glslRuido } from './glsl_comum';
 
 /**
- * CHÃO E GRAMA PINTADOS (E5 da adaptação, `docs/conceito/estilo.md`).
+ * CHÃO E GRAMA PINTADOS (E5 da adaptação, `docs/guias/arte.md#o-visual-do-jogo`).
  *
  * Os uniforms moram no objeto do CHÃO (`chao_view.ts`) e a grama os herda pela
  * mesma referência (`grama_view.ts`): as manchas quente/fria e as clareiras de

@@ -178,9 +178,7 @@ viva. Tudo por regra, provado em várias sementes e janelas
 
 ## Árvores caídas em dois tipos (R6 das caídas)
 
-Conceito fechado com o operador em 2026-12-17
-([mundo](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fechado-2026-12-17)).
-Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
+Conceito fechado com o operador em 2026-12-17. Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
 [caidos_malha](../../web/src/sim/caidos_malha.ts); teste em
 [`r6_caidas`](../../web/tests/r6_caidas.test.ts).
 
@@ -719,7 +717,7 @@ sementes e janelas, estações, tóxicos, cogumelos, material).
 
 ## Sub-bosque: a mata com chão vivo (FL1)
 
-Pedido do operador (2026-12-18, [conceito](../conceito/mundo.md#sub-bosque-fl1--conceito-fechado-2026-12-18)):
+Pedido do operador (2026-12-18):
 o chão da mata estava ralo, "muitas árvores em um campo". O chão de antes
 **não muda**; por cima dele entra uma **camada a mais**, só com plantas que já
 existem, e o **fator** diz quantas vezes ela entra. Regra e números em
@@ -810,8 +808,8 @@ existem, e o **fator** diz quantas vezes ela entra. Regra e números em
 
 ## Folhagem de ramos e billboards (T3)
 
-Decisão do operador (2026-12-14), opção E do
-[estudo](../ESTUDO-T3-FOLHAGEM.md). Teste da oficina:
+Decisão do operador (2026-12-14); as formas recusadas estão nas
+[armadilhas](#armadilhas-da-copa). Teste da oficina:
 `node --test tools/flora/t3.test.mjs`; do jogo:
 [`t3_folhagem.test.ts`](../../web/tests/t3_folhagem.test.ts).
 
@@ -874,8 +872,10 @@ Decisão do operador (2026-12-14), opção E do
   simples tentada e rejeitada** (D-L3, 83c0e0a, revertido em 2026-12-14):
   uma forma opaca no lugar da copa, mapa 2048 e redesenho a cada 2 quadros
   cortavam o passe de sombra, mas o operador testou no aparelho e pediu a
-  rendada de volta ("ficou muito ruim o novo modelo de sombra"). Economia
-  na sombra da T3 não pode mudar a forma dela.
+  rendada de volta ("ficou muito ruim o novo modelo de sombra"). A
+  sombra da T3 tem de continuar rendada: menos ramos, maiores e com o mesmo
+  recorte, foi aprovada e é a de hoje (AC15,
+  [`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)).
 - **Desfolha gradual** (`desfolhaGradual` em
   [`sim/folhagem`](../../web/src/sim/folhagem.ts), pela fração do ano): a
   copa brota no começo da primavera (de toda caída a cheia entre 0 e 0,08
@@ -960,6 +960,19 @@ Decisão do operador (2026-12-14), opção E do
   perfil com menos cartões na média — e, por último, a média voltar às
   copas do estilo), o mip de longe (com mais vãos, a folha pode afinar
   longe) e o balanço em movimento.
+
+### Armadilhas da copa
+
+- **No aparelho a mata custa pelo vértice, não pela camada:** o `discard`
+  desliga o descarte antecipado da GPU móvel, mas recortar o cartão ao
+  contorno da folha (AC7b) não poupou nada medível e somou ~93 mil triângulos.
+  Transparência de verdade seria pior (ordenar e pintar todas as camadas).
+- **O miolo de billboards fica:** só com os ramos a copa fica rala e mostra os
+  galhos. Miolo opaco enche barato, mas os octógonos aparecem de perto; só
+  billboards cruzados apagam a forma da espécie (salgueiro vira arbusto).
+- **Painel grande de copa inteira (10–14 por árvore), não:** corta os galhos,
+  achata a copa, faz da cortina do salgueiro um lençol e assa luz e estação
+  numa textura por copa (~50 vezes a do atlas).
 
 ## Espécies frias na oficina (GL3a)
 

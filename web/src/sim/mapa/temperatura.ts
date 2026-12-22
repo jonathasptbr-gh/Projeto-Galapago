@@ -1,8 +1,8 @@
 /**
  * TEMPERATURA MÉDIA POR LUGAR (GL1 do mapa global, 2026-12-14) — a porta única.
  *
- * Modelo D do [estudo de biomas](../../../../docs/conceito/biomas.md), com as
- * decisões do operador (GL0): a temperatura média de um lugar é um DESVIO em
+ * Guia em `docs/guias/mundo.md#temperatura-por-lugar-e-escala-gl1`. Pelas
+ * decisões do operador (GL0), a temperatura média de um lugar é um DESVIO em
  * °C, somado à temperatura do relógio e do clima, que é uma só para o mundo
  * inteiro:
  *
@@ -13,8 +13,8 @@
  *   (18,75% do caminho, ~18 750 células) a latitude não esfria nada: ΔT_lat é
  *   exatamente 0.
  * - **Escala proporcional ao real:** o polo fica a ~68% do ano de 12 h de
- *   trote, ~8,2 h ≈ 100 000 células ≈ ~390 bacias. As faixas são as da
- *   proposta "média" do estudo, esticadas na mesma proporção.
+ *   trote, ~8,2 h ≈ 100 000 células ≈ ~390 bacias. As faixas são
+ *   frações dessa distância (`PERFIL_LATITUDE`).
  * - **Calota infinita:** passado o polo, ΔT_lat fica em −30 para sempre (a
  *   ilusão de saída é o GL5).
  * - **Desvio** (domain warp): dois `fbm` de baixa frequência entortam a faixa —
@@ -30,7 +30,7 @@
  *   nevada (o ar frio e seco esfria mais rápido ao subir; o úmido e ameno,
  *   menos). Na amena nada muda: o topo da serra continua 9 °C mais frio.
  *   A elevação entra por FUNÇÃO (`elevacao` por padrão, ou o `h` pronto): se o
- *   relevo mudar (estudo M0), a temperatura segue sem constante espalhada.
+ *   relevo mudar (montanha), a temperatura segue sem constante espalhada.
  *
  * Puro e determinístico: função de `(x, z, semente)`, sem `Math.random`, sem
  * estado, sem cache. Quem lê é a sobrevivência (`frio_sono`: o frio do lobo e
@@ -46,9 +46,9 @@ export const DIST_POLO = 100_000;
 
 /**
  * Perfil de ΔT_lat (°C) pela fração `f` da distância ao polo: nós
- * `[f, ΔT]`, interpolação linear (contínua e monótona). Proposta "média" do
- * estudo (amena 0–384, temperada fria até 896, boreal até 1408, tundra até
- * 1792, gelo a 2048 células), dividida por 2048 para valer em qualquer escala.
+ * `[f, ΔT]`, interpolação linear (contínua e monótona). O 2048 é só a
+ * régua das frações (amena até 384, temperada fria até 896, boreal até 1408,
+ * tundra até 1792, gelo no fim); a distância real é a fração × `DIST_POLO`.
  */
 export const PERFIL_LATITUDE: ReadonlyArray<readonly [number, number]> = [
   [384 / 2048, 0],

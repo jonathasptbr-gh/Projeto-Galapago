@@ -1,7 +1,7 @@
 /**
  * SALVAR A VIDA (E5c do esqueleto, 2026-12-17). Regra pura: o formato do save
  * da vida inteira, a gravação em texto e a leitura que nunca quebra o jogo.
- * Conceito: `docs/conceito/nucleo.md#esqueleto-jogável` (Salvar a vida).
+ * Guia: `docs/guias/criatura.md#salvar-a-vida-e5c`.
  *
  * Entra: vida, fome, sede, sono e estados (veneno, queimadura, apagada,
  * dormindo, molhada); fase e idade, as escolhas, os pesos, a vivência do dia,

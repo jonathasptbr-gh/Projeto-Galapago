@@ -5,7 +5,7 @@ O que vale sempre. O como está no [protocolo](docs/PROTOCOLO-AGENTES.md); o que
 ## O produto
 
 - Jogo web: TypeScript + three.js, mobile-first, PWA. O Godot saiu e não volta.
-- **Visão:** um jogo sobre uma criatura e o desenvolvimento dela num ecossistema, para sobreviver e explorar. **Foco: o esqueleto jogável** — o núcleo em versão crua sobre o mundo de hoje, antes de mais mundo e de acabamento ([conceito](docs/CONCEITO.md)).
+- **Visão:** um jogo sobre uma criatura e o desenvolvimento dela num ecossistema, para sobreviver e explorar. **Foco: o esqueleto jogável** — o núcleo em versão crua sobre o mundo de hoje, antes de mais mundo e de acabamento ([conceito](docs/conceito/README.md)).
 - Código em `web/`: simulação pura em `web/src/sim/`, desenho e entrada em `web/src/`. Dados de design em `dados/`.
 - Rodar: `cd web && pnpm install && pnpm dev`. Gate: `tools/testes.sh` (guardião dos docs, testes e build); só docs: `tools/docs.sh`.
 - Publicação: o push em `main` roda o gate e os e2e (`.github/workflows/web.yml`) e publica no GitHub Pages; o site serve o SHA em `version.json` (`tools/estado.sh --ci`).
@@ -72,15 +72,12 @@ Seis tipos, cada um com nascimento e morte ([§Documentar](docs/PROTOCOLO-AGENTE
 
 #### Conceito
 
-- [Índice](docs/CONCEITO.md), [núcleo do jogo](docs/conceito/nucleo.md), [ecossistema](docs/conceito/ecossistema.md), [elementos e destruição](docs/conceito/elementos.md), [tabela de elementos](docs/conceito/tabela-elementos-criatura.md), [calibração do mundo](docs/conceito/mundo.md), [biomas](docs/conceito/biomas.md), [montanha](docs/conceito/montanha.md), [estilo visual](docs/conceito/estilo.md), [água](docs/conceito/agua.md), [áudio](docs/conceito/audio.md).
+- [Índice e Estacionamento](docs/conceito/README.md) (≤80), [núcleo do jogo](docs/conceito/nucleo.md) (≤160), [narrativa](docs/conceito/narrativa.md) (≤80), [ecossistema](docs/conceito/ecossistema.md) (≤40), [biomas](docs/conceito/biomas.md) (≤80), [montanha](docs/conceito/montanha.md) (≤420), [estilo visual](docs/conceito/estilo.md) (≤90).
 
 #### Estudos abertos
 
-- [Visibilidade](docs/estudos/visibilidade/README.md).
+- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120).
 
 #### Legado (sai na limpeza da revisão)
 
-- Estudos decididos: [narrativo](docs/ESTUDO-CONCEITO-NARRATIVO.md), [folhagem T3](docs/ESTUDO-T3-FOLHAGEM.md), [beira viva R7](docs/ESTUDO-R7-BEIRA-VIVA.md), [montanhas M0](docs/ESTUDO-M0-MONTANHAS.md), [PX](docs/ESTUDO-PX-ESTILO.md), [ESTILO2](docs/ESTUDO-ESTILO2.md), [Artístico](docs/ESTUDO-ARTISTICO.md), [geometria](docs/ESTUDO-GEOMETRIA.md), [WEB](docs/ESTUDO-WEB-GRAFICO.md), [flora e sombras](docs/estudos/flora-sombra/README.md), [água](docs/estudos/agua/README.md).
-- [Histórico do roadmap](docs/ROADMAP-HISTORICO.md).
 - Revisão completa, lista de trabalho temporária: [decisões e lotes](docs/revisao/2026-12-19.md), [apêndice](docs/revisao/2026-12-19-achados.md).
-- Relatórios da revisão depois da Fase 1: [documentação](docs/revisao/RV-Doc-documentacao.md), [reciclagem](docs/revisao/RV-C-reciclagem.md), [método](docs/revisao/RV-M-metodo.md), [bugs](docs/revisao/RV-B-bugs.md), [desempenho](docs/revisao/RV-D-desempenho.md).

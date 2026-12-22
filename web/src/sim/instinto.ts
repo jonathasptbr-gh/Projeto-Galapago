@@ -1,7 +1,6 @@
 /**
- * COMER, BEBER, DORMIR E AFINIDADE MÍNIMA (E3b do esqueleto, conceito
- * polido em 2026-12-17: docs/conceito/nucleo.md#comer-beber-e-dormir e
- * #afinidade-mínima). Regra pura, sem DOM, `three` nem `Math.random`: quem
+ * COMER, BEBER, DORMIR E AFINIDADE MÍNIMA (E3b do esqueleto,
+ * 2026-12-17; docs/guias/criatura.md#comer-beber-dormir-e-afinidade-e3b). Regra pura, sem DOM, `three` nem `Math.random`: quem
  * chama passa o sorteio (`r` em 0..1). Números nos blocos `instinto` e
  * `afinidade` de `dados/necessidades.json`.
  *

@@ -195,7 +195,7 @@ export function declive(x: number, z: number, semente: number = SEMENTE_MUNDO): 
  * aqui, MENOS a água (`agua`): sem ela a célula é tratada como longe de toda
  * água. O jogo passa sempre pela consulta de `habitat.ts`, que a mede.
  *
- * Ordem de precedência (gradiente de umidade do estudo): a serra sai da
+ * Ordem de precedência (gradiente de umidade): a serra sai da
  * altitude; do resto, o pântano sai do banhado do terminal; depois a margem,
  * da distância à água; o que sobra divide-se entre floresta e campo pela
  * umidade do clima. A mata ciliar é a própria margem, arborizada na

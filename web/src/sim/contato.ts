@@ -1,6 +1,6 @@
 /**
- * R7 — CONTATO E PULO AUTOMÁTICO (conceito fechado em 2026-12-17,
- * `docs/conceito/mundo.md`). Regra pura: sem DOM, `three` nem `Math.random`.
+ * R7 — CONTATO E PULO AUTOMÁTICO (operador, 2026-12-17; guia em
+ * `docs/guias/criatura.md#contato-e-pulo-automático-r7`). Regra pura: sem DOM, `three` nem `Math.random`.
  *
  * No lugar da CÉLULA inteira da árvore (1 m), o contato usa COLISORES finos,
  * em px locais da `Mundo`, e vê também pedra e tronco caído:

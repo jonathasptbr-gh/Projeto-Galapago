@@ -219,8 +219,7 @@ render **por software** (~2–5 s por quadro): serve para imagem, não para FPS.
 Para contar o que de fato ganha pixel, `node tools/captura/id_triangulos.mjs`
 (lote 9) desenha cada triângulo da flora com o próprio número, na tela e no
 mapa de sombra, e imprime por tipo de malha os triângulos enviados, os que
-ganham pixel e as instâncias na vista
-([medido](../ESTUDO-GEOMETRIA.md#medido-no-lote-9)).
+ganham pixel e as instâncias na vista.
 
 No proot do Android o JIT do SwiftShader executa páginas `memfd` privadas, onde
 `mprotect(PROT_EXEC)` falha com `EACCES` neste kernel, e o processo de GPU morre
@@ -343,8 +342,8 @@ Não há queda automática de resolução pelo fps. As partículas têm um modo
 
 ## Opção de imagem
 
-Fora do menu desde o MODO (acima); só pelo código e pelos testes. Decisão do
-operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
+Fora do menu desde o MODO (acima); só pelo código e pelos testes. O que foi
+testado e recusado está nas [armadilhas](#armadilhas-do-desenho).
 
 - **NORMAL** (padrão): o `Pipeline` sem gancho e com o passe final de
   sempre — o quadro é o mesmo de antes da opção.
@@ -358,14 +357,13 @@ operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
   conteúdo no degrau; névoa, bruma e feixes reconstroem o mundo com a câmera
   que desenhou o alvo. O HUD é HTML e continua nítido.
 
-Protótipo do [estudo ESTILO2](../ESTUDO-ESTILO2.md) atrás de `?estilo2=`
-(`xbr`, `pintura` ou `normal`; [`estilo2.ts`](../../web/src/estilo2.ts)): sem o
-parâmetro o módulo nem é criado e o quadro é o de sempre. A aquarela e o
-chão pintado do estudo foram descartados pelo operador e o código saiu; o
-xBR é a base do modo Artístico.
+**ESTILO2** ([`estilo2.ts`](../../web/src/estilo2.ts)): `?estilo2=` com `xbr`,
+`pintura` ou `normal` força o estilo e vence o MODO; sem o parâmetro, o
+NATURAL usa o quadro de sempre e o ARTÍSTICO, a pintura. O xBR é o Pixel 1/3
+com a ampliação xBR nível 2 no lugar da crua, e é a base do modo Artístico.
 
 **Pintura** (AC11a, [`estilo_pintura.ts`](../../web/src/estilo_pintura.ts);
-[estudo](../ESTUDO-ARTISTICO.md)): o xBR com um passe a mais no alvo de 1/3,
+os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico)): o xBR com um passe a mais no alvo de 1/3,
 entre a cena e a ampliação. Contorno primeiro: no salto de profundidade (lado
 da frente) e de valor (fora da grama baixa) o texel fica o original e ganha
 uma linha no tom mais fundo do material; dentro, Kuwahara de 4 quadrantes só
@@ -386,6 +384,46 @@ do quadro, o DPR e a resolução do alvo (`w×h`) e, se o navegador tiver
 `EXT_disjoint_timer_query_webgl2`, os ms de GPU por passe (sombra, cena,
 meio, final; [`cronometro_gpu.ts`](../../web/src/cronometro_gpu.ts)); trocar a
 IMAGEM (`__GALAPAGO__.imagem.aplicar`) com o medidor aberto e esperar uns 5 s por opção.
+
+## Armadilhas do desenho
+
+Caminhos medidos ou estudados e recusados; o que depende do navegador ou do
+three diz o que faria rever.
+
+- **Pixel e filtros (PX):** o alvo de 1/4 custa quase o mesmo que o de 1/3
+  (sombra, vértices e chamadas não caem com a resolução) e perde o salgueiro.
+  Kuwahara generalizado em meia resolução custou tanto quanto o quadro normal
+  (SwiftShader) e apaga a chuva; alpha-to-coverage estraga o fundo da água.
+- **Aquarela e chão pintado (ESTILO2), descartados pelo operador:** o papel
+  fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa
+  (o pré-passe da grama já tirou as camadas) e deixa uma ilha de cartões em
+  volta do lobo. MMPX e ScaleFX pedem escala inteira, que os degraus não têm.
+- **Nada de "longe":** a câmera é ortográfica, então LOD por distância e
+  cascatas de sombra não poupam nada; o tamanho só muda com o zoom. Impostor
+  de árvore perde vento, estação, queda, frutos e fogo, e pediria vistas para
+  todo giro e inclinação.
+- **O que a copa cobre fica:** a câmera inclinada e a copa rendada mostram a
+  grama, o sub-bosque e o tronco de baixo
+  ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).
+- **Normal por derivada no tronco:** pouparia 43 % dos vértices dele, mas a
+  normal por vértice também move a leitura da sombra (`normalBias`), a neve na
+  casca (`vNeveUp`) e a curva da beira.
+- **WebGPU e TSL, não agora:** não barateiam a GPU, que é o limite, e pedem
+  reescrever todo `onBeforeCompile` e o pós. Rever se o multi-draw-indirect
+  chegar ao Chrome Android sem flag, ou se o three resolver a
+  [queda de fps no celular](https://github.com/mrdoob/three.js/issues/30560).
+- **MSAA no alvo da cena:** no WebGL2 do Chrome resolve por blit, caro em GPU de
+  ladrilhos. Fica sem `antialias` e sem `samples`.
+- **Occlusion queries e Hi-Z:** resposta 3 quadros atrasada, e de cima quase
+  nada tapa um chunk inteiro.
+- **O Chrome Android quase nunca tem** o cronômetro de GPU (daí o
+  [TESTE DE GPU](#teste-de-gpu)), a compilação em paralelo (daí o aquecimento
+  no boot) nem a instância com base; `WEBGL_multi_draw` poupa só CPU.
+- **`OffscreenCanvas` num Worker:** cena, toque e HUD por mensagem; só se a
+  thread principal voltar a travar. Isolamento cross-origin e WASM: nada pede.
+- **Adreno:** o vértice roda ao menos duas vezes (binning e ladrilho);
+  `discard` desliga o early-Z da chamada; o sentido da profundidade não muda no
+  meio do passe; pré-passe só em folhagem recortada com fragmento caro.
 
 ## Trabalho que o quadro não faz
 
@@ -1140,9 +1178,9 @@ experimentar ou disparam um momento. Não guardam nada.
 
 ### Som (AU1)
 
-O áudio mínimo do [conceito](../conceito/audio.md): sons naturais e
-próximos, posicionais, sem música e (por enquanto) sem os sons do caçador e
-da interface.
+O áudio mínimo: gravações reais de natureza, macias e próximas, como num
+documentário, posicionais, sem música e (por enquanto) sem os sons do caçador
+e da interface. Som novo só de biblioteca CC0 (o repositório é público).
 
 | onde | papel |
 |---|---|

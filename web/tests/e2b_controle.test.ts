@@ -15,7 +15,7 @@ import terrenosJson from '../../dados/terrenos.json';
 import necessidadesJson from '../../dados/necessidades.json';
 import perigoJson from '../../dados/perigo.json';
 
-// E2b — toque, marca e habilidades por gesto (docs/conceito/nucleo.md#toque-marca-e-habilidades).
+// E2b — toque, marca e habilidades por gesto (docs/guias/criatura.md#toque-marca-e-habilidades-e2b).
 const acoes = acoesJson as unknown as Defs;
 const terrenos = terrenosJson as unknown as Terrenos;
 const DT = 1 / 30;

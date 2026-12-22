@@ -253,4 +253,4 @@ da sombra) quando uma célula muda. Corrida deixa rastro ígneo só com **habili
 raio da tempestade seca continua um evento ambiental, não é habilidade.
 Fogo ainda não é persistido nem altera fauna; fumaça, área queimada durável
 e combustíveis próprios das árvores F1 estão no
-[conceito pendente](../conceito/elementos.md).
+[conceito](../conceito/nucleo.md#cenário-destrutível).

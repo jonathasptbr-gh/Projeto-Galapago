@@ -1,6 +1,6 @@
 /**
  * DERRUBAR FRUTOS (E3c do esqueleto, 2026-12-17) — regra pura, sem DOM nem
- * `three` nem `Math.random`. Conceito em `docs/conceito/nucleo.md#frutos-e-pasto`.
+ * `three` nem `Math.random`. Guia em `docs/guias/criatura.md#frutos-em-destaque-e-derrubar-e3c`.
  *
  * - **Balanço:** correr esbarrando numa árvore de fruto, ou a rajada do bote
  *   (VENTO, B38) passando por ela, balança a árvore e derruba de

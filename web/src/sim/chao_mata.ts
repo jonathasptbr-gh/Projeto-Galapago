@@ -1,6 +1,6 @@
 /**
- * FL1 — SUB-BOSQUE: A MATA COM CHÃO VIVO (operador, 2026-12-18; conceito em
- * `docs/conceito/mundo.md#sub-bosque-fl1--conceito-fechado-2026-12-18`).
+ * FL1 — SUB-BOSQUE: A MATA COM CHÃO VIVO (operador, 2026-12-18; guia em
+ * `docs/guias/flora.md#sub-bosque-a-mata-com-chão-vivo-fl1`).
  *
  * O chão da mata ganha uma camada A MAIS por cima do de hoje, com as plantas
  * que já existem (samambaia, planta do sub-bosque, moitas da F2, mirtilo,

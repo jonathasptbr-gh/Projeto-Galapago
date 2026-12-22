@@ -1,6 +1,6 @@
 /**
  * AC11a — o estilo de pintura do modo Artístico (`?estilo2=pintura`;
- * `docs/ESTUDO-ARTISTICO.md`). Parte do xBR (`estilo2.ts`): a mesma câmera
+ * `docs/guias/web.md#opção-de-imagem`). Parte do xBR (`estilo2.ts`): a mesma câmera
  * em degraus do Pixel 1/3, o mesmo alvo de 1/3 e a mesma ampliação xBR-lv2.
  * Entre os dois entra um passe **no alvo pequeno** (1/9 dos pixels da tela).
  *

@@ -1,6 +1,6 @@
 /**
- * R9 — BARRA MINIMALISTA (operador, 2026-12-17; conceito em
- * `docs/conceito/nucleo.md#necessidades-e-barra-unificada`). Geometria pura
+ * R9 — BARRA MINIMALISTA (operador, 2026-12-17; guia em
+ * `docs/guias/criatura.md#sobrevivência-e1`). Geometria pura
  * da barra, sem DOM: quem desenha é `sobrevivencia.ts`.
  *
  * - A **sombra** mostra sempre o tamanho máximo (a largura inteira).

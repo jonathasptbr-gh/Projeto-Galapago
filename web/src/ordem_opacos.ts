@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 
 /**
- * AC8 — ORDEM DOS OPACOS (item 3 do estudo WEB, `OTIM.ordemOpacos`).
+ * AC8 — ORDEM DOS OPACOS (`OTIM.ordemOpacos`).
  *
  * Na Adreno, `discard` (e alpha-to-coverage) desliga o early-Z e a ESCRITA do
  * LRZ naquela chamada; o teste do LRZ continua. Desenhar primeiro os opacos

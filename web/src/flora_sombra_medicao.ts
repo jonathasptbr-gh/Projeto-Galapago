@@ -3,19 +3,18 @@ import { OTIM } from './otim';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 
 /**
- * AC14 — CHAVES DE MEDIÇÃO DA COPA T3 (estudo `docs/estudos/flora-sombra`).
+ * AC14 — CHAVES DE MEDIÇÃO DA COPA T3 (guia em `docs/guias/web.md#teste-de-gpu`).
  *
  * Duas chaves do `OTIM` que nascem LIGADAS (o jogo de hoje, o mesmo programa
  * e a mesma chave de programa) e que só o TESTE DE GPU desliga, para medir o
- * teto de duas propostas do estudo no aparelho:
+ * teto de duas propostas no aparelho:
  *
  * - `copaVentoNoVertice`: desligada, a copa T3 (cor e a gêmea do pré-passe,
  *   o mesmo texto de vértice) não soma a dobra do vento (B50, `dobraCopa`,
  *   `makeLeafMaterial`). O termo dela é UM por árvore (`dobraDaArvore`: só
- *   depende da base da instância e do tempo), mas é calculado em cada vértice
- *   da copa, duas vezes (pré-passe e cor); o vértice só soma os pesos. A diferença medida é o
- *   teto do que o "vento por árvore" (a conta uma vez por instância, fora do
- *   vértice) pouparia; a imagem do bloco fica sem balanço.
+ *   depende da base da instância e do tempo) e desde o B50c vem pronto de uma
+ *   textura; o vértice só lê e soma os pesos. A diferença medida é o que
+ *   sobrou do vento no vértice; a imagem do bloco fica sem balanço.
  * - `copaSombraCincoAmostras`: desligada, a copa T3 lê a sombra do sol com uma
  *   amostra (`sombra_amostras`, o D-L5 da grama) em vez das 5 do PCF: a borda
  *   da sombra dentro da copa fica 1 texel mais dura.

@@ -121,7 +121,7 @@ mundo desenhado é o mesmo em toda latitude.
   real o ar frio e seco esfria mais ao subir que o ameno e úmido). Na amena
   nada muda, bit a bit ([teste](../../web/tests/temperatura.test.ts)). A
   elevação entra por função (`elevacaoDe`, padrão `elevacao`) ou pronta
-  (`h`), para o relevo poder mudar (M0) sem constante espalhada.
+  (`h`), para o relevo poder mudar sem constante espalhada.
 
   Topo de uma serra de 8 níveis (6 acima do fundo), nas bordas frias de cada
   faixa:
@@ -150,7 +150,9 @@ cada vértice fica estático. Provado por emulação float32
 SwiftShader (borda que andava em degraus de ~10 px num zoom de teste passou a
 andar suave). Supõe que a GPU some a translação por último em `mat4 * vec4`
 (a ordem do GLSL); a sombra do sol e efeitos por posição de mundo no
-fragmento continuam com a precisão de antes. Para conferir longe:
+fragmento (sorteio de cor de folhas, grama e flores, grão do chão) e a
+queda das folhas continuam com a precisão
+de antes, que piora com a distância da origem. Para conferir longe:
 `?x=0&z=100000` (múltiplos de 16; a janela abre ali).
 
 ## Semente e abertura (S1)
@@ -202,7 +204,9 @@ guardado. Uma nuvem cobre a espera
 [`nuvem_cratera_view.ts`](../../web/src/nuvem_cratera_view.ts)): poeira e
 torrões em terra, névoa e gotas se o centro do selo está na água; dura
 enquanto algum chunk do selo monta (no mínimo 0,55 s, no máximo 4 s) e some
-em 0,7 s. As edições ficam em `localStorage`, por semente, via
+em 0,7 s. Armadilha: montar tudo no quadro do tiro trava o jogo; o atraso
+coberto pela nuvem é de propósito. Se o Worker passar de 4 s, o chão velho
+aparece sem nuvem até a troca. As edições ficam em `localStorage`, por semente, via
 [`save.ts`](../../web/src/sim/mapa/save.ts) e
 [`main.ts`](../../web/src/main.ts); há botão **APAGAR EDIÇÕES** nas opções.
 Só grava quando há edição, e um save de build mais novo (versão ou gerador

@@ -1,8 +1,8 @@
 import { type Vec2, distance } from './vec';
 
 /**
- * TOQUE, MARCA E HABILIDADES (E2b, conceito polido em 2026-12-17;
- * docs/conceito/nucleo.md#toque-marca-e-habilidades). Regra pura: o que um
+ * TOQUE, MARCA E HABILIDADES (E2b, 2026-12-17;
+ * docs/guias/criatura.md#toque-marca-e-habilidades-e2b). Regra pura: o que um
  * toque simples faz, dado o que é tocável e o que está marcado.
  *
  * - O toque só vale num ALVO VÁLIDO ("tocável"): marca. Toque em lugar

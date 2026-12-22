@@ -1,8 +1,8 @@
 /**
  * FASES E RELATÓRIO (E5b do esqueleto, 2026-12-17; refaz o E5). Regra pura,
  * sem DOM, relógio nem `Math.random` (o sorteio entra por fora); números no
- * bloco `fases` de `dados/necessidades.json`. Conceito:
- * `docs/conceito/nucleo.md#fases-e-relatório`.
+ * bloco `fases` de `dados/necessidades.json`. Guia:
+ * `docs/guias/criatura.md#fases-e-relatório-e5b`.
  *
  * - **Fases:** bola de pelo → filhote → adulto, pela idade em dias de jogo
  *   (tempo do E1: real × RELÓGIO DE TESTE). Cada fase dura uma troca de lua

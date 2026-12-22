@@ -1,6 +1,6 @@
 /**
- * OPÇÃO DE IMAGEM nas configurações (decisão do operador, 2026-12-14, sobre o
- * estudo PX — `docs/ESTUDO-PX-ESTILO.md`). A lógica pura (degraus da câmera
+ * OPÇÃO DE IMAGEM nas configurações (decisão do operador, 2026-12-14; guia em
+ * `docs/guias/web.md#opção-de-imagem`). A lógica pura (degraus da câmera
  * do pixel) mora em `sim/imagem.ts`; aqui ela liga no `Pipeline`.
  *
  * - **Normal**: sem gancho e com o passe final de sempre — o quadro é o mesmo
@@ -78,7 +78,7 @@ export function fragmentoPixel(base: string): string {
 
 /**
  * O gancho do Pixel 1/3, que o `Pipeline` chama nos três pontos do quadro.
- * `fragmento` monta o passe final (o estudo ESTILO2 troca a ampliação crua
+ * `fragmento` monta o passe final (o ESTILO2 troca a ampliação crua
  * pela xBR; `estilo2.ts`).
  */
 export class GanchoPixel implements GanchoEstiloImagem {

@@ -1331,7 +1331,7 @@ export const LIMITES_WEBGL = [
   'MAX_UNIFORM_BUFFER_BINDINGS', 'MAX_ELEMENT_INDEX', 'MAX_TEXTURE_LOD_BIAS', 'ALIASED_POINT_SIZE_RANGE',
 ] as const;
 
-/** Os limites do adaptador WebGPU guardados (os do estudo e os de textura e buffer). */
+/** Os limites do adaptador WebGPU guardados (os de compute, textura e buffer). */
 export const LIMITES_WEBGPU = [
   'maxTextureDimension2D', 'maxBufferSize', 'maxStorageBufferBindingSize', 'maxStorageBuffersPerShaderStage',
   'maxComputeInvocationsPerWorkgroup', 'maxComputeWorkgroupStorageSize', 'maxColorAttachments',

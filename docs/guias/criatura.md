@@ -5,8 +5,8 @@ provisório. O [corpo](../../web/src/sim/corpo.ts) decide caminho, movimento,
 colisão, saltos, energia, autonomia e ações; os clipes do modelo são apenas
 apresentação em [`main.ts`](../../web/src/main.ts). Vida, fome, sede, sono e
 morte existem em versão crua, na barra unificada
-([sobrevivência](#sobrevivência-e1)); o resto do núcleo entra no
-esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
+([sobrevivência](#sobrevivência-e1)); o que falta do
+núcleo está no [conceito](../conceito/nucleo.md).
 
 ## Gestos e ações
 
@@ -185,7 +185,7 @@ padrão desde 2026-12-15 ([web](web.md)); a escolha persiste. O cartão do topo 
 ## Sobrevivência (E1)
 
 Primeiro item do esqueleto (E1, 2026-12-16), refeito como **barra
-unificada** pelo conceito polido no **E1b** (2026-12-17; [conceito](../conceito/nucleo.md#necessidades-e-barra-unificada)).
+unificada** no **E1b** (2026-12-17).
 Regra pura em [`sim/necessidades.ts`](../../web/src/sim/necessidades.ts);
 tela e opção em [`sobrevivencia.ts`](../../web/src/sobrevivencia.ts);
 números provisórios no bloco `barra` de
@@ -194,8 +194,8 @@ números provisórios no bloco `barra` de
 - **SOBREVIVÊNCIA começa DESLIGADA** (operador, 2026-12-17; salvo em
   `galapago-sobrevivencia`, só `1` liga). Desligada, o jogo é o de antes:
   sem barra, nada cai, ninguém morre, a estamina antiga do sprint volta (a
-  barra fina da base) e o lobo tem o tamanho normal. As necessidades não
-  ficam no save: recarregar a página as enche de novo.
+  barra fina da base) e o lobo tem o tamanho normal. As necessidades vão
+  no save da vida ([E5c](#salvar-a-vida-e5c)); só a morte as recomeça.
 - **A barra é uma só, no topo, minimalista (R9; no topo desde o R15):** cores sólidas, sem
   margem, sem texto nem número ([`sim/barra.ts`](../../web/src/sim/barra.ts)
   é a geometria). A **vida é uma faixa vermelha grossa** (`#d62828`, 16 px)
@@ -290,8 +290,7 @@ números provisórios no bloco `barra` de
 
 ## Toque, marca e habilidades (E2b)
 
-Refaz o controle pelo [conceito](../conceito/nucleo.md#toque-marca-e-habilidades)
-(2026-12-17). Regra pura em [`sim/marca.ts`](../../web/src/sim/marca.ts)
+Refaz o controle (2026-12-17). Regra pura em [`sim/marca.ts`](../../web/src/sim/marca.ts)
 (toque, marca, seletor, destino do bote) e no
 [`corpo`](../../web/src/sim/corpo.ts) (`marcaId`, bote, tiro, cratera);
 números no bloco `pular.bote` de [`acoes.json`](../../dados/acoes.json) e
@@ -406,9 +405,8 @@ nas receitas `bote`, `fogo` e `agua` de
 
 ## Comer, beber, dormir e afinidade (E3b)
 
-Refaz o E2 e o sono do E3 pelo [conceito](../conceito/nucleo.md#comer-beber-e-dormir)
-e põe a [afinidade mínima](../conceito/nucleo.md#afinidade-mínima)
-(2026-12-17). Regra pura em [`sim/instinto.ts`](../../web/src/sim/instinto.ts)
+Refaz o E2 e o sono do E3 e põe a afinidade mínima, o começo da
+[sintonia](../conceito/nucleo.md#sintonia) (2026-12-17). Regra pura em [`sim/instinto.ts`](../../web/src/sim/instinto.ts)
 (afinidade, recusas, instinto, ida, abrigo), em
 [`sim/comer.ts`](../../web/src/sim/comer.ts) (sede da fruta, beber),
 [`sim/frio_sono.ts`](../../web/src/sim/frio_sono.ts) (`podeDormirPorToque`)
@@ -466,8 +464,7 @@ Só com SOBREVIVÊNCIA ligada.
 
 ## Contato e pulo automático (R7)
 
-Pelo [conceito](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fechado-2026-12-17)
-(2026-12-17). Regra pura em [`sim/contato.ts`](../../web/src/sim/contato.ts)
+Regra pura em [`sim/contato.ts`](../../web/src/sim/contato.ts)
 (colisores, decisão, limites) e em [`corpo.ts`](../../web/src/sim/corpo.ts)
 (contorno, deslize, pulo); números no bloco `contato` de
 [acoes.json](../../dados/acoes.json). Testes em
@@ -548,8 +545,7 @@ Pelo [conceito](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fe
 
 ## Frutos em destaque e derrubar (E3c)
 
-Pelo [conceito](../conceito/nucleo.md#frutos-e-pasto) (2026-12-17). Regra
-pura em [`sim/derrubar.ts`](../../web/src/sim/derrubar.ts) (balanço,
+Regra pura em [`sim/derrubar.ts`](../../web/src/sim/derrubar.ts) (balanço,
 esbarrão, rajada, registro das quedas) e em
 [`sim/frutos.ts`](../../web/src/sim/frutos.ts) (metade, destaque, chão bom e
 podre: `estadoAgora`); a ligação em
@@ -590,8 +586,9 @@ de [frutos.json](../../dados/frutos.json), em `gasto_evento.esbarrao` e em
 
 ## Comida mínima e microfauna (E3d)
 
-Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
-(2026-12-17). Regra pura em [`sim/dieta.ts`](../../web/src/sim/dieta.ts)
+Sobreviver não depende só de caça e de fruta da época: comida é abundante e só
+varia de qualidade — quanto mais comum, mais fraca (regra do operador). O que
+falta da fauna está no [ecossistema](../conceito/ecossistema.md). Regra pura em [`sim/dieta.ts`](../../web/src/sim/dieta.ts)
 (escada, dieta, pasto) e [`sim/microfauna.ts`](../../web/src/sim/microfauna.ts)
 (população, fuga, volta, captura, mira do bote); desenho em
 [`microfauna_view.ts`](../../web/src/microfauna_view.ts); a ligação em
@@ -612,6 +609,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
 - **Pasto (herbívora):** parada há 0,4 s no chão seco, com fome e nada melhor
   ao alcance, ela pasta sozinha a cada 0,8 s (PASTANDO), como bebe. Beber, o
   fruto marcado e o instinto vêm antes.
+- **Lagostim e lagartixa saíram** por decisão do operador; não voltam.
 - **Microfauna é cenário, só com o comportamento mínimo:** livre no lugar
   dela, fugindo ou escondida. Aparece sempre (com SOBREVIVÊNCIA desligada ela
   só foge; nada é comido).
@@ -905,8 +903,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
 
 ## Cenário vivo (E3e)
 
-Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna),
-parte "Só cenário" (2026-12-17): **vida só visual, nada disto alimenta**.
+**Vida só visual, nada disto alimenta.**
 Regra pura em [`sim/cenario_vivo.ts`](../../web/src/sim/cenario_vivo.ts),
 que reaproveita o habitat e a grade de células da microfauna (E3d); desenho
 em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
@@ -1129,8 +1126,9 @@ ligada; desligada, nada muda (nem a energia do sprint).
 
 ## Caçadores (E4b-1)
 
-Pelo [conceito](../conceito/nucleo.md#caçadores) (2026-12-17). Substitui o
-predador genérico do [E4](#perigo-mínimo-e4). Regra pura em
+Cada caçador vive num lugar e ataca por um motivo que se lê na postura e no
+ritmo (regra do operador). Substituem o predador genérico do
+[E4](#perigo-mínimo-e4). Regra pura em
 [`sim/cacadores.ts`](../../web/src/sim/cacadores.ts); desenho em
 [`perigo_view.ts`](../../web/src/perigo_view.ts); números no bloco
 `cacadores` de [`perigo.json`](../../dados/perigo.json). Só com
@@ -1159,7 +1157,8 @@ SOBREVIVÊNCIA. Testes em
   - **herbívoro:** **aviso** de 2 s (cabeça baixa, pata cavando, tremendo;
     1,2 s com cria). Ela recuando 1 m ele acalma; senão **investida** reta de
     8 m a 9 m/s; descansa 1,5 s e, se ela ficou, avisa de novo (cada
-    investida gasta 1/3 do fôlego). Não sai da área.
+    investida gasta 1/3 do fôlego). Ferido, revida com a investida na hora
+    (regra do operador). Não sai da área.
 - **Fome e fôlego:** a fome do carnívoro sobe 0,004/s (× relógio) e cai
   quando ele come a presa (−0,5) ou morde na caça (−0,25). **Saciado** só
   liga para ela dentro da área; **faminto** (≥ 0,6) caça até 8 m além. A
@@ -1200,8 +1199,7 @@ SOBREVIVÊNCIA. Testes em
 
 ### Saídas além de fugir e lutar (E4b-2)
 
-Pelo [conceito](../conceito/nucleo.md#caçadores) ("como lidar, além de fugir
-e lutar"). Regra em `Cacadores.saidas` ([`sim/cacadores.ts`](../../web/src/sim/cacadores.ts)),
+Como lidar com o caçador, além de fugir e lutar. Regra em `Cacadores.saidas` ([`sim/cacadores.ts`](../../web/src/sim/cacadores.ts)),
 números no bloco `cacadores.saidas` e em `cacadores.dieta` de
 [`perigo.json`](../../dados/perigo.json); testes em
 [`e4b2_saidas.test.ts`](../../web/tests/e4b2_saidas.test.ts). Valem nos
@@ -1289,8 +1287,8 @@ predador são os [caçadores](#caçadores-e4b-1); aqui ficam a presa e o fogo.
 
 ## Fases e relatório (E5b)
 
-Refaz o E5 pelo [conceito](../conceito/nucleo.md#fases-e-relatório)
-(2026-12-17). Regra pura em [`sim/fases.ts`](../../web/src/sim/fases.ts);
+Refaz o E5 (2026-12-17); o que falta (filtro do ambiente, corpo que muda,
+ritmo real) está no [conceito](../conceito/nucleo.md#corpo-e-desenvolvimento). Regra pura em [`sim/fases.ts`](../../web/src/sim/fases.ts);
 painel, vivência e botões em [`sobrevivencia.ts`](../../web/src/sobrevivencia.ts);
 números provisórios no bloco `fases` de
 [`necessidades.json`](../../dados/necessidades.json). Só com
@@ -1361,7 +1359,7 @@ sempre e não há relatório.
 ## Salvar a vida (E5c)
 
 Recarregar a página continua a mesma vida (`sim/salvar_vida.ts`, regra pura;
-`salvar_vida_view.ts`, a gravação; [conceito](../conceito/nucleo.md#esqueleto-jogável)).
+`salvar_vida_view.ts`, a gravação).
 
 - **Chave:** `galapago-vida-v1` no `localStorage`, com `versao: 1` dentro.
   Save de outra versão ou corrompido: vida nova, aviso no console

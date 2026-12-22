@@ -1,50 +1,33 @@
-# Conceito — Projeto Galápago
+# Conceito — índice
 
-> **Rascunho para revisão do operador (2026-12-04).** Este texto não decide
-> mecânicas, narrativa ou monetização. Substitui a direção antiga guardada no
-> git; o [roadmap](ROADMAP.md) contém os itens selecionados.
+O que o jogo quer ser e ainda não é. O que já existe está nos [guias](../guias/web.md); a ordem, no [roadmap](../ROADMAP.md). Conceito não autoriza código: a direção o fecha com o operador antes de um item entrar na fila.
 
-## Premissa aprovada
+## Premissa (regra do operador)
 
-Galápago é um jogo sobre **uma criatura e seu desenvolvimento dentro de um
-ecossistema**, para **sobreviver e explorar**. O ambiente é o que define a
-criatura. Por isso, a prioridade agora é **construir o mundo**: relevo, água,
-clima, estações, vegetação e, mais tarde, fauna interligada. O núcleo de jogo
-será **redesenhado depois**, com base no mundo que existir, não adaptado sem
-revisão do conceito antigo.
+Um jogo sobre **uma criatura e o desenvolvimento dela num ecossistema, para sobreviver e explorar**. O ambiente define a criatura. O jogador é uma IA dentro de um corpo biológico artificial, e uma vida é uma partida (ver o [mapa](#mapa)).
 
-O produto atual é a PWA mobile-first em TypeScript + three.js, com um mundo
-procedural contínuo por chunks. Há uma criatura controlável com gestos,
-clima/vento/água/fogo e flora; **não** há sistema de desenvolvimento ou vida,
-nem adversário provisório ou afinidade. O que funciona hoje, inclusive seus
-limites, está nos [guias do código](guias/web.md). A visão não transforma
-possibilidades em funcionalidades implementadas.
+## Princípios do mundo
 
-## Ordem de agora
+- **Realidade ilustrada:** o mundo parte da ecologia real, simplificada e um pouco caricata. A referência é a chuva, as poças e o alagamento que já existem.
+- **O lugar tem consequência, não rótulo:** o pântano não é um lugar de medo, é um ambiente úmido o tempo todo, bonito no sol e inconveniente de cruzar; tudo nele segue dessa umidade.
+- **Mundo contínuo:** sem mar nem borda. Mudar o gerador preserva divisores, rios, margens, bacias e o encaixe dos chunks.
 
-O mundo base está construído: relevo, rios, margens e pântano, clima e
-estações, flora com frutos e arbustos (ver os guias). Em 2026-12-16 o
-operador mudou o foco para o **esqueleto jogável**: o núcleo inteiro em
-versão crua sobre esse mundo, antes de mais mundo ou acabamento. O trabalho
-segue em camadas — **esqueleto → músculo → pele** — e a ordem do músculo
-(fauna, genoma, elementos, mundo novo) sai do teste do esqueleto. Ver
-[roadmap](ROADMAP.md), [núcleo](conceito/nucleo.md#esqueleto-jogável),
-[ecossistema](conceito/ecossistema.md) e [mundo](conceito/mundo.md).
+## Mapa
 
-## Núcleo decidido
-
-O operador decidiu o núcleo em 2026-12-14 (sessão de design): quem joga é a
-IA do drone, que observa e guia uma criatura por vez — do sinal ao controle
-direto conforme o vínculo cresce; a criatura nasce bola de pelo, vira filhote
-com arquétipo e depois adulto; necessidades numa barra unificada; morte
-permanente, com o jogo seguindo pelo descendente. O detalhe e o que ainda
-está aberto moram em [núcleo](conceito/nucleo.md); o calendário em
-[biomas](conceito/biomas.md); a história no
-[estudo, seção 10](ESTUDO-CONCEITO-NARRATIVO.md).
+| documento | o que guarda | itens |
+|---|---|---|
+| [núcleo](nucleo.md) | premissa, sintonia, saúde, desenvolvimento, filhote, metamorfose, elementos, cenário destrutível | 11 a 15 e 20 |
+| [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
+| [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
+| [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |
+| [montanha](montanha.md) | plano do bioma de montanha e as 10 decisões | M1 a M11 |
+| [estilo](estilo.md) | direção visual e cortes do modo Artístico | AC11b, 5b e 21 |
 
 ## Estacionamento
 
-Ideias e retoques do operador que apareceram no meio do caminho. Não é fila: revê-se quando uma camada fecha; retoque de gosto vai para o item 21 do [roadmap](ROADMAP.md), ideia de mecânica para a revisão do músculo. A linha sai no commit que a implementa.
+Ideias e retoques que apareceram no meio do caminho: os do operador e, no fim (DS), propostas técnicas que sobraram dos estudos.
+
+Não é fila: revê-se quando uma camada fecha; retoque de gosto vai para o item 21 do [roadmap](../ROADMAP.md), ideia de mecânica para a revisão do músculo. A linha sai no commit que a implementa.
 
 | # | ideia ou retoque | onde |
 |---|------------------|------|
@@ -70,6 +53,20 @@ Ideias e retoques do operador que apareceram no meio do caminho. Não é fila: r
 | R35 | inverno: pesquisar quais árvores perdem as folhas; muitas espécies não perdem, e hoje todas perdem | flora, copas, estações |
 | R36 | árvore caída: touceira de raízes com tufo de grama de verdade, verdejante, não só cor verde em superfície lisa; e uma pequena cratera no lugar de onde foi arrancada | árvore caída, relevo |
 | R37 | árvore caída em 3 seções (touceira, tronco, copa com galhos), reaproveitando o tronco das árvores normais; hoje o tronco é simplificado demais. Refazer a copa: mais achatada, com abertura de galhos na proporção da árvore normal (as vistas são pequenas) | árvore caída |
-| R38 | relevo (observação maior): o mapa é plano e liso demais, com inclinações pequenas, nos campos, florestas e demais regiões, não só nas montanhas; usar mais encostas, morros, barrancos e ravinas. Abre espaço para cavernas, tocas e túneis simples, importantes para a narrativa e para vários elementos de interação | relevo, mundo, conceito |
+| R38 | relevo (observação maior): o mapa é plano e liso demais em todas as regiões, não só nas montanhas; usar mais encostas, morros, barrancos e ravinas. Abre espaço para cavernas, tocas e túneis simples, importantes para a narrativa e para vários elementos de interação | relevo, mundo, conceito |
 | R39 | flores rasteiras e simplificadas ganham um caule, pois há momentos em que aparecem com pouca grama em volta | flora, flores |
 | R40 | planta baixa de folhas largas únicas (um dos tipos de sub-bosque): o 3D está ok, mas as folhas grandes de polígonos simples mostram a falta de textura; dar um desenho básico à superfície das folhas (nervuras etc.) | flora, sub-bosque |
+| DS1 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
+| DS2 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
+| DS3 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
+| DS4 | um desenho por espécie na janela, juntando os trechos; antes, medir a CPU do `render` | desempenho, item 22 |
+| DS5 | `flora_t3.json` (6,4 MB) em binário lido no Worker, e o atlas só com os 2 canais que o jogo lê: ganha abertura e memória, não fps | abertura |
+| DS6 | grama mais larga e com menos lâminas no zoom afastado, no mesmo volume; esbarra na regra da densidade, então só com o sim do operador | grama |
+| DS7 | reflexo da água em meia resolução ou reaproveitado: só experimento, com a imagem parada igual e sem fantasma andando | água |
+| DS8 | precisão longe da origem (além de ~20 mil células): sombra do sol, grão do chão, cor sorteada de folhas, grama e flores e a queda das folhas (`glslHash`, por seno); caminho: hash inteiro, como o `aguaHash`. Antes do GL5 ou junto | mundo |
+| DS9 | V do rastro (pedra, tronco, animal) refeito a partir da espuma e da ondulação de hoje, nunca em camada separada; casa com o R20 | água |
+| DS10 | grama sob a poça: a grama não lê a água, e a poça no gramado some sob as lâminas; deitar ou encurtar a grama ali custa uma leitura por tufo | água, grama |
+| DS11 | margem do rio que segue o chão: a água recua onde a borda sobe e entra onde baixa; hoje a largura ondula só por ruído | água |
+| DS12 | umidade mais esticada, para andar no eixo x trocar de bioma mais depressa | mundo |
+| DS13 | espécies novas de sub-bosque, além das que existem (adiado no FL1) | flora |
+| DS14 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |

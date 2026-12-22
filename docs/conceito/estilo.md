@@ -1,92 +1,59 @@
-# Estilo visual — alvo
+# Estilo visual — alvo e modo Artístico
 
-> Direção estética do jogo. As etapas E0–E8 estão feitas
-> ([roadmap](../ROADMAP.md#blocos-fechados)); o que existe no código está no
-> [guia de arte](../guias/arte.md). Este texto vale para o que ainda vai
-> nascer (frutos, F2, F3, fauna) e para ajustes de aparência.
+Estado: decidido-não-implementado
+
+O visual que existe está no [guia de arte](../guias/arte.md). Aqui ficam a direção para o que ainda vai nascer (fauna, montanha, faixas frias, pele) e os cortes do modo Artístico (AC11b).
 
 ## Alvo
 
-Low poly pintado, com luz de ilustração. A imagem-alvo é uma mescla, feita
-pelo operador, de uma referência de mata low poly com o jogo (fica fora do
-repositório até ele decidir versioná-la).
+Low poly pintado, com luz de ilustração. É guia de direção, não molde.
 
-- **Formas low poly legíveis:** copas em cartões de folha triangulares,
-  samambaias facetadas, troncos e pedras chanfrados.
-- **Arestas suavizadas:** a silhueta continua low poly, mas o sombreamento
-  entre facetas é macio (nada de "vidro lapidado").
-- **Chão pintado:** grama em pinceladas, variação quente/fria, manchas de
-  terra; não é cor chapada nem granulado.
-- **Luz quente de um lado**, com feixes e bruma leve atravessando a cena.
-- **Sombras macias e coloridas** (verde/azulado), nunca pretas; massas claras
-  e escuras bem definidas.
-- **Tilt-shift leve**, quase imperceptível, só nas bordas da tela.
+- **Formas low poly legíveis:** copas em cartões de folha, samambaias facetadas, troncos e pedras chanfrados; o sombreamento entre facetas é macio, nada de vidro lapidado.
+- **Chão pintado:** grama em pinceladas, variação quente/fria, manchas de terra; nem cor chapada nem granulado.
+- **Luz quente de um lado**, com feixes e bruma leve; massas claras e escuras bem definidas.
+- **Sombras macias e coloridas** (verde/azulado), nunca pretas. Quem projeta sombra do sol fica só com ela; planta baixa, flor e bicho ficam sem mancha de contato, que resta só nos cogumelos.
+- **Tilt-shift leve**, quase imperceptível, só nas bordas da tela e mais fraco em retrato.
 - **Acentos pontuais:** flores em tufos, pedras soltas, troncos com musgo.
-- **Sem contorno** e sem luz em faixas de desenho animado.
-
-A imagem-alvo é **guia de direção, não molde**: vale o espírito da lista, não
-copiar a imagem.
-
-Descartado: iluminação global fiel (inviável em web mobile), textura pintada
-à mão nos objetos, contorno, luz em faixas, mundo curvo.
+- **Descartado:** contorno e luz em faixas de desenho animado (no Natural), iluminação global fiel, textura pintada à mão nos objetos, mundo curvo.
 
 ## Regras para o que vier
 
-- Os itens 2–4 do roadmap (frutos, F2, F3) nascem neste estilo, com os
-  geradores da [oficina](../../tools/flora/README.md).
-- A cadeia de `onBeforeCompile` (vento, neve, estação, oclusão, sombra de
-  nuvem) continua funcionando em todo material novo.
-- O visual precisa funcionar em noite, chuva, neve, outono, fogo e pântano,
-  não só no dia de primavera do alvo, e entrar nos perfis ALTA/MÉDIA/BAIXA
-  ([`qualidade.ts`](../../web/src/qualidade.ts)).
-- Mudança visível se confere com `tools/captura.sh` (semente 42); captura não
-  mede FPS: o operador confere `?debug=1` no aparelho.
-- Sem gasto externo (APIs de imagem ou 3D) sem autorização.
+- Planta e objeto nascem dos geradores da [oficina](../../tools/flora/README.md); o material novo entra na cadeia de vento, neve, estação, oclusão e sombra de nuvem.
+- Precisa funcionar de noite, na chuva, na neve, no outono, no fogo e no pântano, não só no dia de primavera, e entrar nos perfis ALTA, MÉDIA e BAIXA.
+- Sem gasto externo (imagem ou 3D) sem autorização do operador.
 
-## Sombras de contato — conceito fechado, 2026-12-17
+## Cortes do modo Artístico
 
-Pedido do operador ("uma sombra nos arbustos, semelhante à dos juncos"),
-que virou uma revisão das sombras: cada tipo precisa de uma sombra adequada,
-e quem hoje não tem nenhuma ganha uma.
+A [pintura](../guias/web.md#opção-de-imagem) já existe atrás do MODO; faltam os cortes. O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
 
-- **Prioridade é a sombra do sol.** Quem já projeta sombra do sol (árvores,
-  pedras, troncos, a criatura e os arbustos da F2 com `sombra: true`) fica
-  **só com ela**, sem mancha de contato. A sombra do sol dos arbustos é
-  aperfeiçoada: tem de aparecer de fato no chão e na grama em volta do pé.
-- **A mancha de contato substitui a sombra do sol** onde ela não existe ou
-  não compensa: elementos pequenos e aglomerados. Nos aglomerados ela
-  **escurece artificialmente entre os elementos**, como uma mancha só da
-  moita, e não uma por planta. A técnica é a do junco (B40/R5): uma malha
-  por chunk, montada no worker, sem passada extra.
-- **Quem recebe:**
-  - plantas baixas e ervas sem sombra (mirtilo, morango, cenoura-selvagem,
-    bétula-anã, salgueiro-anão);
-  - moitas e manchas aglomeradas, como as flores rasteiras;
-  - cogumelos;
-  - microfauna. No chão (rato, sapo, pássaro pousado), um ponto
-    de sombra; nos voadores, uma sombra no chão abaixo deles.
-- **Forma.** A mancha é puxada um pouco para o lado oposto ao sol. Sem sol
-  (céu fechado ou noite), ela volta para o pé, mais fraca e difusa, e nunca
-  some de vez: a planta continua "pousada" no chão.
-- **Grama junto.** A grama e as flores dentro da mancha escurecem a partir
-  da base; sem isso, a grama cobre a sombra (foi o que escondeu a primeira
-  sombra do junco).
-- **Força e alcance.** O padrão segue o junco (força 0,6, alcance ~0,9 × o
-  raio da planta ou da moita), com presets A/B/C em ⚙ para o operador
-  comparar.
-- **Uso no jogo.** A moita e o arbusto viram abrigo para *esconder-se* (E4b-2)
-  e para a microfauna, como o junco. O abrigo vem da planta, não do desenho
-  da sombra: vale também para os arbustos que ficam só com a sombra do sol.
-- **Lotes.**
-  - **R14:** os arbustos (aperfeiçoar a sombra do sol e o abrigo) e as plantas
-    baixas (mancha de contato, grama junto, presets).
-  - **R14b:** a mesma técnica no resto (flores aglomeradas, cogumelos e
-    microfauna).
+Referências do operador: [a pintura que ele quer](../estudos/artistico/referencia/pintura-referencia.jpg) e [a primeira versão no aparelho](../estudos/artistico/referencia/pintura-0.1.61-aparelho.jpg), que ele achou verde demais e sem contorno.
 
-## Riscos
+Ganho em mil triângulos e em chamadas (ch), no campo / mata / rio, contado antes das últimas otimizações (recontar ao abrir o item). Total da conta: 385 / 438 / 610 mil e 192 / 235 / 276 ch; com C1 a C5: 244 / 283 / 404 mil e 129 / 150 / 186 ch.
 
-- FPS no celular: a cena tem ~0,8–1,2 M triângulos e ~460–550 chamadas de
-  desenho (medido em 2026-12-10); folhas e tufos novos pedem instanciação e
-  níveis de detalhe.
-- Tela em retrato: tilt-shift fraco para não roubar área útil.
-- Gosto: o acerto fino depende de rodadas de captura com o operador.
+| # | corte | por que a pintura esconde | ganho |
+|---|---|---|---|
+| C1 | pré-passe da grama desligado (`prepasseCartoes`) | ele poupa pixel, e o alvo tem 1/9 dos pixels | −45 / −36 / −80 mil; −14 / −12 / −21 ch |
+| C2 | pré-passe das copas desligado (`prepasseCopasT3`) | idem | −23 / −23 / −34 mil; −9 / −16 / −20 ch |
+| C3 | sub-bosque e samambaia sem sombra | a sombra da copa cobre a deles | −18 / −23 / −17 mil; −14 / −19 / −14 ch |
+| C4 | troncos sem sombra, ou só os de árvore isolada | some na mancha da copa | −34 / −50 / −55 mil; −16 / −27 / −25 ch |
+| C5 | o chão não lança sombra | o relevo se lê pelos tons | −20 / −23 / −20 mil; −10 / −11 / −10 ch |
+| C6 | vento só no balanço do tufo, sem a onda por lâmina | a mancha chapa as lâminas | custo de vértice, não medido |
+| C7 | metade dos cartões e tufos longe da criatura | a grama vira 2–3 manchas | ~−50 / −43 / −88 mil |
+| C8 | flores miúdas num desenho só | viram pontos | −7 / −10 / −12 ch |
+| C9 | folhas no vento e respingos em poucas pinceladas grandes, ou fora | somem na mancha | não contado |
+| C10 | copa da sombra com metade dos cartões | a sombra é uma mancha só | ~−30 / −56 / −65 mil |
+| C11 | mapa de sombra menor | a borda da sombra fica no texel de 1/3 | só pixel |
+| C12 | recorte mais justo de flora e grama fora da vista | a câmera é ortográfica, não há LOD por distância | não estimado |
+
+- **C1 a C5** não mudam forma e bastam no campo. Na mata faltam o C7 (triângulos) e o C8 (chamadas). No rio, os triângulos só chegam à meta com o C10, e ainda sobram ~25 chamadas: juntar desenhos (troncos, blocos da sombra) ou o C12.
+- **Pedem decisão do operador:** C7 (a densidade da grama não se reduz sem ele), C10 (muda a forma da sombra; recusado para o Natural) e C11 (o mapa menor também foi recusado no Natural).
+
+**Tem de continuar visível:** frutos comestíveis em destaque, água de beber, predador e presa, fogo, a criatura com contraste no chão, e chuva e neve, que mudam a sobrevivência. **Arbusto de fruto, criatura, predador e presa ficam inteiros e com sombra** (vale sobre o C3).
+
+**Fraco na pintura de hoje, a corrigir junto:**
+
+- a grama do campo é um mosaico de dois verdes;
+- as flores laranja do rio ficam castanhas;
+- a chuva some na mancha;
+- a margem rasa do rio sai verde-amarelada;
+- predador e presa não têm a proteção de contorno que a criatura tem.

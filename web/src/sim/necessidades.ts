@@ -2,7 +2,7 @@
  * NECESSIDADES E BARRA UNIFICADA (E1 → E1b do esqueleto, 2026-12-17).
  * Regra pura (sem DOM nem relógio): quem chama passa o tempo real já
  * multiplicado pelo relógio de teste. Números em `dados/necessidades.json`
- * (bloco `barra`). Conceito: `docs/conceito/nucleo.md#necessidades-e-barra-unificada`.
+ * (bloco `barra`). Guia: `docs/guias/criatura.md#sobrevivência-e1`.
  *
  * - **A vida é a caixa; fome | sede | sono são a energia.** Não há estamina
  *   separada: cada ação gasta pela sua **receita** (fome = habilidades;

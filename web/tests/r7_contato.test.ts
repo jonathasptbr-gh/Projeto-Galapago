@@ -12,7 +12,7 @@ import { criarCampoNiveis } from '../src/sim/niveis';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 
-// R7 (docs/conceito/mundo.md, 2026-12-17): contato fino e pulo automático.
+// R7 (docs/guias/criatura.md#contato-e-pulo-automático-r7): contato fino e pulo automático.
 const terrenos = terrenosJson as unknown as Terrenos;
 const acoes = acoesJson as unknown as Defs;
 const DT = 1 / 30;

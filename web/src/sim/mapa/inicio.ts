@@ -2,7 +2,7 @@
  * Início do mundo (G1 do habitat, 2026-12-03): a margem do lago da bacia que
  * contém a origem `(0, 0)`.
  *
- * Sem mar não há costa onde nascer; o estudo do ecossistema põe o início na
+ * Sem mar não há costa onde nascer; o início fica na
  * margem de um lago. A busca percorre a margem do lago terminal da bacia a
  * partir do lado oposto à chegada dos rios (onde a margem é aberta, não uma
  * nesga entre rio e afluente) e aceita a primeira célula baixa, plana (3×3

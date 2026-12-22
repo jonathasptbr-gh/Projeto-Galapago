@@ -10,8 +10,8 @@ import {
 import { Esbarrao, Quedas, arvoresNaRajada, escolherQueda, quantosCaem, receitaDoBalanco } from '../src/sim/derrubar';
 
 /**
- * E3c — frutos em destaque e derrubar (conceito em
- * `docs/conceito/nucleo.md#frutos-e-pasto`): metade dos frutos na árvore,
+ * E3c — frutos em destaque e derrubar (guia em
+ * `docs/guias/criatura.md#frutos-em-destaque-e-derrubar-e3c`): metade dos frutos na árvore,
  * destaque só no maduro, 1 a 3 por balanço, o gasto, o podre depois de 2–3
  * dias e o mal leve do podre.
  */
