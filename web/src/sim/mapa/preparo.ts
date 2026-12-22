@@ -183,6 +183,12 @@ export interface OpcoesPreparo {
    */
   gramaPorChunk?: boolean;
   /**
+   * Não planta a grama (`gramaChunks` sai vazio); o resto do preparo é o
+   * mesmo. Para testes e ferramentas que só leem a flora ou as margens: a
+   * grama é a maior parte do tempo.
+   */
+  semGrama?: boolean;
+  /**
    * M-L4: a memória do Worker entre pedidos (chunks do mapa e campo de
    * relevo da janela anterior). Os chunks do mapa que saem no preparo são
    * cópias: os guardados nunca atravessam.
@@ -283,7 +289,7 @@ export function prepararJanela(
     removerArvoresDasCrateras(vegetacao, crateras(edicoes));
   }
   const tVegetacao = performance.now();
-  const gramaChunks = opcoes.gramaPorChunk
+  const gramaChunks = opcoes.semGrama ? [] : opcoes.gramaPorChunk
     ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo, opcoes.estiloGrama)[0])
     : gramaDosChunks(chunks, semente, memo, mapa.relevo, opcoes.estiloGrama);
   const tGrama = performance.now();

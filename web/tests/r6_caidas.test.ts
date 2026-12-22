@@ -29,7 +29,7 @@ const JANELAS: ReadonlyArray<[number, number, number]> = [[42, 96, 144], [7, 48,
 const memo = new Map<string, FloraChunk[]>();
 function floras(s: number, x: number, z: number): FloraChunk[] {
   const k = `${s}:${x}:${z}`;
-  if (!memo.has(k)) memo.set(k, prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO).floras!);
+  if (!memo.has(k)) memo.set(k, prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO, { semGrama: true }).floras!);
   return memo.get(k)!;
 }
 
@@ -66,8 +66,8 @@ describe('R6 — a regra: 1 recente para 3 antigas, e não envelhece', () => {
 
   it('não envelhece: a mesma janela dá as mesmas caídas, do mesmo tipo (nada depende do tempo)', () => {
     const [s, x, z] = JANELAS[1];
-    const a = prepararJanela(x, z, s, chunksDaJanela(x, z).slice(0, 6), [], RESUMO).floras!;
-    const b = prepararJanela(x, z, s, chunksDaJanela(x, z).slice(0, 6), [], RESUMO).floras!;
+    const a = prepararJanela(x, z, s, chunksDaJanela(x, z).slice(0, 6), [], RESUMO, { semGrama: true }).floras!;
+    const b = prepararJanela(x, z, s, chunksDaJanela(x, z).slice(0, 6), [], RESUMO, { semGrama: true }).floras!;
     expect(a.map((f) => f.caidas)).toEqual(b.map((f) => f.caidas));
   });
 
@@ -75,7 +75,7 @@ describe('R6 — a regra: 1 recente para 3 antigas, e não envelhece', () => {
     const comTudo = comRaizes({ meshes: { ...base.meshes } });
     const semRecente = { meshes: Object.fromEntries(Object.entries(comTudo.meshes).filter(([k]) => !k.startsWith(PREFIXO_RECENTE))) };
     const [s, x, z] = JANELAS[0];
-    const fl = prepararJanela(x, z, s, chunksDaJanela(x, z), [], resumoDaFlora(semRecente as never)).floras!;
+    const fl = prepararJanela(x, z, s, chunksDaJanela(x, z), [], resumoDaFlora(semRecente as never), { semGrama: true }).floras!;
     expect(fl.flatMap((f) => f.caidas).length).toBeGreaterThan(0);
     expect(fl.flatMap((f) => f.caidas).every((c) => c.tipo === 'antiga')).toBe(true);
     expect(fl.flatMap((f) => f.flora.grupos).some((g) => g.tipo === 'copa_caida')).toBe(false);

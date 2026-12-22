@@ -53,29 +53,17 @@ function topoDaMalha(nome: string): number {
   return y;
 }
 /**
- * A flora preparada pelo caminho do Worker (`prepararJanela`), em duas metades
- * de chunks por janela: a flora de um chunk não depende dos outros chunks
- * pedidos, e metade da janela cabe num caso de poucos segundos. Memorizada por
- * arquivo (só as floras), porque os casos só leem.
+ * A flora preparada pelo caminho do Worker (`prepararJanela`), sem a grama, que
+ * nenhum caso lê. Memorizada por arquivo (só as floras), porque os casos só leem.
  */
-const PARTES = 2;
 const floras = new Map<string, FloraTipada[]>();
-function florasDaParte(s: number, x: number, z: number, parte: number): FloraTipada[] {
-  const k = `${s},${x},${z},${parte}`;
+function florasDaJanela(s: number, x: number, z: number): FloraTipada[] {
+  const k = `${s},${x},${z}`;
   if (!floras.has(k)) {
-    const todos = chunksDaJanela(x, z);
-    const n = Math.ceil(todos.length / PARTES);
-    const chunks = todos.slice(parte * n, (parte + 1) * n);
-    floras.set(k, prepararJanela(x, z, s, chunks, [], RESUMO).floras!.map((f) => f.flora));
+    floras.set(k, prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO, { semGrama: true }).floras!.map((f) => f.flora));
   }
   return floras.get(k)!;
 }
-function florasDaJanela(s: number, x: number, z: number): FloraTipada[] {
-  const out: FloraTipada[] = [];
-  for (let p = 0; p < PARTES; p++) out.push(...florasDaParte(s, x, z, p));
-  return out;
-}
-const PARTES_IDX = Array.from({ length: PARTES }, (_, p) => p);
 /** A vegetação da janela do mapa (memorizada: os casos do porte só leem). */
 const vegetacoes = new Map<string, ArvoreMapa[]>();
 function arvoresDe(s: number, x: number, z: number): ArvoreMapa[] {
@@ -198,16 +186,10 @@ describe('T1 — troncos caídos e galhos', () => {
     }
     return { maiorTronco, maiorAltura, maiorCaido, maisLongo };
   }
-  const PARTES_CAIDOS = JANELAS.flatMap((j) => PARTES_IDX.map((parte) => [...j, parte] as const));
 
-  // Um caso por metade de janela prepara a flora e confere o limite por chunk;
-  // um por janela compara os caídos com as árvores vivas da janela inteira
-  // (lê as duas metades da memória); o último soma as versões vistas.
-  it.each(PARTES_CAIDOS)('versões por chunk limitadas (até 2 caídos e 1 galho): semente %i, janela %i,%i, metade %i', (s, x, z, parte) => {
-    medirCaidos(florasDaParte(s, x, z, parte));
-  });
-
-  it.each(JANELAS)('nenhum tronco caído é mais grosso que o tronco anciã das espécies da janela, nem mais comprido que a maior árvore viva: semente %i, janela %i,%i', (s, x, z) => {
+  // Um caso por janela confere o limite por chunk e compara os caídos com as
+  // árvores vivas; o último soma as versões vistas.
+  it.each(JANELAS)('versões por chunk limitadas (até 2 caídos e 1 galho), e nenhum tronco caído é mais grosso que o tronco anciã das espécies da janela, nem mais comprido que a maior árvore viva: semente %i, janela %i,%i', (s, x, z) => {
     const m = medirCaidos(florasDaJanela(s, x, z));
     if (!m.maiorCaido) return;
     expect(m.maiorCaido, `${s} ${x},${z}`).toBeLessThanOrEqual(m.maiorTronco);
@@ -255,12 +237,12 @@ describe('L5 — a árvore da beira curva para a água', () => {
 
   /** Confere cada árvore de um conjunto de chunks e conta as curvas e as que apontam para a água. */
   const medidasCurva = new Map<string, { curvas: number; paraAgua: number }>();
-  function medirCurvas(s: number, x: number, z: number, parte: number): { curvas: number; paraAgua: number } {
-    const chave = `${s},${x},${z},${parte}`;
+  function medirCurvas(s: number, x: number, z: number): { curvas: number; paraAgua: number } {
+    const chave = `${s},${x},${z}`;
     const memo = medidasCurva.get(chave);
     if (memo) return memo;
     let curvas = 0, paraAgua = 0;
-    for (const flora of florasDaParte(s, x, z, parte)) {
+    for (const flora of florasDaJanela(s, x, z)) {
       for (const g of flora.grupos) {
         if (g.tipo !== 'tronco' && g.tipo !== 'copa') {
           for (let k = g.inicio; k < g.inicio + g.quantidade; k++) expect(flora.curvas[k * 4 + 2]).toBe(0);
@@ -288,18 +270,17 @@ describe('L5 — a árvore da beira curva para a água', () => {
     medidasCurva.set(chave, medida);
     return medida;
   }
-  const PARTES_CURVA = JANELAS.flatMap(([s, x, z]) => PARTES_IDX.map((parte) => [s, x, z, parte] as const));
 
-  // Cada metade de janela confere suas árvores (matriz de pé, curva na faixa);
-  // a contagem soma as janelas no caso final, que lê da memória.
-  it.each(PARTES_CURVA)('o plano: a árvore rente à água leva a curva (não a matriz inclinada) — semente %i, janela %i,%i, metade %i', (s, x, z, parte) => {
-    medirCurvas(s, x, z, parte);
+  // Cada janela confere suas árvores (matriz de pé, curva na faixa); a
+  // contagem soma as janelas no caso final, que lê da memória.
+  it.each(JANELAS)('o plano: a árvore rente à água leva a curva (não a matriz inclinada) — semente %i, janela %i,%i', (s, x, z) => {
+    medirCurvas(s, x, z);
   });
 
   it('o plano: nas janelas somadas, há árvores curvas e a curva fica virada para a água', () => {
     let curvas = 0, paraAgua = 0;
-    for (const [s, x, z, parte] of PARTES_CURVA) {
-      const m = medirCurvas(s, x, z, parte);
+    for (const [s, x, z] of JANELAS) {
+      const m = medirCurvas(s, x, z);
       curvas += m.curvas;
       paraAgua += m.paraAgua;
     }

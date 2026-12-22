@@ -23,7 +23,7 @@ import { criarOclusao } from '../src/oclusao_view';
 const BASE = JSON.parse(readFileSync('public/data/flora.json', 'utf8')) as FloraAsset;
 const F1 = JSON.parse(readFileSync('public/data/flora_f1.json', 'utf8')) as FloraAsset;
 const ASSET = comRaizes({ meshes: { ...BASE.meshes, ...F1.meshes } });
-const FLORAS = prepararJanela(96, 144, 42, chunksDaJanela(96, 144), [], resumoDaFlora(ASSET as never)).floras!;
+const FLORAS = prepararJanela(96, 144, 42, chunksDaJanela(96, 144), [], resumoDaFlora(ASSET as never), { semGrama: true }).floras!;
 const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
 
 function montar() {

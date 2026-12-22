@@ -95,7 +95,7 @@ function esperadoPeloThree(plano: PlanoFlora): Map<string, { m: Float32Array; c:
 }
 
 function conferir(asset: FloraAsset, edicoes: EdicaoRelevo[], chunks: Array<[number, number]>): number {
-  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunks, edicoes, resumoDaFlora(asset));
+  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunks, edicoes, resumoDaFlora(asset), { semGrama: true });
   // O plano atravessa o Worker por transferência: os buffers estão na lista.
   const transferidos = new Set(buffersDePreparo(dados));
   expect(dados.floras).toHaveLength(chunks.length);
@@ -171,6 +171,17 @@ describe('flora no Worker — paridade com a thread principal', () => {
     const [cx, cz] = chunks[0];
     const cratera: EdicaoRelevo = { x: cx * TAMANHO_CHUNK + 8, z: cz * TAMANHO_CHUNK + 8, raio: 3, altura: -1.2 };
     expect(conferir(UNIDA, [cratera], chunks)).toBeGreaterThan(100);
+  });
+
+  it('`semGrama`: nenhuma grama, e a flora, as margens e a vegetação são as mesmas', () => {
+    const preparo = (semGrama: boolean) =>
+      prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunksDeFloresta(2), [], resumoDaFlora(UNIDA), { semGrama });
+    const com = preparo(false), sem = preparo(true);
+    expect(com.gramaChunks).toHaveLength(2);
+    expect(sem.gramaChunks).toHaveLength(0);
+    expect(sem.floras).toEqual(com.floras);
+    expect(sem.margens).toEqual(com.margens);
+    expect(sem.vegetacao).toEqual(com.vegetacao);
   });
 
   it('sem o resumo do asset o Worker não manda flora (a cena planeja no quadro)', () => {

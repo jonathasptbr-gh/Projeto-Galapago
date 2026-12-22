@@ -128,17 +128,21 @@ sozinho é dividido**, não ganha limite maior. Os modos usados:
 
 - um caso por janela ou por grupo de sementes (`it.each`), quando cada
   iteração prova sozinha o que o laço provava (água da N6, hidrografia,
-  gerenciador); o que soma entre iterações fica num caso final;
+  tempestades); o que soma entre iterações fica num caso final;
 - a janela, a cena ou o preparo gerado uma vez por arquivo, em memória
   preguiçosa, quando os casos só leem (prefetch, `edicao_relevo`,
-  `cache_chunks`); quem transfere ou muta clona antes;
-- gerar só o necessário (`prepararJanela` só com os chunks que o caso olha)
-  e não amostrar duas vezes o mesmo ponto;
-- quando o caso precisa da janela inteira, um caso por **metade da janela**
-  (`prepararJanela` com metade de `chunksDaJanela`: a flora e a grama de um
-  chunk não dependem dos outros pedidos) e a regra da janela num caso que lê
-  as metades da memória (`t1_porte`, custo da `margem_r6`); o mesmo por
-  fileira de 5 chunks quando a comparação é chunk a chunk (`prefetch_janela`).
+  `cache_chunks`); quem transfere ou muta clona antes; o gerenciador reusa os
+  chunks entre janelas (`MemoriaJanela`), e quem compara o conteúdo com o
+  feito do zero desliga essa memória;
+- gerar só o necessário (`prepararJanela` só com os chunks que o caso olha, e
+  com `semGrama` quando ele só lê a flora ou as margens: a grama é a maior
+  parte do preparo) e não amostrar duas vezes o mesmo ponto;
+- em laço de milhares de pontos, contar os desvios e afirmar uma vez no fim,
+  com o primeiro desvio na mensagem; buffers se comparam byte a byte;
+- quando o caso precisa da janela inteira com a grama, um caso por **metade da
+  janela** (`prepararJanela` com metade de `chunksDaJanela`: a flora e a grama
+  de um chunk não dependem dos outros pedidos) e a regra da janela num caso
+  que lê as metades da memória (custo da `margem_r6`).
 
 Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>` e ordenar
 os `assertionResults` por `duration`. Nenhum teste tem limite próprio: o
