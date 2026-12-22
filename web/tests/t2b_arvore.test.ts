@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { lerComCopas } from './copas_classicas';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
-import { planejarFlora, faixaYDaMalha, type AssetPlanoFlora } from '../src/sim/flora_plano';
-import { comRaizes } from '../src/flora_detalhada';
-import { engrossarTroncosF1 } from '../src/sim/tronco_grosso';
+import { planejarFlora, faixaYDaMalha } from '../src/sim/flora_plano';
 import { CURVA_FATOR, curvarPonto, eixoDaCurva, type CurvaArvore } from '../src/sim/curva_arvore';
 import { INCLINA_MAX } from '../src/sim/mapa/beira_mata';
 import { atributoPendulo } from '../src/pendulo_view';
+import { floraDoJogo } from './apoio/flora';
 
 /**
  * T2b (operador, 2026-12-14): a árvore em duas metades — o tronco curva e
@@ -25,10 +24,7 @@ type Malha = { v: number[]; c: string[]; tri: number; p?: number[] };
 // Fim das copas de reserva: a forma da copa clássica se mede na oficina.
 const ler = lerComCopas;
 const F0 = ler('flora.json'), F1 = ler('flora_f1.json'), ESTILO = ler('flora_estilo.json');
-const ASSET: AssetPlanoFlora = {
-  meshes: { ...comRaizes(F0).meshes, ...engrossarTroncosF1(F1.meshes) },
-  ancoras: F1.meta.ancoras,
-};
+const ASSET = floraDoJogo({ estilo: false, ler });
 
 const tupla = (c: readonly number[]): CurvaArvore => ({ dx: c[0], dz: c[1], angulo: c[2], comprimento: c[3] });
 

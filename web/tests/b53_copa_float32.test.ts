@@ -1,16 +1,12 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import camera3dJson from '../../dados/camera3d.json';
-import folhagemJson from '../../dados/folhagem.json';
-import type { ChaoUniforms } from '../src/chao_view';
 import { ATRIBUTOS_COMPACTOS, compactaNaCopaT3 } from '../src/atributos_compactos';
 import { geometriaDaSombraSimples } from '../src/copa_sombra_simples';
-import { comRaizes, criarSistemaFlora, definirFolhagemT3, reiniciarFolhagemT3ParaTeste, type FloraAsset } from '../src/flora_detalhada';
+import { definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { resumoDaFlora } from '../src/sim/flora_plano';
-import { criarFolhagem } from '../src/folhagem_view';
-import { criarOclusao } from '../src/oclusao_view';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /*
  * B53 (S24, Adreno 750, 2026-12-18): árvores de várias espécies só com os
@@ -19,24 +15,16 @@ import { criarOclusao } from '../src/oclusao_view';
  * compacto); a chave COPA T3 COMPACTA traz o caminho de antes.
  */
 // A janela 42/96,144 tem caída recente (o plano do B49b): a copa deitada T3
-// entra na prova. O plano vem do preparo do Worker, com a flora F1.
-const BASE = JSON.parse(readFileSync('public/data/flora.json', 'utf8')) as FloraAsset;
-const F1 = JSON.parse(readFileSync('public/data/flora_f1.json', 'utf8')) as FloraAsset;
-const ASSET = comRaizes({ meshes: { ...BASE.meshes, ...F1.meshes } });
-const FLORAS = prepararJanela(96, 144, 42, chunksDaJanela(96, 144), [], resumoDaFlora(ASSET as never), { semGrama: true }).floras!;
+// entra na prova. O plano vem do preparo do Worker, com a flora do jogo.
+const ASSET = floraDoJogo();
+const FLORAS = prepararJanela(96, 144, 42, chunksDaJanela(96, 144), [], resumoDaFlora(ASSET), { semGrama: true }).floras!;
 const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
 
 function montar() {
   vi.stubGlobal('fetch', vi.fn(async (url: string) =>
     String(url).includes('flora_t3') ? new Response(T3_JSON, { status: 200 }) : new Response('', { status: 404 })));
   vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
-  const sistema = criarSistemaFlora({
-    asset: ASSET,
-    wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
-    folhagem: criarFolhagem(folhagemJson),
-    oclusao: criarOclusao(camera3dJson),
-    chao: {} as ChaoUniforms,
-  });
+  const sistema = criarFloraDeTeste(ASSET);
   const malhas = FLORAS.flatMap((f) => sistema.montarPreparada(f.flora).grupo.children as THREE.InstancedMesh[]);
   return {
     sistema,

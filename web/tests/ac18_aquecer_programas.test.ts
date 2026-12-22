@@ -1,18 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import floraJson from '../public/data/flora.json';
-import f1Json from '../public/data/flora_f1.json';
-import folhagemJson from '../../dados/folhagem.json';
-import camera3dJson from '../../dados/camera3d.json';
-import { criarSistemaFlora, resumoDaFlora, validarFlora, type FloraAsset } from '../src/flora_detalhada';
-import { criarFolhagem } from '../src/folhagem_view';
-import { criarOclusao } from '../src/oclusao_view';
-import type { ChaoUniforms } from '../src/chao_view';
+import { resumoDaFlora } from '../src/flora_detalhada';
 import { origemDoSelo } from '../src/mundo_chunks';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { TIPOS_FLORA } from '../src/sim/flora_plano';
 import { aquecimentosRegistrados, prepararAquecimentos, registrarAquecimento, soltarAquecimento } from '../src/aquecer_programas';
 import { aquecerJanelaInteira } from '../src/aquecer_boot';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /**
  * AC18: os programas que o jogo compilava no meio da partida (registro de
@@ -23,17 +17,9 @@ import { aquecerJanelaInteira } from '../src/aquecer_boot';
 
 const SEMENTE = 42;
 const ORIGEM = origemDoSelo(SEMENTE);
-const ASSET: FloraAsset = { meshes: { ...(floraJson as unknown as FloraAsset).meshes, ...validarFlora(f1Json).meshes } };
+const ASSET = floraDoJogo();
 
-function sistema() {
-  return criarSistemaFlora({
-    asset: ASSET,
-    wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
-    folhagem: criarFolhagem(folhagemJson),
-    oclusao: criarOclusao(camera3dJson),
-    chao: {} as ChaoUniforms,
-  });
-}
+const sistema = () => criarFloraDeTeste(ASSET);
 
 /** As combinações (material de cor, material de sombra) das malhas da flora de um grupo. */
 function combinacoes(g: THREE.Object3D): Set<string> {

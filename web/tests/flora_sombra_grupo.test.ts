@@ -5,24 +5,15 @@
  * pela do primeiro item da malha no chunk.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { comRaizes, criarSistemaFlora, type FloraAsset } from '../src/flora_detalhada';
 import { craterasDoChunk, entradaFloraDoChunk, floraTipada, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import { DENSIDADE_SUB_BOSQUE_JOGO, chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { relevoDoChunkNaJanela } from '../src/sim/mapa/margem_chunk';
-import { criarFolhagem } from '../src/folhagem_view';
-import { criarOclusao } from '../src/oclusao_view';
-import type { ChaoUniforms } from '../src/chao_view';
-import folhagemJson from '../../dados/folhagem.json';
-import camera3dJson from '../../dados/camera3d.json';
-import * as THREE from 'three';
+import type * as THREE from 'three';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
-const ler = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
-const ASSET = comRaizes({
-  meshes: { ...ler('public/data/flora.json').meshes, ...ler('public/data/flora_f1.json').meshes },
-}) as FloraAsset;
+const ASSET = floraDoJogo();
 const RESUMO = resumoDaFlora(ASSET);
 
 /** Os planos dos chunks da janela, como o Worker e a cena os fazem. */
@@ -88,13 +79,7 @@ describe('floraTipada: a sombra de cada item é a da regra dele', () => {
       const r = q.itens.filter((it) => it.tipo === 'rocha');
       return r.some((a) => r.some((b) => a.malha === b.malha && a.sombra !== b.sombra));
     })!;
-    const sistema = criarSistemaFlora({
-      asset: ASSET,
-      wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
-      folhagem: criarFolhagem(folhagemJson),
-      oclusao: criarOclusao(camera3dJson),
-      chao: {} as ChaoUniforms,
-    });
+    const sistema = criarFloraDeTeste(ASSET);
     const cena = sistema.montarPreparada(floraTipada(p));
     const pedras = cena.grupo.children.filter((o) => o.userData.tipo === 'rocha') as THREE.InstancedMesh[];
     const conta = (sombra: boolean): number => pedras.filter((o) => o.castShadow === sombra).reduce((n, o) => n + o.count, 0);

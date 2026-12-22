@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
 import { FAIXAS_PORTE, FAIXA_MAX, LARGURA_EXPOENTE, porteDaArvore } from '../src/sim/mapa/porte';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { ESCALA_ARVORE, resumoDaFlora, type FloraTipada } from '../src/sim/flora_plano';
-import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import { COMPRIMENTO_CAIDO, PREFIXO_GALHO, malhasDeCaidos } from '../src/sim/caidos_malha';
 import { CURVA_FATOR, CURVA_SOBE, curvarPonto, direcaoLocal } from '../src/sim/curva_arvore';
 import { INCLINA_MAX, INCLINA_MIN } from '../src/sim/mapa/beira_mata';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { floraDoJogo } from './apoio/flora';
 
 /**
  * T1 + L5 — a regra do porte, dos troncos caídos e da curva da beira, provada
@@ -22,10 +21,8 @@ const JANELAS: ReadonlyArray<[number, number, number]> = [
   [1234, -64, 32],
 ];
 
-const base = JSON.parse(readFileSync('public/data/flora.json', 'utf8')) as FloraAsset;
-const f1 = JSON.parse(readFileSync('public/data/flora_f1.json', 'utf8')) as FloraAsset;
-const ASSET = comRaizes({ meshes: { ...base.meshes, ...f1.meshes } });
-const RESUMO = resumoDaFlora(ASSET as never);
+const ASSET = floraDoJogo();
+const RESUMO = resumoDaFlora(ASSET);
 
 /** Raio do tronco vivo (unidades da malha): o 10º percentil do anel de 0,6–1,6 de altura. */
 function raioDoTronco(nome: string): number {

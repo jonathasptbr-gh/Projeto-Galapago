@@ -1,16 +1,12 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import camera3dJson from '../../dados/camera3d.json';
-import folhagemJson from '../../dados/folhagem.json';
-import type { ChaoUniforms } from '../src/chao_view';
 import { ajustarCartoesT3, lerContornosT3, validarFloraT3 } from '../src/copa_t3_view';
 import { geometriaDaSombraSimples, simplificarCopaDaSombra } from '../src/copa_sombra_simples';
-import { carregarFloraF1, criarSistemaFlora, definirCartaoAjustadoCopas, definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
-import { criarFolhagem } from '../src/folhagem_view';
+import { carregarFloraF1, definirCartaoAjustadoCopas, definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
-import { criarOclusao } from '../src/oclusao_view';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /**
  * D-L3 revertido (operador, 2026-12-14, no aparelho): "Volte para a sombra
@@ -48,13 +44,9 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     }));
     vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
     const asset = (await carregarFloraF1())!;
-    const sistema = criarSistemaFlora({
-      asset,
-      wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
-      folhagem: criarFolhagem(folhagemJson),
-      oclusao: criarOclusao(camera3dJson),
-      chao: {} as ChaoUniforms,
-    });
+    // O asset dos testes da flora é o que o jogo carrega.
+    expect(floraDoJogo()).toEqual(asset);
+    const sistema = criarFloraDeTeste(asset);
     const cena = sistema.montar(MAPA, VEGETACAO);
     await new Promise((r) => setTimeout(r, 20));
 

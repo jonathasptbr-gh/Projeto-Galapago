@@ -7,15 +7,11 @@
  * cenário vivo crescem na mata.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
 import { gerarVegetacao, type VegetacaoMapa } from '../src/sim/mapa/vegetacao';
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO } from '../src/sim/mapa/preparo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { floraTipada, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
-import { comRaizes, f2DoEstilo, type FloraAsset } from '../src/flora_detalhada';
-import { ancorasDoCaido } from '../src/sim/flora_f2';
-import { ancorasDoAsset } from '../src/sim/frutos';
 import { ESPECIES_F2, malhaDaEspecieF2 } from '../src/sim/flora_f2';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { plantasDaBeiraDoRelevo, aguaComBordaEm, moitasDaMataDoRelevo } from '../src/sim/mapa/relevo';
@@ -26,19 +22,9 @@ import {
   BEIRA_EXTRA, CHAO_MATA, ESCALA_EXTRA, FATOR_CHAO_MATA_PADRAO, camadasExtras, definirFatorChaoMata, fatorChaoMataInicial, lerFatorChaoMata,
   proximoFatorChaoMata,
 } from '../src/sim/chao_mata';
+import { floraDoJogo } from './apoio/flora';
 
-const ler = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
-const base = ler('public/data/flora.json') as FloraAsset;
-const f1 = ler('public/data/flora_f1.json') as FloraAsset;
-const estilo = ler('public/data/flora_estilo.json');
-const F2 = f2DoEstilo({ meshes: estilo.meshes, ancoras: estilo.meta.ancoras });
-const TODAS = comRaizes({ meshes: { ...base.meshes, ...f1.meshes, ...F2.meshes } });
-const CAIDOS: Record<string, number[][]> = {};
-for (const nome of Object.keys(TODAS.meshes)) {
-  if (nome.startsWith('Troncos_caidos')) CAIDOS[nome] = ancorasDoCaido(estilo.meshes[nome] ?? TODAS.meshes[nome]);
-}
-const ANCORAS = { ...ancorasDoAsset((f1.meta as { ancoras: Record<string, number[][]> }).ancoras, f1.meshes), ...F2.ancoras, ...CAIDOS };
-const RESUMO = resumoDaFlora({ ...TODAS, ancoras: ANCORAS } as never);
+const RESUMO = resumoDaFlora(floraDoJogo());
 
 const JANELAS: ReadonlyArray<[number, number, number]> = [[42, 96, 144], [7, 48, 48], [1234, -64, 32], [99, 160, -96]];
 const mapas = new Map<string, { mapa: MapaGerado; veg: VegetacaoMapa }>();

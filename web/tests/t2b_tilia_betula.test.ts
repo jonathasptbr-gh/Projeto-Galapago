@@ -3,12 +3,12 @@ import { lerComCopas } from './copas_classicas';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { ESCALA_ARVORE, faixaYDaMalha, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
-import { comRaizes } from '../src/flora_detalhada';
-import { ENTERRA_PE, PE_SEM_RAIZ, encaixeDaMalha, engrossarTroncosF1, peDaMalha } from '../src/sim/tronco_grosso';
+import { ENTERRA_PE, PE_SEM_RAIZ, encaixeDaMalha, peDaMalha } from '../src/sim/tronco_grosso';
 import { CURVA_FATOR, curvarPonto, type CurvaArvore } from '../src/sim/curva_arvore';
 import { INCLINA_MAX, INCLINA_MIN } from '../src/sim/mapa/beira_mata';
-import { ancorasDoAsset, contagemVazia, fenologiaDe, indiceDaEspecie, novosBuffersFruto, PASSO_FRUTO, preencherFrutos } from '../src/sim/frutos';
+import { contagemVazia, fenologiaDe, indiceDaEspecie, novosBuffersFruto, PASSO_FRUTO, preencherFrutos } from '../src/sim/frutos';
 import { ESPECIES as ESPECIES_NATUREZA } from '../src/sim/natureza';
+import { floraDoJogo } from './apoio/flora';
 
 /**
  * T2b (operador, 2026-12-14): a figueira vira **tília** (copa larga em domo,
@@ -24,11 +24,10 @@ const JANELAS: ReadonlyArray<[number, number, number]> = [
 ];
 type Malha = { v: number[]; c: string[]; tri: number };
 // Fim das copas de reserva: a forma da copa clássica se mede na oficina.
-const ler = lerComCopas;
-const F0 = ler('flora.json'), F1 = ler('flora_f1.json');
-const MESHES: Record<string, Malha> = { ...comRaizes(F0).meshes, ...engrossarTroncosF1(F1.meshes) } as never;
-const ANCORAS = { ...ancorasDoAsset(F0.meta.ancoras, F0.meshes), ...ancorasDoAsset(F1.meta.ancoras, F1.meshes) };
-const RESUMO = resumoDaFlora({ meshes: MESHES, ancoras: ANCORAS } as never);
+const F0 = lerComCopas('flora.json');
+const ASSET = floraDoJogo({ estilo: false, ler: lerComCopas });
+const MESHES = ASSET.meshes as Record<string, Malha>, ANCORAS = ASSET.ancoras!;
+const RESUMO = resumoDaFlora(ASSET);
 
 const planos = new Map<string, PlanoFlora>();
 function plano(s: number, x: number, z: number) {

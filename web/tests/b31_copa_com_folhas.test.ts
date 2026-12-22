@@ -2,12 +2,9 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import calendarioJson from '../../dados/calendario.json';
-import camera3dJson from '../../dados/camera3d.json';
 import folhagemJson from '../../dados/folhagem.json';
 import floraJson from '../public/data/flora.json';
-import type { ChaoUniforms } from '../src/chao_view';
 import {
-  criarSistemaFlora,
   definirFolhagemT3,
   falhasDaCopa,
   instalarQuedaSeguraT3,
@@ -17,10 +14,10 @@ import {
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
-import { criarOclusao } from '../src/oclusao_view';
 import { PERFIS, type NomeQualidade } from '../src/qualidade';
 import { fracaoDoAno } from '../src/sim/frutos';
 import { Tempo, segundosDoJogoNovo } from '../src/sim/tempo';
+import { criarFloraDeTeste } from './apoio/flora';
 
 /**
  * B31 (operador, 2026-12-14): "as folhas das árvores não estão aparecendo".
@@ -100,13 +97,7 @@ const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
 
 function montarCopas() {
-  const sistema = criarSistemaFlora({
-    asset: floraJson as unknown as FloraAsset,
-    wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
-    folhagem: criarFolhagem(folhagemJson),
-    oclusao: criarOclusao(camera3dJson),
-    chao: {} as ChaoUniforms,
-  });
+  const sistema = criarFloraDeTeste(floraJson as unknown as FloraAsset);
   const cena = sistema.montar(MAPA, VEGETACAO);
   const copas = cena.grupo.children.filter((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh[];
   expect(copas.length).toBeGreaterThan(0);

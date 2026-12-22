@@ -30,7 +30,7 @@ const JANELAS: ReadonlyArray<[number, number, number]> = [
 const base = lerComCopas('flora.json') as FloraAsset;
 const f1 = lerComCopas('flora_f1.json') as FloraAsset;
 const BRUTAS = (f1.meta as { ancoras: Record<string, number[][]> }).ancoras;
-/** As âncoras como o jogo as usa: na casca da copa (`carregarFloraF1`). */
+/** Só as âncoras da F1, na casca da copa: os casos contam os frutos dessas árvores (com a tília e os cogumelos, `floraDoJogo`). */
 const ANCORAS = ancorasDoAsset(BRUTAS, f1.meshes);
 const RESUMO = resumoDaFlora({ ...comRaizes({ meshes: { ...base.meshes, ...f1.meshes } }), ancoras: ANCORAS } as never);
 

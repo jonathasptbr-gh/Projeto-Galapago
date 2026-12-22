@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { chunksDaJanela, prepararJanela, type FloraChunk } from '../src/sim/mapa/preparo';
 import { resumoDaFlora } from '../src/sim/flora_plano';
-import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
+import { montarFloraBase } from '../src/flora_detalhada';
 import {
   COPA_CAIDA, MEDIDA_RAIZ, PREFIXO_RECENTE, RAIZES_ANTIGA, RAIZES_RECENTE, RECENTE,
   TOPO_DO_CAPIM, ergueRecente, malhasDeCaidos,
@@ -12,6 +11,8 @@ import {
   troncoAntigoEm, type FormaCaida,
 } from '../src/sim/caidas';
 import { habitatEm, type MundoMicro } from '../src/sim/microfauna';
+import { lerNomeDaCopaCaida } from '../src/sim/copa_deitada';
+import { floraDoJogo, lerDado } from './apoio/flora';
 
 /**
  * R6 (conceito fechado em 2026-12-17) — árvores caídas em dois tipos: a
@@ -19,10 +20,8 @@ import { habitatEm, type MundoMicro } from '../src/sim/microfauna';
  * raízes sem torrão); as raízes novas; e para que servem (abrigo, ponte,
  * habitat das larvas; a forma para o obstáculo do R7).
  */
-const base = JSON.parse(readFileSync('public/data/flora.json', 'utf8')) as FloraAsset;
-const f1 = JSON.parse(readFileSync('public/data/flora_f1.json', 'utf8')) as FloraAsset;
-const ASSET = comRaizes({ meshes: { ...base.meshes, ...f1.meshes } });
-const RESUMO = resumoDaFlora(ASSET as never);
+const ASSET = floraDoJogo();
+const RESUMO = resumoDaFlora(ASSET);
 const RECENTE_0 = `${PREFIXO_RECENTE}_0`;
 
 const JANELAS: ReadonlyArray<[number, number, number]> = [[42, 96, 144], [7, 48, 48], [1234, -64, 32]];
@@ -72,13 +71,34 @@ describe('R6 — a regra: 1 recente para 3 antigas, e não envelhece', () => {
   });
 
   it('um asset sem as malhas da recente faz todas antigas e nenhuma copa deitada', () => {
-    const comTudo = comRaizes({ meshes: { ...base.meshes } });
+    const comTudo = montarFloraBase(lerDado('flora.json'));
     const semRecente = { meshes: Object.fromEntries(Object.entries(comTudo.meshes).filter(([k]) => !k.startsWith(PREFIXO_RECENTE))) };
     const [s, x, z] = JANELAS[0];
     const fl = prepararJanela(x, z, s, chunksDaJanela(x, z), [], resumoDaFlora(semRecente as never), { semGrama: true }).floras!;
     expect(fl.flatMap((f) => f.caidas).length).toBeGreaterThan(0);
     expect(fl.flatMap((f) => f.caidas).every((c) => c.tipo === 'antiga')).toBe(true);
     expect(fl.flatMap((f) => f.flora.grupos).some((g) => g.tipo === 'copa_caida')).toBe(false);
+  });
+});
+
+describe('B49b — o plano: a copa deitada é a da árvore que caiu', () => {
+  it('cada copa deitada nas janelas leva uma copa Folhas_* da espécie, e a forma bate com ela', () => {
+    let n = 0;
+    for (const [s, x, z] of JANELAS) {
+      for (const f of floras(s, x, z)) {
+        for (const g of f.flora.grupos) {
+          if (g.tipo !== 'copa_caida') continue;
+          n++;
+          const { base: forma, copa } = lerNomeDaCopaCaida(g.malha);
+          expect(copa).toMatch(/^Folhas_/);
+          expect(ASSET.meshes[copa!]).toBeDefined();
+          if (forma.endsWith('_salgueiro')) expect(copa).toMatch(/^Folhas_Salgueiro_/);
+          if (forma.endsWith('_conifera')) expect(copa).toMatch(/^Folhas_Conifera_/);
+          if (forma.endsWith('_folhosa')) expect(copa).not.toMatch(/^Folhas_(Salgueiro|Conifera)_/);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(0);
   });
 });
 

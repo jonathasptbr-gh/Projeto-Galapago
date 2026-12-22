@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
-import { resumoDaFlora } from '../src/sim/flora_plano';
-import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import { PREFIXO_COPA_CAIDA, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
 import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida, rarearCopa } from '../src/sim/copa_deitada';
 import type { MalhaT3 } from '../src/copa_t3_view';
@@ -11,13 +8,9 @@ import type { MalhaT3 } from '../src/copa_t3_view';
  * B49b (teste guiado do B49, operador, 2026-12-17): "as folhas não são a mesma
  * folhagem da mata, devem ser o mesmo estilo". A copa deitada da caída
  * recente é a copa em pé da espécie (atlas, cor, billboard), só deitada e
- * assentada acima do capim.
+ * assentada acima do capim. O plano dela nas janelas está em `r6_caidas.test.ts`.
  */
 const T3 = (JSON.parse(readFileSync('public/data/flora_t3.json', 'utf8')) as { meshes: Record<string, MalhaT3> }).meshes;
-const base = JSON.parse(readFileSync('public/data/flora.json', 'utf8')) as FloraAsset;
-const f1 = JSON.parse(readFileSync('public/data/flora_f1.json', 'utf8')) as FloraAsset;
-const ASSET = comRaizes({ meshes: { ...base.meshes, ...f1.meshes } });
-const RESUMO = resumoDaFlora(ASSET as never);
 
 describe('B49b — o nome da copa deitada', () => {
   it('leva a forma (a malha do R6) e a copa da espécie', () => {
@@ -93,27 +86,6 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
       expect(f[1] * g[0] - f[0] * g[1] + f[2] * g[2]).toBeGreaterThan(0);
     }
     expect(total).toBeGreaterThan(400);
-  });
-});
-
-describe('B49b — o plano: a copa deitada é a da árvore que caiu', () => {
-  it('cada copa deitada nas janelas leva uma copa Folhas_* da espécie, e a forma bate com ela', () => {
-    let n = 0;
-    for (const [s, x, z] of [[42, 96, 144], [7, 48, 48], [1234, -64, 32]] as const) {
-      for (const f of prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO, { semGrama: true }).floras!) {
-        for (const g of f.flora.grupos) {
-          if (g.tipo !== 'copa_caida') continue;
-          n++;
-          const { base: forma, copa } = lerNomeDaCopaCaida(g.malha);
-          expect(copa).toMatch(/^Folhas_/);
-          expect(ASSET.meshes[copa!]).toBeDefined();
-          if (forma.endsWith('_salgueiro')) expect(copa).toMatch(/^Folhas_Salgueiro_/);
-          if (forma.endsWith('_conifera')) expect(copa).toMatch(/^Folhas_Conifera_/);
-          if (forma.endsWith('_folhosa')) expect(copa).not.toMatch(/^Folhas_(Salgueiro|Conifera)_/);
-        }
-      }
-    }
-    expect(n).toBeGreaterThan(0);
   });
 });
 

@@ -6,7 +6,6 @@
  * Nenhuma coordenada fixa: sementes e janelas variadas, procurando o caso.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import camera3dJson from '../../dados/camera3d.json';
 import folhagemJson from '../../dados/folhagem.json';
@@ -17,32 +16,22 @@ import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { planejarFlora, resumoDaFlora, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
-import { comRaizes, criarMateriaisFlora, f2DoEstilo, FORMAS_F2, type FloraAsset } from '../src/flora_detalhada';
+import { criarMateriaisFlora, FORMAS_F2 } from '../src/flora_detalhada';
 import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import { criarUniformesPassagem } from '../src/flora_vento';
 import type { ChaoUniforms } from '../src/chao_view';
 import {
-  ancorasDoCaido, BLOCO_F2, COGUMELOS_F2, ESPECIES_F2, MAX_F2_POR_BLOCO, biomaNoPonto, especieDaMalhaF2, especiesDoBloco, malhaDaEspecieF2,
+  BLOCO_F2, COGUMELOS_F2, ESPECIES_F2, MAX_F2_POR_BLOCO, biomaNoPonto, especieDaMalhaF2, especiesDoBloco, malhaDaEspecieF2,
 } from '../src/sim/flora_f2';
 import {
-  ancorasDoAsset, estadoDoFruto, fenologiaDe, indiceDaEspecie, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, contagemVazia,
+  estadoDoFruto, fenologiaDe, indiceDaEspecie, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, contagemVazia,
   type FaseFruto,
 } from '../src/sim/frutos';
+import { floraDoJogo } from './apoio/flora';
 
-const ler = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
-const base = ler('public/data/flora.json') as FloraAsset;
-const f1 = ler('public/data/flora_f1.json') as FloraAsset;
-const estilo = ler('public/data/flora_estilo.json');
-const F2 = f2DoEstilo({ meshes: estilo.meshes, ancoras: estilo.meta.ancoras });
-const TODAS = comRaizes({ meshes: { ...base.meshes, ...f1.meshes, ...F2.meshes } });
-/** As âncoras do ostra na casca de cada tronco caído (a malha do estilo, como o jogo). */
-const CAIDOS: Record<string, number[][]> = {};
-for (const nome of Object.keys(TODAS.meshes)) {
-  if (nome.startsWith('Troncos_caidos')) CAIDOS[nome] = ancorasDoCaido(estilo.meshes[nome] ?? TODAS.meshes[nome]);
-}
-const ANCORAS = { ...ancorasDoAsset((f1.meta as { ancoras: Record<string, number[][]> }).ancoras, f1.meshes), ...F2.ancoras, ...CAIDOS };
-const RESUMO = resumoDaFlora({ ...TODAS, ancoras: ANCORAS } as never);
+const ASSET = floraDoJogo();
+const RESUMO = resumoDaFlora(ASSET);
 
 /** Janelas: a 1234 tem serra (mirtilo), a 7 é campo (amora, rosa); a 7 deslocada confere a costura. */
 const JANELAS: ReadonlyArray<[number, number, number]> = [[7, 48, 48], [1234, -64, 32], [7, 80, 48]];
@@ -87,7 +76,7 @@ describe('item 3 — espécies F2 (dados e malhas)', () => {
     expect(ESPECIES_F2.map((e) => e.chave).sort()).toEqual(['amora', 'azevinho', 'cenoura', 'framboesa', 'mirtilo', 'morango', 'rosa_mosqueta']);
     for (const e of ESPECIES_F2) {
       const nome = malhaDaEspecieF2(e);
-      const m = F2.meshes[nome] as { v: number[]; n?: number[]; tri?: number };
+      const m = ASSET.meshes[nome] as { v: number[]; n?: number[]; tri?: number };
       expect(m, nome).toBeTruthy();
       expect(m.n?.length, nome).toBe(m.v.length);
       expect(m.tri!, nome).toBeLessThanOrEqual(260);
@@ -96,7 +85,7 @@ describe('item 3 — espécies F2 (dados e malhas)', () => {
       // As âncoras ficam dentro da moita (na altura e no alcance dela).
       let h = 0, r = 0;
       for (let i = 0; i < m.v.length; i += 3) { h = Math.max(h, m.v[i + 1]); r = Math.max(r, Math.hypot(m.v[i], m.v[i + 2])); }
-      const anc = F2.ancoras[nome];
+      const anc = ASSET.ancoras![nome];
       expect(anc.length, nome).toBeGreaterThanOrEqual(3);
       for (const a of anc) {
         expect(a[1]).toBeGreaterThan(0);
@@ -269,7 +258,8 @@ describe('item 3 — cogumelos por nicho', () => {
   });
 
   it('todo tronco caído tem âncoras de ostra no flanco, ao longo do comprimento', () => {
-    for (const [nome, anc] of Object.entries(CAIDOS)) {
+    for (const nome of Object.keys(ASSET.meshes).filter((n) => n.startsWith('Troncos_caidos'))) {
+      const anc = ASSET.ancoras![nome] ?? [];
       expect(anc.length, nome).toBeGreaterThanOrEqual(4);
       const xs = anc.map((a) => a[0]);
       expect(Math.max(...xs) - Math.min(...xs), nome).toBeGreaterThan(1.5);

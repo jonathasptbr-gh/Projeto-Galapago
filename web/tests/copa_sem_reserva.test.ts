@@ -1,26 +1,18 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import camera3dJson from '../../dados/camera3d.json';
-import folhagemJson from '../../dados/folhagem.json';
-import type { ChaoUniforms } from '../src/chao_view';
 import {
   carregarCopasDaQualidade,
-  comRaizes,
-  criarSistemaFlora,
   definirFolhagemT3,
   falhasDaCopa,
   reiniciarFolhagemT3ParaTeste,
-  validarFlora,
   type FloraAsset,
 } from '../src/flora_detalhada';
-import { criarFolhagem } from '../src/folhagem_view';
-import { criarOclusao } from '../src/oclusao_view';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
-import { ancoraNaCasca, ancorasDoAsset } from '../src/sim/frutos';
-import { engrossarTroncosF1 } from '../src/sim/tronco_grosso';
+import { ancoraNaCasca } from '../src/sim/frutos';
+import { criarFloraDeTeste, floraDoJogo, lerDado } from './apoio/flora';
 import { COPAS_CLASSICAS, lerComCopas } from './copas_classicas';
 
 /**
@@ -31,18 +23,10 @@ import { COPAS_CLASSICAS, lerComCopas } from './copas_classicas';
  */
 
 const oficina = await import(/* @vite-ignore */ new URL('../../tools/flora/copa_resumo.mjs', import.meta.url).href);
-const ler = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'));
 
-/** O asset como o jogo o monta (\`carregarFloraDetalhada\` + \`carregarFloraF1\`, sem o estilo). */
-function assetDoJogo(f0: FloraAsset, f1: FloraAsset): FloraAsset {
-  const base = comRaizes(validarFlora(f0));
-  const ancorasBase = ancorasDoAsset(f0.meta!.ancoras as Record<string, number[][]>, base.meshes);
-  const novos = engrossarTroncosF1(validarFlora(f1).meshes);
-  const ancoras = { ...ancorasBase, ...ancorasDoAsset(f1.meta!.ancoras as Record<string, number[][]>, f1.meshes) };
-  return { meta: base.meta, meshes: { ...base.meshes, ...novos }, ancoras };
-}
-const NOVO = assetDoJogo(ler('flora.json'), ler('flora_f1.json'));
-const ANTIGO = assetDoJogo(lerComCopas('flora.json'), lerComCopas('flora_f1.json'));
+// Só as árvores F0 e F1: a copa clássica não passa pelo estilo.
+const NOVO = floraDoJogo({ estilo: false });
+const ANTIGO = floraDoJogo({ estilo: false, ler: lerComCopas });
 
 describe('fim das copas de reserva — nada visível muda', () => {
   it('a âncora na casca da oficina é a mesma conta do jogo (ancoraNaCasca)', () => {
@@ -57,7 +41,8 @@ describe('fim das copas de reserva — nada visível muda', () => {
   it('o resumo do asset (o que vai ao Worker) é igual ao de antes, copa por copa', () => {
     expect(resumoDaFlora(NOVO)).toEqual(resumoDaFlora(ANTIGO));
     expect(NOVO.ancoras).toEqual(ANTIGO.ancoras);
-    // Os troncos engrossados pela altura da copa saem iguais.
+    // Os troncos engrossados pela altura da copa saem iguais (e engrossam: o da F1 não é o do arquivo).
+    expect(NOVO.meshes.Troncos_Castanheiro_0.v).not.toEqual(lerDado('flora_f1.json').meshes.Troncos_Castanheiro_0.v);
     for (const nome of Object.keys(NOVO.meshes).filter((n) => /^Troncos_(?!caidos)/.test(n))) {
       expect(NOVO.meshes[nome].v, nome).toEqual(ANTIGO.meshes[nome].v);
     }
@@ -75,12 +60,12 @@ describe('fim das copas de reserva — nada visível muda', () => {
 
   it('os arquivos do jogo: copa clássica só como resumo, copas em cartões à parte', () => {
     for (const f of ['flora.json', 'flora_f1.json']) {
-      for (const [nome, m] of Object.entries(ler(f).meshes as Record<string, { v: number[] }>)) {
+      for (const [nome, m] of Object.entries(lerDado(f).meshes as Record<string, { v: number[] }>)) {
         if (nome.startsWith('Folhas_')) expect(m.v, `${f} ${nome}`).toEqual([]);
       }
     }
-    expect(Object.keys(ler('flora_estilo.json').meshes).some((n) => n.startsWith('Folhas_'))).toBe(false);
-    expect(Object.keys(ler('flora_estilo_copas.json').meshes).sort()).toEqual(Object.keys(ler('flora_t3.json').meshes).sort());
+    expect(Object.keys(lerDado('flora_estilo.json').meshes).some((n) => n.startsWith('Folhas_'))).toBe(false);
+    expect(Object.keys(lerDado('flora_estilo_copas.json').meshes).sort()).toEqual(Object.keys(lerDado('flora_t3.json').meshes).sort());
   });
 });
 
@@ -133,13 +118,7 @@ describe('fim das copas de reserva — cada qualidade baixa só a sua copa', () 
   it('a troca de qualidade não deixa árvore sem copa: a T3 fica até a do estilo chegar, e volta', async () => {
     servir({ segurarCopas: true });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const sistema = criarSistemaFlora({
-      asset: ler('flora.json') as FloraAsset,
-      wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
-      folhagem: criarFolhagem(folhagemJson),
-      oclusao: criarOclusao(camera3dJson),
-      chao: {} as ChaoUniforms,
-    });
+    const sistema = criarFloraDeTeste(lerDado('flora.json') as FloraAsset);
     const origem = origemDoSelo(42);
     const mapa = gerarJanela(origem[0], origem[1], 42);
     const cena = sistema.montar(mapa, gerarVegetacaoDaJanela(mapa));

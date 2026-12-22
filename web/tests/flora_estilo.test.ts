@@ -1,13 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import camera3dJson from '../../dados/camera3d.json';
-import folhagemJson from '../../dados/folhagem.json';
-import { criarFolhagem } from '../src/folhagem_view';
-import { criarOclusao } from '../src/oclusao_view';
-import type { ChaoUniforms } from '../src/chao_view';
 import {
   aplicarCopaEsferica,
-  criarSistemaFlora,
   definirFolhagemT3,
   reiniciarFolhagemT3ParaTeste,
   validarFloraEstilo,
@@ -18,21 +12,12 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import floraJson from '../public/data/flora.json';
 import estiloJson from '../public/data/flora_estilo.json';
 import copasJson from '../public/data/flora_estilo_copas.json';
+import { criarFloraDeTeste } from './apoio/flora';
 
 const ASSET = floraJson as unknown as FloraAsset;
 const ORIGEM = origemDoSelo(42);
 const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], 42);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
-
-function sistema() {
-  return criarSistemaFlora({
-    asset: ASSET,
-    wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.4 } },
-    folhagem: criarFolhagem(folhagemJson),
-    oclusao: criarOclusao(camera3dJson),
-    chao: {} as ChaoUniforms,
-  });
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -72,7 +57,7 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
       pedidos.push(String(url));
       return new Response(JSON.stringify(String(url).includes('flora_estilo_copas') ? copasJson : estiloJson));
     }));
-    const s = sistema();
+    const s = criarFloraDeTeste(ASSET);
     const cena = s.montar(MAPA, VEGETACAO);
     const copa = cena.grupo.children.find((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh;
     const nome = copa.userData.malha as string;

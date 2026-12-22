@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import caidasJson from '../../dados/caidas.json';
 import { chunksDaJanela, DENSIDADE_SUB_BOSQUE_JOGO, prepararJanela, type FloraChunk } from '../src/sim/mapa/preparo';
 import { caidaProvavel, caidaSeriaPonte, resumoDaFlora } from '../src/sim/flora_plano';
-import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import { CAIDAS_DADOS, PROPORCAO_RECENTE, caidaMaisPerto, ponteDeCaidas, ponteFica, type FormaCaida } from '../src/sim/caidas';
 import { TRONCO_PROB } from '../src/sim/mapa/beira_mata';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
+import { floraDoJogo } from './apoio/flora';
 
 /**
  * B49 (operador, 2026-12-17, sobre a 0.1.122): (a) a copa deitada da recente
@@ -17,9 +16,8 @@ import { alturaChao } from '../src/sim/mapa/altura_jogo';
  * em volta do início (0,058 km²): antes 133 caídas no chão, 24 no rio, 42
  * pontes.
  */
-const base = JSON.parse(readFileSync('public/data/flora.json', 'utf8')) as FloraAsset;
-const f1 = JSON.parse(readFileSync('public/data/flora_f1.json', 'utf8')) as FloraAsset;
-const RESUMO = resumoDaFlora(comRaizes({ meshes: { ...base.meshes, ...f1.meshes } }) as never);
+// Só as árvores: as plantas da F2 não mudam as caídas e encarecem as 9 janelas.
+const RESUMO = resumoDaFlora(floraDoJogo({ estilo: false }));
 const S = 42;
 /** As 3×3 janelas de 80 u em volta da janela do início (96, 144). */
 const JANELAS: ReadonlyArray<[number, number]> = [];

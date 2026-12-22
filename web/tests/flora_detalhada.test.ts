@@ -32,6 +32,7 @@ import {
 } from '../src/mundo_chunks';
 import { peDoTronco } from '../src/sim/flora_plano';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
+import { criarFloraDeTeste } from './apoio/flora';
 
 const SEMENTE = 42;
 const ORIGEM = origemDoSelo(SEMENTE);
@@ -296,13 +297,7 @@ describe('flora detalhada — densidade de árvores do jogo', () => {
 
 describe('flora detalhada — cena three sem WebGL', () => {
   it('monta um InstancedMesh por malha e desmonta sem soltar geometria', () => {
-    const sistema = criarSistemaFlora({
-      asset: ASSET,
-      wind: vento(),
-      folhagem: criarFolhagem(folhagemJson),
-      oclusao: criarOclusao(camera3dJson),
-      chao: {} as ChaoUniforms,
-    });
+    const sistema = criarFloraDeTeste(ASSET);
     const esferas = vi.spyOn(THREE.InstancedMesh.prototype, 'computeBoundingSphere');
     const cena = sistema.montar(MAPA, VEGETACAO);
     // A esfera de cada malha sai uma vez só, com as matrizes prontas (também na copa e na deitada).

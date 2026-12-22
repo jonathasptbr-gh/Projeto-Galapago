@@ -136,16 +136,21 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
       const url = urlDoArquivo('data/flora.json');
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      const lido = comRaizes(validarFlora(await resposta.json()));
-      // T2b: as âncoras de flor da tília (`meta.ancoras` do `flora.json`), na casca da copa.
-      const brutas = lido.meta?.ancoras as Record<string, number[][]> | undefined;
-      return brutas ? { ...lido, ancoras: ancorasDoAsset(brutas, lido.meshes) } : lido;
+      return montarFloraBase(await resposta.json());
     })().catch((erro: unknown) => {
       console.warn('[flora] asset detalhado indisponível; fica a mata simples da F6:', erro);
       return null;
     });
   }
   return promessaFlora;
+}
+
+/** O asset congelado a partir do `flora.json` lido (puro: o loader e os testes montam por aqui). */
+export function montarFloraBase(json: unknown): FloraAsset {
+  const lido = comRaizes(validarFlora(json));
+  // T2b: as âncoras de flor da tília (`meta.ancoras` do `flora.json`), na casca da copa.
+  const brutas = lido.meta?.ancoras as Record<string, number[][]> | undefined;
+  return brutas ? { ...lido, ancoras: ancorasDoAsset(brutas, lido.meshes) } : lido;
 }
 
 /**
@@ -188,9 +193,43 @@ export function validarFlora(json: unknown): FloraAsset {
 }
 
 /**
- * Árvores da F1 (oficiais desde 2026-12-04): somadas ao asset congelado, que
- * não muda. Falha vira `null` e o chamador fica com a flora de antes (a árvore
- * F1 cai na espécie-base, nunca some).
+ * Árvores da F1 (oficiais desde 2026-12-04) e plantas da F2 (`estilo`; null:
+ * sem ele, não há F2) somadas ao asset congelado, que não muda. Pura: o loader
+ * e os testes montam por aqui; lança se o `flora_f1.json` não serve.
+ */
+export function montarFloraF1(base: FloraAsset, f1Json: unknown, estilo: EstiloLido | null): FloraAsset {
+  const lidos = validarFlora(f1Json);
+  // T1: o pé do tronco das F1 engrossa por regra (`sim/tronco_grosso`).
+  const novos = { ...lidos, meshes: engrossarTroncosF1(lidos.meshes) };
+  for (const especie of ESPECIES_F1) {
+    if (variantesDaEspecie(novos, especie).length !== 2) throw new Error(`F1 sem par de variantes: ${especie}`);
+  }
+  for (const nome of Object.keys(novos.meshes)) {
+    if (base.meshes[nome]) throw new Error(`F1 colide com a malha congelada: ${nome}`);
+  }
+  // Item 2: as âncoras de fruto, levadas à casca da copa (`sim/frutos`).
+  const brutas = lidos.meta?.ancoras as Record<string, number[][]> | undefined;
+  // T2b: as âncoras da tília (F0) vêm do flora.json; as das F1, do flora_f1.json.
+  const ancorasF1 = { ...base.ancoras, ...(brutas ? ancorasDoAsset(brutas, lidos.meshes) : {}) };
+  const f2 = f2DoEstilo(estilo);
+  // F2: as âncoras do cogumelo-ostra na casca de cada tronco caído (a do estilo, se houver).
+  const caidos: Record<string, number[][]> = {};
+  for (const nome of Object.keys(base.meshes)) {
+    if (!nome.startsWith('Troncos_caidos')) continue;
+    const a = ancorasDoCaido(estilo?.meshes[nome] ?? base.meshes[nome]);
+    if (a.length) caidos[nome] = a;
+  }
+  const ancoras = { ...ancorasF1, ...f2.ancoras, ...caidos };
+  return {
+    meta: base.meta,
+    meshes: { ...base.meshes, ...novos.meshes, ...f2.meshes },
+    ...(Object.keys(ancoras).length ? { ancoras } : {}),
+  };
+}
+
+/**
+ * Busca e monta a flora do jogo. Falha vira `null` e o chamador fica com a
+ * flora de antes (a árvore F1 cai na espécie-base, nunca some).
  */
 let promessaF1: Promise<FloraAsset | null> | null = null;
 export function carregarFloraF1(): Promise<FloraAsset | null> {
@@ -205,35 +244,9 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
       const url = urlDoArquivo('data/flora_f1.json');
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      const lidos = validarFlora(await resposta.json());
-      // T1: o pé do tronco das F1 engrossa por regra (`sim/tronco_grosso`).
-      const novos = { ...lidos, meshes: engrossarTroncosF1(lidos.meshes) };
-      for (const especie of ESPECIES_F1) {
-        if (variantesDaEspecie(novos, especie).length !== 2) throw new Error(`F1 sem par de variantes: ${especie}`);
-      }
-      for (const nome of Object.keys(novos.meshes)) {
-        if (base.meshes[nome]) throw new Error(`F1 colide com a malha congelada: ${nome}`);
-      }
-      // Item 2: as âncoras de fruto, levadas à casca da copa (`sim/frutos`).
-      const brutas = lidos.meta?.ancoras as Record<string, number[][]> | undefined;
-      // T2b: as âncoras da tília (F0) vêm do flora.json; as das F1, do flora_f1.json.
-      const ancorasF1 = { ...base.ancoras, ...(brutas ? ancorasDoAsset(brutas, lidos.meshes) : {}) };
-      const lido = await estilo;
-      const f2 = f2DoEstilo(lido);
-      // F2: as âncoras do cogumelo-ostra na casca de cada tronco caído (a do estilo, se houver).
-      const caidos: Record<string, number[][]> = {};
-      for (const nome of Object.keys(base.meshes)) {
-        if (!nome.startsWith('Troncos_caidos')) continue;
-        const a = ancorasDoCaido(lido?.meshes[nome] ?? base.meshes[nome]);
-        if (a.length) caidos[nome] = a;
-      }
-      const ancoras = { ...ancorasF1, ...f2.ancoras, ...caidos };
+      const asset = montarFloraF1(base, await resposta.json(), await estilo);
       await copas;
-      return {
-        meta: base.meta,
-        meshes: { ...base.meshes, ...novos.meshes, ...f2.meshes },
-        ...(Object.keys(ancoras).length ? { ancoras } : {}),
-      };
+      return asset;
     })().catch((erro: unknown) => {
       console.warn('[flora] árvores F1 indisponíveis; fica a flora anterior:', erro);
       return null;
@@ -266,6 +279,11 @@ export interface EstiloLido {
   meshes: Record<string, MalhaFloraEstilo>;
   ancoras: Record<string, number[][]>;
 }
+/** Confere o `flora_estilo.json` e separa as malhas das âncoras. */
+export function lerEstilo(json: unknown): EstiloLido {
+  const meshes = validarFloraEstilo(json);
+  return { meshes, ancoras: (json as { meta?: Partial<EstiloLido> }).meta?.ancoras ?? {} };
+}
 let promessaEstilo: Promise<EstiloLido | null> | null = null;
 function carregarEstiloLido(): Promise<EstiloLido | null> {
   if (!promessaEstilo) {
@@ -273,9 +291,7 @@ function carregarEstiloLido(): Promise<EstiloLido | null> {
       const url = urlDoArquivo('data/flora_estilo.json');
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      const json = await resposta.json();
-      const ancoras = (json?.meta?.ancoras ?? {}) as Record<string, number[][]>;
-      return { meshes: validarFloraEstilo(json), ancoras };
+      return lerEstilo(await resposta.json());
     })().catch((erro: unknown) => {
       console.warn('[flora] flora_estilo.json indisponível; ficam as malhas do flora.json (e sem a F2):', erro);
       return null;

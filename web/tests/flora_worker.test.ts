@@ -1,22 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import floraJson from '../public/data/flora.json';
-import f1Json from '../public/data/flora_f1.json';
-import folhagemJson from '../../dados/folhagem.json';
-import camera3dJson from '../../dados/camera3d.json';
 import {
   craterasDoChunk,
-  criarSistemaFlora,
   entradaFloraDoChunk,
   planejarFlora,
   resumoDaFlora,
-  validarFlora,
   type FloraAsset,
   type PlanoFlora,
 } from '../src/flora_detalhada';
-import { criarFolhagem } from '../src/folhagem_view';
-import { criarOclusao } from '../src/oclusao_view';
-import type { ChaoUniforms } from '../src/chao_view';
 import { origemDoSelo } from '../src/mundo_chunks';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { DENSIDADE_SUB_BOSQUE_JOGO, buffersDePreparo, chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
@@ -26,6 +18,7 @@ import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { comporInclinado } from '../src/sim/flora_plano';
 import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /**
  * FLORA NO WORKER (2026-12-12) — o plano e as instâncias que o Worker manda
@@ -40,17 +33,7 @@ import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 const SEMENTE = 42;
 const ORIGEM = origemDoSelo(SEMENTE);
 const BASE = floraJson as unknown as FloraAsset;
-const UNIDA: FloraAsset = { meshes: { ...BASE.meshes, ...validarFlora(f1Json).meshes } };
-
-function sistemaDe(asset: FloraAsset) {
-  return criarSistemaFlora({
-    asset,
-    wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
-    folhagem: criarFolhagem(folhagemJson),
-    oclusao: criarOclusao(camera3dJson),
-    chao: {} as ChaoUniforms,
-  });
-}
+const UNIDA = floraDoJogo();
 
 /** Os chunks da janela com mais árvores (floresta), em ordem estável. */
 function chunksDeFloresta(quantos: number): Array<[number, number]> {
@@ -105,7 +88,7 @@ function conferir(asset: FloraAsset, edicoes: EdicaoRelevo[], chunks: Array<[num
   // O plano atravessa o Worker por transferência: os buffers estão na lista.
   const transferidos = new Set(buffersDePreparo(dados));
   expect(dados.floras).toHaveLength(chunks.length);
-  const sistema = sistemaDe(asset);
+  const sistema = criarFloraDeTeste(asset);
   let itens = 0;
   for (const f of dados.floras!) {
     expect(transferidos.has(f.flora.matrizes.buffer as ArrayBuffer)).toBe(true);
