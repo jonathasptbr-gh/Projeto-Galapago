@@ -455,6 +455,8 @@ export class Corpo {
   _tocado: Colisor | null = null;
   /** A inércia de agora veio de uma corrida: a chegada ainda esbarra na árvore. */
   _inerciaCorrendo = false;
+  /** Só durante o passo da inércia de uma corrida: o contato é o da corrida. */
+  _inerciaPasso = false;
   /** Esbarrão na árvore (corrida): o tempo que falta do tranco. */
   _esbarraoT = 0;
   /** Árvores já esbarradas (rearmam quando ela se afasta). */
@@ -1737,7 +1739,9 @@ export class Corpo {
     if (c.tipo === 'arvore') {
       // a cratera tirou a árvore: o colisor some junto
       if (c.celula && mundo.bloqueio(c.celula, SUPERFICIE) !== 'objeto') return 0;
-      return c.raio + (lim.raioCorpo + (semFolga ? 0 : lim.folgaArvore)) * px;
+      // R31: correndo, o corpo conta mais fino: raspar no tronco não é esbarrão
+      const corpo = this._correndo() || this._inerciaPasso ? lim.raioCorrendo : lim.raioCorpo;
+      return c.raio + (corpo + (semFolga ? 0 : lim.folgaArvore)) * px;
     }
     if (c.altura <= lim.passaPorCima) return 0;
     // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
@@ -2895,9 +2899,9 @@ export class Corpo {
     } else {
       // A chegada de uma corrida é corrida: sem a folga da árvore, e o tronco esbarra.
       this._contatoUltimo = null;
-      this._semFolga = this._inerciaCorrendo;
+      this._semFolga = this._inerciaPasso = this._inerciaCorrendo;
       novo = mundo.limitarSegmento(this.pos, ideal, SUPERFICIE);
-      this._semFolga = false;
+      this._semFolga = this._inerciaPasso = false;
       this._tocado = this._contatoUltimo;
       if (this._checarEsbarrao({ ...this.pos }, this._inerciaCorrendo)) {
         this.cancelarRota();

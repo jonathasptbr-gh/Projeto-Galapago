@@ -181,7 +181,6 @@ describe('E5c — salvar a vida', () => {
       JSON.stringify({ ...bom, versao: 2 }),
       JSON.stringify({ ...bom, sobrevivencia: null }),
       JSON.stringify({ ...bom, sobrevivencia: { ...bom.sobrevivencia, necessidades: { ...bom.sobrevivencia.necessidades, vida: 'x' } } }),
-      JSON.stringify({ ...bom, relogioS: -1 }),
       JSON.stringify({ ...bom, relogioS: null }),
     ];
     for (const t of casos) {

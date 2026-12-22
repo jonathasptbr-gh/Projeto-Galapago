@@ -66,10 +66,10 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { CameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FrenteDaCorrida, PitchSemOclusaoMemo } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
-import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo } from './sim/tempo';
+import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
@@ -88,7 +88,7 @@ import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
 import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
-import { Rng, clamp } from './sim/rng';
+import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
 import { ligarSomNaTela } from './audio/som_ui';
@@ -1271,7 +1271,7 @@ let ceu: Ceu | null = null;
 let particulas: Particulas | null = null;
 /** Partículas sempre ligadas (decisão do operador, 2026-12-04). */
 let modoParticulas: ModoParticulas = PERFIS[qualidade].particulas;
-let velocidade = clamp(Number(lerPreferencia('galapago-velocidade') ?? '1') || 1, 1, 1000);
+let velocidade = velocidadeValida(Number(lerPreferencia('galapago-velocidade') ?? '1'));
 /** Sensibilidade do traço do dedo (slider em CONTROLE E CÂMERA, 2026-12-15). */
 let sensTraco = sensibilidadeTraco(lerPreferencia('galapago-sens-traco'));
 
@@ -2462,7 +2462,11 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   const ponto = solto ? solto.ponto : pontoEvento;
   const tocaveis = solto ? solto.tocaveis : tocaveisAgora(ponto);
   const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX);
-  if (r.acao === 'nada') return;
+  if (r.acao === 'nada') {
+    // CAM1b: tocar de novo na tela no meio do caminho para a câmera automática até o próximo traço.
+    if (corpo.traco.length && caminhoVale()) cameraAuto.pausar();
+    return;
+  }
   if (!sobrevivencia.comando(r.acao)) return;
   // E3b: o toque no próprio animal a faz deitar (com sono) ou acordar.
   if (r.acao === 'animal') {
@@ -2953,11 +2957,11 @@ function ventoDoBote(): void {
   }
 }
 
-/** A chuva recente segue a de agora e seca com os dias de jogo do passo; devolve esses dias. */
+/** A chuva recente segue a de agora e seca com os dias de jogo do passo; devolve os dias de rebrota (0 com o tempo voltando). */
 function avancarChuvaRecente(dt: number): number {
   const dias = tempo ? tempo.segundosDeJogo(dt) / 86400 : 0;
   chuvaRecente = Math.max(climaAgora?.chuva ?? 0, chuvaRecente * Math.exp(-dias));
-  return dias;
+  return tempo && tempo.velocidade < 0 ? 0 : dias;
 }
 
 /** Ambiente do fogo neste quadro: clima, estação, vento por célula e rebrota. */
@@ -3649,11 +3653,13 @@ function iniciarCalibracao(): void {
 
 function mudarVelocidade(v: number): void {
   if (!tempo) return;
-  velocidade = clamp(v, 1, 1000);
+  velocidade = velocidadeValida(v);
   tempo.definirVelocidade(velocidade);
   gravarPreferencia('galapago-velocidade', String(velocidade));
 }
 
+/** R24: a velocidade medida da corrida e o foco à frente dela. */
+const frenteDaCorrida = new FrenteDaCorrida();
 /** NDC do alvo (reutilizado; evita alocar um Vector3 por quadro). */
 const ndcAlvo = new THREE.Vector3();
 /** Alvo da clareira (o animal), reutilizado a cada quadro. */
@@ -3825,6 +3831,8 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const velPx = dt > 0 ? passoPx / dt : 0;
   // Distância andada na sessão (registro; o rebase move `vistaAnterior` junto).
   if (passoPx < 5 * PX) desempenho.distanciaU += passoPx / PX;
+  // O teleporte não é velocidade.
+  if (!pausa && passoPx < 5 * PX) frenteDaCorrida.medir((visto.x - vistaAnterior.x) / PX, (visto.y - vistaAnterior.y) / PX, dt);
   posAnterior.x = corpo.pos.x;
   posAnterior.y = corpo.pos.y;
   vistaAnterior.x = visto.x;
@@ -3844,6 +3852,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   let fx = local.x;
   let fy = chaoY + 0.55;
   let fz = local.y;
+  let adianteX = 0, adianteZ = 0;
   if (corpo.traco.length >= 2 && caminhoVale()) {
     const total = corpo.totalTraco();
     const restante = Math.max(0, total - corpo.tracoT);
@@ -3853,12 +3862,26 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
       if (ahead) {
         const al = localDe(ahead);
         const ah = alturaChaoEm({ x: al.x, z: al.y }) + 0.55;
-        const mistura = 0.62;
-        fx = local.x + (al.x - local.x) * mistura;
-        fz = local.y + (al.y - local.y) * mistura;
-        fy = fy + (ah - fy) * mistura;
+        adianteX = al.x - local.x;
+        adianteZ = al.y - local.y;
+        fx = local.x + adianteX * ADIANTO_CAMINHO;
+        fz = local.y + adianteZ * ADIANTO_CAMINHO;
+        fy = fy + (ah - fy) * ADIANTO_CAMINHO;
       }
     }
+  }
+  // R24: perto, a vista vai para o lado da corrida; do meio da pinça para perto, só ela.
+  const perto = CAMERA_FRENTE.ligada ? Math.min(1, 2 * aproximacao(rig.height)) : 0;
+  const junto = frenteDaCorrida.junto(dtReal);
+  if (perto > 0) {
+    const f = frenteDaCorrida.foco({
+      adianteX, adianteZ, altura: rig.height, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch,
+    });
+    rig.focus.x += junto.x * perto;
+    rig.focus.z += junto.z * perto;
+    fx = THREE.MathUtils.lerp(fx, local.x + f.x, perto);
+    fz = THREE.MathUtils.lerp(fz, local.y + f.z, perto);
+    fy = THREE.MathUtils.lerp(fy, chaoY + 0.55, perto);
   }
   rig.elasticFollow(fx, fy, fz, dtReal);
   atualizarCameraAuto(dtReal);
@@ -3880,6 +3903,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const ajusteAlvo = pitchLivre - rig.pitch;
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
   rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
+  rig.passoTremor(dtReal);
   rig.updatePosition();
   if (mapaJanela) rig.manterNaJanela(origemMundo, LARGURA_JANELA);
   // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
@@ -4088,6 +4112,7 @@ function loop(now: number): void {
   const batidaArvore = eventosCorpo.includes('esbarrao:arvore') ? corpo.esbarraoEm : null;
   if (batidaArvore) {
     baterArvore(batidas, paraCena(batidaArvore.de), paraCena(batidaArvore.arvore));
+    rig.chacoalhar();
     // B71: o traço em curso acaba na batida; senão o `livePath` deste mesmo
     // quadro refaria a rota. O dedo só volta a valer num toque novo.
     if (gestos?.desenhando()) anularGesto(gestos.cancelarTudo(nowMs()));
@@ -4439,6 +4464,7 @@ function onDown(e: PointerEvent): void {
   const descida = dedos.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, gestos.desenhando(), rig.height);
   // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue);
   // um 3º dedo não faz nada.
+  if (descida === 'giro_traco') cameraAuto.pausar(); // CAM1b: o 2º toque
   if (descida === 'giro_traco' || descida === 'ignorar') return;
   if (descida === 'dois_dedos') {
     // Cancela o que o 1º dedo começou: segurando, o sprint para aqui (o soltar
@@ -4980,7 +5006,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // L3.3: a sombra da flora por bloco de 2×2 chunks.
   definirBlocosDaSombra(cenaJanela.blocosSombra);
   // L3.5/C11: com o acelerador do tempo o sol anda rápido demais: o mapa é redesenhado todo quadro.
-  definirSombraSempreRefeita(() => (tempo?.velocidade ?? 1) > 1);
+  definirSombraSempreRefeita(() => Math.abs(tempo?.velocidade ?? 1) > 1);
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;

@@ -34,19 +34,14 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R2 | RT4 | o fruto das moitas balança com a brisa da copa sem a redução de balanço da moita; conferir no aparelho | flora, frutos |
 | R3 | 21 | afinar os degraus do Pixel 1/3 (1,5° / 1° / 10 %) se o operador pedir | estilo de imagem |
 | R16 | 11 | resumo da vida em números na tela da morte (dias, comidas, caças, fugas, dano por causa); rever depois do E6 | morte, HUD |
-| CAM1b | RT2 | o segundo toque pausa a câmera automática do caminho até o fim daquele caminho; um caminho novo a religa | câmera |
-| R24 | RT2 | zoom próximo: além do meio termo com o destino do caminho, deslocar a câmera para o lado (e para baixo) da corrida; correndo para a esquerda, antes da tela girar, o lobo fica à direita da tela, mostrando o que vem pela frente | câmera |
 | R20 | RT7 | espuma da pedra alongada pela correnteza e quase sumindo do lado em que a corrente bate; pedra quase submersa sem ondulação (limiar) | água |
 | R21 | RT4 | plantas e arbustos do sub-bosque "emborrachados" no vento: inclinar fisicamente como as árvores, com pouca desproporção se precisar. Bétulas: tronco mais mesclado e natural, não 2–3 faixas de troncos emendados; conferir se as folhas amarelam no outono | flora, vento, copas |
 | R22 | RT3 | vento visível como fumaça ou vapor, fino e difuso, poucas linhas marcadas (hoje espinha de peixe). Grama e folhas no vento numa mecânica só: grama menor, fina, com a cor do ambiente; mínimo de folhas no ar proporcional às árvores da área, nunca acima das copas | vento visível, flora |
 | R23 | RT4 | sombra das moitas densas (de esconder) enorme e escura, em todas as direções mesmo com sol inclinado; ver se é resquício do arbusto antigo; talvez margens mais vazadas no desenho da sombra, como mudou no arbusto | sombra, beira |
 | R25 | RT1 | peixes fogem para bem longe até um feixe de juncos e somem dentro dele (hoje antes), de preferência indo ao fundo. Borboletas em grupos, perto de flores, não em toda parte. Esquilo entra de cabeça no tronco em vez de sumir de qualquer jeito | peixes, microfauna, esquilo |
-| R26 | RT2 | tempo: velocidade com valores negativos, para parar o dia ou voltá-lo com coerência | tempo |
 | R27 | RT4 | menos samambaias e sub-bosque no mapa: repartir com arbustos pequenos e grama alta. A grama alta também em tufos e montes ocasionais no meio do campo e da floresta, não só na beira dos rios, para dar mais volume aos campos e florestas | flora, mundo |
 | R28 | RT1 | asas dos pássaros: pontas quadradas ou sem ponta; rever o desenho e a dobra ao meio, com biomecânica mais correta | pássaros |
-| R29 | RT2 | cone de transparência (ver o lobo atrás das copas): raio maior perto do lobo, menor perto da câmera; hoje árvore baixa deixa pouca abertura e árvore alta perde todas as copas no furo. | câmera, copas |
 | R30 | RT3 | som ambiente inconstante: sons de animais coerentes com os animais da área; barulho da água alto e desproporcional, perto do atual só em córregos muito rápidos e íngremes, como no começo da montanha | áudio |
-| R31 | RT2 | contato com árvores na corrida: reduzir um pouco a área, hoje esbarra em árvores sem querer; e chacoalhar a câmera no esbarrão | contato, câmera |
 | R32 | RT6 | outono: versão da grama ou camada extra (se o peso permitir) de folhas secas cobrindo o chão, podendo até substituir a grama normal; manter o deslocamento da grama pelo animal | flora, grama |
 | R33 | RT7 | vitórias-régias (ou similar) nos lagos e rios reagem à passagem do animal, movendo e ondulando | água, flora |
 | R34 | RT1 | animação do esquilo: hoje o corpo fica rígido; deve parecer de esquilo, com a cauda se esticando na corrida | esquilo |

@@ -6,9 +6,14 @@ import {
   fracaoDeLuz,
   nomeDaFase,
   rotuloData,
+  rotuloVelocidade,
+  sliderDaVelocidade,
+  velocidadeDoSlider,
   type CalendarioConfig,
 } from '../src/sim/tempo';
+import { Clima } from '../src/sim/clima';
 import calendarioJson from '../../dados/calendario.json';
+import climaJson from '../../dados/clima.json';
 
 const cfg = calendarioJson as unknown as CalendarioConfig;
 
@@ -67,12 +72,58 @@ describe('calendário', () => {
     expect(ano.estado().ano).toBe(1);
   });
 
-  it('o acelerador fica entre 1× e 1000×', () => {
-    const t = new Tempo(cfg);
+  it('R26: parado, o instante não anda; para trás, volta por onde veio, também antes do primeiro ano', () => {
+    const t = noInstante(diaEHora(2, 6));
+    const antes = t.estado();
     t.definirVelocidade(0);
-    expect(t.velocidade).toBe(1);
-    t.definirVelocidade(-5);
-    expect(t.velocidade).toBe(1);
+    t.avancar(50);
+    expect(t.estado()).toEqual(antes);
+    expect(t.segundosDeJogo(1)).toBe(0);
+    t.definirVelocidade(-100);
+    t.avancar(3.86 * 3); // três dias
+    expect(t.segundos).toBeCloseTo(diaEHora(-1, 6), 3);
+    expect(t.segundosDeJogo(1)).toBeGreaterThan(0);
+    const e = t.estado();
+    expect(e.nomeEstacao).toBe('Inverno');
+    expect(e.dia).toBe(-1);
+    expect(e.ano).toBe(-1);
+    expect(e.hora).toBeCloseTo(6, 3);
+    t.definirVelocidade(100);
+    t.avancar(3.86 * 3);
+    expect(t.segundos).toBeCloseTo(diaEHora(2, 6), 3);
+  });
+
+  it('R26: a passagem pelo instante 0 não dá salto no céu nem no clima', () => {
+    const t = new Tempo(cfg), clima = new Clima(climaJson as never);
+    let antes: { sol: number; lua: number; temp: number; chuva: number; nuvens: number } | null = null;
+    for (let s = -7200; s <= 7200; s += 60) {
+      t.segundos = s;
+      const e = t.estado(), c = clima.atualizar(e);
+      const agora = { sol: e.elevacaoSol, lua: e.faseLua, temp: c.temperatura, chuva: c.chuva, nuvens: c.nuvens };
+      if (antes) {
+        expect(Math.abs(agora.sol - antes.sol)).toBeLessThan(0.5);
+        expect(Math.min(Math.abs(agora.lua - antes.lua), 1 - Math.abs(agora.lua - antes.lua))).toBeLessThan(0.01);
+        for (const k of ['temp', 'chuva', 'nuvens'] as const) expect(Math.abs(agora[k] - antes[k]), `${k} em ${s}`).toBeLessThan(0.2);
+      }
+      antes = agora;
+    }
+  });
+
+  it('R26: o ACELERADOR: meio parado, 1× logo ao lado, 1000× nas pontas, e a posição volta à mesma velocidade', () => {
+    expect([-100, -8, -3, 0, 3, 8, 100].map(velocidadeDoSlider)).toEqual([-1000, -1, 0, 0, 0, 1, 1000]);
+    for (let k = -100; k <= 100; k++) {
+      const v = velocidadeDoSlider(k);
+      expect(v).toBeCloseTo(-velocidadeDoSlider(-k), 9);
+      expect(velocidadeDoSlider(sliderDaVelocidade(v)) / (v || 1)).toBeCloseTo(v ? 1 : 0, 1);
+      if (k > -100) expect(v).toBeGreaterThanOrEqual(velocidadeDoSlider(k - 1));
+    }
+    expect([0, 1, -2.5, 1000].map(rotuloVelocidade)).toEqual(['PARADO', '1×', '−2,5×', '1000×']);
+  });
+
+  it('o acelerador fica entre −1000× e 1000×', () => {
+    const t = new Tempo(cfg);
+    t.definirVelocidade(-1e9);
+    expect(t.velocidade).toBe(-1000);
     t.definirVelocidade(1e9);
     expect(t.velocidade).toBe(1000);
     t.definirVelocidade(Number.NaN);

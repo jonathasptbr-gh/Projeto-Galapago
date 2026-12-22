@@ -2,6 +2,15 @@ import * as THREE from 'three';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 
 const DEG = Math.PI / 180;
+/** A mola que leva o foco ao alvo: rigidez e freio. */
+const MOLA_K = 12;
+const MOLA_C = 5.8;
+
+/** R31: a câmera chacoalha no esbarrão (⚙ › TESTES DA VERSÃO). */
+export const TREMOR = { ligado: true };
+/** Duração (s) e tamanho (fração da altura da vista) do tremor. */
+const TREMOR_S = 0.35;
+const TREMOR_FORCA = 0.018;
 /** B37: alvo a mais que isto (m) do foco é um salto de posição: o foco vai direto. */
 export const FOCO_SALTO_M = 40;
 
@@ -115,6 +124,7 @@ export class CameraRig {
   height = ALTURA_CAMERA_MAX;
   distance = 60;
   aspect = 1;
+  private tremorT = 0;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
   private readonly back = new THREE.Vector3();
   private readonly cima = new THREE.Vector3();
@@ -160,6 +170,13 @@ export class CameraRig {
     this.back.set(0, 0, 1).applyEuler(this.euler);
     this.camera.position.copy(this.focus).addScaledVector(this.back, this.distance);
     this.camera.lookAt(this.focus);
+    if (this.tremorT > 0) {
+      // Só o quadro treme: foco, giro e centro da tela ficam.
+      const t = TREMOR_S - this.tremorT;
+      const a = TREMOR_FORCA * this.height * (this.tremorT / TREMOR_S) ** 2;
+      this.camera.translateX(a * Math.sin(t * 75));
+      this.camera.translateY(a * 0.7 * Math.sin(t * 58 + 1));
+    }
     // Centro da tela no plano do foco: sobe `s` no "cima" da câmera e desce
     // pelo raio da vista (−back) até y = focus.y.
     const s = (this.camera.top + this.camera.bottom) / 2;
@@ -192,16 +209,14 @@ export class CameraRig {
     const total = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
     const passos = Math.max(1, Math.ceil(total / (1 / 60)));
     const h = total / passos;
-    const k = 12;
-    const c = 5.8;
     for (let i = 0; i < passos; i++) {
       const dx = x - this.focus.x;
       const dy = y - this.focus.y;
       const dz = z - this.focus.z;
-      this.followVel.x += dx * k * h;
-      this.followVel.y += dy * k * h;
-      this.followVel.z += dz * k * h;
-      const damp = Math.exp(-c * h);
+      this.followVel.x += dx * MOLA_K * h;
+      this.followVel.y += dy * MOLA_K * h;
+      this.followVel.z += dz * MOLA_K * h;
+      const damp = Math.exp(-MOLA_C * h);
       this.followVel.multiplyScalar(damp);
       this.focus.addScaledVector(this.followVel, h);
     }
@@ -251,6 +266,16 @@ export class CameraRig {
     this.focus.x += foraX * cos - foraY * sen;
     this.focus.z += -foraX * sen - foraY * cos;
     this.updatePosition();
+  }
+
+  /** R31: o tranco do esbarrão, que morre em `TREMOR_S`. */
+  chacoalhar(): void {
+    if (TREMOR.ligado) this.tremorT = TREMOR_S;
+  }
+
+  /** O tremor anda com o tempo real do quadro (antes do `updatePosition` final). */
+  passoTremor(dt: number): void {
+    this.tremorT = Math.max(0, this.tremorT - Math.max(0, dt));
   }
 
   rotatePixels(dx: number): void {

@@ -23,7 +23,9 @@ Dados: `calendario.json`
 - **Temperatura do ar:** a base da estação mais a onda do dia (mais quente às 15 h) mais o que o clima soma. Frio do lobo, neve e degelo leem essa conta.
 - **Virada suave:** nos primeiros `dias_de_virada` dias da estação, temperatura, grama e chão saem juntos da estação anterior (`pesoDaVirada`, `posicaoEstacao`). Com 0 seria um degrau. As copas viram na mesma semana por uma constante (`VIRADA_FRACAO_ANO`): mudar o calendário pede mudar as duas.
 - A flor da grama é exceção: abre no primeiro dia da primavera.
-- **ACELERADOR** (⚙ › TEMPO E CLIMA) muda só a passagem do tempo. Brisa, rajada, água e fogo correm em segundos reais; neve, secagem, pegada e rebrota, em tempo de jogo.
+- **ACELERADOR** (⚙ › TEMPO E CLIMA) muda só a passagem do tempo. No meio o dia fica PARADO, à esquerda ele volta, à direita avança, até 1000× em cada sentido.
+- **Voltando,** sol, lua, estação e clima refazem as mesmas horas; neve, poça e umidade seguem o clima de cada hora, e a rebrota da queimada espera. Antes do primeiro dia, o relógio segue para o ano −1.
+- **O que segue o relógio:** brisa, rajada, água e fogo correm em segundos reais; neve, secagem, pegada e rebrota, em tempo de jogo.
 
 **Conferir:** ⚙ › TELEPORTE › MOMENTOS › **VIRADA DA ESTAÇÃO** pula ao meio da próxima virada.
 

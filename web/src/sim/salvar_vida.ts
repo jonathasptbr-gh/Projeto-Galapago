@@ -87,7 +87,8 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
   for (const k of ['fome', 'sede', 'sono', 'vida'] as const) if (!finito(n[k])) return { vida: null, motivo: `save corrompido (${k})` };
   if (!finito(s.ciclo.idadeDias)) return { vida: null, motivo: 'save corrompido (idade)' };
   if (!finito(s.afinidade)) return { vida: null, motivo: 'save corrompido (afinidade)' };
-  if (!finito(bruto.relogioS) || bruto.relogioS < 0) return { vida: null, motivo: 'save corrompido (relógio)' };
+  // Negativo vale: o tempo voltou para antes do primeiro ano (R26).
+  if (!finito(bruto.relogioS)) return { vida: null, motivo: 'save corrompido (relógio)' };
   const p = bruto.posicao;
   const posicao: PosicaoSalva | null =
     ehRegistro(p) && finito(p.semente) && finito(p.origemX) && finito(p.origemZ) && finito(p.x) && finito(p.z) && finito(p.olharX) && finito(p.olharZ)

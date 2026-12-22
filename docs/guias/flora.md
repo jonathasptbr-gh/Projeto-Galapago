@@ -159,6 +159,7 @@ Dados: `camera3d.json`
 
 Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom.
 
+- **Forma:** abre depressa junto dela (`furo_angulo_graus`) até `furo_raio_perto` e estreita para `furo_raio_longe` perto da câmera. A copa baixa abre o bastante e a alta não some inteira. ⚙ › TESTES DA VERSÃO › **FURO DAS COPAS** compara com o cone que só abre.
 - Recebem o cone a copa, a casca do tronco em pé acima de `tronco_min_y` e o fruto preso ao galho. Pedra, tronco caído, galho, raiz, arbusto, sub-bosque e capim, nunca.
 - O fruto usa o centro da instância e `aOclusaoFruto` (1 no galho, 0 no chão, caindo, na moita e no cogumelo). Sem isso ele flutuava na copa transparente.
 

@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
+  FURO_COPAS,
   OCLUSAO_PADRAO,
   aplicarOclusao,
   atualizarOclusao,
   coneTan,
   criarOclusao,
   lerOclusao,
+  type UniformesOclusao,
 } from '../src/oclusao_view';
+import { smoothstep } from '../src/sim/rng';
 import cameraJson from '../../dados/camera3d.json';
 import { compilar } from './apoio/shader';
 
@@ -48,6 +51,11 @@ describe('oclusão — configuração', () => {
       'cone_angulo_graus',
       'cone_folga',
       'cone_raio_min',
+      'furo_angulo_graus',
+      'furo_longe_de',
+      'furo_perto_ate',
+      'furo_raio_longe',
+      'furo_raio_perto',
       'tronco_min_y',
     ]);
   });
@@ -82,6 +90,7 @@ describe('oclusão — uniformes', () => {
       'uOclusaoConeFolga',
       'uOclusaoConeRaioMin',
       'uOclusaoConeTan',
+      'uOclusaoFuro',
       'uOclusaoTroncoMinY',
     ]);
     expect(u.uOclusaoConeRaioMin.value).toBe(0.35);
@@ -111,14 +120,49 @@ describe('oclusão — uniformes', () => {
   });
 
   it('os uniformes nascem da configuração resolvida', () => {
-    const u = criarOclusao({ clareira: { cone_angulo_graus: 40, cone_folga: 1.2 } });
+    const u = criarOclusao({ clareira: { furo_angulo_graus: 40, cone_folga: 1.2, furo_raio_perto: 3 } });
+    expect(u.uOclusaoFuro.value.toArray()).toEqual([3, 1.3, 3, 12]);
     expect(u.uOclusaoConeTan.value).toBe(coneTan(40));
     expect(u.uOclusaoConeFolga.value).toBe(1.2);
     const p = criarOclusao(undefined);
-    expect(p.uOclusaoConeTan.value).toBe(coneTan(OCLUSAO_PADRAO.cone_angulo_graus));
+    expect(p.uOclusaoConeTan.value).toBe(coneTan(OCLUSAO_PADRAO.furo_angulo_graus));
     expect(p.uOclusaoConeRaioMin.value).toBe(OCLUSAO_PADRAO.cone_raio_min);
     expect(p.uOclusaoConeFolga.value).toBe(OCLUSAO_PADRAO.cone_folga);
     expect(p.uOclusaoTroncoMinY.value).toBe(OCLUSAO_PADRAO.tronco_min_y);
+  });
+});
+
+/** O raio do furo a `dist` unidades dela: a conta do shader (`oclusaoRaioCone`), com os uniformes dele. */
+function raioDoFuro(u: UniformesOclusao, dist: number): number {
+  const f = u.uOclusaoFuro.value;
+  const teto = f.x + (f.y - f.x) * smoothstep(f.z, f.w, dist);
+  return Math.max(u.uOclusaoConeRaioMin.value, Math.min(u.uOclusaoConeTan.value * Math.max(0, dist - u.uOclusaoConeFolga.value), teto));
+}
+
+describe('R29: o furo largo junto dela e estreito perto da câmera', () => {
+  afterEach(() => { FURO_COPAS.novo = true; });
+  it('na copa baixa abre mais que o de antes; na alta, bem menos, e nunca volta a crescer', () => {
+    const novo = criarOclusao(cameraJson);
+    FURO_COPAS.novo = false;
+    const antes = criarOclusao(cameraJson);
+    for (const d of [2, 3, 4, 5]) expect(raioDoFuro(novo, d), `a ${d}`).toBeGreaterThan(1.3 * raioDoFuro(antes, d) - 0.3);
+    for (const d of [8, 12, 20, 60]) expect(raioDoFuro(novo, d), `a ${d}`).toBeLessThan(raioDoFuro(antes, d));
+    expect(raioDoFuro(novo, 3)).toBeGreaterThan(1.7 * raioDoFuro(antes, 3));
+    expect(raioDoFuro(novo, 60)).toBeCloseTo(1.3, 6);
+    for (let d = 4; d < 60; d += 0.5) expect(raioDoFuro(novo, d + 0.5)).toBeLessThanOrEqual(raioDoFuro(novo, d));
+    // o de antes, igual ao que era: 25° sem teto
+    for (const d of [0.5, 3, 20, 60]) expect(raioDoFuro(antes, d)).toBeCloseTo(Math.max(0.35, Math.tan((25 * Math.PI) / 180) * Math.max(0, d - 0.8)), 9);
+  });
+  it('o botão troca os números no quadro seguinte, nos mesmos uniformes', () => {
+    const u = criarOclusao(cameraJson);
+    const furo = u.uOclusaoFuro.value;
+    FURO_COPAS.novo = false;
+    atualizarOclusao(u, CAM, ALVO);
+    expect(raioDoFuro(u, 60)).toBeGreaterThan(20);
+    FURO_COPAS.novo = true;
+    atualizarOclusao(u, CAM, ALVO);
+    expect(raioDoFuro(u, 60)).toBeCloseTo(1.3, 6);
+    expect(u.uOclusaoFuro.value).toBe(furo);
   });
 });
 
@@ -146,7 +190,9 @@ describe('oclusão — shader', () => {
     expect(sh.fragmentShader).toContain('uniform vec3 uOclusaoCam;');
     expect(sh.fragmentShader).toContain('uniform vec3 uOclusaoAlvo;');
     expect(sh.fragmentShader).toContain(
-      'max(uOclusaoConeRaioMin,\n        uOclusaoConeTan * max(0.0, oclusaoDist - uOclusaoConeFolga))'
+      `max(uOclusaoConeRaioMin, min(
+        uOclusaoConeTan * max(0.0, oclusaoDist - uOclusaoConeFolga),
+        mix(uOclusaoFuro.x, uOclusaoFuro.y, smoothstep(uOclusaoFuro.z, uOclusaoFuro.w, oclusaoDist))))`
     );
     expect(sh.fragmentShader).toContain('step(uOclusaoConeRaioMin, oclusaoDist)');
     expect(

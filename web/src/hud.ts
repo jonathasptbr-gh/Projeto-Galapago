@@ -1,5 +1,6 @@
 import { PainelOpcoes } from './painel_opcoes';
-import { clamp, clamp01 } from './sim/rng';
+import { clamp01 } from './sim/rng';
+import { rotuloVelocidade, sliderDaVelocidade, velocidadeDoSlider } from './sim/tempo';
 import { GESTO_DA_HABILIDADE, HABILIDADES_GESTO, type Habilidade, type Seletor } from './sim/marca';
 
 /** E2b: botão e nome de cada habilidade do seletor. */
@@ -120,10 +121,10 @@ export class Hud {
   }
 
   setVelocidade(v: number): void {
-    const valor = clamp(v, 1, 1000);
-    this.velocidadeValorEl.textContent = `${valor % 1 === 0 ? valor : valor.toFixed(1)}×`;
-    const pos = Math.round((100 * Math.log10(valor)) / 3);
-    if (this.velocidadeEl.value !== String(pos)) this.velocidadeEl.value = String(pos);
+    this.velocidadeValorEl.textContent = rotuloVelocidade(v);
+    const pos = Number(this.velocidadeEl.value);
+    // No meio do arrasto a bolinha fica sob o dedo: só anda se a posição dela diz outra velocidade.
+    if (velocidadeDoSlider(pos) !== v) this.velocidadeEl.value = String(sliderDaVelocidade(v));
   }
 
   setSensTraco(v: number): void {
@@ -214,12 +215,4 @@ export class Hud {
   setTetoSombra(rotulo: string): void {
     if (this.tetoSombraBtn) this.tetoSombraBtn.textContent = `TETO DA SOMBRA: ${rotulo}`;
   }
-}
-
-/** O slider trabalha em escala logarítmica: posição 0–100 → 1× a 1000×. */
-function velocidadeDoSlider(pos: number): number {
-  const bruto = Math.pow(10, (clamp(pos, 0, 100) / 100) * 3);
-  const arredondado =
-    bruto < 10 ? Math.round(bruto * 10) / 10 : bruto < 100 ? Math.round(bruto) : Math.round(bruto / 5) * 5;
-  return clamp(arredondado, 1, 1000);
 }

@@ -10,8 +10,8 @@ import { numero, positivo, registro } from './sim/cfg';
  * zoom AFASTADO, indo até a CÂMERA nos dois. Nada de máscara, textura, malha,
  * peso de zoom ou comprimento máximo — são só as contas do cone por fragmento.
  *
- * 1. CONE. Nasce no animal, abre por ângulo
- *    `max(cone_raio_min, tan(25°)·(dist − folga))` e mede a distância PERPENDICULAR
+ * 1. CONE. Nasce no animal, abre por ângulo até um teto que estreita para a câmera
+ *    (R29, `uOclusaoFuro`; sem teto no modo de antes) e mede a distância PERPENDICULAR
  *    ao eixo animal→câmera. A força é a beira suave
  *    `1 − smoothstep(0,7·raio; raio; perp)`, descartada por dither. Só copa e
  *    casca do tronco em pé; a casca só acima de `tronco_min_y`.
@@ -35,6 +35,14 @@ export interface OclusaoCfg {
   cone_folga?: number;
   /** Altura de mundo acima da qual a casca do tronco em pé participa. */
   tronco_min_y?: number;
+  /** R29: abertura cheia (graus) junto dela. */
+  furo_angulo_graus?: number;
+  /** R29: raio do furo (unidades) perto dela e perto da câmera. */
+  furo_raio_perto?: number;
+  furo_raio_longe?: number;
+  /** R29: até que distância dela (unidades) vale o raio de perto, e de qual em diante o de longe. */
+  furo_perto_ate?: number;
+  furo_longe_de?: number;
 }
 
 export type OclusaoResolvida = Required<OclusaoCfg>;
@@ -45,7 +53,20 @@ export const OCLUSAO_PADRAO: Readonly<OclusaoResolvida> = {
   cone_raio_min: 0.35,
   cone_folga: 0.8,
   tronco_min_y: 1.0,
+  furo_angulo_graus: 80,
+  furo_raio_perto: 2.4,
+  furo_raio_longe: 1.3,
+  furo_perto_ate: 3,
+  furo_longe_de: 12,
 };
+
+/**
+ * R29 (⚙ › TESTES DA VERSÃO › FURO DAS COPAS): largo junto dela e estreito perto da câmera, para a árvore baixa abrir
+ * o bastante e a alta não perder a copa toda. Desligado, o cone de antes, que só abre.
+ */
+export const FURO_COPAS = { novo: true };
+/** Raio (unidades) que nenhum cone alcança: sem teto. */
+const SEM_TETO = 1000;
 
 export interface UniformesOclusao {
   uOclusaoCam: { value: THREE.Vector3 };
@@ -54,6 +75,8 @@ export interface UniformesOclusao {
   uOclusaoConeRaioMin: { value: number };
   uOclusaoConeFolga: { value: number };
   uOclusaoTroncoMinY: { value: number };
+  /** Raio perto, raio longe, e as distâncias entre as quais ele muda. */
+  uOclusaoFuro: { value: THREE.Vector4 };
 }
 
 /**
@@ -84,6 +107,11 @@ export function lerOclusao(cfg: unknown): OclusaoResolvida {
     cone_raio_min: positivo(c.cone_raio_min, p.cone_raio_min),
     cone_folga: positivo(c.cone_folga, p.cone_folga),
     tronco_min_y: positivo(c.tronco_min_y, p.tronco_min_y),
+    furo_angulo_graus: angulo(c.furo_angulo_graus, p.furo_angulo_graus),
+    furo_raio_perto: positivo(c.furo_raio_perto, p.furo_raio_perto),
+    furo_raio_longe: positivo(c.furo_raio_longe, p.furo_raio_longe),
+    furo_perto_ate: positivo(c.furo_perto_ate, p.furo_perto_ate),
+    furo_longe_de: positivo(c.furo_longe_de, p.furo_longe_de),
   };
   return r;
 }
@@ -99,17 +127,31 @@ export function criarOclusao(cfg?: unknown): UniformesOclusao {
   const u: UniformesOclusao = {
     uOclusaoCam: { value: new THREE.Vector3(0, 60, 0) },
     uOclusaoAlvo: { value: new THREE.Vector3(0, 0, 0) },
-    uOclusaoConeTan: { value: coneTan(c.cone_angulo_graus) },
+    uOclusaoConeTan: { value: 0 },
     uOclusaoConeRaioMin: { value: c.cone_raio_min },
     uOclusaoConeFolga: { value: c.cone_folga },
     uOclusaoTroncoMinY: { value: c.tronco_min_y },
+    uOclusaoFuro: { value: new THREE.Vector4() },
   };
+  definirFuro(u, c);
+  FURO_APLICADO.set(u, { c, novo: FURO_COPAS.novo });
   return u;
+}
+
+/** A configuração de cada conjunto de uniformes e o modo que ele mostra. */
+const FURO_APLICADO = new WeakMap<UniformesOclusao, { c: OclusaoResolvida; novo: boolean }>();
+
+/** Os números do furo pelo modo de agora (`FURO_COPAS`): só uniforme, nada recompila. */
+function definirFuro(u: UniformesOclusao, c: OclusaoResolvida): void {
+  u.uOclusaoConeTan.value = coneTan(FURO_COPAS.novo ? c.furo_angulo_graus : c.cone_angulo_graus);
+  if (FURO_COPAS.novo) u.uOclusaoFuro.value.set(c.furo_raio_perto, c.furo_raio_longe, c.furo_perto_ate, c.furo_longe_de);
+  else u.uOclusaoFuro.value.set(SEM_TETO, SEM_TETO, c.furo_perto_ate, c.furo_longe_de);
 }
 
 /**
  * Atualiza o cone do quadro: a câmera e o animal definem o eixo. O cone vai
  * até a câmera em qualquer zoom, então não há alcance nem peso a calcular.
+ * O botão FURO DAS COPAS troca os números aqui.
  */
 export function atualizarOclusao(
   u: UniformesOclusao,
@@ -118,6 +160,11 @@ export function atualizarOclusao(
 ): void {
   u.uOclusaoCam.value.copy(cam);
   u.uOclusaoAlvo.value.copy(alvo);
+  const furo = FURO_APLICADO.get(u);
+  if (furo && furo.novo !== FURO_COPAS.novo) {
+    furo.novo = FURO_COPAS.novo;
+    definirFuro(u, furo.c);
+  }
 }
 
 // --- shader ----------------------------------------------------------------
@@ -156,6 +203,7 @@ uniform float uOclusaoConeTan;
 uniform float uOclusaoConeRaioMin;
 uniform float uOclusaoConeFolga;
 uniform float uOclusaoTroncoMinY;
+uniform vec4 uOclusaoFuro;
 varying vec3 vOclusaoMundo;
 ${glslHash('hashOclusao')}
 `;
@@ -164,7 +212,7 @@ ${glslHash('hashOclusao')}
  * Depois do `color_fragment`:
  *
  * - CONE (os dois zooms): projeta no eixo animal→câmera, mede a distância
- *   perpendicular e compara com o raio angular `max(min, tan·(dist−folga))`.
+ *   perpendicular e compara com o raio (largo junto dela, estreito perto da câmera).
  *   A força é a beira suave (`smoothstep` de 0,7 a 1 do raio) e o descarte é
  *   por dither — o cone aprovado do zoom íntimo, inteiro até a câmera.
  * - CASCA: a força é multiplicada por `step(tronco_min_y, y)`, a altitude do
@@ -183,8 +231,9 @@ function fragmentoOclusao(tipo: TipoOclusao): string {
       vec3 oclusaoRel = vOclusaoMundo - uOclusaoAlvo;
       float oclusaoDist = dot(oclusaoRel, oclusaoDir);
       float oclusaoPerp = length(oclusaoRel - oclusaoDir * oclusaoDist);
-      float oclusaoRaioCone = max(uOclusaoConeRaioMin,
-        uOclusaoConeTan * max(0.0, oclusaoDist - uOclusaoConeFolga));
+      float oclusaoRaioCone = max(uOclusaoConeRaioMin, min(
+        uOclusaoConeTan * max(0.0, oclusaoDist - uOclusaoConeFolga),
+        mix(uOclusaoFuro.x, uOclusaoFuro.y, smoothstep(uOclusaoFuro.z, uOclusaoFuro.w, oclusaoDist))));
       float oclusaoCone = step(uOclusaoConeRaioMin, oclusaoDist)
         * (1.0 - smoothstep(oclusaoRaioCone * 0.7, oclusaoRaioCone, oclusaoPerp));
       float oclusaoForca = oclusaoCone${alta};

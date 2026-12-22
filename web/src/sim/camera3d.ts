@@ -57,7 +57,8 @@ export interface QuadroCameraAuto {
  *
  * - **Borda:** no retrato sobra pouca tela de lado. Com o alvo perto da lateral (|NDC.x| > 0,45) a espera cai
  *   depressa, o tau encurta e o teto sobe; o reforço é menor num caminho já fechado.
- * - **A mão manda** (operador, 2026-12-22): quem gira a vista no meio do caminho fica com ela até o próximo traço.
+ * - **A mão manda** (operador, 2026-12-22): quem gira a vista no meio do caminho, ou toca de novo na tela, fica com
+ *   ela até o próximo traço.
  */
 export class CameraAuto {
   private espera = 0;
@@ -76,6 +77,11 @@ export class CameraAuto {
     this.naMao = false;
     this.girado = 0;
     this.esperar();
+  }
+
+  /** O segundo toque no meio do caminho (CAM1b): a vista para onde está até o próximo traço. */
+  pausar(): void {
+    this.naMao = true;
   }
 
   /** O jogador girou a vista `px`: ela fica onde ele a pôs até o próximo traço. */
@@ -100,6 +106,77 @@ export class CameraAuto {
     const tau = 1.2 - 0.85 * forca; // 1,2 s → 0,35 s na borda
     const teto = ((45 + 170 * forca) * Math.PI * dt) / 180;
     return clamp(delta * (1 - Math.exp(-dt / tau)), -teto, teto);
+  }
+}
+
+/** R24: a vista à frente da corrida no zoom próximo (⚙ › TESTES DA VERSÃO › CÂMERA NA FRENTE). */
+export const CAMERA_FRENTE = { ligada: true };
+
+/** Até onde (fração da meia tela) o foco se adianta: de lado, para o alto da tela e para baixo. */
+export const FRENTE_MAX = { lado: 0.5, cima: 0.3, baixo: 0.7 };
+/** Quanto do ponto adiante no caminho entra (o mesmo da vista de longe) e quantos segundos de corrida se veem à frente. */
+export const ADIANTO_CAMINHO = 0.62;
+const FRENTE_S = 0.5;
+/** Suavização (s) da velocidade medida, e do passo dela que leva a vista junto. */
+const FRENTE_TAU = 0.2;
+const JUNTO_TAU = 0.05;
+
+/** A vista em que o foco vai se adiantar. */
+export interface VistaDaFrente {
+  /** Dela ao ponto adiante no caminho (unidades; 0 sem caminho). */
+  adianteX: number;
+  adianteZ: number;
+  altura: number;
+  aspect: number;
+  yaw: number;
+  pitch: number;
+}
+
+/**
+ * R24: no zoom próximo a vista vai para o lado (e para baixo) da corrida antes de girar: correndo para a esquerda,
+ * ela fica à direita da tela e o que vem pela frente aparece. O adianto satura em `FRENTE_MAX`, em fração da TELA:
+ * nunca a põe na borda, em qualquer zoom. A vista vai junto com o passo dela (`junto`) e a mola só leva o adianto:
+ * pela mola sozinha, na arrancada ela correria para a borda da frente antes de a vista chegar.
+ */
+export class FrenteDaCorrida {
+  private vx = 0;
+  private vz = 0;
+  private faltaX = 0;
+  private faltaZ = 0;
+
+  /** Quanto ela andou (unidades) em `dt` segundos de jogo. Na pausa não se mede: a vista fica. */
+  medir(dx: number, dz: number, dt: number): void {
+    if (!(dt > 0) || !Number.isFinite(dx + dz)) return;
+    const k = 1 - Math.exp(-dt / FRENTE_TAU);
+    this.vx += (dx / dt - this.vx) * k;
+    this.vz += (dz / dt - this.vz) * k;
+    this.faltaX += dx;
+    this.faltaZ += dz;
+  }
+
+  /** O pedaço do passo dela que a vista anda neste quadro (`dt` real): tudo o que ela andou, com um tranco a menos. */
+  junto(dt: number): { x: number; z: number } {
+    const k = dt > 0 ? 1 - Math.exp(-dt / JUNTO_TAU) : 0;
+    const x = this.faltaX * k;
+    const z = this.faltaZ * k;
+    this.faltaX -= x;
+    this.faltaZ -= z;
+    return { x, z };
+  }
+
+  /** Do animal ao foco (unidades, no chão). */
+  foco(v: VistaDaFrente): { x: number; z: number } {
+    const sen = Math.sin(v.yaw);
+    const cos = Math.cos(v.yaw);
+    const x = v.adianteX * ADIANTO_CAMINHO + this.vx * FRENTE_S;
+    const z = v.adianteZ * ADIANTO_CAMINHO + this.vz * FRENTE_S;
+    const meia = v.altura / 2;
+    const satura = (valor: number, max: number): number => max * Math.tanh(valor / max);
+    const lado = satura(x * cos - z * sen, FRENTE_MAX.lado * meia * v.aspect);
+    const fundo = meia / Math.max(0.1, -Math.sin(v.pitch));
+    const alto = -x * sen - z * cos;
+    const frente = satura(alto, (alto > 0 ? FRENTE_MAX.cima : FRENTE_MAX.baixo) * fundo);
+    return { x: lado * cos - frente * sen, z: -lado * sen - frente * cos };
   }
 }
 

@@ -71,6 +71,8 @@ export interface ColisorMundo {
 export interface DefsContato {
   /** Raio do corpo do adulto (m). */
   raio_corpo_m?: number;
+  /** R31: correndo, a meia-largura do corpo contra a árvore em pé (m). */
+  raio_corpo_correndo_m?: number;
   passa_por_cima_m?: number;
   pulo_auto_sobe_m?: number;
   pulo_auto_desce_m?: number;
@@ -104,8 +106,12 @@ export interface DefsContato {
   ponte_centro_fracao?: number;
 }
 
+/** R31: contato mais fino com as árvores na corrida (⚙ › TESTES DA VERSÃO › CONTATO NA CORRIDA). */
+export const CONTATO_CORRIDA = { fino: true };
+
 export const CONTATO_PADRAO: Required<DefsContato> = {
   raio_corpo_m: 0.2,
+  raio_corpo_correndo_m: 0.1,
   passa_por_cima_m: 0.12,
   pulo_auto_sobe_m: 0.45,
   pulo_auto_desce_m: 0.9,
@@ -141,6 +147,8 @@ export const CONTATO_DADOS: Required<DefsContato> = defsContato((acoesJson as { 
 /** Os limites do porte em metros (a régua que o relatório e os testes citam). */
 export interface Limites {
   raioCorpo: number;
+  /** Correndo, contra a árvore em pé. */
+  raioCorrendo: number;
   passaPorCima: number;
   sobe: number;
   desce: number;
@@ -152,6 +160,7 @@ export function limitesDoPorte(d: Required<DefsContato>, porte: number): Limites
   const p = Number.isFinite(porte) && porte > 0 ? porte : 1;
   return {
     raioCorpo: d.raio_corpo_m * p,
+    raioCorrendo: (CONTATO_CORRIDA.fino ? Math.min(d.raio_corpo_correndo_m, d.raio_corpo_m) : d.raio_corpo_m) * p,
     passaPorCima: d.passa_por_cima_m * p,
     sobe: d.pulo_auto_sobe_m * p,
     desce: d.pulo_auto_desce_m * p,

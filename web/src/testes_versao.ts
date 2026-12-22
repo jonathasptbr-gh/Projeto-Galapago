@@ -6,6 +6,10 @@ import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { MONTANHA } from './sim/mapa/montanha';
+import { CAMERA_FRENTE } from './sim/camera3d';
+import { CONTATO_CORRIDA } from './sim/contato';
+import { TREMOR } from './controls';
+import { FURO_COPAS } from './oclusao_view';
 import { clamp } from './sim/rng';
 import {
   CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata, fatorChaoMataInicial, proximoFatorChaoMata,
@@ -143,6 +147,26 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // Desligado = a água de hoje; recompila a lâmina no próximo desenho.
     botao: 'testeContornoLinha', nome: "CONTORNO NA LINHA D'ÁGUA", param: 'contornoLinha', chave: 'galapago-teste-contorno-linha-ag1b',
     ler: () => OTIM.aguaContornoLinha, escrever: (_a, on) => { OTIM.aguaContornoLinha = on; },
+  },
+  {
+    // R24: perto, a vista vai para o lado e para baixo da corrida. Desligado = só o meio-termo com o destino.
+    botao: 'testeCameraFrente', nome: 'CÂMERA NA FRENTE', param: 'cameraFrente', chave: 'galapago-teste-camera-frente-r24',
+    ler: () => CAMERA_FRENTE.ligada, escrever: (_a, on) => { CAMERA_FRENTE.ligada = on; },
+  },
+  {
+    // R29: o furo largo junto dela e estreito perto da câmera, contra o cone que só abre.
+    botao: 'testeFuroCopas', nome: 'FURO DAS COPAS', param: 'furoCopas', chave: 'galapago-teste-furo-copas-r29', sim: 'NOVO', nao: 'ANTIGO',
+    ler: () => FURO_COPAS.novo, escrever: (_a, on) => { FURO_COPAS.novo = on; },
+  },
+  {
+    // R31: correndo, o corpo conta mais fino contra a árvore.
+    botao: 'testeContatoCorrida', nome: 'CONTATO NA CORRIDA', param: 'contatoCorrida', chave: 'galapago-teste-contato-corrida-r31', sim: 'MENOR', nao: 'ANTIGO',
+    ler: () => CONTATO_CORRIDA.fino, escrever: (_a, on) => { CONTATO_CORRIDA.fino = on; },
+  },
+  {
+    // R31: a câmera chacoalha quando ela bate na árvore correndo.
+    botao: 'testeTremor', nome: 'CHACOALHAR NO ESBARRÃO', param: 'tremor', chave: 'galapago-teste-tremor-r31',
+    ler: () => TREMOR.ligado, escrever: (_a, on) => { TREMOR.ligado = on; },
   },
   {
     // M0 e MA1: a primeira montanha, longe do início; muda chão, água e flora em volta dela.

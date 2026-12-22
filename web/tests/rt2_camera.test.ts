@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import {
-  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, limitesDaVista, margemDaVista,
+  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, TREMOR, limitesDaVista, margemDaVista,
 } from '../src/controls';
-import { CameraAuto, GIRO_NA_MAO_PX, type QuadroCameraAuto } from '../src/sim/camera3d';
+import { CameraAuto, FRENTE_MAX, FrenteDaCorrida, GIRO_NA_MAO_PX, type QuadroCameraAuto } from '../src/sim/camera3d';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { deslizarJanela, MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
@@ -161,6 +161,116 @@ describe('CF2: o giro da mão vale até o próximo traço', () => {
     expect(vira({ dx: 15 })).toBe(0);
     expect(vira({ dx: 15, altura: 6 })).toBeGreaterThan(0);
     expect(new CameraAuto(false).giro(DT, q(0))).toBe(0);
+  });
+});
+
+describe('CAM1b: o segundo toque para a câmera automática até o fim daquele caminho', () => {
+  it('pausada, não vira mais; o traço novo a religa', () => {
+    const c = new CameraAuto(true);
+    const q: QuadroCameraAuto = { dx: 300, dz: 0, ndcX: 0, desenhando: false, altura: 12, yaw: 0 };
+    c.tracoNovo();
+    for (let k = 0; k < 60; k++) c.giro(DT, q);
+    expect(c.giro(DT, q)).not.toBe(0);
+    c.pausar();
+    c.esperar();
+    for (let k = 0; k < 300; k++) expect(c.giro(DT, q)).toBe(0);
+    c.tracoNovo();
+    for (let k = 0; k < 60; k++) c.giro(DT, q);
+    expect(c.giro(DT, q)).not.toBe(0);
+  });
+});
+
+describe('R24: perto, a vista vai para o lado e para baixo da corrida', () => {
+  /** Corre `s` segundos no rumo (x, z) a `v` u/s, com a mola de verdade; devolve onde ela fica na tela. */
+  const correr = (x: number, z: number, v: number, altura: number, s = 3, w = 360, h = 780, yaw = 0): { x: number; y: number; repouso: number } => {
+    const rig = new CameraRig();
+    rig.setViewport(w, h);
+    rig.setHeight(altura);
+    rig.yaw = yaw;
+    const p = { x: 40, z: 40 };
+    rig.focusOn(p.x, 0, p.z);
+    const na = (): { x: number; y: number } => {
+      rig.camera.updateMatrixWorld();
+      const n = rig.focus.clone().set(p.x, 0, p.z).project(rig.camera);
+      return { x: n.x, y: n.y };
+    };
+    const repouso = na().y;
+    const f = new FrenteDaCorrida();
+    for (let k = 0; k < s * 60; k++) {
+      p.x += x * v * DT; p.z += z * v * DT;
+      f.medir(x * v * DT, z * v * DT, DT);
+      const o = f.foco({ adianteX: x * 6, adianteZ: z * 6, altura, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch });
+      const junto = f.junto(DT);
+      rig.focus.x += junto.x; rig.focus.z += junto.z;
+      rig.elasticFollow(p.x + o.x, 0, p.z + o.z, DT);
+    }
+    return { ...na(), repouso };
+  };
+  it('na arrancada ela nem encosta no lado para onde corre', () => {
+    for (const s of [0.05, 0.1, 0.2, 0.3, 0.5]) expect(correr(-1, 0, 5.8, 7, s).x, `${s} s`).toBeGreaterThan(-0.12);
+    expect(correr(-1, 0, 5.8, 7, 0.5).x).toBeGreaterThan(0.1);
+  });
+  it('correndo para a esquerda ela fica à direita da tela; para baixo, em cima; em qualquer velocidade e zoom perto', () => {
+    for (const altura of [6, 9, 12]) for (const v of [3.4, 5.8]) {
+      const esq = correr(-1, 0, v, altura), dir = correr(1, 0, v, altura), baixo = correr(0, 1, v, altura), cima = correr(0, -1, v, altura);
+      const de = `altura ${altura}, ${v} u/s`;
+      expect(esq.x, de).toBeGreaterThan(0.35);
+      expect(esq.x, de).toBeLessThan(FRENTE_MAX.lado + 0.03);
+      expect(dir.x, de).toBeCloseTo(-esq.x, 6);
+      expect(baixo.y - baixo.repouso, de).toBeGreaterThan(0.4);
+      expect(baixo.y - baixo.repouso, de).toBeLessThan(FRENTE_MAX.baixo + 0.03);
+      expect(cima.y - cima.repouso, de).toBeLessThan(-0.2);
+      expect(cima.y - cima.repouso, de).toBeGreaterThan(-FRENTE_MAX.cima - 0.03);
+    }
+    // com a vista girada, o lado é o da tela
+    expect(correr(0, -1, 5.8, 8, 3, 360, 780, Math.PI / 2).x).toBeLessThan(-0.35);
+  });
+  it('parada, volta ao centro; na pausa, não se mexe; salto inválido não entra', () => {
+    const f = new FrenteDaCorrida();
+    const v = { adianteX: 0, adianteZ: 0, altura: 8, aspect: 0.5, yaw: 0, pitch: -0.5 };
+    for (let k = 0; k < 60; k++) f.medir(5 * DT, 0, DT);
+    const correndo = f.foco(v);
+    expect(correndo.x).toBeGreaterThan(0.9);
+    f.medir(0, 0, 0);
+    f.medir(Number.NaN, 0, DT);
+    expect(f.foco(v)).toEqual(correndo);
+    for (let k = 0; k < 180; k++) f.medir(0, 0, DT);
+    expect(f.foco(v).x).toBeCloseTo(0, 3);
+  });
+});
+
+describe('R31: a câmera chacoalha no esbarrão', () => {
+  it('o quadro treme pouco, morre em 0,35 s e não leva o foco nem o centro da tela', () => {
+    const rig = new CameraRig();
+    rig.focusOn(3, 1, 4);
+    const parada = rig.camera.position.clone(), centro = rig.centroTela.clone();
+    rig.chacoalhar();
+    let maior = 0, trocas = 0, antes = 0;
+    for (let k = 0; k < 20; k++) {
+      rig.passoTremor(DT);
+      rig.updatePosition();
+      const d = rig.camera.position.clone().sub(parada);
+      maior = Math.max(maior, d.length() / rig.height);
+      if (d.x * antes < 0) trocas++;
+      antes = d.x;
+      expect(rig.focus.toArray()).toEqual([3, 1, 4]);
+      expect(rig.centroTela.equals(centro)).toBe(true);
+    }
+    expect(maior).toBeGreaterThan(0.008);
+    expect(maior).toBeLessThan(0.025);
+    expect(trocas).toBeGreaterThan(3);
+    rig.passoTremor(0.1);
+    rig.updatePosition();
+    expect(rig.camera.position.equals(parada)).toBe(true);
+  });
+  it('desligado, não treme', () => {
+    const rig = new CameraRig();
+    const parada = rig.camera.position.clone();
+    TREMOR.ligado = false;
+    try { rig.chacoalhar(); } finally { TREMOR.ligado = true; }
+    rig.passoTremor(DT);
+    rig.updatePosition();
+    expect(rig.camera.position.equals(parada)).toBe(true);
   });
 });
 

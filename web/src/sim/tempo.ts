@@ -270,6 +270,39 @@ export function formatarHora(hora: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/** Velocidade aceita pelo relógio: −1000 a 1000; inválida = 1. */
+export function velocidadeValida(v: number): number {
+  return Number.isFinite(v) ? clamp(v, -1000, 1000) : 1;
+}
+
+/** Faixas do ACELERADOR (posição de −100 a 100): perto do meio, parado; depois, 1×; daí até a ponta, 1000× em log. */
+const PARADO_ATE = 4;
+const UM_ATE = 12;
+
+/** R26: a velocidade na posição `pos` do ACELERADOR (esquerda = para trás). */
+export function velocidadeDoSlider(pos: number): number {
+  const p = clamp(Number.isFinite(pos) ? pos : 0, -100, 100);
+  const a = Math.abs(p);
+  if (a <= PARADO_ATE) return 0;
+  const bruto = 10 ** ((3 * Math.max(0, a - UM_ATE)) / (100 - UM_ATE));
+  const v = bruto < 10 ? Math.round(bruto * 10) / 10 : bruto < 100 ? Math.round(bruto) : Math.round(bruto / 5) * 5;
+  return Math.sign(p) * v;
+}
+
+/** A posição do ACELERADOR para a velocidade `v`. */
+export function sliderDaVelocidade(v: number): number {
+  const a = Math.abs(v);
+  if (a === 0) return 0;
+  const p = a <= 1 ? (PARADO_ATE + UM_ATE) / 2 : UM_ATE + ((100 - UM_ATE) * Math.log10(a)) / 3;
+  return Math.sign(v) * Math.round(p);
+}
+
+/** "PARADO", "1×", "−2,5×". */
+export function rotuloVelocidade(v: number): string {
+  if (v === 0) return 'PARADO';
+  return `${v < 0 ? '−' : ''}${String(Math.round(Math.abs(v) * 10) / 10).replace('.', ',')}×`;
+}
+
 export class Tempo {
   private readonly cfg: Norm;
   private _segundos: number;
@@ -279,10 +312,10 @@ export class Tempo {
 
   constructor(cfg: CalendarioConfig = {}, opcoes: { segundos?: number } = {}) {
     this.cfg = normalizar(cfg);
-    this._segundos = Math.max(0, numero(opcoes.segundos, 0));
+    this._segundos = numero(opcoes.segundos, 0);
   }
 
-  /** Multiplicador do relógio (1 = ritmo de projeto; teto 1000×). */
+  /** Multiplicador do relógio (1 = ritmo de projeto; 0 = parado; negativo = para trás; até 1000× em cada sentido). */
   get velocidade(): number {
     return this._velocidade;
   }
@@ -290,10 +323,11 @@ export class Tempo {
   /**
    * O acelerador muda SÓ quanto tempo de jogo passa por segundo real; o
    * calendário (mês, estações, lua) continua o mesmo. 1000× fecha o ano em
-   * ~43 s.
+   * ~43 s. R26: 0 para o relógio e o negativo o volta; antes do instante 0
+   * ele segue para o ano −1, sem degrau.
    */
   definirVelocidade(v: number): void {
-    this._velocidade = Number.isFinite(v) ? clamp(v, 1, 1000) : 1;
+    this._velocidade = velocidadeValida(v);
   }
 
   get diasPorMes(): number {
@@ -326,18 +360,21 @@ export class Tempo {
   }
 
   set segundos(v: number) {
-    this._segundos = Number.isFinite(v) ? Math.max(0, v) : 0;
+    this._segundos = Number.isFinite(v) ? v : 0;
   }
 
-  /** Quantos segundos de jogo passam em `dtReal` segundos reais, já acelerado. */
+  /**
+   * Quantos segundos de jogo passam em `dtReal` segundos reais, já acelerado. Nunca negativo: com o tempo voltando,
+   * neve, poça e umidade seguem o clima de cada hora, como na ida.
+   */
   segundosDeJogo(dtReal: number): number {
     if (!Number.isFinite(dtReal) || dtReal <= 0) return 0;
-    return dtReal * this.fator * this._velocidade;
+    return dtReal * this.fator * Math.abs(this._velocidade);
   }
 
-  /** Avança o relógio com o tempo real decorrido (segundos), já acelerado. */
+  /** Anda o relógio com o tempo real decorrido (segundos), já acelerado, no sentido da velocidade. */
   avancar(dtReal: number): void {
-    this._segundos += this.segundosDeJogo(dtReal);
+    this._segundos += Math.sign(this._velocidade) * this.segundosDeJogo(dtReal);
   }
 
   /** Pula para estação/dia/hora (ferramenta de teste e de aparelho). */

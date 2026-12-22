@@ -74,6 +74,10 @@ Arquivos: `controls.ts`, `sim/camera3d.ts`
 - **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`).
 - **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para, mesmo com o dedo na tela.
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
+- **Segundo toque:** no meio do caminho, um toque na tela que não acerta nada, ou o segundo dedo que desce enquanto o primeiro desenha, para a CÂMERA AUTO até o próximo traço. Segurar, toque duplo e toque num alvo não a param.
+- **Câmera na frente** (`FrenteDaCorrida`): perto, a vista vai para o lado e para baixo da corrida antes de girar, e o que vem pela frente aparece. Entra do meio da pinça para perto; longe, vale o meio-termo com o destino. ⚙ › TESTES DA VERSÃO › **CÂMERA NA FRENTE** compara.
+- **O adianto** é fração da tela (`FRENTE_MAX`): soma o ponto adiante no caminho à velocidade dela. Perto, a vista anda junto com o passo dela, e a mola só leva o adianto: pela mola sozinha, na arrancada ela corria para a borda da frente.
+- **Tremor** (`CameraRig.chacoalhar`): no esbarrão o quadro chacoalha e para em um terço de segundo. O foco não se move. ⚙ › TESTES DA VERSÃO › **CHACOALHAR NO ESBARRÃO** desliga.
 - **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `limitesDaVista`): o adianto da rota e a mola param onde o corpo chegaria à borda, em qualquer zoom.
 - **Entre dois passos** (`Corpo.vista`): o corpo anda em passos de 1/60 s, e o quadro a mostra no ponto entre os dois últimos. Sem isso ela treme quando a tela não anda a 60 exatos. Desenho segue `vista`; regra de jogo lê `pos`.
 - **Tela deitada:** a vista é larga, então a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
@@ -199,7 +203,8 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Cercada:** se em `desiste_volta_m` não vê a saída nem avança no traço, para ali, com a rota guardada.
 - Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`).
 - **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, passa rente.
-- **Esbarrão:** na corrida, e no freio do fim dela, não há folga. Ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la.
+- **Esbarrão:** na corrida, e no freio do fim dela, não há folga, e o corpo conta mais fino contra a árvore (`raio_corpo_correndo_m`): raspar não é bater (⚙ › TESTES DA VERSÃO › **CONTATO NA CORRIDA** compara).
+- **Na batida,** ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la.
 - **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas). Se o traço corre junto dele, ela sobe com um pulinho, anda no topo sem contar a água e desce na ponta ou onde o traço sai. O traço que só cruza segue a tabela. Tronco em terra firme não vira ponte.
 - **Em cima da ponte**, o puxão para o meio do tronco é de meio passo por passo, no máximo: nunca desfaz o andar.
 - **Batida** num bicho: uma por traço, mesmo que ele ande e o dedo continue na tela.
