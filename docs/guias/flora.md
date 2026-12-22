@@ -497,8 +497,7 @@ sementes e janelas).
   cartões do estilo; cortinas e pêndulo no [T2b](#árvore-em-duas-metades-e-salgueiro-cheio-t2b)). Nasce na **frente da faixa ciliar** (R6b): a árvore dela a até
   `SALGUEIRO_ATE` (2,3 u) da água é salgueiro, a de trás segue arvoreta —
   mesmo sorteio e densidade; como fica a menos de 3 u, curva para a água
-  (L5) e enterra o pé (L10). No mapa antigo (`natureza.ts`) ele toma a
-  margem do rio que era da palmeira. Escala 0,6 (~5 u), faixa máxima grande.
+  (L5) e enterra o pé (L10). Escala 0,6 (~5 u), faixa máxima grande.
 - **Pereira no lugar do butiá** (F1): mesmo nicho (margem 0,38, campo
   0,22), mesma estação de fruto (`verao_outono`), comida `pera`
   comestível. Escolhida entre pereira, ameixeira e nogueira porque a pereira

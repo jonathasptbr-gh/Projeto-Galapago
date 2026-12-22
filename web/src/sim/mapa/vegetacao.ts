@@ -26,7 +26,7 @@ import {
 } from './campo';
 import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
-import { hash2 } from './ruido';
+import { hash2, smoothstep } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { aguaComBordaEm, aguaFixaEm } from './relevo';
 import { pesosHabitat } from './habitat';
@@ -188,18 +188,13 @@ export const SALGUEIRO_ATE = 2.3;
 const ESPECIE_BEIRA: Especie = 'salgueiro';
 const SAL_CILIAR = 30011;
 
-function suave(a: number, b: number, v: number): number {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
 /**
  * Probabilidade da árvore da mata ciliar num ponto a `longe` u da linha
  * d'água (0 fora da faixa): plena no meio, caindo nas duas pontas.
  */
 export function chanceCiliar(longe: number, bioma: string): number {
   if (!(longe >= CILIAR_DE) || longe > CILIAR_ATE) return 0;
-  const faixa = suave(CILIAR_DE, CILIAR_DE + 0.6, longe) * (1 - suave(CILIAR_ATE - 0.9, CILIAR_ATE, longe));
+  const faixa = smoothstep(CILIAR_DE, CILIAR_DE + 0.6, longe) * (1 - smoothstep(CILIAR_ATE - 0.9, CILIAR_ATE, longe));
   return CILIAR_DENSIDADE * (CILIAR_BIOMA[bioma] ?? 0) * faixa;
 }
 
@@ -388,7 +383,7 @@ function gerarPois(
 export interface OpcoesVegetacao {
   /**
    * Multiplica SÓ a probabilidade de árvore por célula (padrão 1). Os POIs
-   * não mudam. O jogo usa 0,28 porque cada árvore em chunks vira uma
+   * não mudam. O jogo usa 0,18 (`DENSIDADE_ARVORES_JOGO`) porque cada árvore em chunks vira uma
    * malha detalhada de ~4 mil triângulos, não um cilindro; os testes
    * continuam no padrão.
    */

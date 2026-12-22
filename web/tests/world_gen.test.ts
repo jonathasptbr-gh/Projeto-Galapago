@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { construirMata } from '../src/world_gen';
-import { SEMENTE, arvores } from '../src/sim/natureza';
+import { ESPECIES } from '../src/sim/natureza';
 
 function vento(): { time: { value: number }; dir: { value: THREE.Vector2 }; force: { value: number } } {
   return {
@@ -13,7 +13,7 @@ function vento(): { time: { value: number }; dir: { value: THREE.Vector2 }; forc
 
 describe('gerador da cena (world_gen)', () => {
   it('gera a mata inteira, com mais copas que árvores e o tronco no chão', () => {
-    const lista = arvores(SEMENTE);
+    const lista = [...ESPECIES, undefined].map((especie, i) => ({ x: i * 4, z: -i * 3, yaw: i, escala: 0.8 + i * 0.08, especie }));
     const mata = construirMata(vento(), { arvores: lista, alturaChao: () => 0.4 });
 
     expect(mata.arvores).toBe(lista.length);

@@ -17,8 +17,8 @@ import { alturaEm } from '../niveis';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
 import { RECUO_MAX, inclinacaoEm, ondaDaBeira, receitaDaBeira } from '../beira_viva';
 import { TAMANHO_CHUNK } from './campo';
-import { gerarRegiao, type MemoChunks } from './regiao';
-import { gerarChunkRelevo, LADO_REGIAO_PESOS, type ChunkRelevo } from './relevo_chunk';
+import type { MemoChunks } from './regiao';
+import { gerarChunkRelevo, regiaoDosPesos, type ChunkRelevo } from './relevo_chunk';
 import type { MapaGerado } from './janela';
 import {
   FAIXA_AGUA,
@@ -48,7 +48,7 @@ export function relevoDoChunkNaJanela(
 
 /** L7: a primeira metade de `relevoDoChunkNaJanela` (a região de pesos do chunk), para a montagem caber em fatias. */
 export function regiaoDoChunk(cx: number, cz: number, mapa: MapaGerado, memo: MemoChunks): MapaGerado {
-  return gerarRegiao(cx * TAMANHO_CHUNK - 1, cz * TAMANHO_CHUNK - 1, LADO_REGIAO_PESOS, LADO_REGIAO_PESOS, mapa.semente, memo);
+  return regiaoDosPesos(cx, cz, mapa.semente, memo);
 }
 
 /** L7: a segunda metade de `relevoDoChunkNaJanela` (o relevo do chunk sobre a região dada). */

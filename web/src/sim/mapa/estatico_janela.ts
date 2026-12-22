@@ -27,12 +27,10 @@ import type { MapaGerado } from './janela';
 import { bocasDaJanela, type BocasJanela } from './bocas_janela';
 import { aguaFixaEm, baciasDoRelevo, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
 import type { Bacia } from './hidrografia';
-import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
+import { ALTURA_NIVEL, TRONCO_BASE } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
 import superficieJson from '../../../../dados/superficie.json';
 
-/** Altura de um nível do mapa (o piso do nível 1 da cena). */
-const UNIDADE_POR_NIVEL = NIVEL_CHAO * ALTURA_NIVEL;
 /** Parâmetros de cada célula de rio/lago em `rioPar`. */
 const RIO_PAR = 5;
 
@@ -81,10 +79,7 @@ export function cfgSuperficieDaJanela(mapa: MapaGerado): SuperficieConfig {
   };
 }
 
-/**
- * Copas da exposição de neve da `Superficie` (mundo): a regra de
- * `copasDaVegetacao` (`mundo_chunks`), aqui para o Worker.
- */
+/** Copas da exposição de neve e serapilheira da `Superficie` (mundo). */
 export function copasDaSuperficie(vegetacao: VegetacaoMapa): CopaCenario[] {
   return vegetacao.arvores.map((a) => ({
     x: a.x,
@@ -161,7 +156,7 @@ export function aguaEstaticaDaJanela(mapa: MapaGerado, cfg: unknown = {}): AguaE
       // O chão real sustenta o fluxo da grade, lago e rio com níveis próprios.
       const c = relevo
         ? chaoMedioDaCelula(relevo, mapa.origem[0] + x, mapa.origem[1] + z)
-        : nivel <= 0 ? alturaChao(undefined, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente) : nivel * UNIDADE_POR_NIVEL;
+        : nivel <= 0 ? alturaChao(undefined, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente) : nivel * ALTURA_NIVEL;
       chao[z * mapa.largura + x] = c;
       if (mapa.celulas[z]?.[x] === '~') {
         const interior = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente);
@@ -235,8 +230,6 @@ export function alturaVisivelPeloTeto(mapa: MapaGerado, x: number, z: number): n
   return agua ? Math.max(chao, agua.nivel) : chao;
 }
 
-const TRONCO_COPA: Record<string, number> = { mata: 3, tilia: 2.4, betula: 4.8, arvoreta: 1.4, salgueiro: 2.6 };
-
 /** A copa de uma árvore da janela, para as partículas e o cenário vivo (alturas de cena). */
 export interface CopaParticula {
   x: number;
@@ -258,7 +251,7 @@ export function copasParaParticulas(
       x: a.x,
       z: a.z,
       raio: a.raio * 2.2 * (a.largura ?? 1),
-      topo: chao + (TRONCO_COPA[a.especie] ?? 3) * (a.porte ?? 1),
+      topo: chao + TRONCO_BASE[a.especie] * (a.porte ?? 1),
       chao,
       // R18c: o porte da árvore (o raio do tronco em pé sai dele, `contato.raioDoTroncoEmPe`; o esquilo sobe na casca).
       porte: a.porte ?? 1,
@@ -267,7 +260,7 @@ export function copasParaParticulas(
 }
 
 function alturaDoNivel(nivel: number): number {
-  return Number.isFinite(nivel) && nivel > 0 ? nivel * UNIDADE_POR_NIVEL : Y_MAR_JOGO;
+  return Number.isFinite(nivel) && nivel > 0 ? nivel * ALTURA_NIVEL : Y_MAR_JOGO;
 }
 
 /**

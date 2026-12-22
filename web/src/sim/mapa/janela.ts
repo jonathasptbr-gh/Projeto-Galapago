@@ -1,7 +1,8 @@
 /**
  * Janela ativa de 5×5 chunks (80×80 células) — o que a `Mundo` contém.
  *
- * A janela é montada a partir de chunks puros; não há cache nem estado global.
+ * A janela é montada a partir de chunks puros, sem estado global; quem chama
+ * pode dar a memória entre janelas (`MemoriaJanela`), que só poupa conta.
  * A origem anda de 16 em 16 células (um chunk) e é a célula de mundo do canto
  * local `[0,0]`.
  */
@@ -121,10 +122,6 @@ function procurarInicio(
 }
 
 /**
- * Gera a janela e devolve também os chunks usados. `gerarJanela` é a porta
- * normal; este helper existe para o teste comparar chunk isolado × janela.
- */
-/**
  * M-L4 (2026-12-14): memória entre janelas da MESMA semente (o Worker guarda
  * uma). Os chunks do mapa e o campo de relevo SEM edições da janela anterior
  * não são recalculados: a geração é pura, então a janela sai igual. Os chunks
@@ -161,6 +158,7 @@ export function chunkDaMemoria(memoria: MemoriaJanela, cx: number, cz: number): 
   return novo;
 }
 
+/** Gera a janela e devolve também os chunks usados (`gerarJanela` dá só o mapa). */
 export function gerarJanelaComChunks(
   origemX: number,
   origemZ: number,

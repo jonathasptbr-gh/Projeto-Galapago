@@ -13,6 +13,7 @@
  * a escuridão (1 no pé, 0 em `largura`) é feita no shader da faixa.
  */
 import { TAMANHO_CHUNK } from './campo';
+import { smoothstep } from './ruido';
 import { CARTAO_JUNCO, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { aguaComBordaEm, alturaProcedural, juncosDaBeiraDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
@@ -202,8 +203,7 @@ class PertoDoJunco {
 
 /** 0–1: quanto a água cobre o chão (0 no seco, 1 a partir de `lamina`). */
 export function aguaCobre(chao: number, nivel: number): number {
-  const t = Math.min(1, Math.max(0, (nivel - chao) / FAIXA_JUNCO.lamina));
-  return t * t * (3 - 2 * t);
+  return smoothstep(0, FAIXA_JUNCO.lamina, nivel - chao);
 }
 
 /**

@@ -37,10 +37,10 @@
  * célula: o mesmo ponto sai igual em qualquer chunk ou janela.
  */
 
-import { hash2, ruidoValor } from './ruido';
+import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { aguaEm, ondaAltaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
 import { AVANCO_MAX } from '../beira_viva';
-import { elevacao, ruidoBordaH, ruidoBordaU, umidade } from './campo';
+import { elevacao, mataDaAltitude, mataDaUmidade, ruidoBordaH, ruidoBordaU, serraDoClima, umidade } from './campo';
 import { BEIRA_EXTRA, MOITA_MATA, camadasExtras } from '../chao_mata';
 
 /**
@@ -259,11 +259,6 @@ export function inclinacaoDoNivel(
   return [gx, gz];
 }
 
-function smooth(a: number, b: number, v: number): number {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
 /**
  * R6: quanto o ponto é de MATA pelo clima, 0..1 — o peso da floresta de
  * `campo.pesosBioma` sem a margem (que cobre toda beira): a umidade e a
@@ -279,8 +274,8 @@ function climaEm(x: number, z: number, semente: number): { mata: number; serra: 
   const h = elevacao(x, z, semente);
   const bordaH = h + ruidoBordaH(x, z, semente);
   const bordaU = umidade(x, z, h, semente) + ruidoBordaU(x, z, semente);
-  const serra = smooth(0.48, 0.64, bordaH);
-  return { mata: (1 - serra) * smooth(0.54, 0.68, bordaU) * smooth(0.7, 0.52, bordaH), serra };
+  const serra = serraDoClima(bordaH);
+  return { mata: (1 - serra) * mataDaUmidade(bordaU) * mataDaAltitude(bordaH), serra };
 }
 
 /**
@@ -298,11 +293,6 @@ function climaNaGrade(memo: Map<number, { mata: number; serra: number }>, x: num
     memo.set(chave, c);
   }
   return c;
-}
-
-function rampa(a: number, b: number, v: number): number {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 /** Água parada para o junco e a taboa: lago ou poça da várzea. */
@@ -367,7 +357,7 @@ function plantaNoPonto(
   let raioVaga = -1;
   const vaga = (): number => (raioVaga < 0 ? (raioVaga = raioDaVaga(i, k, s)) : raioVaga);
   const tenta = (u: number, p: number): 'boia' | 'vazio' | 'segue' => {
-    const q = Math.min(1, Math.max(0, p));
+    const q = clamp01(p);
     if (vaga() > 0) return u < 1 - Math.pow(1 - q, VAGA_CELULAS * VAGA_CELULAS) ? 'boia' : 'segue';
     return u < q ? 'vazio' : 'segue';
   };
@@ -382,7 +372,7 @@ function plantaNoPonto(
     if (!agua || borda <= 0) return null;
     const fundo = agua.nivel - chao;
     if (fundo <= 0.005 || fundo > AGRIAO_FUNDO) return null;
-    if (tenta(sorte, 0.7 * rampa(0.3, 0.5, ruidoValor(x / 3, z / 3, s + 9))) !== 'boia') return null;
+    if (tenta(sorte, 0.7 * smoothstep(0.3, 0.5, ruidoValor(x / 3, z / 3, s + 9))) !== 'boia') return null;
     return boia('agriao', 0.8 + 0.4 * tam, agua.nivel);
   }
   if (agua && borda > 0) {
@@ -393,8 +383,8 @@ function plantaNoPonto(
       if (borda > FOLHAS_DA_BEIRA || (agua.corrente ?? 1) > FOLHAS_CORRENTE) return null;
       const mata = climaNaGrade(clima, x, z, semente).mata;
       if (mata < MATA_FOLHAS) return null;
-      const p = 0.55 * rampa(MATA_FOLHAS, 0.75, mata) * rampa(0.3, 0.55, ruidoValor(x / 3.5, z / 3.5, s + 10)) *
-        (1 - rampa(FOLHAS_DA_BEIRA * 0.6, FOLHAS_DA_BEIRA, borda));
+      const p = 0.55 * smoothstep(MATA_FOLHAS, 0.75, mata) * smoothstep(0.3, 0.55, ruidoValor(x / 3.5, z / 3.5, s + 10)) *
+        (1 - smoothstep(FOLHAS_DA_BEIRA * 0.6, FOLHAS_DA_BEIRA, borda));
       if (tenta(hash2(i, k, s + 11), p) !== 'boia') return null;
       return boia('folhas', 0.75 + 0.5 * tam, agua.nivel);
     };
@@ -404,8 +394,8 @@ function plantaNoPonto(
     const fundoMin = noRemanso ? NENUFAR_MIN_REMANSO : NENUFAR_MIN;
     if (fundo >= fundoMin && fundo <= NENUFAR_MAX && borda >= (noRemanso ? NENUFAR_DA_BEIRA_REMANSO : NENUFAR_DA_BEIRA) &&
       (parada || noRemanso)) {
-      const col = noRemanso ? rampa(0.3, 0.5, colNenufar) : rampa(0.5, 0.68, colNenufar);
-      const p = 0.75 * col * rampa(fundoMin, fundoMin + 0.1, fundo);
+      const col = noRemanso ? smoothstep(0.3, 0.5, colNenufar) : smoothstep(0.5, 0.68, colNenufar);
+      const p = 0.75 * col * smoothstep(fundoMin, fundoMin + 0.1, fundo);
       const t = tenta(sorte, p);
       if (t === 'boia') return boia('nenufar', 0.8 + 0.45 * tam, agua.nivel);
       if (t === 'vazio') return null;
@@ -414,8 +404,8 @@ function plantaNoPonto(
     // à beira, em colônias; mistura com o junco na beira mansa.
     if (!parada && agua.tipo === 'rio' && fundo <= AGRIAO_FUNDO && agua.declive >= AGRIAO_DECLIVE_MIN &&
       (agua.corrente ?? 1) <= AGRIAO_CORRENTE && (agua.turvo ?? 0) < 0.3) {
-      const col = rampa(0.42, 0.6, ruidoValor(x / 3, z / 3, s + 9));
-      const p = 0.8 * col * (1 - rampa(AGRIAO_CORRENTE * 0.6, AGRIAO_CORRENTE, agua.corrente ?? 1));
+      const col = smoothstep(0.42, 0.6, ruidoValor(x / 3, z / 3, s + 9));
+      const p = 0.8 * col * (1 - smoothstep(AGRIAO_CORRENTE * 0.6, AGRIAO_CORRENTE, agua.corrente ?? 1));
       const t = tenta(hash2(i, k, s + 12), p);
       if (t === 'boia') return boia('agriao', 0.8 + 0.4 * tam, agua.nivel);
       if (t === 'vazio') return null;
@@ -427,9 +417,9 @@ function plantaNoPonto(
     const umido = Math.max(mv.banhado, mv.varzea, (agua.poca ?? 0));
     // Molhos densos: na colônia quase todo ponto tem o seu (fecha a área); a
     // colônia do rio é um pouco mais rala que a da água parada.
-    const col = mansa ? rampa(0.2, 0.36, colBeira) : rampa(0.08, 0.26, colBeira - 0.12 * umido);
+    const col = mansa ? smoothstep(0.2, 0.36, colBeira) : smoothstep(0.08, 0.26, colBeira - 0.12 * umido);
     // B26: o leito de laje é rocha — o junco precisa de solo (B5).
-    const p = (0.85 + 0.15 * umido) * col * (1 - 0.5 * rampa(RASO_JUNCO * 0.6, RASO_JUNCO, fundo)) * (1 - rampa(0.15, 0.6, mv.laje));
+    const p = (0.85 + 0.15 * umido) * col * (1 - 0.5 * smoothstep(RASO_JUNCO * 0.6, RASO_JUNCO, fundo)) * (1 - smoothstep(0.15, 0.6, mv.laje));
     if (sorte >= p) return folhas();
     const taboa = !mansa && colTaboa > TABOA_COLONIA - 0.06 * umido && hash2(i, k, s + 8) < 0.45;
     return { tipo: taboa ? 'taboa' : 'junco', x, z, escala: (taboa ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: true, nivel: agua.nivel, agua: agua.nivel };
@@ -451,12 +441,12 @@ function plantaNoPonto(
     const c = climaNaGrade(clima, x, z, semente);
     if (c.serra > 0.5) return null;
     const ruido = ruidoValor(x / 5, z / 5, s + 13);
-    const faixa = rampa(ARBUSTO_DE, 1.5, longe) * (1 - rampa(ALCANCE_ARBUSTO - 1, ALCANCE_ARBUSTO, longe));
-    const campo = (1 - rampa(0.1, MATA_CAMPO, c.mata)) * (1 - rampa(0.2, 0.5, c.serra));
+    const faixa = smoothstep(ARBUSTO_DE, 1.5, longe) * (1 - smoothstep(ALCANCE_ARBUSTO - 1, ALCANCE_ARBUSTO, longe));
+    const campo = (1 - smoothstep(0.1, MATA_CAMPO, c.mata)) * (1 - smoothstep(0.2, 0.5, c.serra));
     if (c.mata <= MATA_CAMPO) {
       // Moitas que se fecham e abrem ao longo do rio (colônia de ~5 u), mais
       // densas no meio da faixa.
-      const col = rampa(0.26, 0.42, ruido);
+      const col = smoothstep(0.26, 0.42, ruido);
       const p = 0.9 * campo * col * faixa * (1 - 2 * rocha);
       if (hash2(i, k, s + 14) < p) return { tipo: 'arbusto', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: false, nivel: Number.NaN, longe };
     }
@@ -464,8 +454,8 @@ function plantaNoPonto(
     // no campo e na beira da mata; no 1× não há camada (a beira de antes).
     const camadas = camadasExtras();
     if (!camadas) return null;
-    const lugar = Math.max(campo, BEIRA_EXTRA.naMata * rampa(0.1, MATA_CAMPO, c.mata) * (1 - rampa(0.2, 0.5, c.serra)));
-    const p = BEIRA_EXTRA.chance * lugar * rampa(BEIRA_EXTRA.colonia[0], BEIRA_EXTRA.colonia[1], ruido) * faixa * (1 - 2 * rocha);
+    const lugar = Math.max(campo, BEIRA_EXTRA.naMata * smoothstep(0.1, MATA_CAMPO, c.mata) * (1 - smoothstep(0.2, 0.5, c.serra)));
+    const p = BEIRA_EXTRA.chance * lugar * smoothstep(BEIRA_EXTRA.colonia[0], BEIRA_EXTRA.colonia[1], ruido) * faixa * (1 - 2 * rocha);
     for (let n = 1; n <= camadas; n++) {
       if (hash2(i, k, s + 40 + n) >= p) continue;
       const [a, b] = BEIRA_EXTRA.escala;
@@ -476,9 +466,9 @@ function plantaNoPonto(
   if (longe > ALCANCE_TERRA || altura > ALTURA_TERRA || mv.barranco > 0.4 || mv.cascalho > 0.2) return arbusto();
   const umido = Math.max(mv.banhado, mv.varzea);
   // Mais perto da água e mais baixo = mais planta; a colônia alterna com o capim.
-  const perto = 1 - rampa(0.6, ALCANCE_TERRA, longe);
-  const baixo = 1 - rampa(ALTURA_TERRA * 0.5, ALTURA_TERRA, altura);
-  const col = rampa(0.05, 0.22, colBeira);
+  const perto = 1 - smoothstep(0.6, ALCANCE_TERRA, longe);
+  const baixo = 1 - smoothstep(ALTURA_TERRA * 0.5, ALTURA_TERRA, altura);
+  const col = smoothstep(0.05, 0.22, colBeira);
   const p = (0.9 + 0.1 * umido) * perto * baixo * col * (1 - 2 * rocha);
   if (sorte >= p) return arbusto();
   // Junco rente à água (e na várzea e no banhado), ciperácea atrás dele; taboa
@@ -572,7 +562,7 @@ export function moitasDaMata(
 /** Tipo do cartão da beira (a coluna do atlas: `grama_textura.texturaBeira`). */
 export const CARTAO_JUNCO = 0;
 export const CARTAO_CIPERACEA = 1;
-/** Nenúfar: cartão plano na água (o shader deita o cartão com tipo ≥ 2); com e sem flor. */
+/** Nenúfar: cartão plano na água (o shader deita os tipos 2 a 5, `cartaoPlano`); com e sem flor. */
 export const CARTAO_NENUFAR = 2;
 export const CARTAO_NENUFAR_FLOR = 3;
 /** Lado do cartão do nenúfar (u, × escala) e quantos têm flor. */

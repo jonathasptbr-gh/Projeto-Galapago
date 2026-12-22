@@ -10,12 +10,12 @@ import { Corpo } from '../src/sim/corpo';
 import { arcosPontos, comprimento } from '../src/sim/trajetoria';
 import { construirMata } from '../src/world_gen';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
+import { copasDaSuperficie } from '../src/sim/mapa/estatico_janela';
 import {
   alvosDaJanela,
   arvoresDaCena,
   campoAguaDaJanela,
   celulaInicial,
-  copasDaVegetacao,
   executarDescarte,
   mundoDaJanela,
   objetosDaVegetacao,
@@ -159,8 +159,8 @@ describe('mundo em chunks — superfície, água e alturas', () => {
     expect(alturaEm(borda, 1.5, 0.5)).toBeCloseTo(1.6, 3);
   });
 
-  it('as copas da vegetação viram copas de superfície e de partículas', () => {
-    const copas = copasDaVegetacao(VEGETACAO);
+  it('as copas da vegetação viram copas de superfície', () => {
+    const copas = copasDaSuperficie(VEGETACAO);
     expect(copas.length).toBe(VEGETACAO.arvores.length);
     for (const c of copas) {
       expect(Number.isFinite(c.x)).toBe(true);

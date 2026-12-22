@@ -119,8 +119,7 @@ function piso(h: number): number {
 
 /** Perfil da bacia: fundo plano (t < 0,1) subindo suave até o divisor. */
 function perfilBacia(t: number): number {
-  const s = clamp01((t - 0.1) / 0.9);
-  return s * s * (3 - 2 * s);
+  return smoothstep(0, 1, (t - 0.1) / 0.9);
 }
 
 /**
@@ -167,6 +166,21 @@ export function ruidoBordaU(x: number, z: number, semente: number = SEMENTE_MUND
   );
 }
 
+/** Serra (0..1) pela altitude com o ruído de borda (`h + ruidoBordaH`). */
+export function serraDoClima(bordaH: number): number {
+  return smoothstep(0.48, 0.64, bordaH);
+}
+
+/** Mata (0..1) pela umidade com o ruído de borda (`u + ruidoBordaU`). */
+export function mataDaUmidade(bordaU: number): number {
+  return smoothstep(0.54, 0.68, bordaU);
+}
+
+/** Mata (0..1) pela altitude com o ruído de borda: some onde a serra começa. */
+export function mataDaAltitude(bordaH: number): number {
+  return smoothstep(0.7, 0.52, bordaH);
+}
+
 /** |∇h| em h por célula (diferença central). */
 export function declive(x: number, z: number, semente: number = SEMENTE_MUNDO): number {
   const dx = elevacao(x + 1, z, semente) - elevacao(x - 1, z, semente);
@@ -210,13 +224,13 @@ export function pesosBioma(
   // O ruído de borda da umidade também recorta a margem (±1 célula).
   const recorte = (bordaU - umi - 0.025) * 40;
 
-  const montanha = smoothstep(0.48, 0.64, bordaH);
+  const montanha = serraDoClima(bordaH);
   let resto = Math.max(0, 1 - montanha);
   const pantano = resto * smoothstep(PANTANO_INICIO, PANTANO_PLENO, agua.banhado);
   resto = Math.max(0, resto - pantano);
   const margem = resto * smoothstep(MARGEM_FIM, MARGEM_INICIO, agua.distAgua + recorte);
   resto = Math.max(0, resto - margem);
-  const floresta = resto * smoothstep(0.54, 0.68, bordaU) * smoothstep(0.7, 0.52, bordaH);
+  const floresta = resto * mataDaUmidade(bordaU) * mataDaAltitude(bordaH);
   const planicie = Math.max(0, resto - floresta);
 
   const soma = margem + montanha + floresta + planicie + pantano;

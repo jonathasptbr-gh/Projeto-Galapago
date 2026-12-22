@@ -1,5 +1,5 @@
 import registro from '../../../../dados/flora_especies.json';
-import { hash2 } from './ruido';
+import { hash2, smoothstep } from './ruido';
 import type { Especie as EspecieAtual } from './vegetacao';
 
 /** Espécies da F1 (as do jogo); `escolherArvoreF1` nulo deixa a espécie anterior do bioma. */
@@ -20,8 +20,8 @@ export const BASE_DA_F1: Readonly<Record<EspecieF1, EspecieAtual>> = {
 function bosque(x: number, z: number, escala: number, sal: number): number {
   const fx = x / escala, fz = z / escala;
   const gx = Math.floor(fx), gz = Math.floor(fz);
-  const tx = (fx - gx) ** 2 * (3 - 2 * (fx - gx));
-  const tz = (fz - gz) ** 2 * (3 - 2 * (fz - gz));
+  const tx = smoothstep(0, 1, fx - gx);
+  const tz = smoothstep(0, 1, fz - gz);
   const a = hash2(gx, gz, sal), b = hash2(gx + 1, gz, sal);
   const c = hash2(gx, gz + 1, sal), d = hash2(gx + 1, gz + 1, sal);
   return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;

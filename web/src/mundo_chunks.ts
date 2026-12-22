@@ -76,6 +76,8 @@ import {
   alturaVisivel,
   aplicarAguaEstatica,
   banhadoDaJanela,
+  cfgSuperficieDaJanela,
+  copasDaSuperficie,
   copasParaParticulas,
   selosDoCampo,
   type EstaticoJanela,
@@ -248,15 +250,6 @@ export function alturaDoPonto(mapa: MapaGerado, x: number, z: number): number {
 /** O chão de verdade no ponto, mesmo sob a água (leito do rio/lago). */
 export function alturaDoLeito(mapa: MapaGerado, x: number, z: number): number {
   return alturaChao(mapa.relevo, x, z, mapa.semente);
-}
-
-/** Copas para a exposição de neve/serapilheira da `Superficie` (mundo). */
-export function copasDaVegetacao(vegetacao: VegetacaoMapa): CopaCenario[] {
-  return vegetacao.arvores.map((a) => ({
-    x: a.x,
-    z: a.z,
-    raio: a.raio * 1.4 * (a.largura ?? 1),
-  }));
 }
 
 /** Copas para as partículas: a regra mora na simulação (M-L8). */
@@ -486,10 +479,6 @@ export function celulaInicial(mapa: MapaGerado, mundo: Mundo, semente: number): 
 
 /** Superfície do chão da janela (splat de neve/umidade/pegada e copas). */
 export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, estatico?: EstaticoJanela): Superficie {
-  const cfg = {
-    ...(superficieJson as unknown as Record<string, unknown>),
-    origem: { x0: mapa.origem[0], z0: mapa.origem[1] },
-  };
   // L4: exposição, lama e piso do Worker, se ele viu os mesmos selos (a
   // cratera tira árvores, e com elas a copa): o construtor só os recebe.
   const pronto = estatico?.superficie && estatico.superficie.selos === selosDoCampo(mapa)
@@ -501,12 +490,12 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, e
   let copas: CopaCenario[] | null = null;
   let banhado: ReturnType<typeof banhadoDaJanela> | undefined;
   let banhadoFeito = false;
-  return new Superficie(cfg as never, {
+  return new Superficie(cfgSuperficieDaJanela(mapa), {
     largura: mapa.largura,
     altura: mapa.altura,
     celulas: mapa.celulas,
     get copas(): CopaCenario[] {
-      return (copas ??= copasDaVegetacao(vegetacao));
+      return (copas ??= copasDaSuperficie(vegetacao));
     },
     // M-L6: o banhado do Worker (não depende dos selos), ou a conta aqui.
     get banhado() {

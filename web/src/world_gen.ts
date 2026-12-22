@@ -4,7 +4,7 @@ import type { WindUniforms, WolfActor } from './world';
 import { criarLeitorPatas } from './patas_lobo';
 import { faseNaTroca, RITMO_MAX, RITMO_MIN } from './sim/pegadas';
 import { baseNaPegada } from './sim/mapa/altura_jogo';
-import { type Arvore, type Especie } from './sim/natureza';
+import { TRONCO_BASE, type Arvore, type Especie } from './sim/natureza';
 import terrenosJson from '../../dados/terrenos.json';
 import superficieJson from '../../dados/superficie.json';
 import { type ChaoUniforms } from './chao_view';
@@ -130,14 +130,6 @@ export interface MataGerada {
   arvores: number;
   copas: number;
 }
-
-const TRONCO_BASE: Record<Especie, number> = {
-  mata: 3.0,
-  tilia: 2.4,
-  betula: 4.8,
-  arvoreta: 1.4,
-  salgueiro: 2.6,
-};
 
 const TRONCO_RAIO: Record<Especie, number> = {
   mata: 1.0,

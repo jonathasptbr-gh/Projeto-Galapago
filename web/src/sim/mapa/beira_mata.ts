@@ -18,7 +18,7 @@
  * (`aguaComBordaEm().borda`, + dentro da água).
  */
 
-import { hash2 } from './ruido';
+import { hash2, smoothstep } from './ruido';
 import { mataEm } from './beira_plantas';
 import caidasJson from '../../../../dados/caidas.json';
 
@@ -43,11 +43,6 @@ export const TRONCO_CURVA = 0.3;
 export const TRONCO_PROB = caidasJson.rio.prob;
 
 const S_MATA = 73019;
-
-function rampa(a: number, b: number, v: number): number {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 
 /** Direção (unitária, no plano) para a água: o gradiente da borda. `null` se plano. */
 export function rumoDaAgua(bordaEm: BordaEm, x: number, z: number): [number, number] | null {
@@ -74,7 +69,7 @@ export function inclinacaoDaArvore(bordaEm: BordaEm, x: number, z: number): Incl
   const longe = -borda;
   if (agua || !(longe > 0.05) || longe > INCLINA_ALCANCE) return null;
   const qx = Math.floor(x * 16), qz = Math.floor(z * 16);
-  const perto = 1 - rampa(1, INCLINA_ALCANCE + 0.4, longe);
+  const perto = 1 - smoothstep(1, INCLINA_ALCANCE + 0.4, longe);
   if (hash2(qx, qz, S_MATA) >= INCLINA_PROB * perto) return null;
   const rumo = rumoDaAgua(bordaEm, x, z);
   if (!rumo) return null;
@@ -138,7 +133,7 @@ export function troncosNaCurva(
       const frente = bordaEm(x + dx * 1.5, z + dz * 1.5).agua;
       if (!frente || frente.tipo !== 'rio') continue;
       const mata = mataEm(x, z, semente);
-      const p = TRONCO_PROB * rampa(TRONCO_CURVA, 0.6, -mv.curva) * (0.25 + 0.75 * mata);
+      const p = TRONCO_PROB * smoothstep(TRONCO_CURVA, 0.6, -mv.curva) * (0.25 + 0.75 * mata);
       if (hash2(i, k, s + 4) >= p) continue;
       const escala = 0.8 + 0.3 * hash2(i, k, s + 5);
       // A ponta (a ~3 u) desce até um pouco abaixo do nível: o tronco afunda.

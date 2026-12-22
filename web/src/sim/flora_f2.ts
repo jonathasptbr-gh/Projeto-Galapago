@@ -21,7 +21,7 @@
  */
 
 import registro from '../../../dados/flora_especies.json';
-import { hash2, ruidoValor } from './mapa/ruido';
+import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 import { elevacao, rotuloBioma, umidade } from './mapa/campo';
 import { pesosHabitat } from './mapa/habitat';
 import { aguaFixaEm } from './mapa/relevo';
@@ -128,8 +128,7 @@ export function coloniaEm(e: EspecieF2, x: number, z: number, semente: number): 
   const i = ESPECIES_F2.indexOf(e);
   const s = semente | 0;
   const v = ruidoValor(x / e.colonia.escala + (s % 977) * 0.37, z / e.colonia.escala - (s % 613) * 0.41, SAL_COLONIA + i * 97);
-  const t = (v - (e.colonia.limiar - 0.08)) / 0.16;
-  return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  return smoothstep(0, 1, (v - (e.colonia.limiar - 0.08)) / 0.16);
 }
 
 /** Chance da espécie na célula `(wx, wz)` de bioma `bioma` (sem o teto do bloco). */

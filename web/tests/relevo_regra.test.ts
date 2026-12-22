@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { Mundo, REGRA_RELEVO, SUPERFICIE, SUBSOLO, UNIDADE_NIVEL, type Terrenos } from '../src/sim/mundo';
+import { Mundo, REGRA_RELEVO, SUPERFICIE, SUBSOLO, type Terrenos } from '../src/sim/mundo';
 import { criarCampoNiveis } from '../src/sim/niveis';
 import { ALTURA_NIVEL } from '../src/sim/natureza';
 import { Rng } from '../src/sim/rng';
@@ -44,7 +44,7 @@ function rodar(c: Corpo, m: Mundo, s: number): string[] {
 describe('T3 — regra por inclinação (mapa com relevo)', () => {
   it('a regra lê os números do JSON (D2/D3) e o nível vale 0,4 u', () => {
     expect(REGRA_RELEVO).toEqual({ andarMaxGraus: 45, lentoDeGraus: 35, fatorLento: 0.5, puloSobe: 0.8 });
-    expect(UNIDADE_NIVEL).toBe(ALTURA_NIVEL);
+    expect(ALTURA_NIVEL).toBe(0.4);
   });
 
   it('anda em encosta até 45° nos dois sentidos; acima, não sobe', () => {

@@ -20,7 +20,7 @@ import {
   seloTocaArea,
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
-import { hash2 } from './mapa/ruido';
+import { clamp01, hash2 } from './mapa/ruido';
 import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm } from './mapa/beira_mata';
 import { PREFIXO_BEIRA } from './beira_malha';
@@ -470,10 +470,6 @@ const PEGADA_TRONCO = 0.25;
 /** B20: até onde a pegada cresce com a raiz aberta (u). */
 const PEGADA_MAX = 0.45;
 
-function limitar01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
 /** Tronco e copa da variante `variante` da espécie, se o asset tiver o par. */
 export function parDaEspecie(
   asset: AssetPlanoFlora,
@@ -508,8 +504,8 @@ export function arvoreDoAsset(
     // Os mesmos fatores da mata simples (`mundo_chunks.arvoresDaCena`), para a
     // árvore detalhada não só ter a mesma altura média: a variedade fica igual.
     // T1: e o porte da árvore (`sim/mapa/porte`), da muda à anciã.
-    fatorAltura: (0.78 + 0.44 * limitar01((a.altura - 0.8) / 0.7)) * (a.porte ?? 1),
-    fatorLargura: (0.9 + 0.2 * limitar01((a.raio - 0.55) / 0.4)) * (a.largura ?? 1),
+    fatorAltura: (0.78 + 0.44 * clamp01((a.altura - 0.8) / 0.7)) * (a.porte ?? 1),
+    fatorLargura: (0.9 + 0.2 * clamp01((a.raio - 0.55) / 0.4)) * (a.largura ?? 1),
   };
 }
 
@@ -564,7 +560,7 @@ export function malhasDoPrefixo(asset: AssetPlanoFlora, prefixo: string): string
 
 /** Cor da instância a partir do `tom` da árvore (0,85–1,15 na sim). */
 function corDaArvore(a: ArvoreMapa, celulaX: number, celulaZ: number): number {
-  const tom = 0.86 + 0.14 * limitar01((a.tom - 0.85) / 0.3);
+  const tom = 0.86 + 0.14 * clamp01((a.tom - 0.85) / 0.3);
   return tom * (0.97 + 0.06 * hash2(celulaX, celulaZ, SAL_COR));
 }
 

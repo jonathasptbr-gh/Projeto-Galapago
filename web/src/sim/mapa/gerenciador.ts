@@ -16,6 +16,7 @@ import {
   TAMANHO_CHUNK,
 } from './campo';
 import { gerarJanela, type MapaGerado } from './janela';
+import { clamp } from '../rng';
 
 /**
  * A janela anda quando o corpo chega a esta distância (células) de uma borda.
@@ -40,16 +41,12 @@ const ORIGEM_MAXIMA_X = MEIA_LARGURA_MUNDO - LARGURA_JANELA;
 const ORIGEM_MAXIMA_Z = MEIA_LARGURA_MUNDO - ALTURA_JANELA;
 const PASSOS_POR_EIXO = 8;
 
-function limitar(v: number, minimo: number, maximo: number): number {
-  return Math.max(minimo, Math.min(maximo, v));
-}
-
 /**
  * A origem que a janela de canto pedido de fato usa (limitada ao mundo), sem
  * gerar o mapa: o boot manda o pedido ao Worker antes de o gerente existir.
  */
 export function origemDaJanela(origemX: number, origemZ: number): [number, number] {
-  return [limitar(origemX, ORIGEM_MINIMA, ORIGEM_MAXIMA_X), limitar(origemZ, ORIGEM_MINIMA, ORIGEM_MAXIMA_Z)];
+  return [clamp(origemX, ORIGEM_MINIMA, ORIGEM_MAXIMA_X), clamp(origemZ, ORIGEM_MINIMA, ORIGEM_MAXIMA_Z)];
 }
 
 function exigirChunk(v: number, nome: string): void {
@@ -256,8 +253,8 @@ export function preverSequencia(
  *
  * Sem candidato, ou com dois eixos EXATAMENTE à mesma distância, devolve
  * `{x:0,z:0}`: não há lado mais perto para apostar. É o caso do miolo de uma
- * janela 80×80, onde os quatro disparos ficam a 24 células (com a antecedência
- * de 40 do jogo, todo o resto da janela tem um lado a preferir).
+ * janela 80×80, onde os quatro disparos ficam a `40 − margem` células (com a
+ * antecedência de 40 do jogo, todo o resto da janela tem um lado a preferir).
  */
 export function direcaoMaisProxima(
   origemX: number,
@@ -398,12 +395,12 @@ export class GerenciadorJanela {
     if (!Number.isInteger(dxChunks) || !Number.isInteger(dzChunks)) {
       throw new Error(`mover(${dxChunks}, ${dzChunks}) precisa de chunks inteiros`);
     }
-    const novoX = limitar(
+    const novoX = clamp(
       this.origemX + dxChunks * TAMANHO_CHUNK,
       ORIGEM_MINIMA,
       ORIGEM_MAXIMA_X,
     );
-    const novoZ = limitar(
+    const novoZ = clamp(
       this.origemZ + dzChunks * TAMANHO_CHUNK,
       ORIGEM_MINIMA,
       ORIGEM_MAXIMA_Z,

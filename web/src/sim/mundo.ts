@@ -1,13 +1,11 @@
 import { type Vec2, type Vec2i, cellKey, distance, lerp } from './vec';
 import { alturaEm as alturaDoCampo, inclinacaoEm, type CampoNiveis } from './niveis';
+import { ALTURA_NIVEL } from './natureza';
 import relevoJson from '../../../dados/relevo.json';
 
 export const SUPERFICIE = 'superficie';
 export const SUBSOLO = 'subsolo';
 const PASSO_AMOSTRA = 4;
-
-/** Unidades de mundo por nível de regra (o `ALTURA_NIVEL` da natureza). */
-export const UNIDADE_NIVEL = 0.4;
 
 /**
  * REGRA DO RELEVO (T3, decisões D2/D3 do operador, 2026-12-03). Só vale em mapa
@@ -164,7 +162,7 @@ export class Mundo {
    */
   alturaEm(pos: Vec2): number {
     const r = this.relevo;
-    if (!r) return this.altura(this.celulaDe(pos)) * UNIDADE_NIVEL;
+    if (!r) return this.altura(this.celulaDe(pos)) * ALTURA_NIVEL;
     const x = Math.min(r.origem[0] + r.largura, Math.max(r.origem[0], this.origem.x + pos.x / this.celulaPx));
     const z = Math.min(r.origem[1] + r.altura, Math.max(r.origem[1], this.origem.y + pos.y / this.celulaPx));
     return alturaDoCampo(r, x, z);
@@ -172,7 +170,7 @@ export class Mundo {
 
   /** `alturaEm` em NÍVEIS de regra (para quem compara com degraus de nível). */
   nivelEm(pos: Vec2): number {
-    return this.alturaEm(pos) / UNIDADE_NIVEL;
+    return this.alturaEm(pos) / ALTURA_NIVEL;
   }
 
   /** Inclinação do chão (graus) no ponto local `pos`; sem relevo, 0. */
