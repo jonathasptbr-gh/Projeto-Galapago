@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** LR1 com LR3; LR2; B54; caça a bugs. A direção fecha com o operador a segunda fatia da montanha.
+- **Em andamento:** LR1 com LR3; LR2; B54; caça a bugs. Na fila: MA1.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -15,7 +15,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho).
 4. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 5. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-6. **Montanha crua (M0):** o operador achou baixa, "um morro grande que não foi renderizado". Quer altura extrema, penhascos e volume (pedras, cascalho, formações, relevo do terreno). A direção fecha o conceito com ele; a sessão abre depois do LR3.
+6. **Montanha crua (M0):** julgada baixa e lisa. A opção MONTANHA segue desligada até o operador aprovar a versão alta (MA1); fixar pede subir `VERSAO_GERADOR`.
 
 ## Bugs
 
@@ -91,6 +91,8 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola |
 | GL7 | **Faixas quentes** (futuro) | estepe, deserto, savana; pede rever o modelo de globo |
+| MA1 | **Montanha alta, com paredões e pedras** (depois do LR3) | ~120 u, ~20 % em penhasco com um gigante de ~30 u, rocha com relevo na parede, pedras por zona; na opção MONTANHA ([conceito](conceito/montanha.md#próxima-fatia-montanha-alta-e-com-volume)); nunca junto de outro lote de água, relevo ou flora |
+| MA2, MA3 | **Formações; vida e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; depois musgo, plantas frias, tom da altitude e silhueta do lobo |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o operador julgar a [primeira montanha](guias/mundo.md#montanha) e o E6 |
 
 ## Pele — depois do músculo
