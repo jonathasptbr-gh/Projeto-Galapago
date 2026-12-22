@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { describe, expect, it } from 'vitest';
-import { andarModelo, ritmoDoLobo, trajetoReto, type QuadroTrajeto } from '../src/patas_lobo';
+import { andarModelo, criarLeitorPatas, ritmoDoLobo, toqueDoLeitor, trajetoReto, type QuadroTrajeto } from '../src/patas_lobo';
+import { porteDoLobo } from '../src/sim/necessidades';
 import {
   CLIPE_LOBO_GALOPE,
   CLIPE_LOBO_PASSO,
@@ -66,6 +67,66 @@ function intervalos(marcas: { x: number; pata: number; cx: number }[], de: numbe
     return xs.slice(1).map((x, k) => x - xs[k]);
   });
 }
+
+describe('CRIA-02 — o lobo cresce: as patas seguem pousando', () => {
+  type Lobo = Awaited<ReturnType<typeof lobo>>;
+  /** A troca de porte do jogo (`sobrevivencia.ts`): escala, pé e um leitor novo com o apoio na escala. */
+  function crescer(w: Lobo, fase: number, base: { escala: number; foot: number; apoio: number[] }): void {
+    const p = porteDoLobo(true, fase, base);
+    w.root.scale.setScalar(p.escala);
+    w.foot = p.foot;
+    w.mixer.update(0);
+    const k = p.escala / base.escala;
+    w.patas = { ...criarLeitorPatas(w.root, w.foot)!, apoio: base.apoio.map((h) => h * k) as [number, number, number, number] };
+  }
+  /** Anda como o `main` (`syncViews`), com o toque dado por `toqueDe`; quantas vezes cada pata pousou. */
+  function andarCom(w: Lobo, clipe: string, vel: number, ate: number, toqueDe: (l: NonNullable<Lobo['patas']>) => ToquePatas): number[] {
+    const n = [0, 0, 0, 0];
+    for (const q of trajetoReto(0, 0, ate, 0, clipe, vel, DT, 0)) {
+      w.root.position.set(q.x, 0, q.z);
+      w.root.rotation.y = Math.PI + Math.atan2(-Math.cos(q.rumo), -Math.sin(q.rumo));
+      w.setClip(q.clipe);
+      w.setMarcha(ritmoDoLobo(q.clipe, q.vel));
+      w.mixer.update(DT);
+      const leitor = w.patas!;
+      const toque = toqueDe(leitor);
+      for (const p of toque.amostrar(leitor.ler(), DT, q.vel, q.rumo)) n[p.pata]++;
+      leitor.fixar(toque.desvio);
+    }
+    return n;
+  }
+
+  it('BOLA DE PELO → FILHOTE → ADULTO, ao passo e a galope: no adulto as quatro patas marcam como as de quem nasceu adulto', async () => {
+    for (const [clipe, vel, ate] of [['Walk', PASSO, 5], ['Gallop', GALOPE, 10]] as const) {
+      const w = await lobo();
+      const base = { escala: w.root.scale.x, foot: w.foot, apoio: [...w.patas!.apoio] };
+      const nascido = andarCom(await lobo(), clipe, vel, ate, toqueDoLeitor);
+      let primeiro: ToquePatas | null = null;
+      for (const fase of [0.5, 0.75, 1]) {
+        crescer(w, fase, base);
+        primeiro ??= toqueDoLeitor(w.patas!);
+        const n = andarCom(w, clipe, vel, ate, toqueDoLeitor);
+        for (let i = 0; i < 4; i++) expect(n[i], `${clipe} ${fase} pata ${i}`).toBeGreaterThanOrEqual(nascido[i] - 1);
+      }
+      expect(toqueDoLeitor(w.patas!).cfg.apoio).toEqual(base.apoio);
+      // O toque que nasceu com o porte de filhote (como era) perde pousos no adulto.
+      const velho = andarCom(w, clipe, vel, ate, () => primeiro!);
+      expect(Math.min(...velho), clipe).toBeLessThan(Math.min(...nascido) - 1);
+    }
+  });
+
+  it('o mesmo leitor guarda o mesmo toque (a trava segue de um quadro ao outro)', async () => {
+    const w = await lobo();
+    expect(toqueDoLeitor(w.patas!)).toBe(toqueDoLeitor(w.patas!));
+  });
+
+  it('o `main` pega o toque do leitor de agora', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const f = main.split('function patasQueTocaram(')[1].split('\n}\n')[0];
+    expect(f).toContain('toqueDoLeitor(leitor)');
+    expect(main).not.toContain('new ToquePatas(');
+  });
+});
 
 describe('L14 — ToquePatas: a marca nasce no pouso', () => {
   const apoio: [number, number, number, number] = [0.01, 0.01, 0.01, 0.01];

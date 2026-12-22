@@ -52,6 +52,19 @@ export interface LeitorPatas {
   fixar(desvio: ArrayLike<number>): void;
 }
 
+const toques = new WeakMap<LeitorPatas, ToquePatas>();
+
+/**
+ * O `ToquePatas` deste leitor, com o apoio dele. A troca de porte faz um
+ * leitor novo (`sobrevivencia.ts`), então o toque recomeça no apoio da escala
+ * nova: com o do porte anterior a pata do lobo crescido deixa de pousar.
+ */
+export function toqueDoLeitor(leitor: LeitorPatas): ToquePatas {
+  let t = toques.get(leitor);
+  if (!t) toques.set(leitor, (t = new ToquePatas({ apoio: leitor.apoio })));
+  return t;
+}
+
 /**
  * `root` é a raiz do modelo e `foot` a altura (no mundo, relativa à raiz) do
  * ponto mais baixo do modelo — o plano de apoio fica em `raiz.y + foot`.

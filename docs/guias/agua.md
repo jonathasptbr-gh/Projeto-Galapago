@@ -1653,7 +1653,7 @@ igual: ela deita a grama e, na neve, abre a trilha e a vala.
   ([`sim/pegadas.ts`](../../web/src/sim/pegadas.ts)) decide o pouso. A
   pata pousou quando estava no ar e agora está baixa e quase parada. No ar
   quer dizer que subiu mais de 9 mm acima da altura de descanso (`apoio`,
-  medido no modelo ao carregar) ou que andava mais de 1,3× a velocidade do
+  medido no modelo ao carregar, na escala do porte de agora) ou que andava mais de 1,3× a velocidade do
   corpo. Baixa é até 5 mm acima do apoio; quase parada é no máximo
   0,85× a velocidade do corpo, ou 0,3 u/s. Cada pouso dá uma marca no
   ponto da pata nesse quadro, com o rumo do corpo. A pata só marca de novo

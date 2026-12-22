@@ -73,13 +73,12 @@ import {
   MARCHA_LOBO_PASSO,
   Passada,
   Pegadas,
-  ToquePatas,
   patasNoChao,
   type AmostraPata,
   type PataNoChao,
 } from './sim/pegadas';
 import { criarPegadasView, type PegadasView } from './pegadas_view';
-import { andarModelo, ritmoDoLobo, trajetoReto } from './patas_lobo';
+import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
@@ -448,9 +447,8 @@ let vento: Vento | null = null;
 const passagem = new Passagem();
 /** P1: pegadas na lama (regra em `sim/pegadas`), a passada do lobo e o desenho. */
 const pegadas = new Pegadas();
+/** L14: a reserva sem esqueleto; com ele, o toque é o do leitor das patas (`toqueDoLeitor`). */
 const passadaLobo = new Passada();
-/** L14: o toque das patas do modelo (a `passadaLobo` fica de reserva, sem esqueleto). */
-let toqueLobo: ToquePatas | null = null;
 const amostrasPatas: AmostraPata[] = [];
 /** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura) e o cenário vivo (R10). */
 const gramaCaptura = new Map<string, CrescerDaGrama>();
@@ -3558,10 +3556,10 @@ function patasQueTocaram(dt: number): PataNoChao[] {
   const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
   const leitor = world?.wolf.patas;
   if (leitor) {
-    toqueLobo ??= new ToquePatas({ apoio: leitor.apoio });
-    const pousos = toqueLobo.amostrar(leitor.ler(amostrasPatas), dt, velMarcha / PX, rumo, noChao);
+    const toque = toqueDoLeitor(leitor);
+    const pousos = toque.amostrar(leitor.ler(amostrasPatas), dt, velMarcha / PX, rumo, noChao);
     // L17/B30: a pata no apoio fica presa na marca (a perna dobra até ela).
-    leitor.fixar(toqueLobo.desvio);
+    leitor.fixar(toque.desvio);
     ossosFrescos = true;
     return pousos;
   }
