@@ -18,6 +18,7 @@
  */
 
 import microJson from '../../../dados/microfauna.json';
+import { clamp01 } from './rng';
 
 export type CondicaoClima = 'chuva' | 'tempestade' | 'vento' | 'neve' | 'neblina' | 'calor';
 export const CONDICOES_CLIMA: readonly CondicaoClima[] = ['chuva', 'tempestade', 'vento', 'neve', 'neblina', 'calor'];
@@ -56,7 +57,7 @@ export interface CanaisClimaFauna {
 
 export const SEM_CLIMA: Readonly<Condicoes> = { chuva: 0, tempestade: 0, vento: 0, neve: 0, neblina: 0, calor: 0 };
 
-const faixa = (v: number, [a, b]: [number, number]): number => Math.min(1, Math.max(0, (v - a) / (b - a)));
+const faixa = (v: number, [a, b]: [number, number]): number => clamp01((v - a) / (b - a));
 
 /** As condições (0–1) a partir dos canais do clima. */
 export function condicoesDoClima(c: CanaisClimaFauna | null | undefined, D: DefsClimaFauna = DEFS_CLIMA_FAUNA): Condicoes {
