@@ -12,7 +12,7 @@ import { ARVORES, DEFAULT_SEED, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
 import { atlasPng, copasT3, empacotarT3 } from './t3_pack.mjs';
 import { SEMENTE_FRIAS, generateFrias } from './frias.mjs';
-import { ATLAS_FRIAS, noAtlasFrio } from './t3.mjs';
+import { ATLAS_FRIAS, gerarAtlas, noAtlasFrio } from './t3.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
@@ -31,7 +31,7 @@ export const ATLAS_T3 = path.join(ROOT, 'web/public/data/flora_t3_atlas.png');
 export const PACK_FRIAS = path.join(DIR, 'flora_frias.json');
 /** GL3a: o atlas das agulhas de abeto e pinheiro (o do jogo não muda). */
 export const ATLAS_FRIAS_PNG = path.join(DIR, 'flora_frias_atlas.png');
-export function atlasFriasPng() { return noAtlasFrio(() => atlasPng()); }
+export function atlasFriasPng(atlas) { return noAtlasFrio(() => atlasPng(atlas)); }
 
 /**
  * GL3a: lenho e copa clássica de abeto e pinheiro (como o `flora_f1.json`), as
@@ -137,10 +137,11 @@ export function main() {
   fs.writeFileSync(PACK_COPAS_ESTILO, textoCopas);
   console.log(`flora_estilo_copas.json: ${copas.meta.malhas} copas, ${copas.meta.triangulos} triângulos, ${(textoCopas.length / 1e6).toFixed(2)} MB`);
   console.log(`flora_estilo.json: ${asset.meta.malhas} malhas, ${asset.meta.triangulos} triângulos, ${(texto.length / 1e6).toFixed(2)} MB`);
-  const t3 = empacotarT3(registro);
+  const atlasT3 = gerarAtlas();
+  const t3 = empacotarT3(registro, atlasT3);
   const textoT3 = `${JSON.stringify(t3)}\n`;
   fs.writeFileSync(PACK_T3, textoT3);
-  const atlas = atlasPng();
+  const atlas = atlasPng(atlasT3);
   fs.writeFileSync(ATLAS_T3, atlas);
   const frias = empacotarFrias(registro);
   const textoFrias = `${JSON.stringify(frias)}\n`;

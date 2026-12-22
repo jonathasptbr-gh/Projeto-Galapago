@@ -14,6 +14,8 @@ import { ATLAS, ESPECIES_FRIAS_T3, cobertura, copaT3, galhoForaDaFolhagem, gerar
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const registro = JSON.parse(fs.readFileSync(path.join(root, 'dados/flora_especies.json'), 'utf8'));
 const SEMENTES = [20261126, 7, 424242];
+/** O atlas das agulhas, gerado uma vez: os testes só leem. */
+const ATLAS_FRIO = noAtlasFrio(gerarAtlas);
 const FAIXAS = ['temperada_fria', 'boreal', 'tundra'];
 
 function caixa(m) {
@@ -24,14 +26,14 @@ function caixa(m) {
 
 test('GL3a: o flora_frias.json sai da oficina', () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(PACK_FRIAS, 'utf8')), JSON.parse(JSON.stringify(empacotarFrias(registro))));
-  assert.ok(fs.readFileSync(ATLAS_FRIAS_PNG).equals(atlasFriasPng()), 'flora_frias_atlas.png difere: rode node tools/flora/cli-estilo.mjs');
+  assert.ok(fs.readFileSync(ATLAS_FRIAS_PNG).equals(atlasFriasPng(ATLAS_FRIO)), 'flora_frias_atlas.png difere: rode node tools/flora/cli-estilo.mjs');
 });
 
 test('GL3a: atlas próprio das agulhas — as mesmas regras do T3b, o do jogo intacto', () => {
   assert.equal(ATLAS.altura, 1024, 'o atlas do jogo não muda');
   noAtlasFrio(() => {
     assert.equal(ATLAS.altura, 256);
-    const atlas = gerarAtlas();
+    const atlas = ATLAS_FRIO;
     for (const e of ESPECIES_FRIAS_T3) {
       let vaos = 0;
       for (let v = 0; v < ATLAS.variantesRamo; v++) {

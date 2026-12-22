@@ -33,16 +33,18 @@ function arvores(semente) {
   return out;
 }
 const TODAS = SEMENTES.map(arvores);
+/** O atlas do jogo, gerado uma vez: os testes só leem. */
+const ATLAS_JOGO = gerarAtlas();
 
 test('T3: o pacote e o atlas do jogo saem da oficina', () => {
-  assert.deepEqual(JSON.parse(fs.readFileSync(PACK_T3, 'utf8')), JSON.parse(JSON.stringify(empacotarT3(registro))));
-  assert.ok(fs.readFileSync(ATLAS_T3).equals(atlasPng()), 'flora_t3_atlas.png difere: rode node tools/flora/cli-estilo.mjs');
+  assert.deepEqual(JSON.parse(fs.readFileSync(PACK_T3, 'utf8')), JSON.parse(JSON.stringify(empacotarT3(registro, ATLAS_JOGO))));
+  assert.ok(fs.readFileSync(ATLAS_T3).equals(atlasPng(ATLAS_JOGO)), 'flora_t3_atlas.png difere: rode node tools/flora/cli-estilo.mjs');
 });
 
 test('T3b: todas as espécies têm copa e atlas; o ramo tem folhas soltas, com vãos, em variantes', () => {
   const pack = JSON.parse(fs.readFileSync(PACK_T3, 'utf8'));
   for (const e of ESPECIES_T3) assert.ok(Object.keys(pack.meshes).some(n => especieDaCopa(n) === e), e);
-  const atlas = gerarAtlas();
+  const atlas = ATLAS_JOGO;
   const celula = cel => { const C = ATLAS.celula, cx = cel % ATLAS.colunas, cy = Math.floor(cel / ATLAS.colunas), out = []; for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) out.push(atlas.rgba[((cy * C + y) * ATLAS.largura + cx * C + x) * 4 + 3]); return out.join(); };
   for (const e of ESPECIES_T3) {
     let vaos = 0;
