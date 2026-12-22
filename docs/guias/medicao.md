@@ -103,7 +103,7 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 
 ## Chaves de desempenho
 
-As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) e as duas de `ATRIBUTOS_COMPACTOS` escolhem entre dois caminhos no mesmo build. Todas ficam como estão até o operador decidir ([decisão 4](../ROADMAP.md#decisões-pendentes)).
+As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) e as duas de `ATRIBUTOS_COMPACTOS` escolhem entre dois caminhos no mesmo build. Todas ficam como estão até o operador decidir ([decisão 3](../ROADMAP.md#decisões-pendentes)).
 A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[decisão: B55]`, com o número da linha do roadmap ou o título em §Decisões pendentes, ou `[reserva]`. Quando a linha sai do roadmap, o guardião dos docs reprova até a chave sair também.
 
 | chaves | padrão | para que ficam |

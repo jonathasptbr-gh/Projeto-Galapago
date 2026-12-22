@@ -175,7 +175,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 [`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma as chaves de `OTIM` em `#define`; no padrão nenhum entra no programa.
 
 - **CÁUSTICA: ATUAL / NOVA** (`aguaCausticaNova`): a nova lê uma textura de células no lugar de dois ruídos. O operador escolheu a NOVA; falta fixá-la (LR1 do [roadmap](../ROADMAP.md#acabamento--fila-única-ao-lado-do-esqueleto)).
-- **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 5](../ROADMAP.md#decisões-pendentes).
+- **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 4](../ROADMAP.md#decisões-pendentes).
 - As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-pocas` e `agua-caustica-nova`.
 
 **Armadilhas:**

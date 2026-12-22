@@ -12,10 +12,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 1. **Visibilidade (AC20):** quais das 8 propostas do [estudo](estudos/visibilidade/README.md) viram lote; o cruzamento com o MAPA DE TESTES da 0.1.213 já está lá.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
-3. **Montanha:** as [10 decisões](conceito/montanha.md#decisões-para-o-operador) antes do bloco de montanha, junto da revisão da neve (5b).
-4. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
-5. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
-6. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
+3. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
+4. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
+5. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 7. **Modo de comparação da sombra (`estadoCacheSombra.referencia`):** nada no jogo nem nas ferramentas o liga, só um teste. O operador mandou apagar (2026-12-22); vai no lote 3 da confiabilidade, e a linha sai com ele.
 
 ## Bugs
@@ -102,7 +101,8 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola |
 | GL7 | **Faixas quentes** (futuro) | estepe, deserto, savana; pede rever o modelo de globo |
-| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); antes, a decisão pendente 3 |
+| M0 | **Primeira montanha, crua** (na ordem, depois do B60; espera o "vai") | uma montanha de ~50 u para subir no celular e julgar, opção MONTANHA em ⚙ desligada e lugar no TELEPORTE ([fatia](conceito/montanha.md#primeira-fatia)); nunca junto de outro lote de água ou relevo |
+| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o M0 e o E6 |
 
 ## Pele — depois do músculo
 
