@@ -489,8 +489,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
  * Rocha da montanha (só com a MONTANHA ligada), projetada DE LADO na parede
  * (triplanar): de cima, a textura esticaria. Estratos de ~1 u que seguem a
  * curva de nível, cada um com o seu tom, sulco escuro embaixo e quina clara em
- * cima, cortados por fendas a prumo. A parede é mais escura que o patamar, que
- * tem terra pedregosa. Some perto da água, onde manda a beira.
+ * cima, cortados por fendas a prumo. O patamar tem
+ * terra pedregosa, e no alto é quase só pedra. Some perto da água, onde manda a beira.
  */
 const ROCHA_MONTANHA = `corBioma *= luzBioma;
         {
@@ -513,17 +513,18 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           float mtSulco = (1.0 - smoothstep(0.0, 0.26, mtF)) * mtForte;
           float mtQuina = smoothstep(0.72, 0.95, mtF) * mtForte;
           float mtFenda = (1.0 - smoothstep(0.0, 0.045, abs(mtG3 - 0.5 + (mtTom - 0.5) * 0.12))) * (0.35 + 0.65 * mtParede);
-          vec3 mtCor = mix(uLajeEscura, uLaje, clamp(0.22 + 0.5 * mtTom + 0.75 * (mtG2 - 0.5) + 0.5 * (mtG1 - 0.5), 0.0, 1.0));
+          vec3 mtCor = mix(uLajeEscura, uLaje, clamp(0.32 + 0.5 * mtTom + 0.75 * (mtG2 - 0.5) + 0.5 * (mtG1 - 0.5), 0.0, 1.0));
           mtCor = mix(mtCor, mtCor * vec3(1.1, 0.98, 0.84), fract(mtTom * 3.7)) * luzBioma;
-          mtCor *= (1.0 - 0.5 * mtSulco) * (1.0 + 0.22 * mtQuina) * (1.0 - 0.45 * mtFenda) * mix(1.0, 0.85, mtParede);
+          mtCor *= (1.0 - 0.5 * mtSulco) * (1.0 + 0.22 * mtQuina) * (1.0 - 0.45 * mtFenda) * mix(1.0, 1.12, mtParede);
           // A tinta quente e fria do gramado (chao_view, mais adiante) não vale na pedra: sai aqui.
           vec3 mtTinta = max(estiloTinta(estiloQuente(vChaoXZ)), vec3(0.3));
           mtCor /= mtTinta;
           // Patamar alto: terra com pedra miúda no lugar do chão liso.
           float mtP1 = texture2D(tDetalhe, vChaoXZ * 0.9 + vec2(0.17, 0.83)).r, mtP2 = texture2D(tDetalhe, vChaoXZ * 2.7 + vec2(0.61, 0.29)).r;
-          float mtPedrisco = smoothstep(0.5, 0.62, mtP2 * 0.65 + mtP1 * 0.35);
+          float mtNoAlto = smoothstep(45.0, 90.0, vChaoY + (rb1 - 0.5) * 30.0);
+          float mtPedrisco = smoothstep(0.5 - 0.22 * mtNoAlto, 0.62, mtP2 * 0.65 + mtP1 * 0.35);
           vec3 mtChao = mix(mix(uTerraMolhada, uCamada, 0.45 + 0.7 * mtP1) * 1.12, mix(uLajeEscura, uLaje, 0.45 + 0.6 * mtP2), mtPedrisco) * luzBioma / mtTinta;
-          float mtAlto = smoothstep(${ALTO_PEDREGOSO[0].toFixed(1)}, ${ALTO_PEDREGOSO[1].toFixed(1)}, vChaoY + (rb1 - 0.5) * 14.0) * mtSeco * (0.45 + 0.4 * smoothstep(0.42, 0.6, rb2));
+          float mtAlto = smoothstep(${ALTO_PEDREGOSO[0].toFixed(1)}, ${ALTO_PEDREGOSO[1].toFixed(1)}, vChaoY + (rb1 - 0.5) * 14.0) * mtSeco * max(0.45 + 0.4 * smoothstep(0.42, 0.6, rb2), mtNoAlto);
           corBioma = mix(mix(corBioma, mtChao, mtAlto), mtCor, mtRocha);
         }`;
 

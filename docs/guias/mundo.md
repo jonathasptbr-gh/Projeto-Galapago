@@ -52,21 +52,30 @@ Dados: `relevo.json`, `terrenos.json`
 
 ## Montanha
 
-Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/subida_montanha.ts`
+Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/lugares_montanha.ts`, `sim/pedra_malha.ts`
 
-Uma montanha por semente, crua, de ~50 u, só com **MONTANHA** ligada em ⚙ (nasce desligada; trocar recarrega). Desligada, o mundo é bit a bit o de sempre. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
+Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce desligada; trocar recarrega). Desligada, o mundo é bit a bit o de sempre. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
 
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
-- **Forma** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos que descem deles e cristas de ruído girado. Entra em `baseJogo`, antes da hidrografia: os rios já são traçados sobre o chão levantado.
-- **Rios na encosta** (`pesoDaMontanha`): vale estreito, sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
-- **Serra e rocha:** ali o bioma segue a altura e a inclinação do chão (`bordaDaMontanha`), e nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`. O chão inclinado mostra rocha em camadas que seguem a curva de nível (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`).
+- **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
+- **Paredões** (`paredaoEm`): degraus de 8 a 16 u, um gigante de ~32 u e o relevo fino da rocha, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`): por isso nenhum degrau ergue nem corta um rio. De 15 a 25% do núcleo passa de 45°.
+- **Rampas** (`rampasDoRelevo`): duas faixas serpenteiam da base ao cume com a inclinação limitada (`RAMPA_MAX`), nos rumos de menor corte e menos água. Por elas se sobe a pé, sem pular.
+- **Rios na encosta** (`pesoDaMontanha`): vale estreito, que some a `FIM_DO_VALE` da praia, sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
+- **Pedras** (`pedrasDaMontanha`): matacão, bloco e cascalho, feitos em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé.
+- **O que barra:** matacão e bloco no chão; cascalho e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`).
+- **Serra e rocha:** o bioma segue a altura e a inclinação do chão (`bordaDaMontanha`); nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
+- **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos com sulco, quina e fenda; o patamar tem terra pedregosa.
+- **Queda:** o pulo desce até `REGRA_MONTANHA.puloDesce` e não cai em `recanto` de onde não se volta ([andar no relevo](#andar-no-relevo)).
 - **Saves:** ligada, crateras e vida salvas não são lidas, gravadas nem apagadas; elas são do mundo sem montanha.
-- **TELEPORTE › MONTANHA** alterna a encosta (`encostaDaSubida`), o cume e o pé da subida mais fácil (`subidaDaMontanha`), com o cume em frente. Fica longe (centenas de metros): a janela leva segundos para chegar.
+- **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: o pé do paredão gigante, a borda dele, o cume e a rampa. Fica longe (centenas de metros): a janela leva segundos para chegar.
 
 **Armadilhas:**
 
 - Memória por semente usa `chaveDoMundo`, não a semente: com a mesma chave, os mundos com e sem montanha se misturam. O Worker recebe a opção quando nasce.
 - O nível de jogo não conhece a montanha: regra que precise da altura lê `altura_jogo.ts`.
+- `baseJogo` não tem os paredões: conta feita nela (rio, vale) vê a encosta lisa.
+- A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta; o que some perto da água usa `distanciaDaAguaEm`, que é contínua.
+- No encontro de dois rios íngremes sobra água até ~1 u acima do chão ao lado (B79).
 - Na crista de fora das bacias do início, o vale de um rio que nasce na montanha pode mudar o chão.
 
 ## Andar no relevo
@@ -77,7 +86,7 @@ A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`
 
 - **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus` cai aos poucos até `fator_lento`.
 - **Falésia** (acima de `andar_max_graus`): não se entra nela andando, nem subindo nem descendo: a regra é da inclinação do chão. Quem já está nela (pouso, empurrão) só sai descendo ou de lado.
-- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída e desce qualquer altura; nunca pousa na falésia.
+- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída e desce qualquer altura; nunca pousa na falésia. Com a MONTANHA ligada, `desceDemais` recusa a descida maior que `puloDesce` e a que acaba num chão de menos de `recanto` u² cercado de falésia: o salto para antes, na borda.
 - **Água** é andável, com vau e nado ([água](agua.md)). Fora da janela não se anda.
 
 ## Streaming dos chunks

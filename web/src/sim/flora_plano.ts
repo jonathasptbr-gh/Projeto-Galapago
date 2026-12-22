@@ -23,7 +23,7 @@ import {
 import { clamp01, hash2 } from './mapa/ruido';
 import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
-import { MONTANHA, pesoDaMontanha } from './mapa/montanha';
+import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { PREFIXO_PEDRA } from './pedra_malha';
 import { PREFIXO_BEIRA } from './beira_malha';
@@ -276,8 +276,6 @@ interface SpecSubBosque {
   sombra: boolean;
 }
 
-/** MA1: na montanha, a inclinação (u por u) acima da qual nenhuma planta de chão nasce: 30°. */
-const ENCOSTA_MAX_PLANTA = Math.tan((30 * Math.PI) / 180);
 /** FL1: sal da camada a mais do chão da mata. */
 const SAL_FL1 = 47093;
 /** O sal do sorteio da caída do chão da mata (o mesmo em `caidaProvavel`). */
@@ -809,8 +807,7 @@ export function planejarFlora(
   const margem = 1;
   /** MA1: na montanha, nenhuma planta de chão na parede. */
   const noParedao = (x: number, z: number): boolean => MONTANHA.ligada && !!opcoes.alturaChao && Number.isFinite(mapa.semente)
-    && pesoDaMontanha(x, z, mapa.semente) > 0
-    && Math.hypot(opcoes.alturaChao(x + 0.5, z) - opcoes.alturaChao(x - 0.5, z), opcoes.alturaChao(x, z + 0.5) - opcoes.alturaChao(x, z - 0.5)) > ENCOSTA_MAX_PLANTA;
+    && encostaSemPlanta(x, z, mapa.semente, opcoes.alturaChao);
   for (let lz = margem; lz < mapa.altura - margem; lz++) {
     for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const nivel = mapa.alturas?.[lz]?.[lx];

@@ -50,6 +50,7 @@ export function alturaJogoEm(x: number, z: number, semente: number = SEMENTE_MUN
   const ix = Math.floor(u), iz = Math.floor(v);
   const fx = u - ix, fz = v - iz;
   const a = amostraJogo(ix / r, iz / r, semente);
+  if (fx === 0 && fz === 0) return a;
   const d = amostraJogo((ix + 1) / r, (iz + 1) / r, semente);
   if (fx >= fz) {
     const b = amostraJogo((ix + 1) / r, iz / r, semente);

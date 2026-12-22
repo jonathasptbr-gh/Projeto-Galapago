@@ -2,6 +2,7 @@ import { finito } from './cfg';
 import { type Vec2, type Vec2i, cellKey, distance, lerp } from './vec';
 import { alturaEm as alturaDoCampo, inclinacaoEm, type CampoNiveis } from './niveis';
 import { ALTURA_NIVEL } from './natureza';
+import { MONTANHA } from './mapa/montanha';
 import relevoJson from '../../../dados/relevo.json';
 
 export const SUPERFICIE = 'superficie';
@@ -20,6 +21,14 @@ export const REGRA_RELEVO = {
   fatorLento: relevoJson.regra.fator_lento,
   /** O pulo pousa até esta altura (unidades) acima da decolagem. */
   puloSobe: relevoJson.regra.pulo_sobe,
+};
+
+/** MA1: o que a opção MONTANHA soma à regra do relevo; desligada, o pulo desce qualquer altura. */
+export const REGRA_MONTANHA = {
+  /** O pulo desce até esta altura (unidades); mais alto, para na borda. */
+  puloDesce: 6,
+  /** Chão andável (u²) menor que isto, cercado de falésia, é recanto: não se cai nele de onde não se volta. */
+  recanto: 60,
 };
 
 
@@ -278,13 +287,49 @@ export class Mundo {
     const c = this.celulaDe(destino);
     if (!this.andavel(c, camada)) return false;
     if (camada === SUBSOLO) return true;
-    // Com relevo (D3): até `puloSobe` unidades acima; descer, qualquer altura.
+    // Com relevo (D3): até `puloSobe` unidades acima; descer, qualquer altura
+    // (na opção MONTANHA, `desceDemais`).
     // Na falésia não se pousa.
     if (this.relevo) {
-      if (this.falesiaEm(destino)) return false;
+      if (this.falesiaEm(destino) || this.desceDemais(origem, destino)) return false;
       return this.alturaEm(destino) - this.alturaEm(origem) <= REGRA_RELEVO.puloSobe + 1e-6;
     }
     return this.altura(c) - this.altura(this.celulaDe(origem)) <= 1;
+  }
+
+  /**
+   * MA1 (só com a MONTANHA ligada): o salto de `origem` a `destino` desce mais
+   * que `puloDesce`, ou desce a um recanto de onde não se volta? Até
+   * `puloSobe` o salto tem volta.
+   */
+  desceDemais(origem: Vec2, destino: Vec2): boolean {
+    if (!MONTANHA.ligada || !this.relevo) return false;
+    const desce = this.alturaEm(origem) - this.alturaEm(destino);
+    if (desce > REGRA_MONTANHA.puloDesce) return true;
+    return desce > REGRA_RELEVO.puloSobe && this.noRecanto(destino);
+  }
+
+  /** O chão andável ligado a `pos` acaba antes de `recanto` u²? A borda da janela conta como saída. */
+  private noRecanto(pos: Vec2): boolean {
+    const r = this.relevo!, passo = 1 / r.resolucao, nx = r.largura * r.resolucao, nz = r.altura * r.resolucao;
+    const andavel = (i: number, j: number, t: number): boolean =>
+      inclinacaoEm(r, r.origem[0] + (i + (t ? 0.25 : 0.75)) * passo, r.origem[1] + (j + (t ? 0.75 : 0.25)) * passo) <= REGRA_RELEVO.andarMaxGraus;
+    const u = (this.origem.x + pos.x / this.celulaPx - r.origem[0]) / passo, v = (this.origem.y + pos.y / this.celulaPx - r.origem[1]) / passo;
+    const i0 = Math.floor(u), j0 = Math.floor(v);
+    // Os triângulos da treliça: 0 é o de cima da diagonal; 1, o de baixo.
+    const fila = [((j0 * nx + i0) << 1) | (u - i0 >= v - j0 ? 0 : 1)], vistos = new Set(fila), basta = REGRA_MONTANHA.recanto / (passo * passo * 0.5);
+    for (let k = 0; k < fila.length; k++) {
+      if (fila.length >= basta) return false;
+      const t = fila[k] & 1, i = (fila[k] >> 1) % nx, j = Math.floor((fila[k] >> 1) / nx);
+      for (const [a, b] of t ? [[i, j], [i - 1, j], [i, j + 1]] : [[i, j], [i + 1, j], [i, j - 1]]) {
+        if (a < 0 || b < 0 || a >= nx || b >= nz) return false;
+        const id = ((b * nx + a) << 1) | (1 - t);
+        if (vistos.has(id) || !andavel(a, b, 1 - t)) continue;
+        vistos.add(id);
+        fila.push(id);
+      }
+    }
+    return true;
   }
 
   pouso(origem: Vec2, alvo: Vec2, alcance: number, camada: Camada): Vec2 {

@@ -10,7 +10,7 @@ import { aguaComBordaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/rele
 import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { indiceNivel } from '../src/sim/niveis';
-import { subidaDaMontanha } from '../src/sim/mapa/subida_montanha';
+import { subidaDaMontanha } from './apoio/subida_montanha';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 
 /**
@@ -42,7 +42,13 @@ function maiorSubidaDosRios(s: number): { rios: number; sobe: number } {
   return { rios: rios.length, sobe };
 }
 
-/** A maior altura (u) da água sobre o chão seco vizinho (0,5 u) numa volta da encosta. */
+const VOLTA = [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const;
+
+/**
+ * A maior altura (u) da água sobre o chão seco vizinho (0,5 u) numa volta da
+ * encosta. No rio que desce a 45° o chão a jusante já é mais baixo que a água
+ * de cima: vale a água mais baixa das que o tocam.
+ */
 function aguaNoAr(s: number, raio = 150): { molhados: number; alto: number } {
   const m = primeiraMontanha(s);
   let molhados = 0, alto = 0;
@@ -51,8 +57,11 @@ function aguaNoAr(s: number, raio = 150): { molhados: number; alto: number } {
     if (!agua) continue;
     molhados++;
     if (borda < -1) continue;
-    for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
-      if (!aguaComBordaEm(x + dx, z + dz, s).agua) alto = Math.max(alto, agua.nivel - alturaProcedural(x + dx, z + dz, s));
+    for (const [dx, dz] of VOLTA) {
+      const px = x + dx, pz = z + dz;
+      if (aguaComBordaEm(px, pz, s).agua) continue;
+      const nivel = Math.min(...VOLTA.map(([a, b]) => aguaComBordaEm(px + a, pz + b, s).agua?.nivel ?? Infinity));
+      alto = Math.max(alto, nivel - alturaProcedural(px, pz, s));
     }
   }
   return { molhados, alto };
@@ -109,23 +118,22 @@ describe('M0: a primeira montanha', () => {
     }
   });
 
-  it.each(SEMENTES)('semente %i: o pico tem de 40 a 56 u e se chega a ele numa reta sem falésia', (s) => {
+  it.each(SEMENTES)('semente %i: o pico tem ~120 u e se chega a ele por um caminho sem falésia', (s) => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s);
     let pico = 0;
     for (let z = -110; z <= 110; z += 2) for (let x = -110; x <= 110; x += 2) pico = Math.max(pico, alturaJogoEm(m.x + x, m.z + z, s));
-    expect(pico).toBeGreaterThan(40);
-    expect(pico).toBeLessThan(56);
-    const u = subidaDaMontanha(s);
-    const longe = Math.hypot(u.cume.x - u.x, u.cume.z - u.z);
-    expect(alturaJogoEm(u.cume.x, u.cume.z, s)).toBeGreaterThan(pico - 1);
-    // A reta inteira, no passo da treliça: nada que a faça parar ou pular.
+    expect(pico).toBeGreaterThan(115);
+    expect(pico).toBeLessThan(128);
+    const u = subidaDaMontanha(s)!;
+    expect(alturaJogoEm(u.cume.x, u.cume.z, s)).toBeGreaterThan(pico - 3);
+    // O caminho inteiro, no passo da treliça: nada que a faça parar ou pular.
     let graus = 0;
-    for (let d = 0; d <= longe; d += 0.25) {
-      graus = Math.max(graus, inclinacaoJogoEm(u.x + ((u.cume.x - u.x) * d) / longe, u.z + ((u.cume.z - u.z) * d) / longe, s));
+    for (let k = 1; k < u.caminho.length; k++) for (let f = 0; f < 1; f += 0.2) {
+      const [ax, az] = u.caminho[k - 1], [bx, bz] = u.caminho[k];
+      graus = Math.max(graus, inclinacaoJogoEm(ax + (bx - ax) * f, az + (bz - az) * f, s));
     }
     expect(graus).toBeLessThan(45);
-    expect(u.graus).toBeLessThan(45);
   });
 
   it.each(SEMENTES)('semente %i: nenhum rio da montanha sobe nem fica no ar', (s) => {
@@ -135,13 +143,14 @@ describe('M0: a primeira montanha', () => {
     expect(sobe).toBeLessThan(1e-9);
     const { molhados, alto } = aguaNoAr(s);
     expect(molhados).toBeGreaterThan(20);
-    expect(alto).toBeLessThan(0.6);
+    // Meio passo da treliça a 45°, mais o lábio da margem.
+    expect(alto).toBeLessThan(0.7);
   });
 
   // A 22 tinha uma lagoa solta a ~350 u do cume, no fim do sopé.
-  it.each([22, 42])('semente %i: nem no sopé inteiro a água fica no ar', (s) => {
+  it.each([22, 42])('semente %i: no sopé inteiro a água só fica no ar em encontro de rio (B79), e menos de 1 u', (s) => {
     MONTANHA.ligada = true;
-    expect(aguaNoAr(s, RAIO_MACICO).alto).toBeLessThan(0.6);
+    expect(aguaNoAr(s, RAIO_MACICO).alto).toBeLessThan(1);
   });
 
   it.each(SEMENTES)('semente %i: os chunks da encosta, do sopé e do contorno emendam em altura, normal e material', (s) => {

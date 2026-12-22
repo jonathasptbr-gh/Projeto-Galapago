@@ -33,6 +33,11 @@ const PLANO = 0.75;
 /** Até onde (u) vai o pé do paredão e a borda dele. */
 const PE = 3.4;
 const BORDA = 1.8;
+/** Raio (u) que a pedra fecha por unidade de escala, e a folga do corpo que passa ao lado. */
+const FECHA = 0.85;
+const PASSAGEM = 1.1;
+/** Quanto (u) em volta das células pedidas o chão é lido: o pé e a passagem da maior pedra. */
+const MARGEM = 5;
 /** Soma (u) do maciço em que o sopé começa a ter pedras e em que acaba. */
 const SOPE: readonly [number, number] = [1.5, 12];
 /** Altura (u) do maciço a partir da qual o patamar vira campo de blocos. */
@@ -53,6 +58,35 @@ const CHANCE = {
 
 const S_PEDRA = 57041;
 
+/** O chão lido uma vez em cada canto de célula do retângulo e interpolado: a volta de cada pedra o lê dezenas de vezes. */
+function chaoGuardado(x0: number, z0: number, x1: number, z1: number, chao: (x: number, z: number) => number): (x: number, z: number) => number {
+  const n = x1 - x0 + 1, h = new Float32Array(n * (z1 - z0 + 1));
+  for (let j = 0, k = 0; j <= z1 - z0; j++) for (let i = 0; i < n; i++) h[k++] = chao(x0 + i, z0 + j);
+  return (x, z) => {
+    const u = x - x0, v = z - z0, i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, k = j * n + i;
+    return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fz) + (h[k + n] * (1 - fx) + h[k + n + 1] * fx) * fz;
+  };
+}
+
+/**
+ * A pedra fecharia uma passagem? Em volta dela o chão andável forma mais de um
+ * trecho, separados por parede ou queda: era por ali que se ia de um ao outro.
+ */
+function fechaPassagem(x: number, z: number, escala: number, chao: (x: number, z: number) => number): boolean {
+  const r = FECHA * escala + PASSAGEM, n = 16;
+  const anda = (i: number): boolean => {
+    const a = (i / n) * Math.PI * 2, px = x + r * Math.cos(a), pz = z + r * Math.sin(a);
+    return Math.hypot(chao(px + 0.4, pz) - chao(px - 0.4, pz), chao(px, pz + 0.4) - chao(px, pz - 0.4)) < 0.8;
+  };
+  let trechos = 0, antes = anda(n - 1);
+  for (let i = 0; i < n; i++) {
+    const agora = anda(i);
+    if (agora && !antes) trechos++;
+    antes = agora;
+  }
+  return trechos > 1;
+}
+
 /** As pedras com a célula em `[x0, x1) × [z0, z1)`; `chao` é a altura do chão desenhado. */
 export function pedrasDaMontanha(
   x0: number, z0: number, x1: number, z1: number, semente: number, chao: (x: number, z: number) => number,
@@ -61,13 +95,14 @@ export function pedrasDaMontanha(
   if (!MONTANHA.ligada) return out;
   const m = primeiraMontanha(semente);
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return out;
+  const relevo = chaoGuardado(x0 - MARGEM, z0 - MARGEM, x1 + MARGEM, z1 + MARGEM, chao);
   for (let cz = z0; cz < z1; cz++) for (let cx = x0; cx < x1; cx++) {
     const h = (q: number): number => hash2(cx, cz, S_PEDRA + q);
     const x = cx + 0.1 + 0.8 * h(0), z = cz + 0.1 + 0.8 * h(1);
     const lisa = somaDaMontanha(x, z, semente);
     if (lisa < SOPE[0]) continue;
-    const y = chao(x, z);
-    const gx = (chao(x + 0.6, z) - chao(x - 0.6, z)) / 1.2, gz = (chao(x, z + 0.6) - chao(x, z - 0.6)) / 1.2;
+    const y = relevo(x, z);
+    const gx = (relevo(x + 0.6, z) - relevo(x - 0.6, z)) / 1.2, gz = (relevo(x, z + 0.6) - relevo(x, z - 0.6)) / 1.2;
     const g = Math.hypot(gx, gz);
     const giro = h(2) * Math.PI * 2, sorte = h(3), tam = h(4), alto = 0.85 + 0.4 * h(5);
     // Rumo da descida.
@@ -90,15 +125,17 @@ export function pedrasDaMontanha(
       const c = Math.cos((i * Math.PI) / 4), s = Math.sin((i * Math.PI) / 4);
       let antes = y;
       for (let d = 0.8; d <= PE && d < pe; d += 0.8) {
-        const agora = chao(x + c * d, z + s * d), sobe = (agora - antes) / 0.8;
+        const agora = relevo(x + c * d, z + s * d), sobe = (agora - antes) / 0.8;
         if (sobe > PAREDE) { pe = d; break; }
         if (sobe < -PAREDE && d <= BORDA) { borda = true; break; }
         antes = agora;
       }
     }
+    const cabe = (escala: number): boolean => rampa <= 0 && !fechaPassagem(x, z, escala, relevo);
     if (pe < Infinity) {
-      if (sorte < CHANCE.blocoDoPe && rampa <= 0) {
+      if (sorte < CHANCE.blocoDoPe) {
         const escala = 0.45 + 1.35 * tam ** 1.6;
+        if (!cabe(escala)) continue;
         out.push({ forma: h(6) < 0.7 ? 'bloco' : 'matacao', zona: 'pe', x, z, escala, alto, giro, afunda: 0.22 * escala, inclina: [0.35 * h(8), dx, dz], barra: true });
       } else if (h(9) < (1.15 - 0.22 * pe) * (1 - 0.7 * rampa)) {
         out.push(punhado('pe', x, z, 0.95 + 0.75 * h(10), giro, g, dx, dz));
@@ -106,13 +143,14 @@ export function pedrasDaMontanha(
       continue;
     }
     if (borda) {
-      if (sorte < CHANCE.borda && rampa <= 0) out.push({ forma: h(6) < 0.6 ? 'bloco' : 'matacao', zona: 'borda', x, z, escala: 0.4 + 0.75 * tam, alto, giro, afunda: 0.2, barra: true });
+      if (sorte < CHANCE.borda && cabe(0.4 + 0.75 * tam)) out.push({ forma: h(6) < 0.6 ? 'bloco' : 'matacao', zona: 'borda', x, z, escala: 0.4 + 0.75 * tam, alto, giro, afunda: 0.2, barra: true });
       continue;
     }
     const noSope = lisa < SOPE[1];
     const chance = noSope ? CHANCE.matacaoNoSope : CHANCE.matacao + (CHANCE.matacaoNoAlto - CHANCE.matacao) * smoothstep(ALTO[0], ALTO[1], lisa);
-    if (sorte < chance && rampa <= 0) {
+    if (sorte < chance) {
       const escala = 0.6 + 1.6 * tam ** 1.8;
+      if (!cabe(escala)) continue;
       out.push({ forma: h(6) < 0.6 ? 'matacao' : 'bloco', zona: noSope ? 'sope' : 'patamar', x, z, escala, alto, giro, afunda: 0.2 * escala, barra: true });
       continue;
     }

@@ -4,9 +4,9 @@ Estado: decidido-não-implementado
 
 O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, com zonas de transição para os rios não quebrarem: cachoeiras, lagos, neve e gelo, trilhas, várias rotas de subida, penhascos e desfiladeiros (decisão do operador).
 
-As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, crua e atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)).
+As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, com ~120 u, paredões e pedras, atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)).
 
-O operador a subiu e a achou baixa, um morro sem volume: a [próxima fatia](#próxima-fatia-montanha-alta-e-com-volume) responde a isso, e a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
+A [próxima fatia](#próxima-fatia-formações-e-vida-no-alto) traz as formações e a vida no alto; a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
 
 ![Corte da planície ao pico na faixa amena: sopé, andares de altitude com a temperatura, rio que desce sem subir, cachoeiras nas escarpas, lago de circo](../estudos/mb/mb_corte.png)
 
@@ -228,7 +228,7 @@ Pela inclinação e pela temperatura, contínuo, no shader do chão (C e E):
 | > 45° | paredão escuro com o topo marcado |
 
 - A grama ([`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts)) não nasce acima de ~35°.
-- **Pedras** (D; densidades na [próxima fatia](#próxima-fatia-montanha-alta-e-com-volume)): **tálus** no pé dos paredões (miúdo na rocha estratificada, grosso no granito), **matacões** no prado e no platô, **campo de blocos** no alto do granito.
+- **Pedras** (D; as cruas já existem, no [guia](../guias/mundo.md#montanha)): **tálus** no pé dos paredões (miúdo na rocha estratificada, grosso no granito), **matacões** no prado e no platô, **campo de blocos** no alto do granito.
   - O matacão grande bloqueia como tronco, o tálus não; nenhum cai numa rota ou rampa.
 - **Lapa:** a cada ~100 u de paredão, uma reentrância no pé (malha de rocha em arco, instanciada; o plano de alturas não faz caverna): abrigo.
 
@@ -277,7 +277,7 @@ Depois do GL2:
   - Conta o que a tela mostra, não a altura da montanha; conferir se o topo do paredão gigante perde sombra e se a sombra dele sai serrilhada na sombra do paredão alto: conferir o viés, sem baixar o mapa de 4096.
 - **Geração:** o maciço e a forma alpina somam poucos ruídos por amostra, menos que a conta da água. **Meta: preparo do chunk ≤ +15%**, no Worker.
 - **Por maciço (cache):** rotas, circos e cânion numa grade de 4 u, em até ~1 000 × 1 000 u, uma vez por maciço no Worker. Chave pela célula da grade; puro, sem depender da ordem.
-- **Pedras:** teto por chunk, medido na próxima fatia; a montanha tem pouca árvore e grama, e sobra orçamento (no protótipo, ~125 mil triângulos no quadro com as pedras). **Cachoeira:** fita de 40–200 triângulos e as partículas que já existem, ≤ 2 chamadas de desenho a mais por janela.
+- **Pedras:** teto por chunk, a medir; a montanha tem pouca árvore e grama, e sobra orçamento (no protótipo, ~125 mil triângulos no quadro com as pedras). **Cachoeira:** fita de 40–200 triângulos e as partículas que já existem, ≤ 2 chamadas de desenho a mais por janela.
 - **Emenda e determinismo:** tudo é função de `(x, z, semente)` mais os caches por bacia e por maciço; a emenda de chunk continua exata e a mesma semente dá o mesmo mundo.
 - **Efeito colateral aceito:** o mundo muda **só onde há maciço** (rios e lagos de lá mudam de lugar) e, pela decisão 9, também na serra baixa. Mudar o gerador sobe `VERSAO_GERADOR`, e as **crateras salvas se perdem** ([save](../guias/mundo.md#edições-do-relevo-e-save)).
 
@@ -285,43 +285,20 @@ Depois do GL2:
 
 Bloco "Montanha — bioma completo". A próxima fatia vem antes do teste do esqueleto (E6), por escolha do operador; o resto espera o E6.
 
-### Próxima fatia: montanha alta e com volume
+### Próxima fatia: formações e vida no alto
 
-![À esquerda, a encosta mais íngreme da primeira montanha; no meio e à direita, o protótipo com 120 u, paredões e pedras cruas](../estudos/mb/mb_volume.jpg)
+A montanha alta, com paredões, rampas e pedras, já existe atrás da opção MONTANHA ([guia do mundo](../guias/mundo.md#montanha)). Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
 
-**Por que a primeira não lê** (medido): só ~0,5% do núcleo passa de 45°; o chão é liso, sem nada que faça sombra; e a rocha, projetada de cima, estica e parece capim na encosta. Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
+Faltam dois **pedaços**, cada um visto no celular, atrás da mesma opção:
 
-**O protótipo** (fora do repositório, imagem por software, 4 sementes com 120 u): 17–23% do núcleo acima de 45°, cume alcançado a pé em todas (busca numa grade de 1 u), por rampas onde o degrau some, e nenhum rio que sobe.
-
-Falta resolver: a reta do pé ao cume bate em paredão (o TELEPORTE usa essa reta hoje), e em 3 das 4 a água ficou até 1,7 u no ar em 1 ou 2 pontos.
-
-**Volume por zona.** Chance por célula; para comparar, a mata tem samambaia em 5% das células, planta larga em 8% e pedra em 1,5%. São pontos de partida: laje e pináculo são proposta, o resto vem do protótipo.
-
-| zona | elementos | densidade | malha |
-|---|---|---|---|
-| sopé | matacão solto, cascalho em manchas | 1% e 10% | pedra de hoje (`Rochas_*`, 56 triângulos) em escala maior |
-| patamar | matacão (0,7–2,4 u), cascalho, laje rente ao chão | 1%, 35%, 2% | matacão novo; cascalho de 20 triângulos, sem sombra |
-| pé do paredão (~3 u) | bloco caído (0,6–2 u) e tálus | 10% e 100% | bloco novo; tálus de 20 triângulos |
-| parede | bloco e saliência encravados (0,7–2,1 u) | 20% | novo: é o que dá sobreposição |
-| borda | pedra na beirada, topo claro | 10% | matacão |
-| alto | campo de blocos, pináculo raro (5–10 u) | 4% e 1–3 por pico | pináculo novo |
-
-- **Relevo fino:** ressaltos de rocha na própria malha do chão, ~2 u na parede e ~0,3 u no patamar.
-- **Leitura:** textura de lado na parede, com estratos e fendas; parede mais escura que o topo; grama fora do chão acima de 30°; patamar com terra pedregosa no lugar do chão liso.
-- **Bloqueio:** matacão, bloco e pináculo barram como tronco; cascalho e tálus não. Nenhum bloqueia a única passagem.
-- **Gasto:** nenhuma compra. Pela duração da sessão da primeira montanha (~2 h), o pedaço 1 deve levar de uma a duas vezes isso, e o 2 e o 3, uma vez cada (dedução, não medida).
-
-**Pedaços**, cada um visto no celular, atrás da opção MONTANHA:
-
-1. **Alta, com paredões e pedras.** 120 u, degraus de 8–16 u, um gigante de ~30 u, rocha de lado, relevo fino e todas as pedras da tabela, menos laje e pináculo.
-   - *Aceite:* do pé, a tela mostra paredão com sombra e pedras; chega-se ao cume a pé; nada prende a criatura; o pulo para na borda maior que ~6 u.
-   - *Prova:* em 10 sementes, busca pelo chão andável do pé ao cume e a volta de todo lugar aonde se cai, 15–25% acima de 45°, rio que não sobe nem fica no ar, emenda; preparo do chunk ≤ +15%; capturas do pé, da parede, da borda e do cume.
-2. **Formações.** Os outros gigantes, pináculos, lajes, saliência larga e arco, e as duas rochas (granito e estratificada).
+1. **Formações.** Outros gigantes, pináculo raro (5–10 u, 1–3 por pico), laje rente ao chão no patamar (~2% das células), saliência larga e arco, e as duas rochas (granito e estratificada).
    - *Aceite:* dois paredões da mesma montanha não parecem o mesmo. *Prova:* capturas em 3 sementes; triângulos e chamadas medidos.
-3. **Vida e leitura no alto.** Musgo, líquen e plantas frias já modeladas, tom frio com a altitude, silhueta do lobo atrás da rocha.
+2. **Vida e leitura no alto.** Musgo, líquen e plantas frias já modeladas, tom frio com a altitude, silhueta do lobo atrás da rocha.
    - *Aceite:* o lobo nunca some da tela, e o alto não parece vazio ao lado da mata. *Prova:* elementos por tela contados na montanha e na mata.
 
-**Risco:** paredão entre a câmera e o lobo o esconde. Até o pedaço 3, vale a câmera de hoje, que sobe sozinha; perto de um gigante ela vira vista de cima.
+**Bloqueio:** pináculo barra como matacão e bloco; nenhum bloqueia a única passagem.
+
+**Risco:** paredão entre a câmera e o lobo o esconde. Até o segundo pedaço, vale a câmera de hoje, que sobe sozinha; perto de um gigante ela vira vista de cima.
 
 ### Etapas
 
@@ -354,4 +331,4 @@ Fechadas (decisão do operador); só mudam com ele:
 7. **Penhascos:** ~20% do núcleo acima de 45°, em paredões de 8–16 u, e 1–3 gigantes de ~30 u por maciço. Era ~10–15%.
 8. **Neve na faixa amena:** perene só no topo; do outono à primavera da metade para cima. Com o pico de 120 u, o alvo passa a ~90 u e ~43 u. Só aparece com o GL2.
 9. **Serra baixa fora da montanha:** ganha os degraus pequenos do B, até ~3,5 u. Rios e lagos dessa serra podem mudar de lugar (no protótipo, um lago do alto sumiu).
-10. **Arte nova (gasto):** árvore, flor, cachoeira, pedras, musgos e tudo o que for preciso para manter a densidade de elementos dos outros biomas. O menos importante pode sair mais simples e ser refinado depois. Sem compra: as malhas nascem de código. A estimativa está na [próxima fatia](#próxima-fatia-montanha-alta-e-com-volume).
+10. **Arte nova (gasto):** árvore, flor, cachoeira, pedras, musgos e tudo o que for preciso para manter a densidade de elementos dos outros biomas. O menos importante pode sair mais simples e ser refinado depois. Sem compra: as malhas nascem de código. A estimativa está na [próxima fatia](#próxima-fatia-formações-e-vida-no-alto).

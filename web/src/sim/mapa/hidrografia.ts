@@ -1401,8 +1401,8 @@ function tracarRio(
   }
   const saidas = saidasDaGarganta(pontos, garganta, semente);
   // R3: + `ALCANCE_VARZEA`: a faixa da várzea e as poças dela vão além do vale.
-  const naMontanha = montes.some((m) => m > 0) ? FIM_DO_VALE[1] : 0;
-  const margem = raioMax * (1 + IRREGULAR_RIO) + ONDA_CURTA + Math.max(Math.max(0, corteMax) * VALE_PLANO + ALCANCE_VARZEA, naMontanha) + 1;
+  const corte = Math.max(0, corteMax) * VALE_PLANO, naMontanha = montes.some((m) => m > 0) ? FIM_DO_VALE[1] : 0;
+  const margem = raioMax * (1 + IRREGULAR_RIO) + ONDA_CURTA + corte + 1 + ALCANCE_VARZEA + Math.max(0, naMontanha - corte - ALCANCE_VARZEA);
   const nBlocos = Math.ceil(nf / BLOCO_RIO);
   const blocos = new Float64Array(nBlocos * 4);
   for (let k = 0; k < nBlocos; k++) {
@@ -4137,7 +4137,7 @@ export interface HidroCelula {
 }
 
 /**
- * MA1: distância (u) ao eixo do rio ou à beira do lago mais perto, até
+ * MA1: distância (u) ao eixo do rio, à beira do lago ou à baixada cheia mais perto, até
  * `alcance`. Contínua em todo o plano (ao contrário da `borda` de `aguaEm`,
  * que acaba na caixa do rio): os degraus da montanha somem por ela.
  */
@@ -4148,7 +4148,11 @@ export function distanciaDaAguaEm(x: number, z: number, alcance: number, semente
       dist = Math.min(dist, Math.max(0, -contornoDoLago(b, x, z, semente)));
     }
     for (const rr of b.rios) {
-      if (naCaixa(rr.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) dist = Math.min(dist, pontoNoRio(rr, x, z, dist).distancia);
+      if (!naCaixa(rr.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) continue;
+      dist = Math.min(dist, pontoNoRio(rr, x, z, dist).distancia);
+      for (const pa of rr.passagens) {
+        if (naCaixa(pa.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) dist = Math.min(dist, Math.max(0, distanciaAoTrecho(pa, x, z) - pa.alcance));
+      }
     }
   }
   return dist;

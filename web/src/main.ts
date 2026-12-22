@@ -58,8 +58,8 @@ import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAnti
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
-import { MONTANHA } from './sim/mapa/montanha';
-import { encostaDaSubida, subidaDaMontanha } from './sim/mapa/subida_montanha';
+import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
+import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
@@ -1880,8 +1880,9 @@ const mundoCena: MundoCenaView = {
   altura: (x, z) => alturaChaoEm({ x, z }),
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
-  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
-  semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z),
+  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha.
+  semPlanta: (x, z) => (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
+    || (MONTANHA.ligada && !!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
   tronco: (x, z, raio) => {
     let melhor: TroncoCena | null = null;
     let dMin = raio, iMin = -1;
@@ -2655,7 +2656,8 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
-// M0/B54 (TELEPORTE › LUGARES): a encosta da montanha, o cume e o pé, um por toque; a câmera virada para o cume (em frente, reto).
+// M0/B54/MA1 (TELEPORTE › LUGARES): o pé do paredão gigante, a borda dele, o cume e a rampa de subida, um por toque.
+const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME' } as const;
 let paradaMontanha = 0;
 document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
@@ -2668,15 +2670,11 @@ document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
   b.textContent = 'MONTANHA: LEVANDO…';
   setTimeout(() => {
     if (!corpo || !mapaJanela) return;
-    const s = subidaDaMontanha(mapaJanela.semente);
-    const dx = s.cume.x - s.x, dz = s.cume.z - s.z;
-    const parada = (['encosta', 'cume', 'pe'] as const)[paradaMontanha++ % 3];
-    const p = parada === 'pe' ? s : parada === 'cume' ? s.cume : encostaDaSubida(s, mapaJanela.semente);
+    const lugares = lugaresDaMontanha(mapaJanela.semente), p = lugares[paradaMontanha++ % lugares.length];
     porNoPonto(p.x, p.z);
-    corpo.olhar = v2(dx / Math.hypot(dx, dz), dz / Math.hypot(dx, dz));
-    rig.yaw = Math.atan2(-dx, -dz);
-    const falta = Math.round(Math.hypot(s.cume.x - p.x, s.cume.z - p.z));
-    b.textContent = `MONTANHA: ${parada === 'cume' ? 'NO CUME' : `${parada === 'pe' ? 'NO PÉ (QUASE PLANO)' : 'NA ENCOSTA'}, CUME EM FRENTE A ${falta} M`} · O CHÃO LEVA ALGUNS SEGUNDOS`;
+    corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+    rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
+    b.textContent = `MONTANHA: ${PARADA_MONTANHA[p.nome]} · O CHÃO LEVA ALGUNS SEGUNDOS`;
   }, 60);
 });
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),

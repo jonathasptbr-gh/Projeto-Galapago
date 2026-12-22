@@ -26,7 +26,7 @@ export const RAIO_MACICO = 537;
 /** Soma (u) do sopé no fim dele, onde começa o núcleo. */
 const ALTURA_SOPE = 9;
 /** Raio (u) em que o sopé acaba de subir. */
-export const RAIO_NUCLEO = 247;
+const RAIO_NUCLEO = 247;
 /** Soma (u) do cume principal sobre o sopé, mais um sorteio de até 3 u. */
 const ALTURA_NUCLEO = 106;
 /** Bacias (células da grade) em volta da do início que a montanha não toca. */
@@ -182,9 +182,14 @@ export function cristas(x: number, z: number, salt: number, freq = 1 / 52): numb
  * várias vezes): `x`, `z`, quanto do chão de hoje some e quanto se soma. Só
  * poupa conta; o valor é o mesmo sem ela.
  */
-const VAGAS = 1 << 16;
+export const VAGAS = 1 << 16;
 const vagas = new Float64Array(VAGAS * 4).fill(Number.NaN);
 let sementeDasVagas = Number.NaN;
+
+/** A vaga (0..`VAGAS` − 1) de `(x, z)`: os pontos da treliça de 0,5 u se espalham. */
+export function vagaDoPonto(x: number, z: number): number {
+  return (Math.imul(Math.floor(x * 2), 73856093) ^ Math.imul(Math.floor(z * 2), 19349663)) & (VAGAS - 1);
+}
 
 /** O chão `h` (u) de hoje em `(x, z)` com a montanha somada; `h` fora dela e com a opção desligada. */
 export function comMontanha(h: number, x: number, z: number, semente: number): number {
@@ -207,7 +212,7 @@ function vagaDe(x: number, z: number, semente: number): number {
     vagas.fill(Number.NaN);
     sementeDasVagas = semente;
   }
-  const v = ((Math.imul(Math.floor(x * 2), 73856093) ^ Math.imul(Math.floor(z * 2), 19349663)) & (VAGAS - 1)) * 4;
+  const v = vagaDoPonto(x, z) * 4;
   if (vagas[v] !== x || vagas[v + 1] !== z) {
     vagas[v] = x;
     vagas[v + 1] = z;
@@ -268,6 +273,15 @@ export const SERRA_DA_MONTANHA: readonly [number, number] = [15, 26];
 const ROCHA_INCLINADA: readonly [number, number] = [22, 31];
 /** Altura (u) do chão a partir da qual nenhuma árvore nasce na montanha. */
 export const LINHA_ARVORE_MONTANHA = 24;
+
+/** MA1: a inclinação (u por u) acima da qual nenhuma planta de chão nasce na montanha: 30°. */
+const ENCOSTA_SEM_PLANTA = Math.tan(Math.PI / 6);
+
+/** MA1: o ponto é encosta da montanha íngreme demais para planta de chão? `chao` é a altura do chão desenhado. */
+export function encostaSemPlanta(x: number, z: number, semente: number, chao: (x: number, z: number) => number): boolean {
+  return pesoDaMontanha(x, z, semente) > 0
+    && Math.hypot(chao(x + 0.5, z) - chao(x - 0.5, z), chao(x, z + 0.5) - chao(x, z - 0.5)) > ENCOSTA_SEM_PLANTA;
+}
 
 /**
  * A altitude de bioma (com o ruído de borda, `bordaH` de `campo`) na montanha:

@@ -6,16 +6,16 @@
  *
  * Puro em `(x, z, semente)`; zero fora da montanha e com a opção desligada.
  */
-import { type Macico, MONTANHA, RAIO_MACICO, RAIO_NUCLEO, cristas, primeiraMontanha, somaDaMontanha } from './montanha';
+import { type Macico, MONTANHA, RAIO_MACICO, VAGAS, cristas, primeiraMontanha, somaDaMontanha, vagaDoPonto } from './montanha';
 import { sal } from './campo';
 import { TAU } from '../vec';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
 /** Desnível (u) de um degrau: o patamar sobe `RAMPA_PATAMAR` dele, e a parede, o resto. */
 const DEGRAU = 16;
-const RAMPA_PATAMAR = 0.3;
+const RAMPA_PATAMAR = 0.2;
 /** Fração da subida em que a parede cabe: quanto menor, mais a pique. */
-const PAREDE = 0.25;
+const PAREDE = 0.3;
 /** O degrau fica metade acima, metade abaixo da encosta lisa: junto da água e da rampa ele some para os dois lados. */
 const CENTRO = (1 - RAMPA_PATAMAR) * (1 - PAREDE) * 0.5;
 /** Soma (u) do maciço em que os degraus começam e em que são inteiros. */
@@ -36,6 +36,8 @@ const RAMPAS = 2;
 const RAMPA_LARGA: readonly [number, number] = [3.5, 13];
 /** A inclinação (u por u) máxima da rampa: ~33°. */
 const RAMPA_MAX = 0.65;
+/** Até onde (u, do cume) a rampa vai: além do último cume menor, onde já não há degrau. */
+const FIM_DA_RAMPA = 336;
 /** Passo (u) da altura guardada da rampa, rumos comparados e o cosseno do menor ângulo entre duas. */
 const PASSO_RAMPA = 2;
 const RUMOS = 48;
@@ -106,7 +108,7 @@ function limitarInclinacao(h: Float64Array, max: number): Float64Array {
 /** As rampas: os rumos em que a encosta pede menos corte e que menos cruzam a água, bem separados. */
 function criarRampas(semente: number, longe: LongeDaAgua): Rampa[] {
   const m = primeiraMontanha(semente), s0 = sal(S_RAMPA, semente);
-  const n = Math.ceil(RAIO_NUCLEO / PASSO_RAMPA) + 1;
+  const n = Math.ceil(FIM_DA_RAMPA / PASSO_RAMPA) + 1;
   const candidatas: Array<Rampa & { custo: number }> = [];
   for (let i = 0; i < RUMOS; i++) {
     const rumo = (TAU * i) / RUMOS, fase = TAU * hash2(i, 1, s0);
@@ -182,6 +184,15 @@ export function giganteDaMontanha(semente: number, longe: LongeDaAgua): Gigante 
   return planoDosParedoes(semente, longe).gigante;
 }
 
+/** O eixo de cada rampa, do cume a `FIM_DA_RAMPA`, um ponto a cada `PASSO_RAMPA` u: por ele se sobe andando. */
+export function eixosDasRampas(semente: number, longe: LongeDaAgua): Array<Array<readonly [number, number]>> {
+  const m = primeiraMontanha(semente);
+  return planoDosParedoes(semente, longe).rampas.map((p) => Array.from(p.altura, (_, k) => {
+    const r = k * PASSO_RAMPA, a = rumoDaRampa(p, r);
+    return [m.x + r * Math.cos(a), m.z + r * Math.sin(a)] as const;
+  }));
+}
+
 /** O degrau de perfil patamar e parede: `u` em desníveis; devolve quanto o chão se afasta da encosta lisa, em desníveis. */
 function perfil(f: number, patamar: number, parede: number): number {
   return patamar * f + (1 - patamar) * smoothstep(1 - parede, 1, f) - f;
@@ -194,23 +205,34 @@ export function naRampaDaMontanha(x: number, z: number, semente: number, longe: 
   return 1 - naRampa.fora;
 }
 
-export interface Paredao {
-  /** Quanto (u) se soma ao chão com a água já cavada. */
-  soma: number;
-  /** 0..1: o ponto está na parede de um degrau. */
-  parede: number;
-}
+/** Memória do último ponto de cada vaga (`x`, `z`, soma), como a do maciço liso (`montanha.ts`): só poupa conta. */
+let vagas: Float64Array | null = null;
+let sementeDasVagas = Number.NaN;
 
 /** O que os degraus somam ao chão em `(x, z)`; `longe` é a distância à água. */
-export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaAgua): Paredao {
-  if (!MONTANHA.ligada) return NADA;
-  const m: Macico = primeiraMontanha(semente);
+export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaAgua): number {
+  if (!MONTANHA.ligada) return 0;
+  const m = primeiraMontanha(semente);
+  if (Math.hypot(x - m.x, z - m.z) >= RAIO_MACICO) return 0;
+  if (!vagas || semente !== sementeDasVagas) {
+    vagas = (vagas ?? new Float64Array(VAGAS * 3)).fill(Number.NaN);
+    sementeDasVagas = semente;
+  }
+  const v = vagaDoPonto(x, z) * 3;
+  if (vagas[v] !== x || vagas[v + 1] !== z) {
+    vagas[v + 2] = calcularParedao(m, x, z, semente, longe);
+    vagas[v] = x;
+    vagas[v + 1] = z;
+  }
+  return vagas[v + 2];
+}
+
+function calcularParedao(m: Macico, x: number, z: number, semente: number, longe: LongeDaAgua): number {
   const dx = x - m.x, dz = z - m.z, r = Math.hypot(dx, dz);
-  if (r >= RAIO_MACICO) return NADA;
   const lisa = somaDaMontanha(x, z, semente);
-  if (lisa <= SOBE_DEGRAU[0]) return NADA;
+  if (lisa <= SOBE_DEGRAU[0]) return 0;
   const seco = smoothstep(LONGE_DA_AGUA[0], LONGE_DA_AGUA[1], longe(x, z, LONGE_DA_AGUA[1], semente));
-  if (seco <= 0) return NADA;
+  if (seco <= 0) return 0;
   const c = r > 0 ? dx / r : 1, s = r > 0 ? dz / r : 0;
   const so = sal(S_ONDE, semente), sf = sal(S_FASE, semente), sn = sal(S_FINO, semente);
   const { rampas, gigante: g } = planoDosParedoes(semente, longe);
@@ -244,7 +266,5 @@ export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaA
     parede = Math.max(parede, forca * smoothstep(1 - PAREDE - 0.04, 1 - PAREDE + 0.04, f));
   }
   soma += (cristas(x, z, sn, 1 / 4.3) - 0.5) * (FINO_PATAMAR * alto * (0.3 + 0.7 * fora) + FINO_PAREDE * parede);
-  return { soma: soma * seco, parede: parede * seco };
+  return soma * seco;
 }
-
-const NADA: Paredao = { soma: 0, parede: 0 };

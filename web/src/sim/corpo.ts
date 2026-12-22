@@ -3131,7 +3131,7 @@ export class Corpo {
     if (!mundo.relevo) return;
     const de = this._puloDecolagem;
     const subida = mundo.alturaEm(this.pos) - mundo.alturaEm(de);
-    if (!mundo.falesiaEm(this.pos) && subida <= REGRA_RELEVO.puloSobe + 1e-6) return;
+    if (!mundo.falesiaEm(this.pos) && subida <= REGRA_RELEVO.puloSobe + 1e-6 && !mundo.desceDemais(de, this.pos)) return;
     this.pos = mundo.pouso(de, this.pos, distance(de, this.pos), SUPERFICIE);
     this._inerciaT = 0;
   }

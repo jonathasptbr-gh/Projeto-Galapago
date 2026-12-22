@@ -660,6 +660,11 @@ export function campoDensidade(
     const wy = y + amostraZ0;
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
+      // Longe da borda o ruído não serve: no miolo ele zera, e a mais de duas faixas da grama nenhum candidato lê o campo.
+      if (base[i] === 1 || dParaGrama[i] >= tetoDist) {
+        campo.dados[i] = base[i] === 1 ? 1 : 0;
+        continue;
+      }
       const wx = x + amostraX0;
       // Três oitavas: a LARGA (≈3 células) faz enseadas e pontas, a de 0,375
       // célula desmancha a linha da máscara e a fina (0,19) quebra as retas

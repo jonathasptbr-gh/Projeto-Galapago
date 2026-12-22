@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ProcuraLugar, TENTATIVAS, type Proximo } from '../src/procura_lugar';
 import { pontoAlem, type PontoXZ } from '../src/sim/lugar_a_vista';
-import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
-import { MONTANHA } from '../src/sim/mapa/montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
-import { encostaDaSubida, subidaDaMontanha } from '../src/sim/mapa/subida_montanha';
 
 /** Um mundo de mentira: a janela chega `atraso` conferências depois; o lugar fica em x ≥ `em`. */
 function jogo(em: number, atraso = 3, chegando = 0) {
@@ -90,28 +87,4 @@ describe('B54 — o botão procura além da janela', () => {
     }
     expect(pontoAlem([{ x: 0, z: 0 }], () => false)).toBeNull();
   }, 60_000);
-});
-
-describe('B54 — MONTANHA', () => {
-  it('na encosta o chão à frente sobe na tela, no seco e acima das árvores, em 12 sementes (três com patamar)', () => {
-    MONTANHA.ligada = true;
-    try {
-      const planas: string[] = [];
-      let peSobe = 0;
-      for (const s of [1, 2, 7, 12, 33, 36, 42, 48, 49, 99, 1234, 20261130]) {
-        const u = subidaDaMontanha(s), p = encostaDaSubida(u, s);
-        const sobe = (q: PontoXZ): number => {
-          const d = Math.hypot(u.cume.x - q.x, u.cume.z - q.z), t = Math.min(1, 12 / d);
-          return alturaJogoEm(q.x + (u.cume.x - q.x) * t, q.z + (u.cume.z - q.z) * t, s) - alturaJogoEm(q.x, q.z, s);
-        };
-        if (sobe(u) >= 1.5) peSobe++;
-        if (sobe(p) < 1.5 || aguaFixaEm(p.x, p.z, s) || Math.hypot(u.cume.x - p.x, u.cume.z - p.z) < 20) planas.push(`${s}: ${sobe(p).toFixed(1)}`);
-      }
-      expect(planas).toEqual([]);
-      // no pé, onde o lugar a punha antes, quase nunca
-      expect(peSobe).toBeLessThan(4);
-    } finally {
-      MONTANHA.ligada = false;
-    }
-  }, 120_000);
 });
