@@ -217,7 +217,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 **Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~10 plantas, +7 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~8 moitas, que são ~60 cartões da grama e uma casca só na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
 
-**Conferir:** TELEPORTE › LUGARES › **LEVAR AO MEIO DA MATA** e **LEVAR À BEIRA DE RIO NA MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras. O operador relatou que lugares do TELEPORTE erram (B54 no [roadmap](../ROADMAP.md#bugs)).
+**Conferir:** TELEPORTE › LUGARES › **LEVAR AO MEIO DA MATA** e **LEVAR À BEIRA DE RIO NA MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 
 **Samambaia e folha larga em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
 

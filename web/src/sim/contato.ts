@@ -189,6 +189,13 @@ export function distanciaAoEixo(p: Vec2, c: Colisor): number {
   return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t));
 }
 
+/** Distância (px) entre os eixos de dois colisores: 0 se cruzam, senão a da ponta mais perto do outro. */
+function distanciaEntreEixos(p: Colisor, q: Colisor): number {
+  const lado = (a: Vec2, b: Vec2, c: Vec2): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const cruzam = lado(p.a, p.b, q.a) * lado(p.a, p.b, q.b) < 0 && lado(q.a, q.b, p.a) * lado(q.a, q.b, p.b) < 0;
+  return cruzam ? 0 : Math.min(distanciaAoEixo(p.a, q), distanciaAoEixo(p.b, q), distanciaAoEixo(q.a, p), distanciaAoEixo(q.b, p));
+}
+
 /** Parâmetro (0..1) do ponto mais perto no eixo do colisor. */
 export function tNoEixo(p: Vec2, c: Colisor): number {
   const ab = sub(c.b, c.a);
@@ -535,8 +542,8 @@ export function corridaContraArvore(
       const ate = sub(arv.a, mul(u, alemM * pxPorM));
       const antes = add(arv.a, mul(u, arv.raio + 0.6 * pxPorM));
       const trecho: Colisor = { tipo: 'pedra', a: de, b: antes, raio: 0, altura: 0 };
-      const barra = cols.some((c) => c !== arv && (distanciaAoEixo(c.a, trecho) < c.raio + folga
-        || distanciaAoEixo(c.b, trecho) < c.raio + folga || distanciaAoEixo(de, c) < c.raio + folga));
+      // B54: o tronco comprido corta o corredor com as duas pontas longe dele
+      const barra = cols.some((c) => c !== arv && distanciaEntreEixos(c, trecho) < c.raio + folga);
       if (barra || !livre(de, antes)) continue;
       return { de, ate, arvore: arv };
     }

@@ -46,7 +46,7 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
-import { colisoresDe, colisoresLocais, corridaContraArvore, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
+import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
 import { DoisDedos } from './sim/dois_dedos';
@@ -63,6 +63,7 @@ import { MONTANHA } from './sim/mapa/montanha';
 import { subidaDaMontanha } from './sim/mapa/subida_montanha';
 import { RAIO_LAMINA, lugarComLaminaNoAr } from './sim/mapa/lamina_no_ar';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
+import { pontoAoLado } from './sim/lugar_a_vista';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
@@ -2314,6 +2315,27 @@ function porNoPonto(x: number, z: number): void {
   corpo.pos = simDeMundo(x, z);
 }
 
+/** B54: ela cabe ali (mundo), no seco, dentro da janela e fora de árvore, pedra e tronco? */
+function chaoLivre(x: number, z: number): boolean {
+  if (!mundo || !corpo || profundidadeAguaEm(x, z) >= 0.04) return false;
+  const p = simDeMundo(x, z), celula = mundo.celulaDe(p);
+  if (!mundo.dentro(celula) || mundo.bloqueio(celula, SUPERFICIE) === 'terreno') return false;
+  const corpoPx = corpo.limitesContato().raioCorpo * PX;
+  return !colisoresDe(mundo).perto(p, p, 2 * PX).some((c) => distanciaAoEixo(p, c) < c.raio + corpoPx);
+}
+
+/** B54: o chão livre a `dist` m do alvo mais perto que tem um, no rumo `rumo` se der; `d` = a distância até o alvo. */
+function aoLadoDoMaisPerto(alvos: readonly { x: number; z: number }[], de: { x: number; z: number }, dist: number, rumo: number): { x: number; z: number; d: number } | null {
+  for (const { a, d } of alvos.map((a) => ({ a, d: Math.hypot(a.x - de.x, a.z - de.z) })).sort((p, q) => p.d - q.d)) {
+    const p = pontoAoLado(a, dist, rumo, chaoLivre);
+    if (p) return { ...p, d };
+  }
+  return null;
+}
+
+/** As árvores da janela (mundo), as que os lugares do TELEPORTE prometem. */
+const arvoresDaJanela = (mapa: MapaGerado): VegetacaoMapa['arvores'] => (vegetacaoDoMapa.get(mapa) ?? gerarVegetacaoDaJanela(mapa)).arvores;
+
 /** Dos pontos em volta de uma pedra ou tronco: o primeiro no raso (4 a 45 cm). */
 const pontoRaso = (pts: [number, number][]): [number, number] | undefined =>
   pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; });
@@ -2445,8 +2467,13 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
     return;
   }
   const d = Math.hypot(p.x - aqui.x, p.z - aqui.z);
-  // A 1,2 raio da borda, do lado da câmera (+z): a moita e a mancha à frente dela.
-  porNoPonto(p.x, p.z + p.raio * 2.2);
+  // A 1,2 raio da borda, no seco, do lado da câmera se der: a moita e a mancha à frente dela.
+  const ao = pontoAoLado(p, p.raio * 2.2, rig.yaw, chaoLivre);
+  if (!ao) {
+    b.textContent = 'LEVAR A UMA MOITA DA BEIRA: A MAIS PERTO NÃO TEM CHÃO SECO EM VOLTA';
+    return;
+  }
+  porNoPonto(ao.x, ao.z);
   b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M${p.mata ? ' (DA MATA)' : ''}`;
 });
 // FL1 (teste): põe ela no meio da mata (floresta longe da água) ou na beira de um rio dentro da mata, o mais perto na janela.
@@ -2455,7 +2482,7 @@ for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA M
     const b = ev.currentTarget as HTMLElement;
     if (!corpo || !mapaJanela) return;
     const aqui = paraCena(corpo.pos);
-    const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z);
+    const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z, arvoresDaJanela(mapaJanela), rig.yaw);
     if (!p) {
       b.textContent = `${nome}: NENHUM NA JANELA`;
       return;
@@ -2467,33 +2494,30 @@ for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA M
 // B50 (teste): leva ela ao lado do salgueiro mais perto da janela (as cortinas em pêndulo).
 document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
-  const veg = mapaJanela ? (vegetacaoDoMapa.get(mapaJanela) ?? gerarVegetacaoDaJanela(mapaJanela)) : undefined;
-  if (!corpo || !veg) return;
+  if (!corpo || !mapaJanela) return;
   const aqui = paraCena(corpo.pos);
-  let melhor: { x: number; z: number } | null = null, d2 = Infinity;
-  for (const a of veg.arvores) {
-    if (a.especie !== 'salgueiro' || a.especieF1) continue;
-    const d = (a.x - aqui.x) ** 2 + (a.z - aqui.z) ** 2;
-    if (d < d2) { d2 = d; melhor = a; }
-  }
-  if (!melhor) {
+  // Do lado da câmera se der, no seco (B54: o salgueiro da margem a punha na água).
+  const ao = aoLadoDoMaisPerto(arvoresDaJanela(mapaJanela).filter((a) => a.especie === 'salgueiro' && !a.especieF1), aqui, 3, rig.yaw);
+  if (!ao) {
     b.textContent = 'LEVAR A UM SALGUEIRO: NENHUM NA JANELA';
     return;
   }
-  porNoPonto(melhor.x, melhor.z + 3);
-  b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(Math.sqrt(d2))} M`;
+  porNoPonto(ao.x, ao.z);
+  b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(ao.d)} M`;
 });
 // AC17 (TELEPORTE › LUGARES): a árvore da margem mais perto com a água entre
 // ela e a câmera (o reflexo dela cai no lago); ela fica no seco do lado da câmera.
 document.getElementById('testeLagoArvores')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
-  const veg = mapaJanela ? (vegetacaoDoMapa.get(mapaJanela) ?? gerarVegetacaoDaJanela(mapaJanela)) : undefined;
-  if (!corpo || !veg) return;
-  const aqui = paraCena(corpo.pos);
-  const r = beiraComReflexo(veg.arvores.filter((a) => !a.especieF1), aqui.x, aqui.z,
-    { x: Math.sin(rig.yaw), z: Math.cos(rig.yaw) }, profundidadeAguaEm);
+  if (!corpo || !mapaJanela) return;
+  const aqui = paraCena(corpo.pos), arvores = arvoresDaJanela(mapaJanela), semente = mapaJanela.semente;
+  const r = beiraComReflexo(arvores, aqui.x, aqui.z,
+    { x: Math.sin(rig.yaw), z: Math.cos(rig.yaw) }, profundidadeAguaEm, (x, z) => aguaFixaEm(x, z, semente)?.tipo === 'lago');
   if (!r) {
-    b.textContent = 'LEVAR À BEIRA DO LAGO COM ÁRVORES: NENHUMA ATÉ 120 M';
+    // B54: sem árvore do outro lado da água, a margem de lago com árvore na tela.
+    const p = lugarNaMata(mapaJanela, 'lago', aqui.x, aqui.z, arvores, rig.yaw);
+    if (p) porNoPonto(p.x, p.z);
+    b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${p ? `${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M (SEM REFLEXO)` : 'NENHUMA NA JANELA'}`;
     return;
   }
   porNoPonto(r.lobo.x, r.lobo.z);
@@ -2555,18 +2579,14 @@ document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => 
   const b = ev.currentTarget as HTMLElement;
   if (!corpo) return;
   const aqui = paraCena(corpo.pos);
-  let melhor: { x: number; z: number } | null = null, d2 = Infinity;
-  for (const a of arvoresDeFrutoPerto(aqui.x, aqui.z, 80)) {
-    const d = (a.x - aqui.x) ** 2 + (a.z - aqui.z) ** 2;
-    if (d < d2) { d2 = d; melhor = a; }
-  }
-  if (!melhor) {
+  // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
+  const ao = aoLadoDoMaisPerto(arvoresDeFrutoPerto(aqui.x, aqui.z, 80), aqui, 2.5, rig.yaw + Math.PI);
+  if (!ao) {
     b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA PERTO';
     return;
   }
-  // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
-  porNoPonto(melhor.x - Math.sin(rig.yaw) * 2.5, melhor.z - Math.cos(rig.yaw) * 2.5);
-  b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(Math.sqrt(d2))} M`;
+  porNoPonto(ao.x, ao.z);
+  b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(ao.d)} M`;
 });
 // AC13 (teste): o sol baixo de antes do pôr (abaixo de 10°) e ela andando para
 // a borda da janela do lado do sol: a faixa nova entra entre ela e o sol, e a

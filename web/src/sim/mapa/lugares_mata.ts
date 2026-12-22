@@ -1,13 +1,15 @@
 /**
- * FL1: os lugares do teste do chão da mata (botões LEVAR AO MEIO DA MATA e
- * LEVAR À BEIRA DE RIO NA MATA, em ⚙ › TELEPORTE). Puro: procura na janela,
- * pelas células, o ponto de mata mais perto de onde ela está.
+ * FL1: os lugares de mata e de margem do TELEPORTE (LEVAR AO MEIO DA MATA, À
+ * BEIRA DE RIO NA MATA e, sem reflexo, À BEIRA DO LAGO COM ÁRVORES). Puro:
+ * procura na janela, pelas células, o ponto mais perto de onde ela está. B54:
+ * só serve o ponto com árvore na tela.
  */
+import { aVista } from '../lugar_a_vista';
 import type { MapaGerado } from './janela';
 import { aguaComBordaEm } from './relevo';
 import { mataEm } from './beira_plantas';
 
-export type LugarMata = 'meio' | 'beira';
+export type LugarMata = 'meio' | 'beira' | 'lago';
 
 /** Meio da mata: floresta, clima de mata, a esta distância (u) da água no mínimo. */
 export const MEIO_LONGE_AGUA = 8;
@@ -15,40 +17,50 @@ export const MEIO_LONGE_AGUA = 8;
 export const BEIRA_FAIXA: readonly [number, number] = [1.2, 2.6];
 /** Clima de mata mínimo (`mataEm`) nos dois. */
 export const MATA_LUGAR = 0.6;
+/** Árvores na tela, no mínimo. */
+export const ARVORES_A_VISTA: Readonly<Record<LugarMata, number>> = { meio: 3, beira: 1, lago: 1 };
+/** Longe do tronco (m): ela não nasce dentro dele. */
+const LONGE_DO_TRONCO = 1.2;
 
 /**
  * O ponto de mata mais perto de `(x, z)` na janela (mundo), ou `null`. `meio`:
  * célula de floresta longe da água; `beira`: terra rente a um rio (não lago)
- * com a mata chegando nele.
+ * com a mata chegando nele; `lago`: terra rente a um lago, em qualquer bioma.
+ * Nos três, `ARVORES_A_VISTA` das `arvores` aparecem na tela com a câmera no
+ * giro `yaw`.
  */
-export function lugarNaMata(mapa: MapaGerado, qual: LugarMata, x: number, z: number): { x: number; z: number } | null {
+export function lugarNaMata(
+  mapa: MapaGerado, qual: LugarMata, x: number, z: number, arvores: readonly { x: number; z: number }[], yaw: number,
+): { x: number; z: number } | null {
   const sem = mapa.semente;
   const cand: Array<[number, number, number]> = [];
   for (let lz = 2; lz < mapa.altura - 2; lz++) {
     for (let lx = 2; lx < mapa.largura - 2; lx++) {
       const bioma = mapa.biomas?.[lz]?.[lx];
-      if (qual === 'meio' ? bioma !== 'floresta' : bioma !== 'floresta' && bioma !== 'margem') continue;
+      if (qual === 'meio' ? bioma !== 'floresta' : qual === 'beira' && bioma !== 'floresta' && bioma !== 'margem') continue;
       const px = mapa.origem[0] + lx + 0.5, pz = mapa.origem[1] + lz + 0.5;
       cand.push([(px - x) ** 2 + (pz - z) ** 2, px, pz]);
     }
   }
   cand.sort((a, b) => a[0] - b[0]);
   for (const [, px, pz] of cand) {
-    if (mataEm(px, pz, sem) < MATA_LUGAR) continue;
+    if (arvores.some((a) => Math.hypot(a.x - px, a.z - pz) < LONGE_DO_TRONCO)) continue;
+    if (arvores.filter((a) => aVista(a, px, pz, yaw)).length < ARVORES_A_VISTA[qual]) continue;
+    if (qual !== 'lago' && mataEm(px, pz, sem) < MATA_LUGAR) continue;
     const { borda } = aguaComBordaEm(px, pz, sem);
     if (qual === 'meio') {
       if (borda <= -MEIO_LONGE_AGUA) return { x: px, z: pz };
       continue;
     }
     if (-borda < BEIRA_FAIXA[0] || -borda > BEIRA_FAIXA[1]) continue;
-    // A água ao lado é de rio (não lago nem poça): procura em 8 direções.
+    // A água ao lado é da que o nome diz (rio ou lago): procura em 8 direções.
     const d = -borda + 0.6;
-    let rio = false;
-    for (let j = 0; j < 8 && !rio; j++) {
+    let achou = false;
+    for (let j = 0; j < 8 && !achou; j++) {
       const a = (j / 8) * Math.PI * 2;
-      rio = aguaComBordaEm(px + Math.cos(a) * d, pz + Math.sin(a) * d, sem).agua?.tipo === 'rio';
+      achou = aguaComBordaEm(px + Math.cos(a) * d, pz + Math.sin(a) * d, sem).agua?.tipo === (qual === 'lago' ? 'lago' : 'rio');
     }
-    if (rio) return { x: px, z: pz };
+    if (achou) return { x: px, z: pz };
   }
   return null;
 }
