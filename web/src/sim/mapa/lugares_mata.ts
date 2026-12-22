@@ -8,6 +8,23 @@ import { aFrente, aVista } from '../lugar_a_vista';
 import type { MapaGerado } from './janela';
 import { aguaComBordaEm } from './relevo';
 import { mataEm } from './beira_plantas';
+import { FORMAS_ALTAS, manchaDaCelula, type ManchaAlta } from './grama_alta';
+
+/** R27: o monte de grama alta (o centro na grama) mais perto de `(x, z)` na janela, ou `null`. */
+export function monteMaisPerto(mapa: MapaGerado, x: number, z: number): ManchaAlta | null {
+  const G = FORMAS_ALTAS.monte.grade, [ox, oz] = mapa.origem;
+  let melhor: ManchaAlta | null = null, dist = Infinity;
+  for (let i = Math.floor(ox / G); i * G < ox + mapa.largura; i++) {
+    for (let k = Math.floor(oz / G); k * G < oz + mapa.altura; k++) {
+      const m = manchaDaCelula('monte', i, k, mapa.semente);
+      const d = m ? Math.hypot(m.x - x, m.z - z) : Infinity;
+      if (!m || d >= dist || mapa.celulas[Math.floor(m.z) - oz]?.[Math.floor(m.x) - ox] !== ',') continue;
+      melhor = m;
+      dist = d;
+    }
+  }
+  return melhor;
+}
 
 export type LugarMata = 'meio' | 'beira' | 'lago';
 

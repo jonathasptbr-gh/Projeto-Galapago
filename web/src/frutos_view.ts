@@ -11,7 +11,8 @@
  *
  * Vento: o fruto no galho anda com a copa da árvore dele (a mesma conta
  * rígida da copa em `world.makeLeafMaterial`, pela base da árvore em
- * `aBase`); o fruto no chão (`aBase.w = 0`) fica parado.
+ * `aBase`); o da moita, com a moita (`aBase.w` negativo, `sim/tomba_planta`);
+ * o fruto no chão (`aBase.w = 0`) fica parado.
  *
  * E3c: o maduro comível tem DESTAQUE (`aDestaque`, do `sim/frutos`): mais
  * saturado e com um contorno claro leve (`GLSL_DESTAQUE_FRAGMENTO`), no mesmo material e

@@ -100,7 +100,7 @@ describe('T2b — tília e bétula no lugar da figueira e da emergente', () => {
     }
   });
 
-  it('a bétula: tronco alto, fino e branco com faixas escuras; copa estreita no alto', () => {
+  it('a bétula: tronco alto, fino e branco, de uma cor só; copa estreita no alto', () => {
     const tronco = MESHES.Troncos_Betula_0, folhas = pontos(MESHES.Folhas_Betula_0);
     const fy = faixaYDaMalha(tronco)!;
     expect(fy[1]).toBeGreaterThan(13);
@@ -108,11 +108,11 @@ describe('T2b — tília e bétula no lugar da figueira e da emergente', () => {
     const raioEm = (m: Malha, a: number, b: number) => quantil(pontos(m).filter((p) => p[0] > a && p[0] < b).map((p) => p[1]), 0.5);
     expect(raioEm(tronco, 2, 4)).toBeLessThan(0.22);
     expect(raioEm(tronco, 2, 4)).toBeLessThan(0.7 * raioEm(MESHES.Troncos_Tilia_0, 1.2, 2.2));
-    // Branco: a casca do fuste é clara, com faixas escuras e o pé escuro.
+    // Branco: a casca do fuste é clara e de uma cor só (R21: os riscos são por pixel, em `casca_betula`).
     const cores: number[] = [];
     for (let i = 0; i < tronco.c.length; i++) if (tronco.v[i * 3 + 1] > 1.5 && tronco.v[i * 3 + 1] < 4.5 && Math.hypot(tronco.v[i * 3], tronco.v[i * 3 + 2]) < 0.4) cores.push(lum(tronco.c[i]));
     expect(quantil(cores, 0.5)).toBeGreaterThan(0.75);
-    expect(Math.min(...cores)).toBeLessThan(0.45);
+    expect(Math.min(...cores)).toBeGreaterThan(0.6);
     // Copa estreita e alta: começa acima de 30% da altura e é bem mais alta que larga.
     const ys = folhas.map((p) => p[0]), y0 = Math.min(...ys), y1 = Math.max(...ys);
     expect(y0).toBeGreaterThan(0.3 * fy[1]);

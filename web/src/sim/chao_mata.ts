@@ -64,9 +64,9 @@ export function camadasExtras(fator = CHAO_MATA.fator): number {
 
 /**
  * Chance por célula de 1 u da mata, POR CAMADA, de uma planta a mais, na
- * densidade do sub-bosque do jogo (0,5; segue a densidade). Medida para a
- * camada somar ~o chão de hoje nas células de floresta (~0,07 planta por
- * célula: samambaia, sub-bosque e moitas da F2; `tests/fl1_chao_mata`).
+ * densidade do sub-bosque do jogo (0,5; segue a densidade). Com a mistura
+ * da R27, cada camada soma, com a moita da mata, ~1,6 vez o chão do 1× nas
+ * células de floresta (`tests/fl1_chao_mata`).
  */
 export const CHANCE_EXTRA_CELULA = 0.075;
 
@@ -77,15 +77,16 @@ export const CHANCE_EXTRA_CELULA = 0.075;
  * a folha larga (`sub_bosque`) ficam com METADE do que o FL1 somou (0,26 e
  * 0,30 → 0,13 e 0,15); a parte que sobra (`livre`) não põe planta nesta
  * grade — a principal da camada passa a ser a moita de esconder em touceiras
- * (`MOITA_MATA`, cartões da moita da beira).
+ * (`MOITA_MATA`, cartões da moita da beira). R27: a samambaia e a folha larga
+ * caem de novo à metade, e as moitas pequenas ganham um pouco.
  */
 export const MISTURA_EXTRA: ReadonlyArray<readonly ['samambaia' | 'sub_bosque' | 'f2' | 'mirtilo' | 'morango' | 'livre', number]> = [
-  ['samambaia', 0.13],
-  ['sub_bosque', 0.15],
-  ['f2', 0.14],
+  ['samambaia', 0.06],
+  ['sub_bosque', 0.07],
+  ['f2', 0.17],
   ['mirtilo', 0.16],
   ['morango', 0.14],
-  ['livre', 0.28],
+  ['livre', 0.4],
 ];
 
 /**

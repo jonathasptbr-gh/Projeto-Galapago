@@ -113,7 +113,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Volumes, distâncias, cortes e limiares** moram em [`dados/audio.json`](../../dados/audio.json); origem e licença, em [`CREDITOS.md`](../../web/public/audio/CREDITOS.md). Os arquivos se refazem por [`tools/audio/preparar.py`](../../tools/audio/preparar.py).
 - **Distância:** a câmera é o ouvinte e dá o lado; o volume cai pela distância da fonte até a **criatura**.
 - **Passos:** quase calados e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
-- **Chão do passo**, na ordem: água rasa, neve, lama, pedra, folhas, terra ou grama. Em mato alto (sub-bosque, capim da beira) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam.
+- **Chão do passo**, na ordem: água rasa, neve, lama, pedra, folhas, terra ou grama. Em mato alto (sub-bosque, grama alta, capim da beira) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam.
 - **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente:** vento pela força do clima, chuva, a água em volta, pássaros com luz e tempo calmo, insetos e sapos à noite (na neve caindo os insetos calam e os pássaros rareiam), o fogo mais perto. O coaxo é sintetizado.
 - **Água:** `EscutaDaAgua` soma a do raio inteiro, pesada pela distância. O lago é o som do rio, abafado; poça e filme de chuva não contam.

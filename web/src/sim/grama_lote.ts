@@ -212,7 +212,7 @@ const CRESCE_LARGURA = 0.3;
  * nem ×2,2 passava de ~0,8–1,3 do campo.
  */
 const CRESCE_DESFAZ_ORLA = 0.75;
-/** O fator de crescimento é 1 longe da água; a orla desfeita é proporcional a `k − 1` até 1. */
+/** O fator de crescimento é 1 longe da água, fora da grama alta (R27); a orla desfeita é proporcional a `k − 1` até 1. */
 function orlaCrescida(orla: number, k: number): number {
   const c = clamp01(k - 1) * CRESCE_DESFAZ_ORLA;
   return orla + (1 - orla) * c;

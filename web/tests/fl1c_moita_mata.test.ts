@@ -80,13 +80,13 @@ describe('FL1c: a moita da beira é a principal da camada nova da mata', () => {
     expect(conta.moita / camada).toBeGreaterThan(0.35);
   });
 
-  it('samambaia e folha larga com metade do que o FL1 somou (pesos e contagem)', () => {
+  it('samambaia e folha larga com menos de um quarto do que o FL1 somou (R27; pesos e contagem)', () => {
     const peso = Object.fromEntries(MISTURA_EXTRA) as Record<string, number>;
-    expect(peso.samambaia).toBeCloseTo(MISTURA_FL1_ANTES.samambaia / 2, 9);
-    expect(peso.sub_bosque).toBeCloseTo(MISTURA_FL1_ANTES.sub_bosque / 2, 9);
-    // As outras da camada não mudam; a soma continua 1 (a chance por célula é a mesma).
+    expect(peso.samambaia).toBeLessThan(MISTURA_FL1_ANTES.samambaia / 4);
+    expect(peso.sub_bosque).toBeLessThan(MISTURA_FL1_ANTES.sub_bosque / 4);
+    // A soma continua 1 (a chance por célula é a mesma).
     expect(MISTURA_EXTRA.reduce((a, [, p]) => a + p, 0)).toBeCloseTo(1, 9);
-    // Medido: a razão (samambaia + folha larga) ÷ (F2, mirtilo, morango) cai à metade da do FL1 (0,56 ÷ 0,44).
+    // Medido: a razão (samambaia + folha larga) ÷ (F2, mirtilo, morango) segue os pesos.
     let ss = 0, f2 = 0;
     for (const [s, x, z] of JANELAS) {
       for (const i of plano(s, x, z, 3).itens) {
@@ -98,8 +98,8 @@ describe('FL1c: a moita da beira é a principal da camada nova da mata', () => {
     const antes = (MISTURA_FL1_ANTES.samambaia + MISTURA_FL1_ANTES.sub_bosque) / (peso.f2 + peso.mirtilo + peso.morango);
     const razao = ss / f2 / antes;
     process.stdout.write(`FL1c samambaia + folha larga a mais (3×): ${ss} contra ${f2} moitas F2 → ${razao.toFixed(2)} da razão do FL1\n`);
-    expect(razao).toBeGreaterThan(0.4);
-    expect(razao).toBeLessThan(0.62);
+    expect(razao).toBeGreaterThan(0.17);
+    expect(razao).toBeLessThan(0.33);
   });
 });
 

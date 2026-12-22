@@ -61,7 +61,7 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
-import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA } from './sim/mapa/lugares_mata';
+import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
@@ -509,7 +509,7 @@ const passadaLobo = new Passada();
 const amostrasPatas: AmostraPata[] = [];
 /** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura) e o cenário vivo (R10). */
 const gramaCaptura = new Map<string, CrescerDaGrama>();
-/** L17: o fator de crescer da grama da beira no ponto (1 sem água perto; abaixo de 0,45 não nasce). */
+/** L17: o fator de crescer da grama no ponto (o capim da beira e a grama alta; abaixo de 0,45 não nasce). */
 function crescerDaGramaEm(x: number, z: number): number {
   const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32;
   const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
@@ -2648,6 +2648,20 @@ for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA M
     b.textContent = `${nome}: ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M · ${CHAO_MATA.fator}×`;
   });
 }
+// R27 (teste): leva ela ao lado do monte de grama alta mais perto na janela.
+document.getElementById('testeGramaAlta')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  const aqui = paraCena(corpo.pos);
+  const m = monteMaisPerto(mapaJanela, aqui.x, aqui.z);
+  const ao = m && pontoAoLado(m, m.raio + 0.9, rig.yaw, chaoLivre);
+  if (!m || !ao) {
+    procuraLugar.alem(b, 'LEVAR À GRAMA ALTA', naTerraAlem);
+    return;
+  }
+  porNoPonto(ao.x, ao.z);
+  b.textContent = `LEVAR À GRAMA ALTA: ${Math.round(Math.hypot(m.x - aqui.x, m.z - aqui.z))} M`;
+});
 // B50 (teste): leva ela ao lado do salgueiro mais perto da janela (as cortinas em pêndulo).
 document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
@@ -4055,7 +4069,9 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
       const s = superficie?.amostrar(r.x, r.z);
       somChao.profAgua = profundidadeAguaEm(r.x, r.z);
       somChao.terra = a.terra; somChao.rocha = a.rocha; somChao.mata = a.mata; somChao.campo = a.campo;
-      somChao.umidade = a.umidade; somChao.neve = a.neve; somChao.copa = a.copa;
+      somChao.umidade = a.umidade; somChao.neve = a.neve; somChao.copa = a.copa; 
+      // No fundo da cratera a grama alta não é desenhada.
+      somChao.capim = edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), r.x, r.z) ? 1 : crescerDaGramaEm(r.x, r.z);
       somChao.serapilheira = s?.serapilheira ?? 0;
       somChao.lama = superficie ? superficie.lamaEm(r.x, r.z) : 0;
       return somChao;
@@ -4810,7 +4826,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z),
     // L17: o fator de crescer da grama da beira (`margemDaGramaNaArea`) no
     // ponto — abaixo de 0,45 (`GRAMA_SOME`) não nasce grama. A captura das
-    // pegadas procura lama descoberta por ele. 1 sem água perto.
+    // pegadas procura lama descoberta por ele.
     gramaEm: crescerDaGramaEm,
     // P1: um trecho andado pela passada do lobo, marcando as pegadas (captura:
     // o render por software é lento demais para andar).

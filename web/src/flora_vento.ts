@@ -15,13 +15,16 @@
  *   passada do animal NO PRÓPRIO PONTO (dobra por contato), abre para fora e
  *   volta em ~1 s, sem trilho.
  *
+ * Samambaia, folha larga e arbustos INCLINAM inteiros no vento e no sopro
+ * (`sim/tomba_planta`, R21); o que segue vale para a passagem e a taboa.
+ *
  * O peso de cada vértice é a fração da altura OU do raio da malha (o maior):
  * a taboa dobra pela altura; a fronde da samambaia, que se abre deitada, pela
  * distância ao centro; o pé fica preso no chão.
  *
  * As árvores NÃO usam isto: a copa e o tronco têm os materiais próprios
- * (`copa`, `copaPerene`, `cascaArvore`) e os frutos seguem a conta rígida da
- * copa (`frutos_view`).
+ * (`copa`, `copaPerene`, `cascaArvore`) e os frutos delas seguem a conta
+ * rígida da copa (`frutos_view`).
  */
 import * as THREE from 'three';
 import { GLSL_FRONDE } from './sim/fronde';

@@ -40,7 +40,7 @@ import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
-import { BLOCO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
+import { arbustoMiudoDaCelula, BLOCO_F2, ESCALA_MIUDO, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
 import { mataEm } from './mapa/beira_plantas';
 import {
   ALTURA_EXTRA, BIOMAS_MATA, CHANCE_EXTRA_CELULA, CHAO_MATA, ESCALA_EXTRA, ESCALA_EXTRA_F2, MATA_MINIMA, MISTURA_EXTRA, camadasExtras,
@@ -201,6 +201,8 @@ export interface ItemFlora {
   caida?: TipoCaida;
   /** FL1: planta da camada a mais do chão da mata (`sim/chao_mata`); fica no fim do grupo da malha. */
   fl1?: boolean;
+  /** R27: a moita pequena e solta (`flora_f2.arbustoMiudoDaCelula`), fora da colônia. */
+  miudo?: boolean;
 }
 
 export interface PlanoFlora {
@@ -286,8 +288,9 @@ const SAL_CAIDA_CHAO = 44017;
  * terra).
  */
 const SUB_BOSQUE: readonly SpecSubBosque[] = [
-  { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.05, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
-  { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.08, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
+  // R27: metade da samambaia e da folha larga saiu; parte do lugar é da moita pequena (`arbustoMiudoDaCelula`) e da grama alta (`mapa/grama_alta`).
+  { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.024, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
+  { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.036, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
   { tipo: 'rocha', prefixo: 'Rochas', sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: true },
   // T1: a escala do caído é `ESCALA_CAIDO` da malha × 0,65–1,15 (a idade do
   // bosque puxa para cima); os galhos só no chão da mata.
@@ -922,7 +925,8 @@ export function planejarFlora(
         const wx = mapa.origem[0] + lx;
         const wz = mapa.origem[1] + lz;
         if (celulasDeArvore.has(`${wx},${wz}`)) continue;
-        const e = especieF2DaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
+        const daColonia = especieF2DaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
+        const e = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
         if (!e) continue;
         const malha = malhasF2.get(e.chave)!;
         if (!asset.meshes[malha]) continue;
@@ -933,7 +937,8 @@ export function planejarFlora(
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
         if (borda > -SUB_LONGE_AGUA || noParedao(x, z)) continue;
-        const s = e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]);
+        const s = (e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]))
+          * (daColonia ? 1 : ESCALA_MIUDO[0] + (ESCALA_MIUDO[1] - ESCALA_MIUDO[0]) * hash2(qx, qz, SAL_SUB_ESCALA + 2));
         const sy = s * (0.9 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA + 1));
         const y = (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02;
         const giro = hash2(qx, qz, SAL_SUB_GIRO) * Math.PI * 2;
@@ -942,8 +947,10 @@ export function planejarFlora(
           escala: [s, sy, s],
           cor: 0.86 + hash2(qx, qz, SAL_SUB_COR) * 0.14,
           sombra: e.sombra,
+          ...(daColonia ? {} : { miudo: true }),
         });
-        const ancoras = asset.ancoras?.[malha];
+        // R27: a moita pequena dá metade dos frutos.
+        const ancoras = asset.ancoras?.[malha]?.filter((_, i) => daColonia || i % 2 === 0);
         if (ancoras) {
           const chaoFruto = opcoes.alturaChao ?? (() => y);
           // Perto da água o fruto que rola pode cair nela (e some).
