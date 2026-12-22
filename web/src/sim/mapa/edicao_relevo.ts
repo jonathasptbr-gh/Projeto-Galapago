@@ -150,6 +150,25 @@ export function crateras(edicoes: readonly EdicaoRelevo[]): EdicaoRelevo[] {
   return edicoes.filter((e) => e.altura < 0).map((e) => ({ ...e }));
 }
 
+/**
+ * `crateras` com memória, para quem consulta ponto a ponto: refaz a lista
+ * quando a de edições é outra ou cresceu (os selos só entram no fim e não
+ * mudam depois).
+ */
+export function criarCraterasMemo(): (edicoes: readonly EdicaoRelevo[]) => readonly EdicaoRelevo[] {
+  let de: readonly EdicaoRelevo[] | null = null;
+  let n = 0;
+  let lista: readonly EdicaoRelevo[] = [];
+  return (edicoes) => {
+    if (de !== edicoes || n !== edicoes.length) {
+      lista = crateras(edicoes);
+      de = edicoes;
+      n = edicoes.length;
+    }
+    return lista;
+  };
+}
+
 /** Rebaixo somado das crateras no ponto (positivo = mais fundo). */
 function rebaixo(crs: readonly EdicaoRelevo[], x: number, z: number): number {
   let d = 0;

@@ -13,6 +13,8 @@ import {
   celulasDoSelo,
   chunksDoSelo,
   contribuicao,
+  crateras,
+  criarCraterasMemo,
   deltaEm,
   edicoesTocamChunk,
   fundoDeCratera,
@@ -168,6 +170,19 @@ describe('T6 — selos do relevo (puro)', () => {
     expect(recusaEdicao([s, { ...s, altura: 0.8 }, s], s, nada)).toBeNull();
     const muitos = Array.from({ length: 256 }, (_, i) => ({ ...s, x: i * 10 }));
     expect(recusaEdicao(muitos, { ...s, x: -50 }, nada)).toBe('limite de edições');
+  });
+
+  it('a memória das crateras não refaz a lista sem selo novo e nunca perde um', () => {
+    const atuais = criarCraterasMemo();
+    const lista: EdicaoRelevo[] = [];
+    for (const tipo of ['cratera', 'aterro', 'cratera'] as const) {
+      lista.push({ x: lista.length * 9, z: 1, ...SELO_RELEVO[tipo] });
+      expect(atuais(lista)).toEqual(crateras(lista));
+      expect(atuais(lista)).toBe(atuais(lista));
+    }
+    // Outra lista do mesmo tamanho (outra sessão).
+    const outra = lista.map((e) => ({ ...e, z: 30 }));
+    expect(atuais(outra)).toEqual(crateras(outra));
   });
 
   it('células e chunks do selo: o disco inteiro, nada além dele', () => {

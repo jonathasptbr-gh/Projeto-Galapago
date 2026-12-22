@@ -165,6 +165,7 @@ import {
   celulasDoSelo,
   chunksDoSelo,
   crateras,
+  criarCraterasMemo,
   fundoDeCratera,
   pesoAguaEditavel,
   raioSoltura,
@@ -1412,12 +1413,7 @@ function amostraChaoVento(x: number, z: number): AmostraChao | null {
   // O fundo da cratera é terra revolvida (o chão do chunk usa a mesma conta);
   // os pesos da janela não mudam com a edição.
   if (edicoesRelevo.length) {
-    if (crateraVentoDe !== edicoesRelevo || crateraVentoN !== edicoesRelevo.length) {
-      crateraVento = crateras(edicoesRelevo);
-      crateraVentoDe = edicoesRelevo;
-      crateraVentoN = edicoesRelevo.length;
-    }
-    const t = terraDeCratera(crateraVento, x, z);
+    const t = terraDeCratera(craterasAtuais(edicoesRelevo), x, z);
     if (t > 0) {
       a.terra = Math.max(a.terra, t);
       a.campo *= 1 - t;
@@ -1426,9 +1422,8 @@ function amostraChaoVento(x: number, z: number): AmostraChao | null {
   }
   return a;
 }
-let crateraVento: EdicaoRelevo[] = [];
-let crateraVentoDe: EdicaoRelevo[] | null = null;
-let crateraVentoN = 0;
+/** As crateras da sessão para as consultas por ponto (vento visível, som, flores). */
+const craterasAtuais = criarCraterasMemo();
 
 /** AC12: um passo do vento visível com os MESMOS dados que a grama (bandas, fundo, sopro). */
 function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void {
@@ -1858,7 +1853,7 @@ const mundoCena: MundoCenaView = {
   // AC19: a área de grama nova anda por linhas, em quadros seguidos.
   prepararGrama: prepararGramaEm,
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
-  semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(crateras(edicoesRelevo), x, z),
+  semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z),
   tronco: (x, z, raio) => {
     let melhor: { x: number; z: number; raio: number; galho?: number } | null = null;
     let dMin = raio, iMin = -1;
