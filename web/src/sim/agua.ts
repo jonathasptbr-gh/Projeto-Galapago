@@ -20,8 +20,9 @@
  *   acima do normal e transbordam para a margem mais baixa, como a fronteira.
  * - `adicionarAgua(c, volume, raio)`: despejo instantâneo (toque parado sem
  *   destino, água sai do corpo), distribuído nas células de terra no raio.
- * - `fluxo[i]`: para onde a água da célula está indo (Vec2 x/z, suavizado);
- *   o desenho usa para correr os filetes.
+ * - `fluxo[i]`: para onde a água da célula vai (Vec2 x/z): a VAZÃO suavizada
+ *   (u³/s) nas células de grade, a velocidade prescrita (u/s) nas fixas de
+ *   `rio`; o desenho usa para correr os filetes.
  * - Conservação: sem rios e evaporação a soma de `agua` não muda.
  *
  * MODELO DE CANOS VIRTUAIS: cada célula guarda o fluxo de saída para cada
@@ -36,10 +37,11 @@
  * única vez), sem cópia do array inteiro por subpasso — os fluxos já foram
  * calculados antes de aplicar.
  *
- * Todo número de design mora em `dados/agua.json`; o `PADRAO` abaixo
- * repete os MESMOS valores (cfg ausente, parcial ou inválido não quebra), no
- * padrão de `sim/vento.ts`. `versao` incrementa quando o campo muda (o desenho
- * só reenvia a textura então).
+ * A evaporação e o subpasso vêm da seção `campo` de `dados/agua.json`; o
+ * `PADRAO` abaixo repete os MESMOS valores (cfg ausente, parcial ou inválido
+ * não quebra). Os outros números da física são as constantes do topo deste
+ * arquivo. `versao` incrementa quando o campo muda (o desenho só reenvia a
+ * textura então).
  */
 
 import { type Vec2, type Vec2i, clamp, distance, length, mul, normalized } from './vec';
@@ -249,8 +251,10 @@ export class Agua {
   /** Umidade do chão por célula (0..1). */
   umidade: Float32Array;
   /**
-   * Para onde a água da célula está indo (x/z, suavizado), unidades/s. O passo
-   * muda o objeto da célula no lugar: quem quer guardar o valor copia x e y.
+   * Para onde a água da célula vai (x/z). Na célula de grade é a VAZÃO
+   * suavizada (unidades³/s; a velocidade é ela sobre a profundidade); na fixa
+   * de `rio`, a velocidade prescrita (unidades/s). O passo muda o objeto da
+   * célula no lugar: quem quer guardar o valor copia x e y.
    */
   fluxo: Vec2[];
   /** Fluxo de saída por vizinha: índice × 4 (+x, −x, +z, −z), unidades³/s. */

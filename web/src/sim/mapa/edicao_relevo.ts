@@ -110,7 +110,7 @@ export function aplicarEdicoes(campo: CampoEditavel, edicoes: readonly EdicaoRel
  * aterro represa; fora dele o rio continua fixo (barato) e a fronteira alimenta.
  */
 export const MARGEM_SOLTURA = 1.5;
-/** Raio solto do selo de teste (raio 3): referência para chunks e testes. */
+/** Raio solto do selo de teste (raio 3); só os testes leem, o jogo usa `raioSoltura`. */
 export const RAIO_SOLTURA = SELO_RELEVO.cratera.raio + MARGEM_SOLTURA;
 /** Faixa de mistura visual entre a água fixa e a editável, em células de mundo. */
 export const FAIXA_AGUA = 1.0;

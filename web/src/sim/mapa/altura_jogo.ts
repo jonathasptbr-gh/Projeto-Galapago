@@ -4,9 +4,9 @@
  * O terreno desenhado é a malha de triângulos do perfil `jogo` (2 segmentos por
  * célula). Lobo, adversário, grama, flora, POIs, caminho, câmera e água leem a
  * altura AQUI, pela MESMA interpolação triangular da malha — nada mais de
- * `nivel × 0,4` solto. A regra de andar/pular continua por célula (T3 não
- * autorizada): o perfil `jogo` põe o centro de cada célula exatamente na
- * elevação que a regra quantiza, então os dois concordam a meio passo.
+ * `nivel × 0,4` solto. A regra de andar e pular (T3, `REGRA_RELEVO` em
+ * `sim/mundo.ts`) lê o declive e a altura da mesma treliça, então o que se vê
+ * e o que se anda concordam.
  *
  * Puro: sem `three`, DOM ou `Math.random`.
  */

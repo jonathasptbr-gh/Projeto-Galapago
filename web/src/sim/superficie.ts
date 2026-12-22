@@ -48,9 +48,9 @@ export interface CopaCenario {
 
 /** O mapa no formato que a superfície precisa (mesma ordem de `sim/mundo.ts`). */
 export interface MapaSuperficie {
-  /** Células na horizontal (46 neste mapa). */
+  /** Células na horizontal (80 na janela do jogo). */
   largura: number;
-  /** Células na vertical (62). */
+  /** Células na vertical (80 na janela do jogo). */
   altura: number;
   /** Linhas de símbolo: `celulas[cz][cx]`, z crescente. */
   celulas: string[];

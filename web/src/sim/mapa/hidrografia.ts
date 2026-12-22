@@ -2574,8 +2574,7 @@ function paredeEm(r: Rio, s: number): number {
 
 /**
  * N6: garganta do rio `r` à fração `s` (0..1): onde a soleira na serra foi
- * cortada fundo. Gancho da R5 (laje de pedra): ali a margem e o leito viram
- * rocha; por ora a margem é parede de terra dos dois lados.
+ * cortada fundo. Ali a margem e o leito são laje de pedra (R5).
  */
 export function gargantaDoRio(r: Rio, s: number): number {
   return interpolaNoRio(r.garganta, s);

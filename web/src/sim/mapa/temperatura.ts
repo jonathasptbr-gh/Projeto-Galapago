@@ -3,8 +3,8 @@
  *
  * Modelo D do [estudo de biomas](../../../../docs/conceito/biomas.md), com as
  * decisões do operador (GL0): a temperatura média de um lugar é um DESVIO em
- * °C, somado depois (GL2) à temperatura do relógio e do clima, que hoje é uma
- * só para o mundo inteiro:
+ * °C, somado à temperatura do relógio e do clima, que é uma só para o mundo
+ * inteiro:
  *
  *     Tmédia(x, z) = ΔT_lat(|z + desvio(x, z)| / DIST_POLO) + ΔT_alt(nível)
  *
@@ -33,8 +33,9 @@
  *   relevo mudar (estudo M0), a temperatura segue sem constante espalhada.
  *
  * Puro e determinístico: função de `(x, z, semente)`, sem `Math.random`, sem
- * estado, sem cache. Ninguém lê isto ainda (o clima é o GL2, a flora o GL3, o
- * gelo o GL4): o mundo desenhado não muda.
+ * estado, sem cache. Quem lê é a sobrevivência (`frio_sono`: o frio do lobo e
+ * do sono); o clima (GL2), a flora (GL3) e o gelo (GL4) ainda não, e o mundo
+ * desenhado é o mesmo em toda latitude.
  */
 
 import { SEMENTE_MUNDO, elevacao, nivelContinuo } from './campo';

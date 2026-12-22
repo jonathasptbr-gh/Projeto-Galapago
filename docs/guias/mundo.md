@@ -98,8 +98,9 @@ use coordenadas locais para desenhar.
 
 [`temperatura.ts`](../../web/src/sim/mapa/temperatura.ts) é a porta única da
 **temperatura média por lugar** ([biomas](../conceito/biomas.md), modelo D):
-um desvio em °C, função pura de `(x, z, semente)`. Ninguém o lê ainda — clima
-(GL2), flora (GL3) e gelo (GL4) virão por ela; o mundo desenhado não muda.
+um desvio em °C, função pura de `(x, z, semente)`. A sobrevivência o lê (o
+frio do lobo e do sono); clima (GL2), flora (GL3) e gelo (GL4) ainda não, e o
+mundo desenhado é o mesmo em toda latitude.
 
 - **Latitude:** eixo `z`, equador ameno em `z = 0`, frio para os dois lados.
   A latitude efetiva é `|z + desvio| / DIST_POLO`, com `DIST_POLO` = 100 000

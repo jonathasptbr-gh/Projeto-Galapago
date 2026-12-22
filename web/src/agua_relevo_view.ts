@@ -1,13 +1,7 @@
 /** Lâmina temporária da água da simulação (chuva, emissão do corpo, escorrimento) sobre o
  * relevo do jogo, e o material de borda orgânica que ela divide com os lagos.
  *
- * Correção visual (2026-12-03, operador): a versão da T5 desenhava cada célula
- * molhada como um quadrado HORIZONTAL próprio, na altura média dela. Em encosta
- * as células vizinhas viravam degraus, cada plano atravessava o chão inclinado
- * e era cortado em linha reta — lâminas quadradas deslizando pelo terreno.
- *
- * Agora:
- * - a malha usa a MESMA treliça do terreno (2 vértices por célula, diagonal
+ * - A malha usa a MESMA treliça do terreno (2 vértices por célula, diagonal
  *   NW–SE) e os vértices são compartilhados entre células;
  * - a profundidade e o nível são interpolados entre os CENTROS das células
  *   (bilinear), então a água varia de vértice em vértice, não de célula em
@@ -16,8 +10,9 @@
  *   profundidade))`: a água parada fica plana no nível dela e a que escorre
  *   acompanha a encosta logo acima do chão — nada flutua além da própria
  *   profundidade, nada é cortado em degrau;
- * - a cobertura (0..1) sai da profundidade e o fragmento recorta a borda com
- *   ruído de mundo, em vez do contorno quadrado da célula.
+ * - a borda sai da distância à margem (`margemAgua`, ver `sim/agua_margem`),
+ *   que o fragmento recorta por pixel; a cobertura do vértice (0..1) é só a
+ *   mistura com a lâmina fixa de rio e lago ao lado.
  *
  * O mar continua com a sua malha/textura por chunk.
  */
@@ -391,12 +386,7 @@ export function configurarEstiloAgua(e: EstiloAgua): void {
   luzAgua.uAguaCausticas.value = causticasLigadas ? e.causticas : 0;
 }
 
-/**
- * Por quadro: tempo, luz e as cores do céu (horizonte = `ceu`, a da névoa;
- * `zenite` o alto do domo; o reflexo pinta o gradiente entre as duas). A câmera
- * é a do jogo: a lâmina relê a matriz exata do quadro (`atualizarCameraAgua`).
- * Os astros (`LuminaresAgua`) acendem o brilho do sol e da lua.
- */
+/** Os astros do quadro para o reflexo: rumo, cor, força e tamanho. */
 export interface LuminaresAgua {
   sol: THREE.Vector3;
   lua: THREE.Vector3;
@@ -448,6 +438,12 @@ export function luzDaAgua(): THREE.Color {
   return luzAgua.uAguaLuz.value;
 }
 
+/**
+ * Por quadro: tempo, luz e as cores do céu (horizonte = `ceu`, a da névoa;
+ * `zenite` o alto do domo; o reflexo pinta o gradiente entre as duas). A câmera
+ * é a do jogo: a lâmina relê a matriz exata do quadro (`atualizarCameraAgua`).
+ * Os astros (`LuminaresAgua`) acendem o brilho do sol e da lua.
+ */
 export function atualizarLuzDaAgua(
   tempo: number, luz: THREE.Color,
   ceu: THREE.Color, camera: THREE.Camera, zenite?: THREE.Color,
@@ -473,12 +469,6 @@ export function atualizarLuzDaAgua(
   }
 }
 
-/**
- * Material da água rasa (poças e lagos): Lambert com cor por vértice, onde o
- * alfa do vértice é a COBERTURA 0..1. O fragmento soma um ruído de mundo à
- * cobertura e recorta a borda com uma rampa curta: a margem fica irregular e
- * macia, e o miolo fica com a transparência da profundidade.
- */
 /** A7e: lâminas fixas de rio/lago (a cheia as esconde sob a lâmina da grade). */
 const materiaisFixos = new Set<THREE.Material>();
 let pesoCheiaAtual = 0;
@@ -501,6 +491,12 @@ export function definirPesoCheia(peso: number): void {
   for (const m of materiaisFixos) aplicarPesoCheia(m);
 }
 
+/**
+ * Material da água rasa (poças, lagos e rios): Lambert com cor por vértice. O
+ * fragmento recorta a beira pela distância à margem (`margemAgua`), com a
+ * linha d'água nítida; o alfa do vértice é a COBERTURA 0..1, a mistura entre a
+ * lâmina fixa e a de grade; o miolo tem a transparência da profundidade.
+ */
 export function materialAguaRasa(
   /** Extremos exatos das cores gravadas na malha (lagos e poças diferem). */
   paletaAntiga: readonly [THREE.Color, THREE.Color] = [RASA, FUNDA],
@@ -1276,13 +1272,6 @@ function tabelaVertices(mapa: MapaGerado, selos: number): Map<number, VerticeFix
 }
 
 /**
- * Malha contínua da água da simulação sobre a treliça do relevo. Só entram as
- * células molhadas e o anel em volta delas (onde a borda esmaece). Atributos:
- * posição, normal e cor RGBA (A = cobertura 0..1). A7b: `prof` é a
- * profundidade a desenhar por célula (a visual, suavizada no tempo por
- * `criarPocas`); sem ela, a da simulação.
- */
-/**
  * A7c: retângulo de células da janela `[x0, x1) × [z0, z1)` onde a lâmina da
  * grade é desenhada. A chuva molha a janela inteira (80×80); a malha só sai
  * no que a câmera mostra.
@@ -1298,6 +1287,10 @@ export interface RegiaoPocas {
 export const MARGEM_REGIAO_POCAS = 3;
 export const PASSO_REGIAO_POCAS = 4;
 
+const DIR_REGIAO = new THREE.Vector3();
+const PONTO_REGIAO = new THREE.Vector3();
+const CANTOS_REGIAO = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+
 /**
  * A7c: o recorte da tela (câmera ortográfica, qualquer yaw/pitch) projetado no
  * plano `y = yChao`, em células da janela de canto `origem`, com
@@ -1305,10 +1298,6 @@ export const PASSO_REGIAO_POCAS = 4;
  * arredondado para fora em `PASSO_REGIAO_POCAS` — andar um pouco não muda o
  * recorte, então não força refazer a malha. Limitado à grade.
  */
-const DIR_REGIAO = new THREE.Vector3();
-const PONTO_REGIAO = new THREE.Vector3();
-const CANTOS_REGIAO = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
-
 export function regiaoDaCamera(
   camera: THREE.OrthographicCamera, yChao: number, origem: readonly [number, number],
   largura: number, altura: number,
@@ -1338,6 +1327,13 @@ export function regiaoDaCamera(
   };
 }
 
+/**
+ * Malha contínua da água da simulação sobre a treliça do relevo. Só entram as
+ * células molhadas e o anel em volta delas (onde a borda esmaece). Atributos:
+ * posição, normal e cor RGBA (A = cobertura 0..1). A7b: `prof` é a
+ * profundidade a desenhar por célula (a visual, suavizada no tempo por
+ * `criarPocas`); sem ela, a da simulação.
+ */
 export function geometriaPocas(
   agua: Agua, mapa: MapaGerado, prof: ArrayLike<number> = agua.agua, regiao?: RegiaoPocas,
 ): THREE.BufferGeometry {
@@ -1654,10 +1650,14 @@ function temPoca(prof: ArrayLike<number>): boolean {
   return false;
 }
 
-/** Uma lâmina da janela, reescrita só quando a simulação muda de versão. */
 /** AC19: tempo (ms) de obra da malha das poças por quadro (pelo menos um pedaço). */
 export const ORCAMENTO_POCAS_MS = 3;
 
+/**
+ * A lâmina da água de grade da janela: uma malha só, refeita aos poucos (AC19)
+ * quando a simulação muda de versão, enquanto a profundidade desenhada ainda
+ * se aproxima da simulada e quando o recorte da câmera muda.
+ */
 export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number; relogio?: () => number } = {}): {
   atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas): void;
   dispose(): void;

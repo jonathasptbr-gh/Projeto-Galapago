@@ -195,7 +195,6 @@ export function hidroDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): Hi
   return hidroEm(x, z, semente, baseJogo);
 }
 
-/** Lago e rio interiores em coordenadas de mundo: nível, direção e tipo. */
 /** Bocas dos rios nos lagos que tocam o retângulo (só desenho da pluma, A5b). */
 export function bocasDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): BocaRio[] {
   return bocasNaArea(x0, z0, x1, z1, semente, baseJogo);
@@ -206,6 +205,7 @@ export function baciasDoRelevo(x0: number, z0: number, x1: number, z1: number, s
   return baciasDescritasNaArea(x0, z0, x1, z1, semente, baseJogo);
 }
 
+/** Lago e rio interiores em coordenadas de mundo: nível, direção e tipo. */
 export function aguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): AguaFixa | null {
   if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return null;
   return aguaEm(x, z, semente, baseJogo).agua;

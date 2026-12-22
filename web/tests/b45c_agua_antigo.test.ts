@@ -18,7 +18,7 @@ function fragmento(): { f: string; u: Record<string, { value: unknown }> } {
   return { f: shader.fragmentShader, u: shader.uniforms };
 }
 
-describe('B45c — o rio de antes como padrão', () => {
+describe('B45c — o rio de antes, fixo', () => {
   it('só o ANTIGO: sem os ramos, as funções e os uniforms do R8/B45', () => {
     const { f, u } = fragmento();
     for (const fora of ['uAguaR8', 'uAguaCriaV', 'uAguaCriaFlu', 'rB45', 'aguaEsteiraV', 'aguaObstaculoB45', 'aguaFervuraB45', 'AGUA_R8_B45']) {

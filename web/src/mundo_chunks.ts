@@ -533,7 +533,7 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}, estatico?
 }
 
 /**
- * RIO INTERATIVO (2026-12-04): as células fixas (`~`) a até `RAIO_SOLTURA` de
+ * RIO INTERATIVO (2026-12-04): as células fixas (`~`) a até `raioSoltura` de
  * um selo viram água comum da grade, com a profundidade que tinham; as fixas
  * vizinhas delas viram fronteira que alimenta e sorve (o rio de fora continua
  * entrando e saindo). Puro em função dos selos: janela nova, Worker e save
@@ -570,7 +570,7 @@ export function soltarTrechos(agua: Agua, mapa: MapaGerado, selos: readonly Edic
  * T6: depois que um selo entrou no campo da janela, o chão da água de grade nas
  * células que ele alcança passa a ser o novo chão médio, e a água dali volta a
  * escorrer (a cratera junta, o aterro represa). O rio/lago fixo a até
- * `RAIO_SOLTURA` do selo vira água comum antes (rio interativo), então a
+ * `raioSoltura` do selo vira água comum antes (rio interativo), então a
  * cratera ao lado do rio enche e o aterro no leito represa. Devolve quantas
  * células de chão mudaram.
  */
