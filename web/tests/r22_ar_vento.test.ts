@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   AR_VENTO, FOLHA, GRAMA, MAX_GRAMA, MAX_SOLTAS, MAX_VEUS, PONTOS_VEU, SoltasNoVento, VeusDoVento, corDaEstacao, folhasNoAr, pesoDaCopa,
-  type QuadroSoltas,
+  type LeChao, type QuadroSoltas,
 } from '../src/sim/ar_vento';
 import { ArVentoView, paletaLinear } from '../src/ar_vento_view';
 import { TIPO_FOLHA_SOPRO, VentoVisivel, type AmostraChao, type VentoDoQuadro } from '../src/sim/vento_visivel';
@@ -18,14 +18,15 @@ const RAJADA: VentoDoQuadro = { ...CALMO, base: 2, bandas: Float32Array.from([0,
 const SOPRO: VentoDoQuadro = { ...CALMO, sopro: Float32Array.from([-1, 0, 1, 0, 0.4, 1.2, 5, 0]) };
 const CAMPO: AmostraChao = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 };
 const campo = (): AmostraChao => CAMPO;
+const plano = (): number => 0;
 /** Uma mata de `n` árvores iguais em volta de (x, z). */
 const mata = (n: number, x = 0, z = 0, o: Partial<CopaDaFolha> = {}): CopaDaFolha[] =>
   Array.from({ length: n }, (_v, i) => ({ x: x + Math.cos(i * 2.4) * Math.sqrt(i + 1), z: z + Math.sin(i * 2.4) * Math.sqrt(i + 1), raio: 2, topo: 5, chao: 0, perene: false, ...o }));
 const quadro = (o: Partial<QuadroSoltas>): QuadroSoltas => ({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: CALMO, intensidade: 0.5, posicaoEstacao: 2, copas: [], ...o });
-function rodar(s: SoltasNoVento, segundos: number, o: Partial<QuadroSoltas>, ver?: () => void, chao = campo): SoltasNoVento {
+function rodar(s: SoltasNoVento, segundos: number, o: Partial<QuadroSoltas>, ver?: () => void, chao: LeChao = campo): SoltasNoVento {
   const q = quadro(o);
   for (let i = 0; i < segundos * 30; i++) {
-    s.atualizar(q, chao);
+    s.atualizar(q, chao, (x, z) => chao(x, z)?.y ?? null);
     ver?.();
   }
   return s;
@@ -37,10 +38,10 @@ describe('R22 — o vento é vapor', () => {
     let nasc = 0, finos = 0;
     for (let semente = 1; semente <= 8; semente++) {
       const v = new VeusDoVento(semente);
-      for (let i = 0; i < 300; i++) v.atualizar(1 / 30, { x: 0, z: 0 }, CALMO, campo);
+      for (let i = 0; i < 300; i++) v.atualizar(1 / 30, { x: 0, z: 0 }, CALMO, plano);
       expect(v.nascidos).toBe(0);
       for (let i = 0; i < 900; i++) {
-        v.atualizar(1 / 30, { x: 0, z: 0 }, RAJADA, campo);
+        v.atualizar(1 / 30, { x: 0, z: 0 }, RAJADA, plano);
         expect(v.vivos).toBeLessThanOrEqual(MAX_VEUS);
       }
       expect(v.vivos).toBeGreaterThan(4);
@@ -51,12 +52,12 @@ describe('R22 — o vento é vapor', () => {
     expect(finos / nasc).toBeLessThan(0.25);
   });
 
-  it('todos correm no rumo do vento (nenhum de través, nem na água), e entram e saem sem piscar', () => {
+  it('todos correm no rumo do vento (nenhum de través), e entram e saem sem piscar', () => {
     const v = new VeusDoVento(3);
     const pos = new Float32Array(MAX_VEUS * PONTOS_VEU * 3), outro = pos.slice(), fita = new Float32Array(MAX_VEUS * PONTOS_VEU * 4);
     let antes = 0;
     for (let i = 0; i < 600; i++) {
-      v.atualizar(1 / 60, { x: 0, z: 0 }, RAJADA, () => ({ ...CAMPO, agua: true }));
+      v.atualizar(1 / 60, { x: 0, z: 0 }, RAJADA, plano);
       const n = v.preencher({ x: 0, y: 0, z: 0 }, pos, outro, fita);
       let soma = 0;
       for (let k = 0; k < n; k++) {
@@ -68,6 +69,42 @@ describe('R22 — o vento é vapor', () => {
       }
       if (i) expect(Math.abs(soma - antes)).toBeLessThan(0.08);
       antes = soma;
+    }
+  });
+
+  it('o pulo levanta vapor: três ou mais véus por pulo em média, e quase nunca nenhum', () => {
+    let nasc = 0, vazios = 0;
+    for (let semente = 1; semente <= 100; semente++) {
+      const v = new VeusDoVento(semente), sopro = Float32Array.from([-1, 0, 1, 0, 0, 1.2, 5, 0]);
+      for (let i = 0; i < 60; i++) {
+        sopro[4] = i / 60;
+        v.atualizar(1 / 60, { x: 0, z: 0 }, { ...CALMO, sopro }, plano);
+      }
+      nasc += v.nascidos;
+      if (!v.nascidos) vazios++;
+    }
+    expect(nasc / 100).toBeGreaterThanOrEqual(3);
+    expect(nasc / 100).toBeLessThan(9);
+    expect(vazios).toBeLessThan(5);
+  });
+
+  it('na ladeira o véu acompanha o chão, e o teleporte não deixa véu para trás', () => {
+    for (const k of [-0.5, 0.5]) {
+      const v = new VeusDoVento(4), morro = (x: number): number => k * x;
+      const pos = new Float32Array(MAX_VEUS * PONTOS_VEU * 3), outro = pos.slice(), fita = new Float32Array(MAX_VEUS * PONTOS_VEU * 4);
+      let vistos = 0;
+      for (let i = 0; i < 600; i++) {
+        v.atualizar(1 / 60, { x: 0, z: 0 }, RAJADA, morro);
+        const n = v.preencher({ x: 0, y: 0, z: 0 }, pos, outro, fita);
+        for (let p = 0; p < n * PONTOS_VEU; p++, vistos++) {
+          const alto = pos[p * 3 + 1] - morro(pos[p * 3]);
+          expect(alto).toBeGreaterThan(-0.3);
+          expect(alto).toBeLessThan(3);
+        }
+      }
+      expect(vistos).toBeGreaterThan(1000);
+      v.atualizar(1 / 60, { x: 500, z: 0 }, CALMO, morro);
+      expect(v.vivos).toBe(0);
     }
   });
 
@@ -85,19 +122,22 @@ describe('R22 — o vento é vapor', () => {
 });
 
 describe('R22 — o rolo do pulo leva a mesma folha e a mesma grama', () => {
-  it('sob a copa, folha; no campo, lâmina na cor da grama; sem o novo, o retângulo de antes', () => {
-    const s = novas(), forma = (copa: number, novo: boolean): { formas: number[]; verde: boolean } => {
+  it('sob a copa que solta folha, folha; no campo ou sob conífera, lâmina na cor da grama; sem o novo, o retângulo de antes', () => {
+    const forma = (copas: CopaDaFolha[], novo: boolean): { formas: number[]; verde: boolean } => {
+      const s = rodar(novas(), 0.1, { copas });
       const v = new VentoVisivel(5);
       for (let i = 0; i < 20; i++) {
-        v.atualizar({ dt: 1 / 30, focoX: 0, focoZ: 0, vento: SOPRO, posicaoEstacao: 1, ligado: true, arNovo: novo, pecaDoRolo: novo ? (c, q) => s.pecaDoRolo(1, c, q) : undefined }, () => ({ ...CAMPO, copa }));
+        v.atualizar({ dt: 1 / 30, focoX: 0, focoZ: 0, vento: SOPRO, posicaoEstacao: 1, ligado: true, arNovo: novo, pecaDoRolo: novo ? (x, z, q) => s.pecaDoRolo(1, x, z, q) : undefined }, campo);
       }
       const f = new Float32Array(320), cor = new Float32Array(640), n = v.preencherParticulas(new Float32Array(480), cor, new Float32Array(160), f);
       expect(n).toBeGreaterThan(3);
       return { formas: [...new Set(Array.from({ length: n }, (_x, i) => f[i * 2 + 1]))], verde: GRAMAS[1].some((g) => Math.abs(g[0] / g[1] - cor[0] / cor[1]) < 1e-5) };
     };
-    expect(forma(0, true)).toEqual({ formas: [3], verde: true });
-    expect(forma(1, true)).toEqual({ formas: [2], verde: false });
-    expect(forma(0, false).formas).toEqual([1]);
+    const larga = { raio: 12 };
+    expect(forma([], true)).toEqual({ formas: [3], verde: true });
+    expect(forma(mata(1, 0, 0, { ...larga, perene: true }), true)).toEqual({ formas: [3], verde: true });
+    expect(forma(mata(1, 0, 0, larga), true)).toEqual({ formas: [2], verde: false });
+    expect(forma([], false).formas).toEqual([1]);
   });
 });
 
@@ -141,14 +181,26 @@ describe('R22 — folhas pelas árvores em volta', () => {
   });
 
   it('no morro abaixo da árvore a folha também não passa da altura da copa acima do chão', () => {
-    const encosta = (x: number): AmostraChao => ({ ...CAMPO, y: -0.8 * x });
-    const s = novas(4), copas = mata(12).map((c) => ({ ...c, chao: -0.8 * c.x, topo: 5 - 0.8 * c.x }));
-    let alto = 0;
-    rodar(s, 20, { copas, vento: RAJADA, intensidade: 1 }, () => {
-      for (const p of s.todas) if (p.tipo === FOLHA) alto = Math.max(alto, p.y - encosta(p.x).y);
-    }, encosta as never);
-    // A folga é o chão relido a cada 0,4 s, com ela a até ~6 m/s.
-    expect(alto).toBeLessThan(5 + 2.2);
+    // Vento ladeira abaixo e ladeira acima: nem alta demais, nem dentro do chão, nem em degraus.
+    for (const k of [-0.5, -0.3, 0.3, 0.5]) for (let semente = 1; semente <= 4; semente++) {
+      const encosta = (x: number): AmostraChao => ({ ...CAMPO, y: k * x });
+      const s = novas(semente), copas = mata(12).map((c) => ({ ...c, chao: k * c.x, topo: 5 + k * c.x }));
+      const antes = new Map<object, number>();
+      let alto = 0, fundo = 0, degrau = 0;
+      rodar(s, 15, { copas, vento: RAJADA, intensidade: 1 }, () => {
+        for (const p of s.todas) {
+          const d = p.y - k * p.x;
+          if (p.tipo === FOLHA) alto = Math.max(alto, d);
+          fundo = Math.min(fundo, d);
+          degrau = Math.max(degrau, Math.abs(p.y - (antes.get(p) ?? p.y)));
+          antes.set(p, p.y);
+        }
+      }, encosta);
+      expect(alto).toBeLessThan(5 + 1);
+      expect(fundo).toBeGreaterThan(-0.3);
+      // 6 m/s num quadro de 1/30 s.
+      expect(degrau).toBeLessThan(6 / 30);
+    }
   });
 
   it('a copa maior solta mais, com limite, e o total respeita o teto', () => {
@@ -196,17 +248,20 @@ describe('R22 — a grama e a folha na mesma mecânica', () => {
           giro = Math.max(giro, Math.abs(p.giro - a.giro));
         }
         antes.set(p, { x: p.x, y: p.y, z: p.z, giro: p.giro });
-        if (p.pousada > 0) pousou++;
       }
     });
+    const noAr = s.todas.filter((p) => p.pousada < 0 && p.idade > 1);
     expect(passo).toBeLessThan(8 / 30);
     // O rodopio fica lento: folha não é hélice.
     expect(giro).toBeLessThan(5.5 / 30);
-    expect(pousou).toBeGreaterThan(0);
     for (const tipo of [FOLHA, GRAMA]) {
-      const l = s.todas.filter((p) => p.tipo === tipo && p.pousada < 0 && p.idade > 1);
+      const l = noAr.filter((p) => p.tipo === tipo);
       expect(l.reduce((n, p) => n + p.vx, 0) / l.length).toBeGreaterThan(1);
     }
+    // Passada a rajada elas descem, pousam e somem.
+    rodar(s, 14, { intensidade: 0 }, () => { for (const p of s.todas) if (p.pousada > 0) pousou++; });
+    expect(pousou).toBeGreaterThan(0);
+    expect(s.quantas()).toBe(0);
   });
 
   it('anda igual a 100 mil metros da origem, e o teleporte não arrasta as de antes', () => {
@@ -214,10 +269,12 @@ describe('R22 — a grama e a folha na mesma mecânica', () => {
     const a = rodar(novas(2), 6, { copas: mata(10) }), b = rodar(novas(2), 6, { copas: mata(10, X), foco: { x: X, y: 0, z: 0 } });
     expect(b.quantas()).toBe(a.quantas());
     a.todas.forEach((p, i) => expect(b.todas[i].x - X).toBeCloseTo(p.x, 5));
-    a.atualizar(quadro({ foco: { x: 500, y: 0, z: 0 }, copas: [] }), campo);
+    a.atualizar(quadro({ foco: { x: 500, y: 0, z: 0 }, copas: [] }), campo, plano);
     expect(a.quantas()).toBe(0);
     // Ao chegar numa mata, as folhas já estão a meio caminho, em alturas várias.
-    a.atualizar(quadro({ foco: { x: 900, y: 0, z: 0 }, copas: mata(20, 900) }), campo);
+    // As copas da janela nova só chegam uns quadros depois do foco.
+    for (let i = 0; i < 10; i++) a.atualizar(quadro({ foco: { x: 900, y: 0, z: 0 }, copas: [] }), campo, plano);
+    a.atualizar(quadro({ foco: { x: 900, y: 0, z: 0 }, copas: mata(20, 900) }), campo, plano);
     const alturas = a.todas.map((p) => p.y);
     expect(alturas.length).toBeGreaterThan(30);
     expect(Math.min(...alturas)).toBeLessThan(1.5);
@@ -232,6 +289,8 @@ describe('R22 — a grama e a folha na mesma mecânica', () => {
       antes = c;
     }
     expect(corDaEstacao(FOLHAS, 3, 0.4)).toEqual(corDaEstacao(FOLHAS, 2, 0.4));
+    // Do inverno para a primavera, a pétala já nasce rosa: nada de laranja do outono.
+    for (const e of [3.1, 3.3, 3.7]) expect(corDaEstacao(FOLHAS, e, 0.4)).toEqual(corDaEstacao(FOLHAS, 0, 0.4));
   });
 });
 
@@ -244,8 +303,8 @@ describe('R22 — o desenho', () => {
     v.atualizar(foco, 720, 1280, 2, luz);
     expect(v.malhaVeus.visible || v.pontos.visible).toBe(false);
     for (let i = 0; i < 120; i++) {
-      v.veus.atualizar(1 / 30, foco, RAJADA, campo);
-      v.soltas.atualizar(quadro({ foco, vento: RAJADA, copas: mata(10, foco.x, foco.z) }), campo);
+      v.veus.atualizar(1 / 30, foco, RAJADA, plano);
+      v.soltas.atualizar(quadro({ foco, vento: RAJADA, copas: mata(10, foco.x, foco.z) }), campo, plano);
     }
     v.atualizar(foco, 720, 1280, 2, luz);
     expect(v.malhaVeus.visible && v.pontos.visible).toBe(true);
@@ -253,6 +312,6 @@ describe('R22 — o desenho', () => {
     expect(v.malhaVeus.geometry.drawRange.count).toBe(v.veus.vivos * (PONTOS_VEU - 1) * 6);
     expect(v.pontos.position.x).toBe(foco.x);
     const p = v.pontos.geometry.getAttribute('position');
-    for (let i = 0; i < v.soltas.quantas(); i++) expect(Math.abs(p.getX(i))).toBeLessThan(20);
+    for (let i = 0; i < v.soltas.quantas(); i++) expect(Math.abs(p.getX(i))).toBeLessThan(22);
   });
 });

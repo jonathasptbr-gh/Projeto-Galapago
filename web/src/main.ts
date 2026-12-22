@@ -1434,7 +1434,8 @@ function superficieRespingo(c: ContatoRespingo): void {
  * AC12: o que há no chão num ponto de MUNDO para o vento visível: a lâmina
  * (a altura visível acima do leito), os pesos de material da janela, a
  * umidade e a neve da superfície e a cobertura de copa. Só é chamado para os
- * candidatos que o vento já aceitou (na brisa calma, nunca).
+ * candidatos que o vento já aceitou (na brisa calma, nunca); as peças no ar
+ * leem só a altura (`alturaDoAr`).
  */
 const amostraVento: AmostraChao = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, copa: 0 };
 function amostraChaoVento(x: number, z: number): AmostraChao | null {
@@ -1470,6 +1471,13 @@ function amostraChaoVento(x: number, z: number): AmostraChao | null {
 /** As crateras da sessão para as consultas por ponto (vento visível, som, flores). */
 const craterasAtuais = criarCraterasMemo();
 
+/** R22: só a altura do que se vê sob o que anda no ar (cada folha a relê no caminho); `null` fora da janela. */
+function alturaDoAr(x: number, z: number): number | null {
+  const m = mapaJanela;
+  if (!m || x < m.origem[0] || z < m.origem[1] || x >= m.origem[0] + m.largura || z >= m.origem[1] + m.altura) return null;
+  return alturaVisivelPeloTeto(m, x, z);
+}
+
 /** AC12: um passo do vento visível com os MESMOS dados que a grama (bandas, fundo, sopro). */
 function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void {
   if (!world?.grama) return;
@@ -1479,7 +1487,7 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
   const orcamento = qualidade === 'baixa' ? 0.5 : 1;
   ventoVisivel.simulacao.atualizar({
     dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui, posicaoEstacao, ligado: true, orcamento, arNovo: AR_VENTO.novo,
-    pecaDoRolo: AR_VENTO.novo ? (copa, s) => arVento.soltas.pecaDoRolo(posicaoEstacao, copa, s) : undefined,
+    pecaDoRolo: AR_VENTO.novo ? (x, z, s) => arVento.soltas.pecaDoRolo(posicaoEstacao, x, z, s) : undefined,
   }, amostraChaoVento);
   if (particulas) particulas.folhasDaqui = !AR_VENTO.novo;
   if (!AR_VENTO.novo) {
@@ -1488,8 +1496,8 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
     return;
   }
   const foco = rig.focus;
-  arVento.veus.atualizar(dt, foco, ventoAqui, amostraChaoVento, orcamento);
-  if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, orcamento, ...particulas.folhasAgora }, amostraChaoVento);
+  arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr, orcamento);
+  if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, orcamento, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
 }
 
 /**

@@ -234,6 +234,23 @@ export function ventoVisivelEm(v: VentoDoQuadro, x: number, z: number): { i: num
   return l > 1e-6 ? { i: iR, dx: v.dirX / l, dz: v.dirZ / l, sopro: false } : { i: 0, dx: 1, dz: 0, sopro: false };
 }
 
+/** Um ponto a experimentar até `raio` do foco: com o sopro vivo, quase sempre na crista dele. */
+export function pontoDoVento(rng: Rng, s: ArrayLike<number>, focoX: number, focoZ: number, raio: number): { x: number; z: number } {
+  // No sopro, parte dos candidatos cai NA CRISTA (o anel que sai da linha
+  // do bote): ela é estreita e passaria quase sem candidato no disco todo.
+  if (s[5] > 0 && s[4] < SOPRO_VIDA && rng.next() < FRACAO_NA_CRISTA) {
+    const t = rng.next();
+    const ax = s[0] + (s[2] - s[0]) * t;
+    const az = s[1] + (s[3] - s[1]) * t;
+    const a = rng.next() * Math.PI * 2;
+    const r = Math.max(0.05, s[4] * SOPRO_VELOCIDADE + rng.range(-0.8, 0.5));
+    return { x: ax + Math.cos(a) * r, z: az + Math.sin(a) * r };
+  }
+  const a = rng.next() * Math.PI * 2;
+  const r = raio * Math.sqrt(rng.next());
+  return { x: focoX + Math.cos(a) * r, z: focoZ + Math.sin(a) * r };
+}
+
 /** Paletas (rgb 0..1) da folha solta por estação: primavera, verão, outono, inverno. */
 export const PALETA_FOLHA: readonly (readonly (readonly [number, number, number])[])[] = [
   [[0.6, 0.8, 0.36], [0.7, 0.85, 0.42], [0.52, 0.74, 0.32]],
@@ -273,8 +290,8 @@ export interface QuadroVentoVisivel {
   orcamento?: number;
   /** R22: os véus e as folhas do ar são de `sim/ar_vento`; aqui ficam a poeira, as gotas e o rolo do sopro. */
   arNovo?: boolean;
-  /** R22: a peça que o rolo do sopro levanta sob esta copa (0..1): folha ou lâmina de grama, e a cor dela; sem isto, a de antes. */
-  pecaDoRolo?: (copa: number, sorteio: number) => { grama: boolean; cor: readonly number[] };
+  /** R22: a peça que o rolo do sopro levanta neste ponto: folha ou lâmina de grama, e a cor dela; sem isto, a de antes. */
+  pecaDoRolo?: (x: number, z: number, sorteio: number) => { grama: boolean; cor: readonly number[] };
 }
 
 /** Campos de cada linha no pool. */
@@ -379,20 +396,7 @@ export class VentoVisivel {
   }
 
   private pontoPerto(q: QuadroVentoVisivel): { x: number; z: number } {
-    // No sopro, parte dos candidatos cai NA CRISTA (o anel que sai da linha
-    // do bote): ela é estreita e passaria quase sem candidato no disco todo.
-    const s = q.vento.sopro;
-    if (s[5] > 0 && s[4] < SOPRO_VIDA && this.rng.next() < FRACAO_NA_CRISTA) {
-      const t = this.rng.next();
-      const ax = s[0] + (s[2] - s[0]) * t;
-      const az = s[1] + (s[3] - s[1]) * t;
-      const a = this.rng.next() * Math.PI * 2;
-      const r = Math.max(0.05, s[4] * SOPRO_VELOCIDADE + this.rng.range(-0.8, 0.5));
-      return { x: ax + Math.cos(a) * r, z: az + Math.sin(a) * r };
-    }
-    const a = this.rng.next() * Math.PI * 2;
-    const r = RAIO_NASCER * Math.sqrt(this.rng.next());
-    return { x: q.focoX + Math.cos(a) * r, z: q.focoZ + Math.sin(a) * r };
+    return pontoDoVento(this.rng, q.vento.sopro, q.focoX, q.focoZ, RAIO_NASCER);
   }
 
   private candidatoLinha(q: QuadroVentoVisivel, chao: (x: number, z: number) => AmostraChao | null, teto: number): void {
@@ -555,7 +559,7 @@ export class VentoVisivel {
     const R = FOLHA_REDEMOINHO;
     const avanco = r.range(R.deriva[0], R.deriva[1]);
     const sorte = r.next();
-    const nova = peca?.(c.copa, sorte);
+    const nova = peca?.(x, z, sorte);
     const cor = nova?.cor ?? corDaFolha(posicaoEstacao, sorte);
     this.parts[k + P.x] = x;
     this.parts[k + P.y] = c.y + r.range(F.alturaNascer[0], F.alturaNascer[1]);
