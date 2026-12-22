@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** LR1 com LR3; LR2; B54, B68 e B74; caça a bugs. A direção fecha com o operador a segunda fatia da montanha.
+- **Em andamento:** LR1 com LR3; LR2; B54 e B68; caça a bugs. A direção fecha com o operador a segunda fatia da montanha.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -32,7 +32,6 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
 | B68 | em terreno alto, pedra, tronco caído e galho somem junto com a copa quando a câmera abre a vista em volta dela; deviam ficar (achado na limpeza) | flora, câmera | suspeita: só lido no código |
 | B77 | a neve no chão sob a árvore queimada segue rala, como se a copa ainda cobrisse: a exposição é calculada uma vez por janela e o fogo não a avisa (achado no B64) | fogo, superfície | suspeita: só lido no código |
-| B74 | vagalumes e outros pontos crescem com a imagem reduzida, no modo Artístico (achado no estudo) | partículas, estilo | suspeita: só lido no código |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 

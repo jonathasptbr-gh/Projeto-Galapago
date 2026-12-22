@@ -1878,7 +1878,7 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo') fugindoMicro.push(b);
   const e = tempo?.estado();
   cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
-    { abalos: abalosMicro, vento: ventoMicro });
+    { abalos: abalosMicro, vento: ventoMicro }, pipeline.scale / 100);
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
   etapa?.(E.vida_cenario);
@@ -4024,7 +4024,7 @@ function loop(now: number): void {
     etQuadro = et;
     climaAgora = clima.atualizar(et);
     ceu.aproximacao = aproximacao(rig.height);
-    ceu.atualizar(et, climaAgora, rig.centroTela, dt);
+    ceu.atualizar(et, climaAgora, rig.centroTela, dt, pipeline.scale / 100);
     // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
     atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
     // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais

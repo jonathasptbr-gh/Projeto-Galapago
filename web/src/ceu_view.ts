@@ -123,6 +123,8 @@ function paleta(cfg: CeuConfig, e: EstiloLuz, ce: EstiloCeu): Paleta {
 
 /** Distância do disco do luminar ao foco (dentro do domo de raio 120). */
 const DISTANCIA_LUMINAR = 90;
+/** Lado (px da tela) do ponto da estrela. */
+const ESTRELA_PX = 2.4;
 /** Fim do núcleo claro das texturas do sol e da lua (fração do meio-tamanho). */
 const NUCLEO_SOL = 0.4;
 const NUCLEO_LUA = 0.46;
@@ -369,7 +371,7 @@ export class Ceu {
     geoEstrelas.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.estrelaMat = new THREE.PointsMaterial({
       color: this.pal.corEstrela,
-      size: 2.4,
+      size: ESTRELA_PX,
       sizeAttenuation: false,
       transparent: true,
       opacity: 0,
@@ -403,8 +405,9 @@ export class Ceu {
     scene.background = new THREE.Color(this.pal.horizonteDia);
   }
 
-  /** Aplica um estado do relógio e do clima no mundo e na câmera. */
-  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0): void {
+  /** Aplica um estado do relógio e do clima no mundo e na câmera. B74: `escala` é a do alvo da cena (1 = tela), que a estrela, em px, acompanha. */
+  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0, escala = 1): void {
+    this.estrelaMat.size = ESTRELA_PX * escala;
     const pal = this.pal;
     const claro = estado.luzSolar;
     const elev = estado.elevacaoSol;
