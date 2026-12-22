@@ -578,6 +578,29 @@ describe('R15 — tons pelo bioma e a barra no topo', () => {
     expect(o.saturacao).toBeGreaterThan(0.99);
   });
 
+  it('a cor chega ao tom do bioma, de qualquer bioma e em qualquer FPS, e no meio do caminho o FPS não muda a cor', () => {
+    const tons = [...BIOMAS, null].map((b) => tomDoBioma(b, T));
+    const andar = (de: TomBioma, para: TomBioma, fps: number, seg: number): TomBioma => {
+      let t = de;
+      for (let i = 0; i < Math.round(seg * fps); i++) t = passoTom(t, para, 1 / fps, T);
+      return t;
+    };
+    for (const a of tons) for (const b of tons) {
+      const alvo = coresNoTom(b, T);
+      for (const fps of [30, 60, 120]) {
+        const fim = andar(a, b, fps, 3 * T.transicao_s);
+        expect(coresNoTom(fim, T)).toEqual(alvo);
+        // Assentada: o passo seguinte devolve o mesmo tom.
+        expect(passoTom(fim, b, 1 / fps, T)).toBe(fim);
+      }
+      const c60 = coresNoTom(andar(a, b, 60, T.transicao_s / 2), T), c120 = coresNoTom(andar(a, b, 120, T.transicao_s / 2), T);
+      for (const nome of Object.keys(c60) as (keyof typeof c60)[]) {
+        const x = hexParaRgb(c60[nome].base), y = hexParaRgb(c120[nome].base);
+        for (let i = 0; i < 3; i++) expect(Math.abs(x[i] - y[i])).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   it('assentada, a transição devolve o mesmo tom (a barra não se repinta); trocando o alvo, volta a andar', () => {
     const a = tomDoBioma('planicie', T), b = tomDoBioma('pantano', T);
     expect(passoTom(a, a, 1 / 60, T)).toBe(a);

@@ -1,5 +1,5 @@
 import necessidadesJson from './data/necessidades.json';
-import { coresNoTom, passoTom, tomDoBioma, type DefsTomBarra, type LugarBarraTopo, type TomBioma } from './sim/barra';
+import { coresNoTom, passoTom, rgbParaHex, tomDoBioma, type DefsTomBarra, type LugarBarraTopo, type TomBioma } from './sim/barra';
 
 /**
  * R15 — o TOM da barra pelo bioma e o lugar dela no topo (a regra é
@@ -16,8 +16,6 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
   let lerS = 0;
   let atual: TomBioma = tomDoBioma(null, BARRA.tom);
   let pintado = '';
-  /** O último tom conferido: igual, nem monta a chave (o tom assentado é o mesmo número a cada quadro). */
-  let visto: TomBioma | null = null;
 
   if (caixa) {
     const t = BARRA.topo;
@@ -29,9 +27,8 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
   }
   const pintar = (): void => {
     if (!caixa) return;
-    if (visto && visto.saturacao === atual.saturacao && visto.brilho === atual.brilho && visto.puxa === atual.puxa && visto.matiz === atual.matiz) return;
-    visto = atual;
-    const chave = `${atual.saturacao.toFixed(3)}|${atual.brilho.toFixed(3)}|${atual.puxa.toFixed(3)}|${atual.matiz}`;
+    const matiz = typeof atual.matiz === 'string' ? atual.matiz : rgbParaHex(atual.matiz);
+    const chave = `${atual.saturacao.toFixed(3)}|${atual.brilho.toFixed(3)}|${atual.puxa.toFixed(3)}|${matiz}`;
     if (chave === pintado) return;
     pintado = chave;
     const c = coresNoTom(atual, BARRA.tom);

@@ -239,8 +239,8 @@ export interface TomBioma {
   saturacao: number;
   /** Multiplica a luminosidade (HSL). */
   brilho: number;
-  /** A cor do lugar para onde o matiz é puxado… */
-  matiz: string;
+  /** A cor do lugar para onde o matiz é puxado (nos dados, hex; na transição, RGB sem arredondar)… */
+  matiz: string | Rgb;
   /** …e quanto (0..1 da diferença de matiz, limitado por `matiz_max_graus`). */
   puxa: number;
 }
@@ -320,10 +320,15 @@ export function contraste(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+/** O matiz do tom em RGB (fracionário na transição). */
+function rgbDoMatiz(m: string | Rgb): Rgb {
+  return typeof m === 'string' ? hexParaRgb(m) : m;
+}
+
 /** Uma cor original levada ao tom do bioma, com o matiz contido e o contraste garantido. */
 export function tonar(cor: string, tom: TomBioma, d: DefsTomBarra): string {
   const [h, s, l] = rgbParaHsl(hexParaRgb(cor));
-  const [hm, sm] = rgbParaHsl(hexParaRgb(tom.matiz));
+  const [hm, sm] = rgbParaHsl(rgbDoMatiz(tom.matiz));
   // Puxa o matiz só se a cor do lugar tem matiz (cinza não puxa).
   const passo = sm > 0.05 ? difMatiz(h, hm) * tom.puxa : 0;
   const lim = d.matiz_max_graus;
@@ -339,16 +344,20 @@ export function tonar(cor: string, tom: TomBioma, d: DefsTomBarra): string {
   return saida;
 }
 
-/** Mistura dois tons (a transição entre biomas). */
+/**
+ * Mistura dois tons (a transição entre biomas). O matiz sai em RGB sem
+ * arredondar: em hex, o passo de um quadro (menos de meio nível por canal)
+ * sumiria no arredondamento e a cor pararia longe do alvo.
+ */
 export function misturarTom(a: TomBioma, b: TomBioma, t: number): TomBioma {
   const k = clamp01(t);
-  const ca = hexParaRgb(a.puxa > 0 ? a.matiz : b.matiz);
-  const cb = hexParaRgb(b.puxa > 0 ? b.matiz : a.matiz);
+  const ca = rgbDoMatiz(a.puxa > 0 ? a.matiz : b.matiz);
+  const cb = rgbDoMatiz(b.puxa > 0 ? b.matiz : a.matiz);
   return {
     saturacao: a.saturacao + (b.saturacao - a.saturacao) * k,
     brilho: a.brilho + (b.brilho - a.brilho) * k,
     puxa: a.puxa + (b.puxa - a.puxa) * k,
-    matiz: rgbParaHex([0, 1, 2].map((i) => ca[i] + (cb[i] - ca[i]) * k) as Rgb),
+    matiz: [ca[0] + (cb[0] - ca[0]) * k, ca[1] + (cb[1] - ca[1]) * k, ca[2] + (cb[2] - ca[2]) * k],
   };
 }
 
@@ -359,14 +368,22 @@ export function tomDoBioma(bioma: string | null, d: DefsTomBarra): TomBioma {
 
 /**
  * Um passo da transição: o tom atual anda para o alvo e assenta (~95 %) em
- * `transicao_s` segundos reais. Assentado (nada muda no passo), devolve o
- * próprio `atual`: quem chama pula a pintura pela identidade.
+ * `transicao_s` segundos reais. A menos de um nível do alvo, encaixa nele;
+ * assentado, devolve o próprio `atual`: quem chama pula a pintura pela
+ * identidade.
  */
 export function passoTom(atual: TomBioma, alvo: TomBioma, dt: number, d: DefsTomBarra): TomBioma {
-  const k = 1 - Math.exp((-3 * Math.max(0, dt)) / Math.max(1e-3, d.transicao_s));
-  const t = misturarTom(atual, alvo, k);
-  const igual = t.saturacao === atual.saturacao && t.brilho === atual.brilho && t.puxa === atual.puxa && t.matiz === atual.matiz;
-  return igual ? atual : t;
+  if (atual === alvo || !(dt > 0)) return atual;
+  const t = misturarTom(atual, alvo, 1 - Math.exp((-3 * dt) / Math.max(1e-3, d.transicao_s)));
+  return assentou(t, alvo) ? alvo : t;
+}
+/** Perto do alvo a ponto de a cor não mudar (sem puxão, o matiz não conta). */
+function assentou(t: TomBioma, alvo: TomBioma): boolean {
+  const perto = (a: number, b: number): boolean => Math.abs(a - b) < 5e-4;
+  if (!perto(t.saturacao, alvo.saturacao) || !perto(t.brilho, alvo.brilho) || !perto(t.puxa, alvo.puxa)) return false;
+  if (!(alvo.puxa > 0)) return true;
+  const a = rgbDoMatiz(t.matiz), b = rgbDoMatiz(alvo.matiz);
+  return Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5 && Math.abs(a[2] - b[2]) < 0.5;
 }
 
 /** Todas as cores da barra no tom (com o claro e o escuro dos gradientes da FÍSICA). */
