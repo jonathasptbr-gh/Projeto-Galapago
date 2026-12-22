@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import type { Agua } from './sim/agua';
 import { alturaChao } from './sim/mapa/altura_jogo';
 import type { MapaGerado } from './sim/mapa/janela';
-import { RESOLUCAO_RELEVO, aguaComBordaEm, aguaFixaEm, type AguaFixa } from './sim/mapa/relevo';
+import { RESOLUCAO_RELEVO, aguaComBordaEm, aguaFixaEm, turbidezDoRelevo, type AguaFixa } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
@@ -39,7 +39,7 @@ import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profu
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
 import { fluxoVisual, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA,
-  RASTRO_TANGENCIA, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
+  RASTRO_TANGENCIA, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO, selecionarEpicentros, type BocaPluma, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 
 /** Os 8 vizinhos de um vértice da treliça (em passos da treliça). */
 const VIZINHOS_TRELICA: ReadonlyArray<readonly [number, number]> = [
@@ -1179,7 +1179,12 @@ interface VerticeFixo {
   /** Distância com sinal até a beira da água fixa (positiva dentro). */
   borda?: number;
   fluxoFixo?: readonly [number, number, number, number];
+  /** ACERTOS DA ÁGUA: o fluxo fixo com a pluma da foz, e a turbidez do lugar. */
+  fluxoFoz?: readonly [number, number, number, number];
+  turvo?: number;
 }
+/** As bocas de rio que um ponto pode pedir (`bocasDaChave`, com a tabela do Worker). */
+export type BocasEm = (x: number, z: number) => readonly BocaPluma[];
 const verticesFixos = new WeakMap<MapaGerado, { selos: number; relevo: unknown; tabela: Map<number, VerticeFixo> }>();
 
 function tabelaVertices(mapa: MapaGerado, selos: number): Map<number, VerticeFixo> {
@@ -1215,11 +1220,13 @@ const CANTOS_REGIAO = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
  * plano `y = yChao`, em células da janela de canto `origem`, com
  * `MARGEM_REGIAO_POCAS` de folga (morro e vale mudam um pouco o ponto) e
  * arredondado para fora em `PASSO_REGIAO_POCAS` — andar um pouco não muda o
- * recorte, então não força refazer a malha. Limitado à grade.
+ * recorte, então não força refazer a malha. Limitado à grade. `giro`: o
+ * quadrado que cobre a tela em qualquer giro da câmera em torno do centro dela
+ * (na cheia a água toda sai daqui, e a malha nova leva quadros para ficar pronta).
  */
 export function regiaoDaCamera(
   camera: THREE.OrthographicCamera, yChao: number, origem: readonly [number, number],
-  largura: number, altura: number,
+  largura: number, altura: number, giro = false,
 ): RegiaoPocas {
   camera.updateMatrixWorld();
   // N2: vetores e cantos reaproveitados (a conta é a mesma, todo quadro).
@@ -1227,6 +1234,7 @@ export function regiaoDaCamera(
   camera.getWorldDirection(dir);
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
   const p = PONTO_REGIAO;
+  let raioGiro = 0, ax = 0, az = 0, bx = 0, bz = 0;
   for (const [sx, sy] of CANTOS_REGIAO) {
     p.set(sx, sy, -1).unproject(camera);
     // Raios paralelos (ortográfica); o horizonte quase raso fica limitado.
@@ -1235,6 +1243,14 @@ export function regiaoDaCamera(
     const z = p.z + dir.z * t - origem[1];
     minX = Math.min(minX, x); maxX = Math.max(maxX, x);
     minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    // A tela no chão é um paralelogramo: o maior meio-diagonal é o raio do giro.
+    if (sy < 0) { if (sx < 0) { ax = x; az = z; } else { bx = x; bz = z; } }
+    else raioGiro = Math.max(raioGiro, Math.hypot(x - (sx < 0 ? bx : ax), z - (sx < 0 ? bz : az)) / 2);
+  }
+  if (giro) {
+    const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+    minX = cx - raioGiro; maxX = cx + raioGiro;
+    minZ = cz - raioGiro; maxZ = cz + raioGiro;
   }
   const m = MARGEM_REGIAO_POCAS, q = PASSO_REGIAO_POCAS;
   const baixo = (v: number): number => Math.floor((v - m) / q) * q;
@@ -1254,9 +1270,9 @@ export function regiaoDaCamera(
  * `criarPocas`); sem ela, a da simulação.
  */
 export function geometriaPocas(
-  agua: Agua, mapa: MapaGerado, prof: ArrayLike<number> = agua.agua, regiao?: RegiaoPocas,
+  agua: Agua, mapa: MapaGerado, prof: ArrayLike<number> = agua.agua, regiao?: RegiaoPocas, bocasEm?: BocasEm,
 ): THREE.BufferGeometry {
-  const obra = obraGeometriaPocas(agua, mapa, prof, regiao);
+  const obra = obraGeometriaPocas(agua, mapa, prof, regiao, bocasEm);
   for (;;) {
     const r = obra.next();
     if (r.done) return r.value;
@@ -1278,7 +1294,7 @@ export const LINHAS_POR_PEDACO_POCAS = 20;
  * a profundidade desenhada no meio dela).
  */
 export function* obraGeometriaPocas(
-  aguaViva: Agua, mapa: MapaGerado, prof: ArrayLike<number> = aguaViva.agua, regiao?: RegiaoPocas,
+  aguaViva: Agua, mapa: MapaGerado, prof: ArrayLike<number> = aguaViva.agua, regiao?: RegiaoPocas, bocasEm?: BocasEm,
 ): Generator<void, THREE.BufferGeometry, void> {
   const { largura, altura } = aguaViva;
   const nCel = largura * altura;
@@ -1304,6 +1320,7 @@ export function* obraGeometriaPocas(
   // (`peso` 1: toma a superfície inteira; a lâmina fixa esmaece por baixo).
   const sobe = agua.sobeCheia;
   const pesoCh = pesoCheia(sobe);
+  const acertos = OTIM.aguaAcertos;
   // B59: a terra molhada fora do contorno do rio fica coberta em qualquer nível
   // (`coberturaNaCheia`): a água da cheia ainda está na margem depois que ele
   // volta ao normal, e uma regra presa a `sobe` abriria o barranco de uma vez.
@@ -1486,15 +1503,20 @@ export function* obraGeometriaPocas(
     const grade = pesoNivel > 0
       ? fluxoVisualGrade(vazaoX / pesoNivel, vazaoZ / pesoNivel, profAqui / pesoNivel)
       : [0, 0, 0, 0] as [number, number, number, number];
-    if (fixa && mistura0 < 1 && !est.fluxoFixo) est.fluxoFixo = fluxoVisual(fixa, wx, wz, []);
-    const f = fixa && mistura0 < 1 ? misturarFluxos(grade, est.fluxoFixo!, mistura0) : grade;
+    let doRio: readonly [number, number, number, number] | null = null;
+    if (fixa && mistura0 < 1) {
+      doRio = acertos && bocasEm
+        ? (est.fluxoFoz ??= fluxoVisual(fixa, wx, wz, bocasEm(wx, wz)))
+        : (est.fluxoFixo ??= fluxoVisual(fixa, wx, wz, []));
+    }
+    const f = doRio ? misturarFluxos(grade, doRio, mistura0) : grade;
     const n = pos.length / 3;
     pos.push(wx, y, wz);
     cores.push(cor.r, cor.g, cor.b, c);
     cobertura.push(c);
     profs.push(profVisual);
     fluxos.push(f[0], f[1], f[2], f[3]);
-    turvos.push(fixa ? (fixa.turvo ?? 0) * (1 - mistura0) : 0);
+    turvos.push(acertos ? (est.turvo ??= turbidezDoRelevo(wx, wz, mapa.semente)) : fixa ? (fixa.turvo ?? 0) * (1 - mistura0) : 0);
     // Sobre a água fixa o vértice conta como molhado: sem linha d'água ali.
     profMargem.push(Math.max(profGrade, profFixa * (1 - mistura)));
     // A7f: na zona da cheia a margem também é desfocada (a treliça de 0,5 u
@@ -1596,7 +1618,7 @@ export const ORCAMENTO_POCAS_MS = 3;
  * se aproxima da simulada e quando o recorte da câmera muda.
  */
 export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number; relogio?: () => number } = {}): {
-  atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas): void;
+  atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas, bocasEm?: BocasEm): void;
   dispose(): void;
   /** AC19: pedaços de obra feitos, quadros com obra e o maior número de pedaços num quadro. */
   readonly estado: { pedacos: number; quadros: number; maiorPorQuadro: number; recomecos: number };
@@ -1629,6 +1651,8 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   let ultimaAgua: Agua | null = null;
   let ultimoMapa: MapaGerado | null = null;
   let ultimaVersao = -1;
+  let ultimosAcertos = OTIM.aguaAcertos;
+  let bocas: BocasEm | undefined;
   let acumulado = 0;
   /** A7b: profundidade desenhada, que segue a da simulação com atraso curto. */
   let visual = new Float32Array(0);
@@ -1659,6 +1683,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
     ultimaAgua = agua;
     ultimoMapa = mapa;
     ultimaVersao = agua.versao;
+    ultimosAcertos = OTIM.aguaAcertos;
     ultimaRegiao = regiao && { ...regiao };
   };
   const avancar = (): void => {
@@ -1681,13 +1706,14 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   const refazer = (agua: Agua, mapa: MapaGerado, regiao?: RegiaoPocas): void => {
     obra?.return(undefined as unknown as THREE.BufferGeometry);
     obra = null;
-    trocar(geometriaPocas(agua, mapa, visual, regiao));
+    trocar(geometriaPocas(agua, mapa, visual, regiao, bocas));
     anotar(agua, mapa, regiao);
   };
   return {
     estado,
     profundidadeDesenhada: () => visual,
-    atualizar(agua, mapa, dt, regiao): void {
+    atualizar(agua, mapa, dt, regiao, bocasEm): void {
+      bocas = bocasEm;
       acumulado += Math.max(0, dt);
       if (ultimaAgua !== agua || ultimoMapa !== mapa || visual.length !== agua.agua.length) {
         // Janela nova: parte da água que ela já tem (sem encher do zero).
@@ -1704,7 +1730,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
           // velha da água (lâmina misturada). Larga e começa outra já.
           largarObra();
           estado.recomecos++;
-          obra = obraGeometriaPocas(agua, mapa, visual, regiao);
+          obra = obraGeometriaPocas(agua, mapa, visual, regiao, bocas);
           obraSelos = selosDe(mapa);
           obraRecomecada = false;
           anotar(agua, mapa, regiao);
@@ -1715,7 +1741,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
           // depois entra na obra seguinte, logo que esta acabar.
           largarObra();
           estado.recomecos++;
-          obra = obraGeometriaPocas(agua, mapa, visual, regiao);
+          obra = obraGeometriaPocas(agua, mapa, visual, regiao, bocas);
           obraRecomecada = true;
           anotar(agua, mapa, regiao);
         }
@@ -1723,7 +1749,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
         return;
       }
       // A câmera mostrou células novas: a malha acompanha já.
-      const novaRegiao = !mesmaRegiao(regiao, ultimaRegiao);
+      const novaRegiao = !mesmaRegiao(regiao, ultimaRegiao) || ultimosAcertos !== OTIM.aguaAcertos;
       if (acumulado < INTERVALO_POCAS && !novaRegiao) return;
       const mudou = relaxarProfundidade(visual, agua.agua, acumulado, agua.rios);
       acumulado = 0;
@@ -1738,7 +1764,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
         return;
       }
       // AC19: em pedaços (antes, a malha inteira neste quadro: até ~27 ms no S24 na tempestade).
-      obra = obraGeometriaPocas(agua, mapa, visual, regiao);
+      obra = obraGeometriaPocas(agua, mapa, visual, regiao, bocas);
       obraSelos = selosDe(mapa);
       obraRecomecada = false;
       anotar(agua, mapa, regiao);

@@ -68,8 +68,7 @@ const ESTADOS_TESTE = [null, 'frio', 'calor', 'queimadura', 'veneno', 'todos'] a
 const NOME_ESTADO_TESTE = { frio: 'FRIO', calor: 'CALOR', queimadura: 'QUEIMADURA', veneno: 'ENVENENADO', todos: 'TODOS' } as const;
 
 export interface Sobrevivencia {
-  /** Um quadro: `dt` em segundos reais. */
-  /** `parada`: ela não se desloca (nadando no lugar, a ação ainda é `nado`). */
+  /** Um quadro: `dt` em segundos reais. `parada`: ela não se desloca (nadando no lugar, a ação ainda é `nado`). */
   quadro(dt: number, acao: AcaoCorpo, parada?: boolean): void;
   /** Tamanho do lobo: o da fase (E5), com a opção ligada. */
   aplicarPorte(wolf: WolfActor): void;

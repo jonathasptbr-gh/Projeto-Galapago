@@ -163,6 +163,22 @@ export interface ObstaculoComCorrente {
 /** O que `encontroRioLago` lê da água fixa num ponto (`aguaFixaEm`). */
 export interface AguaTipo { tipo: 'lago' | 'rio'; turvo?: number }
 
+/** CB5: a água turva de pântano mais perto de (cx, cz), até `raio`, numa grade de `passo` u. */
+export function pantanoPerto(
+  aguaEm: (x: number, z: number) => AguaTipo | null, cx: number, cz: number, raio = 600, passo = 6,
+): [number, number] | null {
+  const n = Math.round(raio / passo);
+  for (let anel = 0; anel <= n; anel++) {
+    for (let j = -anel; j <= anel; j++) {
+      for (let i = -anel; i <= anel; i += Math.abs(j) === anel ? 1 : 2 * anel) {
+        const x = cx + i * passo, z = cz + j * passo;
+        if ((aguaEm(x, z)?.turvo ?? 0) > 0.9) return [x, z];
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * AG1b: o encontro de riacho com lago mais perto de (cx, cz), até `raio`:
  * numa grade de `passo` u, o ponto de lago a até `perto` u de um de rio (o

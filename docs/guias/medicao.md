@@ -88,7 +88,7 @@ Arquivos: `sim/lugar_a_vista.ts`, `procura_lugar.ts`
 
 Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
 
-- **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago. O rótulo diz o achado e a distância, ou que não há.
+- **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago, pântano. O rótulo diz o achado e a distância, ou que não há.
 - Procura na janela montada. Sem o lugar nela, `ProcuraLugar` leva o animal ao próximo ponto em que a regra do mapa diz que pode haver um, espera a janela chegar e tenta de novo, até 8 vezes; o rótulo diz PROCURANDO.
 - Se não acha, ele volta e o botão avisa. Outro botão do TELEPORTE, um traço do jogador ou a morte encerram a busca.
 - **MONTANHA** alterna o pé do paredão gigante, a borda dele, o cume e a rampa por onde se sobe.

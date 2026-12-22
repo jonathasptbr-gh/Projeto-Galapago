@@ -15,7 +15,7 @@
 import cfg from '../../../../dados/relevo.json';
 import { SEMENTE_MUNDO, TAMANHO_CHUNK, elevacao } from './campo';
 import {
-  aguaEm,
+  aguaEm, turbidezEm,
   aguaPodeTocar,
   baciasDescritasNaArea,
   bocasNaArea,
@@ -207,6 +207,11 @@ export function baciasDoRelevo(x0: number, z0: number, x1: number, z1: number, s
 export function aguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): AguaFixa | null {
   if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return null;
   return aguaEm(x, z, semente, baseJogo).agua;
+}
+
+/** A turbidez do pântano no relevo do jogo (`turbidezEm`). */
+export function turbidezDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): number {
+  return turbidezEm(x, z, semente, baseJogo);
 }
 
 /**

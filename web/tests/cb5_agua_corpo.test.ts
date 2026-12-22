@@ -182,6 +182,18 @@ describe('CB5 — a altura ao trocar de apoio', () => {
     const ladeira = new AlturaDoCorpo();
     for (let k = 0; k < 30; k++) expect(ladeira.quadro(1 / 60, 'chao', k * 0.05, k * 0.03, 0)).toBe(k * 0.05);
   });
+  it('correndo por cima da água, o degrau da lâmina entre duas células também não salta', () => {
+    for (const degrau of [0.1, -0.2]) {
+      const a = new AlturaDoCorpo();
+      let y = a.quadro(1 / 60, 'lamina', 0, 0, 0);
+      for (let k = 1; k <= 60; k++) {
+        const n = a.quadro(1 / 60, 'lamina', k < 9 ? 0 : degrau, k * 0.03, 0);
+        expect(Math.abs(n - y)).toBeLessThan(0.05);
+        y = n;
+      }
+      expect(y).toBeCloseTo(degrau, 2);
+    }
+  });
   it('o teleporte e a janela nova não deixam resto', () => {
     const a = new AlturaDoCorpo();
     a.quadro(1 / 60, 'chao', 0, 0, 0);

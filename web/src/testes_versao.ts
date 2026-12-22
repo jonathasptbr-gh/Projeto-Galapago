@@ -169,6 +169,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => TREMOR.ligado, escrever: (_a, on) => { TREMOR.ligado = on; },
   },
   {
+    // CB5: os defeitos da lista da caça que mudam como a água parece, num botão só.
+    botao: 'testeAguaAcertos', nome: 'ACERTOS DA ÁGUA', param: 'aguaAcertos', chave: 'galapago-teste-agua-acertos-cb5',
+    ler: () => OTIM.aguaAcertos, escrever: (_a, on) => { OTIM.aguaAcertos = on; },
+  },
+  {
     // M0 e MA1: a primeira montanha, longe do início; muda chão, água e flora em volta dela.
     botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
     ler: () => MONTANHA.ligada, escrever: (_a, on) => { MONTANHA.ligada = on; },

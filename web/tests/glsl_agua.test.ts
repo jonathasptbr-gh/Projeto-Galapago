@@ -72,16 +72,14 @@ describe('o rastro do lobo na água', () => {
     conferir([0, 0.3, 1, 2.5, 6].map((v) => [v] as [number]), (vel) => alvo({ em: [0, 0], idade: 0.1, v: 1, vel })[0], vidaRastro, 1e-6);
   });
 
-  it('a onda corre com o animal, até o teto, e só a tangente à passada fica forte', () => {
+  it('a onda corre com o animal, até o teto, e só a tangente à passada fica forte; parada, é um anel', () => {
     // Na crista (raio 0,22 + c·idade), em vários ângulos com a passada (+z), com a deriva da água.
     const cosseno = [-1, -0.4, 0, 0.2, 0.38, 0.6, 1];
-    const casos = grade(cosseno, [0.15, 0.4, 1, 1.7, 1.8, 4], [0, 0.05, 0.22, 0.9], [0, 0.8]);
+    const casos = grade(cosseno, [0, 0.1, 0.15, 0.4, 1, 1.7, 1.8, 4], [0, 0.05, 0.22, 0.9], [0, 0.8]);
     const naCrista = (cos: number, v: number, idade: number, vel: number): number[] => {
       const raio = 0.22 + velocidadeOndaRastro(v) * idade;
       return alvo({ em: [raio * Math.sqrt(1 - cos * cos) + vel * RASTRO_ARRASTO * idade, raio * cos], idade, v, vel });
     };
-    // Até 0,1 u/s o shader desenha um anel inteiro a 0,65 u/s; a conta em TypeScript não tem esse ramo (B78). O jogo só emite 0 (a ação parada) ou 0,15 para cima.
-    for (const v of [0, 0.1]) expect(alvo({ em: [0.4, 0], idade: 0.3, v }).slice(1).map((x) => +x.toFixed(6))).toEqual([0.65, 1]);
     conferir(casos, (...a) => naCrista(...a).slice(1), (cos, v, idade) => [velocidadeOndaRastro(v), pesoTangenciaRastro(cos, v, idade)], 1e-5);
   });
 });

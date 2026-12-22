@@ -105,8 +105,11 @@ A classe `Agua` ([`agua.ts`](../../web/src/sim/agua.ts)) é um campo de altura n
 - **Rios e lagos entram como células fixas:** nível e vazão vêm da hidrografia e nunca secam; o que chega nelas some.
 - **Movimento:** a água desce pela diferença de nível, com gravidade e atrito, e evapora. A água em corrente evapora menos.
 - **Rio interativo:** perto de uma edição do relevo (até `MARGEM_SOLTURA` células além do selo) as células fixas viram água comum (`soltar`), alimentadas pela borda de cima ou do mesmo nível (`alimentar`); a de baixo só sorve. O rio cai na cratera ou contorna o aterro.
-- **Troca de janela:** `copiarSobreposicaoDe` leva a água da parte comum, na mesma ordem das células ativas. Com chuva, `preencherFaixaNova` dá à faixa nova o filme e a cheia de poça típicos do resto.
-- **Vau e nado:** `fatorVau` freia com a profundidade; acima de `PROF_NADO` nada-se, na velocidade `FATOR_NADO`.
+- **Riacho em diagonal:** as células dele só se tocam pelo canto. O trecho solto corre também pela quina (`ligarQuina`), e o que ficou sem nada a montante guarda a célula mais alta como nascente (`nascentesQueFicam`): a cratera não o seca.
+- **Troca de janela:** `copiarSobreposicaoDe` leva a água da parte comum, na mesma ordem das células ativas. Com chuva, `preencherFaixaNova` dá à faixa nova, e só a ela, o filme e a cheia de poça típicos do resto.
+- **Vau e nado:** `fatorVau` freia com a profundidade; acima de `PROF_NADO` × o porte nada-se, na velocidade `FATOR_NADO`. A bola de pelo nada onde o adulto anda.
+- **Fio estreito:** onde a célula é seca mas a lâmina passa pelo ponto, vale a fundura pelo contorno (`fundoDoFio`).
+- **A lâmina sustenta quem nada:** falésia, encosta, altura do pulo e pouso contam da superfície, não do leito (`Mundo.agua`, `apoioEm`). Acima de meia fundura de nado já vale.
 - Só a criatura com a habilidade de água deposita água, e o tiro não deposita.
 - Este campo é local: não vai ao save. O que volta é o relevo editado ([mundo](mundo.md#edições-do-relevo-e-save)).
 
@@ -122,9 +125,10 @@ Arquivos: `sim/chuva_agua.ts`
 
 Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a vazão é `campo.chuva_vazao`, e os limites da gota são constantes de `agua.ts`.
 
+- **Sem pingo no ar não chove:** nublado e neblina deixam um resto de precipitação abaixo de `CHUVA_SEM_PINGO`, que não molha nem impede de secar (`chuvaQueCai`).
 - **O solo absorve primeiro:** o encharque sobe enquanto chove e desce depois. A fração que escorre cresce com ele, até `escoa_max`.
 - **Escoamento:** a gota desce o terreno até um fundo, um rio ou `PASSOS_GOTA` passos. No fundo, `encherBacia` espalha o volume pela bacia inteira.
-- **Poças rasas:** microdepressões por ruído (`capacidadeBolsao`), fora dos rios, guardam um pouco de chuva e secam depois.
+- **Poças rasas:** microdepressões por ruído (`capacidadeBolsao`), fora dos rios, guardam um pouco de chuva e secam depois. A cratera refaz as do chão dela (`refazerBolsoes`).
 - **Teto da janela** (`tetoChuva`): a chuva guardada (`retido`) para em `teto` × a intensidade × as células de terra. Acima disso só molha. Uma baixada pode passar muito da média.
 - **Cheia:** com o solo encharcado e chuva forte, rios e lagos sobem juntos até `cheia_max` e descem mais devagar (`atualizarCheia`). A simulação recebe o nível em degraus de `degrauCheia`.
 - Na cheia a lâmina da grade cobre os rios e a fixa some (`pesoCheia`).
@@ -171,6 +175,17 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
 
 **Conferir:** ⚙ › TELEPORTE › **LEVAR À BEIRA DO LAGO COM ÁRVORES**.
+
+### Acertos da água
+
+⚙ › TESTES DA VERSÃO › **ACERTOS DA ÁGUA** (`OTIM.aguaAcertos`), desligado até o operador aprovar. Ligado:
+
+- a lâmina da grade é turva no pântano (`turbidezDoRelevo`): a cratera e a faixa alagada não ficam cristalinas;
+- na cheia, a corrente da foz segue no lago (as bocas entram no fluxo da grade);
+- na cheia, o recorte da malha cobre qualquer giro da câmera (`giro` em `regiaoDaCamera`): sem leito seco ao girar depressa;
+- os anéis de chuva só aparecem com pingo no ar (`densidadeAneisComPingo`).
+
+**Conferir:** ⚙ › TELEPORTE › **LEVAR A UM PÂNTANO** e abrir uma cratera na água; teste `cb5_agua_desenho.test.ts`.
 
 ### Opções de medição
 
@@ -231,9 +246,10 @@ A espuma é a do desenho **ANTIGO**, mais branca. Aprovada pelo operador.
 
 ## Rastro e obstáculos
 
-Arquivos: `sim/agua_esteira.ts`, `agua_contorno_linha.ts`
+Arquivos: `sim/agua_esteira.ts`, `agua_contorno_linha.ts`, `sim/altura_corpo.ts`
 
-- **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista.
+- **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista. O tempo é o do passo da física (`tempoDoPasso`), igual a 60, 90 ou 120 Hz.
+- **Altura dela:** na troca de apoio (chão, tronco-ponte, lâmina com a habilidade ÁGUA) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
 - **Obstáculo:** no padrão, pedra e tronco são um círculo do tamanho da pegada, com espuma de contato, anéis e, no rio, rastro a jusante. A pedra submersa também marca; a de escombro de cratera não conta (desenhava círculos parados).
 - A cápsula cortada na linha d'água (`secaoDoItem`) só é desenhada com o CONTORNO ligado; sem ele, serve aos botões. `fervuraSubmersa` não tem desenho.
 - **Quantos aparecem:** `fluidezAgua` em `qualidade.ts`. Com menos epicentros, o perfil encurta a cauda em vez de pontilhar. Na BAIXA não há obstáculo.

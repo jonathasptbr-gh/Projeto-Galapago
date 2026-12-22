@@ -12,7 +12,8 @@
 
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
 import { ALTURA_PEDRA, correntezaNoObstaculo, secaoPedra, secaoTronco, type Capsula, type Correnteza, type SecaoNaAgua } from './agua_esteira';
-import { smoothstep } from './rng';
+import { CHUVA_SEM_PINGO } from './chuva_agua';
+import { clamp01, smoothstep } from './rng';
 
 /** Velocidade mínima da correnteza (u/s): rio plano ainda escorre. */
 export const CORRENTEZA_MIN = 0.3;
@@ -48,6 +49,14 @@ export function corredeira(declive: number, tipo: 'lago' | 'rio' = 'rio'): numbe
 export function densidadeAneisChuva(chuva: number): number {
   if (!(chuva > 0)) return 0;
   return Math.min(1, 0.15 + 0.85 * chuva);
+}
+
+/**
+ * ACERTOS DA ÁGUA: os anéis só onde há pingo no ar (acima de `CHUVA_SEM_PINGO`),
+ * entrando aos poucos.
+ */
+export function densidadeAneisComPingo(chuva: number): number {
+  return densidadeAneisChuva(chuva) * clamp01((chuva - CHUVA_SEM_PINGO) / 0.12);
 }
 
 /** Pluma da foz (A5b): meio-ângulo do leque, faixa de mistura a montante, alcance. */
@@ -249,12 +258,14 @@ export const RASTRO_VIDA_CORRENTE = 0.9;
 export const RASTRO_RAZAO_ONDA = 0.38;
 export const RASTRO_ONDA_MAX = 0.65;
 export const RASTRO_TANGENCIA = 0.24;
+/** Até esta velocidade (u/s) a emissão é uma ação parada: um anel inteiro, sem o V. */
+export const ANDOU_RASTRO = 0.1;
 /**
  * c adapta-se para até o rio mínimo deixar rastro, sem alegar limiar físico.
  * Espelho do GLSL de `agua_relevo_view` (o `c` do laço dos epicentros).
  */
 export function velocidadeOndaRastro(v: number): number {
-  return Math.min(RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA * Math.max(0, v));
+  return v > ANDOU_RASTRO ? Math.min(RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA * v) : RASTRO_ONDA_MAX;
 }
 /**
  * O envelope angular, sem recorte lateral nem braços retos. Espelho do GLSL de
@@ -262,6 +273,7 @@ export function velocidadeOndaRastro(v: number): number {
  * @soTeste cópia em TS da conta do shader; `tests/glsl_agua.test.ts` a compara com ele.
  */
 export function pesoTangenciaRastro(cosseno: number, v: number, idade: number): number {
+  if (!(v > ANDOU_RASTRO)) return 1;
   const largura = RASTRO_TANGENCIA + 0.2 * Math.exp(-Math.max(0, idade) / 0.22);
   const faixa = (cosseno - velocidadeOndaRastro(v) / Math.max(v, 1e-4)) / largura;
   return Math.exp(-faixa * faixa);

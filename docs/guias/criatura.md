@@ -271,7 +271,7 @@ Arquivos: `sim/comer.ts`, `sim/instinto.ts`, `sim/dieta.ts`
 
 Não há botão de comer. Parada um instante (`parado_para_agir`), ela age sozinha nesta ordem: **bebe, morde, pasta**. Andar interrompe.
 
-- **Beber:** na beira de qualquer água, até encher. Começa com a sede um pouco abaixo do cheio, para não prendê-la na margem.
+- **Beber:** na beira de qualquer água, ou nadando parada, até encher. Nadando ela não come nem se deita. Começa com a sede um pouco abaixo do cheio, para não prendê-la na margem.
 - **Comer pela marca:** a comida marcada é mordida quando está ao alcance. Com afinidade (`seguir_marca`), ela vai sozinha até lá. Sem marca e sem instinto, parar perto não come. Saciada, não morde.
 - **O que se come pela marca:** fruto maduro na moita e na planta de chão, fruto caído (o podre também) e cogumelo. O fruto no alto da copa precisa [cair](#frutos-em-destaque-e-derrubar-e3c). A pinha não se come.
 - **Presa e bicho miúdo** não se mordem pela marca: ela os [pega](fauna.md#comida-mínima-e-microfauna-e3d).

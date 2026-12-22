@@ -34,10 +34,10 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
+import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
-import { encontroRioLago, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
+import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { beiraComReflexo } from './sim/beira_reflexo';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
@@ -1346,8 +1346,8 @@ let historicoAgua = criarRastroAgua();
 /** Segundos que o relógio da água andou com o jogo pausado: o rastro não os viveu. */
 let atrasoRastro = 0;
 let ultimosObstaculosAgua: readonly ObstaculoAgua[] = [];
-let bocasRastro: readonly BocaPluma[] = [];
-let sementeBocas = Number.NaN, cxBocas = Number.NaN, czBocas = Number.NaN;
+let mapaDasBocas: MapaGerado | null = null;
+const bocasPorChave = new Map<number, readonly BocaPluma[]>();
 
 /** Memória de 1 entrada de `aguaFixaEm` (pura em x, z, semente): parado, o mesmo ponto não refaz a hidrografia. */
 interface MemoAguaFixa { x: number; z: number; semente: number; r: ReturnType<typeof aguaFixaEm> }
@@ -1360,24 +1360,28 @@ function aguaFixaMemo(m: MemoAguaFixa, x: number, z: number, semente: number): R
   return m.r;
 }
 const memoCorrente = novoMemoAgua();
-/** Mesmo fluxo visual da lâmina fixa (pluma inclusa); grade viva como reserva.
- * Cache espacial: não procura bocas nem recria geometria a cada quadro. */
+/** As bocas de rio que o ponto pode pedir, guardadas por célula enquanto a janela é a mesma. */
+function bocasPerto(x: number, z: number): readonly BocaPluma[] {
+  if (mapaJanela !== mapaDasBocas) { bocasPorChave.clear(); mapaDasBocas = mapaJanela; }
+  const cx = chaveBocas(x), cz = chaveBocas(z), chave = cx * 0x200000 + cz;
+  let r = bocasPorChave.get(chave);
+  if (!r) {
+    const tBocas = performance.now(), semente = gerente?.semente ?? 42;
+    // B39: a tabela do Worker (as mesmas bocas, na mesma ordem); fora dela,
+    // a consulta aqui, que com as bacias frias custava ~90 ms num quadro.
+    const tabela = mapaJanela ? bocasDoMapa.get(mapaJanela) : undefined;
+    r = (tabela && bocasDaTabela(tabela, cx, cz, semente)) ?? bocasDaChave(cx, cz, semente);
+    bocasPorChave.set(chave, r);
+    desempenho.etapa(E.agua_bocas, performance.now() - tBocas);
+  }
+  return r;
+}
+/** Mesmo fluxo visual da lâmina fixa (pluma inclusa); grade viva como reserva. */
 function correnteVisualEm(x: number, z: number): [number, number] {
   const semente = gerente?.semente ?? 42;
   const fixa = aguaFixaMemo(memoCorrente, x, z, semente);
   if (fixa) {
-    const cx = chaveBocas(x), cz = chaveBocas(z);
-    // A chave das bocas sem montar texto a cada quadro.
-    if (semente !== sementeBocas || cx !== cxBocas || cz !== czBocas) {
-      const tBocas = performance.now();
-      // B39: a tabela do Worker (as mesmas bocas, na mesma ordem); fora dela,
-      // a consulta aqui, que com as bacias frias custava ~90 ms num quadro.
-      const tabela = mapaJanela ? bocasDoMapa.get(mapaJanela) : undefined;
-      bocasRastro = (tabela && bocasDaTabela(tabela, cx, cz, semente)) ?? bocasDaChave(cx, cz, semente);
-      sementeBocas = semente; cxBocas = cx; czBocas = cz;
-      desempenho.etapa(E.agua_bocas, performance.now() - tBocas);
-    }
-    const f = fluxoVisual(fixa, x, z, bocasRastro);
+    const f = fluxoVisual(fixa, x, z, bocasPerto(x, z));
     return [f[0] * f[2], f[1] * f[2]];
   }
   const i = indiceAguaEm(x, z), f = i >= 0 ? agua?.fluxo[i] : null;
@@ -1570,7 +1574,7 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   const epicentros = ondasMicro.length
     ? doRastro.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
     : doRastro;
-  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
+  atualizarFluidezAgua({ chuva: (OTIM.aguaAcertos ? densidadeAneisComPingo : densidadeAneisChuva)(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
   respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
@@ -2693,6 +2697,19 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   }
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
+});
+// CB5 (TELEPORTE › LUGARES): a água turva do pântano, para ver os ACERTOS DA ÁGUA (a cratera e a cheia ali).
+document.getElementById('testePantano')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  const aqui = paraCena(corpo.pos), semente = mapaJanela.semente;
+  const p = pantanoPerto((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
+  if (!p) {
+    b.textContent = 'LEVAR A UM PÂNTANO: NENHUM ATÉ 600 M';
+    return;
+  }
+  porNoPonto(p[0], p[1]);
+  b.textContent = `LEVAR A UM PÂNTANO: ${Math.round(Math.hypot(p[0] - aqui.x, p[1] - aqui.z))} M`;
 });
 // M0/B54/MA1 (TELEPORTE › LUGARES): o pé do paredão gigante, a borda dele, o cume e a rampa de subida, um por toque.
 const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME' } as const;
@@ -4219,7 +4236,7 @@ function loop(now: number): void {
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
     pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
-      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura));
+      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, OTIM.aguaAcertos && agua.sobeCheia > 0), bocasPerto);
   }
   // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
   definirPesoCheia(agua ? pesoCheia(agua.sobeCheia) : 0);

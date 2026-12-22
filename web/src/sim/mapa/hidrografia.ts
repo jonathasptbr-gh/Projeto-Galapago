@@ -3659,6 +3659,15 @@ export function turbidezPantano(r: number, raioLago: number): number {
   return 1 - smoothstep(0, 1, (r - raioLago) / Math.max(1e-6, RAIO_PANTANO - raioLago));
 }
 
+/** A turbidez do pântano no ponto, na água ou fora dela: a que `aguaEm` põe na água fixa dali. */
+export function turbidezEm(x: number, z: number, semente: number, base: BaseRelevo): number {
+  let turvo = 0;
+  for (const b of baciasNaArea(x, z, x, z, semente, base)) {
+    if (b.pantano) turvo = Math.max(turvo, turbidezPantano(Math.hypot(x - b.lagoX, z - b.lagoZ), b.raioLago));
+  }
+  return turvo;
+}
+
 // --- lago pelo relevo e delta na foz (N4, 2026-12-13) -------------------------
 
 /** N4: grade polar do relevo em volta do lago (`Bacia.anomalia`): anéis a cada `PASSO_PERFIL` do raio e setores. */

@@ -113,7 +113,8 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Passos:** quase calados e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
 - **Chão do passo**, na ordem: água rasa, neve, lama, pedra, folhas, terra ou grama. Em mato alto (sub-bosque, capim da beira) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam.
 - **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
-- **Ambiente:** vento pela força do clima, chuva, a água mais perto (o lago é o som do rio, abafado), pássaros com luz e tempo calmo, insetos e sapos à noite (na neve caindo os insetos calam e os pássaros rareiam), o fogo mais perto. O coaxo é sintetizado.
+- **Ambiente:** vento pela força do clima, chuva, a água em volta, pássaros com luz e tempo calmo, insetos e sapos à noite (na neve caindo os insetos calam e os pássaros rareiam), o fogo mais perto. O coaxo é sintetizado.
+- **Água:** `EscutaDaAgua` soma a do raio inteiro, pesada pela distância. O lago é o som do rio, abafado; poça e filme de chuva não contam.
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.
 - **Carga:** os arquivos baixam um por vez depois da abertura, [sob demanda](web.md#pwa-e-publicação); o que falhar é pedido de novo, cada vez mais espaçado. Camada calada por um tempo para de tocar.
 

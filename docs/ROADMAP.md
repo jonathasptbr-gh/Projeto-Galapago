@@ -16,6 +16,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 4. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 5. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 6. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`.
+7. **ACERTOS DA ÁGUA (CB5):** cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
 
 ## Bugs
 
@@ -28,12 +29,10 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B60 | riacho flutuante e morros cortados (operador, 2026-12-20): sobram água no ar onde a lagoa de baixada de baixo encosta na de cima (semente 6, -226/-13) e paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
-| B78 | as contas em TypeScript do rastro (`velocidadeOndaRastro`, `pesoTangenciaRastro`) não têm o ramo do shader para a ação parada: em v = 0 dão onda 0, e o shader desenha um anel a 0,65 u/s. Só testes as usam; na tela nada muda (achado no LR2) | rastro na água | reproduzido em Node; acertar a cópia |
 | B80 | com a MONTANHA ligada, na semente 203 (923/18), um canto de 4 u² entre três pedras de onde não se sai; nenhum em outras 30 sementes (achado na MA1); e, junto de alguns rios dela, degraus de 2 a 3 u no chão e água até ~1 u acima dele | montanha, pedras, rios | reproduzido em teste |
 | B81 | rota sem fim em cena densa com lago e ponte: 11 de 60 na bancada do CB1 (eram 14); sem lago, 0 de 210 | rota | reproduzido em Node; no RT2, se couber |
 | B83 | depois do fogo: a mancha queimada mostra quadrados cinza retos; a moita queimada some da vista mas ainda esconde; aterro perto do pé pode sumir com o tronco caído (achados no CB4) | fogo, moita, cratera | o 1º visto; o 2º só lido; o 3º medido em Node |
 | B84 | rio que sobe a corrente e que sobe e desce morro, na montanha (operador, 2026-12-22); conferir também no resto do mapa. A regra diz que o nível nunca sobe: falta achar onde o desenho, o chão ou a corrente a contraria | água, relevo | aberto; na MA2 |
-| CB5 | **água** ([lista da caça](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/caca-bugs/caca/ACHADOS.md); os quatro de câmera, CF2, CAM-1, CAM-2 e QUADRO-1, saíram no RT2): filhote some debaixo d'água; cratera seca o riacho; rastro some acima de 60 Hz | água | reproduzidos |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
