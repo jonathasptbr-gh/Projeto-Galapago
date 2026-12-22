@@ -75,15 +75,6 @@ describe('reconhecedor de gestos', () => {
     expect(g.planejando()).toBe(false);
   });
 
-  it('segurar precisa de um dedo', () => {
-    const g = novo();
-    const p = v2(120, 200);
-    g.iniciar(0, p, 0);
-    g.iniciar(1, v2(p.x + 80, p.y), 20);
-    expect(nomes(g.tick(500))).toEqual([]);
-    expect(nomes(g.soltar(0, p, 560))).toEqual([]);
-  });
-
   it('recomeçar depois do segurar começa no ponto atual', () => {
     const g = novo();
     const p = v2(200, 1000);
@@ -122,15 +113,6 @@ describe('reconhecedor de gestos', () => {
     expect(g.desenhando()).toBe(true);
     expect(nomes(g.soltar(1, v2(500, 420), 320))).toEqual([]);
     expect(nomes(g.soltar(0, v2(p.x + 200, p.y), 500))).toEqual(['trajetoria']);
-  });
-
-  it('dois dedos nunca viram toque', () => {
-    const g = novo();
-    const p = v2(600, 300);
-    g.iniciar(0, p, 0);
-    g.iniciar(1, v2(p.x + 80, p.y), 20);
-    g.soltar(1, v2(p.x + 80, p.y), 60);
-    expect(nomes(g.soltar(0, p, 90))).toEqual([]);
   });
 
   it('traduz os gestos da tabela', () => {

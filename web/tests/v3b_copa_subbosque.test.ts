@@ -16,7 +16,7 @@ import { comFrondes, criarMateriaisFlora } from '../src/flora_detalhada';
 import { FORMAS_FLORA, atributoFronde, criarUniformesPassagem } from '../src/flora_vento';
 import { criarMaterialFruto } from '../src/frutos_view';
 import { GLSL_FRONDE } from '../src/sim/fronde';
-import { ANIMAL_MEIA_LARGURA, GLSL_PASSAGEM, Passagem, PASSAGEM_RAIO_BAIXA, PASSAGEM_VIDA, contatoBaixo, molaBaixa } from '../src/sim/passagem';
+import { GLSL_PASSAGEM, Passagem, PASSAGEM_RAIO_BAIXA, PASSAGEM_VIDA, contatoBaixo, molaBaixa } from '../src/sim/passagem';
 import { GLSL_TRILHA_BAIXA, RIGIDEZ_BAIXA, aberturaBaixa, empurraoBaixo, pontaDaTrilha } from '../src/sim/trilha_baixa';
 import { BRISA_CAUDA, BRISA_DURACAO, BRISAS_MAX } from '../src/sim/brisas';
 import { envelopeDoSopro, leiDaAltura, respostaBrisaEm } from '../src/sim/resposta_altura';
@@ -35,6 +35,8 @@ import { SUB_BOSQUE_HASTES, SUB_BOSQUE_PIVO, hastesDoSubBosque, sub_bosque } fro
 interface MalhaF { v: number[]; c: string[]; tri: number; fr: number[]; frondes: number[][]; pivo: number[] }
 const antigo = floraJson.meshes as unknown as Record<string, MalhaF>;
 const NOMES = ['Sub_bosque_0', 'Sub_bosque_1', 'Sub_bosque_2'];
+/** Metade da largura do lobo medida no jogo (~0,27 u): a régua da abertura da grama baixa. */
+const ANIMAL_MEIA_LARGURA = 0.135;
 
 type V3 = [number, number, number];
 const vert = (m: MalhaF, i: number): V3 => [m.v[i * 3], m.v[i * 3 + 1], m.v[i * 3 + 2]];

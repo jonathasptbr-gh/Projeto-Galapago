@@ -58,7 +58,6 @@ export function gruposDePassagemVazios(): Float32Array {
  * mola que não volta para o outro lado (só a parte que abre: rígida, sem o
  * balancinho). A alta segue com `PASSAGEM_RAIO` e a `mola` inteira.
  */
-export const ANIMAL_MEIA_LARGURA = 0.135;
 export const PASSAGEM_RAIO_BAIXA: readonly [number, number] = [0.08, 0.24];
 
 /** O contato da grama baixa a `d` u da amostra. */

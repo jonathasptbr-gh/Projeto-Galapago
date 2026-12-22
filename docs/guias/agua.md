@@ -2919,7 +2919,7 @@ capim, a brisa que passa já se vê na grama baixa (um tremido curto).
   elefante): na passada, a baixa lê a mesma memória da
   [passagem](../../web/src/sim/passagem.ts) com um contato do tamanho do
   animal (`PASSAGEM_RAIO_BAIXA` 0,08–0,24 u; o lobo medido no jogo tem
-  ~0,27 u de largura, `ANIMAL_MEIA_LARGURA` 0,135) e uma mola que só abre
+  ~0,27 u de largura) e uma mola que só abre
   (`molaBaixa`, sem o balanço de volta), e a ponta abre `RIGIDEZ_BAIXA` 0,6
   da abertura de antes. Medido numa passada reta: metade da abertura a
   ~0,15 u do caminho e nada além de ~0,22 u (a alta segue a ~0,55 u). O

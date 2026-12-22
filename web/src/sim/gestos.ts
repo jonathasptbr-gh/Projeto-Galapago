@@ -89,7 +89,6 @@ export class Gestos {
   private t0 = 0;
   private inicioAgora: Vec2 = { x: 0, y: 0 };
   private segurandoAgora = false;
-  private umDedo = true;
   private pendenteEv: EventoGesto | null = null;
   private pendenteT = -1;
   private pendentePos: Vec2 = { x: 0, y: 0 };
@@ -136,11 +135,10 @@ export class Gestos {
     return this.pontosAgora.map((p) => ({ ...p }));
   }
 
+  /** Um dedo desceu; com um gesto em curso, outro dedo não faz nada (`sim/dois_dedos` decide o par). */
   iniciar(dedo: number, pos: Vec2, tMs: number): EventoGesto[] {
     this.agora = tMs;
-    if (this.caminho === -1) return this.iniciarCaminho(dedo, pos, tMs);
-    this.umDedo = false;
-    return [];
+    return this.caminho === -1 ? this.iniciarCaminho(dedo, pos, tMs) : [];
   }
 
   mover(dedo: number, pos: Vec2, tMs: number): EventoGesto[] {
@@ -186,7 +184,6 @@ export class Gestos {
     this.caminho = -1;
     this.desenhoFlag = false;
     this.segurandoAgora = false;
-    this.umDedo = true;
     this.pendenteT = -1;
     this.pendenteEv = null;
     return estado;
@@ -200,11 +197,7 @@ export class Gestos {
       this.pendenteT = -1;
     }
     if (this.caminho === -1 || this.desenhoFlag || this.segurandoAgora) return out;
-    if (
-      this.umDedo &&
-      tMs - this.t0 >= this.lim.segurar_min_ms &&
-      this.desvioMax() <= this.lim.toque_max_px
-    ) {
+    if (tMs - this.t0 >= this.lim.segurar_min_ms && this.desvioMax() <= this.lim.toque_max_px) {
       this.segurandoAgora = true;
       out.push(this.evento('segurar_inicio', tMs));
     }
@@ -217,7 +210,6 @@ export class Gestos {
     this.pontosAgora = [pos];
     this.t0 = tMs;
     this.inicioAgora = pos;
-    this.umDedo = true;
     this.segurandoAgora = false;
     return [];
   }
@@ -239,7 +231,6 @@ export class Gestos {
       this.segurandoAgora = false;
       return [this.evento('segurar_fim', tMs)];
     }
-    if (!this.umDedo) return [];
     if (this.desvioMax() > this.lim.toque_max_px || dur > this.lim.toque_max_ms) {
       return [this.evento('nada', tMs)];
     }
