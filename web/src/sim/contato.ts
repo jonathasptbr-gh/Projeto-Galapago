@@ -35,9 +35,10 @@
  * não muda.
  */
 
-import { type Vec2, add, distance, dot, length, mul, normalized, sub } from './vec';
+import { type Vec2, type Vec2i, add, distance, dot, length, mul, normalized, sub } from './vec';
 import acoesJson from '../../../dados/acoes.json';
 import { eixoDaCaida } from './caidas';
+import { clamp01 } from './rng';
 
 export type TipoColisor = 'arvore' | 'pedra' | 'tronco';
 
@@ -53,8 +54,6 @@ export interface Colisor {
   /** B44b: tronco caído sobre água ou vala (a ponte do R6): ela pode subir e andar nele. */
   ponte?: boolean;
 }
-
-type Vec2i = { x: number; y: number };
 
 /** Colisor em coordenadas de MUNDO (m, x/z), como o plano da flora o entrega. */
 export interface ColisorMundo {
@@ -177,7 +176,7 @@ export function distanciaAoEixo(p: Vec2, c: Colisor): number {
   const abx = c.b.x - a.x, aby = c.b.y - a.y;
   const l2 = abx * abx + aby * aby;
   if (l2 < 1e-9) return distance(p, a);
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l2));
+  const t = clamp01(((p.x - a.x) * abx + (p.y - a.y) * aby) / l2);
   return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t));
 }
 
@@ -186,7 +185,7 @@ export function tNoEixo(p: Vec2, c: Colisor): number {
   const ab = sub(c.b, c.a);
   const l2 = dot(ab, ab);
   if (l2 < 1e-9) return 0;
-  return Math.max(0, Math.min(1, dot(sub(p, c.a), ab) / l2));
+  return clamp01(dot(sub(p, c.a), ab) / l2);
 }
 
 /**

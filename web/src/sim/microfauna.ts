@@ -25,8 +25,9 @@
 
 import microJson from '../../../dados/microfauna.json';
 import { hash2 } from './mapa/ruido';
+import { clamp01, smoothstep } from './rng';
 import {
-  DEFS_REACAO, empurrarDeriva, fugaDoAbalo, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro,
+  DEFS_REACAO, FogoPerto, empurrarDeriva, fugaDoAbalo, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro,
 } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
@@ -325,6 +326,20 @@ const ZERO = { x: 0, z: 0 } as const;
 const NENHUM: readonly string[] = [];
 const ang = (h: number): number => h * Math.PI * 2;
 
+/** As células de `cel` m com o centro a até `raio` m de `(x, z)`, por coluna e linha; `d` é a distância do centro. */
+export function celulasDoAnel(x: number, z: number, raio: number, cel: number): Array<{ i: number; k: number; d: number }> {
+  const i0 = Math.floor((x - raio) / cel), i1 = Math.floor((x + raio) / cel);
+  const k0 = Math.floor((z - raio) / cel), k1 = Math.floor((z + raio) / cel);
+  const out: Array<{ i: number; k: number; d: number }> = [];
+  for (let i = i0; i <= i1; i++) {
+    for (let k = k0; k <= k1; k++) {
+      const d = Math.hypot((i + 0.5) * cel - x, (k + 0.5) * cel - z);
+      if (d <= raio) out.push({ i, k, d });
+    }
+  }
+  return out;
+}
+
 /** Um comido: a espécie e onde (m, mundo). */
 export interface Comido { id: string; esp: EspecieMicro; x: number; z: number; como: 'passar' | 'corrida' | 'bote' | 'pulo' }
 
@@ -366,9 +381,7 @@ export class Microfauna {
   queimados = 0;
   /** R18: os abalos vistos (sessão, por tipo) — medição. */
   readonly abalos: Record<string, number> = {};
-  /** R18: onde o fogo acertou e por quanto tempo ainda queima quem fica perto (s). */
-  private readonly fogos: { x: number; z: number; s: number }[] = [];
-  private fogoCelulasS = 0;
+  private readonly fogo = new FogoPerto();
   /** R18c: a presença de cada espécie no clima, suavizada no tempo. */
   readonly presenca = new PresencaClima();
   /** B51d: o esconderijo do peixe por célula da casa (`null` = nada que esconda) e quantas buscas (medição). */
@@ -392,15 +405,7 @@ export class Microfauna {
     // Volta o comido depois de `volta_dias`.
     for (const [id, dia] of this.comidos) if (ctx.dias - dia >= P.volta_dias || ctx.dias < dia) this.comidos.delete(id);
     const desejados: Array<{ d: number; b: Bicho }> = [];
-    const i0 = Math.floor((x - r) / cel), i1 = Math.floor((x + r) / cel);
-    const k0 = Math.floor((z - r) / cel), k1 = Math.floor((z + r) / cel);
-    const anel: Array<{ i: number; k: number; d: number }> = [];
-    for (let i = i0; i <= i1; i++) {
-      for (let k = k0; k <= k1; k++) {
-        const d = Math.hypot((i + 0.5) * cel - x, (k + 0.5) * cel - z);
-        if (d <= r) anel.push({ i, k, d });
-      }
-    }
+    const anel = celulasDoAnel(x, z, r, cel);
     const aosPoucos = novas < Infinity || leituras < Infinity;
     if (aosPoucos) anel.sort((a, b) => a.d - b.d);
     if (this.rodadaAcabou || !aosPoucos) {
@@ -732,7 +737,7 @@ export class Microfauna {
   abalo(a: Abalo, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicro, comidos: Comido[]): void {
     const R = DEFS_REACAO;
     this.abalos[a.tipo] = (this.abalos[a.tipo] ?? 0) + 1;
-    if (a.tipo === 'fogo') this.fogos.push({ x: a.x, z: a.z, s: R.queima_s });
+    if (a.tipo === 'fogo') this.fogo.marcar(a.x, a.z);
     const raio = raioDoAbalo(a, R);
     for (const b of this.bichos.values()) {
       const dist = Math.hypot(b.x - a.x, b.z - a.z);
@@ -1074,20 +1079,12 @@ export class Microfauna {
    * Devolve os ids queimados.
    */
   private passoDoFogo(dt: number, m: MundoMicro): readonly string[] {
-    const R = DEFS_REACAO;
-    for (let i = this.fogos.length - 1; i >= 0; i--) if ((this.fogos[i].s -= dt) <= 0) this.fogos.splice(i, 1);
-    let celulas = false;
-    if (m.queimando && (this.fogoCelulasS -= dt) <= 0) {
-      this.fogoCelulasS = 0.25;
-      celulas = true;
-    }
-    if (!this.fogos.length && !celulas) return NENHUM;
+    if (!this.fogo.passo(dt, m)) return NENHUM;
     const out: string[] = [];
     for (const b of this.bichos.values()) {
       if (b.estado === 'escondido' || this.defs.especies[b.esp].captura === 'agua') continue;
       if (b.esp === 'passaro' && (b.voo > 1 || b.poleiroY !== null)) continue;
-      const perto = this.fogos.some((f) => Math.hypot(b.x - f.x, b.z - f.z) < R.queima_m);
-      if (perto || (celulas && m.queimando!(b.x, b.z))) out.push(b.id);
+      if (this.fogo.queima(b.x, b.z, m)) out.push(b.id);
     }
     return out;
   }
@@ -1201,17 +1198,17 @@ function nascerAbrigado(b: Bicho): void {
   b.poleiroY = null;
 }
 
-/** R18c: um sorteio fixo (0–1) do bicho para a `n`-ésima escolha (sem `Math.random`). */
+/** R18c: um sorteio fixo (0–1) do bicho ou do ser do cenário para a `n`-ésima escolha (sem `Math.random`). */
 export function sorteioDoBicho(fase: number, n: number, sal = 0): number {
   const v = Math.sin(fase * 91.7 + n * 12.9898 + sal * 78.233) * 43758.5453;
   return v - Math.floor(v);
 }
-const entre = ([a, b]: readonly [number, number], h: number): number => a + (b - a) * h;
+/** O ponto `h` (0–1) da faixa. */
+export const entre = ([a, b]: readonly [number, number], h: number): number => a + (b - a) * h;
 
 /** R18c: o avanço do voo (0–1) que acelera na saída e desacelera no pouso. */
 export function avancoDoVoo(p: number): number {
-  const q = Math.min(1, Math.max(0, p));
-  return 0.5 * (q + q * q * (3 - 2 * q));
+  return 0.5 * (clamp01(p) + smoothstep(0, 1, p));
 }
 
 /**
@@ -1365,16 +1362,7 @@ export function sapoNaLama(
 ): { sapo: { x: number; z: number }; lobo: { x: number; z: number } } | null {
   if (!m.lama) return null;
   const cel = mf.defs.populacao.celula_m;
-  const ci = Math.floor(x / cel), ck = Math.floor(z / cel);
-  const anel = Math.ceil(raio / cel);
-  const cand: Array<{ d: number; i: number; k: number }> = [];
-  for (let i = ci - anel; i <= ci + anel; i++) {
-    for (let k = ck - anel; k <= ck + anel; k++) {
-      const d = Math.hypot((i + 0.5) * cel - x, (k + 0.5) * cel - z);
-      if (d <= raio) cand.push({ d, i, k });
-    }
-  }
-  cand.sort((a, b) => a.d - b.d);
+  const cand = celulasDoAnel(x, z, raio, cel).sort((a, b) => a.d - b.d);
   for (const c of cand) {
     const s = mf.daCelula(c.i, c.k, m, ctx).find((b) => b.esp === 'sapo' && m.lama!(b.casaX, b.casaZ) >= LAMA_SAPO);
     if (!s) continue;
@@ -1448,16 +1436,7 @@ export function lugarComBichos(
   mf: Microfauna, x: number, z: number, m: MundoMicro, ctx: ContextoMicro, raio = 80, afastar = 4, min = 3,
 ): { centro: { x: number; z: number }; lobo: { x: number; z: number }; n: number; passaros: number } | null {
   const cel = mf.defs.populacao.celula_m;
-  const ci = Math.floor(x / cel), ck = Math.floor(z / cel);
-  const anel = Math.ceil(raio / cel);
-  const cand: Array<{ d: number; i: number; k: number }> = [];
-  for (let i = ci - anel; i <= ci + anel; i++) {
-    for (let k = ck - anel; k <= ck + anel; k++) {
-      const d = Math.hypot((i + 0.5) * cel - x, (k + 0.5) * cel - z);
-      if (d <= raio) cand.push({ d, i, k });
-    }
-  }
-  cand.sort((a, b) => a.d - b.d);
+  const cand = celulasDoAnel(x, z, raio, cel).sort((a, b) => a.d - b.d);
   const deTerra = (b: Bicho): boolean => mf.defs.especies[b.esp].captura !== 'agua';
   for (const c of cand) {
     const p = mf.daCelula(c.i, c.k, m, ctx).find((b) => b.esp === 'passaro');
@@ -1565,7 +1544,7 @@ const meioMetro = (v: number): number => Math.round(v * 2) / 2;
 /** B51d: a distância de `(px, pz)` ao segmento de `(ax, az)` a `(bx, bz)`. */
 export function distAoSegmento(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
-  const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+  const t = l2 > 1e-12 ? clamp01(((px - ax) * dx + (pz - az) * dz) / l2) : 0;
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 

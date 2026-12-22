@@ -19,6 +19,8 @@
  *   do grau.
  */
 
+import { clamp01Seguro } from './rng';
+
 export interface DefsInstinto {
   /** Abaixo desta fome (fração da caixa) o instinto existe; acima é zero. */
   inicio: number;
@@ -71,8 +73,6 @@ export interface DefsAfinidade {
   teste: { alta: number; baixa: number };
 }
 
-const clamp01 = (v: number): number => (v > 1 ? 1 : v > 0 ? v : 0);
-
 // --------------------------------------------------------------- afinidade
 
 export type Atendida = 'comer' | 'beber' | 'dormir';
@@ -96,13 +96,13 @@ export class Afinidade {
     let dv = 0;
     for (const t of trechos) if (t < this.d.baixo) dv -= this.d.baixo_dia * dias;
     if (andando) dv += this.d.explorar_dia * dias;
-    this.valor = clamp01(this.valor + dv);
+    this.valor = clamp01Seguro(this.valor + dv);
   }
 
   /** Uma necessidade atendida: sobe só se o trecho estava baixo. */
   atender(_o: Atendida, trechoAntes: number): boolean {
     if (trechoAntes >= this.d.atendida_abaixo) return false;
-    this.valor = clamp01(this.valor + this.d.atendida);
+    this.valor = clamp01Seguro(this.valor + this.d.atendida);
     return true;
   }
 
@@ -111,17 +111,17 @@ export class Afinidade {
     const j = this.d.comandos_janela_s;
     this.comandos.push(this.agoraS);
     while (this.comandos.length && this.agoraS - this.comandos[0] > j) this.comandos.shift();
-    if (this.comandos.length > this.d.comandos_max) this.valor = clamp01(this.valor - this.d.comando_demais);
+    if (this.comandos.length > this.d.comandos_max) this.valor = clamp01Seguro(this.valor - this.d.comando_demais);
   }
 
   /** Mandou comer o recusado: `obedeceu` (comeu o que faz mal) desce mais. */
   mandouRecusado(obedeceu: boolean): void {
-    this.valor = clamp01(this.valor - (obedeceu ? this.d.recusado_obedece : this.d.recusado_recusa));
+    this.valor = clamp01Seguro(this.valor - (obedeceu ? this.d.recusado_obedece : this.d.recusado_recusa));
   }
 
   /** A afinidade que vale agora: o sono controlado soma um bônus temporário. */
   efetiva(sono: number): number {
-    return clamp01(this.valor + (sono >= this.d.sono_controlado ? this.d.bonus_sono : 0));
+    return clamp01Seguro(this.valor + (sono >= this.d.sono_controlado ? this.d.bonus_sono : 0));
   }
 }
 
@@ -137,7 +137,7 @@ export function segueMarca(efetiva: number, d: DefsAfinidade): boolean {
  */
 export function hesitacaoDoTraco(efetiva: number, r: number, d: DefsAfinidade): { esperaS: number; larga: boolean } {
   if (efetiva >= d.hesita_abaixo) return { esperaS: 0, larga: false };
-  const k = clamp01((d.hesita_abaixo - efetiva) / d.hesita_abaixo);
+  const k = clamp01Seguro((d.hesita_abaixo - efetiva) / d.hesita_abaixo);
   return { esperaS: k * d.hesita_max_s, larga: r < k * d.larga_max };
 }
 
@@ -187,12 +187,12 @@ export class Recusas {
 /** Força do instinto de fome (0..1): zero acima de `inicio`, cheia com a fome zerada. */
 export function forcaInstinto(fome: number, d: DefsInstinto): number {
   if (fome >= d.inicio) return 0;
-  return clamp01((d.inicio - fome) / d.inicio);
+  return clamp01Seguro((d.inicio - fome) / d.inicio);
 }
 
 /** Até onde ela enxerga comida com esta força. */
 export function raioDoInstinto(forca: number, d: DefsInstinto): number {
-  return d.raio_min_m + (d.raio_max_m - d.raio_min_m) * clamp01(forca);
+  return d.raio_min_m + (d.raio_max_m - d.raio_min_m) * clamp01Seguro(forca);
 }
 
 /**

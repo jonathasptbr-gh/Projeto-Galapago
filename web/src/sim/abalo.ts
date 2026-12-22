@@ -159,6 +159,36 @@ export function empurrarDeriva(d: Deriva, a: { x: number; z: number }, x: number
   d.calma = 0;
 }
 
+/**
+ * O fogo sobre os bichos (microfauna e cenário vivo): os impactos recentes, que
+ * queimam por `queima_s` s, e as células em chamas, lidas a cada 0,25 s.
+ */
+export class FogoPerto {
+  private readonly impactos: { x: number; z: number; s: number }[] = [];
+  private celulasS = 0;
+  private lerCelulas = false;
+
+  marcar(x: number, z: number): void {
+    this.impactos.push({ x, z, s: DEFS_REACAO.queima_s });
+  }
+
+  /** Um quadro. `false`: nada a conferir agora. */
+  passo(dt: number, m: MundoComFogo): boolean {
+    const F = this.impactos;
+    for (let i = F.length - 1; i >= 0; i--) if ((F[i].s -= dt) <= 0) F.splice(i, 1);
+    this.lerCelulas = !!m.queimando && (this.celulasS -= dt) <= 0;
+    if (this.lerCelulas) this.celulasS = 0.25;
+    return F.length > 0 || this.lerCelulas;
+  }
+
+  /** O ponto queima neste quadro? */
+  queima(x: number, z: number, m: MundoComFogo): boolean {
+    for (const f of this.impactos) if (Math.hypot(x - f.x, z - f.z) < DEFS_REACAO.queima_m) return true;
+    return this.lerCelulas && m.queimando!(x, z);
+  }
+}
+interface MundoComFogo { queimando?(x: number, z: number): boolean }
+
 /** O raio do abalo (m). */
 export function raioDoAbalo(a: Abalo, R: DefsReacao = DEFS_REACAO): number {
   return R.raio[a.tipo] ?? 0;

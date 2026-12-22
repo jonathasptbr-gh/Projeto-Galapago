@@ -1,5 +1,6 @@
 import necessidadesJson from '../../dados/necessidades.json';
-import { coresNoTom, passoTom, rgbParaHex, tomDoBioma, type DefsTomBarra, type LugarBarraTopo, type TomBioma } from './sim/barra';
+import { coresNoTom, passoTom, tomDoBioma, type DefsTomBarra, type LugarBarraTopo, type TomBioma } from './sim/barra';
+import { rgbParaHex } from './sim/cor';
 
 /**
  * R15 — o TOM da barra pelo bioma e o lugar dela no topo (a regra é

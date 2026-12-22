@@ -40,9 +40,9 @@
  * `fracao_da_corrida_dela` × a corrida máxima dela, um pouco mais lenta).
  */
 
-import { Rng } from './rng';
+import { Rng, clamp01 } from './rng';
 import type { Dieta } from './dieta';
-import { velocidadeDoPredador, type DefsPerigo } from './perigo';
+import { moverContornando, velocidadeDoPredador, type DefsPerigo } from './perigo';
 
 export type Especie = 'carnivoro' | 'herbivoro';
 export const ESPECIES: readonly Especie[] = ['carnivoro', 'herbivoro'];
@@ -324,11 +324,10 @@ export function zonaAcerta(z: Zona, x: number, zz: number): boolean {
   if (!z.linha) return Math.hypot(x - z.x0, zz - z.z0) <= z.raio;
   const ax = z.x1 - z.x0, az = z.z1 - z.z0;
   const l2 = ax * ax + az * az;
-  const u = l2 > 1e-9 ? Math.max(0, Math.min(1, ((x - z.x0) * ax + (zz - z.z0) * az) / l2)) : 0;
+  const u = l2 > 1e-9 ? clamp01(((x - z.x0) * ax + (zz - z.z0) * az) / l2) : 0;
   return Math.hypot(x - (z.x0 + ax * u), zz - (z.z0 + az * u)) <= z.raio;
 }
 
-const DESVIOS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
 /** O salto gasta fôlego (fecha distância, mas cansa). */
 const SALTO_FOLEGO = 0.1;
 /** Estados em que o fôlego volta (na caça e no golpe, não). */
@@ -338,30 +337,12 @@ const ENCARA: ReadonlySet<Estado> = new Set<Estado>(['perseguir', 'rodear', 'gua
 /** E4b-2: estados de onde ele larga tudo pela comida que ela cedeu. */
 const CEDE: ReadonlySet<Estado> = new Set<Estado>(['emboscada', 'perseguir', 'rodear']);
 
-/** Anda `passo` m na direção (dx, dz), contornando o que não é livre. */
-function mover(b: Cacador, dx: number, dz: number, passo: number, q: ConsultasCacador): boolean {
-  if (!(passo > 0) || Math.hypot(dx, dz) < 1e-9) return false;
-  const base = Math.atan2(dz, dx);
-  for (const d of DESVIOS) {
-    const a = base + d;
-    const nx = b.x + Math.cos(a) * passo;
-    const nz = b.z + Math.sin(a) * passo;
-    if (q.livre(nx, nz)) {
-      b.x = nx;
-      b.z = nz;
-      b.rumo = a;
-      return true;
-    }
-  }
-  return false;
-}
-
 /** Vai até (x, z) a `vel` m/s (para a `folga` m). */
 function irAte(b: Cacador, x: number, z: number, vel: number, dt: number, q: ConsultasCacador, folga = 0.2): boolean {
   const dx = x - b.x, dz = z - b.z;
   const d = Math.hypot(dx, dz);
   if (d <= folga) return true;
-  mover(b, dx, dz, Math.min(vel * dt, d - folga * 0.5), q);
+  moverContornando(b, dx, dz, Math.min(vel * dt, d - folga * 0.5), q);
   return false;
 }
 
@@ -586,7 +567,7 @@ export class Cacadores {
     if (c.empurrao) {
       const p = c.empurrao;
       c.empurrao = undefined;
-      mover(c, p.x, p.z, Math.hypot(p.x, p.z), q);
+      moverContornando(c, p.x, p.z, Math.hypot(p.x, p.z), q);
       c.rumo = Math.atan2(-p.z, -p.x);
     }
     if (q.queimando(c.x, c.z) && c.estado !== 'fugir') {
@@ -597,7 +578,7 @@ export class Cacadores {
     if (c.golpeT > 0) {
       // O golpe: o corpo vai rápido até o fim do salto ou da linha.
       const u = Math.min(1, dt / c.golpeT);
-      mover(c, c.gx - c.x, c.gz - c.z, Math.hypot(c.gx - c.x, c.gz - c.z) * u, q);
+      moverContornando(c, c.gx - c.x, c.gz - c.z, Math.hypot(c.gx - c.x, c.gz - c.z) * u, q);
       c.golpeT = Math.max(0, c.golpeT - dt);
       return;
     }
@@ -632,7 +613,7 @@ export class Cacadores {
         return;
       }
       case 'fugir': {
-        mover(c, c.x - j.x, c.z - j.z, this.velCorrida(c) * dt, q);
+        moverContornando(c, c.x - j.x, c.z - j.z, this.velCorrida(c) * dt, q);
         c.correndo = true;
         if (c.t >= 4) {
           this.mudar(c, 'ausente');
@@ -669,7 +650,7 @@ export class Cacadores {
           this.atacar(c, dist <= at.mordida.alcance_m ? 'mordida' : 'salto', j, true, 'perseguir');
           return;
         }
-        if (c.t > d.carnivoro.paciencia_s) mover(c, j.x - c.x, j.z - c.z, d.carnivoro.vel_rastejo * dt, q);
+        if (c.t > d.carnivoro.paciencia_s) moverContornando(c, j.x - c.x, j.z - c.z, d.carnivoro.vel_rastejo * dt, q);
         if (dLugar > leash) this.recuarPara(c, r, 'fora');
         return;
       }
@@ -695,7 +676,7 @@ export class Cacadores {
           }
         }
         if (dist > 1) {
-          mover(c, j.x - c.x, j.z - c.z, Math.min(this.velCorrida(c) * dt, dist - 0.9), q);
+          moverContornando(c, j.x - c.x, j.z - c.z, Math.min(this.velCorrida(c) * dt, dist - 0.9), q);
           c.correndo = true;
         } else olhar(c, j.x, j.z);
         return;
@@ -1055,7 +1036,7 @@ export class Cacadores {
     // O esbarrão é o ataque em movimento: o carnívoro já vem andando pela linha.
     if (z.linha && c.especie === 'carnivoro') {
       const l = Math.hypot(z.x1 - c.x, z.z1 - c.z);
-      if (l > 1.5) mover(c, z.x1 - c.x, z.z1 - c.z, this.d.carnivoro.vel_trote * 0.3 * dt, q);
+      if (l > 1.5) moverContornando(c, z.x1 - c.x, z.z1 - c.z, this.d.carnivoro.vel_trote * 0.3 * dt, q);
     }
     if (z.t < z.prep) return;
     const at = this.d.ataques;

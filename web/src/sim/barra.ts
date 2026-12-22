@@ -16,7 +16,9 @@
  * Larguras e posições em fração da largura total (0..1).
  */
 
+import { hexParaRgb, rgbParaHex, type Rgb } from './cor';
 import { NECESSIDADES, type Icone, type Necessidade } from './necessidades';
+import { clamp01Seguro } from './rng';
 
 export type Alerta = 'nenhum' | 'baixo' | 'zerado';
 
@@ -42,22 +44,20 @@ export interface GeometriaBarra {
   estados: Icone[];
 }
 
-const clamp01 = (v: number): number => (v > 1 ? 1 : v > 0 ? v : 0);
-
 export function geometriaBarra(
   e: { fome: number; sede: number; sono: number; vida: number; icones: readonly Icone[] },
   rastro: number,
   alertaBaixo: number,
 ): GeometriaBarra {
-  const vida = clamp01(e.vida);
+  const vida = clamp01Seguro(e.vida);
   const terco = vida / 3;
   const trechos = NECESSIDADES.map((nome, i): TrechoBarra => {
     const v = Math.max(0, e[nome]);
-    const cheio = vida > 0 ? clamp01(v / vida) : 0;
+    const cheio = vida > 0 ? clamp01Seguro(v / vida) : 0;
     const alerta: Alerta = v <= 0 ? 'zerado' : cheio < alertaBaixo ? 'baixo' : 'nenhum';
     return { nome, inicio: i * terco, largura: terco, cheio, alerta };
   });
-  return { sombra: 1, vida, rastro: Math.max(vida, clamp01(rastro)), trechos, estados: [...e.icones] };
+  return { sombra: 1, vida, rastro: Math.max(vida, clamp01Seguro(rastro)), trechos, estados: [...e.icones] };
 }
 
 /** O rastro claro da vida: o valor onde ele termina e quanto ainda segura. */
@@ -72,7 +72,7 @@ export interface Rastro {
 export const GOLPE = 0.01;
 
 export function rastroInicial(vida = 1): Rastro {
-  return { valor: clamp01(vida), seguraS: 0, vidaAntes: clamp01(vida) };
+  return { valor: clamp01Seguro(vida), seguraS: 0, vidaAntes: clamp01Seguro(vida) };
 }
 
 /**
@@ -81,7 +81,7 @@ export function rastroInicial(vida = 1): Rastro {
  * a vida em ~`caiS`.
  */
 export function passoRastro(r: Rastro, vida: number, dt: number, seguraS: number, caiS: number): Rastro {
-  const v = clamp01(vida);
+  const v = clamp01Seguro(vida);
   if (v >= r.valor) return { valor: v, seguraS: 0, vidaAntes: v };
   // Só um golpe (≥ `GOLPE` num passo) renova o tempo; o dreno contínuo não.
   let segura = v < r.vidaAntes - GOLPE ? seguraS : r.seguraS;
@@ -145,7 +145,7 @@ export interface FormaFisica {
 export function formaFisica(d: DefsBarraFisica, larguraPx: number, vida: number): FormaFisica {
   const h = d.altura_px;
   const W = Math.max(0, larguraPx);
-  const w = W * clamp01(vida);
+  const w = W * clamp01Seguro(vida);
   const raioMax = (lado: number, alto: number): number => Math.max(0, Math.min(lado / 2, alto / 2));
   const rCorpo = Math.min(d.raio_corpo_px, raioMax(w, h));
   const mLado = Math.min(d.margem_lado_px, w * d.margem_lado_max_vida);
@@ -273,17 +273,8 @@ export const CORES_BARRA = {
 } as const;
 export type CorBarra = keyof typeof CORES_BARRA;
 
-type Rgb = [number, number, number];
 type Hsl = [number, number, number];
 
-export function hexParaRgb(hex: string): Rgb {
-  const n = parseInt(hex.slice(1, 7), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-export function rgbParaHex([r, g, b]: Rgb): string {
-  const c = (v: number): string => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0');
-  return `#${c(r)}${c(g)}${c(b)}`;
-}
 export function rgbParaHsl([r, g, b]: Rgb): Hsl {
   const R = r / 255, G = g / 255, B = b / 255;
   const max = Math.max(R, G, B), min = Math.min(R, G, B);
@@ -350,7 +341,7 @@ export function tonar(cor: string, tom: TomBioma, d: DefsTomBarra): string {
  * sumiria no arredondamento e a cor pararia longe do alvo.
  */
 export function misturarTom(a: TomBioma, b: TomBioma, t: number): TomBioma {
-  const k = clamp01(t);
+  const k = clamp01Seguro(t);
   const ca = rgbDoMatiz(a.puxa > 0 ? a.matiz : b.matiz);
   const cb = rgbDoMatiz(b.puxa > 0 ? b.matiz : a.matiz);
   return {

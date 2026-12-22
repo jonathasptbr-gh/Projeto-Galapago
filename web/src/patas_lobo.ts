@@ -13,8 +13,7 @@
 
 import * as THREE from 'three';
 import {
-  CLIPE_LOBO_GALOPE,
-  CLIPE_LOBO_PASSO,
+  CLIPES_LOBO,
   ritmoDoClipe,
   ToquePatas,
   type AmostraPata,
@@ -186,9 +185,6 @@ function criarTrava(root: THREE.Object3D, pernas: Perna[]): (desvio: ArrayLike<n
     }
   };
 }
-
-/** Velocidade natural (u/s) de cada clipe de marcha do lobo (L17). */
-const CLIPES_LOBO: Record<string, { natural: number }> = { Walk: CLIPE_LOBO_PASSO, Gallop: CLIPE_LOBO_GALOPE };
 
 /**
  * L17/B30: o ritmo do clipe do lobo com o corpo a `vel` (u/s): a pata no

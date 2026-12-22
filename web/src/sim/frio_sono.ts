@@ -16,6 +16,8 @@
  *   molha na hora; seca sozinho.
  */
 
+import { clamp01 } from './rng';
+
 export interface DefsFrioSono {
   /** E3b: o toque no animal a faz deitar com o sono abaixo disto (de dia)… */
   sono_toque_dia: number;
@@ -27,7 +29,7 @@ export interface DefsFrioSono {
   horas_para_descansar: number;
   /** Multiplicador do sono sob copa cheia ou na toca (a copa parcial interpola). */
   fator_abrigo_sono: number;
-  /** Fator de fome e sede dormindo (no lugar do `fator_acao`). */
+  /** Fator de fome e sede dormindo, sobre o gasto `parado` de `gasto_dia`. */
   fator_dormindo: number;
   /** Abaixo desta temperatura sentida (°C) acende o ícone de frio. */
   limiar_c: number;
@@ -83,22 +85,22 @@ export interface Ambiente {
 
 /** Quanto ela está abrigada: 1 na toca, a copa por cima no resto. */
 export function abrigoDe(a: Pick<Ambiente, 'copa' | 'toca'>): number {
-  return a.toca ? 1 : Math.min(1, Math.max(0, a.copa));
+  return a.toca ? 1 : clamp01(a.copa);
 }
 
 /** E5b: o abrigo da chuva — a toca, a copa por cima ou a mata do chão (a maior). */
 export function abrigoDaChuva(a: Pick<Ambiente, 'copa' | 'toca' | 'mata'>, d: Pick<DefsFrioSono, 'mata_abrigo_chuva'>): number {
-  return Math.max(abrigoDe(a), Math.min(1, Math.max(0, a.mata ?? 0)) * d.mata_abrigo_chuva);
+  return Math.max(abrigoDe(a), clamp01(a.mata ?? 0) * d.mata_abrigo_chuva);
 }
 
 /** Temperatura sentida (°C): ar + lugar − molhado + abrigo. */
 export function temperaturaSentida(a: Ambiente, molhado: number, d: DefsFrioSono): number {
-  return a.arC + a.lugarC - Math.min(1, Math.max(0, molhado)) * d.molhado_c + abrigoDe(a) * d.abrigo_c;
+  return a.arC + a.lugarC - clamp01(molhado) * d.molhado_c + abrigoDe(a) * d.abrigo_c;
 }
 
 /** Temperatura sentida para o CALOR (°C): ar + lugar − molhado − sombra. */
 export function temperaturaDoCalor(a: Ambiente, molhado: number, d: DefsFrioSono): number {
-  return a.arC + a.lugarC - Math.min(1, Math.max(0, molhado)) * d.molhado_c - abrigoDe(a) * d.abrigo_calor_c;
+  return a.arC + a.lugarC - clamp01(molhado) * d.molhado_c - abrigoDe(a) * d.abrigo_calor_c;
 }
 
 /** Um passo do molhado (`dt` em segundos reais). */
@@ -106,7 +108,7 @@ export function passoMolhado(molhado: number, a: Ambiente, dt: number, d: DefsFr
   if (a.aguaProf >= d.agua_molha) return 1;
   const chuva = a.toca ? 0 : Math.max(0, a.chuva) * (1 - abrigoDaChuva(a, d));
   const v = molhado + (chuva / d.chuva_molha_s - 1 / d.secar_s) * dt;
-  return Math.min(1, Math.max(0, v));
+  return clamp01(v);
 }
 
 /** Multiplicador da recuperação do sono pelo abrigo. */

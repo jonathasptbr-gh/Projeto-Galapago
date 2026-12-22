@@ -20,9 +20,10 @@
 
 import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
-import { habitatEm, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { clamp01 } from './rng';
+import { celulasDoAnel, entre, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
-import { DEFS_REACAO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
+import { DEFS_REACAO, FogoPerto, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
 
@@ -243,11 +244,10 @@ export class CenarioVivo {
   private readonly manchas = new Map<string, { flor: boolean; x: number; z: number; plantas: Planta[] }>();
   private refazS = 0;
   private chaveRefeita = '';
-  /** R18: o relógio da sessão (s), os queimados (id → quando voltam) e os pontos de fogo recentes. */
+  /** R18: o relógio da sessão (s), os queimados (id → quando voltam) e o fogo. */
   private relogio = 0;
   private readonly fora = new Map<string, number>();
-  private readonly fogos: { x: number; z: number; s: number }[] = [];
-  private fogoCelulasS = 0;
+  private readonly fogo = new FogoPerto();
   queimados = 0;
   /** R18c: a presença de cada espécie no clima, suavizada no tempo. */
   readonly presenca = new PresencaClima();
@@ -353,24 +353,17 @@ export class CenarioVivo {
   private refazerManchas(x: number, z: number, m: MundoCena, posicao: number): void {
     const M = this.defs.manchas;
     const cel = M.celula_m, r = M.raio_m;
-    const i0 = Math.floor((x - r) / cel), i1 = Math.floor((x + r) / cel);
-    const k0 = Math.floor((z - r) / cel), k1 = Math.floor((z + r) / cel);
     // Só refaz quando muda a célula dela ou a posição na roda (a virada anda devagar).
     const chave = `${Math.floor(x / cel)},${Math.floor(z / cel)},${Math.round(posicao * 200)}`;
     if (chave === this.chaveRefeita) return;
     this.chaveRefeita = chave;
     const achadas: { d: number; plantas: Planta[] }[] = [];
     const floridos: { x: number; z: number }[] = [];
-    for (let i = i0; i <= i1; i++) {
-      for (let k = k0; k <= k1; k++) {
-        const cx = (i + 0.5) * cel, cz = (k + 0.5) * cel;
-        const d = Math.hypot(cx - x, cz - z);
-        if (d > r) continue;
-        const mc = this.manchaDaCelula(i, k, m, posicao);
-        if (!mc) continue;
-        achadas.push({ d, plantas: mc.plantas });
-        if (mc.flor) floridos.push({ x: mc.x, z: mc.z });
-      }
+    for (const { i, k, d } of celulasDoAnel(x, z, r, cel)) {
+      const mc = this.manchaDaCelula(i, k, m, posicao);
+      if (!mc) continue;
+      achadas.push({ d, plantas: mc.plantas });
+      if (mc.flor) floridos.push({ x: mc.x, z: mc.z });
     }
     achadas.sort((a, b) => a.d - b.d);
     const plantas: Planta[] = [];
@@ -435,15 +428,9 @@ export class CenarioVivo {
 
   private refazerSeres(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {
     const P = this.defs.populacao;
-    const cel = P.celula_m, r = P.raio_m;
     const desejados: { d: number; s: Ser }[] = [];
-    const i0 = Math.floor((x - r) / cel), i1 = Math.floor((x + r) / cel);
-    const k0 = Math.floor((z - r) / cel), k1 = Math.floor((z + r) / cel);
-    for (let i = i0; i <= i1; i++) {
-      for (let k = k0; k <= k1; k++) {
-        if (Math.hypot((i + 0.5) * cel - x, (k + 0.5) * cel - z) > r) continue;
-        for (const s of this.seresDaCelula(i, k, m, ctx)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
-      }
+    for (const { i, k } of celulasDoAnel(x, z, P.raio_m, P.celula_m)) {
+      for (const s of this.seresDaCelula(i, k, m, ctx)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
     }
     desejados.sort((a, b) => a.d - b.d);
     const ficam = new Set<string>();
@@ -452,7 +439,7 @@ export class CenarioVivo {
       if (s.teste) {
         // O de teste sai longe dela ou fora da hora (vagalume de dia, voador de noite).
         const foraDaHora = s.esp === 'vagalume' ? !ctx.noite : s.esp !== 'esquilo' && ctx.noite;
-        if (Math.hypot(s.x - x, s.z - z) > r || foraDaHora) this.seres.delete(id);
+        if (Math.hypot(s.x - x, s.z - z) > P.raio_m || foraDaHora) this.seres.delete(id);
         continue;
       }
       // O esquilo em fuga termina de subir (e o que está no buraco sai daqui); o resto sai se a regra não o quer mais.
@@ -595,22 +582,22 @@ export class CenarioVivo {
         naCasca(s);
         if (s.sobe > s.alvo.sobe) return;
         s.alvo = null;
-        s.pausaS = sorteioDoSer(s, s.n++, E.desce.pausa_s);
+        s.pausaS = entre(E.desce.pausa_s, sorteioDoBicho(s.fase, s.n++));
         return;
       }
       if (!andar(s, s.alvo.x, s.alvo.z, E.volta.ms * dt)) return;
       s.alvo = null;
-      s.pausaS = sorteioDoSer(s, s.n++, E.volta.pausa_s);
+      s.pausaS = entre(E.volta.pausa_s, sorteioDoBicho(s.fase, s.n++));
       return;
     }
     if ((s.pausaS -= dt) > 0) return;
     if (s.sobe > 0) {
-      s.alvo = { x: s.x, z: s.z, sobe: Math.max(0, s.sobe - sorteioDoSer(s, s.n++, E.desce.passo_m)) };
+      s.alvo = { x: s.x, z: s.z, sobe: Math.max(0, s.sobe - entre(E.desce.passo_m, sorteioDoBicho(s.fase, s.n++))) };
       return;
     }
     const dc = Math.hypot(s.casaX - s.x, s.casaZ - s.z);
     if (dc < 0.05) return;
-    const l = Math.min(dc, sorteioDoSer(s, s.n++, E.volta.passo_m));
+    const l = Math.min(dc, entre(E.volta.passo_m, sorteioDoBicho(s.fase, s.n++)));
     s.alvo = { x: s.x + ((s.casaX - s.x) / dc) * l, z: s.z + ((s.casaZ - s.z) / dc) * l, sobe: 0 };
   }
 
@@ -621,7 +608,7 @@ export class CenarioVivo {
    */
   abalo(a: Abalo): void {
     const R = DEFS_REACAO;
-    if (a.tipo === 'fogo') this.fogos.push({ x: a.x, z: a.z, s: R.queima_s });
+    if (a.tipo === 'fogo') this.fogo.marcar(a.x, a.z);
     const raio = raioDoAbalo(a, R);
     for (const s of this.seres.values()) {
       if (Math.hypot(s.x - a.x, s.z - a.z) > raio) continue;
@@ -638,20 +625,12 @@ export class CenarioVivo {
    * queimado volta em `volta_queimado_s` s.
    */
   private passoDoFogo(dt: number, m: MundoCena): void {
-    const R = DEFS_REACAO;
-    for (let i = this.fogos.length - 1; i >= 0; i--) if ((this.fogos[i].s -= dt) <= 0) this.fogos.splice(i, 1);
-    let celulas = false;
-    if (m.queimando && (this.fogoCelulasS -= dt) <= 0) {
-      this.fogoCelulasS = 0.25;
-      celulas = true;
-    }
-    if (!this.fogos.length && !celulas) return;
+    if (!this.fogo.passo(dt, m)) return;
     for (const [id, s] of this.seres) {
       if (s.esp === 'esquilo' && s.sobe > 1) continue;
-      const perto = this.fogos.some((f) => Math.hypot(s.x - f.x, s.z - f.z) < R.queima_m);
-      if (!perto && !(celulas && m.queimando!(s.x, s.z))) continue;
+      if (!this.fogo.queima(s.x, s.z, m)) continue;
       this.seres.delete(id);
-      if (!s.teste) this.fora.set(id, this.relogio + R.volta_queimado_s);
+      if (!s.teste) this.fora.set(id, this.relogio + DEFS_REACAO.volta_queimado_s);
       this.queimados++;
     }
     if (this.fora.size > 2000) for (const [id, t] of this.fora) if (t <= this.relogio) this.fora.delete(id);
@@ -710,7 +689,7 @@ function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: numbe
 
 /** R18c: o raio do tronco (m) a `h` m do chão: afina ~25 % até 3 m (o pé engrossado do R7 embaixo). */
 export function raioDoTroncoEm(raioBase: number, h: number): number {
-  return raioBase * (1 - 0.25 * Math.min(1, Math.max(0, h) / 3));
+  return raioBase * (1 - 0.25 * clamp01(h / 3));
 }
 
 /**
@@ -730,12 +709,6 @@ export function naCasca(s: Ser): void {
   const r = raioDoTroncoEm(s.trR, s.sobe) + CASCA_M;
   s.x = s.trX + Math.cos(s.ang) * r;
   s.z = s.trZ + Math.sin(s.ang) * r;
-}
-
-/** R18c: um sorteio fixo do ser (sem `Math.random`) dentro de `[a, b]`. */
-function sorteioDoSer(s: Ser, n: number, [a, b]: readonly [number, number]): number {
-  const v = Math.sin(s.fase * 91.7 + n * 12.9898) * 43758.5453;
-  return a + (b - a) * (v - Math.floor(v));
 }
 
 /** Anda até `(tx, tz)`; `true` quando chegou. */

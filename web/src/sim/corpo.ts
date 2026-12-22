@@ -46,7 +46,7 @@ import {
   v2,
   wrapPi,
 } from './vec';
-import { Rng } from './rng';
+import { Rng, smoothstep } from './rng';
 import { type Camada, Mundo, REGRA_RELEVO, SUPERFICIE } from './mundo';
 import {
   arcosPontos,
@@ -996,7 +996,7 @@ export class Corpo {
   /** Quanto da velocidade vale AGORA: 0,15 → 1,0 em `_rampaS()`, smoothstep. */
   _fatorRampa(): number {
     const u = clamp(this._rampaT / this._rampaS(), 0, 1);
-    return 0.15 + 0.85 * (u * u * (3 - 2 * u));
+    return 0.15 + 0.85 * smoothstep(0, 1, u);
   }
 
   /**

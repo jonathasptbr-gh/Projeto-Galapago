@@ -31,7 +31,7 @@
  * relógio real. A mesma sequência de chamadas dá as mesmas pegadas.
  */
 
-import { clamp01 } from './rng';
+import { clamp01, smoothstep } from './rng';
 import { PROF_NADO } from './agua';
 
 /** Patas: 0 dianteira esquerda, 1 dianteira direita, 2 traseira esquerda, 3 traseira direita. */
@@ -76,6 +76,8 @@ export function marchaDoClipe(base: Omit<MarchaPatas, 'passada'>, natural: numbe
  */
 export const CLIPE_LOBO_PASSO = { ciclo: 1.0417, velocidade: 28 / 32, natural: 0.55, pouso: 0.048 };
 export const CLIPE_LOBO_GALOPE = { ciclo: 0.5417, velocidade: 110 / 32, natural: 2.0, pouso: 0.185 };
+/** Os clipes de marcha do lobo pelo nome no GLB. */
+export const CLIPES_LOBO: Readonly<Record<string, Readonly<typeof CLIPE_LOBO_PASSO> | undefined>> = { Walk: CLIPE_LOBO_PASSO, Gallop: CLIPE_LOBO_GALOPE };
 
 /**
  * L17: na troca entre dois clipes de marcha, em que fase (0..1) o novo entra
@@ -83,8 +85,7 @@ export const CLIPE_LOBO_GALOPE = { ciclo: 0.5417, velocidade: 110 / 32, natural:
  * pousa (`pouso`) fica casada. `null` se algum não for de marcha do lobo.
  */
 export function faseNaTroca(de: string, faseDe: number, para: string): number | null {
-  const clipes: Record<string, { pouso: number }> = { Walk: CLIPE_LOBO_PASSO, Gallop: CLIPE_LOBO_GALOPE };
-  const a = clipes[de], b = clipes[para];
+  const a = CLIPES_LOBO[de], b = CLIPES_LOBO[para];
   if (!a || !b || !Number.isFinite(faseDe)) return null;
   const f = faseDe - a.pouso + b.pouso;
   return f - Math.floor(f);
@@ -551,15 +552,11 @@ export class Pegadas {
  */
 export function lamaDaBeira(beira: number, altura: number, causa: number): number {
   if (!(beira >= 0.001) || beira > 1.2) return 0;
-  const passo = (a: number, b: number, x: number) => {
-    const t = clamp01((x - a) / (b - a));
-    return t * t * (3 - 2 * t);
-  };
   const dist = (1 - beira) * 2;
-  const c = passo(0.32, 0.55, causa);
+  const c = smoothstep(0.32, 0.55, causa);
   if (c <= 0) return 0;
-  const zona = 1 - passo(0.04, 0.12, altura);
-  const plano = 1 - passo(0.6, 1.7, dist);
-  const sob = 1 - passo(0.18, 0.38, -dist);
+  const zona = 1 - smoothstep(0.04, 0.12, altura);
+  const plano = 1 - smoothstep(0.6, 1.7, dist);
+  const sob = 1 - smoothstep(0.18, 0.38, -dist);
   return c * zona * plano * sob * 0.85;
 }

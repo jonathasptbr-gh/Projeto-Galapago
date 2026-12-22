@@ -117,9 +117,11 @@ const vazio = (): ResultadoPerigo => ({ dano: 0, causa: null, fome: 0, eventos: 
 /** Desvios tentados quando o caminho reto está fechado (água funda, rocha). */
 const DESVIOS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
 
-/** Anda `passo` m na direção (dx, dz), contornando o que não é livre. */
-function mover(b: Bicho, dx: number, dz: number, passo: number, q: ConsultasPerigo): boolean {
-  if (!(passo > 0)) return false;
+/** Anda `passo` m na direção (dx, dz), contornando o que não é livre (a presa e os caçadores). */
+export function moverContornando(
+  b: { x: number; z: number; rumo: number }, dx: number, dz: number, passo: number, q: Pick<ConsultasPerigo, 'livre'>,
+): boolean {
+  if (!(passo > 0) || Math.hypot(dx, dz) < 1e-9) return false;
   const base = Math.atan2(dz, dx);
   for (const d of DESVIOS) {
     const a = base + d;
@@ -249,7 +251,7 @@ export class Perigo {
           s.vagarT = this.rng.range(1.5, 3.5);
           s.rumo = this.rng.range(0, Math.PI * 2);
         }
-        if (!mover(s, Math.cos(s.rumo), Math.sin(s.rumo), d.velocidade_vagar * dt, q)) s.vagarT = 0;
+        if (!moverContornando(s, Math.cos(s.rumo), Math.sin(s.rumo), d.velocidade_vagar * dt, q)) s.vagarT = 0;
         return;
       }
     }
@@ -268,7 +270,7 @@ export class Perigo {
       }
     }
     const v = s.estado === 'fugindo' ? d.velocidade_fuga : d.velocidade_cansada;
-    mover(s, dx, dz, v * dt, q);
+    moverContornando(s, dx, dz, v * dt, q);
   }
 }
 

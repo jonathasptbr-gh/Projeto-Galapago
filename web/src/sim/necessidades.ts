@@ -25,6 +25,7 @@ import type { DefsComer } from './comer';
 import type { DefsFrioSono } from './frio_sono';
 import type { DefsFases } from './fases';
 import type { DefsAfinidade, DefsInstinto } from './instinto';
+import { clamp01, clamp01Seguro } from './rng';
 
 export type Necessidade = 'fome' | 'sede' | 'sono';
 export const NECESSIDADES: readonly Necessidade[] = ['fome', 'sede', 'sono'];
@@ -130,8 +131,6 @@ export function acaoDoCorpo(c: { nadando: boolean; correndo: boolean; andando: b
   return c.trotando ? 'trote' : 'andando';
 }
 
-const clamp01 = (v: number): number => (v > 1 ? 1 : v > 0 ? v : 0);
-
 /** E5c: a barra no save (`sim/salvar_vida`). */
 export interface EstadoNecessidades {
   fome: number;
@@ -206,7 +205,7 @@ export class Necessidades {
       if (falta > 0) {
         this.frio = true;
         // E5b: molhada, o frio dói mais (o "começa mais cedo" é a sentida, `molhado_c`).
-        const molhado = Math.min(1, Math.max(0, amb.molhado ?? 0));
+        const molhado = clamp01(amb.molhado ?? 0);
         dano += (fs.frio_vida_dia * dias * (1 + molhado * fs.frio_molhado_dano_x)) / this.resistenciaFrio;
         this.fome -= (falta * fs.frio_fome_dia_por_grau * dias * this.x('frio', 'fome')) / this.resistenciaFrio;
         icone = 'frio';
@@ -251,7 +250,7 @@ export class Necessidades {
     // Sono zerado: apaga; sozinha, só acorda com o sono cheio (até a caixa).
     this.apertar();
     if (this.sono <= 0) this.apagada = true;
-    else if (this.apagada && this.sono >= clamp01(this.vida) - 1e-9) this.apagada = false;
+    else if (this.apagada && this.sono >= clamp01Seguro(this.vida) - 1e-9) this.apagada = false;
     if (this.vida <= 0) {
       if (!zeradas.length && icone) this.causa = icone;
       this.morta = true;
@@ -262,7 +261,7 @@ export class Necessidades {
 
   /** A caixa ferida aperta a linha: nenhum trecho passa da vida. */
   private apertar(): void {
-    const teto = clamp01(this.vida);
+    const teto = clamp01Seguro(this.vida);
     if (this.fome > teto) this.fome = teto;
     if (this.sede > teto) this.sede = teto;
     if (this.sono > teto) this.sono = teto;
@@ -335,19 +334,19 @@ export class Necessidades {
    */
   comer(fome: number, sede = 0): void {
     if (this.morta) return;
-    this.fome = Math.min(clamp01(this.vida), this.fome + Math.max(0, fome));
-    if (sede > 0) this.sede = Math.min(clamp01(this.vida), this.sede + sede);
+    this.fome = Math.min(clamp01Seguro(this.vida), this.fome + Math.max(0, fome));
+    if (sede > 0) this.sede = Math.min(clamp01Seguro(this.vida), this.sede + sede);
   }
 
   /** E2: beber `dt` segundos a `porSegundo` de sede por segundo (até a vida). */
   beber(dt: number, porSegundo: number): void {
     if (this.morta || !(dt > 0)) return;
-    this.sede = Math.min(clamp01(this.vida), this.sede + dt * porSegundo);
+    this.sede = Math.min(clamp01Seguro(this.vida), this.sede + dt * porSegundo);
   }
 
   /** Teste: enche os três trechos até a caixa (a vida volta sozinha depois) e apaga os ícones. */
   repor(): void {
-    const teto = clamp01(this.vida);
+    const teto = clamp01Seguro(this.vida);
     this.fome = teto;
     this.sede = teto;
     this.sono = teto;
@@ -379,7 +378,6 @@ export class Necessidades {
     return r;
   }
 
-  /** Para o registro e a HUD. */
   /** E5c: o que vai ao save (a morta não vai: a morte apaga a vida guardada). */
   exportar(): EstadoNecessidades {
     return { fome: this.fome, sede: this.sede, sono: this.sono, vida: this.vida, venenoS: this.venenoS, queimaduraS: this.queimaduraS, apagada: this.apagada };
@@ -401,6 +399,7 @@ export class Necessidades {
     this.causaDano = null;
   }
 
+  /** Para o registro e a HUD. */
   estado(): { fome: number; sede: number; sono: number; vida: number; morta: boolean; icones: Icone[]; apagada: boolean } {
     const r = (v: number) => Number(v.toFixed(3));
     return { fome: r(this.fome), sede: r(this.sede), sono: r(this.sono), vida: r(this.vida), morta: this.morta, icones: this.icones(), apagada: this.apagada };

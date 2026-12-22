@@ -27,7 +27,6 @@ import {
   coresNoTom,
   contraste,
   difMatiz,
-  hexParaRgb,
   passoTom,
   rgbParaHsl,
   tomDoBioma,
@@ -36,6 +35,7 @@ import {
   type Retangulo,
   type TomBioma,
 } from '../src/sim/barra';
+import { hexParaRgb } from '../src/sim/cor';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';

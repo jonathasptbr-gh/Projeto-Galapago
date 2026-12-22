@@ -10,6 +10,8 @@
  *   primeiro toque (regra de autoplay dos navegadores).
  */
 
+import { clamp01, smoothstep } from './rng';
+
 export type TipoPasso = 'grama' | 'terra' | 'pedra' | 'folhas' | 'neve' | 'agua' | 'lama';
 
 /** O que há no chão sob a criatura (pesos 0..1 da janela e da superfície). */
@@ -64,16 +66,8 @@ export function ganhoPorDistancia(d: number, c: Readonly<Distancia>): number {
   if (!Number.isFinite(d) || d >= c.max) return 0;
   if (d <= c.ref) return 1;
   const inv = c.ref / (c.ref + c.queda * (d - c.ref));
-  const inicioFim = c.max * 0.7;
-  const t = d <= inicioFim ? 0 : (d - inicioFim) / (c.max - inicioFim);
-  return inv * (1 - t * t * (3 - 2 * t));
+  return inv * (1 - smoothstep(c.max * 0.7, c.max, d));
 }
-
-const liso = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const limitar = (x: number): number => Math.min(1, Math.max(0, x));
 
 export interface FaixaLuz {
   luz_ini: number;
@@ -114,12 +108,12 @@ export interface MixAmbiente {
  * chuva e na ventania; insetos e sapos tomam a noite (os sapos perto da água).
  */
 export function mixAmbiente(e: Readonly<EntradaAmbiente>, d: Readonly<DefsAmbiente>): MixAmbiente {
-  const forca = limitar((e.vento - d.vento.minimo) / (d.vento.maximo - d.vento.minimo));
-  const chuva = limitar(e.chuva);
-  const dia = liso(d.passaros.luz_ini, d.passaros.luz_cheia, e.luzSolar);
-  const noite = 1 - liso(d.insetos.luz_ini, d.insetos.luz_cheia, e.luzSolar);
-  const calaVento = 1 - liso(0.55, 0.9, forca);
-  const agua = Number.isFinite(e.distAgua) ? 1 - liso(d.sapos.perto_agua_m * 0.4, d.sapos.perto_agua_m, e.distAgua) : 0;
+  const forca = clamp01((e.vento - d.vento.minimo) / (d.vento.maximo - d.vento.minimo));
+  const chuva = clamp01(e.chuva);
+  const dia = smoothstep(d.passaros.luz_ini, d.passaros.luz_cheia, e.luzSolar);
+  const noite = 1 - smoothstep(d.insetos.luz_ini, d.insetos.luz_cheia, e.luzSolar);
+  const calaVento = 1 - smoothstep(0.55, 0.9, forca);
+  const agua = Number.isFinite(e.distAgua) ? 1 - smoothstep(d.sapos.perto_agua_m * 0.4, d.sapos.perto_agua_m, e.distAgua) : 0;
   return {
     vento: 0.15 + 0.85 * forca,
     taxaVento: d.vento.taxa_min + (d.vento.taxa_max - d.vento.taxa_min) * forca,
@@ -132,7 +126,7 @@ export function mixAmbiente(e: Readonly<EntradaAmbiente>, d: Readonly<DefsAmbien
 
 /** Rio (correnteza) ou lago (parado), pela velocidade da corrente no ponto. */
 export function aguaCorrente(corrente: number, limiarRio: number): number {
-  return liso(limiarRio * 0.3, limiarRio, corrente);
+  return smoothstep(limiarRio * 0.3, limiarRio, corrente);
 }
 
 /**
@@ -343,13 +337,13 @@ export function lerPrefsSom(ler: (chave: string) => string | null, padrao: Reado
   const temVolume = ler(CHAVE_SOM_VOLUME) !== null && Number.isFinite(v);
   return {
     ligado: l === '1' ? true : l === '0' ? false : padrao.ligado,
-    volume: temVolume ? limitar(v) : padrao.volume,
+    volume: temVolume ? clamp01(v) : padrao.volume,
   };
 }
 
 export function gravarPrefsSom(p: Readonly<PrefsSom>, gravar: (chave: string, valor: string) => unknown): void {
   gravar(CHAVE_SOM_LIGADO, p.ligado ? '1' : '0');
-  gravar(CHAVE_SOM_VOLUME, String(Math.round(limitar(p.volume) * 100) / 100));
+  gravar(CHAVE_SOM_VOLUME, String(Math.round(clamp01(p.volume) * 100) / 100));
 }
 
 /**
@@ -377,7 +371,7 @@ export function rotuloSom(ligado: boolean): string {
 }
 
 export function rotuloVolume(volume: number): string {
-  return `${Math.round(limitar(volume) * 100)} %`;
+  return `${Math.round(clamp01(volume) * 100)} %`;
 }
 
 /** A sequência do TESTAR SONS (⚙ › TESTES DA VERSÃO): cada som, um por vez. */

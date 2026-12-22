@@ -16,6 +16,7 @@
  */
 import type { EstadoCiclo } from './fases';
 import type { EstadoNecessidades } from './necessidades';
+import { clamp01 } from './rng';
 
 /** Chave única do `localStorage` (o número de versão também vai dentro). */
 export const CHAVE_VIDA = 'galapago-vida-v1';
@@ -102,10 +103,10 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
           venenoS: finito(n.venenoS) ? n.venenoS : 0, queimaduraS: finito(n.queimaduraS) ? n.queimaduraS : 0, apagada: n.apagada === true,
         },
         ciclo: s.ciclo as unknown as EstadoCiclo,
-        afinidade: Math.min(1, Math.max(0, s.afinidade)),
+        afinidade: clamp01(s.afinidade),
         recusas,
         dormindo: s.dormindo === true,
-        molhado: finito(s.molhado) ? Math.min(1, Math.max(0, s.molhado)) : 0,
+        molhado: finito(s.molhado) ? clamp01(s.molhado) : 0,
       },
       relogioS: bruto.relogioS,
       posicao,

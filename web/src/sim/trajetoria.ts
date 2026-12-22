@@ -1,3 +1,4 @@
+import { clamp01 } from './rng';
 import { type Vec2, distance, dot, lerp, same, sub } from './vec';
 
 export function simplificar(pontos: Vec2[], tolerancia: number): Vec2[] {
@@ -29,7 +30,7 @@ function distanciaReta(p: Vec2, a: Vec2, b: Vec2): number {
   const ab = sub(b, a);
   const l2 = dot(ab, ab);
   if (l2 < 0.000001) return distance(p, a);
-  const t = Math.min(1, Math.max(0, dot(sub(p, a), ab) / l2));
+  const t = clamp01(dot(sub(p, a), ab) / l2);
   return distance(p, lerp(a, b, t));
 }
 
