@@ -19,6 +19,11 @@ export function aVista(p: PontoXZ, x: number, z: number, yaw: number): boolean {
   return Math.abs(dx * c - dz * s) <= VISTA.lado && Math.abs(dx * s + dz * c) <= VISTA.fundo;
 }
 
+/** `p` fica além dela, do lado oposto ao da câmera? */
+export function aFrente(p: PontoXZ, x: number, z: number, yaw: number): boolean {
+  return (p.x - x) * Math.sin(yaw) + (p.z - z) * Math.cos(yaw) < 0;
+}
+
 /**
  * O ponto a `dist` m do alvo, no rumo `rumo` (o ângulo de (sen, cos), como o
  * yaw) ou no mais próximo dele que seja `livre`; `null` se nenhum em volta é.

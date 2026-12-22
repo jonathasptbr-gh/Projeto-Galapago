@@ -4,7 +4,7 @@
  * procura na janela, pelas células, o ponto mais perto de onde ela está. B54:
  * só serve o ponto com árvore na tela.
  */
-import { aVista } from '../lugar_a_vista';
+import { aFrente, aVista } from '../lugar_a_vista';
 import type { MapaGerado } from './janela';
 import { aguaComBordaEm } from './relevo';
 import { mataEm } from './beira_plantas';
@@ -19,18 +19,18 @@ export const BEIRA_FAIXA: readonly [number, number] = [1.2, 2.6];
 export const MATA_LUGAR = 0.6;
 /** Árvores na tela, no mínimo. */
 export const ARVORES_A_VISTA: Readonly<Record<LugarMata, number>> = { meio: 3, beira: 1, lago: 1 };
-/** Longe do tronco (m): ela não nasce dentro dele. */
-const LONGE_DO_TRONCO = 1.2;
 
 /**
  * O ponto de mata mais perto de `(x, z)` na janela (mundo), ou `null`. `meio`:
  * célula de floresta longe da água; `beira`: terra rente a um rio (não lago)
  * com a mata chegando nele; `lago`: terra rente a um lago, em qualquer bioma.
  * Nos três, `ARVORES_A_VISTA` das `arvores` aparecem na tela com a câmera no
- * giro `yaw`.
+ * giro `yaw`, uma delas ao menos à frente (a que fica entre ela e a câmera pode
+ * sumir no cone). `livre`: ela cabe ali, fora de árvore, pedra e tronco.
  */
 export function lugarNaMata(
   mapa: MapaGerado, qual: LugarMata, x: number, z: number, arvores: readonly { x: number; z: number }[], yaw: number,
+  livre: (x: number, z: number) => boolean,
 ): { x: number; z: number } | null {
   const sem = mapa.semente;
   const cand: Array<[number, number, number]> = [];
@@ -44,8 +44,8 @@ export function lugarNaMata(
   }
   cand.sort((a, b) => a[0] - b[0]);
   for (const [, px, pz] of cand) {
-    if (arvores.some((a) => Math.hypot(a.x - px, a.z - pz) < LONGE_DO_TRONCO)) continue;
-    if (arvores.filter((a) => aVista(a, px, pz, yaw)).length < ARVORES_A_VISTA[qual]) continue;
+    const naTela = arvores.filter((a) => aVista(a, px, pz, yaw));
+    if (naTela.length < ARVORES_A_VISTA[qual] || !naTela.some((a) => aFrente(a, px, pz, yaw)) || !livre(px, pz)) continue;
     if (qual !== 'lago' && mataEm(px, pz, sem) < MATA_LUGAR) continue;
     const { borda } = aguaComBordaEm(px, pz, sem);
     if (qual === 'meio') {

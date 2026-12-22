@@ -69,7 +69,7 @@ Dados: `mapa_testes.json`
 - `agua_no_chao` no começo de cada medição mostra a tempestade que chegou mais molhada.
 - A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada. No fim, ao cancelar ou com o app no fundo, volta ao save do jogador com COPIAR RESULTADO DO MAPA. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 
-Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Estação nova ou mudada passa por `b54_lugares.test.ts`, que confere o lugar com o nome.
+Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Estação nova ou mudada passa por `b54_lugares.test.ts`, que confere o lugar com o nome (do campo florido, só que é seco e sem árvore; as flores, não).
 
 ## Testes da versão
 
@@ -91,7 +91,7 @@ Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox
 - **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago. O rótulo diz o achado e a distância, ou que não há.
 - A maioria procura na janela carregada. Caída e ponte são raras: sem nenhuma, o animal vai aonde a regra do mapa põe uma, e se aperta de novo.
 - **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência, sol baixo na troca de faixa.
-- Lugar novo usa regra (o mais perto que cumpre), não coordenada: o que o nome promete aparece na tela no giro de agora (`aVista`), ela fica no seco (`pontoAoLado`), e sem lugar assim o botão avisa.
+- Lugar novo usa regra (o mais perto que cumpre), não coordenada: o que o nome promete aparece na tela no giro de agora e no zoom de partida (`aVista`; mata e lago voltam a ele), ela fica no seco e fora de pedra e tronco (`chaoLivre`), e sem lugar assim o botão avisa.
 
 ## Censo de visibilidade
 

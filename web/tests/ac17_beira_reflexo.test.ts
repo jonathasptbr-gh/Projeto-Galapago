@@ -13,7 +13,7 @@ describe('AC17 — LEVAR À BEIRA DO LAGO COM ÁRVORES', () => {
       { x: 8, z: 5 }, // na margem de lá
       { x: -20, z: 0 }, // longe da água
     ];
-    const r = beiraComReflexo(arvores, 25, 0, { x: 1, z: 0 }, (x) => lago(x), sim)!;
+    const r = beiraComReflexo(arvores, 25, 0, { x: 1, z: 0 }, (x) => lago(x), sim, sim)!;
     expect(r.arvore).toEqual({ x: 8, z: 5 });
     expect(lago(r.lobo.x)).toBe(0);
     expect(r.lobo.x).toBeGreaterThan(14);
@@ -23,17 +23,18 @@ describe('AC17 — LEVAR À BEIRA DO LAGO COM ÁRVORES', () => {
   });
 
   it('a câmera do outro lado escolhe a outra margem', () => {
-    const r = beiraComReflexo([{ x: 8, z: 0 }, { x: 16, z: 0 }], 14, 0, { x: -1, z: 0 }, (x) => lago(x), sim)!;
+    const r = beiraComReflexo([{ x: 8, z: 0 }, { x: 16, z: 0 }], 14, 0, { x: -1, z: 0 }, (x) => lago(x), sim, sim)!;
     expect(r.arvore.x).toBe(16);
     expect(r.lobo.x).toBeLessThan(10);
   });
 
   it('sem árvore na beira, árvore dentro da água, lago largo demais ou estreito demais: nada', () => {
-    expect(beiraComReflexo([{ x: 0, z: 0 }], 0, 0, { x: 1, z: 0 }, (x) => lago(x), sim)).toBeNull();
-    expect(beiraComReflexo([{ x: 12, z: 0 }], 0, 0, { x: 1, z: 0 }, (x) => lago(x), sim)).toBeNull();
-    expect(beiraComReflexo([{ x: 8, z: 0 }], 0, 0, { x: 1, z: 0 }, (x) => (x >= 10 && x <= 18 ? 1 : 0), sim), 'a árvore fora da tela').toBeNull();
-    expect(beiraComReflexo([{ x: 8, z: 0 }], 0, 0, { x: 1, z: 0 }, (x) => (x >= 10 && x <= 11 ? 1 : 0), sim)).toBeNull();
-    expect(beiraComReflexo([{ x: 8, z: 0 }], 25, 0, { x: 1, z: 0 }, (x) => lago(x), () => false), 'rio').toBeNull();
-    expect(beiraComReflexo([{ x: 8, z: 0 }], 500, 0, { x: 1, z: 0 }, (x) => lago(x), sim)).toBeNull();
+    expect(beiraComReflexo([{ x: 0, z: 0 }], 0, 0, { x: 1, z: 0 }, (x) => lago(x), sim, sim)).toBeNull();
+    expect(beiraComReflexo([{ x: 12, z: 0 }], 0, 0, { x: 1, z: 0 }, (x) => lago(x), sim, sim)).toBeNull();
+    expect(beiraComReflexo([{ x: 8, z: 0 }], 0, 0, { x: 1, z: 0 }, (x) => (x >= 10 && x <= 18 ? 1 : 0), sim, sim), 'a árvore fora da tela').toBeNull();
+    expect(beiraComReflexo([{ x: 8, z: 0 }], 0, 0, { x: 1, z: 0 }, (x) => (x >= 10 && x <= 11 ? 1 : 0), sim, sim)).toBeNull();
+    expect(beiraComReflexo([{ x: 8, z: 0 }], 25, 0, { x: 1, z: 0 }, (x) => lago(x), () => false, sim), 'rio').toBeNull();
+    expect(beiraComReflexo([{ x: 8, z: 0 }], 25, 0, { x: 1, z: 0 }, (x) => lago(x), sim, () => false), 'pedra no lugar dela').toBeNull();
+    expect(beiraComReflexo([{ x: 8, z: 0 }], 500, 0, { x: 1, z: 0 }, (x) => lago(x), sim, sim)).toBeNull();
   });
 });

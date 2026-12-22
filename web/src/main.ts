@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CameraRig, aproximacao } from './controls';
+import { ALTURA_CAMERA_MAX, CameraRig, aproximacao } from './controls';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
@@ -2453,6 +2453,13 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR A UMA MOITA: NADA PERTO';
     return;
   }
+  // B54: posta ao lado, ela só anda o último metro; a pé desde longe podia parar no caminho.
+  const ao = pontoAoLado(p, p.raio + 1, rig.yaw, chaoLivre);
+  if (!ao) {
+    b.textContent = 'LEVAR A UMA MOITA: A MAIS PERTO NÃO TEM CHÃO LIVRE EM VOLTA';
+    return;
+  }
+  porNoPonto(ao.x, ao.z);
   moverPara([simDeMundo(p.x, p.z)]);
   b.textContent = `LEVAR A UMA MOITA: ${NOME_ABRIGO[p.especie] ?? p.especie.toUpperCase()} A ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M`;
 });
@@ -2482,12 +2489,13 @@ for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA M
     const b = ev.currentTarget as HTMLElement;
     if (!corpo || !mapaJanela) return;
     const aqui = paraCena(corpo.pos);
-    const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z, arvoresDaJanela(mapaJanela), rig.yaw);
+    const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z, arvoresDaJanela(mapaJanela), rig.yaw, chaoLivre);
     if (!p) {
       b.textContent = `${nome}: NENHUM NA JANELA`;
       return;
     }
     porNoPonto(p.x, p.z);
+    rig.setHeight(ALTURA_CAMERA_MAX);
     b.textContent = `${nome}: ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M · ${CHAO_MATA.fator}×`;
   });
 }
@@ -2499,7 +2507,7 @@ document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   // Do lado da câmera se der, no seco (B54: o salgueiro da margem a punha na água).
   const ao = aoLadoDoMaisPerto(arvoresDaJanela(mapaJanela).filter((a) => a.especie === 'salgueiro' && !a.especieF1), aqui, 3, rig.yaw);
   if (!ao) {
-    b.textContent = 'LEVAR A UM SALGUEIRO: NENHUM NA JANELA';
+    b.textContent = 'LEVAR A UM SALGUEIRO: NENHUM COM CHÃO LIVRE NA JANELA';
     return;
   }
   porNoPonto(ao.x, ao.z);
@@ -2512,11 +2520,16 @@ document.getElementById('testeLagoArvores')?.addEventListener('click', (ev) => {
   if (!corpo || !mapaJanela) return;
   const aqui = paraCena(corpo.pos), arvores = arvoresDaJanela(mapaJanela), semente = mapaJanela.semente;
   const r = beiraComReflexo(arvores, aqui.x, aqui.z,
-    { x: Math.sin(rig.yaw), z: Math.cos(rig.yaw) }, profundidadeAguaEm, (x, z) => aguaFixaEm(x, z, semente)?.tipo === 'lago');
+    { x: Math.sin(rig.yaw), z: Math.cos(rig.yaw) }, profundidadeAguaEm, (x, z) => aguaFixaEm(x, z, semente)?.tipo === 'lago', chaoLivre);
+  // a árvore prometida aparece no zoom de partida
+  if (r) rig.setHeight(ALTURA_CAMERA_MAX);
   if (!r) {
     // B54: sem árvore do outro lado da água, a margem de lago com árvore na tela.
-    const p = lugarNaMata(mapaJanela, 'lago', aqui.x, aqui.z, arvores, rig.yaw);
-    if (p) porNoPonto(p.x, p.z);
+    const p = lugarNaMata(mapaJanela, 'lago', aqui.x, aqui.z, arvores, rig.yaw, chaoLivre);
+    if (p) {
+      porNoPonto(p.x, p.z);
+      rig.setHeight(ALTURA_CAMERA_MAX);
+    }
     b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${p ? `${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M (SEM REFLEXO)` : 'NENHUMA NA JANELA'}`;
     return;
   }
@@ -2582,7 +2595,7 @@ document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => 
   // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
   const ao = aoLadoDoMaisPerto(arvoresDeFrutoPerto(aqui.x, aqui.z, 80), aqui, 2.5, rig.yaw + Math.PI);
   if (!ao) {
-    b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA PERTO';
+    b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA COM CHÃO LIVRE PERTO';
     return;
   }
   porNoPonto(ao.x, ao.z);
