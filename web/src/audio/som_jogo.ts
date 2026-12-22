@@ -7,7 +7,7 @@
  * perto), pássaros de dia, insetos e sapos à noite, fogo (posicional).
  * Sem música e sem os sons do caçador e da interface (por enquanto).
  */
-import defsJson from '../data/audio.json';
+import defsJson from '../../../dados/audio.json';
 import { gravarPreferencia, lerPreferencia } from '../armazenamento';
 import {
   aguaCorrente, aguaMaisPerta, BatidaPassada, contatoNosEventos, Dor, EstadoSom, escolherPasso, Folego,

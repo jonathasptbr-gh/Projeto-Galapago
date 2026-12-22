@@ -9,7 +9,7 @@ import { Ceu } from '../src/ceu_view';
 import type { World } from '../src/world';
 import { Tempo } from '../src/sim/tempo';
 import type { EstadoClima } from '../src/sim/clima';
-import calendario from '../src/data/calendario.json';
+import calendario from '../../dados/calendario.json';
 import { PALETA_AGUA_INTERIOR } from '../src/terreno_relevo_view';
 
 /**

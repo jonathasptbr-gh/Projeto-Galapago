@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import aguaJson from '../src/data/agua.json';
+import aguaJson from '../../dados/agua.json';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { SELO_RELEVO, aplicarEdicoes, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { copasDeBuffer, estaticoDaJanela } from '../src/sim/mapa/estatico_janela';

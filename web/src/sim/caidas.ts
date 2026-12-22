@@ -19,7 +19,7 @@
  */
 import { COMPRIMENTO_CAIDO, COPA_CAIDA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
 import { hash2 } from './mapa/ruido';
-import caidasJson from '../data/caidas.json';
+import caidasJson from '../../../dados/caidas.json';
 
 /**
  * B49: a densidade das caídas e a raridade da ponte (`dados/caidas.json`):

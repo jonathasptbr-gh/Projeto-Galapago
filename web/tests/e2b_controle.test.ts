@@ -10,10 +10,10 @@ import {
 import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
 import { Perigo, type DefsPerigo } from '../src/sim/perigo';
 import { distance, v2 } from '../src/sim/vec';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
-import necessidadesJson from '../src/data/necessidades.json';
-import perigoJson from '../src/data/perigo.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
+import necessidadesJson from '../../dados/necessidades.json';
+import perigoJson from '../../dados/perigo.json';
 
 // E2b — toque, marca e habilidades por gesto (docs/conceito/nucleo.md#toque-marca-e-habilidades).
 const acoes = acoesJson as unknown as Defs;

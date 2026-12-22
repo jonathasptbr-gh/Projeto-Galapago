@@ -7,7 +7,7 @@ import {
 } from '../src/sim/frutos';
 import { criarMaterialFruto } from '../src/frutos_view';
 import { criarUniformesPassagem } from '../src/flora_vento';
-import cameraJson from '../src/data/camera3d.json';
+import cameraJson from '../../dados/camera3d.json';
 
 /**
  * CAM1: o fruto no galho some junto com a copa da árvore dele quando o animal

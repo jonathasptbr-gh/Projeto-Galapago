@@ -6,7 +6,7 @@ import { SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from '../src/sim/fogo_janela';
 import { Rng } from '../src/sim/rng';
 import { biomaFogoDoRotulo, fichaDaCelula } from '../src/sim/fogo';
-import fogoJson from '../src/data/fogo.json';
+import fogoJson from '../../dados/fogo.json';
 
 const S = 42;
 const [OX, OZ] = origemDoSelo(S);

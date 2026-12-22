@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import aguaJson from '../src/data/agua.json';
-import terrenosJson from '../src/data/terrenos.json';
+import aguaJson from '../../dados/agua.json';
+import terrenosJson from '../../dados/terrenos.json';
 import {
   aguaSobreSelo,
   campoAguaDaJanela,

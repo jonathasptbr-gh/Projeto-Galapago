@@ -7,8 +7,8 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import calendarioJson from '../src/data/calendario.json';
-import particulasJson from '../src/data/particulas.json';
+import calendarioJson from '../../dados/calendario.json';
+import particulasJson from '../../dados/particulas.json';
 import { Particulas } from '../src/particulas_view';
 import type { EstadoClima } from '../src/sim/clima';
 import { Tempo, type CalendarioConfig } from '../src/sim/tempo';

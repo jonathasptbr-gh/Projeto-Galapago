@@ -7,7 +7,7 @@ import { NOMES_ESTILO_CHAO, matiz } from '../src/estilo_chao';
 import { ESTILO_PADRAO } from '../src/estilo';
 import { criarNuvens } from '../src/nuvens';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 
 /**
  * CHÃO E GRAMA PINTADOS (E5 do estilo). Sem GPU: o patch roda sobre o fonte

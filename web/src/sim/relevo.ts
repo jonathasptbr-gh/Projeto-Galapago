@@ -5,9 +5,8 @@
  * quanto ela levanta (neve, lama) e afunda (vala da trilha, só na neve) mora
  * no shader de lá, e é ele que vale. Aqui fica só o que a CPU também lê:
  *
- * - `lerVolume`: resolve `dados/superficie.json` → `visual.volume` (cópia em
- *   `web/src/data/`) contra o `PADRAO`, que repete os MESMOS valores, no
- *   padrão de `sim/superficie.ts` e `sim/folhagem.ts`; o desenho lê por aqui.
+ * - `lerVolume`: resolve `dados/superficie.json` → `visual.volume`
+ *   contra o `PADRAO`, que repete os MESMOS valores, no padrão de `sim/superficie.ts` e `sim/folhagem.ts`; o desenho lê por aqui.
  * - `cobreLama`: quanto a lama cobre o chão onde a neve ainda não cobre, com
  *   a mesma borda `smoothstep` do shader; as pegadas de lama leem por aqui.
  *

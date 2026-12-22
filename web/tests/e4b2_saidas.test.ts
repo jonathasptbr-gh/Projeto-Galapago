@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import perigoJson from '../src/data/perigo.json';
+import perigoJson from '../../dados/perigo.json';
 import {
   Cacadores, chanceIntimidar,
   type Cacador, type ConsultasCacador, type DefsCacadores, type JogadorCacador,

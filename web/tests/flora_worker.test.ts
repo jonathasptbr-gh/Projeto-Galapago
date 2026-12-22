@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import floraJson from '../public/data/flora.json';
 import f1Json from '../public/data/flora_f1.json';
-import folhagemJson from '../src/data/folhagem.json';
-import camera3dJson from '../src/data/camera3d.json';
+import folhagemJson from '../../dados/folhagem.json';
+import camera3dJson from '../../dados/camera3d.json';
 import {
   craterasDoChunk,
   criarSistemaFlora,

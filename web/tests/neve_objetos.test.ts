@@ -6,7 +6,7 @@ import {
   lerNeveObjetos,
   NEVE_PADRAO,
 } from '../src/neve_objetos';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 
 /**
  * Neve nos objetos (2026-11-30): o patch é um `onBeforeCompile` num Lambert que

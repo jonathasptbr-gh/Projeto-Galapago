@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import fonte from '../../dados/fogo.json';
-import copia from '../src/data/fogo.json';
 import { Agua } from '../src/sim/agua';
 import {
   AMBIENTE_NEUTRO,
@@ -55,8 +54,7 @@ function queimadas(f: Fogo, filtro: (x: number, z: number) => boolean = () => tr
 }
 
 describe('ficha de combustível e dados', () => {
-  it('dados/fogo.json é igual à cópia do web e tem as seções do PADRAO', () => {
-    expect(copia).toEqual(fonte);
+  it('dados/fogo.json tem as seções do PADRAO', () => {
     for (const k of Object.keys(PADRAO)) expect(fonte).toHaveProperty(k);
     expect(fonte.camadas.capim.rebrota_dias).toBeLessThan(fonte.camadas.arbusto.rebrota_dias);
     expect(fonte.camadas.arbusto.rebrota_dias).toBe(7);

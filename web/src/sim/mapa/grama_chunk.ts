@@ -15,7 +15,7 @@
  * Puro: sem `three`, DOM ou `Math.random`; roda no Worker.
  */
 
-import superficieJson from '../../data/superficie.json';
+import superficieJson from '../../../../dados/superficie.json';
 import {
   instanciarGrama,
   prepararCamposGrama,

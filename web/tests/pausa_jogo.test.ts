@@ -5,9 +5,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import calendarioJson from '../src/data/calendario.json';
-import folhagemJson from '../src/data/folhagem.json';
-import superficieJson from '../src/data/superficie.json';
+import calendarioJson from '../../dados/calendario.json';
+import folhagemJson from '../../dados/folhagem.json';
+import superficieJson from '../../dados/superficie.json';
 import type { EstadoClima } from '../src/sim/clima';
 import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula } from '../src/sim/fogo';
 import { raioDaTempestade } from '../src/sim/fogo_janela';

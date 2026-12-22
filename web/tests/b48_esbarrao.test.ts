@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Colisor, colisoresDe, corridaContraArvore } from '../src/sim/contato';
 import { Esbarrao } from '../src/sim/derrubar';

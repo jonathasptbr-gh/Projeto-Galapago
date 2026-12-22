@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import camera3dJson from '../src/data/camera3d.json';
-import folhagemJson from '../src/data/folhagem.json';
+import camera3dJson from '../../dados/camera3d.json';
+import folhagemJson from '../../dados/folhagem.json';
 import registro from '../../dados/flora_especies.json';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
 import { gerarVegetacao, type VegetacaoMapa } from '../src/sim/mapa/vegetacao';

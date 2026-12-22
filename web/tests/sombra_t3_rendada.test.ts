@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import camera3dJson from '../src/data/camera3d.json';
-import folhagemJson from '../src/data/folhagem.json';
+import camera3dJson from '../../dados/camera3d.json';
+import folhagemJson from '../../dados/folhagem.json';
 import type { ChaoUniforms } from '../src/chao_view';
 import { ajustarCartoesT3, lerContornosT3, validarFloraT3 } from '../src/copa_t3_view';
 import { geometriaDaSombraSimples, simplificarCopaDaSombra } from '../src/copa_sombra_simples';

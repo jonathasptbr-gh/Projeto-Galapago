@@ -16,7 +16,7 @@ import {
   VIZINHOS,
 } from '../src/sim/agua';
 import { type Vec2, clamp, distance, length, lerp, normalized } from '../src/sim/vec';
-import aguaJson from '../src/data/agua.json';
+import aguaJson from '../../dados/agua.json';
 
 /**
  * Porte de `testes/test_agua.gd`: o campo de água de grade (conserva, desce a

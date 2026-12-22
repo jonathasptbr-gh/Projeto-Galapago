@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fatorSensibilidade, Gestos, type EventoGesto } from '../src/sim/gestos';
 import { traduzir } from '../src/sim/comandos';
-import gestosJson from '../src/data/gestos.json';
+import gestosJson from '../../dados/gestos.json';
 import { type Vec2, v2 } from '../src/sim/vec';
 
 const cfg = gestosJson as unknown as {

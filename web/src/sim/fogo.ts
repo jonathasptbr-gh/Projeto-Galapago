@@ -39,7 +39,7 @@
  * `copiarSobreposicaoDe`, como na água. A memória permanente da queimada
  * (fauna, população) é da G4.
  *
- * Números de design em `web/src/data/fogo.json`; o `PADRAO` repete os mesmos
+ * Números de design em `dados/fogo.json`; o `PADRAO` repete os mesmos
  * valores (cfg ausente, parcial ou inválido não quebra).
  */
 

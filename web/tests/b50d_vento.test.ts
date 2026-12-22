@@ -20,7 +20,7 @@ import {
   LINHA_CURVA, LINHA_DIFUSA, LINHA_ESPIRAL_RAIO, MAX_LINHAS, PONTOS_LINHA, VentoVisivel,
   desvioDaLinha, difusaoDaLinha, type AmostraChao, type QuadroVentoVisivel,
 } from '../src/sim/vento_visivel';
-import dados from '../src/data/vento_visivel.json';
+import dados from '../../dados/vento_visivel.json';
 
 const QUADRO = 1 / 60;
 const dir = { x: 1, z: 0 };

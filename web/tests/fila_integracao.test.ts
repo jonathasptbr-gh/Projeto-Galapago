@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import terrenosJson from '../src/data/terrenos.json';
-import aguaJson from '../src/data/agua.json';
+import terrenosJson from '../../dados/terrenos.json';
+import aguaJson from '../../dados/agua.json';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import type { Terrenos } from '../src/sim/mundo';

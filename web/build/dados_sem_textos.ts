@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite';
 
-/** Os JSON de design: a fonte (`dados/`) e as cópias (`web/src/data/`). */
-const DADOS = /\/(?:dados|src\/data)\/[^/?]+\.json$/;
+/** Os JSON de design (`dados/`). */
+const DADOS = /\/dados\/[^/?]+\.json$/;
 
 /** O valor sem as chaves que começam com `_` (textos para quem edita), em toda a árvore. */
 export function semTextos(valor: unknown): unknown {

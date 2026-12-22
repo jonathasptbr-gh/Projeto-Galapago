@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import aguaJson from '../src/data/agua.json';
+import aguaJson from '../../dados/agua.json';
 import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import perigoJson from './data/perigo.json';
+import perigoJson from '../../dados/perigo.json';
 import { Perigo, passoDoPerigo, type ConsultasPerigo, type DefsPerigo, type JogadorPerigo } from './sim/perigo';
 import {
   Cacadores, ESPECIES, tratoDaDieta, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie,

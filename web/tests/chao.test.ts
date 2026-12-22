@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { criarChao, VISUAL_PADRAO } from '../src/chao_view';
 import { comSombraDeNuvens, criarNuvens } from '../src/nuvens';
 import { Superficie } from '../src/sim/superficie';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 
 /**
  * A camada de desenho do chão (C4) é um PATCH de shader, então o teste prova a

@@ -10,9 +10,9 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import superficieJson from '../src/data/superficie.json';
-import camera3dJson from '../src/data/camera3d.json';
-import folhagemJson from '../src/data/folhagem.json';
+import superficieJson from '../../dados/superficie.json';
+import camera3dJson from '../../dados/camera3d.json';
+import folhagemJson from '../../dados/folhagem.json';
 import { criarSistemaGrama } from '../src/grama_view';
 import { comSombraDeNuvens, criarNuvens } from '../src/nuvens';
 import { criarChao, type ChaoUniforms } from '../src/chao_view';

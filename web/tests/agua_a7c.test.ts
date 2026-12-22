@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import superficieJson from '../src/data/superficie.json';
-import calendarioJson from '../src/data/calendario.json';
+import superficieJson from '../../dados/superficie.json';
+import calendarioJson from '../../dados/calendario.json';
 /** Segundos de jogo por segundo real (item 5: dia de ~6,4 min ⇒ ~224). */
 const S_JOGO = 86400 / calendarioJson.escala.segundos_reais_por_dia;
 import { Agua, ESCOA_MIN, PASSOS_GOTA } from '../src/sim/agua';

@@ -4,7 +4,7 @@ import { criarChao } from '../src/chao_view';
 import { criarGrama } from './ferramentas/grama_janela';
 import { CARTAO_LADO, texturaCartaoPintada } from '../src/grama_textura';
 import { criarNuvens } from '../src/nuvens';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 import { X0 } from '../src/sim/natureza';
 
 /**

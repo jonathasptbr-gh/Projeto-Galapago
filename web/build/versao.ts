@@ -7,7 +7,7 @@ import { join } from 'node:path';
  * - S (série, mudança grande) vem de `web/versao.json`, editado à mão quando o
  *   operador decide subir a série;
  * - P (correções e incrementos) é contado pelo git: commits que tocam o que
- *   entra no build (`web/` menos `FORA_DO_BUILD`) desde o último commit que
+ *   entra no build (`dados/` e `web/` menos `FORA_DO_BUILD`) desde o último commit que
  *   mudou `web/versao.json`, somados a `patchInicial` desse arquivo (o marco
  *   que mantém o número sem voltar quando a contagem muda; zera com a série).
  *   Commit só de docs ou só de teste não muda a versão: o jogo é o mesmo.
@@ -85,7 +85,7 @@ function contarPatch(dirWeb: string): { patch: number | null; motivo?: string } 
   // Sem merges: o merge de integração (gerência juntando duas frentes) não é
   // mudança nova do jogo; contá-lo faria a versão pular sem nada novo.
   const fora = FORA_DO_BUILD.map(p => `:(exclude)${p}`);
-  const patch = Number(git(dirWeb, ['rev-list', '--count', '--no-merges', `${base}..HEAD`, '--', '.', ...fora]));
+  const patch = Number(git(dirWeb, ['rev-list', '--count', '--no-merges', `${base}..HEAD`, '--', '.', '../dados', ...fora]));
   return { patch };
 }
 

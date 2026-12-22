@@ -310,7 +310,7 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
   }
 
   // ESPELHO e DADOS (aviso): cada .ts de web/src e cada dados/*.json com uma seção dona.
-  const fontes = [...caminhos].filter(f => /^web\/src\/.+\.ts$/.test(f) && !f.startsWith('web/src/data/')).map(f => f.slice('web/src/'.length));
+  const fontes = [...caminhos].filter(f => /^web\/src\/.+\.ts$/.test(f)).map(f => f.slice('web/src/'.length));
   const dados = [...caminhos].filter(f => /^dados\/.+\.json$/.test(f)).map(f => f.slice('dados/'.length));
   const donos = { Arquivos: new Map(), Dados: new Map() };
   for (const [arquivo, texto] of arquivos) {

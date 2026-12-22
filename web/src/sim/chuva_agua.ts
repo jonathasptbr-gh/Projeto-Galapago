@@ -21,7 +21,7 @@
 import { clamp, type Vec2i } from './vec';
 import type { Agua } from './agua';
 import { ruidoValor, smoothstep } from './mapa/ruido';
-import aguaJson from '../data/agua.json';
+import aguaJson from '../../../dados/agua.json';
 
 /** Passos por ciclo: cada célula recebe um pulso a cada `CICLO_CHUVA` passos. */
 export const CICLO_CHUVA = 9;

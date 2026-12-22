@@ -10,8 +10,8 @@ import { INCLINACAO_MAX, orientarAve, poseDoPassaro, type AveDesenhada } from '.
 import { Clima, opcoesDeForcar, type ClimaConfig } from '../src/sim/clima';
 import { Tempo, type CalendarioConfig } from '../src/sim/tempo';
 import { raioDoTroncoEmPe } from '../src/sim/contato';
-import calendarioJson from '../src/data/calendario.json';
-import climaJson from '../src/data/clima.json';
+import calendarioJson from '../../dados/calendario.json';
+import climaJson from '../../dados/clima.json';
 
 /**
  * R18c (TG1, operador 2026-12-18): o voo aponta para onde vai e o corpo

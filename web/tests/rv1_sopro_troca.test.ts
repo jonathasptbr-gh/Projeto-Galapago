@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import acoesJson from '../src/data/acoes.json';
+import acoesJson from '../../dados/acoes.json';
 import { PX_CELULA } from '../src/streaming_comum';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { SOPRO_VIDA_ARVORE, passoDoSoproDoBote, soproDoBote, type SoproDoBote } from '../src/sim/sopro';

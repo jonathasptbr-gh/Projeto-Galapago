@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import {
   DEFINE_INVARIANTE,

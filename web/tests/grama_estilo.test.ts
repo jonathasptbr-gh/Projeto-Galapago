@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import estiloJson from '../src/data/estilo.json';
-import superficieJson from '../src/data/superficie.json';
+import estiloJson from '../../dados/estilo.json';
+import superficieJson from '../../dados/superficie.json';
 import { lerEstilo } from '../src/estilo';
 import { GLSL_ESTILO_CHAO } from '../src/estilo_chao';
 import {

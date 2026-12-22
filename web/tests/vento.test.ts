@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vento } from '../src/sim/vento';
 import { type Vec2, dot, length, mul } from '../src/sim/vec';
-import ventoJson from '../src/data/vento.json';
+import ventoJson from '../../dados/vento.json';
 
 /**
  * Porte de `testes/test_vento.gd`: a regra pura — brisa, rajadas que varrem o

@@ -39,8 +39,8 @@ import { criarChao } from '../src/chao_view';
 import { geometriaCartao, geometriaCerdas } from '../src/grama_view';
 import { criarGrama } from './ferramentas/grama_janela';
 import { CARTAO_LADO } from '../src/grama_textura';
-import superficieJson from '../src/data/superficie.json';
-import terrenosJson from '../src/data/terrenos.json';
+import superficieJson from '../../dados/superficie.json';
+import terrenosJson from '../../dados/terrenos.json';
 
 /**
  * A grama volumétrica tem duas metades: a lista de tufos/cartões/flores

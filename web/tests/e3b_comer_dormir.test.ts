@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import defsJson from '../src/data/necessidades.json';
-import perigoJson from '../src/data/perigo.json';
-import calendario from '../src/data/calendario.json';
+import defsJson from '../../dados/necessidades.json';
+import perigoJson from '../../dados/perigo.json';
+import calendario from '../../dados/calendario.json';
 import { Necessidades, fraseDaMorte, type DefsNecessidades } from '../src/sim/necessidades';
 import { decidirComer, fomeDaMordida, sedeDaMordida } from '../src/sim/comer';
 import { decidirDormir, podeDormirPorToque } from '../src/sim/frio_sono';

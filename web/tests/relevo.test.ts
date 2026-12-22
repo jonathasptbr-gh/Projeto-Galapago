@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { cobreLama, lerVolume, PADRAO, type Volume } from '../src/sim/relevo';
 import { criarChao } from '../src/chao_view';
 import { criarRelevo } from '../src/relevo_view';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 
 /**
  * Relevo volumétrico (C6): a conta de quanto a casca levanta mora no shader;

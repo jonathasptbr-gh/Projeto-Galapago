@@ -1,6 +1,6 @@
 import { type Vec2, type Vec2i, cellKey, distance, lerp } from './vec';
 import { alturaEm as alturaDoCampo, inclinacaoEm, type CampoNiveis } from './niveis';
-import relevoJson from '../data/relevo.json';
+import relevoJson from '../../../dados/relevo.json';
 
 export const SUPERFICIE = 'superficie';
 export const SUBSOLO = 'subsolo';

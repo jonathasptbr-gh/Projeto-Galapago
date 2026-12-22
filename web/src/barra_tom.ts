@@ -1,4 +1,4 @@
-import necessidadesJson from './data/necessidades.json';
+import necessidadesJson from '../../dados/necessidades.json';
 import { coresNoTom, passoTom, rgbParaHex, tomDoBioma, type DefsTomBarra, type LugarBarraTopo, type TomBioma } from './sim/barra';
 
 /**

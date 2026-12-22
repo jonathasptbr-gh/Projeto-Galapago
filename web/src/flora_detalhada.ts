@@ -85,7 +85,7 @@ import {
   type TipoFlora,
   TIPOS_FLORA,
 } from './sim/flora_plano';
-import superficieJson from './data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 import { urlDoArquivo } from './arquivos';
 import { OTIM } from './otim';
 import { registrarRecorteFlora } from './recorte_flora';

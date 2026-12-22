@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import terrenosJson from '../src/data/terrenos.json';
-import aguaJson from '../src/data/agua.json';
+import terrenosJson from '../../dados/terrenos.json';
+import aguaJson from '../../dados/agua.json';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
 import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
 import type { Terrenos } from '../src/sim/mundo';

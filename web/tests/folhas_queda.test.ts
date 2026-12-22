@@ -5,7 +5,7 @@ import { copasParaParticulas, gerarVegetacaoDaJanela, origemDoSelo } from '../sr
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { alturaVisivel } from '../src/sim/mapa/estatico_janela';
 import { distribuirFolhas, type CopaDaFolha } from '../src/sim/folhas_queda';
-import particulasJson from '../src/data/particulas.json';
+import particulasJson from '../../dados/particulas.json';
 
 /**
  * As folhas do outono caem das árvores da janela, do alto da copa ao chão da

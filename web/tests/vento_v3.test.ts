@@ -7,8 +7,8 @@
  *   verdade: carimbo da pata, meia-vida da pegada e relógio do jogo).
  */
 import { describe, expect, it } from 'vitest';
-import superficieJson from '../src/data/superficie.json';
-import calendarioJson from '../src/data/calendario.json';
+import superficieJson from '../../dados/superficie.json';
+import calendarioJson from '../../dados/calendario.json';
 import { Superficie, type SuperficieConfig } from '../src/sim/superficie';
 import type { EstadoClima } from '../src/sim/clima';
 import { Passagem, PASSAGEM_VIDA } from '../src/sim/passagem';

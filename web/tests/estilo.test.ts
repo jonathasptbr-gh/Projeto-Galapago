@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import fonte from '../../dados/estilo.json';
-import copia from '../src/data/estilo.json';
 import { ESTILO_PADRAO, feixesDoHorario, lerEstilo } from '../src/estilo';
 
 describe('estilo visual (E1–E2)', () => {
-  it('dados/estilo.json é igual à cópia do web e lê sem cair no padrão', () => {
-    expect(copia).toEqual(fonte);
+  it('dados/estilo.json lê sem cair no padrão', () => {
     const cfg = lerEstilo(fonte);
     expect(cfg).toEqual(ESTILO_PADRAO);
     const raiz = fonte as unknown as Record<string, Record<string, unknown>>;

@@ -10,8 +10,8 @@ import { Mundo, REGRA_RELEVO, type Terrenos } from '../src/sim/mundo';
 import { criarCampoNiveis } from '../src/sim/niveis';
 import { Rng } from '../src/sim/rng';
 import { v2 } from '../src/sim/vec';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 
 const terrenos = terrenosJson as unknown as Terrenos;
 const acoes = acoesJson as unknown as Defs;

@@ -28,7 +28,7 @@ import { Rng } from './rng';
 import { SOPRO_VELOCIDADE, SOPRO_VIDA, soproEm } from './sopro';
 import { partesDoVento, rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
-import dadosVento from '../data/vento_visivel.json';
+import dadosVento from '../../../dados/vento_visivel.json';
 
 /** A rajada (escala das bandas da grama) em que as linhas começam a aparecer. */
 export const LIMIAR_RAJADA = 0.7;

@@ -25,8 +25,7 @@ pintado, luz de ilustração), fechado na E8 do
 ## O visual do jogo
 
 Os números do visual estão em [`dados/estilo.json`](../../dados/estilo.json)
-(cópia em `web/src/data/`, lida por
-[`estilo.ts`](../../web/src/estilo.ts)). O que se escolhe nas opções é o
+(lido por [`estilo.ts`](../../web/src/estilo.ts)). O que se escolhe nas opções é o
 **perfil de qualidade** (abaixo). O visual cobre luz, cor, sombra, atmosfera,
 as copas das árvores, o chão da mata (samambaia, pedra, tronco caído), o chão
 e a grama, a água, o céu e o material da criatura:

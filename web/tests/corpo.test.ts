@@ -6,8 +6,8 @@ import { type ObjetoMapa, type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mu
 import { Rng } from '../src/sim/rng';
 import { comprimento } from '../src/sim/trajetoria';
 import { type Vec2, add, distance, dot, normalized, sub, v2, wrapPi } from '../src/sim/vec';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 
 // Porte de `testes/test_corpo.gd`. O mapa de teste é pequeno e fixo, como no
 // original; a semente do `Rng` é trocada logo depois do `new Corpo`.

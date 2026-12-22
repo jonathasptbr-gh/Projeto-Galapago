@@ -1,7 +1,7 @@
 import { criarLeitorPatas } from './patas_lobo';
 import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import type { WolfActor } from './world';
-import necessidadesJson from './data/necessidades.json';
+import necessidadesJson from '../../dados/necessidades.json';
 import {
   CHAVE_SOBREVIVENCIA,
   ICONES,

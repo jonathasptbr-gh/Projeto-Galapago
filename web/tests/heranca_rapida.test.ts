@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import terrenosJson from '../src/data/terrenos.json';
-import aguaJson from '../src/data/agua.json';
-import fogoJson from '../src/data/fogo.json';
+import terrenosJson from '../../dados/terrenos.json';
+import aguaJson from '../../dados/agua.json';
+import fogoJson from '../../dados/fogo.json';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
 import type { Terrenos } from '../src/sim/mundo';
 import type { EstadoClima } from '../src/sim/clima';

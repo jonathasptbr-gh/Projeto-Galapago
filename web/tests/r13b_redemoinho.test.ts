@@ -6,8 +6,7 @@ import {
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { dadosDoSopro } from '../src/sim/sopro';
 import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
-import dados from '../src/data/vento_visivel.json';
-import dadosRaiz from '../../dados/vento_visivel.json';
+import dados from '../../dados/vento_visivel.json';
 
 const campo = (): AmostraChao => ({
   agua: false, y: 0.3, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0,
@@ -119,7 +118,6 @@ describe('R13b — folhas do sopro em redemoinho e linhas em véu', () => {
   });
 
   it('as linhas em véu: o estilo vem dos dados, translúcido e de borda suave', () => {
-    expect(dados).toEqual(dadosRaiz);
     expect(LINHAS_R13B).toEqual({
       opacidade: dados.linhas_r13b.opacidade,
       larguraCss: dados.linhas_r13b.largura_css,

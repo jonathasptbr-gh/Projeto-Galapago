@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 import { RAIO_CAIDO, formasDeCaidas } from '../src/sim/caidas';
 import { COMPRIMENTO_CAIDO } from '../src/sim/caidos_malha';
 import {

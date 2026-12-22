@@ -13,7 +13,7 @@ import { CARTAO_JUNCO, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
 import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { repartir } from '../src/sim/mapa/grama_chunk';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 import { OTIM } from '../src/otim';
 
 /** Faixas opacas (alfa ≥ 128) da linha `y` da coluna do junco num nível. */

@@ -55,8 +55,7 @@ import { lerVolume, type Volume } from './sim/relevo';
  * dela (onde o deslocamento é ~0, na borda do descarte): o `factor -2` a puxa
  * para a câmera no teste de profundidade.
  *
- * Números de desenho: `dados/superficie.json` → `visual.volume` (cópia em
- * `web/src/data/`); a reserva mora em `sim/relevo.ts` (`PADRAO`).
+ * Números de desenho: `dados/superficie.json` → `visual.volume`; a reserva mora em `sim/relevo.ts` (`PADRAO`).
  */
 
 /**

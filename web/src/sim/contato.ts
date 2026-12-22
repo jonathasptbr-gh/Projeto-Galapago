@@ -36,7 +36,7 @@
  */
 
 import { type Vec2, add, distance, dot, length, mul, normalized, sub } from './vec';
-import acoesJson from '../data/acoes.json';
+import acoesJson from '../../../dados/acoes.json';
 import { eixoDaCaida } from './caidas';
 
 export type TipoColisor = 'arvore' | 'pedra' | 'tronco';

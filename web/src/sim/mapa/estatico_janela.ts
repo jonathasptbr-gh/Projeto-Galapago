@@ -29,7 +29,7 @@ import { aguaFixaEm, baciasDoRelevo, hidroDoRelevo, tetoAguaFixaEm } from './rel
 import type { Bacia } from './hidrografia';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
-import superficieJson from '../../data/superficie.json';
+import superficieJson from '../../../../dados/superficie.json';
 
 /** Altura de um nível do mapa (o piso do nível 1 da cena). */
 const UNIDADE_POR_NIVEL = NIVEL_CHAO * ALTURA_NIVEL;

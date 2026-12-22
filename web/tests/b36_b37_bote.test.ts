@@ -7,8 +7,8 @@ import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { destinoDoBote } from '../src/sim/marca';
 import { distance, v2, type Vec2 } from '../src/sim/vec';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 
 // B36 (o bote andando segue o caminho) e B37 (o bote às vezes quebrava o jogo).
 const acoes = acoesJson as unknown as Defs;

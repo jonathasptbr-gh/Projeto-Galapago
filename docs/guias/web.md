@@ -7,8 +7,8 @@ O jogo oficial é a PWA em [`web/`](../../web/), TypeScript + three.js. A
 HUD e troca de janela. [`web/src/sim/`](../../web/src/sim/) é a camada pura e
 determinística: recebe tempo e sementes como entrada; sem DOM, three.js ou
 `Math.random()`. [`web/src/`](../../web/src/) desenha e lê o navegador. Parâmetros
-de jogo em [`dados/`](../../dados/) têm cópias em
-[`web/src/data/`](../../web/src/data/); verifique os dois ao mudar um dado.
+de jogo ficam só em [`dados/`](../../dados/): o jogo, o Worker, os testes e as
+ferramentas importam dali.
 
 | Onde | Papel |
 |---|---|
@@ -1395,7 +1395,7 @@ Calculada no build por [`build/versao.ts`](../../web/build/versao.ts):
 
 - **S** (série, mudança grande) vem de [`web/versao.json`](../../web/versao.json).
 - **P** (correções e incrementos) = `patchInicial` de `web/versao.json` +
-  commits que tocam o que entra no build (`web/` menos `FORA_DO_BUILD`:
+  commits que tocam o que entra no build (`dados/` e `web/` menos `FORA_DO_BUILD`:
   testes, e2e, bench e configs de teste) desde o último commit que mudou
   `web/versao.json`. Commit só de docs, roadmap, ferramentas ou teste não
   muda o número: o jogo publicado é o mesmo; merge de integração também não

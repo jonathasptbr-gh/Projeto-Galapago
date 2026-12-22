@@ -36,7 +36,7 @@ import {
  *   direção viva do sol/lua (`uSolDir`) e a cor da luz do relógio (`uLuz`).
  *
  * A regra (paleta, acúmulo, degelo, molhado) é `sim/folhagem.ts`, com teste; o
- * JSON é `dados/folhagem.json` (cópia em `web/src/data/`).
+ * JSON é `dados/folhagem.json`.
  *
  * O `escurece` de `molhado` (0,12) é constante de shader, como pedido: menos
  * um uniform por material. O valor é o do JSON, anotado no comentário.

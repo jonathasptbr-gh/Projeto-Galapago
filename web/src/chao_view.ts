@@ -36,8 +36,8 @@ const _tintaPara = new THREE.Vector3();
  * `modelMatrix`/`instanceMatrix`, como em `nuvens.ts`.
  *
  * A ordem do shader está descrita bloco a bloco no `CODIGO_CHAO` abaixo.
- * Números de desenho: `dados/superficie.json` → seção `visual` (cópia em
- * `web/src/data/`). A sim NÃO lê essa seção, é só desenho.
+ * Números de desenho: `dados/superficie.json` → seção `visual`.
+ * A sim NÃO lê essa seção, é só desenho.
  */
 
 /** O conjunto de uniforms vivos do chão (a grama lê os mesmos objetos). */

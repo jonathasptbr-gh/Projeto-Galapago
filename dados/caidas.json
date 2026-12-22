@@ -1,5 +1,5 @@
 {
-  "_doc": "B49 (operador, 2026-12-17, sobre a 0.1.122): densidade das árvores caídas (R6) e a ponte como raridade. Lido por web/src/sim/caidas.ts (cópia em web/src/data/caidas.json). Medida na semente 42, 3×3 janelas em volta do início (0,058 km²): ver docs/ROADMAP.md, linha B49.",
+  "_doc": "B49 (operador, 2026-12-17, sobre a 0.1.122): densidade das árvores caídas (R6) e a ponte como raridade. Lido por web/src/sim/caidas.ts. Medida na semente 42, 3×3 janelas em volta do início (0,058 km²): ver docs/ROADMAP.md, linha B49.",
   "chao": {
     "_doc": "Caídas no chão da mata: chance por célula de 1 u (× a densidade do sub-bosque do jogo, 0,5) e a fração de recentes (1 recente para 3 antigas, R6). Antes do B49: 0,006.",
     "prob_celula": 0.002,

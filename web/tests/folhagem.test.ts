@@ -8,7 +8,7 @@ import {
   type FolhagemCfg,
 } from '../src/sim/folhagem';
 import { aplicarFolhagem, atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
-import folhagemJson from '../src/data/folhagem.json';
+import folhagemJson from '../../dados/folhagem.json';
 
 /**
  * Folhagem: a REGRA (paleta, neve, molhado) é provada pelos números; o desenho

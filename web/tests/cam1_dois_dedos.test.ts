@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 import { traduzir } from '../src/sim/comandos';
 import { Corpo, type Comando as ComandoCorpo, type Defs } from '../src/sim/corpo';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { v2 } from '../src/sim/vec';
 import { DoisDedos, LIMIAR_DOIS_DEDOS_PX } from '../src/sim/dois_dedos';
 import { Gestos, type EventoGesto } from '../src/sim/gestos';
-import gestosJson from '../src/data/gestos.json';
+import gestosJson from '../../dados/gestos.json';
 import { CameraRig } from '../src/controls';
 
 /**

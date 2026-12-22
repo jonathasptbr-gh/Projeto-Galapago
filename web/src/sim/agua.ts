@@ -36,7 +36,7 @@
  * única vez), sem cópia do array inteiro por subpasso — os fluxos já foram
  * calculados antes de aplicar.
  *
- * Todo número de design mora em `web/src/data/agua.json`; o `PADRAO` abaixo
+ * Todo número de design mora em `dados/agua.json`; o `PADRAO` abaixo
  * repete os MESMOS valores (cfg ausente, parcial ou inválido não quebra), no
  * padrão de `sim/vento.ts`. `versao` incrementa quando o campo muda (o desenho
  * só reenvia a textura então).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import defsJson from '../src/data/necessidades.json';
-import calendario from '../src/data/calendario.json';
+import defsJson from '../../dados/necessidades.json';
+import calendario from '../../dados/calendario.json';
 import { Necessidades, energiaDoSprint, fraseDaMorte, passoDaOpcao, type AmbientePasso, type DefsNecessidades } from '../src/sim/necessidades';
 import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from '../src/sim/frio_sono';
 

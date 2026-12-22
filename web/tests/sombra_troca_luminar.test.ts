@@ -6,7 +6,7 @@ import { criarNuvens } from '../src/nuvens';
 import { Tempo } from '../src/sim/tempo';
 import type { EstadoClima } from '../src/sim/clima';
 import type { World } from '../src/world';
-import calendario from '../src/data/calendario.json';
+import calendario from '../../dados/calendario.json';
 
 /**
  * Troca lua↔sol (operador, 2026-12-16): no crepúsculo com a lua do lado

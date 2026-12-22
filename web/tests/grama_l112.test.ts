@@ -17,7 +17,7 @@ import { GLSL_RESPOSTA_ALTURA, respostaBrisaEm } from '../src/sim/resposta_altur
 import { brisaViva, juntarVagas, rajadaViva } from '../src/sim/vagas';
 import { DESLOCA_TRILHA, DOBRA_TRILHA, RIGIDEZ_BAIXA } from '../src/sim/trilha_baixa';
 import { Vento } from '../src/sim/vento';
-import ventoJson from '../src/data/vento.json';
+import ventoJson from '../../dados/vento.json';
 import { criarSistemaGrama } from '../src/grama_view';
 import { criarUniformesPassagem } from '../src/flora_vento';
 

@@ -18,7 +18,7 @@ import {
 } from '../src/sim/brisas';
 import { BRISAS_MAX, PORTES, RAJADAS_MAX, balancoDaPonta, rajadaEm, totalDoVento } from '../src/sim/vento_porte';
 import { envelopeDoSopro, picoDaResposta } from '../src/sim/resposta_altura';
-import ventoJson from '../src/data/vento.json';
+import ventoJson from '../../dados/vento.json';
 
 /** Um píxel na câmera padrão: 25 u de altura de vista em ~800 px de tela. */
 const PIXEL = 25 / 800;

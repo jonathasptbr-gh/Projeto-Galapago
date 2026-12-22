@@ -9,7 +9,7 @@ import {
 } from '../src/sim/superficie';
 import { X0, Z0 } from '../src/sim/natureza';
 import type { EstadoClima } from '../src/sim/clima';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 
 const BASE = superficieJson as unknown as SuperficieConfig;
 /**

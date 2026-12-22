@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import caidasJson from '../src/data/caidas.json';
+import caidasJson from '../../dados/caidas.json';
 import { chunksDaJanela, DENSIDADE_SUB_BOSQUE_JOGO, prepararJanela, type FloraChunk } from '../src/sim/mapa/preparo';
 import { caidaProvavel, caidaSeriaPonte, resumoDaFlora } from '../src/sim/flora_plano';
 import { comRaizes, type FloraAsset } from '../src/flora_detalhada';

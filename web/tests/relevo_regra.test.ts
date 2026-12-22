@@ -5,8 +5,8 @@ import { criarCampoNiveis } from '../src/sim/niveis';
 import { ALTURA_NIVEL } from '../src/sim/natureza';
 import { Rng } from '../src/sim/rng';
 import { distance, v2 } from '../src/sim/vec';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { mundoDaJanela, gerarVegetacaoDaJanela } from '../src/mundo_chunks';
 

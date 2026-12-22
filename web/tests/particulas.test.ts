@@ -10,7 +10,7 @@ import {
 import { criarNuvens } from '../src/nuvens';
 import { MetricaQuadros } from '../src/metrica_quadros';
 import type { EstadoClima } from '../src/sim/clima';
-import particulasJson from '../src/data/particulas.json';
+import particulasJson from '../../dados/particulas.json';
 
 function clima(parcial: Partial<EstadoClima> = {}): EstadoClima {
   return {

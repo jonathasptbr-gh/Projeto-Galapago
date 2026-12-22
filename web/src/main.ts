@@ -177,16 +177,16 @@ import {
 import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './sim/mapa/save';
 import { ESCOLHAS_IGNORADAS, apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
 import { CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial } from './cor_caminho';
-import acoesJson from './data/acoes.json';
-import gestosJson from './data/gestos.json';
-import ventoJson from './data/vento.json';
-import aguaJson from './data/agua.json';
-import fogoJson from './data/fogo.json';
-import calendarioJson from './data/calendario.json';
-import climaJson from './data/clima.json';
-import particulasJson from './data/particulas.json';
-import terrenosJson from './data/terrenos.json';
-import estiloJson from './data/estilo.json';
+import acoesJson from '../../dados/acoes.json';
+import gestosJson from '../../dados/gestos.json';
+import ventoJson from '../../dados/vento.json';
+import aguaJson from '../../dados/agua.json';
+import fogoJson from '../../dados/fogo.json';
+import calendarioJson from '../../dados/calendario.json';
+import climaJson from '../../dados/clima.json';
+import particulasJson from '../../dados/particulas.json';
+import terrenosJson from '../../dados/terrenos.json';
+import estiloJson from '../../dados/estilo.json';
 import { crescerDaGramaNaArea, type CrescerDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
@@ -220,7 +220,7 @@ import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
 import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
 import { corridaMaxima } from './sim/perigo';
 import { CACADORES_TESTE } from './sim/cacadores';
-import perigoDadosJson from './data/perigo.json';
+import perigoDadosJson from '../../dados/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import {
   aguaComPeixes, defsPeixeRio, esconderijoNaBeira, lugarComBichos, sapoNaLama, type Bicho, type ContextoMicro, type JogadorMicro,

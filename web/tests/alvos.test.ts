@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { empurrar, montar, porId, posDe, reage, sincronizar } from '../src/sim/alvos';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
-import terrenosJson from '../src/data/terrenos.json';
+import terrenosJson from '../../dados/terrenos.json';
 import { Boneco } from './boneco';
 
 const terrenos = terrenosJson as unknown as Terrenos;

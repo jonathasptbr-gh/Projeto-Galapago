@@ -5,7 +5,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { criarEstiloCriatura } from '../src/criatura_estilo';
 import { ESTILO_PADRAO, lerEstilo } from '../src/estilo';
 import fonte from '../../dados/estilo.json';
-import copia from '../src/data/estilo.json';
 
 function compilar(mat: THREE.Material) {
   const shader = {
@@ -19,8 +18,7 @@ function compilar(mat: THREE.Material) {
 
 /** Asset real, sem GPU: preservação de modelo/skin/materiais; imagem é conferida à parte. */
 describe('E7 — material pintado da criatura', () => {
-  it('dados iguais nas duas cópias, fallback e limites da paleta', () => {
-    expect(copia).toEqual(fonte);
+  it('dados iguais ao padrão, fallback e limites da paleta', () => {
     expect(lerEstilo(fonte).criatura).toEqual(ESTILO_PADRAO.criatura);
     expect(Object.keys(fonte.criatura)).toHaveLength(Object.keys(ESTILO_PADRAO.criatura).length);
     const e = lerEstilo({ criatura: { escuro: 'x', claro: '#ABCDEF', mancha: 9, rugosidade: -1 } }).criatura;

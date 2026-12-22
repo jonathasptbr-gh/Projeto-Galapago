@@ -15,7 +15,7 @@ import { GLSL_PENDULO_CORPO } from '../src/sim/pendulo';
 import { RAJADAS_MAX, rajadaEm } from '../src/sim/vento_porte';
 import { Vento } from '../src/sim/vento';
 import { RAJADA_TESTE } from '../src/testes_versao';
-import ventoJson from '../src/data/vento.json';
+import ventoJson from '../../dados/vento.json';
 
 const QUADRO = 1 / 60;
 

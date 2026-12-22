@@ -7,7 +7,7 @@ import { criarNuvens } from '../src/nuvens';
 import { direcaoDoLuminar, Tempo } from '../src/sim/tempo';
 import type { EstadoClima } from '../src/sim/clima';
 import type { World } from '../src/world';
-import calendario from '../src/data/calendario.json';
+import calendario from '../../dados/calendario.json';
 
 function preparar() {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });

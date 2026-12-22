@@ -13,7 +13,7 @@ import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
 import { instanciarGramaDoJogo } from '../src/sim/mapa/preparo';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 

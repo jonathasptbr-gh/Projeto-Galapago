@@ -19,7 +19,7 @@
  * fallback).
  */
 
-import superficieJson from '../../data/superficie.json';
+import superficieJson from '../../../../dados/superficie.json';
 import { instanciarGrama, type CamposGrama, type LoteGrama } from '../grama_lote';
 import type { ParamsEstiloGrama } from '../grama_estilo';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';

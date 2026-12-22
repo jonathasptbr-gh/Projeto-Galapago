@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import defsJson from '../src/data/necessidades.json';
-import calendario from '../src/data/calendario.json';
+import defsJson from '../../dados/necessidades.json';
+import calendario from '../../dados/calendario.json';
 import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
 import { faseComivel, fomeDaMordida, mordidaPodre, procurarNoBuffer, Comidos } from '../src/sim/comer';
 import {

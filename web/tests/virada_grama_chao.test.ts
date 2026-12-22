@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import calendarioJson from '../src/data/calendario.json';
-import superficieJson from '../src/data/superficie.json';
+import calendarioJson from '../../dados/calendario.json';
+import superficieJson from '../../dados/superficie.json';
 import { criarChao } from '../src/chao_view';
 import { VIRADA_FRACAO_ANO } from '../src/sim/folhagem';
 import { fracaoDoAno } from '../src/sim/frutos';

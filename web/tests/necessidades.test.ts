@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import defsJson from '../src/data/necessidades.json';
-import calendario from '../src/data/calendario.json';
+import defsJson from '../../dados/necessidades.json';
+import calendario from '../../dados/calendario.json';
 import { decidirAbertura } from '../src/abertura';
 import {
   Necessidades,

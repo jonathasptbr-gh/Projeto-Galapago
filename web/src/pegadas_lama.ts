@@ -14,7 +14,7 @@
  */
 
 import * as THREE from 'three';
-import superficieJson from './data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 import type { ChunkCena } from './mundo_chunks';
 import { lamaDaBeira } from './sim/pegadas';
 import { cobreLama } from './sim/relevo';

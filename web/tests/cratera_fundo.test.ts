@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import terrenosJson from '../src/data/terrenos.json';
+import terrenosJson from '../../dados/terrenos.json';
 import floraJson from '../public/data/flora.json';
 import { planejarFlora, type FloraAsset } from '../src/flora_detalhada';
 import {

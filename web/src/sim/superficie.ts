@@ -26,7 +26,7 @@
  * `pisar`; nada aqui produz NaN ou Infinity (dt negativo, temperatura absurda
  * e cfg incompleto caem na reserva).
  *
- * Números de design: `dados/superficie.json` (cópia em `web/src/data/`); o
+ * Números de design: `dados/superficie.json`; o
  * `PADRAO` abaixo repete os MESMOS valores, no padrão de `sim/agua.ts`.
  */
 

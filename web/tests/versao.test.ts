@@ -47,7 +47,7 @@ describe('versão 0.S.P', () => {
     expect(() => formatarVersao(1, 1000)).toThrow(/subir a série/);
   });
 
-  it('conta só commits de web/ desde a última mudança da série', () => {
+  it('conta só commits de web/ e de dados/ desde a última mudança da série', () => {
     const { web, commit } = repo();
     commit('web/a.ts');
     writeFileSync(join(web, 'versao.json'), '{"serie":1}');
@@ -60,6 +60,8 @@ describe('versão 0.S.P', () => {
     expect(calcularVersao(web).versao).toBe('0.1.1');
     commit('web/sub/b.ts');
     expect(calcularVersao(web).versao).toBe('0.1.2');
+    commit('dados/a.json'); // o número de design entra no build
+    expect(calcularVersao(web).versao).toBe('0.1.3');
     expect(calcularVersao(web, false)).toMatchObject({ versao: '0.1.dev', motivo: 'servidor de dev' });
     commit('web/versao.json', '{"serie":2}');
     expect(calcularVersao(web).versao).toBe('0.2.0');

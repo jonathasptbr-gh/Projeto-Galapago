@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import superficieJson from '../src/data/superficie.json';
-import terrenosJson from '../src/data/terrenos.json';
+import superficieJson from '../../dados/superficie.json';
+import terrenosJson from '../../dados/terrenos.json';
 import { criarChao } from '../src/chao_view';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { pitchSemOclusao, PitchSemOclusaoMemo, SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';

@@ -6,30 +6,10 @@ import type { Plugin } from 'vite';
 import config from '../vite.config';
 import { dadosSemTextos } from '../build/dados_sem_textos';
 
-// `dados/` é a fonte dos parâmetros de design; o jogo importa as cópias de
-// `web/src/data/`. As duas têm que ter o mesmo conteúdo JSON.
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
-const FONTE = path.join(RAIZ, 'dados');
-const COPIA = path.join(RAIZ, 'web/src/data');
-// Usado só pela oficina da flora (`tools/flora/`), sem cópia no jogo.
-const SO_FONTE = new Set(['flora_especies.json']);
+const DADOS = path.join(RAIZ, 'dados');
 
 const ler = (p: string) => JSON.parse(fs.readFileSync(p, 'utf8'));
-
-describe('dados/ e web/src/data/', () => {
-  const fontes = fs.readdirSync(FONTE).filter(f => f.endsWith('.json'));
-  const copias = fs.readdirSync(COPIA).filter(f => f.endsWith('.json'));
-
-  it('toda cópia do jogo tem fonte em dados/ e vice-versa', () => {
-    expect(copias.filter(f => !fontes.includes(f))).toEqual([]);
-    expect(fontes.filter(f => !copias.includes(f) && !SO_FONTE.has(f))).toEqual([]);
-  });
-
-  it.each(copias.filter(f => fontes.includes(f)))('%s é igual à fonte', nome => {
-    expect(ler(path.join(COPIA, nome))).toEqual(ler(path.join(FONTE, nome)));
-  });
-
-});
 
 describe('os bundles não levam os textos dos dados (`_leia`)', () => {
   const nomes = (plugins: unknown): string[] => (plugins as Plugin[]).map((p) => p.name);
@@ -44,8 +24,8 @@ describe('os bundles não levam os textos dos dados (`_leia`)', () => {
   });
 
   it('de cada JSON sai só o que começa com `_`; asset da oficina passa inteiro', () => {
-    const arquivos = [FONTE, COPIA].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => path.join(d, f)));
-    expect(arquivos.length).toBeGreaterThan(40);
+    const arquivos = fs.readdirSync(DADOS).filter((f) => f.endsWith('.json')).map((f) => path.join(DADOS, f));
+    expect(arquivos.length).toBeGreaterThan(20);
     for (const f of arquivos) {
       const r = transformar(fs.readFileSync(f, 'utf8'), f);
       expect(r, f).not.toBeNull();

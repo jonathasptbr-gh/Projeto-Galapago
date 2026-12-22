@@ -10,7 +10,7 @@ import { BRISA_CAUDA, BRISA_DURACAO, BRISA_FOLGA, BRISA_TRANCO, BRISAS_MAX, bris
 import { BRISA_GANHO_EXPOENTE, leiDaAltura, respostaBrisaEm, respostaDaBrisa, GLSL_RESPOSTA_ALTURA } from '../src/sim/resposta_altura';
 import { GLSL_VENTO_PORTE, PORTES, balancoDaPonta } from '../src/sim/vento_porte';
 import { Vento } from '../src/sim/vento';
-import ventoJson from '../src/data/vento.json';
+import ventoJson from '../../dados/vento.json';
 
 const PIXEL = 25 / 800;
 const RUMO = { x: Math.cos(0.6), y: Math.sin(0.6) };

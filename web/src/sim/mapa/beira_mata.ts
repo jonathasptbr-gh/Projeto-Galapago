@@ -20,7 +20,7 @@
 
 import { hash2 } from './ruido';
 import { mataEm } from './beira_plantas';
-import caidasJson from '../../data/caidas.json';
+import caidasJson from '../../../../dados/caidas.json';
 
 /** A distância (com sinal) à linha d'água e a água do ponto. */
 export type BordaEm = (x: number, z: number) => { agua: { tipo: string; nivel: number } | null; borda: number };

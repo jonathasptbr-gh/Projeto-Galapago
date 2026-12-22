@@ -8,7 +8,7 @@ import {
   criarOclusao,
   lerOclusao,
 } from '../src/oclusao_view';
-import cameraJson from '../src/data/camera3d.json';
+import cameraJson from '../../dados/camera3d.json';
 
 /**
  * UM CONE SÓ (oitavo pedido): o cone aprovado do zoom próximo vale igual no

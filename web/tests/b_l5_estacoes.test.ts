@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import calendarioJson from '../src/data/calendario.json';
-import climaJson from '../src/data/clima.json';
-import folhagemJson from '../src/data/folhagem.json';
-import ventoJson from '../src/data/vento.json';
+import calendarioJson from '../../dados/calendario.json';
+import climaJson from '../../dados/clima.json';
+import folhagemJson from '../../dados/folhagem.json';
+import ventoJson from '../../dados/vento.json';
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import { Clima, type ClimaConfig } from '../src/sim/clima';
 import {

@@ -4,8 +4,8 @@ import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { ControleTeclado, direcaoTeclado, teclaDeCodigo } from '../src/sim/teclado';
 import { type Vec2, distance, v2 } from '../src/sim/vec';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 
 const terrenos = terrenosJson as unknown as Terrenos;
 const acoes = acoesJson as unknown as Defs;

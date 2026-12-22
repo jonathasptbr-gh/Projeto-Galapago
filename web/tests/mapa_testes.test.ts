@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import cfgJson from '../src/data/mapa_testes.json';
+import cfgJson from '../../dados/mapa_testes.json';
 import { completarSha } from '../src/mapa_testes_view';
 import { FaseParada, maisPesada, montarRoteiro, percentil, resumirQuadros, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
 

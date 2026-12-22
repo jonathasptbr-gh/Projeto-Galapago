@@ -34,8 +34,8 @@
  * em tamanho e cresce em quantidade, em vez de acabar num recorte de billboards
  * grandes.
  *
- * Números de desenho: `dados/superficie.json` → `visual.grama` e `visual.flores`
- * (cópia em `web/src/data/`). A sim NÃO lê essa seção; as reservas abaixo
+ * Números de desenho: `dados/superficie.json` → `visual.grama` e `visual.flores`.
+ * A sim NÃO lê essa seção; as reservas abaixo
  * repetem os mesmos valores, no padrão de `sim/superficie.ts` e `sim/folhagem.ts`.
  */
 

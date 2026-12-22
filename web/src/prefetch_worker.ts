@@ -21,7 +21,7 @@ import {
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { novaMemoriaJanela, type MemoriaJanela } from './sim/mapa/janela';
 import type { ResumoFlora } from './sim/flora_plano';
-import estiloJson from './data/estilo.json';
+import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 

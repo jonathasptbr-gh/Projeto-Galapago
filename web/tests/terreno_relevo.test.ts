@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 import { criarChao } from '../src/chao_view';
 import { alturaEm, indiceNivel } from '../src/sim/niveis';
 import { elevacao, nivelDeJogo } from '../src/sim/mapa/campo';

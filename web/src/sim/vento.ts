@@ -15,7 +15,7 @@
  * negativa). As FRENTES são bandas de rajada que viajam com o vento ambiente;
  * as FONTES são empurrões de habilidade, com raio e tempo de vida.
  *
- * Todo número de design mora em `web/src/data/vento.json`; o `PADRAO` abaixo é
+ * Todo número de design mora em `dados/vento.json`; o `PADRAO` abaixo é
  * a reserva (os MESMOS valores) para quem não passa cfg, e o construtor aceita
  * cfg PARCIAL (mescla seção a seção sobre o padrão). Nada de relógio real: só
  * `avancar(dt)` move o relógio.
@@ -241,7 +241,7 @@ export class Vento {
 
   /**
    * Empurrão de habilidade (ar/P27): soma ao campo por `duracaoS` s, até um
-   * raio `raio` (0 = o padrão de web/src/data/vento.json). Devolve um id crescente.
+   * raio `raio` (0 = o padrão de `dados/vento.json`). Devolve um id crescente.
    */
   adicionarFonte(pos: Vec2, dir: Vec2, forca: number, raio: number, duracaoS: number): number {
     const sec = this.secao('fonte');

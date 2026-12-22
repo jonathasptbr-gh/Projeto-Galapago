@@ -46,7 +46,7 @@
 - **Relevo:** bacias de Voronoi de 256 u ([`bacia.ts`](../../web/src/sim/mapa/bacia.ts));
   `elevacao` 0..1 do fundo ao divisor, com serras de crista (`ridged`) numa
   faixa de ruído ([`campo.ts`](../../web/src/sim/mapa/campo.ts)); o perfil
-  `jogo` de [`relevo.json`](../../web/src/data/relevo.json) leva 0,5 a 5 u e
+  `jogo` de [`relevo.json`](../../dados/relevo.json) leva 0,5 a 5 u e
   1,0 a 12 u. A serra real é um planalto a ~7 u com lombadas de 1–3 u e
   **0% do chão acima de 45°** ([M0](../ESTUDO-M0-MONTANHAS.md#diagnóstico--por-que-a-serra-não-lê-como-montanha)).
 - **Bioma:** o peso `montanha` de `pesosBioma` é a **serra**, pela
@@ -55,7 +55,7 @@
   novo seria `macico` e o peso novo outro índice.
 - **Regra da criatura:** acima de 45° não se entra, 35–45° a marcha cai
   à metade, o pulo sobe 0,8 u e desce qualquer altura
-  ([`relevo.json`](../../web/src/data/relevo.json), `regra`).
+  ([`relevo.json`](../../dados/relevo.json), `regra`).
 - **Água:** rio pela espinha do vale com o nível que nunca sobe (N6),
   energia pelo declive (N2), laje, quedinhas de 0,14–0,6 u e garganta com
   saídas na serra (R5) — ver o [guia da água](../guias/agua.md#laje-de-pedra-quedinhas-e-garganta-transitável-r5).

@@ -20,7 +20,7 @@
  * segundos de relógio, porque a folha molhada é resposta visual imediata e não
  * deve secar instantaneamente em 1000×.
  *
- * Números de design: `dados/folhagem.json` (cópia em `web/src/data/`); o
+ * Números de design: `dados/folhagem.json`; o
  * `PADRAO` abaixo repete os MESMOS valores, no padrão de `sim/agua.ts` e
  * `sim/superficie.ts`.
  */

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import camera3dJson from '../src/data/camera3d.json';
-import folhagemJson from '../src/data/folhagem.json';
+import camera3dJson from '../../dados/camera3d.json';
+import folhagemJson from '../../dados/folhagem.json';
 import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import type { ChaoUniforms } from '../src/chao_view';

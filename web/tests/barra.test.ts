@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import defsJson from '../src/data/necessidades.json';
-import calendario from '../src/data/calendario.json';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import defsJson from '../../dados/necessidades.json';
+import calendario from '../../dados/calendario.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 import {
   ICONES,
   NECESSIDADES,

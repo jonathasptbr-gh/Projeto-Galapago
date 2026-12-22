@@ -17,7 +17,7 @@
  * As etapas são as do TESTE DE GPU de hoje (`etapasDoJogo`): etapa nova que
  * entrar lá (AC20) entra aqui sem mudança.
  */
-import cfgJson from './data/mapa_testes.json';
+import cfgJson from '../../dados/mapa_testes.json';
 import {
   FaseParada,
   maisPesada,

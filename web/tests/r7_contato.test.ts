@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import acoesJson from '../src/data/acoes.json';
-import terrenosJson from '../src/data/terrenos.json';
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import {
   CONTATO_DADOS, type Colisor, colisoresDaFlora, colisoresDe, decidir, distanciaAoEixo, limitesDoPorte,

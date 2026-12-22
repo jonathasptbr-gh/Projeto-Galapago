@@ -8,7 +8,7 @@ import {
   rotuloData,
   type CalendarioConfig,
 } from '../src/sim/tempo';
-import calendarioJson from '../src/data/calendario.json';
+import calendarioJson from '../../dados/calendario.json';
 
 const cfg = calendarioJson as unknown as CalendarioConfig;
 

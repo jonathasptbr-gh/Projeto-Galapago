@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import perigoJson from '../src/data/perigo.json';
-import necJson from '../src/data/necessidades.json';
-import acoesJson from '../src/data/acoes.json';
+import perigoJson from '../../dados/perigo.json';
+import necJson from '../../dados/necessidades.json';
+import acoesJson from '../../dados/acoes.json';
 import { Perigo, corridaMaxima, passoDoPerigo, velocidadeDoPredador, type ConsultasPerigo, type DefsPerigo, type JogadorPerigo } from '../src/sim/perigo';
 import { Necessidades, fraseDaMorte, type DefsNecessidades } from '../src/sim/necessidades';
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import fonte from '../../dados/relevo.json';
-import copia from '../src/data/relevo.json';
 import { criarCampoNiveis, indiceNivel } from '../src/sim/niveis';
 import { gerarChunk, hashChunk } from '../src/sim/mapa/chunk';
 import { hash2 } from '../src/sim/mapa/ruido';
@@ -8,8 +7,7 @@ import { alturaDoPerfil, alturaProcedural, baseJogo, elevacaoRelevo, pesosEmByte
 import { gerarChunkRelevo, type ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 
 describe('relevo contínuo (perfil do jogo)', () => {
-  it('cópia dos dados é idêntica; o perfil é contínuo e monótono', () => {
-    expect(copia).toEqual(fonte);
+  it('o perfil é contínuo e monótono', () => {
     expect(alturaDoPerfil(0)).toBe(NIVEL_MAR_RELEVO);
     let anterior = -Infinity;
     for (let i = -1000; i <= 1000; i++) {

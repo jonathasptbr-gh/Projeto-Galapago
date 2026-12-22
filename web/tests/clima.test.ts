@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Clima, opcoesDeForcar, rotuloDe, type ClimaConfig, type EstadoClima } from '../src/sim/clima';
 import { Tempo, type CalendarioConfig } from '../src/sim/tempo';
 import { Vento } from '../src/sim/vento';
-import calendarioJson from '../src/data/calendario.json';
-import climaJson from '../src/data/clima.json';
+import calendarioJson from '../../dados/calendario.json';
+import climaJson from '../../dados/clima.json';
 
 const calendario = calendarioJson as unknown as CalendarioConfig;
 const cfg = climaJson as unknown as ClimaConfig;

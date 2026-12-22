@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import terrenosJson from '../src/data/terrenos.json';
-import superficieJson from '../src/data/superficie.json';
+import terrenosJson from '../../dados/terrenos.json';
+import superficieJson from '../../dados/superficie.json';
 import {
   GerenciadorJanela,
   deslizarJanela,

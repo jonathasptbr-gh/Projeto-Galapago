@@ -290,7 +290,7 @@ aceita('spec e job em §e2e e CI passam', (a, c, o) => {
 // ESPELHO e DADOS (avisos)
 test('ESPELHO avisa sem dono, dono duplo, entrada sem arquivo e glob largo', () => {
   const { arquivos, caminhos, opcoes } = base();
-  for (const f of ['web/src/a.ts', 'web/src/b.ts', 'web/src/c.ts', 'web/src/data/d.ts']) caminhos.add(f);
+  for (const f of ['web/src/a.ts', 'web/src/b.ts', 'web/src/c.ts']) caminhos.add(f);
   for (let i = 0; i < 16; i++) caminhos.add(`web/src/muitos/m${i}.ts`);
   arquivos.set('docs/guias/x.md', '# X\n\n## Um\n\nArquivos: `a.ts`, `sumido.ts`, `muitos/*.ts`\n\n## Dois\n\nArquivos: `web/src/a.ts`\n');
   caminhos.add('docs/guias/x.md');
@@ -302,7 +302,6 @@ test('ESPELHO avisa sem dono, dono duplo, entrada sem arquivo e glob largo', () 
   assert.match(m, /entrada sem arquivo: sumido\.ts/);
   assert.match(m, /glob largo demais/);
   assert.ok(avisos.some(x => x.arquivo === 'b.ts' && /sem seção dona/.test(x.mensagem)));
-  assert.ok(!avisos.some(x => /d\.ts/.test(x.arquivo)), 'web/src/data fica de fora');
 });
 test('DADOS avisa json de topo sem dono; sem guia anotado, nada', () => {
   const { arquivos, caminhos, opcoes } = base();

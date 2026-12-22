@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import perigoJson from '../src/data/perigo.json';
+import perigoJson from '../../dados/perigo.json';
 import {
   CACADORES_TESTE, Cacadores, escolherMotivo, limiarFome, tratoDaDieta, zonaAcerta,
   type Cacador, type ConsultasCacador, type DefsCacadores, type JogadorCacador, type Zona,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Terrenos, Mundo, SUPERFICIE, SUBSOLO } from '../src/sim/mundo';
-import terrenosJson from '../src/data/terrenos.json';
+import terrenosJson from '../../dados/terrenos.json';
 import { type Vec2, v2 } from '../src/sim/vec';
 
 const terrenos = terrenosJson as unknown as Terrenos;

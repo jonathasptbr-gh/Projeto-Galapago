@@ -23,7 +23,7 @@ import {
 import { volumeDeRecorte } from '../src/recorte_chunks';
 import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { lerGrama } from '../src/sim/vegetacao';
-import superficieJson from '../src/data/superficie.json';
+import superficieJson from '../../dados/superficie.json';
 
 /** O uniforme dos sopros das plantas baixas (o MESMO de todos os sistemas) com um sopro vivo ou nenhum. */
 function ligarSopro(sis: ReturnType<typeof criarSistemaGrama>, vivo: boolean): void {

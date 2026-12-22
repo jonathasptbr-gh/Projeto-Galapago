@@ -11,9 +11,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import terrenosJson from '../src/data/terrenos.json';
-import aguaJson from '../src/data/agua.json';
-import estiloJson from '../src/data/estilo.json';
+import terrenosJson from '../../dados/terrenos.json';
+import aguaJson from '../../dados/agua.json';
+import estiloJson from '../../dados/estilo.json';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
 import { prepararJanela, ParesGuardados, chaveDoPar } from '../src/sim/mapa/preparo';
 import { novaMemoriaJanela } from '../src/sim/mapa/janela';
@@ -40,7 +40,7 @@ import {
 } from '../src/mundo_chunks';
 import { copasDeBuffer, copasParaParticulas } from '../src/sim/mapa/estatico_janela';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
-import fogoJson from '../src/data/fogo.json';
+import fogoJson from '../../dados/fogo.json';
 
 const TERRENOS = terrenosJson as unknown as Terrenos;
 /** Altura (u) do objeto mais alto que a tela pode mostrar acima do chão (árvore de ~12,4 u + folga). */

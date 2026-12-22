@@ -23,8 +23,8 @@
  * Nada aqui sabe de `three` nem de DOM; o sorteio é `hash2` da posição.
  */
 
-import frutosJson from '../data/frutos.json';
-import calendarioJson from '../data/calendario.json';
+import frutosJson from '../../../dados/frutos.json';
+import calendarioJson from '../../../dados/calendario.json';
 import registroFlora from '../../../dados/flora_especies.json';
 import { hash2 } from './mapa/ruido';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';

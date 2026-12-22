@@ -3,8 +3,8 @@ import { Tempo, type CalendarioConfig } from '../src/sim/tempo';
 import { Clima, type ClimaConfig } from '../src/sim/clima';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from '../src/sim/calibracao';
 import { calibracaoPedida } from '../src/calibracao_view';
-import calendarioJson from '../src/data/calendario.json';
-import climaJson from '../src/data/clima.json';
+import calendarioJson from '../../dados/calendario.json';
+import climaJson from '../../dados/clima.json';
 
 const cal = calendarioJson as unknown as CalendarioConfig;
 

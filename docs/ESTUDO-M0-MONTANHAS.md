@@ -36,7 +36,7 @@ fundo da bacia da origem, passo de 1 u, sementes 20261130, 42, 7, 1234 e 99
 | desnível dentro de um quadro de 32 × 32 u na serra (mediana · P90) | 3,2–5,0 · 4,9–7,4 u |
 
 "Serra" aqui é elevação acima de 0,56 (onde o bioma serra domina). O perfil
-`jogo` de [`relevo.json`](../web/src/data/relevo.json) leva a elevação 0,5 a
+`jogo` de [`relevo.json`](../dados/relevo.json) leva a elevação 0,5 a
 5 u e o teto 1,0 a 12 u, mas quase nada passa de 0,75: o divisor de águas
 das bacias de 256 células ([`bacia.ts`](../web/src/sim/mapa/bacia.ts)) é uma
 faixa larga, o perfil da bacia é um `smoothstep` e o topo é saturado

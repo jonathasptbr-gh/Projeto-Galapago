@@ -6,8 +6,7 @@ import {
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { dadosDoSopro } from '../src/sim/sopro';
 import { SOPRO_PULO_TESTE, rotuloSoproPulo } from '../src/testes_versao';
-import dados from '../src/data/vento_visivel.json';
-import dadosRaiz from '../../dados/vento_visivel.json';
+import dados from '../../dados/vento_visivel.json';
 
 const campo = (): AmostraChao => ({
   agua: false, y: 0.3, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0,
@@ -59,8 +58,7 @@ function rodar(quadros: number): { nasceu: Map<number, Folha>; depois: Map<numbe
 }
 
 describe('R13 — vento do pulo mais natural', () => {
-  it('os números moram nos dados (as duas cópias iguais)', () => {
-    expect(dados).toEqual(dadosRaiz);
+  it('os números moram nos dados', () => {
     expect(MAX_LINHAS).toBe(dados.linhas.max);
     expect(LINHAS.pisoPx).toBe(dados.linhas.piso_px);
     // Em maior número que no AC12 (28).

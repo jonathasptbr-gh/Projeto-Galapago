@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import aguaJson from '../src/data/agua.json';
-import superficieJson from '../src/data/superficie.json';
+import aguaJson from '../../dados/agua.json';
+import superficieJson from '../../dados/superficie.json';
 import {
   Agua, ESCOA_LIVRE, ESCOA_MIN, EVAPORA, FATOR_ESCOA_RASO, GRAVIDADE, SECO, fatorEscoa,
 } from '../src/sim/agua';

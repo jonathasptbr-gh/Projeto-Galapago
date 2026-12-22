@@ -12,7 +12,7 @@
  * Desde a G1 do habitat (2026-12-03) o mundo não tem borda nem mar: a faixa
  * que afundava a borda saiu, e a água fixa vem das bacias (`hidrografia.ts`).
  */
-import cfg from '../../data/relevo.json';
+import cfg from '../../../../dados/relevo.json';
 import { SEMENTE_MUNDO, TAMANHO_CHUNK, elevacao } from './campo';
 import {
   aguaEm,

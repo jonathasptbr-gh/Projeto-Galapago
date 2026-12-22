@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import aguaJson from '../src/data/agua.json';
+import aguaJson from '../../dados/agua.json';
 import { Agua, EVAPORA, EVAPORA_ENCHARCADO } from '../src/sim/agua';
 import {
   BOLSAO_MAX, CICLO_CHUVA, ENCHARCA_S, ESCOA_MAX, RAIO_SEM_BOLSAO, SECA_SOLO_S, TETO_CHUVA,

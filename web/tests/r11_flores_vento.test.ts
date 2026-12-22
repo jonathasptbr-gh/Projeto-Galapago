@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GLSL_FLOR_VENTO, PORTE_FLOR } from '../src/sim/flor_vento';
 import { PORTES } from '../src/sim/vento_porte';
 import { lerGrama } from '../src/sim/vegetacao';
-import superficie from '../src/data/superficie.json';
+import superficie from '../../dados/superficie.json';
 import { GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
 
 describe('R11 — flores no vento', () => {

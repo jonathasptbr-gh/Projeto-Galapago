@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import defsJson from '../src/data/necessidades.json';
-import calendario from '../src/data/calendario.json';
+import defsJson from '../../dados/necessidades.json';
+import calendario from '../../dados/calendario.json';
 import {
   CicloDeVida, ELEMENTOS, TRACOS, ehNoite, fatoresDoCiclo, habilidadesLiberadas, sortearPeso, textoDaVivencia, textoDoEfeito,
 } from '../src/sim/fases';
