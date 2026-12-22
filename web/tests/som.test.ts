@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   aguaCorrente, aguaMaisPerta, BatidaPassada, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
   EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, matoAlto,
-  misturaSom, mixAmbiente, Passada, rotuloSom, rotuloVolume, SEQUENCIA_TESTE,
+  mixAmbiente, Passada, rotuloSom, rotuloVolume, SEQUENCIA_TESTE,
   type ChaoSom,
 } from '../src/sim/som';
 import { ARQUIVOS_SOM, DEFS_SOM, SomJogo, type EntradaSom } from '../src/audio/som_jogo';
@@ -310,25 +310,23 @@ describe('AU1b — sons mais sutis', () => {
   });
 
   it('os volumes do AU1b ficam abaixo dos da 0.1.119', () => {
-    const novo = misturaSom(DEFS_SOM);
+    const { passos, criatura, ambiente } = DEFS_SOM;
     // Os volumes da 0.1.119 (AU1), antes do AU1b.
     const velho = {
       passos: { volume: 0.5, volume_correndo: 0.8 },
       criatura: { comer: 0.6, beber: 0.45, respiracao: 0.4, dormir: 0.22, ganido: 0.65 },
       ambiente: { passaros: 0.4, insetos: 0.35, sapos: 0.3 },
     };
-    expect(novo.passos.volume).toBeLessThan(velho.passos.volume);
-    expect(novo.passos.volume_correndo).toBeLessThan(velho.passos.volume_correndo);
-    for (const k of ['comer', 'beber', 'respiracao', 'dormir', 'ganido'] as const) expect(novo.criatura[k], k).toBeLessThan(velho.criatura[k]);
-    for (const k of ['passaros', 'insetos', 'sapos'] as const) expect(novo.ambiente[k], k).toBeLessThan(velho.ambiente[k]);
+    expect(passos.volume).toBeLessThan(velho.passos.volume);
+    expect(passos.volume_correndo).toBeLessThan(velho.passos.volume_correndo);
+    for (const k of ['comer', 'beber', 'respiracao', 'dormir', 'ganido'] as const) expect(criatura[k].volume, k).toBeLessThan(velho.criatura[k]);
+    for (const k of ['passaros', 'insetos', 'sapos'] as const) expect(ambiente[k].volume, k).toBeLessThan(velho.ambiente[k]);
     // O roçar também é leve.
     expect(R.volume).toBeLessThan(velho.passos.volume);
     expect(R.volume_contato).toBeLessThan(velho.passos.volume);
   });
 
   it('T1b: o AU1b aprovado fica fixo — sem o botão SOM: AU1b / AU1 nem os volumes antigos', () => {
-    const { som } = jogo();
-    expect(som.mistura).toEqual(misturaSom(DEFS_SOM));
     expect('au1' in DEFS_SOM).toBe(false);
     const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
     expect(html).not.toContain('id="testeSomMistura"');
