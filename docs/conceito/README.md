@@ -36,7 +36,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R16 | 11 | resumo da vida em números na tela da morte (dias, comidas, caças, fugas, dano por causa); rever depois do E6 | morte, HUD |
 | R20 | RT7 | espuma da pedra alongada pela correnteza e quase sumindo do lado em que a corrente bate; pedra quase submersa sem ondulação (limiar) | água |
 | R21 | RT4 | plantas e arbustos do sub-bosque "emborrachados" no vento: inclinar fisicamente como as árvores, com pouca desproporção se precisar. Bétulas: tronco mais mesclado e natural, não 2–3 faixas de troncos emendados; conferir se as folhas amarelam no outono | flora, vento, copas |
-| R22 | RT3 | vento visível como fumaça ou vapor, fino e difuso, poucas linhas marcadas (hoje espinha de peixe). Grama e folhas no vento numa mecânica só: grama menor, fina, com a cor do ambiente; mínimo de folhas no ar proporcional às árvores da área, nunca acima das copas | vento visível, flora |
 | R27 | RT4 | menos samambaias e sub-bosque no mapa: repartir com arbustos pequenos e grama alta. A grama alta também em tufos e montes ocasionais no meio do campo e da floresta, não só na beira dos rios, para dar mais volume aos campos e florestas | flora, mundo |
 | R32 | RT6 | outono: versão da grama ou camada extra (se o peso permitir) de folhas secas cobrindo o chão, podendo até substituir a grama normal; manter o deslocamento da grama pelo animal | flora, grama |
 | R33 | RT7 | vitórias-régias (ou similar) nos lagos e rios reagem à passagem do animal, movendo e ondulando | água, flora |

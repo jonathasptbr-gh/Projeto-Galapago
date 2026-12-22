@@ -158,7 +158,7 @@ Andam em tempo real: não aceleram com o relógio.
 - **Chuva e neve** ocupam uma caixa em volta do foco que se repete no shader. A quantidade cresce com a intensidade até `max`; na tempestade o pingo também alonga e cai mais rápido.
 - **Pingo:** fita virada para a câmera, com largura em px de CSS. Linha de 1 px some na tela densa do celular.
 - **Copa** (`GradeCopas`): com o foco da câmera sob uma copa, a chuva e a neve da tela inteira rareiam. Não há abrigo por árvore.
-- **Folhas** caem da copa ao pé de cada árvore da janela: muitas no outono, pétalas na primavera, poucas no verão, nenhuma no inverno. A copa rala solta menos e a nua, nada; a cor vira com a da copa. O vento engrossa a queda. Da conífera não cai folha (`folhaPerene`), mas ela abriga.
+- **Folhas** (`intensidadesDe`; o voo é do [vento visível](#vento-visível)): muitas no outono, pétalas na primavera, poucas no verão, nenhuma no inverno. A copa rala solta menos e a nua, nada; a cor vira com a da copa. O vento engrossa a queda. Da conífera não cai folha (`folhaPerene`), mas ela abriga.
 - **Modo:** vem do [perfil](render.md#qualidade-e-modo), sem botão. ALTA e MÉDIA desenham tudo (`ligado`); BAIXA, a fração `escala_baixa` (`reduzido`). O ajuste automático por FPS existe na classe e nenhum perfil o usa.
 
 **Armadilhas:**
@@ -274,18 +274,22 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 
 ## Vento visível
 
-Arquivos: `sim/vento_visivel.ts`, `vento_visivel_view.ts`
+Arquivos: `sim/ar_vento.ts`, `ar_vento_view.ts` (vapor, folhas e grama); `sim/vento_visivel.ts`, `vento_visivel_view.ts` (limiar, poeira, gotículas e o rolo do sopro)
 
 Dados: `vento_visivel.json`
 
 O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fica limpa (decisão do operador): no dia limpo a rajada comum não passa de `LIMIAR_RAJADA`.
 
-- **Linhas:** véus brancos, quase retos (serpenteando, o operador recusou), que correm no rumo do vento, alargam e somem difusos. Na água viram cristas curtas de través.
-- **Partículas** conforme o chão (`tipoDoChao`): folha na cor da estação onde há planta, poeira na terra seca, gotículas sobre a água.
-- **Folhas do sopro:** nascem paradas no chão, sobem pela frente de um rolo de ar, passam por cima andando para trás e pousam adiante (`trajetoDoRedemoinho`).
-- **Custo fixo:** duas chamadas de desenho, com teto de linhas e de partículas, escondidas quando nada vive.
+- **Vapor** (`VeusDoVento`): poucas fitas largas, em metros, desfiadas por um ruído no fragmento, que correm no rumo do vento, alargam e somem. Uma fração (`veus.fina`) sai como traço marcado. Nada de través, nem na água: linha a favor e crista de través juntas liam como espinha de peixe.
+- **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar no ponto (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
+  - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com conífera ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu.
+  - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor da grama da estação (`superficie.json`).
+- **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
+- **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
+- **Folhas do sopro** (sob copa; no campo, lâminas de grama: `pecaDoRolo`): nascem paradas no chão, sobem pela frente de um rolo de ar, passam por cima andando para trás e pousam adiante (`trajetoDoRedemoinho`).
+- **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA), escondidas quando nada vive.
 
-**Conferir:** **RAJADA FORTE AGORA** e **SOPRO DO PULO AGORA**.
+**Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.arVento()` (quantos véus, folhas e grama).
 
 ## Fogo
 

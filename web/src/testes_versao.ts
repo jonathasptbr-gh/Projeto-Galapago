@@ -11,6 +11,7 @@ import { CONTATO_CORRIDA } from './sim/contato';
 import { TREMOR } from './controls';
 import { FURO_COPAS } from './oclusao_view';
 import { SOM_AMBIENTE } from './sim/som_ambiente';
+import { AR_VENTO } from './sim/ar_vento';
 import { clamp } from './sim/rng';
 import {
   CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata, fatorChaoMataInicial, proximoFatorChaoMata,
@@ -184,6 +185,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // R30: a água pela força dela e os bichos que há em volta, ou o ambiente de antes; troca ao vivo.
     botao: 'testeSomAmbiente', nome: 'SOM AMBIENTE', param: 'somAmbiente', chave: 'galapago-teste-som-ambiente-r30',
     ler: () => SOM_AMBIENTE.novo, escrever: (_a, on) => { SOM_AMBIENTE.novo = on; },
+    sim: 'NOVO', nao: 'ANTES',
+  },
+  {
+    // R22: o vento como vapor e a folha e a grama numa mecânica só, ou as linhas e folhas de antes; troca ao vivo.
+    botao: 'testeArVento', nome: 'VENTO VISÍVEL', param: 'ventoVisivel', chave: 'galapago-teste-vento-visivel-r22',
+    ler: () => AR_VENTO.novo, escrever: (_a, on) => { AR_VENTO.novo = on; },
     sim: 'NOVO', nao: 'ANTES',
   },
 ];

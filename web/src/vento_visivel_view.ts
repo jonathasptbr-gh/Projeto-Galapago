@@ -136,7 +136,9 @@ export class VentoVisivelView {
             float a = vForma.x * 0.35;
             vec2 r = vec2(c.x * cos(a) - c.y * sin(a), c.x * sin(a) + c.y * cos(a));
             float abre = abs(cos(vForma.x));
-            if (abs(r.x) > 0.48 || abs(r.y) > 0.48 * max(0.22, abre)) discard;
+            // R22: 2 é a folha e 3 a lâmina de grama, como em ar_vento_view; 1, o retângulo de antes.
+            float meia = vForma.y > 1.5 ? (vForma.y > 2.5 ? 0.09 : 0.25 * max(0.3, abre)) * (1.0 - 4.0 * r.x * r.x) : 0.48 * max(0.22, abre);
+            if (abs(r.x) > 0.48 || abs(r.y) > meia) discard;
             // O verso da folha é um pouco mais escuro.
             sombra = cos(vForma.x) < 0.0 ? 0.78 : 1.0;
           }

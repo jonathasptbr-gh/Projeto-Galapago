@@ -1,0 +1,438 @@
+/**
+ * O QUE ANDA NO AR (R22) — LÓGICA PURA: o vapor do vento e tudo que ele leva.
+ *
+ * - **Véus** (`VeusDoVento`): o vento forte aparece como vapor fino — poucas
+ *   fitas LARGAS (metros, não px), de corpo ralo e esgarçado, que correm no
+ *   rumo do vento, alargam e somem. Só `veus.fina` delas é um traço marcado.
+ * - **Soltas** (`SoltasNoVento`): folha e lâmina de grama na MESMA mecânica.
+ *   Cada uma tem velocidade própria e é puxada para a do ar no ponto dela
+ *   (fundo + rajada + sopro do pulo), cai no seu peso, vaivém de lado, sobe na
+ *   rajada e pousa. Muda só o que ela é: peso, tamanho, cor e de onde sai.
+ *   - A FOLHA sai da copa de uma árvore: a quantidade no ar é a soma das copas
+ *     em volta × a estação (`intensidade`), e ela nunca passa da altura de onde
+ *     caiu acima do chão (nem da copa de onde saiu). Sem árvore, sem folha.
+ *   - A GRAMA sai do campo, só onde a rajada passa, rente ao chão.
+ *
+ * Orçamento fixo, determinístico (`Rng`), sem `three` nem DOM; as posições são
+ * de mundo em 64 bits e o desenho (`ar_vento_view.ts`) as lê relativas ao foco.
+ * Números: `dados/vento_visivel.json` (`veus`, `soltas`).
+ */
+import { Rng, clamp, clamp01, smoothstep } from './rng';
+import { SOPRO_VELOCIDADE, soproEm } from './sopro';
+import { rajadaEm } from './vento_porte';
+import { misturaDeEstacao } from './tempo';
+import { ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
+import type { CopaDaFolha } from './folhas_queda';
+import dados from '../../../dados/vento_visivel.json';
+
+/** Botão VENTO VISÍVEL: o R22 (novo) ou as linhas e folhas de antes. */
+export const AR_VENTO = { novo: true };
+
+const V = dados.veus;
+const S = dados.soltas;
+
+export type LeChao = (x: number, z: number) => AmostraChao | null;
+
+/** A velocidade do ar (m/s) num ponto: fundo + rajada no rumo do vento, mais o sopro do pulo. */
+export function arEm(v: VentoDoQuadro, x: number, z: number): { x: number; z: number; rajada: number } {
+  const l = Math.hypot(v.dirX, v.dirZ);
+  const rajada = rajadaEm(v.bandas, x, z);
+  const vel = l > 1e-6 ? (S.fundo_ms * Math.max(0, v.base) + S.rajada_ms * rajada) / l : 0;
+  const s = soproEm(v.sopro, x, z);
+  return { x: v.dirX * vel + s.x * SOPRO_VELOCIDADE, z: v.dirZ * vel + s.z * SOPRO_VELOCIDADE, rajada };
+}
+
+// --- véus -------------------------------------------------------------------
+
+export const MAX_VEUS = V.max;
+/** Pontos por fita, da cabeça (0) ao rabo. */
+export const PONTOS_VEU = 16;
+
+interface Veu {
+  x: number; y: number; z: number;
+  dx: number; dz: number;
+  vel: number; nasc: number; vida: number;
+  comp: number; meia: number; alfa: number;
+  onda: number; ritmo: number; fase: number;
+  fina: boolean;
+}
+
+export class VeusDoVento {
+  private readonly veus: Veu[] = [];
+  private readonly rng: Rng;
+  tempo = 0;
+  private acc = 0;
+  nascidos = 0;
+  nascidosFinos = 0;
+
+  constructor(semente = 11) {
+    this.rng = new Rng(semente);
+  }
+
+  get vivos(): number {
+    return this.veus.length;
+  }
+
+  limpar(): void {
+    this.veus.length = 0;
+    this.acc = 0;
+  }
+
+  atualizar(dt: number, foco: { x: number; z: number }, vento: VentoDoQuadro, chao: LeChao, orcamento = 1): void {
+    const passo = Number.isFinite(dt) ? clamp(dt, 0, 0.25) : 0;
+    this.tempo += passo;
+    for (let i = this.veus.length - 1; i >= 0; i--) {
+      if (this.tempo - this.veus[i].nasc >= this.veus[i].vida) this.veus.splice(i, 1);
+    }
+    if (!Number.isFinite(foco.x + foco.z)) return;
+    this.acc = Math.min(3, this.acc + passo * V.candidatos_s);
+    const teto = Math.floor(MAX_VEUS * clamp01(orcamento));
+    for (; this.acc >= 1; this.acc--) this.candidato(foco, vento, chao, teto);
+  }
+
+  private candidato(foco: { x: number; z: number }, vento: VentoDoQuadro, chao: LeChao, teto: number): void {
+    const r = this.rng;
+    const a = r.next() * Math.PI * 2;
+    const d = V.raio * Math.sqrt(r.next());
+    const x = foco.x + Math.cos(a) * d;
+    const z = foco.z + Math.sin(a) * d;
+    const v = ventoVisivelEm(vento, x, z);
+    if (!(v.i > 0) || r.next() >= v.i || this.veus.length >= teto) return;
+    const c = chao(x, z);
+    if (!c || !Number.isFinite(c.y)) return;
+    const fina = r.chance(V.fina);
+    const vida = r.range(V.vida[0], V.vida[1]);
+    const comp = r.range(V.comprimento[0], V.comprimento[1]) * (v.sopro ? V.no_sopro : 1);
+    this.veus.push({
+      x, z, y: c.y + r.range(V.altura[0], V.altura[1]), dx: v.dx, dz: v.dz,
+      vel: v.sopro ? SOPRO_VELOCIDADE * r.range(0.7, 1) : r.range(V.velocidade[0], V.velocidade[1]) * (0.7 + 0.3 * v.i),
+      nasc: this.tempo, vida, comp,
+      meia: fina ? V.fina_meia : r.range(V.meia_largura[0], V.meia_largura[1]) * (v.sopro ? V.no_sopro : 1),
+      alfa: (fina ? V.fina_alfa : r.range(V.alfa[0], V.alfa[1])) * (0.6 + 0.4 * v.i),
+      onda: r.range(V.onda[0], V.onda[1]), ritmo: r.range(V.onda_ritmo[0], V.onda_ritmo[1]),
+      fase: r.range(0, 100), fina,
+    });
+    this.nascidos++;
+    if (fina) this.nascidosFinos++;
+  }
+
+  /**
+   * As fitas para o desenho, coladas no começo dos buffers, `PONTOS_VEU` pontos
+   * cada: `pos` (relativa a `origem`), `outro` (o vizinho rumo à cabeça),
+   * `fita` = [meia largura (m), alfa, metros ao longo da fita, fase; a fase é
+   * negativa na fita fina]. Devolve quantas.
+   */
+  preencher(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
+    let n = 0;
+    for (const v of this.veus) {
+      const t = this.tempo - v.nasc;
+      const u = t / v.vida;
+      // Entra e sai devagar: o vapor se forma e se desfaz, não pisca.
+      const env = smoothstep(0, 0.3, u) * (1 - smoothstep(0.45, 1, u));
+      const larg = v.meia * (v.fina ? 1 : 0.6 + 0.9 * u);
+      const s0 = v.vel * t;
+      const ponto = (s: number, o: number, em: Float32Array): void => {
+        const lat = v.onda * Math.sin(v.ritmo * s + v.fase);
+        em[o] = v.x + v.dx * s - v.dz * lat - origem.x;
+        em[o + 1] = v.y + 0.35 * v.onda * Math.sin(0.7 * v.ritmo * s + 2 * v.fase) - origem.y;
+        em[o + 2] = v.z + v.dz * s + v.dx * lat - origem.z;
+      };
+      const passo = v.comp / (PONTOS_VEU - 1);
+      for (let j = 0; j < PONTOS_VEU; j++) {
+        const k = n * PONTOS_VEU + j;
+        const q = j / (PONTOS_VEU - 1);
+        // O trilho fica no ar: a cabeça anda por ele e o rabo segue atrás.
+        const s = s0 - j * passo;
+        ponto(s, k * 3, pos);
+        ponto(s + passo, k * 3, outro);
+        fita[k * 4] = larg * (0.45 + 0.55 * Math.sin(Math.PI * clamp(q, 0.08, 0.92)));
+        fita[k * 4 + 1] = v.alfa * env * Math.sin(Math.PI * q);
+        fita[k * 4 + 2] = s;
+        fita[k * 4 + 3] = v.fina ? -1 - v.fase : v.fase;
+      }
+      n++;
+    }
+    return n;
+  }
+}
+
+// --- soltas -----------------------------------------------------------------
+
+export const FOLHA = 0;
+export const GRAMA = 1;
+export const MAX_SOLTAS = S.max;
+export const MAX_GRAMA = S.grama.max;
+
+/** Cor (rgb linear 0..1) por estação; lista vazia: a estação não tem. */
+export type CoresPorEstacao = readonly (readonly (readonly number[])[])[];
+
+export interface QuadroSoltas {
+  dt: number;
+  foco: { x: number; y: number; z: number };
+  vento: VentoDoQuadro;
+  /** 0..1: quanto cai de cada copa agora (estação, desfolha e vento do clima). */
+  intensidade: number;
+  posicaoEstacao: number;
+  /** As copas inteiras da janela (a lista muda de identidade quando muda). */
+  copas: readonly CopaDaFolha[];
+  orcamento?: number;
+}
+
+interface Solta {
+  tipo: number;
+  x: number; y: number; z: number;
+  vx: number; vy: number; vz: number;
+  /** O chão visível sob ela, relido a cada `reler_chao` s, e a idade da leitura. */
+  chao: number; leitura: number;
+  /** Quanto ela pode subir acima do chão e a altura absoluta que não passa. */
+  sobe: number; teto: number;
+  queda: number; giro: number; ritmo: number; fase: number;
+  r: number; g: number; b: number; tam: number;
+  idade: number;
+  /** Segundos desde que pousou; −1 no ar. */
+  pousada: number;
+}
+
+/** O peso da copa na conta das folhas: a área dela, com piso e teto. */
+export function pesoDaCopa(c: CopaDaFolha): number {
+  if (c.perene || !(c.topo - c.chao > 0.5)) return 0;
+  return clamp((c.raio / S.folha.raio_ref) ** 2, S.folha.peso[0], S.folha.peso[1]);
+}
+
+/** Quantas folhas devem estar no ar com estas copas (soma de pesos) e esta intensidade. */
+export function folhasNoAr(pesos: number, intensidade: number, teto = MAX_SOLTAS - MAX_GRAMA): number {
+  return Math.min(teto, Math.max(0, pesos) * S.folha.por_copa * clamp01(intensidade));
+}
+
+/** A cor na posição contínua do ano: um tom de cada estação, pelo mesmo sorteio; a estação vazia usa a última que tem cor. */
+export function corDaEstacao(cores: CoresPorEstacao, posicaoEstacao: number, sorteio: number): [number, number, number] {
+  const { de, para, t } = misturaDeEstacao(posicaoEstacao, 4);
+  const comCor = (e: number): readonly (readonly number[])[] | undefined => [0, 3, 2, 1].map((k) => cores[(e + k) % 4]).find((l) => l?.length);
+  const a = comCor(de);
+  const b = comCor(para);
+  if (!a || !b) return [1, 1, 1];
+  const ca = a[Math.floor(sorteio * a.length)];
+  const cb = b[Math.floor(sorteio * b.length)];
+  return [ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, ca[2] + (cb[2] - ca[2]) * t];
+}
+
+export class SoltasNoVento {
+  private readonly lista: Solta[] = [];
+  private readonly rng: Rng;
+  private accFolha = 0;
+  private accGrama = 0;
+  private perto: { c: CopaDaFolha; ate: number }[] = [];
+  private pesos = 0;
+  private copasLidas: readonly CopaDaFolha[] | null = null;
+  private lidoX = Number.NaN;
+  private lidoZ = Number.NaN;
+  private focoX = Number.NaN;
+  private focoZ = Number.NaN;
+
+  constructor(
+    private readonly coresFolha: CoresPorEstacao,
+    private readonly coresGrama: CoresPorEstacao,
+    semente = 23,
+  ) {
+    this.rng = new Rng(semente);
+  }
+
+  limpar(): void {
+    this.lista.length = 0;
+    this.accFolha = this.accGrama = 0;
+    this.focoX = this.focoZ = Number.NaN;
+  }
+
+  quantas(tipo?: number): number {
+    return tipo === undefined ? this.lista.length : this.lista.reduce((n, s) => n + (s.tipo === tipo ? 1 : 0), 0);
+  }
+
+  /** A peça que o rolo do sopro do pulo levanta (`vento_visivel`): folha sob copa, grama fora dela. */
+  pecaDoRolo(posicaoEstacao: number, copa: number, sorteio: number): { grama: boolean; cor: readonly number[] } {
+    const grama = !(copa > 0.1);
+    const cor = corDaEstacao(grama ? this.coresGrama : this.coresFolha, posicaoEstacao, sorteio);
+    // A lâmina que rola rente ao chão some no meio da grama se tiver a luz dela: mesmo matiz, mais clara.
+    return { grama, cor: grama ? cor.map((c) => c * S.grama.tom_rolo) : cor };
+  }
+
+  /** As que estão vivas, para quem confere. */
+  get todas(): readonly Readonly<Solta>[] {
+    return this.lista;
+  }
+
+  atualizar(q: QuadroSoltas, chao: LeChao): void {
+    const dt = Number.isFinite(q.dt) ? clamp(q.dt, 0, 0.1) : 0;
+    if (!Number.isFinite(q.foco.x + q.foco.y + q.foco.z)) return;
+    const orc = clamp01(q.orcamento ?? 1);
+    // Teleporte (ou o primeiro quadro): o ar já nasce com as folhas a meio caminho.
+    const salto = !(Math.hypot(q.foco.x - this.focoX, q.foco.z - this.focoZ) < S.teleporte);
+    if (salto) this.limpar();
+    this.focoX = q.foco.x;
+    this.focoZ = q.foco.z;
+    this.relerCopas(q);
+    this.andar(q, dt, chao);
+    this.soltarFolhas(q, dt, orc, salto, chao);
+    this.soltarGrama(q, dt, orc, chao);
+  }
+
+  /** As copas em volta do foco, com o peso acumulado para o sorteio. */
+  private relerCopas(q: QuadroSoltas): void {
+    if (q.copas === this.copasLidas && Math.hypot(q.foco.x - this.lidoX, q.foco.z - this.lidoZ) < 1.5) return;
+    this.copasLidas = q.copas;
+    this.lidoX = q.foco.x;
+    this.lidoZ = q.foco.z;
+    this.perto = [];
+    this.pesos = 0;
+    for (const c of q.copas) {
+      if (Math.hypot(c.x - q.foco.x, c.z - q.foco.z) > S.raio) continue;
+      const p = pesoDaCopa(c);
+      if (!(p > 0)) continue;
+      this.pesos += p;
+      this.perto.push({ c, ate: this.pesos });
+    }
+  }
+
+  private andar(q: QuadroSoltas, dt: number, chao: LeChao): void {
+    const longe = S.raio + 4;
+    for (let i = this.lista.length - 1; i >= 0; i--) {
+      const s = this.lista[i];
+      s.idade += dt;
+      if (s.pousada >= 0) s.pousada += dt;
+      if (s.pousada > S.repouso_s || s.idade > S.vida_max || Math.hypot(s.x - q.foco.x, s.z - q.foco.z) > longe) {
+        this.lista[i] = this.lista[this.lista.length - 1];
+        this.lista.pop();
+        continue;
+      }
+      if (s.pousada >= 0) continue;
+      const ar = arEm(q.vento, s.x, s.z);
+      const forca = Math.hypot(ar.x, ar.z);
+      s.fase += s.ritmo * (1 + S.vaivem_rajada * ar.rajada) * dt;
+      s.giro += s.ritmo * (S.giro + S.giro_vento * Math.min(1, forca / 5)) * dt;
+      const k = 1 - Math.exp(-dt * S.arrasto);
+      const lado = S.vaivem_ms * Math.sin(s.fase);
+      const outro = S.vaivem_ms * Math.cos(0.83 * s.fase + s.ritmo);
+      s.vx += (ar.x + lado - s.vx) * k;
+      s.vz += (ar.z + outro - s.vz) * k;
+      // A folha de frente cai devagar, de fio cai depressa; a rajada a sustenta e joga para cima.
+      const cai = s.queda * (1 + 0.35 * Math.cos(2 * s.fase));
+      const sobe = S.sustenta_ms * ar.rajada * (0.55 + 0.45 * Math.sin(1.7 * s.fase));
+      s.vy += (sobe - cai - s.vy) * k;
+      s.x += s.vx * dt;
+      s.z += s.vz * dt;
+      s.y += s.vy * dt;
+      s.leitura += dt;
+      if (s.leitura >= S.reler_chao) {
+        s.leitura = 0;
+        const c = chao(s.x, s.z);
+        // Fora da janela do mapa não há chão: some.
+        if (!c || !Number.isFinite(c.y)) s.idade = S.vida_max + 1;
+        else s.chao = c.y;
+      }
+      const alto = Math.min(s.teto, s.chao + s.sobe);
+      if (s.y > alto) {
+        s.y = alto;
+        s.vy = Math.min(0, s.vy);
+      }
+      if (s.y <= s.chao + 0.02) {
+        s.y = s.chao + 0.02;
+        s.pousada = 0;
+      }
+    }
+  }
+
+  private soltarFolhas(q: QuadroSoltas, dt: number, orc: number, salto: boolean, chao: LeChao): void {
+    const F = S.folha;
+    const teto = Math.floor((MAX_SOLTAS - MAX_GRAMA) * orc);
+    const alvo = folhasNoAr(this.pesos * orc, q.intensidade, teto);
+    if (!(alvo > 0)) {
+      this.accFolha = 0;
+      return;
+    }
+    if (salto) for (let i = 0, n = Math.round(alvo); i < n; i++) this.nascerFolha(q, this.rng.next(), chao);
+    // Nascem as que o tempo de queda pede; cada copa que a rajada pega solta mais.
+    this.accFolha = Math.min(12, this.accFolha + (dt * alvo * (1 + F.mais_na_rajada)) / F.tempo_no_ar);
+    let vivas = this.quantas(FOLHA);
+    for (; this.accFolha >= 1; this.accFolha--) {
+      if (vivas < teto && this.nascerFolha(q, 1, chao)) vivas++;
+    }
+  }
+
+  /** `altura` 0..1: onde ela está entre o chão e a copa (1: acabou de soltar). */
+  private nascerFolha(q: QuadroSoltas, altura: number, chao: LeChao): boolean {
+    const r = this.rng;
+    const F = S.folha;
+    const alvo = r.next() * this.pesos;
+    const c = this.perto.find((p) => p.ate > alvo)?.c;
+    if (!c) return false;
+    const a = r.next() * Math.PI * 2;
+    const d = c.raio * Math.sqrt(r.next());
+    const x = c.x + Math.cos(a) * d;
+    const z = c.z + Math.sin(a) * d;
+    if (altura >= 1 && r.next() * (1 + F.mais_na_rajada) > 1 + F.mais_na_rajada * Math.min(1, rajadaEm(q.vento.bandas, x, z))) return false;
+    const solo = chao(x, z);
+    if (!solo || !Number.isFinite(solo.y)) return false;
+    const alto = c.topo - c.chao;
+    const y = Math.max(solo.y + 0.03, c.chao + alto * altura * r.range(0.7, 1));
+    const cor = corDaEstacao(this.coresFolha, q.posicaoEstacao, r.next());
+    this.por(FOLHA, x, y, z, solo.y, alto, c.topo, F.queda, F.tamanho, cor);
+    return true;
+  }
+
+  private soltarGrama(q: QuadroSoltas, dt: number, orc: number, chao: LeChao): void {
+    const G = S.grama;
+    const r = this.rng;
+    const teto = Math.floor(MAX_GRAMA * orc);
+    this.accGrama = Math.min(6, this.accGrama + dt * G.candidatos_s * orc);
+    let vivas = -1;
+    for (; this.accGrama >= 1; this.accGrama--) {
+      const a = r.next() * Math.PI * 2;
+      const d = G.raio * Math.sqrt(r.next());
+      const x = q.foco.x + Math.cos(a) * d;
+      const z = q.foco.z + Math.sin(a) * d;
+      const v = ventoVisivelEm(q.vento, x, z);
+      // O sopro do pulo levanta as folhas do chão no rolo dele (`vento_visivel`); aqui, só a rajada.
+      if (v.sopro || !(v.i > 0) || r.next() >= v.i) continue;
+      const c = chao(x, z);
+      if (!c || c.agua || !Number.isFinite(c.y) || c.campo < G.campo_min || c.neve > 0.3) continue;
+      if (vivas < 0) vivas = this.quantas(GRAMA);
+      if (vivas >= teto) return;
+      const cor = corDaEstacao(this.coresGrama, q.posicaoEstacao, r.next());
+      const tom = r.range(G.tom[0], G.tom[1]);
+      this.por(GRAMA, x, c.y + r.range(G.altura[0], G.altura[1]), z, c.y, G.sobe, Infinity, G.queda, G.tamanho, [cor[0] * tom, cor[1] * tom, cor[2] * tom]);
+      vivas++;
+    }
+  }
+
+  private por(
+    tipo: number, x: number, y: number, z: number, chao: number, sobe: number, teto: number,
+    queda: readonly number[], tamanho: readonly number[], cor: readonly number[],
+  ): void {
+    const r = this.rng;
+    this.lista.push({
+      tipo, x, y, z, vx: 0, vy: 0, vz: 0, chao, leitura: r.range(0, S.reler_chao), sobe, teto,
+      queda: r.range(queda[0], queda[1]), giro: r.range(0, Math.PI * 2), ritmo: r.range(S.ritmo[0], S.ritmo[1]),
+      fase: r.range(0, Math.PI * 2), r: cor[0], g: cor[1], b: cor[2], tam: r.range(tamanho[0], tamanho[1]),
+      idade: 0, pousada: -1,
+    });
+  }
+
+  /**
+   * Para o desenho, coladas no começo: `pos` (relativa a `origem`), `cor`
+   * (rgb e alfa) e `forma` = [tamanho (m), giro (rad), tipo]. Devolve quantas.
+   */
+  preencher(origem: { x: number; y: number; z: number }, pos: Float32Array, cor: Float32Array, forma: Float32Array): number {
+    this.lista.forEach((s, i) => {
+      pos[i * 3] = s.x - origem.x;
+      pos[i * 3 + 1] = s.y - origem.y;
+      pos[i * 3 + 2] = s.z - origem.z;
+      cor[i * 4] = s.r;
+      cor[i * 4 + 1] = s.g;
+      cor[i * 4 + 2] = s.b;
+      cor[i * 4 + 3] = smoothstep(0, 0.25, s.idade) * (s.pousada < 0 ? 1 : 1 - smoothstep(0.4, 1, s.pousada / S.repouso_s));
+      forma[i * 3] = s.tam;
+      forma[i * 3 + 1] = s.giro;
+      forma[i * 3 + 2] = s.tipo;
+    });
+    return this.lista.length;
+  }
+}
