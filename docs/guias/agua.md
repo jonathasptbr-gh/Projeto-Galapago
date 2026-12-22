@@ -828,8 +828,9 @@ seca. Regras em [`chuva_agua.ts`](../../web/src/sim/chuva_agua.ts) e
 
 A forma do shader da trilha está em `vegetacao.test.ts`. Os [testes](../../web/tests/agua_a7d.test.ts) cobrem o encharque, o chão que
 absorve no começo, a poça rasa que enche sem transbordar, o teto, a chuva
-guardada que cai com a evaporação, as microdepressões do mundo (fora do rio)
-e, na janela real, o alagamento limitado e a faixa nova já alagada. Capturas
+guardada que cai com a evaporação e as microdepressões do mundo (fora do rio);
+na [janela real](../../web/tests/agua_tempestade.test.ts), o alagamento
+limitado e a faixa nova já alagada. Capturas
 por software (semente 42): tempestade aos 32 e 150 s, perto do rio. Não
 verificado: a leitura no aparelho e o FPS (`?debug=1`).
 
@@ -953,8 +954,8 @@ que passa do nível do rio agora é sorvido. A janela inteira continua com
 
 [Testes](../../web/tests/agua_b1.test.ts): a bacia que enche plana e
 conserva o volume, o vertedouro, o rio que sorve, o teto de células, a poça
-rasa que fica no chão (simulação e malha, com o mesmo contorno) e, na janela
-real, a tempestade de 150 s sem salto nem monte longe do rio e a troca de
+rasa que fica no chão (simulação e malha, com o mesmo contorno) e, na
+[janela real](../../web/tests/agua_tempestade.test.ts), a tempestade de 150 s sem salto nem monte longe do rio e a troca de
 janela sem ponto acima do resto. Não verificado: a leitura no aparelho (a
 poça rasa deitada no chão sob a grama e a casca de lama) e o FPS
 (`?debug=1`).
