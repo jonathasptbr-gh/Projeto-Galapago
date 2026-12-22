@@ -35,19 +35,7 @@ import { clamp } from './sim/rng';
  */
 export const ATRIBUTOS_COMPACTOS = {
   ligado: true,
-  /**
-   * [decisão: Chaves de desempenho ainda abertas] A copa T3 (em pé, deitada e a forma simples da sombra) fica em
-   * Float32 por padrão (~84 mil vértices × 36 B ≈ +3 MB, mais as gêmeas
-   * indexadas); o resto segue compacto. Ligada: o caminho de antes (botão
-   * COPA T3 COMPACTA, recarrega).
-   */
-  copaT3: false,
 };
-
-/** A copa T3 compacta só com as duas chaves ligadas. */
-export function compactaNaCopaT3(): boolean {
-  return ATRIBUTOS_COMPACTOS.ligado && ATRIBUTOS_COMPACTOS.copaT3;
-}
 
 type Regra = 'f16' | 'snorm8' | 'unorm8' | 'unorm16';
 

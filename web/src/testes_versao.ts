@@ -132,12 +132,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // A copa T3 compacta (ON) × em Float32 (OFF, padrão); vale com ATRIBUTOS COMPACTOS ligado.
-    botao: 'testeCopaT3Compacta', nome: 'COPA T3 COMPACTA', param: 'copaT3Compacta', chave: 'galapago-teste-copa-t3-compacta-b53',
-    ler: () => ATRIBUTOS_COMPACTOS.copaT3, escrever: (_a, on) => { ATRIBUTOS_COMPACTOS.copaT3 = on; },
-    recarrega: true,
-  },
-  {
     // AC16: a cáustica nova da água (rede de células numa textura, 2 leituras) × a de hoje; recompila a lâmina no próximo desenho.
     botao: 'testeCausticaNova', nome: 'CÁUSTICA', param: 'causticaNova', chave: 'galapago-teste-caustica-nova-ac16',
     ler: () => OTIM.aguaCausticaNova, escrever: (_a, on) => { OTIM.aguaCausticaNova = on; },
