@@ -368,8 +368,8 @@ describe('mundo sem mar e sem borda (G1)', () => {
       const b = gerarChunk(cx + 1, cz);
       let terra = 0;
       for (let i = 0; i < CELULAS_POR_CHUNK; i++) {
+        expect(elevacao(cx * TAMANHO_CHUNK + (i % TAMANHO_CHUNK), cz * TAMANHO_CHUNK + Math.floor(i / TAMANHO_CHUNK))).toBeGreaterThan(0);
         if (a.bioma[i] === 4) continue;
-        expect(a.nivel[i]).toBeGreaterThanOrEqual(1);
         terra++;
       }
       expect(terra).toBeGreaterThan(CELULAS_POR_CHUNK / 2);

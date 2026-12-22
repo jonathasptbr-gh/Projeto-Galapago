@@ -23,11 +23,25 @@ function plantar(cena: THREE.Scene): THREE.InstancedMesh[] {
 }
 const buffers = (ms: THREE.InstancedMesh[]): number[] =>
   ms.flatMap((m) => [...m.instanceMatrix.array, ...m.instanceColor!.array]);
+/** O que a GPU tem: a cópia de cada buffer, renovada só quando a versão dele sobe. */
+function criarGpu(ms: THREE.InstancedMesh[]) {
+  const copias = ms.flatMap((m) => [m.instanceMatrix, m.instanceColor!]).map((attr) => ({ attr, versao: -1, dados: [] as number[] }));
+  const enviar = (): void => {
+    for (const c of copias) {
+      if (c.versao === c.attr.version) continue;
+      c.versao = c.attr.version;
+      c.dados = [...c.attr.array];
+    }
+  };
+  enviar();
+  return { enviar, dados: (): number[] => copias.flatMap((c) => c.dados) };
+}
 const versoes = (ms: THREE.InstancedMesh[]): number[] => ms.flatMap((m) => [m.instanceMatrix.version, m.instanceColor!.version]);
 
 function cenario() {
   const cena = new THREE.Scene();
   const malhas = plantar(cena);
+  const gpu = criarGpu(malhas);
   const fogo = new Fogo(9, 9, [0, 0], 5);
   fogo.definirCelula({ x: 4, y: 4 }, { capim: 1, arbusto: 0.5, arvore: 1, umidade: 0 });
   const view = criarFogoView(cena);
@@ -36,19 +50,22 @@ function cenario() {
     for (let i = 0; i < n; i++) {
       fogo.passo(dt, amb);
       view.atualizar(fogo, (t += dt), dt, { x: 4, z: 4 }, () => 0);
+      gpu.enviar();
     }
   };
-  return { cena, malhas, fogo, andar };
+  return { cena, malhas, gpu, fogo, andar };
 }
 
 describe('flora queimada na GPU (sobe só o que mudou)', () => {
   it('célula parada não sobe de novo; a rebrota lenta sobe de tempo em tempo e devolve a original exata', () => {
-    const { malhas, fogo, andar } = cenario();
+    const { malhas, gpu, fogo, andar } = cenario();
     const originais = buffers(malhas);
     fogo.acender({ x: 4, y: 4 }, SECO);
     andar(120);
     expect(fogo.queimando()).toBe(0);
     expect(buffers(malhas)).not.toEqual(originais);
+    // Tudo o que a queima escreveu chegou à GPU, o escuro do tronco também.
+    expect(gpu.dados()).toEqual(buffers(malhas));
     // O tronco só muda de cor: a matriz dele não sobe.
     const tronco = malhas[TIPOS.indexOf('tronco')];
     expect([...tronco.instanceMatrix.array]).toEqual(originais.slice(38, 70));
@@ -68,6 +85,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     andar(900, { ...SECO, crescimento: 1, dias: 0.1 });
     expect(fogo.nAtivos).toBe(0);
     expect(buffers(malhas)).toEqual(originais);
+    expect(gpu.dados()).toEqual(originais);
   });
 
   it('malha remontada com o fogo parado recebe o estado da célula', () => {
