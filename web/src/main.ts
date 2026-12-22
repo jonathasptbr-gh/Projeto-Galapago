@@ -92,7 +92,7 @@ import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from '
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
-import { corredeiraMaisPerto, type AguaQueSoa } from './sim/som_ambiente';
+import { CORREDEIRA_LUGAR, corredeiraMaisPerto, type AguaQueSoa } from './sim/som_ambiente';
 import { ligarSomNaTela } from './audio/som_ui';
 import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
@@ -2727,12 +2727,13 @@ document.getElementById('testeCorredeira')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mapaJanela) return;
   const m = mapaJanela, aqui = paraCena(corpo.pos);
-  const p = corredeiraMaisPerto({ x: m.origem[0], z: m.origem[1], largura: m.largura, altura: m.altura }, aqui.x, aqui.z, aguaSomEm);
-  const ao = p && pontoAoLado(p, 2, rig.yaw, chaoLivre);
+  const margemDe = (p: { x: number; z: number }): { x: number; z: number } | null => pontoAoLado(p, 2, rig.yaw, chaoLivre);
+  const p = corredeiraMaisPerto({ x: m.origem[0], z: m.origem[1], largura: m.largura, altura: m.altura }, aqui.x, aqui.z, aguaSomEm, (q) => !!margemDe(q));
+  const ao = p && margemDe(p);
   if (!ao) {
     procuraLugar.alem(b, 'LEVAR A UMA CORREDEIRA', (vistos) => pontoAlem(vistos, (x, z) => {
       const f = aguaFixaEm(x, z, m.semente);
-      return !!f && corredeira(f.declive, f.tipo) >= 0.5;
+      return !!f && corredeira(f.declive, f.tipo) >= CORREDEIRA_LUGAR;
     }));
     return;
   }

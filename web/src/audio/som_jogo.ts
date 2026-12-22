@@ -15,7 +15,7 @@ import {
   SEQUENCIA_TESTE,
   type AguaOuvida, type ChaoSom, type Distancia, type ItemTeste, type PontoPerto, type PrefsSom, type TipoPasso,
 } from '../sim/som';
-import { AmbienteDaArea, SOM_AMBIENTE, type AguaQueSoa, type BichoQueSoa } from '../sim/som_ambiente';
+import { AmbienteDaArea, SALTO_M, SOM_AMBIENTE, type AguaQueSoa, type BichoQueSoa } from '../sim/som_ambiente';
 import { MotorSom, type Ponto3 } from './motor_som';
 
 export const DEFS_SOM = defsJson;
@@ -276,6 +276,8 @@ export class SomJogo {
     this.motor.posicionar('dormir', cri);
     if (this.dor.quadro(e.dt, s ? s.vida : null, e.eventos.includes('levou:golpe'))) this.ganido(cri);
     // --- água e fogo mais perto (procura espaçada).
+    // No teleporte a água de antes não vai junto: procura já no lugar novo.
+    if (d > SALTO_M) this.buscaS = 0;
     this.buscaS -= e.dt;
     if (this.buscaS <= 0) {
       this.buscaS = A.agua.busca_s;

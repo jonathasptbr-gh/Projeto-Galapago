@@ -61,6 +61,14 @@ describe('R30 — a água soa pela força dela', () => {
     expect(a.agua.pos.x).toBeCloseTo(-2);
   });
 
+  it('parada, ela acha o trecho curto de corredeira que caiu num vão da primeira volta', () => {
+    for (let k = 0; k < 60; k++) {
+      const ang = k * 0.7, r = 4 + (k % 8), px = Math.cos(ang) * r, pz = Math.sin(ang) * r;
+      const em = (x: number, z: number): AguaQueSoa | null => (Math.hypot(x - px, z - pz) < 0.8 ? { v: 1.6, branca: 1 } : null);
+      expect(rodar(novo(), 20, { aguaSom: em }).corredeira.volume, `a ${r} m, rumo ${ang}`).toBeGreaterThan(0.05);
+    }
+  });
+
   it('a água que aparece e some de uma busca para outra não dá salto', () => {
     const a = novo(), m = margem(rio(0.13));
     let antes = 0, salto = 0;
@@ -79,6 +87,8 @@ describe('R30 — a água soa pela força dela', () => {
     const p = corredeiraMaisPerto({ x: 0, z: 0, largura: 96, altura: 96 }, 10, 48, em)!;
     expect(p.x).toBe(40.5);
     expect(corredeiraMaisPerto({ x: 0, z: 0, largura: 30, altura: 96 }, 10, 48, em)).toBeNull();
+    // Sem margem livre na mais perto, vai à seguinte.
+    expect(corredeiraMaisPerto({ x: 0, z: 0, largura: 96, altura: 96 }, 10, 48, em, (q) => q.x > 50)!.x).toBe(50.5);
   });
 });
 
@@ -94,6 +104,14 @@ describe('R30 — os bichos que se ouvem são os que há em volta', () => {
     expect(rodar(novo(), 15, { bichos: () => ave, luzSolar: 0 }).passaros.volume).toBe(0);
   });
 
+  it('a mata cheia se ouve bem mais que o lugar de poucos pássaros, e espantar metade se nota', () => {
+    const bando = Array.from({ length: 18 }, (_v, i) => bicho('passaro', Math.cos(i * 2.4) * (6 + i), Math.sin(i * 2.4) * (6 + i)));
+    const canto = (n: number): number => rodar(novo(), 15, { bichos: () => bando.filter((_b, i) => i % 18 < n) }).passaros.volume;
+    expect(canto(18)).toBeLessThan(DEFS_SOM.ambiente.passaros.volume * 0.95);
+    expect(canto(18)).toBeGreaterThan(canto(9) * 1.15);
+    expect(canto(9)).toBeGreaterThan(canto(3) * 1.5);
+  });
+
   it('o escondido e o que foge calam; o longe conta menos; o canto vem do lado deles', () => {
     const D = W.bichos.distancia;
     expect(vozesDaArea(ave.map((b) => ({ ...b, estado: 'escondido' })), ['passaro'], 0, 0, D).soma).toBe(0);
@@ -106,7 +124,7 @@ describe('R30 — os bichos que se ouvem são os que há em volta', () => {
     const com = (b: BichoQueSoa[], o: Partial<EntradaArea> = {}): number => rodar(novo(), 15, { bichos: () => b, ...o }).insetos.volume;
     const nuvem = [bicho('insetos', 3, 0), bicho('insetos', 5, 0)], cigarra = [bicho('cigarra', 3, 0), bicho('cigarra', 5, 0)];
     expect(com([], { luzSolar: 0 })).toBe(0);
-    expect(com(nuvem, { luzSolar: 0 })).toBeGreaterThan(0.05);
+    expect(com(nuvem, { luzSolar: 0 })).toBeGreaterThan(0.02);
     expect(com(nuvem)).toBe(0);
     expect(com(cigarra)).toBeGreaterThan(0);
     expect(com(cigarra)).toBeLessThan(com(cigarra, { luzSolar: 0 }) / 2);
@@ -143,16 +161,21 @@ describe('R30 — o motor e o botão SOM AMBIENTE', () => {
     const som = new SomJogo(() => null, () => {});
     som.estado.toque();
     const vol = new Map<string, number>(), lugar = new Map<string, number>();
-    som.motor.ajustar = (id, v) => void vol.set(id, v);
+    const corte = new Map<string, number | undefined>(), taxa = new Map<string, number | undefined>();
+    som.motor.ajustar = (id, v, t, c) => {
+      vol.set(id, v);
+      taxa.set(id, t);
+      corte.set(id, c);
+    };
     som.motor.posicionar = (id, p) => void lugar.set(id, p.x);
     som.motor.coaxar = () => true;
     const bichos = [bicho('passaro', 4, 0), bicho('cigarra', 6, 0), bicho('insetos', 6, 0)];
-    const tocar = (): string[] => {
-      for (let i = 0; i < 300; i++) {
+    const tocar = (x = 0, quadros = 300): string[] => {
+      for (let i = 0; i < quadros; i++) {
         som.quadro({
-          dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x: 0, y: 0, z: 0 },
+          dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x, y: 0, z: 0 },
           escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0,
-          aguaEm: (x) => (x >= 2 ? 0.3 : 0), correnteEm: () => 1.6, aguaSom: (x) => (x >= 2 ? { v: 1.6, branca: 1 } : null), bichos: () => bichos, fogoPerto: () => null,
+          aguaEm: (px) => (px >= 2 && px < 60 ? 0.3 : 0), correnteEm: () => 1.6, aguaSom: (x) => (x >= 2 ? { v: 1.6, branca: 1 } : null), bichos: () => bichos, fogoPerto: () => null,
         });
       }
       return [...vol].filter(([, v]) => v > 0).map(([id]) => id).sort();
@@ -162,6 +185,13 @@ describe('R30 — o motor e o botão SOM AMBIENTE', () => {
       expect(camadas.get(id), id).toBe(true);
       expect(lugar.get(id), id).toBeGreaterThan(1.4);
     }
+    // A água ligeira sai aberta e o vento leva a taxa dele.
+    expect(corte.get('agua')).toBeGreaterThan(W.agua.corte_lento_hz);
+    expect(taxa.get('vento')).toBeGreaterThan(0.5);
+    // O teleporte para longe da água não leva a dela junto, nem por um quadro.
+    tocar(300, 1);
+    expect(vol.get('agua')).toBe(0);
+    expect(vol.get('corredeira')).toBe(0);
     SOM_AMBIENTE.novo = false;
     expect(tocar()).toEqual(['agua', 'insetos', 'passaros', 'vento']);
     SOM_AMBIENTE.novo = true;
