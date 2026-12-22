@@ -4610,6 +4610,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // a pintura das pegadas) e o que os módulos registraram (a flora de todos os
   // materiais, as variantes do esmaecer) entra neste desenho.
   if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
+  // Os caçadores, a presa e a zona vermelha: escondidos até o primeiro bicho.
+  if (mapaJanela) perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   garantirCenarioVivo();
   // AC19: as manchas e a rasteira em volta dela já aqui (eram ~95 ms no 1º quadro do jogo).
   if (cenarioVivo && corpo) {

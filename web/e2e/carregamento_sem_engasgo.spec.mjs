@@ -88,5 +88,16 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
     expect(await novos()).toEqual([]);
   });
 
+  // B57: a primeira poça da chuva e o primeiro caçador.
+  await test.step('poças e caçador', async () => {
+    await page.evaluate(() => window.__GALAPAGO__.simularChuva(1, 60));
+    await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.scene.getObjectByName('pocas_relevo').visible), { timeout: 600_000 }).toBe(true);
+    await page.evaluate(() => document.getElementById('sobrevivencia').click());
+    await quadros(2);
+    await page.evaluate(() => document.getElementById('chamarCarnivoro').click());
+    await quadros(4);
+    expect(await novos()).toEqual([]);
+  });
+
   expect(erros).toEqual([]);
 });

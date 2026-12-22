@@ -1571,6 +1571,19 @@ export function* obraGeometriaPocas(
   return geo;
 }
 
+/**
+ * A malha das poças antes da primeira água: sem vértice, mas com os atributos
+ * de `obraGeometriaPocas`. A chave do programa sai deles (normal, alfa na
+ * cor): sem eles o boot aquece outro programa, e o da poça de verdade compila
+ * no meio da chuva.
+ */
+function geometriaPocasVazia(): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  const itens = { position: 3, color: 4, margemAgua: 1, profAgua: 1, fluxoAgua: 4, turvoAgua: 1, normal: 3 };
+  for (const [nome, n] of Object.entries(itens)) geo.setAttribute(nome, new THREE.Float32BufferAttribute([], n));
+  return geo;
+}
+
 /** Alguma célula com profundidade desenhada acima de `LIMIAR_POCA` (senão a malha sai vazia)? */
 function temPoca(prof: ArrayLike<number>): boolean {
   for (let i = 0; i < prof.length; i++) if (prof[i] > LIMIAR_POCA) return true;
@@ -1599,7 +1612,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   // A7: o mesmo material com contorno dos lagos e rios (linha d'água, A2, R2,
   // B2, fluidez), o mesmo programa: os perfis só trocam uniforms.
   const material = materialAguaRasa([RASA, FUNDA]);
-  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  const mesh = new THREE.Mesh(geometriaPocasVazia(), material);
   mesh.name = 'pocas_relevo';
   // Ordem fixa: lagos/rios (2) e depois esta lâmina (3), que cobre a faixa
   // compartilhada do rio interativo; sem empate decidido pela distância.
