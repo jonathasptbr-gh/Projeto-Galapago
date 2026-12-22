@@ -4,6 +4,7 @@ import {
   type JogadorMicro, type MundoMicro,
 } from './sim/microfauna';
 import { luzDaAgua } from './agua_relevo_view';
+import { subirAte } from './subir_atributo';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
 import { GLSL_BICHO_ANIMA, desenharRato, novaMalhaBicho, poseDoBicho, COMPRIMENTO_BICHO } from './bichos_forma';
 
@@ -1266,24 +1267,24 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       }
       formas.count = nf;
       formas.visible = nf > 0;
-      formas.instanceMatrix.needsUpdate = true;
-      if (formas.instanceColor) formas.instanceColor.needsUpdate = true;
-      instPose.needsUpdate = true;
-      instCorA.needsUpdate = true;
-      instCorB.needsUpdate = true;
-      instCorC.needsUpdate = true;
+      subirAte(formas.instanceMatrix, nf);
+      subirAte(formas.instanceColor, nf);
+      subirAte(instPose, nf);
+      subirAte(instCorA, nf);
+      subirAte(instCorB, nf);
+      subirAte(instCorC, nf);
       buracos.count = nb;
       buracos.visible = nb > 0;
-      buracos.instanceMatrix.needsUpdate = true;
+      subirAte(buracos.instanceMatrix, nb);
       geoPontos.setDrawRange(0, np);
       pontos.visible = np > 0;
-      (geoPontos.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-      (geoPontos.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+      subirAte(geoPontos.attributes.position as THREE.BufferAttribute, np);
+      subirAte(geoPontos.attributes.color as THREE.BufferAttribute, np);
       aguaMicro.count = na;
       aguaMicro.visible = na > 0;
-      aguaMicro.instanceMatrix.needsUpdate = true;
-      dadosAgua.needsUpdate = true;
-      nadoAgua.needsUpdate = true;
+      subirAte(aguaMicro.instanceMatrix, na);
+      subirAte(dadosAgua, na);
+      subirAte(nadoAgua, na);
       if (estadoAntes.size > MAX * 4) {
         for (const id of estadoAntes.keys()) if (!sim.bichos.has(id)) estadoAntes.delete(id);
       }

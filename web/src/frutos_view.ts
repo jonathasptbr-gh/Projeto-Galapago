@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { geometriaPonto, materialPonto, ORDEM_MANCHA } from './mancha_contato_view';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
+import { subirAte } from './subir_atributo';
 import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, sorteiosDoFruto, type BuffersFruto, type FaseFruto } from './sim/frutos';
 import { COMIDOS, escondidoPorComido, procurarNoBuffer, type Achado } from './sim/comer';
 import { QUEDAS, escolherQueda, quantosCaem, type ArvoreFruto } from './sim/derrubar';
@@ -366,11 +367,11 @@ class Camada implements CamadaFruto {
   private subir(n: number): void {
     this.malha.count = n;
     this.malha.visible = n > 0;
-    this.malha.instanceMatrix.needsUpdate = true;
-    if (this.malha.instanceColor) this.malha.instanceColor.needsUpdate = true;
-    this.atribBase.needsUpdate = true;
-    this.atribDestaque.needsUpdate = true;
-    this.atribOclusao.needsUpdate = true;
+    subirAte(this.malha.instanceMatrix, n);
+    subirAte(this.malha.instanceColor, n);
+    subirAte(this.atribBase, n);
+    subirAte(this.atribDestaque, n);
+    subirAte(this.atribOclusao, n);
   }
 
   /**
