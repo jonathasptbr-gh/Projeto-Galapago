@@ -97,6 +97,14 @@ describe('M-L6 — estático da janela (banhado e água fixa) fora da thread pri
     }
   });
 
+  it('o tempo total do preparo é a soma das partes (o relevo, a flora e o estático entram)', () => {
+    const [ox, oz] = origemDoSelo(42);
+    const { ms } = prepararJanela(ox, oz, 42, [[ox / 16 + 1, oz / 16 + 2]], [], undefined, { estatico: true });
+    const partes = ms.mapaMs + ms.vegetacaoMs + ms.gramaMs + ms.relevoMs! + ms.floraMs! + ms.estaticoMs!;
+    // Cada parte é arredondada a 0,1 ms.
+    expect(Math.abs(ms.totalMs - partes)).toBeLessThan(0.5);
+  });
+
   it('sem o pedido do estático, o preparo não o calcula', () => {
     const [ox, oz] = origemDoSelo(42);
     expect(prepararJanela(ox, oz, 42, [[ox / 16, oz / 16]]).estatico).toBeUndefined();

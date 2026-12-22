@@ -89,6 +89,7 @@ export interface TempoPreparo {
   vegetacaoMs: number;
   /** Campos + semeio da grama dos chunks pedidos (uma região só). */
   gramaMs: number;
+  /** O preparo inteiro, da chamada ao fim (todas as partes). */
   totalMs: number;
   /** Quantos chunks tiveram a grama preparada. */
   chunks: number;
@@ -348,7 +349,7 @@ export function prepararJanela(
       mapaMs: Number((tMapa - t0).toFixed(1)),
       vegetacaoMs: Number((tVegetacao - tMapa).toFixed(1)),
       gramaMs: Number((tGrama - tVegetacao).toFixed(1)),
-      totalMs: Number((tGrama - t0).toFixed(1)),
+      totalMs: Number((tEstatico - t0).toFixed(1)),
       chunks: gramaChunks.length,
       relevoMs: Number((tRelevo - tGrama - floraMs).toFixed(1)),
       floraMs: Number(floraMs.toFixed(1)),
