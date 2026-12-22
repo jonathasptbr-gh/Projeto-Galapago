@@ -9,12 +9,13 @@ import {
   cartoesDaBeira,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
-import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { ARBUSTO_BORDA, ARBUSTO_BORDA_FICA, BEIRA_LADO, JUNCO_HASTE, arbustoFica, raioCopaArbusto, texturaBeira } from '../src/grama_textura';
 import { ALFA_BOIA } from '../src/grama_view';
 import { ALFA_LEITO } from '../src/terreno_relevo_view';
 import { CILIAR_ATE, CILIAR_DE, chanceCiliar, gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { plantasPerto } from './apoio/margem';
 
 /**
  * Lote L3 (B5, B6) e R6b (arbustos, plantas finas mais grossas, mata
@@ -23,12 +24,7 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 const S = 42;
 const RAIO = 40;
 const AREAS: [number, number][] = [[131, 190], [184, 122], [160, 146]];
-const cache = new Map<string, PlantaBeira[]>();
-function plantas([cx, cz]: [number, number]): PlantaBeira[] {
-  const k = `${cx},${cz}`;
-  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S));
-  return cache.get(k)!;
-}
+const plantas = (area: [number, number]): PlantaBeira[] => plantasPerto(S, area, RAIO);
 
 describe('L3 — plantas da beira', () => {
   it('B5: nenhum junco em terra firme — só na água ou na borda, e o molho não sai dela', () => {

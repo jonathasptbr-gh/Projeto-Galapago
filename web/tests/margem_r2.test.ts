@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LARGURA_BANCO, aguaEm, descreverBacia, margemVivaEm } from '../src/sim/mapa/hidrografia';
+import { LARGURA_BANCO, aguaEm, margemVivaEm } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo, decorDaMargemDoRelevo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { CANAIS_VIVA, margemDoCampo, relevoDoChunkNaJanela, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
@@ -9,6 +9,7 @@ import { VARIANTES_RAIZ, malhaRaiz, malhasDeRaiz } from '../src/sim/raiz_malha';
 import { ancoraDaRaiz, entradaFloraDoChunk, planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
+import { ladosDeRio, type LadoDeRio } from './apoio/margem';
 
 /**
  * R2 — praia de cascalho e barranco variado. Dois campos novos da receita de
@@ -17,27 +18,10 @@ import { alturaChao } from '../src/sim/mapa/altura_jogo';
  */
 const S = 42;
 
-interface Lado { x: number; z: number; nx: number; nz: number }
-
-/** Lados de rio (ponto do eixo e normal) das bacias em volta da origem. */
-function lados(passo = 4): Lado[] {
-  const out: Lado[] = [];
-  for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]]) {
-    for (const r of descreverBacia(gx, gz, S, baseJogo).rios) {
-      const nf = r.fino.length / 2 - 1;
-      for (let i = 4; i < nf * 0.9; i += passo) {
-        const px = r.fino[i * 2], pz = r.fino[i * 2 + 1];
-        const sx = r.fino[i * 2 + 2] - r.fino[i * 2 - 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 - 1];
-        const l = Math.hypot(sx, sz);
-        for (const lado of [-1, 1]) out.push({ x: px, z: pz, nx: (-sz / l) * lado, nz: (sx / l) * lado });
-      }
-    }
-  }
-  return out;
-}
+const lados = (passo?: number): LadoDeRio[] => ladosDeRio(S, passo);
 
 /** Perfil do chão do lado `l`, da linha d'água para fora (passo 0,05 u). */
-function perfil(l: Lado, ate = 6): { beira: number; nivel: number; chao: number[] } | null {
+function perfil(l: LadoDeRio, ate = 6): { beira: number; nivel: number; chao: number[] } | null {
   let nivel = NaN;
   for (let d = 0; d < 8; d += 0.05) {
     const a = aguaEm(l.x + l.nx * d, l.z + l.nz * d, S, baseJogo);
@@ -147,14 +131,14 @@ describe('R2 — praia de cascalho e barranco variado', () => {
 describe('R2 — canais da margem viva no chão', () => {
   it('o cascalho e o corte do barranco chegam aos vértices do chunk', () => {
     // Um chunk com banco e um com barranco alto, achados pelos lados do rio.
-    let banco: Lado | null = null, barranco: Lado | null = null;
+    let banco: LadoDeRio | null = null, barranco: LadoDeRio | null = null;
     for (const l of lados()) {
       const m = margemVivaEm(l.x + l.nx * 2, l.z + l.nz * 2, S, baseJogo);
       if (!banco && m.cascalho > 0.8) banco = l;
       if (!barranco && m.barranco > 0.9 && (perfil(l, 3)?.chao.at(-1) ?? 0) - (perfil(l, 3)?.chao[0] ?? 0) > 0.8) barranco = l;
     }
     expect(banco && barranco).toBeTruthy();
-    const canais = (l: Lado): Float32Array => {
+    const canais = (l: LadoDeRio): Float32Array => {
       const c = gerarChunkRelevo(Math.floor((l.x + l.nx * 2) / TAMANHO_CHUNK), Math.floor((l.z + l.nz * 2) / TAMANHO_CHUNK), S);
       return vivaDoCampo(c, margemDoCampo(c))!;
     };
@@ -279,7 +263,7 @@ describe('R2 — sem grama na parede do barranco', () => {
   it('perto da água a grama some onde o chão desenhado passa de ~58°', () => {
     // Procedural: o chunk de um lado de barranco alto achado pela regra
     // (barranco pleno e ≥ 0,8 u de altura), não o trecho fixo (168, 137).
-    let alvo: Lado | null = null;
+    let alvo: LadoDeRio | null = null;
     for (const l of lados()) {
       const m = margemVivaEm(l.x + l.nx * 2, l.z + l.nz * 2, S, baseJogo);
       if (m.barranco < 0.9) continue;

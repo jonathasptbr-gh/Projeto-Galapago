@@ -18,6 +18,7 @@ import { aguaComBordaEm, baseJogo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } 
 import { aguaEm } from '../src/sim/mapa/hidrografia';
 import { ESPECIES_BEIRA, VARIANTES_BEIRA, malhaBeira, malhasDaBeira } from '../src/sim/beira_malha';
 import { comRaizes } from '../src/flora_detalhada';
+import { plantasPerto } from './apoio/margem';
 
 /**
  * N3 — vegetação da beira (núcleo da F3): ciperácea e junco na terra baixa,
@@ -30,13 +31,8 @@ const AREAS: [number, number][] = [[131, 190], [141, 203], [182, 218]];
 const RAIO = 40;
 
 const N3 = new Set(['junco', 'ciperacea', 'taboa', 'nenufar']);
-const cache = new Map<string, PlantaBeira[]>();
-function plantas(cx: number, cz: number): PlantaBeira[] {
-  const k = `${cx},${cz}`;
-  // Só as plantas da N3 (agrião, folhas e arbusto são da R6: `margem_r6`).
-  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S).filter((p) => N3.has(p.tipo)));
-  return cache.get(k)!;
-}
+/** Só as plantas da N3 (agrião, folhas e arbusto são da R6: `margem_r6`). */
+const plantas = (cx: number, cz: number): PlantaBeira[] => plantasPerto(S, [cx, cz], RAIO).filter((p) => N3.has(p.tipo));
 
 describe('N3 — vegetação da beira', () => {
   it('cada planta onde deve: na água só parada (lago, poça) ou remanso; nada na correnteza', () => {

@@ -15,10 +15,11 @@ import {
   cartoesDaBeira,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
-import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { BEIRA_LADO, texturaBeira } from '../src/grama_textura';
 import { BOIA_VIES } from '../src/grama_view';
+import { plantasPerto } from './apoio/margem';
 
 /**
  * Lote L2 (B2, B3, B4 e a parte flutuante da R6b). Semente 42: a mata do
@@ -29,12 +30,7 @@ const S = 42;
 const RAIO = 40;
 const AREAS: [number, number][] = [[131, 190], [184, 122], [160, 146]];
 const raioDoMolho = (p: PlantaBeira): number => (p.naAgua ? MOLHO_RAIO_JUNCO : MOLHO_RAIO_JUNCO_TERRA) * p.escala;
-const cache = new Map<string, PlantaBeira[]>();
-function plantas([cx, cz]: [number, number]): PlantaBeira[] {
-  const k = `${cx},${cz}`;
-  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S));
-  return cache.get(k)!;
-}
+const plantas = (area: [number, number]): PlantaBeira[] => plantasPerto(S, area, RAIO);
 const BOIAM = new Set(['nenufar', 'agriao', 'folhas']);
 const alcance = (tipo: number): number =>
   tipo === CARTAO_AGRIAO ? ALCANCE_DESENHO.agriao : tipo === CARTAO_FOLHAS ? ALCANCE_DESENHO.folhas : ALCANCE_DESENHO.nenufar;

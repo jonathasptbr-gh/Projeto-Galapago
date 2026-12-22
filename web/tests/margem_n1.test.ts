@@ -7,6 +7,7 @@ import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { indiceNivel } from '../src/sim/niveis';
 import { MARGEM_MAX } from '../src/sim/agua_margem';
+import { BACIAS_6, ladosDeRio, type LadoDeRio } from './apoio/margem';
 
 /**
  * N1 — beira pela altura e vegetação como padrão (revisão de naturalidade,
@@ -16,27 +17,8 @@ import { MARGEM_MAX } from '../src/sim/agua_margem';
  */
 const S = 42;
 
-interface Lado { x: number; z: number; nx: number; nz: number }
-
-/** Lados de rio (ponto no eixo e normal) das bacias em volta da origem. */
-function lados(): Lado[] {
-  const out: Lado[] = [];
-  for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]]) {
-    for (const r of descreverBacia(gx, gz, S, baseJogo).rios) {
-      const nf = r.fino.length / 2 - 1;
-      for (let i = 4; i < nf * 0.9; i += 4) {
-        const px = r.fino[i * 2], pz = r.fino[i * 2 + 1];
-        const sx = r.fino[i * 2 + 2] - r.fino[i * 2 - 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 - 1];
-        const l = Math.hypot(sx, sz);
-        for (const lado of [-1, 1]) out.push({ x: px, z: pz, nx: (-sz / l) * lado, nz: (sx / l) * lado });
-      }
-    }
-  }
-  return out;
-}
-
 /** Distância (u, ao longo da normal) do eixo até a beira seca, e o nível ali. */
-function beira(l: Lado): { d: number; nivel: number } | null {
+function beira(l: LadoDeRio): { d: number; nivel: number } | null {
   let nivel = NaN;
   for (let d = 0; d < 9; d += 0.05) {
     const a = aguaEm(l.x + l.nx * d, l.z + l.nz * d, S, baseJogo);
@@ -52,7 +34,7 @@ const LAMA_VISTA = 0.45;
 describe('N1 — beira pela altura e vegetação como padrão', () => {
   it('a lama à vista é exceção: manchas na beira dos rios e dos lagos, não faixa', () => {
     let total = 0, comLama = 0;
-    for (const l of lados()) {
+    for (const l of ladosDeRio(S)) {
       const b = beira(l);
       if (!b) continue;
       const m = margemVivaEm(l.x + l.nx * (b.d + 0.3), l.z + l.nz * (b.d + 0.3), S, baseJogo);
@@ -68,7 +50,7 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
 
     // Lagos: a volta inteira era lama; agora manchas (e as bordas do banhado).
     let volta = 0, lamaLago = 0;
-    for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]]) {
+    for (const [gx, gz] of BACIAS_6) {
       const bc = descreverBacia(gx, gz, S, baseJogo);
       for (let i = 0; i < 48; i++) {
         const a = (i / 48) * Math.PI * 2;
@@ -88,7 +70,7 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
   it('a faixa da cheia é estreita na margem comum e larga no gramado (altura, não distância)', () => {
     const larg = (cond: (m: ReturnType<typeof margemVivaEm>) => boolean): number[] => {
       const out: number[] = [];
-      for (const l of lados()) {
+      for (const l of ladosDeRio(S)) {
         const b = beira(l);
         if (!b) continue;
         const m = margemVivaEm(l.x + l.nx * (b.d + 1), l.z + l.nz * (b.d + 1), S, baseJogo);
@@ -123,7 +105,7 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
   it('os vértices do chunk levam a altura acima da água e a lama com causa', () => {
     let vistos = 0;
     const feitos = new Set<string>();
-    for (const l of lados()) {
+    for (const l of ladosDeRio(S)) {
       if (vistos >= 2) break;
       const cx = Math.floor(l.x / TAMANHO_CHUNK), cz = Math.floor(l.z / TAMANHO_CHUNK);
       if (feitos.has(`${cx},${cz}`)) continue;
@@ -161,7 +143,7 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
   it('a grama vai até a água na beira comum e só recua na lama com causa', () => {
     // Pela regra: janelas de 32×24 u em volta de pontos de vários rios (era
     // uma janela fixa em 80,160, que o rio no vale da N6 deixou com pouca beira).
-    const ls = lados();
+    const ls = ladosDeRio(S);
     const comum: number[] = [], naLama: number[] = [];
     for (let j = 0; j < 8; j++) {
       const l = ls[Math.floor(((j + 0.5) / 8) * ls.length)];

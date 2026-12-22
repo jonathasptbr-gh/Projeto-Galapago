@@ -10,6 +10,7 @@ import { aguaComBordaEm, alturaProcedural, baseJogo, margemVivaDoRelevo } from '
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { CANAIS_VIVA, margemDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { ladosDeRio, type LadoDeRio } from './apoio/margem';
 
 /**
  * R7 — beira viva (opção D): micro-relevo e ondulação da margem, a regra
@@ -23,28 +24,16 @@ function receitaBeiraEm(x: number, z: number, semente: number): ReceitaBeira {
   return receitaDaBeira(v, inclinacaoEm((a, b) => alturaProcedural(a, b, semente), x, z));
 }
 
-interface Beira { x: number; z: number; nx: number; nz: number; semente: number }
+interface Beira extends LadoDeRio { semente: number }
 
 /** Pontos da linha d'água dos rios (o zero do contorno), andando do eixo pela normal. */
-function beiras(semente: number, passo = 6): Beira[] {
+function beiras(semente: number): Beira[] {
   const out: Beira[] = [];
-  for (const [gx, gz] of [[0, 0], [1, 0], [0, 1]]) {
-    for (const r of descreverBacia(gx, gz, semente, baseJogo).rios) {
-      const nf = r.fino.length / 2 - 1;
-      for (let i = 4; i < nf * 0.9; i += passo) {
-        const px = r.fino[i * 2], pz = r.fino[i * 2 + 1];
-        const sx = r.fino[i * 2 + 2] - r.fino[i * 2 - 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 - 1];
-        const l = Math.hypot(sx, sz);
-        if (l < 1e-6) continue;
-        for (const lado of [-1, 1]) {
-          const nx = (-sz / l) * lado, nz = (sx / l) * lado;
-          for (let d = 0; d < 6; d += 0.05) {
-            if (aguaComBordaEm(px + nx * d, pz + nz * d, semente).borda <= 0) {
-              out.push({ x: px + nx * d, z: pz + nz * d, nx, nz, semente });
-              break;
-            }
-          }
-        }
+  for (const { x, z, nx, nz } of ladosDeRio(semente, 6, [[0, 0], [1, 0], [0, 1]])) {
+    for (let d = 0; d < 6; d += 0.05) {
+      if (aguaComBordaEm(x + nx * d, z + nz * d, semente).borda <= 0) {
+        out.push({ x: x + nx * d, z: z + nz * d, nx, nz, semente });
+        break;
       }
     }
   }

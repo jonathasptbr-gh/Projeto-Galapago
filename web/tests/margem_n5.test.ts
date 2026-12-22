@@ -4,6 +4,7 @@ import {
 } from '../src/sim/mapa/hidrografia';
 import { baseJogo } from '../src/sim/mapa/relevo';
 import { PROF_NADO } from '../src/sim/agua';
+import { BACIAS_9, ladosComAgua } from './apoio/margem';
 
 /**
  * N5 — planície: dique e lagoas. Junto ao rio lento da várzea, um dique
@@ -12,29 +13,7 @@ import { PROF_NADO } from '../src/sim/agua';
  * ao rio e ligadas a ele em poucos pontos. O banhado do lago (R4) segue a
  * mesma lógica.
  */
-const BACIAS = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
 const SEMENTES = [42, 7];
-
-interface Lado { x: number; z: number; nx: number; nz: number; beira: number; nivel: number }
-
-function lados(s: number): Lado[] {
-  const out: Lado[] = [];
-  for (const [gx, gz] of BACIAS) {
-    for (const r of descreverBacia(gx, gz, s, baseJogo).rios) {
-      const nf = r.fino.length / 2 - 1;
-      for (let i = 4; i < nf - 2; i += 2) {
-        const px = r.fino[i * 2], pz = r.fino[i * 2 + 1];
-        const sx = r.fino[i * 2 + 2] - r.fino[i * 2 - 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 - 1];
-        const l = Math.hypot(sx, sz);
-        const a = aguaEm(px, pz, s, baseJogo).agua;
-        if (!a) continue;
-        const beira = r.raios[Math.min(r.raios.length - 1, Math.round(i / 4))] * 0.7;
-        for (const lado of [-1, 1]) out.push({ x: px, z: pz, nx: (-sz / l) * lado, nz: (sx / l) * lado, beira, nivel: a.nivel });
-      }
-    }
-  }
-  return out;
-}
 
 /** Comprimento da corda (u) entre as pontas e a largura no meio. */
 const corda = (l: LagoaArco): number => 2 * l.raio * Math.sin(l.meioAngulo) + 2 * 1.35;
@@ -51,7 +30,7 @@ describe('N5 — planície: dique e lagoas', () => {
     let total = 0, ligadas = 0, crescentes = 0, comLagoa = 0;
     for (const s of [42, 7, 3, 11, 99]) {
       let aqui = 0;
-      for (const [gx, gz] of BACIAS) {
+      for (const [gx, gz] of BACIAS_9) {
         for (const r of descreverBacia(gx, gz, s, baseJogo).rios) {
           for (const l of lagoasDaVarzea(r, s, baseJogo)) {
             aqui++;
@@ -70,7 +49,7 @@ describe('N5 — planície: dique e lagoas', () => {
   });
 
   for (const s of SEMENTES) {
-    const todos = lados(s);
+    const todos = ladosComAgua(s);
     const comVarzea = todos.filter((l) =>
       margemVivaEm(l.x + l.nx * (l.beira + 0.6), l.z + l.nz * (l.beira + 0.6), s, baseJogo).varzea > 0.6);
 
@@ -112,7 +91,7 @@ describe('N5 — planície: dique e lagoas', () => {
 
     it(`semente ${s}: lagoas da várzea alongadas, paralelas ao rio, paradas e ligadas em poucos pontos`, () => {
       let total = 0, ligadas = 0, crescentes = 0;
-      for (const [gx, gz] of BACIAS) {
+      for (const [gx, gz] of BACIAS_9) {
         for (const r of descreverBacia(gx, gz, s, baseJogo).rios) {
           for (const l of lagoasDaVarzea(r, s, baseJogo)) {
             total++;
@@ -153,7 +132,7 @@ describe('N5 — planície: dique e lagoas', () => {
 
     it(`semente ${s}: o banhado dos lagos tem lagoas deitadas ao longo da beira, não dedos rumo ao centro`, () => {
       let total = 0;
-      for (const [gx, gz] of BACIAS) {
+      for (const [gx, gz] of BACIAS_9) {
         const b = descreverBacia(gx, gz, s, baseJogo);
         for (const l of lagoasDoBanhado(b, s, baseJogo)) {
           total++;

@@ -10,9 +10,10 @@ import {
   cartoesDaBeira,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
-import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { BEIRA_COLUNAS, BEIRA_LADO, texturaBeira } from '../src/grama_textura';
+import { plantasPerto } from './apoio/margem';
 
 /**
  * N3b — beira de junco: densidade e custo. O junco em molhos que fecham a
@@ -22,12 +23,7 @@ import { BEIRA_COLUNAS, BEIRA_LADO, texturaBeira } from '../src/grama_textura';
  */
 const S = 42;
 const RAIO = 40;
-const cache = new Map<string, PlantaBeira[]>();
-function plantas(cx: number, cz: number): PlantaBeira[] {
-  const k = `${cx},${cz}`;
-  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S));
-  return cache.get(k)!;
-}
+const plantas = (cx: number, cz: number): PlantaBeira[] => plantasPerto(S, [cx, cz], RAIO);
 
 describe('N3b — beira de junco', () => {
   it('o junco vem em molhos que fecham a área (várzea e beira do lago)', () => {

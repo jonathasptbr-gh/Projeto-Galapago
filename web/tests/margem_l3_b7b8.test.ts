@@ -10,8 +10,8 @@ import {
   type CartaoBeira,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
-import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
 import { BEIRA_LADO, BOIA_RAIO_PX, BOIA_VAO, SEMENTE_BEIRA, texturaBeira } from '../src/grama_textura';
+import { plantasPerto } from './apoio/margem';
 
 /**
  * Resto do lote L3: B7 (o desenho do que boia: folhas soltas, com vão). O
@@ -21,12 +21,7 @@ import { BEIRA_LADO, BOIA_RAIO_PX, BOIA_VAO, SEMENTE_BEIRA, texturaBeira } from 
 const SEMENTES = [42, 7, 1234];
 const JANELAS: [number, number][] = [[131, 190], [184, 122], [160, 146]];
 const RAIO = 30;
-const cache = new Map<string, PlantaBeira[]>();
-function plantas(s: number, [cx, cz]: [number, number]): PlantaBeira[] {
-  const k = `${s}:${cx},${cz}`;
-  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, s));
-  return cache.get(k)!;
-}
+const plantas = (s: number, janela: [number, number]): PlantaBeira[] => plantasPerto(s, janela, RAIO);
 
 /** Componentes 8-conexas do alfa de uma coluna do atlas (listas de pixels). */
 function pecas(t: ReturnType<typeof texturaBeira>, col: number): [number, number][][] {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { aguaEm, descreverBacia, margemVivaEm } from '../src/sim/mapa/hidrografia';
+import { aguaEm, margemVivaEm } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
 import { gramaDoChunk } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { ladosDeRio } from './apoio/margem';
 
 /**
  * R1 — receita de margem e gramado até a água. Cada lado do rio ganha uma
@@ -11,27 +12,10 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
  */
 const S = 42;
 
-/** Lados de rio (ponto a 2 u do eixo, normal) das bacias em volta da origem. */
-function lados(): { x: number; z: number; nx: number; nz: number }[] {
-  const out: { x: number; z: number; nx: number; nz: number }[] = [];
-  for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]]) {
-    for (const r of descreverBacia(gx, gz, S, baseJogo).rios) {
-      const nf = r.fino.length / 2 - 1;
-      for (let i = 4; i < nf * 0.9; i += 4) {
-        const px = r.fino[i * 2], pz = r.fino[i * 2 + 1];
-        const sx = r.fino[i * 2 + 2] - r.fino[i * 2 - 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 - 1];
-        const l = Math.hypot(sx, sz);
-        for (const lado of [-1, 1]) out.push({ x: px, z: pz, nx: (-sz / l) * lado, nz: (sx / l) * lado });
-      }
-    }
-  }
-  return out;
-}
-
 describe('R1 — receita de margem e gramado até a água', () => {
   it('o gramado é um tipo entre outros: nasce no trecho reto, fora do barranco', () => {
     let total = 0, gramado = 0, comBarranco = 0, naCurva = 0;
-    for (const l of lados()) {
+    for (const l of ladosDeRio(S)) {
       const m = margemVivaEm(l.x + l.nx * 2, l.z + l.nz * 2, S, baseJogo);
       total++;
       if (m.gramado < 0.7) continue;
@@ -50,7 +34,7 @@ describe('R1 — receita de margem e gramado até a água', () => {
     const folgas: number[] = [];
     const subida = (gramado: boolean): number[] => {
       const out: number[] = [];
-      for (const l of lados()) {
+      for (const l of ladosDeRio(S)) {
         const m = margemVivaEm(l.x + l.nx * 2, l.z + l.nz * 2, S, baseJogo);
         if (gramado ? m.gramado < 0.7 : m.gramado > 0.05 || m.barranco > 0.05) continue;
         // Da linha d'água para fora: a maior subida em 0,25 u nos 2 u seguintes.

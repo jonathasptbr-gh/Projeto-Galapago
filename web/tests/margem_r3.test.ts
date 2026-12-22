@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { aguaEm, descreverBacia, margemVivaEm } from '../src/sim/mapa/hidrografia';
+import { aguaEm, margemVivaEm } from '../src/sim/mapa/hidrografia';
 import { baseJogo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { CANAIS_VIVA, margemDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { PROF_NADO } from '../src/sim/agua';
+import { ladosComAgua, type LadoComAgua } from './apoio/margem';
 
 /**
  * R3 — várzea / brejo. Campo novo da receita de margem (`varzea`): perto do
@@ -12,39 +13,12 @@ import { PROF_NADO } from '../src/sim/agua';
  * lagoas na baixada atrás dele tomaram o lugar dos dedos d'água e das poças.
  */
 const S = 42;
-const BACIAS = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
 
-interface Lado { x: number; z: number; nx: number; nz: number; beira: number; nivel: number; lago: number }
-
-/** Lados de rio (eixo, normal, beira da lâmina, nível, distância à beira do lago terminal). */
-function lados(): Lado[] {
-  const out: Lado[] = [];
-  for (const [gx, gz] of BACIAS) {
-    const b = descreverBacia(gx, gz, S, baseJogo);
-    for (const r of b.rios) {
-      const nf = r.fino.length / 2 - 1;
-      for (let i = 4; i < nf - 2; i += 2) {
-        const px = r.fino[i * 2], pz = r.fino[i * 2 + 1];
-        const sx = r.fino[i * 2 + 2] - r.fino[i * 2 - 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 - 1];
-        const l = Math.hypot(sx, sz);
-        const a = aguaEm(px, pz, S, baseJogo).agua;
-        if (!a) continue;
-        const raio = r.raios[Math.min(r.raios.length - 1, Math.round(i / 4))] * 0.7;
-        const lago = Math.hypot(px - b.lagoX, pz - b.lagoZ) - b.raioLago;
-        for (const lado of [-1, 1]) {
-          out.push({ x: px, z: pz, nx: (-sz / l) * lado, nz: (sx / l) * lado, beira: raio, nivel: a.nivel, lago });
-        }
-      }
-    }
-  }
-  return out;
-}
-
-const varzeaDe = (l: Lado): number =>
+const varzeaDe = (l: LadoComAgua): number =>
   margemVivaEm(l.x + l.nx * (l.beira + 0.6), l.z + l.nz * (l.beira + 0.6), S, baseJogo).varzea;
 
 describe('margem R3 — várzea / brejo', () => {
-  const todos = lados();
+  const todos = ladosComAgua(S);
   const comVarzea = todos.filter((l) => varzeaDe(l) > 0.6);
 
   it('nasce perto do lago terminal, e só ali', () => {
@@ -102,14 +76,14 @@ describe('margem R3 — várzea / brejo', () => {
   });
 
   it('as enseadas se alternam de lado, não ficam uma de frente para a outra', () => {
-    // Pares de lados no mesmo ponto do rio (`lados` empilha -1 e +1).
+    // Pares de lados no mesmo ponto do rio (`ladosComAgua` empilha -1 e +1).
     let um = 0, dois = 0, pares = 0;
     for (let i = 0; i + 1 < todos.length; i += 2) {
       const a = todos[i], b = todos[i + 1];
       if (varzeaDe(a) < 0.6 || varzeaDe(b) < 0.6) continue;
       pares++;
       // N5: as lagoas ficam atrás do dique, a 3–5 u da beira.
-      const molhado = (l: Lado): boolean => [3, 4, 5].some((e) =>
+      const molhado = (l: LadoComAgua): boolean => [3, 4, 5].some((e) =>
         !!aguaEm(l.x + l.nx * (l.beira + e), l.z + l.nz * (l.beira + e), S, baseJogo).agua);
       const n = Number(molhado(a)) + Number(molhado(b));
       if (n === 1) um++;

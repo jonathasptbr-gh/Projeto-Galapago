@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { aguaEm, descreverBacia, fendaDaLaje, margemVivaEm, rochaDaLaje } from '../src/sim/mapa/hidrografia';
+import { aguaEm, fendaDaLaje, margemVivaEm, rochaDaLaje } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
 import { margemDaGramaNaArea, meioDaPraia } from '../src/sim/mapa/grama_chunk';
 import { GRAMA_SOME, RECORTE } from '../src/sim/grama_lote';
 import { JUNCO_TERRA, plantasDaBeira } from '../src/sim/mapa/beira_plantas';
+import { ladosDeRio, type LadoDeRio } from './apoio/margem';
 
 /**
  * Lote L11 — chão mineral da beira.
@@ -18,30 +19,19 @@ import { JUNCO_TERRA, plantasDaBeira } from '../src/sim/mapa/beira_plantas';
  */
 const SEMENTES = [42, 7, 1234];
 
-interface Lado { x: number; z: number; nx: number; nz: number; beira: number }
+interface Lado extends LadoDeRio { beira: number }
 
 const cacheLados = new Map<number, Lado[]>();
-/** Lados de rio (ponto do eixo, normal e a distância pela normal até a terra). */
+/** Os lados de rio com a distância pela normal até a terra (`beira`, até 8 u). */
 function lados(s: number): Lado[] {
   let out = cacheLados.get(s);
   if (out) return out;
   out = [];
-  for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]]) {
-    for (const r of descreverBacia(gx, gz, s, baseJogo).rios) {
-      const nf = r.fino.length / 2 - 1;
-      for (let i = 4; i < nf * 0.9; i += 4) {
-        const px = r.fino[i * 2], pz = r.fino[i * 2 + 1];
-        const sx = r.fino[i * 2 + 2] - r.fino[i * 2 - 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 - 1];
-        const l = Math.hypot(sx, sz);
-        for (const lado of [-1, 1]) {
-          const nx = (-sz / l) * lado, nz = (sx / l) * lado;
-          for (let d = 0; d < 8; d += 0.05) {
-            if (aguaEm(px + nx * d, pz + nz * d, s, baseJogo).agua) continue;
-            out.push({ x: px, z: pz, nx, nz, beira: d });
-            break;
-          }
-        }
-      }
+  for (const l of ladosDeRio(s)) {
+    for (let d = 0; d < 8; d += 0.05) {
+      if (aguaEm(l.x + l.nx * d, l.z + l.nz * d, s, baseJogo).agua) continue;
+      out.push({ ...l, beira: d });
+      break;
     }
   }
   cacheLados.set(s, out);

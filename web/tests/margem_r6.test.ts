@@ -28,11 +28,12 @@ import {
   troncosNaCurva,
   type BordaEm,
 } from '../src/sim/mapa/beira_mata';
-import { aguaComBordaEm, alturaProcedural, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm, alturaProcedural, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
 import { comporGiroY, comporInclinado, resumoDaFlora } from '../src/sim/flora_plano';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { comRaizes } from '../src/flora_detalhada';
 import { CHAO_MATA, definirFatorChaoMata } from '../src/sim/chao_mata';
+import { plantasPerto } from './apoio/margem';
 
 /**
  * R6 — resto da F3 e beira de mata. Semente 42: a mata das capturas
@@ -43,13 +44,8 @@ const S = 42;
 const RAIO = 40;
 const MATA: [number, number] = [131, 190];
 const CAMPO: [number, number] = [184, 122];
-const cache = new Map<string, PlantaBeira[]>();
-function plantas([cx, cz]: [number, number]): PlantaBeira[] {
-  const k = `${cx},${cz}`;
-  // FL1: a regra da R6 é a beira de antes (1×); a moita a mais tem o teste dela (`fl1_chao_mata`).
-  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S).filter((p) => !p.fl1));
-  return cache.get(k)!;
-}
+/** FL1: a regra da R6 é a beira do 1×; a moita a mais tem o teste dela (`fl1_chao_mata`). */
+const plantas = (area: [number, number]): PlantaBeira[] => plantasPerto(S, area, RAIO).filter((p) => !p.fl1);
 const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, S);
 const conta = (lista: PlantaBeira[], tipo: string): number => lista.filter((p) => p.tipo === tipo).length;
 
