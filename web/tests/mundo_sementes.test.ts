@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { baciaEm } from '../src/sim/mapa/bacia';
 import { JUNCO_TERRA } from '../src/sim/mapa/beira_plantas';
-import { descreverBacia, lagoasDaVarzea, lagoasDoBanhado, ondaAltaEm } from '../src/sim/mapa/hidrografia';
+import { descreverBacia, esquecerBacias, lagoasDaVarzea, lagoasDoBanhado, ondaAltaEm } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
 import { aguaComBordaEm, aguaFixaEm, baseJogo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
@@ -82,15 +82,28 @@ describe('S1 — mundo coerente em qualquer semente', () => {
       });
 
       it('mesma semente, mesmo mundo: janela, rios e plantas da beira se repetem', () => {
-        expect(digital(janelaDoBoot(s, true))).toEqual(digital(janelaDoBoot(s)));
-        const [b1, b2] = [bacias(s)[4], bacias(s)[4]];
-        expect(Array.from(b2.rios[0].pontos)).toEqual(Array.from(b1.rios[0].pontos));
-        expect(Array.from(b2.rios[0].niveis)).toEqual(Array.from(b1.rios[0].niveis));
-        const area = (): unknown[] => {
-          const R = 12, x = b1.lagoX + b1.raioLago, z = b1.lagoZ;
-          return plantasDaBeiraDoRelevo(x - R, z - R, x + R, z + R, s);
+        const ler = () => {
+          const b = bacias(s)[4];
+          // Em quadrados de 12 u: nenhum cobre um ladrilho de 16 u, então as
+          // plantas saem da conta, não da memória por ladrilho.
+          const L = 12, x = b.lagoX + b.raioLago, z = b.lagoZ;
+          const plantas = [[-L, -L], [0, -L], [-L, 0], [0, 0]].flatMap(([dx, dz]) =>
+            plantasDaBeiraDoRelevo(x + dx, z + dz, x + dx + L, z + dz + L, s));
+          return {
+            rios: b.rios.map((r) => ({ pontos: Array.from(r.pontos), niveis: Array.from(r.niveis) })),
+            plantas: structuredClone(plantas),
+          };
         };
-        expect(area()).toEqual(area());
+        // Quente (as bacias já descritas) contra fria: tudo descrito de novo.
+        const janela = digital(janelaDoBoot(s));
+        const b1 = bacias(s)[4];
+        const quente = ler();
+        expect(quente.rios.length).toBeGreaterThan(0);
+        expect(quente.plantas.length).toBeGreaterThan(0);
+        esquecerBacias();
+        expect(digital(janelaDoBoot(s, true))).toEqual(janela);
+        expect(bacias(s)[4]).not.toBe(b1);
+        expect(ler()).toEqual(quente);
       });
 
       it('há lago, rios e lagoas; o rio desce sem subir até o lago', () => {
