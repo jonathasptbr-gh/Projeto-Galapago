@@ -9,8 +9,9 @@
  * um gramado depende de onde a areia está até ~3 células adiante. Então o
  * chunk é calculado com `MARGEM_GRAMA_CHUNK` células de cada lado, vindas dos
  * chunks vizinhos (puros), e só as instâncias que caem DENTRO do chunk ficam.
- * Com o sorteio por célula de mundo (etapa 1), o resultado é o mesmo que a
- * janela daria nessas células — e o mesmo venha o chunk de que janela vier.
+ * Com o sorteio por célula de mundo (etapa 1), as posições são as mesmas que a
+ * janela daria nessas células, venha o chunk de que janela vier; só o espelho
+ * dos cartões (par ou ímpar no lote) depende de quais chunks saem juntos.
  *
  * Puro: sem `three`, DOM ou `Math.random`; roda no Worker.
  */
@@ -32,15 +33,16 @@ import {
 } from '../grama_caixas';
 import { estilizarLote, type ParamsEstiloGrama } from '../grama_estilo';
 import { lerGrama } from '../vegetacao';
-import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
+import { ALTURA_NIVEL } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, moitasDaMataDoRelevo } from './relevo';
-import { cartoesDaBeira, MOLHO_RAIO } from './beira_plantas';
+import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira } from './beira_plantas';
+import type { MapaGerado } from './janela';
 import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea, plantasDosPes } from './abrigo_junco';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
-import { ruidoValor } from './ruido';
+import { ruidoValor, smoothstep } from './ruido';
 import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
@@ -69,9 +71,6 @@ export const MARGEM_GRAMA_CHUNK = 4;
 export const FAIXA_TRECHO_GRAMA = 8;
 /** Trechos por chunk (4 peças × 2 faixas; os vazios não viram malha). */
 export const TRECHOS_GRAMA = 8;
-
-/** Altura do plantio: o piso do nível 1 é 0,4; a grama nasce 2 cm abaixo. */
-const Y_NIVEL_1 = NIVEL_CHAO * ALTURA_NIVEL;
 
 /**
  * Margem viva (A8b): onde a grama começa a encolher e onde fica inteira, em
@@ -178,10 +177,8 @@ const FENDA_ALTURA = 0.5;
 /** Receita mínima do gramado para a célula d'água rasa receber grama. */
 const GRAMADO_CELULA = 0.35;
 
-function suave(t: number): number {
-  const u = Math.min(1, Math.max(0, t));
-  return u * u * (3 - 2 * u);
-}
+/** A rampa suave 0..1, aparada fora da faixa. */
+const suave = (t: number): number => smoothstep(0, 1, t);
 
 /** A grama pela água na área: tamanho e quanto o fio deita (R1). */
 export interface MargemDaGrama {
@@ -584,6 +581,34 @@ export function celulasComGramaNaAgua(
   return saida ?? celulas;
 }
 
+/**
+ * O lote de uma região inteira, na densidade de projeto (sem teto por janela):
+ * a água rasa do gramado recebe grama (R1, os fios que entram nela), o plantio
+ * nasce em `alturaChao` e a margem da água encolhe, deita e cresce os fios.
+ * `beira`: os cartões de junco e ciperácea, se houver.
+ */
+export function gramaDaRegiao(
+  regiao: MapaGerado,
+  semente: number,
+  alturaChao: (x: number, z: number) => number,
+  beira?: readonly CartaoBeira[],
+): LoteGrama {
+  const campos = prepararCamposGrama(celulasComGramaNaAgua(regiao.celulas, regiao.origem, semente), {
+    origem: regiao.origem,
+    yNivel1: ALTURA_NIVEL,
+    niveis: regiao.alturas,
+  });
+  const margem = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
+  return instanciarGrama(campos, superficieJson, {
+    beira,
+    alturaChao,
+    pertoDaAgua: margem?.perto,
+    deitarNaAgua: margem?.deitar,
+    crescerNaAgua: margem?.crescer,
+    gastarNaAgua: margem?.gastar,
+  });
+}
+
 /** Um chunk e o seu lote. */
 export interface GramaChunk {
   cx: number;
@@ -594,8 +619,9 @@ export interface GramaChunk {
 /**
  * Os lotes de vários chunks de uma vez: UMA região cobre todos (o retângulo
  * envolvente mais a margem dos campos) e cada chunk fica com as instâncias que
- * caem nele. Mesma saída que `gramaDoChunk` um a um — a margem é a mesma —, mas
- * a vizinhança comum é calculada uma vez só (a faixa de 5 chunks de uma troca
+ * caem nele. As mesmas posições e contagens que `gramaDoChunk` um a um (a
+ * margem é a mesma; o espelho dos cartões segue o índice no lote e pode mudar),
+ * mas a vizinhança comum é calculada uma vez só (a faixa de 5 chunks de uma troca
  * custa ~27% menos; a janela inteira do boot, ~46%).
  */
 export function gramaDosChunks(
@@ -630,13 +656,6 @@ export function gramaDosChunks(
     semente,
     memo
   );
-  // R1: a água rasa do gramado recebe grama (os fios que entram nela).
-  const celulas = celulasComGramaNaAgua(regiao.celulas, regiao.origem, semente);
-  const campos = prepararCamposGrama(celulas, {
-    origem: regiao.origem,
-    yNivel1: Y_NIVEL_1,
-    niveis: regiao.alturas,
-  });
   // Altura do plantio (T2): a do relevo contínuo. O campo da janela cobre todos
   // os chunks pedidos; o que cai na MARGEM fora dele é descartado por
   // `repartir`, então grampear ali não muda nada que fica. Sem campo dado
@@ -650,7 +669,6 @@ export function gramaDosChunks(
       (cz1 - cz0 + 1) * TAMANHO_CHUNK,
       semente
     );
-  const beira = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
   // N3b: os molhos de junco e ciperácea dos chunks pedidos, com a faixa do
   // raio do molho em volta (o molho do vizinho que entra no chunk); cada
   // cartão fica no chunk onde cai (`repartir`).
@@ -662,14 +680,7 @@ export function gramaDosChunks(
   const plantas = longe.filter((p) => p.x >= areaBeira[0] && p.x < areaBeira[2] && p.z >= areaBeira[1] && p.z < areaBeira[3]);
   // FL1c: e as moitas de esconder do meio da mata (os mesmos cartões da moita da beira).
   const cartoesBeira = cartoesDaBeira([...plantas, ...moitasDaMataDoRelevo(...areaBeira, semente)]);
-  const lote = instanciarGrama(campos, superficieJson, {
-    beira: cartoesBeira,
-    alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
-    pertoDaAgua: beira?.perto,
-    deitarNaAgua: beira?.deitar,
-    crescerNaAgua: beira?.crescer,
-    gastarNaAgua: beira?.gastar,
-  });
+  const lote = gramaDaRegiao(regiao, semente, (x, z) => alturaChaoGrampeada(campoRelevo, x, z), cartoesBeira);
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.
   // Só as que tocam os chunks pedidos (o teste roda por instância).
   const crs = ((relevo as CampoEditavel | undefined)?.crateras ?? []).filter((e) =>

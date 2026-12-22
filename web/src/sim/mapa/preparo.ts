@@ -2,7 +2,7 @@
  * PREPARO PURO DA PRÓXIMA JANELA — o trabalho pesado do streaming fora do quadro.
  *
  * O shift síncrono da F6 custava ~0,5–1,5 s porque TUDO era refeito no mesmo
- * quadro: mapa, vegetação, campos da grama (4×4 amostras por célula), semeio e
+ * quadro: mapa, vegetação, campos da grama (8×8 amostras por célula), semeio e
  * malhas. Aqui está a parte que pode rodar antes da borda — e, no jogo, dentro
  * de um Worker:
  *
@@ -19,11 +19,9 @@
  * fallback).
  */
 
-import superficieJson from '../../../../dados/superficie.json';
-import { instanciarGrama, type CamposGrama, type LoteGrama } from '../grama_lote';
 import type { ParamsEstiloGrama } from '../grama_estilo';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
-import { buffersDoLote, gramaDosChunks, margemDaGramaNaArea, type GramaChunk } from './grama_chunk';
+import { buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
 import { chunkDaMemoria, gerarJanela, type MapaGerado, type MemoriaJanela } from './janela';
 import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
@@ -64,25 +62,6 @@ export const DENSIDADE_ARVORES_JOGO = 0.18;
 
 /** Sub-bosque: 0,5 do padrão para manter o orçamento da flora após a G1. */
 export const DENSIDADE_SUB_BOSQUE_JOGO = 0.5;
-
-/**
- * A grama do JOGO numa região: densidade de projeto, sem o teto por janela
- * (decisão do operador, 2026-12-03). A cena em chunks usa `gramaDosChunks`,
- * que passa pela mesma porta (`instanciarGrama`); esta fica para quem semeia
- * uma região já preparada (testes e ferramentas).
- */
-export function instanciarGramaDoJogo(
-  campos: CamposGrama,
-  semente?: number,
-  /** R2: com o chão, a grama some na parede íngreme perto da água, como nos chunks. */
-  alturaChao?: (x: number, z: number) => number,
-): LoteGrama {
-  // Com a semente, a grama encolhe pela distância à água (A8b), como nos chunks.
-  // R1: e deita na água rasa do gramado (as células já vêm de `celulasComGramaNaAgua`).
-  const beira = semente === undefined ? undefined
-    : margemDaGramaNaArea(campos.origem[0], campos.origem[1], campos.largura, campos.altura, semente);
-  return instanciarGrama(campos, superficieJson, { alturaChao, pertoDaAgua: beira?.perto, deitarNaAgua: beira?.deitar, crescerNaAgua: beira?.crescer, gastarNaAgua: beira?.gastar });
-}
 
 export interface TempoPreparo {
   mapaMs: number;

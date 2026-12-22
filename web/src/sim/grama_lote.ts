@@ -1,8 +1,8 @@
 /**
  * GRAMA — O LOTE DE INSTÂNCIAS (lado puro, sem `three`).
  *
- * O semeio da grama era a etapa mais caro do shift: campos de densidade/altura
- * (4×4 amostras por célula) e ~114 mil instâncias (cartões + cerdas + flores).
+ * O semeio da grama era a etapa mais cara do shift: campos de densidade/altura
+ * (8×8 amostras por célula) e ~114 mil instâncias (cartões + cerdas + flores).
  * Aqui ele fica PURO e destacado da camada de desenho:
  *
  * 1. `prepararCamposGrama` monta a máscara e os quatro campos que o semeio lê.
@@ -35,7 +35,7 @@ import {
   type Flor,
   type Tufo,
 } from './vegetacao';
-import { ruidoValor } from './mapa/ruido';
+import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
 import type { ParamsEstiloGrama } from './grama_estilo';
 
@@ -159,7 +159,8 @@ export interface LoteGrama {
  * é recortada por um ruído de ~0,6 u (`RECORTE`), não por fios avulsos.
  */
 export const GRAMA_SOME = 0.45;
-const RECORTE = 0.25;
+/** Largura do recorte: o limiar anda ± metade disto. */
+export const RECORTE = 0.25;
 const S_RECORTE = 71057;
 /** CB3: fração dos fios que somem no miolo do trilho do bebedouro. */
 const TRILHO_RALEIA = 0.65;
@@ -213,7 +214,7 @@ const CRESCE_LARGURA = 0.3;
 const CRESCE_DESFAZ_ORLA = 0.75;
 /** O fator de crescimento é 1 longe da água; a orla desfeita é proporcional a `k − 1` até 1. */
 function orlaCrescida(orla: number, k: number): number {
-  const c = Math.min(1, Math.max(0, k - 1)) * CRESCE_DESFAZ_ORLA;
+  const c = clamp01(k - 1) * CRESCE_DESFAZ_ORLA;
   return orla + (1 - orla) * c;
 }
 
@@ -413,8 +414,7 @@ export function instanciarGrama(
       ? (x: number, z: number): number => {
           const gx = (chao(x + 0.15, z) - chao(x - 0.15, z)) / 0.3;
           const gz = (chao(x, z + 0.15) - chao(x, z - 0.15)) / 0.3;
-          const t = Math.min(1, Math.max(0, (Math.hypot(gx, gz) - 1) / 0.6));
-          return 1 - t * t * (3 - 2 * t);
+          return 1 - smoothstep(0, 1, (Math.hypot(gx, gz) - 1) / 0.6);
         }
       : (): number => 1;
     // A8b: a orla da água encolhe a grama (o mesmo `orla` da borda do
@@ -475,10 +475,9 @@ export function instanciarGrama(
 
   // --- cerdas --------------------------------------------------------------
   const alturaDe = (t: Tufo): number => {
-    // A escala da moita mapeia 0,8..1,25 na altura; fora dessa faixa grampeia
-    // (a orla encolhe DEPOIS, em `orla`, para o fio não ficar com altura cheia).
-    const u = Math.min(1, Math.max(0, (t.escala - 0.8) / 0.45));
-    return (g.altura[0] + (g.altura[1] - g.altura[0]) * u) * t.orla;
+    // A escala da moita mapeia 0,8..1,25 na altura; fora dessa faixa grampeia.
+    const u = clamp01((t.escala - 0.8) / 0.45);
+    return g.altura[0] + (g.altura[1] - g.altura[0]) * u;
   };
   const matrizesTufos = new Float32Array(tufos.length * 16);
   const deitar = opcoes.deitarNaAgua;
@@ -496,7 +495,7 @@ export function instanciarGrama(
       t.z,
       t.giro,
       escala,
-      Math.max(0.02, (alturaDe(t) / Math.max(t.orla, 1e-3)) * orla * k),
+      Math.max(0.02, alturaDe(t) * orla * k),
       escala,
       tombo
     );
@@ -518,9 +517,6 @@ export function instanciarGrama(
   const tonsBeira = new Float32Array(beira.length * 3);
   for (let i = 0; i < beira.length; i++) {
     const b = beira[i];
-    // O nenúfar boia no nível dele (o cartão plano: altura 1, o shader deita).
-    // R6: a copa do arbusto deita na altura `tampa` acima do chão.
-    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z) + (b.tampa ?? 0);
     if (b.tipo === CARTAO_JUNCO && b.pende) {
       juncoNoChao(matrizesBeira, i, b, plantarEm);
       tonsBeira[i * 3] = b.tipo;
@@ -528,6 +524,9 @@ export function instanciarGrama(
       tonsBeira[i * 3 + 2] = b.par ?? 0;
       continue;
     }
+    // O nenúfar boia no nível dele (o cartão plano: altura 1, o shader deita).
+    // R6: a copa do arbusto deita na altura `tampa` acima do chão.
+    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z) + (b.tampa ?? 0);
     compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura);
     // B2/R6b: o que boia deita na superfície — cisalha os eixos x e z locais
     // pela inclinação do nível (o rio desce na correnteza): y += gx·dx + gz·dz.

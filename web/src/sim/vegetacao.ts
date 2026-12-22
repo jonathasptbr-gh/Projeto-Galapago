@@ -20,7 +20,7 @@
  * BORDA CONTÍNUA (2026-11-30, queixa do operador): a máscara por célula cortava
  * a grama em degrau de 1 unidade e o operador via a "zona de plantio"
  * reta/triangular nas margens do rio e na fronteira da mata. Agora o semeio
- * consulta dois campos de 4×4 amostras por célula (ver a seção "campo de borda
+ * consulta dois campos de 8×8 amostras por célula (ver a seção "campo de borda
  * e de altura"): a DENSIDADE, que desmancha a linha da máscara numa orla
  * desfiada de 1–2 células, e a ALTURA do chão (legenda dos terrenos), que põe
  * cada tufo no piso da célula em vez de y=0. Nada disso usa `Math.random`.
@@ -39,7 +39,9 @@
  * repetem os mesmos valores, no padrão de `sim/superficie.ts` e `sim/folhagem.ts`.
  */
 
+import { fracao, numero, registro, triplo } from './cfg';
 import { ALTURA_NIVEL, X0, Z0 } from './natureza';
+import { clamp01, sementeDaCelula, smoothstep, sorteio } from './rng';
 
 /** Semente fixa de design: os tufos são sempre os mesmos. */
 export const SEMENTE = 20261129;
@@ -87,8 +89,7 @@ export const ORLA_RAIO = 2.5;
  * não virar um degrau de tamanho.
  */
 export function fatorOrla(interior: number): number {
-  const d = interior < 0 ? 0 : interior > 1 ? 1 : interior;
-  return ORLA_ESCALA + (1 - ORLA_ESCALA) * suave(d);
+  return ORLA_ESCALA + (1 - ORLA_ESCALA) * smoothstep(0, 1, interior);
 }
 
 /**
@@ -292,14 +293,6 @@ export interface Flor {
 
 // --- leitura do cfg ---------------------------------------------------------
 
-function registro(v: unknown): Record<string, unknown> | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-}
-
-function numero(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-}
-
 /** Número dentro de uma faixa fechada; fora dela (ou inválido) cai na reserva. */
 function limitado(v: unknown, padrao: number, min: number, max: number): number {
   const n = numero(v, padrao);
@@ -313,17 +306,6 @@ function par(v: unknown, padrao: [number, number]): [number, number] {
   // Faixa invertida (max < min) ou negativa não vira tuft de altura negativa.
   if (!(a >= 0) || !(b >= a)) return [padrao[0], padrao[1]];
   return [a, b];
-}
-
-function triplo(v: unknown, padrao: [number, number, number]): [number, number, number] {
-  if (!Array.isArray(v) || v.length < 3) return [padrao[0], padrao[1], padrao[2]];
-  return [numero(v[0], padrao[0]), numero(v[1], padrao[1]), numero(v[2], padrao[2])];
-}
-
-/** Fração 0..1: valor fora da faixa é APARADO (5 = "sempre"), não descartado. */
-function fracao(v: unknown, padrao: number): number {
-  const n = numero(v, padrao);
-  return Math.min(1, Math.max(0, n));
 }
 
 function origemDe(v: unknown, padrao: [number, number]): [number, number] {
@@ -439,7 +421,7 @@ export function mascaraGrama(celulas: string[], grama = ','): Uint8Array {
  * CAMPO CONTÍNUO DA BORDA (2026-11-30, queixa do operador): a máscara por
  * célula corta a grama em degrau de 1 unidade, e o operador viu a "zona de
  * plantio" reta/triangular nas bordas do rio e na fronteira da mata. A resposta
- * é um campo de 4×4 amostras por célula (184×248 no mapa real) que desmancha a
+ * é um campo de 8×8 amostras por célula (368×496 num mapa de 46×62) que desmancha a
  * linha da célula em 1–2 células de transição:
  *
  * 1. **Distância com sinal**: cada amostra mede a distância (em células) até a
@@ -471,12 +453,12 @@ export const SEM_GRAMA = '~#p.v';
 /** Margem mínima da grama até a água, em células. */
 export const MARGEM_AGUA = 0.6;
 
-/** Meia-amplitude do ruído somado ao limiar da borda (0,26). */
+/** Meia-amplitude do ruído somado ao limiar da borda. */
 const AMPLITUDE_RUIDO = 0.9;
 /** Limiar da rampa: abaixo disto a borda é 0; acima, 1. */
 const LIMIAR_BAIXO = 0.18;
 const LIMIAR_ALTO = 0.82;
-/** Período e passo (em amostras) do ruído de valor: 0,75 célula por nó. */
+/** Período e passo (em amostras) do ruído de valor: 0,375 célula por nó. */
 const RUIDO_PERIODO = 64;
 const RUIDO_PASSO = 3;
 
@@ -486,7 +468,7 @@ export interface Campo {
   largura: number;
   /** Amostras na vertical. */
   altura: number;
-  /** Amostras por célula (4). */
+  /** Amostras por célula (`ESCALA_CAMPO`). */
   escala: number;
   /** Canto (x0,z0) do mundo da amostra (0,0). */
   origem: [number, number];
@@ -503,14 +485,6 @@ function campoVazio(largura: number, altura: number, origem: [number, number]): 
     origem: [origem[0], origem[1]],
     dados: new Float32Array(Math.max(1, largura * escala) * Math.max(1, altura * escala)),
   };
-}
-
-function limitar01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-function suave(t: number): number {
-  return t * t * (3 - 2 * t);
 }
 
 /**
@@ -539,12 +513,12 @@ function amostraBilinear(campo: Campo, x: number, z: number): number {
 
 /** Densidade 0..1 da borda na posição de MUNDO (bilinear). */
 export function densidadeEm(campo: Campo, x: number, z: number): number {
-  return limitar01(amostraBilinear(campo, x, z));
+  return clamp01(amostraBilinear(campo, x, z));
 }
 
 /** Profundidade 0..1 no grupo na posição de MUNDO (bilinear). */
 export function interiorEm(campo: Campo, x: number, z: number): number {
-  return limitar01(amostraBilinear(campo, x, z));
+  return clamp01(amostraBilinear(campo, x, z));
 }
 
 /** Altura (y) do chão na posição de MUNDO (bilinear). */
@@ -620,13 +594,7 @@ function alisarBox(base: Float32Array, largura: number, altura: number): void {
 /** Hash de inteiros → [0,1), periódico na treliça do ruído. */
 function hashRuido(ix: number, iy: number): number {
   const m = (n: number) => ((n % RUIDO_PERIODO) + RUIDO_PERIODO) % RUIDO_PERIODO;
-  let h =
-    Math.imul(m(ix), 0x27d4eb2d) ^
-    Math.imul(m(iy), 0x165667b1) ^
-    Math.imul(SEMENTE + 7919, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  return sementeDaCelula(m(ix), m(iy), SEMENTE + 7919) / 4294967296;
 }
 
 /** Ruído de valor periódico em [-1,1] (treliça de `RUIDO_PASSO` amostras). */
@@ -635,8 +603,8 @@ function ruidoValor(x: number, y: number): number {
   const v = y / RUIDO_PASSO;
   const x0 = Math.floor(u);
   const y0 = Math.floor(v);
-  const sx = suave(u - x0);
-  const sy = suave(v - y0);
+  const sx = smoothstep(0, 1, u - x0);
+  const sy = smoothstep(0, 1, v - y0);
   const a = hashRuido(x0, y0);
   const b = hashRuido(x0 + 1, y0);
   const c = hashRuido(x0, y0 + 1);
@@ -647,7 +615,7 @@ function ruidoValor(x: number, y: number): number {
 }
 
 /**
- * O campo de DENSIDADE da grama (0..1) a 4×4 amostras por célula, a partir da
+ * O campo de DENSIDADE da grama (0..1) a 8×8 amostras por célula, a partir da
  * máscara de célula. É determinístico: mesma máscara e mesmo canto, mesmo campo.
  */
 export function campoDensidade(
@@ -680,7 +648,7 @@ export function campoDensidade(
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const d = grama[i] ? Math.min(dParaNao[i], tetoDist) : -Math.min(dParaGrama[i], tetoDist);
-      base[i] = limitar01(0.5 + d / (escala * RAIO_BORDA * 2));
+      base[i] = clamp01(0.5 + d / (escala * RAIO_BORDA * 2));
     }
   }
   alisarBox(base, w, h);
@@ -693,8 +661,8 @@ export function campoDensidade(
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const wx = x + amostraX0;
-      // Três oitavas: a LARGA (≈3 células) faz enseadas e pontas, a de 0,75
-      // célula desmancha a linha da máscara e a fina (0,35) quebra as retas
+      // Três oitavas: a LARGA (≈3 células) faz enseadas e pontas, a de 0,375
+      // célula desmancha a linha da máscara e a fina (0,19) quebra as retas
       // longas que o operador via como borda retangular.
       const ruido =
         ruidoValor(wx * 0.12 + 5, wy * 0.12 + 11) * 0.55 +
@@ -703,15 +671,14 @@ export function campoDensidade(
       // O ruído vale só na TRANSIÇÃO: no miolo (base 1) ele zera, para a
       // densidade continuar 1 e a moita não ficar esburacada.
       const limiar = base[i] + ruido * AMPLITUDE_RUIDO * (1 - base[i]);
-      const t = limitar01((limiar - LIMIAR_BAIXO) / (LIMIAR_ALTO - LIMIAR_BAIXO));
-      campo.dados[i] = suave(t);
+      campo.dados[i] = smoothstep(LIMIAR_BAIXO, LIMIAR_ALTO, limiar);
     }
   }
   return campo;
 }
 
 /**
- * O campo de PROFUNDIDADE do grupo (0 = fronteira, 1 = miolo), a 4×4 amostras
+ * O campo de PROFUNDIDADE do grupo (0 = fronteira, 1 = miolo), a 8×8 amostras
  * por célula. Usa a distância (chamfer, em amostras) até a amostra de
  * fora-da-grama mais próxima, normalizada por `ORLA_RAIO` células. É o que faz
  * a orla inteira de um grupo pequeno/isolado encolher, e não só o fio de 1
@@ -739,14 +706,14 @@ export function campoInterior(
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      campo.dados[i] = naoGrama[i] ? 0 : suave(Math.min(1, distancia[i] / teto));
+      campo.dados[i] = naoGrama[i] ? 0 : smoothstep(0, teto, distancia[i]);
     }
   }
   return campo;
 }
 
 /**
- * Campo de DISTÂNCIA ATÉ A ÁGUA, em células, a 4×4 amostras por célula. Não é
+ * Campo de DISTÂNCIA ATÉ A ÁGUA, em células, a 8×8 amostras por célula. Não é
  * bloqueio de célula: o valor é contínuo, então a grama é contida a
  * `MARGEM_AGUA` célula da água com uma borda que segue a margem, sem a linha
  * retangular de um bloqueio por célula.
@@ -819,7 +786,7 @@ export interface CampoAlturaOpcoes {
 }
 
 /**
- * O campo de ALTURA do plantio: 4×4 amostras por célula, a partir dos símbolos
+ * O campo de ALTURA do plantio: 8×8 amostras por célula, a partir dos símbolos
  * e da legenda (`altura` em níveis × `ALTURA_NIVEL`). A grama nasce nesta
  * altura (menos 2 cm), então rampa (`/`, 1,5) e planalto (`^`, 2) recebem a
  * grama no piso certo, em vez de y=0. A água fica sem dado (peso 0) e é
@@ -946,32 +913,11 @@ function preencherBuracos(soma: Float32Array, peso: Float32Array, largura: numbe
   return faltam > 0;
 }
 
-/** LCG determinístico (o mesmo de `chao_view.ts`): nada aqui sorteia de verdade. */
-function sorteio(semente: number): () => number {
-  let s = semente >>> 0;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-/**
- * GRAMA ANCORADA NO MUNDO (2026-12-03). Antes as três camadas puxavam UM
- * sorteio sequencial pela ordem das células da janela, e a moita usava a
- * célula LOCAL: duas janelas vizinhas davam grama diferente no mesmo lugar, e
- * a cada troca de janela toda a grama da tela era trocada por outra. Agora
- * cada célula de MUNDO tem o seu sorteio (semente = hash da célula + sal da
- * camada): a mesma célula dá os mesmos tufos, cartões e flores em qualquer
- * janela ou chunk que a contenha.
+/*
+ * GRAMA ANCORADA NO MUNDO: cada célula de MUNDO tem o seu sorteio (semente =
+ * `sementeDaCelula` da célula + sal da camada), então a mesma célula dá os
+ * mesmos tufos, cartões e flores em qualquer janela ou chunk que a contenha.
  */
-export function sementeDaCelula(x: number, y: number, sal: number): number {
-  let h =
-    Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(sal | 0, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
 /** Sais das três camadas (as camadas não repetem o sorteio umas das outras). */
 const SAL_TUFOS = SEMENTE;
 const SAL_CARTOES = SEMENTE + 3557;
@@ -984,13 +930,7 @@ function jitter(r: () => number): number {
 
 /** Hash inteiro 2D → [0,1): determinístico e sem estado (o `sorteio` é sequencial). */
 function hashDeCelula(x: number, y: number): number {
-  let h =
-    Math.imul(x | 0, 0x27d4eb2d) ^
-    Math.imul(y | 0, 0x165667b1) ^
-    Math.imul(SEMENTE, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  return sementeDaCelula(x, y, SEMENTE) / 4294967296;
 }
 
 /**
@@ -1004,16 +944,14 @@ function densidadeDaCelula(cx: number, cy: number): number {
   const gy = cy / BLOCO_DENSIDADE;
   const x0 = Math.floor(gx);
   const y0 = Math.floor(gy);
-  const fx = gx - x0;
-  const fy = gy - y0;
-  const sx = fx * fx * (3 - 2 * fx);
-  const sy = fy * fy * (3 - 2 * fy);
+  const sx = smoothstep(0, 1, gx - x0);
+  const sy = smoothstep(0, 1, gy - y0);
   const a = hashDeCelula(x0, y0);
   const b = hashDeCelula(x0 + 1, y0);
   const c = hashDeCelula(x0, y0 + 1);
   const d = hashDeCelula(x0 + 1, y0 + 1);
   const u = (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
-  return Math.min(1, Math.max(0, 0.5 + (u - 0.5) * 1.6));
+  return clamp01(0.5 + (u - 0.5) * 1.6);
 }
 
 /**
@@ -1100,7 +1038,7 @@ function bloqueado(
  * planalto.
  *
  * A `mascara` vem de `mascaraGrama` (255 grama). Se o total passar do orçamento
- * (`cfg.limite`, 32 500), o semeio ESPAÇA os tufos pela lista inteira.
+ * (`cfg.limite`, `TETO_TUFOS`), o semeio ESPAÇA os tufos pela lista inteira.
  */
 export function semearTufos(
   mascara: Uint8Array,
@@ -1219,8 +1157,7 @@ export function semearCartoes(
         !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
       ) {
         // O cartão é o painel que mais aparece na fronteira: encolhe com a
-        // profundidade do grupo e ganha companhia (o reforço acima criou mais
-        // candidatos; a aceitação elevada a ORLA_ACEITA deixa passar mais).
+        // profundidade do grupo e ganha companhia (a contagem em 1/f², acima).
         out.push({ x, z, giro, escala, altura: alturaCartao, orla: fatorOrla(interiorEm(interior, x, z)) });
       }
     }

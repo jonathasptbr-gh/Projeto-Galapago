@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { aguaEm, descreverBacia, fendaDaLaje, margemVivaEm, rochaDaLaje } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
 import { margemDaGramaNaArea, meioDaPraia } from '../src/sim/mapa/grama_chunk';
+import { GRAMA_SOME, RECORTE } from '../src/sim/grama_lote';
 import { JUNCO_TERRA, plantasDaBeira } from '../src/sim/mapa/beira_plantas';
-import { GRAMA_SOME } from '../src/sim/grama_lote';
 
 /**
  * Lote L11 — chão mineral da beira.
@@ -17,8 +17,6 @@ import { GRAMA_SOME } from '../src/sim/grama_lote';
  * Por regra, em várias sementes e lados de rio (6 bacias em volta da origem).
  */
 const SEMENTES = [42, 7, 1234];
-/** O recorte da borda (±`RECORTE` / 2). */
-const RECORTE = 0.125;
 
 interface Lado { x: number; z: number; nx: number; nz: number; beira: number }
 
@@ -83,7 +81,7 @@ describe('L11 (B22) — grama na praia de cascalho', () => {
         pontos++;
         // A partir do meio da borda da praia a grama passa do limiar; 0,3 u
         // depois, mesmo com o recorte.
-        if (g.perto(x, z) < (real < meio + 0.3 ? GRAMA_SOME : GRAMA_SOME + RECORTE)) falhas++;
+        if (g.perto(x, z) < (real < meio + 0.3 ? GRAMA_SOME : GRAMA_SOME + RECORTE / 2)) falhas++;
         // B22: rente ao fim do banco a grama é a baixa do trilho, não a alta
         // da margem (×2,2), e um pouco gasta.
         if (!entrada && real >= meio + 0.2) {

@@ -2,19 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
 import {
-  celulasComGramaNaAgua,
+  gramaDaRegiao,
   gramaDoChunk,
   gramaDosChunks,
   MARGEM_GRAMA_CHUNK,
-  margemDaGramaNaArea,
   TRECHOS_GRAMA,
 } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
-import { instanciarGramaDoJogo } from '../src/sim/mapa/preparo';
-import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
-import superficieJson from '../../dados/superficie.json';
-
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 
 const SEMENTE = 20261130;
@@ -54,20 +49,10 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
   it('a grama do chunk é a da janela nas mesmas células', () => {
     const ox = -64;
     const oz = -48;
-    // A grama da JANELA inteira (o caminho antigo), para comparar.
+    // A grama da JANELA inteira, para comparar.
     const mapa = gerarMapa(ox, oz, SEMENTE);
     // T2: a grama nasce no relevo contínuo da janela (o mesmo campo do chunk).
-    // R1: a água rasa do gramado recebe grama, a mesma conta do chunk.
-    const celulas = celulasComGramaNaAgua(mapa.celulas, mapa.origem, SEMENTE);
-    const campos = prepararCamposGrama(celulas, { origem: mapa.origem, yNivel1: 0.4, niveis: mapa.alturas });
-    const beira = margemDaGramaNaArea(mapa.origem[0], mapa.origem[1], mapa.largura, mapa.altura, SEMENTE);
-    const grama = instanciarGrama(campos, superficieJson, {
-      alturaChao: (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z),
-      // A8b: a grama encolhe pela distância à água, a mesma conta do chunk.
-      pertoDaAgua: beira?.perto,
-      deitarNaAgua: beira?.deitar,
-    });
-    expect(instanciarGramaDoJogo(campos, SEMENTE, (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z)).cartoes).toBe(grama.cartoes);
+    const grama = gramaDaRegiao(mapa, SEMENTE, (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z));
     const janela = { grama };
     expect(MARGEM_GRAMA_CHUNK).toBeGreaterThanOrEqual(3);
     // Um chunk do miolo da janela (longe das bordas dela).
