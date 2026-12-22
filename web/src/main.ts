@@ -3102,7 +3102,8 @@ function criarCoordenador(
         // AC19: o chão das plantas guardado é o do relevo da janela antiga
         // (crateras fora dela não entravam): relido aos poucos, sem pico.
         cenarioVivo?.chaoMudou();
-        microfauna?.chaoMudou();
+        // Os bichos relêem todos no mesmo quadro: só com cratera ou aterro no mundo.
+        if (edicoesRelevo.length) microfauna?.chaoMudou();
         // L4: o fogo troca junto (ver `fogoDoMapa`): o `construir.mundo` deste
         // mapa guardou a vegetação, e o `extras`, o fogo pronto.
         const vegetacao = vegetacaoDoMapa.get(j.mapa);
@@ -4088,7 +4089,8 @@ function loop(now: number): void {
       climaAgora,
       rig.focus,
       { x: world.wind.dir.value.x, y: world.wind.dir.value.y, forca: world.wind.force.value },
-      ceu.luzCena
+      ceu.luzCena,
+      pipeline.scale / 100,
     );
   }
   // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).

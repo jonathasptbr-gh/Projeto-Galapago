@@ -81,7 +81,11 @@ e neve às copas. O clima também muda quem da microfauna e do cenário vivo
 sai e quem aparece (R18c, [`sim/clima_fauna.ts`](../../web/src/sim/clima_fauna.ts);
 a tabela em [criatura](criatura.md#comida-mínima-e-microfauna-e3d)).
 [`particulas_view.ts`](../../web/src/particulas_view.ts)
-desenha chuva, neve e folhas; **partículas estão sempre ligadas** no jogo,
+desenha chuva, neve e folhas. As folhas caem das copas da janela até o chão da
+árvore ([`folhas_queda.ts`](../../web/src/sim/folhas_queda.ts)): no outono são
+muitas, na primavera pétalas claras em menor número, no verão poucas verdes e no
+inverno nenhuma; na troca de janela só muda de árvore a folha cuja árvore saiu ou
+que sobra na divisão. **Partículas estão sempre ligadas** no jogo,
 sem botão de modo. A classe interna de autoqualidade permanece no módulo,
 mas o modo da partida é `ligado`.
 

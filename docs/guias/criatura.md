@@ -846,9 +846,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   anel inteiro lido, nada sai). A busca do lugar do sapo e do peixe é um
   gerador que para no meio e segue no quadro seguinte (B56; o junco, de
   dentro para fora em passos de 0,5 m); os bichos são os mesmos da leitura de
-  uma vez. Medido sem GPU, semente 42: 1º quadro
-  175 → ~26 ms, os seguintes ≤ ~19 ms (o primeiro acesso do mundo à lama
-  ainda pesa ~13 ms num deles); `custo` em `microfauna.desenho` do registro
+  uma vez. O custo sai no campo `custo` em `microfauna.desenho` do registro
   (`primeiro_ms`, `pior_ms`, `abertura_ms`). Etapa `microfauna` no TESTE
   DE GPU (as 4 chamadas); testes em [`b51c_peixes_sapos.test.ts`](../../web/tests/b51c_peixes_sapos.test.ts). **Sapos (B51c):** densidade 0,18 → 0,27 na beira
   ("um pouco mais frequentes"; continuam só na margem aberta).

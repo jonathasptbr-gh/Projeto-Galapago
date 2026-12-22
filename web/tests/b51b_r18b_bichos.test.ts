@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
@@ -172,6 +173,14 @@ describe('o relevo que muda (cratera, aterro)', () => {
       mudou.buracos.forEach((y, i) => expect(y).toBeCloseTo(sempre.buracos[i], 4));
     }
     expect(ratos).toBeGreaterThan(0);
+  });
+
+  it('o main avisa a microfauna na edição do relevo e, havendo edição no mundo, na troca de janela', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const editar = main.slice(main.indexOf('function editarRelevo('), main.indexOf('function criarCoordenador('));
+    expect(editar).toMatch(/\n  microfauna\?\.chaoMudou\(\);/);
+    const coordenador = main.slice(main.indexOf('function criarCoordenador('));
+    expect(coordenador).toMatch(/if \(edicoesRelevo\.length\) microfauna\?\.chaoMudou\(\);/);
   });
 });
 

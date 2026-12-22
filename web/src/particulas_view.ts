@@ -366,7 +366,9 @@ export class Particulas {
 
   /**
    * Atualiza os uniforms. `dt` é tempo REAL (as partículas não aceleram junto
-   * com o relógio do jogo), `vento` é o campo já uniformizado.
+   * com o relógio do jogo), `vento` é o campo já uniformizado e `escala`, a
+   * escala de render (1 = 100%): o floco e a folha são px do alvo da cena, e
+   * num alvo menor ficariam maiores na tela.
    */
   atualizar(
     dt: number,
@@ -374,7 +376,8 @@ export class Particulas {
     clima: EstadoClima,
     foco: THREE.Vector3,
     vento: { x: number; y: number; forca: number },
-    luz: THREE.Color
+    luz: THREE.Color,
+    escala = 1,
   ): void {
     if (this.modoAtual === 'desligado') return;
     const passo = Math.min(0.1, Math.max(0, dt));
@@ -425,6 +428,7 @@ export class Particulas {
       (u.uVento.value as THREE.Vector2).set(vx, vz);
       (u.uLuz.value as THREE.Color).copy(this.luz);
       u.uLuzForca.value = luzForca;
+      if (u.uEscala) u.uEscala.value = escala;
       if (u.uCentro) {
         (u.uCentro.value as THREE.Vector3).copy(this.centro);
         (u.uCaixa.value as THREE.Vector3).set(caixa.largura, caixa.altura, caixa.profundidade);
@@ -644,6 +648,7 @@ export class Particulas {
         uDesloc: { value: new THREE.Vector2() },
         uDeriva: { value: deriva },
         uTamanho: { value: tamanho },
+        uEscala: { value: 1 },
         uOpacidade: { value: this.cfg.neve.opacidade },
         uCentro: { value: new THREE.Vector3() },
         uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
@@ -660,6 +665,7 @@ export class Particulas {
         uniform vec2 uDesloc;
         uniform float uDeriva;
         uniform float uTamanho;
+        uniform float uEscala;
         uniform float uOpacidade;
         uniform vec3 uCentro;
         uniform vec3 uCaixa;
@@ -676,7 +682,7 @@ export class Particulas {
           float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);
           vAlpha = uOpacidade * smoothstep(0.0, 1.6, borda);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-          gl_PointSize = uTamanho;
+          gl_PointSize = max(1.0, uTamanho * uEscala);
         }
       `,
       fragmentShader: `
@@ -733,6 +739,7 @@ export class Particulas {
         uQueda: { value: queda },
         uQuedaFase: { value: 0 },
         uTamanho: { value: tamanho },
+        uEscala: { value: 1 },
         uOpacidade: { value: this.cfg.folhas.opacidade },
         uVentoForca: { value: 1 },
         uVento: { value: new THREE.Vector2() },
@@ -749,6 +756,7 @@ export class Particulas {
         uniform float uQueda;
         uniform float uQuedaFase;
         uniform float uTamanho;
+        uniform float uEscala;
         uniform float uOpacidade;
         uniform float uVentoForca;
         uniform vec2 uVento;
@@ -775,7 +783,7 @@ export class Particulas {
           // O voo entra depois da vista: somado ao pé, longe da origem ele
           // andaria aos passos do float32 (1/128 u a 100 mil células).
           gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0) + modelViewMatrix * vec4(voo, 0.0));
-          gl_PointSize = uTamanho;
+          gl_PointSize = max(1.0, uTamanho * uEscala);
         }
       `,
       fragmentShader: `
