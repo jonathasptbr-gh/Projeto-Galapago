@@ -5,7 +5,7 @@
  */
 import type { Vec3 } from './vec3';
 
-/** Altura ortográfica do zoom máximo (vista `intima`) e do afastado (`alta`). */
+/** Alturas ortográficas entre as quais a distância mínima do giro cresce (a pinça vai de 6 a 18,75). */
 const ALTURA_PERTO = 8;
 const ALTURA_LONGE = 25;
 /** Distância mínima (px da sim) para o giro automático em cada extremo. */
@@ -15,14 +15,13 @@ const CAMERA_AUTO_MIN_LONGE = 56;
 /**
  * Distância mínima (px da sim) para a câmera automática girar, dada a altura.
  *
- * A câmera ortográfica vê `altura` unidades de mundo: 8 é o zoom máximo, 25 o
- * afastado. No zoom próximo um caminho curto já ocupa a tela, então girar por
- * pouco movimento é o certo; no afastado o mesmo traço é pequeno e girar por
- * ele sacudiria a vista — mantém-se a distância de sempre (56 px).
+ * A câmera ortográfica vê `altura` unidades de mundo. No zoom próximo um
+ * caminho curto já ocupa a tela, então girar por pouco movimento é o certo;
+ * no afastado o mesmo traço é pequeno e girar por ele sacudiria a vista.
  *
- * Linear entre os extremos: 8 → 10 px, 25 → 56 px. Fora da faixa, grampeia.
- * Altura inválida (NaN/infinito) cai no máximo: é o comportamento antigo e o
- * conservador (não girar sem medida confiável).
+ * Linear de 8 → 10 px a 25 → 56 px, e parada fora disso. Na pinça do jogo
+ * (6 a 18,75, `ALTURA_CAMERA_MIN`/`MAX` de `controls.ts`) dá de 10 a ~39 px.
+ * Altura inválida (NaN/infinito) cai no máximo: não girar sem medida confiável.
  */
 export function distanciaMinimaCameraAuto(altura: number): number {
   if (!Number.isFinite(altura)) return CAMERA_AUTO_MIN_LONGE;

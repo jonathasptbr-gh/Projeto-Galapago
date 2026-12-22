@@ -39,7 +39,7 @@ describe('RV1 — o sopro do pulo na troca de janela', () => {
     c._boteDe = v2(58 * PX, 40 * PX);
     c._boteAte = v2(62 * PX, 40 * PX);
     let origem = { x: 1600, y: -320 };
-    // O pulo: o sopro nasce em mundo (o que o `ventoDoPulo` guarda).
+    // O pulo: o sopro nasce em mundo (o que o `ventoDoBote` guarda).
     const sopro = soproDoBote(origem, c._boteDe, c._boteAte, PX, FORCA);
     expect(sopro.a).toEqual({ x: 1658, y: -280 });
     expect(sopro.b).toEqual({ x: 1662, y: -280 });

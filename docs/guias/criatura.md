@@ -32,8 +32,7 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   salto até o pouso válido. Segurar com rota: sprint; segurar parado:
   cratera. Ver [abaixo](#toque-marca-e-habilidades-e2b). Pinça controla zoom (altura
   ortográfica de 6 a 18,75, partida na máxima; o pitch segue a reta de
-  `pitchDaAltura`, ≈ −50,8° longe — faixa do operador em
-  2026-12-15, antes 8 a 25 com partida em 18,75). **Vista íntima**
+  `pitchDaAltura`, ≈ −50,8° longe). **Vista íntima**
   (operador, 2026-12-16): o pitch é uma reta da altura 18,75 (≈ −50,8°, o de
   partida de sempre) à 6 (−23°; era −32,1° até a 0.1.45 e −26,1° na 0.1.46,
   que deitava só de 12 a 6, de repente no meio), ≈ 2,2° por unidade de altura

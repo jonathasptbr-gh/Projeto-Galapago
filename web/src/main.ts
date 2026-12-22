@@ -82,7 +82,7 @@ import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lo
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
-import { Rng } from './sim/rng';
+import { Rng, clamp, clamp01 } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
 import { ligarSomNaTela } from './audio/som_ui';
@@ -249,9 +249,11 @@ iniciarVersao();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
+/** AC21: a página é o mundo de ensaio do MAPA DE TESTES (sem ler nem gravar o save do jogador). */
+const ENSAIO = modoEnsaio();
 // Testes da versão (⚙ MEDIÇÃO E TESTES): nitidez, FXAA, lâmina, ordem, mediump.
 // AC21: no ensaio a configuração de teste é a fixa do mapa (`lerConfigTeste`), não a do jogador nem a da URL.
-aplicarTestesIniciais(pipeline, modoEnsaio() ? '' : location.search, lerConfigTeste);
+aplicarTestesIniciais(pipeline, ENSAIO ? '' : location.search, lerConfigTeste);
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
@@ -300,11 +302,15 @@ const hud = new Hud({
   onSombraGuardada: () => cicloSombraGuardada(),
   onTetoSombra: () => cicloTetoSombra(),
 });
-/** E1: vida e necessidades; a morte guarda as edições e recomeça na origem da semente. */
-// R15: o bioma onde ela está dá o tom da barra.
+/** R15: o bioma onde ela está dá o tom da barra. */
 const tomDaBarra = criarTomDaBarra({
-  bioma: () => (corpo && mapaJanela ? biomaNoPonto(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX, mapaJanela.semente) : null),
+  bioma: () => {
+    if (!corpo || !mapaJanela) return null;
+    const l = localDe(corpo.pos);
+    return biomaNoPonto(l.x, l.y, mapaJanela.semente);
+  },
 });
+/** E1: vida e necessidades; a morte guarda as edições e recomeça na origem da semente. */
 const sobrevivencia = criarSobrevivencia({
   sPorDia: calendarioJson.escala.segundos_reais_por_dia,
   antesDoRecomeco: () => salvarEdicoesRelevo(),
@@ -324,8 +330,7 @@ const sobrevivencia = criarSobrevivencia({
   procurarAbrigo: (raio, copaMin) => procurarCopa(raio, copaMin),
   irPara: (x, z) => {
     if (!corpo || !mundo) return false;
-    const alvo = simDeMundo(x, z);
-    const r = corpo.comandar({ acao: 'mover', alvo, pontos: [alvo] } as ComandoCorpo, mundo, alvos);
+    const r = moverPara([simDeMundo(x, z)]);
     return !r.startsWith('recusado') && corpo.emRota();
   },
   cancelarRota: () => {
@@ -338,7 +343,7 @@ const sobrevivencia = criarSobrevivencia({
   // E3: ar (estação, hora, clima), lugar (GL1), chuva, copa, água e luz.
   ambiente: () => {
     if (!corpo || !world || !tempo || !climaAgora || !mapaJanela) return null;
-    const x = origemMundo.x + corpo.pos.x / PX, z = origemMundo.y + corpo.pos.y / PX;
+    const { x, z } = paraCena(corpo.pos);
     const r = world.wolf.root.position;
     return {
       arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
@@ -350,8 +355,6 @@ const sobrevivencia = criarSobrevivencia({
   aoMorrer: apagarVidaGuardada,
 });
 // E5c: a vida guardada volta antes do boot (relógio e posição, em `iniciarSistemas`/`bootJanela`).
-/** AC21: a página é o mundo de ensaio do MAPA DE TESTES (sem ler nem gravar o save do jogador). */
-const ENSAIO = modoEnsaio();
 const vidaGuardada = ENSAIO ? null : lerVidaGuardada();
 if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
 
@@ -394,7 +397,7 @@ modoImagem.aplicar('normal', dprDoPerfil());
 // sem ele, o MODO ARTÍSTICO usa a pintura e o NATURAL o quadro de sempre.
 const estilo2 = new Estilo2(pipeline, rig.focus);
 // AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).
-let modo: NomeModo = modoEnsaio() ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
+let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
 function aplicarModo(): void {
   if (ESTILO2_INICIAL === null) estilo2.usar(modo === 'artistico' ? 'pintura' : 'normal');
   hud.setModo(ROTULO_MODO[modo]);
@@ -405,7 +408,7 @@ aplicarModo();
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
 /** RV-D: medidor de FPS para o aparelho (`?perf=1`); desligado é `null` e não custa nada. */
 // AC21: no ensaio o medidor só vem da URL do ensaio (que não o pede), nunca do guardado.
-const perf = perfPedido(modoEnsaio() ? '' : location.search, lerEscolhaDoJogador, (k, v) => {
+const perf = perfPedido(ENSAIO ? '' : location.search, lerEscolhaDoJogador, (k, v) => {
   if (v === null) apagarPreferencia(k);
   else gravarPreferencia(k, v);
 })
@@ -518,18 +521,10 @@ const especieDaComida = new Map<string, string>();
 function procurarCopa(raio: number, copaMin: number): { x: number; z: number } | null {
   if (!corpo || !particulas) return null;
   const c = paraCena(corpo.pos);
-  if (abrigoEm(c.x, c.z) >= copaMin) return c;
-  for (let r = 1.5; r <= raio; r += 1.5) {
-    const n = Math.max(8, Math.round(r * 3));
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      if (abrigoEm(x, z) >= copaMin) return { x, z };
-    }
-  }
-  return null;
+  const cobre = (x: number, z: number): boolean => abrigoEm(x, z) >= copaMin;
+  return cobre(c.x, c.z) ? c : procurarPerto(raio, cobre);
 }
-/** E4b-2 (teste): o ponto mais perto (m, mundo) que passa em `ok`, em anéis até `raio` m. */
+/** O ponto mais perto (m, mundo) que passa em `ok`, em anéis até `raio` m. */
 function procurarPerto(raio: number, ok: (x: number, z: number) => boolean): { x: number; z: number } | null {
   if (!corpo) return null;
   const c = paraCena(corpo.pos);
@@ -537,18 +532,19 @@ function procurarPerto(raio: number, ok: (x: number, z: number) => boolean): { x
     const n = Math.max(8, Math.round(r * 3));
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
-      if (ok(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r)) return { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r };
+      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+      if (ok(x, z)) return { x, z };
     }
   }
   return null;
 }
+/** E4b-1: o raio de toque e de alvo de cada bicho (px da sim). */
+const RAIO_BICHO: Record<Quem, number> = { presa: 8, carnivoro: 14, herbivoro: 18 };
 /**
  * E2b: a presa e os caçadores como ALVOS do corpo (o tiro e o bote miram e
  * esbarram neles). A posição é a do quadro (px da sim); o esbarrão do tiro e
  * do bote empurra o caçador; a presa só é pega pelo bote (evento).
  */
-/** E4b-1: o raio de toque e de alvo de cada bicho (px da sim). */
-const RAIO_BICHO: Record<Quem, number> = { presa: 8, carnivoro: 14, herbivoro: 18 };
 const bichosAlvo: AlvoReativo[] = QUEM.map((quem) => ({
   pos: { x: 0, y: 0 },
   raio: RAIO_BICHO[quem],
@@ -858,7 +854,7 @@ const PARAMS_DEBUG = new URLSearchParams(location.search);
 /** `?debug=1` abre o painel sempre; sem ele vale o botão das opções. */
 function painelDebugPedido(): boolean {
   // AC21: no ensaio a preferência do jogador não liga o painel (só a URL, para as provas).
-  return PARAMS_DEBUG.get('debug') === '1' || (!modoEnsaio() && lerPreferencia('galapago-debug') === '1');
+  return PARAMS_DEBUG.get('debug') === '1' || (!ENSAIO && lerPreferencia('galapago-debug') === '1');
 }
 
 function togglePainelDebug(): void {
@@ -927,7 +923,7 @@ const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
     AJUSTE_CACHE.atrasoMaxPx = ATRASO_SOMBRA_PADRAO;
   }
   // AC6b: o teto da sombra guardada (`?tetoSombra=8|32|0` ou o botão).
-  aplicarTeto(tetoInicial(modoEnsaio() ? '' : location.search, lerConfigTeste('galapago-teto-sombra')));
+  aplicarTeto(tetoInicial(ENSAIO ? '' : location.search, lerConfigTeste('galapago-teto-sombra')));
 }
 
 /**
@@ -937,7 +933,7 @@ const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
  * guardada pelo jogador (nada é gravado ali; na volta vale a dele).
  */
 function lerConfigTeste(chave: string): string | null {
-  if (!modoEnsaio()) return lerPreferencia(chave);
+  if (!ENSAIO) return lerPreferencia(chave);
   return leitorDoEnsaio(CONFIG_MAPA.sub_bosque)(chave);
 }
 
@@ -1009,7 +1005,7 @@ function sincronizarBotoesDebug(): void {
 const medidorTrabalho = new MedidorTrabalho();
 /** Espera da GPU na medição: `&gpu=1` ou o botão ESPERAR GPU; só age com o painel aberto. */
 // AC21: no ensaio o ESPERAR GPU guardado pelo jogador não vale (mudaria o tempo do quadro).
-let sincronizarGpu = PARAMS_DEBUG.get('gpu') === '1' || (!modoEnsaio() && lerPreferencia('galapago-debug-gpu') === '1');
+let sincronizarGpu = PARAMS_DEBUG.get('gpu') === '1' || (!ENSAIO && lerPreferencia('galapago-debug-gpu') === '1');
 const PIXEL_SYNC = new Uint8Array(4);
 /** TESTE DE GPU (MEDIÇÃO): o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
 const testeGpu = new TesteGpuJogo({
@@ -1117,7 +1113,7 @@ function iniciarEnsaio(): void {
       } else pts = pontosSim(pontos);
       if (!pts.length) return;
       corpo.energia = 1;
-      corpo.comandar({ acao: 'mover', alvo: pts[pts.length - 1], pontos: pts } as ComandoCorpo, mundo, alvos);
+      moverPara(pts);
       if (modo === 'correndo') corpo.comandar({ acao: 'segurar' } as ComandoCorpo, mundo, alvos);
     },
     emRota: () => !!corpo && (corpo.emRota() || corpo.emInercia()),
@@ -1208,8 +1204,6 @@ function atualizarPainelDebug(): void {
 let cameraAuto = lerPreferencia('galapago-camera-auto') !== '0';
 let cameraAutoDelay = 0;
 const CAMERA_AUTO_DELAY = 0.7;
-/** Máximo da distância mínima do giro automático (altura 25). */
-const CAMERA_AUTO_MIN_DIST = distanciaMinimaCameraAuto(25);
 let tempo: Tempo | null = null;
 let clima: Clima | null = null;
 let climaAgora: EstadoClima | null = null;
@@ -1221,10 +1215,7 @@ let ceu: Ceu | null = null;
 let particulas: Particulas | null = null;
 /** Partículas sempre ligadas (decisão do operador, 2026-12-04). */
 let modoParticulas: ModoParticulas = PERFIS[qualidade].particulas;
-let velocidade = Math.max(
-  1,
-  Math.min(1000, Number(lerPreferencia('galapago-velocidade') ?? '1') || 1)
-);
+let velocidade = clamp(Number(lerPreferencia('galapago-velocidade') ?? '1') || 1, 1, 1000);
 /** Sensibilidade do traço do dedo (slider em CONTROLE E CÂMERA, 2026-12-15). */
 let sensTraco = sensibilidadeTraco(lerPreferencia('galapago-sens-traco'));
 
@@ -1473,7 +1464,7 @@ function atualizarFluidez(): void {
   let obstaculos: ObstaculoAgua[] = [];
   let patas: number[] | undefined;
   if (corpo) {
-    const x = origemMundo.x + corpo.pos.x / PX, z = origemMundo.y + corpo.pos.y / PX;
+    const { x, z } = paraCena(corpo.pos);
     const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
     // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
     const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
@@ -1745,8 +1736,7 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR À ÁGUA COM PEIXES: NENHUM ATÉ 80 M';
     return;
   }
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  porNoPonto(r.lobo.x, r.lobo.z);
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
@@ -1765,8 +1755,7 @@ document.getElementById('testePeixeRio')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR AO PEIXE NO RIO: NENHUM ATÉ 120 M';
     return;
   }
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  porNoPonto(r.lobo.x, r.lobo.z);
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR AO PEIXE NO RIO: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
@@ -1780,8 +1769,7 @@ document.getElementById('testeSapoLama')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR AO SAPO NA LAMA: NENHUM ATÉ 80 M';
     return;
   }
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  porNoPonto(r.lobo.x, r.lobo.z);
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR AO SAPO NA LAMA: A ${Math.round(Math.hypot(r.sapo.x - aqui.x, r.sapo.z - aqui.y))} M`;
 });
@@ -1795,8 +1783,7 @@ document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR AOS BICHOS: NENHUM ATÉ 80 M';
     return;
   }
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  porNoPonto(r.lobo.x, r.lobo.z);
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR AOS BICHOS: ${r.n} (${r.passaros} PÁSSARO${r.passaros > 1 ? 'S' : ''}) A ${Math.round(Math.hypot(r.centro.x - aqui.x, r.centro.z - aqui.y))} M`;
 });
@@ -2288,6 +2275,26 @@ function simDeMundo(x: number, z: number): Vec2 {
   return { x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX };
 }
 
+/** Manda ela andar pelo traço `pontos` (px da sim) até o último; devolve a resposta do corpo. */
+function moverPara(pontos: Vec2[]): string {
+  if (!corpo || !mundo) return 'recusado:sem_corpo';
+  return corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos } as ComandoCorpo, mundo, alvos);
+}
+
+/** Põe ela no ponto de mundo (m), sem rota (os botões de TELEPORTE). */
+function porNoPonto(x: number, z: number): void {
+  if (!corpo) return;
+  corpo.cancelarRota();
+  corpo.pos = simDeMundo(x, z);
+}
+
+/** Dos pontos em volta de uma pedra ou tronco: o primeiro no raso (4 a 45 cm). */
+const pontoRaso = (pts: [number, number][]): [number, number] | undefined =>
+  pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; });
+/** O primeiro deles no seco. */
+const pontoSeco = (pts: [number, number][]): [number, number] | undefined =>
+  pts.find(([x, z]) => profundidadeAguaEm(x, z) < 0.04);
+
 /**
  * E2b — o TOQUE só vale num alvo válido: marca (trava de mira), desmarca
  * (de novo no marcado) ou, com um inimigo marcado, ATIRA (fogo, se ligado no
@@ -2312,7 +2319,7 @@ function tratarToque(pontoEvento: Vec2 | null): void {
     corpo.marcar(r.id);
     const t = tocaveis.find((x) => x.id === r.id);
     comidaMarcada = r.tipo === 'comida' && t
-      ? { id: r.id, x: origemMundo.x + t.pos.x / PX, z: origemMundo.y + t.pos.y / PX, especie: especieDaComida.get(r.id) ?? '' }
+      ? { id: r.id, ...paraCena(t.pos), especie: especieDaComida.get(r.id) ?? '' }
       : null;
     return;
   }
@@ -2384,7 +2391,7 @@ for (const [botao, t] of [['testeCeder', 'ceder'], ['testeEsconder', 'esconder']
   document.getElementById(botao)?.addEventListener('click', (ev) => {
     const alvo = t === 'esconder' ? procurarPerto(18, abrigoParaEsconder)
       : t === 'terreno' ? procurarPerto(24, (x, z) => ponteEm(x, z) !== null || profundidadeAguaEm(x, z) > 0.4) : null;
-    if (alvo && corpo && mundo) corpo.comandar({ acao: 'mover', alvo: simDeMundo(alvo.x, alvo.z), pontos: [simDeMundo(alvo.x, alvo.z)] } as ComandoCorpo, mundo, alvos);
+    if (alvo) moverPara([simDeMundo(alvo.x, alvo.z)]);
     (ev.currentTarget as HTMLElement).textContent = perigoView?.testeSaida(t as TesteSaida) ?? 'LIGUE SOBREVIVÊNCIA';
   });
 }
@@ -2398,8 +2405,7 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR A UMA MOITA: NADA PERTO';
     return;
   }
-  const alvo = simDeMundo(p.x, p.z);
-  corpo.comandar({ acao: 'mover', alvo, pontos: [alvo] } as ComandoCorpo, mundo, alvos);
+  moverPara([simDeMundo(p.x, p.z)]);
   b.textContent = `LEVAR A UMA MOITA: ${NOME_ABRIGO[p.especie] ?? p.especie.toUpperCase()} A ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M`;
 });
 // R14b (teste): põe ela ao lado da moita da beira de rio ou lago mais perto (na janela), de frente para ela.
@@ -2413,9 +2419,8 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
     return;
   }
   const d = Math.hypot(p.x - aqui.x, p.z - aqui.z);
-  corpo.cancelarRota();
   // A 1,2 raio da borda, do lado da câmera (+z): a moita e a mancha à frente dela.
-  corpo.pos = simDeMundo(p.x, p.z + p.raio * 2.2);
+  porNoPonto(p.x, p.z + p.raio * 2.2);
   b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M${p.mata ? ' (DA MATA)' : ''}`;
 });
 // FL1 (teste): põe ela no meio da mata (floresta longe da água) ou na beira de um rio dentro da mata, o mais perto na janela.
@@ -2429,8 +2434,7 @@ for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA M
       b.textContent = `${nome}: NENHUM NA JANELA`;
       return;
     }
-    corpo.cancelarRota();
-    corpo.pos = simDeMundo(p.x, p.z);
+    porNoPonto(p.x, p.z);
     b.textContent = `${nome}: ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M · ${CHAO_MATA.fator}×`;
   });
 }
@@ -2450,8 +2454,7 @@ document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR A UM SALGUEIRO: NENHUM NA JANELA';
     return;
   }
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(melhor.x, melhor.z + 3);
+  porNoPonto(melhor.x, melhor.z + 3);
   b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(Math.sqrt(d2))} M`;
 });
 // AC17 (TELEPORTE › LUGARES): a árvore da margem mais perto com a água entre
@@ -2467,8 +2470,7 @@ document.getElementById('testeLagoArvores')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR À BEIRA DO LAGO COM ÁRVORES: NENHUMA ATÉ 120 M';
     return;
   }
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  porNoPonto(r.lobo.x, r.lobo.z);
   b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${Math.round(Math.hypot(r.arvore.x - aqui.x, r.arvore.z - aqui.z))} M`;
 });
 // AG1b (teste): o encontro de riacho com lago mais perto (até 120 m), onde a
@@ -2484,8 +2486,7 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR AO RIACHO QUE ENCONTRA O LAGO: NENHUM ATÉ 120 M';
     return;
   }
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(r.lago[0], r.lago[1]);
+  porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
@@ -2504,9 +2505,8 @@ document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => 
     b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA PERTO';
     return;
   }
-  corpo.cancelarRota();
   // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
-  corpo.pos = simDeMundo(melhor.x - Math.sin(rig.yaw) * 2.5, melhor.z - Math.cos(rig.yaw) * 2.5);
+  porNoPonto(melhor.x - Math.sin(rig.yaw) * 2.5, melhor.z - Math.cos(rig.yaw) * 2.5);
   b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(Math.sqrt(d2))} M`;
 });
 // AC13 (teste): o sol baixo de antes do pôr (abaixo de 10°) e ela andando para
@@ -2531,8 +2531,7 @@ document.getElementById('testeSolTroca')?.addEventListener('click', (ev) => {
   const plano = planoSolNaTroca(tempo.estado().azimuteSol, local.x, local.z);
   corpo.cancelarRota();
   corpo.pos = { x: plano.de.x * PX, y: plano.de.z * PX };
-  const alvo = { x: plano.para.x * PX, y: plano.para.z * PX };
-  corpo.comandar({ acao: 'mover', alvo, pontos: [alvo] } as ComandoCorpo, mundo, alvos);
+  moverPara([{ x: plano.para.x * PX, y: plano.para.z * PX }]);
   b.textContent = `SOL BAIXO NA TROCA DE FAIXA: ${formatarHora(hora)}, ANDANDO PARA ${plano.lado.toUpperCase()}`;
 });
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
@@ -2657,10 +2656,6 @@ function rebasearJanela(dx: number, dz: number): void {
   ultimoCarimbo = null;
 }
 
-/**
- * Fogo da janela nova: fichas do mapa/vegetação/selos e, onde as janelas se
- * sobrepõem, o fogo e a queimada da anterior (como a água na B1).
- */
 /** M-L8: o que a fase `dados` deixa pronto para a troca (ver `construir.extras`). */
 interface ExtrasJanela {
   mapa: MapaGerado;
@@ -2690,6 +2685,10 @@ function extrasValidos(extras: unknown): ExtrasJanela | undefined {
   return pronto && pronto.selos === edicoesRelevo.length && pronto.mapa === mapaJanela ? pronto : undefined;
 }
 
+/**
+ * Fogo da janela nova: fichas do mapa/vegetação/selos e, onde as janelas se
+ * sobrepõem, o fogo e a queimada da anterior (como a água na B1).
+ */
 function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
   if (!mapaJanela) return;
   const anterior = fogo;
@@ -2701,7 +2700,6 @@ function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
   fogoDoMapa = mapaJanela;
 }
 
-/** Pulo → vento (habilidade de TESTE): um anel de rajadas para fora do corpo. */
 /**
  * B38: o SOPRO do bote que a grama, a flora e as copas veem (`sim/sopro`):
  * a linha do bote (m, coordenadas da cena), a idade (s) e a força. As fontes
@@ -2730,7 +2728,8 @@ const quedaFrutos = criarQuedaDeFrutos({
   },
 });
 
-function ventoDoPulo(): void {
+/** Bote → vento (habilidade VENTO): o sopro na linha do bote e um anel de rajadas para fora do corpo. */
+function ventoDoBote(): void {
   if (!vento || !corpo) return;
   // E3c: a rajada derruba frutos.
   const de = localDe(corpo._boteDe), ate = localDe(corpo._boteAte);
@@ -2753,12 +2752,18 @@ function ventoDoPulo(): void {
   }
 }
 
+/** A chuva recente segue a de agora e seca com os dias de jogo do passo; devolve esses dias. */
+function avancarChuvaRecente(dt: number): number {
+  const dias = tempo ? tempo.segundosDeJogo(dt) / 86400 : 0;
+  chuvaRecente = Math.max(climaAgora?.chuva ?? 0, chuvaRecente * Math.exp(-dias));
+  return dias;
+}
+
 /** Ambiente do fogo neste quadro: clima, estação, vento por célula e rebrota. */
 function ambienteDoFogo(dt: number): AmbienteFogo {
   const et = tempo?.estado();
-  const dias = tempo ? tempo.segundosDeJogo(dt) / 86400 : 0;
+  const dias = avancarChuvaRecente(dt);
   const chuva = climaAgora?.chuva ?? 0;
-  chuvaRecente = Math.max(chuva, chuvaRecente * Math.exp(-dias));
   let neve = climaAgora?.neve ?? 0;
   if (superficie && corpo) {
     const l = localDe(corpo.pos);
@@ -2796,8 +2801,7 @@ function atualizarFogo(dt: number, pausa: boolean): void {
       fogo.acender(raio, amb, agua ?? undefined);
       fogo.passo(dtSim, amb, agua ?? undefined);
     } else {
-      const dias = tempo ? tempo.segundosDeJogo(dtSim) / 86400 : 0;
-      chuvaRecente = Math.max(climaAgora?.chuva ?? 0, chuvaRecente * Math.exp(-dias));
+      avancarChuvaRecente(dtSim);
       fogo.passo(dtSim, AMBIENTE_NEUTRO, agua ?? undefined);
     }
     fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
@@ -3407,7 +3411,7 @@ function atualizarHudTempo(): void {
 /** Item 5: painel `?calib=1` (valores e saltos de relógio para calibrar no aparelho). */
 let painelCalib: PainelCalibracao | null = null;
 function iniciarCalibracao(): void {
-  if (painelCalib || modoEnsaio() || !calibracaoPedida(location.search, lerPreferencia('galapago-calib'))) return;
+  if (painelCalib || ENSAIO || !calibracaoPedida(location.search, lerPreferencia('galapago-calib'))) return;
   painelCalib = criarPainelCalibracao({
     pular: (s) => {
       if (!tempo) return;
@@ -3432,7 +3436,7 @@ function iniciarCalibracao(): void {
 
 function mudarVelocidade(v: number): void {
   if (!tempo) return;
-  velocidade = Math.max(1, Math.min(1000, v));
+  velocidade = clamp(v, 1, 1000);
   tempo.definirVelocidade(velocidade);
   gravarPreferencia('galapago-velocidade', String(velocidade));
 }
@@ -3469,7 +3473,7 @@ function atualizarCameraAuto(dt: number): void {
   // quadro anterior (e a borda errada no primeiro quadro).
   rig.camera.updateMatrixWorld();
   ndcAlvo.set(alvoLocal.x, 0.0, alvoLocal.y).project(rig.camera);
-  const borda = Math.min(1, Math.max(0, (Math.abs(ndcAlvo.x) - 0.45) / 0.5));
+  const borda = clamp01((Math.abs(ndcAlvo.x) - 0.45) / 0.5);
   const forcaBorda = borda * (gestos.desenhando() ? 1 : 0.6);
   // Atraso inicial: um recuo curto no começo do gesto não vira a câmera — mas
   // perto da borda ele é consumido até 10× mais rápido.
@@ -3479,8 +3483,8 @@ function atualizarCameraAuto(dt: number): void {
   }
   const dx = alvo.x - corpo.pos.x;
   const dz = alvo.y - corpo.pos.y;
-  // Perto, um caminho curto já justifica o giro; afastado, mantém o máximo.
-  if (Math.hypot(dx, dz) < Math.min(CAMERA_AUTO_MIN_DIST, distanciaMinimaCameraAuto(rig.height))) return;
+  // Perto, um caminho curto já justifica o giro; afastado, só um mais longo.
+  if (Math.hypot(dx, dz) < distanciaMinimaCameraAuto(rig.height)) return;
   const desejado = Math.atan2(-dx, -dz);
   const delta = wrapPi(desejado - rig.yaw);
   if (Math.abs(delta) < 0.0005) return;
@@ -3814,7 +3818,7 @@ function loop(now: number): void {
   teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
   // E5: o relatório noturno aberto pausa o corpo, o perigo e o relógio.
   const pausa = sobrevivencia.pausado();
-  const escala = pausa ? 0 : gestos?.planejando() ? 0.35 : 1;
+  const escala = pausa ? 0 : gestos?.planejando() ? gestosJson.planejamento.escala_tempo : 1;
   const dtSim = dt * escala;
   // O passo de quem anda em segundos de JOGO (superfície, pegadas, neve da
   // copa): para com o relógio.
@@ -3857,14 +3861,14 @@ function loop(now: number): void {
   // AC19: as fases `vida` (etapas `vida_eventos` … `vida_plantas`), `acoes` e
   // `agua` (`agua_passo`, `agua_pocas`), para o registro dizer onde pesou.
   tEtapaAgua = performance.now();
-  // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
   const eventosCorpo = corpo.drenarEventos();
+  // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro.
   pulsoAgua = eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
   // E1b: o pulo gasta sede; cada habilidade gasta fome e não sai com ela zerada.
   sobrevivencia.eventosCorpo(eventosCorpo);
   // E2b: o bote solta o vento (se ligado no seletor; gasta fome).
   const bote = eventosCorpo.includes('bote:on') || eventosCorpo.includes('bote:mira');
-  if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoPulo();
+  if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoBote();
   // B48: o esbarrão do corpo numa árvore (correndo): ela parou e o caminho
   // se desfez (`sim/corpo`); só aquela árvore balança, sem vento.
   const batidaArvore = eventosCorpo.includes('esbarrao:arvore') && corpo.esbarraoEm !== null;
@@ -4347,7 +4351,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     relogioS: () => tempo?.segundos ?? null,
     posicao: () => corpo && gerente ? {
       semente: gerente.semente, origemX: gerente.origem[0], origemZ: gerente.origem[1],
-      x: origemMundo.x + corpo.pos.x / PX, z: origemMundo.y + corpo.pos.y / PX, olharX: corpo.olhar.x, olharZ: corpo.olhar.y,
+      ...paraCena(corpo.pos), olharX: corpo.olhar.x, olharZ: corpo.olhar.y,
     } : null,
     nomeFase: () => String(sobrevivencia.estado().fase),
     restaurada: vidaGuardada,
@@ -4762,11 +4766,7 @@ async function boot(): Promise<void> {
     const o = pedraNoRio(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05, (x, z) => abrigoEm(x, z) < 0.2);
     if (!o) { rioPedra.textContent = rotuloRioPedra(null); return; }
     const pts = pontosPertoDaPedra(o);
-    const raso = pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; });
-    const [x, z] = raso ?? pts.find(([x, z]) => profundidadeAguaEm(x, z) < 0.04) ?? pts[0];
-    corpo.cancelarRota();
-    corpo.pos.x = (x - origemMundo.x) * PX;
-    corpo.pos.y = (z - origemMundo.y) * PX;
+    porNoPonto(...(pontoRaso(pts) ?? pontoSeco(pts) ?? pts[0]));
     rioPedra.textContent = rotuloRioPedra(o.corr?.v ?? 0, !!o.pedra);
   });
   // AG1b: as pedras por fundura (a seção na linha d'água menor que a pedra; a
@@ -4778,11 +4778,7 @@ async function boot(): Promise<void> {
       const o = pedraPorFundura(cenaJanela.obstaculosAgua(), fundura, (x, z) => abrigoEm(x, z) < 0.2);
       if (!o) { b.textContent = rotuloPedraFundura(fundura, null); return; }
       const pts = pontosPertoDaPedra(o);
-      const [x, z] = pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; })
-        ?? pts.find(([x, z]) => profundidadeAguaEm(x, z) < 0.04) ?? pts[0];
-      corpo.cancelarRota();
-      corpo.pos.x = (x - origemMundo.x) * PX;
-      corpo.pos.y = (z - origemMundo.y) * PX;
+      porNoPonto(...(pontoRaso(pts) ?? pontoSeco(pts) ?? pts[0]));
       b.textContent = rotuloPedraFundura(fundura, (o.forca ?? 1) ** 2);
     });
   }
@@ -4794,10 +4790,7 @@ async function boot(): Promise<void> {
     const o = troncoNaAgua(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05);
     if (!o) { tronco.textContent = rotuloTroncoAgua(null); return; }
     const pts = pontosPertoDaPedra(o);
-    const [x, z] = pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; }) ?? pts[0];
-    corpo.cancelarRota();
-    corpo.pos.x = (x - origemMundo.x) * PX;
-    corpo.pos.y = (z - origemMundo.y) * PX;
+    porNoPonto(...(pontoRaso(pts) ?? pts[0]));
     tronco.textContent = rotuloTroncoAgua(o.corr?.v ?? 0);
   });
   for (const [id, rio] of [['testeNadaRio', true], ['testeNadaLago', false]] as const) {
@@ -4813,11 +4806,8 @@ async function boot(): Promise<void> {
         return { prof, v, fx: v > 1e-6 ? cx / v : 0, fz: v > 1e-6 ? cz / v : 0 };
       }, aqui.x, aqui.z, rio);
       if (!r) { b.textContent = rotuloNado(rio, null); return; }
-      corpo.cancelarRota();
-      corpo.pos.x = (r.de[0] - origemMundo.x) * PX;
-      corpo.pos.y = (r.de[1] - origemMundo.y) * PX;
-      const alvo = simDeMundo(r.para[0], r.para[1]);
-      const res = corpo.comandar({ acao: 'mover', alvo, pontos: [alvo] } as ComandoCorpo, mundo, alvos);
+      porNoPonto(r.de[0], r.de[1]);
+      const res = moverPara([simDeMundo(r.para[0], r.para[1])]);
       b.dataset.resposta = res;
       b.textContent = rotuloNado(rio, res.startsWith('recusado') ? null : r.v);
     });
@@ -4853,8 +4843,7 @@ async function boot(): Promise<void> {
     const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
     const p = caidaProvavel(aqui.x, aqui.z, semente, tipo, DENSIDADE_SUB_BOSQUE_JOGO);
     if (!p) return `${rotulo}: NENHUMA ATÉ 400 M`;
-    corpo.cancelarRota();
-    corpo.pos = simDeMundo(p.x, p.z);
+    porNoPonto(p.x, p.z);
     return `${rotulo}: FORA DA JANELA (${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M) — APERTE DE NOVO`;
   };
   // R6: LEVAR À CAÍDA RECENTE / ANTIGA — o animal ao lado da caída do tipo mais perto (na janela).
@@ -4870,8 +4859,7 @@ async function boot(): Promise<void> {
         return;
       }
       const p = pontoDeVista(f);
-      corpo.cancelarRota();
-      corpo.pos = simDeMundo(p.x, p.z);
+      porNoPonto(p.x, p.z);
       b.textContent = `${rotulo} (${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M)`;
     });
   }
@@ -4900,11 +4888,10 @@ async function boot(): Promise<void> {
     const ini0 = { x: f.x0 - ux, z: f.z0 - uz }, ini1 = { x: f.x1 + ux, z: f.z1 + uz };
     const daRaiz = profundidadeAguaEm(ini0.x, ini0.z) <= profundidadeAguaEm(ini1.x, ini1.z);
     const [ini, fim] = daRaiz ? [ini0, ini1] : [ini1, ini0];
-    corpo.cancelarRota();
-    corpo.pos = simDeMundo(ini.x, ini.z);
+    porNoPonto(ini.x, ini.z);
     const pontos: Vec2[] = [];
     for (let i = 1; i <= 24; i++) pontos.push(simDeMundo(ini.x + ((fim.x - ini.x) * i) / 24, ini.z + ((fim.z - ini.z) * i) / 24));
-    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos } as ComandoCorpo, mundo, alvos);
+    moverPara(pontos);
     ponteBotao.textContent = `LEVAR À PONTE (${Math.round(dm)} M)`;
   });
   // B48: CORRER CONTRA ÁRVORE — o lobo a 7 m da árvore mais perto com um
@@ -4925,7 +4912,7 @@ async function boot(): Promise<void> {
     corpo.energia = Math.max(corpo.energia, 0.9);
     const pontos: Vec2[] = [];
     for (let i = 1; i <= 30; i++) pontos.push({ x: r.de.x + ((r.ate.x - r.de.x) * i) / 30, y: r.de.y + ((r.ate.y - r.de.y) * i) / 30 });
-    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos } as ComandoCorpo, m, alvos);
+    moverPara(pontos);
     const res = corpo.comandar({ acao: 'segurar' } as ComandoCorpo, m, alvos);
     correrArvore.dataset.resposta = res;
     correrArvore.textContent = res.startsWith('recusado') ? `CORRER CONTRA ÁRVORE: ${res.toUpperCase()}` : 'CORRER CONTRA ÁRVORE';
