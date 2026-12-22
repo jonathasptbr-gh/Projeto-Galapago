@@ -61,6 +61,38 @@ describe('bacias do Worker (B52)', () => {
     trocarMemoriaHidro(fria);
   });
 
+  it('numa viagem longa a memória fica em 256 bacias, e as da janela atual estão sempre nela', () => {
+    const antes = trocarMemoriaHidro();
+    const memo = trocarMemoriaHidro();
+    trocarMemoriaHidro(memo);
+    // Cada janela da viagem manda uma vizinhança 3×3 (só a posição importa aqui).
+    const modelo = doWorker[0];
+    const vizinhanca = (gx: number, gz: number): Bacia[] => {
+      const v: Bacia[] = [];
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) v.push({ ...modelo, gx: gx + dx, gz: gz + dz });
+      return v;
+    };
+    const conferir = (gx: number, gz: number): void => {
+      instalarBacias(SEMENTE, vizinhanca(gx, gz));
+      const cache = memo.caches.get(SEMENTE)!;
+      expect(cache.size).toBeLessThanOrEqual(256);
+      // Todas já estão: instalar de novo não acrescenta nenhuma.
+      expect(instalarBacias(SEMENTE, vizinhanca(gx, gz)), `janela ${gx},${gz}`).toBe(0);
+    };
+    // Ida longa em linha e volta pelo mesmo caminho (as antigas já saíram).
+    for (let gx = 0; gx <= 300; gx++) conferir(gx, 0);
+    for (let gx = 300; gx >= 0; gx--) conferir(gx, 0);
+    // Parada num lugar: as de lá, sempre reinstaladas, não envelhecem.
+    const casa = vizinhanca(0, 0);
+    instalarBacias(SEMENTE, casa);
+    const objetos = [...memo.caches.get(SEMENTE)!.values()].filter((b) => Math.abs(b.gx) <= 1 && Math.abs(b.gz) <= 1);
+    expect(objetos).toHaveLength(9);
+    for (let k = 1; k <= 400; k++) instalarBacias(SEMENTE, [...casa, { ...modelo, gx: 1000 + k, gz: 50 }]);
+    const guardadas = [...memo.caches.get(SEMENTE)!.values()];
+    for (const b of objetos) expect(guardadas).toContain(b);
+    trocarMemoriaHidro(antes);
+  });
+
   it('os números saem iguais aos de uma memória fria (borda, hidrografia e a grama da beira)', () => {
     const ler = (): number[] => {
       const v: number[] = [];

@@ -1527,11 +1527,22 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     const d = deltaDoRio(r, bacia, semente);
     if (d) bacia.deltas.push(d);
   }
-  // M-L4: passando de 256, sai a bacia mais antiga (antes, o cache inteiro:
-  // uma viagem longa pagava de novo, num preparo só, as bacias em volta).
-  if (cache.size >= 256) cache.delete(cache.keys().next().value as number);
-  cache.set(chave, bacia);
+  guardarBacia(cache, chave, bacia);
   return bacia;
+}
+
+/** Teto de bacias na memória, por semente. */
+const BACIAS_MAX = 256;
+
+/**
+ * Põe a bacia na memória como a mais nova. M-L4: passando de `BACIAS_MAX`,
+ * sai a mais antiga, não o cache inteiro (uma viagem longa pagaria de novo,
+ * num preparo só, as bacias em volta).
+ */
+function guardarBacia(cache: Map<number, Bacia>, chave: number, bacia: Bacia): void {
+  cache.delete(chave);
+  cache.set(chave, bacia);
+  if (cache.size > BACIAS_MAX) cache.delete(cache.keys().next().value as number);
 }
 
 function naCaixa(c: [number, number, number, number], x0: number, z0: number, x1: number, z1: number): boolean {
@@ -1593,7 +1604,8 @@ export function baciasDescritasNaArea(
 /**
  * B52: põe na memória desta thread as bacias descritas em outra (o Worker,
  * por cópia estruturada: os mesmos números). A que já está fica (a
- * identidade dela segura as memórias por rio e lago). Devolve quantas entraram.
+ * identidade dela segura as memórias por rio e lago) e volta a ser a mais
+ * nova, para o teto não a tirar com o jogador perto. Devolve quantas entraram.
  * Sem isto a thread principal descrevia a bacia fria no quadro (~40 ms no
  * headless, o traçado dos rios) quando um bicho, uma planta ou a criatura
  * chegava perto dela.
@@ -1608,9 +1620,9 @@ export function instalarBacias(semente: number, bacias: readonly Bacia[]): numbe
   let n = 0;
   for (const b of bacias) {
     const chave = chaveGrade(b.gx, b.gz);
-    if (cache.has(chave)) continue;
-    cache.set(chave, b);
-    n++;
+    const salva = cache.get(chave);
+    guardarBacia(cache, chave, salva ?? b);
+    if (!salva) n++;
   }
   return n;
 }
