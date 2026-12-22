@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { DEFS_MICRO, Microfauna, type ContextoMicro, type MundoMicro } from '../src/sim/microfauna';
+import { DEFS_MICRO, LEITURAS, Microfauna, type ContextoMicro, type MundoMicro } from '../src/sim/microfauna';
+import { origemDoSelo } from '../src/mundo_chunks';
+import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import {
   AGUA_MICRO, ARRANQUE_AVANCO, COMPRIMENTO_MALHA, NADO, avancoDoArranque, criarMicrofaunaView,
   geometriaDaAgua, geometriaDasFormas, passoDoPeixe, type MundoMicroView, type PeixeDesenhado,
@@ -184,6 +187,93 @@ describe('B51c — a abertura e os sapos', () => {
     const antes = juncos;
     for (let k = 0; k < 5; k++) mf.refazer(18, 30, m, ctx);
     expect(juncos).toBe(antes);
+  });
+
+  /** Um rio sinuoso de mentira por semente: juncos numa margem, lama aberta em trechos, corrente; conta as leituras. */
+  const rioSinuoso = (s: number): { m: MundoMicro; lidas: () => number } => {
+    let n = 0;
+    const meio = (x: number): number => 9 * Math.sin(x / 11 + s) + 4 * Math.sin(x / 4.7 + 2 * s);
+    const dentro = (x: number, z: number): number => 1.6 - Math.abs(z - meio(x));
+    const m: MundoMicro = {
+      prof: (x, z) => Math.max(0, Math.min(0.4, dentro(x, z) * 0.3)),
+      borda: (x, z) => (n++, dentro(x, z)),
+      bioma: () => (n++, 'planicie'),
+      lama: (x, z) => (n++, Math.sin(x / 6 + s) > 0.2 && Math.abs(dentro(x, z)) < 2.2 ? 0.8 : 0),
+      corrente: (x, z) => (n++, dentro(x, z) > 0 ? { x: 1, z: 0, v: 0.7 * dentro(x, z) } : null),
+      junco: (x, z, raio) => {
+        n += raio > 0.45 ? LEITURAS.junco : LEITURAS.juncoRente;
+        let melhor: { x: number; z: number } | null = null, d = raio;
+        for (let i = Math.floor((x - raio) / 1.7); i <= Math.ceil((x + raio) / 1.7); i++) {
+          const jx = i * 1.7, jz = meio(jx) + 1.4, q = Math.hypot(jx - x, jz - z);
+          if (q <= d) { d = q; melhor = { x: jx, z: jz }; }
+        }
+        return melhor;
+      },
+    };
+    return { m, lidas: () => n };
+  };
+  const SEMENTES = [42, 7, 3, 11, 5, 19];
+
+  it('B56: correndo pela beira, nenhum quadro passa do teto de leituras do mundo (mais o último passo da busca)', () => {
+    const teto = DEFS_MICRO.populacao.leituras_por_quadro!;
+    for (const s of SEMENTES) {
+      const { m, lidas } = rioSinuoso(s);
+      const mf = new Microfauna(s);
+      let sapos = 0;
+      for (let q = 0; q < 900; q++) {
+        const antes = lidas();
+        mf.passo(1 / 60, { ...parada, x: q * 0.1, z: 0, movendo: true, correndo: true }, ctx, m, null);
+        expect(lidas() - antes).toBeLessThanOrEqual(teto + LEITURAS.junco);
+        for (const b of mf.bichos.values()) if (b.esp === 'sapo') sapos++;
+      }
+      expect(sapos).toBeGreaterThan(0);
+    }
+  });
+
+  it('B56: com as buscas paradas no meio, os bichos no fim são os da leitura de uma vez', () => {
+    const quem = (mf: Microfauna): string[] => [...mf.bichos.values()]
+      .map((b) => [b.id, b.casaX, b.casaZ, b.refX, b.refZ, b.corrente?.v].join(' ')).sort();
+    let sapos = 0, peixes = 0;
+    for (const s of SEMENTES) {
+      const { m } = rioSinuoso(s);
+      const aos = new Microfauna(s);
+      for (let k = 0; k < 6; k++) {
+        const x = k * 13, z = (k % 3) * 6 - 6, noite = k % 2 === 1;
+        // Lê um pouco noutro lugar e hora (buscas que ficam pelo meio) e depois o anel inteiro.
+        for (let q = 0; q < 3; q++) aos.refazer(x - 9, z, m, { ...ctx, noite: !noite }, 8, 30);
+        let quadros = 0;
+        while (!aos.refazer(x, z, m, { ...ctx, noite }, 8, 30)) expect(++quadros).toBeLessThan(2000);
+        // A rodada seguinte já é toda deste lugar e desta hora.
+        while (!aos.refazer(x, z, m, { ...ctx, noite }, 8, 30)) expect(++quadros).toBeLessThan(2000);
+        const inteiro = new Microfauna(s);
+        expect(inteiro.refazer(x, z, m, { ...ctx, noite })).toBe(true);
+        expect(quem(aos)).toEqual(quem(inteiro));
+        for (const b of inteiro.bichos.values()) {
+          if (b.esp === 'sapo') sapos++;
+          if (b.esp === 'peixe') peixes++;
+        }
+      }
+    }
+    expect(sapos).toBeGreaterThan(5);
+    expect(peixes).toBeGreaterThan(5);
+  });
+
+  it('B56: no mundo real, o junco procurado de dentro para fora é o mesmo da busca até 4 m', () => {
+    let achados = 0;
+    for (const s of [42, 7, 3]) {
+      const [ox, oz] = origemDoSelo(s);
+      let pontos = 0;
+      for (let a = 0; a < 200 && pontos < 40; a += 4) for (let b = 0; b < 200 && pontos < 40; b += 4) {
+        const x = ox + a + 0.3, z = oz + b + 0.7;
+        if (!(Math.abs(aguaComBordaEm(x, z, s).borda) < 3)) continue;
+        pontos++;
+        let aos: { x: number; z: number } | null = null;
+        for (let r = 0.5; r <= 4 && !aos; r += 0.5) aos = juncoMaisPerto(x, z, r, s);
+        expect(aos).toEqual(juncoMaisPerto(x, z, 4, s));
+        if (aos) achados++;
+      }
+    }
+    expect(achados).toBeGreaterThan(10);
   });
 
   it('sapos um pouco mais frequentes (0,18 → 0,27), ainda só na beira', () => {

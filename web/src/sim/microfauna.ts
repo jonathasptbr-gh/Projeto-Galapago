@@ -57,6 +57,8 @@ export interface DefsMicro {
     celula_m: number; raio_m: number; max: number; volta_dias: number; raso_max: number; raso_borda_m: number; beira_m: number; refaz_s: number;
     /** B51c: o teto de células novas lidas do mundo por quadro (a abertura reparte o anel). */
     celulas_por_quadro?: number;
+    /** B56: o teto de leituras do mundo por quadro (a busca do lugar do sapo e do peixe para no meio e segue no próximo). */
+    leituras_por_quadro?: number;
   };
   captura: { raio_passar_m: number; raio_corrida_m: number; raio_bote_m: number; mira_cone_graus: number };
   volta: {
@@ -292,6 +294,32 @@ export function sorteioDaCelula(h: number, hab: Habitat, estacao: number, noite:
   return null;
 }
 
+/**
+ * B56: uma busca no mundo que pode parar no meio: cada `yield` diz quantas
+ * leituras (~20 µs cada em Node, na primeira vez) custou a parte que acabou
+ * de ser feita. O resultado é o mesmo parando ou não; `deUmaVez` a faz inteira.
+ */
+type Busca<T> = Generator<number, T, undefined>;
+function deUmaVez<T>(b: Busca<T>): T {
+  let r = b.next();
+  while (!r.done) r = b.next();
+  return r.value;
+}
+/** B56: quantas leituras vale o habitat de um ponto, o lugar de um peixe, um passo da busca do junco e o junco rente ao sapo. */
+export const LEITURAS = { habitat: 2, peixe: 3, junco: 40, juncoRente: 10 } as const;
+/** B56: a busca do junco cresce deste passo (m) em passo: cada um lê só os ladrilhos novos. */
+const PASSO_JUNCO = 0.5;
+
+/** B56: o pé de junco mais perto até `raio` m (o de `m.junco(x, z, raio)`), de dentro para fora, em partes. */
+function* juncoEmPartes(m: MundoMicro, x: number, z: number, raio: number): Busca<{ x: number; z: number } | null> {
+  for (let r = PASSO_JUNCO; r <= raio; r += PASSO_JUNCO) {
+    const j = m.junco(x, z, r);
+    yield LEITURAS.junco;
+    if (j) return j;
+  }
+  return null;
+}
+
 const SAL = 0xe3d0;
 const ZERO = { x: 0, z: 0 } as const;
 const NENHUM: readonly string[] = [];
@@ -327,6 +355,13 @@ export class Microfauna {
     rio?: LugarNoRio | null;
   }>();
   private refazS = 0;
+  /**
+   * B56: a rodada de leitura do anel em curso (acaba com o anel inteiro lido, um ou vários quadros
+   * depois): as células paradas no meio da busca e os bichos das que já acabaram.
+   */
+  private readonly buscas = new Map<string, Busca<Bicho[]>>();
+  private readonly prontas = new Map<string, Bicho[]>();
+  private rodadaAcabou = true;
   /** R18: quantos o fogo queimou (sessão; voltam como o comido). */
   queimados = 0;
   /** R18: os abalos vistos (sessão, por tipo) — medição. */
@@ -347,9 +382,10 @@ export class Microfauna {
    * Monta o anel em volta de `(x, z)`: tira o que saiu (ou já não cabe na regra) e põe o que falta.
    * B51c: `novas` é o teto de células ainda não lidas do mundo nesta chamada (as mais perto
    * primeiro); as outras ficam para a próxima — a abertura não lê o anel inteiro num quadro só.
+   * B56: `leituras` é o teto de leituras do mundo: a busca que passa dele para no meio e segue na próxima.
    * Devolve `true` com o anel inteiro lido.
    */
-  refazer(x: number, z: number, m: MundoMicro, ctx: ContextoMicro, novas = Infinity): boolean {
+  refazer(x: number, z: number, m: MundoMicro, ctx: ContextoMicro, novas = Infinity, leituras = Infinity): boolean {
     const P = this.defs.populacao;
     const cel = P.celula_m;
     const r = P.raio_m;
@@ -365,18 +401,38 @@ export class Microfauna {
         if (d <= r) anel.push({ i, k, d });
       }
     }
-    if (novas < Infinity) anel.sort((a, b) => a.d - b.d);
+    const aosPoucos = novas < Infinity || leituras < Infinity;
+    if (aosPoucos) anel.sort((a, b) => a.d - b.d);
+    if (this.rodadaAcabou || !aosPoucos) {
+      this.buscas.clear();
+      this.prontas.clear();
+    }
     let completo = true;
     for (const { i, k } of anel) {
-      if (!this.celulas.has(`${i},${k}`)) {
-        if (novas <= 0) {
+      const chave = `${i},${k}`;
+      let bs = this.prontas.get(chave);
+      if (!bs) {
+        const nova = !this.celulas.has(chave);
+        if (leituras <= 0 || (nova && novas <= 0)) {
           completo = false;
           continue;
         }
-        novas--;
+        if (nova) novas--;
+        const busca = this.buscas.get(chave) ?? this.lerCelula(i, k, m, ctx);
+        let r = busca.next();
+        while (!r.done && (leituras -= r.value) > 0) r = busca.next();
+        if (!r.done) {
+          this.buscas.set(chave, busca);
+          completo = false;
+          continue;
+        }
+        bs = r.value;
+        this.prontas.set(chave, bs);
       }
-      for (const b of this.daCelula(i, k, m, ctx)) desejados.push({ d: Math.hypot(b.casaX - x, b.casaZ - z), b });
+      // (o comido no meio da rodada não volta por ela)
+      for (const b of bs) if (!this.comidos.has(b.id)) desejados.push({ d: Math.hypot(b.casaX - x, b.casaZ - z), b });
     }
+    this.rodadaAcabou = completo;
     desejados.sort((a, b) => a.d - b.d);
     const ficam = new Set<string>();
     for (const { b } of desejados.slice(0, P.max)) ficam.add(b.id);
@@ -402,6 +458,11 @@ export class Microfauna {
 
   /** Os bichos que a célula `(i, k)` quer agora (nenhum, um ou um cardume), sem os comidos. */
   daCelula(i: number, k: number, m: MundoMicro, ctx: ContextoMicro): Bicho[] {
+    return deUmaVez(this.lerCelula(i, k, m, ctx));
+  }
+
+  /** `daCelula` em partes (B56): o que achou fica na memória da célula. */
+  private* lerCelula(i: number, k: number, m: MundoMicro, ctx: ContextoMicro): Busca<Bicho[]> {
     const cel = this.defs.populacao.celula_m;
     const chave = `${i},${k}`;
     let c = this.celulas.get(chave);
@@ -412,6 +473,7 @@ export class Microfauna {
       c = { hab, x: px, z: pz };
       if (this.celulas.size > 4000) this.celulas.clear();
       this.celulas.set(chave, c);
+      yield LEITURAS.habitat;
     }
     if (!c.hab) return [];
     let esp = sorteioDaCelula(hash2(i, k, this.semente ^ SAL), c.hab, ctx.estacao, ctx.noite, this.defs);
@@ -422,7 +484,7 @@ export class Microfauna {
     if (m.corrente && (esp === 'peixe' || (!esp && c.hab === 'beira'))) {
       if (c.rio === undefined) {
         const noRio = esp !== 'peixe' || !!m.corrente(c.x, c.z);
-        c.rio = noRio ? lugarNoRio(m, i * cel, k * cel, cel, this.defs) : null;
+        c.rio = noRio ? yield* lugarNoRioEmPartes(m, i * cel, k * cel, cel, this.defs) : null;
       }
       if (!esp && c.rio && hash2(i, k, this.semente ^ (SAL + 10)) < densidade('peixe', ctx.estacao, ctx.noite, this.defs)) esp = 'peixe';
     }
@@ -436,12 +498,12 @@ export class Microfauna {
     // B51c: o junco (a consulta mais cara do anel, ~1 ms) só na célula de sapo, uma vez (a busca da lama
     // o consultava a cada ponto aberto sem água, e de novo a cada `refaz_s` na célula sem lama).
     const cc = c;
-    const juncoDaCelula = (): { x: number; z: number } | null => {
-      if (cc.junco === undefined) cc.junco = cc.hab === 'beira' ? m.junco(cc.x, cc.z, 4) : null;
+    const juncoDaCelula = function* (): Busca<{ x: number; z: number } | null> {
+      if (cc.junco === undefined) cc.junco = cc.hab === 'beira' ? yield* juncoEmPartes(m, cc.x, cc.z, 4) : null;
       return cc.junco;
     };
-    if (esp === 'sapo' && !c.lama && c.hab === 'beira') c.lama = lamaDoSapo(m, c.x, c.z, juncoDaCelula) ?? undefined;
-    if (esp === 'sapo' && !c.lama) juncoDaCelula();
+    if (esp === 'sapo' && !c.lama && c.hab === 'beira') c.lama = (yield* lamaEmPartes(m, c.x, c.z, juncoDaCelula)) ?? undefined;
+    if (esp === 'sapo' && !c.lama) yield* juncoDaCelula();
     if (esp === 'sapo' && !c.lama && !c.junco) return [];
     const d = this.defs.especies[esp];
     const h3 = hash2(i, k, this.semente ^ (SAL + 3));
@@ -452,7 +514,7 @@ export class Microfauna {
       if (this.comidos.has(id)) continue;
       const a = ang(hash2(i * 7 + j, k, this.semente ^ (SAL + 5)));
       const off = j === 0 ? 0 : 0.5 + 0.5 * hash2(i, k * 3 + j, this.semente ^ (SAL + 6));
-      if (esp === 'sapo' && !c.lama && c.junco) c.sapo ??= beiraDoSapo(m, c.x, c.z, c.junco);
+      if (esp === 'sapo' && !c.lama && c.junco) c.sapo ??= yield* beiraEmPartes(m, c.x, c.z, c.junco);
       const base = esp === 'sapo' ? (c.lama ?? c.sapo ?? c) : rio ?? c;
       let x = base.x + Math.cos(a) * off, z = base.z + Math.sin(a) * off;
       if (rio && j) {
@@ -463,6 +525,7 @@ export class Microfauna {
         x = rio.x + rio.cor.x * s - rio.cor.z * lado;
         z = rio.z + rio.cor.z * s + rio.cor.x * lado;
       }
+      if (d.captura === 'agua') yield LEITURAS.peixe;
       // O cardume fica todo no raso (B51d: no rio, o raso do rio).
       if (d.captura === 'agua' && !(rio ? !!aguaDoPeixeNoRio(m, x, z, this.defs) : habitatEm(m, x, z, this.defs) === 'raso')) continue;
       // R18: parte dos pássaros pousa no alto de uma copa perto (na borda, onde se vê).
@@ -499,8 +562,10 @@ export class Microfauna {
    */
   passo(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicro, pouso: { x: number; z: number } | null, extra: ExtraMicro = {}): Comido[] {
     if ((this.refazS -= dt) <= 0) {
-      // B51c: no máximo `celulas_por_quadro` células novas por quadro; faltando, o resto no quadro seguinte.
-      const completo = this.refazer(j.x, j.z, m, ctx, this.defs.populacao.celulas_por_quadro ?? Infinity);
+      // B51c, B56: no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo
+      // por quadro; faltando, o resto no quadro seguinte.
+      const P = this.defs.populacao;
+      const completo = this.refazer(j.x, j.z, m, ctx, P.celulas_por_quadro ?? Infinity, P.leituras_por_quadro ?? Infinity);
       this.refazS = completo ? this.defs.populacao.refaz_s : 0;
       this.anelLido = completo;
     }
@@ -1196,6 +1261,9 @@ export function capturaDe(
  * ponto na água; sem água, a 0,5 m do junco, do lado da célula.
  */
 export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: number; z: number }): { x: number; z: number } {
+  return deUmaVez(beiraEmPartes(m, x, z, junco));
+}
+function* beiraEmPartes(m: MundoMicro, x: number, z: number, junco: { x: number; z: number }): Busca<{ x: number; z: number }> {
   const dx = junco.x - x, dz = junco.z - z, l = Math.hypot(dx, dz);
   if (l < 1e-6) return { x, z };
   const ux = dx / l, uz = dz / l;
@@ -1207,9 +1275,13 @@ export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: num
       const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
       const px = junco.x + Math.cos(a) * r, pz = junco.z + Math.sin(a) * r;
       const b = bordaEm(px, pz);
+      yield 1;
       if (b < 0.05 || b > 0.6) continue;
       naAgua ??= { x: px, z: pz };
-      if (r >= 0.45 && !m.junco(px, pz, 0.45)) return { x: px, z: pz };
+      if (r < 0.45) continue;
+      const livre = !m.junco(px, pz, 0.45);
+      yield LEITURAS.juncoRente;
+      if (livre) return { x: px, z: pz };
     }
   }
   if (naAgua) return naAgua;
@@ -1226,21 +1298,24 @@ export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: num
  * água visível, o junco a até 4 m. `null`: sem lama aberta ou sem refúgio
  * (sem a consulta `lama`, sempre `null`, e vale o junco do B51).
  */
-export function lamaDoSapo(
+export function lamaDoSapo(m: MundoMicro, x: number, z: number): { x: number; z: number; refX: number; refZ: number } | null {
+  return deUmaVez(lamaEmPartes(m, x, z, (px, pz) => juncoEmPartes(m, px, pz, 4)));
+}
+function* lamaEmPartes(
   m: MundoMicro, x: number, z: number,
-  /** B51c: o junco do lugar (a consulta cara, ~1 ms): a célula passa a dela, consultada uma vez só. */
-  juncoDe: (px: number, pz: number) => { x: number; z: number } | null = (px, pz) => m.junco(px, pz, 4),
-): { x: number; z: number; refX: number; refZ: number } | null {
+  /** B51c: o junco do lugar (a consulta cara): a célula passa a dela, consultada uma vez só. */
+  juncoDe: (px: number, pz: number) => Busca<{ x: number; z: number } | null>,
+): Busca<{ x: number; z: number; refX: number; refZ: number } | null> {
   if (!m.lama) return null;
   for (let r = 0; r <= 4; r += 0.5) {
     const n = r === 0 ? 1 : 12;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
       const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      if (!margemAberta(m, px, pz)) continue;
-      const agua = aguaPerto(m, px, pz, 3);
+      if (!(yield* margemAbertaEmPartes(m, px, pz))) continue;
+      const agua = yield* aguaPerto(m, px, pz, 3);
       if (agua) return { x: px, z: pz, refX: agua.x, refZ: agua.z };
-      const jn = juncoDe(px, pz);
+      const jn = yield* juncoDe(px, pz);
       if (jn) return { x: px, z: pz, refX: jn.x, refZ: jn.z };
     }
   }
@@ -1249,21 +1324,32 @@ export function lamaDoSapo(
 
 /** B51b: margem aberta no ponto e em volta (`LAMA_SAPO_FOLGA`), no seco ou no raso de 5 cm. */
 export function margemAberta(m: MundoMicro, x: number, z: number): boolean {
-  if (!m.lama || m.prof(x, z) > 0.05 || m.lama(x, z) < LAMA_SAPO) return false;
+  return deUmaVez(margemAbertaEmPartes(m, x, z));
+}
+function* margemAbertaEmPartes(m: MundoMicro, x: number, z: number): Busca<boolean> {
+  if (!m.lama || m.prof(x, z) > 0.05) return false;
+  const aqui = m.lama(x, z);
+  yield 1;
+  if (aqui < LAMA_SAPO) return false;
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2, px = x + Math.cos(a) * LAMA_SAPO_FOLGA, pz = z + Math.sin(a) * LAMA_SAPO_FOLGA;
-    if (m.prof(px, pz) <= 0.03 && m.lama(px, pz) < LAMA_SAPO) return false;
+    if (m.prof(px, pz) > 0.03) continue;
+    const l = m.lama(px, pz);
+    yield 1;
+    if (l < LAMA_SAPO) return false;
   }
   return true;
 }
 
 /** B51b: o ponto mais perto dentro da lâmina visível (`borda` ≥ 0,3 m; sem ela, `prof` > 0,05) a até `raio` m. */
-function aguaPerto(m: MundoMicro, x: number, z: number, raio: number): { x: number; z: number } | null {
+function* aguaPerto(m: MundoMicro, x: number, z: number, raio: number): Busca<{ x: number; z: number } | null> {
   for (let r = 0.5; r <= raio; r += 0.5) {
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
       const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      if (m.borda ? m.borda(px, pz) >= 0.3 : m.prof(px, pz) > 0.05) return { x: px, z: pz };
+      const agua = m.borda ? m.borda(px, pz) >= 0.3 : m.prof(px, pz) > 0.05;
+      yield 1;
+      if (agua) return { x: px, z: pz };
     }
   }
   return null;
@@ -1432,6 +1518,9 @@ export function aguaDoPeixeNoRio(m: MundoMicro, x: number, z: number, defs: Defs
  * no ponto mais perto da beira (a água mais calma). `null`: sem rio raso.
  */
 export function lugarNoRio(m: MundoMicro, x0: number, z0: number, lado: number, defs: DefsMicro = DEFS_MICRO): LugarNoRio | null {
+  return deUmaVez(lugarNoRioEmPartes(m, x0, z0, lado, defs));
+}
+function* lugarNoRioEmPartes(m: MundoMicro, x0: number, z0: number, lado: number, defs: DefsMicro): Busca<LugarNoRio | null> {
   const PR = defsPeixeRio(defs);
   const n = Math.max(1, PR.amostras);
   let forte: LugarNoRio | null = null, calmo: LugarNoRio | null = null, bordaCalmo = Infinity;
@@ -1440,6 +1529,7 @@ export function lugarNoRio(m: MundoMicro, x0: number, z0: number, lado: number, 
       // No meio metro (a memória da água do mundo só guarda esse passo: a borda e a corrente caem nela).
       const x = meioMetro(x0 + ((a + 0.5) / n) * lado), z = meioMetro(z0 + ((b + 0.5) / n) * lado);
       const cor = aguaDoPeixeNoRio(m, x, z, defs);
+      yield LEITURAS.habitat;
       if (!cor) continue;
       if (!forte || cor.v > forte.cor.v) forte = { x, z, cor };
       const bd = m.borda ? m.borda(x, z) : 0;
@@ -1458,6 +1548,7 @@ export function lugarNoRio(m: MundoMicro, x0: number, z0: number, lado: number, 
     for (let s = 1; s <= 3; s++) {
       const x = calmo.x + dx * s, z = calmo.z + dz * s;
       const cor = aguaDoPeixeNoRio(m, x, z, defs);
+      yield LEITURAS.habitat;
       if (!cor) break;
       const bd = m.borda(x, z);
       if (bd < bordaCalmo) {

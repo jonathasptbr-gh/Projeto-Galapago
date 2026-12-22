@@ -1,5 +1,5 @@
 {
-  "_leia": "E3d (conceito 'Comida mínima e microfauna', operador 2026-12-17). Lido por web/src/sim/dieta.ts e web/src/sim/microfauna.ts. ESCADA: fome reposta por item (fração da barra), do mais fraco ao mais forte — quanto mais comum, mais fraca; `fruta` é a referência do degrau (a fruta e a verdura usam o `comer.fome_por_mordida` de necessidades.json, por espécie) e `presa` a do perigo.json. DIETA: o que cada uma come e o bônus no que é dela (`proprio_x`). ESPECIES: a microfauna (cenário, não NPC): `captura` passar (comida ao passar), caca (foge; só o bote ou a corrida pegam) ou agua (no raso; bote ou corrida na beira); `habitat` onde nasce; `densidade` a chance por célula; `estacao` [primavera, verão, outono, inverno] e `noite` multiplicam a densidade; `susto_m` a distância do susto, `fuga_ms` a velocidade da fuga, `refugio_m` até o refúgio. POPULACAO: células de `celula_m` num anel de `raio_m` em volta dela, no máximo `max` bichos; o raso (peixe) é água até `raso_max` e a pelo menos `raso_borda_m` para dentro da lâmina visível (B51); o comido volta em `volta_dias` dia de jogo; no máximo `celulas_por_quadro` células novas lidas do mundo por quadro (B51c: a abertura reparte o anel). VOLTA: escondido, volta depois de `seguro_s` s seguros (ela a mais de `longe_m` ou parada escondida, sem movimento brusco). Números provisórios.",
+  "_leia": "E3d (conceito 'Comida mínima e microfauna', operador 2026-12-17). Lido por web/src/sim/dieta.ts e web/src/sim/microfauna.ts. ESCADA: fome reposta por item (fração da barra), do mais fraco ao mais forte — quanto mais comum, mais fraca; `fruta` é a referência do degrau (a fruta e a verdura usam o `comer.fome_por_mordida` de necessidades.json, por espécie) e `presa` a do perigo.json. DIETA: o que cada uma come e o bônus no que é dela (`proprio_x`). ESPECIES: a microfauna (cenário, não NPC): `captura` passar (comida ao passar), caca (foge; só o bote ou a corrida pegam) ou agua (no raso; bote ou corrida na beira); `habitat` onde nasce; `densidade` a chance por célula; `estacao` [primavera, verão, outono, inverno] e `noite` multiplicam a densidade; `susto_m` a distância do susto, `fuga_ms` a velocidade da fuga, `refugio_m` até o refúgio. POPULACAO: células de `celula_m` num anel de `raio_m` em volta dela, no máximo `max` bichos; o raso (peixe) é água até `raso_max` e a pelo menos `raso_borda_m` para dentro da lâmina visível (B51); o comido volta em `volta_dias` dia de jogo; no máximo `celulas_por_quadro` células novas (B51c) e `leituras_por_quadro` leituras do mundo (B56: a busca do lugar do sapo para no meio) por quadro. VOLTA: escondido, volta depois de `seguro_s` s seguros (ela a mais de `longe_m` ou parada escondida, sem movimento brusco). Números provisórios.",
   "escada": {
     "grama": 0.01,
     "insetos": 0.01,
@@ -37,7 +37,8 @@
     "raso_borda_m": 0.6,
     "beira_m": 2.5,
     "refaz_s": 1,
-    "celulas_por_quadro": 8
+    "celulas_por_quadro": 8,
+    "leituras_por_quadro": 120
   },
   "captura": {
     "raio_passar_m": 0.9,

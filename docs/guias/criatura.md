@@ -840,9 +840,13 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   ~90 % era o `junco` (~1 ms por consulta), pedido por toda célula de beira e,
   na busca da lama, a cada ponto aberto sem água, de novo a cada segundo.
   Agora o junco só na célula de sapo, uma vez (`juncoDaCelula`), e o anel
-  é lido aos poucos: no máximo `celulas_por_quadro` (8) células novas por
-  quadro, as mais perto primeiro (`refazer(…, novas)` devolve se leu tudo;
-  sem o anel inteiro lido, nada sai). Medido sem GPU, semente 42: 1º quadro
+  é lido aos poucos: no máximo `celulas_por_quadro` (8) células novas e
+  `leituras_por_quadro` (120) leituras do mundo por quadro, as células mais
+  perto primeiro (`refazer(…, novas, leituras)` devolve se leu tudo; sem o
+  anel inteiro lido, nada sai). A busca do lugar do sapo e do peixe é um
+  gerador que para no meio e segue no quadro seguinte (B56; o junco, de
+  dentro para fora em passos de 0,5 m); os bichos são os mesmos da leitura de
+  uma vez. Medido sem GPU, semente 42: 1º quadro
   175 → ~26 ms, os seguintes ≤ ~19 ms (o primeiro acesso do mundo à lama
   ainda pesa ~13 ms num deles); `custo` em `microfauna.desenho` do registro
   (`primeiro_ms`, `pior_ms`, `abertura_ms`). Etapa `microfauna` no TESTE
