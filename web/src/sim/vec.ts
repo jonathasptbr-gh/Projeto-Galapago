@@ -36,4 +36,4 @@ export const rotated = (a: Vec2, rad: number): Vec2 => {
 export function wrapPi(v: number): number {
   return ((v + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 }
-export const clamp = (v: number, min: number, max: number): number => (v < min ? min : v > max ? max : v);
+export { clamp } from './rng';
