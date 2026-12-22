@@ -161,8 +161,8 @@ carregado; o melhor de 5 tira o vizinho da conta), e registra os tempos de `gera
 vegetação do selo. Limite de tempo novo vai para lá, não para `tests/`.
 
 Casos que seguem perto de 10 s sozinhos por serem **uma chamada só**:
-montar a cena da janela (`construirCenaJanela`, ~9,5 s: `cache_chunks`,
-`edicao_relevo`) e preparar a janela inteira (`prepararJanela`, ~9,5 s:
+montar a cena da janela (`construirCenaJanela`: `cache_chunks`,
+`edicao_relevo`) e preparar a janela inteira (`prepararJanela`:
 `prefetch_janela`). O preparo já fica num caso próprio; baixar mais pede
 deixar a montagem mais barata.
 
@@ -170,8 +170,7 @@ Entre casos o Vitest só espera microtarefas; um arquivo de casos síncronos
 que somam mais de 60 s segura a resposta do RPC do worker e o gate cai com
 `Timeout calling "onTaskUpdate"` (erro fora dos casos, todos verdes).
 Por isso [`ceder_laco.ts`](../../web/tests/ceder_laco.ts) (`setupFiles`)
-cede uma macrotarefa depois de cada caso. O arquivo mais longo
-(`t1_porte`) leva ~60 s no gate e ~67 s no CI.
+cede uma macrotarefa depois de cada caso.
 
 ### e2e e CI
 

@@ -867,7 +867,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   vai para o ponto da água a até `esconde_m` (4 m) com o junco, a
   ciperácea, a taboa, o arbusto da beira, o capim alto ou a moita a
   `cobre_m` (0,7 m) — a consulta `cobertura` (capim e moita primeiro; as
-  plantas da beira por ladrilho de 4 m, lidas só quando um ponto pede) —,
+  plantas da beira por ladrilho de 2 m, lidas só quando um ponto pede) —,
   se o caminho não passa por ela; sem nada, o fundo, para dentro da água.
   Nunca a margem limpa de cascalho ou barro. A busca é uma por célula e
   antecipada (um peixe por quadro, a até 14 m dela; `buscasEsconderijo` no

@@ -49,7 +49,7 @@ export interface MensagemChaoMata {
 
 /**
  * M-L4: memória entre pedidos — os chunks do mapa (até `TETO_CHUNKS_MEMORIA`,
- * ~0,9 MB) e o campo de relevo sem edições da última janela (~0,1 MB). Outra
+ * ~0,5 MB) e o campo de relevo sem edições da última janela (~0,1 MB). Outra
  * semente começa uma nova.
  */
 let memoria: MemoriaJanela | null = null;

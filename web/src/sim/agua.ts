@@ -580,8 +580,8 @@ export class Agua {
    * L4: por linha da sobreposição, sem fecho nem `Map.has` por célula (a
    * máscara do rio/mar fixo dos dois lados, `bloqueioDaTroca`: fica a regra
    * estática desta janela) e sem `{x,y}` novo: cada célula tem o SEU objeto
-   * de fluxo (construtor, `rio` e o passo sempre põem um novo; nenhum é
-   * compartilhado), então os valores são escritos nele.
+   * de fluxo (o construtor e `rio` põem um novo, o passo muda no lugar;
+   * nenhum é compartilhado), então os valores são escritos nele.
    */
   copiarSobreposicaoDe(anterior: Agua, dx: number, dz: number): number {
     if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
