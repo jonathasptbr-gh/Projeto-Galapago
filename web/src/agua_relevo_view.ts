@@ -32,7 +32,8 @@ import { pesoCheia } from './sim/chuva_agua';
 import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { OTIM } from './otim';
-import { comChavesDaAgua, definesDaAgua, texturaDaCaustica } from './agua_medicao';
+import { texturaDaCaustica } from './agua_caustica';
+import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
 import { LACO_ANTIGO_HOJE, LACO_ANTIGO_LINHA } from './agua_contorno_linha';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
@@ -111,7 +112,7 @@ const luzAgua = {
   uAguaRefracaoForca: { value: ESTILO_PADRAO.agua.refracao * FORCA_REFRACAO },
   uAguaAbsorcao: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcao) },
   uAguaCausticas: { value: ESTILO_PADRAO.agua.causticas },
-  // AC16: a rede da cáustica nova (`agua_medicao`), posta na 1ª compilação com ela.
+  // A rede da cáustica (`agua_caustica`), posta na 1ª compilação da lâmina.
   tAguaCaustica: { value: null as THREE.Texture | null },
   // A6: água parada e turva do pântano (cor do corpo e absorção), pela turbidez do vértice.
   uAguaTurva: { value: new THREE.Color(ESTILO_PADRAO.agua.turva) },
@@ -626,9 +627,7 @@ uniform float uAguaRefracao;
 uniform float uAguaRefracaoForca;
 uniform vec3 uAguaAbsorcao;
 uniform float uAguaCausticas;
-#ifdef AGUA_CAUSTICA_NOVA
 uniform sampler2D tAguaCaustica;
-#endif
 uniform vec3 uAguaTurva;
 uniform vec3 uAguaAbsorcaoTurva;
 uniform sampler2D tAguaProf;
@@ -1054,23 +1053,14 @@ ${OTIM.aguaContornoLinha ? LACO_ANTIGO_LINHA : LACO_ANTIGO_HOJE}      aguaEspuma
     // o leito some logo abaixo da superfície e o pouco que aparece é pardo.
     float turvo = clamp(vTurvoAgua, 0.0, 1.0);
     vec3 transm = exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
-    // Cáusticas: a rede clara onde dois ruídos em deriva se cruzam, no leito
-    // raso e só com luz; somem no fundo.
-#ifdef AGUA_CAUSTICA_NOVA
-    // AC16 (escolha, desligada): a rede de células numa textura de 128² que
-    // repete a cada ~3,3 u, lida duas vezes em escalas e derivas diferentes; o
-    // mínimo das duas dá linhas finas que se cruzam e mudam devagar (a forma
-    // clássica da cáustica). A onda entorta as duas leituras, como na de hoje.
+    // Cáusticas: a rede clara no leito raso e só com luz; some no fundo.
+    // Uma textura de células de 128² que repete a cada ~3,3 u, lida duas vezes
+    // em escalas e derivas diferentes: o mínimo das duas dá linhas finas que se
+    // cruzam e mudam devagar. A onda entorta as duas leituras.
     vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;
     float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
     float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
     float causticaRede = min(1.0, min(k1, k2) * 1.5);
-#else
-    vec2 pc = vAguaXZ * 3.2 + normalAgua.xz * 2.0;
-    float c1 = aguaRuido(pc + vec2(uAguaTempo * 0.21, uAguaTempo * 0.13));
-    float c2 = aguaRuido(pc * 1.37 + vec2(-uAguaTempo * 0.17, uAguaTempo * 0.19) + 7.3);
-    float causticaRede = 1.0 - smoothstep(0.0, 0.1, abs(c1 - c2));
-#endif
     float caustica = causticaRede *
                      smoothstep(0.01, 0.05, profAgua) * (1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua)) *
                      uAguaCausticas * luzSuperficie * (1.0 - 0.5 * clamp(aguaRastroPresenca, 0.0, 1.0)) *
@@ -1167,7 +1157,7 @@ ${OTIM.aguaContornoLinha ? LACO_ANTIGO_LINHA : LACO_ANTIGO_HOJE}      aguaEspuma
       );
     // AC16: as chaves de medição (`agua_medicao`) entram como #define no começo.
     shader.fragmentShader = definesDaAgua(poca) + shader.fragmentShader;
-    if (OTIM.aguaCausticaNova) luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
+    luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
   comChavesDaAgua(material, poca);
   return material;
@@ -1314,10 +1304,9 @@ export function* obraGeometriaPocas(
   // (`peso` 1: toma a superfície inteira; a lâmina fixa esmaece por baixo).
   const sobe = agua.sobeCheia;
   const pesoCh = pesoCheia(sobe);
-  // B59: com a escolha ligada, a terra molhada fora do contorno do rio fica coberta em
-  // qualquer nível (`coberturaNaCheia`): a água da cheia ainda está na margem depois que
-  // ele volta ao normal, e uma regra presa a `sobe` abriria o barranco de uma vez.
-  const beiraJa = OTIM.aguaBeiraDaCheia;
+  // B59: a terra molhada fora do contorno do rio fica coberta em qualquer nível
+  // (`coberturaNaCheia`): a água da cheia ainda está na margem depois que ele
+  // volta ao normal, e uma regra presa a `sobe` abriria o barranco de uma vez.
   const bolsao = agua.bolsao;
   // Cada vértice consulta quatro células: a resposta vale a obra inteira (0 =
   // ainda não consultada, 1 = seca, 2 = molhada).
@@ -1334,9 +1323,7 @@ export function* obraGeometriaPocas(
   };
   // A7f: perto do rio/lago da cheia a beira segue o plano do nível (ver
   // `profundidadeCheia`); a zona sai dos rios da cheia a cada malha (barato).
-  const zonaCheia = pesoCh > 0 || beiraJa
-    ? zonaDaCheia(agua.rioDeCheia, (i) => agua.chao[i] + (agua.rios.get(i) ?? 0), largura, altura)
-    : null;
+  const zonaCheia = zonaDaCheia(agua.rioDeCheia, (i) => agua.chao[i] + (agua.rios.get(i) ?? 0), largura, altura);
 
   // Células a desenhar: as molhadas e o anel de uma célula em volta. A7b: a
   // profundidade visual ainda molhada conta mesmo se a célula saiu do conjunto
@@ -1354,10 +1341,10 @@ export function* obraGeometriaPocas(
       for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx, nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= largura || nz >= altura) continue;
-        // B59: com a BEIRA, a célula de rio vizinha entra seca: a terra dela fora do contorno
+        // B59: a célula de rio vizinha entra seca: a terra dela fora do contorno
         // completa a margem (sem ela, a lâmina coberta acabava em dentes de uma célula).
         const j = nz * largura + nx;
-        if (agua.rios.has(j) && !molhada(nx, nz) && !(beiraJa && agua.rioDeCheia.has(j))) continue;
+        if (agua.rios.has(j) && !molhada(nx, nz) && !agua.rioDeCheia.has(j)) continue;
         celulas.add(j);
       }
     }
@@ -1399,7 +1386,7 @@ export function* obraGeometriaPocas(
       const w = (dx ? tx : 1 - tx) * (dz ? tz : 1 - tz);
       if (w <= 0) continue;
       const cx = x0 + dx, cz = z0 + dz;
-      if (zonaCheia && cx >= 0 && cz >= 0 && cx < largura && cz < altura && zonaCheia[cz * largura + cx] > -Infinity) naZona = true;
+      if (cx >= 0 && cz >= 0 && cx < largura && cz < altura && zonaCheia[cz * largura + cx] > -Infinity) naZona = true;
       if (!molhada(cx, cz)) {
         if (cx >= 0 && cz >= 0 && cx < largura && cz < altura && agua.rios.has(cz * largura + cx)) vizinhoFixo = true;
         continue;
@@ -1416,7 +1403,7 @@ export function* obraGeometriaPocas(
       if (mapa.celulas?.[cz]?.[cx] === '~') amostraRio = true;
       nivel += w * (agua.chao[i] + p);
       // A7f: as células da cheia (nível até o do rio vizinho) dão o plano dela.
-      if (zonaCheia && celulaDaCheia(agua.chao[i] + p, zonaCheia[i])) {
+      if (celulaDaCheia(agua.chao[i] + p, zonaCheia[i])) {
         nivelCheia += w * (agua.chao[i] + p);
         pesoNivelCheia += w;
       }
@@ -1475,8 +1462,7 @@ export function* obraGeometriaPocas(
     const pocaPlana = pesoZona > 0 ? profundidadeCheia(nivelPlano, chao, plana0, pesoZona) : plana0;
     // O piso vale na zona inteira, também no vértice seco do anel: o triângulo
     // que atravessa a beira não mergulha sob a casca entre os vértices.
-    const pesoBeira = naZona ? pesoCh : 0;
-    const piso = chao + PELICULA + (BEIRA_CHEIA - PELICULA) * (naZona && beiraJa ? 1 : pesoBeira);
+    const piso = chao + (naZona ? BEIRA_CHEIA : PELICULA);
     // B1: a altura usa só a água acima das microdepressões (sem elas, a mesma).
     let nivelAlto = nivelPlano, profAlta = Math.max(profAqui, pocaPlana);
     if (guardada > 0 && pesoNivel > 0) {
@@ -1494,7 +1480,7 @@ export function* obraGeometriaPocas(
     // A7: a cobertura é a da lâmina fixa (cheia até a linha d'água, que sai da
     // margem); só a faixa solta esmaece, complementar à malha fixa. A cor usa a
     // mesma reta rasa→funda dos lagos (satura em 0,6 u).
-    const c = beiraJa ? coberturaNaCheia(mistura, est.borda ?? -Infinity) : mistura;
+    const c = coberturaNaCheia(mistura, est.borda ?? -Infinity);
     cor.copy(RASA).lerp(FUNDA, Math.min(1, profVisual / 0.6));
     // Fluxo da grade (vazão ÷ profundidade) e, na faixa, o do rio fixo.
     const grade = pesoNivel > 0
@@ -1514,7 +1500,7 @@ export function* obraGeometriaPocas(
     // A7f: na zona da cheia a margem também é desfocada (a treliça de 0,5 u
     // desenhava a beira em segmentos retos; na vazante, a água que fica na
     // margem acima do rio saía no desenho das células).
-    empocada.push(Math.max(fixa ? 0 : pesoEmpocada(profMax), pesoBeira));
+    empocada.push(Math.max(fixa ? 0 : pesoEmpocada(profMax), naZona ? pesoCh : 0));
     chaves.push(u, v);
     vertices.set(chave, n);
     return n;

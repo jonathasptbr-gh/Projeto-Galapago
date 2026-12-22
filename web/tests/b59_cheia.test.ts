@@ -3,20 +3,20 @@ import aguaJson from '../../dados/agua.json';
 import { geometriaPocas } from '../src/agua_relevo_view';
 import { malhaFaixaJunco, materialFaixaJunco } from '../src/grama_view';
 import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
-import { OTIM } from '../src/otim';
-import { FAIXA_COBERTURA_CHEIA, coberturaNaCheia } from '../src/sim/agua_poca';
+import { BEIRA_CHEIA, FAIXA_COBERTURA_CHEIA, coberturaNaCheia } from '../src/sim/agua_poca';
 import { pesoCheia } from '../src/sim/chuva_agua';
 import { FAIXA_JUNCO, FLOATS_FAIXA, aguaDoJogo, faixaDoJunco, faixaDoJuncoNoChunk, pesDeJuncoNaArea } from '../src/sim/mapa/abrigo_junco';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { aguaComBordaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { smoothstep } from '../src/sim/rng';
 
 /** B59 — a enchente: a beira no começo dela e a faixa do junco, pela regra, em várias sementes. */
 
 const SEMENTES = [42, 7, 123, 2026];
 
-afterEach(() => { OTIM.aguaBeiraDaCheia = false; OTIM.juncoNaCheia = false; });
+afterEach(() => { MONTANHA.ligada = false; });
 
 /** O espelho do shader da faixa (`materialFaixaJunco`): a água sob ela com o rio `sobe` u acima do normal. */
 function aguaDaFaixaNaCheia(agua: number, coluna: number, sobe: number): number {
@@ -24,13 +24,26 @@ function aguaDaFaixaNaCheia(agua: number, coluna: number, sobe: number): number 
 }
 
 /** A janela do início com rios e lagos `sobe` u acima do normal e a água já espalhada. */
-function alagar(semente: number, sobe: number, segundos: number) {
-  const [ox, oz] = origemDoSelo(semente);
+function alagar(semente: number, sobe: number, segundos: number, [ox, oz] = origemDoSelo(semente)) {
   const mapa = gerarJanela(ox, oz, semente);
   const agua = campoAguaDaJanela(mapa, aguaJson);
   agua.aplicarCheia(sobe);
   for (let k = 0; k < segundos * 30; k++) agua.passo(1 / 30);
   return { mapa, agua, ox, oz };
+}
+
+/** O canto da janela do maciço (por anéis em volta do cume) com mais rio, para o rio dela ser o da montanha. */
+function janelaDoMacico(semente: number): [number, number] {
+  const m = primeiraMontanha(semente);
+  let melhor: [number, number] = [0, 0], maior = 0;
+  for (let dx = -RAIO_MACICO / 2; dx <= RAIO_MACICO / 2; dx += 40) for (let dz = -RAIO_MACICO / 2; dz <= RAIO_MACICO / 2; dz += 40) {
+    const ox = Math.floor((m.x + dx) / TAMANHO_CHUNK) * TAMANHO_CHUNK, oz = Math.floor((m.z + dz) / TAMANHO_CHUNK) * TAMANHO_CHUNK;
+    let n = 0;
+    for (let x = 4; x < 80; x += 8) for (let z = 4; z < 80; z += 8) if (aguaComBordaEm(ox + x, oz + z, semente).agua) n++;
+    if (n > maior) { maior = n; melhor = [ox, oz]; }
+  }
+  expect(maior).toBeGreaterThan(0);
+  return melhor;
 }
 
 describe('B59 — a beira no começo da cheia', () => {
@@ -41,15 +54,16 @@ describe('B59 — a beira no começo da cheia', () => {
     expect(coberturaNaCheia(1, 2)).toBe(1);
   });
 
-  it.each(SEMENTES)('semente %i: terra alagada fora do rio não fica transparente', (semente) => {
-    const { mapa, agua } = alagar(semente, 0.01, 4);
-    /** Vértices alagados (0,1 u ou mais da linha d'água), fora do rio, em que a lâmina cobre menos da metade. */
-    const buracos = (): number => {
+  it.each([...SEMENTES.map((s) => [s, false] as const), ...[42, 12].map((s) => [s, true] as const)])('semente %i (num rio da MONTANHA: %s): terra alagada fora do rio não fica transparente', (semente, montanha) => {
+    MONTANHA.ligada = montanha;
+    const { mapa, agua } = alagar(semente, 0.01, 4, montanha ? janelaDoMacico(semente) : undefined);
+    /** Vértices alagados (0,1 u ou mais da linha d'água), fora do rio: todos ou só os que a lâmina cobre menos da metade. */
+    const alagados = (soBuracos: boolean): number => {
       const g = geometriaPocas(agua, mapa);
       const pos = g.getAttribute('position'), cor = g.getAttribute('color'), margem = g.getAttribute('margemAgua');
       let n = 0;
       for (let k = 0; k < pos.count; k++) {
-        if (margem.getX(k) < 0.1 || cor.getW(k) > 0.5) continue;
+        if (margem.getX(k) < 0.1 || (soBuracos && cor.getW(k) > 0.5)) continue;
         if (aguaComBordaEm(pos.getX(k), pos.getZ(k), semente).borda <= 0) n++;
       }
       return n;
@@ -74,9 +88,8 @@ describe('B59 — a beira no começo da cheia', () => {
       for (const [a, b] of lados.values()) if (naMargem(a) && naMargem(b)) soma += Math.hypot(pos.getX(a) - pos.getX(b), pos.getZ(a) - pos.getZ(b));
       return soma;
     };
-    expect(buracos()).toBeGreaterThan(50); // desligada, a de hoje: a faixa de lama do B59
-    OTIM.aguaBeiraDaCheia = true;
-    expect(buracos()).toBe(0);
+    expect(alagados(false)).toBeGreaterThan(50); // a margem alagou: o caso não é vazio
+    expect(alagados(true)).toBe(0);
     // A vazante: o rio volta ao normal com a água da cheia ainda na margem.
     // Abaixo de 4 mm a lâmina da grade larga o rio: a margem segue inteira até o contorno dele.
     for (const sobe of [0.004, 0]) {
@@ -86,7 +99,8 @@ describe('B59 — a beira no começo da cheia', () => {
     agua.aplicarCheia(0.002);
     const antes = geometriaPocas(agua, mapa).getAttribute('position');
     agua.aplicarCheia(0);
-    const depois = geometriaPocas(agua, mapa).getAttribute('position');
+    const vazante = geometriaPocas(agua, mapa), depois = vazante.getAttribute('position'), daMargem = vazante.getAttribute('margemAgua');
+    const naTerra = (k: number): boolean => daMargem.getX(k) >= 0.1 && aguaComBordaEm(depois.getX(k), depois.getZ(k), semente).borda <= 0;
     const alturas = new Map<string, number>();
     for (let k = 0; k < antes.count; k++) alturas.set(`${antes.getX(k)},${antes.getZ(k)}`, antes.getY(k));
     let salto = 0;
@@ -95,20 +109,30 @@ describe('B59 — a beira no começo da cheia', () => {
       if (y !== undefined) salto = Math.max(salto, Math.abs(depois.getY(k) - y));
     }
     expect(salto).toBeLessThan(0.005); // o último degrau (2 mm) não derruba a lâmina
+    // Com o rio já no normal, a lâmina na terra alagada segue acima da casca de lama.
+    let naLama = 0, rentes = 0;
+    for (let k = 0; k < depois.count; k++) {
+      const x = depois.getX(k), z = depois.getZ(k);
+      if (!naTerra(k)) continue;
+      naLama++;
+      if (depois.getY(k) - alturaProcedural(x, z, semente) < BEIRA_CHEIA - 0.002) rentes++;
+    }
+    // Sobram as poças soltas, fora do alcance do rio.
+    expect(naLama).toBeGreaterThan(50);
+    expect(rentes / naLama).toBeLessThan(0.02);
     for (let s = 0; s < 3; s++) {
-      expect(buracos()).toBe(0);
+      expect(alagados(true)).toBe(0);
       for (let k = 0; k < 150; k++) agua.passo(1 / 30);
     }
-    OTIM.aguaBeiraDaCheia = false;
-    agua.aplicarCheia(0);
-    expect(buracos()).toBeGreaterThan(0); // ainda há água na margem: o caso não é vazio
+    expect(alagados(false)).toBeGreaterThan(0); // ainda há água na margem
   });
 });
 
 describe('B59 — a faixa do junco na cheia', () => {
-  it.each(SEMENTES)('semente %i: cobre a terra alagada junto do junco; sem cheia, a de sempre', (semente) => {
+  it.each([...SEMENTES.map((s) => [s, false] as const), ...[42, 12].map((s) => [s, true] as const)])('semente %i (num rio da MONTANHA: %s): cobre a terra alagada junto do junco; sem cheia, a de sempre', (semente, montanha) => {
+    MONTANHA.ligada = montanha;
     const sobe = 0.11;
-    const { mapa, agua, ox, oz } = alagar(semente, sobe, 20);
+    const { mapa, agua, ox, oz } = alagar(semente, sobe, 20, montanha ? janelaDoMacico(semente) : undefined);
     const g = geometriaPocas(agua, mapa);
     const pos = g.getAttribute('position'), margem = g.getAttribute('margemAgua');
     const alagado = new Set<string>();
@@ -134,7 +158,7 @@ describe('B59 — a faixa do junco na cheia', () => {
     expect(terra.filter((chave) => cobertos.has(chave)).length / terra.length).toBeGreaterThan(0.9);
   });
 
-  it.each(SEMENTES)('semente %i: desligada ou sem cheia, desenha só os triângulos da malha sem os da cheia', (semente) => {
+  it.each(SEMENTES)('semente %i: sem cheia, desenha só os triângulos da malha sem os da cheia', (semente) => {
     const [ox, oz] = origemDoSelo(semente);
     const cheia = { value: 0.11 };
     let extras = 0;
@@ -157,10 +181,7 @@ describe('B59 — a faixa do junco na cheia', () => {
         return [...f.subarray(start * FLOATS_FAIXA, (start + count) * FLOATS_FAIXA)].filter((_, i) => i % FLOATS_FAIXA < 5);
       };
       const deHoje = [...hoje].filter((_, i) => i % FLOATS_FAIXA < 5);
-      OTIM.juncoNaCheia = false;
       cheia.value = 0.11;
-      expect(desenhado()).toEqual(deHoje);
-      OTIM.juncoNaCheia = true;
       expect(desenhado().length).toBe((f.length / FLOATS_FAIXA) * 5);
       extras += f.length - hoje.length;
       cheia.value = 0;
@@ -169,11 +190,9 @@ describe('B59 — a faixa do junco na cheia', () => {
     expect(extras).toBeGreaterThan(0);
   });
 
-  it('o shader sobe com o rio só com a escolha ligada', () => {
+  it('o shader sobe com o rio', () => {
     const cheia = { value: 0.11 };
     const m = materialFaixaJunco(cheia);
-    expect([m.uniforms.uFaixaSobe.value, m.uniforms.uFaixaPeso.value]).toEqual([0, 0]);
-    OTIM.juncoNaCheia = true;
     expect([m.uniforms.uFaixaSobe.value, m.uniforms.uFaixaPeso.value]).toEqual([0.11, 1]);
     cheia.value = 0;
     expect([m.uniforms.uFaixaSobe.value, m.uniforms.uFaixaPeso.value]).toEqual([0, 0]);

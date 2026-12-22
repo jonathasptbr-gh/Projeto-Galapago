@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baciaEm } from '../src/sim/mapa/bacia';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
-import { BAIXADA, baciasDescritasNaArea, esquecerBacias } from '../src/sim/mapa/hidrografia';
+import { baciasDescritasNaArea, esquecerBacias } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { LINHA_ARVORE_MONTANHA, MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
@@ -60,7 +60,6 @@ function aguaNoAr(s: number, raio = 150): { molhados: number; alto: number } {
 
 afterEach(() => {
   MONTANHA.ligada = false;
-  BAIXADA.encaixada = false;
   esquecerBacias();
 });
 
@@ -129,17 +128,15 @@ describe('M0: a primeira montanha', () => {
     expect(u.graus).toBeLessThan(45);
   });
 
-  it.each([...SEMENTES.map((s) => [s, false] as const), ...SEMENTES.slice(0, 4).map((s) => [s, true] as const)])(
-    'semente %i (LAGOA SEM ÁGUA NO AR %s): nenhum rio da montanha sobe nem fica no ar', (s, encaixada) => {
-      MONTANHA.ligada = true;
-      BAIXADA.encaixada = encaixada;
-      const { rios, sobe } = maiorSubidaDosRios(s);
-      expect(rios).toBeGreaterThan(3);
-      expect(sobe).toBeLessThan(1e-9);
-      const { molhados, alto } = aguaNoAr(s);
-      expect(molhados).toBeGreaterThan(20);
-      expect(alto).toBeLessThan(0.6);
-    });
+  it.each(SEMENTES)('semente %i: nenhum rio da montanha sobe nem fica no ar', (s) => {
+    MONTANHA.ligada = true;
+    const { rios, sobe } = maiorSubidaDosRios(s);
+    expect(rios).toBeGreaterThan(3);
+    expect(sobe).toBeLessThan(1e-9);
+    const { molhados, alto } = aguaNoAr(s);
+    expect(molhados).toBeGreaterThan(20);
+    expect(alto).toBeLessThan(0.6);
+  });
 
   // A 22 tinha uma lagoa solta a ~350 u do cume, no fim do sopé.
   it.each([22, 42])('semente %i: nem no sopé inteiro a água fica no ar', (s) => {

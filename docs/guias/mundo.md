@@ -58,7 +58,7 @@ Uma montanha por semente, crua, de ~50 u, só com **MONTANHA** ligada em ⚙ (na
 
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Forma** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos que descem deles e cristas de ruído girado. Entra em `baseJogo`, antes da hidrografia: os rios já são traçados sobre o chão levantado.
-- **Rios na encosta** (`pesoDaMontanha`): vale estreito, sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é sempre [encaixada](agua.md), com ou sem a opção dela.
+- **Rios na encosta** (`pesoDaMontanha`): vale estreito, sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
 - **Serra e rocha:** ali o bioma segue a altura e a inclinação do chão (`bordaDaMontanha`), e nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`. O chão inclinado mostra rocha em camadas que seguem a curva de nível (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`).
 - **Saves:** ligada, crateras e vida salvas não são lidas, gravadas nem apagadas; elas são do mundo sem montanha.
 - **TELEPORTE › MONTANHA** põe a criatura no pé da subida mais fácil (`subidaDaMontanha`), com o cume em frente. Fica longe (centenas de metros): a janela leva segundos para chegar.

@@ -85,7 +85,7 @@ const CHAVES_OTIM = [
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
-  'aguaCausticaNova', 'aguaPocasComRaio',
+  'aguaPocasComRaio',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -176,15 +176,14 @@ function soltarMapasGuardados(): void {
 }
 
 /**
- * AC16 (guia em `docs/guias/agua.md#opções-de-medição-e-escolha`): as partes da luz da água que ainda valem
+ * AC16 (guia em `docs/guias/agua.md#opções-de-medição`): as partes da luz da água que ainda valem
  * medir, logo depois de `agua-luz` (que tira as três juntas). Negativo = o que
  * a parte custa; positivo = o que a candidata custaria a mais.
  *
  * AC17 (2º TESTE DE GPU da 0.1.169): saíram as etapas que não mediram nada —
  * `agua-sem-refracao`, `agua-sem-causticas` e `agua-reflexo-sem-desfoque` (as
  * chaves e o shader ficam como estão). As das poças só entram com poças na
- * tela (em céu limpo não mediam nada); a da cáustica sai quando a escolha em
- * TESTES DA VERSÃO já é ela.
+ * tela (em céu limpo não mediam nada).
  */
 function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   /** O perfil com uma troca; o desfazer devolve o perfil inteiro. */
@@ -204,7 +203,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     'agua-sem-pocas': pocas,
     'agua-pocas-so-ceu': pocas && raio,
     'agua-reflexo-ceu': raio,
-    'agua-caustica-nova': p.causticas && !OTIM.aguaCausticaNova,
   };
   const todas: EtapaGpu[] = [
     {
@@ -225,11 +223,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-reflexo-ceu',
       rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
-    },
-    {
-      id: 'agua-caustica-nova',
-      rotulo: 'água: cáustica nova, textura em 2 leituras (AC16)',
-      aplicar: () => trocarOtim({ aguaCausticaNova: true }),
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);

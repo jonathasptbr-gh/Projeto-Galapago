@@ -23,7 +23,8 @@ import {
   type EdicaoRelevo,
 } from '../src/sim/mapa/edicao_relevo';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
-import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { coberturaNaCheia } from '../src/sim/agua_poca';
+import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { geometriaAguaInterior } from '../src/terreno_relevo_view';
 import { geometriaPocas } from '../src/agua_relevo_view';
@@ -257,9 +258,11 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
           Math.hypot(x - wx, z - wz) > RAIO_SOLTURA + 0.6) continue;
       // O nível só se compara onde há água fixa: no vértice seco da beira
       // (N2: a margem do rio calmo ondula e chega à várzea) as duas lâminas
-      // só estendem a borda, cada uma com o seu chão. A cobertura vale sempre.
+      // só estendem a borda, cada uma com o seu chão.
       if (aguaFixaEm(x, z, S)) expect(Math.abs(posF.getY(i) - p.y)).toBeLessThan(0.08);
-      expect(corF.getW(i) + p.a).toBeLessThanOrEqual(1.05);
+      // As duas somam 1 (a mistura), menos junto da linha d'água: o shader da
+      // fixa acaba nela, e a da grade cobre de lá para fora (`coberturaNaCheia`).
+      expect(p.a).toBeCloseTo(coberturaNaCheia(1 - corF.getW(i), aguaComBordaEm(x, z, S).borda), 2);
       pares++;
     }
     expect(pares).toBeGreaterThan(1);

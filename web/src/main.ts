@@ -58,10 +58,8 @@ import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAnti
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
-import { BAIXADA } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
 import { subidaDaMontanha } from './sim/mapa/subida_montanha';
-import { RAIO_LAMINA, lugarComLaminaNoAr } from './sim/mapa/lamina_no_ar';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
 import { pontoAoLado } from './sim/lugar_a_vista';
 import { passoTraco, pontoEm } from './sim/trajetoria';
@@ -1290,10 +1288,10 @@ function indiceAguaEm(x: number, z: number): number {
  * A5b: o rastro vira epicentros fixos no mapa (`avancarRastroAgua`), no mesmo
  * relógio da água (`time`), e o contato parado usa os pés do modelo. MAIN-01: na
  * pausa o rastro e os respingos ficam na idade em que estavam (`atrasoRastro`).
-/** Segundos que o relógio da água andou com o jogo pausado: o rastro não os viveu. */
-let atrasoRastro = 0;
  */
 let historicoAgua = criarRastroAgua();
+/** Segundos que o relógio da água andou com o jogo pausado: o rastro não os viveu. */
+let atrasoRastro = 0;
 let ultimosObstaculosAgua: readonly ObstaculoAgua[] = [];
 let bocasRastro: readonly BocaPluma[] = [];
 let sementeBocas = Number.NaN, cxBocas = Number.NaN, czBocas = Number.NaN;
@@ -1492,7 +1490,6 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
       atacavaNaAgua = !!corpo.ataque;
     }
     const r = historicoAgua.contato;
-    atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
     const pes = patasDoLobo();
     if (r.aneis > 0) patas = pes;
@@ -1513,10 +1510,10 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   }
   if (!pausa) pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
-  const doRastro = adiarEpicentros(historicoAgua.epicentros, atrasoRastro);
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
   // lista, como a ondulação ANTIGA do animal (no máximo 4, sobre o rastro mais velho dela).
   const ondasMicro = microfauna?.ondas(time) ?? [];
+  const doRastro = adiarEpicentros(historicoAgua.epicentros, atrasoRastro);
   const epicentros = ondasMicro.length
     ? doRastro.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
     : doRastro;
@@ -2561,19 +2558,6 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
-// B60 (TELEPORTE › LUGARES): a lagoa com lâmina no ar mais perto, o mesmo lugar com LAGOA SEM ÁGUA NO AR ligada ou não.
-document.getElementById('testeLagoaNoAr')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  const aqui = paraCena(corpo.pos);
-  const l = lugarComLaminaNoAr(aqui.x, aqui.z, mapaJanela.semente);
-  if (!l) {
-    b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: NENHUMA ATÉ ${RAIO_LAMINA} M (A SEMENTE 12 TEM)`;
-    return;
-  }
-  porNoPonto(l.x, l.z);
-  b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: ${Math.round(Math.hypot(l.x - aqui.x, l.z - aqui.z))} M`;
-});
 // M0 (TELEPORTE › LUGARES): o pé da montanha, com a câmera virada para o cume (em frente, reto).
 document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
@@ -3085,9 +3069,7 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // B60: o Worker gera o mesmo chão e a mesma água da thread principal.
-  w.postMessage({ baixadaEncaixada: BAIXADA.encaixada });
-  // M0: e a mesma montanha.
+  // M0: o Worker gera o mesmo chão da thread principal.
   w.postMessage({ montanhaLigada: MONTANHA.ligada });
   return w;
 }

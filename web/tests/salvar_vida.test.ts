@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import defsJson from '../../dados/necessidades.json';
 import calendario from '../../dados/calendario.json';
 import { CicloDeVida } from '../src/sim/fases';
 import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
 import { Afinidade, Recusas } from '../src/sim/instinto';
 import { Tempo } from '../src/sim/tempo';
+import { lerVidaGuardada } from '../src/salvar_vida_view';
+import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from '../src/sim/mapa/save';
 import { CHAVE_VIDA, VERSAO_VIDA, lerVida, posicaoNaJanela, resumoDaVida, serializarVida, type VidaSalva } from '../src/sim/salvar_vida';
 
 const DEFS = defsJson as unknown as DefsNecessidades;
@@ -134,6 +136,28 @@ describe('E5c — salvar a vida', () => {
     expect(lb.mudanca?.chave).toBe(la.mudanca?.chave);
     expect(lb.soVivencia).toBe(false);
     expect(b.mudancas.map((m) => m.chave)).toEqual(a.ciclo.mudancas.map((m) => m.chave));
+  });
+
+  it('LR3: subir a versão do gerador larga as crateras antigas e devolve a vida inteira', () => {
+    expect(VERSAO_GERADOR).toBe(3);
+    const guardado = new Map([
+      [CHAVE_VIDA, serializarVida(salvar(vidaVivida()))],
+      ['galapago-save-42', serializarSave(criarSave(42, [3, 4], {}, 2, [{ x: 3, z: 4, raio: 2, altura: -0.5 }]))],
+    ]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => guardado.get(k) ?? null,
+      setItem: (k: string, t: string) => { guardado.set(k, t); },
+      removeItem: (k: string) => { guardado.delete(k); },
+    });
+    try {
+      const mapa = lerSaveDaSemente(localStorage.getItem('galapago-save-42'), 42);
+      expect(mapa.relevo).toEqual([]);
+      expect(mapa.aviso?.[0]).toBe('GALAPAGO_SAVE_GERADOR_ANTIGO');
+      expect(lerVidaGuardada()).toEqual(salvar(vidaVivida()));
+      expect(guardado.has(CHAVE_VIDA)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('a morte apaga: a vida zerada não carrega nada da antiga', () => {

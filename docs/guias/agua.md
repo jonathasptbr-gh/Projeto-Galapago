@@ -8,7 +8,7 @@ Todo rio e lago nasce de uma regra pura do lugar e da semente. A chuva e as edi�
 
 ## Rios e lagos
 
-Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`, `sim/mapa/lamina_no_ar.ts`
+Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
 
 [`hidrografia.ts`](../../web/src/sim/mapa/hidrografia.ts) descreve uma bacia por célula de `PASSO_BACIA` e responde a tudo sobre a água fixa em (x, z, semente), sem estado de janela. As constantes citadas moram ali.
 
@@ -26,10 +26,8 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`, `sim/mapa/lamin
 - **O nível nunca sobe** rio abaixo. O rio enche até `ENCHE_PLANO` a baixada em vez de cavar; na serra enche pouco e corta garganta.
 - **Baixada no caminho:** fechada e funda, vira lagoa; rasa, brejo aterrado até rente à água; aberta, planície aluvial com dique e lagoas. Nada disso perto da foz nem na nascente.
 - Entre duas partes do mesmo rio vale a baixada mais perto. O aterro vem antes de qualquer corte, e uma lagoa não cobre outro rio mais baixo.
-- **Baixada encaixada** (`BAIXADA`, botão **LAGOA SEM ÁGUA NO AR** em ⚙ › TESTES DA VERSÃO, desligada; recarrega): a lagoa acaba onde o rio dela já desceu ou onde começa uma baixada mais baixa, e o aterro de cima desce em rampa até o de baixo.
-- Onde essa rampa não cabe até o rio de baixo, o corte dele deixa parede na margem. Onde a lagoa da planície de baixo encosta na de cima, ainda sobra lâmina no ar.
-- Desligada, sobra água no nível de cima sobre o chão de baixo, e os dois aterros se encontram em degrau ([B60](../ROADMAP.md#bugs)).
-- **Conferir:** ⚙ › TELEPORTE › **LEVAR À LAGOA COM ÁGUA NO AR** leva ao mesmo lugar com a opção ligada ou não.
+- **Baixada encaixada** (`baixadasEncaixadas`): a lagoa acaba onde o rio dela já desceu ou onde começa uma baixada mais baixa, e o aterro de cima desce em rampa até o de baixo.
+- Onde essa rampa não cabe até o rio de baixo, o corte dele deixa parede na margem. Onde a lagoa da planície de baixo encosta na de cima, ainda sobra lâmina no ar ([B60](../ROADMAP.md#bugs)).
 - **Largura do vale:** `VALE_PLANO` fora da serra e `VALE` nela (`valeEm`).
 - **Foz:** o rio alarga, vira no máximo `FOZ_VIRADA_MAX` e o meandro desliza de fase até casar com a margem. Assim não entra no lago torto nem em ângulo reto.
 
@@ -144,7 +142,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_medicao.ts`, `sim/beira_reflexo.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_caustica.ts`, `agua_medicao.ts`, `sim/beira_reflexo.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -163,7 +161,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 - **Refração (ALTA):** antes da primeira lâmina do quadro, `copiarFundoAgua` copia cor e profundidade da cena para um alvo auxiliar. Só o que o chão marcou como leito (`ALFA_LEITO`) se desloca; animal, tronco e margem ficam no lugar.
 - A poça sobre terra não tem leito marcado: absorve, mas não desloca o fundo.
 - **MÉDIA e BAIXA** misturam por alfa, com a absorção média.
-- **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva.
+- **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
 
 ### Reflexo
 
@@ -174,13 +172,12 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 **Conferir:** ⚙ › TELEPORTE › **LEVAR À BEIRA DO LAGO COM ÁRVORES**.
 
-### Opções de medição e escolha
+### Opções de medição
 
-[`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma as chaves de `OTIM` em `#define`; no padrão nenhum entra no programa.
+[`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma a chave de `OTIM` em `#define`; no padrão nenhum entra no programa.
 
-- **CÁUSTICA: ATUAL / NOVA** (`aguaCausticaNova`): a nova lê uma textura de células no lugar de dois ruídos. O operador escolheu a NOVA; falta fixá-la (LR1 do [roadmap](../ROADMAP.md#acabamento--fila-única-ao-lado-do-esqueleto)).
 - **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 4](../ROADMAP.md#decisões-pendentes).
-- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-pocas` e `agua-caustica-nova`.
+- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu` e `agua-sem-pocas`.
 
 **Armadilhas:**
 
@@ -202,7 +199,7 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 - **Lâmina da grade:** cobre poças, trecho solto e cheia. `criarPocas` monta a malha em pedaços, dentro de `ORCAMENTO_POCAS_MS` por quadro, na região da câmera.
 - **Poça sem bolha:** a profundidade desenhada segue a simulada com atraso (`relaxarProfundidade`): a poça cresce, não pipoca. `suavizarProfundidade` só arredonda a beira.
 - Na troca de janela a malha da grade sai inteira num quadro só. Editar o relevo recomeça a obra; mudar a região da câmera, no máximo uma vez por obra.
-- **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio. No começo dela, a terra alagada junto do rio sai transparente; **BEIRA DA CHEIA** (`aguaBeiraDaCheia`, desligada; [B59](../ROADMAP.md#bugs)) a cobre em qualquer nível, da subida até a margem secar (`coberturaNaCheia`).
+- **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio. A terra alagada junto do rio fica coberta em qualquer nível, da subida até a margem secar (`coberturaNaCheia`).
 - **Lama:** onde o chão tem casca de lama, as duas lâminas sobem o mesmo tanto mais `FOLGA_LAMA_AGUA`. A conta repete a de `relevo_view.ts`: mudar uma pede mudar a outra.
 - **Ordem:** lâmina fixa, da grade e, por cima, a faixa do junco.
 
@@ -320,11 +317,10 @@ Arquivos: `sim/mapa/abrigo_junco.ts`
 A água ao longo do junco escurece numa faixa (`FAIXA_JUNCO`), que liga a touceira à água e serve de esconderijo aos bichos pequenos (`juncoMaisPerto`).
 
 - `faixaDoJunco` monta uma malha por chunk, desenhada depois da água e multiplicando a cor. Lê o junco do chunk vizinho: a divisa não corta a faixa.
-- Só existe sobre a água. `sombraJunco` a desliga na etapa `grama-sem-sombra-junco`.
+- A `largura` é a da sombra na água aberta, fora das hastes; o esconderijo tem raio próprio e não depende dela.
+- Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga na etapa `grama-sem-sombra-junco`.
 
 ![Beira de junco sem e com a faixa de abrigo](../estudos/juncos/faixa_b40_antes_depois.jpg)
-
-**Armadilha:** na cheia a faixa segue o rio de sempre e aparece cortada dentro da água nova. Com **SOMBRA DO JUNCO NA CHEIA** (`juncoNaCheia`, desligada; [B59](../ROADMAP.md#bugs)), sobe com o nível e cobre a terra alagada.
 
 ## Beira viva
 
