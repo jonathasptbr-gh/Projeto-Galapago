@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** B53, B57 e B59, com a copa compacta (na vez de publicar); M0 (primeira montanha); LR2; caça a bugs. Com vaga e sem conflito de arquivos, LR1.
+- **Em andamento:** M0 (primeira montanha, na vez de publicar); LR2; B54, B68 e B74 a B76; caça a bugs. Depois do M0, com vaga, LR1.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
