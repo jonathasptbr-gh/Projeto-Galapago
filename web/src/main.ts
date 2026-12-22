@@ -3881,7 +3881,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
   rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
   rig.updatePosition();
-  if (mapaJanela) rig.manterNaJanela(LARGURA_JANELA);
+  if (mapaJanela) rig.manterNaJanela(origemMundo, LARGURA_JANELA);
   // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
   rig.manterNaVista(local.x, chaoY + 0.55, local.y);
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone

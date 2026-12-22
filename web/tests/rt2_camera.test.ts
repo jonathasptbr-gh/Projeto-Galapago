@@ -84,23 +84,24 @@ describe('CAM-2: o canto da vista fica dentro da janela', () => {
       const canto = (): number => {
         rig.camera.updateMatrixWorld();
         const pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([a, b]) => rig.screenToGround(a, b, { left: 0, top: 0, width: w, height: h } as DOMRect)!);
-        return Math.min(...pts.flatMap((p) => [p.x, p.z, 80 - p.x, 80 - p.z]));
+        return Math.min(...pts.flatMap((p) => [p.x - o.x, p.z - o.y, o.x + 80 - p.x, o.y + 80 - p.z]));
       };
+      const o = { x: 112, y: -128 }; // a cena é o mundo: a janela raramente começa em 0
       let vazios = 0;
       for (let g = 0; g < 360; g += 5) {
         rig.yaw = (g * Math.PI) / 180;
         for (const s of [1, -1]) {
-          rig.focusOn(s > 0 ? m - 5 : 85 - m, 0, s > 0 ? m - 5 : 85 - m);
+          rig.focusOn(o.x + (s > 0 ? m - 5 : 85 - m), 0, o.y + (s > 0 ? m - 5 : 85 - m));
           if (canto() < 0) vazios++;
-          rig.manterNaJanela(80);
+          rig.manterNaJanela(o, 80);
           expect(canto(), `${w}x${h} giro ${g}`).toBeGreaterThan(0);
-          expect(Math.abs(rig.focus.x - 40)).toBeGreaterThan(5); // só o que falta
+          expect(Math.abs(rig.focus.x - o.x - 40)).toBeGreaterThan(5); // só o que falta
         }
       }
       expect(vazios).toBeGreaterThan(0);
-      rig.focusOn(40, 0, 40);
-      rig.manterNaJanela(80);
-      expect(rig.focus.toArray()).toEqual([40, 0, 40]);
+      rig.focusOn(o.x + 40, 0, o.y + 40);
+      rig.manterNaJanela(o, 80);
+      expect(rig.focus.toArray()).toEqual([o.x + 40, 0, o.y + 40]);
     }
   });
   it('no retrato a margem é a de sempre, e nenhuma faz a janela ir e voltar', () => {

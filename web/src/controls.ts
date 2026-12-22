@@ -209,18 +209,18 @@ export class CameraRig {
   }
 
   /**
-   * O vazio não aparece: se um canto da tela passa da janela do mapa (um quadrado de 0 a `lado`), o foco recua só
-   * o que falta. É para a tela muito larga, que `margemDaVista` não cobre com a vista adiantada na rota.
+   * O vazio não aparece: se um canto da tela passa da janela do mapa (o quadrado de `lado` a partir da `origem`, na
+   * cena), o foco recua só o que falta. É para a tela muito larga, que `margemDaVista` não cobre com a vista adiantada na rota.
    */
-  manterNaJanela(lado: number): void {
+  manterNaJanela(origem: { x: number; y: number }, lado: number): void {
     const hh = this.height / 2;
     const hw = hh * this.aspect;
     const fundo = hh / Math.max(0.1, -Math.sin(this.pitch + this.ajustePitch));
     const sen = Math.abs(Math.sin(this.yaw));
     const cos = Math.abs(Math.cos(this.yaw));
     const recuo = (v: number, meia: number): number => (2 * meia >= lado ? 0 : THREE.MathUtils.clamp(v, meia, lado - meia) - v);
-    const dx = recuo(this.centroTela.x, cos * hw + sen * fundo + FOLGA_CANTO);
-    const dz = recuo(this.centroTela.z, sen * hw + cos * fundo + FOLGA_CANTO);
+    const dx = recuo(this.centroTela.x - origem.x, cos * hw + sen * fundo + FOLGA_CANTO);
+    const dz = recuo(this.centroTela.z - origem.y, sen * hw + cos * fundo + FOLGA_CANTO);
     if (!Number.isFinite(dx + dz) || (dx === 0 && dz === 0)) return;
     this.focus.x += dx;
     this.focus.z += dz;
