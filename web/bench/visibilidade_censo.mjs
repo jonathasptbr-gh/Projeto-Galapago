@@ -8,11 +8,8 @@
 //        [--partes tela,instancias,sombra] [--variantes grama-frente,opacos-antes,grama-recorte]
 // O tamanho padrão é o do S24 em retrato (412 × 915 css; o jogo trava em
 // 720p, então o alvo da cena sai 720 × 1600, o mesmo do aparelho).
-import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
-import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
+import { abrirChromium, abrirPreview } from '../../tools/navegador.mjs';
 
 const arg = (k, d) => {
   const i = process.argv.indexOf(k);
@@ -25,30 +22,8 @@ const altura = Number(arg('--altura', 915));
 const partes = arg('--partes', 'tela,instancias,sombra').split(',').filter(Boolean);
 const variantes = arg('--variantes', 'grama-frente,opacos-antes,grama-recorte').split(',').filter(Boolean);
 
-const web = fileURLToPath(new URL('..', import.meta.url));
-const porta = await new Promise((ok, falha) => {
-  const s = createServer();
-  s.once('error', falha);
-  s.listen(0, '127.0.0.1', () => {
-    const { port } = s.address();
-    s.close(() => ok(port));
-  });
-});
-const servidor = spawn('pnpm', ['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(porta), '--strictPort'],
-  { cwd: web, stdio: 'ignore', detached: true });
-const base = `http://127.0.0.1:${porta}/`;
-for (let i = 0; i < 60; i++) {
-  try {
-    if ((await fetch(base)).ok) break;
-  } catch { /* subindo */ }
-  await new Promise((r) => setTimeout(r, 500));
-}
-
-const b = await chromium.launch({
-  ...(process.env.GALAPAGO_CHROMIUM ? { executablePath: process.env.GALAPAGO_CHROMIUM } : {}),
-  headless: true,
-  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-});
+const base = await abrirPreview();
+const b = await abrirChromium();
 const resultado = { formato: 1, largura, altura, estacoes: {} };
 try {
   const p = await b.newPage({ viewport: { width: largura, height: altura } });
@@ -107,9 +82,6 @@ try {
   }
 } finally {
   await b.close();
-  try {
-    process.kill(-servidor.pid);
-  } catch { /* já saiu */ }
 }
 const texto = JSON.stringify(resultado, null, 1);
 if (saida) writeFileSync(saida, `${texto}\n`);

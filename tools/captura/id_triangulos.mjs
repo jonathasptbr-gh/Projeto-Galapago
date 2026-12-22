@@ -7,30 +7,17 @@
 // Uso (com `web/dist` pronto): node tools/captura/id_triangulos.mjs [--x -768 --z 416]
 //   [--zoom F] [--dia D] [--off chave,chave] [--saida arquivo.json]
 // "na vista" = esfera da instância dentro da câmera (na sombra a conta é aproximada).
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { abrirChromium, abrirPreview } from '../navegador.mjs';
 
-const web = fileURLToPath(new URL('../../web/', import.meta.url));
-const req = createRequire(web);
-const { chromium } = req('@playwright/test');
 const arg = (n, p) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : p; };
 const X = arg('--x', '-768'), Z = arg('--z', '416');
 const saida = arg('--saida', '/tmp/galapago-id-triangulos.json');
 const zoom = Number(arg('--zoom', '1'));
 const extraOff = (arg('--off', '') || '').split(',').filter(Boolean);
 const dia = arg('--dia', '');
-const porta = 4173 + Math.floor(Math.random() * 500);
-const srv = spawn('pnpm', ['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(porta), '--strictPort'], { cwd: web, stdio: 'ignore', detached: true });
-process.on('exit', () => { try { process.kill(-srv.pid, 'SIGTERM'); } catch {} });
-const base = `http://127.0.0.1:${porta}/`;
-for (let i = 0; i < 60; i++) { try { if ((await fetch(base)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
-
-const b = await chromium.launch({ headless: true,
-  // GALAPAGO_CHROMIUM: Chromium já instalado (sessão na nuvem), como no `captura.mjs`.
-  ...(process.env.GALAPAGO_CHROMIUM ? { executablePath: process.env.GALAPAGO_CHROMIUM } : {}),
-  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'] });
+const base = await abrirPreview();
+const b = await abrirChromium();
 const p = await b.newPage({ viewport: { width: 411, height: 839 }, deviceScaleFactor: 2 });
 p.on('pageerror', (e) => console.error('pageerror', e.message));
 p.on('console', (m) => { if (m.type() === 'error') console.error('console', m.text().slice(0, 300)); });

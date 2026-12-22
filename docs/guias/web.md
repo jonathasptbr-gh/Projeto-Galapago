@@ -1310,7 +1310,9 @@ quadros).
   sombra e o que cada categoria muda no mapa de sombra
   (`__GALAPAGO__.visibilidade`: `tela`, `instancias`, `sombra`, `variante`).
   Fora do CI: `node bench/visibilidade_censo.mjs` (em `web/`, depois do
-  build) roda nas estações do mapa de testes, no dia limpo das 10 h.
+  build) roda nas estações do mapa de testes, no dia limpo das 10 h. Ele e as
+  ferramentas de captura abrem o jogo por `tools/navegador.mjs` (`vite preview`
+  e Chromium por software, fechados no fim).
 - **Resultado:** tabela no painel (etapa desligada, ms, diferença, % do
   quadro), frases ("copas: custa X ms de Y (Z%)") e `teste_gpu` no COPIAR
   REGISTRO / GRAVAR DADOS, com versão, build, qualidade, buffer e

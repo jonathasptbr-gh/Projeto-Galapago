@@ -1,14 +1,6 @@
 // Captura real do jogo (render por software) — ferramenta opcional; ver tools/captura.sh.
 // Verifica ANTES de salvar: quadros desenhados, contexto WebGL vivo, GPU sem crash.
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
-import { existsSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-
-const web = fileURLToPath(new URL('../../web/', import.meta.url));
-const pw = await import(pathToFileURL(createRequire(web).resolve('@playwright/test')).href);
-const chromium = pw.chromium ?? pw.default.chromium;
+import { abrirChromium, abrirPreview } from '../navegador.mjs';
 
 const arg = (nome, padrao) => {
   const i = process.argv.indexOf(nome);
@@ -49,41 +41,7 @@ const mareN = Number(arg('--onda', arg('--mare', '0')));
 const passoOnda = Number(arg('--passo', String(11 / Math.max(1, mareN))));
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
-let servidor;
-const encerrarServidor = () => {
-  if (!servidor?.pid) return;
-  try { process.kill(-servidor.pid, 'SIGTERM'); } catch { servidor.kill(); }
-  servidor = undefined;
-};
-process.on('exit', encerrarServidor);
-process.on('SIGINT', () => { encerrarServidor(); process.exit(130); });
-let base = arg('--url', publicada);
-if (local) {
-  if (!existsSync(`${web}dist/index.html`)) {
-    console.error('web/dist não existe: rode `cd web && pnpm build` antes de --local.');
-    process.exit(2);
-  }
-  const porta = await new Promise((ok, falha) => {
-    const s = createServer();
-    s.once('error', falha);
-    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); });
-  });
-  // Grupo próprio: o pnpm abre o vite como filho e matar só o pnpm o deixaria órfão.
-  servidor = spawn('pnpm', ['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(porta), '--strictPort'],
-    { cwd: web, stdio: 'ignore', detached: true });
-  base = `http://127.0.0.1:${porta}/`;
-  let subiu = false;
-  for (let i = 0; i < 60 && !subiu; i++) {
-    try { subiu = (await fetch(base)).ok; } catch { /* ainda subindo */ }
-    if (!subiu) await new Promise((r) => setTimeout(r, 500));
-  }
-  if (!subiu) {
-    encerrarServidor();
-    console.error(`vite preview não respondeu em ${base} (build presente? porta livre?).`);
-    process.exit(2);
-  }
-}
-const url = new URL(base);
+const url = new URL(local ? await abrirPreview() : arg('--url', publicada));
 if (!url.searchParams.has('semente')) url.searchParams.set('semente', semente);
 if (!url.searchParams.has('debug')) url.searchParams.set('debug', '1');
 if (qualidade) url.searchParams.set('qualidade', qualidade);
@@ -94,18 +52,7 @@ if (origemLobo) {
   url.searchParams.set('z', String(origemLobo[1]));
 }
 
-const env = { ...process.env };
-if (process.env.GALAPAGO_JITFIX) env.LD_PRELOAD = process.env.GALAPAGO_JITFIX;
-
-const b = await chromium.launch({
-  channel: 'chromium',
-  // GALAPAGO_CHROMIUM: Chromium já instalado (sessão na nuvem); vazio = o do Playwright.
-  ...(process.env.GALAPAGO_CHROMIUM ? { executablePath: process.env.GALAPAGO_CHROMIUM } : {}),
-  headless: true,
-  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle',
-    '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'],
-  env,
-});
+const b = await abrirChromium();
 let codigo = 1;
 try {
   const p = await b.newPage({ viewport: { width: largura, height: altura } });
@@ -257,6 +204,5 @@ try {
   codigo = ok ? 0 : 1;
 } finally {
   await b.close();
-  encerrarServidor();
 }
 process.exit(codigo);
