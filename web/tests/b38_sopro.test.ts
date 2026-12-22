@@ -12,6 +12,7 @@ import {
   dadosDoSopro, soproEm,
 } from '../src/sim/sopro';
 import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
+import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
 
 // B38 — o vento do bote não movia nada: as fontes do bote só entravam no campo
@@ -95,19 +96,10 @@ describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
 
   it('grama: cerda, cartão, beira (junco, ciperácea, arbusto) e flor somam o sopro, com o uniforme da grama', () => {
     const sistema = criarSistemaGrama({}, {});
-    const lote = {
-      tufos: 1, cartoes: 1, flores: 1, beira: 1,
-      matrizesTufos: new Float32Array(16), matrizesCartoes: new Float32Array(16), matrizesFlores: new Float32Array(16),
-      matrizesBeira: new Float32Array(16), tonsBeira: new Float32Array(3),
-      baldes: { colunas: 1, lado: 16, yMin: [0], yMax: [0],
-        cortesTufos: Uint32Array.of(0, 1), cortesCartoes: Uint32Array.of(0, 1), cortesFlores: Uint32Array.of(0, 1), cortesBeira: Uint32Array.of(0, 1) },
-    };
-    const m = sistema.malhas(lote as never, [0, 0]);
-    const camadas = { cerda: m.camadas.tufos, cartao: m.camadas.cartoes, beira: m.camadas.beira, flor: m.camadas.flores };
-    for (const [nome, camada] of Object.entries(camadas)) {
-      const sh = compilar(camada[0].material as THREE.Material);
+    for (const [nome, mat] of Object.entries(materiaisDaGrama(sistema))) {
+      const sh = compilar(mat);
       // A flor passa pelo `soproFlor` do R11 (o `soproPonta` na altura da flor).
-      expect(sh.vertexShader, nome).toMatch(nome === 'flor' ? /soproFlor\(\w+, \w+\)/ : /soproPonta\(\w+\.?\w*, \w+\)/);
+      expect(sh.vertexShader, nome).toMatch(nome === 'flores' ? /soproFlor\(\w+, \w+\)/ : /soproPonta\(\w+\.?\w*, \w+\)/);
       expect(sh.uniforms.uSopro, nome).toBe(sistema.uniforms.uSopro);
     }
   });

@@ -161,7 +161,7 @@ export function totalDoVento(
  * Deslocamento da ponta (u) de uma planta do `porte` com `altura` u; `brisa`
  * é a resposta ao sopro (`respostaBrisaEm` com a MESMA altura). Espelho do GLSL
  * de quem chama `ventoPorte` (`grama_view`, `flora_vento`).
- * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ * @soTeste cópia em TS da conta do shader; `tests/glsl_vento.test.ts` a compara com ele.
  */
 export function balancoDaPonta(
   porte: Porte,

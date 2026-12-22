@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three';
 import {
   PASSAGEM_AMOSTRAS,
   PASSAGEM_PASSO,
@@ -12,6 +11,7 @@ import { PORTES, RAJADAS_MAX, balancoDaPonta, partesDoVento } from '../src/sim/v
 import { picoDaResposta } from './resposta_brisa';
 import { ABRE_PASSAGEM, criarSistemaGrama } from '../src/grama_view';
 import { DESLOCA_TRILHA, GRAMA_ALTA } from '../src/sim/trilha_baixa';
+import { materiaisDaGrama } from './apoio/grama';
 import { compilar, type ShaderFalso } from './apoio/shader';
 
 /**
@@ -165,23 +165,11 @@ describe('V1 — vento por porte', () => {
 
 describe('V1/B16 — os shaders da grama', () => {
   const sistema = criarSistemaGrama({}, {});
-  const patch = (nome: string): ShaderFalso => {
-    // Os materiais saem das malhas de um lote vazio de cada camada: aqui basta
-    // compilar o patch do material pelo nome do programa.
-    const lote = {
-      tufos: 1, cartoes: 1, flores: 0, beira: 1,
-      matrizesTufos: new Float32Array(16), matrizesCartoes: new Float32Array(16), matrizesFlores: new Float32Array(0),
-      matrizesBeira: new Float32Array(16), tonsBeira: new Float32Array(3),
-      baldes: { colunas: 1, lado: 16, yMin: [0], yMax: [0],
-        cortesTufos: Uint32Array.of(0, 1), cortesCartoes: Uint32Array.of(0, 1), cortesFlores: Uint32Array.of(0, 0), cortesBeira: Uint32Array.of(0, 1) },
-    };
-    const m = sistema.malhas(lote as never, [0, 0]);
-    const camada = nome === 'cartao' ? m.camadas.cartoes : nome === 'cerda' ? m.camadas.tufos : m.camadas.beira;
-    return compilar(camada[0].material as THREE.Material);
-  };
+  const materiais = materiaisDaGrama(sistema);
+  const patch = (nome: 'cartoes' | 'tufos' | 'beira'): ShaderFalso => compilar(materiais[nome]);
 
   it('as três camadas leem o vento por porte e a passagem no próprio vértice', () => {
-    for (const nome of ['cartao', 'cerda', 'beira']) {
+    for (const nome of ['cartoes', 'tufos', 'beira'] as const) {
       const sh = patch(nome);
       expect(sh.vertexShader).toContain(`uniform vec4 uPassagem[${PASSAGEM_AMOSTRAS}];`);
       expect(sh.vertexShader).toContain('float ventoPorte(vec2 p, float fase, float ritmo, float altura)');
@@ -199,7 +187,7 @@ describe('V1/B16 — os shaders da grama', () => {
   it('B16: a dobra da trilha tem teto em distância e a grama alta não penteia', () => {
     expect(DESLOCA_TRILHA).toBeGreaterThanOrEqual(0.2);
     expect(DESLOCA_TRILHA).toBeLessThanOrEqual(0.25);
-    const cerda = patch('cerda').vertexShader;
+    const cerda = patch('tufos').vertexShader;
     expect(cerda).toContain(`asin(min(1.0, ${DESLOCA_TRILHA.toFixed(3)} / max(h, 1e-3)))`);
     expect(cerda).toContain(`smoothstep(${GRAMA_ALTA[0].toFixed(3)}, ${GRAMA_ALTA[1].toFixed(3)}, h)`);
     expect(cerda).toContain(`gramaPassa * (${ABRE_PASSAGEM.capim.toFixed(3)} * gramaAltaK)`);

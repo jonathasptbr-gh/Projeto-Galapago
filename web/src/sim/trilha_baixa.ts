@@ -81,7 +81,7 @@ export function aberturaBaixa(h: number, abre = 1): number {
  * `passa` é o da passagem no ponto (`Passagem.empurraoBaixoEm`, comprimento ≤ 1),
  * `fora` a direção (unitária) para fora do caminho pelo gradiente de `A`, `a`
  * a pegada no ponto. Espelho do GLSL de `empurraBaixo`.
- * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ * @soTeste cópia em TS da conta do shader; `tests/glsl_vento.test.ts` a compara com ele.
  */
 export function empurraoBaixo(
   passa: readonly [number, number],
@@ -99,7 +99,7 @@ export function empurraoBaixo(
 /**
  * Quanto a ponta desce para a lâmina manter o comprimento (fator de y na
  * ponta). Espelho do GLSL de `grama_view` (o `sqrt` do `gramaDB`).
- * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ * @soTeste cópia em TS da conta do shader; `tests/glsl_vento.test.ts` a compara com ele.
  */
 export function descidaDaPonta(d: number, h: number): number {
   const s = Math.min(1, Math.abs(d) / Math.max(1e-3, h));

@@ -107,7 +107,7 @@ export function oscilaDoSopro(s: number, lei: LeiDaAltura, env = envelopeDoSopro
  * sopros do uniforme (`brisasPerto`: `[x, z, pico × some, s]` por sopro;
  * peso no espaço `(1 − d²/R²)²`). Um ponto só cai num sopro por vez (o disco
  * fica inteiro na célula). Espelho do GLSL de `brisaResposta`.
- * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ * @soTeste cópia em TS da conta do shader; `tests/glsl_vento.test.ts` a compara com ele.
  */
 export function respostaBrisaEm(brisas: ArrayLike<number>, x: number, z: number, altura: number, rigidez = 0): number {
   const lei = leiDaAltura(altura, rigidez);

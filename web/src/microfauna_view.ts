@@ -276,7 +276,7 @@ export function divisaoDaBicada(bica: number): { corpo: number; cabeca: number }
  * R18d: um ponto da malha da cabeça (inclui o pescoço) depois da bicada e da
  * virada (eixo z, depois y, em volta do pivô `PESCOCO`). Espelho do GLSL de
  * `microGira`.
- * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ * @soTeste cópia em TS da conta do shader; `tests/glsl_formas.test.ts` a compara com ele.
  */
 export function pontoDaCabeca(p: readonly [number, number, number], bicaCabeca: number, vira: number): [number, number, number] {
   const [px, py] = PESCOCO;

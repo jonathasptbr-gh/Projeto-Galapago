@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** MA1 (montanha alta); LR2; caça a bugs. **Aprovados, conforme vagar:** CB1, CB2, CB3 e CB4; o CB5, por último (água, nunca junto da MA1).
+- **Em andamento:** MA1 (montanha alta); caça a bugs. **Aprovados, conforme vagar:** CB1, CB2, CB3 e CB4; o CB5, por último (água, nunca junto da MA1).
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -29,6 +29,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B60 | riacho flutuante e morros cortados (operador, 2026-12-20): sobram água no ar onde a lagoa de baixada de baixo encosta na de cima (semente 6, -226/-13) e paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
 | B77 | a neve no chão sob a árvore queimada segue rala, como se a copa ainda cobrisse: a exposição é calculada uma vez por janela e o fogo não a avisa (achado no B64) | fogo, superfície | suspeita: só lido no código |
+| B78 | as contas em TypeScript do rastro (`velocidadeOndaRastro`, `pesoTangenciaRastro`) não têm o ramo do shader para a ação parada: em v = 0 dão onda 0, e o shader desenha um anel a 0,65 u/s. Só testes as usam; na tela nada muda (achado no LR2) | rastro na água | reproduzido em Node; acertar a cópia |
 | CB1 | **rota, contato e toque** ([lista da caça](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/caca-bugs/caca/ACHADOS.md), 104 defeitos com prova): dedo parado no fim do traço reinicia a rota; ida e volta rente a um sólido galopa em círculo; trava no tronco-ponte; barra de cima com dois dedos | controle | reproduzidos |
 | CB2 | **abertura, rede e vida salva** (mesma lista): sinal fraco não abre o app; queda de rede prende na abertura; aba esquecida regrava a vida velha; tela preta ao perder o contexto gráfico | boot, saves | reproduzidos |
 | CB3 | **bichos** (mesma lista): vento comum leva os pássaros; somem na virada do dia e com poça de chuva perto de cratera (veio do B63); caçador treme | fauna | reproduzidos |
@@ -51,7 +52,6 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| LR2 | **Testes que faltam** (aprovado) | cada conta do shader repetida em TypeScript comparada com o shader, começando pela beira viva, o rastro e a bicada; e o gesto da [corrida travada](guias/criatura.md#gestos-e-traço), do toque até parar |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 

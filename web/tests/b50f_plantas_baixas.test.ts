@@ -24,6 +24,7 @@ import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem, makePlantaMaterial } from
 import { criarSistemaGrama } from '../src/grama_view';
 import { GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
 import { EMPURRAO_ARVORE } from '../src/sim/sopro';
+import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
 
 const QUADRO = 1 / 60;
@@ -99,20 +100,6 @@ describe('B50f — a curva da planta baixa: onda e mola', () => {
     expect(dv).toBeLessThan(0.05);
     // O tronco da árvore chega ao pico em ~1,2 s; a planta baixa em 0,22 s.
     expect(EMPURRAO_ARVORE.atraso + EMPURRAO_ARVORE.volta).toBeGreaterThan(4 * BAIXA_PICO);
-  });
-
-  it('o GLSL da curva dá os mesmos números (o corpo do shader traduzido)', () => {
-    const corpo = /float curvaBaixa\(float t\) \{([\s\S]*?)\n\}/.exec(GLSL_SOPRO_BAIXO)![1]
-      .replace(/float /g, 'let ').replace(/(\d)\.0\b/g, '$1');
-    const smoothstep = (a: number, b: number, x: number): number => {
-      const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-      return k * k * (3 - 2 * k);
-    };
-    const glsl = new Function('t', 'exp', 'sin', 'cos', 'smoothstep', corpo) as
-      (t: number, ...f: unknown[]) => number;
-    for (let t = -0.1; t < 2.1; t += 0.013) {
-      expect(glsl(t, Math.exp, Math.sin, Math.cos, smoothstep)).toBeCloseTo(curvaBaixa(t), 3);
-    }
   });
 
   it('o teto da ponta é macio: igual embaixo, nunca passa, sem quina', () => {
@@ -226,17 +213,8 @@ describe('B50f — o shader soma os sopros em todas as plantas baixas', () => {
   });
 
   it('grama (cerda, cartão, beira com as moitas, flor), flora e rasteira ligam o MESMO uniforme', () => {
-    const sistema = criarSistemaGrama({}, {});
-    const lote = {
-      tufos: 1, cartoes: 1, flores: 1, beira: 1,
-      matrizesTufos: new Float32Array(16), matrizesCartoes: new Float32Array(16), matrizesFlores: new Float32Array(16),
-      matrizesBeira: new Float32Array(16), tonsBeira: new Float32Array(3),
-      baldes: { colunas: 1, lado: 16, yMin: [0], yMax: [0],
-        cortesTufos: Uint32Array.of(0, 1), cortesCartoes: Uint32Array.of(0, 1), cortesFlores: Uint32Array.of(0, 1), cortesBeira: Uint32Array.of(0, 1) },
-    };
-    const m = sistema.malhas(lote as never, [0, 0]);
-    for (const [nome, camada] of Object.entries({ cerda: m.camadas.tufos, cartao: m.camadas.cartoes, beira: m.camadas.beira, flor: m.camadas.flores })) {
-      const sh = compilar(camada[0].material as THREE.Material);
+    for (const [nome, mat] of Object.entries(materiaisDaGrama(criarSistemaGrama({}, {})))) {
+      const sh = compilar(mat);
       expect(sh.uniforms.uSoproBaixo, nome).toBe(UNIFORME_SOPRO_BAIXO);
       expect(sh.vertexShader, nome).toContain('uniform vec4 uSoproBaixo[');
     }

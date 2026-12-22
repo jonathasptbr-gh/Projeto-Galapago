@@ -1,0 +1,159 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import superficieJson from '../../dados/superficie.json';
+import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from '../src/estilo_chao';
+import { criarSistemaGrama, materialFaixaJunco } from '../src/grama_view';
+import { materialDasFormas, pontoDaCabeca } from '../src/microfauna_view';
+import { LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo } from '../src/relevo_view';
+import { GLSL_CURVA, curvarPonto } from '../src/sim/curva_arvore';
+import { pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
+import { estiloQuente, estiloTerra } from '../src/sim/grama_estilo';
+import { aguaCobre } from '../src/sim/mapa/abrigo_junco';
+import { codificaPar, planoDoPar, quadrosDoJunco, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
+import { lamaDaBeira } from '../src/sim/pegadas';
+import { cobreLama, type VolumeCfg } from '../src/sim/relevo';
+import { materiaisDaGrama } from './apoio/grama';
+import { compilar } from './apoio/shader';
+import { Glsl, conferir, grade, trecho } from './apoio/glsl';
+
+/** LR2 — as contas do chão, das plantas e dos bichos repetidas em TypeScript contra o texto que o jogo manda à GPU.
+ * Fora daqui a pétala do cartão (`pixelsCartaoFlor`): parece a do shader da grama, mas desenha outra flor. */
+
+type P3 = [number, number, number];
+
+describe('a bicada do pássaro', () => {
+  it('a cabeça desce no pescoço e vira', () => {
+    const vs = compilar(materialDasFormas()).vertexShader;
+    const g = new Glsl(`attribute vec3 position;
+      ${trecho(vs, '#include <common>', '#include <batching_pars_vertex>')}
+      vec3 alvo() { vec3 microP; ${trecho(vs, 'vec3 pv =', 'objectNormal =')} return microP; }`);
+    conferir(grade([[0.12, 0.19, 0], [0.3, 0.35, 0.05], [0.45, 0.3, -0.08]] as P3[], [-0.4, 0, 0.3, 0.9], [-1.2, 0, 0.7, 3]),
+      (p, bica, vira) => g.por({ position: p, aCorA: [0, 0, 0, bica], aPose: [1, 0, 0, vira] }).funcao<number[]>('alvo')(), pontoDaCabeca, 1e-6);
+  });
+});
+
+describe('a lama e a casca do chão', () => {
+  it('a lama da beira onde a pata afunda é a que a casca desenha sem ruído', () => {
+    const g = new Glsl(LAMA_BEIRA_GLSL);
+    conferir(grade([-1, 0, 0.0005, 0.001, 0.2, 0.6, 0.9, 1, 1.12, 1.2, 1.3], [-0.1, 0.03, 0.05, 0.08, 0.13], [0.2, 0.33, 0.45, 0.6, 1]),
+      (beira, altura, causa) => g.funcao('relevoLamaBeira')(beira, altura, causa, 0.5, 0), lamaDaBeira, 1e-6);
+  });
+
+  // Quanto a neve e a lama cobrem no fragmento, com o grão do detalhe (0..1) dado.
+  const sh = compilar(criarMaterialRelevo({} as never, superficieJson));
+  const cobre = new Glsl(`uniform sampler2D tDetalhe; varying vec2 vRelevoXZ; uniform float uRelevoGrao, uRelevoBordaRuido; uniform vec2 uRelevoBordaN, uRelevoBordaL;
+    vec2 alvo(vec4 relevoSp) { ${trecho(sh.fragmentShader, 'float relevoGrao =', '// Trilha compactada')} return vec2(relevoCobreN, relevoCobreL); }`);
+  const v2 = (nome: string): [number, number] => (sh.uniforms[nome].value as THREE.Vector2).toArray() as [number, number];
+  const RUIDO = sh.uniforms.uRelevoBordaRuido.value as number;
+  cobre.por({ vRelevoXZ: [0, 0], uRelevoGrao: sh.uniforms.uRelevoGrao.value, uRelevoBordaRuido: RUIDO, uRelevoBordaN: v2('uRelevoBordaN'), uRelevoBordaL: v2('uRelevoBordaL') });
+  const cobertura = (r: number, g: number, grao: number): number[] =>
+    cobre.por({ tDetalhe: { em: () => [grao, 0, 0, 0] } }).funcao<number[]>('alvo')([r, g, 0, 0]);
+
+  it('a lama que as pegadas leem é a que o fragmento cobre', () => {
+    conferir(grade([0, 0.3, 0.36, 0.5, 0.7, 0.8, 1], [0, 0.17, 0.3, 0.5, 1]), (umidade, neve) => cobertura(neve, umidade, 0.5)[1],
+      (umidade, neve) => cobreLama(umidade, neve, superficieJson.visual.volume as unknown as VolumeCfg), 1e-6);
+  });
+
+  it('a casca escondida é só a que o fragmento descartaria inteira', () => {
+    const vistos = new Set<boolean>();
+    for (const [r, g] of grade([0, 1, 5, 12, 30, 60, 200], [0, 1, 20, 40, 45, 60, 200])) {
+      const aparece = cascaPodeAparecer(Uint8Array.of(0, 0, 0, 0, r, g, 0, 0), v2('uRelevoBordaN'), v2('uRelevoBordaL'), RUIDO);
+      vistos.add(aparece);
+      if (aparece) continue;
+      for (const grao of [0, 0.5, 1]) {
+        const [n, l] = cobertura(r / 255, g / 255, grao);
+        expect(n + l, `r ${r}, g ${g}, grão ${grao}`).toBeLessThan(0.02);
+      }
+    }
+    expect(vistos.size).toBe(2);
+  });
+});
+
+describe('a faixa do junco', () => {
+  it('a água sobre o chão, do seco à lâmina cheia, com e sem a subida', () => {
+    const fs = materialFaixaJunco({ value: 0 }).fragmentShader;
+    const g = new Glsl(`uniform float uFaixaSobe, uFaixaPeso; varying vec3 vFaixa; float alvo() { ${trecho(fs, 'float agua =', 'float f =')} return agua; }`);
+    const alturas = [-0.2, 0, 0.3, 0.7, 1.4];
+    conferir(grade(alturas, [-1, 0, 0.002, 0.01, 0.02, 0.03, 0.05, 0.08, 0.3], [0, 0.04]),
+      (_chao, fundo, sobe) => g.por({ vFaixa: [0, 0, fundo], uFaixaSobe: sobe, uFaixaPeso: 1 }).funcao('alvo')(), (chao, fundo, sobe) => aguaCobre(chao, chao + fundo + sobe), 2e-5);
+  });
+});
+
+describe('o estilo da grama na base', () => {
+  it('a mancha e a clareira são os números do shader, bit a bit', () => {
+    const u = uniformsEstiloChao();
+    const g = new Glsl(GLSL_ESTILO_CHAO);
+    const p = { manchaEscala: u.uChaoManchaEscala.value as number, terraEscala: u.uChaoTerraEscala.value as number, terraLimiar: u.uChaoTerraLimiar.value as number };
+    g.por({ uChaoManchaEscala: p.manchaEscala, uChaoTerraEscala: p.terraEscala, uChaoTerraLimiar: p.terraLimiar });
+    const eixo = [-3071.25, -511.7, -40, -1, 0, 3.3, 57, 260.4, 2890.6].map(Math.fround);
+    conferir(grade(eixo, eixo), (x, z) => g.funcao('estiloQuente')([x, z]), (x, z) => estiloQuente(x, z, p), 0);
+    conferir(grade(eixo, eixo), (x, z) => g.funcao('estiloTerra')([x, z]), (x, z) => estiloTerra(x, z, p), 0);
+  });
+});
+
+describe('a árvore curvada para a água', () => {
+  it('o ponto do tronco, acima do encaixe e na copa', () => {
+    const g = new Glsl(GLSL_CURVA);
+    const pontos: P3[] = [[0, -0.2, 0], [0.2, 0, -0.1], [0.15, 0.9, 0.1], [-0.1, 1.7, 0.2], [0.1, 3, 0], [1.4, 4.2, -0.8]];
+    conferir(grade(pontos, [[1, 0], [-0.6, 0.8]], [-0.1, 0, 1e-5, 0.06, 0.25], [3, 1.6, -3]),
+      (p, d, angulo, comprimento) => g.funcao<number[]>('curvarPonto')(p, [...d, angulo, comprimento]),
+      (p, [dx, dz], angulo, comprimento) => curvarPonto(p, { dx, dz, angulo, comprimento }), 1e-5);
+  });
+});
+
+describe('a forma do cartão da beira', () => {
+  // O vértice inteiro da beira, sem vento, sopro nem animal: sobra a forma em repouso.
+  const vs = compilar(materiaisDaGrama(criarSistemaGrama({}, {})).beira).vertexShader;
+  const g = new Glsl(`uniform mat4 modelMatrix, viewMatrix; uniform vec3 cameraPosition; attribute vec3 position, instanceColor; attribute vec2 uv; attribute mat4 instanceMatrix;
+    ${vs.slice(0, vs.indexOf('#include <batching_pars_vertex>'))}
+    vec3 alvo() { vec3 transformed = position; ${trecho(vs, 'float beiraCol = 0.0;', 'vNormalCima =')} return (instanceMatrix * vec4(transformed, 1.0)).xyz; }`,
+  ['USE_INSTANCING', 'USE_INSTANCING_COLOR']);
+  const I = new THREE.Matrix4();
+  g.por({
+    modelMatrix: I.elements, cameraPosition: [0, 5, 9], uVentoTime: 0, uVentoDir: [1, 0], uVentoBase: 0, uBeiraCheia: 0, uSemMoitaMata: 0,
+    uRajadas: Array(16).fill(0), uSoproBaixo: Array(40).fill(0), uPassagemCaixa: [0, 0, -1],
+  });
+  g.por({ uBrisas: Array(numeros(vs, 'uBrisas')).fill(0) });
+  const cartao = pontosBeira();
+  /** Os 8 vértices que o shader monta; o quadrado colapsado num ponto (que a GPU descarta) sai. */
+  const montado = (col: number, b: number, m = I): P3[] => {
+    const v = Array.from({ length: 8 }, (_, i) => {
+      const position = cartao.slice(i * 3, i * 3 + 3);
+      return g.por({ position, uv: [0, position[1]], instanceColor: [col, 0.5, b], instanceMatrix: m.elements }).funcao<P3>('alvo')();
+    });
+    return [v.slice(0, 4), v.slice(4)].filter((q) => q.some((p) => String(p) !== String(q[0]))).flat();
+  };
+  const PARES = [null, { lx: 0.1, lz: -0.2, ang: 0.7, alt: 0.8 }, { lx: -1, lz: 1, ang: 0, alt: 0 }, { lx: 1, lz: -1, ang: 6.2, alt: 9 }].map(codificaPar);
+  /** Em ordem, para comparar os pontos sem depender de qual vértice vem antes. */
+  const emOrdem = (ps: P3[]): number[] => ps.map((p) => p.map((x) => Math.round(x * 1e4) / 1e4 + 0)).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).flat();
+
+  it('os pontos medidos no alcance são os que o shader desenha', () => {
+    for (const [col, b] of [...PARES.map((p) => [0, p]), [1, 0], [2, 0], [5, 0], [6, 0], [6, 1]]) {
+      const out = new Float64Array(24), n = pontosDaBeira(col, b, out);
+      const ts = Array.from({ length: n }, (_, i) => [...out.slice(i * 3, i * 3 + 3)] as P3);
+      const [a, c] = [emOrdem(montado(col, b)), emOrdem(ts)];
+      expect(a.length, `coluna ${col}, b ${b}`).toBe(c.length);
+      a.forEach((x, k) => expect(x, `coluna ${col}, b ${b}`).toBeCloseTo(c[k], 3));
+    }
+  });
+
+  it('o segundo plano do junco e o pé de cada quadrado no mundo', () => {
+    const c = { x: 12.5, z: -7.25, giro: 0.9, largura: 1.3 };
+    const m = new THREE.Matrix4().makeRotationY(c.giro).scale(new THREE.Vector3(c.largura, 1, c.largura)).setPosition(c.x, 0, c.z);
+    for (const par of [undefined, ...PARES]) {
+      const v = montado(par === undefined ? 1 : 0, par ?? 0, m);
+      const quadros = quadrosDoJunco({ ...c, par } as CartaoBeira);
+      expect(v.length).toBe(quadros.length * 4);
+      quadros.forEach((q, k) => q.forEach(([x, z], i) => {
+        expect(v[k * 4 + i][0]).toBeCloseTo(x, 4);
+        expect(v[k * 4 + i][2]).toBeCloseTo(z, 4);
+      }));
+      if (par !== undefined && quadros.length > 1) expect(v[6][1]).toBeCloseTo(planoDoPar(par).alt, 5);
+    }
+  });
+});
+
+/** Quantos números cabem num `uniform vec4 nome[N]` do texto. */
+function numeros(texto: string, nome: string): number {
+  return 4 * Number(new RegExp(`uniform vec4 ${nome}\\[(\\d+)\\]`).exec(texto)![1]);
+}

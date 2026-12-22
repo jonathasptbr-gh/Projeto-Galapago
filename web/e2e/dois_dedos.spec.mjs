@@ -75,6 +75,48 @@ test('dois dedos giram a câmera; o segundo dedo gira sem cancelar o caminho', a
     expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(true);
   });
 
+  // LR2: a corrida travada (função aprovada), do toque até parar. As regras de parada: tests/corrida_travada.test.ts.
+  await test.step('segurar com rota, arrastar e soltar: ela segue correndo; segurar de novo e soltar, para', async () => {
+    await page.evaluate(() => {
+      const c = window.__GALAPAGO__.corpo;
+      c.cancelarRota();
+      // Só o gesto está em prova: nem a estamina nem uma árvore do caminho param a corrida.
+      c._sprintCfg = { ...c._sprintCfg, gasto_s: 0 };
+      c._checarEsbarrao = () => {};
+      // E a um décimo do passo: sem GPU o quadro leva segundos, e o caminho acabaria no meio da prova.
+      const passo = c.passo.bind(c);
+      c.passo = (dt, m, alvos) => passo(dt / 10, m, alvos);
+    });
+    const corrida = () => page.evaluate(() => ({ correndo: window.__GALAPAGO__.corpo.correndo(), emRota: window.__GALAPAGO__.corpo.emRota() }));
+    const arrastar = async (x, y, dx, dy) => {
+      for (let k = 1; k <= 8; k++) await toque('touchMove', [[x + (k * dx) / 8, y + (k * dy) / 8, 1]]);
+    };
+    await toque('touchStart', [[60, 420, 1]]);
+    await arrastar(60, 420, 260, 200);
+    await toque('touchEnd', []);
+    await expect.poll(corrida).toEqual({ correndo: false, emRota: true });
+    await toque('touchStart', [[60, 420, 1]]);
+    await expect.poll(async () => (await corrida()).correndo, { message: 'segurar com rota corre' }).toBe(true);
+    await arrastar(60, 420, 260, 240);
+    await quadro();
+    await toque('touchEnd', []);
+    await quadro();
+    expect(await corrida()).toEqual({ correndo: true, emRota: true });
+    await toque('touchStart', [[200, 420, 1]]);
+    await page.waitForTimeout(600);
+    await quadro();
+    expect(await corrida()).toEqual({ correndo: true, emRota: true });
+    await toque('touchEnd', []);
+    // Com a rota ainda aberta: quem parou a corrida foi o soltar, não o fim do caminho.
+    expect(await corrida(), 'soltar sem arrastar para a corrida').toEqual({ correndo: false, emRota: true });
+    await page.evaluate(() => {
+      const c = window.__GALAPAGO__.corpo;
+      delete c._checarEsbarrao;
+      delete c.passo;
+      c.cancelarRota();
+    });
+  });
+
   // B71: ela bate na árvore com o dedo ainda desenhando. O traço em curso não
   // a põe de novo a andar; o toque novo, sim.
   await test.step('a batida na árvore encerra o traço em curso; um traço novo a leva', async () => {

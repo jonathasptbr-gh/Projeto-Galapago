@@ -32,19 +32,11 @@ import {
 } from '../src/fragmento_mediump';
 import { OTIM } from '../src/otim';
 import { compilar, quadro, type ShaderFalso } from './apoio/shader';
+import { materiaisDaGrama } from './apoio/grama';
 
 function grama(): THREE.Material[] {
-  const sis = criarSistemaGrama({}, superficieJson, criarNuvens());
-  // Um lote mínimo com uma instância de cada camada (a beira só nasce perto da água).
-  const lote = {
-    tufos: 1, cartoes: 1, flores: 1, beira: 1,
-    matrizesTufos: new Float32Array(16), matrizesCartoes: new Float32Array(16), matrizesFlores: new Float32Array(16),
-    matrizesBeira: new Float32Array(16), tonsBeira: new Float32Array(3),
-    baldes: { colunas: 1, lado: 16, yMin: [0], yMax: [0],
-      cortesTufos: Uint32Array.of(0, 1), cortesCartoes: Uint32Array.of(0, 1), cortesFlores: Uint32Array.of(0, 1), cortesBeira: Uint32Array.of(0, 1) },
-  };
-  const c = sis.malhas(lote as never, [0, 0]).camadas;
-  return [c.tufos[0], c.cartoes[0], c.flores[0], c.beira[0]].map((m) => m.material as THREE.Material);
+  const { tufos, cartoes, flores, beira } = materiaisDaGrama(criarSistemaGrama({}, superficieJson, criarNuvens()));
+  return [tufos, cartoes, flores, beira];
 }
 
 function copas() {

@@ -136,7 +136,7 @@ export function tetoBaixo(px: number, pz: number, teto: number): { x: number; z:
 /**
  * O deslocamento (m) da ponta de uma planta baixa de `altura` m pelos sopros
  * (pela altura efetiva do B50d). Espelho do GLSL de `soproPonta`.
- * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ * @soTeste cópia em TS da conta do shader; `tests/glsl_vento.test.ts` a compara com ele.
  */
 export function soproBaixoNaPonta(d: ArrayLike<number>, x: number, z: number, altura: number): { x: number; z: number } {
   const s = soproBaixoEm(d, x, z);

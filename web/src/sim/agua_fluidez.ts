@@ -240,7 +240,7 @@ export function velocidadeOndaRastro(v: number): number {
 /**
  * O envelope angular, sem recorte lateral nem braços retos. Espelho do GLSL de
  * `agua_relevo_view` (o `angular` do laço dos epicentros).
- * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ * @soTeste cópia em TS da conta do shader; `tests/glsl_agua.test.ts` a compara com ele.
  */
 export function pesoTangenciaRastro(cosseno: number, v: number, idade: number): number {
   const largura = RASTRO_TANGENCIA + 0.2 * Math.exp(-Math.max(0, idade) / 0.22);
@@ -250,7 +250,7 @@ export function pesoTangenciaRastro(cosseno: number, v: number, idade: number): 
 /**
  * Vida (s) do rastro na água que corre a `velocidade` u/s: parado 3,6 s.
  * Espelho do GLSL de `agua_relevo_view` (o `vidaMax` do laço dos epicentros).
- * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ * @soTeste cópia em TS da conta do shader; `tests/glsl_agua.test.ts` a compara com ele.
  */
 export function vidaRastro(velocidade: number): number {
   return VIDA_EPICENTRO / (1 + RASTRO_VIDA_CORRENTE * Math.max(0, velocidade));
