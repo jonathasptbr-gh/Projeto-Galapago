@@ -4,9 +4,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada muda na tela, salvo o lote de bugs.
+- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). O lote de bugs, já publicado, era o único que mudava a tela.
 - Até o último lote, cada sessão de lote revisa, publica e abre a seguinte, uma por vez ([decisão 11](revisao/2026-12-19.md#decisões-do-operador-2026-12-19), do operador). Depois, a gerência abre até o número que ele puser aqui.
-- Próximo: lote 6, bugs.
+- Próximo: lote 7, reaproveitamento e comentários.
 - Em paralelo, sem sessão: o operador joga o esqueleto (E6).
 
 ## Decisões pendentes
@@ -15,17 +15,17 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Montanha:** as [10 decisões](conceito/montanha.md#decisões-para-o-operador) antes do bloco de montanha, junto da revisão da neve (5b).
 4. **Chaves de desempenho ainda abertas:** ficam como estão (decisão 1 da revisão); a lista está no resumo do XC no [apêndice](revisao/2026-12-19-achados.md).
+5. **Pausa do relatório noturno:** o chão, as pegadas, a neve da copa e o fogo já param; a chuva enchendo as poças, o rastro na água e a folha molhada também param? Sem resposta, seguem andando.
 
 ## Bugs
 
-Os 40 bugs da revisão completa (14 médios) estão no apêndice e saem no lote 6 da limpeza. Aqui ficam os relatados pelo operador; cada lote sai da tabela quando publica.
+Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção publica.
 
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada (0.1.213); a pista dos atributos compactos não se sustentou. Operador (12-20): nunca diante da câmera, só fora dela; suspeita de bug no carregamento do mapa; árvores caídas recentes também ficam sem folhas na mesma área | flora, copas | causa não achada; a limpeza procura causa comum |
 | B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213) | teleporte, mapa de testes | aberto |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
-| B56 | pico de CPU da microfauna: `vida_micro` até 72 ms nos 4 registros da 0.1.213; maior tranco de CPU hoje. As leituras em bloco da beira saíram (0.1.265); resta a 1ª leitura das células de sapo e das bacias frias | microfauna | reduzido; o resto no lote 6 |
 | B57 | tranco de 0,65 s no `render` a meio do jogo (0.1.212) e de 0,11 s (0.1.213); suspeita: programa novo compilando | render | aberto |
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B59 | enchente: (1) sombra dos juncos cortada nos limites do rio, mesmo com a água plana passando dele; (2) no início do alagamento, barranco de lama destacado entre a margem da enchente (bem azul) e a margem original do rio (operador, 2026-12-20) | enchente, sombra, lama | aberto |
