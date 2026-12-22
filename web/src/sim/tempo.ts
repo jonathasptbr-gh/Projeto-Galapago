@@ -235,20 +235,21 @@ export function direcaoDoLuminar(azimuteGraus: number, elevacaoGraus: number): {
   return { x: Math.sin(az) * c, y: Math.sin(el), z: -Math.cos(az) * c };
 }
 
+const NOMES_DA_FASE = [
+  'lua nova',
+  'crescente fina',
+  'quarto crescente',
+  'crescente gibosa',
+  'lua cheia',
+  'minguante gibosa',
+  'quarto minguante',
+  'minguante fina',
+];
+
 /** 0 = nova … 0,5 = cheia; 8 nomes para o HUD. */
 export function nomeDaFase(fase: number): string {
   const f = ((fase % 1) + 1) % 1;
-  const nomes = [
-    'lua nova',
-    'crescente fina',
-    'quarto crescente',
-    'crescente gibosa',
-    'lua cheia',
-    'minguante gibosa',
-    'quarto minguante',
-    'minguante fina',
-  ];
-  return nomes[Math.round(f * 8) % 8];
+  return NOMES_DA_FASE[Math.round(f * 8) % 8];
 }
 
 /**
@@ -279,6 +280,8 @@ export class Tempo {
   private readonly cfg: Norm;
   private _segundos: number;
   private _velocidade = 1;
+  /** O último estado calculado: só vale enquanto `segundos` for o do relógio. */
+  private _estado: Readonly<EstadoTempo> | null = null;
 
   constructor(cfg: CalendarioConfig = {}, opcoes: { segundos?: number } = {}) {
     this.cfg = normalizar(cfg);
@@ -348,7 +351,16 @@ export class Tempo {
     this._segundos = (((d * SEGUNDOS_DIA + hora * 3600) % (diasAno * SEGUNDOS_DIA)) + diasAno * SEGUNDOS_DIA) % (diasAno * SEGUNDOS_DIA);
   }
 
-  estado(): EstadoTempo {
+  /**
+   * O estado no instante do relógio. Com o relógio parado devolve o mesmo
+   * objeto (só leitura); quando anda, um novo — o que alguém guardou não muda.
+   */
+  estado(): Readonly<EstadoTempo> {
+    if (this._estado === null || this._estado.segundos !== this._segundos) this._estado = this.calcularEstado();
+    return this._estado;
+  }
+
+  private calcularEstado(): EstadoTempo {
     const diasAno = this.diasPorAno;
     const total = diasAno * SEGUNDOS_DIA;
     const t = ((this._segundos % total) + total) % total;

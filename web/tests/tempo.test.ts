@@ -263,6 +263,24 @@ describe('temperatura e utilidades', () => {
     expect(formatarHora(24.25)).toBe('00:15');
   });
 
+  it('relógio parado reaproveita o estado; todo jeito de mexer no instante faz outro', () => {
+    const t = new Tempo(cfg, { segundos: 9 * 86400 });
+    const mexidas: (() => void)[] = [
+      () => t.avancar(1),
+      () => t.pularPara({ estacao: 2, diaDaEstacao: 3, hora: 5 }),
+      () => { t.segundos += 3600; },
+    ];
+    for (const mexer of mexidas) {
+      const antes = t.estado();
+      expect(t.estado()).toBe(antes);
+      const copia = { ...antes };
+      mexer();
+      expect(t.estado()).not.toBe(antes);
+      expect(t.estado()).toEqual(new Tempo(cfg, { segundos: t.segundos }).estado());
+      expect(antes).toEqual(copia);
+    }
+  });
+
   it('direção do luminar: norte = −z, leste = +x, zênite = +y', () => {
     const norte = direcaoDoLuminar(0, 0);
     expect(norte.x).toBeCloseTo(0, 6);
