@@ -297,6 +297,9 @@ export interface RegistroQuedas {
 /** Fases que contam como "fruto que ainda está no ciclo" (maduro ou no chão). */
 const NO_CICLO: ReadonlySet<FaseFruto> = new Set<FaseFruto>(['maduro', 'chao', 'podre']);
 
+/** Quanto o relógio pode voltar (dias) com o fruto derrubado ainda por cair (o azevinho fica 56 maduro no galho); além disso a queda é a do ano passado. */
+const VOLTA_DIAS = 56;
+
 /** Dias de jogo desde a fração `de` até `ate` (o ano dá a volta). */
 export function diasDesde(de: number, ate: number): number {
   const d = (ate - de) % 1;
@@ -324,7 +327,10 @@ export function estadoAgora(
   if (!quedas || quedas.tamanho === 0) return e;
   const q = quedas.quando(semente, x, z);
   if (q === null) return e;
-  const chao = estadoNoChao(f, diasDesde(q, fracao), diasBons(h1, h3));
+  const dias = diasDesde(q, fracao);
+  // R26: o tempo voltou para antes da queda, e o fruto está no galho.
+  if (dias > DIAS_POR_ANO - VOLTA_DIAS) return e;
+  const chao = estadoNoChao(f, dias, diasBons(h1, h3));
   if (chao) return chao;
   if (!NO_CICLO.has(e.fase)) quedas.esquecer(semente, x, z);
   return NADA;

@@ -31,7 +31,7 @@ Dados: `gestos.json`, `acoes.json`
 | segurar parada | cratera (no embalo do fim da rota, nada) |
 | dois dedos | giro ou zoom |
 
-- **Rota:** o traço curto anda, o longo trota (`caminhada_max_px`). A saída tem rampa; no fim sobra um pouco de inércia. Depois de `auto_espera_s` sem comando, ela passeia sozinha, devagar: vira no ritmo da rota, segue a fase, a fraqueza e o chão, e não entra em chamas.
+- **Rota:** o traço curto anda, o longo trota (`caminhada_max_px`). A saída tem rampa; no fim sobra um pouco de inércia. Depois de `auto_espera_s` sem comando, ela passeia sozinha, devagar: vira no ritmo da rota, segue a fase, a fraqueza e o chão, e não entra em chamas que a queimam.
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada; se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
 - **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.
 - **O chão freia:** neve funda, lama e vau tiram velocidade.
@@ -250,6 +250,7 @@ Dados: `necessidades.json`
 | sono | procura copa perto por uns segundos, sem ouvir o jogador; sem copa, apaga onde está e ignora traço e toques. Acorda com o sono cheio, no toque nela a partir de `sono_acorda_toque`, ou com um golpe |
 
 - **Fogo:** passar por uma célula queimando, no chão ou no bote por cima das chamas, acende a queimadura, que segue uns segundos depois de sair.
+- **Imune ao fogo:** com a habilidade FOGO ligada, mesmo com fome, chama nenhuma a queima, acorda ou desvia (`imuneAoFogo`); os bichos seguem queimando.
 - **Morte:** a tela escurece com a causa e o jogo recomeça na mesma semente, na origem e na data inicial do calendário, como bola de pelo. As edições do relevo ficam; a [vida salva](#salvar-a-vida-e5c) é apagada.
 - **Relógio:** as necessidades andam no tempo real, não no ACELERADOR do calendário.
 

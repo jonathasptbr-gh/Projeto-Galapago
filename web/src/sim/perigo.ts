@@ -83,6 +83,8 @@ export interface ConsultasPerigo {
   livre(x: number, z: number): boolean;
   /** Célula queimando agora. */
   queimando(x: number, z: number): boolean;
+  /** A célula em chamas a fere (a habilidade FOGO a deixa imune; os bichos, não). */
+  chamasAFerem(x: number, z: number): boolean;
 }
 
 /** O perigo só fere pelo fogo (o dano dos caçadores vem de `sim/cacadores.ts`). */
@@ -184,7 +186,7 @@ export class Perigo {
     if (!(dt > 0)) return r;
     this.aparecer(dt * Math.max(1, relogio), j, q, r);
     this.passoPresa(dt, j, q, r);
-    if (q.queimando(j.x, j.z)) {
+    if (q.chamasAFerem(j.x, j.z)) {
       r.dano += this.defs.fogo.dano_por_s * dt;
       r.causa ??= 'fogo';
     }

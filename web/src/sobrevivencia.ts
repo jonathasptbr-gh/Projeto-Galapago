@@ -83,6 +83,8 @@ export interface Sobrevivencia {
   vida(): number;
   /** E4: dano direto (mordida); o fogo acende a queimadura (E1b). */
   ferir(dano: number, causa: 'predador' | 'fogo'): void;
+  /** Ganhou a habilidade FOGO: a queimadura em curso acaba. */
+  apagarQueimadura(): void;
   /** E4: comer a presa (o `comer` do E2, sem veneno). */
   reporFome(q: number): void;
   /** E5 + E1b: velocidade, pulo, sprint e bloqueios no corpo (desligada, o de sempre). */
@@ -1039,6 +1041,7 @@ export function criarSobrevivencia(opts: {
       if (causa === 'fogo') nec.queimar();
       else if (nec.ferir(dano, causa)) morrer();
     },
+    apagarQueimadura: () => { nec.queimaduraS = 0; },
     reporFome(q) {
       // E3d: a presa pela dieta (a herbívora não aproveita carne; a carnívora aproveita mais).
       const v = q * aproveitamento(dieta, 'presa');

@@ -183,6 +183,10 @@ describe('E3c: no chão, bom e podre', () => {
     expect(em(bom + 0.05).destaque).toBe(0);
     // ainda no ciclo (maduro na árvore pelo calendário): a queda fica guardada e ele não volta ao galho
     expect(q.tamanho).toBe(1);
+    // R26: voltando o tempo para antes da queda, ele está no galho; andando de novo, cai no mesmo dia
+    for (const dias of [-0.001, -0.5, -1]) expect(em(dias)).toEqual(estadoAgora(fen, t0 + dias / DIAS_POR_ANO, s, 1, 2));
+    expect(em(-0.001).fase).toBe('maduro');
+    expect(em(0.1).fase).toBe('chao');
   });
 
   it('o caído sozinho (comível) também apodrece em 2–3 dias; a pinha segue o calendário antigo', () => {

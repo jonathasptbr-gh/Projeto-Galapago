@@ -303,7 +303,7 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 - **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela.
 - **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
-- **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores sobre uma célula em chamas, no chão ou no bote que passa por cima ([presa e fogo](fauna.md#presa-e-fogo-e4)). A microfauna queima nela e foge do impacto do tiro.
+- **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores sobre uma célula em chamas, no chão ou no bote que passa por cima ([presa e fogo](fauna.md#presa-e-fogo-e4)). A criatura com a habilidade FOGO [não se queima](criatura.md#sobrevivência-e1). A microfauna queima nela e foge do impacto do tiro.
 - **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, grama que encurta até o toco (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
 
 Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).

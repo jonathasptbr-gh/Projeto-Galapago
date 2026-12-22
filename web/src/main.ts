@@ -43,7 +43,7 @@ import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
 import {
-  type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, pontoVisto, resolverToque, seletorInicial,
+  type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, marcaValida, pontoVisto, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
@@ -1578,12 +1578,15 @@ let perigoView: PerigoView | null = null;
 /** O chão está em chamas no ponto de mundo? */
 const queimandoEm = (x: number, z: number): boolean =>
   !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
+/** As chamas dali a ferem? A pergunta única do dano, do sono e do passeio: com a habilidade FOGO, não. */
+const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
 /** E4: as consultas do perigo, em ponto de mundo (células). */
 const mundoDoPerigo: MundoDoPerigo = {
   livre: (x, z) =>
     !!mundo && mundo.andavel({ x: Math.floor(x - origemMundo.x), y: Math.floor(z - origemMundo.y) }, 'superficie') &&
     profundidadeAguaEm(x, z) < PROF_NADO,
   queimando: queimandoEm,
+  chamasAFerem,
   altura: (x, z) => alturaCorpoEm({ x, z }),
   // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
   mata: (x, z) => particulas?.coberturaEm(x, z) ?? 0,
@@ -2462,7 +2465,8 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   toqueSolto = null;
   const ponto = solto ? solto.ponto : pontoEvento;
   const tocaveis = solto ? solto.tocaveis : tocaveisAgora(ponto);
-  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX, corpo.emRota());
+  const destino = solto ? solto.destino : destinoDoCaminho(); // R42
+  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX, !!destino);
   if (r.acao === 'nada') return;
   if (!sobrevivencia.comando(r.acao)) return;
   // E3b: o toque no próprio animal a faz deitar (com sono) ou acordar.
@@ -2488,8 +2492,7 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
   corpo.tiroComElemento = comFogo;
   // a fome é gasta no disparo (`tiro:disparo`, no laço): a carga desfeita não custa nada
-  const destino = r.id === '' ? corpo.rota[corpo.rota.length - 1] : undefined; // R42
-  corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], destino } as ComandoCorpo, mundo, alvos);
+  corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], destino: r.id === '' ? destino : undefined } as ComandoCorpo, mundo, alvos);
 }
 
 /**
@@ -2527,7 +2530,16 @@ function naTelaMundo(x: number, y: number, z: number): boolean {
   return Math.abs(_vTela.x) <= 1 && Math.abs(_vTela.y) <= 1 && _vTela.z <= 1;
 }
 /** E2b: o ponto e os tocáveis do instante em que o dedo do toque saiu. */
-let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; t: number } | null = null;
+let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; destino: Vec2 | null; t: number } | null = null;
+/** R42: o fim do caminho em que ela está agora, ou `null`. */
+function destinoDoCaminho(): Vec2 | null {
+  return corpo?.emRota() ? { ...corpo.rota[corpo.rota.length - 1] } : null;
+}
+/** Um traço começou: a câmera volta a seguir o caminho, e o toque de antes dele já não atira para o caminho velho. */
+function comecouTraco(): void {
+  cameraAuto.tracoNovo();
+  if (toqueSolto) toqueSolto.destino = null;
+}
 
 /** E2b: liga ou desliga uma habilidade do seletor (e grava). */
 document.getElementById('chamarBichos')?.addEventListener('click', () => perigoView?.chamar());
@@ -2735,6 +2747,7 @@ function trocarHabilidade(h: Habilidade): void {
   habilidades = { ...habilidades, [h]: !habilidades[h] };
   gravarPreferencia(chaveHabilidade(h), habilidades[h] ? '1' : '0');
   hud.setHabilidades(habilidades);
+  if (imuneAoFogo(habilidades)) sobrevivencia.apagarQueimadura();
 }
 
 /**
@@ -2855,7 +2868,7 @@ function rebasearJanela(dx: number, dz: number): void {
   // o toque que ainda espera virar evento e os bichos mirados também são locais
   for (const p of [
     ...bichosAlvo.map((b) => b.pos),
-    ...(toqueSolto ? [toqueSolto.ponto, ...toqueSolto.tocaveis.flatMap((t) => [t.pos, t.visto])] : []),
+    ...(toqueSolto ? [toqueSolto.ponto, toqueSolto.destino, ...toqueSolto.tocaveis.flatMap((t) => [t.pos, t.visto])] : []),
   ]) {
     if (!p) continue;
     p.x -= dx * PX;
@@ -4491,14 +4504,14 @@ function onMove(e: PointerEvent): void {
       gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
       gestoPontosMundo = [];
       gestoIndice = 0;
-      cameraAuto.tracoNovo();
+      comecouTraco();
       gestos.recomecar(p, quandoFoi(e));
       tracoStarted = false;
     }
   }
   const desenhava = gestos.desenhando();
   gestos.mover(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
-  if (!desenhava && gestos.desenhando()) cameraAuto.tracoNovo();
+  if (!desenhava && gestos.desenhando()) comecouTraco();
   // Aqui NÃO se refaz a rota: o laço chama `livePath()` uma vez por quadro. Um
   // `livePath` por evento de ponteiro repetia Douglas-Peucker + limpeza +
   // marcas dezenas de vezes no mesmo quadro e deixava o arrasto pesado.
@@ -4514,7 +4527,7 @@ function onUp(e: PointerEvent): void {
   // janela do duplo, e o bicho anda nesse meio tempo).
   if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando()) {
     const ponto = mundoDeTela({ x: e.clientX, y: e.clientY });
-    toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), t: nowMs() };
+    toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), destino: destinoDoCaminho(), t: nowMs() };
   }
   processar(gestos.soltar(e.pointerId, { x: e.clientX, y: e.clientY }, t));
   // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
@@ -4600,7 +4613,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       (correSobreAgua() ? 1 : fatorVau(profundidadeAguaEm(origemMundo.x + x / PX, origemMundo.y + y / PX))),
     ganhoEnergia: (x, y) =>
       superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 0,
-    emChamas: (x, y) => queimandoEm(origemMundo.x + x / PX, origemMundo.y + y / PX),
+    emChamas: (x, y) => chamasAFerem(origemMundo.x + x / PX, origemMundo.y + y / PX),
   };
 
   // Jogo novo depois da brotação (dia 9 da primavera, 9 h): copa já cheia.

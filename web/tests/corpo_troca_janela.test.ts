@@ -22,6 +22,7 @@ const POSICAO: Record<string, (c: Corpo, p: Ponto) => void> = {
   },
   impactos: (c, p) => { c.impactos = [p(), p()]; },
   esbarraoEm: (c, p) => { c.esbarraoEm = { de: p(), arvore: p() }; },
+  _cargaPonto: (c, p) => { c._cargaPonto = p(); },
   _tracoCorte: (c, p) => { c._tracoCorte = { n: 1, de: p() }; },
   _tracoFeito: (c, p) => { c._tracoFeito = { n: 1, fim: p() }; },
   _puloDecolagem: (c, p) => { c._puloDecolagem = p(); },

@@ -15,10 +15,11 @@ const HORA = 3600;
 
 interface HoraPassada { dt: number; clima: ReturnType<Clima['atualizar']>; estacao: number }
 
-/** As horas de clima até `segundos` do calendário, desde o começo do jogo ou `DIAS_ATRAS` antes. */
+/** As horas de clima até `segundos` do calendário, desde o começo do jogo ou `DIAS_ATRAS` antes (com o tempo para trás do começo, sempre `DIAS_ATRAS`). */
 function* horasAte(segundos: number, calendario: CalendarioConfig, clima: ClimaConfig): Generator<HoraPassada> {
   const c = new Clima(clima);
-  for (let s = Math.max(segundosDoJogoNovo(calendario), segundos - DIAS_ATRAS * 24 * HORA); s < segundos; s += HORA) {
+  const novo = segundosDoJogoNovo(calendario), antes = segundos - DIAS_ATRAS * 24 * HORA;
+  for (let s = segundos < novo ? antes : Math.max(novo, antes); s < segundos; s += HORA) {
     const dt = Math.min(HORA, segundos - s);
     const e = new Tempo(calendario, { segundos: s + dt / 2 }).estado();
     yield { dt, clima: c.atualizar(e), estacao: e.estacao };
@@ -27,7 +28,7 @@ function* horasAte(segundos: number, calendario: CalendarioConfig, clima: ClimaC
 
 /** Põe em `superficie` o chão da hora `segundos`. */
 export function superficieNaVolta(superficie: Superficie, segundos: number, calendario: CalendarioConfig, clima: ClimaConfig): void {
-  if (segundos > segundosDoJogoNovo(calendario)) superficie.reconstituir(horasAte(segundos, calendario, clima));
+  if (segundos !== segundosDoJogoNovo(calendario)) superficie.reconstituir(horasAte(segundos, calendario, clima));
 }
 
 /** A neve nas copas (0..1) na hora `segundos`. */

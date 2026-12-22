@@ -3,11 +3,12 @@ import perigoJson from '../../dados/perigo.json';
 import necJson from '../../dados/necessidades.json';
 import acoesJson from '../../dados/acoes.json';
 import { Perigo, corridaMaxima, passoDoPerigo, velocidadeDoPredador, type ConsultasPerigo, type DefsPerigo, type JogadorPerigo } from '../src/sim/perigo';
+import { imuneAoFogo } from '../src/sim/marca';
 import { Necessidades, fraseDaMorte, type DefsNecessidades } from '../src/sim/necessidades';
 
 const DEFS = perigoJson as unknown as DefsPerigo;
 const DT = 1 / 60;
-const TUDO_LIVRE: ConsultasPerigo = { livre: () => true, queimando: () => false };
+const TUDO_LIVRE: ConsultasPerigo = { livre: () => true, queimando: () => false, chamasAFerem: () => false };
 
 /** O lobo parado em (0, 0). */
 const lobo = (o: Partial<JogadorPerigo> = {}): JogadorPerigo => ({
@@ -69,10 +70,23 @@ describe('perigo (E4)', () => {
     expect(p.presa).toBeNull();
   });
 
+  it('R42: com a habilidade FOGO ela não se queima; a presa, sim', () => {
+    for (const fogo of [true, false]) {
+      const imune = imuneAoFogo({ fogo });
+      expect(imune).toBe(fogo);
+      const p = soPresa(2), q: ConsultasPerigo = { livre: () => true, queimando: () => true, chamasAFerem: () => !imune };
+      p.passo(DT, 1, lobo(), { ...TUDO_LIVRE });
+      const r = p.passo(DT, 1, lobo(), q);
+      expect(r.eventos).toContain('presa:queimou');
+      expect(r.dano > 0).toBe(!fogo);
+      expect(r.causa).toBe(fogo ? null : 'fogo');
+    }
+  });
+
   it('o fogo queima quem está nele: tira vida por segundo e mata com "QUEIMADO"', () => {
     const p = new Perigo(DEFS, 1);
     p.proxPresa = 1e9;
-    const q: ConsultasPerigo = { livre: () => true, queimando: () => true };
+    const q: ConsultasPerigo = { livre: () => true, queimando: () => true, chamasAFerem: () => true };
     const r = p.passo(1, 1, lobo(), q);
     expect(r.dano).toBeCloseTo(DEFS.fogo.dano_por_s, 6);
     expect(r.causa).toBe('fogo');
@@ -93,7 +107,7 @@ describe('perigo (E4)', () => {
 
   it('desligada, nada aparece e nada queima', () => {
     const p = soPresa(5);
-    const q: ConsultasPerigo = { livre: () => true, queimando: () => true };
+    const q: ConsultasPerigo = { livre: () => true, queimando: () => true, chamasAFerem: () => true };
     for (let t = 0; t < 300; t += 0.1) {
       const r = passoDoPerigo(false, p, 0.1, 60, lobo(), q);
       expect(r).toEqual({ dano: 0, causa: null, fome: 0, eventos: [] });

@@ -58,6 +58,17 @@ describe('o chão ao recarregar', () => {
     expect(vistas).toBeGreaterThan(0);
   });
 
+  it('R26: com o tempo voltado para antes do começo, o inverno de lá também tem neve', async () => {
+    const { neveDaCopaNaVolta, superficieNaVolta } = await import('../src/sim/superficie_volta');
+    const dias = [-20, -15, -10, -5], neve = dias.map((dia) => {
+      const s = new Superficie(CFG, mapa());
+      superficieNaVolta(s, dia * DIA, calendario as never, climaJson as never);
+      return s.neveEm(1.2, 10.4);
+    });
+    expect(Math.max(...neve)).toBeGreaterThan(0.1);
+    expect(Math.max(...dias.map((dia) => neveDaCopaNaVolta(dia * DIA, calendario as never, climaJson as never, folhagemJson)))).toBeGreaterThan(0.1);
+  });
+
   it('o jogo novo começa com o chão limpo', async () => {
     const { superficieNaVolta } = await import('../src/sim/superficie_volta');
     const s = new Superficie(CFG, mapa());

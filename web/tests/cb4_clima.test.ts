@@ -11,6 +11,7 @@ import { arvoresDeFrutoPerto, atualizarFrutos, balancarArvores, criarCamadasFrut
 import { criarNuvens } from '../src/nuvens';
 import { Particulas, intensidadesDe } from '../src/particulas_view';
 import { Clima } from '../src/sim/clima';
+import { QUEDAS } from '../src/sim/derrubar';
 import { desfolhaGradual } from '../src/sim/folhagem';
 import { DIAS_POR_ANO, ESPECIES_FRUTO, PASSO_FRUTO, contagemVazia, novosBuffersFruto, pontosDoFruto, preencherFrutos } from '../src/sim/frutos';
 import { Tempo } from '../src/sim/tempo';
@@ -144,6 +145,7 @@ describe('as folhas que caem', () => {
 
 describe('o fruto derrubado entre dois passos do calendário', () => {
   it.each([0, 1, 2, 3])('segue desenhado, caindo ou no chão (espécie %i do registro)', (k) => {
+    QUEDAS.limpar(); // os casos dividem os mesmos lugares
     const saida: number[] = [];
     const ancoras = Array.from({ length: 24 }, (_, i) => [Math.cos(i) * 1.2, 3 + (i % 5) * 0.2, Math.sin(i) * 1.2]);
     pontosDoFruto({ especie: ESPECIES_FRUTO[k], ancoras, x: 0, y: 0, z: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, saida);
