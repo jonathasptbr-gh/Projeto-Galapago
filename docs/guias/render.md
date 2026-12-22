@@ -6,7 +6,7 @@ Otimização decidida fica fixa; a que uma etapa do [TESTE DE GPU](medicao.md#te
 
 ## O quadro
 
-Arquivos: `render.ts`, `nevoa_perto.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.ts`, `subir_atributo.ts`
+Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.ts`, `subir_atributo.ts`
 
 `Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem:
 
@@ -27,6 +27,16 @@ O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoCle
 **Remendar material:** `encadearRemendo` ([`remendo.ts`](../../web/src/remendo.ts)) roda o remendo anterior primeiro e soma um sufixo à chave do programa. Sem isso, dois materiais remendados em ordens diferentes disputariam o mesmo programa.
 
 Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): ele a congela. Os pré-passes encadeiam à mão por isso.
+
+## Névoa de perto
+
+Arquivos: `nevoa_perto.ts`
+
+**Regra do operador:** aproximar deixa a imagem mais nítida, nunca mais enevoada. Na altura de partida nada muda.
+
+- O caminho na névoa baixa tem piso no pitch de partida (`NEVOA_PISO_SENO`): deitar a câmera não a engrossa.
+- A névoa da hora e a bruma caem até `FORCA_PERTO`, e a névoa da cena começa `EMPURRA_CENA_PERTO` mais longe.
+- A neblina de verdade (chuva, tempestade, neblina, pântano) vale inteira de perto. Só o véu fraco de todo dia (`NEBLINA_FRACA_ATE`) alivia.
 
 ## Qualidade e modo
 

@@ -19,4 +19,5 @@ smoke e publicação em [guia web](../docs/guias/web.md).
 - [Mundo e relevo](../docs/guias/mundo.md)
 - [Flora e oficina](../docs/guias/flora.md)
 - [Criatura e gestos](../docs/guias/criatura.md)
+- [Fauna](../docs/guias/fauna.md)
 - [Roadmap](../docs/ROADMAP.md)

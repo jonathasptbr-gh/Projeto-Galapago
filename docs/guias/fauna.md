@@ -1,0 +1,261 @@
+# Fauna — bichos, cenário vivo, caçadores e presa
+
+Tudo o que se mexe sozinho além da criatura. O que falta está no [ecossistema](../conceito/ecossistema.md). O que ela faz com os bichos (marcar, atirar, morder, digerir) está na [criatura](criatura.md).
+
+| grupo | alimenta? | ataca? | sem a sobrevivência |
+|---|---|---|---|
+| [microfauna](#comida-mínima-e-microfauna-e3d) | sim | não | existe, foge, não é comida |
+| [cenário vivo](#cenário-vivo-e3e) | não | não | igual |
+| [caçadores](#caçadores-e4b-1) | não | sim | não existem |
+| [presa](#presa-e-fogo-e4) | sim | não | não existe |
+
+As regras são puras e testadas em Node; posições em metros de mundo. Na microfauna e no cenário vivo, lugar e sorteio saem do hash da célula: voltar acha os mesmos bichos. Caçador e presa são sorteados em volta dela e não ficam guardados.
+
+## Comida mínima e microfauna (E3d)
+
+Arquivos: `sim/microfauna.ts`
+
+Dados: `microfauna.json`
+
+**Comida é abundante e só varia de qualidade:** quanto mais comum, mais fraca (regra do operador). A `escada` diz o quanto cada item repõe, da grama à presa. A microfauna é cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
+
+| bicho | onde | como se pega | foge para |
+|---|---|---|---|
+| nuvem de insetos | campo, beira, mata, tronco caído antigo | passando | não foge |
+| cigarra | mata e campo | passando | não foge |
+| rato | campo e mata | bote ou corrida | a toca, um disco escuro |
+| pássaro | campo, beira e mata, no chão ou na copa | bote ou corrida | voa e pousa longe, à vista |
+| sapo | margem aberta | bote ou corrida | a água, onde mergulha |
+| peixe | raso do lago e do rio | bote ou corrida | junco ou mato na água; senão, o fundo |
+
+- **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta. A caminhada não pega ninguém que foge; nadando, nada se pega.
+- **Mira do bote:** sem marca, ele mira o bicho mais perto num cone à frente, onde ele vai estar no pouso (`mira_cone_graus`).
+- **Quem come:** inseto e cigarra, só com fome; o que foge é comido mesmo com ela saciada. Os dois só se a [dieta](criatura.md#comer-beber-dormir-e-afinidade-e3b) come bicho.
+
+**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat, a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
+
+- **Leitura aos poucos:** no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo, as mais perto primeiro. A busca do lugar do sapo e do peixe para no meio e segue no quadro seguinte.
+
+**Conferir:** ⚙ › SOBREVIVÊNCIA › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **LEVAR AOS BICHOS**. O registro traz `microfauna`, com o custo da leitura. Teste `e3d_microfauna.test.ts`.
+
+**Armadilhas:**
+
+- Lagostim e lagartixa saíram por decisão do operador; não voltam.
+- Ler o anel inteiro num quadro travava a abertura; quase todo o custo era a busca do junco. Consulta nova por célula entra no limite de leituras.
+- Abertos no [roadmap](../ROADMAP.md#bugs): B63 (cratera que muda a água) e B66 (primeira busca do esconderijo do peixe).
+
+## Volta e abrigo da microfauna
+
+Arquivos: `sim/clima_fauna.ts`
+
+- **Volta quando é seguro** (bloco `volta`): ela longe, ou parada e escondida, sem correr nem pular. Sapo e peixe reaparecem em casa.
+- **Rato e pássaro demoram a confiar:** o rato sai da toca depois de um tempo e volta a pé, em arrancadas com pausas. O pássaro espera onde pousou e volta em voos curtos; longe de casa, os dois se assustam de mais longe.
+- **Ela está escondida** parada sob copa cheia, árvore caída, moita ou junco (`escondidaAgora`, em [`main.ts`](../../web/src/main.ts)).
+
+**Clima** (bloco `clima`): cada espécie tem um fator para chuva, tempestade, vento, neve, neblina e calor. A presença é o produto deles, e cada bicho tem um limiar fixo: abaixo, se abriga. A presença anda devagar, então a saída e a volta se espalham.
+
+- O bicho do chão vai à toca sem pressa; o pássaro voa para dentro de uma copa ou para longe; o voador desce e some na vegetação.
+- Quem nasce no anel com clima ruim já nasce abrigado. Sapo e peixe não ligam para o clima.
+- O cenário vivo usa a mesma tabela.
+
+**Conferir:** ⚙ › TEMPO E CLIMA › CLIMA. Teste `r18c_microfauna_refinada.test.ts`. Aberto no [roadmap](../ROADMAP.md#bugs): B61 (vagalumes na chuva).
+
+**Armadilhas:**
+
+- O pouso da fuga já virou a casa nova, e o pássaro nunca voltava. A casa é sempre a da célula.
+
+## Reação a pulo, vento e habilidade
+
+Arquivos: `sim/abalo.ts`
+
+Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): pouso do pulo, pouso do bote, fogo, água, cratera e vento. O `main` junta os do quadro (`abalar`) e a microfauna e o cenário vivo os leem.
+
+- **No chão:** o bicho corre ao refúgio dele, se fica mais longe do susto que ele; senão, ao primeiro abrigo do lado de fora (`abrigoParaEsconder`); senão, para longe, à vista.
+- **Em cheio vira comida:** o pulo ou o bote em cima do bicho do chão o pega.
+- **Fogo** queima quem fica perto do impacto ou em célula em chamas, menos o escondido, o da água e o do alto. O queimado não alimenta e volta: a microfauna como o comido, o cenário vivo em `volta_queimado_s`.
+- **Água e cratera** só espantam.
+- **Vento** leva os voadores: a nuvem se desfaz e se estica; depois do vento, fica um tempo parada, volta devagar e se junta. O pássaro levanta voo a favor dele.
+
+**Conferir:** teste `r18_microfauna_reage.test.ts`.
+
+**Armadilhas:**
+
+- A lista de abalos tem teto por quadro e se apaga no fim de `quadroDoCenario`: quem lê depois não vê nada.
+
+## Pássaro
+
+- **Voo em arco** (`VooAve`): sobe, atravessa e pousa, acelerando na saída e freando na chegada. O corpo aponta para onde vai: subindo bate as asas, descendo plana.
+- **No chão nunca fica parado:** bica, saltita ou dá uns pulinhos com batida de asa, perto do lugar dele (bloco `ave`). No poleiro, só vira a cabeça.
+- **Bicada dividida** (`BICADA`): parte o corpo inclina, parte a cabeça desce no pescoço. Só a cabeça, ela descolava do corpo.
+- **Espécie pelo bioma** (`AVES`): cada um tem as suas, com ventre claro, asa escura e uma mancha. No chão pousa no alto do capim, senão o capim o cobre.
+
+**Conferir:** teste `r18d_bicada_tamanho.test.ts`.
+
+## Peixe e sapo
+
+**Peixe** (bloco `peixe_rio` e `raso_*`):
+
+- **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume.
+- **No rio** fica parado contra a corrente forte, com a cauda na velocidade da água e o cardume em fila; no rio calmo nada como no lago.
+- **Assustado,** vai ao ponto com junco, taboa, arbusto ou capim alto na água, se o caminho não passa por ela. Nunca à margem limpa. A busca é uma por célula e antecipada.
+- **Aparece e some aos poucos,** fundo e transparente. O pego some na hora.
+
+**Sapo:** fica na margem de lama ou cascalho, com água visível perto; sem margem aberta, na linha d'água ao lado do junco. Sem os dois, a célula não tem sapo. Dá um pulinho de vez em quando.
+
+Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
+
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro.test.ts`, `b51c_peixes_sapos.test.ts` e `b51d_peixes_rio.test.ts`.
+
+**Armadilhas:**
+
+- Anel desenhado por cima da água foi recusado: piscava sobre peixe que não se via.
+- O avanço do arranque fica somado. Voltar a zero fazia o peixe pular para trás.
+- O rio é estreito: com a folga do lago (`raso_borda_m`), nenhum rio tinha peixe.
+
+## Desenho da microfauna
+
+Arquivos: `microfauna_view.ts`, `bichos_forma.ts`
+
+Quatro chamadas no máximo: pontos, formas, buracos e água.
+
+![Peixe nadando e sapo, no palco](../estudos/b51c/b51c_palco.png)
+
+- **Formas:** uma malha só tem todos os desenhos (`geometriaDasFormas`); a instância escolhe o dela em `aPose.x` e o resto colapsa num ponto. Pose e cor vêm por instância; patas e cauda se mexem no vértice, pelo osso (`aOsso`, `GLSL_BICHO_ANIMA`).
+- **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada no leito, depois da lâmina.
+- **Tamanho de leitura** (`PISO_LEITURA`): o bicho não fica menor que um piso, fixo em qualquer altura da câmera, senão some na tela.
+- **Pontos:** nuvem de insetos, e a cigarra de longe.
+
+**Conferir:** etapa `microfauna` do [TESTE DE GPU](medicao.md#teste-de-gpu). Testes `b51b_r18b_bichos.test.ts` e `r18e_esquilo_rato.test.ts`.
+
+**Armadilhas:**
+
+- O piso já encolheu com a câmera baixa: de longe o pássaro parecia maior que de perto. O operador escolheu o tamanho de longe.
+- Forma nova soma triângulos em toda instância, porque a malha é uma só.
+- O peixe leva só metade da névoa: na câmera ortográfica ela é um véu igual e apagava o dorso.
+
+## Cenário vivo (E3e)
+
+Arquivos: `sim/cenario_vivo.ts`, `cenario_vivo_view.ts`
+
+Dados: `cenario_vivo.json`
+
+Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com células e tetos próprios.
+
+| ser | quando e onde |
+|---|---|
+| vagalume | noite, na beira e no raso, em enxame; nenhum no inverno |
+| borboleta | dia, em lugar com mancha florida; nenhuma no inverno |
+| libélula | dia, sobre o raso e a beira; nenhuma no inverno |
+| esquilo | dia, na mata, ao pé de uma árvore |
+
+**Esquilo:** foge de quem chega, de bicho que foge perto e de abalo. Ninguém o pega.
+
+- Corre até a casca do tronco, do lado em que está, e sobe colado nela até logo abaixo do primeiro galho da árvore real (`galhoDaArvore`). Ali entra num **buraco** que aparece e some.
+- Seguro, sai pelo mesmo buraco, desce de cabeça para baixo e volta em arrancadas com pausas.
+
+**Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
+
+- **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira.
+- **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
+
+**Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.
+
+- **Vagalume** é um disco de borda suave de tamanho fixo na tela: em tamanho de mundo sumia na câmera alta.
+- **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
+- **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
+
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo.test.ts`, `ac19_picos_cpu.test.ts` e `r17_detalhe_cenario.test.ts`.
+
+**Armadilhas:**
+
+- Inseto grande demais foi recusado pelo operador: destaque é cor, não tamanho.
+- O esquilo já subiu a uma altura fixa e saía pelo topo da árvore baixa. O limite é o galho da árvore.
+- Aberto no [roadmap](../ROADMAP.md#bugs): B62 (esquilo erra o tronco).
+
+## Caçadores (E4b-1)
+
+Arquivos: `sim/cacadores.ts`, `sim/perigo.ts`, `perigo_view.ts`
+
+Dados: `perigo.json`
+
+Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no ritmo**, sem ícone (regra do operador). Há no máximo um de cada, e só com a sobrevivência ligada.
+
+- **Carnívoro solitário:** escuro, na mata.
+- **Herbívoro de manada:** maior, pardo, com chifres e a manada em volta, junto da água.
+- Aparecem a uma distância que a deixa fora da área deles (`lugar_m`), e somem quando ela se afasta do lugar. Às vezes têm cria ali.
+- **Área:** em volta do lugar ele age; fora dela, recua e a ignora. O carnívoro faminto caça um pouco além.
+
+| motivo | o que se vê |
+|---|---|
+| fome (só o carnívoro) | agachado e parado; rasteja; dá o bote com a carga na metade do tempo; depois persegue, acerte ou não |
+| território | trota rodeando entre ela e o lugar; se ela fica, esbarra; se ela sai, vigia da borda |
+| disputa | corre direto à presa e come; só esbarra se ela está em cima da comida |
+| cria | alto e parado entre ela e o lugar; se ela insiste, investe |
+| herbívoro | avisa (cabeça baixa, pata cavando); se ela recua, acalma; senão investe reto, descansa e avisa de novo |
+
+- **Prioridade:** cria, disputa, fome, território. O herbívoro não usa fome nem disputa; ferido, investe na hora.
+- **Corrida do carnívoro:** uma fração da corrida máxima dela (`fracao_da_corrida_dela`), em qualquer fase. Só a alcança desprevenida. O fôlego acaba e ele desiste.
+- **Fome:** sobe com o tempo e cai quando ele come ou morde na caça.
+
+![A zona vermelha da investida, enchendo](../estudos/cacadores/zona_investida.jpg)
+
+**Zona vermelha:** todo ataque mostra no chão onde vai cair, e a carga enche até o golpe. O dano, o raio e o preparo de cada um estão em `ataques` e `investida`.
+
+| ataque | como escapa |
+|---|---|
+| mordida: círculo onde ela está, com ela devagar | andar |
+| salto: círculo onde ela estava no começo da carga; na perseguição, só com ela em movimento | sair antes de encher |
+| esbarrão: linha que passa dela | sair da linha |
+| investida do herbívoro: linha longa | pulo de lado |
+
+- No ar ninguém a acerta. O golpe que acerta empurra e atordoa um instante.
+- **A defesa dela** (`criatura.dano`): fogo, bote, esbarrão e mordida no marcado. O fogo o afugenta; com pouca vida ele foge; sem vida, morre e outro demora a aparecer.
+
+**Conferir** (⚙ › SOBREVIVÊNCIA): **CARNÍVORO PERTO**, **HERBÍVORO PERTO** e **MOTIVO**, que força o motivo do carnívoro (CRIA vale também para o herbívoro; DISPUTA chama a presa). O registro traz `perigo.cacadores`. Teste `e4b_cacadores.test.ts`.
+
+**Armadilhas:**
+
+- O predador genérico deu lugar aos dois. Do bloco `predador` de `perigo.json` valem só a corrida e o rosnado.
+
+## Saídas além de fugir e lutar (E4b-2)
+
+Regra em `Cacadores.saidas`, números em `cacadores.saidas` e `cacadores.dieta`. Valem quando ele está agressivo; indo à comida, não.
+
+- **Ceder a comida:** o carnívoro com fome larga ela pela comida que ela deixou para trás: a presa, o fruto marcado ou a carne do teste. Segurar a comida não vale.
+- **Esconder-se:** parada no abrigo, só é percebida de muito perto. Ele perde a pista e recua.
+- **Usar o terreno.** Sem alcançá-la, ele encara da borda e desiste. O golpe que já carregava não chega.
+
+| obstáculo | barra |
+|---|---|
+| água onde ela nada | os dois, que recuam na hora |
+| água acima de `terreno.agua_m`, ainda de pé | carnívoro |
+| degrau alto, com ela em cima; rampa suave não | herbívoro |
+| tronco-ponte sob ela | os dois |
+| fogo entre os dois | os dois |
+
+- **Intimidar:** ficar firme perto dele, sem recuar. Ele sorteia ceder a cada segundo. A chance sobe com o porte e a vida dela e com o rosnado; cai com a fome dele e perto do lugar, e quase some perto da cria. O carnívoro cede menos à herbívora e mais à carnívora. Se quase cede, hesita um instante.
+- **Trato pela dieta**, só do carnívoro:
+
+| dieta dela | trato | caça por fome | poupa |
+|---|---|---|---|
+| herbívora | presa | com fome média | nunca |
+| onívora | meio | com muita fome | quase morta, se ele não está faminto |
+| carnívora | concorrente | nunca | ferida: briga e expulsa, não mata |
+
+Poupar vale na caça e no território, não na defesa da cria.
+
+**Conferir** (⚙ › SOBREVIVÊNCIA): **OFERECER COMIDA**, **ESCONDER PERTO DO CARNÍVORO**, **TERRENO: ÁGUA OU PONTE**, **INTIMIDAR: FICAR FIRME** e **TRATO PELA DIETA**. Teste `e4b2_saidas.test.ts`.
+
+## Presa e fogo (E4)
+
+Números no bloco `presa` de [`perigo.json`](../../dados/perigo.json); regra em [`perigo.ts`](../../web/src/sim/perigo.ts).
+
+- **Presa** (bolinha clara): aparece de tempos em tempos perto dela e vaga devagar. Com ela perto, foge depressa e cansa: o trote não a alcança na fuga, a corrida sim. A bola de pelo só a alcança cansada. Encostar nela é comê-la.
+- Contorna obstáculo com desvios curtos, não entra em água funda e some longe, com o tempo ou no fogo.
+- **Fogo:** [célula em chamas](clima.md#fogo) queima a presa e acende a queimadura [dela](criatura.md#sobrevivência-e1).
+
+**Conferir:** ⚙ › SOBREVIVÊNCIA › **CHAMAR PREDADOR E PRESA** e **PREDADOR PERTO**. O registro traz `perigo`.
+
+**Armadilhas:**
+
+- `fogo.dano_por_s` só liga a queimadura: mudar o valor não muda o dano, que é `queimadura_vida_s` em `necessidades.json`.

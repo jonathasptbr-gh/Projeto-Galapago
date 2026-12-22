@@ -2,7 +2,7 @@
 
 Estado: aberto
 
-Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, microfauna, cenário vivo e os dois caçadores do esqueleto) está nos guias da [criatura](../guias/criatura.md) e da [flora](../guias/flora.md).
+Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, microfauna, cenário vivo e os dois caçadores do esqueleto) está nos guias da [fauna](../guias/fauna.md) e da [flora](../guias/flora.md).
 
 ## Teia de fauna (itens 7 a 9, a validar com o operador)
 
@@ -14,7 +14,7 @@ Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, 
 
 ## Microfauna (item 6)
 
-- Já reage a clima, fogo e habilidades ([guia](../guias/criatura.md)). Falta ter mais espécies por habitat (girinos, por exemplo).
+- Já reage a clima, fogo e habilidades ([guia](../guias/fauna.md)). Falta ter mais espécies por habitat (girinos, por exemplo).
 - Continua cenário, não NPC: comportamento mínimo, ponto ou forma simples de longe, população que nunca zera.
 
 ## Mundo que se lembra (item 10)

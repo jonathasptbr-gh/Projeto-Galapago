@@ -87,10 +87,9 @@ export const MD_FORA_DE_DOCS = new Set([
 ]);
 /** Teto fixo de linhas dos .md fora de docs/ que já estão no formato novo (estritos). */
 export const TETO_FIXO = new Map([['AGENTS.md', 90], ['CLAUDE.md', 8]]);
-/** H2 do roadmap, nesta ordem; 'Blocos fechados' é opcional. */
+/** H2 do roadmap, nesta ordem. */
 export const H2_ROADMAP = ['Agora', 'Decisões pendentes', 'Bugs', 'Esqueleto', 'Acabamento', 'Músculo', 'Pele',
-  'Estacionamento', 'Regras da lista', 'Blocos fechados', 'Fora do roadmap'];
-const H2_OPCIONAIS = new Set(['Blocos fechados']);
+  'Estacionamento', 'Regras da lista', 'Fora do roadmap'];
 export const ROADMAP_BYTES = 15 * 1024;
 const MAX_LINHA = 300;
 const MAX_ANEXO = 250 * 1024;
@@ -117,14 +116,11 @@ const globRegex = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').r
   .replace(/\?/g, '[^/]').replace(/\0/g, '(?:.*/)?') + '$');
 
 /**
- * `opcoes`: `legado` (Set de caminhos ou pastas `x/` que ainda não estão no
- * formato novo: isentos de ESTRUTURA, ESTUDO, CONCEITO e ORFAOS),
- * `externos` (nomes que o doc cita e o repositório não tem), `codigo` (Map
- * caminho → texto do corpus) e `avisos` (array onde caem ESPELHO, DADOS e o
- * IDENT dos não estritos).
+ * `opcoes`: `externos` (nomes que o doc cita e o repositório não tem),
+ * `codigo` (Map caminho → texto do corpus) e `avisos` (array onde cai o IDENT
+ * dos não estritos, as portas de pasta).
  */
 export function verificar(arquivos, caminhos, opcoes = {}) {
-  const legado = opcoes.legado ?? new Set();
   const externos = opcoes.externos ?? new Set();
   const codigo = opcoes.codigo ?? new Map();
   const avisos = opcoes.avisos ?? [];
@@ -135,7 +131,6 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
     if (!arquivos.has(arquivo)) erro('OBRIGATORIO', arquivo, 1, 'arquivo obrigatório ausente');
     return arquivos.get(arquivo) ?? '';
   };
-  const emLegado = f => legado.has(f) || [...legado].some(l => l.endsWith('/') && f.startsWith(l));
   const docsMd = [...arquivos.keys()].filter(f => f.startsWith('docs/') && f.endsWith('.md'));
 
   // LINK e ANCORA; guarda os destinos locais para o ORFAOS.
@@ -166,7 +161,7 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
     }
   }
 
-  // MAPA: cada docs/**/*.md uma vez, na subseção do seu tipo; ORCAMENTO pelo `(≤N)`.
+  // MAPA: cada docs/**/*.md uma vez, na subseção do seu tipo e com teto `(≤N)`, que o ORCAMENTO cobra.
   const contrato = 'AGENTS.md', agentes = ler(contrato);
   const mapa = semBlocos(agentes).match(/^### Mapa documental\n([\s\S]*?)(?=^#{1,3} |$(?![\s\S]))/m)?.[1] ?? '';
   if (!mapa) erro('MAPA', contrato, 1, 'seção ### Mapa documental ausente');
@@ -188,9 +183,10 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
   for (const arquivo of docsMd) {
     const vezes = listados.filter(x => x.arquivo === arquivo);
     if (vezes.length !== 1) { erro('MAPA', contrato, 1, `${arquivo}: deve aparecer uma única vez no mapa documental`); continue; }
-    if (!emLegado(arquivo) && !vezes[0].subsecao.startsWith(tipoEsperado(arquivo))) {
+    if (!vezes[0].subsecao.startsWith(tipoEsperado(arquivo))) {
       erro('MAPA', contrato, 1, `${arquivo}: vai na subseção "#### ${tipoEsperado(arquivo)}…" do mapa`);
     }
+    if (!tetos.has(arquivo)) erro('MAPA', contrato, 1, `${arquivo}: falta o teto \`(≤N)\` depois do link no mapa`);
   }
   for (const { arquivo } of listados.filter(x => x.arquivo.endsWith('.md'))) {
     if (!docsMd.includes(arquivo)) erro('MAPA', contrato, 1, `entrada não pertence ao inventário: ${arquivo}`);
@@ -209,20 +205,16 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
   if (!/^@AGENTS\.md[ \t]*$/m.test(claude)) erro('PONTEIRO', 'CLAUDE.md', 1, 'deve ter a linha `@AGENTS.md` (import do contrato)');
 
   // ESTRUTURA, ESTUDO, CONCEITO
-  for (const l of legado) {
-    if (!caminhos.has(l.replace(/\/$/, ''))) erro('ESTRUTURA', 'tools/docs_legado.txt', 1, `${l} não existe mais: tire-o da lista LEGADO`);
-  }
   const permitidoEmDocs = f => /^docs\/(?:ROADMAP|PROTOCOLO-AGENTES|AMBIENTE)\.md$/.test(f)
     || /^docs\/(?:guias|conceito)\/[^/]+\.md$/.test(f) || /^docs\/estudos\/[^/]+\/README\.md$/.test(f);
   for (const arquivo of arquivos.keys()) {
-    if (!arquivo.endsWith('.md') || emLegado(arquivo)) continue;
+    if (!arquivo.endsWith('.md')) continue;
     if (arquivo.startsWith('docs/') ? !permitidoEmDocs(arquivo) : !MD_FORA_DE_DOCS.has(arquivo)) {
       erro('ESTRUTURA', arquivo, 1, 'lugar não previsto para .md (AGENTS.md §Documentação: guia, conceito, estudo aberto, roadmap, método, máquina)');
     }
   }
   const tabelaConceito = arquivos.get('docs/conceito/README.md') ?? '';
   for (const arquivo of docsMd) {
-    if (emLegado(arquivo)) continue;
     const topo = arquivos.get(arquivo).split('\n').slice(0, 5).join('\n');
     if (/^docs\/estudos\/[^/]+\/README\.md$/.test(arquivo)) {
       const estado = topo.match(/^Estado:\s*(.+)$/m)?.[1].trim();
@@ -241,16 +233,13 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
 
   // ORFAOS: anexo em docs/ citado por algum .md e de até 250 KB.
   for (const f of caminhos) {
-    if (!f.startsWith('docs/') || f.endsWith('.md') || emLegado(f) || !opcoes.tamanhos?.has(f)) continue;
+    if (!f.startsWith('docs/') || f.endsWith('.md') || !opcoes.tamanhos?.has(f)) continue;
     let citado = citados.has(f);
     for (let pai = path.posix.dirname(f); !citado && pai !== 'docs'; pai = path.posix.dirname(pai)) {
       citado = [...(citados.get(pai) ?? [])].some(md => !estritos.has(md));
     }
     if (!citado) erro('ORFAOS', f, 1, 'anexo que nenhum .md cita: apague-o ou cite-o');
-    // As pastas de imagens dos guias antigos (docs/estudos/<pasta> sem README) ficam até a sessão do guia movê-las.
-    const pasta = path.posix.dirname(f);
-    const confere = !f.startsWith('docs/estudos/') || (caminhos.has(pasta + '/README.md') && !emLegado(pasta + '/README.md'));
-    if (confere && opcoes.tamanhos.get(f) > MAX_ANEXO) erro('ORFAOS', f, 1, `anexo de ${Math.round(opcoes.tamanhos.get(f) / 1024)} KB (teto 250 KB)`);
+    if (opcoes.tamanhos.get(f) > MAX_ANEXO) erro('ORFAOS', f, 1, `anexo de ${Math.round(opcoes.tamanhos.get(f) / 1024)} KB (teto 250 KB)`);
   }
 
   // CODIGO→DOC: caminhos de docs citados no código existem, com a âncora.
@@ -309,7 +298,7 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
     });
   }
 
-  // ESPELHO e DADOS (aviso): cada .ts de web/src e cada dados/*.json com uma seção dona.
+  // ESPELHO e DADOS: cada .ts de web/src e cada dados/*.json com uma seção dona.
   const fontes = [...caminhos].filter(f => /^web\/src\/.+\.ts$/.test(f)).map(f => f.slice('web/src/'.length));
   const dados = [...caminhos].filter(f => /^dados\/.+\.json$/.test(f)).map(f => f.slice('dados/'.length));
   const donos = { Arquivos: new Map(), Dados: new Map() };
@@ -324,8 +313,8 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
       for (const e of m[2].matchAll(/`([^`]+)`/g)) {
         const entrada = e[1].replace(/^(?:web\/src|dados)\//, '');
         const casam = universo.filter(f => globRegex(entrada).test(f));
-        if (!casam.length) aviso(m[1] === 'Arquivos' ? 'ESPELHO' : 'DADOS', arquivo, i + 1, `entrada sem arquivo: ${e[1]}`);
-        if (casam.length > MAX_GLOB) aviso(m[1] === 'Arquivos' ? 'ESPELHO' : 'DADOS', arquivo, i + 1, `glob largo demais (${casam.length} > ${MAX_GLOB}): ${e[1]}`);
+        if (!casam.length) erro(m[1] === 'Arquivos' ? 'ESPELHO' : 'DADOS', arquivo, i + 1, `entrada sem arquivo: ${e[1]}`);
+        if (casam.length > MAX_GLOB) erro(m[1] === 'Arquivos' ? 'ESPELHO' : 'DADOS', arquivo, i + 1, `glob largo demais (${casam.length} > ${MAX_GLOB}): ${e[1]}`);
         for (const f of casam) {
           if (!donos[m[1]].has(f)) donos[m[1]].set(f, []);
           donos[m[1]].get(f).push(`${path.posix.basename(arquivo)} §${titulo}`);
@@ -334,11 +323,10 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
     });
   }
   for (const [tipo, universo, regra] of [['Arquivos', fontes, 'ESPELHO'], ['Dados', dados, 'DADOS']]) {
-    if (!donos[tipo].size) continue; // nenhum guia anotado ainda
     for (const f of universo) {
       const d = donos[tipo].get(f) ?? [];
-      if (!d.length) aviso(regra, f, 1, 'sem seção dona');
-      if (d.length > 1) aviso(regra, f, 1, `dono duplo: ${d.join(' e ')}`);
+      if (!d.length) erro(regra, f, 1, 'sem seção dona');
+      if (d.length > 1) erro(regra, f, 1, `dono duplo: ${d.join(' e ')}`);
     }
   }
 
@@ -366,9 +354,8 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
     const r = 'docs/ROADMAP.md';
     if (Buffer.byteLength(roadmap) > ROADMAP_BYTES) erro('ROADMAP', r, 1, `${Buffer.byteLength(roadmap)} bytes (teto ${ROADMAP_BYTES})`);
     const h2 = [...semBlocos(roadmap).matchAll(/^## (.+)$/gm)].map(m => m[1].trim());
-    const esperadas = H2_ROADMAP.filter(h => !H2_OPCIONAIS.has(h) || h2.some(x => x.startsWith(h)));
-    if (h2.length !== esperadas.length || h2.some((h, i) => !h.startsWith(esperadas[i]))) {
-      erro('ROADMAP', r, 1, `as seções ## seguem a lista fixa: ${esperadas.join(', ')} (veio: ${h2.join(', ')})`);
+    if (h2.length !== H2_ROADMAP.length || h2.some((h, i) => !h.startsWith(H2_ROADMAP[i]))) {
+      erro('ROADMAP', r, 1, `as seções ## seguem a lista fixa: ${H2_ROADMAP.join(', ')} (veio: ${h2.join(', ')})`);
     }
     const agora = secao(roadmap, 'Agora');
     if (agora && agora.split('\n').filter(l => l.trim()).length > 8) erro('ROADMAP', r, 1, '§Agora passa de 8 linhas');
@@ -405,7 +392,6 @@ export function carregar(raiz) {
   }
   return {
     arquivos, caminhos, codigo, tamanhos,
-    legado: lista(raiz, 'tools/docs_legado.txt'),
     externos: lista(raiz, 'tools/docs_externos.txt'),
   };
 }

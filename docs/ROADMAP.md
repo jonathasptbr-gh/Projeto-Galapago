@@ -4,16 +4,16 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada mais muda na tela. Próximo: lote 9, os guias no formato novo, em 5 sessões; a última é a da criatura, da fauna e da arte, com o fechamento (9e).
-- Até o último lote, cada sessão de lote revisa, publica e abre a seguinte, uma por vez ([decisão 11](revisao/2026-12-19.md#decisões-do-operador-2026-12-19), do operador). Depois, a gerência abre até o número que ele puser aqui.
-- Em paralelo, sem sessão: o operador joga o esqueleto (E6).
+- A limpeza da revisão completa terminou: nenhum lote em andamento. O próximo é escolha do operador.
+- A gerência abre sessões até o número que o operador puser aqui; ainda não há número.
+- Sem sessão: o operador joga o esqueleto (E6).
 
 ## Decisões pendentes
 
-1. **Visibilidade (AC20):** quais das 8 propostas do [estudo](estudos/visibilidade/README.md) viram lote; o cruzamento com o MAPA DE TESTES da 0.1.213 já está lá. Espera o fim da limpeza.
+1. **Visibilidade (AC20):** quais das 8 propostas do [estudo](estudos/visibilidade/README.md) viram lote; o cruzamento com o MAPA DE TESTES da 0.1.213 já está lá.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Montanha:** as [10 decisões](conceito/montanha.md#decisões-para-o-operador) antes do bloco de montanha, junto da revisão da neve (5b).
-4. **Chaves de desempenho ainda abertas:** ficam como estão (decisão 1 da revisão); a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
+4. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
 5. **Pausa do relatório noturno:** o chão, as pegadas, a neve da copa e o fogo já param; a chuva enchendo as poças, o rastro na água e a folha molhada também param? Sem resposta, seguem andando.
 6. **Cor por vértice do chão (GRAM-09):** tirar a conta poupa ~0,3 ms por trecho novo do mapa (estimado) e muda 3–4 pixels isolados. Recomendado: tirar.
 7. **Corte de serra no tronco caído com galhos (`Troncos_caidos_1`):** fica ou vira só raiz partida? Tirar muda a imagem. Sem resposta, fica.
@@ -28,7 +28,7 @@ Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção
 
 | # | bug | onde | estado |
 |---|-----|------|--------|
-| B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada (0.1.213); a pista dos atributos compactos não se sustentou. Operador (12-20): nunca diante da câmera, só fora dela; suspeita de bug no carregamento do mapa; árvores caídas recentes também ficam sem folhas na mesma área | flora, copas | causa não achada; a limpeza procura causa comum |
+| B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada (0.1.213); a pista dos atributos compactos não se sustentou. Operador (12-20): nunca diante da câmera, só fora dela; suspeita de bug no carregamento do mapa; árvores caídas recentes também ficam sem folhas na mesma área | flora, copas | causa não achada |
 | B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213) | teleporte, mapa de testes | aberto |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B57 | tranco de 0,65 s no `render` a meio do jogo (0.1.212) e de 0,11 s (0.1.213); suspeita: programa novo compilando | render | aberto |
@@ -47,7 +47,7 @@ Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
-O esqueleto existe: necessidades, barra, comer, beber, dormir, frio, perigo e caça, fases, relatório e o save da vida ([guia da criatura](guias/criatura.md)). Aceite: dá para morrer disso e dá para evitar, jogando no celular.
+O esqueleto existe: necessidades, barra, comer, beber, dormir, frio, perigo e caça, fases, relatório e o save da vida (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)). Aceite: dá para morrer disso e dá para evitar, jogando no celular.
 
 | # | item | o que entrega |
 |---|------|---------------|
@@ -118,10 +118,6 @@ Ideias e retoques que apareceram no meio do caminho ficam no [Estacionamento](co
 - O operador aprova; a gerência transforma em lote; a sessão mexe só na linha do próprio item e a tira no commit que publica.
 - **Bug × retoque:** em Bugs entra só o que quebra a leitura ou a função (planta na rocha, animal preso, coisa flutuando); retoque de gosto vai para o Estacionamento. Bug que bloqueia o jogo passa na frente de tudo.
 - Observação sobre a etapa recém-entregue vira uma rodada de ajuste dentro dela; desejo novo vai para o Estacionamento, nunca para o meio da fila.
-
-## Blocos fechados
-
-O que existe e cada decisão do operador estão nos guias; o detalhe de cada etapa, no git.
 
 ## Fora do roadmap (confirmados)
 

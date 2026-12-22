@@ -47,7 +47,8 @@ O contêiner não tem GPU: o SwiftShader leva 1–2 s por quadro e seus tempos n
 4. **Print no SwiftShader** só quando a mudança mexe no desenho: tela pequena, poucos quadros, relógio virtual, uma rodada antes e uma depois; nunca medição de tempo.
 5. **Desempenho real** só no aparelho do operador (registro detalhado, TESTE DE GPU, MAPA DE TESTES).
 
-- O guardião (`tools/docs.mjs`) confere links, âncoras, o Mapa do contrato, a estrutura de `docs/`, os caminhos de docs citados no código, as ferramentas documentadas aqui e, nos arquivos com teto `(≤N)` no Mapa, tamanho, linhas, diário e nomes em crase.
+- O guardião (`tools/docs.mjs`) confere links, âncoras, o Mapa do contrato, a estrutura de `docs/`, os caminhos de docs citados no código, as ferramentas documentadas aqui, tamanho, linhas, diário e nomes em crase. Todo doc do Mapa leva teto `(≤N)`.
+  Cada arquivo TypeScript de `web/src` e cada JSON de `dados/` tem uma seção de guia dona, nas linhas `Arquivos:` e `Dados:`: arquivo novo entra numa delas no mesmo commit.
   Nomes de fora do repositório que o doc pode citar: `tools/docs_externos.txt`.
 - Teste lógico, typecheck e build não provam imagem nem FPS. Mudança visível: dizer ao operador o que olhar; o item conta como pronto até ele relatar um erro.
 

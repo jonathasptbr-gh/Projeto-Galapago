@@ -2,7 +2,7 @@
 
 O relógio manda na estação e na luz; o clima manda na chuva, na neve e na força do vento; o chão, as plantas e os bichos respondem. As regras moram em `web/src/sim/` e os números em `dados/`.
 
-A chuva que enche poças e rios está na [água](agua.md); quem sai e quem some em cada tempo, na [criatura](criatura.md#comida-mínima-e-microfauna-e3d); a paleta do céu e o estilo, na [arte](arte.md#o-visual-do-jogo).
+A chuva que enche poças e rios está na [água](agua.md); quem sai e quem some em cada tempo, na [fauna](fauna.md#volta-e-abrigo-da-microfauna); a paleta do céu e o estilo, na [arte](arte.md#o-visual-do-jogo).
 
 ## Relógio e calendário
 
@@ -71,7 +71,7 @@ Arquivos: `ceu_view.ts`, `nuvens.ts`, `sim/pantano.ts`
 - **Troca de luminar:** com a lua oposta ao sol, a mistura passa pelo zênite em segundos e a sombra varreria o chão. `sombraNaTrocaDeLuminar` a apaga enquanto a luz está longe do astro que domina.
 - **Céu fechado** apaga a sombra aos poucos e desbota as cores para um cinza que acompanha o dia.
 - **Noite:** o piso do cenário é `luz_minima_noite`, na luz do céu. `luzCena`, a luz das partículas e do que não recebe iluminação, tem piso próprio de 25 % do meio-dia. O brilho da folha molhada usa `luzBrilho`, sem piso: com ele, as copas salpicam de cinza-claro à noite e na chuva.
-- **Névoa:** a neblina e a chuva encurtam a névoa da cena e engrossam a [névoa baixa](arte.md#o-visual-do-jogo).
+- **Névoa:** a neblina e a chuva encurtam a névoa da cena e engrossam a [névoa baixa](arte.md#atmosfera).
 - **Névoa do banhado** ([`pantano.ts`](../../web/src/sim/pantano.ts)): sobre a lama do pântano, de madrugada e de manhã cedo, com um resto à noite. É sorteada por dia, mais provável no clima úmido, e só visual.
 - **Relâmpago:** clarão na tempestade forte, sem raio desenhado.
 - **Nuvens** ([`nuvens.ts`](../../web/src/nuvens.ts)): uma textura feita por código serve ao domo e à sombra que anda no chão com o vento.
@@ -297,7 +297,7 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 - **Estação:** o verão e o fim do outono secam; chuva recente desconta.
 - **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
-- **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores numa célula em chamas ([perigo](criatura.md#perigo-mínimo-e4)). A microfauna queima nela e foge do impacto do tiro.
+- **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores numa célula em chamas ([presa e fogo](fauna.md#presa-e-fogo-e4)). A microfauna queima nela e foge do impacto do tiro.
 - **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, copa que some e volta com a rebrota.
 
 Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).

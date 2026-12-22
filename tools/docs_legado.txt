@@ -1,6 +1,0 @@
-# LEGADO do guardião (tools/docs.mjs): documentos que ainda não estão no
-# formato novo. Ficam isentos de ESTRUTURA, ESTUDO, CONCEITO e ORFAOS até a
-# limpeza da revisão migrá-los. A lista só encolhe: quem migra ou apaga um
-# arquivo tira a linha no mesmo commit (linha de arquivo inexistente é erro).
-# Pasta termina em `/`.
-docs/revisao/

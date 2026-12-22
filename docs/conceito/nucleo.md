@@ -2,7 +2,7 @@
 
 Estado: decidido-não-implementado
 
-O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relatório, save da vida) está no [guia da criatura](../guias/criatura.md). Aqui fica o que falta, com as [perguntas abertas](#perguntas-abertas) no fim. A ordem é do [roadmap](../ROADMAP.md); a história está na [narrativa](narrativa.md).
+O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relatório, save da vida) está nos guias da [criatura](../guias/criatura.md) e da [fauna](../guias/fauna.md). Aqui fica o que falta, com as [perguntas abertas](#perguntas-abertas) no fim. A ordem é do [roadmap](../ROADMAP.md); a história está na [narrativa](narrativa.md).
 
 ## Premissa (regra do operador)
 

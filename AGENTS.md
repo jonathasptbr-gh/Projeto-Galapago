@@ -68,7 +68,7 @@ Seis tipos, cada um com nascimento e morte ([§Documentar](docs/PROTOCOLO-AGENTE
 
 #### Guias
 
-- [web](docs/guias/web.md) (≤200), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤160), [mundo](docs/guias/mundo.md) (≤200), [água](docs/guias/agua.md) (≤550), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤380), [criatura e controles](docs/guias/criatura.md), [arte e modelos](docs/guias/arte.md).
+- [web](docs/guias/web.md) (≤200), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤160), [mundo](docs/guias/mundo.md) (≤200), [água](docs/guias/agua.md) (≤550), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤380), [criatura e controles](docs/guias/criatura.md) (≤400), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤200).
 
 #### Conceito
 
@@ -77,7 +77,3 @@ Seis tipos, cada um com nascimento e morte ([§Documentar](docs/PROTOCOLO-AGENTE
 #### Estudos abertos
 
 - [Visibilidade](docs/estudos/visibilidade/README.md) (≤120).
-
-#### Legado (sai na limpeza da revisão)
-
-- Revisão completa, lista de trabalho temporária: [decisões e lotes](docs/revisao/2026-12-19.md), [apêndice](docs/revisao/2026-12-19-achados.md).

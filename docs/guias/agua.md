@@ -3,7 +3,7 @@
 Todo rio e lago nasce de uma regra pura do lugar e da semente. A chuva e as edições do relevo somam a isso uma água simulada em volta do animal, e a lâmina desenha as duas com o mesmo material.
 
 - **Vento, passagem na vegetação, pegadas, umidade e chão pisado** estão no [clima](clima.md#superfície-do-chão). A forma do terreno, a janela e as edições, no [mundo](mundo.md).
-- **Quem anda na água:** vau, nado e marcha estão no [mundo](mundo.md#andar-no-relevo); peixes e sapos, na [criatura](criatura.md#comida-mínima-e-microfauna-e3d).
+- **Quem anda na água:** vau, nado e marcha estão no [mundo](mundo.md#andar-no-relevo); peixes e sapos, na [fauna](fauna.md#peixe-e-sapo).
 - **Regra do produto:** mudança na água entra como opção desligada até o operador aprovar.
 
 ## Rios e lagos

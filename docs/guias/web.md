@@ -134,7 +134,7 @@ As categorias são os `<details class="grupo">` de [`index.html`](../../web/inde
 | IMAGEM E DESEMPENHO | o MODO | [render](render.md#qualidade-e-modo) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
 | CONTROLE E CÂMERA | câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
-| SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md) |
+| SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md), [fauna](fauna.md) |
 | TEMPO E CLIMA | acelerador e clima | [clima](clima.md) |
 | MUNDO E SAVE | trocar semente, apagar edições | [mundo](mundo.md#semente-e-abertura) |
 | TELEPORTE | levar a um lugar ou disparar um momento | [medição](medicao.md#teleporte) |

@@ -1,5 +1,5 @@
 /**
- * R14 (operador, 2026-12-17; guia em `docs/guias/arte.md#o-visual-do-jogo`):
+ * R14 (operador, 2026-12-17; guia em `docs/guias/arte.md#sombra-e-abrigo-das-plantas-baixas`):
  * a MANCHA DE CONTATO (hoje só a dos cogumelos) e o ABRIGO das plantas
  * (arbusto e moita).
  *

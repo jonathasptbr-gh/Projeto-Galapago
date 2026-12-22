@@ -13,7 +13,7 @@
   "_queda": "E3d (operador, 2026-12-17): o fruto derrubado cai do galho em queda_s s reais, com um quique de quique × a altura da queda (até 0,35 u), em vez de aparecer direto no chão.",
   "queda_s": 0.7,
   "quique": 0.18,
-  "_b42": "B42 (operador, 2026-12-17): o fruto no chão ficava escondido na grama. Todo fruto fica escala × maior; no chão, chao_x × mais (sobre a escala) e erguido chao_sobe u, por cima das pontas da grama baixa. Botão FRUTOS NO CHÃO: VISÍVEIS/ANTIGO em TESTES DA VERSÃO.",
+  "_b42": "B42 (operador, 2026-12-17): o fruto no chão ficava escondido na grama. Todo fruto fica escala × maior; no chão, chao_x × mais (sobre a escala) e erguido chao_sobe u, por cima das pontas da grama baixa.",
   "escala": 1.15,
   "chao_x": 1.3,
   "chao_sobe": 0.14
