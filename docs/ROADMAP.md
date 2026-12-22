@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** [confiabilidade](estudos/confiabilidade/README.md), 3 lotes aprovados, um por vez; o 1 está em curso. Um mês após o 3, varredura de prova (até US$ 50). Depois do lote 1: B70 e B71; em seguida LR1, LR2 e os outros bugs.
+- **Em andamento:** [confiabilidade](estudos/confiabilidade/README.md), lote 2 (guardião do código), e, em paralelo, os bugs B70 e B71. Depois: o lote 3, LR1, LR2 e os outros bugs. Um mês após o lote 3, varredura de prova (até US$ 50).
 - A gerência abre até **4 sessões** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 - Sem sessão: o operador joga o esqueleto (E6).
 
@@ -19,7 +19,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Bugs
 
-Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção publica.
+Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da tabela quando a correção publica.
 
 | # | bug | onde | estado |
 |---|-----|------|--------|
@@ -118,7 +118,7 @@ Ideias e retoques que apareceram no meio do caminho ficam no [Estacionamento](co
 
 ## Regras da lista
 
-- O operador aprova; a gerência transforma em lote; a sessão mexe só na linha do próprio item e a tira no commit que publica.
+- O operador aprova; a gerência transforma em lote; a sessão mexe só na linha do próprio item, que sai no commit que publica, e nas das sobras do lote.
 - **Bug × retoque:** em Bugs entra só o que quebra a leitura ou a função (planta na rocha, animal preso, coisa flutuando); retoque de gosto vai para o Estacionamento. Bug que bloqueia o jogo passa na frente de tudo.
 - Observação sobre a etapa recém-entregue vira uma rodada de ajuste dentro dela; desejo novo vai para o Estacionamento, nunca para o meio da fila.
 
