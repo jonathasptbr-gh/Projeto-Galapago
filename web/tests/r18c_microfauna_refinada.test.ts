@@ -335,13 +335,15 @@ describe('R18c — a microfauna por clima', () => {
       };
       expect(voando(c.chuva, 25)).toBe(0);
       expect(voando(c.tempestade, 25)).toBe(0);
-      // 0,12 é onde o clima passa a se chamar CHUVA (`rotuloDe`).
-      expect(voando(condicoesDoClima({ ...seco, chuva: 0.12 }), 25)).toBe(0);
+      // 0,077 é onde a primeira gota se desenha (`intensidadesDe` acima do limiar das partículas).
+      expect(voando(condicoesDoClima({ ...seco, chuva: 0.077 }), 25)).toBe(0);
       expect(voando(c.nublado, 25)).toBeGreaterThan(15);
     }
   });
 
   it('B61: presença zero esconde todos, qualquer que seja o limiar', () => {
+    // Nunca negativa: a volta suavizada demoraria mais.
+    expect(presencaNoClima('vagalume', condicoesForcadas().chuva)).toBe(0);
     for (let k = 0; k <= 100; k++) for (const antes of [false, true]) expect(abrigadoNoClima(k / 100, 0, antes)).toBe(true);
   });
 
