@@ -559,7 +559,8 @@ export class Cacadores {
       const falta = Math.hypot(p.x - m.x, p.z - m.z), passo = this.d[esp].vel_trote * dt;
       m.andando = falta > Math.max(passo, 0.1);
       if (!m.andando) Object.assign(m, p);
-      else moverContornando(m, p.x - m.x, p.z - m.z, passo, q);
+      // (com o lugar alagado não há para onde ir: fica parado)
+      else m.andando = moverContornando(m, p.x - m.x, p.z - m.z, passo, q);
     }
   }
 

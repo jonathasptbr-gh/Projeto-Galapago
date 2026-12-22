@@ -199,6 +199,24 @@ describe('r2_fauna-4 — os casos vizinhos', () => {
     expect(trocas).toBeLessThan(60);
   });
 
+  it.each([0.8, 2.5])('com o lugar alagado num raio de %f m, quem não tem para onde ir fica parado, sem marchar', (raio) => {
+    const { cs } = com('herbivoro', 42, { cria: true });
+    const j = jog({ x: -40 });
+    let alagou = false;
+    const q: ConsultasCacador = { ...Q, livre: (x, z) => !alagou || Math.hypot(x, z) > raio };
+    for (let t = 0; t < 5; t += 1 / 30) cs.passo(1 / 30, 1, j, q);
+    alagou = true;
+    let marcha = 0;
+    for (let t = 0; t < 60; t += 1 / 30) {
+      const antes = cs.grupos.herbivoro.map((m) => ({ x: m.x, z: m.z }));
+      cs.passo(1 / 30, 1, j, q);
+      cs.grupos.herbivoro.forEach((m, i) => {
+        if (m.andando && Math.hypot(m.x - antes[i].x, m.z - antes[i].z) === 0) marcha++;
+      });
+    }
+    expect(marcha).toBe(0);
+  });
+
   it.each(SEMENTES)('semente %i: se ele para de fugir, os que já tinham ido voltam de fora da vista', (semente) => {
     for (const foge of [6.2, 12]) {
       const { cs, c } = com('herbivoro', semente, { cria: true });
