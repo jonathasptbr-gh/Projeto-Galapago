@@ -74,7 +74,7 @@ e a grama, a água, o céu e o material da criatura:
   meia resolução só roda quando há feixe ou tilt-shift.
 - **Árvores** (E3): copas em cartões de folha com normais esféricas, de
   [`flora_estilo.json`](../../web/public/data/flora_estilo.json); veja o
-  [guia da flora](flora.md#reproduzir-a-arte).
+  [guia da flora](flora.md#assets-e-copa-por-qualidade).
 - **Samambaia, pedra, tronco caído** (E4): feitos por gerador, low poly
   com chanfro, cor pintada por vértice (base escura, topo claro, musgo) e
   sombreamento macio entre facetas; mesmo asset e mesmas malhas das copas

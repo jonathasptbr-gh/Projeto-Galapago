@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { PACK_ESTILO, PACK_T3 } from './cli-estilo.mjs';
+import { PACK_COPAS_ESTILO, PACK_T3 } from './cli-estilo.mjs';
 import { ATLAS, gerarAtlas } from './t3.mjs';
 
 const PX = 48, N = 420;
@@ -91,7 +91,7 @@ const alfaDe = img => (u, v) => {
  * mede também aquela versão (T3 × T3b).
  */
 export function medir(antes) {
-  const e3 = JSON.parse(fs.readFileSync(PACK_ESTILO, 'utf8')).meshes;
+  const e3 = JSON.parse(fs.readFileSync(PACK_COPAS_ESTILO, 'utf8')).meshes;
   const t3 = JSON.parse(fs.readFileSync(PACK_T3, 'utf8')).meshes;
   const velho = antes && { meshes: JSON.parse(fs.readFileSync(path.join(antes, 'flora_t3.json'), 'utf8')).meshes, alfa: alfaDe(lerPng(fs.readFileSync(path.join(antes, 'flora_t3_atlas.png')))) };
   const vistas = { jogo: camera(Math.PI / 4, -Math.PI / 4), lado: camera(Math.PI / 4, 0) };

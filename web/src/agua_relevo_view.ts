@@ -280,7 +280,7 @@ export function ligarFundoAgua(f: FundoAgua | null): void {
 
 /**
  * Perfil de qualidade: a refração só no ALTA; as cáusticas cortam no BAIXA; o
- * reflexo por tela é cheio no ALTA, reduzido no MÉDIA e só céu no BAIXA. Só uniforms.
+ * reflexo por tela é cheio no ALTA e só céu no MÉDIA e no BAIXA. Só uniforms.
  */
 export function configurarQualidadeAgua(
   refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cheio',

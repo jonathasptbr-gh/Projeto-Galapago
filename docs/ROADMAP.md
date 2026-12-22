@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada mais muda na tela. Próximo: lote 9, os guias no formato novo, em 5 sessões; a quarta é a do guia da flora (9d).
+- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada mais muda na tela. Próximo: lote 9, os guias no formato novo, em 5 sessões; a última é a da criatura, da fauna e da arte, com o fechamento (9e).
 - Até o último lote, cada sessão de lote revisa, publica e abre a seguinte, uma por vez ([decisão 11](revisao/2026-12-19.md#decisões-do-operador-2026-12-19), do operador). Depois, a gerência abre até o número que ele puser aqui.
 - Em paralelo, sem sessão: o operador joga o esqueleto (E6).
 

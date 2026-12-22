@@ -1,905 +1,369 @@
-# Flora — distribuição, malhas e oficina
+# Flora — árvores, sub-bosque, frutos e grama
 
-[`sim/mapa/vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts) escolhe árvores,
-capim e POIs por bioma, célula global e semente; não sorteia por quadro nem
-por janela. Árvores evitam água, POIs e encosta acima de 30°; grama e
-sub-bosque respeitam seus próprios nichos. O jogo pode reduzir densidades na
-[`sim/mapa/preparo.ts`](../../web/src/sim/mapa/preparo.ts). Chunks construídos
-são retidos pela cena em [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts),
-com grama instanciada por baldes e descarte da câmera em
-[`grama_view.ts`](../../web/src/grama_view.ts). O descarte testa a **caixa**
-do balde, não a esfera, que num balde chato sobrava ~5 u para os lados e
-~13 u na vertical (RV-D, 2026-12-14: na mata, 8 → 6 baldes e 374 → 280 mil
-triângulos de grama). L2.1: o balde do chunk é desenhado em **trechos** (pedaços contíguos da
-ordem de antes, até 8 por chunk; a ordem das instâncias e os pixels não
-mudam), e a caixa é a **real** de cada camada — o Worker
-mede a forma em repouso de cada instância
-([`grama_caixas.ts`](../../web/src/sim/grama_caixas.ts), com o 2º plano do
-junco) e a vista soma a escala do estilo e a folga do que o shader mexe
-(vento, passagem, trilha, cheia e, só enquanto um sopro do pulo vive, o sopro:
-até 0,85 da altura da planta). A folga fixa de 1,5 u não cobria o cartão
-grande da beira com vento e passagem. A densidade e o desenho não mudam.
-L2.3: o estilo estático do cartão e da cerda (mancha, clareira e o sorteio
-de quem some nela) vem pronto do lote no atributo `aEstilo`
-([`grama_estilo.ts`](../../web/src/sim/grama_estilo.ts)); quem a clareira
-apaga nem chega à vista. L2.2 (ligada por padrão):
-o carpete grava antes a profundidade (gêmea de pré-passe, mesmo vértice com
-`invariant`) e pinta só o cartão da frente em `EqualDepth` ([render](render.md#folhagem-recortada)). A grama lê a sombra do sol com **uma** amostra (D-L5: o
-`sampler2DShadow` já filtra 2×2), não as 5 do PCF; chão, troncos e copas
-seguem com 5.
+O mundo decide onde cada planta nasce por regra, sem lista de lugares: tudo sai do hash da célula de mundo e da semente. O Worker calcula o plano e os lotes; a cena só monta as malhas.
 
-A flora detalhada em [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts)
-(o plano puro de onde cada planta fica mora em
-[`flora_plano.ts`](../../web/src/sim/flora_plano.ts), que o Worker da
-pré-construção também roda) carrega [`flora.json`](../../web/public/data/flora.json) (troncos e copas
-pareados, samambaias, sub-bosque, rochas e troncos caídos) e
-[`flora_f1.json`](../../web/public/data/flora_f1.json) (seis espécies F1 com
-duas variantes). Falha de carregamento usa árvores simples, sem apagar a
-vegetação da simulação.
+As malhas nascem na [oficina](../../tools/flora/README.md) ou, as que são regra pura, dentro do jogo. O que mora em outro guia:
 
-**Copa sem reserva** (operador, 2026-12-14: "não precisamos de reserva, o
-objetivo é fazer a T3 funcionar"): a alta e a média baixam e usam **só a
-copa T3** (`flora_t3.json` e o atlas); a baixa, **só a copa do estilo**
-([`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json)).
-A copa clássica `Folhas_*` de `flora.json`/`flora_f1.json` vai **só como
-resumo** (`tri`, `y0`, `y1`, sem vértices, por
-[`copa_resumo.mjs`](../../tools/flora/copa_resumo.mjs)): é o que o plano lê
-dela (triângulos, encaixe da curva da beira, pé engrossado do tronco), e as
-âncoras de fruto e de flor já vão levadas à casca dela. O plano fica igual
-bit a bit ([teste](../../web/tests/copa_sem_reserva.test.ts)). O boot
-espera a copa da qualidade junto da flora (`carregarCopasDaQualidade`); na
-troca de qualidade a copa atual fica até a nova chegar. Medido (arquivos de
-flora, JSON.parse no node, objetos lidos; buffers de copa estimados):
+| assunto | guia |
+|---|---|
+| cor da estação, queda da folha, neve, vento, passagem do animal, pisada | [clima](clima.md#folhagem-na-estação-e-no-tempo) |
+| onde nascem junco, nenúfar, arbusto da beira e a mata ciliar; grama na beira | [água](agua.md#plantas-da-beira) |
+| pré-passe, recorte de instâncias, sombra e custo do quadro | [desenho](render.md#folhagem-recortada) |
+| comer, derrubar fruto, esconder-se | [criatura](criatura.md) |
 
-| qualidade | baixado (cru / gzip) | parse | objetos lidos | buffers de copa |
-|---|---|---|---|---|
-| alta e média, antes | 15,65 / 2,76 MB | 59 ms | 19,4 MB | ≤ 12,0 MB |
-| alta e média, depois | 8,99 / 1,55 MB | 31 ms | 11,7 MB | ≤ 5,0 MB |
-| baixa, antes | 8,86 / 1,49 MB | 32 ms | 10,3 MB | ≤ 7,0 MB |
-| baixa, depois | 4,19 / 0,83 MB | 16 ms | 4,9 MB | ≤ 1,4 MB | A copa recebe vento, estação, neve e oclusão diante
-da criatura; parâmetros de cada F1 estão em
-[`flora_especies.json`](../../dados/flora_especies.json). Nas âncoras de
-cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
+## Assets e copa por qualidade
 
-## Reproduzir a arte
+Arquivos: `flora_detalhada.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
 
-- A [oficina F0](../../tools/flora/README.md) (`geometry.mjs`, `cli.mjs`)
-  gera as cinco árvores F0: mata, tília (copa em domo), bétula (casca
-  branca), arvoreta, salgueiro (T2 e T2b, abaixo). `node tools/flora/cli.mjs --species tilia`
-  gera candidatas/relatório; `node tools/flora/cli.mjs --pack` escreve as
-  cinco no asset do jogo (a copa como resumo). Samambaias, sub-bosque,
-  rochas e troncos caídos do `flora.json` são o material histórico: ficam
-  enquanto o `flora_estilo.json` carrega (e se ele falhar); o sub-bosque
-  fica sempre.
-- [F1](../../tools/flora/f1.mjs) / `node tools/flora/cli-f1.mjs --pack`
-  gera carvalho, macieira, cerejeira, castanheiro, pereira e conífera.
-  Conferir os limites de triângulos e rodar `node --test tools/flora/flora.test.mjs`
-  e `node --test tools/flora/f1.test.mjs` antes de trocar malhas.
-- Copas (E3): `node tools/flora/cli-estilo.mjs` refaz as copas
-  (`Folhas_*`, F0 e F1, mesmas sementes) em **cartões de folha** — um
-  triângulo maior por folha, base no galho e ponta para fora — com **normais
-  esféricas** (metade para fora do tufo, metade para fora da copa, leve viés
-  para cima) e grava [`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json),
-  a copa da qualidade baixa (`carregarCopasEstilo`). A cena veste a
-  geometria compartilhada de cada copa com ela (ou com a T3), sem recriar
-  instâncias; no verso do cartão a normal não é invertida
-  (`aplicarCopaEsferica`: a T3 também tem normal esférica).
-- Samambaia, rocha e tronco caído (E4): o mesmo comando grava no [`flora_estilo.json`](../../web/public/data/flora_estilo.json)
-  **samambaias, rochas e o tronco caído** refeitos (`samambaiaEstilo`,
-  `rochaEstilo`, `troncoCaidoEstilo` com `OficinaSuave` em `geometry.mjs`):
-  cor **e** normal por vértice. Samambaia: frondes em arco com folíolos de um
-  triângulo, escuros no raque e claros na ponta, normais de cúpula (352
-  triângulos), em 4 grupos de duas frondes vizinhas
-  ([malha](#samambaia-e-sub-bosque-em-grupos-rígidos)). Rocha: quatro anéis com chanfro antes do topo,
-  base escura, topo claro, musgo em parte delas (56). Tronco caído: 8 lados
-  com chanfro nas pontas, topo de madeira com anel, tocos quebrados e musgo
-  (191). Normais de quina por `suavizar` (`SUAVE`: vinco e peso da faceta).
-  A cena troca os atributos da geometria compartilhada por nome quando o
-  arquivo chega (`carregarFloraEstilo`). Troncos de árvore e sub-bosque não
-  mudam. Teste: `node --test tools/flora/estilo.test.mjs`.
-- `flora.json` e `flora_f1.json` são usados pela cena, não exemplos. Malhas
-  têm vértices, cores hex e triângulos sem índice; não editar os JSONs à mão.
+[`flora_detalhada.ts`](../../web/src/flora_detalhada.ts) carrega os pacotes, monta geometrias e materiais e desenha cada chunk com uma malha instanciada por tipo.
 
-Na beira dos rios, `planejarFlora` também põe as pedras, seixos e plantas
-da margem viva (itens com `margem`, pela linha do rio e não pela célula; ver
-o [guia da água](agua.md#perfil-da-margem)).
+| pacote | o que tem | baixado (gzip) | quem usa |
+|---|---|---|---|
+| [`flora.json`](../../web/public/data/flora.json) | mata, tília, bétula, arvoreta, salgueiro; sub-bosque; samambaia, rocha e tronco caído de reserva | 0,87 MB (100 KB) | todas |
+| [`flora_f1.json`](../../web/public/data/flora_f1.json) | carvalho, macieira, cerejeira, castanheiro, pereira, conífera | 0,98 MB (106 KB) | todas |
+| [`flora_estilo.json`](../../web/public/data/flora_estilo.json) | samambaia, rocha e tronco caído em uso; arbustos e plantas de chão | 0,35 MB (79 KB) | todas |
+| [`flora_t3.json`](../../web/public/data/flora_t3.json) e [atlas](../../web/public/data/flora_t3_atlas.png) | copas de ramos e billboards | 6,4 MB (864 KB) + 415 KB | ALTA e MÉDIA |
+| [`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json) | copas em cartões de folha | 2,0 MB (554 KB) | BAIXA |
 
-Os arbustos, as plantas de chão e os cogumelos da F2 (amora, framboesa,
-mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem; boleto,
-mata-moscas, ostra) estão na [seção própria](#arbustos-plantas-de-chão-e-cogumelos-item-3-f2).
+- **Uma copa por qualidade.** O boot espera a copa do perfil junto da flora (`carregarCopasDaQualidade`). O perfil vale do boot em diante ([qualidade](render.md#qualidade-e-modo)): não há troca de copa durante o jogo.
+- As copas `Folhas_*` de `flora.json` e `flora_f1.json` são só um **resumo** (triângulos e faixa de altura, sem vértices). É o que o plano lê para achar o encaixe da árvore; por isso o plano é igual em toda qualidade.
+- **Geradas no jogo**, somadas ao asset em `comRaizes`: raízes do barranco, taboa, troncos e galhos caídos. A copa deitada sai da copa da qualidade, quando é pedida.
+- **Normal da copa é de esfera**, não do cartão (`aplicarCopaEsferica`): no verso ela não se inverte. Senão, metade das folhas ficaria preta.
+- **Perenes** são a conífera e o azevinho: não perdem folha nem mudam de cor.
+- Material novo de flora entra em `montarAquecimento`, para não compilar no meio do jogo.
 
-Beira de mata (R6): a árvore a até 3 u da água se **curva** para ela (L5,
-abaixo), com raízes do R2 na frente quando a
-beira é parede, e um tronco caído deita da curva de fora para dentro
-do rio; o agrião, as folhas boiando e os arbustos do campo são cartões da
-grama ([guia da água](agua.md#plantas-da-beira)). Mata ciliar
-(R6b): uma faixa de salgueiros (na frente) e arvoretas de 1,1 a 3,8 u da água, num sorteio próprio
-(`chanceCiliar` em `vegetacao.ts`; [guia da água](agua.md#plantas-da-beira)).
+**Se um arquivo falha:**
 
-**Trilha na grama baixa** ([`grama_view.ts`](../../web/src/grama_view.ts), contas em
-[`trilha_baixa.ts`](../../web/src/sim/trilha_baixa.ts)): onde a pisada marca (`ABRE_TRILHA`), a cerda e
-o cartão se inclinam até `DOBRA_TRILHA`, com teto em distância
-(`DESLOCA_TRILHA`), sem encurtar e sem empurrar a base: o chão continua
-coberto. As da borda deitam para fora do caminho; as do miolo, para o lado que
-o plantio sorteou. A normal acompanha (`BRILHO_TRILHA`), e é essa luz que
-desenha a trilha; a que corre na direção da câmera é a mais fraca. Quem abre a
-grama na passada, e quanto dura, está no [clima](clima.md#passagem-na-vegetação).
-Deitar demais (a lâmina parecia 3–4× mais longa) e abrir um corredor de chão
-foram recusados.
+| falha | o que se vê |
+|---|---|
+| `flora.json` | a mata simples de [`world_gen.ts`](../../web/src/world_gen.ts), sem apagar a vegetação da simulação |
+| `flora_f1.json` | cada espécie dele vira a sua espécie-base (`BASE_DA_F1`); sem arbustos, plantas de chão nem cogumelo-ostra, que entram no mesmo passo |
+| `flora_estilo.json` | samambaia, rocha e tronco caído de reserva; sem arbustos nem plantas de chão |
+| copa da qualidade, atlas ou o shader dela | árvore **sem copa** até recarregar; o erro sai no console e em `?debug=1` (`falhasDaCopa`) |
 
-## Porte, troncos caídos e galhos (T1) e a árvore curvada (L5)
+Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader que não compila no aparelho cai em `instalarQuedaSeguraT3`.
 
-Pedido do operador (2026-12-13): o tronco caído lia maior que qualquer árvore
-viva. Tudo por regra, provado em várias sementes e janelas
-([`t1_porte.test.ts`](../../web/tests/t1_porte.test.ts)).
+**Armadilhas:**
 
-- **Faixas de porte** ([porte](../../web/src/sim/mapa/porte.ts),
-  `porteDaArvore`): cada árvore sorteia muda 0,6 · jovem 0,85 · adulta 1,1 ·
-  grande 1,45 · anciã 1,9 (× a altura; ±8% dentro da faixa), com pesos do
-  bioma (a floresta tem mais grande e anciã; a serra, mais jovem). A **idade
-  do bosque** (ruído de ~28 u) desloca o sorteio: bosques velhos e capoeiras
-  novas. A largura cresce com porte^1,15. Arvoreta, salgueiro, macieira,
-  cerejeira e pereira param na faixa grande. A árvore média ficou ~15% maior;
-  a anciã chega a ~1,9 × a de antes. O porte vale também para a mata simples
-  da F6 e para as copas da neve, chuva e partículas (`mundo_chunks`).
-- **Tronco das árvores na medida** ([tronco_grosso](../../web/src/sim/tronco_grosso.ts)):
-  carvalho e castanheiro (×2), macieira e cerejeira (×1,6) e a mata (×1,5)
-  têm o pé do tronco engrossado ao carregar o asset, suave até 85% da base da
-  copa; copa, galhos altos e âncoras de fruto não mudam (asset congelado).
-- **Pé enterrado (L10, B20)** (`peDaMalha` no mesmo arquivo): a altura do
-  pé aberto é medida na malha (onde o corte horizontal estreita a 55% do
-  raio no chão: ~0,55 no carvalho, castanheiro, macieira e cerejeira, 0,45
-  na mata, 0,6 na tília, 0,35 na bétula; sem pé aberto, 0,16) e a árvore desce metade
-  dela (`ENTERRA_PE`) no chão; a base é o menor chão sob a raiz aberta
-  (pegada de 0,25 a 0,45 u), então na encosta a raiz de cima entra no chão
-  e a de baixo encosta nele. O resumo do Worker leva `peY`/`peR` por tronco.
-- **Troncos caídos** ([caidos_malha](../../web/src/sim/caidos_malha.ts), gerados
-  no jogo como as raízes): o de antes (`Troncos_caidos`) fica, a 0,62 da
-  escala (0,22–0,39 u de diâmetro), e entram três versões: longo com tocos de
-  galho e um galho inteiro (5,2 u), arrancado com as raízes nuas (4,3 u) e
-  partido em dois com o pedaço oco (4 u); raio de 7 a 18 cm, normal por
-  vértice. A escala (0,65–1,15) segue a idade do bosque. Nenhum caído é
-  mais grosso que o tronco anciã das espécies da janela. O arrancado antigo
-  não tem terra (raízes nuas); o torrão fica na recente
-  ([R6](#árvores-caídas-em-dois-tipos-r6-das-caídas)). Teste:
-  [`l10_arvores`](../../web/tests/l10_arvores.test.ts).
-- **Galhos caídos** (`Galhos_caidos_0..2`): haste seca de 0,8–1,5 u com 2–4
-  ramos, 4% das células de floresta e margem; sem sombra.
-- **Custo**: cada versão num chunk é um grupo de instância; o chunk usa no
-  máximo 2 versões de caído e 1 de galho (`VARIANTES_POR_BLOCO`), e o mundo
-  todas. Janela `prepararJanela(96, 144)`: 738 867 → 746 160 triângulos,
-  385 → 409 grupos. Árvore maior não custa triângulo (mesma malha instanciada).
-- **Árvore curvada (L5, B10)** ([curva_arvore](../../web/src/sim/curva_arvore.ts)):
-  a árvore da beira não tomba rígida — a matriz é a da árvore de pé e o
-  vertex shader dobra o tronco para a água (`aCurva` = direção local,
-  ângulo e encaixe, por instância). Desde o T2b a árvore tem duas metades:
-  o tronco curva e volta à vertical no encaixe e a copa fica de pé
-  ([abaixo](#árvore-em-duas-metades-e-salgueiro-cheio-t2b)).
-  O ângulo máximo é `CURVA_FATOR` 0,5 × a inclinação da R6: medido na árvore
-  curvada, 4,0° a 12,0° (B19 do L10: com 1,6 a árvore lia caindo; o 0,35 do
-  L10, ~3–8°, subiu no T2b a pedido do operador, já com a copa de pé). No
-  pendor máximo a raiz do lado da terra sobe menos que o pé enterrado (L10),
-  e o encaixe segue sem quebra (`t2b_tilia_betula`). Vale para casca
-  (`cascaArvore`), copa e a sombra (`sombraArvore`; a da copa caduca sem T3 é
-  a `sombraCopa`, que some com a mesma queda por árvore do desenho, `uQueda`
-  — B9; a perene fica com a `sombraArvore`); o tronco e a copa de cada
-  chunk têm geometria própria só para o `aCurva` (os vértices são os da
-  compartilhada). `curvarPonto` é a mesma conta em TypeScript, para pôr
-  âncoras (frutos) na árvore curvada.
+- Os JSON são gerados: não editar à mão. Os testes da oficina conferem que o pacote se reproduz.
+- **B53, aberto:** há árvore só com galhos no aparelho, em pé e caída. A copa em Float32 **não** corrigiu; o que já foi descartado está no [desenho](render.md#menos-vértices-e-menos-instâncias) e o relato no [roadmap](../ROADMAP.md#bugs). Fora do aparelho não eram a causa a desfolha, o mip do recorte, o `mediump`, a curva da beira nem o cache do PWA.
 
-## Árvores caídas em dois tipos (R6 das caídas)
+## Onde cada planta nasce
 
-Conceito fechado com o operador em 2026-12-17. Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
-[caidos_malha](../../web/src/sim/caidos_malha.ts); teste em
-[`r6_caidas`](../../web/tests/r6_caidas.test.ts).
+Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`
 
-- **Dois tipos, pela regra do mapa** (`caidaRecente`, hash da célula): 1
-  recente para 3 antigas (`PROPORCAO_RECENTE` 0,25). Não envelhece: cada caída
-  nasce de um tipo e fica. As do rio (`troncosNaCurva`) são sempre antigas.
-- **Recente** (`Troncos_caidos_recente_0`, 733 tri): tronco de casca fresca
-  sem musgo (5,4 u, raio 19→10 cm), três pernadas abertas na ponta e o
-  **torrão redesenhado** de pé na ponta da raiz (`torraoRecente`): maior
-  (0,68 u), borda rasgada, a cara de baixo de terra escura com veios de raiz
-  e a de cima (o chão de antes) verde de musgo, com capim na borda de cima,
-  torrões presos, 10 raízes inteiras penduradas e 4 restos grossos.
-- **Copa deitada com a folhagem da mata (B49b)** (item `copa_caida` com o
-  giro e a escala do tronco, centrada a `RECENTE.centroCopa` × escala;
-  malha `Copas_caidas_<forma>@Folhas_<Espécie>_<n>`, `malhaDaCopaCaida`):
-  pedido do teste guiado do B49 (2026-12-17, "as folhas não são a mesma
-  folhagem da mata"). A copa é a **copa em pé da árvore que caiu** — a da
-  árvore mais perto (até 8 u), na variante que ela usaria naquela célula;
-  sem árvore perto, a mata, o salgueiro ou a conífera pela forma — na
-  qualidade do jogo (T3 do atlas na alta e na média, a do estilo na baixa),
-  **deitada** ([copa_deitada](../../web/src/sim/copa_deitada.ts)): a altura
-  vira o comprimento ao longo do tronco, o lado vira a altura, espremida
-  entre 0,28 e 1,3 u (`COPA_DEITADA`: o miolo acima do `TOPO_DO_CAPIM`
-  0,4 u), a escala horizontal entre 0,45 e 0,9 para caber na medida da
-  copa deitada; atlas, billboard (do tamanho do da mata), cor e sorteio da
-  queda intactos; normal pela inversa transposta. **Salgueiro**: a cortina
-  pende do galho deitado até o capim e escorre em leque; o pêndulo sai.
-  **Conífera**: a perene (sem queda). Material `copa-deitada(-t3)`
-  ([copa_caida_view](../../web/src/copa_caida_view.ts)): a mesma cadeia das
-  copas em pé (folhagem da estação, normal esférica, atlas, tom, mediump),
-  **sem a dobra do vento do B50** (a caída não balança), sem curva, sem
-  pêndulo, sem pré-passe e sem sombra; a **passagem** da grama abre a beira
-  e o pé quando o animal passa. Sem a copa da espécie no asset, a caída
-  fica antiga (o desenho de cartões do R6 saiu).
-  Custo (SwiftShader, semente 42, mesmo quadro): a copa vai de 244 → 776–3370
-  tri na folhosa (com o cartão ajustado do AC7b) e 204 → 7534 no salgueiro;
-  o quadro +2,6 mil tri (548 704 → 551 308) com 3 copas na tela e +7,3 mil
-  (553 737 → 561 067) com o salgueiro; chamadas iguais (254 e 309). Teste
-  em [`b49b_copa_deitada`](../../web/tests/b49b_copa_deitada.test.ts).
-- **Antiga**: só o tronco, raízes **sem torrão**. O arrancado (`_2`) tem a
-  raizeira nua (`raizeiraNua`: 8 inteiras secas, longas, e 5 restos); o
-  longo (`_1`) ganha 6 restos grossos no pé. O partido (`_3`) e o congelado
-  ficam como eram (nem toda raizeira leva torrão).
-- **Raízes** (`MEDIDA_RAIZ`): os restos curtos ficaram grossos (6,5–9 cm de
-  raio, 0,16–0,3 u, ponta quebrada clara; antes 4–7 cm); as inteiras, longas
-  (0,8–1,35 u; antes até 0,55) e numerosas; caem com a gravidade e correm
-  rente ao chão.
-- **Para que serve** (`FormaCaida`, por chunk em `FloraChunk.caidas` e na
-  janela em `cena.caidas()`):
-  - **abrigo** (`abrigoDeCaidas`): 1 no meio da copa deitada (≥ 0,5 em ~70%
-    dela), 0,6 encostada no tronco (até 35 cm além do raio). O `main` soma à
-    copa das árvores em `abrigoEm`: vale para o abrigo do sono e do frio
-    (E3b), a procura de abrigo do instinto e a "escondida" da microfauna (E3d);
-  - **ponte** (`ponteDeCaidas`): em cima do eixo, com água embaixo ou o chão
-    mais de 2 × raio + 15 cm abaixo do topo (vala), o corpo anda no topo do
-    tronco e a água não conta (não nada nem vadeia); como ela sobe e desce
-    é do contato ([B44b](criatura.md#contato-e-pulo-automático-r7));
-  - **comida**: o cogumelo-ostra segue (também na recente); a casca do
-    tronco antigo é o habitat `tronco` da microfauna (insetos);
-  - **obstáculo**: só a forma (eixo, `raio`, `altura`) — o contato é do R7.
-- **Densidade (B49)**: os números moram em [`dados/caidas.json`](../../dados/caidas.json)
-  (`CAIDAS_DADOS`): caída do chão 0,002 por célula × a densidade do
-  sub-bosque (era 0,006), tronco do rio `TRONCO_PROB` 0,3 (era 0,7) e a
-  **ponte como raridade**: a caída do chão que deitaria sobre água ou vala
-  (`caidaSeriaPonte`, a regra de `ponteDeCaidas` nos pontos que
-  `marcarPontes` lê) só fica em 20% das células (`ponteFica`). Semente 42,
-  3×3 janelas em volta do início (0,058 km²): caídas no chão 133 → 41 (2309 →
-  712/km²), troncos no rio 24 → 9 (417 → 156/km²), pontes 42 → 11 (729 →
-  191/km²; a água pela linha d'água fixa, `aguaComBordaEm`). Teste em
-  [`b49_caidas_densidade`](../../web/tests/b49_caidas_densidade.test.ts).
-- **Busca além da janela (B49)**: sem nenhuma do tipo na janela, LEVAR À
-  CAÍDA RECENTE / ANTIGA / À PONTE leva ao candidato mais perto pela regra do
-  mapa (`caidaProvavel`: a célula sorteada para caída, do tipo, no seco; a
-  ponte, o tronco do rio; até 400 u) e diz FORA DA JANELA — APERTE DE NOVO; a
-  janela segue o animal e o segundo toque acha a caída de fato.
-- **Custo** (janela 96,144, flora.json, antes do B49): 816 830 → 821 058 tri, 415 → 420
-  grupos. A recente é uma versão à parte (no máximo 1 por chunk, além das 2
-  antigas) e a copa, 1 grupo, sem sombra.
-- **Testar** (fixo desde o R19): ⚙ › TELEPORTE › LUGARES: **LEVAR À CAÍDA
-  RECENTE / ANTIGA**.
+Dados: `flora_especies.json`
 
-## Samambaia e sub-bosque em grupos rígidos
+[`vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts) escolhe as árvores do mapa; [`flora_plano.ts`](../../web/src/sim/flora_plano.ts) escolhe a malha de cada uma e semeia o chão. Os dois são puros.
 
-A regra do giro está no [clima](clima.md#passagem-na-vegetação); aqui, a malha.
+| árvore | onde | escala na tela |
+|---|---|---|
+| mata | floresta, margem, campo e serra | média |
+| tília, bétula | floresta; a tília também no campo | tília ~4,8 u, bétula ~8,8 u |
+| arvoreta | campo, margem, pântano, serra, mata ciliar; pouca na floresta | pequena |
+| salgueiro | só na frente da mata ciliar | ~5 u |
+| carvalho, castanheiro | floresta, pouco no campo; carvalho também na margem | grande |
+| macieira, cerejeira | campo, margem, pouco na floresta | média |
+| pereira | margem e campo | ~4,9 u |
+| conífera | só na montanha | cone largo |
 
-- **Samambaia:** as 8 frondes formam 4 grupos de duas vizinhas. O gerador
-  (`samambaiaEstilo`) grava o grupo de cada triângulo, o centro de cada grupo e
-  o pivô (a base comum); o jogo os lê no atributo `aFronde`.
-- **Sub-bosque:** 7 hastes de pé (`SUB_BOSQUE_HASTES`), cada uma com duas folhas
-  e todas do mesmo pé (`hastesDoSubBosque` em `tools/flora/geometry.mjs`). O
-  `cli.mjs --pack` aplica a mesma regra às malhas históricas do `flora.json`.
-- Malha sem grupos leva zeros no atributo e dobra vértice a vértice.
-- As medidas de cada forma (`FORMAS_FLORA`) são conferidas contra as malhas em
-  [`flora_vento_l13.test.ts`](../../web/tests/flora_vento_l13.test.ts): malha
-  nova com outra altura pede mudar as duas.
+- **Densidade:** `DENSIDADE_ARVORE` por bioma e, para as cinco da base, `ESPECIES_POR_BIOMA`. O jogo ainda multiplica por `DENSIDADE_ARVORES_JOGO` e `DENSIDADE_SUB_BOSQUE_JOGO` ([`preparo.ts`](../../web/src/sim/mapa/preparo.ts)). A mata reduzida é um subconjunto da cheia: mudar o fator tira ou põe planta, não move.
+- **Onde não nasce árvore**, em corte seco: encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE`.
+- **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
+- **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque.
+- **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e faixa de escala por célula. Não há na serra. Fica fora da célula de árvore, dos POIs, das crateras e da faixa da água (`SUB_LONGE_AGUA`).
+- Galho caído só existe em floresta e margem, sem sombra. Cratera ganha escombros de rocha.
+- **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
+- **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais.
 
-## Frutos nas árvores (item 2, F1)
+**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano.
 
-As seis F1 dão fruto nas âncoras da malha (`meta.ancoras` do
-`flora_f1.json`): maçã, cereja, bolota, castanha (ouriço), pera e pinha.
-Tudo por regra, provado em várias sementes e janelas e nas quatro estações
-([`frutos_f1.test.ts`](../../web/tests/frutos_f1.test.ts)).
+**Armadilhas:**
 
-- **Camada de fruto** ([frutos](../../web/src/sim/frutos.ts), pura): a
-  *fenologia* (`estadoDoFruto`) diz, pela fração do ano e pelo sorteio de cada
-  fruto, se ele é flor, verde, maduro, está no chão ou não existe, com tamanho
-  e cor; o *lugar* (`pontosDoFruto`) faz de cada âncora um cacho de
-  `por_ancora` frutos pendendo da ponta do galho, passado pela curva da
-  árvore da beira (`curvarPonto`), pelo porte, pelo giro e pela posição — a
-  conta da instância da copa — e sorteia onde ele cai (até 0,45 u em volta;
-  na água ele some); `preencherFrutos` escreve só os visíveis. O F2 reusa as
-  três partes com fenologia e âncoras próprias.
-- **Calendário** ([frutos.json](../../dados/frutos.json)): datas em fração
-  do ano dentro das estações de flor e fruto do `flora_especies.json`. Cada
-  fruto tem atraso próprio (±3–4% do ano), então a árvore floresce e
-  amadurece aos poucos; parte das flores não vinga (`pega`), e do maduro uma
-  parte cai (`cai`) e o resto some na árvore. No chão escurece e encolhe até
-  sumir (`chao_ate`). Nas caducas a árvore fica vazia no inverno; a pinha
-  segura até o inverno e fica no chão até o começo da primavera. As datas
-  dentro da estação e os tamanhos são valores plausíveis (raio 4,5–8,5 cm do
-  mundo, exagerado para ler na tela), a calibrar no aparelho.
-- **Desenho** ([frutos_view](../../web/src/frutos_view.ts)): uma
-  `InstancedMesh` por chunk (icosaedro de 20 triângulos, cor por instância,
-  sem sombra), montada com a flora do chunk (o Worker leva as âncoras no
-  `ResumoFlora` e devolve os frutos no `FloraTipada`). A cada 1/8 de dia de
-  jogo o laço reescreve só os visíveis; sem fruto visível a instância some
-  (sem chamada de desenho). O fruto no galho balança com a copa da árvore
-  (a mesma conta rígida da copa); o do chão fica parado.
-- **Transparência da câmera (CAM1):** o fruto no galho de uma árvore
-  (`naCopa`: toda espécie que não é moita F2 nem cogumelo — inclui conífera e
-  tília) some junto com a copa quando o animal passa atrás: o material do
-  fruto leva o cone de [`oclusao_view`](../../web/src/oclusao_view.ts) (tipo
-  `fruto`), medido no centro da instância e multiplicado por `aOclusaoFruto`
-  (1 no galho, 0 no chão, caindo, na moita e no cogumelo; `buf.oclusoes` de
-  `preencherFrutos`). O dither é o das folhas em volta. Antes o fruto não
-  tinha oclusão e ficava solto no ar na copa transparente
-  ([teste](../../web/tests/cam1_frutos_oclusao.test.ts)).
-- **Custo** (janela `(42, 96, 144)`, 25 chunks): até ~2 900 frutos
-  visíveis no pico (fim da primavera) = +58 mil triângulos (706 → 764 mil,
-  abaixo dos 800 mil da flora) e até +23 chamadas de desenho (437 → 460);
-  no inverno, quase nada.
-- **E3c** ([criatura](criatura.md#frutos-em-destaque-e-derrubar-e3c)):
-  as árvores de fruto comível (`arvore` no `frutos.json`) ficam com cerca de
-  metade dos frutos; o maduro comível tem destaque (`aDestaque`, saturação e
-  contorno no material); o comível no chão fica bom 2–3 dias, 1 dia podre
-  (fase `podre`) e some, em vez de esperar o `chao_ate` (que segue valendo
-  para a pinha e a semente da tília).
-- **Testar**: ⚙ → TEMPO E CLIMA → CLIMA pula de estação (LIMPO = primavera,
-  ENSOLARADO = verão, NUBLADO = outono, NEBLINA = inverno); o ACELERADOR
-  (até 1000×) passa o ano em ~2 min 41 s. `tools/captura.sh --estacao N`
-  faz o mesmo na captura.
+- Cada atributo tem o seu sal fixo de sorteio. Reaproveitar um sal correlaciona posição com espécie; trocar um muda todo o mundo.
+- O sorteio olha só a própria célula. Regra que dependa do vizinho já plantado quebra a divisa dos chunks.
+- As medidas de vento e passagem de cada forma (`FORMAS_FLORA`) são conferidas contra as malhas em `flora_vento_l13.test.ts`: malha com outra altura pede mudar as duas.
 
-## Espécies do ecossistema temperado (T2)
+## Porte, tronco e curva
 
-Decisão do operador (2026-12-14): o ecossistema é temperado. Teste:
-[`t2_especies.test.ts`](../../web/tests/t2_especies.test.ts) (várias
-sementes e janelas).
+Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
 
-- **Salgueiro no lugar da palmeira** (F0, `salgueiro` em `geometry.mjs`):
-  fuste curto e grosso com raiz aberta, 3–4 pernadas, arcos de galho que
-  sobem e descem em "fonte" e cortinas de raminhos pendentes até perto do
-  chão, folha estreita verde-amarelada; caduco (copa comum, cai no
-  inverno). 819 + 6 328 triângulos no `flora.json` (1 672 na copa de
-  cartões do estilo; cortinas e pêndulo no [T2b](#árvore-em-duas-metades-e-salgueiro-cheio-t2b)). Nasce na **frente da faixa ciliar** (R6b): a árvore dela a até
-  `SALGUEIRO_ATE` (2,3 u) da água é salgueiro, a de trás segue arvoreta —
-  mesmo sorteio e densidade; como fica a menos de 3 u, curva para a água
-  (L5) e enterra o pé (L10). Escala 0,6 (~5 u), faixa máxima grande.
-- **Pereira no lugar do butiá** (F1): mesmo nicho (margem 0,38, campo
-  0,22), mesma estação de fruto (`verao_outono`), comida `pera`
-  comestível. Escolhida entre pereira, ameixeira e nogueira porque a pereira
-  brava vive em beira de mata ciliar e em campo aberto (o papel do butiá),
-  tem copa alta e estreita que não se confunde com a macieira, e a pereira
-  aguenta frio (serve à faixa temperada fria do GL3); a ameixeira repetiria
-  a cerejeira (mesmo gênero e calendário) e a nogueira é árvore de mata
-  grande. Latifólia de copa 1,9 e 6,5–8,5 u de malha, escala 0,7 (~4,9 u),
-  tronco engrossado ×1,6. Fruto `pera` (`PROPORCAO.pera`, alongado): flor
-  branca no começo da primavera, madura no fim do verão (0,43), cai até o
-  começo do outono (`dados/frutos.json`).
-- **Copa sem funil** (latifólias: carvalho, macieira, cerejeira,
-  castanheiro, pereira): a árvore em "funil de galhos com folha só por fora"
-  era a latifólia da F1 (as capturas do T2 mostram; o butiá era um
-  guarda-chuva de palma). Cada galho ganha um tufo no meio, dentro da copa,
-  e o topo ganha 2–3 tufos; os raminhos de fora passam de 24 para 16
-  folhas, então o total de triângulos não muda. O miolo (40% do raio) passou
-  de ~20–27% para ~40–46% das folhas. As âncoras de fruto seguem na ponta
-  do raminho do meio.
-- **Custo** (flora de 4 janelas, perfil F1, copas de cartões): 42/96,144
-  343 → 360 mil triângulos e 437 → 445 grupos; 42/0,0 53 → 56 mil, 103 →
-  109; 7/48,48 186 → 188 mil, 303 → 305; 1234/-64,32 278 → 284 mil, 310 →
-  316. O número de árvores por janela é o mesmo.
+**Porte.** Cada árvore sorteia uma faixa, de muda a anciã (`FAIXAS_PORTE`, 0,6 a 1,9 vezes a altura), com pesos do bioma.
 
-## Árvore em duas metades e salgueiro cheio (T2b)
+- A **idade do bosque** (`idadeDoBosque`, um ruído largo) desloca o sorteio: há bosque velho e capoeira nova.
+- A largura cresce um pouco mais que a altura (`LARGURA_EXPOENTE`). Arvoreta, salgueiro, macieira, cerejeira e pereira param na faixa grande (`FAIXA_MAX`).
+- Árvore maior não custa triângulo: é a mesma malha instanciada.
+- O tronco caído segue a mesma idade e nunca é mais grosso que o tronco ancião da janela.
 
-Pedido do operador (2026-12-14), ajuste do T2. Teste:
-[`t2b_arvore.test.ts`](../../web/tests/t2b_arvore.test.ts) (várias sementes
-e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
+**Tronco.** Ao carregar, `ENGROSSA_TRONCO` engrossa o pé de algumas espécies até perto da copa. Copa, galhos altos e âncoras de fruto não mudam.
 
-- **Duas metades** ([curva_arvore](../../web/src/sim/curva_arvore.ts)): a
-  árvore da beira (L5) não inclina inteira. O **tronco** sai com 30% do
-  ângulo, chega ao máximo em `CURVA_SOBE` (55%) do encaixe e volta à
-  vertical no **encaixe** (dois arcos, tangente contínua: sem quebra); acima
-  dele os galhos altos só se deslocam, de pé. A **copa** só translada pelo
-  deslocamento do eixo no encaixe (`aCurva` com o encaixe negativo):
-  fica sempre alinhada à gravidade, e as folhas não "caem" de lado. Vale
-  para casca, copa, sombra e frutos (`curvarPonto`, a mesma conta).
-- **Encaixe** (`encaixeDaMalha` em
-  [tronco_grosso](../../web/src/sim/tronco_grosso.ts), `encY` no resumo do
-  Worker): o maior entre o fim do fuste — a primeira altura acima do pé em
-  que o corte do tronco abre 1,4 × o mais estreito abaixo — e a base da
-  copa. Medido: mata ~3,9, tília 3,6–3,7, bétula 5,8, carvalho 3,8–3,9, macieira
-  1,9–2,0, salgueiro 3,2 (as cortinas descem abaixo dele e só transladam),
-  conífera 1,4.
-- **Árvore simples** (`world_gen`, quando o asset falha): o tronco
-  inclinado do mapa antigo segue inclinado; as massas da copa encaixam no
-  topo dele, de pé.
-- **Salgueiro cheio** (`salgueiro` em `geometry.mjs`): as cortinas
-  nascem **no** arco do galho (`aoLongo`; antes na corda entre dois pontos
-  dele, com desvio de lado, soltas no ar), 5 por arco com um raminho
-  visível (fita de 2 triângulos) e 20 folhas presas nele; 12 pares de folha
-  ao longo de cada arco e 8 na metade de cima de cada pernada, no lugar dos
-  tufos soltos. Folha mais estreita. Copa do estilo 810 → 1 672 cartões;
-  tronco + copa (2 491) segue abaixo da mata. A oficina prova que todo
-  raminho nasce num galho e toda folha toca um galho ou raminho.
-- **Pêndulo das cortinas** ([clima](clima.md#cortinas-do-salgueiro)): a oficina
-  grava por vértice da cortina a queda abaixo do galho, o comprimento e a fase
-  (`p` da malha → atributo `aPendulo`). A copa do salgueiro tem material
-  próprio (`copaSalgueiro`), sem chamada de desenho a mais.
-- **Custo** (plano da flora da janela inteira, perfil F1, copas de cartões;
-  outra medida que a do T2, que contava por chunk): 42/96,144 1 772 651 →
-  1 836 439 triângulos (74 salgueiros); 42/0,0 195 016 → 208 808; 7/48,48
-  776 937 → 799 349; 1234/-64,32 1 437 031 → 1 464 615. Grupos (malhas
-  distintas) iguais: 52, 44, 51, 55. A curva não custa triângulo.
+- **Pé enterrado:** a árvore desce metade da altura do pé aberto (`ENTERRA_PE`, `peDaMalha`), a partir do menor chão sob a raiz. Na encosta a raiz de cima entra no chão e a de baixo encosta nele.
 
-### Tília e bétula (resto do T2b)
+**Curva da beira.** A árvore junto da água se curva para ela ([quem se curva](agua.md#plantas-da-beira)), em duas metades:
 
-Decisão do operador (2026-12-14): a figueira vira **tília** e a emergente
-vira **bétula** — mesmo papel, nicho, sorteio e densidade (os pesos de
-`ESPECIES_POR_BIOMA`, a base das F1 e o mapa antigo só trocaram o nome; o
-número de árvores por janela é o mesmo). Teste:
-[`t2b_tilia_betula.test.ts`](../../web/tests/t2b_tilia_betula.test.ts)
-(várias sementes e janelas) e o da oficina.
+- O **tronco** sai inclinado, chega ao máximo no meio (`CURVA_SOBE`) e volta à vertical no **encaixe**, sem quebra.
+- A **copa** só anda de lado com o encaixe e fica de pé. O encaixe (`encaixeDaMalha`) é o mais alto entre o fim do fuste e a base da copa.
+- O vértice faz a conta com o atributo `aCurva` da instância (`GLSL_CURVA`), em casca, copa e sombra. `curvarPonto` é a mesma conta em TypeScript, para os frutos.
 
-- **Tília** (`tilia` em `geometry.mjs`, `Tilia_0/1`): fuste curto e
-  grosso com raiz aberta, 4–5 pernadas íngremes que abrem em 4 galhos até a
-  casca de uma **copa larga em domo** (raio ~4,5 u da malha, a borda desce
-  abaixo do meio), tufos na casca, no meio dos galhos e em volta do líder
-  (o miolo não fica vazio). Malha de ~9,8 u, escala 0,49 (~4,8 u, a altura
-  da figueira). 843 triângulos de tronco e 744 cartões de copa (folha
-  larga; menos e maiores que os 1 006 da figueira). Encaixe 3,6–3,7 (a
-  base da copa), pé 0,6.
-- **Flor de verão** (camada de fruto, sem comida nova): as pontas de galho
-  da tília (11–13) são âncoras gravadas no `meta.ancoras` do `flora.json`
-  (`ancorasF0` em `cli.mjs`); o jogo as leva à casca da copa
-  (`carregarFloraDetalhada`) e as soma às da F1. O calendário
-  ([frutos.json](../../dados/frutos.json), `tilia`): cachos creme-amarelos
-  de 0,26 a 0,36 do ano (verão), semente com bráctea verde que fica parda no
-  começo do outono e cai; nada no inverno. A semente não é comida (não há
-  registro dela no `flora_especies.json`).
-- **Bétula** (`betula`, `Betula_0`): tronco alto (~14,5 u da malha, escala
-  0,604, ~8,8 u como a emergente) e fino (raio 0,17–0,2), **casca branca**
-  com faixas escuras sorteadas e o pé escuro; 12 galhos finos do 40% da
-  altura ao topo, que sobem e arqueiam, cada um com 3 raminhos pendentes
-  (fitas de 2 triângulos) de folha pequena e clara; copa estreita e oval
-  (mais de 2,5 × mais alta que larga). 684 triângulos de tronco e 396
-  cartões. Encaixe 5,8 (o primeiro galho). Serve às faixas frias do GL3.
-- **Árvore simples** (`world_gen`): a tília é um domo largo e baixo; a
-  bétula, tronco claro e fino com a copa oval no alto.
-- **Custo** (a mesma medida do T2b: plano da janela inteira, perfil F1,
-  copas de cartões): 42/96,144 1 836 439 → 1 839 143 triângulos; 42/0,0
-  208 808 → 207 288; 7/48,48 799 349 → 795 899; 1234/-64,32 1 464 615 →
-  1 465 721. Grupos iguais: 52, 44, 51, 55. Com o `flora.json` antigo
-  (orçamentos dos testes): janela 42 do jogo 781 861 → 758 725 (teto 800
-  mil); R6 96,144 838 470 → 816 910 (teto 870 mil). Pontos de flor/fruto:
-  +44–52 por tília (42/96,144: 24 101 → 26 301), visíveis só do verão ao
-  começo do outono.
+**Armadilhas:**
 
-## Arbustos, plantas de chão e cogumelos (item 3, F2)
+- `GLSL_CURVA` e `curvarPonto` mudam juntos, senão o fruto solta do galho.
+- `CURVA_FATOR` foi acertado com o operador, em ~4 a 12°: com 1,6 a árvore lia caindo; com 0,35 quase não se via.
+- Tombar a árvore inteira, rígida, faz as folhas caírem de lado: recusado.
+- `aCurva` obriga cada chunk a ter a sua geometria de tronco e copa; os vértices são os compartilhados. Soltar a do chunk não pode soltar os buffers comuns.
 
-Decisões do operador (2026-12-14): a F2 **soma** ao que existe (o
-sub-bosque, a samambaia e os arbustos de cartão da beira não mudam); os
-cogumelos seguem só o calendário (outono); entram boleto, mata-moscas e
-ostra; a cenoura-selvagem entra sem a cicuta. Teste:
-[`f2_arbustos.test.ts`](../../web/tests/f2_arbustos.test.ts) (várias
-sementes e janelas, estações, tóxicos, cogumelos, material).
+## Copa de ramos e billboards
 
-- **Espécies** ([`flora_especies.json`](../../dados/flora_especies.json),
-  chaves `f2` e `cogumelos`): nicho por bioma, colônia, faixa de escala,
-  forma (material), sombra, comida e as faixas do GL3 (só dado por ora).
-  Regra pura em [`sim/flora_f2`](../../web/src/sim/flora_f2.ts); o plano
-  (`planejarFlora`) põe as moitas depois do sub-bosque (item `arbusto`).
+Arquivos: `copa_t3_view.ts`, `malha_t3.ts`
 
-  | espécie | nicho | porte | flor → fruto (fração do ano) | comida |
-  |---|---|---|---|---|
-  | amora | beira, campo, pouco na mata | varas em arco que voltam ao chão, ~1,1 × 1,3 u | branca .28–.36 → verde-vermelha → preta .44, até .60 | comestível |
-  | framboesa | mata, serra baixa, campo | varas eretas ~1,3 u | branca .14–.24 → vermelha .30–.43 | comestível |
-  | mirtilo | serra (tapete; vale acima da linha de árvore), mata | moita de ~0,4 u | rosada .07–.17 → azul-escura .31–.46 | comestível |
-  | rosa-mosqueta | campo, beira | varas em arco ~1,5 u | rosa .14–.23 → laranja-vermelha .52, no galho até .95 | comestível |
-  | azevinho | mata | cone perene ~1,8 u (sem a cor do outono) | branca .05–.14 → vermelha .55, segura até a primavera | **tóxico** |
-  | morango silvestre | campo, beira, pouco na mata | roseta de ~0,16 u | branca .04–.14 → vermelho .20–.34, pende quase no chão | comestível |
-  | cenoura-selvagem | campo, beira | 3–4 hastes de ~0,9 u | umbela branca .27–.45 → seca e marrom até .70 | a **raiz** (cavar) |
-  | boleto | chão em volta de carvalho, castanheiro e conífera | chapéu marrom largo | botão .47 → aberto .52, murcha até .67 | comestível |
-  | mata-moscas | em volta de conífera e bétula | chapéu vermelho alto | botão .49 → aberto .54, murcha até .69 | **tóxico** |
-  | ostra | na casca do tronco caído | prateleira creme | .54 → .60, até .84 (começo do inverno) | comestível |
+É a copa da ALTA e da MÉDIA. As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, **billboards** com um tufo solto. O salgueiro ganha cortinas em camadas.
 
-  Faixas do GL3: mirtilo até a tundra; framboesa, rosa-mosqueta, morango,
-  boleto e mata-moscas até a boreal; o resto na temperada.
-- **Teto por chunk** (`especiesDoBloco`): cada bloco de 16 u (o chunk)
-  sorteia no máximo `MAX_F2_POR_BLOCO` = 2 espécies de moita, com peso pela
-  soma do nicho nos biomas de cinco pontos do bloco. Espécie nova num chunk
-  é um grupo de instância (e outro na sombra); o teto segura o custo e faz
-  as moitas aparecerem em manchas.
-- **Colônia e nicho** (`coloniaEm`, `chanceF2`): dentro do bloco, a espécie
-  só nasce onde o ruído de `colonia.escala` u (6–12) passa do limiar; ali a
-  chance por célula é `nicho[bioma]` × 2,5. Um item por célula, fora da
-  célula de árvore, das clareiras, das crateras e a mais de 0,4 u da água.
-- **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): cada árvore das
-  espécies de `perto` tem 35% de chance de um tufo (boleto 2–4, mata-moscas
-  1–3) a 0,9–1,8 u do tronco, no chão seco (a mais de 0,6 u da água); cada
-  tronco caído do chão da mata, 60% de 3–6 ostras nas âncoras do flanco
-  (`ancorasDoCaido`: vértices de normal de lado, um por faixa do
-  comprimento, alternando os lados). Nascem e murcham no lugar, sem vento.
-- **Malhas** (oficina, `GERADORES_F2` em
-  [`geometry.mjs`](../../tools/flora/geometry.mjs): `moitaF2`,
-  `azevinhoEstilo`, `morangoEstilo`, `cenouraEstilo`): hastes em fita
-  (2 triângulos por trecho) e folhas em cartões com normais esféricas por
-  tufo, como as copas do E3; uma malha por espécie (`F2_<Especie>_0`, 30 a
-  231 triângulos) e as âncoras de fruto em `meta.ancoras` do
-  [`flora_estilo.json`](../../web/public/data/flora_estilo.json). Não há
-  versão delas no `flora.json`: o jogo carrega o estilo junto das F1
-  (`carregarFloraF1`, em paralelo) e põe as `F2_*` e as âncoras dos caídos
-  no asset do plano; sem o estilo, não há F2 (o resto da flora segue).
-- **Fruto e cogumelo**: a camada do item 2
-  ([frutos](../../web/src/sim/frutos.ts)), com a fenologia de cada espécie
-  em [frutos.json](../../dados/frutos.json) (`raio_flor`: a flor miúda da
-  baga; formas `umbela`, `prateleira`, `cogumelo_largo`, `cogumelo_alto`).
-  Bagas, umbelas e ostras entram no `InstancedMesh` de frutos do chunk e
-  balançam com a conta da copa, reduzida (`balanco`, `BALANCO_FRUTO_F2`:
-  0,08–0,2; o ostra, 0); perto da água o que rola e cai nela some. Boleto e
-  mata-moscas são uma segunda instância por chunk
-  ([frutos_view](../../web/src/frutos_view.ts), `geometriaCogumelo`: chapéu
-  e pé, 40 triângulos, o pé claro e o chapéu na cor da instância), que só
-  existe no chunk com cogumelo e só desenha no outono.
-- **Vento e passagem**: quatro materiais (`FORMAS_F2` em
-  `flora_detalhada.ts`: arbusto, perene, baixo, erva) com o
-  `makePlantaMaterial` do L13 — vento por porte com a altura
-  (`ventoPorte(p, fase, ritmo, altura)`, V2c) e a abertura na passada do
-  animal. O fogo queima a moita como o sub-bosque.
-- **Custo** (plano da janela 80 × 80, perfil do jogo; antes → depois):
-  7/48,48 519 620 → 548 205 triângulos de malha (271 moitas); 42/96,144
-  962 302 → 980 921 (149); 1234/-64,32 759 907 → 803 213 (308, 184 de
-  mirtilo na serra); 99/160,-96 1 090 067 → 1 110 800 (129). Grupos de
-  instância: no máximo +2 por chunk (39–46 a mais na janela, ~+8%, mais a
-  sombra dos altos), +1 de cogumelo no chunk que os tem, só no outono.
-  Frutos visíveis no pico da F2 (fim da primavera ao começo do verão): +600
-  a +2 200 na janela (× 20 triângulos), sem chamada de desenho a mais;
-  cogumelos no outono: 10–100 por janela (× 40). `flora_estilo.json` 2,25 →
-  2,40 MB (2,33 MB com a tília e a bétula). No jogo (render por software,
-  semente 7, verão, a vista do início): 235 → 245 chamadas de desenho e
-  481 885 → 488 659 triângulos.
+![Salgueiro, tília, carvalho e bétula com a copa de ramos](../estudos/t3/copas_t3.jpg)
 
-## Sub-bosque: a mata com chão vivo (FL1)
+- **Uma malha só:** o billboard é marcado em `aT3` (lado e sorteio da queda), então não há chamada de desenho a mais.
+- **Ordem no vértice:** o billboard abre **depois** do `project_vertex`, quando curva, vento e pêndulo já andaram o centro. O patch da copa entra depois de vento, folhagem, oclusão, curva e pêndulo; só medição, `mediump` e pré-passe vêm depois dele.
+- **Cor:** a do vértice e da estação. O atlas é cinza (brilho e alfa) e multiplica depois da paleta e da neve; por isso o desenho da folha não some no outono. `uTomT3` acerta o tom na cena.
+- **Recorte:** o alfa cresce com o mip, para a folha não afinar de longe.
+- **Queda:** cada cartão some pelo próprio sorteio misturado ao da árvore. O miolo cai primeiro e os galhos aparecem. Quando cai é do [clima](clima.md#folhagem-na-estação-e-no-tempo).
+- **Sombra:** rendada, com menos ramos e maiores que na tela, no mesmo recorte ([copa simples](render.md#sombra-do-sol)). O operador recusou a forma opaca.
+- **Cortinas do salgueiro:** têm material próprio e balançam como [pêndulo](clima.md#cortinas-do-salgueiro). O miolo não tem pêndulo: só acompanha a árvore.
 
-Pedido do operador (2026-12-18):
-o chão da mata estava ralo, "muitas árvores em um campo". O chão de antes
-**não muda**; por cima dele entra uma **camada a mais**, só com plantas que já
-existem, e o **fator** diz quantas vezes ela entra. Regra e números em
-[`sim/chao_mata`](../../web/src/sim/chao_mata.ts); teste
-[`fl1_chao_mata.test.ts`](../../web/tests/fl1_chao_mata.test.ts).
+**Custo hoje**, em triângulos por árvore:
 
-- **Fator** 1× (o chão de antes, idêntico: a camada não existe), **2×
-  (padrão)** e 3×: botão SUB-BOSQUE em ⚙ › TESTES DA VERSÃO (grava e
-  recarrega), `?subBosque=1|2|3` ou a preferência `galapago-teste-sub-bosque`.
-  O `main` fixa o valor antes de qualquer flora planejada e manda
-  `{ fatorChaoMata }` ao Worker do preparo assim que ele nasce; a memória da
-  beira (`relevo.plantasDoLadrilho`) leva o fator na chave.
-- **Flora** (`planejarFlora`, depois da F2): em cada célula de mata (bioma
-  floresta; margem e pântano só com `mataEm` ≥ 0,5), fora da célula da árvore,
-  das clareiras, das crateras e a mais de 0,4 u da água, cada camada sorteia
-  uma planta com a **mesma chance em toda parte** (`CHANCE_EXTRA_CELULA`
-  0,075 na densidade do jogo; sem colônia: espalhado por igual, escolha do
-  operador): samambaia 13 %, sub-bosque 15 % (FL1c: a metade dos 26 % e
-  30 % do FL1), moita da F2 que o chunk já tem 14 %, mirtilo 16 %, morango
-  14 % e 28 % livre (a parte da moita de esconder, abaixo). **Tamanhos:** samambaia 0,3–1,0 e
-  sub-bosque 0,3–1,15 (os de antes: 0,55–1,13 e 0,55–1,3), puxados para o
-  piso; a moita da F2 a 0,5–1,0 da faixa da espécie; a altura varia à parte
-  da largura (0,8–1,25). O item leva `fl1: true`; o fruto da moita a mais
-  nasce como o da de hoje. Medido nas janelas 42/96,144, 7/48,48,
-  1234/-64,32 e 99/160,-96 (FL1, 0.1.180): o 2× tinha 1,95–2,07× as plantas
-  de antes nas células de floresta, o 3× ~2,9×. Com o FL1c, contando a moita
-  da mata: 1× 778 · 2× 1839 (2,36×) · 3× 2878 (3,70×).
-- **Grupos:** a camada usa as malhas que o chunk já tem, mais mirtilo e
-  morango (podem passar do teto de 2 espécies da F2 por chunk). Em
-  `floraTipada` as plantas a mais ficam **no fim** do grupo da malha
-  (`GrupoFloraTipado.fl1`, `userData.fl1` do `InstancedMesh`): a etapa
-  `sub-bosque-fl1` do TESTE DE GPU desenha só as de antes (`count`) e mede o
-  custo do fator em uso. Sem camada, a ordem e os buffers são os de antes.
-- **Beira dos rios** (`beira_plantas.plantaNoPonto`): o ponto da grade que não
-  ganhou planta tenta, por camada, uma **moita da beira a mais** (o cartão do
-  RT2, miolo cheio e borda vazada), menor (escala 0,45–0,85; as de antes
-  0,8–1,25), numa colônia mais larga, no campo **e na beira da mata** (antes,
-  só no campo aberto; na mata 0,7 da chance). Abrigo e sombra do sol seguem
-  a moita (`moitasDaBeira`); sem mancha de contato (R14c). Nas áreas do teste:
-  75 moitas no 1×, 169 no 2×, 275 no 3×.
-- **Moita de esconder no meio da mata (FL1c**, operador, 2026-12-18, sobre a
-  0.1.180: "eu queria aqueles que se pode esconder, aqueles que já eram
-  nativos da beira dos rios"**):** a moita da beira do RT2 é a **principal da
-  camada a mais da mata** (`chao_mata.MOITA_MATA`,
-  `beira_plantas.moitasDaMata`, memória por ladrilho em
-  `relevo.moitasDaMataDoRelevo`). Vem em **touceiras de 3 a 6 com clareiras**:
-  grade de mundo de 8 u por camada (a camada 2 deslocada de meia célula),
-  touceira com chance 0,72 por célula, centro no meio da célula (folga 0,3 de
-  cada lado), a do meio da touceira 0,85–1,25 e as outras num anel de
-  0,75–1,55 u × o tamanho; **tamanho 0,45–1,25**. Só com `mataEm` ≥ 0,5, fora
-  da serra e a ≥ 3,4 u da água (a faixa da beira é das moitas da beira); não
-  desvia do tronco (a moita encosta na árvore). Desenho, sombra e abrigo são
-  os da moita da beira: os cartões entram na camada `beira` da grama
-  (`grama_chunk`, com o tom + 2 para a etapa do TESTE DE GPU achar; o
-  shader tira), a casca da sombra e o abrigo vêm de `moitasDaBeiraDoChunk`
-  (espécie `moita_beira`, `mata: true`, **no fim** da lista), então a
-  consulta única de esconder-se (criatura, caçador e microfauna) a vê. Teste
-  [`fl1c_moita_mata.test.ts`](../../web/tests/fl1c_moita_mata.test.ts):
-  na floresta, no 2×, 482 moitas contra 101 samambaias, 121 folhas largas e
-  357 moitas F2 com mirtilo e morango (45 % da camada); 123 de 129 grupos com
-  3 a 6; blocos de 4 u da mata 58–71 % vazios; 64 % das moitas com escala
-  ≥ 0,8. **Custo** (chunks inteiros de 42/96,144 e 99/160,-96): 2× 7,6
-  moitas por chunk, 61 cartões (242 triângulos) e 265 triângulos de casca no
-  passe de sombra; 3× 15,3 moitas, 491 e 537; nenhuma chamada nova (a casca
-  ganha uma no chunk que não tinha moita). A flora a mais caiu para +6,7 % de
-  triângulos no 2× e +13,0 % no 3× (+10,3 e +19,8 plantas por chunk). A etapa
-  `sub-bosque-fl1` do TESTE DE GPU tira as plantas a mais **e** a moita da
-  mata (cartões pelo uniforme `SEM_MOITA_MATA`, que colapsa os vértices; a
-  casca pelo `drawRange`, cortando as do fim).
-- **Flores e folhagem rasteira** (cenário vivo, `rasteiraExtra`): cada célula
-  de mata (5 m) ganha, por camada, ~2,2 × `plantas_x` da estação plantas
-  espalhadas na célula inteira (não em mancha), menores (flor 0,05–0,1,
-  folhagem 0,08–0,22); a flor nas espécies da mancha do bioma. O teto da
-  rasteira em volta dela é `max_plantas` × (1 + camadas) (`maxPlantasCena`,
-  lido ao criar o desenho). Anel de 36 m na mata, verão: 281 → 640 → 997.
-- **Custo** (preparo do Worker, perfil F1, 50 chunks das janelas 42/96,144 e
-  99/160,-96; 1×: 17,2 plantas, 34,3 mil triângulos e 36,9 chamadas por
-  chunk, contando a da sombra): **2×** +13,9 plantas, +4,1 mil triângulos
-  (+11,9 % da flora) e +2,5 chamadas por chunk; **3×** +27,4 plantas, +8,0 mil
-  triângulos (+23,2 %) e +3,1 chamadas. Os cartões da moita a mais e a
-  rasteira entram nas instâncias que já existem (a casca da sombra da moita
-  ganha uma chamada no chunk de mata que não tinha moita da beira). A
-  otimização (planta pequena na sombra da árvore não desenha sombra) é o
-  FL1b.
-- **Lugares** em ⚙ › TELEPORTE (`sim/mapa/lugares_mata`): LEVAR AO MEIO DA
-  MATA (floresta com clima de mata, a ≥ 8 u da água) e LEVAR À BEIRA DE RIO NA
-  MATA (terra a 1,2–2,6 u de um rio).
+| espécie | tronco | copa T3 | copa da BAIXA |
+|---|---|---|---|
+| arvoreta | 246 | 388 | 196 |
+| bétula | 684 | 976 | 396 |
+| macieira, cerejeira, pereira | 750–816 | 1 065–1 246 | 576–648 |
+| carvalho, castanheiro | 882 | 1 414–1 434 | 720 |
+| tília | 843 | 1 571–1 579 | 744 |
+| conífera | 1 533 | 1 223–1 243 | 672 |
+| mata | 1 758 | 1 685 | 816 |
+| salgueiro | 819 | 4 958 | 1 672 |
 
-## Folhagem de ramos e billboards (T3)
-
-Decisão do operador (2026-12-14); as formas recusadas estão nas
-[armadilhas](#armadilhas-da-copa). Teste da oficina:
-`node --test tools/flora/t3.test.mjs`; do jogo:
-[`t3_folhagem.test.ts`](../../web/tests/t3_folhagem.test.ts).
-
-- **Copa** ([`t3.mjs`](../../tools/flora/t3.mjs), `copaT3`): os geradores
-  rodam em `emRamos` (o mesmo sorteio e os mesmos cartões do E3, com o
-  registro de cada folha e o esqueleto). Os **55% de cartões mais de fora**
-  (distância ao centro do elipsoide da copa) viram, cada um, **3 cartões de
-  ramo** (`T3.porFolha`; 2 no salgueiro, que ganha as cortinas em camadas),
-  1,3× a folha do E3 pela base: o primeiro no lugar dela, os outros em leque
-  (girados no plano, inclinados até 0,7 rad para fora dele e deslocados de
-  lado), cada um com uma das 3 variantes do ramo da espécie, com o lado
-  sorteado. As folhas de dentro viram **billboards de volume** (k-médias, ~1
-  por 8 folhas, recuados 30% para o centro) com uma das 2 variantes de tufo.
-  Ajuste **T3b** (operador, 2026-12-14: o painel do T3 lia sólido, "uma
-  folha grande"): 3× os cartões e 2,25× os billboards do T3, menores e com
-  folhas soltas. Tudo na mesma malha: o billboard é marcado por `b` (canto,
-  lado > 0, sorteio da queda), então **nenhuma chamada de desenho a mais**.
-- **Salgueiro em camadas** (T3b): cada cortina pendente ganha 3 painéis de
-  cortina (`T3.camadas`: 0,3 e 0,65 u para dentro, mais escuros, e 0,12 u
-  para fora), girados até ±0,6 rad, de 0,34 u de largura e 75–100% da queda
-  da cortina, em trechos de 0,68 u com o raminho pendente e as folhas em
-  lança do atlas. Balançam com o pêndulo da cortina (`p`, fase vizinha) e
-  desfolham como os cartões. O pêndulo do T2b/V2c continua o mesmo.
-- **Galhos cobertos**: depois disso, cada trecho de galho ou raminho acima
-  da base da copa (o percentil 5 da altura das folhas sem pêndulo) que fica
-  fora do **volume de folhas** — a união das esferas de cada cartão
-  (0,45 × o comprimento) e de cada billboard (0,42 × o lado) — ganha um
-  billboard ali (a "capa"). O teste mede, em 3 sementes e nas 11 espécies, a
-  fração do comprimento de galho fora do volume: hoje (E3, mesma medida)
-  10–60% (bétula 27%, tília 48%, arvoreta 44–59%; o salgueiro já era
-  coberto); com T3, no máximo 0,6% (limite do teste: 2%). O tronco abaixo
-  da copa fica à vista; no inverno, os galhos nus das caducas.
-- **Atlas** (`gerarAtlas`, PNG gerado pela oficina sem dependência:
-  [`flora_t3_atlas.png`](../../web/public/data/flora_t3_atlas.png),
-  1024 × 1024, células de 128 px, índices em `CELULA`): por espécie, **3
-  variantes de ramo** e **2 de tufo**; 3 de cortina do salgueiro; uma sólida
-  para as fitas. O ramo (T3b) tem raminho principal e 2–3 de lado, folhas
-  **separadas** por pecíolo, só onde há vão (cobertura de 10–30% do
-  triângulo, contra ~50% no T3), com borda recortada (dentes por espécie:
-  coração na tília, triangular serrilhada na bétula, lança no salgueiro,
-  lobada no carvalho, serrilhada no castanheiro, ponta na cerejeira, agulha
-  na conífera), contorno escuro (a folha da frente se separa da de trás),
-  nervura, meia folha na luz e meia na sombra, tamanho, ângulo e tom
-  sorteados e ~20% viradas mostrando o verso mais claro. O tufo do miolo
-  tem ~60 folhas soltas (as de trás mais escuras). Cinza (brilho × 1,6) e
-  alfa: a cor continua a do vértice e da instância. O teste confere
-  cobertura, brilho, vãos fechados no desenho e variantes distintas.
-- **Jogo** ([`copa_t3_view.ts`](../../web/src/copa_t3_view.ts)): o patch
-  entra por último na cadeia da copa (vento, folhagem, normal esférica,
-  oclusão, curva, pêndulo). O billboard abre **depois** do `project_vertex`
-  — a curva do T2b, a translação do V3b e o pêndulo já andaram o centro —,
-  no lado × a escala da instância; no miolo do salgueiro não há pêndulo (só
-  as cortinas balançam). O recorte (`discard`) reforça o alfa com o mip para
-  a folha não afinar de longe. O brilho do atlas **multiplica depois** da
-  paleta da estação e da neve, então o desenho da folha não some no outono;
-  `uTomT3` (1,2) acerta o tom na cena com névoa, tilt-shift e paleta. No
-  billboard a normal é a de uma esfera por pixel. A sombra tem material
-  próprio (`criarSombraT3`): curva, abertura voltada ao sol, recorte e
-  queda — sombra rendada, recortada pelo atlas das folhas. **Sombra
-  simples tentada e rejeitada** (D-L3, 83c0e0a, revertido em 2026-12-14):
-  uma forma opaca no lugar da copa, mapa 2048 e redesenho a cada 2 quadros
-  cortavam o passe de sombra, mas o operador testou no aparelho e pediu a
-  rendada de volta ("ficou muito ruim o novo modelo de sombra"). A
-  sombra da T3 tem de continuar rendada: menos ramos, maiores e com o mesmo
-  recorte, foi aprovada e é a de hoje (AC15,
-  [`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)).
-- **Desfolha gradual** (`desfolhaGradual` em
-  [`sim/folhagem`](../../web/src/sim/folhagem.ts), pela fração do ano): a
-  copa brota no começo da primavera (de toda caída a cheia entre 0 e 0,08
-  do ano, ~9 dias), fica cheia no verão, perde os cartões aos poucos no
-  outono (de 0,52 a 0,74; o billboard do miolo sorteia baixo e cai primeiro,
-  então os galhos aparecem) e fica nua no inverno. O jogo novo começa
-  **depois da brotação**, no dia 9 da primavera às 9 h (o primeiro dia com a
-  copa cheia; `inicio` do [`calendario.json`](../../dados/calendario.json),
-  operador, 2026-12-14) — antes começava no dia 0 e as árvores nasciam nuas
-  (B31). O [teste do B31](../../web/tests/b31_copa_com_folhas.test.ts) exige
-  copa cheia no jogo novo e do dia 9 ao fim do verão, quase cheia na
-  primeira semana do outono, em toda qualidade, e a brotação no começo da
-  primavera.
-- **Falha da T3, sem reserva** (B31; operador, 2026-12-14): se
-  `flora_t3.json` ou o atlas não carregam, ou o shader da copa T3 (ou da
-  sombra dela) não compila no aparelho (`instalarQuedaSeguraT3`, pelo
-  `renderer.debug.onShaderError`), a T3 fica desligada até recarregar, o
-  erro vai ao console e ao painel `?debug=1` (linha `ERRO copa: …`,
-  `falhasDaCopa`) e a árvore fica **sem copa**: nenhuma outra copa é
-  baixada no lugar. O mesmo teste cobre as três falhas.
-  Cada cartão some (triângulo degenerado, sem fragmento) quando o sorteio
-  dele, misturado a 25% com o hash da árvore, fica abaixo de `uQuedaT3`.
-  Perenes (a conífera) não desfolham. Com T3 a copa não some mais inteira
-  por árvore (isso fica só na qualidade baixa).
-- **Qualidade** ([`qualidade.ts`](../../web/src/qualidade.ts),
-  `folhagemT3`): **alta e média** usam `flora_t3.json` (buscado só quando a
-  qualidade pede); a **baixa** fica com as copas do estilo (E3). A troca é
-  ao vivo (`definirFolhagemT3`): os atributos da geometria compartilhada e o
-  material das instâncias de copa, como a troca do estilo.
-- **Frutos, flores e neve**: as âncoras continuam na ponta do raminho
-  (os cartões de fora ficam e os billboards recuam para dentro); a flor da
-  tília idem. A neve pousa pela normal e pela altura, igual.
-- **Custo** (`node tools/flora/medir-t3.mjs [--antes <pasta>]`: raster
-  por software da copa sozinha, câmera do jogo e de lado, ÷ os pixels da
-  copa E3; pintura = fragmentos que passam na profundidade na ordem de
-  envio; **sombreados** = todo pixel coberto, recortado ou não — com o
-  `discard` o GPU roda o shader em todos). T3b contra T3, vista do jogo:
-  triângulos das copas do asset 10 682 → 28 040 (2,1× os 13 352 do E3);
-  silhueta 1,1–1,5× a do E3 (T3: 1,4–2,0; a copa fica rendada); pintura
-  1,6–2,3× (T3: 2,2–2,9) e 4,1× no salgueiro (igual); sombreados 1,1–1,5×
-  os do T3 nas latifólias e na conífera, 2,0× no salgueiro (as camadas). No
-  jogo (render por software, semente 42, alta, verão): chamadas de desenho
-  iguais (324 e 324; 284 e 284 de perto; 271 e 271 na água), triângulos
-  616 → 761 mil na janela 112,160, 588 → 724 mil de perto, 600 → 677 mil
-  no lago. A baixa não muda. Asset: `flora_t3.json` 6,4 MB (845 KB com
-  gzip, contra 415 KB) + atlas 415 KB, só nas qualidades que usam.
-- Capturas (render por software, semente 42; antes à esquerda):
-  [jogo, verão](../estudos/t3/t3b_jogo_verao.jpg),
-  [jogo de perto](../estudos/t3/t3b_jogo_perto.jpg),
-  [salgueiro no lago](../estudos/t3/t3b_jogo_salgueiro.jpg),
-  [outono (média) e inverno](../estudos/t3/t3b_outono_inverno.jpg); e a
-  copa sozinha com o tronco, de cima a baixo salgueiro, tília, carvalho e
-  bétula ([árvore](../estudos/t3/t3b_perto_arvores.jpg) e
-  [folhas de perto](../estudos/t3/t3b_perto_folhas.jpg); luz simplificada,
-  fora do jogo). As do T3:
-  [verão](../estudos/t3/t3_antes_depois_verao.jpg),
-  [de perto](../estudos/t3/t3_antes_depois_perto.jpg) e
-  [outono e inverno](../estudos/t3/t3_outono_inverno.jpg).
-- **B53 (2026-12-18): árvores sem folha no S24 → copa T3 em Float32.** No
-  S24 (Adreno 750, ALTA), árvores de várias espécies (arvoretas no verão;
-  carvalhos, castanheiros, cerejeiras e macieiras jovens na primavera, à
-  noite) apareciam só com os galhos. No SwiftShader as mesmas árvores, no
-  mesmo enquadramento, têm a copa cheia. Descartados fora do aparelho:
-  - a desfolha (`uQuedaT3` = 0);
-  - o mip do recorte (simulado com viés de até +2 níveis);
-  - o `mediump` (emulado a 10 e 8 bits);
-  - a curva da beira, as instâncias e os atributos desenhados;
-  - o cache do PWA.
-
-  No aparelho, o pré-passe e o MEDIUMP desligados não trouxeram a folha. Com
-  ATRIBUTOS COMPACTOS desligado, o operador não achou mais nenhuma árvore
-  pelada. A causa provável é o caminho dos atributos compactos (AC9) da copa
-  T3 no ANGLE/Vulkan do Adreno; não está provada. Correção: a copa T3 (em pé,
-  deitada da caída e a forma simples da sombra do AC15) fica em Float32
-  (`ATRIBUTOS_COMPACTOS.copaT3`, padrão desligado; `compactaNaCopaT3`). O
-  resto segue compacto. Custo: ~84 mil vértices × 36 B ≈ +3 MB de buffer,
-  mais as gêmeas indexadas. Botão **COPA T3 COMPACTA** em TESTES DA VERSÃO
-  (ON = o caminho de antes; recarrega). Teste:
-  [`b53_copa_float32.test.ts`](../../web/tests/b53_copa_float32.test.ts).
-- Não verificado: o FPS no aparelho (o recorte desliga o descarte antecipado
-  do GPU móvel; se perder quadros, os recuos são `T3.porFolha` 2 — ou um
-  perfil com menos cartões na média — e, por último, a média voltar às
-  copas do estilo), o mip de longe (com mais vãos, a folha pode afinar
-  longe) e o balanço em movimento.
+**Conferir:** `t3_folhagem.test.ts` (o jogo), `b31_copa_com_folhas.test.ts` (copa cheia no jogo novo e as falhas de carga).
 
 ### Armadilhas da copa
 
-- **No aparelho a mata custa pelo vértice, não pela camada:** o `discard`
-  desliga o descarte antecipado da GPU móvel, mas recortar o cartão ao
-  contorno da folha (AC7b) não poupou nada medível e somou ~93 mil triângulos.
-  Transparência de verdade seria pior (ordenar e pintar todas as camadas).
-- **O miolo de billboards fica:** só com os ramos a copa fica rala e mostra os
-  galhos. Miolo opaco enche barato, mas os octógonos aparecem de perto; só
-  billboards cruzados apagam a forma da espécie (salgueiro vira arbusto).
-- **Painel grande de copa inteira (10–14 por árvore), não:** corta os galhos,
-  achata a copa, faz da cortina do salgueiro um lençol e assa luz e estação
-  numa textura por copa (~50 vezes a do atlas).
+- **No aparelho a mata custa pelo vértice, não pela camada:** o `discard` desliga o descarte antecipado da GPU móvel, mas recortar o cartão ao contorno da folha não poupou nada medível e soma triângulos. Transparência de verdade seria pior: ordenar e pintar todas as camadas.
+- **O miolo de billboards fica:** só com os ramos a copa fica rala e mostra os galhos. Miolo opaco enche barato, mas os octógonos aparecem de perto; só billboards cruzados apagam a forma da espécie.
+- **Painel grande de copa inteira, não:** corta os galhos, achata a copa, faz da cortina do salgueiro um lençol e assa luz e estação numa textura por copa.
+- **Cartão grande e cheio lia como uma folha só.** Os de hoje são menores, com folhas soltas e vãos.
 
-## Espécies frias na oficina (GL3a)
+## Copa transparente diante do animal
 
-Item aprovado pelo operador (2026-12-14): **só os modelos** das espécies das
-faixas frias ([biomas](../conceito/biomas.md)), na oficina; o jogo ainda
-**não** as põe no mapa — a colocação por faixa e a linha de árvore pela
-temperatura são o GL3. Gerador:
-[`frias.mjs`](../../tools/flora/frias.mjs); teste:
-`node --test tools/flora/frias.test.mjs` (3 sementes).
+Arquivos: `oclusao_view.ts`
 
-- **Abeto** (`abeto`, `Abeto_0/1`): flecha estreita e densa (copa 2,8–3,5 ×
-  mais alta que larga), copa do chão ao topo; 13 verticilos de 7 galhos (5 no
-  alto) que pendem e erguem a ponta, com pares de raminhos de agulha que
-  pendem para os lados (mais pares no galho longo: a saia de baixo não fica
-  rala); pinhas pendentes nos galhos altos. Malha de 11,5–13,5 u, escala
-  sugerida 0,72 (~9 u).
-- **Pinheiro** (`pinheiro`, `Pinheiro_0/1`, Pinus sylvestris): fuste alto e
-  nu até ~60% da altura, casca cinza-parda embaixo e **alaranjada** em cima,
-  tocos secos; copa alta, chata e irregular — 9 galhos grossos que sobem e
-  abrem, 5 raminhos cada, cada um com um **pincel** de 14 agulhas longas.
-  Malha de 13–15 u, escala sugerida 0,68 (~9,5 u).
-- **A conífera atual** (F1, `Conifera_0/1`) é um cone largo de verticilos
-  (copa ~1,6 × mais alta que larga): lê como um abeto largo de mata
-  temperada, e não vira nenhum dos dois — o abeto é a versão estreita
-  boreal, o pinheiro é outra silhueta. Fica como está; se ela sai ou fica ao
-  lado do abeto é decisão do GL3 (o teste prova as três silhuetas distintas).
-- **Bétula-anã** (`Frio_Betula_ana_0`): moita baixa e larga (~0,45 × 1 u)
-  de raminhos pardo-avermelhados e folha miúda redonda (`moitaF2`), sem
-  fruto. **Salgueiro-anão** (`Frio_Salgueiro_anao_0`): tapete rasteiro
-  (~0,1 × 0,9 u) de caules no chão com folhas erguidas em pares; âncoras
-  nos amentos (flor da primavera, não comida).
-- **Musgo** (`Frio_Musgo_0`) e **líquen** (`Frio_Liquen_0`): tapetes de
-  almofadas baixas (`OficinaSuave`, cor e normal por vértice; 5–10 cm), o
-  musgo verde-oliva com pontas amareladas e ferrugem, o líquen
-  cinza-esverdeado pálido e grumoso. **Líquen na rocha**
-  (`Frio_Rocha_liquen_0..2`): a rocha do E4, mesma forma e sorteio
-  (`rochaEstilo(seed, { liquen: true })`), com crosta pálida e alaranjada no
-  lugar do musgo; sem a opção, a rocha é a de sempre.
-- **Folhagem**: as copas de abeto e pinheiro passam pelos mesmos modos das
-  outras — cartões do E3 (`emCartoes`) e ramos e billboards do T3/T3b
-  (`emRamos` → `copaT3`), com **agulhas num atlas próprio**
-  ([`flora_frias_atlas.png`](../../tools/flora/flora_frias_atlas.png),
-  1024 × 256, o mesmo leiaute de células; abeto: agulha curta e densa, o
-  tufo com mais agulhas; pinheiro: agulha longa) e galhos cobertos
-  (< 2% do galho fora das folhas, como as demais). Perenes: no jogo devem
-  usar o material perene da conífera (sem desfolha nem cor de outono) —
-  hoje ele é escolhido pelo nome `Folhas_Conifera_`; o GL3 estende.
-- **Asset** ([`flora_frias.json`](../../tools/flora/flora_frias.json),
-  gerado por `node tools/flora/cli-estilo.mjs`, `empacotarFrias`): `meshes`
-  (lenho e copa clássica das árvores, como o `flora_f1.json`; plantas
-  `Frio_*`; rochas), `estilo` (copas em cartões) e `t3` (copas em ramos, uv no
-  atlas frio); âncoras e custo em `meta`. Fica na oficina, fora de
-  `web/public` (o service worker pré-carrega dali tudo o que não é sob demanda), e as copas frias
-  **não** entram no `flora_estilo.json` nem no `flora_t3.json`: nada a mais
-  no download de hoje, e o atlas e o `flora_t3.json` do jogo ficam byte a
-  byte os de antes (o B31 investiga a folhagem). O GL3 leva o pacote e o
-  atlas para `web/public/data` (ou junta as células ao atlas do jogo: 69
-  das 72 de um 8 × 9).
-- **Dados para o GL3** ([`flora_especies.json`](../../dados/flora_especies.json),
-  chave `frias`): tipo, faixas (`temperada_fria`, `boreal`, `tundra`; a
-  `temperada` das F2 é a faixa amena), nicho por faixa com o ambiente, porte,
-  escala e altura no mundo, fenologia e comida (árvores: perenes, pinha não
-  comestível; anãs: caducas, amentos sem comida — a bétula-anã sem fruto
-  comestível; o mirtilo da F2 já sobe até a tundra), vento (`copa`: rígida
-  pela lei da altura, V3b/V2c; `baixo`: a moita baixa das `FORMAS_F2`;
-  `chao`: sem vento nem passagem, como a rocha) e passagem (V1/L13).
+Dados: `camera3d.json`
 
-Custo por espécie (triângulos; o jogo usa lenho + copa T3 na alta e média,
-lenho + copa do estilo na baixa):
+Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom.
 
-| malha | lenho | copa clássica | copa estilo (E3) | copa T3 |
-|---|---|---|---|---|
-| abeto | 2 052 | 3 808–3 824 | 952–956 | 1 786–1 794 |
-| pinheiro | 987 | 3 216 | 804 | 1 568–1 574 |
-| conífera atual (comparação) | 1 533 | 1 680 | 672 | 1 243 |
+- Recebem o cone a copa, a casca acima de `tronco_min_y` e o fruto preso ao galho. Arbusto, sub-bosque e capim, nunca.
+- O fruto usa o centro da instância e `aOclusaoFruto` (1 no galho, 0 no chão, caindo, na moita e no cogumelo). Sem isso ele flutuava na copa transparente.
 
-Na alta, o abeto custa ~3 840 triângulos por árvore (+38% sobre a conífera,
-~2 780) e o pinheiro ~2 560 (−8%); a mata boreal densa de abeto deve ser
-medida no GL3. Plantas: bétula-anã 504, salgueiro-anão 198, musgo 280,
-líquen 405, rocha com líquen 56 (igual à rocha). **Atlas**: 2 espécies × 5
-células (3 ramos, 2 tufos) no atlas frio de 1024 × 256 (106 KB; 1 MB de
-textura quando entrar no jogo). `flora_frias.json` 4,0 MB (0,63 MB com
-gzip), fora do jogo por ora.
+**Armadilhas:**
 
-Pranchas (luz simplificada e neve aproximada pela normal, fora do jogo; a
-câmera do jogo é a ortográfica de giro 45°, inclinação 45° e 97,6 px/u):
-[árvores de perto](../estudos/gl3a/gl3a_arvores_perto.jpg) (as duas
-variantes e a conífera atual, verão e inverno),
-[folhas de perto](../estudos/gl3a/gl3a_arvores_folhas.jpg),
-[árvores no zoom do jogo](../estudos/gl3a/gl3a_arvores_jogo.jpg),
-[chão de perto](../estudos/gl3a/gl3a_chao_perto.jpg) e
-[chão no zoom do jogo](../estudos/gl3a/gl3a_chao_jogo.jpg) (com um bloco do
-tamanho do lobo). Não há modo de depuração que plante a amostra no jogo:
-isso pediria carregar o `flora_frias.json` e os materiais (perene, moita
-baixa, chão) na cena, que é a própria integração do GL3.
+- `tronco_min_y` é a altitude do **mundo**, não a altura sobre o chão. Pedra, tronco caído e galho usam a mesma casca: a intenção é que fiquem, mas em terreno alto eles também somem no cone.
+- Disco no chão com máscara de polígonos e cilindro de corte limpo foram tentados: o primeiro saía deslocado e serrilhado, o segundo cortava reto.
+
+## Árvores caídas
+
+Arquivos: `sim/caidas.ts`, `sim/caidos_malha.ts`, `sim/copa_deitada.ts`, `copa_caida_view.ts`
+
+Dados: `caidas.json`
+
+Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A caída não envelhece. As que deitam dentro do rio são sempre antigas.
+
+- **Recente:** casca fresca, três pernadas, torrão de terra com raízes de pé na ponta e a **copa deitada**. O tronco é desenhado um pouco erguido (`RECENTE.ergue`), senão a grama o cobria; a forma do contato não sobe.
+- **Antiga:** só o tronco, sem torrão. São a malha da oficina, reduzida (`ESCALA_CAIDO`), e três geradas no jogo: longa com tocos e um galho, arrancada com raízes nuas, partida com o pedaço oco.
+- **Galho caído:** haste seca com ramos, enfeite sem sombra nem contato.
+
+**Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), na qualidade do jogo, virada ao longo do tronco e espremida para caber (`COPA_DEITADA`).
+
+- Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa. O botão **COPA CAÍDA** (⚙ › TESTES DA VERSÃO) compara com a fração de antes (`folhasAntes`).
+- No salgueiro as cortinas escorrem do galho até o capim (`TOPO_DO_CAPIM`).
+- Segue estação, neve e queda da espécie. Não tem vento, curva, pêndulo, pré-passe nem sombra; a beira abre quando o animal passa.
+- Sem copa nenhuma no asset, a caída nasce antiga.
+
+**Para que serve** (`formasDeCaidas`; na janela, `cena.caidas()`):
+
+- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, parcial encostado no tronco (`ENCOSTA`). Soma à copa das árvores para sono, frio e esconder-se.
+- **Ponte** (`ponteDeCaidas`): sobre água ou vala mais funda que `VAO_PONTE`, anda-se no topo do tronco e a água não conta. Como a criatura sobe é do [contato](criatura.md#contato-e-pulo-automático-r7).
+- **Comida:** cogumelo-ostra na casca; o tronco antigo é a casa dos insetos.
+
+**Quantas:** `caidas.json` tem a chance no chão, a do rio e a **ponte como raridade**: a caída que deitaria sobre água ou vala só fica numa parte das vezes (`ponteFica`).
+
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**. Sem nenhuma na janela, leva ao candidato provável (`caidaProvavel`) e pede para apertar de novo.
+
+**Armadilhas:**
+
+- Quatro contas leem a mesma forma: desenho, contato, abrigo e ponte. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO` e a medida da forma.
+- Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata.
+- As chances são baixas porque o operador achou caídas em excesso.
+
+## Chão da mata
+
+Arquivos: `sim/chao_mata.ts`, `sim/mapa/lugares_mata.ts`
+
+Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que já existem, para a mata não parecer árvores num campo.
+
+- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o padrão**, 3× soma duas. Botão **SUB-BOSQUE** em ⚙ › TESTES DA VERSÃO, que recarrega, ou `?subBosque=`.
+- O `main` fixa o fator antes de planejar a flora e o manda ao Worker; a memória das plantas da beira o leva na chave.
+- **Moita de esconder** (`MOITA_MATA`): a principal da camada, pedida pelo operador. São as moitas da beira dos rios em touceiras, com clareiras entre elas, longe da água. Encostam no tronco e valem de esconderijo.
+- **Plantas pequenas** (`MISTURA_EXTRA`): samambaia, folha larga, moitas que o chunk já tem, mirtilo e morango, espalhados por igual. Vão a tamanhos menores que os comuns, com a altura variando à parte (`ALTURA_EXTRA`).
+- **Beira do rio** (`BEIRA_EXTRA`): moitas a mais, menores, no campo e na mata.
+- **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
+- **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`, `serraMax`), sem olhar o bioma.
+
+**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~10 plantas, +7 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~8 moitas, que são ~60 cartões da grama e uma casca só na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
+
+**Conferir:** TELEPORTE › LUGARES › **LEVAR AO MEIO DA MATA** e **LEVAR À BEIRA DE RIO NA MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras. O operador relatou que lugares do TELEPORTE erram (B54 no [roadmap](../ROADMAP.md#bugs)).
+
+**Samambaia e folha larga em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
+
+**Armadilhas:**
+
+- As plantas a mais ficam **no fim** de cada grupo instanciado (`fl1`), e as moitas da mata no fim da lista: a etapa de medição as corta por aí. Outra ordem mede errado.
+- A camada pode passar do teto de espécies de arbusto por chunk.
+- A fatia `livre` de `MISTURA_EXTRA` não planta nada, de propósito: é o lugar da moita. Samambaia e folha larga têm peso pequeno por escolha do operador.
+- Espalhar por igual foi escolha do operador; colônia vale só para as moitas de baixo.
+
+## Arbustos, plantas de chão e cogumelos
+
+Arquivos: `sim/flora_f2.ts`
+
+Somam ao sub-bosque, sem trocar nada dele (decisão do operador). Espécie, nicho, escala e comida estão em `flora_especies.json` (`f2` e `cogumelos`); a regra, em [`flora_f2.ts`](../../web/src/sim/flora_f2.ts).
+
+| planta | onde | forma | comida |
+|---|---|---|---|
+| amora | margem, campo | varas em arco | fruto |
+| framboesa | mata, serra, campo | varas eretas | fruto |
+| mirtilo | serra em tapete, mata | moita baixa | fruto |
+| rosa-mosqueta | campo, margem | varas em arco, altas | fruto, no galho até o inverno |
+| azevinho | mata | cone perene | **tóxico** |
+| morango | campo, margem, mata | roseta rente ao chão | fruto |
+| cenoura-selvagem | campo, margem | hastes com umbela | a raiz (cavar) |
+| boleto | perto de carvalho, castanheiro, conífera | chapéu largo | cogumelo |
+| mata-moscas | perto de conífera, bétula | chapéu vermelho | **tóxico** |
+| ostra | casca do tronco caído | prateleira | cogumelo |
+
+- **Teto por chunk:** cada bloco sorteia no máximo `MAX_F2_POR_BLOCO` espécies de moita, pelo nicho do lugar. Segura as chamadas e faz manchas.
+- **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
+- **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar.
+- **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
+- A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque.
+- A cenoura-selvagem entrou sem a cicuta, por decisão do operador.
+
+**Conferir:** `f2_arbustos.test.ts`.
+
+## Frutos e flores das árvores
+
+Arquivos: `sim/frutos.ts`, `frutos_view.ts`
+
+Dados: `frutos.json`
+
+As seis árvores de fruto, a tília (flor e semente) e os arbustos frutificam nas âncoras da malha. Derrubar, destacar e apodrecer é da [criatura](criatura.md#frutos-em-destaque-e-derrubar-e3c).
+
+- **Fase** (`estadoDoFruto`, `estadoAgora`): pela fração do ano e pelo sorteio de cada fruto, ele é flor, verde, maduro, está no chão, podre ou não existe. Cada um tem atraso próprio, então a árvore amadurece aos poucos.
+- **Lugar** (`pontosDoFruto`): cada âncora vira um cacho, levado pela curva, porte e giro da árvore. A âncora já vem da oficina na casca da copa, senão o fruto some dentro das folhas: `copa_resumo.mjs` repete `ancoraNaCasca`, e mudar a conta pede regerar o pacote.
+- **No chão** cai sob o galho dele, a até `ROLA_NO_CHAO`; o que cai na água some. Fica maior e erguido (`chao_x`, `chao_sobe`), senão a grama o esconde.
+- **Escala:** o fruto é exagerado de propósito; no tamanho real sumiria na tela.
+- **Desenho:** uma malha instanciada por chunk, sem sombra, mais uma de boleto e mata-moscas onde há, com a mancha de contato deles; a ostra vai com os frutos. Só os visíveis são escritos, a cada 1/8 de dia de jogo; sem nenhum, não há chamada.
+- O fruto no galho balança com a copa; no chão fica parado.
+
+O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na janela, a 20 triângulos cada. No inverno, quase nada.
+
+**Conferir:** em ⚙ › TEMPO E CLIMA, CLIMA pula de estação e o ACELERADOR passa o ano. `frutos_f1.test.ts` prova as quatro estações.
+
+**Armadilhas:**
+
+- As datas de `frutos.json` ficam dentro das estações de `flora_especies.json`; as exatas são plausíveis, não medidas.
+- O fruto entra no recorte da vista com folga própria (`FOLGA_RECORTE_FRUTO`): movimento novo pede rever a folga.
+- Os atributos da geometria do fruto são compartilhados: ao soltar um chunk, desligar os comuns antes.
+
+## Grama
+
+Arquivos: `grama_view.ts`, `grama_textura.ts`, `sim/vegetacao.ts`, `sim/grama_lote.ts`, `sim/grama_caixas.ts`, `sim/grama_estilo.ts`, `sim/mapa/grama_chunk.ts`
+
+O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se reduz (regra do operador).
+
+- **Números:** densidade, altura, largura, cores por estação e vento são `visual.grama` e `visual.flores` de `superficie.json`, que é do [clima](clima.md#superfície-do-chão).
+- Por cima, `chao` de `dados/estilo.json` multiplica altura e largura da lâmina e dá o tom da base, da ponta e do matiz.
+
+| camada | o que é | por instância |
+|---|---|---|
+| cartões | o carpete que fecha o piso: dois quadros cruzados com pinceladas curvas | 4 triângulos |
+| cerdas | lâminas de geometria em leque, a leitura 3D de perto | 12 triângulos (9 sem a lâmina mínima) |
+| flores | só na primavera; fora dela o material sai do desenho | 6 triângulos |
+| beira | junco, ciperácea, arbusto e o que boia ([abaixo](#cartões-da-beira)) | 4 triângulos |
+
+- **Semeio:** `gramaDosChunks` calcula vários chunks numa região só, com `MARGEM_GRAMA_CHUNK` células de vizinhança, e reparte. O sorteio é por célula de mundo, então o fio nasce no mesmo lugar em qualquer janela.
+- **Moitas e clareiras** vêm de um ruído largo (`BLOCO_DENSIDADE`). Na borda do gramado os tufos encolhem e se adensam (`fatorOrla`, `ORLA_RAIO`), para a divisa ser irregular e não um degrau.
+- **Altura:** o fio nasce na mesma consulta de altura do chão desenhado; não flutua na encosta. Fundo de cratera não tem grama.
+- **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): sem arquivo, de semente fixa e quase cinza, porque a cor vem da estação. Verde aqui escureceria tudo.
+- **Luz:** a normal aponta sempre para cima, dos dois lados. A sombra entre lâminas é pintada (base escura, ponta clara); a grama recebe sombra (menos a flor) e não projeta.
+- **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão.
+- **Vento:** em cartão e cerda a força é `visual.grama.vento`; de `PORTES.capim` eles só usam teto e ritmo. A flor e as plantas da beira tiram a força de [`PORTES`](clima.md#plantas-baixas-no-vento).
+
+**O que o quadro desenha:** cada chunk em trechos, cada um com a **caixa real** das plantas em repouso (`sim/grama_caixas.ts`) mais o que o shader mexe (`FOLGA_DINAMICA`). Pré-passe, contorno do cartão, lâmina mínima e trechos estão no [desenho](render.md#folhagem-recortada).
+
+**Conferir:** `grama.test.ts` e `grama_baldes.test.ts`; `grama_subbaldes.test.ts` prova que nada sai da caixa.
+
+**Armadilhas:**
+
+- Movimento novo no shader da grama pede somar o teto dele em `FOLGA_DINAMICA`; senão a planta some na borda da tela. Folga fixa não cobria o cartão grande da beira. O que só existe às vezes entra como o sopro do pulo (`folgaDoSopro`), só enquanto vive.
+- O carpete lê o splat uma vez por vértice fora da trilha. Leitura a mais multiplica por dezenas de milhares de instâncias.
+- Com a normal da face, metade dos cartões sairia escura.
+- Teto por janela fazia a mesma área ter grama diferente conforme a janela. Hoje não há corte.
+- As contas de `sim/grama_estilo.ts` repetem o GLSL do chão em float32: mudar um lado só separa a lâmina da mancha do piso.
+
+## Trilha na grama baixa
+
+É do desenho da grama ([`grama_view.ts`](../../web/src/grama_view.ts)), com as contas de `trilha_baixa.ts`. Quem abre a grama e quanto dura está no [clima](clima.md#passagem-na-vegetação).
+
+- Onde a pisada marca (`ABRE_TRILHA`), cerda e cartão se inclinam até `DOBRA_TRILHA`, com teto em distância (`DESLOCA_TRILHA`). A base não anda e a lâmina não encolhe: o chão continua coberto.
+- As da borda deitam para fora do caminho; as do miolo, para o lado que o plantio sorteou.
+- A normal acompanha a inclinação (`BRILHO_TRILHA`), e é essa luz que desenha a trilha. A que corre na direção da câmera é a mais fraca.
+
+**Armadilha:** deitar demais (a lâmina parecia 3 a 4 vezes mais longa) e abrir um corredor de chão foram recusados.
+
+## Cartões da beira
+
+O que é pequeno e numeroso na beira é uma camada da grama, com atlas próprio. Onde cada planta nasce está na [água](agua.md#plantas-da-beira); aqui, o desenho.
+
+**Atlas** (`texturaBeira`): `BEIRA_COLUNAS` colunas geradas em código. A cor da instância leva a coluna, o tom e um canal livre.
+
+| coluna | cartão |
+|---|---|
+| 0 e 1 | junco e ciperácea, em pé |
+| 2 e 3 | nenúfar sem e com flor, deitado |
+| 4 e 5 | agrião e folhas caídas, deitados |
+| 6 e 7 | arbusto sem e com flor, em pé |
+
+A cor é **pintada** na arte, ao contrário da grama, para a planta se separar do capim. No outono e no inverno puxa para a palha (`BEIRA_SECURA`), mais no alto.
+
+**Junco:**
+
+- Hastes separadas por vão (`JUNCO_VAO`), com o pé escuro (`JUNCO_PE_ESCURO`): claro, a parte sob a água lia como mancha pálida.
+- O pé fica enterrado (`JUNCO_ENTERRA`), com a base inclinada pela encosta: o corte reto do cartão some no solo.
+- Os molhos vizinhos pendem para o mesmo lado, o rumo da região (`rumoDoJunco`).
+- **De lado** o cartão se apaga num pontilhado entre `LADO_ATE` e `LADO_DE`: de perfil ele era uma risca que desenhava um X.
+- **De longe** entra o mip pintado (`mipsDaBeira`, `JUNCO_LONGE`): menos hastes, mais grossas, nos mesmos lugares. Com o mip comum as hastes cintilavam.
+
+**O que boia** (nenúfar, agrião, folhas):
+
+- Deitado no nível da água, sem vento; sobe com a cheia.
+- `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
+- `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina.
+- As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
+
+**Arbusto:** painéis em pé num anel (`ARBUSTO_ANEL`) em volta de um no miolo, com duas **copas deitadas** por cima, que é o que a câmera alta vê. A folha é cheia no miolo e rareia na margem (`arbustoFica`). A moita da mata usa os mesmos cartões, marcada no tom (`TOM_MOITA_MATA`).
+
+**Conferir:** `juncos_r4r5.test.ts`, `beira_viva.test.ts`.
+
+**Armadilhas:**
+
+- Escalar o alfa do junco no shader, em vez de pintar o mip, foi recusado.
+- O canal livre da cor tem três usos: no junco é o segundo plano (`codificaPar`), no arbusto marca a copa deitada, no resto é zero.
+- O cartão deitado reaproveita a malha em pé: um quadro vira o plano e o outro colapsa num ponto.
+- A copa deitada do arbusto não boia: fica fora do viés, do alfa e da cheia.

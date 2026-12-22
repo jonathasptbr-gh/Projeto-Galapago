@@ -260,7 +260,7 @@ A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho m
 
 Arquivos: `sim/pendulo.ts`, `pendulo_view.ts`
 
-As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com a ponta mais longe e atrasada. A forma da árvore está na [flora](flora.md#árvore-em-duas-metades-e-salgueiro-cheio-t2b).
+As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com a ponta mais longe e atrasada. A forma da árvore está na [flora](flora.md#copa-de-ramos-e-billboards).
 
 - O vaivém nunca para: curto e lento na calma, largo na rajada e no sopro. Mecha longa é mais lenta e cada uma tem a sua fase.
 - O vento da cortina sobe com a rajada e volta devagar (`ACUMULO_CORTINA`): o ar segura a mecha.

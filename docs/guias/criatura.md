@@ -608,7 +608,7 @@ falta da fauna está no [ecossistema](../conceito/ecossistema.md). Regra pura em
     ela a mais de 8 m, ou parada escondida (copa ≥ 50 % ou junco a 1,2 m — o
     capim alto ainda não tem consulta), sem correr nem pular. Desde o R6 a
     árvore caída também esconde: debaixo da copa deitada da recente ou
-    encostada no tronco (`abrigoEm` no `main`, [flora](flora.md#árvores-caídas-em-dois-tipos-r6-das-caídas)).
+    encostada no tronco (`abrigoEm` no `main`, [flora](flora.md#árvores-caídas)).
 - **Reage (R18, operador 2026-12-17)** a pulos, botes, vento e habilidades
   ([`sim/abalo.ts`](../../web/src/sim/abalo.ts), bloco `reacao` do JSON;
   testes em [`r18_microfauna_reage.test.ts`](../../web/tests/r18_microfauna_reage.test.ts)).

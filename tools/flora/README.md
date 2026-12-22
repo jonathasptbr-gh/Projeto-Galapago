@@ -1,140 +1,79 @@
-# Oficina da flora — F0, F1, F2, T3 e GL3a
+# Oficina da flora
 
-Geometria autoral determinística em JavaScript, sem Godot, Three.js ou rede.
-Os assets do jogo são [`flora.json`](../../web/public/data/flora.json) e
-[`flora_f1.json`](../../web/public/data/flora_f1.json); veja o
-[guia da flora](../../docs/guias/flora.md).
+Geradores em JavaScript, sem rede nem dependência, que fazem as malhas da flora de forma determinística (semente padrão em `DEFAULT_SEED`). O que o jogo faz com elas está no [guia da flora](../../docs/guias/flora.md).
 
-## F0 — cinco árvores antigas refeitas pela oficina
+| comando | gera | teste (`node --test tools/flora/…`) |
+|---|---|---|
+| `node tools/flora/cli.mjs --pack` | as cinco árvores da base em [`flora.json`](../../web/public/data/flora.json) | `flora.test.mjs` |
+| `node tools/flora/cli-f1.mjs --pack` | as seis de fruto em [`flora_f1.json`](../../web/public/data/flora_f1.json) | `f1.test.mjs` |
+| `node tools/flora/cli-estilo.mjs` | [`flora_estilo.json`](../../web/public/data/flora_estilo.json) e [`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json) | `estilo.test.mjs` |
+| o mesmo `cli-estilo.mjs` | [`flora_t3.json`](../../web/public/data/flora_t3.json) e [`flora_t3_atlas.png`](../../web/public/data/flora_t3_atlas.png) | `t3.test.mjs`, `t3_contorno.test.mjs`, `b25_atlas.test.mjs` |
+| o mesmo `cli-estilo.mjs` | [`flora_frias.json`](flora_frias.json) e [`flora_frias_atlas.png`](flora_frias_atlas.png), fora do jogo | `frias.test.mjs` |
+| `node tools/flora/medir-t3.mjs [--antes <pasta>]` | só mede: triângulos, silhueta e pintura da copa T3 contra a em cartões | — |
 
-```sh
-node tools/flora/cli.mjs --species tilia --variant 1
-node tools/flora/cli.mjs --species all --out tools/flora/candidates/todas
-node tools/flora/cli.mjs --pack    # regrava as 5 árvores no asset do jogo
-node --test tools/flora/flora.test.mjs
-```
+- **Só olhar, sem mexer no asset:** `cli.mjs --species tilia --variant 1` (ou `--species all`, `--seed N`, `--out <pasta>`) e `cli-f1.mjs` sem `--pack` escrevem candidatas, pranchas SVG e relatório em `tools/flora/candidates/`, fora do git.
+- A prancha SVG não tem a luz nem o material do jogo: conferir na cena antes de publicar.
+- Os testes conferem que cada pacote se reproduz da oficina e rodam no gate (`tools/testes.sh`). No `flora.json`, só as cinco árvores: o sub-bosque em uso é material histórico, que só existe nesse arquivo, e `--pack` parte dele.
+- `cli-estilo.mjs` não tem opções: regrava todos os pacotes dele de uma vez.
 
-`geometry.mjs` e `cli.mjs` geram mata (2 variantes), tília (2),
-bétula, arvoreta e salgueiro (a figueira e a emergente saíram no T2b); também samambaia, sub-bosque, rochas e
-tronco caído. A semente padrão é `20261126`, `--seed N` a substitui. `--out`
-escreve só candidatas (JSON de malha, SVG de comparação em mesma escala e
-`comparacao.json` com caixa, triângulos, hashes e paletas), não o asset.
-Sem `--out`, a saída vai para `tools/flora/candidates/<espécie>/`, pasta
-local fora do git (`.gitignore`): regere quando precisar comparar.
-`--pack` substitui no `flora.json` **somente as árvores**, mantendo
-samambaias, sub-bosque, rochas e troncos caídos históricos, e grava no
-`meta.ancoras` as âncoras de flor da tília (`ancorasF0`; T2b). A tília tem
-copa contínua em domo, sem cintura entre pernadas e topo; a bétula, tronco
-branco e fino com raminhos pendentes.
-O teste verifica que o asset empacotado é reproduzível pela oficina; preview
-SVG não equivale à luz/materiais do jogo.
+## Árvores da base e de fruto
 
-## F1 — árvores estruturais
+Arquivos: `geometry.mjs`, `cli.mjs`, `f1.mjs`, `cli-f1.mjs`, `copa_resumo.mjs`
 
-```sh
-node tools/flora/cli-f1.mjs --pack    # gera web/public/data/flora_f1.json
-node --test tools/flora/f1.test.mjs
-```
+- **Base:** mata e tília (duas variantes), bétula, arvoreta e salgueiro. `--pack` troca só as árvores no `flora.json`; samambaia, sub-bosque, rocha e tronco caído históricos ficam. O sub-bosque ganha os grupos de haste (`hastesDoSubBosque`).
+- **De fruto:** duas variantes de cada uma das seis, com parâmetros em [`flora_especies.json`](../../dados/flora_especies.json) e teto de triângulos por espécie.
+- **Âncoras** de fruto e de flor saem em `meta.ancoras`, já levadas à casca da copa.
+- A copa clássica vai só como resumo (`tri`, `y0`, `y1`): `copa_resumo.mjs` repete a conta de `ancoraNaCasca` do jogo, e `web/tests/copa_sem_reserva.test.ts` amarra as duas.
 
-Carvalho, macieira, cerejeira, castanheiro, pereira e conífera têm duas
-variantes cada (a palmeira F0 e o butiá saíram no T2), parâmetros em [`flora_especies.json`](../../dados/flora_especies.json)
-e âncoras de fruto separadas. `f1.mjs` usa as primitivas de `geometry.mjs`:
-latifólia (copa com tufos no miolo e no topo desde o T2) e conífera, com orçamento de triângulos por espécie.
-As âncoras ainda não instanciam frutos; isso é item do
-[roadmap](../../docs/ROADMAP.md). Sem `--pack`, `cli-f1.mjs` só escreve as
-pranchas SVG, as âncoras e o relatório em `candidates/f1` (local). Confira o comportamento visual antes
-de mudar a vegetação publicada.
+O que o operador aprovou na forma, e o teste guarda em parte:
 
-## E3 — copas do estilo novo
+- **Latifólia** tem tufos no miolo e no topo; só por fora ela lia como funil de galhos.
+- **Tília** é um domo largo; **bétula**, casca branca, fuste fino e raminhos pendentes.
+- **Salgueiro:** as cortinas nascem no arco do galho; toda folha toca um galho ou raminho. Cada vértice da cortina leva queda, comprimento e fase (`p`), que viram o [pêndulo](../../docs/guias/clima.md#cortinas-do-salgueiro).
 
-```sh
-node tools/flora/cli-estilo.mjs    # gera flora_estilo.json e flora_estilo_copas.json (as copas)
-node --test tools/flora/estilo.test.mjs
-```
+## Cartões e estilo
 
-`emCartoes(fn)` (em `geometry.mjs`) roda qualquer gerador com cada folha
-como um cartão triangular e normais esféricas por tufo (`agrupar`) e por
-copa; parâmetros em `CARTAO`. Fora dele a saída é a de sempre: `flora.json`
-e `flora_f1.json` continuam reproduzíveis. As copas `Folhas_*` desses dois
-vão só como resumo (`copa_resumo.mjs`: `tri`, `y0`, `y1` e as âncoras na
-casca): o jogo usa a copa T3 (alta e média) ou a em cartões (baixa).
+Arquivos: `cli-estilo.mjs`, `geometry.mjs`
 
-## T3 — folhagem de ramos e billboards
+- **Copas em cartões** (`emCartoes`, `CARTAO`): roda qualquer gerador com um triângulo por folha e normais de esfera por tufo e por copa. Fora desse modo a saída é a de sempre.
+- **Samambaia, rocha e tronco caído** (`samambaiaEstilo`, `rochaEstilo`, `troncoCaidoEstilo`): cor e normal por vértice, com quina macia (`OficinaSuave`, `SUAVE`).
+- A samambaia traz o grupo de frondes de cada triângulo (`fr`), o centro de cada grupo (`frondes`) e o `pivo`.
+- **Arbustos e plantas de chão** (`GERADORES_F2`): varas em fita e tufos em cartões, uma malha por espécie, com âncoras de fruto. Não têm versão no `flora.json`.
 
-```sh
-node tools/flora/cli-estilo.mjs    # também gera web/public/data/flora_t3.json e flora_t3_atlas.png
-node --test tools/flora/t3.test.mjs
-node tools/flora/medir-t3.mjs      # triângulos, silhueta, pintura e fragmentos sombreados da copa (÷ E3)
-node tools/flora/medir-t3.mjs --antes <pasta>   # idem, e a versão de outra pasta (flora_t3.json + atlas) ao lado
-```
+## Copa T3 e atlas
 
-`emRamos(fn)` roda o gerador como `emCartoes` e guarda o registro de cada
-folha e o esqueleto; `copaT3` (em `t3.mjs`) troca os 55% de cartões de
-fora por 3 cartões de ramo menores em leque (T3b; 2 no salgueiro), agrupa
-os de dentro em billboards (~1 por 8), põe 3 camadas de cortina em cada
-cortina do salgueiro e cobre com billboards todo galho que sairia do volume
-de folhas. Parâmetros em `T3`, formas das folhas em `FOLHA_T3`, atlas
-(variantes de ramo, tufo e cortina) em `ATLAS` e `CELULA`. O teste confere que o
-pacote e o PNG saem da oficina e que menos de 2% do comprimento de galho
-fica fora das folhas, em 3 sementes e nas 11 espécies.
+Arquivos: `t3.mjs`, `t3_pack.mjs`, `medir-t3.mjs`
 
-## E4 — samambaia, rocha e tronco caído do estilo novo
+- `emRamos` roda o gerador e guarda cada folha e o esqueleto; `copaT3` monta a copa. Parâmetros em `T3`.
+- **Fora:** cada cartão externo vira um leque de cartões de ramo menores (`T3.porFolha`). **Dentro:** as folhas se agrupam em billboards.
+- **Galho coberto:** trecho de galho fora do volume de folhas ganha um billboard. O teste aceita até 2 % do comprimento à vista, em 3 sementes e todas as espécies.
+- **Salgueiro:** três painéis de cortina por cortina (`T3.camadas`), que balançam com ela.
+- **Atlas** (`ATLAS`, `CELULA`, `FOLHA_T3`): por espécie, variantes de ramo e de tufo com folhas separadas, contorno e nervura; mais as cortinas e uma célula sólida para as fitas. Cinza, porque a cor vem do jogo.
+- O pacote leva também o contorno de cada cartão, que o jogo tem pronto e [desligado](../../docs/guias/render.md#folhagem-recortada).
+- **Se faltar FPS:** primeiro `T3.porFolha` 2 (o salgueiro já usa 2; nele pesam as `camadas`); depois, menos cartões só na MÉDIA; por último, a MÉDIA com as copas em cartões.
 
-O mesmo `cli-estilo.mjs` grava `Samambaias_0..2`, `Rochas_0..2` e
-`Troncos_caidos` de `samambaiaEstilo`, `rochaEstilo` e `troncoCaidoEstilo`
-(mesmas sementes da oficina). `OficinaSuave` guarda cor e normal por vértice;
-`suavizar(vinco, facetas)` dá normais de quina macias (padrão em `SUAVE`).
-Os geradores históricos (`samambaia`, `rocha`, `tronco`) ficam como estão.
-L15: a samambaia sai também com `fr` (grupo de frondes de cada triângulo),
-`frondes` (centro de cada grupo, relativo ao pivô) e `pivo`; a geometria
-não muda. O jogo gira cada grupo inteiro na passagem (`web/src/sim/fronde.ts`).
+## Espécies frias
 
-## F2 — arbustos e plantas de chão (item 3)
+Arquivos: `frias.mjs`
 
-O mesmo `cli-estilo.mjs` grava `F2_Amora_0`, `F2_Framboesa_0`,
-`F2_Mirtilo_0`, `F2_Rosa_mosqueta_0`, `F2_Azevinho_0`, `F2_Morango_0` e
-`F2_Cenoura_0` (`GERADORES_F2` em `geometry.mjs`: `moitaF2` — varas em
-fita e tufos de folha em cartões —, `azevinhoEstilo`, o cone perene,
-`morangoEstilo`, a roseta, e `cenouraEstilo`, as hastes da umbela), e as âncoras de fruto de cada uma em
-`meta.ancoras` do `flora_estilo.json`. Não têm versão no `flora.json`: o jogo
-as tira do estilo (`f2DoEstilo` em `web/src/flora_detalhada.ts`). Nicho,
-escala e comida em [`flora_especies.json`](../../dados/flora_especies.json)
-(chave `f2`); a regra no mapa em `web/src/sim/flora_f2.ts`.
+Só os modelos: o jogo ainda não as planta nem baixa. Pôr no mapa por faixa é o GL3 ([biomas](../../docs/conceito/biomas.md)). Nicho, porte, fenologia, vento e passagem de cada uma já estão em `flora_especies.json` (`frias`).
 
-## GL3a — espécies frias (só modelos)
+![Abeto, pinheiro e a conífera do jogo, no verão](../../docs/estudos/gl3a/arvores_frias.jpg)
 
-```sh
-node tools/flora/cli-estilo.mjs    # também gera tools/flora/flora_frias.json
-node --test tools/flora/frias.test.mjs
-```
+| malha | forma | triângulos (lenho + copa T3) |
+|---|---|---|
+| abeto | flecha estreita, copa do chão ao topo | 2 052 + ~1 790 |
+| pinheiro | fuste nu e alaranjado no alto, copa chata em pincéis | 987 + ~1 570 |
+| bétula-anã, salgueiro-anão | moita baixa; tapete rasteiro | 504; 198 |
+| musgo, líquen, rocha com líquen | almofadas; crosta na mesma rocha do jogo | 280; 405; 56 |
 
-`frias.mjs`: `abeto` e `pinheiro` (lenho + copa, como as F1; parâmetros em
-[`flora_especies.json`](../../dados/flora_especies.json), chave `frias`),
-`betulaAnaEstilo` (`moitaF2`), `salgueiroAnaoEstilo`, `musgoEstilo` e
-`liquenEstilo` (almofadas da `OficinaSuave`) e `rochaLiquenEstilo`
-(`rochaEstilo(seed, { liquen: true })`). `generateFrias` roda no modo da
-`Oficina` em vigor; `empacotarFrias` (em `cli-estilo.mjs`) grava no
-`flora_frias.json` o lenho e as copas clássicas, as plantas `Frio_*`, as
-rochas, as copas em cartões (`estilo`) e em ramos (`t3`) e o custo de cada
-uma em `meta.custo`; as agulhas de abeto e pinheiro vão num atlas próprio,
-`flora_frias_atlas.png` (`noAtlasFrio` em `t3.mjs`: 1024 × 256, o mesmo
-leiaute), e o atlas do jogo não muda. O arquivo fica na oficina, fora de `web/public` (o
-service worker pré-carrega tudo dali): o GL3 o leva para `web/public/data`. O teste
-confere o pacote, as silhuetas (abeto estreito, pinheiro de fuste nu e copa
-chata, conífera atual larga), o custo, os galhos cobertos no T3, o chão
-baixo, o líquen na mesma rocha e os dados do GL3, em 3 sementes.
+- A conífera do jogo é outra silhueta (cone largo). Se ela sai ou fica ao lado do abeto é decisão do GL3.
+- O pacote fica fora de `web/public` porque o service worker pré-carrega o que há lá, menos o que está em `SOB_DEMANDA`.
+- O atlas é próprio: as dez células das frias não cabem no do jogo (8 × 8). No GL3 vai o atlas próprio, ou o do jogo cresce uma linha.
+- O material perene é escolhido pelo nome `Folhas_Conifera_`: o GL3 tem de estender, senão abeto e pinheiro perdem a folha no outono.
 
 ## Armadilhas: apagar o que a copa esconde
 
-- **Não rende cortar na oficina o tronco e os galhos cobertos pela copa.**
-  Numa vista só ~30 % do tronco aparece, mas a copa T3 é rendada e a câmera
-  gira: somando as direções da câmera e do sol, 96–100 % dele ganha pixel na
-  tela e 93–100 % na sombra. E o inverno e o fogo pediriam a versão inteira.
-  A ferramenta (`corte.mjs`) está no git até o commit `433502f`.
-- **Os cartões da copa também não sobram:** 93–96 % deles ganham texel no
-  mapa de sombra. O que sobrava eram as instâncias fora da vista, e isso o
-  jogo já corta na tela (`recorteFloraTela`, no [guia do desenho](../../docs/guias/render.md#menos-vértices-e-menos-instâncias)).
-  Apagar cartão não rende; trocar por menos e maiores rende, e é o que a
-  sombra faz (AC15, `copa_sombra_simples.ts`).
-- **Onde ainda há triângulo:** 40–55 % da árvore é tronco e galho, com normal
-  por face, que não repete vértice e por isso não encolhe com índice na tela.
+- **Não rende cortar o tronco e os galhos cobertos pela copa.** Numa vista só ~30 % do tronco aparece, mas a copa é rendada e a câmera gira: somando as direções, 96–100 % dele ganha pixel na tela e 93–100 % na sombra. O inverno e o fogo pediriam a versão inteira. A ferramenta de corte está no git até o commit `433502f`.
+- **Os cartões da copa também não sobram:** 93–96 % ganham texel no mapa de sombra. O que sobrava eram instâncias fora da vista, e o jogo [já as corta](../../docs/guias/render.md#menos-vértices-e-menos-instâncias). Trocar por menos cartões e maiores rende, e é o que a sombra faz.
+- **Onde ainda há triângulo:** 35–55 % da árvore (menos no salgueiro) é tronco e galho, com normal por face, que não repete vértice e por isso não encolhe com índice.
