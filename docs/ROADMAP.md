@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** LR1 com LR3; LR2; B54; caça a bugs. Na fila: MA1.
+- **Em andamento:** LR1 com LR3; LR2; B54, B68 e B74; caça a bugs. **Aprovados, conforme vagar:** CB1, CB2, CB3, CB4; a MA1 entra assim que o LR3 publicar; o CB5, por último (água, nunca junto da MA1).
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
