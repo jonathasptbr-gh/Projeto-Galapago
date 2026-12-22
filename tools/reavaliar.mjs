@@ -19,7 +19,7 @@ const LIMITES = {
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DOC, PRODUTO, contarCommits } from './reavaliar_contas.mjs';
+import { CAMINHOS_PRODUTO, DOC, PRODUTO, contarCommits } from './reavaliar_contas.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -64,9 +64,7 @@ if (commits.length) {
 }
 // se a janela não tem entrega, procura no histórico inteiro
 if (!ultimaEntrega) {
-  const bruto = gitOk(`log --format='@@%h\t%ad\t%s' --date=short`);
-  // sem --name-only não dá para saber os arquivos; usa o assunto como pista
-  const hit = bruto.split('@@').filter(Boolean).map((b) => b.trim().split('\n')[0]).find((l) => /^(web|feat|fix|sim)\b/i.test(l.split('\t').slice(2).join('\t')));
+  const hit = gitOk(`log -1 --format='%h\t%ad\t%s' --date=short -- ${CAMINHOS_PRODUTO.join(' ')}`);
   if (hit) {
     const [hash, data, ...resto] = hit.split('\t');
     ultimaEntrega = { hash, data, assunto: resto.join(' '), foraDaJanela: true };

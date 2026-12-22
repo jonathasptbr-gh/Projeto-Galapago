@@ -1,6 +1,7 @@
 // tools/reavaliar_contas.mjs — a classificação dos commits do reavaliar.mjs,
 // pura (sem git), para os testes.
-export const PRODUTO = /^(web\/src\/|web\/tests\/|web\/e2e\/|dados\/)/;
+export const CAMINHOS_PRODUTO = ['web/src/', 'web/tests/', 'web/e2e/', 'dados/'];
+export const PRODUTO = new RegExp(`^(${CAMINHOS_PRODUTO.join('|')})`);
 export const DOC = /^(docs\/|AGENTS\.md|README\.md|CLAUDE\.md|SECURITY\.md|LICENSE|\.github\/)/;
 
 /**
