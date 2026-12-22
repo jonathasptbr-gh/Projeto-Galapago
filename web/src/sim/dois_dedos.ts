@@ -42,7 +42,7 @@ export type ModoDedos =
   | 'giro'
   /** O primeiro desenha o caminho; o segundo gira. */
   | 'giro_traco'
-  /** Sobrou um dedo de uma pinça/giro: não faz nada até sair. */
+  /** Sobrou dedo sem gesto (da pinça/giro, ou o terceiro): não faz nada até sair ou formar par. */
   | 'resto';
 
 /** O que fazer com um dedo que desceu. */
@@ -188,6 +188,9 @@ export class DoisDedos {
         this.giroDedo = -1;
         this.modo = this.primeiro !== -1 ? 'um' : 'resto';
       }
+    } else if (this.modo === 'um') {
+      // O dono do gesto saiu e ficou um terceiro dedo, que não fazia nada.
+      if (doGesto) this.modo = 'resto';
     } else if (this.modo === 'decidindo' || this.modo === 'pinca' || this.modo === 'giro') {
       if (id === this.par[0] || id === this.par[1]) this.modo = 'resto';
     }
