@@ -131,6 +131,7 @@ export class Estilo2 {
   usar(nome: NomeEstilo2): void {
     const p = this.p;
     this.nome = nome;
+    if (nome !== 'pintura') this.pintura?.soltarAlvo();
     if (nome === 'pintura') {
       this.pintura ??= new GanchoPintura(p, this.foco, pinturaDaUrl(typeof location !== 'undefined' ? location.search : ''));
       this.pintura.reiniciar();

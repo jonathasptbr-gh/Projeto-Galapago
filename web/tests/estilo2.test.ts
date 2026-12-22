@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { LEITURA_PADRAO } from '../src/estilo_imagem';
-import { ESTILO2_INICIAL, fragmentoXbr, trocarUma } from '../src/estilo2';
+import { ESTILO2_INICIAL, Estilo2, fragmentoXbr, trocarUma } from '../src/estilo2';
 import { ESTILOS2, PINTURA_PADRAO, estilo2DaUrl, pinturaDaUrl } from '../src/sim/estilo2';
 import { LEITURA_XBR, LINHA_BRUMA, PALETA, etapasPintura, fragmentoFinalPintura, fragmentoPintura } from '../src/estilo_pintura';
 import type { Pipeline } from '../src/render';
@@ -65,6 +66,35 @@ describe('AC11a: pintura', () => {
     expect(f).not.toContain(LEITURA_XBR);
     expect(f).not.toContain(LINHA_BRUMA);
     expect(f).toContain('float bruma = 0.0;');
+  });
+
+  it('sair do Artístico solta o alvo da pintura; voltar faz outro com os mesmos materiais', () => {
+    const cena = new THREE.WebGLRenderTarget(240, 520);
+    const p = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      fragmentoFinal: base,
+      estiloImagem: null as { aoRedimensionar(a: THREE.WebGLRenderTarget): void } | null,
+      trocarMaterialFinal: vi.fn(),
+      setScale: () => p.estiloImagem?.aoRedimensionar(cena),
+    };
+    const estilo = new Estilo2(p as unknown as Pipeline, new THREE.Vector3());
+    const alvo = (): THREE.Texture | null => p.uniforms.tPintura.value as THREE.Texture | null;
+    const soltar = vi.spyOn(THREE.RenderTarget.prototype, 'dispose');
+    estilo.usar('pintura');
+    const material = estilo.pintura!.material;
+    const primeiro = alvo();
+    expect(primeiro).not.toBeNull();
+    estilo.usar('normal');
+    expect(alvo()).toBeNull();
+    expect(soltar).toHaveBeenCalledTimes(1);
+    estilo.usar('normal');
+    expect(soltar).toHaveBeenCalledTimes(1);
+    estilo.usar('pintura');
+    expect(alvo()).not.toBeNull();
+    expect(alvo()).not.toBe(primeiro);
+    expect(estilo.pintura!.material).toBe(material);
+    expect(p.trocarMaterialFinal).toHaveBeenLastCalledWith(material);
+    soltar.mockRestore();
   });
 
   it('paleta própria: rampas do fundo ao claro, sem rosa nem magenta', () => {

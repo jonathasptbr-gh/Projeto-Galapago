@@ -395,6 +395,13 @@ export class GanchoPintura implements GanchoEstiloImagem {
     this.p.uniforms.tPintura.value = t.texture;
   }
 
+  /** Ao sair do modo: solta só o alvo (voltar redimensiona e faz outro); os programas ficam prontos. */
+  soltarAlvo(): void {
+    this.alvoPintura?.dispose();
+    this.alvoPintura = null;
+    this.p.uniforms.tPintura.value = null;
+  }
+
   antesDaCena(cena: THREE.Object3D, camera: THREE.Camera, alvo: THREE.WebGLRenderTarget): void {
     if (!this.alvoPintura || this.alvoPintura.width !== alvo.width || this.alvoPintura.height !== alvo.height) {
       this.aoRedimensionar(alvo);
