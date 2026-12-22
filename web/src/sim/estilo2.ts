@@ -10,6 +10,8 @@
  * - `normal`: o quadro sem estilo.
  */
 
+import { clamp } from './rng';
+
 export type NomeEstilo2 = 'normal' | 'xbr' | 'pintura';
 
 export const ESTILOS2: readonly NomeEstilo2[] = ['normal', 'xbr', 'pintura'];
@@ -79,7 +81,7 @@ export function pinturaDaUrl(busca: string): ParamPintura {
     const n = Number(s);
     if (!Number.isFinite(n)) return;
     const [min, max, inteiro] = LIMITES[k];
-    const x = Math.min(max, Math.max(min, n));
+    const x = clamp(n, min, max);
     r[k] = inteiro ? Math.round(x) : x;
   });
   return r;

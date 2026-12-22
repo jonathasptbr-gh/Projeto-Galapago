@@ -5,6 +5,7 @@ import { definirCartaoAjustadoCopas, definirCopaCaidaRala } from './flora_detalh
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
+import { clamp } from './sim/rng';
 import {
   CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata, fatorChaoMataInicial, proximoFatorChaoMata,
 } from './sim/chao_mata';
@@ -333,7 +334,7 @@ export function planoSolNaTroca(
   // `direcaoDoLuminar`: x = sen(az), z = −cos(az) (para o sol).
   const sx = Math.sin(az);
   const sz = -Math.cos(az);
-  const meio = (v: number, lado: number): number => Math.min(lado - MARGEM_JANELA - 8, Math.max(MARGEM_JANELA + 8, v));
+  const meio = (v: number, lado: number): number => clamp(v, MARGEM_JANELA + 8, lado - MARGEM_JANELA - 8);
   const longe = MARGEM_JANELA + 14;
   const perto = MARGEM_JANELA - 4;
   if (Math.abs(sx) >= Math.abs(sz)) {

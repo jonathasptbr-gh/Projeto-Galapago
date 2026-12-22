@@ -34,6 +34,7 @@ import { ESTILO_PADRAO } from './estilo';
 import { GanchoPixel, trocarUma } from './estilo_imagem';
 import { fragmentoXbr } from './estilo2';
 import type { ParamPintura } from './sim/estilo2';
+import { clamp } from './sim/rng';
 import type { EtapaGpu } from './teste_gpu';
 
 /** A linha da bruma lisa no passe final (a pintura faz a dela, em faixas). */
@@ -82,7 +83,7 @@ const VERT = `
 
 /** O passe da pintura no alvo pequeno (cor linear, antes do tone mapping). */
 export function fragmentoPintura(raio: number): string {
-  const r = Math.max(1, Math.min(3, Math.round(raio)));
+  const r = clamp(Math.round(raio), 1, 3);
   return `
   #define RAIO ${r}
   uniform sampler2D tScene;

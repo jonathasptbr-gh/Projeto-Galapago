@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp } from './sim/rng';
 
 /*
  * AC9 · ATRIBUTOS DE VÉRTICE COMPACTOS (item 4 do estudo WEB, 2026-12-17).
@@ -66,8 +67,6 @@ export const REGRAS_COMPACTAS: Readonly<Record<string, Regra>> = {
   aLado: 'f16',
 };
 
-const limitar = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
-
 /**
  * f16 ao MAIS PRÓXIMO. O `DataUtils.toHalfFloat` do three trunca a mantissa
  * (para o zero): erro de até um degrau inteiro (0,008 u acima de 8 u). Aqui
@@ -96,19 +95,19 @@ export function compactarAtributo(a: THREE.BufferAttribute, regra: Regra): THREE
     }
     case 'snorm8': {
       const out = new Int8Array(n);
-      for (let i = 0; i < n; i++) out[i] = Math.round(limitar(src[i], -1, 1) * 127);
+      for (let i = 0; i < n; i++) out[i] = Math.round(clamp(src[i], -1, 1) * 127);
       return new THREE.BufferAttribute(out, a.itemSize, true);
     }
     case 'unorm8': {
       for (let i = 0; i < n; i++) if (src[i] < -1e-6 || src[i] > 1 + 1e-6) return null;
       const out = new Uint8Array(n);
-      for (let i = 0; i < n; i++) out[i] = Math.round(limitar(src[i], 0, 1) * 255);
+      for (let i = 0; i < n; i++) out[i] = Math.round(clamp(src[i], 0, 1) * 255);
       return new THREE.BufferAttribute(out, a.itemSize, true);
     }
     case 'unorm16': {
       for (let i = 0; i < n; i++) if (src[i] < -1e-6 || src[i] > 1 + 1e-6) return null;
       const out = new Uint16Array(n);
-      for (let i = 0; i < n; i++) out[i] = Math.round(limitar(src[i], 0, 1) * 65535);
+      for (let i = 0; i < n; i++) out[i] = Math.round(clamp(src[i], 0, 1) * 65535);
       return new THREE.BufferAttribute(out, a.itemSize, true);
     }
   }

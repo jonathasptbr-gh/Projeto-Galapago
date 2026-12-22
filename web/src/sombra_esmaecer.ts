@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { invalidarSombra } from './sombra_cache';
 import { profundidadeSemCor } from './sombra_tela';
+import { clamp01 } from './sim/rng';
 import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
 /*
@@ -279,7 +280,7 @@ export function criarEsmaecer(): Esmaecer {
       if (!transicoes.length) return;
       const dur = Math.max(1e-3, ESMAECER.duracaoS) * 1000;
       for (const t of [...transicoes]) {
-        const f = Math.min(1, Math.max(0, (agora - t.t0) / dur));
+        const f = clamp01((agora - t.t0) / dur);
         t.vaga.u.value = t.sobe ? f : 1 - f;
         if (f >= 1) encerrar(t);
       }

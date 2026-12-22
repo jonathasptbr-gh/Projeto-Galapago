@@ -23,6 +23,8 @@
  * e `OTIM.nitidezFinal` desligada dão o quadro de antes (com o FXAA).
  */
 
+import { clamp01 } from './sim/rng';
+
 /** Força padrão (0–1): 1, o RCAS cheio (operador, 2026-12-17, na 0.1.73; era 0,6 dos prints do AC4). */
 export const NITIDEZ_PADRAO = 1;
 
@@ -39,7 +41,7 @@ export function nitidezDaUrl(busca: string): number {
   if (v === null || v.trim() === '') return NITIDEZ_PADRAO;
   const n = Number(v);
   if (!Number.isFinite(n)) return NITIDEZ_PADRAO;
-  return Math.min(1, Math.max(0, n));
+  return clamp01(n);
 }
 
 /** A linha que o passe final ganha logo depois da leitura da cena. */
