@@ -259,11 +259,9 @@ const pocas = criarPocas(scene);
 const respingosAgua = new RespingosAguaView(scene);
 /** AC12: o vento visível (linhas, folhas, poeira, gotículas e cristas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
-const telaVento = new THREE.Vector2();
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
-const tamanhoRespingo = new THREE.Vector2();
 const rig = new CameraRig();
 /** A faixa de zoom da caixa da sombra em uso (`caixa_sombra`: perto 6–15, longe 14–18,75). */
 let faixaSombra: FaixaSombra = 'longe';
@@ -1508,9 +1506,9 @@ function atualizarFluidez(): void {
     ? historicoAgua.epicentros.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
     : historicoAgua.epicentros;
   atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
-  pipeline.renderer.getDrawingBufferSize(tamanhoRespingo);
-  respingosAgua.atualizar(time, tamanhoRespingo.y, ceu?.luzGotas ?? world!.hemi.color);
-  nuvemCratera.atualizar(time, refeitoPendente, tamanhoRespingo.y, ceu?.luzCena ?? world!.hemi.color);
+  const alturaAlvo = pipeline.getSize().h;
+  respingosAgua.atualizar(time, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
+  nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
 }
 
 let perigoView: PerigoView | null = null;
@@ -4100,8 +4098,8 @@ function loop(now: number): void {
     );
   }
   // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
-  pipeline.renderer.getDrawingBufferSize(telaVento);
-  ventoVisivel.atualizar(telaVento.x, telaVento.y, pipeline.renderer.getPixelRatio(), ceu?.luzCena ?? world!.hemi.color);
+  const alvo = pipeline.getSize();
+  ventoVisivel.atualizar(alvo.w, alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
   desempenho.marca(F.particulas);
   // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.
   if (world.nuvens) {

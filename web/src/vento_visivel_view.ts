@@ -153,8 +153,9 @@ export class VentoVisivelView {
   }
 
   /**
-   * Sobe os buffers do quadro. `largura`/`altura`: o buffer de desenho (px);
-   * `dpr`: px do buffer por px de CSS; `luz`: a luz da cena (à noite o branco
+   * Sobe os buffers do quadro. `largura`/`altura`: o alvo em que a cena é
+   * desenhada (px; menor que a tela com a escala de render abaixo de 100%);
+   * `dpr`: px do alvo por px de CSS; `luz`: a luz da cena (à noite o branco
    * não acende).
    */
   atualizar(largura: number, altura: number, dpr: number, luz: THREE.Color): void {
@@ -182,7 +183,7 @@ export class VentoVisivelView {
       const u = this.linhas.material.uniforms;
       // `uTela` é a meia tela (NDC × meia tela = px a partir do centro).
       (u.uTela.value as THREE.Vector2).set(Math.max(1, largura) * 0.5, Math.max(1, altura) * 0.5);
-      // Meia largura em px do buffer (R13b: a fita em véu, `linhas_r13b`; o piso é `linhas.piso_px`).
+      // Meia largura em px do alvo (R13b: a fita em véu, `linhas_r13b`; o piso é `linhas.piso_px`).
       u.uLargura.value = 0.5 * Math.max(LINHAS.pisoPx, LINHAS_R13B.larguraCss * dpr);
       u.uSuave.value = LINHAS_R13B.suavidade;
       (u.uLuz.value as THREE.Color).copy(luz);

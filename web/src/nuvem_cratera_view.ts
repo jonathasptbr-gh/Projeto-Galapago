@@ -72,7 +72,7 @@ export class NuvemCrateraView {
 
   /**
    * `pendente` diz se um chunk do selo ainda monta (a nuvem se sustenta).
-   * `alturaPixels` é a altura do desenho em px, como nos respingos.
+   * `alturaPixels` é a altura do alvo da cena em px, como nos respingos.
    */
   atualizar(tempo: number, pendente: (cx: number, cz: number) => boolean, alturaPixels: number, luz: THREE.Color): void {
     this.simulacao.atualizar(tempo, pendente);

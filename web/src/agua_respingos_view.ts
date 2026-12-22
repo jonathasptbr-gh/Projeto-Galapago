@@ -56,6 +56,7 @@ export class RespingosAguaView {
     scene.add(this.pontos);
   }
 
+  /** `alturaPixels`: a altura do alvo em que a cena é desenhada (o tamanho da gota é em metros). */
   atualizar(tempo: number, alturaPixels: number, luz: THREE.Color): void {
     // N4: sem gota viva, preencher só zeraria formas que já são zero (ou que
     // não sobem com os pontos escondidos; a próxima gota preenche tudo).
