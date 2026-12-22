@@ -87,7 +87,7 @@ import {
   TIPOS_FLORA,
 } from './sim/flora_plano';
 import superficieJson from '../../dados/superficie.json';
-import { baixarComprimido, baixarJson } from './arquivos';
+import { baixarComprimido, baixarJson, FalhaAoBaixar } from './arquivos';
 import { lerFloraT3, type FloraT3 } from './flora_t3_bin';
 import { OTIM } from './otim';
 import { registrarRecorteFlora } from './recorte_flora';
@@ -126,6 +126,15 @@ export interface FloraAsset {
   ancoras?: Record<string, number[][]>;
 }
 
+let faltaBaixar = false;
+/** Algum arquivo da flora não baixou, mesmo tentando de novo (o boot avisa e oferece outra tentativa). */
+export function floraIncompleta(): boolean {
+  return faltaBaixar;
+}
+function anotarFalta(erro: unknown): void {
+  if (erro instanceof FalhaAoBaixar) faltaBaixar = true;
+}
+
 /**
  * Busca o asset uma vez e memoriza a promessa (não o resultado): duas chamadas
  * concorrentes fazem um `fetch` só. Falha vira `null` com um aviso — nunca
@@ -138,6 +147,7 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
     promessaFlora = (async () => {
       return montarFloraBase(await baixarJson('data/flora.json'));
     })().catch((erro: unknown) => {
+      anotarFalta(erro);
       console.warn('[flora] asset detalhado indisponível; fica a mata simples da F6:', erro);
       return null;
     });
@@ -245,6 +255,7 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
       await copas;
       return asset;
     })().catch((erro: unknown) => {
+      anotarFalta(erro);
       console.warn('[flora] árvores F1 indisponíveis; fica a flora anterior:', erro);
       return null;
     });
@@ -287,6 +298,7 @@ function carregarEstiloLido(): Promise<EstiloLido | null> {
     promessaEstilo = (async () => {
       return lerEstilo(await baixarJson('data/flora_estilo.json'));
     })().catch((erro: unknown) => {
+      anotarFalta(erro);
       console.warn('[flora] flora_estilo.json indisponível; ficam as malhas do flora.json (e sem a F2):', erro);
       return null;
     });
@@ -326,6 +338,7 @@ export function falhasDaCopa(): readonly string[] {
   return falhas;
 }
 function registrarFalhaCopa(texto: string, erro?: unknown): void {
+  anotarFalta(erro);
   const linha = `ERRO copa: ${texto}`;
   if (!falhas.includes(linha)) falhas.push(linha);
   console.error(`[flora] ${texto} (sem copa de reserva)`, ...(erro === undefined ? [] : [erro]));
@@ -363,6 +376,7 @@ export function reiniciarFolhagemT3ParaTeste(): void {
   promessaCopasEstilo = null;
   folhagemT3Quebrada = false;
   copasEstiloQuebradas = false;
+  faltaBaixar = false;
   falhas.length = 0;
 }
 /** A copa T3 pronta: as malhas e a textura do atlas (que vai aos uniformes de cada sistema). */

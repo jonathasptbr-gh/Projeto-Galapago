@@ -202,7 +202,7 @@ import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
 import { crescerDaGramaNaArea, type CrescerDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
-import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
+import { definirFolhagemT3, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
@@ -4903,6 +4903,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   };
   const assetFlora = await carregarFloraDaCena();
   marcarBoot('asset');
+  if (floraIncompleta() && !ENSAIO) await window.galapagoCarga?.semMata();
   if (typeof Worker !== 'undefined') {
     preparoBoot = pedirPreparoDoBoot({
       criarWorker: () => novoWorkerPreparo() as unknown as WorkerPreparo,

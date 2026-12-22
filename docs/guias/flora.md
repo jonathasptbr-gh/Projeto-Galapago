@@ -33,7 +33,7 @@ Arquivos: `flora_detalhada.ts`, `flora_t3_bin.ts`, `world.ts`, `world_gen.ts`, `
 - **Perenes** são a conífera e o azevinho: não perdem folha nem mudam de cor.
 - Material novo de flora entra em `montarAquecimento`, para não compilar no meio do jogo.
 
-**Se um arquivo falha:**
+**Se um arquivo falha:** quando ele não baixa, o boot avisa e espera a escolha do jogador (`floraIncompleta`; o mapa de testes não avisa). O que se vê sem ele:
 
 | falha | o que se vê |
 |---|---|

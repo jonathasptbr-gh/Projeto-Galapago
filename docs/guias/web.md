@@ -129,7 +129,7 @@ Arquivos: `preparo_boot.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer
 
 Conferir: o console mostra `GALAPAGO_BOOT` com as etapas; `__GALAPAGO__.aquecerProgramas` conta só os chunks que compilaram material ao montar. Programa novo no desenho se vê em `renderer.info.programs`, como faz `carregamento_sem_engasgo.spec.mjs`.
 
-**Tela de carga** (script no `<head>` do [`index.html`](../../web/index.html)): sem o código ou o estilo, recarrega sozinha até duas vezes e quando a rede volta; TENTAR DE NOVO abre a cópia guardada, se houver (`?guardada=1`).
+**Tela de carga** (script no `<head>` do [`index.html`](../../web/index.html)): sem o código ou o estilo, recarrega sozinha até duas vezes e quando a rede volta; TENTAR DE NOVO abre a cópia guardada, se houver (`?guardada=1`). Se um arquivo da flora não baixa, a mesma tela oferece tentar de novo ou ENTRAR ASSIM MESMO.
 Dado da abertura se pede por `baixarJson`, `baixarComprimido` ou `comTentativas`, que insistem. Com o jogo aberto, erro solto só vai ao registro (`erros_soltos`).
 
 ### Armadilhas do boot

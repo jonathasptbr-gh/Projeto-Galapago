@@ -146,6 +146,31 @@ test('o código que não baixou é pedido de novo sozinho, e o jogo abre', async
   expect(new URL(page.url()).searchParams.has('guardada')).toBe(false);
 });
 
+test.describe('a mata que não baixou', () => {
+// O service worker baixa por conta própria, fora do `page.route`, e consertaria a falha.
+test.use({ serviceWorkers: 'block' });
+for (const arquivo of ['flora.json', 'flora_f1.json', 'flora_estilo.json', 'flora_t3.bin']) test(`${arquivo} não baixou: avisa, e tentar de novo traz a mata inteira`, async ({ context }) => {
+  await preparar(context);
+  const page = await context.newPage();
+  let semRede = true;
+  await page.route(`**/data/${arquivo}*`, (rota) => (semRede ? rota.abort() : rota.continue()));
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toContainText('A MATA NÃO BAIXOU INTEIRA', { timeout: 60_000 });
+  expect(await page.evaluate(() => window.__GALAPAGO__ ?? null)).toBeNull();
+  if (arquivo === 'flora.json') {
+    // Entrar assim: o jogo abre com a mata simples.
+    await page.locator('#cargaAssim').click();
+    await pronto(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#cargaAssim')).toBeVisible({ timeout: 60_000 });
+  }
+  semRede = false;
+  await page.locator('#cargaDenovo').click();
+  await pronto(page);
+  await expect(page.locator('#cargaAssim')).toHaveCount(0);
+});
+});
+
 test('contexto WebGL perdido e devolvido: nenhum quadro quebra e o passe de sombra do jogo continua', async ({ context }) => {
   await preparar(context);
   const page = await context.newPage();

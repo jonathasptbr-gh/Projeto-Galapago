@@ -4,7 +4,7 @@ import calendarioJson from '../../dados/calendario.json';
 import folhagemJson from '../../dados/folhagem.json';
 import floraJson from '../public/data/flora.json';
 import {
-  carregarFloraT3, definirFolhagemT3,
+  carregarFloraT3, floraIncompleta, definirFolhagemT3,
   falhasDaCopa,
   instalarQuedaSeguraT3,
   reiniciarFolhagemT3ParaTeste,
@@ -170,6 +170,8 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
     // A falha só vale depois das novas tentativas.
     await vi.waitFor(() => expect(falhasDaCopa().join('\n')).toContain('flora_t3.bin'), 15_000);
     expect(pedidos.filter((u) => u.includes('flora_t3')).length).toBe(4);
+    // B79: o boot avisa e oferece tentar de novo.
+    expect(floraIncompleta()).toBe(true);
     expect(estado(copas)).toBe('vazia');
     semReserva();
     sistema.descartar();

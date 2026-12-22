@@ -103,6 +103,31 @@ describe('tela de carga', () => {
     expect(p.idas).toHaveLength(1);
   });
 
+  it('a mata que não veio inteira avisa e espera: tentar de novo, ou entrar assim e a rede que volta não interrompe', async () => {
+    const p = pagina();
+    let entrou = false;
+    void p.carga.semMata().then(() => { entrou = true; });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(entrou).toBe(false);
+    // Um erro solto na espera não tira a escolha.
+    p.disparar('error', { message: 'solto' });
+    expect(p.loading.textContent).toContain('MATA NÃO BAIXOU');
+    const [denovo, assim] = p.loading.filhos as ElementoFalso[];
+    denovo.clicar();
+    expect(p.idas).toEqual(['https://jogo.test/?semente=42&x=16&guardada=1']);
+    p.disparar('online');
+    expect(p.idas).toHaveLength(2);
+    assim.clicar();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(entrou).toBe(true);
+    expect(p.loading.classList.contains('err')).toBe(false);
+    p.disparar('online');
+    expect(p.idas).toHaveLength(2);
+    // A demora depois da escolha volta a ser avisada.
+    vi.advanceTimersByTime(20_000);
+    expect(p.loading.textContent).toBe('ainda carregando…');
+  });
+
   it('rede muda: depois de 20 s diz que ainda carrega e dá o botão; o jogo que abre desliga o aviso', () => {
     const p = pagina();
     vi.advanceTimersByTime(19_000);

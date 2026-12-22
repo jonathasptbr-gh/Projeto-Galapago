@@ -21,6 +21,8 @@ declare global {
       esperar(): void;
       falhou(texto: string): void;
       semRede(): void;
+      /** A flora não veio inteira: cumpre se o jogador entrar assim mesmo. */
+      semMata(): Promise<void>;
       chegou(): void;
     };
   }

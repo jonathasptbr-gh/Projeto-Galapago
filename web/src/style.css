@@ -279,7 +279,7 @@ body.teclado #tecladoDica { display: block; }
 #energy { display: block; height: 100%; width: 100%; background: var(--green); transition: width 0.12s linear; }
 
 #loading {
-  position: fixed; inset: 0; display: grid; place-items: center; z-index: 10;
+  position: fixed; inset: 0; display: grid; place-items: center; align-content: center; z-index: 10;
   background: #0e1a14; color: var(--dim); font-size: 12px; letter-spacing: 0.08em;
   transition: opacity 0.5s ease; text-align: center; padding: 24px; white-space: pre-wrap;
 }
@@ -287,7 +287,7 @@ body.teclado #tecladoDica { display: block; }
 /* Lote 8: o jogo já começou atrás da tela; ela só desvanece no 2º quadro. */
 #loading.off.segura { opacity: 1; }
 #loading.err { color: #ff9a7a; }
-#cargaDenovo { display: block; margin: 16px auto 0; font: inherit; padding: 10px 16px; }
+#cargaDenovo, #cargaAssim { display: block; margin: 16px auto 0; font: inherit; padding: 10px 16px; }
 
 /* S1: tela de abertura — o campo da semente antes de entrar no jogo. */
 #abertura {

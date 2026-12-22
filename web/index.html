@@ -58,6 +58,27 @@
           caiu = true;
           mostrar(SEM_REDE, true);
         };
+        let escolhendo = false;
+        /** A flora não veio inteira: tentar de novo ou entrar assim (a promessa cumpre ao entrar). */
+        const semMata = () => new Promise((entrar) => {
+          clearTimeout(relogio);
+          caiu = true;
+          escolhendo = true;
+          mostrar('A MATA NÃO BAIXOU INTEIRA\nconfira a conexão', true);
+          const el = document.getElementById('loading');
+          const b = document.createElement('button');
+          b.id = 'cargaAssim';
+          b.textContent = 'ENTRAR ASSIM MESMO';
+          b.addEventListener('click', () => {
+            caiu = false; // a rede que volta não recarrega mais: a partida segue
+            escolhendo = false;
+            el.classList.remove('err');
+            el.textContent = 'carregando a mata…';
+            esperar();
+            entrar();
+          });
+          el.appendChild(b);
+        });
         const esperar = () => {
           clearTimeout(relogio);
           relogio = setTimeout(() => mostrar('ainda carregando…', false), 20000);
@@ -65,6 +86,7 @@
         const falhou = (texto) => {
           erros.push(String(texto).slice(0, 300));
           if (erros.length > 5) erros.shift();
+          if (escolhendo) return; // não tira do jogador o ENTRAR ASSIM MESMO
           clearTimeout(relogio);
           mostrar('ERRO NO PORT\n' + texto, true);
         };
@@ -73,6 +95,7 @@
           esperar,
           falhou,
           semRede,
+          semMata,
           /** O código do jogo chegou inteiro. */
           chegou: () => {
             codigo = true;
