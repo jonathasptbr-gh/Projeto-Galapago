@@ -152,5 +152,10 @@ export function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Sem opções: qualquer argumento é engano, e o comando regrava seis arquivos versionados.
+  if (process.argv.length > 2) {
+    console.error(`cli-estilo: argumento desconhecido: ${process.argv.slice(2).join(' ')} (não tem opções: regrava os pacotes do estilo, da T3 e das frias)`);
+    process.exit(2);
+  }
   try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
