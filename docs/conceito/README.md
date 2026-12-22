@@ -73,3 +73,4 @@ Não é fila: revê-se quando uma camada fecha; retoque de gosto vai para o item
 | DS14 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
 | DS15 | canal de teste separado do jogo publicado, para o operador ver uma mudança antes de ela ir ao ar | publicação |
 | DS18 | depois de uma cratera que muda a água, a mancha de flor só se acerta quando ela anda ou a estação muda (visto no B63) | flora, cratera |
+| DS19 | push só de docs publica o que está em `main` sem esperar os e2e do commit de código anterior, se ele ainda está no CI; o workflow deveria esperar | publicação |
