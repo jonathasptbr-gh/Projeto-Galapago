@@ -120,14 +120,14 @@ export function peDaMalha(v: ArrayLike<number>): { altura: number; raio: number 
  * `ENCAIXE_ABRE` × o raio mais estreito do fuste abaixo dela. A árvore da
  * beira curva só até aqui (ou até a base da copa, o que for mais alto:
  * `sim/flora_plano`); acima, tronco e copa ficam de pé. Sem abertura, o topo.
+ * `pe`: a altura do pé, de quem já mediu a malha (`peDaMalha`).
  */
 export const ENCAIXE_ABRE = 1.4;
 
-export function encaixeDaMalha(v: ArrayLike<number>): number {
+export function encaixeDaMalha(v: ArrayLike<number>, pe = peDaMalha(v).altura): number {
   let y1 = -Infinity;
   for (let i = 1; i < v.length; i += 3) y1 = Math.max(y1, v[i]);
   if (!Number.isFinite(y1)) return 0;
-  const pe = peDaMalha(v).altura;
   let estreito = Infinity;
   for (let y = pe; y <= y1; y += 0.05) {
     const r = raioNoCorte(v, y);

@@ -125,17 +125,19 @@ export class Esbarrao {
    */
   passo(correndo: boolean, x: number, z: number, arvores: readonly ArvoreFruto[]): ArvoreFruto[] {
     const novas: ArvoreFruto[] = [];
-    const perto = new Set<string>();
     for (const a of arvores) {
       const d = Math.hypot(a.x - x, a.z - z);
-      if (d <= E3C.rearma_m) perto.add(a.chave);
       if (d > E3C.raio_esbarrao_m) continue;
       if (this.encostadas.has(a.chave)) continue;
       this.encostadas.add(a.chave);
       if (correndo) novas.push(a);
     }
-    // Rearma o que ficou longe.
-    for (const k of this.encostadas) if (!perto.has(k)) this.encostadas.delete(k);
+    // Rearma o que ficou longe (quase sempre não há nenhuma encostada).
+    if (this.encostadas.size) {
+      for (const k of this.encostadas) {
+        if (!arvores.some((a) => a.chave === k && Math.hypot(a.x - x, a.z - z) <= E3C.rearma_m)) this.encostadas.delete(k);
+      }
+    }
     return novas;
   }
 

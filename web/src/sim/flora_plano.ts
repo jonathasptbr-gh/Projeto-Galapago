@@ -115,7 +115,7 @@ export function encaixeDoTronco(m: MalhaPlano | undefined): number | null {
   if (!v || v.length < 9) return null;
   const memo = encaixesMedidos.get(m);
   if (memo !== undefined) return memo;
-  const e = encaixeDaMalha(v);
+  const e = encaixeDaMalha(v, pesMedidos.get(m)?.altura);
   encaixesMedidos.set(m, e);
   return e;
 }
