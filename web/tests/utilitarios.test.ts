@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { encadearRemendo, remendar } from '../src/remendo';
-import { fracao, mesclar, numero, positivo, registro, secao, taxa, triplo, triploAparado } from '../src/sim/cfg';
+import {
+  fracao, mesclar, numero, numerosDe, positivo, registro, secao, taxa, texto, triplo, triploAparado,
+} from '../src/sim/cfg';
 import { hexParaRgb, hexParaRgb01, misturarHex, rgbParaHex } from '../src/sim/cor';
 import { percentilOrdenado } from '../src/sim/estatistica';
 import { RegistroPorLugar } from '../src/sim/registro_lugar';
@@ -19,6 +21,14 @@ describe('leitores de cfg', () => {
     expect(triplo([1, 2], [7, 8, 9])).toEqual([7, 8, 9]);
     expect(registro([1])).toBeNull();
     expect(secao({ a: [1] }, 'a')).toEqual({});
+    expect([texto('a', 'b'), texto('', 'b'), texto(3, 'b')]).toEqual(['a', 'b', 'b']);
+  });
+
+  it('numerosDe tem a forma do padrão, e o que não é número vale o dele', () => {
+    const padrao = { a: { x: 1, y: 2 }, b: { z: 3 } };
+    expect(numerosDe({ a: { x: 0, y: '5', w: 9 }, b: 4, c: {} }, padrao)).toEqual({ a: { x: 0, y: 2 }, b: { z: 3 } });
+    expect(numerosDe(undefined, padrao)).toEqual(padrao);
+    expect(numerosDe(undefined, padrao).a).not.toBe(padrao.a);
   });
 
   it('mesclar é por seção, sobrescreve o que não é dicionário e não toca nos dois lados', () => {

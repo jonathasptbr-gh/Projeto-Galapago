@@ -39,6 +39,9 @@
  * com o calendário em vez de desalinhar.
  */
 
+import { numero, positivo, texto } from './cfg';
+import { clamp, smoothstep } from './rng';
+
 const SEGUNDOS_DIA = 86400;
 const GRAU = Math.PI / 180;
 
@@ -145,15 +148,6 @@ interface Norm {
   luaMax: number;
 }
 
-function num(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-}
-
-function positivo(v: unknown, padrao: number): number {
-  const n = num(v, padrao);
-  return n > 0 ? n : padrao;
-}
-
 const ESTACOES_PADRAO = [
   { nome: 'Primavera', temperatura: 18 },
   { nome: 'Verão', temperatura: 27 },
@@ -168,8 +162,8 @@ function normalizar(cfg: CalendarioConfig): Norm {
   const estacoes =
     Array.isArray(cfg.estacoes) && cfg.estacoes.length
       ? cfg.estacoes.map((e, i) => ({
-          nome: typeof e?.nome === 'string' && e.nome ? e.nome : `Estação ${i + 1}`,
-          temperatura: num(e?.temperatura_base, ESTACOES_PADRAO[i % 4].temperatura),
+          nome: texto(e?.nome, `Estação ${i + 1}`),
+          temperatura: numero(e?.temperatura_base, ESTACOES_PADRAO[i % 4].temperatura),
         }))
       : ESTACOES_PADRAO.map((e) => ({ ...e }));
   return {
@@ -177,14 +171,14 @@ function normalizar(cfg: CalendarioConfig): Norm {
     diasMes: Math.max(1, Math.round(positivo(escala.dias_por_mes, 28))),
     mesesAno: Math.max(1, Math.round(positivo(escala.meses_por_ano, 4))),
     diasSemana: Math.max(1, Math.round(positivo(escala.dias_por_semana, 7))),
-    viradaDias: Math.max(0, num(escala.dias_de_virada, DIAS_DE_VIRADA_PADRAO)),
+    viradaDias: Math.max(0, numero(escala.dias_de_virada, DIAS_DE_VIRADA_PADRAO)),
     estacoes,
-    lat: num(sol.latitude_graus, -30),
-    declMax: Math.abs(num(sol.declinacao_max_graus, 24.1)),
-    ampTemp: Math.max(0, num(sol.amplitude_termica_c, 4)),
-    horaCalor: num(sol.hora_do_calor, 15),
-    luaMin: Math.max(0, num(lua.intensidade_min, 0.08)),
-    luaMax: Math.max(0, num(lua.intensidade_max, 0.5)),
+    lat: numero(sol.latitude_graus, -30),
+    declMax: Math.abs(numero(sol.declinacao_max_graus, 24.1)),
+    ampTemp: Math.max(0, numero(sol.amplitude_termica_c, 4)),
+    horaCalor: numero(sol.hora_do_calor, 15),
+    luaMin: Math.max(0, numero(lua.intensidade_min, 0.08)),
+    luaMax: Math.max(0, numero(lua.intensidade_max, 0.5)),
   };
 }
 
@@ -196,7 +190,7 @@ export function declinacaoSolar(d: number, diasPorAno: number, declinacaoMax: nu
 /** Fração do dia com sol a partir da declinação e da latitude (graus). */
 export function fracaoDeLuz(declinacaoGraus: number, latitudeGraus: number): number {
   const t = -Math.tan(latitudeGraus * GRAU) * Math.tan(declinacaoGraus * GRAU);
-  return Math.acos(Math.max(-1, Math.min(1, t))) / Math.PI;
+  return Math.acos(clamp(t, -1, 1)) / Math.PI;
 }
 
 interface AltAz {
@@ -213,7 +207,7 @@ function altAz(declinacaoGraus: number, latitudeGraus: number, horaAngular: numb
   const lat = latitudeGraus * GRAU;
   const dec = declinacaoGraus * GRAU;
   const sinAlt = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(horaAngular);
-  const elevacao = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+  const elevacao = Math.asin(clamp(sinAlt, -1, 1));
   const cosAlt = Math.cos(elevacao);
   const den = cosAlt * Math.cos(lat);
   let azimute: number;
@@ -221,7 +215,7 @@ function altAz(declinacaoGraus: number, latitudeGraus: number, horaAngular: numb
     azimute = 0;
   } else {
     const cosAz = (Math.sin(dec) - sinAlt * Math.sin(lat)) / den;
-    azimute = Math.acos(Math.max(-1, Math.min(1, cosAz)));
+    azimute = Math.acos(clamp(cosAz, -1, 1));
     if (horaAngular > 0) azimute = 2 * Math.PI - azimute;
   }
   return { elevacao: elevacao / GRAU, azimute: azimute / GRAU };
@@ -258,8 +252,8 @@ export function nomeDaFase(fase: number): string {
  * brotação de 0–0,08 do ano; operador, 2026-12-14).
  */
 export function segundosDoJogoNovo(cfg: CalendarioConfig = {}): number {
-  const dia = Math.max(0, Math.floor(num(cfg.inicio?.dia_do_ano, 9)));
-  const hora = Math.min(24, Math.max(0, num(cfg.inicio?.hora, 9)));
+  const dia = Math.max(0, Math.floor(numero(cfg.inicio?.dia_do_ano, 9)));
+  const hora = clamp(numero(cfg.inicio?.hora, 9), 0, 24);
   return dia * SEGUNDOS_DIA + hora * 3600;
 }
 
@@ -285,7 +279,7 @@ export class Tempo {
 
   constructor(cfg: CalendarioConfig = {}, opcoes: { segundos?: number } = {}) {
     this.cfg = normalizar(cfg);
-    this._segundos = Math.max(0, num(opcoes.segundos, 0));
+    this._segundos = Math.max(0, numero(opcoes.segundos, 0));
   }
 
   /** Multiplicador do relógio (1 = ritmo de projeto; teto 1000×). */
@@ -299,7 +293,7 @@ export class Tempo {
    * ~43 s.
    */
   definirVelocidade(v: number): void {
-    this._velocidade = Number.isFinite(v) ? Math.min(1000, Math.max(1, v)) : 1;
+    this._velocidade = Number.isFinite(v) ? clamp(v, 1, 1000) : 1;
   }
 
   get diasPorMes(): number {
@@ -349,9 +343,9 @@ export class Tempo {
   /** Pula para estação/dia/hora (ferramenta de teste e de aparelho). */
   pularPara(alvo: { estacao?: number; diaDaEstacao?: number; hora?: number }): void {
     const diasAno = this.diasPorAno;
-    const estacao = Math.max(0, Math.floor(num(alvo.estacao, 0)));
-    const dia = Math.max(0, Math.floor(num(alvo.diaDaEstacao, 0)));
-    const hora = num(alvo.hora, 0);
+    const estacao = Math.max(0, Math.floor(numero(alvo.estacao, 0)));
+    const dia = Math.max(0, Math.floor(numero(alvo.diaDaEstacao, 0)));
+    const hora = numero(alvo.hora, 0);
     const d = (estacao * this.diasPorMes + dia) % diasAno;
     this._segundos = (((d * SEGUNDOS_DIA + hora * 3600) % (diasAno * SEGUNDOS_DIA)) + diasAno * SEGUNDOS_DIA) % (diasAno * SEGUNDOS_DIA);
   }
@@ -394,7 +388,7 @@ export class Tempo {
     const lua = altAz(declinacao, this.cfg.lat, horaAngular - 2 * Math.PI * faseCiclo);
     const iluminacaoLua = (1 - Math.cos(2 * Math.PI * fase)) / 2;
 
-    const luzSolar = suave(-6, 4, sol.elevacao);
+    const luzSolar = smoothstep(-6, 4, sol.elevacao);
     const luzLua = (1 - luzSolar) * iluminacaoLua;
     // B7 (virada suave, operador 2026-12-14): a base sai da estação anterior e
     // chega à da estação atual numa rampa suave nos primeiros `dias_de_virada`
@@ -455,7 +449,7 @@ export const DIAS_DE_VIRADA_PADRAO = 7;
 export function pesoDaVirada(diasDesdeVirada: number, diasDeVirada: number = DIAS_DE_VIRADA_PADRAO): number {
   if (!Number.isFinite(diasDesdeVirada)) return 1;
   if (!(diasDeVirada > 0)) return diasDesdeVirada >= 0 ? 1 : 0;
-  return suave(0, diasDeVirada, diasDesdeVirada);
+  return smoothstep(0, diasDeVirada, diasDesdeVirada);
 }
 
 /**
@@ -471,10 +465,4 @@ export function misturaDeEstacao(posicao: number, total: number): { de: number; 
   const de = ((base % n) + n) % n;
   const para = t > 0 ? (de + 1) % n : de;
   return { de, para, t, atual: para };
-}
-
-/** smoothstep de `a` a `b` (fora dos extremos, 0 e 1). */
-function suave(a: number, b: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }

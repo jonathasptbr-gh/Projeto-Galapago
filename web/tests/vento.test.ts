@@ -240,6 +240,16 @@ describe('campo de vento', () => {
     expect(Number.isFinite(u.forca) && Number.isFinite(u.frente_total)).toBe(true);
   });
 
+  it('número inválido do cfg vale o do padrão', () => {
+    const lixo = { rajada: { periodo_s: 'x', forca: NaN, largura: null }, vento_forte: { duracao_s: [] }, turbulencia: 7 };
+    const torto = new Vento(lixo), padrao = new Vento();
+    for (let i = 0; i < 90; i++) {
+      torto.avancar(1);
+      padrao.avancar(1);
+      expect(torto.uniformizar()).toEqual(padrao.uniformizar());
+    }
+  });
+
   it('cfg parcial e absurdo não quebram', () => {
     const padrao = new Vento();
     const vazio = new Vento({});

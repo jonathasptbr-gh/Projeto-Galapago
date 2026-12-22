@@ -23,6 +23,7 @@
  * Números de design: `dados/clima.json`.
  */
 
+import { fracao, numero, positivo, texto } from './cfg';
 import { Rng, clamp, smoothstep } from './rng';
 import type { EstadoTempo } from './tempo';
 
@@ -97,11 +98,11 @@ export function opcoesDeForcar(cfg: ClimaConfig): OpcaoForcar[] {
     if (!id || !estado) continue;
     saida.push({
       id,
-      rotulo: typeof o.rotulo === 'string' && o.rotulo ? o.rotulo : id.toUpperCase(),
+      rotulo: texto(o.rotulo, id.toUpperCase()),
       estado,
-      estacao: Math.max(0, Math.min(3, Math.round(num(o.estacao, 0)))),
-      hora: Math.max(0, Math.min(24, num(o.hora, 12))),
-      frioC: num(o.frio_c, 0),
+      estacao: clamp(Math.round(numero(o.estacao, 0)), 0, 3),
+      hora: clamp(numero(o.hora, 12), 0, 24),
+      frioC: numero(o.frio_c, 0),
     });
   }
   return saida;
@@ -146,15 +147,6 @@ const PESOS_PADRAO: Record<string, number>[] = [
 const VENTO_MIN_PADRAO = 0.35;
 const VENTO_MAX_PADRAO = 2.6;
 
-function num(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-}
-
-function positivo(v: unknown, padrao: number): number {
-  const n = num(v, padrao);
-  return n > 0 ? n : padrao;
-}
-
 function normalizar(cfg: ClimaConfig): Norm {
   const plano = cfg.plano ?? {};
   const neve = cfg.neve ?? {};
@@ -164,22 +156,22 @@ function normalizar(cfg: ClimaConfig): Norm {
   for (const [id, base] of Object.entries(ESTADOS_PADRAO)) {
     const dado = cfg.estados?.[id] ?? {};
     estados[id] = {
-      nuvens: clamp(num(dado.nuvens, base.nuvens), 0, 1),
-      precipitacao: clamp(num(dado.precipitacao, base.precipitacao), 0, 1),
-      vento: Math.max(0, num(dado.vento, base.vento)),
-      neblina: clamp(num(dado.neblina, base.neblina), 0, 1),
-      temperatura: num(dado.temperatura, base.temperatura),
+      nuvens: fracao(dado.nuvens, base.nuvens),
+      precipitacao: fracao(dado.precipitacao, base.precipitacao),
+      vento: Math.max(0, numero(dado.vento, base.vento)),
+      neblina: fracao(dado.neblina, base.neblina),
+      temperatura: numero(dado.temperatura, base.temperatura),
     };
   }
   // Estados extras que o JSON trouxer entram junto (o jogo pode ganhar outros).
   for (const [id, dado] of Object.entries(cfg.estados ?? {})) {
     if (estados[id]) continue;
     estados[id] = {
-      nuvens: clamp(num(dado.nuvens, 0.5), 0, 1),
-      precipitacao: clamp(num(dado.precipitacao, 0), 0, 1),
-      vento: Math.max(0, num(dado.vento, 1)),
-      neblina: clamp(num(dado.neblina, 0), 0, 1),
-      temperatura: num(dado.temperatura, 0),
+      nuvens: fracao(dado.nuvens, 0.5),
+      precipitacao: fracao(dado.precipitacao, 0),
+      vento: Math.max(0, numero(dado.vento, 1)),
+      neblina: fracao(dado.neblina, 0),
+      temperatura: numero(dado.temperatura, 0),
     };
   }
 
@@ -188,24 +180,25 @@ function normalizar(cfg: ClimaConfig): Norm {
     const fonte = cfg.pesos?.[i];
     const tabela: Record<string, number> = {};
     for (const id of Object.keys(estados)) {
-      tabela[id] = Math.max(0, num(fonte?.[id], PESOS_PADRAO[i][id] ?? 0));
+      tabela[id] = Math.max(0, numero(fonte?.[id], PESOS_PADRAO[i][id] ?? 0));
     }
     pesos.push(tabela);
   }
 
+  const ventoMin = Math.max(0, numero(vento.minimo, VENTO_MIN_PADRAO));
   return {
-    semente: num(plano.semente, 20261129),
+    semente: numero(plano.semente, 20261129),
     segMin: Math.max(1, Math.round(positivo(plano.segmentos_min, 1))),
     segMax: Math.max(1, Math.round(positivo(plano.segmentos_max, 2))),
     durMin: positivo(plano.duracao_min_h, 10),
     durMax: positivo(plano.duracao_max_h, 24),
     rampa: clamp(positivo(plano.rampa_h, 2.8), 0.05, 8),
-    ruido: clamp(num(plano.ruido, 0.15), 0, 0.5),
+    ruido: clamp(numero(plano.ruido, 0.15), 0, 0.5),
     ruidoS: positivo(plano.ruido_h, 1.56) * 3600,
-    neveLimiar: num(neve.limiar_c, 1.5),
-    neveFaixa: Math.max(0.1, num(neve.faixa_c, 3)),
-    ventoMin: Math.max(0, num(vento.minimo, VENTO_MIN_PADRAO)),
-    ventoMax: Math.max(VENTO_MIN_PADRAO + 0.1, num(vento.maximo, VENTO_MAX_PADRAO)),
+    neveLimiar: numero(neve.limiar_c, 1.5),
+    neveFaixa: Math.max(0.1, numero(neve.faixa_c, 3)),
+    ventoMin,
+    ventoMax: Math.max(ventoMin + 0.1, numero(vento.maximo, VENTO_MAX_PADRAO)),
     estados,
     pesos,
   };
@@ -296,7 +289,7 @@ export class Clima {
    */
   forcar(estado: string | null, frioC = 0): void {
     this._forcado = estado && this.cfg.estados[estado] ? estado : null;
-    this._forcadoFrio = this._forcado ? num(frioC, 0) : 0;
+    this._forcadoFrio = this._forcado ? numero(frioC, 0) : 0;
   }
 
   /**

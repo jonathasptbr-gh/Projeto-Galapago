@@ -52,6 +52,25 @@ export function triploAparado(v: unknown, padrao: readonly [number, number, numb
   return [fracao(v[0], padrao[0]), fracao(v[1], padrao[1]), fracao(v[2], padrao[2])];
 }
 
+/** Texto não vazio, ou a reserva. */
+export function texto(v: unknown, padrao: string): string {
+  return typeof v === 'string' && v ? v : padrao;
+}
+
+/**
+ * Os números de `cfg` na forma do `padrao` (seção → chave → número): o que
+ * faltar ou não for número finito vale o do `padrao`, e só entram as chaves dele.
+ */
+export function numerosDe<T extends Record<string, Record<string, number>>>(cfg: unknown, padrao: T): T {
+  const out: Record<string, Record<string, number>> = {};
+  for (const nome of Object.keys(padrao)) {
+    const s = secao(cfg, nome);
+    out[nome] = {};
+    for (const chave of Object.keys(padrao[nome])) out[nome][chave] = numero(s[chave], padrao[nome][chave]);
+  }
+  return out as T;
+}
+
 /** Cópia profunda de um valor de configuração. */
 export function clonar(v: unknown): unknown {
   const r = registro(v);

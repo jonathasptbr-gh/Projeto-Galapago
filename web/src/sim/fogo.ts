@@ -44,9 +44,9 @@
  */
 
 import type { Agua } from './agua';
-import { type Vec2, type Vec2i, clamp } from './vec';
-
-export type Cfg = Record<string, unknown>;
+import { type Registro, fracao, mesclar, numero, numerosDe, registro, secao } from './cfg';
+import { clamp, clamp01, sementeDaCelula } from './rng';
+import type { Vec2, Vec2i } from './vec';
 
 export const CAMADAS = ['capim', 'arbusto', 'arvore'] as const;
 export type Camada = (typeof CAMADAS)[number];
@@ -96,7 +96,7 @@ export const AMBIENTE_NEUTRO: Readonly<AmbienteFogo> = {
 };
 
 /** Reserva do JSON (mesmos valores). */
-export const PADRAO: Cfg = {
+export const PADRAO = {
   campo: {
     subpasso: 0.1,
     limiar_ignicao: 1.0,
@@ -138,50 +138,19 @@ export const PADRAO: Cfg = {
   crescimento_por_estacao: [1.5, 1.0, 0.5, 0.0],
 };
 
-function registro(v: unknown): Cfg | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Cfg) : null;
-}
-
-function mesclar(base: Cfg, sobre: unknown): Cfg {
-  const out: Cfg = {};
-  for (const k of Object.keys(base)) {
-    const b = registro(base[k]);
-    out[k] = b ? mesclar(b, undefined) : Array.isArray(base[k]) ? [...(base[k] as unknown[])] : base[k];
-  }
-  const s = registro(sobre);
-  if (!s) return out;
-  for (const k of Object.keys(s)) {
-    const atual = registro(out[k]);
-    const novo = registro(s[k]);
-    out[k] = atual && novo ? mesclar(atual, novo) : s[k];
-  }
-  return out;
-}
-
-function num(d: Cfg | null, chave: string, reserva: number): number {
-  const v = d?.[chave];
-  return typeof v === 'number' && Number.isFinite(v) ? v : reserva;
-}
-
-function secao(cfg: Cfg, nome: string): Cfg {
-  return registro(cfg[nome]) ?? (registro(PADRAO[nome]) as Cfg);
-}
-
-function lista4(cfg: Cfg, nome: string): number[] {
+/** O número da estação `e` (0..3) na tabela `nome`. */
+function daEstacao(cfg: Registro, nome: 'secura_por_estacao' | 'crescimento_por_estacao', e: number): number {
   const v = cfg[nome];
-  const reserva = PADRAO[nome] as number[];
-  if (!Array.isArray(v)) return [...reserva];
-  return reserva.map((r, i) => num({ v: v[i] } as Cfg, 'v', r));
+  return numero(Array.isArray(v) ? v[e] : undefined, PADRAO[nome][e]);
 }
 
-/** Hash inteiro → 0..1 (mesmo espírito de `ruido.hash2`, sem importar o mapa). */
+/** Sorteio 0..1 fixo da célula de MUNDO. */
 function hashCelula(x: number, z: number, semente: number): number {
-  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(z | 0, 0x165667b1) ^ Math.imul(semente | 0, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
+  return sementeDaCelula(x, z, semente) / 4294967296;
 }
+
+/** As seções que o passo da grade lê, só de números. */
+const GRADE = { campo: PADRAO.campo, vento: PADRAO.vento, clima: PADRAO.clima, foco: PADRAO.foco };
 
 interface ParCamada {
   inflamavel: number;
@@ -204,17 +173,17 @@ export function fichaDaCelula(
 }
 
 /** A configuração do fogo mesclada ao padrão (para `fichaDaCelulaMesclada`). */
-export function cfgFogoMesclada(cfg: unknown = {}): Cfg {
+export function cfgFogoMesclada(cfg: unknown = {}): Registro {
   return mesclar(PADRAO, cfg);
 }
 
-const mescladas = new WeakMap<Cfg, Cfg>();
+const mescladas = new WeakMap<Registro, Registro>();
 
 /**
  * A mesma mescla, uma vez por objeto `cfg` (o JSON do jogo é um só e não
  * muda): para quem consulta a cada quadro. Só leitura.
  */
-function cfgFogoMemo(cfg: unknown): Cfg {
+function cfgFogoMemo(cfg: unknown): Registro {
   const chave = registro(cfg);
   if (!chave) return PADRAO;
   let c = mescladas.get(chave);
@@ -223,18 +192,16 @@ function cfgFogoMemo(cfg: unknown): Cfg {
 }
 
 /** `fichaDaCelula` com a configuração já mesclada (`cfgFogoMesclada`): a mesma ficha. */
-export function fichaDaCelulaMesclada(bioma: BiomaFogo, arvore: string | null, subBosque: boolean, c: Cfg): FichaCombustivel {
-  const biomas = secao(c, 'biomas');
-  const b = registro(biomas[bioma]) ?? (registro((PADRAO.biomas as Cfg)[bioma]) as Cfg);
-  const especies = secao(c, 'especies');
-  const especie = arvore ? registro(especies[arvore]) : null;
-  const cargaArvore = arvore ? clamp(num(especie, 'carga', 1.0), 0, 1) : 0;
-  const extra = subBosque ? num(c, 'sub_bosque_arbusto', 0.4) : 0;
+export function fichaDaCelulaMesclada(bioma: BiomaFogo, arvore: string | null, subBosque: boolean, c: Registro): FichaCombustivel {
+  const b = secao(c.biomas, bioma), B = PADRAO.biomas[bioma];
+  const especies = registro(c.especies) ?? PADRAO.especies;
+  const extra = subBosque ? numero(c.sub_bosque_arbusto, PADRAO.sub_bosque_arbusto) : 0;
   return {
-    capim: clamp(num(b, 'capim', 0), 0, 1),
-    arbusto: clamp(num(b, 'arbusto', 0) + extra, 0, 1),
-    arvore: cargaArvore,
-    umidade: clamp(num(b, 'umidade', 0), 0, 1),
+    capim: fracao(b.capim, B.capim),
+    arbusto: clamp01(numero(b.arbusto, B.arbusto) + extra),
+    // Espécie fora da tabela: carga cheia.
+    arvore: arvore ? fracao(secao(especies, arvore).carga, 1) : 0,
+    umidade: fracao(b.umidade, B.umidade),
   };
 }
 
@@ -254,21 +221,20 @@ export function biomaFogoDoRotulo(rotulo: string): BiomaFogo {
  */
 export function securaDoTempo(estacao: number, fracaoDaEstacao: number, chuvaRecente = 0, cfg: unknown = {}): number {
   const c = cfgFogoMemo(cfg);
-  const tabela = lista4(c, 'secura_por_estacao');
   const e = ((Math.trunc(estacao) % 4) + 4) % 4;
-  let s = tabela[e];
+  let s = daEstacao(c, 'secura_por_estacao', e);
   if (e === 2) {
-    const fim = num(c, 'secura_fim_do_outono', 0.85);
-    s += (fim - s) * clamp(fracaoDaEstacao, 0, 1);
+    const fim = numero(c.secura_fim_do_outono, PADRAO.secura_fim_do_outono);
+    s += (fim - s) * clamp01(fracaoDaEstacao);
   }
-  return clamp(s * (1 - clamp(chuvaRecente, 0, 1)), 0, 1);
+  return clamp01(s * (1 - clamp01(chuvaRecente)));
 }
 
 /** Ritmo de rebrota pela estação (primavera rápida, inverno parado). Pura. */
 export function crescimentoDaEstacao(estacao: number, cfg: unknown = {}): number {
   const c = cfgFogoMemo(cfg);
   const e = ((Math.trunc(estacao) % 4) + 4) % 4;
-  return Math.max(0, lista4(c, 'crescimento_por_estacao')[e]);
+  return Math.max(0, daEstacao(c, 'crescimento_por_estacao', e));
 }
 
 const VIZ8: ReadonlyArray<readonly [number, number]> = [
@@ -303,7 +269,7 @@ export class Fogo {
   /** Incrementa quando algo visível muda. */
   versao = 0;
 
-  private readonly _cfg: Cfg;
+  private readonly cfg: Readonly<typeof GRADE>;
   private readonly _par: Record<Camada, ParCamada>;
   private readonly _ativos = new Set<number>();
   private _resto = 0;
@@ -316,7 +282,7 @@ export class Fogo {
     this.altura = Math.max(1, Math.trunc(h));
     this.origem = [Math.trunc(origem[0]), Math.trunc(origem[1])];
     this.semente = Math.trunc(semente);
-    this._cfg = mesclar(PADRAO, cfg);
+    this.cfg = numerosDe(cfg, GRADE);
     const n = this.largura * this.altura;
     const nova = (): Record<Camada, Float32Array> => ({
       capim: new Float32Array(n), arbusto: new Float32Array(n), arvore: new Float32Array(n),
@@ -329,14 +295,14 @@ export class Fogo {
     this.queimado = new Float32Array(n);
     this.acesas = new Uint8Array(n);
     this.foco = new Int32Array(n).fill(-1);
-    const camadas = secao(this._cfg, 'camadas');
+    const camadas = numerosDe(secao(cfg, 'camadas'), PADRAO.camadas);
     const par = (nome: Camada): ParCamada => {
-      const d = registro(camadas[nome]) ?? (registro((PADRAO.camadas as Cfg)[nome]) as Cfg);
+      const d = camadas[nome];
       return {
-        inflamavel: Math.max(0.01, num(d, 'inflamavel', 1)),
-        calor: Math.max(0, num(d, 'calor', 1)),
-        queima: Math.max(0.1, num(d, 'queima_s', 5)),
-        rebrota: Math.max(0.01, num(d, 'rebrota_dias', 7)),
+        inflamavel: Math.max(0.01, d.inflamavel),
+        calor: Math.max(0, d.calor),
+        queima: Math.max(0.1, d.queima_s),
+        rebrota: Math.max(0.01, d.rebrota_dias),
       };
     };
     this._par = { capim: par('capim'), arbusto: par('arbusto'), arvore: par('arvore') };
@@ -355,11 +321,11 @@ export class Fogo {
     if (!this.dentro(c)) return;
     const i = this.indice(c);
     for (const k of CAMADAS) {
-      const v = clamp(Number.isFinite(ficha[k]) ? ficha[k] : 0, 0, 1);
+      const v = fracao(ficha[k], 0);
       this.carga[k][i] = v;
       this.resta[k][i] = v;
     }
-    this.umidadeBase[i] = clamp(Number.isFinite(ficha.umidade) ? ficha.umidade : 0, 0, 1);
+    this.umidadeBase[i] = fracao(ficha.umidade, 0);
   }
 
   /**
@@ -367,8 +333,10 @@ export class Fogo {
    * 0..1), feita uma vez para gravar muitas células (`definirIndice`).
    */
   static fichaGravada(ficha: FichaCombustivel): FichaCombustivel {
-    const v = (x: number): number => clamp(Number.isFinite(x) ? x : 0, 0, 1);
-    return { capim: v(ficha.capim), arbusto: v(ficha.arbusto), arvore: v(ficha.arvore), umidade: v(ficha.umidade) };
+    return {
+      capim: fracao(ficha.capim, 0), arbusto: fracao(ficha.arbusto, 0),
+      arvore: fracao(ficha.arvore, 0), umidade: fracao(ficha.umidade, 0),
+    };
   }
 
   /** L7: `definirCelula` pelo índice, com a ficha já gravada (`fichaGravada`): os mesmos valores. */
@@ -405,7 +373,7 @@ export class Fogo {
 
   /** Raio de alcance de um foco novo (vegetação verde; a seca virá depois). */
   private raioDoFoco(): number {
-    return Math.max(0.5, num(secao(this._cfg, 'foco'), 'raio_verde', 2.5));
+    return Math.max(0.5, this.cfg.foco.raio_verde);
   }
 
   /** Focos vivos (diagnóstico e testes). */
@@ -425,17 +393,17 @@ export class Fogo {
 
   /** Umidade efetiva (0..1) da célula com o ambiente e a água. */
   umidade(i: number, amb: Readonly<AmbienteFogo>, agua?: Agua): number {
-    const cl = secao(this._cfg, 'clima');
+    const cl = this.cfg.clima;
     // A secura tira umidade do que é seco; o que é encharcado (margem,
     // pântano) continua encharcado — é a barreira natural.
     const ub = this.umidadeBase[i];
-    const base = ub * (1 - num(cl, 'secura_desconta', 0.5) * clamp(amb.secura, 0, 1) * (1 - ub));
-    let u = base + num(cl, 'chuva_umidade', 0.8) * clamp(amb.chuva, 0, 1) + num(cl, 'neve_umidade', 0.9) * clamp(amb.neve, 0, 1);
+    const base = ub * (1 - cl.secura_desconta * clamp01(amb.secura) * (1 - ub));
+    let u = base + cl.chuva_umidade * clamp01(amb.chuva) + cl.neve_umidade * clamp01(amb.neve);
     if (agua && agua.largura === this.largura && agua.altura === this.altura) {
       u = Math.max(u, agua.umidade[i]);
-      if (agua.agua[i] > num(cl, 'agua_apaga', 0.02)) u = 1;
+      if (agua.agua[i] > cl.agua_apaga) u = 1;
     }
-    return clamp(u, 0, 1);
+    return clamp01(u);
   }
 
   /** Inflamabilidade da célula: média das camadas pesada pelo combustível. */
@@ -451,11 +419,11 @@ export class Fogo {
 
   /** Limiar de ignição da célula (sobe com a umidade, cai com a inflamabilidade). */
   limiar(i: number, umidade: number): number {
-    const cp = secao(this._cfg, 'campo');
+    const cp = this.cfg.campo;
     const x = this.origem[0] + (i % this.largura), z = this.origem[1] + Math.floor(i / this.largura);
-    const jitter = 1 + num(cp, 'jitter_limiar', 0.35) * (hashCelula(x, z, this.semente) * 2 - 1);
+    const jitter = 1 + cp.jitter_limiar * (hashCelula(x, z, this.semente) * 2 - 1);
     const infl = Math.max(0.01, this.inflamavel(i));
-    return (num(cp, 'limiar_ignicao', 1) * (1 + num(cp, 'peso_umidade', 4) * umidade) * jitter) / infl;
+    return (cp.limiar_ignicao * (1 + cp.peso_umidade * umidade) * jitter) / infl;
   }
 
   /**
@@ -467,8 +435,7 @@ export class Fogo {
     const i = this.indice(c);
     if (this.calor[i] > 0) return true;
     if (this.combustivel(i) <= 1e-4) return false;
-    const naoQueima = num(secao(this._cfg, 'campo'), 'umidade_nao_queima', 0.85);
-    if (this.umidade(i, amb, agua) >= naoQueima) return false;
+    if (this.umidade(i, amb, agua) >= this.cfg.campo.umidade_nao_queima) return false;
     const id = this._proxFoco++;
     this._focos.set(id, {
       x: this.origem[0] + (i % this.largura) + 0.5,
@@ -533,7 +500,7 @@ export class Fogo {
   /** Um passo de `dt` segundos reais (subpassos fixos; o resto acumula). */
   passo(dt: number, amb: Readonly<AmbienteFogo> = AMBIENTE_NEUTRO, agua?: Agua): void {
     if (!(dt > 0) || !Number.isFinite(dt)) return;
-    const sub = clamp(num(secao(this._cfg, 'campo'), 'subpasso', 0.1), 0.02, 0.5);
+    const sub = clamp(this.cfg.campo.subpasso, 0.02, 0.5);
     this._resto += dt;
     let n = 0;
     while (this._resto >= sub && n < 50) {
@@ -547,26 +514,25 @@ export class Fogo {
   private subpasso(dt: number, amb: Readonly<AmbienteFogo>, dias: number, agua?: Agua): void {
     // L1.6: sem célula ativa o subpasso não muda nada (nem lê o ambiente).
     if (this._ativos.size === 0) return;
-    const cp = secao(this._cfg, 'campo');
-    const vt = secao(this._cfg, 'vento');
-    const cl = secao(this._cfg, 'clima');
-    const naoQueima = num(cp, 'umidade_nao_queima', 0.85);
-    const taxa = num(cp, 'taxa_aquecimento', 0.8);
-    const diagonal = num(cp, 'diagonal', 0.7);
+    const { campo: cp, vento: vt, clima: cl, foco: fc } = this.cfg;
+    const naoQueima = cp.umidade_nao_queima;
+    const taxa = cp.taxa_aquecimento;
+    const diagonal = cp.diagonal;
     const forcaGlobal = Math.hypot(amb.vento.x, amb.vento.y);
-    const aFavor = num(vt, 'a_favor', 1.6), contra = num(vt, 'contra', 0.15);
-    const forte = num(vt, 'forte', 0.7);
+    const aFavor = vt.a_favor, contra = vt.contra;
+    const forte = vt.forte;
     const w = this.largura, h = this.altura;
     const lista = [...this._ativos];
     let mudou = false;
 
-    // 1) Quem queima consome, aquece as vizinhas e pode apagar. Doses somadas
-    //    num mapa à parte: a ordem da lista não muda o resultado do subpasso.
+    // 1) Quem queima consome, aquece as vizinhas e pode apagar. As doses somam
+    //    num mapa à parte e só aquecem depois do laço; o calor muda na hora:
+    //    a célula apagada antes, na ordem da lista, já não conta como vizinha
+    //    acesa e pode receber dose das que vêm depois.
     const doses = new Map<number, number>();
     /** Maior dose única de cada célula e o foco dela (quem a acende). */
     const maiorDose = new Map<number, number>();
-    const fc = secao(this._cfg, 'foco');
-    const jitterRaio = num(fc, 'jitter_raio', 0.7), alcanceVento = num(fc, 'alcance_vento', 0.8);
+    const jitterRaio = fc.jitter_raio, alcanceVento = fc.alcance_vento;
     const [ox, oz] = this.origem;
     for (const i of lista) {
       if (this.calor[i] <= 0) continue;
@@ -590,12 +556,12 @@ export class Fogo {
       // O calor é estado: sobe devagar até o das camadas que restam e cai com
       // a chuva e o vento — assim a supressão acumula entre subpassos.
       if (calor <= 0) {
-        this.calor[i] = Math.max(0, this.calor[i] - num(cp, 'apaga_sem_combustivel', 1.5) * dt);
+        this.calor[i] = Math.max(0, this.calor[i] - cp.apaga_sem_combustivel * dt);
       } else {
-        this.calor[i] = Math.min(calor, this.calor[i] + num(cp, 'recupera_calor', 0.5) * dt);
+        this.calor[i] = Math.min(calor, this.calor[i] + cp.recupera_calor * dt);
       }
       // Chuva apaga aos poucos; vento forte apaga foco pequeno sem árvore.
-      this.calor[i] = Math.max(0, this.calor[i] - num(cl, 'chuva_apaga', 0.8) * clamp(amb.chuva, 0, 1) * dt);
+      this.calor[i] = Math.max(0, this.calor[i] - cl.chuva_apaga * clamp01(amb.chuva) * dt);
       const x = i % w, z = Math.floor(i / w);
       const v = amb.ventoEm ? amb.ventoEm(x, z) : amb.vento;
       const forca = amb.ventoEm ? Math.hypot(v.x, v.y) : forcaGlobal;
@@ -606,7 +572,7 @@ export class Fogo {
           const nx = x + dx, nz = z + dz;
           if (nx >= 0 && nz >= 0 && nx < w && nz < h && this.calor[nz * w + nx] > 0) vizinhas++;
         }
-        if (vizinhas <= 1) this.calor[i] = Math.max(0, this.calor[i] - num(vt, 'apaga_foco_pequeno', 1.5) * dt);
+        if (vizinhas <= 1) this.calor[i] = Math.max(0, this.calor[i] - vt.apaga_foco_pequeno * dt);
       }
       if (this.calor[i] <= 0) {
         this.apagar(i);
@@ -645,7 +611,7 @@ export class Fogo {
     }
 
     // 2) Ignição, esfriamento do aquecimento e rebrota.
-    const esfria = num(cp, 'esfria_aquecimento', 0.6);
+    const esfria = cp.esfria_aquecimento;
     for (const i of [...this._ativos]) {
       if (this.calor[i] > 0) continue;
       if (this.aquecimento[i] > 0) {

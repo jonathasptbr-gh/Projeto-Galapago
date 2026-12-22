@@ -143,6 +143,15 @@ describe('canais contínuos', () => {
 });
 
 describe('neve', () => {
+  it('a faixa do vento acompanha o mínimo configurado, mesmo com o máximo abaixo dele', () => {
+    const clima = new Clima({ ...cfg, vento_campo: { minimo: 1.4, maximo: 0.2 } });
+    for (let h = 0; h < 72; h++) {
+      const { vento } = amostra(clima, 0, h);
+      expect(vento).toBeGreaterThanOrEqual(1.4);
+      expect(vento).toBeLessThanOrEqual(1.5 + 1e-9);
+    }
+  });
+
   it('só neva no frio (temperatura abaixo do limiar + faixa)', () => {
     const clima = new Clima(cfg);
     for (let dia = 0; dia < 112; dia++) {

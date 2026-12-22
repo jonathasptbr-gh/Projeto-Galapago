@@ -15,7 +15,8 @@
  * A sim NÃO lê esses números: são só desenho.
  */
 
-import { clamp01, smoothstep } from './rng';
+import { fracao, positivo, registro, taxa, triploAparado } from './cfg';
+import { smoothstep } from './rng';
 
 /** Configuração lida do JSON; TUDO opcional, com reserva no `PADRAO`. */
 export interface VolumeCfg {
@@ -85,47 +86,10 @@ export const PADRAO: Volume = {
   trilha_bump: 1.4,
 };
 
-/** Valor numérico finito, ou a reserva. */
-function numero(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-}
-
-/** Taxa nunca negativa (negativa cai na reserva). */
-function taxa(v: unknown, padrao: number): number {
-  const n = numero(v, padrao);
-  return n >= 0 ? n : padrao;
-}
-
-/** Número positivo (grão); zero/negativo cai na reserva. */
-function positivo(v: unknown, padrao: number): number {
-  const n = numero(v, padrao);
-  return n > 0 ? n : padrao;
-}
-
-/** Fração 0..1; NaN vira 0 (entrada inválida não contamina a conta). */
-function fracao(v: unknown): number {
-  return typeof v === 'number' && Number.isFinite(v) ? clamp01(v) : 0;
-}
-
-/** Registro não-array, para as seções do cfg. */
-function registro(v: unknown): Record<string, unknown> | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-}
-
 /** Par de bordas 0..1; fora de ordem ou sem os dois lados cai na reserva. */
 function borda(v: unknown, padrao: [number, number]): [number, number] {
   if (!Array.isArray(v) || v.length < 2) return [padrao[0], padrao[1]];
-  return [clamp01(numero(v[0], padrao[0])), clamp01(numero(v[1], padrao[1]))];
-}
-
-/** Cor 0..1 de três componentes. */
-function triplo(v: unknown, padrao: [number, number, number]): [number, number, number] {
-  if (!Array.isArray(v) || v.length < 3) return [padrao[0], padrao[1], padrao[2]];
-  return [
-    clamp01(numero(v[0], padrao[0])),
-    clamp01(numero(v[1], padrao[1])),
-    clamp01(numero(v[2], padrao[2])),
-  ];
+  return [fracao(v[0], padrao[0]), fracao(v[1], padrao[1])];
 }
 
 /**
@@ -142,9 +106,9 @@ export function lerVolume(cfg: unknown): Volume {
     grao: positivo(c.grao, PADRAO.grao),
     relevo: taxa(c.relevo, PADRAO.relevo),
     brilho_neve: taxa(c.brilho_neve, PADRAO.brilho_neve),
-    cor_neve: triplo(c.cor_neve, PADRAO.cor_neve),
-    cor_lama: triplo(c.cor_lama, PADRAO.cor_lama),
-    cor_trilha: triplo(c.cor_trilha, PADRAO.cor_trilha),
+    cor_neve: triploAparado(c.cor_neve, PADRAO.cor_neve),
+    cor_lama: triploAparado(c.cor_lama, PADRAO.cor_lama),
+    cor_trilha: triploAparado(c.cor_trilha, PADRAO.cor_trilha),
     vala: taxa(c.vala, PADRAO.vala),
     trilha_borda: borda(c.trilha_borda, PADRAO.trilha_borda),
     vala_borda: borda(c.vala_borda, PADRAO.vala_borda),
@@ -166,5 +130,5 @@ function cobertura(x: number, [a, b]: [number, number]): number {
  */
 export function cobreLama(umidade: number, neve: number, cfg: VolumeCfg): number {
   const v = lerVolume(cfg);
-  return cobertura(fracao(umidade), v.lama_borda) * (1 - cobertura(fracao(neve), v.neve_borda));
+  return cobertura(fracao(umidade, 0), v.lama_borda) * (1 - cobertura(fracao(neve, 0), v.neve_borda));
 }

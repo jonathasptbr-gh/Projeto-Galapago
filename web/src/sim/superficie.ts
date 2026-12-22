@@ -30,6 +30,7 @@
  * `PADRAO` abaixo repete os MESMOS valores, no padrão de `sim/agua.ts`.
  */
 
+import { fracao, numero, positivo, registro, secao, taxa } from './cfg';
 import type { EstadoClima } from './clima';
 import { X0, Z0 } from './natureza';
 import { clamp, clamp01, smoothstep } from './rng';
@@ -198,42 +199,12 @@ interface Resolvido {
   };
 }
 
-/** Valor numérico finito, ou a reserva. */
-function numero(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-}
-
-/** Número positivo (resolução, raio, meia-vida); zero/negativo cai na reserva. */
-function positivo(v: unknown, padrao: number): number {
-  const n = numero(v, padrao);
-  return n > 0 ? n : padrao;
-}
-
-/** Taxa nunca negativa (negativa cai na reserva). */
-function taxa(v: unknown, padrao: number): number {
-  const n = numero(v, padrao);
-  return n >= 0 ? n : padrao;
-}
-
-/** Fração 0..1 (clima e exposições). */
-function fracao(v: unknown, padrao: number): number {
-  return clamp01(numero(v, padrao));
-}
-
-/** Registro não-array, para as seções do cfg. */
-function registro(v: unknown): Record<string, unknown> | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-}
-
 /** Resolve o cfg parcial contra o `PADRAO` (cfg ausente ou inválido não quebra). */
 function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
-  const c = registro(cfg) ?? {};
-  const secao = (nome: string): Record<string, unknown> => registro(c[nome]) ?? {};
+  const resolucao = clamp(Math.floor(positivo(registro(cfg)?.resolucao, PADRAO.resolucao!)), 1, 8);
+  const origem = secao(cfg, 'origem');
 
-  const resolucao = clamp(Math.floor(positivo(c.resolucao, PADRAO.resolucao!)), 1, 8);
-  const origem = secao('origem');
-
-  const ac = secao('acumulo');
+  const ac = secao(cfg, 'acumulo');
   const simbolos: Record<string, number> = { ...PADRAO.acumulo!.exposicao_simbolo };
   const vindos = registro(ac.exposicao_simbolo);
   if (vindos) {
@@ -243,11 +214,11 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
     }
   }
 
-  const dg = secao('degelo');
-  const um = secao('umidade');
-  const se = secao('serapilheira');
-  const pi = secao('pisada');
-  const ve = secao('velocidade');
+  const dg = secao(cfg, 'degelo');
+  const um = secao(cfg, 'umidade');
+  const se = secao(cfg, 'serapilheira');
+  const pi = secao(cfg, 'pisada');
+  const ve = secao(cfg, 'velocidade');
 
   const alvos = PADRAO.serapilheira!.por_estacao!;
   const lista = Array.isArray(se.por_estacao) ? se.por_estacao : [];

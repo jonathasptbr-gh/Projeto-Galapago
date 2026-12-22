@@ -25,7 +25,8 @@
  * `sim/superficie.ts`.
  */
 
-import { clamp, clamp01 } from './rng';
+import { fracao, numero, positivo, registro, secao, taxa, triploAparado } from './cfg';
+import { clamp, clamp01, smoothstep } from './rng';
 import { DIAS_DE_VIRADA_PADRAO, pesoDaVirada } from './tempo';
 
 /** Paleta de desenho de UMA estação (todos os campos 0..1). */
@@ -80,36 +81,9 @@ interface Molhado {
   tempo_s: number;
 }
 
-/** Valor numérico finito, ou a reserva. */
-function numero(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-}
-
-/** Taxa nunca negativa (negativa cai na reserva). */
-function taxa(v: unknown, padrao: number): number {
-  const n = numero(v, padrao);
-  return n >= 0 ? n : padrao;
-}
-
-/** Fração 0..1 (clima, mistura, queda, brilho). */
-function fracao(v: unknown, padrao: number): number {
-  return clamp01(numero(v, padrao));
-}
-
-/** Registro não-array, para as seções do cfg. */
-function registro(v: unknown): Record<string, unknown> | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-}
-
-/** Cor-alvo: RGB em 0..1 (canal inválido cai no da reserva). */
-function cor(v: unknown, padrao: readonly [number, number, number]): [number, number, number] {
-  if (!Array.isArray(v) || v.length < 3) return [padrao[0], padrao[1], padrao[2]];
-  return [fracao(v[0], padrao[0]), fracao(v[1], padrao[1]), fracao(v[2], padrao[2])];
-}
-
 /** Seção `neve_copa` do cfg, com reserva campo a campo. */
 function neveDe(cfg: FolhagemCfg | null | undefined): NeveCopa {
-  const se = registro(registro(cfg)?.neve_copa) ?? {};
+  const se = secao(cfg, 'neve_copa');
   return {
     neve_por_s: taxa(se.neve_por_s, PADRAO.neve_copa.neve_por_s),
     degelo_c: numero(se.degelo_c, PADRAO.neve_copa.degelo_c),
@@ -120,12 +94,7 @@ function neveDe(cfg: FolhagemCfg | null | undefined): NeveCopa {
 
 /** Seção `molhado` do cfg, com reserva campo a campo. */
 function molhadoDe(cfg: FolhagemCfg | null | undefined): Molhado {
-  const mo = registro(registro(cfg)?.molhado) ?? {};
-  const tempo = numero(mo.tempo_s, PADRAO.molhado.tempo_s);
-  return {
-    // Meia-vida zero/negativa não faz sentido: cai na reserva.
-    tempo_s: tempo > 0 ? tempo : PADRAO.molhado.tempo_s,
-  };
+  return { tempo_s: positivo(secao(cfg, 'molhado').tempo_s, PADRAO.molhado.tempo_s) };
 }
 
 /** Estação inteira em 0..3; fora da faixa/NaN cai na primavera. */
@@ -144,8 +113,8 @@ export function paletaDaEstacao(cfg: FolhagemCfg, estacao: number): PaletaFolhag
   const vindo = registro(lista[est]) ?? {};
   const padrao = PADRAO.estacoes[est];
   return {
-    cor_a: cor(vindo.cor_a, padrao.cor_a),
-    cor_b: cor(vindo.cor_b, padrao.cor_b),
+    cor_a: triploAparado(vindo.cor_a, padrao.cor_a),
+    cor_b: triploAparado(vindo.cor_b, padrao.cor_b),
     mistura: fracao(vindo.mistura, padrao.mistura),
     queda: fracao(vindo.queda, padrao.queda),
     brilho: fracao(vindo.brilho, padrao.brilho),
@@ -262,12 +231,8 @@ export function passoMolhado(
 export function desfolhaGradual(f: number): number {
   if (!Number.isFinite(f)) return 0;
   const x = f - Math.floor(f);
-  const suave = (a: number, b: number, v: number): number => {
-    const t = clamp((v - a) / (b - a), 0, 1);
-    return t * t * (3 - 2 * t);
-  };
-  if (x < 0.25) return 1 - suave(0, 0.08, x);
+  if (x < 0.25) return 1 - smoothstep(0, 0.08, x);
   if (x < 0.5) return 0;
-  if (x < 0.75) return suave(0.52, 0.74, x);
+  if (x < 0.75) return smoothstep(0.52, 0.74, x);
   return 1;
 }

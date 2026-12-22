@@ -17,7 +17,7 @@
  *
  * Todo número de design mora em `dados/vento.json`; o `PADRAO` abaixo é
  * a reserva (os MESMOS valores) para quem não passa cfg, e o construtor aceita
- * cfg PARCIAL (mescla seção a seção sobre o padrão). Nada de relógio real: só
+ * cfg PARCIAL (cada número que faltar vale o do padrão). Nada de relógio real: só
  * `avancar(dt)` move o relógio.
  *
  * A apresentação lê `uniformizar()` para os campos de largo alcance e
@@ -25,15 +25,13 @@
  */
 
 import { type Vec2, add, distance, dot, fromAngle, length, mul, normalized, sub } from './vec';
+import { numero, numerosDe } from './cfg';
 import { smoothstep } from './rng';
 import { brisasPerto } from './brisas';
 import { juntarVagas, rajadaViva } from './vagas';
 
-/** Configuração em forma de dicionário (as seções do JSON). */
-export type Cfg = Record<string, unknown>;
-
 /** Reserva do JSON (mesmos valores), usada com cfg ausente, parcial ou inválido. */
-export const PADRAO: Cfg = {
+const PADRAO = {
   // Vaivém curto e lento: a direção não fica trocando de lado a todo momento
   // (o que deixava chuva, neve e folhas inconsistentes).
   brisa: { forca: 0.22, direcao_rad: 0.6, vaivem_rad: 0.25, giro_s: 120.0 },
@@ -104,47 +102,6 @@ export interface VentoUniforme {
   tempo: number;
 }
 
-/** Valor que é dicionário (e não array) — equivalente a `TYPE_DICTIONARY`. */
-function registro(v: unknown): Cfg | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Cfg) : null;
-}
-
-/** Cópia profunda de um valor de configuração. */
-function clonar(v: unknown): unknown {
-  const r = registro(v);
-  if (!r) return Array.isArray(v) ? v.map(clonar) : v;
-  const out: Cfg = {};
-  for (const chave of Object.keys(r)) out[chave] = clonar(r[chave]);
-  return out;
-}
-
-/**
- * Mescla `sobre` no `base`, seção a seção (cfg parcial é aceito). Valor de tipo
- * errado que não seja dicionário sobrescreve; `secao` cai na reserva.
- */
-function mesclar(base: Cfg, sobre: unknown): Cfg {
-  const out = clonar(base) as Cfg;
-  const s = registro(sobre);
-  if (!s) return out;
-  for (const chave of Object.keys(s)) {
-    const v = s[chave];
-    const atual = registro(out[chave]);
-    const novo = registro(v);
-    out[chave] = atual && novo ? mesclar(atual, novo) : v;
-  }
-  return out;
-}
-
-/** Número avulso (argumento de API) com reserva: tipo errado, NaN ou infinito caem nela. */
-export function numValor(v: unknown, reserva: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : reserva;
-}
-
-/** Número da configuração com reserva: cfg absurdo não contamina o campo. */
-export function num(d: Cfg, chave: string, reserva: number): number {
-  return numValor(d[chave], reserva);
-}
-
 /** `fposmod` do Godot: resto sempre no intervalo [0, m). */
 function fposmod(x: number, m: number): number {
   const r = x % m;
@@ -174,7 +131,7 @@ export class Vento {
   /** V2b: semente das brisas espaçadas (`sim/brisas`); o `main` põe a do mundo. */
   semente = 0;
 
-  private readonly _cfg: Cfg;
+  private readonly cfg: Readonly<typeof PADRAO>;
   private readonly _frentes: Frente[] = [];
   private readonly _fontes: Fonte[] = [];
   private _frenteN = 0;
@@ -182,10 +139,10 @@ export class Vento {
   private _proxId = 0;
 
   constructor(cfg: unknown = {}) {
-    this._cfg = mesclar(PADRAO, cfg);
+    this.cfg = numerosDe(cfg, PADRAO);
     // A primeira rajada nasce em tempo == 0, no meio do percurso.
     this.criarFrenteAuto();
-    this._proxFrenteS = Math.max(PERIODO_MIN, num(this.secao('rajada'), 'periodo_s', 6.4));
+    this._proxFrenteS = Math.max(PERIODO_MIN, this.cfg.rajada.periodo_s);
   }
 
   /**
@@ -196,7 +153,7 @@ export class Vento {
     if (dt <= 0.0) return;
     this.tempo += dt;
     this.moverFrentes(dt);
-    const periodo = Math.max(PERIODO_MIN, num(this.secao('rajada'), 'periodo_s', 6.4));
+    const periodo = Math.max(PERIODO_MIN, this.cfg.rajada.periodo_s);
     this._proxFrenteS -= dt;
     let nascimentos = 0;
     while (this._proxFrenteS <= 0.0 && nascimentos < NASCIMENTOS_MAX) {
@@ -234,8 +191,8 @@ export class Vento {
     this.novaFrente(
       pos,
       this.direcaoAmbiente(),
-      numValor(forca, 1.0),
-      Math.max(0.0, numValor(entrada, 0.0))
+      numero(forca, 1.0),
+      Math.max(0.0, numero(entrada, 0.0))
     );
   }
 
@@ -244,22 +201,22 @@ export class Vento {
    * raio `raio` (0 = o padrão de `dados/vento.json`). Devolve um id crescente.
    */
   adicionarFonte(pos: Vec2, dir: Vec2, forca: number, raio: number, duracaoS: number): number {
-    const sec = this.secao('fonte');
-    let r = numValor(raio, 0.0);
-    if (r <= 0.0) r = num(sec, 'raio', 4.0);
-    let dur = numValor(duracaoS, 0.0);
-    if (dur <= 0.0) dur = num(sec, 'duracao_s', 1.6);
+    const sec = this.cfg.fonte;
+    let r = numero(raio, 0.0);
+    if (r <= 0.0) r = sec.raio;
+    let dur = numero(duracaoS, 0.0);
+    if (dur <= 0.0) dur = sec.duracao_s;
     this._proxId += 1;
     this._fontes.push({
       id: this._proxId,
       pos: { x: pos.x, y: pos.y },
       dir: length(dir) > MIN_VETOR ? this.unitario(dir, pos) : { x: 0, y: 0 },
-      forca: Math.max(0.0, numValor(forca, 0.0)),
+      forca: Math.max(0.0, numero(forca, 0.0)),
       raio: Math.max(RAIO_MIN, r),
       duracaoS: Math.max(RAIO_MIN, dur),
       idade: 0.0,
     });
-    const teto = Math.max(0, Math.trunc(num(sec, 'teto', 8.0)));
+    const teto = Math.max(0, Math.trunc(sec.teto));
     while (this._fontes.length > teto && this._fontes.length > 0) this._fontes.shift();
     return this._proxId;
   }
@@ -307,7 +264,7 @@ export class Vento {
    */
   bandasDeRajada(saida: Float32Array, n: number, referencia: Vec2, escala = 1.0, entradaMin = 0.0): void {
     saida.fill(0);
-    const largura = Math.max(LARGURA_MIN, num(this.secao('rajada'), 'largura', 8.5));
+    const largura = Math.max(LARGURA_MIN, this.cfg.rajada.largura);
     const ordem = this._frentes
       .map((f) => ({ f, d: Math.abs(dot(sub(referencia, f.pos), f.dir)) }))
       .sort((a, b) => a.d - b.d);
@@ -363,10 +320,8 @@ export class Vento {
    * mantém o forte da tempestade (~1,2) e da ventania (~1,0).
    */
   forteDoClima(): number {
-    const c = this.secao('clima_forte');
-    const acima = num(c, 'acima', 1.15);
-    const ganho = Math.max(0.0, num(c, 'ganho', 1.15));
-    return ganho * Math.max(0.0, (Number.isFinite(this.ambiente) ? this.ambiente : 1.0) - acima);
+    const { acima, ganho } = this.cfg.clima_forte;
+    return Math.max(0.0, ganho) * Math.max(0.0, (Number.isFinite(this.ambiente) ? this.ambiente : 1.0) - acima);
   }
 
   /**
@@ -374,13 +329,12 @@ export class Vento {
    * turbulência).
    */
   private forcaLarga(): number {
-    const b = this.secao('brisa');
-    let base = num(b, 'forca', 0.32) * (0.86 + 0.14 * Math.sin(this.tempo * 0.37));
-    const vf = this.secao('vento_forte');
-    const periodo = Math.max(PERIODO_MIN, num(vf, 'periodo_s', 43.0));
-    const dur = Math.max(0.0, num(vf, 'duracao_s', 7.0));
+    let base = this.cfg.brisa.forca * (0.86 + 0.14 * Math.sin(this.tempo * 0.37));
+    const vf = this.cfg.vento_forte;
+    const periodo = Math.max(PERIODO_MIN, vf.periodo_s);
+    const dur = Math.max(0.0, vf.duracao_s);
     const tLocal = fposmod(this.tempo, periodo);
-    if (dur > 0.0 && tLocal < dur) base += num(vf, 'forca', 0.55) * Math.sin((Math.PI * tLocal) / dur);
+    if (dur > 0.0 && tLocal < dur) base += vf.forca * Math.sin((Math.PI * tLocal) / dur);
     return base;
   }
 
@@ -389,11 +343,9 @@ export class Vento {
    * espaço e no tempo.
    */
   private turbulencia(p: Vec2): number {
-    const t = this.secao('turbulencia');
-    const vel = num(t, 'velocidade', 1.9);
-    const esc = num(t, 'escala', 2.6);
+    const { forca, velocidade: vel, escala: esc } = this.cfg.turbulencia;
     return (
-      num(t, 'forca', 0.18) *
+      forca *
       (0.6 * Math.sin(this.tempo * vel + p.x * esc * 0.55) +
         0.4 * Math.sin(this.tempo * TURBULENCIA_FREQ_2 - p.y * esc * 0.7))
     );
@@ -401,9 +353,9 @@ export class Vento {
 
   /** Ângulo da brisa (rad), sem o desvio local: é o que as frentes seguem. */
   private anguloBrisa(): number {
-    const b = this.secao('brisa');
-    const giro = Math.max(PERIODO_MIN, num(b, 'giro_s', 120.0));
-    return num(b, 'direcao_rad', 0.6) + num(b, 'vaivem_rad', 0.25) * Math.sin((TAU * this.tempo) / giro);
+    const b = this.cfg.brisa;
+    const giro = Math.max(PERIODO_MIN, b.giro_s);
+    return b.direcao_rad + b.vaivem_rad * Math.sin((TAU * this.tempo) / giro);
   }
 
   /** Direção ambiente (unitária, sem desvio local): o rumo do vento "de largo". */
@@ -435,7 +387,7 @@ export class Vento {
    * com o envelope de vida (entrada/saída suave).
    */
   private banda(f: Frente, p: Vec2): number {
-    const largura = Math.max(LARGURA_MIN, num(this.secao('rajada'), 'largura', 8.5));
+    const largura = Math.max(LARGURA_MIN, this.cfg.rajada.largura);
     const d = dot(sub(p, f.pos), f.dir);
     const q = d / largura;
     return Math.exp(-q * q) * this.envelope(f);
@@ -450,7 +402,7 @@ export class Vento {
     const entrada = Math.max(f.entrada, Number.isFinite(entradaMin) ? entradaMin : 0.0);
     if (entrada <= 0.0) return 1.0;
     const percorrido = f.percorrido;
-    const percurso = Math.max(0.0, num(this.secao('rajada'), 'percurso', 90.0));
+    const percurso = Math.max(0.0, this.cfg.rajada.percurso);
     const dentro = smoothstep(0.0, entrada, percorrido);
     let fora = 1.0;
     if (percurso > entrada) fora = 1.0 - smoothstep(percurso - entrada, percurso, percorrido);
@@ -485,10 +437,10 @@ export class Vento {
    * cruzar meio percurso), com a força do k.
    */
   private criarFrenteAuto(): void {
-    const r = this.secao('rajada');
+    const r = this.cfg.rajada;
     const dir = this.direcaoAmbiente();
-    const forca = num(r, 'forca', 0.62) * (0.7 + 0.3 * Math.sin(this._frenteN * 2.39));
-    const inicio = Math.min(num(r, 'percurso', 90.0) * 0.5, 22.0);
+    const forca = r.forca * (0.7 + 0.3 * Math.sin(this._frenteN * 2.39));
+    const inicio = Math.min(r.percurso * 0.5, 22.0);
     this.novaFrente(add(this.centro, mul(dir, -inicio)), dir, forca, ENTRADA_RAJADA);
     this._frenteN += 1;
   }
@@ -505,9 +457,9 @@ export class Vento {
   }
 
   private moverFrentes(dt: number): void {
-    const r = this.secao('rajada');
-    const vel = Math.max(0.0, num(r, 'velocidade', 4.2));
-    const percurso = Math.max(0.0, num(r, 'percurso', 90.0));
+    const r = this.cfg.rajada;
+    const vel = Math.max(0.0, r.velocidade);
+    const percurso = Math.max(0.0, r.percurso);
     for (let i = this._frentes.length - 1; i >= 0; i--) {
       const f = this._frentes[i];
       f.pos = add(f.pos, mul(f.dir, vel * dt));
@@ -522,15 +474,5 @@ export class Vento {
       f.idade += dt;
       if (f.idade >= f.duracaoS) this._fontes.splice(i, 1);
     }
-  }
-
-  // --- configuração ---------------------------------------------------------
-
-  /** Seção da configuração (sempre completa: veio do PADRAO mesclado). */
-  private secao(nome: string): Cfg {
-    const s = this._cfg[nome];
-    const r = registro(s);
-    if (r) return r;
-    return registro(PADRAO[nome]) ?? {};
   }
 }
