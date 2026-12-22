@@ -6,6 +6,7 @@ import { planejarFlora, faixaYDaMalha, type AssetPlanoFlora } from '../src/sim/f
 import { comRaizes } from '../src/flora_detalhada';
 import { engrossarTroncosF1 } from '../src/sim/tronco_grosso';
 import { CURVA_FATOR, curvarPonto, eixoDaCurva, type CurvaArvore } from '../src/sim/curva_arvore';
+import { INCLINA_MAX } from '../src/sim/mapa/beira_mata';
 import { atributoPendulo } from '../src/pendulo_view';
 
 /**
@@ -79,7 +80,7 @@ describe('T2b — a árvore em duas metades', () => {
       expect(c.comprimento).toBe(-L);
       expect([c.dx, c.dz, c.angulo]).toEqual([t.dx, t.dz, t.angulo]);
       expect(t.angulo).toBeGreaterThan(0);
-      expect(t.angulo).toBeLessThanOrEqual(24 * (Math.PI / 180) * CURVA_FATOR + 1e-9);
+      expect(t.angulo).toBeLessThanOrEqual(INCLINA_MAX * CURVA_FATOR + 1e-9);
       // O encaixe fica na base da copa ou acima: nenhuma folha abaixo dele gira.
       const fy = faixaYDaMalha(ASSET.meshes[copa.malha])!;
       expect(L).toBeGreaterThanOrEqual(fy[0] - 1e-9);
