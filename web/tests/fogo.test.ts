@@ -83,6 +83,17 @@ describe('ficha de combustível e dados', () => {
     expect(crescimentoDaEstacao(0)).toBeGreaterThan(crescimentoDaEstacao(1));
     expect(crescimentoDaEstacao(2)).toBeLessThan(crescimentoDaEstacao(1));
     expect(crescimentoDaEstacao(3)).toBe(0);
+    // Chamadas a cada quadro: a configuração é mesclada uma vez por objeto.
+    let leituras = 0;
+    const cfg = new Proxy({ secura_por_estacao: [0.1, 0.2, 0.3, 0.4] }, {
+      ownKeys: (alvo) => (leituras++, Reflect.ownKeys(alvo)),
+    });
+    for (let i = 0; i < 5; i++) {
+      expect(securaDoTempo(1, 0.5, 0, cfg)).toBe(0.2);
+      crescimentoDaEstacao(1, cfg);
+    }
+    expect(leituras).toBe(1);
+    expect(securaDoTempo(1, 0.5, 0, { secura_por_estacao: [0, 0.7, 0, 0] })).toBe(0.7);
   });
 });
 

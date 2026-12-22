@@ -208,6 +208,20 @@ export function cfgFogoMesclada(cfg: unknown = {}): Cfg {
   return mesclar(PADRAO, cfg);
 }
 
+const mescladas = new WeakMap<Cfg, Cfg>();
+
+/**
+ * A mesma mescla, uma vez por objeto `cfg` (o JSON do jogo é um só e não
+ * muda): para quem consulta a cada quadro. Só leitura.
+ */
+function cfgFogoMemo(cfg: unknown): Cfg {
+  const chave = registro(cfg);
+  if (!chave) return PADRAO;
+  let c = mescladas.get(chave);
+  if (!c) mescladas.set(chave, (c = mesclar(PADRAO, chave)));
+  return c;
+}
+
 /** `fichaDaCelula` com a configuração já mesclada (`cfgFogoMesclada`): a mesma ficha. */
 export function fichaDaCelulaMesclada(bioma: BiomaFogo, arvore: string | null, subBosque: boolean, c: Cfg): FichaCombustivel {
   const biomas = secao(c, 'biomas');
@@ -239,7 +253,7 @@ export function biomaFogoDoRotulo(rotulo: string): BiomaFogo {
  * recente (0..1) desconta. Pura.
  */
 export function securaDoTempo(estacao: number, fracaoDaEstacao: number, chuvaRecente = 0, cfg: unknown = {}): number {
-  const c = mesclar(PADRAO, cfg);
+  const c = cfgFogoMemo(cfg);
   const tabela = lista4(c, 'secura_por_estacao');
   const e = ((Math.trunc(estacao) % 4) + 4) % 4;
   let s = tabela[e];
@@ -252,7 +266,7 @@ export function securaDoTempo(estacao: number, fracaoDaEstacao: number, chuvaRec
 
 /** Ritmo de rebrota pela estação (primavera rápida, inverno parado). Pura. */
 export function crescimentoDaEstacao(estacao: number, cfg: unknown = {}): number {
-  const c = mesclar(PADRAO, cfg);
+  const c = cfgFogoMemo(cfg);
   const e = ((Math.trunc(estacao) % 4) + 4) % 4;
   return Math.max(0, lista4(c, 'crescimento_por_estacao')[e]);
 }
