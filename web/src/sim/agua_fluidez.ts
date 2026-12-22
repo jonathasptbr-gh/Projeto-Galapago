@@ -102,7 +102,7 @@ export function fluxoVisual(
   const queda = agua.tipo === 'rio' ? agua.queda ?? 0 : 0;
   if (queda > 0) {
     corr = Math.max(corr, queda);
-    v = Math.max(v, CORRENTEZA_MAX * queda);
+    v = Math.max(v, CORRENTEZA_MAX * Math.min(1, queda));
   }
   if (agua.tipo === 'lago') { dx = 0; dz = 0; }
   const tg = Math.tan(PLUMA_ABERTURA * Math.PI / 180);

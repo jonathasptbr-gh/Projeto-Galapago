@@ -235,9 +235,10 @@ export function aguaComBordaEm(x: number, z: number, semente = SEMENTE_MUNDO): {
   return { agua, borda };
 }
 
-/** Distância (u, até `alcance`) à água do maciço liso, para os degraus da montanha. */
+/** O chão já cortado pela água, sem os paredões. */
 const chaoComAgua = (x: number, z: number, semente: number): number =>
   (aguaPodeTocar(x, z, 0, 0, semente, baseJogo) ? aguaEm(x, z, semente, baseJogo).chao : baseJogo(x, z, semente));
+/** Distância (u, até `alcance`) à água do maciço liso, e o chão dele, para os degraus e as rampas da montanha. */
 const longeDaAgua: LongeDaAgua = Object.assign(
   (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), { chao: chaoComAgua });
 

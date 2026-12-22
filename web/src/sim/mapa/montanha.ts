@@ -260,7 +260,7 @@ const RIO_DE_MONTANHA: readonly [number, number] = [361, 471];
 
 /**
  * 0..1: quanto o ponto está na encosta (0 fora dela e com a opção desligada).
- * Ali o rio não enche baixada nem abre garganta, e o vale dele é estreito.
+ * Ali o rio não enche baixada nem abre garganta, e corre no fundo de um vale (`medirVale`).
  */
 export function pesoDaMontanha(x: number, z: number, semente: number): number {
   if (!MONTANHA.ligada) return 0;

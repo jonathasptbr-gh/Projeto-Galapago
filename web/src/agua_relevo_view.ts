@@ -932,7 +932,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         float branca = 0.0;
         if (corr > 0.01) {
           float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
-          branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * corr * 0.9;
+          branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
         }
         espumaFluxo = max(riscos, branca) * rio;
         aguaRiscosLinha = riscos * rio * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);

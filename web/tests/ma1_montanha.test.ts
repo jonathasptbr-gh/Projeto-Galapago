@@ -51,7 +51,7 @@ describe('MA1: a forma', () => {
   it.each(SEMENTES)('semente %i: o pé e a borda do TELEPORTE ficam num paredão de mais de 20 u, no seco e fora das pedras', (s) => {
     MONTANHA.ligada = true;
     const lugares = lugaresDaMontanha(s);
-    expect(lugares.map((l) => l.nome)).toEqual(['pe', 'borda', 'cume', 'subida']);
+    expect(lugares.map((l) => l.nome)).toEqual(expect.arrayContaining(['pe', 'borda', 'cume', 'subida', 'nascente', 'cachoeira', 'lago']));
     for (const l of lugares) {
       const h = alturaJogoEm(l.x, l.z, s);
       let sobe = 0, desce = 0;
