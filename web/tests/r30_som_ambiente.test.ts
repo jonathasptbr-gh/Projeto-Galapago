@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFS_SOM, SomJogo } from '../src/audio/som_jogo';
 import { MotorSom } from '../src/audio/motor_som';
 import { velocidadeCorrenteza, corredeira } from '../src/sim/agua_fluidez';
+import { EscutaDaAgua, ganhoPorDistancia } from '../src/sim/som';
 import {
   AmbienteDaArea, SOM_AMBIENTE, aguaMansa, corredeiraMaisPerto, volumeCorredeira, vozesDaArea,
   type AguaQueSoa, type BichoQueSoa, type EntradaArea,
@@ -19,8 +20,10 @@ function rodar(a: AmbienteDaArea, s: number, o: Partial<EntradaArea>): AmbienteD
   for (let i = 0; i < s * 30; i++) a.quadro(entrada(o));
   return a;
 }
+/** A água ouvida a `x` metros dela, com o tanto que chega de lá. */
+const ouvida = (x: number): NonNullable<EntradaArea['agua']> => ({ x, z: 0, presenca: ganhoPorDistancia(Math.abs(x), DEFS_SOM.distancia), celula: { x, z: 0 } });
 /** A água a 2 m dela, em x ≥ 2, toda do mesmo trecho. */
-const margem = (a: AguaQueSoa): Partial<EntradaArea> => ({ agua: { x: 2, z: 0, d: 2 }, aguaSom: (x) => (x >= 2 ? a : null) });
+const margem = (a: AguaQueSoa): Partial<EntradaArea> => ({ agua: ouvida(2), aguaSom: (x) => (x >= 2 ? a : null) });
 const aguaToda = (a: AmbienteDaArea): number => Math.hypot(a.agua.volume, a.corredeira.volume);
 
 describe('R30 — a água soa pela força dela', () => {
@@ -55,10 +58,29 @@ describe('R30 — a água soa pela força dela', () => {
 
   it('a corredeira a 10 m se ouve, e do lado dela, mesmo com a água mansa mais perto', () => {
     const em = (x: number, z: number): AguaQueSoa | null => (x >= 9 && x < 14 && Math.abs(z) < 3 ? { v: 1.6, branca: 1 } : x <= -2 && x > -6 ? { v: 0.3, branca: 0 } : null);
-    const a = rodar(novo(), 15, { agua: { x: -2, z: 0, d: 2 }, aguaSom: em });
+    const a = rodar(novo(), 15, { agua: ouvida(-2), aguaSom: em });
     expect(a.corredeira.volume).toBeGreaterThan(a.agua.volume);
     expect(a.corredeira.pos.x).toBeGreaterThan(8);
     expect(a.agua.pos.x).toBeCloseTo(-2);
+  });
+
+  it('na volta de um rio, com o meio do som em terra seca, ele ainda soa como rio e não pula', () => {
+    // Uma ferradura em volta dela: o meio do que se ouve cai no seco.
+    const noRio = (x: number, z: number): boolean => Math.abs(Math.hypot(x, z) - 6) < 1.5 && x > -3;
+    const agua = rio(0.03), escuta = new EscutaDaAgua(24), a = novo(), A = DEFS_SOM.ambiente.agua;
+    const voz = { volume: A.volume, volumeLago: A.volume_lago, limiarRio: A.corrente_rio };
+    let antes = -1, x = -1, ouvida = null as ReturnType<EscutaDaAgua['ouvir']>;
+    for (let i = 0; i < 600; i++) {
+      if (i > 300) x += 2 / 300;
+      if (i % 15 === 0) ouvida = escuta.ouvir((px, pz) => (noRio(px, pz) ? 0.4 : 0), () => agua.v, x, 0, voz, DEFS_SOM.distancia);
+      a.quadro(entrada({ x, agua: ouvida, aguaSom: (px, pz) => (noRio(px, pz) ? agua : null) }));
+      if (i < 200) continue;
+      expect(noRio(ouvida!.x, ouvida!.z)).toBe(false);
+      expect(noRio(ouvida!.celula.x, ouvida!.celula.z)).toBe(true);
+      expect(a.corteHz).toBeCloseTo(aguaMansa(agua.v, W.agua).corteHz, -2);
+      if (antes > 0) expect(Math.abs(20 * Math.log10(a.agua.volume / antes))).toBeLessThan(0.2);
+      antes = a.agua.volume;
+    }
   });
 
   it('parada, ela acha o trecho curto de corredeira que caiu num vão da primeira volta', () => {

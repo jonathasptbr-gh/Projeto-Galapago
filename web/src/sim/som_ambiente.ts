@@ -2,8 +2,8 @@
  * SOM AMBIENTE (R30) — a parte pura do ambiente que segue o lugar: a água pela
  * força dela, os bichos pelos que estão em volta e tudo em rampa, sem salto.
  *
- * - **Água em duas camadas:** a mansa (lago, rio lento), baixa e abafada, na
- *   água mais perto; e a corredeira, na água branca mais forte em volta. Só a
+ * - **Água em duas camadas:** a mansa (lago, rio lento), baixa e abafada, no
+ *   meio da água que se ouve (`EscutaDaAgua`); e a corredeira, na água branca mais forte em volta. Só a
  *   segunda chega ao volume cheio.
  * - **Bichos:** o canto e os grilos crescem com quantos pássaros, insetos e
  *   cigarras há em volta, à mostra; o coaxo sai de um sapo que existe.
@@ -11,7 +11,7 @@
  * - **Rampa:** volume e lugar andam no tempo; a busca espaçada não aparece.
  */
 
-import { ganhoPorDistancia, mixAmbiente, type DefsAmbiente, type Distancia, type EntradaAmbiente, type PontoPerto } from './som';
+import { ganhoPorDistancia, mixAmbiente, type DefsAmbiente, type Distancia, type AguaOuvida, type EntradaAmbiente, type PontoPerto } from './som';
 import { clamp01 } from './rng';
 
 /** SOM AMBIENTE em ⚙ › MEDIÇÃO E TESTES: o que segue o lugar, ou o de antes (R30, até o operador aprovar). */
@@ -84,8 +84,8 @@ export class ProcuraCorredeira {
     if (volume > (this.melhor?.volume ?? 0)) this.melhor = { x: px, z: pz, d, volume };
   }
 
-  /** `agua`: a água mais perto dela, que também concorre (a espiral pode saltar o ponto rente). */
-  passo(x: number, z: number, agua: PontoPerto | null, em: (x: number, z: number) => AguaQueSoa | null): void {
+  /** `agua`: um ponto da água que mais soa, que também concorre (a espiral pode saltar o ponto rente). */
+  passo(x: number, z: number, agua: { x: number; z: number } | null, em: (x: number, z: number) => AguaQueSoa | null): void {
     if (this.k === 0) for (const p of [this.achada, agua]) if (p) this.provar(p.x, p.z, x, z, em);
     for (let i = 0; i < this.d.por_quadro && this.k < this.d.pontos; i++, this.k++) {
       const r = this.d.raio * Math.sqrt((this.k + (this.volta * 0.618034) % 1) / this.d.pontos), a = this.k * 2.399963 + this.volta * 1.17;
@@ -163,8 +163,8 @@ export interface EntradaArea extends Omit<EntradaAmbiente, 'distAgua'> {
   dt: number;
   x: number;
   z: number;
-  /** A água mais perto e como ela corre ali; `null` sem água no alcance. */
-  agua: PontoPerto | null;
+  /** A água que se ouve (`EscutaDaAgua`); `null` sem água no alcance. */
+  agua: Pick<AguaOuvida, 'x' | 'z' | 'presenca' | 'celula'> | null;
   aguaSom: (x: number, z: number) => AguaQueSoa | null;
   bichos: () => Iterable<BichoQueSoa>;
   sorteio: () => number;
@@ -197,7 +197,7 @@ export class AmbienteDaArea {
   private coaxoS = 0;
   private antes: { x: number; z: number } | null = null;
   /** A água já lida e como ela corre: só se lê de novo quando a busca traz outra. */
-  private lida: PontoPerto | null = null;
+  private lida: EntradaArea['agua'] = null;
   private corre = 0;
 
   constructor(
@@ -222,14 +222,14 @@ export class AmbienteDaArea {
     // --- a água mansa e a corredeira
     let mansa = 0;
     if (e.agua) {
-      if (e.agua !== this.lida) this.corre = e.aguaSom(e.agua.x, e.agua.z)?.v ?? 0;
+      if (e.agua !== this.lida) this.corre = e.aguaSom(e.agua.celula.x, e.agua.celula.z)?.v ?? 0;
       const m = aguaMansa(this.corre, d.agua);
-      mansa = m.volume * ganhoPorDistancia(e.agua.d, this.dist);
+      mansa = m.volume * e.agua.presenca;
       this.corteHz += (m.corteHz - this.corteHz) * (1 - Math.exp(-e.dt / d.rampa_agua_s));
     }
     this.lida = e.agua;
     this.agua.andar(e.dt, mansa, e.agua, d.rampa_agua_s);
-    this.procura.passo(e.x, e.z, e.agua, e.aguaSom);
+    this.procura.passo(e.x, e.z, e.agua?.celula ?? null, e.aguaSom);
     const c = this.procura.achada;
     // O volume segue a distância de agora, não a da volta em que ela foi achada.
     const perto = c ? ganhoPorDistancia(Math.hypot(c.x - e.x, c.z - e.z), this.dist) / Math.max(1e-6, ganhoPorDistancia(c.d, this.dist)) : 0;
