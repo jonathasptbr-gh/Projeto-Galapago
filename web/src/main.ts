@@ -96,6 +96,7 @@ import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
+import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
@@ -367,7 +368,10 @@ const sobrevivencia = criarSobrevivencia({
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
   },
-  aoMorrer: () => { if (!SAVE_INTOCADO) apagarVidaGuardada(); },
+  aoMorrer: () => {
+    procuraLugar.parar();
+    if (!SAVE_INTOCADO) apagarVidaGuardada();
+  },
 });
 // E5c: a vida guardada volta antes do boot (relógio e posição, em `iniciarSistemas`/`bootJanela`).
 const vidaGuardada = ENSAIO || SAVE_INTOCADO ? null : lerVidaGuardada();
@@ -1809,7 +1813,7 @@ document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {
   const aqui = localDe(corpo.pos);
   const r = lugarComBichos(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
   if (!r) {
-    b.textContent = 'LEVAR AOS BICHOS: NENHUM ATÉ 80 M';
+    procuraLugar.alem(b, 'LEVAR AOS BICHOS', naTerraAlem);
     return;
   }
   porNoPonto(r.lobo.x, r.lobo.z);
@@ -2345,15 +2349,26 @@ function aoLadoDoMaisPerto(alvos: readonly { x: number; z: number }[], de: { x: 
 const procuraLugar = new ProcuraLugar({
   onde: () => (corpo ? paraCena(corpo.pos) : { x: 0, z: 0 }),
   por: (p) => porNoPonto(p.x, p.z),
-  // ela no miolo da janela (fora da margem que troca) e nenhuma troca em preparo
+  // ela no miolo da janela (fora da margem que troca), nenhuma troca em preparo e todo chunk
+  // montado: a pedra, o tronco e a moita só existem para os botões depois disso
   pronta: () => {
-    if (!corpo || !mapaJanela || coordenador?.pendente) return false;
-    const x = corpo.pos.x / PX, z = corpo.pos.y / PX;
-    return Math.min(x, z, mapaJanela.largura - x, mapaJanela.altura - z) >= MARGEM_JANELA;
+    if (!corpo || !mapaJanela || !cenaJanela || coordenador?.pendente) return false;
+    const { largura, altura, origem: [ox, oz] } = mapaJanela, x = corpo.pos.x / PX, z = corpo.pos.y / PX;
+    if (Math.min(x, z, largura - x, altura - z) < MARGEM_JANELA) return false;
+    for (let a = 0; a < largura; a += TAMANHO_CHUNK) for (let b = 0; b < altura; b += TAMANHO_CHUNK) {
+      if (!cenaJanela.chunkMontado((ox + a) / TAMANHO_CHUNK, (oz + b) / TAMANHO_CHUNK)) return false;
+    }
+    return true;
   },
+  mandou: () => !!corpo?.emRota(),
   depois: (f, ms) => void setTimeout(f, ms),
 });
-document.getElementById('lugaresBox')?.addEventListener('click', () => procuraLugar.apertou(), true);
+for (const caixa of ['lugaresBox', 'momentosBox']) {
+  document.getElementById(caixa)?.addEventListener('click', (ev) => {
+    const b = (ev.target as HTMLElement).closest('button');
+    if (b && procuraLugar.apertou(b)) ev.stopPropagation();
+  }, true);
+}
 /** B54: além da janela, o próximo ponto na água do `tipo` (ou de qualquer), a `dentro` m da beira ao menos. */
 const naAguaAlem = (tipo: 'rio' | 'lago' | null, dentro = 0, mata = 0): Proximo => (vistos) => {
   const semente = mapaJanela?.semente ?? 42;
@@ -2362,6 +2377,8 @@ const naAguaAlem = (tipo: 'rio' | 'lago' | null, dentro = 0, mata = 0): Proximo 
     return !!agua && borda >= dentro && (!tipo || agua.tipo === tipo) && (mata <= 0 || mataEm(x, z, semente) >= mata);
   });
 };
+/** Idem, em qualquer chão seco. */
+const naTerraAlem: Proximo = (vistos) => pontoAlem(vistos, (x, z) => aguaComBordaEm(x, z, mapaJanela?.semente ?? 42).borda < -2);
 /** Idem, no miolo da mata, longe da água. */
 const naMataAlem: Proximo = (vistos) => {
   const semente = mapaJanela?.semente ?? 42;
@@ -2485,13 +2502,13 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
   const aqui = paraCena(corpo.pos);
   const p = abrigoMaisPerto(cenaJanela?.abrigosPlantas() ?? [], aqui.x, aqui.z, 30);
   if (!p) {
-    b.textContent = 'LEVAR A UMA MOITA: NADA PERTO';
+    procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
     return;
   }
   // B54: posta ao lado, ela só anda o último metro; a pé desde longe podia parar no caminho.
   const ao = pontoAoLado(p, p.raio + 1, rig.yaw, chaoLivre);
   if (!ao) {
-    b.textContent = 'LEVAR A UMA MOITA: A MAIS PERTO NÃO TEM CHÃO LIVRE EM VOLTA';
+    procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
     return;
   }
   porNoPonto(ao.x, ao.z);
@@ -2623,7 +2640,7 @@ document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => 
   // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
   const ao = aoLadoDoMaisPerto(arvoresDeFrutoPerto(aqui.x, aqui.z, 80), aqui, 2.5, rig.yaw + Math.PI);
   if (!ao) {
-    b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA COM CHÃO LIVRE PERTO';
+    procuraLugar.alem(b, 'LEVAR A UMA ÁRVORE COM FRUTOS', naTerraAlem);
     return;
   }
   porNoPonto(ao.x, ao.z);
@@ -4938,7 +4955,7 @@ async function boot(): Promise<void> {
       porNoPonto(r.de[0], r.de[1]);
       const res = moverPara([simDeMundo(r.para[0], r.para[1])]);
       b.dataset.resposta = res;
-      if (res.startsWith('recusado')) { procuraLugar.alem(b, rotuloNado(rio), naAguaAlem(rio ? 'rio' : 'lago', rio ? 1.5 : 3)); return; }
+      if (res.startsWith('recusado')) { porNoPonto(aqui.x, aqui.z); procuraLugar.alem(b, rotuloNado(rio), naAguaAlem(rio ? 'rio' : 'lago', rio ? 1.5 : 3)); return; }
       b.textContent = rotuloNado(rio, r.v);
     });
   }
@@ -5032,7 +5049,7 @@ async function boot(): Promise<void> {
     const m = mundo;
     const r = corridaContraArvore(colisoresDe(m).lista(), corpo.pos, PX, (a, b) => m.caminhoLivre(a, b, SUPERFICIE));
     if (!r) {
-      correrArvore.textContent = 'CORRER CONTRA ÁRVORE: NENHUMA LIVRE NA JANELA';
+      procuraLugar.alem(correrArvore, 'CORRER CONTRA ÁRVORE', naTerraAlem);
       return;
     }
     corpo.cancelarRota();

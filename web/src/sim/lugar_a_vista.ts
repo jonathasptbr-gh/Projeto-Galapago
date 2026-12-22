@@ -37,10 +37,10 @@ export function pontoAoLado(alvo: PontoXZ, dist: number, rumo: number, livre: (x
   return null;
 }
 
-/** A grade (m) e o alcance (m) de `pontoAlem`, e o que uma janela olhada já cobre em volta do ponto dela. */
+/** A grade (m) e o alcance (m) de `pontoAlem`, e o que as janelas olhadas já cobrem: cada uma mostra ao menos 24 m para cada lado do ponto dela, então a 48 m não fica vão. */
 const GRADE_ALEM = 8;
 const ALCANCE_ALEM = 480;
-const JA_OLHADO = 32;
+const JA_OLHADO = 48;
 
 /** O ponto que `serve` mais perto do 1º dos `vistos`, em anéis, fora do que as janelas em volta deles já mostraram. */
 export function pontoAlem(vistos: readonly PontoXZ[], serve: (x: number, z: number) => boolean): PontoXZ | null {

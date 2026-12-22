@@ -195,7 +195,7 @@ export function rotuloVirada(nomeDestino?: string): string {
 
 const virgula = (v: number): string => String(v).replace('.', ',');
 
-/** B45: rótulos dos botões de nado e do tronco depois do clique (null = nada na janela). */
+/** B45: rótulos dos botões de nado e do tronco; com `v`, depois do clique. */
 export function rotuloNado(rio: boolean, v?: number): string {
   const nome = rio ? 'LOBO NADANDO NO RIO' : 'LOBO NADANDO NA ÁGUA PARADA';
   if (v === undefined) return nome;
