@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** MA2; RT5; RT7; RT9; CB6 (sobras: B66, B81, B83 e bichos); revisão geral do dia (só leitura). **Prontos, na fila de publicação:** CB5; RT3; RT4.
+- **Em andamento:** RT2 (B85); MA2; RT5; RT7; RT9; CB6 (sobras: B66, B81, B83 e bichos); revisão geral do dia (só leitura). **Prontos, na fila de publicação:** CB5; RT3; RT4.
 - **Aprovados, conforme vagar:** a MA3, depois da MA2; o RT6, depois do RT3 e do RT4. As 13 decisões da caça (D1 a D13): aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Sessão parada só esperando a fila de publicação não conta (operador, 2026-12-22). Nunca duas nos mesmos arquivos.
@@ -33,6 +33,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B80 | com a MONTANHA ligada, na semente 203 (923/18), um canto de 4 u² entre três pedras de onde não se sai; nenhum em outras 30 sementes (achado na MA1); e, junto de alguns rios dela, degraus de 2 a 3 u no chão e água até ~1 u acima dele | montanha, pedras, rios | reproduzido em teste |
 | B81 | rota sem fim em cena densa com lago e ponte: 11 de 60 na bancada do CB1 (eram 14); sem lago, 0 de 210 | rota | reproduzido em Node; no CB6 |
 | B83 | depois do fogo: a mancha queimada mostra quadrados cinza retos; a moita queimada some da vista mas ainda esconde; aterro perto do pé pode sumir com o tronco caído (achados no CB4) | fogo, moita, cratera | o 1º visto; o 2º só lido; o 3º medido em Node |
+| B85 | câmera próxima (operador, 0.1.402): ela fica do lado para onde anda, a vista só se adianta depois de parar, e o giro é rápido demais; deve se adiantar já no traço e girar devagar de perto | câmera | em curso no RT2 |
 | B84 | rio que sobe a corrente e que sobe e desce morro, na montanha (operador, 2026-12-22); conferir também no resto do mapa. A regra diz que o nível nunca sobe: falta achar onde o desenho, o chão ou a corrente a contraria | água, relevo | aberto; na MA2 |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
