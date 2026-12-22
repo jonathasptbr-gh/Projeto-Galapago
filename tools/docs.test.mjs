@@ -74,7 +74,7 @@ aceita('inventário normaliza caminhos relativos e escapes', (a, c) => {
   a.set('AGENTS.md', a.get('AGENTS.md') + '\n#### Guias\n\n[ação](docs/guias/a%C3%A7%C3%A3o%20nova.md)\n');
 });
 
-test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação válida', t => {
+test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação e ferramentas válidas', t => {
   const pai = path.join(os.homedir(), 'tmp');
   fs.mkdirSync(pai, { recursive: true });
   const raiz = fs.mkdtempSync(path.join(pai, 'galapago-docs-test-'));
@@ -90,20 +90,29 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
   for (const [nome, texto] of base().arquivos) gravar(nome, texto);
   gravar('tools/docs_legado.txt', '# o conceito antigo da fixture\ndocs/CONCEITO.md\n');
   gravar('.gitignore', '*.ignorado.md\n');
-  for (const nome of ['docs.mjs', 'docs.sh', 'testes.sh', 'patch.mjs', 'reavaliar.mjs', 'patch.test.mjs', 'reavaliar.test.mjs']) {
-    const origem = new URL(`./${nome}`, import.meta.url);
-    if (!fs.existsSync(origem)) continue; // o clone sintético copia só o que existe aqui
-    gravar(`tools/${nome}`, fs.readFileSync(origem), 0o755);
+  for (const nome of ['docs.mjs', 'docs.sh', 'testes.sh']) {
+    gravar(`tools/${nome}`, fs.readFileSync(new URL(`./${nome}`, import.meta.url)), 0o755);
   }
-  // O docs.sh roda `node --test tools/docs.test.mjs`: no clone sintético é um
-  // stub (copiar este arquivo o faria rodar a si mesmo). O pnpm é uma
-  // sentinela que só anota os comandos recebidos, para provar a ORDEM do gate.
-  gravar('tools/docs.test.mjs', "import { test } from 'node:test';\ntest('stub', () => {});\n");
+  // O docs.sh roda `node --test tools/docs.test.mjs`: no clone sintético é uma
+  // sentinela (copiar este arquivo o faria rodar a si mesmo), como o teste de
+  // ferramenta e o pnpm. Cada uma só se anota no registro, para provar o que
+  // rodou e a ORDEM do gate.
+  const sentinela = (nome, corpo = '') =>
+    `import fs from 'node:fs';\nimport { test } from 'node:test';\ntest('${nome}', () => { fs.appendFileSync(process.env.GATE_REGISTRO, '${nome}\\n'); ${corpo} });\n`;
+  gravar('tools/docs.test.mjs', sentinela('docs'));
+  gravar('tools/exemplo.test.mjs', sentinela('ferramenta'));
   gravar('web/.mantem', '');
-  const registro = path.join(raiz, 'pnpm-chamado.txt');
-  gravar('bin/pnpm', '#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "${PNPM_REGISTRO:?}"\n', 0o755);
-  const comSentinela = { ...process.env, PATH: `${path.join(raiz, 'bin')}${path.delimiter}${process.env.PATH}`, PNPM_REGISTRO: registro };
-  const chamadas = () => (fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').trim().split('\n') : []);
+  const registro = path.join(raiz, 'gate-chamado.txt');
+  gravar('bin/pnpm', '#!/usr/bin/env bash\nprintf \'pnpm %s\\n\' "$*" >> "${GATE_REGISTRO:?}"\n', 0o755);
+  const comSentinela = { ...process.env, PATH: `${path.join(raiz, 'bin')}${path.delimiter}${process.env.PATH}`, GATE_REGISTRO: registro };
+  // Sem isto o `node --test` de dentro se acha aninhado neste e não roda nada (sai com 0).
+  delete comSentinela.NODE_TEST_CONTEXT;
+  /** O que rodou desde a última leitura. */
+  const chamadas = () => {
+    const linhas = fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').trim().split('\n') : [];
+    fs.rmSync(registro, { force: true });
+    return linhas;
+  };
   const executar = (comando, args, env = process.env) => {
     const r = spawnSync(comando, args, { cwd: raiz, encoding: 'utf8', env });
     assert.ifError(r.error);
@@ -117,10 +126,15 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
   assert.ok(carregados.arquivos.has('CLAUDE.md')); // ainda não adicionado
   assert.ok(!carregados.arquivos.has('rascunho.ignorado.md'));
   assert.equal(executar(process.execPath, ['tools/docs.mjs']).status, 0);
-  // Documentação válida: o gate chega ao pnpm, na ordem testes → build.
+  // Documentação e ferramentas válidas: o gate chega ao pnpm, na ordem testes → build.
   const ok = executar('bash', ['tools/testes.sh'], comSentinela);
   assert.equal(ok.status, 0, ok.stderr);
-  assert.deepEqual(chamadas(), ['test', 'build']);
+  assert.deepEqual(chamadas(), ['docs', 'ferramenta', 'pnpm test', 'pnpm build']);
+  // Teste de ferramenta vermelho: o gate para ANTES de qualquer pnpm.
+  gravar('tools/exemplo.test.mjs', sentinela('ferramenta', "throw new Error('quebrou');"));
+  assert.notEqual(executar('bash', ['tools/testes.sh'], comSentinela).status, 0);
+  assert.deepEqual(chamadas(), ['docs', 'ferramenta'], 'o pnpm não pode rodar com um teste de ferramenta reprovado');
+  gravar('tools/exemplo.test.mjs', sentinela('ferramenta'));
   gravar('README.md', '[não](sumiu.md)');
   const falha = executar(process.execPath, ['tools/docs.mjs']);
   assert.equal(falha.status, 1);
@@ -128,7 +142,7 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
   // Documentação quebrada: o gate para ANTES de qualquer pnpm.
   const suite = executar('bash', ['tools/testes.sh'], comSentinela);
   assert.equal(suite.status, 1);
-  assert.deepEqual(chamadas(), ['test', 'build'], 'o pnpm não pode rodar com a documentação reprovada');
+  assert.deepEqual(chamadas(), [], 'nada pode rodar com a documentação reprovada');
 });
 
 // RV-B B23: formas de link que o guardião deixava passar.

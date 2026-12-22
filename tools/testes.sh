@@ -22,7 +22,9 @@ if [ -n "$quer" ] && [ "$tem" != "$quer" ]; then
   fi
 fi
 tools/docs.sh
-node --test tools/*.test.mjs tools/flora/*.test.mjs
+# O docs.test.mjs já rodou no docs.sh.
+shopt -s extglob
+node --test tools/!(docs).test.mjs tools/flora/*.test.mjs
 cd web
 pnpm test
 pnpm build
