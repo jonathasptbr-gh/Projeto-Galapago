@@ -14,7 +14,7 @@ import {
 import { chover } from '../src/sim/chuva_agua';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { crescerDaGramaNaArea, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
-import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { PREPARO_PLANTAS, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import type { JogadorMicro } from '../src/sim/microfauna';
 import type { Agua } from '../src/sim/agua';
@@ -212,7 +212,6 @@ describe('AC19 — a grama da beira por ponto', () => {
     }
     expect(logoAlem).toBeGreaterThan(0);
     expect(comparadas).toBe(2);
-    expect(aguaFixaEm).toBeTypeOf('function');
   });
 });
 

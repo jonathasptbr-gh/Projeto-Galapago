@@ -5,7 +5,6 @@ import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 // jogo, `Mundo.limitarSegmento`: água, falésia e borda do mapa barram.
 const PX = 32;
 function andarNoMapa(mundo: Mundo, x: number, z: number, dx: number, dz: number) {
-  if (![x, z, dx, dz].every(Number.isFinite)) return { x, z, bloqueado: true };
   const limitado = mundo.limitarSegmento({ x: x * PX, y: z * PX }, { x: (x + dx) * PX, y: (z + dz) * PX }, SUPERFICIE);
   const nx = limitado.x / PX;
   const nz = limitado.y / PX;
@@ -52,12 +51,10 @@ describe('passo do jogador no mapa (F5)', () => {
     expect(m.altura({ x: Math.floor(passo.x), y: 0 })).toBeGreaterThan(1);
   });
 
-  it('não sai do mapa e não anda se a posição for inválida', () => {
+  it('não sai do mapa', () => {
     const m = mapa([',,']);
     const fora = andarNoMapa(m, 1.5, 0.5, 2, 0);
     expect(fora.x).toBeLessThan(2);
     expect(fora.bloqueado).toBe(true);
-    const nan = andarNoMapa(m, Number.NaN, 0, 1, 0);
-    expect(nan.bloqueado).toBe(true);
   });
 });
