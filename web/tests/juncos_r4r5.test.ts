@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   BEIRA_LADO, JUNCO_LONGE, hastesDeLonge, mipsDaBeira, reduzirMetade, texturaBeira,
 } from '../src/grama_textura';
-import { SOMBRA_JUNCO, geometriaFaixaJunco } from '../src/grama_view';
+import { SOMBRA_JUNCO, geometriaFaixaJunco, materialFaixaJunco } from '../src/grama_view';
+import { origemDoSelo } from '../src/mundo_chunks';
+import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { smoothstep } from '../src/sim/rng';
 import {
-  FAIXA_JUNCO, FLOATS_FAIXA, LADO_ALTAS_BEIRA, aguaDoJogo, altasDaBeiraNoLadrilho, faixaDoJunco, juncoMaisPerto, ladrilhosDeJuncoLidos,
+  FAIXA_JUNCO, FLOATS_FAIXA, LADO_ALTAS_BEIRA, aguaDoJogo, altasDaBeiraNoLadrilho, faixaDoJunco, faixaDoJuncoNoChunk, juncoMaisPerto, ladrilhosDeJuncoLidos,
   pesDeJunco, pesDeJuncoNaArea,
   type AguaNoPonto, type PeJunco,
 } from '../src/sim/mapa/abrigo_junco';
@@ -157,11 +160,67 @@ describe('B40 — a faixa do junco na água', () => {
     expect(g.boundingSphere!.radius).toBeGreaterThan(1);
   });
 
-  it('nasce ligada, na faixa A fixa (T1b: 0,6 · 0,9 u, sem botão)', () => {
+  it('nasce ligada, sem botão, com a força de sempre e a largura do R41 (0,5 u)', () => {
     expect(OTIM.sombraJunco).toBe(true);
-    expect(FAIXA_JUNCO).toMatchObject({ forca: 0.6, largura: 0.9 });
+    expect(FAIXA_JUNCO).toMatchObject({ forca: 0.6, largura: 0.5 });
     // A malha cobre a largura.
     expect(FAIXA_JUNCO.largura).toBeLessThanOrEqual(FAIXA_JUNCO.alcance);
+  });
+
+  it('R41: o pé do junco segue escuro, e a água aberta escurecida cai a menos da metade, em várias sementes', () => {
+    const material = materialFaixaJunco({ value: 0 });
+    const escuro = (d: number, m: number, largura: number): number => material.uniforms.uFaixaForca.value * (1 - smoothstep(0, largura, d)) * m;
+    const agora: number = material.uniforms.uFaixaLargura.value;
+    for (const s of [42, 7, 123, 2026]) {
+      const [ox, oz] = origemDoSelo(s);
+      /** Vértices com água além das hastes (0,4 u do pé) que a faixa escurece à vista: com 0,9 u e agora. */
+      const n = [0, 0];
+      /** A escuridão desenhada em cada pé com água: a malha tem passo de 0,5 u e interpola a distância. */
+      const noPe: number[] = [];
+      for (let cz = oz / 16; cz < oz / 16 + 5; cz++) for (let cx = ox / 16; cx < ox / 16 + 5; cx++) {
+        const f = faixaDoJuncoNoChunk(cx, cz, s);
+        if (!f) continue;
+        for (const p of pesDeJuncoNaArea(cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16, s, 0)) {
+          for (let o = 0; o < f.length; o += 3 * FLOATS_FAIXA) {
+            const c = [0, 1, 2].map((k) => o + k * FLOATS_FAIXA), [x0, x1, x2] = c.map((i) => f[i] - p.x), [z0, z1, z2] = c.map((i) => f[i + 2] - p.z);
+            const area = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0), w = [(x1 * z2 - x2 * z1) / area, (x2 * z0 - x0 * z2) / area, (x0 * z1 - x1 * z0) / area];
+            if (Math.min(...w) < 0) continue;
+            const [d, m] = [3, 4].map((q) => c.reduce((t, i, k) => t + w[k] * f[i + q], 0));
+            if (m > 0.99) noPe.push(escuro(d, m, agora));
+            break;
+          }
+        }
+        for (const v of vertices(f)) if (v.d > 0.4) [0.9, agora].forEach((l, i) => { if (escuro(v.d, v.m, l) > 0.05) n[i]++; });
+      }
+      noPe.sort((a, b) => a - b);
+      expect(noPe.length, `${s}`).toBeGreaterThan(100);
+      expect(noPe[0], `${s}`).toBeGreaterThan(0.1);
+      expect(noPe[noPe.length >> 1], `${s}`).toBeGreaterThan(0.45);
+      expect(n[0], `${s}`).toBeGreaterThan(100);
+      expect(n[1], `${s}`).toBeLessThan(n[0] * 0.5);
+    }
+  });
+
+  it('a memória dos ladrilhos separa o mundo com e sem MONTANHA, na mesma semente', () => {
+    const L = LADO_ALTAS_BEIRA;
+    let difere = 0;
+    try {
+      for (const s of [42, 12]) {
+        MONTANHA.ligada = false;
+        const m = primeiraMontanha(s);
+        for (let x = m.x - 200; x < m.x + 200; x += 9) for (let z = m.z - 200; z < m.z + 200; z += 9) {
+          const [tx, tz] = [Math.floor(x / L), Math.floor(z / L)];
+          const [sem, com] = [false, true].map((ligada) => {
+            MONTANHA.ligada = ligada;
+            return JSON.stringify(altasDaBeiraNoLadrilho(tx, tz, s));
+          });
+          if (sem !== com) difere++;
+        }
+      }
+    } finally {
+      MONTANHA.ligada = false;
+    }
+    expect(difere).toBeGreaterThan(0);
   });
 
   it('desenhada depois da água (fora da cópia da refração e do reflexo)', () => {

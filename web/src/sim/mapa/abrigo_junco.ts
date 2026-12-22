@@ -31,7 +31,7 @@ export const FAIXA_JUNCO = {
    * 2026-12-22): 0,5 u (era 0,9): a sombra fica entre as hastes e quase não
    * avança na água aberta.
    */
-  largura: 0.9,
+  largura: 0.5,
   /** Quanto a faixa escurece a água junto da touceira (0–1). */
   forca: 0.6,
   /** Lâmina (u) acima da qual a água conta inteira (a borda some suave até ela). */
