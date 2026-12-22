@@ -22,7 +22,7 @@ import {
 } from './mapa/edicao_relevo';
 import { clamp01, hash2 } from './mapa/ruido';
 import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
-import { inclinacaoDaArvore, troncosNaCurva, type BordaEm } from './mapa/beira_mata';
+import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
@@ -30,7 +30,7 @@ import { alturaChao, baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
-import { CURVA_FATOR, direcaoLocal } from './curva_arvore';
+import { CURVA_FATOR, curvarPonto, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
@@ -41,7 +41,7 @@ import { mataEm } from './mapa/beira_plantas';
 import {
   ALTURA_EXTRA, BIOMAS_MATA, CHANCE_EXTRA_CELULA, CHAO_MATA, ESCALA_EXTRA, ESCALA_EXTRA_F2, MATA_MINIMA, MISTURA_EXTRA, camadasExtras,
 } from './chao_mata';
-import { ENTERRA_PE, encaixeDaMalha, peDaMalha } from './tronco_grosso';
+import { ENTERRA_PE, cascaDaMalha, encaixeDaMalha, peDaMalha, pontoDaCasca } from './tronco_grosso';
 
 /**
  * O que o plano lê do asset: os nomes das malhas e os triângulos de cada uma
@@ -480,6 +480,15 @@ export function parDaEspecie(
   return asset.meshes[par.tronco] && asset.meshes[par.copa] ? par : null;
 }
 
+/** As malhas e a escala com que uma árvore é desenhada. */
+interface EscolhaArvore {
+  especie: EspecieFlora;
+  par: { tronco: string; copa: string };
+  base: number;
+  fatorAltura: number;
+  fatorLargura: number;
+}
+
 /**
  * A malha (tronco + copa) e a escala de uma árvore da vegetação, como o plano
  * a desenha: a espécie (a F1 quando o asset a traz), a variante pela célula e
@@ -489,7 +498,7 @@ export function arvoreDoAsset(
   asset: AssetPlanoFlora,
   variantesPorEspecie: ReadonlyMap<EspecieFlora, number[]>,
   a: ArvoreMapa,
-): { especie: EspecieFlora; par: { tronco: string; copa: string }; base: number; fatorAltura: number; fatorLargura: number } | null {
+): EscolhaArvore | null {
   const especie = (a.especieF1 && variantesPorEspecie.get(a.especieF1)?.length ? a.especieF1 : a.especie) as EspecieFlora;
   const variantes = variantesPorEspecie.get(especie);
   if (!variantes || !variantes.length) return null;
@@ -509,19 +518,83 @@ export function arvoreDoAsset(
 }
 
 const variantesDoAsset = new WeakMap<object, Map<EspecieFlora, number[]>>();
-/**
- * R18e: a altura do 1º galho da árvore (m acima do chão dela): o encaixe da
- * copa no tronco (`encaixeDoTronco`, onde o fuste termina e os galhos abrem),
- * na escala da árvore, menos o pé enterrado. `null`: o asset não a desenha.
- */
-export function galhoDaArvore(asset: AssetPlanoFlora, a: ArvoreMapa): number | null {
+/** `arvoreDoAsset` para quem pergunta por uma árvore só (as variantes do asset ficam guardadas). */
+function escolhaDaArvore(asset: AssetPlanoFlora, a: ArvoreMapa): EscolhaArvore | null {
   let vars = variantesDoAsset.get(asset);
   if (!vars) {
     vars = new Map();
     for (const e of ESPECIES) vars.set(e, variantesDaEspecie(asset, e));
     variantesDoAsset.set(asset, vars);
   }
-  const esc = arvoreDoAsset(asset, vars, a);
+  return arvoreDoAsset(asset, vars, a);
+}
+
+/**
+ * B20: a altura da base do tronco. O pé desce no chão (`ENTERRA_PE` da altura
+ * do pé da malha), e a base é o menor chão sob a raiz aberta: na encosta, o lado
+ * de baixo da raiz encosta no chão e o de cima entra nele (segue o terreno).
+ */
+function baseDoTronco(asset: AssetPlanoFlora, esc: EscolhaArvore, a: ArvoreMapa, chao: ((x: number, z: number) => number) | undefined): number {
+  const pe = peDoTronco(asset.meshes[esc.par.tronco]);
+  const enterra = pe ? ENTERRA_PE * pe.altura * esc.base * esc.fatorAltura : 0;
+  const pegada = pe ? Math.min(PEGADA_MAX, Math.max(PEGADA_TRONCO, 0.5 * pe.raio * esc.base * esc.fatorLargura)) : PEGADA_TRONCO;
+  return (chao ? baseNaPegada(chao, a.x, a.z, pegada) : a.nivel * ALTURA_NIVEL) - 0.02 - enterra;
+}
+
+/**
+ * L5/T2b: a inclinação vira CURVA do tronco (`sim/curva_arvore`), que volta à
+ * vertical no encaixe — o maior entre o fim do fuste e a base da copa.
+ */
+function curvaDoTronco(asset: AssetPlanoFlora, par: EscolhaArvore['par'], inc: Inclinacao, giro: number): [number, number, number, number] {
+  const [lx, lz] = direcaoLocal(inc.dx, inc.dz, giro);
+  const copaY = faixaYDaMalha(asset.meshes[par.copa]);
+  const troncoY = faixaYDaMalha(asset.meshes[par.tronco]);
+  const fuste = encaixeDoTronco(asset.meshes[par.tronco]) ?? (troncoY ? 0.5 * troncoY[1] : 3);
+  return [lx, lz, inc.angulo * CURVA_FATOR, Math.max(copaY ? copaY[0] : 0, fuste, 0.1)];
+}
+
+const cascasMedidas = new WeakMap<object, Float32Array>();
+/**
+ * B62: a casca do tronco desenhado da árvore `a`: dada a altura acima do chão
+ * dela (m) e o lado (rad, no mundo), o ponto da superfície em relação a
+ * `(a.x, a.z)` — com a variante, o porte, o giro, o pé enterrado e a curva da
+ * árvore da beira. `null`: o asset não a desenha, ou só traz o resumo.
+ */
+export function cascaDaArvore(
+  asset: AssetPlanoFlora, a: ArvoreMapa, semente: number, chaoEm: (x: number, z: number) => number,
+): ((h: number, lado: number) => [number, number]) | null {
+  const esc = escolhaDaArvore(asset, a);
+  const malha = esc ? asset.meshes[esc.par.tronco] : undefined;
+  if (!esc || !malha?.v) return null;
+  let casca = cascasMedidas.get(malha);
+  if (!casca) cascasMedidas.set(malha, (casca = cascaDaMalha(malha.v, encaixeDoTronco(malha) ?? 0)));
+  const medida = casca;
+  const inc = inclinacaoDaArvore((x, z) => aguaComBordaEm(x, z, semente), a.x, a.z);
+  const curva = inc ? curvaDoTronco(asset, esc.par, inc, a.giro) : null;
+  const sy = esc.base * esc.fatorAltura, sx = esc.base * esc.fatorLargura;
+  const pe = baseDoTronco(asset, esc, a, chaoEm) - chaoEm(a.x, a.z);
+  const c = Math.cos(a.giro), s = Math.sin(a.giro);
+  return (h, lado) => {
+    const y = (h - pe) / sy;
+    const [ux, uz] = direcaoLocal(Math.cos(lado), Math.sin(lado), a.giro);
+    let [x, z] = pontoDaCasca(medida, y, ux, uz);
+    if (curva) {
+      const na = { dx: curva[0], dz: curva[1], angulo: curva[2], comprimento: curva[3] };
+      // A curva também baixa o ponto: acha o que chega à altura pedida.
+      const sobra = y - curvarPonto([x, y, z], na)[1];
+      [x, z] = pontoDaCasca(medida, y + sobra, ux, uz);
+      [x, , z] = curvarPonto([x, y + sobra, z], na);
+    }
+    return [(c * x + s * z) * sx, (c * z - s * x) * sx];
+  };
+}
+/**
+ * R18e: a altura do 1º galho da árvore (m acima do chão dela): o encaixe da
+ * copa no tronco (`encaixeDoTronco`, onde o fuste termina e os galhos abrem),
+ * na escala da árvore, menos o pé enterrado. `null`: o asset não a desenha.
+ */
+export function galhoDaArvore(asset: AssetPlanoFlora, a: ArvoreMapa): number | null {
+  const esc = escolhaDaArvore(asset, a);
   if (!esc) return null;
   const malha = asset.meshes[esc.par.tronco];
   const enc = encaixeDoTronco(malha);
@@ -630,30 +703,17 @@ export function planejarFlora(
     const celulaX = Math.floor(a.x);
     const celulaZ = Math.floor(a.z);
     const chao = opcoes.alturaChao;
-    // B20: o pé desce no chão (`ENTERRA_PE` da altura do pé da malha), e a base
-    // é o menor chão sob a raiz aberta: na encosta, o lado de baixo da raiz
-    // encosta no chão e o de cima entra nele (segue o terreno).
-    const pe = peDoTronco(asset.meshes[par.tronco]);
-    const enterra = pe ? ENTERRA_PE * pe.altura * base * fatorAltura : 0;
-    const pegada = pe ? Math.min(PEGADA_MAX, Math.max(PEGADA_TRONCO, 0.5 * pe.raio * base * fatorLargura)) : PEGADA_TRONCO;
-    const y = (chao ? baseNaPegada(chao, a.x, a.z, pegada) : a.nivel * ALTURA_NIVEL) - 0.02 - enterra;
+    const y = baseDoTronco(asset, escolha, a, chao);
     const cor = corDaArvore(a, celulaX, celulaZ);
     // R6: a árvore rente à água pende para ela (`sim/mapa/beira_mata`); na
     // frente dela, se a beira é parede, as raízes do R2 pendem do barranco.
     const inc = beiraDeMata ? inclinacaoDaArvore(bordaEm, a.x, a.z) : null;
-    // L5/T2b: a inclinação vira CURVA do tronco (`sim/curva_arvore`), que
-    // volta à vertical no encaixe — o maior entre o fim do fuste e a base da
-    // copa; a copa só translada (fica de pé). A matriz é a da árvore de pé.
+    // A copa da árvore curvada só translada (fica de pé). A matriz é a da árvore de pé.
     let curva: [number, number, number, number] | undefined;
     let curvaCopa: [number, number, number, number] | undefined;
     if (inc) {
-      const [lx, lz] = direcaoLocal(inc.dx, inc.dz, a.giro);
-      const copaY = faixaYDaMalha(asset.meshes[par.copa]);
-      const troncoY = faixaYDaMalha(asset.meshes[par.tronco]);
-      const fuste = encaixeDoTronco(asset.meshes[par.tronco]) ?? (troncoY ? 0.5 * troncoY[1] : 3);
-      const encaixe = Math.max(copaY ? copaY[0] : 0, fuste, 0.1);
-      curva = [lx, lz, inc.angulo * CURVA_FATOR, encaixe];
-      curvaCopa = [lx, lz, inc.angulo * CURVA_FATOR, -encaixe];
+      curva = curvaDoTronco(asset, par, inc, a.giro);
+      curvaCopa = [curva[0], curva[1], curva[2], -curva[3]];
     }
     if (inc && chao && raizes.length) {
       const giroRaiz = Math.atan2(inc.dx, inc.dz);

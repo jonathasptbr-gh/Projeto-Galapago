@@ -169,6 +169,11 @@ let resumoFloraCena: ResumoFlora | null = null;
 export function resumoFloraAtual(): ResumoFlora | null {
   return resumoFloraCena;
 }
+/** B62: o asset inteiro da flora da cena (com os vértices), para quem mede a malha desenhada; `null` como o resumo. */
+let assetFloraCena: FloraAsset | null = null;
+export function assetFloraAtual(): FloraAsset | null {
+  return assetFloraCena;
+}
 
 /** Chunks por lado da janela da cena (a mesma 5×5 da simulação). */
 const CHUNKS_JANELA_CENA = LARGURA_JANELA / TAMANHO_CHUNK;
@@ -1308,6 +1313,7 @@ export async function construirCenaJanela(
         },
       })
     : null;
+  assetFloraCena = assetFlora;
   resumoFloraCena = assetFlora ? resumoDaFlora(assetFlora) : null;
 
   // O vento da grama é o MESMO objeto do vento das árvores, ligado UMA vez no

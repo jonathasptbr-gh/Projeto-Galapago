@@ -55,7 +55,7 @@ import { SUPERFICIE, type Mundo, type Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
 import { PROF_NADO, fatorVau, type Agua } from './sim/agua';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
-import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
+import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
@@ -110,6 +110,7 @@ import {
   construirCenaJanela,
   copasParaParticulas,
   gerarVegetacaoDaJanela,
+  assetFloraAtual,
   resumoFloraAtual,
   mundoDaJanela,
   origemDoSelo,
@@ -226,6 +227,7 @@ import {
   aguaComPeixes, defsPeixeRio, esconderijoNaBeira, lugarComBichos, sapoNaLama, type Bicho, type ContextoMicro, type JogadorMicro,
 } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
+import type { TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { LADO_ALTAS_BEIRA, altasDaBeiraNoLadrilho, juncoMaisPerto } from './sim/mapa/abrigo_junco';
@@ -1797,7 +1799,7 @@ const mundoCena: MundoCenaView = {
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
   semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z),
   tronco: (x, z, raio) => {
-    let melhor: { x: number; z: number; raio: number; galho?: number } | null = null;
+    let melhor: TroncoCena | null = null;
     let dMin = raio, iMin = -1;
     for (let i = 0; i < copasCenario.length; i++) {
       const c = copasCenario[i];
@@ -1810,28 +1812,27 @@ const mundoCena: MundoCenaView = {
         melhor = { x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) };
       }
     }
-    // R18e: a altura do 1º galho da árvore real (o encaixe da copa na malha do tronco, na escala dela).
-    const galho = melhor ? galhoDaCopa(melhor.x, melhor.z, iMin) : null;
-    if (melhor && galho !== null) melhor.galho = galho;
-    return melhor;
+    return melhor ? comArvoreReal(melhor, iMin) : null;
   },
 };
 /**
- * R18e: o 1º galho (m acima do chão) da árvore da copa `i` (as copas saem de
- * `vegetacao.arvores` na mesma ordem; se não bate, procura pela posição).
- * `null` sem o asset da flora (a mata simples).
+ * O tronco com o 1º galho (R18e) e a casca desenhada (B62) da árvore da copa
+ * `i` (as copas saem de `vegetacao.arvores` na mesma ordem; se não bate,
+ * procura pela posição). Sem o asset da flora (a mata simples), como veio.
  */
-function galhoDaCopa(x: number, z: number, i: number): number | null {
-  const resumo = resumoFloraAtual();
+function comArvoreReal(t: TroncoCena, i: number): TroncoCena {
+  const asset = assetFloraAtual();
   const arvores = cenaJanela?.vegetacao.arvores;
-  if (!resumo || !arvores) return null;
-  const a = arvores[i] && arvores[i].x === x && arvores[i].z === z ? arvores[i] : arvores.find((v) => v.x === x && v.z === z);
-  return a ? galhoDaArvore(resumo, a) : null;
+  if (!asset || !arvores || !mapaJanela) return t;
+  const a = arvores[i] && arvores[i].x === t.x && arvores[i].z === t.z ? arvores[i] : arvores.find((v) => v.x === t.x && v.z === t.z);
+  if (!a) return t;
+  return { ...t, galho: galhoDaArvore(asset, a) ?? undefined, casca: cascaDaArvore(asset, a, mapaJanela.semente, mundoCena.altura) };
 }
 /** B64: as copas que o fogo queimou saem das partículas e voltam com a rebrota. */
 const copasDoFogo = new CopasDoFogo<CopaParticula>();
 function definirCopasJunto(lista: readonly CopaParticula[]): void {
   copasCenario = lista;
+  cenarioVivo?.troncosMudaram();
   // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
   const inteiras = copasDoFogo.definir(lista, fogo);
   particulas?.definirCopas(inteiras);
