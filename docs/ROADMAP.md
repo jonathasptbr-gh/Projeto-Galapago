@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** LR1 com LR3; LR2; B54, B68 e B74 a B76; caça a bugs. O operador olha a primeira montanha.
+- **Em andamento:** LR1 com LR3; LR2; B54, B68 e B74 a B76; caça a bugs. A direção fecha com o operador a segunda fatia da montanha.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -15,7 +15,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho).
 4. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 5. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-6. **Montanha crua (M0):** o operador sobe a [primeira montanha](guias/mundo.md#montanha) no celular e diz se tamanho, forma e tempo de subida servem. Se ler como morro grande, a resposta é o M2, não mais altura. Até lá fica desligada; fixar pede subir `VERSAO_GERADOR`.
+6. **Montanha crua (M0):** o operador achou baixa, "um morro grande que não foi renderizado". Quer altura extrema, penhascos e volume (pedras, cascalho, formações, relevo do terreno). A direção fecha o conceito com ele; a sessão abre depois do LR3.
 
 ## Bugs
 
@@ -24,7 +24,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B53 | árvores **caídas** recentes sem folhas (operador, 2026-12-20). As em pé tinham causa e foram corrigidas; a copa deitada não passa por ela e nunca sumiu nas conferências. Pode ser caída antiga ou galho, que não têm folha | flora, copas | não reproduzido; pendente do aparelho |
-| B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213); CORRER CONTRA ÁRVORE aceita corredor cortado por tronco (só lido no código) | teleporte, mapa de testes | aberto |
+| B54 | TELEPORTE quase nunca leva ao lugar certo, MONTANHA inclusive (operador, 0.1.360), e as estações do MAPA DE TESTES também erram: na mata e no lago com árvores não há árvore à vista. CORRER CONTRA ÁRVORE aceita corredor cortado por tronco (só lido no código) | teleporte, mapa de testes | em curso, na frente |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B59 | enchente: (1) a faixa escura dos juncos cortada no limite do rio, com a água passando dele; (2) no início, por ~8 s, um barranco de lama entre a água da enchente e a do rio (operador, 2026-12-20) | enchente, juncos, lama | corrigido nas opções SOMBRA DO JUNCO NA CHEIA e BEIRA DA CHEIA (⚙ › TESTES DA VERSÃO); o operador aprovou, e o LR3 as fixa |
