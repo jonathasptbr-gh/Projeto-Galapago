@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LARGURA_JANELA,
   LIMITE_COORDENADA,
@@ -6,7 +6,22 @@ import {
   TAMANHO_CHUNK,
 } from '../src/sim/mapa/campo';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
-import { indicePesoJanela, type MapaGerado } from '../src/sim/mapa/janela';
+import { indicePesoJanela, novaMemoriaJanela, type MapaGerado, type MemoriaJanela } from '../src/sim/mapa/janela';
+
+/**
+ * As janelas deste arquivo saem com a memória dos chunks já gerados
+ * (`memoria_worker` prova que são iguais às do zero): só os chunks novos
+ * custam. Quem compara o conteúdo de duas janelas chama `semMemoria()`, senão
+ * compararia um chunk com ele mesmo.
+ */
+const geracao = vi.hoisted(() => ({ memoria: undefined as MemoriaJanela | undefined }));
+vi.mock('../src/sim/mapa/janela', async (original) => {
+  const real = await original<typeof import('../src/sim/mapa/janela')>();
+  return { ...real, gerarJanela: (x: number, z: number, s?: number) => real.gerarJanela(x, z, s, geracao.memoria) };
+});
+const memoria = novaMemoriaJanela(SEMENTE_MUNDO);
+beforeEach(() => { geracao.memoria = memoria; });
+const semMemoria = (): void => { geracao.memoria = undefined; };
 
 // Sem borda do mundo (G1): só o limite de sanidade das coordenadas.
 const ORIGEM_MINIMA = -LIMITE_COORDENADA;
@@ -106,19 +121,14 @@ describe('GerenciadorJanela', () => {
     expect(gerente.deslocamento).toEqual([0, -16]);
   });
 
-  // B9: os 20 chunks em diagonal geram 20 janelas (~0,4 s cada); o caso
-  // único passava de 9 s sozinho. Cada `mover` gera a janela do zero na
-  // origem nova, então a caminhada se divide em dois trechos de 10 que
-  // continuam um do outro, com as mesmas 20 janelas.
-  it.each([0, 10])('mover 10 chunks em diagonal a partir do passo %i: a janela acompanha a origem', (k) => {
-    const gerente = new GerenciadorJanela(16 + k * 16, -16 + k * 16);
-    for (let i = k; i < k + 10; i++) {
+  it('mover 20 chunks em diagonal: a janela acompanha a origem', () => {
+    const gerente = new GerenciadorJanela(16, -16);
+    for (let i = 0; i < 20; i++) {
       gerente.mover(1, 1);
       const [x, z] = gerente.origem;
       expect(gerente.mapa.origem).toEqual([x, z]);
     }
-    expect(gerente.origem).toEqual([16 + (k + 10) * 16, -16 + (k + 10) * 16]);
-    if (k + 10 < 20) return;
+    expect(gerente.origem).toEqual([16 + 20 * 16, -16 + 20 * 16]);
     // A antiga borda (1024) não para mais a janela.
     gerente.mover(60, 0);
     expect(gerente.origem[0]).toBe(16 + 80 * 16);
@@ -142,17 +152,17 @@ describe('GerenciadorJanela', () => {
     expect(parado.deslocamento).toEqual([0, 0]);
   });
 
-  // B9: mesmos 20 passos, em dois trechos de 10 que continuam um do outro.
-  it.each([0, 10])('mover 20 chunks para -x anda chunk a chunk (passos %i a +10)', (k) => {
-    const gerente = new GerenciadorJanela(-k * TAMANHO_CHUNK, 0);
-    for (let i = k; i < k + 10; i++) {
+  it('mover 20 chunks para -x anda chunk a chunk', () => {
+    const gerente = new GerenciadorJanela(0, 0);
+    for (let i = 0; i < 20; i++) {
       gerente.mover(-1, 0);
       expect(gerente.origem[0]).toBe(-(i + 1) * TAMANHO_CHUNK);
     }
-    expect(gerente.origem).toEqual([-(k + 10) * TAMANHO_CHUNK, 0]);
+    expect(gerente.origem).toEqual([-20 * TAMANHO_CHUNK, 0]);
   });
 
   it('a mesma célula de mundo tem a mesma altura em janelas sobrepostas', () => {
+    semMemoria();
     const a = new GerenciadorJanela(0, 0);
     const b = new GerenciadorJanela(16, 16);
     const alturasA = alturasDe(a.mapa);
@@ -175,6 +185,7 @@ describe('GerenciadorJanela', () => {
   });
 
   it('é determinístico: mesma origem e semente dão a mesma janela', () => {
+    semMemoria();
     const a = new GerenciadorJanela(-64, 32);
     const b = new GerenciadorJanela(-64, 32);
 
