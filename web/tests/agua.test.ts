@@ -340,6 +340,37 @@ describe('campo de água', () => {
     expect(a.versao).toBe(b.versao);
   });
 
+  it('o passo muda o fluxo no lugar e a máscara do rio acompanha rio() e soltar()', () => {
+    const g = rampa(9, 12);
+    const p = g as unknown as { _rio: Uint8Array };
+    const confere = (): void => {
+      expect([...p._rio].flatMap((v, i) => (v ? [i] : []))).toEqual([...g.rios.keys()].sort((a, b) => a - b));
+    };
+    for (let x = 0; x < 9; x++) g.rio({ x, y: 11 }, 0.2, { x: 0, y: 1 }, 0.4, true);
+    confere();
+    const objetos = [...g.fluxo];
+    g.definirAgua({ x: 4, y: 1 }, 0.5);
+    for (let i = 0; i < 60; i++) g.passo(0.05);
+    expect(g.fluxo.some((f, i) => f.y > 0 && !g.rios.has(i))).toBe(true);
+    // Nem escorrendo nem ao secar de vez a célula troca de objeto.
+    for (let i = 0; i < 2000; i++) g.passo(0.1);
+    expect(g.ativos()).toEqual([]);
+    expect(g.fluxo.every((f, i) => f === objetos[i])).toBe(true);
+    // Trecho solto e célula comum que vira rio com água em cima.
+    expect(g.soltar({ x: 4, y: 11 })).toBe(true);
+    g.definirAgua({ x: 4, y: 5 }, 0.3);
+    g.rio({ x: 4, y: 5 }, 0.1);
+    g.aplicarCheia(0.05);
+    confere();
+    for (let i = 0; i < 20; i++) g.passo(0.05);
+    expect(g.agua[g.indice({ x: 4, y: 5 })]).toBe(Math.fround(0.1));
+    const b = rampa(9, 12);
+    b.rio({ x: 1, y: 1 }, 0.2);
+    b.copiarSobreposicaoDe(g, 2, 0);
+    expect([...(b as unknown as typeof p)._rio].indexOf(1)).toBe(b.indice({ x: 1, y: 1 }));
+    expect([...(b as unknown as typeof p)._rio].reduce((s, v) => s + v, 0)).toBe(1);
+  });
+
   it('adicionarAgua distribui e não mexe no rio', () => {
     const g = new Agua(7, 1, semEvap());
     g.rio({ x: 6, y: 0 }, 0.3);
