@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { DEFS_SOM } from '../src/audio/som_jogo';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFS_SOM, SomJogo } from '../src/audio/som_jogo';
+import { MotorSom } from '../src/audio/motor_som';
 import { velocidadeCorrenteza, corredeira } from '../src/sim/agua_fluidez';
 import {
-  AmbienteDaArea, aguaMansa, corredeiraMaisPerto, volumeCorredeira, vozesDaArea,
+  AmbienteDaArea, SOM_AMBIENTE, aguaMansa, corredeiraMaisPerto, volumeCorredeira, vozesDaArea,
   type AguaQueSoa, type BichoQueSoa, type EntradaArea,
 } from '../src/sim/som_ambiente';
 
@@ -127,6 +128,44 @@ describe('R30 — os bichos que se ouvem são os que há em volta', () => {
     const c = conta([bicho('sapo', 4, 1)], 0);
     expect(c.length).toBeGreaterThan(5);
     expect(c.every((p) => p.x === 4 && p.z === 1)).toBe(true);
+  });
+});
+
+describe('R30 — o motor e o botão SOM AMBIENTE', () => {
+  afterEach(() => {
+    SOM_AMBIENTE.novo = true;
+    vi.restoreAllMocks();
+  });
+
+  it('cada ambiente toca as camadas dele, com arquivo, e cala as do outro', () => {
+    const camadas = new Map<string, boolean>();
+    vi.spyOn(MotorSom.prototype, 'camada').mockImplementation((id, _arquivo, posicional) => void camadas.set(id, posicional));
+    const som = new SomJogo(() => null, () => {});
+    som.estado.toque();
+    const vol = new Map<string, number>(), lugar = new Map<string, number>();
+    som.motor.ajustar = (id, v) => void vol.set(id, v);
+    som.motor.posicionar = (id, p) => void lugar.set(id, p.x);
+    som.motor.coaxar = () => true;
+    const bichos = [bicho('passaro', 4, 0), bicho('cigarra', 6, 0), bicho('insetos', 6, 0)];
+    const tocar = (): string[] => {
+      for (let i = 0; i < 300; i++) {
+        som.quadro({
+          dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x: 0, y: 0, z: 0 },
+          escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0,
+          aguaEm: (x) => (x >= 2 ? 0.3 : 0), correnteEm: () => 1.6, aguaSom: (x) => (x >= 2 ? { v: 1.6, branca: 1 } : null), bichos: () => bichos, fogoPerto: () => null,
+        });
+      }
+      return [...vol].filter(([, v]) => v > 0).map(([id]) => id).sort();
+    };
+    expect(tocar()).toEqual(['agua', 'aves', 'aves2', 'corredeira', 'grilos', 'vento']);
+    for (const id of ['aves', 'aves2', 'corredeira', 'grilos']) {
+      expect(camadas.get(id), id).toBe(true);
+      expect(lugar.get(id), id).toBeGreaterThan(1.4);
+    }
+    SOM_AMBIENTE.novo = false;
+    expect(tocar()).toEqual(['agua', 'insetos', 'passaros', 'vento']);
+    SOM_AMBIENTE.novo = true;
+    expect(tocar()).toEqual(['agua', 'aves', 'aves2', 'corredeira', 'grilos', 'vento']);
   });
 });
 
