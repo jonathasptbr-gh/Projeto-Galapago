@@ -21,9 +21,9 @@ núcleo está no [conceito](../conceito/nucleo.md).
   a pata não marca o leito. A regra vale para qualquer animal.
   O clipe de marcha anda no ritmo da velocidade real do corpo (passo ~1,6×,
   galope ~1,7× na velocidade de jogo) e a pata no apoio fica presa no chão,
-  com a perna dobrando até ela (L17,
-  [água](agua.md#a-pata-não-desliza-no-apoio-l17b30)); a velocidade de jogo não mudou. O terreno freia a marcha: neve funda −35%, lama
-  do banhado −25% ([água](agua.md#pântano-completo-r4)) e, na água, o vau.
+  com a perna dobrando até ela
+  ([L17](#a-pata-não-desliza-no-apoio-l17b30)); a velocidade de jogo não mudou. O terreno freia a marcha: neve funda −35%, lama
+  do banhado −25% ([clima](clima.md#superfície-do-chão)) e, na água, o vau.
 - **Toque, marca e habilidades (E2b):** o toque só vale num alvo válido e
   **marca**; com um inimigo marcado, o toque fora de tocável **atira** (tiro
   carregado, só no alvo marcado); andar é só pelo traço. Dois toques: **bote**;
@@ -132,6 +132,25 @@ núcleo está no [conceito](../conceito/nucleo.md).
   mola, pitch, zoom e barra de giro; oclusão da mata diante do corpo em
   [`oclusao_view.ts`](../../web/src/oclusao_view.ts). CÂMERA AUTO e PULO AUTO
   são opções separadas.
+
+## A pata não desliza no apoio (L17/B30)
+
+Arquivos: `patas_lobo.ts`
+
+A pata que pousou fica parada no chão até subir. A cada quadro, `syncViews` ([`main.ts`](../../web/src/main.ts)) faz ritmo, `mixer.update`, trava e perna, nesta ordem:
+
+- **Ritmo do clipe** (`ritmoDoLobo`): o clipe toca na velocidade real do corpo dividida pela natural dele (`natural` em `CLIPE_LOBO_PASSO` e `CLIPE_LOBO_GALOPE`), entre `RITMO_MIN` e `RITMO_MAX`. Vale na neve, na rampa, na inércia e na corrida.
+- **Trava** (`ToquePatas`, em [`pegadas.ts`](../../web/src/sim/pegadas.ts)): do pouso até a pata subir, `desvio` guarda quanto falta para ela ficar na marca. Ao subir volta a zero, já no ar; longe demais (`trava_max`: giro no lugar, tranco) também solta.
+- **Perna** (`fixar`, em [`patas_lobo.ts`](../../web/src/patas_lobo.ts)): o osso de IK anda esse desvio e a coxa e a canela dobram até ele. O próximo quadro do clipe reescreve os ossos, então nada acumula.
+- **Troca de marcha:** entre passo e galope o clipe novo entra na mesma altura da passada, casado pelo pouso da dianteira esquerda (`faseNaTroca`, chamada em `world_gen.ts`).
+
+A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama](clima.md#pegadas-na-lama). Teste: [`pegadas_toque.test.ts`](../../web/tests/pegadas_toque.test.ts).
+
+**Armadilhas:**
+
+- Nenhum ritmo zera as quatro patas: no clipe, dianteira e traseira têm passadas diferentes. Por isso a trava existe.
+- `ler` vem depois do `mixer.update`, e `fixar` depois do `ler` do mesmo quadro.
+- `natural` e `pouso` são medidos no `Lobo.glb`. Clipe novo pede medir de novo, e modelo sem esses ossos não tem trava.
 
 ## Painel de opções (⚙)
 

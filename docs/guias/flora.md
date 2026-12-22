@@ -102,7 +102,7 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
 
 Na beira dos rios, `planejarFlora` também põe as pedras, seixos e plantas
 da margem viva (itens com `margem`, pela linha do rio e não pela célula; ver
-o [guia da água](agua.md#rios-orgânicos-hierarquia-e-bordas-a8)).
+o [guia da água](agua.md#perfil-da-margem)).
 
 Os arbustos, as plantas de chão e os cogumelos da F2 (amora, framboesa,
 mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem; boleto,
@@ -112,9 +112,20 @@ Beira de mata (R6): a árvore a até 3 u da água se **curva** para ela (L5,
 abaixo), com raízes do R2 na frente quando a
 beira é parede, e um tronco caído deita da curva de fora para dentro
 do rio; o agrião, as folhas boiando e os arbustos do campo são cartões da
-grama ([guia da água](agua.md#beira-de-mata-e-resto-da-f3-r6)). Mata ciliar
-(R6b): uma faixa de arvoretas de 1,1 a 3,8 u da água, num sorteio próprio
-(`chanceCiliar` em `vegetacao.ts`; [guia da água](agua.md#mata-ciliar-arbustos-vazados-e-o-lote-l3-r6b)).
+grama ([guia da água](agua.md#plantas-da-beira)). Mata ciliar
+(R6b): uma faixa de salgueiros (na frente) e arvoretas de 1,1 a 3,8 u da água, num sorteio próprio
+(`chanceCiliar` em `vegetacao.ts`; [guia da água](agua.md#plantas-da-beira)).
+
+**Trilha na grama baixa** ([`grama_view.ts`](../../web/src/grama_view.ts), contas em
+[`trilha_baixa.ts`](../../web/src/sim/trilha_baixa.ts)): onde a pisada marca (`ABRE_TRILHA`), a cerda e
+o cartão se inclinam até `DOBRA_TRILHA`, com teto em distância
+(`DESLOCA_TRILHA`), sem encurtar e sem empurrar a base: o chão continua
+coberto. As da borda deitam para fora do caminho; as do miolo, para o lado que
+o plantio sorteou. A normal acompanha (`BRILHO_TRILHA`), e é essa luz que
+desenha a trilha; a que corre na direção da câmera é a mais fraca. Quem abre a
+grama na passada, e quanto dura, está no [clima](clima.md#passagem-na-vegetação).
+Deitar demais (a lâmina parecia 3–4× mais longa) e abrir um corredor de chão
+foram recusados.
 
 ## Porte, troncos caídos e galhos (T1) e a árvore curvada (L5)
 
