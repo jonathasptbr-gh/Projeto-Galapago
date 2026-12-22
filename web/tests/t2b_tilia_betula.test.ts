@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerComCopas } from './copas_classicas';
-import { gerarJanela } from '../src/sim/mapa/janela';
-import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { ESCALA_ARVORE, faixaYDaMalha, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { ENTERRA_PE, PE_SEM_RAIZ, encaixeDaMalha, peDaMalha } from '../src/sim/tronco_grosso';
 import { CURVA_FATOR, curvarPonto, type CurvaArvore } from '../src/sim/curva_arvore';
@@ -16,12 +15,6 @@ import { floraDoJogo } from './apoio/flora';
  * branca), mesmo papel, nicho e densidade, já no modelo de duas metades.
  * Provado em várias sementes e janelas, sem coordenada fixa.
  */
-const JANELAS: ReadonlyArray<[number, number, number]> = [
-  [42, 96, 144],
-  [42, 0, 0],
-  [7, 48, 48],
-  [1234, -64, 32],
-];
 type Malha = { v: number[]; c: string[]; tri: number };
 // Fim das copas de reserva: a forma da copa clássica se mede na oficina.
 const F0 = lerComCopas('flora.json');
@@ -33,8 +26,7 @@ const planos = new Map<string, PlanoFlora>();
 function plano(s: number, x: number, z: number) {
   const k = `${s},${x},${z}`;
   if (!planos.has(k)) {
-    const mapa = gerarJanela(x, z, s);
-    const veg = gerarVegetacao(mapa, s);
+    const { mapa, veg } = janelaComVegetacao(s, x, z);
     planos.set(k, planejarFlora(mapa, veg, RESUMO));
   }
   return planos.get(k)!;
@@ -64,7 +56,7 @@ describe('T2b — tília e bétula no lugar da figueira e da emergente', () => {
   });
 
   it.each(JANELAS)('mesmo papel e densidade: a tília e a bétula nascem na mata e no campo como as de antes: semente %i, janela %i,%i', (s, x, z) => {
-    const veg = gerarVegetacao(gerarJanela(x, z, s), s);
+    const { veg } = janelaComVegetacao(s, x, z);
     const especies = new Set(veg.arvores.map((a) => a.especie));
     expect(especies.has('figueira' as never)).toBe(false);
     expect(especies.has('emergente' as never)).toBe(false);
@@ -216,16 +208,5 @@ describe('T2b — mais pendor no tronco (operador: "pode aumentar um pouco a inc
         expect(sobe, nome).toBeLessThan(enterra);
       }
     }
-  });
-
-  it.each(JANELAS)('no plano a curva usa o fator novo e cabe na faixa: semente %i, janela %i,%i', (s, x, z) => {
-    let curvas = 0;
-    for (const i of plano(s, x, z).itens) {
-      if (i.tipo !== 'tronco' || !i.curva) continue;
-      curvas++;
-      expect(i.curva[2]).toBeGreaterThanOrEqual(INCLINA_MIN * CURVA_FATOR - 1e-9);
-      expect(i.curva[2]).toBeLessThanOrEqual(INCLINA_MAX * CURVA_FATOR + 1e-9);
-    }
-    expect(curvas).toBeGreaterThan(0);
   });
 });

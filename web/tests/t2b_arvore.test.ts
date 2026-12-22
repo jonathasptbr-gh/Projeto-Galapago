@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { lerComCopas } from './copas_classicas';
-import { gerarJanela } from '../src/sim/mapa/janela';
-import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { planejarFlora, faixaYDaMalha } from '../src/sim/flora_plano';
-import { CURVA_FATOR, curvarPonto, eixoDaCurva, type CurvaArvore } from '../src/sim/curva_arvore';
-import { INCLINA_MAX } from '../src/sim/mapa/beira_mata';
+import { curvarPonto, eixoDaCurva, type CurvaArvore } from '../src/sim/curva_arvore';
 import { atributoPendulo } from '../src/pendulo_view';
 import { floraDoJogo } from './apoio/flora';
 
@@ -14,12 +12,6 @@ import { floraDoJogo } from './apoio/flora';
  * salgueiro cheio, com as cortinas presas no galho balançando como pêndulo.
  * Provado em várias sementes e janelas, sem coordenada fixa.
  */
-const JANELAS: ReadonlyArray<[number, number, number]> = [
-  [42, 96, 144],
-  [42, 0, 0],
-  [7, 48, 48],
-  [1234, -64, 32],
-];
 type Malha = { v: number[]; c: string[]; tri: number; p?: number[] };
 // Fim das copas de reserva: a forma da copa clássica se mede na oficina.
 const ler = lerComCopas;
@@ -63,8 +55,8 @@ describe('T2b — a árvore em duas metades', () => {
   });
 
   it.each(JANELAS)('árvores da beira: tronco curvado e copa de pé, encaixe sem quebra: semente %i, janela %i,%i', (s, x, z) => {
-    const mapa = gerarJanela(x, z, s);
-    const plano = planejarFlora(mapa, gerarVegetacao(mapa, s), ASSET);
+    const { mapa, veg } = janelaComVegetacao(s, x, z);
+    const plano = planejarFlora(mapa, veg, ASSET);
     const troncos = new Map(plano.itens.filter((i) => i.tipo === 'tronco').map((i) => [i.arvore, i]));
     let curvadas = 0;
     for (const copa of plano.itens.filter((i) => i.tipo === 'copa')) {
@@ -75,8 +67,8 @@ describe('T2b — a árvore em duas metades', () => {
       const L = t.comprimento;
       expect(c.comprimento).toBe(-L);
       expect([c.dx, c.dz, c.angulo]).toEqual([t.dx, t.dz, t.angulo]);
+      // A faixa do ângulo é conferida no plano do Worker, em `t1_porte`.
       expect(t.angulo).toBeGreaterThan(0);
-      expect(t.angulo).toBeLessThanOrEqual(INCLINA_MAX * CURVA_FATOR + 1e-9);
       // O encaixe fica na base da copa ou acima: nenhuma folha abaixo dele gira.
       const fy = faixaYDaMalha(ASSET.meshes[copa.malha])!;
       expect(L).toBeGreaterThanOrEqual(fy[0] - 1e-9);

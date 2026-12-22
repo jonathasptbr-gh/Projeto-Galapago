@@ -3,6 +3,7 @@ import { lerComCopas } from './copas_classicas';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
+import { JANELAS_4_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
@@ -20,12 +21,6 @@ import especiesJson from '../../dados/flora_especies.json';
  * estações declaradas de cada espécie, e o plano em várias sementes e janelas
  * (nenhuma coordenada fixa).
  */
-const JANELAS: ReadonlyArray<[number, number, number]> = [
-  [42, 96, 144],
-  [7, 48, 48],
-  [1234, -64, 32],
-  [99, 160, -96],
-];
 // Fim das copas de reserva: a copa clássica e as âncoras cruas vêm da oficina.
 const base = lerComCopas('flora.json') as FloraAsset;
 const f1 = lerComCopas('flora_f1.json') as FloraAsset;
@@ -38,8 +33,7 @@ const planos = new Map<string, PlanoFlora>();
 function plano(s: number, x: number, z: number): PlanoFlora {
   const k = `${s},${x},${z}`;
   if (!planos.has(k)) {
-    const mapa = gerarJanela(x, z, s);
-    const veg = gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO });
+    const { mapa, veg } = janelaComVegetacao(s, x, z, DENSIDADE_ARVORES_JOGO);
     planos.set(k, planejarFlora(mapa, veg, RESUMO, { alturaChao: (px, pz) => alturaJogoEm(px, pz, s) }));
   }
   return planos.get(k)!;

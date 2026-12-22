@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lerComCopas } from './copas_classicas';
-import { gerarJanela } from '../src/sim/mapa/janela';
-import { gerarVegetacao, SALGUEIRO_ATE, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
+import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
+import { SALGUEIRO_ATE, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { FAIXA_MAX } from '../src/sim/mapa/porte';
 import { ESPECIES_F1 } from '../src/sim/mapa/flora_f1';
@@ -15,23 +15,12 @@ import { PROPORCAO } from '../src/sim/frutos';
  * copa das latifólias deixa de ser um funil de galhos com folha só na borda.
  * Provado em várias sementes e janelas.
  */
-const JANELAS: ReadonlyArray<[number, number, number]> = [
-  [42, 96, 144],
-  [42, 0, 0],
-  [7, 48, 48],
-  [1234, -64, 32],
-];
 type Malha = { v: number[]; tri: number };
 // Fim das copas de reserva: a forma da copa clássica se mede na oficina.
 const ler = (f: string) => lerComCopas(f) as { meshes: Record<string, Malha> };
 const F0 = ler('flora.json').meshes, F1 = ler('flora_f1.json').meshes, ESTILO = ler('flora_estilo.json').meshes;
 
-const vegetacoes = new Map<string, ArvoreMapa[]>();
-function arvoresDe(s: number, x: number, z: number): ArvoreMapa[] {
-  const k = `${s},${x},${z}`;
-  if (!vegetacoes.has(k)) vegetacoes.set(k, gerarVegetacao(gerarJanela(x, z, s), s).arvores);
-  return vegetacoes.get(k)!;
-}
+const arvoresDe = (s: number, x: number, z: number): ArvoreMapa[] => janelaComVegetacao(s, x, z).veg.arvores;
 
 /** Fração dos vértices da copa perto do eixo (miolo) e na metade de baixo da altura. */
 function perfilDaCopa(v: number[]): { miolo: number; baixo: number } {

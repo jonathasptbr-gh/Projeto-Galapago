@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
+import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { FAIXAS_PORTE, FAIXA_MAX, LARGURA_EXPOENTE, porteDaArvore } from '../src/sim/mapa/porte';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { ESCALA_ARVORE, resumoDaFlora, type FloraTipada } from '../src/sim/flora_plano';
@@ -14,13 +15,6 @@ import { floraDoJogo } from './apoio/flora';
  * T1 + L5 — a regra do porte, dos troncos caídos e da curva da beira, provada
  * em várias sementes e janelas (nada é feito para um lugar fixo).
  */
-const JANELAS: ReadonlyArray<[number, number, number]> = [
-  [42, 96, 144],
-  [42, 0, 0],
-  [7, 48, 48],
-  [1234, -64, 32],
-];
-
 const ASSET = floraDoJogo();
 const RESUMO = resumoDaFlora(ASSET);
 
@@ -61,13 +55,7 @@ function florasDaJanela(s: number, x: number, z: number): FloraTipada[] {
   }
   return floras.get(k)!;
 }
-/** A vegetação da janela do mapa (memorizada: os casos do porte só leem). */
-const vegetacoes = new Map<string, ArvoreMapa[]>();
-function arvoresDe(s: number, x: number, z: number): ArvoreMapa[] {
-  const k = `${s},${x},${z}`;
-  if (!vegetacoes.has(k)) vegetacoes.set(k, gerarVegetacao(gerarJanela(x, z, s), s).arvores);
-  return vegetacoes.get(k)!;
-}
+const arvoresDe = (s: number, x: number, z: number): ArvoreMapa[] => janelaComVegetacao(s, x, z).veg.arvores;
 const escalaX = (m: Float32Array, k: number): number => Math.hypot(m[k * 16], m[k * 16 + 1], m[k * 16 + 2]);
 const escalaY = (m: Float32Array, k: number): number => Math.hypot(m[k * 16 + 4], m[k * 16 + 5], m[k * 16 + 6]);
 

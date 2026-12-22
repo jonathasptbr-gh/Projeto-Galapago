@@ -8,8 +8,8 @@
  * `moitasDaBeiraDoChunk`).
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
-import { gerarVegetacao, type VegetacaoMapa } from '../src/sim/mapa/vegetacao';
+import type { MapaGerado } from '../src/sim/mapa/janela';
+import { JANELAS_4_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO } from '../src/sim/mapa/preparo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
@@ -28,16 +28,7 @@ const MISTURA_FL1_ANTES = { samambaia: 0.26, sub_bosque: 0.3 } as const;
 
 const RESUMO = resumoDaFlora(floraDoJogo());
 
-const JANELAS: ReadonlyArray<[number, number, number]> = [[42, 96, 144], [7, 48, 48], [1234, -64, 32], [99, 160, -96]];
-const mapas = new Map<string, { mapa: MapaGerado; veg: VegetacaoMapa }>();
-function janela(s: number, x: number, z: number) {
-  const k = `${s},${x},${z}`;
-  if (!mapas.has(k)) {
-    const mapa = gerarJanela(x, z, s);
-    mapas.set(k, { mapa, veg: gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO }) });
-  }
-  return mapas.get(k)!;
-}
+const janela = (s: number, x: number, z: number) => janelaComVegetacao(s, x, z, DENSIDADE_ARVORES_JOGO);
 function plano(s: number, x: number, z: number, fator: number): PlanoFlora {
   const { mapa, veg } = janela(s, x, z);
   return planejarFlora(mapa, veg, RESUMO, {
