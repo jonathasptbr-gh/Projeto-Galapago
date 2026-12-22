@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { arvores } from './sim/natureza';
 import type { EstadoClima } from './sim/clima';
 import type { EstadoTempo } from './sim/tempo';
 import { GradeCopas, coberturaDeCopa } from './sim/cobertura_copa';
+import { distribuirFolhas, type CopaDaFolha } from './sim/folhas_queda';
 
 /**
  * PARTÍCULAS DO CLIMA — chuva, neve e folhas (fatia C3 do plano de clima).
@@ -25,31 +25,6 @@ import { GradeCopas, coberturaDeCopa } from './sim/cobertura_copa';
 
 /** 'reduzido' fixa a contagem em `escala_baixa` (perfil de qualidade BAIXA). */
 export type ModoParticulas = 'auto' | 'ligado' | 'reduzido' | 'desligado';
-
-/**
- * Altura do tronco por espécie, em unidades — espelho de `TRONCO_BASE` do
- * `world_gen.ts` (é de lá que sai o desenho do tronco). Serve só para as
- * folhas nascerem na copa certa; se a arte mudar, muda aqui também.
- */
-const TRONCO_BASE: Record<string, number> = {
-  mata: 3.0,
-  tilia: 2.4,
-  betula: 4.8,
-  arvoreta: 1.4,
-  salgueiro: 2.6,
-};
-
-/** Topo da copa de uma árvore (unidades locais da cena). */
-export function topoDaCopa(arvore: {
-  especie?: string;
-  escala?: number;
-  altura?: number;
-}): number {
-  const esc = arvore.escala ?? 1;
-  const alt = arvore.altura ?? 1;
-  const tronco = (TRONCO_BASE[arvore.especie ?? 'mata'] ?? 3.0) * esc * alt;
-  return tronco + 0.9 * esc;
-}
 
 export interface Intensidades {
   chuva: number;
@@ -293,7 +268,12 @@ export class Particulas {
   readonly grupo = new THREE.Group();
   private readonly cfg: Norm;
   private readonly qualidade: AutoqualidadeParticulas;
-  private readonly copas: { x: number; z: number; raio: number; topo: number }[];
+  /** As copas da janela; vazia até o primeiro `definirCopas` (sem folha até lá). */
+  private readonly copas: CopaDaFolha[] = [];
+  /** A copa de cada folha, para a troca de janela não mexer na que ficou. */
+  private copaDaFolha: readonly CopaDaFolha[] = [];
+  /** O lugar de cada folha na copa: `x, z` no círculo de raio 1. */
+  private readonly lugarDaFolha: Float32Array;
   /** L1.13f: as copas em grade (refeita quando a lista muda) e o último foco. */
   private grade: GradeCopas | null = null;
   private readonly chuva: Sistema;
@@ -319,12 +299,7 @@ export class Particulas {
   constructor(scene: THREE.Scene, cfg: ParticulasConfig = {}) {
     this.cfg = normalizar(cfg);
     this.qualidade = AutoqualidadeParticulas.deConfig(cfg);
-    this.copas = arvores().map((a) => ({
-      x: a.x,
-      z: a.z,
-      raio: 2.4 * (a.largura ?? 1) * (a.escala ?? 1),
-      topo: topoDaCopa(a),
-    }));
+    this.lugarDaFolha = new Float32Array(this.cfg.folhas.max * 2);
     this.chuva = this.criarChuva();
     this.neve = this.criarNeve();
     this.folhas = this.criarFolhas();
@@ -340,13 +315,11 @@ export class Particulas {
   }
 
   /**
-   * Troca as copas usadas pela cobertura (folha nasce/abafa sob a árvore).
-   *
-   * No mundo em chunks a vegetação é da JANELA, não do mapa fixo: o `main`
-   * chama isto a cada deslocamento com as árvores da janela nova. As posições
-   * são de MUNDO, as mesmas do foco da câmera.
+   * Troca as copas da janela: a chuva e a neve abafam sob elas e as folhas
+   * caem delas. O `main` chama isto a cada deslocamento da janela e quando uma
+   * cratera tira árvores. As posições são de MUNDO, as mesmas do foco da câmera.
    */
-  definirCopas(lista: readonly { x: number; z: number; raio: number; topo?: number }[]): void {
+  definirCopas(lista: readonly CopaDaFolha[]): void {
     this.copas.length = 0;
     this.grade = null;
     for (const a of lista) {
@@ -354,9 +327,27 @@ export class Particulas {
         x: a.x,
         z: a.z,
         raio: Math.max(0, a.raio),
-        topo: Number.isFinite(a.topo) ? (a.topo as number) : 0,
+        topo: a.topo,
+        chao: a.chao,
       });
     }
+    this.soltarFolhas();
+  }
+
+  /** Põe cada folha na copa dela: o pé (o chão da árvore) e a altura da queda. */
+  private soltarFolhas(): void {
+    const max = this.cfg.folhas.max;
+    this.copaDaFolha = distribuirFolhas(max, this.copas, this.copaDaFolha);
+    const geo = this.folhas.mesh.geometry;
+    const pe = geo.getAttribute('position') as THREE.BufferAttribute;
+    const alto = geo.getAttribute('aAlto') as THREE.BufferAttribute;
+    this.copaDaFolha.forEach((c, i) => {
+      pe.setXYZ(i, c.x + this.lugarDaFolha[i * 2] * c.raio, c.chao, c.z + this.lugarDaFolha[i * 2 + 1] * c.raio);
+      alto.setX(i, Math.max(0, c.topo - c.chao));
+    });
+    pe.needsUpdate = true;
+    alto.needsUpdate = true;
+    geo.computeBoundingSphere();
   }
 
   /** E3: cobertura de copa (0..1) num ponto de cena, a mesma das partículas. */
@@ -408,7 +399,7 @@ export class Particulas {
 
     this.aplicar(this.chuva, inten.chuva * (1 - 0.55 * copa), this.cfg.chuva.limiar, 6);
     this.aplicar(this.neve, inten.neve * (1 - 0.35 * copa), this.cfg.neve.limiar, 1);
-    this.aplicar(this.folhas, inten.folhas, 0.02, 1);
+    this.aplicar(this.folhas, this.copaDaFolha.length ? inten.folhas : 0, 0.02, 1);
 
     // Ventania: a folha voa mais — mais desvio, mais rodopio e queda mais
     // rápida (senão ela só balança no lugar).
@@ -714,39 +705,28 @@ export class Particulas {
   private criarFolhas(): Sistema {
     const { max, queda, tamanho } = this.cfg.folhas;
     const pos = new Float32Array(max * 3);
-    const base = new Float32Array(max * 3);
+    const alto = new Float32Array(max);
     const fase = new Float32Array(max);
-    const cor = new Float32Array(max * 3);
+    const cor = new Float32Array(max * 3).fill(1);
     const giro = new Float32Array(max);
     const rnd = sorteio(3307);
-    const n = this.copas.length;
     for (let i = 0; i < max; i++) {
-      const a = n > 0 ? this.copas[i % n] : { x: 0, z: 0, raio: 1, topo: 3 };
-      const ang = rnd() * Math.PI * 2;
-      const r = a.raio * Math.sqrt(rnd());
-      const x = a.x + Math.cos(ang) * r;
-      const z = a.z + Math.sin(ang) * r;
       // A folha nasce na copa da árvore dela e cai dali (sem caixa: ela não
       // vagueia pelo mapa, então não aparece "colada" na frente das copas).
-      base[i * 3] = x;
-      base[i * 3 + 1] = a.topo;
-      base[i * 3 + 2] = z;
-      pos[i * 3] = x;
-      pos[i * 3 + 1] = a.topo;
-      pos[i * 3 + 2] = z;
+      // Qual árvore é, `soltarFolhas` diz a cada troca de janela.
+      const ang = rnd() * Math.PI * 2;
+      const r = Math.sqrt(rnd());
+      this.lugarDaFolha[i * 2] = Math.cos(ang) * r;
+      this.lugarDaFolha[i * 2 + 1] = Math.sin(ang) * r;
       fase[i] = rnd();
-      cor[i * 3] = 1;
-      cor[i * 3 + 1] = 1;
-      cor[i * 3 + 2] = 1;
       giro[i] = 0.4 + rnd() * 1.8;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('aBase', new THREE.BufferAttribute(base, 3));
+    geo.setAttribute('aAlto', new THREE.BufferAttribute(alto, 1));
     geo.setAttribute('aFase', new THREE.BufferAttribute(fase, 1));
     geo.setAttribute('aCor', new THREE.BufferAttribute(cor, 3));
     geo.setAttribute('aGiro', new THREE.BufferAttribute(giro, 1));
-    geo.computeBoundingSphere();
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uTempo: { value: 0 },
@@ -761,7 +741,7 @@ export class Particulas {
         uMapa: { value: texturaFolha() },
       },
       vertexShader: `
-        attribute vec3 aBase;
+        attribute float aAlto;
         attribute float aFase;
         attribute vec3 aCor;
         attribute float aGiro;
@@ -778,21 +758,23 @@ export class Particulas {
         varying vec3 vCorP;
         varying float vAlpha;
         void main() {
-          float topo = aBase.y;
-          float ciclo = topo + 0.3;
-          float y = topo - mod(aFase * ciclo + uQuedaFase, ciclo);
+          // "position" é o pé (o chão da árvore); a queda vai de aAlto até ele.
+          float ciclo = aAlto + 0.3;
+          float y = aAlto - mod(aFase * ciclo + uQuedaFase, ciclo);
           float s = aFase * 6.2831853;
           float balanco = 0.55 + 0.7 * uVentoForca;
-          vec3 p = vec3(
-            aBase.x + sin(uTempo * 0.9 + s) * balanco + uVento.x * (0.25 + 0.45 * uVentoForca),
+          vec3 voo = vec3(
+            sin(uTempo * 0.9 + s) * balanco + uVento.x * (0.25 + 0.45 * uVentoForca),
             y,
-            aBase.z + cos(uTempo * 0.7 + s * 1.7) * balanco + uVento.y * (0.25 + 0.45 * uVentoForca)
+            cos(uTempo * 0.7 + s * 1.7) * balanco + uVento.y * (0.25 + 0.45 * uVentoForca)
           );
           vAng = uTempo * aGiro * (1.0 + uVentoForca) + s;
           vCorP = aCor * uLuz * (0.08 + 0.92 * uLuzForca * uLuzForca);
-          float faseQueda = clamp(y / max(topo, 0.001), 0.0, 1.0);
+          float faseQueda = clamp(y / max(aAlto, 0.001), 0.0, 1.0);
           vAlpha = uOpacidade * smoothstep(0.0, 0.06, faseQueda) * (1.0 - smoothstep(0.95, 1.0, faseQueda));
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          // O voo entra depois da vista: somado ao pé, longe da origem ele
+          // andaria aos passos do float32 (1/128 u a 100 mil células).
+          gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0) + modelViewMatrix * vec4(voo, 0.0));
           gl_PointSize = uTamanho;
         }
       `,

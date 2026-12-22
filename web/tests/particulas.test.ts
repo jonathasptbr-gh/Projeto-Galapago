@@ -5,7 +5,6 @@ import {
   intensidadesDe,
   larguraPingo,
   pingosDeChuva,
-  topoDaCopa,
   type ParticulasConfig,
 } from '../src/particulas_view';
 import { criarNuvens } from '../src/nuvens';
@@ -71,20 +70,6 @@ describe('intensidade das partículas', () => {
     const vendaval = intensidadesDe(clima({ vento: 2.0 }), 2).folhas;
     expect(vendaval).toBeGreaterThan(calmo);
     expect(vendaval).toBeLessThanOrEqual(1);
-  });
-});
-
-describe('topo da copa (onde as folhas nascem)', () => {
-  it('segue a espécie e a escala', () => {
-    expect(topoDaCopa({ especie: 'mata' })).toBeCloseTo(3.9, 6);
-    expect(topoDaCopa({ especie: 'arvoreta' })).toBeCloseTo(2.3, 6);
-    expect(topoDaCopa({ especie: 'betula', escala: 2 })).toBeCloseTo(11.4, 6);
-    expect(topoDaCopa({})).toBeCloseTo(3.9, 6);
-  });
-
-  it('espécie desconhecida cai na mata, sem NaN', () => {
-    expect(Number.isFinite(topoDaCopa({ especie: 'salgueiro' }))).toBe(true);
-    expect(topoDaCopa({ especie: 'inexistente' })).toBeCloseTo(3.9, 6);
   });
 });
 

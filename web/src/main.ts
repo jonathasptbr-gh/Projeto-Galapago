@@ -92,7 +92,7 @@ import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, origemDaJanela } from './sim/mapa/gerenciador';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
-import { alturaVisivelPeloTeto, copasDeBuffer } from './sim/mapa/estatico_janela';
+import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { temperaturaMedia } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
@@ -1843,7 +1843,7 @@ function galhoDaCopa(x: number, z: number, i: number): number | null {
   const a = arvores[i] && arvores[i].x === x && arvores[i].z === z ? arvores[i] : arvores.find((v) => v.x === x && v.z === z);
   return a ? galhoDaArvore(resumo, a) : null;
 }
-function definirCopasJunto(lista: readonly { x: number; z: number; raio: number; topo?: number; porte?: number }[]): void {
+function definirCopasJunto(lista: readonly CopaParticula[]): void {
   copasCenario = lista;
   particulas?.definirCopas(lista);
 }
@@ -2665,7 +2665,7 @@ interface ExtrasJanela {
   mapa: MapaGerado;
   /** Quantos selos havia: com um selo novo depois, a troca refaz. */
   selos: number;
-  copas: Array<{ x: number; z: number; raio: number; topo: number }>;
+  copas: CopaParticula[];
   fogo: Fogo;
 }
 
@@ -4325,7 +4325,7 @@ function ligarEntradas(): void {
  * overlays e o laço. O boot da janela procedural entrega `world`, `mundo`,
  * `corpo`, `alvos` e `superficie`; daqui para frente é o jogo.
  */
-function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: number }[]): void {
+function iniciarSistemas(copas?: CopaParticula[]): void {
   if (!world || !mundo || !corpo) return;
   gestos = new Gestos(gestosJson.limiares as never);
   overlays = new Overlays(scene);

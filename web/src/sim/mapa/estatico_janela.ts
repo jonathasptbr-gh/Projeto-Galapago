@@ -237,19 +237,33 @@ export function alturaVisivelPeloTeto(mapa: MapaGerado, x: number, z: number): n
 
 const TRONCO_COPA: Record<string, number> = { mata: 3, tilia: 2.4, betula: 4.8, arvoreta: 1.4, salgueiro: 2.6 };
 
-/** Copas para as partículas (cobertura da chuva/neve e altura da folha). */
+/** A copa de uma árvore da janela, para as partículas e o cenário vivo (alturas de cena). */
+export interface CopaParticula {
+  x: number;
+  z: number;
+  raio: number;
+  topo: number;
+  chao: number;
+  porte: number;
+}
+
+/** Copas para as partículas (cobertura da chuva/neve e a queda da folha). */
 export function copasParaParticulas(
   vegetacao: VegetacaoMapa,
   chaoEm?: (x: number, z: number) => number,
-): { x: number; z: number; raio: number; topo: number; porte: number }[] {
-  return vegetacao.arvores.map((a) => ({
-    x: a.x,
-    z: a.z,
-    raio: a.raio * 2.2 * (a.largura ?? 1),
-    topo: (chaoEm ? chaoEm(a.x, a.z) : alturaDoNivel(a.nivel)) + (TRONCO_COPA[a.especie] ?? 3) * (a.porte ?? 1),
-    // R18c: o porte da árvore (o raio do tronco em pé sai dele, `contato.raioDoTroncoEmPe`; o esquilo sobe na casca).
-    porte: a.porte ?? 1,
-  }));
+): CopaParticula[] {
+  return vegetacao.arvores.map((a) => {
+    const chao = chaoEm ? chaoEm(a.x, a.z) : alturaDoNivel(a.nivel);
+    return {
+      x: a.x,
+      z: a.z,
+      raio: a.raio * 2.2 * (a.largura ?? 1),
+      topo: chao + (TRONCO_COPA[a.especie] ?? 3) * (a.porte ?? 1),
+      chao,
+      // R18c: o porte da árvore (o raio do tronco em pé sai dele, `contato.raioDoTroncoEmPe`; o esquilo sobe na casca).
+      porte: a.porte ?? 1,
+    };
+  });
 }
 
 function alturaDoNivel(nivel: number): number {
@@ -257,20 +271,20 @@ function alturaDoNivel(nivel: number): number {
 }
 
 /**
- * M-L8: as copas das partículas da janela (x, z, raio, topo por árvore), com
+ * M-L8: as copas das partículas da janela (`CopaParticula`, 6 números por árvore), com
  * o chão visível do mapa já com os selos do pedido.
  */
 export function copasDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): Float64Array {
   const lista = copasParaParticulas(vegetacao, (x, z) => alturaVisivel(mapa, x, z));
-  const out = new Float64Array(lista.length * 5);
-  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo, c.porte], i * 5));
+  const out = new Float64Array(lista.length * 6);
+  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo, c.chao, c.porte], i * 6));
   return out;
 }
 
 /** As copas de `copasDaJanela` de volta em objetos. */
-export function copasDeBuffer(b: Float64Array): { x: number; z: number; raio: number; topo: number; porte: number }[] {
-  const out: { x: number; z: number; raio: number; topo: number; porte: number }[] = [];
-  for (let i = 0; i < b.length; i += 5) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3], porte: b[i + 4] });
+export function copasDeBuffer(b: Float64Array): CopaParticula[] {
+  const out: CopaParticula[] = [];
+  for (let i = 0; i < b.length; i += 6) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3], chao: b[i + 4], porte: b[i + 5] });
   return out;
 }
 
