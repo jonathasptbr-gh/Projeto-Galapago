@@ -4,9 +4,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** MA1 (montanha alta); CB1; CB2; CB3. **Aprovados, conforme vagar:** CB4; o CB5, por último (água, nunca junto da MA1). As 13 decisões da lista da caça (D1 a D13): aprovadas como recomendadas.
+- **Em andamento:** MA1 (montanha alta); CB1; CB2; CB3; CB4. **Aprovados, conforme vagar:** o CB5 (água, nunca junto da MA1); depois, os RT do Acabamento. As 13 decisões da lista da caça (D1 a D13): aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
+- A gerência abre até **5 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4** (operador, 2026-12-22). Nunca duas nos mesmos arquivos.
 
 ## Decisões pendentes
 
@@ -48,10 +48,19 @@ O esqueleto existe: necessidades, barra, comer, beber, dormir, frio, perigo e ca
 
 ## Acabamento — fila única, ao lado do esqueleto
 
-Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum. Cada lote que precisa de medida traz a sua etapa ABBA no TESTE DE GPU.
+Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum. Cada lote que precisa de medida traz a sua etapa ABBA no TESTE DE GPU. Os RT reúnem os [pedidos](conceito/README.md#estacionamento) do Estacionamento e entram depois das correções (CB).
 
 | # | item | o que entrega |
 |---|------|---------------|
+| RT1 | **Bichos** (R25, R28, R34) | peixes que somem nos juncos, borboletas em grupo nas flores, esquilo que corre e entra no tronco como esquilo, asas dos pássaros redesenhadas. Depois do CB3 |
+| RT2 | **Câmera, tempo e contato** (R24, CAM1b, R26, R29, R31) | câmera deslocada para o lado da corrida, segundo toque que a pausa, tempo parado e para trás, furo nas copas, menos esbarrão. O modo foco sai no CB1. Depois do CB1 e do CB5 |
+| RT3 | **Vento e som** (R22, R30) | vento como vapor fino, uma mecânica só com as folhas no ar; água mais baixa e sons dos animais da área. Depois do CB4 |
+| RT4 | **Plantas** (R2, R21, R23, R27, R39, R40, DS13, DS18) | menos samambaia e mais grama alta, sub-bosque que inclina no vento, sombra das moitas, caule nas flores, folha larga com nervura. Depois da MA1 |
+| RT5 | **Árvore caída** (R36, R37) | touceira, tronco e copa refeitos com as peças da árvore em pé, e a cratera de onde saiu. Depois do RT4 |
+| RT6 | **Outono e inverno na flora** (R32, R35) | folhas secas no chão, se o peso permitir; só perdem a folha as espécies que perdem. Depois do RT4 |
+| RT7 | **Água: retoques** (R20, R33, DS9, DS10, DS11) | espuma na correnteza, vitória-régia que reage, V do rastro, poça na grama, margem que segue o chão; em opção desligada. Depois do CB5 |
+| RT8 | **Relevo do mapa todo** (R38, DS12) | morros, barrancos e ravinas fora da montanha, abrindo espaço para tocas e cavernas. Pede conceito com o operador antes; depois da MA3 |
+| RT9 | **Publicação e abertura** (DS5, DS15, DS19) | publicar só depois dos e2e; flora em binário, que abre mais rápido; canal de teste separado, a decidir com o operador. Depois do CB2 |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 
@@ -73,7 +82,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 
 | # | item | o que entrega |
 |---|------|---------------|
-| 11 | **Saúde completa** | a barra no desenho final, linguagem corporal (medo, vontades, personalidade), cargas de salvamento ocultas e raras |
+| 11 | **Saúde completa** | a barra no desenho final, linguagem corporal (medo, vontades, personalidade), cargas de salvamento ocultas e raras; o resumo da vida na morte (R16) |
 | 12 | **Adaptação completa** | arquétipo pelo filtro do ambiente vivido, relatório que escolhe a forma do corpo, espécie variável, ritmo real das fases |
 | 13 | **Elementos** | build refazível vinda de comida rara num lugar certo (e caça); antes, decidir a fase em que entra e rever a [tabela](conceito/nucleo.md#elementos) |
 | 14 | **Sintonia** | a IA domina o corpo: os instintos dele cedem conforme a sintonia (necessidade atendida, sinal coerente, tempo de convivência), até o controle direto; treino pelo uso |
@@ -89,9 +98,8 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve permanente na calota |
 | GL3 | **Flora por faixa** | espécies frias já modeladas postas por faixa; linha de árvore; tundra |
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente; gelo fino quebra; rio menor no frio |
-| GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido |
-| GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola |
-| GL7 | **Faixas quentes** (futuro) | estepe, deserto, savana; pede rever o modelo de globo |
+| GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
+| GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
 | MA1 | **Montanha alta, com paredões e pedras** (em curso) | ~120 u, ~20 % em penhasco com um gigante de ~30 u, rocha com relevo na parede, pedras por zona; na opção MONTANHA ([conceito](conceito/montanha.md#próxima-fatia-montanha-alta-e-com-volume)); nunca junto de outro lote de água, relevo ou flora |
 | MA2, MA3 | **Formações; vida e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; depois musgo, plantas frias, tom da altitude e silhueta do lobo |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera a MA3 e o E6 |
@@ -101,18 +109,17 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | # | item | o que entrega |
 |---|------|---------------|
 | 5b | **Revisão visual da neve** | levantar com capturas (chão, copas, flora, água, criatura, céu, partículas, transições) e corrigir; a chuva é a referência |
-| 21 | **Calibragem visual** | passada única sobre luz, paleta, neblina, partículas, UI, feedback e som (caçador, interface e música, que faltam); ataca o Estacionamento de uma vez |
-| 22 | **Otimização final** | o que sobrar do acabamento, com a fauna e a criatura na conta: 60 fps no celular alvo; propostas DS1 a DS4 do Estacionamento |
+| 21 | **Calibragem visual** | passada única sobre luz, paleta, neblina, partículas, UI, feedback e som (caçador, interface e música, que faltam); com o R3 e o que sobrar dos RT |
+| 22 | **Otimização final** | o que sobrar do acabamento, com a fauna e a criatura na conta: 60 fps no celular alvo; propostas DS1 a DS4, DS6, DS7 e DS14 do Estacionamento |
 
 ## Estacionamento
 
-Ideias e retoques que apareceram no meio do caminho ficam no [Estacionamento](conceito/README.md#estacionamento), fora desta lista. Não é fila: revê-se quando uma camada fecha. Retoque de gosto vai para o item 21; ideia de mecânica, para a revisão do músculo.
+O detalhe de cada pedido fica no [Estacionamento](conceito/README.md#estacionamento), com o item daqui que o faz. Observação sobre a etapa recém-entregue vira uma rodada de ajuste dentro dela; desejo novo vai para o Estacionamento, nunca para o meio da fila, até a gerência o encaixar num item com o operador.
 
 ## Regras da lista
 
 - O operador aprova; a gerência transforma em lote; a sessão mexe só na linha do próprio item, que sai no commit que publica, e nas das sobras do lote.
 - **Bug × retoque:** em Bugs entra só o que quebra a leitura ou a função (planta na rocha, animal preso, coisa flutuando); retoque de gosto vai para o Estacionamento. Bug que bloqueia o jogo passa na frente de tudo.
-- Observação sobre a etapa recém-entregue vira uma rodada de ajuste dentro dela; desejo novo vai para o Estacionamento, nunca para o meio da fila.
 
 ## Fora do roadmap (confirmados)
 
