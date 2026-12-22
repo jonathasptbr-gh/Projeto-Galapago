@@ -6,7 +6,7 @@ import { subirAte } from './subir_atributo';
 import { criarUniformesPassagem, ligarVentoPorte } from './flora_vento';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { CenarioVivo, DEFS_CENA, maxPlantasCena, raioDoTroncoEm, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
+import { CenarioVivo, DEFS_CENA, maxPlantasCena, meiaLarguraNaCasca, pontoNaCasca, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
 import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, facesDoIcosaedro, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho } from './bichos_forma';
 import { GRAMA_SOME } from './sim/grama_lote';
 import { smoothstep } from './sim/rng';
@@ -215,6 +215,8 @@ export interface CenarioVivoView {
    * seres no próximo quadro (antes a flor ficava no ar sobre a cratera).
    */
   chaoMudou(): void;
+  /** B62: a lista de árvores mudou; os esquilos relêem os troncos. */
+  troncosMudaram(): void;
   /**
    * AC19: monta as manchas e a rasteira em volta de `(x, z)` de uma vez (a
    * abertura, atrás da tela de carregamento): o 1º quadro do jogo já as acha.
@@ -246,7 +248,7 @@ const PARTE_CENA = { ico: 0, esquilo: 1, esquiloMove: 2, buraco: 3 } as const;
  */
 export const PISO_ESQUILO = 0.5;
 /** R18e: o raio do buraco na casca (m) e quanto o esquilo encolhe dentro dele (fração do tamanho que sobra). */
-export const BURACO = { raio: 0.075, encolhe: 0.35 } as const;
+export const BURACO = { raio: 0.075, encolhe: 0.35, cabe: 0.8 } as const;
 
 /**
  * R18e: a malha única das formas do cenário — o icosaedro (raio 1), o
@@ -670,14 +672,13 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     const or = orientacaoDoEsquilo(s, t);
     // A altura do chão no pé do tronco (não ao lado, onde o chão pode ser outro).
     const yChao = or.noTronco ? alturaSer(s, s.trX, s.trZ, m, 0.3) : alturaSer(s, s.x, s.z, m, 0.3);
-    const ca = Math.cos(s.ang), sa = Math.sin(s.ang);
     if (s.buraco > 0.01 && nf < MAX_FORMAS) {
       // O círculo escuro na casca, do lado em que ele sobe, logo abaixo do 1º galho; aparece e some crescendo/encolhendo.
-      const rb = raioDoTroncoEm(s.trR, s.trG) + 0.012;
+      const b = pontoNaCasca(s, s.trG, 0.012);
       const k = smoothstep(0, 1, s.buraco);
-      o.position.set(s.trX + ca * rb, yChao + s.trG, s.trZ + sa * rb);
+      o.position.set(b.x, yChao + s.trG, b.z);
       o.rotation.set(0, -s.ang, 0);
-      o.scale.setScalar(BURACO.raio * k);
+      o.scale.setScalar(Math.min(BURACO.raio, BURACO.cabe * meiaLarguraNaCasca(s, s.trG)) * k);
       o.updateMatrix();
       formas.setMatrixAt(nf, o.matrix);
       formas.setColorAt(nf, c.setHex(COR.buraco));
@@ -696,9 +697,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     let x = s.x, y: number, z = s.z;
     if (or.noTronco) {
       // Os pés na casca (o corpo da sim fica a 7 cm dela), o corpo para fora.
-      const r = raioDoTroncoEm(s.trR, s.sobe) + 0.012 - s.toca * 0.05;
-      x = s.trX + ca * r;
-      z = s.trZ + sa * r;
+      ({ x, z } = pontoNaCasca(s, s.sobe, 0.012 - s.toca * 0.05));
       y = yChao + s.sobe;
     } else {
       y = yChao + (correndo ? Math.abs(Math.sin(t * 13)) * 0.06 : 0);
@@ -832,6 +831,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       versaoDesenhada = -1;
       versaoPreparo = -1;
     },
+    troncosMudaram: () => sim.troncosMudaram(),
     antecipar(x, z, posicao, m) {
       sim.prepararManchas(x, z, m, posicao);
       refazerPlantas({ x, z, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false }, m, Infinity);

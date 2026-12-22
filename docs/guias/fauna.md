@@ -150,7 +150,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 **Esquilo:** foge de quem chega, de bicho que foge perto e de abalo. Ninguém o pega.
 
-- Corre até a casca do tronco, do lado em que está, e sobe colado nela até logo abaixo do primeiro galho da árvore real (`galhoDaArvore`). Ali entra num **buraco** que aparece e some.
+- Corre até a casca do tronco, do lado em que está, e sobe colado nela até logo abaixo do primeiro galho. A casca (`cascaDaArvore`) e o galho (`galhoDaArvore`) são os da malha desenhada, com o porte, o giro e a curva da árvore. Ali entra num **buraco** que aparece e some.
 - Seguro, sai pelo mesmo buraco, desce de cabeça para baixo e volta em arrancadas com pausas.
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
@@ -164,13 +164,14 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo.test.ts`, `ac19_picos_cpu.test.ts` e `r17_detalhe_cenario.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo.test.ts`, `ac19_picos_cpu.test.ts` e `r17_detalhe_cenario.test.ts`; a casca, `esquilo_casca.test.ts`.
 
 **Armadilhas:**
 
 - Inseto grande demais foi recusado pelo operador: destaque é cor, não tamanho.
 - O esquilo já subiu a uma altura fixa e saía pelo topo da árvore baixa. O limite é o galho da árvore.
-- Aberto no [roadmap](../ROADMAP.md#bugs): B62 (esquilo erra o tronco).
+- O raio do contato (`raioDoTroncoEmPe`) é bem maior que o tronco desenhado: por ele, o esquilo subia no ar.
+- Quem muda a lista de árvores avisa (`troncosMudaram`, em `definirCopasJunto`): sem isso o esquilo sobe na árvore que a cratera tirou.
 
 ## Caçadores (E4b-1)
 
