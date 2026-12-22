@@ -254,15 +254,15 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
   let ultimoJ: { x: number; z: number } | null = null;
 
   /** Os filhotes e a manada (`Cacadores.grupos`), com ou sem o caçador. */
-  const desenharGrupo = (v: CorpoCacador, grupo: readonly Membro[], m: MundoDoPerigo): void => {
-    for (const f of v.cria) f.visible = false;
-    for (const b of v.manada) b.visible = false;
+  const desenharGrupo = (v: CorpoCacador, grupo: readonly Membro[], dt: number, m: MundoDoPerigo): void => {
+    const vistos = new Set([...v.cria, ...v.manada].filter((o) => o.visible));
+    for (const o of vistos) o.visible = false;
     for (const w of grupo) {
       const o = (w.cria ? v.cria : v.manada)[w.k];
       if (!o) continue;
       const pulo = w.andando ? Math.abs(Math.sin(tempo * 11 + w.k)) * 0.07 : w.cria ? 0 : Math.abs(Math.sin(tempo * 1.3 + w.k)) * 0.02;
       o.position.set(w.x, m.altura(w.x, w.z) + (w.cria ? 0.14 : 0.42) + pulo, w.z);
-      o.rotation.y = -w.rumo;
+      o.rotation.y = vistos.has(o) ? virarPara(o.rotation.y, -w.rumo, dt, 0.12) : -w.rumo;
       o.visible = true;
     }
   };
@@ -271,7 +271,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
     const v = vistas[esp];
     const antes = v.g.visible;
     v.g.visible = !!c && c.estado !== 'ausente';
-    desenharGrupo(v, cacadores.grupos[esp], m);
+    desenharGrupo(v, cacadores.grupos[esp], dt, m);
     desenharZona(v, c && c.estado !== 'ausente' ? c.ataque : null, m);
     if (!c || c.estado === 'ausente') return;
     const herb = esp === 'herbivoro';

@@ -182,12 +182,40 @@ describe('r2_fauna-4 — os casos vizinhos', () => {
     }
   });
 
-  it('o membro cuja vaga na roda cai na água espera no seco', () => {
+  it.each([1, 1.5, 2])('com água a %f m do lugar, o grupo fica no seco e anda sem soluços', (agua) => {
     const { cs } = com('herbivoro', 42, { cria: true });
-    const q: ConsultasCacador = { ...Q, livre: (x) => x < 1.5 };
-    for (let t = 0; t < 120; t += 1 / 30) {
+    const q: ConsultasCacador = { ...Q, livre: (x) => x < agua };
+    const andava = new Map<object, boolean>();
+    let trocas = 0;
+    for (let t = 0; t < 180; t += 1 / 30) {
       cs.passo(1 / 30, 1, jog({ x: -40 }), q);
-      if (t > 5) for (const m of cs.grupos.herbivoro) expect(m.x).toBeLessThan(1.5);
+      for (const m of cs.grupos.herbivoro) {
+        expect(m.x).toBeLessThan(agua);
+        if (andava.has(m) && andava.get(m) !== m.andando) trocas++;
+        andava.set(m, m.andando);
+      }
+    }
+    // (duas voltas da roda, cinco membros: umas poucas mudanças de vaga)
+    expect(trocas).toBeLessThan(60);
+  });
+
+  it.each(SEMENTES)('semente %i: se ele para de fugir, os que já tinham ido voltam de fora da vista', (semente) => {
+    for (const foge of [6.2, 12]) {
+      const { cs, c } = com('herbivoro', semente, { cria: true });
+      const j = jog({ x: 5 });
+      cs.passo(1 / 30, 1, j, Q);
+      cs.ferir('herbivoro', 'fogo');
+      const segue = (): JogadorCacador => {
+        const d = Math.hypot(c.x - j.x, c.z - j.z);
+        if (d > 2) Object.assign(j, { x: j.x + ((c.x - j.x) / d) * (5.8 / 30), z: j.z + ((c.z - j.z) / d) * (5.8 / 30) });
+        return j;
+      };
+      const antes = estalos(cs, 'herbivoro', foge, 1, Q, segue);
+      c.vida = 1.4;
+      cs.ferir('herbivoro', 'mordida');
+      expect(c.estado).toBe('aviso');
+      expect([...antes, ...estalos(cs, 'herbivoro', 20, 1, Q, () => j)]).toEqual([]);
+      expect(cs.grupos.herbivoro).toHaveLength(2 + DC.herbivoro.manada);
     }
   });
 });

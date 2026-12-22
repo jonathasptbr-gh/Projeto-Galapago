@@ -252,6 +252,8 @@ export interface Cacador extends Andante {
   correndo: boolean;
   /** O empurrão em curso: o deslocamento inteiro (m) e há quanto tempo (s) começou. */
   empurrao?: { x: number; z: number; t: number };
+  /** O grupo já nasceu com ele: quem faltar depois (fugiu) volta de fora da vista. */
+  comGrupo?: boolean;
   /** E4b-2: a comida que ele foi comer (disputa ou cedida). */
   alvoComida: TipoOferta | null;
   /** E4b-2: tempo com ela escondida (perde a pista), com ela inalcançável (desiste). */
@@ -543,27 +545,32 @@ export class Cacadores {
     const quer = [...Array.from({ length: c.cria ? FILHOTES : 0 }, (_, k) => ({ cria: true, k })), ...Array.from({ length: manada }, (_, k) => ({ cria: false, k }))];
     if (g.length !== quer.length) {
       // (junto dele, que pode estar vindo de longe do lugar)
-      g = this.grupos[esp] = quer.map((v) => {
-        const p = this.noGrupo(v, c, manada);
-        return g.find((m) => m.cria === v.cria && m.k === v.k)
-          ?? { ...v, ...p, ...(q.livre(p.x, p.z) ? {} : { x: c.x, z: c.z }), andando: false };
+      g = this.grupos[esp] = quer.flatMap((v): Membro[] => {
+        const ja = g.find((m) => m.cria === v.cria && m.k === v.k);
+        if (ja) return [ja];
+        const p = this.noGrupo(v, c, manada, q);
+        const em = c.comGrupo ? this.foraDaVista(p, j, q) : p;
+        return em ? [{ ...v, ...p, ...em, andando: false }] : [];
       });
+      c.comGrupo = true;
     }
     for (const m of g) {
-      const p = this.noGrupo(m, c.lugar, manada);
+      const p = this.noGrupo(m, c.lugar, manada, q);
       const falta = Math.hypot(p.x - m.x, p.z - m.z), passo = this.d[esp].vel_trote * dt;
       m.andando = falta > Math.max(passo, 0.1);
-      // (o lugar dele na roda caiu na água ou numa pedra: espera ao lado)
-      if (falta < 1.5 && !q.livre(p.x, p.z)) m.andando = false;
-      else if (!m.andando) Object.assign(m, p);
+      if (!m.andando) Object.assign(m, p);
       else moverContornando(m, p.x - m.x, p.z - m.z, passo, q);
     }
   }
 
-  /** O lugar de um membro na roda em volta de `em`: os filhotes juntos, a manada mais aberta. */
-  private noGrupo(m: Pick<Membro, 'cria' | 'k'>, em: { x: number; z: number }, manada: number): { x: number; z: number; rumo: number } {
+  /** O lugar de um membro na roda em volta de `em`: os filhotes juntos, a manada mais aberta; onde há água ou pedra, mais para dentro. */
+  private noGrupo(
+    m: Pick<Membro, 'cria' | 'k'>, em: { x: number; z: number }, manada: number, q: ConsultasCacador,
+  ): { x: number; z: number; rumo: number } {
     const a = m.cria ? m.k * Math.PI + this.tempo * 0.2 : (m.k / manada) * Math.PI * 2 + this.tempo * 0.05;
-    const r = m.cria ? 0.7 : 2.2 + m.k * 0.7;
+    const cheio = m.cria ? 0.7 : 2.2 + m.k * 0.7;
+    const f = [1, 0.75, 0.5, 0.25].find((v) => q.livre(em.x + Math.cos(a) * cheio * v, em.z + Math.sin(a) * cheio * v)) ?? 0;
+    const r = cheio * f;
     return { x: em.x + Math.cos(a) * r, z: em.z + Math.sin(a) * r, rumo: m.cria ? a : a + Math.PI / 2 };
   }
 
@@ -664,6 +671,7 @@ export class Cacadores {
         c.x = de.x;
         c.z = de.z;
         c.vida = Math.max(c.vida, e.vida * 0.6);
+        c.comGrupo = false;
         this.mudar(c, aVista ? 'recuar' : 'ronda', null);
         r.eventos.push(`${c.especie}:voltou`);
       }
