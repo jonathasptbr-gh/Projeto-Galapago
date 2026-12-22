@@ -891,6 +891,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     chaoMudou(onde) {
       alturas.clear();
       if (onde) {
+        sim.relevoMudou();
         // As poucas plantas dali são relidas no próximo quadro, sem repartir: antes ficavam no ar.
         edicoes.push(onde);
         // (com a lista inteira ainda por reler, segue repartido; o segundo selo do quadro não cancela o primeiro)

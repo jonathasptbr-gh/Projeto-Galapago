@@ -258,6 +258,9 @@ interface CelulaCena {
 /** Os seres que seguem a água. */
 const DA_AGUA: ReadonlySet<EspecieCena | null> = new Set<EspecieCena | null>(['vagalume', 'libelula']);
 
+/** DS18: por quanto tempo (s) as manchas são revistas depois de uma cratera ou aterro: a água leva um tempo para encher ou secar. */
+export const REVER_MANCHAS_S = 45;
+
 /**
  * Os seres e as manchas em volta da criatura. `passo` a cada quadro; `refazer`
  * monta o anel (chamado sozinho a cada `refaz_s`).
@@ -279,6 +282,8 @@ export class CenarioVivo {
   private refazS = 0;
   private conferirTroncos = false;
   private chaveRefeita = '';
+  /** DS18: até quando (relógio da sessão) as manchas são revistas mesmo com ela parada. */
+  private reverAte = -1;
   /** R18: o relógio da sessão (s), os queimados (id → quando voltam) e o fogo. */
   private relogio = 0;
   private readonly fora = new Map<string, number>();
@@ -389,12 +394,17 @@ export class CenarioVivo {
     this.refazerManchas(x, z, m, posicao);
   }
 
+  /** DS18: o relevo mudou, e a água leva um tempo para encher ou secar: as manchas são revistas até ela assentar. */
+  relevoMudou(): void {
+    this.reverAte = this.relogio + REVER_MANCHAS_S;
+  }
+
   private refazerManchas(x: number, z: number, m: MundoCena, posicao: number): void {
     const M = this.defs.manchas;
     const cel = M.celula_m, r = M.raio_m;
     // Só refaz quando muda a célula dela ou a posição na roda (a virada anda devagar).
     const chave = `${Math.floor(x / cel)},${Math.floor(z / cel)},${Math.round(posicao * 200)}`;
-    if (chave === this.chaveRefeita) return;
+    if (chave === this.chaveRefeita && this.relogio >= this.reverAte) return;
     this.chaveRefeita = chave;
     const achadas: { d: number; plantas: Planta[] }[] = [];
     const floridos: { x: number; z: number; flores: Planta[] }[] = [];
@@ -413,8 +423,10 @@ export class CenarioVivo {
       if (plantas.length + a.plantas.length > maxPlantasCena(this.defs)) break;
       for (const p of a.plantas) plantas.push(p);
     }
-    this.plantas = plantas;
     this.floridos = floridos;
+    // A mancha pronta devolve as mesmas plantas: a mesma lista não pede desenho novo.
+    if (plantas.length === this.plantas.length && plantas.every((p, n) => p === this.plantas[n])) return;
+    this.plantas = plantas;
     this.versaoPlantas++;
   }
 

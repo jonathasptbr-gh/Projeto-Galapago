@@ -171,8 +171,8 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
 
-- **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira. Na cratera e no aterro só as dali são relidas, no mesmo quadro.
-- **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
+- **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira. Na cratera e no aterro só as dali são relidas, no mesmo quadro, e as manchas são revistas por `REVER_MANCHAS_S`, enquanto a água assenta.
+- **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
 **Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.
 
