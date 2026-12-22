@@ -90,7 +90,7 @@ Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o S
 
 Arquivos: `preparo_boot.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer_troca.ts`, `malhas_vazias.ts`
 
-1. A [abertura](mundo.md#semente-e-abertura-s1) decide a semente; o asset da flora carrega e o resumo dele vai ao Worker.
+1. A [abertura](mundo.md#semente-e-abertura) decide a semente; o asset da flora carrega e o resumo dele vai ao Worker.
 2. O Worker prepara os 25 chunks (`pedirPreparoDoBoot`) enquanto a thread principal gera mapa, `Mundo`, superfície, água e fogo e faz as geometrias da flora.
 3. A cena só monta as malhas, em fatias (`FATIA_BOOT_MS`). O mesmo Worker segue vivo no streaming, já quente.
 4. Sem Worker, com erro ou sem resposta em `LIMITE_BOOT_MS`, a thread principal faz tudo.
@@ -118,7 +118,7 @@ Arquivos: `armazenamento.ts`, `arquivos.ts`
 
 - Todo acesso a `localStorage` passa por [`armazenamento.ts`](../../web/src/armazenamento.ts): o navegador pode recusar já na leitura do objeto. Sem armazenamento, o jogo abre e a escolha vale só na visita.
 - No mundo de ensaio (`?ensaio=1`) nada é gravado nem apagado. Escolha visual do jogador se lê por `lerEscolhaDoJogador`, que lá devolve o padrão.
-- O que é save: [edições do relevo](mundo.md#edição-e-persistência) e [vida da criatura](criatura.md). O resto é preferência, com prefixo `galapago-`.
+- O que é save: [edições do relevo](mundo.md#edições-do-relevo-e-save) e [vida da criatura](criatura.md). O resto é preferência, com prefixo `galapago-`.
 - Dado e modelo de `public/` se pedem por `urlDoArquivo`, que põe o `?v=<hash>` da versão.
 
 ## Painel de opções
@@ -136,7 +136,7 @@ As categorias são os `<details class="grupo">` de [`index.html`](../../web/inde
 | CONTROLE E CÂMERA | câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
 | SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md) |
 | TEMPO E CLIMA | acelerador e clima | [clima](clima.md) |
-| MUNDO E SAVE | trocar semente, apagar edições | [mundo](mundo.md#semente-e-abertura-s1) |
+| MUNDO E SAVE | trocar semente, apagar edições | [mundo](mundo.md#semente-e-abertura) |
 | TELEPORTE | levar a um lugar ou disparar um momento | [medição](medicao.md#teleporte) |
 | MEDIÇÃO E TESTES | painel debug, testes, registro | [medição](medicao.md) |
 

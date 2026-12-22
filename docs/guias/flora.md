@@ -90,7 +90,7 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
   cor **e** normal por vértice. Samambaia: frondes em arco com folíolos de um
   triângulo, escuros no raque e claros na ponta, normais de cúpula (352
   triângulos), em 4 grupos de duas frondes vizinhas
-  ([L15](#samambaia-em-frondes-na-passagem-l15-b28)). Rocha: quatro anéis com chanfro antes do topo,
+  ([malha](#samambaia-e-sub-bosque-em-grupos-rígidos)). Rocha: quatro anéis com chanfro antes do topo,
   base escura, topo claro, musgo em parte delas (56). Tronco caído: 8 lados
   com chanfro nas pontas, topo de madeira com anel, tocos quebrados e musgo
   (191). Normais de quina por `suavizar` (`SUAVE`: vinco e peso da faceta).
@@ -260,170 +260,20 @@ Conceito fechado com o operador em 2026-12-17. Regra e consultas em [caidas](../
 - **Testar** (fixo desde o R19): ⚙ › TELEPORTE › LUGARES: **LEVAR À CAÍDA
   RECENTE / ANTIGA**.
 
-## Vento e passagem na taboa, samambaia e sub-bosque (L13, B24)
+## Samambaia e sub-bosque em grupos rígidos
 
-Pedido do operador (2026-12-14): as malhas baixas da flora balançam e abrem
-na passagem do animal como os cartões da beira do
-[V1](agua.md#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16). Em
-[flora_vento](../../web/src/flora_vento.ts), com as mesmas contas puras
-([vento_porte](../../web/src/sim/vento_porte.ts),
-[passagem](../../web/src/sim/passagem.ts)).
+A regra do giro está no [clima](clima.md#passagem-na-vegetação); aqui, a malha.
 
-- **Um material por forma** (`makePlantaMaterial`): taboa (`beira`),
-  samambaia e planta do sub-bosque deixam o material de folha comum
-  (`makeLeafMaterial`, vaivém fixo) e ganham cada uma o seu. Não há chamada
-  de desenho a mais, porque cada malha já era um `InstancedMesh`: são só três
-  programas no lugar de um. Rocha e caído não mudam (casca); copa, tronco
-  e frutos não abrem na passagem e leem a brisa rígidos desde o
-  [V3b](agua.md#copas-na-lei-da-altura-v3b).
-- **Vento por porte** (`PORTES.taboa` 0,17 / teto 0,34; `samambaia` 0,2 /
-  0,16; `sub_bosque` 0,09 / 0,12): brisa, cristas da rajada e tremor, a ponta
-  anda `flexivel` × a altura da planta no mundo (a altura da malha × a escala
-  da instância).
-- **Passagem**: cada vértice consulta as amostras da passada no próprio ponto
-  (dobra por contato), abre para fora e volta em ~1 s, sem trilho. Abertura
-  (`FORMAS_FLORA`): taboa 0,3 u; a samambaia do estilo
-  gira em frondes desde o [L15](#samambaia-em-frondes-na-passagem-l15-b28)
-  (0,26 u fica só para a histórica, sem grupos) e o sub-bosque em hastes
-  desde o [V3b](#sub-bosque-em-hastes-na-passagem-v3b) (0,16 u fica para
-  malha sem grupos). Os
-  uniformes são os mesmos da grama (`mundo_chunks` passa os da grama; o
-  `main` os enche a cada quadro).
-- **Peso do vértice** (`plantaPeso` no shader): (o maior entre a fração da altura
-  e a fração do raio da malha)^1,5. Assim a taboa dobra pela altura, a fronde
-  deitada da samambaia pela distância ao centro, e o pé fica preso. As
-  medidas (taboa 1,65 × 0,68 u; samambaia 0,7 × 1,25; sub-bosque
-  1,05 × 0,68) são conferidas contra as malhas no teste.
-- A volta ao espaço local projeta nas colunas da matriz (a instância só gira
-  em Y e escala), sem `inverse()` por vértice.
-
-Custo (render por software, build local, semente 42, junto da lagoa em
-153,206 com uma passada viva, mediana de 20 quadros, A/B alternado): antes
-2 283 e 2 116 ms, depois 2 244 e 2 245 ms (dentro do ruído); 714 282
-triângulos e 326 draw calls nos dois. Teste:
-[`flora_vento_l13.test.ts`](../../web/tests/flora_vento_l13.test.ts). Não
-verificado: o balanço em movimento e o FPS no aparelho.
-
-## Plantas baixas no sopro do pulo, contínuas (B50f)
-
-Pedido do operador (2026-12-18): "as plantas menores estão sendo afetadas
-pelo vento do pulo de forma instantânea [...] mais orgânicas e fluidas como
-as árvores [...] são mais leves, como folhas, então seu movimento é mais
-rápido que as árvores, mas deve ser mais contínuo". Vale para todas as
-plantas baixas: grama (cerda, lâmina, cartão), beira (capim, junco,
-ciperácea, moita da beira e da mata), flora (samambaia, sub-bosque, moitas
-F2, taboa), flores da grama e rasteira do cenário vivo.
-
-- **A causa:** a ponta (`soproPonta`) lia a crista do
-  [B38](../../web/src/sim/sopro.ts) (`soproEm`), uma gaussiana que corre a
-  partir da linha do bote. Perto da linha ela já nascia em cima da planta (no
-  1º quadro, meio caminho do máximo: o tranco); a idade apagava a onda
-  inteira em 1,7 s por cima do balanço; e o `uSopro` tem uma vaga, então o
-  pulo novo fazia a planta voltar de uma vez (o B50e só tratou as árvores).
-- **Onda e mola** ([sopro_baixo](../../web/src/sim/sopro_baixo.ts),
-  `curvaBaixa`): a onda anda a 3,2 m/s; quando chega ao ponto, a planta dobra
-  em meia onda até o máximo em 0,22 s (sai e chega parada) e volta por uma
-  mola (período 0,55 s, amortecimento 0,28) que começa no próprio pico:
-  passa ~40 % do outro lado, ~16 %, ~6 % e assenta em ~1,5 s; um apagar
-  suave (1,4–1,9 s) zera o resto. As quedas por distância e por chegada são
-  as do B38, fixas por ponto. O tronco da árvore chega ao pico em ~1,2 s: a
-  planta baixa é ~5× mais rápida.
-- **Sopros somam** (`SoprosBaixos`, a regra do `herdar` do B50e): o sopro
-  de agora e os que perderam a vaga do `uSopro` vão ao `uSoproBaixo` (5
-  vagas, 2 `vec4` cada, os vivos primeiro); cada curva sai parada, então a
-  soma é contínua em posição e velocidade. Com pulos a cada ~0,3 s (mais de
-  4 vivos), o mais velho sai apagando em 0,3 s na vaga de reserva. O teto
-  da ponta ficou macio (`tetoBaixo`: linear até 75 % do teto, depois encosta
-  sem quina). A flor e a rasteira (`soproFlor`, [flor_vento](../../web/src/sim/flor_vento.ts))
-  usam a mesma conta (antes, a mola do B41 com só o sopro mais novo).
-- **Uniforme:** `UNIFORME_SOPRO_BAIXO` em [flora_vento](../../web/src/flora_vento.ts),
-  o mesmo objeto na grama, na flora e na rasteira; o `main` chama
-  `SOPROS_BAIXOS_JOGO.passo` depois do `dadosDoSopro`. Árvores, copas,
-  cortinas e vento visível não mudam (seguem no `uSopro` e no campo do B50c).
-
-Custo: a curva depende da chegada em cada ponto, então fica no vértice; a CPU
-só envelhece e empacota os sopros (< 1 µs por quadro, medido em Node). Sem
-sopro, o laço para no 1º teste de uniforme, como antes. Por sopro vivo, a
-conta (distância à linha + `cos` ou `exp`·`sin`) medida em JS custa ~0,74×
-a crista de antes; com 5 vivos (pulos a cada 0,4 s), ~3,7×, só enquanto
-eles vivem (um pulo isolado: ≤ 3,6 s). +10 `vec4` de uniforme no vértice.
-Teste: [`b50f_plantas_baixas.test.ts`](../../web/tests/b50f_plantas_baixas.test.ts)
-(curva, GLSL traduzido = TS, atraso pela distância, 2, 4 e 6 pulos sem degrau
-de posição nem de velocidade, assenta, uniformes ligados). Não verificado: o movimento no aparelho (S24) e o
-FPS com pulos seguidos.
-
-## Samambaia em frondes na passagem (L15, B28)
-
-Pedido do operador (2026-12-14): a samambaia grande abria como uma lupa
-passando por cima (cada vértice empurrado no próprio ponto). Agora as 8
-frondes da malha do estilo formam **4 grupos de duas vizinhas** e cada grupo
-**gira inteiro pela base**, sem deformar. Regra pura em
-[`sim/fronde`](../../web/src/sim/fronde.ts) (o shader é gerado dela); o
-vento por porte (`ventoPorte`, regra do V2/V2b; resposta pela altura no
-[V2c](agua.md#resposta-à-brisa-pela-altura-v2c)) soma depois do giro.
-
-- **Malha**: `samambaiaEstilo` grava, além da geometria de antes (idêntica),
-  `fr` (o grupo de cada triângulo), `frondes` (o centro M de cada grupo,
-  relativo ao pivô) e `pivo` (0; 0,06; 0 — a base comum das frondes). O jogo
-  vira isso no atributo `aFronde` (vec4: M e o y do pivô; `atributoFronde`
-  em `flora_vento`), trocado junto com posição, cor e normal quando o estilo
-  chega. A samambaia histórica do `flora.json` leva zeros e fica com a dobra
-  por vértice do L13.
-- **Giro**: a passada é consultada em dois pontos do eixo do grupo
-  (`FRONDE_AMOSTRAS` 0,6 e 1,6 × M). A parte do empurrão **de lado** vira o
-  grupo em torno da vertical, para longe do animal, e balança de volta com a
-  mola; a parte **ao longo do eixo** deita o grupo para fora (sempre para
-  baixo: o animal em cima da fronde a aperta contra o chão, e as amostras dos
-  dois lados dele não se anulam). O ângulo vai até `FRONDE_GIRO` 0,6 rad
-  (~34°) e some com a vida da passada (1,6 s), sem trilho.
-- **Rígido no mundo**: o giro (Rodrigues) é feito no mundo e o deslocamento
-  volta ao local projetado nas colunas da instância, então vale com qualquer
-  giro em Y e escala, inclusive não uniforme.
-
-Custo: os mesmos 352 triângulos, nenhuma instância nem draw call a mais;
-grupos 0 → 4; um vec4 por vértice a mais (1 056 vértices × 16 B ≈ 17 KB por
-malha, 3 malhas); `flora_estilo.json` 2 050 289 → 2 052 758 B. Por vértice da
-samambaia, a dobra (1 consulta à passada) dá lugar a 2 consultas do grupo e
-um Rodrigues — o laço das amostras só roda perto do animal. Teste:
-[`fronde_l15.test.ts`](../../web/tests/fronde_l15.test.ts) (4 grupos de
-2 frondes vizinhas com o centro certo; o atributo; o texto do shader). Conferido no navegador (SwiftShader):
-as 62 malhas de samambaia da semente 42 levam os grupos e o programa
-compila. Não verificado: a abertura em movimento e o FPS no aparelho.
-
-## Sub-bosque em hastes na passagem (V3b)
-
-Pedido do operador (2026-12-14): "a outra planta de mesmo porte pode ser
-aplicada ao mesmo método da samambaia". É a planta do sub-bosque
-(`Sub_bosque_*`, 1,0–1,08 × 0,68 u, ao lado da samambaia de 0,7 × 1,25 u —
-conferido nas malhas). Antes ela dobrava por vértice (L13); agora abre como a
-[samambaia do L15](#samambaia-em-frondes-na-passagem-l15-b28): grupos rígidos
-que giram pela base, sem trilho, e voltam com a mola da passada.
-
-- **Malha** (`hastesDoSubBosque` em `tools/flora/geometry.mjs`): a planta são
-  7 hastes de pé (`SUB_BOSQUE_HASTES`), cada uma com duas folhas, todas do
-  mesmo pé (`SUB_BOSQUE_PIVO` 0, 0, 0). Cada haste com as folhas é um grupo
-  (17 triângulos). O gerador (`sub_bosque`) grava `fr`, `frondes` (o centro
-  de cada haste) e `pivo`, como a `samambaiaEstilo`; o `cli.mjs --pack` aplica
-  a mesma regra às malhas históricas do `flora.json`, que vêm do mesmo
-  gerador e na mesma ordem — a geometria não muda. O jogo lê isso no
-  `aFronde` (`comFrondes` inclui `Sub_bosque_`).
-- **Giro, ajustado à forma** ([`sim/fronde`](../../web/src/sim/fronde.ts),
-  `frondeGiro` e `frondeGiroDePe` no shader): a fronde deitada da
-  samambaia gira em torno da vertical e deita sempre para fora; a haste de pé
-  **tomba no rumo do empurrão** somado nas duas amostras do eixo, `w = up ×
-  Σp × FRONDE_GIRO` (até 0,6 rad). Ao lado do animal a haste tocada tomba
-  para longe dele (mesmo quando ele vem por fora: tomba por cima do pé); com
-  o animal em cima, cada haste recebe o empurrão para fora do lado dela e a
-  touceira se abre deitada em volta dele. O vento por porte soma depois.
-
-Custo: os mesmos 119 triângulos por malha, nenhuma instância nem chamada de
-desenho a mais; um vec4 por vértice (357 × 16 B ≈ 5,7 KB por malha, 3
-malhas); `flora.json` 2 988 691 → 2 989 973 B. Por vértice, 2 consultas à
-passada no lugar de 1 (o laço das amostras só roda perto do animal). Teste:
-[`v3b_copa_subbosque.test.ts`](../../web/tests/v3b_copa_subbosque.test.ts)
-(7 hastes de pé com o pivô no pé, o pack é a regra; o atributo; o texto do
-shader). Não verificado: a abertura em movimento e o FPS no
-aparelho.
+- **Samambaia:** as 8 frondes formam 4 grupos de duas vizinhas. O gerador
+  (`samambaiaEstilo`) grava o grupo de cada triângulo, o centro de cada grupo e
+  o pivô (a base comum); o jogo os lê no atributo `aFronde`.
+- **Sub-bosque:** 7 hastes de pé (`SUB_BOSQUE_HASTES`), cada uma com duas folhas
+  e todas do mesmo pé (`hastesDoSubBosque` em `tools/flora/geometry.mjs`). O
+  `cli.mjs --pack` aplica a mesma regra às malhas históricas do `flora.json`.
+- Malha sem grupos leva zeros no atributo e dobra vértice a vértice.
+- As medidas de cada forma (`FORMAS_FLORA`) são conferidas contra as malhas em
+  [`flora_vento_l13.test.ts`](../../web/tests/flora_vento_l13.test.ts): malha
+  nova com outra altura pede mudar as duas.
 
 ## Frutos nas árvores (item 2, F1)
 
@@ -552,36 +402,10 @@ e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
   tufos soltos. Folha mais estreita. Copa do estilo 810 → 1 672 cartões;
   tronco + copa (2 491) segue abaixo da mata. A oficina prova que todo
   raminho nasce num galho e toda folha toca um galho ou raminho.
-- **Pêndulo das cortinas** ([pendulo](../../web/src/sim/pendulo.ts),
-  [pendulo_view](../../web/src/pendulo_view.ts)): a oficina grava por
-  vértice da cortina a queda abaixo do galho, o comprimento e a fase (`p` da
-  malha → atributo `aPendulo`). A copa do salgueiro tem material próprio
-  (`copaSalgueiro`: a copa comum mais o pêndulo; o salgueiro já era um
-  grupo próprio, então nenhuma chamada de desenho a mais). A ponta anda
-  `PORTE_CORTINA.flexivel` × o comprimento × o vento por porte do V1/V2
-  (o **sopro de brisa** e a **rajada no ponto** — os mesmos que deitam a
-  grama, V2b —, vento forte e tremor; fora de um sopro a cortina fica quase
-  parada, como a grama), até o teto, com ritmo de pêndulo (÷ √comprimento),
-  e cada ponto anda em proporção à queda e sobe no arco. Num sopro a
-  cortina anda várias vezes o tremor da copa. Desde o V2c a resposta ao
-  sopro é o pêndulo amortecido pela altura
-  ([guia do vento](agua.md#resposta-à-brisa-pela-altura-v2c)); desde o
-  B50c o vento das mechas é o do campo das árvores (`dobraCortina`,
-  [vento_arvores](../../web/src/sim/vento_arvores.ts)), e o ritmo ÷ √ℓ faz a
-  cortina longa balançar mais devagar.
-  **AC12** (operador, 2026-12-17: as cortinas reagiam pouco): por cima da
-  inclinação, a ponta **vai e volta sempre** (`pendVai` no shader) no ritmo
-  do pêndulo, com amplitude `0,045 + 0,16 × vento` do comprimento, em que
-  o vento é a rajada no ponto + a parte forte do fundo + 0,6 × o sopro do
-  bote (teto 1,8); com vento entra um segundo harmônico mais rápido. Na
-  brisa é curto e lento; na rajada e no sopro, largo. Cada mecha tem a
-  fase dela (atraso entre as mechas). O **sopro do bote** empurra a mecha
-  para fora da linha do bote (o rumo da onda, não o do vento), com a onda
-  do B38 (crista e volta) atrasada 0,05–0,35 s por mecha
-  (`pendSopro` no shader). O deslocamento todo fica no
-  teto de 0,8 u (a folga do recorte). A conta mora só no shader; os testes
-  conferem o texto dele ([`b50e_vento_continuo.test.ts`](../../web/tests/b50e_vento_continuo.test.ts),
-  [`b50c_vento_arvores.test.ts`](../../web/tests/b50c_vento_arvores.test.ts)).
+- **Pêndulo das cortinas** ([clima](clima.md#cortinas-do-salgueiro)): a oficina
+  grava por vértice da cortina a queda abaixo do galho, o comprimento e a fase
+  (`p` da malha → atributo `aPendulo`). A copa do salgueiro tem material
+  próprio (`copaSalgueiro`), sem chamada de desenho a mais.
 - **Custo** (plano da flora da janela inteira, perfil F1, copas de cartões;
   outra medida que a do T2, que contava por chunk): 42/96,144 1 772 651 →
   1 836 439 triângulos (74 salgueiros); 42/0,0 195 016 → 208 808; 7/48,48

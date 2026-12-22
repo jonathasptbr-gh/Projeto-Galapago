@@ -17,12 +17,12 @@ núcleo está no [conceito](../conceito/nucleo.md).
   desníveis ([contato e pulo automático](#contato-e-pulo-automático-r7)). Caminho curto anda; longo trota; após a rota há inércia e,
   após descanso, autonomia. Na lama cada pata do modelo deixa a marca onde
   pousa: os ossos dos pés são lidos depois do clipe
-  ([água](agua.md#pegadas-na-lama-p1)); nadando (água acima de `PROF_NADO`)
+  ([clima](clima.md#pegadas-na-lama)); nadando (água acima de `PROF_NADO`)
   a pata não marca o leito. A regra vale para qualquer animal.
   O clipe de marcha anda no ritmo da velocidade real do corpo (passo ~1,6×,
   galope ~1,7× na velocidade de jogo) e a pata no apoio fica presa no chão,
   com a perna dobrando até ela (L17,
-  [água](agua.md#pegadas-na-lama-p1)); a velocidade de jogo não mudou. O terreno freia a marcha: neve funda −35%, lama
+  [água](agua.md#a-pata-não-desliza-no-apoio-l17b30)); a velocidade de jogo não mudou. O terreno freia a marcha: neve funda −35%, lama
   do banhado −25% ([água](agua.md#pântano-completo-r4)) e, na água, o vau.
 - **Toque, marca e habilidades (E2b):** o toque só vale num alvo válido e
   **marca**; com um inimigo marcado, o toque fora de tocável **atira** (tiro
@@ -325,46 +325,9 @@ nas receitas `bote`, `fogo` e `agua` de
   `CameraRig.elasticFollow` ignora alvo inválido e leva o foco direto ao
   alvo se ele ficou inválido ou a mais de 40 m (`FOCO_SALTO_M`). Testes em
   [`b36_b37_bote.test.ts`](../../web/tests/b36_b37_bote.test.ts).
-- **Bote = vento:** com VENTO ligado o bote solta o anel de rajadas, agora a
-  2,2 de força (2× um vendaval: VENTANIA multiplica o campo por 2, e a
-  rajada base é 0,55); gasta fome 0,04. **B38:** esse anel (fontes do
-  `Vento`) só mexia o campo da CPU (fogo, partículas); a grama, a flora e as
-  copas leem só bandas, brisas e a força de fundo, então nada se mexia na
-  tela. Agora o bote também solta o **sopro**
-  ([`sim/sopro.ts`](../../web/src/sim/sopro.ts)): uma onda que sai da linha
-  do bote (decolagem ao pouso) a 3,2 m/s, empurra para fora dela até 5,5 m,
-  com um balanço de volta atrás da crista, e some em 1,7 s. Chega a todo
-  material de vento por um uniforme (`uSopro`, dois `vec4`, no
-  `GLSL_VENTO_PORTE`): a grama (cerda, cartão, flor) e a beira (junco,
-  ciperácea, arbusto) dobram a ponta até 0,85 da altura, a taboa, a
-  samambaia e o sub-bosque também, e a copa anda até 0,8 u com o tronco
-  curvando junto (frutos e cortinas do salgueiro acompanham). Sem passe
-  novo. Comparar: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **SOPRO DO
-  BOTE** (1× → 2× → DESLIGADO, que é o de antes). Testes em
-  [`b38_sopro.test.ts`](../../web/tests/b38_sopro.test.ts); capturas em
-  [`docs/estudos/bote/`](../estudos/bote/) (mesmo instante desenhado sem e
-  com o sopro, em 0,35, 0,7 e 1,1 s, e a diferença: só a grama até 5,5 m
-  muda; de cima, numa foto parada, a dobra é discreta).
-  **B41** (operador, 2026-12-17: as árvores saltavam para o lado): a copa e o
-  tronco (e os frutos, que seguem a copa) não seguem mais a crista, e sim
-  uma **mola amortecida** que conta da chegada da crista à árvore
-  (`SOPRO_ARVORE_*` em [`sim/sopro`](../../web/src/sim/sopro.ts), somada pela
-  CPU no campo das árvores desde o B50c, `sim/vento_arvores`: período 2,4 s,
-  amortecimento 0,45, entrada 0,45 s): começa parada, chega ao pico ~0,5 s
-  depois, volta devagar com um balanço de ~20 % do outro lado e assenta em
-  ~3 s. Na copa entra também uma mola mais rápida, a das **folhas**
-  (período 1,1 s, pico em ~0,25 s, até 0,09 u × força): ela
-  começa o movimento e a lenta pesa depois. As duas vão num deslocamento só,
-  porque a copa é rígida (V3b: frutos e topo do tronco andam com ela); as
-  folhas não se mexem cada uma por si. A causa do salto: a crista do B38 já
-  nascia empurrando 30–60 % do pico nas árvores a 1–1,5 m da linha, no
-  primeiro quadro; a mola parte sempre de zero. Força e alcance do B38 iguais; o uniforme vive
-  até 4,6 s (`SOPRO_VIDA_ARVORE`) para a árvore voltar, e a grama segue
-  sumindo em 1,7 s. Limite: um bote novo antes disso troca o sopro, e a
-  árvore que ainda voltava recomeça do zero. Testes em
-  [`b41_arvore_elastica.test.ts`](../../web/tests/b41_arvore_elastica.test.ts)
-  (a vida do uniforme) e [`b50b_empurrao.test.ts`](../../web/tests/b50b_empurrao.test.ts)
-  (a curva do empurrão que o campo soma).
+- **Bote = vento:** com VENTO ligado, o bote solta o
+  [sopro](clima.md#sopro-do-bote-e-do-pulo), que a tela mostra, e um anel de
+  rajadas de força 2,2 no campo da CPU (fogo e partículas); gasta fome 0,04.
 - **Segurar parado = cratera** à frente (3 células), com recarga de 0,8 s;
   gasta fome 0,04.
 - **Correr = água:** correndo (sprint ou cauda) com ÁGUA ligada, no seco ela
@@ -498,8 +461,8 @@ Regra pura em [`sim/contato.ts`](../../web/src/sim/contato.ts)
   **corrida acelerada** (sprint ou a cauda) não há folga: ela **esbarra** no
   tronco (evento `esbarrao:arvore`, uma vez por árvore). B48: o esbarrão
   **para o animal e desfaz o caminho** (`rota:cancelada`; o jogador traça de
-  novo) e **não gera vento**: só aquela árvore balança, isolada, pela mola do
-  B41 (`UNIFORME_BATIDA` em [`sim/sopro.ts`](../../web/src/sim/sopro.ts), que a CPU soma no campo das árvores; duas vagas,
+  novo) e **não gera vento**: só aquela árvore balança, isolada ([clima](clima.md#sopro-do-bote-e-do-pulo);
+  `UNIFORME_BATIDA` em [`sim/sopro.ts`](../../web/src/sim/sopro.ts), que a CPU soma no campo das árvores; duas vagas,
   raio 0,9 m da base; só a copa, o tronco e os frutos a leem — a grama, a
   flora e o vento visível não). Os frutos que caem são do
   [E3c](#frutos-em-destaque-e-derrubar-e3c). Pedra, tronco caído e ponte

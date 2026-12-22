@@ -1,42 +1,65 @@
-# Mundo — mapa, relevo e janela
+# Mundo — geração, janela, precisão, semente e edições
 
-## Regra e desenho
+O mundo inteiro sai de uma semente, sem borda e sem mar: a mesma semente dá o mesmo lugar em qualquer ordem de visita. A cena mostra uma janela dele, que anda com a criatura.
 
-[`sim/mapa/`](../../web/src/sim/mapa/) gera o mesmo mundo pela semente,
-independentemente da ordem dos chunks; [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts)
-monta a cena. O mundo não tem borda nem mar: o limite ±2²⁰ células valida
-entrada por URL/save. Há 32 px por célula na simulação, chunks de 16×16 e
-janela de 5×5 chunks (80×80). A
-[`semente.ts`](../../web/src/sim/mapa/semente.ts) lê `?semente=`/`?seed=` e
-`?x=&z=` (origem alinhada a 16); sem semente no link, a
-[tela de abertura](#semente-e-abertura-s1) pergunta. A partida começa na margem seca do lago da
-bacia que contém a origem ([`inicio.ts`](../../web/src/sim/mapa/inicio.ts));
-a [`janela.ts`](../../web/src/sim/mapa/janela.ts) monta o conteúdo de cada
-janela e procura nela uma célula andável de reserva.
+Rios, lagos e a beira estão na [água](agua.md); árvores, plantas e grama, na [flora](flora.md); a temperatura por lugar, no [clima](clima.md#temperatura).
 
-[`campo.ts`](../../web/src/sim/mapa/campo.ts),
-[`chunk.ts`](../../web/src/sim/mapa/chunk.ts),
-[`hidrografia.ts`](../../web/src/sim/mapa/hidrografia.ts) e
-[`relevo.ts`](../../web/src/sim/mapa/relevo.ts) calculam bacias, rios, lagos,
-pântano, biomas e alturas contínuas (não degraus desenhados), com a geometria
-das bacias em [`bacia.ts`](../../web/src/sim/mapa/bacia.ts), o ruído por hash
-em [`ruido.ts`](../../web/src/sim/mapa/ruido.ts) e os pesos de bioma de cada
-célula em [`habitat.ts`](../../web/src/sim/mapa/habitat.ts);
-[`regiao.ts`](../../web/src/sim/mapa/regiao.ts) dá o mesmo conteúdo para
-qualquer retângulo de células. O chão usa
-[`altura_jogo.ts`](../../web/src/sim/mapa/altura_jogo.ts) e
-[`relevo_chunk.ts`](../../web/src/sim/mapa/relevo_chunk.ts); a
-[malha](../../web/src/terreno_relevo_view.ts) tem 2 segmentos por célula,
-sem paredes verticais e com pesos de material de borda orgânica; a água
-fixa corresponde a lagos e rios, não ao antigo mar. [`mundo.ts`](../../web/src/sim/mundo.ts) aplica colisão,
-travessia e altura: encostas transitáveis até 45°, lentas de 35° a 45°;
-paredões acima disso barram subida, com salto automático para ressalto curto.
-A vegetação por bioma e POIs são gerados em
-[`vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts) (espécie F1 em
-[`flora_f1.ts`](../../web/src/sim/mapa/flora_f1.ts), grama por chunk em
-[`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts)); árvores não nascem em
-água ou declive excessivo. Pântano mais comum, lentidão e neblina baixa são
-**futuro**, não código presente ([roadmap](../ROADMAP.md)).
+## Medidas
+
+- 1 célula = 1 unidade de cena = `PX` px da simulação. Chunk de `TAMANHO_CHUNK` células, janela de `CHUNKS_JANELA` × `CHUNKS_JANELA` chunks (80×80 células).
+- ±`LIMITE_COORDENADA` células é só a faixa em que a conta é segura: valida URL e save, não é borda do mundo.
+- `sim/mapa/` é puro: tudo sai de (coordenada, semente), sem estado de quem perguntou antes.
+
+## Campo, bacias e biomas
+
+Arquivos: `sim/mapa/campo.ts`, `sim/mapa/bacia.ts`, `sim/mapa/ruido.ts`, `sim/mapa/habitat.ts`, `sim/mapa/chunk.ts`, `sim/mapa/regiao.ts`
+
+- **Bacias** ([`bacia.ts`](../../web/src/sim/mapa/bacia.ts)): o plano se parte em regiões de cerca de `PASSO_BACIA` células, cada uma com um fundo e um divisor. O fundo guarda o lago; o divisor sobe para a serra.
+- **Elevação** (0 a 1) vem da posição na bacia mais ruído, nunca abaixo de `PISO`: não existe fundo de mar. O nível de jogo vai de 1 a 8 (`nivelContinuo`).
+- **Bioma**, nesta precedência: serra pela altitude, pântano onde há banhado, margem pela distância à água, e floresta ou campo pela umidade. O banhado fica junto da água: o anel inteiro do lago nas bacias de pântano, trechos baixos da beira nos outros lagos, deltas e brejos de baixada.
+- **Rótulos antigos no código:** `montanha` é a serra, `planicie` é o campo e `oceano` é a água fixa (lago e rio), não um mar.
+- **`habitat.ts` é a única porta** dos pesos de bioma: flora, fauna e chão leem dali, e por isso concordam na fronteira. A exceção é a mata só pelo clima, sem a água (`mataEm`, na beira, e a escolha do início).
+- [`chunk.ts`](../../web/src/sim/mapa/chunk.ts) gera um chunk; [`regiao.ts`](../../web/src/sim/mapa/regiao.ts) dá o mesmo conteúdo para qualquer retângulo.
+
+**Armadilhas:**
+
+- O ruído é hash inteiro (`ruido.ts`), sem `Math.sin`: seno muda entre aparelhos e a semente deixaria de ser a mesma.
+- Há três hashes: `hash2` (mapa), `sementeDaCelula` (grama e fogo) e o das brisas. Parecem repetidos; trocar um pelo outro muda o que cada semente mostra.
+- Mudar o gerador muda o chão sob as edições guardadas: sobe `VERSAO_GERADOR` ([save](#edições-do-relevo-e-save)).
+- Regra de mundo se prova em várias sementes e janelas, nunca numa coordenada.
+
+## Início da partida
+
+Arquivos: `sim/mapa/inicio.ts`
+
+Sem vida salva nem canto no link, a criatura começa na margem seca do lago da bacia da origem, do lado oposto à chegada dos rios e, entre os candidatos, onde há mais mata por perto.
+
+- O lugar é seco num quadrado de 5×5 células e fica longe do leito dos rios.
+- Se nenhum ponto da margem serve, a busca abre em anéis em volta da origem.
+- `mundo_sementes.test.ts` confere, em sementes fixas e sorteadas, que o começo é seco e que há lago, rios e lagoas em volta.
+
+## Relevo
+
+Arquivos: `sim/mapa/relevo.ts`, `sim/mapa/relevo_chunk.ts`, `sim/mapa/altura_jogo.ts`, `sim/niveis.ts`, `terreno_relevo_view.ts`
+
+Dados: `relevo.json`, `terrenos.json`
+
+- **Altura contínua:** o perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva a elevação à altura em unidades. A base já sai escavada por rios e lagos (`alturaProcedural`).
+- **Malha por chunk:** 2 segmentos por célula, sem parede vertical. Os vértices de fora do chunk (halo) entram só na normal, e a emenda não aparece.
+- **Material:** cada vértice mistura quatro materiais (terra, rocha, chão de mata, campo) por pesos que somam 255. O fragmento recorta a borda com ruído; as cores vêm de [`terrenos.json`](../../dados/terrenos.json).
+- **Uma altura só:** quem precisa do chão chama [`altura_jogo.ts`](../../web/src/sim/mapa/altura_jogo.ts). A conta interpola os mesmos triângulos da malha; interpolar bilinear faria o pé flutuar ou afundar.
+- `baseNaPegada` dá o chão mais baixo sob um objeto largo: tronco e pedra não ficam com o pé no ar na encosta.
+
+## Andar no relevo
+
+Arquivos: `sim/mundo.ts`
+
+A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`mundo.ts`](../../web/src/sim/mundo.ts) a aplica.
+
+- **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus` cai aos poucos até `fator_lento`.
+- **Falésia** (acima de `andar_max_graus`): não se entra nela andando, nem subindo nem descendo: a regra é da inclinação do chão. Quem já está nela (pouso, empurrão) só sai descendo ou de lado.
+- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída e desce qualquer altura; nunca pousa na falésia.
+- **Água** é andável, com vau e nado ([água](agua.md)). Fora da janela não se anda.
 
 ## Streaming dos chunks
 
@@ -53,7 +76,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - **Diagonal:** a troca em x e z juntos também vem pronta: o preparo passa a mirar a janela diagonal.
 - **Parado:** só depois de `QUADROS_PARADO` quadros sem passo de física; um quadro solto sem passo não muda o alvo. A janela que deixa de ser alvo ainda fica por um tempo.
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
-- **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde. Sopro em coordenada de mundo não se rebaseia.
+- **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde (decisão do operador, por enquanto). Sopro em coordenada de mundo não se rebaseia.
 - **Faixa nova** não nasce seca: recebe a película de chuva e a umidade típicas da janela anterior; a cheia e o encharque valem para a janela inteira.
 - **Selo novo** (cratera, aterro) depois do pedido: o chunk que ele alcança (`selosAlcancamChunk`) pede os dados de novo, e o que é da janela se refaz no quadro.
 - **Memória do Worker:** `MemoriaJanela` guarda os chunks do mapa e o campo de relevo da última janela, e o Worker guarda os últimos pares de mapa e vegetação. O que sai para a thread principal é cópia.
@@ -75,127 +98,66 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - O que o Worker entrega é igual ao que a thread principal calcularia: o caminho síncrono e o último recurso dependem disso. Conta nova no Worker ganha teste de paridade (`boot_worker`, `pesos_worker`, `memoria_worker`).
 - Não mover a origem gráfica sem rebasear simulação, rota, traço e água.
 - As bacias da hidrografia têm memória por thread: conta que as pede na thread principal paga o cálculo a frio, dezenas de ms. Mandar o resultado pronto do Worker, como os pesos do relevo.
-- Chunk refeito pode espelhar um cartão de grama diferente: a paridade é do índice na região do pedido. Por isso só se refaz fora da tela.
+- Chunk refeito pode espelhar um cartão de grama diferente: a paridade é do índice na região do pedido. Trocar chunk à vista pede algo que cubra, como a nuvem da cratera.
 - Geração e coordenada global se fazem em números JS, no mundo inteiro; a GPU só recebe coordenada local.
 
-## Temperatura por lugar e escala (GL1)
+## Precisão longe da origem
 
-[`temperatura.ts`](../../web/src/sim/mapa/temperatura.ts) é a porta única da
-**temperatura média por lugar** ([biomas](../conceito/biomas.md), modelo D):
-um desvio em °C, função pura de `(x, z, semente)`. A sobrevivência o lê (o
-frio do lobo e do sono); clima (GL2), flora (GL3) e gelo (GL4) ainda não, e o
-mundo desenhado é o mesmo em toda latitude.
+Arquivos: `origem_render.ts`
 
-- **Latitude:** eixo `z`, equador ameno em `z = 0`, frio para os dois lados.
-  A latitude efetiva é `|z + desvio| / DIST_POLO`, com `DIST_POLO` = 100 000
-  células (~390 bacias, ~8,2 h de trote). O desvio soma dois `fbm` (±8 000 e
-  ±600 células), então a fronteira é uma língua.
-- **Faixas** (fração do polo → ΔT): amena até 0,1875 (ΔT = 0 exato, ~18 750
-  células), temperada fria até −9, boreal até −17, tundra até −25 e, do polo
-  em diante, **calota infinita** a −30. Interpolação linear, contínua e
-  monótona. `faixaDaLatitude` dá o rótulo.
-- **Altitude (GL1b):** esfria por nível de jogo contínuo (`nivelContinuo`)
-  acima do fundo de bacia (nível 2), e a **taxa cresce com o frio da
-  latitude**: `1,5 × fatorAltitude(ΔT_lat)` °C por nível, com
-  `fatorAltitude = 1 + min(1, ΔT_lat / −25)` — 1 na amena, linear no ΔT de
-  latitude, 2× (−3 °C/nível) do fim da tundra em diante. Como o ΔT de
-  latitude já é contínuo, não há degrau entre faixas; a soma é monótona na
-  altitude e na latitude. Motivo (operador, 2026-12-14): a linha de neve e a
-  de árvore descem nas faixas frias e a serra fria fica bem mais nevada (no
-  real o ar frio e seco esfria mais ao subir que o ameno e úmido). Na amena
-  nada muda, bit a bit ([teste](../../web/tests/temperatura.test.ts)). A
-  elevação entra por função (`elevacaoDe`, padrão `elevacao`) ou pronta
-  (`h`), para o relevo poder mudar sem constante espalhada.
+A simulação anda em px locais da janela e o campo em float64: longe da origem, regra e altura são exatas. O problema é a GPU, que faz conta em float32: a 100 000 células a translação da câmera anda em degraus e a imagem treme.
 
-  Topo de uma serra de 8 níveis (6 acima do fundo), nas bordas frias de cada
-  faixa:
+[`origem_render.ts`](../../web/src/origem_render.ts) divide a vista a cada quadro. A translação vai já arredondada em float32 e o resto (menos de 1/256 de célula) entra na projeção: `P·V = P′·V′`, sem mexer em malha. O erro que sobra em cada vértice fica parado, e não treme.
 
-  | Lugar | ΔT latitude | fator | ΔT altitude | topo da serra |
-  |---|---:|---:|---:|---:|
-  | amena | 0 | 1,00 | −9,0 | **−9,0** |
-  | fim da temperada fria | −9 | 1,36 | −12,2 | **−21,2** |
-  | fim da boreal | −17 | 1,68 | −15,1 | **−32,1** |
-  | fim da tundra | −25 | 2,00 | −18,0 | **−43,0** |
-  | calota | −30 | 2,00 | −18,0 | **−48,0** |
+**Conferir:** `?semente=20261130&x=0&z=100000` (a semente é obrigatória; canto múltiplo de 16) abre a janela lá, sem vida salva nessa semente; `origem_flutuante.test.ts` emula a conta em float32.
 
-- **Garantia do início:** a borda da amena menos o maior desvio fica a
-  >10 000 células da origem; em toda semente o início e ±8 192 células em
-  volta têm ΔT de latitude 0 ([teste](../../web/tests/temperatura.test.ts)).
+**Armadilhas:**
 
-### Precisão longe da origem
+- Supõe que a GPU soma a translação por último em `mat4 * vec4`, a ordem do GLSL.
+- Não cobre a sombra do sol, a queda das folhas nem sorteio por posição de mundo no fragmento (cor de folha e grama, grão do chão): esses perdem precisão com a distância. Efeito novo no fragmento usa coordenada local.
 
-A simulação já anda em px locais da janela e o
-campo roda em float64; a janela e a altura a 100 000 células batem como na
-origem. O tremor era da GPU: a cena é montada em coordenada de mundo e, a
-10⁵ células, o float32 arredonda a translação da câmera em passos de 1/128
-de célula. [`origem_render.ts`](../../web/src/origem_render.ts) parte a vista
-a cada quadro: a translação vai à GPU já exata em float32 e o resto (<1/256
-de célula) entra na projeção (`P·V = P′·V′`, nenhuma malha muda). O erro de
-cada vértice fica estático. Provado por emulação float32
-([teste](../../web/tests/origem_flutuante.test.ts)) e no Chromium com
-SwiftShader (borda que andava em degraus de ~10 px num zoom de teste passou a
-andar suave). Supõe que a GPU some a translação por último em `mat4 * vec4`
-(a ordem do GLSL); a sombra do sol e efeitos por posição de mundo no
-fragmento (sorteio de cor de folhas, grama e flores, grão do chão) e a
-queda das folhas continuam com a precisão
-de antes, que piora com a distância da origem. Para conferir longe:
-`?x=0&z=100000` (múltiplos de 16; a janela abre ali).
+## Semente e abertura
 
-## Semente e abertura (S1)
+Arquivos: `abertura.ts`, `sim/mapa/semente.ts`
 
-Antes do boot, [`abertura.ts`](../../web/src/abertura.ts) decide a semente:
+Antes do boot, a [abertura](../../web/src/abertura.ts) decide a semente:
 
-- **Link com semente válida** (`?semente=`/`?seed=`): entra direto, sem tela, e
-  usa o canto `?x=&z=` se houver — o link é "este mundo" e tem prioridade.
-- **Sem semente no link** (o PWA abre assim): a tela de abertura mostra o campo
-  (teclado numérico), preenchido com a última semente usada
-  (`localStorage` `galapago-semente-ultima`; na primeira vez, a padrão
-  20261130), e o botão ALEATÓRIA. ENTRAR abre o mundo no canto do selo de início.
-- **Link com semente inválida**: a tela abre com o aviso, em vez de cair calada
-  na padrão.
+- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, no canto `?x=&z=` se houver (alinhado a 16). Vida salva nessa semente tem prioridade: a janela abre onde a criatura estava e o canto é ignorado.
+- **Sem semente** (o PWA abre assim), a tela traz a última usada (`galapago-semente-ultima`; na primeira vez, `SEMENTE_MUNDO`) e o botão ALEATÓRIA. O canto da URL é ignorado.
+- **Link com semente inválida** abre a tela com o aviso, em vez de cair calado na padrão.
 
-Tela e URL passam pela mesma regra, `normalizarSemente`: inteiro de 0 a
-2147483647, sem espaços nas pontas. Vazio, fração, negativo e acima da faixa
-são recusados (na tela, com aviso; o boot não começa). Depois do boot a URL
-recebe `?semente=&x=&z=`, então recarregar a aba volta ao mesmo mundo. Nas
-opções (engrenagem), a categoria **MUNDO E SAVE** mostra a semente e **TROCAR SEMENTE**
-guarda as edições e volta à tela (a URL perde semente e canto, o resto fica).
-O save continua um por semente: trocar não apaga o de outra.
+Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Depois do boot a URL recebe semente e canto, então recarregar volta ao mesmo mundo.
 
-[`mundo_sementes.test.ts`](../../web/tests/mundo_sementes.test.ts) confere,
-em 6 sementes fixas (com 0 e o máximo) e 4 sorteadas de forma fixa, as
-regras na bacia do início e nas 8 vizinhas: a janela do boot nasce completa
-e com início seco, há lago, rios e lagoas, o rio não sobe de nível, junco e
-taboa ficam só na água ou na borda, e a mesma semente repete janela, rios e
-plantas.
+**TROCAR SEMENTE** (⚙ › MUNDO E SAVE) grava as edições e volta à tela. Há um save por semente: trocar não apaga o de outra.
 
-## Edição e persistência
+## Edições do relevo e save
 
-[`edicao_relevo.ts`](../../web/src/sim/mapa/edicao_relevo.ts) define crateras
-e aterros (máximo 256 edições por save, delta limitado a 1,6). O tiro gera
-cratera **só com habilidades de teste ligadas**; fundo de cratera vira terra,
-remove plantas e recebe escombros. Perto de água, selo pode formar água de
-grade. O selo entra no campo (colisão e altura) no quadro do tiro, mas os
-chunks que ele alcança são montados de novo **nos quadros seguintes**, até
-~4 ms por quadro (`processarRefeitos` em
-[`mundo_chunks.ts`](../../web/src/mundo_chunks.ts)). A grama, o relevo, a
-margem, a lâmina e a flora desses chunks vêm do Worker do streaming (M-L6,
-pedido `soChunks`, com todos os selos); enquanto a resposta não chega o chunk
-espera na fila sem montar, e sem Worker (ou após 8 s) monta tudo na thread
-principal, como antes. A grama de cada chunk é plantada numa região só dele:
-chunks plantados juntos numa região não dão os mesmos cartões. A cena mostra o chunk
-velho até o novo ficar pronto, e a troca só acontece se o velho ainda está
-guardado. Uma nuvem cobre a espera
-([`nuvem_cratera.ts`](../../web/src/sim/nuvem_cratera.ts), desenhada por
-[`nuvem_cratera_view.ts`](../../web/src/nuvem_cratera_view.ts)): poeira e
-torrões em terra, névoa e gotas se o centro do selo está na água; dura
-enquanto algum chunk do selo monta (no mínimo 0,55 s, no máximo 4 s) e some
-em 0,7 s. Armadilha: montar tudo no quadro do tiro trava o jogo; o atraso
-coberto pela nuvem é de propósito. Se o Worker passar de 4 s, o chão velho
-aparece sem nuvem até a troca. As edições ficam em `localStorage`, por semente, via
-[`save.ts`](../../web/src/sim/mapa/save.ts) e
-[`main.ts`](../../web/src/main.ts); há botão **APAGAR EDIÇÕES** nas opções.
-Só grava quando há edição, e um save de build mais novo (versão ou gerador
-acima) é recusado e fica intacto: este build não grava por cima dele.
-Isso não equivale a salvar posição, população, fogo ou toda a história do
-mundo. O desenho de memória G4/G5 ainda é [conceito](../conceito/ecossistema.md).
+Arquivos: `sim/mapa/edicao_relevo.ts`, `sim/mapa/save.ts`
+
+A **cratera** nasce de segurar parado, com a habilidade CRATERA ligada em ⚙ › CONTROLE E CÂMERA ([habilidades](criatura.md#toque-marca-e-habilidades-e2b)). O aterro é o mesmo selo ao contrário; só o código de teste o usa.
+
+- **O selo** (`SELO_RELEVO`) abre a `DISTANCIA_SELO` células à frente. É recusado inteiro, com aviso em ⚙, se sai da janela, se já há `MAX_EDICOES_RELEVO` ou se a soma no centro passaria de `MAX_DELTA_RELEVO`.
+- **No quadro do pedido** mudam altura, colisão (a árvore do fundo já não bloqueia), fogo (terra exposta é aceiro) e água, e a fauna perto se espanta.
+- **Perto de rio ou lago**, o trecho de água fixa em volta vira água de grade e enche a cratera. A cratera não traz água própria.
+- **O desenho vem nos quadros seguintes** (`processarRefeitos`): os chunks alcançados se montam de novo com dados do Worker, poucos ms por quadro, e os do mesmo selo trocam juntos. O chão e as plantas velhas ficam à vista até lá.
+- Se o Worker não responde em `ESPERA_REFEITO_MS`, a thread principal monta.
+- **APAGAR EDIÇÕES** (⚙ › MUNDO E SAVE) pede confirmação e recarrega.
+
+**O save do mundo** ([`save.ts`](../../web/src/sim/mapa/save.ts)) é a lista de selos, em `localStorage`, uma por semente (`galapago-save-<semente>`). O formato ainda exige `posicao` e `edits`, que o jogo não lê. Fogo, plantas comidas e fauna não entram; a vida da criatura tem o [save dela](criatura.md#salvar-a-vida-e5c).
+
+- Sem edição, nada se grava. Falha do armazenamento só avisa no console.
+- **Save de versão mais nova** é recusado e fica protegido: esta versão não grava por cima.
+- **Save de gerador antigo** perde as edições, porque o chão sob elas mudou.
+
+**Armadilhas:**
+
+- Montar os chunks no quadro do selo trava o jogo; o atraso é de propósito e a nuvem o cobre.
+- O chunk refeito pela cratera tem a grama plantada numa região só dele (`gramaPorChunk`); no streaming, o lote é plantado junto. Misturar os dois modos espelha outros cartões.
+
+## Nuvem da cratera
+
+Arquivos: `sim/nuvem_cratera.ts`, `nuvem_cratera_view.ts`, `pontos_dinamicos.ts`
+
+Cobre a espera do chão novo: poeira e torrões em terra, névoa e gotas se o centro do selo está na água. Dura enquanto algum chunk do selo monta, entre o mínimo e o máximo de `TEMPO_NUVEM`, e depois some. Se o Worker passar do máximo, o chão velho aparece sem nuvem até a troca.
+
+[`pontos_dinamicos.ts`](../../web/src/pontos_dinamicos.ts) é a base dos `Points` que mudam a cada quadro, aqui e nos respingos da água: tamanho do ponto em metros, névoa da cena e desenho depois da lâmina.

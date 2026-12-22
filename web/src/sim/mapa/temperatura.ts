@@ -1,7 +1,7 @@
 /**
  * TEMPERATURA MÉDIA POR LUGAR (GL1 do mapa global, 2026-12-14) — a porta única.
  *
- * Guia em `docs/guias/mundo.md#temperatura-por-lugar-e-escala-gl1`. Pelas
+ * Guia em `docs/guias/clima.md#temperatura`. Pelas
  * decisões do operador (GL0), a temperatura média de um lugar é um DESVIO em
  * °C, somado à temperatura do relógio e do clima, que é uma só para o mundo
  * inteiro:

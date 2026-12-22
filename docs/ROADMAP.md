@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada mais muda na tela. Próximo: lote 9, os guias no formato novo, em 5 sessões; a segunda é a dos guias do mundo e do clima (9b).
+- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada mais muda na tela. Próximo: lote 9, os guias no formato novo, em 5 sessões; a terceira é a do guia da água (9c).
 - Até o último lote, cada sessão de lote revisa, publica e abre a seguinte, uma por vez ([decisão 11](revisao/2026-12-19.md#decisões-do-operador-2026-12-19), do operador). Depois, a gerência abre até o número que ele puser aqui.
 - Em paralelo, sem sessão: o operador joga o esqueleto (E6).
 
@@ -38,7 +38,7 @@ Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção
 | B61 | vagalumes aparecem em dia de chuva ou temporal; não devem voar com chuva (operador, 2026-12-20) | microfauna, clima | aberto |
 | B62 | esquilo erra o tronco com frequência e escala no ar (operador, 2026-12-20) | esquilo | aberto |
 | B63 | depois de uma cratera que muda a água, o sapo segue no lugar que secou e a água nova não ganha sapo nem peixe (achado na limpeza) | cenário vivo | reproduzido em Node |
-| B64 | árvore queimada segue soltando folhas, e abafando chuva e neve, até a janela trocar: o fogo não avisa as partículas (achado na limpeza) | fogo, partículas | reproduzido em Node |
+| B64 | árvore queimada segue soltando folhas, e abafando chuva e neve, mesmo depois da troca de janela: o fogo não avisa as partículas (achado na limpeza) | fogo, partículas | reproduzido em Node |
 | B65 | segurar até correr e arrastar o mesmo dedo: ao soltar, ela segue correndo (achado na limpeza) | toque | reproduzido em Node; o operador diz se é defeito |
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
 | B67 | três dedos: solto o que gira a câmera e o que desenha, o próximo toque dá erro e a tela só volta a responder quando todos saem (achado na limpeza; é antigo) | toque | reproduzido em Node |

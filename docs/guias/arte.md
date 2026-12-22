@@ -16,7 +16,7 @@ coxa e canela (`FrontUpperLeg*`/`FrontLowerLeg*`, `BackUpperLeg*`/`BackLowerLeg*
 até ele. Um modelo que troque o lobo precisa desses ossos e de medir a
 velocidade natural dos clipes de marcha (`CLIPE_LOBO_*`), ou o jogo cai
 na marcha de reserva
-([água](agua.md#pegadas-na-lama-p1)).
+([água](clima.md#pegadas-na-lama)).
 
 O visual segue o [estilo-alvo](../conceito/estilo.md) (low poly
 pintado, luz de ilustração), fechado na E8 do

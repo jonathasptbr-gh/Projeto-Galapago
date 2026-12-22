@@ -68,7 +68,7 @@ Seis tipos, cada um com nascimento e morte ([§Documentar](docs/PROTOCOLO-AGENTE
 
 #### Guias
 
-- [web](docs/guias/web.md) (≤200), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤160), [mundo](docs/guias/mundo.md), [água](docs/guias/agua.md), [clima, vento e fogo](docs/guias/clima.md), [flora](docs/guias/flora.md), [criatura e controles](docs/guias/criatura.md), [arte e modelos](docs/guias/arte.md).
+- [web](docs/guias/web.md) (≤200), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤160), [mundo](docs/guias/mundo.md) (≤200), [água](docs/guias/agua.md), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md), [criatura e controles](docs/guias/criatura.md), [arte e modelos](docs/guias/arte.md).
 
 #### Conceito
 
