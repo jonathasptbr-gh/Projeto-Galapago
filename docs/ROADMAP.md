@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** caça a bugs; e a fila de publicação: B60, depois B61 a B64, B67 e B69, depois B53, B57 e B59, B72 e B73. Com o B60 no ar, abre o M0; com vaga, LR2 e LR1.
+- **Em andamento:** caça a bugs; e a fila de publicação: B53, B57 e B59. Com o B60 no ar, abre o M0; com vaga, LR2 e LR1.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -29,16 +29,9 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B59 | enchente: (1) sombra dos juncos cortada nos limites do rio, mesmo com a água plana passando dele; (2) no início do alagamento, barranco de lama destacado entre a margem da enchente (bem azul) e a margem original do rio (operador, 2026-12-20) | enchente, sombra, lama | aberto |
 | B60 | riacho flutuante: as pernas do lobo aparecem abaixo da linha d'água vista de lado; no mesmo lugar, morros cortados (operador, 2026-12-20). A lagoa de baixada guardava o nível de cima depois de o rio descer, e dois aterros se encontravam em degrau | água, relevo | corrigido na opção LAGOA SEM ÁGUA NO AR, desligada; espera o operador aprovar; ao fixar, subir `VERSAO_GERADOR`. Sobram: água no ar onde a lagoa de baixo encosta na de cima (semente 6, -226/-13) e paredes: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u |
-| B61 | vagalumes aparecem em dia de chuva ou temporal; não devem voar com chuva (operador, 2026-12-20) | microfauna, clima | aberto |
-| B62 | esquilo erra o tronco com frequência e escala no ar (operador, 2026-12-20) | esquilo | aberto |
-| B63 | depois de uma cratera que muda a água, o sapo segue no lugar que secou e a água nova não ganha sapo nem peixe (achado na limpeza) | cenário vivo | reproduzido em Node |
-| B64 | árvore queimada segue soltando folhas, e abafando chuva e neve, mesmo depois da troca de janela: o fogo não avisa as partículas (achado na limpeza) | fogo, partículas | reproduzido em Node |
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
-| B67 | três dedos: solto o que gira a câmera e o que desenha, o próximo toque dá erro e a tela só volta a responder quando todos saem (achado na limpeza; é antigo) | toque | reproduzido em Node |
 | B68 | em terreno alto, pedra, tronco caído e galho somem junto com a copa quando a câmera abre a vista em volta dela; deviam ficar (achado na limpeza) | flora, câmera | suspeita: só lido no código |
-| B69 | dormindo pelo toque, ela pode acordar sozinha em poucos segundos: o passeio automático não é barrado (achado na limpeza) | sono | suspeita: só lido no código |
-| B72 | relevo editado: o pássaro volta a pousar no ar onde a cratera tirou a árvore, a flor fica ~0,2 s no ar e, depois de um aterro, as folhas caem até o chão antigo (achado no estudo) | cratera, vida, partículas | reproduzido em Node |
-| B73 | folhas e fogo: conífera solta folha laranja no outono (um teste exige isso); árvore queimada que sai de cena pode voltar queimada depois de o fogo a dar como viva (achado no estudo) | flora, fogo | reproduzido em Node, a saída de cena simulada |
+| B77 | a neve no chão sob a árvore queimada segue rala, como se a copa ainda cobrisse: a exposição é calculada uma vez por janela e o fogo não a avisa (achado no B64) | fogo, superfície | suspeita: só lido no código |
 | B74 | vagalumes e outros pontos crescem com a imagem reduzida, no modo Artístico (achado no estudo) | partículas, estilo | suspeita: só lido no código |
 | B75 | correndo reto contra uma pedra alta, ela às vezes fica presa nela em vez de dar a volta, sem árvore por perto (1 de 257 pedras sorteadas; achado no B70) | contato | reproduzido em Node |
 | B76 | andando sobre um tronco-ponte na hora em que a janela do mapa troca, ela dá o pulinho de subir outra vez: o corpo guarda o tronco da janela velha (achado na confiabilidade) | contato, troca de janela | reproduzido em Node |
