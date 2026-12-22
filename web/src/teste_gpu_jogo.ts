@@ -25,7 +25,7 @@ import { OTIM } from './otim';
 import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
-import { moitasDaMataNoChunk, TRIANGULOS_SOMBRA_MOITA } from './sim/mapa/mancha_contato';
+import { quadrosDaMataNoChunk } from './sim/mapa/mancha_contato';
 import { etapasPintura } from './estilo_pintura';
 import { categoriaDe, type Categoria } from './visibilidade';
 import { foraDaSombra, gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
@@ -348,7 +348,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => trocarOtim({ sombraFragmentoVazio: false }),
     },
     {
-      // AC13: a transição da troca de faixa parada no meio — a flora e a casca
+      // AC13: a transição da troca de faixa parada no meio — a flora e a sombra
       // das moitas da fileira de chunks do meio (5 de 25) com a variante do
       // esmaecer a 0,5 (o descarte pela grade de Bayer). O mapa é redesenhado
       // todo quadro, como na transição. Positivo = quanto o quadro custa a
@@ -501,7 +501,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       // grupo, `userData.fl1`): o grupo desenha as de antes (`count`); o grupo
       // só de camada a mais some. Mede o custo do fator em uso (no 1×, nada).
       // FL1c: e a moita de esconder da mata — os cartões (o shader da beira os
-      // colapsa com `SEM_MOITA_MATA`) e a casca da sombra delas (as últimas da
+      // colapsa com `SEM_MOITA_MATA`) e a sombra delas (as últimas da
       // malha `sombra-moita-beira` do chunk). A moita da beira a mais (FL1) e a
       // rasteira a mais ficam.
       id: 'sub-bosque-fl1',
@@ -518,8 +518,8 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
             const c = /^chunk:(-?\d+),(-?\d+)$/.exec(o.parent?.name ?? '');
             if (c) {
               const casca = o as THREE.Mesh;
-              const total = casca.geometry.getAttribute('position').count;
-              const resto = Math.max(0, total - moitasDaMataNoChunk(Number(c[1]), Number(c[2]), semente) * TRIANGULOS_SOMBRA_MOITA * 3);
+              const total = casca.geometry.index!.count;
+              const resto = Math.max(0, total - quadrosDaMataNoChunk(Number(c[1]), Number(c[2]), semente) * 6);
               cascas.push([casca, resto, casca.visible]);
             }
           }
@@ -643,7 +643,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconder(cena, (o) => o.name === 'mancha-cogumelo'),
     },
     {
-      // R14b: a casca da sombra do sol das moitas da beira (só no passe de sombra; os cartões delas não projetam).
+      // R14b: a sombra do sol das moitas da beira (malha à parte, só no passe de sombra).
       id: 'sombra-moitas-beira',
       rotulo: 'sombra do sol das moitas da beira (R14b)',
       aplicar: () => foraDaSombra(cena, ['moitas']),

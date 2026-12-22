@@ -270,7 +270,7 @@ export class Ceu {
     this.hemi = world.hemi;
     this.dirAlvo = world.sunDir;
     this.sol.castShadow = true;
-    // R14b: a câmera da sombra vê também as malhas só de sombra (a casca das moitas da beira).
+    // R14b: a câmera da sombra vê também as malhas só de sombra (a das moitas da beira).
     this.sol.shadow.camera.layers.enable(CAMADA_SO_SOMBRA);
     this.sol.shadow.radius = this.pal.sombraRaio;
 

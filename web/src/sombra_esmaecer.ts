@@ -13,12 +13,12 @@ import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
  * saía sumia de uma vez). Decisão do operador: ESMAECER, sem carregar mais
  * longe. Na troca de janela (`mundo_chunks.aplicar`):
  *
- * - ENTRADA: os lançadores da faixa nova (a flora do chunk e a casca de sombra
+ * - ENTRADA: os lançadores da faixa nova (a flora do chunk e a malha de sombra
  *   das moitas da beira, R14b) vão ao passe de sombra com uma VARIANTE do
  *   material de profundidade que descarta parte dos texels por uma grade de
  *   Bayer 4×4 no mapa (`uEsmaecer` de 0 a 1 em `ESMAECER.duracaoS`); o filtro
  *   da sombra no chão junta os texels e a sombra aparece aos poucos;
- * - SAÍDA: a flora e a casca da faixa que sai não somem na troca: vão a um
+ * - SAÍDA: a flora e as moitas da faixa que sai não somem na troca: vão a um
  *   grupo de FANTASMAS na camada só de sombra (`CAMADA_SO_SOMBRA`: a câmera
  *   principal e a da água não as veem; a cor some na troca, como antes) e se
  *   apagam no mesmo tempo; no fim voltam ao grupo do chunk (guardado no cache,
@@ -46,10 +46,10 @@ export const ESTADO_ESMAECER = { ativas: 0, comecadas: 0, malhas: 0, fantasmas: 
 /** Transições ao mesmo tempo (a troca, a entrada e a saída, os chunks que terminam depois). */
 export const VAGAS_ESMAECER = 4;
 
-/** `userData` dos objetos do chunk cuja sombra esmaece (a flora e a casca das moitas). */
+/** `userData` dos objetos do chunk cuja sombra esmaece (a flora e a sombra das moitas). */
 export const MARCA_ESMAECER = 'esmaecerSombra';
 
-/** Marca um objeto do chunk como lançador esmaecível (o grupo da flora, a casca das moitas). */
+/** Marca um objeto do chunk como lançador esmaecível (o grupo da flora, a sombra das moitas). */
 export function marcarEsmaecivel(o: THREE.Object3D): void {
   o.userData[MARCA_ESMAECER] = true;
 }
@@ -118,7 +118,7 @@ function variante(vaga: Vaga, base: THREE.MeshDepthMaterial | null): THREE.MeshD
       novo.dispose();
     });
   } else {
-    // O de profundidade padrão (a casca das moitas): sem o fragmento vazio,
+    // O de profundidade padrão (a sombra das moitas): sem o fragmento vazio,
     // o recorte por alfa que o three copia da malha continua valendo.
     novo.name = 'profundidade+esmaecer';
     novo.onBeforeCompile = (shader): void => {

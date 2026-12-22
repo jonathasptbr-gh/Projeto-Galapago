@@ -13,8 +13,8 @@
  * as da BEIRA de rio e lago — os arbustos do R6 (`beira_plantas`, tipo
  * `arbusto`: cartões cruzados da camada `beira` da grama, sem sombra nenhuma),
  * não a bétula-anã e o salgueiro-anão (ainda fora do mapa). Elas ganham uma
- * sombra do sol feita por uma casca baixa só no passe de sombra
- * (`sombraDasMoitas`) e o abrigo (`moitasDaBeira`, espécie `moita_beira`).
+ * sombra do sol feita pelos próprios cartões, só no passe de sombra
+ * (`sombraDasMoitas`), e o abrigo (`moitasDaBeira`, espécie `moita_beira`).
  *
  * R14c (teste guiado TG1, operador, 2026-12-17): **sem mancha de contato**
  * nas plantas — a moita da beira, as baixas sem sombra (mirtilo, morango,
@@ -27,8 +27,8 @@
  */
 import type { ItemFlora } from '../flora_plano';
 import { ESPECIES_F2, malhaDaEspecieF2 } from '../flora_f2';
-import type { PlantaBeira } from './beira_plantas';
-import { clamp01, hash2, smoothstep } from './ruido';
+import { BEIRA_COLUNAS, COPA_DEITADA_V, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
+import { clamp01, smoothstep } from './ruido';
 import { TAMANHO_CHUNK } from './campo';
 import { moitasDaMataDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 
@@ -65,25 +65,6 @@ export const MANCHA_CONTATO = {
 } as const;
 
 /**
- * R14b: a casca da sombra do sol da moita da beira (só no passe de sombra,
- * `sombraDasMoitas`). A moita é um molho de 5–7 cartões em pé de 1,0–1,4 u ×
- * escala, num anel de até 0,48 u, e não projetava sombra nenhuma; a casca é um
- * domo baixo e irregular: `raio` × o raio da moita no meio (a SOMBRA DO
- * ARBUSTO do R14 abriu 1,3× pelo mesmo motivo: a sombra passa do pé e assenta
- * na grama em volta) e `altura` × a escala.
- */
-export const SOMBRA_MOITA = {
-  lados: 7,
-  raio: 1.25,
-  altura: 1.05,
-  /** Quanto cada vértice do anel varia (± fração do raio): o contorno não é um círculo. */
-  irregular: 0.18,
-} as const;
-
-/** Triângulos da casca de uma moita: base→meio, meio→ombro (2 por lado cada) e o topo (1 por lado). */
-export const TRIANGULOS_SOMBRA_MOITA = SOMBRA_MOITA.lados * 5;
-
-/**
  * A mancha aprovada (o preset A do R14, o do junco): força 0–1 e alcance em
  * raios além da borda.
  */
@@ -92,7 +73,7 @@ export const MANCHA_PADRAO = { forca: 0.6, alcance: 0.9 } as const;
 /**
  * Raio (u, na escala 1) do pé de cada planta: a meia-largura da malha
  * (`flora_estilo.json`; bétula-anã e salgueiro-anão pelo porte de ~1 u da
- * oficina). Serve ao abrigo e à casca da sombra da moita da beira.
+ * oficina). Serve ao abrigo.
  */
 export const RAIO_PLANTA: Readonly<Record<string, number>> = {
   amora: 1.3,
@@ -134,19 +115,16 @@ export interface PlantaChao {
   mata?: boolean;
 }
 
-/**
- * R14b: as moitas da beira (o `arbusto` das plantas da beira) com o ponto no
- * retângulo `[x0, x1) × [z0, z1)` (o chunk): abrigo e sombra do sol.
- */
-export function moitasDaBeira(
-  plantas: readonly PlantaBeira[], x0: number, z0: number, x1: number, z1: number,
-): PlantaChao[] {
-  const out: PlantaChao[] = [];
-  for (const p of plantas) {
-    if (p.tipo !== 'arbusto' || p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
-    out.push({ x: p.x, z: p.z, raio: RAIO_PLANTA.moita_beira * p.escala, especie: 'moita_beira', ...(p.mata ? { mata: true } : {}) });
-  }
-  return out;
+/** R14b: os arbustos das plantas da beira com o ponto no retângulo `[x0, x1) × [z0, z1)` (o chunk). */
+function arbustosEm(plantas: readonly PlantaBeira[], x0: number, z0: number, x1: number, z1: number): PlantaBeira[] {
+  return plantas.filter((p) => p.tipo === 'arbusto' && p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1);
+}
+
+/** R14b: o abrigo das moitas da beira e da mata (`arbustosDoChunk`). */
+export function moitasDaBeira(arbustos: readonly PlantaBeira[]): PlantaChao[] {
+  return arbustos.filter((p) => p.tipo === 'arbusto').map((p) => ({
+    x: p.x, z: p.z, raio: RAIO_PLANTA.moita_beira * p.escala, especie: 'moita_beira', ...(p.mata ? { mata: true } : {}),
+  }));
 }
 
 /** A espécie de um item do plano (F2 pela malha; o sub-bosque e a samambaia pelo tipo), ou `null`. */
@@ -193,52 +171,48 @@ export function manchaComSol(preset: { forca: number; alcance: number }, sol: nu
   };
 }
 
+/** Números por vértice da sombra das moitas: x y z (mundo) e u v (o atlas da beira). */
+export const PASSO_SOMBRA_MOITA = 5;
+
 /**
- * R14b: a casca da sombra do sol das moitas da beira (triângulos soltos, x y z
- * por vértice, coordenadas do mundo): um domo baixo por moita — o anel da base
- * (0,7 do raio, rente ao chão), o do meio (o raio inteiro a 45 % da altura), o
- * ombro (0,55 do raio a 85 %) e o topo —, com o contorno irregular pelo hash da
- * posição. Vai só ao passe de sombra (a vista a põe fora da câmera).
- * `undefined` sem moita.
+ * R23: a sombra do sol das moitas da beira e da mata são os PRÓPRIOS cartões
+ * delas (`cartoesDaBeira`: o par cruzado em pé e as copas deitadas), com o
+ * recorte de folha do atlas: vazada na margem e virada para o lado oposto ao
+ * sol. Quadriláteros soltos, 4 vértices cada (`PASSO_SOMBRA_MOITA` números), na
+ * mesma conta da matriz do cartão (`grama_lote.compor`) e do shader da beira.
+ * Vai só ao passe de sombra (a vista a põe fora da câmera). `undefined` sem moita.
  */
 export function sombraDasMoitas(
-  moitas: readonly PlantaChao[], alturaChao: (x: number, z: number) => number,
+  arbustos: readonly PlantaBeira[], alturaChao: (x: number, z: number) => number,
 ): Float32Array | undefined {
-  const S = SOMBRA_MOITA;
-  const n = S.lados;
-  const out = new Float32Array(moitas.length * TRIANGULOS_SOMBRA_MOITA * 9);
+  const cartoes = cartoesDaBeira(arbustos);
+  const out = new Float32Array(quadrosDosCartoes(cartoes) * 4 * PASSO_SOMBRA_MOITA);
   let o = 0;
-  const v = (x: number, y: number, z: number): void => {
-    out[o++] = x; out[o++] = y; out[o++] = z;
-  };
-  for (const m of moitas) {
-    const y0 = alturaChao(m.x, m.z);
-    // O raio da moita é 0,75 × a escala: a altura sai da escala.
-    const escala = m.raio / RAIO_PLANTA.moita_beira;
-    const R = m.raio * S.raio, H = S.altura * escala;
-    const qx = Math.floor(m.x * 16), qz = Math.floor(m.z * 16);
-    const a0 = hash2(qx, qz, 9301) * Math.PI * 2;
-    const anel = (f: number, h: number, sal: number): [number, number, number][] => {
-      const pts: [number, number, number][] = [];
-      for (let j = 0; j < n; j++) {
-        const a = a0 + (j / n) * Math.PI * 2;
-        const r = R * f * (1 + S.irregular * (2 * hash2(qx + j, qz - j, sal) - 1));
-        pts.push([m.x + Math.cos(a) * r, y0 + h, m.z + Math.sin(a) * r]);
-      }
-      return pts;
+  for (const c of cartoes) {
+    const co = Math.cos(c.giro) * c.largura, si = Math.sin(c.giro) * c.largura;
+    const y0 = alturaChao(c.x, c.z) + (c.tampa ?? 0);
+    /** O vértice (lx, ly, lz) da malha unitária do cartão, com o (u, v) dele. */
+    const v = (lx: number, ly: number, lz: number, u: number, w: number): void => {
+      out[o++] = c.x + lx * co + lz * si;
+      out[o++] = y0 + ly;
+      out[o++] = c.z - lx * si + lz * co;
+      out[o++] = (u + c.tipo) / BEIRA_COLUNAS;
+      out[o++] = c.tampa ? COPA_DEITADA_V + (1 - COPA_DEITADA_V) * w : w;
     };
-    const base = anel(0.7, 0.04, 9302), meio = anel(1, 0.45 * H, 9303), ombro = anel(0.55, 0.85 * H, 9304);
-    const topo: [number, number, number] = [m.x, y0 + H, m.z];
-    for (let j = 0; j < n; j++) {
-      const k = (j + 1) % n;
-      for (const [b, c] of [[base, meio], [meio, ombro]]) {
-        v(...b[j]); v(...c[j]); v(...b[k]);
-        v(...b[k]); v(...c[j]); v(...c[k]);
-      }
-      v(...ombro[j]); v(...topo); v(...ombro[k]);
+    if (c.tampa) {
+      v(-0.5, 0, 0.5, 0, 0); v(0.5, 0, 0.5, 1, 0); v(0.5, 0, -0.5, 1, 1); v(-0.5, 0, -0.5, 0, 1);
+    } else {
+      const h = c.altura;
+      v(-0.5, 0, 0, 0, 0); v(0.5, 0, 0, 1, 0); v(0.5, h, 0, 1, 1); v(-0.5, h, 0, 0, 1);
+      v(0, 0, -0.5, 0, 0); v(0, 0, 0.5, 1, 0); v(0, h, 0.5, 1, 1); v(0, h, -0.5, 0, 1);
     }
   }
-  return moitas.length ? out : undefined;
+  return cartoes.length ? out : undefined;
+}
+
+/** Quadriláteros de sombra dos cartões: o par cruzado são dois; a copa deitada, um. */
+function quadrosDosCartoes(cartoes: readonly CartaoBeira[]): number {
+  return cartoes.reduce((n, c) => n + (c.tampa ? 1 : 2), 0);
 }
 
 /**
@@ -272,23 +246,22 @@ export function abrigoMaisPerto(plantas: readonly PlantaChao[], x: number, z: nu
 }
 
 /**
- * R14b: as moitas da beira do chunk `(cx, cz)` (as plantas da beira guardadas
+ * R14b: os arbustos da beira do chunk `(cx, cz)` (as plantas da beira guardadas
  * por ladrilho em `relevo`, a mesma consulta da grama e da taboa). FL1c: e as
- * moitas de esconder do meio da mata (`moitasDaMataDoRelevo`), POR ÚLTIMO —
- * a casca da sombra delas fica no fim da malha (`moitasDaMataNoChunk` conta
- * quantas; a etapa do TESTE DE GPU corta por ali).
+ * moitas de esconder do meio da mata (`moitasDaMataDoRelevo`), POR ÚLTIMO — a
+ * sombra delas fica no fim da malha (`quadrosDaMataNoChunk` conta quantos
+ * quadriláteros; a etapa do TESTE DE GPU corta por ali).
  */
-export function moitasDaBeiraDoChunk(cx: number, cz: number, semente: number): PlantaChao[] {
+export function arbustosDoChunk(cx: number, cz: number, semente: number): PlantaBeira[] {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
   const x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
   return [
-    ...moitasDaBeira(plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
-    ...moitasDaBeira(moitasDaMataDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
+    ...arbustosEm(plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
+    ...arbustosEm(moitasDaMataDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
   ];
 }
 
-/** FL1c: quantas moitas da mata o chunk tem (as últimas de `moitasDaBeiraDoChunk`). */
-export function moitasDaMataNoChunk(cx: number, cz: number, semente: number): number {
-  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
-  return moitasDaMataDoRelevo(x0, z0, x0 + TAMANHO_CHUNK, z0 + TAMANHO_CHUNK, semente).length;
+/** FL1c: quantos quadriláteros da sombra são das moitas da mata (os últimos de `sombraDasMoitas`). */
+export function quadrosDaMataNoChunk(cx: number, cz: number, semente: number): number {
+  return quadrosDosCartoes(cartoesDaBeira(arbustosDoChunk(cx, cz, semente).filter((p) => p.mata)));
 }

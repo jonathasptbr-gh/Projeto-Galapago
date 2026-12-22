@@ -6,10 +6,10 @@ import { antesDeDesenhar, comGemeaDePrepasse, defineDaChave, encadearRemendo, re
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { BEIRA_COLUNAS, CARTAO_CONTORNO, mipsDaBeira, texturaBeira, texturaCartaoPintada } from './grama_textura';
+import { CARTAO_CONTORNO, mipsDaBeira, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
-import { PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
+import { BEIRA_COLUNAS, COPA_DEITADA_V, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
 import { FAIXA_JUNCO, FLOATS_FAIXA, verticesSemCheia } from './sim/mapa/abrigo_junco';
 import { GLSL_PASSAGEM } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA } from './sim/trilha_baixa';
@@ -459,6 +459,31 @@ export function geometriaBeira(): THREE.BufferGeometry {
   return g;
 }
 
+/** O recorte (`alphaTest`) dos cartões da beira, na tela e na sombra. */
+export const ALFA_BEIRA = 0.4;
+
+let atlasBeira: THREE.DataTexture | null = null;
+/** O atlas da beira na GPU, um só: a grama o desenha e a sombra das moitas recorta por ele. */
+export function atlasDaBeira(): THREE.DataTexture {
+  if (atlasBeira) return atlasBeira;
+  const texBeiraDados = texturaBeira();
+  // R4: o atlas da beira com o mip PINTADO (o junco de longe com menos hastes
+  // e mais grossas, `mipsDaBeira`); fixo desde o R19, no lugar do
+  // mip do `generateMipmap`.
+  const tex = new THREE.DataTexture(texBeiraDados.dados, texBeiraDados.largura, texBeiraDados.altura, THREE.RGBAFormat);
+  tex.mipmaps = mipsDaBeira(texBeiraDados).map((n) => ({ data: n.dados, width: n.width, height: n.height })) as unknown as ImageData[];
+  tex.flipY = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  atlasBeira = tex;
+  return tex;
+}
+
 /** FL1c: o uniforme que tira a moita da mata do desenho (só a etapa do TESTE DE GPU o liga). */
 export const SEM_MOITA_MATA: { value: number } = { value: 0 };
 
@@ -513,7 +538,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       #ifdef USE_MAP
         vMapUv.x = (vMapUv.x + beiraCol) * ${(1 / BEIRA_COLUNAS).toFixed(6)};
         // A copa do arbusto: o desenho sem o pé (os galhos da base).
-        vMapUv.y = mix(vMapUv.y, 0.22 + 0.78 * vMapUv.y, step(0.5, beiraTampa));
+        vMapUv.y = mix(vMapUv.y, ${COPA_DEITADA_V} + ${1 - COPA_DEITADA_V} * vMapUv.y, step(0.5, beiraTampa));
       #endif
       float beiraPlano = max(step(1.5, beiraCol) * step(beiraCol, 5.5), step(0.5, beiraTampa));
       vBeiraY = uv.y;
@@ -628,6 +653,25 @@ function comBoiaSobreALamina(mat: THREE.Material): void {
     fragmentoDecl: 'varying float vBeiraBoia;\n',
     fragmento: [['#include <opaque_fragment>', `#include <opaque_fragment>
       if (vBeiraBoia > 0.5) gl_FragColor.a = ${ALFA_BOIA.toFixed(2)};`]],
+  }));
+}
+
+/**
+ * R23: a sombra do sol do arbusto sai dos próprios cartões, e um painel em pé
+ * lido de raspão vira listras verticais de sombra das suas folhas. O arbusto lê
+ * o mapa esta distância (u) mais perto do sol: a sombra do vizinho, da copa e do
+ * lado de trás da moita fica; a da folha rente, não.
+ */
+export const FOLGA_SOMBRA_ARBUSTO = 0.4;
+
+function comFolgaNaSombraDoArbusto(mat: THREE.Material): void {
+  encadearRemendo(mat, 'folga-sombra-arbusto', (shader) => remendar(shader, {
+    vertice: [['#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+      #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+        // A 3ª linha da matriz é a profundidade da sombra por unidade de mundo (câmera ortográfica).
+        vDirectionalShadowCoord[0].z -= beiraArbusto * ${FOLGA_SOMBRA_ARBUSTO.toFixed(2)} * length(vec3(
+          directionalShadowMatrix[0][0].z, directionalShadowMatrix[0][1].z, directionalShadowMatrix[0][2].z));
+      #endif`]],
   }));
 }
 
@@ -1694,26 +1738,14 @@ export function criarSistemaGrama(
   };
 
   // N3b: a beira (junco e ciperácea) — atlas pintado, `alphaTest` como o
-  // carpete, sem `transparent`. Recebe sombra, não projeta.
-  const texBeiraDados = texturaBeira();
-  // R4: o atlas da beira com o mip PINTADO (o junco de longe com menos hastes
-  // e mais grossas, `mipsDaBeira`); fixo desde o R19, no lugar do
-  // mip do `generateMipmap`.
-  const texBeiraLonge = new THREE.DataTexture(texBeiraDados.dados, texBeiraDados.largura, texBeiraDados.altura, THREE.RGBAFormat);
-  texBeiraLonge.mipmaps = mipsDaBeira(texBeiraDados).map((n) => ({ data: n.dados, width: n.width, height: n.height })) as unknown as ImageData[];
-  texBeiraLonge.flipY = false;
-  texBeiraLonge.colorSpace = THREE.SRGBColorSpace;
-  texBeiraLonge.wrapS = THREE.ClampToEdgeWrapping;
-  texBeiraLonge.wrapT = THREE.ClampToEdgeWrapping;
-  texBeiraLonge.magFilter = THREE.LinearFilter;
-  texBeiraLonge.minFilter = THREE.LinearMipmapLinearFilter;
-  texBeiraLonge.generateMipmaps = false;
-  texBeiraLonge.needsUpdate = true;
-  const matBeira = new THREE.MeshLambertMaterial({ map: texBeiraLonge, alphaTest: 0.4, side: THREE.DoubleSide });
+  // carpete, sem `transparent`. Recebe sombra e não projeta: a da moita é
+  // malha à parte (`mancha_contato_view`, `sombra-moita-beira`).
+  const matBeira = new THREE.MeshLambertMaterial({ map: atlasDaBeira(), alphaTest: ALFA_BEIRA, side: THREE.DoubleSide });
   matBeira.name = 'grama-beira';
   if (nuvens) comSombraDeNuvens(matBeira, nuvens);
   patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');
   comBoiaSobreALamina(matBeira);
+  comFolgaNaSombraDoArbusto(matBeira);
   // AC9: atributos de vértice compactos (f16, int8, uint16), mesmo shader.
   const geoBeira = compactarGeometria(geometriaBeira());
   // B40: a faixa do junco na água (uma malha por chunk com junco na água).

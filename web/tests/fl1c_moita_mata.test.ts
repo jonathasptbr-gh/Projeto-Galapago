@@ -5,7 +5,7 @@
  * camada a mais da mata; samambaia e folha larga com metade do que o FL1
  * somou; em touceiras de 3 a 6 com clareiras; tamanhos de 0,45 a 1,25; e
  * esconde (a consulta única de esconder-se lê `abrigosPlantas`, que leva
- * `moitasDaBeiraDoChunk`).
+ * as moitas de `arbustosDoChunk`).
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MapaGerado } from '../src/sim/mapa/janela';
@@ -16,7 +16,7 @@ import { planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_
 import { aguaComBordaEm, moitasDaMataDoRelevo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
 import { cartoesDaBeira, mataEm, moitasDaMata, TOM_MOITA_MATA } from '../src/sim/mapa/beira_plantas';
 import {
-  abrigoDePlantasEm, moitasDaBeira, moitasDaBeiraDoChunk, moitasDaMataNoChunk, RAIO_PLANTA, TRIANGULOS_SOMBRA_MOITA,
+  abrigoDePlantasEm, arbustosDoChunk, moitasDaBeira, quadrosDaMataNoChunk, RAIO_PLANTA, PASSO_SOMBRA_MOITA, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { lugarNaMata } from '../src/sim/mapa/lugares_mata';
@@ -53,9 +53,10 @@ describe('FL1c: o 1× é o chão de antes', () => {
     definirFatorChaoMata(1);
     for (const [cx, cz] of [[6, 9], [8, 11], [10, 6]]) {
       const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
-      const so = moitasDaBeira(plantasDaBeiraDoRelevo(x0, z0, x0 + 16, z0 + 16, 42), x0, z0, x0 + 16, z0 + 16);
-      expect(moitasDaBeiraDoChunk(cx, cz, 42)).toEqual(so);
-      expect(moitasDaMataNoChunk(cx, cz, 42)).toBe(0);
+      const so = plantasDaBeiraDoRelevo(x0, z0, x0 + 16, z0 + 16, 42)
+        .filter((p) => p.tipo === 'arbusto' && p.x >= x0 && p.x < x0 + 16 && p.z >= z0 && p.z < z0 + 16);
+      expect(arbustosDoChunk(cx, cz, 42)).toEqual(so);
+      expect(quadrosDaMataNoChunk(cx, cz, 42)).toBe(0);
     }
   });
 });
@@ -208,8 +209,13 @@ describe('FL1c: serve de esconderijo, como na beira', () => {
       const L = TAMANHO_CHUNK;
       for (let cx = Math.ceil(mapa.origem[0] / L); (cx + 1) * L <= mapa.origem[0] + mapa.largura; cx++) {
         for (let cz = Math.ceil(mapa.origem[1] / L); (cz + 1) * L <= mapa.origem[1] + mapa.altura; cz++) {
-          const lista = moitasDaBeiraDoChunk(cx, cz, s);
-          const k = moitasDaMataNoChunk(cx, cz, s);
+          const arbustos = arbustosDoChunk(cx, cz, s);
+          const lista = moitasDaBeira(arbustos);
+          const k = arbustos.filter((p) => p.mata).length;
+          // A sombra delas é o fim da malha: a etapa do TESTE DE GPU corta por ali.
+          const antes = sombraDasMoitas(arbustos.slice(0, lista.length - k), () => 0)?.length ?? 0;
+          const toda = sombraDasMoitas(arbustos, () => 0)?.length ?? 0;
+          expect((toda - antes) / (4 * PASSO_SOMBRA_MOITA)).toBe(quadrosDaMataNoChunk(cx, cz, s));
           const da = lista.slice(lista.length - k);
           for (const p of da) {
             expect(p.mata).toBe(true);
@@ -251,10 +257,10 @@ describe('FL1c: o desenho é o da moita da beira', () => {
 });
 
 describe('FL1c: custo por chunk', () => {
-  it('moitas, cartões, triângulos (cartões + casca da sombra) no 2× e 3×', () => {
+  it('moitas, cartões, triângulos (cartões na tela e na sombra) no 2× e 3×', () => {
     const linhas: string[] = [];
     for (const f of [2, 3]) {
-      let m = 0, cartoes = 0, chunks = 0;
+      let m = 0, cartoes = 0, sombra = 0, chunks = 0;
       for (const [s, x, z] of [[42, 96, 144], [99, 160, -96]] as const) {
         const { mapa } = janela(s, x, z);
         definirFatorChaoMata(f);
@@ -264,13 +270,16 @@ describe('FL1c: custo por chunk', () => {
             const ms = moitasDaMataDoRelevo(cx * L, cz * L, (cx + 1) * L, (cz + 1) * L, s);
             m += ms.length;
             cartoes += cartoesDaBeira(ms).length;
+            sombra += 2 * quadrosDaMataNoChunk(cx, cz, s);
             chunks++;
           }
         }
         definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);
       }
-      // O cartão da beira tem 4 triângulos; a casca, 35 (só no passe de sombra).
-      linhas.push(`${f}×: ${(m / chunks).toFixed(1)} moitas/chunk · ${(cartoes / chunks).toFixed(0)} cartões (${Math.round((4 * cartoes) / chunks)} tri na tela) · ${Math.round((m * TRIANGULOS_SOMBRA_MOITA) / chunks)} tri de casca na sombra · 0 chamadas novas`);
+      // O cartão em pé tem 4 triângulos; na sombra a copa deitada vai com 2.
+      linhas.push(`${f}×: ${(m / chunks).toFixed(1)} moitas/chunk · ${(cartoes / chunks).toFixed(0)} cartões (${Math.round((4 * cartoes) / chunks)} tri na tela) · ${Math.round(sombra / chunks)} tri na sombra · 0 chamadas novas`);
+      // Mais leve que o domo de antes (35 por moita).
+      expect(sombra / m).toBeLessThan(35);
       if (f === 2) expect(m / chunks).toBeLessThan(15);
     }
     process.stdout.write(`FL1c custo da moita da mata (chunks inteiros das janelas 42/96,144 e 99/160,-96):\n  ${linhas.join('\n  ')}\n`);

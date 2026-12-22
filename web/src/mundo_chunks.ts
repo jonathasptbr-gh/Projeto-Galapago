@@ -85,7 +85,7 @@ import {
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
-import { moitasDaBeiraDoChunk, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
+import { arbustosDoChunk, moitasDaBeira, plantasDeAbrigo, PASSO_SOMBRA_MOITA, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
 import { malhaSombraMoitas } from './mancha_contato_view';
 import { formasDeCaidas, type FormaCaida } from './sim/caidas';
 import { Superficie, type CopaCenario } from './sim/superficie';
@@ -1473,7 +1473,7 @@ export async function construirCenaJanela(
     let colisoresCorpo: ColisorMundo[] = [];
     let caidas: FormaCaida[] = [];
     let abrigos: PlantaChao[] = [];
-    // R14b: a casca da sombra do sol das moitas da beira (só no passe de sombra).
+    // R14b: a sombra do sol das moitas da beira (só no passe de sombra).
     let sombraMoitas: THREE.Mesh | null = null;
     let grama: MalhasGrama | null = null;
     let pois: THREE.InstancedMesh | null = null;
@@ -1644,11 +1644,11 @@ export async function construirCenaJanela(
           caidas = formasDeCaidas(flora.plano.itens);
           // R14: o abrigo das plantas, como o worker faria (R14c: sem mancha).
           // R14b: e as moitas da beira (cartões da grama).
-          const moitas = moitasDaBeiraDoChunk(cx, cz, mapaJanela.semente);
-          abrigos = [...plantasDeAbrigo(flora.plano.itens), ...moitas];
-          sombraMoitas = malhaSombraMoitas(sombraDasMoitas(moitas, chaoDoChunk));
+          const arbustos = arbustosDoChunk(cx, cz, mapaJanela.semente);
+          abrigos = [...plantasDeAbrigo(flora.plano.itens), ...moitasDaBeira(arbustos)];
+          sombraMoitas = malhaSombraMoitas(sombraDasMoitas(arbustos, chaoDoChunk));
         }
-        // AC13: a sombra da flora e da casca das moitas entra e sai aos poucos (`sombra_esmaecer`).
+        // AC13: a sombra da flora e das moitas da beira entra e sai aos poucos (`sombra_esmaecer`).
         marcarEsmaecivel(flora.grupo);
         grupoChunk.add(flora.grupo);
         if (sombraMoitas) {
@@ -2342,7 +2342,7 @@ export async function construirCenaJanela(
 
   // AC18 (`aquecer_programas`): o desenho de aquecimento do boot desenha
   // também a flora de todos os materiais (uma instância degenerada de cada,
-  // `montarAquecimento`) e a casca de sombra das moitas, com as variantes do
+  // `montarAquecimento`) e a sombra das moitas, com as variantes do
   // esmaecer vestidas em todo lançador: os programas da primeira troca e da
   // espécie que a janela do boot não tem compilam atrás da tela de carregamento.
   registrarAquecimento('flora-e-esmaecer', () => {
@@ -2362,7 +2362,7 @@ export async function construirCenaJanela(
         alvo.add(flora.grupo);
         soltar.push(() => flora.descartar());
       }
-      const casca = malhaSombraMoitas(new Float32Array(9));
+      const casca = malhaSombraMoitas(new Float32Array(4 * PASSO_SOMBRA_MOITA));
       if (casca) {
         if (alvo === vestido) marcarEsmaecivel(casca);
         alvo.add(casca);

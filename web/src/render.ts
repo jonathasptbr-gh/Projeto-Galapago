@@ -743,7 +743,7 @@ ${GLSL_NITIDEZ}
     raiz.traverse((o) => {
       const r = o as THREE.Mesh;
       if (!(r.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite)) return;
-      // Só na camada da sombra (a casca das moitas): nunca desenhado na cor.
+      // Só na camada da sombra (a das moitas da beira): nunca desenhado na cor.
       if (!o.layers.test(camera.layers)) return;
       const ms = Array.isArray(r.material) ? r.material : [r.material];
       if (ms.some((m) => m && (props.get(m) as { programs?: unknown }).programs === undefined)) faltam++;

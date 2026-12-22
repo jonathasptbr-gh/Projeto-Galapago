@@ -63,7 +63,8 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 **Regra do operador:** quem projeta sombra do sol fica só com ela. Planta baixa, flor, moita da beira e bicho não têm mancha de contato.
 
 - **Sombra do arbusto:** arbusto, sub-bosque e samambaia projetam uma sombra mais larga que o desenho (`LARGURA_SOMBRA_ARBUSTO`), só no passe de sombra. Do tamanho da planta, ela caía quase toda debaixo da própria planta.
-- **Moita da beira:** é feita de cartões e não projetava nada. `sombraDasMoitas` monta no Worker um domo baixo que só a câmera da sombra vê (`CAMADA_SO_SOMBRA`).
+- **Moita da beira e da mata:** projeta os próprios cartões, com o recorte de folha do atlas. `sombraDasMoitas` os monta no Worker, numa malha que só a câmera da sombra vê (`CAMADA_SO_SOMBRA`).
+  - O arbusto lê o mapa `FOLGA_SOMBRA_ARBUSTO` mais perto do sol, para o painel em pé não se listrar com a própria folha.
 - **Mancha de contato:** resta só nos cogumelos, um disco por pé (`materialPonto`, `MANCHA_PADRAO`). Ela multiplica a cor da tela em três alturas, então escurece o chão e a base da grama em volta. Com sol, anda para o lado oposto; sem sol, volta ao pé, mais fraca e larga.
 - **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas, dos [caçadores](fauna.md#saídas-além-de-fugir-e-lutar-e4b-2) e da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). Do [sono e do frio](criatura.md#noite-sono-e-frio-e3), moita não abriga.
 
@@ -72,6 +73,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 **Armadilhas:**
 
 - Mancha de contato em planta, flor e bicho foi feita e recusada: a moita somava as duas e ficava com a sombra forte e grande demais.
+- Sombra da moita por um domo fechado foi recusada: opaco e mais largo que a planta, ele escurecia a moita inteira e o chão em volta, até do lado do sol.
 - A camada de cima da mancha fica acima das pontas do capim. Mais baixa, a ponta, que é o que a câmera alta vê, não escurecia.
 
 ## Aparência da criatura
