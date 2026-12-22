@@ -23,8 +23,11 @@ if [ -n "$quer" ] && [ "$tem" != "$quer" ]; then
 fi
 tools/docs.sh
 # O docs.test.mjs já rodou no docs.sh.
-shopt -s extglob
-node --test tools/!(docs).test.mjs tools/flora/*.test.mjs
+ferramentas=()
+for f in tools/*.test.mjs; do
+  if [ "$f" != tools/docs.test.mjs ]; then ferramentas+=("$f"); fi
+done
+node --test "${ferramentas[@]}" tools/flora/*.test.mjs
 cd web
 pnpm test
 pnpm build
