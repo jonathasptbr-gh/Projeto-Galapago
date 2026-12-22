@@ -12,6 +12,7 @@ import {
   dadosDoSopro, soproEm,
 } from '../src/sim/sopro';
 import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
+import { compilar } from './apoio/shader';
 
 // B38 — o vento do bote não movia nada: as fontes do bote só entravam no campo
 // da CPU (Vento.vetor); os materiais da grama, da flora e das copas leem as
@@ -88,17 +89,6 @@ describe('B38 — o sopro do bote (lógica pura)', () => {
     expect(GLSL_VENTO_PORTE.split('uniform vec4 uSopro[2];').length - 1).toBe(1);
   });
 });
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-const compilar = (mat: THREE.Material, vs = THREE.ShaderLib.lambert.vertexShader): ShaderFalso => {
-  const sh: ShaderFalso = { uniforms: {}, vertexShader: vs, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-  mat.onBeforeCompile(sh as never, null as never);
-  return sh;
-};
 
 describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
   const wind = { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.5 } };

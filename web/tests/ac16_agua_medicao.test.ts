@@ -12,16 +12,7 @@ import { CAUSTICA_LADO, definesDaAgua, estadoChavesDaAgua, pixelsCaustica, textu
 import { OTIM } from '../src/otim';
 import { PERFIS } from '../src/qualidade';
 import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
-
-type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
-
-function compilar(mat: THREE.Material): Shader {
-  const sh: Shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-  mat.onBeforeCompile(sh as never, null as never);
-  return sh;
-}
-const quadro = (mat: THREE.Material): void =>
-  mat.onBeforeRender(null as never, null as never, null as never, null as never, null as never, null as never);
+import { compilar, quadro } from './apoio/shader';
 
 /** O fragmento com os #if resolvidos pelos defines do começo (só os nossos). */
 function resolver(frag: string): string {

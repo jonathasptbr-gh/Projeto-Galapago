@@ -1,20 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ESPUMA_BRANCA, materialAguaRasa } from '../src/agua_relevo_view';
 import { obstaculosDoModo, obstaculosNaAgua } from '../src/sim/agua_fluidez';
+import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
 /**
  * B45c: o RASTRO NA ÁGUA é o ANTIGO (o de antes do R8, 0.1.106), fixo e sem
  * botão; o R8 e o B45 saíram do shader e da CPU.
  */
 function fragmento(): { f: string; u: Record<string, { value: unknown }> } {
-  const mat = materialAguaRasa();
-  const shader = {
-    uniforms: {} as Record<string, { value: unknown }>,
-    vertexShader: '#include <common>\n#include <begin_vertex>',
-    fragmentShader: '#include <common>\n#include <color_fragment>\n' +
-      'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
-  };
-  mat.onBeforeCompile(shader as never, undefined as never);
+  const shader = compilar(materialAguaRasa(), FONTE_MINIMO_AGUA);
   return { f: shader.fragmentShader, u: shader.uniforms };
 }
 

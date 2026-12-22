@@ -25,6 +25,7 @@ import {
 } from '../src/terreno_relevo_view';
 import { MARGEM_MAX } from '../src/sim/agua_margem';
 import { alturaDoPonto, campoAguaDaJanela } from '../src/mundo_chunks';
+import { compilar } from './apoio/shader';
 
 const SEMENTE = 20261130;
 // Janela com lago e rios próximos da origem.
@@ -195,12 +196,7 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     criarChao(mat, superficieJson);
     const u = comBiomasRelevo(mat);
-    const shader = {
-      uniforms: {} as Record<string, THREE.IUniform>,
-      vertexShader: THREE.ShaderLib.lambert.vertexShader,
-      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-    };
-    mat.onBeforeCompile(shader as never, {} as never);
+    const shader = compilar(mat);
     expect(shader.vertexShader).toContain('attribute vec4 pesosBioma;');
     expect(shader.vertexShader).toContain('vPesosBioma = pesosBioma;');
     expect(shader.vertexShader).toContain('vChaoXZ = chaoMundo.xz;');

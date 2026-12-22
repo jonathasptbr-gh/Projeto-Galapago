@@ -7,6 +7,7 @@ import {
   NEVE_PADRAO,
 } from '../src/neve_objetos';
 import superficieJson from '../../dados/superficie.json';
+import { compilar, contar } from './apoio/shader';
 
 /**
  * Neve nos objetos (2026-11-30): o patch é um `onBeforeCompile` num Lambert que
@@ -16,30 +17,6 @@ import superficieJson from '../../dados/superficie.json';
  * forma confiável. A compilação de verdade roda na página temporária do
  * Chromium/SwiftShader.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-/** Roda o `onBeforeCompile` do material sobre o fonte real do Lambert. */
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
-
-function contar(texto: string, agulha: string): number {
-  return texto.split(agulha).length - 1;
-}
 
 /** Os uniforms vivos do chão (splat, detalhe, canto e tamanho). */
 function chaoDeProva(): ReturnType<typeof criarChao> {

@@ -39,6 +39,7 @@ const ORIGEM = origemDoSelo(SEMENTE);
 const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
 import floraJson from '../public/data/flora.json';
+import { compilar } from './apoio/shader';
 
 const ASSET: FloraAsset = floraJson as unknown as FloraAsset;
 
@@ -414,18 +415,6 @@ describe('flora detalhada — cena three sem WebGL', () => {
 
       // Executa os hooks dos materiais de produção sobre o Lambert do three:
       // não simula aplicarOclusao.
-      const compilar = (mat: THREE.Material) => {
-        const shader = {
-          uniforms: {} as Record<string, THREE.IUniform>,
-          vertexShader: THREE.ShaderLib.lambert.vertexShader,
-          fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-        };
-        mat.onBeforeCompile(
-          shader as THREE.WebGLProgramParametersWithUniforms,
-          null as unknown as THREE.WebGLRenderer,
-        );
-        return shader;
-      };
       const casca = compilar(sistema.materiais.casca);
       const copa = compilar(sistema.materiais.copa);
       const sub = compilar(sistema.materiais.subBosque);
@@ -495,13 +484,11 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(salgueiro.uniforms.uVentoForca).toBe(wind.force);
       for (const u of ['uRajadas', 'uBrisas', 'uVentoBase']) expect(salgueiro.uniforms[u], u).toBeDefined();
       expect(copa.vertexShader).not.toContain('aPendulo');
-      const sombra = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
-      sistema.materiais.sombraArvore.onBeforeCompile(sombra as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+      const sombra = compilar(sistema.materiais.sombraArvore, THREE.ShaderLib.depth);
       expect(sombra.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       expect(sombra.vertexShader).not.toContain('uQueda');
       // B9: a sombra da copa sem T3 some com a mesma queda (`uQueda`, hash da instância) do desenho.
-      const sombraCopa = { uniforms: {} as Record<string, unknown>, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
-      sistema.materiais.sombraCopa.onBeforeCompile(sombraCopa as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+      const sombraCopa = compilar(sistema.materiais.sombraCopa, THREE.ShaderLib.depth);
       expect(sombraCopa.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       expect(sombraCopa.vertexShader).toContain('uniform float uQueda;');
       expect(sombraCopa.vertexShader).toContain('if (hashFolha(instanceMatrix[3].xz) < uQueda) transformed = vec3(0.0);');

@@ -11,6 +11,7 @@ import {
 import { CAMADA_SO_SOMBRA } from '../src/mancha_contato_view';
 import { planoSolNaTroca } from '../src/testes_versao';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
+import { compilar } from './apoio/shader';
 
 /** Um grupo de chunk com a flora (2 malhas, uma com material de profundidade próprio) e a mancha (não esmaece). */
 function chunk(nome: string): { grupo: THREE.Group; flora: THREE.Group; arvore: THREE.InstancedMesh; casca: THREE.Mesh; mancha: THREE.Mesh; prof: THREE.MeshDepthMaterial } {
@@ -64,8 +65,7 @@ describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
     expect(v.depthPacking).toBe(THREE.RGBADepthPacking);
     expect(c.casca.customDepthMaterial?.name).toBe('profundidade+esmaecer');
     // O uniforme entra no shader pela cadeia do material de origem.
-    const shader = { uniforms: {} as Record<string, { value: unknown }>, fragmentShader: 'void main() {}', vertexShader: '' };
-    v.onBeforeCompile(shader as never, null as never);
+    const shader = compilar(v, { fragmentShader: 'void main() {}', vertexShader: '' });
     const u = shader.uniforms.uEsmaecer as { value: number };
     expect(u.value).toBe(0);
     expect(v.customProgramCacheKey()).toContain('|esmaecer');

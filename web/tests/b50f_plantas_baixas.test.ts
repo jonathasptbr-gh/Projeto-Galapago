@@ -24,6 +24,7 @@ import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem, makePlantaMaterial } from
 import { criarSistemaGrama } from '../src/grama_view';
 import { GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
 import { EMPURRAO_ARVORE } from '../src/sim/sopro';
+import { compilar } from './apoio/shader';
 
 const QUADRO = 1 / 60;
 const LINHA = { a: { x: 9, y: 8 }, b: { x: 11, y: 8 } };
@@ -212,13 +213,6 @@ describe('B50f — o sopro do pulo nas plantas baixas', () => {
     expect(GLSL_FLOR_VENTO).toContain('return soproPonta(p, max(altura, ');
   });
 });
-
-interface ShaderFalso { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }
-const compilar = (mat: THREE.Material): ShaderFalso => {
-  const sh: ShaderFalso = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-  mat.onBeforeCompile(sh as never, null as never);
-  return sh;
-};
 
 describe('B50f — o shader soma os sopros em todas as plantas baixas', () => {
   it('o GLSL: a ponta lê o uSoproBaixo (vivos primeiro, para no 1º vazio)', () => {

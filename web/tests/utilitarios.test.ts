@@ -8,6 +8,7 @@ import { hexParaRgb, hexParaRgb01, misturarHex, rgbParaHex } from '../src/sim/co
 import { percentilOrdenado } from '../src/sim/estatistica';
 import { RegistroPorLugar } from '../src/sim/registro_lugar';
 import { clamp01Seguro, sorteio } from '../src/sim/rng';
+import { compilar } from './apoio/shader';
 
 describe('leitores de cfg', () => {
   it('lixo cai na reserva; cada leitor trata a faixa do seu jeito', () => {
@@ -85,19 +86,13 @@ describe('contas comuns', () => {
 });
 
 describe('remendo de shader encadeado', () => {
-  const compilar = (mat: THREE.Material) => {
-    const shader = { uniforms: {}, vertexShader: 'V #a', fragmentShader: 'F #b' };
-    mat.onBeforeCompile(shader as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
-    return shader;
-  };
-
   it('o de antes roda primeiro, as peças entram por cima e a chave acumula', () => {
     const u = { uX: { value: 1 } };
     const mat = new THREE.MeshLambertMaterial();
     const nua = mat.customProgramCacheKey();
     encadearRemendo(mat, 'um', (s) => remendar(s, { verticeDecl: 'D1 ', vertice: [['#a', '#a +1']] }));
     encadearRemendo(mat, 'dois', (s) => remendar(s, { uniforms: u, vertice: [['#a', '#a +2']], fragmentoDecl: 'E ', fragmento: [['#b', 'b2']] }));
-    const s = compilar(mat);
+    const s = compilar(mat, { vertexShader: 'V #a', fragmentShader: 'F #b' });
     expect(s).toEqual({ uniforms: u, vertexShader: 'D1 V #a +2 +1', fragmentShader: 'E F b2' });
     expect((s.uniforms as typeof u).uX).toBe(u.uX);
     expect(mat.customProgramCacheKey()).toBe(`${nua}|um|dois`);

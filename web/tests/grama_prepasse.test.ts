@@ -9,6 +9,7 @@ import {
 } from '../src/grama_view';
 import { criarNuvens } from '../src/nuvens';
 import { OTIM } from '../src/otim';
+import { compilar, quadro } from './apoio/shader';
 
 /**
  * L2.2 — pré-passe de profundidade dos cartões. Prova por leitura: (1) o
@@ -19,23 +20,6 @@ import { OTIM } from '../src/otim';
  * o mesmo buffer de instância, o mesmo recorte e a mesma visibilidade. A
  * imagem (0 px) é a captura à parte.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-function compilar(mat: THREE.Material): ShaderFalso {
-  const sh: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(sh as never, null as never);
-  return sh;
-}
-const quadro = (mat: THREE.Material, malha: THREE.Object3D): void =>
-  mat.onBeforeRender(null as never, null as never, null as never, null as never, malha, null as never);
 
 function montar() {
   const sis = criarSistemaGrama({}, superficieJson, criarNuvens());

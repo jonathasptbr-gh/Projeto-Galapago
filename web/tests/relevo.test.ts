@@ -4,6 +4,7 @@ import { cobreLama, lerVolume, PADRAO, type Volume } from '../src/sim/relevo';
 import { criarChao } from '../src/chao_view';
 import { criarRelevo } from '../src/relevo_view';
 import superficieJson from '../../dados/superficie.json';
+import { compilar, contar } from './apoio/shader';
 
 /**
  * Relevo volumétrico (C6): a conta de quanto a casca levanta mora no shader;
@@ -14,30 +15,6 @@ import superficieJson from '../../dados/superficie.json';
  */
 
 const VOLUME = superficieJson.visual.volume as Volume;
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-/** Roda o `onBeforeCompile` do material sobre o fonte real do Lambert. */
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
-
-function contar(texto: string, agulha: string): number {
-  return texto.split(agulha).length - 1;
-}
 
 /** Os uniforms vivos do chão (o splat, o detalhe e o canto do mundo). */
 function chaoDeProva(): ReturnType<typeof criarChao> {

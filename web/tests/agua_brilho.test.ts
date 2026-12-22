@@ -8,6 +8,7 @@ import { direcaoDoLuminar, Tempo } from '../src/sim/tempo';
 import type { EstadoClima } from '../src/sim/clima';
 import type { World } from '../src/world';
 import calendario from '../../dados/calendario.json';
+import { compilar } from './apoio/shader';
 
 function preparar() {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
@@ -84,9 +85,7 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     const cam = new THREE.OrthographicCamera(-8, 8, 4, -4, 1, 200);
     atualizarLuzDaAgua(1, ceu.luzCena, ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
     const mat = materialAguaRasa();
-    const shader = { uniforms: {} as Record<string, THREE.IUniform>,
-      vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-    mat.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    const shader = compilar(mat);
     expect(shader.uniforms.uAguaRaioSol.value).toBe(ceu.luminaresAgua.raioSol);
     expect(shader.uniforms.uAguaRaioLua.value).toBe(ceu.luminaresAgua.raioLua);
     mat.dispose();
@@ -109,9 +108,7 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
   it('liga cor, intensidade e vista ortográfica por uniforms em todos os perfis', () => {
     const { ceu, atualizar } = preparar();
     const mat = materialAguaRasa();
-    const shader = { uniforms: {} as Record<string, THREE.IUniform>,
-      vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-    mat.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    const shader = compilar(mat);
     const u = shader.uniforms;
     const cam = new THREE.OrthographicCamera(-8, 8, 4, -4, 1, 200);
     cam.position.set(0, 20, 15);

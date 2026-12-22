@@ -10,6 +10,7 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacaoDaJanela } from '../src/mundo_chunks';
 import { planejarFlora, type FloraAsset } from '../src/flora_detalhada';
 import floraJson from '../public/data/flora.json';
+import { compilar } from './apoio/shader';
 
 /**
  * Chão da beira (2026-12-13, pedido do operador depois da N2): sem tufos na
@@ -113,12 +114,10 @@ describe('chão da beira — grama, lama e tufos', () => {
     // Sem WebGL: o patch do material sobre um shader mínimo devolve o GLSL.
     const mat = new THREE.MeshLambertMaterial();
     comBiomasRelevo(mat);
-    const shader = {
-      uniforms: {} as Record<string, THREE.IUniform>,
+    const shader = compilar(mat, {
       vertexShader: '#include <begin_vertex>',
       fragmentShader: '#include <map_fragment>\n#include <opaque_fragment>',
-    };
-    mat.onBeforeCompile(shader as never, undefined as never);
+    });
     const f = shader.fragmentShader;
     const linha = (nome: string): string => f.split('\n').find((l) => l.includes(`vec3 ${nome} =`)) ?? '';
     // A lama: só a terra molhada (e a luz larga do bioma), sem o tom em
@@ -135,9 +134,10 @@ describe('chão da beira — grama, lama e tufos', () => {
     expect(f).toMatch(/mix\(corBioma, corUmida, pesoFino\.x \* naBeira\)/);
     // A cor da lama do chão é a da casca na beira.
     expect(shader.uniforms.uTerraMolhada.value.getHexString()).toBe(COR_TERRA_MOLHADA.slice(1));
-    const casca = criarMaterialRelevo({}, {});
-    const sh = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <clipping_planes_fragment>\n#include <normal_fragment_begin>\n#include <color_fragment>' };
-    casca.onBeforeCompile(sh as never, undefined as never);
+    const sh = compilar(criarMaterialRelevo({}, {}), {
+      vertexShader: '#include <begin_vertex>',
+      fragmentShader: '#include <clipping_planes_fragment>\n#include <normal_fragment_begin>\n#include <color_fragment>',
+    });
     expect(sh.uniforms.uRelevoCorLamaBeira.value.getHexString()).toBe(COR_TERRA_MOLHADA.slice(1));
     expect(sh.fragmentShader).toMatch(/mix\(uRelevoCorLama, relevoCorBeira/);
   });

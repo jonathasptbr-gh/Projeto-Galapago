@@ -14,6 +14,7 @@ import { inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { ENCOSTA_MAX_ARVORE, gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { hash2 } from '../src/sim/mapa/ruido';
 import { celulaInicial, gerarVegetacaoDaJanela, mundoDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import { compilar } from './apoio/shader';
 
 const SEMENTE = 20261130;
 const terrenos = terrenosJson as unknown as Terrenos;
@@ -123,13 +124,7 @@ describe('T4 — morros de verdade', () => {
     expect(v.x).toBeCloseTo(Math.cos((32 * Math.PI) / 180), 9);
     expect(v.y).toBeCloseTo(Math.cos((22 * Math.PI) / 180), 9);
     expect(v.x).toBeLessThan(v.y);
-    const shader = {
-      uniforms: {} as Record<string, THREE.IUniform>,
-      vertexShader: THREE.ShaderLib.lambert.vertexShader,
-      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-    };
-    mat.onBeforeCompile(shader as never, {} as never);
-    const f = shader.fragmentShader;
+    const f = compilar(mat).fragmentShader;
     expect(f.indexOf('rochaEncosta')).toBeGreaterThan(0);
     expect(f.indexOf('rochaEncosta')).toBeLessThan(f.indexOf('corBioma *= luzBioma'));
   });

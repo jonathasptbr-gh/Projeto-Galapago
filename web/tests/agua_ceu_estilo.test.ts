@@ -11,31 +11,13 @@ import { Tempo } from '../src/sim/tempo';
 import type { EstadoClima } from '../src/sim/clima';
 import calendario from '../../dados/calendario.json';
 import { PALETA_AGUA_INTERIOR } from '../src/terreno_relevo_view';
+import { compilar } from './apoio/shader';
 
 /**
  * ÁGUA E CÉU (E6). Sem GPU: o patch roda sobre o fonte real do Lambert e
  * confere âncoras e ligação de uniforms (sem recompilar). A imagem e o FPS
  * não são provados aqui.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
 
 describe('estilo E6 — água e céu', () => {
   it('a água usa a paleta dos dados e a mesma em todos os materiais', () => {

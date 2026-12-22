@@ -13,6 +13,7 @@ import floraJson from '../public/data/flora.json';
 import estiloJson from '../public/data/flora_estilo.json';
 import copasJson from '../public/data/flora_estilo_copas.json';
 import { criarFloraDeTeste } from './apoio/flora';
+import { compilar } from './apoio/shader';
 
 const ASSET = floraJson as unknown as FloraAsset;
 const ORIGEM = origemDoSelo(42);
@@ -43,8 +44,7 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.customProgramCacheKey = () => 'copa-teste';
     aplicarCopaEsferica(mat);
-    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: '', fragmentShader: 'a\n#include <normal_fragment_begin>\nb' };
-    mat.onBeforeCompile(shader as never, {} as never);
+    const shader = compilar(mat, { vertexShader: '', fragmentShader: 'a\n#include <normal_fragment_begin>\nb' });
     expect(shader.uniforms.uCopaEsferica).toBeUndefined();
     expect(shader.fragmentShader).toContain('normal *= faceDirection;');
     expect(mat.customProgramCacheKey()).toBe('copa-teste|copa-esferica');

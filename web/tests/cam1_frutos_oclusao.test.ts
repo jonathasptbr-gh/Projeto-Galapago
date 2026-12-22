@@ -8,31 +8,13 @@ import {
 import { criarMaterialFruto } from '../src/frutos_view';
 import { criarUniformesPassagem } from '../src/flora_vento';
 import cameraJson from '../../dados/camera3d.json';
+import { compilar } from './apoio/shader';
 
 /**
  * CAM1: o fruto no galho some junto com a copa da árvore dele quando o animal
  * passa atrás e o cone da câmera a deixa transparente; o caído (e o da moita,
  * cuja folhagem não fica transparente) fica.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
 
 function arvore(especie: string, x: number, z: number): ArvoreComFruto {
   const ancoras = Array.from({ length: 16 }, (_, i) => [Math.cos(i) * 1.6, 3 + (i % 4) * 0.4, Math.sin(i) * 1.6]);

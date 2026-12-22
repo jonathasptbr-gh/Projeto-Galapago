@@ -15,6 +15,7 @@ import type { EstadoClima } from '../src/sim/clima';
 import type { World } from '../src/world';
 import calendario from '../../dados/calendario.json';
 import estiloJson from '../../dados/estilo.json';
+import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
 // Semente 42: a bacia (-1, 0) termina em pântano (lago de raio 5 em ~(-223, 217)).
 const SEMENTE = 42;
@@ -86,18 +87,7 @@ describe('água A6 — pântano parado e turvo (só desenho)', () => {
   });
 
   it('shader: absorção e cor turvas pela turbidez, sem cáusticas e com menos marolas', () => {
-    const compilar = () => {
-      const mat = materialAguaRasa();
-      const shader = {
-        uniforms: {} as Record<string, unknown>,
-        vertexShader: '#include <common>\n#include <begin_vertex>',
-        fragmentShader: '#include <common>\n#include <color_fragment>\n' +
-          'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
-      };
-      mat.onBeforeCompile(shader as never, undefined as never);
-      return shader;
-    };
-    const s = compilar();
+    const s = compilar(materialAguaRasa(), FONTE_MINIMO_AGUA);
     expect(s.vertexShader).toContain('attribute float turvoAgua;');
     const f = s.fragmentShader;
     expect(f).toContain('diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);');
@@ -115,9 +105,7 @@ describe('água A6 — pântano parado e turvo (só desenho)', () => {
     // Turva absorve mais que a cristalina em todo canal.
     for (let i = 0; i < 3; i++) expect(e.agua.absorcaoTurva[i]).toBeGreaterThan(e.agua.absorcao[i]);
     configurarEstiloAgua({ ...e.agua, turva: '#102030', absorcaoTurva: [1, 2, 3] });
-    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '#include <common>\n#include <begin_vertex>',
-      fragmentShader: '#include <common>\n#include <color_fragment>\nvec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;' };
-    materialAguaRasa().onBeforeCompile(shader as never, undefined as never);
+    const shader = compilar(materialAguaRasa(), FONTE_MINIMO_AGUA);
     expect((shader.uniforms.uAguaTurva.value as THREE.Color).getHexString()).toBe('102030');
     expect((shader.uniforms.uAguaAbsorcaoTurva.value as THREE.Vector3).toArray()).toEqual([1, 2, 3]);
   });

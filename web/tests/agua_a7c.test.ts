@@ -22,6 +22,7 @@ import {
   regiaoDaCamera,
 } from '../src/agua_relevo_view';
 import { criarMaterialRelevo } from '../src/relevo_view';
+import { compilar } from './apoio/shader';
 
 const CHUVA = { nuvens: 1, precipitacao: 0.55, vento: 0, neblina: 0, temperatura: 15, chuva: 0.55, neve: 0 } as EstadoClima;
 
@@ -186,19 +187,8 @@ describe('A7c — lâmina só no recorte da câmera', () => {
 });
 
 describe('A7c — lama × poça sem bordas retas', () => {
-  const compilarAgua = () => {
-    const mat = materialAguaRasa();
-    const shader = {
-      uniforms: {} as Record<string, THREE.IUniform>,
-      vertexShader: THREE.ShaderLib.lambert.vertexShader,
-      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-    };
-    mat.onBeforeCompile(shader as never, undefined as never);
-    return shader;
-  };
-
   it('a lâmina com contorno sobe junto com a casca de lama do splat, mais uma folga', () => {
-    const s = compilarAgua();
+    const s = compilar(materialAguaRasa());
     expect(s.vertexShader).toContain('float aguaLama = (1.0 - smoothstep(uAguaSplatNeve.x, uAguaSplatNeve.y, aguaSplat.r)) * aguaSplat.g * uAguaLama;');
     expect(s.vertexShader).toContain(`aguaLama + ${FOLGA_LAMA_AGUA.toFixed(3)} * smoothstep(0.0, 0.01, aguaLama)`);
     expect(s.vertexShader).toContain('transformed.y += aguaSobe;');
@@ -216,13 +206,7 @@ describe('A7c — lama × poça sem bordas retas', () => {
   });
 
   it('a vala da pisada só afunda a casca na NEVE (na lama ela desenhava triângulos)', () => {
-    const mat = criarMaterialRelevo({}, superficieJson);
-    const shader = {
-      uniforms: {} as Record<string, THREE.IUniform>,
-      vertexShader: THREE.ShaderLib.lambert.vertexShader,
-      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-    };
-    mat.onBeforeCompile(shader as never, undefined as never);
+    const shader = compilar(criarMaterialRelevo({}, superficieJson));
     expect(shader.vertexShader).toContain('* uRelevoVala * relevoCobreN;');
   });
 });

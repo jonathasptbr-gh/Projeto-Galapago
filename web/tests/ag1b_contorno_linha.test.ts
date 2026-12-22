@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import * as THREE from 'three';
 import { createHash } from 'node:crypto';
 import { atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { LACO_ANTIGO_HOJE, LACO_ANTIGO_LINHA } from '../src/agua_contorno_linha';
@@ -9,6 +8,7 @@ import { TESTES_LIGA_DESLIGA, rotuloPedraFundura } from '../src/testes_versao';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { obstaculosDoModo, obstaculosNaAgua, type ObstaculoAgua } from '../src/sim/agua_fluidez';
 import { ALTURA_PEDRA, contornoAntigoEm, encontroRioLago, pedraPorFundura, secaoPedra, type Capsula } from '../src/sim/agua_esteira';
+import { compilar } from './apoio/shader';
 
 /**
  * AG1b — o CONTORNO NA LINHA D'ÁGUA (o AG1, revertido no acf498b) como
@@ -17,12 +17,6 @@ import { ALTURA_PEDRA, contornoAntigoEm, encontroRioLago, pedraPorFundura, secao
  * anel do ANTIGO nascem na seção do objeto na linha d'água.
  */
 
-type Shader = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string };
-function compilar(mat: THREE.Material): Shader {
-  const sh: Shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-  mat.onBeforeCompile(sh as never, null as never);
-  return sh;
-}
 const hash = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
 type V4 = { x: number; y: number; z: number; w: number };
 const lago = (nivel: number) => (): unknown => ({ nivel });

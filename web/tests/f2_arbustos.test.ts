@@ -29,6 +29,7 @@ import {
   type FaseFruto,
 } from '../src/sim/frutos';
 import { floraDoJogo } from './apoio/flora';
+import { compilar } from './apoio/shader';
 
 const ASSET = floraDoJogo();
 const RESUMO = resumoDaFlora(ASSET);
@@ -222,8 +223,7 @@ describe('item 3 — material das moitas', () => {
     const mats = Object.values(m.f2);
     expect(new Set(mats).size).toBe(4);
     for (const [nome, mat] of Object.entries(m.f2)) {
-      const sh = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-      mat.onBeforeCompile(sh as never, null as never);
+      const sh = compilar(mat);
       const forma = FORMAS_F2[nome as keyof typeof FORMAS_F2];
       expect(sh.vertexShader).toContain('float ventoPorte(vec2 p, float fase, float ritmo, float altura)');
       expect(sh.vertexShader).toContain('/ sqrt(plantaAltura), plantaAltura)');

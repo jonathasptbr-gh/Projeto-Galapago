@@ -17,16 +17,7 @@ import { criarUniformesPassagem } from '../src/flora_vento';
 import { estadoChavesDaCopa } from '../src/flora_sombra_medicao';
 import { SOMBRA_UMA_AMOSTRA } from '../src/sombra_amostras';
 import { OTIM } from '../src/otim';
-
-type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
-
-function compilar(mat: THREE.Material): Shader {
-  const sh: Shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-  mat.onBeforeCompile(sh as never, null as never);
-  return sh;
-}
-const quadro = (mat: THREE.Material): void =>
-  mat.onBeforeRender(null as never, null as never, null as never, null as never, null as never, null as never);
+import { compilar, quadro } from './apoio/shader';
 
 function materiais() {
   return criarMateriaisFlora({

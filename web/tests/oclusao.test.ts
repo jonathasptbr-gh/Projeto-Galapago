@@ -9,6 +9,7 @@ import {
   lerOclusao,
 } from '../src/oclusao_view';
 import cameraJson from '../../dados/camera3d.json';
+import { compilar } from './apoio/shader';
 
 /**
  * UM CONE SÓ (oitavo pedido): o cone aprovado do zoom próximo vale igual no
@@ -16,25 +17,6 @@ import cameraJson from '../../dados/camera3d.json';
  * zoom ou comprimento máximo. A prova cobre configuração, uniformes, a
  * atualização por quadro e a injeção no Lambert real — sem GPU.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
 
 function comVentoFalso(): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });

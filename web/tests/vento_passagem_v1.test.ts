@@ -11,6 +11,7 @@ import {
 import { PORTES, RAJADAS_MAX, balancoDaPonta, partesDoVento } from '../src/sim/vento_porte';
 import { picoDaResposta } from './resposta_brisa';
 import { ABRE_PASSAGEM, DESLOCA_TRILHA, GRAMA_ALTA, criarSistemaGrama } from '../src/grama_view';
+import { compilar, type ShaderFalso } from './apoio/shader';
 
 /**
  * V1 (vento e passagem na vegetação alta) e B16 (trilho na grama alta), lote
@@ -162,11 +163,6 @@ describe('V1 — vento por porte', () => {
 });
 
 describe('V1/B16 — os shaders da grama', () => {
-  interface ShaderFalso {
-    uniforms: Record<string, THREE.IUniform>;
-    vertexShader: string;
-    fragmentShader: string;
-  }
   const sistema = criarSistemaGrama({}, {});
   const patch = (nome: string): ShaderFalso => {
     // Os materiais saem das malhas de um lote vazio de cada camada: aqui basta
@@ -180,9 +176,7 @@ describe('V1/B16 — os shaders da grama', () => {
     };
     const m = sistema.malhas(lote as never, [0, 0]);
     const camada = nome === 'cartao' ? m.camadas.cartoes : nome === 'cerda' ? m.camadas.tufos : m.camadas.beira;
-    const sh: ShaderFalso = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-    (camada[0].material as THREE.Material).onBeforeCompile(sh as never, null as never);
-    return sh;
+    return compilar(camada[0].material as THREE.Material);
   };
 
   it('as três camadas leem o vento por porte e a passagem no próprio vértice', () => {

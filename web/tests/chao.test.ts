@@ -4,36 +4,13 @@ import { criarChao, VISUAL_PADRAO } from '../src/chao_view';
 import { comSombraDeNuvens, criarNuvens } from '../src/nuvens';
 import { Superficie } from '../src/sim/superficie';
 import superficieJson from '../../dados/superficie.json';
+import { compilar, contar } from './apoio/shader';
 
 /**
  * A camada de desenho do chão (C4) é um PATCH de shader, então o teste prova a
  * INJEÇÃO no fonte real do three (`THREE.ShaderLib.lambert`), sem executar
  * GLSL: o ambiente local não rasteriza WebGL de forma confiável.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-/** Compila o `onBeforeCompile` do material sobre o fonte do Lambert. */
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
-
-function contar(texto: string, agulha: string): number {
-  return texto.split(agulha).length - 1;
-}
 
 /** Superfície pequena (4×3 células → splat 8×6) com origem na célula 0,0. */
 function superficiePequena(): Superficie {

@@ -18,6 +18,7 @@ import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { geometriaAguaInterior } from '../src/terreno_relevo_view';
 import { MAX_OBSTACULOS_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { PERFIS } from '../src/qualidade';
+import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
 describe('água A5 — fluidez: regras puras', () => {
   it('correnteza pelo declive (Manning): lago parado, rio plano ainda corre, teto', () => {
@@ -158,34 +159,18 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     // O hash de seno amplificava 1 ulp da reassociação do compilador do celular:
     // o mesmo canto valia diferente nas duas células — cortes retos na linha
     // d'água e mosaico nas cáusticas, presos ao mapa. Não prova imagem.
-    {
-      const mat = materialAguaRasa();
-      const shader = {
-        uniforms: {} as Record<string, unknown>,
-        vertexShader: '#include <common>\n#include <begin_vertex>',
-        fragmentShader: '#include <common>\n#include <color_fragment>\n' +
-          'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
-      };
-      mat.onBeforeCompile(shader as never, undefined as never);
-      const f = shader.fragmentShader;
-      expect(f).toContain('highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);');
-      expect(f).not.toMatch(/fract\(sin\(dot\(/);
-      expect(f).not.toContain('43758');
-      // Um hash e um ruído só no programa.
-      expect(f.match(/1103515245u \* \(\(q >> 1u\)/g)).toHaveLength(1);
-      expect(f.match(/float aguaRuido\(vec2 p\)/g)).toHaveLength(1);
-    }
+    const f = compilar(materialAguaRasa(), FONTE_MINIMO_AGUA).fragmentShader;
+    expect(f).toContain('highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);');
+    expect(f).not.toMatch(/fract\(sin\(dot\(/);
+    expect(f).not.toContain('43758');
+    // Um hash e um ruído só no programa.
+    expect(f.match(/1103515245u \* \(\(q >> 1u\)/g)).toHaveLength(1);
+    expect(f.match(/float aguaRuido\(vec2 p\)/g)).toHaveLength(1);
   });
 
   it('o shader usa o fluxo em fase própria, sem mexer na capilar do B2', () => {
     const mat = materialAguaRasa();
-    const shader = {
-      uniforms: {} as Record<string, unknown>,
-      vertexShader: '#include <common>\n#include <begin_vertex>',
-      fragmentShader: '#include <common>\n#include <color_fragment>\n' +
-        'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
-    };
-    mat.onBeforeCompile(shader as never, undefined as never);
+    const shader = compilar(mat, FONTE_MINIMO_AGUA);
     expect(shader.vertexShader).toContain('attribute vec4 fluxoAgua;');
     const f = shader.fragmentShader;
     expect(f).toContain(`uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];`);

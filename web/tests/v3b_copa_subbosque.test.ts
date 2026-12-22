@@ -31,6 +31,7 @@ import {
 import floraJson from '../public/data/flora.json';
 // @ts-expect-error — módulo da oficina em JS puro
 import { SUB_BOSQUE_HASTES, SUB_BOSQUE_PIVO, hastesDoSubBosque, sub_bosque } from '../../tools/flora/geometry.mjs';
+import { compilar } from './apoio/shader';
 
 interface MalhaF { v: number[]; c: string[]; tri: number; fr: number[]; frondes: number[][]; pivo: number[] }
 const antigo = floraJson.meshes as unknown as Record<string, MalhaF>;
@@ -97,8 +98,7 @@ describe('V3b (2b) — a planta do sub-bosque em hastes', () => {
       chao: {} as ChaoUniforms,
       passagem: criarUniformesPassagem(),
     });
-    const sh = { vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader, uniforms: {} } as unknown as THREE.WebGLProgramParametersWithUniforms;
-    m.subBosque.onBeforeCompile(sh, {} as THREE.WebGLRenderer);
+    const sh = compilar(m.subBosque);
     expect(sh.vertexShader).toContain('attribute vec4 aFronde;');
     expect(sh.vertexShader).toContain('girarFronde(transformed, aFronde, frondeGiroDePe(aFronde, plantaBaseMundo, plantaRot), plantaRot)');
   });
@@ -211,11 +211,6 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
       chao: {} as ChaoUniforms,
       passagem: criarUniformesPassagem(),
     }, true);
-    const compilar = (mat: THREE.Material) => {
-      const sh = { vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader, uniforms: {} } as unknown as THREE.WebGLProgramParametersWithUniforms;
-      mat.onBeforeCompile(sh, {} as THREE.WebGLRenderer);
-      return sh;
-    };
     for (const mat of [m.copa, m.copaSalgueiro, m.copaPerene!]) {
       const sh = compilar(mat);
       const v = sh.vertexShader;

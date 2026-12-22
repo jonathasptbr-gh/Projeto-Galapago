@@ -19,20 +19,13 @@ import { PORTES, balancoDaPonta } from '../src/sim/vento_porte';
 import { picoDaResposta } from './resposta_brisa';
 import floraEstilo from '../public/data/flora_estilo.json';
 import floraJson from '../public/data/flora.json';
-
-type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
+import { compilar } from './apoio/shader';
 
 const vento = () => ({
   time: { value: 0 },
   dir: { value: new THREE.Vector2(1, 0.18).normalize() },
   force: { value: 0.38 },
 });
-
-function compilar(mat: THREE.Material): Shader {
-  const sh: Shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-  mat.onBeforeCompile(sh as never, null as never);
-  return sh;
-}
 
 function materiais() {
   const wind = vento();

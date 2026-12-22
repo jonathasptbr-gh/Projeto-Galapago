@@ -14,6 +14,7 @@ import {
 } from '../src/sim/grama_estilo';
 import { buffersDoLote, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { criarSistemaGrama } from '../src/grama_view';
+import { compilar } from './apoio/shader';
 
 /**
  * L2.3 — estilo estático da grama por instância. Prova por leitura e conta:
@@ -306,9 +307,7 @@ describe('L2.3 — estilo da grama por instância', () => {
     expect(aE.count).toBe(malha.count);
     expect(m.camadas.flores[0]?.geometry.getAttribute('aEstilo')).toBeUndefined();
     // O shader lê o estilo do atributo (sem os hashes por vértice).
-    const mat = malha.material as THREE.Material;
-    const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-    mat.onBeforeCompile(sh as never, null as never);
+    const sh = compilar(malha.material as THREE.Material);
     expect(sh.vertexShader).toContain('attribute vec2 aEstilo;');
     expect(sh.vertexShader).toMatch(/vQuente = aEstilo\.x;\s+float estiloTerraInst = aEstilo\.y;/);
     expect(sh.vertexShader).not.toContain('estiloQuente(gramaMundo.xz)');

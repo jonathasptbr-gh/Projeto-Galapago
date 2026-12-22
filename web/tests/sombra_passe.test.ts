@@ -8,6 +8,7 @@ import {
   sombraDispensavel,
   vestirProfundidade,
 } from '../src/sombra_tela';
+import { compilar } from './apoio/shader';
 
 /** Renderer de mentira: só o que o envoltório da sombra toca. */
 function rendererFalso() {
@@ -186,12 +187,10 @@ describe('material de profundidade por variante (L1.3a)', () => {
     expect(v.depthPacking).toBe(padrao.depthPacking);
     // Lote 12: com o fragmento vazio a chave ganha o sufixo; sem ele, é a do interno (o mesmo programa).
     expect(v.customProgramCacheKey()).toBe(padrao.customProgramCacheKey() + '|frag-vazio');
-    const shader = { fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', vertexShader: '', uniforms: {} };
-    v.onBeforeCompile(shader as never, null as never);
+    const shader = compilar(v, { fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', vertexShader: '' });
     expect(shader.fragmentShader).toBe('void main() {}\n');
     v.alphaTest = 0.5;
-    const recorte = { fragmentShader: 'x', vertexShader: '', uniforms: {} };
-    v.onBeforeCompile(recorte as never, null as never);
+    const recorte = compilar(v, { fragmentShader: 'x', vertexShader: '' });
     expect(recorte.fragmentShader).toBe('x');
     expect(v.customProgramCacheKey()).toBe(padrao.customProgramCacheKey());
     v.alphaTest = 0;

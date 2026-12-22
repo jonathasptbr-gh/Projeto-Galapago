@@ -5,6 +5,7 @@ import { CICLO_CHUVA, VAZAO_CHUVA, pulsoChuva } from '../src/sim/chuva_agua';
 import { chaoDaCelula, criarCampoNiveis } from '../src/sim/niveis';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 import { atualizarLuzDaAgua, criarPocas, geometriaPocas, materialAguaRasa } from '../src/agua_relevo_view';
+import { compilar } from './apoio/shader';
 
 /** A7d: a gota SEM o solo (a absorção, as poças rasas e o teto estão em agua_a7d.test.ts). */
 function chover(g: Agua, intensidade: number, dt: number, passo: number): number {
@@ -118,23 +119,13 @@ describe('T5 — chuva, encosta e poça visível', () => {
 
   it('o material recorta a borda pela cobertura com ruído de mundo', () => {
     const mat = materialAguaRasa();
-    const shader = {
-      vertexShader: THREE.ShaderLib.lambert.vertexShader,
-      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-      uniforms: {} as Record<string, { value: unknown }>,
-    };
-    mat.onBeforeCompile(shader as never, undefined as never);
+    const shader = compilar(mat);
     expect(shader.vertexShader).toContain('vAguaMundo = (modelMatrix');
     expect(shader.vertexShader).toContain('vAguaXZ = vAguaMundo.xz;');
     expect(shader.fragmentShader).toContain('float cobertura = diffuseColor.a;');
     expect(shader.fragmentShader).toContain('aguaRuido(vAguaXZ');
     const outro = materialAguaRasa();
-    const shaderFixo = {
-      vertexShader: THREE.ShaderLib.lambert.vertexShader,
-      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-      uniforms: {} as Record<string, { value: unknown }>,
-    };
-    outro.onBeforeCompile(shaderFixo as never, undefined as never);
+    const shaderFixo = compilar(outro);
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 1, 200);
     camera.position.set(0, 30, 0);
     camera.updateMatrixWorld();

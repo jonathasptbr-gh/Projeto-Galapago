@@ -9,6 +9,7 @@ import {
 } from '../src/sim/folhagem';
 import { aplicarFolhagem, atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import folhagemJson from '../../dados/folhagem.json';
+import { compilar, contar } from './apoio/shader';
 
 /**
  * Folhagem: a REGRA (paleta, neve, molhado) é provada pelos números; o desenho
@@ -28,30 +29,6 @@ interface Tempo {
 
 function clima(p: Partial<Tempo> = {}): Tempo {
   return { neve: 0, chuva: 0, temperatura: 0, ...p };
-}
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-/** Roda o `onBeforeCompile` do material sobre o fonte real do Lambert. */
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
-
-function contar(texto: string, agulha: string): number {
-  return texto.split(agulha).length - 1;
 }
 
 describe('folhagem (regra pura)', () => {

@@ -8,31 +8,13 @@ import { ESTILO_PADRAO } from '../src/estilo';
 import { criarNuvens } from '../src/nuvens';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import superficieJson from '../../dados/superficie.json';
+import { compilar } from './apoio/shader';
 
 /**
  * CHÃO E GRAMA PINTADOS (E5 do estilo). Sem GPU: o patch roda sobre o fonte
  * real do Lambert e confere ligação de uniforms, troca de arte e as âncoras.
  * A imagem e o FPS não são provados aqui.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
 
 function cena() {
   const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });

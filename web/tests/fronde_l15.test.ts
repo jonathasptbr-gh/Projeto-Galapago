@@ -19,6 +19,7 @@ import {
 } from '../src/sim/fronde';
 import floraEstilo from '../public/data/flora_estilo.json';
 import floraJson from '../public/data/flora.json';
+import { compilar } from './apoio/shader';
 
 interface MalhaF { v: number[]; c: string[]; tri: number; fr: number[]; frondes: number[][]; pivo: number[] }
 const estilo = floraEstilo.meshes as unknown as Record<string, MalhaF>;
@@ -81,12 +82,6 @@ describe('L15 — a malha da samambaia em grupos de frondes', () => {
 });
 
 describe('L15 — o shader da samambaia', () => {
-  type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
-  const compilar = (mat: THREE.Material): Shader => {
-    const sh: Shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-    mat.onBeforeCompile(sh as never, null as never);
-    return sh;
-  };
   const m = criarMateriaisFlora({
     wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
     folhagem: criarFolhagem(folhagemJson),

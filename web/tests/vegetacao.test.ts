@@ -41,6 +41,7 @@ import { criarGrama } from './ferramentas/grama_janela';
 import { CARTAO_LADO } from '../src/grama_textura';
 import superficieJson from '../../dados/superficie.json';
 import terrenosJson from '../../dados/terrenos.json';
+import { compilar } from './apoio/shader';
 
 /**
  * A grama volumétrica tem duas metades: a lista de tufos/cartões/flores
@@ -49,12 +50,6 @@ import terrenosJson from '../../dados/terrenos.json';
  * limites do mapa, a silhueta da textura e a reserva do código batendo com o
  * JSON.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
 
 /** Mapa sintético de 62×46 misturando todos os símbolos do mapa real. */
 function mapaGrande(altura = ALTURA, largura = LARGURA): string[] {
@@ -1124,18 +1119,9 @@ describe('vegetação — reserva e robustez', () => {
 
     // E os dois shaders compilam com a MESMA conta: normal para cima nos três
     // (senão metade dos cartões sai escura) e o teto de amostras de splat.
-    const patch = (material: THREE.Material): ShaderFalso => {
-      const shader: ShaderFalso = {
-        uniforms: {},
-        vertexShader: THREE.ShaderLib.lambert.vertexShader,
-        fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-      };
-      material.onBeforeCompile(shader as never, null as never);
-      return shader;
-    };
-    const shCartao = patch(matCartao);
-    const shCerda = patch(malhaTufos.material as THREE.Material);
-    const shFlor = patch(grama.camadas.flores[0].material as THREE.Material);
+    const shCartao = compilar(matCartao);
+    const shCerda = compilar(malhaTufos.material as THREE.Material);
+    const shFlor = compilar(grama.camadas.flores[0].material as THREE.Material);
     for (const sh of [shCartao, shCerda, shFlor]) {
       expect(sh.fragmentShader).toContain('normal = normalize(vNormalCima)');
       expect(sh.vertexShader).toContain('vec4(0.0, 1.0, 0.0, 0.0)');
@@ -1205,12 +1191,7 @@ describe('vegetação — reserva e robustez', () => {
     // `(1 - grama)`, então na grama a pisada não vira barro.
     const mat2 = new THREE.MeshLambertMaterial({ vertexColors: true });
     criarChao(mat2, superficieJson);
-    const shader: ShaderFalso = {
-      uniforms: {},
-      vertexShader: THREE.ShaderLib.lambert.vertexShader,
-      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-    };
-    mat2.onBeforeCompile(shader as never, null as never);
+    const shader = compilar(mat2);
     expect(shader.fragmentShader).toContain('tMascaraGrama');
     expect(shader.fragmentShader).toContain('(1.0 - grama)');
     // E a trilha na neve continua fora do portão da grama.

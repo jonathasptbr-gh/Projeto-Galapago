@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { compilar } from './apoio/shader';
 
 afterEach(() => {
   configurarQualidadeAgua(true, true, 'cheio');
@@ -30,8 +31,7 @@ function montar() {
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100);
   camera.updateMatrixWorld();
   const mat = materialAguaRasa();
-  const sh = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-  mat.onBeforeCompile(sh as never, null as never);
+  const sh = compilar(mat);
   const desenhar = (): number => {
     fundo.copiado = false;
     copiarFundoAgua(renderer, undefined, camera);

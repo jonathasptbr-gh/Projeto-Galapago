@@ -6,6 +6,7 @@ import { CARTAO_LADO, texturaCartaoPintada } from '../src/grama_textura';
 import { criarNuvens } from '../src/nuvens';
 import superficieJson from '../../dados/superficie.json';
 import { X0 } from '../src/sim/natureza';
+import { compilar, contar } from './apoio/shader';
 
 /**
  * SOMBRA E SOMBREAMENTO DA GRAMA (2026-11-30).
@@ -27,30 +28,6 @@ import { X0 } from '../src/sim/natureza';
  * O shader é compilado sobre o fonte REAL do three (`THREE.ShaderLib.lambert`),
  * sem executar GLSL; a compilação de verdade fica na prova de WebGL2.
  */
-
-interface ShaderFalso {
-  uniforms: Record<string, THREE.IUniform>;
-  vertexShader: string;
-  fragmentShader: string;
-}
-
-/** Roda o `onBeforeCompile` do material sobre o fonte do Lambert. */
-function compilar(mat: THREE.Material): ShaderFalso {
-  const shader: ShaderFalso = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.lambert.vertexShader,
-    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
-    null as unknown as THREE.WebGLRenderer
-  );
-  return shader;
-}
-
-function contar(texto: string, agulha: string): number {
-  return texto.split(agulha).length - 1;
-}
 
 /** Mapa 12×8 todo de grama (símbolo `,`): há cartões e cerdas de sobra. */
 function mapaDeGrama(largura = 12, altura = 8): string[] {

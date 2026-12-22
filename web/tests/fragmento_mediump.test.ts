@@ -31,16 +31,7 @@ import {
   expandirTrechos,
 } from '../src/fragmento_mediump';
 import { OTIM } from '../src/otim';
-
-type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
-
-function compilar(mat: THREE.Material): Shader {
-  const sh: Shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
-  mat.onBeforeCompile(sh as never, null as never);
-  return sh;
-}
-const quadro = (mat: THREE.Material): void =>
-  mat.onBeforeRender(null as never, null as never, null as never, null as never, null as never, null as never);
+import { compilar, quadro, type ShaderFalso } from './apoio/shader';
 
 function grama(): THREE.Material[] {
   const sis = criarSistemaGrama({}, superficieJson, criarNuvens());
@@ -84,7 +75,7 @@ function todos(): THREE.Material[] {
 }
 
 /** Os dois lados de um material: chave desligada e ligada. */
-function lados(mat: THREE.Material): { hp: Shader; mp: Shader } {
+function lados(mat: THREE.Material): { hp: ShaderFalso; mp: ShaderFalso } {
   OTIM.mediumpFragmento = false;
   const hp = compilar(mat);
   OTIM.mediumpFragmento = true;

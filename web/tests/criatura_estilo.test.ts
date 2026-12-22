@@ -5,16 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { criarEstiloCriatura } from '../src/criatura_estilo';
 import { ESTILO_PADRAO, lerEstilo } from '../src/estilo';
 import fonte from '../../dados/estilo.json';
-
-function compilar(mat: THREE.Material) {
-  const shader = {
-    uniforms: {} as Record<string, THREE.IUniform>,
-    vertexShader: THREE.ShaderLib.standard.vertexShader,
-    fragmentShader: THREE.ShaderLib.standard.fragmentShader,
-  };
-  mat.onBeforeCompile(shader as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
-  return shader;
-}
+import { compilar } from './apoio/shader';
 
 /** Asset real, sem GPU: preservação de modelo/skin/materiais; imagem é conferida à parte. */
 describe('E7 — material pintado da criatura', () => {
@@ -40,7 +31,7 @@ describe('E7 — material pintado da criatura', () => {
     });
     criarEstiloCriatura(gltf.scene, ESTILO_PADRAO.criatura);
     const corpo = fotos.filter(f => ['Main', 'Main_Light'].includes(f.mat.name));
-    const shaders = corpo.map(f => compilar(f.mat));
+    const shaders = corpo.map(f => compilar(f.mat, THREE.ShaderLib.standard));
     const versoes = corpo.map(f => f.mat.version);
     const chaves = corpo.map(f => f.mat.customProgramCacheKey());
     // O pelo pintado é o visual do jogo: um só conjunto de uniforms, sempre ativo.
@@ -93,7 +84,7 @@ describe('E7 — material pintado da criatura', () => {
     const geo = new THREE.BoxGeometry();
     root.add(new THREE.Mesh(geo, [mat, mat]), new THREE.Mesh(geo, mat));
     criarEstiloCriatura(root, ESTILO_PADRAO.criatura);
-    const s = compilar(mat);
+    const s = compilar(mat, THREE.ShaderLib.standard);
     expect(antes).toHaveBeenCalledTimes(1);
     expect(s.uniforms.uAntes.value).toBe(7);
     expect(s.uniforms.uCriaturaEscuro.value.getHexString()).toBe(ESTILO_PADRAO.criatura.escuro.slice(1));
