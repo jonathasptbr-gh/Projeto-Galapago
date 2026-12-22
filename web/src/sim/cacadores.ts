@@ -251,7 +251,7 @@ export interface Cacador extends Andante {
   /** Correu neste quadro (gasta fôlego) — e a postura na vista. */
   correndo: boolean;
   /** O empurrão em curso: o deslocamento inteiro (m) e há quanto tempo (s) começou. */
-  empurrao?: { x: number; z: number; t?: number };
+  empurrao?: { x: number; z: number; t: number };
   /** E4b-2: a comida que ele foi comer (disputa ou cedida). */
   alvoComida: TipoOferta | null;
   /** E4b-2: tempo com ela escondida (perde a pista), com ela inalcançável (desiste). */
@@ -354,8 +354,19 @@ export function zonaAcerta(z: Zona, x: number, zz: number): boolean {
 
 /** Até onde (m) dela ele pode estar na tela: ali não surge nem some. */
 const VISTA_M = DEFS_MICRO.populacao.vista_m;
-/** O empurrão dura isto (s), freando; e quem foge encurralado à vista some depois disto (s). */
-const EMPURRAO_S = 0.3, FUGA_MAX_S = 30;
+/** A manada fica a até isto (m) do lugar: ele e os seus só surgem com a roda inteira fora da vista. */
+const RODA_M = 4;
+/** O empurrão dura isto (s), freando. */
+const EMPURRAO_S = 0.3;
+/** Quanto do empurrão já foi, `t` s depois do golpe (0–1). */
+const empurrado = (t: number): number => 1 - (1 - t / EMPURRAO_S) ** 2;
+/** Empurra o caçador `metros` na direção (dx, dz); o que faltava do golpe anterior soma. */
+export function empurrar(c: Cacador, dx: number, dz: number, metros: number): void {
+  const l = Math.hypot(dx, dz);
+  if (!(metros > 0) || l < 1e-6) return;
+  const p = c.empurrao, falta = p ? 1 - empurrado(p.t) : 0;
+  c.empurrao = { x: (dx / l) * metros + (p ? p.x * falta : 0), z: (dz / l) * metros + (p ? p.z * falta : 0), t: 0 };
+}
 /** Filhotes por ninhada. */
 export const FILHOTES = 2;
 /** O salto gasta fôlego (fecha distância, mas cansa). */
@@ -384,7 +395,6 @@ export class Cacadores {
   readonly bichos: Record<Especie, Cacador | null> = { carnivoro: null, herbivoro: null };
   /** Os filhotes e a manada de cada um; na fuga (ou sem ele) correm até sair da vista. */
   readonly grupos: Record<Especie, Membro[]> = { carnivoro: [], herbivoro: [] };
-  private readonly fugaGrupoS: Record<Especie, number> = { carnivoro: 0, herbivoro: 0 };
   private tempo = 0;
   /** Segundos (× relógio de teste) até procurar lugar para o que falta. */
   readonly prox: Record<Especie, number> = { carnivoro: 0, herbivoro: 0 };
@@ -432,10 +442,11 @@ export class Cacadores {
       const c = this.bichos[esp];
       if (!c) {
         this.prox[esp] -= dt * rel;
-        if (this.prox[esp] <= 0) this.aparecer(esp, j, q, r);
+        // (outro só vem depois que o grupo do anterior saiu da vista)
+        if (this.prox[esp] <= 0 && !this.grupos[esp].length) this.aparecer(esp, j, q, r);
         continue;
       }
-      if (c.estado !== 'ausente' && Math.hypot(j.x - c.lugar.x, j.z - c.lugar.z) > this.d.some_m) {
+      if (c.estado !== 'ausente' && Math.hypot(j.x - c.lugar.x, j.z - c.lugar.z) > this.d.some_m && Math.hypot(c.x - j.x, c.z - j.z) > VISTA_M) {
         this.bichos[esp] = null;
         this.prox[esp] = this.rng.range(...this.d.aparecer_s);
         r.eventos.push(`${esp}:longe`);
@@ -465,8 +476,7 @@ export class Cacadores {
     if (!c || c.estado === 'ausente') return '';
     const dc = this.d.criatura;
     c.vida -= (dc.dano[golpe] ?? 0) * fator;
-    const l = Math.hypot(dx, dz);
-    if (metros > 0 && l > 1e-6) c.empurrao = { x: (dx / l) * metros, z: (dz / l) * metros };
+    empurrar(c, dx, dz, metros);
     c.ataque = null;
     c.golpeT = 0;
     if (c.vida <= 0) {
@@ -522,30 +532,30 @@ export class Cacadores {
     let g = this.grupos[esp];
     if (!c || c.estado === 'fugir' || c.estado === 'ausente') {
       if (!g.length) return;
-      const t = (this.fugaGrupoS[esp] += dt);
       for (const m of g) {
         const a = Math.atan2(m.z - j.z, m.x - j.x) + (m.k - 0.5) * 0.3;
         m.andando = moverContornando(m, Math.cos(a), Math.sin(a), this.d[esp].vel_trote * dt, q);
       }
-      this.grupos[esp] = g.filter((m) => t < FUGA_MAX_S && Math.hypot(m.x - j.x, m.z - j.z) <= VISTA_M);
+      this.grupos[esp] = g.filter((m) => Math.hypot(m.x - j.x, m.z - j.z) <= VISTA_M);
       return;
     }
-    this.fugaGrupoS[esp] = 0;
     const manada = esp === 'herbivoro' ? this.d.herbivoro.manada : 0;
     const quer = [...Array.from({ length: c.cria ? FILHOTES : 0 }, (_, k) => ({ cria: true, k })), ...Array.from({ length: manada }, (_, k) => ({ cria: false, k }))];
     if (g.length !== quer.length) {
-      // Ele de volta, longe do lugar: o grupo vem com ele.
-      const longe = Math.hypot(c.x - c.lugar.x, c.z - c.lugar.z) > this.d[esp].raio_area_m;
-      const em = longe ? c : c.lugar;
-      g = this.grupos[esp] = quer.map((v) => g.find((m) => m.cria === v.cria && m.k === v.k) ?? { ...v, ...this.noGrupo(v, em, manada), andando: false });
+      // (junto dele, que pode estar vindo de longe do lugar)
+      g = this.grupos[esp] = quer.map((v) => {
+        const p = this.noGrupo(v, c, manada);
+        return g.find((m) => m.cria === v.cria && m.k === v.k)
+          ?? { ...v, ...p, ...(q.livre(p.x, p.z) ? {} : { x: c.x, z: c.z }), andando: false };
+      });
     }
     for (const m of g) {
       const p = this.noGrupo(m, c.lugar, manada);
       const falta = Math.hypot(p.x - m.x, p.z - m.z), passo = this.d[esp].vel_trote * dt;
       m.andando = falta > Math.max(passo, 0.1);
-      if (!m.andando) Object.assign(m, p);
-      // (o lugar dele na roda caiu na água ou numa pedra: fica perto)
-      else if (falta < 1.5 && !q.livre(p.x, p.z)) m.andando = false;
+      // (o lugar dele na roda caiu na água ou numa pedra: espera ao lado)
+      if (falta < 1.5 && !q.livre(p.x, p.z)) m.andando = false;
+      else if (!m.andando) Object.assign(m, p);
       else moverContornando(m, p.x - m.x, p.z - m.z, passo, q);
     }
   }
@@ -594,7 +604,8 @@ export class Cacadores {
       const a = this.rng.range(0, Math.PI * 2);
       const dist = this.rng.range(...d.lugar_m);
       const x = j.x + Math.cos(a) * dist, z = j.z + Math.sin(a) * dist;
-      if (dist < area + 6 || !q.livre(x, z)) continue;
+      // (nunca à vista dela, nem ele nem o grupo)
+      if (dist < Math.max(area + 6, VISTA_M + RODA_M) || !q.livre(x, z)) continue;
       if (esp === 'carnivoro' ? q.mata(x, z) < d.mata_min : !this.aguaPerto(x, z, q)) continue;
       const outro = this.bichos[esp === 'carnivoro' ? 'herbivoro' : 'carnivoro'];
       if (outro && Math.hypot(outro.lugar.x - x, outro.lugar.z - z) < area * 1.5) continue;
@@ -610,7 +621,7 @@ export class Cacadores {
     const a0 = Math.atan2(lugar.z - j.z, lugar.x - j.x);
     for (let k = 0; k < 16; k++) {
       const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
-      const x = j.x + Math.cos(a) * (VISTA_M + 2), z = j.z + Math.sin(a) * (VISTA_M + 2);
+      const x = j.x + Math.cos(a) * (VISTA_M + RODA_M), z = j.z + Math.sin(a) * (VISTA_M + RODA_M);
       if (q.livre(x, z)) return { x, z };
     }
     return null;
@@ -645,15 +656,14 @@ export class Cacadores {
     c.correndo = false;
     if (c.estado === 'ausente') {
       // Ferido, foi embora; volta mais tarde ao lugar dele.
-      if (c.t * rel >= d.volta_ferido_s) {
+      if (c.t * rel >= d.volta_ferido_s && !this.grupos[c.especie].length) {
         // Com o lugar à vista dela, vem andando de fora da vista.
-        const aVista = Math.hypot(c.lugar.x - j.x, c.lugar.z - j.z) <= VISTA_M;
+        const aVista = Math.hypot(c.lugar.x - j.x, c.lugar.z - j.z) <= VISTA_M + RODA_M;
         const de = aVista ? this.foraDaVista(c.lugar, j, q) : c.lugar;
         if (!de) return;
         c.x = de.x;
         c.z = de.z;
         c.vida = Math.max(c.vida, e.vida * 0.6);
-        this.grupos[c.especie] = [];
         this.mudar(c, aVista ? 'recuar' : 'ronda', null);
         r.eventos.push(`${c.especie}:voltou`);
       }
@@ -665,9 +675,8 @@ export class Cacadores {
     c.rosnadoT = Math.max(0, c.rosnadoT - dt);
     if (c.empurrao) {
       // Desliza freando, em vez de saltar o empurrão inteiro num quadro.
-      const p = c.empurrao, t0 = p.t ?? 0, t1 = Math.min(EMPURRAO_S, t0 + dt);
-      const feito = (t: number): number => 1 - (1 - t / EMPURRAO_S) ** 2;
-      moverContornando(c, p.x, p.z, Math.hypot(p.x, p.z) * (feito(t1) - feito(t0)), q);
+      const p = c.empurrao, t1 = Math.min(EMPURRAO_S, p.t + dt);
+      moverContornando(c, p.x, p.z, Math.hypot(p.x, p.z) * (empurrado(t1) - empurrado(p.t)), q);
       c.rumo = Math.atan2(-p.z, -p.x);
       p.t = t1;
       if (t1 >= EMPURRAO_S) c.empurrao = undefined;
@@ -719,7 +728,7 @@ export class Cacadores {
       case 'fugir': {
         moverContornando(c, c.x - j.x, c.z - j.z, this.velCorrida(c) * dt, q);
         c.correndo = true;
-        if ((c.t >= 4 && dist > VISTA_M) || c.t >= FUGA_MAX_S) {
+        if (c.t >= 4 && dist > VISTA_M) {
           this.mudar(c, 'ausente');
           r.eventos.push(`${c.especie}:sumiu`);
         }

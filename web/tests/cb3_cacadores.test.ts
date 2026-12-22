@@ -112,7 +112,104 @@ describe('r2_fauna-4 — a manada e os filhotes quando ele foge ou morre', () =>
   });
 });
 
+describe('r2_fauna-4 — os casos vizinhos', () => {
+  /** Os que se veem, com a posição; e quem surgiu ou sumiu a menos da vista de `j`. */
+  const todos = (cs: Cacadores, esp: Especie): Map<object, { x: number; z: number }> => {
+    const b = cs.bichos[esp];
+    return new Map([...cs.grupos[esp], ...(b && b.estado !== 'ausente' ? [b] : [])].map((m) => [m, { x: m.x, z: m.z }]));
+  };
+  const estalos = (cs: Cacadores, esp: Especie, s: number, relogio: number, q: ConsultasCacador, ela: (t: number) => JogadorCacador): number[] => {
+    const out: number[] = [];
+    let antes = todos(cs, esp);
+    for (let t = 0; t < s; t += 1 / 30) {
+      const j = ela(t);
+      cs.passo(1 / 30, relogio, j, q);
+      const agora = todos(cs, esp);
+      const d = (p: { x: number; z: number }): number => Math.hypot(p.x - j.x, p.z - j.z);
+      for (const [m, p] of antes) if (!agora.has(m) && d(p) < VISTA - 0.7) out.push(d(p));
+      for (const [m, p] of agora) if (!antes.has(m) && d(p) < VISTA - 0.7) out.push(d(p));
+      antes = agora;
+    }
+    return out;
+  };
+
+  it.each(SEMENTES)('semente %i: na volta, com o lugar a qualquer distância dela, ninguém surge à vista', (semente) => {
+    for (const esp of ['herbivoro', 'carnivoro'] as const) for (const dist of [8, 14, 18, 22, 25]) {
+      const { cs } = com(esp, semente, { cria: true });
+      const j = jog({ x: dist });
+      cs.passo(1 / 30, 1, j, Q);
+      cs.ferir(esp, 'fogo');
+      expect(estalos(cs, esp, DC.volta_ferido_s + 30, 1, Q, () => j)).toEqual([]);
+      expect(cs.grupos[esp].length).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(SEMENTES)('semente %i: no relógio de teste, o próximo espera o grupo do anterior sair', (semente) => {
+    for (const esp of ['herbivoro', 'carnivoro'] as const) for (const golpe of ['fogo', 'mordida'] as const) for (const relogio of [10, 60]) {
+      const { cs, c } = com(esp, semente, { cria: true });
+      const j = jog({ x: 5 });
+      cs.passo(1 / 30, 1, j, Q);
+      if (golpe === 'mordida') c.vida = 0.001;
+      cs.ferir(esp, golpe);
+      expect(estalos(cs, esp, 40, relogio, Q, () => j)).toEqual([]);
+    }
+  });
+
+  it.each(SEMENTES)('semente %i: seguido de perto ou encurralado, ele não some na frente dela', (semente) => {
+    for (const esp of ['herbivoro', 'carnivoro'] as const) for (const preso of [false, true]) {
+      const { cs, c } = com(esp, semente, { cria: true });
+      const q: ConsultasCacador = preso ? { ...Q, livre: (x, z) => Math.hypot(x, z) < 8 } : Q;
+      const j = jog({ x: 5 });
+      cs.passo(1 / 30, 1, j, q);
+      cs.ferir(esp, 'fogo');
+      const segue = (): JogadorCacador => {
+        const b = cs.bichos[esp] ?? c, d = Math.hypot(b.x - j.x, b.z - j.z);
+        if (!preso && d > 2) Object.assign(j, { x: j.x + ((b.x - j.x) / d) * (5.8 / 30), z: j.z + ((b.z - j.z) / d) * (5.8 / 30) });
+        return j;
+      };
+      expect(estalos(cs, esp, 45, 1, q, segue)).toEqual([]);
+      expect(cs.bichos[esp]).toBe(c);
+    }
+  });
+
+  it.each(SEMENTES)('semente %i: um novo só aparece fora da vista', (semente) => {
+    for (const esp of ['herbivoro', 'carnivoro'] as const) {
+      const cs = new Cacadores(DC, perigoJson.predador, semente);
+      cs.prox.carnivoro = cs.prox.herbivoro = 1e9;
+      cs.prox[esp] = 0;
+      expect(estalos(cs, esp, 20, 1, Q, () => jog())).toEqual([]);
+      expect(cs.bichos[esp]).not.toBeNull();
+    }
+  });
+
+  it('o membro cuja vaga na roda cai na água espera no seco', () => {
+    const { cs } = com('herbivoro', 42, { cria: true });
+    const q: ConsultasCacador = { ...Q, livre: (x) => x < 1.5 };
+    for (let t = 0; t < 120; t += 1 / 30) {
+      cs.passo(1 / 30, 1, jog({ x: -40 }), q);
+      if (t > 5) for (const m of cs.grupos.herbivoro) expect(m.x).toBeLessThan(1.5);
+    }
+  });
+});
+
 describe('r2_fauna-5 — o empurrão do bote', () => {
+  it.each([1 / 30, 0.1, 0.2, 0.4])('dois golpes com %f s entre eles somam a distância inteira', (entre) => {
+    const { cs, c } = com('carnivoro', 42, { cria: false });
+    const j = jog({ x: -30 });
+    cs.ferir('carnivoro', 'bote', 1, 0, 1.25);
+    for (let t = 0; t < entre - 1e-9; t += 1 / 30) if (c.empurrao) cs.passo(1 / 30, 1, j, Q);
+    cs.ferir('carnivoro', 'bote', 1, 0, 1.25);
+    while (c.empurrao) cs.passo(1 / 30, 1, j, Q);
+    expect(c.x).toBeCloseTo(2.5, 6);
+  });
+
+  it('enquanto desliza, ele não anda por conta própria contra o empurrão', () => {
+    const { cs, c } = com('carnivoro', 42, { cria: false, estado: 'perseguir', motivo: 'fome', fome: 0.95, recargaT: 9 });
+    c.empurrao = { x: 1.25, z: 0, t: 0 };
+    while (c.empurrao) cs.passo(1 / 60, 1, jog({ x: -4 }), Q);
+    expect(c.x).toBeCloseTo(1.25, 6);
+  });
+
   it.each(SEMENTES)('semente %i: ele desliza 1,25 m freando, sem saltar, a qualquer taxa de quadros', (semente) => {
     const a = semente % 6;
     for (const esp of ['carnivoro', 'herbivoro'] as const) for (const fps of [30, 60, 120]) {

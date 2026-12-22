@@ -458,6 +458,8 @@ export class Microfauna {
   private readonly horas: HoraDasCelulas;
   /** Onde ela está (m, mundo) e a altura até onde o pulo pega. */
   private ela = { x: 0, z: 0 };
+  /** Onde ela estava no último anel inteiro. */
+  private centro: { x: number; z: number } | null = null;
   private chaoDela = 0;
   private alcanceAlto = Infinity;
   private refazS = 0;
@@ -500,6 +502,8 @@ export class Microfauna {
     const outraHora: ContextoMicro = { ...ctx, noite: !ctx.noite };
     // Volta o comido depois de `volta_dias`.
     for (const [id, dia] of this.comidos) if (ctx.dias - dia >= P.volta_dias || ctx.dias < dia) this.comidos.delete(id);
+    // Andando, o anel novo é a continuação do último (na abertura e no teleporte, não).
+    const seguiu = this.centro !== null && Math.hypot(x - this.centro.x, z - this.centro.z) < r / 2;
     const desejados: Array<{ d: number; b: Bicho }> = [];
     const anel = celulasDoAnel(x, z, r, cel);
     const aosPoucos = novas < Infinity || leituras < Infinity;
@@ -560,12 +564,18 @@ export class Microfauna {
       if (n >= P.max) break;
       if (this.bichos.has(b.id)) continue;
       // R18c: quem o clima esconde agora já nasce abrigado (sai aos poucos quando o clima deixa).
-      if (abrigadoNoClima(b.limiar, this.presenca.agora(b.esp), false)) nascerAbrigado(b);
-      else if (this.horas.conhece(celulaDoId(b.id)) && this.aVista(b.casaX, b.casaZ)) this.chegar(b);
+      const chega = (seguiu || this.horas.conhece(celulaDoId(b.id))) && this.aVista(b.casaX, b.casaZ);
+      if (abrigadoNoClima(b.limiar, this.presenca.agora(b.esp), false)) {
+        nascerAbrigado(b);
+        if (chega) b.alfa = 0; // (a toca abre aos poucos)
+      } else if (chega) this.chegar(b);
       this.bichos.set(b.id, b);
       n++;
     }
-    if (completo) this.horas.fechar();
+    if (completo) {
+      this.horas.fechar();
+      this.centro = { x, z };
+    }
     return completo;
   }
 
@@ -898,7 +908,7 @@ export class Microfauna {
       if (b.estado === 'fugindo') {
         if (b.esp === 'passaro') {
           // R18c: o voo em arco; pousa longe, à vista (ou, abrigando-se do clima, some na copa).
-          if (this.passoDoVoo(b, dt)) this.pousou(b);
+          if (this.passoDoVoo(b, dt)) this.pousou(b, m);
           continue;
         }
         const tx = b.fugaX ?? b.refX, tz = b.fugaZ ?? b.refZ;
@@ -1004,7 +1014,8 @@ export class Microfauna {
         continue;
       }
       if (b.esp === 'passaro') {
-        if (b.estado !== 'fugindo') this.voar(b, a.x, a.z, m);
+        // (o escondido fora de uma copa não está ali)
+        if (b.estado !== 'fugindo' && !(b.estado === 'escondido' && b.poleiroY === null)) this.voar(b, a.x, a.z, m);
         continue;
       }
       if (b.estado === 'escondido') continue;
@@ -1084,8 +1095,8 @@ export class Microfauna {
   }
 
   /**
-   * O pássaro não está ao alcance do pulo dela (daqui a `t` s)? Conta a altura de onde ele pousa: o poleiro,
-   * ou, no voo, a base entre a partida e o pouso. O voo baixo de quem saiu do chão ainda se pega.
+   * O pássaro não está ao alcance do pulo dela (daqui a `t` s)? Conta a altura do poleiro ou a do voo: quem
+   * acabou de sair do chão, ou está pousando nele, ainda se pega.
    */
   private noAlto(b: Bicho, t: number): boolean {
     const c = this.chaoDela, teto = c + this.alcanceAlto;
@@ -1093,7 +1104,7 @@ export class Microfauna {
     const v = b.trajeto;
     if (!v) return b.poleiroY !== null && b.poleiroY > teto;
     const e = avancoDoVoo(v.p + t / v.dur), de = v.deY ?? c;
-    return de + ((v.paraY ?? c) - de) * e > teto;
+    return de + ((v.paraY ?? c) - de) * e + v.h * Math.sin(Math.PI * e) > teto;
   }
 
   /**
@@ -1197,7 +1208,7 @@ export class Microfauna {
   }
 
   /** R18c: o pássaro pousou de uma fuga ou de um voo de abrigo: fica à vista e desconfia; abrigando-se, some. */
-  private pousou(b: Bicho): void {
+  private pousou(b: Bicho, m: MundoMicro): void {
     b.fugaX = b.fugaZ = null;
     b.seguroS = 0;
     b.confiaS = 0;
@@ -1208,6 +1219,8 @@ export class Microfauna {
     b.pausaS = entre(this.defs.ave.pausa_s, sorteioDoBicho(b.fase, b.nAcao++, 2));
     b.fora = Math.hypot(b.x - b.casaX, b.z - b.casaZ) > 0.15 || b.poleiroY !== b.casaY;
     b.estado = b.abrigo || b.saindo ? 'escondido' : 'livre';
+    // (no chão aberto, à vista, não há onde sumir: segue para uma copa ou para longe)
+    if (b.estado === 'escondido' && b.poleiroY === null && this.aVista(b.x, b.z)) this.abrigar(b, m);
   }
 
   /**
@@ -1220,7 +1233,7 @@ export class Microfauna {
     const A = this.defs.ave;
     const d = this.defs.especies[b.esp];
     if (b.trajeto) {
-      if (this.passoDoVoo(b, dt)) this.pousou(b);
+      if (this.passoDoVoo(b, dt)) this.pousou(b, m);
       return;
     }
     // A confiança: só cresce com ela longe (ou parada) e sem correr nem pular.

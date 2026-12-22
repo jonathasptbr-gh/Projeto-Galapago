@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import perigoJson from '../../dados/perigo.json';
 import { Perigo, passoDoPerigo, type ConsultasPerigo, type DefsPerigo, type JogadorPerigo } from './sim/perigo';
 import {
-  Cacadores, ESPECIES, FILHOTES, tratoDaDieta, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie,
+  Cacadores, ESPECIES, FILHOTES, empurrar, tratoDaDieta, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie,
   type GolpeDela, type Membro, type Motivo, type Oferta, type Zona,
 } from './sim/cacadores';
 import { virarPara } from './sim/imagem';
@@ -326,11 +326,12 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
       }
 
       const s = perigo.presa;
+      const via = presa.visible;
       presa.visible = !!s;
       if (s) {
         const pulo = s.estado === 'vagando' ? 0 : Math.abs(Math.sin(tempo * 12)) * 0.15;
         presa.position.set(s.x, m.altura(s.x, s.z) + 0.18 + pulo, s.z);
-        presa.rotation.y = -s.rumo;
+        presa.rotation.y = via ? virarPara(presa.rotation.y, -s.rumo, dt, 0.08) : -s.rumo;
       }
       for (const esp of ESPECIES) desenharCacador(esp, cacadores.bichos[esp], dt, m);
       if (!ligada) carne = null;
@@ -402,8 +403,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
     esbarrao(quem, dx, dz, metros) {
       if (quem === 'carnivoro' || quem === 'herbivoro') {
         const c = cacadores.bichos[quem];
-        const l = Math.hypot(dx, dz);
-        if (c && l > 1e-6) c.empurrao = { x: (dx / l) * metros, z: (dz / l) * metros };
+        if (c) empurrar(c, dx, dz, metros);
         return c ? `${quem}:esbarrado` : '';
       }
       const r = perigo.pegarPresa();

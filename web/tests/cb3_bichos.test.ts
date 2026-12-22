@@ -5,6 +5,7 @@ import { criarMicrofaunaView, type MundoMicroView } from '../src/microfauna_view
 import { aguaSobreSelo, alturaDoLeito, campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { consultasComSelos } from '../src/sim/agua_editada';
 import { CenarioVivo, type ContextoCena, type MundoCena } from '../src/sim/cenario_vivo';
+import { SEM_CLIMA } from '../src/sim/clima_fauna';
 import { chover } from '../src/sim/chuva_agua';
 import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
 import { SELO_RELEVO, aplicarEdicoes, crateras, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
@@ -94,6 +95,41 @@ describe('r2_fauna-2 — a virada do dia não troca os bichos à vista', () => {
       cvNovo.refazer(0, 0, m, { posicao: 1, noite });
       expect([...mf.bichos.keys()].sort()).toEqual([...novo.bichos.keys()].sort());
       expect([...cv.seres.keys()].sort()).toEqual([...cvNovo.seres.keys()].sort());
+    }
+  });
+});
+
+describe('vento, chuva, sustos e a virada do dia juntos', () => {
+  it.each(SEMENTES)('semente %i: com ou sem copa, nenhum bicho some nem surge à vista', (semente) => {
+    for (const m of [mata, { ...mata, copa: undefined }]) {
+      const mf = new Microfauna(semente), erros: string[] = [];
+      let antes: Map<string, Visto> | null = null, abrigos = 0, x = 0;
+      const naCopa = new Map<string, boolean>();
+      for (let t = 0; t < 150; t += DT) {
+        const temporal = t % 70 > 35, anda = t % 20 < 8;
+        const clima = { ...SEM_CLIMA, ...(temporal ? { chuva: 1, tempestade: 1, vento: 0.9 } : {}) };
+        if (anda) x += 3 * DT;
+        const abalos = Math.abs(t % 11) < DT ? [{ tipo: 'agua' as const, x: x + 3, z: 1 }] : [];
+        mf.passo(DT, parada({ x, movendo: anda, escondida: !anda }), ctx({ noite: t % 80 > 45, clima, come: () => false }), m, null, {
+          abalos, vento: () => ({ x: temporal && t % 16 < 8 ? DEFS_REACAO.limiar * 2.2 : 0, z: 0 }),
+        });
+        const agora = vistos(mf.bichos.values());
+        if (antes && t > 3) {
+          erros.push(...estalos(antes, agora, x, 0, VISTA - 2));
+          // (o pássaro só se esconde dentro de uma copa ou fora da vista)
+          for (const b of mf.bichos.values()) {
+            const a = antes.get(b.id);
+            if (b.esp !== 'passaro' || !a || a.oculto === (b.estado === 'escondido')) continue;
+            abrigos++;
+            // (quem se escondeu pousou numa copa; quem apareceu saiu de uma)
+            if (!(a.oculto ? naCopa.get(b.id) : b.poleiroY !== null) && Math.hypot(a.x - x, a.z) < VISTA - 2 && Math.hypot(b.x - x, b.z) < VISTA - 2) erros.push(`${b.id} trocou no aberto`);
+          }
+        }
+        antes = agora;
+        for (const b of mf.bichos.values()) naCopa.set(b.id, b.poleiroY !== null);
+      }
+      expect(erros).toEqual([]);
+      expect(abrigos).toBeGreaterThan(0);
     }
   });
 });
@@ -211,6 +247,25 @@ describe('r2_fauna-6 — o pássaro no alto da copa', () => {
       }
     }
     expect(Math.min(noAlto, noChao, noGalho)).toBeGreaterThan(0);
+  });
+
+  it.each(SEMENTES)('semente %i: em voo, pega-se quem está baixo; no alto do arco, não', (semente) => {
+    let alto = 0, baixo = 0;
+    for (const quando of [0.02, 0.5]) {
+      const mf = new Microfauna(semente), m = { ...mata, copa: undefined };
+      mf.refazer(0, 0, m, ctx());
+      for (const b of [...mf.bichos.values()].filter((q) => q.esp === 'passaro')) {
+        const j = parada({ x: b.x + 1.5, z: b.z, movendo: true, escondida: false, alcanceAlto: 1.3 });
+        mf.passo(0.001, j, ctx(), m, null);
+        if (!b.trajeto) continue;
+        mf.passo(b.trajeto.dur * quando, parada({ ...j, noAr: true }), ctx(), m, null);
+        const pegou = mf.passo(0.0001, parada({ x: b.x, z: b.z, noAr: true, alcanceAlto: 1.3 }), ctx(), m, { x: b.x, z: b.z }).some((c) => c.id === b.id);
+        expect(pegou).toBe(b.voo <= 1.3);
+        if (pegou) baixo++;
+        else alto++;
+      }
+    }
+    expect(Math.min(alto, baixo)).toBeGreaterThan(0);
   });
 });
 

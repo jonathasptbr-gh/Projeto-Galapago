@@ -29,13 +29,13 @@ Dados: `microfauna.json`
 | peixe | raso do lago e do rio | bote ou corrida | junco ou mato na água; senão, o fundo |
 
 - **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta. A caminhada não pega ninguém que foge; nadando, nada se pega.
-- **Pássaro no alto:** só se pega o que está ao alcance do pulo dela na fase (`alcance_corpo_m` soma o corpo). Na copa, nem o bote nem a mira o alcançam; assustá-lo para o chão, sim.
+- **Pássaro no alto:** só se pega o que está ao alcance do pulo dela na fase (`alcance_corpo_m` soma o corpo). Na copa ou no alto do voo, nem o bote nem a mira o alcançam; saindo do chão ou pousando, sim.
 - **Mira do bote:** sem marca, ele mira o bicho mais perto num cone à frente, onde ele vai estar no pouso (`mira_cone_graus`).
 - **Quem come:** inseto e cigarra, só com fome; o que foge é comido mesmo com ela saciada. Os dois só se a [dieta](criatura.md#comer-beber-dormir-e-afinidade-e3b) come bicho.
 
 **Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat, a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
 
-- **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela; vale também no cenário vivo). Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai à toca, à água, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
+- **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela; vale também no cenário vivo). Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai, ou se abriga do clima, vai à toca, à água, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
 - **Leitura aos poucos:** no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo, as mais perto primeiro. A busca do lugar do sapo e do peixe para no meio e segue no quadro seguinte.
 
 **Conferir:** ⚙ › SOBREVIVÊNCIA › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **LEVAR AOS BICHOS**. O registro traz `microfauna`, com o custo da leitura. Testes `e3d_microfauna.test.ts` e `cb3_bichos.test.ts`.
@@ -199,7 +199,7 @@ Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no 
 - **Carnívoro solitário:** escuro, na mata.
 - **Herbívoro de manada:** maior, pardo, com chifres e a manada em volta, junto da água.
 - Aparecem a uma distância que a deixa fora da área deles (`lugar_m`), e somem quando ela se afasta do lugar. Às vezes têm cria ali.
-- **Filhotes e manada** (`Cacadores.grupos`) andam em volta do lugar. Se ele foge ou morre, correm dela. Ele e o grupo só somem fora da vista, e na volta vêm andando de lá.
+- **Filhotes e manada** (`Cacadores.grupos`) andam em volta do lugar. Se ele foge ou morre, correm dela. Ele e o grupo só surgem e somem fora da vista: seguido ou encurralado, segue fugindo; na volta vêm andando de lá.
 - **Contornar** (`moverContornando`, também da presa): olha à frente e segue por um lado até a reta abrir de verdade.
 - **Área:** em volta do lugar ele age; fora dela, recua e a ignora. O carnívoro faminto caça um pouco além.
 
