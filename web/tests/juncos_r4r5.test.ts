@@ -202,23 +202,24 @@ describe('B40 — a faixa do junco na água', () => {
   });
 
   it('a memória dos ladrilhos separa o mundo com e sem MONTANHA, na mesma semente', () => {
-    let difere = 0;
+    // (basta um ponto que difira: a leitura do mundo é cara, e a memória é apagada a cada troca)
+    let difere = false;
     try {
       for (const s of [42, 12]) {
         MONTANHA.ligada = false;
         const m = primeiraMontanha(s);
-        for (let x = m.x - 200; x < m.x + 200; x += 9) for (let z = m.z - 200; z < m.z + 200; z += 9) {
+        for (let x = m.x - 200; x < m.x + 200 && !difere; x += 9) for (let z = m.z - 200; z < m.z + 200 && !difere; z += 9) {
           const [sem, com] = [false, true].map((ligada) => {
             MONTANHA.ligada = ligada;
             return JSON.stringify(juncoMaisPerto(x, z, 3, s));
           });
-          if (sem !== com) difere++;
+          difere = sem !== com;
         }
       }
     } finally {
       MONTANHA.ligada = false;
     }
-    expect(difere).toBeGreaterThan(0);
+    expect(difere).toBe(true);
   });
 
   it('desenhada depois da água (fora da cópia da refração e do reflexo)', () => {
