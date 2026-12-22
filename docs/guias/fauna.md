@@ -56,9 +56,9 @@ Arquivos: `sim/clima_fauna.ts`
 
 - O bicho do chão vai à toca sem pressa; o pássaro voa para dentro de uma copa ou para longe; o voador desce e some na vegetação.
 - Quem nasce no anel com clima ruim já nasce abrigado. Sapo e peixe não ligam para o clima.
-- O cenário vivo usa a mesma tabela.
+- O cenário vivo usa a mesma tabela. O vagalume não voa com chuva nenhuma: o fator negativo esconde todos antes da chuva cheia.
 
-**Conferir:** ⚙ › TEMPO E CLIMA › CLIMA. Teste `r18c_microfauna_refinada.test.ts`. Aberto no [roadmap](../ROADMAP.md#bugs): B61 (vagalumes na chuva).
+**Conferir:** ⚙ › TEMPO E CLIMA › CLIMA. Teste `r18c_microfauna_refinada.test.ts`.
 
 **Armadilhas:**
 
