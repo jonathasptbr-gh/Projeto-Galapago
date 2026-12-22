@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Em andamento:** [confiabilidade](estudos/confiabilidade/README.md), lote 2 (guardião do código), e, em paralelo, os bugs B70 e B71. Depois: o lote 3, LR1, LR2 e os outros bugs. Um mês após o lote 3, varredura de prova (até US$ 50).
-- A gerência abre até **4 sessões** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
+- A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 - Sem sessão: o operador joga o esqueleto (E6).
 
 ## Decisões pendentes

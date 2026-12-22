@@ -35,7 +35,7 @@ Cada uma só muda com o operador (regra do operador).
 | gerência | mantém §Agora e §Bugs do roadmap e abre sessões; não escreve código | roadmap, §Executar ou delegar, §Publicar, §Relatar, §Papéis e §Abrir uma sessão |
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
 
-- **Quem abre sessões:** a gerência, até o número de sessões ao mesmo tempo que o operador puser no §Agora do roadmap; sem número, só o operador. Nunca duas nos mesmos arquivos. Sessão de trabalho não abre outra sessão; pode chamar agentes dentro dela.
+- **Quem abre sessões:** a gerência, até o número de sessões de trabalho ao mesmo tempo que o operador puser no §Agora do roadmap (gerência e direção não contam); sem número, só o operador. Nunca duas nos mesmos arquivos. Sessão de trabalho não abre outra sessão; pode chamar agentes dentro dela.
 - **Teste no aparelho:** o agente diz o que olhar no celular, mas o item conta como pronto; só volta a ser problema quando o operador relatar um erro.
 - **Relatório:** curto — o que mudou, a **versão publicada** (`0.S.P`, a do canto do jogo) e o link https://jonathasptbr-gh.github.io/Projeto-Galapago/ (sem parâmetro de debug); formato em [§Relatar](docs/PROTOCOLO-AGENTES.md#relatar). Sem resumo de consumo ou desempenho, salvo pedido.
 - O operador fala português, usa o celular e decide o design. O agente faz o código e nunca pede que ele mexa no repositório.

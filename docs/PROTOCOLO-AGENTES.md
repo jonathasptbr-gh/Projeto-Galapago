@@ -92,7 +92,7 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 
 - Gate verde (`tools/testes.sh`), revisão feita (§Revisar) e, na nuvem, o e2e local antes do push.
 - Na sessão na nuvem o operador autorizou push direto em `main`; o branch `claude/*` da sessão não publica. Clone raso: `git fetch --unshallow` antes do build (senão a versão sai `.dev`).
-- Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`. No roadmap, mexer só na linha do próprio item e nas das sobras do lote.
+- Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`. No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
 - Conferir com `tools/estado.sh --ci` que o site serve o HEAD. Push só de documentação roda só o guardião e republica o mesmo jogo.
 - Reverter: `git revert` do commit e novo push em `main` (republica o anterior).
 
@@ -108,6 +108,7 @@ Mensagens ao operador, em português, marcadas no início:
 Fora sempre: seção vazia, pedido óbvio ("teste no aparelho"), número que não muda decisão e repetição. O link do jogo vai sem debug; o PWA já está instalado, e o encaminhamento do link ao app depende do Android.
 
 Sessão aberta pela gerência manda o relatório inteiro por `send_message` (`@parent`) neste formato: **entregue** (uma ou duas frases), **commit e versão**, **como testar** (com o link), **sem verificar**, **descartado** (achado ou sobra, com o motivo; se houver), **decisão pendente** (ou "nenhuma").
+Lote que não cabe na sessão: o relatório diz o que está pronto, o que falta e traz preenchido o prompt de [§Abrir uma sessão](#abrir-uma-sessão) para a próxima.
 No chat da sessão, uma linha só. A gerência traduz para o operador.
 
 ## Papéis
