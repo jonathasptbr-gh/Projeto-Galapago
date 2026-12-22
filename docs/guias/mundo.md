@@ -50,6 +50,25 @@ Dados: `relevo.json`, `terrenos.json`
 - **Uma altura só:** quem precisa do chão chama [`altura_jogo.ts`](../../web/src/sim/mapa/altura_jogo.ts). A conta interpola os mesmos triângulos da malha; interpolar bilinear faria o pé flutuar ou afundar.
 - `baseNaPegada` dá o chão mais baixo sob um objeto largo: tronco e pedra não ficam com o pé no ar na encosta.
 
+## Montanha
+
+Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/subida_montanha.ts`
+
+Uma montanha por semente, crua, de ~50 u, só com **MONTANHA** ligada em ⚙ (nasce desligada; trocar recarrega). Desligada, o mundo é bit a bit o de sempre. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
+
+- **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
+- **Forma** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos que descem deles e cristas de ruído girado. Entra em `baseJogo`, antes da hidrografia: os rios já são traçados sobre o chão levantado.
+- **Rios na encosta** (`pesoDaMontanha`): vale estreito, sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é sempre [encaixada](agua.md), com ou sem a opção dela.
+- **Serra e rocha:** ali o bioma segue a altura e a inclinação do chão (`bordaDaMontanha`), e nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`. O chão inclinado mostra rocha em camadas que seguem a curva de nível (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`).
+- **Saves:** ligada, crateras e vida salvas não são lidas, gravadas nem apagadas; elas são do mundo sem montanha.
+- **TELEPORTE › MONTANHA** põe a criatura no pé da subida mais fácil (`subidaDaMontanha`), com o cume em frente. Fica longe (centenas de metros): a janela leva segundos para chegar.
+
+**Armadilhas:**
+
+- Memória por semente usa `chaveDoMundo`, não a semente: com a mesma chave, os mundos com e sem montanha se misturam. O Worker recebe a opção quando nasce.
+- O nível de jogo não conhece a montanha: regra que precise da altura lê `altura_jogo.ts`.
+- Na crista de fora das bacias do início, o vale de um rio que nasce na montanha pode mudar o chão.
+
 ## Andar no relevo
 
 Arquivos: `sim/mundo.ts`

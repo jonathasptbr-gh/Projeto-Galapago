@@ -24,6 +24,7 @@ import registro from '../../../dados/flora_especies.json';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 import { elevacao, rotuloBioma, umidade } from './mapa/campo';
 import { pesosHabitat } from './mapa/habitat';
+import { chaveDoMundo } from './mapa/montanha';
 import { aguaFixaEm } from './mapa/relevo';
 
 /** O material da moita: `perene` é o arbusto que não muda de cor no outono (o azevinho). */
@@ -102,7 +103,7 @@ const memoBlocos = new Map<string, readonly EspecieF2[]>();
  * mais vezes, mas toda espécie com nicho pode sair.
  */
 export function especiesDoBloco(bx: number, bz: number, semente: number): readonly EspecieF2[] {
-  const chave = `${semente},${bx},${bz}`;
+  const chave = `${chaveDoMundo(semente)},${bx},${bz}`;
   const pronto = memoBlocos.get(chave);
   if (pronto) return pronto;
   const x0 = bx * BLOCO_F2, z0 = bz * BLOCO_F2, q = BLOCO_F2 / 4;

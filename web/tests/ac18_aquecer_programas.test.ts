@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { resumoDaFlora } from '../src/flora_detalhada';
 import { origemDoSelo } from '../src/mundo_chunks';
@@ -6,6 +7,10 @@ import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { TIPOS_FLORA } from '../src/sim/flora_plano';
 import { aquecimentosRegistrados, prepararAquecimentos, registrarAquecimento, soltarAquecimento } from '../src/aquecer_programas';
 import { aquecerJanelaInteira } from '../src/aquecer_boot';
+import { criarPocas } from '../src/agua_relevo_view';
+import { Agua } from '../src/sim/agua';
+import type { MapaGerado } from '../src/sim/mapa/janela';
+import { criarCampoNiveis } from '../src/sim/niveis';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /**
@@ -135,5 +140,35 @@ describe('AC18 — o que o desenho de aquecimento mostra (`aquecerJanelaInteira`
     expect(marcador.visible).toBe(false);
     expect(anel.visible).toBe(true);
     expect(anel.frustumCulled).toBe(true);
+  });
+});
+
+describe('B57 — o que nascia no meio do jogo', () => {
+  it('a malha das poças nasce com os atributos da poça de verdade (a chave do programa sai deles)', () => {
+    const cena = new THREE.Scene();
+    const pocas = criarPocas(cena);
+    const malha = cena.getObjectByName('pocas_relevo') as THREE.Mesh;
+    const atributos = () => Object.entries(malha.geometry.attributes).map(([nome, a]) => `${nome}:${a.itemSize}`).sort();
+    expect(malha.visible).toBe(false);
+    const noBoot = atributos();
+    const agua = new Agua(3, 3);
+    for (let z = 0; z < 3; z++) for (let x = 0; x < 3; x++) agua.definirChao({ x, y: z }, 1);
+    agua.definirAgua({ x: 1, y: 1 }, 0.2);
+    const mapa = { origem: [0, 0], relevo: criarCampoNiveis([0, 0], 3, 3, 2, () => 1), semente: 1 } as MapaGerado;
+    pocas.atualizar(agua, mapa, 1 / 30);
+    expect(malha.visible).toBe(true);
+    expect(atributos()).toContain('normal:3');
+    expect(noBoot).toEqual(atributos());
+    pocas.dispose();
+  });
+
+  it('toda vista que o laço cria sob demanda na cena já nasce antes do desenho de aquecimento', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const antes = main.slice(main.indexOf('const tAquecer ='), main.indexOf('prepararAquecimentos(pipeline.renderer)'));
+    // Quem nasce por uma função própria.
+    const porFuncao: Record<string, string> = { cenarioVivo: 'garantirCenarioVivo();' };
+    const vistas = new Set([...main.matchAll(/(\w+) \?\?= criar\w+View\(scene/g)].map((m) => m[1]));
+    expect(vistas).toContain('perigoView');
+    for (const v of vistas) expect(antes, v).toContain(porFuncao[v] ?? `${v} ??= criar`);
   });
 });

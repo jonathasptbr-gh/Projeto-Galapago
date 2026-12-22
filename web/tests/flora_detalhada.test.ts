@@ -389,7 +389,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         const tipo = inst.userData.tipo as string;
         if (tipo === 'fruto' || tipo === 'cogumelo') continue; // a camada do item 2/F2
         tipos.add(tipo);
-        // Rochas e troncos caídos também compartilham a CASCA (incluindo o cone).
+        // Rochas e troncos caídos compartilham a CASCA, sem o cone (B68).
         const esperado = tipo === 'copa' && inst.name.startsWith('flora:Folhas_Salgueiro_') ? sistema.materiais.copaSalgueiro
           : tipo === 'copa' ? sistema.materiais.copa
           : tipo === 'samambaia' ? sistema.materiais.samambaia
@@ -409,21 +409,25 @@ describe('flora detalhada — cena three sem WebGL', () => {
       // Executa os hooks dos materiais de produção sobre o Lambert do three:
       // não simula aplicarOclusao.
       const casca = compilar(sistema.materiais.casca);
+      const tronco = compilar(sistema.materiais.cascaArvore);
       const copa = compilar(sistema.materiais.copa);
       const sub = compilar(sistema.materiais.subBosque);
-      for (const shader of [casca, copa]) {
+      for (const shader of [tronco, copa]) {
         for (const [nome, uniforme] of Object.entries(oclusao)) {
           expect(shader.uniforms[nome], nome).toBe(uniforme);
         }
         expect(shader.fragmentShader).toContain('if (hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard;');
         expect(shader.vertexShader).toContain('vOclusaoMundo = (modelMatrix * instanceMatrix');
       }
-      expect(casca.fragmentShader).toContain('oclusaoCone * step(uOclusaoTroncoMinY, vOclusaoMundo.y)');
+      expect(tronco.fragmentShader).toContain('oclusaoCone * step(uOclusaoTroncoMinY, vOclusaoMundo.y)');
       expect(copa.fragmentShader).toContain('float oclusaoForca = oclusaoCone;');
       expect(copa.fragmentShader).not.toContain('step(uOclusaoTroncoMinY, vOclusaoMundo.y)');
-      expect(sub.vertexShader).not.toContain('Oclusao');
-      expect(sub.fragmentShader).not.toContain('Oclusao');
-      for (const nome of Object.keys(oclusao)) expect(sub.uniforms[nome]).toBeUndefined();
+      // B68: pedra, tronco caído, galho e raiz ficam inteiros em qualquer altitude.
+      for (const shader of [sub, casca]) {
+        expect(shader.vertexShader).not.toContain('Oclusao');
+        expect(shader.fragmentShader).not.toContain('Oclusao');
+        for (const nome of Object.keys(oclusao)) expect(shader.uniforms[nome]).toBeUndefined();
+      }
 
       expect(casca.uniforms.uVentoTime).toBe(wind.time);
       expect(casca.uniforms.uVentoDir).toBe(wind.dir);
@@ -440,13 +444,10 @@ describe('flora detalhada — cena three sem WebGL', () => {
         for (const [nome, uniforme] of Object.entries(folhagem)) expect(shader.uniforms[nome]).toBe(uniforme);
         expect(shader.fragmentShader).toContain('float folhaNeve =');
       }
-      expect(casca.vertexShader.indexOf('vOclusaoMundo =')).toBeLessThan(
-        casca.vertexShader.indexOf('transformed.xz += dirVento'),
-      );
       expect(copa.vertexShader.indexOf('vOclusaoMundo =')).toBeLessThan(
         copa.vertexShader.indexOf('transformed += dobraCopa'),
       );
-      expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj|oclusao-casca');
+      expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj');
       expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
       // L5: o tronco da árvore é a casca com a curva; a curva entra antes da
       // oclusão e do vento (eles leem o ponto já curvado), e a sombra também curva.

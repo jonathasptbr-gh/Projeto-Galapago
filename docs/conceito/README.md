@@ -44,7 +44,7 @@ Não é fila: revê-se quando uma camada fecha; retoque de gosto vai para o item
 | R26 | tempo: velocidade com valores negativos, para parar o dia ou voltá-lo com coerência. Modo foco: ao traçar a caminhada, o mundo inteiro desacelera junto com o animal (vento, rios, outros animais), não só ele | tempo, modo foco |
 | R27 | menos samambaias e sub-bosque no mapa: repartir com arbustos pequenos e grama alta. A grama alta também em tufos e montes ocasionais no meio do campo e da floresta, não só na beira dos rios, para dar mais volume aos campos e florestas | flora, mundo |
 | R28 | asas dos pássaros: pontas quadradas ou sem ponta; rever o desenho e a dobra ao meio, com biomecânica mais correta | pássaros |
-| R29 | cone de transparência (ver o lobo atrás das copas): raio maior perto do lobo, menor perto da câmera; hoje árvore baixa deixa pouca abertura e árvore alta perde todas as copas no furo. Não ligado ao B53 | câmera, copas |
+| R29 | cone de transparência (ver o lobo atrás das copas): raio maior perto do lobo, menor perto da câmera; hoje árvore baixa deixa pouca abertura e árvore alta perde todas as copas no furo. | câmera, copas |
 | R30 | som ambiente inconstante: sons de animais coerentes com os animais da área; barulho da água alto e desproporcional, perto do atual só em córregos muito rápidos e íngremes, como no começo da montanha | áudio |
 | R31 | contato com árvores na corrida: reduzir um pouco a área, hoje esbarra em árvores sem querer; e chacoalhar a câmera no esbarrão | contato, câmera |
 | R32 | outono: versão da grama ou camada extra (se o peso permitir) de folhas secas cobrindo o chão, podendo até substituir a grama normal; manter o deslocamento da grama pelo animal | flora, grama |
@@ -56,6 +56,7 @@ Não é fila: revê-se quando uma camada fecha; retoque de gosto vai para o item
 | R38 | relevo (observação maior): o mapa é plano e liso demais em todas as regiões, não só nas montanhas; usar mais encostas, morros, barrancos e ravinas. Abre espaço para cavernas, tocas e túneis simples, importantes para a narrativa e para vários elementos de interação | relevo, mundo, conceito |
 | R39 | flores rasteiras e simplificadas ganham um caule, pois há momentos em que aparecem com pouca grama em volta | flora, flores |
 | R40 | planta baixa de folhas largas únicas (um dos tipos de sub-bosque): o 3D está ok, mas as folhas grandes de polígonos simples mostram a falta de textura; dar um desenho básico à superfície das folhas (nervuras etc.) | flora, sub-bosque |
+| R41 | sombra dos juncos (a faixa escura): área menor; hoje é grande demais e polui o ambiente. Fazer quando se tocar em juncos, sombra ou beira | juncos, sombra |
 | DS1 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
 | DS2 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
 | DS3 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
@@ -71,3 +72,4 @@ Não é fila: revê-se quando uma camada fecha; retoque de gosto vai para o item
 | DS13 | espécies novas de sub-bosque, além das que existem (adiado no FL1) | flora |
 | DS14 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
 | DS15 | canal de teste separado do jogo publicado, para o operador ver uma mudança antes de ela ir ao ar | publicação |
+| DS18 | depois de uma cratera que muda a água, a mancha de flor só se acerta quando ela anda ou a estação muda (visto no B63) | flora, cratera |

@@ -25,6 +25,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 import { BAIXADA } from './sim/mapa/hidrografia';
+import { MONTANHA } from './sim/mapa/montanha';
 
 /**
  * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA
@@ -51,6 +52,11 @@ export interface MensagemChaoMata {
 /** B60: a baixada encaixada da thread principal (`BAIXADA`), mandada quando o Worker nasce. */
 export interface MensagemBaixada {
   baixadaEncaixada: boolean;
+}
+
+/** M0: a opção MONTANHA da thread principal, mandada quando o Worker nasce. */
+export interface MensagemMontanha {
+  montanhaLigada: boolean;
 }
 
 /**
@@ -107,7 +113,7 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemBaixada>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemBaixada | MensagemMontanha>) => {
   if ('resumoFlora' in ev.data) {
     resumoFlora = ev.data.resumoFlora;
     return;
@@ -118,6 +124,10 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   }
   if ('baixadaEncaixada' in ev.data) {
     BAIXADA.encaixada = ev.data.baixadaEncaixada;
+    return;
+  }
+  if ('montanhaLigada' in ev.data) {
+    MONTANHA.ligada = ev.data.montanhaLigada;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;

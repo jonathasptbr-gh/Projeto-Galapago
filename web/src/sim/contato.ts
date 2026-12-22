@@ -77,6 +77,12 @@ export interface DefsContato {
   contorna_meia_largura_m?: number;
   /** Andando/trotando, a folga extra em volta do tronco da árvore (m). */
   folga_arvore_m?: number;
+  /** Contornando, a que distância (m, além do contato) ela esquece o lado escolhido. */
+  esquece_lado_m?: number;
+  /** Contornando este trecho (m) sem avançar no traço, ela passa a seguir a parede do obstáculo. */
+  rodeia_m?: number;
+  /** Contornando este trecho (m) sem achar a saída, ela para, com a rota guardada. */
+  desiste_volta_m?: number;
   /** Quanto à frente (m, além do raio do corpo) ela decide pular. */
   olhar_pulo_m?: number;
   /** O pouso fica esta distância (m) além do obstáculo. */
@@ -105,6 +111,9 @@ export const CONTATO_PADRAO: Required<DefsContato> = {
   pulo_auto_desce_m: 0.9,
   contorna_meia_largura_m: 0.35,
   folga_arvore_m: 0.2,
+  esquece_lado_m: 0.5,
+  rodeia_m: 3,
+  desiste_volta_m: 14,
   olhar_pulo_m: 0.45,
   pouso_margem_m: 0.2,
   esbarrao_s: 0.3,
@@ -178,6 +187,13 @@ export function distanciaAoEixo(p: Vec2, c: Colisor): number {
   if (l2 < 1e-9) return distance(p, a);
   const t = clamp01(((p.x - a.x) * abx + (p.y - a.y) * aby) / l2);
   return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t));
+}
+
+/** Distância (px) entre os eixos de dois colisores: 0 se cruzam, senão a da ponta mais perto do outro. */
+function distanciaEntreEixos(p: Colisor, q: Colisor): number {
+  const lado = (a: Vec2, b: Vec2, c: Vec2): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const cruzam = lado(p.a, p.b, q.a) * lado(p.a, p.b, q.b) < 0 && lado(q.a, q.b, p.a) * lado(q.a, q.b, p.b) < 0;
+  return cruzam ? 0 : Math.min(distanciaAoEixo(p.a, q), distanciaAoEixo(p.b, q), distanciaAoEixo(q.a, p), distanciaAoEixo(q.b, p));
 }
 
 /** Parâmetro (0..1) do ponto mais perto no eixo do colisor. */
@@ -315,6 +331,8 @@ export class Colisores {
   private vistoEm = new Uint32Array(0);
   private busca = 0;
   private sujo = false;
+  /** Sobe a cada `definir`: a lista mudou. */
+  versao = 0;
   constructor(readonly celulaPx: number) {}
 
   tem(grupo: string): boolean {
@@ -324,6 +342,12 @@ export class Colisores {
   definir(grupo: string, lista: readonly Colisor[]): void {
     this.grupos.set(grupo, lista.slice());
     this.sujo = true;
+    this.versao++;
+  }
+
+  /** O colisor desta lista que é o mesmo objeto do mundo que `c` (tipo e lugar, a menos de 1 px). */
+  noLugarDe(c: Colisor): Colisor | null {
+    return this.perto(c.a, c.a, 1).find((k) => k.tipo === c.tipo && distance(k.a, c.a) < 1 && distance(k.b, c.b) < 1) ?? null;
   }
 
   lista(): Colisor[] {
@@ -518,8 +542,8 @@ export function corridaContraArvore(
       const ate = sub(arv.a, mul(u, alemM * pxPorM));
       const antes = add(arv.a, mul(u, arv.raio + 0.6 * pxPorM));
       const trecho: Colisor = { tipo: 'pedra', a: de, b: antes, raio: 0, altura: 0 };
-      const barra = cols.some((c) => c !== arv && (distanciaAoEixo(c.a, trecho) < c.raio + folga
-        || distanciaAoEixo(c.b, trecho) < c.raio + folga || distanciaAoEixo(de, c) < c.raio + folga));
+      // B54: o tronco comprido corta o corredor com as duas pontas longe dele
+      const barra = cols.some((c) => c !== arv && distanciaEntreEixos(c, trecho) < c.raio + folga);
       if (barra || !livre(de, antes)) continue;
       return { de, ate, arvore: arv };
     }

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NITIDEZ_PADRAO } from '../src/nitidez';
 import { OTIM } from '../src/otim';
-import { ATRIBUTOS_COMPACTOS, compactaNaCopaT3 } from '../src/atributos_compactos';
+import { ATRIBUTOS_COMPACTOS } from '../src/atributos_compactos';
 import { CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata } from '../src/sim/chao_mata';
 import {
   CHAVE_NITIDEZ,
@@ -71,7 +71,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual([
       'testeRioPedra', 'testeTroncoAgua', 'testePedraMeia', 'testePedraSubmersa', 'testeNadaRio', 'testeNadaLago', 'testeCaidaRecente', 'testeCaidaAntiga',
       'testePonte', 'testeLevarMoita', 'testeMoitaBeira', 'testeAguaPeixes', 'testePeixeRio', 'testeSapoLama', 'testeLevarBichos', 'testeCorrerArvore', 'testeSalgueiro', 'testeArvoreFrutos',
-      'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago', 'testeLagoaNoAr',
+      'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago', 'testeLagoaNoAr', 'testePeMontanha',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons', 'testeSolTroca',
@@ -79,14 +79,15 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
       'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
-      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCopaT3Compacta', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeContornoLinha', 'testeBaixada',
+      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeContornoLinha', 'testeBaixada',
+      'testeBeiraCheia', 'testeJuncoCheia', 'testeMontanha',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
       'testeCaminhoPorCima', 'testeJuncoLonge', 'testeSombraJunco', 'testeCenarioVivo', 'testePuloAuto',
       'testeContato', 'testeCacadores', 'testeVagalume', 'testeBorboleta', 'testeLibelula', 'testeFloresNaGrama',
       'testeFloresVento', 'testeVentoVisivel', 'testeFrutosChao', 'testeVentoPulo', 'testeCaidas', 'testeIntensidadeRastro',
-      'testeReflexo', 'testeSemR8B45', 'testeAneisChuva']) {
+      'testeReflexo', 'testeSemR8B45', 'testeAneisChuva', 'testeCopaT3Compacta']) {
       expect(html).not.toContain(`id="${id}"`);
     }
   });
@@ -174,17 +175,13 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(achadas.filter((a) => !permitidas.has(a))).toEqual([]);
   });
 
-  it('B53: COPA T3 COMPACTA desligada por padrão (a correção), recarrega, e só compacta com as duas chaves', () => {
-    const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeCopaT3Compacta')!;
-    expect(t.recarrega).toBe(true);
-    expect(ATRIBUTOS_COMPACTOS.copaT3).toBe(false);
-    expect(compactaNaCopaT3()).toBe(false);
-    const alvo: AlvoTestes = { nitidez: 1, fxaaForcado: false };
-    aplicarTestesIniciais(alvo, '?copaT3Compacta=1', () => null);
-    expect(compactaNaCopaT3()).toBe(true);
-    ATRIBUTOS_COMPACTOS.ligado = false;
-    expect(compactaNaCopaT3()).toBe(false);
-    Object.assign(ATRIBUTOS_COMPACTOS, { ligado: true, copaT3: false });
+  it('COPA T3 COMPACTA saiu: a preferência guardada e a URL antigas não mudam nada', () => {
+    const antes = { ...ATRIBUTOS_COMPACTOS };
+    for (const v of ['0', '1']) {
+      aplicarTestesIniciais({ nitidez: 1, fxaaForcado: false }, `?copaT3Compacta=${v}`, (chave) => (chave.includes('copa-t3-compacta') ? v : null));
+      expect(ATRIBUTOS_COMPACTOS).toEqual(antes);
+    }
+    expect(ATRIBUTOS_COMPACTOS).toEqual({ ligado: true });
     // O diagnóstico do pré-passe (descartado no S24) saiu.
     expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testePrepasseCopas')).toBeUndefined();
   });

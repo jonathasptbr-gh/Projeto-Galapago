@@ -69,7 +69,7 @@ Dados: `mapa_testes.json`
 - `agua_no_chao` no começo de cada medição mostra a tempestade que chegou mais molhada.
 - A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada. No fim, ao cancelar ou com o app no fundo, volta ao save do jogador com COPIAR RESULTADO DO MAPA. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 
-Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Hoje há estação cujo lugar não confere com o nome ([B54](../ROADMAP.md#bugs)).
+Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Estação nova ou mudada passa por `b54_lugares.test.ts`, que confere o lugar com o nome (do campo florido, só que é seco e sem árvore; as flores, não).
 
 ## Testes da versão
 
@@ -84,12 +84,14 @@ Os botões de **TESTES DA VERSÃO** são a NITIDEZ, o SUB-BOSQUE (recarrega) e o
 
 ## Teleporte
 
+Arquivos: `sim/lugar_a_vista.ts`
+
 Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
 
 - **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago. O rótulo diz o achado e a distância, ou que não há.
 - A maioria procura na janela carregada. Caída e ponte são raras: sem nenhuma, o animal vai aonde a regra do mapa põe uma, e se aperta de novo.
 - **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência, sol baixo na troca de faixa.
-- Lugar novo usa regra (o mais perto que cumpre), não coordenada. Alguns hoje não levam aonde dizem ([B54](../ROADMAP.md#bugs)).
+- Lugar novo usa regra (o mais perto que cumpre), não coordenada: o que o nome promete aparece na tela no giro de agora e no zoom de partida (`aVista`; mata e lago voltam a ele), ela fica no seco e fora de pedra e tronco (`chaoLivre`), e sem lugar assim o botão avisa.
 
 ## Censo de visibilidade
 
@@ -103,7 +105,7 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 
 ## Chaves de desempenho
 
-As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) e as duas de `ATRIBUTOS_COMPACTOS` escolhem entre dois caminhos no mesmo build. Todas ficam como estão até o operador decidir ([decisão 3](../ROADMAP.md#decisões-pendentes)).
+As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) e a de `ATRIBUTOS_COMPACTOS` escolhem entre dois caminhos no mesmo build. Todas ficam como estão até o operador decidir ([decisão 3](../ROADMAP.md#decisões-pendentes)).
 A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[decisão: B55]`, com o número da linha do roadmap ou o título em §Decisões pendentes, ou `[reserva]`. Quando a linha sai do roadmap, o guardião dos docs reprova até a chave sair também.
 
 | chaves | padrão | para que ficam |
@@ -116,8 +118,7 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
 | `cartaoAjustadoCopas` | desligada | reserva, com botão e etapa |
 | `ATRIBUTOS_COMPACTOS.ligado` | ligada | botão |
-| `ATRIBUTOS_COMPACTOS.copaT3` | desligada | botão, só com ATRIBUTOS COMPACTOS ligado; decide-se ao fechar o B53 |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
 | `copaCaidaRala` | ligada | escolha visual (COPA CAÍDA) |
-| `aguaCausticaNova`, `aguaContornoLinha` | desligadas | escolha visual na [água](agua.md) |
+| `aguaCausticaNova`, `aguaContornoLinha`, `aguaBeiraDaCheia`, `juncoNaCheia` | desligadas | escolha visual na [água](agua.md) |

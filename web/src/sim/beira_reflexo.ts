@@ -6,6 +6,7 @@
  * lá que aparece no espelho. Puro: as árvores, a água e a direção da câmera
  * entram como dados.
  */
+import { VISTA } from './lugar_a_vista';
 
 export interface PontoXZ {
   x: number;
@@ -26,8 +27,8 @@ const FUNDO_ESPELHO = 0.05;
 /**
  * A árvore mais perto de (`x`, `z`), até `raio` m, com a água começando a até
  * 4 m dela na direção da câmera (`cam`: unitário, do foco para a câmera, no
- * chão), pelo menos 3 m de água seguidos e o seco de novo até 14 m; ela fica
- * 1,5 m dentro desse seco.
+ * chão), pelo menos 3 m de lago (`ehLago`: rio não serve) seguidos e o seco de
+ * novo; ela fica 1,5 m dentro desse seco, com a árvore ainda na tela e o chão `livre` (B54).
  */
 export function beiraComReflexo(
   arvores: readonly PontoXZ[],
@@ -35,6 +36,8 @@ export function beiraComReflexo(
   z: number,
   cam: PontoXZ,
   profundidade: (x: number, z: number) => number,
+  ehLago: (x: number, z: number) => boolean,
+  livre: (x: number, z: number) => boolean,
   raio = 120,
 ): BeiraComReflexo | null {
   const l = Math.hypot(cam.x, cam.z);
@@ -52,8 +55,10 @@ export function beiraComReflexo(
     for (let k = 0.5; k <= 4; k += 0.5) if (molhado(a, k)) { k0 = k; break; }
     if (k0 < 0) continue;
     let k1 = -1;
-    for (let k = k0 + 0.5; k <= 14; k += 0.5) if (!molhado(a, k)) { k1 = k; break; }
+    for (let k = k0 + 0.5; k <= VISTA.fundo - 1.5; k += 0.5) if (!molhado(a, k)) { k1 = k; break; }
     if (k1 < 0 || k1 - k0 < 3 || molhado(a, k1 + 1.5)) continue;
+    const meio = (k0 + k1) / 2;
+    if (!ehLago(a.x + cx * meio, a.z + cz * meio) || !livre(a.x + cx * (k1 + 1.5), a.z + cz * (k1 + 1.5))) continue;
     return { arvore: { x: a.x, z: a.z }, lobo: { x: a.x + cx * (k1 + 1.5), z: a.z + cz * (k1 + 1.5) }, agua: k1 - k0 };
   }
   return null;

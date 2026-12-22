@@ -30,6 +30,7 @@ import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
+import { MONTANHA } from './sim/mapa/montanha';
 import { corDoTopo, coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
@@ -502,6 +503,25 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       #endif`;
 
 /**
+ * M0 (só com a MONTANHA ligada): a rocha da encosta, em camadas de ~1 u de
+ * altura. As camadas seguem a curva de nível: na câmera de cima são elas que
+ * mostram que o chão sobe, e quanto. Some perto da água, onde manda a beira.
+ */
+const ROCHA_MONTANHA = `corBioma *= luzBioma;
+        {
+          float mtG1 = texture2D(tDetalhe, vChaoXZ * 0.55 + vec2(0.17, 0.83)).r;
+          float mtG2 = texture2D(tDetalhe, vChaoXZ * 1.9 + vec2(0.61, 0.29)).r;
+          float mtRocha = (1.0 - smoothstep(${Math.cos((27 * Math.PI) / 180).toFixed(4)}, ${Math.cos((17 * Math.PI) / 180).toFixed(4)},
+            normalize(vChaoNormal).y + (rb1 - 0.5) * 0.06)) * (1.0 - smoothstep(0.0, 0.4, vBeiraAgua));
+          float mtY = vChaoY + (rb1 - 0.5) * 1.4 + (mtG1 - 0.5) * 0.4;
+          float mtCamada = smoothstep(0.2, 0.8, 0.5 + 0.3 * cos(mtY * 5.7) + 0.3 * cos(mtY * 2.3 + 1.0));
+          float mtFenda = 1.0 - smoothstep(0.0, 0.05, abs(mtG1 - 0.5));
+          vec3 mtCor = mix(uLajeEscura, uLaje, 0.3 + 0.5 * mtG2 + 0.2 * rb2) * luzBioma;
+          mtCor *= mix(0.55, 1.05, mtCamada) * (1.0 - 0.3 * mtFenda);
+          corBioma = mix(corBioma, mtCor, mtRocha);
+        }`;
+
+/**
  * Acrescenta ao material do chão (DEPOIS de `criarChao`) a mistura de
  * materiais por peso. Malha sem o atributo `pesosBioma` não deve usar este
  * material (o atributo valeria zero e o chão sairia terra).
@@ -544,7 +564,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
     fragmentoDecl: FRAGMENTO_DECL,
     fragmento: [
-      ['#include <map_fragment>', FRAGMENTO_CODIGO],
+      ['#include <map_fragment>', MONTANHA.ligada ? FRAGMENTO_CODIGO.replace('corBioma *= luzBioma;', ROCHA_MONTANHA) : FRAGMENTO_CODIGO],
       // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
       ['#include <opaque_fragment>', '#include <opaque_fragment>\n      gl_FragColor.a = leitoMarca;'],
     ],

@@ -34,6 +34,7 @@ import {
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
 import { moitasDaMata, plantasDaBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
+import { chaveDoMundo, comMontanha } from './montanha';
 export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
@@ -58,7 +59,7 @@ function guardarPorLadrilho(
   const memo = new Map<string, PlantaBeira[]>();
   return (tx, tz, semente) => {
     // FL1: o fator do chão da mata muda as plantas (moitas a mais): entra na chave.
-    const chave = `${semente}:${CHAO_MATA.fator}:${tx},${tz}`;
+    const chave = `${chaveDoMundo(semente)}:${CHAO_MATA.fator}:${tx},${tz}`;
     const achada = memo.get(chave);
     if (achada) memo.delete(chave);
     const lista = achada ?? calcular(tx, tz, semente);
@@ -175,9 +176,9 @@ export function elevacaoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): n
   return elevacao(x + PERFIL.deslocamento, z + PERFIL.deslocamento, semente);
 }
 
-/** Relevo do jogo SEM a água (a base que a hidrografia escava). */
+/** Relevo do jogo SEM a água (a base que a hidrografia escava), com a montanha (M0) se a opção está ligada. */
 export function baseJogo(x: number, z: number, semente: number): number {
-  return alturaDoPerfil(elevacaoRelevo(x, z, semente));
+  return comMontanha(alturaDoPerfil(elevacaoRelevo(x, z, semente)), x, z, semente);
 }
 
 /** Alguma bacia altera (leito, lago ou vale) esta área de mundo? */

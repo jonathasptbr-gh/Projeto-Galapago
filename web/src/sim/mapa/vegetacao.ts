@@ -29,8 +29,9 @@ import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
 import { hash2, smoothstep } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';
-import { aguaComBordaEm, aguaFixaEm } from './relevo';
+import { aguaComBordaEm, aguaFixaEm, alturaProcedural } from './relevo';
 import { pesosHabitat } from './habitat';
+import { LINHA_ARVORE_MONTANHA, pesoDaMontanha } from './montanha';
 import { porteDaArvore } from './porte';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
@@ -423,7 +424,10 @@ export function gerarVegetacao(
       let temArvore = false;
       const probabilidade = (DENSIDADE_ARVORE[celula.bioma] ?? 0) * fatorArvore;
       const acimaDaLinha =
-        celula.bioma === 'montanha' && celula.nivel >= LINHA_ARVORE;
+        pesoDaMontanha(wx + 0.5, wz + 0.5, semente) >= 0.5
+          // M0: na montanha o nível não conhece o maciço; a linha é pela altura do chão.
+          ? alturaProcedural(wx + 0.5, wz + 0.5, semente) >= LINHA_ARVORE_MONTANHA
+          : celula.bioma === 'montanha' && celula.nivel >= LINHA_ARVORE;
       if (
         probabilidade > 0 &&
         !acimaDaLinha &&

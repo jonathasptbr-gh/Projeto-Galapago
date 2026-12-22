@@ -46,7 +46,7 @@ Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader
 **Armadilhas:**
 
 - Os JSON são gerados: não editar à mão. Os testes da oficina conferem que o pacote se reproduz.
-- **B53, aberto:** há árvore só com galhos no aparelho, em pé e caída. A copa em Float32 **não** corrigiu; o que já foi descartado está no [desenho](render.md#menos-vértices-e-menos-instâncias) e o relato no [roadmap](../ROADMAP.md#bugs). Fora do aparelho não eram a causa a desfolha, o mip do recorte, o `mediump`, a curva da beira nem o cache do PWA.
+- **A gêmea do pré-passe divide as camadas da copa** (`layers`, o mesmo objeto). Quem guarda e repõe camadas numa árvore de objetos guarda por objeto `layers`, não por malha: por malha, a copa ficava só na camada de sombra e a árvore voltava do cache dos chunks só com os galhos.
 
 ## Onde cada planta nasce
 
@@ -158,12 +158,12 @@ Dados: `camera3d.json`
 
 Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom.
 
-- Recebem o cone a copa, a casca acima de `tronco_min_y` e o fruto preso ao galho. Arbusto, sub-bosque e capim, nunca.
+- Recebem o cone a copa, a casca do tronco em pé acima de `tronco_min_y` e o fruto preso ao galho. Pedra, tronco caído, galho, raiz, arbusto, sub-bosque e capim, nunca.
 - O fruto usa o centro da instância e `aOclusaoFruto` (1 no galho, 0 no chão, caindo, na moita e no cogumelo). Sem isso ele flutuava na copa transparente.
 
 **Armadilhas:**
 
-- `tronco_min_y` é a altitude do **mundo**, não a altura sobre o chão. Pedra, tronco caído e galho usam a mesma casca: a intenção é que fiquem, mas em terreno alto eles também somem no cone.
+- `tronco_min_y` é a altitude do **mundo**, não a altura sobre o chão: em terreno alto o tronco em pé some inteiro. Por isso pedra, tronco caído e galho têm um material próprio (`casca`), sem o cone.
 - Disco no chão com máscara de polígonos e cilindro de corte limpo foram tentados: o primeiro saía deslocado e serrilhado, o segundo cortava reto.
 
 ## Árvores caídas
@@ -217,7 +217,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 **Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~10 plantas, +7 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~8 moitas, que são ~60 cartões da grama e uma casca só na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
 
-**Conferir:** TELEPORTE › LUGARES › **LEVAR AO MEIO DA MATA** e **LEVAR À BEIRA DE RIO NA MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras. O operador relatou que lugares do TELEPORTE erram (B54 no [roadmap](../ROADMAP.md#bugs)).
+**Conferir:** TELEPORTE › LUGARES › **LEVAR AO MEIO DA MATA** e **LEVAR À BEIRA DE RIO NA MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 
 **Samambaia e folha larga em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
 

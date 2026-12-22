@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CameraRig, aproximacao } from './controls';
+import { ALTURA_CAMERA_MAX, CameraRig, aproximacao } from './controls';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
@@ -46,7 +46,7 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
-import { colisoresDe, colisoresLocais, corridaContraArvore, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
+import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
 import { DoisDedos } from './sim/dois_dedos';
@@ -59,8 +59,11 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { BAIXADA } from './sim/mapa/hidrografia';
+import { MONTANHA } from './sim/mapa/montanha';
+import { subidaDaMontanha } from './sim/mapa/subida_montanha';
 import { RAIO_LAMINA, lugarComLaminaNoAr } from './sim/mapa/lamina_no_ar';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
+import { pontoAoLado } from './sim/lugar_a_vista';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
@@ -260,6 +263,12 @@ const ENSAIO = modoEnsaio();
 // Testes da versão (⚙ MEDIÇÃO E TESTES): nitidez, FXAA, lâmina, ordem, mediump.
 // AC21: no ensaio a configuração de teste é a fixa do mapa (`lerConfigTeste`), não a do jogador nem a da URL.
 aplicarTestesIniciais(pipeline, ENSAIO ? '' : location.search, lerConfigTeste);
+/**
+ * M0: com a MONTANHA ligada o chão é outro; as crateras e a vida salvas são do
+ * mundo sem ela, então nada é lido, gravado nem apagado. É o valor do boot: o
+ * clique que troca a opção ainda grava a página que está saindo.
+ */
+const SAVE_INTOCADO = MONTANHA.ligada;
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
@@ -358,10 +367,10 @@ const sobrevivencia = criarSobrevivencia({
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
   },
-  aoMorrer: apagarVidaGuardada,
+  aoMorrer: () => { if (!SAVE_INTOCADO) apagarVidaGuardada(); },
 });
 // E5c: a vida guardada volta antes do boot (relógio e posição, em `iniciarSistemas`/`bootJanela`).
-const vidaGuardada = ENSAIO ? null : lerVidaGuardada();
+const vidaGuardada = ENSAIO || SAVE_INTOCADO ? null : lerVidaGuardada();
 if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
 
 /**
@@ -1870,7 +1879,7 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo') fugindoMicro.push(b);
   const e = tempo?.estado();
   cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
-    { abalos: abalosMicro, vento: ventoMicro });
+    { abalos: abalosMicro, vento: ventoMicro }, pipeline.scale / 100);
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
   etapa?.(E.vida_cenario);
@@ -2306,6 +2315,27 @@ function porNoPonto(x: number, z: number): void {
   corpo.pos = simDeMundo(x, z);
 }
 
+/** B54: ela cabe ali (mundo), no seco, dentro da janela e fora de árvore, pedra e tronco? */
+function chaoLivre(x: number, z: number): boolean {
+  if (!mundo || !corpo || profundidadeAguaEm(x, z) >= 0.04) return false;
+  const p = simDeMundo(x, z), celula = mundo.celulaDe(p);
+  if (!mundo.dentro(celula) || mundo.bloqueio(celula, SUPERFICIE) === 'terreno') return false;
+  const corpoPx = corpo.limitesContato().raioCorpo * PX;
+  return !colisoresDe(mundo).perto(p, p, 2 * PX).some((c) => distanciaAoEixo(p, c) < c.raio + corpoPx);
+}
+
+/** B54: o chão livre a `dist` m do alvo mais perto que tem um, no rumo `rumo` se der; `d` = a distância até o alvo. */
+function aoLadoDoMaisPerto(alvos: readonly { x: number; z: number }[], de: { x: number; z: number }, dist: number, rumo: number): { x: number; z: number; d: number } | null {
+  for (const { a, d } of alvos.map((a) => ({ a, d: Math.hypot(a.x - de.x, a.z - de.z) })).sort((p, q) => p.d - q.d)) {
+    const p = pontoAoLado(a, dist, rumo, chaoLivre);
+    if (p) return { ...p, d };
+  }
+  return null;
+}
+
+/** As árvores da janela (mundo), as que os lugares do TELEPORTE prometem. */
+const arvoresDaJanela = (mapa: MapaGerado): VegetacaoMapa['arvores'] => (vegetacaoDoMapa.get(mapa) ?? gerarVegetacaoDaJanela(mapa)).arvores;
+
 /** Dos pontos em volta de uma pedra ou tronco: o primeiro no raso (4 a 45 cm). */
 const pontoRaso = (pts: [number, number][]): [number, number] | undefined =>
   pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; });
@@ -2423,6 +2453,13 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
     b.textContent = 'LEVAR A UMA MOITA: NADA PERTO';
     return;
   }
+  // B54: posta ao lado, ela só anda o último metro; a pé desde longe podia parar no caminho.
+  const ao = pontoAoLado(p, p.raio + 1, rig.yaw, chaoLivre);
+  if (!ao) {
+    b.textContent = 'LEVAR A UMA MOITA: A MAIS PERTO NÃO TEM CHÃO LIVRE EM VOLTA';
+    return;
+  }
+  porNoPonto(ao.x, ao.z);
   moverPara([simDeMundo(p.x, p.z)]);
   b.textContent = `LEVAR A UMA MOITA: ${NOME_ABRIGO[p.especie] ?? p.especie.toUpperCase()} A ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M`;
 });
@@ -2437,8 +2474,13 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
     return;
   }
   const d = Math.hypot(p.x - aqui.x, p.z - aqui.z);
-  // A 1,2 raio da borda, do lado da câmera (+z): a moita e a mancha à frente dela.
-  porNoPonto(p.x, p.z + p.raio * 2.2);
+  // A 1,2 raio da borda, no seco, do lado da câmera se der: a moita e a mancha à frente dela.
+  const ao = pontoAoLado(p, p.raio * 2.2, rig.yaw, chaoLivre);
+  if (!ao) {
+    b.textContent = 'LEVAR A UMA MOITA DA BEIRA: A MAIS PERTO NÃO TEM CHÃO SECO EM VOLTA';
+    return;
+  }
+  porNoPonto(ao.x, ao.z);
   b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M${p.mata ? ' (DA MATA)' : ''}`;
 });
 // FL1 (teste): põe ela no meio da mata (floresta longe da água) ou na beira de um rio dentro da mata, o mais perto na janela.
@@ -2447,45 +2489,48 @@ for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA M
     const b = ev.currentTarget as HTMLElement;
     if (!corpo || !mapaJanela) return;
     const aqui = paraCena(corpo.pos);
-    const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z);
+    const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z, arvoresDaJanela(mapaJanela), rig.yaw, chaoLivre);
     if (!p) {
       b.textContent = `${nome}: NENHUM NA JANELA`;
       return;
     }
     porNoPonto(p.x, p.z);
+    rig.setHeight(ALTURA_CAMERA_MAX);
     b.textContent = `${nome}: ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M · ${CHAO_MATA.fator}×`;
   });
 }
 // B50 (teste): leva ela ao lado do salgueiro mais perto da janela (as cortinas em pêndulo).
 document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
-  const veg = mapaJanela ? (vegetacaoDoMapa.get(mapaJanela) ?? gerarVegetacaoDaJanela(mapaJanela)) : undefined;
-  if (!corpo || !veg) return;
+  if (!corpo || !mapaJanela) return;
   const aqui = paraCena(corpo.pos);
-  let melhor: { x: number; z: number } | null = null, d2 = Infinity;
-  for (const a of veg.arvores) {
-    if (a.especie !== 'salgueiro' || a.especieF1) continue;
-    const d = (a.x - aqui.x) ** 2 + (a.z - aqui.z) ** 2;
-    if (d < d2) { d2 = d; melhor = a; }
-  }
-  if (!melhor) {
-    b.textContent = 'LEVAR A UM SALGUEIRO: NENHUM NA JANELA';
+  // Do lado da câmera se der, no seco (B54: o salgueiro da margem a punha na água).
+  const ao = aoLadoDoMaisPerto(arvoresDaJanela(mapaJanela).filter((a) => a.especie === 'salgueiro' && !a.especieF1), aqui, 3, rig.yaw);
+  if (!ao) {
+    b.textContent = 'LEVAR A UM SALGUEIRO: NENHUM COM CHÃO LIVRE NA JANELA';
     return;
   }
-  porNoPonto(melhor.x, melhor.z + 3);
-  b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(Math.sqrt(d2))} M`;
+  porNoPonto(ao.x, ao.z);
+  b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(ao.d)} M`;
 });
 // AC17 (TELEPORTE › LUGARES): a árvore da margem mais perto com a água entre
 // ela e a câmera (o reflexo dela cai no lago); ela fica no seco do lado da câmera.
 document.getElementById('testeLagoArvores')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
-  const veg = mapaJanela ? (vegetacaoDoMapa.get(mapaJanela) ?? gerarVegetacaoDaJanela(mapaJanela)) : undefined;
-  if (!corpo || !veg) return;
-  const aqui = paraCena(corpo.pos);
-  const r = beiraComReflexo(veg.arvores.filter((a) => !a.especieF1), aqui.x, aqui.z,
-    { x: Math.sin(rig.yaw), z: Math.cos(rig.yaw) }, profundidadeAguaEm);
+  if (!corpo || !mapaJanela) return;
+  const aqui = paraCena(corpo.pos), arvores = arvoresDaJanela(mapaJanela), semente = mapaJanela.semente;
+  const r = beiraComReflexo(arvores, aqui.x, aqui.z,
+    { x: Math.sin(rig.yaw), z: Math.cos(rig.yaw) }, profundidadeAguaEm, (x, z) => aguaFixaEm(x, z, semente)?.tipo === 'lago', chaoLivre);
+  // a árvore prometida aparece no zoom de partida
+  if (r) rig.setHeight(ALTURA_CAMERA_MAX);
   if (!r) {
-    b.textContent = 'LEVAR À BEIRA DO LAGO COM ÁRVORES: NENHUMA ATÉ 120 M';
+    // B54: sem árvore do outro lado da água, a margem de lago com árvore na tela.
+    const p = lugarNaMata(mapaJanela, 'lago', aqui.x, aqui.z, arvores, rig.yaw, chaoLivre);
+    if (p) {
+      porNoPonto(p.x, p.z);
+      rig.setHeight(ALTURA_CAMERA_MAX);
+    }
+    b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${p ? `${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M (SEM REFLEXO)` : 'NENHUMA NA JANELA'}`;
     return;
   }
   porNoPonto(r.lobo.x, r.lobo.z);
@@ -2520,6 +2565,26 @@ document.getElementById('testeLagoaNoAr')?.addEventListener('click', (ev) => {
   porNoPonto(l.x, l.z);
   b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: ${Math.round(Math.hypot(l.x - aqui.x, l.z - aqui.z))} M`;
 });
+// M0 (TELEPORTE › LUGARES): o pé da montanha, com a câmera virada para o cume (em frente, reto).
+document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  if (!MONTANHA.ligada) {
+    b.textContent = 'MONTANHA: LIGUE EM TESTES DA VERSÃO';
+    return;
+  }
+  // É longe (centenas de metros): a conta e as janelas no caminho levam segundos, e o rótulo avisa antes.
+  b.textContent = 'MONTANHA: LEVANDO…';
+  setTimeout(() => {
+    if (!corpo || !mapaJanela) return;
+    const s = subidaDaMontanha(mapaJanela.semente);
+    const dx = s.cume.x - s.x, dz = s.cume.z - s.z;
+    porNoPonto(s.x, s.z);
+    corpo.olhar = v2(dx / Math.hypot(dx, dz), dz / Math.hypot(dx, dz));
+    rig.yaw = Math.atan2(-dx, -dz);
+    b.textContent = `MONTANHA: PICO EM FRENTE, A ${Math.round(Math.hypot(dx, dz))} M (O CHÃO LEVA ALGUNS SEGUNDOS)`;
+  }, 60);
+});
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
 // os frutos do galho junto.
@@ -2527,18 +2592,14 @@ document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => 
   const b = ev.currentTarget as HTMLElement;
   if (!corpo) return;
   const aqui = paraCena(corpo.pos);
-  let melhor: { x: number; z: number } | null = null, d2 = Infinity;
-  for (const a of arvoresDeFrutoPerto(aqui.x, aqui.z, 80)) {
-    const d = (a.x - aqui.x) ** 2 + (a.z - aqui.z) ** 2;
-    if (d < d2) { d2 = d; melhor = a; }
-  }
-  if (!melhor) {
-    b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA PERTO';
+  // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
+  const ao = aoLadoDoMaisPerto(arvoresDeFrutoPerto(aqui.x, aqui.z, 80), aqui, 2.5, rig.yaw + Math.PI);
+  if (!ao) {
+    b.textContent = 'LEVAR A UMA ÁRVORE COM FRUTOS: NENHUMA COM CHÃO LIVRE PERTO';
     return;
   }
-  // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
-  porNoPonto(melhor.x - Math.sin(rig.yaw) * 2.5, melhor.z - Math.cos(rig.yaw) * 2.5);
-  b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(Math.sqrt(d2))} M`;
+  porNoPonto(ao.x, ao.z);
+  b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(ao.d)} M`;
 });
 // AC13 (teste): o sol baixo de antes do pôr (abaixo de 10°) e ela andando para
 // a borda da janela do lado do sol: a faixa nova entra entre ela e o sol, e a
@@ -2873,6 +2934,10 @@ let saveProtegido = false;
  */
 function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
   if (ENSAIO) return [];
+  if (SAVE_INTOCADO) {
+    saveProtegido = true;
+    return [];
+  }
   const leitura = lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente);
   saveProtegido = leitura.protegido;
   if (leitura.aviso) console.warn(...leitura.aviso);
@@ -3000,7 +3065,7 @@ function apagarEdicoesRelevo(): void {
     return;
   }
   if (!confirm('Apagar as crateras e os aterros desta semente? O jogo vai recarregar.')) return;
-  apagarPreferencia(chaveSave(gerente.semente));
+  if (!SAVE_INTOCADO) apagarPreferencia(chaveSave(gerente.semente));
   location.reload();
 }
 
@@ -3013,6 +3078,8 @@ function novoWorkerPreparo(): Worker {
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // B60: o Worker gera o mesmo chão e a mesma água da thread principal.
   w.postMessage({ baixadaEncaixada: BAIXADA.encaixada });
+  // M0: e a mesma montanha.
+  w.postMessage({ montanhaLigada: MONTANHA.ligada });
   return w;
 }
 
@@ -3990,7 +4057,7 @@ function loop(now: number): void {
     etQuadro = et;
     climaAgora = clima.atualizar(et);
     ceu.aproximacao = aproximacao(rig.height);
-    ceu.atualizar(et, climaAgora, rig.centroTela, dt);
+    ceu.atualizar(et, climaAgora, rig.centroTela, dt, pipeline.scale / 100);
     // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
     atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
     // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
@@ -4392,6 +4459,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     nomeFase: () => String(sobrevivencia.estado().fase),
     restaurada: vidaGuardada,
     urlNova: () => urlDoRecomeco(location.href),
+    soLeitura: SAVE_INTOCADO,
   });
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
@@ -4610,6 +4678,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // a pintura das pegadas) e o que os módulos registraram (a flora de todos os
   // materiais, as variantes do esmaecer) entra neste desenho.
   if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
+  // Os caçadores, a presa e a zona vermelha: escondidos até o primeiro bicho.
+  if (mapaJanela) perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   garantirCenarioVivo();
   // AC19: as manchas e a rasteira em volta dela já aqui (eram ~95 ms no 1º quadro do jogo).
   if (cenarioVivo && corpo) {

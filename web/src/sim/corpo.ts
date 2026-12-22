@@ -64,6 +64,7 @@ import {
   type Limites,
   aderePonte,
   colisoresDe,
+  type Colisores,
   cortar,
   decidir,
   defsContato,
@@ -75,6 +76,8 @@ import {
 
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
 const PASSO_TERRENO = 4;
+/** B75: o passo (px) com que ela segue a parede de um obstáculo. */
+const PASSO_PAREDE_PX = 1.5;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
 const RIGHT = (): Vec2 => ({ x: 1, y: 0 });
 const degToRad = (graus: number): number => (graus * Math.PI) / 180;
@@ -445,9 +448,17 @@ export class Corpo {
   _semFolga = false;
   /** O contorno em curso começou num colisor fino (e não em água/rocha/desnível). */
   _desvioFino = false;
-  /** O colisor em que ela escorrega agora e o lado escolhido (+1/−1). */
+  /** O colisor em que ela escorrega e o lado escolhido (+1/−1): valem até ela se afastar dele. */
   _deslizeC: Colisor | null = null;
   _deslizeLado = 1;
+  /** B75: o maior `rotaT` já alcançado, quanto (px) ela contornou desde então e onde o último passo da rota a deixou. */
+  _contornoS = 0;
+  _contornoPx = 0;
+  _contornoPos: Vec2 = ZERO();
+  /** B75: rodeando, o ponto do traço (px de arco) depois do obstáculo, que ela quer ver; −1 = não rodeia. */
+  _rodeiaS = -1;
+  /** B76: os colisores da `Mundo` e a versão deles a que os guardados aqui já foram religados. */
+  _religado: { col: Colisores; versao: number } | null = null;
   /** Pulo automático: a velocidade no ar que leva o corpo ao pouso. */
   _puloAutoVel = 0;
   /** B44b: o tronco-ponte em que ela anda agora (o colisor dele não barra). */
@@ -694,11 +705,18 @@ export class Corpo {
     mexer(this._boteAte);
     mexer(this._puloDecolagem);
     mexer(this._ultimaPosValida);
+    mexer(this._contornoPos);
     // A batida na árvore é lida depois da troca de janela, no mesmo quadro.
     if (this.esbarraoEm) {
       mexer(this.esbarraoEm.de);
       mexer(this.esbarraoEm.arvore);
     }
+    // Os colisores são da `Mundo`: anda uma cópia, até `_religarColisores` achar o da nova.
+    this._trocarColisores((c) => ({
+      ...c,
+      a: v2(c.a.x - dxPx, c.a.y - dzPx),
+      b: v2(c.b.x - dxPx, c.b.y - dzPx),
+    }));
   }
 
   /** A criatura está atordoada (não obedece comando e não anda)? */
@@ -857,6 +875,8 @@ export class Corpo {
     this._barrado = false;
     this.autonomia = '';
     this._autoDestino = ZERO();
+    // o traço mudou: o ponto depois do obstáculo é procurado de novo
+    this._rodeiaS = -1;
     if (reiniciar) {
       this.rotaT = 0;
       this._desvios = 0;
@@ -864,6 +884,10 @@ export class Corpo {
       this._desvioRef = 0;
       this._desvioInicioS = 0;
       this._desvioAngulo = 0;
+      this._deslizeC = null;
+      this._contornoS = 0;
+      this._contornoPx = 0;
+      this._contornoPos = this.pos;
       this._dirSuave = ZERO();
       this._olharSuave = ZERO();
       // um traço ao vivo que CONTINUA um SEGURAR não corta o sprint nem a cauda
@@ -1531,6 +1555,26 @@ export class Corpo {
     return this._sprint || this._sprintCaudaT > 0;
   }
 
+  /** Troca cada colisor que o corpo guarda de um quadro para o outro por `por(c)`. */
+  _trocarColisores(por: (c: Colisor) => Colisor): void {
+    if (this._naPonte) this._naPonte = por(this._naPonte);
+    if (this._ponteSaida) this._ponteSaida = por(this._ponteSaida);
+    if (this._deslizeC) this._deslizeC = por(this._deslizeC);
+    this._esbarradas = new Set([...this._esbarradas].map(por));
+  }
+
+  /**
+   * B76: a janela nova (ou a flora de um chunk que chega) refaz os colisores.
+   * O tronco em que ela anda, a pedra que contorna e a árvore já batida são
+   * achados na lista nova pelo lugar. O que não está nela fica como estava: a
+   * flora do chunk pode chegar uns quadros depois.
+   */
+  _religarColisores(col: Colisores): void {
+    if (this._religado?.col === col && this._religado.versao === col.versao) return;
+    this._religado = { col, versao: col.versao };
+    this._trocarColisores((c) => col.noLugarDe(c) ?? c);
+  }
+
   /**
    * A `Mundo` que o corpo usa no quadro (R7, contato fino): uma cópia rasa em
    * que a CÉLULA da árvore é chão (a árvore é o colisor fino) e o
@@ -1540,6 +1584,7 @@ export class Corpo {
   _mundoDoPasso(mundo: Mundo): Mundo {
     this._mundoReal = mundo;
     this._adereCache.clear();
+    this._religarColisores(colisoresDe(mundo));
     if (this._naPonte && distanciaAoEixo(this.pos, this._naPonte) > this._naPonte.raio + (this.limitesContato().raioCorpo + 0.1) * mundo.celulaPx) {
       this._naPonte = null;
     }
@@ -1956,9 +2001,18 @@ export class Corpo {
       this._olharSuave = length(this.olhar) > 0.01 ? this.olhar : desejado;
     }
     // R7: obstáculo baixo e largo logo à frente? pula sozinha (sem o bote).
-    this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
+    // (rodeando não: o pulo a levaria de volta para dentro do grupo)
+    if (this._rodeiaS < 0) this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
     this._tocado = null;
-    let novo = this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
+    // B75: outro movimento a tirou do lugar (bote, empurrão): o contorno acabou
+    if (distance(base, this._contornoPos) > mundo.celulaPx * 0.5) {
+      this._deslizeC = null;
+      this._contornoPx = 0;
+      this._rodeiaS = -1;
+    }
+    this._contornoPos = base;
+    if (this._rodeiaS < 0 && this._deslizeC && this._contornoPx > this._contato.rodeia_m * mundo.celulaPx) this._rodeiaS = this._depoisDoObstaculo(mundo);
+    let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo) : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
     const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
     // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
@@ -1968,6 +2022,8 @@ export class Corpo {
     }
     if (distance(novo, base) < 0.001) {
       this._barrado = true;
+      // B75: numa cunha entre pedras nem a tangente nem o leque passam: rodeia já
+      if (this._deslizeC && this._rodeiaS < 0) this._contornoPx = this._contato.rodeia_m * mundo.celulaPx + 1;
       this._atualizarTracoT(dt, base);
       this._tentarPuloAuto(mundo, base, this._dirSuave, passo);
       return base;
@@ -1975,6 +2031,14 @@ export class Corpo {
     this._barrado = false;
     // B44b: a ponte (sobe, anda centrada no eixo, desce)
     novo = this._seguirPonte(novo, mundo, passo);
+    if (this.noAr() || this.rotaT > this._contornoS + 1) {
+      this._contornoS = Math.max(this._contornoS, this.rotaT);
+      // rodeando, avançar no traço renova o prazo; só ver a saída encerra
+      if (this._rodeiaS < 0) this._contornoPx = 0;
+      else if (!this.noAr()) this._contornoPx = this._contato.rodeia_m * mundo.celulaPx;
+    }
+    if (this._deslizeC) this._contornoPx += distance(novo, base);
+    this._contornoPos = novo;
     const real = normalized(sub(novo, base));
     this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
     this.olhar = this._olharSuave;
@@ -2359,7 +2423,13 @@ export class Corpo {
     const fim = mundo.limitarSegmento(base, ideal, SUPERFICIE);
     const bateu = this._contatoUltimo as Colisor | null;
     this._tocado = bateu;
-    if (!bateu && distance(fim, ideal) < 0.01) this._deslizeC = null;
+    // B75: o passo livre não basta para esquecer o lado: escorregando, ela se
+    // afasta um pouco da pedra, volta e escolheria o outro, num vaivém sem fim.
+    const c = this._deslizeC;
+    if (c && !bateu && distance(fim, ideal) < 0.01) {
+      const perto = this._raioContato(this._mundoReal ?? mundo, c, this.limitesContato()) + this._contato.esquece_lado_m * mundo.celulaPx;
+      if (distanciaAoEixo(ideal, c) > perto) this._deslizeC = null;
+    }
     if (distance(fim, ideal) < 0.01) {
       // o passo direto ESTÁ livre; enquanto o contorno não ANDOU uma folga, ele
       // não "volta" para a reta
@@ -2397,6 +2467,89 @@ export class Corpo {
       if (this._desvios === 0) this._desvioFino = fino;
       return this._desvioLeque(base, dir, passo, alvo, mundo);
     }
+    return base;
+  }
+
+  /** B75: o primeiro ponto livre do traço (px de arco) depois do obstáculo que a barrou em `_contornoS`. */
+  _depoisDoObstaculo(mundo: Mundo): number {
+    const real = this._mundoReal ?? mundo, lim = this.limitesContato(), px = mundo.celulaPx;
+    const ocupado = (s: number): boolean => {
+      const p = this._pontoEmRota(s);
+      return mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) !== ''
+        || colisoresDe(real).perto(p, p, 2 * px).some((c) => distanciaAoEixo(p, c) < this._raioContato(real, c, lim) + 1);
+    };
+    const fim = this.totalRota, passo = px / 8;
+    let s = Math.min(this._contornoS, fim);
+    const naoAchou = Math.min(s + 2 * px, fim);
+    while (s < naoAchou && !ocupado(s)) s += passo;
+    if (s >= naoAchou) return naoAchou;
+    while (s < fim && ocupado(s)) s += passo;
+    return Math.min(s, fim);
+  }
+
+  /**
+   * B75: escorregar e voltar à reta não a tirou dali (tronco com pedra na
+   * ponta, canto entre pedras). Ela segue a parede do obstáculo sempre com ele
+   * do mesmo lado, passando ao vizinho no canto, até ver em linha reta o ponto
+   * do traço depois dele (`_rodeiaS`) ou um pouco adiante, e vai até lá. Passado
+   * `desiste_volta_m` sem vê-lo nem avançar no traço, fica (devolve `base`).
+   */
+  _rodear(base: Vec2, passo: number, mundo: Mundo): Vec2 {
+    // o primeiro à vista: o logo depois da primeira pedra pode ficar num vão fechado do grupo
+    for (let s = this._rodeiaS; s < Math.min(this._rodeiaS + this._contato.rodeia_m * mundo.celulaPx, this.totalRota) || s === this._rodeiaS; s += mundo.celulaPx / 2) {
+      const alvo = this._pontoEmRota(s);
+      if (distance(mundo.limitarSegmento(base, alvo, SUPERFICIE), alvo) >= 0.01) continue;
+      if (distance(alvo, base) > passo) return add(base, mul(normalized(sub(alvo, base)), passo));
+      this._deslizeC = null;
+      this._contornoPx = 0;
+      this._rodeiaS = -1;
+      return alvo;
+    }
+    if (this._contornoPx > this._contato.desiste_volta_m * mundo.celulaPx) return base;
+    // em passos curtos: o do quadro, correndo, é maior que o vão estreito por onde ela entrou
+    const n = Math.max(1, Math.ceil(passo / PASSO_PAREDE_PX));
+    let p = base;
+    for (let i = 0; i < n; i++) p = this._seguirParede(p, passo / n, mundo);
+    return p;
+  }
+
+  /** B75: um passo rente ao obstáculo que ela rodeia, ou ao vizinho que fecha o canto. */
+  _seguirParede(base: Vec2, passo: number, mundo: Mundo): Vec2 {
+    const real = this._mundoReal ?? mundo;
+    const semFolga = this._semFolga;
+    this._semFolga = true;
+    try {
+      let c = this._deslizeC as Colisor;
+      const vistos = new Set<Colisor>();
+      while (!vistos.has(c)) {
+        vistos.add(c);
+        const ab = sub(c.b, c.a);
+        const l2 = dot(ab, ab);
+        const q = add(c.a, mul(ab, l2 < 1e-9 ? 0 : clamp(dot(sub(base, c.a), ab) / l2, 0, 1)));
+        const n = normalized(sub(base, q));
+        const tang = mul(v2(-n.y, n.x), this._deslizeLado);
+        // rente: a sobra até o contato (quase sem folga: ela sai pelo mesmo vão justo por onde entrou) puxa de volta à parede
+        const sobra = this._raioContato(real, c, this.limitesContato()) + 0.02 - distance(base, q);
+        let outro: Colisor | null = null;
+        for (const fora of [clamp(sobra / Math.max(passo, 0.01), -1, 1), 0.15, 0.35]) {
+          const cand = add(base, mul(normalized(add(tang, mul(n, fora))), passo));
+          this._contatoUltimo = null;
+          if (distance(mundo.limitarSegmento(base, cand, SUPERFICIE), cand) < 0.01) {
+            this._deslizeC = c;
+            return cand;
+          }
+          const bateu = this._contatoUltimo as Colisor | null;
+          if (bateu && bateu !== c) outro = bateu;
+        }
+        if (!outro) break;
+        c = outro;
+      }
+    } finally {
+      this._semFolga = semFolga;
+    }
+    // a água ou a falésia fecha este lado: tenta o outro
+    this._deslizeLado = -this._deslizeLado;
+    this._contornoPx += passo;
     return base;
   }
 

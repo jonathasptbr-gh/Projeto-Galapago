@@ -47,8 +47,10 @@ export function ligarSalvarVida(o: {
   restaurada: VidaSalva | null;
   /** URL do recomeço (sem o canto da janela), para o APAGAR. */
   urlNova: () => string;
+  /** M0: com a MONTANHA ligada a vida guardada (de outro chão) não se grava nem se apaga. */
+  soLeitura: boolean;
 }): { gravar(): void } {
-  let desligado = false;
+  let desligado = o.soLeitura;
   const gravar = (): void => {
     if (desligado) return;
     if (o.sobrevivencia.morta()) {
@@ -76,7 +78,13 @@ export function ligarSalvarVida(o: {
   }
   if (conferir) mostrarConferencia(o.restaurada ? resumoDaVida(o.restaurada, o.nomeFase()) : 'NADA VOLTOU: VIDA NOVA');
 
+  const avisarSoLeitura = (): void => mostrarConferencia('COM A MONTANHA LIGADA, A VIDA SALVA FICA GUARDADA:\nNÃO SE LÊ, NÃO SE GRAVA E NÃO SE APAGA');
+
   document.getElementById('vidaRecarregar')?.addEventListener('click', () => {
+    if (o.soLeitura) {
+      avisarSoLeitura();
+      return;
+    }
     gravar();
     try {
       s?.setItem(CHAVE_CONFERIR, '1');
@@ -87,6 +95,10 @@ export function ligarSalvarVida(o: {
   });
   const apagarBtn = document.getElementById('vidaApagar') as HTMLButtonElement | null;
   apagarBtn?.addEventListener('click', () => {
+    if (o.soLeitura) {
+      avisarSoLeitura();
+      return;
+    }
     if (!confirm('Apagar a vida salva e recomeçar como bola de pelo?')) return;
     desligado = true;
     apagarVidaGuardada();

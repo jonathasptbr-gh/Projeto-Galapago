@@ -55,7 +55,7 @@ import { ABRE_COPA_CAIDA, aplicarCopaDeitada } from './copa_caida_view';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
-import { compactaNaCopaT3, compactarGeometria, compactarSolto } from './atributos_compactos';
+import { compactarGeometria, compactarSolto } from './atributos_compactos';
 import { ajustarCartoesT3, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, carregarAtlasT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
@@ -601,8 +601,9 @@ export interface SistemaFlora {
 /**
  * Materiais da cena antiga, na mesma ordem de patches do construtor dela
  * (removido com o mundo antigo em 2026-12-02): vento → neve (casca) /
- * folhagem (folhas) → oclusão por último. Só copa e casca recebem oclusão
- * (pedido do operador: arbusto, sub-bosque, capim e grama não entram).
+ * folhagem (folhas) → oclusão por último. Só a copa e o tronco em pé recebem
+ * oclusão (pedido do operador: arbusto, sub-bosque, capim e grama não entram;
+ * pedra, tronco caído, galho e raiz também não, em qualquer altitude — B68).
  */
 export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, previewF1 = false): MateriaisFlora {
   // L13: os uniformes da passada, da brisa e do vento forte (os da grama).
@@ -611,7 +612,6 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
-  aplicarOclusao(casca, opcoes.oclusao, 'casca');
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
   // `aCurva`, que só a árvore tem); rocha, caído e raiz ficam na `casca`.
   const cascaArvore = makeBarkMaterial(opcoes.wind, passagem);
@@ -921,11 +921,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (malha) {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
-      compactarGeometria(geo, compactaNaCopaT3());
+      compactarGeometria(geo);
       feito = {
         ...atributosDe(geo),
-        uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2), compactaNaCopaT3()),
-        bT3: compactarSolto('aT3', atributoT3(malha.b, 4), compactaNaCopaT3()),
+        uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
+        bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
       };
       // O billboard abre além do centro gravado na posição.
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
@@ -946,11 +946,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     let feito: ModeloSombraSimples | null = null;
     if (s) {
       const geo = makeGeometry({ v: s.v.slice(), n: s.n.slice(), c: s.c.slice(), i: [], tri: s.c.length / 3 });
-      compactarGeometria(geo, compactaNaCopaT3());
+      compactarGeometria(geo);
       feito = {
         position: geo.getAttribute('position'),
-        aUvT3: compactarSolto('aUvT3', atributoT3(s.uv, 2), compactaNaCopaT3()),
-        aT3: compactarSolto('aT3', atributoT3(s.b, 4), compactaNaCopaT3()),
+        aUvT3: compactarSolto('aUvT3', atributoT3(s.uv, 2)),
+        aT3: compactarSolto('aT3', atributoT3(s.b, 4)),
       };
     }
     sombrasSimples.set(nome, feito);
@@ -977,11 +977,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         const d = deitarCopa(original, folhas);
         const malha = ajustado ? ajustarCartoesT3(d, contornosT3!) : d;
         const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
-        compactarGeometria(geo, compactaNaCopaT3());
+        compactarGeometria(geo);
         feito = {
           ...atributosDe(geo),
-          uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2), compactaNaCopaT3()),
-          bT3: compactarSolto('aT3', atributoT3(malha.b, 4), compactaNaCopaT3()),
+          uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
+          bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
         };
         feito.esfera.radius += maiorBillboard(malha) * 0.75;
       }

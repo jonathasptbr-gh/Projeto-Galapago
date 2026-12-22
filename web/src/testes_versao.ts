@@ -6,6 +6,7 @@ import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { BAIXADA } from './sim/mapa/hidrografia';
+import { MONTANHA } from './sim/mapa/montanha';
 import { clamp } from './sim/rng';
 import {
   CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata, fatorChaoMataInicial, proximoFatorChaoMata,
@@ -132,12 +133,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // B53: a copa T3 compacta (o caminho de antes, ON) × em Float32 (a correção, OFF); vale com ATRIBUTOS COMPACTOS ligado.
-    botao: 'testeCopaT3Compacta', nome: 'COPA T3 COMPACTA', param: 'copaT3Compacta', chave: 'galapago-teste-copa-t3-compacta-b53',
-    ler: () => ATRIBUTOS_COMPACTOS.copaT3, escrever: (_a, on) => { ATRIBUTOS_COMPACTOS.copaT3 = on; },
-    recarrega: true,
-  },
-  {
     // AC16: a cáustica nova da água (rede de células numa textura, 2 leituras) × a de hoje; recompila a lâmina no próximo desenho.
     botao: 'testeCausticaNova', nome: 'CÁUSTICA', param: 'causticaNova', chave: 'galapago-teste-caustica-nova-ac16',
     ler: () => OTIM.aguaCausticaNova, escrever: (_a, on) => { OTIM.aguaCausticaNova = on; },
@@ -160,6 +155,24 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // B60: a lagoa de baixada acaba onde o rio desce e os aterros se encontram em rampa; muda chão e água do mundo.
     botao: 'testeBaixada', nome: 'LAGOA SEM ÁGUA NO AR', param: 'baixadaEncaixada', chave: 'galapago-teste-baixada-encaixada-b60',
     ler: () => BAIXADA.encaixada, escrever: (_a, on) => { BAIXADA.encaixada = on; },
+    recarrega: true,
+  },
+  {
+    // B59: a terra alagada junto do rio coberta desde o começo da cheia; vale na próxima malha das poças.
+    botao: 'testeBeiraCheia', nome: 'BEIRA DA CHEIA', param: 'beiraCheia', chave: 'galapago-teste-beira-cheia-b59',
+    ler: () => OTIM.aguaBeiraDaCheia, escrever: (_a, on) => { OTIM.aguaBeiraDaCheia = on; },
+    sim: 'NOVA', nao: 'ATUAL',
+  },
+  {
+    // B59: a faixa escura do junco acompanha a água da cheia; troca ao vivo.
+    botao: 'testeJuncoCheia', nome: 'SOMBRA DO JUNCO NA CHEIA', param: 'juncoCheia', chave: 'galapago-teste-junco-cheia-b59',
+    ler: () => OTIM.juncoNaCheia, escrever: (_a, on) => { OTIM.juncoNaCheia = on; },
+    sim: 'NOVA', nao: 'ATUAL',
+  },
+  {
+    // M0: a primeira montanha, crua, longe do início; muda chão, água e flora em volta dela.
+    botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
+    ler: () => MONTANHA.ligada, escrever: (_a, on) => { MONTANHA.ligada = on; },
     recarrega: true,
   },
 ];

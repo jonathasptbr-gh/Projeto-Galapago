@@ -171,7 +171,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 **Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.
 
-- **Vagalume** é um disco de borda suave de tamanho fixo na tela: em tamanho de mundo sumia na câmera alta.
+- **Vagalume** é um disco de borda suave de tamanho fixo na tela, em qualquer escala de render: em tamanho de mundo sumia na câmera alta.
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 

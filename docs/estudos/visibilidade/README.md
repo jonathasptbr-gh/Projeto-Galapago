@@ -103,7 +103,7 @@ escondida. A sombra de copa sobre copa (24 a 32 %) não sai sem mudar a renda. C
 
 - **TESTE DE GPU solto** (ALTA, nublado, mundo do operador), em ms: flora 11,45; sombra inteira 8,3; chão 5,4; copas 5,25; água 3,95. O pré-passe da grama poupa 8,05.
 - **MAPA DE TESTES** (estação mata, dia limpo, quadro de 56,9 ms): sombra 16,55; água 15,75; luz da água 11,05; reflexo só do céu 11,0. Veio cortado antes das etapas `vis-*`.
-- **Cautela:** na "mata" e no "lago com árvores" não havia árvore à vista (B54): valem como "água × sem água", não como mata.
+- **Cautela:** na "mata" e no "lago com árvores" não havia árvore à vista (as estações mudaram depois): valem como "água × sem água", não como mata.
 - **Falta:** repetir com sol alto e com as etapas `vis-*` até o fim.
 
 ## Método e como repetir

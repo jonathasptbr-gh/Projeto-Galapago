@@ -122,7 +122,7 @@ Arquivos: `preparo_boot.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer
 
 **O que o aquecimento faz**, para nenhum programa novo compilar no jogo (o e2e do carregamento prova isso numa troca de janela, na tempestade e à noite):
 
-- `aquecerJanelaInteira` desliga os recortes pela vista e mostra malhas, pontos e linhas escondidos, também na cena desenhada por cima.
+- `aquecerJanelaInteira` desliga os recortes pela vista e mostra malhas, pontos e linhas escondidos, também na cena desenhada por cima. A malha vazia traz os atributos da cheia (a chave do programa sai deles), e a vista criada sob demanda nasce antes.
 - `Pipeline.prepararLuzes` monta as luzes antes do primeiro passe de sombra: o three desenha a sombra antes delas, e os programas de profundidade compilariam duas vezes.
 - O segundo desenho refaz a sombra: nele entram as gêmeas indexadas, com outra chave de programa.
 - O módulo cujo material só nasce depois registra um preparo em `registrarAquecimento`. A flora já monta uma instância de cada material e sombra, também na versão que esmaece: material novo da flora entra sozinho.

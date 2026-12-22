@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ATRIBUTOS_COMPACTOS, compactaNaCopaT3 } from '../src/atributos_compactos';
+import { ATRIBUTOS_COMPACTOS } from '../src/atributos_compactos';
 import { geometriaDaSombraSimples } from '../src/copa_sombra_simples';
 import { definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
@@ -9,10 +9,8 @@ import { resumoDaFlora } from '../src/sim/flora_plano';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /*
- * B53 (S24, Adreno 750, 2026-12-18): árvores de várias espécies só com os
- * galhos no aparelho; com ATRIBUTOS COMPACTOS desligado o operador não achou
- * mais nenhuma. A copa T3 fica em Float32 por padrão (o resto segue
- * compacto); a chave COPA T3 COMPACTA traz o caminho de antes.
+ * A copa T3 (em pé, deitada e a simples da sombra) segue compacta como o resto
+ * da flora, com os números do Float32 dentro do erro de cada formato.
  */
 // A janela 42/96,144 tem caída recente (o plano do B49b): a copa deitada T3
 // entra na prova. O plano vem do preparo do Worker, com a flora do jogo.
@@ -58,58 +56,49 @@ function formas(m: ReturnType<typeof montar>): Array<[string, THREE.BufferGeomet
   return out;
 }
 
-describe('B53 — a copa T3 fora dos atributos compactos', () => {
+/** O valor que o shader lê (o `getComponent` do three devolve o f16 cru). */
+const ler = (a: THREE.BufferAttribute, v: number, k: number): number => [a.getX, a.getY, a.getZ, a.getW][k].call(a, v);
+/** O maior erro de cada atributo no formato compacto (a tabela de `atributos_compactos.ts`), com folga de arredondamento. */
+const ERRO: Record<string, number> = { position: 0.0041, normal: 0.0041, color: 0.0021, aUvT3: 1 / 65535, aT3: 0.0041 };
+
+describe('a copa T3 nos atributos compactos', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     reiniciarFolhagemT3ParaTeste();
     definirFolhagemT3(true);
-    Object.assign(ATRIBUTOS_COMPACTOS, { ligado: true, copaT3: false });
+    ATRIBUTOS_COMPACTOS.ligado = true;
   });
 
-  it('padrão: a copa T3 lê tudo em Float32; o tronco segue compacto', async () => {
-    expect(compactaNaCopaT3()).toBe(false);
-    const m = montar();
-    const { sistema, copas, troncos } = m;
+  it('as três formas saem compactas, com os valores do Float32', async () => {
+    ATRIBUTOS_COMPACTOS.ligado = false;
+    const m0 = montar();
     await esperarCarga();
-    expect(copas.length).toBeGreaterThan(0);
-    for (const c of copas) {
-      expect((c.material as THREE.Material).name).toBe('copa-t3');
-      for (const nome of ['position', 'normal', 'color', 'aUvT3', 'aT3']) {
-        const a = c.geometry.getAttribute(nome) as THREE.BufferAttribute;
-        expect(a, `${c.name} ${nome}`).toBeTruthy();
-        expect(float32(a), `${c.name} ${nome}`).toBe(true);
-      }
-    }
-    expect(troncos.length).toBeGreaterThan(0);
-    for (const t of troncos) expect(ehF16(t.geometry.getAttribute('position') as THREE.BufferAttribute)).toBe(true);
-    // A deitada da caída e a forma simples da sombra também em Float32.
-    for (const [nome, g] of formas(m)) {
-      for (const a of ['position', 'aUvT3', 'aT3']) expect(float32(g.getAttribute(a) as THREE.BufferAttribute), `${nome} ${a}`).toBe(true);
-    }
-    sistema.descartar();
-  });
-
-  it('COPA T3 COMPACTA ligada: o caminho de antes (f16 e uint16 normalizado), com os mesmos valores', async () => {
-    const { sistema: s0, copas: c0 } = montar();
-    await esperarCarga();
-    const antes = new Map(c0.map((c) => [c.name, c.geometry]));
-    ATRIBUTOS_COMPACTOS.copaT3 = true;
+    const antes = new Map(formas(m0));
+    for (const [nome, g] of antes) for (const a of ['position', 'aUvT3', 'aT3']) expect(float32(g.getAttribute(a) as THREE.BufferAttribute), `${nome} ${a}`).toBe(true);
+    ATRIBUTOS_COMPACTOS.ligado = true;
     reiniciarFolhagemT3ParaTeste();
     const m = montar();
-    const { sistema, copas } = m;
     await esperarCarga();
-    // As três formas voltam ao caminho compacto.
-    for (const [nome, g] of formas(m)) expect(compacto(g), nome).toBe(true);
-    for (const c of copas) {
-      expect(ehF16(c.geometry.getAttribute('aT3') as THREE.BufferAttribute)).toBe(true);
-      const uv = c.geometry.getAttribute('aUvT3') as THREE.BufferAttribute;
-      expect(uv.array instanceof Uint16Array && uv.normalized).toBe(true);
-      // Os mesmos números que o shader lê, no erro do formato.
-      const f = antes.get(c.name)!.getAttribute('aUvT3') as THREE.BufferAttribute;
-      for (let i = 0; i < Math.min(60, uv.count); i++) expect(Math.abs(uv.getX(i) - f.getX(i))).toBeLessThan(1 / 65535);
+    for (const c of m.copas) expect((c.material as THREE.Material).name).toBe('copa-t3');
+    const depois = new Map(formas(m));
+    expect([...depois.keys()]).toEqual([...antes.keys()]);
+    const pior: Record<string, number> = {};
+    for (const [nome, g] of depois) {
+      expect(compacto(g), nome).toBe(true);
+      const g0 = antes.get(nome)!;
+      for (const a of Object.keys(ERRO)) {
+        const novo = g.getAttribute(a) as THREE.BufferAttribute | undefined, velho = g0.getAttribute(a) as THREE.BufferAttribute | undefined;
+        expect(!!novo, `${nome} ${a}`).toBe(!!velho);
+        if (!novo || !velho) continue;
+        expect(novo.count).toBe(velho.count);
+        for (let v = 0; v < novo.count; v++) for (let k = 0; k < novo.itemSize; k++) {
+          pior[a] = Math.max(pior[a] ?? 0, Math.abs(ler(novo, v, k) - ler(velho, v, k)));
+        }
+      }
     }
-    sistema.descartar();
-    s0.descartar();
+    for (const [a, erro] of Object.entries(ERRO)) expect(pior[a], a).toBeLessThanOrEqual(erro);
+    m.sistema.descartar();
+    m0.sistema.descartar();
   });
 });

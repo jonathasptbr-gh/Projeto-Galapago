@@ -207,8 +207,8 @@ export function geometriaRasteira(cartao: number): THREE.BufferGeometry {
 }
 
 export interface CenarioVivoView {
-  /** R18: `extra` traz os abalos e o vento que leva os voadores. */
-  quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[], extra?: ExtraCena): void;
+  /** R18: `extra` traz os abalos e o vento que leva os voadores. B74: `escala` é a do alvo da cena (1 = tela), que o vagalume, em px, acompanha. */
+  quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[], extra?: ExtraCena, escala?: number): void;
   chamar(x: number, z: number, m: MundoCenaView, noite: boolean): number;
   /**
    * R17 (d): o chão mudou (cratera, aterro): relê a altura das plantas e dos
@@ -518,9 +518,10 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   disco.generateMipmaps = false;
   disco.needsUpdate = true;
   // R10: o vagalume é o disco suave (fixo desde o R19).
-  const luzes = novosPontos(MAX, 'cenario-vagalumes', new THREE.PointsMaterial({
+  const matLuzes = new THREE.PointsMaterial({
     map: disco, size: VN.px, vertexColors: true, sizeAttenuation: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-  }));
+  });
+  const luzes = novosPontos(MAX, 'cenario-vagalumes', matLuzes);
   scene.add(formas, asas, rasteira, pontos.obj, luzes.obj);
 
   const o = new THREE.Object3D();
@@ -732,8 +733,9 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
 
   return {
     sim,
-    quadro(dt, j, ctx, m, fugindo, extra) {
+    quadro(dt, j, ctx, m, fugindo, extra, escala = 1) {
       tempo += dt;
+      matLuzes.size = VN.px * escala;
       // R10: borboleta e libélula no tamanho novo (fixo desde o R19).
       const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);

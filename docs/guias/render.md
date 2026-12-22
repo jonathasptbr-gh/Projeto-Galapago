@@ -159,8 +159,7 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
   - Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda.
 - **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário.
 - **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
-- **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora e grama e exige recarregar.
-  - A **copa T3 fica em Float32** (`ATRIBUTOS_COMPACTOS.copaT3` desligado, botão COPA T3 COMPACTA). Era a suspeita dos galhos sem folha (B53), e **não é a causa**: o defeito aparece nos dois formatos. O botão se decide ao fechar o bug.
+- **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora (com a copa T3) e grama e exige recarregar.
 
 ## Trabalho que o quadro não faz
 

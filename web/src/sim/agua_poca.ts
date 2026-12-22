@@ -194,6 +194,20 @@ export function profundidadeCheia(nivel: number, chao: number, pocaPlana: number
   return Math.max(pocaPlana, pocaPlana + (nivel - chao - pocaPlana) * w);
 }
 
+/** B59: faixa (u) água adentro em que a cobertura da grade vai de 1 à da mistura com a lâmina fixa. */
+export const FAIXA_COBERTURA_CHEIA = 0.75;
+
+/**
+ * B59: cobertura da lâmina da grade junto do rio, em qualquer nível. A `mistura`
+ * (`pesoCheia` junto da água fixa) é a troca entre as duas lâminas e só vale
+ * onde a fixa desenha. Fora do contorno dela (`borda` ≤ 0) não há nada por
+ * baixo: com a mistura ali, a terra alagada ao lado do rio aparecia seca
+ * entre ele e a água de fora.
+ */
+export function coberturaNaCheia(mistura: number, borda: number): number {
+  return Math.max(mistura, 1 - clamp01(borda / FAIXA_COBERTURA_CHEIA));
+}
+
 /**
  * Fluxo visual da água de grade no ponto: `[dirX, dirZ, velocidade, corredeira]`,
  * no mesmo formato do `fluxoVisual` da água fixa (atributo `fluxoAgua`).

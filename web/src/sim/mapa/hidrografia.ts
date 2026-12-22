@@ -22,6 +22,7 @@ import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { chaveInteira } from '../vec';
+import { MONTANHA, chaveDoMundo, pesoDaMontanha, tocaMontanha } from './montanha';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -277,7 +278,7 @@ const S_AFLUENTES = 13063;
 const S_MEANDRO = 13093;
 const S_FASE = 13121;
 
-/** Cache por semente, chave numérica da célula de grade. */
+/** Cache por mundo (`chaveDoMundo`), chave numérica da célula de grade. */
 let caches = new Map<number, Map<number, Bacia>>();
 
 /**
@@ -649,6 +650,17 @@ function lagoasDaPlanicie(
  * recarrega o jogo, e o Worker recebe o mesmo valor quando nasce.
  */
 export const BAIXADA = { encaixada: false };
+
+/** M0: por bacia, se algum rio dela passa na montanha. */
+const BACIA_NA_MONTANHA = new WeakMap<Bacia, boolean>();
+/** As baixadas da bacia são encaixadas? Pela opção, e sempre na bacia de um rio da montanha: ele desce mais, e a lagoa solta ficaria no ar. */
+function encaixada(b: Bacia, semente: number): boolean {
+  if (BAIXADA.encaixada) return true;
+  if (!MONTANHA.ligada) return false;
+  let v = BACIA_NA_MONTANHA.get(b);
+  if (v === undefined) BACIA_NA_MONTANHA.set(b, v = b.rios.some((r) => tocaMontanha(r.pontos, semente)));
+  return v;
+}
 /** B60: queda do nível do rio (u) que já põe o ponto fora da lagoa de cima. */
 const DESCIDA_LAGOA = 0.03;
 /** B60: descida do aterro de cima sobre o de baixo, por u de diferença entre as distâncias (até o dobro disto de inclinação). */
@@ -1340,7 +1352,7 @@ function tracarRio(
   }
   let raioMax = 0;
   const chaos = new Float64Array(n1 + 1), alvo = new Float64Array(n1 + 1), tolera = new Float64Array(n1 + 1);
-  const serras = new Float64Array(n1 + 1);
+  const serras = new Float64Array(n1 + 1), montes = new Float64Array(n1 + 1);
   const noDestino = new Uint8Array(n1 + 1);
   for (let i = 0; i <= n1; i++) {
     const s = i / n1;
@@ -1353,10 +1365,13 @@ function tracarRio(
     // O afluente acompanha o chão já cavado pelo vale do principal: desce pelo
     // flanco até a confluência, sem degrau no último ponto nem lâmina alta
     // sobre o vale (A5).
-    chaos[i] = principal ? chaoCortado(principal, h, pontoNoRio(principal, px, pz)) : h;
+    const monte = pesoDaMontanha(px, pz, semente);
+    chaos[i] = principal ? chaoCortado(principal, h, pontoNoRio(principal, px, pz), undefined, 1, SEM_RECEITA, monte) : h;
     alvo[i] = chaos[i] - (i === 0 ? 0.1 : 0.15);
+    if (monte > 0) alvo[i] -= monte * Math.max(0, h - beiraMaisBaixa(pontos, i, raios[i] * AGUA_NO_RAIO + 1, semente, base));
+    montes[i] = monte;
     noDestino[i] = i === n1 || Math.hypot(px - dest.x, pz - dest.z) < dest.raio ? 1 : 0;
-    serras[i] = smoothstep(SERRA_GARGANTA[0], SERRA_GARGANTA[1], elevacao(px, pz, semente));
+    serras[i] = Math.max(monte, smoothstep(SERRA_GARGANTA[0], SERRA_GARGANTA[1], elevacao(px, pz, semente)));
     tolera[i] = ENCHE_PLANO + (ENCHE_SERRA - ENCHE_PLANO) * serras[i];
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }
@@ -1387,7 +1402,7 @@ function tracarRio(
     const s = i / n1;
     corteMax = Math.max(corteMax, chaos[i] - Math.max(LEITO_MIN, niveis[i] - profundidade(s, dest.fundo)));
     // N6: garganta = corte além do normal, na serra (a R5 põe a laje de pedra).
-    garganta[i] = smoothstep(GARGANTA_CORTE[0], GARGANTA_CORTE[1], alvo[i] - niveis[i]) * serras[i];
+    garganta[i] = smoothstep(GARGANTA_CORTE[0], GARGANTA_CORTE[1], alvo[i] - niveis[i]) * serras[i] * (1 - montes[i]);
   }
   // R5: laje de pedra e quedinhas d'água (pelo nível antes das quedas: a
   // garganta continua sendo o corte da N6), depois o corte com os poços.
@@ -1506,11 +1521,12 @@ function engrossar(r: Rio, j: number, raioAfluente: number): void {
 
 /** Descrição completa da bacia `(gx, gz)`: lago terminal e rios. Em cache. */
 export function descreverBacia(gx: number, gz: number, semente: number, base: BaseRelevo): Bacia {
-  let cache = caches.get(semente);
+  const mundo = chaveDoMundo(semente);
+  let cache = caches.get(mundo);
   if (!cache) {
     if (caches.size > 8) caches.clear();
     cache = new Map();
-    caches.set(semente, cache);
+    caches.set(mundo, cache);
   }
   const chave = chaveInteira(gx, gz);
   const salvo = cache.get(chave);
@@ -1643,14 +1659,15 @@ function baciasNaArea(
   const cz0 = Math.floor(z0 / PASSO_BACIA), cz1 = Math.floor(z1 / PASSO_BACIA);
   if (cx0 === cx1 && cz0 === cz1) {
     const chave = chaveInteira(cx0, cz0);
-    if (chave !== vizinhancaChave || semente !== vizinhancaSemente) {
+    const mundo = chaveDoMundo(semente);
+    if (chave !== vizinhancaChave || mundo !== vizinhancaSemente) {
       const lista: Bacia[] = [];
       for (let gz = cz0 - 1; gz <= cz0 + 1; gz++) {
         for (let gx = cx0 - 1; gx <= cx0 + 1; gx++) lista.push(descreverBacia(gx, gz, semente, base));
       }
       vizinhanca = lista;
       vizinhancaChave = chave;
-      vizinhancaSemente = semente;
+      vizinhancaSemente = mundo;
     }
     for (const b of vizinhanca) if (naCaixa(b.caixa, x0, z0, x1, z1)) out.push(b);
     return out;
@@ -1691,11 +1708,12 @@ export function baciasDescritasNaArea(
  * chegava perto dela.
  */
 export function instalarBacias(semente: number, bacias: readonly Bacia[]): number {
-  let cache = caches.get(semente);
+  const mundo = chaveDoMundo(semente);
+  let cache = caches.get(mundo);
   if (!cache) {
     if (caches.size > 8) caches.clear();
     cache = new Map();
-    caches.set(semente, cache);
+    caches.set(mundo, cache);
   }
   let n = 0;
   for (const b of bacias) {
@@ -1958,7 +1976,15 @@ const ALCANCE_VARZEA = 10;
  */
 function chaoCortado(
   r: Rio, original: number, p: PontoRio, leito?: number, fator = 1, receita: ReceitaMargem = SEM_RECEITA,
+  monte = 0,
 ): number {
+  if (monte > 0) {
+    const vale = chaoCortado(r, original, p, leito, fator, receita);
+    const naBeira = p.nivel - 0.03;
+    if (original <= naBeira) return vale;
+    const d = p.distancia - (raioRio(r, p.s) * fator * AGUA_NO_RAIO + PRAIA_BEIRA);
+    return d <= 0 ? vale : vale + (Math.max(vale, Math.min(original, naBeira + encostaDoVale(d))) - vale) * monte;
+  }
   const { barranco, gramado, cascalho, parede, varzea, largVarzea } = receita;
   const leito0 = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
   // N2: poço na curva e raso entre as curvas — o fundo do trecho reto sobe
@@ -2064,6 +2090,27 @@ function chaoCortado(
   return Math.min(original, base + h1 + h2 * v * v * (3 - 2 * v));
 }
 
+/** M0: inclinação máxima (u por u) da encosta do vale na montanha: abaixo da falésia de 45°. */
+const INCLINACAO_VALE = 0.9;
+
+/**
+ * M0: na montanha, o chão (u sobre a beira) a `d` da praia do rio: manso junto
+ * da água e logo quase tão íngreme quanto se anda. O vale acaba perto do rio;
+ * pela altura da encosta, como na planície, ele cortaria dezenas de u de morro.
+ */
+function encostaDoVale(d: number): number {
+  return (INCLINACAO_VALE * d * d) / (d + 3);
+}
+
+/** M0: o chão mais baixo dos dois lados do ponto `i` do rio, a `d` do eixo: na encosta, o lado que desce. */
+function beiraMaisBaixa(pontos: Float64Array, i: number, d: number, semente: number, base: BaseRelevo): number {
+  const a = Math.max(0, i - 1), b = Math.min(pontos.length / 2 - 1, i + 1);
+  const sx = pontos[b * 2] - pontos[a * 2], sz = pontos[b * 2 + 1] - pontos[a * 2 + 1];
+  const k = d / (Math.hypot(sx, sz) || 1);
+  const x = pontos[i * 2], z = pontos[i * 2 + 1];
+  return Math.min(base(x - sz * k, z + sx * k, semente), base(x + sz * k, z - sx * k, semente));
+}
+
 /**
  * R2: largura (u) do banco de cascalho com o peso cheio, além da faixa rasa:
  * o banco acaba a ~1,9 u da linha d'água, dentro dos `MARGEM_MAX` (2 u) que o
@@ -2082,7 +2129,7 @@ const ALTURA_BANCO = 0.16;
  * rio forte. Contínuo em tudo. Longe do olho d'água, que tem a sua forma.
  */
 function barrancoEm(
-  r: Rio, p: PontoRio, x: number, z: number, original: number, _semente: number, curva: number,
+  r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number, curva: number,
 ): number {
   const e = energiaDoRio(r, p.s);
   // A curva de fora do rio médio sempre escava (o meandro é isso); no fio,
@@ -2096,7 +2143,7 @@ function barrancoEm(
   // laje por onde o lobo sobe.
   // Na metade da saída a parede já sumiu: a borda dela é rampa, não muro.
   const saida = Math.min(1, 2 * saidaNoPonto(r, p));
-  return Math.min(1, Math.max(fora + canal, gargantaDoRio(r, p.s))) * olho * (1 - saida);
+  return Math.min(1, Math.max(fora + canal, gargantaDoRio(r, p.s))) * olho * (1 - saida) * (1 - pesoDaMontanha(x, z, semente));
 }
 
 
@@ -2751,7 +2798,7 @@ const S_OLHO = 61483;
  * nível dela até metade do raio do poço, depois sobe em sino até o flanco do
  * vale (o mesmo `VALE` do leito).
  */
-function chaoDoOlho(r: Rio, original: number, d: number): number {
+function chaoDoOlho(r: Rio, original: number, d: number, monte: number): number {
   const corte = original - Math.max(LEITO_MIN, r.niveis[0] - PROF_OLHO);
   if (corte <= 0) return original;
   const raio = RAIO_OLHO / AGUA_NO_RAIO;
@@ -2759,7 +2806,9 @@ function chaoDoOlho(r: Rio, original: number, d: number): number {
   if (d >= largura) return original;
   const nucleo = raio * 0.5;
   const k = d <= nucleo ? 1 : sino((d - nucleo) / (largura - nucleo));
-  return original - corte * k;
+  const vale = original - corte * k;
+  // M0: na encosta o corte acaba logo, senão a volta do olho vira degrau.
+  return monte > 0 ? vale + monte * (Math.max(vale, Math.min(original, r.niveis[0] + INCLINACAO_VALE * (d - raio))) - vale) : vale;
 }
 
 /** Até onde, a partir do eixo do rio principal, o afluente respeita o leito dele. */
@@ -2817,8 +2866,9 @@ export function aguaEm(
   if (!memoriaAguaLigada || !Number.isInteger(ix) || !Number.isInteger(iz) || Math.abs(ix) >= 0x1000000 || Math.abs(iz) >= 0x1000000) {
     return calcularAguaEm(x, z, semente, base);
   }
-  if (memoAgua.semente !== semente) {
-    memoAgua = { semente, nova: new Map(), velha: new Map() };
+  const mundo = chaveDoMundo(semente);
+  if (memoAgua.semente !== mundo) {
+    memoAgua = { semente: mundo, nova: new Map(), velha: new Map() };
   }
   const chave = (ix + 0x1000000) * 0x2000000 + (iz + 0x1000000);
   let r = memoAgua.nova.get(chave);
@@ -2933,6 +2983,7 @@ function calcularAguaEm(
   x: number, z: number, semente: number, base: BaseRelevo,
 ): ResultadoAgua {
   const original = base(x, z, semente);
+  const monte = pesoDaMontanha(x, z, semente);
   let chao = original;
   let agua: AguaFixa | null = null;
   let rio: AguaFixa | null = null;
@@ -2968,7 +3019,7 @@ function calcularAguaEm(
   for (const b of bacias) {
     for (const rr of b.rios) {
       if (!rr.passagens.length || !naCaixa(rr.caixa, x, z, x, z)) continue;
-      if (BAIXADA.encaixada) {
+      if (encaixada(b, semente)) {
         const e = baixadasEncaixadas(rr, x, z, original, semente, base);
         cava = Math.min(cava, e.cava);
         if (e.contorno > -Infinity) borda = maxSuave(borda, e.contorno, UNIAO);
@@ -3010,7 +3061,7 @@ function calcularAguaEm(
     borda = maxSuave(borda, cLago, UNIAO);
     if (noAlcanceDoLago(b, r)) {
       // B60: o alcance do lago não desfaz o aterro da baixada.
-      const g = chaoDoLago(b, x, z, cLago, BAIXADA.encaixada ? solo : original, semente, base);
+      const g = chaoDoLago(b, x, z, cLago, encaixada(b, semente) ? solo : original, semente, base);
       if (g < chao) chao = g;
       else if (cLago <= 0 && g > original) {
         // Terra fora da água nunca abaixo do nível: a baixada rente ao lago e
@@ -3048,7 +3099,7 @@ function calcularAguaEm(
         const forma = formaDoOlho(rr, x, z);
         contorno = maxSuave(contorno, RAIO_OLHO * forma - dOlho, 0.6);
         // N6: no chão já aterrado da baixada, se a nascente cair numa.
-        chao = Math.min(chao, chaoDoOlho(rr, solo, dOlho / forma));
+        chao = Math.min(chao, chaoDoOlho(rr, solo, dOlho / forma, monte));
       }
       // R3/N5: a várzea e as lagoas dela vão até `ALCANCE_VARZEA` além da beira da lâmina.
       const receita = p.distancia < raio + ALCANCE_VARZEA + 1 ? receitaEm(rr, p, x, z, original, semente, base) : SEM_RECEITA;
@@ -3068,7 +3119,7 @@ function calcularAguaEm(
 
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
-      chao = Math.min(chao, chaoCortado(rr, solo, p, leito, fator, receita));
+      chao = Math.min(chao, chaoCortado(rr, solo, p, leito, fator, receita, monte));
       poca = Math.max(poca, receita.poca);
     }
     // R4: as poças do banhado entram no contorno do lago (dedos rente a ele,
