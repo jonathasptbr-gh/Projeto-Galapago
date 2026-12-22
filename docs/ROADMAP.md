@@ -4,8 +4,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- A limpeza da revisão completa terminou: nenhum lote em andamento. O próximo é escolha do operador.
-- A gerência abre sessões até o número que o operador puser aqui; ainda não há número.
+- A limpeza da revisão completa terminou. Aprovado e ainda sem sessão: LR1 e LR2, na [fila do acabamento](#acabamento--fila-única-ao-lado-do-esqueleto).
+- A gerência abre até **4 sessões** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 - Sem sessão: o operador joga o esqueleto (E6).
 
 ## Decisões pendentes
@@ -14,13 +14,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Montanha:** as [10 decisões](conceito/montanha.md#decisões-para-o-operador) antes do bloco de montanha, junto da revisão da neve (5b).
 4. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
-5. **Pausa do relatório noturno:** o chão, as pegadas, a neve da copa e o fogo já param; a chuva enchendo as poças, o rastro na água e a folha molhada também param? Sem resposta, seguem andando.
-6. **Cor por vértice do chão (GRAM-09):** tirar a conta poupa ~0,3 ms por trecho novo do mapa (estimado) e muda 3–4 pixels isolados. Recomendado: tirar.
-7. **Corte de serra no tronco caído com galhos (`Troncos_caidos_1`):** fica ou vira só raiz partida? Tirar muda a imagem. Sem resposta, fica.
-8. **Contas do shader repetidas em TypeScript só para os testes:** manter e criar um teste que compare cada uma com o shader (recomendado), gerar as duas de uma fonte só, ou apagar as repetidas. Sem resposta, ficam.
-9. **Cáustica da água:** a NOVA foi aprovada, mas voltou a ser só escolha (botão CÁUSTICA em ⚙, desligada) quando a mudança da linha d'água foi desfeita. Fixar a NOVA ou ficar com a ATUAL? Sem resposta, fica a ATUAL.
-10. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. Recomendado: medir pela etapa `agua-pocas-so-ceu` antes de decidir. Sem resposta, fica como está.
-11. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
+5. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
+6. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 
 ## Bugs
 
@@ -39,9 +34,10 @@ Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção
 | B62 | esquilo erra o tronco com frequência e escala no ar (operador, 2026-12-20) | esquilo | aberto |
 | B63 | depois de uma cratera que muda a água, o sapo segue no lugar que secou e a água nova não ganha sapo nem peixe (achado na limpeza) | cenário vivo | reproduzido em Node |
 | B64 | árvore queimada segue soltando folhas, e abafando chuva e neve, mesmo depois da troca de janela: o fogo não avisa as partículas (achado na limpeza) | fogo, partículas | reproduzido em Node |
-| B65 | segurar até correr e arrastar o mesmo dedo: ao soltar, ela segue correndo (achado na limpeza) | toque | reproduzido em Node; o operador diz se é defeito |
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
 | B67 | três dedos: solto o que gira a câmera e o que desenha, o próximo toque dá erro e a tela só volta a responder quando todos saem (achado na limpeza; é antigo) | toque | reproduzido em Node |
+| B68 | em terreno alto, pedra, tronco caído e galho somem junto com a copa quando a câmera abre a vista em volta dela; deviam ficar (achado na limpeza) | flora, câmera | suspeita: só lido no código |
+| B69 | dormindo pelo toque, ela pode acordar sozinha em poucos segundos: o passeio automático não é barrado (achado na limpeza) | sono | suspeita: só lido no código |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
@@ -55,10 +51,12 @@ O esqueleto existe: necessidades, barra, comer, beber, dormir, frio, perigo e ca
 
 ## Acabamento — fila única, ao lado do esqueleto
 
-Uma sessão por vez, na ordem, com o "sim" do operador. Cada lote que precisa de medida traz a sua etapa ABBA no TESTE DE GPU.
+Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum. Cada lote que precisa de medida traz a sua etapa ABBA no TESTE DE GPU.
 
 | # | item | o que entrega |
 |---|------|---------------|
+| LR1 | **Decisões da revisão no jogo** (aprovado) | relatório noturno aberto: a chuva nas poças, o rastro na água e a folha molhada também param; sai a conta da cor por vértice do chão (GRAM-09; muda 3–4 pixels isolados); cáustica NOVA fixa, sem o botão nem a chave |
+| LR2 | **Testes que faltam** (aprovado) | cada conta do shader repetida em TypeScript comparada com o shader, começando pela beira viva, o rastro e a bicada; e o gesto da [corrida travada](guias/criatura.md#gestos-e-traço), do toque até parar |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 
@@ -123,4 +121,5 @@ Ideias e retoques que apareceram no meio do caminho ficam no [Estacionamento](co
 
 - Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29), plano de otimização do Godot (P25). O esqueleto não é a fatia vertical: a fatia é um pedaço polido; o esqueleto é o jogo inteiro em versão crua.
 - Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado do ESTILO2; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
+- O corte de serra do tronco caído com galhos (`Troncos_caidos_1`) fica; trocá-lo por raiz partida mudaria a imagem.
 - Próximo jogo (civilizado estilo Pokémon utópico): fora de escopo; gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.

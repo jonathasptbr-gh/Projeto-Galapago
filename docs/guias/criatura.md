@@ -25,7 +25,8 @@ Dados: `gestos.json`, `acoes.json`
 | toque num alvo | [marca](#toque-marca-e-habilidades-e2b); nela mesma, deita ou acorda |
 | toque fora, com inimigo marcado | tiro |
 | dois toques | bote |
-| segurar com rota | corrida (sprint) |
+| segurar com rota | corrida (sprint), até soltar |
+| segurar com rota e arrastar o mesmo dedo | corrida travada, com rota nova |
 | segurar parada | cratera |
 | dois dedos | giro ou zoom |
 
@@ -34,12 +35,18 @@ Dados: `gestos.json`, `acoes.json`
 - **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O limite do passo (`LIMITE_PASSO_TRACO_PX`) cresce junto, para o arrasto rápido não ser descartado.
 - **Cancelar:** `pointercancel` e aba escondida anulam o gesto inacabado, sem virar tiro.
 
+**Corrida travada** (função, por decisão do operador): com ela já correndo pelo segurar, arrastar o mesmo dedo desenha a rota nova a partir dela sem parar a corrida, e ao soltar ela **continua correndo**. Outro traço também não a para.
+
+- **Para** no fim da rota, com o esbarrão, o golpe, a sede zerada ou a estamina gasta (sem SOBREVIVÊNCIA).
+- **Para na mão:** segurar de novo, sem arrastar, e soltar.
+- **Por que o soltar não para:** depois do arrasto o gesto termina como `trajetoria`, não como `segurar_fim`, e só este manda `soltar_segurar`. É de propósito: não "corrigir".
+
 **Dois dedos** ([`dois_dedos.ts`](../../web/src/sim/dois_dedos.ts)), em qualquer lugar da tela:
 
 - **Juntos:** o gesto de um dedo é anulado. Se o meio anda para o lado (`LIMIAR_DOIS_DEDOS_PX`), é giro; se a distância muda (`LIMIAR_PINCA_PX`, em dois eventos seguidos), é pinça. Decidido, fica até um dedo sair: pinçar não gira e girar não dá zoom.
 - **Um já desenhando:** o segundo só gira a câmera e o caminho continua. Um terceiro dedo não faz nada.
 
-**Conferir:** `cam1_dois_dedos.test.ts` e `e2b_controle.test.ts`. Defeitos abertos do toque: B65 e B67 do [roadmap](../ROADMAP.md#bugs).
+**Conferir:** `cam1_dois_dedos.test.ts` e `e2b_controle.test.ts`. Defeito aberto do toque: B67 do [roadmap](../ROADMAP.md#bugs).
 
 **Armadilhas:**
 
