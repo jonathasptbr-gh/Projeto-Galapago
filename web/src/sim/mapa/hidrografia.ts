@@ -277,11 +277,11 @@ let caches = new Map<number, Map<number, Bacia>>();
 
 /**
  * Esquece todas as bacias (e, com elas, as memórias presas a cada rio e
- * lago). Para teste: a água tem de dar o mesmo com o cache frio ou quente.
+ * lago), a de `aguaEm` e a última vizinhança consultada. Para teste: a
+ * água tem de dar o mesmo com o cache frio ou quente.
  */
 export function esquecerBacias(): void {
-  caches.clear();
-  memoAgua = { semente: 0, nova: new Map(), velha: new Map() };
+  trocarMemoriaHidro();
 }
 
 /** O que a hidrografia guarda entre consultas (bacias, memória de `aguaEm`, vizinhança). */

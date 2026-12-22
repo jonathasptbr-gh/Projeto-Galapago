@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aguaEm, esquecerBacias } from '../src/sim/mapa/hidrografia';
+import { aguaEm, esquecerBacias, trocarMemoriaHidro } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
 import { Rng } from '../src/sim/rng';
 
@@ -18,6 +18,24 @@ function valores(x: number, z: number, s: number): number[] {
   out.push(b.borda, b.agua ? b.agua.nivel : -1, alturaProcedural(x, z, s));
   return out;
 }
+
+describe('esquecerBacias', () => {
+  it.each([42, 7, 2024])('esquece também a última vizinhança consultada (semente %i)', (s) => {
+    aguaEm(10, 20, s, baseJogo);
+    const quente = trocarMemoriaHidro();
+    trocarMemoriaHidro(quente);
+    const antes = [...quente.caches.get(s)!.values()];
+    expect(antes.length).toBeGreaterThanOrEqual(9);
+    esquecerBacias();
+    // O mesmo ponto: as nove bacias em volta são descritas de novo.
+    aguaEm(10, 20, s, baseJogo);
+    const fria = trocarMemoriaHidro();
+    trocarMemoriaHidro(fria);
+    const depois = [...(fria.caches.get(s)?.values() ?? [])];
+    expect(depois).toHaveLength(9);
+    for (const b of depois) expect(antes).not.toContain(b);
+  });
+});
 
 describe('água igual com cache frio, quente e em qualquer ordem', () => {
   it.each([42, 7, 2024])('semente %i', (s) => {
