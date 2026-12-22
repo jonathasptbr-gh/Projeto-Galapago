@@ -34,7 +34,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 /** O jogo aberto: a sobrevivência e a gravação ligadas como no `main`. */
-function jogo(ligada: boolean, dona = true) {
+function jogo(ligada: boolean, dona = true, luzSolar = 1) {
   dados.set(CHAVE_SOBREVIVENCIA, ligada ? '1' : '0');
   const chamadas: string[] = [];
   let emEspera = false;
@@ -44,7 +44,7 @@ function jogo(ligada: boolean, dona = true) {
     naBeira: () => false, noSeco: () => true, aoDesligar: () => undefined, aoMorrer: () => { chamadas.push('morreu'); },
     aoCancelarRecomeco: () => { chamadas.push('cancelou'); },
     voltarAVidaGuardada: () => { if (emEspera && haVidaGuardada()) { chamadas.push('recarregou'); return true; } return false; },
-    ambiente: () => ({ arC: 20, lugarC: 20, chuva: 0, copa: 0, aguaProf: 0, toca: false, luzSolar: 1, mata: 0 }),
+    ambiente: () => ({ arC: 20, lugarC: 20, chuva: 0, copa: 0, aguaProf: 0, toca: false, luzSolar, mata: 0 }),
   });
   emEspera = !vida.ligada();
   const guardada = emEspera ? null : lerVidaGuardada();
@@ -172,4 +172,42 @@ describe('o painel da troca de lua', () => {
       expect(j.vida.pausado()).toBe(false);
       expect(j.vida.exportarVida()!.ciclo.idadeDias).toBe(7);
     });
+});
+
+describe('o golpe em quem está quase sem sono', () => {
+  it('a linha de estado avisa que ela vai desmaiar, e por que desmaiou', () => {
+    const v = JSON.parse(VIDA_ANTIGA);
+    Object.assign(v.sobrevivencia.necessidades, { sono: 0.02, apagada: true });
+    dados.set(CHAVE_VIDA, serializarVida(v));
+    const j = jogo(true);
+    j.vida.ferir(0.2, 'predador');
+    expect(els.avisoNec.textContent).toBe('ACORDOU: GOLPE');
+    j.passar(2);
+    expect(els.avisoNec.textContent).toBe('QUASE SEM SONO: VAI DESMAIAR');
+    j.passar(1.3);
+    expect(els.avisoNec.textContent).toBe('DESMAIOU: QUASE SEM SONO');
+    j.passar(3);
+    expect(els.avisoNec.textContent).toBe('APAGADA');
+  });
+});
+
+describe('morrer dormindo e religar', () => {
+  it.each([[0.4, 'pelo toque'], [0, 'apagada']])('a vida nova começa acordada, também à noite (sono %f, %s)', (sono) => {
+    const v = JSON.parse(VIDA_ANTIGA);
+    v.sobrevivencia.necessidades.sono = sono;
+    dados.set(CHAVE_VIDA, serializarVida(v));
+    const j = jogo(true, true, 0);
+    j.passar(0.2);
+    if (!j.vida.dormindo()) j.vida.toqueNoAnimal();
+    expect(j.vida.dormindo()).toBe(true);
+    j.vida.ferir(2, 'predador');
+    j.passar(0.3);
+    j.clicarOpcao();
+    j.clicarOpcao();
+    expect(j.vida.dormindo()).toBe(false);
+    j.passar(1);
+    expect(j.vida.ligada()).toBe(true);
+    expect(j.vida.dormindo()).toBe(false);
+    expect(j.vida.obedece()).toBe(true);
+  });
 });

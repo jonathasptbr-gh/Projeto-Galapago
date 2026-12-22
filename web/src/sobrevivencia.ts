@@ -544,8 +544,8 @@ export function criarSobrevivencia(opts: {
   // R9 (teste): fere a vida em 30 % (sem matar), para ver o rastro, a sombra e, dormindo, o acordar.
   ferirBtn?.addEventListener('click', () => {
     if (!ativa()) return;
-    nec.ferir(Math.min(0.3, nec.vida - 0.02), 'predador');
     acordarComDor('ACORDOU: GOLPE');
+    nec.ferir(Math.min(0.3, nec.vida - 0.02), 'predador');
     desenharBarras();
   });
   // R9 (teste): zera FOME → SEDE → SONO, um por toque, para ver o ícone piscando.
@@ -647,9 +647,14 @@ export function criarSobrevivencia(opts: {
     avisar(aviso, 1.2);
     return true;
   };
-  /** Um golpe ou o fogo a acordam, no lugar: ela não foge sozinha. */
+  /** Um golpe ou o fogo a acordam sempre, no lugar: ela não foge sozinha, e a ida à copa para. Antes do dano. */
   const acordarComDor = (aviso: string): void => {
-    if (!nec.morta && (dormindo || nec.apagada)) acordar(aviso);
+    if (nec.morta) return;
+    const dormia = dormindo || nec.apagada;
+    nec.acordarPorGolpe(dormindo);
+    if (!dormia) return;
+    if (abrigo) opts.cancelarRota();
+    acordar(aviso);
   };
   let molhado = 0;
   let sentidaC: number | null = null;
@@ -665,6 +670,7 @@ export function criarSobrevivencia(opts: {
     if (abrigo) partes.push('EXAUSTA');
     else if (nec.apagada) partes.push('APAGADA');
     else if (dormindo) partes.push('DORMINDO');
+    else if (nec.desmaioS > 0) partes.push('QUASE SEM SONO: VAI DESMAIAR');
     if (molhado > FS.molhado_aviso) partes.push('MOLHADO');
     // E3d: o contador do que ela comeu (botão de teste).
     if (contadorLigado && comeu.size) partes.push(`COMEU ${[...comeu].map(([k, n]) => `${NOME_ITEM[k]} ${n}`).join(' · ')}`);
@@ -831,13 +837,19 @@ export function criarSobrevivencia(opts: {
   };
 
   /** E3b: sono zerado — procura a copa mais perto; sem ela, ou se demora, apaga onde está. */
-  const quadroDoAbrigo = (dt: number): void => {
+  const quadroDoAbrigo = (dt: number, desmaiou: boolean): void => {
     if (!nec.apagada) {
       abrigo = null;
       return;
     }
     if (!apagadaAntes) {
       pararIda();
+      // O desmaio depois do golpe é no lugar: ela não sai andando até a copa.
+      if (desmaiou) {
+        opts.cancelarRota();
+        avisar('DESMAIOU: QUASE SEM SONO', 2.4);
+        return;
+      }
       const a = opts.procurarAbrigo(DEFS.instinto.abrigo_raio_m, DEFS.instinto.abrigo_copa);
       const pos = opts.posicao();
       if (a && pos && Math.hypot(a.x - pos.x, a.z - pos.z) > 1) {
@@ -919,6 +931,7 @@ export function criarSobrevivencia(opts: {
         abrirRelatorio();
         return;
       }
+      const iaDesmaiar = nec.desmaioS > 0;
       if (passoDaOpcao(ligada, nec, dt, relogio, acao, ambPasso)) morrer();
       else {
         // E5b: a vivência (segundos reais) — o que ela mais fez no dia.
@@ -928,7 +941,7 @@ export function criarSobrevivencia(opts: {
           else if (acao === 'nado') ciclo.viver('nadar', dt);
         }
         if (nec.frio) ciclo.viver('frio', dt);
-        quadroDoAbrigo(dt);
+        quadroDoAbrigo(dt, iaDesmaiar);
         apagadaAntes = nec.apagada;
         // E3b: a afinidade (oculta) no tempo do E1; o botão de teste a trava.
         const teto = Math.max(1e-6, nec.vida);
@@ -982,6 +995,7 @@ export function criarSobrevivencia(opts: {
       afinidadeAntes = afinidade.valor;
       recusas.importar(v.recusas);
       dormindo = v.dormindo || nec.apagada;
+      apagadaAntes = nec.apagada; // já deitada: não sai outra vez à procura de copa
       molhado = v.molhado;
       rastro = rastroInicial(nec.vida);
       porte();
@@ -1020,13 +1034,10 @@ export function criarSobrevivencia(opts: {
     },
     ferir(dano, causa) {
       if (!ligada) return;
+      acordarComDor(causa === 'fogo' ? 'ACORDOU: FOGO' : 'ACORDOU: GOLPE');
       // E1b: o fogo não arranca vida de uma vez: acende a queimadura (ícone, dano baixo).
       if (causa === 'fogo') nec.queimar();
-      else if (nec.ferir(dano, causa)) {
-        morrer();
-        return;
-      }
-      acordarComDor(causa === 'fogo' ? 'ACORDOU: FOGO' : 'ACORDOU: GOLPE');
+      else if (nec.ferir(dano, causa)) morrer();
     },
     reporFome(q) {
       // E3d: a presa pela dieta (a herbívora não aproveita carne; a carnívora aproveita mais).

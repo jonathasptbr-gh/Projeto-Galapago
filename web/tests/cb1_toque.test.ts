@@ -12,8 +12,9 @@ import { decidirDormir } from '../src/sim/frio_sono';
 import { Gestos } from '../src/sim/gestos';
 import { pontoVisto, resolverToque } from '../src/sim/marca';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
-import { acaoDoCorpo, CHAVE_SOBREVIVENCIA } from '../src/sim/necessidades';
+import { acaoDoCorpo, CHAVE_SOBREVIVENCIA, Necessidades } from '../src/sim/necessidades';
 import { Rng } from '../src/sim/rng';
+import { lerVida, serializarVida } from '../src/sim/salvar_vida';
 import { ControleTeclado, ENERGIA_VOLTA_A_CORRER } from '../src/sim/teclado';
 import { distance, v2 } from '../src/sim/vec';
 
@@ -171,7 +172,7 @@ describe('ela só segue quem manda quando pode', () => {
   });
   afterAll(() => vi.unstubAllGlobals());
 
-  function cena(o: { luz?: number; copa?: { x: number; z: number }; beira?: boolean; nada?: boolean; comida?: { x: number; z: number }; nec?: Record<string, number> } = {}) {
+  function cena(o: { luz?: number; copa?: { x: number; z: number }; beira?: boolean; nada?: boolean; comida?: { x: number; z: number }; nec?: Record<string, number | boolean>; idadeDias?: number } = {}) {
     guardado = { [CHAVE_SOBREVIVENCIA]: '1', [CHAVE_DIETA]: 'herbivora' };
     const corpo = new Corpo(acoesJson as unknown as Defs), luz = { v: o.luz ?? 1 };
     corpo.rng = new Rng(9);
@@ -198,7 +199,7 @@ describe('ela só segue quem manda quando pode', () => {
       ambiente: () => ({ arC: 20, lugarC: 20, chuva: 0, copa: 0, aguaProf: 0, toca: false, luzSolar: luz.v, mata: 0 }),
     });
     const v = vida.exportarVida()!;
-    vida.restaurarVida({ ...v, necessidades: { ...v.necessidades, ...o.nec } });
+    vida.restaurarVida({ ...v, necessidades: { ...v.necessidades, ...o.nec }, ciclo: { ...v.ciclo, idadeDias: o.idadeDias ?? v.ciclo.idadeDias } });
     const quadros = (s: number, ate: () => boolean = () => false): void => {
       for (let t = 0; t < s && !ate(); t += 1 / 30) {
         corpo._autoEspera = 1e9;
@@ -278,7 +279,7 @@ describe('ela só segue quem manda quando pode', () => {
     }
   });
 
-  it('dormindo, o golpe e o fogo a acordam no lugar; exausta, só com algum sono de volta', () => {
+  it('dormindo, o golpe e o fogo a acordam no lugar', () => {
     for (const causa of ['predador', 'fogo'] as const) {
       const c = cena({ nec: { sono: 0.3 } });
       c.vida.toqueNoAnimal();
@@ -291,19 +292,149 @@ describe('ela só segue quem manda quando pode', () => {
       expect(c.vida.obedece()).toBe(true);
       expect(c.corpo.emRota()).toBe(false);
       expect(distance(c.corpo.pos, p)).toBeLessThan(0.01);
-
-      const e = cena({ nec: { sono: 0.0001 } });
-      e.quadros(1);
-      expect(e.vida.estado().apagada).toBe(true);
-      e.vida.ferir(0.05, causa);
-      e.quadros(0.1);
-      expect(e.vida.dormindo()).toBe(true);
-      e.quadros(300, () => (e.vida.estado().sono as number) > 0.3);
-      expect(e.vida.dormindo()).toBe(true);
-      e.vida.ferir(0.05, causa);
-      e.quadros(0.1);
-      expect(e.vida.dormindo()).toBe(false);
     }
+  });
+
+  const D = necessidadesJson.barra;
+  /** Apagada de exaustão, com este sono (fração da vida). */
+  const apagada = (fracao: number, vida = 1, idadeDias = 0) => {
+    const c = cena({ idadeDias, nec: { vida, fome: vida, sede: vida, sono: fracao * vida, apagada: true } });
+    c.quadros(0.1);
+    expect(c.vida.dormindo()).toBe(true);
+    return c;
+  };
+
+  it('apagada com 5 % de sono ou mais, o golpe a acorda e nada a apaga de novo; o toque segue nos 25 %', () => {
+    for (const idade of [0, 30]) for (const vida of [1, 0.6]) for (const f of [D.golpe_desmaia_abaixo + 0.002, 0.15, 0.24]) {
+      const c = apagada(f, vida, idade);
+      c.vida.toqueNoAnimal();
+      expect(c.vida.dormindo()).toBe(true);
+      c.vida.ferir(0.001, 'predador');
+      for (let i = 0; i < 80; i++) {
+        c.quadros(0.05);
+        expect(c.vida.dormindo()).toBe(false);
+        expect(c.vida.obedece()).toBe(true);
+      }
+    }
+  });
+
+  it('abaixo de 5 %, obedece por 3 s e desmaia no lugar; cada golpe recomeça a conta', () => {
+    for (const idade of [0, 30]) for (const vida of [1, 0.6]) for (const f of [0, 0.02, D.golpe_desmaia_abaixo - 0.005]) {
+      const c = apagada(f, vida, idade);
+      c.vida.ferir(0.001, 'predador');
+      c.quadros(D.golpe_desmaia_s - 0.5);
+      expect(c.vida.obedece()).toBe(true);
+      c.vida.ferir(0.001, 'predador');
+      expect(c.andar(24, 20)).toBe(true);
+      c.quadros(D.golpe_desmaia_s - 0.2);
+      expect(c.vida.obedece()).toBe(true);
+      expect(c.corpo.pos.x).toBeGreaterThan(640);
+      c.quadros(0.4);
+      expect(c.vida.estado().apagada).toBe(true);
+      expect(c.vida.estado().abrigo).toBeNull();
+      expect(c.corpo.emRota()).toBe(false);
+      c.vida.ferir(0.001, 'predador');
+      expect(c.vida.obedece()).toBe(true);
+    }
+  });
+
+  it('a mordida que tira vida não cancela o desmaio, nem a segunda', () => {
+    for (const [vida, f] of [[1, 0.045], [0.4, 0.03], [0.3, 0.02]]) {
+      const c = apagada(f, vida);
+      c.vida.ferir(0.1, 'predador');
+      c.quadros(2);
+      c.vida.ferir(0.1, 'predador');
+      c.quadros(D.golpe_desmaia_s - 0.2);
+      expect(c.vida.obedece()).toBe(true);
+      c.quadros(0.4);
+      expect(c.vida.estado().apagada).toBe(true);
+    }
+    const g = apagada(0.045);
+    g.vida.ferir(0.05, 'fogo');
+    g.quadros(D.queimadura_dura_s + D.golpe_desmaia_s + 0.3);
+    expect(g.vida.estado().apagada).toBe(true);
+  });
+
+  it('deitar no meio dos 3 s não a livra do desmaio, nem sob copa cheia', () => {
+    for (const f of [0.005, 0.03, 0.045]) for (const ritmoSono of [1, 2]) {
+      const n = new Necessidades(necessidadesJson as never, 386);
+      n.sono = f;
+      n.apagada = true;
+      n.acordarPorGolpe(true);
+      for (let i = 0; i < 31; i++) n.passo(0.1, 'parado', { sentidaC: 20, calorC: 20, dormindo: true, ritmoSono });
+      expect(n.apagada).toBe(true);
+    }
+  });
+
+  it('o prazo é em segundos reais, com qualquer RELÓGIO DE TESTE', () => {
+    const n = new Necessidades(necessidadesJson as never, 1200);
+    n.sono = 0.02;
+    n.apagada = true;
+    n.acordarPorGolpe(true);
+    for (let i = 0; i < 28; i++) n.passo(6, 'parado', undefined, 0.1);
+    expect(n.apagada).toBe(false);
+    for (let i = 0; i < 4; i++) n.passo(6, 'parado', undefined, 0.1);
+    expect(n.apagada).toBe(true);
+  });
+
+  it('o sono que zera no fogo não a apaga ali: só depois das chamas', () => {
+    const c = cena({ copa: { x: 30, z: 20 }, nec: { sono: 0.0001 } });
+    c.vida.ferir(0.05, 'fogo');
+    c.quadros(D.queimadura_dura_s);
+    expect(c.vida.obedece()).toBe(true);
+    c.quadros(D.golpe_desmaia_s + 0.3);
+    expect(c.vida.dormindo()).toBe(true);
+    expect(c.corpo.emRota()).toBe(false);
+  });
+
+  it('recarregada depois do desmaio, segue deitada onde está', () => {
+    const c = cena({ copa: { x: 30, z: 20 }, nec: { sono: 0.02, apagada: true } });
+    c.quadros(1.5);
+    expect(c.vida.estado().apagada).toBe(true);
+    expect(c.vida.estado().abrigo).toBeNull();
+    expect(c.corpo.emRota()).toBe(false);
+  });
+
+  it('a caminho da copa, o golpe a acorda e ela para; o desmaio não a manda à copa', () => {
+    const c = cena({ copa: { x: 30, z: 20 }, nec: { sono: 0.0001 } });
+    c.quadros(1);
+    expect(c.vida.estado().abrigo).not.toBeNull();
+    c.vida.ferir(0.05, 'predador');
+    expect(c.corpo.emRota()).toBe(false);
+    c.quadros(D.golpe_desmaia_s + 0.2);
+    expect(c.vida.dormindo()).toBe(true);
+    expect(c.vida.estado().abrigo).toBeNull();
+    expect(c.corpo.emRota()).toBe(false);
+  });
+
+  it('no fogo ela não pisca: acordada enquanto queima e mais 3 s', () => {
+    for (const f of [0, 0.03]) {
+      const c = apagada(f);
+      for (let i = 0; i < 60; i++) {
+        c.vida.ferir(0.05, 'fogo');
+        c.quadros(0.1);
+        expect(c.vida.dormindo()).toBe(false);
+      }
+      c.quadros(D.queimadura_dura_s + D.golpe_desmaia_s - 0.3);
+      expect(c.vida.dormindo()).toBe(false);
+      c.quadros(0.6);
+      expect(c.vida.dormindo()).toBe(true);
+      expect(c.vida.estado().icones).not.toContain('queimadura');
+    }
+  });
+
+  it('salvar e recarregar no meio dos 3 s não muda o desmaio', () => {
+    const c = apagada(0.03);
+    c.vida.ferir(0.001, 'predador');
+    c.quadros(1);
+    const salvo = c.vida.exportarVida()!;
+    const lida = lerVida(serializarVida({ versao: 1, sobrevivencia: salvo, relogioS: 0, posicao: null } as never)).vida!;
+    const d = cena();
+    d.vida.restaurarVida(lida.sobrevivencia);
+    d.quadros(D.golpe_desmaia_s - 1.3);
+    expect(d.vida.obedece()).toBe(true);
+    d.quadros(0.6);
+    expect(d.vida.dormindo()).toBe(true);
   });
 
   it('dormindo ou em pausa, o som não a ouve beber', () => {

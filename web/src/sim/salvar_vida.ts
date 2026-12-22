@@ -102,6 +102,7 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
         necessidades: {
           fome: n.fome as number, sede: n.sede as number, sono: n.sono as number, vida: n.vida as number,
           venenoS: finito(n.venenoS) ? n.venenoS : 0, queimaduraS: finito(n.queimaduraS) ? n.queimaduraS : 0, apagada: n.apagada === true,
+          ...(finito(n.desmaioS) && n.desmaioS > 0 ? { desmaioS: n.desmaioS } : {}),
         },
         ciclo: s.ciclo as unknown as EstadoCiclo,
         afinidade: clamp01(s.afinidade),

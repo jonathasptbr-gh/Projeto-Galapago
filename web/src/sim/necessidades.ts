@@ -10,7 +10,8 @@
  * - **Trecho zerado** tira vida, anula a regeneração e bloqueia: fome →
  *   habilidades; sede → corrida e pulo (andar sai fraco); sono → ela apaga e
  *   ignora os comandos; sozinha só acorda com o sono cheio, e o toque nela a
- *   acorda a partir de `sono_acorda_toque`.
+ *   acorda a partir de `sono_acorda_toque`. O golpe e o fogo a acordam sempre
+ *   (`acordarPorGolpe`); quase sem sono, ela desmaia de novo em segundos.
  * - **Regeneração passiva** pela carga média dos trechos.
  * - **A caixa ferida aperta a linha:** nenhum trecho passa da vida.
  * - **Frio, calor e queimadura** são ícones com dano baixo e constante; o
@@ -72,6 +73,10 @@ export interface DefsBarra {
    * caixa); o toque nela a acorda a partir desta fração da caixa (E1b, c).
    */
   sono_acorda_toque: number;
+  /** Acordada por golpe ou fogo com o sono abaixo desta fração da caixa, ela desmaia de novo… */
+  golpe_desmaia_abaixo: number;
+  /** …estes segundos reais depois do último dano. */
+  golpe_desmaia_s: number;
   /** R9: trecho abaixo desta fração da caixa mostra o ícone (alerta). */
   alerta_baixo: number;
   /** R9: o golpe na vida fica em tom claro estes segundos reais… */
@@ -140,6 +145,8 @@ export interface EstadoNecessidades {
   venenoS: number;
   queimaduraS: number;
   apagada: boolean;
+  /** Segundos que faltam para o desmaio, acordada por golpe quase sem sono (ausente: não vai desmaiar). */
+  desmaioS?: number;
 }
 
 export class Necessidades {
@@ -169,6 +176,8 @@ export class Necessidades {
   venenoS = 0;
   /** Sono zerado: apagou e ignora os comandos até o sono encher (ou o toque, `acordarPorToque`). */
   apagada = false;
+  /** Acordada por golpe quase sem sono: segundos reais até desmaiar de novo (0 = não vai). */
+  desmaioS = 0;
   /** E4: o dano direto que matou (mordida); vence a necessidade na frase. */
   causaDano: 'predador' | 'fogo' | null = null;
 
@@ -249,7 +258,13 @@ export class Necessidades {
     this.vida = this.vida - dano > 1e-12 ? this.vida - dano : 0;
     // Sono zerado: apaga; sozinha, só acorda com o sono cheio (até a caixa).
     this.apertar();
-    if (this.sono <= 0) this.apagada = true;
+    // Queimando ela não apaga; quem a acordou foi o golpe, e o prazo dele conta do último dano.
+    const queima = this.queimaduraS > 0;
+    if (!this.apagada && queima && (this.desmaioS > 0 || this.sono <= 0)) this.desmaioS = B.golpe_desmaia_s;
+    else if (this.desmaioS > 0) {
+      this.desmaioS = Math.max(0, this.desmaioS - dtReal);
+      if (this.desmaioS === 0) this.apagada = true;
+    } else if (this.sono <= 0) this.apagada = true;
     else if (this.apagada && this.sono >= clamp01Seguro(this.vida) - 1e-9) this.apagada = false;
     if (this.vida <= 0) {
       if (!zeradas.length && icone) this.causa = icone;
@@ -276,6 +291,19 @@ export class Necessidades {
     if (this.sono / Math.max(1e-6, this.vida) < this.defs.barra.sono_acorda_toque) return false;
     this.apagada = false;
     return true;
+  }
+
+  /**
+   * O golpe e o fogo acordam a que dorme, mesmo apagada de exaustão. Quase sem
+   * sono, ela desmaia de novo em `golpe_desmaia_s`, contados do último dano.
+   * Chamar ANTES de `ferir`: a vida que o golpe tira aumenta a fração do sono.
+   */
+  acordarPorGolpe(dormindo: boolean): void {
+    if (this.morta) return;
+    const B = this.defs.barra;
+    const quaseSemSono = this.sono / Math.max(1e-6, this.vida) < B.golpe_desmaia_abaixo;
+    if (this.desmaioS > 0 || ((dormindo || this.apagada) && quaseSemSono)) this.desmaioS = B.golpe_desmaia_s;
+    this.apagada = false;
   }
 
   /** O que o trecho zerado bloqueia agora (quem aplica é o corpo e o `main`). */
@@ -353,6 +381,7 @@ export class Necessidades {
     this.queimaduraS = 0;
     this.venenoS = 0;
     this.apagada = false;
+    this.desmaioS = 0;
     this.causa = null;
   }
 
@@ -380,7 +409,7 @@ export class Necessidades {
 
   /** E5c: o que vai ao save (a morta não vai: a morte apaga a vida guardada). */
   exportar(): EstadoNecessidades {
-    return { fome: this.fome, sede: this.sede, sono: this.sono, vida: this.vida, venenoS: this.venenoS, queimaduraS: this.queimaduraS, apagada: this.apagada };
+    return { fome: this.fome, sede: this.sede, sono: this.sono, vida: this.vida, venenoS: this.venenoS, queimaduraS: this.queimaduraS, apagada: this.apagada, ...(this.desmaioS > 0 ? { desmaioS: this.desmaioS } : {}) };
   }
 
   /** E5c: volta do save (números fora da faixa são presos; nenhum trecho passa da vida). */
@@ -394,6 +423,7 @@ export class Necessidades {
     this.venenoS = s(e.venenoS);
     this.queimaduraS = s(e.queimaduraS);
     this.apagada = !!e.apagada;
+    this.desmaioS = this.apagada ? 0 : Math.min(this.defs.barra.golpe_desmaia_s, s(e.desmaioS ?? 0));
     this.morta = false;
     this.causa = null;
     this.causaDano = null;
@@ -467,7 +497,7 @@ export function amparar(nec: Necessidades, piso = 0.15): boolean {
   if (nec.vida < piso) { nec.vida = piso; mexeu = true; }
   const minimo = piso * nec.vida;
   for (const k of ['fome', 'sede', 'sono'] as const) {
-    if (nec[k] < minimo) { nec[k] = minimo; mexeu = true; }
+    if (nec[k] < minimo) { nec[k] = minimo; mexeu = true; if (k === 'sono') nec.desmaioS = 0; }
   }
   return mexeu;
 }
