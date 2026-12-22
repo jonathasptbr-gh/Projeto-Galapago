@@ -12,7 +12,7 @@ import { type ChaoUniforms } from './chao_view';
 import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
-import { urlDoArquivo } from './arquivos';
+import { comTentativas, urlDoArquivo } from './arquivos';
 
 /**
  * PEÇAS DE CENA A PARTIR DA SIM, usadas pela janela em chunks
@@ -328,7 +328,7 @@ export async function carregarLobo(
   chao: number,
 ): Promise<{ wolf: WolfActor; foot: number }> {
   const loader = new GLTFLoader();
-  const gltf = await loader.loadAsync(urlDoArquivo('models/Lobo.glb'));
+  const gltf = await comTentativas(() => loader.loadAsync(urlDoArquivo('models/Lobo.glb')));
   return montarLobo(scene, gltf, x, z, chao);
 }
 

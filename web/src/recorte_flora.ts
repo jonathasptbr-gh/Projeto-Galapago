@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { envolverPasseDeSombra } from './contexto_gl';
 import { OTIM } from './otim';
 import { copiarDaOriginal, ehInstancia } from './sombra_indexada';
 
@@ -525,16 +526,14 @@ export function ligarRecorteFloraNaTela(
   cena: THREE.Scene,
   cameraPrincipal: () => THREE.Camera | null,
 ): void {
-  const mapa = renderer.shadowMap;
-  const passeSombra = mapa.render;
-  mapa.render = (...args: Parameters<THREE.WebGLShadowMap['render']>): void => {
+  envolverPasseDeSombra(renderer, (passe) => (...args) => {
     restaurarRecorteFlora();
     try {
-      passeSombra.apply(mapa, args);
+      passe(...args);
     } finally {
       reaplicarContagens();
     }
-  };
+  });
   const antes = cena.onBeforeRender;
   cena.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D['onBeforeRender']>): void {
     esquecerTrocas();

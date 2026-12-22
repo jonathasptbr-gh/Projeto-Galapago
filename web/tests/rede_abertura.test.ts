@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FalhaAoBaixar, baixarJson, comTentativas } from '../src/arquivos';
+import { MotorSom } from '../src/audio/motor_som';
+
+/** A rede que cai no meio da abertura: o arquivo é pedido de novo. */
+let rede: () => Promise<unknown>;
+let pedidos = 0;
+beforeEach(() => {
+  pedidos = 0;
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', () => { pedidos++; return rede(); });
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+const cai = (): Promise<never> => Promise.reject(new TypeError('Failed to fetch'));
+const vem = (): Promise<unknown> => Promise.resolve({ ok: true, json: () => Promise.resolve({ a: 1 }), arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+
+describe('arquivos da abertura', () => {
+  it('a rede que volta entre as tentativas não aparece para o jogador', async () => {
+    rede = () => (pedidos < 3 ? cai() : vem());
+    const r = baixarJson('data/x.json');
+    await vi.runAllTimersAsync();
+    expect(await r).toEqual({ a: 1 });
+    expect(pedidos).toBe(3);
+  });
+
+  it('o corpo cortado no meio também é pedido de novo', async () => {
+    rede = () => (pedidos < 2 ? Promise.resolve({ ok: true, json: cai }) : vem());
+    const r = baixarJson('data/x.json');
+    await vi.runAllTimersAsync();
+    expect(await r).toEqual({ a: 1 });
+  });
+
+  it('esgotadas as tentativas, a falha diz que é da rede', async () => {
+    rede = cai;
+    const r = expect(comTentativas(() => fetch('x'), [1, 1])).rejects.toBeInstanceOf(FalhaAoBaixar);
+    await vi.runAllTimersAsync();
+    await r;
+    expect(pedidos).toBe(3);
+  });
+
+  it('com o servidor dizendo que não tem, falha na hora', async () => {
+    rede = () => Promise.resolve({ ok: false, status: 404 });
+    await expect(baixarJson('data/x.json')).rejects.toThrow('HTTP 404');
+    expect(pedidos).toBe(1);
+  });
+});
+
+describe('sons', () => {
+  it('o que não baixou é pedido de novo, espaçando, e o que baixou não', async () => {
+    const som = new MotorSom();
+    rede = cai;
+    await som.carregar(['vento', 'chuva']);
+    expect([pedidos, som.bytes]).toEqual([2, 0]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(pedidos).toBe(4);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(pedidos).toBe(4);
+    rede = () => (pedidos === 5 ? vem() : cai());
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect([pedidos, som.bytes]).toEqual([6, 8]);
+    rede = vem;
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect([pedidos, som.bytes]).toEqual([7, 16]);
+  });
+});

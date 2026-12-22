@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { envolverPasseDeSombra } from './contexto_gl';
 
 /**
  * RECORTE HIERÁRQUICO POR CHUNK, SÓ PARA A CÂMERA PRINCIPAL (L3.2, 2026-12-15).
@@ -410,12 +411,10 @@ export interface OpcoesRecorteChunks {
  * este envoltório fica por fora e devolve os chunks antes de tudo.
  */
 export function ligarRecorteDeChunks(renderer: THREE.WebGLRenderer, cena: THREE.Scene, opcoes: OpcoesRecorteChunks): void {
-  const mapa = renderer.shadowMap;
-  const passeSombra = mapa.render;
-  mapa.render = (...args: Parameters<THREE.WebGLShadowMap['render']>): void => {
+  envolverPasseDeSombra(renderer, (passe) => (...args) => {
     restaurarChunks();
-    passeSombra.apply(mapa, args);
-  };
+    passe(...args);
+  });
   const antes = cena.onBeforeRender;
   cena.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D['onBeforeRender']>): void {
     antes.apply(this, args);

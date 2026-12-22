@@ -6,6 +6,7 @@ import type { FundoAgua } from './agua_relevo_view';
 import { ligarSombraSoDaTela } from './sombra_tela';
 import { desenharComOrigemFlutuante } from './origem_render';
 import type { CronometroGpu } from './cronometro_gpu';
+import { aoVoltarContexto, ligarVoltaDoContexto } from './contexto_gl';
 import { OTIM } from './otim';
 import { alivioNevoa } from './nevoa_perto';
 import { criarOrdemOpacos } from './ordem_opacos';
@@ -478,6 +479,12 @@ ${GLSL_NITIDEZ}
 
     this.target = this.makeTarget(1, 1);
     this.resize(1, 1);
+    // Os alvos do quadro nascem de novo (o da profundidade da água é inicializado à mão).
+    aoVoltarContexto(this.renderer, () => {
+      this.resize(this.cssW, this.cssH);
+      this.cronometro?.recomecar();
+    });
+    ligarVoltaDoContexto(this.renderer);
   }
 
   private makeTarget(w: number, h: number): THREE.WebGLRenderTarget {

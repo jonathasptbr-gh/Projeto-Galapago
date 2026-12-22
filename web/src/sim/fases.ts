@@ -32,7 +32,7 @@
  *   mudar o corpo.
  * - **A morte zera** idade, vivência, pesos e mudanças.
  */
-import { taxa } from './cfg';
+import { ehRegistro, finito, taxa } from './cfg';
 
 export type Traco = 'velocidade' | 'pulo' | 'frio' | 'dano';
 export const TRACOS: readonly Traco[] = ['velocidade', 'pulo', 'frio', 'dano'];
@@ -465,6 +465,13 @@ function opcaoValida(o: unknown): o is Opcao {
   const p = o as Record<string, unknown>;
   return typeof p.chave === 'string' && typeof p.tema === 'string' && typeof p.nome === 'string'
     && !!p.receita && typeof p.receita === 'object' && !!p.numeros && typeof p.numeros === 'object';
+}
+
+/** E5c: a troca de lua lida do save dá para mostrar no painel? */
+export function luaValida(o: unknown): o is TrocaDeLua {
+  if (!ehRegistro(o)) return false;
+  const numeros = ehRegistro(o.pesos) && Object.values(o.pesos).every(finito);
+  return finito(o.lua) && typeof o.tema === 'string' && numeros && ehRegistro(o.nomes) && (o.mudanca === null || opcaoValida(o.mudanca));
 }
 
 function opcaoDe(tema: Tema, id: string, o: DefsOpcao): Opcao {

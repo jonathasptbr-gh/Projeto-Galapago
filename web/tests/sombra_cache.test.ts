@@ -35,6 +35,7 @@ import { remendosDoTeto } from '../src/sombra_teto';
 const REMENDOS_MAX = remendosDoTeto(8);
 import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { OTIM } from '../src/otim';
+import { ligarVoltaDoContexto } from '../src/contexto_gl';
 
 /** L3.5: cache do mapa de sombra estático + remendo dos dinâmicos (P1). */
 
@@ -464,6 +465,22 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     m.lobo.position.x = 0.7;
     expect(quadro(f, m).ultimo).toBe('remendo');
     expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
+  });
+
+  it('o contexto que volta esvazia o mapa guardado: redesenha antes de remendar', () => {
+    const f = rendererFalso();
+    const doThree = f.r.shadowMap.render;
+    f.r.domElement = new EventTarget() as unknown as HTMLCanvasElement;
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    ligarVoltaDoContexto(f.r);
+    const m = mundo();
+    quadro(f, m);
+    quadro(f, m);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    f.r.shadowMap.render = doThree;
+    f.r.domElement.dispatchEvent(new Event('webglcontextrestored'));
+    expect(quadro(f, m).ultimo).toBe('redesenho');
+    expect(quadro(f, m).ultimo).toBe('remendo');
   });
 
   it('AC6b: sem teto (padrão) o remendo segue enquanto nada muda; com o teto de 32 quadros, o 32º redesenha', () => {

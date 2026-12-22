@@ -51,10 +51,17 @@ async function conferirPublicada(): Promise<void> {
   }
 }
 
+/** Recarrega pela rede: `nova` diz ao service worker para esperar a versão publicada, mesmo com sinal lento (`sw.js`). */
+function atualizar(): void {
+  const url = new URL(location.href);
+  url.searchParams.set('nova', '1');
+  location.replace(url);
+}
+
 /** Mostra a versão e, no build publicado, avisa quando há uma mais nova. */
 export function iniciarVersao(): void {
   escrever(null);
-  document.getElementById('versaoAtualizar')?.addEventListener('click', () => location.reload());
+  document.getElementById('versaoAtualizar')?.addEventListener('click', atualizar);
   if (!import.meta.env.PROD || VERSAO.endsWith('.dev')) return;
   setTimeout(() => void conferirPublicada(), 5000);
   setInterval(() => {

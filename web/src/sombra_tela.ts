@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CronometroGpu } from './cronometro_gpu';
+import { aoVoltarContexto, envolverPasseDeSombra } from './contexto_gl';
 import { OTIM } from './otim';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
 import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
@@ -686,14 +687,13 @@ export let alocarMapaDaSombra: (sol: THREE.DirectionalLight) => boolean = () => 
  * passa direto.
  */
 export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: OpcoesSombraTela = {}): void {
-  const mapa = renderer.shadowMap;
-  const original = mapa.render.bind(mapa);
+  /** O passe do three (outro objeto depois que o contexto volta: `envolverPasseDeSombra`). */
+  let original: THREE.WebGLShadowMap['render'];
   const corte: Corte = {
     desligados: [], yChao: Number.NaN, blocos: null, folga: 0, medirTopo: false, topo: -Infinity, mantidos: null,
     assinatura: null, dinamicos: null, porRetangulo: false,
   };
   const gl = renderer.getContext() as WebGL2RenderingContext;
-  const mascaraCor = renderer.state.buffers.color;
   // L1.10: a cor do mapa de sombra nunca é lida (luz e feixes leem o
   // `depthTexture`). Ao sair do alvo dela, o descarte avisa a GPU de ladrilhos
   // (Adreno) que não precisa gravar 4096² de cor na memória.
@@ -716,14 +716,14 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     medindo?.trocar('sombra');
     aplicarFragmentoVazio(OTIM.sombraFragmentoVazio);
     // O clear do mapa continua limpando a cor (nada a carregar da memória).
-    mascaraCor.setMask(true);
+    renderer.state.buffers.color.setMask(true);
     sombraEmCurso = sol.shadow;
   };
   const fecharPasse = (): void => {
     sombraEmCurso = null;
     // C13: os materiais de profundidade desligam a máscara de cor; o próximo
     // clear (o fundo da cena) precisa dela ligada.
-    mascaraCor.setMask(true);
+    renderer.state.buffers.color.setMask(true);
     medindo?.trocar('cena');
     medindo = null;
   };
@@ -1012,7 +1012,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     saida.push(
       m?.width ?? -1, m?.height ?? -1, m?.depthTexture?.type ?? -1, OTIM.encaixeTexel ? 1 : 0,
       presaAoMundo() ? 1 : 0,
-      cam.up.x, cam.up.y, cam.up.z, cam.layers.mask, camera.layers.mask, mapa.type,
+      cam.up.x, cam.up.y, cam.up.z, cam.layers.mask, camera.layers.mask, renderer.shadowMap.type,
       renderer.state.buffers.depth.getReversed() ? 1 : 0,
     );
   };
@@ -1025,7 +1025,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       m.depthTexture !== null &&
       !(m as unknown as { isWebGLCubeRenderTarget?: boolean }).isWebGLCubeRenderTarget &&
       m.samples === 0 &&
-      mapa.type !== THREE.VSMShadowMap &&
+      renderer.shadowMap.type !== THREE.VSMShadowMap &&
       (camera as THREE.OrthographicCamera).isOrthographicCamera === true &&
       typeof renderer.initRenderTarget === 'function' &&
       !sombraSempreRefeita()
@@ -1643,7 +1643,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * desligada, um mapa de 16 bits é solto e o three faz o dele.
    */
   const prepararMapa = (sol: THREE.DirectionalLight): void => {
-    if (mapa.type !== THREE.PCFShadowMap) return;
+    if (renderer.shadowMap.type !== THREE.PCFShadowMap) return;
     const sombra = sol.shadow;
     const tipo = OTIM.sombraD16 ? THREE.UnsignedShortType : THREE.UnsignedIntType;
     const atual = sombra.map;
@@ -1682,7 +1682,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     return true;
   };
 
-  mapa.render = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
+  const passe = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
+    const mapa = renderer.shadowMap;
     // Lote 6: o passe de sombra (corte, cache, blocos) vê as geometrias originais, não as gêmeas da tela.
     restaurarGemeasDaTela();
     const sol = luzes.length === 1 ? (luzes[0] as THREE.DirectionalLight) : null;
@@ -1785,4 +1786,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       blocos?.terminar();
     }
   };
+  envolverPasseDeSombra(renderer, (doThree) => {
+    original = doThree;
+    return passe;
+  });
+  // O mapa guardado e a reserva do remendo voltam vazios (e a reserva, sem `initRenderTarget`).
+  aoVoltarContexto(renderer, () => {
+    soltarCache('contexto');
+    cache.reserva?.depthTexture?.dispose();
+    cache.reserva?.dispose();
+    cache.reserva = null;
+  });
 }

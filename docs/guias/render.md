@@ -6,7 +6,7 @@ Otimização decidida fica fixa; a que uma etapa do [TESTE DE GPU](medicao.md#te
 
 ## O quadro
 
-Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.ts`, `subir_atributo.ts`
+Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.ts`, `subir_atributo.ts`, `contexto_gl.ts`
 
 `Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem:
 
@@ -27,6 +27,11 @@ O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoCle
 **Remendar material:** `encadearRemendo` ([`remendo.ts`](../../web/src/remendo.ts)) roda o remendo anterior primeiro e soma um sufixo à chave do programa. Sem isso, dois materiais remendados em ordens diferentes disputariam o mesmo programa.
 
 Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): ele a congela. Os pré-passes encadeiam à mão por isso.
+
+**Volta do contexto WebGL** ([`contexto_gl.ts`](../../web/src/contexto_gl.ts)): o sistema pode tirar a GPU do jogo e devolvê-la vazia. O three refaz o que é dele e troca o objeto `shadowMap` inteiro.
+
+- O que o jogo cria uma vez só, ou pinta só quando muda, se registra em `aoVoltarContexto`.
+- O passe de sombra só se envolve por `envolverPasseDeSombra`: direto no `shadowMap.render`, o invólucro some na volta.
 
 ## Névoa de perto
 

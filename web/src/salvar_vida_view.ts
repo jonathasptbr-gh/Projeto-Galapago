@@ -21,6 +21,11 @@ export function lerVidaGuardada(): VidaSalva | null {
   return vida;
 }
 
+/** Há uma vida guardada (lida ou não)? */
+export function haVidaGuardada(): boolean {
+  return lerPreferencia(CHAVE_VIDA) !== null;
+}
+
 export function apagarVidaGuardada(): void {
   apagarPreferencia(CHAVE_VIDA);
 }
@@ -49,10 +54,14 @@ export function ligarSalvarVida(o: {
   urlNova: () => string;
   /** M0: com a MONTANHA ligada a vida guardada (de outro chão) não se grava nem se apaga. */
   soLeitura: boolean;
+  /** Outra aba tomou a posse do save (`dono_do_save`): esta não grava nem apaga. */
+  perdeuPosse: () => boolean;
+  /** Com a SOBREVIVÊNCIA desligada, a vida guardada espera por ela. */
+  emEspera: () => boolean;
 }): { gravar(): void } {
   let desligado = o.soLeitura;
   const gravar = (): void => {
-    if (desligado) return;
+    if (desligado || o.perdeuPosse()) return;
     if (o.sobrevivencia.morta()) {
       apagarVidaGuardada();
       return;
@@ -76,7 +85,10 @@ export function ligarSalvarVida(o: {
   } catch {
     /* sem sessão */
   }
-  if (conferir) mostrarConferencia(o.restaurada ? resumoDaVida(o.restaurada, o.nomeFase()) : 'NADA VOLTOU: VIDA NOVA');
+  if (conferir) {
+    mostrarConferencia(o.restaurada ? resumoDaVida(o.restaurada, o.nomeFase())
+      : o.emEspera() ? 'SOBREVIVÊNCIA DESLIGADA:\nA VIDA SALVA ESPERA VOCÊ LIGAR' : 'NADA VOLTOU: VIDA NOVA');
+  }
 
   const avisarSoLeitura = (): void => mostrarConferencia('COM A MONTANHA LIGADA, A VIDA SALVA FICA GUARDADA:\nNÃO SE LÊ, NÃO SE GRAVA E NÃO SE APAGA');
 

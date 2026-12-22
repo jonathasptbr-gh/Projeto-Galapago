@@ -24,6 +24,9 @@ type Ctor = typeof AudioContext;
 /** Tempo de suavização das trocas de volume (s). */
 const SUAVE = 0.12;
 const SILENCIO_PARA_PARAR_S = 3;
+/** Quanto espera para pedir de novo o som que não baixou; dobra a cada falha, até o teto. */
+const ESPERA_MS = 5_000;
+const ESPERA_MAX_MS = 120_000;
 
 interface Camada {
   arquivo: string;
@@ -66,26 +69,32 @@ export class MotorSom {
   /** Bytes baixados. */
   bytes = 0;
   private carregando = false;
+  private esperaMs = ESPERA_MS;
 
   constructor(private readonly pasta = 'audio/') {}
 
-  /** Baixa os arquivos um por vez (não disputa a rede com o boot). */
+  /** Baixa os arquivos um por vez (não disputa a rede com o boot); o que falhar volta a ser pedido mais tarde. */
   async carregar(nomes: readonly string[]): Promise<void> {
     if (this.carregando) return;
     this.carregando = true;
+    let faltou = false;
     for (const nome of nomes) {
       if (this.brutos.has(nome) || this.buffers.has(nome)) continue;
       try {
         const r = await fetch(urlDoArquivo(`${this.pasta}${nome}.ogg`));
-        if (!r.ok) continue;
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const b = await r.arrayBuffer();
         this.bytes += b.byteLength;
         this.brutos.set(nome, b);
         this.decodificar(nome);
       } catch {
-        /* sem rede: segue sem esse som */
+        faltou = true; // segue sem esse som por enquanto
       }
     }
+    this.carregando = false;
+    if (!faltou) return;
+    setTimeout(() => void this.carregar(nomes), this.esperaMs);
+    this.esperaMs = Math.min(this.esperaMs * 2, ESPERA_MAX_MS);
   }
 
   /** Primeiro gesto do jogador: cria (ou retoma) o contexto. */

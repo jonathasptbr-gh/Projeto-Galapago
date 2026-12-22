@@ -147,6 +147,8 @@ export interface PegadasView {
    * boot; sem isto ele compilava na primeira pegada na lama.
    */
   aquecer(renderer: THREE.WebGLRenderer): void;
+  /** O alvo voltou vazio (contexto WebGL perdido): a próxima `atualizar` pinta tudo de novo. */
+  repintar(): void;
   dispose(): void;
 }
 
@@ -281,6 +283,10 @@ export function criarPegadasView(): PegadasView {
       renderer.setRenderTarget(alvo);
       renderer.compile(cena, camera);
       renderer.setRenderTarget(antes);
+    },
+    repintar() {
+      versaoPintada = -1;
+      pintadaVazia = false;
     },
     dispose() {
       alvo.dispose();

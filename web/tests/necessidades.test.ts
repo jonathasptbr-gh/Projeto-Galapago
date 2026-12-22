@@ -96,7 +96,8 @@ describe('necessidades (E1)', () => {
 
 describe('recomeço e opção SOBREVIVÊNCIA', () => {
   it('vida zero recomeça na origem da semente: mesma semente, sem o canto da janela', () => {
-    const url = urlDoRecomeco('https://x.io/Projeto-Galapago/?semente=777&x=320&z=-64&debug=1');
+    const url = urlDoRecomeco('https://x.io/Projeto-Galapago/?semente=777&x=320&z=-64&debug=1#topo');
+    expect(url).not.toContain('#');
     const busca = new URL(url).search;
     expect(new URL(url).searchParams.get('debug')).toBe('1');
     // O boot vai direto pelo link, na mesma semente, e sem origem: cai em `origemDoSelo(semente)`.

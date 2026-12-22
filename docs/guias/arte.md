@@ -115,7 +115,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente:** vento pela força do clima, chuva, a água mais perto (o lago é o som do rio, abafado), pássaros com luz e tempo calmo, insetos e sapos à noite, o fogo mais perto. O coaxo é sintetizado.
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.
-- **Carga:** os arquivos baixam um por vez depois da abertura, [sob demanda](web.md#pwa-e-publicação). Camada calada por um tempo para de tocar.
+- **Carga:** os arquivos baixam um por vez depois da abertura, [sob demanda](web.md#pwa-e-publicação); o que falhar é pedido de novo, cada vez mais espaçado. Camada calada por um tempo para de tocar.
 
 **Conferir:** TESTAR SONS no [TELEPORTE](medicao.md#teleporte) e `__GALAPAGO__.som()`.
 

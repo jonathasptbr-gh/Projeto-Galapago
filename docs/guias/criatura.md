@@ -176,7 +176,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 | baixo e largo, com caminho e pouso livres | pula sozinha |
 | alto e largo | contorna se der; senão para com a rota guardada, e o bote passa |
 
-- **Pulo automático** (PULO AUTO, ligado): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
+- **Pulo automático** (PULO AUTO, ligado; a escolha fica em `galapago-pulo-auto`): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira.
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o traço depois do obstáculo. Numa cunha onde nenhum passo cabe, começa na hora.
 - **Cercada:** se em `desiste_volta_m` não vê a saída nem avança no traço, para ali, com a rota guardada.
@@ -339,14 +339,15 @@ Números no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json
 
 Arquivos: `sim/salvar_vida.ts`, `salvar_vida_view.ts`
 
-Recarregar a página continua a mesma vida. A chave é `galapago-vida-v1` no `localStorage`, com a versão dentro (`VERSAO_VIDA`).
+Recarregar a página continua a mesma vida, com a SOBREVIVÊNCIA ligada. A chave é `galapago-vida-v1` no `localStorage`, com a versão dentro (`VERSAO_VIDA`).
 
-- **Entra:** a barra e os estados, idade e fase, vivência, escolhas, pesos e mudanças, o relatório aberto, afinidade e recusas, o relógio do jogo, a posição e o rumo. Em outra semente a vida volta, mas o lugar é o início.
+- **Entra:** a barra e os estados, idade e fase, vivência, escolhas, pesos e mudanças, o relatório ou o painel da troca de lua aberto, afinidade e recusas, o relógio do jogo, a posição e o rumo. Em outra semente a vida volta, mas o lugar é o início.
 - **Não entra:** caçadores e bichos, o comido no mundo e as opções do ⚙, que têm chave própria.
-- **Quando grava:** a cada `INTERVALO_SALVAR_S`, ao esconder a aba e ao sair da página, só com a sobrevivência ligada. A morte apaga na hora.
+- **Quando grava:** a cada `INTERVALO_SALVAR_S`, ao esconder a aba e ao sair da página, só com a sobrevivência ligada e se outra aba não entrou no mundo depois ([duas abas](web.md#preferências-e-save)). A morte apaga na hora, e recarregar na tela dela recomeça na origem.
+- **Desligada:** o jogo abre no lugar do link, às 9 h, e a vida guardada fica intacta. Ligar a opção recarrega nela. Desligar na tela de morte cancela o recomeço: ela segue onde está, e religar dá uma vida nova.
 - **Save de outra versão ou corrompido:** vida nova, aviso `E5c:` no console e chave apagada. Campo estranho num save válido é preso à faixa.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **RECARREGAR E CONFERIR** mostra no topo o que voltou; **APAGAR VIDA SALVA** recomeça. Teste `salvar_vida.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **RECARREGAR E CONFERIR** mostra no topo o que voltou; **APAGAR VIDA SALVA** recomeça. Testes `salvar_vida.test.ts`, `vida_guardada.test.ts` e `dono_do_save.test.ts`.
 
 **Armadilhas:**
 

@@ -44,8 +44,8 @@ function espiarLobo() {
  */
 export async function montarCenaNode(janela: JanelaDeTeste, opcoes: Partial<OpcoesCenaJanela> = {}) {
   const { mapa, vegetacao, mundo } = janela;
-  const semRede = new Error('offline no teste');
-  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(semRede);
+  // 404: a recusa do servidor não se tenta de novo.
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 404 }));
   const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   const lobo = espiarLobo();
@@ -57,7 +57,7 @@ export async function montarCenaNode(janela: JanelaDeTeste, opcoes: Partial<Opco
   });
   return {
     cena,
-    espioes: { fetch, semRede, aviso, log, lobo },
+    espioes: { fetch, aviso, log, lobo },
     soltar(): void {
       cena.conteudoAtual?.dispose();
       scene.clear();

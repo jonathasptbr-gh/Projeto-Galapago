@@ -141,7 +141,7 @@ Arquivos: `abertura.ts`, `sim/mapa/semente.ts`
 
 Antes do boot, a [abertura](../../web/src/abertura.ts) decide a semente:
 
-- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, no canto `?x=&z=` se houver (alinhado a 16). Vida salva nessa semente tem prioridade: a janela abre onde a criatura estava e o canto é ignorado.
+- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, no canto `?x=&z=` se houver (alinhado a 16). Vida salva nessa semente, com a SOBREVIVÊNCIA ligada, tem prioridade: a janela abre onde a criatura estava e o canto é ignorado.
 - **Sem semente** (o PWA abre assim), a tela traz a última usada (`galapago-semente-ultima`; na primeira vez, `SEMENTE_MUNDO`) e o botão ALEATÓRIA. O canto da URL é ignorado.
 - **Link com semente inválida** abre a tela com o aviso, em vez de cair calado na padrão.
 

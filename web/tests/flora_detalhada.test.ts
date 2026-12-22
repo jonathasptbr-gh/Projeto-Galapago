@@ -504,7 +504,8 @@ describe('flora detalhada — cena three sem WebGL', () => {
 
   it('o loader devolve null quando o fetch falha (fallback da F6)', async () => {
     const original = globalThis.fetch;
-    globalThis.fetch = (() => Promise.reject(new Error('offline'))) as typeof fetch;
+    // 404: a recusa do servidor não se tenta de novo.
+    globalThis.fetch = (() => Promise.resolve(new Response('', { status: 404 }))) as typeof fetch;
     try {
       await expect(carregarFloraDetalhada()).resolves.toBeNull();
       // A promessa fica em cache: nem tenta de novo.

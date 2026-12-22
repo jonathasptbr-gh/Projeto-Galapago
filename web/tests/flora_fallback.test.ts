@@ -13,12 +13,12 @@ describe('flora — fallback real da cena em Node, sem WebGL', () => {
     const semente = 42;
     const origem = origemDoSelo(semente);
     const { cena, espioes, soltar } = await montarCenaNode(janelaDeTeste(...origem, semente));
-    const { fetch: fetchFlora, semRede: erro, aviso, lobo } = espioes;
+    const { fetch: fetchFlora, aviso, lobo } = espioes;
     try {
       // O asset congelado é pedido uma vez só (a F1 e a reserva leem a mesma promessa).
       const pedidos = fetchFlora.mock.calls.length;
       expect(fetchFlora.mock.calls.filter((c) => /data\/flora\.json$/.test(String(c[0])))).toHaveLength(1);
-      expect(aviso).toHaveBeenCalledWith(expect.stringContaining('mata simples'), erro);
+      expect(aviso).toHaveBeenCalledWith(expect.stringContaining('mata simples'), expect.any(Error));
       expect(lobo).toHaveBeenCalledTimes(1);
 
       const conferirMata = () => {

@@ -129,6 +129,15 @@ export class CronometroGpu {
     }
   }
 
+  /** O contexto WebGL voltou: as consultas do contexto velho nunca respondem, e a extensão se pede de novo. */
+  recomecar(): void {
+    this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    this.livres.length = 0;
+    this.pendentes.length = 0;
+    this.ativo = null;
+    for (const p of PASSES_GPU) this.doQuadro[p] = 0;
+  }
+
   /** Recomeça a média (o medidor zera junto com a janela de quadros). */
   zerar(): void {
     for (const p of PASSES_GPU) this.soma[p] = 0;

@@ -171,9 +171,9 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sistema, copas } = montarCopas();
-    await esperarCarga();
+    // A falha só vale depois das novas tentativas.
+    await vi.waitFor(() => expect(falhasDaCopa().join('\n')).toContain('atlas'), 15_000);
     expect(estado(copas)).toBe('vazia');
-    expect(falhasDaCopa().join('\n')).toContain('atlas');
     semReserva();
     sistema.descartar();
   });

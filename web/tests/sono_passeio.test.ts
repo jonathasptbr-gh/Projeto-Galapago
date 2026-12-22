@@ -36,7 +36,7 @@ function cena(semente: number, ligada = true) {
   corpo.pos = { ...mundo.centro(mundo.celulaDe(v2(640, 640))) };
   const vida = criarSobrevivencia({
     sPorDia: 1200,
-    antesDoRecomeco: () => undefined,
+    antesDoRecomeco: () => true,
     procurarComida: () => null,
     comidaMarcada: () => null,
     posicao: () => ({ x: corpo.pos.x / 32, z: corpo.pos.y / 32 }),
@@ -46,7 +46,7 @@ function cena(semente: number, ligada = true) {
     emRota: () => corpo.emRota(),
     naBeira: () => false,
     noSeco: () => true,
-    aoDesligar: () => undefined,
+    aoCancelarRecomeco: () => undefined, voltarAVidaGuardada: () => false, aoDesligar: () => undefined,
     // Dia claro (à noite o relatório pausa o jogo), ameno e sem chuva: nada além do passeio a acordaria.
     ambiente: () => ({ arC: 20, lugarC: 20, chuva: 0, copa: 0, aguaProf: 0, toca: false, luzSolar: 1, mata: 0 }),
   });

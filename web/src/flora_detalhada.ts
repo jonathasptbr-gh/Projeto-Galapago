@@ -87,7 +87,7 @@ import {
   TIPOS_FLORA,
 } from './sim/flora_plano';
 import superficieJson from '../../dados/superficie.json';
-import { urlDoArquivo } from './arquivos';
+import { baixarJson, urlDoArquivo } from './arquivos';
 import { OTIM } from './otim';
 import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
@@ -133,10 +133,7 @@ let promessaFlora: Promise<FloraAsset | null> | null = null;
 export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
   if (!promessaFlora) {
     promessaFlora = (async () => {
-      const url = urlDoArquivo('data/flora.json');
-      const resposta = await fetch(url);
-      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      return montarFloraBase(await resposta.json());
+      return montarFloraBase(await baixarJson('data/flora.json'));
     })().catch((erro: unknown) => {
       console.warn('[flora] asset detalhado indisponível; fica a mata simples da F6:', erro);
       return null;
@@ -241,10 +238,7 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
       const copas = carregarCopasDaQualidade();
       const base = await carregarFloraDetalhada();
       if (!base) return null;
-      const url = urlDoArquivo('data/flora_f1.json');
-      const resposta = await fetch(url);
-      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      const asset = montarFloraF1(base, await resposta.json(), await estilo);
+      const asset = montarFloraF1(base, await baixarJson('data/flora_f1.json'), await estilo);
       await copas;
       return asset;
     })().catch((erro: unknown) => {
@@ -288,10 +282,7 @@ let promessaEstilo: Promise<EstiloLido | null> | null = null;
 function carregarEstiloLido(): Promise<EstiloLido | null> {
   if (!promessaEstilo) {
     promessaEstilo = (async () => {
-      const url = urlDoArquivo('data/flora_estilo.json');
-      const resposta = await fetch(url);
-      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      return lerEstilo(await resposta.json());
+      return lerEstilo(await baixarJson('data/flora_estilo.json'));
     })().catch((erro: unknown) => {
       console.warn('[flora] flora_estilo.json indisponível; ficam as malhas do flora.json (e sem a F2):', erro);
       return null;
@@ -398,10 +389,7 @@ export function definirCopaCaidaRala(ligado: boolean): void {
 export function carregarFloraT3(): Promise<Record<string, MalhaT3> | null> {
   if (!promessaT3) {
     promessaT3 = (async () => {
-      const url = urlDoArquivo('data/flora_t3.json');
-      const resposta = await fetch(url);
-      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      const json: unknown = await resposta.json();
+      const json = await baixarJson('data/flora_t3.json');
       const malhas = validarFloraT3(json);
       contornosT3 = lerContornosT3(json);
       return malhas;
@@ -425,10 +413,7 @@ let copasEstiloQuebradas = false;
 export function carregarCopasEstilo(): Promise<Record<string, MalhaFloraEstilo> | null> {
   if (!promessaCopasEstilo) {
     promessaCopasEstilo = (async () => {
-      const url = urlDoArquivo('data/flora_estilo_copas.json');
-      const resposta = await fetch(url);
-      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      const copas = validarFloraEstilo(await resposta.json());
+      const copas = validarFloraEstilo(await baixarJson('data/flora_estilo_copas.json'));
       for (const nome of Object.keys(copas)) if (!nome.startsWith('Folhas_')) throw new Error(`flora_estilo_copas.json: ${nome} não é copa`);
       return copas;
     })().catch((erro: unknown) => {

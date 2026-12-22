@@ -14,7 +14,7 @@
  * Um save de outra versão do formato ou corrompido vira `null`, com o motivo:
  * quem chama começa uma vida nova e registra no console.
  */
-import type { EstadoCiclo } from './fases';
+import { luaValida, type EstadoCiclo, type TrocaDeLua } from './fases';
 import type { EstadoNecessidades } from './necessidades';
 import { ehRegistro, finito } from './cfg';
 import { porcento } from './estatistica';
@@ -36,6 +36,8 @@ export interface VidaSobrevivencia {
   recusas: Record<string, number>;
   dormindo: boolean;
   molhado: number;
+  /** O painel da troca de lua aberto, esperando o SEGUIR (save antigo não tem). */
+  lua?: TrocaDeLua | null;
 }
 
 /**
@@ -106,6 +108,7 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
         recusas,
         dormindo: s.dormindo === true,
         molhado: finito(s.molhado) ? clamp01(s.molhado) : 0,
+        ...(luaValida(s.lua) ? { lua: s.lua } : {}),
       },
       relogioS: bruto.relogioS,
       posicao,

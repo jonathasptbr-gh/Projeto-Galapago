@@ -5,6 +5,100 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#0d1a15" />
     <title>Galápago — port web</title>
+    <script>
+      // A tela de carga: o que falhou antes de o jogo abrir aparece nela, com
+      // saída. Fica no <head>, antes do código do jogo, para ver a queda dele.
+      (() => {
+        const CHAVE = 'galapago-carga-tentativas';
+        const SEM_REDE = 'NÃO DEU PARA BAIXAR O JOGO\nconfira a conexão';
+        const erros = [];
+        let relogio = 0;
+        let automatica = 0;
+        let caiu = false;
+        let codigo = false;
+        const tentativas = (n) => {
+          try {
+            if (n !== undefined) sessionStorage.setItem(CHAVE, String(n));
+            return Number(sessionStorage.getItem(CHAVE)) || 0;
+          } catch {
+            return Infinity; // sem sessão não há como contar: só o botão
+          }
+        };
+        const url = new URL(location.href);
+        // Recados ao service worker (`guardada`; `nova`, do ATUALIZAR): já serviram.
+        if (url.searchParams.has('guardada') || url.searchParams.has('nova')) {
+          url.searchParams.delete('guardada');
+          url.searchParams.delete('nova');
+          history.replaceState(null, '', url);
+        }
+        // `guardada`: o service worker abre a cópia inteira do aparelho, se houver (`sw.js`).
+        const denovo = () => {
+          const u = new URL(location.href);
+          u.searchParams.set('guardada', '1');
+          location.replace(u);
+        };
+        const mostrar = (texto, erro) => {
+          const el = document.getElementById('loading');
+          if (!el) {
+            document.addEventListener('DOMContentLoaded', () => mostrar(texto, erro), { once: true });
+            return;
+          }
+          // `off`: o jogo já abriu, e um erro solto não tapa a tela dele.
+          if (el.classList.contains('off')) return;
+          el.classList.toggle('err', erro);
+          el.textContent = texto;
+          const b = document.createElement('button');
+          b.id = 'cargaDenovo';
+          b.textContent = 'TENTAR DE NOVO';
+          b.addEventListener('click', denovo);
+          el.appendChild(b);
+        };
+        const semRede = () => {
+          clearTimeout(relogio);
+          caiu = true;
+          mostrar(SEM_REDE, true);
+        };
+        const esperar = () => {
+          clearTimeout(relogio);
+          relogio = setTimeout(() => mostrar('ainda carregando…', false), 20000);
+        };
+        const falhou = (texto) => {
+          erros.push(String(texto).slice(0, 300));
+          if (erros.length > 5) erros.shift();
+          clearTimeout(relogio);
+          mostrar('ERRO NO PORT\n' + texto, true);
+        };
+        window.galapagoCarga = {
+          erros,
+          esperar,
+          falhou,
+          semRede,
+          /** O código do jogo chegou inteiro. */
+          chegou: () => {
+            codigo = true;
+            if (caiu) return; // o estilo não veio: a nova tentativa segue marcada
+            clearTimeout(relogio);
+            tentativas(0);
+          },
+        };
+        window.addEventListener('online', () => { if (caiu) denovo(); });
+        window.addEventListener('error', (e) => {
+          const alvo = e.target;
+          if (alvo && alvo !== window) {
+            // Arquivo que não baixou: só o código e o estilo do jogo impedem de abrir.
+            if (codigo || (alvo.tagName !== 'SCRIPT' && alvo.rel !== 'stylesheet')) return;
+            semRede();
+            const n = tentativas();
+            clearTimeout(automatica);
+            if (n < 2) automatica = setTimeout(() => { tentativas(n + 1); denovo(); }, 3000 * (n + 1));
+            return;
+          }
+          falhou(e.message || 'desconhecido');
+        }, true);
+        window.addEventListener('unhandledrejection', (e) => falhou(e.reason && e.reason.message ? e.reason.message : e.reason));
+        esperar();
+      })();
+    </script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon-192.png" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -262,22 +356,6 @@
       </form>
     </div>
 
-    <script>
-      window.addEventListener('error', (e) => {
-        const el = document.getElementById('loading');
-        if (!el) return;
-        el.classList.remove('off');
-        el.classList.add('err');
-        el.textContent = 'ERRO NO PORT\n' + (e.message || 'desconhecido');
-      });
-      window.addEventListener('unhandledrejection', (e) => {
-        const el = document.getElementById('loading');
-        if (!el) return;
-        el.classList.remove('off');
-        el.classList.add('err');
-        el.textContent = 'ERRO NO PORT\n' + (e.reason && e.reason.message ? e.reason.message : e.reason);
-      });
-    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -12,8 +12,7 @@ O jogo é a PWA em [`web/`](../../web/), TypeScript + three.js.
 - [`web/src/sim/`](../../web/src/sim/) é a camada pura: recebe tempo e semente como entrada, sem DOM, `three` nem `Math.random`. O sorteio é o de `sim/rng.ts`.
 - [`web/src/`](../../web/src/) desenha e lê o navegador. Arquivo `*_view.ts` é o desenho de um sistema; o guia do sistema aponta o seu.
 - Parâmetro de jogo mora só em [`dados/`](../../dados/): jogo, Worker, testes e ferramentas importam dali.
-- `copiarTexto` cai num `textarea` quando a área de transferência recusa; `baixarTexto` baixa um arquivo.
-- `window.__GALAPAGO__`, montado no fim do boot, expõe o estado para captura, e2e e console.
+- `copiarTexto` cai num `textarea` quando a área de transferência recusa; `baixarTexto` baixa um arquivo. `window.__GALAPAGO__`, montado no fim do boot, expõe o estado para captura, e2e e console.
 
 ## Rodar e testar
 
@@ -73,10 +72,8 @@ O Vitest ([config](../../web/vitest.config.ts)) usa um worker por núcleo e 20 s
 
 Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga. O limite de tempo mora em [`web/bench/`](../../web/bench/tempo.test.ts), com um worker só, e roda por `tools/bench.sh`; no CI é um passo que avisa e não bloqueia.
 
-- `tempo.test.ts` afirma o tempo da `margemDoChunk` no melhor de 5 (tira o vizinho da máquina da conta) e registra o de `gerarChunk`, `gerarJanela` e da vegetação.
-- `geometria_fria.test.ts` mede as geometrias da flora feitas pela primeira vez.
-- `corrida_cpu.test.ts` é a [corrida sem desenho](mundo.md#streaming-dos-chunks) (só com `GALAPAGO_CORRIDA=1`).
-- `visibilidade_censo.mjs` é o [censo](medicao.md#censo-de-visibilidade), no navegador.
+- `tempo.test.ts` afirma o tempo da `margemDoChunk` no melhor de 5 e registra o de `gerarChunk`, `gerarJanela` e da vegetação.
+- `geometria_fria.test.ts` mede as geometrias da flora feitas pela primeira vez; `corrida_cpu.test.ts` é a [corrida sem desenho](mundo.md#streaming-dos-chunks) (só com `GALAPAGO_CORRIDA=1`); `visibilidade_censo.mjs`, o [censo](medicao.md#censo-de-visibilidade), no navegador.
 
 ### e2e e CI
 
@@ -89,7 +86,7 @@ Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o S
 | `teste_gpu` | `teste_gpu.spec.mjs` |
 | `sombra_teto` | `sombra_teto.spec.mjs` |
 | `mapa_testes` | `mapa_testes.spec.mjs` |
-| `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `dois_dedos.spec.mjs`, `pwa.spec.mjs` e todo spec novo |
+| `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `dois_dedos.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
 
 - Spec novo entra sozinho no `resto`; o pesado ganha linha na matriz e entra em `ignorar` do `resto`. O guardião exige todo spec e todo job da matriz nesta tabela.
 - `publicar` não troca o site se ele já serve um commit que descende deste: runs paralelos terminam fora de ordem.
@@ -107,8 +104,7 @@ Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o S
 
 - Um arquivo de casos síncronos que somam mais de 60 s segura a resposta do worker e o gate cai com `Timeout calling "onTaskUpdate"`, com todos os casos verdes. Por isso [`ceder_laco.ts`](../../web/tests/ceder_laco.ts) cede uma macrotarefa depois de cada caso.
 - Seguem perto de 10 s os casos que são uma chamada só: montar a cena da janela (`construirCenaJanela`) e preparar a janela inteira (`prepararJanela`). Baixar mais pede baratear a montagem.
-- O runner do CI pode levar segundos por quadro: o e2e não depende da ordem em que trabalhos assíncronos terminam.
-- No SwiftShader os tempos não valem para o aparelho, e `mediump` é calculado em 32 bits.
+- O runner do CI pode levar segundos por quadro: o e2e não depende da ordem em que trabalhos assíncronos terminam. No SwiftShader os tempos não valem para o aparelho, e `mediump` é calculado em 32 bits.
 
 ## Boot
 
@@ -131,6 +127,9 @@ Arquivos: `preparo_boot.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer
 
 Conferir: o console mostra `GALAPAGO_BOOT` com as etapas; `__GALAPAGO__.aquecerProgramas` conta só os chunks que compilaram material ao montar. Programa novo no desenho se vê em `renderer.info.programs`, como faz `carregamento_sem_engasgo.spec.mjs`.
 
+**Tela de carga** (script no `<head>` do [`index.html`](../../web/index.html)): sem o código ou o estilo, recarrega sozinha até duas vezes e quando a rede volta; TENTAR DE NOVO abre a cópia guardada, se houver (`?guardada=1`).
+Dado da abertura se pede por `baixarJson` ou `comTentativas`, que insistem. Com o jogo aberto, erro solto só vai ao registro (`erros_soltos`).
+
 ### Armadilhas do boot
 
 - Dividir a janela entre dois ou três Workers fica mais lento: cada um refaz o mapa e as bacias a frio.
@@ -138,11 +137,12 @@ Conferir: o console mostra `GALAPAGO_BOOT` com as etapas; `__GALAPAGO__.aquecerP
 
 ## Preferências e save
 
-Arquivos: `armazenamento.ts`, `arquivos.ts`
+Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 
 - Todo acesso a `localStorage` passa por [`armazenamento.ts`](../../web/src/armazenamento.ts): o navegador pode recusar já na leitura do objeto. Sem armazenamento, o jogo abre e a escolha vale só na visita.
 - No mundo de ensaio (`?ensaio=1`) nada é gravado nem apagado. Escolha visual do jogador se lê por `lerEscolhaDoJogador`, que lá devolve o padrão.
 - O que é save: [edições do relevo](mundo.md#edições-do-relevo-e-save) e [vida da criatura](criatura.md). O resto é preferência, com prefixo `galapago-`.
+- **Duas abas:** só grava o save a última que entrou no mundo à vista ([`dono_do_save.ts`](../../web/src/dono_do_save.ts)); a outra para de gravar e recarrega ao voltar à frente ou ao ser tocada. A aberta em segundo plano espera ser vista para entrar.
 - Dado e modelo de `public/` se pedem por `urlDoArquivo`, que põe o `?v=<hash>` da versão.
 
 ## Painel de opções
@@ -183,14 +183,14 @@ Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/b
 
 Fontes: [`sw.js`](../../web/public/sw.js), [`build/service_worker.ts`](../../web/build/service_worker.ts), [`build/dados_sem_textos.ts`](../../web/build/dados_sem_textos.ts)
 
-- **Cache por conteúdo:** um cache só (`galapago-web-arquivos`), que atravessa versões, com a chave `arquivo?v=<hash>`. A versão nova baixa só o que mudou, confere cada corpo pelo hash e apaga o que não é dela ao assumir.
+- **Cache por conteúdo:** um cache só (`galapago-web-arquivos`), que atravessa versões, com a chave `arquivo?v=<hash>`. A versão nova baixa só o que mudou, confere cada corpo pelo hash e apaga o que não é dela ao assumir. O three vai num chunk próprio, que não muda entre publicações do jogo.
 - **Cada versão recebe os seus bytes:** a página pede com o hash dela, então a aba antiga nunca lê o dado da nova.
 - **Sob demanda** (`SOB_DEMANDA`): o que só uma qualidade usa (as copas) e os sons ficam fora do precache obrigatório; a página pede e o worker guarda. Numa versão nova só se atualizam se o aparelho já os usava.
   - Arquivo novo desse tipo entra na lista à mão; fora dela, todo aparelho o baixa na instalação.
-- **Navegação:** rede primeiro, então reabrir com rede traz a versão publicada; sem rede, o `index.html` da versão guardada. O worker novo só assume quando as abas antigas fecham: a partida em curso não recarrega à força.
-- O `localStorage` não é tocado: o save atravessa a troca de versão.
+- **Primeira visita:** a copa e os sons descem antes de o worker existir; quando ele assume, a página diz o que usou (`guardarUsados`) e ele guarda a cópia.
+- **Navegação:** rede primeiro, então reabrir com rede traz a versão publicada; sem rede, com erro do servidor ou sem a página inteira em 3,5 s, o `index.html` da versão guardada. ATUALIZAR (`?nova=1`) espera a rede sem esse limite.
+- O worker novo só assume quando as abas antigas fecham: a partida em curso não recarrega à força. Ele não toca no `localStorage`: o save atravessa a troca de versão.
 - Chave de JSON que começa com `_` (`_leia`) é texto para quem edita e só sai no build. Dev e testes ainda a leem: código que dependa dela passa no teste e quebra no jogo publicado.
-- O three vai num chunk próprio, que não muda entre publicações do jogo.
 - O push em `main` publica pelo CI. **Publicado** é o site servir o SHA (`tools/estado.sh --ci`), não o CI verde; consulta que falha sai como "desconhecido", com código 1. Log de falha: `node tools/ci-log.mjs <run_id>`.
 
 ### Armadilhas da publicação

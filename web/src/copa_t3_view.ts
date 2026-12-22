@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { comTentativas } from './arquivos';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { cantosDoRamo, copiarVertice, naCelula } from './malha_t3';
 import { HASH_FOLHA, QUEDA_T3_CODIGO } from './folhagem_view';
@@ -192,7 +193,7 @@ export function criarSombraT3(u: UniformesT3, quedaT3: { value: number }): THREE
 
 /** O atlas (dados, não cor: sem conversão de espaço de cor; v para baixo). */
 export function carregarAtlasT3(url: string): Promise<THREE.Texture | null> {
-  return new THREE.TextureLoader().loadAsync(url).then((tex) => {
+  return comTentativas(() => new THREE.TextureLoader().loadAsync(url)).then((tex) => {
     tex.flipY = false;
     tex.colorSpace = THREE.NoColorSpace;
     tex.generateMipmaps = true;

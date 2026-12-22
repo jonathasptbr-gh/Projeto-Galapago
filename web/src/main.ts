@@ -163,6 +163,8 @@ import {
   type ResumoLoaf,
 } from './registro_desempenho';
 import { ContadorGl } from './contador_gl';
+import { FalhaAoBaixar } from './arquivos';
+import { aoVoltarContexto } from './contexto_gl';
 import { CronometroGpu } from './cronometro_gpu';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
@@ -222,8 +224,9 @@ import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
 import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { criarSobrevivencia } from './sobrevivencia';
-import { apagarVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
-import { posicaoNaJanela } from './sim/salvar_vida';
+import { apagarVidaGuardada, haVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
+import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_save';
+import { posicaoNaJanela, type VidaSalva } from './sim/salvar_vida';
 import { criarTomDaBarra } from './barra_tom';
 import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
 import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
@@ -270,6 +273,9 @@ aplicarTestesIniciais(pipeline, ENSAIO ? '' : location.search, lerConfigTeste);
  * clique que troca a opção ainda grava a página que está saindo.
  */
 const SAVE_INTOCADO = MONTANHA.ligada;
+/** Com o jogo em duas abas, só a última em que se jogou grava. */
+const donoDoSave = criarDonoDoSave(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
+recarregarAoVoltar(donoDoSave, () => location.reload());
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
@@ -329,7 +335,11 @@ const tomDaBarra = criarTomDaBarra({
 /** E1: vida e necessidades; a morte guarda as edições e recomeça na origem da semente. */
 const sobrevivencia = criarSobrevivencia({
   sPorDia: calendarioJson.escala.segundos_reais_por_dia,
-  antesDoRecomeco: () => salvarEdicoesRelevo(),
+  antesDoRecomeco: () => {
+    if (donoDoSave.perdeu()) return false;
+    salvarEdicoesRelevo();
+    return true;
+  },
   // E2: comer perto do lobo (cena) e beber na beira (mapa).
   procurarComida: (alcance, alto, aceita, em) => {
     const r = world?.wolf.root.position;
@@ -370,12 +380,31 @@ const sobrevivencia = criarSobrevivencia({
   },
   aoMorrer: () => {
     procuraLugar.parar();
-    if (!SAVE_INTOCADO) apagarVidaGuardada();
+    if (!SAVE_INTOCADO && !donoDoSave.perdeu()) apagarVidaGuardada();
+    // Recarregar com a tela de morte à vista já recomeça na origem da semente.
+    history.replaceState(null, '', urlDoRecomeco(location.href));
+  },
+  aoCancelarRecomeco: () => atualizarUrl(),
+  voltarAVidaGuardada: () => {
+    vidaEmEspera &&= haVidaGuardada();
+    if (!vidaEmEspera) return false;
+    location.reload();
+    return true;
   },
 });
-// E5c: a vida guardada volta antes do boot (relógio e posição, em `iniciarSistemas`/`bootJanela`).
-const vidaGuardada = ENSAIO || SAVE_INTOCADO ? null : lerVidaGuardada();
-if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
+/** E5c: a vida que voltou neste boot (relógio e posição, em `iniciarSistemas`/`bootJanela`). */
+let vidaGuardada: VidaSalva | null = null;
+/** Entrou com a SOBREVIVÊNCIA desligada: a vida guardada, se há, espera intacta por ela. */
+let vidaEmEspera = false;
+/** Toma a posse do save e lê a vida: ao entrar no mundo, depois da abertura (outra aba pode ter jogado enquanto isso). */
+function abrirVidaGuardada(): void {
+  if (ENSAIO || SAVE_INTOCADO) return;
+  donoDoSave.assumir();
+  vidaEmEspera = !sobrevivencia.ligada();
+  if (vidaEmEspera) return;
+  vidaGuardada = lerVidaGuardada();
+  if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
+}
 
 /**
  * ESTILO VISUAL (adaptação E1–E8, `docs/guias/arte.md#o-visual-do-jogo`): os números de
@@ -492,6 +521,7 @@ function crescerDaGramaEm(x: number, z: number): number {
 /** As patas que pousaram neste quadro (lidas logo depois do mixer, em `syncViews`). */
 let pousosLobo: PataNoChao[] = [];
 let pegadasView: PegadasView | null = null;
+aoVoltarContexto(pipeline.renderer, () => pegadasView?.repintar());
 let agua: Agua | null = null;
 let aguaAcc = 0;
 let passoChuva = 0;
@@ -2161,6 +2191,7 @@ function snapshot(): string {
       build: BUILD,
       gerado_em: now,
       fps: Number(lastFps.toFixed(1)),
+      erros_soltos: window.galapagoCarga?.erros ?? [],
       debug: {
         fps: Number(lastFps.toFixed(1)),
         // Intervalo de quadro REAL nos últimos 10 s (ms, posto mais próximo).
@@ -2764,7 +2795,8 @@ function livePath(): void {
 
 /** Escreve semente e canto da janela na URL (o link reconstrói o mesmo mundo). */
 function atualizarUrl(): void {
-  if (!gerente) return;
+  // Morta, o endereço é o do recomeço (a origem da semente).
+  if (!gerente || sobrevivencia.morta()) return;
   const url = new URL(location.href);
   url.searchParams.set('semente', String(gerente.semente));
   url.searchParams.set('x', String(gerente.origem[0]));
@@ -2991,7 +3023,7 @@ function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
 
 /** Grava os selos; sem edição ou com o save protegido (B18), não grava. */
 function salvarEdicoesRelevo(): void {
-  if (!gerente || !corpo || saveProtegido || !edicoesRelevo.length) return;
+  if (!gerente || !corpo || saveProtegido || !edicoesRelevo.length || donoDoSave.perdeu()) return;
   const posicao: [number, number] = [origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX];
   try {
     const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo);
@@ -3454,9 +3486,11 @@ function atualizarEstiloDoQuadro(): void {
   pipeline.atualizarEstilo(q);
 }
 
+const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 function togglePuloAuto(): void {
   if (!corpo) return;
   corpo.puloAuto = !corpo.puloAuto;
+  gravarPreferencia(CHAVE_PULO_AUTO, corpo.puloAuto ? '1' : '0');
   hud.setPuloAuto(corpo.puloAuto);
 }
 
@@ -3858,7 +3892,7 @@ function tirarTela(): void {
   m.telaSaiu = performance.now();
   m.quadroDaTela = quadroDoLaco;
   // AU1: os sons baixam depois da primeira imagem, um por vez.
-  window.setTimeout(() => void som.carregar(), 1500);
+  window.setTimeout(() => void som.carregar().then(guardarUsados), 1500);
 }
 
 /**
@@ -4503,6 +4537,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     restaurada: vidaGuardada,
     urlNova: () => urlDoRecomeco(location.href),
     soLeitura: SAVE_INTOCADO,
+    perdeuPosse: () => donoDoSave.perdeu(),
+    emEspera: () => vidaEmEspera && haVidaGuardada(),
   });
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
@@ -4784,6 +4820,10 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
  */
 async function bootJanela(semente: number, origemUrl: [number, number] | null): Promise<void> {
   hud.setSemente(semente);
+  // A aba aberta em segundo plano só entra no mundo ao ser vista: não toma o save de quem está jogando.
+  if (!ENSAIO && !SAVE_INTOCADO) await esperarAVista();
+  window.galapagoCarga?.esperar();
+  abrirVidaGuardada();
   // E5c: a janela de onde ela estava (mesma semente), mesmo sem `?x=&z=` na URL.
   const salva = vidaGuardada?.posicao?.semente === semente ? vidaGuardada.posicao : null;
   const origemPedida: [number, number] = salva ? [salva.origemX, salva.origemZ] : origemUrl ?? origemDoSelo(semente);
@@ -4822,6 +4862,8 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
   superficie = superficieDaJanela(mapaJanela, vegetacao);
   corpo = new Corpo(acoesJson as unknown as Defs);
+  const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
+  if (puloGuardado !== null) corpo.puloAuto = puloGuardado === '1';
   const celula = celulaInicial(mapaJanela, mundo, semente);
   corpo.pos = { ...mundo.centro(celula) };
   const voltou = posicaoNaJanela(salva, semente, mapaJanela.origem, mapaJanela.largura, mapaJanela.altura);
@@ -5071,11 +5113,10 @@ async function boot(): Promise<void> {
     await bootJanela(semente, origem);
   } catch (err) {
     console.error(err);
+    if (err instanceof FalhaAoBaixar) window.galapagoCarga?.semRede();
+    else window.galapagoCarga?.falhou(err instanceof Error ? err.message : String(err));
     const el = document.getElementById('loading');
     if (el) {
-      el.classList.remove('off');
-      el.classList.add('err');
-      el.textContent = `ERRO NO PORT\n${err instanceof Error ? err.message : String(err)}`;
       // AC21: o ensaio que não subiu não prende o jogador (no PWA não há barra de endereço).
       if (ENSAIO) {
         const b = document.createElement('button');
@@ -5089,10 +5130,18 @@ async function boot(): Promise<void> {
   }
 }
 
+/** A primeira visita baixa a copa e os sons antes de o service worker assumir: ele fica sabendo e guarda a cópia. */
+function guardarUsados(): void {
+  if (abriuSemWorker) navigator.serviceWorker.controller?.postMessage({ galapagoUsados: performance.getEntriesByType('resource').map((r) => r.name) });
+}
+const abriuSemWorker = 'serviceWorker' in navigator && !navigator.serviceWorker.controller;
+
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.addEventListener('controllerchange', guardarUsados, { once: true });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
   });
 }
 
+window.galapagoCarga?.chegou();
 void boot();

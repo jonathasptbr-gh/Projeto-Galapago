@@ -11,7 +11,8 @@
 // - A página pede os dados com `?v=<hash>` (`src/arquivos.ts`): cada versão
 //   recebe os SEUS bytes, nunca o dado de outra.
 // - Navegação: rede primeiro (a versão publicada abre ao recarregar); sem
-//   rede, o index.html desta versão, que conversa com os arquivos dela.
+//   rede, com erro do servidor ou com sinal que não entrega a página em
+//   `ESPERA_REDE_MS`, o index.html desta versão, que conversa com os arquivos dela.
 // - Não toca no localStorage (o save).
 const CACHE_PREFIX = 'galapago-web-';
 const CACHE = CACHE_PREFIX + 'arquivos';
@@ -140,14 +141,53 @@ async function doCacheOuRede(request, chave, esperado) {
   return daRede(request, chave, esperado);
 }
 
-async function navegar(request) {
+/** Quanto a abertura espera a rede, com a cópia guardada no aparelho. */
+const ESPERA_REDE_MS = 3500;
+
+/** A página pela rede, já com o corpo inteiro (o sinal fraco também para no meio dele). */
+async function paginaDaRede(request) {
+  const resposta = await fetch(request, { cache: 'no-cache' });
+  if (resposta.ok) await resposta.clone().arrayBuffer();
+  return resposta;
+}
+
+async function paginaGuardada() {
   try {
-    return await fetch(request, { cache: 'no-cache' });
-  } catch (error) {
-    const hash = ARQUIVOS['index.html'];
-    const offline = hash && await (await caches.open(CACHE)).match(chaveDe('index.html', hash));
-    if (offline) return offline;
-    throw error;
+    return await (await caches.open(CACHE)).match(chaveDe('index.html', ARQUIVOS['index.html']));
+  } catch {
+    return undefined;
+  }
+}
+
+async function navegar(request) {
+  const guardada = await paginaGuardada();
+  if (!guardada) return fetch(request, { cache: 'no-cache' });
+  // TENTAR DE NOVO da tela de carga: o código novo não baixou, a cópia abre já.
+  const recado = new URL(request.url).searchParams;
+  if (recado.has('guardada')) return guardada;
+  let relogio;
+  const daRede = paginaDaRede(request).catch(() => null);
+  // ATUALIZAR espera o que for preciso: a cópia é a versão que ele quer trocar.
+  const resposta = recado.has('nova') ? await daRede : await Promise.race([
+    daRede,
+    new Promise((pronto) => { relogio = setTimeout(pronto, ESPERA_REDE_MS, null); }),
+  ]);
+  clearTimeout(relogio);
+  // O redirecionamento quem segue é o navegador.
+  return resposta && (resposta.ok || resposta.type === 'opaqueredirect') ? resposta : guardada;
+}
+
+/**
+ * Na primeira visita a página pede os arquivos sob demanda (a copa T3, os
+ * sons) antes de este worker existir: ela diz o que já usou, e a cópia fica.
+ */
+async function guardarUsados(urls) {
+  const cache = await caches.open(CACHE);
+  for (const u of urls) {
+    const url = new URL(u, scope);
+    const meu = porCaminho.get(url.pathname);
+    if (!meu || !sobDemanda.has(meu.nome) || url.searchParams.get('v') !== meu.hash) continue;
+    try { await garantir(cache, meu.nome, meu.hash); } catch {}
   }
 }
 
@@ -176,7 +216,8 @@ self.addEventListener('fetch', (event) => {
   if (meu) event.respondWith(doCacheOuRede(request, chaveDe(meu.nome, meu.hash), meu.hash));
 });
 
-// Só para leitura em testes e no `?debug=1` (qual versão do SW está ativa).
 self.addEventListener('message', (event) => {
+  if (Array.isArray(event.data?.galapagoUsados)) event.waitUntil(guardarUsados(event.data.galapagoUsados));
+  // Só para leitura em testes e no `?debug=1` (qual versão do SW está ativa).
   if (event.data === 'galapago-versao') event.source?.postMessage({ galapagoVersao: VERSAO });
 });

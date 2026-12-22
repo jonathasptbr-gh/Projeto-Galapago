@@ -1,0 +1,123 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { elementoFalso, type ElementoFalso } from './apoio/navegador';
+
+/** O script da tela de carga, tirado do `index.html` e rodado numa página de mentira. */
+const HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const SCRIPT = /<script>([\s\S]*?)<\/script>/.exec(HTML)![1];
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+function pagina(o: { endereco?: string; sessao?: Map<string, string> | null } = {}) {
+  const { endereco = 'https://jogo.test/?semente=42&x=16', sessao = new Map<string, string>() } = o;
+  const ouvintes: Record<string, ((e: unknown) => void)[]> = {};
+  const loading = elementoFalso();
+  loading.textContent = 'carregando mundo…';
+  const idas: string[] = [];
+  const location = { href: endereco, replace: (u: URL) => { idas.push(String(u)); } };
+  const janela = { addEventListener: (t: string, f: (e: unknown) => void) => { (ouvintes[t] ??= []).push(f); } } as Record<string, unknown>;
+  const recusa = (): never => { throw new Error('sem sessão'); };
+  runInNewContext(SCRIPT, {
+    window: janela, location, URL, setTimeout, clearTimeout, String, Number, Infinity,
+    history: { replaceState: (_: unknown, __: unknown, u: URL) => { location.href = String(u); } },
+    document: { getElementById: () => loading, createElement: () => elementoFalso(), addEventListener: () => undefined },
+    sessionStorage: sessao ? { getItem: (k: string) => sessao.get(k) ?? null, setItem: (k: string, v: string) => sessao.set(k, v) } : { getItem: recusa, setItem: recusa },
+  });
+  const disparar = (t: string, e: Record<string, unknown> = {}): void => { for (const f of ouvintes[t] ?? []) f({ target: janela, ...e }); };
+  return {
+    loading, idas, location, sessao, disparar,
+    carga: janela.galapagoCarga as NonNullable<Window['galapagoCarga']>,
+    botao: () => loading.filhos.at(-1) as ElementoFalso | undefined,
+    naoBaixou: (tagName: string, rel?: string) => disparar('error', { target: { tagName, rel } }),
+  };
+}
+
+describe('tela de carga', () => {
+  it('fica no <head>, antes do código e do estilo do jogo', () => {
+    expect(HTML.indexOf('galapagoCarga')).toBeLessThan(HTML.indexOf('rel="stylesheet"'));
+    expect(HTML.indexOf('galapagoCarga')).toBeLessThan(HTML.indexOf('/src/main.ts'));
+  });
+
+  it('erro solto com o jogo aberto não tapa a tela: fica no registro', () => {
+    const p = pagina();
+    p.carga.chegou();
+    p.loading.classList.add('off');
+    p.disparar('error', { message: 'dedo a mais' });
+    p.disparar('unhandledrejection', { reason: new Error('recusada') });
+    expect(p.loading.classList.contains('off')).toBe(true);
+    expect(p.loading.classList.contains('err')).toBe(false);
+    expect([...p.carga.erros]).toEqual(['dedo a mais', 'recusada']);
+    for (let i = 0; i < 20; i++) p.disparar('error', { message: `e${i}` });
+    expect(p.carga.erros).toHaveLength(5);
+  });
+
+  it('erro durante a carga aparece, com saída', () => {
+    const p = pagina();
+    p.disparar('error', { message: 'quebrou' });
+    expect(p.loading.classList.contains('err')).toBe(true);
+    expect(p.loading.textContent).toContain('quebrou');
+    p.botao()!.clicar();
+    expect(p.idas).toEqual(['https://jogo.test/?semente=42&x=16&guardada=1']);
+  });
+
+  it('o código que não baixa avisa, tenta sozinho duas vezes e depois espera o jogador', () => {
+    const sessao = new Map<string, string>();
+    const idas: number[] = [];
+    for (let visita = 0; visita < 4; visita++) {
+      const p = pagina({ sessao });
+      p.naoBaixou('SCRIPT');
+      expect(p.loading.textContent).toContain('NÃO DEU PARA BAIXAR');
+      expect(p.botao()).toBeDefined();
+      vi.advanceTimersByTime(60_000);
+      idas.push(p.idas.length);
+    }
+    expect(idas).toEqual([1, 1, 0, 0]);
+  });
+
+  it('sem sessionStorage (não há como contar) não entra em laço: só o botão', () => {
+    const p = pagina({ sessao: null });
+    p.naoBaixou('LINK', 'stylesheet');
+    vi.advanceTimersByTime(60_000);
+    expect(p.idas).toEqual([]);
+    expect(p.botao()).toBeDefined();
+  });
+
+  it('o ícone que falta não atrapalha, e o código que chegou zera a conta', () => {
+    const p = pagina({ sessao: new Map([['galapago-carga-tentativas', '2']]) });
+    p.naoBaixou('LINK', 'icon');
+    expect(p.loading.classList.contains('err')).toBe(false);
+    p.carga.chegou();
+    expect(p.sessao!.get('galapago-carga-tentativas')).toBe('0');
+    p.naoBaixou('SCRIPT');
+    expect(p.loading.classList.contains('err')).toBe(false);
+  });
+
+  it('a rede que volta reabre, só se foi ela que faltou', () => {
+    const p = pagina();
+    p.disparar('online');
+    expect(p.idas).toEqual([]);
+    p.carga.semRede();
+    p.disparar('online');
+    expect(p.idas).toHaveLength(1);
+  });
+
+  it('rede muda: depois de 20 s diz que ainda carrega e dá o botão; o jogo que abre desliga o aviso', () => {
+    const p = pagina();
+    vi.advanceTimersByTime(19_000);
+    expect(p.botao()).toBeUndefined();
+    vi.advanceTimersByTime(1_000);
+    expect(p.loading.textContent).toBe('ainda carregando…');
+    expect(p.loading.classList.contains('err')).toBe(false);
+    const q = pagina();
+    q.carga.chegou();
+    vi.advanceTimersByTime(60_000);
+    expect(q.botao()).toBeUndefined();
+  });
+
+  it('o recado ao service worker sai do endereço, e o resto dele fica', () => {
+    expect(pagina({ endereco: 'https://jogo.test/?semente=42&nova=1&x=16' }).location.href).toBe('https://jogo.test/?semente=42&x=16');
+    expect(pagina({ endereco: 'https://jogo.test/?semente=42&guardada=1&x=16' }).location.href).toBe('https://jogo.test/?semente=42&x=16');
+  });
+});

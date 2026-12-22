@@ -439,12 +439,14 @@ export function sobrevivenciaLigada(guardado: string | null): boolean {
 
 /**
  * URL do recomeço: a mesma semente, sem o canto da janela (`x`, `z`). Sem o
- * canto, o boot cai na origem da semente (`origemDoSelo`), no mesmo mundo.
+ * canto, o boot cai na origem da semente (`origemDoSelo`), no mesmo mundo. Sem o
+ * `#` também: com ele, ir para o mesmo endereço só rola a página.
  */
 export function urlDoRecomeco(href: string): string {
   const url = new URL(href);
   url.searchParams.delete('x');
   url.searchParams.delete('z');
+  url.hash = '';
   return url.toString();
 }
 

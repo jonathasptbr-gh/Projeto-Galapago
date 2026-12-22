@@ -287,6 +287,7 @@ body.teclado #tecladoDica { display: block; }
 /* Lote 8: o jogo já começou atrás da tela; ela só desvanece no 2º quadro. */
 #loading.off.segura { opacity: 1; }
 #loading.err { color: #ff9a7a; }
+#cargaDenovo { display: block; margin: 16px auto 0; font: inherit; padding: 10px 16px; }
 
 /* S1: tela de abertura — o campo da semente antes de entrar no jogo. */
 #abertura {

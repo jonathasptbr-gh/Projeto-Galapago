@@ -136,8 +136,8 @@ export interface Sobrevivencia {
 
 export function criarSobrevivencia(opts: {
   sPorDia: number;
-  /** A morte: guarda o que precisa antes do recomeço. */
-  antesDoRecomeco: () => void;
+  /** A morte: guarda o que precisa antes do recomeço. `false`: joga-se em outra aba, e esta não recomeça sozinha. */
+  antesDoRecomeco: () => boolean;
   /** E2: o comível mais perto ao alcance (e como comê-lo), ou `null`; `aceita` filtra a espécie (E3b). */
   procurarComida: (alcance: number, alto: number, aceita?: (especie: string) => boolean, em?: { x: number; z: number }) => { especie: string; x: number; z: number; podre?: boolean; comer: () => void } | null;
   /** E3b: a comida marcada (m, mundo), ou `null`. */
@@ -156,8 +156,12 @@ export function criarSobrevivencia(opts: {
   naBeira: (raio: number) => boolean;
   /** E3d: ela está no chão seco (a herbívora pasta em qualquer lugar fora da água). */
   noSeco: () => boolean;
-  /** E5c: a morte — apaga a vida guardada. */
+  /** E5c: a morte — apaga a vida guardada e aponta o endereço para o recomeço. */
   aoMorrer?: () => void;
+  /** A opção desligou na tela de morte: o recomeço não vem, e ela fica onde está. */
+  aoCancelarRecomeco: () => void;
+  /** A opção vai ligar. `true`: há uma vida guardada à espera, e a página recarrega nela. */
+  voltarAVidaGuardada: () => boolean;
   /** E2: a opção desligou — o comido volta à planta. */
   aoDesligar: () => void;
   /** E3: ar, lugar, chuva, copa, água e luz onde a criatura está (lido a cada 0,25 s). */
@@ -470,8 +474,11 @@ export function criarSobrevivencia(opts: {
   };
 
   botao?.addEventListener('click', () => {
+    gravarPreferencia(CHAVE_SOBREVIVENCIA, ligada ? '0' : '1');
+    // Segue desligada até a recarga: ligar aqui gravaria o lugar e a hora de agora por cima da vida.
+    if (!ligada && opts.voltarAVidaGuardada()) return;
     ligada = !ligada;
-    gravarPreferencia(CHAVE_SOBREVIVENCIA, ligada ? '1' : '0');
+    if (!ligada && mortoS >= 0) cancelarRecomeco();
     if (!ligada && COMIDOS.tamanho > 0) {
       COMIDOS.limpar();
       opts.aoDesligar();
@@ -577,6 +584,18 @@ export function criarSobrevivencia(opts: {
 
   /** AC21: o MAPA DE TESTES segura a vida (a criatura não morre durante o roteiro). */
   let protegida = false;
+  /** Desligada na tela de morte: a tela sai e fica pronta uma vida nova para quando religar. */
+  const cancelarRecomeco = (): void => {
+    mortoS = -1;
+    if (morteEl) morteEl.hidden = true;
+    nec.importar(new Necessidades(DEFS, opts.sPorDia).exportar());
+    afinidade.valor = afinidadeAntes = DEFS.afinidade.inicial;
+    recusas.importar({});
+    molhado = 0;
+    rastro = rastroInicial(nec.vida);
+    desenharBarras();
+    opts.aoCancelarRecomeco();
+  };
   const morrer = (): void => {
     if (protegida) {
       amparar(nec);
@@ -822,8 +841,7 @@ export function criarSobrevivencia(opts: {
         mortoS += dt;
         if (mortoS >= DEFS.segundos_morto) {
           mortoS = -1e9; // uma vez só
-          opts.antesDoRecomeco();
-          location.replace(urlDoRecomeco(location.href));
+          if (opts.antesDoRecomeco()) location.replace(urlDoRecomeco(location.href));
         }
         return;
       }
@@ -920,6 +938,7 @@ export function criarSobrevivencia(opts: {
         recusas: recusas.estado(),
         dormindo,
         molhado,
+        lua: painelLua,
       };
     },
     restaurarVida(v) {
@@ -936,7 +955,8 @@ export function criarSobrevivencia(opts: {
       porte();
       desenharBarras();
       desenharFase();
-      if (ciclo.relatorioAberto) abrirRelatorio();
+      if (v.lua && v.lua.tema in F5.temas) mostrarLua(v.lua);
+      else if (ciclo.relatorioAberto) abrirRelatorio();
       else desenharOpcoes();
     },
     sinaisSom() {
