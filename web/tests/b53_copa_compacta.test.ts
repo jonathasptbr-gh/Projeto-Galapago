@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ATRIBUTOS_COMPACTOS } from '../src/atributos_compactos';
 import { geometriaDaSombraSimples } from '../src/copa_sombra_simples';
-import { definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
+import { carregarFloraT3, definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { resumoDaFlora } from '../src/sim/flora_plano';
-import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
+import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /*
  * A copa T3 (em pé, deitada e a simples da sombra) segue compacta como o resto
@@ -16,12 +15,10 @@ import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 // entra na prova. O plano vem do preparo do Worker, com a flora do jogo.
 const ASSET = floraDoJogo();
 const FLORAS = prepararJanela(96, 144, 42, chunksDaJanela(96, 144), [], resumoDaFlora(ASSET), { semGrama: true }).floras!;
-const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
 
 function montar() {
   vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-    String(url).includes('flora_t3') ? new Response(T3_JSON, { status: 200 }) : new Response('', { status: 404 })));
-  vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
+    String(url).includes('flora_t3') ? new Response(ARQUIVO_T3, { status: 200 }) : new Response('', { status: 404 })));
   const sistema = criarFloraDeTeste(ASSET);
   const malhas = FLORAS.flatMap((f) => sistema.montarPreparada(f.flora).grupo.children as THREE.InstancedMesh[]);
   return {
@@ -32,7 +29,8 @@ function montar() {
     deitadas: () => malhas.filter((c) => (c.material as THREE.Material).name === 'copa-deitada-t3'),
   };
 }
-const esperarCarga = () => new Promise((r) => setTimeout(r, 20));
+/** A copa T3 pedida já chegou (ou falhou) e as malhas a vestiram. */
+const esperarCarga = async () => { await carregarFloraT3(); await new Promise((r) => setTimeout(r, 20)); };
 const ehF16 = (a: THREE.BufferAttribute): boolean => (a as unknown as { isFloat16BufferAttribute?: boolean }).isFloat16BufferAttribute === true;
 /** Float32 simples, sem normalizar (o caminho de antes do AC9). */
 const float32 = (a: THREE.BufferAttribute): boolean => a.array instanceof Float32Array && !a.normalized && !ehF16(a);

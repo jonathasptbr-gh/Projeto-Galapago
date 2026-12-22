@@ -84,7 +84,7 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
       // Os dois `discard` da copa: dither da oclusão e recorte do atlas.
       expect(main.match(/discard/g)?.length).toBe(2);
       expect(main).toContain('hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard');
-      expect(main).toContain('if (t3Tex.a * (1.0 + t3Lod * 0.35) < 0.5) discard;');
+      expect(main).toContain('if (t3Tex.g * (1.0 + t3Lod * 0.35) < 0.5) discard;');
       expect(main).not.toContain('lights_');
       expect(main).not.toContain('outgoingLight');
       // Na copa, nenhum `discard` depois do corte.

@@ -21,6 +21,11 @@ const VERSAO = '__GALAPAGO_BUILD__';
 const ARQUIVOS = __GALAPAGO_PRECACHE__;
 /** @type {string[]} */
 const SOB_DEMANDA = __GALAPAGO_SOB_DEMANDA__;
+/**
+ * Sob demanda que trocou de nome: `novo → antigo`. O aparelho que usava o
+ * antigo recebe o novo junto com a versão, como se o arquivo só tivesse mudado.
+ */
+const NOME_ANTIGO = { 'data/flora_t3.bin': 'data/flora_t3.json' };
 const CABECALHO_HASH = 'x-galapago-sha';
 const scope = new URL(self.registration.scope);
 const ASSETS = new URL('assets/', scope).pathname;
@@ -94,7 +99,7 @@ self.addEventListener('install', (event) => {
     const usados = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
     for (const nome of SOB_DEMANDA) {
       const hash = ARQUIVOS[nome];
-      if (hash && usados.has(new URL(nome, scope).pathname)) {
+      if (hash && [nome, NOME_ANTIGO[nome]].some((n) => n && usados.has(new URL(n, scope).pathname))) {
         try { await garantir(cache, nome, hash); } catch {}
       }
     }

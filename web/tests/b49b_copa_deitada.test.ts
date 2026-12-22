@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { PREFIXO_COPA_CAIDA, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
 import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida, rarearCopa } from '../src/sim/copa_deitada';
-import type { MalhaT3 } from '../src/copa_t3_view';
+import { lerT3 } from './apoio/flora';
 
 /**
  * B49b (teste guiado do B49, operador, 2026-12-17): "as folhas não são a mesma
@@ -10,7 +9,7 @@ import type { MalhaT3 } from '../src/copa_t3_view';
  * recente é a copa em pé da espécie (atlas, cor, billboard), só deitada e
  * assentada acima do capim. O plano dela nas janelas está em `r6_caidas.test.ts`.
  */
-const T3 = (JSON.parse(readFileSync('public/data/flora_t3.json', 'utf8')) as { meshes: Record<string, MalhaT3> }).meshes;
+const T3 = lerT3().meshes;
 
 describe('B49b — o nome da copa deitada', () => {
   it('leva a forma (a malha do R6) e a copa da espécie', () => {

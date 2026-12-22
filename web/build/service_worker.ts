@@ -9,8 +9,7 @@ import type { Plugin } from 'vite';
  * cópia conferida. Na qualidade baixa a copa T3 nunca é baixada.
  */
 export const SOB_DEMANDA: readonly string[] = [
-  'data/flora_t3.json',
-  'data/flora_t3_atlas.png',
+  'data/flora_t3.bin',
   // Fim das copas de reserva: a copa em cartões é só da baixa.
   'data/flora_estilo_copas.json',
   // AU1: os sons baixam depois da abertura, um por vez (`audio/som_jogo.ts`).

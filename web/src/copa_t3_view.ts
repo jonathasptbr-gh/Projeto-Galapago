@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { comTentativas } from './arquivos';
+import type { FloraT3 } from './flora_t3_bin';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { cantosDoRamo, copiarVertice, naCelula } from './malha_t3';
 import { HASH_FOLHA, QUEDA_T3_CODIGO } from './folhagem_view';
@@ -10,7 +10,7 @@ import { profundidadeSemCor } from './sombra_tela';
 
 /**
  * T3 — folhagem E (decisão do operador, 2026-12-14). A copa de
- * `flora_t3.json` tem, NA MESMA malha, cartões de ramo (um triângulo com um
+ * `flora_t3.bin` tem, NA MESMA malha, cartões de ramo (um triângulo com um
  * ramo de 7–10 folhas desenhado no atlas) e billboards de volume no miolo
  * (6 vértices no centro do tufo; `aT3.xy` = canto, `aT3.z` = lado). Por isso
  * nenhuma chamada de desenho a mais: o atributo diz o que é cada vértice.
@@ -18,7 +18,7 @@ import { profundidadeSemCor } from './sombra_tela';
  * - Vértice: depois do `project_vertex` (curva, vento e pêndulo já andaram o
  *   centro), o billboard abre no espaço de visão, no lado × a escala da
  *   instância; a queda gradual (`folhagem_view`, `t3Escala`) fecha o quad.
- * - Fragmento: o atlas dá alfa (recorte, `discard`) e brilho (cinza × 1,6),
+ * - Fragmento: o atlas dá alfa (`g`: recorte, `discard`) e brilho (`r` × 1,6),
  *   que MULTIPLICA a cor depois da paleta da estação e da neve — o desenho da
  *   folha não some no outono. O alfa cresce com o mip (`t3Lod`) para a folha
  *   não afinar de longe. No billboard a normal é a de uma esfera por pixel.
@@ -67,7 +67,7 @@ varying vec3 vBillT3;
 const RECORTE = `vec4 t3Tex = texture2D(uAtlasT3, vUvT3);
       vec2 t3Px = vUvT3 * vec2(textureSize(uAtlasT3, 0));
       float t3Lod = 0.5 * log2(max(max(dot(dFdx(t3Px), dFdx(t3Px)), dot(dFdy(t3Px), dFdy(t3Px))), 1.0));
-      if (t3Tex.a * (1.0 + t3Lod * 0.35) < 0.5) discard;`;
+      if (t3Tex.g * (1.0 + t3Lod * 0.35) < 0.5) discard;`;
 
 /** Patch da copa T3 num material de copa (depois da folhagem: ela já pôs `t3Escala`). */
 export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): void {
@@ -191,21 +191,14 @@ export function criarSombraT3(u: UniformesT3, quedaT3: { value: number }): THREE
   return mat;
 }
 
-/** O atlas (dados, não cor: sem conversão de espaço de cor; v para baixo). */
-export function carregarAtlasT3(url: string): Promise<THREE.Texture | null> {
-  return comTentativas(() => new THREE.TextureLoader().loadAsync(url)).then((tex) => {
-    tex.flipY = false;
-    tex.colorSpace = THREE.NoColorSpace;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = 1;
-    tex.needsUpdate = true;
-    return tex;
-  }).catch((erro: unknown) => {
-    console.error('[flora] atlas da folhagem T3 indisponível (sem copa de reserva):', erro);
-    return null;
-  });
+/** O atlas (dados, não cor: sem conversão de espaço de cor; v para baixo), só com os 2 canais que o `RECORTE` lê. */
+export function texturaDoAtlasT3({ largura, altura, dados }: FloraT3['atlas']): THREE.DataTexture {
+  const tex = new THREE.DataTexture(dados, largura, altura, THREE.RGFormat);
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /** Atributo por vértice com a MESMA troca de winding do `makeGeometry` (vértices 1 ↔ 2 de cada triângulo). */
@@ -222,7 +215,7 @@ export function atributoT3(dados: ArrayLike<number>, tamanho: number): THREE.Buf
   return new THREE.BufferAttribute(a, tamanho);
 }
 
-/** Uma copa de `flora_t3.json`: a malha do estilo mais `uv` (atlas) e `b` (billboard e sorteio). */
+/** Uma copa de `flora_t3.bin`: a malha do estilo mais `uv` (atlas) e `b` (billboard e sorteio). */
 export interface MalhaT3 {
   v: number[];
   c: string[];
@@ -233,20 +226,6 @@ export interface MalhaT3 {
   tri: number;
 }
 
-/** Confere o asset T3: só copas `Folhas_*`, atributos do tamanho certo. */
-export function validarFloraT3(json: unknown): Record<string, MalhaT3> {
-  const meshes = (json as { meshes?: Record<string, MalhaT3> } | null)?.meshes;
-  if (!meshes || typeof meshes !== 'object') throw new Error('flora_t3.json sem meshes');
-  for (const [nome, m] of Object.entries(meshes)) {
-    const nv = m?.c?.length ?? -1;
-    if (!nome.startsWith('Folhas_') || nv <= 0 || nv % 3 !== 0 || m.v?.length !== nv * 3 || m.n?.length !== nv * 3
-      || m.uv?.length !== nv * 2 || m.b?.length !== nv * 4 || (m.p && m.p.length !== nv * 3)) {
-      throw new Error(`flora_t3.json: ${nome} com atributos inválidos`);
-    }
-  }
-  return meshes;
-}
-
 /** Maior lado de billboard da malha (a esfera de corte cresce disso). */
 export function maiorBillboard(m: MalhaT3): number {
   let max = 0;
@@ -255,7 +234,7 @@ export function maiorBillboard(m: MalhaT3): number {
 }
 
 /**
- * AC7b — os contornos do `flora_t3.json` (`tools/flora/t3.mjs`,
+ * AC7b — os contornos do `flora_t3.bin` (`tools/flora/t3.mjs`,
  * `contornosT3`): o polígono convexo de cada célula de ramo e de tufo do
  * atlas, no espaço da célula (x, y de 0 a 1, y para baixo), que cobre todo
  * alfa que o `RECORTE` deixa passar (mips 0..4, com margem), dentro da forma

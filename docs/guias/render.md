@@ -150,7 +150,7 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 - **Cartão no contorno** (`cartaoAjustado`): o cartão do carpete é um quadrilátero em volta do desenho (`CARTAO_CONTORNO`), não o quadrado da textura, com os mesmos 4 vértices.
   - O contorno sai de `contornoDoCartao`, ferramenta de teste: refazer se a textura mudar. As duas formas moram no mesmo buffer.
   - Vento e passagem do cartão crescem em linha com `uv.y`: com potência, o contorno, que acaba abaixo de 1, desenharia outra forma que o quadrado.
-- **Copa no contorno** (`cartaoAjustadoCopas`): pronto e **desligado**. Um polígono por cartão de ramo e de tufo, gravado pela oficina no `flora_t3.json`. Só troca por `definirCartaoAjustadoCopas`: escrever em `OTIM` não refaz as copas vivas.
+- **Copa no contorno** (`cartaoAjustadoCopas`): pronto e **desligado**. Um polígono por cartão de ramo e de tufo, gravado pela oficina no `flora_t3.bin`. Só troca por `definirCartaoAjustadoCopas`: escrever em `OTIM` não refaz as copas vivas.
 - **Estilo por instância:** a mancha de cor e a clareira de terra saem prontas do preparo do lote (`aEstilo`, `sim/grama_estilo.ts`), e as instâncias que a clareira apaga saem do lote.
 - **Trechos:** cada chunk desenha a grama em até 8 pedaços contíguos, cada um com a sua caixa, na ordem original das instâncias. Trocar a ordem muda pixel nos empates de profundidade.
 

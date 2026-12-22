@@ -130,7 +130,7 @@ Arquivos: `preparo_boot.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer
 Conferir: o console mostra `GALAPAGO_BOOT` com as etapas; `__GALAPAGO__.aquecerProgramas` conta só os chunks que compilaram material ao montar. Programa novo no desenho se vê em `renderer.info.programs`, como faz `carregamento_sem_engasgo.spec.mjs`.
 
 **Tela de carga** (script no `<head>` do [`index.html`](../../web/index.html)): sem o código ou o estilo, recarrega sozinha até duas vezes e quando a rede volta; TENTAR DE NOVO abre a cópia guardada, se houver (`?guardada=1`).
-Dado da abertura se pede por `baixarJson` ou `comTentativas`, que insistem. Com o jogo aberto, erro solto só vai ao registro (`erros_soltos`).
+Dado da abertura se pede por `baixarJson`, `baixarComprimido` ou `comTentativas`, que insistem. Com o jogo aberto, erro solto só vai ao registro (`erros_soltos`).
 
 ### Armadilhas do boot
 
@@ -186,7 +186,7 @@ Fontes: [`sw.js`](../../web/public/sw.js), [`build/service_worker.ts`](../../web
 
 - **Cache por conteúdo:** um cache só (`galapago-web-arquivos`), que atravessa versões, com a chave `arquivo?v=<hash>`. A versão nova baixa só o que mudou, confere cada corpo pelo hash e apaga o que não é dela ao assumir. O three vai num chunk próprio, que não muda entre publicações do jogo.
 - **Cada versão recebe os seus bytes:** a página pede com o hash dela, então a aba antiga nunca lê o dado da nova.
-- **Sob demanda** (`SOB_DEMANDA`): as copas (só uma qualidade usa) e os sons ficam fora do precache; a página pede e o worker guarda. Numa versão nova só se atualizam se o aparelho já os usava. Arquivo novo desse tipo entra na lista à mão, senão todo aparelho o baixa na instalação.
+- **Sob demanda** (`SOB_DEMANDA`, lista à mão): as copas e os sons ficam fora do precache; a página pede e o worker guarda. Numa versão nova só se atualizam se o aparelho já os usava; se o arquivo trocou de nome, o `sw.js` liga o novo ao antigo, senão ele falta offline.
 - **Primeira visita:** a copa e os sons descem antes de o worker existir; quando ele assume, a página diz o que usou (`guardarUsados`) e ele guarda a cópia.
 - **Navegação:** rede primeiro, então reabrir com rede traz a versão publicada; sem rede, com erro do servidor ou sem a página inteira em 3,5 s, o `index.html` da versão guardada. ATUALIZAR (`?nova=1`) espera a rede sem esse limite.
 - O worker novo só assume quando as abas antigas fecham: a partida em curso não recarrega à força. Ele não toca no `localStorage`: o save atravessa a troca de versão.

@@ -7,11 +7,12 @@ import { expect, test } from '@playwright/test';
 // manifests iguais aos do build. O smoke separado testa o jogo real.
 const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
-function versao(nome, { flora, app }) {
+/** `t3`: o nome do arquivo da copa T3 naquela versão (o DS5 o trocou). */
+function versao(nome, { flora, app, t3 = 'data/flora_t3.json' }) {
   const arquivos = {
     ['assets/app-' + app + '.js']: ['text/javascript', `const versao = '${nome}';`],
     'data/flora.json': ['application/json', JSON.stringify({ flora })],
-    'data/flora_t3.json': ['application/json', JSON.stringify({ t3: 'copa', pad: 'x'.repeat(4000) })],
+    [t3]: ['application/json', JSON.stringify({ t3: 'copa', pad: 'x'.repeat(4000) })],
     'models/Lobo.glb': ['application/octet-stream', 'modelo-lobo-' + 'y'.repeat(2000)],
   };
   const h = Object.fromEntries(Object.entries(arquivos).map(([k, [, corpo]]) => [k, hash(corpo)]));
@@ -19,20 +20,21 @@ function versao(nome, { flora, app }) {
     `<script>window.H=${JSON.stringify(h)};window.dado=(c)=>fetch('./'+c+'?v='+H[c]);` +
     `navigator.serviceWorker.register('./sw.js').catch(()=>{});</script><script src="./assets/app-${app}.js"></script>`];
   h['index.html'] = hash(arquivos['index.html'][1]);
-  return { nome, arquivos, h };
+  return { nome, arquivos, h, t3 };
 }
 
 test('PWA: instala, atualiza só o que mudou, não mistura versões e abre offline sob subpasta', async ({ browser }) => {
   const modelo = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
   const A = versao('A', { flora: 1, app: 'aaa' });
   const B = versao('B', { flora: 2, app: 'bbb' });
+  const C = versao('C', { flora: 2, app: 'ccc', t3: 'data/flora_t3.bin' });
   let atual = A;
   /** Como o servidor trata a página do jogo ('' = normal). */
   let pagina = '';
   const pedidos = [];
   const sw = (v) => modelo.replace('__GALAPAGO_BUILD__', v.nome)
     .replace('__GALAPAGO_PRECACHE__', JSON.stringify(v.h))
-    .replace('__GALAPAGO_SOB_DEMANDA__', JSON.stringify(['data/flora_t3.json']));
+    .replace('__GALAPAGO_SOB_DEMANDA__', JSON.stringify([v.t3]));
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://fixture');
     let p = url.pathname.replace(/^\/pwa\//, '');
@@ -121,12 +123,31 @@ test('PWA: instala, atualiza só o que mudou, não mistura versões e abre offli
     expect(await page.evaluate(() => localStorage.getItem('galapago-teste-save'))).toBe('A');
     await context.setOffline(false);
 
+    // Deploy C: a copa T3 trocou de nome. O aparelho que a usava recebe a nova com a
+    // versão, e abre sem rede com ela; a antiga sai do cache.
+    atual = C;
+    pedidos.length = 0;
+    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state)).toBe('installed');
+    expect(caminhos()).toEqual(['assets/app-ccc.js', 'data/flora_t3.bin', 'index.html']);
+    await page.close();
+    page = await context.newPage();
+    await page.goto(origem + '/pwa/');
+    await expect(page.locator('#versao')).toHaveText('C');
+    const t3Guardada = () => page.evaluate(async () => (await (await caches.open('galapago-web-arquivos')).keys()).map((r) => new URL(r.url).pathname).filter((p) => p.includes('t3')));
+    await expect.poll(t3Guardada).toEqual(['/pwa/data/flora_t3.bin']);
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#versao')).toHaveText('C');
+    expect((await page.evaluate(() => dado('data/flora_t3.bin').then((r) => r.json()))).t3).toBe('copa');
+    await context.setOffline(false);
+
     // Servidor com erro e sinal que não entrega: abre a cópia guardada, em poucos segundos.
     for (const modo of ['404', 'muda', 'corpo parado']) {
       pagina = modo;
       const t0 = Date.now();
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(page.locator('#versao')).toHaveText('B');
+      await expect(page.locator('#versao')).toHaveText('C');
       expect(Date.now() - t0, modo).toBeLessThan(15_000);
     }
     // ATUALIZAR com sinal lento espera a página publicada, em vez da cópia.
@@ -137,7 +158,7 @@ test('PWA: instala, atualiza só o que mudou, não mistura versões e abre offli
     pagina = '';
     pedidos.length = 0;
     await page.goto(origem + '/pwa/?semente=1&guardada=1');
-    await expect(page.locator('#versao')).toHaveText('B');
+    await expect(page.locator('#versao')).toHaveText('C');
     expect(caminhos()).toEqual([]);
   } finally {
     await context.close();

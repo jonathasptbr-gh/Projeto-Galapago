@@ -8,12 +8,13 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { makeGeometry } from '../src/world';
 import { atributoT3 } from '../src/copa_t3_view';
+import { lerT3 } from '../tests/apoio/flora';
 
 const ler = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'));
 
 it('custo frio da geometria por malha (os 8 maiores de cada arquivo)', () => {
-  for (const f of ['flora_t3.json', 'flora_estilo.json', 'flora_f1.json', 'flora.json', 'flora_estilo_copas.json']) {
-    const meshes = ler(f).meshes as Record<string, { v: number[]; n?: number[]; c: string[]; uv?: number[]; b?: number[] }>;
+  for (const f of ['flora_t3.bin', 'flora_estilo.json', 'flora_f1.json', 'flora.json', 'flora_estilo_copas.json']) {
+    const meshes = (f === 'flora_t3.bin' ? lerT3() : ler(f)).meshes as Record<string, { v: number[]; n?: number[]; c: string[]; uv?: number[]; b?: number[] }>;
     const linhas: Array<[string, number, number]> = [];
     for (const [nome, m] of Object.entries(meshes)) {
       if (!m.c?.length) continue;

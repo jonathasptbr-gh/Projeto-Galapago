@@ -8,10 +8,11 @@
 // descarte antecipado. Com o cartão opaco de hoje o GPU pinta ~1 por pixel.
 // Conta também os fragmentos SOMBREADOS (com os recortados pelo alfa).
 // Mede imagem e contagem, não FPS. Uso: node tools/flora/medir-t3.mjs
-// [--antes <pasta com flora_t3.json e flora_t3_atlas.png de outra versão>]
+// [--antes <flora_t3.bin de outra versão>]
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { lerFloraT3 } from '../../web/src/flora_t3_bin.ts';
 import { PACK_COPAS_ESTILO, PACK_T3 } from './cli-estilo.mjs';
 import { ATLAS, gerarAtlas } from './t3.mjs';
 
@@ -64,36 +65,28 @@ function raster(m, proj, cy, alfa = alfaHoje) {
   return { px, frag, sombreados };
 }
 
-/** Lê um PNG RGBA da oficina (`png` de t3.mjs: filtro 0 em todas as linhas). */
-function lerPng(buf) {
-  const largura = buf.readUInt32BE(16), altura = buf.readUInt32BE(20);
-  const partes = [];
-  for (let o = 8; o < buf.length;) {
-    const n = buf.readUInt32BE(o), tipo = buf.toString('ascii', o + 4, o + 8);
-    if (tipo === 'IDAT') partes.push(buf.subarray(o + 8, o + 8 + n));
-    o += 12 + n;
-  }
-  const cru = zlib.inflateSync(Buffer.concat(partes)), rgba = new Uint8Array(largura * altura * 4);
-  for (let y = 0; y < altura; y++) rgba.set(cru.subarray(y * (largura * 4 + 1) + 1, (y + 1) * (largura * 4 + 1)), y * largura * 4);
-  return { largura, altura, rgba };
+/** O pacote T3 de um arquivo: as malhas e o alfa do atlas. */
+function lerPacote(arquivo) {
+  const t3 = lerFloraT3(zlib.gunzipSync(fs.readFileSync(arquivo)));
+  return { meshes: Object.fromEntries(t3.nomes.map(n => [n, t3.malha(n)])), alfa: alfaDe(t3.atlas) };
 }
 const alfaDe = img => (u, v) => {
   const x = Math.min(img.largura - 1, Math.max(0, Math.floor(u * img.largura)));
   const y = Math.min(img.altura - 1, Math.max(0, Math.floor(v * img.altura)));
-  return img.rgba[(y * img.largura + x) * 4 + 3] >= 128;
+  return img.dados[(y * img.largura + x) * 2 + 1] >= 128;
 };
 
 /**
  * Por copa `_0`: triângulos, silhueta, pintura (fragmentos que passam) e
  * fragmentos SOMBREADOS (todo pixel coberto por um triângulo, recortado ou
  * não: com `discard` o GPU roda o shader em todos) ÷ os pixels da copa E3.
- * Com `antes` (pasta com flora_t3.json e flora_t3_atlas.png de outra versão),
+ * Com `antes` (o flora_t3.bin de outra versão),
  * mede também aquela versão (T3 × T3b).
  */
 export function medir(antes) {
   const e3 = JSON.parse(fs.readFileSync(PACK_COPAS_ESTILO, 'utf8')).meshes;
-  const t3 = JSON.parse(fs.readFileSync(PACK_T3, 'utf8')).meshes;
-  const velho = antes && { meshes: JSON.parse(fs.readFileSync(path.join(antes, 'flora_t3.json'), 'utf8')).meshes, alfa: alfaDe(lerPng(fs.readFileSync(path.join(antes, 'flora_t3_atlas.png')))) };
+  const t3 = lerPacote(PACK_T3).meshes;
+  const velho = antes && lerPacote(antes);
   const vistas = { jogo: camera(Math.PI / 4, -Math.PI / 4), lado: camera(Math.PI / 4, 0) };
   const linhas = [];
   for (const nome of Object.keys(t3).filter(n => n.endsWith('_0'))) {

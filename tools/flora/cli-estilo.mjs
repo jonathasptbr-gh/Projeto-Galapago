@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { CARTAO, GERADORES_F2, SUAVE, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
 import { ARVORES, DEFAULT_SEED, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
-import { atlasPng, copasT3, empacotarT3 } from './t3_pack.mjs';
+import { atlasPng, binarioT3, comprimirT3, copasT3, empacotarT3 } from './t3_pack.mjs';
 import { SEMENTE_FRIAS, generateFrias } from './frias.mjs';
 import { ATLAS_FRIAS, gerarAtlas, noAtlasFrio } from './t3.mjs';
 
@@ -21,8 +21,7 @@ export const PACK_ESTILO = path.join(ROOT, 'web/public/data/flora_estilo.json');
 /** As copas em cartões (E3): a copa da qualidade baixa. */
 export const PACK_COPAS_ESTILO = path.join(ROOT, 'web/public/data/flora_estilo_copas.json');
 /** T3: a folhagem E (qualidades alta e média) e o atlas dela. */
-export const PACK_T3 = path.join(ROOT, 'web/public/data/flora_t3.json');
-export const ATLAS_T3 = path.join(ROOT, 'web/public/data/flora_t3_atlas.png');
+export const PACK_T3 = path.join(ROOT, 'web/public/data/flora_t3.bin');
 /**
  * GL3a: as espécies frias. Fica fora de `web/public` (o service worker
  * pré-carrega dali tudo o que não é sob demanda) até o GL3 pôr as espécies no mapa e levar o pacote
@@ -51,7 +50,7 @@ export function empacotarFrias(registro) {
     report[k] = { ...report[k], [m.b ? 'copa_t3' : 'copa_estilo']: m.tri };
   }
   return {
-    _leia: 'Espécies frias do GL3a geradas por `node tools/flora/cli-estilo.mjs` (tools/flora/frias.mjs): Troncos_/Folhas_ de abeto e pinheiro em meshes (como flora_f1.json), as copas deles em cartões em estilo (E3) e em ramos e billboards em t3 (uv no flora_frias_atlas.png, o atlas das agulhas, mesmo leiaute do flora_t3_atlas.png), plantas baixas Frio_* e rochas com líquen; âncoras (pinhas, amentos) em meta.ancoras. Dados em dados/flora_especies.json (frias). O jogo ainda não carrega este arquivo (GL3). Não editar à mão.',
+    _leia: 'Espécies frias do GL3a geradas por `node tools/flora/cli-estilo.mjs` (tools/flora/frias.mjs): Troncos_/Folhas_ de abeto e pinheiro em meshes (como flora_f1.json), as copas deles em cartões em estilo (E3) e em ramos e billboards em t3 (uv no flora_frias_atlas.png, o atlas das agulhas, mesmo leiaute do atlas do jogo), plantas baixas Frio_* e rochas com líquen; âncoras (pinhas, amentos) em meta.ancoras. Dados em dados/flora_especies.json (frias). O jogo ainda não carrega este arquivo (GL3). Não editar à mão.',
     meta: { origem: 'oficina GL3a (tools/flora/frias.mjs)', semente: SEMENTE_FRIAS, atlas: { arquivo: 'flora_frias_atlas.png', largura: ATLAS_FRIAS.largura, altura: ATLAS_FRIAS.altura, ganho: ATLAS_FRIAS.ganho }, malhas: Object.keys(malhas).length, triangulos, ancoras, custo: report },
     meshes: malhas,
     estilo,
@@ -120,7 +119,7 @@ export function empacotarCopasEstilo(registro, todas = malhasDoEstilo(registro))
   let triangulos = 0;
   for (const m of Object.values(malhas)) triangulos += m.tri;
   return {
-    _leia: 'Copas em cartões de folha com normais esféricas (E3) das árvores F0 e F1, geradas por `node tools/flora/cli-estilo.mjs`: a copa da qualidade baixa (a alta e a média usam flora_t3.json). Não editar à mão.',
+    _leia: 'Copas em cartões de folha com normais esféricas (E3) das árvores F0 e F1, geradas por `node tools/flora/cli-estilo.mjs`: a copa da qualidade baixa (a alta e a média usam flora_t3.bin). Não editar à mão.',
     meta: { origem: 'oficina F0 + F1 em cartões', cartao: CARTAO, suave: SUAVE, malhas: Object.keys(malhas).length, triangulos },
     meshes: malhas,
   };
@@ -139,16 +138,14 @@ export function main() {
   console.log(`flora_estilo.json: ${asset.meta.malhas} malhas, ${asset.meta.triangulos} triângulos, ${(texto.length / 1e6).toFixed(2)} MB`);
   const atlasT3 = gerarAtlas();
   const t3 = empacotarT3(registro, atlasT3);
-  const textoT3 = `${JSON.stringify(t3)}\n`;
-  fs.writeFileSync(PACK_T3, textoT3);
-  const atlas = atlasPng(atlasT3);
-  fs.writeFileSync(ATLAS_T3, atlas);
+  const cru = binarioT3(t3, atlasT3), arquivoT3 = comprimirT3(cru);
+  fs.writeFileSync(PACK_T3, arquivoT3);
   const frias = empacotarFrias(registro);
   const textoFrias = `${JSON.stringify(frias)}\n`;
   fs.writeFileSync(PACK_FRIAS, textoFrias);
   fs.writeFileSync(ATLAS_FRIAS_PNG, atlasFriasPng());
   console.log(`flora_frias.json: ${frias.meta.malhas} malhas, ${frias.meta.triangulos} triângulos, ${(textoFrias.length / 1e6).toFixed(2)} MB`);
-  console.log(`flora_t3.json: ${t3.meta.malhas} copas, ${t3.meta.triangulos} triângulos, ${(textoT3.length / 1e6).toFixed(2)} MB; atlas ${(atlas.length / 1e3).toFixed(0)} KB`);
+  console.log(`flora_t3.bin: ${t3.meta.malhas} copas, ${t3.meta.triangulos} triângulos e o atlas, ${(cru.length / 1e6).toFixed(2)} MB (${(arquivoT3.length / 1e3).toFixed(0)} KB comprimido)`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
+import { lerFloraT3 } from '../../web/src/flora_t3_bin.ts';
 import { PACK_T3 } from './cli-estilo.mjs';
 import {
   ATLAS, CELULA, CONTORNO_T3, ESPECIES_T3, FORMA_RAMO, FORMA_TUFO, alfaBilinear, areaPoligono, contornosT3, corteDoNivel,
@@ -18,7 +20,7 @@ ESPECIES_T3.forEach((e, k) => {
 });
 
 test('AC7b: o pacote leva os contornos da oficina, uma célula de ramo e de tufo cada', () => {
-  const pack = JSON.parse(fs.readFileSync(PACK_T3, 'utf8'));
+  const pack = lerFloraT3(zlib.gunzipSync(fs.readFileSync(PACK_T3)));
   assert.deepEqual(pack.contornos, JSON.parse(JSON.stringify(contornos)));
   assert.equal(Object.keys(contornos.celulas).length, celulas.length);
   assert.equal(contornos.recuo, 1.5 / ATLAS.celula);

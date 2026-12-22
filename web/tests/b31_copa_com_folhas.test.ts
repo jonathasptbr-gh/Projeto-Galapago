@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import calendarioJson from '../../dados/calendario.json';
 import folhagemJson from '../../dados/folhagem.json';
 import floraJson from '../public/data/flora.json';
 import {
-  definirFolhagemT3,
+  carregarFloraT3, definirFolhagemT3,
   falhasDaCopa,
   instalarQuedaSeguraT3,
   reiniciarFolhagemT3ParaTeste,
@@ -17,7 +16,7 @@ import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { PERFIS, type NomeQualidade } from '../src/qualidade';
 import { fracaoDoAno } from '../src/sim/frutos';
 import { Tempo, segundosDoJogoNovo } from '../src/sim/tempo';
-import { criarFloraDeTeste } from './apoio/flora';
+import { ARQUIVO_T3, criarFloraDeTeste } from './apoio/flora';
 
 /**
  * B31 (operador, 2026-12-14): "as folhas das árvores não estão aparecendo".
@@ -117,14 +116,14 @@ function estado(copas: THREE.InstancedMesh[]): 't3' | 'vazia' | 'misto' {
   }
   return t3.every(Boolean) ? 't3' : t3.some(Boolean) ? 'misto' : 'vazia';
 }
-const esperarCarga = () => new Promise((r) => setTimeout(r, 20));
-const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
+/** A copa T3 pedida já chegou (ou falhou) e as malhas a vestiram. */
+const esperarCarga = async () => { await carregarFloraT3(); await new Promise((r) => setTimeout(r, 20)); };
 let pedidos: string[] = [];
-function servirT3(ok: boolean) {
+function servirT3(ok: boolean, arquivo: Uint8Array<ArrayBuffer> = ARQUIVO_T3) {
   pedidos = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     pedidos.push(String(url));
-    return ok && String(url).includes('flora_t3') ? new Response(T3_JSON, { status: 200 }) : new Response('', { status: 404 });
+    return ok && String(url).includes('flora_t3') ? new Response(arquivo, { status: 200 }) : new Response('', { status: 404 });
   }));
 }
 /** Nenhuma copa de reserva foi pedida (nem a do estilo, nem outra). */
@@ -140,9 +139,8 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
     definirFolhagemT3(true);
   });
 
-  it('com o asset e o atlas, a copa vira T3', async () => {
+  it('com o asset, a copa vira T3', async () => {
     servirT3(true);
-    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
     const { sistema, copas } = montarCopas();
     await esperarCarga();
     expect(estado(copas)).toBe('t3');
@@ -151,28 +149,27 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
     sistema.descartar();
   });
 
-  it('flora_t3.json falha (404): erro no console e no painel, copa vazia, nada baixado no lugar', async () => {
+  it('flora_t3.bin falha (404): erro no console e no painel, copa vazia, nada baixado no lugar', async () => {
     servirT3(false);
-    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
     const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sistema, copas } = montarCopas();
     await esperarCarga();
     expect(estado(copas)).toBe('vazia');
-    expect(falhasDaCopa().join('\n')).toContain('flora_t3.json');
+    expect(falhasDaCopa().join('\n')).toContain('flora_t3.bin');
     expect(erro.mock.calls.some((c) => String(c[0]).includes('sem copa de reserva'))).toBe(true);
     semReserva();
     sistema.descartar();
   });
 
-  it('atlas falha: erro registrado, copa vazia', async () => {
-    servirT3(true);
-    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockRejectedValue(new Error('sem rede'));
+  it('arquivo cortado no meio: tenta de novo, registra o erro, copa vazia', async () => {
+    servirT3(true, ARQUIVO_T3.subarray(0, 200_000));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sistema, copas } = montarCopas();
     // A falha só vale depois das novas tentativas.
-    await vi.waitFor(() => expect(falhasDaCopa().join('\n')).toContain('atlas'), 15_000);
+    await vi.waitFor(() => expect(falhasDaCopa().join('\n')).toContain('flora_t3.bin'), 15_000);
+    expect(pedidos.filter((u) => u.includes('flora_t3')).length).toBe(4);
     expect(estado(copas)).toBe('vazia');
     semReserva();
     sistema.descartar();
@@ -180,7 +177,6 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
 
   it('shader T3 não compila: a T3 desliga sem trocar de copa; erro de outro shader não mexe na copa', async () => {
     servirT3(true);
-    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { sistema, copas } = montarCopas();

@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { desfolhaGradual } from '../src/sim/folhagem';
 import { PERFIS } from '../src/qualidade';
-import { atributoT3, maiorBillboard, validarFloraT3 } from '../src/copa_t3_view';
+import { atributoT3, maiorBillboard, texturaDoAtlasT3 } from '../src/copa_t3_view';
 import { makeGeometry } from '../src/world';
+import { lerT3 } from './apoio/flora';
 
-const t3 = JSON.parse(readFileSync('public/data/flora_t3.json', 'utf8'));
+const t3 = lerT3();
 // As copas em cartões têm arquivo próprio (fim das copas de reserva).
 const estilo = JSON.parse(readFileSync('public/data/flora_estilo_copas.json', 'utf8'));
 
@@ -41,7 +42,7 @@ describe('T3 — folhagem E', () => {
   });
 
   it('o asset vale e cobre todas as copas do estilo, dentro do orçamento de triângulos (T3b)', () => {
-    const copas = validarFloraT3(t3);
+    const copas = t3.meshes;
     const doEstilo = Object.keys(estilo.meshes).filter((n) => n.startsWith('Folhas_')).sort();
     expect(Object.keys(copas).sort()).toEqual(doEstilo);
     let antes = 0;
@@ -53,7 +54,16 @@ describe('T3 — folhagem E', () => {
     }
     // T3b: 3 cartões menores por folha de fora e ~2× billboards — até 2,5× as copas do estilo.
     expect(depois).toBeLessThan(antes * 2.5);
-    expect(() => validarFloraT3({ meshes: { Folhas_X_0: { v: [0, 0, 0], c: ['#000000'], n: [], uv: [], b: [] } } })).toThrow();
+  });
+
+  it('o atlas sobe com 2 canais, com mipmap e sem conversão de cor', () => {
+    const dados = new Uint8Array(2 * 4 * 2);
+    const tex = texturaDoAtlasT3({ largura: 4, altura: 2, dados });
+    expect(tex.image).toMatchObject({ width: 4, height: 2, data: dados });
+    expect(tex.format).toBe(THREE.RGFormat);
+    expect([tex.generateMipmaps, tex.flipY, tex.premultiplyAlpha, tex.colorSpace]).toEqual([true, false, false, THREE.NoColorSpace]);
+    expect([tex.minFilter, tex.magFilter]).toEqual([THREE.LinearMipmapLinearFilter, THREE.LinearFilter]);
+    expect([tex.wrapS, tex.wrapT]).toEqual([THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping]);
   });
 
   it('os atributos T3 seguem a troca de winding do makeGeometry', () => {
