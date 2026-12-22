@@ -1,0 +1,18 @@
+import { abrir } from '../jogo.mjs';
+const j = await abrir({ base: process.env.BASE,  semente: 42, pref: { 'galapago-sobrevivencia': '1' } });
+const est = () => j.ev(() => { const g = __GALAPAGO__; const c = g.corpo.pos; const w = g.world?.wolf?.root.position ?? null;
+  const v = JSON.parse(localStorage.getItem('galapago-vida-v1') || 'null');
+  return { ls: Object.fromEntries(Object.entries(localStorage).filter(([k]) => /sobrev|velo/.test(k))), url: location.search, corpo: { ...c }, relogio: g.tempo?.segundos, salvo: v && { x: v.posicao.x, z: v.posicao.z, r: v.relogioS }, bot: document.getElementById('sobrevivencia').textContent, pulo: document.getElementById('puloAuto').textContent, puloAuto: g.corpo.puloAuto, cam: document.getElementById('cameraAuto').textContent }; });
+const cl = (id) => j.ev((id) => document.getElementById(id).click(), id);
+console.log('chaves', await j.ev(() => Object.keys(__GALAPAGO__).join(' ')));
+console.log('inicio', JSON.stringify(await est()));
+if (/OFF/.test((await est()).bot)) await cl('sobrevivencia');
+await j.passar(1000); await j.ev(() => dispatchEvent(new Event('pagehide')));
+console.log('ON salvo', JSON.stringify(await est()));
+await cl('sobrevivencia'); await cl('puloAuto'); await cl('cameraAuto');
+await cl('testeMeioMata'); await j.passar(3000, 33);
+await cl('testePrimavera'); await cl('testeVirada'); await j.passar(500);
+console.log('OFF andou', JSON.stringify(await est()));
+await j.recarregar();
+console.log('RECARREGADO', JSON.stringify(await est()));
+console.log(j.erros); await j.fechar(); process.exit(0);

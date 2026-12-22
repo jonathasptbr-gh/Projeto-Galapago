@@ -1,0 +1,23 @@
+// Contexto WebGL perdido e devolvido (Android em segundo plano): a sombra e a água voltam como eram?
+import { abrir } from '../jogo.mjs';
+import { servir } from './servidor.mjs';
+import fs from 'node:fs';
+const foto = process.argv.includes('--foto');
+const j = await abrir({ semente: 42, desenho: foto, base: await servir() });
+await j.passar(foto ? 200 : 2000, 50);
+const est = () => j.ev(() => { const g = window.__GALAPAGO__, r = g.pipeline.renderer, c = g.cacheSombra, m = g.world.sun.shadow.map;
+  return { remendos: c.remendos, redesenhos: c.redesenhos, inteiros: c.inteiros, quadros: c.quadros, ultimo: c.ultimo, chamadas: r.info.render.calls, tri: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries, prog: r.info.programs?.length, mapa: m && [m.width, m.height, m.depthTexture?.type], glErro: r.getContext().getError(), sombraHoje: r.shadowMap.render.toString().length, perdido: r.getContext().isContextLost() }; });
+const img = async (n) => { if (!foto) return; const d = await j.ev(() => { window.__caca.quadro(16); return document.querySelector('canvas').toDataURL(); }); fs.writeFileSync(new URL(n + '.png', import.meta.url), Buffer.from(d.split(',')[1], 'base64')); };
+await img('ctx_antes');
+const a = await est(); console.log('antes ', JSON.stringify(a));
+await j.ev(async () => { const gl = window.__GALAPAGO__.pipeline.renderer.getContext(); window.__ext = gl.getExtension('WEBGL_lose_context'); window.__ext.loseContext(); });
+await new Promise(r => setTimeout(r, 300));
+await j.passar(100, 50).catch(e => console.log('ERRO quadro perdido', e.message.slice(0, 400)));
+await j.ev(() => window.__ext.restoreContext());
+await new Promise(r => setTimeout(r, 500));
+let falhas = 0;
+for (let k = 0; k < (foto ? 4 : 40); k++) await j.passar(50, 50).catch(e => { if (!falhas++) console.log('ERRO depois de voltar', e.message.slice(0, 700)); });
+await img('ctx_depois').catch(e => console.log(e.message.slice(0,300)));
+const b = await est(); console.log('depois', JSON.stringify(b), 'quadros com erro', falhas);
+console.log([...new Set(j.erros)].slice(0, 6).join('\n').slice(0, 1500));
+await j.fechar(); process.exit(0);

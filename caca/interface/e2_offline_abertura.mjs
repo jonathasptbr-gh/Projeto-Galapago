@@ -1,0 +1,11 @@
+// 1a visita pela TELA DE ABERTURA (sem ?semente): espera N s, ENTRAR; fecha; abre sem rede.
+import { abrirChromium, abrirPreview } from '../../tools/navegador.mjs';
+const BASE = process.env.BASE ?? await abrirPreview();
+const N = Number(process.argv[2] ?? 0), KBPS = Number(process.argv[3] ?? 0);
+const nav = await abrirChromium(); const ctx = await nav.newContext({ viewport: { width: 240, height: 480 }, hasTouch: true, isMobile: true });
+await ctx.addInitScript(() => { const P = WebGL2RenderingContext.prototype; for (const f of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements']) P[f] = () => {}; });
+const abrir = async (espera) => { const p = await ctx.newPage(); if (KBPS && espera !== null) { const c = await ctx.newCDPSession(p); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: KBPS * 125, uploadThroughput: KBPS * 125 }); }
+  await p.goto(BASE, { waitUntil: 'domcontentloaded' }); await p.waitForSelector('#aberturaForm', { state: 'visible' }); await new Promise((r) => setTimeout(r, (espera ?? 0) * 1000)); await p.evaluate(() => document.getElementById('sementeEntrar').click()); await p.waitForFunction(() => window.__GALAPAGO__ && document.querySelector('#loading')?.classList.contains('off'), null, { timeout: 90000 }); await new Promise((r) => setTimeout(r, 3000)); return p; };
+const medir = (p) => p.evaluate(async () => { let nada=0, com=0; __GALAPAGO__.scene.traverse((o) => { if (o.isInstancedMesh && /^Folhas_/.test(o.userData.malha ?? '')) (o.geometry.getAttribute('position')?.count > 3 ? com++ : nada++); }); const c = await caches.open('galapago-web-arquivos'); return { copasComMalha: com, copasSemMalha: nada, controlada: !!navigator.serviceWorker.controller, t3NoCache: (await c.keys()).filter((r) => /flora_t3/.test(r.url)).length }; });
+const a = await abrir(N); await a.evaluate(() => navigator.serviceWorker.ready); await new Promise((r) => setTimeout(r, 2000)); console.log(`visita 1 (${N} s na abertura)`, await medir(a)); await a.close();
+await ctx.setOffline(true); const b = await abrir(null); console.log('visita 2 SEM rede: ESPERADO copas com malha; OBTIDO', await medir(b)); await nav.close(); process.exit(0);

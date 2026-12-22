@@ -1,0 +1,13 @@
+import { abrir } from './base.mjs';
+const j = await abrir({});
+await j.ev(() => { window.__ev = []; for (const t of ['pointerdown','pointermove','pointerup','pointercancel']) addEventListener(t, (e) => __ev.push(`${t.slice(7)}#${e.pointerId}@${e.clientX}`), true); });
+const v = async (n) => console.log(n, await j.ev(() => __ev.splice(0).join(' ')));
+await j.toque('touchStart', [[80, 380, 1]]); await v('start 1');
+await j.toque('touchStart', [[80, 380, 1], [200, 200, 2]]); await v('start 1,2');
+await j.toque('touchEnd', [[200, 200, 2]]); await v('end, fica 2?');
+await j.toque('touchMove', [[205, 200, 2]]); await v('move 2');
+await j.toque('touchEnd', []); await v('end []');
+await j.toque('touchStart', [[80, 380, 1]]); await j.toque('touchStart', [[200, 200, 2]]); await v('start 1 ; start só 2');
+await j.toque('touchMove', [[205, 200, 2]]); await v('move só 2');
+await j.toque('touchEnd', []); await v('end []');
+await j.fechar(); process.exit(0);

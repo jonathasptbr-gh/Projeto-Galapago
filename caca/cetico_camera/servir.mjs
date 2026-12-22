@@ -1,0 +1,3 @@
+import http from 'node:http';import{readFile}from'node:fs/promises';import{extname,join,normalize}from'node:path';
+const raiz=new URL('../../web/dist/',import.meta.url).pathname,T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.wasm':'application/wasm','.webp':'image/webp','.webmanifest':'application/manifest+json'};
+http.createServer(async(q,r)=>{let p=normalize(decodeURIComponent(q.url.split('?')[0]));if(p.endsWith('/'))p+='index.html';try{const b=await readFile(join(raiz,p));r.writeHead(200,{'content-type':T[extname(p)]??'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(45871,'127.0.0.1');
