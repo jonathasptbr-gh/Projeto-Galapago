@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** [confiabilidade](estudos/confiabilidade/README.md), lote 2 (guardião do código), e, em paralelo, os bugs B70 e B71. Depois: o lote 3, LR1, LR2 e os outros bugs. Um mês após o lote 3, varredura de prova (até US$ 50).
+- **Em andamento:** [confiabilidade](estudos/confiabilidade/README.md), lote 3, o último (cópias e testes). Depois: LR1, LR2 e os bugs. Um mês após o lote 3, varredura de prova (até US$ 50).
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 - Sem sessão: o operador joga o esqueleto (E6).
 
@@ -16,6 +16,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 4. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
 5. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 6. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
+7. **Modo de comparação da sombra (`estadoCacheSombra.referencia`):** nada no jogo nem nas ferramentas o liga, só um teste. Recomendado: apagar. Sem resposta, fica.
 
 ## Bugs
 
