@@ -152,6 +152,8 @@ export interface MundoMicro {
   cobertura?(x: number, z: number, raio: number): (px: number, pz: number, perto: number) => boolean;
   /** B63: há cratera ou aterro que muda a água a até `raio` m do ponto (`sim/agua_editada`)? */
   aguaMudou?(x: number, z: number, raio: number): boolean;
+  /** B63: a lâmina no ponto é fina demais para um peixe (a encosta de um aterro, a cratera que começa a encher)? */
+  aguaFina?(x: number, z: number): boolean;
 }
 
 /** B51b: a margem aberta onde o sapo fica (o chão descoberto, lama ou cascalho). */
@@ -310,7 +312,7 @@ function deUmaVez<T>(b: Busca<T>): T {
   return r.value;
 }
 /** B56: quantas leituras vale o habitat de um ponto, o lugar de um peixe, um passo da busca do junco e o junco rente ao sapo. */
-export const LEITURAS = { agua: 1, habitat: 2, peixe: 3, junco: 40, juncoRente: 10 } as const;
+export const LEITURAS = { agua: 2, habitat: 2, peixe: 3, junco: 40, juncoRente: 10 } as const;
 /** B56: a busca do junco cresce deste passo (m) em passo: cada um lê só os ladrilhos novos. */
 const PASSO_JUNCO = 0.5;
 
@@ -475,7 +477,7 @@ export class Microfauna {
     const c = this.celulas.get(chave);
     if (!c || !m.aguaMudou) return 0;
     const { celula_m: cel, raso_max } = this.defs.populacao;
-    const agora = desenhoDaAgua(m, i, k, cel, raso_max);
+    const agora = desenhoDaAgua(m, i, k, cel, raso_max, c.x, c.z);
     if (agora !== c.agua) {
       this.celulas.delete(chave);
       this.relidas.add(chave);
@@ -529,7 +531,7 @@ export class Microfauna {
       const px = (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 1))) * cel;
       const pz = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 2))) * cel;
       const hab = habitatEm(m, px, pz, this.defs);
-      c = { hab, x: px, z: pz, agua: desenhoDaAgua(m, i, k, cel, this.defs.populacao.raso_max) };
+      c = { hab, x: px, z: pz, agua: desenhoDaAgua(m, i, k, cel, this.defs.populacao.raso_max, px, pz) };
       if (this.celulas.size > 4000) this.celulas.clear();
       this.celulas.set(chave, c);
       yield LEITURAS.habitat;

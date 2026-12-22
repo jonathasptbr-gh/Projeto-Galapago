@@ -48,15 +48,19 @@ export interface ConsultasDaAgua {
 /** As mesmas consultas, com a água da grade no trecho solto dos selos; fora dele, as do mapa, intactas. */
 export function consultasComSelos(
   m: ConsultasDaAgua, selos: () => readonly EdicaoRelevo[], crateras: () => readonly EdicaoRelevo[],
-): Omit<ConsultasDaAgua, 'leito' | 'lamina'> & { aguaMudou(x: number, z: number, raio: number): boolean } {
+): Omit<ConsultasDaAgua, 'leito' | 'lamina'> & { aguaMudou(x: number, z: number, raio: number): boolean; aguaFina(x: number, z: number): boolean } {
+  const aguaFina = (x: number, z: number): boolean => {
+    const y = m.lamina(x, z);
+    return y !== null && y - m.leito(x, z) < LAMINA_MIN;
+  };
   return {
+    aguaFina,
     prof: m.prof,
     borda: (x, z) => {
       if (!trechoSolto(selos(), x, z)) return m.borda(x, z);
       const b = bordaDaGrade(m.prof, x, z);
       // A profundidade é a média da célula: na encosta do aterro o chão do ponto pode furar a lâmina. É beira.
-      const y = b > BEIRA_RASA ? m.lamina(x, z) : null;
-      return y !== null && y - m.leito(x, z) < LAMINA_MIN ? BEIRA_RASA : b;
+      return b > BEIRA_RASA && aguaFina(x, z) ? BEIRA_RASA : b;
     },
     // O junco do trecho que secou não é mais lugar de sapo.
     junco: (x, z, raio) => {
@@ -83,12 +87,13 @@ const EM_VOLTA = 4;
 
 /**
  * O desenho da água na célula `(i, k)` de `cel` m e em volta, num número: seco,
- * raso ou fundo de metro em metro. Muda quando a água muda; `0` longe de
+ * raso ou fundo de metro em metro, e onde a lâmina é fina demais para peixe no
+ * ponto `(px, pz)` da célula e nos que a busca do rio lê. Muda quando a água muda; `0` longe de
  * qualquer edição (ali a água do mapa não muda e nada é lido).
  */
 export function desenhoDaAgua(
-  m: { prof(x: number, z: number): number; aguaMudou?(x: number, z: number, raio: number): boolean },
-  i: number, k: number, cel: number, rasoMax: number,
+  m: { prof(x: number, z: number): number; aguaMudou?(x: number, z: number, raio: number): boolean; aguaFina?(x: number, z: number): boolean },
+  i: number, k: number, cel: number, rasoMax: number, px: number, pz: number,
 ): number {
   const meio = cel / 2 + EM_VOLTA;
   const cx = (i + 0.5) * cel, cz = (k + 0.5) * cel;
@@ -98,6 +103,13 @@ export function desenhoDaAgua(
     for (let x = Math.floor(cx - meio) + 0.5; x < cx + meio; x++) {
       const p = m.prof(x, z);
       h = (Math.imul(h, 31) + (p > rasoMax ? 2 : p > MOLHADO ? 1 : 0)) | 0;
+    }
+  }
+  if (m.aguaFina) {
+    h = (Math.imul(h, 31) + +m.aguaFina(px, pz)) | 0;
+    // De meio em meio metro, como `lugarNoRio`.
+    for (let z = k * cel; z <= (k + 1) * cel; z += 0.5) {
+      for (let x = i * cel; x <= (i + 1) * cel; x += 0.5) h = (Math.imul(h, 31) + +m.aguaFina(x, z)) | 0;
     }
   }
   return h || 1;

@@ -265,6 +265,26 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
     expect(lidos).toBe(antes);
   });
 
+  it.each([42, 7, 1234, 5, 9001])('semente %i: com a água assentada, os bichos são os de quem lê o lugar agora', (semente) => {
+    const alvos = lugares(cena(semente), semente);
+    for (const b of alvos.filter((_, n) => n % Math.ceil(alvos.length / 6) === 0)) {
+      for (const tipo of ['cratera', 'aterro'] as const) {
+        const c = cena(semente), mf = new Microfauna(semente), em = { x: b.casaX, z: b.casaZ };
+        jogar(c, mf, em, 1);
+        c.selos.push({ ...em, ...SELO_RELEVO[tipo] });
+        aplicarEdicoes(c.mapa.relevo!, c.selos);
+        aguaSobreSelo(c.agua, c.mapa, c.selos[0]);
+        jogar(c, mf, em, 45);
+        const nova = new Microfauna(semente);
+        const ids = (q: Microfauna): string[] => {
+          q.refazer(em.x, em.z, c.m, ctx);
+          return bichosDaAgua(q).map((o) => o.id).sort();
+        };
+        expect(ids(mf)).toEqual(ids(nova));
+      }
+    }
+  });
+
   it('houve bichos na água mexida, e a água nova ganhou peixe', () => {
     expect(soma.fora).toBeGreaterThan(20);
     expect(soma.novos).toBeGreaterThan(0);

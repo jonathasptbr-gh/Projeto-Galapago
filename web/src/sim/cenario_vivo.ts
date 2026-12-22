@@ -269,11 +269,11 @@ export class CenarioVivo {
     const chave = `${i},${k}`;
     const antes = mapa.get(chave);
     // B63: a cratera ou o aterro mudou a água dali: o lugar é outro (e a mancha dele também).
-    const agua = desenhoDaAgua(m, i, k, cel, DEFS_MICRO.populacao.raso_max);
+    const x = antes?.x ?? (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 1))) * cel;
+    const z = antes?.z ?? (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 2))) * cel;
+    const agua = desenhoDaAgua(m, i, k, cel, DEFS_MICRO.populacao.raso_max, x, z);
     if (antes && antes.agua === agua) return antes;
     if (antes && mapa === this.celulasMancha) for (let e = 0; e < 4; e++) this.manchas.delete(`${chave},${e}`);
-    const x = (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 1))) * cel;
-    const z = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 2))) * cel;
     const hab = habitatEm(m, x, z);
     const c: CelulaCena = { hab, bioma: hab ? m.bioma(x, z) : 'oceano', x, z, tronco: antes?.tronco, agua };
     if (mapa.size > 4000) mapa.clear();
