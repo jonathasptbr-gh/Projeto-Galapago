@@ -145,7 +145,7 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.aguaContornoLinha, escrever: (_a, on) => { OTIM.aguaContornoLinha = on; },
   },
   {
-    // M0: a primeira montanha, crua, longe do início; muda chão, água e flora em volta dela.
+    // M0 e MA1: a primeira montanha, longe do início; muda chão, água e flora em volta dela.
     botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
     ler: () => MONTANHA.ligada, escrever: (_a, on) => { MONTANHA.ligada = on; },
     recarrega: true,

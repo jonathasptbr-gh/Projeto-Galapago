@@ -37,8 +37,7 @@ describe('MA1: a forma', () => {
     expect(g.penhasco).toBeLessThan(0.25);
     expect(g.cumeAPe).toBe(true);
     // Andando, pulando para cima e caindo dos paredões, com as pedras que barram no lugar.
-    // Menos de 1 u² é fresta entre duas pedras: não cabe nela.
-    expect(g.presos.filter((p) => p.area > 1)).toEqual([]);
+    expect(g.presos).toEqual([]);
   }, 60_000);
 
   it.each(SEMENTES)('semente %i: o pé e a borda do TELEPORTE ficam num paredão de mais de 20 u, no seco e fora das pedras', (s) => {

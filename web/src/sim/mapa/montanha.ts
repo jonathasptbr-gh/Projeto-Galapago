@@ -1,7 +1,8 @@
 /**
- * MONTANHA (M0 [decisão: Montanha crua (M0)]): a primeira montanha do mundo, crua, somada ao
+ * MONTANHA (M0 [decisão: Montanha crua (M0)]): a primeira montanha do mundo, somada lisa ao
  * relevo antes da hidrografia (`relevo.baseJogo`): os rios já são traçados
- * sobre o chão levantado. Só existe com a opção ligada (⚙ › TESTES DA VERSÃO);
+ * sobre o chão levantado; paredões, rampas e pedras vêm depois da água
+ * (`paredoes.ts`, `pedras_montanha.ts`). Só existe com a opção ligada (⚙ › TESTES DA VERSÃO);
  * desligada, tudo aqui é zero e o mundo é o de sempre.
  *
  * O maciço fica num encontro de três divisores de água (vértice do Voronoi das

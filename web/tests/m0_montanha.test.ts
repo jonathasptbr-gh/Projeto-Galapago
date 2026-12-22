@@ -148,9 +148,9 @@ describe('M0: a primeira montanha', () => {
   });
 
   // A 22 tinha uma lagoa solta a ~350 u do cume, no fim do sopé.
-  it.each([22, 42])('semente %i: no sopé inteiro a água só fica no ar em encontro de rio (B79), e menos de 1 u', (s) => {
+  it.each([22, 42])('semente %i: nem no sopé inteiro a água fica no ar', (s) => {
     MONTANHA.ligada = true;
-    expect(aguaNoAr(s, RAIO_MACICO).alto).toBeLessThan(1);
+    expect(aguaNoAr(s, RAIO_MACICO).alto).toBeLessThan(0.7);
   });
 
   it.each(SEMENTES)('semente %i: os chunks da encosta, do sopé e do contorno emendam em altura, normal e material', (s) => {
@@ -178,7 +178,8 @@ describe('M0: a primeira montanha', () => {
     expect(biomaDaCelula(Math.floor(m.x), Math.floor(m.z), s)).toBe('montanha');
     const canto = (v: number): number => Math.round((v - 40) / 16) * 16;
     let arvores = 0, altas = 0;
-    for (const [dx, dz] of [[0, 0], [80, 0], [0, 80]]) {
+    // O cume e quatro lugares do sopé, onde a encosta cruza a linha das árvores.
+    for (const [dx, dz] of [[0, 0], [230, 0], [0, 230], [-230, 0], [0, -230]]) {
       for (const a of gerarVegetacao(gerarJanela(canto(m.x + dx), canto(m.z + dz), s)).arvores) {
         arvores++;
         if (alturaJogoEm(a.x, a.z, s) > LINHA_ARVORE_MONTANHA + 1.5) altas++;

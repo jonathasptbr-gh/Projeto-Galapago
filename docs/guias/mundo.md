@@ -60,7 +60,7 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Paredões** (`paredaoEm`): degraus de 8 a 16 u, um gigante de ~32 u e o relevo fino da rocha, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`): por isso nenhum degrau ergue nem corta um rio. De 15 a 25% do núcleo passa de 45°.
 - **Rampas** (`rampasDoRelevo`): duas faixas serpenteiam da base ao cume com a inclinação limitada (`RAMPA_MAX`), nos rumos de menor corte e menos água. Por elas se sobe a pé, sem pular.
-- **Rios na encosta** (`pesoDaMontanha`): vale estreito, que some a `FIM_DO_VALE` da praia, sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
+- **Rios na encosta** (`pesoDaMontanha`): vale estreito, que some a `FIM_DO_VALE` da praia, com a margem erguida onde o chão ao lado é mais baixo que a água; sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
 - **Pedras** (`pedrasDaMontanha`): matacão, bloco e cascalho, feitos em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé.
 - **O que barra:** matacão e bloco no chão; cascalho e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`).
 - **Serra e rocha:** o bioma segue a altura e a inclinação do chão (`bordaDaMontanha`); nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
@@ -75,7 +75,6 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 - O nível de jogo não conhece a montanha: regra que precise da altura lê `altura_jogo.ts`.
 - `baseJogo` não tem os paredões: conta feita nela (rio, vale) vê a encosta lisa.
 - A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta; o que some perto da água usa `distanciaDaAguaEm`, que é contínua.
-- No encontro de dois rios íngremes sobra água até ~1 u acima do chão ao lado (B79).
 - Na crista de fora das bacias do início, o vale de um rio que nasce na montanha pode mudar o chão.
 
 ## Andar no relevo

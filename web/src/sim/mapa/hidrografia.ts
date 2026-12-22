@@ -2984,7 +2984,7 @@ function calcularAguaEm(
   // superfície de cima desce em rampa até a de baixo, sem degrau de nível nem
   // dente na margem onde as duas lâminas se tocam; nunca sobe acima do nível
   // do próprio rio.
-  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, poca = -Infinity;
+  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, poca = -Infinity, dique = -Infinity;
   let turvo = 0;
   const bacias = baciasNaArea(x, z, x, z, semente, base);
   // Margem irregular (A8): dois campos de onda, um por margem do rio (a
@@ -3076,6 +3076,7 @@ function calcularAguaEm(
       if (receita.poca > -Infinity) contorno = maxSuave(contorno, receita.poca, UNIAO_POCA);
       borda = maxSuave(borda, contorno, UNIAO);
       nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno));
+      if (contorno <= 0) dique = Math.max(dique, p.nivel - 0.03 + INCLINACAO_VALE * contorno);
       if (contorno > bordaPerto) {
         bordaPerto = contorno;
         perto = p;
@@ -3111,6 +3112,9 @@ function calcularAguaEm(
   if (!agua && !outroRio && lagoaContorno > 0 && chao < lagoaNivel - 0.008) {
     agua = { nivel: lagoaNivel, direcao: { x: 0, y: 0 }, declive: 0, tipo: 'lago' };
   }
+  // MA1: na montanha o rio passa ao lado de chão mais baixo que ele: a terra
+  // seca rente à água sobe até quase o nível e desce menos que 45°.
+  if (monte > 0 && borda <= 0) chao += Math.max(0, Math.min(dique, nivelRio) - chao) * monte;
   // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
   // chão em vez de ficar alta sobre ele: o rio nunca passa de `PROF_MAX_RIO`.
   const nivel = perto ? Math.min(perto.nivel, nivelRio, chao + PROF_MAX_RIO) : 0;

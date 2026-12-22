@@ -3,7 +3,7 @@ import aguaJson from '../../dados/agua.json';
 import { geometriaPocas } from '../src/agua_relevo_view';
 import { malhaFaixaJunco, materialFaixaJunco } from '../src/grama_view';
 import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
-import { BEIRA_CHEIA, FAIXA_COBERTURA_CHEIA, coberturaNaCheia } from '../src/sim/agua_poca';
+import { BEIRA_CHEIA, FAIXA_COBERTURA_CHEIA, RAIO_ZONA_CHEIA, coberturaNaCheia } from '../src/sim/agua_poca';
 import { pesoCheia } from '../src/sim/chuva_agua';
 import { FAIXA_JUNCO, FLOATS_FAIXA, aguaDoJogo, faixaDoJunco, faixaDoJuncoNoChunk, pesDeJuncoNaArea } from '../src/sim/mapa/abrigo_junco';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
@@ -114,10 +114,11 @@ describe('B59 — a beira no começo da cheia', () => {
     for (let k = 0; k < depois.count; k++) {
       const x = depois.getX(k), z = depois.getZ(k);
       if (!naTerra(k)) continue;
+      // As poças soltas, fora da zona da cheia, seguem a película comum.
+      if (aguaComBordaEm(x, z, semente).borda < -RAIO_ZONA_CHEIA) continue;
       naLama++;
       if (depois.getY(k) - alturaProcedural(x, z, semente) < BEIRA_CHEIA - 0.002) rentes++;
     }
-    // Sobram as poças soltas, fora do alcance do rio.
     expect(naLama).toBeGreaterThan(50);
     expect(rentes / naLama).toBeLessThan(0.02);
     for (let s = 0; s < 3; s++) {

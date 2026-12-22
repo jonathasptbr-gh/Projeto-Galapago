@@ -36,6 +36,8 @@ const BORDA = 1.8;
 /** Raio (u) que a pedra fecha por unidade de escala, e a folga do corpo que passa ao lado. */
 const FECHA = 0.85;
 const PASSAGEM = 1.1;
+/** A folga da segunda volta, rente à pedra. */
+const PRATELEIRA = 0.6;
 /** Quanto (u) em volta das células pedidas o chão é lido: o pé e a passagem da maior pedra. */
 const MARGEM = 5;
 /** Soma (u) do maciço em que o sopé começa a ter pedras e em que acaba. */
@@ -72,11 +74,11 @@ function chaoGuardado(x0: number, z0: number, x1: number, z1: number, chao: (x: 
  * A pedra fecharia uma passagem? Em volta dela o chão andável forma mais de um
  * trecho, separados por parede ou queda: era por ali que se ia de um ao outro.
  */
-function fechaPassagem(x: number, z: number, escala: number, chao: (x: number, z: number) => number): boolean {
-  const r = FECHA * escala + PASSAGEM, n = 16;
+function fechaPassagem(x: number, z: number, escala: number, chao: (x: number, z: number) => number, folga = PASSAGEM, passo = 0.4): boolean {
+  const r = FECHA * escala + folga, n = 16;
   const anda = (i: number): boolean => {
     const a = (i / n) * Math.PI * 2, px = x + r * Math.cos(a), pz = z + r * Math.sin(a);
-    return Math.hypot(chao(px + 0.4, pz) - chao(px - 0.4, pz), chao(px, pz + 0.4) - chao(px, pz - 0.4)) < 0.8;
+    return Math.hypot(chao(px + passo, pz) - chao(px - passo, pz), chao(px, pz + passo) - chao(px, pz - passo)) < 2 * passo;
   };
   let trechos = 0, antes = anda(n - 1);
   for (let i = 0; i < n; i++) {
@@ -131,7 +133,8 @@ export function pedrasDaMontanha(
         antes = agora;
       }
     }
-    const cabe = (escala: number): boolean => rampa <= 0 && !fechaPassagem(x, z, escala, relevo);
+    // De perto, no chão exato: a prateleira de meia unidade não aparece no guardado.
+    const cabe = (escala: number): boolean => rampa <= 0 && !fechaPassagem(x, z, escala, relevo) && !fechaPassagem(x, z, escala, chao, PRATELEIRA, 0.2);
     if (pe < Infinity) {
       if (sorte < CHANCE.blocoDoPe) {
         const escala = 0.45 + 1.35 * tam ** 1.6;
