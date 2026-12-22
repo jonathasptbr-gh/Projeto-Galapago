@@ -1,17 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
-import terrenosJson from '../../dados/terrenos.json';
 import type { Agua } from '../src/sim/agua';
 import { chover } from '../src/sim/chuva_agua';
-import { gerarJanela } from '../src/sim/mapa/janela';
-import { PASSO_BACIA } from '../src/sim/mapa/bacia';
-import { descreverBacia, type Passagem } from '../src/sim/mapa/hidrografia';
-import { baseJogo } from '../src/sim/mapa/relevo';
 import { herdarSobreposicao } from '../src/sim/continuidade';
-import type { Terrenos } from '../src/sim/mundo';
-import {
-  campoAguaDaJanela, gerarVegetacaoDaJanela, mundoDaJanela, origemDoSelo, superficieDaJanela,
-} from '../src/mundo_chunks';
+import { origemDoSelo } from '../src/mundo_chunks';
+import { janela, planicieDaJanela } from './apoio/agua';
 
 /**
  * A7d e B1 em janelas reais: 150 s de tempestade e a troca de janela na chuva.
@@ -20,71 +13,15 @@ import {
  * As regras do solo, das poças e das bacias estão em `agua_a7d` e `agua_b1`.
  */
 
-/**
- * N6 (decisão do líder, 2026-12-13): a planície aluvial é a terra que alaga
- * na cheia, por regra. `planicie`: células a menos do alcance + a rampa do
- * aterro de alguma baixada de passagem (a planície aterrada rente ao nível,
- * com o brejo e as lagoas). `alagavel`: a planície e a beira de 3 células da
- * água fixa — a mesma margem que a cheia da A7e empurra (B1 já a excluía).
- * Medido nas janelas do início (semente 42): só a máscara do brejo deixava
- * 15–17% de fundo fora dela; com a planície e a beira, 4–13%.
- */
-function distLinha(l: Float64Array, x: number, z: number): number {
-  let d = Infinity;
-  for (let i = 0; i + 3 < l.length; i += 2) {
-    const ax = l[i], az = l[i + 1], sx = l[i + 2] - ax, sz = l[i + 3] - az;
-    const l2 = sx * sx + sz * sz;
-    const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * sx + (z - az) * sz) / l2)) : 0;
-    d = Math.min(d, Math.hypot(x - ax - sx * u, z - az - sz * u));
-  }
-  return d;
-}
-function planicieDaJanela(origem: { x: number; y: number }, g: Agua): { planicie: Uint8Array; alagavel: Uint8Array } {
-  const W = g.largura, H = g.altura;
-  const passagens: Passagem[] = [];
-  const g0 = Math.floor(origem.x / PASSO_BACIA) - 1, h0 = Math.floor(origem.y / PASSO_BACIA) - 1;
-  for (let gx = g0; gx <= g0 + 2; gx++) for (let gz = h0; gz <= h0 + 2; gz++) {
-    for (const r of descreverBacia(gx, gz, 42, baseJogo).rios) passagens.push(...r.passagens);
-  }
-  const planicie = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) {
-    const x = origem.x + (i % W) + 0.5, z = origem.y + Math.floor(i / W) + 0.5;
-    for (const pa of passagens) {
-      if (x < pa.caixa[0] || x > pa.caixa[2] || z < pa.caixa[1] || z > pa.caixa[3]) continue;
-      if (distLinha(pa.linha, x, z) < pa.alcance + pa.banda) { planicie[i] = 1; break; }
-    }
-  }
-  const alagavel = Uint8Array.from(planicie);
-  for (const [i] of g.rios) {
-    const x0 = i % W, z0 = Math.floor(i / W);
-    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
-      const x = x0 + dx, z = z0 + dz;
-      if (x >= 0 && z >= 0 && x < W && z < H) alagavel[z * W + x] = 1;
-    }
-  }
-  return { planicie, alagavel };
-}
-
-const TERRENOS = terrenosJson as unknown as Terrenos;
 const [OX, OZ] = origemDoSelo(42);
-function janela(ox: number, oz: number) {
-  const mapa = gerarJanela(ox, oz, 42);
-  const v = gerarVegetacaoDaJanela(mapa);
-  const agua = campoAguaDaJanela(mapa, aguaJson);
-  const origem = { x: mapa.origem[0], y: mapa.origem[1] };
+function janelaMedida(ox: number, oz: number) {
+  const j = janela(ox, oz);
   // As células de rio e lago são as mesmas a simulação inteira (a cheia só muda o nível).
-  const rio = new Uint8Array(agua.agua.length);
-  for (const i of agua.rios.keys()) rio[i] = 1;
-  return {
-    origem,
-    mundo: mundoDaJanela(mapa, TERRENOS, v),
-    superficie: superficieDaJanela(mapa, v),
-    agua,
-    rio,
-    ...planicieDaJanela(origem, agua),
-  };
+  const rio = new Uint8Array(j.agua.agua.length);
+  for (const i of j.agua.rios.keys()) rio[i] = 1;
+  return { ...j, rio, ...planicieDaJanela(j.origem, j.agua) };
 }
-type Janela = ReturnType<typeof janela>;
+type Janela = ReturnType<typeof janelaMedida>;
 
 /** Terra a mais de 3 células do rio/mar e da borda (a cheia da A7e empurra água na margem). */
 function longeDoRio({ agua: { largura: w, altura: h }, rio }: Janela): Uint8Array {
@@ -121,7 +58,7 @@ function tempestade(dx: number, dz: number): Tempestade {
   const chave = `${dx},${dz}`;
   const memo = tempestades.get(chave);
   if (memo) return memo;
-  const jan = janela(OX + dx, OZ + dz);
+  const jan = janelaMedida(OX + dx, OZ + dz);
   const { agua: g, rio, alagavel } = jan;
   const longe = longeDoRio(jan);
   const pulsoMax = g.celulasTerra() * aguaJson.campo.chuva_vazao / 30;
@@ -168,7 +105,7 @@ const janelaToda = (): boolean => true;
  */
 function trocar(dx: number, dz: number) {
   const a = tempestade(dx, dz).jan;
-  const b = janela(OX + dx + 16, OZ + dz);
+  const b = janelaMedida(OX + dx + 16, OZ + dz);
   herdarSobreposicao(a, b);
   const g = b.agua;
   const naFaixa = (x: number): boolean => x >= g.largura - 16;

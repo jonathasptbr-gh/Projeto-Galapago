@@ -7,16 +7,9 @@ import {
 } from '../src/sim/chuva_agua';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import { chuva } from './apoio/agua';
 
 // A tempestade em janelas reais (alagamento, planície, faixa nova) está em `agua_tempestade.test.ts`.
-
-/** `segundos` de chuva (ou sem chuva, intensidade 0) a 30 passos por segundo. */
-function chuva(g: Agua, intensidade: number, segundos: number, passo = { n: 0 }): void {
-  for (let k = 0; k < Math.round(segundos * 30); k++) {
-    chover(g, intensidade, 1 / 30, passo.n++);
-    g.passo(1 / 30);
-  }
-}
 
 /** Bacia rasa em x = 6 (o chão sobe 0,05 por célula para os lados). */
 function bacia(largura = 13, altura = 5): Agua {
