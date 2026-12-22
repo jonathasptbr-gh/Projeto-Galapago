@@ -34,7 +34,6 @@ type AlturaChao = (x: number, z: number) => number;
 export interface FogoView {
   /** Desenha o estado atual. `foco` em coordenadas de mundo (x/z). */
   atualizar(fogo: Fogo | null, tempo: number, dt: number, foco: { x: number; z: number }, alturaChao: AlturaChao): void;
-  descartar(): void;
 }
 
 function hash01(x: number, z: number, s: number): number {
@@ -402,14 +401,6 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         atualizarFlora(fogo);
         tFlora = REFRESCO_FLORA_S;
       }
-    },
-    descartar() {
-      grupo.removeFromParent();
-      chao.dispose();
-      chamas.dispose();
-      geoChao.dispose();
-      matChao.dispose();
-      matChama.dispose();
     },
   };
 }

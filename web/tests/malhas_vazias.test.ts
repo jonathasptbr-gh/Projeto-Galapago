@@ -42,6 +42,5 @@ describe('malhas vazias fora da lista de desenho (L1.3b, L1.7)', () => {
     expect(rota.dots.visible).toBe(false);
     fogo.atualizar(null, 0, 0.016, { x: 0, z: 0 }, () => 0);
     pocas.dispose();
-    fogo.descartar();
   });
 });
