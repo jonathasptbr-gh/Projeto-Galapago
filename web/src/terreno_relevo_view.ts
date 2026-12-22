@@ -169,7 +169,13 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
         const a = i, b = i + 1, s = i + lado, d = s + 1;
         // a→d→b e a→s→d: viradas para cima (+y) e cortadas na diagonal NW–SE,
         // a mesma de `niveis.alturaEm`.
-        indices.set([a, d, b, a, s, d], (z * nx + x) * 6);
+        const o = (z * nx + x) * 6;
+        indices[o] = a;
+        indices[o + 1] = d;
+        indices[o + 2] = b;
+        indices[o + 3] = a;
+        indices[o + 4] = s;
+        indices[o + 5] = d;
       }
     }
   }
@@ -592,7 +598,10 @@ export function geometriaDaLamina(
   for (let i = 0; i < total; i++) {
     if (!l.comNivel[i]) continue;
     cor.copy(rasa).lerp(funda, l.mistura[i]);
-    cores.set([cor.r, cor.g, cor.b, l.alfa[i]], i * 4);
+    cores[i * 4] = cor.r;
+    cores[i * 4 + 1] = cor.g;
+    cores[i * 4 + 2] = cor.b;
+    cores[i * 4 + 3] = l.alfa[i];
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(l.pos, 3));
