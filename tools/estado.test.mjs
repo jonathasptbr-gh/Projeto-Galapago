@@ -3,8 +3,10 @@
 // ou para um servidor local de mentira, e a resposta boa aparece no --resumo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 
 const ESTADO = path.resolve(import.meta.dirname, 'estado.sh');
@@ -19,7 +21,8 @@ function rodar(...args) {
   return spawnSync('bash', [ESTADO, ...args], { encoding: 'utf8', env: ambiente(FECHADO), timeout: 30_000 });
 }
 /** O estado.sh contra um servidor local que responde `rotas` (caminho sem a query → JSON). */
-async function rodarCom(rotas, ...args) {
+async function rodarCom(rotas, ...args) { return rodarScriptCom(ESTADO, rotas, ...args); }
+async function rodarScriptCom(script, rotas, ...args) {
   const servidor = http.createServer((req, res) => {
     const corpo = rotas[req.url.split('?')[0].replace('/repos/jonathasptbr-gh/Projeto-Galapago', '')];
     res.writeHead(corpo === undefined ? 404 : 200, { 'content-type': 'application/json' });
@@ -28,7 +31,7 @@ async function rodarCom(rotas, ...args) {
   await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
   try {
     // `spawn` (não `spawnSync`): o servidor é deste mesmo processo.
-    const filho = spawn('bash', [ESTADO, ...args], { env: ambiente(`http://127.0.0.1:${servidor.address().port}`), timeout: 30_000 });
+    const filho = spawn('bash', [script, ...args], { env: ambiente(`http://127.0.0.1:${servidor.address().port}`), timeout: 30_000 });
     let stdout = '';
     filho.stdout.on('data', (d) => { stdout += d; });
     filho.stderr.resume();
@@ -60,6 +63,24 @@ test('--ci --resumo mostra o CI, o deploy do Pages e o site quando tudo responde
   assert.equal(r.status, 0, r.stdout);
   const vazio = await rodarCom({ ...rotas, '/deployments': [] }, '--ci', '--resumo');
   assert.match(vazio.stdout, /deploy do Pages: nenhum registrado/);
+});
+
+test('--ci: o site no último commit de código serve o jogo do HEAD que só mudou documentação', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estado-'));
+  try {
+    const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@exemplo.invalid', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const commit = (nome) => { fs.writeFileSync(path.join(dir, nome), nome); git('add', '.'); git('commit', '-qm', nome); return git('rev-parse', 'HEAD'); };
+    git('init', '-q');
+    fs.mkdirSync(path.join(dir, 'tools'));
+    for (const f of ['estado.sh', 'so_docs.sh']) fs.copyFileSync(path.join(import.meta.dirname, f), path.join(dir, 'tools', f));
+    const anterior = commit('a.ts');
+    const codigo = commit('b.ts');
+    commit('leia.md');
+    const site = async (sha) => (await rodarScriptCom(path.join(dir, 'tools/estado.sh'), { '/version.json': { versao: '0.1.9', sha, run: 7 } }, '--ci')).stdout;
+    assert.match(await site(codigo), /site serve: .* É o jogo do HEAD local/);
+    assert.match(await site(anterior), /site serve: .* NÃO é o HEAD local/);
+    assert.match(await site('f'.repeat(40)), /site serve: .* NÃO é o HEAD local/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('--metricas --resumo não some calado', () => {

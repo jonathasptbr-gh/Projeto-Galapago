@@ -58,7 +58,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | RT6 | **Outono e inverno na flora** (R32, R35) | folhas secas no chão, se o peso permitir; só perdem a folha as espécies que perdem. Depois do RT4 |
 | RT7 | **Água: retoques** (R20, R33, DS9, DS10, DS11) | espuma na correnteza, vitória-régia que reage, V do rastro, poça na grama, margem que segue o chão; em opção desligada. Depois do CB5 |
 | RT8 | **Relevo do mapa todo** (R38, DS12) | morros, barrancos e ravinas fora da montanha, abrindo espaço para tocas e cavernas. Pede conceito com o operador antes; depois da MA3 |
-| RT9 | **Publicação e abertura** (DS5, DS15, DS19) | publicar só depois dos e2e; flora em binário, que abre mais rápido; canal de teste separado, a decidir com o operador. Depois do CB2 |
+| RT9 | **Publicação e abertura** (DS5, DS15) | flora em binário, que abre mais rápido; canal de teste separado, a decidir com o operador. Depois do CB2 |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 

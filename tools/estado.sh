@@ -4,6 +4,7 @@
 #   (sem opção)  clone local: HEAD, árvore, distância do origin/main local
 #   --ci         CI do SHA do HEAD, último deploy do Pages e o SHA que o site
 #                SERVE (version.json) — publicado só se o site servir o HEAD
+#                ou um commit que só difere dele em documentação (so_docs.sh)
 #   --metricas   runs recentes concluídos: verdes/vermelhos e duração
 #   --resumo     abrevia para abrir sessão: ≤6 linhas, uma por assunto
 # Sai com 1 se alguma consulta (CI, deploy, site, métricas) falhou: o
@@ -56,6 +57,7 @@ if [ "$CI" -eq 1 ] || [ "$METRICAS" -eq 1 ]; then
   fi
   HEAD_SHA="$HEAD_SHA" CI="$CI" METRICAS="$METRICAS" RESUMO="$RESUMO" node --input-type=module - <<'EOF'
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 const REPO = 'jonathasptbr-gh/Projeto-Galapago';
 const API = process.env.ESTADO_API || 'https://api.github.com';
 const SITE = process.env.ESTADO_SITE || 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
@@ -107,8 +109,10 @@ if (process.env.CI === '1') {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const v = await r.json();
     const igual = v.sha === head;
-    console.log(`site serve: ${v.versao ? "versão " + v.versao + " · " : ""}${curto(v.sha)} (run #${v.run}) — ${igual ? 'É o HEAD local' : 'NÃO é o HEAD local ' + curto(head)}`);
-    if (!igual) console.log('  (o CDN do Pages pode levar alguns minutos para trocar; publicado só quando o site servir o SHA)');
+    // Push só de documentação não publica: o site segue no último commit de código.
+    const mesmoJogo = !igual && execFileSync('tools/so_docs.sh', [v.sha ?? '', head], { encoding: 'utf8' }).trim() === 'true';
+    console.log(`site serve: ${v.versao ? "versão " + v.versao + " · " : ""}${curto(v.sha)} (run #${v.run}) — ${igual ? 'É o HEAD local' : mesmoJogo ? `É o jogo do HEAD local (${curto(head)} só difere em documentação)` : 'NÃO é o HEAD local ' + curto(head)}`);
+    if (!igual && !mesmoJogo) console.log('  (o CDN do Pages pode levar alguns minutos para trocar; publicado só quando o site servir o SHA)');
   });
 }
 
