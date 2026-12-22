@@ -204,3 +204,30 @@ test('a batida na árvore encerra o traço em curso; um traço novo a leva', asy
   await expect.poll(async () => (await parada()).emRota).toBe(true);
   await toque('touchEnd', []);
 });
+
+// CF2: com a CÂMERA AUTO, o giro da mão vale até o próximo traço (regras: tests/rt2_camera.test.ts).
+test('CÂMERA AUTO: vira para o fim do caminho; o giro do segundo dedo fica; o traço novo a religa', async ({ page }) => {
+  await page.evaluate(() => {
+    document.getElementById('cameraAuto').click();
+    window.__GALAPAGO__.corpo.passo = () => {}; // parada: só a câmera em prova
+  });
+  const desenhar = async (dx) => {
+    await toque('touchStart', [[180, 520, 1]]);
+    for (let k = 1; k <= 5; k++) await toque('touchMove', [[180 + k * dx, 520 - k * 4, 1]]);
+  };
+  const virou = async (de) => Math.abs(voltas((await camera()).yaw - de)) > 2 * GRAU;
+  const partida = (await camera()).yaw;
+  await desenhar(28);
+  await expect.poll(() => virou(partida), { timeout: 240_000, message: 'a câmera vira para o fim do caminho' }).toBe(true);
+  await toque('touchStart', [[320, 500, 1], [80, 300, 2]]);
+  for (let k = 1; k <= 4; k++) await toque('touchMove', [[320, 500, 1], [80 + k * 10, 300, 2]]);
+  await toque('touchEnd', []);
+  await quadro();
+  const daMao = (await camera()).yaw;
+  for (let k = 0; k < 10; k++) await quadro();
+  expect((await camera()).yaw).toBe(daMao);
+  expect(await page.evaluate(() => window.__GALAPAGO__.corpo.traco.length)).toBeGreaterThanOrEqual(2);
+  await desenhar(-28);
+  await expect.poll(() => virou(daMao), { timeout: 240_000, message: 'o traço novo religa a câmera' }).toBe(true);
+  await toque('touchEnd', []);
+});
