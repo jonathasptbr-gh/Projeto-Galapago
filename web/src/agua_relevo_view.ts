@@ -1390,14 +1390,18 @@ export function* obraGeometriaPocas(
   const sobe = agua.sobeCheia;
   const pesoCh = pesoCheia(sobe);
   const bolsao = agua.bolsao;
+  // Cada vértice consulta quatro células: a resposta vale a obra inteira (0 =
+  // ainda não consultada, 1 = seca, 2 = molhada).
+  const consultadas = new Uint8Array(nCel);
   const molhada = (x: number, z: number): boolean => {
     if (x < 0 || z < 0 || x >= largura || z >= altura) return false;
     const i = z * largura + x;
     // A borda editável precisa amostrar também a água fixa vizinha: sem isso
     // o nível interpolado cai ao chão da última célula (retângulos/degraus).
-    return prof[i] > LIMIAR_POCA &&
+    if (!consultadas[i]) consultadas[i] = prof[i] > LIMIAR_POCA &&
       (!agua.rios.has(i) || (pesoCh > 0 && agua.rioDeCheia.has(i)) ||
-        pesoAguaEditavel(selos, ox + x + 0.5, oz + z + 0.5) > 0);
+        pesoAguaEditavel(selos, ox + x + 0.5, oz + z + 0.5) > 0) ? 2 : 1;
+    return consultadas[i] === 2;
   };
   // A7f: perto do rio/lago da cheia a beira segue o plano do nível (ver
   // `profundidadeCheia`); a zona sai dos rios da cheia a cada malha (barato).
@@ -1458,10 +1462,9 @@ export function* obraGeometriaPocas(
     // chão: só o que passa da borda dela levanta a lâmina. Contorno, cobertura
     // e cor seguem a profundidade inteira (a poça rasa continua à vista).
     let guardada = 0, profAcima = 0, nivelAcima = 0, profMaxAcima = 0;
-    for (const [dx, dz, w] of [
-      [0, 0, (1 - tx) * (1 - tz)], [1, 0, tx * (1 - tz)],
-      [0, 1, (1 - tx) * tz], [1, 1, tx * tz],
-    ] as const) {
+    for (let k = 0; k < 4; k++) {
+      const dx = k & 1, dz = k >> 1;
+      const w = (dx ? tx : 1 - tx) * (dz ? tz : 1 - tz);
       if (w <= 0) continue;
       const cx = x0 + dx, cz = z0 + dz;
       if (zonaCheia && cx >= 0 && cz >= 0 && cx < largura && cz < altura && zonaCheia[cz * largura + cx] > -Infinity) naZona = true;
