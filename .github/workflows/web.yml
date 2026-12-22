@@ -5,7 +5,7 @@ name: Web
 # aprovam é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
 # version.json. Substitui o par web.yml + pages.yml, que repetia teste/build e
 # não rodava o guardião. Jobs: gate ‖ build → e2e (um por spec pesado) →
-# publicar, que exige todos verdes.
+# publicar, que exige todos verdes. Push só de documentação roda só o guardião.
 on:
   push:
     branches: [main]
@@ -23,10 +23,10 @@ permissions:
   contents: read
 
 jobs:
-  # Push só de documentação (todo arquivo mudado é .md ou está em docs/) não
-  # muda o jogo: o gate roda só o guardião dos docs, os e2e não rodam e o
-  # build (o mesmo jogo, a mesma versão 0.S.P) é republicado com o SHA novo,
-  # para o site continuar servindo o HEAD (tools/estado.sh --ci).
+  # Push só de documentação (tools/so_docs.sh) não muda o jogo: roda só o
+  # guardião dos docs e não publica nada. O site segue no último código
+  # aprovado, e quem publica um commit de código é só o run dele, com os e2e
+  # dele verdes (DS19: antes o push de docs levava junto o código em teste).
   mudancas:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -41,13 +41,7 @@ jobs:
           ANTES: ${{ github.event.before }}
         run: |
           so_docs=false
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$ANTES" ] && ! [[ "$ANTES" =~ ^0+$ ]] \
-            && git cat-file -e "$ANTES^{commit}" 2>/dev/null; then
-            mudados=$(git diff --name-only "$ANTES" "$GITHUB_SHA")
-            if [ -n "$mudados" ] && ! grep -vE '(^docs/|\.md$)' <<<"$mudados" >/dev/null; then
-              so_docs=true
-            fi
-          fi
+          if [ "$GITHUB_EVENT_NAME" = push ]; then so_docs=$(tools/so_docs.sh "$ANTES" "$GITHUB_SHA"); fi
           echo "so_docs=$so_docs" | tee -a "$GITHUB_OUTPUT"
 
   # Divisão de 2026-12-17: o job único (gate + bench + e2e em série) levava
@@ -96,6 +90,8 @@ jobs:
   # `pnpm build` por conta própria (é parte do tools/testes.sh), mas o
   # artefato sai daqui: assim os e2e não esperam o vitest.
   build:
+    needs: mudancas
+    if: needs.mudancas.outputs.so_docs != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -138,8 +134,7 @@ jobs:
   # Playwright corta cada teste em 15 min (playwright.config.mjs). `resto`
   # roda todo spec sem job próprio: spec novo entra lá sem mexer aqui.
   e2e:
-    needs: [mudancas, build]
-    if: needs.mudancas.outputs.so_docs != 'true'
+    needs: build
     name: e2e (${{ matrix.nome }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -214,45 +209,36 @@ jobs:
 
   publicar:
     needs: [gate, build, e2e]
-    # Com os e2e pulados (push só de docs), publica o mesmo jogo com o SHA novo.
-    if: >-
-      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-      && needs.gate.result == 'success' && needs.build.result == 'success'
-      && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
+    # Job pulado ou vermelho antes deste (push só de docs, e2e que falhou) o pula.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
       actions: read
+      deployments: read
       pages: write
       id-token: write
+    # Um deploy por vez, e todos esperam a sua vez: sem `queue: max` só cabe um
+    # na espera, e o que chega cancela o que esperava, mesmo sendo mais velho.
     concurrency:
       group: pages
       cancel-in-progress: false
+      queue: max
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     steps:
       # Runs paralelos terminam fora de ordem: em 2026-12-15 o run de 80f0eff
       # publicou depois do de 6eb0779 e o site voltou de 0.1.30 para 0.1.29.
-      # Não publica se o que está no ar já descende deste commit.
-      - name: Conferir se uma versão mais nova já está no ar
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+      - name: Conferir se uma versão mais nova já foi ao ar
         id: ordem
         env:
           GH_TOKEN: ${{ github.token }}
-          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-        run: |
-          servido=$(curl -fsS "$SITE/version.json?t=$(date +%s)" | jq -r '.sha // empty' || true)
-          echo "no ar: ${servido:-nada}; este run: $GITHUB_SHA"
-          if [ -n "$servido" ] && [ "$servido" != "$GITHUB_SHA" ]; then
-            estado=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$servido" --jq .status || echo erro)
-            if [ "$estado" = "ahead" ]; then
-              echo "::notice::o site já serve $servido, mais novo que este commit; não publico"
-              echo "publicar=nao" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
-          echo "publicar=sim" >> "$GITHUB_OUTPUT"
+        run: node tools/ordem_publicacao.mjs
       - name: Baixar o build testado
         if: steps.ordem.outputs.publicar == 'sim'
         uses: actions/download-artifact@v5

@@ -77,7 +77,7 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 
 ### e2e e CI
 
-Os testes de navegador moram em `web/e2e/` e rodam sobre o build. No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação: aí roda só o guardião e o mesmo jogo é republicado.
+Os testes de navegador moram em `web/e2e/` e rodam sobre o build. No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
 Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o SHA e sobe um artefato, que todos os e2e testam e o `publicar` manda ao Pages, só com tudo verde.
 
 | job | spec |
@@ -90,7 +90,7 @@ Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o S
 | `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
 
 - Spec novo entra sozinho no `resto`; o pesado ganha linha na matriz e entra em `ignorar` do `resto`. O guardião exige todo spec e todo job da matriz nesta tabela.
-- `publicar` não troca o site se ele já serve um commit que descende deste: runs paralelos terminam fora de ordem.
+- Um commit de código só vai ao ar pelo run dele, com os e2e dele verdes; se o run falhar, só repeti-lo ou outro commit de código publica. `publicar` corre um por vez, com fila (`queue: max`), e não publica se já foi ao ar um commit que descende deste (`tools/ordem_publicacao.mjs`): runs paralelos terminam fora de ordem.
 
 ### Captura de tela
 
@@ -191,7 +191,7 @@ Fontes: [`sw.js`](../../web/public/sw.js), [`build/service_worker.ts`](../../web
 - **Navegação:** rede primeiro, então reabrir com rede traz a versão publicada; sem rede, com erro do servidor ou sem a página inteira em 3,5 s, o `index.html` da versão guardada. ATUALIZAR (`?nova=1`) espera a rede sem esse limite.
 - O worker novo só assume quando as abas antigas fecham: a partida em curso não recarrega à força. Ele não toca no `localStorage`: o save atravessa a troca de versão.
 - Chave de JSON que começa com `_` (`_leia`) é texto para quem edita e só sai no build. Dev e testes ainda a leem: código que dependa dela passa no teste e quebra no jogo publicado.
-- O push em `main` publica pelo CI. **Publicado** é o site servir o SHA (`tools/estado.sh --ci`), não o CI verde; consulta que falha sai como "desconhecido", com código 1. Log de falha: `node tools/ci-log.mjs <run_id>`.
+- O push em `main` publica pelo CI. **Publicado** é o site servir o SHA, ou um que só difere dele em documentação (`tools/estado.sh --ci`), não o CI verde; consulta que falha sai como "desconhecido", com código 1. Log de falha: `node tools/ci-log.mjs <run_id>`.
 
 ### Armadilhas da publicação
 

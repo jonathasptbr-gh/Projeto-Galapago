@@ -96,7 +96,7 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 - Gate verde (`tools/testes.sh`), revisão feita (§Revisar) e, na nuvem, o e2e local antes do push.
 - Na sessão na nuvem o operador autorizou push direto em `main`; o branch `claude/*` da sessão não publica. Clone raso: `git fetch --unshallow` antes do build (senão a versão sai `.dev`).
 - Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`. No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
-- Conferir com `tools/estado.sh --ci` que o site serve o HEAD. Push só de documentação roda só o guardião e republica o mesmo jogo.
+- Conferir com `tools/estado.sh --ci` que o site serve o jogo do HEAD. Push só de documentação roda só o guardião e não publica: o site segue no último código aprovado.
 - Reverter: `git revert` do commit e novo push em `main` (republica o anterior).
 
 ## Relatar
