@@ -56,6 +56,41 @@ describe('CB5 — a cratera no riacho não o seca', () => {
   });
 });
 
+describe('CB5 — duas crateras e o começo do rio', () => {
+  const abrir = (s: number, c: [number, number]) => {
+    const m = gerarJanela(Math.floor((c[0] - 40) / 16) * 16, Math.floor((c[1] - 40) / 16) * 16, s);
+    return { m, g: campoAguaDaJanela(m, aguaJson) };
+  };
+  const chaves = (g: Agua) => [[...g.alimentadores], [...g.rios.keys()]].map((l) => l.sort((a, b) => a - b));
+
+  it.each([42, 7, 2024])('semente %i: a segunda cratera, ao vivo, deixa as mesmas fontes que a recarga', (s) => {
+    let n = 0;
+    for (const c of pontosDeRio(s, 5)) for (const [dx, dz] of [[6, 0], [0, 6], [-6, 3]]) {
+      const { m, g } = abrir(s, c);
+      const a = { x: c[0], z: c[1], ...SELO_RELEVO.cratera }, b = { ...a, x: c[0] + dx, z: c[1] + dz };
+      aplicarEdicoes(m.relevo!, [a]);
+      aguaSobreSelo(g, m, a);
+      chuva(g, 0, 3);
+      aplicarEdicoes(m.relevo!, [a, b]);
+      aguaSobreSelo(g, m, b);
+      const nova = campoAguaDaJanela(m, aguaJson);
+      expect(chaves(g), `${c} + ${dx},${dz}`).toEqual(chaves(nova));
+      expect(Array.from(g.chao)).toEqual(Array.from(nova.chao));
+      n++;
+    }
+    expect(n).toBeGreaterThan(5);
+  });
+
+  // Onde a revisão achou o trecho secando: o começo do rio inteiro sob a cratera, e a única fixa vizinha sem água.
+  it.each<[number, [number, number]]>([[2024, [-220.5, -85.5]], [5, [-164.5, 33.5]], [2024, [-149.5, 54.5]]])('semente %i, %s: o começo do rio não seca', (s, c) => {
+    const { m, g } = abrir(s, c), selo = { x: c[0], z: c[1], ...SELO_RELEVO.cratera };
+    aplicarEdicoes(m.relevo!, [selo]);
+    aguaSobreSelo(g, m, selo);
+    chuva(g, 0, 150);
+    expect(g.agua[Math.floor(c[1] - m.origem[1]) * 80 + Math.floor(c[0] - m.origem[0])]).toBeGreaterThan(0.1);
+  });
+});
+
 describe('CB5 — a água pela quina', () => {
   /** Chão alto (2) com um degrau em diagonal: (1,1) em cima, (2,2) embaixo. */
   function diagonal(): Agua {

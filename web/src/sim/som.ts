@@ -265,9 +265,9 @@ export interface AguaOuvida extends PontoPerto {
 const LAGO_SOA_PROF = 0.1;
 /** Quantas células (u²) de água parada, perto, dão o lago inteiro. */
 const LAGO_CHEIO = 12;
-/** Fundura (u) mínima da água que corre. */
-const RIO_SOA_PROF = 0.02;
-/** Correntes novas lidas por busca, e de quantas em quantas buscas todas são relidas. */
+/** Fundura (u) mínima da água que corre: o filme de chuva que desce a encosta não é rio. */
+const RIO_SOA_PROF = 0.08;
+/** Correntes lidas por busca, e depois de quantas buscas uma guardada é relida. */
 const CORRENTES_POR_BUSCA = 60, BUSCAS_ATE_RELER = 60;
 
 /**
@@ -277,7 +277,7 @@ const CORRENTES_POR_BUSCA = 60, BUSCAS_ATE_RELER = 60;
  * é o meio do que se ouve. As correntes ficam guardadas: a do rio não muda.
  */
 export class EscutaDaAgua {
-  private readonly correntes = new Map<number, number>();
+  private readonly correntes = new Map<number, { v: number; em: number }>();
   private buscas = 0;
   /** As células do raio, da mais perto para a mais longe. */
   private readonly volta: ReadonlyArray<readonly [number, number]>;
@@ -292,8 +292,8 @@ export class EscutaDaAgua {
     aguaEm: (x: number, z: number) => number, correnteEm: (x: number, z: number) => number,
     x: number, z: number, d: Readonly<{ volume: number; volumeLago: number; limiarRio: number }>, dist: Readonly<Distancia>,
   ): AguaOuvida | null {
-    // Uma cratera solta o trecho e muda a corrente dele: relida de tempos em tempos.
-    if (++this.buscas % BUSCAS_ATE_RELER === 0) this.correntes.clear();
+    this.buscas++;
+    if (this.correntes.size > 20000) this.correntes.clear();
     let novas = 0;
     let dRio = Infinity, dLago = Infinity, lago = 0, sx = 0, sz = 0, peso = 0;
     const cx = Math.floor(x), cz = Math.floor(z);
@@ -304,12 +304,15 @@ export class EscutaDaAgua {
       const prof = aguaEm(i + 0.5, j + 0.5);
       if (prof < RIO_SOA_PROF) continue;
       const chave = i * 1048576 + j;
-      let v = this.correntes.get(chave);
-      if (v === undefined) {
-        // As de longe ficam para a próxima busca: a conta da corrente é cara.
-        if (novas++ >= CORRENTES_POR_BUSCA) continue;
-        this.correntes.set(chave, v = aguaCorrente(correnteEm(i + 0.5, j + 0.5), d.limiarRio));
+      let c = this.correntes.get(chave);
+      // Uma cratera solta o trecho e muda a corrente dele: relida de tempos em
+      // tempos. A conta é cara: as de longe ficam para a próxima busca.
+      if ((!c || this.buscas - c.em > BUSCAS_ATE_RELER) && novas < CORRENTES_POR_BUSCA) {
+        novas++;
+        this.correntes.set(chave, c = { v: aguaCorrente(correnteEm(i + 0.5, j + 0.5), d.limiarRio), em: this.buscas });
       }
+      if (!c) continue;
+      const v = c.v;
       // Perto do raio a célula entra e sai devagar.
       const w = (1 - q / this.raio) ** 2;
       if (v > 0.5) dRio = Math.min(dRio, q);

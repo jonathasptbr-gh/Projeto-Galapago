@@ -1380,7 +1380,8 @@ function bocasPerto(x: number, z: number): readonly BocaPluma[] {
 function correnteVisualEm(x: number, z: number): [number, number] {
   const semente = gerente?.semente ?? 42;
   const fixa = aguaFixaMemo(memoCorrente, x, z, semente);
-  if (fixa) {
+  // O trecho que a cratera soltou corre como a grade, não como o rio do mapa.
+  if (fixa && !trechoSolto(edicoesRelevo, x, z)) {
     const f = fluxoVisual(fixa, x, z, bocasPerto(x, z));
     return [f[0] * f[2], f[1] * f[2]];
   }
@@ -1613,7 +1614,8 @@ function quadroDoPerigo(dt: number): void {
   const l = localDe(corpo.pos);
   const golpe = perigoView.quadro(dt, {
     x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
-    escondido: profundidadeAguaEm(l.x, l.y) >= PROF_NADO,
+    // Sem dar pé para ELA (o filhote nada antes), como em `nadando`.
+    escondido: profundidadeAguaDela(l.x, l.y) >= profNadoDela(),
     // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.
     corridaMax: corridaMaxima(corpo.velocidade, sobrevivencia.fatorCorrida(), (acoesJson as { sprint?: { fator?: number } }).sprint?.fator ?? 1.7, PX),
     // E4b-2: as saídas — o abrigo, a água e a ponte, o porte da fase e o fruto marcado (o que ela cede).
@@ -1990,10 +1992,13 @@ function nadando(): boolean {
 }
 
 /** A água que o corpo sente ao andar e pular (`Mundo.agua`), em px da sim: nadando, vale a superfície, não o leito. */
+/** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
+const LAMINA_SUSTENTA = 0.1;
 const aguaDoCorpo: AguaDoCorpo = {
+  // O fio que escorre pela parede da cratera não leva o peso dela.
   lamina: (p) => {
-    const y = laminaEm(origemMundo.x + p.x / PX, origemMundo.y + p.y / PX);
-    return y === -Infinity ? null : y;
+    const x = origemMundo.x + p.x / PX, z = origemMundo.y + p.y / PX;
+    return profundidadeAguaEm(x, z) >= LAMINA_SUSTENTA ? laminaEm(x, z) : null;
   },
   profNado: () => (correSobreAgua() ? 0 : profNadoDela()),
 };
@@ -2703,13 +2708,18 @@ document.getElementById('testePantano')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mapaJanela) return;
   const aqui = paraCena(corpo.pos), semente = mapaJanela.semente;
-  const p = pantanoPerto((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
-  if (!p) {
-    b.textContent = 'LEVAR A UM PÂNTANO: NENHUM ATÉ 600 M';
-    return;
-  }
-  porNoPonto(p[0], p[1]);
-  b.textContent = `LEVAR A UM PÂNTANO: ${Math.round(Math.hypot(p[0] - aqui.x, p[1] - aqui.z))} M`;
+  // A busca vai longe e pode levar um segundo: o rótulo avisa antes.
+  b.textContent = 'LEVAR A UM PÂNTANO: PROCURANDO…';
+  setTimeout(() => {
+    if (!corpo) return;
+    const p = pantanoPerto((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
+    if (!p) {
+      b.textContent = 'LEVAR A UM PÂNTANO: NENHUM ATÉ 600 M';
+      return;
+    }
+    porNoPonto(p[0], p[1]);
+    b.textContent = `LEVAR A UM PÂNTANO: ${Math.round(Math.hypot(p[0] - aqui.x, p[1] - aqui.z))} M`;
+  }, 60);
 });
 // M0/B54/MA1 (TELEPORTE › LUGARES): o pé do paredão gigante, a borda dele, o cume e a rampa de subida, um por toque.
 const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME' } as const;

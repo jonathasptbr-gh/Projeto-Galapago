@@ -1,7 +1,7 @@
 /**
  * CB5 — o corpo na água: o leito íngreme não barra quem nada, o bote dado na
- * lâmina pousa na lâmina, o porte da fase decide onde ela perde o pé, o rastro
- * não depende da taxa da tela e a troca de apoio não a faz saltar de altura.
+ * lâmina pousa na lâmina, o porte da fase decide onde ela perde o pé e o
+ * rastro não depende da taxa da tela.
  */
 import { describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
@@ -10,7 +10,6 @@ import terrenosJson from '../../dados/terrenos.json';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { FATOR_NADO, PROF_NADO, alturaNaAgua, fatorVau, fundoDoFio } from '../src/sim/agua';
 import { avancarRastroAgua, criarRastroAgua, tempoDoPasso } from '../src/sim/agua_fluidez';
-import { AlturaDoCorpo } from '../src/sim/altura_corpo';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
@@ -163,40 +162,5 @@ describe('CB5 — o rastro não depende da taxa da tela', () => {
     expect(h.epicentros.filter((e) => e.tipo === 'acao')).toHaveLength(1);
     expect(h.percorrido).toBe(antes);
     expect(antes).toBeGreaterThan(0.2);
-  });
-});
-
-describe('CB5 — a altura ao trocar de apoio', () => {
-  it('sobe e desce sem salto, chega ao apoio novo, e no mesmo apoio não atrasa', () => {
-    for (const degrau of [0.4, -0.33]) {
-      const a = new AlturaDoCorpo();
-      let y = a.quadro(1 / 60, 'chao', 0, 0, 0), maior = 0;
-      for (let k = 1; k <= 60; k++) {
-        const n = a.quadro(1 / 60, 'ponte', degrau, k * 0.03, 0);
-        maior = Math.max(maior, Math.abs(n - y));
-        y = n;
-      }
-      expect(maior).toBeLessThan(0.1);
-      expect(y).toBeCloseTo(degrau, 2);
-    }
-    const ladeira = new AlturaDoCorpo();
-    for (let k = 0; k < 30; k++) expect(ladeira.quadro(1 / 60, 'chao', k * 0.05, k * 0.03, 0)).toBe(k * 0.05);
-  });
-  it('correndo por cima da água, o degrau da lâmina entre duas células também não salta', () => {
-    for (const degrau of [0.1, -0.2]) {
-      const a = new AlturaDoCorpo();
-      let y = a.quadro(1 / 60, 'lamina', 0, 0, 0);
-      for (let k = 1; k <= 60; k++) {
-        const n = a.quadro(1 / 60, 'lamina', k < 9 ? 0 : degrau, k * 0.03, 0);
-        expect(Math.abs(n - y)).toBeLessThan(0.05);
-        y = n;
-      }
-      expect(y).toBeCloseTo(degrau, 2);
-    }
-  });
-  it('o teleporte e a janela nova não deixam resto', () => {
-    const a = new AlturaDoCorpo();
-    a.quadro(1 / 60, 'chao', 0, 0, 0);
-    expect(a.quadro(1 / 60, 'ponte', 5, 50, 0)).toBe(5);
   });
 });

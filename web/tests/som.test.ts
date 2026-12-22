@@ -109,6 +109,15 @@ describe('AU1 — volume pela distância', () => {
       expect(molhado.corrente).toBeCloseTo(seco.corrente, 9);
       expect(ouvir(() => 0.06, () => 0, 0, 0)).toBeNull();
     });
+    it('a chuva que desce a encosta depressa não é rio, e reler as correntes não cala o som', () => {
+      const filme = (x: number, z: number): number => rio(0)(x, z) || 0.04;
+      expect(ouvir(() => 0.04, () => 1, 0, 0)).toBeNull();
+      const e = new EscutaDaAgua(24), lago = (x: number): number => (x < 2 ? 0.4 : 0);
+      const agua = (x: number, z: number): number => Math.max(filme(x, z), lago(x));
+      for (let k = 0; k < 40; k++) e.ouvir(agua, corrente(0), -8, 0, VOZ, D);
+      const v = e.ouvir(agua, corrente(0), -8, 0, VOZ, D)!;
+      for (let k = 0; k < 200; k++) expect(e.ouvir(agua, corrente(0), -8, 0, VOZ, D)).toEqual(v);
+    });
     it('o lago soa parado, e a água pequena soa menos', () => {
       const lago = ouvir((x) => (x > 4 ? 0.4 : 0), () => 0, 0, 0)!;
       const pocinha = ouvir((x, z) => (Math.hypot(x - 5, z) < 1 ? 0.4 : 0), () => 0, 0, 0)!;

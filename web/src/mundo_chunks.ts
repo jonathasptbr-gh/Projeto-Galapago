@@ -46,6 +46,7 @@ import {
 import { criarChao, type Chao } from './chao_view';
 import { configurarEstiloAgua, copiarFundoAgua, ligarSplatAgua, materialAguaRasa } from './agua_relevo_view';
 import { lerVolume } from './sim/relevo';
+import { velocidadeCorrenteza } from './sim/agua_fluidez';
 import {
   criarSistemaGrama,
   type CamadasGrama,
@@ -538,86 +539,106 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}, estatico?
   return agua;
 }
 
-/**
- * O trecho que os selos soltariam sem nenhuma célula fixa de montante é o
- * começo do rio: solto inteiro, ele perde a fonte e seca. A célula mais alta
- * dele, se nenhum selo mexeu no chão dela, segue fixa e alimenta o resto. Só
- * em água que corre: a lagoa solta não tem de onde encher.
- */
-function nascentesQueFicam(agua: Agua, mapa: MapaGerado, selos: readonly EdicaoRelevo[]): Set<number> {
-  const L = mapa.largura, ficam = new Set<number>(), visto = new Set<number>();
-  const mexidas = new Set(selos.flatMap((e) => celulasDoSelo(e)).map(([x, z]) => `${x},${z}`));
-  const nivel = (i: number): number => agua.chao[i] + agua.agua[i];
-  const solta = (x: number, z: number): boolean =>
-    !agua.rios.has(z * L + x) || trechoSolto(selos, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5);
-  for (let i0 = 0; i0 < L * mapa.altura; i0++) {
-    const x0 = i0 % L, z0 = (i0 - x0) / L;
-    if (!agua.rios.has(i0) || mapa.celulas[z0]?.[x0] !== '~' || visto.has(i0) || !solta(x0, z0)) continue;
-    visto.add(i0);
-    const fila = [i0];
-    let temFonte = false, alta = -1;
-    for (let k = 0; k < fila.length; k++) {
-      const i = fila[k], x = i % L, z = (i - x) / L;
-      if (agua.rios.has(i) && Math.hypot(agua.fluxo[i].x, agua.fluxo[i].y) > 0
-        && !mexidas.has(`${mapa.origem[0] + x},${mapa.origem[1] + z}`) && (alta < 0 || nivel(i) > nivel(alta))) alta = i;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-        const nx = x + dx, nz = z + dz, j = nz * L + nx;
-        if (mapa.celulas[nz]?.[nx] !== '~' || j === i) continue;
-        if (!solta(nx, nz)) temFonte ||= nivel(j) >= nivel(i) - 1e-4;
-        else if (!visto.has(j)) {
-          visto.add(j);
-          fila.push(j);
-        }
-      }
-    }
-    if (!temFonte && alta >= 0) ficam.add(alta);
-  }
-  return ficam;
-}
+/** Fundura (u) que uma célula fixa precisa ter para ser fonte do trecho solto. */
+const FONTE_MIN = 0.03;
+
+/** O rio do MAPA numa célula `~`: nível, rumo e velocidade (não mudam com os selos) e a fundura sobre o chão de agora. */
+interface RioDaCelula { nivel: number; dir: { x: number; y: number }; vel: number; prof: number }
 
 /**
  * RIO INTERATIVO (2026-12-04): as células fixas (`~`) a até `raioSoltura` de
  * um selo viram água comum da grade, com a profundidade que tinham; as fixas
  * vizinhas delas viram fronteira que alimenta e sorve (o rio de fora continua
- * entrando e saindo). Puro em função dos selos: janela nova, Worker e save
- * chegam ao mesmo trecho solto. Devolve quantas células soltou.
+ * entrando e saindo).
+ *
+ * O trecho que ficaria sem nenhuma fixa de montante com água é o começo do rio:
+ * solto inteiro, ele seca. A célula mais alta dele segue fixa, no nível do rio,
+ * e alimenta o resto. Só em água que corre: a lagoa solta não tem de onde encher.
+ *
+ * Função de TODOS os selos do campo e do rio do mapa: a cratera ao vivo, a
+ * janela nova e o save chegam ao mesmo trecho e às mesmas fontes, em qualquer
+ * ordem de crateras. Devolve quantas células soltou.
  */
 export function soltarTrechos(agua: Agua, mapa: MapaGerado, selos: readonly EdicaoRelevo[]): number {
   if (!selos.length) return 0;
+  const L = mapa.largura, [ox, oz] = mapa.origem;
   const ehAgua = (x: number, z: number): boolean => mapa.celulas[z]?.[x] === '~';
-  const nascentes = nascentesQueFicam(agua, mapa, selos);
-  const soltas: Array<{ c: Vec2i; nivel: number }> = [];
-  for (let z = 0; z < mapa.altura; z++) {
-    for (let x = 0; x < mapa.largura; x++) {
-      if (mapa.celulas[z]?.[x] !== '~') continue;
-      if (!trechoSolto(selos, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5)) continue;
-      const c: Vec2i = { x, y: z };
-      const i = agua.indice(c);
-      if (nascentes.has(i)) continue;
-      // O nível fixo que a célula tinha (antes de soltar): decide a corrente.
-      const nivel = agua.chao[i] + agua.agua[i];
-      if (agua.soltar(c)) soltas.push({ c, nivel });
+  const cavadas = new Set(selos.flatMap((e) => celulasDoSelo(e))
+    .filter(([x, z]) => x >= ox && x < ox + L && z >= oz && z < oz + mapa.altura).map(([x, z]) => (z - oz) * L + x - ox));
+  const chaoDe = (i: number): number =>
+    cavadas.has(i) && mapa.relevo ? chaoMedioDaCelula(mapa.relevo, ox + (i % L), oz + Math.floor(i / L)) : agua.chao[i];
+  const rios = new Map<number, RioDaCelula>();
+  const rio = (i: number): RioDaCelula => {
+    let r = rios.get(i);
+    if (!r) {
+      const a = aguaFixaEm(ox + (i % L) + 0.5, oz + Math.floor(i / L) + 0.5, mapa.semente);
+      r = a
+        ? { nivel: a.nivel, dir: a.direcao, vel: velocidadeCorrenteza(a.declive, a.tipo), prof: a.nivel - chaoDe(i) }
+        : { nivel: -Infinity, dir: { x: 0, y: 1 }, vel: 0, prof: 0 };
+      rios.set(i, r);
     }
+    return r;
+  };
+  const solto = new Set<number>();
+  for (let z = 0; z < mapa.altura; z++) for (let x = 0; x < L; x++) {
+    if (ehAgua(x, z) && trechoSolto(selos, ox + x + 0.5, oz + z + 0.5)) solto.add(z * L + x);
+  }
+  // A fixa sem água não dá nem passa água.
+  const molhada = (x: number, z: number): boolean => ehAgua(x, z) && (solto.has(z * L + x) || rio(z * L + x).prof >= FONTE_MIN);
+  // As vizinhas de onde a água passa: pelos lados e, no riacho estreito em
+  // diagonal, pela quina (a célula seguinte dele só encosta por ela).
+  const vizinhas = (i: number): Array<{ j: number; quina: boolean }> => {
+    const x = i % L, z = (i - x) / L, v: Array<{ j: number; quina: boolean }> = [];
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if ((!dx && !dz) || !molhada(x + dx, z + dz)) continue;
+      const quina = dx !== 0 && dz !== 0;
+      if (!quina || (!molhada(x + dx, z) && !molhada(x, z + dz))) v.push({ j: (z + dz) * L + x + dx, quina });
+    }
+    return v;
+  };
+  // As nascentes, trecho a trecho.
+  const nascentes: number[] = [], visto = new Set<number>();
+  for (const i0 of solto) {
+    if (visto.has(i0)) continue;
+    visto.add(i0);
+    const fila = [i0];
+    let fonteAlta = -Infinity, alta = -1;
+    for (let k = 0; k < fila.length; k++) {
+      const i = fila[k], r = rio(i);
+      if (r.vel > 0 && r.prof >= FONTE_MIN && (alta < 0 || r.nivel > rio(alta).nivel)) alta = i;
+      for (const { j } of vizinhas(i)) {
+        if (!solto.has(j)) {
+          if (rio(j).nivel >= r.nivel - 1e-4) fonteAlta = Math.max(fonteAlta, rio(j).nivel);
+        } else if (!visto.has(j)) {
+          visto.add(j);
+          fila.push(j);
+        }
+      }
+    }
+    // A fixa mais baixa que o topo do trecho está rio abaixo: não o enche.
+    if (alta >= 0 && fonteAlta < rio(alta).nivel - FONTE_MIN) nascentes.push(alta);
+  }
+  let n = 0;
+  const cel = (i: number): Vec2i => ({ x: i % L, y: Math.floor(i / L) });
+  for (const i of solto) if (!nascentes.includes(i) && agua.soltar(cel(i))) n++;
+  for (const i of nascentes) {
+    // Um selo anterior pode tê-la soltado, ou este ter cavado o chão dela.
+    if (agua.rios.has(i) && agua.chao[i] === Math.fround(chaoDe(i))) continue;
+    const r = rio(i);
+    agua.soltar(cel(i));
+    agua.alterarChao(cel(i), chaoDe(i));
+    agua.rio(cel(i), r.prof, r.dir, r.vel, true);
   }
   // Fronteira: só a fixa de MONTANTE (ou do mesmo nível, como o lago) alimenta;
   // a de jusante só sorve. Assim um aterro no leito corta a água abaixo dele.
-  for (const { c, nivel } of soltas) {
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const v = { x: c.x + dx, y: c.y + dz };
-      if (!agua.dentro(v)) continue;
-      const j = agua.indice(v);
-      if (agua.rios.has(j) && agua.chao[j] + agua.agua[j] >= nivel - 1e-4) agua.alimentar(v);
-    }
-    // O riacho estreito em diagonal: a célula seguinte dele só encosta pela quina.
-    for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const v = { x: c.x + dx, y: c.y + dz };
-      if (!ehAgua(v.x, v.y) || ehAgua(c.x + dx, c.y) || ehAgua(c.x, c.y + dz)) continue;
-      const j = agua.indice(v);
-      if (agua.rios.has(j) && agua.chao[j] + agua.agua[j] >= nivel - 1e-4) agua.alimentar(v);
-      agua.ligarQuina(c, v);
+  for (const i of solto) {
+    if (agua.rios.has(i)) continue;
+    for (const { j, quina } of vizinhas(i)) {
+      if (agua.rios.has(j) && rio(j).nivel >= rio(i).nivel - 1e-4) agua.alimentar(cel(j));
+      if (quina) agua.ligarQuina(cel(i), cel(j));
     }
   }
-  return soltas.length;
+  return n;
 }
 
 /**
@@ -633,7 +654,7 @@ export function aguaSobreSelo(agua: Agua, mapa: MapaGerado, selo: EdicaoRelevo):
   if (!relevo) return 0;
   // Rio interativo: o trecho em volta do selo solta antes, para o chão novo
   // valer também sob a água que era fixa.
-  soltarTrechos(agua, mapa, [selo]);
+  soltarTrechos(agua, mapa, (relevo as CampoEditavel).selos ?? [selo]);
   let n = 0;
   const mudadas: Vec2i[] = [];
   for (const [wx, wz] of celulasDoSelo(selo)) {
