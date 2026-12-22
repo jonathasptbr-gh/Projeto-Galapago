@@ -3,6 +3,7 @@
 # manual. Opcional: nada no gate depende disto. Uso:
 #   tools/captura.sh [--local] [--semente N] [--saida arq.png] [--espera ms]
 #                    [--largura px] [--altura px] [--url URL] [--qualidade alta|media|baixa]
+#                    [--lobo X,Z]             (o lobo vai a esse ponto do mundo)
 #                    [--na-agua] [--zoom F]   (lobo no lago mais próximo; F<1 aproxima a câmera)
 #                    [--cheia F]              (cheia A7e em F, 0..1: rios e lagos F × 15 cm acima)
 #                    [--estacao N]            (0 primavera … 3 inverno: dia 14 da estação, 11 h)
@@ -18,7 +19,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-case " $* " in *" -h "*|*" --help "*) sed -n '2,14p' "$0"; exit 0 ;; esac
+case " $* " in *" -h "*|*" --help "*) sed -n '2,17p' "$0"; exit 0 ;; esac
 
 fonte=tools/captura/jitfix.c
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/galapago-captura"
