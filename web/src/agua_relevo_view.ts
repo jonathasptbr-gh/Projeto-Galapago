@@ -33,7 +33,7 @@ import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { OTIM } from './otim';
 import { comChavesDaAgua, definesDaAgua, texturaDaCaustica } from './agua_medicao';
-import { comContornoNaLinha } from './agua_contorno_linha';
+import { LACO_ANTIGO_HOJE, LACO_ANTIGO_LINHA } from './agua_contorno_linha';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -1046,50 +1046,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       }
       for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
         if (float(k) >= uAguaObstN) break;
-        // ANTIGO: o círculo (x, z, raio) vem em uAguaObstSeg.xy e uAguaObstFlu.w.
-        vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);
-        vec2 rel0 = vAguaXZ - o.xy;
-        // A8c: no rio o obstáculo deixa rastro levado pela corrente. aoLongo
-        // > 0 é rio abaixo; o rastro cresce com a velocidade.
-        float corre = rio * clamp(vel, 0.0, 1.2);
-        float aoLongo = dot(rel0, dirF);
-        float atravessa = dot(rel0, vec2(-dirF.y, dirF.x));
-        float compRastro = o.z * (1.5 + 4.0 * corre);
-        float d0 = length(rel0) - o.z;
-        // Rejeição antes das exponenciais: fora do anel (0,9 u) e fora da
-        // faixa do rastro não há nada a desenhar.
-        bool noRastro = corre > 0.05 && aoLongo > 0.0 && aoLongo < compRastro + 0.4 && abs(atravessa) < o.z * 2.2 + 0.3;
-        if (d0 > 0.9 && !noRastro) continue;
-        // Anéis (lago e remanso), achatados corrente abaixo no rio.
-        vec2 rel = rel0 - dirF * max(aoLongo, 0.0) * 0.65 * corre;
-        float d = length(rel) - o.z;
-        float contato = exp(-(d0 / 0.05) * (d0 / 0.05));
-        float aneis = aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - 0.6 * clamp(corre, 0.0, 1.0));
-        // Almofada rio acima: a água sobe contra a pedra (mais larga com a correnteza).
-        float larg = 0.05 + 0.12 * corre;
-        float almofada = exp(-(d0 / larg) * (d0 / larg)) * smoothstep(0.0, -o.z, aoLongo) * corre;
-        float esp = max(contato * 0.75, max(aneis, almofada * 0.7));
-        if (noRastro) {
-          float q = aoLongo / compRastro;
-          // Abre rio abaixo e as duas linhas de cisalhamento (bordas) espumam mais.
-          float meia = o.z * (0.75 + 0.6 * q);
-          float lateral = abs(atravessa) / meia;
-          float corpoRastro = exp(-lateral * lateral * 1.6);
-          float cisalha = exp(-(lateral - 1.0) * (lateral - 1.0) * 9.0);
-          // Espuma levada: o ruído corre com a água (material = ponto − v·t).
-          vec2 material = vAguaXZ - dirF * vel * uAguaTempo * 0.9;
-          float r = aguaRuidoF(material * vec2(3.5) + o.xy) * 0.6 + aguaRuidoF(material * 9.0 + o.xy * 1.7) * 0.4;
-          float quebra = smoothstep(0.38 + 0.3 * q, 0.7 + 0.2 * q, r);
-          float some = (1.0 - smoothstep(0.55, 1.0, q)) * smoothstep(-0.1, 0.25, aoLongo);
-          float rastro = max(corpoRastro * 0.45, cisalha * 0.7) * quebra * some * clamp(corre * 1.6, 0.0, 1.0);
-          esp = max(esp, rastro);
-          // Ondulação na superfície: cristas em V que descem com a água.
-          float crista = sin((aoLongo - vel * uAguaTempo * 0.9) * 9.0 + lateral * 2.0);
-          aguaRastroInclinacao += dirF * crista * cisalha * some * corre * 0.03;
-        }
-        espumaFluxo = max(espumaFluxo, esp);
-      }
-      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
+${OTIM.aguaContornoLinha ? LACO_ANTIGO_LINHA : LACO_ANTIGO_HOJE}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
     }
     // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
     // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
@@ -1240,8 +1197,6 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       );
     // AC16: as chaves de medição (`agua_medicao`) entram como #define no começo.
     shader.fragmentShader = definesDaAgua(poca) + shader.fragmentShader;
-    // AG1b: o contorno na linha d'água (escolha, desligada: o mesmo texto).
-    shader.fragmentShader = comContornoNaLinha(shader.fragmentShader);
     if (OTIM.aguaCausticaNova) luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
   comChavesDaAgua(material, poca);

@@ -8,14 +8,13 @@
  * de raio r onde a superfície corta a pedra ou o tronco (`sim/agua_esteira`:
  * `secaoPedra`, `secaoTronco`) — e a espuma, o anel e o V levam a força pela
  * parte de fora (|fl.xy|, 0..1). É o desenho do AG1 (b025d2f), revertido no
- * acf498b. Desligada, o texto do programa é byte a byte o de hoje: a troca
- * é feita no JS, no `onBeforeCompile`, e não por `#ifdef` (o teste
- * `ag1b_contorno_linha` confere o hash do fragmento). Espelho sem ruído:
- * `sim/agua_esteira`, `contornoAntigoEm`.
+ * acf498b. O `agua_relevo_view` põe um dos dois laços no fragmento ao montar
+ * o programa, sem `#ifdef`: desligada, o texto não traz nada da opção (o teste
+ * `ag1b_contorno_linha` confere o hash). Espelho sem ruído: `sim/agua_esteira`,
+ * `contornoAntigoEm`.
  */
-import { OTIM } from './otim';
 
-/** O laço do ANTIGO de hoje (o círculo), exatamente como está no fragmento da lâmina. */
+/** O laço do ANTIGO de hoje: o círculo. */
 export const LACO_ANTIGO_HOJE = `        // ANTIGO: o círculo (x, z, raio) vem em uAguaObstSeg.xy e uAguaObstFlu.w.
         vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);
         vec2 rel0 = vAguaXZ - o.xy;
@@ -121,15 +120,3 @@ export const LACO_ANTIGO_LINHA = `        // ANTIGO com o CONTORNO NA LINHA D'Á
         espumaFluxo = max(espumaFluxo, esp);
       }
 `;
-
-/**
- * O fragmento com o contorno na linha d'água quando a chave está ligada; sem
- * ela, o mesmo texto. O laço de hoje tem de aparecer uma vez só: se o
- * fragmento mudar e o trecho sumir, falha alto (o teste pega antes do CI).
- */
-export function comContornoNaLinha(frag: string): string {
-  if (!OTIM.aguaContornoLinha) return frag;
-  const i = frag.indexOf(LACO_ANTIGO_HOJE);
-  if (i < 0 || frag.indexOf(LACO_ANTIGO_HOJE, i + 1) >= 0) throw new Error('AG1b: o laço do ANTIGO mudou no fragmento da água');
-  return frag.slice(0, i) + LACO_ANTIGO_LINHA + frag.slice(i + LACO_ANTIGO_HOJE.length);
-}

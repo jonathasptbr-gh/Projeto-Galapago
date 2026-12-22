@@ -473,8 +473,8 @@ lago). Volta como **CONTORNO NA LINHA D'ÁGUA** em ⚙ › TESTES DA VERSÃO
 (`OTIM.aguaContornoLinha`, `?contornoLinha=1`), **desligada por padrão**.
 
 - Ligada, [`agua_contorno_linha.ts`](../../web/src/agua_contorno_linha.ts)
-  troca no JS (no `onBeforeCompile`) o laço dos obstáculos do ANTIGO pelo do
-  AG1: a cápsula da seção (`secaoPedra`: domo cortado no nível, raio
+  dá ao fragmento, no `onBeforeCompile`, o laço dos obstáculos do AG1 no lugar
+  do ANTIGO: a cápsula da seção (`secaoPedra`: domo cortado no nível, raio
   √(R²−h²); `secaoTronco`: o trecho que cruza a água) e a força pela parte de
   fora no tamanho de `uAguaObstFlu.xy`; `obstaculosDoModo(…, linha)` deixa de
   fora o objeto sem seção e o inteiro submerso; a chave de programa ganha
