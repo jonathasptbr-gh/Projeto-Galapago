@@ -21,7 +21,8 @@
 import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
-import { celulasDoAnel, entre, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { desenhoDaAgua } from './agua_editada';
+import { DEFS_MICRO, celulasDoAnel, entre, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
@@ -233,7 +234,7 @@ export function corFolhagem(estacao: number, h: number, defs: DefsCena = DEFS_CE
 }
 
 /** `tronco`: lido quando um esquilo o pede; `undefined` ainda não. */
-interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: TroncoCena | null | undefined }
+interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: TroncoCena | null | undefined; agua: number }
 
 /**
  * Os seres e as manchas em volta da criatura. `passo` a cada quadro; `refazer`
@@ -266,12 +267,15 @@ export class CenarioVivo {
 
   private celula(mapa: Map<string, CelulaCena>, i: number, k: number, cel: number, sal: number, m: MundoCena): CelulaCena {
     const chave = `${i},${k}`;
-    let c = mapa.get(chave);
-    if (c) return c;
+    const antes = mapa.get(chave);
+    // B63: a cratera ou o aterro mudou a água dali: o lugar é outro (e a mancha dele também).
+    const agua = desenhoDaAgua(m, i, k, cel, DEFS_MICRO.populacao.raso_max);
+    if (antes && antes.agua === agua) return antes;
+    if (antes && mapa === this.celulasMancha) for (let e = 0; e < 4; e++) this.manchas.delete(`${chave},${e}`);
     const x = (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 1))) * cel;
     const z = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 2))) * cel;
     const hab = habitatEm(m, x, z);
-    c = { hab, bioma: hab ? m.bioma(x, z) : 'oceano', x, z, tronco: undefined };
+    const c: CelulaCena = { hab, bioma: hab ? m.bioma(x, z) : 'oceano', x, z, tronco: antes?.tronco, agua };
     if (mapa.size > 4000) mapa.clear();
     mapa.set(chave, c);
     return c;
