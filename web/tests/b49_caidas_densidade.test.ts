@@ -13,13 +13,13 @@ import { floraDoJogo } from './apoio/flora';
  * não aparecia — nascia na altura do capim (0,05–0,6 u) e sumia no tapete;
  * (b) caídas e troncos no rio em excesso, e a ponte deve ser rara. A
  * densidade mora em `dados/caidas.json`. Medido na semente 42, 3×3 janelas
- * em volta do início (0,058 km²): antes 133 caídas no chão, 24 no rio, 42
+ * em volta de (96, 144) (0,058 km²): antes 133 caídas no chão, 24 no rio, 42
  * pontes.
  */
 // Só as árvores: as plantas da F2 não mudam as caídas e encarecem as 9 janelas.
 const RESUMO = resumoDaFlora(floraDoJogo({ estilo: false }));
 const S = 42;
-/** As 3×3 janelas de 80 u em volta da janela do início (96, 144). */
+/** As 3×3 janelas de 80 u em volta da de canto (96, 144), que não é a do início. */
 const JANELAS: ReadonlyArray<[number, number]> = [];
 for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) (JANELAS as Array<[number, number]>).push([96 + 80 * i, 144 + 80 * j]);
 const AREA_KM2 = (3 * 80) ** 2 / 1e6;
@@ -65,7 +65,7 @@ describe('B49 — os números num bloco de dados', () => {
   });
 
   it('caidaSeriaPonte: o tronco que cruza a água é ponte; no seco, não', () => {
-    // Um ponto na água e um no seco, perto do início.
+    // Um ponto na água e um no seco, a partir de (96, 144).
     let molhado: [number, number] | null = null, seco: [number, number] | null = null;
     for (let x = 96; x < 256 && !(molhado && seco); x += 1) for (let z = 144; z < 304; z += 1) {
       const b = aguaComBordaEm(x, z, S).borda;
@@ -79,7 +79,7 @@ describe('B49 — os números num bloco de dados', () => {
   });
 });
 
-describe('B49 — a densidade na semente 42 (3×3 janelas em volta do início)', () => {
+describe('B49 — a densidade na semente 42 (3×3 janelas em volta de (96, 144))', () => {
   it.each(JANELAS)('janela %i,%i: caídas de 0 a 12, troncos no rio até 5, pontes até 5', (ox, oz) => {
     const c = contar(ox, oz);
     expect(c.recentes + c.antigas).toBeLessThanOrEqual(12);
@@ -116,16 +116,16 @@ describe('B49 — a densidade na semente 42 (3×3 janelas em volta do início)',
 });
 
 describe('B49 — os botões LEVAR À… seguem achando alvo', () => {
-  const inicio = { x: 96 + 40, z: 144 + 40 };
+  const meio = { x: 96 + 40, z: 144 + 40 };
 
-  it('a janela do início tem uma recente e uma antiga', () => {
+  it('a janela de canto (96, 144) tem uma recente e uma antiga', () => {
     const fl = contar(96, 144).floras.flatMap((f) => f.caidas);
-    expect(caidaMaisPerto(fl, inicio.x, inicio.z, 'recente')).not.toBeNull();
-    expect(caidaMaisPerto(fl, inicio.x, inicio.z, 'antiga')).not.toBeNull();
+    expect(caidaMaisPerto(fl, meio.x, meio.z, 'recente')).not.toBeNull();
+    expect(caidaMaisPerto(fl, meio.x, meio.z, 'antiga')).not.toBeNull();
   });
 
   it.each(['recente', 'antiga', 'ponte'] as const)('além da janela (%s): a regra do mapa dá um candidato, e a janela lá tem uma de fato', (tipo) => {
-    // De longe do início, onde a janela pode não ter nenhuma.
+    // De longe dali, onde a janela pode não ter nenhuma.
     const de = { x: 520, z: -340 };
     const p = caidaProvavel(de.x, de.z, S, tipo, DENSIDADE_SUB_BOSQUE_JOGO);
     expect(p).not.toBeNull();
