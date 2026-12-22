@@ -1004,6 +1004,8 @@ export function criarSobrevivencia(opts: {
       corpo.bloqueio.pular = !!b?.pular;
       // E3b: exausta, ela anda sozinha até a copa (a rota é dela, não do jogador).
       corpo.bloqueio.quieta = !!b?.semControle && !abrigo;
+      // B69: o passeio contaria como andar, e andar acorda.
+      corpo.bloqueio.passeio = on && dormindo;
       // Apagada, a rota (ou o traço ao vivo) não vale: ela ignora o comando.
       if (b?.semControle && !abrigo && corpo.emRota()) corpo.cancelarRota();
     },
