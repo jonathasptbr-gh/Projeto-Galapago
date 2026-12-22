@@ -51,7 +51,8 @@ const EU = 'e'.repeat(40), NOVO = 'b'.repeat(40), VELHO = 'a'.repeat(40);
 /** Roda o script contra `rotas` (caminho sem query → JSON); devolve a saída escrita e o código. */
 async function ordem(rotas) {
   const servidor = http.createServer((req, res) => {
-    const corpo = rotas[req.url.split('?')[0].replace('/repos/dono/jogo/', '')];
+    let corpo = rotas[req.url.split('?')[0].replace('/repos/dono/jogo/', '')];
+    if (typeof corpo === 'function') corpo = corpo();
     res.writeHead(corpo === 500 ? 500 : corpo === undefined ? 404 : 200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(corpo ?? {}));
   });
@@ -92,6 +93,12 @@ test('ordem: descendente que falhou ou ainda espera não segura a publicação',
     [`compare/${EU}...${NOVO}`]: { status: 'ahead' },
     'deployments/2/statuses': [{ state: 'failure' }, { state: 'in_progress' }],
   });
+  assert.deepEqual(r, { status: 0, saida: 'publicar=sim' });
+});
+
+test('ordem: uma falha passageira da API não derruba o job', async () => {
+  let n = 0;
+  const r = await ordem({ deployments: () => (++n < 3 ? 500 : []) });
   assert.deepEqual(r, { status: 0, saida: 'publicar=sim' });
 });
 
