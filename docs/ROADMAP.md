@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** [confiabilidade](estudos/confiabilidade/README.md), lote 3, o último (cópias e testes). Depois: LR1, LR2 e os bugs. Um mês após o lote 3, varredura de prova (até US$ 50).
+- **Em andamento:** [confiabilidade](estudos/confiabilidade/README.md), lote 3; caça a bugs; B53, B57, B59 e B60; B61 a B64, B67 e B69. Os bugs publicam depois do lote 3; em seguida, LR1 e LR2. Um mês após o lote 3, varredura de prova (até US$ 50).
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 - Sem sessão: o operador joga o esqueleto (E6).
 
