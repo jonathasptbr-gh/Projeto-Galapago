@@ -1661,11 +1661,21 @@ function abalar(tipo: TipoAbalo, x: number, z: number): void {
 /** R18: o sopro do pulo lido na CPU pelos voadores (o mesmo da grama). */
 const soproMicro = new Float32Array(8);
 let rumoVentoMicro = { x: 1, y: 0 };
-/** R18: o vento que leva os voadores — a rajada no ponto (no rumo do vento) mais o sopro do pulo. */
+const pontoVentoMicro = { x: 0, y: 0 };
+const saidaVentoMicro = { x: 0, z: 0 };
+const SEM_SOPRO = { x: 0, z: 0 };
+/**
+ * R18: o vento que leva os voadores — a rajada no ponto (no rumo do vento) mais o sopro do pulo.
+ * Devolve sempre o mesmo objeto (vale até a próxima chamada).
+ */
 const ventoMicro: VentoMicro = (x, z) => {
-  const r = vento ? vento.rajada({ x, y: z }) : 0;
-  const s = soproMicro[5] > 0 ? soproEm(soproMicro, x, z) : { x: 0, z: 0 };
-  return { x: rumoVentoMicro.x * r + s.x, z: rumoVentoMicro.y * r + s.z };
+  pontoVentoMicro.x = x;
+  pontoVentoMicro.y = z;
+  const r = vento ? vento.rajada(pontoVentoMicro) : 0;
+  const s = soproMicro[5] > 0 ? soproEm(soproMicro, x, z) : SEM_SOPRO;
+  saidaVentoMicro.x = rumoVentoMicro.x * r + s.x;
+  saidaVentoMicro.z = rumoVentoMicro.y * r + s.z;
+  return saidaVentoMicro;
 };
 /** E3d: estação, noite, dias de jogo e a dieta (avança o relógio da microfauna: uma vez por quadro). */
 function contextoMicro(): ContextoMicro {

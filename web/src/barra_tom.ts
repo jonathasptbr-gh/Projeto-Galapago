@@ -52,7 +52,9 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
         lerS = LER_BIOMA_S;
         bioma = opts.bioma();
       }
-      atual = passoTom(atual, tomDoBioma(bioma, BARRA.tom), dt, BARRA.tom);
+      const novo = passoTom(atual, tomDoBioma(bioma, BARRA.tom), dt, BARRA.tom);
+      if (novo === atual) return;
+      atual = novo;
       pintar();
     },
   };

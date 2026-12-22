@@ -359,11 +359,14 @@ export function tomDoBioma(bioma: string | null, d: DefsTomBarra): TomBioma {
 
 /**
  * Um passo da transição: o tom atual anda para o alvo e assenta (~95 %) em
- * `transicao_s` segundos reais.
+ * `transicao_s` segundos reais. Assentado (nada muda no passo), devolve o
+ * próprio `atual`: quem chama pula a pintura pela identidade.
  */
 export function passoTom(atual: TomBioma, alvo: TomBioma, dt: number, d: DefsTomBarra): TomBioma {
   const k = 1 - Math.exp((-3 * Math.max(0, dt)) / Math.max(1e-3, d.transicao_s));
-  return misturarTom(atual, alvo, k);
+  const t = misturarTom(atual, alvo, k);
+  const igual = t.saturacao === atual.saturacao && t.brilho === atual.brilho && t.puxa === atual.puxa && t.matiz === atual.matiz;
+  return igual ? atual : t;
 }
 
 /** Todas as cores da barra no tom (com o claro e o escuro dos gradientes da FÍSICA). */

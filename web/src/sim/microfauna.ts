@@ -294,6 +294,7 @@ export function sorteioDaCelula(h: number, hab: Habitat, estacao: number, noite:
 
 const SAL = 0xe3d0;
 const ZERO = { x: 0, z: 0 } as const;
+const NENHUM: readonly string[] = [];
 const ang = (h: number): number => h * Math.PI * 2;
 
 /** Um comido: a espécie e onde (m, mundo). */
@@ -509,14 +510,18 @@ export class Microfauna {
     // R18c: a presença de cada espécie no clima (uma vez por quadro, suavizada).
     this.presenca.avancar(ESPECIES_MICRO, ctx.clima, dt);
     // R18: os abalos do quadro (pulo, bote, habilidades) antes do susto de sempre; o fogo queima.
-    for (const a of extra.abalos ?? []) this.abalo(a, j, ctx, m, comidos);
+    if (extra.abalos) for (const a of extra.abalos) this.abalo(a, j, ctx, m, comidos);
     // B51d: só com o anel inteiro lido (a abertura já reparte a leitura do mundo).
     if (this.anelLido) this.anteciparEsconderijo(j, m);
     const queimados = this.passoDoFogo(dt, m);
-    const fora = new Set<string>(queimados);
-    for (const c of comidos) fora.add(c.id);
+    // Quem já saiu neste quadro (quase sempre ninguém: sem conjunto).
+    let fora: Set<string> | null = null;
+    if (queimados.length || comidos.length) {
+      fora = new Set<string>(queimados);
+      for (const c of comidos) fora.add(c.id);
+    }
     for (const b of this.bichos.values()) {
-      if (fora.has(b.id)) continue;
+      if (fora !== null && fora.has(b.id)) continue;
       const d = this.defs.especies[b.esp];
       // R18: o vento leva o voador (a nuvem se desfaz) e, sem vento, ele volta para casa.
       let forte = 0;
@@ -1003,7 +1008,7 @@ export class Microfauna {
    * escondido (na toca, no junco), o da água e o pássaro no alto.
    * Devolve os ids queimados.
    */
-  private passoDoFogo(dt: number, m: MundoMicro): string[] {
+  private passoDoFogo(dt: number, m: MundoMicro): readonly string[] {
     const R = DEFS_REACAO;
     for (let i = this.fogos.length - 1; i >= 0; i--) if ((this.fogos[i].s -= dt) <= 0) this.fogos.splice(i, 1);
     let celulas = false;
@@ -1011,7 +1016,7 @@ export class Microfauna {
       this.fogoCelulasS = 0.25;
       celulas = true;
     }
-    if (!this.fogos.length && !celulas) return [];
+    if (!this.fogos.length && !celulas) return NENHUM;
     const out: string[] = [];
     for (const b of this.bichos.values()) {
       if (b.estado === 'escondido' || this.defs.especies[b.esp].captura === 'agua') continue;

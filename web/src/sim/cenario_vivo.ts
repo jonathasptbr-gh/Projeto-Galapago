@@ -489,7 +489,7 @@ export class CenarioVivo {
       this.refazS = this.defs.populacao.refaz_s;
       this.refazer(j.x, j.z, m, ctx);
     }
-    for (const a of extra.abalos ?? []) this.abalo(a);
+    if (extra.abalos) for (const a of extra.abalos) this.abalo(a);
     this.passoDoFogo(dt, m);
     const E = this.defs.esquilo;
     // R18c: a presença de cada espécie no clima (uma vez por quadro, suavizada).

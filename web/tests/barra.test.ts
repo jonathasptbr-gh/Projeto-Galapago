@@ -578,6 +578,17 @@ describe('R15 — tons pelo bioma e a barra no topo', () => {
     expect(o.saturacao).toBeGreaterThan(0.99);
   });
 
+  it('assentada, a transição devolve o mesmo tom (a barra não se repinta); trocando o alvo, volta a andar', () => {
+    const a = tomDoBioma('planicie', T), b = tomDoBioma('pantano', T);
+    expect(passoTom(a, a, 1 / 60, T)).toBe(a);
+    let t = a;
+    for (let s = 0; s < 20 * T.transicao_s; s += 1 / 60) t = passoTom(t, b, 1 / 60, T);
+    expect(passoTom(t, b, 1 / 60, T)).toBe(t);
+    const volta = passoTom(t, a, 1 / 60, T);
+    expect(volta).not.toBe(t);
+    expect(volta.saturacao).toBeGreaterThan(t.saturacao);
+  });
+
   it('as medidas do topo: da borda esquerda até o ⚙ (R15b, sem o cartão)', () => {
     // O CSS (variáveis postas por barra_tom.ts) põe a barra de
     // `esquerda_px` + `estado_px` × estados acesos até `direita_px` da borda.
