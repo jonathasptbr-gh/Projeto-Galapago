@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Particulas } from '../src/particulas_view';
 import { copasParaParticulas, gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { alturaVisivel } from '../src/sim/mapa/estatico_janela';
+import { alturaVisivel, copasDaJanela, copasDeBuffer } from '../src/sim/mapa/estatico_janela';
 import { distribuirFolhas, type CopaDaFolha } from '../src/sim/folhas_queda';
 import { AMBIENTE_NEUTRO, type Fogo } from '../src/sim/fogo';
 import { CopasDoFogo, fogoDaJanela } from '../src/sim/fogo_janela';
@@ -55,9 +55,9 @@ describe('folhas de outono nas árvores da janela', () => {
         expect(h).toBeGreaterThan(0);
         return `${dona[0].x},${dona[0].z}`;
       });
-      // Todas as árvores soltam folha, por igual.
+      // Todas as árvores que perdem a folha soltam, por igual (a conífera, não: B73).
       const agora = contar(donas);
-      expect(agora.size).toBe(copas.length);
+      expect(agora.size).toBe(copas.filter((c) => !c.perene).length);
       expect(Math.max(...agora.values()) - Math.min(...agora.values())).toBeLessThanOrEqual(1);
       if (antes.length) {
         // A janela andou: ficam no lugar todas as folhas que cabem na conta da árvore delas.
@@ -86,6 +86,32 @@ describe('folhas de outono nas árvores da janela', () => {
       expect(lado).toBeLessThan(0.6);
     }
     expect(b.filter((c, i) => c.x === a[i].x && c.z === a[i].z).length).toBeGreaterThan(250);
+  });
+
+  it.each([42, 7, 1234])('B73, semente %i: a conífera da serra não solta folha, e segue abrigando', (semente) => {
+    let vistas = 0;
+    for (const [dx, dz] of [[0, 0], [160, 0], [0, 160], [-160, 0], [0, -160], [320, 320], [-320, 320]]) {
+      const [ox, oz] = origemDoSelo(semente);
+      const mapa = gerarJanela(ox + dx, oz + dz, semente);
+      const veg = gerarVegetacaoDaJanela(mapa);
+      const copas = copasParaParticulas(veg, (x, z) => alturaVisivel(mapa, x, z));
+      const coniferas = new Set(veg.arvores.filter((a) => a.especieF1 === 'conifera').map((a) => `${a.x},${a.z}`));
+      vistas += coniferas.size;
+      // As copas do Worker chegam iguais, com a marca.
+      expect(copasDeBuffer(structuredClone(copasDaJanela(mapa, veg)))).toEqual(copas);
+      if (!coniferas.size) continue;
+      expect(distribuirFolhas(MAX, copas).filter((c) => coniferas.has(`${c.x},${c.z}`))).toEqual([]);
+      const p = new Particulas(new THREE.Scene(), particulasJson as never);
+      p.definirCopas(copas);
+      const c = copas.find((q) => coniferas.has(`${q.x},${q.z}`))!;
+      expect(p.coberturaEm(c.x, c.z)).toBeGreaterThan(0.5);
+      // No desenho: com uma árvore de folha ao lado, todas caem dela.
+      const outra = { ...c, x: c.x + 100, perene: false };
+      p.definirCopas([c, outra]);
+      const pe = (p.grupo.getObjectByName('particulas_folhas') as THREE.Points).geometry.getAttribute('position');
+      for (let i = 0; i < pe.count; i++) expect(Math.abs(pe.getX(i) - outra.x)).toBeLessThanOrEqual(outra.raio + 1e-3);
+    }
+    expect(vistas).toBeGreaterThan(0);
   });
 
   it('sem árvore na janela não há folha', () => {

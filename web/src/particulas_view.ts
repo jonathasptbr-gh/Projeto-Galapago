@@ -321,7 +321,7 @@ export class Particulas {
   /**
    * Troca as copas da janela: a chuva e a neve abafam sob elas e as folhas
    * caem delas. O `main` chama isto a cada deslocamento da janela e quando uma
-   * cratera tira árvores. As posições são de MUNDO, as mesmas do foco da câmera.
+   * cratera ou um aterro tira árvores ou mexe no pé delas. As posições são de MUNDO, as mesmas do foco da câmera.
    */
   definirCopas(lista: readonly CopaDaFolha[]): void {
     this.copas.length = 0;
@@ -333,6 +333,7 @@ export class Particulas {
         raio: Math.max(0, a.raio),
         topo: a.topo,
         chao: a.chao,
+        perene: a.perene,
       });
     }
     this.soltarFolhas();
