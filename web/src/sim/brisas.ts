@@ -26,6 +26,7 @@
  */
 
 import type { Vec2 } from './vec';
+import { smoothstep } from './rng';
 import { brisaViva, juntarVagas } from './vagas';
 
 /** Lado da célula (u). Cada célula tem no máximo uma brisa viva. */
@@ -56,15 +57,10 @@ export const BRISA_TRANCO = 0.9;
 export const BRISA_CAUDA = 4.5;
 export const BRISA_SOME = 1.0;
 
-/** Uma brisa viva: centro agora, força com o envelope (0..1). */
-export interface Brisa {
+/** Um sopro vivo, com a cauda (V2c): o centro agora, o pico da força (0..1) e o tempo desde o começo (s). */
+export interface Sopro {
   x: number;
   z: number;
-  forca: number;
-}
-
-/** Um sopro vivo com a cauda (V2c): a brisa, o pico e o tempo desde o começo (s). */
-export interface Sopro extends Brisa {
   pico: number;
   s: number;
 }
@@ -85,18 +81,10 @@ function hash(i: number, j: number, k: number, semente: number, canal: number): 
 export const BRISA_JITTER = Math.max(0, BRISA_CELULA / 2 - BRISA_RAIO - BRISA_PERCURSO / 2);
 
 /**
- * A brisa viva da célula (i, j) no instante `t`, com o vento soprando no rumo
- * `dir` (unitário); `null` se a célula está calma.
- */
-export function brisaDaCelula(i: number, j: number, t: number, dir: Vec2, semente = 0): Brisa | null {
-  const b = soproDaCelula(i, j, t, dir, semente);
-  return b && b.s < BRISA_DURACAO ? { x: b.x, z: b.z, forca: b.forca } : null;
-}
-
-/**
- * O sopro da célula (i, j) no instante `t` contando a cauda (V2c): vivo de
- * 0 a `BRISA_DURACAO + BRISA_CAUDA` s depois do começo; na cauda a força é
- * zero e o centro fica onde o sopro acabou. `null` fora disso.
+ * O sopro da célula (i, j) no instante `t`, com o vento no rumo `dir`
+ * (unitário), contando a cauda (V2c): vivo de 0 a `BRISA_DURACAO +
+ * BRISA_CAUDA` s depois do começo; na cauda o centro fica onde o sopro
+ * acabou. `null` fora disso (a célula está calma).
  */
 export function soproDaCelula(i: number, j: number, t: number, dir: Vec2, semente = 0): Sopro | null {
   const defasa = hash(i, j, 0, semente, 0) * BRISA_JANELA;
@@ -107,27 +95,17 @@ export function soproDaCelula(i: number, j: number, t: number, dir: Vec2, sement
   const desde = t - inicio;
   if (!(desde > 0 && desde < BRISA_DURACAO + BRISA_CAUDA)) return null;
   const tau = Math.min(1, desde / BRISA_DURACAO);
-  const s = tau < 1 ? Math.sin(Math.PI * tau) : 0;
   const pico = BRISA_FORCA_MIN + (1 - BRISA_FORCA_MIN) * hash(i, j, k, semente, 3);
-  const forca = pico * s * s;
   const cx = (i + 0.5) * BRISA_CELULA + (hash(i, j, k, semente, 4) * 2 - 1) * BRISA_JITTER;
   const cz = (j + 0.5) * BRISA_CELULA + (hash(i, j, k, semente, 5) * 2 - 1) * BRISA_JITTER;
   const anda = (tau - 0.5) * BRISA_PERCURSO;
-  return { x: cx + dir.x * anda, z: cz + dir.y * anda, forca, pico, s: desde };
+  return { x: cx + dir.x * anda, z: cz + dir.y * anda, pico, s: desde };
 }
 
-/** Peso (0..1) de uma brisa no ponto (x, z): `(1 - d²/R²)²`, zero além do raio. */
-export function pesoDaBrisa(b: Brisa, x: number, z: number): number {
-  const dx = x - b.x;
-  const dz = z - b.z;
-  const q = 1 - (dx * dx + dz * dz) / (BRISA_RAIO * BRISA_RAIO);
-  return q > 0 ? b.forca * q * q : 0;
-}
-
-/** A brisa (0..1) no ponto (x, z) no instante `t`: só a célula do ponto conta. */
-export function brisaNoPonto(x: number, z: number, t: number, dir: Vec2, semente = 0): number {
-  const b = brisaDaCelula(Math.floor(x / BRISA_CELULA), Math.floor(z / BRISA_CELULA), t, dir, semente);
-  return b ? pesoDaBrisa(b, x, z) : 0;
+/** O fim suave da cauda (1 → 0 no último `BRISA_SOME` s da vida da brisa). */
+export function someDoSopro(s: number): number {
+  const fim = BRISA_DURACAO + BRISA_CAUDA;
+  return 1 - smoothstep(fim - BRISA_SOME, fim, s);
 }
 
 /**
@@ -155,9 +133,7 @@ export function brisasPerto(saida: Float32Array, n: number, referencia: Vec2, t:
     const b = vivas[i].b;
     saida[i * 4] = b.x;
     saida[i * 4 + 1] = b.z;
-    const fim = BRISA_DURACAO + BRISA_CAUDA;
-    const x = Math.min(1, Math.max(0, (b.s - (fim - BRISA_SOME)) / BRISA_SOME));
-    saida[i * 4 + 2] = b.pico * (1 - x * x * (3 - 2 * x));
+    saida[i * 4 + 2] = b.pico * someDoSopro(b.s);
     saida[i * 4 + 3] = b.s;
   }
   // L1.12b: as vivas juntas no começo (o shader para na primeira vazia).

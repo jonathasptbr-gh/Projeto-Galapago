@@ -7,7 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BRISA_CAUDA, BRISA_DURACAO, BRISA_FOLGA, BRISA_TRANCO, BRISAS_MAX, brisasPerto, soproDaCelula } from '../src/sim/brisas';
-import { BRISA_GANHO_EXPOENTE, leiDaAltura, respostaBrisaEm, respostaDaBrisa, GLSL_RESPOSTA_ALTURA } from '../src/sim/resposta_altura';
+import { BRISA_GANHO_EXPOENTE, leiDaAltura, respostaBrisaEm, GLSL_RESPOSTA_ALTURA } from '../src/sim/resposta_altura';
+import { respostaDaBrisa } from './resposta_brisa';
 import { GLSL_VENTO_PORTE, PORTES, balancoDaPonta } from '../src/sim/vento_porte';
 import { Vento } from '../src/sim/vento';
 import ventoJson from '../../dados/vento.json';

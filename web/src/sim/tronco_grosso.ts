@@ -11,6 +11,8 @@
  * Puro (sem `three`): o plano, o Worker e os testes leem o mesmo número.
  */
 
+import { smoothstep } from './rng';
+
 /** Quanto o pé do tronco engrossa (G) por espécie F1; ausente = 1. */
 export const ENGROSSA_TRONCO: Readonly<Record<string, number>> = {
   Carvalho: 2.0,
@@ -32,17 +34,12 @@ interface MalhaV {
   y0?: number;
 }
 
-function suave(t: number): number {
-  const x = Math.min(1, Math.max(0, t));
-  return x * x * (3 - 2 * x);
-}
-
 /** A malha de tronco com o pé engrossado (cópia; `yc` em unidades da malha). */
 export function engrossarTronco<M extends MalhaV>(m: M, fator: number, yc: number): M {
   if (!(fator > 1) || !(yc > 0)) return m;
   const v = m.v.slice();
   for (let i = 0; i < v.length; i += 3) {
-    const s = 1 - suave(v[i + 1] / yc);
+    const s = 1 - smoothstep(0, 1, v[i + 1] / yc);
     if (s <= 0) continue;
     // Só o miolo engrossa: o ponto anda para fora (fator − 1) × min(r, miolo),
     // então a raiz aberta do pé se afasta junto, sem esticar o dobro.

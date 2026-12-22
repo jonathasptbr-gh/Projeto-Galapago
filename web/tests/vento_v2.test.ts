@@ -12,12 +12,12 @@ import {
   BRISA_DURACAO,
   BRISA_FOLGA,
   BRISA_RAIO,
-  brisaDaCelula,
-  brisaNoPonto,
   brisasPerto as brisasPertoPuro,
+  soproDaCelula,
 } from '../src/sim/brisas';
 import { BRISAS_MAX, PORTES, RAJADAS_MAX, balancoDaPonta, rajadaEm, totalDoVento } from '../src/sim/vento_porte';
-import { envelopeDoSopro, picoDaResposta } from '../src/sim/resposta_altura';
+import { envelopeDoSopro } from '../src/sim/resposta_altura';
+import { picoDaResposta } from './resposta_brisa';
 import ventoJson from '../../dados/vento.json';
 
 /** Um píxel na câmera padrão: 25 u de altura de vista em ~800 px de tela. */
@@ -42,6 +42,14 @@ function brisaEm(brisas: ArrayLike<number>, x: number, z: number): number {
     soma += peso * envelopeDoSopro(brisas[i * 4 + 3]) * q * q;
   }
   return Math.min(1, soma);
+}
+
+/** A brisa (0..1) no ponto no instante `t`, só pelo sopro da célula do ponto. */
+function brisaNoPonto(x: number, z: number, t: number, dir: { x: number; y: number }, semente: number): number {
+  const b = soproDaCelula(Math.floor(x / BRISA_CELULA), Math.floor(z / BRISA_CELULA), t, dir, semente);
+  if (!b) return 0;
+  const q = 1 - ((x - b.x) ** 2 + (z - b.z) ** 2) / (BRISA_RAIO * BRISA_RAIO);
+  return q > 0 ? b.pico * envelopeDoSopro(b.s) * q * q : 0;
 }
 
 /** Deslocamento máximo − mínimo da ponta em 20 s, com brisa/rajada fixas. */
@@ -147,7 +155,7 @@ describe('V2b — brisas espaçadas no tempo e no espaço', () => {
     for (const s of SEMENTES) {
       for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) for (let t = 0; t < 200; t += 0.7) {
         for (const rumo of [RUMO, { x: -1, y: 0 }, { x: 0, y: 1 }]) {
-          const b = brisaDaCelula(i, j, t, rumo, s);
+          const b = soproDaCelula(i, j, t, rumo, s);
           if (!b) continue;
           sopros++;
           if (cabe(b.x, i) && cabe(b.z, j)) continue;
@@ -199,9 +207,9 @@ describe('V2b — brisas espaçadas no tempo e no espaço', () => {
   it('o sopro anda no rumo do vento e entra e sai suave (sem pop)', () => {
     let achou = false;
     for (let t = 0; t < 100 && !achou; t += 0.1) {
-      const a = brisaDaCelula(2, 3, t, RUMO, 42);
-      const b = brisaDaCelula(2, 3, t + 0.5, RUMO, 42);
-      if (!a || !b || a.forca < 0.3) continue;
+      const a = soproDaCelula(2, 3, t, RUMO, 42);
+      const b = soproDaCelula(2, 3, t + 0.5, RUMO, 42);
+      if (!a || !b || a.pico * envelopeDoSopro(a.s) < 0.3) continue;
       const andou = (b.x - a.x) * RUMO.x + (b.z - a.z) * RUMO.y;
       expect(andou).toBeGreaterThan(0);
       expect((b.x - a.x) * -RUMO.y + (b.z - a.z) * RUMO.x).toBeCloseTo(0, 6);

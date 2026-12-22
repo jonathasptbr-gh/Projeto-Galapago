@@ -9,7 +9,7 @@ import {
   mola,
 } from '../src/sim/passagem';
 import { PORTES, RAJADAS_MAX, balancoDaPonta, partesDoVento } from '../src/sim/vento_porte';
-import { picoDaResposta } from '../src/sim/resposta_altura';
+import { picoDaResposta } from './resposta_brisa';
 import { ABRE_PASSAGEM, DESLOCA_TRILHA, GRAMA_ALTA, criarSistemaGrama } from '../src/grama_view';
 
 /**

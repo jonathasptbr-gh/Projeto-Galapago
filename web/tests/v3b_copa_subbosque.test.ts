@@ -21,7 +21,7 @@ import { GLSL_TRILHA_BAIXA, RIGIDEZ_BAIXA, aberturaBaixa, empurraoBaixo, pontaDa
 import { BRISA_CAUDA, BRISA_DURACAO, BRISAS_MAX } from '../src/sim/brisas';
 import { envelopeDoSopro, leiDaAltura, respostaBrisaEm } from '../src/sim/resposta_altura';
 import { CampoVentoArvores } from '../src/sim/vento_arvores';
-import { RAJADAS_MAX } from '../src/sim/vento_porte';
+import { RAJADAS_MAX, partesDoVento } from '../src/sim/vento_porte';
 import {
   ALTURA_COPA,
   COPA_TETO,
@@ -184,11 +184,11 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
   it('no dia limpo o vaivém é o de antes; no vento forte segue as ondas, sem uníssono', () => {
     for (const t of [0, 3.3, 41.7]) {
       for (const [x, z] of [[0, 0], [153, 206]]) {
-        expect(ondaDaCopa(x, z, x, z, t, 0.5)).toBeCloseTo(0.75 + 0.25 * Math.sin(t + x * 0.45 + z * 0.33), 9);
+        expect(ondaDaCopa(x, z, x, z, t, partesDoVento(0.5).forte)).toBeCloseTo(0.75 + 0.25 * Math.sin(t + x * 0.45 + z * 0.33), 9);
       }
     }
     // Tempestade: árvores ao longo do rumo do vento em instantes diferentes não andam juntas.
-    const serie = (ao: number): number[] => Array.from({ length: 400 }, (_, i) => ondaDaCopa(0, 0, ao, 0, i * 0.05, 2));
+    const serie = (ao: number): number[] => Array.from({ length: 400 }, (_, i) => ondaDaCopa(0, 0, ao, 0, i * 0.05, 1));
     const corr = (a: number[], b: number[]): number => {
       const ma = a.reduce((s, x) => s + x, 0) / a.length, mb = b.reduce((s, x) => s + x, 0) / b.length;
       let num = 0, da = 0, db = 0;

@@ -144,25 +144,16 @@ export class Passagem {
   }
 
   /** O empurrão (x, z) no ponto, de comprimento ≤ 1: a mesma conta do shader. */
-  /** V3b: o empurrão na grama baixa (contato estreito, mola rígida); a mesma soma, mesmo teto. */
-  empurraoBaixoEm(x: number, z: number): [number, number] {
-    let sx = 0;
-    let sz = 0;
-    for (let i = 0; i < PASSAGEM_AMOSTRAS; i++) {
-      if (this.dados[i * 4 + 3] < 0.5) continue;
-      const dx = x - this.dados[i * 4];
-      const dz = z - this.dados[i * 4 + 1];
-      const r = Math.hypot(dx, dz);
-      const k = contatoBaixo(r) * molaBaixa(this.dados[i * 4 + 2]);
-      if (k === 0 || r < 1e-3) continue;
-      sx += (dx / r) * k;
-      sz += (dz / r) * k;
-    }
-    const l = Math.hypot(sx, sz);
-    return l > 1 ? [sx / l, sz / l] : [sx, sz];
+  empurraoEm(x: number, z: number): [number, number] {
+    return this.empurrao(x, z, contato, mola);
   }
 
-  empurraoEm(x: number, z: number): [number, number] {
+  /** V3b: o empurrão na grama baixa (contato estreito, mola rígida); a mesma soma, mesmo teto. */
+  empurraoBaixoEm(x: number, z: number): [number, number] {
+    return this.empurrao(x, z, contatoBaixo, molaBaixa);
+  }
+
+  private empurrao(x: number, z: number, toque: (d: number) => number, volta: (idade: number) => number): [number, number] {
     let sx = 0;
     let sz = 0;
     for (let i = 0; i < PASSAGEM_AMOSTRAS; i++) {
@@ -170,7 +161,7 @@ export class Passagem {
       const dx = x - this.dados[i * 4];
       const dz = z - this.dados[i * 4 + 1];
       const r = Math.hypot(dx, dz);
-      const k = contato(r) * mola(this.dados[i * 4 + 2]);
+      const k = toque(r) * volta(this.dados[i * 4 + 2]);
       if (k === 0 || r < 1e-3) continue;
       sx += (dx / r) * k;
       sz += (dz / r) * k;

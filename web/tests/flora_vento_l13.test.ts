@@ -16,7 +16,7 @@ import { criarMaterialFruto } from '../src/frutos_view';
 import { malhasDaBeira } from '../src/sim/beira_malha';
 import { Passagem, PASSAGEM_AMOSTRAS } from '../src/sim/passagem';
 import { PORTES, balancoDaPonta } from '../src/sim/vento_porte';
-import { picoDaResposta } from '../src/sim/resposta_altura';
+import { picoDaResposta } from './resposta_brisa';
 import floraEstilo from '../public/data/flora_estilo.json';
 import floraJson from '../public/data/flora.json';
 

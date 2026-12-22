@@ -37,6 +37,7 @@
 
 import { BRISAS_MAX } from './brisas';
 import { GLSL_RESPOSTA_ALTURA } from './resposta_altura';
+import { clamp, clamp01 } from './rng';
 import { GLSL_VENTO_FORTE, ondasDoForte } from './vento_forte';
 import { GLSL_SOPRO } from './sopro';
 import { GLSL_SOPRO_BAIXO } from './sopro_baixo';
@@ -92,11 +93,6 @@ export const PORTES = {
 
 export type NomePorte = keyof typeof PORTES;
 
-function clamp01(x: number): number {
-  return x < 0 ? 0 : x > 1 ? 1 : x;
-}
-
-
 /** O fundo (0..1: os sopros cabem nele) e o vento forte (0..1) de uma força de fundo. */
 export function partesDoVento(forca: number): { brisa: number; forte: number } {
   const f = Number.isFinite(forca) ? Math.max(0, forca) : 0;
@@ -148,8 +144,8 @@ export function totalDoVento(
   // V3 (parte 4): `ao` e `atravessa` (posição no rumo do vento e de través)
   // e a altura entram nas ondas do vento forte.
   const ondas = forte > 0 ? ondasDoForte(ao, atravessa, tempo, altura) : 0;
-  const r = Number.isFinite(rajada) ? Math.min(RAJADA_TETO, Math.max(0, rajada)) : 0;
-  const b = Number.isFinite(brisa) ? Math.max(-BRISA_RESPOSTA_TETO, Math.min(BRISA_RESPOSTA_TETO, brisa)) * fundo : 0;
+  const r = Number.isFinite(rajada) ? clamp(rajada, 0, RAJADA_TETO) : 0;
+  const b = Number.isFinite(brisa) ? clamp(brisa, -BRISA_RESPOSTA_TETO, BRISA_RESPOSTA_TETO) * fundo : 0;
   const vaivem = 0.5 + 0.5 * Math.sin(tempo * ritmo + fase);
   const tremor = Math.sin(tempo * 7.3 + fase * 3.1);
   return (
@@ -179,7 +175,7 @@ export function balancoDaPonta(
   const h = Math.max(0.05, altura);
   const ritmo = porte.ritmo / Math.sqrt(h);
   const d = porte.flexivel * h * totalDoVento(forca, tempo, ao, fase, ritmo, rajada, brisa, atravessa, h);
-  return Math.max(-porte.teto, Math.min(porte.teto, d));
+  return clamp(d, -porte.teto, porte.teto);
 }
 
 /**

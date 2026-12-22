@@ -18,7 +18,6 @@ import {
   BRISA_GANHO_EXPOENTE,
   BRISA_PERIODO_REF,
   leiDaAltura,
-  picoDaResposta,
 } from '../src/sim/resposta_altura';
 import {
   ABRE_TRILHA,
@@ -31,6 +30,7 @@ import {
   empurraoBaixo,
   pontaDaTrilha,
 } from '../src/sim/trilha_baixa';
+import { picoDaResposta } from './resposta_brisa';
 import { ABRE_PASSAGEM } from '../src/grama_view';
 import { FORTE_INCLINA, FORTE_ONDAS, FORTE_PROPRIO, GLSL_VENTO_PORTE, totalDoVento } from '../src/sim/vento_porte';
 import { GLSL_VENTO_FORTE, acompanha, ondasDoForte } from '../src/sim/vento_forte';

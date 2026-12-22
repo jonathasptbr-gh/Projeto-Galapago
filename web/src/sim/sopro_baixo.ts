@@ -48,8 +48,10 @@
  * teste de uniforme (`break`).
  */
 import {
-  SOPRO_ALCANCE, SOPRO_PONTA, SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, SOPRO_VIDA, alturaDoSopro, glslAlturaDoSopro,
+  SOPRO_ALCANCE, SOPRO_PONTA, SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, SOPRO_VIDA, alturaDoSopro, foraDaLinha,
+  glslAlturaDoSopro, mesmoSopro,
 } from './sopro';
+import { smoothstep } from './rng';
 
 /**
  * Vagas do `uSoproBaixo`: até 4 sopros inteiros (o de agora e os que
@@ -80,11 +82,6 @@ const MWD = W0 * Math.sqrt(1 - BAIXA_AMORTECE * BAIXA_AMORTECE);
 const MTPK = Math.atan2(MWD, MA) / MWD;
 const MNORMA = Math.exp(-MA * MTPK) * Math.sin(MWD * MTPK);
 
-const liso = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 /**
  * A curva (máximo 1) da planta baixa `tau` s depois que a onda chegou: sobe
  * em meia onda até `BAIXA_PICO`, volta pela mola (do pico dela, contínua) e
@@ -94,7 +91,7 @@ export function curvaBaixa(tau: number): number {
   if (!(tau > 0) || !(tau < BAIXA_APAGA[1])) return 0;
   if (tau < BAIXA_PICO) return 0.5 - 0.5 * Math.cos((Math.PI * tau) / BAIXA_PICO);
   const u = MTPK + tau - BAIXA_PICO;
-  return ((Math.exp(-MA * u) * Math.sin(MWD * u)) / MNORMA) * (1 - liso(BAIXA_APAGA[0], BAIXA_APAGA[1], tau));
+  return ((Math.exp(-MA * u) * Math.sin(MWD * u)) / MNORMA) * (1 - smoothstep(BAIXA_APAGA[0], BAIXA_APAGA[1], tau));
 }
 
 /**
@@ -110,18 +107,12 @@ export function soproBaixoEm(d: ArrayLike<number>, x: number, z: number): { x: n
     const forca = d[o + 5];
     const alcance = d[o + 6];
     if (!(forca > 0)) break;
-    const abx = d[o + 2] - d[o];
-    const abz = d[o + 3] - d[o + 1];
-    const l2 = Math.max(abx * abx + abz * abz, 1e-4);
-    const t = Math.min(1, Math.max(0, ((x - d[o]) * abx + (z - d[o + 1]) * abz) / l2));
-    const dx = x - (d[o] + abx * t);
-    const dz = z - (d[o + 1] + abz * t);
-    const r = Math.hypot(dx, dz);
+    const { dx, dz, r } = foraDaLinha(d, o, x, z);
     if (r > alcance || r < 1e-3) continue;
     const chegada = r / SOPRO_VELOCIDADE;
     const c = curvaBaixa(idade - chegada);
     if (c === 0) continue;
-    const k = forca * c * (1 - liso(0.35 * SOPRO_VIDA, SOPRO_VIDA, chegada)) * (1 - liso(0.55 * alcance, alcance, r));
+    const k = forca * c * (1 - smoothstep(0.35 * SOPRO_VIDA, SOPRO_VIDA, chegada)) * (1 - smoothstep(0.55 * alcance, alcance, r));
     sx += (dx / r) * k;
     sz += (dz / r) * k;
   }
@@ -148,18 +139,14 @@ export function soproBaixoNaPonta(d: ArrayLike<number>, x: number, z: number, al
 /**
  * O sopro do quadro anterior (`antes`, 8 números) que não continua em
  * `agora` (lugar diferente ou idade que voltou) e ainda vive vai para
- * `herdados`, envelhecido `dt` — a mesma regra do `herdar` do B50e
- * (`sim/vento_arvores`), sem importar o campo das árvores (o `vento_porte`
- * inclui este módulo).
+ * `herdados`, envelhecido `dt` — a regra do B50e (`mesmoSopro`, a do
+ * `herdar` de `sim/vento_arvores`) com a vida das plantas baixas.
  */
 export function herdarBaixo(antes: ArrayLike<number>, agora: ArrayLike<number>, dt: number, herdados: Float32Array[]): void {
   if (!(antes[5] > 0)) return;
   const idade = antes[4] + dt;
   if (!(idade < SOPRO_VIDA_BAIXA)) return;
-  const segue = agora[5] > 0 && agora[4] >= antes[4] - 1e-6
-    && Math.abs(agora[0] - antes[0]) < 1e-4 && Math.abs(agora[1] - antes[1]) < 1e-4
-    && Math.abs(agora[2] - antes[2]) < 1e-4 && Math.abs(agora[3] - antes[3]) < 1e-4;
-  if (segue) return;
+  if (mesmoSopro(antes, 0, agora, 0)) return;
   const h = Float32Array.from({ length: 8 }, (_, k) => antes[k]);
   h[4] = idade;
   h[7] = -1;
@@ -220,7 +207,7 @@ export class SoprosBaixos {
     // Os herdados, do mais novo ao mais velho (o que está saindo é o último).
     const ordem = [...this.herdados].sort((a, b) => a[4] - b[4]);
     for (const h of ordem) {
-      const fator = h[7] >= 0 ? 1 - liso(0, BAIXA_SAIDA, h[7]) : 1;
+      const fator = h[7] >= 0 ? 1 - smoothstep(0, BAIXA_SAIDA, h[7]) : 1;
       if (n >= SOPROS_BAIXOS || !(fator > 0)) continue;
       this.dados.set(h.subarray(0, 7), n * 8);
       this.dados[n * 8 + 5] *= fator;

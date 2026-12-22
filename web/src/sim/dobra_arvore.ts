@@ -46,6 +46,7 @@
  *   árvore (`CAMPO_TETO_TRONCO`), e o do vértice só sobra como folga.
  */
 
+import { clamp, smoothstep } from './rng';
 import { RAJADAS_MAX } from './vento_porte';
 import { glslAlturaDoSopro, glslForcaDoSoproNaAltura } from './sopro';
 
@@ -86,15 +87,6 @@ export const PONTA_FUNDO_CHEIO = 0.2;
 export const DOBRA_RAJADA_ENTRADA = 15;
 /** As vagas de rajada das árvores (`RAJADAS_MAX` × 4, como `uRajadas`); o `main` enche, o campo (`sim/vento_arvores`) lê. */
 export const UNIFORME_RAJADAS_ARVORE = { value: new Float32Array(RAJADAS_MAX * 4) };
-
-function clamp(x: number, a: number, b: number): number {
-  return x < a ? a : x > b ? b : x;
-}
-
-function smoothstep(a: number, b: number, x: number): number {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-}
 
 /** A rigidez como fator de amplitude: `(esbeltez / ref)³` (B50c), na faixa. `sx`, `sy`: largura e altura da instância. */
 export function rigidezDaArvore(sx: number, sy: number): number {

@@ -21,6 +21,8 @@
  * (`sim/vento_arvores`) e as cortinas no `sim/pendulo`.
  */
 
+import { clamp01, smoothstep } from './rng';
+
 /** Velocidade (m/s) da crista da onda, a partir da linha do bote. */
 export const SOPRO_VELOCIDADE = 3.2;
 /** Meia largura (m) da crista. */
@@ -131,7 +133,7 @@ export const EMPURRAO_ATRASO_TRONCO = 0.3;
  * soma das pontas sobe contínua do começo ao pico.
  */
 export function subidaAdiantada(u: number): number {
-  const k = Math.min(1, Math.max(0, Number.isFinite(u) ? u : 0));
+  const k = clamp01(Number.isFinite(u) ? u : 0);
   const r = 1 - k;
   return 1 - r * r * r * (1 + 3 * k);
 }
@@ -144,11 +146,6 @@ export function curvaDasFolhas(tau: number, e: Empurrao, f: Empurrao): number {
   const u = f.tpk + tau - tp;
   return (Math.exp(-f.a * u) * Math.sin(f.wd * u)) / f.norma;
 }
-
-const liso = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 /**
  * Enche `saida` (8 números, os dois `vec4` de `uSopro`) com o sopro de agora:
@@ -214,6 +211,37 @@ export function passoDoSoproDoBote(sopro: SoproDoBote | null, dt: number, saida:
   return saida[5] > 0 ? sopro : null;
 }
 
+/** De um ponto à linha do bote: o vetor (para fora da linha) e o comprimento `r`. */
+export interface ForaDaLinha { dx: number; dz: number; r: number }
+
+const FORA: ForaDaLinha = { dx: 0, dz: 0, r: 0 };
+
+/**
+ * O ponto (x, z) contra a linha do sopro no bloco `o` de `d` (`[ax, az, bx,
+ * bz, …]`). Devolve sempre o MESMO objeto (o campo das árvores pergunta por
+ * célula): vale até a próxima chamada.
+ */
+export function foraDaLinha(d: ArrayLike<number>, o: number, x: number, z: number): Readonly<ForaDaLinha> {
+  const abx = d[o + 2] - d[o];
+  const abz = d[o + 3] - d[o + 1];
+  const l2 = Math.max(abx * abx + abz * abz, 1e-4);
+  const t = clamp01(((x - d[o]) * abx + (z - d[o + 1]) * abz) / l2);
+  FORA.dx = x - (d[o] + abx * t);
+  FORA.dz = z - (d[o + 1] + abz * t);
+  FORA.r = Math.hypot(FORA.dx, FORA.dz);
+  return FORA;
+}
+
+/**
+ * O sopro do bloco `i` de `antes` continua no bloco `j` de `agora`? O mesmo
+ * lugar (os 4 primeiros números), vivo e com a idade sem voltar.
+ */
+export function mesmoSopro(antes: ArrayLike<number>, i: number, agora: ArrayLike<number>, j: number): boolean {
+  return agora[j + 5] > 0 && agora[j + 4] >= antes[i + 4] - 1e-6
+    && Math.abs(agora[j] - antes[i]) < 1e-4 && Math.abs(agora[j + 1] - antes[i + 1]) < 1e-4
+    && Math.abs(agora[j + 2] - antes[i + 2]) < 1e-4 && Math.abs(agora[j + 3] - antes[i + 3]) < 1e-4;
+}
+
 /**
  * O empurrão (vetor xz, adimensional: força × forma da onda) do sopro no
  * ponto (x, z) do mundo. Para fora da linha; zero sem sopro ou fora do alcance.
@@ -223,19 +251,13 @@ export function soproEm(d: ArrayLike<number>, x: number, z: number): { x: number
   const forca = d[5];
   const alcance = d[6];
   if (!(forca > 0) || idade >= SOPRO_VIDA) return { x: 0, z: 0 };
-  const abx = d[2] - d[0];
-  const abz = d[3] - d[1];
-  const l2 = Math.max(abx * abx + abz * abz, 1e-4);
-  const t = Math.min(1, Math.max(0, ((x - d[0]) * abx + (z - d[1]) * abz) / l2));
-  const dx = x - (d[0] + abx * t);
-  const dz = z - (d[1] + abz * t);
-  const r = Math.hypot(dx, dz);
+  const { dx, dz, r } = foraDaLinha(d, 0, x, z);
   if (r > alcance || r < 1e-3) return { x: 0, z: 0 };
   const frente = idade * SOPRO_VELOCIDADE;
   const q = (r - frente) / SOPRO_CRISTA;
   const q2 = (r - frente + SOPRO_VOLTA_ATRAS) / SOPRO_CRISTA;
   const onda = Math.exp(-q * q) - SOPRO_VOLTA * Math.exp(-q2 * q2);
-  const k = forca * onda * (1 - liso(0.35 * SOPRO_VIDA, SOPRO_VIDA, idade)) * (1 - liso(0.55 * alcance, alcance, r));
+  const k = forca * onda * (1 - smoothstep(0.35 * SOPRO_VIDA, SOPRO_VIDA, idade)) * (1 - smoothstep(0.55 * alcance, alcance, r));
   return { x: (dx / r) * k, z: (dz / r) * k };
 }
 
@@ -358,7 +380,7 @@ export function parcelasDaBatida(d: ArrayLike<number>, x: number, z: number): Pa
     if (!(forca > 0) || !(idade > 0) || idade >= SOPRO_VIDA_ARVORE) continue;
     const r = Math.hypot(x - d[o], z - d[o + 1]);
     if (!(r < raio)) continue;
-    const k = forca * (1 - liso(0.5 * raio, raio, r)) * (1 - liso(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
+    const k = forca * (1 - smoothstep(0.5 * raio, raio, r)) * (1 - smoothstep(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
     out.push({ x: d[o + 2] * k, z: d[o + 3] * k, tau: idade });
   }
   return out;
@@ -370,19 +392,13 @@ export function parcelaDoSopro(d: ArrayLike<number>, x: number, z: number): Parc
   const forca = d[5];
   const alcance = d[6];
   if (!(forca > 0) || idade >= SOPRO_VIDA_ARVORE) return null;
-  const abx = d[2] - d[0];
-  const abz = d[3] - d[1];
-  const l2 = Math.max(abx * abx + abz * abz, 1e-4);
-  const t = Math.min(1, Math.max(0, ((x - d[0]) * abx + (z - d[1]) * abz) / l2));
-  const dx = x - (d[0] + abx * t);
-  const dz = z - (d[1] + abz * t);
-  const r = Math.hypot(dx, dz);
+  const { dx, dz, r } = foraDaLinha(d, 0, x, z);
   if (r > alcance || r < 1e-3) return null;
   const chegada = r / SOPRO_VELOCIDADE;
   const tau = idade - chegada;
   if (!(tau > 0)) return null;
-  const k = forca * (1 - liso(0.35 * SOPRO_VIDA, SOPRO_VIDA, chegada)) * (1 - liso(0.55 * alcance, alcance, r))
-    * (1 - liso(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
+  const k = forca * (1 - smoothstep(0.35 * SOPRO_VIDA, SOPRO_VIDA, chegada)) * (1 - smoothstep(0.55 * alcance, alcance, r))
+    * (1 - smoothstep(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
   return { x: (dx / r) * k, z: (dz / r) * k, tau };
 }
 

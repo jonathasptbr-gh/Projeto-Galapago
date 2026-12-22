@@ -24,6 +24,7 @@
  */
 
 import { BRISA_PERIODO, BRISA_PERIODO_REF } from './resposta_altura';
+import { clamp } from './rng';
 
 export interface CamadaForte {
   /** Comprimento da onda (u). */
@@ -49,7 +50,7 @@ export const FORTE_VARIA = { atravessa: 0.23, rumo: 0.07, ritmo: 0.3, fundo: 0.7
 /** O período (s) de uma planta de altura `h` (o do V2c). */
 function periodoDaPlanta(h: number): number {
   const p = BRISA_PERIODO_REF * Math.sqrt(Math.max(0.05, h));
-  return Math.min(BRISA_PERIODO[1], Math.max(BRISA_PERIODO[0], p));
+  return clamp(p, BRISA_PERIODO[0], BRISA_PERIODO[1]);
 }
 
 /** Quanto uma planta de período `t` acompanha uma onda de período `p` (0..1). */

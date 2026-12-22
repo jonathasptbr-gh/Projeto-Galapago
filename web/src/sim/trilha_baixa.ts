@@ -39,7 +39,6 @@ export const DOBRA_TRILHA = 0.6;
 export const ABRE_TRILHA: readonly [number, number] = [0.02, 0.22];
 /** B16: teto do deslocamento da ponta penteada (u de mundo). */
 export const DESLOCA_TRILHA = 0.22;
-/** B16: altura (u) em que a grama vira "alta" (de, até). */
 /**
  * V3b (operador, 2026-12-14: "mais rígida ao invés de ser tão maleável"): na
  * passada a ponta abre só esta fração da `aberturaBaixa` (a lâmina curta mal
@@ -47,6 +46,7 @@ export const DESLOCA_TRILHA = 0.22;
  * (`Passagem.empurraoBaixoEm`). O caminho que fica (a pegada) não muda.
  */
 export const RIGIDEZ_BAIXA = 0.6;
+/** B16: altura (u) em que a grama vira "alta" (de, até). */
 export const GRAMA_ALTA: readonly [number, number] = [0.45, 0.7];
 
 /** Quanto da trilha a pegada `A` abre (0..1): a rampa `ABRE_TRILHA`. */

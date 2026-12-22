@@ -2852,7 +2852,7 @@ começo nem no fim; a cauda nunca encosta no sopro seguinte; o que o shader
 lê é a regra, também na cauda; grama, cartão, flor, beira e flora passam a
 altura). `vento_v2.test.ts`, `vento_passagem_v1.test.ts` e
 `flora_vento_l13.test.ts` medem a brisa no pico da resposta pela altura
-(`picoDaResposta`).
+(`picoDaResposta`, em `tests/resposta_brisa.ts`).
 
 ### Brisa mais forte e grama baixa abrindo como a alta (V3)
 

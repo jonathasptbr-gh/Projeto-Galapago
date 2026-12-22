@@ -23,7 +23,6 @@
  */
 
 import { ondasDoForteEm, ondasNaAltura } from './vento_forte';
-import { FORTE_FAIXA } from './vento_porte';
 
 /** Rigidez das árvores (0 = haste fina, 1 = lenhoso), a mesma para toda espécie. */
 export const RIGIDEZ_LENHOSA = 1;
@@ -39,18 +38,13 @@ export const COPA_FLEXIVEL = 0.08;
 /** Teto do deslocamento da copa pela brisa (u do mundo). */
 export const COPA_TETO = 0.25;
 
-function clamp(x: number, a: number, b: number): number {
-  return x < a ? a : x > b ? b : x;
-}
-
 /**
  * O vaivém (0,5..1) da árvore com base em (x, z): a fase própria de antes
  * (`0,75 + 0,25·sin(t + 0,45x + 0,33z)`) e, no vento forte, as ondas que
- * correm (`ondasDoForte`, pela altura da árvore). `ao`/`atravessa`: a
- * posição no rumo do vento e de través.
+ * correm (`ondasDoForteEm`, pela altura da árvore). `ao`/`atravessa`: a
+ * posição no rumo do vento e de través; `forte`: o de `partesDoVento`.
  */
-export function ondaDaCopa(x: number, z: number, ao: number, atravessa: number, tempo: number, forcaFundo: number): number {
-  const forte = clamp((forcaFundo - FORTE_FAIXA[0]) / (FORTE_FAIXA[1] - FORTE_FAIXA[0]), 0, 1);
+export function ondaDaCopa(x: number, z: number, ao: number, atravessa: number, tempo: number, forte: number): number {
   let osc = Math.sin(tempo + x * 0.45 + z * 0.33);
   if (forte > 0) osc += (2 * ondasDoForteEm(ONDAS_COPA, ao, atravessa, tempo) - 1 - osc) * forte;
   return 0.75 + 0.25 * osc;

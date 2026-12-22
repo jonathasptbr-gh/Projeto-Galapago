@@ -7,12 +7,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  ACUMULO, CAMPO_CELULA, CAMPO_LADO, CAMPO_TETO_TRONCO, CampoVentoArvores, GLSL_CAMPO_ARVORES,
-  acumular, passoDaMola, tetoMacio, MOLA_TRONCO, type EntradasCampo,
+  ACUMULO_CORTINA, CAMPO_CELULA, CAMPO_LADO, CAMPO_TETO_TRONCO, CAMPO_TRONCO, CampoVentoArvores,
+  GLSL_CAMPO_ARVORES, type EntradasCampo,
 } from '../src/sim/vento_arvores';
 import {
-  DOBRA_FORCA_TETO, DOBRA_RIGIDEZ, GLSL_DOBRA_ARVORE, rigidezDaArvore,
+  DOBRA_FORCA_TETO, DOBRA_RIGIDEZ, GLSL_DOBRA_ARVORE, forteDaArvore, rigidezDaArvore,
 } from '../src/sim/dobra_arvore';
+import { ondaDaCopa } from '../src/sim/vento_copa';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { BRISAS_MAX } from '../src/sim/brisas';
 import { GLSL_PENDULO_CORPO, PENDULO_EXPOENTE } from '../src/sim/pendulo';
@@ -101,16 +102,22 @@ describe('B50c — o vento acumula energia na árvore', () => {
     expect(max).toBeLessThan(0.65 * 0.5 * DOBRA_FORCA_TETO);
   });
 
-  it('as contas soltas: acúmulo assimétrico, mola e teto macio', () => {
-    expect(acumular(0, 1, 1, ACUMULO)).toBeCloseTo(1 - Math.exp(-1 / ACUMULO.carga), 9);
-    expect(acumular(1, 0, 1, ACUMULO)).toBeCloseTo(Math.exp(-1 / ACUMULO.solta), 9);
-    let x = 0, v = 0;
-    for (let i = 0; i < 600; i++) [x, v] = passoDaMola(x, v, 1, QUADRO, MOLA_TRONCO);
-    expect(x).toBeCloseTo(1, 3);
-    const [a, b] = tetoMacio(0.01, 0, 0.3);
-    expect(a).toBeCloseTo(0.01, 5);
-    expect(b).toBe(0);
-    expect(Math.hypot(...tetoMacio(30, 40, 0.3))).toBeLessThanOrEqual(0.3);
+  it('o acúmulo sobe com `carga` e desce com `solta`', () => {
+    // A cortina é o acúmulo puro (sem mola nem teto): alvo 1 (a rajada, sem vento forte no fundo).
+    const c = serie(0, 5, 8, 1).cortina;
+    const em = (s: number): number => c[Math.round(s / QUADRO) - 1];
+    expect(em(1)).toBeCloseTo(1 - Math.exp(-1 / ACUMULO_CORTINA.carga), 5);
+    expect(em(7.5)).toBeCloseTo(em(5.5) * Math.exp(-2 / ACUMULO_CORTINA.solta), 5);
+  });
+
+  it('a mola assenta no empurrão da rajada, com o teto macio', () => {
+    for (const r of [0.9, 1.2]) {
+      const v = serie(0, 99, 30, r).tronco;
+      // O centro da célula da base (10, 10) é (11, 11); vento em +x, tempo 0.
+      const alvo = CAMPO_TRONCO * forteDaArvore(0.3 + r) * ondaDaCopa(11, 11, 11, 11, 0, 0);
+      expect(alvo).toBeGreaterThan(0);
+      expect(v[v.length - 1]).toBeCloseTo(CAMPO_TETO_TRONCO * Math.tanh(alvo / CAMPO_TETO_TRONCO), 4);
+    }
   });
 });
 

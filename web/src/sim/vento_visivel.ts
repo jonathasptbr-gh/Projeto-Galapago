@@ -24,7 +24,7 @@
  * dia limpo a rajada automática chega a ~0,63: nunca passa. Na chuva as mais
  * fortes (~0,8) mal passam; na tempestade e na ventania toda rajada passa.
  */
-import { Rng } from './rng';
+import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { SOPRO_VELOCIDADE, SOPRO_VIDA, soproEm } from './sopro';
 import { partesDoVento, rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
@@ -101,7 +101,7 @@ export const LINHA_DIFUSA: readonly [number, number] = [0.45, 1.8];
 
 /** B50d: o alargamento (≥ 1) da linha na fração `u` (0..1) da vida: 1 até `LINHA_DIFUSA[0]`, sobe liso até o fim. */
 export function difusaoDaLinha(u: number): number {
-  return 1 + LINHA_DIFUSA[1] * liso(LINHA_DIFUSA[0], 1, Number.isFinite(u) ? u : 0);
+  return 1 + LINHA_DIFUSA[1] * smoothstep(LINHA_DIFUSA[0], 1, Number.isFinite(u) ? u : 0);
 }
 
 /**
@@ -150,7 +150,7 @@ export const FOLHA_REDEMOINHO = {
  * vento, como uma onda). A folha parte do pé do rolo (no chão), sobe pela
  * frente, passa por cima ANDANDO PARA TRÁS (torce de volta: 2π·raio > deriva),
  * desce atrás e volta ao chão já à frente de onde subiu — uma trocoide.
- * Início e fim parados (`liso`): nada de surgir já andando; pousa em `pouso`
+ * Início e fim parados (`smoothstep`): nada de surgir já andando; pousa em `pouso`
  * da vida. Devolve `frente` (m, no rumo do pulo), `altura` (m), `centro` (m,
  * o centro do rolo) e `fase` (rad do rolo; a folha gira junto).
  */
@@ -158,7 +158,7 @@ export function trajetoDoRedemoinho(
   t: number, vida: number, raio: number, deriva: number,
 ): { frente: number; altura: number; centro: number; fase: number } {
   if (!(t > 0) || !(vida > 0)) return { frente: 0, altura: 0, centro: 0, fase: 0 };
-  const g = liso(0, FOLHA_REDEMOINHO.pouso * vida, t);
+  const g = smoothstep(0, FOLHA_REDEMOINHO.pouso * vida, t);
   const fase = 2 * Math.PI * FOLHA_REDEMOINHO.voltas * g;
   const centro = deriva * g;
   return { frente: centro + raio * Math.sin(fase), altura: raio * (1 - Math.cos(fase)), centro, fase };
@@ -198,20 +198,15 @@ export function tipoDoChao(a: AmostraChao): TipoChao {
   return 'nada';
 }
 
-const liso = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 /** Intensidade (0..1) da rajada no ponto: `rajada` (bandas) + `PESO_FORTE` × `forte`. */
 export function intensidadeDaRajada(rajada: number, forte: number): number {
   const r = (Number.isFinite(rajada) ? Math.max(0, rajada) : 0) + PESO_FORTE * (Number.isFinite(forte) ? Math.max(0, forte) : 0);
-  return liso(LIMIAR_RAJADA, RAJADA_CHEIA, r);
+  return smoothstep(LIMIAR_RAJADA, RAJADA_CHEIA, r);
 }
 
 /** Intensidade (0..1) do sopro do bote no ponto (|`soproEm`|). */
 export function intensidadeDoSopro(modulo: number): number {
-  return liso(LIMIAR_SOPRO, SOPRO_CHEIO, Number.isFinite(modulo) ? Math.abs(modulo) : 0);
+  return smoothstep(LIMIAR_SOPRO, SOPRO_CHEIO, Number.isFinite(modulo) ? Math.abs(modulo) : 0);
 }
 
 /** O vento do quadro que o efeito lê (os MESMOS dados que vão à grama). */
@@ -254,7 +249,7 @@ export const PALETA_FOLHA: readonly (readonly (readonly [number, number, number]
  */
 export function corDaFolha(posicaoEstacao: number, sorteio: number): [number, number, number] {
   const { de, para, t } = misturaDeEstacao(posicaoEstacao, 4);
-  const k = Math.min(2, Math.max(0, Math.floor((Number.isFinite(sorteio) ? sorteio : 0) * 3)));
+  const k = clamp(Math.floor((Number.isFinite(sorteio) ? sorteio : 0) * 3), 0, 2);
   const a = PALETA_FOLHA[de][k];
   const b = PALETA_FOLHA[para][k];
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -351,14 +346,14 @@ export class VentoVisivel {
    * só é chamado para candidatos que o vento aceitou (na calmaria, nunca).
    */
   atualizar(q: QuadroVentoVisivel, chao: (x: number, z: number) => AmostraChao | null): void {
-    const dt = Number.isFinite(q.dt) ? Math.min(0.25, Math.max(0, q.dt)) : 0;
+    const dt = Number.isFinite(q.dt) ? clamp(q.dt, 0, 0.25) : 0;
     this.tempo += dt;
     if (!q.ligado) {
       this.limpar();
       return;
     }
     if (!Number.isFinite(q.focoX + q.focoZ)) return;
-    const orc = Math.min(1, Math.max(0, q.orcamento ?? 1));
+    const orc = clamp01(q.orcamento ?? 1);
     const tetoL = Math.floor(MAX_LINHAS * orc);
     const tetoP = Math.floor(MAX_PARTICULAS * orc);
     // O sopro dura 1,7 s: mais candidatos enquanto ele vive (a crista é curta).
@@ -609,7 +604,7 @@ export class VentoVisivel {
       const t = this.tempo - this.linhas[k + L.nasc];
       const vida = this.linhas[k + L.vida];
       const u = t / vida;
-      const env = Math.min(1, u / 0.18) * (1 - liso(0.55, 1, u));
+      const env = Math.min(1, u / 0.18) * (1 - smoothstep(0.55, 1, u));
       const dx = this.linhas[k + L.dx];
       const dz = this.linhas[k + L.dz];
       const vel = this.linhas[k + L.vel];
@@ -706,7 +701,7 @@ export class VentoVisivel {
         pos[o + 1] = this.parts[k + P.y] + tr.altura;
         pos[o + 2] = this.parts[k + P.z] + (az / d) * tr.frente;
         const giro = this.parts[k + P.giro] + FOLHA_REDEMOINHO.giroPorVolta * tr.fase;
-        const env = Math.min(1, u / 0.06) * (1 - liso(0.88, 1, u));
+        const env = Math.min(1, u / 0.06) * (1 - smoothstep(0.88, 1, u));
         cor[i * 4] = this.parts[k + P.r];
         cor[i * 4 + 1] = this.parts[k + P.g];
         cor[i * 4 + 2] = this.parts[k + P.b];
@@ -744,7 +739,7 @@ export class VentoVisivel {
       pos[o] = x;
       pos[o + 1] = y;
       pos[o + 2] = z;
-      const env = tipo === TIPO_GOTA ? 1 - u * u : Math.min(1, u / 0.15) * (1 - liso(0.6, 1, u));
+      const env = tipo === TIPO_GOTA ? 1 - u * u : Math.min(1, u / 0.15) * (1 - smoothstep(0.6, 1, u));
       cor[i * 4] = this.parts[k + P.r];
       cor[i * 4 + 1] = this.parts[k + P.g];
       cor[i * 4 + 2] = this.parts[k + P.b];

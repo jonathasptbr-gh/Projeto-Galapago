@@ -32,7 +32,8 @@
  * testes medem.
  */
 
-import { BRISA_CAUDA, BRISA_DURACAO, BRISA_RAIO, BRISA_SOME, BRISA_TRANCO, BRISAS_MAX } from './brisas';
+import { BRISA_DURACAO, BRISA_RAIO, BRISA_TRANCO, BRISAS_MAX } from './brisas';
+import { clamp } from './rng';
 
 /** Período por √altura (s/√u): o do pêndulo. */
 export const BRISA_PERIODO_REF = 0.9;
@@ -47,10 +48,6 @@ export const BRISA_GANHO_LIM: readonly [number, number] = [0.3, 2.0];
 /** Quanto da resposta acompanha o envelope (deitada), saturando com a altura. */
 export const BRISA_DEITA_MAX = 0.6;
 export const BRISA_DEITA_H = 1.5;
-
-function clamp(x: number, a: number, b: number): number {
-  return x < a ? a : x > b ? b : x;
-}
 
 /** A lei de uma planta de altura `h` (u). */
 export interface LeiDaAltura {
@@ -94,37 +91,22 @@ export function envelopeDoSopro(s: number): number {
   return e * e;
 }
 
-/** O fim suave da cauda (1 → 0 no último `BRISA_SOME` s da vida da brisa). */
-export function someDoSopro(s: number): number {
-  const fim = BRISA_DURACAO + BRISA_CAUDA;
-  const x = clamp((s - (fim - BRISA_SOME)) / BRISA_SOME, 0, 1);
-  return 1 - x * x * (3 - 2 * x);
-}
-
 /**
- * A resposta (adimensional; negativa no balanço de volta) de uma planta de
- * altura `altura` a um sopro de força 1, `s` s depois do começo dele.
+ * A forma da resposta a um sopro de força 1, `s` s depois do começo dele
+ * (negativa no balanço de volta), sem a amplitude: a parte deitada segue o
+ * envelope `env` e o resto é o pêndulo amortecido do tranco.
  */
-export function respostaDaBrisa(s: number, altura: number): number {
-  if (!(s > 0 && s < BRISA_DURACAO + BRISA_CAUDA)) return 0;
-  const lei = leiDaAltura(altura);
+export function oscilaDoSopro(s: number, lei: LeiDaAltura, env = envelopeDoSopro(s)): number {
   const u = Math.max(0, s - BRISA_TRANCO);
   const k = Math.exp(-u / lei.tau) * Math.sin((2 * Math.PI * u) / lei.periodo);
-  return lei.amplitude * (lei.deita * envelopeDoSopro(s) + (1 - lei.deita) * k) * someDoSopro(s);
-}
-
-/** O pico (para o lado do vento) da resposta a um sopro de força 1, amostrado a cada 10 ms. */
-export function picoDaResposta(altura: number): number {
-  let p = 0;
-  for (let s = 0; s < BRISA_DURACAO + BRISA_CAUDA; s += 0.01) p = Math.max(p, respostaDaBrisa(s, altura));
-  return p;
+  return lei.deita * env + (1 - lei.deita) * k;
 }
 
 /**
  * A resposta no ponto (x, z) de uma planta de altura `altura`, somando os
  * sopros do uniforme (`brisasPerto`: `[x, z, pico × some, s]` por sopro;
  * peso no espaço `(1 − d²/R²)²`). Um ponto só cai num sopro por vez (o disco
- * fica inteiro na célula).
+ * fica inteiro na célula). É o par em TS do `brisaResposta` do shader.
  */
 export function respostaBrisaEm(brisas: ArrayLike<number>, x: number, z: number, altura: number, rigidez = 0): number {
   const lei = leiDaAltura(altura, rigidez);
@@ -137,10 +119,7 @@ export function respostaBrisaEm(brisas: ArrayLike<number>, x: number, z: number,
     const dz = z - brisas[i * 4 + 1];
     const q = Math.max(0, 1 - (dx * dx + dz * dz) * r2);
     if (!(q > 0)) continue;
-    const s = brisas[i * 4 + 3];
-    const u = Math.max(0, s - BRISA_TRANCO);
-    const k = Math.exp(-u / lei.tau) * Math.sin((2 * Math.PI * u) / lei.periodo);
-    soma += peso * q * q * (lei.deita * envelopeDoSopro(s) + (1 - lei.deita) * k);
+    soma += peso * q * q * oscilaDoSopro(brisas[i * 4 + 3], lei);
   }
   return lei.amplitude * soma;
 }

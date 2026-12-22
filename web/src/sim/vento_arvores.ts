@@ -18,7 +18,7 @@
  *   plausível, sem borda). A árvore fica sempre na mesma célula: o estado
  *   dela não pula. A janela que anda reaproveita a vaga que sai pela que
  *   entra, e o filtro alisa a troca (longe, fora da vista).
- * - **o acúmulo** (`acumular`): a força entra devagar (`ACUMULO.carga`) e
+ * - **o acúmulo**: a força entra devagar (`ACUMULO.carga`) e
  *   sai depressa (`ACUMULO.solta`), e uma mola (`MOLA_TRONCO`, pouco
  *   amortecida) leva a árvore até ela — o empurrão sobe macio, sem quina, e a
  *   volta passa um pouco do repouso e assenta (elástica).
@@ -60,11 +60,12 @@ import {
   DOBRA_RAJADA_ATRASO, PONTA_CALMA, PONTA_FUNDO_CHEIO, PONTA_GANHO, forteDaArvore,
 } from './dobra_arvore';
 import { ALTURA_COPA, COPA_FLEXIVEL, COPA_TETO, RIGIDEZ_LENHOSA, ondaDaCopa } from './vento_copa';
-import { BRISA_CHEIA, partesDoVento, rajadaEm } from './vento_porte';
-import { BRISA_RAIO, BRISA_TRANCO, BRISAS_MAX } from './brisas';
-import { envelopeDoSopro, leiDaAltura } from './resposta_altura';
+import { partesDoVento, rajadaEm } from './vento_porte';
+import { BRISA_RAIO, BRISAS_MAX } from './brisas';
+import { envelopeDoSopro, leiDaAltura, oscilaDoSopro } from './resposta_altura';
+import { clamp, clamp01 } from './rng';
 import {
-  BATIDA_VAGAS, SOPRO_VIDA_ARVORE, empurraoDasParcelas, parcelaDoSopro, parcelasDaBatida, type Parcela,
+  BATIDA_VAGAS, SOPRO_VIDA_ARVORE, empurraoDasParcelas, mesmoSopro, parcelaDoSopro, parcelasDaBatida, type Parcela,
 } from './sopro';
 
 /**
@@ -144,9 +145,7 @@ export function herdar(antes: ArrayLike<number>, agora: ArrayLike<number>, dt: n
     if (!(idade < SOPRO_VIDA_ARVORE)) continue;
     let segue = false;
     for (let j = 0; j + 8 <= agora.length && !segue; j += 8) {
-      segue = agora[j + 5] > 0 && agora[j + 4] >= antes[i + 4] - 1e-6
-        && Math.abs(agora[j] - antes[i]) < 1e-4 && Math.abs(agora[j + 1] - antes[i + 1]) < 1e-4
-        && Math.abs(agora[j + 2] - antes[i + 2]) < 1e-4 && Math.abs(agora[j + 3] - antes[i + 3]) < 1e-4;
+      segue = mesmoSopro(antes, i, agora, j);
     }
     if (segue) continue;
     const h = Float32Array.from({ length: 8 }, (_, k) => antes[i + k]);
@@ -169,34 +168,11 @@ export function envelhecer(herdados: Float32Array[], dt: number): Float32Array[]
   return herdados;
 }
 
-const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
 const modN = (i: number): number => ((i % CAMPO_LADO) + CAMPO_LADO) % CAMPO_LADO;
 
 /** O fator de um passo `dt` de um filtro de constante `tau` (0..1). */
-export function fatorDoFiltro(dt: number, tau: number): number {
+function fatorDoFiltro(dt: number, tau: number): number {
   return tau > 0 ? 1 - Math.exp(-Math.max(0, dt) / tau) : 1;
-}
-
-/** Um passo do acúmulo de um valor escalar: sobe com `carga`, desce com `solta`. */
-export function acumular(atual: number, alvo: number, dt: number, a: Acumulo): number {
-  const tau = Math.abs(alvo) >= Math.abs(atual) ? a.carga : a.solta;
-  return atual + (alvo - atual) * fatorDoFiltro(dt, tau);
-}
-
-/** Um passo da mola (posição `x`, velocidade `v`) puxada para `alvo`; devolve [x, v]. */
-export function passoDaMola(x: number, v: number, alvo: number, dt: number, m: MolaCampo): [number, number] {
-  const w = (2 * Math.PI) / m.periodo;
-  const a = w * w * (alvo - x) - 2 * m.amortece * w * v;
-  const v2 = v + a * dt;
-  return [x + v2 * dt, v2];
-}
-
-/** Teto macio de um vetor (|v| → teto·tanh(|v|/teto)): igual perto de zero, nunca passa. */
-export function tetoMacio(x: number, z: number, teto: number): [number, number] {
-  const m = Math.hypot(x, z);
-  if (!(m > 1e-9)) return [0, 0];
-  const k = (teto * Math.tanh(m / teto)) / m;
-  return [x * k, z * k];
 }
 
 /** O que o campo lê do vento no quadro (os mesmos números que iam aos uniformes). */
@@ -292,8 +268,8 @@ export class CampoVentoArvores {
     const soproVivo = sopros.length > 0;
     const dx = e.dir.x, dz = e.dir.z;
     const fundo = Number.isFinite(e.fundo) ? Math.max(0, e.fundo) : 0;
-    const forteCortina = partesDoVento(fundo).forte;
-    const calma = PONTA_CALMA * clamp(fundo / PONTA_FUNDO_CHEIO, 0, 1);
+    const { brisa: fundoBrisa, forte: forteDoFundo } = partesDoVento(fundo);
+    const calma = PONTA_CALMA * clamp01(fundo / PONTA_FUNDO_CHEIO);
     // Os fatores do passo (iguais em toda célula).
     const ftCarga = fatorDoFiltro(h, ACUMULO.carga), ftSolta = fatorDoFiltro(h, ACUMULO.solta);
     const ffCarga = fatorDoFiltro(h, ACUMULO_FOLHAS.carga), ffSolta = fatorDoFiltro(h, ACUMULO_FOLHAS.solta);
@@ -305,19 +281,16 @@ export class CampoVentoArvores {
     // As brisas vivas: o que só depende do sopro (a lei da altura da copa e o envelope) sai do laço.
     const lei = leiDaAltura(ALTURA_COPA, RIGIDEZ_LENHOSA);
     const r2 = 1 / (BRISA_RAIO * BRISA_RAIO);
-    const fundoBrisa = clamp(fundo / BRISA_CHEIA, 0, 1);
     const br = this.brisas;
     let nb = 0;
     for (let b = 0; b < BRISAS_MAX; b++) {
       const peso = e.brisas[b * 4 + 2];
       if (!(peso > 0)) continue;
       const sb = e.brisas[b * 4 + 3];
-      const u = Math.max(0, sb - BRISA_TRANCO);
-      const k = Math.exp(-u / lei.tau) * Math.sin((2 * Math.PI * u) / lei.periodo);
       const env = envelopeDoSopro(sb);
       br[nb * 4] = e.brisas[b * 4];
       br[nb * 4 + 1] = e.brisas[b * 4 + 1];
-      br[nb * 4 + 2] = peso * (lei.deita * env + (1 - lei.deita) * k);
+      br[nb * 4 + 2] = peso * oscilaDoSopro(sb, lei, env);
       br[nb * 4 + 3] = peso * env;
       nb++;
     }
@@ -335,7 +308,7 @@ export class CampoVentoArvores {
         // O que a árvore sente no lugar (as contas de antes, agora uma vez por célula).
         const raj = rajadaEm(e.rajadas, x - dx * DOBRA_RAJADA_ATRASO, z - dz * DOBRA_RAJADA_ATRASO);
         const forte = forteDaArvore(fundo + raj);
-        const onda = ondaDaCopa(x, z, x * dx + z * dz, -x * dz + z * dx, e.tempo, fundo);
+        const onda = ondaDaCopa(x, z, x * dx + z * dz, -x * dz + z * dx, e.tempo, forteDoFundo);
         // A brisa na copa (lei da altura, `RIGIDEZ_LENHOSA`) com a parte do tempo já feita por sopro.
         let somaC = 0, somaR = 0;
         for (let b = 0; b < nb; b++) {
@@ -346,7 +319,7 @@ export class CampoVentoArvores {
         const brisa = clamp(COPA_FLEXIVEL * ALTURA_COPA * lei.amplitude * somaC * fundoBrisa, -COPA_TETO, COPA_TETO);
         const tT = CAMPO_TRONCO * forte * onda;
         const tF = CAMPO_FOLHAS * forte * onda;
-        const cort = Math.min(CORTINA_TETO, raj + forteCortina + CORTINA_BRISA * Math.min(1, somaR));
+        const cort = Math.min(CORTINA_TETO, raj + forteDoFundo + CORTINA_BRISA * Math.min(1, somaR));
         // A batida (com a mola dela), por cima do acúmulo, em A.
         parcelas.length = 0;
         for (const b of batidas) if (b.vaga === vaga) parcelas.push(...parcelasDaBatida(b.d, b.x, b.z));
@@ -404,7 +377,7 @@ export class CampoVentoArvores {
         s[o] = ex; s[o + 1] = ez; s[o + 2] = xx; s[o + 3] = vx; s[o + 4] = xz; s[o + 5] = vz;
         s[o + 6] = gx; s[o + 7] = gz; s[o + 8] = yx; s[o + 9] = ux; s[o + 10] = yz; s[o + 11] = uz;
         s[o + 12] = c; s[o + 13] = p;
-        // O teto macio (`tetoMacio`), sem criar vetor por célula.
+        // O teto macio (|v| → teto·tanh(|v|/teto)): igual perto de zero, nunca passa.
         const mt = Math.hypot(xx, xz), mf = Math.hypot(yx, yz);
         const kt = mt > 1e-9 ? (CAMPO_TETO_TRONCO * Math.tanh(mt / CAMPO_TETO_TRONCO)) / mt : 0;
         const kf = mf > 1e-9 ? (CAMPO_TETO_FOLHAS * Math.tanh(mf / CAMPO_TETO_FOLHAS)) / mf : 0;
