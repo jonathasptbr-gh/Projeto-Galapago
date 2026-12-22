@@ -40,10 +40,13 @@ function faixaVazia(): FaixaQuadros {
 
 function somar(f: FaixaQuadros, intervaloMs: number): void {
   f.quadros++;
-  const ms = Number(intervaloMs.toFixed(1));
-  if (ms > f.max_ms) {
-    f.max_ms = ms;
-    f.max_em = f.quadros;
+  // Só o candidato a maior é arredondado (o texto do `toFixed` não nasce a cada quadro).
+  if (intervaloMs > f.max_ms) {
+    const ms = Number(intervaloMs.toFixed(1));
+    if (ms > f.max_ms) {
+      f.max_ms = ms;
+      f.max_em = f.quadros;
+    }
   }
   if (intervaloMs > LIMIAR_ENGASGO_MS) f.engasgos++;
 }
