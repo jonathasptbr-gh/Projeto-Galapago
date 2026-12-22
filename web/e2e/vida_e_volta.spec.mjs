@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { semDesenho } from './sem_desenho.mjs';
 
 // A vida salva entre abas, opção e morte; a rede que cai na abertura; e a
 // volta do contexto WebGL. Jogo real; só os `gl.draw*` viram nada (o que se
@@ -8,9 +9,8 @@ import { expect, test } from '@playwright/test';
 const VIDA = '{"versao":1,"sobrevivencia":{"necessidades":{"fome":0.2,"sede":0.9987994559585579,"sono":0.4,"vida":1,"venenoS":0,"queimaduraS":0,"apagada":false},"ciclo":{"idadeDias":7,"luas":1,"dia":{},"semana":{},"adulto":{},"pesos":{},"escolhas":[],"mudancas":[],"lembrar":[],"viuDia":true,"viuNoite":false,"relatorioAberto":false,"opcoes":[]},"afinidade":0.5,"recusas":{},"dormindo":false,"molhado":0},"relogioS":810691.5133678654,"posicao":{"semente":42,"origemX":112,"origemZ":-128,"x":167.5,"z":-76.5,"olharX":1,"olharZ":0}}';
 
 async function preparar(context, guardado = {}) {
+  await semDesenho(context);
   await context.addInitScript((g) => {
-    const P = WebGL2RenderingContext.prototype;
-    for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[f] = () => {};
     if (localStorage.getItem('teste-pronto')) return;
     localStorage.setItem('teste-pronto', '1');
     for (const [k, v] of Object.entries(g)) localStorage.setItem(k, v);

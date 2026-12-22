@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { semDesenho } from './sem_desenho.mjs';
 
 // S1: sem semente no link, a tela de abertura vem antes do jogo. Jogo real,
 // sem mocks; o boot pelo link (?semente=42) e a ausência da tela ficam no smoke.
@@ -8,6 +9,7 @@ test('abertura: recusa fora da faixa, entra pela semente digitada, lembra e volt
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
   });
+  await semDesenho(page);
   const campo = page.locator('#sementeCampo');
 
   await test.step('sem semente no link, a tela abre com a padrão e teclado numérico', async () => {

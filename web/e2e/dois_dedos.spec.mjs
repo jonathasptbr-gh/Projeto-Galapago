@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { semDesenho } from './sem_desenho.mjs';
 
 // CAM1 — girar a câmera com dois dedos, com toques reais do Chromium (CDP,
 // `Input.dispatchTouchEvent` com dois pontos): os dois juntos para o lado
@@ -17,6 +18,7 @@ test.beforeEach(async ({ page }) => {
   errors.length = 0;
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
+  await semDesenho(page);
   await page.setViewportSize({ width: 360, height: 780 });
   // Sem a CÂMERA AUTO: só os dedos giram a câmera nesta medida.
   await page.addInitScript(() => localStorage.setItem('galapago-camera-auto', '0'));

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { semDesenho } from './sem_desenho.mjs';
 
 // AC21 — MAPA DE TESTES: o roteiro curto (2 estações, 1 clima, poucos quadros, 2
 // etapas do TESTE DE GPU) roda no mundo de ensaio, volta ao jogo do jogador com
@@ -12,6 +13,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
   });
+  await semDesenho(page);
   await page.setViewportSize({ width: 240, height: 420 });
   // Cada carga: o localStorage inteiro no começo, antes de o jogo gravar algo.
   await page.addInitScript(() => {
