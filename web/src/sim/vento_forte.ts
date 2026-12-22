@@ -58,24 +58,46 @@ export function acompanha(t: number, p: number): number {
   return 1 / (1 + r * r);
 }
 
+/** As camadas vistas por uma planta de altura fixa: o que não depende do ponto nem do tempo. */
+export interface OndasNaAltura {
+  camadas: readonly { k: number; cos: number; sin: number; velocidade: number; fase: number; peso: number }[];
+  /** A soma dos pesos. */
+  pesos: number;
+}
+
+/** Prepara `ondasDoForteEm` para plantas de `altura` u (a copa: uma vez, em vez de por célula). */
+export function ondasNaAltura(altura: number): OndasNaAltura {
+  const t = periodoDaPlanta(altura);
+  const camadas = CAMADAS_FORTE.map((c) => ({
+    k: (2 * Math.PI) / c.comprimento,
+    cos: Math.cos(c.desvio),
+    sin: Math.sin(c.desvio),
+    velocidade: c.velocidade,
+    fase: c.fase,
+    peso: c.peso * acompanha(t, c.comprimento / c.velocidade),
+  }));
+  return { camadas, pesos: camadas.reduce((s, c) => s + c.peso, 0) };
+}
+
 /**
  * As ondas do vento forte (0..1) no ponto: `ao` a posição no rumo do vento,
  * `atravessa` a posição atravessando (u), `tempo` (s) e a `altura` da planta (u).
  */
 export function ondasDoForte(ao: number, atravessa: number, tempo: number, altura: number): number {
-  const t = periodoDaPlanta(altura);
+  return ondasDoForteEm(ondasNaAltura(altura), ao, atravessa, tempo);
+}
+
+/** `ondasDoForte` com a altura já preparada (`ondasNaAltura`): o mesmo número. */
+export function ondasDoForteEm(o: OndasNaAltura, ao: number, atravessa: number, tempo: number): number {
   let soma = 0;
-  let pesos = 0;
-  for (const c of CAMADAS_FORTE) {
-    const k = (2 * Math.PI) / c.comprimento;
-    const x = ao * Math.cos(c.desvio) + atravessa * Math.sin(c.desvio);
-    const w = c.peso * acompanha(t, c.comprimento / c.velocidade);
-    soma += w * (0.5 + 0.5 * Math.sin(k * (x - c.velocidade * tempo) + c.fase));
-    pesos += w;
+  for (let i = 0; i < o.camadas.length; i++) {
+    const c = o.camadas[i];
+    const x = ao * c.cos + atravessa * c.sin;
+    soma += c.peso * (0.5 + 0.5 * Math.sin(c.k * (x - c.velocidade * tempo) + c.fase));
   }
   const v = FORTE_VARIA;
   const m = v.fundo + (1 - v.fundo) * (0.5 + 0.5 * Math.sin(atravessa * v.atravessa + ao * v.rumo - tempo * v.ritmo));
-  return (m * soma) / pesos;
+  return (m * soma) / o.pesos;
 }
 
 const f4 = (n: number): string => n.toFixed(4);
