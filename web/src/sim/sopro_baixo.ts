@@ -85,7 +85,8 @@ const MNORMA = Math.exp(-MA * MTPK) * Math.sin(MWD * MTPK);
 /**
  * A curva (máximo 1) da planta baixa `tau` s depois que a onda chegou: sobe
  * em meia onda até `BAIXA_PICO`, volta pela mola (do pico dela, contínua) e
- * apaga suave. 0 antes da chegada e depois de `BAIXA_APAGA[1]`.
+ * apaga suave. 0 antes da chegada e depois de `BAIXA_APAGA[1]`. Espelho do
+ * GLSL de `curvaBaixa`.
  */
 export function curvaBaixa(tau: number): number {
   if (!(tau > 0) || !(tau < BAIXA_APAGA[1])) return 0;
@@ -98,7 +99,7 @@ export function curvaBaixa(tau: number): number {
  * O empurrão (vetor xz, adimensional: força × curva) dos sopros `d` no ponto
  * (x, z): `d` são blocos de 8 números (a forma do `uSopro`: a linha, idade,
  * força, alcance, 0), os vivos primeiro (o 1º com força ≤ 0 encerra). Para
- * fora da linha de cada sopro; as parcelas somam.
+ * fora da linha de cada sopro; as parcelas somam. Espelho do GLSL de `soproBaixo`.
  */
 export function soproBaixoEm(d: ArrayLike<number>, x: number, z: number): { x: number; z: number } {
   let sx = 0, sz = 0;
@@ -119,7 +120,10 @@ export function soproBaixoEm(d: ArrayLike<number>, x: number, z: number): { x: n
   return { x: sx, z: sz };
 }
 
-/** O teto macio (C¹): igual até `BAIXA_TETO_LINEAR` × teto, depois encosta no teto sem passar. */
+/**
+ * O teto macio (C¹): igual até `BAIXA_TETO_LINEAR` × teto, depois encosta no
+ * teto sem passar. Espelho do GLSL de `soproPonta` (o fim dela).
+ */
 export function tetoBaixo(px: number, pz: number, teto: number): { x: number; z: number } {
   const l = Math.hypot(px, pz);
   const k0 = BAIXA_TETO_LINEAR * teto;
@@ -129,7 +133,10 @@ export function tetoBaixo(px: number, pz: number, teto: number): { x: number; z:
   return { x: (px * novo) / l, z: (pz * novo) / l };
 }
 
-/** O deslocamento (m) da ponta de uma planta baixa de `altura` m pelos sopros (pela altura efetiva do B50d). */
+/**
+ * O deslocamento (m) da ponta de uma planta baixa de `altura` m pelos sopros
+ * (pela altura efetiva do B50d). Espelho do GLSL de `soproPonta`.
+ */
 export function soproBaixoNaPonta(d: ArrayLike<number>, x: number, z: number, altura: number): { x: number; z: number } {
   const s = soproBaixoEm(d, x, z);
   const h = Math.max(alturaDoSopro(altura), 0.05);

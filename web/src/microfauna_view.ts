@@ -274,8 +274,8 @@ export function divisaoDaBicada(bica: number): { corpo: number; cabeca: number }
 }
 /**
  * R18d: um ponto da malha da cabeça (inclui o pescoço) depois da bicada e da
- * virada — o mesmo cálculo do shader (`microGira` no eixo z, depois no y,
- * em volta do pivô `PESCOCO`).
+ * virada (eixo z, depois y, em volta do pivô `PESCOCO`). Espelho do GLSL de
+ * `microGira`.
  */
 export function pontoDaCabeca(p: readonly [number, number, number], bicaCabeca: number, vira: number): [number, number, number] {
   const [px, py] = PESCOCO;

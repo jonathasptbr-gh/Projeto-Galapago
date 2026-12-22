@@ -106,7 +106,7 @@ export function oscilaDoSopro(s: number, lei: LeiDaAltura, env = envelopeDoSopro
  * A resposta no ponto (x, z) de uma planta de altura `altura`, somando os
  * sopros do uniforme (`brisasPerto`: `[x, z, pico × some, s]` por sopro;
  * peso no espaço `(1 − d²/R²)²`). Um ponto só cai num sopro por vez (o disco
- * fica inteiro na célula). É o par em TS do `brisaResposta` do shader.
+ * fica inteiro na célula). Espelho do GLSL de `brisaResposta`.
  */
 export function respostaBrisaEm(brisas: ArrayLike<number>, x: number, z: number, altura: number, rigidez = 0): number {
   const lei = leiDaAltura(altura, rigidez);

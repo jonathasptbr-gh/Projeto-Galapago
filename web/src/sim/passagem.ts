@@ -143,12 +143,15 @@ export class Passagem {
     this.preencher();
   }
 
-  /** O empurrão (x, z) no ponto, de comprimento ≤ 1: a mesma conta do shader. */
+  /** O empurrão (x, z) no ponto, de comprimento ≤ 1. Espelho do GLSL de `passagemEm`. */
   empurraoEm(x: number, z: number): [number, number] {
     return this.empurrao(x, z, contato, mola);
   }
 
-  /** V3b: o empurrão na grama baixa (contato estreito, mola rígida); a mesma soma, mesmo teto. */
+  /**
+   * V3b: o empurrão na grama baixa (contato estreito, mola rígida); a mesma
+   * soma, mesmo teto. Espelho do GLSL de `passagemEm` (a saída `baixa`).
+   */
   empurraoBaixoEm(x: number, z: number): [number, number] {
     return this.empurrao(x, z, contatoBaixo, molaBaixa);
   }

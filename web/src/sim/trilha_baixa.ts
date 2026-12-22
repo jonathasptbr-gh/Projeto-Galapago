@@ -49,12 +49,15 @@ export const RIGIDEZ_BAIXA = 0.6;
 /** B16: altura (u) em que a grama vira "alta" (de, até). */
 export const GRAMA_ALTA: readonly [number, number] = [0.45, 0.7];
 
-/** Quanto da trilha a pegada `A` abre (0..1): a rampa `ABRE_TRILHA`. */
+/** Quanto da trilha a pegada `A` abre (0..1): a rampa `ABRE_TRILHA`. Espelho do GLSL de `ABRE_GLSL` (`grama_view`). */
 export function aberturaDaPegada(a: number): number {
   return smoothstep(ABRE_TRILHA[0], ABRE_TRILHA[1], Number.isFinite(a) ? a : 0);
 }
 
-/** O ângulo da ponta (rad) para uma pegada que abre `k` (0..1): o menor entre a dobra e o teto em distância. */
+/**
+ * O ângulo da ponta (rad) para uma pegada que abre `k` (0..1): o menor entre a
+ * dobra e o teto em distância. Espelho do GLSL de `pontaLimitada`.
+ */
 export function anguloDaPonta(k: number, h: number, abre = 1): number {
   const alt = Math.max(1e-3, h);
   return Math.min(abre * DOBRA_TRILHA * k, Math.asin(Math.min(1, DESLOCA_TRILHA / alt)));
@@ -73,7 +76,7 @@ export function aberturaBaixa(h: number, abre = 1): number {
   return Math.max(0, h) * Math.sin(anguloDaPonta(1, h, abre));
 }
 
-/** Quanto a planta é "alta" (0..1) pela altura no mundo. */
+/** Quanto a planta é "alta" (0..1) pela altura no mundo. Espelho do GLSL de `gramaAlta`. */
 export function gramaAlta(h: number): number {
   return smoothstep(GRAMA_ALTA[0], GRAMA_ALTA[1], h);
 }
@@ -82,7 +85,7 @@ export function gramaAlta(h: number): number {
  * O empurrão (x, z em u de mundo) na ponta de uma grama BAIXA de altura `h`:
  * `passa` é o da passagem no ponto (`Passagem.empurraoEm`, comprimento ≤ 1),
  * `fora` a direção (unitária) para fora do caminho pelo gradiente de `A`, `a`
- * a pegada no ponto.
+ * a pegada no ponto. Espelho do GLSL de `empurraBaixo`.
  */
 export function empurraoBaixo(
   passa: readonly [number, number],
@@ -97,7 +100,10 @@ export function empurraoBaixo(
   return [passa[0] * ab + fora[0] * segura, passa[1] * ab + fora[1] * segura];
 }
 
-/** Quanto a ponta desce para a lâmina manter o comprimento (fator de y na ponta). */
+/**
+ * Quanto a ponta desce para a lâmina manter o comprimento (fator de y na
+ * ponta). Espelho do GLSL de `grama_view` (o `sqrt` do `gramaDB`).
+ */
 export function descidaDaPonta(d: number, h: number): number {
   const s = Math.min(1, Math.abs(d) / Math.max(1e-3, h));
   return Math.sqrt(1 - s * s);

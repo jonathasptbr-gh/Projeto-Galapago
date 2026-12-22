@@ -107,7 +107,8 @@ export function partesDoVento(forca: number): { brisa: number; forte: number } {
  * `bandas` tem `RAJADAS_MAX` × 4 números por banda — `[s, forca, dx, dz]`,
  * com (dx, dz) o rumo da banda DIVIDIDO pela largura e `s` a posição da linha
  * central no mesmo rumo (também ÷ largura): o peso é `forca·exp(-(p·d - s)²)`,
- * a gaussiana da banda do `Vento` (`banda`). Forca 0: banda vazia.
+ * a gaussiana da banda do `Vento` (`banda`). Forca 0: banda vazia. Espelho do
+ * GLSL de `rajadaEm`.
  */
 export function rajadaEm(bandas: ArrayLike<number>, x: number, z: number): number {
   let soma = 0;
@@ -128,6 +129,7 @@ export function rajadaEm(bandas: ArrayLike<number>, x: number, z: number): numbe
  * da altura; negativa no balanço de volta); 0 sem banda nem sopro. `ao` e
  * `atravessa` (a posição no rumo do vento e de través, u) e `altura` (u)
  * só valem no vento forte (V3 parte 4, as ondas de `sim/vento_forte`).
+ * Espelho do GLSL de `ventoPorte`.
  */
 export function totalDoVento(
   forca: number,
@@ -159,7 +161,8 @@ export function totalDoVento(
 
 /**
  * Deslocamento da ponta (u) de uma planta do `porte` com `altura` u; `brisa`
- * é a resposta ao sopro (`respostaBrisaEm` com a MESMA altura).
+ * é a resposta ao sopro (`respostaBrisaEm` com a MESMA altura). Espelho do GLSL
+ * de quem chama `ventoPorte` (`grama_view`, `flora_vento`).
  */
 export function balancoDaPonta(
   porte: Porte,

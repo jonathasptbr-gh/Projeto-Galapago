@@ -96,7 +96,7 @@ export const LAJE_TIRA = 0.5;
 
 const M = 1103515245;
 
-/** Hash inteiro do canto `(ix, iz)` em [0, 1): o mesmo `aguaHash` do shader. */
+/** Hash inteiro do canto `(ix, iz)` em [0, 1). Espelho do GLSL de `aguaHash`. */
 export function beiraHash(ix: number, iz: number): number {
   const qx = (ix + 1048576) >>> 0, qz = (iz + 1048576) >>> 0;
   const ax = Math.imul(M, (qx >>> 1) ^ qz) >>> 0;
@@ -105,7 +105,7 @@ export function beiraHash(ix: number, iz: number): number {
   return (n >>> 8) / 16777216;
 }
 
-/** Ruído de valor (cúbico) com o hash da água: o mesmo `aguaRuido` do shader. */
+/** Ruído de valor (cúbico) com o hash da água. Espelho do GLSL de `aguaRuido`. */
 export function beiraRuido(x: number, z: number): number {
   const ix = Math.floor(x), iz = Math.floor(z);
   const fx = x - ix, fz = z - iz;
@@ -124,6 +124,7 @@ export const MICRO_PESOS_FINO: readonly [number, number, number] = [0.2, 0.4, 0.
 /**
  * Forma do micro-relevo em `(x, z)`, −1..1 (média zero), entre o grão largo
  * (`grao` 0) e o fino (1). As oitavas 2 e 3 giram (quebra a grade do ruído).
+ * Espelho do GLSL de `beiraForma`.
  */
 export function formaMicro(x: number, z: number, grao: number): number {
   const [e1, e2, e3] = MICRO_ESCALAS;
@@ -249,7 +250,7 @@ export function ondaDaBeira(t: TipoOnda): OndaBeira {
  * Peso e fase de cada trem em `(x, z)`: variam devagar ao longo da margem
  * (ruído de ~11–20 u), então grupos de ondas maiores e menores passam e
  * trechos vizinhos não repetem o mesmo desenho. O peso nunca passa de
- * `ONDA_PESOS[i]`.
+ * `ONDA_PESOS[i]`. Espelho do GLSL de `beiraTrem`.
  */
 function tremEm(x: number, z: number): { pesos: [number, number, number]; fases: [number, number, number] } {
   const n1 = beiraRuido(x * 0.05 + 2.3, z * 0.05 + 8.1);
@@ -268,7 +269,8 @@ function tremEm(x: number, z: number): { pesos: [number, number, number]; fases:
  * (`ONDA_PERIODOS`) e o dobro dela, misturadas pelo ritmo — misturar em vez
  * de interpolar a frequência: `ω(x)·t` com `ω` variando ao longo da margem
  * apertaria as ondas sem fim com o relógio. Média zero; nunca passa de
- * `ONDA_AMP × fator` (a crista, `avancoDaOndaAlta`).
+ * `ONDA_AMP × fator` (a crista, `avancoDaOndaAlta`). Espelho do GLSL de
+ * `beiraOndulacao`, com a cheia (`uBeiraOnda`) em 1.
  */
 export function ondulacaoEm(x: number, z: number, t: number, fator: number, onda: OndaBeira): number {
   if (!(fator > 0)) return 0;
@@ -299,7 +301,8 @@ export function ondulacaoEm(x: number, z: number, t: number, fator: number, onda
 /**
  * Quanto a linha d'água anda na horizontal (u; positivo = terra adentro) com
  * o nível `subida` acima do chão de referência e a inclinação do chão. Com
- * teto: `AVANCO_MAX` terra adentro, `RECUO_MAX` água adentro.
+ * teto: `AVANCO_MAX` terra adentro, `RECUO_MAX` água adentro. Espelho do GLSL
+ * de `beiraAnda`.
  */
 export function beiraAnda(subida: number, inclinacao: number): number {
   const d = subida / Math.max(INCL_MIN, inclinacao);
@@ -309,6 +312,7 @@ export function beiraAnda(subida: number, inclinacao: number): number {
 /**
  * Deslocamento da linha no ponto e no tempo: ondulação menos micro-relevo,
  * pela inclinação. `t` ou `onda` indefinidos = nível médio (só o micro-relevo).
+ * Espelho do GLSL de `agua_relevo_view` (`bvAnda`).
  */
 export function deslocamentoDaBeira(x: number, z: number, r: ReceitaBeira, t?: number, onda?: OndaBeira): number {
   const sobe = t === undefined || !onda ? 0 : ondulacaoEm(x, z, t, r.fator, onda);

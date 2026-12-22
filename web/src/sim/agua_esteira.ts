@@ -128,8 +128,8 @@ export function secaoTronco(cap: Capsula, base: number, raio: number, inclina: n
 }
 
 /**
- * AG1b: espelho (sem ruído nem tempo) do contorno do ANTIGO com o CONTORNO NA
- * LINHA D'ÁGUA ligado (`agua_contorno_linha`), na seção `c` do objeto na
+ * AG1b: o contorno do ANTIGO com o CONTORNO NA LINHA D'ÁGUA ligado. Espelho do
+ * GLSL de `LACO_ANTIGO_LINHA` (`agua_contorno_linha`), sem ruído nem tempo, na seção `c` do objeto na
  * linha d'água: a distância à casca (`d0`), a linha de contato,
  * exp(−(d0/0,05)²), e o teto dos anéis (0,45 × a força, até 0,9 u da casca).
  * A espuma e o anel nascem só aqui: fora da seção não há contorno.

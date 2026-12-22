@@ -225,17 +225,26 @@ export const RASTRO_VIDA_CORRENTE = 0.9;
 export const RASTRO_RAZAO_ONDA = 0.38;
 export const RASTRO_ONDA_MAX = 0.65;
 export const RASTRO_TANGENCIA = 0.24;
-/** c adapta-se para até o rio mínimo deixar rastro, sem alegar limiar físico. */
+/**
+ * c adapta-se para até o rio mínimo deixar rastro, sem alegar limiar físico.
+ * Espelho do GLSL de `agua_relevo_view` (o `c` do laço dos epicentros).
+ */
 export function velocidadeOndaRastro(v: number): number {
   return Math.min(RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA * Math.max(0, v));
 }
-/** Mesmo envelope angular do shader; sem recorte lateral nem braços retos. */
+/**
+ * O envelope angular, sem recorte lateral nem braços retos. Espelho do GLSL de
+ * `agua_relevo_view` (o `angular` do laço dos epicentros).
+ */
 export function pesoTangenciaRastro(cosseno: number, v: number, idade: number): number {
   const largura = RASTRO_TANGENCIA + 0.2 * Math.exp(-Math.max(0, idade) / 0.22);
   const faixa = (cosseno - velocidadeOndaRastro(v) / Math.max(v, 1e-4)) / largura;
   return Math.exp(-faixa * faixa);
 }
-/** Vida (s) do rastro na água que corre a `velocidade` u/s: parado 3,6 s. */
+/**
+ * Vida (s) do rastro na água que corre a `velocidade` u/s: parado 3,6 s.
+ * Espelho do GLSL de `agua_relevo_view` (o `vidaMax` do laço dos epicentros).
+ */
 export function vidaRastro(velocidade: number): number {
   return VIDA_EPICENTRO / (1 + RASTRO_VIDA_CORRENTE * Math.max(0, velocidade));
 }

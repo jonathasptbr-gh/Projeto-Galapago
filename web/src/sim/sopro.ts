@@ -275,14 +275,17 @@ export const SOPRO_ALTURA = 2;
 export const SOPRO_ALTURA_QUEDA = 2;
 export const SOPRO_ALTURA_RESTO = 0.1;
 
-/** B50d: a fração (0..1] da força do sopro a `h` u acima do chão. */
+/** B50d: a fração (0..1] da força do sopro a `h` u acima do chão. Espelho do GLSL de `glslForcaDoSoproNaAltura`. */
 export function forcaDoSoproNaAltura(h: number): number {
   const a = (Number.isFinite(h) ? h : 0) - SOPRO_ALTURA;
   if (!(a > 0)) return 1;
   return SOPRO_ALTURA_RESTO + (1 - SOPRO_ALTURA_RESTO) * Math.exp(-a / SOPRO_ALTURA_QUEDA);
 }
 
-/** B50d: a altura efetiva (u) do ponto a `h` u para a dobra do sopro (a integral de `forcaDoSoproNaAltura`). */
+/**
+ * B50d: a altura efetiva (u) do ponto a `h` u para a dobra do sopro (a integral
+ * de `forcaDoSoproNaAltura`). Espelho do GLSL de `glslAlturaDoSopro`.
+ */
 export function alturaDoSopro(h: number): number {
   const hh = Math.max(0, Number.isFinite(h) ? h : 0);
   const a = hh - SOPRO_ALTURA;

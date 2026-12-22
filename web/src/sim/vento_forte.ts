@@ -83,6 +83,7 @@ export function ondasNaAltura(altura: number): OndasNaAltura {
 /**
  * As ondas do vento forte (0..1) no ponto: `ao` a posição no rumo do vento,
  * `atravessa` a posição atravessando (u), `tempo` (s) e a `altura` da planta (u).
+ * Espelho do GLSL de `ondasDoForte`.
  */
 export function ondasDoForte(ao: number, atravessa: number, tempo: number, altura: number): number {
   return ondasDoForteEm(ondasNaAltura(altura), ao, atravessa, tempo);
