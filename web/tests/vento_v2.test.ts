@@ -141,18 +141,23 @@ describe('V2b — brisas espaçadas no tempo e no espaço', () => {
   });
 
   it('um sopro fica inteiro dentro da sua célula (o ponto só sente a da própria célula)', () => {
+    let sopros = 0, fora = 0, primeiro = '';
+    const cabe = (c: number, i: number): boolean =>
+      c - BRISA_RAIO >= i * BRISA_CELULA - 1e-9 && c + BRISA_RAIO <= (i + 1) * BRISA_CELULA + 1e-9;
     for (const s of SEMENTES) {
       for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) for (let t = 0; t < 200; t += 0.7) {
         for (const rumo of [RUMO, { x: -1, y: 0 }, { x: 0, y: 1 }]) {
           const b = brisaDaCelula(i, j, t, rumo, s);
           if (!b) continue;
-          expect(b.x - BRISA_RAIO).toBeGreaterThanOrEqual(i * BRISA_CELULA - 1e-9);
-          expect(b.x + BRISA_RAIO).toBeLessThanOrEqual((i + 1) * BRISA_CELULA + 1e-9);
-          expect(b.z - BRISA_RAIO).toBeGreaterThanOrEqual(j * BRISA_CELULA - 1e-9);
-          expect(b.z + BRISA_RAIO).toBeLessThanOrEqual((j + 1) * BRISA_CELULA + 1e-9);
+          sopros++;
+          if (cabe(b.x, i) && cabe(b.z, j)) continue;
+          fora++;
+          primeiro ||= `semente ${s}, célula ${i},${j}, t ${t}: sopro em ${b.x}, ${b.z}`;
         }
       }
     }
+    expect(fora, primeiro).toBe(0);
+    expect(sopros).toBeGreaterThan(1000);
   });
 
   it('nunca o campo inteiro: a fração da área com sopro a cada instante é pequena', () => {

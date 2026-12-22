@@ -286,10 +286,12 @@ describe('temperatura e utilidades', () => {
 
   it('um ano amostrado a cada meia hora não produz NaN nem sai de faixa', () => {
     const t = new Tempo(cfg);
+    const dentro = (v: number, a: number, b: number): boolean => v >= a && v <= b;
+    let ruins = 0, primeiro = '';
     for (let i = 0; i < 112 * 48; i++) {
       t.avancar(1800);
       const e = t.estado();
-      for (const v of [
+      const certo = [
         e.hora,
         e.luz,
         e.nascer,
@@ -303,18 +305,14 @@ describe('temperatura e utilidades', () => {
         e.luzSolar,
         e.luzLua,
         e.temperatura,
-      ]) {
-        expect(Number.isFinite(v)).toBe(true);
-      }
-      expect(e.luz).toBeGreaterThan(0.3);
-      expect(e.luz).toBeLessThan(0.7);
-      expect(e.luzSolar).toBeGreaterThanOrEqual(0);
-      expect(e.luzSolar).toBeLessThanOrEqual(1);
-      expect(e.iluminacaoLua).toBeGreaterThanOrEqual(0);
-      expect(e.iluminacaoLua).toBeLessThanOrEqual(1);
-      expect(e.azimuteSol).toBeGreaterThanOrEqual(0);
-      expect(e.azimuteSol).toBeLessThanOrEqual(360);
+      ].every(Number.isFinite)
+        && e.luz > 0.3 && e.luz < 0.7
+        && dentro(e.luzSolar, 0, 1) && dentro(e.iluminacaoLua, 0, 1) && dentro(e.azimuteSol, 0, 360);
+      if (certo) continue;
+      ruins++;
+      primeiro ||= `meia hora ${i}: ${JSON.stringify(e)}`;
     }
+    expect(ruins, primeiro).toBe(0);
   });
 });
 

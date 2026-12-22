@@ -34,6 +34,7 @@ function cascaVarrendoTudo(
 describe('N1 — os obstáculos mais perto sem ordenar a lista inteira', () => {
   it('mesma lista, na mesma ordem, com empates e qualquer máximo', () => {
     const rng = new Rng(17);
+    let erradas = 0, primeira = '';
     for (let caso = 0; caso < 400; caso++) {
       const n = Math.floor(rng.next() * 60);
       const lista: ObstaculoAgua[] = [];
@@ -45,10 +46,13 @@ describe('N1 — os obstáculos mais perto sem ordenar a lista inteira', () => {
       const x = Math.round(rng.next() * 40) / 2, z = Math.round(rng.next() * 40) / 2;
       for (const max of [0, 1, 3, 12, 12.5, 100, Infinity, -1, Number.NaN]) {
         const a = obstaculosPerto(lista, x, z, max), b = obstaculosMaisPerto(lista, x, z, max);
-        expect(b.length).toBe(a.length);
-        for (let k = 0; k < a.length; k++) expect(b[k]).toBe(a[k]);
+        // O mesmo objeto em cada lugar, não só um igual.
+        if (b.length === a.length && a.every((o, k) => Object.is(b[k], o))) continue;
+        erradas++;
+        primeira ||= `caso ${caso}, máximo ${max}`;
       }
     }
+    expect(erradas, primeira).toBe(0);
   });
 
   it('coordenada inválida cai na conta antiga', () => {
@@ -66,17 +70,24 @@ describe('L1.13f — cobertura de copa por grade', () => {
     const sem = copas.filter((c) => c.raio !== Infinity);
     for (const lista of [copas, sem]) {
       const grade = new GradeCopas(lista);
+      let erradas = 0, refeitas = 0, primeira = '';
       for (let k = 0; k < 5000; k++) {
         let x = rng.next() * 140 - 70, z = rng.next() * 140 - 70;
         // Metade na borda exata de uma copa (o caso de `d < raio` no limite) e em múltiplos de 4.
         if (k % 4 === 1) { const c = sem[k % 290]; x = c.x + c.raio; z = c.z; }
         if (k % 4 === 2) { x = Math.round(x / 4) * 4; z = Math.round(z / 4) * 4; }
-        expect(Object.is(grade.cobertura(x, z), coberturaDeCopa(lista, x, z))).toBe(true);
+        const certa = coberturaDeCopa(lista, x, z);
+        const primeiraVez = grade.cobertura(x, z);
         // A mesma consulta de novo não refaz a conta.
         const contas = grade.contas;
-        expect(Object.is(grade.cobertura(x, z), coberturaDeCopa(lista, x, z))).toBe(true);
-        expect(grade.contas).toBe(contas);
+        const deNovo = grade.cobertura(x, z);
+        if (grade.contas !== contas) refeitas++;
+        if (Object.is(primeiraVez, certa) && Object.is(deNovo, certa)) continue;
+        erradas++;
+        primeira ||= `${x}, ${z}: ${primeiraVez} e ${deNovo} × ${certa}`;
       }
+      expect(erradas, primeira).toBe(0);
+      expect(refeitas).toBe(0);
       for (const [x, z] of [[Number.NaN, 0], [Infinity, 2], [1e9, 1e9]]) {
         expect(Object.is(grade.cobertura(x, z), coberturaDeCopa(lista, x, z))).toBe(true);
       }
