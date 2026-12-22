@@ -18,6 +18,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 5. **Pausa do relatório noturno:** o chão, as pegadas, a neve da copa e o fogo já param; a chuva enchendo as poças, o rastro na água e a folha molhada também param? Sem resposta, seguem andando.
 6. **Cor por vértice do chão (GRAM-09):** tirar a conta poupa ~0,3 ms por trecho novo do mapa (estimado) e muda 3–4 pixels isolados. Recomendado: tirar.
 7. **Corte de serra no tronco caído com galhos (`Troncos_caidos_1`):** fica ou vira só raiz partida? Tirar muda a imagem. Sem resposta, fica.
+8. **Contas do shader repetidas em TypeScript só para os testes:** manter e criar um teste que compare cada uma com o shader (recomendado), gerar as duas de uma fonte só, ou apagar as repetidas. Sem resposta, ficam.
 
 ## Bugs
 
