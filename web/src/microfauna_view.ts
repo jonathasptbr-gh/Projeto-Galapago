@@ -936,17 +936,30 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   o.rotation.order = 'YZX';
   /** A altura do chão de cada bicho (só reconsulta quando ele anda). */
   const alturas = new Map<string, { x: number; z: number; y: number }>();
-  const alturaDe = (b: Bicho, x: number, z: number, m: MundoMicroView): number => {
-    const a = alturas.get(b.id);
+  const alturaDe = (id: string, x: number, z: number, m: MundoMicroView): number => {
+    const a = alturas.get(id);
     if (a && Math.abs(a.x - x) < 0.05 && Math.abs(a.z - z) < 0.05) return a.y;
     const y = m.altura(x, z);
-    alturas.set(b.id, { x, z, y });
+    alturas.set(id, { x, z, y });
     return y;
   };
   let tempo = 0;
   /** B51c: o custo do `quadro` (ms): o primeiro (o anel inteiro na abertura) e o pior depois dele. */
   const custo = { primeiro: 0, pior: 0, quadros: 0, abertura: [] as number[] };
-  let ultimos = { formas: 0, passaros: 0, sapos: 0, pontos: 0, buracos: 0, agua: 0, ondas: 0 };
+  const ultimos = { formas: 0, passaros: 0, sapos: 0, pontos: 0, buracos: 0, agua: 0, ondas: 0 };
+  /** Quantas formas o quadro já pôs (zerada no começo do `quadroDentro`). */
+  let nf = 0;
+  /** Uma instância das formas (desenho, pose e cores); escala por eixo. */
+  const forma = (x: number, y: number, z: number, rumo: number, sx: number, sy: number, sz: number): number => {
+    o.position.set(x, y, z);
+    o.rotation.set(0, -rumo, 0);
+    o.scale.set(sx, sy, sz);
+    o.updateMatrix();
+    formas.setMatrixAt(nf, o.matrix);
+    return nf++;
+  };
+  /** O que a sim diz do pássaro para a pose (reaproveitado: `poseDoPassaro` só lê). */
+  const ditoDaAve: { subida: number | undefined; bicando: boolean; salto: Bicho['salto'] } = { subida: undefined, bicando: false, salto: null };
 
   const ponto = (i: number, x: number, y: number, z: number, c: THREE.Color): void => {
     posPontos[i * 3] = x; posPontos[i * 3 + 1] = y; posPontos[i * 3 + 2] = z;
@@ -1037,16 +1050,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       const comidos = sim.passo(dt, j, ctx, m, pouso, extra);
       for (const c of comidos) alturas.delete(c.id);
       if (alturas.size > MAX * 4) alturas.clear();
-      let nf = 0, np = 0, nb = 0, na = 0, nAves = 0, nSapos = 0;
-      /** Uma instância das formas (desenho, pose e cores); `escala` uniforme ou por eixo. */
-      const forma = (x: number, y: number, z: number, rumo: number, sx: number, sy: number, sz: number): number => {
-        o.position.set(x, y, z);
-        o.rotation.set(0, -rumo, 0);
-        o.scale.set(sx, sy, sz);
-        o.updateMatrix();
-        formas.setMatrixAt(nf, o.matrix);
-        return nf++;
-      };
+      nf = 0;
+      let np = 0, nb = 0, na = 0, nAves = 0, nSapos = 0;
       for (const b of sim.bichos.values()) {
         const f = FORMA[b.esp];
         const corEsp = cores.get(b.esp)!;
@@ -1058,7 +1063,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           if (antes && b.esp === 'sapo' && b.estado === 'escondido' && m.prof(b.x, b.z) > 0.03) onda(b.x, b.z, ONDA_MICRO.mergulho);
         }
         if (b.buraco && nb < MAX_BURACOS) {
-          o.position.set(b.refX, alturaDe({ ...b, id: b.id + ':b' }, b.refX, b.refZ, m) + 0.012, b.refZ);
+          o.position.set(b.refX, alturaDe(b.id + ':b', b.refX, b.refZ, m) + 0.012, b.refZ);
           o.rotation.set(0, 0, 0);
           o.scale.setScalar(1);
           o.updateMatrix();
@@ -1105,12 +1110,12 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             peixes.set(b.id, v);
           }
           passoDoPeixe(v, dt, px, pz, fuga, b.estado === 'escondido' ? 0 : 1, flanco, b.estado === 'livre' ? contra : null);
-          v.sup = alturaDe(b, b.x, b.z, m);
+          v.sup = alturaDe(b.id, b.x, b.z, m);
           na = desenharPeixe(v, na);
           continue;
         }
         if (b.estado === 'escondido') continue;
-        const chao = alturaDe(b, b.x, b.z, m);
+        const chao = alturaDe(b.id, b.x, b.z, m);
         const longe = dist > D.perto_m;
         // R18c: no clima ruim a nuvem e a cigarra descem e somem aos poucos (e voltam do mesmo jeito).
         if (b.alfa <= 0.02) continue;
@@ -1153,9 +1158,10 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           y = a.y + Math.max(-8 * dt, Math.min(8 * dt, alvo - a.y));
           const ociosa = b.poleiroY !== null || b.acao === 'bica' ? 0 : 0.3 * Math.sin(t * 0.4);
           const subida = orientarAve(a, x, y, z, dt, voando, b.rumo + ociosa);
-          const p = poseDoPassaro(t, b.fase, false, 0, b.poleiroY === null && !voando, {
-            subida: voando ? subida : undefined, bicando: b.acao === 'bica' && !b.salto, salto: b.salto,
-          });
+          ditoDaAve.subida = voando ? subida : undefined;
+          ditoDaAve.bicando = b.acao === 'bica' && !b.salto;
+          ditoDaAve.salto = b.salto;
+          const p = poseDoPassaro(t, b.fase, false, 0, b.poleiroY === null && !voando, ditoDaAve);
           // O corpo reage à batida: sobe na descida da asa e desce na subida (e balança o bico junto).
           let arfa = 0, inclBate = 0;
           if (voando && p.batida > 0.13) {
@@ -1291,7 +1297,13 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         for (const id of especieAve.keys()) if (!sim.bichos.has(id)) especieAve.delete(id);
       }
       while (ondasAgua.length && tempo - ondasAgua[0].t >= VIDA_EPICENTRO) ondasAgua.shift();
-      ultimos = { formas: nf, passaros: nAves, sapos: nSapos, pontos: np, buracos: nb, agua: na, ondas: ondasAgua.length };
+      ultimos.formas = nf;
+      ultimos.passaros = nAves;
+      ultimos.sapos = nSapos;
+      ultimos.pontos = np;
+      ultimos.buracos = nb;
+      ultimos.agua = na;
+      ultimos.ondas = ondasAgua.length;
       return comidos;
   }
 }

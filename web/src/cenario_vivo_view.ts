@@ -573,7 +573,9 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   let pontosPlantas = 0;
   let versaoDesenhada = -1;
   let refX = Infinity, refZ = Infinity;
-  let ultimos = { formas: 0, asas: 0, rasteira: 0, pontos: 0, vagalumes: 0, chamadas: 0 };
+  const ultimos = { formas: 0, asas: 0, rasteira: 0, pontos: 0, vagalumes: 0, chamadas: 0 };
+  /** Quantas formas e asas o quadro já pôs (zeradas no começo do `quadro`). */
+  let nf = 0, na = 0;
 
   const ponto = (alvo: { pos: Float32Array; cor: Float32Array }, i: number, x: number, y: number, z: number, cor: THREE.Color, k = 1): void => {
     alvo.pos[i * 3] = x; alvo.pos[i * 3 + 1] = y; alvo.pos[i * 3 + 2] = z;
@@ -661,6 +663,85 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     pontosPlantas = np;
   };
 
+  /** `cor2` a 2ª cor do desenho; `metade` a do atlas (0 borboleta, 1 libélula). */
+  const asa = (x: number, y: number, z: number, rumo: number, bate: number, larg: number, comp: number, cor: THREE.Color, brilho: number, cor2: THREE.Color, metade: number): void => {
+    for (let lado = 1; lado >= -1; lado -= 2) {
+      if (na >= MAX_ASAS) return;
+      o.position.set(x, y, z);
+      o.rotation.set(bate * lado, -rumo, 0);
+      o.scale.set(larg, 1, comp * lado);
+      o.updateMatrix();
+      asas.setMatrixAt(na, o.matrix);
+      asas.setColorAt(na, cor);
+      brilhoAsas.setX(na, brilho);
+      asaInfo.setXYZW(na, cor2.r, cor2.g, cor2.b, metade);
+      na++;
+    }
+  };
+  const corpo = (x: number, y: number, z: number, rumo: number, ex: number, ey: number, ez: number, cor: THREE.Color, brilho = 0): void => {
+    if (nf >= MAX_FORMAS) return;
+    o.position.set(x, y, z);
+    o.rotation.set(0, -rumo, 0);
+    o.scale.set(ex, ey, ez);
+    o.updateMatrix();
+    formas.setMatrixAt(nf, o.matrix);
+    formas.setColorAt(nf, cor);
+    brilhoFormas.setX(nf, brilho);
+    poseCena.setXYZW(nf, DESENHO_CENA.ico, 0, 0, 0);
+    nf++;
+  };
+  /** R18e: o esquilo em forma (a qualquer distância) e o buraco na casca dele, quando está à vista. */
+  const esquilo = (s: Ser, t: number, m: MundoCenaView): void => {
+    const or = orientacaoDoEsquilo(s, t);
+    // A altura do chão no pé do tronco (não ao lado, onde o chão pode ser outro).
+    const yChao = or.noTronco ? alturaSer(s, s.trX, s.trZ, m, 0.3) : alturaSer(s, s.x, s.z, m, 0.3);
+    const ca = Math.cos(s.ang), sa = Math.sin(s.ang);
+    if (s.buraco > 0.01 && nf < MAX_FORMAS) {
+      // O círculo escuro na casca, do lado em que ele sobe, logo abaixo do 1º galho; aparece e some crescendo/encolhendo.
+      const rb = raioDoTroncoEm(s.trR, s.trG) + 0.012;
+      const k = s.buraco * s.buraco * (3 - 2 * s.buraco);
+      o.position.set(s.trX + ca * rb, yChao + s.trG, s.trZ + sa * rb);
+      o.rotation.set(0, -s.ang, 0);
+      o.scale.setScalar(BURACO.raio * k);
+      o.updateMatrix();
+      formas.setMatrixAt(nf, o.matrix);
+      formas.setColorAt(nf, c.setHex(COR.buraco));
+      brilhoFormas.setX(nf, 0);
+      poseCena.setXYZW(nf, DESENHO_CENA.buraco, 0, 0, 0);
+      nf++;
+    }
+    if (s.toca >= 0.999 || nf >= MAX_FORMAS) return;
+    const climbing = or.noTronco && s.estado === 'no_tronco' && !s.saindo && s.sobe < s.trG;
+    const descendo = or.desce && (s.saindo || (s.alvo !== null && s.sobe > s.alvo.sobe));
+    const correndo = s.estado === 'fugindo' || (s.alvo !== null && s.sobe <= 0);
+    const andando = climbing || descendo || correndo || (s.toca > 0 && s.toca < 1);
+    const p = poseDoBicho(t, s.fase, andando, s.estado === 'fugindo' ? 3.4 : climbing ? 2.6 : 1.8);
+    // Entrando (ou saindo), encolhe e entra na casca.
+    const k = (PISO_ESQUILO / COMPRIMENTO_BICHO.esquilo) * (1 - (1 - BURACO.encolhe) * s.toca);
+    let x = s.x, y: number, z = s.z;
+    if (or.noTronco) {
+      // Os pés na casca (o corpo da sim fica a 7 cm dela), o corpo para fora.
+      const r = raioDoTroncoEm(s.trR, s.sobe) + 0.012 - s.toca * 0.05;
+      x = s.trX + ca * r;
+      z = s.trZ + sa * r;
+      y = yChao + s.sobe;
+    } else {
+      y = yChao + (correndo ? Math.abs(Math.sin(t * 13)) * 0.06 : 0);
+    }
+    o.position.set(x, y, z);
+    o.rotation.set(0, -or.rumo, or.incl);
+    o.scale.setScalar(k);
+    o.updateMatrix();
+    formas.setMatrixAt(nf, o.matrix);
+    formas.setColorAt(nf, c.setHex(COR.esquilo));
+    brilhoFormas.setX(nf, 0);
+    poseCena.setXYZW(nf, DESENHO_CENA.esquilo, p.passada, p.cauda, s.toca);
+    nf++;
+  };
+  /** O laço da borboleta e da libélula em volta do lugar delas, no instante `tt` (raio `r`, ritmo `w`). */
+  const lacoX = (s: Ser, tt: number, r: number, w: number): number => s.casaX + (s.der?.ox ?? 0) + Math.cos(tt * w + s.fase * 6) * r + Math.sin(tt * 1.3) * 0.3;
+  const lacoZ = (s: Ser, tt: number, r: number, w: number): number => s.casaZ + (s.der?.oz ?? 0) + Math.sin(tt * w * 1.4 + s.fase * 4) * r * 0.8;
+
   return {
     sim,
     quadro(dt, j, ctx, m, fugindo, extra) {
@@ -672,82 +753,9 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       refazerPlantas(j, m, opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
       msPlantas = relogio() - tPlantas;
       if (alturas.size > MAX * 4) alturas.clear();
-      let nf = 0, na = 0, np = pontosPlantas, nl = 0;
-      /** `cor2` a 2ª cor do desenho; `metade` a do atlas (0 borboleta, 1 libélula). */
-      const asa = (x: number, y: number, z: number, rumo: number, bate: number, larg: number, comp: number, cor: THREE.Color, brilho: number, cor2: THREE.Color, metade: number): void => {
-        for (const lado of [1, -1]) {
-          if (na >= MAX_ASAS) return;
-          o.position.set(x, y, z);
-          o.rotation.set(bate * lado, -rumo, 0);
-          o.scale.set(larg, 1, comp * lado);
-          o.updateMatrix();
-          asas.setMatrixAt(na, o.matrix);
-          asas.setColorAt(na, cor);
-          brilhoAsas.setX(na, brilho);
-          asaInfo.setXYZW(na, cor2.r, cor2.g, cor2.b, metade);
-          na++;
-        }
-      };
-      const corpo = (x: number, y: number, z: number, rumo: number, ex: number, ey: number, ez: number, cor: THREE.Color, brilho = 0): void => {
-        if (nf >= MAX_FORMAS) return;
-        o.position.set(x, y, z);
-        o.rotation.set(0, -rumo, 0);
-        o.scale.set(ex, ey, ez);
-        o.updateMatrix();
-        formas.setMatrixAt(nf, o.matrix);
-        formas.setColorAt(nf, cor);
-        brilhoFormas.setX(nf, brilho);
-        poseCena.setXYZW(nf, DESENHO_CENA.ico, 0, 0, 0);
-        nf++;
-      };
-      /** R18e: o esquilo em forma (a qualquer distância) e o buraco na casca dele, quando está à vista. */
-      const esquilo = (s: Ser, t: number): void => {
-        const or = orientacaoDoEsquilo(s, t);
-        // A altura do chão no pé do tronco (não ao lado, onde o chão pode ser outro).
-        const yChao = or.noTronco ? alturaSer(s, s.trX, s.trZ, m, 0.3) : alturaSer(s, s.x, s.z, m, 0.3);
-        const ca = Math.cos(s.ang), sa = Math.sin(s.ang);
-        if (s.buraco > 0.01 && nf < MAX_FORMAS) {
-          // O círculo escuro na casca, do lado em que ele sobe, logo abaixo do 1º galho; aparece e some crescendo/encolhendo.
-          const rb = raioDoTroncoEm(s.trR, s.trG) + 0.012;
-          const k = s.buraco * s.buraco * (3 - 2 * s.buraco);
-          o.position.set(s.trX + ca * rb, yChao + s.trG, s.trZ + sa * rb);
-          o.rotation.set(0, -s.ang, 0);
-          o.scale.setScalar(BURACO.raio * k);
-          o.updateMatrix();
-          formas.setMatrixAt(nf, o.matrix);
-          formas.setColorAt(nf, c.setHex(COR.buraco));
-          brilhoFormas.setX(nf, 0);
-          poseCena.setXYZW(nf, DESENHO_CENA.buraco, 0, 0, 0);
-          nf++;
-        }
-        if (s.toca >= 0.999 || nf >= MAX_FORMAS) return;
-        const climbing = or.noTronco && s.estado === 'no_tronco' && !s.saindo && s.sobe < s.trG;
-        const descendo = or.desce && (s.saindo || (s.alvo !== null && s.sobe > s.alvo.sobe));
-        const correndo = s.estado === 'fugindo' || (s.alvo !== null && s.sobe <= 0);
-        const andando = climbing || descendo || correndo || (s.toca > 0 && s.toca < 1);
-        const p = poseDoBicho(t, s.fase, andando, s.estado === 'fugindo' ? 3.4 : climbing ? 2.6 : 1.8);
-        // Entrando (ou saindo), encolhe e entra na casca.
-        const k = (PISO_ESQUILO / COMPRIMENTO_BICHO.esquilo) * (1 - (1 - BURACO.encolhe) * s.toca);
-        let x = s.x, y: number, z = s.z;
-        if (or.noTronco) {
-          // Os pés na casca (o corpo da sim fica a 7 cm dela), o corpo para fora.
-          const r = raioDoTroncoEm(s.trR, s.sobe) + 0.012 - s.toca * 0.05;
-          x = s.trX + ca * r;
-          z = s.trZ + sa * r;
-          y = yChao + s.sobe;
-        } else {
-          y = yChao + (correndo ? Math.abs(Math.sin(t * 13)) * 0.06 : 0);
-        }
-        o.position.set(x, y, z);
-        o.rotation.set(0, -or.rumo, or.incl);
-        o.scale.setScalar(k);
-        o.updateMatrix();
-        formas.setMatrixAt(nf, o.matrix);
-        formas.setColorAt(nf, c.setHex(COR.esquilo));
-        brilhoFormas.setX(nf, 0);
-        poseCena.setXYZW(nf, DESENHO_CENA.esquilo, p.passada, p.cauda, s.toca);
-        nf++;
-      };
+      nf = 0;
+      na = 0;
+      let np = pontosPlantas, nl = 0;
       for (const s of sim.seres.values()) {
         const t = tempo + s.fase * 17;
         // R18c: no clima ruim some aos poucos (o voador desce para a vegetação e encolhe; o esquilo, na copa).
@@ -773,16 +781,13 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           // Laço em volta do lugar; a libélula mais larga e mais rápida.
           const r = lib ? 2 : 1.2, w = lib ? 0.9 : 0.5;
           // R18: empurrada pelo vento ou por um abalo (`der`), retoma o laço depois.
-          const ox = s.der?.ox ?? 0, oz = s.der?.oz ?? 0;
-          const fx = (tt: number): number => s.casaX + ox + Math.cos(tt * w + s.fase * 6) * r + Math.sin(tt * 1.3) * 0.3;
-          const fz = (tt: number): number => s.casaZ + oz + Math.sin(tt * w * 1.4 + s.fase * 4) * r * 0.8;
-          x = fx(t);
-          z = fz(t);
-          rumo = Math.atan2(fz(t + 0.05) - z, fx(t + 0.05) - x);
+          x = lacoX(s, t, r, w);
+          z = lacoZ(s, t, r, w);
+          rumo = Math.atan2(lacoZ(s, t + 0.05, r, w) - z, lacoX(s, t + 0.05, r, w) - x);
           y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto * (0.3 + 0.7 * al) + (lib ? 0.08 * Math.sin(t * 2) : 0.22 * Math.abs(Math.sin(t * 2.6))) + 0.5 * (s.der?.disp ?? 0);
         } else {
           // R18e: o esquilo (e o buraco dele) em forma, a qualquer distância.
-          esquilo(s, t);
+          esquilo(s, t, m);
           continue;
         }
         // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
@@ -836,8 +841,12 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       luzes.obj.visible = nl > 0;
       (luzes.geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
       (luzes.geo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
-      const chamadas = [nf, na, rasteira.count, np, nl].filter((n) => n > 0).length;
-      ultimos = { formas: nf, asas: na, rasteira: rasteira.count, pontos: np, vagalumes: nl, chamadas };
+      ultimos.formas = nf;
+      ultimos.asas = na;
+      ultimos.rasteira = rasteira.count;
+      ultimos.pontos = np;
+      ultimos.vagalumes = nl;
+      ultimos.chamadas = +(nf > 0) + +(na > 0) + +(rasteira.count > 0) + +(np > 0) + +(nl > 0);
     },
     chamar(x, z, m, noite) {
       return sim.chamar(x, z, m, noite);

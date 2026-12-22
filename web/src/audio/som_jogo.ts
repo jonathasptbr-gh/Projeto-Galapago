@@ -80,6 +80,9 @@ export class SomJogo {
   private readonly dor = new Dor(DEFS_SOM.criatura.ganido.queda_vida, DEFS_SOM.criatura.ganido.pausa_s);
   private readonly dist: Distancia = DEFS_SOM.distancia;
   private ultimo: Ponto3 | null = null;
+  /** Onde soam a água e o fogo: um objeto fixo por camada (o motor guarda a referência). */
+  private readonly posAgua: Ponto3 = { x: 0, y: 0, z: 0 };
+  private readonly posFogo: Ponto3 = { x: 0, y: 0, z: 0 };
   private mordidas: number | null = null;
   private goleS = 0;
   private buscaS = 0;
@@ -209,7 +212,11 @@ export class SomJogo {
     // sem clipe, pela distância andada. Um salto grande (teleporte, troca de
     // janela) não conta.
     const d = this.ultimo ? Math.hypot(cri.x - this.ultimo.x, cri.z - this.ultimo.z) : 0;
-    this.ultimo = { x: cri.x, y: cri.y, z: cri.z };
+    if (this.ultimo) {
+      this.ultimo.x = cri.x;
+      this.ultimo.y = cri.y;
+      this.ultimo.z = cri.z;
+    } else this.ultimo = { x: cri.x, y: cri.y, z: cri.z };
     let bate = false;
     if (d > 3 || e.pausa) {
       this.passada.zerar();
@@ -267,12 +274,18 @@ export class SomJogo {
       const vol = A.agua.volume_lago + (A.agua.volume - A.agua.volume_lago) * this.corrente;
       const corte = A.agua.corte_lago_hz + (16000 - A.agua.corte_lago_hz) * this.corrente;
       this.motor.ajustar('agua', vol * g, undefined, corte);
-      this.motor.posicionar('agua', { x: this.agua.x, y: cri.y, z: this.agua.z });
+      this.posAgua.x = this.agua.x;
+      this.posAgua.y = cri.y;
+      this.posAgua.z = this.agua.z;
+      this.motor.posicionar('agua', this.posAgua);
     } else this.motor.ajustar('agua', 0);
     if (this.fogo) {
       const g = ganhoPorDistancia(this.fogo.d, this.dist) * Math.min(1, 0.35 + this.fogo.n / A.fogo.cheio_com);
       this.motor.ajustar('fogo', A.fogo.volume * g);
-      this.motor.posicionar('fogo', { x: this.fogo.x, y: cri.y + 0.5, z: this.fogo.z });
+      this.posFogo.x = this.fogo.x;
+      this.posFogo.y = cri.y + 0.5;
+      this.posFogo.z = this.fogo.z;
+      this.motor.posicionar('fogo', this.posFogo);
     } else this.motor.ajustar('fogo', 0);
     // --- sapos: coaxos soltos perto da água, à noite.
     if (mix.sapos > 0.02 && this.agua) {
