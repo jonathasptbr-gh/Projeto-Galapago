@@ -6,7 +6,7 @@ O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, c
 
 As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, com ~120 u, paredões e pedras, atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)).
 
-A [próxima fatia](#próxima-fatia-formações-e-vida-no-alto) traz as formações e a vida no alto; a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
+A [próxima fatia](#próxima-fatia-água-que-desce-natureza-e-formações) traz a água que desce, a natureza e as formações; a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
 
 ![Corte da planície ao pico na faixa amena: sopé, andares de altitude com a temperatura, rio que desce sem subir, cachoeiras nas escarpas, lago de circo](../estudos/mb/mb_corte.png)
 
@@ -285,22 +285,26 @@ Depois do GL2:
 
 Bloco "Montanha — bioma completo". A próxima fatia vem antes do teste do esqueleto (E6), por escolha do operador; o resto espera o E6.
 
-### Próxima fatia: formações e vida no alto
+### Próxima fatia: água que desce, natureza e formações
 
-A montanha alta, com paredões, rampas e pedras, já existe atrás da opção MONTANHA ([guia do mundo](../guias/mundo.md#montanha)). Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
+A montanha alta, com paredões, rampas e pedras, já existe atrás da opção MONTANHA ([guia do mundo](../guias/mundo.md#montanha)), e o operador aprovou o rumo. Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
 
-Faltam dois **pedaços**, cada um visto no celular, atrás da mesma opção:
+Faltam três **pedaços**, nesta ordem, cada um visto no celular, atrás da mesma opção:
 
-1. **Formações.** Outros gigantes, pináculo raro (5–10 u, 1–3 por pico), laje rente ao chão no patamar (~2% das células), saliência larga e arco, e as duas rochas (granito e estratificada).
-   - *Aceite:* dois paredões da mesma montanha não parecem o mesmo. *Prova:* capturas em 3 sementes; triângulos e chamadas medidos.
-2. **Vida e leitura no alto.** Musgo, líquen e plantas frias já modeladas, tom frio com a altitude, silhueta do lobo atrás da rocha.
-   - *Aceite:* o lobo nunca some da tela, e o alto não parece vazio ao lado da mata. *Prova:* elementos por tela contados na montanha e na mata.
+1. **Água que desce (MA2).** O operador vê rio que sobe a corrente e que sobe e desce morro. O rio nasce no alto e só desce, no fundo de um vale; o chão nunca passa por cima nem por baixo dele sem margem.
+   - Cachoeira onde ele cai de um degrau, e **pequenos lagos naturais** em platôs e circos, ligados por riachos ([água de altitude](#água-de-altitude)).
+   - *Aceite:* seguindo qualquer rio com os olhos, a água só desce, e a corrente desenhada vai para o mesmo lado. *Prova:* nível, chão e sentido da corrente medidos **na lâmina desenhada**, ao longo de todo rio, em 10 sementes, com e sem montanha.
+2. **Natureza na montanha (MA3).** A montanha **não é predominantemente de rocha pura**: gramados, platôs e vegetação rala entre os paredões, e a rocha pura fica nas paredes, cristas e no topo.
+   - A vegetação rareia aos poucos com a altura, sem fronteira reta: mata aberta no sopé, árvore esparsa e baixa, prado com flor e pedra, tufos e musgo perto do cume ([flora alpina](#flora-alpina)).
+   - *Aceite:* na metade de baixo, o verde ocupa mais tela que a rocha; subindo, inverte. *Prova:* parte de cada cobertura e plantas por tela, por faixa de altura, em 10 sementes.
+3. **Formações e leitura no alto (MA4).** Outros gigantes, pináculo raro (5–10 u, 1–3 por pico), laje rente ao chão no patamar, saliência larga e arco, as duas rochas (granito e estratificada), tom frio com a altitude, silhueta do lobo atrás da rocha.
+   - *Aceite:* dois paredões da mesma montanha não parecem o mesmo, do cume e da planície ela não parece morro, e o lobo nunca some da tela. *Prova:* capturas em 3 sementes; triângulos e chamadas medidos.
 
 **Gasto:** nenhuma compra.
 
-**Bloqueio:** pináculo barra como matacão e bloco; nenhum bloqueia a única passagem.
+**Bloqueio:** lago, cachoeira e pináculo não fecham a única passagem; as rampas seguem livres até o cume.
 
-**Risco:** paredão entre a câmera e o lobo o esconde. Até o segundo pedaço, vale a câmera de hoje, que sobe sozinha; perto de um gigante ela vira vista de cima.
+**Risco:** paredão entre a câmera e o lobo o esconde. Até o último pedaço, vale a câmera de hoje, que sobe sozinha; perto de um gigante ela vira vista de cima.
 
 ### Etapas
 
@@ -334,3 +338,4 @@ Fechadas (decisão do operador); só mudam com ele:
 8. **Neve na faixa amena:** perene só no topo; do outono à primavera da metade para cima. Com o pico de 120 u, o alvo passa a ~90 u e ~43 u. Só aparece com o GL2.
 9. **Serra baixa fora da montanha:** ganha os degraus pequenos do B, até ~3,5 u. Rios e lagos dessa serra podem mudar de lugar (no protótipo, um lago do alto sumiu).
 10. **Arte nova (gasto):** árvore, flor, cachoeira, pedras, musgos e tudo o que for preciso para manter a densidade de elementos dos outros biomas. O menos importante pode sair mais simples e ser refinado depois. Sem compra: as malhas nascem de código.
+11. **Natureza e rocha:** a montanha não é predominantemente de rocha pura; tem gramados, platôs, pequenos lagos naturais e vegetação rala, cada vez mais rala conforme a altura. As partes de rocha pura continuam.
