@@ -46,7 +46,8 @@ export function origemDaBusca(search: string): [number, number] | null {
   const params = new URLSearchParams(search);
   const brutoX = params.get('x');
   const brutoZ = params.get('z');
-  if (brutoX === null || brutoZ === null) return null;
+  // Vazio não é 0 (`Number('')` é).
+  if (!brutoX?.trim() || !brutoZ?.trim()) return null;
   const x = Number(brutoX);
   const z = Number(brutoZ);
   if (!Number.isInteger(x) || !Number.isInteger(z)) return null;

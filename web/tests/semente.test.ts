@@ -10,6 +10,9 @@ describe('origem da URL (F4)', () => {
     expect(origemDaBusca('?x=0&z=0')).toEqual([0, 0]);
     expect(origemDaBusca('?x=1&z=0')).toBeNull();
     expect(origemDaBusca('?x=0')).toBeNull();
+    // Vazio (ou só espaço) não é 0: vale a mesma regra da semente.
+    for (const ruim of ['?x=&z=', '?x=&z=16', '?x=16&z=', '?x&z', '?x=%20&z=0', '?x=0&z=+']) expect(origemDaBusca(ruim), ruim).toBeNull();
+    expect(decidirAbertura('?semente=42&x=&z=', null)).toEqual({ tipo: 'link', semente: 42, origem: null });
     // Sem borda (G1): longe da antiga borda de 1024 é aceito.
     expect(origemDaBusca('?x=9984&z=0')).toEqual([9984, 0]);
     expect(origemDaBusca(`?x=${LIMITE_COORDENADA}&z=0`)).toBeNull();
