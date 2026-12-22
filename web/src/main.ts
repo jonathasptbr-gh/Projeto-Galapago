@@ -241,7 +241,7 @@ import {
   DEFS_MICRO, aguaComPeixes, defsPeixeRio, lugarComBichos, sapoNaLama, temFeixe, type Bicho, type ContextoMicro, type JogadorMicro,
 } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
-import { lugarDaCena, type TroncoCena } from './sim/cenario_vivo';
+import { lugarDaCena, troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
@@ -1857,22 +1857,8 @@ const mundoCena: MundoCenaView = {
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha.
   semPlanta: (x, z) => (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
     || (MONTANHA.ligada && !!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
-  tronco: (x, z, raio) => {
-    let melhor: TroncoCena | null = null;
-    let dMin = raio, iMin = -1;
-    for (let i = 0; i < copasCenario.length; i++) {
-      const c = copasCenario[i];
-      if (Math.abs(c.x - x) > dMin || Math.abs(c.z - z) > dMin) continue;
-      const d = Math.hypot(c.x - x, c.z - z);
-      if (d <= dMin) {
-        dMin = d;
-        iMin = i;
-        // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
-        melhor = { x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) };
-      }
-    }
-    return melhor ? comArvoreReal(melhor, iMin) : null;
-  },
+  // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
+  tronco: (x, z, raio) => troncoDoEsquilo(copasCenario, x, z, raio, (c, i) => comArvoreReal({ x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) }, i)),
 };
 /**
  * O tronco com o 1º galho (R18e) e a casca desenhada (B62) da árvore da copa

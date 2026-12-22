@@ -41,8 +41,8 @@ export interface MapaDeFuga {
   fundo: Float32Array;
   /** As células alcançadas, da mais perto à mais longe. */
   ordem: number[];
-  /** Os pés de junco na água: o ponto, a célula dele e o fundo ali. */
-  juncos: { x: number; z: number; celula: number; fundo: number }[];
+  /** Os pés de junco na água: o ponto, a célula dele, o fundo ali e quantos há no feixe (com ele). */
+  juncos: { x: number; z: number; celula: number; fundo: number; pes: number }[];
 }
 
 /** Quantas leituras valem a água de uma célula e um ladrilho novo de junco (as de `LEITURAS`, em `microfauna.ts`). */
@@ -53,6 +53,10 @@ const NA_CELULA = 0.71;
 const FEIXE_M = 1, CHEIO = 3;
 /** Ele não foge para mais perto dela que isto (m). */
 const LONGE_MIN = 3;
+/** Ela no caminho dele só conta a menos disto (m). */
+const CERCO_M = 4;
+/** A que distância (m) dela o caminho passa ao menos, com ela a `d` m dele. */
+const folgaDela = (d: number): number => Math.min(1, 0.8 * d);
 
 const nadavel = (m: AguaDaFuga, x: number, z: number): boolean => m.prof(x, z) > MOLHADO && (!m.borda || m.borda(x, z) >= 0);
 
@@ -93,7 +97,15 @@ export function* mapearFuga(mapa: MapaDeFuga, m: AguaDaFuga, D: DefsFuga): Gener
     const j = m.junco(x, z, NA_CELULA);
     if (j && !pes.has(`${j.x},${j.z}`)) {
       pes.add(`${j.x},${j.z}`);
-      if (nadavel(m, j.x, j.z)) mapa.juncos.push({ x: j.x, z: j.z, celula: c, fundo: m.prof(j.x, j.z) });
+      if (nadavel(m, j.x, j.z)) {
+        const pe = { x: j.x, z: j.z, celula: c, fundo: m.prof(j.x, j.z), pes: 1 };
+        for (const q of mapa.juncos) {
+          if (Math.hypot(q.x - pe.x, q.z - pe.z) > FEIXE_M) continue;
+          q.pes++;
+          pe.pes++;
+        }
+        mapa.juncos.push(pe);
+      }
     }
     const i = c % lado, l = (c - i) / lado;
     for (const [di, dl] of RUMOS) {
@@ -140,6 +152,15 @@ function celulaEm(mapa: MapaDeFuga, x: number, z: number): number {
     }
   }
   return melhor;
+}
+
+/** A água do mapa chega ao ponto? */
+export const alcancada = (mapa: MapaDeFuga, x: number, z: number): boolean => celulaEm(mapa, x, z) >= 0;
+
+/** Ela está no caminho de `p` a `q`, à frente dele e perto? (a `folga` da escolha, com sobra para não mudar à toa) */
+export function cortaACaminho(ela: Ponto, p: Ponto, q: Ponto): boolean {
+  const d = Math.hypot(ela.x - p.x, ela.z - p.z);
+  return d < CERCO_M && distAoSegmento(ela.x, ela.z, p.x, p.z, q.x, q.z) < 0.9 * folgaDela(d);
 }
 
 /** As células de `de` a `ate`, pelo ramo em que os dois caminhos se encontram. */
@@ -206,7 +227,7 @@ export function escolherFuga(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Po
   const a = celulaEm(mapa, de.x, de.z);
   const parado: Fuga = { rota: [{ x: de.x, z: de.z }], junco: false };
   if (a < 0) return parado;
-  const folga = Math.min(1, 0.8 * Math.hypot(de.x - ela.x, de.z - ela.z));
+  const folga = folgaDela(Math.hypot(de.x - ela.x, de.z - ela.z));
   const nota = (x: number, z: number, celula: number, fundo: number, pesoDoFundo: number): number => {
     const d = Math.hypot(x - ela.x, z - ela.z);
     if (d < LONGE_MIN) return -Infinity;
@@ -221,13 +242,14 @@ export function escolherFuga(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Po
     }
     return null;
   };
-  const doFeixe = (p: Ponto): typeof mapa.juncos => mapa.juncos.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) <= FEIXE_M);
-  const feixe = tentar(mapa.juncos.map((j) => ({ x: j.x, z: j.z, nota: nota(j.x, j.z, j.celula, j.fundo, 4) + 3 * Math.min(1, doFeixe(j).length / CHEIO) })));
-  if (feixe) {
-    const pes = doFeixe(feixe.ponto), pe = pes[Math.floor(fase * pes.length) % pes.length];
-    const rota = pe && rotaPelaAgua(mapa, m, de, pe, ela, folga);
-    return { rota: rota || feixe.rota, junco: true };
-  }
+  const feixe = tentar(mapa.juncos.map((j) => ({ x: j.x, z: j.z, nota: nota(j.x, j.z, j.celula, j.fundo, 4) + 3 * Math.min(1, j.pes / CHEIO) })));
+  /** O cardume se espalha: a fase escolhe um dos pontos a até `raio` m do melhor. */
+  const espalhar = (melhor: { ponto: Ponto; rota: Ponto[] }, pontos: Ponto[], raio: number): Ponto[] => {
+    const perto = pontos.filter((q) => Math.hypot(q.x - melhor.ponto.x, q.z - melhor.ponto.z) <= raio);
+    const dele = perto[Math.floor(fase * perto.length) % perto.length];
+    return (dele && rotaPelaAgua(mapa, m, de, dele, ela, folga)) || melhor.rota;
+  };
+  if (feixe) return { rota: espalhar(feixe, mapa.juncos, FEIXE_M), junco: true };
   const fundo = tentar(mapa.ordem.map((c) => ({ ...centro(mapa, c), nota: nota(centro(mapa, c).x, centro(mapa, c).z, c, mapa.fundo[c], 8) })));
-  return fundo ? { rota: fundo.rota, junco: false } : parado;
+  return fundo ? { rota: espalhar(fundo, mapa.ordem.map((c) => centro(mapa, c)), 1.5), junco: false } : parado;
 }

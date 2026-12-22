@@ -88,7 +88,7 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 - **No chão nunca fica parado:** bica, saltita ou dá uns pulinhos com batida de asa, perto do lugar dele (bloco `ave`). No poleiro, só vira a cabeça.
 - **Árvore que sai ou muda de altura** (`copasMudaram`): quem estava nela voa e passa a viver no chão, ou acompanha a copa.
 - **Bicada dividida** (`BICADA`): parte o corpo inclina, parte a cabeça desce no pescoço. Só a cabeça, ela descolava do corpo.
-- **Asa** (`PUNHO`, `dobraDaMao`): braço até o punho e mão até a ponta fina. Na descida a mão se estende; na subida cai e recua, e a asa sobe mais curta. Planando, fica quase reta. Abre e fecha aos poucos; fechada, a ponta fica sobre a base da cauda.
+- **Asa** (`PUNHO`, `dobraDaMao`): braço até o punho e mão até a ponta fina. Na descida a mão se estende; na subida cai e recua, e a asa encurta. Planando, fica quase reta. Abre e fecha aos poucos; fechada, a ponta fica sobre a base da cauda.
 - **Espécie pelo bioma** (`AVES`): cada um tem as suas, com ventre claro, asa escura e uma mancha. No chão pousa no alto do capim, senão o capim o cobre.
 
 **Conferir:** ⚙ › MEDIÇÃO E TESTES › **ASSUSTAR OS BICHOS EM VOLTA**, o susto de uma cratera sem cavar. Testes `r28_asa.test.ts`, `r18d_bicada_tamanho.test.ts` e `b72_relevo_editado.test.ts`.
@@ -101,8 +101,8 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 
 - **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume.
 - **No rio** fica parado contra a corrente forte, com a cauda na velocidade da água e o cardume em fila; no rio calmo nada como no lago.
-- **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um feixe de juncos longe (`longe_m`, no máximo `esconde_m` de caminho). Entre os feixes, escolhe o cheio, longe dela e fundo. Desce chegando e só some dentro dele.
-- **Sem juncos ao alcance,** vai ao ponto mais fundo e longe dela e some no fundo; cercado, mergulha ali mesmo. Nunca some na margem limpa.
+- **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um feixe de juncos longe (`longe_m`, no máximo `esconde_m` de caminho). Prefere o cheio, longe dela e fundo. Desce chegando e só some dentro dele.
+- **Sem juncos ao alcance,** some no ponto mais fundo e longe dela; cercado, mergulha ali mesmo. Se ela lhe corta o caminho (`cortaACaminho`) ou a água seca nele, escolhe outro.
 - **O mapa da fuga** (`mapearFuga`) é um por célula, lido aos poucos quando ela se aproxima, com o que sobra do limite de leituras do quadro.
 - **Volta** nadando para casa, com ela longe da casa e do esconderijo. Aparece aos poucos, fundo e transparente. O pego some na hora.
 
@@ -158,15 +158,15 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 | ser | quando e onde |
 |---|---|
 | vagalume | noite, na beira e no raso, em enxame; nenhum no inverno |
-| borboleta | dia, em grupo (`enxame`), cada uma numa flor, em parte dos lugares floridos (`grupo`): juntas, são tantas quantas uma ou duas em cada um deles; nenhuma no inverno |
+| borboleta | dia, em grupo (`enxame`), cada uma numa flor (na virada, voa para a nova), em parte dos lugares floridos (`grupo`): juntas, são tantas quantas uma ou duas em cada um deles; nenhuma no inverno |
 | libélula | dia, sobre o raso e a beira; nenhuma no inverno |
 | esquilo | dia, na mata, ao pé de uma árvore |
 
 **Esquilo:** foge de quem chega, de bicho que foge perto e de abalo. Ninguém o pega.
 
-- Corre até a casca do tronco, do lado em que está, e sobe colado nela até logo abaixo do primeiro galho. A casca (`cascaDaArvore`) e o galho (`galhoDaArvore`) são os da malha desenhada, com o porte, o giro e a curva da árvore. Ali entra **de cabeça** num buraco que aparece e some.
+- Mora na árvore mais perto em que cabe (`troncoDoEsquilo`). Corre à casca e sobe colado nela até logo abaixo do 1º galho. Casca (`cascaDaArvore`) e galho (`galhoDaArvore`) são os da malha desenhada, com porte, giro e curva. Ali entra **de cabeça** num buraco que aparece e some.
 - **No buraco** (`GLSL_ESQUILO`): ele para com a cabeça na beira (`paradaNoTronco`) e `toca` diz quanto passou. No vértice, o que passou da boca dobra para dentro da madeira: cabeça, corpo e, por último, cauda.
-- Seguro, sai de cabeça pelo mesmo buraco, desce e volta em arrancadas com pausas.
+- Seguro, sai de cabeça pelo mesmo buraco, desce e volta em arrancadas com pausas. Assustado com a cauda ainda no buraco, recua para dentro.
 - **Corpo** (`moverEsquilo`): corre aos saltos, com os pares de patas juntos, a espinha que estica e arqueia e a cauda esticada atrás, ondulando. Parado, a cauda volta ao S e treme de vez em quando, e ele às vezes se senta e olha.
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.

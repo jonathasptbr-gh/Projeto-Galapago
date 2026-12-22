@@ -73,8 +73,11 @@ export interface DefsCena {
     tronco_m: number; susto_m: number; susto_micro_m: number; fuga_ms: number; sobe_ms: number; longe_m: number; seguro_s: number;
     /** R18c: o tronco quando o mundo não diz (m) e a descida e a volta aos poucos. R18e: o 1º galho quando o mundo não diz (m). */
     raio_tronco_m: number; galho_m: number;
-    /** R18e: o buraco logo abaixo do 1º galho (m abaixo dele) e os tempos (s) de entrar, sair, aparecer e sumir. */
-    buraco: { abaixo_m: number; entra_s: number; sai_s: number; aparece_s: number; some_s: number };
+    /**
+     * R18e: o buraco logo abaixo do 1º galho (m abaixo dele) e os tempos (s) de entrar, sair, aparecer e sumir. R25: a
+     * árvore serve se o buraco fica a `alto_min_m` do chão ao menos e o tronco ali tem `meia_largura_min_m`.
+     */
+    buraco: { abaixo_m: number; alto_min_m: number; meia_largura_min_m: number; entra_s: number; sai_s: number; aparece_s: number; some_s: number };
     desce: { passo_m: [number, number]; ms: number; pausa_s: [number, number] };
     volta: { passo_m: [number, number]; ms: number; pausa_s: [number, number] };
   };
@@ -161,6 +164,8 @@ export interface Ser {
   fase: number;
   /** Posto pelo botão de teste (fora da regra do lugar). */
   teste: boolean;
+  /** R25: a flor nova da borboleta quando a mancha muda: ela voa da antiga até lá; `null` já na dela. */
+  flor: { x: number; z: number } | null;
   /** R18: o voador (borboleta, libélula, vagalume) levado pelo vento e pelos abalos; `null` no esquilo. */
   der: Deriva | null;
   /** R18c: o raio do tronco do esquilo (m) e o lado dele em que o esquilo sobe (rad). */
@@ -174,6 +179,8 @@ export interface Ser {
   buraco: number;
   /** R18e: saindo pelo buraco (com o círculo à vista) e há quanto tempo está dentro (s). */
   saindo: boolean;
+  /** R25: assustado com a cauda ainda no buraco: recua para dentro, de costas. */
+  recua: boolean;
   dentroS: number;
   /** R18c: a pausa entre um trecho e outro da descida e da volta (s), o trecho em curso e quantos sorteios já fez. */
   pausaS: number;
@@ -538,8 +545,12 @@ export class CenarioVivo {
     }
     let n = this.seres.size;
     for (const { s } of desejados) {
-      if (n >= P.max) break;
-      if (this.seres.has(s.id)) continue;
+      if (n >= P.max && !this.seres.has(s.id)) continue;
+      const ja = this.seres.get(s.id);
+      if (ja) {
+        if (s.esp === 'borboleta') ja.flor = Math.hypot(s.casaX - ja.casaX, s.casaZ - ja.casaZ) > 0.05 ? { x: s.casaX, z: s.casaZ } : null;
+        continue;
+      }
       // R18c: quem o clima esconde agora já nasce abrigado (o voador apagado; R18e: o esquilo dentro do buraco).
       const abrigado = abrigadoNoClima(s.limiar, this.presenca.agora(s.esp), false);
       // Numa célula que já estava à vista, quem é novo também começa apagado (o esquilo, no buraco) e aparece aos poucos.
@@ -590,6 +601,12 @@ export class CenarioVivo {
           continue;
         }
         // R18: o vento leva o voador; sem vento, ele volta para o lugar dele (R18c: devagar, depois de desconfiar).
+        if (s.flor) {
+          const ax = s.flor.x - s.casaX, az = s.flor.z - s.casaZ, l = Math.hypot(ax, az), u = Math.min(1, (TROCA_FLOR_MS * dt) / Math.max(l, 1e-6));
+          s.casaX += ax * u;
+          s.casaZ += az * u;
+          if (u >= 1) s.flor = null;
+        }
         passoDaDeriva(s.der, extra.vento ? extra.vento(s.casaX + s.der.ox, s.casaZ + s.der.oz) : SEM_VENTO, dt);
         s.x = s.casaX + s.der.ox;
         s.z = s.casaZ + s.der.oz;
@@ -643,6 +660,20 @@ export class CenarioVivo {
         s.alvo = null;
         s.pausaS = 0;
         s.seguroS = 0;
+        // O clima piorou enquanto ele saía: volta para dentro.
+        if (s.abrigo) this.fugirAoTronco(s);
+      }
+      return;
+    }
+    if (s.recua) {
+      s.buraco = Math.min(1, s.buraco + dt / B.aparece_s);
+      s.toca = Math.min(1, s.toca + dt / B.sai_s);
+      s.dentroS = 0;
+      s.seguroS = 0;
+      if (s.toca >= 1) {
+        s.recua = false;
+        s.sobe = paradaNoTronco(s);
+        naCasca(s);
       }
       return;
     }
@@ -666,8 +697,14 @@ export class CenarioVivo {
 
   /** R18c: o esquilo foge para o tronco: o lado da casca de onde ele está. */
   private fugirAoTronco(s: Ser): void {
-    s.estado = 'fugindo';
     s.alvo = null;
+    // R25: mal saiu do buraco (a cauda ainda está nele): recua para dentro, em vez de dar a volta no corpo.
+    if (s.sobe > 0 && s.buraco > 0 && paradaNoTronco(s) - s.sobe < RECUA_M) {
+      s.estado = 'no_tronco';
+      s.recua = true;
+      return;
+    }
+    s.estado = 'fugindo';
     // Já no tronco, segue do lado em que está.
     if (s.sobe <= 0 && Math.hypot(s.x - s.trX, s.z - s.trZ) > s.trR + 0.05) s.ang = Math.atan2(s.z - s.trZ, s.x - s.trX);
   }
@@ -784,7 +821,7 @@ function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: numbe
   return {
     id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva(),
     trR: DEFS_CENA.esquilo.raio_tronco_m, casca: null, ang: Math.atan2(z - trZ, x - trX) || fase * Math.PI * 2, pausaS: 0, alvo: null, n: 0,
-    trG: alturaDoBuraco(DEFS_CENA.esquilo.galho_m), toca: 0, buraco: 0, saindo: false, dentroS: 0,
+    trG: alturaDoBuraco(DEFS_CENA.esquilo.galho_m), toca: 0, buraco: 0, saindo: false, recua: false, flor: null, dentroS: 0,
     embora: false, abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
   };
 }
@@ -803,11 +840,16 @@ export function alturaDoBuraco(galho: number, defs: DefsCena = DEFS_CENA): numbe
   return Math.max(g * 0.6, g - defs.esquilo.buraco.abaixo_m);
 }
 
+/** R25: a que velocidade (m/s) a borboleta voa para a flor nova. */
+const TROCA_FLOR_MS = 0.7;
+
 /** R18c: o corpo do esquilo fica a esta distância (m) da casca. */
 export const CASCA_M = 0.07;
 
 /** R25: os pés do esquilo param a esta distância (m) abaixo do meio do buraco: a cabeça já está na beira dele. */
 const ABAIXO_DA_BOCA = 0.3;
+/** R25: até isto (m) abaixo da parada, descendo, a cauda do esquilo ainda está no buraco. */
+const RECUA_M = 0.3;
 /** R25: a altura (m) em que o esquilo para para entrar no buraco, e aonde chega ao sair dele. */
 export const paradaNoTronco = (s: Pick<Ser, 'trG'>): number => Math.max(0, s.trG - ABAIXO_DA_BOCA);
 
@@ -836,6 +878,38 @@ export function lugarDaCena(
   return null;
 }
 
+/** Meia largura (m) do tronco à altura `h`, visto do lado `ang`. */
+function meiaLarguraDo(casca: TroncoCena['casca'], raio: number, h: number, ang: number): number {
+  if (!casca) return raioDoTroncoEm(raio, h);
+  const a = casca(h, ang + Math.PI / 2), b = casca(h, ang - Math.PI / 2);
+  return Math.hypot(a[0] - b[0], a[1] - b[1]) / 2;
+}
+
+/** R25: o esquilo cabe nesta árvore? O buraco fica alto o bastante para ele chegar de cabeça, e o tronco ali é mais grosso que ele. */
+export function cabeOEsquilo(t: TroncoCena, defs: DefsCena = DEFS_CENA): boolean {
+  const { alto_min_m, meia_largura_min_m } = defs.esquilo.buraco;
+  const g = alturaDoBuraco(t.galho ?? defs.esquilo.galho_m, defs), raio = t.raio ?? defs.esquilo.raio_tronco_m;
+  return g >= alto_min_m && [0, Math.PI / 2].every((a) => meiaLarguraDo(t.casca, raio, g, a) >= meia_largura_min_m);
+}
+
+/** R25: a árvore do esquilo — das `copas` a até `raio` m, a mais perto em que ele cabe; `detalhar` dá o tronco da copa `i`. */
+export function troncoDoEsquilo<T extends { x: number; z: number }>(
+  copas: readonly T[], x: number, z: number, raio: number, detalhar: (c: T, i: number) => TroncoCena, defs: DefsCena = DEFS_CENA,
+): TroncoCena | null {
+  const perto: { i: number; d: number }[] = [];
+  for (let i = 0; i < copas.length; i++) {
+    const c = copas[i];
+    if (Math.abs(c.x - x) > raio || Math.abs(c.z - z) > raio) continue;
+    const d = Math.hypot(c.x - x, c.z - z);
+    if (d <= raio) perto.push({ i, d });
+  }
+  for (const { i } of perto.sort((a, b) => a.d - b.d)) {
+    const t = detalhar(copas[i], i);
+    if (cabeOEsquilo(t, defs)) return t;
+  }
+  return null;
+}
+
 /** O tronco do esquilo: o raio, a casca e a altura do buraco (o que o mundo não sabe vem dos dados). */
 function porNoTronco(s: Ser, t: TroncoCena | null | undefined, defs: DefsCena): void {
   s.trR = t?.raio ?? defs.esquilo.raio_tronco_m;
@@ -856,9 +930,7 @@ export function pontoNaCasca(s: Ser, h: number, folga: number): { x: number; z: 
 
 /** B62: meia largura (m) do tronco à altura `h`, vista do lado do esquilo: o buraco cabe nela. */
 export function meiaLarguraNaCasca(s: Ser, h: number): number {
-  if (!s.casca) return raioDoTroncoEm(s.trR, h);
-  const a = s.casca(h, s.ang + Math.PI / 2), b = s.casca(h, s.ang - Math.PI / 2);
-  return Math.hypot(a[0] - b[0], a[1] - b[1]) / 2;
+  return meiaLarguraDo(s.casca, s.trR, h, s.ang);
 }
 
 /** R18c: o esquilo no tronco fica colado na casca, do lado `ang`, à altura em que está (o corpo a ~7 cm da casca). */
