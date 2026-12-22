@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** lote 3 da confiabilidade (cópias e testes); caça a bugs; B53, B57, B59 e B60; B61 a B64, B67 e B69. Os bugs publicam depois do lote 3; em seguida, LR1 e LR2.
+- **Em andamento:** caça a bugs; e a fila de publicação: B60, depois B61 a B64, B67 e B69, depois B53, B57 e B59, B72 e B73. Com o B60 no ar, abre o M0; com vaga, LR2 e LR1.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
