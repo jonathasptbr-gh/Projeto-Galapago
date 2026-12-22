@@ -94,7 +94,6 @@ function bordaUniforme([a, b]: [number, number]): [number, number] {
   return [inicio, Math.min(1, inicio + 1e-3)];
 }
 
-
 /** A duplicação: mesma geometria, mesmas matrizes, material próprio. */
 function duplicar(
   fonte: THREE.Mesh | THREE.InstancedMesh,

@@ -63,7 +63,6 @@ export interface TexturaCartao {
   laminas: LaminaCartao[];
 }
 
-
 /**
  * ARTE PINTADA (E5): poucas lâminas e LARGAS — pinceladas de 16–30 px —, com
  * cobertura suficiente (o cartão não pode sumir no mipmap: alfa médio acima
@@ -282,7 +281,6 @@ type Cor = readonly [number, number, number];
 function misturaCor(a: Cor, b: Cor, t: number): Cor {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
-
 
 export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   const L = BEIRA_LADO;

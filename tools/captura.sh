@@ -19,7 +19,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-case " $* " in *" -h "*|*" --help "*) sed -n '2,17p' "$0"; exit 0 ;; esac
+case " $* " in *" -h "*|*" --help "*) sed -n '2,18p' "$0"; exit 0 ;; esac
 
 fonte=tools/captura/jitfix.c
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/galapago-captura"

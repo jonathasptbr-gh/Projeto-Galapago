@@ -306,7 +306,6 @@ export function lerContornosT3(json: unknown): ContornosT3 | null {
   return c;
 }
 
-
 /** Área com sinal de um polígono (o mesmo sentido do `areaPoligono` da oficina). */
 const areaComSinal = (p: readonly (readonly number[])[]): number =>
   p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;

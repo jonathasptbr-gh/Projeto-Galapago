@@ -84,14 +84,12 @@ export const VISUAL_PADRAO: Visual = {
 
 const LADO_DETALHE = 128;
 
-
 /** Hash inteiro 2D estável (o ruído de valor não depende de ordem de chamada). */
 function hash2(x: number, y: number): number {
   let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-
 
 /** Ruído de valor periódico em `celulas`×`celulas` (emenda no giro da textura). */
 function ruidoPeriodico(x: number, y: number, celulas: number): number {
@@ -222,7 +220,6 @@ function texturaSplat(s: Superficie): THREE.DataTexture {
 }
 
 // --- leitura do cfg ---------------------------------------------------------
-
 
 /** `visual` é só desenho: daqui saem cores e forças, nunca regra de jogo. */
 function visualDe(cfg: unknown): Visual {
