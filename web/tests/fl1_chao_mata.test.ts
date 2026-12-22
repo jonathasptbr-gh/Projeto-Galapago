@@ -299,7 +299,8 @@ describe('FL1: custo por chunk (o caminho do jogo: preparo do Worker)', () => {
       definirFatorChaoMata(f);
       let plantas = 0, tri = 0, chamadas = 0, chunks = 0;
       for (const [s, x, z] of [[42, 96, 144], [99, 160, -96]] as const) {
-        const d = prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO);
+        const { mapa, veg } = janela(s, x, z);
+        const d = prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO, { semGrama: true, par: { mapa, vegetacao: veg } });
         for (const fl of d.floras!) {
           chunks++;
           tri += fl.flora.triangulos;
@@ -323,6 +324,5 @@ describe('FL1: custo por chunk (o caminho do jogo: preparo do Worker)', () => {
     // Quase nenhum grupo novo: a camada usa as malhas que o chunk já tem, mais mirtilo e morango.
     expect((res[2].chamadas - res[1].chamadas) / res[1].chunks).toBeLessThan(2.5);
     expect(CHAO_MATA.fator).toBe(2);
-    // Seis preparos de janela inteira (~9 s aqui; o runner do CI é ~3× mais lento).
-  }, 120_000);
+  });
 });
