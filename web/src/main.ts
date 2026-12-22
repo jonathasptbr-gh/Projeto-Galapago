@@ -81,7 +81,7 @@ import { criarPegadasView, type PegadasView } from './pegadas_view';
 import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
-import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
+import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
 import { Rng, clamp, clamp01 } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
@@ -1828,9 +1828,13 @@ function galhoDaCopa(x: number, z: number, i: number): number | null {
   const a = arvores[i] && arvores[i].x === x && arvores[i].z === z ? arvores[i] : arvores.find((v) => v.x === x && v.z === z);
   return a ? galhoDaArvore(resumo, a) : null;
 }
+/** B64: as copas que o fogo queimou saem das partículas e voltam com a rebrota. */
+const copasDoFogo = new CopasDoFogo<CopaParticula>();
 function definirCopasJunto(lista: readonly CopaParticula[]): void {
   copasCenario = lista;
-  particulas?.definirCopas(lista);
+  // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
+  const inteiras = copasDoFogo.definir(lista, fogo);
+  particulas?.definirCopas(inteiras);
 }
 /** O desenho do cenário vivo (nasce no primeiro quadro, ou no aquecimento do boot: AC18). */
 function garantirCenarioVivo(): void {
@@ -3936,6 +3940,8 @@ function loop(now: number): void {
   etapaAgua(E.agua_pocas);
   desempenho.marca(F.agua);
   atualizarFogo(dt, pausa);
+  const copasAgora = fogo ? copasDoFogo.conferir(dt, fogo) : null;
+  if (copasAgora) particulas?.definirCopas(copasAgora);
   desempenho.marca(F.fogo);
 
   livePath();

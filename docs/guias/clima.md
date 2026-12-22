@@ -160,7 +160,7 @@ Andam em tempo real: não aceleram com o relógio.
 **Armadilhas:**
 
 - O deslocamento é acumulado quadro a quadro. Posição + velocidade × tempo teleporta tudo quando o vento muda.
-- As copas chegam por `definirCopas` na troca de janela e na cratera. Quem tira árvore precisa avisar.
+- As copas chegam por `definirCopas` na troca de janela, na cratera e quando o fogo queima ou a rebrota devolve uma copa (`CopasDoFogo`). Quem tira árvore precisa avisar.
 
 ## Campo de vento
 
@@ -298,11 +298,10 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 - **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
 - **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores numa célula em chamas ([presa e fogo](fauna.md#presa-e-fogo-e4)). A microfauna queima nela e foge do impacto do tiro.
-- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, copa que some e volta com a rebrota.
+- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, copa que some e volta com a rebrota. Sem copa, a árvore não solta folha nem abriga da chuva e da neve.
 
 Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).
 
 **Armadilhas:**
 
 - A malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
-- O fogo não avisa as partículas: árvore queimada segue soltando folhas, e abafando chuva e neve, mesmo depois da troca de janela ([Bugs](../ROADMAP.md#bugs)).
