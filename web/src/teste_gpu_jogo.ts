@@ -27,6 +27,7 @@ import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
 import { moitasDaMataNoChunk, TRIANGULOS_SOMBRA_MOITA } from './sim/mapa/mancha_contato';
 import { etapasPintura } from './estilo_pintura';
+import { categoriaDe, type Categoria } from './visibilidade';
 import { foraDaSombra, gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
@@ -99,6 +100,11 @@ function esconder(cena: THREE.Object3D, filtro: (o: THREE.Object3D) => boolean):
   };
 }
 
+/** `esconder` pela categoria do censo de visibilidade (`categoriaDe`: a mesma tabela de nomes). */
+function esconderCategoria(cena: THREE.Object3D, cat: Categoria): () => void {
+  return esconder(cena, (o) => categoriaDe(o) === cat);
+}
+
 /** AC13: os grupos dos chunks da fileira do meio da janela (`chunk:cx,cz` com o cz do meio). */
 function faixaDoMeio(cena: THREE.Object3D): THREE.Object3D[] {
   const chunks = cena.getObjectByName('chunks')?.children ?? [];
@@ -118,6 +124,18 @@ function trocarOtim(valores: Partial<Record<(typeof CHAVES_OTIM)[number], boolea
   }
   return () => {
     for (const [k, v] of antes) OTIM[k] = v;
+  };
+}
+
+/** `f` sem os blocos de sombra: eles juntam a flora, e sem eles a sombra usa as malhas que a etapa mexeu. */
+function semBlocos(f: () => () => void): () => () => void {
+  return () => {
+    const otim = trocarOtim({ blocosSombra: false });
+    const d = f();
+    return () => {
+      d();
+      otim();
+    };
   };
 }
 
@@ -227,15 +245,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
  */
 function etapasVisibilidade(ctx: ContextoTesteGpu): EtapaGpu[] {
   const { cena } = ctx;
-  /** Sem os blocos de sombra (eles juntam a flora), como as etapas `flora` e `troncos`. */
-  const semBlocos = (f: () => () => void): (() => () => void) => () => {
-    const otim = trocarOtim({ blocosSombra: false });
-    const d = f();
-    return () => {
-      d();
-      otim();
-    };
-  };
   return [
     {
       id: 'vis-grama-recorte',
@@ -420,15 +429,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     {
       id: 'copas',
       rotulo: 'copas (folhas das árvores)',
-      // Os blocos de sombra da flora juntam as copas: sem eles, a sombra usa as originais escondidas.
-      aplicar: () => {
-        const otim = trocarOtim({ blocosSombra: false });
-        const vis = esconder(cena, (o) => o.name.startsWith('flora:Folhas_'));
-        return () => {
-          vis();
-          otim();
-        };
-      },
+      aplicar: semBlocos(() => esconderCategoria(cena, 'copas')),
     },
     {
       // AC1: o bloco DESLIGA o pré-passe das copas T3 (a gêmea some, a copa volta a
@@ -457,18 +458,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       // sem os blocos de sombra, que juntam as copas).
       id: 'copas-fora-da-sombra',
       rotulo: 'copas fora do mapa de sombra (a cor fica, AC14)',
-      aplicar: () => {
-        const otim = trocarOtim({ blocosSombra: false });
-        const achados: THREE.Object3D[] = [];
-        cena.traverse((o) => {
-          if (o.name.startsWith('flora:Folhas_') && o.castShadow) achados.push(o);
-        });
-        for (const o of achados) o.castShadow = false;
-        return () => {
-          for (const o of achados) o.castShadow = true;
-          otim();
-        };
-      },
+      aplicar: semBlocos(() => foraDaSombra(cena, ['copas'])),
     },
     {
       // AC14: o bloco DESLIGA o balanço do vento por árvore no vértice da copa
@@ -511,14 +501,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     {
       id: 'flora',
       rotulo: 'flora inteira (árvores, plantas, rochas)',
-      aplicar: () => {
-        const otim = trocarOtim({ blocosSombra: false });
-        const vis = esconder(cena, (o) => o.name === 'flora_detalhada');
-        return () => {
-          vis();
-          otim();
-        };
-      },
+      aplicar: semBlocos(() => esconder(cena, (o) => o.name === 'flora_detalhada')),
     },
     {
       // FL1: só as plantas da camada a mais do chão da mata (as últimas de cada
@@ -530,7 +513,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       // rasteira a mais ficam.
       id: 'sub-bosque-fl1',
       rotulo: 'sub-bosque a mais do FL1 e moita da mata do FL1c (fator em uso)',
-      aplicar: () => {
+      aplicar: semBlocos(() => {
         const achados: [THREE.InstancedMesh, number, boolean][] = [];
         const cascas: [THREE.Mesh, number, boolean][] = [];
         const semente = ctx.semente?.();
@@ -548,8 +531,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
             }
           }
         });
-        // Sem os blocos de sombra, como a etapa `flora` (a sombra das plantas a mais sai também).
-        const otim = trocarOtim({ blocosSombra: false });
         for (const [m, n] of achados) {
           const resto = Math.max(0, n - Number(m.userData.fl1));
           m.count = resto;
@@ -570,9 +551,8 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
             c.visible = v;
           }
           SEM_MOITA_MATA.value = 0;
-          otim();
         };
-      },
+      }),
     },
     {
       // Lote 9b: o que o recorte por instância tira (negativo = sem ele a flora custa mais).
@@ -582,22 +562,16 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       // AC14: troncos e galhos das árvores (cor e sombra): o teto de um LOD do
-      // tronco pelo zoom. Sem os blocos de sombra, como a etapa `flora`.
+      // tronco pelo zoom. Só os das árvores em pé: a categoria `troncos` do
+      // censo soma os caídos.
       id: 'troncos',
       rotulo: 'troncos e galhos das árvores (AC14)',
-      aplicar: () => {
-        const otim = trocarOtim({ blocosSombra: false });
-        const vis = esconder(cena, (o) => o.name.startsWith('flora:') && o.userData.tipo === 'tronco');
-        return () => {
-          vis();
-          otim();
-        };
-      },
+      aplicar: semBlocos(() => esconder(cena, (o) => o.name.startsWith('flora:') && o.userData.tipo === 'tronco')),
     },
     {
       id: 'agua',
       rotulo: 'água (lagos, rios e poças)',
-      aplicar: () => esconder(cena, (o) => o.name === 'lago_rio' || o.name === 'pocas_relevo'),
+      aplicar: () => esconderCategoria(cena, 'agua'),
     },
     {
       id: 'agua-luz',
@@ -612,12 +586,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     {
       id: 'chao',
       rotulo: 'chão e relevo',
-      aplicar: () => esconder(cena, (o) => o.name === 'terreno_gerado' || o.name === 'relevo'),
+      aplicar: () => esconderCategoria(cena, 'chao'),
     },
     {
       id: 'ceu',
       rotulo: 'céu',
-      aplicar: () => esconder(cena, (o) => o.name === 'ceu_domo' || o.name === 'ceu_estrelas' || o.name === 'ceu_luminar'),
+      aplicar: () => esconderCategoria(cena, 'ceu'),
     },
     {
       id: 'feixes',
@@ -654,8 +628,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     {
       id: 'particulas',
       rotulo: 'partículas e respingos',
-      aplicar: () =>
-        esconder(cena, (o) => o.name.startsWith('particulas_') || o.name === 'respingos-caminhada' || o.name === 'nuvem-cratera'),
+      aplicar: () => esconderCategoria(cena, 'particulas'),
     },
     {
       // B51c: a microfauna (4 chamadas: pontos, formas com pássaro e sapo 3D, tocas e a da água com o peixe 3D).
@@ -677,19 +650,10 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconder(cena, (o) => o.name === 'mancha-cogumelo'),
     },
     {
-      // R14b: a casca da sombra do sol das moitas da beira (só no passe de sombra).
+      // R14b: a casca da sombra do sol das moitas da beira (só no passe de sombra; os cartões delas não projetam).
       id: 'sombra-moitas-beira',
       rotulo: 'sombra do sol das moitas da beira (R14b)',
-      aplicar: () => {
-        const achados: THREE.Object3D[] = [];
-        cena.traverse((o) => {
-          if (o.name === 'sombra-moita-beira' && o.castShadow) achados.push(o);
-        });
-        for (const o of achados) o.castShadow = false;
-        return () => {
-          for (const o of achados) o.castShadow = true;
-        };
-      },
+      aplicar: () => foraDaSombra(cena, ['moitas']),
     },
     {
       id: 'lobo',

@@ -1277,14 +1277,14 @@ quadros).
   troncos e galhos das árvores (AC14: o teto de um LOD do tronco), água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, nitidez do passe final (AC4:
-  sem o RCAS e com o FXAA de volta; negativa = a troca poupa), partículas e respingos,
+  sem o RCAS e com o FXAA de volta; negativa = a troca poupa), partículas, respingos e vento visível,
   microfauna (B51c: esconde as 4 chamadas `microfauna-*`, com o peixe e o sapo 3D;
   positiva = quanto ela custa), cenário vivo (E3e: esconde os 5 objetos `cenario-*`; positiva = quanto ele custa),
   lobo, as seis do AC20 ([estudo da visibilidade](../estudos/visibilidade/README.md),
   [`visibilidade_etapas.ts`](../../web/src/visibilidade_etapas.ts); só no bloco
   delas, nada fica ligado; negativa = quanto a proposta pouparia): grama só
   com as instâncias na vista (`vis-grama-recorte`), grama da frente para trás
-  em cada malha (`vis-grama-frente`), plantas, tufos, moitas e o pré-passe das
+  em cada malha (`vis-grama-frente`), plantas, troncos, bichos e o pré-passe das
   copas antes do pré-passe da grama (`vis-opacos-antes-da-grama`, só
   `renderOrder`), e troncos, plantas baixas e chão fora do mapa de sombra
   (`vis-sombra-sem-troncos` e `vis-sombra-sem-plantas`, tetos; `vis-sombra-sem-chao`),
@@ -1293,6 +1293,10 @@ quadros).
   pixel × por geometria). Só `visible`,
   uniforms, mapa de sombra, chaves OTIM e `setDpr`: nenhum programa novo além
   do fragmento de antes e do pré-passe (compilados no 1º bloco, descartado).
+  A etapa que esconde uma categoria inteira (copas, água, chão, céu,
+  partículas) usa a tabela de nomes do censo (`categoriaDe`,
+  [`visibilidade.ts`](../../web/src/visibilidade.ts)), a mesma do FLORA e do
+  ÁGUA do `?perf=1`.
   Fora: o passe final em si (não dá para tirar sem quebrar a imagem), o FXAA
   sozinho (a 2× já fica desligado; a 720p ele volta na etapa da nitidez), a copa T3 × a do estilo (troca de material) e o
   passe de sombra por objeto.

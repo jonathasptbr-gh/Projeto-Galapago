@@ -152,7 +152,7 @@ const ANTES_DA_GRAMA = -3;
 const OPACOS_ANTES: readonly Categoria[] = ['plantas', 'troncos', 'rochas', 'frutos', 'vivos', 'lobo', 'copas-pre'];
 
 /**
- * Plantas, tufos, moitas, rochas, bichos e o pré-passe das copas desenhados
+ * Plantas, troncos, rochas, bichos e o pré-passe das copas desenhados
  * antes do pré-passe da grama: o cartão que fica embaixo deles falha na
  * profundidade em vez de pintar (e o passe de cor dele, em `EqualDepth`, não
  * pinta ali). Só `renderOrder`; quem já tem `renderOrder` próprio fica.

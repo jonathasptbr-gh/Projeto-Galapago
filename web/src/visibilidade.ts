@@ -52,7 +52,10 @@ export const CATEGORIAS = [
 ] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
 
-/** A categoria de um objeto desenhável (pelo nome, como as etapas do TESTE DE GPU). */
+/**
+ * A categoria de um objeto desenhável, pelo nome: a tabela única do censo, das
+ * etapas do TESTE DE GPU que escondem uma categoria inteira e do `?perf=1`.
+ */
 export function categoriaDe(o: THREE.Object3D): Categoria {
   // L3.3: os blocos de sombra (`sombra-bloco:nível:cx,cz|Malha`) contam como a malha de flora deles.
   const n = o.name.startsWith("sombra-bloco:") ? `flora:${o.name.slice(o.name.indexOf("|") + 1)}` : o.name;

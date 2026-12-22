@@ -12,9 +12,10 @@
  * - SOMBRA: o mapa de sombra para de ser redesenhado (fica congelado; a
  *   leitura nos materiais continua) — mede o passe da sombra;
  * - COPA T3: some a folhagem T3 (`copa-t3`); as árvores ficam sem copa;
- * - FLORA: some toda a flora instanciada (troncos, copas, plantas, frutos);
- * - GRAMA: some a grama volumétrica (tufos, cartões, flores, beira);
- * - ÁGUA: some a lâmina d'água (lago, rio, contorno, poças) e a beira viva;
+ * - FLORA: some toda a flora instanciada (troncos, copas, plantas, rochas);
+ * - GRAMA: some a grama volumétrica (tufos, cartões, flores, moitas da beira);
+ * - ÁGUA: some a lâmina d'água (lago, rio e poças), como a etapa `agua` do
+ *   TESTE DE GPU;
  * - PÓS: sem feixes, tilt-shift e FXAA (o passe final continua);
  * - DPR 1: desenha a 1 pixel por pixel CSS (mede o custo da resolução).
  *
@@ -28,8 +29,10 @@
  */
 import type * as THREE from 'three';
 import type { Pipeline } from './render';
+import { copiarTexto } from './copiar_baixar';
 import { CronometroGpu, PASSES_GPU } from './cronometro_gpu';
 import { percentilOrdenado } from './sim/estatistica';
+import { categoriaDe, type Categoria } from './visibilidade';
 
 /** Resumo de uma janela de intervalos de quadro (ms). */
 export interface ResumoPerf {
@@ -83,15 +86,18 @@ const JANELA_MS = 5000;
 const ASSENTAR_MS = 1500;
 const MEDIR_MS = 5000;
 
+const FLORA: readonly Categoria[] = ['copas', 'troncos', 'plantas', 'rochas'];
+/** A categoria de cada objeto visto: a varredura roda todo quadro e não pode pesar no `cpu` medido. */
+const categorias = new WeakMap<THREE.Object3D, Categoria>();
+
 /** O que esconder: true = o objeto (e tudo embaixo dele) some no desenho. */
 function esconde(o: THREE.Object3D, off: Record<Chave, boolean>): boolean {
   if (off.grama && o.name === 'grama') return true;
-  if (off.flora && o.name.startsWith('flora:')) return true;
-  const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-  if (!m || Array.isArray(m)) return false;
-  if (off.t3 && m.name === 'copa-t3') return true;
-  if (off.agua && (m.name.startsWith('agua') || o.name === 'lago_rio' || o.name === 'pocas_relevo' || m.name === 'grama-beira')) return true;
-  return false;
+  if (off.t3 && ((o as THREE.Mesh).material as THREE.Material | undefined)?.name === 'copa-t3') return true;
+  if (!off.flora && !off.agua) return false;
+  let c = categorias.get(o);
+  if (c === undefined) categorias.set(o, (c = categoriaDe(o)));
+  return (off.agua && c === 'agua') || (off.flora && FLORA.includes(c));
 }
 
 export interface DependenciasPerf {
@@ -297,6 +303,7 @@ export class MedidorPerf {
 
   private copiar(): void {
     const texto = (this.resultado || this.linhas().join('\n')) + `\n${navigator.userAgent}`;
+    /** Última via: o texto à vista, selecionado, para copiar à mão. */
     const area = (): void => {
       const t = document.createElement('textarea');
       t.value = texto;
@@ -306,8 +313,10 @@ export class MedidorPerf {
       t.focus();
       t.select();
     };
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texto).then(() => { this.resultado = this.resultado || 'copiado'; }, area);
-    else area();
+    void copiarTexto(texto).then((ok) => {
+      if (ok) this.resultado = this.resultado || 'copiado';
+      else area();
+    });
   }
 
   /** Para testes e captura: o painel existe. */
