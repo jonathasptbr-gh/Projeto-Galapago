@@ -1000,13 +1000,12 @@ describe('corpo', () => {
     perto(ef2.empurrao, 36.0, 0.01, 'o próximo tiro usa o tempo novo: empurrão');
   });
 
-  /** E2b: sem alvo MARCADO não há tiro — nem tiro no fim da rota. */
-  it('sem marca o toque não atira nem mira o fim da rota', () => {
+  it('sem marca nem destino, o toque não atira, com ou sem rota', () => {
     const [m, c] = setup(MAPA);
     c.cargaTiroS = 0;
-    igual(c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []), 'recusado: sem alvo marcado');
+    igual(c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []), 'recusado: sem alvo');
     c.comandar({ acao: 'mover', pontos: [add(c.pos, v2(128, 0))] }, m, []);
-    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo marcado');
+    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo');
     checar(!c.carregando(), 'nenhuma carga');
     checar(c.efeitos.length === 0, 'nenhum projétil criado');
     igual(c.drenarImpactos(), [], 'sem impacto');
@@ -1030,7 +1029,7 @@ describe('corpo', () => {
   it('toque em movimento sem caminho/alvo não atira', () => {
     const [m, c] = setup(MAPA);
     c.autonomia = 'vagar';
-    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo marcado');
+    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo');
     igual(c.drenarImpactos(), []);
   });
 

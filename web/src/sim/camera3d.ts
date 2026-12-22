@@ -79,7 +79,7 @@ export class CameraAuto {
     this.esperar();
   }
 
-  /** O segundo toque no meio do caminho (CAM1b): a vista para onde está até o próximo traço. */
+  /** O segundo dedo na tela (CAM1b): a vista para onde está até o próximo traço. */
   pausar(): void {
     this.naMao = true;
   }

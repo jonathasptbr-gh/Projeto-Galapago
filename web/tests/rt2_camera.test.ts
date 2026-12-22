@@ -164,7 +164,7 @@ describe('CF2: o giro da mão vale até o próximo traço', () => {
   });
 });
 
-describe('CAM1b: o segundo toque para a câmera automática até o fim daquele caminho', () => {
+describe('CAM1b: o segundo dedo para a câmera automática até o fim daquele caminho', () => {
   it('pausada, não vira mais; o traço novo a religa', () => {
     const c = new CameraAuto(true);
     const q: QuadroCameraAuto = { dx: 300, dz: 0, ndcX: 0, desenhando: false, altura: 12, yaw: 0 };

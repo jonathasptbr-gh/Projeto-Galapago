@@ -2452,7 +2452,8 @@ const pontoSeco = (pts: [number, number][]): [number, number] | undefined =>
 /**
  * E2b — o TOQUE só vale num alvo válido: marca (trava de mira), desmarca
  * (de novo no marcado) ou, com um inimigo marcado, ATIRA (fogo, se ligado no
- * seletor). Toque no vazio não anda nem faz nada. Cada ação custa sono.
+ * seletor); sem inimigo marcado e no meio de um caminho, atira para o destino
+ * dele (R42). Parada, o toque no vazio não faz nada. Cada ação custa sono.
  */
 function tratarToque(pontoEvento: Vec2 | null): void {
   if (!corpo || !mundo) return;
@@ -2461,12 +2462,8 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   toqueSolto = null;
   const ponto = solto ? solto.ponto : pontoEvento;
   const tocaveis = solto ? solto.tocaveis : tocaveisAgora(ponto);
-  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX);
-  if (r.acao === 'nada') {
-    // CAM1b: tocar de novo na tela no meio do caminho para a câmera automática até o próximo traço.
-    if (corpo.traco.length && caminhoVale()) cameraAuto.pausar();
-    return;
-  }
+  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX, corpo.emRota());
+  if (r.acao === 'nada') return;
   if (!sobrevivencia.comando(r.acao)) return;
   // E3b: o toque no próprio animal a faz deitar (com sono) ou acordar.
   if (r.acao === 'animal') {
@@ -2491,7 +2488,8 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
   corpo.tiroComElemento = comFogo;
   // a fome é gasta no disparo (`tiro:disparo`, no laço): a carga desfeita não custa nada
-  corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [] } as ComandoCorpo, mundo, alvos);
+  const destino = r.id === '' ? corpo.rota[corpo.rota.length - 1] : undefined; // R42
+  corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], destino } as ComandoCorpo, mundo, alvos);
 }
 
 /**
@@ -4464,7 +4462,8 @@ function onDown(e: PointerEvent): void {
   const descida = dedos.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, gestos.desenhando(), rig.height);
   // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue);
   // um 3º dedo não faz nada.
-  if (descida === 'giro_traco') cameraAuto.pausar(); // CAM1b: o 2º toque
+  // CAM1b: o 2º dedo na tela para a CÂMERA AUTO até o próximo traço.
+  if (descida === 'giro_traco' || descida === 'dois_dedos') cameraAuto.pausar();
   if (descida === 'giro_traco' || descida === 'ignorar') return;
   if (descida === 'dois_dedos') {
     // Cancela o que o 1º dedo começou: segurando, o sprint para aqui (o soltar

@@ -229,6 +229,8 @@ export interface Comando {
   acao?: string;
   pontos?: Vec2[];
   alvo?: Vec2;
+  /** R42: para onde vai o tiro sem inimigo marcado (o destino do caminho). */
+  destino?: Vec2;
 }
 
 /**
@@ -431,6 +433,7 @@ export class Corpo {
   _cargaT = 0;
   _cargaMaxS = 0.5; // `cargaTiroS` travado no começo da carga
   _cargaAlvoId = ''; // alvo marcado copiado no início da carga
+  _cargaPonto: Vec2 | null = null; // R42: sem marca, o ponto do tiro (destino do caminho)
   // SPRINT (v0.11): segurar DURANTE um caminho acelera e gasta ENERGIA.
   energia = 1;
   _sprint = false;
@@ -730,6 +733,7 @@ export class Corpo {
     for (const m of this.marcas) mexer(m.ponto);
     for (const e of this.efeitos) mexer(e.pos);
     for (const p of this.impactos) mexer(p);
+    if (this._cargaPonto) mexer(this._cargaPonto);
     mexer(this._autoDestino);
     // B37: o bote em voo e a decolagem do pulo também são posições locais.
     // Sem isso, a troca de janela no meio do voo puxava o corpo de volta para
@@ -967,6 +971,7 @@ export class Corpo {
       this._cargaAtiva = false;
       this._cargaT = 0;
       this._cargaAlvoId = '';
+      this._cargaPonto = null;
       // rota nova em cima de um TROTE já em curso mantém a velocidade da corrida
       if (!this._sprint && !this.trote) this._rampaT = 0;
       this.marcas = [];
@@ -1480,17 +1485,16 @@ export class Corpo {
   }
 
   /**
-   * TIRO DO TOQUE (v0.18/v0.19) — **CARREGADO**. O `cmd` continua na
-   * assinatura porque o gesto carrega o toque em `alvo`, mas ele NÃO é usado.
-   * Sem alvo marcado nem rota ativa, e com o corpo parado, o toque emite água
-   * na posição da criatura em vez de iniciar um tiro.
+   * TIRO DO TOQUE (v0.18/v0.19) — **CARREGADO**. Mira o inimigo marcado; sem
+   * ele, `cmd.destino` (R42: o fim do caminho em curso). O toque em si
+   * (`cmd.alvo`) não é mira. Sem um nem outro, não há tiro.
    */
-  _cmdTiro(_cmd: Comando, alvos: Alvo[]): string {
+  _cmdTiro(cmd: Comando, alvos: Alvo[]): string {
     if (this._cargaAtiva) return 'ok: carregando';
     if ((this._recargas['tiro'] ?? 0) > 0) return 'recusado: recarga';
-    // E2b: sem alvo MARCADO (vivo) não há tiro — nem para o fim da rota.
-    if (this.marcaId === '' || !porId(alvos, this.marcaId)) return 'recusado: sem alvo marcado';
-    this._capturarCarga();
+    if (this.marcaId !== '' && porId(alvos, this.marcaId)) this._cargaAlvoId = this.marcaId;
+    else if (cmd.destino) this._cargaPonto = { ...cmd.destino };
+    else return 'recusado: sem alvo';
     // v0.19: TEMPO 0 = INSTANTÂNEO (tiro base sai agora, sem estado de carga)
     if (this.cargaTiroS <= 0.001) {
       this._dispararCarga(alvos);
@@ -1567,12 +1571,6 @@ export class Corpo {
     return 'ok';
   }
 
-  /** Copia o alvo marcado no começo da carga. */
-  _capturarCarga(): void {
-    // E2b: o tiro mira só a MARCA do toque (não o fim da rota)
-    this._cargaAlvoId = this.marcaId;
-  }
-
   /** Começa a CARGA: o corpo para e `_cargaT` cresce até `cargaTiroS`. */
   _iniciarCarga(): void {
     this._cargaAtiva = true;
@@ -1586,10 +1584,11 @@ export class Corpo {
     this._cargaAtiva = false;
     this._cargaT = 0;
     this._cargaAlvoId = '';
+    this._cargaPonto = null;
   }
 
   /**
-   * Dispara a CARGA no teto. Direção: alvo marcado vivo → `olhar`. A carga
+   * Dispara a CARGA no teto. Direção: alvo marcado vivo → destino do caminho → `olhar`. A carga
    * passada ao `_atirar` é o TAMANHO do tiro.
    */
   _dispararCarga(alvos: Alvo[]): void {
@@ -1601,6 +1600,9 @@ export class Corpo {
         dir = sub(a.pos, this.pos);
         distancia = length(dir);
       }
+    } else if (this._cargaPonto) {
+      dir = sub(this._cargaPonto, this.pos);
+      distancia = length(dir);
     }
     if (length(dir) < 0.5) dir = this.olhar;
     if (length(dir) < 0.01) dir = RIGHT();

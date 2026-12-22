@@ -52,6 +52,14 @@ describe('E2b — o toque marca, não anda', () => {
     expect(resolverToque(v2(52, 300), T, 'reativo:0', 26)).toEqual({ acao: 'marcar', id: 'comida:1', tipo: 'comida' });
   });
 
+  it('R42: no meio de um caminho, o toque no vazio atira para o destino; o inimigo marcado e o tocável sob o dedo valem mais', () => {
+    for (const [ponto, marca, quer] of [
+      [v2(600, 600), '', { acao: 'tiro', id: '' }], [null, '', { acao: 'tiro', id: '' }],
+      [v2(600, 600), 'comida:1', { acao: 'tiro', id: '' }], [v2(600, 600), 'reativo:0', { acao: 'tiro', id: 'reativo:0' }],
+      [v2(205, 104), '', { acao: 'marcar', id: 'reativo:0', tipo: 'inimigo' }], [v2(3, 2), '', { acao: 'animal' }],
+    ] as const) expect(resolverToque(ponto, T, marca, 26, true)).toEqual(quer);
+  });
+
   it('toque no vazio sem marca não faz nada (não cria caminho)', () => {
     expect(resolverToque(v2(600, 600), T, '', 26).acao).toBe('nada');
     expect(resolverToque(null, T, '', 26).acao).toBe('nada');
@@ -79,11 +87,11 @@ describe('E2b — o toque marca, não anda', () => {
   });
 });
 
-describe('E2b — tiro = fogo, só com alvo marcado', () => {
-  it('sem marca o tiro é recusado (nem para o fim da rota)', () => {
+describe('E2b — tiro = fogo', () => {
+  it('sem marca nem destino o tiro é recusado', () => {
     const [m, c] = setup();
     c.cargaTiroS = 0;
-    expect(c.comandar({ acao: 'tiro' } as never, m, [])).toBe('recusado: sem alvo marcado');
+    expect(c.comandar({ acao: 'tiro' } as never, m, [])).toBe('recusado: sem alvo');
     expect(c.efeitos.length).toBe(0);
   });
 
@@ -101,6 +109,73 @@ describe('E2b — tiro = fogo, só com alvo marcado', () => {
     const evs = rodar(c, m, 1, alvos);
     expect(evs).toContain('acerto:' + alvos[0].id);
     expect(c.drenarImpactos().length).toBe(1);
+  });
+});
+
+describe('R42 — sem inimigo marcado, o tiro vai para o destino do caminho', () => {
+  const ALCANCE = (acoes.combate as Record<string, number>).tiro_alcance;
+  /** No caminho até `fim`, com `s` segundos já andados, toca: devolve onde o tiro caiu e onde ela acabou. */
+  const atirar = (fim: { x: number; y: number }, o: { s?: number; marca?: { x: number; y: number }; shift?: number } = {}) => {
+    const [m, c] = setup();
+    const alvos = o.marca ? montar([], [Object.assign(new Boneco(), { pos: v2(o.marca.x, o.marca.y) })], m) : montar([], [], m);
+    if (o.marca) c.marcar(alvos[0].id);
+    c.comandar({ acao: 'mover', pontos: [{ ...c.pos }, v2(fim.x, fim.y)] } as never, m, alvos);
+    rodar(c, m, o.s ?? 0.3, alvos);
+    expect(c.emRota()).toBe(true);
+    const destino = c.rota[c.rota.length - 1];
+    expect(c.comandar({ acao: 'tiro', destino } as never, m, alvos)).toBe('ok: carregando');
+    const de = { ...c.pos };
+    let quedas: { x: number; y: number }[] = [];
+    for (let t = 0; t < 8 && !quedas.length; t += DT) {
+      c.passo(DT, m, alvos);
+      quedas = c.drenarImpactos();
+    }
+    expect(c.emRota()).toBe(true);
+    rodar(c, m, 12, alvos);
+    return { de, queda: quedas[0], final: { ...c.pos }, c };
+  };
+
+  it('cai no destino, em qualquer rumo, e ela retoma o caminho até ele', () => {
+    for (const fim of [v2(260, 192), v2(200, 60), v2(230, 330), v2(80, 340)]) {
+      const r = atirar(fim);
+      expect(distance(r.queda, fim)).toBeLessThan(4);
+      expect(distance(r.final, fim)).toBeLessThan(24);
+    }
+  });
+
+  it('além do alcance, vai na direção do destino até o alcance', () => {
+    const fim = v2(600, 200);
+    const r = atirar(fim);
+    const andou = distance(r.queda, r.de);
+    expect(andou).toBeGreaterThanOrEqual(ALCANCE);
+    expect(andou).toBeLessThan(distance(fim, r.de) - 20);
+    expect(Math.abs((r.queda.y - r.de.y) / andou - (fim.y - r.de.y) / distance(fim, r.de))).toBeLessThan(0.01);
+  });
+
+  it('com inimigo marcado, mira nele e não no destino', () => {
+    const r = atirar(v2(260, 192), { marca: { x: 90, y: 330 } });
+    expect(r.queda.y).toBeGreaterThan(280);
+  });
+
+  it('a troca de janela no meio da carga não muda onde ele cai', () => {
+    const [m, c] = setup();
+    c.comandar({ acao: 'mover', pontos: [{ ...c.pos }, v2(260, 192)] } as never, m, []);
+    rodar(c, m, 0.2);
+    c.comandar({ acao: 'tiro', destino: c.rota[c.rota.length - 1] } as never, m, []);
+    rodar(c, m, 0.1);
+    c.rebasear(32, 64);
+    let q: { x: number; y: number }[] = [];
+    for (let t = 0; t < 3 && !q.length; t += DT) { c.passo(DT, m, montar([], [], m)); q = c.drenarImpactos(); }
+    expect(distance(q[0], v2(228, 128))).toBeLessThan(4);
+  });
+
+  it('um traço novo durante a carga desfaz o tiro, e o destino velho não volta no próximo', () => {
+    const [m, c] = setup();
+    c.comandar({ acao: 'mover', pontos: [{ ...c.pos }, v2(260, 192)] } as never, m, []);
+    c.comandar({ acao: 'tiro', destino: v2(260, 192) } as never, m, []);
+    c.comandar({ acao: 'mover', pontos: [{ ...c.pos }, v2(80, 330)] } as never, m, []);
+    expect(rodar(c, m, 1)).not.toContain('tiro:disparo');
+    expect(c._cargaPonto).toBeNull();
   });
 });
 

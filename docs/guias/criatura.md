@@ -23,7 +23,8 @@ Dados: `gestos.json`, `acoes.json`
 |---|---|
 | arrastar um dedo | desenha a rota no chão, ao vivo |
 | toque num alvo | [marca](#toque-marca-e-habilidades-e2b); nela mesma, deita ou acorda |
-| toque fora, com inimigo marcado | tiro |
+| toque fora, com inimigo marcado | tiro nele |
+| toque fora, sem marca, no meio de um caminho | tiro para o destino do caminho |
 | dois toques | bote |
 | segurar com rota | corrida (sprint), até soltar |
 | segurar com rota e arrastar o mesmo dedo | corrida travada, com rota nova |
@@ -74,7 +75,7 @@ Arquivos: `controls.ts`, `sim/camera3d.ts`
 - **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`).
 - **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para, mesmo com o dedo na tela.
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
-- **Segundo toque:** no meio do caminho, um toque na tela que não acerta nada, ou o segundo dedo que desce enquanto o primeiro desenha, para a CÂMERA AUTO até o próximo traço. Segurar, toque duplo e toque num alvo não a param.
+- **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.
 - **Câmera na frente** (`FrenteDaCorrida`): perto, a vista vai para o lado e para baixo da corrida antes de girar, e o que vem pela frente aparece. Entra do meio da pinça para perto; longe, vale o meio-termo com o destino. ⚙ › TESTES DA VERSÃO › **CÂMERA NA FRENTE** compara.
 - **O adianto** é fração da tela (`FRENTE_MAX`): soma o ponto adiante no caminho à velocidade dela. Perto, a vista anda junto com o passo dela, e a mola só leva o adianto: pela mola sozinha, na arrancada ela corria para a borda da frente.
 - **Tremor** (`CameraRig.chacoalhar`): no esbarrão o quadro chacoalha e para em um terço de segundo. O foco não se move. ⚙ › TESTES DA VERSÃO › **CHACOALHAR NO ESBARRÃO** desliga.
@@ -147,7 +148,7 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 
 Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
-**O toque marca, não anda.** Andar é só pelo traço ou pelo teclado. O toque vale em alvo, com folga de dedo: caçador, presa, comida (com a sobrevivência ligada) e ela mesma. No vazio, sem marca, não faz nada.
+**O toque marca, não anda.** Andar é só pelo traço ou pelo teclado. O toque vale em alvo, com folga de dedo: caçador, presa, comida (com a sobrevivência ligada) e ela mesma. No vazio, sem marca e sem caminho, não faz nada.
 
 - **A marca é uma trava de mira** (anel vermelho por cima de tudo). Tocar de novo desmarca; tocar noutro troca. Sai sozinha quando o alvo some e, se é comida, também quando sai da tela.
 - **Vale o que estava sob o dedo ao soltar:** o toque só vira evento depois da janela do duplo, e o bicho anda nesse meio-tempo.
@@ -156,12 +157,13 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
 | ação | sem a habilidade | com ela |
 |---|---|---|
-| tiro no marcado | rosnado: o caçador perto hesita | projétil que acende fogo onde cai |
+| tiro | rosnado: o caçador perto hesita | projétil que acende fogo onde cai |
 | bote | impulso, gasta sede | solta também o [sopro](clima.md#sopro-do-bote-e-do-pulo) |
 | segurar parada | nada | cratera à frente |
 | correr | nada | rastro de água no seco; sobre a água, corre na lâmina |
 
-- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega. Só sai com inimigo marcado. Sem fome, sai o rosnado. A fome é gasta no **disparo**: carga desfeita ou toque repetido não custa.
+- **Mira do tiro:** o inimigo marcado; sem ele, o destino que o caminho tem na hora do toque. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
+- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega. Sem fome, sai o rosnado. A fome é gasta no **disparo**: carga desfeita ou toque repetido não custa.
 - **Cratera recusada** (chão mexido demais, fora da janela) não gasta fome.
 - **Fogo** só pega em célula com combustível e seca.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo e muda com a fase.
