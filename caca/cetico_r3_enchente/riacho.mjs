@@ -1,0 +1,10 @@
+// Cético: cratera por TOQUE real (segurar parada) em riacho; ruim = semente 11 sem fonte, controle = argumentos. node riacho.mjs semente x z
+import { abrir } from '../jogo.mjs'; import { servir } from '../clima_tempo/servidor.mjs';
+const [s, x, z] = process.argv.slice(2).map(Number), D = new URL('.', import.meta.url).pathname;
+const j = await abrir({ base: await servir(), semente: s, pref: { 'galapago-hab-cratera': '1' }, query: `x=${Math.floor((x - 40) / 16) * 16}&z=${Math.floor((z - 40) / 16) * 16}` });
+console.log(await j.ev(async ([x, z]) => { const g = window.__GALAPAGO__; g.clima.forcar('ensolarado'); g.tempo.pularPara({ estacao: 1, diaDaEstacao: 14, hora: 11 }); g.corpo.cancelarRota(); g.corpo.pos = { x: (x - 3 - g.origem.x) * 32, y: (z - g.origem.y) * 32 }; g.corpo.olhar = { x: 1, y: 0 }; await window.__caca.passar(1500, 33); return [g.origem, g.corpo.olhar]; }, [x, z]));
+await j.toque('touchStart', [[120, 300, 1]]); await new Promise((r) => setTimeout(r, 100)); await j.passar(1500); await j.toque('touchEnd', []); await j.passar(500);
+const ler = () => j.ev(() => { const g = window.__GALAPAGO__, a = g.agua, c = g.edicoesRelevo[0]; if (!c) return 'SEM CRATERA'; let vol = 0, mx = 0, n = 0; for (let i = 0; i < a.agua.length; i++) { const X = i % a.largura + g.origem.x + .5, Z = Math.floor(i / a.largura) + g.origem.y + .5; if (Math.hypot(X - c.x, Z - c.z) < 3 && !a.rios.has(i)) { n++; vol += a.agua[i]; mx = Math.max(mx, a.agua[i]); } } let fx = 0; for (const i of a.rios.keys()) { const X = i % a.largura + g.origem.x + .5, Z = Math.floor(i / a.largura) + g.origem.y + .5; if (Math.hypot(X - c.x, Z - c.z) < 7) fx++; } return { cratera: [c.x, c.z], fontes: a.alimentadores.size, 'água na cratera (soma)': +vol.toFixed(2), maxima: +mx.toFixed(3), 'células de rio fixo a menos de 7 u': fx }; });
+console.log('logo depois', await ler()); await j.passar(12000, 50); console.log("12 s (relógio do jogo)", await ler());
+await j.ev(() => window.__GALAPAGO__.simularChuva(0, 300)); console.log('+300 s', await ler());
+console.log(j.erros.slice(0, 2)); await j.fechar(); process.exit(0);

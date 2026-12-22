@@ -1,0 +1,5 @@
+// Cetico 6: no jogo, depois do 1º toque real, o ganho pedido às camadas do motor de som com CHUVA x NEVE x LIMPO (mesma hora).
+import { inverno } from '../r3_estacoes_neve/base.mjs';
+const j = await inverno({ semente: 7, pref: { 'galapago-sobrevivencia': '0' } });
+await j.toque('touchStart', [[20, 400, 1]]); await j.passar(40); await j.toque('touchEnd', []); await j.passar(300);
+console.log(JSON.stringify(await j.ev(async () => { const g = G, out = []; for (const h of [12, 23]) for (const [n, e, f] of [['limpo', 'limpo', 0], ['chuva', 'chuva', 20], ['neve', 'chuva', -8]]) { g.tempo.pularPara({ estacao: 3, diaDaEstacao: 14, hora: h }); g.clima.forcar(e, f); await __caca.passar(4000, 50); await new Promise((r) => setTimeout(r, 2500)); await __caca.passar(500, 50); const s = window.__GALAPAGO__.som?.() ?? null; const k = g.clima.atualizar(g.tempo.estado()); out.push({ h, n, chuva: +k.chuva.toFixed(2), neve: +k.neve.toFixed(2), vento: +k.vento.toFixed(2), som: s }); } return out; }), null, 0).slice(0, 6000)); console.log(j.erros.slice(0, 2)); await j.fechar(); process.exit(0);

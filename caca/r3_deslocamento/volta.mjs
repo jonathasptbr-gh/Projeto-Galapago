@@ -1,0 +1,10 @@
+// Andando, novo traço para trás (toque real). ESPERADO: ela vira antes de ir (ou freia); OBTIDO: rumo do modelo x rumo do andar, por quadro.
+import { abrir } from '../r2_sequencias/base.mjs';
+const j = await abrir({ semente: +(process.argv[2] ?? 42), largura: 412, altura: 915 });
+await j.passar(1000);
+const am = (n) => j.ev(async (n) => { const g = __GALAPAGO__, c = g.corpo, w = g.world.wolf, o = []; for (let k = 0; k < n; k++) { const x = g.origem.x + c.pos.x / 32, y = g.origem.y + c.pos.y / 32; __caca.quadro(1000 / 60); const vx = g.origem.x + c.pos.x / 32 - x, vy = g.origem.y + c.pos.y / 32 - y, v = Math.hypot(vx, vy); const ry = w.root.rotation.y - Math.PI, fx = -Math.sin(ry), fy = -Math.cos(ry); o.push([v, v > 1e-4 ? Math.round(Math.acos(Math.max(-1, Math.min(1, (vx * fx + vy * fy) / v))) * 57.3) : 0, w.faseMarcha().clipe, ry]); if (k % 8 === 0) await new Promise((r) => setTimeout(r)); } return o; }, n);
+async function risco(dx, dy) { const L = []; await j.toca('touchStart', [[206, 480, 1]]); for (let k = 1; k <= 14; k++) { await j.toca('touchMove', [[206 + dx * k, 480 + dy * k, 1]]); L.push(...await am(1)); } await j.toca('touchEnd', []); return L; }
+const mos = (n, a) => { let tr = 0, m = 0, sn = 0; for (let i = 0; i < a.length; i++) { m += a[i][0]; if (a[i][1] > 90) tr += a[i][0]; if (i) { const d = a[i][3] - a[i - 1][3]; sn = Math.max(sn, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 57.3); } } console.log(n.padEnd(26), 'andou', m.toFixed(2), 'm; de costas (>90 graus)', tr.toFixed(2), 'm em', a.filter((x) => x[1] > 90).length, 'quadros; maior giro num quadro', sn.toFixed(1), 'graus'); };
+let a = await risco(0, -16); a.push(...await am(60)); mos('1º traço, para cima', a);
+a = await risco(0, 16); a.push(...await am(60)); mos('traço para baixo, andando', a); console.log('ângulo por quadro:', a.slice(0, 40).map((x) => x[1]).join(' ')); console.log('m/s:', a.slice(0, 40).map((x) => (x[0] * 60).toFixed(1)).join(' '));
+a = await am(300); mos('até o fim', a); console.log(j.erros); await j.fechar(); process.exit(0);

@@ -21,6 +21,6 @@ it('rotina variada', () => {
   let pior = 0;
   for (const sem of [11, 12, 13, 14]) { const v = viver(160, sem, misto); console.log(JSON.stringify(v.out)); pior = Math.max(pior, v.out[2].vel); }
   const g = viver(24, 12, misto).c;
-  for (const L of [4, 24]) writeFileSync(`/tmp/claude-0/s/989411346146/scratchpad/wt/caca/cetico_r2_longe_e_tempo/ciclo${L}.json`, JSON.stringify(viver(L, 12, misto).c.exportar()));
+  for (const L of [4, 24]) writeFileSync(`../caca/cetico_r2_longe_e_tempo/ciclo${L}.json`, JSON.stringify(viver(L, 12, misto).c.exportar()));
   void g; expect(pior).toBeLessThan(1.4);
 });
