@@ -69,8 +69,14 @@ function hashDaSemente(s: number): { chunks: string; pontos: string; n: number }
     hc.arr(m);
     hc.arr(vivaDoCampo(c, m));
     const l = laminaDoCampo(c);
-    if (l) for (const v of Object.values(l)) if (ArrayBuffer.isView(v)) hc.arr(v as unknown as ArrayLike<number>);
-    else hc.num(-1);
+    // -1 no lugar do campo que não é array (`lado`). O chunk sem lâmina não
+    // deixa marca: a que aparece ou some põe ou tira os arrays inteiros.
+    if (l) {
+      for (const v of Object.values(l)) {
+        if (ArrayBuffer.isView(v)) hc.arr(v as unknown as ArrayLike<number>);
+        else hc.num(-1);
+      }
+    }
     // Pontos soltos fora da treliça (passo 0,37 u, 1 u além do chunk).
     for (let z = cz * TAMANHO_CHUNK - 1; z < (cz + 1) * TAMANHO_CHUNK + 1; z += 0.37) {
       for (let x = cx * TAMANHO_CHUNK - 1; x < (cx + 1) * TAMANHO_CHUNK + 1; x += 0.37) {
