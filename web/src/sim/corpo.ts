@@ -2249,7 +2249,7 @@ export class Corpo {
             mundo.andavel(p2, SUPERFICIE) &&
             mundo.bloqueio(p2, SUPERFICIE) === '' &&
             (mundo.relevo
-              ? mundo.alturaEm(q2) <= mundo.alturaEm(base) + REGRA_RELEVO.puloSobe + 1e-6
+              ? mundo.apoioEm(q2) <= mundo.apoioEm(base) + REGRA_RELEVO.puloSobe + 1e-6
               : mundo.altura(p2) <= h0 + 1.01)
           ) {
             this._iniciarPulo();
@@ -2277,7 +2277,7 @@ export class Corpo {
     if (!mundo.relevo) return this._umNivelAcima(mundo, mundo.celulaDe(p), h0);
     // R7: só o degrau BAIXO para o porte; o alto pede o bote do jogador
     const lim = this.limitesContato();
-    const dh = mundo.alturaEm(p) - mundo.alturaEm(base);
+    const dh = mundo.apoioEm(p) - mundo.apoioEm(base);
     if (dh > lim.sobe + 1e-6 || -dh > lim.desce + 1e-6) return false;
     return mundo.pousoValido(base, p, SUPERFICIE) && !mundo.caminhoLivre(base, p, SUPERFICIE);
   }
@@ -3167,7 +3167,7 @@ export class Corpo {
   _validarPouso(mundo: Mundo): void {
     if (!mundo.relevo) return;
     const de = this._puloDecolagem;
-    const subida = mundo.alturaEm(this.pos) - mundo.alturaEm(de);
+    const subida = mundo.apoioEm(this.pos) - mundo.apoioEm(de);
     if (!mundo.falesiaEm(this.pos) && subida <= REGRA_RELEVO.puloSobe + 1e-6 && !mundo.desceDemais(de, this.pos)) return;
     this.pos = mundo.pouso(de, this.pos, distance(de, this.pos), SUPERFICIE);
     this._inerciaT = 0;

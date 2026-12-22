@@ -53,6 +53,18 @@ export const CHEIA_SOBE_S = CHUVA.cheia_sobe_s;
 /** A7e: segundos para a cheia baixar de 1 a 0. */
 export const CHEIA_DESCE_S = CHUVA.cheia_desce_s;
 
+/**
+ * Precipitação que ainda não é chuva: o nublado e a neblina (0,05) deixam esse
+ * resto, sem um pingo no ar (as partículas só aparecem acima disto). Não molha
+ * o solo, não enche poça nem impede que ele seque.
+ */
+export const CHUVA_SEM_PINGO = 0.076;
+
+/** A chuva que chega ao chão: zero abaixo de `CHUVA_SEM_PINGO`. */
+export function chuvaQueCai(intensidade: number): number {
+  return intensidade > CHUVA_SEM_PINGO ? intensidade : 0;
+}
+
 /** Profundidade de um pulso (a chuva de `CICLO_CHUVA` passos de uma vez). */
 export function pulsoChuva(intensidade: number, dt: number): number {
   if (!Number.isFinite(intensidade) || intensidade <= 0 || !Number.isFinite(dt) || dt <= 0) return 0;
@@ -114,7 +126,8 @@ export function degrauCheia(sobe: number): number {
 }
 
 /** Devolve o volume efetivamente entregue à terra (mar/rio o absorvem). */
-export function chover(agua: Agua, intensidade: number, dt: number, passo: number): number {
+export function chover(agua: Agua, precipitacao: number, dt: number, passo: number): number {
+  const intensidade = chuvaQueCai(precipitacao);
   agua.encharque = atualizarEncharque(agua.encharque, intensidade, dt);
   // A7e: a cheia anda também sem chuva (é quando ela baixa).
   agua.cheia = atualizarCheia(agua.cheia, agua.encharque, intensidade, dt);
@@ -140,34 +153,56 @@ export function capacidadeBolsao(wx: number, wz: number, semente: number, decliv
   return BOLSAO_MAX * mancha * plano;
 }
 
-/** Há rio/mar fixo a até `RAIO_SEM_BOLSAO` células (a beira é barranco, não baixio)? */
-function pertoDoRio(agua: Agua, x: number, z: number): boolean {
+/** A célula é de rio ou lago do mapa (também a que um selo soltou). */
+type EhRio = (x: number, z: number) => boolean;
+
+/** Há rio/mar a até `RAIO_SEM_BOLSAO` células (a beira é barranco, não baixio)? */
+function pertoDoRio(agua: Agua, x: number, z: number, ehRio: EhRio): boolean {
   for (let dz = -RAIO_SEM_BOLSAO; dz <= RAIO_SEM_BOLSAO; dz++) {
     for (let dx = -RAIO_SEM_BOLSAO; dx <= RAIO_SEM_BOLSAO; dx++) {
       const xx = x + dx, zz = z + dz;
       if (xx < 0 || zz < 0 || xx >= agua.largura || zz >= agua.altura) continue;
-      if (agua.rios.has(zz * agua.largura + xx)) return true;
+      if (ehRio(xx, zz)) return true;
     }
   }
   return false;
+}
+
+/** A capacidade da célula (x, z) da janela; 0 no rio e na beira dele. */
+function bolsaoDaCelula(agua: Agua, origem: Vec2i, semente: number, x: number, z: number, ehRio: EhRio): number {
+  const { largura: w, altura: h } = agua, i = z * w + x;
+  if (pertoDoRio(agua, x, z, ehRio)) return 0;
+  let declive = 0;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const xx = x + dx, zz = z + dz;
+    if (xx < 0 || zz < 0 || xx >= w || zz >= h) continue;
+    declive = Math.max(declive, Math.abs(agua.chao[zz * w + xx] - agua.chao[i]));
+  }
+  return capacidadeBolsao(origem.x + x + 0.5, origem.y + z + 0.5, semente, declive);
+}
+
+/**
+ * O chão das `celulas` (locais) mudou: refaz as microdepressões delas e das
+ * vizinhas, com a conta da janela nova. Sem isto a cratera guardava as do
+ * terreno plano, e a água dela mudava de nível na troca de janela.
+ */
+export function refazerBolsoes(agua: Agua, origem: Vec2i, semente: number, celulas: Iterable<Vec2i>, ehRio: EhRio): void {
+  if (!agua.bolsao) return;
+  const cap = agua.bolsao.slice();
+  for (const c of celulas) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = c.x + dx, z = c.y + dz;
+    if (agua.dentro({ x, y: z })) cap[z * agua.largura + x] = bolsaoDaCelula(agua, origem, semente, x, z, ehRio);
+  }
+  agua.bolsao = cap;
 }
 
 /** Microdepressões da janela (origem em células de mundo). Rio/mar e a beira dele ficam sem. */
 export function bolsoesDaJanela(agua: Agua, origem: Vec2i, semente: number): Float32Array {
   const { largura: w, altura: h } = agua;
   const cap = new Float32Array(w * h);
+  const ehRio: EhRio = (x, z) => agua.rios.has(z * w + x);
   for (let z = 0; z < h; z++) {
-    for (let x = 0; x < w; x++) {
-      const i = z * w + x;
-      if (agua.rios.has(i) || pertoDoRio(agua, x, z)) continue;
-      let declive = 0;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const xx = x + dx, zz = z + dz;
-        if (xx < 0 || zz < 0 || xx >= w || zz >= h) continue;
-        declive = Math.max(declive, Math.abs(agua.chao[zz * w + xx] - agua.chao[i]));
-      }
-      cap[i] = capacidadeBolsao(origem.x + x + 0.5, origem.y + z + 0.5, semente, declive);
-    }
+    for (let x = 0; x < w; x++) cap[z * w + x] = bolsaoDaCelula(agua, origem, semente, x, z, ehRio);
   }
   agua.bolsao = cap;
   return cap;

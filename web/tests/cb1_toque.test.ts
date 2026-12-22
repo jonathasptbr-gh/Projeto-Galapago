@@ -204,7 +204,7 @@ describe('ela só segue quem manda quando pode', () => {
       for (let t = 0; t < s && !ate(); t += 1 / 30) {
         corpo._autoEspera = 1e9;
         if (!vida.pausado()) corpo.passo(1 / 30, mundo, []);
-        vida.quadro(1 / 30, acaoDoCorpo({ nadando: !!o.nada, correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando() }));
+        vida.quadro(1 / 30, acaoDoCorpo({ nadando: !!o.nada, correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando() }), !corpo.emDeslocamento());
         vida.aplicarCorpo(corpo);
         mordidas = (vida.sinaisSom()?.mordidas ?? 0);
       }
@@ -266,17 +266,35 @@ describe('ela só segue quem manda quando pode', () => {
     expect(c.vida.estado().sede as number).toBeGreaterThan(0.95);
   });
 
-  it('com fome e comida à vista: na beira bebe antes de ir; nadando, onde não bebe, vai logo', () => {
+  it('com fome e comida à vista: na beira bebe antes de ir, com pé ou nadando', () => {
     for (const [dx, dz] of [[4, 0], [0, 4], [-3, 3]]) {
       const comida = { x: 20 + dx, z: 20 + dz }, nec = { sede: 0.7, fome: 0.15 };
-      const c = cena({ beira: true, comida, nec });
-      c.quadros(60, () => c.corpo.emRota());
-      expect(c.corpo.emRota()).toBe(true);
-      expect(c.vida.estado().sede as number).toBeGreaterThan(0.95);
-      const n = cena({ beira: true, nada: true, comida, nec });
-      n.quadros(5, () => n.corpo.emRota());
-      expect(n.corpo.emRota()).toBe(true);
+      for (const nada of [false, true]) {
+        const c = cena({ beira: true, nada, comida, nec });
+        c.quadros(60, () => c.corpo.emRota());
+        expect(c.corpo.emRota()).toBe(true);
+        expect(c.vida.estado().sede as number).toBeGreaterThan(0.95);
+      }
     }
+  });
+
+  it('nadando parada ela bebe, não come e não se deita', () => {
+    const c = cena({ beira: true, nada: true, nec: { sede: 0.6, fome: 0.3, sono: 0.3 } });
+    c.vida.toqueNoAnimal();
+    c.quadros(0.5);
+    c.vida.toqueNoAnimal();
+    expect(c.vida.dormindo()).toBe(false);
+    c.quadros(10);
+    expect(c.vida.dormindo()).toBe(false);
+    expect(c.mordidas()).toBe(0);
+    expect(c.vida.estado().sede as number).toBeGreaterThan(0.95);
+  });
+
+  it('nadando de um lado a outro ela não bebe', () => {
+    const c = cena({ beira: true, nada: true, nec: { sede: 0.6, fome: 0.9 } });
+    c.andar(32, 20);
+    c.quadros(3, () => !c.corpo.emDeslocamento());
+    expect(c.vida.estado().sede as number).toBeLessThan(0.6);
   });
 
   it('dormindo, o golpe e o fogo a acordam no lugar', () => {

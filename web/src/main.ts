@@ -34,7 +34,7 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
+import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { encontroRioLago, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -46,14 +46,15 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, marcaValida, pontoVisto, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
-import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, raioDoTroncoEmPe } from './sim/contato';
+import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
 import { BarraGiro, DoisDedos } from './sim/dois_dedos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
-import { SUPERFICIE, type Mundo, type Terrenos } from './sim/mundo';
+import { SUPERFICIE, type AguaDoCorpo, type Mundo, type Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
-import { PROF_NADO, fatorVau, type Agua } from './sim/agua';
+import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } from './sim/agua';
+import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
@@ -183,6 +184,7 @@ import {
   recusaEdicao,
   removerArvoresDasCrateras,
   terraDeCratera,
+  trechoSolto,
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
@@ -376,7 +378,7 @@ const sobrevivencia = criarSobrevivencia({
     const r = world.wolf.root.position;
     return {
       arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
-      copa: abrigoEm(r.x, r.z), aguaProf: profundidadeAguaEm(x, z),
+      copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() ? 0 : profundidadeAguaDela(x, z),
       toca: false, luzSolar: tempo.estado().luzSolar,
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
@@ -1534,9 +1536,9 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
     if (!pausa) {
       const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
       // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
-      const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
+      const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaDela(x, z);
       const [correnteX, correnteZ] = correnteVisualEm(x, z);
-      historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoRastro, profundidade, correnteX, correnteZ,
+      historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoDoPasso(tempoRastro, acc), profundidade, correnteX, correnteZ,
         dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
       atacavaNaAgua = !!corpo.ataque;
     }
@@ -1765,7 +1767,7 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   if (vento) rumoVentoMicro = vento.direcao(l);
   microJogador = {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
-    nadando: !correSobreAgua() && profundidadeAguaEm(l.x, l.y) >= PROF_NADO, escondida: escondidaAgora,
+    nadando: nadando(), escondida: escondidaAgora,
     // O pássaro da copa só se pega ao alcance do pulo: a altura dele nesta fase mais o corpo dela.
     alcanceAlto: (acoesJson.pular.altura * corpo.fatorPulo) / PX + DEFS_MICRO.captura.alcance_corpo_m * corpo.porte,
   };
@@ -1973,6 +1975,25 @@ function correSobreAgua(): boolean {
   return !!corpo && habilidades.agua && corpo.correndo() && sobrevivencia.podeHabilidade();
 }
 
+/** A fundura (u) em que ela perde o pé, pelo porte da fase. */
+const profNadoDela = (): number => PROF_NADO * (corpo?.porte ?? 1);
+
+/** Ela não dá pé onde está (correndo por cima da água, dá). */
+function nadando(): boolean {
+  if (!corpo || correSobreAgua()) return false;
+  const l = localDe(corpo.pos);
+  return profundidadeAguaDela(l.x, l.y) >= profNadoDela();
+}
+
+/** A água que o corpo sente ao andar e pular (`Mundo.agua`), em px da sim: nadando, vale a superfície, não o leito. */
+const aguaDoCorpo: AguaDoCorpo = {
+  lamina: (p) => {
+    const y = laminaEm(origemMundo.x + p.x / PX, origemMundo.y + p.y / PX);
+    return y === -Infinity ? null : y;
+  },
+  profNado: () => (correSobreAgua() ? 0 : profNadoDela()),
+};
+
 /** A lâmina d'água (topo) no ponto de mundo; sem água, -∞. */
 function laminaEm(x: number, z: number): number {
   const i = indiceAguaEm(x, z);
@@ -2029,6 +2050,19 @@ function profundidadeAguaEm(x: number, z: number): number {
 }
 
 /**
+ * A profundidade que ELA sente: a da grade e, no fio d'água mais estreito que a
+ * célula de 1 u (o centro é terra, e a grade o dá por seco), a do rio ali.
+ */
+function profundidadeAguaDela(x: number, z: number): number {
+  const p = profundidadeAguaEm(x, z);
+  if (p > VAU_RASO || !mapaJanela || trechoSolto(edicoesRelevo, x, z)) return p;
+  const leito = alturaDoLeito(mapaJanela, x, z);
+  if (tetoAguaFixaEm(x, z, mapaJanela.semente) - leito <= VAU_RASO) return p;
+  const fio = fundoDoFio(aguaComBordaEm(x, z, mapaJanela.semente), leito);
+  return fio > p && ponteEm(x, z) === null ? fio : p;
+}
+
+/**
  * A consulta única de abrigo para esconder-se (E4b-2: o caçador só a vê de
  * perto; E3d: a microfauna não se assusta): a copa ou a caída (`abrigoEm`),
  * o arbusto e a moita (R14: o abrigo vem da planta, não do desenho da
@@ -2058,27 +2092,28 @@ function abrigoEm(x: number, z: number): number {
 /**
  * Altura do CORPO (lobo e adversário) no ponto de mundo: no vau, o pé no
  * leito, com a água pelas pernas; onde não dá pé (mais fundo que
- * `PROF_NADO`), nadando na superfície. Em seco, o chão de sempre.
+ * `profNado`: `PROF_NADO`, a do porte adulto), nadando na superfície. Em
+ * seco, o chão de sempre.
  */
-function alturaCorpoEm(l: { x: number; z: number }): number {
+function alturaCorpoEm(l: { x: number; z: number }, profNado = PROF_NADO): number {
   if (!mapaJanela) return GROUND_Y;
   // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre).
   const ponte = ponteEm(l.x, l.z);
-  if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l));
-  return alturaCorpoSemPonte(l);
+  if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l, profNado));
+  return alturaCorpoSemPonte(l, profNado);
 }
 
-function alturaCorpoSemPonte(l: { x: number; z: number }): number {
+function alturaCorpoSemPonte(l: { x: number; z: number }, profNado: number): number {
   if (!mapaJanela) return GROUND_Y;
   const leito = alturaDoLeito(mapaJanela, l.x, l.z);
   const i = indiceAguaEm(l.x, l.z);
   if (i < 0 || !agua || agua.agua[i] <= 0.01) {
     // L1.5: `alturaChaoEm` é `max(leito, nível)`; se nem o teto do nível
-    // menos `PROF_NADO` chega ao leito, o resultado é o próprio leito.
-    if (tetoAguaFixaEm(l.x, l.z, mapaJanela.semente) - PROF_NADO < leito) return leito;
-    return Math.max(leito, alturaChaoEm(l) - PROF_NADO);
+    // menos a do nado chega ao leito, o resultado é o próprio leito.
+    if (tetoAguaFixaEm(l.x, l.z, mapaJanela.semente) - profNado < leito) return leito;
+    return alturaNaAgua(leito, alturaChaoEm(l), profNado);
   }
-  return Math.max(leito, agua.chao[i] + agua.agua[i] - PROF_NADO);
+  return alturaNaAgua(leito, agua.chao[i] + agua.agua[i], profNado);
 }
 
 /**
@@ -2348,7 +2383,7 @@ const MEIO_CORPO_M = 0.45;
 function vistoEm(pos: Vec2): { pos: Vec2; visto: Vec2 } {
   const chao = corpo ? alturaChaoEm(paraCena(corpo.pos)) : 0;
   rig.camera.getWorldDirection(_vTela);
-  return { pos, visto: pontoVisto(pos, alturaCorpoEm(paraCena(pos)) + MEIO_CORPO_M - chao, _vTela, PX) };
+  return { pos, visto: pontoVisto(pos, alturaCorpoEm(paraCena(pos), profNadoDela()) + MEIO_CORPO_M - chao, _vTela, PX) };
 }
 
 /** Ponto de mundo (m) → px da sim (local da janela). */
@@ -3534,7 +3569,9 @@ function togglePuloAuto(): void {
 }
 
 /** R7: o que a `Mundo` do corpo já tem dos colisores da flora (lista, mundo, origem). */
-const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN };
+const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], relidaS: 0 };
+/** De quanto em quanto (s) a água é relida: a cheia faz ponte do tronco seco, e a vazante a desfaz. */
+const RELE_PONTES_S = 1;
 
 /**
  * R7 (`sim/contato.ts`): as pedras e os troncos caídos dos chunks da janela
@@ -3543,11 +3580,16 @@ const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, o
  */
 function sincronizarContato(): void {
   if (!corpo || !mundo) return;
+  mundo.agua = aguaDoCorpo;
   const lista = cenaJanela?.colisoresCorpo() ?? [];
-  if (lista === contatoSinc.lista && mundo === contatoSinc.mundo && origemMundo.x === contatoSinc.ox && origemMundo.y === contatoSinc.oz) return;
+  const igual = lista === contatoSinc.lista && mundo === contatoSinc.mundo && origemMundo.x === contatoSinc.ox && origemMundo.y === contatoSinc.oz;
+  if (igual && Math.abs(time - contatoSinc.relidaS) < RELE_PONTES_S) return;
+  contatoSinc.relidaS = time;
   // B44b: o tronco caído sobre água ou vala (a ponte do R6) vai marcado: ela sobe nele
-  colisoresDe(mundo).definir('flora', colisoresLocais(marcarPontes(lista, (x, z) => ponteEm(x, z) !== null), origemMundo, PX));
-  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y });
+  const marcada = marcarPontes(lista, (x, z) => ponteEm(x, z) !== null);
+  if (igual && !pontesMudaram(contatoSinc.marcada, marcada)) return;
+  colisoresDe(mundo).definir('flora', colisoresLocais(marcada, origemMundo, PX));
+  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y, marcada });
 }
 
 /**
@@ -3765,7 +3807,7 @@ function seguirFaixaSombra(): void {
 function patasQueTocaram(dt: number): PataNoChao[] {
   if (!corpo) return [];
   const noChao = patasNoChao(corpo.noAr(),
-    profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX));
+    profundidadeAguaDela(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX), corpo.porte);
   const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
   const leitor = world?.wolf.patas;
   if (leitor) {
@@ -3795,14 +3837,23 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
 }
 
+const alturaDela = new AlturaDoCorpo();
+/** A altura em que ela se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
+function alturaDoApoio(dt: number, x: number, z: number): number {
+  const y = alturaCorpoEm({ x, z }, profNadoDela());
+  // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
+  const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
+  const apoio: Apoio = lamina > y ? 'lamina' : ponteEm(x, z) !== null ? 'ponte' : 'chao';
+  return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
+}
+
 function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   ossosFrescos = false;
   if (!world || !mundo || !corpo) return;
   // O quadro mostra o ponto entre os dois últimos passos: ela anda liso em qualquer taxa de quadros.
   const visto = corpo.vista(acc / FIXED);
   const local = localDe(visto);
-  // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
-  const chaoY = correSobreAgua() ? Math.max(alturaCorpoEm({ x: local.x, z: local.y }), laminaEm(local.x, local.y)) : alturaCorpoEm({ x: local.x, z: local.y });
+  const chaoY = alturaDoApoio(dt, local.x, local.y);
   const y = chaoY + visto.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
@@ -4066,9 +4117,9 @@ function loop(now: number): void {
   }
   // E1: fome, sede, sono e vida (`sobrevivencia.ts`); desligada, não faz nada.
   sobrevivencia.quadro(dt, acaoDoCorpo({
-    nadando: !correSobreAgua() && profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) >= PROF_NADO,
+    nadando: nadando(),
     correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
-  }));
+  }), !corpo.emDeslocamento());
   // R15: o tom da barra segue o bioma onde ela está (`barra_tom.ts`).
   tomDaBarra.quadro(dtReal);
   // E5 + E1b: fase, sprint pela sede e bloqueios do trecho zerado no corpo.
@@ -4595,7 +4646,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     // Vau (2026-12-04): na água a marcha cai com a profundidade.
     fatorVelocidade: (x, y) =>
       (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
-      (correSobreAgua() ? 1 : fatorVau(profundidadeAguaEm(origemMundo.x + x / PX, origemMundo.y + y / PX))),
+      (correSobreAgua() ? 1 : fatorVau(profundidadeAguaDela(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
     ganhoEnergia: (x, y) =>
       superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 0,
     emChamas: (x, y) => chamasAFerem(origemMundo.x + x / PX, origemMundo.y + y / PX),

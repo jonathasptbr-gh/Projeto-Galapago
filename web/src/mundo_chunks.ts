@@ -71,6 +71,7 @@ import {
 } from './flora_detalhada';
 import type { FloraTipada, TipoFlora } from './sim/flora_plano';
 import { Agua } from './sim/agua';
+import { refazerBolsoes } from './sim/chuva_agua';
 import {
   aguaEstaticaDaJanela,
   alturaVisivel,
@@ -538,6 +539,43 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}, estatico?
 }
 
 /**
+ * O trecho que os selos soltariam sem nenhuma célula fixa de montante é o
+ * começo do rio: solto inteiro, ele perde a fonte e seca. A célula mais alta
+ * dele, se nenhum selo mexeu no chão dela, segue fixa e alimenta o resto. Só
+ * em água que corre: a lagoa solta não tem de onde encher.
+ */
+function nascentesQueFicam(agua: Agua, mapa: MapaGerado, selos: readonly EdicaoRelevo[]): Set<number> {
+  const L = mapa.largura, ficam = new Set<number>(), visto = new Set<number>();
+  const mexidas = new Set(selos.flatMap((e) => celulasDoSelo(e)).map(([x, z]) => `${x},${z}`));
+  const nivel = (i: number): number => agua.chao[i] + agua.agua[i];
+  const solta = (x: number, z: number): boolean =>
+    !agua.rios.has(z * L + x) || trechoSolto(selos, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5);
+  for (let i0 = 0; i0 < L * mapa.altura; i0++) {
+    const x0 = i0 % L, z0 = (i0 - x0) / L;
+    if (!agua.rios.has(i0) || mapa.celulas[z0]?.[x0] !== '~' || visto.has(i0) || !solta(x0, z0)) continue;
+    visto.add(i0);
+    const fila = [i0];
+    let temFonte = false, alta = -1;
+    for (let k = 0; k < fila.length; k++) {
+      const i = fila[k], x = i % L, z = (i - x) / L;
+      if (agua.rios.has(i) && Math.hypot(agua.fluxo[i].x, agua.fluxo[i].y) > 0
+        && !mexidas.has(`${mapa.origem[0] + x},${mapa.origem[1] + z}`) && (alta < 0 || nivel(i) > nivel(alta))) alta = i;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, nz = z + dz, j = nz * L + nx;
+        if (mapa.celulas[nz]?.[nx] !== '~' || j === i) continue;
+        if (!solta(nx, nz)) temFonte ||= nivel(j) >= nivel(i) - 1e-4;
+        else if (!visto.has(j)) {
+          visto.add(j);
+          fila.push(j);
+        }
+      }
+    }
+    if (!temFonte && alta >= 0) ficam.add(alta);
+  }
+  return ficam;
+}
+
+/**
  * RIO INTERATIVO (2026-12-04): as células fixas (`~`) a até `raioSoltura` de
  * um selo viram água comum da grade, com a profundidade que tinham; as fixas
  * vizinhas delas viram fronteira que alimenta e sorve (o rio de fora continua
@@ -546,6 +584,8 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}, estatico?
  */
 export function soltarTrechos(agua: Agua, mapa: MapaGerado, selos: readonly EdicaoRelevo[]): number {
   if (!selos.length) return 0;
+  const ehAgua = (x: number, z: number): boolean => mapa.celulas[z]?.[x] === '~';
+  const nascentes = nascentesQueFicam(agua, mapa, selos);
   const soltas: Array<{ c: Vec2i; nivel: number }> = [];
   for (let z = 0; z < mapa.altura; z++) {
     for (let x = 0; x < mapa.largura; x++) {
@@ -553,6 +593,7 @@ export function soltarTrechos(agua: Agua, mapa: MapaGerado, selos: readonly Edic
       if (!trechoSolto(selos, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5)) continue;
       const c: Vec2i = { x, y: z };
       const i = agua.indice(c);
+      if (nascentes.has(i)) continue;
       // O nível fixo que a célula tinha (antes de soltar): decide a corrente.
       const nivel = agua.chao[i] + agua.agua[i];
       if (agua.soltar(c)) soltas.push({ c, nivel });
@@ -566,6 +607,14 @@ export function soltarTrechos(agua: Agua, mapa: MapaGerado, selos: readonly Edic
       if (!agua.dentro(v)) continue;
       const j = agua.indice(v);
       if (agua.rios.has(j) && agua.chao[j] + agua.agua[j] >= nivel - 1e-4) agua.alimentar(v);
+    }
+    // O riacho estreito em diagonal: a célula seguinte dele só encosta pela quina.
+    for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const v = { x: c.x + dx, y: c.y + dz };
+      if (!ehAgua(v.x, v.y) || ehAgua(c.x + dx, c.y) || ehAgua(c.x, c.y + dz)) continue;
+      const j = agua.indice(v);
+      if (agua.rios.has(j) && agua.chao[j] + agua.agua[j] >= nivel - 1e-4) agua.alimentar(v);
+      agua.ligarQuina(c, v);
     }
   }
   return soltas.length;
@@ -586,13 +635,16 @@ export function aguaSobreSelo(agua: Agua, mapa: MapaGerado, selo: EdicaoRelevo):
   // valer também sob a água que era fixa.
   soltarTrechos(agua, mapa, [selo]);
   let n = 0;
+  const mudadas: Vec2i[] = [];
   for (const [wx, wz] of celulasDoSelo(selo)) {
     const c: Vec2i = { x: wx - mapa.origem[0], y: wz - mapa.origem[1] };
     if (!agua.dentro(c) || agua.rios.has(agua.indice(c))) continue;
     const antes = agua.chao[agua.indice(c)];
     agua.alterarChao(c, chaoMedioDaCelula(relevo, wx, wz));
     if (agua.chao[agua.indice(c)] !== antes) n++;
+    mudadas.push(c);
   }
+  refazerBolsoes(agua, { x: mapa.origem[0], y: mapa.origem[1] }, mapa.semente, mudadas, (x, z) => mapa.celulas[z]?.[x] === '~');
   return n;
 }
 

@@ -124,6 +124,8 @@ export const SECA_UMIDADE = 0.08;
 export const SUAVE_FLUXO = 2.0;
 /** Abaixo disto a direção prescrita do rio é "sem fluxo". */
 export const MIN_DIR = 0.0001;
+/** Volume que passa por uma quina, por unidade de desnível e segundo: o do cano de lado em regime (GRAVIDADE contra ATRITO). */
+const VAZAO_QUINA = GRAVIDADE / -Math.log(ATRITO);
 
 /**
  * VAU (2026-12-04): rio e lago são andáveis. Até `VAU_RASO` de água a marcha é
@@ -135,11 +137,28 @@ export const VAU_RASO = 0.04;
 export const PROF_NADO = 0.45;
 export const FATOR_NADO = 0.45;
 
-/** Fator de marcha (0..1) pela profundidade da água no ponto. */
-export function fatorVau(profundidade: number): number {
-  if (!(profundidade > VAU_RASO)) return 1;
-  if (profundidade >= PROF_NADO) return FATOR_NADO;
-  return 1 - ((profundidade - VAU_RASO) / (PROF_NADO - VAU_RASO)) * (1 - FATOR_NADO);
+/**
+ * Fator de marcha (0..1) pela profundidade da água no ponto. O `porte` é a
+ * escala do corpo: a bola de pelo perde o pé na metade da fundura da adulta.
+ */
+export function fatorVau(profundidade: number, porte = 1): number {
+  const raso = VAU_RASO * porte, nado = PROF_NADO * porte;
+  if (!(profundidade > raso)) return 1;
+  if (profundidade >= nado) return FATOR_NADO;
+  return 1 - ((profundidade - raso) / (nado - raso)) * (1 - FATOR_NADO);
+}
+
+/** Até aqui (u) da margem a lâmina ainda é recorte da beira: o corpo a lê como seco. */
+const BEIRA_DO_FIO = 0.05;
+
+/** A fundura da água fixa no ponto: `borda` é a distância para dentro da margem; na beira e fora dela, 0. */
+export function fundoDoFio(a: { agua: { nivel: number } | null; borda: number }, leito: number): number {
+  return a.agua && a.borda > BEIRA_DO_FIO ? Math.max(0, a.agua.nivel - leito) : 0;
+}
+
+/** Altura do pé de quem está na água: no leito enquanto dá pé; nadando, `profNado` abaixo da lâmina. */
+export function alturaNaAgua(leito: number, lamina: number, profNado: number): number {
+  return Math.max(leito, lamina - profNado);
 }
 
 /** Vizinhos na ordem dos canos: +x, −x, +z, −z. */
@@ -217,6 +236,13 @@ export class Agua {
   readonly rios: ReadonlyMap<number, number> = this._rios;
   /** Células fixas que também alimentam as vizinhas (fronteira do trecho solto). */
   alimentadores = new Set<number>();
+  /**
+   * As QUINAS: pares de células do trecho solto (índice menor primeiro) que só
+   * se tocam pelo canto, como o riacho estreito em diagonal. Os canos têm 4
+   * direções; sem isto o rio se partia ali e a cratera secava. Em ordem de
+   * índice: a mesma soma em qualquer janela.
+   */
+  private _quinas: Array<readonly [number, number]> = [];
   /** Incrementa quando o campo muda (o desenho só reenvia a textura então). */
   versao = 0;
 
@@ -447,6 +473,39 @@ export class Agua {
     if (!this.dentro(c)) return;
     const i = this.indice(c);
     if (this.rios.has(i)) this.alimentadores.add(i);
+  }
+
+  /** Liga duas células de água que só se tocam pelo canto (ver `_quinas`). */
+  ligarQuina(a: Vec2i, b: Vec2i): void {
+    if (!this.dentro(a) || !this.dentro(b)) return;
+    const i = this.indice(a), j = this.indice(b);
+    const par: readonly [number, number] = i < j ? [i, j] : [j, i];
+    if (this._quinas.some((q) => q[0] === par[0] && q[1] === par[1])) return;
+    this._quinas.push(par);
+    this._quinas.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  }
+
+  /** A água que passa pelas quinas num subpasso: da superfície mais alta para a mais baixa, sem embalo. */
+  private passarQuinas(dt: number): boolean {
+    let mexeu = false;
+    for (const [i, j] of this._quinas) {
+      const si = this.fundo(i) + this.agua[i], sj = this.fundo(j) + this.agua[j];
+      const [de, para] = si > sj ? [i, j] : [j, i];
+      const fixa = this._rio[de] === 1;
+      // A fixa só dá água se for de montante; duas fixas, o rio já é o do mapa.
+      if (fixa && (!this.alimentadores.has(de) || this._rio[para])) continue;
+      const livre = this.agua[de] - (this.bolsao ? this.bolsao[de] : 0);
+      if (this.agua[de] < ESCOA_MIN || livre <= 1e-5) continue;
+      const v = Math.min(livre * 0.5, Math.abs(si - sj) * Math.min(0.5, VAZAO_QUINA * dt) * fatorEscoa(this.agua[de]));
+      if (!(v > 0)) continue;
+      if (!fixa) this.agua[de] = this.agua[de] - v;
+      if (!this._rio[para]) {
+        this.agua[para] = this.agua[para] + v;
+        this.marcar(para);
+      }
+      mexeu = true;
+    }
+    return mexeu;
   }
 
   /**
@@ -815,6 +874,10 @@ export class Agua {
     const L = this.largura;
     const c0 = Math.min(L, Math.max(0, -dx));
     const c1 = Math.max(c0, Math.min(L, anterior.largura - dx));
+    const comum = (j: number): boolean => {
+      const x = (j % L) + dx, y = Math.floor(j / L) + dz;
+      return x >= 0 && y >= 0 && x < anterior.largura && y < anterior.altura;
+    };
     const bolsao = this.bolsao;
     const fracao = bolsoes.fracao;
     let n = 0;
@@ -844,8 +907,10 @@ export class Agua {
             this._novos.push(i);
           }
           n++;
+          // A parte comum já tem a água dela: encher de novo fazia poça de um
+          // quadro para o outro.
           const j = destino ? destino[i] : -1;
-          if (j >= 0) {
+          if (j >= 0 && !comum(j)) {
             if (!chegou![j]) {
               chegou![j] = 1;
               ordem.push(j);
@@ -858,7 +923,7 @@ export class Agua {
     // B1: a chuva guardada da faixa inteira enche as bacias pelo nível.
     // (Somado à parte, como em `despejarChegada`: a mesma soma em ponto flutuante.)
     let ficou = 0;
-    for (const j of ordem) ficou += this.encherBacia(j, volume![j]);
+    for (const j of ordem) ficou += this.encherBacia(j, volume![j], comum);
     somado += ficou;
     this.retido += somado;
     if (n > 0) this.versao += 1;
@@ -930,7 +995,7 @@ export class Agua {
   /** Um subpasso. Devolve se mexeu no campo (para `versao`). */
   private subpasso(dt: number): boolean {
     // 1) a fronteira do trecho solto e a cheia empurram água para as vizinhas.
-    const alimentou = this.alimentarVizinhas(dt);
+    const alimentou = [this.passarQuinas(dt), this.alimentarVizinhas(dt)].some(Boolean);
     this.juntar();
     if (this._lista.length === 0) return alimentou;
     const { agua, umidade, canos, fluxo, bolsao, _viz: viz, _rio: rio, _lista: lista } = this;
@@ -1046,9 +1111,10 @@ export class Agua {
    * sorvido (como a gota). Se o volume cabe em `j` sem passar mais de
    * `DESNIVEL_LAGO` da vizinha mais baixa, vai direto para ela (a película da
    * chuva no plano continua célula a célula). Determinístico (empate pelo índice). Devolve o
-   * volume que ficou na terra.
+   * volume que ficou na terra. `fora`: células que não recebem desta água; o
+   * que chega ao nível delas se perde, como no rio.
    */
-  encherBacia(j: number, volume: number): number {
+  encherBacia(j: number, volume: number, fora?: (i: number) => boolean): number {
     if (!(volume > 0) || !Number.isFinite(volume) || !(j >= 0 && j < this.agua.length) || this._rio[j]) return 0;
     const sup = (i: number): number => this.fundo(i) + this.agua[i];
     let menorViz = Infinity;
@@ -1123,7 +1189,7 @@ export class Agua {
         }
         const alvo = hs[0];
         const prox = hi[0];
-        if (this._rio[prox]) {
+        if (this._rio[prox] || fora?.(prox)) {
           // O nível chegou ao rio/mar: o que passa dele é sorvido.
           const ate = regiao.length * Math.max(0, alvo - nivel);
           if (resto <= ate) nivel += resto / regiao.length;

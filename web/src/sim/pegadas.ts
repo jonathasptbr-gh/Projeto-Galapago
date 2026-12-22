@@ -146,11 +146,11 @@ export const SALTO_MAX = 3;
 
 /**
  * B16: a pata do lobo está no chão para marcar? Fora do pulo e dando pé:
- * onde a água passa de `PROF_NADO` o lobo nada e não marca o leito (nem
+ * onde a água passa de `PROF_NADO` (× o porte) o lobo nada e não marca o leito (nem
  * gasta vaga do teto de pegadas).
  */
-export function patasNoChao(noAr: boolean, profundidadeAgua: number): boolean {
-  return !noAr && !(profundidadeAgua >= PROF_NADO);
+export function patasNoChao(noAr: boolean, profundidadeAgua: number, porte = 1): boolean {
+  return !noAr && !(profundidadeAgua >= PROF_NADO * porte);
 }
 
 /**

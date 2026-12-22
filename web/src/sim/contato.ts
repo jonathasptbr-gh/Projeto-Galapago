@@ -265,6 +265,11 @@ export function marcarPontes(lista: readonly ColisorMundo[], ehPonte: (x: number
   });
 }
 
+/** A cheia ou a vazante mudou quem é ponte entre as duas marcações da mesma lista? */
+export function pontesMudaram(a: readonly ColisorMundo[], b: readonly ColisorMundo[]): boolean {
+  return a.length !== b.length || a.some((c, i) => !!c.ponte !== !!b[i].ponte);
+}
+
 /** Passo de amostra do corte (px): o mesmo da `Mundo`. */
 const PASSO = 2;
 

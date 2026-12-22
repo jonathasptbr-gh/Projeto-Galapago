@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  aguaCorrente, aguaMaisPerta, BatidaPassada, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
+  aguaCorrente, EscutaDaAgua, BatidaPassada, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
   EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, matoAlto,
   mixAmbiente, Passada, rotuloSom, rotuloVolume, SEQUENCIA_TESTE,
   type ChaoSom,
@@ -72,14 +72,49 @@ describe('AU1 — volume pela distância', () => {
     }
   });
 
-  it('a água mais perto: o anel do centro para fora', () => {
-    // um rio reto em x ≥ 6
-    const aguaEm = (x: number): number => (x >= 6 ? 0.5 : 0);
-    const a = aguaMaisPerta(aguaEm, 0, 0, 24);
-    expect(a).not.toBeNull();
-    expect(a!.d).toBe(8);
-    expect(aguaMaisPerta(aguaEm, 7, 0, 24)!.d).toBe(0);
-    expect(aguaMaisPerta(() => 0, 0, 0, 24)).toBeNull();
+  describe('a água que se ouve', () => {
+    const VOZ = { volume: 0.7, volumeLago: 0.45, limiarRio: 0.15 };
+    const ouvir = (agua: (x: number, z: number) => number, corr: (x: number, z: number) => number, x: number, z: number, e = new EscutaDaAgua(24)) => {
+      let r = null;
+      for (let k = 0; k < 30; k++) r = e.ouvir(agua, corr, x, z, VOZ, D);
+      return r;
+    };
+    /** Um rio que serpenteia, de 3 u, com a corrente fraca na beira. */
+    const meio = (z: number, s: number): number => 6 + 2.5 * Math.sin(z / 7 + s) + Math.sin(z / 3.1 + 2 * s);
+    const rio = (s: number) => (x: number, z: number): number => (Math.abs(x - meio(z, s)) < 1.5 ? 0.3 : 0);
+    const corrente = (s: number) => (x: number, z: number): number => (Math.abs(x - meio(z, s)) < 1.1 ? 0.5 : 0.02);
+
+    it('a distância é a da água, e longe dela não há som', () => {
+      const aguaEm = (x: number): number => (x >= 6 ? 0.5 : 0);
+      expect(ouvir(aguaEm, () => 0, 0.5, 0.5)!.d).toBeCloseTo(5.5, 6);
+      expect(ouvir(aguaEm, () => 0, 7.5, 0.5)!.d).toBe(0);
+      expect(ouvir(() => 0, () => 0, 0, 0)).toBeNull();
+    });
+    it('ao longo do rio o som não pula nem vira lago', () => {
+      for (const s of [0, 1, 2, 3, 4]) {
+        const e = new EscutaDaAgua(24);
+        let antes: number | null = null;
+        for (let z = 0; z < 60; z += 0.5) {
+          const o = ouvir(rio(s), corrente(s), meio(z, s) - 5, z, e)!;
+          expect(o.corrente).toBeGreaterThan(0.95);
+          if (antes !== null) expect(Math.abs(20 * Math.log10(o.volume / antes))).toBeLessThan(2);
+          antes = o.volume;
+        }
+      }
+    });
+    it('a poça e o filme da chuva não tomam o lugar do rio nem soam sozinhos', () => {
+      const comPoca = (x: number, z: number): number => rio(0)(x, z) || (Math.hypot(x, z) < 3 ? 0.06 : 0.025);
+      const seco = ouvir(rio(0), corrente(0), 1, 0)!, molhado = ouvir(comPoca, (x, z) => (rio(0)(x, z) ? corrente(0)(x, z) : 0), 1, 0)!;
+      expect(molhado.volume).toBeCloseTo(seco.volume, 9);
+      expect(molhado.corrente).toBeCloseTo(seco.corrente, 9);
+      expect(ouvir(() => 0.06, () => 0, 0, 0)).toBeNull();
+    });
+    it('o lago soa parado, e a água pequena soa menos', () => {
+      const lago = ouvir((x) => (x > 4 ? 0.4 : 0), () => 0, 0, 0)!;
+      const pocinha = ouvir((x, z) => (Math.hypot(x - 5, z) < 1 ? 0.4 : 0), () => 0, 0, 0)!;
+      expect(lago.corrente).toBe(0);
+      expect(pocinha.volume).toBeLessThan(lago.volume * 0.5);
+    });
   });
 
   it('rio (correnteza) e lago (parado)', () => {

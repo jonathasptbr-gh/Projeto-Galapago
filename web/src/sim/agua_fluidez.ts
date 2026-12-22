@@ -179,10 +179,29 @@ function velocidadeRelativaRastro(h: HistoricoRastro, a: AmostraRastro): [number
     (a.z - p.z) / dt - ((p.correnteZ ?? 0) + (a.correnteZ ?? 0)) * 0.5];
 }
 
+/** Duas amostras mais perto que isto (s) são o mesmo passo de física. */
+const MESMA_AMOSTRA_S = 1e-3;
+
+/**
+ * O instante da posição do corpo: ele anda em passos fixos, e `acumulado` é o
+ * tempo que o relógio já andou sem virar passo. Medir a velocidade pelo tempo
+ * do quadro dava zero no quadro sem passo e o dobro no seguinte.
+ */
+export function tempoDoPasso(tempo: number, acumulado: number): number {
+  return tempo - acumulado;
+}
+
 /** Não muda o estado anterior. Distância relativa integrada no tempo: parado
  * no rio emite; acompanhando a água não. Teleporte/seco/relógio cortam a linha. */
 export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): HistoricoRastro {
   const p = h.anterior;
+  // O quadro sem passo de física (tela acima de 60 Hz) não é ela parada: a mesma amostra, só o tempo passa.
+  if (p && Math.abs(a.tempo - p.tempo) < MESMA_AMOSTRA_S) {
+    const c = a.acao ? rastroCriatura(a.profundidade, 0) : null;
+    return c && c.aneis > 0
+      ? { ...h, epicentros: [...h.epicentros, { x: a.x, z: a.z, t0: a.tempo, forca: c.aneis, tipo: 'acao' as const, dx: 0, dz: 0 }].slice(-MAX_EPICENTROS_AGUA) }
+      : h;
+  }
   const voltou = p !== null && a.tempo < p.tempo;
   const epicentros = h.epicentros.filter((e) => !voltou && a.tempo - e.t0 < VIDA_EPICENTRO);
   const [dx, dz] = velocidadeRelativaRastro(h, a), v = Math.hypot(dx, dz);

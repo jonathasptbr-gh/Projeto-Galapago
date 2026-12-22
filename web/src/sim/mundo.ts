@@ -1,4 +1,5 @@
 import { finito } from './cfg';
+import { alturaNaAgua } from './agua';
 import { type Vec2, type Vec2i, cellKey, distance, lerp } from './vec';
 import { alturaEm as alturaDoCampo, inclinacaoEm, type CampoNiveis } from './niveis';
 import { ALTURA_NIVEL } from './natureza';
@@ -68,6 +69,17 @@ export interface MapaDados {
 
 const FORA: Terreno = { altura: 0, andavel: false };
 
+/** A água por cima do chão, para quem anda ou nada nela. */
+export interface AguaDoCorpo {
+  /** A superfície da água (unidades) no ponto local `pos` (px); `null` no seco. */
+  lamina(pos: Vec2): number | null;
+  /** Fundura (unidades) em que o corpo deixa de dar pé (0: ele anda na lâmina). */
+  profNado(): number;
+}
+
+/** Fração de `profNado` a partir da qual a água já sustenta o corpo: o leito íngreme não o barra nem freia. */
+export const AGUA_SUSTENTA = 0.5;
+
 export class Mundo {
   celulaPx: number;
   largura = 0;
@@ -78,6 +90,8 @@ export class Mundo {
   alturas?: number[][];
   /** Relevo contínuo (unidades de mundo); ausente = regra por nível. */
   relevo?: CampoNiveis;
+  /** A água da janela, ligada pelo jogo; ausente, só o chão conta. */
+  agua: AguaDoCorpo | null = null;
   tuneis: string[];
   objetos: ObjetoMapa[];
   private readonly bloqueadas = new Set<string>();
@@ -195,9 +209,21 @@ export class Mundo {
     return inclinacaoEm(r, x, z);
   }
 
-  /** O chão no ponto é FALÉSIA (mais íngreme que `andarMaxGraus`)? */
+  /** O chão no ponto é FALÉSIA (mais íngreme que `andarMaxGraus`), sem água que sustente o corpo? */
   falesiaEm(pos: Vec2): boolean {
-    return this.inclinacaoNo(pos) > REGRA_RELEVO.andarMaxGraus + 1e-6;
+    return this.inclinacaoNo(pos) > REGRA_RELEVO.andarMaxGraus + 1e-6 && !this.sustentadoEm(pos);
+  }
+
+  /** A água do ponto já leva o peso do corpo (`AGUA_SUSTENTA`)? */
+  private sustentadoEm(pos: Vec2): boolean {
+    const lamina = this.agua?.lamina(pos) ?? null;
+    return lamina !== null && lamina - this.alturaEm(pos) >= this.agua!.profNado() * AGUA_SUSTENTA;
+  }
+
+  /** Onde o corpo se apoia no ponto (unidades): o chão ou, nadando, a altura do nado. É daqui que o pulo sai e aonde chega. */
+  apoioEm(pos: Vec2): number {
+    const chao = this.alturaEm(pos), lamina = this.agua?.lamina(pos) ?? null;
+    return lamina === null ? chao : alturaNaAgua(chao, lamina, this.agua!.profNado());
   }
 
   /**
@@ -223,7 +249,7 @@ export class Mundo {
     if (!this.relevo) return 1;
     const graus = this.inclinacaoNo(pos);
     const { lentoDeGraus: a, andarMaxGraus: b, fatorLento } = REGRA_RELEVO;
-    if (graus <= a) return 1;
+    if (graus <= a || this.sustentadoEm(pos)) return 1;
     if (graus >= b) return fatorLento;
     return 1 - ((graus - a) / (b - a)) * (1 - fatorLento);
   }
@@ -295,7 +321,7 @@ export class Mundo {
     // Na falésia não se pousa.
     if (this.relevo) {
       if (this.falesiaEm(destino) || this.desceDemais(origem, destino)) return false;
-      return this.alturaEm(destino) - this.alturaEm(origem) <= REGRA_RELEVO.puloSobe + 1e-6;
+      return this.apoioEm(destino) - this.apoioEm(origem) <= REGRA_RELEVO.puloSobe + 1e-6;
     }
     return this.altura(c) - this.altura(this.celulaDe(origem)) <= 1;
   }
@@ -307,7 +333,7 @@ export class Mundo {
    */
   desceDemais(origem: Vec2, destino: Vec2): boolean {
     if (!MONTANHA.ligada || !this.relevo) return false;
-    const desce = this.alturaEm(origem) - this.alturaEm(destino);
+    const desce = this.apoioEm(origem) - this.apoioEm(destino);
     if (desce > REGRA_MONTANHA.puloDesce) return true;
     return desce > REGRA_RELEVO.puloSobe && this.noRecanto(destino);
   }

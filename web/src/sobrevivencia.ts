@@ -69,7 +69,8 @@ const NOME_ESTADO_TESTE = { frio: 'FRIO', calor: 'CALOR', queimadura: 'QUEIMADUR
 
 export interface Sobrevivencia {
   /** Um quadro: `dt` em segundos reais. */
-  quadro(dt: number, acao: AcaoCorpo): void;
+  /** `parada`: ela não se desloca (nadando no lugar, a ação ainda é `nado`). */
+  quadro(dt: number, acao: AcaoCorpo, parada?: boolean): void;
   /** Tamanho do lobo: o da fase (E5), com a opção ligada. */
   aplicarPorte(wolf: WolfActor): void;
   estado(): Record<string, unknown>;
@@ -628,6 +629,7 @@ export function criarSobrevivencia(opts: {
   let acumulado = 0;
   let paradaS = 0;
   let desdeMordida = 1e9;
+  let nadando = false;
   let beira = false;
   let beiraLida = false;
   let beiraLidaS = 0;
@@ -684,8 +686,7 @@ export function criarSobrevivencia(opts: {
    * E2 → E3b: beber sozinha na beira; morder o marcado ou, com o instinto, o
    * comível ao alcance que ela não recusa (tempo real, sem o relógio de teste).
    */
-  const comerEBeber = (dt: number, acao: AcaoCorpo): void => {
-    const parada = acao === 'parado';
+  const comerEBeber = (dt: number, parada: boolean): void => {
     paradaS = parada ? paradaS + dt : 0;
     desdeMordida += dt;
     semComerS += dt;
@@ -709,7 +710,8 @@ export function criarSobrevivencia(opts: {
       return;
     }
     bebendo = false;
-    if (faz !== 'morder') return;
+    // Nadando ela bebe (operador, 2026-12-22), mas não come.
+    if (faz !== 'morder' || nadando) return;
     desdeMordida = 0;
     // A marcada ao alcance vence; sem ela, só o instinto faz comer.
     const marcada = opts.comidaMarcada();
@@ -784,7 +786,7 @@ export function criarSobrevivencia(opts: {
    * não recusa, num raio que cresce com a fome). Chegou (a rota acabou), fica
    * parada e a mordida faz o resto.
    */
-  const quadroDaIda = (dt: number, ocupadaJogador: boolean, acao: AcaoCorpo): void => {
+  const quadroDaIda = (dt: number, ocupadaJogador: boolean): void => {
     const f = forca();
     if ((procuraS -= dt) <= 0) {
       procuraS = DEFS.instinto.procura_s;
@@ -818,8 +820,7 @@ export function criarSobrevivencia(opts: {
       ocupada,
       saciada: nec.fome / teto >= C.saciada,
       marcada, instinto: instintoAlvo, forca: f, efetiva: efetiva(), recusas,
-      // nadando ela não bebe: a beira não a segura
-      bebe: bebendo || (!ocupada && !!instintoAlvo && acao !== 'nado' && nec.sede / teto < C.saciada && lerBeira()),
+      bebe: bebendo || (!ocupada && !!instintoAlvo && nec.sede / teto < C.saciada && lerBeira()),
     }, DEFS.instinto, DEFS.afinidade);
     if (!decide.ir || !pos) return;
     const alvo = decide.por === 'marca' ? marcada! : instintoAlvo!;
@@ -878,8 +879,9 @@ export function criarSobrevivencia(opts: {
   const obedece = (): boolean => !ligada || (ativa() && !nec.apagada && !painel());
 
   return {
-    quadro(dt, acao) {
+    quadro(dt, acao, parada = acao === 'parado') {
       if (!ligada) return;
+      nadando = acao === 'nado';
       if (mortoS >= 0) {
         mortoS += dt;
         if (mortoS >= DEFS.segundos_morto) {
@@ -897,10 +899,9 @@ export function criarSobrevivencia(opts: {
         ambS = 0.25;
         amb = opts.ambiente();
       }
-      const parada = acao === 'parado';
       // E1b: apagada (sono zerado), ela dorme, parada ou não. E3b: deitar é
       // pelo toque no animal (`toqueNoAnimal`); andar acorda.
-      dormindo = nec.apagada || (amb ? decidirDormir({ dormindo, parada, sono: nec.sono / Math.max(1e-6, nec.vida), luzSolar: amb.luzSolar }, FS) : dormindo && parada);
+      dormindo = nec.apagada || (amb ? decidirDormir({ dormindo, parada: parada && !nadando, sono: nec.sono / Math.max(1e-6, nec.vida), luzSolar: amb.luzSolar }, FS) : dormindo && parada && !nadando);
       if (dormindo) bebendo = false;
       if (amb) {
         molhado = passoMolhado(molhado, amb, dt, FS);
@@ -956,8 +957,8 @@ export function criarSobrevivencia(opts: {
             avisar('LARGOU A ROTA', 1.4);
           }
         }
-        quadroDaIda(dt, opts.emRota() && !ida && !abrigo, acao);
-        if (!dormindo) comerEBeber(dt, acao);
+        quadroDaIda(dt, opts.emRota() && !ida && !abrigo);
+        if (!dormindo) comerEBeber(dt, parada);
         mostrarEstado(dt);
       }
       // R9: o rastro claro anda a cada quadro (é curto); o resto da barra, não.
@@ -1108,6 +1109,11 @@ export function criarSobrevivencia(opts: {
       const luz = amb ? amb.luzSolar : 1;
       if (!podeDormirPorToque(nec.sono / Math.max(1e-6, nec.vida), luz, FS)) {
         avisar('SEM SONO', 1.2);
+        return;
+      }
+      // Onde não dá pé ela não se deita.
+      if (nadando) {
+        avisar('AQUI NÃO DÁ PÉ', 1.2);
         return;
       }
       pararIda();
