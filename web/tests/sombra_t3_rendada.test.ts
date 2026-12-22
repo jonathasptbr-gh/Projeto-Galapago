@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ajustarCartoesT3, lerContornosT3, validarFloraT3 } from '../src/copa_t3_view';
+import { ajustarCartoesT3, lerContornosT3 } from '../src/copa_t3_view';
 import { geometriaDaSombraSimples, simplificarCopaDaSombra } from '../src/copa_sombra_simples';
 import { carregarFloraF1, definirCartaoAjustadoCopas, definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
+import { criarFloraDeTeste, floraDoJogo, lerT3 } from './apoio/flora';
 
 /**
  * D-L3 revertido (operador, 2026-12-14, no aparelho): "Volte para a sombra
@@ -21,10 +21,10 @@ const SEMENTE = 42;
 const ORIGEM = origemDoSelo(SEMENTE);
 const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
-const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
-const MALHAS = validarFloraT3(JSON.parse(T3_JSON));
+const T3 = lerT3();
+const MALHAS = T3.meshes;
 // AC7b: a copa com o cartão ajustado (`cartaoAjustadoCopas`; desligada por padrão desde o AC7c).
-const CONTORNOS = lerContornosT3(JSON.parse(T3_JSON))!;
+const CONTORNOS = lerContornosT3(T3)!;
 
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
 
@@ -39,10 +39,9 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
 
   it('passe de sombra: a malha de cartões da T3 com o recorte do atlas, sem forma opaca', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      const arquivo = /data\/(flora\w*\.json)/.exec(String(url))?.[1];
-      return arquivo ? new Response(readFileSync(`public/data/${arquivo}`, 'utf8'), { status: 200 }) : new Response('', { status: 404 });
+      const arquivo = /data\/(flora\w*\.(?:json|bin))/.exec(String(url))?.[1];
+      return arquivo ? new Response(readFileSync(`public/data/${arquivo}`), { status: 200 }) : new Response('', { status: 404 });
     }));
-    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
     const asset = (await carregarFloraF1())!;
     // O asset dos testes da flora é o que o jogo carrega.
     expect(floraDoJogo()).toEqual(asset);

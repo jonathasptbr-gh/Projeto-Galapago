@@ -19,7 +19,7 @@ function fixture() {
   writeFileSync(join(dir, 'assets/index-abc.js'), 'codigo');
   writeFileSync(join(dir, 'assets/prefetch_worker-xyz.js'), 'worker');
   writeFileSync(join(dir, 'data/flora.json'), '{"v":1}');
-  writeFileSync(join(dir, 'data/flora_t3.json'), '{"t3":1}');
+  writeFileSync(join(dir, 'data/flora_t3.bin'), '{"t3":1}');
   writeFileSync(join(dir, 'models/Lobo.glb'), 'modelo');
   return dir;
 }
@@ -68,14 +68,14 @@ describe('service worker carimbado pelo build (C-L4: cache por conteúdo)', () =
     const script = readFileSync(join(dir, 'sw.js'), 'utf8');
     expect(script).toContain(`const VERSAO = '${versao}'`);
     expect(script).not.toContain('__GALAPAGO_');
-    expect(Object.keys(mapaDe(dir))).toEqual(['assets/index-abc.js', 'assets/prefetch_worker-xyz.js', 'data/flora.json', 'data/flora_t3.json', 'index.html', 'models/Lobo.glb']);
+    expect(Object.keys(mapaDe(dir))).toEqual(['assets/index-abc.js', 'assets/prefetch_worker-xyz.js', 'data/flora.json', 'data/flora_t3.bin', 'index.html', 'models/Lobo.glb']);
     expect(carimbarServiceWorker(fixture())).toBe(versao);
   });
   it('a copa T3 é sob demanda (fora do precache obrigatório); só entra na lista o que existe', () => {
     const dir = fixture();
     carimbarServiceWorker(dir);
-    expect(SOB_DEMANDA).toContain('data/flora_t3.json');
-    expect(sobDemandaDe(dir)).toEqual(['data/flora_t3.json']);
+    expect(SOB_DEMANDA).toContain('data/flora_t3.bin');
+    expect(sobDemandaDe(dir)).toEqual(['data/flora_t3.bin']);
   });
   it('sem marcadores, falha em vez de publicar worker sem versão', () => {
     const dir = fixture();

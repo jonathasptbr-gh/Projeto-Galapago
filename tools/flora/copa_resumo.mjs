@@ -1,6 +1,6 @@
 // Fim das copas de reserva (decisão do operador, 2026-12-14): a copa clássica
 // `Folhas_*` de flora.json e flora_f1.json não vai mais ao jogo. A alta e a
-// média usam só a copa T3 (flora_t3.json); a baixa, só a do estilo
+// média usam só a copa T3 (flora_t3.bin); a baixa, só a do estilo
 // (flora_estilo_copas.json). No asset fica um RESUMO da copa, com o que o
 // plano da flora lê dela: triângulos e a faixa de altura (o encaixe da curva
 // da beira e o pé engrossado do tronco). As âncoras de fruto e de flor, que o

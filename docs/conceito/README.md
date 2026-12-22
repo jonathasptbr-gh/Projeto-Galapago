@@ -60,7 +60,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; antes, medir a CPU do `render` | desempenho, item 22 |
-| DS5 | RT9 | `flora_t3.json` (6,4 MB) em binário lido no Worker, e o atlas só com os 2 canais que o jogo lê: ganha abertura e memória, não fps | abertura |
 | DS6 | 22 | grama mais larga e com menos lâminas no zoom afastado, no mesmo volume; esbarra na regra da densidade, então só com o sim do operador | grama |
 | DS7 | 22 | reflexo da água em meia resolução ou reaproveitado: só experimento, com a imagem parada igual e sem fantasma andando | água |
 | DS8 | GL5 | precisão longe da origem (além de ~20 mil células): sombra do sol, grão do chão, cor sorteada de folhas, grama e flores e a queda das folhas (`glslHash`, por seno); caminho: hash inteiro, como o `aguaHash`. Antes do GL5 ou junto | mundo |

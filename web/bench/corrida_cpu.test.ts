@@ -79,8 +79,6 @@ export interface QuadroMedido {
 }
 
 function servirArquivos(): void {
-  // O atlas da T3 (PNG) não carrega sem DOM: uma textura de dados no lugar (a copa T3 da ALTA monta igual).
-  vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.DataTexture(new Uint8Array(4), 1, 1) as never);
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada: unknown) => {
     const url = String(entrada).replace(/\?.*$/, '').replace(/^\//, '');
     try {

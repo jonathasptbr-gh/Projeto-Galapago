@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { emCartoes, emRamos } from './geometry.mjs';
 import { ARVORES, generate } from './cli.mjs';
 import { gerarArvoreF1 } from './f1.mjs';
-import { ATLAS_T3, PACK_T3 } from './cli-estilo.mjs';
-import { atlasPng, empacotarT3 } from './t3_pack.mjs';
+import zlib from 'node:zlib';
+import { lerFloraT3 } from '../../web/src/flora_t3_bin.ts';
+import { PACK_T3 } from './cli-estilo.mjs';
+import { binarioT3, empacotarT3 } from './t3_pack.mjs';
 import { ATLAS, CELULA, ESPECIES_T3, T3, cobertura, copaT3, coberto, especieDaCopa, galhoForaDaFolhagem, gerarAtlas, vaosDoRamo } from './t3.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -35,15 +37,38 @@ function arvores(semente) {
 const TODAS = SEMENTES.map(arvores);
 /** O atlas do jogo, gerado uma vez: os testes só leem. */
 const ATLAS_JOGO = gerarAtlas();
+const PACOTE = empacotarT3(registro, ATLAS_JOGO);
+/** O arquivo do jogo, descomprimido. */
+const PACK_CRU = zlib.gunzipSync(fs.readFileSync(PACK_T3));
 
 test('T3: o pacote e o atlas do jogo saem da oficina', () => {
-  assert.deepEqual(JSON.parse(fs.readFileSync(PACK_T3, 'utf8')), JSON.parse(JSON.stringify(empacotarT3(registro, ATLAS_JOGO))));
-  assert.ok(fs.readFileSync(ATLAS_T3).equals(atlasPng(ATLAS_JOGO)), 'flora_t3_atlas.png difere: rode node tools/flora/cli-estilo.mjs');
+  assert.ok(PACK_CRU.equals(binarioT3(PACOTE, ATLAS_JOGO)), 'flora_t3.bin difere: rode node tools/flora/cli-estilo.mjs');
+});
+
+test('DS5: o que o jogo lê do binário é o que a oficina fez, número por número', () => {
+  const lido = lerFloraT3(PACK_CRU);
+  assert.deepEqual([...lido.nomes], Object.keys(PACOTE.meshes));
+  assert.deepEqual(lido.contornos, JSON.parse(JSON.stringify(PACOTE.contornos)));
+  for (const nome of lido.nomes) assert.deepEqual(lido.malha(nome), JSON.parse(JSON.stringify(PACOTE.meshes[nome])), nome);
+  assert.equal(lido.malha('Folhas_Nenhuma_0'), null);
+  const { largura, altura, dados } = lido.atlas;
+  assert.deepEqual([largura, altura, dados.length], [ATLAS_JOGO.largura, ATLAS_JOGO.altura, largura * altura * 2]);
+  let fora = 0;
+  for (let i = 0; i < largura * altura; i++) if (dados[i * 2] !== ATLAS_JOGO.rgba[i * 4] || dados[i * 2 + 1] !== ATLAS_JOGO.rgba[i * 4 + 3]) fora++;
+  assert.equal(fora, 0);
+});
+
+test('DS5: binário cortado, de outro formato ou com número que não cabe é recusado', () => {
+  assert.throws(() => lerFloraT3(PACK_CRU.subarray(0, PACK_CRU.length - 1)), /tamanho errado/);
+  assert.throws(() => lerFloraT3(Buffer.from('<!doctype html>')), /formato desconhecido/);
+  const com = (x) => ({ contornos: {}, meshes: { Folhas_X_0: { v: [x, 0, 0], c: ['#000000'], n: [0, 0, 1], uv: [0, 0], b: [0, 0, 0, 0] } } });
+  const nada = { largura: 0, altura: 0, rgba: new Uint8Array(0) };
+  assert.throws(() => binarioT3(com(0.1234), nada), /3 casas/);
+  assert.throws(() => binarioT3(com(40), nada), /não cabe/);
 });
 
 test('T3b: todas as espécies têm copa e atlas; o ramo tem folhas soltas, com vãos, em variantes', () => {
-  const pack = JSON.parse(fs.readFileSync(PACK_T3, 'utf8'));
-  for (const e of ESPECIES_T3) assert.ok(Object.keys(pack.meshes).some(n => especieDaCopa(n) === e), e);
+  for (const e of ESPECIES_T3) assert.ok(lerFloraT3(PACK_CRU).nomes.some(n => especieDaCopa(n) === e), e);
   const atlas = ATLAS_JOGO;
   const celula = cel => { const C = ATLAS.celula, cx = cel % ATLAS.colunas, cy = Math.floor(cel / ATLAS.colunas), out = []; for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) out.push(atlas.rgba[((cy * C + y) * ATLAS.largura + cx * C + x) * 4 + 3]); return out.join(); };
   for (const e of ESPECIES_T3) {

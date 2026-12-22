@@ -44,7 +44,8 @@ export default defineConfig(({ command }) => {
       rolldownOptions: {
         output: {
           // C-L4: o three num chunk próprio, que não muda entre deploys do jogo.
-          codeSplitting: { groups: [{ name: 'three', test: /[\\/]node_modules[\\/](\.pnpm[\\/])?three[@\\/]/ }] },
+          // O `fflate` fica fora: só o navegador sem `DecompressionStream` o baixa.
+          codeSplitting: { groups: [{ name: 'three', test: /[\\/]node_modules[\\/](\.pnpm[\\/])?three[@\\/](?!.*fflate)/ }] },
         },
       },
     },

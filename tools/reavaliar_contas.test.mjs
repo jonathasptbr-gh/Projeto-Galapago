@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { classificar, contarCommits } from './reavaliar_contas.mjs';
 
 test('asset regenerado e ferramenta são "outros", fora da parcela de docs (B26)', () => {
-  assert.equal(classificar(['web/public/data/flora_t3.json']), 'outros');
+  assert.equal(classificar(['web/public/data/flora_t3.bin']), 'outros');
   assert.equal(classificar(['tools/patch.mjs', 'tools/patch.test.mjs']), 'outros');
   assert.equal(classificar(['arte/lobo.blend']), 'outros');
-  const c = contarCommits([['web/src/main.ts'], ['web/public/data/flora_t3.json'], ['tools/x.mjs']]);
+  const c = contarCommits([['web/src/main.ts'], ['web/public/data/flora_t3.bin'], ['tools/x.mjs']]);
   assert.equal(c.outros, 2);
   assert.equal(c.docsShare, 0);
 });

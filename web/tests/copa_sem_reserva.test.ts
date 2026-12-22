@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  carregarCopasDaQualidade,
+  carregarFloraT3, carregarCopasDaQualidade,
   definirFolhagemT3,
   falhasDaCopa,
   reiniciarFolhagemT3ParaTeste,
@@ -12,7 +12,7 @@ import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { ancoraNaCasca } from '../src/sim/frutos';
-import { criarFloraDeTeste, floraDoJogo, lerDado } from './apoio/flora';
+import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo, lerDado, lerT3 } from './apoio/flora';
 import { COPAS_CLASSICAS, lerComCopas } from './copas_classicas';
 
 /**
@@ -65,11 +65,10 @@ describe('fim das copas de reserva — nada visível muda', () => {
       }
     }
     expect(Object.keys(lerDado('flora_estilo.json').meshes).some((n) => n.startsWith('Folhas_'))).toBe(false);
-    expect(Object.keys(lerDado('flora_estilo_copas.json').meshes).sort()).toEqual(Object.keys(lerDado('flora_t3.json').meshes).sort());
+    expect(Object.keys(lerDado('flora_estilo_copas.json').meshes).sort()).toEqual(Object.keys(lerT3().meshes).sort());
   });
 });
 
-const T3 = readFileSync('public/data/flora_t3.json', 'utf8');
 const COPAS = readFileSync('public/data/flora_estilo_copas.json', 'utf8');
 let pedidos: string[] = [];
 let liberarCopas: () => void = () => {};
@@ -79,19 +78,16 @@ function servir(opcoes: { segurarCopas?: boolean } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const u = String(url);
     pedidos.push(u.replace(/^.*data\//, ''));
-    if (u.includes('flora_t3')) return new Response(T3);
+    if (u.includes('flora_t3')) return new Response(ARQUIVO_T3);
     if (u.includes('flora_estilo_copas')) {
       if (opcoes.segurarCopas) await segura;
       return new Response(COPAS);
     }
     return new Response('', { status: 404 });
   }));
-  vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async (url: string) => {
-    pedidos.push(String(url).replace(/^.*data\//, ''));
-    return new THREE.Texture();
-  });
 }
-const esperar = () => new Promise((r) => setTimeout(r, 20));
+/** A copa T3 pedida já chegou (ou falhou) e as malhas a vestiram. */
+const esperar = async () => { await carregarFloraT3(); await new Promise((r) => setTimeout(r, 20)); };
 
 describe('fim das copas de reserva — cada qualidade baixa só a sua copa', () => {
   afterEach(() => {
@@ -101,11 +97,11 @@ describe('fim das copas de reserva — cada qualidade baixa só a sua copa', () 
     definirFolhagemT3(true);
   });
 
-  it('alta e média: só a T3 e o atlas', async () => {
+  it('alta e média: só a T3', async () => {
     servir();
     definirFolhagemT3(true);
     await carregarCopasDaQualidade();
-    expect(pedidos.sort()).toEqual(['flora_t3.json', 'flora_t3_atlas.png']);
+    expect(pedidos.sort()).toEqual(['flora_t3.bin']);
   });
 
   it('baixa: só as copas em cartões', async () => {

@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ajustarCartoesT3, lerContornosT3, validarFloraT3, type MalhaT3 } from '../src/copa_t3_view';
+import { ajustarCartoesT3, lerContornosT3, type MalhaT3 } from '../src/copa_t3_view';
 import { OTIM } from '../src/otim';
+import { lerT3 } from './apoio/flora';
 
 // AC7b: o cartão de ramo e o billboard do miolo das copas T3 no contorno do desenho.
-const json = JSON.parse(readFileSync('public/data/flora_t3.json', 'utf8'));
-const malhas = validarFloraT3(json);
-const contornos = lerContornosT3(json)!;
+const t3 = lerT3();
+const malhas = t3.meshes;
+const contornos = lerContornosT3(t3)!;
 
 /** Os billboards (b.z > 0, 6 vértices em 2 triângulos) e os triângulos a mais que o contorno de cada um dá. */
 function billboards(m: MalhaT3): { n: number; extra: number } {
@@ -37,7 +37,8 @@ describe('AC7b — cartão ajustado nas copas T3', () => {
     let ramosTotal = 0;
     for (const [nome, m] of Object.entries(malhas)) {
       const a = ajustarCartoesT3(m, contornos);
-      expect(() => validarFloraT3({ meshes: { [nome]: a } })).not.toThrow();
+      expect([a.v.length, a.n.length, a.uv.length, a.b.length], nome).toEqual([3, 3, 2, 4].map((k) => k * a.c.length));
+      expect(a.c.length).toBe(a.tri * 3);
       const bill = billboards(m);
       // Cada billboard: 2 → (n − 2) triângulos; cada cartão de ramo: 1 → 2. Fitas e camadas: os mesmos.
       const ramos = a.tri - m.tri - bill.extra;

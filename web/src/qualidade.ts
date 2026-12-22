@@ -48,7 +48,7 @@ export interface PerfilQualidade {
   /** A5d: teto de gotas vivas / gotas por contato, sem recompilar material. */
   respingosAgua: { max: number; gotas: number };
   /**
-   * T3: copas de ramos texturizados e billboards de volume (`flora_t3.json`).
+   * T3: copas de ramos texturizados e billboards de volume (`flora_t3.bin`).
    * Custa ~2× de pintura na copa (recorte por alfa); a BAIXA fica com as
    * copas opacas do estilo (decisão do operador, 2026-12-14).
    */

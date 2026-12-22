@@ -1,19 +1,19 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { lerContornosT3, validarFloraT3, type MalhaT3 } from '../src/copa_t3_view';
+import { lerContornosT3, type MalhaT3 } from '../src/copa_t3_view';
 import {
   ESCALA, RAMOS_POR_CARTAO, geometriaDaSombraSimples, registrarSombraSimples, simplificarCopaDaSombra,
 } from '../src/copa_sombra_simples';
+import { lerT3 } from './apoio/flora';
 
 /**
  * AC15: a copa T3 do mapa de sombra é uma forma mais simples (um ramo em cada
  * 3, maior e puxado para dentro; o miolo e as cortinas inteiros), trocada só
  * no passe de sombra. A cor da copa (a malha da cena) não muda.
  */
-const T3_JSON = JSON.parse(readFileSync('public/data/flora_t3.json', 'utf8'));
-const MALHAS = validarFloraT3(T3_JSON);
-const GRADE = lerContornosT3(T3_JSON)!;
+const T3 = lerT3();
+const MALHAS = T3.meshes;
+const GRADE = lerContornosT3(T3)!;
 
 /** Os cartões da malha: billboards (6 vértices) e triângulos soltos. */
 function contar(m: MalhaT3): { bill: number; tri: number } {

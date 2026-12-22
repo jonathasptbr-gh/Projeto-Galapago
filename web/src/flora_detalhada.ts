@@ -56,7 +56,7 @@ import { encadearRemendo, remendar } from './remendo';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactarGeometria, compactarSolto } from './atributos_compactos';
-import { ajustarCartoesT3, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, carregarAtlasT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
+import { ajustarCartoesT3, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, texturaDoAtlasT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -87,7 +87,8 @@ import {
   TIPOS_FLORA,
 } from './sim/flora_plano';
 import superficieJson from '../../dados/superficie.json';
-import { baixarJson, urlDoArquivo } from './arquivos';
+import { baixarComprimido, baixarJson } from './arquivos';
+import { lerFloraT3, type FloraT3 } from './flora_t3_bin';
 import { OTIM } from './otim';
 import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
@@ -357,14 +358,15 @@ export function instalarQuedaSeguraT3(renderer: Pick<THREE.WebGLRenderer, 'debug
 export function reiniciarFolhagemT3ParaTeste(): void {
   promessaT3 = null;
   contornosT3 = null;
-  promessaAtlasT3 = null;
   promessaCopasEstilo = null;
   folhagemT3Quebrada = false;
   copasEstiloQuebradas = false;
   falhas.length = 0;
 }
-let promessaT3: Promise<Record<string, MalhaT3> | null> | null = null;
-/** AC7b: os contornos do `flora_t3.json` (null: asset sem eles, o cartão fica inteiro). */
+/** A copa T3 pronta: as malhas e a textura do atlas (que vai aos uniformes de cada sistema). */
+interface CopaT3 { flora: FloraT3; atlas: THREE.Texture }
+let promessaT3: Promise<CopaT3 | null> | null = null;
+/** AC7b: os contornos do `flora_t3.bin` (null: asset sem eles, o cartão fica inteiro). */
 let contornosT3: ContornosT3 | null = null;
 /**
  * AC7b: liga ou desliga o cartão ajustado das copas T3 (`OTIM.cartaoAjustadoCopas`)
@@ -385,26 +387,19 @@ export function definirCopaCaidaRala(ligado: boolean): void {
   OTIM.copaCaidaRala = ligado;
   for (const f of sistemasT3) f();
 }
-/** Busca `flora_t3.json` uma vez (só quando a qualidade pede). */
-export function carregarFloraT3(): Promise<Record<string, MalhaT3> | null> {
+/** Busca `flora_t3.bin` uma vez (só quando a qualidade pede). */
+export function carregarFloraT3(): Promise<CopaT3 | null> {
   if (!promessaT3) {
     promessaT3 = (async () => {
-      const json = await baixarJson('data/flora_t3.json');
-      const malhas = validarFloraT3(json);
-      contornosT3 = lerContornosT3(json);
-      return malhas;
+      const flora = lerFloraT3(await baixarComprimido('data/flora_t3.bin'));
+      contornosT3 = lerContornosT3(flora);
+      return { flora, atlas: texturaDoAtlasT3(flora.atlas) };
     })().catch((erro: unknown) => {
-      registrarFalhaCopa('flora_t3.json indisponível', erro);
+      registrarFalhaCopa('flora_t3.bin indisponível', erro);
       return null;
     });
   }
   return promessaT3;
-}
-let promessaAtlasT3: Promise<THREE.Texture | null> | null = null;
-/** O atlas da T3, buscado uma vez (a textura vai aos uniformes de cada sistema). */
-export function carregarTexturaAtlasT3(): Promise<THREE.Texture | null> {
-  if (!promessaAtlasT3) promessaAtlasT3 = carregarAtlasT3(urlDoArquivo('data/flora_t3_atlas.png'));
-  return promessaAtlasT3;
 }
 
 let promessaCopasEstilo: Promise<Record<string, MalhaFloraEstilo> | null> | null = null;
@@ -432,7 +427,7 @@ export function carregarCopasEstilo(): Promise<Record<string, MalhaFloraEstilo> 
  */
 export function carregarCopasDaQualidade(): Promise<unknown> {
   return folhagemT3Ligada
-    ? Promise.all([carregarFloraT3(), carregarTexturaAtlasT3()])
+    ? carregarFloraT3()
     : carregarCopasEstilo();
 }
 
@@ -886,21 +881,20 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const antigos = new Map<string, AtributosMalha>();
   const novos = new Map<string, AtributosMalha | null>();
   let malhasEstilo: Record<string, MalhaFloraEstilo> | null = null;
-  // T3: as copas de ramos, prontas só com o JSON e o atlas carregados.
-  let malhasT3: Record<string, MalhaT3> | null = null;
-  let atlasT3 = false;
+  // T3: as copas de ramos.
+  let malhasT3: FloraT3 | null = null;
   const feitosT3 = new Map<string, AtributosMalha | null>();
   // Baixa: as copas em cartões (E3), de `flora_estilo_copas.json`.
   let copasEstilo: Record<string, MalhaFloraEstilo> | null = null;
   const feitosEstilo = new Map<string, AtributosMalha | null>();
   function t3De(nome: string): AtributosMalha | null {
-    if (!atlasT3 || !malhasT3) return null;
+    if (!malhasT3) return null;
     // AC7b: a forma do cartão entra na chave (as duas ficam guardadas).
     const ajustado = OTIM.cartaoAjustadoCopas && contornosT3 !== null;
     const chave = ajustado ? `${nome}|ajustado` : nome;
     const pronto = feitosT3.get(chave);
     if (pronto !== undefined) return pronto;
-    const original = malhasT3![nome];
+    const original = malhasT3.malha(nome);
     const malha = original && ajustado ? ajustarCartoesT3(original, contornosT3!) : original;
     let feito: AtributosMalha | null = null;
     if (malha) {
@@ -926,7 +920,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   function sombraSimplesDe(nome: string): ModeloSombraSimples | null {
     const pronto = sombrasSimples.get(nome);
     if (pronto !== undefined) return pronto;
-    const original = malhasT3?.[nome];
+    const original = malhasT3?.malha(nome);
     const s = original ? simplificarCopaDaSombra(original, contornosT3) : null;
     let feito: ModeloSombraSimples | null = null;
     if (s) {
@@ -957,7 +951,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (pronto !== undefined) return pronto;
     let feito: AtributosMalha | null = null;
     if (fonte === 't3') {
-      const original = malhasT3?.[copa];
+      const original = malhasT3?.malha(copa);
       if (original) {
         const d = deitarCopa(original, folhas);
         const malha = ajustado ? ajustarCartoesT3(d, contornosT3!) : d;
@@ -1027,7 +1021,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   function copaDesejada(nome: string): { fonte: 't3' | 'estilo'; alvo: AtributosMalha | null } | undefined {
     if (folhagemT3Ligada) {
       if (folhagemT3Quebrada) return { fonte: 't3', alvo: null };
-      return atlasT3 && malhasT3 ? { fonte: 't3', alvo: t3De(nome) } : undefined;
+      return malhasT3 ? { fonte: 't3', alvo: t3De(nome) } : undefined;
     }
     if (copasEstiloQuebradas) return { fonte: 'estilo', alvo: null };
     return copasEstilo ? { fonte: 'estilo', alvo: copaEstiloDe(nome) } : undefined;
@@ -1061,19 +1055,17 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       : (inst.material === materiais.copaPerene ? materiais.sombraArvore : materiais.sombraCopa);
   }
   function aplicarCopas(): void {
-    if (folhagemT3Ligada && !folhagemT3Quebrada && !(malhasT3 && atlasT3)) {
-      void Promise.all([carregarFloraT3(), carregarTexturaAtlasT3()])
-        .then(([malhas, atlas]) => {
-          if (!malhas || !atlas) {
-            marcarFolhagemT3Quebrada(!malhas ? 'flora_t3.json não carregou' : 'atlas não carregou');
-            return;
-          }
-          if (malhasT3) return;
-          malhasT3 = malhas;
-          materiais.t3.u.uAtlasT3.value = atlas;
-          atlasT3 = true;
-          aplicarCopas();
-        });
+    if (folhagemT3Ligada && !folhagemT3Quebrada && !malhasT3) {
+      void carregarFloraT3().then((copa) => {
+        if (!copa) {
+          marcarFolhagemT3Quebrada('flora_t3.bin não carregou');
+          return;
+        }
+        if (malhasT3) return;
+        malhasT3 = copa.flora;
+        materiais.t3.u.uAtlasT3.value = copa.atlas;
+        aplicarCopas();
+      });
     }
     if (!folhagemT3Ligada && !copasEstiloQuebradas && !copasEstilo) {
       void carregarCopasEstilo().then((copas) => {

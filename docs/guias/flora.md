@@ -13,7 +13,7 @@ As malhas nascem na [oficina](../../tools/flora/README.md) ou, as que são regra
 
 ## Assets e copa por qualidade
 
-Arquivos: `flora_detalhada.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
+Arquivos: `flora_detalhada.ts`, `flora_t3_bin.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
 
 [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts) carrega os pacotes, monta geometrias e materiais e desenha cada chunk com uma malha instanciada por tipo.
 
@@ -22,9 +22,10 @@ Arquivos: `flora_detalhada.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
 | [`flora.json`](../../web/public/data/flora.json) | mata, tília, bétula, arvoreta, salgueiro; sub-bosque; samambaia, rocha e tronco caído de reserva | 0,87 MB (100 KB) | todas |
 | [`flora_f1.json`](../../web/public/data/flora_f1.json) | carvalho, macieira, cerejeira, castanheiro, pereira, conífera | 0,98 MB (106 KB) | todas |
 | [`flora_estilo.json`](../../web/public/data/flora_estilo.json) | samambaia, rocha e tronco caído em uso; arbustos e plantas de chão | 0,35 MB (79 KB) | todas |
-| [`flora_t3.json`](../../web/public/data/flora_t3.json) e [atlas](../../web/public/data/flora_t3_atlas.png) | copas de ramos e billboards | 6,4 MB (864 KB) + 415 KB | ALTA e MÉDIA |
+| [`flora_t3.bin`](../../web/public/data/flora_t3.bin) | copas de ramos e billboards, e o atlas | 4,4 MB (802 KB) | ALTA e MÉDIA |
 | [`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json) | copas em cartões de folha | 2,0 MB (554 KB) | BAIXA |
 
+- **A copa T3 é binária** ([`flora_t3_bin.ts`](../../web/src/flora_t3_bin.ts)): números em milésimos de 16 bits e os 2 canais do atlas que o shader lê (brilho e alfa), com o gzip dentro do arquivo. O navegador o abre fora da thread principal; cada malha vira números só quando é pedida.
 - **Uma copa por qualidade.** O boot espera a copa do perfil junto da flora (`carregarCopasDaQualidade`). O perfil vale do boot em diante ([qualidade](render.md#qualidade-e-modo)): não há troca de copa durante o jogo.
 - As copas `Folhas_*` de `flora.json` e `flora_f1.json` são só um **resumo** (triângulos e faixa de altura, sem vértices). É o que o plano lê para achar o encaixe da árvore; por isso o plano é igual em toda qualidade.
 - **Geradas no jogo**, somadas ao asset em `comRaizes`: raízes do barranco, taboa, troncos e galhos caídos. A copa deitada sai da copa da qualidade, quando é pedida.
@@ -39,13 +40,13 @@ Arquivos: `flora_detalhada.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
 | `flora.json` | a mata simples de [`world_gen.ts`](../../web/src/world_gen.ts), sem apagar a vegetação da simulação |
 | `flora_f1.json` | cada espécie dele vira a sua espécie-base (`BASE_DA_F1`); sem arbustos, plantas de chão nem cogumelo-ostra, que entram no mesmo passo |
 | `flora_estilo.json` | samambaia, rocha e tronco caído de reserva; sem arbustos nem plantas de chão |
-| copa da qualidade, atlas ou o shader dela | árvore **sem copa** até recarregar; o erro sai no console e em `?debug=1` (`falhasDaCopa`) |
+| copa da qualidade ou o shader dela | árvore **sem copa** até recarregar; o erro sai no console e em `?debug=1` (`falhasDaCopa`) |
 
 Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader que não compila no aparelho cai em `instalarQuedaSeguraT3`.
 
 **Armadilhas:**
 
-- Os JSON são gerados: não editar à mão. Os testes da oficina conferem que o pacote se reproduz.
+- Os pacotes são gerados: não editar à mão. Os testes da oficina conferem que o pacote se reproduz.
 - **A gêmea do pré-passe divide as camadas da copa** (`layers`, o mesmo objeto). Quem guarda e repõe camadas numa árvore de objetos guarda por objeto `layers`, não por malha: por malha, a copa ficava só na camada de sombra e a árvore voltava do cache dos chunks só com os galhos.
 
 ## Onde cada planta nasce

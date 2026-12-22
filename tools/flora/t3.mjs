@@ -78,7 +78,7 @@ const ESPECIES_JOGO = Object.freeze(['Mata', 'Tilia', 'Betula', 'Arvoreta', 'Sal
 /**
  * GL3a: as espécies frias (abeto e pinheiro) têm atlas próprio, 1024 × 256 com
  * o mesmo leiaute de células, que vai com o pacote delas
- * (`tools/flora/flora_frias.json`): o atlas e o `flora_t3.json` do jogo
+ * (`tools/flora/flora_frias.json`): o atlas e o `flora_t3.bin` do jogo
  * ficam como estão até o GL3. `noAtlasFrio(fn)` roda `fn` com ele.
  */
 export const ATLAS_FRIAS = Object.freeze({ ...ATLAS_JOGO, linhas: 2, altura: 256 });
@@ -801,7 +801,7 @@ export function contornoDaCelula(niveis, cel, forma, vertices, o = {}) {
 
 /**
  * Os contornos de todas as células de ramo e de tufo do atlas ativo, para o
- * `flora_t3.json` (`contornos`): o leiaute (colunas, linhas e o recuo da
+ * `flora_t3.bin` (`contornos`): o leiaute (colunas, linhas e o recuo da
  * célula, para o jogo achar a célula e o ponto pelo uv) e, por célula, os
  * pontos (x, y) arredondados PARA FORA em 4 casas (cada um empurrado do
  * centro do polígono antes de arredondar, e preso à forma).

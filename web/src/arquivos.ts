@@ -58,6 +58,21 @@ export function baixarJson(caminho: string): Promise<unknown> {
   });
 }
 
+/** Um arquivo de `public/` gravado em gzip, já aberto (o gzip confere o corpo inteiro). */
+export function baixarComprimido(caminho: string): Promise<Uint8Array> {
+  const url = urlDoArquivo(caminho);
+  return comTentativas(async () => {
+    const resposta = await fetch(url);
+    if (!resposta.ok) throw new RespostaRecusada(`HTTP ${resposta.status} em ${url}`);
+    // O navegador descomprime fora da thread principal; o antigo, sem isso, usa o `fflate` do three.
+    if (typeof DecompressionStream === 'undefined') {
+      const { gunzipSync } = await import('three/examples/jsm/libs/fflate.module.js');
+      return gunzipSync(new Uint8Array(await resposta.arrayBuffer()));
+    }
+    return new Uint8Array(await new Response(resposta.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  });
+}
+
 /** `caminho` relativo a `public/` (ex.: `data/flora.json`). */
 export function urlDoArquivo(caminho: string, base: string = import.meta.env.BASE_URL, mapa: Readonly<Record<string, string>> = MAPA): string {
   const hash = mapa[caminho];

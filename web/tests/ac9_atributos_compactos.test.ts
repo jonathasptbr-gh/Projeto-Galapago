@@ -10,6 +10,7 @@ import { malhasDeCaidos } from '../src/sim/caidos_malha';
 import { geometriaBeira, geometriaCartao, geometriaCerdas, geometriaFlor } from '../src/grama_view';
 import { bytesPorVertice, compactarGeometria, compactarSolto } from '../src/atributos_compactos';
 import { compactarVertices, gemeaDeSombra } from '../src/sombra_indexada';
+import { lerT3 } from './apoio/flora';
 
 /*
  * AC9: bytes por vértice antes (tudo Float32) × depois (compactos), por tipo
@@ -47,7 +48,7 @@ function geoFlora(m: Malha, ligado: boolean, opc: { fronde?: boolean; t3?: boole
 
 const flora = ler('flora.json');
 const estilo = ler('flora_estilo.json');
-const t3 = ler('flora_t3.json');
+const t3 = lerT3().meshes;
 const caidos = malhasDeCaidos() as unknown as Record<string, Malha>;
 
 const TIPOS: Array<[string, (ligado: boolean) => THREE.BufferGeometry]> = [
