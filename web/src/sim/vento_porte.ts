@@ -41,7 +41,6 @@ import { clamp, clamp01 } from './rng';
 import { GLSL_VENTO_FORTE, ondasDoForte } from './vento_forte';
 import { GLSL_SOPRO } from './sopro';
 import { GLSL_SOPRO_BAIXO } from './sopro_baixo';
-import { clamp01 } from './rng';
 
 /** Força de fundo em que os sopros já estão inteiros (a brisa comum é ~0,2). */
 export const BRISA_CHEIA = 0.2;

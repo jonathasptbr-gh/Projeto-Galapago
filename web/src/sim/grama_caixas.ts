@@ -24,7 +24,7 @@ export const EXTENSAO_POR_BALDE = 18;
 /** Ordem das camadas em `extensao`: cartões, tufos, flores, beira. */
 export const CAMADAS_EXTENSAO = 4;
 
-// --- formas (as mesmas da `grama_view`; o teste `grama_subbaldes` confere) --
+// --- formas (as posições das geometrias da `grama_view` saem daqui) ---------
 
 /** Inclinação do cartão do carpete (rad): deita ~18°, cobre melhor de cima. */
 export const CARTAO_INCLINA = 0.32;
@@ -60,7 +60,7 @@ export const CERDA_MEIO = 0.48;
  */
 export const CERDA_CURVA = 0.23;
 
-/** Os 8 vértices do cartão (geometria unitária, `geometriaCartao`), x,y,z seguidos. */
+/** Os 8 vértices do cartão do carpete (geometria unitária: dois quadrados cruzados), x,y,z seguidos. */
 export function pontosCartao(): number[] {
   const c = Math.cos(CARTAO_INCLINA);
   const s = Math.sin(CARTAO_INCLINA);
@@ -68,33 +68,44 @@ export function pontosCartao(): number[] {
   return [-m, 0, 0, m, 0, 0, m, c, -s, -m, c, -s, 0, 0, -m, 0, 0, m, s, c, m, s, c, -m];
 }
 
-/** Os 15 pontos do tufo de cerdas (`geometriaCerdas(largura)` repete a ponta, AC3), x,y,z seguidos. */
+/**
+ * A lâmina `i` do tufo: o lado (`ux`, `uz`), a meia-largura da base e do meio,
+ * e os 5 pontos (base esquerda e direita, meio esquerdo e direito, ponta).
+ */
+export function laminaDaCerda(i: number, largura: number): { ux: number; uz: number; meia: number; meiaMeio: number; pontos: number[] } {
+  const h = CERDA_ALTURA[i];
+  const meia = Math.max(0.008, largura) * 0.5 * CERDA_LARGURA[i];
+  const [px, pz] = CERDA_PONTA[i];
+  const [bx, bz] = CERDA_BASE[i];
+  // Cada lâmina vira o seu plano: giro de 120° + um degrau, para o leque não
+  // ficar perfeitamente simétrico.
+  const yaw = (i * Math.PI * 2) / LAMINAS_CERDA + 0.22 * (i - 1);
+  const ux = Math.cos(yaw);
+  const uz = Math.sin(yaw);
+  const meioX = bx + px * CERDA_CURVA;
+  const meioZ = bz + pz * CERDA_CURVA;
+  const meiaMeio = meia * 0.62;
+  const pontos = [
+    bx - meia * ux, 0, bz - meia * uz,
+    bx + meia * ux, 0, bz + meia * uz,
+    meioX - meiaMeio * ux, CERDA_MEIO * h, meioZ - meiaMeio * uz,
+    meioX + meiaMeio * ux, CERDA_MEIO * h, meioZ + meiaMeio * uz,
+    bx + px, h, bz + pz,
+  ];
+  return { ux, uz, meia, meiaMeio, pontos };
+}
+
+/** Os 15 pontos do tufo de cerdas, x,y,z seguidos. */
 export function pontosCerdas(largura: number): number[] {
-  const meiaBase = Math.max(0.008, largura) * 0.5;
   const out: number[] = [];
-  for (let i = 0; i < LAMINAS_CERDA; i++) {
-    const h = CERDA_ALTURA[i];
-    const meia = meiaBase * CERDA_LARGURA[i];
-    const [px, pz] = CERDA_PONTA[i];
-    const [bx, bz] = CERDA_BASE[i];
-    const yaw = (i * Math.PI * 2) / LAMINAS_CERDA + 0.22 * (i - 1);
-    const ux = Math.cos(yaw);
-    const uz = Math.sin(yaw);
-    const meioX = bx + px * CERDA_CURVA;
-    const meioZ = bz + pz * CERDA_CURVA;
-    const meiaMeio = meia * 0.62;
-    out.push(
-      bx - meia * ux, 0, bz - meia * uz,
-      bx + meia * ux, 0, bz + meia * uz,
-      meioX - meiaMeio * ux, CERDA_MEIO * h, meioZ - meiaMeio * uz,
-      meioX + meiaMeio * ux, CERDA_MEIO * h, meioZ + meiaMeio * uz,
-      bx + px, h, bz + pz,
-    );
-  }
+  for (let i = 0; i < LAMINAS_CERDA; i++) out.push(...laminaDaCerda(i, largura).pontos);
   return out;
 }
 
-/** Os cantos da flor (cabinho, a flor de lado e o cartão deitado do R17, de `geometriaFlor`). */
+/**
+ * Os cantos da flor: o cabinho fino (y de 0 a 0,99), a flor vista de lado
+ * (y de 1,02 a 1,36) e, R17, o cartão deitado das pétalas (y = 1,4).
+ */
 export function pontosFlor(): number[] {
   const haste = 0.012;
   const r = 0.2;
@@ -106,7 +117,7 @@ export function pontosFlor(): number[] {
   ];
 }
 
-/** Os 8 vértices do cartão da beira (`geometriaBeira`). */
+/** Os 8 vértices do cartão da beira (dois quadrados verticais cruzados). */
 export function pontosBeira(): number[] {
   const m = 0.5;
   return [-m, 0, 0, m, 0, 0, m, 1, 0, -m, 1, 0, 0, 0, -m, 0, 0, m, 0, 1, m, 0, 1, -m];

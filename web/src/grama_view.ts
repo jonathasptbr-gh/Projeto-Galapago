@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import type { ChaoUniforms } from './chao_view';
+import { glslHash } from './glsl_comum';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
+import { antesDeDesenhar, defineDaChave, encadearRemendo, remendar } from './remendo';
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
@@ -8,25 +11,25 @@ import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
 import { PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
 import { FAIXA_JUNCO, FLOATS_FAIXA } from './sim/mapa/abrigo_junco';
-import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
+import { GLSL_PASSAGEM } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
-import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
+import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
-import { UNIFORME_SOPRO_BAIXO } from './flora_vento';
+import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
 import { ALTURA, LARGURA } from './sim/natureza';
 import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
 import type { LoteGrama } from './sim/grama_lote';
 import {
   CARTAO_INCLINA,
   CERDA_ALTURA,
-  CERDA_BASE,
-  CERDA_CURVA,
-  CERDA_LARGURA,
   CERDA_MEIO,
-  CERDA_PONTA,
   EXTENSAO_POR_BALDE,
   LAMINAS_CERDA,
+  laminaDaCerda,
+  pontosBeira,
+  pontosCartao,
+  pontosFlor,
 } from './sim/grama_caixas';
 import { OTIM } from './otim';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
@@ -36,28 +39,28 @@ import { CHEIA_MAX } from './sim/chuva_agua';
 import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
 
 /**
- * GRAMA — a metade de desenho (fatia de 2026-11-29; gramado CHEIO em 2026-11-30).
+ * GRAMA — a metade de desenho.
  *
- * O operador viu 31,7 mil tufos de 4 lâminas e disse que ainda estava longe de
- * um gramado cheio: o chão aparecia entre as lâminas. A conta explica — quatro
- * lâminas de 7 cm de largura por célula somam ~0,6 camada de cobertura a 60° de
- * câmera, então quase metade do piso ficava à mostra. A resposta foram **duas
- * camadas**, em **três draw calls** (cartões, cerdas, flores):
+ * O gramado é CHEIO: o chão não aparece entre as lâminas. Quem planta é
+ * `sim/grama_lote`; aqui são **quatro camadas de instâncias** (cartões, cerdas,
+ * flores e beira), uma malha por balde (no jogo, por trecho do chunk) em cada
+ * uma, mais a faixa do junco na água:
  *
  * 1. **CARPETE** (`cartoes` no JSON): muitos tufos curtos e largos (1,05 × 0,34
  *    unidade) desenhados em cartões TEXTURIZADOS — 2 quadrados cruzados e
  *    inclinados (4 triângulos por instância, 8 vértices). A textura de 128×128
  *    é **gerada em código** (`grama_textura.ts`, LCG, sem asset e sem cache de
- *    URL no `sw.js`) e desenha 12 lâminas curvas, afiladas e de larguras e
- *    alturas diferentes: alfa com `alphaTest` 0,3, cantos transparentes,
- *    silhueta orgânica. É esta camada que FECHA o piso: medido no mapa real,
- *    são 20,5 cartões por célula e ~10 unidades² de cartão por unidade² de chão,
- *    com 43% de preenchimento cada — menos de 1% de chão à mostra, contra ~1
- *    unidade² de lâmina fina (0,6 de cobertura efetiva) de antes.
- * 2. **CERDAS** (`por_celula`): os tufos de lâminas de GEOMETRIA, agora curvas
- *    (2 segmentos, base larga, ponta fina, verga por lâmina) e em leque de 120°
+ *    URL no `sw.js`) e desenha `CARTAO_PINTADO_LAMINAS` pinceladas curvas,
+ *    afiladas e de larguras e alturas diferentes: alfa com `alphaTest` 0,3,
+ *    cantos transparentes, silhueta orgânica. É esta camada que FECHA o piso.
+ * 2. **CERDAS** (`por_celula`): os tufos de lâminas de GEOMETRIA, curvas (2
+ *    segmentos, base larga, ponta fina, verga por lâmina) e em leque de 120°
  *    com giros, inclinações e alturas diferentes. São 9 triângulos por tufo (3
- *    lâminas × 3) e 15 vértices — é a camada que dá leitura 3D de perto.
+ *    lâminas × 3; 12 com a ponta aberta do AC3) — é a camada que dá leitura 3D
+ *    de perto.
+ * 3. **FLORES** (`flores`): só na primavera (`uFlor`).
+ * 4. **BEIRA** (N3b): junco, ciperácea, arbusto e o que boia, num atlas
+ *    próprio.
  *
  * Custos que foram respeitados:
  *
@@ -65,10 +68,10 @@ import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from
  *   splat (a base: `A` pegada, `R` neve, `G` umidade) porque são 8 vértices ×
  *   ~52 mil instâncias; as cerdas continuam com **três** (base + 2 do gradiente
  *   de `A`), que é o teto combinado, porque são a camada que abre caminho.
- * - **Nada de shader novo por camada**: as duas usam o mesmo
- *   `MeshLambertMaterial` patchado, com `customProgramCacheKey` próprio. O
- *   cartão soma a textura (`map`) e o `alphaTest` do three — sem `transparent`,
- *   então sem ordenação por quadro.
+ * - **Nenhum material próprio nas camadas**: cada uma é um
+ *   `MeshLambertMaterial` remendado (`remendo.ts`), com o seu programa. O
+ *   cartão e a beira somam a textura (`map`) e o `alphaTest` do three — sem
+ *   `transparent`, então sem ordenação por quadro.
  * - **A normal é sempre para CIMA** (`vNormalCima` = cima em espaço de vista).
  *   Com `DoubleSide` o three invertia a normal nas faces de trás e metade dos
  *   cartões sairia escura (o hemisfério de baixo é marrom). Grama não tem
@@ -99,17 +102,14 @@ import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from
  * A máscara de grama (R8, 1 byte por célula) é compartilhada com o chão pelo
  * MESMO objeto de uniforme: `chao.uniforms.tMascaraGrama.value = <aqui>`. É ela
  * que impede a pisada de virar terra na grama (`chao_view.ts`), e é ela que
- * garante que nenhuma das duas camadas nasce em água, rocha ou areia.
+ * garante que cartão e cerda não nascem em água, rocha ou areia.
  *
- * **Sombras de verdade** (2026-11-30): os dois meshes passam a RECEBER sombra
- * (`receiveShadow = true`), então o sol, as árvores, os objetos e a sombra de
- * nuvem (`comSombraDeNuvens`, encadeado ANTES deste patch) escurecem a grama.
- * `castShadow` continua `false`: grama fina não paga o passe de sombra (alfa,
- * 500 mil triângulos), e a sombra ENTRE lâminas é a artificial acima.
+ * **Sombras de verdade**: cartão, cerda e beira RECEBEM sombra (a flor não),
+ * então o sol, as árvores, os objetos e a sombra de nuvem
+ * (`comSombraDeNuvens`, encadeado ANTES deste patch) escurecem a grama.
+ * Nenhuma projeta: grama fina não paga o passe de sombra (alfa, centenas de
+ * milhares de triângulos), e a sombra ENTRE lâminas é a artificial acima.
  */
-
-/** Os uniforms que o chão publica (o mesmo objeto, não uma cópia). */
-export type ChaoUniforms = Record<string, THREE.IUniform>;
 
 /** As malhas de cada camada, uma por balde de 16×16 células (ver `BaldesGrama`). */
 export interface CamadasGrama {
@@ -122,15 +122,16 @@ export interface CamadasGrama {
 
 export interface Grama {
   /**
-   * Grupo com três subgrupos (`cartoes`, `tufos`, `flores`); cada um tem um
+   * Grupo com um subgrupo por camada (`cartoes`, `tufos`, `flores`, `beira`) e,
+   * onde há junco na água, a malha da faixa. Cada subgrupo tem um
    * `InstancedMesh` por balde com instâncias (no lote do chunk, por trecho
    * contíguo do balde, L2.1), com a caixa do balde: a câmera descarta o que
-   * está fora da tela (2026-12-03).
+   * está fora da tela.
    */
   mesh: THREE.Object3D;
   /** As mesmas malhas do `mesh`, por camada, na ordem dos baldes. */
   camadas: CamadasGrama;
-  /** R8 46×62 (ou o tamanho do mapa), Nearest, `flipY = false`. */
+  /** R8, um texel por célula da janela (`texturaMascara`). */
   mascara: THREE.DataTexture;
   /** Liga/desliga flor e troca a paleta da estação. */
   atualizar(estacao: number, clima: EstadoClima | null): void;
@@ -145,11 +146,7 @@ export interface Grama {
   cartoes: number;
   /** Quantas flores foram semeadas. */
   flores: number;
-  /**
-   * Solta geometrias, materiais, texturas e a máscara desta janela. A
-   * pré-construção mantém DUAS janelas vivas (a atual e a próxima) e descarta
-   * a antiga depois da troca; nada aqui é compartilhado entre janelas.
-   */
+  /** Solta a máscara e os buffers de instância; geometrias, materiais e texturas são do sistema e ficam. */
   dispose(): void;
 }
 
@@ -179,10 +176,8 @@ const _corPara = new THREE.Vector3();
  * na copa T3).
  */
 
-/** Hash GLSL 2D (o mesmo de `chao_view.ts`/`folhagem_view.ts`). */
-const HASH_GLSL = `float hashGrama(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-}`;
+/** O sorteio por instância da cor e do AO. */
+const HASH_GLSL = glslHash('hashGrama');
 
 /**
  * Precisão do jitter em unidade de mundo que o gradiente de `A` enxerga. É uma
@@ -257,8 +252,8 @@ vec2 paraLocalXZ(mat3 r, vec2 w) {
 
 // --- geometria --------------------------------------------------------------
 
-// As constantes da forma (leque da cerda e inclinação do cartão) moram em
-// `sim/grama_caixas`: o Worker mede com elas o alcance real de cada balde (C7).
+// Os vértices (o leque da cerda, a inclinação do cartão) saem de
+// `sim/grama_caixas`: o Worker mede com eles o alcance real de cada balde (C7).
 
 /**
  * As cerdas: `LAMINAS_CERDA` lâminas CURVAS em leque. Cada lâmina tem duas
@@ -273,40 +268,16 @@ vec2 paraLocalXZ(mat3 r, vec2 w) {
  * de mundo (a escala x/z da instância é ~1), e não em fração de lâmina.
  */
 export function geometriaCerdas(largura: number): THREE.BufferGeometry {
-  const meiaBase = Math.max(0.008, largura) * 0.5;
   const pos: number[] = [];
-  const nor: number[] = [];
   const uvs: number[] = [];
   const lado: number[] = [];
   for (let i = 0; i < LAMINAS_CERDA; i++) {
-    const h = CERDA_ALTURA[i];
-    const meia = meiaBase * CERDA_LARGURA[i];
-    const [px, pz] = CERDA_PONTA[i];
-    const [bx, bz] = CERDA_BASE[i];
-    // Cada lâmina vira o seu plano: giro de 120° + um degrau, para o leque não
-    // ficar perfeitamente simétrico.
-    const yaw = (i * Math.PI * 2) / LAMINAS_CERDA + 0.22 * (i - 1);
-    const ux = Math.cos(yaw);
-    const uz = Math.sin(yaw);
-    const meioX = bx + px * CERDA_CURVA;
-    const meioZ = bz + pz * CERDA_CURVA;
-    const meiaMeio = meia * 0.62;
+    const { ux, uz, meia, meiaMeio, pontos } = laminaDaCerda(i, largura);
     // Seis vértices por lâmina, sempre no mesmo bloco: os índices saem de
-    // `indiceDasCerdas`. Base esquerda, base direita, meio esquerdo, meio
-    // direito e a ponta DUAS vezes no mesmo ponto (AC3: com a espessura mínima
-    // as duas se abrem até 1 px na tela; sem ela, só a primeira é usada).
-    const pts: [number, number, number][] = [
-      [bx - meia * ux, 0, bz - meia * uz],
-      [bx + meia * ux, 0, bz + meia * uz],
-      [meioX - meiaMeio * ux, CERDA_MEIO * h, meioZ - meiaMeio * uz],
-      [meioX + meiaMeio * ux, CERDA_MEIO * h, meioZ + meiaMeio * uz],
-      [bx + px, h, bz + pz],
-      [bx + px, h, bz + pz],
-    ];
-    for (const v of pts) {
-      pos.push(v[0], v[1], v[2]);
-      nor.push(0, 1, 0);
-    }
+    // `indiceDasCerdas`. Os 5 pontos e a ponta de novo, no mesmo lugar (AC3:
+    // com a espessura mínima as duas se abrem até 1 px na tela; sem ela, só a
+    // primeira é usada).
+    pos.push(...pontos, ...pontos.slice(-3));
     uvs.push(0, 0, 1, 0, 0, CERDA_MEIO, 1, CERDA_MEIO, 0, 1, 1, 1);
     // AC3: o meio-lado da linha (para a direita), igual nos dois vértices dela.
     // Na ponta, largura ~0 (só dá o lado da lâmina à conta do shader).
@@ -315,14 +286,24 @@ export function geometriaCerdas(largura: number): THREE.BufferGeometry {
     lado.push(PONTA_LADO * ux, 0, PONTA_LADO * uz, PONTA_LADO * ux, 0, PONTA_LADO * uz);
   }
   const idx = indiceDasCerdas(OTIM.laminaMinima);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  const g = geometriaParaCima(pos, uvs);
   g.setAttribute(ATRIBUTO_LADO, new THREE.Float32BufferAttribute(lado, 3));
   g.setIndex(idx);
   return g;
 }
+
+/** Posição, `uv` e a normal (0, 1, 0) em todos os vértices. */
+function geometriaParaCima(pos: number[], uv: number[]): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+/** O `uv` e o índice de dois quadrados cruzados (4 cantos cada, anti-horário a partir da base). */
+const UV_CRUZADO = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
+const INDICE_CRUZADO = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
 
 /** O meio-lado (unidade local) dos dois vértices da ponta: só dá a direção. */
 const PONTA_LADO = 1e-4;
@@ -386,14 +367,10 @@ export function geometriaCartao(contorno: readonly (readonly [number, number])[]
   const c = Math.cos(CARTAO_INCLINA);
   const s = Math.sin(CARTAO_INCLINA);
   const m = 0.5;
-  const pos = [
-    // Quadrado A: largura em X, o topo verga para −Z.
-    -m, 0, 0, m, 0, 0, m, c, -s, -m, c, -s,
-    // Quadrado B: largura em Z, o topo verga para +X.
-    0, 0, -m, 0, 0, m, s, c, m, s, c, -m,
-  ];
-  const uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
-  const indice = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+  // Quadrado A: largura em X, o topo verga para −Z; B: largura em Z, o topo verga para +X.
+  const pos = pontosCartao();
+  const uv = [...UV_CRUZADO];
+  const indice = [...INDICE_CRUZADO];
   // AC7: o contorno em cada plano (A: (u − m, v·c, −v·s); B: (v·s, v·c, u − m)),
   // em leque (o polígono é convexo e anti-horário no uv, como o quadrado).
   const n = contorno.length;
@@ -407,12 +384,7 @@ export function geometriaCartao(contorno: readonly (readonly [number, number])[]
     for (let i = 1; i + 1 < n; i++) indice.push(base, base + i, base + i + 1);
   }
   if (indice.length !== 2 * INDICES_CARTAO) throw new Error('geometriaCartao: o contorno precisa de 4 vértices (2 triângulos por plano)');
-  const nor: number[] = [];
-  for (let i = 0; i < pos.length / 3; i++) nor.push(0, 1, 0);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const g = geometriaParaCima(pos, uv);
   g.setIndex(indice);
   g.setDrawRange(OTIM.cartaoAjustado ? INDICES_CARTAO : 0, INDICES_CARTAO);
   return g;
@@ -426,61 +398,36 @@ export function geometriaCartao(contorno: readonly (readonly [number, number])[]
  * dão a mesma profundidade só se as duas desenham a mesma).
  */
 export function comCartaoAjustado(mat: THREE.Material): void {
-  const anterior = mat.onBeforeRender;
-  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
-    const geo = args[3] as THREE.BufferGeometry | null;
-    if (geo?.drawRange) {
-      geo.drawRange.start = OTIM.cartaoAjustado ? INDICES_CARTAO : 0;
-      geo.drawRange.count = INDICES_CARTAO;
-    }
-    anterior.apply(this, args);
-  };
+  antesDeDesenhar(mat, (_renderer, _cena, _camera, geo) => {
+    if (!geo?.drawRange) return;
+    geo.drawRange.start = OTIM.cartaoAjustado ? INDICES_CARTAO : 0;
+    geo.drawRange.count = INDICES_CARTAO;
+  });
 }
 
 /**
- * A flor: um cabinho fino (quadrado vertical de y=0 a 0,99), um quadrado
- * vertical na ponta (y=1,02 a 1,36: a flor vista de lado) e, R17, um cartão
- * deitado em y=1,4 com as cinco pétalas e o miolo recortados no fragmento —
- * 6 triângulos, como as duas pétalas cruzadas de antes. A geometria é medida em
- * "unidades de tamanho" (1 = `tamanho` do JSON), então a matriz da instância
- * carrega só `tamanho · escala`.
+ * A flor: o cabinho, a flor de lado e o cartão deitado (`pontosFlor`), com as
+ * cinco pétalas e o miolo recortados no fragmento — 6 triângulos. A geometria
+ * é medida em "unidades de tamanho" (1 = `tamanho` do JSON), então a matriz da
+ * instância carrega só `tamanho · escala`.
  *
  * `vHaste` sai do `position.y` no shader (não de um atributo novo): cabinho
  * verde, pétala com a cor sorteada; `vFlorCartao` também (y ≥ 1,39), e o
  * `uv` só vale no cartão.
  */
 export function geometriaFlor(): THREE.BufferGeometry {
+  const cantos = pontosFlor();
   const pos: number[] = [];
-  const nor: number[] = [];
   const uvs: number[] = [];
-  const quad = (
-    a: [number, number, number],
-    b: [number, number, number],
-    c: [number, number, number],
-    d: [number, number, number],
-    n: [number, number, number],
-    uv: [number, number][] = [[0, 0], [0, 0], [0, 0], [0, 0]]
-  ) => {
-    const vs = [a, b, c, a, c, d];
-    const us = [uv[0], uv[1], uv[2], uv[0], uv[2], uv[3]];
-    for (const v of vs) pos.push(v[0], v[1], v[2]);
-    for (let k = 0; k < 6; k++) nor.push(n[0], n[1], n[2]);
-    for (const u of us) uvs.push(u[0], u[1]);
-  };
-  const haste = 0.012;
-  // Cabinho (plano XY).
-  quad([-haste, 0, 0], [haste, 0, 0], [haste, 0.99, 0], [-haste, 0.99, 0], [0, 1, 0]);
-  // A flor de lado (plano XY), sob o cartão.
-  const r = 0.2;
-  quad([-r, 1.02, 0], [r, 1.02, 0], [r, 1.36, 0], [-r, 1.36, 0], [0, 1, 0]);
-  // R17: o cartão deitado (plano XZ) com as pétalas e o miolo.
-  const c = 0.34;
-  quad([-c, 1.4, -c], [c, 1.4, -c], [c, 1.4, c], [-c, 1.4, c], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  return g;
+  for (let quad = 0; quad < 3; quad++) {
+    for (const k of [0, 1, 2, 0, 2, 3]) {
+      const o = (quad * 4 + k) * 3;
+      pos.push(cantos[o], cantos[o + 1], cantos[o + 2]);
+      if (quad === 2) uvs.push(UV_CRUZADO[k * 2], UV_CRUZADO[k * 2 + 1]);
+      else uvs.push(0, 0);
+    }
+  }
+  return geometriaParaCima(pos, uvs);
 }
 
 // --- normal para cima -------------------------------------------------------
@@ -517,16 +464,8 @@ const NORMAL_PENTEADA = (dir: string, ang: string): string =>
  * do cartão (`grama_lote`, camada `beira`). Sem inclinação: o junco é ereto.
  */
 export function geometriaBeira(): THREE.BufferGeometry {
-  const m = 0.5;
-  const pos = [-m, 0, 0, m, 0, 0, m, 1, 0, -m, 1, 0, 0, 0, -m, 0, 0, m, 0, 1, m, 0, 1, -m];
-  const uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
-  const nor: number[] = [];
-  for (let i = 0; i < 8; i++) nor.push(0, 1, 0);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  const g = geometriaParaCima(pontosBeira(), UV_CRUZADO);
+  g.setIndex(INDICE_CRUZADO);
   return g;
 }
 
@@ -679,30 +618,22 @@ export const ALFA_BOIA = 0.25;
 
 /** B2: liga o `BOIA_VIES` nos cartões planos que boiam (não na copa do arbusto); B6: tira o reflexo deles. */
 function comBoiaSobreALamina(mat: THREE.Material): void {
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    shader.vertexShader = 'varying float vBeiraBoia;\n' + shader.vertexShader.replace(
-      '#include <project_vertex>',
-      `#include <project_vertex>
+  encadearRemendo(mat, 'boia', (shader) => remendar(shader, {
+    verticeDecl: 'varying float vBeiraBoia;\n',
+    vertice: [['#include <project_vertex>', `#include <project_vertex>
       vBeiraBoia = beiraPlano > 0.5 && beiraTampa < 0.5 ? 1.0 : 0.0;
       if (beiraPlano > 0.5 && beiraTampa < 0.5) {
         float boiaDist = length(mvPosition.xyz);
         mvPosition.xyz *= max(0.0, 1.0 - ${BOIA_VIES.toFixed(3)} / max(boiaDist, 0.001));
         gl_Position = projectionMatrix * mvPosition;
-      }`,
-    );
+      }`]],
     // B6 (lote L3): o que boia grava no alfa da cena a marca do leito: o
     // reflexo por tela (A3) só aceita acerto com alfa > 0,5, então o cartão
     // rente à lâmina não vira reflexo (não há espaço entre ele e a água).
-    shader.fragmentShader = 'varying float vBeiraBoia;\n' + shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `#include <opaque_fragment>
-      if (vBeiraBoia > 0.5) gl_FragColor.a = ${ALFA_BOIA.toFixed(2)};`,
-    );
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|boia`;
+    fragmentoDecl: 'varying float vBeiraBoia;\n',
+    fragmento: [['#include <opaque_fragment>', `#include <opaque_fragment>
+      if (vBeiraBoia > 0.5) gl_FragColor.a = ${ALFA_BOIA.toFixed(2)};`]],
+  }));
 }
 
 const BEIRA_FRAGMENTO_DECL = `uniform float uBeiraSecura;
@@ -759,7 +690,7 @@ const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
  * chão; o shader escurece `1 − força × (1 − suave(d / largura)) × água`.
  * Desenhada DEPOIS da água (multiplica a cor da tela), com teste de
  * profundidade e sem escrever nela: o chão e a haste à frente ficam.
- * Força e largura são uniforms (botão FAIXA DO JUNCO, sem refazer a malha).
+ * Força e largura são os números fixos de `FAIXA_JUNCO`.
  */
 export const SOMBRA_JUNCO = {
   /** Depois da água (`agua_relevo_view`, 3): fora da cópia da refração e do reflexo. */
@@ -783,7 +714,6 @@ function materialFaixaJunco(): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
     name: 'faixa-junco',
     uniforms: {
-      // A faixa A (T1b: fixa, sem botão).
       uFaixaForca: { value: FAIXA_JUNCO.forca },
       uFaixaLargura: { value: FAIXA_JUNCO.largura },
     },
@@ -1286,7 +1216,7 @@ const FLOR_FRAGMENTO_CODIGO = `#include <color_fragment>
 
 // --- textura ----------------------------------------------------------------
 
-/** Máscara R8 1 byte por célula; `Nearest` porque é máscara, não imagem. */
+/** A máscara de grama: R8, 1 byte por célula, filtrada (`Linear`). */
 function texturaMascara(bytes: Uint8Array, largura: number, altura: number): THREE.DataTexture {
   const tex = new THREE.DataTexture(
     bytes,
@@ -1298,15 +1228,15 @@ function texturaMascara(bytes: Uint8Array, largura: number, altura: number): THR
   tex.flipY = false;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  // Linear (T2 do relevo, 2026-12-03): com Nearest a sombra de contato e a
-  // pisada na grama desenhavam o quadrado de cada célula no chão. O chão
-  // ainda empurra a borda com ruído (`chao_view`), então ela sai orgânica.
+  // Com Nearest a sombra de contato e a pisada na grama desenhariam o quadrado
+  // de cada célula no chão. O chão ainda empurra a borda com ruído
+  // (`chao_view`), então ela sai orgânica.
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.colorSpace = THREE.NoColorSpace;
-  // Linha de 46 bytes não é múltipla de 4: com o alinhamento padrão o WebGL
-  // completaria a linha e a máscara sairia deslocada.
+  // Linha cuja largura não é múltipla de 4: com o alinhamento padrão o WebGL a
+  // completaria e a máscara sairia deslocada.
   tex.unpackAlignment = 1;
   tex.needsUpdate = true;
   return tex;
@@ -1335,7 +1265,7 @@ function texturaDoCartao(t: { dados: Uint8Array; lado: number }): THREE.DataText
 
 /** As malhas de um lote (uma por balde e camada), sem máscara. */
 export interface MalhasGrama {
-  /** Grupo `grama` com os subgrupos `cartoes`, `tufos` e `flores`. */
+  /** Grupo `grama`: um subgrupo por camada e, onde há, a faixa do junco. */
   grupo: THREE.Group;
   camadas: CamadasGrama;
   tufos: number;
@@ -1343,7 +1273,7 @@ export interface MalhasGrama {
   flores: number;
   /** N3b: cartões da beira (junco e ciperácea). */
   beira: number;
-  /** Solta os buffers de instância (geometria/material são do sistema). */
+  /** Solta os buffers de instância e a faixa do junco (geometria e material das camadas são do sistema). */
   dispose(): void;
 }
 
@@ -1470,35 +1400,18 @@ export function comLaminaMinima(
 ): void {
   uniforms.uTelaPx ??= { value: new THREE.Vector2(1, 1) };
   uniforms.uLaminaMinPx ??= { value: LAMINA_MINIMA_PX };
-  const compilar = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    compilar.call(mat, shader, renderer);
-    shader.uniforms.uTelaPx = uniforms.uTelaPx;
-    shader.uniforms.uLaminaMinPx = uniforms.uLaminaMinPx;
-    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', LAMINA_MINIMA_VERTICE);
-  };
-  const defines = (mat.defines ??= {}) as Record<string, string>;
-  const aplicar = (): void => {
-    const quer = OTIM.laminaMinima;
-    if ((DEFINE_LAMINA_MINIMA in defines) === quer) return;
-    if (quer) defines[DEFINE_LAMINA_MINIMA] = '';
-    else delete defines[DEFINE_LAMINA_MINIMA];
-    mat.needsUpdate = true;
-    aoTrocar?.(quer);
-  };
-  aplicar();
-  const anterior = mat.onBeforeRender;
-  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
-    aplicar();
-    const renderer = args[0] as THREE.WebGLRenderer | null;
-    if (renderer) {
-      const alvo = renderer.getRenderTarget();
-      if (alvo) TELA_PX.set(alvo.width, alvo.height);
-      else renderer.getDrawingBufferSize(TELA_PX);
-      (uniforms.uTelaPx.value as THREE.Vector2).set(Math.max(1, TELA_PX.x), Math.max(1, TELA_PX.y));
-    }
-    anterior.apply(this, args);
-  };
+  encadearRemendo(mat, 'lamina-minima', (shader) => remendar(shader, {
+    uniforms: { uTelaPx: uniforms.uTelaPx, uLaminaMinPx: uniforms.uLaminaMinPx },
+    vertice: [['#include <project_vertex>', LAMINA_MINIMA_VERTICE]],
+  }));
+  defineDaChave(mat, DEFINE_LAMINA_MINIMA, () => OTIM.laminaMinima, { aoTrocar });
+  antesDeDesenhar(mat, (renderer: THREE.WebGLRenderer | null) => {
+    if (!renderer) return;
+    const alvo = renderer.getRenderTarget();
+    if (alvo) TELA_PX.set(alvo.width, alvo.height);
+    else renderer.getDrawingBufferSize(TELA_PX);
+    (uniforms.uTelaPx.value as THREE.Vector2).set(Math.max(1, TELA_PX.x), Math.max(1, TELA_PX.y));
+  });
 }
 
 /** L2.2: o define que põe `invariant gl_Position` no vértice do cartão. */
@@ -1554,22 +1467,12 @@ export function comPrepasseDeProfundidade(mat: THREE.MeshLambertMaterial): THREE
   };
   pre.customProgramCacheKey = () => `${chaveCartao()}|pre`;
 
-  const defines = (mat.defines ??= {}) as Record<string, string>;
-  const aplicar = (): void => {
-    const quer = OTIM.prepasseCartoes;
-    mat.depthFunc = quer ? THREE.EqualDepth : THREE.LessEqualDepth;
-    mat.depthWrite = !quer;
-    if ((DEFINE_INVARIANTE in defines) === quer) return;
-    if (quer) defines[DEFINE_INVARIANTE] = '';
-    else delete defines[DEFINE_INVARIANTE];
-    mat.needsUpdate = true;
-  };
-  aplicar();
-  const anterior = mat.onBeforeRender;
-  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
-    aplicar();
-    anterior.apply(this, args);
-  };
+  defineDaChave(mat, DEFINE_INVARIANTE, () => OTIM.prepasseCartoes, {
+    aoConferir: (ligada) => {
+      mat.depthFunc = ligada ? THREE.EqualDepth : THREE.LessEqualDepth;
+      mat.depthWrite = !ligada;
+    },
+  });
   return pre;
 }
 
@@ -1639,7 +1542,7 @@ function soltarGeometriaComEstilo(g: THREE.BufferGeometry): void {
 }
 
 /**
- * Cria o SISTEMA da grama: os três materiais (com os patches de nuvem + grama),
+ * Cria o SISTEMA da grama: os materiais (com os patches de nuvem + grama),
  * os uniforms vivos, as geometrias e a textura do cartão. Uma vez por cena —
  * as janelas do streaming só criam os `InstancedMesh` e a máscara.
  *
@@ -1691,22 +1594,10 @@ export function criarSistemaGrama(
     uBeiraCheia: { value: 0 },
     // FL1c: 1 tira os cartões da moita da mata (a etapa `sub-bosque-fl1` do TESTE DE GPU).
     uSemMoitaMata: SEM_MOITA_MATA,
-    // V1/B16: a passada do animal (`sim/passagem`): o `main.ts` copia
-    // `Passagem.dados`, `Passagem.caixa` e `Passagem.grupos` (L1.12c) aqui a
-    // cada quadro. Raio < 0: nada.
-    uPassagem: { value: new Float32Array(PASSAGEM_AMOSTRAS * 4) },
-    uPassagemCaixa: { value: new Float32Array([0, 0, -1]) },
-    uPassagemGrupos: { value: gruposDePassagemVazios() },
-    // V2: as bandas de rajada do clima (`Vento.bandasDeRajada`), que o
-    // `main.ts` copia aqui a cada quadro. Forca 0: nenhuma banda.
-    uRajadas: { value: new Float32Array(RAJADAS_MAX * 4) },
-    // V2b: as brisas espaçadas (`Vento.brisasPerto`) e a força de fundo do
-    // vento SEM a rajada (o `uVentoForca` das árvores tem a rajada dentro).
-    uBrisas: { value: new Float32Array(BRISAS_MAX * 4) },
-    uVentoBase: { value: 0.2 },
-    // B38: o sopro do bote (`sim/sopro`, `dadosDoSopro`): o `main` enche a
-    // cada quadro; força 0, nada.
-    uSopro: { value: new Float32Array(8) },
+    // A passada do animal (V1), as rajadas, as brisas e o vento de fundo (V2) e
+    // o sopro do bote (B38): os objetos que o `main.ts` enche a cada quadro e a
+    // flora lê por referência.
+    ...criarUniformesPassagem(),
     // B50f: os sopros que a ponta soma (`sim/sopro_baixo`, onda e mola), o
     // MESMO objeto da flora e da rasteira; o `main` enche a cada quadro.
     uSoproBaixo: UNIFORME_SOPRO_BAIXO,
@@ -1730,12 +1621,10 @@ export function criarSistemaGrama(
   configurarEstilo(ESTILO_PADRAO.chao);
 
   /**
-   * O patch comum às três camadas: declara, injeta e a normal para cima.
-   *
-   * Encadeia DEPOIS do `onBeforeCompile` de antes (o da sombra de nuvem, quando
-   * há): o anterior roda primeiro e as âncoras continuam existindo, então as
-   * duas injeções convivem — o `color_fragment` da grama roda antes da
-   * multiplicação da nuvem, e o `begin_vertex` da grama antes do `vNuvemXZ`.
+   * O patch comum às quatro camadas: declara, injeta e a normal para cima.
+   * Encadeia DEPOIS da sombra de nuvem, quando há, e as duas injeções convivem:
+   * o `color_fragment` da grama roda antes da multiplicação da nuvem, e o
+   * `begin_vertex` da grama antes do `vNuvemXZ`.
    */
   const patch = (
     mat: THREE.Material,
@@ -1745,21 +1634,17 @@ export function criarSistemaGrama(
     frag: string,
     chave: string
   ): void => {
-    const anterior = mat.onBeforeCompile;
-    mat.onBeforeCompile = (shader, renderer) => {
-      anterior?.call(mat, shader, renderer);
-      for (const nome of Object.keys(uniforms)) shader.uniforms[nome] = uniforms[nome];
-      shader.vertexShader = decl + shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', vert);
-      shader.fragmentShader = fragDecl + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', frag);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_CIMA);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', SOMBRA_UMA_AMOSTRA);
-    };
-    // A chave do programa carrega a de antes (o `|nuvem`): sem isso os dois
-    // materiais disputariam o mesmo programa em cache e um perderia a nuvem.
-    const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-    mat.customProgramCacheKey = () => `${chaveAnterior}|${chave}`;
+    encadearRemendo(mat, chave, (shader) => remendar(shader, {
+      uniforms,
+      verticeDecl: decl,
+      vertice: [['#include <begin_vertex>', vert]],
+      fragmentoDecl: fragDecl,
+      fragmento: [
+        ['#include <color_fragment>', frag],
+        ['#include <normal_fragment_begin>', NORMAL_CIMA],
+        ['#include <shadowmap_pars_fragment>', SOMBRA_UMA_AMOSTRA],
+      ],
+    }));
   };
 
   // CARPETE: material texturizado, com `alphaTest` (sem `transparent`: nada de
@@ -1853,14 +1738,12 @@ export function criarSistemaGrama(
     const grupo = new THREE.Group();
     grupo.name = 'grama';
 
-    // UMA MALHA POR BALDE (2026-12-03): antes eram três malhas do tamanho da
-    // janela com `frustumCulled = false` — as ~140 mil instâncias eram
-    // desenhadas em todo quadro, e a câmera ortográfica vê uma fração da janela.
-    // Agora cada balde (L2.1: cada trecho do chunk) tem a sua caixa e a sua
-    // esfera, e o three descarta os que estão fora da tela.
+    // UMA MALHA POR BALDE (L2.1: por trecho do chunk), com a sua caixa e a sua
+    // esfera: a câmera ortográfica vê uma fração da janela, e o three descarta
+    // os baldes fora da tela.
     // L2.3: o lote do Worker já vem com o estilo por instância. Sem ele (lote
-    // da janela, testes) ou feito com outros números, estiliza aqui com os de
-    // agora (os uniforms do chão).
+    // da janela, testes) ou feito com outros números de mancha e clareira,
+    // estiliza aqui com os de agora (os uniforms do chão).
     const estiloAgora: ParamsEstiloGrama = {
       manchaEscala: uniforms.uChaoManchaEscala.value as number,
       terraEscala: uniforms.uChaoTerraEscala.value as number,

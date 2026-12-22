@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { NuvensUniforms } from '../../src/nuvens';
-import { criarSistemaGrama, type ChaoUniforms, type Grama, type GramaOpcoes } from '../../src/grama_view';
+import type { ChaoUniforms } from '../../src/chao_view';
+import { criarSistemaGrama, type Grama, type GramaOpcoes } from '../../src/grama_view';
 import { instanciarGrama, prepararCamposGrama } from '../../src/sim/grama_lote';
 import { lerGrama } from '../../src/sim/vegetacao';
 

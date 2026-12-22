@@ -32,6 +32,8 @@
  * Quem desenha os cartões é `grama_view.ts` (`geometriaCartao`), e a prova da
  * arte está em `tests/chao_estilo.test.ts`.
  */
+import { hexParaRgb as hex } from './sim/cor';
+import { sorteio } from './sim/rng';
 
 /** Lado da textura em pixels (quadrada, potência de dois: mipmap sem dor). */
 export const CARTAO_LADO = 128;
@@ -61,14 +63,6 @@ export interface TexturaCartao {
   laminas: LaminaCartao[];
 }
 
-/** LCG determinístico (o mesmo de `sim/vegetacao.ts` e `chao_view.ts`). */
-function sorteio(semente: number): () => number {
-  let s = semente >>> 0;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
 
 /**
  * ARTE PINTADA (E5): poucas lâminas e LARGAS — pinceladas de 16–30 px —, com
@@ -289,10 +283,6 @@ function misturaCor(a: Cor, b: Cor, t: number): Cor {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
-function hex(h: string): Cor {
-  const n = parseInt(h.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
 
 export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   const L = BEIRA_LADO;
