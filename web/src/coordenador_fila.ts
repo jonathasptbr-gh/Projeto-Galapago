@@ -212,7 +212,8 @@ function chunkCruza(cx: number, cz: number, r: Caixa, margem = 0): boolean {
 /**
  * Os chunks (sem repetição) de uma lista de origens, com o grupo de cada um
  * (para ordenar) e a chave: refeitos só quando as origens mudam (a fila os
- * percorre todo quadro).
+ * percorre todo quadro). A consulta à cena (`chunkMontado`, `chunkTemDados`)
+ * ainda monta a chave `cx,cz` dela: ~0,07 µs cada em Node.
  */
 class ChunksDasOrigens {
   /** `[ox, oz, grupo]` de cada origem pedida (as `n` primeiras valem). */
@@ -1252,7 +1253,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     return n;
   }
 
-  /** Pronta para trocar: trabalhos da janela feitos e os necessários montados (sem alocar). */
+  /** Pronta para trocar: trabalhos da janela feitos e os necessários montados (o laço não cria listas). */
   private pronta(j: JanelaFila<C>): boolean {
     if (!j.conteudo || !j.conteudo.janelaPronta) return false;
     const { cena } = this.deps;
@@ -1376,7 +1377,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     if (!peg) return;
     const { gerente, cena, log } = this.deps;
     const [ox, oz] = gerente.origem;
-    // Sem alocar: roda todo quadro e quase sempre não acha nada.
+    // Sem lista de candidatos: roda todo quadro e quase sempre não acha nada.
     const cx0 = Math.floor(ox / TAMANHO_CHUNK);
     const cz0 = Math.floor(oz / TAMANHO_CHUNK);
     let cx = 0;
