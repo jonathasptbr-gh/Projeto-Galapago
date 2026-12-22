@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BEIRA_COLUNAS,
   CARTAO_CIPERACEA,
   CARTAO_JUNCO,
   CARTAO_NENUFAR,
@@ -12,7 +13,7 @@ import {
 } from '../src/sim/mapa/beira_plantas';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
-import { BEIRA_COLUNAS, BEIRA_LADO, texturaBeira } from '../src/grama_textura';
+import { BEIRA_LADO, texturaBeira } from '../src/grama_textura';
 import { plantasPerto } from './apoio/margem';
 
 /**

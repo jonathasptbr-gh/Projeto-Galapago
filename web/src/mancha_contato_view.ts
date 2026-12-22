@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { MANCHA_CONTATO, MANCHA_PADRAO, manchaComSol } from './sim/mapa/mancha_contato';
+import { ALFA_BEIRA, atlasDaBeira } from './grama_view';
+import { MANCHA_CONTATO, MANCHA_PADRAO, PASSO_SOMBRA_MOITA, manchaComSol } from './sim/mapa/mancha_contato';
 import { smoothstep } from './sim/rng';
 
 /**
  * R14: a MANCHA DE CONTATO (`sim/mapa/mancha_contato`), a sombra do sol do
- * arbusto e a casca da sombra das moitas da beira.
+ * arbusto e a sombra das moitas da beira.
  *
  * R14c (TG1): a mancha saiu das plantas (a malha por chunk), da moita da
  * beira, das flores, da rasteira e dos bichos — ficam só com a sombra do sol.
@@ -52,21 +53,32 @@ export function atualizarSolDaMancha(forcaSolVisivel: number, dirSol: { x: numbe
 export const ORDEM_MANCHA = 1;
 
 /**
- * R14b: a camada do three das malhas SÓ DE SOMBRA (a casca das moitas da
- * beira). A câmera principal (e a da água) vê só a camada 0, então a casca não
+ * R14b: a camada do three das malhas SÓ DE SOMBRA (a das moitas da
+ * beira). A câmera principal (e a da água) vê só a camada 0, então ela não
  * entra no desenho; a câmera da sombra do sol liga as duas (`ceu_view`).
  */
 export const CAMADA_SO_SOMBRA = 1;
 
 /**
- * R14b: a sombra do sol das moitas da beira de um chunk (`null` sem moita):
- * a casca de `sim/mapa/mancha_contato.sombraDasMoitas`, com o material de
- * profundidade padrão, só no passe de sombra. Estática (vai ao mapa guardado).
+ * A sombra do sol das moitas da beira de um chunk (`null` sem moita): os
+ * cartões de `sim/mapa/mancha_contato.sombraDasMoitas`, recortados pelo atlas
+ * da beira, só no passe de sombra. Estática (vai ao mapa guardado).
  */
 export function malhaSombraMoitas(dados: Float32Array | undefined): THREE.Mesh | null {
   if (!dados?.length) return null;
+  const n = dados.length / PASSO_SOMBRA_MOITA;
+  const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const o = i * PASSO_SOMBRA_MOITA;
+    pos.set(dados.subarray(o, o + 3), i * 3);
+    uv.set(dados.subarray(o + 3, o + 5), i * 2);
+  }
+  const indice = new Uint32Array((n / 4) * 6);
+  for (let q = 0; q < n / 4; q++) indice.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(dados, 3));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(n > 65535 ? indice : new Uint16Array(indice), 1));
   g.computeBoundingSphere();
   const malha = new THREE.Mesh(g, materialSoSombra());
   malha.name = 'sombra-moita-beira';
@@ -79,9 +91,15 @@ export function malhaSombraMoitas(dados: Float32Array | undefined): THREE.Mesh |
 }
 
 let soSombra: THREE.MeshBasicMaterial | null = null;
-/** Nunca desenhado na cor (a camada fica fora da câmera); o passe de sombra usa o de profundidade padrão. */
+/**
+ * Nunca desenhado na cor (a camada fica fora da câmera). O passe de sombra usa o
+ * de profundidade padrão, que o three veste com o `map` e o `alphaTest` daqui.
+ */
 function materialSoSombra(): THREE.MeshBasicMaterial {
-  soSombra ??= new THREE.MeshBasicMaterial({ name: 'sombra-moita-beira', colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+  soSombra ??= new THREE.MeshBasicMaterial({
+    name: 'sombra-moita-beira', map: atlasDaBeira(), alphaTest: ALFA_BEIRA,
+    colorWrite: false, depthWrite: false, side: THREE.DoubleSide,
+  });
   return soSombra;
 }
 

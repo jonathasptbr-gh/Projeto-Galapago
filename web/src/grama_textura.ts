@@ -34,6 +34,7 @@
  */
 import { hexParaRgb as hex, misturarRgb } from './sim/cor';
 import { sorteio } from './sim/rng';
+import { BEIRA_COLUNAS } from './sim/mapa/beira_plantas';
 
 /** Lado da textura em pixels (quadrada, potência de dois: mipmap sem dor). */
 export const CARTAO_LADO = 128;
@@ -160,12 +161,6 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  *   miolo amarelo.
  */
 export const BEIRA_LADO = 128;
-/**
- * Colunas do atlas da beira: junco, ciperácea, nenúfar, nenúfar com flor e,
- * desde a R6, agrião, folhas caídas (planos, vistos de cima), arbusto e
- * arbusto com flores (em pé).
- */
-export const BEIRA_COLUNAS = 8;
 export const SEMENTE_BEIRA = 20261213;
 /**
  * R6b: espessura das hastes do junco no atlas (px na base, de 128 por

@@ -563,6 +563,14 @@ export function moitasDaMata(
   return out;
 }
 
+/**
+ * Colunas do atlas da beira (`grama_textura.texturaBeira`): junco, ciperácea,
+ * nenúfar, nenúfar com flor, agrião, folhas caídas (planos, vistos de cima),
+ * arbusto e arbusto com flores (em pé).
+ */
+export const BEIRA_COLUNAS = 8;
+/** A copa deitada do arbusto usa o desenho acima desta altura da coluna: sem o pé (os galhos da base). */
+export const COPA_DEITADA_V = 0.22;
 /** Tipo do cartão da beira (a coluna do atlas: `grama_textura.texturaBeira`). */
 export const CARTAO_JUNCO = 0;
 export const CARTAO_CIPERACEA = 1;
