@@ -23,7 +23,7 @@ import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
 import { celulasDoAnel, entre, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
-import { DEFS_REACAO, FogoPerto, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
+import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
 
@@ -182,7 +182,6 @@ export interface Planta {
 }
 
 const SAL = 0xe3e0;
-const ZERO = { x: 0, z: 0 } as const;
 
 /** A estação (0–3) da célula na posição contínua: na virada, a célula passa quando o sorteio dela fica abaixo do avanço. */
 export function estacaoDaCelula(posicao: number, h: number): number {
@@ -491,7 +490,7 @@ export class CenarioVivo {
       if (s.der) {
         s.alfa = s.abrigo ? Math.max(0, s.alfa - dt / 2.5) : Math.min(1, s.alfa + dt / 2.5);
         // R18: o vento leva o voador; sem vento, ele volta para o lugar dele (R18c: devagar, depois de desconfiar).
-        passoDaDeriva(s.der, extra.vento ? extra.vento(s.casaX + s.der.ox, s.casaZ + s.der.oz) : ZERO, dt);
+        passoDaDeriva(s.der, extra.vento ? extra.vento(s.casaX + s.der.ox, s.casaZ + s.der.oz) : SEM_VENTO, dt);
         s.x = s.casaX + s.der.ox;
         s.z = s.casaZ + s.der.oz;
         continue;

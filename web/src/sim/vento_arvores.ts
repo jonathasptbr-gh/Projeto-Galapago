@@ -142,7 +142,7 @@ export const SOPROS_ANTES_CORTINA = 2;
 
 /**
  * B50e: o que saiu da vaga. `antes` são os blocos de 8 números (a forma do
- * `uSopro` e de cada vaga do `UNIFORME_BATIDA`: 4 de lugar, idade, força, alcance, 0)
+ * `uSopro` e de cada vaga do `UNIFORME_BATIDA`: 4 de lugar, idade, força, alcance do sopro, 0)
  * vivos no quadro anterior; `agora`, os de agora. O bloco que continua (mesmo
  * lugar, idade que não voltou) segue; o que sumiu ou recomeçou antes de
  * assentar vai para `herdados`, envelhecido `dt` — o campo segue a curva dele
@@ -421,7 +421,7 @@ export class CampoVentoArvores {
         for (let b = 0; b < batidas.length; b++) {
           const a = batidas[b];
           if (a.vaga !== vaga) continue;
-          const emp = empurraoDasParcelas(a.vivas.flatMap((d) => parcelasDaBatida(d, a.x, a.z)));
+          const emp = empurraoDasParcelas(a.vivas.flatMap((d) => parcelasDaBatida(d)));
           const alvo = calma + PONTA_GANHO * Math.min(1.5, raj + forte + mSopro + Math.hypot(emp.tronco.x, emp.tronco.z));
           let q = a.pontas ?? pAntes;
           for (let k = 0; k < n; k++) q += (alvo - q) * (Math.abs(alvo) >= Math.abs(q) ? fpCarga : fpSolta);

@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { WebGLRenderLists } from 'three/src/renderers/webgl/WebGLRenderLists.js';
-import { classeDoMaterial, prepararLista, reordenarOpacos, temDiscard, type ClasseOpaco, type ItemOrdem } from '../src/ordem_opacos';
+import { classeDoRenderer, prepararLista, reordenarOpacos, temDiscard, type ClasseOpaco, type ItemOrdem } from '../src/ordem_opacos';
 
 interface Lista {
   opaque: ItemOrdem[];
@@ -96,24 +96,66 @@ function ordenar(ac8: boolean): { opacos: string[]; transp: string[] } {
   return { opacos: lista.opaque.map(nome), transp: lista.transparent.map(nome) };
 }
 
-const classe = (m: THREE.Material): ClasseOpaco => classeDoMaterial(m, fontes.get(m) ?? null);
+/** O renderer no que a classe lê dele: o quadro, o programa de cada material e o fragmento compilado (`null` = sem programa). */
+function rendererFalso(fonteDe: (m: THREE.Material) => string | null): { r: THREE.WebGLRenderer; quadro: () => void; lidos: string[] } {
+  const info = { render: { frame: 1 } };
+  const lidos: string[] = [];
+  const programas = new Map<string, { fragmentShader: string }>();
+  const programa = (fonte: string): { fragmentShader: string } => {
+    if (!programas.has(fonte)) programas.set(fonte, { fragmentShader: fonte });
+    return programas.get(fonte)!;
+  };
+  const r = {
+    info,
+    getContext: () => ({ getShaderSource: (s: string) => (lidos.push(s), s) }),
+    properties: { get: (m: THREE.Material) => { const f = fonteDe(m); return f === null ? {} : { currentProgram: programa(f) }; } },
+  };
+  return { r: r as unknown as THREE.WebGLRenderer, quadro: () => { info.render.frame++; }, lidos };
+}
+/** A classe de um material solto com aquele fragmento, pelo caminho do jogo. */
+const classeDe = (m: THREE.Material, fragmento: string | null): ClasseOpaco => classeDoRenderer(rendererFalso(() => fragmento).r)(m);
+const classe = (m: THREE.Material): ClasseOpaco => classeDe(m, fontes.get(m) ?? null);
 
 describe('AC8: ordem dos opacos', () => {
   it('a classe: sem discard e gravando = 0; discard, alphaTest ou A2C = 1; sem gravar, sem testar ou sem cor = 2', () => {
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial(), LISO)).toBe(0);
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial(), DITHER)).toBe(1);
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial({ alphaTest: 0.3 }), LISO)).toBe(1);
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial({ alphaToCoverage: true }), LISO)).toBe(1);
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial({ depthWrite: false }), LISO)).toBe(2);
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial({ depthTest: false }), LISO)).toBe(2);
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial({ colorWrite: false }), DITHER)).toBe(2);
+    expect(classeDe(new THREE.MeshLambertMaterial(), LISO)).toBe(0);
+    expect(classeDe(new THREE.MeshLambertMaterial(), DITHER)).toBe(1);
+    expect(classeDe(new THREE.MeshLambertMaterial({ alphaTest: 0.3 }), LISO)).toBe(1);
+    expect(classeDe(new THREE.MeshLambertMaterial({ alphaToCoverage: true }), LISO)).toBe(1);
+    expect(classeDe(new THREE.MeshLambertMaterial({ depthWrite: false }), LISO)).toBe(2);
+    expect(classeDe(new THREE.MeshLambertMaterial({ depthTest: false }), LISO)).toBe(2);
+    expect(classeDe(new THREE.MeshLambertMaterial({ colorWrite: false }), DITHER)).toBe(2);
     // A cor de um pré-passe (EqualDepth, sem gravar): barreira, mesmo recortando.
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial({ depthFunc: THREE.EqualDepth, depthWrite: false, alphaTest: 0.3 }), DITHER)).toBe(2);
+    expect(classeDe(new THREE.MeshLambertMaterial({ depthFunc: THREE.EqualDepth, depthWrite: false, alphaTest: 0.3 }), DITHER)).toBe(2);
     // "discarded" não é a palavra-chave.
-    expect(classeDoMaterial(new THREE.MeshLambertMaterial(), '// nada discarded aqui\n' + LISO)).toBe(0);
+    expect(classeDe(new THREE.MeshLambertMaterial(), '// nada discarded aqui\n' + LISO)).toBe(0);
     // Sem programa ainda: o que o ShaderMaterial declara.
-    expect(classeDoMaterial(new THREE.ShaderMaterial({ fragmentShader: DITHER }), null)).toBe(1);
-    expect(classeDoMaterial(new THREE.ShaderMaterial({ fragmentShader: LISO }), null)).toBe(0);
+    expect(classeDe(new THREE.ShaderMaterial({ fragmentShader: DITHER }), null)).toBe(1);
+    expect(classeDe(new THREE.ShaderMaterial({ fragmentShader: LISO }), null)).toBe(0);
+  });
+
+  it('o estado é relido a cada quadro; o fragmento, só quando o programa muda', () => {
+    let fonte: string | null = null;
+    const { r, quadro, lidos } = rendererFalso(() => fonte);
+    const classeNoQuadro = classeDoRenderer(r);
+    const m = new THREE.MeshLambertMaterial();
+    // Sem programa: vale o que o material declara, e ele é conferido de novo no quadro seguinte.
+    expect(classeNoQuadro(m)).toBe(0);
+    fonte = DITHER;
+    expect(classeNoQuadro(m)).toBe(0);
+    quadro();
+    expect(classeNoQuadro(m)).toBe(1);
+    // A chave de um pré-passe troca a profundidade: conta no quadro seguinte, sem reler o fragmento.
+    m.depthWrite = false;
+    expect(classeNoQuadro(m)).toBe(1);
+    quadro();
+    expect(classeNoQuadro(m)).toBe(2);
+    expect(lidos).toEqual([DITHER]);
+    m.depthWrite = true;
+    fonte = LISO;
+    quadro();
+    expect(classeNoQuadro(m)).toBe(0);
+    expect(lidos).toEqual([DITHER, LISO]);
   });
 
   it('o discard conta só no código que os #if do próprio texto deixam (trechos do three)', () => {

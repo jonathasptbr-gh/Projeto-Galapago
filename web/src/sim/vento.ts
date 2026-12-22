@@ -24,7 +24,7 @@
  * `vetor(p)`/`direcao(p)`/`rajada(p)` para o vento em cada ponto do mapa.
  */
 
-import { type Vec2, add, distance, dot, fromAngle, length, mul, normalized, sub } from './vec';
+import { TAU, type Vec2, add, distance, dot, fromAngle, length, mul, normalized, sub } from './vec';
 import { numero, numerosDe } from './cfg';
 import { smoothstep } from './rng';
 import { brisasPerto } from './brisas';
@@ -67,7 +67,6 @@ export const MIN_VETOR = 0.0001;
 /** Teto de nascimentos de rajada num único `avancar` (dt absurdo não trava). */
 export const NASCIMENTOS_MAX = 64;
 
-const TAU = Math.PI * 2;
 
 /** Uma banda de rajada viva. `dir` é unitária e `percorrido`/`entrada` em unidades. */
 export interface Frente {

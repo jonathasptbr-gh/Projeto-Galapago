@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { abrir, configDoKnip, knip, morto, usoInterno, verificar } from './codigo.mjs';
+import { oferta } from './copias.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 // Fixtures em memória; só o caso do knip escreve, numa pasta temporária.
 const HTML = '<button id="b1">REFLEXO NATIVO: ligado</button><summary>TELEPORTE</summary>';
-const ZERO = { soTeste: 0, impuro: 0 };
+const ZERO = { soTeste: 0, impuro: 0, copia: 0 };
 /** Roda as regras de texto sobre arquivos de mentira; devolve só os erros. */
-const erros = (arquivos, teto = ZERO) => verificar(new Map([['web/index.html', HTML], ...Object.entries(arquivos)]), teto).erros;
+const roda = (arquivos, teto) => verificar(new Map([['web/index.html', HTML], ...Object.entries(arquivos)]), { ...ZERO, ...teto });
+const erros = (arquivos, teto) => roda(arquivos, teto).erros;
 const passa = (nome, arquivos, teto) => test(nome, () => assert.deepEqual(erros(arquivos, teto), []));
 /** Reprova só por aquela regra, no arquivo e na linha certos. */
 const reprova = (nome, regra, linha, arquivos, teto) => test(nome, () => {
@@ -121,6 +124,132 @@ reprova('`@impuro` sem dizer o que libera reprova', 'EXCECAO', 1, {
 reprova('`@impuro` onde nada é impuro reprova', 'EXCECAO', 1, {
   'web/src/sim/a.ts': '/** @impuro performance: mede o tempo e não muda o resultado */\nexport function f() { return 1; }\n',
 }, { soTeste: 0, impuro: 1 });
+
+// COPIA: a conta que já existe em outro lugar
+const RNG = 'export function clamp01(v: number): number { return v < 0 ? 0 : v > 1 ? 1 : v; }\nexport function smoothstep(a: number, b: number, x: number): number { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }\n';
+const CFG = "export const finito = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);\nexport const ehRegistro = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);\n";
+const VEC = 'export function chaveInteira(x: number, y: number): number {\n  return (x + 32768) * 65536 + (y + 32768);\n}\n';
+const donos = { 'web/src/sim/rng.ts': RNG, 'web/src/sim/cfg.ts': CFG, 'web/src/sim/vec.ts': VEC };
+/** Reprova dizendo quem é o dono: a mensagem é o que ensina. */
+const copia = (nome, linha, diz, texto) => test(`cópia: ${nome}`, () => {
+  const e = erros({ ...donos, 'web/src/a.ts': texto });
+  assert.deepEqual(e.map(x => [x.regra, x.arquivo, x.linha]), [['COPIA', 'web/src/a.ts', linha]], JSON.stringify(e));
+  assert.ok(e[0].mensagem.includes(diz), e[0].mensagem);
+});
+passa('os donos das contas não são cópia de si mesmos', donos);
+copia('smoothstep no meio de outra conta', 2, 'use `smoothstep(0, 1, t)`, de sim/rng', 'export function f(t: number, g: number): number {\n  return g * t * t * (3 - 2 * t);\n}\n');
+copia('smoothstep com os fatores trocados', 1, 'de sim/rng', 'export const f = (t: number): number => (3 - t * 2) * (t * t);\n');
+copia('clamp01 com Math', 1, 'use `clamp01(v)`, de sim/rng', 'export const f = (t: number): number => Math.max(0, Math.min(t, 1)) * 5;\n');
+copia('clamp01 com dois ternários', 1, 'de sim/rng', 'export const f = (t: number): number => (t > 1 ? 1 : t < 0 ? 0 : t) * 5;\n');
+copia('número finito', 1, 'de sim/cfg', "export const f = (o: { a?: unknown }): number => (typeof o.a === 'number' && Number.isFinite(o.a) ? o.a : 3);\n");
+copia('número finito depois de outra pergunta', 1, 'de sim/cfg', "export const f = (o: boolean, v: unknown): boolean => o && typeof v === 'number' && Number.isFinite(v);\n");
+copia('dicionário', 1, 'de sim/cfg', "export const f = (v: unknown): number => (v && typeof v === 'object' && !Array.isArray(v) ? 1 : 0);\n");
+passa('conta parecida que não é a mesma passa', { ...donos, 'web/src/a.ts': `
+export const quintica = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+export const outra = (t: number, u: number): number => t * u * (3 - 2 * t);
+export const faixa = (t: number): number => Math.min(2, Math.max(0, t));
+export const degrau = (t: number, u: number): number => (t < 0 ? 0 : u > 1 ? 1 : t);
+export const texto = (v: unknown): boolean => typeof v === 'string' && v.length > 0;
+export const qualquerObjeto = (v: unknown): boolean => typeof v === 'object' && v !== null;
+` });
+// As que a própria limpeza da revisão criou: a mesma conta com outro nome, em dois módulos.
+copia('corpo igual com outros nomes, e o dono exportado', 1, 'função chaveGrade repete chaveInteira: use chaveInteira de sim/vec', 'const chaveGrade = (i: number, j: number): number => (i + 32768) * 65536 + (j + 32768);\nexport const g = chaveGrade(1, 2);\n');
+test('cópia sem dono exportado: acusa a segunda e aponta a primeira', () => {
+  const f = nome => `function ${nome}(c: string): boolean {\n  const v = c.trim();\n  return v.length > 2 && v !== 'x';\n}\nexport const u = ${nome}('a');\n`;
+  const e = erros({ 'web/src/a.ts': f('um'), 'web/src/b.ts': f('dois') });
+  assert.deepEqual(e.map(x => [x.regra, x.arquivo]), [['COPIA', 'web/src/b.ts']]);
+  assert.match(e[0].mensagem, /dois é igual a um \(web\/src\/a\.ts:1\)/);
+});
+test('cópia no mesmo arquivo também conta; corpo curto ou de outra ordem, não', () => {
+  const dois = (a, b) => ({ 'web/src/a.ts': `export function f(x: number, y: number) { ${a} }\nexport function g(p: number, q: number) { ${b} }\n` });
+  assert.equal(erros(dois('return Math.hypot(x * 2, y) + x;', 'return Math.hypot(p * 2, q) + p;')).length, 1);
+  assert.equal(erros(dois('return Math.hypot(x * 2, y) + x;', 'return Math.hypot(q * 2, p) + q;')).length, 0);
+  assert.equal(erros(dois('return x + y;', 'return p + q;')).length, 0);
+});
+test('constante: o mesmo nome e valor em dois arquivos reprova; só o valor ou só o nome, não; rascunho `_x` é de cada um', () => {
+  const dois = (a, b) => erros({ 'web/src/a.ts': `const ${a};\n`, 'web/src/b.ts': `const ${b};\n` }).length;
+  assert.equal(dois('ALCANCE = 5.5', 'ALCANCE = 5.5'), 1);
+  assert.equal(dois('ALCANCE = 5.5', 'ALCANCE = 6'), 0);
+  assert.equal(dois('TABELA = [1, 2].map((v, i) => v * i)', 'TABELA = [1, 2].map((v, i) => v * i)'), 1);
+  assert.equal(dois('ALCANCE = 5.5', 'RAIO = 5.5'), 0);
+  assert.equal(dois('_v = [0, 0, 0]', '_v = [0, 0, 0]'), 0);
+});
+test('função GLSL igual com outros nomes reprova; `main` não', () => {
+  const dois = (a, b) => erros({ 'web/src/a.ts': `export const A = \`${a}\`;\n`, 'web/src/b.ts': `export const B = \`${b}\`;\n` });
+  const corpo = (f, p) => `float ${f}(vec2 ${p}) { float r = fract(${p}.x * 0.5); return r * ${p}.y; }`;
+  assert.deepEqual(dois(corpo('ruidoA', 'p'), corpo('ruidoB', 'q')).map(x => [x.regra, x.arquivo]), [['COPIA', 'web/src/b.ts']]);
+  assert.equal(dois(corpo('ruidoA', 'p'), corpo('ruidoB', 'q').replace('.y', '.x')).length, 0);
+  assert.equal(dois('void main() { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }', 'void main() { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }').length, 0);
+});
+test('o nome de fora vale pelo que é: constante de outro valor ou função de outro módulo não é a mesma conta', () => {
+  const dois = (a, b) => erros({ 'web/src/a.ts': a, 'web/src/b.ts': b }).length;
+  const f = nome => `export const ${nome} = (x: number, y: number): number => Math.hypot(x * ESCALA, y) + x;\n`;
+  assert.equal(dois(`const ESCALA = 2;\n${f('um')}`, `const ESCALA = 9;\n${f('dois')}`), 0);
+  assert.equal(dois(`export const ESCALA = 2;\n${f('um')}`, `import { ESCALA } from './a';\n${f('dois')}`.replace('./a', './c')), 0);
+  assert.equal(dois(`import { ESCALA } from './c';\n${f('um')}`, `import { E as ESCALA } from './c';\n${f('dois')}`), 0);
+  assert.equal(dois(`import { ESCALA } from './c';\n${f('um')}`, `import { ESCALA } from './c';\n${f('dois')}`), 1);
+});
+test('função de dentro que lê a de fora não é a mesma conta em outro arquivo', () => {
+  const f = (nome, k) => `export function ${nome}(v: number[]) { const k = ${k}; return v.map((x) => Math.hypot(x * k, 1) + x / k); }\n`;
+  assert.equal(erros({ 'web/src/a.ts': f('um', 2), 'web/src/b.ts': f('dois', 9) }).length, 0);
+});
+test('desmontar campos diferentes não é a mesma conta; a função que se chama é', () => {
+  const dois = (a, b) => erros({ 'web/src/a.ts': `export ${a}\n`, 'web/src/b.ts': `export ${b}\n` }).length;
+  const area = (nome, a, b) => `function ${nome}(p: any) { const { ${a}, ${b} } = p; return ${a} * ${b} + Math.abs(${a}); }`;
+  assert.equal(dois(area('f', 'x', 'y'), area('g', 'x', 'y')), 1);
+  assert.equal(dois(area('f', 'x', 'y'), area('g', 'larg', 'alt')), 0);
+  const noParametro = (nome, a, b) => `function ${nome}({ ${a}, ${b} }: any) { return ${a} * ${b} + Math.abs(${a}); }`;
+  assert.equal(dois(noParametro('f', 'x', 'y'), noParametro('g', 'larg', 'alt')), 0);
+  const fatorial = nome => `function ${nome}(n: number): number { return n < 2 ? 1 : n * ${nome}(n - 1); }`;
+  assert.equal(dois(fatorial('f'), fatorial('g')), 1);
+});
+test('o que nasce vazio para encher é de cada módulo', () => {
+  for (const v of ['new Map<string, number>()', '[] as number[]', '{}']) assert.equal(erros({ 'web/src/a.ts': `const guardados = ${v};\n`, 'web/src/b.ts': `const guardados = ${v};\n` }).length, 0, v);
+});
+test('GLSL: o tipo conta, o trecho com `${}` também, e o de `glsl_comum` é o dono', () => {
+  const texto = (nome, g) => `const ESCALA = '2.0';\nexport const ${nome} = \`${g}\`;\n`;
+  const dois = (a, b) => erros({ 'web/src/a.ts': texto('A', a), 'web/src/b.ts': texto('B', b).replace("'2.0'", "'3.0'").replace('ESCALA =', 'OUTRA =') });
+  const q = (f, tipo, meio = '0.5') => `float ${f}(${tipo} p) { return fract(p.x * ${meio}) + p.y * p.y; }`;
+  assert.equal(dois(q('f', 'vec2'), q('g', 'vec2')).length, 1);
+  assert.equal(dois(q('f', 'vec2'), q('g', 'vec3')).length, 0);
+  assert.equal(dois(q('f', 'vec2', '${LADO}'), q('g', 'vec2', '${LADO}')).length, 1);
+  assert.equal(dois(q('f', 'vec2', '${ESCALA}'), q('g', 'vec2', '${OUTRA}')).length, 0);
+  assert.equal(dois(q('f', 'vec2', '${ESCALA.trim()}'), q('g', 'vec2', '${ESCALA.trim()}').replace('ESCALA', 'OUTRA')).length, 0);
+  const mesmo = v => `const LADO = ${v};\nexport const S = \`${q('f', 'vec2', '${LADO.toFixed(2)}')}\`;\nconst MEIO = LADO / 2 + 1;\n`;
+  assert.equal(erros({ 'web/src/a.ts': mesmo(2), 'web/src/b.ts': mesmo(9).replace('S =', 'T =') }).length, 0);
+  assert.equal(erros({ 'web/src/a.ts': mesmo(2), 'web/src/b.ts': mesmo(2).replace('S =', 'T =') }).length, 3);
+  const e = erros({ 'web/src/glsl_comum.ts': `export const glslGrao = (nome: string): string => \`${q('${nome}', 'vec2')}\`;\n`, 'web/src/a.ts': `export const A = \`${q('grao', 'vec2')}\`;\n` });
+  assert.deepEqual(e.map(x => [x.arquivo, x.mensagem.split('. ')[0]]), [['web/src/a.ts', 'função GLSL grao repete glslGrao: use glslGrao de glsl_comum']]);
+});
+const hermite = marca => ({ ...donos, 'web/src/a.ts': `${marca}\nexport const f = (t: number): number => 5 * t * t * (3 - 2 * t);\n` });
+passa('cópia com motivo passa', hermite('/** @copia smoothstep: a ordem das contas muda o último bit */'), { copia: 1 });
+reprova('cópia com motivo acima do teto reprova', 'TETO', 1, hermite('/** @copia smoothstep: a ordem das contas muda o último bit */'));
+reprova('cópia sem motivo reprova', 'EXCECAO', 1, hermite('/** @copia smoothstep: porque sim */'), { copia: 1 });
+test('duas marcas de texto igual: a que sobrou não se esconde atrás da viva', () => {
+  const m = '/** @copia smoothstep: a ordem das contas muda o último bit */\n';
+  const e = erros({ ...donos, 'web/src/a.ts': `${m}export const f = (t: number): number => 5 * t * t * (3 - 2 * t);\n${m}export const g = 1;\n` }, { copia: 2 });
+  assert.deepEqual(e.map(x => [x.regra, x.linha]), [['EXCECAO', 3]]);
+});
+test('`@copia` de outro nome não isenta e sobra', () => {
+  assert.deepEqual(erros(hermite('/** @copia clamp01: a ordem das contas muda o último bit */'), { copia: 1 }).map(x => x.regra).sort(), ['COPIA', 'EXCECAO']);
+});
+test('`@copia` sem dizer o nome não isenta', () => {
+  assert.ok(erros(hermite('/** @copia a ordem das contas muda o último bit */'), { copia: 1 }).some(x => x.regra === 'COPIA'));
+});
+test('número de hash repetido só avisa; potência de dois, data e número curto nem isso', () => {
+  const r = roda({ 'web/src/a.ts': 'export const f = (x: number) => (x * 73856093) ^ 65536 ^ 20261222 ^ 12.5;\n', 'web/src/b.ts': 'export const g = (y: number) => (y + 73_856_093) ^ 65536 ^ 20261222 ^ 12.5;\n' });
+  assert.deepEqual(r.erros, []);
+  assert.deepEqual(r.repetidos, [{ valor: 73856093, onde: ['web/src/a.ts:1', 'web/src/b.ts:1'] }]);
+});
+test('`--utilitarios` lista o que cada dono exporta, com a primeira frase do comentário', () => {
+  const linhas = oferta([abrir('web/src/sim/rng.ts', '/** Apara entre 0 e 1. O resto não sai. */\nexport function clamp01(v: number) { return v; }\nfunction dentro() {}\nexport const PI2 = 6.28;\n')]);
+  assert.deepEqual(linhas, ['sim/rng:', '  clamp01(v) — Apara entre 0 e 1.', '  PI2']);
+});
+test('a lista dos utilitários e dos números repetidos sai no terminal', () => {
+  const r = spawnSync(process.execPath, [new URL('./codigo.mjs', import.meta.url).pathname, '--utilitarios'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^sim\/rng:$[^]*^  clamp01\(v\)[^]*^números compridos em mais de um arquivo/m);
+});
 
 // EXCECAO e TETO
 const marcada = '/** @soTeste mede o que o desenho não mostra */\nexport function f() {}\n';

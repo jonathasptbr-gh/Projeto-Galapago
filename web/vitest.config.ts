@@ -12,6 +12,8 @@ export default defineConfig({
     // (2026-12-14, 4 núcleos como o runner do CI), 3 → 4 workers baixou o
     // suite de ~3 min 40 s para ~3 min, sem piorar o caso mais lento.
     maxWorkers: availableParallelism(),
+    // Caso que termina sem conferir nada reprova: teste vazio passa sempre.
+    expect: { requireAssertions: true },
     // Limite por caso. Caso que passa de ~10 s sozinho se divide ou
     // reaproveita a janela gerada (guia web, "Testes lentos"); subir o
     // limite não é a correção.

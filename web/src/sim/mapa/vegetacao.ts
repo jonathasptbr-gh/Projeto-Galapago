@@ -24,6 +24,7 @@ import {
   rotuloBioma,
   umidade,
 } from './campo';
+import { TAU, chaveInteira } from '../vec';
 import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
 import { hash2, smoothstep } from './ruido';
@@ -70,7 +71,6 @@ export interface VegetacaoMapa {
 
 /** Margem local varrida além da janela (copas que invadem a borda). */
 const MARGEM = 2;
-const TAU = Math.PI * 2;
 
 const LINHA_ARVORE = 5.5;
 const DECLIVE_ARVORE = 0.75;
@@ -217,10 +217,6 @@ interface CelulaMundo {
  */
 type MemoCelulas = Map<number, CelulaMundo>;
 
-function chaveCelula(x: number, z: number): number {
-  return (x + 32768) * 65536 + (z + 32768);
-}
-
 function jitter(x: number, z: number, salt: number): number {
   return JITTER_MIN + hash2(x, z, salt) * JITTER_FAIXA;
 }
@@ -239,7 +235,7 @@ function celulaDeMundo(
   semente: number,
   memo: MemoCelulas,
 ): CelulaMundo {
-  const chave = chaveCelula(x, z);
+  const chave = chaveInteira(x, z);
   const guardada = memo.get(chave);
   if (guardada) return guardada;
 

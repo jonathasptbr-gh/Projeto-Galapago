@@ -309,10 +309,12 @@ export class Fogo {
     this._par = { capim: par('capim'), arbusto: par('arbusto'), arvore: par('arvore') };
   }
 
+  /** @copia indice: uma linha sobre a grade da própria classe, lida por célula no passo do fogo: dividi-la com a água só somaria uma chamada. */
   indice(c: Vec2i): number {
     return c.y * this.largura + c.x;
   }
 
+  /** @copia dentro: uma linha sobre a grade da própria classe, lida por célula no passo do fogo: dividi-la com a água só somaria uma chamada. */
   dentro(c: Vec2i): boolean {
     return c.x >= 0 && c.y >= 0 && c.x < this.largura && c.y < this.altura;
   }

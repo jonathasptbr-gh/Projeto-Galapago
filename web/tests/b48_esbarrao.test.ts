@@ -6,7 +6,7 @@ import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Colisor, colisoresDe, corridaContraArvore } from '../src/sim/contato';
 import { arvoreBatida } from '../src/sim/derrubar';
 import {
-  BATIDA_RAIO, BATIDA_VAGAS, type Batida, GLSL_SOPRO, SOPRO_VIDA_ARVORE, baterArvore, dadosDaBatida,
+  BATIDA_VAGAS, type Batida, GLSL_SOPRO, SOPRO_VIDA_ARVORE, baterArvore, dadosDaBatida,
   empurraoDasParcelas, parcelasDaBatida, passoDasBatidas, soproEm,
 } from '../src/sim/sopro';
 import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
@@ -143,9 +143,8 @@ describe('B48 — o esbarrão na árvore para e desfaz o caminho', () => {
 });
 
 describe('B48 — a batida balança só a árvore batida, sem vento', () => {
-  /** O empurrão do tronco que a batida dá no ponto (o que o campo das árvores soma). */
-  const batidaNaCopa = (d: ArrayLike<number>, x: number, z: number): { x: number; z: number } =>
-    empurraoDasParcelas(parcelasDaBatida(d, x, z)).tronco;
+  /** O empurrão do tronco que as batidas dão na árvore (o que o campo das árvores soma). */
+  const batidaNaCopa = (d: ArrayLike<number>): { x: number; z: number } => empurraoDasParcelas(parcelasDaBatida(d)).tronco;
   const de = { x: 10, z: 10 };
   const arv = { x: 11, z: 10 };
   const vizinha = { x: 11, z: 12.2 };
@@ -167,22 +166,18 @@ describe('B48 — a batida balança só a árvore batida, sem vento', () => {
     expect(GLSL_SOPRO).not.toContain('uBatida');
   });
 
-  it('a árvore batida curva com um tempinho, para longe de quem bateu, e volta devagar; a vizinha não mexe', () => {
+  it('a árvore batida curva com um tempinho, para longe de quem bateu, e volta devagar', () => {
     const lista: Batida[] = baterArvore([], de, arv);
     const d = new Float32Array(8 * BATIDA_VAGAS);
     const serie: number[] = [];
-    let vizMax = 0;
     // B50b: a subida no ritmo da volta deixa o pico mais tarde; a vaga vive SOPRO_VIDA_ARVORE (5,4 s).
     for (let i = 0; i < 120; i++) {
       passoDasBatidas(lista, 0.05);
       dadosDaBatida(d, lista);
-      const s = batidaNaCopa(d, arv.x, arv.z);
+      const s = batidaNaCopa(d);
       expect(Math.abs(s.z)).toBeLessThan(1e-9);
       serie.push(s.x);
-      const v = batidaNaCopa(d, vizinha.x, vizinha.z);
-      vizMax = Math.max(vizMax, Math.hypot(v.x, v.z));
     }
-    expect(vizMax).toBe(0);
     const pico = Math.max(...serie);
     const iPico = serie.indexOf(pico);
     expect(pico).toBeGreaterThan(0.15);
@@ -191,10 +186,10 @@ describe('B48 — a batida balança só a árvore batida, sem vento', () => {
     expect(Math.min(...serie)).toBeLessThan(0); // volta com um balanço do outro lado
     expect(Math.min(...serie)).toBeGreaterThan(-pico * 0.5);
     expect(lista).toHaveLength(0); // assentou e soltou a vaga
-    expect(Math.abs(batidaNaCopa(d, arv.x, arv.z).x)).toBeLessThan(0.01);
+    expect(Math.abs(batidaNaCopa(d).x)).toBeLessThan(0.01);
   });
 
-  it('fora do raio nada; a mesma árvore não recomeça na hora; duas vagas', () => {
+  it('a mesma árvore não recomeça na hora; duas vagas', () => {
     const lista = baterArvore([], de, arv);
     passoDasBatidas(lista, 0.3);
     baterArvore(lista, de, arv);
@@ -203,11 +198,6 @@ describe('B48 — a batida balança só a árvore batida, sem vento', () => {
     baterArvore(lista, de, vizinha);
     baterArvore(lista, de, { x: 20, z: 20 });
     expect(lista).toHaveLength(BATIDA_VAGAS);
-    const d = new Float32Array(8 * BATIDA_VAGAS);
-    passoDasBatidas(lista, 0.5);
-    dadosDaBatida(d, lista);
-    const longe = batidaNaCopa(d, arv.x + BATIDA_RAIO + 0.01, arv.z);
-    expect(Math.hypot(longe.x, longe.z)).toBe(0);
   });
 });
 

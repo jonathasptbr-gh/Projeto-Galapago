@@ -152,14 +152,21 @@ describe('V2c — a lei pela altura', () => {
   });
 
   it('a cauda nunca encosta no sopro seguinte da mesma célula', () => {
+    const passo = 0.05;
     for (const semente of [0, 42, 1234]) {
-      let anterior: { pico: number; s: number } | null = null;
-      for (let t = 0; t < 2000; t += 0.05) {
+      let ultima: number | null = null;
+      let recomecos = 0;
+      for (let t = 0; t < 2000; t += passo) {
         const b = soproDaCelula(3, -2, t, RUMO, semente);
-        // Dois sopros seguidos: o novo começa só depois do fim do anterior.
-        if (b && anterior && b.s < anterior.s) expect(anterior.s).toBeGreaterThan(VIDA - 0.2);
-        anterior = b ? { pico: b.pico, s: b.s } : null;
+        if (!b) continue;
+        // A idade voltou: é outro sopro (com ou sem pausa no meio). O anterior tinha chegado ao fim da vida.
+        if (ultima !== null && b.s < ultima) {
+          recomecos++;
+          expect(ultima, `semente ${semente}, t ${t}`).toBeGreaterThan(VIDA - 2 * passo);
+        }
+        ultima = b.s;
       }
+      expect(recomecos, `semente ${semente}`).toBeGreaterThan(20);
     }
   });
 

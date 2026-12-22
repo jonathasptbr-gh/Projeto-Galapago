@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
 
@@ -57,6 +57,41 @@ export function defineDaChave(
   };
   conferir();
   antesDeDesenhar(mat, conferir);
+}
+
+/**
+ * O par do pré-passe de profundidade: devolve o material das gêmeas, um CLONE
+ * do `mat` compilado pelo mesmo `onBeforeCompile` (o vértice é o mesmo texto,
+ * com `invariant gl_Position` atrás do `define`), sem cor e com o fragmento de
+ * `cortar`. Com `ligada()`, o `mat` passa a `EqualDepth` sem gravar
+ * profundidade; desligada, volta ao programa e ao estado de antes. O `mat` já
+ * tem de ter chave de programa própria (`encadearRemendo`).
+ */
+export function comGemeaDePrepasse<M extends THREE.Material>(mat: M, define: string, ligada: () => boolean, cortar: (fragmento: string) => string): M {
+  // Sem `encadearRemendo`: a chave dos patches de antes pode mudar em jogo (mediump, medição) e ele a congelaria.
+  const compilar = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    compilar.call(mat, shader, renderer);
+    shader.vertexShader = `#ifdef ${define}\ninvariant gl_Position;\n#endif\n${shader.vertexShader}`;
+  };
+  const pre = mat.clone();
+  pre.name = `${mat.name}-pre`;
+  pre.colorWrite = false;
+  pre.depthWrite = true;
+  pre.depthFunc = THREE.LessEqualDepth;
+  pre.defines = { [define]: '' };
+  pre.onBeforeCompile = (shader, renderer) => {
+    mat.onBeforeCompile.call(mat, shader, renderer);
+    shader.fragmentShader = cortar(shader.fragmentShader);
+  };
+  pre.customProgramCacheKey = () => `${mat.customProgramCacheKey()}|pre`;
+  defineDaChave(mat, define, ligada, {
+    aoConferir: (l) => {
+      mat.depthFunc = l ? THREE.EqualDepth : THREE.LessEqualDepth;
+      mat.depthWrite = !l;
+    },
+  });
+  return pre;
 }
 
 /** O que um remendo põe no shader: uniforms por referência, declarações no topo e trocas de âncora por código. */

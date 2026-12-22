@@ -7,10 +7,9 @@ import { criarUniformesPassagem, ligarVentoPorte } from './flora_vento';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { CenarioVivo, DEFS_CENA, maxPlantasCena, raioDoTroncoEm, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
-import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho } from './bichos_forma';
+import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, facesDoIcosaedro, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho } from './bichos_forma';
 import { GRAMA_SOME } from './sim/grama_lote';
 import { smoothstep } from './sim/rng';
-import type { V3 } from './sim/v3';
 
 /**
  * CENÁRIO VIVO (E3e): o desenho e a ligação. A regra é `sim/cenario_vivo.ts`.
@@ -256,13 +255,7 @@ export const BURACO = { raio: 0.075, encolhe: 0.35 } as const;
  */
 export function geometriaDoCenario(): THREE.BufferGeometry {
   const m = novaMalhaBicho();
-  const ico = new THREE.IcosahedronGeometry(1, 0);
-  const ip = ico.getAttribute('position');
-  for (let i = 0; i < ip.count; i += 3) {
-    const v = (k: number): V3 => [ip.getX(i + k), ip.getY(i + k), ip.getZ(i + k)];
-    triBicho(m, v(0), v(1), v(2), [0, 0, 0], PARTE_CENA.ico, TOM_BICHO.dorso);
-  }
-  ico.dispose();
+  for (const [a, b, c] of facesDoIcosaedro()) triBicho(m, a, b, c, [0, 0, 0], PARTE_CENA.ico, TOM_BICHO.dorso);
   desenharEsquilo(m, PARTE_CENA.esquilo, PARTE_CENA.esquiloMove);
   disco(m, [0, 0, 0], [0, 1, 0], [0, 0, 1], 1, 8, PARTE_CENA.buraco, TOM_BICHO.escuro, -0.12);
   return geometriaDaMalha(m);

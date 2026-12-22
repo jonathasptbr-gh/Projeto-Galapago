@@ -24,6 +24,7 @@ import { Afinidade, Recusas, decidirApagar, decidirIda, decidirMordida, forcaIns
 import type { VidaSobrevivencia } from './sim/salvar_vida';
 import { CicloDeVida, TRACOS, fatoresDoCiclo, habilidadesLiberadas, nomeDoTraco, textoDaVivencia, textoDoEfeito, type Opcao, type TrocaDeLua } from './sim/fases';
 import type { Corpo } from './sim/corpo';
+import { porcento } from './sim/estatistica';
 import { clamp01 } from './sim/rng';
 import { CHAVE_DIETA, NOME_DIETA, NOME_ITEM, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta, type ItemEscada } from './sim/dieta';
 import type { EspecieMicro } from './sim/microfauna';
@@ -349,14 +350,13 @@ export function criarSobrevivencia(opts: {
     const texto = `${ciclo.fase().nome} · DIA ${ciclo.idadeDias.toFixed(1).replace('.', ',')}`;
     if (faseEl.textContent !== texto) faseEl.textContent = texto;
   };
-  const pct = (v: number): string => `${Math.round(v * 100)}%`;
   const F5 = DEFS.fases;
   /** E5b: o cabeçalho comum (fase, dia, lua e números) e as evoluções que ela já tem. */
   const cabecalho = (titulo: string): void => {
     if (relatorioTituloEl) relatorioTituloEl.textContent = titulo;
     if (relatorioFaseEl) {
       const falta = F5.lua_dias - (ciclo.idadeDias % F5.lua_dias);
-      const g = TRACOS.map((t) => `${nomeDoTraco(t)} ${pct(ciclo.fator(t))}`).join(' · ');
+      const g = TRACOS.map((t) => `${nomeDoTraco(t)} ${porcento(ciclo.fator(t))}`).join(' · ');
       relatorioFaseEl.textContent = `${ciclo.fase().nome} · DIA ${Math.floor(ciclo.idadeDias) + 1} · LUA EM ${falta.toFixed(1).replace('.', ',')} DIAS\n${g}`;
     }
     if (relatorioEvolucaoEl) {

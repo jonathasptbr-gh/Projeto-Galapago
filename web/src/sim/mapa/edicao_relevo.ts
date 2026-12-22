@@ -14,6 +14,7 @@
  *
  * Puro: sem DOM, `three`, `Math.random` nem storage.
  */
+import { finito } from '../cfg';
 import { indiceNivel, type CampoNiveis } from '../niveis';
 import { TAMANHO_CHUNK } from './campo';
 import { hash2, smoothstep } from './ruido';
@@ -377,7 +378,7 @@ export function edicaoValida(v: unknown): v is EdicaoRelevo {
   if (typeof v !== 'object' || v === null) return false;
   const e = v as Record<string, unknown>;
   return (
-    [e.x, e.z, e.raio, e.altura].every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+    [e.x, e.z, e.raio, e.altura].every(finito) &&
     (e.raio as number) > 0 &&
     (e.raio as number) <= 8 &&
     Math.abs(e.altura as number) <= MAX_DELTA_RELEVO

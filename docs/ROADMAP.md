@@ -15,7 +15,6 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
 4. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 5. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-7. **Modo de comparação da sombra (`estadoCacheSombra.referencia`):** nada no jogo nem nas ferramentas o liga, só um teste. O operador mandou apagar (2026-12-22); vai no lote 3 da confiabilidade, e a linha sai com ele.
 
 ## Bugs
 
@@ -42,6 +41,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B73 | folhas e fogo: conífera solta folha laranja no outono (um teste exige isso); árvore queimada que sai de cena pode voltar queimada depois de o fogo a dar como viva (achado no estudo) | flora, fogo | reproduzido em Node, a saída de cena simulada |
 | B74 | vagalumes e outros pontos crescem com a imagem reduzida, no modo Artístico (achado no estudo) | partículas, estilo | suspeita: só lido no código |
 | B75 | correndo reto contra uma pedra alta, ela às vezes fica presa nela em vez de dar a volta, sem árvore por perto (1 de 257 pedras sorteadas; achado no B70) | contato | reproduzido em Node |
+| B76 | andando sobre um tronco-ponte na hora em que a janela do mapa troca, ela dá o pulinho de subir outra vez: o corpo guarda o tronco da janela velha (achado na confiabilidade) | contato, troca de janela | reproduzido em Node |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 

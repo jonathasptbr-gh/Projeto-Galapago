@@ -26,7 +26,7 @@
 import frutosJson from '../../../dados/frutos.json';
 import calendarioJson from '../../../dados/calendario.json';
 import registroFlora from '../../../dados/flora_especies.json';
-import { hexParaRgb01, type Rgb } from './cor';
+import { hexParaRgb01, misturarRgb, type Rgb } from './cor';
 import { hash2 } from './mapa/ruido';
 import { clamp01, smoothstep } from './rng';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';
@@ -201,12 +201,12 @@ export function diasBons(h1: number, h3: number): number {
 export function estadoNoChao(f: FenologiaFruto, dias: number, bom: number): EstadoFruto | null {
   if (!(dias >= 0)) return null;
   if (dias < bom) {
-    return { fase: 'chao', tamanho: 1, cor: mistura(f.corMaduro, f.corChao, 0.3 * suave(dias / bom)), destaque: E3C.destaque.chao };
+    return { fase: 'chao', tamanho: 1, cor: misturarRgb(f.corMaduro, f.corChao, 0.3 * suave(dias / bom)), destaque: E3C.destaque.chao };
   }
   const t = (dias - bom) / Math.max(1e-6, E3C.podre_dias);
   if (t >= 1) return null;
   // Podre: escurece além da cor do chão e murcha.
-  return { fase: 'podre', tamanho: 1 - 0.4 * suave(t), cor: mistura(f.corChao, [0.16, 0.12, 0.08], 0.35 + 0.4 * suave(t)), destaque: 0 };
+  return { fase: 'podre', tamanho: 1 - 0.4 * suave(t), cor: misturarRgb(f.corChao, [0.16, 0.12, 0.08], 0.35 + 0.4 * suave(t)), destaque: 0 };
 }
 
 export function indiceDaEspecie(especie: string): number {
@@ -236,11 +236,6 @@ const NADA: EstadoFruto = { fase: 'nada', tamanho: 0, cor: [0, 0, 0], destaque: 
 
 /** A rampa suave 0..1, aparada fora da faixa. */
 const suave = (t: number): number => smoothstep(0, 1, t);
-const mistura = (a: Rgb, b: Rgb, t: number): Rgb => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
 
 /** Fase de um fruto pelo tempo `u` já descontado o atraso dele (pode passar de 1). */
 function faseEm(f: FenologiaFruto, u: number, vinga: boolean, cai: boolean, queda: number, bom: number): EstadoFruto | null {
@@ -261,14 +256,14 @@ function faseEm(f: FenologiaFruto, u: number, vinga: boolean, cai: boolean, qued
     const murcha = cai ? 1 : 1 - 0.6 * suave((t - 0.7) / 0.3);
     const vira = suave(t / 0.3);
     // E3c: o destaque acende junto com a cor madura (só o comível).
-    return { fase: 'maduro', tamanho: murcha, cor: mistura(f.corVerde, f.corMaduro, vira), destaque: f.comivel ? vira : 0 };
+    return { fase: 'maduro', tamanho: murcha, cor: misturarRgb(f.corVerde, f.corMaduro, vira), destaque: f.comivel ? vira : 0 };
   }
   // E3c: o comível no chão fica bom uns dias, apodrece e some (não espera o `chao_ate`).
   if (cai && f.comivel && u >= queda) return estadoNoChao(f, (u - queda) * DIAS_POR_ANO, bom);
   if (cai && u >= queda && u < f.chaoAte) {
     const t = (u - queda) / Math.max(1e-6, f.chaoAte - queda);
     // No chão escurece e encolhe até sumir (apodrece, é comido, enterra).
-    return { fase: 'chao', tamanho: 1 - 0.75 * suave((t - 0.55) / 0.45), cor: mistura(f.corMaduro, f.corChao, suave(t / 0.5)), destaque: 0 };
+    return { fase: 'chao', tamanho: 1 - 0.75 * suave((t - 0.55) / 0.45), cor: misturarRgb(f.corMaduro, f.corChao, suave(t / 0.5)), destaque: 0 };
   }
   return null;
 }

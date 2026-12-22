@@ -8,6 +8,7 @@ import {
   AVES, COMPRIMENTO_MALHA, ONDA_MICRO, PISO_LEITURA, aveDe, criarMicrofaunaView, geometriaDasFormas,
   grupoDeAves, poseDoPassaro, tamanhoDeLeitura, type MundoMicroView,
 } from '../src/microfauna_view';
+import { facesDoIcosaedro } from '../src/bichos_forma';
 import { TRIANGULOS_DESENHO } from './triangulos_bichos';
 
 /**
@@ -23,6 +24,25 @@ const mundo: MundoMicro = {
   lama: (x, z) => (x >= 17 && x < 20 && z >= 0 ? 0.9 : 0),
 };
 const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => true, comFome: true };
+
+describe('o corpo mínimo do bicho miúdo', () => {
+  it('fecha uma casca de raio 1: 20 faces viradas para fora, e cada aresta é de duas', () => {
+    const faces = facesDoIcosaedro();
+    expect(faces).toHaveLength(20);
+    const nome = (p: readonly number[]): string => p.map((n) => (Math.round(n * 1e4) / 1e4 + 0).toString()).join(' ');
+    const arestas = new Map<string, number>();
+    for (const f of faces) {
+      const [a, b, c] = f.map((p) => new THREE.Vector3(...p));
+      for (const p of [a, b, c]) expect(p.length()).toBeCloseTo(1, 5);
+      expect(b.clone().sub(a).cross(c.clone().sub(a)).dot(a)).toBeGreaterThan(0);
+      for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
+        const k = [nome(f[i]), nome(f[j])].sort().join('|');
+        arestas.set(k, (arestas.get(k) ?? 0) + 1);
+      }
+    }
+    expect([...arestas.values()]).toEqual(Array(30).fill(2));
+  });
+});
 
 describe('B51b — o sapo na margem aberta', () => {
   it('margem aberta: chão sem grama no ponto e em volta (folga); na borda do tapete, não', () => {

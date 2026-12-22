@@ -24,6 +24,7 @@
  */
 
 import type { LoteGrama } from './grama_lote';
+import { clamp01 } from './rng';
 
 /** Os números do estilo do chão que a grama lê na base (`EstiloChao` serve). */
 export interface ParamsEstiloGrama {
@@ -104,7 +105,7 @@ export function estiloRuido(px: number, py: number): number {
 }
 
 function smoothstep(e0: number, faixa: number, x: number): number {
-  const t = Math.min(1, Math.max(0, f(f(x - e0) / faixa)));
+  const t = clamp01(f(f(x - e0) / faixa));
   return suave(t);
 }
 

@@ -39,7 +39,7 @@
  * repetem os mesmos valores, no padrão de `sim/superficie.ts` e `sim/folhagem.ts`.
  */
 
-import { fracao, numero, registro, triplo } from './cfg';
+import { finito, fracao, numero, registro, triplo } from './cfg';
 import { ALTURA_NIVEL, X0, Z0 } from './natureza';
 import { clamp01, sementeDaCelula, smoothstep, sorteio } from './rng';
 
@@ -814,7 +814,7 @@ export function campoAltura(
         // Janela procedural: o nível é por CÉLULA, não por símbolo. Mar (0) é
         // sem dado; a terra entra na altura do seu nível.
         const nivel = niveis[cy]?.[cx];
-        if (!(typeof nivel === 'number' && Number.isFinite(nivel) && nivel > 0)) continue;
+        if (!(finito(nivel) && nivel > 0)) continue;
         soma[i] = yNivel1 + (nivel - 1) * ALTURA_NIVEL;
         peso[i] = 1;
         continue;

@@ -32,7 +32,8 @@
  * `beira_viva_view.ts`) e esta conta dão o mesmo campo. Sem `Math.random`.
  * Só desenho e flora: nível, travessia, respingos e hidráulica não mudam.
  */
-import { clamp01 } from './rng';
+import { clamp01, smoothstep } from './rng';
+import { TAU } from './vec';
 
 /** Amplitude da ondulação (u) com fator 1 (rio correndo). Operador: ~2 cm. */
 export const ONDA_AMP = 0.02;
@@ -109,7 +110,7 @@ export function beiraHash(ix: number, iz: number): number {
 export function beiraRuido(x: number, z: number): number {
   const ix = Math.floor(x), iz = Math.floor(z);
   const fx = x - ix, fz = z - iz;
-  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  const ux = smoothstep(0, 1, fx), uz = smoothstep(0, 1, fz);
   const a = beiraHash(ix, iz), b = beiraHash(ix + 1, iz);
   const c = beiraHash(ix, iz + 1), d = beiraHash(ix + 1, iz + 1);
   return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uz;
@@ -204,8 +205,6 @@ export function microRelevoEm(x: number, z: number, r: Pick<ReceitaBeira, 'amp' 
   return r.amp * formaMicro(x, z, r.grao);
 }
 
-const DOIS_PI = Math.PI * 2;
-
 /**
  * O que a ondulação de um ponto pede, por vértice (o desenho interpola):
  * a posição ao longo da corrente como o par `(c, s)` = cos/sen de
@@ -242,7 +241,7 @@ export function ritmoDaOndulacao(t: Pick<TipoBeira, 'lago' | 'corrente' | 'varze
 export function ondaDaBeira(t: TipoOnda): OndaBeira {
   const a = Number.isFinite(t.aoLongo) ? t.aoLongo : 0;
   // O resto da divisão antes do cos/sen: a conta não perde dígitos longe da origem.
-  const th = (DOIS_PI * (a - ONDA_COMP * Math.floor(a / ONDA_COMP))) / ONDA_COMP;
+  const th = (TAU * (a - ONDA_COMP * Math.floor(a / ONDA_COMP))) / ONDA_COMP;
   return { c: Math.cos(th), s: Math.sin(th), ritmo: ritmoDaOndulacao(t) };
 }
 
@@ -257,7 +256,7 @@ function tremEm(x: number, z: number): { pesos: [number, number, number]; fases:
   const n2 = beiraRuido(x * 0.09 + 4.7, z * 0.09 + 1.9);
   return {
     pesos: [ONDA_PESOS[0] * (0.55 + 0.45 * n1), ONDA_PESOS[1] * (0.55 + 0.45 * n2), ONDA_PESOS[2] * (1 - 0.45 * n1)],
-    fases: [DOIS_PI * 1.3 * n1, DOIS_PI * 1.1 * n2, DOIS_PI * 0.7 * (n1 + n2)],
+    fases: [TAU * 1.3 * n1, TAU * 1.1 * n2, TAU * 0.7 * (n1 + n2)],
   };
 }
 
@@ -286,7 +285,7 @@ export function ondulacaoEm(x: number, z: number, t: number, fator: number, onda
   const { pesos, fases } = tremEm(x, z);
   let soma = 0;
   for (let i = 0; i < 3; i++) {
-    const w = DOIS_PI / ONDA_PERIODOS[i];
+    const w = TAU / ONDA_PERIODOS[i];
     const aL = fases[i] - w * t, aR = fases[i] - 2 * w * t;
     // sen(kθ + a) = sen kθ · cos a + cos kθ · sen a
     const lento = zs[i][1] * Math.cos(aL) + zs[i][0] * Math.sin(aL);

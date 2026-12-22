@@ -16,6 +16,7 @@ import { TAMANHO_CHUNK } from './campo';
 import { smoothstep } from './ruido';
 import { CARTAO_JUNCO, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
+import { chaveInteira } from '../vec';
 import { aguaComBordaEm, alturaProcedural, juncosDaBeiraDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 
 export const FAIXA_JUNCO = {
@@ -172,14 +173,11 @@ class PertoDoJunco {
   private readonly baldes = new Map<number, PeJunco[]>();
   constructor(pes: readonly PeJunco[], private readonly alcance: number) {
     for (const p of pes) {
-      const k = this.chave(Math.floor(p.x), Math.floor(p.z));
+      const k = chaveInteira(Math.floor(p.x), Math.floor(p.z));
       const b = this.baldes.get(k);
       if (b) b.push(p);
       else this.baldes.set(k, [p]);
     }
-  }
-  private chave(i: number, k: number): number {
-    return (i + 0x8000) * 0x10000 + (k + 0x8000);
   }
   /** O pé mais perto e a distância (`Infinity` além do alcance). */
   maisPerto(x: number, z: number): { d: number; pe: PeJunco | null } {
@@ -189,7 +187,7 @@ class PertoDoJunco {
     let pe: PeJunco | null = null;
     for (let i = i0 - r; i <= i0 + r; i++) {
       for (let k = k0 - r; k <= k0 + r; k++) {
-        const b = this.baldes.get(this.chave(i, k));
+        const b = this.baldes.get(chaveInteira(i, k));
         if (!b) continue;
         for (const p of b) {
           const e = (p.x - x) ** 2 + (p.z - z) ** 2;

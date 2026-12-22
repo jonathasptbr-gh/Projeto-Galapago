@@ -28,6 +28,7 @@ pnpm exec playwright test e2e/smoke.spec.mjs   # um spec só
 # na raiz do clone:
 tools/docs.sh            # guardião da documentação
 node tools/codigo.mjs    # guardião do código
+node tools/quebra.mjs    # quebra e vê: o que os testes não percebem
 tools/testes.sh          # o gate: docs, código, testes e build
 tools/bench.sh           # tempo medido sozinho, fora do gate
 ```
@@ -36,13 +37,25 @@ O Playwright abre o próprio preview. Onde o Chromium da máquina tem outra revi
 
 ### Guardião do código
 
-`tools/codigo.mjs` barra no gate o que o compilador deixa passar: função sem leitor no jogo (pelo knip, [`knip.json`](../../web/knip.json)), interruptor que ninguém troca, comentário `/** … */` solto, botão citado que não existe e simulação que usa tela, relógio ou sorteio. O erro diz o que fazer.
+`tools/codigo.mjs` barra no gate o que o compilador deixa passar: função sem leitor no jogo (pelo knip, [`knip.json`](../../web/knip.json)), interruptor que ninguém troca, comentário `/** … */` solto,
+botão citado que não existe, simulação que usa tela, relógio ou sorteio e conta que já existe em outro lugar. O erro diz o que fazer.
 
-- **Exceção** é marca com motivo no JSDoc da própria declaração: `@soTeste motivo` (só teste usa) ou `@impuro performance: motivo` (a simulação toca só aquilo de fora, sem mudar o resultado).
+- **Exceção** é marca com motivo no JSDoc da própria declaração:
+  - `@soTeste motivo`: só teste usa;
+  - `@impuro performance: motivo`: a simulação toca só aquilo de fora, sem mudar o resultado;
+  - `@copia smoothstep: motivo`: juntar mudaria número, imagem ou custo por quadro.
 - O número de marcas é exato, em `TETO` no script: pôr ou tirar uma aparece no diff.
+- **Cópia** (`tools/copias.mjs`): conta comum escrita à mão, função de corpo igual (também em GLSL) ou constante com o mesmo nome e valor. Hash repetido é só aviso: os da simulação são parecidos de propósito, e juntar muda o mundo. `--utilitarios` lista as contas que já existem.
 - **Chave de otimização à espera do operador** leva `[decisão: B55]` ([chaves](medicao.md#chaves-de-desempenho)).
-- Uma árvore antiga se confere com `node tools/codigo.mjs <raiz>`; ela precisa do `web/knip.json` e das dependências.
-- **Não vê:** método morto em classe, funções mortas que se chamam ou que têm o nome de uma variável usada no mesmo arquivo, export sem uso em `main.ts` e `prefetch_worker.ts`, função pendurada em `__GALAPAGO__` e motivo inventado. Isso é do revisor.
+- **Não vê** (é do revisor): método morto em classe, função morta que outra morta chama ou com nome de variável do arquivo, export sem uso em `main.ts` e `prefetch_worker.ts`, função pendurada em `__GALAPAGO__`, conta igual escrita de outro jeito, cópia em teste ou em `tools/`, motivo inventado.
+- **Já recusados:** ESLint e Biome (2 de 190 achados reais, milhares de alarmes), TypeScript mais rígido, trava de tamanho no `main.ts` e dividir `corpo.ts`, `hidrografia.ts` ou `mundo_chunks.ts` (erram menos por linha que a média).
+
+### Testes que provam
+
+- **Todo teste confere algo:** o Vitest reprova o caso que termina sem nenhum `expect`. Laço que só confere dentro de um `if` conta quantas vezes conferiu.
+- **Campo novo no `Corpo`** entra numa tabela de `corpo_troca_janela.test.ts`: posição (anda na troca de janela), direção ou sem lugar.
+- **Quebra e vê** (`tools/quebra.mjs`): estraga as linhas que o diff mudou, uma por vez, numa cópia, e mostra o que nenhum teste percebeu. É pergunta, não defeito: há quebra que não muda nada. `--em web/src/x.ts:10-40` escolhe o trecho; o total diz quantas rodaram, de quantas.
+- **Correção de bug:** `--desfaz` devolve o código à base e exige teste vermelho. O erro sai na linha: confira se é o bug, e não um nome que a base não tem.
 
 ### Testes lentos
 

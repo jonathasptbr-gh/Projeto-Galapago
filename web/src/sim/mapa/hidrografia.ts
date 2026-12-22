@@ -21,6 +21,7 @@
 import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
+import { chaveInteira } from '../vec';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -315,12 +316,13 @@ export function trocarMemoriaHidro(nova?: MemoriaHidro): MemoriaHidro {
   return antes;
 }
 
-function chaveGrade(gx: number, gz: number): number {
-  return (gx + 0x8000) * 0x10000 + (gz + 0x8000);
-}
-
 function sal(base: number, semente: number): number {
   return (base + semente) | 0;
+}
+
+/** Os sorteios (0..1, pelo número `q`) da lagoa do passo `k` de um rio, do lado `sg` (±1). */
+function sorteioDoLado(k: number, sg: number, id: number, sl: number): (q: number) => number {
+  return (q) => hash2(k * 2 + (sg > 0 ? 1 : 0), id + q, sl);
 }
 
 function dentroDaBacia(x: number, z: number, gx: number, gz: number, semente: number): boolean {
@@ -613,7 +615,7 @@ function lagoasDaPlanicie(
   let j = 0;
   for (let k = 0; (k + 1) * PASSO_LAGOA_PLANICIE < acc[acc.length - 1]; k++) {
     for (const sg of [-1, 1]) {
-      const hh = (q: number): number => hash2(k * 2 + (sg > 0 ? 1 : 0), id + q, sl);
+      const hh = sorteioDoLado(k, sg, id, sl);
       if (hh(1) >= CHANCE_LAGOA_PLANICIE) continue;
       const c = pontoAoLongo(l, acc, (k + 0.5 + 0.6 * (hh(0) - 0.5)) * PASSO_LAGOA_PLANICIE, j);
       j = c.j;
@@ -1441,6 +1443,7 @@ function engrossar(r: Rio, j: number, raioAfluente: number): void {
   const ganho = Math.hypot(r.raios[j], raioAfluente) - r.raios[j];
   for (let i = j + 1; i <= n; i++) {
     const q = Math.min(1, (i - j) / RAMPA_CONFLUENCIA);
+    /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
     r.raios[i] += ganho * q * q * (3 - 2 * q);
   }
   r.caixa[0] -= ganho; r.caixa[1] -= ganho; r.caixa[2] += ganho; r.caixa[3] += ganho;
@@ -1454,7 +1457,7 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     cache = new Map();
     caches.set(semente, cache);
   }
-  const chave = chaveGrade(gx, gz);
+  const chave = chaveInteira(gx, gz);
   const salvo = cache.get(chave);
   if (salvo) return salvo;
   const [lx, lz, fundo] = terminal(gx, gz, semente, base);
@@ -1584,7 +1587,7 @@ function baciasNaArea(
   const cx0 = Math.floor(x0 / PASSO_BACIA), cx1 = Math.floor(x1 / PASSO_BACIA);
   const cz0 = Math.floor(z0 / PASSO_BACIA), cz1 = Math.floor(z1 / PASSO_BACIA);
   if (cx0 === cx1 && cz0 === cz1) {
-    const chave = chaveGrade(cx0, cz0);
+    const chave = chaveInteira(cx0, cz0);
     if (chave !== vizinhancaChave || semente !== vizinhancaSemente) {
       const lista: Bacia[] = [];
       for (let gz = cz0 - 1; gz <= cz0 + 1; gz++) {
@@ -1641,7 +1644,7 @@ export function instalarBacias(semente: number, bacias: readonly Bacia[]): numbe
   }
   let n = 0;
   for (const b of bacias) {
-    const chave = chaveGrade(b.gx, b.gz);
+    const chave = chaveInteira(b.gx, b.gz);
     const salva = cache.get(chave);
     guardarBacia(cache, chave, salva ?? b);
     if (!salva) n++;
@@ -2002,6 +2005,7 @@ function chaoCortado(
   if (h2 <= 1e-4) return original;
   const v = (d - inicio - largura) / Math.max(0.3, h2 * vale);
   if (v >= 1) return original;
+  /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
   return Math.min(original, base + h1 + h2 * v * v * (3 - 2 * v));
 }
 
@@ -2459,7 +2463,7 @@ function lagoasDoRio(r: Rio, semente: number, base: BaseRelevo): Float64Array[] 
   let i = 0;
   for (let k = 0; (k + 1) * PASSO_LAGOA < acc[nf]; k++) {
     for (const sg of [-1, 1]) {
-      const hh = (j: number): number => hash2(k * 2 + (sg > 0 ? 1 : 0), id + j, sl);
+      const hh = sorteioDoLado(k, sg, id, sl);
       const c = pontoAoLongo(r.fino, acc, (k + 0.5 + 0.6 * (hh(0) - 0.5)) * PASSO_LAGOA, i);
       i = c.j;
       const { x: px, z: pz } = c;
@@ -2963,6 +2967,7 @@ function calcularAguaEm(
       // de 0,5 u faria dente num fio mais fino); alargar, sempre pode.
       const raio0 = raioRio(rr, p.s);
       const t = clamp01(p.lado + 0.5);
+      /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
       const fRio = fatorDoRio(rr, p.s, oDireita + (oEsquerda - oDireita) * t * t * (3 - 2 * t), oCurta);
       // N4: dentro do delta o canal estreita (distributário mais fino que o
       // tronco): o lóbulo de terra fica à vista dos dois lados.
@@ -3853,7 +3858,7 @@ function pocaDoLago(b: Bacia, x: number, z: number, semente: number, base: BaseR
   const gi = Math.floor(x / PASSO_POCA_LAGO), gj = Math.floor(z / PASSO_POCA_LAGO);
   const n = Math.ceil(ALCANCE_LAGOA_LAGO / PASSO_POCA_LAGO);
   for (let j = gj - n; j <= gj + n; j++) for (let i = gi - n; i <= gi + n; i++) {
-    const chave = chaveGrade(i, j);
+    const chave = chaveInteira(i, j);
     let poca = cache.get(chave);
     if (poca === undefined) {
       poca = criarPocaDoLago(b, i, j, semente, base);
@@ -3933,7 +3938,7 @@ function candidatoDoLago(b: Bacia, i: number, j: number, semente: number, base: 
     cache = new Map();
     CANDIDATOS_LAGO.set(b, cache);
   }
-  const chave = chaveGrade(i, j);
+  const chave = chaveInteira(i, j);
   const guardado = cache.get(chave);
   if (guardado !== undefined) return guardado;
   const s = sal(S_POCA_LAGO, semente);

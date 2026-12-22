@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Guardião do código: o que o compilador não acusa. Offline; usa o TypeScript e o knip de web/node_modules.
 //   node tools/codigo.mjs [raiz]
+//   node tools/codigo.mjs --utilitarios   (o que as contas comuns oferecem: olhar antes de escrever)
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { copias, numerosRepetidos, oferta, semCapa } from './copias.mjs';
 
 const RAIZ = fileURLToPath(new URL('../', import.meta.url));
 const daWeb = createRequire(path.join(RAIZ, 'web/package.json'));
@@ -16,9 +18,9 @@ const K = ts.SyntaxKind;
  * Quantas exceções existem, por marca. O número é exato: marca nova sobe o teto
  * aqui, e a que sai o baixa, então toda mudança aparece no diff.
  */
-export const TETO = { soTeste: 44, impuro: 1 };
+export const TETO = { soTeste: 42, impuro: 1, copia: 7 };
 /** O que cada marca isenta (`@marca motivo`, no JSDoc da própria declaração). */
-const MARCAS = { soTeste: 'só teste usa', impuro: 'a simulação usa algo de fora dela' };
+const MARCAS = { soTeste: 'só teste usa', impuro: 'a simulação usa algo de fora dela', copia: 'a conta se repete' };
 /** Marcas que o knip entende como "não acusar": calariam a regra sem motivo nem teto. */
 const MARCAS_PROIBIDAS = ['public', 'internal', 'beta', 'alias'];
 /** Objetos de chaves de otimização: aqui a que nasce desligada diz por que existe. */
@@ -59,12 +61,13 @@ export function abrir(arquivo, texto) {
 }
 
 /** O JSDoc colado na declaração (sobe até a instrução: a marca fica acima do `export const`). */
-function docDe(n) {
+const docDe = n => noDoc(n)?.getText() ?? '';
+function noDoc(n) {
   for (let x = n; x && !ts.isSourceFile(x); x = x.parent) {
-    if (x.jsDoc?.length) return x.jsDoc.at(-1).getText();
+    if (x.jsDoc?.length) return x.jsDoc.at(-1);
     if (ts.isStatement(x) || ts.isClassElement(x)) break;
   }
-  return '';
+  return null;
 }
 const marca = (doc, nome) => new RegExp(String.raw`(?:^|[\s*])@${nome}(?![\w-])`).test(doc);
 
@@ -153,10 +156,6 @@ function botaoCitado(arquivo, texto, trechos, existe, erro) {
   }
 }
 
-const semCapa = x => {
-  while (x && (ts.isAsExpression(x) || ts.isSatisfiesExpression(x) || ts.isParenthesizedExpression(x))) x = x.expression;
-  return x;
-};
 const ehAtribuicao = n => ts.isBinaryExpression(n.parent) && n.parent.left === n
   && n.parent.operatorToken.kind >= K.FirstAssignment && n.parent.operatorToken.kind <= K.LastAssignment;
 
@@ -236,16 +235,32 @@ function declarados(nos) {
   return n => (lista.get(n.text) ?? []).some(e => n.pos >= e.pos && n.end <= e.end);
 }
 /** `@impuro performance, Date: motivo` → os nomes que a marca libera. */
-const liberados = doc => (/@impuro\s+([\w./@-]+(?:\s*,\s*[\w./@-]+)*)\s*:/.exec(doc)?.[1] ?? '').split(/\s*,\s*/).filter(Boolean);
+const liberados = (doc, m) => (new RegExp(String.raw`@${m}\s+([\w./@-]+(?:\s*,\s*[\w./@-]+)*)\s*:`).exec(doc)?.[1] ?? '').split(/\s*,\s*/).filter(Boolean);
+/** A marca com nome (`@impuro`, `@copia`) na própria declaração ou numa que a contém; guarda em `usadas` o que isentou. */
+const comNome = (m, usadas) => (n, nome) => {
+  for (let x = n; x; x = x.parent) {
+    const doc = docDe(x);
+    if (!marca(doc, m) || !liberados(doc, m).includes(nome)) continue;
+    usadas.add(`${noDoc(x).pos} ${nome}`);
+    return true;
+  }
+  return false;
+};
+/** O que a marca libera e ninguém usou: a exceção morreu e o nome (ou a marca) tem de sair. */
+function sobraNaMarca({ arquivo, texto, nos }, m, usadas, exemplo, erro) {
+  for (const n of nos) for (const d of n.jsDoc ?? []) {
+    if (!marca(d.getText(), m)) continue;
+    const nomes = liberados(d.getText(), m);
+    if (!nomes.length) erro('EXCECAO', arquivo, linhaEm(texto, d.pos), `\`@${m}\` não diz o que libera: escreva \`@${m} ${exemplo}: motivo\``);
+    for (const nome of nomes) if (!usadas.has(`${d.pos} ${nome}`)) erro('EXCECAO', arquivo, linhaEm(texto, d.pos), `\`@${m}\` libera ${nome}, que ${m === 'impuro' ? 'a função não usa' : 'aqui não se repete'}: tire o nome ou a marca`);
+  }
+}
 
 /** PURO: a simulação não importa de fora dela nem usa tela, relógio de parede ou sorteio solto. */
 function pureza({ arquivo, texto, nos }, erro) {
-  const usadas = new Set(), proprio = declarados(nos);
+  const usadas = new Set(), isenta = comNome('impuro', usadas), proprio = declarados(nos);
   const acusa = (n, que, nome = que) => {
-    for (let x = n; x; x = x.parent) {
-      const doc = docDe(x);
-      if (marca(doc, 'impuro') && liberados(doc).includes(nome)) { usadas.add(`${doc} ${nome}`); return; }
-    }
+    if (isenta(n, nome)) return;
     erro('PURO', arquivo, linhaEm(texto, n.getStart()), `a simulação (web/src/sim) usa ${que}: receba o valor de quem chama ou mova para web/src; se for medição sem efeito no jogo, marque a função com \`@impuro ${nome}: motivo\``);
   };
   for (const n of nos) {
@@ -271,12 +286,16 @@ function pureza({ arquivo, texto, nos }, erro) {
     if (p.propertyName === n || proprio(n)) continue;
     acusa(n, n.text);
   }
-  for (const n of nos) for (const d of n.jsDoc ?? []) {
-    if (!marca(d.getText(), 'impuro')) continue;
-    const nomes = liberados(d.getText());
-    if (!nomes.length) erro('EXCECAO', arquivo, linhaEm(texto, d.pos), '`@impuro` não diz o que libera: escreva `@impuro performance: motivo`');
-    for (const nome of nomes) if (!usadas.has(`${d.getText()} ${nome}`)) erro('EXCECAO', arquivo, linhaEm(texto, d.pos), `\`@impuro\` libera ${nome}, que a função não usa: tire o nome ou a marca`);
+  sobraNaMarca({ arquivo, texto, nos }, 'impuro', usadas, 'performance', erro);
+}
+
+/** COPIA: a conta que já existe em outro lugar (`tools/copias.mjs`), com o dono dela. */
+function repetidas(fontes, erro) {
+  const usadas = new Map(fontes.map(f => [f, new Set()]));
+  for (const { f, n, nome, mensagem } of copias(fontes, (f, n, nome) => comNome('copia', usadas.get(f))(n, nome))) {
+    erro('COPIA', f.arquivo, linhaEm(f.texto, n.getStart()), `${mensagem}. Se juntar muda número, imagem ou custo por quadro, marque \`@copia ${nome}: motivo\` na declaração`);
   }
+  for (const f of fontes) sobraNaMarca(f, 'copia', usadas.get(f), 'smoothstep', erro);
 }
 
 /** As marcas de exceção, com motivo, só onde valem; devolve quantas há de cada e os nomes `@soTeste`. */
@@ -294,10 +313,10 @@ function excecoes(fontes, erro) {
       for (const nome of Object.keys(MARCAS)) {
         if (!c.texto.startsWith('/*') || !marca(c.texto, nome)) continue;
         total[nome]++;
-        if (nome === 'soTeste' ? !valem.has(c.pos) : !f.arquivo.startsWith('web/src/sim/')) {
+        if (nome === 'soTeste' ? !valem.has(c.pos) : nome === 'impuro' && !f.arquivo.startsWith('web/src/sim/')) {
           erro('EXCECAO', f.arquivo, linhaEm(f.texto, c.pos), `\`@${nome}\` aqui não isenta nada: ${nome === 'soTeste' ? 'ela vale na declaração exportada do arquivo ou no interruptor' : 'fora de web/src/sim tudo é permitido'}`);
         }
-        const motivo = c.texto.split(new RegExp(String.raw`@${nome}(?![\w-])`))[1].replace(/\*\/$/, '').replace(/\n\s*\*/g, ' ').replace(nome === 'impuro' ? /^[\s\w.,/@-]*:/ : '', '').trim();
+        const motivo = c.texto.split(new RegExp(String.raw`@${nome}(?![\w-])`))[1].replace(/\*\/$/, '').replace(/\n\s*\*/g, ' ').replace(nome === 'soTeste' ? '' : /^[\s\w.,/@-]*:/, '').trim();
         if (motivo.split(/\s+/).length < 3) erro('EXCECAO', f.arquivo, linhaEm(f.texto, c.pos), `\`@${nome}\` sem motivo: escreva por que ${MARCAS[nome]} e mesmo assim fica`);
       }
     }
@@ -332,13 +351,14 @@ export function verificar(arquivos, teto = TETO) {
   }
   chaves(fontes, abertos.filter(f => f.arquivo.startsWith('tools/')), erro);
   for (const f of fontes) if (f.arquivo.startsWith('web/src/sim/')) pureza(f, erro);
+  repetidas(fontes, erro);
   const { total, soTeste } = excecoes(fontes, erro);
   for (const m of Object.keys(MARCAS)) {
     if (total[m] === teto[m]) continue;
     erro('TETO', 'tools/codigo.mjs', 1, `${total[m]} exceções \`@${m}\`, teto ${teto[m]}: ${total[m] > teto[m]
       ? 'tire a exceção nova, ou suba o TETO para o diff mostrar' : 'baixe o TETO para o total de agora'}`);
   }
-  return { erros, soTeste, total };
+  return { erros, soTeste, total, repetidos: numerosRepetidos(fontes) };
 }
 
 /**
@@ -445,14 +465,22 @@ export function carregar(raiz) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const raiz = path.resolve(process.argv[2] ?? RAIZ);
+    const [alvo] = process.argv.slice(2);
+    const raiz = path.resolve(alvo && alvo !== '--utilitarios' ? alvo : RAIZ);
+    if (alvo === '--utilitarios') {
+      const fontes = [...carregar(raiz)].filter(([f]) => /^web\/src\/.*\.ts$/.test(f)).map(([f, t]) => abrir(f, t));
+      console.log(oferta(fontes).join('\n'));
+      console.log('\nnúmeros compridos em mais de um arquivo (só aviso):');
+      for (const { valor, onde } of numerosRepetidos(fontes)) console.log(`  ${valor}: ${onde.join(', ')}`);
+      process.exit(0);
+    }
     const voltas = Promise.all([knip(raiz, false), knip(raiz, true)]);
     voltas.catch(() => {}); // Rejeição tratada no `await`, abaixo; aqui só não derruba antes.
-    const { erros, soTeste, total } = verificar(carregar(raiz));
+    const { erros, soTeste, total, repetidos } = verificar(carregar(raiz));
     erros.push(...configDoKnip(fs.readFileSync(path.join(raiz, 'web/knip.json'), 'utf8'), fs.readdirSync(path.join(raiz, 'web'))));
     erros.push(...morto(...await voltas, soTeste));
     for (const e of erros) console.error(`${e.arquivo}:${e.linha}: [${e.regra}] ${e.mensagem}`);
-    console.log(`código: ${erros.length} erro(s); exceções: ${Object.entries(total).map(([m, n]) => `@${m} ${n}`).join(', ')}`);
+    console.log(`código: ${erros.length} erro(s); exceções: ${Object.entries(total).map(([m, n]) => `@${m} ${n}`).join(', ')}; aviso: ${repetidos.length} números de hash repetidos (\`--utilitarios\` os lista)`);
     process.exitCode = erros.length ? 1 : 0;
   } catch (e) {
     console.error(`código: não foi possível verificar: ${e.message}`);

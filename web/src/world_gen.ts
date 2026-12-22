@@ -39,11 +39,11 @@ interface TerrenoVisual {
  * O tipo `Terreno` da sim só guarda altura/andável, então a leitura das cores
  * é feita aqui, com um par de reserva para um mapa que use outro símbolo.
  */
-const TERRENOS = terrenosJson as unknown as Record<string, TerrenoVisual | string>;
+const VISUAL_DOS_TERRENOS = terrenosJson as unknown as Record<string, TerrenoVisual | string>;
 const COR_RESERVA: [string, string] = ['#4f9a45', '#5cab51'];
 
 export function coresDe(chave: string): [string, string] {
-  const def = TERRENOS[chave];
+  const def = VISUAL_DOS_TERRENOS[chave];
   if (def && typeof def === 'object' && Array.isArray(def.cores) && def.cores.length >= 2) {
     return [def.cores[0], def.cores[1]];
   }

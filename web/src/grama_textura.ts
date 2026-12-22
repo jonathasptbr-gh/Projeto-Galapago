@@ -32,7 +32,7 @@
  * Quem desenha os cartões é `grama_view.ts` (`geometriaCartao`), e a prova da
  * arte está em `tests/chao_estilo.test.ts`.
  */
-import { hexParaRgb as hex } from './sim/cor';
+import { hexParaRgb as hex, misturarRgb } from './sim/cor';
 import { sorteio } from './sim/rng';
 
 /** Lado da textura em pixels (quadrada, potência de dois: mipmap sem dor). */
@@ -234,7 +234,10 @@ export function arbustoFica(rho: number): number {
   const [a, b] = ARBUSTO_BORDA;
   if (rho <= a) return 1;
   const t = Math.min(1, (rho - a) / (b - a));
-  // Suave nas duas pontas: o miolo emenda na borda e as pontas soltas não cortam seco.
+  /**
+   * Suave nas duas pontas: o miolo emenda na borda e as pontas soltas não cortam seco.
+   * @copia smoothstep: a multiplicação em outra ordem muda o último bit, e a folha que sai do sorteio.
+   */
   return 1 - (1 - ARBUSTO_BORDA_FICA) * t * t * (3 - 2 * t);
 }
 /** RT2: o miolo cheio — semieixos x, y e o centro y (px) da elipse e as folhas soltas nela. */
@@ -277,10 +280,6 @@ export interface TexturaBeira {
 }
 
 type Cor = readonly [number, number, number];
-
-function misturaCor(a: Cor, b: Cor, t: number): Cor {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
 
 export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   const L = BEIRA_LADO;
@@ -342,7 +341,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       const t = i / passos, u = 1 - t;
       const x = u * u * a[0] + 2 * u * t * c[0] + t * t * b[0];
       const y = u * u * a[1] + 2 * u * t * c[1] + t * t * b[1];
-      disco(col, x, y, Math.max(0.55, (w0 + (w1 - w0) * t) / 2), misturaCor(cor0, cor1, t));
+      disco(col, x, y, Math.max(0.55, (w0 + (w1 - w0) * t) / 2), misturarRgb(cor0, cor1, t));
     }
   };
 
@@ -421,7 +420,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       traco(1, [tx, ty], [tx + Math.cos(a) * comp * 0.6, ty + comp * 0.25], [fx, fy], 3.6, 1.8, bractea, bracteaPonta);
     }
     for (let j = 0; j < 7; j++) {
-      disco(1, tx + (r() - 0.5) * 9, ty + 1 + r() * 5, 2.6 + r() * 1.6, misturaCor(ferrugem, ocre, r()));
+      disco(1, tx + (r() - 0.5) * 9, ty + 1 + r() * 5, 2.6 + r() * 1.6, misturarRgb(ferrugem, ocre, r()));
     }
   }
 
@@ -439,7 +438,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     for (const { cx, cy, r: raio } of discos) {
       folhas.push({ col, cx, cy, r: raio });
       const corte = rN() * Math.PI * 2;
-      const cor = misturaCor(folhaN, folhaClara, rN() * 0.6);
+      const cor = misturarRgb(folhaN, folhaClara, rN() * 0.6);
       // Folha redonda com o corte em V (~35°) do centro até a borda.
       for (let y = Math.max(0, Math.floor(cy - raio)); y <= Math.min(L - 1, Math.ceil(cy + raio)); y++) {
         for (let x = Math.max(1, Math.floor(cx - raio)); x <= Math.min(L - 2, Math.ceil(cx + raio)); x++) {
@@ -502,7 +501,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       const fx = ramo.cx + Math.cos(a) * rho, fy = ramo.cy + Math.sin(a) * rho;
       traco(4, [ramo.cx, ramo.cy], [(ramo.cx + fx) / 2, (ramo.cy + fy) / 2], [fx, fy], 1.6, 1.2, peciolo, peciolo);
       const t = rA();
-      const cor = t < 0.3 ? misturaCor(agriaoEscuro, agriaoVivo, rA()) : misturaCor(agriaoVivo, agriaoClaro, rA() * 0.8);
+      const cor = t < 0.3 ? misturarRgb(agriaoEscuro, agriaoVivo, rA()) : misturarRgb(agriaoVivo, agriaoClaro, rA() * 0.8);
       disco(4, fx, fy, rf, cor);
       folhas.push({ col: 4, cx: fx, cy: fy, r: rf });
       // Um brilho na folhinha (a luz na folha lisa).
@@ -527,7 +526,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     const rumo = rF() * Math.PI;
     const cs = Math.cos(rumo), sn = Math.sin(rumo);
     const cor = tonsFolha[Math.floor(rF() * tonsFolha.length)];
-    const ner = misturaCor(cor, hex('#e0c890'), 0.35);
+    const ner = misturarRgb(cor, hex('#e0c890'), 0.35);
     for (let y = Math.max(0, Math.floor(cy - comp)); y <= Math.min(L - 1, Math.ceil(cy + comp)); y++) {
       for (let x = Math.max(1, Math.floor(cx - comp)); x <= Math.min(L - 2, Math.ceil(cx + comp)); x++) {
         const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
@@ -581,7 +580,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       // O lado de cima do cacho mais claro (a luz vem de cima).
       const luz = Math.min(1, alto * 0.7 + 0.35 * (fy > ccy ? 1 : 0) * r() + r() * 0.2);
       const menor = rho > ARBUSTO_BORDA[0] ? 1 - 0.35 * Math.min(1, (rho - ARBUSTO_BORDA[0]) / (ARBUSTO_BORDA[1] - ARBUSTO_BORDA[0])) : 1;
-      disco(col, fx, Math.min(L - 4, fy), raio * menor, misturaCor(fBase, fTopo, luz));
+      disco(col, fx, Math.min(L - 4, fy), raio * menor, misturarRgb(fBase, fTopo, luz));
     };
     for (let c = 0; c < nC; c++) {
       const a = (c / nC) * Math.PI * 2 + r() * 0.5, d = 0.25 + 0.75 * Math.sqrt(r());

@@ -21,7 +21,7 @@ export interface BeiraComReflexo {
 }
 
 /** Água a partir desta profundidade (m) conta como espelho. */
-const FUNDO_MIN = 0.05;
+const FUNDO_ESPELHO = 0.05;
 
 /**
  * A árvore mais perto de (`x`, `z`), até `raio` m, com a água começando a até
@@ -40,7 +40,7 @@ export function beiraComReflexo(
   const l = Math.hypot(cam.x, cam.z);
   if (!(l > 1e-6)) return null;
   const cx = cam.x / l, cz = cam.z / l;
-  const molhado = (a: PontoXZ, k: number): boolean => profundidade(a.x + cx * k, a.z + cz * k) >= FUNDO_MIN;
+  const molhado = (a: PontoXZ, k: number): boolean => profundidade(a.x + cx * k, a.z + cz * k) >= FUNDO_ESPELHO;
   const perto = arvores
     .map((a) => ({ a, d2: (a.x - x) ** 2 + (a.z - z) ** 2 }))
     .filter((p) => p.d2 <= raio * raio)

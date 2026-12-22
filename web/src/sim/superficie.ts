@@ -30,7 +30,7 @@
  * `PADRAO` abaixo repete os MESMOS valores, no padrão de `sim/agua.ts`.
  */
 
-import { fracao, numero, positivo, registro, secao, taxa } from './cfg';
+import { finito, fracao, numero, positivo, registro, secao, taxa } from './cfg';
 import type { EstadoClima } from './clima';
 import { X0, Z0 } from './natureza';
 import { clamp, clamp01, smoothstep } from './rng';
@@ -210,7 +210,7 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
   if (vindos) {
     for (const chave of Object.keys(vindos)) {
       const v = vindos[chave];
-      if (typeof v === 'number' && Number.isFinite(v)) simbolos[chave] = clamp01(v);
+      if (finito(v)) simbolos[chave] = clamp01(v);
     }
   }
 

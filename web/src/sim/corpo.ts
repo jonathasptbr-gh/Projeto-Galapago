@@ -44,6 +44,7 @@ import {
   rotated,
   sub,
   v2,
+  TAU,
   wrapPi,
 } from './vec';
 import { Rng, smoothstep } from './rng';
@@ -72,7 +73,6 @@ import {
   tNoEixo,
 } from './contato';
 
-const TAU = Math.PI * 2;
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
 const PASSO_TERRENO = 4;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });

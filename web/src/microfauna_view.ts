@@ -6,7 +6,7 @@ import {
 import { luzDaAgua } from './agua_relevo_view';
 import { subirAte } from './subir_atributo';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
-import { GLSL_BICHO_ANIMA, anel, desenharRato, novaMalhaBicho, poseDoBicho, viradoParaFora, COMPRIMENTO_BICHO, type Estacao } from './bichos_forma';
+import { GLSL_BICHO_ANIMA, anel, desenharRato, facesDoIcosaedro, novaMalhaBicho, poseDoBicho, viradoParaFora, COMPRIMENTO_BICHO, type Estacao } from './bichos_forma';
 import { clamp01, smoothstep } from './sim/rng';
 import type { V3 } from './sim/v3';
 
@@ -318,14 +318,7 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
     }
   };
 
-  // Corpo mínimo (o de antes): icosaedro de raio 1.
-  const ico = new THREE.IcosahedronGeometry(1, 0);
-  const ip = ico.getAttribute('position');
-  for (let i = 0; i < ip.count; i += 3) {
-    const v = (k: number): V3 => [ip.getX(i + k), ip.getY(i + k), ip.getZ(i + k)];
-    tri(v(0), v(1), v(2), [0, 0, 0], PARTE.ico, TOM.dorso);
-  }
-  ico.dispose();
+  for (const [a, b, c] of facesDoIcosaedro()) tri(a, b, c, [0, 0, 0], PARTE.ico, TOM.dorso);
 
   // Pássaro: +x à frente, y para cima, o pé em y = 0.
   const Y = Y_AVE;
@@ -359,9 +352,11 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
   const c1: V3 = [-0.26, 0.05 + Y, 0.035], c2: V3 = [-0.26, 0.05 + Y, -0.035], c3: V3 = [-0.5, 0.08 + Y, -0.085], c4: V3 = [-0.5, 0.08 + Y, 0.085];
   tri(c1, c2, c3, [-0.38, 0, 0], PARTE.corpo, TOM.asa);
   tri(c1, c3, c4, [-0.38, 0, 0], PARTE.corpo, TOM.asa);
+  /** O ponto do lado esquerdo (+1) ou direito (−1): o desenho é espelhado em z. */
+  const noLado = (lado: number) => (v: V3): V3 => [v[0], v[1], v[2] * lado];
   // Asas: aberta (posição) e fechada no flanco (alternativa); o ombro é a mancha de quem a tem ali.
   for (const lado of [1, -1]) {
-    const z = (v: V3): V3 => [v[0], v[1], v[2] * lado];
+    const z = noLado(lado);
     const yw = ASA_Y;
     const ab = { rf: z([0.1, yw, ASA_Z]), rb: z([-0.13, yw, ASA_Z]), tb: z([-0.17, yw, 0.5]), tf: z([0, yw, 0.52]) };
     const fe = { rf: z([0.08, 0.1 + Y, 0.155]), rb: z([-0.12, 0.11 + Y, 0.15]), tb: z([-0.36, 0.06 + Y, 0.07]), tf: z([-0.1, -0.02 + Y, 0.16]) };
@@ -421,7 +416,7 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
     tri(d.r1, d.c1, d.c2, m, PARTE.pernas, t, [e.r1, e.c1, e.c2]);
   };
   for (const lado of [1, -1]) {
-    const z = (v: V3): V3 => [v[0], v[1], v[2] * lado];
+    const z = noLado(lado);
     // Olho saltado: pirâmide de base quadrada no alto da cabeça; a face de fora escura (a pupila).
     const ex = 0.24, ey = 0.23, ez = 0.13, r = 0.068;
     const base: V3[] = [z([ex + r, ey, ez]), z([ex, ey, ez + r]), z([ex - r, ey, ez]), z([ex, ey, ez - r])];
@@ -635,6 +630,7 @@ export function poseDoPassaro(
   const s = t / 1.6 + fase * 7, k = Math.floor(s), u = s - k;
   const alvo = (i: number): number => 0.9 * Math.sin(i * 2.39 + fase * 11);
   const w = Math.min(1, u / 0.15);
+  /** @copia smoothstep: a multiplicação em outra ordem muda o último bit da pose. */
   const cabeca = abre > 0.5 ? 0 : alvo(k - 1) + (alvo(k) - alvo(k - 1)) * w * w * (3 - 2 * w);
   // Bicada: duas bicadas a cada 2,5–4 s, só no chão e pousado. R18c: com a sim dizendo, bica
   // seguido enquanto procura (a cada ~0,9–1,4 s) e não bica no resto.

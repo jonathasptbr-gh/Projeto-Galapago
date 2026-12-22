@@ -71,5 +71,3 @@ Não é fila: revê-se quando uma camada fecha; retoque de gosto vai para o item
 | DS13 | espécies novas de sub-bosque, além das que existem (adiado no FL1) | flora |
 | DS14 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
 | DS15 | canal de teste separado do jogo publicado, para o operador ver uma mudança antes de ela ir ao ar | publicação |
-| DS16 | a área guardada da sombra não tem teste que a prenda | testes |
-| DS17 | a guarda das preferências (`localStorage`) não vê a chamada escrita em duas linhas | testes |

@@ -27,7 +27,7 @@ import microJson from '../../../dados/microfauna.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01, smoothstep } from './rng';
 import {
-  DEFS_REACAO, FogoPerto, empurrarDeriva, fugaDoAbalo, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro,
+  DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, fugaDoAbalo, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro,
 } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
@@ -322,7 +322,6 @@ function* juncoEmPartes(m: MundoMicro, x: number, z: number, raio: number): Busc
 }
 
 const SAL = 0xe3d0;
-const ZERO = { x: 0, z: 0 } as const;
 const NENHUM: readonly string[] = [];
 const ang = (h: number): number => h * Math.PI * 2;
 
@@ -609,7 +608,7 @@ export class Microfauna {
           if (forte > 0) this.voar(b, b.x - w.x, b.z - w.z);
         }
       } else if (b.der) {
-        passoDaDeriva(b.der, ZERO, dt);
+        passoDaDeriva(b.der, SEM_VENTO, dt);
         if (b.estado === 'livre') {
           b.x = b.casaX + b.der.ox;
           b.z = b.casaZ + b.der.oz;

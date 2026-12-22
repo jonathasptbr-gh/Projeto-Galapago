@@ -205,11 +205,6 @@ export const estadoCacheSombra = {
   faixaYMax: [Infinity, -Infinity] as [number, number],
   /** ms de JS da conferência no último remendo. */
   msConferir: 0,
-  /**
-   * Modo de comparação: o passe faz o caminho de antes sem tocar no cache.
-   * @soTeste nada no jogo o liga; o teste confere que o modo não estraga o mapa guardado.
-   */
-  referencia: false,
   /** AC2: o mapa guardado está preso ao mundo; faixas desenhadas, texels delas e a região desenhada (`[x0, y0, x1, y1]`). */
   mundo: false,
   faixas: 0,

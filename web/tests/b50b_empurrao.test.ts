@@ -93,8 +93,7 @@ const doSopro = (d: Float32Array, x: number, z: number): Parcela[] => {
 };
 const soproNaCopa = (d: Float32Array, x: number, z: number, ponta: number): { x: number; z: number } =>
   parte(doSopro(d, x, z), ponta);
-const batidaNaCopa = (d: Float32Array, x: number, z: number, ponta: number): { x: number; z: number } =>
-  parte(parcelasDaBatida(d, x, z), ponta);
+const batidaNaCopa = (d: Float32Array, ponta: number): { x: number; z: number } => parte(parcelasDaBatida(d), ponta);
 
 describe('B50b — sopro do bote e do pulo, e a batida: as pontas antes do tronco', () => {
   it('no sopro, a ponta sai antes do tronco, chegam juntos ao pico e voltam juntos', () => {
@@ -128,8 +127,8 @@ describe('B50b — sopro do bote e do pulo, e a batida: as pontas antes do tronc
     for (let i = 0; i < 6 / QUADRO; i++) {
       passoDasBatidas(lista, QUADRO);
       dadosDaBatida(d, lista);
-      tronco.push(batidaNaCopa(d, 1, 0, 0).x);
-      ponta.push(batidaNaCopa(d, 1, 0, 1).x);
+      tronco.push(batidaNaCopa(d, 0).x);
+      ponta.push(batidaNaCopa(d, 1).x);
     }
     const tt = tempos(tronco);
     const tp = tempos(ponta);
@@ -145,9 +144,9 @@ describe('B50b — sopro do bote e do pulo, e a batida: as pontas antes do tronc
     passoDasBatidas(lista, 0.6);
     const b = new Float32Array(8 * BATIDA_VAGAS);
     dadosDaBatida(b, lista);
-    const e = empurraoDasParcelas([...parcelasDaBatida(b, 11.5, 12), ...doSopro(sopro(1.2), 11.5, 12)]);
+    const e = empurraoDasParcelas([...parcelasDaBatida(b), ...doSopro(sopro(1.2), 11.5, 12)]);
     const so = soproNaCopa(sopro(1.2), 11.5, 12, 0);
-    const ba = batidaNaCopa(b, 11.5, 12, 0);
+    const ba = batidaNaCopa(b, 0);
     expect(e.tronco.z).toBeCloseTo(so.z + ba.z, 6);
   });
 });
