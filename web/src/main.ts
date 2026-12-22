@@ -34,7 +34,7 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
+import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { encontroRioLago, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -1288,7 +1288,10 @@ function indiceAguaEm(x: number, z: number): number {
  * precipitação do clima, rastro da criatura pela água onde ela está e anéis nas
  * rochas/troncos da margem mais perto dela (listas que a janela já tem).
  * A5b: o rastro vira epicentros fixos no mapa (`avancarRastroAgua`), no mesmo
- * relógio da água (`time`), e o contato parado usa os pés do modelo.
+ * relógio da água (`time`), e o contato parado usa os pés do modelo. MAIN-01: na
+ * pausa o rastro e os respingos ficam na idade em que estavam (`atrasoRastro`).
+/** Segundos que o relógio da água andou com o jogo pausado: o rastro não os viveu. */
+let atrasoRastro = 0;
  */
 let historicoAgua = criarRastroAgua();
 let ultimosObstaculosAgua: readonly ObstaculoAgua[] = [];
@@ -1471,18 +1474,23 @@ function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoAgua[] {
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
 let atacavaNaAgua = false;
-function atualizarFluidez(): void {
+function atualizarFluidez(dt: number, pausa: boolean): void {
+  if (pausa) atrasoRastro += dt;
+  const tempoRastro = time - atrasoRastro;
   let criatura: FluidezQuadro['criatura'] = null;
   let obstaculos: ObstaculoAgua[] = [];
   let patas: number[] | undefined;
   if (corpo) {
     const { x, z } = paraCena(corpo.pos);
-    const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
-    // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
-    const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
-    const [correnteX, correnteZ] = correnteVisualEm(x, z);
-    historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: time, profundidade, correnteX, correnteZ,
-      dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
+    if (!pausa) {
+      const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
+      // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
+      const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
+      const [correnteX, correnteZ] = correnteVisualEm(x, z);
+      historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoRastro, profundidade, correnteX, correnteZ,
+        dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
+      atacavaNaAgua = !!corpo.ataque;
+    }
     const r = historicoAgua.contato;
     atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
@@ -1496,24 +1504,25 @@ function atualizarFluidez(): void {
       contatoCorpo.y = pataMundo.y - 0.14;
       superficieRespingo(contatoCorpo);
     }
-    respingosAgua.simulacao.atualizar({ tempo: time, x, z,
+    if (!pausa) respingosAgua.simulacao.atualizar({ tempo: tempoRastro, x, z,
       andando: corpo.emDeslocamento() && !corpo.ataque,
       noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
       contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined }, PERFIS[qualidade].respingosAgua);
     const n = obstaculosDoPerfilAgua();
     if (n > 0 && cenaJanela) obstaculos = obstaculosDoQuadro(obstaculosDoRastro(cenaJanela.obstaculosAgua()), x, z, n);
   }
-  pulsoAgua = false;
+  if (!pausa) pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
+  const doRastro = adiarEpicentros(historicoAgua.epicentros, atrasoRastro);
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
   // lista, como a ondulação ANTIGA do animal (no máximo 4, sobre o rastro mais velho dela).
   const ondasMicro = microfauna?.ondas(time) ?? [];
   const epicentros = ondasMicro.length
-    ? historicoAgua.epicentros.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
-    : historicoAgua.epicentros;
+    ? doRastro.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
+    : doRastro;
   atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
-  respingosAgua.atualizar(time, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
+  respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
 }
 
@@ -3959,8 +3968,8 @@ function loop(now: number): void {
   // `agua` (`agua_passo`, `agua_pocas`), para o registro dizer onde pesou.
   tEtapaAgua = performance.now();
   const eventosCorpo = corpo.drenarEventos();
-  // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro.
-  pulsoAgua = eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
+  // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro (na pausa, no primeiro depois dela).
+  pulsoAgua ||= eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
   // E1b: o pulo gasta sede; cada habilidade gasta fome e não sai com ela zerada.
   sobrevivencia.eventosCorpo(eventosCorpo);
   // E2b: o bote solta o vento (se ligado no seletor; gasta fome).
@@ -4013,8 +4022,8 @@ function loop(now: number): void {
   }
   desempenho.marca(F.acoes);
   tEtapaAgua = performance.now();
-  rastroDeAgua(dt);
-  aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
+  if (!pausa) rastroDeAgua(dt);
+  aguaAcc = Math.min(aguaAcc + (pausa ? 0 : dt), 1 / 10);
   let passosAgua = 0;
   while (aguaAcc >= 1 / 30 && passosAgua < 3) {
     if (agua) {
@@ -4030,7 +4039,7 @@ function loop(now: number): void {
   etapaAgua(E.agua_passo);
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
-    pocas.atualizar(agua, mapaJanela, dt,
+    pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
       regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura));
   }
   // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
@@ -4076,7 +4085,7 @@ function loop(now: number): void {
       et.estacao,
       climaAgora,
       dtJogo,
-      dt,
+      pausa ? 0 : dt,
       world.sunDir,
       ceu.luzBrilho,
       fracaoDoAno(et)
@@ -4226,7 +4235,7 @@ function loop(now: number): void {
   }
   const tFluidez = performance.now();
   desempenho.etapa(E.agua_luz, tFluidez - tLuzAgua);
-  atualizarFluidez();
+  atualizarFluidez(dt, pausa);
   desempenho.etapa(E.agua_fluidez, performance.now() - tFluidez);
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
@@ -4612,7 +4621,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       return p ? arvoresDeFrutoPerto(p.x, p.z, raio).map((a) => ({ chave: a.chave, x: a.x, z: a.z })) : [];
     },
     // Os obstáculos do último quadro (cápsula e correnteza) e os epicentros do rastro.
-    rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time }),
+    rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time - atrasoRastro }),
     // B45: a profundidade e a correnteza num ponto de mundo (captura das cenas de rastro).
     profundidadeAgua: (x: number, z: number) => profundidadeAguaEm(x, z),
     correnteAgua: (x: number, z: number) => correnteVisualEm(x, z),
