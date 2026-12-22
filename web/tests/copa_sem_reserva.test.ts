@@ -30,7 +30,7 @@ import { COPAS_CLASSICAS, lerComCopas } from './copas_classicas';
  * tronco, frutos e flores) é o MESMO de antes, bit a bit.
  */
 
-const oficina = await import(/* @vite-ignore */ String('../../tools/flora/copa_resumo.mjs'));
+const oficina = await import(/* @vite-ignore */ new URL('../../tools/flora/copa_resumo.mjs', import.meta.url).href);
 const ler = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'));
 
 /** O asset como o jogo o monta (\`carregarFloraDetalhada\` + \`carregarFloraF1\`, sem o estilo). */

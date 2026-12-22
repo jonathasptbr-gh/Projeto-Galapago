@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 import especiesJson from '../../dados/flora_especies.json';
 
 // Import dinâmico: a oficina é .mjs sem tipos.
-const cli = await import(/* @vite-ignore */ String('../../tools/flora/cli.mjs'));
-const cliF1 = await import(/* @vite-ignore */ String('../../tools/flora/cli-f1.mjs'));
+const cli = await import(/* @vite-ignore */ new URL('../../tools/flora/cli.mjs', import.meta.url).href);
+const cliF1 = await import(/* @vite-ignore */ new URL('../../tools/flora/cli-f1.mjs', import.meta.url).href);
 
 type Malha = { v: number[]; c: string[]; tri: number; p?: number[]; n?: number[] };
 const malhas: Record<string, Malha> = {};
