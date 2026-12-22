@@ -1,0 +1,11 @@
+import { base, assentar, ir } from './base.mjs';
+const [sem='7',X='208',Z='176',px='228',pz='200']=process.argv.slice(2);
+const j = await base({semente:+sem, q:`x=${X}&z=${Z}`});
+await j.ev(()=>{__GALAPAGO__.tempo.pularPara({estacao:1,diaDaEstacao:10,hora:12});__GALAPAGO__.clima.forcar('limpo');relogio(false)});
+const v=()=>j.ev(()=>{const r={};__GALAPAGO__.scene.traverse(o=>{if(o.isMesh&&/cart|tufo|flore|flora/.test(o.name)&&!/pre/.test(o.name)){const k=o.name.replace(/:.*/,'');r[k]??=[0,0,0];r[k][0]++;r[k][1]+=o.count??0;let p=o,vis=true;while(p){vis&&=p.visible;p=p.parent}if(vis)r[k][2]++}});return JSON.stringify([onde(),r])});
+console.log(await v());
+await assentar(j,2000);
+if(px){await ir(j,+px,+pz);await assentar(j,3000);} console.log(await v());
+await j.ev(()=>{const A=aqui({h:18.75}); foto('b0',A); foto('b1',{...A,h:9});});
+await j.salvar('barren0','b0');await j.salvar('barren1','b1'); console.log(j.erros);
+await j.fechar(); process.exit(0);

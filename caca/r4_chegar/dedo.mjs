@@ -1,0 +1,28 @@
+// Toque real (CDP): um dedo desenha até um alvo do mapa e solta. Mede 12 s de jogo de verdade.
+// node dedo.mjs <semente> arvore|ponte|caido <quantos>   ESPERADO: ela para em até ~3 s depois do dedo sair.
+import { abrir } from '../r2_sequencias/base.mjs';
+const [sem = 42, alvo = 'arvore', N = 6, pular = 0] = process.argv.slice(2);
+const j = await abrir({ semente: +sem, largura: 240, altura: 480 }); await j.passar(300);
+const plano = await j.ev(([alvo, N, pular]) => { const g = __GALAPAGO__, c = g.corpo, m = g.mundo, P = 32; c._autoEspera = 1e9;
+  const vistos = new Set(), orig = c._raioContato; c._raioContato = function (mm, k, l) { vistos.add(k); return orig.call(c, mm, k, l); };
+  c._mundoDoPasso(m); for (let y = 2; y < m.alturaGrade - 2; y++) for (let x = 2; x < m.largura - 2; x++) c._cortarContato(m, { x: x * 32, y: y * 32 }, { x: x * 32 + 32, y: y * 32 + 32 }); delete c._raioContato;
+  const cols = [...vistos], meio = (k) => ({ x: (k.a.x + k.b.x) / 2, y: (k.a.y + k.b.y) / 2 }), O = g.origem; const W = (p) => [p.x / P + O.x, p.y / P + O.y]; const out = [];
+  const dentro = (p) => p.x > 14 * P && p.y > 14 * P && p.x < (m.largura - 14) * P && p.y < (m.alturaGrade - 14) * P;
+  let st = 5; const R = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
+  if (alvo === 'ponte') { const ps = cols.filter((k) => k.ponte && dentro(meio(k))); for (let i = 0; i < 60 && ps.length; i++) { const k = ps[i % ps.length], u = .3 + R() * .4, s = R() < .5 ? 1 : -1, e = Math.atan2((k.b.y - k.a.y) * s, (k.b.x - k.a.x) * s), de = { x: k.a.x + (k.b.x - k.a.x) * u, y: k.a.y + (k.b.y - k.a.y) * u }; let h = e + (R() * 2 - 1) * 1.4, p = { ...de }; const via = []; for (let q = 0; q < 30; q++) { h += Math.atan2(Math.sin(e - h), Math.cos(e - h)) * .3; p = { x: p.x + Math.cos(h) * .15 * P, y: p.y + Math.sin(h) * .15 * P }; if (q % 2) via.push(W(p)); } out.push({ de: W(de), via, sol: W(meio(k)), r: k.raio / P }); } }
+  else for (let vez = 0; vez < (alvo === 'caido' ? 6 : 1); vez++) for (const k of cols) { if (k.tipo !== alvo && !(alvo === 'caido' && k.tipo === 'tronco' && !k.ponte && k.altura > .12) || !dentro(meio(k))) continue; const u = alvo === 'caido' ? .2 + R() * .6 : .5, f = { x: k.a.x + (k.b.x - k.a.x) * u, y: k.a.y + (k.b.y - k.a.y) * u }; for (let t = 0; t < 12; t++) { const a = R() * 6.283, de = { x: f.x + Math.cos(a) * 3.2 * P, y: f.y + Math.sin(a) * 3.2 * P }; if (cols.some((o) => o !== k && [0, .25, .5, .75, 1].some((v) => Math.hypot(o.a.x - de.x - (f.x - de.x) * v, o.a.y - de.y - (f.y - de.y) * v) < (alvo === 'caido' ? .5 : 1.3) * P))) continue; const via = []; for (let q = 1; q <= 14; q++) via.push(W({ x: de.x + (f.x - de.x) * q / 14, y: de.y + (f.y - de.y) * q / 14 })); out.push({ de: W(de), via, sol: W(f), r: k.raio / P }); break; } }
+  return out.slice(pular, pular + N); }, [alvo, +N, +pular]);
+let ruins = 0;
+for (const p of plano) {
+  await j.ev((de) => { const g = __GALAPAGO__, c = g.corpo; c.cancelarRota(); c._naPonte = null; c._ponteSaida = null; c.pos = { x: (de[0] - g.origem.x) * 32, y: (de[1] - g.origem.y) * 32 }; c._autoEspera = 1e9; }, p.de); await j.passar(1500);
+  let x = 120, y = 330; await j.toque('touchStart', [[x, y, 1]]); await j.passar(17);
+  for (const v of p.via) for (let k = 0; k < 6; k++) {
+    const d = await j.ev((v) => { const g = __GALAPAGO__, c = g.corpo, cam = g.rig.camera, V = g.world.wolf.root.position; const l = c.traco.length && c.emRota() ? c.traco[c.traco.length - 1] : c.pos; const de = [l.x / 32 + g.origem.x, l.y / 32 + g.origem.y];
+      const pj = (a) => { const q = V.clone(); q.set(a[0] - g.origem.x, V.y, a[1] - g.origem.y).project(cam); return [(q.x + 1) * 120, (1 - q.y) * 240]; }; const a = pj(de), b = pj(v); return { d: [b[0] - a[0], b[1] - a[1]], m: Math.hypot(v[0] - de[0], v[1] - de[1]) }; }, v);
+    if (d.m < .12) break; const L = Math.hypot(...d.d), f = Math.min(1, 25 / L) * .5; x += d.d[0] * f; y += d.d[1] * f; if (x < 5 || x > 235 || y < 60 || y > 475) break; await j.toque('touchMove', [[x, y, 1]]); await j.passar(17); }
+  const fim = await j.ev(() => { const c = __GALAPAGO__.corpo, o = __GALAPAGO__.origem, l = c.traco.at(-1); return l && [l.x / 32 + o.x, l.y / 32 + o.y]; }); await j.toque('touchEnd', [[x, y, 1]]);
+  const s = await j.amostrar(12000); let and = 0, giraOlhar = 0; s.forEach((q, i) => { if (i > s.length - 300) giraOlhar += Math.abs(Math.atan2(Math.sin(q[2] - s[i - 1][2]), Math.cos(q[2] - s[i - 1][2]))) * 57.3; }); let tp = 12, vira = 0, ant = null; s.forEach((q, i) => { if (i) { const dx = q[0] - s[i - 1][0], dy = q[1] - s[i - 1][1], d = Math.hypot(dx, dy); and += d; if (d > .002) { const h = Math.atan2(dy, dx); if (ant !== null && Math.cos(h - ant) < -.5) vira++; ant = h; } } if (q[3] === 0 && tp === 12) tp = i / 60; });
+  const u = s[Math.min(s.length - 1, Math.round(tp * 60) + 40)], v = s.at(-300); const mal = tp > 4 || (tp < 12 && Math.hypot(u[0] - fim[0], u[1] - fim[1]) > 1.6); ruins += mal; const D = (a, b) => a && b ? +Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(2) : null;
+  console.log(mal ? 'RUIM' : 'ok  ', 'raio', p.r.toFixed(2), '| fim do traço a', D(fim, p.sol), 'm do sólido | rota acabou em', tp === 12 ? 'NUNCA (12 s)' : tp.toFixed(1) + ' s', '| andou', and.toFixed(1), 'm | viradas de meia-volta', vira, '| parou a', D(u, fim), 'm do fim | clipe', await j.ev(() => __GALAPAGO__.world.wolf.faseMarcha().clipe), '| emRota', s.at(-1)[3], 'corpo girou nos 5 s finais', Math.round(giraOlhar), 'graus,', 'desloc 5 s finais', D(s.at(-1), v));
+}
+console.log(`ESPERADO 0 traços com a rota viva 4 s depois de soltar ou parada a mais de 1,6 m do fim; OBTIDO ${ruins} de ${plano.length}`, j.erros); await j.fechar(); process.exit(0);

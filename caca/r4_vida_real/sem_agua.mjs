@@ -1,0 +1,9 @@
+// Existe água na janela em volta do lugar? A pé alcançável?
+import { abrir, instalar, save } from './ap.mjs';
+const [sem, x, z] = process.argv.slice(2).map(Number);
+const ox = Math.floor((x - 96) / 16) * 16, oz = Math.floor((z - 96) / 16) * 16;
+const j = await abrir({ semente: sem, largura: 240, altura: 480, pref: { 'galapago-sobrevivencia': '1', 'galapago-vida-v1': save(sem, {}, {}, { semente: sem, origemX: ox, origemZ: oz, x, z, olharX: 1, olharZ: 0 }) } });
+await instalar(j); await j.passar(100);
+console.log(await j.ev(() => { const g = window.__GALAPAGO__, m = g.mundo, W = 192, c0 = m.celulaDe(g.corpo.pos), px = m.celulaPx; const d = new Int16Array(W * W).fill(-1), q = [c0]; d[c0.y * W + c0.x] = 0; for (let i = 0; i < q.length; i++) { const c = q[i]; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const x = c.x + a, y = c.y + b; if (x < 0 || y < 0 || x >= W || y >= W || d[y * W + x] >= 0 || !m.andavel({ x, y }, 'superficie')) continue; d[y * W + x] = d[c.y * W + c.x] + 1; q.push({ x, y }); } }
+  let n = 0, perto = 1e9, pe = 1e9, onde; const P = window.P(); const linhas = []; for (let y = 0; y < W; y++) { let l = ''; for (let x = 0; x < W; x++) { const X = g.origem.x + x + .5, Z = g.origem.y + y + .5, p = g.profundidadeAgua(X, Z); if (p > .03) { n++; perto = Math.min(perto, Math.hypot(X - P[0], Z - P[1])); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = (y + a) * W + x + b; if (d[k] >= 0 && d[k] < pe) { pe = d[k]; onde = [X, Z]; } } } if (y % 4 === 0 && x % 3 === 0) l += c0.x - x < 2 && c0.x - x > -2 && Math.abs(c0.y - y) < 3 ? '@' : p > .03 ? '~' : d[y * W + x] >= 0 ? '.' : m.andavel({ x, y }, 'superficie') ? 'o' : '#'; } if (l) linhas.push(l); } return JSON.stringify({ orig: g.origem, regiao: q.length, aguaCel: n, perto, pe, onde }) + '\n' + linhas.join('\n'); }));
+await j.fechar(); process.exit(0);

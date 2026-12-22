@@ -1,0 +1,4 @@
+import { abrir, instalar } from './ap.mjs';
+for (const a of process.argv.slice(2)) { const [sem, b] = a.split(':'); const j = await abrir({ semente: Number(sem), largura: 240, altura: 480, pref: { 'galapago-sobrevivencia': '1' } }); await instalar(j); await j.ev((b) => { window.__GALAPAGO__.pipeline.render = () => {}; if (b) document.getElementById(b).click(); }, b); await j.passar(3000, 50);
+console.log(a, await j.ev(() => { const g = window.__GALAPAGO__; let m = [0], n = 0, v = 0, and = 0; for (let x = 0; x < 80; x += .5) for (let z = 0; z < 80; z += .5) { const p = g.profundidadeAgua(g.origem.x + x, g.origem.y + z); if (p > .03) v++; if (p >= .45) { n++; if (g.mundo.andavel({ x: Math.floor(x), y: Math.floor(z) }, 'superficie')) and++; } if (p > m[0]) m = [p, g.origem.x + x, g.origem.y + z]; } return JSON.stringify({ max: m, molhados: v, fundos: n, fundosAndaveis: and, P: window.P() }); })); await j.fechar(); }
+process.exit(0);

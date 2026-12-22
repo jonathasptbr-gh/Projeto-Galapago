@@ -1,0 +1,10 @@
+import { base, assentar, ir } from './base.mjs';
+const t=Date.now(); const j = await base({semente:42}); console.log('boot',Date.now()-t);
+await j.ev(()=>{__GALAPAGO__.tempo.pularPara({estacao:1,diaDaEstacao:10,hora:10});__GALAPAGO__.clima.forcar('limpo');relogio(false)});
+await assentar(j,2000);
+console.log(await j.ev(()=>{const f=(o,d)=>'  '.repeat(d)+(o.name||o.type)+':'+o.children.length+(o.visible?'':' (inv)')+'\n'+(d<1?o.children.slice(0,60).map(c=>f(c,d+1)).join(''):''); return f(__GALAPAGO__.scene,0)}));
+console.log(await j.ev(()=>[...new Set([...uniformes().values()].map(s=>s.split('.').pop()))].join(' ')));
+console.log(await j.ev(()=>JSON.stringify([onde(),aqui(),PX])));
+let t1=Date.now(); await j.ev(()=>foto('A',aqui())); console.log('foto',Date.now()-t1);
+await assentar(j,2000); await j.ev(()=>foto('B',aqui())); console.log(await j.ev(()=>dif('A','B'))); await j.salvar('t0_A','A'); await j.salvarDif('t0_dif','A','B');
+console.log(j.erros); await j.fechar(); process.exit(0);

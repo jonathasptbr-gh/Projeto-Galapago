@@ -1,0 +1,15 @@
+// Sede zerada, parada DENTRO da água funda (nadando). Guia: bebe parada "na beira de qualquer água"; comer.ts/naBeira: "está na água ou há água em volta".
+import { abrir, instalar, tocar } from './ap.mjs';
+const [sem, botao] = [Number(process.argv[2] ?? 42), process.argv[3] ?? 'testeNadaLago'];
+const j = await abrir({ semente: sem, query: process.argv[4] ?? '', largura: 240, altura: 480, pref: { 'galapago-sobrevivencia': '1' } });
+await instalar(j); await j.passar(300); await j.ev(() => { window.__GALAPAGO__.pipeline.render = () => {}; }); await j.ev((b) => document.getElementById(b).click(), botao); await j.passar(1500);
+console.log(await j.ev((b) => document.getElementById(b).textContent, botao));
+const f = await j.ev(async () => { const g = window.__GALAPAGO__; let P; for (let k = 0; k < 40; k++) { P = window.P(); if (g.profundidadeAgua(...P) >= .55) break; await window.__caca.passar(200, 50); } g.corpo.cancelarRota(); if (location.search.includes('cratera')) { for (let k = 0; k < 2; k++) { g.editarRelevo('cratera'); await window.__caca.passar(3000, 50); } } const px = g.mundo.celulaPx, acha = (a, b) => { for (let r = 0; r < 38; r += .5) for (let k = 0; k < 40; k++) { const X = P[0] + Math.cos(k / 40 * 6.283) * r, Z = P[1] + Math.sin(k / 40 * 6.283) * r; if (g.profundidadeAgua(X, Z) >= a && g.profundidadeAgua(X, Z) <= b) return [X, Z]; } }; return { fundo: acha(.6, 9), raso: acha(.15, .35) }; });
+console.log(f);
+for (const nome of ['fundo', 'raso']) { if (!f[nome]) { console.log('sem', nome); continue; }
+  await j.ev(([x, z]) => { const g = window.__GALAPAGO__, px = g.mundo.celulaPx; g.corpo.cancelarRota(); g.corpo.pos = { x: (x - g.origem.x) * px, y: (z - g.origem.y) * px }; const b = document.getElementById('zerarTrecho'); while (!b.textContent.includes('SEDE')) b.click(); document.getElementById('reporNecessidades').click(); b.click(); }, f[nome]);
+  const l = []; for (let k = 1; k <= 40; k++) { await j.passar(1000, 50); if (k % 4 === 0 || k < 4) l.push(k + 's ' + await j.ev(() => { const s = window.S(), g = window.__GALAPAGO__, p = window.P(); return `sede ${s.sede} vida ${s.vida} "${window.aviso()}" prof ${g.profundidadeAgua(...p).toFixed(2)} desloca ${g.corpo.emDeslocamento()}`; })); }
+  console.log(nome.toUpperCase() + '\n  ' + l.join('\n  ')); }
+// deitar na água funda
+await j.ev(([x, z]) => { const g = window.__GALAPAGO__, px = g.mundo.celulaPx; g.corpo.pos = { x: (x - g.origem.x) * px, y: (z - g.origem.y) * px }; document.getElementById('reporNecessidades').click(); document.getElementById('baixarFomeSono').click(); g.rig.focusOn; }, f.fundo ?? f.raso); await j.passar(800); await tocar(j, await j.ev(() => window.tela(...window.P(), 0.2))); const q = []; for (let k = 0; k < 6; k++) { q.push(await j.ev(() => window.aviso() + '/dormindo ' + window.S().dormindo + '/luz ' + window.__GALAPAGO__.tempo.estado().luzSolar.toFixed(1))); await j.passar(500); } console.log('toque nela na água funda:', q.join(' > '));
+console.log(j.erros); await j.fechar(); process.exit(0);

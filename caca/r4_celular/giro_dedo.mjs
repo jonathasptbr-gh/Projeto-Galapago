@@ -1,0 +1,13 @@
+// Gira com o DEDO desenhando / com rota em curso; e gira com o relatório ou o painel aberto (algum botão fica fora da tela?).
+import { abrir } from '../jogo.mjs'; import { servir } from './servidor.mjs';
+const { url } = await servir((p) => (p === '/sw.js' ? '404' : undefined));
+const j = await abrir({ base: url, largura: 360, altura: 800, pref: { 'galapago-sobrevivencia': '1' } }); const vira = async (w, h) => { await j.page.setViewportSize({ width: w, height: h }); await new Promise((r) => setTimeout(r, 600)); };
+const est = () => j.ev(() => { const { corpo: c, rig: r } = __GALAPAGO__; const f = c.traco.at(-1); return { rota: c.rota.length, fim_m: f && +(Math.hypot(f.x - c.pos.x, f.y - c.pos.y) / 32).toFixed(1), pos: [c.pos.x, c.pos.y].map(Math.round), foco: +Math.hypot(r.focus.x - __GALAPAGO__.world.wolf.root.position.x, r.focus.z - __GALAPAGO__.world.wolf.root.position.z).toFixed(1) }; });
+await j.passar(200); await j.toque('touchStart', [[180, 400, 1]]); for (let k = 1; k <= 10; k++) { await j.toque('touchMove', [[180, 400 - k * 14, 1]]); await j.passar(17); }
+console.log('traçando em pé', JSON.stringify(await est())); await vira(800, 360); await j.passar(50); console.log('girou', JSON.stringify(await est()));
+await j.toque('touchMove', [[300, 200, 1]]); await j.passar(50); console.log('dedo segue', JSON.stringify(await est())); await j.toque('touchEnd', []); await j.passar(600); console.log('soltou', JSON.stringify(await est()));
+const fora = (sel) => j.ev((s) => { const p = document.querySelector(s); const r = p.getBoundingClientRect(); return { caixa: [r.left, r.top, r.right, r.bottom].map(Math.round), tela: [innerWidth, innerHeight], rola: p.scrollHeight > p.clientHeight + 1 }; }, sel);
+await j.ev(() => document.getElementById('relatorioAgora').click()); await j.passar(100); console.log('relatório deitado', JSON.stringify(await fora('#relatorio'))); await vira(360, 800); console.log('em pé', JSON.stringify(await fora('#relatorio')));
+await j.ev(() => document.querySelector('#relatorioOpcoes button').click()); await j.passar(100); await j.toque('touchStart', [[335, 23, 1]]); await j.toque('touchEnd', []); await new Promise((r) => setTimeout(r, 400)); await j.ev(() => document.querySelectorAll('details.grupo').forEach((d) => (d.open = true)));
+console.log('painel em pé', JSON.stringify(await fora('#configPanel'))); await vira(800, 360); console.log('painel deitado', JSON.stringify(await fora('#configPanel')), 'lista', JSON.stringify(await fora('#configLista')));
+await vira(1024, 768); console.log('tablet', JSON.stringify(await fora('#configPanel'))); console.log(j.erros.slice(1)); await j.fechar(); process.exit(0);

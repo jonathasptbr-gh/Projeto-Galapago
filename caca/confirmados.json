@@ -1126,5 +1126,170 @@
   "comando": "cd caca && timeout 160 node r3_deslocamento/carga.mjs ; timeout 60 node r3_deslocamento/hesita.mjs 42 ; timeout 60 node r3_deslocamento/hesita.mjs 42 segura",
   "medido": "Esperado: Idle nos quadros sem deslocamento (controle em repouso: 60 de 60 em Idle). Obtido na carga: 44 de 44 quadros parada em Gallop, 0,45 ciclo de passada. Na hesitação: 0,67 s parada com o dedo solto (38 quadros em Gallop e 2 em Walk) e 0,98 s com o dedo na tela (55 e 4).",
   "correcao": "Citar o parentesco com o VIDA-4: a causa é a mesma função, emDeslocamento(), e o conserto deve cobrir _cargaAtiva, _pausaT e hesitarS junto com a apagada. A hesitação medida ficou entre cerca de 0,5 e 1 s. Vale para o rosnado; o tiro de fogo usa a mesma carga, mas não o testei."
+ },
+ {
+  "id": "r4_agua_funda-1",
+  "area": "r4_agua_funda",
+  "defeito": "A bola de pelo some debaixo d'água ao entrar em lago ou rio: a criatura inteira fica sob a lâmina e anda pelo fundo. Quando a água é funda de verdade, ela 'nada' submersa.",
+  "onde": "web/src/main.ts:2004-2020 (alturaCorpoSemPonte: `nível − PROF_NADO`); web/src/sim/agua.ts:134-143 (PROF_NADO = 0.45, VAU_RASO, fatorVau); dados/necessidades.json:103 (escala 0,5)",
+  "causa": "PROF_NADO é uma profundidade fixa, em metros, medida para o adulto. A fase muda a escala do modelo (0,5 e 0,75), mas o vau, o nado e a altura do corpo na água não leem o porte, ao contrário dos limites de contato e pulo, que são multiplicados por `corpo.porte`. A bola de pelo tem de 0,31 a 0,34 m de altura: a 0,32 m de fundo ainda conta como 'dando pé', e ao nadar o pé fica 0,45 m abaixo da lâmina, mais que a altura dela inteira.",
+  "prova": "caca/r4_agua_funda/filhote_atravessa.mjs (travessia do lago natural e nado na cratera), filhote_submerso.mjs (dois lagos, parada e andando) e as imagens caca/r4_agua_funda/foto_bola.png e foto_adulto.png (mesmo ponto: o adulto aparece, a bola de pelo não)",
+  "comando": "cd . && timeout 170 node caca/r4_agua_funda/filhote_atravessa.mjs",
+  "medido": "ESPERADO: cabeça ou dorso fora d'água em qualquer fase, como no adulto (topo do modelo 0,27 m acima da lâmina no vau e 0,22 m nadando). OBTIDO com porte 0,5: num lago natural de 15 m (semente 5), 3,0 s dos 10,6 s na água com o corpo INTEIRO sob a lâmina (topo até −0,025 m). Parada em 0,32 m, só 4 % dos vértices ficam fora; andando, 0 %, igual na semente 99. Nadando em 0,92 m, o topo fica a −0,115 m, sempre submersa. O censo de 6 sementes deu 10 % das células de água natural com 0,30 a 0,35 m.",
+  "correcao": "Em água natural (cerca de 0,32 m) ela some por trechos: o topo oscila entre −0,025 e +0,02 m, e na prática não se vê. Submersa o tempo todo só onde a água passa de 0,45 m, isto é, em cratera cheia ou cheia do rio."
+ },
+ {
+  "id": "r4_agua_funda-2",
+  "area": "r4_agua_funda",
+  "defeito": "O bote dado nadando é desfeito no pouso: ela voa os 3 m e, ao tocar a água ou a margem, é puxada de volta até 1,6 m num único quadro.",
+  "onde": "web/src/sim/corpo.ts:2819-2826 (_validarPouso) e web/src/sim/mundo.ts, pousoValido e pouso (alturaEm)",
+  "causa": "A regra do pulo ('pousa até 0,8 acima da saída') compara a altura do LEITO na decolagem com a altura do chão no pouso. Nadando, o corpo está na superfície (alturaCorpoSemPonte), mas a sim conta a partir do fundo da cratera. Ela sai da lâmina e pousa na mesma lâmina, e mesmo assim a regra vê uma subida de 0,8 a 1,6 m e recua pela linha do salto.",
+  "prova": "caca/r4_agua_funda/bote_na_agua.mjs (inclui um bote por toque duplo real no rumo de 135°)",
+  "comando": "cd . && timeout 170 node caca/r4_agua_funda/bote_na_agua.mjs",
+  "medido": "Semente 5, lago. Desnível real entre a lâmina de saída e o pouso: 0,00 a 0,08 m. ESPERADO: pousar a cerca de 3 m, sem recuo. OBTIDO com 1 cratera (fundo 0,92 m): 3 de 8 rumos recuam 0,98, 0,46 e 0,58 m num quadro. Com 2 crateras (fundo 1,67 m): 8 de 8 rumos recuam de 1,23 a 1,60 m num quadro, e o alcance de 2,98 m vira 1,38 a 1,75 m. Por toque duplo real: alcança 2,74 m, volta 1,30 m e fica a 1,44 m.",
+  "correcao": "Com uma cratera o recuo é parcial (0,1 a 1,0 m, conforme o lugar e o rumo) e pode ocorrer mesmo pousando na água, não só na margem. Com duas no mesmo ponto foi em todos os rumos. 'Sair pulando não funciona' é exagero: ela ainda avança cerca de metade do bote."
+ },
+ {
+  "id": "r4_agua_funda-3",
+  "area": "r4_agua_funda",
+  "defeito": "Parede invisível no meio da água funda: nadando na superfície plana, ela trava porque o LEITO embaixo dela é íngreme.",
+  "onde": "web/src/sim/mundo.ts, passoIngreme/falesiaEm/fatorInclinacao (usados em limitarSegmento); web/src/sim/corpo.ts:1899 e 2640 (fatorChao)",
+  "causa": "A regra da falésia (acima de 45°) e o freio de encosta (de 35 a 45°) medem sempre o relevo do chão, sem saber se há água por cima. Quando não dá pé, o corpo é desenhado e anda na lâmina, mas a sim continua a barrá-lo e a freá-lo como se escalasse o fundo.",
+  "prova": "caca/r4_agua_funda/parede_submersa.mjs (jogo de verdade, 16 rumos do centro para fora); censo em web/tests/caca/r4_agua_funda_max.test.ts",
+  "comando": "cd . && timeout 170 node caca/r4_agua_funda/parede_submersa.mjs",
+  "medido": "Semente 5, duas crateras em 173,5/93,5. ESPERADO: 0 rumos travados em água funda. OBTIDO: 3 de 16 rumos travados até o fim dos 15 s (12,6 a 13,4 s parada), a 1,24, 1,00 e 1,66 m do centro, com 1,14, 1,47 e 1,24 m de água sob ela e leito a 49°, 46° e 51°. Os outros 13 chegam em 3,4 a 5,2 s, com velocidade mínima de 0,67 a 0,85 m/s contra 1,16 do nado. Censo em 5 sementes: 22 de 30 pontos de rio ou lago com duas crateras têm falésia sob 0,45 m ou mais de água; com uma cratera, 0 de 30.",
+  "correcao": "Acontece também com uma só cratera rente à margem (1 de 36 rumos na semente 42), ao contrário do censo '0 de 30'. É típico de cratera junto da margem ou em rio; no meio de um lago largo e raso não trava."
+ },
+ {
+  "id": "R4CHEGAR-1",
+  "area": "r4_chegar",
+  "defeito": "Traço que termina em cima de um tronco de árvore, de uma pedra ou de um tronco caído: ela não para ao encostar. Na árvore e na pedra, galopa num arco na frente do sólido, de um lado para o outro, por vários segundos ou sem fim. No tronco caído, corre ao longo dele e para metros longe de onde o dedo mandou, ou fica indo e voltando.",
+  "onde": "web/src/sim/corpo.ts:1899 (_avancarRota, rotaT), 2136 (_alvoVisivel, ramo do contorno) e _deslizar (~2395)",
+  "causa": "Não há critério de chegada para um fim de rota que está dentro de um colisor inflado (raio do tronco + 0,2 m do corpo + 0,2 m de folga). A rota só acaba quando a projeção chega a 4 px do fim. Ela escorrega pela tangente, a projeção volta para trás (rotaT não é monótono), o lado do contorno é esquecido quando um passo fica livre, e ela volta. O _deslizar não conta como desvio, então o teto de teimosia do leque não atua. No tronco caído, a tangente segue o tronco até a ponta. É diferente do AGUA_CORPO-2: aqui basta um sólido isolado, sem canto entre dois.",
+  "prova": "caca/r4_chegar/dedo.mjs (toque real por CDP no jogo), caca/r4_chegar/robo.mjs (corpo e colisores do jogo), web/tests/caca/r4_chegar_arvore.test.ts e r4_chegar_tronco.test.ts (campo aberto, um sólido só; falham hoje)",
+  "comando": "cd . && timeout 170 node caca/r4_chegar/dedo.mjs 42 arvore 8 ; timeout 170 node caca/r4_chegar/robo.mjs 42 250 tronco \"\" curto ; timeout 170 node caca/r4_chegar/robo.mjs 2024 250 caido \"\" curto ; cd web && pnpm exec vitest run tests/caca/r4_chegar_arvore.test.ts tests/caca/r4_chegar_tronco.test.ts",
+  "medido": "ESPERADO: rota acaba ~1 s depois de soltar. OBTIDO com toque real: 4 de 22 traços à árvore passaram de 4 s (NUNCA em 12 s com 41,3 m de galope; NUNCA com 41,2 m; 11,6 s; 6,8 s). Corpo com os colisores do jogo, 6 sementes, 1495 traços terminando em árvore: 338 esbarraram correndo (intencional); dos 1157 restantes, 159 (14 %) rodearam mais de 1,5 s, 57 (4,9 %) mais de 4 s e 14 sem fim em 25 s (85 m andados). Terminando em tronco caído, ~1500 traços: 21 pararam a mais de 1,5 m (exemplo: a 0,28 m do fim, seguiu e parou a 3,31 m) e 8 sem fim. Vitest, árvore isolada: raio 0,30 m, 39 de 200 acima de 4 s e 12 sem fim em 30 s. Experimento: proibindo rotaT de voltar, os casos acima de 4 s na semente 99 caem de 10 para 1. Tronco de 0,6 m de altura em campo aberto: até 57 de 144 param longe, mas os troncos vistos no mapa têm ~0,3 m.",
+  "correcao": "Traço que termina em cima de uma árvore em pé: em vez de encostar e parar, ela às vezes galopa em arco na frente do tronco por vários segundos ou sem fim, até um traço novo. Por toque real, com a linha terminando no tronco, foi cerca de 1 em cada 3 traços (5 de 14 e 5 de 8). Nos sorteios em Node é menos, perto de 1 em 15 a 1 em 20 acima de 3 a 4 s. Terminando em tronco caído o efeito é raro e menor: cerca de 2 % param a mais de 1,5 m do fim, em parte por causa de pedra no caminho; na semente 11 nenhum ficou sem fim. O caso da pedra como fim do traço eu não medi à parte."
+ },
+ {
+  "id": "R4CHEGAR-2",
+  "area": "r4_chegar",
+  "defeito": "Em cima de um tronco-ponte ela trava galopando no mesmo lugar, tremendo, e a rota nunca acaba.",
+  "onde": "web/src/sim/corpo.ts:1634 (_centrarNaPonte), chamado em _seguirPonte (1674 e 1688)",
+  "causa": "A cada passo a ponte puxa o centro dela de volta para perto do eixo (até 0,6 do raio do tronco), depois de o passo da rota já ter sido escolhido. Se a mira está de lado (curva do traço) ou uma pedra ao lado da ponte a faz escorregar para fora, o puxão desfaz o passo. A projeção não avança, e nada conta como barrada nem desiste.",
+  "prova": "caca/r4_chegar/dedo.mjs (toque real), caca/r4_chegar/robo.mjs (tipo ponte) e web/tests/caca/r4_chegar_ponte.test.ts (falha hoje)",
+  "comando": "cd . && timeout 170 node caca/r4_chegar/dedo.mjs 42 ponte 9 ; timeout 170 node caca/r4_chegar/robo.mjs 42 150 ponte \"\" ; cd web && pnpm exec vitest run tests/caca/r4_chegar_ponte.test.ts",
+  "medido": "ESPERADO: 0 rotas sem fim. OBTIDO com toque real, semente 42: 2 de 9 traços NUNCA acabam em 12 s, presos a 2,5 e 3,1 m do fim, com 220 e 348 inversões de 180 graus e clipe Gallop; o corpo gira 1860 a 3292 graus nos 5 s finais e se desloca 0,00 a 0,03 m. Outros 2 levaram 5,2 e 9,6 s, não investigados. Robô com traços sorteados que nascem na ponte: semente 42, 9 de 150; semente 5, 3 de 200; semente 7, 1 de 150; semente 2024, 1 de 200; semente 1234, 0 de 200. Vitest, ponte isolada: 49 de 200 traços que nascem tortos em cima e 15 de 200 que vão e voltam ficam parados sem fim; sem o puxão para o eixo, 0 e 0. Os traços retos, ondulados, que entram tortos, saem de lado ou terminam em cima deram 0.",
+  "correcao": "Parada em cima de um tronco-ponte, se o traço novo começa torto, ela às vezes fica galopando sem sair do lugar e a rota nunca acaba, até outro traço. Por toque real foi cerca de 1 em cada 15 a 20 traços na ponte (semente 42); em Node, 6 %. O corpo nem sempre treme: nos meus dois casos o giro foi de 0 grau e só as pernas galopavam. A pedra encostada no tronco como causa eu não conferi."
+ },
+ {
+  "id": "R4CHEGAR-3",
+  "area": "r4_chegar",
+  "defeito": "Traço de ida e volta que passa por uma única árvore ou pedra alta isolada: ela contorna na ida e, perto da virada ou na volta, passa a correr em círculo ou em vaivém no mesmo lugar, sem acabar a rota.",
+  "onde": "web/src/sim/corpo.ts:1899 (rotaT sem piso) e 2136-2175 (_alvoVisivel, contorno de terreno)",
+  "causa": "Duas causas somadas, em parte provadas. (1) rotaT pode voltar: a projeção salta de novo para a perna de ida e ela refaz a ponta. (2) O ramo de contorno de terreno do _alvoVisivel vê a barreira pelos colisores finos (caminhoLivre), mas procura a continuação só pela célula, e a célula da árvore virou chão no R7. Ele aceita um ponto dentro do tronco, a 19 cm dela, como mira, e isso a puxa de volta. Não é o caso do AGUA_CORPO-2 (canto entre dois colisores): há um sólido só, e a maioria dos casos roda sem nenhuma inversão de sentido.",
+  "prova": "web/tests/caca/r4_chegar_vaivem.test.ts (falha hoje) e caca/r4_chegar/robo.mjs (tipo vaivem, colisores do jogo; trajetória quadro a quadro no 4º argumento)",
+  "comando": "cd web && pnpm exec vitest run tests/caca/r4_chegar_vaivem.test.ts ; cd .. && timeout 170 node caca/r4_chegar/robo.mjs 7 250 vaivem \"\" \"\"",
+  "medido": "ESPERADO: 0 rotas sem fim. OBTIDO, um sólido em campo aberto, 100 traços por caso, sem fim em 15 s: árvore de raio 0,2 / 0,3 / 0,45 m = 20 / 26 / 26; pedra alta de 0,4 / 0,55 m = 20 / 27 (51 m andados cada). O mesmo traço só de ida: 0 a 3. Experimentos: rotaT sem voltar, 15 a 17; mira além do sólido, sozinha, não melhora (25 a 30); as duas juntas, 8 a 13. Sobra um resto sem causa fechada. No mapa do jogo, sementes 42, 7, 99 e 1234: 11 de 1000 traços de ida e volta sem fim em 25 s (exemplo: semente 7, círculo de 0,3 m de raio em chão livre atrás de uma pedra, 85 m andados). Não repetido com toque real.",
+  "correcao": "Traço de ida e volta que passa rente ou por cima de uma árvore ou pedra alta isolada: em cerca de 1 a cada 4 ela acaba galopando em círculo no mesmo lugar, sem acabar a rota, até um traço novo. Confirmado por toque real com árvore; com pedra alta, só em Node. A volta da projeção (rotaT) explica parte e é a mesma do R4CHEGAR-1; o resto da causa não está fechado."
+ },
+ {
+  "id": "R4CHEGAR-4",
+  "area": "r4_chegar",
+  "defeito": "O bote atravessa o tronco de uma árvore em pé: ela entra de um lado e sai do outro.",
+  "onde": "web/src/sim/corpo.ts, _voarBote (~1310) e _armarBote",
+  "causa": "O voo do bote é uma reta que só confere o limite do mapa; nenhum colisor é consultado. O guia diz que o bote passa pelo obstáculo alto e largo, mas para a árvore a regra é contornar, e o arco sobe só ~0,8 m. Se o operador quiser assim, não é defeito.",
+  "prova": "caca/r4_chegar/bote.mjs",
+  "comando": "cd . && timeout 170 node caca/r4_chegar/bote.mjs 42 ; timeout 170 node caca/r4_chegar/bote.mjs 99",
+  "medido": "ESPERADO: 0. OBTIDO com o centro do corpo dentro do raio do tronco durante o voo e saindo do outro lado: semente 42, 57 de 1403 botes (47 de 755 com duas ou mais árvores a até 5 m); semente 99, 35 de 1429 (27 de 442 na mata). Pousar dentro do tronco é o AGUA_CORPO-4 e não entra nessa conta. Imagem não conferida.",
+  "correcao": "O bote atravessa o tronco de uma árvore em pé: de frente para ela, a cerca de 1,5 m, entra de um lado e pousa do outro, sempre. Dado andando em direção qualquer pela mata, cerca de 1 em 16. Mesma família do AGUA_CORPO-4 (o bote não consulta os colisores); vale tratar junto. O que o bote faz ao encontrar uma árvore (parar, desviar ou passar) é decisão do operador."
+ },
+ {
+  "id": "r4_fogo_raio-1",
+  "area": "r4_fogo_raio",
+  "defeito": "Parada depois de atirar fogo, ela passeia sozinha para dentro das chamas e fica lá queimando.",
+  "onde": "web/src/sim/corpo.ts:2776 (_decidirAutonomia) e :2732 (_autonomia)",
+  "causa": "O passeio sorteia um destino a 1–2,5 m e só pergunta se a célula é andável. O fogo não entra na Mundo nem na escolha, e nada a tira da célula em chamas: ela continua vagando dentro dela.",
+  "prova": "caca/r4_fogo_raio/passeio.mjs",
+  "comando": "cd . && timeout 175 node caca/r4_fogo_raio/passeio.mjs 42 ; timeout 175 node caca/r4_fogo_raio/passeio.mjs 7",
+  "medido": "ESPERADO 0 entradas. OBTIDO: semente 42, 2 de 6 incêndios (vida 1→0,573 e 0,573→0,25). Semente 7, 4 de 6 (1→0,666; 0,666→0,429; 0,429→0,265; 0,265→0,105). Janela de 24 s por incêndio, sem toque. O impacto do tiro é posto direto a 4 m dela (corpo.impactos), o mesmo caminho que o tiro real usa ao cair. A entrada no fogo é lida quadro a quadro pela célula dela; os caçadores estavam ativos, então a perda de vida pode ter alguma parte deles.",
+  "correcao": "Com SOBREVIVÊNCIA e a habilidade FOGO ligadas, depois de um tiro que cai a ~2,5–4 m, ela parada passeia sozinha para dentro das chamas 2,5 a 8 s depois (até 15 s na medição original), sai e entra de novo. Por toque real: 5 de 10 incêndios, e todos os 5 com impacto a até 3,3 m. Com impacto a mais de 6 m, nenhum. Parte da perda de vida pode ser do caçador."
+ },
+ {
+  "id": "r4_fogo_raio-2",
+  "area": "r4_fogo_raio",
+  "defeito": "A copa da árvore que queima desce pelo tronco enquanto encolhe, e na rebrota sobe de volta: uma bolinha de folhas no pé ou no meio do tronco, com os galhos nus acima dela.",
+  "onde": "web/src/fogo_view.ts:227-233 (aplicarCelula: esc.multiplyScalar(a.s)), com s vindo de aparenciaDe (~195)",
+  "causa": "A escala da instância é aplicada em volta da origem dela, que é o pé da árvore e não o centro da copa. Encolher a copa também multiplica a altura em que ela está; o tronco com os galhos fica no tamanho cheio.",
+  "prova": "caca/r4_fogo_raio/copa_e_chao.mjs (números) e caca/r4_fogo_raio/foto.mjs (ardendo.png, rebrota.png; ampliação em zoom.png)",
+  "comando": "cd . && timeout 170 node caca/r4_fogo_raio/copa_e_chao.mjs ; timeout 170 node caca/r4_fogo_raio/foto.mjs",
+  "medido": "Tília da semente 42 em (162,4; -98,4), alturas acima do pé. Tronco e galhos: sempre até 4,89 m. Copa antes: de 2,09 a 4,88 m. ESPERADO: encolher no lugar, entre os galhos (de 2,1 a 4,9 m). OBTIDO ardendo: 1,43–3,34 m com 68 % da copa, 0,76–1,78 m com 36 %, 0,26–0,61 m com 12 % (no chão).",
+  "correcao": "Na rebrota a copa só começa a voltar depois que o capim e o arbusto da célula chegam à metade; a moita no tronco aparece a partir daí, não desde o primeiro dia."
+ },
+ {
+  "id": "r4_fogo_raio-3",
+  "area": "r4_fogo_raio",
+  "defeito": "O chão queimado não aparece onde há grama: a mancha escura é desenhada por baixo do tapete, que segue verde e inteiro.",
+  "onde": "web/src/fogo_view.ts:310 (atualizarChao: chão + 0,04) e o material matChao (~107, com teste de profundidade)",
+  "causa": "Os quadrados ficam a 4 cm do chão e a grama desenhada, mais alta, os cobre no teste de profundidade. A grama não lê o fogo: nem o tom nem a altura dela mudam na célula queimada. O guia promete 'chão escurecido'.",
+  "prova": "caca/r4_fogo_raio/copa_e_chao.mjs (gera chao.png)",
+  "comando": "cd . && timeout 170 node caca/r4_fogo_raio/copa_e_chao.mjs",
+  "medido": "20 células queimadas na tela (420×640), comparando a imagem com e sem os quadrados. ESPERADO: perto de 18.187 pixels mudados (o que muda se nada os cobrir). OBTIDO: 153 pixels (0,8 %). Ruído entre duas imagens iguais: 0.",
+  "correcao": "De 1 % a 13 % da mancha queimada aparece, conforme a cena (3 sementes, verão); o resto fica sob a grama, que segue verde e inteira."
+ },
+ {
+  "id": "r4_vida_real-1",
+  "area": "r4_vida_real",
+  "defeito": "Com sede zerada e fome baixa, ela começa a beber na beira e, menos de 1 s depois, larga a água e vai sozinha a um fruto a alguns metros. O instinto de fome vence a sede, mesmo com a vida caindo pela sede. O guia diz que, parada, ela age na ordem 'bebe, morde, pasta'.",
+  "onde": "web/src/sobrevivencia.ts:767 (quadroDaIda: 'ocupada' não olha bebendo nem sede), web/src/sobrevivencia.ts:894 (quadroDaIda roda antes de comerEBeber, na 895); regra em web/src/sim/instinto.ts, decidirIda",
+  "causa": "decidirIda recebe só fome, marca e instinto. A lista de 'ocupada' tem rota do jogador, dormindo e apagada, mas não tem 'bebendo' nem a sede baixa na beira. Assim que a procura de 0,5 s acha comida com a força do instinto acima de 0,2, quadroDaIda chama irPara. Ela passa a andar, e comerEBeber zera 'bebendo'.",
+  "prova": "caca/r4_vida_real/sede_ou_fome.mjs e caca/r4_vida_real/sede_ou_fome_traco.mjs",
+  "comando": "cd caca && timeout 170 node r4_vida_real/sede_ou_fome.mjs 42 63 ; timeout 170 node r4_vida_real/sede_ou_fome_traco.mjs 42 63",
+  "medido": "Semente 42, dia 63, fome 20 %, sede zerada, posta na beira com fruto à vista a mais de 2 m. ESPERADO, igual ao controle sem fome nos 6 casos: sede a 30 % em 2 s. OBTIDO: em 3 de 6 lugares ela largou a água com 2 % de sede entre 0,5 e 1 s e só chegou a 30 % em 28,5 s, 21 s e 5,5 s; num quarto lugar ela também se mexeu e levou 3,5 s. Com traços reais a 3 m da água, sede a 50 %: 7,7 / 12,1 / 11,4 / 14,3 s com fome contra 5,7 / 5,7 / 5,2 / 7,9 s no controle, e 1/3/2/4 traços contra 1/1/1/2.",
+  "correcao": "Não depende de sede zerada: com sede a 20 % e fome a 40 % já acontece. Às vezes ela nem começa a beber, porque a ida sai antes do primeiro gole. Também não é 'bebe segundos depois' em todos os casos: em 10 s sem novo comando ela não voltou à água em nenhum dos 6 lugares, e num caso do autor ficou 30 s abaixo de 20 %. Em outros lugares (5 de 6 na semente 7 do autor) ela bebe normalmente. O 'QUER COMER' no traço é intencional (guia, Instinto de fome) e não faz parte do defeito."
+ },
+ {
+  "id": "r4_vida_real-2",
+  "area": "r4_vida_real",
+  "defeito": "Parada dentro de água com 0,45 m ou mais (nadando), ela não bebe: a sede fica em zero e a vida cai no meio da água. No mesmo lugar, tocar nela mostra DEITOU, mas ela não dorme.",
+  "onde": "web/src/sim/necessidades.ts:128 (acaoDoCorpo devolve 'nado' também com ela parada), usado em web/src/sobrevivencia.ts:634 (comerEBeber exige acao === 'parado') e :839 (decidirDormir recebe parada = false e a acorda); o aviso DEITOU sai em :1050",
+  "causa": "A ação 'nado' esconde que ela está parada. O comer e beber e o dormir testam parada como acao === 'parado', que nunca vale na água funda. Já naBeira, em sim/comer.ts, conta 'está na água' como lugar de beber.",
+  "prova": "caca/r4_vida_real/agua_funda.mjs (e cheia_prof.mjs, na mesma pasta, para a frequência na tempestade)",
+  "comando": "cd caca && timeout 170 node r4_vida_real/agua_funda.mjs 42 testeNadaLago cratera=1 ; timeout 60 node r4_vida_real/cheia_prof.mjs 42",
+  "medido": "Semente 42, sede zerada, sem comando. ESPERADO, medido a 0,32 m de água: 'BEBENDO' e sede de 0 a 0,72 em 4 s. OBTIDO a 0,96 m: sede 0 por pelo menos 8 s parada, sem 'BEBENDO', vida de 1 a 0,959; só bebeu depois que o passeio sozinho a levou a 0,21 m. Toque nela na água funda: aviso 'DEITOU', dormindo = false em todas as leituras; no raso, dormindo = true. Tempestade de 3 min na semente 42: 102 m² com 0,45 m ou mais (0 m² antes); na semente 7, nenhum, com máximo de 0,44 m.",
+  "correcao": "Deixar explícito que exige água de 0,45 m ou mais, que o mapa normal não tem: só cratera aberta na água (habilidade desligada por padrão) ou cheia de tempestade forte, e em parte das sementes. O sintoma mais claro é o aviso DEITOU sem ela dormir. Não beber nadando pode ser escolha de design a confirmar com o operador. A perda de vida só acontece com a sede já zerada e para quando o passeio sozinho a leva ao raso."
+ },
+ {
+  "id": "r4_celular-1",
+  "area": "r4_celular",
+  "defeito": "Se a rede cai uma vez durante o download da abertura, o jogo não abre e a tela não oferece saída. Quando cai no código do jogo, fica 'carregando a mata…' para sempre, sem aviso. Quando cai no modelo do lobo, fica 'ERRO NO PORT / Failed to fetch'. Nos dois casos não há nova tentativa nem botão.",
+  "onde": "web/index.html:264-281 (ouvintes de erro e a tag do main.ts); web/src/world_gen.ts:370 (carregarLobo); web/src/main.ts:4954-4975 (catch do boot, que só dá botão no ENSAIO)",
+  "causa": "A falha ao baixar um <script type=module> dispara 'error' só no próprio elemento e não sobe até a window. O ouvinte global é registrado sem captura, então nunca a vê, e a tela de carga é um texto fixo do HTML sem limite de tempo. O Lobo.glb é pedido uma única vez por loadAsync; a rejeição cai no catch do boot, que escreve a mensagem crua e só cria botão quando é o mapa de testes.",
+  "prova": "caca/r4_celular/rede.mjs (com caca/r4_celular/servidor.mjs). O servidor corta a conexão no meio do arquivo só na primeira vez; todo pedido seguinte seria atendido.",
+  "comando": "cd . && timeout 100 node caca/r4_celular/rede.mjs index-CdxvnAcy; timeout 100 node caca/r4_celular/rede.mjs assets/three; timeout 100 node caca/r4_celular/rede.mjs models/Lobo",
+  "medido": "Esperado: nova tentativa (2 pedidos ou mais) ou um botão de tentar. Obtido no código do jogo e no three: aos 12, 25 e 45 s, texto 'carregando a mata…', 0 botões, jogo não criado, 1 pedido. Obtido no Lobo.glb: aos 12, 25 e 45 s, 'ERRO NO PORT / Failed to fetch', 0 botões, 1 pedido.",
+  "correcao": "Se a conexão cai enquanto o código do jogo (index-*.js ou o chunk do three) está baixando, na primeira visita, a tela fica em 'carregando a mata…' para sempre, sem aviso, nova tentativa nem botão, mesmo com a rede de volta. Pela leitura do sw.js, vale também para a primeira abertura depois de uma versão nova (não medido). O caso do Lobo.glb ('ERRO NO PORT / Failed to fetch') é secundário: só ocorre se a queda pega o pedido da própria página, antes de o service worker guardar o modelo, por exemplo ao entrar por link com semente. Na abertura normal o worker costuma já tê-lo."
+ },
+ {
+  "id": "r4_celular-2",
+  "area": "r4_celular",
+  "defeito": "Com sinal fraco (conecta, mas nada chega), o app já instalado não abre: fica em branco esperando a rede, embora tenha a cópia offline obrigatória completa no aparelho. Sem rede nenhuma ele abre em meio segundo.",
+  "onde": "web/public/sw.js:152-161 (navegar)",
+  "causa": "A navegação é 'rede primeiro' sem limite de tempo: a cópia guardada só entra se o fetch REJEITAR. Rede pendurada não rejeita, e resposta 404/503 conta como sucesso, porque resposta.ok não é conferido.",
+  "prova": "caca/r4_celular/sinal_fraco.mjs",
+  "comando": "cd . && timeout 115 node caca/r4_celular/sinal_fraco.mjs",
+  "medido": "Mesma instalação, 12 arquivos no cache, tempo até a tela de abertura. Rede normal: 546 ms. Sem rede: 586 ms. Servidor aceita e não responde: NUNCA em 60 s (url ainda about:blank). Servidor com erro (404): NUNCA em 15 s (página de erro do Chromium). Esperado nos dois últimos: a cópia guardada depois de poucos segundos.",
+  "correcao": "Com sinal fraco, o app já instalado espera a rede entregar o index.html pelo tempo que ela levar, sem limite, embora tenha a cópia completa guardada: index em 20 s dá abertura em 20 s, e rede muda não abre em 60 s. Sem rede nenhuma abre em menos de 1 s. Se o servidor responde com erro (404 ou 503), também não usa a cópia guardada."
+ },
+ {
+  "id": "r4_imagem-1",
+  "area": "r4_imagem",
+  "defeito": "Na cheia, girar a câmera depressa mostra o leito seco: a água do lago ou rio falta num pedaço da tela, com corte reto, até a malha da água da enchente alcançar o giro.",
+  "onde": "web/src/agua_relevo_view.ts:1684-1745 (criarPocas.atualizar: obra em pedaços e um só recomeço por obra); recorte em :1213-1255 (MARGEM_REGIAO_POCAS = 3); chamada em web/src/main.ts:3967-3970",
+  "causa": "Na cheia a lâmina fixa do rio e do lago esmaece (definirPesoCheia) e quem desenha a água é a malha da grade, feita só no recorte da câmera, com 3 células de folga. Quando o giro muda o recorte, a malha nova sai em pedaços de 3 ms por quadro, a velha fica à vista até o fim e a obra só recomeça uma vez. Girando mais de 3 células de vista nesse tempo, a área nova fica sem lâmina nenhuma, porque a fixa já está apagada. O guia descreve o orçamento e o recomeço único, mas não este efeito.",
+  "prova": "caca/r4_imagem/giro_cheia.mjs. Imagens: caca/r4_imagem/giro_cheia_pior.png (no giro) e caca/r4_imagem/giro_cheia_certo.png (mesma pose, 1,5 s depois). Olhadas: na primeira, o canto superior direito do lago é terra marrom com corte reto; na segunda é água. A prova imprime os números; não sai com código de erro.",
+  "comando": "timeout 170 node caca/r4_imagem/giro_cheia.mjs 42 25 240 480 60 4 167 -76",
+  "medido": "Esperado: 0 células com água (> 5 cm) à vista sem malha em todo quadro. Obtido, semente 42, giro de 84 graus em 10 quadros: até 23 de 68 células sem malha, falta em 7 a 8 quadros seguidos ou não; 8,77 % dos pixels diferem da mesma pose assentada (controle da bancada: até 0,32 %). Giro mais lento, 84 graus em 20 quadros: até 10 de 79 e 6,43 % da tela. Semente 7, 10 quadros: até 10 de 102. Parada e afastando o zoom: 0. O tempo de CPU foi multiplicado por 4 para imitar o celular: a malha troca a cada ~10 quadros x 3 ms, cerca de 30 ms, perto dos ~27 ms no S24 anotados no próprio código. Na velocidade desta máquina (fator 1) só faltou 1 célula em 1 quadro, então o tamanho no aparelho real depende dele.",
+  "correcao": "Na cheia, um arrasto muito rápido na barra de girar (cerca de 70 graus ou mais em até 0,15 s) mostra por 1 a 8 quadros um pedaço do rio, lago ou alagado sem água, com corte reto, até a malha da grade alcançar o giro. No mesmo giro em 0,3 s, com a obra em cerca de 27 ms, quase não aparece. Depende de a obra da malha custar em torno de 15 a 27 ms ou mais no aparelho, o que não foi medido no celular. A gravidade é menor, não 'quebra a imagem'."
  }
 ]

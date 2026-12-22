@@ -1,0 +1,10 @@
+import { base, assentar, ir } from './base.mjs';
+const j = await base({semente:42});
+await j.ev(()=>{__GALAPAGO__.tempo.pularPara({estacao:1,diaDaEstacao:10,hora:10});__GALAPAGO__.clima.forcar('limpo');relogio(false)});
+await assentar(j,2000);
+const q={x:160,y:2.02,z:-70,yaw:0,h:18.75};
+await j.ev(q=>{ const g=__GALAPAGO__; const e=[]; g.scene.traverse(o=>{if(/lago_rio|poca/.test(o.name)&&o.visible){o.visible=false;e.push(o)}}); foto('leito',q); foto('alto',{...q,h:18.75}); for(const o of e)o.visible=true; },q);
+await j.salvar('leito','leito');
+await j.ev(q=>{ const g=__GALAPAGO__; const s=g.world.sun; const u=g.world.chao.uniforms; window.__k=Object.keys(u); },q);
+console.log(await j.ev(()=>{const g=__GALAPAGO__;const r=[];for(let z=-76;z<=-56;z+=2){let l=z+': ';for(let x=150;x<=172;x+=2)l+=g.profundidadeAgua(x,z).toFixed(2)+' ';r.push(l)}return r.join('\n')}));
+await j.fechar(); process.exit(0);

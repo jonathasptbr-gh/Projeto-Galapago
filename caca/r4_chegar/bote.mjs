@@ -1,0 +1,11 @@
+// Bote andando num traço reto pela mata: quantos passam pelo MIOLO de uma árvore em pé? (corpo e colisores do jogo)
+import { abrir } from '../r2_sequencias/base.mjs';
+const j = await abrir({ semente: +(process.argv[2] ?? 42), largura: 240, altura: 480 }); await j.passar(300);
+console.log(await j.ev(() => { const g = __GALAPAGO__, c0 = g.corpo, m = g.mundo, P = 32, vistos = new Set(), o = c0._raioContato; c0._raioContato = function (mm, k, l) { vistos.add(k); return o.call(c0, mm, k, l); };
+  c0._mundoDoPasso(m); for (let y = 2; y < m.alturaGrade - 2; y++) for (let x = 2; x < m.largura - 2; x++) c0._cortarContato(m, { x: x * 32, y: y * 32 }, { x: x * 32 + 32, y: y * 32 + 32 }); delete c0._raioContato;
+  const arv = [...vistos].filter((k) => k.tipo === 'arvore'), r = { botes: 0, atravessou: 0, pousouDentro: 0, naMata: 0, atravessouNaMata: 0 }; let st = 9; const R = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
+  for (let i = 0; i < 1500; i++) { const c = new c0.constructor(c0.defs); c.rng = new c0.rng.constructor(i); c._autoEspera = 1e9; const de = { x: (6 + R() * (m.largura - 12)) * P, y: (6 + R() * (m.alturaGrade - 12)) * P }, a = R() * 6.283; if (arv.some((k) => Math.hypot(k.a.x - de.x, k.a.y - de.y) < k.raio + .5 * P)) continue;
+    const perto = arv.filter((k) => Math.hypot(k.a.x - de.x, k.a.y - de.y) < 5 * P).length >= 2; c.pos = { ...de }; const pts = []; for (let q = 0; q <= 25; q++) pts.push({ x: de.x + Math.cos(a) * q * 9, y: de.y + Math.sin(a) * q * 9 }); c.tracar(pts, m, true, []); const n = 20 + Math.floor(R() * 40); let ok = true; for (let q = 0; q < n && ok; q++) { c.passo(1 / 60, m, []); ok = c.emRota(); } if (!ok || c.noAr()) continue;
+    c.comandar({ acao: 'pular' }, m, []); if (!c._bote) continue; let cruz = false; for (let q = 0; q < 40 && c.noAr(); q++) { c.passo(1 / 60, m, []); if (c.noAr() && arv.some((k) => Math.hypot(k.a.x - c.pos.x, k.a.y - c.pos.y) < k.raio)) cruz = true; }
+    const dentro = arv.some((k) => Math.hypot(k.a.x - c.pos.x, k.a.y - c.pos.y) < k.raio); r.botes++; r.atravessou += cruz && !dentro; r.pousouDentro += dentro; if (perto) { r.naMata++; r.atravessouNaMata += cruz && !dentro; } }
+  return r; }), 'ESPERADO 0 atravessados'); await j.fechar(); process.exit(0);

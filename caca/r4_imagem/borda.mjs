@@ -1,0 +1,10 @@
+import { base, assentar, ir } from './base.mjs';
+const [sem='42']=process.argv.slice(2);
+const j = await base({semente:+sem,largura:300,altura:300});
+await j.ev(()=>{__GALAPAGO__.tempo.pularPara({estacao:1,diaDaEstacao:10,hora:10});__GALAPAGO__.clima.forcar('limpo');relogio(false)});
+await assentar(j,2000);
+await j.ev(()=>{__GALAPAGO__.corpo.olhar={x:.7,y:.7};__GALAPAGO__.editarRelevo('cratera')});await assentar(j,4000);
+await j.ev(()=>{const g=__GALAPAGO__,e=g.edicoesRelevo[0];let i=0;for(const yaw of [0,1.6,3.1,4.7])foto('c'+i++,aqui({x:e.x,z:e.z,y:1.6,yaw,h:7.5}))});
+for(let i=0;i<4;i++)await j.salvar('borda'+i,'c'+i);
+console.log(await j.ev(()=>JSON.stringify(__GALAPAGO__.edicoesRelevo)));
+await j.fechar();process.exit(0);

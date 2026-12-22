@@ -1,0 +1,25 @@
+// Versão 2 publicada com o jogo aberto (assets da 1 somem do servidor): aviso, ATUALIZAR, posição/crateras, offline depois, app fechado e reaberto.
+import { createHash } from 'node:crypto'; import { readFileSync, readdirSync } from 'node:fs';
+import { servir } from './servidor.mjs'; import { abrir } from '../jogo.mjs';
+const raiz = new URL('../../web/dist/', import.meta.url).pathname; const velho = readdirSync(raiz + 'assets').find((f) => /^index-.*js$/.test(f)); const novo = 'index-VERSAO2.js';
+const V1 = JSON.parse(readFileSync(raiz + 'version.json')).versao; const V2 = '0.1.999'; const h = (b) => createHash('sha256').update(b).digest('hex').slice(0, 16);
+const js2 = Buffer.from(readFileSync(raiz + 'assets/' + velho, 'utf8').replaceAll(V1, V2)); const html2 = Buffer.from(readFileSync(raiz + 'index.html', 'utf8').replaceAll(velho, novo));
+let sw2 = readFileSync(raiz + 'sw.js', 'utf8'); const h1 = h(readFileSync(raiz + 'assets/' + velho)), hh = h(readFileSync(raiz + 'index.html')); sw2 = sw2.replaceAll(velho, novo).replaceAll(h1, h(js2)).replaceAll(hh, h(html2));
+let v2 = false; const p404 = [];
+const { url, s } = await servir((p) => { if (v2 && p.endsWith(velho)) { p404.push(p); return '404'; } }, async (p, b) => (!v2 ? b : p === '/index.html' ? html2 : p === '/sw.js' ? Buffer.from(sw2) : p === '/version.json' ? Buffer.from(JSON.stringify({ versao: V2 })) : b));
+s.prependListener('request', (q) => { if (v2 && q.url.includes(novo)) q.url = '/js2'; });
+const antigos = s.listeners('request'); s.removeAllListeners('request'); s.on('request', (q, r) => { if (v2 && q.url.includes(novo)) { r.writeHead(200, { 'content-type': 'text/javascript' }); return r.end(js2); } antigos[1](q, r); });
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const j = await abrir({ base: url, relogio: true, pref: { 'galapago-sobrevivencia': '1' } });
+const est = () => j.ev(() => ({ versao: document.getElementById('versaoInfo').textContent, botao: document.getElementById('versaoAtualizar').hidden ? null : document.getElementById('versaoAtualizar').textContent, tela: document.getElementById('loading').className, crat: __GALAPAGO__.edicoesRelevo.length, pos: Object.values(__GALAPAGO__.corpo.pos).map(Math.round), seg: Math.round(__GALAPAGO__.tempo.segundos) }));
+await j.ev(() => navigator.serviceWorker.ready); await dorme(1500);
+await j.ev(() => __GALAPAGO__.editarRelevo('cratera')); await j.toque('touchStart', [[120, 300, 1]]); for (let k = 1; k < 12; k++) { await j.toque('touchMove', [[120, 300 - k * 12, 1]]); await j.passar(33); } await j.toque('touchEnd', []); await j.passar(4000);
+v2 = true; await dorme(6000); await j.ev(() => document.dispatchEvent(new Event('visibilitychange'))); await dorme(1500);
+console.log('v1 com v2 no ar', JSON.stringify(await est()));
+await j.ev(async () => { await (await navigator.serviceWorker.getRegistration()).update().catch((e) => console.log(e)); }); await dorme(3000);
+console.log('SW', await j.ev(async () => { const r = await navigator.serviceWorker.getRegistration(); return { ativo: !!r.active, esperando: !!r.waiting, instalando: !!r.installing }; }));
+const recarregou = j.page.waitForNavigation({ waitUntil: 'domcontentloaded' }); await j.ev(() => document.getElementById('versaoAtualizar').click()); await recarregou;
+await j.page.waitForFunction(() => window.__GALAPAGO__ && document.querySelector('#loading')?.classList.contains('off'), null, { timeout: 60000 }); console.log('depois do ATUALIZAR', JSON.stringify(await est()));
+await j.ctx.setOffline(true); await j.page.reload({ waitUntil: 'domcontentloaded' }); await j.page.waitForFunction(() => window.__GALAPAGO__, null, { timeout: 40000 }).catch(() => console.log('offline: não abriu')); console.log('recarrega sem rede', JSON.stringify(await est().catch(String)));
+await j.ctx.setOffline(false); const u = j.page.url(); await j.page.close(); await dorme(1500); const p = await j.ctx.newPage(); await p.goto(u, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__GALAPAGO__, null, { timeout: 40000 });
+console.log('app reaberto', await p.evaluate(async () => [document.getElementById('versaoInfo').textContent, (await (await caches.open('galapago-web-arquivos')).keys()).filter((r) => /index-/.test(r.url)).map((r) => new URL(r.url).pathname)]), '404 pedidos', p404); console.log(j.erros.slice(0, 5)); process.exit(0);
