@@ -245,17 +245,28 @@ export function crescerDaGramaNaArea(
   const grade = gradeDaMargem(x0, z0, largura, altura, semente);
   if (!grade) return { crescer: () => 1, lidos: () => 0 };
   return {
-    // Longe da beira o fator é 1 com ou sem água na área: a busca da beira (`temBeira`) fica para quem está perto.
-    crescer: (x, z) => (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8 || !grade.temBeira() ? 1 : grade.margem.crescer(x, z)),
+    crescer: (x, z) => {
+      // Longe da beira o fator é 1 com ou sem água na área.
+      if (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8) return 1;
+      grade.alocar();
+      const k = grade.margem.crescer(x, z);
+      // A busca da beira (`temBeira`) pode varrer a área: só quando a resposta depende dela.
+      return k === 1 || !grade.temBeira() ? 1 : k;
+    },
     lidos: grade.lidos,
   };
 }
+
+/** Um campo da grade da margem ainda não criado (`alocar`). */
+const SEM_CAMPO = new Float32Array(0);
 
 /** O quanto um ponto da grade da margem já foi lido: a distância à água, a receita da margem, e a altura e a onda. */
 const LIDO_DISTANCIA = 1, LIDO_RECEITA = 2, LIDO_TUDO = 3;
 
 /** A grade de 1 u da margem na área e as contas sobre ela (`undefined` sem água que toque a área). */
 function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, semente: number): {
+  /** Cria os campos da receita e a grade fina; obrigatório antes de usar `margem` (`distancia` e `temBeira` não os usam). */
+  alocar: () => void;
   /** Lê a grade inteira, no nível de `perto` (sem isto, cada conta lê os pontos que usa). */
   lerTudo: () => void;
   lidos: () => number;
@@ -269,20 +280,41 @@ function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, 
   const nx = Math.ceil(largura) + 1;
   const nz = Math.ceil(altura) + 1;
   const dist = new Float32Array(nx * nz);
-  const gram = new Float32Array(nx * nz);
-  const casc = new Float32Array(nx * nz);
+  // Os campos da receita nascem em `alocar`: a área consultada só longe da água guarda só a distância.
+  let gram = SEM_CAMPO;
+  let casc = SEM_CAMPO;
   // N1: altura do chão acima da água mais perto e lama com causa.
-  const alto = new Float32Array(nx * nz).fill(1);
-  const lama = new Float32Array(nx * nz);
-  const causa = new Float32Array(nx * nz).fill(1);
-  const laje = new Float32Array(nx * nz);
+  let alto = SEM_CAMPO;
+  let lama = SEM_CAMPO;
+  let causa = SEM_CAMPO;
+  let laje = SEM_CAMPO;
   // R7: a receita da beira viva (subida da crista = `ONDA_AMP` × fator,
   // inclinação, amplitude e grão do micro-relevo) para a linha da crista da
   // ondulação; o micro-relevo em si é exato no ponto.
-  const rSobe = new Float32Array(nx * nz);
-  const rIncl = new Float32Array(nx * nz).fill(1);
-  const rAmp = new Float32Array(nx * nz);
-  const rGrao = new Float32Array(nx * nz);
+  let rSobe = SEM_CAMPO;
+  let rIncl = SEM_CAMPO;
+  let rAmp = SEM_CAMPO;
+  let rGrao = SEM_CAMPO;
+  // Rente à água, a distância exata numa grade fina de `PASSO_FINO`, só nos
+  // pontos pedidos (uma conta por ponto, não por instância: ~8× menos).
+  const fx = Math.ceil(largura / PASSO_FINO) + 2;
+  const fz = Math.ceil(altura / PASSO_FINO) + 2;
+  let fino = SEM_CAMPO;
+  const alocar = (): void => {
+    if (gram !== SEM_CAMPO) return;
+    const n = nx * nz;
+    gram = new Float32Array(n);
+    casc = new Float32Array(n);
+    alto = new Float32Array(n).fill(1);
+    lama = new Float32Array(n);
+    causa = new Float32Array(n).fill(1);
+    laje = new Float32Array(n);
+    rSobe = new Float32Array(n);
+    rIncl = new Float32Array(n).fill(1);
+    rAmp = new Float32Array(n);
+    rGrao = new Float32Array(n);
+    fino = new Float32Array(fx * fz).fill(NaN);
+  };
   const chao = (a: number, b: number): number => alturaProcedural(a, b, semente);
   const lido = new Uint8Array(nx * nz);
   let algum = false, procurada = false, cheia = false, nLidos = 0;
@@ -318,6 +350,7 @@ function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, 
     if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente) - v.nivel);
   };
   const lerTudo = (): void => {
+    alocar();
     for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) ler(x, z, LIDO_TUDO);
     cheia = true;
   };
@@ -344,11 +377,6 @@ function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, 
     }
     return (campo[i] * (1 - u) + campo[i + 1] * u) * (1 - v) + (campo[i + nx] * (1 - u) + campo[i + nx + 1] * u) * v;
   };
-  // Rente à água, a distância exata numa grade fina de `PASSO_FINO`, só nos
-  // pontos pedidos (uma conta por ponto, não por instância: ~8× menos).
-  const fx = Math.ceil(largura / PASSO_FINO) + 2;
-  const fz = Math.ceil(altura / PASSO_FINO) + 2;
-  const fino = new Float32Array(fx * fz).fill(NaN);
   const noFino = (ix: number, iz: number): number => {
     const i = Math.min(fz - 1, Math.max(0, iz)) * fx + Math.min(fx - 1, Math.max(0, ix));
     let v = fino[i];
@@ -495,7 +523,7 @@ function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, 
     if (ro > 0) k += (FENDA_ALTURA - k) * ro;
     return tr > 0 ? k + (TRILHO_ALTURA - k) * tr : k;
   };
-  return { lerTudo, lidos: () => nLidos, temBeira, distancia: (x, z) => lerp(dist, x, z), margem: { perto, deitar, crescer, trilho, gastar } };
+  return { alocar, lerTudo, lidos: () => nLidos, temBeira, distancia: (x, z) => lerp(dist, x, z), margem: { perto, deitar, crescer, trilho, gastar } };
 }
 
 /**

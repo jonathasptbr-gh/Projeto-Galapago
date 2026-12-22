@@ -14,7 +14,7 @@ import {
 import { chover } from '../src/sim/chuva_agua';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { crescerDaGramaNaArea, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
-import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { PREPARO_PLANTAS, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import type { JogadorMicro } from '../src/sim/microfauna';
 import type { Agua } from '../src/sim/agua';
@@ -175,7 +175,7 @@ describe('AC19 — a obra das poças diante da cratera e do giro da câmera', ()
 describe('AC19 — a grama da beira por ponto', () => {
   it('o crescer por ponto dá o mesmo número da área inteira, lendo só os pontos que usa', () => {
     const [ox, oz] = origemDoSelo(SEMENTE_MUNDO);
-    let comparadas = 0;
+    let comparadas = 0, logoAlem = 0;
     for (let a = -3; a <= 3 && comparadas < 2; a++) for (let b = -3; b <= 3 && comparadas < 2; b++) {
       const x0 = Math.floor(ox / 32) * 32 + a * 32, z0 = Math.floor(oz / 32) * 32 + b * 32;
       const ref = margemDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
@@ -198,8 +198,19 @@ describe('AC19 — a grama da beira por ponto', () => {
         expect(uma.lidos()).toBeLessThan(33 * 33 / 4);
         break;
       }
+      // Nem a consulta logo além da beira (o fator já é 1): a área não é varrida à procura de água.
+      for (let i = 0; i < 400; i++) {
+        const x = x0 + ((i * 7.31) % 32), z = z0 + ((i * 3.77) % 32);
+        const d = -aguaComBordaEm(x, z, SEMENTE_MUNDO).borda;
+        if (!(d > 4.3 && d < 5.4)) continue;
+        const so = crescerDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
+        expect(so.crescer(x, z)).toBe(ref.crescer(x, z));
+        expect(so.lidos()).toBeLessThan(100);
+        logoAlem++;
+      }
       comparadas++;
     }
+    expect(logoAlem).toBeGreaterThan(0);
     expect(comparadas).toBe(2);
     expect(aguaFixaEm).toBeTypeOf('function');
   });
