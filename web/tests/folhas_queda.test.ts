@@ -5,7 +5,10 @@ import { copasParaParticulas, gerarVegetacaoDaJanela, origemDoSelo } from '../sr
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { alturaVisivel } from '../src/sim/mapa/estatico_janela';
 import { distribuirFolhas, type CopaDaFolha } from '../src/sim/folhas_queda';
+import { AMBIENTE_NEUTRO, type Fogo } from '../src/sim/fogo';
+import { CopasDoFogo, fogoDaJanela } from '../src/sim/fogo_janela';
 import particulasJson from '../../dados/particulas.json';
+import fogoJson from '../../dados/fogo.json';
 
 /**
  * As folhas do outono caem das árvores da janela, do alto da copa ao chão da
@@ -87,5 +90,88 @@ describe('folhas de outono nas árvores da janela', () => {
 
   it('sem árvore na janela não há folha', () => {
     expect(distribuirFolhas(MAX, [])).toEqual([]);
+  });
+});
+
+describe('B64: a árvore queimada fica sem copa nas partículas', () => {
+  /** A janela em `dx`: as copas e o fogo dela, como o jogo monta. */
+  function janela(semente: number, dx: number): { copas: CopaDaFolha[]; fogo: Fogo } {
+    const [ox, oz] = origemDoSelo(semente);
+    const mapa = gerarJanela(ox + dx, oz, semente);
+    const veg = gerarVegetacaoDaJanela(mapa);
+    return { copas: copasParaParticulas(veg, (x, z) => alturaVisivel(mapa, x, z)), fogo: fogoDaJanela(mapa, veg, [], fogoJson) };
+  }
+
+  it.each([42, 7, 1234])('semente %i: para de soltar folha e de abafar a chuva, inclusive depois da troca, e volta com a rebrota', (semente) => {
+    const a = janela(semente, 0), b = janela(semente, 16);
+    const p = new Particulas(new THREE.Scene(), particulasJson as never);
+    const geo = (p.grupo.getObjectByName('particulas_folhas') as THREE.Points).geometry;
+    const soltaFolha = (c: CopaDaFolha): boolean => {
+      const pe = geo.getAttribute('position');
+      for (let i = 0; i < MAX; i++) if (Math.hypot(pe.getX(i) - c.x, pe.getZ(i) - c.z) <= c.raio + 0.02 && Math.abs(pe.getY(i) - c.chao) < 0.01) return true;
+      return false;
+    };
+    const copas = new CopasDoFogo<CopaDaFolha>();
+    p.definirCopas(copas.definir(a.copas, a.fogo));
+
+    // Uma árvore sozinha que está nas duas janelas: em volta dela, só a copa dela cobre.
+    const celula = (f: Fogo, c: CopaDaFolha): { x: number; y: number } => ({ x: Math.floor(c.x) - f.origem[0], y: Math.floor(c.z) - f.origem[1] });
+    const alvo = a.copas.find((c) =>
+      b.copas.some((d) => d.x === c.x && d.z === c.z) && a.fogo.dentro(celula(a.fogo, c)) && b.fogo.dentro(celula(b.fogo, c))
+      && a.copas.every((d) => d === c || Math.hypot(d.x - c.x, d.z - c.z) > (d.raio + c.raio) * 1.5 + 1))!;
+    expect(alvo).toBeDefined();
+    expect(soltaFolha(alvo)).toBe(true);
+    const coberta = p.coberturaEm(alvo.x, alvo.z);
+    expect(coberta).toBeGreaterThan(0.5);
+
+    // O fogo de verdade, até a copa ir embora.
+    const c = celula(a.fogo, alvo);
+    expect(a.fogo.acender(c)).toBe(true);
+    const passar = (f: Fogo, segundos: number, dias = 0): number => {
+      let avisos = 0;
+      for (let t = 0; t < segundos; t += 0.25) {
+        f.passo(0.25, { ...AMBIENTE_NEUTRO, dias });
+        const lista = copas.conferir(0.25, f);
+        if (!lista) continue;
+        avisos++;
+        p.definirCopas(lista);
+      }
+      return avisos;
+    };
+    expect(passar(a.fogo, 120)).toBeGreaterThan(0);
+    expect(a.fogo.copaQueimada(a.fogo.indice(c))).toBe(true);
+    expect(soltaFolha(alvo)).toBe(false);
+    expect(p.coberturaEm(alvo.x, alvo.z)).toBe(0);
+
+    // A janela troca: o fogo herda a parte comum e a lista nova já chega sem ela.
+    b.fogo.copiarSobreposicaoDe(a.fogo, b.fogo.origem[0] - a.fogo.origem[0], b.fogo.origem[1] - a.fogo.origem[1]);
+    p.definirCopas(copas.definir(b.copas, b.fogo));
+    expect(soltaFolha(alvo)).toBe(false);
+    expect(p.coberturaEm(alvo.x, alvo.z)).toBe(0);
+
+    // A rebrota devolve a copa, a sombra dela e a lista inteira.
+    passar(b.fogo, 120, 5);
+    expect(copas.definir(b.copas, b.fogo)).toBe(b.copas);
+    expect(soltaFolha(alvo)).toBe(true);
+    expect(p.coberturaEm(alvo.x, alvo.z)).toBeCloseTo(coberta, 6);
+    // Sem mudança no fogo, nada é refeito.
+    expect(passar(b.fogo, 5)).toBe(0);
+  });
+
+  it.each([42, 7, 1234])('semente %i: a árvore que queima sozinha também para na hora, não só quando o fogo acaba', (semente) => {
+    const { copas: lista, fogo } = janela(semente, 0);
+    for (const alvo of lista.filter((_, k) => k % Math.ceil(lista.length / 12) === 0)) {
+      const f = new CopasDoFogo<CopaDaFolha>();
+      const c = { x: Math.floor(alvo.x) - fogo.origem[0], y: Math.floor(alvo.z) - fogo.origem[1] };
+      if (!fogo.dentro(c) || !fogo.acender(c)) continue;
+      let atual = f.definir(lista, fogo), atraso = 0, pior = 0;
+      for (let t = 0; t < 30; t += 0.25) {
+        fogo.passo(0.25, AMBIENTE_NEUTRO);
+        atual = f.conferir(0.25, fogo) ?? atual;
+        atraso = atual.includes(alvo) && fogo.copaQueimada(fogo.indice(c)) ? atraso + 0.25 : 0;
+        pior = Math.max(pior, atraso);
+      }
+      expect(pior).toBeLessThanOrEqual(0.5);
+    }
   });
 });

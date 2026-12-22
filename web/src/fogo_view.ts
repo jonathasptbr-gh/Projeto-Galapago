@@ -281,7 +281,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         copa: ca > 0 ? fogo.resta.arvore[i] / ca : 1,
         arbusto: cb > 0 ? fogo.resta.arbusto[i] / cb : 1,
         queimando,
-        carbonizado: ca > 0 && fogo.resta.arvore[i] < 0.5 * ca && fogo.queimado[i] > 0,
+        carbonizado: fogo.copaQueimada(i),
       });
     }
     // Células antes alteradas que já voltaram: restaurar.

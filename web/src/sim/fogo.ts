@@ -489,6 +489,12 @@ export class Fogo {
     return [...this._ativos];
   }
 
+  /** A árvore da célula perdeu a copa no fogo (volta com a rebrota)? */
+  copaQueimada(i: number): boolean {
+    const carga = this.carga.arvore[i];
+    return carga > 0 && this.queimado[i] > 0 && this.resta.arvore[i] < 0.5 * carga;
+  }
+
   /** Estado visível da célula. */
   estado(c: Vec2i): EstadoQueima {
     if (!this.dentro(c)) return 'viva';
