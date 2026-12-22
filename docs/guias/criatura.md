@@ -177,17 +177,22 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 | alto e largo | contorna se der; senão para com a rota guardada, e o bote passa |
 
 - **Pulo automático** (PULO AUTO, ligado): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
-- **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro enquanto encosta. No canto entre dois troncos, vira uma vez. Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`).
+- **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira.
+- **Cercada:** se contorna `desiste_volta_m` sem avançar no traço, para ali, com a rota guardada.
+- Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`).
 - **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, passa rente.
 - **Esbarrão:** na corrida, e no freio do fim dela, não há folga. Ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la.
 - **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas). Se o traço corre junto dele, ela sobe com um pulinho, anda no topo sem contar a água e desce na ponta ou onde o traço sai. O traço que só cruza segue a tabela. Tronco em terra firme não vira ponte.
+- **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts` e `b70_esbarrao_certo.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts` e `b75_b76_contato.test.ts`.
 
 **Armadilhas:**
 
 - A célula inteira da árvore como parede foi trocada pelo círculo: ela travava rotas que hoje chegam.
 - O leque de desvios sozinho renovava a própria folga e nunca saía do contorno, seguindo em paralelo ao caminho. Por isso o colisor usa a tangente.
+- Um passo reto livre não encerra o contorno: esquecer o lado nele a prendia num vaivém diante da pedra.
+- No canto, seguir pelo vizinho no mesmo sentido em vez de virar a deixa tremendo: o passo reto a puxa de volta.
 - O esbarrão já soltou vento e balançou a mata em volta: recusado. A batida só chega à copa, ao tronco e aos frutos daquela árvore.
 
 ## Sobrevivência (E1)

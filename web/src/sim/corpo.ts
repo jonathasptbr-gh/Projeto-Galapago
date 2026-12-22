@@ -64,6 +64,7 @@ import {
   type Limites,
   aderePonte,
   colisoresDe,
+  type Colisores,
   cortar,
   decidir,
   defsContato,
@@ -445,9 +446,14 @@ export class Corpo {
   _semFolga = false;
   /** O contorno em curso começou num colisor fino (e não em água/rocha/desnível). */
   _desvioFino = false;
-  /** O colisor em que ela escorrega agora e o lado escolhido (+1/−1). */
+  /** O colisor em que ela escorrega e o lado escolhido (+1/−1): valem até ela se afastar dele. */
   _deslizeC: Colisor | null = null;
   _deslizeLado = 1;
+  /** B75: o maior `rotaT` já alcançado e quanto (px) ela contornou desde então. */
+  _contornoS = 0;
+  _contornoPx = 0;
+  /** B76: os colisores da `Mundo` e a versão deles a que os guardados aqui já foram religados. */
+  _religado: { col: Colisores; versao: number } | null = null;
   /** Pulo automático: a velocidade no ar que leva o corpo ao pouso. */
   _puloAutoVel = 0;
   /** B44b: o tronco-ponte em que ela anda agora (o colisor dele não barra). */
@@ -699,6 +705,12 @@ export class Corpo {
       mexer(this.esbarraoEm.de);
       mexer(this.esbarraoEm.arvore);
     }
+    // Os colisores são da `Mundo`: anda uma cópia, até `_religarColisores` achar o da nova.
+    this._trocarColisores((c) => ({
+      ...c,
+      a: v2(c.a.x - dxPx, c.a.y - dzPx),
+      b: v2(c.b.x - dxPx, c.b.y - dzPx),
+    }));
   }
 
   /** A criatura está atordoada (não obedece comando e não anda)? */
@@ -864,6 +876,9 @@ export class Corpo {
       this._desvioRef = 0;
       this._desvioInicioS = 0;
       this._desvioAngulo = 0;
+      this._deslizeC = null;
+      this._contornoS = 0;
+      this._contornoPx = 0;
       this._dirSuave = ZERO();
       this._olharSuave = ZERO();
       // um traço ao vivo que CONTINUA um SEGURAR não corta o sprint nem a cauda
@@ -1531,6 +1546,26 @@ export class Corpo {
     return this._sprint || this._sprintCaudaT > 0;
   }
 
+  /** Troca cada colisor que o corpo guarda de um quadro para o outro por `por(c)`. */
+  _trocarColisores(por: (c: Colisor) => Colisor): void {
+    if (this._naPonte) this._naPonte = por(this._naPonte);
+    if (this._ponteSaida) this._ponteSaida = por(this._ponteSaida);
+    if (this._deslizeC) this._deslizeC = por(this._deslizeC);
+    this._esbarradas = new Set([...this._esbarradas].map(por));
+  }
+
+  /**
+   * B76: a janela nova (ou a flora de um chunk que chega) refaz os colisores.
+   * O tronco em que ela anda, a pedra que contorna e a árvore já batida são
+   * achados na lista nova pelo lugar. O que não está nela fica como estava: a
+   * flora do chunk pode chegar uns quadros depois.
+   */
+  _religarColisores(col: Colisores): void {
+    if (this._religado?.col === col && this._religado.versao === col.versao) return;
+    this._religado = { col, versao: col.versao };
+    this._trocarColisores((c) => col.noLugarDe(c) ?? c);
+  }
+
   /**
    * A `Mundo` que o corpo usa no quadro (R7, contato fino): uma cópia rasa em
    * que a CÉLULA da árvore é chão (a árvore é o colisor fino) e o
@@ -1540,6 +1575,7 @@ export class Corpo {
   _mundoDoPasso(mundo: Mundo): Mundo {
     this._mundoReal = mundo;
     this._adereCache.clear();
+    this._religarColisores(colisoresDe(mundo));
     if (this._naPonte && distanciaAoEixo(this.pos, this._naPonte) > this._naPonte.raio + (this.limitesContato().raioCorpo + 0.1) * mundo.celulaPx) {
       this._naPonte = null;
     }
@@ -1975,6 +2011,10 @@ export class Corpo {
     this._barrado = false;
     // B44b: a ponte (sobe, anda centrada no eixo, desce)
     novo = this._seguirPonte(novo, mundo, passo);
+    if (this.noAr() || this.rotaT > this._contornoS + 1) {
+      this._contornoS = Math.max(this._contornoS, this.rotaT);
+      this._contornoPx = 0;
+    } else if (this._deslizeC) this._contornoPx += distance(novo, base);
     const real = normalized(sub(novo, base));
     this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
     this.olhar = this._olharSuave;
@@ -2359,7 +2399,13 @@ export class Corpo {
     const fim = mundo.limitarSegmento(base, ideal, SUPERFICIE);
     const bateu = this._contatoUltimo as Colisor | null;
     this._tocado = bateu;
-    if (!bateu && distance(fim, ideal) < 0.01) this._deslizeC = null;
+    // B75: o passo livre não basta para esquecer o lado: escorregando, ela se
+    // afasta um pouco da pedra, volta e escolheria o outro, num vaivém sem fim.
+    const c = this._deslizeC;
+    if (c && !bateu && distance(fim, ideal) < 0.01) {
+      const perto = this._raioContato(this._mundoReal ?? mundo, c, this.limitesContato()) + this._contato.esquece_lado_m * mundo.celulaPx;
+      if (distanciaAoEixo(ideal, c) > perto) this._deslizeC = null;
+    }
     if (distance(fim, ideal) < 0.01) {
       // o passo direto ESTÁ livre; enquanto o contorno não ANDOU uma folga, ele
       // não "volta" para a reta
@@ -2387,6 +2433,8 @@ export class Corpo {
     // R7: barrado por um colisor fino, primeiro ESCORREGA pela tangente dele
     // (contorna o tronco rente, passa entre dois troncos); o leque é o reserva.
     if (fino && bateu) {
+      // B75: cercada (um canto entre pedras), ela para ali com a rota guardada
+      if (this._contornoPx > this._contato.desiste_volta_m * mundo.celulaPx) return base;
       const s = this._deslizar(base, dir, passo, alvo, bateu, mundo, this._semFolga);
       if (s) return s;
       // com a folga, o sentido escolhido não passa: tenta rente aos troncos

@@ -77,6 +77,10 @@ export interface DefsContato {
   contorna_meia_largura_m?: number;
   /** Andando/trotando, a folga extra em volta do tronco da árvore (m). */
   folga_arvore_m?: number;
+  /** Contornando, a que distância (m, além do contato) ela esquece o lado escolhido. */
+  esquece_lado_m?: number;
+  /** Contornando este trecho (m) sem avançar no traço, ela para, com a rota guardada. */
+  desiste_volta_m?: number;
   /** Quanto à frente (m, além do raio do corpo) ela decide pular. */
   olhar_pulo_m?: number;
   /** O pouso fica esta distância (m) além do obstáculo. */
@@ -105,6 +109,8 @@ export const CONTATO_PADRAO: Required<DefsContato> = {
   pulo_auto_desce_m: 0.9,
   contorna_meia_largura_m: 0.35,
   folga_arvore_m: 0.2,
+  esquece_lado_m: 0.5,
+  desiste_volta_m: 10,
   olhar_pulo_m: 0.45,
   pouso_margem_m: 0.2,
   esbarrao_s: 0.3,
@@ -315,6 +321,8 @@ export class Colisores {
   private vistoEm = new Uint32Array(0);
   private busca = 0;
   private sujo = false;
+  /** Sobe a cada `definir`: a lista mudou. */
+  versao = 0;
   constructor(readonly celulaPx: number) {}
 
   tem(grupo: string): boolean {
@@ -324,6 +332,12 @@ export class Colisores {
   definir(grupo: string, lista: readonly Colisor[]): void {
     this.grupos.set(grupo, lista.slice());
     this.sujo = true;
+    this.versao++;
+  }
+
+  /** O colisor desta lista que é o mesmo objeto do mundo que `c` (tipo e lugar, a menos de 1 px). */
+  noLugarDe(c: Colisor): Colisor | null {
+    return this.perto(c.a, c.a, 1).find((k) => k.tipo === c.tipo && distance(k.a, c.a) < 1 && distance(k.b, c.b) < 1) ?? null;
   }
 
   lista(): Colisor[] {
