@@ -391,6 +391,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         tipos.add(tipo);
         // Rochas e troncos caídos compartilham a CASCA, sem o cone (B68).
         const esperado = tipo === 'copa' && inst.name.startsWith('flora:Folhas_Salgueiro_') ? sistema.materiais.copaSalgueiro
+          : tipo === 'copa' && inst.name.startsWith('flora:Folhas_Betula_') ? sistema.materiais.copaBetula
           : tipo === 'copa' ? sistema.materiais.copa
           : tipo === 'samambaia' ? sistema.materiais.samambaia
           : tipo === 'sub_bosque' ? sistema.materiais.subBosque
@@ -451,7 +452,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
       // L5: o tronco da árvore é a casca com a curva; a curva entra antes da
       // oclusão e do vento (eles leem o ponto já curvado), e a sombra também curva.
-      expect(sistema.materiais.cascaArvore.customProgramCacheKey()).toBe('casca-vento-copa|neve-obj|oclusao-casca|curva-arvore');
+      expect(sistema.materiais.cascaArvore.customProgramCacheKey()).toBe('casca-vento-copa|neve-obj|casca-betula|oclusao-casca|curva-arvore');
       const cascaArvore = compilar(sistema.materiais.cascaArvore);
       for (const shader of [cascaArvore, copa]) {
         expect(shader.vertexShader).toContain('attribute vec4 aCurva;');
@@ -489,7 +490,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(sombraCopa.vertexShader.indexOf('< uQueda)')).toBeLessThan(sombraCopa.vertexShader.indexOf('#include <project_vertex>'));
       expect(sombraCopa.uniforms.uQueda).toBe(folhagem.uQueda);
       expect(sistema.materiais.sombraCopa.customProgramCacheKey()).not.toBe(sistema.materiais.sombraArvore.customProgramCacheKey());
-      expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('planta-sub_bosque|folhagem-f');
+      expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('planta-sub_bosque|folhagem-f|nervura');
     } finally {
       cena.descartar();
       sistema.descartar();

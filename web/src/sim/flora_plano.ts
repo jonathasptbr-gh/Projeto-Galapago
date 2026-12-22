@@ -40,7 +40,7 @@ import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
-import { BALANCO_FRUTO_F2, BLOCO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
+import { BLOCO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
 import { mataEm } from './mapa/beira_plantas';
 import {
   ALTURA_EXTRA, BIOMAS_MATA, CHANCE_EXTRA_CELULA, CHAO_MATA, ESCALA_EXTRA, ESCALA_EXTRA_F2, MATA_MINIMA, MISTURA_EXTRA, camadasExtras,
@@ -882,7 +882,7 @@ export function planejarFlora(
           const k0 = Math.floor(hash2(wx, wz, SAL_SUB_VARIANTE + 9) * ancorasCaido.length);
           const sub = Array.from({ length: Math.min(n, ancorasCaido.length) }, (_, k) => ancorasCaido[(k0 + k) % ancorasCaido.length]);
           const it = itens[itens.length - 1];
-          pontosDoFruto({ especie: c.chave, ancoras: sub, x, y: it.y, z, giro: it.giro, escala: it.escala, balanco: 0 }, opcoes.alturaChao ?? (() => it.y), null, frutos);
+          pontosDoFruto({ especie: c.chave, ancoras: sub, x, y: it.y, z, giro: it.giro, escala: it.escala, parado: true }, opcoes.alturaChao ?? (() => it.y), null, frutos);
         }
         usadas.add(malha);
         contagens[spec.tipo]++;
@@ -948,7 +948,7 @@ export function planejarFlora(
           const chaoFruto = opcoes.alturaChao ?? (() => y);
           // Perto da água o fruto que rola pode cair nela (e some).
           const aguaFruto = borda > -1.2 ? (px: number, pz: number) => bordaEm(px, pz).borda > 0 : null;
-          pontosDoFruto({ especie: e.chave, ancoras, x, y, z, giro, escala: [s, sy, s], balanco: BALANCO_FRUTO_F2[e.forma] }, chaoFruto, aguaFruto, frutos);
+          pontosDoFruto({ especie: e.chave, ancoras, x, y, z, giro, escala: [s, sy, s], planta: e.forma }, chaoFruto, aguaFruto, frutos);
         }
         usadas.add(malha);
         contagens.arbusto++;
@@ -1037,7 +1037,7 @@ export function planejarFlora(
           // O fruto da moita a mais, como o da moita de hoje.
           const ancoras = especie ? asset.ancoras?.[malha] : undefined;
           if (especie && ancoras) {
-            pontosDoFruto({ especie: especie.chave, ancoras, x, y, z, giro, escala: [s, sy, s], balanco: BALANCO_FRUTO_F2[especie.forma] }, opcoes.alturaChao ?? (() => y), null, frutos);
+            pontosDoFruto({ especie: especie.chave, ancoras, x, y, z, giro, escala: [s, sy, s], planta: especie.forma }, opcoes.alturaChao ?? (() => y), null, frutos);
           }
           usadas.add(malha);
           contagens[tipo]++;

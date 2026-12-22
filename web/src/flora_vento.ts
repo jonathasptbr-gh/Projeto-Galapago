@@ -29,6 +29,7 @@ import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/
 import { FasesDoForte } from './sim/vento_forte';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, GLSL_VENTO_TOPO, PORTES, RAJADAS_MAX, type Porte } from './sim/vento_porte';
 import { SoprosBaixos } from './sim/sopro_baixo';
+import { GLSL_TOMBA_PLANTA, glslVentoDaPlanta } from './sim/tomba_planta';
 import { remendar } from './remendo';
 import type { UniformesVentoPorte } from './pendulo_view';
 import type { WindUniforms } from './world';
@@ -97,6 +98,8 @@ export interface FormaPlanta {
   frondes?: boolean;
   /** V3b: os grupos são hastes de pé (o sub-bosque), que tombam no rumo do empurrão (`sim/fronde`). */
   dePe?: boolean;
+  /** R21: no vento a planta inclina inteira em volta do pé (`sim/tomba_planta`), sem esticar. */
+  tomba?: boolean;
 }
 
 /**
@@ -108,10 +111,10 @@ export interface FormaPlanta {
  */
 export const FORMAS_FLORA = {
   taboa: { porte: PORTES.taboa, abre: 0.3, altura: 1.65, raio: 0.68 },
-  samambaia: { porte: PORTES.samambaia, abre: 0.26, altura: 0.7, raio: 1.25, frondes: true },
+  samambaia: { porte: PORTES.samambaia, abre: 0.26, altura: 0.7, raio: 1.25, frondes: true, tomba: true },
   // V3b: o sub-bosque abre em hastes rígidas (`hastesDoSubBosque`); 0,16 u fica
   // para a malha sem grupos.
-  sub_bosque: { porte: PORTES.sub_bosque, abre: 0.16, altura: 1.05, raio: 0.68, frondes: true, dePe: true },
+  sub_bosque: { porte: PORTES.sub_bosque, abre: 0.16, altura: 1.05, raio: 0.68, frondes: true, dePe: true, tomba: true },
 } as const satisfies Record<string, FormaPlanta>;
 
 export type NomeForma = keyof typeof FORMAS_FLORA;
@@ -121,6 +124,7 @@ const f3 = (n: number): string => n.toFixed(3);
 /** O trecho do vertex shader (depois do `begin_vertex`) de uma forma. */
 export function glslPlanta(forma: FormaPlanta): string {
   const { porte } = forma;
+  const alcance = Math.max(forma.altura, forma.raio);
   return `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 plantaBase = instanceMatrix[3].xyz;
@@ -131,10 +135,12 @@ export function glslPlanta(forma: FormaPlanta): string {
         float plantaAltura = max(${f3(forma.altura)} * length(plantaRot[1]), 0.05);
         float plantaFrac = clamp(max(position.y / ${f3(forma.altura)}, length(position.xz) / ${f3(forma.raio)}), 0.0, 1.0);
         float plantaPeso = pow(plantaFrac, 1.5);
-        float plantaFase = plantaBase.x * 0.5 + plantaBase.z * 0.37;
-        float plantaVento = clamp(${f3(porte.flexivel)} * plantaAltura * ventoPorte(plantaBaseMundo.xz, plantaFase, ${f3(porte.ritmo)} / sqrt(plantaAltura), plantaAltura), -${f3(porte.teto)}, ${f3(porte.teto)});
+        ${glslVentoDaPlanta(f3(porte.flexivel), f3(porte.teto), f3(porte.ritmo))}
         // B38: o sopro do bote (sim/sopro), radial a partir da linha do bote.
         vec2 plantaEmpurra = uVentoDir * plantaVento + soproPonta(plantaBaseMundo.xz, plantaAltura);
+        ${forma.tomba ? `// R21: o vento inclina a planta em volta do pé; a passagem segue à parte.
+        vec2 plantaTomba = plantaEmpurra;
+        plantaEmpurra = vec2(0.0);` : ''}
         // A passagem: cada vértice no próprio ponto (dobra por contato).
         vec3 plantaRepouso = (modelMatrix * vec4(plantaBase + plantaRot * transformed, 1.0)).xyz;
         ${forma.frondes ? `// L15 (B28): a fronde gira INTEIRA pela base (sim/fronde); V3b: a
@@ -147,6 +153,8 @@ export function glslPlanta(forma: FormaPlanta): string {
         // De volta ao local: a instância só gira em Y e escala (colunas
         // ortogonais), então basta projetar nas colunas — sem inverse().
         vec3 plantaM = vec3(plantaEmpurra.x, 0.0, plantaEmpurra.y) * plantaPeso;
+        ${forma.tomba ? `plantaM += tombarPlanta(plantaRot * transformed, plantaTomba, plantaAltura, ${f3(alcance)} / ${f3(forma.altura)} * plantaAltura);
+        transformed.y += dot(plantaRot[1], plantaM) / max(dot(plantaRot[1], plantaRot[1]), 1e-6);` : ''}
         transformed.x += dot(plantaRot[0], plantaM) / max(dot(plantaRot[0], plantaRot[0]), 1e-6);
         transformed.z += dot(plantaRot[2], plantaM) / max(dot(plantaRot[2], plantaRot[2]), 1e-6);
       #endif`;
@@ -199,7 +207,7 @@ export function makePlantaMaterial(
     const fronde = forma.frondes ? `attribute vec4 aFronde;\n${GLSL_FRONDE}` : '';
     remendar(shader, {
       uniforms: { uPassagem, uPassagemCaixa, uPassagemGrupos },
-      verticeDecl: `${GLSL_VENTO_TOPO}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${fronde}`,
+      verticeDecl: `${GLSL_VENTO_TOPO}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${fronde}${forma.tomba ? GLSL_TOMBA_PLANTA : ''}`,
       vertice: [['#include <begin_vertex>', glslPlanta(forma)]],
     });
   };

@@ -191,22 +191,24 @@ export function pixelsCartaoFlor(n: number): Uint8Array {
 
 /**
  * R17 — a rasteira numa malha só (uma chamada): o octaedro da moita (8
- * triângulos, `aParte` 0) e o cartão deitado da flor (2 triângulos, `aParte`
- * 1, `cartao` de lado em unidades do tamanho). O vértice fecha num ponto a
- * parte que não é a da instância (a moita sem cartão; a flor sem octaedro).
+ * triângulos, `aParte` 0), o cartão deitado da flor (2 triângulos, `aParte`
+ * 1, `cartao` de lado em unidades do tamanho) e o caule dela (R39: um prisma
+ * de 3 lados, 6 triângulos, `aParte` 2; `y` vai de 0 no chão a 1 na flor e o
+ * vértice o estica até o chão). O vértice fecha num ponto a parte que não é a
+ * da instância (a moita sem cartão nem caule; a flor sem octaedro).
  */
 export function geometriaRasteira(cartao: number): THREE.BufferGeometry {
   const oct = new THREE.OctahedronGeometry(1, 0);
   const plano = new THREE.PlaneGeometry(cartao, cartao).rotateX(-Math.PI / 2).toNonIndexed();
-  const partes = [oct.index ? oct.toNonIndexed() : oct, plano];
+  const caule = new THREE.CylinderGeometry(1, 1, 1, 3, 1, true).translate(0, 0.5, 0).toNonIndexed();
+  const partes = [oct.index ? oct.toNonIndexed() : oct, plano, caule];
   const g = new THREE.BufferGeometry();
   for (const nome of ['position', 'normal', 'uv']) {
     const tam = partes[0].getAttribute(nome).itemSize;
     const juntos = partes.flatMap((p) => Array.from(p.getAttribute(nome).array as Float32Array));
     g.setAttribute(nome, new THREE.Float32BufferAttribute(juntos, tam));
   }
-  const nOct = partes[0].getAttribute('position').count, nPlano = plano.getAttribute('position').count;
-  g.setAttribute('aParte', new THREE.Float32BufferAttribute([...new Array(nOct).fill(0), ...new Array(nPlano).fill(1)], 1));
+  g.setAttribute('aParte', new THREE.Float32BufferAttribute(partes.flatMap((p, i) => new Array<number>(p.getAttribute('position').count).fill(i)), 1));
   return g;
 }
 
@@ -393,11 +395,14 @@ export interface VentoDaRasteira {
   porte: UniformesVentoPorte;
 }
 
+/** R39: o raio do caule (m): mais grosso que o de verdade, para dar um pixel e meio na câmera de jogo. */
+const CAULE_RAIO = 0.012;
+
 /**
  * R11 (`sim/flor_vento`): a rasteira balança como o capim da mesma altura no
  * mesmo ponto — brisa, rajada e o sopro do bote pela mola rápida do B41. A
- * cabeça da flor anda inteira com a ponta (a haste é invisível); a moita de
- * folhagem dobra pelo alto e o pé fica. A instância só gira em Y e escala:
+ * cabeça da flor anda inteira com a ponta e o caule vai do chão até ela; a
+ * moita de folhagem dobra pelo alto e o pé fica. A instância só gira em Y e escala:
  * o empurrão do mundo vai ao local pelas colunas. `aRasteira` = (altura do
  * topo em m, 1 = cabeça rígida / 0 = moita).
  */
@@ -406,7 +411,12 @@ export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
         vec3 rasteiraBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
         mat3 rasteiraRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
         float rasteiraH = max(aRasteira.x, 0.05);
-        float rasteiraPeso = aRasteira.y > 0.5 ? 1.0 : clamp(0.5 + 0.5 * position.y, 0.0, 1.0);
+        // R39: o caule, da flor (a origem da instância) ao chão, rasteiraH abaixo.
+        if (aParte > 1.5) {
+          transformed.xz = position.xz * ${CAULE_RAIO.toFixed(4)} / max(length(rasteiraRot[0]), 1e-4);
+          transformed.y = (position.y - 1.0) * rasteiraH / max(length(rasteiraRot[1]), 1e-4);
+        }
+        float rasteiraPeso = aParte > 1.5 ? position.y : aRasteira.y > 0.5 ? 1.0 : clamp(0.5 + 0.5 * position.y, 0.0, 1.0);
         vec2 rasteiraEmpurra = florEmpurra(rasteiraBase.xz, rasteiraH) * rasteiraPeso;
         // A haste não estica: a ponta desce o que a inclinação pede.
         float rasteiraK = min(0.95, length(rasteiraEmpurra) / rasteiraH);
@@ -425,10 +435,12 @@ const GLSL_RASTEIRA_PARTE = `
       vRasteiraParte = aParte;
       vRasteiraUv = uv;
       vMiolo = aMiolo;
-      transformed *= 1.0 - abs(aParte - step(0.5, aRasteira.y));`;
+      transformed *= 1.0 - abs(min(aParte, 1.0) - step(0.5, aRasteira.y));`;
 
 const GLSL_FLOR_CARTAO = `#include <color_fragment>
-      if (vRasteiraParte > 0.5) {
+      if (vRasteiraParte > 1.5) {
+        diffuseColor.rgb = vec3(0.2, 0.33, 0.12);
+      } else if (vRasteiraParte > 0.5) {
         vec4 florDesenho = texture2D(uFlorCartao, vRasteiraUv);
         if (florDesenho.a < 0.5) discard;
         diffuseColor.rgb = mix(diffuseColor.rgb, vMiolo, florDesenho.r) * florDesenho.g;
@@ -445,7 +457,7 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
     sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
       sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);
   };
-  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-r17';
+  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-r39';
 }
 
 export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira, opcoes: OpcoesCenarioView = {}): CenarioVivoView {

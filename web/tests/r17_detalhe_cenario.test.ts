@@ -92,13 +92,13 @@ describe('R17 — texturas do desenho', () => {
 });
 
 describe('R17 — geometria e custo', () => {
-  it('rasteira: octaedro da moita (8) e cartão da flor (2) numa malha só', () => {
+  it('rasteira: octaedro da moita (8), cartão (2) e caule (6) da flor numa malha só', () => {
     const g = geometriaRasteira(DT.cartao_flor);
     const parte = g.getAttribute('aParte');
-    expect(g.getAttribute('position').count).toBe(30);
-    let cartao = 0;
-    for (let i = 0; i < parte.count; i++) cartao += parte.getX(i);
-    expect(cartao).toBe(6);
+    expect(g.getAttribute('position').count).toBe(48);
+    const quantos = [0, 0, 0];
+    for (let i = 0; i < parte.count; i++) quantos[parte.getX(i)]++;
+    expect(quantos).toEqual([24, 6, 18]);
     // O cartão deitado no y = 0 da instância (o topo da flor), com uv 0–1.
     for (let i = 24; i < 30; i++) expect(g.getAttribute('position').getY(i)).toBeCloseTo(0, 9);
   });

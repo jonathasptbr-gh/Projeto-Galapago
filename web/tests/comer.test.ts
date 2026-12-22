@@ -34,7 +34,7 @@ const S_DIA = calendario.escala.segundos_reais_por_dia;
 function moita(especie: string, alturaAncora = 0.5): number[] {
   const out: number[] = [];
   const ancoras = [[0, alturaAncora, 0], [0.3, alturaAncora, 0.2], [-0.2, alturaAncora, -0.3]];
-  pontosDoFruto({ especie, ancoras, x: 0.2, y: 0, z: 0.1, giro: 0, escala: [1, 1, 1], balanco: 0 }, () => 0, null, out);
+  pontosDoFruto({ especie, ancoras, x: 0.2, y: 0, z: 0.1, giro: 0, escala: [1, 1, 1], parado: true }, () => 0, null, out);
   return out;
 }
 
