@@ -157,4 +157,21 @@ describe('B64: a árvore queimada fica sem copa nas partículas', () => {
     // Sem mudança no fogo, nada é refeito.
     expect(passar(b.fogo, 5)).toBe(0);
   });
+
+  it.each([42, 7, 1234])('semente %i: a árvore que queima sozinha também para na hora, não só quando o fogo acaba', (semente) => {
+    const { copas: lista, fogo } = janela(semente, 0);
+    for (const alvo of lista.filter((_, k) => k % Math.ceil(lista.length / 12) === 0)) {
+      const f = new CopasDoFogo<CopaDaFolha>();
+      const c = { x: Math.floor(alvo.x) - fogo.origem[0], y: Math.floor(alvo.z) - fogo.origem[1] };
+      if (!fogo.dentro(c) || !fogo.acender(c)) continue;
+      let atual = f.definir(lista, fogo), atraso = 0, pior = 0;
+      for (let t = 0; t < 30; t += 0.25) {
+        fogo.passo(0.25, AMBIENTE_NEUTRO);
+        atual = f.conferir(0.25, fogo) ?? atual;
+        atraso = atual.includes(alvo) && fogo.copaQueimada(fogo.indice(c)) ? atraso + 0.25 : 0;
+        pior = Math.max(pior, atraso);
+      }
+      expect(pior).toBeLessThanOrEqual(0.5);
+    }
+  });
 });

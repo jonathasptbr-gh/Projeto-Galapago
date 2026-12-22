@@ -298,7 +298,7 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 - **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
 - **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores numa célula em chamas ([presa e fogo](fauna.md#presa-e-fogo-e4)). A microfauna queima nela e foge do impacto do tiro.
-- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, copa que some e volta com a rebrota. Sem copa, a árvore não solta folha nem abriga da chuva e da neve.
+- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, copa que some e volta com a rebrota. Sem copa, a árvore não solta folha nem segura a chuva e a neve que caem; o acúmulo no chão ainda conta a copa de antes.
 
 Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).
 

@@ -129,7 +129,8 @@ export class CopasDoFogo<C extends { x: number; z: number }> {
 
   /** Um quadro: a lista a entregar se alguma copa queimou ou voltou; senão `null`. */
   conferir(dt: number, fogo: Fogo): readonly C[] | null {
-    if ((this.espera -= dt) > 0 || (fogo === this.fogo && fogo.versao === this.versao)) return null;
+    // (a árvore que queima sozinha perde a copa sem mudar a versão: com fogo aceso, relê sempre)
+    if ((this.espera -= dt) > 0 || (fogo === this.fogo && fogo.versao === this.versao && !fogo.nAtivos)) return null;
     this.espera = RELE_COPAS_S;
     const fora = this.queimadas(fogo);
     if (fora.length === this.fora.length && fora.every((v, k) => v === this.fora[k])) return null;
