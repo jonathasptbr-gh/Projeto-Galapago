@@ -29,6 +29,7 @@ import { clamp01, smoothstep } from './rng';
 import {
   DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, fugaDoAbalo, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro,
 } from './abalo';
+import { desenhoDaAgua } from './agua_editada';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' | 'peixe';
@@ -149,6 +150,10 @@ export interface MundoMicro {
    * cobre). Sem ela, vale o pé de junco (`junco`).
    */
   cobertura?(x: number, z: number, raio: number): (px: number, pz: number, perto: number) => boolean;
+  /** B63: há cratera ou aterro que muda a água a até `raio` m do ponto (`sim/agua_editada`)? */
+  aguaMudou?(x: number, z: number, raio: number): boolean;
+  /** B63: a lâmina no ponto é fina demais para um peixe (a encosta de um aterro, a cratera que começa a encher)? */
+  aguaFina?(x: number, z: number): boolean;
 }
 
 /** B51b: a margem aberta onde o sapo fica (o chão descoberto, lama ou cascalho). */
@@ -307,7 +312,7 @@ function deUmaVez<T>(b: Busca<T>): T {
   return r.value;
 }
 /** B56: quantas leituras vale o habitat de um ponto, o lugar de um peixe, um passo da busca do junco e o junco rente ao sapo. */
-export const LEITURAS = { habitat: 2, peixe: 3, junco: 40, juncoRente: 10 } as const;
+export const LEITURAS = { agua: 2, habitat: 2, peixe: 3, junco: 40, juncoRente: 10 } as const;
 /** B56: a busca do junco cresce deste passo (m) em passo: cada um lê só os ladrilhos novos. */
 const PASSO_JUNCO = 0.5;
 
@@ -367,7 +372,11 @@ export class Microfauna {
     lama?: { x: number; z: number; refX: number; refZ: number };
     /** B51d: o lugar do peixe no rio da célula (`undefined` = não procurado; `null` = sem rio). */
     rio?: LugarNoRio | null;
+    /** B63: o desenho da água quando a célula foi lida (`desenhoDaAgua`; 0 longe de cratera e aterro). */
+    agua: number;
   }>();
+  /** B63: as células relidas nesta rodada porque a água mudou: o bicho delas vai para o lugar novo. */
+  private readonly relidas = new Set<string>();
   private refazS = 0;
   /**
    * B56: a rodada de leitura do anel em curso (acaba com o anel inteiro lido, um ou vários quadros
@@ -416,6 +425,7 @@ export class Microfauna {
       const chave = `${i},${k}`;
       let bs = this.prontas.get(chave);
       if (!bs) {
+        if (leituras > 0 && !this.buscas.has(chave)) leituras -= this.conferirAgua(chave, i, k, m);
         const nova = !this.celulas.has(chave);
         if (leituras <= 0 || (nova && novas <= 0)) {
           completo = false;
@@ -448,6 +458,8 @@ export class Microfauna {
       // O que está fugindo termina a fuga; o resto sai se a regra não o quer mais (com o anel inteiro lido).
       if (completo && !ficam.has(id) && b.estado !== 'fugindo') this.bichos.delete(id);
     }
+    if (this.relidas.size) this.mudarDeLugar(desejados, m);
+    if (completo) this.relidas.clear();
     let n = this.bichos.size;
     for (const { b } of desejados) {
       if (n >= P.max) break;
@@ -460,8 +472,53 @@ export class Microfauna {
     return completo;
   }
 
+  /** B63: esquece a célula cuja água mudou desde a leitura (será relida nesta rodada). Devolve as leituras gastas. */
+  private conferirAgua(chave: string, i: number, k: number, m: MundoMicro): number {
+    const c = this.celulas.get(chave);
+    if (!c || !m.aguaMudou) return 0;
+    const { celula_m: cel, raso_max } = this.defs.populacao;
+    const agora = desenhoDaAgua(m, i, k, cel, raso_max, c.x, c.z);
+    if (agora !== c.agua) {
+      this.celulas.delete(chave);
+      this.relidas.add(chave);
+      // (a casa do peixe pode cair na célula ao lado)
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.esconderijos.delete(`${i + a},${k + b}`);
+    }
+    return agora ? LEITURAS.agua : 0;
+  }
+
+  /**
+   * B63: o bicho de uma célula relida que segue na regra, mas noutro ponto. O sapo vai aos pulos
+   * para o lugar novo; o peixe só muda se o dele deixou de ser água de peixe (não atravessa o seco).
+   */
+  private mudarDeLugar(desejados: ReadonlyArray<{ b: Bicho }>, m: MundoMicro): void {
+    for (const { b: novo } of desejados) {
+      const b = this.bichos.get(novo.id);
+      if (!b || b === novo || b.teste || !this.relidas.has(novo.id.slice(0, novo.id.indexOf(':')))) continue;
+      if (b.esp === 'peixe') {
+        const fica = b.corrente ? !!aguaDoPeixeNoRio(m, b.casaX, b.casaZ, this.defs) : habitatEm(m, b.casaX, b.casaZ, this.defs) === 'raso';
+        if (fica) b.esconderijo = undefined;
+        else this.bichos.set(b.id, novo);
+        continue;
+      }
+      if (b.esp !== 'sapo') continue;
+      const longe = Math.hypot(novo.casaX - b.casaX, novo.casaZ - b.casaZ) > 0.05;
+      b.refX = novo.refX;
+      b.refZ = novo.refZ;
+      if (!longe) continue;
+      b.casaX = novo.casaX;
+      b.casaZ = novo.casaZ;
+      if (b.estado !== 'livre') continue;
+      b.estado = 'fugindo';
+      b.fugaX = novo.casaX;
+      b.fugaZ = novo.casaZ;
+      b.fugaAberta = true;
+    }
+  }
+
   /** Os bichos que a célula `(i, k)` quer agora (nenhum, um ou um cardume), sem os comidos. */
   daCelula(i: number, k: number, m: MundoMicro, ctx: ContextoMicro): Bicho[] {
+    this.conferirAgua(`${i},${k}`, i, k, m);
     return deUmaVez(this.lerCelula(i, k, m, ctx));
   }
 
@@ -474,7 +531,7 @@ export class Microfauna {
       const px = (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 1))) * cel;
       const pz = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 2))) * cel;
       const hab = habitatEm(m, px, pz, this.defs);
-      c = { hab, x: px, z: pz };
+      c = { hab, x: px, z: pz, agua: desenhoDaAgua(m, i, k, cel, this.defs.populacao.raso_max, px, pz) };
       if (this.celulas.size > 4000) this.celulas.clear();
       this.celulas.set(chave, c);
       yield LEITURAS.habitat;
@@ -1260,6 +1317,8 @@ export function capturaDe(
 export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: number; z: number }): { x: number; z: number } {
   return deUmaVez(beiraEmPartes(m, x, z, junco));
 }
+/** B63: o sapo da cratera não fica em água mais funda que isto (m). */
+const SAPO_FUNDO = 0.3;
 function* beiraEmPartes(m: MundoMicro, x: number, z: number, junco: { x: number; z: number }): Busca<{ x: number; z: number }> {
   const dx = junco.x - x, dz = junco.z - z, l = Math.hypot(dx, dz);
   if (l < 1e-6) return { x, z };
@@ -1274,6 +1333,8 @@ function* beiraEmPartes(m: MundoMicro, x: number, z: number, junco: { x: number;
       const b = bordaEm(px, pz);
       yield 1;
       if (b < 0.05 || b > 0.6) continue;
+      // B63: a beira de uma cratera é íngreme: ali a borda sozinha não diz que é raso.
+      if (m.aguaMudou?.(px, pz, 0) && m.prof(px, pz) > SAPO_FUNDO) continue;
       naAgua ??= { x: px, z: pz };
       if (r < 0.45) continue;
       const livre = !m.junco(px, pz, 0.45);

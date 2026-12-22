@@ -206,6 +206,7 @@ import {
   type Batida, type SoproDoBote,
 } from './sim/sopro';
 import { SOPROS_BAIXOS_JOGO } from './flora_vento';
+import { consultasComSelos } from './sim/agua_editada';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
@@ -1563,10 +1564,24 @@ let microCtx: ContextoMicro | null = null;
 let escondidaS = 0;
 let escondidaAgora = false;
 let microJogador: JogadorMicro | null = null;
-const mundoMicro: MundoMicroView = {
+/** B63: a água, o junco e a margem dos bichos; no trecho de uma cratera ou aterro, os da água da grade. */
+const aguaMicro = consultasComSelos({
   prof: (x, z) => profundidadeAguaEm(x, z),
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
+  junco: (x, z, raio) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente) : null),
+  // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
+  // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
+  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
+  altura: (x, z) => alturaChaoEm({ x, z }),
+  leito: (x, z) => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  lamina: (x, z) => {
+    const i = indiceAguaEm(x, z);
+    return i >= 0 && agua && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] : null;
+  },
+}, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
+const mundoMicro: MundoMicroView = {
+  ...aguaMicro,
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
@@ -1591,11 +1606,6 @@ const mundoMicro: MundoMicroView = {
     return melhor;
   },
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
-  junco: (x, z, raio) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente) : null),
-  altura: (x, z) => alturaChaoEm({ x, z }),
-  // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
-  // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
-  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
   // B51d: a corrente do rio (a desenhada: rápida no meio, parada na beira); fora do rio (lago, poça da várzea), nenhuma.
   corrente: (x, z) => {
     if (!mapaJanela) return null;
@@ -1796,6 +1806,8 @@ let copasCenario: readonly { x: number; z: number; raio: number; topo?: number; 
 const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
+  // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
+  altura: (x, z) => alturaChaoEm({ x, z }),
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.

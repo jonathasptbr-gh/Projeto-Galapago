@@ -42,7 +42,7 @@ Dados: `microfauna.json`
 
 - Lagostim e lagartixa saíram por decisão do operador; não voltam.
 - Ler o anel inteiro num quadro travava a abertura; quase todo o custo era a busca do junco. Consulta nova por célula entra no limite de leituras.
-- Abertos no [roadmap](../ROADMAP.md#bugs): B63 (cratera que muda a água) e B66 (primeira busca do esconderijo do peixe).
+- Aberto no [roadmap](../ROADMAP.md#bugs): B66 (primeira busca do esconderijo do peixe).
 
 ## Volta e abrigo da microfauna
 
@@ -93,6 +93,8 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 
 ## Peixe e sapo
 
+Arquivos: `sim/agua_editada.ts`
+
 **Peixe** (bloco `peixe_rio` e `raso_*`):
 
 - **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume.
@@ -102,9 +104,17 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 
 **Sapo:** fica na margem de lama ou cascalho, com água visível perto; sem margem aberta, na linha d'água ao lado do junco. Sem os dois, a célula não tem sapo. Dá um pulinho de vez em quando.
 
+**Cratera e aterro** (`agua_editada.ts`):
+
+- No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa.
+- A célula perto deles guarda o desenho da água de quando foi lida. Quando ele muda, é relida, também na troca de janela.
+- O sapo vai aos pulos para o lugar novo. O peixe que perdeu a água some, ou aparece noutra água da célula. A água nova pode ganhar os dois.
+- A altura do bicho também é a da lâmina da grade. Com a do mapa, o peixe da cratera ficava dentro do chão.
+- O [cenário vivo](#cenário-vivo-e3e) relê os lugares dele pela mesma conta.
+
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro.test.ts`, `b51c_peixes_sapos.test.ts` e `b51d_peixes_rio.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro.test.ts`, `b51c_peixes_sapos.test.ts`, `b51d_peixes_rio.test.ts` e `b63_agua_mudou.test.ts`.
 
 **Armadilhas:**
 
