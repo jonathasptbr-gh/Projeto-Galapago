@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp, smoothstep, sorteio } from './sim/rng';
 
 /**
  * NUVENS — textura compartilhada pelo céu e pelo chão.
@@ -30,23 +31,18 @@ const LADO = 128;
 
 function ruidoPeriodico(lado: number, celulas: number, semente: number): Float32Array {
   const grade = new Float32Array(celulas * celulas);
-  let s = semente >>> 0;
-  const rnd = (): number => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
+  const rnd = sorteio(semente);
   for (let i = 0; i < grade.length; i++) grade[i] = rnd();
   const out = new Float32Array(lado * lado);
   const passo = lado / celulas;
-  const suave = (t: number): number => t * t * (3 - 2 * t);
   for (let y = 0; y < lado; y++) {
     for (let x = 0; x < lado; x++) {
       const fx = x / passo;
       const fy = y / passo;
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
-      const tx = suave(fx - x0);
-      const ty = suave(fy - y0);
+      const tx = smoothstep(0, 1, fx - x0);
+      const ty = smoothstep(0, 1, fy - y0);
       const x1 = (x0 + 1) % celulas;
       const y1 = (y0 + 1) % celulas;
       const a = grade[(y0 % celulas) * celulas + (x0 % celulas)];
@@ -66,7 +62,7 @@ function texturaNuvem(): THREE.DataTexture {
   const dados = new Uint8Array(LADO * LADO);
   for (let i = 0; i < dados.length; i++) {
     const v = grande[i] * 0.68 + pequena[i] * 0.32;
-    dados[i] = Math.max(0, Math.min(255, Math.round(v * 255)));
+    dados[i] = clamp(Math.round(v * 255), 0, 255);
   }
   const tex = new THREE.DataTexture(dados, LADO, LADO, THREE.RedFormat, THREE.UnsignedByteType);
   tex.wrapS = THREE.RepeatWrapping;

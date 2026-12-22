@@ -1,4 +1,5 @@
 import { PITCH_LONGE_GRAUS } from './controls';
+import { clamp01, smoothstep } from './sim/rng';
 
 /**
  * NÉVOA DE PERTO (operador, 2026-12-16): com a câmera próxima a imagem fica
@@ -51,7 +52,7 @@ let ultimoAlivio: Readonly<AlivioNevoa>;
  */
 export function alivioNevoa(aproximacao: number): Readonly<AlivioNevoa> {
   if (aproximacao === ultimaAproximacao) return ultimoAlivio;
-  const a = Math.min(1, Math.max(0, aproximacao));
+  const a = clamp01(aproximacao);
   const resta = 1 - (1 - FORCA_PERTO) * a;
   ultimaAproximacao = aproximacao;
   ultimoAlivio = { piso: NEVOA_PISO_SENO, nevoaHora: resta, bruma: resta, empurraCena: EMPURRA_CENA_PERTO * a };
@@ -69,12 +70,11 @@ export const NEBLINA_CHEIA_DESDE = 0.25;
 
 /** A neblina do clima (0–1) que vale com o alívio `resta` (`AlivioNevoa.nevoaHora`). */
 export function neblinaClimaDePerto(neblina: number, resta: number): number {
-  const t = Math.min(1, Math.max(0, (neblina - NEBLINA_FRACA_ATE) / (NEBLINA_CHEIA_DESDE - NEBLINA_FRACA_ATE)));
-  const cheia = t * t * (3 - 2 * t);
+  const cheia = smoothstep(NEBLINA_FRACA_ATE, NEBLINA_CHEIA_DESDE, neblina);
   return neblina * (resta + (1 - resta) * cheia);
 }
 
 /** Quanto a névoa da cena empurra com o clima: some conforme chuva/neblina encurtam a vista (`bruma` 0–1). */
 export function empurraCenaComClima(empurra: number, brumaClima: number): number {
-  return empurra * (1 - Math.min(1, Math.max(0, brumaClima)));
+  return empurra * (1 - clamp01(brumaClima));
 }

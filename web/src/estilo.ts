@@ -7,6 +7,9 @@
  * e tilt-shift. Só a aparência: nada daqui entra na simulação.
  */
 
+import { numero, secao } from './sim/cfg';
+import { clamp, smoothstep } from './sim/rng';
+
 /** Luz do cenário (substitui os números do calendário de dia). */
 export interface EstiloLuz {
   hemiCeuDia: string;
@@ -335,7 +338,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function num(v: unknown, padrao: number, min: number, max: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : padrao;
+  return clamp(numero(v, padrao), min, max);
 }
 
 /** Quatro números 0–1 (um por estação); lista inválida cai na reserva inteira. */
@@ -348,25 +351,22 @@ function hex(v: unknown, padrao: string): string {
   return typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : padrao;
 }
 
-function obj(v: unknown): Record<string, unknown> {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-}
-
 /** Lê `dados/estilo.json`; chave ausente ou inválida cai no padrão. */
 export function lerEstilo(json: unknown): ConfigEstilo {
-  const raiz = obj(json);
-  const l = obj(raiz.luz);
-  const p = obj(raiz.pos);
+  const l = secao(json, 'luz');
+  const p = secao(json, 'pos');
   const L = ESTILO_PADRAO.luz;
   const P = ESTILO_PADRAO.pos;
-  const a = obj(raiz.atmosfera);
+  const a = secao(json, 'atmosfera');
   const A = ESTILO_PADRAO.atmosfera;
-  const c = obj(raiz.chao);
+  const c = secao(json, 'chao');
   const C = ESTILO_PADRAO.chao;
-  const ce = obj(raiz.ceu);
+  const ce = secao(json, 'ceu');
   const CE = ESTILO_PADRAO.ceu;
-  const ag = obj(raiz.agua);
+  const ag = secao(json, 'agua');
   const AG = ESTILO_PADRAO.agua;
+  const cr = secao(json, 'criatura');
+  const CR = ESTILO_PADRAO.criatura;
   return {
     luz: {
       hemiCeuDia: hex(l.hemi_ceu_dia, L.hemiCeuDia),
@@ -472,17 +472,12 @@ export function lerEstilo(json: unknown): ConfigEstilo {
         num(Array.isArray(ag.absorcao_turva) ? ag.absorcao_turva[i] : undefined, AG.absorcaoTurva[i], 0, 40)) as [number, number, number],
     },
     criatura: {
-      escuro: hex(obj(raiz.criatura).escuro, ESTILO_PADRAO.criatura.escuro),
-      claro: hex(obj(raiz.criatura).claro, ESTILO_PADRAO.criatura.claro),
-      mancha: num(obj(raiz.criatura).mancha, ESTILO_PADRAO.criatura.mancha, 0, 0.5),
-      rugosidade: num(obj(raiz.criatura).rugosidade, ESTILO_PADRAO.criatura.rugosidade, 0.6, 1),
+      escuro: hex(cr.escuro, CR.escuro),
+      claro: hex(cr.claro, CR.claro),
+      mancha: num(cr.mancha, CR.mancha, 0, 0.5),
+      rugosidade: num(cr.rugosidade, CR.rugosidade, 0.6, 1),
     },
   };
-}
-
-function suave(a: number, b: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 /**
@@ -498,8 +493,8 @@ export function feixesDoHorario(
   elevacaoSol: number,
   a: EstiloAtmosfera
 ): { fator: number; dourado: number; nevoa: number } {
-  const dourado = (1 - suave(a.feixesDouradoAte * 0.35, a.feixesDouradoAte, elevacaoSol)) * suave(-2, 1, elevacaoSol);
+  const dourado = (1 - smoothstep(a.feixesDouradoAte * 0.35, a.feixesDouradoAte, elevacaoSol)) * smoothstep(-2, 1, elevacaoSol);
   const fator = a.feixesMeioDia + (a.feixesDourado - a.feixesMeioDia) * dourado;
   const nevoa = a.nevoaMeioDia + (1 - a.nevoaMeioDia) * dourado;
-  return { fator: fator * suave(-3, 0, elevacaoSol), dourado, nevoa };
+  return { fator: fator * smoothstep(-3, 0, elevacaoSol), dourado, nevoa };
 }

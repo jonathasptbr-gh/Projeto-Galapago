@@ -3,6 +3,8 @@ import type { EstadoClima } from './sim/clima';
 import type { EstadoTempo } from './sim/tempo';
 import { GradeCopas, coberturaDeCopa } from './sim/cobertura_copa';
 import { distribuirFolhas, type CopaDaFolha } from './sim/folhas_queda';
+import { fracao, numero, texto } from './sim/cfg';
+import { clamp, clamp01, sorteio } from './sim/rng';
 
 /**
  * PARTÍCULAS DO CLIMA — chuva, neve e folhas (fatia C3 do plano de clima).
@@ -88,28 +90,19 @@ export { coberturaDeCopa };
  * A chuva/neve usam os canais JÁ separados por temperatura no `Clima`.
  */
 export function intensidadesDe(clima: EstadoClima, estacao: number): Intensidades {
-  const lim = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
   // A chuva segue a precipitação LÍQUIDA direto: garoa 0,2, chuva 0,55,
   // tempestade 0,95 — é o que dá a variação de densidade entre os climas.
-  const chuva = lim((clima.chuva - 0.03) / 0.92);
-  const neve = lim((clima.neve - 0.03) / 0.92);
+  const chuva = clamp01((clima.chuva - 0.03) / 0.92);
+  const neve = clamp01((clima.neve - 0.03) / 0.92);
   const base = [0.35, 0.08, 1, 0][((estacao % 4) + 4) % 4] ?? 0;
-  const vento = lim(clima.vento / 2.2);
-  return { chuva, neve, folhas: lim(base * (0.45 + 0.75 * vento)) };
-}
-
-function num(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
+  const vento = clamp01(clima.vento / 2.2);
+  return { chuva, neve, folhas: clamp01(base * (0.45 + 0.75 * vento)) };
 }
 
 /** Par [fraca, forte] de números positivos; o que faltar vem do padrão. */
 function par(v: unknown, padrao: [number, number]): [number, number] {
   const a = Array.isArray(v) ? v : [];
-  return [Math.max(0.1, num(a[0], padrao[0])), Math.max(0.1, num(a[1], padrao[1]))];
-}
-
-function cor(v: unknown, padrao: string): THREE.Color {
-  return new THREE.Color(typeof v === 'string' && v ? v : padrao);
+  return [Math.max(0.1, numero(a[0], padrao[0])), Math.max(0.1, numero(a[1], padrao[1]))];
 }
 
 function normalizar(cfg: ParticulasConfig): Norm {
@@ -121,55 +114,69 @@ function normalizar(cfg: ParticulasConfig): Norm {
   const cores = Array.isArray(folhas.cores) ? (folhas.cores as unknown[]) : [];
   return {
     caixa: {
-      largura: Math.max(4, num(caixa.largura, 40)),
-      altura: Math.max(4, num(caixa.altura, 26)),
-      profundidade: Math.max(4, num(caixa.profundidade, 40)),
+      largura: Math.max(4, numero(caixa.largura, 40)),
+      altura: Math.max(4, numero(caixa.altura, 26)),
+      profundidade: Math.max(4, numero(caixa.profundidade, 40)),
     },
     chuva: {
-      max: Math.max(1, Math.round(num(chuva.max, 420))),
-      queda: Math.max(1, num(chuva.queda, 16)),
-      deriva: num(chuva.deriva, 0.55),
-      comprimento: Math.max(0.05, num(chuva.comprimento, 0.7)),
-      opacidade: Math.min(1, Math.max(0, num(chuva.opacidade, 0.45))),
-      cor: cor(chuva.cor, '#cfe8f5'),
-      limiar: num(chuva.limiar, 0.05),
+      max: Math.max(1, Math.round(numero(chuva.max, 420))),
+      queda: Math.max(1, numero(chuva.queda, 16)),
+      deriva: numero(chuva.deriva, 0.55),
+      comprimento: Math.max(0.05, numero(chuva.comprimento, 0.7)),
+      opacidade: fracao(chuva.opacidade, 0.45),
+      cor: new THREE.Color(texto(chuva.cor, '#cfe8f5')),
+      limiar: numero(chuva.limiar, 0.05),
       largura: par(chuva.largura, [1, 1.8]),
-      expoente: Math.max(0.5, num(chuva.expoente, 1.3)),
+      expoente: Math.max(0.5, numero(chuva.expoente, 1.3)),
     },
     neve: {
-      max: Math.max(1, Math.round(num(neve.max, 900))),
-      queda: Math.max(0.1, num(neve.queda, 1.5)),
-      deriva: num(neve.deriva, 0.8),
-      tamanho: Math.max(1, num(neve.tamanho, 3.4)),
-      opacidade: Math.min(1, Math.max(0, num(neve.opacidade, 0.85))),
-      cor: cor(neve.cor, '#ffffff'),
-      limiar: num(neve.limiar, 0.05),
+      max: Math.max(1, Math.round(numero(neve.max, 900))),
+      queda: Math.max(0.1, numero(neve.queda, 1.5)),
+      deriva: numero(neve.deriva, 0.8),
+      tamanho: Math.max(1, numero(neve.tamanho, 3.4)),
+      opacidade: fracao(neve.opacidade, 0.85),
+      cor: new THREE.Color(texto(neve.cor, '#ffffff')),
+      limiar: numero(neve.limiar, 0.05),
     },
     folhas: {
-      max: Math.max(1, Math.round(num(folhas.max, 140))),
-      queda: Math.max(0.1, num(folhas.queda, 0.9)),
-      tamanho: Math.max(1, num(folhas.tamanho, 9)),
-      opacidade: Math.min(1, Math.max(0, num(folhas.opacidade, 0.95))),
+      max: Math.max(1, Math.round(numero(folhas.max, 140))),
+      queda: Math.max(0.1, numero(folhas.queda, 0.9)),
+      tamanho: Math.max(1, numero(folhas.tamanho, 9)),
+      opacidade: fracao(folhas.opacidade, 0.95),
       cores: [0, 1, 2, 3].map((i) => {
         const lista = cores[i];
         return Array.isArray(lista) ? (lista as unknown[]).filter((c) => typeof c === 'string') as string[] : [];
       }),
     },
     qualidade: {
-      fpsBaixo: num(q.fps_baixo, 38),
-      fpsAlto: num(q.fps_alto, 52),
-      espera: Math.max(0.2, num(q.espera_s, 1.5)),
-      escalaBaixa: Math.min(1, Math.max(0.1, num(q.escala_baixa, 0.4))),
+      fpsBaixo: numero(q.fps_baixo, 38),
+      fpsAlto: numero(q.fps_alto, 52),
+      espera: Math.max(0.2, numero(q.espera_s, 1.5)),
+      escalaBaixa: clamp(numero(q.escala_baixa, 0.4), 0.1, 1),
     },
   };
 }
 
-/** Sorteio local determinístico: a mesma cena nasce com as mesmas partículas. */
-function sorteio(semente: number): () => number {
-  let s = semente >>> 0;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
+/** Leva `p` (já deslocado) para dentro da caixa em volta do foco; `borda`: a distância (u) à face mais perto. */
+const GLSL_CAIXA = `p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
+          vec3 rel = abs(p - uCentro);
+          float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);`;
+
+/** Os uniforms que a chuva e a neve têm em comum (cada uma com os seus objetos). */
+function uniformsDaCaixa(p: Norm['chuva'] | Norm['neve'], caixa: Caixa): Record<string, THREE.IUniform> {
+  return {
+    uTempo: { value: 0 },
+    uQueda: { value: p.queda },
+    uQuedaDesloc: { value: 0 },
+    uDesloc: { value: new THREE.Vector2() },
+    uDeriva: { value: p.deriva },
+    uOpacidade: { value: p.opacidade },
+    uCentro: { value: new THREE.Vector3() },
+    uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
+    uVento: { value: new THREE.Vector2() },
+    uCor: { value: p.cor.clone() },
+    uLuz: { value: new THREE.Color(1, 1, 1) },
+    uLuzForca: { value: 1 },
   };
 }
 
@@ -210,13 +217,13 @@ interface Sistema {
  * teto `max` do perfil × `escala` (BAIXA 0,4).
  */
 export function pingosDeChuva(max: number, intensidade: number, escala: number, expoente = 1.3): number {
-  const i = Math.max(0, Math.min(1, Number.isFinite(intensidade) ? intensidade : 0));
+  const i = fracao(intensidade, 0);
   return Math.round(Math.max(0, max) * Math.pow(i, expoente) * Math.max(0, escala));
 }
 
 /** A7e: largura do pingo (px de CSS) na intensidade: engrossa na tempestade. */
 export function larguraPingo(largura: readonly [number, number], intensidade: number): number {
-  const i = Math.max(0, Math.min(1, Number.isFinite(intensidade) ? intensidade : 0));
+  const i = fracao(intensidade, 0);
   return largura[0] + (largura[1] - largura[0]) * i;
 }
 
@@ -380,7 +387,7 @@ export class Particulas {
     escala = 1,
   ): void {
     if (this.modoAtual === 'desligado') return;
-    const passo = Math.min(0.1, Math.max(0, dt));
+    const passo = clamp(dt, 0, 0.1);
     this.tempo += passo;
     this.luz.copy(luz);
 
@@ -406,7 +413,7 @@ export class Particulas {
 
     // Ventania: a folha voa mais — mais desvio, mais rodopio e queda mais
     // rápida (senão ela só balança no lugar).
-    const ventoForca = Math.min(1.5, Math.max(0, (clima.vento - 0.4) / 1.2));
+    const ventoForca = clamp((clima.vento - 0.4) / 1.2, 0, 1.5);
     const uFolhas = this.folhas.mat.uniforms;
     uFolhas.uVentoForca.value = ventoForca;
     uFolhas.uQueda.value = this.cfg.folhas.queda * (0.85 + 0.6 * ventoForca);
@@ -444,7 +451,7 @@ export class Particulas {
   }
 
   private aplicar(sis: Sistema, intensidade: number, limiar: number, porParticula: number): void {
-    const i = Math.max(0, Math.min(1, intensidade));
+    const i = clamp01(intensidade);
     const n = sis === this.chuva
       ? pingosDeChuva(sis.max, i, this.qualidade.escala, this.cfg.chuva.expoente)
       : Math.round(sis.max * i * this.qualidade.escala);
@@ -490,7 +497,7 @@ export class Particulas {
   // --- construtores --------------------------------------------------------
 
   private criarChuva(): Sistema {
-    const { max, queda, deriva, comprimento } = this.cfg.chuva;
+    const { max, comprimento, largura } = this.cfg.chuva;
     const caixa = this.cfg.caixa;
     // A7e: cada pingo é uma fita de 4 vértices virada para a câmera (a linha
     // de 1 px some na tela densa do celular); `aLado` abre a largura na tela.
@@ -526,22 +533,11 @@ export class Particulas {
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(caixa.largura, caixa.altura));
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        uTempo: { value: 0 },
-        uQueda: { value: queda },
-        uQuedaDesloc: { value: 0 },
-        uDesloc: { value: new THREE.Vector2() },
-        uDeriva: { value: deriva },
+        ...uniformsDaCaixa(this.cfg.chuva, caixa),
         uComprimento: { value: comprimento },
-        uLargura: { value: this.cfg.chuva.largura[0] },
+        uLargura: { value: largura[0] },
         uTela: { value: new THREE.Vector2(1, 1) },
         uPixel: { value: 1 },
-        uOpacidade: { value: this.cfg.chuva.opacidade },
-        uCentro: { value: new THREE.Vector3() },
-        uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
-        uVento: { value: new THREE.Vector2() },
-        uCor: { value: this.cfg.chuva.cor.clone() },
-        uLuz: { value: new THREE.Color(1, 1, 1) },
-        uLuzForca: { value: 1 },
       },
       vertexShader: `
         attribute float aCauda;
@@ -570,9 +566,7 @@ export class Particulas {
           // O vento inclina de leve: traço deitado não lê como chuva.
           vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
           vec3 p = position + vec3(uDesloc.x, -uQuedaDesloc, uDesloc.y);
-          p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
-          vec3 rel = abs(p - uCentro);
-          float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);
+          ${GLSL_CAIXA}
           vAlpha = smoothstep(0.0, 1.6, borda);
           // Comprimento varia um pouco por pingo (nem todos do mesmo tamanho).
           float comp = uComprimento * (0.75 + 0.5 * aFase);
@@ -625,7 +619,7 @@ export class Particulas {
   }
 
   private criarNeve(): Sistema {
-    const { max, queda, deriva, tamanho } = this.cfg.neve;
+    const { max, tamanho } = this.cfg.neve;
     const caixa = this.cfg.caixa;
     const pos = new Float32Array(max * 3);
     const semente = new Float32Array(max);
@@ -642,20 +636,9 @@ export class Particulas {
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(caixa.largura, caixa.altura));
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        uTempo: { value: 0 },
-        uQueda: { value: queda },
-        uQuedaDesloc: { value: 0 },
-        uDesloc: { value: new THREE.Vector2() },
-        uDeriva: { value: deriva },
+        ...uniformsDaCaixa(this.cfg.neve, caixa),
         uTamanho: { value: tamanho },
         uEscala: { value: 1 },
-        uOpacidade: { value: this.cfg.neve.opacidade },
-        uCentro: { value: new THREE.Vector3() },
-        uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
-        uVento: { value: new THREE.Vector2() },
-        uCor: { value: this.cfg.neve.cor.clone() },
-        uLuz: { value: new THREE.Color(1, 1, 1) },
-        uLuzForca: { value: 1 },
       },
       vertexShader: `
         attribute float aSemente;
@@ -677,9 +660,7 @@ export class Particulas {
           // Gingado curto: floco de neve desce, não passeia para todo lado.
           p.x += sin(uTempo * 1.3 + s) * 0.14;
           p.z += cos(uTempo * 1.1 + s) * 0.14;
-          p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
-          vec3 rel = abs(p - uCentro);
-          float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);
+          ${GLSL_CAIXA}
           vAlpha = uOpacidade * smoothstep(0.0, 1.6, borda);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = max(1.0, uTamanho * uEscala);

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { World } from './world';
 import { direcaoDoLuminar, type EstadoTempo } from './sim/tempo';
 import type { EstadoClima } from './sim/clima';
+import { numero, texto } from './sim/cfg';
+import { clamp01, passoLcg, smoothstep, sorteio } from './sim/rng';
 import type { NuvensUniforms } from './nuvens';
 import type { EstiloCeu, EstiloLuz } from './estilo';
 import { alivioNevoa, empurraCenaComClima } from './nevoa_perto';
@@ -70,11 +72,7 @@ interface Paleta {
 }
 
 function cor(v: unknown, padrao: string): THREE.Color {
-  return new THREE.Color(typeof v === 'string' && v ? v : padrao);
-}
-
-function valor(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
+  return new THREE.Color(texto(v, padrao));
 }
 
 /**
@@ -95,25 +93,25 @@ function paleta(cfg: CeuConfig, e: EstiloLuz, ce: EstiloCeu): Paleta {
     corNubladoHorizonte: new THREE.Color(ce.nubladoHorizonte),
     bruma: new THREE.Color(ce.bruma),
     corEstrela: cor(c.cor_estrela, '#e6eeff'),
-    estrelas: Math.max(0, Math.round(valor(c.estrelas, 260))),
-    halo: valor(c.halo_luz, 0.35),
-    luzMinimaNoite: Math.max(0, valor(c.luz_minima_noite, 0.28)),
-    nevoaPerto: Math.max(1, valor(c.nevoa_perto, 40)),
-    nevoaLonge: Math.max(2, valor(c.nevoa_longe, 150)),
+    estrelas: Math.max(0, Math.round(numero(c.estrelas, 260))),
+    halo: numero(c.halo_luz, 0.35),
+    luzMinimaNoite: Math.max(0, numero(c.luz_minima_noite, 0.28)),
+    nevoaPerto: Math.max(1, numero(c.nevoa_perto, 40)),
+    nevoaLonge: Math.max(2, numero(c.nevoa_longe, 150)),
     corSol: new THREE.Color(e.corSol),
     corSolNascer: cor(c.cor_sol_nascer, '#ffb066'),
     intensidadeSol: e.intensidadeSol,
-    tamanhoSol: valor(c.tamanho_sol, 6),
-    tamanhoLua: valor(c.tamanho_lua, 4.2),
+    tamanhoSol: numero(c.tamanho_sol, 6),
+    tamanhoLua: numero(c.tamanho_lua, 4.2),
     hemiDia: e.hemiDia,
     hemiCeuDia: new THREE.Color(e.hemiCeuDia),
     hemiChaoDia: new THREE.Color(e.hemiChaoDia),
     hemiCeuNoite: cor(c.cor_hemi_ceu_noite, '#2b3a66'),
     hemiChaoNoite: cor(c.cor_hemi_chao_noite, '#0d1018'),
-    elevacaoMinima: valor(c.luz_elevacao_minima_graus, 3),
+    elevacaoMinima: numero(c.luz_elevacao_minima_graus, 3),
     corLua: cor(cfg.lua?.cor, '#b9ccff'),
-    luaMin: valor(cfg.lua?.intensidade_min, 0.08),
-    luaMax: valor(cfg.lua?.intensidade_max, 0.5),
+    luaMin: numero(cfg.lua?.intensidade_min, 0.08),
+    luaMax: numero(cfg.lua?.intensidade_max, 0.5),
     envolve: e.envolve,
     envolveCostas: new THREE.Color(e.envolveCostas),
     sombraRaio: e.sombraRaio,
@@ -158,13 +156,8 @@ export const DESVIO_SOMBRA_TROCA: readonly [number, number] = [1.5, 8];
  * desvio é 0 (a luz É o astro), então a sombra do dia e da noite não muda.
  */
 export function sombraNaTrocaDeLuminar(desvioGraus: number): number {
-  return 1 - suave(DESVIO_SOMBRA_TROCA[0], DESVIO_SOMBRA_TROCA[1], desvioGraus);
+  return 1 - smoothstep(DESVIO_SOMBRA_TROCA[0], DESVIO_SOMBRA_TROCA[1], desvioGraus);
 }
-
-const suave = (a: number, b: number, x: number): number => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 export class Ceu {
   private readonly pal: Paleta;
@@ -363,11 +356,7 @@ export class Ceu {
     // Estrelas: pontos fixos numa casca de raio 100, presos ao foco.
     const n = this.pal.estrelas;
     const pos = new Float32Array(Math.max(1, n) * 3);
-    let semente = 20261130;
-    const rnd = (): number => {
-      semente = (semente * 1664525 + 1013904223) >>> 0;
-      return semente / 4294967296;
-    };
+    const rnd = sorteio(20261130);
     for (let i = 0; i < n; i++) {
       const u = rnd() * 2 - 1;
       const th = rnd() * Math.PI * 2;
@@ -419,12 +408,12 @@ export class Ceu {
     const pal = this.pal;
     const claro = estado.luzSolar;
     const elev = estado.elevacaoSol;
-    const nuvens = Math.max(0, Math.min(1, clima.nuvens));
+    const nuvens = clamp01(clima.nuvens);
     this.atualizarClarao(clima, dt);
     // Neblina e chuva fecham a vista: a névoa do cenário encurta.
     const bruma = Math.max(clima.neblina, clima.precipitacao * 0.45);
     // Crepúsculo: uma faixa em volta do horizonte, com pico perto de +2°.
-    const crepusculo = Math.max(0, Math.min(1, 1 - Math.abs(elev - 2) / 10)) * 0.85;
+    const crepusculo = clamp01(1 - Math.abs(elev - 2) / 10) * 0.85;
 
     this.corZenite.copy(pal.zeniteNoite).lerp(pal.zeniteDia, claro);
     this.corZenite.lerp(pal.zeniteCrepusculo, crepusculo);
@@ -468,12 +457,12 @@ export class Ceu {
 
     // Sol: perto do horizonte ainda tem força (luz dourada legível), e sobe
     // até o cheio no alto do céu.
-    const forcaSol = claro * (0.45 + 0.55 * suave(0, 28, estado.elevacaoSol));
+    const forcaSol = claro * (0.45 + 0.55 * smoothstep(0, 28, estado.elevacaoSol));
     // Nuvem come a luz do sol (e mais ainda a da lua, que é fraca).
     const intensidadeSol = pal.intensidadeSol * forcaSol * (1 - 0.7 * nuvens);
     // A lua só ilumina ACIMA do horizonte: cheia abaixo dele é noite escura.
     const forcaLua = pal.luaMin + (pal.luaMax - pal.luaMin) * Math.pow(estado.iluminacaoLua, 1.5);
-    const intensidadeLua = forcaLua * (1 - claro) * suave(0, 4, estado.elevacaoLua) * (1 - 0.85 * nuvens);
+    const intensidadeLua = forcaLua * (1 - claro) * smoothstep(0, 4, estado.elevacaoLua) * (1 - 0.85 * nuvens);
     const pesoLua = intensidadeLua / Math.max(1e-5, intensidadeSol + intensidadeLua);
 
     // UMA luz contínua: direção, cor e intensidade interpolam com o peso da
@@ -502,7 +491,7 @@ export class Ceu {
     }
     this.forcaSombraTroca = sombraNaTrocaDeLuminar((this.dirLuminar.angleTo(this.dirDominante) * 180) / Math.PI);
 
-    this.corSol.copy(pal.corSolNascer).lerp(pal.corSol, suave(2, 18, estado.elevacaoSol));
+    this.corSol.copy(pal.corSolNascer).lerp(pal.corSol, smoothstep(2, 18, estado.elevacaoSol));
     this.corLuz.copy(this.corSol).lerp(pal.corLua, pesoLua * 0.85);
     const intensidade = Math.max(intensidadeSol, intensidadeLua);
     // Sem luminar no céu, a cor da luz é a da noite (senão o quente de
@@ -519,7 +508,7 @@ export class Ceu {
       Math.min(1, intensidadeSol / Math.max(0.001, pal.intensidadeSol)) * (1 - pesoLua);
     // Nuvem parcial ainda deixa feixe (é ela que dá o contraste); céu
     // fechado, chuva e neve apagam.
-    const ceuAberto = (1 - suave(0.6, 0.9, nuvens)) * (1 - suave(0.02, 0.25, clima.precipitacao));
+    const ceuAberto = (1 - smoothstep(0.6, 0.9, nuvens)) * (1 - smoothstep(0.02, 0.25, clima.precipitacao));
     this.nuvensAgora = nuvens;
     this.elevacaoSolAgora = estado.elevacaoSol;
     this.tardeAgora = estado.hora > (estado.nascer + estado.porDoSol) / 2;
@@ -527,13 +516,13 @@ export class Ceu {
     this.forcaFeixesLua = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax)) * pesoLua * ceuAberto;
     // A4: sem piso noturno nem clarão de relâmpago na trilha. O horizonte e o
     // céu fechado apagam o brilho, mesmo que a iluminação ambiente continue.
-    this.luminaresAgua.forcaSol = this.forcaFeixes * suave(0, 3, estado.elevacaoSol);
+    this.luminaresAgua.forcaSol = this.forcaFeixes * smoothstep(0, 3, estado.elevacaoSol);
     this.luminaresAgua.forcaLua = this.forcaFeixesLua;
     this.luminaresAgua.corSol.copy(this.corSol);
     this.luminaresAgua.corLua.copy(pal.corLua);
     // Nublado = sombra fraca (difusa). `shadow.intensity` não recompila o
     // material — ligar/desligar `castShadow` dava o tranco do amanhecer.
-    this.sol.shadow.intensity = pal.sombraIntensidade * (1 - suave(0.55, 0.95, nuvens)) * this.forcaSombraTroca;
+    this.sol.shadow.intensity = pal.sombraIntensidade * (1 - smoothstep(0.55, 0.95, nuvens)) * this.forcaSombraTroca;
     this.dirAlvo.copy(this.dirLuminar);
     this.luzCena
       .copy(this.corLuz)
@@ -552,7 +541,7 @@ export class Ceu {
     // A hemisférica acompanha o horizonte: é ela que dá o tom quente do
     // crepúsculo no chão (sem ela, só a direcional colorida não muda o tom).
     // E8: com céu fechado a hemisférica de dia sai do verde.
-    const fechado = suave(0.45, 0.9, nuvens);
+    const fechado = smoothstep(0.45, 0.9, nuvens);
     const ceuDia = this.hemiCeuDiaAgora.copy(pal.hemiCeuDia).lerp(pal.hemiCeuNublado, fechado);
     const chaoDia = this.hemiChaoDiaAgora.copy(pal.hemiChaoDia).lerp(pal.hemiChaoNublado, fechado);
     this.hemi.color
@@ -596,8 +585,8 @@ export class Ceu {
     this.luminaresAgua.raioLua = (escalaLua * 0.5 * NUCLEO_LUA) / DISTANCIA_LUMINAR;
     if (visivelSol) {
       this.luzeiroMat.map = this.texSol;
-      this.luzeiroMat.color.copy(pal.corSol).lerp(pal.corSolNascer, 1 - suave(0, 14, elev));
-      this.luzeiroMat.opacity = suave(-1, 3, elev) * (1 - 0.92 * nuvens);
+      this.luzeiroMat.color.copy(pal.corSol).lerp(pal.corSolNascer, 1 - smoothstep(0, 14, elev));
+      this.luzeiroMat.opacity = smoothstep(-1, 3, elev) * (1 - 0.92 * nuvens);
       this.luzeiro.position.copy(focus).addScaledVector(this.dirSolVisivel, DISTANCIA_LUMINAR);
       this.luzeiro.scale.setScalar(pal.tamanhoSol);
       this.luzeiro.visible = true;
@@ -606,7 +595,7 @@ export class Ceu {
       this.luzeiroMat.color.copy(pal.corLua);
       this.luzeiroMat.opacity = (0.3 + 0.7 * estado.iluminacaoLua) * (1 - 0.92 * nuvens);
       this.luzeiro.position.copy(focus).addScaledVector(this.dirLuaVisivel, DISTANCIA_LUMINAR);
-      this.luzeiro.scale.setScalar(pal.tamanhoLua * (0.85 + 0.15 * estado.iluminacaoLua));
+      this.luzeiro.scale.setScalar(escalaLua);
       this.luzeiro.visible = true;
     } else {
       this.luzeiro.visible = false;
@@ -637,7 +626,7 @@ export class Ceu {
       this.proximoClarao -= dt;
       if (tempestade && this.proximoClarao <= 0) {
         this.clarao = 1;
-        this.sementeClarao = (Math.imul(this.sementeClarao, 1664525) + 1013904223) >>> 0;
+        this.sementeClarao = passoLcg(this.sementeClarao);
         this.proximoClarao = 4 + (this.sementeClarao / 4294967296) * 8;
       }
       this.clarao = Math.max(0, this.clarao - dt * 2.8);
