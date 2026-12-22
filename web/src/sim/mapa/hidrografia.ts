@@ -859,6 +859,13 @@ class MonteMin {
 const PASSO_VALE = 4;
 const CUSTO_ALTURA = 0.8;
 const CUSTO_SUBIDA = 30;
+/** MA2: na montanha, o custo (por u de caminho) de cada u que o ponto passa do chão a `ALCANCE_ESPIGAO` passos da grade em volta. */
+const CUSTO_ESPIGAO = 40;
+const ALCANCE_ESPIGAO = 3;
+/** MA2: quanto a mais custa atravessar a pedra dura, e o tamanho (u) das manchas dela. */
+const PEDRA_DURA = 1.5;
+const PEDRA_ESCALA = 17;
+const S_PEDRA_DURA = 61657;
 /** N6: média móvel da espinha (±pontos de `PASSO_RIO`) e quantas passadas. */
 const JANELA_ESPINHA = 3;
 const PASSADAS_ESPINHA = 3;
@@ -896,6 +903,24 @@ function espinhaDoVale(
     h[i] = v;
     return v;
   };
+  // MA2: na montanha, andar por cima de um espigão (mais alto que o chão em volta) custa caro: o rio procura a dobra da encosta.
+  // A pedra mais dura ou mais mole (`desvia`) faz o rio dar voltas mesmo na encosta lisa.
+  let desvia = 1;
+  const espigao = (i: number, hi: number): number => {
+    desvia = 1;
+    const cx = i % nx, cz = Math.floor(i / nx), k = ALCANCE_ESPIGAO;
+    if (cx < k || cz < k || cx >= nx - k || cz >= nz - k) return 0;
+    const peso = pesoDaMontanha(ox + cx * PASSO_VALE, oz + cz * PASSO_VALE, semente);
+    if (peso <= 0) return 0;
+    desvia = 1 + peso * PEDRA_DURA * smoothstep(0.35, 0.65, ruidoValor((ox + cx * PASSO_VALE) / PEDRA_ESCALA, (oz + cz * PASSO_VALE) / PEDRA_ESCALA, salPedra));
+    let soma = 0, n = 0;
+    for (const j of [i - k, i + k, i - k * nx, i + k * nx]) {
+      const a = altura(j);
+      if (Number.isFinite(a)) { soma += a; n++; }
+    }
+    return n ? peso * CUSTO_ESPIGAO * Math.max(0, hi - soma / n) : 0;
+  };
+  const salPedra = sal(S_PEDRA_DURA, semente);
   const custo = new Float64Array(total).fill(Infinity);
   const anterior = new Int32Array(total).fill(-1);
   const feito = new Uint8Array(total);
@@ -920,7 +945,8 @@ function espinhaDoVale(
         if (!Number.isFinite(hv)) continue;
         // A água corre de `v` para `u`: subir de `hv` a `hu` custa caro.
         const len = PASSO_VALE * (dx && dz ? Math.SQRT2 : 1);
-        const c = custo[u] + len * (1 + CUSTO_ALTURA * Math.max(0, 0.5 * (hu + hv) - dest.nivel)) +
+        const crista = espigao(v, hv);
+        const c = custo[u] + len * (1 + CUSTO_ALTURA * Math.max(0, 0.5 * (hu + hv) - dest.nivel) + crista) * desvia +
           CUSTO_SUBIDA * Math.max(0, hu - hv);
         if (c < custo[v]) {
           custo[v] = c;
@@ -1295,7 +1321,7 @@ function saidasDaGarganta(
  */
 function tracarRio(
   n: Nascente, dest: Destino, gx: number, gz: number,
-  semente: number, base: BaseRelevo, salRio: number, principal: Rio | null,
+  semente: number, base: BaseRelevo, salRio: number, principal: Rio | null, tentativa = 0,
 ): Rio | null {
   const comprimento = Math.hypot(dest.x - n.x, dest.z - n.z);
   if (comprimento < (dest.afluente ? AFLUENTE_MIN : RIO_MIN)) return null;
@@ -1337,6 +1363,7 @@ function tracarRio(
   const chaos = new Float64Array(n1 + 1), alvo = new Float64Array(n1 + 1), tolera = new Float64Array(n1 + 1);
   const serras = new Float64Array(n1 + 1), montes = new Float64Array(n1 + 1);
   const noDestino = new Uint8Array(n1 + 1);
+  let baixo = -1, menor = Infinity;
   for (let i = 0; i <= n1; i++) {
     const s = i / n1;
     const px = pontos[i * 2], pz = pontos[i * 2 + 1];
@@ -1351,11 +1378,17 @@ function tracarRio(
     const monte = pesoDaMontanha(px, pz, semente);
     chaos[i] = principal ? chaoCortado(principal, h, pontoNoRio(principal, px, pz), undefined, 1, SEM_RECEITA, monte, px, pz) : h;
     alvo[i] = chaos[i] - (i === 0 ? 0.1 : 0.15);
-    if (monte > 0) alvo[i] -= monte * Math.max(0, h - beiraMaisBaixa(pontos, i, raios[i] * AGUA_NO_RAIO + 1, semente, base));
+    if (monte > 0) alvo[i] -= monte * Math.min(CAVA_LADO, Math.max(0, h + FOLGA_LADO - beiraMaisBaixa(pontos, i, raios[i] * AGUA_NO_RAIO, semente, base)));
     montes[i] = monte;
     noDestino[i] = i === n1 || Math.hypot(px - dest.x, pz - dest.z) < dest.raio ? 1 : 0;
     serras[i] = Math.max(monte, smoothstep(SERRA_GARGANTA[0], SERRA_GARGANTA[1], elevacao(px, pz, semente)));
     tolera[i] = ENCHE_PLANO + (ENCHE_SERRA - ENCHE_PLANO) * serras[i];
+    menor = Math.min(menor, h);
+    if (monte > 0) {
+      tolera[i] *= 1 - monte;
+      if (h - menor > LOMBADA) baixo = i;
+      if (!noDestino[i] && Math.min(h + FOLGA_BAIXO, beiraMaisBaixa(pontos, i, raios[i] * AGUA_NO_RAIO, semente, base)) < dest.nivel - FOLGA_BAIXO) baixo = i;
+    }
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }
   // N6: o nível nunca sobe e não corta canal no plano. `cheio` é o menor
@@ -1364,6 +1397,13 @@ function tracarRio(
   // alvo (corta cada soleira). O nível fica no cheio enquanto a baixada tem
   // até `tolera` de fundo — muito no plano, quase nada na serra, onde a
   // soleira é cortada em garganta.
+  if (baixo >= 0) {
+    // MA2: na montanha o rio não atravessa chão mais baixo que o destino dele nem uma lombada: nasce depois do último trecho assim.
+    const k = baixo + 1;
+    if (tentativa >= 4 || k >= n1) return null;
+    return tracarRio({ ...n, x: pontos[k * 2], z: pontos[k * 2 + 1] }, dest, gx, gz, semente, base, salRio, principal, tentativa + 1);
+  }
+  if (montes.some((m) => m > 0)) cavarVale(alvo, montes);
   const cheio = new Float64Array(n1 + 1);
   cheio[n1] = dest.nivel;
   for (let i = n1 - 1; i >= 0; i--) cheio[i] = noDestino[i] ? dest.nivel : Math.max(alvo[i], cheio[i + 1]);
@@ -1503,6 +1543,32 @@ function engrossar(r: Rio, j: number, raioAfluente: number): void {
   r.caixa[0] -= ganho; r.caixa[1] -= ganho; r.caixa[2] += ganho; r.caixa[3] += ganho;
 }
 
+/** Folga (u) entre as beiras de dois rios da montanha antes de um desaguar no outro. */
+const RIOS_LONGE = 8;
+
+/** MA2: o primeiro ponto de `r` que encosta em `outro`, fora do lago dos dois, ou -1. */
+function encontroDosRios(r: Rio, outro: Rio): number {
+  const n = r.niveis.length - 1, fim = r.pontos.length - 2;
+  for (let i = 0; i < n; i++) {
+    const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
+    // Junto do destino os rios de um lago se aproximam mesmo.
+    if (Math.hypot(x - r.pontos[fim], z - r.pontos[fim + 1]) < 2 * LAGO_MIN + RIOS_LONGE) return -1;
+    const p = pontoNoRio(outro, x, z);
+    if (p.distancia < AGUA_NO_RAIO * (r.raios[i] + raioRio(outro, p.s)) + RIOS_LONGE) return i;
+  }
+  return -1;
+}
+
+/** A foz de um afluente no ponto `s` (0..1) do rio `r`. */
+function destinoNoRio(r: Rio, s: number): Destino {
+  const i = Math.round(s * (r.niveis.length - 1)), raio = raioRio(r, s);
+  return {
+    x: r.pontos[i * 2], z: r.pontos[i * 2 + 1], nivel: r.niveis[i], raio,
+    raioFoz: Math.max(RAIO_NASCENTE, Math.min(RAIO_FOZ * 0.75, AFLUENTE_FRACAO * r.raios[i])),
+    margem: raio * AGUA_NO_RAIO, fundo: profundidade(s, r.fundo1), afluente: true,
+  };
+}
+
 /** Descrição completa da bacia `(gx, gz)`: lago terminal e rios. Em cache. */
 export function descreverBacia(gx: number, gz: number, semente: number, base: BaseRelevo): Bacia {
   const mundo = chaveDoMundo(semente);
@@ -1565,17 +1631,18 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     let dest: Destino = { ...lago, raioFoz: RAIO_FOZ * 0.8 };
     if (principal) {
       const p = pontoNoRio(principal, n.x, n.z);
-      if (p.s > 0.2 && p.s < 0.9) {
-        const i = Math.round(p.s * (principal.niveis.length - 1));
-        dest = {
-          x: principal.pontos[i * 2], z: principal.pontos[i * 2 + 1], nivel: principal.niveis[i],
-          raio: raioRio(principal, p.s),
-          raioFoz: Math.max(RAIO_NASCENTE, Math.min(RAIO_FOZ * 0.75, AFLUENTE_FRACAO * principal.raios[i])),
-          margem: raioRio(principal, p.s) * AGUA_NO_RAIO, fundo: profundidade(p.s, principal.fundo1), afluente: true,
-        };
-      }
+      if (p.s > 0.2 && p.s < 0.9) dest = destinoNoRio(principal, p.s);
     }
-    const rio = tracarRio(n, dest, gx, gz, semente, base, salBacia + rios.length, dest.afluente ? principal : null);
+    let rio = tracarRio(n, dest, gx, gz, semente, base, salBacia + rios.length, dest.afluente ? principal : null);
+    if (rio && principal && rio.serra.some((_, i) => pesoDaMontanha(rio!.pontos[i * 2], rio!.pontos[i * 2 + 1], semente) > 0)) {
+      // MA2: na encosta dois rios não correm lado a lado: o que encosta no principal deságua nele; em outro, não nasce.
+      const k = rio.afluente ? -1 : encontroDosRios(rio, principal);
+      if (k >= 0) {
+        dest = destinoNoRio(principal, pontoNoRio(principal, rio.pontos[k * 2], rio.pontos[k * 2 + 1]).s);
+        rio = tracarRio(n, dest, gx, gz, semente, base, salBacia + rios.length, principal);
+      }
+      if (rio && rios.some((r) => r !== principal && encontroDosRios(rio!, r) >= 0)) rio = null;
+    }
     if (rio) {
       rios.push(rio);
       usados.push(n.raio);
@@ -1963,14 +2030,12 @@ function chaoCortado(
   monte = 0, x = 0, z = 0,
 ): number {
   noVale.dique = -Infinity;
+  noVale.teto = Infinity;
   if (monte > 0) {
     const vale = chaoCortado(r, original, p, leito, fator, receita);
-    if (p.distancia <= raioRio(r, p.s) * fator * AGUA_NO_RAIO + PRAIA_BEIRA) {
-      // Na praia o chão já é o da beira; o vale de outro rio que passe ali não a derruba.
-      noVale.dique = p.nivel - 0.03 - INCLINACAO_VALE * PRAIA_BEIRA;
-      return vale;
-    }
     medirVale(r, x, z, fator, original);
+    // Na praia o chão já é o da beira.
+    if (p.distancia <= raioRio(r, p.s) * fator * AGUA_NO_RAIO + PRAIA_BEIRA) return vale;
     return vale + (noVale.chao - vale) * monte;
   }
   const { barranco, gramado, cascalho, parede, varzea, largVarzea } = receita;
@@ -2078,70 +2143,120 @@ function chaoCortado(
   return Math.min(original, base + h1 + h2 * v * v * (3 - 2 * v));
 }
 
-/** M0: inclinação máxima (u por u) da encosta do vale na montanha: abaixo da falésia de 45°. */
-const INCLINACAO_VALE = 0.9;
+/** MA2: a inclinação (u por u) a que a encosta do vale da montanha tende (~29°: marcha cheia) e a largura (u) em que ela nasce mansa, junto da água. */
+const INCLINACAO_VALE = 0.55;
+const FUNDO_DO_VALE = 4;
 
-/** MA1: distância (u) da praia em que o vale da montanha começa a sumir e em que acaba. */
-const FIM_DO_VALE: readonly [number, number] = [7, 16];
+/** MA2: distância (u) da praia em que o vale da montanha começa a sumir na encosta e em que acaba. */
+const FIM_DO_VALE: readonly [number, number] = [13, 32];
+/** MA2: o maior corte (u) do vale junto da praia; ele diminui até zero no fim do vale, sem empinar a encosta. */
+const CORTE_VALE = 11;
 /** Até onde (u do eixo) um trecho de rio mexe na encosta: o fim do vale e a meia largura do rio maior. */
-const ALCANCE_VALE = 24;
+const ALCANCE_VALE = 38;
+
+/** MA2: quanto (u) o rio da montanha corre abaixo do chão que o leva, e em quantos pontos rio abaixo o declive paga por isso. */
+const CAVA_VALE = 3;
+const PONTOS_CAVA = 12;
+/** MA2: o rio desce até ficar `FOLGA_LADO` u sob o lado mais baixo do vale, cavando no máximo `CAVA_LADO` u. */
+const FOLGA_LADO = 0.8;
+const CAVA_LADO = 7;
+/** MA2: quanto (u) o chão do caminho pode ficar abaixo do destino do rio antes de o trecho ser recusado. */
+const FOLGA_BAIXO = 0.4;
+/** MA2: quanto (u) o chão do caminho pode voltar a subir: mais que isso, o corte viraria desfiladeiro. */
+const LOMBADA = 5;
+/** MA2: na montanha, a lâmina de outro rio só puxa a deste a menos de `JUNTO` u; além, a rampa empina `LONGE_JUNTO` por u². */
+const JUNTO = 2;
+const LONGE_JUNTO = 4;
+/** MA2: a que distâncias (u) da beira o lado mais baixo é medido. */
+const LADOS_DO_VALE = [2, 5, 9] as const;
+/** MA2: a margem que o chão baixo ao lado ganha: sobe até `MARGEM_ALTA` u sobre a água a `MARGEM_LARGA` u dela e desce por fora a `MARGEM_FORA` u por u. */
+const MARGEM_ALTA = 0.8;
+const MARGEM_LARGA = 4;
+const MARGEM_FORA = 0.5;
 
 /**
- * M0: na montanha, o chão (u sobre a beira) a `d` da praia do rio: manso junto
- * da água e logo quase tão íngreme quanto se anda. O vale acaba perto do rio;
- * pela altura da encosta, como na planície, ele cortaria dezenas de u de morro.
+ * MA2: afunda o perfil `alvo` do rio na montanha: o rio corre no fundo de um
+ * vale, não rente à encosta lisa. Só onde há declive rio abaixo que pague: no
+ * pé da montanha o nível volta ao do chão, sem abrir canal na planície.
  */
+function cavarVale(alvo: Float64Array, montes: Float64Array): void {
+  const n = alvo.length - 1, desce = Float64Array.from(alvo);
+  for (let i = 1; i <= n; i++) desce[i] = Math.min(desce[i], desce[i - 1]);
+  for (let i = 0; i <= n; i++) {
+    if (montes[i] > 0) alvo[i] = Math.min(alvo[i], desce[i] - montes[i] * Math.min(CAVA_VALE, 0.6 * (desce[i] - desce[Math.min(n, i + PONTOS_CAVA)])));
+  }
+}
+
+/** MA2: na montanha, o chão (u sobre a beira) a `d` da praia do rio: quase plano junto da água, depois encosta que se anda a passo cheio. */
 function encostaDoVale(d: number): number {
-  return (INCLINACAO_VALE * d * d) / (d + 3);
+  return (INCLINACAO_VALE * d * d) / (d + FUNDO_DO_VALE);
+}
+
+/** MA2: a altura (u sobre a água) da margem erguida a `c` u da beira. */
+function margemErguida(c: number): number {
+  return c < MARGEM_LARGA ? MARGEM_ALTA * smoothstep(0, MARGEM_LARGA, c) : MARGEM_ALTA - MARGEM_FORA * (c - MARGEM_LARGA);
 }
 
 /**
- * MA1: o vale do rio `r` em `(x, z)`: o chão cortado (`chao`) e a altura até
- * onde a margem se ergue ao lado de chão mais baixo que a água (`dique`).
+ * MA2: o vale do rio `r` em `(x, z)`: o chão cortado (`chao`), a altura até
+ * onde a margem se ergue ao lado de chão baixo (`dique`) e a que nenhum chão
+ * erguido passa (`teto`), para não tapar outro rio mais baixo.
  */
-const noVale = { chao: 0, dique: -Infinity };
-/** A margem erguida não passa desta subida (u por u) a partir de outro trecho mais baixo do mesmo rio. */
-const SOBE_DO_BAIXO = 3;
+const noVale = { chao: 0, dique: -Infinity, teto: Infinity };
 
 /**
- * Mede `noVale` por todos os trechos perto, e não só pelo mais próximo: no
- * meandro que desce a montanha dois trechos vizinhos têm níveis muito
- * diferentes, e trocar de um para o outro abriria uma parede no meio do chão.
+ * Mede `noVale` pelo nível de todos os trechos perto, cada um com o peso do
+ * inverso da distância à sexta, e não só pelo mais próximo: no rio que desce a
+ * montanha dois trechos vizinhos têm níveis muito diferentes, e trocar de um
+ * para o outro abriria uma parede no meio do chão. O menor deles também não
+ * serve: na torrente mais íngreme que o vale, o trecho de baixo cavaria a
+ * margem do de cima.
  */
 function medirVale(r: Rio, x: number, z: number, fator: number, original: number): void {
   const n = r.niveis.length - 1, nf = n * FINO, fino = r.fino, blocos = r.blocos;
-  let chao = original, dique = -Infinity, teto = Infinity;
+  let pesos = 0, soma = 0, perto = ALCANCE_VALE * ALCANCE_VALE, tPerto = -1;
   for (let k = 0; k * 4 < blocos.length; k++) {
     const ex = Math.max(blocos[k * 4] - x, 0, x - blocos[k * 4 + 2]), ez = Math.max(blocos[k * 4 + 1] - z, 0, z - blocos[k * 4 + 3]);
     if (ex * ex + ez * ez > ALCANCE_VALE * ALCANCE_VALE) continue;
     for (let i = k * BLOCO_RIO; i < Math.min(nf, (k + 1) * BLOCO_RIO); i++) {
       const ax = fino[i * 2], az = fino[i * 2 + 1], sx = fino[i * 2 + 2] - ax, sz = fino[i * 2 + 3] - az, l2 = sx * sx + sz * sz;
-      const reto = l2 > 0 ? ((x - ax) * sx + (z - az) * sz) / l2 : 0, u = clamp01(reto);
-      const dist = Math.hypot(x - (ax + sx * u), z - (az + sz * u));
-      if (dist > ALCANCE_VALE) continue;
+      const u = l2 > 0 ? clamp01(((x - ax) * sx + (z - az) * sz) / l2) : 0;
+      const qx = x - (ax + sx * u), qz = z - (az + sz * u), q2 = qx * qx + qz * qz;
+      if (q2 >= ALCANCE_VALE * ALCANCE_VALE) continue;
       const t = (i + u) / FINO, j = Math.min(n - 1, Math.floor(t));
-      const nivel = r.niveis[j] + (r.niveis[j + 1] - r.niveis[j]) * (t - j) - 0.03;
-      // Fora do trecho, no rumo dele, o nível segue o declive (menos além da nascente e da foz): sem isso o rio íngreme cavaria a encosta rio acima.
-      const cai = Math.max(0, r.niveis[j] - r.niveis[j + 1]) / FINO, acima = i ? nivel + cai * Math.max(0, -reto) : nivel, abaixo = i < nf - 1 ? nivel - cai * Math.max(0, reto - 1) : nivel;
-      const c = Math.max(0, dist - raioRio(r, (i + u) / nf) * fator * AGUA_NO_RAIO), d = Math.max(0, c - PRAIA_BEIRA);
-      const corte = Math.min(original, acima + encostaDoVale(d));
-      // Na encosta tão íngreme quanto o vale ele não acabaria nunca: some aos poucos, antes da caixa do rio.
-      chao = Math.min(chao, corte + (original - corte) * smoothstep(FIM_DO_VALE[0], FIM_DO_VALE[1], d));
-      dique = Math.max(dique, abaixo - INCLINACAO_VALE * c - 4 * Math.max(0, c - FIM_DO_VALE[0]));
-      teto = Math.min(teto, acima + SOBE_DO_BAIXO * c);
+      // O peso some no alcance: nenhum trecho entra de repente.
+      const w = (1 - q2 / (ALCANCE_VALE * ALCANCE_VALE)) / (q2 + 0.05) ** 3;
+      pesos += w;
+      soma += w * (r.niveis[j] + (r.niveis[j + 1] - r.niveis[j]) * (t - j));
+      if (q2 < perto) { perto = q2; tPerto = t; }
     }
   }
-  noVale.chao = chao;
-  noVale.dique = Math.min(dique, teto);
+  noVale.chao = original;
+  noVale.dique = -Infinity;
+  noVale.teto = Infinity;
+  if (tPerto < 0) return;
+  const nivel = soma / pesos - 0.03;
+  const c = Math.max(0, Math.sqrt(perto) - raioRio(r, tPerto / n) * fator * AGUA_NO_RAIO), d = Math.max(0, c - PRAIA_BEIRA);
+  const encosta = nivel + encostaDoVale(d);
+  // Na encosta tão íngreme quanto o vale ele não acabaria nunca: some aos poucos, antes da caixa do rio.
+  const some = smoothstep(FIM_DO_VALE[0], FIM_DO_VALE[1], d);
+  const corte = CORTE_VALE * Math.max(0, 1 - d / FIM_DO_VALE[1]) ** 2;
+  if (corte > 0 && encosta < original) noVale.chao = Math.min(original, maxSuave(encosta, original - corte, Math.min(1.5, corte)));
+  noVale.dique = nivel + margemErguida(c);
+  noVale.teto = encosta + 0.03 + 40 * some;
 }
 
-/** M0: o chão mais baixo dos dois lados do ponto `i` do rio, a `d` do eixo: na encosta, o lado que desce. */
+/** M0: o chão mais baixo dos dois lados do ponto `i` do rio, até `LADOS_DO_VALE` u da beira (a `d` do eixo): na encosta, o lado que desce. */
 function beiraMaisBaixa(pontos: Float64Array, i: number, d: number, semente: number, base: BaseRelevo): number {
   const a = Math.max(0, i - 1), b = Math.min(pontos.length / 2 - 1, i + 1);
-  const sx = pontos[b * 2] - pontos[a * 2], sz = pontos[b * 2 + 1] - pontos[a * 2 + 1];
-  const k = d / (Math.hypot(sx, sz) || 1);
+  const sx = pontos[b * 2] - pontos[a * 2], sz = pontos[b * 2 + 1] - pontos[a * 2 + 1], l = Math.hypot(sx, sz) || 1;
   const x = pontos[i * 2], z = pontos[i * 2 + 1];
-  return Math.min(base(x - sz * k, z + sx * k, semente), base(x + sz * k, z - sx * k, semente));
+  let menor = Infinity;
+  for (const fora of LADOS_DO_VALE) {
+    const k = (d + fora) / l;
+    menor = Math.min(menor, base(x - sz * k, z + sx * k, semente), base(x + sz * k, z - sx * k, semente));
+  }
+  return menor;
 }
 
 /**
@@ -3027,7 +3142,7 @@ function calcularAguaEm(
   // superfície de cima desce em rampa até a de baixo, sem degrau de nível nem
   // dente na margem onde as duas lâminas se tocam; nunca sobe acima do nível
   // do próprio rio.
-  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, poca = -Infinity, dique = -Infinity;
+  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, poca = -Infinity, dique = -Infinity, tetoDique = Infinity;
   let turvo = 0;
   const bacias = baciasNaArea(x, z, x, z, semente, base);
   // Margem irregular (A8): dois campos de onda, um por margem do rio (a
@@ -3120,7 +3235,7 @@ function calcularAguaEm(
       const daCalha = contorno;
       if (receita.poca > -Infinity) contorno = maxSuave(contorno, receita.poca, UNIAO_POCA);
       borda = maxSuave(borda, contorno, UNIAO);
-      nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno));
+      nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno) + (monte > 0 ? monte * LONGE_JUNTO * Math.max(0, -contorno - JUNTO) ** 2 : 0));
       if (contorno > bordaPerto) {
         bordaPerto = contorno;
         perto = p;
@@ -3133,7 +3248,10 @@ function calcularAguaEm(
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
       chao = Math.min(chao, chaoCortado(rr, solo, p, leito, fator, receita, monte, x, z));
-      if (monte > 0) dique = Math.max(dique, noVale.dique);
+      if (monte > 0) {
+        dique = Math.max(dique, noVale.dique);
+        tetoDique = Math.min(tetoDique, noVale.teto);
+      }
       poca = Math.max(poca, receita.poca);
     }
     // R4: as poças do banhado entram no contorno do lago (dedos rente a ele,
@@ -3157,9 +3275,9 @@ function calcularAguaEm(
   if (!agua && !outroRio && lagoaContorno > 0 && chao < lagoaNivel - 0.008) {
     agua = { nivel: lagoaNivel, direcao: { x: 0, y: 0 }, declive: 0, tipo: 'lago' };
   }
-  // MA1: na montanha o rio passa ao lado de chão mais baixo que ele: a terra
-  // seca rente à água sobe até quase o nível e desce menos que 45°.
-  if (monte > 0 && borda <= 0) chao += Math.max(0, Math.min(dique, nivelRio) - chao) * monte;
+  // MA2: ao lado de chão baixo a margem se ergue acima da água e desce mansa
+  // por fora, sem passar do vale de nenhum outro trecho.
+  if (monte > 0 && borda <= 0) chao += Math.max(0, Math.min(dique, tetoDique) - chao) * monte;
   // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
   // chão em vez de ficar alta sobre ele: o rio nunca passa de `PROF_MAX_RIO`.
   const nivel = perto ? Math.min(perto.nivel, nivelRio, chao + PROF_MAX_RIO) : 0;

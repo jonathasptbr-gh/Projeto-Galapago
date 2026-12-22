@@ -149,7 +149,7 @@ O que dá a altura é a **mudança de andar** (mata, anã, prado, rocha, neve) a
 
 ### Rio que nasce na montanha e desce à planície
 
-O soerguimento entra **antes** da hidrografia: o rio é traçado sobre o chão já levantado, o nível continua sem subir e o vale contorna o espigão. Do alto para baixo:
+Do alto para baixo:
 
 1. **Nascente:** no circo (o lago transborda num riacho) ou numa encosta úmida; a montanha ganha mais afluentes por bacia (2–5, hoje 1–3).
 2. **Torrente:** declive forte, laje e quedinhas que já existem; acima de 0,8 u de queda, **cachoeira**.
@@ -291,8 +291,8 @@ A montanha alta, com paredões, rampas e pedras, já existe atrás da opção MO
 
 Faltam três **pedaços**, nesta ordem, cada um visto no celular, atrás da mesma opção:
 
-1. **Água que desce (MA2).** O operador vê rio que sobe a corrente e que sobe e desce morro. O rio nasce no alto e só desce, no fundo de um vale; o chão nunca passa por cima nem por baixo dele sem margem.
-   - Cachoeira onde ele cai de um degrau, e **pequenos lagos naturais** em platôs e circos, ligados por riachos ([água de altitude](#água-de-altitude)).
+1. **Água que desce (MA2).** O rio já só desce, no fundo de um vale ([guia do mundo](../guias/mundo.md#montanha)).
+   - Falta: cachoeira onde ele cai de um degrau, e **pequenos lagos naturais** em platôs e circos, ligados por riachos ([água de altitude](#água-de-altitude)).
    - *Aceite:* seguindo qualquer rio com os olhos, a água só desce, e a corrente desenhada vai para o mesmo lado. *Prova:* nível, chão e sentido da corrente medidos **na lâmina desenhada**, ao longo de todo rio, em 10 sementes, com e sem montanha.
 2. **Natureza na montanha (MA3).** A montanha **não é predominantemente de rocha pura**: gramados, platôs e vegetação rala entre os paredões, e a rocha pura fica nas paredes, cristas e no topo.
    - A vegetação rareia aos poucos com a altura, sem fronteira reta: mata aberta no sopé, árvore esparsa e baixa, prado com flor e pedra, tufos e musgo perto do cume ([flora alpina](#flora-alpina)).

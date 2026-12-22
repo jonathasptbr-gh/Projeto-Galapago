@@ -236,7 +236,10 @@ export function aguaComBordaEm(x: number, z: number, semente = SEMENTE_MUNDO): {
 }
 
 /** Distância (u, até `alcance`) à água do maciço liso, para os degraus da montanha. */
-const longeDaAgua: LongeDaAgua = (x, z, alcance, semente) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo);
+const chaoComAgua = (x: number, z: number, semente: number): number =>
+  (aguaPodeTocar(x, z, 0, 0, semente, baseJogo) ? aguaEm(x, z, semente, baseJogo).chao : baseJogo(x, z, semente));
+const longeDaAgua: LongeDaAgua = Object.assign(
+  (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), { chao: chaoComAgua });
 
 /** 0..1: quanto o ponto está numa rampa da montanha. */
 export const rampaDoRelevo = (x: number, z: number, semente: number): number => naRampaDaMontanha(x, z, semente, longeDaAgua);
@@ -249,8 +252,7 @@ export const giganteDoRelevo = (semente: number): Gigante => giganteDaMontanha(s
 
 /** Altura do chão do jogo no ponto: a base, escavada pela água onde ela toca. */
 export function alturaProcedural(x: number, z: number, semente = SEMENTE_MUNDO): number {
-  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return baseJogo(x, z, semente) + paredaoEm(x, z, semente, longeDaAgua);
-  return aguaEm(x, z, semente, baseJogo).chao + paredaoEm(x, z, semente, longeDaAgua);
+  return chaoComAgua(x, z, semente) + paredaoEm(x, z, semente, longeDaAgua);
 }
 
 /** RGBA8 com soma EXATA 255 (restos maiores recebem os bytes restantes). */

@@ -132,11 +132,18 @@ describe('MA1: o que muda na regra', () => {
     const a = em(borda.x, borda.z), b = em(pe.x, pe.z);
     expect(mundo.alturaEm(a) - mundo.alturaEm(b)).toBeGreaterThan(REGRA_MONTANHA.puloDesce);
     expect(mundo.pousoValido(a, b, SUPERFICIE)).toBe(false);
-    // Um par de pontos do patamar com 2 a 6 u de diferença, os dois em chão largo.
+    // Um par de pontos do patamar com 2 a 6 u de diferença, os dois em chão largo (nem toda semente tem um junto do pé).
     let achou = 0;
+    const s = 99, [pe2] = lugaresDaMontanha(s), outra = janela(pe2.x, pe2.z, s);
     for (let u = 0; u < 40 && !achou; u += 0.5) for (let q = -20; q < 20; q++) {
+      const pe = pe2, { mundo, em } = outra, b = em(pe.x, pe.z);
       const p = em(pe.x - pe.olhar[0] * u + q, pe.z - pe.olhar[1] * u), d = mundo.alturaEm(b) - mundo.alturaEm(p);
       if (d < 2 || d > 5.9 || mundo.falesiaEm(p)) continue;
+      const largo = [...Array(24).keys()].every((k) => {
+        const g = (k * Math.PI) / 4, f = 1 + (k >> 3);
+        return !mundo.falesiaEm({ x: p.x + 32 * f * Math.cos(g), y: p.y + 32 * f * Math.sin(g) });
+      });
+      if (!largo) continue;
       achou++;
       expect(mundo.pousoValido(b, p, SUPERFICIE)).toBe(true);
       break;

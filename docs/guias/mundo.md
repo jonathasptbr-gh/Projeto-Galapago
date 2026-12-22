@@ -59,8 +59,12 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Paredões** (`paredaoEm`): degraus de 8 a 16 u, um gigante de ~32 u e o relevo fino da rocha, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`): por isso nenhum degrau ergue nem corta um rio. De 15 a 25% do núcleo passa de 45°.
-- **Rampas** (`rampasDoRelevo`): duas faixas serpenteiam da base ao cume com a inclinação limitada (`RAMPA_MAX`), nos rumos de menor corte e menos água. Por elas se sobe a pé, sem pular.
-- **Rios na encosta** (`pesoDaMontanha`): vale estreito, que some a `FIM_DO_VALE` da praia, com a margem erguida onde o chão ao lado é mais baixo que a água; sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
+- **Rampas** (`rampasDoRelevo`): duas faixas serpenteiam da base ao cume com a inclinação do chão inteiro (relevo, maciço e vales) limitada (`RAMPA_MAX`), nos rumos de menor corte e menos água. Por elas se sobe a pé, sem pular.
+- **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale.
+  - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
+  - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado: um deságua no outro (`encontroDosRios`).
+  - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
+  - Sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
 - **Pedras** (`pedrasDaMontanha`): matacão, bloco e cascalho, feitos em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé.
 - **O que barra:** matacão e bloco no chão; cascalho e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`).
 - **Serra e rocha:** o bioma segue a altura e a inclinação do chão (`bordaDaMontanha`); nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).

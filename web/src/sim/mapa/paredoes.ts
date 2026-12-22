@@ -20,6 +20,8 @@ const PAREDE = 0.3;
 const CENTRO = (1 - RAMPA_PATAMAR) * (1 - PAREDE) * 0.5;
 /** Soma (u) do maciço em que os degraus começam e em que são inteiros. */
 const SOBE_DEGRAU: readonly [number, number] = [10, 20];
+/** O mesmo para a rampa, que segue até o sopé: onde o maciço já é baixo o relevo por baixo ainda empina o chão. */
+const SOBE_RAMPA: readonly [number, number] = [2, 7];
 /** Faixa do ruído em que o degrau existe: abaixo dela a encosta é rampa. */
 const ONDE: readonly [number, number] = [0.13, 0.25];
 
@@ -46,7 +48,7 @@ const RUMOS = 48;
 const COS_ENTRE_RAMPAS = -0.2;
 
 /** Distância (u) do eixo do rio (ou da beira do lago) em que o degrau começa e em que é inteiro. */
-const LONGE_DA_AGUA: readonly [number, number] = [3, 13];
+const LONGE_DA_AGUA: readonly [number, number] = [6, 20];
 
 /** Relevo fino (u): no patamar, e a mais na parede. */
 const FINO_PATAMAR = 0.35;
@@ -61,13 +63,17 @@ const S_GIGANTE = 14173;
 /** O paredão gigante: o meio da parede e o rumo (do cume para fora). */
 export interface Gigante { x: number; z: number; c: number; s: number; soma: number }
 
-/** Distância (u) à água em `(x, z)`, contínua, até `alcance`. */
-export type LongeDaAgua = (x: number, z: number, alcance: number, semente: number) => number;
+/** Distância (u) à água em `(x, z)`, contínua, até `alcance`; `chao` é o chão ali, com a água e sem os paredões. */
+export interface LongeDaAgua {
+  (x: number, z: number, alcance: number, semente: number): number;
+  chao(x: number, z: number, semente: number): number;
+}
 
 /**
  * Uma rampa: o rumo da base e a altura (soma do maciço, u) dela a cada
- * `PASSO_RAMPA` u do cume. A altura é a da encosta lisa com a inclinação
- * limitada a `RAMPA_MAX`: por ela se chega ao cume, por construção.
+ * `PASSO_RAMPA` u do cume. A altura é a que deixa o chão inteiro (relevo,
+ * maciço e vales) subindo no máximo `RAMPA_MAX`: por ela se chega ao cume, por
+ * construção.
  */
 interface Rampa { rumo: number; fase: number; altura: Float64Array }
 
@@ -115,14 +121,17 @@ function criarRampas(semente: number, longe: LongeDaAgua): Rampa[] {
   const candidatas: Array<Rampa & { custo: number }> = [];
   for (let i = 0; i < RUMOS; i++) {
     const rumo = (TAU * i) / RUMOS, fase = TAU * hash2(i, 1, s0);
-    const lisa = new Float64Array(n);
+    const lisa = new Float64Array(n), chao = new Float64Array(n);
     let custo = 0;
     for (let k = 0; k < n; k++) {
       const r = k * PASSO_RAMPA, a = rumoDaRampa({ rumo, fase }, r), x = m.x + r * Math.cos(a), z = m.z + r * Math.sin(a);
       lisa[k] = somaDaMontanha(x, z, semente);
+      chao[k] = longe.chao(x, z, semente);
       if (k % 2 === 0) custo += 2 * (1 - smoothstep(2, 16, longe(x, z, 16, semente)));
     }
-    const altura = limitarInclinacao(lisa, RAMPA_MAX * PASSO_RAMPA);
+    const altura = limitarInclinacao(chao, RAMPA_MAX * PASSO_RAMPA);
+    // A correção acaba aos poucos no fim da rampa, sem degrau.
+    for (let k = 0; k < n; k++) altura[k] = lisa[k] + (altura[k] - chao[k]) * smoothstep(0, 40, FIM_DA_RAMPA - k * PASSO_RAMPA);
     for (let k = 0; k < n; k++) custo += Math.abs(altura[k] - lisa[k]) / 4;
     candidatas.push({ rumo, fase, altura, custo });
   }
@@ -233,7 +242,7 @@ export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaA
 function calcularParedao(m: Macico, x: number, z: number, semente: number, longe: LongeDaAgua): number {
   const dx = x - m.x, dz = z - m.z, r = Math.hypot(dx, dz);
   const lisa = somaDaMontanha(x, z, semente);
-  if (lisa <= SOBE_DEGRAU[0]) return 0;
+  if (lisa <= SOBE_RAMPA[0]) return 0;
   const seco = smoothstep(LONGE_DA_AGUA[0], LONGE_DA_AGUA[1], longe(x, z, LONGE_DA_AGUA[1], semente));
   if (seco <= 0) return 0;
   const c = r > 0 ? dx / r : 1, s = r > 0 ? dz / r : 0;
@@ -243,7 +252,7 @@ function calcularParedao(m: Macico, x: number, z: number, semente: number, longe
   const fora = naRampa.fora;
   const alto = smoothstep(SOBE_DEGRAU[0], SOBE_DEGRAU[1], lisa);
   const n9 = ruidoValor(x / 9, z / 9, sf + 1) - 0.5, n3 = ruidoValor(x / 3.1, z / 3.1, sf + 2) - 0.5;
-  let soma = naRampa.soma * alto, parede = 0, resto = 1;
+  let soma = naRampa.soma * smoothstep(SOBE_RAMPA[0], SOBE_RAMPA[1], lisa), parede = 0, resto = 1;
 
   // O gigante toma o lugar dos degraus na faixa dele.
   const lado = Math.abs(-(x - g.x) * g.s + (z - g.z) * g.c), frente = (x - g.x) * g.c + (z - g.z) * g.s;
