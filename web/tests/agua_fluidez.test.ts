@@ -171,7 +171,9 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
       expect(f).toContain('highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);');
       expect(f).not.toMatch(/fract\(sin\(dot\(/);
       expect(f).not.toContain('43758');
-      expect(f).toContain('float aguaHashF(vec2 p) { return aguaHash(p); }');
+      // Um hash e um ruído só no programa.
+      expect(f.match(/1103515245u \* \(\(q >> 1u\)/g)).toHaveLength(1);
+      expect(f.match(/float aguaRuido\(vec2 p\)/g)).toHaveLength(1);
     }
   });
 
@@ -205,7 +207,7 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(f).toContain('vec2 deriva = dirF * (vel * ');
     expect(f).toContain('vec2 material = vAguaXZ - deriva * idade;');
     expect(f).toContain('float vidaMax');
-    expect(f).toContain('aguaRuidoF(material * 7.0)');
+    expect(f).toContain('aguaRuido(material * 7.0)');
     const inclinacao = f.indexOf('normalAgua.xz += aguaRastroInclinacao');
     expect(inclinacao).toBeGreaterThan(0);
     expect(inclinacao).toBeLessThan(f.indexOf('vec2 pc = vAguaXZ'));

@@ -3344,8 +3344,8 @@ captura.
 Pedido do operador (2026-12-14): a beira dos rios era linear e fixa. Opção D
 do [estudo](../ESTUDO-R7-BEIRA-VIVA.md) (B + C), regra pura em
 [`sim/beira_viva.ts`](../../web/src/sim/beira_viva.ts) e o mesmo campo em
-GLSL em [`beira_viva_view.ts`](../../web/src/beira_viva_view.ts) (hash
-inteiro igual ao `aguaHash`).
+GLSL em [`beira_viva_view.ts`](../../web/src/beira_viva_view.ts), de onde a
+lâmina tira também o `aguaHash` e o `aguaRuido` das outras camadas.
 
 - **Micro-relevo** (`microRelevoEm`): ±0,6–3 cm, três oitavas (~1,7, ~0,7 e
   ~0,33 u). Pela receita (`receitaDaBeira`): banco de cascalho o mais forte e

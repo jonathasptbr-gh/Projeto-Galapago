@@ -61,29 +61,40 @@ const f = (n: number): string => {
   return s.includes('.') || s.includes('e') ? s : `${s}.0`;
 };
 
-/** Declarações GLSL (uniforms e funções) da beira viva. */
+/**
+ * Declarações GLSL (uniforms e funções) da beira viva, com o hash e o ruído de
+ * valor da água (`aguaHash`, `aguaRuido`; espelho: `sim/beira_viva.beiraRuido`),
+ * que a lâmina usa em todas as camadas.
+ *
+ * O hash é INTEIRO (A5c, rodada 3): um de seno amplifica 1 ulp — o compilador
+ * do celular reassocia dot(i + (1,0), k) e o mesmo canto sai com dois valores
+ * nas duas células vizinhas: cortes retos na linha d'água e mosaico nas
+ * cáusticas, só no aparelho. Somar e converter inteiros é exato: o canto vale
+ * o mesmo dos dois lados. O deslocamento mantém o inteiro positivo (mundo ×
+ * escala + deriva do tempo).
+ */
 export const BEIRA_VIVA_GLSL = `
 uniform float uBeiraTempo;
 uniform float uBeiraOnda;
-float beiraHash(vec2 p) {
+float aguaHash(vec2 p) {
   highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);
   highp uvec2 q = uvec2(c);
   q = 1103515245u * ((q >> 1u) ^ q.yx);
   highp uint n = 1103515245u * (q.x ^ (q.y >> 3u));
   return float(n >> 8u) * (1.0 / 16777216.0);
 }
-float beiraRuido(vec2 p) {
+float aguaRuido(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(beiraHash(i), beiraHash(i + vec2(1.0, 0.0)), u.x),
-             mix(beiraHash(i + vec2(0.0, 1.0)), beiraHash(i + vec2(1.0, 1.0)), u.x), u.y);
+  return mix(mix(aguaHash(i), aguaHash(i + vec2(1.0, 0.0)), u.x),
+             mix(aguaHash(i + vec2(0.0, 1.0)), aguaHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 // Forma do micro-relevo (-1..1) entre o grão largo (0) e o fino (1).
 float beiraForma(vec2 p, float grao) {
-  float o1 = beiraRuido(p * ${f(MICRO_ESCALAS[0])});
+  float o1 = aguaRuido(p * ${f(MICRO_ESCALAS[0])});
   vec2 r = mat2(0.8, 0.6, -0.6, 0.8) * p;
-  float o2 = beiraRuido(r * ${f(MICRO_ESCALAS[1])} + 3.1);
-  float o3 = beiraRuido(vec2(r.y, -r.x) * ${f(MICRO_ESCALAS[2])} + 7.7);
+  float o2 = aguaRuido(r * ${f(MICRO_ESCALAS[1])} + 3.1);
+  float o3 = aguaRuido(vec2(r.y, -r.x) * ${f(MICRO_ESCALAS[2])} + 7.7);
   float g = clamp(grao, 0.0, 1.0);
   vec3 w = mix(vec3(${MICRO_PESOS_LARGO.map(f).join(', ')}), vec3(${MICRO_PESOS_FINO.map(f).join(', ')}), g);
   float s = dot(w, vec3(o1, o2, o3) * 2.0 - 1.0);
@@ -93,8 +104,8 @@ float beiraForma(vec2 p, float grao) {
 // que variam devagar ao longo da margem. O chão calcula uma vez e usa em
 // três instantes.
 void beiraTrem(vec2 p, out vec3 peso, out vec3 fase) {
-  float n1 = beiraRuido(p * 0.05 + vec2(2.3, 8.1));
-  float n2 = beiraRuido(p * 0.09 + vec2(4.7, 1.9));
+  float n1 = aguaRuido(p * 0.05 + vec2(2.3, 8.1));
+  float n2 = aguaRuido(p * 0.09 + vec2(4.7, 1.9));
   peso = vec3(${f(ONDA_PESOS[0])} * (0.55 + 0.45 * n1), ${f(ONDA_PESOS[1])} * (0.55 + 0.45 * n2),
     ${f(ONDA_PESOS[2])} * (1.0 - 0.45 * n1));
   fase = 6.2831853 * vec3(1.3 * n1, 1.1 * n2, 0.7 * (n1 + n2));

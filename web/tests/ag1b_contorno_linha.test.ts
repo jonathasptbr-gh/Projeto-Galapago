@@ -36,12 +36,9 @@ describe('AG1b — chave desligada: a água de hoje', () => {
     expect(estadoChavesDaAgua(true)).toBe('');
     for (const op of [{}, { fixa: true }]) {
       const sh = compilar(materialAguaRasa(undefined, op));
-      // Regravados no lote 4 da revisão: saíram a variante sem contorno (os
-      // `#ifdef AGUA_CONTORNO`), as chaves da cáustica e do desfoque e os
-      // uniforms sem leitor. Pré-processado, o programa é o de antes menos as
-      // declarações mortas: a imagem não muda.
-      expect(hash(sh.vertexShader)).toBe('032fbcb4a6f44f7d');
-      expect(hash(sh.fragmentShader)).toBe('235c22b12cf6c1f9');
+      // Regravar só depois de conferir a diferença do texto do programa.
+      expect(hash(sh.vertexShader)).toBe('ca98e1ad8d929692');
+      expect(hash(sh.fragmentShader)).toBe('0590f11f4df27a73');
       expect(sh.fragmentShader).toContain(LACO_ANTIGO_HOJE);
       expect(sh.fragmentShader).not.toContain('AG1b');
     }

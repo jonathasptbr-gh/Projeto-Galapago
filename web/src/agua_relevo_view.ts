@@ -605,9 +605,6 @@ varying float vBeiraRecuo;
 varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
 uniform float uAguaTempo;
-#if defined(BEIRA_VIVA) || defined(BEIRA_POCA)
-${BEIRA_VIVA_GLSL}
-#endif
 #ifdef BEIRA_VIVA
 varying vec4 vBeiraViva;
 varying vec3 vBeiraOnda;
@@ -679,43 +676,16 @@ uniform float uAguaObstN;
 // Cada obstáculo: o segmento (ou o centro duas vezes) e a correnteza com o raio.
 uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];
 uniform vec4 uAguaObstFlu[${MAX_OBSTACULOS_AGUA}];
-// Hash INTEIRO do canto da grade (A5c, rodada 3). O de seno amplificava 1 ulp:
-// o compilador do celular reassocia dot(i + (1,0), k) e o mesmo canto saía com
-// dois valores nas duas células vizinhas — cortes retos na linha d'água (o
-// ruído da beira) e mosaico nas cáusticas, presos ao mapa e só no aparelho.
-// Somar e converter inteiros é exato: o canto vale o mesmo dos dois lados.
-// O deslocamento mantém o inteiro positivo (mundo × escala + deriva do tempo).
-float aguaHash(vec2 p) {
-  highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);
-  highp uvec2 q = uvec2(c);
-  q = 1103515245u * ((q >> 1u) ^ q.yx);
-  highp uint n = 1103515245u * (q.x ^ (q.y >> 3u));
-  return float(n >> 8u) * (1.0 / 16777216.0);
-}
-float aguaRuido(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(aguaHash(i), aguaHash(i + vec2(1.0, 0.0)), u.x),
-             mix(aguaHash(i + vec2(0.0, 1.0)), aguaHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+${BEIRA_VIVA_GLSL}
 // Fluidez (A5). Correnteza: ruído levado pelo fluxo em DUAS fases (mapa de
 // fluxo): cada fase anda dir·v·t e reinicia a cada ciclo; o peso triangular
 // esconde o reinício. É uma fase só desta camada — as ondas da normal e a
 // capilar do B2 continuam presas ao mundo. Sem girar o domínio pela direção:
 // em coordenada de mundo, um grau de diferença entre vértices deslocaria o
 // ruído em metros e o esticaria em manchas.
-// Ruído de valor das camadas da fluidez: o mesmo hash inteiro (o de fract
-// também saltava num canto em ~1% das reassociações).
-float aguaHashF(vec2 p) { return aguaHash(p); }
-float aguaRuidoF(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(aguaHashF(i), aguaHashF(i + vec2(1.0, 0.0)), u.x),
-             mix(aguaHashF(i + vec2(0.0, 1.0)), aguaHashF(i + vec2(1.0, 1.0)), u.x), u.y);
-}
 // Duas oitavas, a segunda girada (quebra a grade do ruído de valor).
 float aguaRuidoF2(vec2 p) {
-  return 0.65 * aguaRuidoF(p) + 0.35 * aguaRuidoF(mat2(0.8, 0.6, -0.6, 0.8) * p * 2.3 + 3.1);
+  return 0.65 * aguaRuido(p) + 0.35 * aguaRuido(mat2(0.8, 0.6, -0.6, 0.8) * p * 2.3 + 3.1);
 }
 float aguaRiscos(vec2 p, vec2 dir, float vel, float t, float escala, float sal) {
   const float CICLO = 2.2;
@@ -730,9 +700,9 @@ float aguaRiscos(vec2 p, vec2 dir, float vel, float t, float escala, float sal) 
 // num ponto da célula, abre até ~0,26 da célula e some em ~0,9 s.
 float aguaAnelChuva(vec2 p, float t, float dens, float sal) {
   vec2 c = floor(p);
-  float h = aguaHashF(c + sal);
+  float h = aguaHash(c + sal);
   if (h >= dens) return 0.0;
-  vec2 centro = vec2(0.35) + 0.3 * vec2(aguaHashF(c + sal + 17.1), aguaHashF(c + sal + 41.7));
+  vec2 centro = vec2(0.35) + 0.3 * vec2(aguaHash(c + sal + 17.1), aguaHash(c + sal + 41.7));
   float vida = fract(t * 1.1 + h * 7.0);
   float d = length(fract(p) - centro);
   float x = (d - 0.03 - 0.3 * vida) / 0.045;
@@ -1020,7 +990,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         aguaRastroPresenca = max(aguaRastroPresenca, onda);
         // Espuma fraca, fosca e transportada no mesmo referencial da emissão.
         // Limiar cresce com a idade, sem ferver num ruído fixo enquanto deriva.
-        float r = aguaRuidoF(material * 7.0) * 0.6 + aguaRuidoF(material * 17.0 + 3.7) * 0.4;
+        float r = aguaRuido(material * 7.0) * 0.6 + aguaRuido(material * 17.0 + 3.7) * 0.4;
         float quebra = smoothstep(0.3 + 0.35 * (1.0 - vida), 0.64 + 0.25 * (1.0 - vida), r);
         float espumaRastro = onda * (andou ? 0.48 : 0.55) * quebra;
         if (andou) {
