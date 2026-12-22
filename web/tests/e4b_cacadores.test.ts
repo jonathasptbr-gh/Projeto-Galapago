@@ -331,6 +331,24 @@ describe('E4b-1 caçadores: dieta e defesa', () => {
     expect(['carnivoro:fugiu', 'carnivoro:morreu']).toContain(out);
   });
 
+  it('herbívoro ferido investe em vez de achar que ela recuou (a distância é a de agora, não a do aviso anterior)', () => {
+    for (const x of [2.5, 4, 6]) for (const avisoVelho of [0, 1]) {
+      const { cs, c } = com('herbivoro', 0, { refDist: avisoVelho, ignoraT: 60 });
+      rodar(cs, 0.2, () => jog({ x }));
+      expect(cs.ferir('herbivoro', 'mordida')).toBe('herbivoro:ferido');
+      const r = rodar(cs, DEFS.criatura.hesita_s + 0.1, () => jog({ x }));
+      expect(r.ev).not.toContain('herbivoro:ela_recuou');
+      expect(c.ataque?.tipo).toBe('esbarrao');
+    }
+    // Se ela de fato recua depois de ferir, ele desiste como no aviso de sempre.
+    const { cs, c } = com('herbivoro', 0, { ignoraT: 60 });
+    rodar(cs, 0.2, () => jog({ x: 3 }));
+    cs.ferir('herbivoro', 'mordida');
+    const r = rodar(cs, DEFS.criatura.hesita_s + 0.1, () => jog({ x: 3 + DEFS.herbivoro.recuo_m + 0.5 }));
+    expect(r.ev).toContain('herbivoro:ela_recuou');
+    expect(c.ataque).toBeNull();
+  });
+
   it('o rosnado faz hesitar quem está perto', () => {
     const { cs, c } = com('carnivoro', 0, { fome: 0 });
     c.estado = 'rodear';

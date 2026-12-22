@@ -466,6 +466,8 @@ export class Cacadores {
     if (c.especie === 'herbivoro') {
       this.mudar(c, 'aviso', 'territorio');
       c.t = this.d.herbivoro.aviso_s;
+      // "Ela recuou" se mede de onde ela está agora, não do aviso anterior.
+      c.refDist = Math.hypot(this.jx - c.x, this.jz - c.z);
     } else if (c.estado === 'ronda' || c.estado === 'vigiar' || c.estado === 'comer' || c.estado === 'emboscada') {
       this.mudar(c, 'perseguir', c.motivo ?? 'territorio');
     }
