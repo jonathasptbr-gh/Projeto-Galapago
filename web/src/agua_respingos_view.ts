@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
+import { type PontosDinamicos, criarPontosDinamicos, subirPontos } from './pontos_dinamicos';
 import { MAX_RESPINGOS, RespingosAgua } from './sim/agua_respingos';
 
 /** Gotas A5d: um único Points/material, buffers fixos; nada segue a câmera.
@@ -6,19 +7,14 @@ import { MAX_RESPINGOS, RespingosAgua } from './sim/agua_respingos';
  * contatos. Reutiliza o desenho por pontos, não a caixa móvel de chuva/neve. */
 export class RespingosAguaView {
   readonly simulacao = new RespingosAgua();
-  readonly pontos: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly pontos: PontosDinamicos;
   private readonly posicoes = new Float32Array(MAX_RESPINGOS * 3);
   private readonly formas = new Float32Array(MAX_RESPINGOS * 2);
 
   constructor(scene: THREE.Scene) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(this.posicoes, 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('forma', new THREE.BufferAttribute(this.formas, 2).setUsage(THREE.DynamicDrawUsage));
-    const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: true, fog: true,
-      uniforms: { uAltura: { value: 1 }, uLuz: { value: new THREE.Color(1, 1, 1) },
-        ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
-      vertexShader: `
+    this.pontos = criarPontosDinamicos(scene, 'respingos-caminhada', {
+      position: [this.posicoes, 3], forma: [this.formas, 2],
+    }, `
         attribute vec2 forma;
         uniform float uAltura;
         varying float vAlfa;
@@ -29,8 +25,7 @@ export class RespingosAguaView {
           gl_PointSize = max(1.0, forma.x * uAltura * projectionMatrix[1][1] * 0.5);
           vAlfa = forma.y;
           #include <fog_vertex>
-        }`,
-      fragmentShader: `
+        }`, `
         uniform vec3 uLuz;
         varying float vAlfa;
         #include <fog_pars_fragment>
@@ -46,14 +41,7 @@ export class RespingosAguaView {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
-        }`,
-    });
-    this.pontos = new THREE.Points(geo, mat);
-    this.pontos.name = 'respingos-caminhada';
-    this.pontos.frustumCulled = false;
-    this.pontos.renderOrder = 4; // Depois da lâmina/poças; teste de profundidade preservado.
-    this.pontos.visible = false;
-    scene.add(this.pontos);
+        }`);
   }
 
   /** `alturaPixels`: a altura do alvo em que a cena é desenhada (o tamanho da gota é em metros). */
@@ -67,9 +55,6 @@ export class RespingosAguaView {
     this.simulacao.preencher(tempo, this.posicoes, this.formas);
     this.pontos.visible = this.simulacao.ativos > 0;
     if (!this.pontos.visible) return;
-    this.pontos.geometry.getAttribute('position').needsUpdate = true;
-    this.pontos.geometry.getAttribute('forma').needsUpdate = true;
-    this.pontos.material.uniforms.uAltura.value = alturaPixels;
-    this.pontos.material.uniforms.uLuz.value.copy(luz);
+    subirPontos(this.pontos, alturaPixels, luz);
   }
 }

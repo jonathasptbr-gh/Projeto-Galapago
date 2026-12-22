@@ -1,29 +1,24 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
+import { type PontosDinamicos, criarPontosDinamicos, subirPontos } from './pontos_dinamicos';
 import { MAX_NUVEM, NuvemCratera } from './sim/nuvem_cratera';
 
 /**
  * M-L9: a nuvem da cratera (poeira, torrões, névoa e gotas) num único
- * Points/material com buffers fixos, no molde de `RespingosAguaView`. Os rolos
- * são discos macios de borda difusa; as balísticas, pontos mais firmes. A
- * lógica (quando nasce, cresce e some) é a de `sim/nuvem_cratera.ts`.
+ * Points/material com buffers fixos (`pontos_dinamicos`). Os rolos são discos
+ * macios de borda difusa; as balísticas, pontos mais firmes. A lógica (quando
+ * nasce, cresce e some) é a de `sim/nuvem_cratera.ts`.
  */
 export class NuvemCrateraView {
   readonly simulacao = new NuvemCratera();
-  readonly pontos: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly pontos: PontosDinamicos;
   private readonly posicoes = new Float32Array(MAX_NUVEM * 3);
   private readonly formas = new Float32Array(MAX_NUVEM * 2);
   private readonly cores = new Float32Array(MAX_NUVEM * 3);
 
   constructor(scene: THREE.Scene) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(this.posicoes, 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('forma', new THREE.BufferAttribute(this.formas, 2).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('cor', new THREE.BufferAttribute(this.cores, 3).setUsage(THREE.DynamicDrawUsage));
-    const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: true, fog: true,
-      uniforms: { uAltura: { value: 1 }, uLuz: { value: new THREE.Color(1, 1, 1) },
-        ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
-      vertexShader: `
+    this.pontos = criarPontosDinamicos(scene, 'nuvem-cratera', {
+      position: [this.posicoes, 3], forma: [this.formas, 2], cor: [this.cores, 3],
+    }, `
         attribute vec2 forma;
         attribute vec3 cor;
         uniform float uAltura;
@@ -41,8 +36,7 @@ export class NuvemCrateraView {
           vMacio = smoothstep(0.3, 0.8, forma.x);
           vCor = cor;
           #include <fog_vertex>
-        }`,
-      fragmentShader: `
+        }`, `
         uniform vec3 uLuz;
         varying float vAlfa;
         varying float vMacio;
@@ -60,14 +54,7 @@ export class NuvemCrateraView {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
-        }`,
-    });
-    this.pontos = new THREE.Points(geo, mat);
-    this.pontos.name = 'nuvem-cratera';
-    this.pontos.frustumCulled = false;
-    this.pontos.renderOrder = 4; // Depois da lâmina/poças, como os respingos.
-    this.pontos.visible = false;
-    scene.add(this.pontos);
+        }`);
   }
 
   /**
@@ -79,10 +66,6 @@ export class NuvemCrateraView {
     this.pontos.visible = this.simulacao.ativos > 0;
     if (!this.pontos.visible) return;
     this.simulacao.preencher(tempo, this.posicoes, this.formas, this.cores);
-    this.pontos.geometry.getAttribute('position').needsUpdate = true;
-    this.pontos.geometry.getAttribute('forma').needsUpdate = true;
-    this.pontos.geometry.getAttribute('cor').needsUpdate = true;
-    this.pontos.material.uniforms.uAltura.value = alturaPixels;
-    this.pontos.material.uniforms.uLuz.value.copy(luz);
+    subirPontos(this.pontos, alturaPixels, luz);
   }
 }
