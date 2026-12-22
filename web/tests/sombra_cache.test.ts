@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   AJUSTE_CACHE,
-  ATRASO_MAX_PX,
+  ATRASO_PADRAO_PX,
   Assinatura,
   SONDA_SOL,
   alturaSobreOChao,
@@ -540,12 +540,12 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     // A pedra longe (fora da região) mexe: o mapa não muda.
     m.longe.position.x += 3;
     expect(quadro(f, m).ultimo).toBe('remendo');
-    // Sol: um passo minúsculo fica no cache; um maior que 0,5 px redesenha.
+    // Sol: um passo minúsculo fica no cache; um maior que o atraso padrão redesenha.
     m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 1e-6));
     expect(quadro(f, m).ultimo).toBe('remendo');
-    expect(estadoCacheSombra.atrasoPx).toBeLessThanOrEqual(ATRASO_MAX_PX);
-    // Um passo de 1e-3 por quadro (menos de 0,5 px): o atraso soma até passar e redesenha.
-    const passo = (k: number): void => m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), k * 1e-3));
+    expect(estadoCacheSombra.atrasoPx).toBeLessThanOrEqual(ATRASO_PADRAO_PX);
+    // Um passo de 2e-3 por quadro (menos que o atraso padrão): o atraso soma até passar e redesenha.
+    const passo = (k: number): void => m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), k * 2e-3));
     let k = 0;
     let q = quadro(f, m);
     while (q.ultimo === 'remendo' && k < 50) {
@@ -554,11 +554,11 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     }
     expect(q).toMatchObject({ ultimo: 'redesenho', motivo: 'sol' });
     expect(k).toBeGreaterThan(1);
-    expect(estadoCacheSombra.atrasoMaxPx).toBeLessThanOrEqual(ATRASO_MAX_PX);
+    expect(estadoCacheSombra.atrasoMaxPx).toBeLessThanOrEqual(ATRASO_PADRAO_PX);
     // Sol rápido: o passo de UM quadro já passa do tolerado — o caminho de antes, sem conferir.
     passo(k + 100);
     expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'sol' });
-    expect(estadoCacheSombra.passoSolPx).toBeGreaterThan(ATRASO_MAX_PX);
+    expect(estadoCacheSombra.passoSolPx).toBeGreaterThan(ATRASO_PADRAO_PX);
     // O sol para: o cache volta, redesenhando pelo sol.
     expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'sol' });
     expect(quadro(f, m).ultimo).toBe('remendo');

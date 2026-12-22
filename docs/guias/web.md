@@ -418,9 +418,9 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   Parado muda a fase da grade (acima do aprovado no P2 por pixel); o operador
   julgou a qualidade igual e a sombra um pouco melhor. O cache do L3.5 não depende dela. Chave
   `encaixeTexel`; o operador compara no jogo pelo botão **SOMBRA NA GRADE**.
-- **Mapa de sombra guardado e remendo (L3.5, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)) — ligado por decisão do operador (2026-12-15: sem perda de qualidade no aparelho); o botão SOMBRA GUARDADA nasce com 1 px (operador, 2026-12-17; era 0,5 px, a constante `ATRASO_MAX_PX` do módulo segue 0,5):**
+- **Mapa de sombra guardado e remendo (L3.5, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)) — ligado por decisão do operador (2026-12-15: sem perda de qualidade no aparelho); o botão SOMBRA GUARDADA nasce com 1 px (`ATRASO_PADRAO_PX`):**
   o mapa sem o lobo fica guardado e só o retângulo do lobo é redesenhado,
-  enquanto a cena da região, o sol (até 0,5 px de atraso), a vista e o foco
+  enquanto a cena da região, o sol (até 1 px de atraso), a vista e o foco
   (parado ao bit: a mola da câmera leva ~10 s para assentar) não mudam; o
   resto vai pelo caminho de antes. De dia a 1x quase não entra (no SwiftShader
   custou mais); o registro detalhado do aparelho diz se compensa. Chave `cacheSombra`; o botão **SOMBRA
@@ -496,8 +496,9 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   muda (giro do aparelho, janela). Quem dimensiona é a **vista íntima** (6,
   −23°): a copa de ~20 u acima do foco na borda de baixo da tela fica a ~55 u
   dele, além dos ±34 u de antes (68 × 92 u, 4096²); o tamanho do mapa de cada
-  faixa de zoom está abaixo. Medido com a íntima ainda a −32° (SwiftShader, campo e mata, zoom 6 e 18,75, 4 giros, 12 h e
-  17 h): a folga entre a região lida (topo de quem projeta + a margem de 3 u
+  faixa de zoom está abaixo. Medido com a íntima ainda a −32° (SwiftShader,
+  campo e mata, zoom 6 e 18,75, 4 giros, 12 h e 17 h): a folga entre a região
+  lida (topo de quem projeta + a margem de 3 u
   do corte) e a borda foi de −8,3 u (caixa de antes) para −4,4 u — o que
   falta é a margem de 3 u na vista deitada: o topo real cabe. Prova de imagem
   (SwiftShader, mata, 822 × 1678 e 1920 × 1080; parado, girado, sol baixo e

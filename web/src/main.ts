@@ -905,10 +905,9 @@ function criarPainelDebug(forcar = false): void {
  * SOMBRA (TESTE): o operador compara no aparelho o encaixe da sombra na grade
  * de texels (L3.4, P2) e o mapa de sombra guardado (L3.5, P1), ligando e
  * desligando no jogo. A escolha fica guardada; o padrão é o das chaves do
- * `otim.ts` (as duas ligadas desde 2026-12-15, decisão do operador); a guardada
- * nasce com 1 px (operador, 2026-12-17; era 0,5 px).
+ * `otim.ts` (as duas ligadas, decisão do operador) e o do atraso, em
+ * `sombra_cache` (`ATRASO_PADRAO_PX`).
  */
-const ATRASO_SOMBRA_PADRAO = 1;
 const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
 {
   const grade = lerConfigTeste('galapago-sombra-grade');
@@ -919,8 +918,6 @@ const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
     AJUSTE_CACHE.atrasoMaxPx = guardada;
   } else if (guardada === 0) {
     OTIM.cacheSombra = false;
-  } else if (OTIM.cacheSombra) {
-    AJUSTE_CACHE.atrasoMaxPx = ATRASO_SOMBRA_PADRAO;
   }
   // AC6b: o teto da sombra guardada (`?tetoSombra=8|32|0` ou o botão).
   aplicarTeto(tetoInicial(ENSAIO ? '' : location.search, lerConfigTeste('galapago-teto-sombra')));

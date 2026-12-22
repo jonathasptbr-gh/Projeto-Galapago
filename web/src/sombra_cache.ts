@@ -37,13 +37,10 @@ import * as THREE from 'three';
 
 /** Folga (u) da região do cache: o corte do redesenho usa raio + MARGEM + esta folga. */
 export const FOLGA_CACHE = 2;
-/** Atraso máximo tolerado da sombra do sol (px do buffer da cena; P1: 0,5 px = 0,25 px CSS). */
-export const ATRASO_MAX_PX = 0.5;
-/**
- * O atraso tolerado em uso: o botão SOMBRA GUARDADA das opções escolhe 0,5 ou
- * 1 px (teste do operador, que compara no aparelho). Padrão: `ATRASO_MAX_PX`.
- */
-export const AJUSTE_CACHE = { atrasoMaxPx: ATRASO_MAX_PX, remendosMax: Infinity as number };
+/** Atraso tolerado da sombra do sol no padrão do jogo (px do buffer da cena; escolha do operador). */
+export const ATRASO_PADRAO_PX = 1;
+/** O atraso tolerado em uso: o botão SOMBRA GUARDADA das opções escolhe 0,5 ou 1 px. */
+export const AJUSTE_CACHE = { atrasoMaxPx: ATRASO_PADRAO_PX, remendosMax: Infinity as number };
 /** Com o sol rápido demais para o cache, a cada tantos quadros ele confere de novo (a altura muda com a vista). */
 export const SONDA_SOL = 30;
 /**
