@@ -101,7 +101,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola |
 | GL7 | **Faixas quentes** (futuro) | estepe, deserto, savana; pede rever o modelo de globo |
-| M0 | **Primeira montanha, crua** (na ordem, depois do B60; espera o "vai") | uma montanha de ~50 u para subir no celular e julgar, opção MONTANHA em ⚙ desligada e lugar no TELEPORTE ([fatia](conceito/montanha.md#primeira-fatia)); nunca junto de outro lote de água ou relevo |
+| M0 | **Primeira montanha, crua** (aprovado; abre quando o B60 publicar) | uma montanha de ~50 u para subir no celular e julgar, opção MONTANHA em ⚙ desligada e lugar no TELEPORTE ([fatia](conceito/montanha.md#primeira-fatia)); nunca junto de outro lote de água ou relevo |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o M0 e o E6 |
 
 ## Pele — depois do músculo
