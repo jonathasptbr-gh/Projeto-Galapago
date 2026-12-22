@@ -11,6 +11,7 @@ import {
 import { CAMADA_SO_SOMBRA } from '../src/mancha_contato_view';
 import { planoSolNaTroca } from '../src/testes_versao';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
+import { gemeaDePrepasseT3 } from '../src/copa_t3_view';
 import { compilar } from './apoio/shader';
 
 /** Um grupo de chunk com a flora (2 malhas, uma com material de profundidade próprio) e a mancha (não esmaece). */
@@ -98,6 +99,24 @@ describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
     expect(c.arvore.layers.test(principal)).toBe(true);
     expect(c.casca.layers.mask).toBe(soSombra.mask);
     expect(c.arvore.customDepthMaterial).toBe(c.prof);
+  });
+
+  it.each(['no tempo', 'por outra troca'])('B53: a copa com a gêmea do pré-passe volta à vista da câmera (fim %s)', (fim) => {
+    const e = criarEsmaecer();
+    const c = chunk('chunk:1,0');
+    const principal = new THREE.Layers();
+    // A gêmea é filha da copa e divide com ela o MESMO objeto de camadas.
+    const gemea = gemeaDePrepasseT3(c.arvore, (m) => m as THREE.Material);
+    // Sai e volta do cache mais de uma vez.
+    for (let volta = 0; volta < 3; volta++) {
+      e.sair([c.grupo], 0);
+      expect(c.arvore.layers.test(principal)).toBe(false);
+      expect(gemea.layers.test(principal)).toBe(false);
+      if (fim === 'no tempo') e.quadro(5000);
+      else e.concluir();
+      expect(c.arvore.layers.test(principal)).toBe(true);
+      expect(gemea.layers.test(principal)).toBe(true);
+    }
   });
 
   it('uma troca nova conclui a anterior; o descartado no meio não volta', () => {

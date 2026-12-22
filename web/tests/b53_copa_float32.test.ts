@@ -9,9 +9,7 @@ import { resumoDaFlora } from '../src/sim/flora_plano';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /*
- * B53 (S24, Adreno 750, 2026-12-18): árvores de várias espécies só com os
- * galhos no aparelho; com ATRIBUTOS COMPACTOS desligado o operador não achou
- * mais nenhuma. A copa T3 fica em Float32 por padrão (o resto segue
+ * A copa T3 fica em Float32 por padrão (o resto segue
  * compacto); a chave COPA T3 COMPACTA traz o caminho de antes.
  */
 // A janela 42/96,144 tem caída recente (o plano do B49b): a copa deitada T3
@@ -58,7 +56,7 @@ function formas(m: ReturnType<typeof montar>): Array<[string, THREE.BufferGeomet
   return out;
 }
 
-describe('B53 — a copa T3 fora dos atributos compactos', () => {
+describe('a copa T3 fora dos atributos compactos', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();

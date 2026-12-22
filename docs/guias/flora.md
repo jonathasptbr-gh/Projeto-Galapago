@@ -46,7 +46,7 @@ Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader
 **Armadilhas:**
 
 - Os JSON são gerados: não editar à mão. Os testes da oficina conferem que o pacote se reproduz.
-- **B53, aberto:** há árvore só com galhos no aparelho, em pé e caída. A copa em Float32 **não** corrigiu; o que já foi descartado está no [desenho](render.md#menos-vértices-e-menos-instâncias) e o relato no [roadmap](../ROADMAP.md#bugs). Fora do aparelho não eram a causa a desfolha, o mip do recorte, o `mediump`, a curva da beira nem o cache do PWA.
+- **A gêmea do pré-passe divide as camadas da copa** (`layers`, o mesmo objeto). Quem guarda e repõe camadas numa árvore de objetos guarda por objeto `layers`, não por malha: por malha, a copa ficava só na camada de sombra e a árvore voltava do cache dos chunks só com os galhos.
 
 ## Onde cada planta nasce
 

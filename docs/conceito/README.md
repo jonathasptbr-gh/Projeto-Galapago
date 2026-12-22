@@ -44,7 +44,7 @@ Não é fila: revê-se quando uma camada fecha; retoque de gosto vai para o item
 | R26 | tempo: velocidade com valores negativos, para parar o dia ou voltá-lo com coerência. Modo foco: ao traçar a caminhada, o mundo inteiro desacelera junto com o animal (vento, rios, outros animais), não só ele | tempo, modo foco |
 | R27 | menos samambaias e sub-bosque no mapa: repartir com arbustos pequenos e grama alta. A grama alta também em tufos e montes ocasionais no meio do campo e da floresta, não só na beira dos rios, para dar mais volume aos campos e florestas | flora, mundo |
 | R28 | asas dos pássaros: pontas quadradas ou sem ponta; rever o desenho e a dobra ao meio, com biomecânica mais correta | pássaros |
-| R29 | cone de transparência (ver o lobo atrás das copas): raio maior perto do lobo, menor perto da câmera; hoje árvore baixa deixa pouca abertura e árvore alta perde todas as copas no furo. Não ligado ao B53 | câmera, copas |
+| R29 | cone de transparência (ver o lobo atrás das copas): raio maior perto do lobo, menor perto da câmera; hoje árvore baixa deixa pouca abertura e árvore alta perde todas as copas no furo. | câmera, copas |
 | R30 | som ambiente inconstante: sons de animais coerentes com os animais da área; barulho da água alto e desproporcional, perto do atual só em córregos muito rápidos e íngremes, como no começo da montanha | áudio |
 | R31 | contato com árvores na corrida: reduzir um pouco a área, hoje esbarra em árvores sem querer; e chacoalhar a câmera no esbarrão | contato, câmera |
 | R32 | outono: versão da grama ou camada extra (se o peso permitir) de folhas secas cobrindo o chão, podendo até substituir a grama normal; manter o deslocamento da grama pelo animal | flora, grama |

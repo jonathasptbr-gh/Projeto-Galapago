@@ -132,7 +132,7 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // B53: a copa T3 compacta (o caminho de antes, ON) × em Float32 (a correção, OFF); vale com ATRIBUTOS COMPACTOS ligado.
+    // A copa T3 compacta (ON) × em Float32 (OFF, padrão); vale com ATRIBUTOS COMPACTOS ligado.
     botao: 'testeCopaT3Compacta', nome: 'COPA T3 COMPACTA', param: 'copaT3Compacta', chave: 'galapago-teste-copa-t3-compacta-b53',
     ler: () => ATRIBUTOS_COMPACTOS.copaT3, escrever: (_a, on) => { ATRIBUTOS_COMPACTOS.copaT3 = on; },
     recarrega: true,

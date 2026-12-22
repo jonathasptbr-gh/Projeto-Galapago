@@ -12,7 +12,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 1. **Visibilidade (AC20):** quais das 8 propostas do [estudo](estudos/visibilidade/README.md) viram lote; o cruzamento com o MAPA DE TESTES da 0.1.213 já está lá.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
-3. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
+3. **Chaves de desempenho ainda abertas:** ficam como estão; a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). Menos COPA T3 COMPACTA: os galhos sem folha não vinham do formato; recomendado ligar de vez (~3 MB a menos) e tirar o botão.
 4. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 5. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 
@@ -22,7 +22,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 
 | # | bug | onde | estado |
 |---|-----|------|--------|
-| B53 | galhos sem folha em árvores no verão, com COPA T3 COMPACTA desligada e ligada (0.1.213); a pista dos atributos compactos não se sustentou. Operador (12-20): nunca diante da câmera, só fora dela; suspeita de bug no carregamento do mapa; árvores caídas recentes também ficam sem folhas na mesma área | flora, copas | causa não achada |
+| B53 | árvores **caídas** recentes sem folhas (operador, 2026-12-20). As em pé tinham causa e foram corrigidas; a copa deitada não passa por ela e nunca sumiu nas conferências. Pode ser caída antiga ou galho, que não têm folha | flora, copas | não reproduzido; pendente do aparelho |
 | B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213); CORRER CONTRA ÁRVORE aceita corredor cortado por tronco (só lido no código) | teleporte, mapa de testes | aberto |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B57 | tranco de 0,65 s no `render` a meio do jogo (0.1.212) e de 0,11 s (0.1.213); suspeita: programa novo compilando | render | aberto |

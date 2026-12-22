@@ -154,7 +154,8 @@ interface Troca {
 interface Fantasma {
   obj: THREE.Object3D;
   pai: THREE.Object3D;
-  camadas: Array<[THREE.Object3D, number]>;
+  /** A máscara de antes por objeto de camadas (a gêmea do pré-passe divide o da copa: guardar por malha leria a já trocada). */
+  camadas: Map<THREE.Layers, number>;
 }
 
 interface Transicao {
@@ -226,7 +227,7 @@ export function criarEsmaecer(): Esmaecer {
     transicoes.splice(i, 1);
     despir(t.trocas);
     for (const f of t.fantasmas) {
-      for (const [o, mascara] of f.camadas) o.layers.mask = mascara;
+      for (const [camada, mascara] of f.camadas) camada.mask = mascara;
       // Descartado no meio (o chunk saiu do cache): já saiu dos fantasmas.
       if (f.obj.parent === fantasmas) f.pai.add(f.obj);
     }
@@ -264,9 +265,9 @@ export function criarEsmaecer(): Esmaecer {
       for (const g of grupos) {
         for (const obj of [...g.children]) {
           if (obj.userData[MARCA_ESMAECER] !== true) continue;
-          const camadas: Array<[THREE.Object3D, number]> = [];
+          const camadas = new Map<THREE.Layers, number>();
           obj.traverse((o) => {
-            camadas.push([o, o.layers.mask]);
+            if (!camadas.has(o.layers)) camadas.set(o.layers, o.layers.mask);
             o.layers.set(CAMADA_SO_SOMBRA);
           });
           fant.push({ obj, pai: g, camadas });

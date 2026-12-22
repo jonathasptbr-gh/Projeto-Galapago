@@ -116,7 +116,7 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
 | `cartaoAjustadoCopas` | desligada | reserva, com botão e etapa |
 | `ATRIBUTOS_COMPACTOS.ligado` | ligada | botão |
-| `ATRIBUTOS_COMPACTOS.copaT3` | desligada | botão, só com ATRIBUTOS COMPACTOS ligado; decide-se ao fechar o B53 |
+| `ATRIBUTOS_COMPACTOS.copaT3` | desligada | botão, só com ATRIBUTOS COMPACTOS ligado; espera a decisão pendente |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
 | `copaCaidaRala` | ligada | escolha visual (COPA CAÍDA) |

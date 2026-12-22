@@ -174,7 +174,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(achadas.filter((a) => !permitidas.has(a))).toEqual([]);
   });
 
-  it('B53: COPA T3 COMPACTA desligada por padrão (a correção), recarrega, e só compacta com as duas chaves', () => {
+  it('COPA T3 COMPACTA desligada por padrão, recarrega, e só compacta com as duas chaves', () => {
     const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeCopaT3Compacta')!;
     expect(t.recarrega).toBe(true);
     expect(ATRIBUTOS_COMPACTOS.copaT3).toBe(false);
