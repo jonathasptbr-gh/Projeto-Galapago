@@ -601,8 +601,9 @@ export interface SistemaFlora {
 /**
  * Materiais da cena antiga, na mesma ordem de patches do construtor dela
  * (removido com o mundo antigo em 2026-12-02): vento → neve (casca) /
- * folhagem (folhas) → oclusão por último. Só copa e casca recebem oclusão
- * (pedido do operador: arbusto, sub-bosque, capim e grama não entram).
+ * folhagem (folhas) → oclusão por último. Só a copa e o tronco em pé recebem
+ * oclusão (pedido do operador: arbusto, sub-bosque, capim e grama não entram;
+ * pedra, tronco caído, galho e raiz também não, em qualquer altitude — B68).
  */
 export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, previewF1 = false): MateriaisFlora {
   // L13: os uniformes da passada, da brisa e do vento forte (os da grama).
@@ -611,7 +612,6 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
-  aplicarOclusao(casca, opcoes.oclusao, 'casca');
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
   // `aCurva`, que só a árvore tem); rocha, caído e raiz ficam na `casca`.
   const cascaArvore = makeBarkMaterial(opcoes.wind, passagem);

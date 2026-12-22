@@ -158,12 +158,12 @@ Dados: `camera3d.json`
 
 Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom.
 
-- Recebem o cone a copa, a casca acima de `tronco_min_y` e o fruto preso ao galho. Arbusto, sub-bosque e capim, nunca.
+- Recebem o cone a copa, a casca do tronco em pé acima de `tronco_min_y` e o fruto preso ao galho. Pedra, tronco caído, galho, raiz, arbusto, sub-bosque e capim, nunca.
 - O fruto usa o centro da instância e `aOclusaoFruto` (1 no galho, 0 no chão, caindo, na moita e no cogumelo). Sem isso ele flutuava na copa transparente.
 
 **Armadilhas:**
 
-- `tronco_min_y` é a altitude do **mundo**, não a altura sobre o chão. Pedra, tronco caído e galho usam a mesma casca: a intenção é que fiquem, mas em terreno alto eles também somem no cone.
+- `tronco_min_y` é a altitude do **mundo**, não a altura sobre o chão: em terreno alto o tronco em pé some inteiro. Por isso pedra, tronco caído e galho têm um material próprio (`casca`), sem o cone.
 - Disco no chão com máscara de polígonos e cilindro de corte limpo foram tentados: o primeiro saía deslocado e serrilhado, o segundo cortava reto.
 
 ## Árvores caídas

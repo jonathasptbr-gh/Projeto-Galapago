@@ -14,9 +14,9 @@ import { numero, positivo, registro } from './sim/cfg';
  *    `max(cone_raio_min, tan(25°)·(dist − folga))` e mede a distância PERPENDICULAR
  *    ao eixo animal→câmera. A força é a beira suave
  *    `1 − smoothstep(0,7·raio; raio; perp)`, descartada por dither. Só copa e
- *    casca; casca só acima de `tronco_min_y` (pedra e tronco caído ficam).
- * 2. QUEM RECEBE: só a copa, com os frutos dela, e a casca do tronco. Sub-bosque, capim,
- *    arbustos e a grama NÃO são tocados — o pedido é explícito.
+ *    casca do tronco em pé; a casca só acima de `tronco_min_y`.
+ * 2. QUEM RECEBE: só a copa, com os frutos dela, e a casca do tronco em pé. Pedra,
+ *    tronco caído, sub-bosque, capim, arbustos e a grama NÃO são tocados — o pedido é explícito.
  *
  * HISTÓRICO CURTO: o afastado já passou por disco de chão com máscara de
  * polígonos (deslocado para cima e "pixelado"), cilindro de corte limpo e cone
@@ -33,7 +33,7 @@ export interface OclusaoCfg {
   cone_raio_min?: number;
   /** Folga junto ao animal: o cone só abre depois dela. */
   cone_folga?: number;
-  /** Altura de mundo acima da qual a casca participa (pedra fica). */
+  /** Altura de mundo acima da qual a casca do tronco em pé participa. */
   tronco_min_y?: number;
 }
 
@@ -167,8 +167,8 @@ ${glslHash('hashOclusao')}
  *   perpendicular e compara com o raio angular `max(min, tan·(dist−folga))`.
  *   A força é a beira suave (`smoothstep` de 0,7 a 1 do raio) e o descarte é
  *   por dither — o cone aprovado do zoom íntimo, inteiro até a câmera.
- * - CASCA: a força é multiplicada por `step(tronco_min_y, y)`, para pedra e
- *   tronco caído ficarem. Copa não tem esse passo.
+ * - CASCA: a força é multiplicada por `step(tronco_min_y, y)`, a altitude do
+ *   mundo. Copa não tem esse passo.
  */
 function fragmentoOclusao(tipo: TipoOclusao): string {
   const alta = tipo === 'casca'
