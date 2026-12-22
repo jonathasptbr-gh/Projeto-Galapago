@@ -4,7 +4,6 @@ import {
   JANELA_ROLANTE_MS,
   MAX_AMOSTRAS,
   MetricaQuadros,
-  percentilOrdenado,
 } from '../src/metrica_quadros';
 
 /**
@@ -116,13 +115,6 @@ describe('métrica de quadros — FPS real', () => {
   });
 
   it('percentis corretos numa amostra conhecida (posto mais próximo)', () => {
-    const um_a_cem = Array.from({ length: 100 }, (_, i) => i + 1);
-    expect(percentilOrdenado(um_a_cem, 95)).toBe(95);
-    expect(percentilOrdenado(um_a_cem, 99)).toBe(99);
-    expect(percentilOrdenado(um_a_cem, 100)).toBe(100);
-    expect(percentilOrdenado(um_a_cem, 50)).toBe(50);
-    expect(percentilOrdenado([], 95)).toBe(0);
-
     // Fora de ordem na entrada: a métrica ordena sozinha.
     const m = new MetricaQuadros();
     const vinte = [7, 3, 20, 1, 15, 9, 12, 5, 18, 2, 11, 4, 16, 8, 19, 6, 14, 10, 17, 13];

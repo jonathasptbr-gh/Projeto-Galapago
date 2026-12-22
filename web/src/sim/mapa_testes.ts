@@ -9,6 +9,8 @@
  * a validação dos dados e os números (média, p50, p95, p99 e pior quadro).
  */
 
+import { percentilOrdenado } from './estatistica';
+
 export interface ClimaEnsaio {
   id: string;
   rotulo: string;
@@ -135,7 +137,7 @@ export function montarRoteiro(cfg: ConfigMapaTestes, curto = false): PassoMapa[]
   return passos;
 }
 
-export interface ResumoQuadros {
+export interface ResumoMapa {
   quadros: number;
   media_ms: number;
   p50_ms: number;
@@ -147,18 +149,11 @@ export interface ResumoQuadros {
   acima_34: number;
 }
 
-const r1 = (v: number): number => Math.round(v * 10) / 10;
+export const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 
-/** Percentil por ordem (o valor da posição ⌈p·n⌉, sem interpolar). */
-export function percentil(ordenados: readonly number[], p: number): number {
-  if (!ordenados.length) return Number.NaN;
-  const i = Math.min(ordenados.length - 1, Math.max(0, Math.ceil(p * ordenados.length) - 1));
-  return ordenados[i];
-}
-
 /** Média, p50, p95, p99 e o pior de uma série de tempos (ms); `null` sem quadros. */
-export function resumirQuadros(ms: readonly number[]): ResumoQuadros | null {
+export function resumirMapa(ms: readonly number[]): ResumoMapa | null {
   const v = ms.filter(Number.isFinite);
   if (!v.length) return null;
   const o = [...v].sort((a, b) => a - b);
@@ -166,9 +161,9 @@ export function resumirQuadros(ms: readonly number[]): ResumoQuadros | null {
   return {
     quadros: o.length,
     media_ms: r1(soma / o.length),
-    p50_ms: r1(percentil(o, 0.5)),
-    p95_ms: r1(percentil(o, 0.95)),
-    p99_ms: r1(percentil(o, 0.99)),
+    p50_ms: r1(percentilOrdenado(o, 50)),
+    p95_ms: r1(percentilOrdenado(o, 95)),
+    p99_ms: r1(percentilOrdenado(o, 99)),
     pior_ms: r1(o[o.length - 1]),
     acima_17: r3(o.filter((x) => x > 17).length / o.length),
     acima_34: r3(o.filter((x) => x > 34).length / o.length),
@@ -176,7 +171,7 @@ export function resumirQuadros(ms: readonly number[]): ResumoQuadros | null {
 }
 
 /** A medição mais pesada (maior p50 do quadro inteiro) entre as das estações. */
-export function maisPesada<T extends { estacao: string; clima: string; quadro: ResumoQuadros | null }>(
+export function maisPesada<T extends { estacao: string; clima: string; quadro: ResumoMapa | null }>(
   medidas: readonly T[],
 ): { estacao: string; clima: string; p50_ms: number } | null {
   let m: { estacao: string; clima: string; p50_ms: number } | null = null;

@@ -24,6 +24,8 @@
  * aconteceu — nada de interpolação inventando um quadro que não houve.
  */
 
+import { percentilOrdenado } from './sim/estatistica';
+
 /** Janela curta do FPS: 0,4 s de tempo real. */
 export const JANELA_FPS_MS = 400;
 /** Janela rolante dos percentis e do máximo: 10 s de tempo real. */
@@ -32,7 +34,7 @@ export const JANELA_ROLANTE_MS = 10_000;
 export const MAX_AMOSTRAS = 1200;
 
 /** O que o painel e o relatório leem de uma vez (uma ordenação só). */
-export interface ResumoQuadros {
+export interface ResumoMetrica {
   /** FPS real da última janela curta fechada; `null` antes da primeira. */
   fps: number | null;
   /** Percentil 95 do intervalo de quadro (ms) na janela rolante; 0 sem amostras. */
@@ -43,14 +45,6 @@ export interface ResumoQuadros {
   maximo: number;
   /** Quantos quadros estão na janela rolante. */
   quadros: number;
-}
-
-/** Percentil `p` (0–100) por posto mais próximo de uma lista JÁ ORDENADA. */
-export function percentilOrdenado(ordenados: ArrayLike<number>, p: number): number {
-  const n = ordenados.length;
-  if (n === 0) return 0;
-  const posto = Math.ceil((Math.max(0, Math.min(100, p)) / 100) * n);
-  return ordenados[Math.max(0, Math.min(n - 1, posto - 1))];
 }
 
 export class MetricaQuadros {
@@ -149,7 +143,7 @@ export class MetricaQuadros {
   }
 
   /** FPS, p95, p99 e máximo de uma vez (uma ordenação só). */
-  resumo(): ResumoQuadros {
+  resumo(): ResumoMetrica {
     const ordenadas = this.ordenadas();
     return {
       fps: this._fps,

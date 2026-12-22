@@ -29,10 +29,10 @@
 import type * as THREE from 'three';
 import type { Pipeline } from './render';
 import { CronometroGpu, PASSES_GPU } from './cronometro_gpu';
-import { percentilOrdenado } from './metrica_quadros';
+import { percentilOrdenado } from './sim/estatistica';
 
 /** Resumo de uma janela de intervalos de quadro (ms). */
-export interface ResumoQuadros {
+export interface ResumoPerf {
   quadros: number;
   fpsMedio: number;
   /** FPS do 1% de quadros mais lentos (média dos intervalos desse 1%). */
@@ -45,7 +45,7 @@ export interface ResumoQuadros {
 }
 
 /** FPS médio e 1% pior de uma lista de intervalos (ms). Pura, testada. */
-export function resumirQuadros(intervalos: readonly number[]): ResumoQuadros | null {
+export function resumirPerf(intervalos: readonly number[]): ResumoPerf | null {
   const n = intervalos.length;
   if (n === 0) return null;
   let soma = 0;
@@ -227,7 +227,7 @@ export class MedidorPerf {
 
   /** Uma linha curta com o estado agora (vai na tabela do MEDIR). */
   private linhaCurta(rotulo: string): string {
-    const r = resumirQuadros(this.intervalos);
+    const r = resumirPerf(this.intervalos);
     if (!r) return `${rotulo}: —`;
     return `${rotulo.padEnd(8)} ${r.fpsMedio.toFixed(1).padStart(5)} fps  1%pior ${r.fps1Pior.toFixed(1).padStart(5)}  `
       + `${r.msMedio.toFixed(1)} ms  p95 ${r.msP95.toFixed(1)}  p99 ${r.msP99.toFixed(1)}  `
@@ -254,7 +254,7 @@ export class MedidorPerf {
   }
 
   private linhas(): string[] {
-    const r = resumirQuadros(this.intervalos);
+    const r = resumirPerf(this.intervalos);
     const out = [this.cabecalho()];
     if (r) {
       out.push(`fps ${r.fpsMedio.toFixed(1)}  1% pior ${r.fps1Pior.toFixed(1)}  (${r.quadros} q em 5 s)`);
@@ -321,8 +321,8 @@ export class MedidorPerf {
   }
 
   /** Captura (RV-D): resumo da janela atual. */
-  resumo(): (ResumoQuadros & { cpuMs: number; calls: number; tris: number; gpuMs: Record<string, number> | null }) | null {
-    const r = resumirQuadros(this.intervalos);
+  resumo(): (ResumoPerf & { cpuMs: number; calls: number; tris: number; gpuMs: Record<string, number> | null }) | null {
+    const r = resumirPerf(this.intervalos);
     return r ? { ...r, cpuMs: this.media(this.cpu), calls: this.calls, tris: this.tris, gpuMs: this.cronometro?.media() ?? null } : null;
   }
 }

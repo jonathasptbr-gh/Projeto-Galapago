@@ -22,12 +22,13 @@ import {
   FaseParada,
   maisPesada,
   montarRoteiro,
-  resumirQuadros,
+  r1,
+  resumirMapa,
   validarConfig,
   type ConfigMapaTestes,
   type ModoTrecho,
   type PassoMapa,
-  type ResumoQuadros,
+  type ResumoMapa,
 } from './sim/mapa_testes';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
 
@@ -138,11 +139,9 @@ interface Medida {
   aquecer_s: number;
   descartados: number;
   sem_pronto: boolean;
-  quadro: ResumoQuadros | null;
-  gpu: ResumoQuadros | null;
+  quadro: ResumoMapa | null;
+  gpu: ResumoMapa | null;
 }
-
-const r1 = (v: number): number => Math.round(v * 10) / 10;
 
 /** Amostras de GPU descartadas no começo de cada medição: o atraso da consulta (o resultado chega alguns quadros depois). */
 const DESCARTE_GPU = 4;
@@ -294,8 +293,8 @@ export class MapaTestes {
         aquecer_s: f.aquecerS,
         descartados: f.descartados,
         sem_pronto: f.semPronto,
-        quadro: resumirQuadros(this.ms),
-        gpu: resumirQuadros(this.gpu),
+        quadro: resumirMapa(this.ms),
+        gpu: resumirMapa(this.gpu),
       });
       this.entrar(this.i + 1, agora);
     } else this.mostrar(agora);
@@ -344,15 +343,15 @@ export class MapaTestes {
     // `andando` acaba no tempo (a caminhada só dá alguns metros); os outros no ponto final.
     const chegou = t.modo !== 'andando' && dFim < CHEGOU_M;
     if (chegou || s >= t.max_s || this.trechoQuadros >= t.max_quadros) {
-      this.trechos.push({ modo: t.modo, s: r1(s), quadros: this.trechoQuadros, chegou, falta_m: r1(dFim), quadro: resumirQuadros(this.msTrecho) });
+      this.trechos.push({ modo: t.modo, s: r1(s), quadros: this.trechoQuadros, chegou, falta_m: r1(dFim), quadro: resumirMapa(this.msTrecho) });
       if (this.trecho + 1 < p.trechos.length) this.iniciarTrecho(this.trecho + 1, agora, p);
       else {
         this.percurso = {
           clima: p.clima.id,
           de: p.de.id,
           trechos: this.trechos,
-          quadro: resumirQuadros(this.msPercurso),
-          gpu: resumirQuadros(this.gpuPercurso),
+          quadro: resumirMapa(this.msPercurso),
+          gpu: resumirMapa(this.gpuPercurso),
           trocas_janela: this.trocas,
           pulos: this.pulos,
           distancia_m: r1(this.distancia),

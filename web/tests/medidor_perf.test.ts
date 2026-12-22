@@ -1,35 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { perfPedido, resumirQuadros } from '../src/medidor_perf';
+import { perfPedido, resumirPerf } from '../src/medidor_perf';
 import { CronometroGpu, mediaGpuMs } from '../src/cronometro_gpu';
 
 describe('medidor de desempenho (?perf=1, RV-D)', () => {
   it('FPS médio e 1% pior de uma janela de intervalos', () => {
     // 99 quadros de 20 ms e um de 100 ms: média 20,8 ms; 1% pior = o de 100 ms.
     const v = [...Array(99).fill(20), 100];
-    const r = resumirQuadros(v);
+    const r = resumirPerf(v);
     expect(r).not.toBeNull();
     expect(r!.quadros).toBe(100);
     expect(r!.msMedio).toBeCloseTo(20.8, 5);
     expect(r!.fpsMedio).toBeCloseTo(1000 / 20.8, 5);
     expect(r!.fps1Pior).toBeCloseTo(10, 5);
     expect(r!.msMax).toBe(100);
-    expect(resumirQuadros([])).toBeNull();
+    expect(resumirPerf([])).toBeNull();
   });
 
   it('o 1% pior usa ao menos um quadro e arredonda o 1%', () => {
-    expect(resumirQuadros([10, 30])!.fps1Pior).toBeCloseTo(1000 / 30, 5);
+    expect(resumirPerf([10, 30])!.fps1Pior).toBeCloseTo(1000 / 30, 5);
     const v = [...Array(198).fill(10), 50, 70];
-    expect(resumirQuadros(v)!.fps1Pior).toBeCloseTo(1000 / 60, 5);
+    expect(resumirPerf(v)!.fps1Pior).toBeCloseTo(1000 / 60, 5);
   });
 
   it('p95 e p99 do quadro, a mesma conta do painel debug=1', () => {
     // 1..100 ms: p95 = 95, p99 = 99 (posto ceil(p·n/100)).
     const v = Array.from({ length: 100 }, (_, i) => 100 - i);
-    const r = resumirQuadros(v)!;
+    const r = resumirPerf(v)!;
     expect(r.msP95).toBe(95);
     expect(r.msP99).toBe(99);
     expect(r.msMax).toBe(100);
-    expect(resumirQuadros([7])!.msP99).toBe(7);
+    expect(resumirPerf([7])!.msP99).toBe(7);
   });
 
   it('?perf=1 liga e guarda, ?perf=0 desliga e apaga, sem parâmetro vale o guardado', () => {

@@ -22,12 +22,12 @@ import {
   N_ETAPAS,
   N_FASES,
   percentilNoLugar,
-  QUADROS_POS,
   RegistroDesempenho,
   resumoHistograma,
   X,
   type ContadoresQuadro,
 } from '../src/registro_desempenho';
+import { QUADROS_POS_TROCA } from '../src/metrica_streaming';
 
 /**
  * REGISTRO DETALHADO (2026-12-15): fases do quadro, histograma, quadros lentos,
@@ -294,11 +294,11 @@ describe('registro detalhado — janelas de troca', () => {
     r.fecharQuadro({ ...SEM, envios: 50, bytes: 2 * 1048576, programas: 2 }, false);
     expect(reg.fases_preparo).toMatchObject({ quadros: 10, soma: { corpo: 10, render: 20 }, gpu_envios: 10, gpu_kb: 10 });
     expect(reg.fases_pos).toBeUndefined();
-    for (let i = 0; i < QUADROS_POS - 1; i++) quadro(r, c, 16, 1, 2);
+    for (let i = 0; i < QUADROS_POS_TROCA - 1; i++) quadro(r, c, 16, 1, 2);
     const pos = reg.fases_pos as { quadros: number; soma: Record<string, number>; lento: { trabalho_ms: number; fases: Record<string, number> }; gpu_kb: number; programas: number };
-    expect(pos.quadros).toBe(QUADROS_POS);
+    expect(pos.quadros).toBe(QUADROS_POS_TROCA);
     expect(pos.soma.janela).toBe(20);
-    expect(pos.soma.corpo).toBe(QUADROS_POS - 1);
+    expect(pos.soma.corpo).toBe(QUADROS_POS_TROCA - 1);
     expect(pos.lento.trabalho_ms).toBe(20);
     expect(pos.lento.fases).toEqual({ janela: 20, troca_cena: 18 });
     expect(pos.gpu_kb).toBe(2048);

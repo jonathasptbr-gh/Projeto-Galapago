@@ -28,6 +28,9 @@
  * um relógio por marca. Pura: sem DOM, sem `three`; o relógio vem de fora.
  */
 
+import { QUADROS_POS_TROCA } from './metrica_streaming';
+import { percentilOrdenado } from './sim/estatistica';
+
 /** Fases do laço, na ordem em que acontecem (somam o trabalho do quadro). */
 export const FASES = [
   /** Métricas do quadro, gestos e o processamento dos toques. */
@@ -209,8 +212,6 @@ export const CAP_QUADROS = 1200;
 export const LIMIAR_LENTO_MS = 34;
 /** Quadros lentos guardados. */
 export const MAX_LENTOS = 40;
-/** Quadros medidos depois de cada troca (o mesmo do `MedidorStreaming`). */
-export const QUADROS_POS = 30;
 /**
  * Leitura periódica do heap (ms): o `performance.memory` não é lido por
  * quadro (cria um objeto a cada acesso), só a cada 1 s, no quadro lento e na
@@ -248,10 +249,7 @@ export function arred(v: number, casas = 1): number {
 /** Percentil por posto mais próximo das `n` primeiras de `a` (ordena `a` no lugar). */
 export function percentilNoLugar(a: Float64Array, n: number, p: number): number {
   if (n <= 0) return 0;
-  const v = a.subarray(0, n);
-  v.sort();
-  const posto = Math.ceil((Math.max(0, Math.min(100, p)) / 100) * n);
-  return v[Math.max(0, Math.min(n - 1, posto - 1))];
+  return percentilOrdenado(a.subarray(0, n).sort(), p);
 }
 
 /**
@@ -885,7 +883,7 @@ export class RegistroDesempenho {
     }
     if (this.posRegistro) {
       this.pos.somar(this.anel, off);
-      if (this.pos.quadros >= QUADROS_POS) {
+      if (this.pos.quadros >= QUADROS_POS_TROCA) {
         this.posRegistro.fases_pos = this.pos.resumo();
         this.posRegistro = null;
         this.pos.zerar();
@@ -1060,16 +1058,15 @@ export class RegistroDesempenho {
       soma += v;
     }
     if (!n) return { janela_ms: janelaMs, n: 0 };
-    const p5 = percentilNoLugar(this.rascunho, n, 5);
-    const ord = (p: number): number => this.rascunho[Math.min(n - 1, Math.max(0, Math.ceil((p / 100) * n) - 1))];
+    const ordenados = this.rascunho.subarray(0, n).sort();
     return {
       janela_ms: janelaMs,
       n,
       media: arred(soma / n, 2),
-      p5: arred(p5, 2),
-      p50: arred(ord(50), 2),
-      p95: arred(ord(95), 2),
-      p99: arred(ord(99), 2),
+      p5: arred(percentilOrdenado(ordenados, 5), 2),
+      p50: arred(percentilOrdenado(ordenados, 50), 2),
+      p95: arred(percentilOrdenado(ordenados, 95), 2),
+      p99: arred(percentilOrdenado(ordenados, 99), 2),
       max: arred(this.rascunho[n - 1], 2),
     };
   }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
 import { completarSha } from '../src/mapa_testes_view';
-import { FaseParada, maisPesada, montarRoteiro, percentil, resumirQuadros, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { FaseParada, maisPesada, montarRoteiro, resumirMapa, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
 
 /** Duração prevista no aparelho (s), sem as esperas de carga nem as etapas. */
 function duracaoPrevistaS(cfg: ConfigMapaTestes): number {
@@ -64,17 +64,15 @@ describe('AC21 mapa de testes', () => {
   });
 
   it('percentis e resumo', () => {
-    const v = Array.from({ length: 100 }, (_, i) => i + 1);
-    expect(percentil(v, 0.5)).toBe(50);
-    expect(percentil(v, 0.95)).toBe(95);
-    expect(percentil(v, 0.99)).toBe(99);
-    const r = resumirQuadros([16, 16, 17, 40, 16])!;
+    const cem = resumirMapa(Array.from({ length: 100 }, (_, i) => i + 1))!;
+    expect(cem).toMatchObject({ p50_ms: 50, p95_ms: 95, p99_ms: 99 });
+    const r = resumirMapa([16, 16, 17, 40, 16])!;
     expect(r).toMatchObject({ quadros: 5, p50_ms: 16, pior_ms: 40, media_ms: 21, acima_34: 0.2, acima_17: 0.2 });
-    expect(resumirQuadros([])).toBeNull();
+    expect(resumirMapa([])).toBeNull();
   });
 
   it('a mais pesada é a do maior p50', () => {
-    const q = (p50: number) => ({ ...resumirQuadros([p50])! });
+    const q = (p50: number) => ({ ...resumirMapa([p50])! });
     expect(maisPesada([
       { estacao: 'a', clima: 'x', quadro: q(20) },
       { estacao: 'b', clima: 'y', quadro: q(30) },

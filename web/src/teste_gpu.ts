@@ -29,6 +29,8 @@
  * try/catch: um desfazer que falha não impede os outros.
  */
 
+import { percentilOrdenado } from './sim/estatistica';
+
 /** Uma etapa do desenho que dá para desligar ou reduzir por alguns segundos. */
 export interface EtapaGpu {
   id: string;
@@ -135,10 +137,7 @@ export function mediana(v: readonly number[]): number {
 
 /** Percentil por posto mais próximo; NaN sem amostras. */
 export function percentil(v: readonly number[], p: number): number {
-  if (v.length === 0) return NaN;
-  const s = [...v].sort((a, b) => a - b);
-  const i = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
-  return s[i];
+  return percentilOrdenado([...v].sort((a, b) => a - b), p, NaN);
 }
 
 /** As amostras de um item já medido. */
