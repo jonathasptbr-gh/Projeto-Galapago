@@ -1,5 +1,6 @@
+import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FalhaAoBaixar, baixarJson, comTentativas } from '../src/arquivos';
+import { FalhaAoBaixar, baixarComprimido, baixarJson, comTentativas } from '../src/arquivos';
 import { MotorSom } from '../src/audio/motor_som';
 
 /** A rede que cai no meio da abertura: o arquivo é pedido de novo. */
@@ -42,6 +43,16 @@ describe('arquivos da abertura', () => {
     rede = () => Promise.resolve({ ok: false, status: 404 });
     await expect(baixarJson('data/x.json')).rejects.toThrow('HTTP 404');
     expect(pedidos).toBe(1);
+  });
+
+  it.each(['DecompressionStream', 'fflate'])('o arquivo comprimido abre igual com %s, e o corpo cortado é pedido de novo', async (quem) => {
+    vi.useRealTimers();
+    if (quem === 'fflate') vi.stubGlobal('DecompressionStream', undefined);
+    const claro = Uint8Array.from({ length: 5000 }, (_, i) => (i * i) % 251);
+    const gz = gzipSync(claro);
+    rede = () => Promise.resolve(new Response(pedidos < 2 ? gz.subarray(0, gz.length >> 1) : gz));
+    expect(await baixarComprimido('data/x.bin')).toEqual(claro);
+    expect(pedidos).toBe(2);
   });
 });
 
