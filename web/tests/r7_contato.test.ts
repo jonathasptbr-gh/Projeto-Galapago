@@ -249,6 +249,49 @@ describe('R7 — árvore: contorna andando, esbarra correndo', () => {
   });
 });
 
+describe('R7 — busca dos colisores perto', () => {
+  /** A regra: as células do retângulo, linha a linha; cada colisor uma vez, na primeira em que aparece. */
+  const naForca = (lista: readonly Colisor[], a: Vec2, b: Vec2, margem: number): Colisor[] => {
+    const cel = (v: number): number => Math.floor(v / PX);
+    const out: Colisor[] = [];
+    for (let y = cel(Math.min(a.y, b.y) - margem); y <= cel(Math.max(a.y, b.y) + margem); y++) {
+      for (let x = cel(Math.min(a.x, b.x) - margem); x <= cel(Math.max(a.x, b.x) + margem); x++) {
+        for (const c of lista) {
+          const toca = x >= cel(Math.min(c.a.x, c.b.x) - c.raio) && x <= cel(Math.max(c.a.x, c.b.x) + c.raio)
+            && y >= cel(Math.min(c.a.y, c.b.y) - c.raio) && y <= cel(Math.max(c.a.y, c.b.y) + c.raio);
+          if (toca && !out.includes(c)) out.push(c);
+        }
+      }
+    }
+    return out;
+  };
+
+  it('acha os mesmos, na mesma ordem e sem repetir, dentro e fora da grade; a lista nova vale na hora', () => {
+    const rng = new Rng(9);
+    const ponto = (de: number, ate: number): Vec2 => v2(de + rng.next() * (ate - de), de + rng.next() * (ate - de));
+    const semear = (n: number): Colisor[] => Array.from({ length: n }, () => {
+      const p = ponto(-300, 900);
+      return rng.next() < 0.5 ? pedra(p, 0.2 + rng.next(), 0.5) : tronco(p, v2(p.x + rng.next() * 200 - 100, p.y + rng.next() * 200 - 100), 0.3, 0.6);
+    });
+    const col = colisoresDe({ celulaPx: PX });
+    expect(col.perto(v2(0, 0), v2(9, 9), 40)).toEqual([]);
+    let achados = 0;
+    for (const n of [60, 5, 0, 90]) {
+      const lista = semear(n);
+      col.definir('flora', lista);
+      for (let k = 0; k < 200; k++) {
+        const a = ponto(-600, 1200), b = v2(a.x + rng.next() * 120 - 60, a.y + rng.next() * 120 - 60);
+        const r = col.perto(a, b, 48);
+        const e = naForca(lista, a, b, 48);
+        expect(r.length).toBe(e.length);
+        expect(r.every((c, i) => c === e[i])).toBe(true);
+        achados += r.length;
+      }
+    }
+    expect(achados).toBeGreaterThan(200);
+  });
+});
+
 describe('R7 — colisores da flora', () => {
   it('pedra e tronco caído do plano viram colisores; o escombro da cratera não', () => {
     const cols = colisoresDaFlora([

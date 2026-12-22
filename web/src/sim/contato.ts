@@ -173,11 +173,12 @@ export function decidir(c: Colisor, dir: Vec2, lim: Limites, pxPorM: number): De
 
 /** Distância (px) do ponto ao eixo do colisor. */
 export function distanciaAoEixo(p: Vec2, c: Colisor): number {
-  const ab = sub(c.b, c.a);
-  const l2 = dot(ab, ab);
-  if (l2 < 1e-9) return distance(p, c.a);
-  const t = Math.max(0, Math.min(1, dot(sub(p, c.a), ab) / l2));
-  return distance(p, add(c.a, mul(ab, t)));
+  const a = c.a;
+  const abx = c.b.x - a.x, aby = c.b.y - a.y;
+  const l2 = abx * abx + aby * aby;
+  if (l2 < 1e-9) return distance(p, a);
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l2));
+  return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t));
 }
 
 /** Parâmetro (0..1) do ponto mais perto no eixo do colisor. */
@@ -243,6 +244,10 @@ export function marcarPontes(lista: readonly ColisorMundo[], ehPonte: (x: number
 /** Passo de amostra do corte (px): o mesmo da `Mundo`. */
 const PASSO = 2;
 
+/** Raio e última distância de cada colisor no corte: listas reaproveitadas (`cortar` roda dezenas de vezes por passo). */
+const RAIOS: number[] = [];
+const ANTES: number[] = [];
+
 /**
  * Corta o segmento a→b no primeiro ponto em que ele ENTRA num colisor
  * (inflado por `raioDe(c)`; 0 = ignora). Quem já está dentro pode sair:
@@ -257,8 +262,11 @@ export function cortar(
   const dist = distance(a, b);
   if (dist < 1e-6 || cols.length === 0) return { p: b, c: null };
   const n = Math.max(1, Math.ceil(dist / PASSO));
-  const r = cols.map(raioDe);
-  const antes = cols.map((c) => distanciaAoEixo(a, c));
+  const r = RAIOS, antes = ANTES;
+  for (let k = 0; k < cols.length; k++) {
+    r[k] = raioDe(cols[k]);
+    antes[k] = distanciaAoEixo(a, cols[k]);
+  }
   let ultimo = a;
   for (let i = 1; i <= n; i++) {
     const t = i / n;
@@ -293,7 +301,20 @@ export function saidaDoColisor(a: Vec2, dir: Vec2, c: Colisor, r: number, alcanc
 /** Índice espacial dos colisores de uma `Mundo` (grade de células). */
 export class Colisores {
   private grupos = new Map<string, Colisor[]>();
-  private grade = new Map<string, Colisor[]>();
+  /**
+   * As células com colisor: `(y − gy0) × gw + (x − gx0)` → posições em
+   * `todos`. A caixa `gx0..gx1`, `gy0..gy1` tem todas (fora dela, nada).
+   */
+  private grade = new Map<number, number[]>();
+  private gx0 = 0;
+  private gx1 = -1;
+  private gy0 = 0;
+  private gy1 = -1;
+  private gw = 0;
+  /** Os colisores indexados, sem repetição, e a última busca que achou cada um. */
+  private todos: Colisor[] = [];
+  private vistoEm = new Uint32Array(0);
+  private busca = 0;
   private sujo = false;
   constructor(readonly celulaPx: number) {}
 
@@ -313,37 +334,67 @@ export class Colisores {
   private indexar(): void {
     this.grade.clear();
     const cp = this.celulaPx;
-    for (const c of this.lista()) {
-      const x0 = Math.floor((Math.min(c.a.x, c.b.x) - c.raio) / cp);
-      const x1 = Math.floor((Math.max(c.a.x, c.b.x) + c.raio) / cp);
-      const y0 = Math.floor((Math.min(c.a.y, c.b.y) - c.raio) / cp);
-      const y1 = Math.floor((Math.max(c.a.y, c.b.y) + c.raio) / cp);
+    this.todos = [...new Set(this.lista())];
+    this.vistoEm = new Uint32Array(this.todos.length);
+    this.busca = 0;
+    const caixas = this.todos.map((c) => [
+      Math.floor((Math.min(c.a.x, c.b.x) - c.raio) / cp),
+      Math.floor((Math.max(c.a.x, c.b.x) + c.raio) / cp),
+      Math.floor((Math.min(c.a.y, c.b.y) - c.raio) / cp),
+      Math.floor((Math.max(c.a.y, c.b.y) + c.raio) / cp),
+    ]);
+    this.gx0 = this.gy0 = Infinity;
+    this.gx1 = this.gy1 = -Infinity;
+    for (const [x0, x1, y0, y1] of caixas) {
+      if (!(x0 <= x1 && y0 <= y1)) continue;
+      this.gx0 = Math.min(this.gx0, x0);
+      this.gx1 = Math.max(this.gx1, x1);
+      this.gy0 = Math.min(this.gy0, y0);
+      this.gy1 = Math.max(this.gy1, y1);
+    }
+    this.gw = this.gx1 - this.gx0 + 1;
+    caixas.forEach(([x0, x1, y0, y1], i) => {
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
-          const k = `${x},${y}`;
+          const k = (y - this.gy0) * this.gw + (x - this.gx0);
           const l = this.grade.get(k);
-          if (l) l.push(c);
-          else this.grade.set(k, [c]);
+          if (l) l.push(i);
+          else this.grade.set(k, [i]);
         }
       }
-    }
+    });
     this.sujo = false;
   }
 
-  /** Colisores cuja caixa toca o retângulo de a→b alargado por `margem` px. */
+  /** Colisores cuja caixa toca o retângulo de a→b alargado por `margem` px (lista nova, na ordem das células). */
   perto(a: Vec2, b: Vec2, margem: number): Colisor[] {
     if (this.sujo) this.indexar();
     if (this.grade.size === 0) return [];
     const cp = this.celulaPx;
-    const x0 = Math.floor((Math.min(a.x, b.x) - margem) / cp);
-    const x1 = Math.floor((Math.max(a.x, b.x) + margem) / cp);
-    const y0 = Math.floor((Math.min(a.y, b.y) - margem) / cp);
-    const y1 = Math.floor((Math.max(a.y, b.y) + margem) / cp);
-    const out = new Set<Colisor>();
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) for (const c of this.grade.get(`${x},${y}`) ?? []) out.add(c);
+    const x0 = Math.max(this.gx0, Math.floor((Math.min(a.x, b.x) - margem) / cp));
+    const x1 = Math.min(this.gx1, Math.floor((Math.max(a.x, b.x) + margem) / cp));
+    const y0 = Math.max(this.gy0, Math.floor((Math.min(a.y, b.y) - margem) / cp));
+    const y1 = Math.min(this.gy1, Math.floor((Math.max(a.y, b.y) + margem) / cp));
+    const out: Colisor[] = [];
+    // Carimbo por busca: o colisor de várias células entra uma vez, na primeira.
+    if (this.busca >= 0xffffffff) {
+      this.vistoEm.fill(0);
+      this.busca = 0;
     }
-    return [...out];
+    const n = ++this.busca;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const cel = this.grade.get((y - this.gy0) * this.gw + (x - this.gx0));
+        if (cel === undefined) continue;
+        for (let k = 0; k < cel.length; k++) {
+          const i = cel[k];
+          if (this.vistoEm[i] === n) continue;
+          this.vistoEm[i] = n;
+          out.push(this.todos[i]);
+        }
+      }
+    }
+    return out;
   }
 }
 
