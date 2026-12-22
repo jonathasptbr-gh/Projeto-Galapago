@@ -317,6 +317,36 @@ describe('R18c — a microfauna por clima', () => {
     expect(abrigadoNoClima(0.5, 0.58, true)).toBe(false);
   });
 
+  it('B61: vagalume nenhum voa com chuva ou temporal, nem com a chuva fraca que já se vê; seco, voa', () => {
+    const c = condicoesForcadas();
+    const m: MundoCena = { prof: (x) => (x > 2 ? 0.3 : 0), bioma: () => 'planicie', junco: () => null, tronco: () => null };
+    const seco = { chuva: 0, neve: 0, vento: 0.7, neblina: 0.1, temperatura: 18 };
+    for (const semente of [1, 5, 42, 1234]) {
+      const voando = (clima: Condicoes, segundos: number): number => {
+        const cv = new CenarioVivo(semente);
+        const j = jog({ x: 0, z: 0 });
+        // Começa no seco: a chuva chega com eles no ar.
+        for (let k = 0; k < 10; k++) cv.passo(0.1, j, { posicao: 1, noite: true, clima: condicoesDoClima(seco) }, m);
+        cv.chamar(0, 0, m, true);
+        const antes = [...cv.seres.values()].filter((s) => s.esp === 'vagalume').length;
+        expect(antes).toBeGreaterThan(20);
+        for (let k = 0; k < segundos * 10; k++) cv.passo(0.1, j, { posicao: 1, noite: true, clima }, m);
+        return [...cv.seres.values()].filter((s) => s.esp === 'vagalume' && s.alfa > 0.02).length;
+      };
+      expect(voando(c.chuva, 25)).toBe(0);
+      expect(voando(c.tempestade, 25)).toBe(0);
+      // 0,077 é onde a primeira gota se desenha (`intensidadesDe` acima do limiar das partículas).
+      expect(voando(condicoesDoClima({ ...seco, chuva: 0.077 }), 25)).toBe(0);
+      expect(voando(c.nublado, 25)).toBeGreaterThan(15);
+    }
+  });
+
+  it('B61: presença zero esconde todos, qualquer que seja o limiar', () => {
+    // Nunca negativa: a volta suavizada demoraria mais.
+    expect(presencaNoClima('vagalume', condicoesForcadas().chuva)).toBe(0);
+    for (let k = 0; k <= 100; k++) for (const antes of [false, true]) expect(abrigadoNoClima(k / 100, 0, antes)).toBe(true);
+  });
+
   it('a tempestade esconde a população aos poucos (pássaro para longe, bicho para a toca, nuvem apaga) e ela volta aos poucos', () => {
     const c = condicoesForcadas();
     const mf = new Microfauna(9);
