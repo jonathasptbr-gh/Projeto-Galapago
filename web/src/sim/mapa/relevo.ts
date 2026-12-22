@@ -21,6 +21,7 @@ import {
   bocasNaArea,
   type Bacia,
   decorDaMargem,
+  distanciaDaAguaEm,
   hidroEm,
   margemVivaEm,
   tetoNivelAguaEm,
@@ -35,6 +36,7 @@ export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './
 import { moitasDaMata, plantasDaBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { chaveDoMundo, comMontanha } from './montanha';
+import { giganteDaMontanha, naRampaDaMontanha, paredaoEm, type Gigante, type LongeDaAgua } from './paredoes';
 export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
@@ -228,10 +230,19 @@ export function aguaComBordaEm(x: number, z: number, semente = SEMENTE_MUNDO): {
   return { agua, borda };
 }
 
+/** Distância (u, até `alcance`) à água do maciço liso, para os degraus da montanha. */
+const longeDaAgua: LongeDaAgua = (x, z, alcance, semente) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo);
+
+/** 0..1: quanto o ponto está numa rampa da montanha. */
+export const rampaDoRelevo = (x: number, z: number, semente: number): number => naRampaDaMontanha(x, z, semente, longeDaAgua);
+
+/** O paredão gigante da montanha da semente. */
+export const giganteDoRelevo = (semente: number): Gigante => giganteDaMontanha(semente, longeDaAgua);
+
 /** Altura do chão do jogo no ponto: a base, escavada pela água onde ela toca. */
 export function alturaProcedural(x: number, z: number, semente = SEMENTE_MUNDO): number {
-  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return baseJogo(x, z, semente);
-  return aguaEm(x, z, semente, baseJogo).chao;
+  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return baseJogo(x, z, semente) + paredaoEm(x, z, semente, longeDaAgua).soma;
+  return aguaEm(x, z, semente, baseJogo).chao + paredaoEm(x, z, semente, longeDaAgua).soma;
 }
 
 /** RGBA8 com soma EXATA 255 (restos maiores recebem os bytes restantes). */

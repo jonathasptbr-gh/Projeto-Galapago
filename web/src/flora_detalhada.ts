@@ -92,6 +92,8 @@ import { OTIM } from './otim';
 import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
+import { malhasDePedra } from './sim/pedra_malha';
+import { MONTANHA } from './sim/mapa/montanha';
 import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimples } from './copa_sombra_simples';
 
 // --- asset ------------------------------------------------------------------
@@ -158,8 +160,8 @@ export function montarFloraBase(json: unknown): FloraAsset {
 export function comRaizes(asset: FloraAsset): FloraAsset {
   // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
-  // R6: os caídos, a recente e as copas deitadas.
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...engrossarTroncosF1(asset.meshes) } };
+  // R6: os caídos, a recente e as copas deitadas. MA1: as pedras da montanha (`sim/pedra_malha`).
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...(MONTANHA.ligada ? malhasDePedra() : {}), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /**

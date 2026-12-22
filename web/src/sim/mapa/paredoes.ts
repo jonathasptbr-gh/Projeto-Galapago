@@ -1,0 +1,250 @@
+/**
+ * MA1: os degraus da montanha — paredões de 8 a 16 u, um gigante de ~30 u, as
+ * rampas por onde se sobe e o relevo fino da rocha. Somam-se ao chão DEPOIS da
+ * água (`relevo.alturaProcedural`): os rios são traçados sobre o maciço liso e
+ * o degrau some perto deles, então nenhum fica no ar nem sobe.
+ *
+ * Puro em `(x, z, semente)`; zero fora da montanha e com a opção desligada.
+ */
+import { type Macico, MONTANHA, RAIO_MACICO, RAIO_NUCLEO, cristas, primeiraMontanha, somaDaMontanha } from './montanha';
+import { sal } from './campo';
+import { TAU } from '../vec';
+import { hash2, ruidoValor, smoothstep } from './ruido';
+
+/** Desnível (u) de um degrau: o patamar sobe `RAMPA_PATAMAR` dele, e a parede, o resto. */
+const DEGRAU = 16;
+const RAMPA_PATAMAR = 0.3;
+/** Fração da subida em que a parede cabe: quanto menor, mais a pique. */
+const PAREDE = 0.25;
+/** O degrau fica metade acima, metade abaixo da encosta lisa: junto da água e da rampa ele some para os dois lados. */
+const CENTRO = (1 - RAMPA_PATAMAR) * (1 - PAREDE) * 0.5;
+/** Soma (u) do maciço em que os degraus começam e em que são inteiros. */
+const SOBE_DEGRAU: readonly [number, number] = [10, 20];
+/** Faixa do ruído em que o degrau existe: abaixo dela a encosta é rampa. */
+const ONDE: readonly [number, number] = [0.13, 0.25];
+
+/** O gigante: desnível (u), meia largura (u) ao longo da encosta e a do sumiço nas pontas, e a parede (fração da subida). */
+const GIGANTE = 34;
+const GIGANTE_LARGO: readonly [number, number] = [34, 56];
+const GIGANTE_PAREDE = 0.15;
+const GIGANTE_PATAMAR = 0.1;
+/** Soma lisa (u) no meio da parede do gigante. */
+const GIGANTE_SOMA = 52;
+
+/** Rampas: quantas sobem da base ao cume, a meia largura (u) livre e onde o degrau volta inteiro. */
+const RAMPAS = 2;
+const RAMPA_LARGA: readonly [number, number] = [3.5, 13];
+/** A inclinação (u por u) máxima da rampa: ~33°. */
+const RAMPA_MAX = 0.65;
+/** Passo (u) da altura guardada da rampa, rumos comparados e o cosseno do menor ângulo entre duas. */
+const PASSO_RAMPA = 2;
+const RUMOS = 48;
+const COS_ENTRE_RAMPAS = -0.2;
+
+/** Distância (u) do eixo do rio (ou da beira do lago) em que o degrau começa e em que é inteiro. */
+const LONGE_DA_AGUA: readonly [number, number] = [3, 13];
+
+/** Relevo fino (u): no patamar, e a mais na parede. */
+const FINO_PATAMAR = 0.35;
+const FINO_PAREDE = 2.2;
+
+const S_ONDE = 14083;
+const S_FASE = 14107;
+const S_FINO = 14143;
+const S_RAMPA = 14159;
+const S_GIGANTE = 14173;
+
+/** O paredão gigante: o meio da parede e o rumo (do cume para fora). */
+export interface Gigante { x: number; z: number; c: number; s: number; soma: number }
+
+/** Distância (u) à água em `(x, z)`, contínua, até `alcance`. */
+export type LongeDaAgua = (x: number, z: number, alcance: number, semente: number) => number;
+
+/**
+ * Uma rampa: o rumo da base e a altura (soma do maciço, u) dela a cada
+ * `PASSO_RAMPA` u do cume. A altura é a da encosta lisa com a inclinação
+ * limitada a `RAMPA_MAX`: por ela se chega ao cume, por construção.
+ */
+interface Rampa { rumo: number; fase: number; altura: Float64Array }
+
+/** O plano dos paredões de uma montanha: as rampas e o gigante. */
+interface Plano { rampas: Rampa[]; gigante: Gigante }
+
+const memoPlano = new Map<number, Plano>();
+let ultimaSemente = Number.NaN;
+let ultimoPlano: Plano | null = null;
+
+function planoDosParedoes(semente: number, longe: LongeDaAgua): Plano {
+  if (semente === ultimaSemente && ultimoPlano) return ultimoPlano;
+  let p = memoPlano.get(semente);
+  if (!p) {
+    const rampas = criarRampas(semente, longe);
+    p = { rampas, gigante: criarGigante(semente, longe, rampas) };
+    if (memoPlano.size > 16) memoPlano.clear();
+    memoPlano.set(semente, p);
+  }
+  ultimaSemente = semente;
+  ultimoPlano = p;
+  return p;
+}
+
+/** O rumo (rad) da rampa a `r` u do cume: serpenteia. */
+function rumoDaRampa(p: { rumo: number; fase: number }, r: number): number {
+  return p.rumo + 0.3 * Math.sin(r / 41 + p.fase) * smoothstep(10, 80, r);
+}
+
+/** O perfil `h` com a inclinação limitada a `max` por passo, o mais perto possível dele, sem mexer na ponta 0. */
+function limitarInclinacao(h: Float64Array, max: number): Float64Array {
+  const baixo = Float64Array.from(h), alto = Float64Array.from(h), n = h.length;
+  for (let i = 1; i < n; i++) { baixo[i] = Math.min(baixo[i], baixo[i - 1] + max); alto[i] = Math.max(alto[i], alto[i - 1] - max); }
+  for (let i = n - 2; i >= 0; i--) { baixo[i] = Math.min(baixo[i], baixo[i + 1] + max); alto[i] = Math.max(alto[i], alto[i + 1] - max); }
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) out[i] = Math.max(h[0] - max * i, Math.min(h[0] + max * i, (baixo[i] + alto[i]) / 2));
+  return out;
+}
+
+/** As rampas: os rumos em que a encosta pede menos corte e que menos cruzam a água, bem separados. */
+function criarRampas(semente: number, longe: LongeDaAgua): Rampa[] {
+  const m = primeiraMontanha(semente), s0 = sal(S_RAMPA, semente);
+  const n = Math.ceil(RAIO_NUCLEO / PASSO_RAMPA) + 1;
+  const candidatas: Array<Rampa & { custo: number }> = [];
+  for (let i = 0; i < RUMOS; i++) {
+    const rumo = (TAU * i) / RUMOS, fase = TAU * hash2(i, 1, s0);
+    const lisa = new Float64Array(n);
+    let custo = 0;
+    for (let k = 0; k < n; k++) {
+      const r = k * PASSO_RAMPA, a = rumoDaRampa({ rumo, fase }, r), x = m.x + r * Math.cos(a), z = m.z + r * Math.sin(a);
+      lisa[k] = somaDaMontanha(x, z, semente);
+      if (k % 2 === 0) custo += 2 * (1 - smoothstep(2, 16, longe(x, z, 16, semente)));
+    }
+    const altura = limitarInclinacao(lisa, RAMPA_MAX * PASSO_RAMPA);
+    for (let k = 0; k < n; k++) custo += Math.abs(altura[k] - lisa[k]) / 4;
+    candidatas.push({ rumo, fase, altura, custo });
+  }
+  candidatas.sort((a, b) => a.custo - b.custo);
+  const out: Rampa[] = [];
+  for (const c of candidatas) {
+    if (out.every((o) => Math.cos(o.rumo - c.rumo) < COS_ENTRE_RAMPAS)) out.push(c);
+    if (out.length === RAMPAS) break;
+  }
+  return out;
+}
+
+/** Num ponto da montanha: 0 no meio de uma rampa e 1 fora delas, e quanto (u) a rampa muda a encosta lisa. */
+const naRampa = { fora: 1, soma: 0 };
+function medirRampas(rampas: readonly Rampa[], dx: number, dz: number, r: number, lisa: number): void {
+  naRampa.fora = 1;
+  naRampa.soma = 0;
+  const ang = Math.atan2(dz, dx);
+  let pesos = 0;
+  for (const p of rampas) {
+    let d = (ang - rumoDaRampa(p, r)) % TAU;
+    if (d > Math.PI) d -= TAU;
+    else if (d < -Math.PI) d += TAU;
+    // A distância à linha da rampa, pela volta do cume; do outro lado dele não há rampa.
+    const longe = Math.abs(d) >= Math.PI / 2 ? r : r * Math.sin(Math.abs(d));
+    const fora = smoothstep(RAMPA_LARGA[0], RAMPA_LARGA[1], longe);
+    const w = 1 - fora, k = r / PASSO_RAMPA, i = Math.floor(k);
+    naRampa.fora = Math.min(naRampa.fora, fora);
+    if (w <= 0 || i + 1 >= p.altura.length) continue;
+    naRampa.soma += w * (p.altura[i] + (p.altura[i + 1] - p.altura[i]) * (k - i) - lisa);
+    pesos += w;
+  }
+  if (pesos > 1) naRampa.soma /= pesos;
+}
+
+/** O gigante da montanha: na encosta mais longe da água e das rampas, onde a soma lisa é `GIGANTE_SOMA`. */
+function criarGigante(semente: number, longe: LongeDaAgua, rampas: readonly Rampa[]): Gigante {
+  const m = primeiraMontanha(semente), s0 = sal(S_GIGANTE, semente);
+  let melhor: Gigante | null = null, nota = -Infinity;
+  for (let i = 0; i < 48; i++) {
+    const a = TAU * ((i + hash2(i, 0, s0)) / 48), c = Math.cos(a), s = Math.sin(a);
+    let r = 20;
+    while (r < RAIO_MACICO && somaDaMontanha(m.x + r * c, m.z + r * s, semente) > GIGANTE_SOMA) r += 1;
+    const x = m.x + r * c, z = m.z + r * s;
+    // O quanto a parede fica livre: o pior ponto dela para a água e para a rampa.
+    let livre = 1;
+    for (let u = -40; u <= 40; u += 10) {
+      const px = x - s * u, pz = z + c * u;
+      medirRampas(rampas, px - m.x, pz - m.z, Math.hypot(px - m.x, pz - m.z), 0);
+      livre = Math.min(livre, naRampa.fora, smoothstep(0, 24, longe(px, pz, 24, semente)));
+    }
+    // A encosta íngreme dá parede curta e alta; a inclinação é a da faixa do gigante.
+    const queda = somaDaMontanha(x - 12 * c, z - 12 * s, semente) - somaDaMontanha(x + 12 * c, z + 12 * s, semente);
+    const v = 3 * livre + Math.min(1, queda / 16);
+    if (v > nota) { nota = v; melhor = { x, z, c, s, soma: GIGANTE_SOMA }; }
+  }
+  return melhor!;
+}
+
+/** O paredão gigante da montanha da semente. */
+export function giganteDaMontanha(semente: number, longe: LongeDaAgua): Gigante {
+  return planoDosParedoes(semente, longe).gigante;
+}
+
+/** O degrau de perfil patamar e parede: `u` em desníveis; devolve quanto o chão se afasta da encosta lisa, em desníveis. */
+function perfil(f: number, patamar: number, parede: number): number {
+  return patamar * f + (1 - patamar) * smoothstep(1 - parede, 1, f) - f;
+}
+
+/** 0..1: quanto `(x, z)` está numa rampa da montanha (ali não cai pedra que barre). */
+export function naRampaDaMontanha(x: number, z: number, semente: number, longe: LongeDaAgua): number {
+  const m = primeiraMontanha(semente), dx = x - m.x, dz = z - m.z;
+  medirRampas(planoDosParedoes(semente, longe).rampas, dx, dz, Math.hypot(dx, dz), 0);
+  return 1 - naRampa.fora;
+}
+
+export interface Paredao {
+  /** Quanto (u) se soma ao chão com a água já cavada. */
+  soma: number;
+  /** 0..1: o ponto está na parede de um degrau. */
+  parede: number;
+}
+
+/** O que os degraus somam ao chão em `(x, z)`; `longe` é a distância à água. */
+export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaAgua): Paredao {
+  if (!MONTANHA.ligada) return NADA;
+  const m: Macico = primeiraMontanha(semente);
+  const dx = x - m.x, dz = z - m.z, r = Math.hypot(dx, dz);
+  if (r >= RAIO_MACICO) return NADA;
+  const lisa = somaDaMontanha(x, z, semente);
+  if (lisa <= SOBE_DEGRAU[0]) return NADA;
+  const seco = smoothstep(LONGE_DA_AGUA[0], LONGE_DA_AGUA[1], longe(x, z, LONGE_DA_AGUA[1], semente));
+  if (seco <= 0) return NADA;
+  const c = r > 0 ? dx / r : 1, s = r > 0 ? dz / r : 0;
+  const so = sal(S_ONDE, semente), sf = sal(S_FASE, semente), sn = sal(S_FINO, semente);
+  const { rampas, gigante: g } = planoDosParedoes(semente, longe);
+  medirRampas(rampas, dx, dz, r, lisa);
+  const fora = naRampa.fora;
+  const alto = smoothstep(SOBE_DEGRAU[0], SOBE_DEGRAU[1], lisa);
+  const n9 = ruidoValor(x / 9, z / 9, sf + 1) - 0.5, n3 = ruidoValor(x / 3.1, z / 3.1, sf + 2) - 0.5;
+  let soma = naRampa.soma, parede = 0, resto = 1;
+
+  // O gigante toma o lugar dos degraus na faixa dele.
+  const lado = Math.abs(-(x - g.x) * g.s + (z - g.z) * g.c), frente = (x - g.x) * g.c + (z - g.z) * g.s;
+  if (lado < GIGANTE_LARGO[1] && Math.abs(frente) < 80) {
+    const v = (lisa - g.soma) / GIGANTE + 0.05 * n9 + 0.03 * n3;
+    const dele = 1 - smoothstep(GIGANTE_LARGO[0], GIGANTE_LARGO[1], lado);
+    resto = 1 - dele * (1 - smoothstep(0.42, 0.62, Math.abs(v)));
+    if (Math.abs(v) < 0.5) {
+      const fv = v + 0.5, meio = 0.5 - GIGANTE_PAREDE / 2;
+      const p = GIGANTE_PATAMAR * fv + (1 - GIGANTE_PATAMAR) * smoothstep(meio, 1 - meio, fv) - fv;
+      const forca = dele * fora;
+      soma += forca * GIGANTE * p;
+      parede = Math.max(parede, forca * smoothstep(meio - 0.03, meio + 0.03, fv) * (1 - smoothstep(1 - meio - 0.03, 1 - meio + 0.03, fv)));
+    }
+  }
+
+  const onde = 0.7 * ruidoValor(c * 1.6 + 30 + lisa / 60, s * 1.6 + 30, so) + 0.3 * ruidoValor(x / 34, z / 34, so + 1);
+  const forca = alto * smoothstep(ONDE[0], ONDE[1], onde) * fora * resto;
+  if (forca > 0) {
+    const u = lisa / DEGRAU + 0.4 * (ruidoValor(x / 46, z / 46, sf) - 0.5) + 0.17 * n9 + 0.1 * n3;
+    const f = u - Math.floor(u);
+    soma += forca * DEGRAU * (perfil(f, RAMPA_PATAMAR, PAREDE) + CENTRO);
+    parede = Math.max(parede, forca * smoothstep(1 - PAREDE - 0.04, 1 - PAREDE + 0.04, f));
+  }
+  soma += (cristas(x, z, sn, 1 / 4.3) - 0.5) * (FINO_PATAMAR * alto * (0.3 + 0.7 * fora) + FINO_PAREDE * parede);
+  return { soma: soma * seco, parede: parede * seco };
+}
+
+const NADA: Paredao = { soma: 0, parede: 0 };

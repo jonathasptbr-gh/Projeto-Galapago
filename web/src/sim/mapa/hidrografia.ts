@@ -1401,7 +1401,8 @@ function tracarRio(
   }
   const saidas = saidasDaGarganta(pontos, garganta, semente);
   // R3: + `ALCANCE_VARZEA`: a faixa da várzea e as poças dela vão além do vale.
-  const margem = raioMax * (1 + IRREGULAR_RIO) + ONDA_CURTA + Math.max(0, corteMax) * VALE_PLANO + 1 + ALCANCE_VARZEA;
+  const naMontanha = montes.some((m) => m > 0) ? FIM_DO_VALE[1] : 0;
+  const margem = raioMax * (1 + IRREGULAR_RIO) + ONDA_CURTA + Math.max(Math.max(0, corteMax) * VALE_PLANO + ALCANCE_VARZEA, naMontanha) + 1;
   const nBlocos = Math.ceil(nf / BLOCO_RIO);
   const blocos = new Float64Array(nBlocos * 4);
   for (let k = 0; k < nBlocos; k++) {
@@ -1966,7 +1967,10 @@ function chaoCortado(
     const naBeira = p.nivel - 0.03;
     if (original <= naBeira) return vale;
     const d = p.distancia - (raioRio(r, p.s) * fator * AGUA_NO_RAIO + PRAIA_BEIRA);
-    return d <= 0 ? vale : vale + (Math.max(vale, Math.min(original, naBeira + encostaDoVale(d))) - vale) * monte;
+    if (d <= 0) return vale;
+    const cortado = vale + (Math.max(vale, Math.min(original, naBeira + encostaDoVale(d))) - vale) * monte;
+    // MA1: na encosta tão íngreme quanto o vale ele não acabaria nunca: some aos poucos, antes da caixa do rio.
+    return cortado + (original - cortado) * monte * smoothstep(FIM_DO_VALE[0], FIM_DO_VALE[1], d);
   }
   const { barranco, gramado, cascalho, parede, varzea, largVarzea } = receita;
   const leito0 = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
@@ -2075,6 +2079,9 @@ function chaoCortado(
 
 /** M0: inclinação máxima (u por u) da encosta do vale na montanha: abaixo da falésia de 45°. */
 const INCLINACAO_VALE = 0.9;
+
+/** MA1: distância (u) da praia em que o vale da montanha começa a sumir e em que acaba. */
+const FIM_DO_VALE: readonly [number, number] = [7, 16];
 
 /**
  * M0: na montanha, o chão (u sobre a beira) a `d` da praia do rio: manso junto
@@ -4127,6 +4134,24 @@ export interface HidroCelula {
    * terminal-pântano e, desde a R4, parte da volta de todo lago.
    */
   banhado: number;
+}
+
+/**
+ * MA1: distância (u) ao eixo do rio ou à beira do lago mais perto, até
+ * `alcance`. Contínua em todo o plano (ao contrário da `borda` de `aguaEm`,
+ * que acaba na caixa do rio): os degraus da montanha somem por ela.
+ */
+export function distanciaDaAguaEm(x: number, z: number, alcance: number, semente: number, base: BaseRelevo): number {
+  let dist = alcance;
+  for (const b of baciasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente, base)) {
+    if (Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) {
+      dist = Math.min(dist, Math.max(0, -contornoDoLago(b, x, z, semente)));
+    }
+    for (const rr of b.rios) {
+      if (naCaixa(rr.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) dist = Math.min(dist, pontoNoRio(rr, x, z, dist).distancia);
+    }
+  }
+  return dist;
 }
 
 /** Dados de habitat da hidrografia num ponto (G1; consumo na G2 e na flora). */

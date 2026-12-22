@@ -22,13 +22,13 @@ export function chaveDoMundo(semente: number): number {
 }
 
 /** Raio (u) da influência: o pé do sopé. */
-export const RAIO_MACICO = 420;
+export const RAIO_MACICO = 537;
 /** Soma (u) do sopé no fim dele, onde começa o núcleo. */
 const ALTURA_SOPE = 9;
 /** Raio (u) em que o sopé acaba de subir. */
-const RAIO_NUCLEO = 130;
+export const RAIO_NUCLEO = 247;
 /** Soma (u) do cume principal sobre o sopé, mais um sorteio de até 3 u. */
-const ALTURA_NUCLEO = 33;
+const ALTURA_NUCLEO = 106;
 /** Bacias (células da grade) em volta da do início que a montanha não toca. */
 const ANEL_INICIO = 1;
 /** Folga (u) entre o disco e essas bacias, e em quantos pontos da borda ela é conferida (um a cada ~7 u). */
@@ -43,9 +43,12 @@ const S_TORCE = 14051;
 const S_CRISTA = 14071;
 
 /** Quanto os sulcos abrem e fecham a pirâmide (fração da distância ao cume). */
-const SULCO = 0.72;
+const SULCO = 0.55;
 /** Altura (u) do ruído de crista na encosta. */
-const CRISTA = 7;
+const CRISTA = 9;
+
+/** Quanto a pirâmide afina no alto (1: cone reto). */
+const EXPOENTE_CUME = 1.15;
 
 /** Quanto do relevo de hoje some no núcleo, e a altura (u) a que ele tende. */
 const CALMA = 0.75;
@@ -145,14 +148,14 @@ function criar(semente: number): Macico {
   const s0 = sal(S_FORMA, semente);
   const sorte = (k: number) => (q: number): number => hash2(k, q, s0);
   const alto = ALTURA_NUCLEO + 3 * hash2(0, 0, sal(S_LUGAR, semente));
-  const cumes = [cume(x, z, alto, 104, sorte(1))];
+  const cumes = [cume(x, z, alto, 215, sorte(1))];
   // Os cumes menores, em volta: uma serra curta, não um cone sozinho.
   const n = 2 + Math.floor(sorte(2)(0) * 2);
   const giro = sorte(2)(1) * Math.PI * 2;
   for (let i = 0; i < n; i++) {
     const q = sorte(10 + i);
-    const a = giro + ((i + 0.5 * (q(20) - 0.5)) / n) * Math.PI * 2, d = 62 + 34 * q(21);
-    cumes.push(cume(x + d * Math.cos(a), z + d * Math.sin(a), alto * (0.52 + 0.22 * q(22)), 76, q));
+    const a = giro + ((i + 0.5 * (q(20) - 0.5)) / n) * Math.PI * 2, d = 118 + 64 * q(21);
+    cumes.push(cume(x + d * Math.cos(a), z + d * Math.sin(a), alto * (0.52 + 0.22 * q(22)), 144, q));
   }
   return { x, z, cumes };
 }
@@ -161,8 +164,8 @@ function criar(semente: number): Macico {
 const GIROS = [0.61, 1.26, 1.91].map((a) => [Math.cos(a), Math.sin(a)] as const);
 
 /** Crista 0..1 com o domínio girado em cada oitava: as cristas não seguem os eixos x e z. */
-function cristas(x: number, z: number, salt: number): number {
-  let soma = 0, norma = 0, amp = 1, freq = 1 / 52;
+export function cristas(x: number, z: number, salt: number, freq = 1 / 52): number {
+  let soma = 0, norma = 0, amp = 1;
   for (let i = 0; i < GIROS.length; i++) {
     const [c, s] = GIROS[i];
     const n = 1 - Math.abs(2 * ruidoValor((x * c - z * s) * freq, (x * s + z * c) * freq, salt + i * 1013) - 1);
@@ -185,10 +188,21 @@ let sementeDasVagas = Number.NaN;
 
 /** O chão `h` (u) de hoje em `(x, z)` com a montanha somada; `h` fora dela e com a opção desligada. */
 export function comMontanha(h: number, x: number, z: number, semente: number): number {
-  if (!MONTANHA.ligada) return h;
+  const v = MONTANHA.ligada ? vagaDe(x, z, semente) : -1;
+  return v < 0 ? h : h + vagas[v + 2] * (CHAO_NUCLEO - h) + vagas[v + 3];
+}
+
+/** O que a montanha lisa soma ao chão (u), sem o relevo de base: a encosta que os degraus (`paredoes.ts`) cortam. */
+export function somaDaMontanha(x: number, z: number, semente: number): number {
+  const v = vagaDe(x, z, semente);
+  return v < 0 ? 0 : vagas[v + 3];
+}
+
+/** A vaga com a conta de `(x, z)`; −1 fora do maciço. */
+function vagaDe(x: number, z: number, semente: number): number {
   const m = primeiraMontanha(semente);
   const r = Math.hypot(x - m.x, z - m.z);
-  if (r >= RAIO_MACICO) return h;
+  if (r >= RAIO_MACICO) return -1;
   if (semente !== sementeDasVagas) {
     vagas.fill(Number.NaN);
     sementeDasVagas = semente;
@@ -199,7 +213,7 @@ export function comMontanha(h: number, x: number, z: number, semente: number): n
     vagas[v + 1] = z;
     calcularSoma(m, r, x, z, semente, v);
   }
-  return h + vagas[v + 2] * (CHAO_NUCLEO - h) + vagas[v + 3];
+  return v;
 }
 
 /** Escreve na vaga `v` o quanto o chão de hoje some e o quanto se soma em `(x, z)`, a `r` do cume. */
@@ -224,7 +238,7 @@ function calcularSoma(m: Macico, r: number, x: number, z: number, semente: numbe
       const n = 0.65 * ruidoValor(cos * 1.9 + e + 50, sen * 1.9 + 50, c.sal) + 0.35 * ruidoValor(cos * 4.3 + 90, sen * 4.3 + e + 90, c.sal + 1);
       ro = (0.75 * ro + 0.25 * rc) * (1 + SULCO * (n - 0.5));
     }
-    const h = c.alto * clamp01(1 - ro / c.raio) ** 1.45;
+    const h = c.alto * clamp01(1 - ro / c.raio) ** EXPOENTE_CUME;
     if (h > nucleo) nucleo = h;
   }
   const forca = smoothstep(0, 14, nucleo) * smoothstep(0, 26, r);
@@ -236,7 +250,7 @@ function calcularSoma(m: Macico, r: number, x: number, z: number, semente: numbe
 }
 
 /** Até onde (u, do cume) os rios são de montanha, e onde voltam a ser os da planície. */
-const RIO_DE_MONTANHA: readonly [number, number] = [190, 300];
+const RIO_DE_MONTANHA: readonly [number, number] = [361, 471];
 
 /**
  * 0..1: quanto o ponto está na encosta (0 fora dela e com a opção desligada).
@@ -251,7 +265,7 @@ export function pesoDaMontanha(x: number, z: number, semente: number): number {
 /** Altura (u) do chão em que a serra começa e em que ela toma tudo, na montanha. */
 export const SERRA_DA_MONTANHA: readonly [number, number] = [15, 26];
 /** Inclinação (graus) em que a rocha começa a aparecer e em que ela toma o chão. */
-const ROCHA_INCLINADA: readonly [number, number] = [30, 40];
+const ROCHA_INCLINADA: readonly [number, number] = [22, 31];
 /** Altura (u) do chão a partir da qual nenhuma árvore nasce na montanha. */
 export const LINHA_ARVORE_MONTANHA = 24;
 

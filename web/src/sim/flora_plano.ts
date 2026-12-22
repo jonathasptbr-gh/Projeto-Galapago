@@ -23,6 +23,9 @@ import {
 import { clamp01, hash2 } from './mapa/ruido';
 import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
+import { MONTANHA, pesoDaMontanha } from './mapa/montanha';
+import { pedrasDaMontanha } from './mapa/pedras_montanha';
+import { PREFIXO_PEDRA } from './pedra_malha';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
@@ -175,6 +178,8 @@ export interface ItemFlora {
   arvore?: number;
   /** A7b: pedra de escombro no fundo de uma cratera (fica sob a água que a enche). */
   escombro?: boolean;
+  /** MA1: pedra que não barra a criatura (cascalho, pedra encravada na parede). */
+  solta?: boolean;
   /** A8b: peça da margem viva (pedra da beira, olho d'água): nasce pela linha do rio, não pela célula. */
   margem?: boolean;
   /**
@@ -271,6 +276,8 @@ interface SpecSubBosque {
   sombra: boolean;
 }
 
+/** MA1: na montanha, a inclinação (u por u) acima da qual nenhuma planta de chão nasce: 30°. */
+const ENCOSTA_MAX_PLANTA = Math.tan((30 * Math.PI) / 180);
 /** FL1: sal da camada a mais do chão da mata. */
 const SAL_FL1 = 47093;
 /** O sal do sorteio da caída do chão da mata (o mesmo em `caidaProvavel`). */
@@ -800,6 +807,10 @@ export function planejarFlora(
 
   let subBosque = 0;
   const margem = 1;
+  /** MA1: na montanha, nenhuma planta de chão na parede. */
+  const noParedao = (x: number, z: number): boolean => MONTANHA.ligada && !!opcoes.alturaChao && Number.isFinite(mapa.semente)
+    && pesoDaMontanha(x, z, mapa.semente) > 0
+    && Math.hypot(opcoes.alturaChao(x + 0.5, z) - opcoes.alturaChao(x - 0.5, z), opcoes.alturaChao(x, z + 0.5) - opcoes.alturaChao(x, z - 0.5)) > ENCOSTA_MAX_PLANTA;
   for (let lz = margem; lz < mapa.altura - margem; lz++) {
     for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const nivel = mapa.alturas?.[lz]?.[lx];
@@ -845,6 +856,7 @@ export function planejarFlora(
         // sorteada dentro do contorno real da água (ou rente a ele) — a moita
         // lia como tufo plantado no rio.
         if (Number.isFinite(mapa.semente) && aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA) continue;
+        if (noParedao(x, z)) continue;
         const giro = hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2;
         // B49: a caída que deitaria sobre água ou vala (seria ponte) é rara.
         if (spec.tipo === 'tronco_caido' && !ponteFica(wx, wz) && Number.isFinite(mapa.semente)
@@ -919,7 +931,7 @@ export function planejarFlora(
         if (dentroDePoi(vegetacao.pois, x, z)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
-        if (borda > -SUB_LONGE_AGUA) continue;
+        if (borda > -SUB_LONGE_AGUA || noParedao(x, z)) continue;
         const s = e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]);
         const sy = s * (0.9 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA + 1));
         const y = (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02;
@@ -1056,6 +1068,32 @@ export function planejarFlora(
       });
       usadas.add(malha);
       contagens.rocha++;
+    }
+  }
+
+  // MA1: as pedras da montanha (`sim/mapa/pedras_montanha`), por zona do paredão.
+  if (MONTANHA.ligada && densidadeSub > 0 && opcoes.alturaChao && Number.isFinite(mapa.semente)) {
+    const chaoP = opcoes.alturaChao;
+    const x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem;
+    for (const p of pedrasDaMontanha(x0, z0, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente, chaoP)) {
+      const cx = Math.floor(p.x), cz = Math.floor(p.z);
+      if (p.barra && celulasDeArvore.has(`${cx},${cz}`)) continue;
+      if (dentroDePoi(vegetacao.pois, p.x, p.z) || (crs.length && fundoDeCratera(crs, p.x, p.z))) continue;
+      if (aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
+      const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]);
+      if (!lista.length) continue;
+      const malha = varianteNoBloco(lista, cx, cz, 1);
+      itens.push({
+        tipo: 'rocha', malha, x: p.x, y: chaoP(p.x, p.z) - p.afunda, z: p.z, giro: p.giro,
+        escala: [p.escala, p.escala * p.alto, p.escala],
+        cor: 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
+        sombra: p.forma !== 'cascalho',
+        ...(p.inclina ? { inclina: p.inclina } : {}),
+        ...(p.barra ? {} : { solta: true }),
+      });
+      usadas.add(malha);
+      contagens.rocha++;
+      subBosque++;
     }
   }
 

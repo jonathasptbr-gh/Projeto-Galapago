@@ -454,6 +454,8 @@ export interface ItemColisor {
   giro: number;
   escala: readonly number[];
   escombro?: boolean;
+  /** MA1: cascalho e pedra encravada na parede: não barram. */
+  solta?: boolean;
   /** Tronco do rio: [ângulo, dx, dz] da ponta que desce (o eixo no chão encurta). */
   inclina?: readonly [number, number, number] | number[];
 }
@@ -472,7 +474,7 @@ const PEDRA = { raio: 0.85, altura: 0.78 };
 export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] {
   const out: ColisorMundo[] = [];
   for (const it of itens) {
-    if (it.escombro) continue;
+    if (it.escombro || it.solta) continue;
     const [sx, sy, sz] = [Math.abs(it.escala[0] ?? 1), Math.abs(it.escala[1] ?? 1), Math.abs(it.escala[2] ?? 1)];
     if (it.tipo === 'rocha') {
       const raio = PEDRA.raio * Math.max(sx, sz);
