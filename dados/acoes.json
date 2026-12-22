@@ -8,7 +8,7 @@
   "bote": {"distancia_px": 96, "mira_x": 1.5, "raio_acerto_px": 20, "empurrao": 40}},
  "habilidade": {"nome": "cratera", "recarga": 0.80, "_leia": "E2b: segurar parado = cratera."},
  "contato": {
-  "_leia": "R7 (2026-12-17, docs/guias/criatura.md#contato-e-pulo-automático-r7): CONTATO — árvore em pé, pedra e tronco caído são colisores finos (círculo do tronco, círculo da pedra, cápsula do caído; sim/contato.ts), não a célula inteira da árvore. Os limites são em metros × o PORTE (a escala da fase do E5: bola de pelo 0,5, filhote 0,75, adulto 1): mais baixo que passa_por_cima_m ela pisa por cima; árvore ou obstáculo com meia-largura (vista do caminho) até contorna_meia_largura_m ela CONTORNA; baixo (até pulo_auto_sobe_m) e largo ela PULA SOZINHA (pulo automático, ligado por pular.auto_padrao, sem o bote); mais alto, contorna se der, senão para e só o bote passa. O degrau do relevo: o automático sobe até pulo_auto_sobe_m e desce até pulo_auto_desce_m. raio_corpo_m é a meia-largura do corpo; andando ou trotando ela passa a folga_arvore_m do tronco (preferência: num vão estreito ela passa rente); correndo acelerado ela ESBARRA na árvore (o tranco de esbarrao_s a esbarrao_fator da velocidade; o balanço da copa e os frutos são do E3c). esquece_lado_m: contornando, a que distância além do contato ela esquece o lado escolhido (B75); desiste_volta_m: contornando este trecho sem avançar no traço, ela para com a rota guardada; olhar_pulo_m: quanto à frente ela decide pular; pouso_margem_m: o pouso além do obstáculo; raio_arvore_m: o tronco da árvore em pé (× o porte da árvore).",
+  "_leia": "R7 (2026-12-17, docs/guias/criatura.md#contato-e-pulo-automático-r7): CONTATO — árvore em pé, pedra e tronco caído são colisores finos (círculo do tronco, círculo da pedra, cápsula do caído; sim/contato.ts), não a célula inteira da árvore. Os limites são em metros × o PORTE (a escala da fase do E5: bola de pelo 0,5, filhote 0,75, adulto 1): mais baixo que passa_por_cima_m ela pisa por cima; árvore ou obstáculo com meia-largura (vista do caminho) até contorna_meia_largura_m ela CONTORNA; baixo (até pulo_auto_sobe_m) e largo ela PULA SOZINHA (pulo automático, ligado por pular.auto_padrao, sem o bote); mais alto, contorna se der, senão para e só o bote passa. O degrau do relevo: o automático sobe até pulo_auto_sobe_m e desce até pulo_auto_desce_m. raio_corpo_m é a meia-largura do corpo; andando ou trotando ela passa a folga_arvore_m do tronco (preferência: num vão estreito ela passa rente); correndo acelerado ela ESBARRA na árvore (o tranco de esbarrao_s a esbarrao_fator da velocidade; o balanço da copa e os frutos são do E3c). B75, em metros de qualquer porte: esquece_lado_m: contornando, a que distância além do contato ela esquece o lado escolhido; rodeia_m: contornando este trecho sem avançar no traço, ela passa a seguir a parede do obstáculo até ver o traço do outro lado; desiste_volta_m: contornando este trecho sem ver a saída, ela para com a rota guardada; olhar_pulo_m: quanto à frente ela decide pular; pouso_margem_m: o pouso além do obstáculo; raio_arvore_m: o tronco da árvore em pé (× o porte da árvore).",
   "raio_corpo_m": 0.2,
   "passa_por_cima_m": 0.12,
   "pulo_auto_sobe_m": 0.45,
@@ -16,7 +16,8 @@
   "contorna_meia_largura_m": 0.35,
   "folga_arvore_m": 0.2,
   "esquece_lado_m": 0.5,
-  "desiste_volta_m": 10,
+  "rodeia_m": 3,
+  "desiste_volta_m": 14,
   "olhar_pulo_m": 0.45,
   "pouso_margem_m": 0.2,
   "esbarrao_s": 0.3,

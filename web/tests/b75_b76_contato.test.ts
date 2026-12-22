@@ -25,6 +25,9 @@ function campo(flora: Colisor[], lado = 24): Mundo {
 const pedra = (x: number, y: number, raio: number): Colisor => ({
   tipo: 'pedra', a: v2(x * PX, y * PX), b: v2(x * PX, y * PX), raio: raio * PX, altura: 2,
 });
+const tronco = (x0: number, y0: number, x1: number, y1: number, altura: number): Colisor => ({
+  tipo: 'tronco', a: v2(x0 * PX, y0 * PX), b: v2(x1 * PX, y1 * PX), raio: (altura / 2) * PX, altura,
+});
 const reta = (de: Vec2, ate: Vec2, n = 30): Vec2[] =>
   Array.from({ length: n }, (_, i) => v2((de.x + ((ate.x - de.x) * (i + 1)) / n) * PX, (de.y + ((ate.y - de.y) * (i + 1)) / n) * PX));
 
@@ -41,7 +44,7 @@ function atravessar(flora: Colisor[], semente: number, correndo: boolean, ang = 
   c.comandar({ acao: 'mover', alvo: pontos[29], pontos }, m, []);
   if (correndo) c.comandar({ acao: 'segurar', alvo: pontos[29], pontos: [] }, m, []);
   let antes = c.pos;
-  for (let t = 0; t < 14 && c.emRota(); t += DT) {
+  for (let t = 0; t < 20 && c.emRota(); t += DT) {
     c.energia = 1;
     antes = c.pos;
     c.passo(DT, m, []);
@@ -63,21 +66,59 @@ describe('B75 — a pedra alta no caminho', () => {
       for (const correndo of [true, false]) {
         const uma = atravessar([p], k + 1, correndo, 0, porte), duas = atravessar([p, q], k + 1, correndo, 0, porte);
         if (uma !== 'chegou') presas.push(`${k} uma: ${uma}`);
-        if (duas === 'vaivem') presas.push(`${k} duas: ${duas}`);
+        if (duas !== 'chegou') presas.push(`${k} duas: ${duas}`);
       }
     }
     expect(presas).toEqual([]);
   }, 60_000);
 
-  it('num canto fechado de pedras ela para, com a rota guardada, em vez de ir e voltar', () => {
-    // Um U aberto para ela, com o fundo largo: escorregando, só vai de um braço ao outro.
+  /** Um anel de pedras de raio 2,5 m em volta de (x, y). */
+  const anel = (x: number, y: number): Colisor[] =>
+    Array.from({ length: 36 }, (_, i) => pedra(x + 2.5 * Math.cos((i / 18) * Math.PI), y + 2.5 * Math.sin((i / 18) * Math.PI), 0.3));
+
+  it('cercada por um anel de pedras ela para, com a rota guardada, em vez de ir e voltar', () => {
+    for (const correndo of [true, false]) for (let s = 1; s <= 6; s++) expect(atravessar(anel(7, 12), s, correndo), `${s}`).toBe('parou');
+  });
+
+  it('num canto em U, aberto para ela, ela sai e dá a volta por fora', () => {
     const u: Colisor[] = [];
     for (let i = -4; i <= 4; i++) u.push(pedra(12, 12 + i * 0.5, 0.4));
     for (let i = 1; i <= 5; i++) u.push(pedra(12 - i * 0.5, 10, 0.4), pedra(12 - i * 0.5, 14, 0.4));
-    for (const correndo of [true, false]) for (let s = 1; s <= 6; s++) expect(atravessar(u, s, correndo), `${s}`).toBe('parou');
+    for (const correndo of [true, false]) for (let s = 1; s <= 6; s++) expect(atravessar(u, s, correndo), `${s}`).toBe('chegou');
   });
 
-  it('as pedras altas do mundo, em várias sementes, com as vizinhas: nenhuma a prende', () => {
+  it('tronco caído com uma pedra na ponta: ela acha a volta', () => {
+    const rng = new Rng(4);
+    const presas: string[] = [];
+    for (let k = 0; k < 48; k++) {
+      const ang = 0.2 + rng.next() * 0.4, y = 12 + (rng.next() - 0.5) * 0.6, porte = [0.5, 0.75, 1][k % 3];
+      const flora = [tronco(9.7, y, 14.3, y, [0.25, 0.5, 0.5][k % 3]), pedra(14.3 + rng.next() * 0.4, y + (rng.next() - 0.5) * 0.6, 0.43)];
+      const r = atravessar(flora, k + 1, k % 2 === 0, ang, porte);
+      if (r !== 'chegou') presas.push(`${k}: ${r}`);
+    }
+    expect(presas).toEqual([]);
+  });
+
+  it('tirada do lugar por um bote ou empurrão, ela contorna a pedra seguinte como se fosse a primeira', () => {
+    const m = campo(anel(4, 12), 40);
+    const c = new Corpo(acoesJson as unknown as Defs);
+    c.rng = new Rng(3);
+    c.pos = v2(4 * PX, 12 * PX);
+    c.comandar({ acao: 'mover', pontos: reta(v2(4, 12), v2(17, 12)) }, m, []);
+    const andar = (s: number): void => { for (let t = 0; t < s; t += DT) c.passo(DT, m, []); };
+    andar(24);
+    const parada = c.pos;
+    andar(0.5);
+    expect(c.pos).toEqual(parada);
+    // Fora do anel, ao lado do traço, com uma pedra solta entre os dois.
+    c.pos = v2(7.5 * PX, 16 * PX);
+    colisoresDe(m).definir('flora', [...anel(4, 12), pedra(7.5, 14, 0.5)]);
+    let passou = false;
+    for (let t = 0; t < 4; t += DT) { c.passo(DT, m, []); passou ||= Math.abs(c.pos.y - 12 * PX) < 0.5 * PX; }
+    expect(passou).toBe(true);
+  });
+
+  it('as pedras altas e os troncos do mundo, em várias sementes, com os vizinhos: ela sempre chega', () => {
     const asset = floraDoJogo();
     const alta = limitesDoPorte(CONTATO_DADOS, 1).sobe;
     const presas: string[] = [];
@@ -88,12 +129,20 @@ describe('B75 — a pedra alta no caminho', () => {
       const cols = colisoresDaFlora(planejarFlora(mapa, veg, asset).itens);
       const altas = cols.filter((c) => c.tipo === 'pedra' && c.altura > alta);
       const salto = Math.max(1, Math.floor(altas.length / 8));
-      altas.filter((_, i) => i % salto === 0).forEach((p, i) => {
+      // O tronco só barra a bola de pelo: os maiores o pulam.
+      const troncos = cols.filter((c) => c.tipo === 'tronco');
+      const casos = [
+        ...altas.filter((_, i) => i % salto === 0).map((c) => ({ c, porte: 1, rumos: [0.3, 1.9, 3.4, 5] })),
+        ...troncos.map((c) => ({ c, porte: 0.5, rumos: [0.4, 2.1, -0.4, -2.8].map((r) => r + Math.atan2(c.bz - c.az, c.bx - c.ax)) })),
+      ];
+      casos.forEach(({ c: p, porte, rumos }, i) => {
         vistas.add(s);
-        const flora = colisoresLocais(cols.filter((c) => Math.hypot(c.ax - p.ax, c.az - p.az) < 9), { x: p.ax - 12, y: p.az - 12 }, PX);
-        for (const ang of [0.3, 1.9, 3.4, 5]) {
+        const x = (p.ax + p.bx) / 2, z = (p.az + p.bz) / 2;
+        const flora = colisoresLocais(cols.filter((c) => Math.hypot(c.ax - x, c.az - z) < 11), { x: x - 12, y: z - 12 }, PX);
+        for (const ang of rumos) {
           voltas++;
-          if (atravessar(flora, i + 1, true, ang) === 'vaivem') presas.push(`${s}: ${p.ax},${p.az} rumo ${ang}`);
+          const r = atravessar(flora, i + 1, porte === 1 || i % 2 === 0, ang, porte);
+          if (r !== 'chegou') presas.push(`${s}: ${p.tipo} ${x},${z} rumo ${ang}: ${r}`);
         }
       });
     }

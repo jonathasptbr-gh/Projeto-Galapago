@@ -79,7 +79,9 @@ export interface DefsContato {
   folga_arvore_m?: number;
   /** Contornando, a que distância (m, além do contato) ela esquece o lado escolhido. */
   esquece_lado_m?: number;
-  /** Contornando este trecho (m) sem avançar no traço, ela para, com a rota guardada. */
+  /** Contornando este trecho (m) sem avançar no traço, ela passa a seguir a parede do obstáculo. */
+  rodeia_m?: number;
+  /** Contornando este trecho (m) sem achar a saída, ela para, com a rota guardada. */
   desiste_volta_m?: number;
   /** Quanto à frente (m, além do raio do corpo) ela decide pular. */
   olhar_pulo_m?: number;
@@ -110,7 +112,8 @@ export const CONTATO_PADRAO: Required<DefsContato> = {
   contorna_meia_largura_m: 0.35,
   folga_arvore_m: 0.2,
   esquece_lado_m: 0.5,
-  desiste_volta_m: 10,
+  rodeia_m: 3,
+  desiste_volta_m: 14,
   olhar_pulo_m: 0.45,
   pouso_margem_m: 0.2,
   esbarrao_s: 0.3,

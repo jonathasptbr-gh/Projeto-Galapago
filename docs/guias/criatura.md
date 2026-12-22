@@ -164,7 +164,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
 Arquivos: `sim/contato.ts`
 
-Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: cada limite em metros é multiplicado pela escala da fase, então a bola de pelo pula metade do que o adulto pula.
+Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados pela escala da fase, então a bola de pelo pula metade do que o adulto pula. Os do contorno e da ponte valem em metros para todos.
 
 - **Colisores finos:** a árvore em pé é o círculo do tronco (`colisoresDasArvores`); a pedra, um círculo com a altura dela, e o tronco caído, uma cápsula (`colisoresDaFlora`). O escombro da cratera e a copa deitada não barram.
 - **O que ela faz diante de um** (`decidir`):
@@ -178,7 +178,8 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 
 - **Pulo automático** (PULO AUTO, ligado): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira.
-- **Cercada:** se contorna `desiste_volta_m` sem avançar no traço, para ali, com a rota guardada.
+- **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o ponto do traço depois do obstáculo.
+- **Cercada:** se em `desiste_volta_m` não acha a saída, para ali, com a rota guardada.
 - Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`).
 - **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, passa rente.
 - **Esbarrão:** na corrida, e no freio do fim dela, não há folga. Ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la.
@@ -192,7 +193,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - A célula inteira da árvore como parede foi trocada pelo círculo: ela travava rotas que hoje chegam.
 - O leque de desvios sozinho renovava a própria folga e nunca saía do contorno, seguindo em paralelo ao caminho. Por isso o colisor usa a tangente.
 - Um passo reto livre não encerra o contorno: esquecer o lado nele a prendia num vaivém diante da pedra.
-- No canto, seguir pelo vizinho no mesmo sentido em vez de virar a deixa tremendo: o passo reto a puxa de volta.
+- No canto, seguir pelo vizinho sem largar o passo reto a deixa tremendo, e só virar de lado a faz ir e voltar. Por isso `_rodear` ignora o passo reto e mira o traço depois do obstáculo: o alvo comum, logo à frente, a puxa de volta ao canto.
 - O esbarrão já soltou vento e balançou a mata em volta: recusado. A batida só chega à copa, ao tronco e aos frutos daquela árvore.
 
 ## Sobrevivência (E1)
