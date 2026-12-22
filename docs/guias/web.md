@@ -786,8 +786,8 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   CARTÃO AJUSTADO NAS COPAS. Testes: `tools/flora/t3_contorno` (o polígono
   cobre todo alfa acima do corte numa grade 2× mais fina, área, teto),
   `ac7b_copa_contorno` e `sombra_t3_rendada` (na janela da mata, a copa na
-  sombra vai de 254 471 a 474 694 triângulos, e a troca ao vivo volta aos
-  254 471). SwiftShader, semente 42, desligada × ligada
+  sombra vai de 258 145 a 482 042 triângulos, e a troca ao vivo volta aos
+  258 145). SwiftShader, semente 42, desligada × ligada
   ([prints](../estudos/ac7b/)): a copa é a mesma ao olho (a cor e a normal do
   ramo saem por baricêntrica: 0,4 % de longe e 0,7 % de perto dos pixels
   mudam mais de 16 níveis); somem pontinhos na borda da sombra das copas,
