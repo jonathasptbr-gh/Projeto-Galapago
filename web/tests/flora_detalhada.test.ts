@@ -356,6 +356,31 @@ describe('flora detalhada — cena three sem WebGL', () => {
     sistema.descartar();
   });
 
+  it.each(['base', 'f1'])('descartar solta todos os materiais do sistema (asset %s)', (qual) => {
+    const chao: ChaoUniforms = {
+      tSplat: { value: null },
+      tDetalhe: { value: null },
+      uChaoOrigem: { value: new THREE.Vector2(...MAPA.origem) },
+      uChaoTam: { value: new THREE.Vector2(MAPA.largura, MAPA.altura) },
+    };
+    // Com a conífera no asset entram também as copas perenes.
+    const asset = qual === 'base' ? ASSET : { meshes: { ...ASSET.meshes, Folhas_Conifera_0: Object.values(ASSET.meshes)[0] } };
+    const sistema = criarSistemaFlora({ asset, wind: vento(), folhagem: criarFolhagem(folhagemJson), oclusao: criarOclusao(camera3dJson), chao });
+    const { f2, copaDeitada, t3, ...soltos } = sistema.materiais;
+    const { u: _u, pre, ...copasT3 } = t3;
+    const vivos = new Map<string, THREE.Material>();
+    for (const [grupo, lista] of Object.entries({ soltos, f2, copaDeitada, copasT3, pre: Object.fromEntries([...pre.values()].map((m, i) => [i, m])) })) {
+      for (const [nome, m] of Object.entries(lista) as [string, THREE.Material][]) {
+        expect(m.isMaterial, `${grupo}.${nome}`).toBe(true);
+        vivos.set(`${grupo}.${nome}`, m);
+      }
+    }
+    expect(vivos.has('soltos.copaPerene')).toBe(qual === 'f1');
+    for (const [nome, m] of vivos) m.addEventListener('dispose', () => vivos.delete(nome));
+    sistema.descartar();
+    expect([...vivos.keys()]).toEqual([]);
+  });
+
   it('as malhas montadas usam os materiais reais com vento/neve/folhagem e oclusão encadeados', () => {
     const wind = vento();
     const folhagem = criarFolhagem(folhagemJson);

@@ -809,6 +809,14 @@ function criarSombraCopa(queda: { value: number }): THREE.MeshDepthMaterial {
   return mat;
 }
 
+/** Todos os materiais guardados em `v` (objetos e mapas aninhados: `f2`, `copaDeitada`, `t3`), cada um uma vez. */
+function materiaisDe(v: unknown, achados = new Set<THREE.Material>()): Set<THREE.Material> {
+  if (v instanceof THREE.Material) achados.add(v);
+  else if (v instanceof Map) for (const m of v.values()) materiaisDe(m, achados);
+  else if (v && Object.getPrototypeOf(v) === Object.prototype) for (const m of Object.values(v)) materiaisDe(m, achados);
+  return achados;
+}
+
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t3 = false): THREE.MeshLambertMaterial {
   if (t3 && tipo === 'copa') {
     if (nome.startsWith('Folhas_Conifera_') && materiais.t3.copaPerene) return materiais.t3.copaPerene;
@@ -1390,9 +1398,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     sistemasT3.delete(aplicarCopas);
     copasVivas.clear();
     deitadasVivas.clear();
-    for (const mat of Object.values(materiais.copaDeitada)) mat.dispose();
-    for (const mat of [materiais.t3.copa, materiais.t3.copaSalgueiro, materiais.t3.copaPerene, materiais.t3.sombra, materiais.t3.sombraPerene, ...materiais.t3.pre.values()]) mat?.dispose();
-    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materiais.sombraCopa, materiais.sombraArbusto, materialFruto, materialCogumelo]) mat?.dispose();
+    for (const mat of [...materiaisDe(materiais), materialFruto, materialCogumelo]) mat.dispose();
   };
 
   return { materiais, montar, montarPreparada, montarAquecimento, descartarCena, descartar };
