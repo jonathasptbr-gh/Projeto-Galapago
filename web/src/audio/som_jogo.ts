@@ -213,6 +213,8 @@ export class SomJogo {
     if (!this.estado.audivel) {
       this.teste = null;
       this.ultimo = null;
+      // Ao religar, a água é procurada de novo: ela pode ter ido longe calada.
+      this.buscaS = 0;
       this.motor.quadro(e.dt);
       return;
     }
