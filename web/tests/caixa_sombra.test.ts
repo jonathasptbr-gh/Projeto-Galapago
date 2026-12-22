@@ -1,11 +1,14 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ALTURA_ACIMA,
   ALTURA_ABAIXO,
   CAIXA_ANTIGA,
   FAIXAS_SOMBRA,
   aplicarCaixaSombra,
+  aposAssentar,
+  faltaMapaDaFaixa,
   caixaDaSombra,
   faixaDaSombra,
   mapasGuardados,
@@ -184,5 +187,101 @@ describe('caixa da sombra pela tela (lote 12)', () => {
     aplicarCaixaSombra(s, 1 / aspecto, 2048, true, 16384, FAIXAS_SOMBRA.longe, [FAIXAS_SOMBRA.perto]);
     expect(mapasGuardados(s)).toEqual([]);
     expect(soltos).toEqual([longe, perto]);
+  });
+});
+
+describe('RECO-01 — o mapa da outra faixa volta depois do giro, da janela e da qualidade', () => {
+  type Faixa = 'perto' | 'longe';
+  const outra = (f: Faixa): Faixa => (f === 'perto' ? 'longe' : 'perto');
+  const RETRATO = 720 / 1470;
+
+  /** O sol com o passe de mentira: cada mapa que nasce é contado. */
+  function sol(aspecto: number, lado: number) {
+    const s = new THREE.DirectionalLight().shadow;
+    const e = { aspecto, lado, faixa: 'longe' as Faixa, nasceram: 0 };
+    const aplicar = (f: Faixa): boolean =>
+      aplicarCaixaSombra(s, e.aspecto, e.lado, true, 16384, FAIXAS_SOMBRA[f], [FAIXAS_SOMBRA[outra(f)]]);
+    const nascer = (): void => {
+      if (s.map) return;
+      s.map = new THREE.WebGLRenderTarget(s.mapSize.x, s.mapSize.y);
+      e.nasceram++;
+    };
+    const falta = (): boolean => faltaMapaDaFaixa(s, e.aspecto, e.lado, 16384, FAIXAS_SOMBRA[outra(e.faixa)]);
+    /** `alocarOutraFaixa` do `main`. */
+    const alocar = (): void => {
+      if (!falta()) return;
+      aplicar(outra(e.faixa));
+      nascer();
+      aplicar(e.faixa);
+    };
+    const quadro = (): void => { aplicar(e.faixa); nascer(); };
+    /** Mapas que a troca de faixa na pinça faz nascer (a travada). */
+    const pinca = (): number => {
+      const antes = e.nasceram;
+      for (let k = 0; k < 2; k++) { e.faixa = outra(e.faixa); quadro(); }
+      return e.nasceram - antes;
+    };
+    return { e, s, quadro, falta, alocar, pinca };
+  }
+
+  it('em qualquer troca de aspecto ou de perfil, com a outra faixa refeita a pinça não cria mapa', () => {
+    let faltou = 0;
+    for (const faixa of ['longe', 'perto'] as const) {
+      for (const [aspecto, lado] of [[1 / RETRATO, 4096], [16 / 9, 4096], [1, 4096], [2.3, 4096], [RETRATO, 2048], [16 / 9, 2048]]) {
+        const x = sol(RETRATO, 4096);
+        x.quadro();
+        x.alocar(); // o boot
+        x.e.faixa = faixa;
+        x.quadro();
+        expect(x.pinca()).toBe(0);
+        x.e.aspecto = aspecto;
+        x.e.lado = lado;
+        x.quadro();
+        if (x.falta()) faltou++;
+        x.alocar();
+        expect(x.falta()).toBe(false);
+        expect(x.pinca(), `${faixa} ${aspecto} ${lado}`).toBe(0);
+        expect(mapasGuardados(x.s)).toHaveLength(1);
+      }
+    }
+    // Sem refazer, a maioria dessas trocas deixava a pinça alocar.
+    expect(faltou).toBeGreaterThanOrEqual(6);
+  });
+
+  it('sem refazer, a pinça depois do giro cria o mapa no meio do zoom (o que se via)', () => {
+    const x = sol(RETRATO, 4096);
+    x.quadro();
+    x.alocar();
+    x.e.faixa = 'perto';
+    x.quadro();
+    x.e.aspecto = 1 / RETRATO;
+    x.quadro();
+    expect(x.falta()).toBe(true);
+    expect(x.pinca()).toBeGreaterThan(0);
+  });
+
+  afterEach(() => { vi.useRealTimers(); });
+  it('arrastar a janela refaz uma vez só, depois de ela assentar', () => {
+    vi.useFakeTimers();
+    let n = 0;
+    const pedir = aposAssentar(() => n++, 400);
+    for (let k = 0; k < 60; k++) { pedir(); vi.advanceTimersByTime(16); }
+    expect(n).toBe(0);
+    vi.advanceTimersByTime(400);
+    expect(n).toBe(1);
+    vi.advanceTimersByTime(5000);
+    expect(n).toBe(1);
+    pedir();
+    vi.advanceTimersByTime(400);
+    expect(n).toBe(2);
+  });
+
+  it('o `main` pede o mapa da outra faixa no `resize` e na troca de qualidade', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main).toMatch(/const refazerOutraFaixa = aposAssentar\(alocarOutraFaixa, \w+\);/);
+    for (const f of ['aplicarQualidade', 'resize']) {
+      const corpo = main.split(`function ${f}(): void {`)[1].split('\n}\n')[0];
+      expect(corpo.indexOf('refazerOutraFaixa();'), f).toBeGreaterThan(corpo.indexOf('ajustarCaixaSombra()'));
+    }
   });
 });

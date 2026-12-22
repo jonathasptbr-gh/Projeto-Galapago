@@ -201,6 +201,35 @@ export function aplicarCaixaSombra(
   return mudouCaixa || mudouMapa;
 }
 
+/**
+ * Ir para a faixa de `alturas` criaria um mapa agora (a travada da pinça)?
+ * Não, se o tamanho dela é o do mapa em uso ou de um guardado.
+ */
+export function faltaMapaDaFaixa(
+  sombra: THREE.LightShadow,
+  aspecto: number,
+  lado: number,
+  maxTex: number,
+  alturas: readonly [number, number],
+): boolean {
+  const c = caixaDaSombra(aspecto, lado, maxTex, alturas);
+  if (sombra.mapSize.x === c.mapaX && sombra.mapSize.y === c.mapaY) return false;
+  return !mapasGuardados(sombra).some((m) => m.width === c.mapaX && m.height === c.mapaY);
+}
+
+/**
+ * `f` uma vez só, `ms` depois do último pedido: arrastar a janela do PC manda
+ * dezenas de `resize` por segundo, e refazer um mapa de dezenas de MB a cada
+ * um seria pior que a travada que se quer evitar.
+ */
+export function aposAssentar(f: () => void, ms: number): () => void {
+  let espera: ReturnType<typeof setTimeout> | undefined;
+  return () => {
+    clearTimeout(espera);
+    espera = setTimeout(f, ms);
+  };
+}
+
 /** Solta o mapa (e a profundidade dele): o passe seguinte faz um novo. */
 export function soltarMapa(sombra: THREE.LightShadow): void {
   const m = sombra.map;

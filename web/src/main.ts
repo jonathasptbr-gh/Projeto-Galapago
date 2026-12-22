@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CameraRig, aproximacao } from './controls';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
-import { FAIXAS_SOMBRA, aplicarCaixaSombra, faixaDaSombra, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
+import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView } from './path_view';
@@ -3238,6 +3238,7 @@ function aplicarQualidade(): void {
   ajustarCaixaSombra();
   // L3.5: perfil novo (copa, mapa, materiais): o mapa de sombra guardado é refeito.
   invalidarSombra('qualidade');
+  refazerOutraFaixa();
 }
 
 /** O botão MODO: NATURAL ↔ ARTÍSTICO (EM CONSTRUÇÃO), salvo no aparelho. */
@@ -3501,6 +3502,7 @@ function resize(): void {
   pipeline.resize(window.innerWidth, window.innerHeight);
   // Lote 12: a caixa da sombra segue o aspecto da tela (giro do aparelho, janela).
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
+  refazerOutraFaixa();
 }
 
 /**
@@ -3522,11 +3524,14 @@ function outraFaixa(f: FaixaSombra): FaixaSombra {
 /**
  * B (2026-12-16): o mapa da outra faixa nasce no boot, atrás da tela de
  * carregamento, e fica guardado (`caixa_sombra`): a troca de faixa na pinça
- * só aponta para ele e redesenha, sem alocar ~107 MB no meio do zoom.
+ * só aponta para ele e redesenha, sem alocar ~107 MB no meio do zoom. Sem
+ * efeito se ele já está guardado.
  */
 function alocarOutraFaixa(): void {
   const sol = world?.sun;
   if (!sol || !OTIM.caixaSombraPelaTela) return;
+  if (!faltaMapaDaFaixa(sol.shadow, rig.aspect, PERFIS[qualidade].sombraMapa,
+    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[outraFaixa(faixaSombra)])) return;
   const atual = faixaSombra;
   faixaSombra = outraFaixa(atual);
   if (ajustarCaixaSombra()) alocarMapaDaSombra(sol);
@@ -3534,6 +3539,10 @@ function alocarOutraFaixa(): void {
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
 }
 
+/** Quanto a tela fica quieta antes de refazer o mapa da outra faixa. */
+const ESPERA_OUTRA_FAIXA_MS = 400;
+/** O giro do aparelho, a janela e a troca de perfil soltam o mapa da outra faixa: ele nasce de novo aqui, não na pinça. */
+const refazerOutraFaixa = aposAssentar(alocarOutraFaixa, ESPERA_OUTRA_FAIXA_MS);
 
 /** A pinça saiu da faixa da caixa: troca a caixa (e o mapa) para a outra. */
 function seguirFaixaSombra(): void {

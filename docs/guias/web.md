@@ -518,9 +518,10 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   para o guardado (`mapasGuardados`) e redesenha (`invalidarSombra('caixa')`).
   Antes ela soltava o mapa e o passe alocava ~107 MB no meio da pinça: travadas
   de 150–230 ms de GPU no S24 (0.1.46–0.1.50). Custo: ALTA retrato 107 + 46 MB
-  sempre (antes 46 ou 107); girar o aparelho ou trocar de perfil solta o que
-  não serve mais. Uma caixa única grande não troca, mas faria todo zoom
-  redesenhar 35,7 M texels. A sombra centra no centro da tela
+  sempre (antes 46 ou 107); girar o aparelho, mudar a janela ou trocar de perfil
+  solta o que não serve mais, e o mapa da outra faixa nasce de novo 400 ms
+  depois de a tela assentar (`refazerOutraFaixa`), não na pinça seguinte.
+  Uma caixa única grande não troca, mas faria todo zoom redesenhar 35,7 M texels. A sombra centra no centro da tela
   (`CameraRig.centroTela`), como a conta da caixa supõe.
 - **Mapa em 16 bits, cor R8 e fragmento vazio (lote 12):** o mapa do sol
   nasce na `sombra_tela` antes do three (que o reaproveita), igual ao dele
