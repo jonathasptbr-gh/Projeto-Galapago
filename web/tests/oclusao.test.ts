@@ -8,7 +8,6 @@ import {
   criarOclusao,
   lerOclusao,
 } from '../src/oclusao_view';
-import { MATERIAIS_OCLUSAO } from '../src/world';
 import cameraJson from '../src/data/camera3d.json';
 
 /**
@@ -209,14 +208,5 @@ describe('oclusão — shader', () => {
     aplicarOclusao(outra, u, 'casca');
     expect(outra.customProgramCacheKey?.().endsWith('|oclusao-casca')).toBe(true);
     expect(outra.customProgramCacheKey?.()).not.toBe(mat.customProgramCacheKey?.());
-  });
-
-  it('só copa e casca recebem; vegetação baixa e chão ficam fora', () => {
-    expect(MATERIAIS_OCLUSAO.bark).toBe('casca');
-    expect(MATERIAIS_OCLUSAO.leafTree).toBe('folha');
-    expect(MATERIAIS_OCLUSAO.leafUnder).toBeUndefined();
-    expect(MATERIAIS_OCLUSAO.leafGrass).toBeUndefined();
-    expect(MATERIAIS_OCLUSAO.ground).toBeUndefined();
-    expect(Object.keys(MATERIAIS_OCLUSAO).sort()).toEqual(['bark', 'leafTree']);
   });
 });

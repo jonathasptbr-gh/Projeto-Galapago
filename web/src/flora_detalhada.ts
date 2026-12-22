@@ -611,7 +611,7 @@ export interface SistemaFlora {
  * Materiais da cena antiga, na mesma ordem de patches do construtor dela
  * (removido com o mundo antigo em 2026-12-02): vento → neve (casca) /
  * folhagem (folhas) → oclusão por último. Só copa e casca recebem oclusão
- * (tabela `MATERIAIS_OCLUSAO`), como era no caminho antigo.
+ * (pedido do operador: arbusto, sub-bosque, capim e grama não entram).
  */
 export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, previewF1 = false): MateriaisFlora {
   // L13: os uniformes da passada, da brisa e do vento forte (os da grama).

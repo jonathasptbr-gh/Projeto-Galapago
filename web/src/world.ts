@@ -16,7 +16,7 @@ import type { Chao } from './chao_view';
 import type { Grama } from './grama_view';
 import type { Relevo } from './relevo_view';
 import type { UniformesFolhagem } from './folhagem_view';
-import type { TipoOclusao, UniformesOclusao } from './oclusao_view';
+import type { UniformesOclusao } from './oclusao_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 import { GLSL_DOBRA_ARVORE } from './sim/dobra_arvore';
@@ -260,19 +260,3 @@ export function makeLeafMaterial(wind: WindUniforms, vento: UniformesVentoPorte)
   return mat;
 }
 
-type Category = 'ground' | 'bark' | 'leafTree' | 'leafUnder' | 'leafGrass';
-
-/**
- * Quais materiais da cena recebem a clareira e de que tipo (2026-12-01).
- *
- * SÓ a copa (`leafTree`) e a casca (`barkMat`). O pedido do operador é
- * explícito: arbustos, sub-bosque, capim e grama NÃO entram — a oclusão é das
- * árvores, troncos e folhas. A tabela era usada pelo laço da cena antiga
- * (removida em 2026-12-02); hoje fica como a referência da regra
- * que `criarMateriaisFlora` (`flora_detalhada.ts`) segue — só casca e copa — e
- * é exportada para o teste provar a fiação sem montar a cena.
- */
-export const MATERIAIS_OCLUSAO: Readonly<Partial<Record<Category, TipoOclusao>>> = {
-  bark: 'casca',
-  leafTree: 'folha',
-};

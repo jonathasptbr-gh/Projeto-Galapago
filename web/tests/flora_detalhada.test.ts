@@ -418,7 +418,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       ]);
 
       // Executa os hooks dos materiais de produção sobre o Lambert do three:
-      // não simula aplicarOclusao nem consulta a tabela legada de world.ts.
+      // não simula aplicarOclusao.
       const compilar = (mat: THREE.Material) => {
         const shader = {
           uniforms: {} as Record<string, THREE.IUniform>,
