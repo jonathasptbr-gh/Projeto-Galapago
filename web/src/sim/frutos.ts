@@ -26,7 +26,9 @@
 import frutosJson from '../../../dados/frutos.json';
 import calendarioJson from '../../../dados/calendario.json';
 import registroFlora from '../../../dados/flora_especies.json';
+import { hexParaRgb01, type Rgb } from './cor';
 import { hash2 } from './mapa/ruido';
+import { clamp01, smoothstep } from './rng';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';
 import { rigidezDaArvore } from './dobra_arvore';
 
@@ -75,13 +77,6 @@ export interface FenologiaFruto {
   naCopa: boolean;
 }
 
-export type Rgb = [number, number, number];
-
-function hexParaRgb(hex: string): Rgb {
-  const n = parseInt(hex.slice(1), 16);
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
-
 interface FrutoJson {
   fruto: string; forma: string; raio: number; raio_flor?: number; por_ancora: number; cacho: number;
   flor: number[] | null; verde: number; maduro: number; queda: number; chao_ate: number;
@@ -90,20 +85,33 @@ interface FrutoJson {
   arvore?: boolean;
 }
 
-/** E3c: os comíveis do registro (scanner comestível ou tóxico), pela chave da espécie. */
-const COMIVEIS: ReadonlySet<string> = (() => {
-  const out = new Set<string>();
+/** O que a mordida faz, por espécie da camada de fruto (`dados/frutos.json`). */
+export interface Comida {
+  /** Nome do item no registro (`maca`, `amora`, `boleto`…). */
+  item: string;
+  /** `comestivel`, `toxico` ou `nao_comestivel` (o scanner do registro). */
+  scanner: string;
+}
+
+/** As comidas por espécie de fruto: árvores (F1), moitas e chão (F2), cogumelos. */
+export const COMIDAS: Readonly<Record<string, Comida>> = (() => {
+  const out: Record<string, Comida> = {};
   const reg = registroFlora as unknown as Record<string, unknown>;
   for (const grupo of ['especies', 'f2', 'cogumelos', 'frias']) {
-    const g = reg[grupo] as Record<string, { comida?: { scanner: string } }> | undefined;
+    const g = reg[grupo] as Record<string, { comida?: Comida }> | undefined;
     if (!g || typeof g !== 'object') continue;
     for (const [chave, e] of Object.entries(g)) {
-      const sc = e && typeof e === 'object' ? e.comida?.scanner : undefined;
-      if (sc === 'comestivel' || sc === 'toxico') out.add(chave);
+      if (e && typeof e === 'object' && e.comida) out[chave] = { item: e.comida.item, scanner: e.comida.scanner };
     }
   }
   return out;
 })();
+
+/** A fruta é algo que se come (comestível ou tóxico); a pinha não. */
+export function seCome(especie: string): boolean {
+  const c = COMIDAS[especie];
+  return !!c && (c.scanner === 'comestivel' || c.scanner === 'toxico');
+}
 
 /** CAM1: as espécies que não crescem em copa de árvore (moitas F2 e cogumelos). */
 const FORA_DA_COPA: ReadonlySet<string> = (() => {
@@ -120,7 +128,7 @@ function lerFenologia(chave: string, j: FrutoJson): FenologiaFruto {
   return {
     arvore: j.arvore === true,
     naCopa: !FORA_DA_COPA.has(chave) && !j.forma.startsWith('cogumelo') && j.forma !== 'prateleira',
-    comivel: COMIVEIS.has(chave),
+    comivel: seCome(chave),
     fruto: j.fruto,
     forma: j.forma as FormaFruto,
     raio: j.raio,
@@ -136,10 +144,10 @@ function lerFenologia(chave: string, j: FrutoJson): FenologiaFruto {
     pega: j.pega,
     cai: j.cai,
     tamanhoVerde: j.tamanho_verde,
-    corFlor: hexParaRgb(j.cor_flor),
-    corVerde: hexParaRgb(j.cor_verde),
-    corMaduro: hexParaRgb(j.cor_maduro),
-    corChao: hexParaRgb(j.cor_chao),
+    corFlor: hexParaRgb01(j.cor_flor),
+    corVerde: hexParaRgb01(j.cor_verde),
+    corMaduro: hexParaRgb01(j.cor_maduro),
+    corChao: hexParaRgb01(j.cor_chao),
   };
 }
 
@@ -228,10 +236,8 @@ export interface EstadoFruto {
 
 const NADA: EstadoFruto = { fase: 'nada', tamanho: 0, cor: [0, 0, 0], destaque: 0 };
 
-const suave = (t: number): number => {
-  const x = t < 0 ? 0 : t > 1 ? 1 : t;
-  return x * x * (3 - 2 * x);
-};
+/** A rampa suave 0..1, aparada fora da faixa. */
+const suave = (t: number): number => smoothstep(0, 1, t);
 const mistura = (a: Rgb, b: Rgb, t: number): Rgb => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
@@ -344,7 +350,7 @@ export function posicaoNaQueda(
   chao: readonly [number, number, number],
   quique: number = E3C.quique,
 ): [number, number, number] {
-  const u = t < 0 ? 0 : t > 1 ? 1 : t;
+  const u = clamp01(t);
   const A = 0.65;
   const k = Math.min(1, u / A);
   const x = galho[0] + (chao[0] - galho[0]) * k;

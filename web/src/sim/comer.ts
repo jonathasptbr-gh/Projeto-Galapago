@@ -13,38 +13,9 @@
  * sessão — nada vai ao save (a memória do mundo é músculo).
  */
 
-import registro from '../../../dados/flora_especies.json';
-import { estadoAgora, fenologiaDe, type FaseFruto, type RegistroQuedas } from './frutos';
+import { COMIDAS, PASSO_FRUTO, estadoAgora, fenologiaDe, seCome, type FaseFruto, type RegistroQuedas } from './frutos';
+import { RegistroPorLugar } from './registro_lugar';
 
-/** O que a mordida faz, por espécie da camada de fruto (`dados/frutos.json`). */
-export interface Comida {
-  /** Nome do item no registro (`maca`, `amora`, `boleto`…). */
-  item: string;
-  /** `comestivel`, `toxico` ou `nao_comestivel` (o scanner do registro). */
-  scanner: string;
-}
-
-interface EspJson { comida?: { item: string; scanner: string } }
-const REG = registro as unknown as Record<string, Record<string, EspJson> | unknown>;
-
-/** As comidas por espécie de fruto: árvores (F1), moitas e chão (F2), cogumelos. */
-export const COMIDAS: Readonly<Record<string, Comida>> = (() => {
-  const out: Record<string, Comida> = {};
-  for (const grupo of ['especies', 'f2', 'cogumelos', 'frias']) {
-    const g = REG[grupo] as Record<string, EspJson> | undefined;
-    if (!g || typeof g !== 'object') continue;
-    for (const [chave, e] of Object.entries(g)) {
-      if (e && typeof e === 'object' && e.comida) out[chave] = { item: e.comida.item, scanner: e.comida.scanner };
-    }
-  }
-  return out;
-})();
-
-/** A fruta é algo que se come (comestível ou tóxico); a pinha não. */
-export function seCome(especie: string): boolean {
-  const c = COMIDAS[especie];
-  return !!c && (c.scanner === 'comestivel' || c.scanner === 'toxico');
-}
 export function ehToxico(especie: string): boolean {
   return COMIDAS[especie]?.scanner === 'toxico';
 }
@@ -95,57 +66,15 @@ export function sedeDaMordida(defs: DefsComer, especie: string): number {
 
 // --- o que foi comido ---------------------------------------------------------
 
-/** Quantos comidos guardar no máximo (os mais velhos saem primeiro). */
-const MAX_COMIDOS = 4096;
-
-/**
- * Os frutos comidos nesta sessão: pela semente do fruto (a do buffer) e pelo
- * lugar (x, z) dele, para a semente repetida noutra árvore não sumir junto.
- */
-export class Comidos {
-  private readonly porSemente = new Map<number, Array<[number, number]>>();
-  private n = 0;
-  /** Muda a cada marca ou esquecimento (o desenho refaz quando muda). */
-  versao = 0;
-
-  get tamanho(): number {
-    return this.n;
-  }
-
+/** Os frutos comidos nesta sessão (a chave, a tolerância e o teto são os do `RegistroPorLugar`). */
+export class Comidos extends RegistroPorLugar<true> {
   marcar(semente: number, x: number, z: number): void {
-    if (this.n >= MAX_COMIDOS) this.limpar();
-    const l = this.porSemente.get(semente) ?? [];
-    l.push([x, z]);
-    this.porSemente.set(semente, l);
-    this.n++;
-    this.versao++;
+    this.guardar(semente, x, z, true);
   }
 
   /** O fruto (semente, lugar do galho ou do chão) foi comido? */
   tem(semente: number, x: number, z: number): boolean {
-    if (this.n === 0) return false;
-    const l = this.porSemente.get(semente);
-    if (!l) return false;
-    for (const [a, b] of l) if (Math.abs(a - x) < 0.02 && Math.abs(b - z) < 0.02) return true;
-    return false;
-  }
-
-  /** Esquece o fruto (a janela dele passou: volta a crescer no próximo ciclo). */
-  esquecer(semente: number, x: number, z: number): void {
-    const l = this.porSemente.get(semente);
-    if (!l) return;
-    const i = l.findIndex(([a, b]) => Math.abs(a - x) < 0.02 && Math.abs(b - z) < 0.02);
-    if (i < 0) return;
-    l.splice(i, 1);
-    if (!l.length) this.porSemente.delete(semente);
-    this.n--;
-    this.versao++;
-  }
-
-  limpar(): void {
-    this.porSemente.clear();
-    this.n = 0;
-    this.versao++;
+    return this.buscar(semente, x, z) !== undefined;
   }
 }
 
@@ -196,9 +125,6 @@ export function mordidaPodre(defs: DefsComer, especie: string): { fome: number; 
   return { fome: fomeDaMordida(defs, especie) * defs.podre_fome_x, sede: 0, venenoS: defs.podre_veneno_s };
 }
 
-/** Floats por fruto no buffer da camada (`sim/frutos.PASSO_FRUTO`). */
-const PASSO = 12;
-
 /**
  * O comível mais perto de `(px, chaoY, pz)` num buffer de pontos da camada de
  * fruto (coordenadas do buffer), na fração do ano `fracao`: na fase maduro
@@ -222,10 +148,10 @@ export function procurarNoBuffer(
   /** E3c: os derrubados (o estado do chão desde a queda). */
   quedas?: RegistroQuedas | null,
 ): Achado | null {
-  const total = Math.floor(pontos.length / PASSO);
+  const total = Math.floor(pontos.length / PASSO_FRUTO);
   let dMax = melhor ? melhor.d : alcance;
   for (let i = 0; i < total; i++) {
-    const o = i * PASSO;
+    const o = i * PASSO_FRUTO;
     // Peneira barata antes do calendário: o galho e o chão longe demais.
     const gx = pontos[o], gz = pontos[o + 2];
     const cx = pontos[o + 3], cz = pontos[o + 5];

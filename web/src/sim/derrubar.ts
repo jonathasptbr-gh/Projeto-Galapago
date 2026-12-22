@@ -16,6 +16,8 @@
 
 import { hash2 } from './mapa/ruido';
 import { E3C, type RegistroQuedas } from './frutos';
+import { RegistroPorLugar } from './registro_lugar';
+import { clamp01 } from './rng';
 
 /** Uma árvore de fruto (m, coordenadas da cena): a base e uma chave estável. */
 export interface ArvoreFruto {
@@ -53,57 +55,15 @@ export function escolherQueda(candidatos: readonly number[], k: number, balanco:
   return ordem.slice(0, Math.max(0, Math.min(k, ordem.length))).map((o) => o.i);
 }
 
-/** Quantas quedas guardar no máximo (as mais velhas saem primeiro). */
-const MAX_QUEDAS = 4096;
-
-/** O registro das quedas da sessão (o fruto derrubado), como o `Comidos`. */
-export class Quedas implements RegistroQuedas {
-  private readonly porSemente = new Map<number, Array<[number, number, number]>>();
-  private n = 0;
-  /** Muda a cada queda ou esquecimento. */
-  versao = 0;
-
-  get tamanho(): number {
-    return this.n;
-  }
-
+/** O registro das quedas da sessão: o lugar do galho → a fração do ano em que o fruto caiu. */
+export class Quedas extends RegistroPorLugar<number> implements RegistroQuedas {
   /** O fruto (semente, lugar do galho) caiu na fração do ano `fracao`. */
   marcar(semente: number, x: number, z: number, fracao: number): void {
-    if (this.n >= MAX_QUEDAS) this.limpar();
-    const l = this.porSemente.get(semente) ?? [];
-    const i = l.findIndex(([a, b]) => Math.abs(a - x) < 0.02 && Math.abs(b - z) < 0.02);
-    if (i >= 0) l[i][2] = fracao;
-    else {
-      l.push([x, z, fracao]);
-      this.n++;
-    }
-    this.porSemente.set(semente, l);
-    this.versao++;
+    this.guardar(semente, x, z, fracao);
   }
 
   quando(semente: number, x: number, z: number): number | null {
-    if (this.n === 0) return null;
-    const l = this.porSemente.get(semente);
-    if (!l) return null;
-    for (const [a, b, f] of l) if (Math.abs(a - x) < 0.02 && Math.abs(b - z) < 0.02) return f;
-    return null;
-  }
-
-  esquecer(semente: number, x: number, z: number): void {
-    const l = this.porSemente.get(semente);
-    if (!l) return;
-    const i = l.findIndex(([a, b]) => Math.abs(a - x) < 0.02 && Math.abs(b - z) < 0.02);
-    if (i < 0) return;
-    l.splice(i, 1);
-    if (!l.length) this.porSemente.delete(semente);
-    this.n--;
-    this.versao++;
-  }
-
-  limpar(): void {
-    this.porSemente.clear();
-    this.n = 0;
-    this.versao++;
+    return this.buscar(semente, x, z) ?? null;
   }
 }
 
@@ -164,7 +124,7 @@ export function arvoresNaRajada(
   const novas: ArvoreFruto[] = [];
   for (const arv of arvores) {
     if (ja.has(arv.chave)) continue;
-    const t = Math.min(1, Math.max(0, ((arv.x - a.x) * abx + (arv.z - a.z) * abz) / l2));
+    const t = clamp01(((arv.x - a.x) * abx + (arv.z - a.z) * abz) / l2);
     const r = Math.hypot(arv.x - (a.x + abx * t), arv.z - (a.z + abz * t));
     if (r > E3C.raio_sopro_m || r > alcance) continue;
     ja.add(arv.chave);

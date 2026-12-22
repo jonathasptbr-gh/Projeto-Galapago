@@ -3,7 +3,6 @@ import defsJson from '../../dados/necessidades.json';
 import calendario from '../../dados/calendario.json';
 import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
 import {
-  COMIDAS,
   Comidos,
   decidirComer,
   ehToxico,
@@ -12,9 +11,9 @@ import {
   naBeira,
   nomeDoItem,
   procurarNoBuffer,
-  seCome,
 } from '../src/sim/comer';
 import {
+  COMIDAS,
   ESPECIES_FRUTO,
   contagemVazia,
   estadoDoFruto,
@@ -22,6 +21,7 @@ import {
   novosBuffersFruto,
   pontosDoFruto,
   preencherFrutos,
+  seCome,
   sorteiosDoFruto,
   PASSO_FRUTO,
 } from '../src/sim/frutos';
