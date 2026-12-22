@@ -214,7 +214,7 @@ export interface CenarioVivoView {
    * R17 (d): o chão mudou (cratera, aterro): relê a altura das plantas e dos
    * seres no próximo quadro (antes a flor ficava no ar sobre a cratera).
    */
-  chaoMudou(): void;
+  chaoMudou(onde?: { x: number; z: number; raio: number }): void;
   /** B62: a lista de árvores mudou; os esquilos relêem os troncos. */
   troncosMudaram(): void;
   /**
@@ -535,11 +535,24 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     alturas.set(s.id, { x, z, y });
     return y;
   };
-  let chaoPlantas = new WeakMap<Planta, { chao: number; crescer: number; fora: boolean }>();
+  let chaoPlantas = new WeakMap<Planta, { chao: number; crescer: number; fora: boolean; edicao: number }>();
+  /** B72: os lugares em que o relevo mudou desde a última leitura geral; a planta num mais novo que a leitura dela é relida. */
+  const edicoes: { x: number; z: number; raio: number }[] = [];
+  const chaoValido = (p: Planta): boolean => {
+    const a = chaoPlantas.get(p);
+    if (!a) return false;
+    for (; a.edicao < edicoes.length; a.edicao++) {
+      const e = edicoes[a.edicao];
+      if ((p.x - e.x) ** 2 + (p.z - e.z) ** 2 <= e.raio ** 2) return false;
+    }
+    return true;
+  };
   const chaoPlanta = (p: Planta, m: MundoCenaView): { chao: number; crescer: number; fora: boolean } => {
     let a = chaoPlantas.get(p);
-    if (a === undefined) {
-      a = { chao: m.altura(p.x, p.z), crescer: m.grama ? m.grama(p.x, p.z) : 1, fora: m.semPlanta?.(p.x, p.z) ?? false };
+    if (a === undefined || !chaoValido(p)) {
+      a = {
+        chao: m.altura(p.x, p.z), crescer: m.grama ? m.grama(p.x, p.z) : 1, fora: m.semPlanta?.(p.x, p.z) ?? false, edicao: edicoes.length,
+      };
       chaoPlantas.set(p, a);
     }
     return a;
@@ -566,6 +579,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
    * relevo (`chaoMudou`). `true` quando a lista inteira está pronta.
    */
   let versaoPreparo = -1, iPreparo = 0, msPlantas = 0;
+  let relerJa = false;
   const preparo = { quadros: 0, plantas: 0, maiorPorQuadro: 0 };
   const prepararPlantas = (j: JogadorMicro, m: MundoCenaView, orcamentoMs: number): boolean => {
     if (versaoPreparo !== sim.versaoPlantas) {
@@ -579,7 +593,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     let pronta = true;
     for (; iPreparo < lista.length; iPreparo++) {
       const p = lista[iPreparo];
-      if (chaoPlantas.has(p) || (!p.flor && Math.hypot(p.x - j.x, p.z - j.z) > alcance)) continue;
+      if (chaoValido(p) || (!p.flor && Math.hypot(p.x - j.x, p.z - j.z) > alcance)) continue;
       if (feitas > 0 && relogio() >= prazo) { pronta = false; break; }
       chaoPlanta(p, m);
       feitas++;
@@ -724,7 +738,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);
       const tPlantas = relogio();
-      refazerPlantas(j, m, opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
+      refazerPlantas(j, m, relerJa ? Infinity : opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
+      relerJa = false;
       msPlantas = relogio() - tPlantas;
       if (alturas.size > MAX * 4) alturas.clear();
       nf = 0;
@@ -825,9 +840,18 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     chamar(x, z, m, noite) {
       return sim.chamar(x, z, m, noite);
     },
-    chaoMudou() {
-      chaoPlantas = new WeakMap();
+    chaoMudou(onde) {
       alturas.clear();
+      if (onde) {
+        // As poucas plantas dali são relidas no próximo quadro, sem repartir: antes ficavam no ar.
+        edicoes.push(onde);
+        // (com a lista inteira ainda por reler, segue repartido; o segundo selo do quadro não cancela o primeiro)
+        relerJa ||= versaoDesenhada === sim.versaoPlantas;
+      } else {
+        chaoPlantas = new WeakMap();
+        edicoes.length = 0;
+        relerJa = false;
+      }
       versaoDesenhada = -1;
       versaoPreparo = -1;
     },

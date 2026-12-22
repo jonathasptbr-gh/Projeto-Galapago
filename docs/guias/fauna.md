@@ -86,10 +86,11 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 
 - **Voo em arco** (`VooAve`): sobe, atravessa e pousa, acelerando na saída e freando na chegada. O corpo aponta para onde vai: subindo bate as asas, descendo plana.
 - **No chão nunca fica parado:** bica, saltita ou dá uns pulinhos com batida de asa, perto do lugar dele (bloco `ave`). No poleiro, só vira a cabeça.
+- **Árvore que sai ou muda de altura** (`copasMudaram`): quem estava nela voa e passa a viver no chão, ou acompanha a copa.
 - **Bicada dividida** (`BICADA`): parte o corpo inclina, parte a cabeça desce no pescoço. Só a cabeça, ela descolava do corpo.
 - **Espécie pelo bioma** (`AVES`): cada um tem as suas, com ventre claro, asa escura e uma mancha. No chão pousa no alto do capim, senão o capim o cobre.
 
-**Conferir:** teste `r18d_bicada_tamanho.test.ts`.
+**Conferir:** testes `r18d_bicada_tamanho.test.ts` e `b72_relevo_editado.test.ts`.
 
 ## Peixe e sapo
 
@@ -165,7 +166,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
 
-- **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira.
+- **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira. Na cratera e no aterro só as dali são relidas, no mesmo quadro.
 - **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
 **Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.

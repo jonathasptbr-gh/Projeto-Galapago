@@ -244,6 +244,8 @@ export interface Bicho {
   passo: { x: number; z: number } | null;
   /** R18c: o pássaro — o poleiro de casa (`null` no chão), o voo em curso, o salto, a ação no chão e onde ele cisca. */
   casaY: number | null;
+  /** B72: a árvore do poleiro de casa (o centro da copa), ou `null` no chão. */
+  arvore: { x: number; z: number } | null;
   trajeto: VooAve | null;
   salto: SaltoAve | null;
   acao: AcaoAve;
@@ -591,6 +593,7 @@ export class Microfauna {
       if (d.captura === 'agua' && !(rio ? !!aguaDoPeixeNoRio(m, x, z, this.defs) : habitatEm(m, x, z, this.defs) === 'raso')) continue;
       // R18: parte dos pássaros pousa no alto de uma copa perto (na borda, onde se vê).
       let poleiroY: number | null = null;
+      let arvore: Bicho['arvore'] = null;
       if (esp === 'passaro' && d.copa && m.copa && hash2(i, k + j, this.semente ^ (SAL + 8)) < d.copa) {
         const cp = m.copa(x, z, 4);
         if (cp) {
@@ -598,6 +601,7 @@ export class Microfauna {
           x = cp.x + Math.cos(ac) * cp.raio * 0.55;
           z = cp.z + Math.sin(ac) * cp.raio * 0.55;
           poleiroY = cp.topo;
+          arvore = { x: cp.x, z: cp.z };
         }
       }
       const ra = ang(h3);
@@ -611,6 +615,7 @@ export class Microfauna {
       }
       const nb = novoBicho(id, esp, x, z, refX, refZ, hash2(i, k + j, this.semente ^ (SAL + 7)), false);
       nb.poleiroY = nb.casaY = poleiroY;
+      nb.arvore = arvore;
       if (rio) nb.corrente = m.corrente?.(x, z) ?? rio.cor;
       out.push(nb);
     }
@@ -908,6 +913,37 @@ export class Microfauna {
     this.iniciarVoo(b, b.fugaX, b.fugaZ, null, d.fuga_ms);
   }
 
+  /**
+   * B72: a lista de árvores mudou (cratera, aterro, troca de janela). O pássaro
+   * da árvore que saiu voa e passa a ter o lugar dele no chão; o da que subiu ou
+   * desceu com o relevo acompanha a copa.
+   */
+  copasMudaram(m: MundoMicro): void {
+    if (!m.copa) return;
+    const copa = m.copa.bind(m);
+    for (const b of this.bichos.values()) {
+      if (b.esp !== 'passaro') continue;
+      const casa = b.arvore;
+      /** A altura do pouso em (x, z): no poleiro de casa, ou dentro da copa em que se abrigou. */
+      const pouso = (x: number, z: number): number | null => {
+        if (casa && Math.hypot(x - b.casaX, z - b.casaZ) < 0.15) return copa(casa.x, casa.z, 0.05)?.topo ?? null;
+        const c = copa(x, z, 0.05);
+        return c ? c.topo + ABRIGO_NA_COPA_M : null;
+      };
+      if (b.trajeto && b.trajeto.paraY !== null) b.trajeto.paraY = pouso(b.trajeto.ex, b.trajeto.ez);
+      const antes = b.poleiroY;
+      if (antes !== null) b.poleiroY = pouso(b.x, b.z);
+      if (casa) {
+        b.casaY = copa(casa.x, casa.z, 0.05)?.topo ?? null;
+        if (b.casaY === null) b.arvore = null;
+      }
+      if (antes !== null && b.poleiroY === null && b.estado === 'livre') {
+        b.poleiroY = antes;
+        this.voar(b, casa?.x ?? b.x, casa?.z ?? b.z);
+      }
+    }
+  }
+
   /** R18c: começa um voo em arco do pássaro até `(ex, ez)`, pousando a `paraY` (`null`: o chão), a `ms` m/s. */
   private iniciarVoo(b: Bicho, ex: number, ez: number, paraY: number | null, ms: number): void {
     const A = this.defs.ave;
@@ -1113,7 +1149,7 @@ export class Microfauna {
       if (cp) {
         b.fugaX = cp.x;
         b.fugaZ = cp.z;
-        this.iniciarVoo(b, cp.x, cp.z, cp.topo + 0.6, A.volta_ms);
+        this.iniciarVoo(b, cp.x, cp.z, cp.topo + ABRIGO_NA_COPA_M, A.volta_ms);
       } else {
         const a = b.fase * Math.PI * 2;
         b.fugaX = b.x + Math.cos(a) * A.abrigo_longe_m;
@@ -1232,7 +1268,7 @@ export function novoBicho(id: string, esp: EspecieMicro, x: number, z: number, r
     id, esp, casaX: x, casaZ: z, x, z, voo: 0, estado: 'livre', refX, refZ, seguroS: 0, fase, teste, buraco: esp === 'rato',
     der: esp === 'insetos' || esp === 'cigarra' ? novaDeriva() : null, poleiroY: null, fugaX: null, fugaZ: null, fugaAberta: false,
     rumo: fase * Math.PI * 2, fora: false, confiaS: 0, pausaS: 0, passo: null,
-    casaY: null, trajeto: null, salto: null, acao: 'parado', acaoS: 0.3 + fase, passos: 0, nAcao: 0, ancX: x, ancZ: z,
+    casaY: null, arvore: null, trajeto: null, salto: null, acao: 'parado', acaoS: 0.3 + fase, passos: 0, nAcao: 0, ancX: x, ancZ: z,
     abrigo: false, limiar: limiarDoBicho(fase), alfa: 1, corrente: null,
   };
 }
@@ -1253,6 +1289,9 @@ function nascerAbrigado(b: Bicho): void {
   b.z = b.refZ;
   b.poleiroY = null;
 }
+
+/** R18c: quanto acima do começo da copa o pássaro some ao se abrigar (m). */
+const ABRIGO_NA_COPA_M = 0.6;
 
 /** R18c: um sorteio fixo (0–1) do bicho ou do ser do cenário para a `n`-ésima escolha (sem `Math.random`). */
 export function sorteioDoBicho(fase: number, n: number, sal = 0): number {

@@ -120,6 +120,7 @@ import {
   removerArvoresDasCrateras,
   type CampoEditavel,
   type EdicaoRelevo,
+  contribuicao,
 } from './sim/mapa/edicao_relevo';
 import { aguaFixaEm } from './sim/mapa/relevo';
 import {
@@ -300,6 +301,11 @@ export function limparCrateraDaJanela(
   removerArvoresDasCrateras(vegetacao, crs);
   mundo?.removerArvores(saem.map((a) => ({ x: Math.floor(a.x - mapa.origem[0]), y: Math.floor(a.z - mapa.origem[1]) })));
   return saem.length;
+}
+
+/** B72: o selo mexe no chão de alguma árvore da lista (as copas dela são refeitas com a altura nova)? */
+export function seloMoveArvore(vegetacao: { arvores: readonly { x: number; z: number }[] }, selo: EdicaoRelevo): boolean {
+  return vegetacao.arvores.some((a) => contribuicao(selo, a.x, a.z) !== 0);
 }
 
 /**

@@ -123,6 +123,7 @@ import {
   alturaDoLeito,
   aguaSobreSelo,
   limparCrateraDaJanela,
+  seloMoveArvore,
 } from './mundo_chunks';
 import {
   linhaPainelStreaming,
@@ -1847,6 +1848,7 @@ const copasDoFogo = new CopasDoFogo<CopaParticula>();
 function definirCopasJunto(lista: readonly CopaParticula[]): void {
   copasCenario = lista;
   cenarioVivo?.troncosMudaram();
+  microfauna?.sim.copasMudaram(mundoMicro);
   // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
   const inteiras = copasDoFogo.definir(lista, fogo);
   particulas?.definirCopas(inteiras);
@@ -2950,14 +2952,16 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   }
   // Cratera: o fundo perde as árvores (lista, colisão, alvos e partículas);
   // grama, sub-bosque e o chão de terra vêm do campo, nos chunks refeitos.
+  const veg = cenaJanela.vegetacao;
+  // B72: a árvore no relevo que subiu ou desceu leva a copa e o pé junto (e a que sai, também conta).
+  const copasVelhas = seloMoveArvore(veg, selo);
   if (selo.altura < 0) {
-    const veg = cenaJanela.vegetacao;
     if (limparCrateraDaJanela(m, veg, mundo, selo) > 0) {
       refazerAlvos(m, veg);
-      definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
     }
     for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, selo);
   }
+  if (copasVelhas) definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
   const solto = { ...selo, raio: raioSoltura(selo) + FAIXA_AGUA };
   const temAgua = celulasDoSelo(solto).some(([x, z]) => m.celulas[z - m.origem[1]]?.[x - m.origem[0]] === '~');
@@ -2966,7 +2970,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const sujos = chunksDoSelo(temAgua ? solto : selo);
   const refeitos = cenaJanela.refazerChunks(sujos, outras);
   // R17 (d): as flores do cenário vivo relêem o chão (não ficam no ar), e os bichos parados também.
-  cenarioVivo?.chaoMudou();
+  cenarioVivo?.chaoMudou({ x: selo.x, z: selo.z, raio: selo.raio + 1 });
   microfauna?.chaoMudou();
   nuvemCratera.simulacao.emitir({
     x: selo.x, z: selo.z, raio: selo.raio, agua: nivelNuvem !== null,
