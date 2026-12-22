@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { FAIXA_TRECHO_GRAMA, gramaDosChunks, repartir, TRECHOS_GRAMA } from '../src/sim/mapa/grama_chunk';
 import { LADO_BALDE_GRAMA, type LoteGrama } from '../src/sim/grama_lote';
@@ -21,8 +21,16 @@ import {
   SOBE_BEIRA,
 } from '../src/grama_view';
 import { volumeDeRecorte } from '../src/recorte_chunks';
+import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { lerGrama } from '../src/sim/vegetacao';
 import superficieJson from '../src/data/superficie.json';
+
+/** O uniforme dos sopros das plantas baixas (o MESMO de todos os sistemas) com um sopro vivo ou nenhum. */
+function ligarSopro(sis: ReturnType<typeof criarSistemaGrama>, vivo: boolean): void {
+  (sis.uniforms.uSoproBaixo.value as Float32Array).fill(0);
+  if (vivo) (sis.uniforms.uSoproBaixo.value as Float32Array).set([0, 0, 1, 0, 0.2, 2.2, 5.5, 0]);
+}
+afterEach(() => ligarSopro(criarSistemaGrama({}, superficieJson), false));
 
 /** Um lote sintético: instâncias numeradas (`m[0]` = ordem de chegada) nas posições dadas. */
 function loteSintetico(pos: Array<[number, number, number]>): LoteGrama {
@@ -165,8 +173,25 @@ describe('L2.1/C7 — formas e caixa real', () => {
     expect(conjunto(pontosBeira())).toEqual(vertices(geometriaBeira()));
   });
 
-  it('todo vértice em repouso + a folga do shader cabe na caixa real do seu sub-balde', () => {
+  /** O quanto o sopro do pulo pode levar a ponta da instância `i` (o teto da `soproPonta`, com a altura que o shader usa). */
+  const alcanceDoSopro = (nome: string, m: Float32Array, tons: Float32Array, i: number, alto: number): number => {
+    const h = Math.hypot(m[i * 16 + 4], m[i * 16 + 5], m[i * 16 + 6]);
+    // Um sopro bem mais forte que o do pulo: a ponta encosta no teto (sem passar dele).
+    const ponta = (altura: number): number => {
+      const s = soproBaixoNaPonta([1, 0, 1, 0, 0.5, 40, 5.5, 0], 0, 0, altura);
+      return Math.hypot(s.x, s.z);
+    };
+    if (nome === 'flores') return ponta(1.5 * h);
+    if (nome !== 'beira') return ponta(h * alto);
+    // Junco (coluna 0), par cruzado, copa deitada do arbusto (altura 1, peso 0,6) e o plano da água (parado).
+    const col = tons[i * 3], tampa = col >= 0.5 && tons[i * 3 + 2] > 0.5;
+    if (tampa) return 0.6 * ponta(1);
+    return col >= 1.5 && col <= 5.5 ? 0 : ponta(Math.max(h, 0.05));
+  };
+
+  it.each([false, true])('todo vértice em repouso + a folga do shader cabe na caixa real do seu sub-balde (sopro do pulo: %s)', (comSopro) => {
     const sis = criarSistemaGrama({}, superficieJson);
+    ligarSopro(sis, comSopro);
     const larg = lerGrama(superficieJson).largura;
     const formas = { cartoes: pontosCartao(), tufos: pontosCerdas(larg), flores: pontosFlor() };
     const caixa = new THREE.Box3();
@@ -176,6 +201,7 @@ describe('L2.1/C7 — formas e caixa real', () => {
     let medidos = 0;
     let pior = Infinity;
     let beiras = 0;
+    let maiorSopro = 0;
     const lotes = gramaDosChunks(lista, 42);
     for (const [alto, largo] of [[0.8, 1.5], [1.5, 3]]) {
       sis.uniforms.uGramaAltura.value = alto;
@@ -210,12 +236,14 @@ describe('L2.1/C7 — formas e caixa real', () => {
               }
               const sx = nome === 'tufos' ? largo : 1;
               const sy = nome === 'cartoes' || nome === 'tufos' ? alto : 1;
+              const sopro = comSopro ? alcanceDoSopro(nome, m, lote.tonsBeira, i, alto) : 0;
+              if (nome === 'beira') maiorSopro = Math.max(maiorSopro, sopro);
               const v = new THREE.Vector3();
               const mat = new THREE.Matrix4().fromArray(m, i * 16);
               for (let k = 0; k < np; k++) {
                 v.set(p[k * 3] * sx, p[k * 3 + 1] * sy, p[k * 3 + 2] * sx).applyMatrix4(mat);
                 const w = v.toArray();
-                for (let a = 0; a < 3; a++) pior = Math.min(pior, w[a] - lo[a], hi[a] - w[a]);
+                for (let a = 0; a < 3; a++) pior = Math.min(pior, w[a] - sopro - lo[a], hi[a] - w[a] - sopro);
                 medidos++;
               }
             }
@@ -225,13 +253,15 @@ describe('L2.1/C7 — formas e caixa real', () => {
     }
     expect(medidos).toBeGreaterThan(10000);
     expect(beiras).toBeGreaterThan(0);
+    // O junco anda mais que 0,9 u no sopro: mais que todo o resto da folga.
+    if (comSopro) expect(maiorSopro).toBeGreaterThan(0.9);
     // A menor sobra (u) entre um vértice e a caixa, já descontada a folga do shader.
     expect(pior).toBeGreaterThanOrEqual(0);
   }, 60_000);
 });
 
 describe('L2.1 — a vista', () => {
-  it('a caixa do recorte só é refeita quando a altura ou a largura do estilo muda', () => {
+  it('a caixa do recorte só é refeita quando a altura ou a largura do estilo muda, ou o sopro começa ou acaba', () => {
     const sis = criarSistemaGrama({}, superficieJson);
     const [{ cx, cz, lote }] = gramaDosChunks([[-2, -2]], 20261130);
     const m = sis.malhas(lote, [cx * 16, cz * 16]);
@@ -257,6 +287,16 @@ describe('L2.1 — a vista', () => {
       }
       sis.uniforms.uGramaAltura.value = 1;
       sis.uniforms.uGramaLargura.value = 1;
+      const parada = caixa().clone();
+      for (const vivo of [true, false]) {
+        refeita.mockClear();
+        ligarSopro(sis, vivo);
+        malha.intersectsFrustum(vista);
+        malha.intersectsFrustum(vista);
+        expect(refeita).toHaveBeenCalledTimes(1);
+        expect(caixa().equals(parada)).toBe(!vivo);
+        expect(caixa().containsBox(parada)).toBe(true);
+      }
     }
   });
 

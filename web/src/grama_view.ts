@@ -12,6 +12,7 @@ import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
+import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
 import { UNIFORME_SOPRO_BAIXO } from './flora_vento';
 import { ALTURA, LARGURA } from './sim/natureza';
 import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
@@ -1378,7 +1379,8 @@ const FOLGA_CONTA = 0.05;
  * para o y). Cartão e cerda: vento (teto do capim), passagem
  * (`ABRE_PASSAGEM.capim` × |passada| ≤ 1) e trilha (`DESLOCA_TRILHA`, que
  * `empurraBaixo` não passa). Beira: vento e passagem do maior porte e o
- * `BOIA_VIES` (o vértice anda no raio da câmera). Flor: só o vento.
+ * `BOIA_VIES` (o vértice anda no raio da câmera). Flor: só o vento. O sopro do
+ * pulo depende da altura da planta e entra à parte (`folgaDoSopro`).
  */
 export const FOLGA_DINAMICA: Record<(typeof CAMADAS_GRAMA)[number], number> = {
   cartoes: PORTES.capim.teto + ABRE_PASSAGEM.capim + DESLOCA_TRILHA + FOLGA_CONTA,
@@ -1393,6 +1395,32 @@ export const FOLGA_DINAMICA: Record<(typeof CAMADAS_GRAMA)[number], number> = {
 /** A beira deitada sobe com a cheia (`uBeiraCheia` ≤ `CHEIA_MAX`) e balança 4 mm. */
 export const SOBE_BEIRA = CHEIA_MAX + 0.004;
 
+/** Altura do ponto mais alto da forma em repouso sobre a altura que o shader dá à `soproPonta`. */
+const TOPO_SOBRE_ALTURA: Record<(typeof CAMADAS_GRAMA)[number], number> = {
+  cartoes: Math.cos(CARTAO_INCLINA),
+  tufos: Math.max(...CERDA_ALTURA),
+  flores: 1.4 / 1.5,
+  beira: 1,
+};
+
+/**
+ * B38/B50f: o teto do sopro do pulo na ponta (`soproPonta`: `SOPRO_PONTA_TETO` ×
+ * a altura efetiva) da planta mais alta do balde. A altura sai da parte y da
+ * extensão, sem passar por baixo: a planta pendida soma os três eixos. A
+ * beira tem no mínimo a copa deitada do arbusto (altura 1, peso 0,6). Só com
+ * um sopro vivo (`soprando`): sem ele a caixa não carrega essa folga, que
+ * poria 6 a 9 % a mais de grama fora da tela no desenho de todo quadro.
+ */
+function folgaDoSopro(ext: ArrayLike<number>, camada: (typeof CAMADAS_GRAMA)[number], alto: number): number {
+  let h2 = 0;
+  for (let a = 0; a < 3; a++) h2 += Math.max(-ext[a * 6 + 4], ext[a * 6 + 5]) ** 2;
+  const h = Math.max((alto * Math.sqrt(h2)) / TOPO_SOBRE_ALTURA[camada], 0.05);
+  return SOPRO_PONTA_TETO * Math.max(alturaDoSopro(h), camada === 'beira' ? 0.6 : 0);
+}
+
+/** Há sopro vivo nas plantas baixas? (`uSoproBaixo`: os vivos vêm primeiro, a força é o 6º número.) */
+const soprando = (uniforms: Record<string, THREE.IUniform>): boolean => (uniforms.uSoproBaixo.value as Float32Array)[5] > 0;
+
 /** Rascunho de `caixaRealDaGrama`. */
 const _caixaLo = new Float64Array(3);
 const _caixaHi = new Float64Array(3);
@@ -1400,7 +1428,8 @@ const _caixaHi = new Float64Array(3);
 /**
  * A caixa real (C7) de uma camada num balde: a extensão do Worker com a escala
  * do estilo de agora (a cerda alarga com `uGramaLargura`; cartão e cerda
- * crescem com `uGramaAltura`) e a `FOLGA_DINAMICA`. Escreve em `alvo`.
+ * crescem com `uGramaAltura`), a `FOLGA_DINAMICA` e, com um sopro do pulo vivo,
+ * a `folgaDoSopro`. Escreve em `alvo`.
  */
 export function caixaRealDaGrama(
   ext: ArrayLike<number>,
@@ -1410,7 +1439,7 @@ export function caixaRealDaGrama(
 ): THREE.Box3 {
   const alto = camada === 'cartoes' || camada === 'tufos' ? Math.max(0, uniforms.uGramaAltura.value as number) : 1;
   const largo = camada === 'tufos' ? Math.max(0, uniforms.uGramaLargura.value as number) : 1;
-  const folga = FOLGA_DINAMICA[camada];
+  const folga = FOLGA_DINAMICA[camada] + (soprando(uniforms) ? folgaDoSopro(ext, camada, alto) : 0);
   const cima = camada === 'beira' ? SOBE_BEIRA : 0;
   const lo = _caixaLo;
   const hi = _caixaHi;
@@ -1948,15 +1977,18 @@ export function criarSistemaGrama(
           ? baldes.extensao.subarray((indiceCamada * nBaldes + b) * EXTENSAO_POR_BALDE, (indiceCamada * nBaldes + b + 1) * EXTENSAO_POR_BALDE)
           : null;
         const caixaReal = new THREE.Box3();
-        // A caixa vale enquanto a altura e a largura do estilo (os uniforms que
-        // ela lê) forem as com que foi feita: o recorte a pede a cada quadro.
+        // A caixa vale enquanto a altura, a largura do estilo e haver sopro (o
+        // que ela lê) forem os com que foi feita: o recorte a pede a cada quadro.
         let altoFeito = Number.NaN;
         let largoFeito = Number.NaN;
+        let sopraFeito = false;
         const caixaDoRecorte = (): THREE.Box3 => {
           if (!real) return formas.caixa;
           const alto = uniforms.uGramaAltura.value as number;
           const largo = uniforms.uGramaLargura.value as number;
-          if (alto !== altoFeito || largo !== largoFeito) {
+          const sopra = soprando(uniforms);
+          if (alto !== altoFeito || largo !== largoFeito || sopra !== sopraFeito) {
+            sopraFeito = sopra;
             altoFeito = alto;
             largoFeito = largo;
             caixaRealDaGrama(real, nome, uniforms, caixaReal);

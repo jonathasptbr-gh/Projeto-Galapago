@@ -8,7 +8,8 @@
  * aplicada aos vértices da sua geometria (no junco, o segundo plano
  * decodificado do canal b, como o shader faz). A vista soma a escala do
  * estilo (`uGramaLargura`/`uGramaAltura`) e a folga dinâmica (vento,
- * passagem, trilha, cheia), que não são da instância.
+ * passagem, trilha, cheia e, com ele vivo, o sopro do pulo), que não são da
+ * instância.
  *
  * Por eixo `a` (x, y, z), 6 números: o mínimo e o máximo da posição da
  * instância (`t`), da parte que vem das colunas x e z locais (`h`, escala

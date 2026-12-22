@@ -16,7 +16,8 @@ mudam), e a caixa é a **real** de cada camada — o Worker
 mede a forma em repouso de cada instância
 ([`grama_caixas.ts`](../../web/src/sim/grama_caixas.ts), com o 2º plano do
 junco) e a vista soma a escala do estilo e a folga do que o shader mexe
-(vento, passagem, trilha, cheia). A folga fixa de 1,5 u não cobria o cartão
+(vento, passagem, trilha, cheia e, só enquanto um sopro do pulo vive, o sopro:
+até 0,85 da altura da planta). A folga fixa de 1,5 u não cobria o cartão
 grande da beira com vento e passagem. A densidade e o desenho não mudam.
 L2.3: o estilo estático do cartão e da cerda (mancha, clareira e o sorteio
 de quem some nela) vem pronto do lote no atributo `aEstilo`
