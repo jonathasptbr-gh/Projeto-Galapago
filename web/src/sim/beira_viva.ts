@@ -313,6 +313,7 @@ export function beiraAnda(subida: number, inclinacao: number): number {
  * Deslocamento da linha no ponto e no tempo: ondulação menos micro-relevo,
  * pela inclinação. `t` ou `onda` indefinidos = nível médio (só o micro-relevo).
  * Espelho do GLSL de `agua_relevo_view` (`bvAnda`).
+ * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
  */
 export function deslocamentoDaBeira(x: number, z: number, r: ReceitaBeira, t?: number, onda?: OndaBeira): number {
   const sobe = t === undefined || !onda ? 0 : ondulacaoEm(x, z, t, r.fator, onda);

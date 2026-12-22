@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Gate do commit: guardião documental + testes das ferramentas e da
-# simulação + build.
+# Gate do commit: guardiões dos docs e do código + testes das ferramentas e
+# da simulação + build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Node do CI (.nvmrc): o último bit do Float64 das funções `Math.*` muda
@@ -22,6 +22,7 @@ if [ -n "$quer" ] && [ "$tem" != "$quer" ]; then
   fi
 fi
 tools/docs.sh
+node tools/codigo.mjs
 # O docs.test.mjs já rodou no docs.sh.
 ferramentas=()
 for f in tools/*.test.mjs; do

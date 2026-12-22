@@ -112,7 +112,10 @@ export function normalDoVertice(c: CampoNiveis, x: number, z: number): NormalNiv
     (c.base[i + stride] - c.base[i - stride]) * k);
 }
 
-/** Normal GEOMÉTRICA do triângulo; não confundir com a normal suave da luz. */
+/**
+ * Normal GEOMÉTRICA do triângulo; não confundir com a normal suave da luz.
+ * @soTeste a normal geométrica que confere a altura e a inclinação da malha.
+ */
 export function normalEm(c: CampoNiveis, x: number, z: number): NormalNivel {
   const { ids } = triangulo(c, x, z);
   const [a, m, d] = ids;

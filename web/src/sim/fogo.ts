@@ -162,6 +162,7 @@ interface ParCamada {
 /**
  * Ficha de combustível da célula pelo bioma de habitat e pela vegetação dela
  * (espécie da árvore, se houver, e sub-bosque). Pura.
+ * @soTeste monta célula de fogo a célula nos testes; o jogo grava as fichas por `fichaDaCelulaMesclada`.
  */
 export function fichaDaCelula(
   bioma: BiomaFogo,

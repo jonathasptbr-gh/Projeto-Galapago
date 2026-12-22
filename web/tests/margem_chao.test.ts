@@ -8,7 +8,8 @@ import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { COR_TERRA_MOLHADA, criarMaterialRelevo } from '../src/relevo_view';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacaoDaJanela } from '../src/mundo_chunks';
-import { planejarFlora, type FloraAsset } from '../src/flora_detalhada';
+import type { FloraAsset } from '../src/flora_detalhada';
+import { planejarFlora } from '../src/sim/flora_plano';
 import floraJson from '../public/data/flora.json';
 import { compilar } from './apoio/shader';
 

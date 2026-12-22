@@ -26,7 +26,7 @@ export const FAIXA_JUNCO = {
   /**
    * Largura da faixa (u da touceira até a escuridão sumir). B43 (operador,
    * 2026-12-17): 0,9 u (era 1,2). Com a `forca`, a faixa A, escolhida no teste
-   * guiado do T1 e fixa no T1b (saiu o botão FAIXA DO JUNCO).
+   * guiado do T1.
    */
   largura: 0.9,
   /** Quanto a faixa escurece a água junto da touceira (0–1). */
@@ -127,7 +127,10 @@ const altas = porLadrilho((x0, z0, x1, z1, semente) => plantasDaBeiraDoRelevo(x0
   .map((p) => ({ x: p.x, z: p.z })));
 const pesPorLadrilho = porLadrilho((x0, z0, x1, z1, semente) => pesDeJunco(cartoesDaBeira(juncosDaBeiraDoRelevo(x0, z0, x1, z1, semente))));
 
-/** Quantos ladrilhos de junco já saíram do mundo (os repetidos vêm da memória) — medição. */
+/**
+ * Quantos ladrilhos de junco já saíram do mundo (os repetidos vêm da memória) — medição.
+ * @soTeste conta as leituras, para provar que o ladrilho repetido vem da memória.
+ */
 export function ladrilhosDeJuncoLidos(): number {
   return pesPorLadrilho.conta.lidos;
 }

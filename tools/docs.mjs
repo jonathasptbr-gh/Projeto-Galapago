@@ -256,6 +256,21 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
     });
   }
 
+  // DECISAO: a chave que espera o operador cita uma linha viva do roadmap.
+  const roteiro = arquivos.get('docs/ROADMAP.md') ?? '';
+  const vivas = new Set([...semBlocos(roteiro).matchAll(/^\|\s*(?:\*\*)?([A-Z]+\d+[a-z]?)(?:\*\*)?\s*\|/gm)].map(m => m[1]));
+  for (const m of (secao(roteiro, 'Decisões pendentes') ?? '').matchAll(/^\d+\.\s+\*\*(.+?):?\*\*/gm)) vivas.add(m[1]);
+  for (const [arquivo, texto] of codigo) {
+    if (!arquivo.startsWith('web/src/')) continue;
+    // O nome pode quebrar entre duas linhas do comentário.
+    for (const m of texto.matchAll(/\[decisão:([^\]]*)\]/g)) {
+      const nome = m[1].replace(/\n\s*\*?/g, ' ').replace(/\s+/g, ' ').trim();
+      if (nome === '…' || vivas.has(nome)) continue;
+      erro('DECISAO', arquivo, texto.slice(0, m.index).split('\n').length,
+        `a chave espera a decisão "${nome}", que não está no roadmap (número da linha ou título em §Decisões pendentes): decidida, tire a chave e o caminho que perdeu; senão, cite a linha certa`);
+    }
+  }
+
   // Modo estrito: LINHA, DIARIO, TITULO e IDENT.
   let palavras = null;
   const existeNoCorpus = nome => {

@@ -7,7 +7,7 @@
  * partir do lado oposto à chegada dos rios (onde a margem é aberta, não uma
  * nesga entre rio e afluente) e aceita a primeira célula baixa, plana (3×3
  * estável), seca e a 6+ células de qualquer rio. Puro e determinístico; é o
- * selo que o `ChunkManager` usa para abrir a primeira janela.
+ * selo que `mundo_chunks` usa para abrir a primeira janela.
  */
 
 import { SEMENTE_MUNDO, declive, elevacao, nivelDeJogo, pesosBioma, rotuloBioma, umidade } from './campo';

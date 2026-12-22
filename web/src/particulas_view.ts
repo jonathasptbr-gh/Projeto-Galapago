@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { EstadoClima } from './sim/clima';
 import type { EstadoTempo } from './sim/tempo';
-import { GradeCopas, coberturaDeCopa } from './sim/cobertura_copa';
+import { GradeCopas } from './sim/cobertura_copa';
 import { distribuirFolhas, type CopaDaFolha } from './sim/folhas_queda';
 import { fracao, numero, texto } from './sim/cfg';
 import { clamp, clamp01, sorteio } from './sim/rng';
@@ -16,8 +16,8 @@ import { clamp, clamp01, sorteio } from './sim/rng';
  *
  * Quem decide a intensidade é o clima (`sim/clima.ts`): chuva pela precipitação
  * líquida, neve pela precipitação sólida, folhas pela estação e pelo vento. O
- * desenho NÃO decide regra: as funções puras abaixo (`intensidadesDe`,
- * `coberturaDeCopa`) são testáveis sem WebGL.
+ * desenho NÃO decide regra: a função pura abaixo (`intensidadesDe`) e a da
+ * copa (`sim/cobertura_copa`) são testáveis sem WebGL.
  *
  * O tempo das partículas é o RELÓGIO DE APRESENTAÇÃO, não o relógio do jogo:
  * a 1000× a chuva continua caindo como chuva, em vez de virar risco.
@@ -81,9 +81,6 @@ interface Norm {
   };
   qualidade: { fpsBaixo: number; fpsAlto: number; espera: number; escalaBaixa: number };
 }
-
-/** 1 = debaixo da copa; 0 = céu aberto. `lista` em unidades locais da cena (a regra mora em `sim/cobertura_copa`). */
-export { coberturaDeCopa };
 
 /**
  * Quanto de cada sistema desenhar (0–1) a partir do clima e da estação.

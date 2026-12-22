@@ -526,6 +526,7 @@ function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, 
 /**
  * Fator 0..1 da grama pela distância à água na área (`undefined` sem água
  * perto). Ver `margemDaGramaNaArea`.
+ * @soTeste mostra só o fator da água que `margemDaGramaNaArea` calcula com o resto.
  */
 export function pertoDaAguaNaArea(
   x0: number,
@@ -914,7 +915,10 @@ export function repartir(
   });
 }
 
-/** O lote de grama de um chunk só (`gramaDosChunks` com um elemento). */
+/**
+ * O lote de grama de um chunk só (`gramaDosChunks` com um elemento).
+ * @soTeste um chunk só, para comparar com o lote que o jogo gera.
+ */
 export function gramaDoChunk(
   cx: number,
   cz: number,

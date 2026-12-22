@@ -14,7 +14,7 @@
  * `aBase`); o fruto no chão (`aBase.w = 0`) fica parado.
  *
  * E3c: o maduro comível tem DESTAQUE (`aDestaque`, do `sim/frutos`): mais
- * saturado e com um contorno claro leve (`GLSL_DESTAQUE`), no mesmo material e
+ * saturado e com um contorno claro leve (`GLSL_DESTAQUE_FRAGMENTO`), no mesmo material e
  * no mesmo passe; `UNIFORME_DESTAQUE` liga e desliga para comparar. O balanço
  * (`balancarArvores`) derruba frutos maduros das árvores perto: a queda vai ao
  * registro `QUEDAS` e a camada da árvore refaz na hora.

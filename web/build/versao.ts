@@ -21,6 +21,7 @@ export const FORA_DO_BUILD = [
   'tests',
   'bench',
   'README.md',
+  'knip.json',
   'playwright.config.mjs',
   'vitest.config.ts',
   'vitest.bench.config.ts',

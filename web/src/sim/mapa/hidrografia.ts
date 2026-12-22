@@ -16,8 +16,6 @@
  * unidades de mundo, passada por `relevo.ts` para não haver ciclo). A MESMA
  * consulta corta o leito na malha, informa o nível fixo à grade da água e dá
  * os dados de habitat (`hidroEm`): distância à água, tipo e umidade.
- *
- * Substitui os selos de 128 células da T5 (`agua_selo.ts`, removido).
  */
 
 import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
@@ -236,9 +234,11 @@ const MARGEM_LAGO = 0.93;
  * entrar no destino, numa transição de `FOZ_TRANSICAO` células, em vez de
  * chegar em canal de largura constante e virar canto reto na margem. A taxa
  * máxima (2·alarga/transição na lâmina) fica abaixo de 1: a margem abre em
- * trombeta côncava, não em bolha. Afluente: boca menor no rio principal.
+ * curva côncava, não em bolha. O afluente alarga um pouco
+ * mais no rio principal, em transição mais curta.
+ *
+ * N4: a boca no lago só abre de leve: quem a desenha é o delta (`DeltaFoz`).
  */
-/** N4: a boca no lago só abre de leve (era 1,1, a "trombeta"): quem a desenha é o delta (`DeltaFoz`). */
 const FOZ_ALARGA = 0.35;
 const FOZ_TRANSICAO = 10;
 /**
@@ -283,6 +283,7 @@ let caches = new Map<number, Map<number, Bacia>>();
  * Esquece todas as bacias (e, com elas, as memórias presas a cada rio e
  * lago), a de `aguaEm` e a última vizinhança consultada. Para teste: a
  * água tem de dar o mesmo com o cache frio ou quente.
+ * @soTeste esfria o cache para provar que a água é a mesma fria ou quente.
  */
 export function esquecerBacias(): void {
   trocarMemoriaHidro();
@@ -2384,7 +2385,10 @@ function comoArco(l: Float64Array): LagoaArco {
   return { cx: l[0], cz: l[1], raio: l[2], rumo: l[3], meioAngulo: l[4], meia: l[5], ligada: l[10] };
 }
 
-/** N5: as lagoas da várzea do rio `r`. */
+/**
+ * N5: as lagoas da várzea do rio `r`.
+ * @soTeste mostra as lagoas que `aguaEm` usa por dentro, para conferir a forma delas.
+ */
 export function lagoasDaVarzea(r: Rio, semente: number, base: BaseRelevo): LagoaArco[] {
   return lagoasDoRio(r, semente, base).map(comoArco);
 }
@@ -2399,7 +2403,10 @@ function noAlcanceDoLago(b: Bacia, r: number): boolean {
   return r < b.raioLago * (RELEVO_LAGO + 0.6);
 }
 
-/** N5: as lagoas do banhado do lago `b`. */
+/**
+ * N5: as lagoas do banhado do lago `b`.
+ * @soTeste mostra as lagoas que `aguaEm` usa por dentro, para conferir a forma delas.
+ */
 export function lagoasDoBanhado(b: Bacia, semente: number, base: BaseRelevo): LagoaArco[] {
   const alcance = alcanceDoBanhado(b);
   const out: LagoaArco[] = [];
@@ -2773,7 +2780,10 @@ const MEMO_AGUA_GERACAO = 65_536;
 let memoAgua: { semente: number; nova: Map<number, ResultadoAgua>; velha: Map<number, ResultadoAgua> } =
   { semente: 0, nova: new Map(), velha: new Map() };
 
-/** Liga e desliga a memória de `aguaEm`, sem esvaziá-la (teste: janelas iguais com e sem). */
+/**
+ * Liga e desliga a memória de `aguaEm`, sem esvaziá-la (teste: janelas iguais com e sem).
+ * @soTeste desliga a memória para provar que ela não muda a água.
+ */
 export function memoriaDaAgua(ligada: boolean): void {
   memoriaAguaLigada = ligada;
 }

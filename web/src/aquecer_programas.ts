@@ -44,12 +44,18 @@ export function registrarAquecimento(nome: string, preparo: PreparoAquecimento):
   registrados.set(nome, preparo);
 }
 
-/** Tira uma preparação (o dono foi descartado). */
+/**
+ * Tira uma preparação (o dono foi descartado).
+ * @soTeste os testes tiram do registro o que eles mesmos puseram.
+ */
 export function soltarAquecimento(nome: string): void {
   registrados.delete(nome);
 }
 
-/** Os nomes registrados (teste e log do boot). */
+/**
+ * Os nomes registrados.
+ * @soTeste os testes conferem quem se registrou para o aquecimento.
+ */
 export function aquecimentosRegistrados(): string[] {
   return [...registrados.keys()];
 }

@@ -51,7 +51,10 @@ export interface ChunkCoord {
   cz: number;
 }
 
-/** Chunk que contém a célula de mundo `(x, z)`. */
+/**
+ * Chunk que contém a célula de mundo `(x, z)`.
+ * @soTeste acha o chunk de um lugar escolhido pelo teste.
+ */
 export function chunkDeCelula(x: number, z: number): ChunkCoord {
   return { cx: Math.floor(x / TAMANHO_CHUNK), cz: Math.floor(z / TAMANHO_CHUNK) };
 }
@@ -100,7 +103,10 @@ export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUN
   return { cx, cz, nivel, bioma, pesos };
 }
 
-/** Valor de uma célula de mundo do chunk; lança erro fora dele. */
+/**
+ * Valor de uma célula de mundo do chunk; lança erro fora dele.
+ * @soTeste lê uma célula do chunk para comparar com a regra pura.
+ */
 export function valorConteudo(chunk: ChunkMapa, x: number, z: number): ValorMapa {
   exigirInteiro(x, 'x');
   exigirInteiro(z, 'z');
@@ -125,7 +131,10 @@ function fnv1a(bytes: Uint8Array, inicial: number): number {
   return hash;
 }
 
-/** Hash FNV-1a dos arrays do chunk (nível, bioma e pesos). */
+/**
+ * Hash FNV-1a dos arrays do chunk (nível, bioma e pesos).
+ * @soTeste a assinatura que prova que o chunk sai igual.
+ */
 export function hashChunk(chunk: ChunkMapa): string {
   let hash = 0x811c9dc5;
   const arrays: Array<Float32Array | Uint8Array> = [chunk.nivel, chunk.bioma, chunk.pesos];

@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import floraJson from '../public/data/flora.json';
-import {
-  craterasDoChunk,
-  entradaFloraDoChunk,
-  planejarFlora,
-  resumoDaFlora,
-  type FloraAsset,
-  type PlanoFlora,
-} from '../src/flora_detalhada';
+import type { FloraAsset } from '../src/flora_detalhada';
+import { craterasDoChunk, entradaFloraDoChunk, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { origemDoSelo } from '../src/mundo_chunks';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { DENSIDADE_SUB_BOSQUE_JOGO, buffersDePreparo, chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';

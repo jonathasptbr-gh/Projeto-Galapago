@@ -76,16 +76,12 @@ export function aberturaBaixa(h: number, abre = 1): number {
   return Math.max(0, h) * Math.sin(anguloDaPonta(1, h, abre));
 }
 
-/** Quanto a planta é "alta" (0..1) pela altura no mundo. Espelho do GLSL de `gramaAlta`. */
-export function gramaAlta(h: number): number {
-  return smoothstep(GRAMA_ALTA[0], GRAMA_ALTA[1], h);
-}
-
 /**
  * O empurrão (x, z em u de mundo) na ponta de uma grama BAIXA de altura `h`:
- * `passa` é o da passagem no ponto (`Passagem.empurraoEm`, comprimento ≤ 1),
+ * `passa` é o da passagem no ponto (`Passagem.empurraoBaixoEm`, comprimento ≤ 1),
  * `fora` a direção (unitária) para fora do caminho pelo gradiente de `A`, `a`
  * a pegada no ponto. Espelho do GLSL de `empurraBaixo`.
+ * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
  */
 export function empurraoBaixo(
   passa: readonly [number, number],
@@ -103,6 +99,7 @@ export function empurraoBaixo(
 /**
  * Quanto a ponta desce para a lâmina manter o comprimento (fator de y na
  * ponta). Espelho do GLSL de `grama_view` (o `sqrt` do `gramaDB`).
+ * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
  */
 export function descidaDaPonta(d: number, h: number): number {
   const s = Math.min(1, Math.abs(d) / Math.max(1e-3, h));

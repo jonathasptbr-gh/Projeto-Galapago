@@ -26,7 +26,7 @@ function chaoDeProva(): ReturnType<typeof criarChao> {
 describe('neve nos objetos (2026-11-30)', () => {
   it('injeta `vNeveXZ`/`tSplat` no Lambert e encadeia o patch de vento', () => {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    // Finge o patch de vento do `barkMat` do `world.ts` (mesma âncora).
+    // Finge o patch de vento da casca (`world.makeBarkMaterial`) (mesma âncora).
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',

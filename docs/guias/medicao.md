@@ -50,7 +50,7 @@ Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro d
 
 **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
 Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la.
-O programa que ela muda compila no aquecimento. O e2e conta as etapas: número novo, teste novo.
+O programa que ela muda compila no aquecimento. O e2e lê a lista do jogo: etapa nova não mexe nele.
 
 Ficam de fora o passe final em si (tirá-lo quebra a imagem), a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto (há por categoria).
 
@@ -104,6 +104,7 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 ## Chaves de desempenho
 
 As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) e as duas de `ATRIBUTOS_COMPACTOS` escolhem entre dois caminhos no mesmo build. Todas ficam como estão até o operador decidir ([decisão 4](../ROADMAP.md#decisões-pendentes)).
+A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[decisão: B55]`, com o número da linha do roadmap ou o título em §Decisões pendentes, ou `[reserva]`. Quando a linha sai do roadmap, o guardião dos docs reprova até a chave sair também.
 
 | chaves | padrão | para que ficam |
 |---|---|---|

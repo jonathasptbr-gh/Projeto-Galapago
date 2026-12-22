@@ -28,6 +28,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | só documentação | `tools/docs.sh` (roda `tools/docs.mjs` e os testes dele) |
 | edição de texto | `tools/patch.sh --check <arquivo> <antigo> <novo>` antes de gravar (`tools/patch.mjs`); o lote (`-`) é atômico |
 | iteração da simulação (em `web/`) | `pnpm exec vitest run tests/<arquivo>.test.ts` |
+| sobras, chaves, comentários e pureza | `node tools/codigo.mjs` ([guia web](guias/web.md#guardião-do-código)) |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh` |
 | e2e local (nuvem) | `pnpm run test:e2e` em `web/`, antes do push |

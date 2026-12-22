@@ -59,6 +59,7 @@ export type ClasseOpaco = 0 | 1 | 2;
 /**
  * A classe pelo material e pelo fragmento compilado (`null` = ainda sem
  * programa: vale o que o material declara).
+ * @soTeste classifica um material solto; o jogo usa `classeDoRenderer`, que repete esta conta.
  */
 export function classeDoMaterial(material: THREE.Material, fragmento: string | null): ClasseOpaco {
   return classePeloEstado(material, temDiscard(fragmento ?? (material as THREE.ShaderMaterial).fragmentShader ?? ''));

@@ -12,7 +12,7 @@ import { misturaDeEstacao } from './sim/tempo';
 import { PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
 import { FAIXA_JUNCO, FLOATS_FAIXA } from './sim/mapa/abrigo_junco';
 import { GLSL_PASSAGEM } from './sim/passagem';
-import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
+import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA } from './sim/trilha_baixa';
 import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
@@ -165,16 +165,14 @@ const ALTURA_MAX_INSTANCIA = 1.8;
 const _caixaGrama = new THREE.Box3();
 const _corPara = new THREE.Vector3();
 
-/**
- * D-L5: a grama lê a sombra do sol com UMA amostra (o `texture` de um
- * `sampler2DShadow` já compara 2×2 texels com filtro), não as 5 do disco de
- * Vogel do PCF do three. É o material com mais fragmentos por pixel (14–24
- * camadas de cartão, todas sombreadas por causa do `discard`); a borda da
- * sombra fica 1 texel mais dura, escondida no ruído das lâminas. O chão, os
- * troncos e as copas seguem com as 5. Sem a âncora (outra versão do three),
- * fica o trecho original. O trecho mora em `sombra_amostras` (o AC14 o mede
- * na copa T3).
- */
+// D-L5: a grama lê a sombra do sol com UMA amostra (o `texture` de um
+// `sampler2DShadow` já compara 2×2 texels com filtro), não as 5 do disco de
+// Vogel do PCF do three. É o material com mais fragmentos por pixel (14–24
+// camadas de cartão, todas sombreadas por causa do `discard`); a borda da
+// sombra fica 1 texel mais dura, escondida no ruído das lâminas. O chão, os
+// troncos e as copas seguem com as 5. Sem a âncora (outra versão do three),
+// fica o trecho original. O trecho mora em `sombra_amostras` (o AC14 o mede
+// na copa T3).
 
 /** O sorteio por instância da cor e do AO. */
 const HASH_GLSL = glslHash('hashGrama');
@@ -205,9 +203,8 @@ const PASSO_FORA = 0.35;
  * grama baixa agora abre como a alta (a passagem do V1) e a pegada só segura
  * o caminho aberto o mesmo tempo — `sim/trilha_baixa` (de onde vêm
  * `DOBRA_TRILHA`, `ABRE_TRILHA`, `DESLOCA_TRILHA` e `GRAMA_ALTA`).
- */
-/**
- * Quanto a normal acompanha a inclinação da trilha (× o ângulo da ponta, ver
+ *
+ * Aqui, quanto a normal acompanha a inclinação da trilha (× o ângulo da ponta, ver
  * `NORMAL_PENTEADA`): 0,8 com a dobra máxima deita a normal ~26°. Calibrado
  * por captura: 0,6 sumia no zoom padrão, 1,0 lia como sombra escura.
  */
@@ -220,14 +217,6 @@ const BRILHO_TRILHA = 0.8;
  */
 const ABRE_GLSL = `smoothstep(${ABRE_TRILHA[0].toFixed(2)}, ${ABRE_TRILHA[1].toFixed(2)}, `;
 
-/**
- * B16 (lote L8, 2026-12-14): `DESLOCA_TRILHA` é o teto do quanto a ponta da
- * grama baixa anda de lado na trilha, em unidade de MUNDO, e `GRAMA_ALTA` a
- * altura (u) em que a grama vira "alta" (só abre na passagem e volta, sem a
- * pegada segurar). O campo vai até ~0,42 u; o capim da beira (CB2) passa de
- * 0,9 u rente à água. Os dois moram em `sim/trilha_baixa`.
- */
-export { DESLOCA_TRILHA, GRAMA_ALTA };
 /**
  * V1/B16: quanto a ponta abre (u de mundo) quando o animal passa, por porte.
  * O arbusto é firme; o junco, o mais alto, abre mais.
@@ -1294,9 +1283,6 @@ export interface SistemaGrama {
   configurarEstilo(c: EstiloChao): void;
 }
 
-/** Reexporta o tipo puro: a cena continua importando daqui. */
-export type { GramaOpcoes } from './sim/grama_lote';
-
 // --- L2.1: caixa real dos trechos (C7) --------------------------------------
 
 /** Ordem das camadas na `BaldesGrama.extensao` (`sim/grama_caixas`). */
@@ -1703,8 +1689,8 @@ export function criarSistemaGrama(
   // carpete, sem `transparent`. Recebe sombra, não projeta.
   const texBeiraDados = texturaBeira();
   // R4: o atlas da beira com o mip PINTADO (o junco de longe com menos hastes
-  // e mais grossas, `mipsDaBeira`); fixo desde o R19 (o mip do
-  // `generateMipmap` de antes saiu com o botão JUNCO DE LONGE).
+  // e mais grossas, `mipsDaBeira`); fixo desde o R19, no lugar do
+  // mip do `generateMipmap`.
   const texBeiraLonge = new THREE.DataTexture(texBeiraDados.dados, texBeiraDados.largura, texBeiraDados.altura, THREE.RGBAFormat);
   texBeiraLonge.mipmaps = mipsDaBeira(texBeiraDados).map((n) => ({ data: n.dados, width: n.width, height: n.height })) as unknown as ImageData[];
   texBeiraLonge.flipY = false;

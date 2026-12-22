@@ -10,7 +10,8 @@ import {
 } from '../src/sim/passagem';
 import { PORTES, RAJADAS_MAX, balancoDaPonta, partesDoVento } from '../src/sim/vento_porte';
 import { picoDaResposta } from './resposta_brisa';
-import { ABRE_PASSAGEM, DESLOCA_TRILHA, GRAMA_ALTA, criarSistemaGrama } from '../src/grama_view';
+import { ABRE_PASSAGEM, criarSistemaGrama } from '../src/grama_view';
+import { DESLOCA_TRILHA, GRAMA_ALTA } from '../src/sim/trilha_baixa';
 import { compilar, type ShaderFalso } from './apoio/shader';
 
 /**

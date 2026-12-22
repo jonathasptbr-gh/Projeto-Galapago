@@ -154,8 +154,8 @@ const BORDA_CASCA_CLARA = 1.12;
  * A8c: lama da beira dos rios com corpo. A casca lê também a beira do chão
  * do relevo (`beiraAgua`, 0 seco, 1 na linha d'água, acima de 1 sob a água)
  * e, desde a N1 (revisão de naturalidade), a altura do chão acima da água e
- * a lama com causa (`margemAgua`): a lama vale como G do splat (até
- * `LAMA_BEIRA`) só onde há causa (manchas, bordas das poças) e só na faixa
+ * a lama com causa (`margemAgua`): a lama vale como G do splat (`LAMA_BEIRA_GLSL`)
+ * só onde há causa (manchas, bordas das poças) e só na faixa
  * em que o nível oscila (até ~0,14 u acima da água) — no barranco, poucos
  * centímetros; no plano, larga. Começa um pouco acima da linha d'água (a
  * lâmina não a lê). Sem os atributos (o chão da cena detalhada) o WebGL lê

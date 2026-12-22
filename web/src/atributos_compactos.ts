@@ -36,7 +36,7 @@ import { clamp } from './sim/rng';
 export const ATRIBUTOS_COMPACTOS = {
   ligado: true,
   /**
-   * B53 (S24, Adreno 750): árvores só com os galhos no aparelho (no
+   * [decisão: B53] (S24, Adreno 750): árvores só com os galhos no aparelho (no
    * SwiftShader, certas). O S24 da 0.1.213 viu o defeito com esta chave ligada
    * e desligada: o formato compacto não é a causa, e o padrão espera ela
    * aparecer. A copa T3 (em pé, deitada e a forma simples da sombra) fica em
@@ -139,7 +139,10 @@ export function compactarSolto(nome: string, a: THREE.BufferAttribute, ligado = 
   return compactarAtributo(a, regra) ?? a;
 }
 
-/** Bytes por vértice dos atributos POR VÉRTICE da geometria (sem índice nem instância). */
+/**
+ * Bytes por vértice dos atributos POR VÉRTICE da geometria (sem índice nem instância).
+ * @soTeste mede o que o formato compacto poupa.
+ */
 export function bytesPorVertice(geo: THREE.BufferGeometry): number {
   let total = 0;
   for (const nome of Object.keys(geo.attributes)) {

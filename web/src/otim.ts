@@ -7,7 +7,8 @@
  * o censo de visibilidade (`visibilidade.ts`) e a captura
  * (`__GALAPAGO__.otim`). Marcas: [reserva] caminho alternativo pronto que
  * nasce desligado; [escolha] opção visual que um botão liga; [medição] só
- * uma etapa do TESTE DE GPU a desliga, para medir o custo.
+ * uma etapa do TESTE DE GPU a desliga, para medir o custo; [decisão: …] espera
+ * a linha citada do roadmap, seja decisão, bug ou lote (o guardião dos docs confere que ela existe).
  */
 export const OTIM = {
   /**
@@ -221,19 +222,19 @@ export const OTIM = {
   copaSombraCincoAmostras: true,
   /**
    * RT2: a copa deitada da caída recente com ~50 % das folhas da árvore em pé
-   * (`COPA_DEITADA.folhas`); desligada, os ~70 % do B49c. Escolha visual do
-   * operador: botão COPA CAÍDA em ⚙ › TESTES DA VERSÃO (troca ao vivo,
+   * (`COPA_DEITADA.folhas`); desligada, os ~70 % do B49c. [escolha]
+   * [decisão: Chaves de desempenho ainda abertas]: botão COPA CAÍDA em ⚙ › TESTES DA VERSÃO (troca ao vivo,
    * `definirCopaCaidaRala`).
    */
   copaCaidaRala: true,
   /**
-   * AC16 [escolha, desligada]: a cáustica nova (rede de células numa textura
+   * AC16 [escolha, desligada] [decisão: LR1]: a cáustica nova (rede de células numa textura
    * pequena, duas leituras) no lugar da de hoje (dois ruídos de valor). O
    * botão CÁUSTICA em TESTES DA VERSÃO e a etapa `agua-caustica-nova` ligam.
    */
   aguaCausticaNova: false,
   /**
-   * AG1b [escolha, desligada]: CONTORNO NA LINHA D'ÁGUA — a espuma, o anel e o
+   * AG1b [escolha, desligada] [decisão: B55]: CONTORNO NA LINHA D'ÁGUA — a espuma, o anel e o
    * V do rastro (ANTIGO) nascem na seção do objeto na linha d'água (pedra =
    * domo cortado no nível, tronco = o trecho que cruza a água, objeto inteiro
    * submerso sem contorno), com a força pela parte de fora. Desligada, o
@@ -241,7 +242,7 @@ export const OTIM = {
    */
   aguaContornoLinha: false,
   /**
-   * AC16 [medição]: a lâmina das poças e da cheia (a da chuva, que cobre o
+   * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
    * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças
    * refletem só o céu pintado.

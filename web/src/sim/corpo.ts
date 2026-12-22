@@ -400,7 +400,7 @@ export class Corpo {
   _pausaT = 0; // pausa curta ao disparar o tiro
   /**
    * TEMPO DA CARGA do tiro do TOQUE (v0.19): 0 = instantâneo/tiro base e
-   * `tiroCargaMaxS()` = máximo. A HUD escreve aqui pelo slider.
+   * `tiroCargaMaxS()` = máximo. Vale `combate.tiro_carga_s`; nada na tela o muda.
    */
   cargaTiroS = 0.5;
   _cargaAtiva = false;

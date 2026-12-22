@@ -23,7 +23,7 @@ import { urlDoArquivo } from './arquivos';
  *
  * Escala (a mesma da sim e do `main`): 1 célula da grade = 1 unidade = 32 px.
  *
- * Sem DOM, sem `Math.random`, sem `cena.json`: a mesma lista gera a mesma
+ * Sem DOM e sem `Math.random`: a mesma lista gera a mesma
  * cena em qualquer execução.
  */
 
@@ -245,7 +245,7 @@ export function construirMata(
   const copaGeo = new THREE.IcosahedronGeometry(1, 0);
 
   const matTronco = new THREE.MeshLambertMaterial({ flatShading: true });
-  // Neve nos objetos: o mesmo patch do `barkMat` da cena detalhada, lendo o
+  // Neve nos objetos: o mesmo patch da casca da flora detalhada, lendo o
   // splat do chão por referência (o upload continua um só).
   if (chao) aplicarNeveNoObjeto(matTronco, chao, superficieJson);
   if (oclusao) aplicarOclusao(matTronco, oclusao, 'casca');
@@ -358,8 +358,7 @@ export function construirMata(
 // --- lobo ------------------------------------------------------------------
 
 /**
- * Cópia do `loadWolf` que existia em `world.ts` (saiu com o mundo antigo em
- * 2026-12-02), recebendo o início e o chão do mundo gerado. É o lobo do jogo.
+ * O lobo do jogo, posto no início e no chão do mundo gerado.
  */
 export async function carregarLobo(
   scene: THREE.Scene,

@@ -208,7 +208,7 @@ export function troncoAntigoEm(formas: readonly FormaCaida[], x: number, z: numb
   return false;
 }
 
-/** A caída do tipo pedido mais perto de (x, z), ou `null` (o botão LEVAR À CAÍDA). */
+/** A caída do tipo pedido mais perto de (x, z), ou `null` (os botões LEVAR À CAÍDA RECENTE e LEVAR À CAÍDA ANTIGA). */
 export function caidaMaisPerto(formas: readonly FormaCaida[], x: number, z: number, tipo: TipoCaida): FormaCaida | null {
   let melhor: FormaCaida | null = null, dm = Infinity;
   for (const f of formas) {

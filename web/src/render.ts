@@ -84,9 +84,9 @@ const GLSL_ATMOSFERA = `
  * Passe em MEIA resolução do estilo: RGB = cena desfocada (tilt-shift),
  * A = feixes de luz. Os feixes são luz espalhada no ar: o raio de cada pixel
  * sobe do chão até `uFeixesAltura` e soma o ar que o sol alcança — pelo MAPA
- * DE SOMBRA do sol (copas e troncos de verdade) e pela sombra das nuvens. Só
- * contraste aparece: sobre chão já iluminado o feixe quase some
- * (`uFeixesContraste`), então ele surge onde o ar aceso cruza a sombra.
+ * DE SOMBRA do sol (copas e troncos de verdade) e pela sombra das nuvens. O
+ * passe final os soma: vela a cena com a luz do ar aceso e aquece o que está
+ * iluminado embaixo.
  */
 const FRAG_MEIO = `
   uniform sampler2D tScene;

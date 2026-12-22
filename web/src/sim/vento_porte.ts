@@ -91,8 +91,6 @@ export const PORTES = {
   sub_bosque: { flexivel: 0.09, teto: 0.12, ritmo: 1.0 },
 } as const satisfies Record<string, Porte>;
 
-export type NomePorte = keyof typeof PORTES;
-
 /** O fundo (0..1: os sopros cabem nele) e o vento forte (0..1) de uma força de fundo. */
 export function partesDoVento(forca: number): { brisa: number; forte: number } {
   const f = Number.isFinite(forca) ? Math.max(0, forca) : 0;
@@ -163,6 +161,7 @@ export function totalDoVento(
  * Deslocamento da ponta (u) de uma planta do `porte` com `altura` u; `brisa`
  * é a resposta ao sopro (`respostaBrisaEm` com a MESMA altura). Espelho do GLSL
  * de quem chama `ventoPorte` (`grama_view`, `flora_vento`).
+ * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
  */
 export function balancoDaPonta(
   porte: Porte,

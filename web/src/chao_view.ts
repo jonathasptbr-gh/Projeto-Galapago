@@ -9,8 +9,6 @@ import { smoothstep, sorteio } from './sim/rng';
 import type { Superficie } from './sim/superficie';
 import { misturaDeEstacao } from './sim/tempo';
 
-const _tintaPara = new THREE.Vector3();
-
 /**
  * CHÃO — a metade de desenho da superfície (fatia C4 do plano de clima).
  *
@@ -38,10 +36,12 @@ const _tintaPara = new THREE.Vector3();
  * `vChaoXZ`/`vChaoNormal` é calculado em `#include <begin_vertex>` com
  * `modelMatrix`/`instanceMatrix`, como em `nuvens.ts`.
  *
- * A ordem do shader está descrita bloco a bloco no `CODIGO_CHAO` abaixo.
+ * A ordem do shader está descrita bloco a bloco no `FRAGMENTO_CODIGO` abaixo.
  * Números de desenho: `dados/superficie.json` → seção `visual`.
  * A sim NÃO lê essa seção, é só desenho.
  */
+
+const _tintaPara = new THREE.Vector3();
 
 /** O conjunto de uniforms vivos do chão (a grama lê os mesmos objetos). */
 export type ChaoUniforms = Record<string, THREE.IUniform>;

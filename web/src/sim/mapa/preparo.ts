@@ -232,6 +232,7 @@ export function chunksDaJanela(origemX: number, origemZ: number): Array<[number,
 /**
  * Tudo o que uma janela precisa antes de virar cena (puro e determinístico).
  * `chunks`: de quais chunks preparar a grama (padrão: os 25 da janela).
+ * @impuro performance: só mede, o relógio enche os campos em ms do resultado e não decide nada.
  */
 export function prepararJanela(
   origemX: number,

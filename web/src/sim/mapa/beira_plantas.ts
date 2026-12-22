@@ -581,7 +581,10 @@ export const CARTAO_ARBUSTO = 6;
 /** FL1c: o tom do cartão da moita da mata vai somado disto (o tom é 0–1; `grama_view` tira). */
 export const TOM_MOITA_MATA = 2;
 export const CARTAO_ARBUSTO_FLOR = 7;
-/** O cartão deita no nível da água (nenúfar, agrião, folhas)? */
+/**
+ * O cartão deita no nível da água (nenúfar, agrião, folhas)?
+ * @soTeste separa os cartões deitados na água para conferir o nível deles.
+ */
 export function cartaoPlano(tipo: number): boolean {
   return tipo >= CARTAO_NENUFAR && tipo <= CARTAO_FOLHAS;
 }

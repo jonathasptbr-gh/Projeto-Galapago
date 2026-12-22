@@ -41,7 +41,10 @@
  * o estilo não chega) cai na dobra por vértice do L13.
  */
 
-/** Grupos de frondes da samambaia (2 frondes vizinhas cada). */
+/**
+ * Grupos de frondes da samambaia (2 frondes vizinhas cada).
+ * @soTeste o número de grupos que o modelo da samambaia tem de trazer.
+ */
 export const FRONDE_GRUPOS = 4;
 /** Ângulo máximo (rad) que um grupo abre na passagem (~34°). */
 export const FRONDE_GIRO = 0.6;

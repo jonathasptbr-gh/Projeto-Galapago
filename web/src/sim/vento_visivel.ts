@@ -42,7 +42,7 @@ export const SOPRO_CHEIO = 0.9;
 
 /**
  * R13 (operador, 2026-12-17): as linhas em maior número; o pool, os
- * candidatos e o piso da espessura moram em `data/vento_visivel.json` (`linhas`).
+ * candidatos e o piso da espessura moram em `dados/vento_visivel.json` (`linhas`).
  */
 export const LINHAS = {
   max: dadosVento.linhas.max,
@@ -125,7 +125,7 @@ export type TipoParticula = typeof TIPO_FOLHA | typeof TIPO_POEIRA | typeof TIPO
 
 type Faixa = readonly [number, number];
 const faixa = (v: readonly number[]): Faixa => [v[0], v[1]];
-/** R13: a folha do sopro do pulo (`data/vento_visivel.json`, `folha_sopro`): onde nasce e o tamanho. */
+/** R13: a folha do sopro do pulo (`dados/vento_visivel.json`, `folha_sopro`): onde nasce e o tamanho. */
 export const FOLHA_SOPRO = {
   alturaNascer: faixa(dadosVento.folha_sopro.altura_nascer),
   radial: dadosVento.folha_sopro.radial,
@@ -133,7 +133,7 @@ export const FOLHA_SOPRO = {
   tamanho: faixa(dadosVento.folha_sopro.tamanho),
 } as const;
 
-/** R13b: a folha em redemoinho (`data/vento_visivel.json`, `folha_redemoinho`). */
+/** R13b: a folha em redemoinho (`dados/vento_visivel.json`, `folha_redemoinho`). */
 export const FOLHA_REDEMOINHO = {
   raio: faixa(dadosVento.folha_redemoinho.raio),
   deriva: faixa(dadosVento.folha_redemoinho.deriva),

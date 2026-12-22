@@ -673,18 +673,18 @@ export function sombraDispensavel(
 const COR_DO_ALVO = [0x8ce0];
 
 /**
- * Envolve o `shadowMap.render` do renderer: o three o chama DEPOIS de atualizar
- * as matrizes da cena e da câmera, então o corte usa a pose do próprio quadro.
- * Só age com uma luz direcional com sombra (o sol/lua do jogo); outro caso
- * passa direto.
- */
-/**
  * Cria (no formato do passe: D16 + cor R8) e limpa o mapa do `mapSize` atual
  * do sol, sem desenhar a cena. Só com a sombra ligada (`ligarSombraSoDaTela`);
  * devolve se há mapa (com `sombraD16` desligada o three faz o dele no passe).
  */
 export let alocarMapaDaSombra: (sol: THREE.DirectionalLight) => boolean = () => false;
 
+/**
+ * Envolve o `shadowMap.render` do renderer: o three o chama DEPOIS de atualizar
+ * as matrizes da cena e da câmera, então o corte usa a pose do próprio quadro.
+ * Só age com uma luz direcional com sombra (o sol/lua do jogo); outro caso
+ * passa direto.
+ */
 export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: OpcoesSombraTela = {}): void {
   const mapa = renderer.shadowMap;
   const original = mapa.render.bind(mapa);

@@ -39,9 +39,9 @@ export type Receita = Partial<Record<Necessidade, number>>;
 /**
  * Gastos pontuais: o comando do jogador, o pulo automático, o BOTE (o pulo
  * manual, E2b) e as habilidades por gesto: tiro = fogo, segurar parado =
- * cratera, bote = vento.
+ * cratera, bote = vento. E3c: `esbarrao` é o balanço da corrida numa árvore de
+ * fruto (sede, como o pulo).
  */
-/** E3c: `esbarrao` é o balanço da corrida numa árvore de fruto (sede, como o pulo). */
 export type Evento = 'comando' | 'pulo' | 'bote' | 'cratera' | 'fogo' | 'vento' | 'esbarrao' | 'mordida';
 /** Gastos contínuos, por segundo real de uso (correr = água, E2b). */
 export type EventoContinuo = 'agua';
@@ -406,7 +406,10 @@ export class Necessidades {
   }
 }
 
-/** Segundos reais, numa ação constante e sem ícones, da partida cheia até um trecho zerar. */
+/**
+ * Segundos reais, numa ação constante e sem ícones, da partida cheia até um trecho zerar.
+ * @soTeste a conta fechada que confere o passo a passo da barra.
+ */
 export function segundosAtePerderVida(defs: DefsNecessidades, sPorDia: number, acao: AcaoCorpo): number {
   const B = defs.barra;
   const r = B.gasto_dia[acao];

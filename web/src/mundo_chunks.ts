@@ -147,10 +147,6 @@ import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
 
-
-/** Densidades do jogo: agora moram na camada pura (`sim/mapa/preparo.ts`). */
-export { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO };
-
 /**
  * A vegetação do jogo: a MESMA lista para colisão, alvos, superfície,
  * partículas e cena (`main` e esta camada chamam esta função, não
@@ -173,9 +169,6 @@ let resumoFloraCena: ResumoFlora | null = null;
 export function resumoFloraAtual(): ResumoFlora | null {
   return resumoFloraCena;
 }
-
-/** A regra mora na simulação (B2): o preparo do Worker usa a mesma. */
-export { removerArvoresDasCrateras };
 
 /** Chunks por lado da janela da cena (a mesma 5×5 da simulação). */
 const CHUNKS_JANELA_CENA = LARGURA_JANELA / TAMANHO_CHUNK;
@@ -223,6 +216,7 @@ export interface PicoPasso {
  */
 export type MedidorJobs = (job: number, ms: number, cx: number, cz: number, comDados: boolean) => void;
 let medidorJobs: MedidorJobs | null = null;
+/** @soTeste o bench da corrida (`bench/corrida_cpu`) mede com ele cada job da montagem. */
 export function definirMedidorJobs(m: MedidorJobs | null): void {
   medidorJobs = m;
 }
@@ -508,9 +502,6 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, e
     },
   }, pronto);
 }
-
-/** R4: a regra mora na simulação (M-L6: o Worker calcula o mesmo). */
-export { banhadoDaJanela };
 
 /**
  * Campo de água da janela (rio, lago, chuva e emissão do corpo).
@@ -1001,8 +992,7 @@ export interface CenaJanela extends World {
   /**
    * Roda jobs dos chunks da lista, na ordem, que tenham dados, até o orçamento
    * (pelo menos um, se houver). Devolve quantos jobs rodou.
-   */
-  /**
+   *
    * L7: com `obrigatorio` falso (o quadro já fez outro trabalho), nem o
    * primeiro job roda se a estimativa dele (média móvel do mesmo job) passa
    * do orçamento; e entre jobs, o próximo só roda se a estimativa cabe no que
@@ -1825,10 +1815,6 @@ export async function construirCenaJanela(
     }
   };
 
-  /**
-   * L4: um chunk da janela ATUAL que terminou depois da troca entra na cena
-   * agora, inteiro (nada de chunk pela metade na tela).
-   */
   /** Lote 8: o job mais lento da última chamada de montagem (reescrito, nunca recriado). */
   const picoPasso: PicoPasso = { job: -1, ms: 0, cx: 0, cz: 0, dados: false, jobs: 0 };
   const zerarPico = (): void => {
@@ -1846,6 +1832,10 @@ export async function construirCenaJanela(
     picoPasso.dados = c.temDados;
   };
 
+  /**
+   * L4: um chunk da janela ATUAL que terminou depois da troca entra na cena
+   * agora, inteiro (nada de chunk pela metade na tela).
+   */
   const aoTerminarChunk = (c: ChunkCena): void => {
     if (!c.pronto || c.grupo.parent === chunksGrupo) return;
     // AC18: o chunk montado escondido (a janela seguinte) começa a compilar o

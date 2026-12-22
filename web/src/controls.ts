@@ -20,8 +20,10 @@ export const ALTURA_CAMERA_PADRAO = ALTURA_CAMERA_MAX;
  * dele e mostra mais do que vem à frente. O deitar e o deslocamento da tela
  * vêm na pinça toda, a passo constante (`aproximacao`): nada na altura de
  * partida, tudo na mínima.
+ *
+ * Aqui, o pitch (graus) na altura máxima, a de partida: o de sempre (a reta
+ * 25 → −60°, 8 → −35°).
  */
-/** Pitch (graus) na altura máxima, a de partida: o de sempre (a reta 25 → −60°, 8 → −35°). */
 export const PITCH_LONGE_GRAUS = -60 + (25 * (25 - ALTURA_CAMERA_MAX)) / 17;
 /** Pitch (graus) na altura mínima (era −32,1° até a 0.1.45 e −26,1° na 0.1.46). */
 export const PITCH_PERTO_GRAUS = -23;

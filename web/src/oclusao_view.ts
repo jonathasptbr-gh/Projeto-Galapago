@@ -11,11 +11,11 @@ import { numero, positivo, registro } from './sim/cfg';
  * peso de zoom ou comprimento máximo — são só as contas do cone por fragmento.
  *
  * 1. CONE. Nasce no animal, abre por ângulo
- *    `max(raio_min, tan(25°)·(dist − folga))` e mede a distância PERPENDICULAR
+ *    `max(cone_raio_min, tan(25°)·(dist − folga))` e mede a distância PERPENDICULAR
  *    ao eixo animal→câmera. A força é a beira suave
  *    `1 − smoothstep(0,7·raio; raio; perp)`, descartada por dither. Só copa e
  *    casca; casca só acima de `tronco_min_y` (pedra e tronco caído ficam).
- * 2. QUEM RECEBE: só `leafTree` (copa) e `bark` (tronco). Sub-bosque, capim,
+ * 2. QUEM RECEBE: só a copa, com os frutos dela, e a casca do tronco. Sub-bosque, capim,
  *    arbustos e a grama NÃO são tocados — o pedido é explícito.
  *
  * HISTÓRICO CURTO: o afastado já passou por disco de chão com máscara de

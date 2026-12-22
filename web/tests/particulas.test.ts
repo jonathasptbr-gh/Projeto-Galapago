@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   AutoqualidadeParticulas,
-  coberturaDeCopa,
   intensidadesDe,
   larguraPingo,
   pingosDeChuva,
   type ParticulasConfig,
 } from '../src/particulas_view';
+import { coberturaDeCopa } from '../src/sim/cobertura_copa';
 import { criarNuvens } from '../src/nuvens';
 import { MetricaQuadros } from '../src/metrica_quadros';
 import type { EstadoClima } from '../src/sim/clima';

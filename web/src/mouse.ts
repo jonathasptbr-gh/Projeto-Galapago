@@ -1,5 +1,5 @@
 /**
- * MOUSE no computador (2026-12-15, pedido do operador): botão DIREITO
+ * MOUSE no computador (2026-12-15, pedido do operador): botão direito
  * segurado + arrastar gira a câmera (yaw) pelo mesmo caminho da barra lateral
  * (`CameraRig.rotatePixels`); a RODA muda o zoom pelo mesmo caminho da pinça
  * (`CameraRig.setHeight`, com o pitch seguindo a altura). No canvas o mouse

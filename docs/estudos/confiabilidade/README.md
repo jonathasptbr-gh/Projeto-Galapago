@@ -3,7 +3,7 @@
 Estado: aberto
 Destino: [protocolo](../../PROTOCOLO-AGENTES.md), [contrato](../../../AGENTS.md) e o gate; os lotes estão no §Agora do [roadmap](../../ROADMAP.md).
 
-O plano foi aprovado inteiro; o lote 1 está feito, faltam o 2 e o 3. Quatro agentes que não o escreveram tentaram derrubá-lo; o que caiu já saiu daqui.
+O plano foi aprovado inteiro; os lotes 1 e 2 estão feitos, falta o 3. Quatro agentes que não o escreveram tentaram derrubá-lo; o que caiu já saiu daqui.
 
 ## Em resumo
 
@@ -101,14 +101,9 @@ Uma sessão por lote, em ordem. Preço pela referência medida na limpeza: US$ 1
 
 Está no protocolo e no contrato.
 
-### Lote 2 — Guardião do código: sobras e chaves
+### Lote 2 — Guardião do código: feito
 
-- **Primeiro:** a contagem do TESTE DE GPU sai da lista do código. É a mudança mais barata do plano.
-- **Regras no gate:** função morta, chave que ninguém troca, comentário solto, botão citado que não existe, simulação pura.
-- **Chave com decisão aberta** (3 ou 4 hoje) cita o bug ou item do roadmap. Se a linha sumiu, o guardião dos docs reprova: ela sai no commit que tira a chave.
-- **Exceções:** marca com motivo na própria função. O total tem teto, como o dos docs: subir aparece no diff.
-- **Antes de ligar:** tirar as 9 sobras sem leitor e os comentários falsos de hoje.
-- **Aceite:** gate verde e no máximo 20 s a mais. **Prova:** cada regra tem um caso que passa, um que falha e pega o caso original na árvore antiga.
+Está no gate e no [guia web](../../guias/web.md#guardião-do-código).
 
 ### Lote 3 — Cópias e testes que provam
 
@@ -143,5 +138,4 @@ Outras sobras sem registro: a proposta de um canal de teste separado do jogo pub
 
 - 318 achados não foram rastreados. Os totais por ferramenta juntam tabelas de agentes diferentes, com julgamento.
 - São 10 casos repetidos, não 20 independentes, e parte dos clones trazia a lista da revisão. Nenhum revisor leu ali a resposta de um caso seu.
-- As regras existem como protótipo fora do repositório; o tempo no gate é estimativa.
-- Jeitos de contornar conhecidos: método morto em classe, função pendurada nos ganchos de depuração e chave com etapa inventada. Ficam para o revisor.
+- As regras do lote 3 existem como protótipo fora do repositório; o tempo delas no gate é estimativa.

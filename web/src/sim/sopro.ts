@@ -275,7 +275,10 @@ export const SOPRO_ALTURA = 2;
 export const SOPRO_ALTURA_QUEDA = 2;
 export const SOPRO_ALTURA_RESTO = 0.1;
 
-/** B50d: a fração (0..1] da força do sopro a `h` u acima do chão. Espelho do GLSL de `glslForcaDoSoproNaAltura`. */
+/**
+ * B50d: a fração (0..1] da força do sopro a `h` u acima do chão. Espelho do GLSL de `glslForcaDoSoproNaAltura`.
+ * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
+ */
 export function forcaDoSoproNaAltura(h: number): number {
   const a = (Number.isFinite(h) ? h : 0) - SOPRO_ALTURA;
   if (!(a > 0)) return 1;

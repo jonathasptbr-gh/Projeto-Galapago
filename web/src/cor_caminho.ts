@@ -2,9 +2,7 @@
  * COR DO CAMINHO (operador, pedido na 0.1.77): o pontilhado, o anel e o
  * diamante do destino eram ouro saturado (0xffe066) e chamavam atenção
  * demais. Escolha do teste guiado do T1 (operador, 2026-12-17; fixa no T1b):
- * o tom A, creme claro, SEM contorno — saíram os botões COR DO CAMINHO e
- * CONTORNO DO CAMINHO, os outros tons e o contorno escuro do B33. Sem
- * `three`: o teste roda no Node.
+ * o tom A, creme claro, SEM contorno. Sem `three`: o teste roda no Node.
  */
 export const COR_CAMINHO = 0xf0e4c2;
 

@@ -118,7 +118,10 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
   });
 
   await test.step('o teste inteiro: todas as etapas, referência 3×, restaurado e o mesmo quadro', async () => {
-    const inicio = await page.evaluate(() => {
+    // As etapas são as que o jogo pôs na fila (`etapasDoJogo`, pelo perfil e pela
+    // cena): etapa nova não mexe aqui. A prova é que cada uma roda, sai no
+    // resultado e devolve o jogo como estava.
+    const { total, etapas } = await page.evaluate(() => {
       const g = window.__GALAPAGO__;
       window.__B = null;
       g.testeGpu.aoFim = () => { window.__B = window.__quadroParado(); window.__estadoFim = window.__estadoGpu(); };
@@ -127,13 +130,15 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
         // 2 blocos (referência, etapa) de 1 quadro: o CI desenha ~1–2 s por quadro.
         intercalado: { blocos: 2, quadros: 1, descartar: 0 },
       });
-      return g.testeGpu.teste.progresso.total;
+      const t = g.testeGpu.teste;
+      return { total: t.progresso.total, etapas: [...new Set(t.seq.flatMap((i) => (i.etapa ? [i.etapa.id] : [])))] };
     });
-    // ALTA: 50 etapas (AC17: saíram 3 da água que não mediam nada, e as 2 das poças só entram com poças na tela — aqui céu limpo; FL1: o sub-bosque a mais; sombra ×9 com a faixa esmaecendo do AC13, grama ×5, copas ×6 (RT2: a copa inteira no mapa do AC15 saiu), vento das árvores parado (B50c), opacos sem ordem, sem mediump, flora, flora-recorte, troncos, água ×4 (água, luz da água, reflexo só do céu, cáustica nova), chão,
-    // céu, feixes, névoa, nitidez, partículas, microfauna (B51c), cenário vivo, mancha dos cogumelos e sombra das moitas da beira (R14b; R14c tirou a mancha das plantas),
-    // lobo, AC20 ×6: grama recortada, grama da frente, opacos antes da grama e troncos, plantas e chão fora da sombra;
-    // resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(101);
+    // Uma de cada parte da lista; com céu limpo, as das poças ficam de fora.
+    expect(etapas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'dpr-1', 'dpr-1.5', 'agua-caustica-nova']));
+    expect(etapas).not.toContain('agua-pocas-so-ceu');
+    expect(etapas).not.toContain('agua-sem-pocas');
+    // Cada etapa em 2 blocos (referência, etapa), mais a referência longa.
+    expect(total).toBe(2 * etapas.length + 1);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -156,12 +161,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     });
     expect(fim.estado).toBe('fim');
     expect(fim.motivo).toBeNull();
-    expect([...visto].sort()).toEqual([
-      'agua', 'agua-caustica-nova', 'agua-luz', 'agua-reflexo-ceu', 'arvores-campo-parado', 'cenario-vivo', 'ceu', 'chao', 'copa-com-cartao-ajustado', 'copas', 'copas-fora-da-sombra', 'copas-sem-prepasse', 'copas-sem-vento', 'copas-sombra-1-amostra', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
-      'grama-sem-cartao-ajustado', 'grama-sem-lamina-minima', 'grama-sem-prepasse', 'grama-sem-sombra-junco', 'lobo', 'mancha-pontos', 'microfauna', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sem-mediump', 'sombra', 'sombra-andando',
-      'sombra-caixa', 'sombra-d24', 'sombra-esmaecendo', 'sombra-frag', 'sombra-l5', 'sombra-moitas-beira', 'sombra-p0', 'sombra-p1', 'sub-bosque-fl1', 'troncos',
-      'vis-grama-frente', 'vis-grama-recorte', 'vis-opacos-antes-da-grama', 'vis-sombra-sem-chao', 'vis-sombra-sem-plantas', 'vis-sombra-sem-troncos',
-    ]);
+    expect([...visto].sort()).toEqual([...etapas, 'ref'].sort());
     expect(fim.estadoFim).toEqual(antes.estado);
     expect(fim.dif).toBe(0);
     const reg = fim.registro;
@@ -169,9 +169,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas).toHaveLength(50);
+    expect(reg.resultado.etapas.map((e) => e.id)).toEqual(etapas);
     for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
-    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(52);
+    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(etapas.length + 2);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
   });
 

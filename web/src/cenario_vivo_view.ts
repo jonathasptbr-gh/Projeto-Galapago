@@ -41,7 +41,6 @@ import type { V3 } from './sim/v3';
  *   a moita da folhagem rasteira, refeitas só quando a lista ou o lado
  *   perto/longe muda. R10: o topo fica DENTRO da grama local
  *   (`flores_na_grama`), meio escondido às vezes; o ponto de longe acompanha.
- * Desligado (CENÁRIO VIVO: OFF), nada roda e nada se desenha.
  */
 
 export interface MundoCenaView extends MundoCena {
@@ -77,8 +76,7 @@ export interface OpcoesCenarioView {
 
 /**
  * Altura do topo da planta acima do chão (m). Na grama (R10): `fracao` (de
- * `h`, 0–1, fixo por planta) da grama local, nunca abaixo de `min_m` (fixo
- * desde o R19; o "acima da grama" de antes saiu com o botão FLORES).
+ * `h`, 0–1, fixo por planta) da grama local, nunca abaixo de `min_m`.
  */
 export function topoDaPlanta(crescer: number, h: number): number {
   const g = DEFS_CENA.desenho.flores_na_grama;

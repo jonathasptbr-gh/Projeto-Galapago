@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 
 // Fixtures em memória: nenhum teste altera o clone, lê segredos ou usa rede.
 const ROADMAP = '# Roadmap\n\n' + H2_ROADMAP.map(h => `## ${h}\n\n- x\n`).join('\n');
-const FERRAMENTAS = ['tools/docs.mjs', 'tools/docs.sh', 'tools/testes.sh'];
+const FERRAMENTAS = ['tools/codigo.mjs', 'tools/docs.mjs', 'tools/docs.sh', 'tools/testes.sh'];
 function base() {
   const arquivos = new Map([
     ['docs/ROADMAP.md', ROADMAP],
@@ -102,6 +102,9 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
     `import fs from 'node:fs';\nimport { test } from 'node:test';\ntest('${nome}', () => { fs.appendFileSync(process.env.GATE_REGISTRO, '${nome}\\n'); ${corpo} });\n`;
   gravar('tools/docs.test.mjs', sentinela('docs'));
   gravar('tools/exemplo.test.mjs', sentinela('ferramenta'));
+  const guardiaoDoCodigo = saida => gravar('tools/codigo.mjs',
+    `import fs from 'node:fs';\nfs.appendFileSync(process.env.GATE_REGISTRO, 'código\\n'); process.exitCode = ${saida};\n`);
+  guardiaoDoCodigo(0);
   gravar('web/.mantem', '');
   const registro = path.join(raiz, 'gate-chamado.txt');
   gravar('bin/pnpm', '#!/usr/bin/env bash\nprintf \'pnpm %s\\n\' "$*" >> "${GATE_REGISTRO:?}"\n', 0o755);
@@ -130,11 +133,16 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
   // Documentação e ferramentas válidas: o gate chega ao pnpm, na ordem testes → build.
   const ok = executar('bash', ['tools/testes.sh'], comSentinela);
   assert.equal(ok.status, 0, ok.stderr);
-  assert.deepEqual(chamadas(), ['docs', 'ferramenta', 'pnpm test', 'pnpm build']);
+  assert.deepEqual(chamadas(), ['docs', 'código', 'ferramenta', 'pnpm test', 'pnpm build']);
+  // Código reprovado pelo guardião dele: o gate para ali.
+  guardiaoDoCodigo(1);
+  assert.notEqual(executar('bash', ['tools/testes.sh'], comSentinela).status, 0);
+  assert.deepEqual(chamadas(), ['docs', 'código'], 'nada depois do guardião do código reprovado');
+  guardiaoDoCodigo(0);
   // Teste de ferramenta vermelho: o gate para ANTES de qualquer pnpm.
   gravar('tools/exemplo.test.mjs', sentinela('ferramenta', "throw new Error('quebrou');"));
   assert.notEqual(executar('bash', ['tools/testes.sh'], comSentinela).status, 0);
-  assert.deepEqual(chamadas(), ['docs', 'ferramenta'], 'o pnpm não pode rodar com um teste de ferramenta reprovado');
+  assert.deepEqual(chamadas(), ['docs', 'código', 'ferramenta'], 'o pnpm não pode rodar com um teste de ferramenta reprovado');
   gravar('tools/exemplo.test.mjs', sentinela('ferramenta'));
   gravar('README.md', '[não](sumiu.md)');
   const falha = executar(process.execPath, ['tools/docs.mjs']);
@@ -231,6 +239,25 @@ rejeita('código que cita pasta de estudo inexistente reprova', 'CODIGO→DOC', 
 aceita('citação válida e fixture de teste passam', (a, c, o) => {
   o.codigo.set('web/src/x.ts', '// docs/conceito/README.md#conceito\n');
   o.codigo.set('tools/x.test.mjs', "a.set('docs/sumido.md')\n");
+});
+
+// DECISAO
+const espera = nome => new Map([['web/src/otim.ts', `/**\n * Nova. [decisão: ${nome}]\n */\n`]]);
+const LINHA_DE_BUG = '## Bugs\n\n| nº | bug |\n|---|---|\n| B55 | contorno |\n';
+const comBug = a => trocar(a, 'docs/ROADMAP.md', '## Bugs\n\n- x\n', LINHA_DE_BUG);
+aceita('chave que espera um bug aberto passa', (a, c, o) => { comBug(a); o.codigo = espera('B55'); });
+rejeita('chave cujo bug saiu do roadmap reprova', 'DECISAO', (a, c, o) => { comBug(a); o.codigo = espera('B54'); });
+aceita('chave que espera uma decisão pendente passa, com o nome partido na linha', (a, c, o) => {
+  trocar(a, 'docs/ROADMAP.md', '## Decisões pendentes\n\n- x\n', '## Decisões pendentes\n\n1. **Poças só com céu:** sim ou não.\n');
+  o.codigo = espera('Poças só\n * com céu');
+});
+rejeita('chave cuja decisão foi tomada reprova', 'DECISAO', (a, c, o) => { o.codigo = espera('Poças só com céu'); });
+aceita('o exemplo `[decisão: …]` do cabeçalho passa', (a, c, o) => { o.codigo = espera('…'); });
+rejeita('número de item da fila não é decisão', 'DECISAO', (a, c, o) => {
+  trocar(a, 'docs/ROADMAP.md', '## Bugs\n\n- x\n', LINHA_DE_BUG.replace('B55', '6')); o.codigo = espera('6');
+});
+rejeita('número citado só no meio do texto não segura a chave', 'DECISAO', (a, c, o) => {
+  trocar(a, 'docs/ROADMAP.md', '## Agora\n\n- x\n', '## Agora\n\n- depois do B55\n'); o.codigo = espera('B55');
 });
 
 // ESTRUTURA

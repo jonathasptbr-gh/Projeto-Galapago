@@ -4,7 +4,7 @@
  * "O tronco é rígido conforme a espessura. A árvore não se desloca de lado:
  * ela se inclina como uma parábola. Quanto mais alto o ponto e mais longe a
  * ponta do galho, mais longe ele vai." Antes, o tronco curvava só até 2,5 u
- * (`pesoNoTronco`) e a copa inteira transladava de pé por cima: lia-se como
+ * e a copa inteira transladava de pé por cima: lia-se como
  * uma peça deslizando de lado.
  *
  * Agora tronco, copa, frutos e o pé das cortinas do salgueiro usam a MESMA
@@ -76,7 +76,7 @@ export const PONTA_FUNDO_CHEIO = 0.2;
 
 /**
  * B50b: a banda de rajada nova não entra de uma vez na árvore. A rajada da
- * árvore sai de vagas próprias (`uRajadasArvore`, as mesmas bandas com a
+ * árvore sai de vagas próprias (`UNIFORME_RAJADAS_ARVORE`, as mesmas bandas com a
  * entrada esticada para pelo menos `DOBRA_RAJADA_ENTRADA` u de percurso):
  * a volta de hoje é o rabo da gaussiana passando (largura 8,5 u a 3,2 u/s:
  * do pico a ~5 % em ~14,7 u, ~4,6 s), então a entrada sobe no mesmo tanto.

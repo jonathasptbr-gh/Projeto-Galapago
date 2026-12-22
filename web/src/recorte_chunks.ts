@@ -104,6 +104,7 @@ export const estadoRecorte = {
    * Conferência (cara: só para a captura): em cada chunk cortado, o teste do
    * three objeto a objeto. `divergencias` conta objetos que o three teria
    * desenhado (ou luz/LOD que teria visitado) num chunk cortado: tem de ser 0.
+   * @soTeste prova que o corte não esconde nada; no jogo só se liga pelo console (`__GALAPAGO__.recorteChunks`).
    */
   conferir: false,
   conferidos: 0,

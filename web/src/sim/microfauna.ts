@@ -1256,6 +1256,7 @@ export function capturaDe(
  * água) e sem haste de junco a menos de 0,45 m — no capim alto da beira (R10)
  * e entre as hastes da touceira o sapo sumia. Sem esse lugar, o primeiro
  * ponto na água; sem água, a 0,5 m do junco, do lado da célula.
+ * @soTeste faz de uma vez a busca que o jogo faz em partes (`beiraEmPartes`).
  */
 export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: number; z: number }): { x: number; z: number } {
   return deUmaVez(beiraEmPartes(m, x, z, junco));
@@ -1294,6 +1295,7 @@ function* beiraEmPartes(m: MundoMicro, x: number, z: number, junco: { x: number;
  * ≥ 0,3 m) a até 3 m — o refúgio é o mergulho ali (com o anel na água); sem
  * água visível, o junco a até 4 m. `null`: sem lama aberta ou sem refúgio
  * (sem a consulta `lama`, sempre `null`, e vale o junco do B51).
+ * @soTeste faz de uma vez a busca que o jogo faz em partes (`lamaEmPartes`).
  */
 export function lamaDoSapo(m: MundoMicro, x: number, z: number): { x: number; z: number; refX: number; refZ: number } | null {
   return deUmaVez(lamaEmPartes(m, x, z, (px, pz) => juncoEmPartes(m, px, pz, 4)));
@@ -1319,7 +1321,10 @@ function* lamaEmPartes(
   return null;
 }
 
-/** B51b: margem aberta no ponto e em volta (`LAMA_SAPO_FOLGA`), no seco ou no raso de 5 cm. */
+/**
+ * B51b: margem aberta no ponto e em volta (`LAMA_SAPO_FOLGA`), no seco ou no raso de 5 cm.
+ * @soTeste faz de uma vez a busca que o jogo faz em partes (`margemAbertaEmPartes`).
+ */
 export function margemAberta(m: MundoMicro, x: number, z: number): boolean {
   return deUmaVez(margemAbertaEmPartes(m, x, z));
 }
@@ -1495,6 +1500,7 @@ export function aguaDoPeixeNoRio(m: MundoMicro, x: number, z: number, defs: Defs
  * grade de `amostras`²): com a corrente forte (≥ `forte_ms` em algum ponto),
  * no ponto de corrente mais forte, parado de frente para ela; no rio lento,
  * no ponto mais perto da beira (a água mais calma). `null`: sem rio raso.
+ * @soTeste faz de uma vez a busca que o jogo faz em partes (`lugarNoRioEmPartes`).
  */
 export function lugarNoRio(m: MundoMicro, x0: number, z0: number, lado: number, defs: DefsMicro = DEFS_MICRO): LugarNoRio | null {
   return deUmaVez(lugarNoRioEmPartes(m, x0, z0, lado, defs));

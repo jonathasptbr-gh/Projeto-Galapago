@@ -58,7 +58,10 @@ export const PERFIL_LATITUDE: ReadonlyArray<readonly [number, number]> = [
   [1, -30],
 ];
 
-/** Fim da faixa amena (fração do polo): até aqui ΔT_lat = 0 exatamente. */
+/**
+ * Fim da faixa amena (fração do polo): até aqui ΔT_lat = 0 exatamente.
+ * @soTeste o limite do perfil de latitude que os testes conferem.
+ */
 export const FIM_AMENA = PERFIL_LATITUDE[0][0];
 /** ΔT da calota infinita (°C). */
 export const DELTA_CALOTA = PERFIL_LATITUDE[PERFIL_LATITUDE.length - 1][1];
@@ -75,7 +78,10 @@ export const NIVEL_FUNDO = 2;
 /** Desvio da latitude: escala do continente e da região (células). */
 const DESVIO_LONGO = { onda: 49_152, amplitude: 8_000 };
 const DESVIO_REGIAO = { onda: 3_072, amplitude: 600 };
-/** Maior desvio possível (células): as duas amplitudes somadas. */
+/**
+ * Maior desvio possível (células): as duas amplitudes somadas.
+ * @soTeste o teto do desvio de latitude que os testes conferem.
+ */
 export const DESVIO_MAX = DESVIO_LONGO.amplitude + DESVIO_REGIAO.amplitude;
 
 // Sais próprios (fora da faixa dos de `campo.ts`); a semente desloca todos.

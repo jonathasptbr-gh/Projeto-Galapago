@@ -867,7 +867,7 @@ describe('corpo', () => {
   /** O TEMPO escolhido define o tamanho: 1,5 s = tiro máximo. */
   it('carga de um e meio segundo é o tiro máximo', () => {
     const [m, c] = setup(MAPA);
-    perto(c.tiroCargaMaxS(), 1.5, 0.001, 'o teto do slider vem do JSON (1,5 s)');
+    perto(c.tiroCargaMaxS(), 1.5, 0.001, 'o teto da carga vem do JSON (1,5 s)');
     c.cargaTiroS = 1.5;
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
@@ -961,8 +961,8 @@ describe('corpo', () => {
     checar(c.tiroCargaMaxS() > 0, 'teto nunca é ≤ 0');
   });
 
-  /** O slider vale para o PRÓXIMO tiro; mudar durante a carga não a quebra. */
-  it('slider muda o próximo tiro sem quebrar a carga em curso', () => {
+  /** O tempo da carga vale para o PRÓXIMO tiro; mudar durante a carga não a quebra. */
+  it('mudar o tempo da carga muda o próximo tiro sem quebrar a carga em curso', () => {
     const [m, c] = setup(MAPA);
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
@@ -972,7 +972,7 @@ describe('corpo', () => {
     );
     rodar(c, m, 0.2);
     checar(c.carregando(), 'carregando');
-    c.cargaTiroS = 1.5; // o jogador arrastou o slider no meio do preparo
+    c.cargaTiroS = 1.5; // mudou no meio do preparo
     checar(c.carregando(), 'a carga em curso não quebra');
     perto(c.carga(), 0.4, 0.07, 'a barra segue o teto travado no começo');
     const evs = rodar(c, m, 0.35);

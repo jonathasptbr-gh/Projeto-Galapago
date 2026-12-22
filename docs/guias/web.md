@@ -27,11 +27,22 @@ pnpm run test:e2e        # Playwright; requer o build
 pnpm exec playwright test e2e/smoke.spec.mjs   # um spec só
 # na raiz do clone:
 tools/docs.sh            # guardião da documentação
-tools/testes.sh          # o gate: docs, testes e build
+node tools/codigo.mjs    # guardião do código
+tools/testes.sh          # o gate: docs, código, testes e build
 tools/bench.sh           # tempo medido sozinho, fora do gate
 ```
 
 O Playwright abre o próprio preview. Onde o Chromium da máquina tem outra revisão, `GALAPAGO_CHROMIUM` aponta o executável, para os e2e e para a captura. Teste e build não provam a imagem nem o FPS no aparelho.
+
+### Guardião do código
+
+`tools/codigo.mjs` barra no gate o que o compilador deixa passar: função sem leitor no jogo (pelo knip, [`knip.json`](../../web/knip.json)), interruptor que ninguém troca, comentário `/** … */` solto, botão citado que não existe e simulação que usa tela, relógio ou sorteio. O erro diz o que fazer.
+
+- **Exceção** é marca com motivo no JSDoc da própria declaração: `@soTeste motivo` (só teste usa) ou `@impuro performance: motivo` (a simulação toca só aquilo de fora, sem mudar o resultado).
+- O número de marcas é exato, em `TETO` no script: pôr ou tirar uma aparece no diff.
+- **Chave de otimização à espera do operador** leva `[decisão: B55]` ([chaves](medicao.md#chaves-de-desempenho)).
+- Uma árvore antiga se confere com `node tools/codigo.mjs <raiz>`; ela precisa do `web/knip.json` e das dependências.
+- **Não vê:** método morto em classe, funções mortas que se chamam ou que têm o nome de uma variável usada no mesmo arquivo, export sem uso em `main.ts` e `prefetch_worker.ts`, função pendurada em `__GALAPAGO__` e motivo inventado. Isso é do revisor.
 
 ### Testes lentos
 

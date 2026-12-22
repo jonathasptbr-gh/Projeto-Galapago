@@ -9,7 +9,7 @@
  * - **período** `T(h) = BRISA_PERIODO_REF · √h` (como pêndulo): grama de
  *   0,4 u ~0,6 s, junco de 1,2 u ~1 s, planta de 3 u ~1,6 s;
  * - **amortecimento**: constante de tempo `τ(h) = BRISA_AMORTECE · h` (até
- *   `BRISA_TAU_MAX`) — a grama assenta em ~1,5 s, o alto oscila algumas vezes;
+ *   `BRISA_TAU[1]`) — a grama assenta em ~1,5 s, o alto oscila algumas vezes;
  * - **amplitude** `A(h) = BRISA_GANHO · h^BRISA_GANHO_EXPOENTE` (entre os
  *   limites): o alto inclina mais em ângulo, não só em distância (a ponta
  *   ainda anda `flexivel × h × total`, `sim/vento_porte`). V3 (operador,
@@ -107,6 +107,7 @@ export function oscilaDoSopro(s: number, lei: LeiDaAltura, env = envelopeDoSopro
  * sopros do uniforme (`brisasPerto`: `[x, z, pico × some, s]` por sopro;
  * peso no espaço `(1 − d²/R²)²`). Um ponto só cai num sopro por vez (o disco
  * fica inteiro na célula). Espelho do GLSL de `brisaResposta`.
+ * @soTeste cópia em TS da conta do shader: o teste mede a cópia; comparar com o shader é o LR2.
  */
 export function respostaBrisaEm(brisas: ArrayLike<number>, x: number, z: number, altura: number, rigidez = 0): number {
   const lei = leiDaAltura(altura, rigidez);

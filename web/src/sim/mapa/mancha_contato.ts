@@ -22,7 +22,7 @@
  * do sol (a moita da beira somava as duas e ficava com a sombra forte e
  * grande). A malha da mancha por chunk e a dos vivos saíram; a mancha fica só
  * nos cogumelos (aprovada), um disco por cogumelo (`materialPonto`), no
- * padrão A fixo (`MANCHA_PADRAO`; o botão A/B/C/OFF saiu). Ficam aqui os
+ * padrão A fixo (`MANCHA_PADRAO`). Ficam aqui os
  * números que o shader dela segue.
  */
 import type { ItemFlora } from '../flora_plano';
@@ -85,7 +85,7 @@ export const TRIANGULOS_SOMBRA_MOITA = SOMBRA_MOITA.lados * 5;
 
 /**
  * A mancha aprovada (o preset A do R14, o do junco): força 0–1 e alcance em
- * raios além da borda. R14c: fixa — o botão MANCHA DE CONTATO saiu.
+ * raios além da borda.
  */
 export const MANCHA_PADRAO = { forca: 0.6, alcance: 0.9 } as const;
 

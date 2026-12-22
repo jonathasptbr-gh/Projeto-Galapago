@@ -2705,7 +2705,7 @@ function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
 let soproBote: SoproDoBote | null = null;
 
 /**
- * B48: as BATIDAS na árvore (`sim/sopro`, `uBatida`): o esbarrão da corrida
+ * B48: as BATIDAS na árvore (`sim/sopro`, `UNIFORME_BATIDA`): o esbarrão da corrida
  * balança só a árvore batida, pela mola do B41 — sem sopro, sem vento visível.
  */
 const batidas: Batida[] = [];

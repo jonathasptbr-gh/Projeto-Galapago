@@ -230,32 +230,6 @@ export type EtapaStreaming =
   /** L7: o chunk do último recurso (fila por chunk), montado inteiro no quadro. */
   | 'prep_ultimo';
 
-export interface PrefetchJanela<C> {
-  origem: [number, number];
-  fase: FasePrefetch;
-  id: number;
-  pedidoEm: number;
-  workerMs: number;
-  /** ms de desserialização da resposta na thread principal (null: não medido). */
-  cloneMs: number | null;
-  dados: DadosJanelaPreparados | null;
-  mapa: MapaGerado | null;
-  vegetacao: VegetacaoMapa | null;
-  mundo: Mundo | null;
-  superficie: Superficie | null;
-  agua: Agua | null;
-  /** M-L8: o que `construir.extras` devolveu (`undefined`: ainda não feito). */
-  extras?: unknown;
-  conteudo: C | null;
-  msDados: number;
-  msTotal: number;
-  /**
-   * B21: o pedido já foi para o Worker? Depois de um vigia estourado o
-   * registro novo espera o Worker devolver o pedido velho antes de enviar.
-   */
-  enviado?: boolean;
-}
-
 /**
  * M-L7 (2026-12-14): a direção do PREFETCH pelo movimento. Andando, cada eixo
  * com velocidade leva um tempo até o disparo da borda para onde vai (distância

@@ -144,7 +144,7 @@ const FRAGMENTO_CODIGO = `#include <color_fragment>
 
 /**
  * Aplica a neve num `MeshLambertMaterial` que já pode ter outro patch (o vento
- * do `barkMat`).
+ * da casca, `world.makeBarkMaterial`).
  *
  * `chao` são os uniforms VIVOS do `chao_view.ts` — splat, detalhe, canto e
  * tamanho entram por REFERÊNCIA, então o upload do splat continua sendo um só.

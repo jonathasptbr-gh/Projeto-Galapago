@@ -677,6 +677,7 @@ export function preencherFrutos(
   return n;
 }
 
+/** @soTeste contador zerado para os testes somarem fases da fenologia. */
 export function contagemVazia(): ContagemFases {
   return { nada: 0, flor: 0, verde: 0, maduro: 0, chao: 0, podre: 0 };
 }

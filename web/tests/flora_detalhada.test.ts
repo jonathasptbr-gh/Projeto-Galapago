@@ -10,27 +10,20 @@ import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
 import type { Arvore } from '../src/sim/natureza';
 import { construirMata } from '../src/world_gen';
+import { carregarFloraDetalhada, criarSistemaFlora, validarFlora, type FloraAsset } from '../src/flora_detalhada';
+import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO } from '../src/sim/mapa/preparo';
+import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import {
   ESCALA_ARVORE,
   ESCALA_FLORA,
-  carregarFloraDetalhada,
-  criarSistemaFlora,
   malhasDoPrefixo,
   parDaEspecie,
+  peDoTronco,
   planejarFlora,
-  validarFlora,
   variantesDaEspecie,
   type EspecieFlora,
-  type FloraAsset,
   type ItemFlora,
-} from '../src/flora_detalhada';
-import {
-  DENSIDADE_ARVORES_JOGO,
-  DENSIDADE_SUB_BOSQUE_JOGO,
-  gerarVegetacaoDaJanela,
-  origemDoSelo,
-} from '../src/mundo_chunks';
-import { peDoTronco } from '../src/sim/flora_plano';
+} from '../src/sim/flora_plano';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
 import { criarFloraDeTeste } from './apoio/flora';
 

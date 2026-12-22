@@ -99,7 +99,7 @@ import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimpl
 export interface MalhaFlora {
   /** Posições (x,y,z por vértice) — mesma ordem de `types.MeshData.v`. */
   v: number[];
-  /** Cor por vértice em hex (`#rrggbb`), como no `cena.json`. */
+  /** Cor por vértice em hex (`#rrggbb`), como no `flora.json`. */
   c: string[];
   /** Triângulos da malha (conveniência para orçamento; `c.length / 3`). */
   tri?: number;
@@ -359,7 +359,10 @@ export function instalarQuedaSeguraT3(renderer: Pick<THREE.WebGLRenderer, 'debug
     if (ehShaderT3(gl, vs, fs)) marcarFolhagemT3Quebrada('shader não compilou');
   };
 }
-/** Só para testes: esquece os assets de copa buscados e as falhas marcadas. */
+/**
+ * Só para testes: esquece os assets de copa buscados e as falhas marcadas.
+ * @soTeste esquece o estado do módulo entre um caso e outro.
+ */
 export function reiniciarFolhagemT3ParaTeste(): void {
   promessaT3 = null;
   contornosT3 = null;
@@ -478,33 +481,11 @@ export function validarFloraEstilo(json: unknown): Record<string, MalhaFloraEsti
 }
 
 // --- planejamento (puro) ----------------------------------------------------
-// Mora em `sim/flora_plano.ts` (2026-12-12) para rodar também no Worker; daqui
-// só é reexportado, para não quebrar quem importa.
+// Mora em `sim/flora_plano.ts`, para rodar também no Worker; daqui sai só o
+// que a cena importa junto com o resto da flora.
 
-export {
-  ESCALA_ARVORE,
-  ESCALA_FLORA,
-  comporGiroY,
-  craterasDoChunk,
-  entradaFloraDoChunk,
-  floraTipada,
-  malhasDoPrefixo,
-  parDaEspecie,
-  planejarFlora,
-  resumoDaFlora,
-  variantesDaEspecie,
-} from './sim/flora_plano';
-export type {
-  AssetPlanoFlora,
-  EspecieFlora,
-  FloraTipada,
-  GrupoFloraTipado,
-  ItemFlora,
-  OpcoesPlanoFlora,
-  PlanoFlora,
-  ResumoFlora,
-  TipoFlora,
-} from './sim/flora_plano';
+export { craterasDoChunk, entradaFloraDoChunk, resumoDaFlora } from './sim/flora_plano';
+export type { ResumoFlora } from './sim/flora_plano';
 
 // --- cena (three) -----------------------------------------------------------
 

@@ -155,6 +155,7 @@ export function margemETetoDoCampo(c: ChunkRelevo): { margem: Float32Array; teto
  * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
  * do chunk (`(nx+1) × (nz+1)`), ou `null` sem água por perto. Calculada com
  * halo, então os dois lados da divisa concordam. Ver `margemETetoDoCampo`.
+ * @soTeste só a margem; o jogo pede margem e teto juntos (`margemETetoDoCampo`).
  */
 export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
   return margemETetoDoCampo(c)?.margem ?? null;

@@ -271,15 +271,14 @@ interface SpecSubBosque {
   sombra: boolean;
 }
 
-/**
- * Sub-bosque: probabilidades por célula (janela de 80×80 ≈ 3–6 mil células de
- * terra). Samambaia é a malha cara (800 tri), por isso é a mais rara; o
- * sub-bosque tem 119; rocha 40; caído 222.
- */
 /** FL1: sal da camada a mais do chão da mata. */
 const SAL_FL1 = 47093;
 /** O sal do sorteio da caída do chão da mata (o mesmo em `caidaProvavel`). */
 const SAL_CAIDA_CHAO = 44017;
+/**
+ * Sub-bosque: probabilidades por célula (janela de 80×80 ≈ 3–6 mil células de
+ * terra).
+ */
 const SUB_BOSQUE: readonly SpecSubBosque[] = [
   { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.05, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
   { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.08, escalaMin: 0.55, escalaMax: 1.3, sombra: true },

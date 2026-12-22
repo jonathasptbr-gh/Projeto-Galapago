@@ -465,12 +465,12 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
   return out;
 }
 
-/** Árvores da vegetação (células locais da janela) viram colisores px. */
 /** O raio (m) do tronco da árvore em pé pelo porte dela (R7; R18c: o esquilo sobe nesta casca). */
 export function raioDoTroncoEmPe(porte = 1, raioArvoreM = CONTATO_PADRAO.raio_arvore_m): number {
   return Math.max(0.2, Math.min(0.6, raioArvoreM * porte));
 }
 
+/** Árvores da vegetação (células locais da janela) viram colisores px. */
 export function colisoresDasArvores(
   arvores: readonly { x: number; z: number; porte?: number }[],
   origem: { x: number; y: number },

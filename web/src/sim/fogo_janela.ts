@@ -11,7 +11,6 @@
  */
 
 import {
-  type AmbienteFogo,
   type FichaCombustivel,
   Fogo,
   biomaFogoDoRotulo,
@@ -124,6 +123,3 @@ export function raioDaTempestade(
   if (rng.next() >= porSegundo * dt) return null;
   return { x: Math.floor(rng.next() * largura), y: Math.floor(rng.next() * altura) };
 }
-
-/** Ambiente do fogo sem vento local (o `main` soma o campo de vento por célula). */
-export type { AmbienteFogo };

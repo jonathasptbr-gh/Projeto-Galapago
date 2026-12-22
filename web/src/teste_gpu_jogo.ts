@@ -221,7 +221,7 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       // O raio do reflexo por tela e a cópia da profundidade saem; fica o céu
-      // pintado, a refração e a cáustica (o REFLEXO: SÓ DO CÉU).
+      // pintado, a refração e a cáustica.
       id: 'agua-reflexo-ceu',
       rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),

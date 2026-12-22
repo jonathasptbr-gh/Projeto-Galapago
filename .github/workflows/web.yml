@@ -1,7 +1,7 @@
 name: Web
 
 # Um só fluxo (etapa 2, 2026-12-02). O gate completo — tools/testes.sh:
-# guardião documental + testes + build — roda UMA vez; o build que os e2e
+# guardiões dos docs e do código + testes + build — roda UMA vez; o build que os e2e
 # aprovam é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
 # version.json. Substitui o par web.yml + pages.yml, que repetia teste/build e
 # não rodava o guardião. Jobs: gate ‖ build → e2e (um por spec pesado) →
@@ -82,7 +82,7 @@ jobs:
         if: env.SO_DOCS != 'true'
         working-directory: web
         run: pnpm install --frozen-lockfile
-      - name: Gate (guardião + testes + build)
+      - name: Gate (guardiões + testes + build)
         if: env.SO_DOCS != 'true'
         run: tools/testes.sh
       # L16: o limite de tempo roda sozinho, depois do gate. Não bloqueia o
