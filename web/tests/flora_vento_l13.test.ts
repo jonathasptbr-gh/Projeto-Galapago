@@ -71,7 +71,7 @@ describe('L13 — materiais da taboa, samambaia e sub-bosque', () => {
       expect(sh.uniforms.uVentoDir).toBe(wind.dir);
       // A folhagem da estação continua (neve, paleta).
       expect(sh.fragmentShader).toContain('float folhaNeve =');
-      expect(mat.customProgramCacheKey()).toBe(`planta-${nome}|folhagem-f`);
+      expect(mat.customProgramCacheKey()).toBe(`planta-${nome}|folhagem-f${nome === 'sub_bosque' ? '|nervura' : ''}`);
     }
   });
 

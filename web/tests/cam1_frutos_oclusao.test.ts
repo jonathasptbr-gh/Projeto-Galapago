@@ -63,7 +63,7 @@ describe('CAM1: quem segue a copa', () => {
 
   it('fruto de moita fica 0 mesmo no galho', () => {
     const pts: number[] = [];
-    pontosDoFruto({ ...arvore('amora', 0, 0), balanco: 0.3 }, () => 0, null, pts);
+    pontosDoFruto({ ...arvore('amora', 0, 0), planta: 'arbusto' }, () => 0, null, pts);
     const buf = novosBuffersFruto(pts.length / PASSO_FRUTO);
     const amora = fenologiaDe('amora')!;
     const n = preencherFrutos(pts, amora.maduro + 0.02, buf);
