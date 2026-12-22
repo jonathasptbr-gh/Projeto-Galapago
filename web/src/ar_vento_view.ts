@@ -1,0 +1,187 @@
+/**
+ * O QUE ANDA NO AR, NO DESENHO (R22) — a conta mora em `sim/ar_vento`.
+ *
+ * Duas chamadas, buffers fixos, sem passe de tela, escondidas quando vazias:
+ * - **véus**: fitas viradas para a câmera com a largura em METROS; o corpo é
+ *   um ruído procedural que anda com a fita e a esgarça (sem textura);
+ * - **soltas**: `Points` do tamanho da peça em metros; o fragmento recorta a
+ *   folha (amêndoa) ou a lâmina de grama, que gira e mostra a face e o fio.
+ * As posições vão relativas ao foco (o objeto fica nele): longe da origem o
+ * float32 do vértice não treme.
+ */
+import * as THREE from 'three';
+import { glslRuido } from './glsl_comum';
+import { MAX_SOLTAS, MAX_VEUS, PONTOS_VEU, SoltasNoVento, VeusDoVento, type CoresPorEstacao } from './sim/ar_vento';
+
+const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
+  new THREE.BufferAttribute(dados, n).setUsage(THREE.DynamicDrawUsage);
+
+/** Paletas em hex (sRGB) para rgb linear, o que o material recebe. */
+export function paletaLinear(cores: readonly (readonly string[])[]): CoresPorEstacao {
+  return cores.map((l) => l.map((h) => new THREE.Color(h).toArray()));
+}
+
+export class ArVentoView {
+  readonly veus = new VeusDoVento();
+  readonly soltas: SoltasNoVento;
+  readonly malhaVeus: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly pontos: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly pos = new Float32Array(MAX_VEUS * PONTOS_VEU * 3);
+  private readonly outro = new Float32Array(MAX_VEUS * PONTOS_VEU * 3);
+  private readonly fita = new Float32Array(MAX_VEUS * PONTOS_VEU * 4);
+  private readonly gPos = new Float32Array(MAX_VEUS * PONTOS_VEU * 2 * 3);
+  private readonly gOutro = new Float32Array(MAX_VEUS * PONTOS_VEU * 2 * 3);
+  private readonly gFita = new Float32Array(MAX_VEUS * PONTOS_VEU * 2 * 4);
+  private readonly sPos = new Float32Array(MAX_SOLTAS * 3);
+  private readonly sCor = new Float32Array(MAX_SOLTAS * 4);
+  private readonly sForma = new Float32Array(MAX_SOLTAS * 3);
+
+  constructor(scene: THREE.Scene, coresFolha: CoresPorEstacao, coresGrama: CoresPorEstacao) {
+    this.soltas = new SoltasNoVento(coresFolha, coresGrama);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', dinamico(this.gPos, 3));
+    geo.setAttribute('outro', dinamico(this.gOutro, 3));
+    geo.setAttribute('fita', dinamico(this.gFita, 4));
+    const lado = new Float32Array(MAX_VEUS * PONTOS_VEU * 2);
+    for (let i = 0; i < lado.length; i++) lado[i] = i % 2 ? 1 : -1;
+    geo.setAttribute('lado', new THREE.BufferAttribute(lado, 1));
+    const indices: number[] = [];
+    for (let v = 0; v < MAX_VEUS; v++) {
+      for (let j = 0; j < PONTOS_VEU - 1; j++) {
+        const a = (v * PONTOS_VEU + j) * 2;
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    geo.setIndex(indices);
+    this.malhaVeus = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uMeiaTela: { value: new THREE.Vector2(1, 1) }, uLuz: { value: new THREE.Color(1, 1, 1) } },
+      vertexShader: `
+        attribute vec3 outro;
+        attribute vec4 fita;
+        attribute float lado;
+        uniform vec2 uMeiaTela;
+        varying vec4 vFita;
+        varying float vLado;
+        void main() {
+          vec4 a = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec4 b = projectionMatrix * modelViewMatrix * vec4(outro, 1.0);
+          vec2 d = (b.xy - a.xy) * uMeiaTela;
+          float l = length(d);
+          vec2 n = l > 1e-4 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);
+          // Metros → px na ortográfica; o traço marcado não some abaixo de 1 px.
+          float px = max(0.75, fita.x * projectionMatrix[1][1] * uMeiaTela.y);
+          a.xy += n * lado * px / uMeiaTela * a.w;
+          vFita = fita;
+          vLado = lado;
+          gl_Position = a;
+        }`,
+      fragmentShader: `
+        uniform vec3 uLuz;
+        varying vec4 vFita;
+        varying float vLado;
+        ${glslRuido('nevoa', 'nevoaHash')}
+        void main() {
+          float p = 1.0 - vLado * vLado;
+          float a = vFita.y * p * p;
+          if (vFita.w >= 0.0) {
+            // O vapor: fiapos compridos no rumo do vento, mais ralos na beira.
+            vec2 q = vec2(vFita.z * 0.55, vLado * 2.4 + 0.5 * sin(vFita.z * 0.8 + vFita.w) + vFita.w * 7.0);
+            float n = 0.6 * nevoa(q) + 0.4 * nevoa(q * vec2(1.7, 2.6) + 17.0);
+            a *= smoothstep(0.38, 0.95, n + 0.12 * p);
+          }
+          if (a < 0.004) discard;
+          // Branco do ar: só a força da luz (à noite apaga), não a cor dela.
+          float luz = clamp(dot(uLuz, vec3(0.299, 0.587, 0.114)) * 1.25, 0.3, 1.0);
+          gl_FragColor = vec4(vec3(0.95, 0.97, 1.0) * luz, a);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.malhaVeus.name = 'vento-veus';
+
+    const geoS = new THREE.BufferGeometry();
+    geoS.setAttribute('position', dinamico(this.sPos, 3));
+    geoS.setAttribute('cor', dinamico(this.sCor, 4));
+    geoS.setAttribute('forma', dinamico(this.sForma, 3));
+    this.pontos = new THREE.Points(geoS, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uAltura: { value: 1 }, uPiso: { value: 2 }, uLuz: { value: new THREE.Color(1, 1, 1) } },
+      vertexShader: `
+        attribute vec4 cor;
+        attribute vec3 forma;
+        uniform float uAltura;
+        uniform float uPiso;
+        varying vec4 vCor;
+        varying vec3 vForma;
+        void main() {
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          float px = forma.x * uAltura * projectionMatrix[1][1] * 0.5;
+          gl_PointSize = max(uPiso, px);
+          vForma = vec3(forma.yz, gl_PointSize);
+          vCor = cor;
+        }`,
+      fragmentShader: `
+        uniform vec3 uLuz;
+        varying vec4 vCor;
+        varying vec3 vForma;
+        void main() {
+          vec2 c = (gl_PointCoord - 0.5) * 2.0;
+          // O rodopio na tela e a face que abre e fecha saem do mesmo giro.
+          float a = vForma.x * 0.6;
+          vec2 r = vec2(c.x * cos(a) - c.y * sin(a), c.x * sin(a) + c.y * cos(a));
+          float face = cos(vForma.x);
+          float larg = vForma.y > 0.5 ? 0.16 : 0.5 * max(0.3, abs(face));
+          // Nunca menos de ~1 px: a peça fina não pisca.
+          float meia = max(larg * (1.0 - r.x * r.x), 1.1 / vForma.z);
+          if (abs(r.x) > 1.0 || abs(r.y) > meia || vCor.a < 0.02) discard;
+          float sombra = face < 0.0 ? 0.78 : 1.0;
+          gl_FragColor = vec4(vCor.rgb * uLuz * sombra, vCor.a);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.pontos.name = 'vento-soltas';
+    for (const o of [this.malhaVeus, this.pontos]) {
+      o.frustumCulled = false;
+      o.renderOrder = 5;
+      o.visible = false;
+      scene.add(o);
+    }
+  }
+
+  /** Sobe os buffers do quadro; `largura`/`altura`/`dpr`: o alvo da cena, como no `VentoVisivelView`. */
+  atualizar(origem: THREE.Vector3, largura: number, altura: number, dpr: number, luz: THREE.Color): void {
+    const nV = this.veus.preencher(origem, this.pos, this.outro, this.fita);
+    this.malhaVeus.visible = nV > 0;
+    if (nV > 0) {
+      for (let p = 0; p < nV * PONTOS_VEU; p++) {
+        for (let l = 0; l < 2; l++) {
+          const v = p * 2 + l;
+          for (let e = 0; e < 3; e++) {
+            this.gPos[v * 3 + e] = this.pos[p * 3 + e];
+            this.gOutro[v * 3 + e] = this.outro[p * 3 + e];
+          }
+          for (let e = 0; e < 4; e++) this.gFita[v * 4 + e] = this.fita[p * 4 + e];
+        }
+      }
+      const g = this.malhaVeus.geometry;
+      for (const nome of ['position', 'outro', 'fita']) g.getAttribute(nome).needsUpdate = true;
+      g.setDrawRange(0, nV * (PONTOS_VEU - 1) * 6);
+      this.malhaVeus.position.copy(origem);
+      const u = this.malhaVeus.material.uniforms;
+      (u.uMeiaTela.value as THREE.Vector2).set(Math.max(1, largura) / 2, Math.max(1, altura) / 2);
+      (u.uLuz.value as THREE.Color).copy(luz);
+    }
+    const nS = this.soltas.preencher(origem, this.sPos, this.sCor, this.sForma);
+    this.pontos.visible = nS > 0;
+    if (nS > 0) {
+      const g = this.pontos.geometry;
+      for (const nome of ['position', 'cor', 'forma']) g.getAttribute(nome).needsUpdate = true;
+      g.setDrawRange(0, nS);
+      this.pontos.position.copy(origem);
+      const u = this.pontos.material.uniforms;
+      u.uAltura.value = altura;
+      u.uPiso.value = Math.max(2, 3 * dpr);
+      (u.uLuz.value as THREE.Color).copy(luz);
+    }
+  }
+}

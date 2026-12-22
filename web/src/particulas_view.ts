@@ -286,7 +286,7 @@ export class Particulas {
   private readonly cfg: Norm;
   private readonly qualidade: AutoqualidadeParticulas;
   /** As copas da janela; vazia até o primeiro `definirCopas` (sem folha até lá). */
-  private readonly copas: CopaDaFolha[] = [];
+  private copas: CopaDaFolha[] = [];
   /** A copa de cada folha, para a troca de janela não mexer na que ficou. */
   private copaDaFolha: readonly CopaDaFolha[] = [];
   /** O lugar de cada folha na copa: `x, z` no círculo de raio 1. */
@@ -296,6 +296,8 @@ export class Particulas {
   private readonly chuva: Sistema;
   private readonly neve: Sistema;
   private readonly folhas: Sistema;
+  /** R22: falso com as folhas do ar em `ar_vento_view` (as daqui somem). */
+  folhasDaqui = true;
   private readonly luz = new THREE.Color(1, 1, 1);
   private readonly centro = new THREE.Vector3();
   private tempo = 0;
@@ -340,7 +342,8 @@ export class Particulas {
    * cratera ou um aterro tira árvores ou mexe no pé delas. As posições são de MUNDO, as mesmas do foco da câmera.
    */
   definirCopas(lista: readonly CopaDaFolha[]): void {
-    this.copas.length = 0;
+    // Lista nova a cada troca: quem guarda as copas vê que mudou pela identidade.
+    this.copas = [];
     this.grade = null;
     for (const a of lista) {
       this.copas.push({
@@ -378,6 +381,11 @@ export class Particulas {
 
   get modoAtual(): ModoParticulas {
     return this.qualidade.modoAtual;
+  }
+
+  /** R22: quanto cai das copas agora (com inércia) e as copas, para as folhas de `sim/ar_vento`. */
+  get folhasAgora(): { intensidade: number; copas: readonly CopaDaFolha[] } {
+    return { intensidade: this.suave.folhas, copas: this.copas };
   }
 
   /** Chamado ao fechar a janela do FPS, com sua duração real em segundos. */
@@ -423,7 +431,7 @@ export class Particulas {
 
     this.aplicar(this.chuva, inten.chuva * (1 - 0.55 * copa), this.cfg.chuva.limiar, 6);
     this.aplicar(this.neve, inten.neve * (1 - 0.35 * copa), this.cfg.neve.limiar, 1);
-    this.aplicar(this.folhas, this.copaDaFolha.length ? inten.folhas : 0, 0.02, 1);
+    this.aplicar(this.folhas, this.folhasDaqui && this.copaDaFolha.length ? inten.folhas : 0, 0.02, 1);
 
     // Ventania: a folha voa mais — mais desvio, mais rodopio e queda mais
     // rápida (senão ela só balança no lugar).

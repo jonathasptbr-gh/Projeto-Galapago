@@ -24,6 +24,8 @@ import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
 import { VentoVisivelView } from './vento_visivel_view';
+import { ArVentoView, paletaLinear } from './ar_vento_view';
+import { AR_VENTO, FOLHA, GRAMA } from './sim/ar_vento';
 import type { AmostraChao } from './sim/vento_visivel';
 import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
@@ -201,6 +203,7 @@ import calendarioJson from '../../dados/calendario.json';
 import folhagemJson from '../../dados/folhagem.json';
 import climaJson from '../../dados/clima.json';
 import particulasJson from '../../dados/particulas.json';
+import superficieJson from '../../dados/superficie.json';
 import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
 import { crescerDaGramaNaArea, type CrescerDaGrama } from './sim/mapa/grama_chunk';
@@ -292,6 +295,8 @@ const pocas = criarPocas(scene);
 const respingosAgua = new RespingosAguaView(scene);
 /** AC12: o vento visível (linhas, folhas, poeira, gotículas e cristas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
+/** R22: o vapor do vento e a folha e a grama que ele leva (botão VENTO VISÍVEL). */
+const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
@@ -1469,14 +1474,22 @@ const craterasAtuais = criarCraterasMemo();
 function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void {
   if (!world?.grama) return;
   const g = world.grama.uniforms;
+  const ventoAqui = { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number,
+    dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array };
+  const orcamento = qualidade === 'baixa' ? 0.5 : 1;
   ventoVisivel.simulacao.atualizar({
-    dt, focoX: aqui.x, focoZ: aqui.y,
-    vento: { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number,
-      dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array },
-    posicaoEstacao,
-    ligado: true,
-    orcamento: qualidade === 'baixa' ? 0.5 : 1,
+    dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui, posicaoEstacao, ligado: true, orcamento, arNovo: AR_VENTO.novo,
+    pecaDoRolo: AR_VENTO.novo ? (copa, s) => arVento.soltas.pecaDoRolo(posicaoEstacao, copa, s) : undefined,
   }, amostraChaoVento);
+  if (particulas) particulas.folhasDaqui = !AR_VENTO.novo;
+  if (!AR_VENTO.novo) {
+    arVento.veus.limpar();
+    arVento.soltas.limpar();
+    return;
+  }
+  const foco = rig.focus;
+  arVento.veus.atualizar(dt, foco, ventoAqui, amostraChaoVento, orcamento);
+  if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, orcamento, ...particulas.folhasAgora }, amostraChaoVento);
 }
 
 /**
@@ -4461,6 +4474,7 @@ function loop(now: number): void {
   // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
   const alvo = pipeline.getSize();
   ventoVisivel.atualizar(alvo.w, alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
+  arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
   desempenho.marca(F.particulas);
   // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.
   if (world.nuvens) {
@@ -4757,6 +4771,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     pipeline,
     // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).
     som: () => som.resumo(),
+    // R22: quantos véus, folhas e lâminas de grama no ar agora.
+    arVento: () => ({ veus: arVento.veus.vivos, folhas: arVento.soltas.quantas(FOLHA), grama: arVento.soltas.quantas(GRAMA) }),
     imagem: modoImagem,
     // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
     estilo2,
