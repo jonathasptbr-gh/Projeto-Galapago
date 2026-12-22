@@ -686,6 +686,11 @@ export class Corpo {
     mexer(this._boteAte);
     mexer(this._puloDecolagem);
     mexer(this._ultimaPosValida);
+    // A batida na árvore é lida depois da troca de janela, no mesmo quadro.
+    if (this.esbarraoEm) {
+      mexer(this.esbarraoEm.de);
+      mexer(this.esbarraoEm.arvore);
+    }
   }
 
   /** A criatura está atordoada (não obedece comando e não anda)? */

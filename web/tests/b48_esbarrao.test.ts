@@ -78,6 +78,21 @@ describe('B48 — o esbarrão na árvore para e desfaz o caminho', () => {
     expect(c.esbarraoEm!.de.x).toBeLessThan(tronco.x);
   });
 
+  it('a troca de janela no quadro da batida leva junto o ponto e a árvore (no mundo, o mesmo lugar)', () => {
+    // `main`: o passo do corpo bate, a janela troca (`rebasear`) e só então a batida é lida.
+    for (const [dx, dz] of [[16 * PX, 0], [-16 * PX, 0], [0, 16 * PX], [16 * PX, -16 * PX]]) {
+      const m = mapa([ARVORE]);
+      const tronco = m.centro({ x: 10, y: 4 });
+      const c = corpo(v2(4 * PX, tronco.y));
+      correr(m, c, v2(18 * PX, tronco.y));
+      const antes = { pos: { ...c.pos }, de: { ...c.esbarraoEm!.de }, arvore: { ...c.esbarraoEm!.arvore } };
+      c.rebasear(dx, dz);
+      expect(c.pos).toEqual(v2(antes.pos.x - dx, antes.pos.y - dz));
+      expect(c.esbarraoEm!.de).toEqual(v2(antes.de.x - dx, antes.de.y - dz));
+      expect(c.esbarraoEm!.arvore).toEqual(v2(antes.arvore.x - dx, antes.arvore.y - dz));
+    }
+  });
+
   it('o fruto ainda cai: o E3c conta a batida', () => {
     const m = mapa([ARVORE]);
     const tronco = m.centro({ x: 10, y: 4 });
