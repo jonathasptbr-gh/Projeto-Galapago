@@ -12,33 +12,33 @@ import { origemDoSelo } from '../src/mundo_chunks';
  * dela é cópia (transferir não estraga a memória).
  */
 
-class Hash {
-  h = 0x811c9dc5 >>> 0;
-  private readonly f = new Float64Array(1);
-  private readonly b = new Uint8Array(this.f.buffer);
-  num(v: number): void {
-    this.f[0] = v;
-    for (let i = 0; i < 8; i++) this.h = Math.imul(this.h ^ this.b[i], 0x01000193) >>> 0;
+/**
+ * O primeiro caminho em que `a` e `b` diferem, ou `null` se são iguais: os
+ * buffers byte a byte (−0 ≠ 0), os números por `Object.is`, e as mesmas
+ * chaves dos dois lados. Os tempos (`ms`) e as funções ficam de fora.
+ */
+function desvio(a: unknown, b: unknown, onde = 'preparo'): string | null {
+  if (typeof a === 'function' && typeof b === 'function') return null;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return Object.is(a, b) ? null : onde;
+  if (a.constructor !== b.constructor) return onde;
+  if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
+    const bytes = (v: ArrayBufferView): Buffer => Buffer.from(v.buffer, v.byteOffset, v.byteLength);
+    return bytes(a).equals(bytes(b)) ? null : onde;
   }
-  val(v: unknown): void {
-    if (v === null || v === undefined) return this.num(v === null ? -7 : -8);
-    if (typeof v === 'number') return this.num(v);
-    if (typeof v === 'boolean') return this.num(v ? -1 : -2);
-    if (typeof v === 'string') { this.num(v.length); for (let i = 0; i < v.length; i++) this.num(v.charCodeAt(i)); return; }
-    if (typeof v === 'function') return;
-    if (ArrayBuffer.isView(v)) { const a = v as unknown as ArrayLike<number>; this.num(a.length); for (let i = 0; i < a.length; i++) this.num(a[i]); return; }
-    if (Array.isArray(v)) { this.num(v.length); for (const x of v) this.val(x); return; }
-    for (const k of Object.keys(v as object).sort()) { if (k === 'ms') continue; this.val(k); this.val((v as Record<string, unknown>)[k]); }
+  if (a instanceof Map || a instanceof Set) return desvio([...a], [...(b as typeof a)], onde);
+  const chaves = (o: object): string[] => Object.keys(o).filter((k) => k !== 'ms').sort();
+  const ka = chaves(a), kb = chaves(b);
+  if (ka.join() !== kb.join()) return `${onde}: chaves ${ka.join()} × ${kb.join()}`;
+  for (const k of ka) {
+    const d = desvio((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${onde}.${k}`);
+    if (d) return d;
   }
+  return null;
 }
 
-/** O preparo inteiro, com os chunks do mapa em ordem de chave (a ordem da memória muda). */
-function hashDoPreparo(d: DadosJanelaPreparados): string {
-  const h = new Hash();
-  h.val({ ...d, chunksMapa: undefined });
-  const chunks = [...(d.chunksMapa ?? [])].sort((a, b) => a.cx - b.cx || a.cz - b.cz);
-  h.val(chunks);
-  return h.h.toString(16);
+/** O preparo com os chunks do mapa em ordem de chave (a ordem da memória muda). */
+function emOrdem(d: DadosJanelaPreparados): DadosJanelaPreparados {
+  return { ...d, chunksMapa: [...d.chunksMapa!].sort((a, b) => a.cx - b.cx || a.cz - b.cz) };
 }
 
 /** Caminhada: leste, leste, diagonal, volta para oeste e um selo no meio. */
@@ -54,12 +54,16 @@ describe('M-L4 — memória do Worker entre pedidos', () => {
       const x = ox + dx, z = oz + dz;
       const todos = chunksDaJanela(x, z);
       // Como o jogo: o Worker prepara só os chunks que a cena ainda não tem.
-      const novos = k === 0 ? todos : todos.filter((c) => !anteriores.has(c.join()));
+      // Na primeira janela a memória está vazia: a semente 42 confere os 25
+      // chunks, e as outras a coluna do leste (a borda que o passo 1 estende).
+      const novos = k > 0 ? todos.filter((c) => !anteriores.has(c.join()))
+        : semente === 42 ? todos : todos.filter(([cx]) => cx === todos[todos.length - 1][0]);
+      expect(novos.length).toBeGreaterThanOrEqual(5);
       anteriores = new Set(todos.map((c) => c.join()));
       const edicoes = k >= 2 ? [selo] : [];
       const comMemoria = prepararJanela(x, z, semente, novos, edicoes, undefined, { estatico: true, memoria });
       const doZero = prepararJanela(x, z, semente, novos, edicoes, undefined, { estatico: true });
-      expect(hashDoPreparo(comMemoria), `passo ${k} (${x}, ${z})`).toBe(hashDoPreparo(doZero));
+      expect(desvio(emOrdem(comMemoria), emOrdem(doZero)), `passo ${k} (${x}, ${z})`).toBeNull();
       // O que sai é cópia: zerar (como a transferência faz) não toca a memória.
       for (const c of comMemoria.chunksMapa ?? []) c.h.fill(0);
     });
