@@ -301,7 +301,7 @@ describe('AU1b — sons mais sutis', () => {
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 60, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } },
     criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, pausa: false, chao: () => chao({ campo: 0.8 }),
-    eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, aguaEm: () => 0, correnteEm: () => 0, fogoPerto: () => null,
+    eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, aguaEm: () => 0, correnteEm: () => 0, aguaSom: () => null, bichos: () => [], fogoPerto: () => null,
     ...over,
   });
 

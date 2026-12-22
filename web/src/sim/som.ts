@@ -421,6 +421,6 @@ export function rotuloVolume(volume: number): string {
 export const SEQUENCIA_TESTE = [
   'passo:grama', 'passo:terra', 'passo:pedra', 'passo:folhas', 'passo:neve', 'passo:agua', 'passo:lama', 'rocar',
   'comer', 'beber', 'respiracao', 'ganido', 'dormir',
-  'vento', 'chuva', 'rio', 'lago', 'passaros', 'insetos', 'sapos', 'fogo',
+  'vento', 'chuva', 'corredeira', 'rio', 'lago', 'passaros', 'insetos', 'sapos', 'fogo',
 ] as const;
 export type ItemTeste = (typeof SEQUENCIA_TESTE)[number];
