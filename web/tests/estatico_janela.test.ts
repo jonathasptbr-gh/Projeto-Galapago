@@ -12,6 +12,7 @@ import {
   origemDoSelo,
   superficieDaJanela,
 } from '../src/mundo_chunks';
+import { HashTeste } from './apoio/hash';
 
 /**
  * M-L6 (RV-M, 2026-12-14): o estático da fase `dados` (banhado e água fixa)
@@ -21,21 +22,15 @@ import {
  * preparo invalida o estático da água, e a conta é refeita.
  */
 
-class Hash {
-  h = 0x811c9dc5 >>> 0;
-  private readonly f = new Float64Array(1);
-  private readonly b = new Uint8Array(this.f.buffer);
-  num(v: number): void {
-    this.f[0] = v;
-    for (let i = 0; i < 8; i++) this.h = Math.imul(this.h ^ this.b[i], 0x01000193) >>> 0;
-  }
+/** O hash de um objeto inteiro, campo a campo (Float64). */
+class HashValor extends HashTeste {
   val(v: unknown): void {
     if (v === null || v === undefined) return this.num(v === null ? -7 : -8);
     if (typeof v === 'number') return this.num(v);
     if (typeof v === 'boolean') return this.num(v ? -1 : -2);
-    if (typeof v === 'string') { this.num(v.length); for (let i = 0; i < v.length; i++) this.num(v.charCodeAt(i)); return; }
+    if (typeof v === 'string') return this.str(v);
     if (typeof v === 'function') return;
-    if (ArrayBuffer.isView(v)) { const a = v as unknown as ArrayLike<number>; this.num(a.length); for (let i = 0; i < a.length; i++) this.num(a[i]); return; }
+    if (ArrayBuffer.isView(v)) return this.arr(v as unknown as ArrayLike<number>);
     if (Array.isArray(v)) { this.num(v.length); for (const x of v) this.val(x); return; }
     if (v instanceof Map) { this.num(v.size); for (const [k, x] of v) { this.val(k); this.val(x); } return; }
     if (v instanceof Set) { this.num(v.size); for (const x of v) this.val(x); return; }
@@ -43,9 +38,9 @@ class Hash {
   }
 }
 const hash = (v: unknown): string => {
-  const h = new Hash();
+  const h = new HashValor({ float32: false });
   h.val(v);
-  return h.h.toString(16);
+  return h.valor;
 };
 
 function janela(semente: number, dx: number, edicoes: EdicaoRelevo[] = []) {

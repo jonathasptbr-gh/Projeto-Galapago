@@ -6,6 +6,7 @@ import { SELO_RELEVO, aplicarEdicoes, type EdicaoRelevo } from '../src/sim/mapa/
 import { trocarMemoriaHidro } from '../src/sim/mapa/hidrografia';
 import type { ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import type { MemoChunks } from '../src/sim/mapa/regiao';
+import { HashTeste } from './apoio/hash';
 
 /**
  * Lote 11: o relevo do chunk feito com os pesos que o
@@ -16,12 +17,9 @@ import type { MemoChunks } from '../src/sim/mapa/regiao';
  */
 
 function hash(c: ChunkRelevo): string {
-  let h = 0x811c9dc5 >>> 0;
-  for (const a of [c.campo.base, c.pesos, c.normais]) {
-    const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
-    for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 0x01000193) >>> 0;
-  }
-  return h.toString(16);
+  const h = new HashTeste();
+  for (const a of [c.campo.base, c.pesos, c.normais]) h.bytes(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+  return h.valor;
 }
 
 /** Bacias guardadas pela hidrografia desta "thread" na semente. */

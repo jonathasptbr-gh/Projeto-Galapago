@@ -6,6 +6,7 @@ import { origemDaJanela } from '../src/sim/mapa/gerenciador';
 import { origemDoSelo } from '../src/mundo_chunks';
 import { ID_BOOT, pedirPreparoDoBoot, type WorkerPreparo } from '../src/preparo_boot';
 import { janelaDeTeste, montarCenaNode } from './apoio/cena_node';
+import { HashTeste } from './apoio/hash';
 
 /**
  * M-L3 (RV-M, 2026-12-14): o boot pelo Worker. A cena montada com os dados do
@@ -19,28 +20,9 @@ const SEMENTE = 7;
 
 afterEach(() => vi.restoreAllMocks());
 
-class Hash {
-  h = 0x811c9dc5 >>> 0;
-  private readonly f = new Float64Array(1);
-  private readonly b = new Uint8Array(this.f.buffer);
-  num(v: number): void {
-    this.f[0] = Math.fround(v);
-    for (let i = 0; i < 8; i++) this.h = Math.imul(this.h ^ this.b[i], 0x01000193) >>> 0;
-  }
-  arr(a: ArrayLike<number> | null | undefined): void {
-    if (!a) { this.num(-1); return; }
-    this.num(a.length);
-    for (let i = 0; i < a.length; i++) this.num(a[i]);
-  }
-  str(s: string): void {
-    this.num(s.length);
-    for (let i = 0; i < s.length; i++) this.num(s.charCodeAt(i));
-  }
-}
-
 /** Tudo o que a cena desenha nos chunks: nomes, atributos, índices, instâncias. */
 function hashDaCena(raiz: THREE.Object3D): { hash: string; malhas: number } {
-  const h = new Hash();
+  const h = new HashTeste();
   let malhas = 0;
   raiz.traverse((o) => {
     h.str(o.name);
@@ -58,7 +40,7 @@ function hashDaCena(raiz: THREE.Object3D): { hash: string; malhas: number } {
       h.arr(o.instanceColor?.array);
     }
   });
-  return { hash: h.h.toString(16), malhas };
+  return { hash: h.valor, malhas };
 }
 
 /** Uma cratera em terra perto do meio da janela (onde o lobo nasce). */

@@ -4,6 +4,7 @@ import { aguaComBordaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/rele
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { laminaDoCampo, margemDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { HashTeste } from './apoio/hash';
 
 /**
  * M-L1/M-L5 (RV-M, 2026-12-14): a água fixa, a margem e a lâmina byte a byte
@@ -14,24 +15,6 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
  * `GRAVAR_HASH=1` imprime os valores (só para regravar numa mudança visível
  * aprovada).
  */
-
-class Hash {
-  private h = 0x811c9dc5 >>> 0;
-  private readonly f = new Float64Array(1);
-  private readonly b = new Uint8Array(this.f.buffer);
-  num(v: number): void {
-    // Em Float32, como o jogo guarda: o último bit do Float64 muda entre
-    // versões do V8 (Node 22 do contêiner × Node 24 do CI) nas funções `Math.*`.
-    this.f[0] = Math.fround(v);
-    for (let i = 0; i < 8; i++) this.h = Math.imul(this.h ^ this.b[i], 0x01000193) >>> 0;
-  }
-  arr(a: ArrayLike<number> | null | undefined): void {
-    if (!a) { this.num(-12345); return; }
-    this.num(a.length);
-    for (let i = 0; i < a.length; i++) this.num(a[i]);
-  }
-  get valor(): string { return this.h.toString(16).padStart(8, '0'); }
-}
 
 /** Chunks de interesse da semente: rio a 30% e 70%, nascente, lago e (se houver) pântano. */
 function chunksDe(s: number): Array<[number, number]> {
@@ -60,7 +43,7 @@ function chunksDe(s: number): Array<[number, number]> {
 }
 
 function hashDaSemente(s: number): { chunks: string; pontos: string; n: number } {
-  const hc = new Hash(), hp = new Hash();
+  const hc = new HashTeste({ semLista: -12345 }), hp = new HashTeste();
   const cs = chunksDe(s);
   for (const [cx, cz] of cs) {
     const c = gerarChunkRelevo(cx, cz, s);

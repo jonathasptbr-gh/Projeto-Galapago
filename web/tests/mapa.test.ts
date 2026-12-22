@@ -20,6 +20,7 @@ import { type ChunkMapa, gerarChunk, hashChunk, valorConteudo } from '../src/sim
 import { gerarJanela, gerarJanelaComChunks, indicePesoJanela } from '../src/sim/mapa/janela';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 import { fbm, hash2, ridged } from '../src/sim/mapa/ruido';
+import { HashTeste } from './apoio/hash';
 import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 
 const TERRENOS: Terrenos = {
@@ -70,40 +71,14 @@ function compararDivisa(
   }
 }
 
-function fnvBytes(hash: number, bytes: ArrayLike<number>): number {
-  let h = hash;
-  for (let i = 0; i < bytes.length; i++) {
-    h ^= bytes[i];
-    h = Math.imul(h, 0x01000193);
-  }
-  return h;
-}
-
-function fnvTexto(hash: number, texto: string): number {
-  let h = hash;
-  for (let i = 0; i < texto.length; i++) h = fnvBytes(h, [texto.charCodeAt(i)]);
-  return h;
-}
-
 function hashJanela(janela: MapaGerado): string {
-  let hash = 0x811c9dc5;
-  const dv = new DataView(new ArrayBuffer(8));
-  for (const linha of janela.celulas) hash = fnvTexto(hash, linha);
-  for (const linha of janela.alturas ?? []) {
-    for (const v of linha) {
-      dv.setFloat64(0, v, true);
-      hash = fnvBytes(hash, new Uint8Array(dv.buffer, 0, 8));
-    }
-  }
-  for (const linha of janela.biomas) {
-    for (const b of linha) hash = fnvTexto(hash, b);
-  }
-  hash = fnvBytes(hash, new Uint8Array(janela.pesos.buffer, janela.pesos.byteOffset, janela.pesos.byteLength));
-  for (const v of [...janela.origem, ...janela.inicio, janela.largura, janela.altura, janela.semente]) {
-    dv.setFloat64(0, v, true);
-    hash = fnvBytes(hash, new Uint8Array(dv.buffer, 0, 8));
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0');
+  const h = new HashTeste({ float32: false });
+  for (const linha of janela.celulas) h.str(linha);
+  for (const linha of janela.alturas ?? []) h.arr(linha);
+  for (const linha of janela.biomas) for (const b of linha) h.str(b);
+  h.bytes(new Uint8Array(janela.pesos.buffer, janela.pesos.byteOffset, janela.pesos.byteLength));
+  h.arr([...janela.origem, ...janela.inicio, janela.largura, janela.altura, janela.semente]);
+  return h.valor;
 }
 
 describe('ruído', () => {

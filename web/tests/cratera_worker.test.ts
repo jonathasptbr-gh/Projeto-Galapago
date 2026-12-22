@@ -10,6 +10,7 @@ import {
 } from '../src/mundo_chunks';
 import type { DadosChunks } from '../src/prefetch_worker';
 import { janelaDeTeste, montarCenaNode } from './apoio/cena_node';
+import { HashTeste } from './apoio/hash';
 
 /**
  * M-L6 (RV-M, 2026-12-14): os chunks refeitos por uma cratera têm grama,
@@ -23,27 +24,8 @@ const SEMENTE = 42;
 
 afterEach(() => vi.restoreAllMocks());
 
-class Hash {
-  h = 0x811c9dc5 >>> 0;
-  private readonly f = new Float64Array(1);
-  private readonly b = new Uint8Array(this.f.buffer);
-  num(v: number): void {
-    this.f[0] = Math.fround(v);
-    for (let i = 0; i < 8; i++) this.h = Math.imul(this.h ^ this.b[i], 0x01000193) >>> 0;
-  }
-  arr(a: ArrayLike<number> | null | undefined): void {
-    if (!a) { this.num(-1); return; }
-    this.num(a.length);
-    for (let i = 0; i < a.length; i++) this.num(a[i]);
-  }
-  str(s: string): void {
-    this.num(s.length);
-    for (let i = 0; i < s.length; i++) this.num(s.charCodeAt(i));
-  }
-}
-
 function hashDosChunks(cena: CenaJanela, lista: Array<[number, number]>): string {
-  const h = new Hash();
+  const h = new HashTeste();
   for (const [cx, cz] of lista) {
     const g = cena.grupoConteudo.getObjectByName(`chunk:${cx},${cz}`);
     if (!g) throw new Error(`sem chunk ${cx},${cz}`);
@@ -62,7 +44,7 @@ function hashDosChunks(cena: CenaJanela, lista: Array<[number, number]>): string
       }
     });
   }
-  return h.h.toString(16);
+  return h.valor;
 }
 
 /** Cratera perto do meio da janela (o lago do início da semente 42 fica a leste). */
