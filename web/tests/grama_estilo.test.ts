@@ -30,7 +30,7 @@ const F = Math.fround;
 
 // --- GLSL literal em float32 ------------------------------------------------
 // Cada função abaixo é a linha do `GLSL_ESTILO_CHAO` com os tipos do GLSL
-// (vec2/vec3 como arrays) e arredondamento float32 em cada operação. As
+// (vec2/vec3 componente a componente) e arredondamento float32 em cada operação. As
 // variantes `fma`/`recip` imitam um compilador que contrai `a*b + c` ou troca
 // `x/y` por `x * (1/y)`.
 interface Modo {
@@ -55,43 +55,48 @@ function glsl(modo: Modo) {
     return mul(mul(t, t), mad(-2, t, 3));
   };
   const c = (x: number): number => F(x);
-  // dot(a, b) = a.x*b.x + a.y*b.y + a.z*b.z
-  const dot3 = (a: V, b: V): number => mad(a[2], b[2], mad(a[1], b[1], mul(a[0], b[0])));
   // float estiloHash(vec2 p)
-  const estiloHash = (p: V): number => {
-    let p3: V = [p[0], p[1], p[0]].map((v) => fract(mul(v, c(0.1031)))); // fract(vec3(p.xyx) * 0.1031)
-    const d = dot3(p3, [p3[1], p3[2], p3[0]].map((v) => add(v, c(33.33)))); // dot(p3, p3.yzx + 33.33)
-    p3 = p3.map((v) => add(v, d)); // p3 += d
-    return fract(mul(add(p3[0], p3[1]), p3[2])); // fract((p3.x + p3.y) * p3.z)
+  const estiloHash = (px: number, py: number): number => {
+    // vec3 p3 = fract(vec3(p.xyx) * 0.1031)
+    const x = fract(mul(px, c(0.1031)));
+    const y = fract(mul(py, c(0.1031)));
+    const z = x;
+    // dot(p3, p3.yzx + 33.33), com dot(a, b) = a.x*b.x + a.y*b.y + a.z*b.z
+    const d = mad(z, add(x, c(33.33)), mad(y, add(z, c(33.33)), mul(x, add(y, c(33.33)))));
+    // p3 += d; fract((p3.x + p3.y) * p3.z)
+    return fract(mul(add(add(x, d), add(y, d)), add(z, d)));
   };
   // float estiloRuido(vec2 p)
-  const estiloRuido = (p: V): number => {
-    const i = p.map(floor);
-    let f = p.map(fract);
-    f = f.map((v) => mul(mul(v, v), mad(-2, v, 3))); // f * f * (3.0 - 2.0 * f)
-    const m = (v: V): V => v.map((x) => mod(x, c(289)));
-    const a = estiloHash(m(i));
-    const b = estiloHash(m([add(i[0], 1), i[1]]));
-    const cc = estiloHash(m([i[0], add(i[1], 1)]));
-    const d = estiloHash(m([add(i[0], 1), add(i[1], 1)]));
-    return mix(mix(a, b, f[0]), mix(cc, d, f[0]), f[1]);
+  const estiloRuido = (px: number, py: number): number => {
+    const ix = floor(px), iy = floor(py);
+    // f * f * (3.0 - 2.0 * f)
+    const curva = (v: number): number => mul(mul(v, v), mad(-2, v, 3));
+    const fx = curva(fract(px)), fy = curva(fract(py));
+    // Os quatro cantos em mod(·, 289.0).
+    const x0 = mod(ix, c(289)), x1 = mod(add(ix, 1), c(289));
+    const y0 = mod(iy, c(289)), y1 = mod(add(iy, 1), c(289));
+    const a = estiloHash(x0, y0);
+    const b = estiloHash(x1, y0);
+    const cc = estiloHash(x0, y1);
+    const d = estiloHash(x1, y1);
+    return mix(mix(a, b, fx), mix(cc, d, fx), fy);
   };
   // float estiloQuente(vec2 xz)
   const quente = (xz: V, escala: number): number => {
-    const p = xz.map((v) => mul(v, F(escala)));
-    const n = mad(estiloRuido(p.map((v) => mad(v, c(2.3), c(7.1)))), c(0.35), mul(estiloRuido(p), c(0.65)));
+    const px = mul(xz[0], F(escala)), py = mul(xz[1], F(escala));
+    const n = mad(estiloRuido(mad(px, c(2.3), c(7.1)), mad(py, c(2.3), c(7.1))), c(0.35), mul(estiloRuido(px, py), c(0.65)));
     return smoothstep(c(0.3), c(0.7), n);
   };
   // float estiloTerra(vec2 xz)
   const terra = (xz: V, escala: number, limiar: number): number => {
-    const p = [mad(xz[0], F(escala), c(31.7)), mad(xz[1], F(escala), c(12.3))];
-    const n = mad(estiloRuido(p.map((v) => mad(v, c(2.7), c(3.3)))), c(0.3), mul(estiloRuido(p), c(0.7)));
+    const px = mad(xz[0], F(escala), c(31.7)), py = mad(xz[1], F(escala), c(12.3));
+    const n = mad(estiloRuido(mad(px, c(2.7), c(3.3)), mad(py, c(2.7), c(3.3))), c(0.3), mul(estiloRuido(px, py), c(0.7)));
     const l = F(limiar);
     return smoothstep(l, add(l, c(0.12)), n);
   };
   // A regra da clareira, no GLSL: step(estiloHash(base * 1.37 + vec2(5.1, 9.7)), terra)
   const some = (xz: V, t: number): number => {
-    const h = estiloHash([mad(xz[0], c(1.37), c(5.1)), mad(xz[1], c(1.37), c(9.7))]);
+    const h = estiloHash(mad(xz[0], c(1.37), c(5.1)), mad(xz[1], c(1.37), c(9.7)));
     return t < h ? 0 : 1;
   };
   return { quente, terra, some };
@@ -137,6 +142,8 @@ describe('L2.3 — estilo da grama por instância', () => {
     for (const k of Object.keys(variantes)) relato[k] = { trocasSome: 0, dq: 0, dt: 0, qAcima1Nivel: 0, tAcima1Nivel: 0 };
     let n = 0;
     let somem = 0;
+    let divergencias = 0;
+    let primeira = '';
     // Perto da origem (onde o jogo anda) e longe (precisão de float32 pior).
     for (const [qtd, raio] of [[150_000, 2048], [50_000, 60_000]] as const) {
       const pts = amostra(qtd, raio, raio);
@@ -146,9 +153,12 @@ describe('L2.3 — estilo da grama por instância', () => {
         const q = estiloQuente(x, z, PARAMS);
         const t = estiloTerra(x, z, PARAMS);
         const s = estiloSome(x, z, t);
-        expect(Object.is(q, literal.quente([x, z], PARAMS.manchaEscala))).toBe(true);
-        expect(Object.is(t, literal.terra([x, z], PARAMS.terraEscala, PARAMS.terraLimiar))).toBe(true);
-        expect(s).toBe(literal.some([x, z], t));
+        if (!Object.is(q, literal.quente([x, z], PARAMS.manchaEscala))
+          || !Object.is(t, literal.terra([x, z], PARAMS.terraEscala, PARAMS.terraLimiar))
+          || !Object.is(s, literal.some([x, z], t))) {
+          divergencias++;
+          primeira ||= `${x}, ${z}: quente ${q}, terra ${t}, some ${s}`;
+        }
         n++;
         somem += s;
         for (const [k, g] of Object.entries(variantes)) {
@@ -165,6 +175,8 @@ describe('L2.3 — estilo da grama por instância', () => {
       }
     }
     console.log('[L2.3] amostra', n, 'pontos; some=1 em', somem, JSON.stringify(relato));
+    expect(divergencias, primeira).toBe(0);
+    expect(n).toBe(200_000);
     expect(somem).toBeGreaterThan(0);
     // Divisão pelo recíproco: só ±1–2 ulp, nenhuma troca. FMA: o hash de
     // Hoskins amplifica 1 ulp do `dot` em ~1e-3 e, perto de um inteiro, o
@@ -177,7 +189,7 @@ describe('L2.3 — estilo da grama por instância', () => {
       expect(r.trocasSome / n).toBeLessThan(0.02);
       expect(r.qAcima1Nivel / n).toBeLessThan(0.02);
     }
-  }, 120_000);
+  });
 
   it('o lote real perde só as instâncias apagadas, na mesma ordem, com y, extensão e cortes coerentes (C7)', () => {
     const lista: Array<[number, number]> = [];
@@ -191,6 +203,8 @@ describe('L2.3 — estilo da grama por instância', () => {
     let qFma = 0;
     let dMaxFma = 0;
     let tFmaN = 0;
+    let erradas = 0;
+    let primeira = '';
     for (let k = 0; k < lista.length; k++) {
       const a = crus[k].lote;
       const b = est[k].lote;
@@ -215,7 +229,8 @@ describe('L2.3 — estilo da grama por instância', () => {
           const s = estiloSome(x, z, t);
           const tFma = fma.terra([x, z], PARAMS.terraEscala, PARAMS.terraLimiar);
           if (fma.some([x, z], tFma) !== s) trocasFma++;
-          const dq = Math.abs(fma.quente([x, z], PARAMS.manchaEscala) - estiloQuente(x, z, PARAMS));
+          const q = estiloQuente(x, z, PARAMS);
+          const dq = Math.abs(fma.quente([x, z], PARAMS.manchaEscala) - q);
           if (dq > 1 / 255) qFma++;
           if (Math.abs(tFma - t) > 1 / 255) tFmaN++;
           dMaxFma = Math.max(dMaxFma, dq, Math.abs(tFma - t));
@@ -226,10 +241,12 @@ describe('L2.3 — estilo da grama por instância', () => {
             saiu++;
             continue;
           }
-          expect(j >= cb[sb] && j < cb[sb + 1]).toBe(true);
-          expect(Array.from(mb.subarray(j * 16, j * 16 + 16))).toEqual(Array.from(ma.subarray(i * 16, i * 16 + 16)));
-          expect(eb[j * 2]).toBe(estiloQuente(x, z, PARAMS));
-          expect(eb[j * 2 + 1]).toBe(t);
+          let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * 2], q) && Object.is(eb[j * 2 + 1], t);
+          for (let e = 0; e < 16; e++) certa &&= Object.is(mb[j * 16 + e], ma[i * 16 + e]);
+          if (!certa) {
+            erradas++;
+            primeira ||= `chunk ${lista[k]}, instância ${i} → ${j}`;
+          }
           j++;
         }
         expect(j).toBe(nb);
@@ -242,12 +259,13 @@ describe('L2.3 — estilo da grama por instância', () => {
       expect(bufs).toContain(b.estiloTufos!.buffer);
     }
     console.log(`[L2.3] lote real (9 chunks, semente 42): ${antes} cartões+tufos, ${saiu} saem (${((saiu / antes) * 100).toFixed(2)}%), trocas de some com FMA: ${trocasFma}, quente > 1 nível: ${qFma}, terra > 1 nível: ${tFmaN}, maior |dq|,|dt|: ${dMaxFma.toFixed(4)}`);
+    expect(erradas, primeira).toBe(0);
     // Nas coordenadas do jogo o FMA mexe o quente/terra de leve (sem salto do fract).
     expect(dMaxFma).toBeLessThan(0.05);
     expect(antes).toBeGreaterThan(10_000);
     expect(saiu).toBeGreaterThan(0);
     expect(trocasFma / antes).toBeLessThan(0.01);
-  }, 120_000);
+  });
 
   it('estilizarCamada mantém os cortes por balde com baldes vazios e tudo removido', () => {
     const p: ParamsEstiloGrama = { manchaEscala: 0.05, terraEscala: 0.09, terraLimiar: 0 };
