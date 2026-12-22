@@ -162,8 +162,6 @@ interface E3cJson {
   fracao_arvore: number;
   destaque: { saturacao: number; brilho: number; contorno: number; chao: number };
   derruba: number[];
-  raio_esbarrao_m: number;
-  rearma_m: number;
   raio_sopro_m: number;
   bom_dias: number[];
   podre_dias: number;

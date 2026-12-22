@@ -5,8 +5,7 @@ import { Corpo, type Defs } from '../src/sim/corpo';
 import {
   CONTATO_DADOS, type Colisor, colisoresDaFlora, colisoresDe, decidir, distanciaAoEixo, limitesDoPorte,
 } from '../src/sim/contato';
-import { Esbarrao } from '../src/sim/derrubar';
-import { E3C } from '../src/sim/frutos';
+import { arvoreBatida } from '../src/sim/derrubar';
 import { type ObjetoMapa, type Terrenos, Mundo } from '../src/sim/mundo';
 import { criarCampoNiveis } from '../src/sim/niveis';
 import { Rng } from '../src/sim/rng';
@@ -220,7 +219,6 @@ describe('R7 — árvore: contorna andando, esbarra correndo', () => {
     const m = mapa(24, 9, [ARVORE]);
     const tronco0 = m.centro({ x: 10, y: 4 });
     const c = corpo(v2(4 * PX, tronco0.y));
-    const esb = new Esbarrao();
     const arvoreFruto = { chave: 'macieira', x: tronco0.x / PX, z: tronco0.y / PX };
     const pts: Vec2[] = [];
     for (let i = 1; i <= 30; i++) pts.push(v2(4 * PX + (14 * PX * i) / 30, tronco0.y));
@@ -234,13 +232,16 @@ describe('R7 — árvore: contorna andando, esbarra correndo', () => {
       c.passo(DT, m, []);
       const ev = c.drenarEventos();
       eventos.push(...ev);
-      if (ev.includes('esbarrao:arvore')) noEsbarrao = Math.hypot(c.pos.x - tronco0.x, c.pos.y - tronco0.y) / PX;
-      for (const a of esb.passo(c._correndo(), c.pos.x / PX, c.pos.y / PX, [arvoreFruto])) derrubadas.push(a.chave);
+      if (ev.includes('esbarrao:arvore')) {
+        noEsbarrao = Math.hypot(c.pos.x - tronco0.x, c.pos.y - tronco0.y) / PX;
+        const a = arvoreBatida({ x: c.esbarraoEm!.arvore.x / PX, z: c.esbarraoEm!.arvore.y / PX }, [arvoreFruto]);
+        if (a) derrubadas.push(a.chave);
+      }
     }
     expect(eventos.filter((e) => e === 'esbarrao:arvore')).toHaveLength(1);
-    // encostou no tronco (o corpo sem folga) — dentro do raio do esbarrão do E3c
+    // encostou no tronco (o corpo sem folga), a menos de um passo dele
     expect(noEsbarrao).toBeGreaterThan(0);
-    expect(noEsbarrao).toBeLessThanOrEqual(E3C.raio_esbarrao_m);
+    expect(noEsbarrao).toBeLessThan(CONTATO_DADOS.raio_arvore_m + CONTATO_DADOS.raio_corpo_m + 0.35);
     expect(derrubadas).toEqual(['macieira']);
     // B48: o esbarrão para o animal e desfaz o caminho (antes ela dava a volta e seguia)
     expect(c.emRota()).toBe(false);

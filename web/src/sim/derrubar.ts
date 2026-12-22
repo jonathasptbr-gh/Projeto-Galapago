@@ -18,6 +18,7 @@ import { hash2 } from './mapa/ruido';
 import { E3C, type RegistroQuedas } from './frutos';
 import { RegistroPorLugar } from './registro_lugar';
 import { clamp01 } from './rng';
+import { MESMA_ARVORE_M } from './sopro';
 
 /** Uma árvore de fruto (m, coordenadas da cena): a base e uma chave estável. */
 export interface ArvoreFruto {
@@ -71,39 +72,13 @@ export class Quedas extends RegistroPorLugar<number> implements RegistroQuedas {
 export const QUEDAS = new Quedas();
 
 /**
- * O ESBARRÃO da corrida: correndo, o centro dela a até `raio_esbarrao_m` da
- * base de uma árvore de fruto é um balanço daquela árvore. A mesma árvore só
- * volta a contar depois que ela se afasta além de `rearma_m` (uma trombada,
- * um balanço; ficar encostada não esvazia a árvore).
+ * A árvore de fruto em que ela ESBARROU: a que tem a base no tronco tocado
+ * (`Corpo.esbarraoEm`), ou `null` se a árvore batida não dá fruto. A vizinha
+ * não conta, por mais perto que esteja. Uma trombada, um balanço: a mesma
+ * árvore só volta a contar quando ela se afasta (`Corpo._esbarradas`).
  */
-export class Esbarrao {
-  private readonly encostadas = new Set<string>();
-
-  /**
-   * Um quadro: `arvores` são as árvores de fruto perto (até `rearma_m`) de
-   * `(x, z)`. Devolve as que ela acabou de esbarrar (normalmente 0 ou 1).
-   */
-  passo(correndo: boolean, x: number, z: number, arvores: readonly ArvoreFruto[]): ArvoreFruto[] {
-    const novas: ArvoreFruto[] = [];
-    for (const a of arvores) {
-      const d = Math.hypot(a.x - x, a.z - z);
-      if (d > E3C.raio_esbarrao_m) continue;
-      if (this.encostadas.has(a.chave)) continue;
-      this.encostadas.add(a.chave);
-      if (correndo) novas.push(a);
-    }
-    // Rearma o que ficou longe (quase sempre não há nenhuma encostada).
-    if (this.encostadas.size) {
-      for (const k of this.encostadas) {
-        if (!arvores.some((a) => a.chave === k && Math.hypot(a.x - x, a.z - z) <= E3C.rearma_m)) this.encostadas.delete(k);
-      }
-    }
-    return novas;
-  }
-
-  limpar(): void {
-    this.encostadas.clear();
-  }
+export function arvoreBatida<T extends ArvoreFruto>(tronco: { x: number; z: number }, arvores: readonly T[]): T | null {
+  return arvores.find((a) => Math.hypot(a.x - tronco.x, a.z - tronco.z) < MESMA_ARVORE_M) ?? null;
 }
 
 /**

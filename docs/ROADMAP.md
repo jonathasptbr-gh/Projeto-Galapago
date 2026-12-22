@@ -38,11 +38,10 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B67 | três dedos: solto o que gira a câmera e o que desenha, o próximo toque dá erro e a tela só volta a responder quando todos saem (achado na limpeza; é antigo) | toque | reproduzido em Node |
 | B68 | em terreno alto, pedra, tronco caído e galho somem junto com a copa quando a câmera abre a vista em volta dela; deviam ficar (achado na limpeza) | flora, câmera | suspeita: só lido no código |
 | B69 | dormindo pelo toque, ela pode acordar sozinha em poucos segundos: o passeio automático não é barrado (achado na limpeza) | sono | suspeita: só lido no código |
-| B70 | esbarrão: (1) falso, correndo em volta de pedra com árvore perto, ela para e perde o caminho sem tocar na árvore; (2) a batida balança também a árvore vizinha, com troncos a menos de 0,9 m (achado no estudo) | contato, controle | reproduzido em Node |
-| B71 | caminho volta sozinho: ela bate na árvore com o dedo ainda desenhando e, no quadro seguinte, segue andando (achado no estudo) | contato, toque | reproduzido em Node |
 | B72 | relevo editado: o pássaro volta a pousar no ar onde a cratera tirou a árvore, a flor fica ~0,2 s no ar e, depois de um aterro, as folhas caem até o chão antigo (achado no estudo) | cratera, vida, partículas | reproduzido em Node |
 | B73 | folhas e fogo: conífera solta folha laranja no outono (um teste exige isso); árvore queimada que sai de cena pode voltar queimada depois de o fogo a dar como viva (achado no estudo) | flora, fogo | reproduzido em Node, a saída de cena simulada |
 | B74 | vagalumes e outros pontos crescem com a imagem reduzida, no modo Artístico (achado no estudo) | partículas, estilo | suspeita: só lido no código |
+| B75 | correndo reto contra uma pedra alta, ela às vezes fica presa nela em vez de dar a volta, sem árvore por perto (1 de 257 pedras sorteadas; achado no B70) | contato | reproduzido em Node |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 

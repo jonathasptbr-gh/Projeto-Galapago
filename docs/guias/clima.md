@@ -225,7 +225,7 @@ Com a habilidade VENTO ligada, o bote solta uma onda que sai da linha do pulo e 
 - **Plantas baixas:** a onda chega, a planta dobra em ~0,2 s e volta por uma mola curta. Pulos seguidos somam (`SoprosBaixos`); a última das `SOPROS_BAIXOS` vagas é do mais velho, que sai apagando.
 - **Árvores:** mais lentas. A ida dura o mesmo que a volta; as folhas saem antes e o tronco, `EMPURRAO_ATRASO_TRONCO` depois; os dois chegam juntos ao pico. A soma é do [campo das árvores](#árvores-no-vento).
 - **Altura do sopro:** ele nasce perto do chão. Acima de `SOPRO_ALTURA` a força cai, e a copa da árvore alta quase não o sente. O vento do clima não tem essa queda.
-- **Batida:** correr contra uma árvore balança só aquela árvore, ou a célula de 2 u da base dela (`baterArvore`), sem sopro e sem mexer a grama.
+- **Batida:** correr contra uma árvore balança só aquela árvore (`baterArvore`), mesmo com outra na mesma célula do campo, sem sopro e sem mexer a grama.
 
 **Conferir:** ⚙ › TELEPORTE › MOMENTOS › **SOPRO DO PULO AGORA** solta o sopro sem pular.
 
@@ -241,7 +241,7 @@ Arquivos: `sim/vento_arvores.ts`, `sim/dobra_arvore.ts`, `sim/vento_copa.ts`, `v
 
 A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho mais longe ainda. Tronco, copa, frutos e o pé das cortinas usam a mesma dobra e nunca se separam.
 
-- **Campo por árvore:** a CPU calcula o vento uma vez por célula de 2 u, numa grade em volta do animal, e manda uma textura (`uCampoArvores`). O vértice só aplica pesos.
+- **Campo por árvore:** a CPU calcula o vento uma vez por célula de 2 u, numa grade em volta do animal, e manda uma textura (`uCampoArvores`). O vértice só aplica pesos. A batida vai à parte, por árvore, na última linha da textura (`BATIDAS_VAGAS_CAMPO`): numa célula cabem duas árvores.
 - **Acúmulo:** a força entra devagar (`ACUMULO.carga`) e solta depressa, por uma mola que passa um pouco do repouso. O empurrão vem sem tranco e a volta é elástica.
 - **Folhas** são uma camada leve à parte, que sai antes do tronco.
 - **Rigidez pela espessura:** tronco grosso quase não dobra; muda esguia dobra mais. As folhas sentem menos essa diferença.

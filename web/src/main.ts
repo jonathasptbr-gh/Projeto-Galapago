@@ -2712,17 +2712,12 @@ const batidas: Batida[] = [];
 
 /**
  * E3c: derrubar frutos (`frutos_queda.ts`): a rajada do bote e o esbarrão da
- * corrida balançam as árvores de fruto; o esbarrão gasta sede e balança a copa.
- * B48: antes o esbarrão punha um `soproBote` parado na criatura (o mesmo
- * evento do sopro do pulo: grama, flora, linhas e folhas de vento); agora só
- * a árvore batida balança (`baterArvore`).
+ * corrida soltam fruto; o esbarrão gasta sede. O balanço da árvore batida
+ * (`baterArvore`) é do laço, com ou sem fruto.
  */
 const quedaFrutos = criarQuedaDeFrutos({
   fracao: () => (tempo ? fracaoDoAno(tempo.estado()) : null),
   esbarrao: () => sobrevivencia.esbarrao(),
-  aoEsbarrar: (de, arvore) => {
-    baterArvore(batidas, de, arvore);
-  },
 });
 
 /** Bote → vento (habilidade VENTO): o sopro na linha do bote e um anel de rajadas para fora do corpo. */
@@ -3868,11 +3863,15 @@ function loop(now: number): void {
   if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoBote();
   // B48: o esbarrão do corpo numa árvore (correndo): ela parou e o caminho
   // se desfez (`sim/corpo`); só aquela árvore balança, sem vento.
-  const batidaArvore = eventosCorpo.includes('esbarrao:arvore') && corpo.esbarraoEm !== null;
-  if (batidaArvore && corpo.esbarraoEm) baterArvore(batidas, paraCena(corpo.esbarraoEm.de), paraCena(corpo.esbarraoEm.arvore));
-  // E3c: a rajada e o esbarrão da corrida derrubam frutos (a batida conta
-  // como corrida no quadro em que ela já parou).
-  quedaFrutos.quadro(dt, paraCena(corpo.pos), (corpo.correndo() && corpo.emDeslocamento()) || batidaArvore);
+  const batidaArvore = eventosCorpo.includes('esbarrao:arvore') ? corpo.esbarraoEm : null;
+  if (batidaArvore) {
+    baterArvore(batidas, paraCena(batidaArvore.de), paraCena(batidaArvore.arvore));
+    // B71: o traço em curso acaba na batida; senão o `livePath` deste mesmo
+    // quadro refaria a rota. O dedo só volta a valer num toque novo.
+    if (gestos?.desenhando()) anularGesto(gestos.cancelarTudo(nowMs()));
+  }
+  // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
+  quedaFrutos.quadro(dt, batidaArvore && paraCena(batidaArvore.arvore));
   etapaAgua(E.vida_eventos);
   // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
   if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);

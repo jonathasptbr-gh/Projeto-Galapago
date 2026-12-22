@@ -4,7 +4,7 @@ import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Colisor, colisoresDe, corridaContraArvore } from '../src/sim/contato';
-import { Esbarrao } from '../src/sim/derrubar';
+import { arvoreBatida } from '../src/sim/derrubar';
 import {
   BATIDA_RAIO, BATIDA_VAGAS, type Batida, GLSL_SOPRO, SOPRO_VIDA_ARVORE, baterArvore, dadosDaBatida,
   empurraoDasParcelas, parcelasDaBatida, passoDasBatidas, soproEm,
@@ -97,7 +97,6 @@ describe('B48 — o esbarrão na árvore para e desfaz o caminho', () => {
     const m = mapa([ARVORE]);
     const tronco = m.centro({ x: 10, y: 4 });
     const c = corpo(v2(4 * PX, tronco.y));
-    const esb = new Esbarrao();
     const fruto = { chave: 'macieira', x: tronco.x / PX, z: tronco.y / PX };
     const caiu: string[] = [];
     const pts: Vec2[] = [];
@@ -107,9 +106,10 @@ describe('B48 — o esbarrão na árvore para e desfaz o caminho', () => {
     for (let t = 0; t < 6; t += DT) {
       c.energia = 1;
       c.passo(DT, m, []);
-      const batida = c.drenarEventos().includes('esbarrao:arvore');
-      // como o `main`: a batida conta como corrida no quadro em que ela parou
-      for (const a of esb.passo((c._correndo() && c.emDeslocamento()) || batida, c.pos.x / PX, c.pos.y / PX, [fruto])) caiu.push(a.chave);
+      if (!c.drenarEventos().includes('esbarrao:arvore')) continue;
+      const { arvore } = c.esbarraoEm!;
+      const a = arvoreBatida({ x: arvore.x / PX, z: arvore.y / PX }, [fruto]);
+      if (a) caiu.push(a.chave);
     }
     expect(caiu).toEqual(['macieira']);
   });
@@ -213,14 +213,11 @@ describe('B48 — a batida balança só a árvore batida, sem vento', () => {
 
 describe('B48 — a ligação no main: o esbarrão não cria sopro', () => {
   const MAIN = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-  it('o gancho do esbarrão (E3c e R7) bate a árvore, sem `soproBote` nem fonte de vento', () => {
-    const gancho = MAIN.split('aoEsbarrar:')[1].split('\n  },\n')[0];
-    expect(gancho).toContain('baterArvore(');
-    expect(gancho).not.toContain('soproBote');
-    expect(gancho).not.toContain('adicionarFonte');
+  it('o esbarrão bate a árvore, sem `soproBote` nem fonte de vento', () => {
     const r7 = MAIN.split("const batidaArvore = ")[1].split('quedaFrutos.quadro(')[0];
     expect(r7).toContain('baterArvore(');
     expect(r7).not.toContain('soproBote');
+    expect(r7).not.toContain('adicionarFonte');
     // o botão de teste da versão
     expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).toContain('id="testeCorrerArvore">CORRER CONTRA ÁRVORE<');
   });

@@ -29,13 +29,19 @@
  * - a vibração das pontas tem a amplitude alisada (`ACUMULO_PONTAS`).
  *
  * O sopro do bote e a batida (`sim/sopro`, que já têm as molas deles) somam
- * por cima, fora do acúmulo; a batida vale na célula da árvore batida.
+ * por cima, fora do acúmulo.
  *
  * Saída (`dados`, 3 texels RGBA por célula, a textura `uCampoArvores`):
  * `A = (tronco x, tronco z, folhas x, folhas z)` em u do mundo à
  * `DOBRA_ALTURA`, sem a rigidez (o vértice a aplica pela espessura da
- * instância); `B = (vento da cortina, amplitude das pontas, tem sopro, 0)`;
- * `C = (sopro no tronco x, z, sopro nas folhas x, z)`.
+ * instância); `B = (vento da cortina, amplitude das pontas, tem sopro, tem
+ * batida)`; `C = (sopro no tronco x, z, sopro nas folhas x, z)`.
+ *
+ * **A batida é por ÁRVORE, não por célula** (B70): numa célula de 2 u cabem
+ * duas ou mais árvores, e só a batida balança. Uma linha a mais da textura tem
+ * `BATIDAS_VAGAS_CAMPO` pares de texels: `(base x, base z, pontas a mais, 1)` e
+ * `(tronco x, z, folhas x, z)`. O vértice só os procura na célula em que `B.w`
+ * marca batida, e soma o par cuja base é a dele (`MESMA_ARVORE_M`).
  *
  * **B50d (TG2, operador 2026-12-18): a altura do vento.** O sopro do pulo e
  * do bote nasce perto do chão: ele sai de `A` e vai para `C`, e o vértice o
@@ -65,7 +71,7 @@ import { BRISA_RAIO, BRISAS_MAX } from './brisas';
 import { envelopeDoSopro, leiDaAltura, oscilaDoSopro } from './resposta_altura';
 import { clamp, clamp01 } from './rng';
 import {
-  BATIDA_VAGAS, SOPRO_VIDA_ARVORE, empurraoDasParcelas, mesmoSopro, parcelaDoSopro, parcelasDaBatida, type Parcela,
+  BATIDA_VAGAS, MESMA_ARVORE_M, SOPRO_VIDA_ARVORE, empurraoDasParcelas, mesmoSopro, parcelaDoSopro, parcelasDaBatida, type Parcela,
 } from './sopro';
 
 /**
@@ -118,6 +124,12 @@ export const CORTINA_TETO = 1.8;
 
 /** Texels RGBA por célula na textura. */
 export const TEXELS = 3;
+/** B70: árvores batidas que o campo leva ao vértice (as 2 vagas, as herdadas e as que ainda assentam). */
+export const BATIDAS_VAGAS_CAMPO = 8;
+/** Linhas da textura: as células e, na última, as árvores batidas. */
+export const CAMPO_LINHAS = CAMPO_LADO + 1;
+/** Onde começa a linha das batidas em `dados`. */
+const LINHA_BATIDAS = CAMPO_LADO * CAMPO_LADO * TEXELS * 4;
 /** Floats de estado por célula. */
 const ESTADO = 14;
 /** O passo máximo da integração (s): quadro longo é partido. */
@@ -203,9 +215,13 @@ export interface AmostraCampo {
   sopro?: { tronco: { x: number; z: number }; folhas: { x: number; z: number } };
 }
 
+/** Uma árvore batida: a base, a vaga da célula dela, as batidas vivas e a amplitude das pontas (a da célula mais a da batida). */
+interface ArvoreBatida { x: number; z: number; vaga: number; vivas: ArrayLike<number>[]; pontas: number | null }
+
 export class CampoVentoArvores {
-  /** A textura: 3 texels RGBA por célula, `3N × N` (B50d: o 3º é o sopro). */
-  readonly dados = new Float32Array(CAMPO_LADO * CAMPO_LADO * TEXELS * 4);
+  /** A textura: 3 texels RGBA por célula, `3N × N` (B50d: o 3º é o sopro), e a linha das batidas. */
+  readonly dados = new Float32Array(CAMPO_LADO * CAMPO_LINHAS * TEXELS * 4);
+  private batidas: ArvoreBatida[] = [];
   private readonly estado = new Float32Array(CAMPO_LADO * CAMPO_LADO * ESTADO);
   /** As brisas vivas do quadro: centro e os dois pesos (copa, sopro cru). */
   private readonly brisas = new Float64Array(BRISAS_MAX * 4);
@@ -231,10 +247,36 @@ export class CampoVentoArvores {
   amostra(x: number, z: number): AmostraCampo {
     const o = CampoVentoArvores.vaga(x, z) * TEXELS * 4;
     const d = this.dados;
+    let tx = d[o], tz = d[o + 1], fx = d[o + 2], fz = d[o + 3], pontas = d[o + 5];
+    // Como no GLSL: a batida só na árvore cuja base é esta.
+    for (let i = 0; i < BATIDAS_VAGAS_CAMPO && d[o + 7] > 0.5; i++) {
+      const b = LINHA_BATIDAS + i * 8;
+      if (!(d[b + 3] > 0.5) || !(Math.hypot(d[b] - x, d[b + 1] - z) < MESMA_ARVORE_M)) continue;
+      tx += d[b + 4]; tz += d[b + 5]; fx += d[b + 6]; fz += d[b + 7];
+      pontas += d[b + 2];
+    }
     return {
-      tronco: { x: d[o], z: d[o + 1] }, folhas: { x: d[o + 2], z: d[o + 3] }, cortina: d[o + 4], pontas: d[o + 5],
+      tronco: { x: tx, z: tz }, folhas: { x: fx, z: fz }, cortina: d[o + 4], pontas,
       sopro: { tronco: { x: d[o + 8], z: d[o + 9] }, folhas: { x: d[o + 10], z: d[o + 11] } },
     };
+  }
+
+  /** B70: junta as batidas vivas por árvore; a que assentou fica até as pontas pararem. */
+  private juntarBatidas(batida: ArrayLike<number> | null): void {
+    for (const a of this.batidas) a.vivas = [];
+    const por = (d: ArrayLike<number>): void => {
+      let a = this.batidas.find((q) => Math.hypot(q.x - d[0], q.z - d[1]) < MESMA_ARVORE_M);
+      if (!a) this.batidas.push((a = { x: d[0], z: d[1], vaga: CampoVentoArvores.vaga(d[0], d[1]), vivas: [], pontas: null }));
+      a.vivas.push(d);
+    };
+    for (let i = 0; batida && i < BATIDA_VAGAS; i++) {
+      if (batida[i * 8 + 5] > 0) por(Array.prototype.slice.call(batida, i * 8, i * 8 + 8) as number[]);
+    }
+    for (const b of this.batidasHerdadas) por(b);
+    // Sem vaga para todas, saem primeiro as que já assentaram.
+    while (this.batidas.length > BATIDAS_VAGAS_CAMPO) {
+      this.batidas.splice(Math.max(0, this.batidas.findIndex((a) => !a.vivas.length)), 1);
+    }
   }
 
   /** Avança `dt` s: recalcula a janela em volta de `e.centro`. */
@@ -254,16 +296,9 @@ export class CampoVentoArvores {
     for (let k = 0; k < Math.min(SOPROS_ANTES_CORTINA, this.soprosHerdados.length); k++) {
       this.soproAntes.set(this.soprosHerdados[this.soprosHerdados.length - 1 - k], k * 8);
     }
-    // A batida vale na célula da árvore batida (o raio dela, 0,9 u, cabe numa célula).
-    const batidas: { vaga: number; x: number; z: number; d: ArrayLike<number> }[] = [];
-    if (e.batida) {
-      for (let i = 0; i < BATIDA_VAGAS; i++) {
-        if (e.batida[i * 8 + 5] > 0) {
-          batidas.push({ vaga: CampoVentoArvores.vaga(e.batida[i * 8], e.batida[i * 8 + 1]), x: e.batida[i * 8], z: e.batida[i * 8 + 1], d: Array.prototype.slice.call(e.batida, i * 8, i * 8 + 8) as number[] });
-        }
-      }
-    }
-    for (const b of this.batidasHerdadas) batidas.push({ vaga: CampoVentoArvores.vaga(b[0], b[1]), x: b[0], z: b[1], d: b });
+    this.juntarBatidas(e.batida);
+    const batidas = this.batidas;
+    this.dados.fill(0, LINHA_BATIDAS);
     const sopros: ArrayLike<number>[] = e.sopro[5] > 0 ? [e.sopro, ...this.soprosHerdados] : this.soprosHerdados;
     const soproVivo = sopros.length > 0;
     const dx = e.dir.x, dz = e.dir.z;
@@ -320,16 +355,7 @@ export class CampoVentoArvores {
         const tT = CAMPO_TRONCO * forte * onda;
         const tF = CAMPO_FOLHAS * forte * onda;
         const cort = Math.min(CORTINA_TETO, raj + forteDoFundo + CORTINA_BRISA * Math.min(1, somaR));
-        // A batida (com a mola dela), por cima do acúmulo, em A.
-        parcelas.length = 0;
-        for (const b of batidas) if (b.vaga === vaga) parcelas.push(...parcelasDaBatida(b.d, b.x, b.z));
-        let stx = 0, stz = 0, spx = 0, spz = 0, mSopro = 0;
-        if (parcelas.length) {
-          const emp = empurraoDasParcelas(parcelas);
-          stx = emp.tronco.x * CAMPO_SOPRO; stz = emp.tronco.z * CAMPO_SOPRO;
-          spx = (emp.pontas.x - emp.tronco.x) * CAMPO_SOPRO; spz = (emp.pontas.z - emp.tronco.z) * CAMPO_SOPRO;
-          mSopro = Math.hypot(emp.tronco.x, emp.tronco.z);
-        }
+        let mSopro = 0;
         // B50d: o sopro do pulo e do bote, à parte (C): o vértice o dobra pela altura.
         // B50e: os sopros que perderam a vaga somam as curvas deles (não somem no meio).
         let ctx = 0, ctz = 0, cfx = 0, cfz = 0;
@@ -346,13 +372,14 @@ export class CampoVentoArvores {
           const emp = empurraoDasParcelas(parcelas);
           ctx = emp.tronco.x * CAMPO_SOPRO; ctz = emp.tronco.z * CAMPO_SOPRO;
           cfx = (emp.pontas.x - emp.tronco.x) * CAMPO_SOPRO; cfz = (emp.pontas.z - emp.tronco.z) * CAMPO_SOPRO;
-          mSopro += Math.hypot(emp.tronco.x, emp.tronco.z);
+          mSopro = Math.hypot(emp.tronco.x, emp.tronco.z);
         }
         const alvoPontas = calma + PONTA_GANHO * Math.min(1.5, raj + forte + mSopro);
         const o = vaga * ESTADO;
         let ex = s[o], ez = s[o + 1], xx = s[o + 2], vx = s[o + 3], xz = s[o + 4], vz = s[o + 5];
         let gx = s[o + 6], gz = s[o + 7], yx = s[o + 8], ux = s[o + 9], yz = s[o + 10], uz = s[o + 11];
         let c = s[o + 12], p = s[o + 13];
+        const pAntes = p;
         for (let k = 0; k < n; k++) {
           // Tronco: acúmulo (vetor no rumo do vento) e mola.
           const ft = Math.hypot(ex, ez) <= Math.abs(tT) ? ftCarga : ftSolta;
@@ -382,19 +409,37 @@ export class CampoVentoArvores {
         const kt = mt > 1e-9 ? (CAMPO_TETO_TRONCO * Math.tanh(mt / CAMPO_TETO_TRONCO)) / mt : 0;
         const kf = mf > 1e-9 ? (CAMPO_TETO_FOLHAS * Math.tanh(mf / CAMPO_TETO_FOLHAS)) / mf : 0;
         const t = vaga * TEXELS * 4;
-        out[t] = xx * kt + stx;
-        out[t + 1] = xz * kt + stz;
-        out[t + 2] = yx * kf + spx;
-        out[t + 3] = yz * kf + spz;
+        out[t] = xx * kt;
+        out[t + 1] = xz * kt;
+        out[t + 2] = yx * kf;
+        out[t + 3] = yz * kf;
         out[t + 4] = c;
         out[t + 5] = p;
         out[t + 6] = ps ? 1 : 0;
+        out[t + 7] = 0;
+        // As árvores batidas desta célula: o empurrão (com a mola dele) e as pontas, só nelas.
+        for (let b = 0; b < batidas.length; b++) {
+          const a = batidas[b];
+          if (a.vaga !== vaga) continue;
+          const emp = empurraoDasParcelas(a.vivas.flatMap((d) => parcelasDaBatida(d, a.x, a.z)));
+          const alvo = calma + PONTA_GANHO * Math.min(1.5, raj + forte + mSopro + Math.hypot(emp.tronco.x, emp.tronco.z));
+          let q = a.pontas ?? pAntes;
+          for (let k = 0; k < n; k++) q += (alvo - q) * (Math.abs(alvo) >= Math.abs(q) ? fpCarga : fpSolta);
+          a.pontas = q;
+          out[t + 7] = 1;
+          out.set([
+            a.x, a.z, q - p, 1,
+            emp.tronco.x * CAMPO_SOPRO, emp.tronco.z * CAMPO_SOPRO,
+            (emp.pontas.x - emp.tronco.x) * CAMPO_SOPRO, (emp.pontas.z - emp.tronco.z) * CAMPO_SOPRO,
+          ], LINHA_BATIDAS + b * 8);
+        }
         out[t + 8] = ctx;
         out[t + 9] = ctz;
         out[t + 10] = cfx;
         out[t + 11] = cfz;
       }
     }
+    this.batidas = batidas.filter((a, b) => a.vivas.length > 0 || Math.abs(out[LINHA_BATIDAS + b * 8 + 2]) > 1e-4);
   }
 }
 
@@ -404,7 +449,8 @@ const f1 = (n: number): string => n.toFixed(1);
  * GLSL: `uniform sampler2D uCampoArvores` e `campoArvores(p, out a, out b)`:
  * os texels da célula da base `p` (mundo xz). O módulo é feito em float
  * com meio passo de folga (nunca cai na borda da divisão). B50d: o 3º texel
- * (o sopro) vai para `campoSopro`, lido só onde `b.z` marca sopro.
+ * (o sopro) vai para `campoSopro`, lido só onde `b.z` marca sopro. B70: as
+ * batidas (última linha) só onde `b.w` marca, e só na árvore de base `p`.
  */
 export const GLSL_CAMPO_ARVORES = `
 uniform sampler2D uCampoArvores;
@@ -416,5 +462,13 @@ void campoArvores(vec2 cP, out vec4 cA, out vec4 cB) {
   cA = texelFetch(uCampoArvores, cT, 0);
   cB = texelFetch(uCampoArvores, cT + ivec2(1, 0), 0);
   campoSopro = cB.z > 0.5 ? texelFetch(uCampoArvores, cT + ivec2(2, 0), 0) : vec4(0.0);
+  if (cB.w > 0.5) {
+    for (int i = 0; i < ${BATIDAS_VAGAS_CAMPO}; i++) {
+      vec4 cD = texelFetch(uCampoArvores, ivec2(2 * i, ${CAMPO_LADO}), 0);
+      if (cD.w < 0.5 || distance(cD.xy, cP) >= ${MESMA_ARVORE_M.toFixed(4)}) continue;
+      cA += texelFetch(uCampoArvores, ivec2(2 * i + 1, ${CAMPO_LADO}), 0);
+      cB.y += cD.z;
+    }
+  }
 }
 `;

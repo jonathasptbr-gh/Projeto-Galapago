@@ -36,7 +36,7 @@
  * (o AC14 nº 1): é o campo `sim/vento_arvores`, calculado na CPU uma vez por
  * célula de 2 u, com o ACÚMULO de energia (o empurrão carrega devagar, a
  * volta é elástica e mais rápida) e as folhas numa camada leve à parte. O
- * vértice lê dois texels (`campoArvores`) e aplica só os pesos. Também:
+ * vértice lê dois texels (`campoArvores`; mais, onde há sopro ou batida) e aplica só os pesos. Também:
  * - a rigidez cresce com o CUBO da esbeltez (`DOBRA_RIGIDEZ` mais larga): o
  *   tronco grosso quase não dobra; as folhas só sentem a raiz dela;
  * - o peso da altura é a parábola até `DOBRA_ALTURA` e daí a RETA tangente
@@ -109,7 +109,7 @@ const f4 = (n: number): string => n.toFixed(4);
  *   `dobraDaArvore(baseMundo, rot)` (a rigidez pela escala da instância): o
  *   termo por árvore (xy: deslocamento no mundo à `DOBRA_ALTURA`, já com a
  *   rigidez; zw: o par das pontas). B50c (AC14 nº 1): LÊ o campo (dois
- *   texels), calculado na CPU uma vez por célula; o vento não é mais
+ *   texels; mais, onde há sopro ou batida), calculado na CPU uma vez por célula; o vento não é mais
  *   calculado no vértice.
  * - `vec3 dobraNoMundo(float h, float r, vec4 arv)`: o deslocamento (u do
  *   mundo) de um ponto a `h` acima da base e a `r` do eixo, para quem está

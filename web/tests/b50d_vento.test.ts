@@ -144,7 +144,7 @@ describe('B50d — a altura do vento: o sopro nasce perto do chão', () => {
     // Longe do sopro: sem marca (o vértice não lê o 3º texel).
     expect(c.dados[CampoVentoArvores.vaga(30, 30) * TEXELS * 4 + 6]).toBe(0);
     expect(CAMPO_SOPRO).toBeGreaterThan(0);
-    expect(c.dados.length).toBe(32 * 32 * TEXELS * 4);
+    expect(c.dados.length).toBe(32 * 33 * TEXELS * 4);
   });
 
   it('o shader: lê o 3º texel só com sopro e dobra o sopro pela altura efetiva', () => {

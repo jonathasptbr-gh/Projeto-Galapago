@@ -1,7 +1,7 @@
 /**
  * E3c — a ligação do DERRUBAR com o jogo (regra em `sim/derrubar.ts`, desenho
  * em `frutos_view.ts`). O `main` chama `bote` quando a rajada sai (VENTO) e
- * `quadro` a cada quadro; aqui moram o esbarrão da corrida, a crista da
+ * `quadro` a cada quadro; aqui moram o fruto do esbarrão, a crista da
  * rajada passando pelas árvores e os botões de teste de ⚙ › SOBREVIVÊNCIA:
  * FRUTOS: TODOS MADUROS (TESTE), APODRECER FRUTOS DO CHÃO (TESTE) e
  * DESTAQUE DO MADURO.
@@ -11,17 +11,17 @@ import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import {
   UNIFORME_DESTAQUE, apodrecerFrutosDoChao, arvoresDeFrutoPerto, balancarArvores, estadoQuedaFrutos, refazerFrutos,
 } from './frutos_view';
-import { Esbarrao, arvoresNaRajada, receitaDoBalanco } from './sim/derrubar';
+import { arvoreBatida, arvoresNaRajada, receitaDoBalanco } from './sim/derrubar';
 import { E3C, FRUTOS_TESTE } from './sim/frutos';
-import { SOPRO_VELOCIDADE, SOPRO_VIDA } from './sim/sopro';
+import { MESMA_ARVORE_M, SOPRO_VELOCIDADE, SOPRO_VIDA } from './sim/sopro';
 
 type Ponto = { x: number; z: number };
 
 export interface QuedaDeFrutos {
   /** A rajada do bote saiu (VENTO): a linha do bote (m, cena). */
   bote(a: Ponto, b: Ponto): void;
-  /** Um quadro: a criatura (m, cena) e se está correndo. */
-  quadro(dt: number, pos: Ponto | null, correndo: boolean): void;
+  /** Um quadro: a base da árvore em que ela esbarrou agora (m, cena), ou `null`. */
+  quadro(dt: number, batida: Ponto | null): void;
   /** Medição (registro). */
   estado(): { balancos: number; caidos: number; ultimo: string; rajada: boolean; maduros: boolean; destaque: boolean };
 }
@@ -31,17 +31,13 @@ export function criarQuedaDeFrutos(o: {
   fracao: () => number | null;
   /** O gasto do balanço da corrida (`sobrevivencia.esbarrao`): false = não sai. */
   esbarrao: () => boolean;
-  /** O esbarrão aconteceu na árvore (m, cena): o `main` balança a copa. */
-  aoEsbarrar?: (de: Ponto, arvore: Ponto) => void;
 }): QuedaDeFrutos {
-  const esb = new Esbarrao();
   let rajada: { a: Ponto; b: Ponto; idade: number; ja: Set<string> } | null = null;
-  const raioBusca = Math.max(E3C.rearma_m, E3C.raio_esbarrao_m);
   return {
     bote(a, b) {
       rajada = { a: { ...a }, b: { ...b }, idade: 0, ja: new Set() };
     },
-    quadro(dt, pos, correndo) {
+    quadro(dt, batida) {
       const fracao = o.fracao();
       if (fracao === null) return;
       if (rajada) {
@@ -55,16 +51,10 @@ export function criarQuedaDeFrutos(o: {
         if (novas.length) balancarArvores(novas, fracao, 'vento');
         if (rajada.idade >= SOPRO_VIDA || alcance > E3C.raio_sopro_m) rajada = null;
       }
-      if (!pos) return;
-      // Procura em todo quadro: o `Esbarrao` precisa das encostadas também andando
-      // (para não disparar ao começar a correr encostada).
-      const arvores = arvoresDeFrutoPerto(pos.x, pos.z, raioBusca);
-      const novas = esb.passo(correndo, pos.x, pos.z, arvores);
-      for (const a of novas) {
-        if (receitaDoBalanco('corrida') && !o.esbarrao()) continue;
-        o.aoEsbarrar?.(pos, a);
-        balancarArvores([a], fracao, 'corrida');
-      }
+      if (!batida) return;
+      const a = arvoreBatida(batida, arvoresDeFrutoPerto(batida.x, batida.z, MESMA_ARVORE_M));
+      if (!a || (receitaDoBalanco('corrida') && !o.esbarrao())) return;
+      balancarArvores([a], fracao, 'corrida');
     },
     estado() {
       return { ...estadoQuedaFrutos, rajada: rajada !== null, maduros: FRUTOS_TESTE.maduros, destaque: UNIFORME_DESTAQUE.value > 0 };

@@ -422,8 +422,15 @@ export class Corpo {
   _mc: { base: Mundo; objetos: unknown; m: Mundo } | null = null;
   /** A `Mundo` real do quadro (os colisores ficam guardados nela). */
   _mundoReal: Mundo | null = null;
-  /** O último colisor que barrou um passo (para o esbarrão e o registro). */
+  /** O último colisor que barrou um segmento testado (também os que ela só sonda). */
   _contatoUltimo: Colisor | null = null;
+  /**
+   * B70: o colisor em que o PASSO RETO dela bateu. As tentativas do contorno
+   * (tangente e leque) não contam: elas sondam a árvore ao lado sem tocá-la.
+   */
+  _tocado: Colisor | null = null;
+  /** A inércia de agora veio de uma corrida: a chegada ainda esbarra na árvore. */
+  _inerciaCorrendo = false;
   /** Esbarrão na árvore (corrida): o tempo que falta do tranco. */
   _esbarraoT = 0;
   /** Árvores já esbarradas (rearmam quando ela se afasta). */
@@ -573,7 +580,7 @@ export class Corpo {
     this.autonomia = 'parado';
     this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
     this.eventos.push('direta:off');
-    this._iniciarInercia(dir, v0, freio);
+    this._iniciarInercia(dir, v0, freio, fator > 1);
   }
 
   /**
@@ -1734,12 +1741,12 @@ export class Corpo {
   }
 
   /** Correndo, o corpo bateu numa árvore: o esbarrão (uma vez por árvore). */
-  _checarEsbarrao(base: Vec2): boolean {
-    const c = this._contatoUltimo;
+  _checarEsbarrao(base: Vec2, correndo = this._correndo()): boolean {
+    const c = this._tocado;
     for (const a of this._esbarradas) {
       if (distanciaAoEixo(base, a) > a.raio + 48) this._esbarradas.delete(a);
     }
-    if (!c || c.tipo !== 'arvore' || !this._correndo() || this._esbarradas.has(c)) return false;
+    if (!c || c.tipo !== 'arvore' || !correndo || this._esbarradas.has(c)) return false;
     this._esbarradas.add(c);
     this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
     this.esbarraoEm = { de: { ...base }, arvore: { ...c.a } };
@@ -1948,7 +1955,7 @@ export class Corpo {
     }
     // R7: obstáculo baixo e largo logo à frente? pula sozinha (sem o bote).
     this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
-    this._contatoUltimo = null;
+    this._tocado = null;
     let novo = this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
     const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
@@ -2346,11 +2353,10 @@ export class Corpo {
     }
     // caiu na água/rocha? só outro pulo sai de lá
     if (mundo.bloqueio(mundo.celulaDe(base), SUPERFICIE) === 'terreno') return base;
-    const antes = this._contatoUltimo;
     this._contatoUltimo = null;
     const fim = mundo.limitarSegmento(base, ideal, SUPERFICIE);
     const bateu = this._contatoUltimo as Colisor | null;
-    if (!bateu) this._contatoUltimo = antes;
+    this._tocado = bateu;
     if (!bateu && distance(fim, ideal) < 0.01) this._deslizeC = null;
     if (distance(fim, ideal) < 0.01) {
       // o passo direto ESTÁ livre; enquanto o contorno não ANDOU uma folga, ele
@@ -2559,17 +2565,18 @@ export class Corpo {
     this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
     this.eventos.push('rota:fim');
     if (mirado) this._iniciarFinal(alvos);
-    else this._iniciarInercia(dir, v0, freio);
+    else this._iniciarInercia(dir, v0, freio, fator > 1);
     return this.pos;
   }
 
   /** INÉRCIA (v0.11.1): um "passo extra" fora da rota, desacelerando. */
-  _iniciarInercia(dir: Vec2, v0: number, distancia: number): void {
+  _iniciarInercia(dir: Vec2, v0: number, distancia: number, correndo = false): void {
     this._inerciaT = 0;
     if (distancia <= 0.01 || v0 <= 1) return;
     let d = dir;
     if (length(d) < 0.01) d = this.olhar;
     if (length(d) < 0.01) return;
+    this._inerciaCorrendo = correndo;
     this._inerciaDir = normalized(d);
     this._dirSuave = this._inerciaDir;
     this._olharSuave = this._inerciaDir;
@@ -2590,7 +2597,16 @@ export class Corpo {
     if (this.noAr()) {
       if (!mundo.dentro(mundo.celulaDe(ideal))) novo = this.pos;
     } else {
+      // A chegada de uma corrida é corrida: sem a folga da árvore, e o tronco esbarra.
+      this._contatoUltimo = null;
+      this._semFolga = this._inerciaCorrendo;
       novo = mundo.limitarSegmento(this.pos, ideal, SUPERFICIE);
+      this._semFolga = false;
+      this._tocado = this._contatoUltimo;
+      if (this._checarEsbarrao({ ...this.pos }, this._inerciaCorrendo)) {
+        this.cancelarRota();
+        return;
+      }
     }
     if (distance(novo, this.pos) < 0.001) {
       this._inerciaT = 0;
@@ -2621,7 +2637,12 @@ export class Corpo {
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
+    this._contatoUltimo = null;
     let novo = this._passoDireto(base, this._dirSuave, passo, mundo);
+    // Correndo no teclado ela também esbarra (balança e solta fruto), mas
+    // não para: escorrega, como em qualquer parede.
+    this._tocado = this._contatoUltimo;
+    this._checarEsbarrao(base);
     if (distance(novo, base) < passo * 0.5) {
       // ESCORREGAR: tenta as duas componentes da direção (parede de lado)
       let melhor = novo;

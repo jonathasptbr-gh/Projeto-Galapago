@@ -7,7 +7,7 @@ import {
   DIAS_POR_ANO, E3C, ESPECIES_FRUTO, FRUTOS_TESTE, contagemVazia, diasBons, estadoAgora, estadoDoFruto, estadoNoChao,
   fenologiaDe, novosBuffersFruto, PASSO_FRUTO, pontosDoFruto, preencherFrutos, sorteiosDoFruto, type ArvoreComFruto,
 } from '../src/sim/frutos';
-import { Esbarrao, Quedas, arvoresNaRajada, escolherQueda, quantosCaem, receitaDoBalanco } from '../src/sim/derrubar';
+import { Quedas, arvoresNaRajada, escolherQueda, quantosCaem, receitaDoBalanco } from '../src/sim/derrubar';
 
 /**
  * E3c — frutos em destaque e derrubar (guia em
@@ -137,21 +137,6 @@ describe('E3c: derrubar', () => {
     // sede zerada: não há esbarrão (corrida bloqueada)
     nec.sede = 0;
     expect(nec.gastar('esbarrao')).toBe(false);
-  });
-
-  it('o esbarrão: correndo, a trombada na árvore conta uma vez até ela se afastar', () => {
-    const esb = new Esbarrao();
-    const arv = [{ chave: 'a', x: 0, z: 0 }];
-    expect(esb.passo(true, 3, 0, arv)).toEqual([]);
-    expect(esb.passo(true, E3C.raio_esbarrao_m - 0.1, 0, arv)).toHaveLength(1);
-    // encostada: não conta de novo
-    expect(esb.passo(true, 0.5, 0, arv)).toEqual([]);
-    // afastou além do rearme: a próxima trombada conta
-    esb.passo(true, E3C.rearma_m + 0.5, 0, []);
-    expect(esb.passo(true, 0.5, 0, arv)).toHaveLength(1);
-    // andando (sem correr) não balança
-    const andando = new Esbarrao();
-    expect(andando.passo(false, 0.5, 0, arv)).toEqual([]);
   });
 
   it('a rajada balança cada árvore uma vez, quando a crista chega a ela', () => {

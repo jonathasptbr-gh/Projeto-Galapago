@@ -6,6 +6,7 @@
  * E o AC14 nº 1: o vento de cada árvore calculado uma vez por célula, na CPU.
  */
 import { describe, expect, it } from 'vitest';
+import { UNIFORME_CAMPO_ARVORES } from '../src/vento_arvores_view';
 import {
   ACUMULO_CORTINA, CAMPO_CELULA, CAMPO_LADO, CAMPO_TETO_TRONCO, CAMPO_TRONCO, CampoVentoArvores,
   GLSL_CAMPO_ARVORES, type EntradasCampo,
@@ -161,7 +162,15 @@ describe('B50c — o campo (AC14 nº 1): uma conta por célula, o vértice só l
     expect(GLSL_CAMPO_ARVORES).toContain('uniform sampler2D uCampoArvores;');
     expect(GLSL_CAMPO_ARVORES).toContain(`floor(cP / ${CAMPO_CELULA.toFixed(1)})`);
     // B50d: o 3º texel (o sopro) só onde B.z marca sopro.
-    expect(GLSL_CAMPO_ARVORES.match(/texelFetch/g)?.length).toBe(3);
+    expect(GLSL_CAMPO_ARVORES.match(/texelFetch/g)?.length).toBe(5);
+    // B70: a linha das batidas só na célula marcada, e só na árvore de mesma base.
+    expect(GLSL_CAMPO_ARVORES).toContain(`cD = texelFetch(uCampoArvores, ivec2(2 * i, ${CAMPO_LADO}), 0)`);
+    expect(GLSL_CAMPO_ARVORES).toContain(`cA += texelFetch(uCampoArvores, ivec2(2 * i + 1, ${CAMPO_LADO}), 0)`);
+    const t = UNIFORME_CAMPO_ARVORES.value.image;
+    expect(t.height).toBe(CAMPO_LADO + 1);
+    expect(t.width * t.height * 4).toBe(t.data!.length);
+    expect(GLSL_CAMPO_ARVORES).toMatch(/if \(cB\.w > 0\.5\) \{\s+for/);
+    expect(GLSL_CAMPO_ARVORES).toContain('distance(cD.xy, cP) >= 0.1500) continue;');
     expect(GLSL_CAMPO_ARVORES).toContain('cB.z > 0.5 ? texelFetch');
     const termo = GLSL_DOBRA_ARVORE.slice(GLSL_DOBRA_ARVORE.indexOf('vec4 dobraDaArvoreK('), GLSL_DOBRA_ARVORE.indexOf('vec3 dobraNoMundo('));
     expect(termo).not.toMatch(/for \(/);

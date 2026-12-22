@@ -34,6 +34,7 @@ Dados: `gestos.json`, `acoes.json`
 - **O chão freia:** neve funda, lama e vau tiram velocidade.
 - **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O limite do passo (`LIMITE_PASSO_TRACO_PX`) cresce junto, para o arrasto rápido não ser descartado.
 - **Cancelar:** `pointercancel` e aba escondida anulam o gesto inacabado, sem virar tiro.
+- **Bater na árvore desenhando** encerra o traço: o resto daquele arrasto não vale, e ela só volta a andar com um toque novo. Se o dedo só segurava, arrastá-lo depois da batida é traço novo.
 
 **Corrida travada** (função, por decisão do operador): com ela já correndo pelo segurar, arrastar o mesmo dedo desenha a rota nova a partir dela sem parar a corrida, e ao soltar ela **continua correndo**. Outro traço também não a para.
 
@@ -46,7 +47,7 @@ Dados: `gestos.json`, `acoes.json`
 - **Juntos:** o gesto de um dedo é anulado. Se o meio anda para o lado (`LIMIAR_DOIS_DEDOS_PX`), é giro; se a distância muda (`LIMIAR_PINCA_PX`, em dois eventos seguidos), é pinça. Decidido, fica até um dedo sair: pinçar não gira e girar não dá zoom.
 - **Um já desenhando:** o segundo só gira a câmera e o caminho continua. Um terceiro dedo não faz nada.
 
-**Conferir:** `cam1_dois_dedos.test.ts` e `e2b_controle.test.ts`. Defeito aberto do toque: B67 do [roadmap](../ROADMAP.md#bugs).
+**Conferir:** `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts` e o e2e `dois_dedos`. Defeito aberto do toque: B67 do [roadmap](../ROADMAP.md#bugs).
 
 **Armadilhas:**
 
@@ -79,7 +80,7 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelo mesmo corpo (`Corpo.dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
 - **Espaço** dá o bote. **Shift** andando corre; parado, não cava.
-- **Não há contorno, pulo automático nem ponte** no teclado. Os colisores valem.
+- **Não há contorno, pulo automático nem ponte** no teclado. Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - **O botão esquerdo no canvas não faz nada:** nem rota, nem toque. Painéis seguem clicáveis.
 - A escuta ignora campo de texto e Ctrl, Alt e Meta, e solta tudo no `blur`. As teclas são físicas (`code`), então valem em qualquer layout. A linha TECLADO do ⚙ aparece com mouse ou depois de uma tecla do jogo, e some ao toque de dedo.
@@ -178,16 +179,16 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Pulo automático** (PULO AUTO, ligado): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro enquanto encosta. No canto entre dois troncos, vira uma vez. Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`).
 - **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, passa rente.
-- **Esbarrão:** na corrida não há folga. Ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto.
+- **Esbarrão:** na corrida, e no freio do fim dela, não há folga. Ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la.
 - **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas). Se o traço corre junto dele, ela sobe com um pulinho, anda no topo sem contar a água e desce na ponta ou onde o traço sai. O traço que só cruza segue a tabela. Tronco em terra firme não vira ponte.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts` e `b48_esbarrao.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts` e `b70_esbarrao_certo.test.ts`.
 
 **Armadilhas:**
 
 - A célula inteira da árvore como parede foi trocada pelo círculo: ela travava rotas que hoje chegam.
 - O leque de desvios sozinho renovava a própria folga e nunca saía do contorno, seguindo em paralelo ao caminho. Por isso o colisor usa a tangente.
-- O esbarrão já soltou vento e balançou a mata em volta: recusado. A batida é um uniforme só da copa, do tronco e dos frutos daquela árvore.
+- O esbarrão já soltou vento e balançou a mata em volta: recusado. A batida só chega à copa, ao tronco e aos frutos daquela árvore.
 
 ## Sobrevivência (E1)
 
@@ -294,7 +295,7 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 
 - **Menos frutos:** nas árvores de fruto comível fica só `fracao_arvore` de cada âncora. Esvaziar uma árvore pede vários balanços.
 - **Destaque:** o maduro comível fica mais saturado, com brilho e contorno leves; o bom no chão, um pouco menos. Verde, flor e podre, nenhum.
-- **Derrubar:** esbarrar correndo numa árvore de fruto, ou passar perto dela com a rajada do bote com VENTO, balança a árvore e solta uns maduros. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
+- **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto, ou passar perto dela com a rajada do bote com VENTO, balança a árvore e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
 - **Queda:** o fruto cai do galho com um quique.
 - **No chão:** fica bom uns dias, depois podre, e some. O podre repõe metade e envenena por pouco tempo; não vira recusa.
 - **Comidos e derrubados** ficam em `RegistroPorLugar`, só na sessão.

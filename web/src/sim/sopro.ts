@@ -309,8 +309,14 @@ export function alturaDoSopro(h: number): number {
 export const BATIDA_VAGAS = 2;
 /** Força da batida (como a do sopro: × `SOPRO_COPA` na copa). */
 export const BATIDA_FORCA = 1.3;
-/** Raio (m) em volta da base: só a árvore batida (cai a partir da metade). */
+/** Raio (m) em volta da base (cai a partir da metade). */
 export const BATIDA_RAIO = 0.9;
+
+/**
+ * Até esta distância (m) entre as bases é a MESMA árvore. Duas árvores vizinhas
+ * ficam a 0,3 m ou mais (o sorteio dentro da célula, `sim/mapa/vegetacao`).
+ */
+export const MESMA_ARVORE_M = 0.15;
 
 export interface Batida { x: number; z: number; dx: number; dz: number; idade: number; forca: number }
 
@@ -333,7 +339,7 @@ export function baterArvore(lista: Batida[], de: { x: number; z: number }, arvor
     dx /= l;
     dz /= l;
   }
-  const mesma = lista.find((b) => Math.hypot(b.x - arvore.x, b.z - arvore.z) < 0.3);
+  const mesma = lista.find((b) => Math.hypot(b.x - arvore.x, b.z - arvore.z) < MESMA_ARVORE_M);
   if (mesma && mesma.idade < 0.6) return lista;
   const nova: Batida = { x: arvore.x, z: arvore.z, dx, dz, idade: 0, forca };
   if (mesma) Object.assign(mesma, nova);

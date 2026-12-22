@@ -75,5 +75,50 @@ test('dois dedos giram a câmera; o segundo dedo gira sem cancelar o caminho', a
     expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(true);
   });
 
+  // B71: ela bate na árvore com o dedo ainda desenhando. O traço em curso não
+  // a põe de novo a andar; o toque novo, sim.
+  await test.step('a batida na árvore encerra o traço em curso; um traço novo a leva', async () => {
+    await page.evaluate(() => document.getElementById('testeCorrerArvore').click());
+    await toque('touchStart', [[150, 560, 1]]);
+    for (let k = 1; k <= 5; k++) await toque('touchMove', [[150 + k * 12, 560 - k * 10, 1]]);
+    await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length >= 2)).toBe(true);
+    // O tronco posto à frente dela, no rumo do traço, com ela correndo: o esbarrão de verdade.
+    await page.evaluate(() => {
+      const c = window.__GALAPAGO__.corpo;
+      window.__esbarrou = false;
+      const passo = c.passo.bind(c);
+      c.passo = (dt, m, alvos) => {
+        c.energia = 1;
+        c._sprint = !window.__esbarrou;
+        passo(dt, m, alvos);
+        if (c.eventos.includes('esbarrao:arvore')) window.__esbarrou = true;
+      };
+      const checar = c._checarEsbarrao.bind(c);
+      c._checarEsbarrao = (base) => {
+        if (!window.__esbarrou) c._tocado = { tipo: 'arvore', a: { x: base.x + 16, y: base.y }, b: { x: base.x + 16, y: base.y }, raio: 9, altura: 99 };
+        return checar(base);
+      };
+    });
+    await expect.poll(() => page.evaluate(() => window.__esbarrou)).toBe(true);
+    await quadro();
+    const parada = () => page.evaluate(() => {
+      const c = window.__GALAPAGO__.corpo;
+      return { emRota: c.emRota(), traco: c.traco.length };
+    });
+    expect(await parada()).toEqual({ emRota: false, traco: 0 });
+    // o mesmo dedo segue desenhando, e solta: nada
+    for (let k = 1; k <= 4; k++) await toque('touchMove', [[210 + k * 12, 510 - k * 10, 1]]);
+    await quadro();
+    expect(await parada()).toEqual({ emRota: false, traco: 0 });
+    await toque('touchEnd', []);
+    await quadro();
+    expect(await parada()).toEqual({ emRota: false, traco: 0 });
+    // o caminho novo do jogador
+    await toque('touchStart', [[150, 560, 1]]);
+    for (let k = 1; k <= 5; k++) await toque('touchMove', [[150 - k * 12, 560 - k * 10, 1]]);
+    await expect.poll(async () => (await parada()).emRota).toBe(true);
+    await toque('touchEnd', []);
+  });
+
   expect(errors).toEqual([]);
 });
