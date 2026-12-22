@@ -1029,7 +1029,6 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     inst.material = geometrias.get(nome)?.userData.copa === 't3'
       ? (conifera ? d.t3Perene : d.t3)
       : (conifera ? d.estiloPerene : d.estilo);
-    if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
   }
   const preDaCopa = (m: THREE.Material | THREE.Material[]): THREE.Material | undefined =>
     Array.isArray(m) ? undefined : materiais.t3.pre.get(m);
@@ -1088,8 +1087,6 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     inst.customDepthMaterial = t3
       ? (nome.startsWith('Folhas_Conifera_') ? materiais.t3.sombraPerene : materiais.t3.sombra)
       : (inst.material === materiais.copaPerene ? materiais.sombraArvore : materiais.sombraCopa);
-    // A esfera da copa muda quando a copa chega: a da instância acompanha.
-    if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
   }
   function aplicarCopas(): void {
     if (folhagemT3Ligada && !folhagemT3Quebrada && !(malhasT3 && atlasT3)) {
@@ -1114,10 +1111,18 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       });
     }
     for (const [nome, geo] of geometrias) if (nome.startsWith('Folhas_')) vestirCopaGeo(nome, geo);
-    for (const inst of copasVivas) vestirCopa(inst);
+    // A esfera da geometria muda quando a copa chega: a da instância acompanha
+    // (na montagem do chunk, quem a calcula é o `montarTipada`, com as matrizes prontas).
+    for (const inst of copasVivas) {
+      vestirCopa(inst);
+      inst.computeBoundingSphere();
+    }
     // B49b: a copa deitada segue a copa da qualidade.
     for (const [nome, geo] of geometrias) if (lerNomeDaCopaCaida(nome).copa) vestirDeitadaGeo(nome, geo);
-    for (const inst of deitadasVivas) vestirDeitada(inst);
+    for (const inst of deitadasVivas) {
+      vestirDeitada(inst);
+      inst.computeBoundingSphere();
+    }
     // L3.5: a copa (atributos, atlas, material de sombra) mudou: o mapa guardado é refeito.
     invalidarSombra('copas');
   }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import camera3dJson from '../src/data/camera3d.json';
 import folhagemJson from '../src/data/folhagem.json';
@@ -303,7 +303,11 @@ describe('flora detalhada — cena three sem WebGL', () => {
       oclusao: criarOclusao(camera3dJson),
       chao: {} as ChaoUniforms,
     });
+    const esferas = vi.spyOn(THREE.InstancedMesh.prototype, 'computeBoundingSphere');
     const cena = sistema.montar(MAPA, VEGETACAO);
+    // A esfera de cada malha sai uma vez só, com as matrizes prontas (também na copa e na deitada).
+    expect(esferas).toHaveBeenCalledTimes(cena.drawCalls);
+    esferas.mockRestore();
     expect(cena.grupo.name).toBe('flora_detalhada');
     // Fora as camadas de fruto e de cogumelo (item 2/F2), que não contam como malha da flora.
     const daFlora = cena.grupo.children.filter((c) => c.userData.tipo !== 'fruto' && c.userData.tipo !== 'cogumelo');
