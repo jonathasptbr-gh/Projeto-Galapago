@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import cfgJson from '../src/data/mapa_testes.json';
+import { completarSha } from '../src/mapa_testes_view';
 import { FaseParada, maisPesada, montarRoteiro, percentil, resumirQuadros, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
 
 /** Duração prevista no aparelho (s), sem as esperas de carga nem as etapas. */
@@ -96,5 +97,27 @@ describe('AC21 mapa de testes', () => {
     let k = 0;
     while (g.fase === 'aquecer' && k < 100) g.quadro(k++ * 100, false);
     expect(g.semPronto).toBe(true);
+  });
+});
+
+describe('o SHA do resultado', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const comSite = async (site: () => Promise<unknown>, versao: unknown): Promise<unknown> => {
+    vi.stubGlobal('fetch', async () => ({ json: site }));
+    const r = await completarSha({ mapa_testes: { formato: 1, versao, estado: 'fim' } });
+    expect(r).toMatchObject({ mapa_testes: { formato: 1, versao, estado: 'fim' } });
+    return (r.mapa_testes as { sha: unknown }).sha;
+  };
+
+  it('é o do build que rodou: publicação nova no meio do roteiro deixa sem SHA', async () => {
+    const publicado = async () => ({ versao: '0.1.8', sha: 'abc123', run: 1, ref: 'main' });
+    expect(await comSite(publicado, '0.1.8')).toBe('abc123');
+    expect(await comSite(publicado, '0.1.7')).toBeNull();
+  });
+
+  it('sem carimbo do CI ou sem rede fica sem SHA', async () => {
+    expect(await comSite(async () => ({ versao: '0.1.8' }), '0.1.8')).toBeNull();
+    expect(await comSite(async () => ({ sha: 'abc123' }), undefined)).toBeNull();
+    expect(await comSite(async () => { throw new Error('offline'); }, '0.1.8')).toBeNull();
   });
 });

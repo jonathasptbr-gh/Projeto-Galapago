@@ -1375,7 +1375,8 @@ GPU sozinho depende de onde o animal está.
   onde há `EXT_disjoint_timer_query`, sem as 4 primeiras amostras de cada
   medição (a consulta chega atrasada: ainda são do aquecimento); `mais_pesada` é a de maior p50.
 - **Resultado:** `mapa_testes` no COPIAR REGISTRO e o botão COPIAR RESULTADO
-  DO MAPA em MEDIÇÃO E TESTES, com versão, build, SHA (`version.json` do CI),
+  DO MAPA em MEDIÇÃO E TESTES, com versão, build, SHA (`version.json` do CI;
+  `null` se o site já serve outra versão),
   qualidade, DPR, buffer, `configuracao` (qualidade, sub-bosque, nitidez,
   cada liga/desliga e a sombra de teste), `dispositivo`, as medidas, o percurso (trechos,
   trocas de janela, pulos, distância) e `etapas` (o `teste_gpu` da estação).

@@ -471,16 +471,19 @@ export class MapaTestes {
   }
 }
 
-/** O SHA do build publicado (`version.json` do CI); `null` fora dele. */
-async function completarSha(r: Record<string, unknown>): Promise<Record<string, unknown>> {
+/**
+ * O SHA do build que rodou, pelo `version.json` do CI; `null` fora do site ou
+ * se ele já serve outra versão (publicação no meio do roteiro ou app em cache).
+ */
+export async function completarSha(r: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const m = r.mapa_testes as Record<string, unknown>;
   let sha: string | null = null;
   try {
     const resp = await fetch(`${import.meta.env.BASE_URL}version.json`, { cache: 'no-store' });
-    const j = (await resp.json()) as { sha?: unknown };
-    sha = typeof j.sha === 'string' ? j.sha : null;
+    const j = (await resp.json()) as { versao?: unknown; sha?: unknown };
+    sha = typeof j.sha === 'string' && typeof j.versao === 'string' && j.versao === m.versao ? j.sha : null;
   } catch {
     sha = null;
   }
-  const m = r.mapa_testes as Record<string, unknown>;
   return { mapa_testes: { formato: m.formato, sha, ...m } };
 }
