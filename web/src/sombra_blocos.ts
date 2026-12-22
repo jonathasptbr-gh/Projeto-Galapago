@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ehInstancia } from './sombra_indexada';
 import type { BlocosDaSombra } from './sombra_tela';
 
 /**
@@ -176,10 +177,6 @@ function mesmasMatrizes(a: THREE.Matrix4, b: THREE.Matrix4): boolean {
   const x = a.elements, y = b.elements;
   for (let k = 0; k < 16; k++) if (x[k] !== y[k]) return false;
   return true;
-}
-
-function ehInstancia(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): a is THREE.InstancedBufferAttribute {
-  return (a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute === true;
 }
 
 /** Mesmo conjunto (sem repetição) de malhas? */

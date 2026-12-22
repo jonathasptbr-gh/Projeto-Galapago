@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OTIM } from './otim';
+import { copiarDaOriginal, ehInstancia } from './sombra_indexada';
 
 /*
  * RECORTE DA FLORA POR INSTÂNCIA NA TELA (lote 9b, chave `recorteFloraTela`).
@@ -292,13 +293,8 @@ class RecorteMalha {
       igual = igual && k === this.attrsBase.length;
     }
     if (igual) {
-      const g = this.geo!;
-      g.boundingSphere = base.boundingSphere;
-      g.boundingBox = base.boundingBox;
-      g.drawRange.start = base.drawRange.start;
-      g.drawRange.count = base.drawRange.count;
-      if (g.groups !== base.groups) g.groups = base.groups;
-      return g;
+      copiarDaOriginal(this.geo!, base);
+      return this.geo!;
     }
     this.soltarGeometria();
     const m = this.malha;
@@ -316,16 +312,12 @@ class RecorteMalha {
     for (const nome in base.attributes) {
       const a = base.attributes[nome] as THREE.BufferAttribute;
       this.attrsBase.push(a);
-      if ((a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute && a.count === n && a.array instanceof Float32Array) compacto(nome, a);
+      if (ehInstancia(a) && a.count === n && a.array instanceof Float32Array) compacto(nome, a);
       else g.setAttribute(nome, a);
     }
     compacto('instanceMatrix', m.instanceMatrix);
     if (m.instanceColor !== null) compacto('instanceColor', m.instanceColor);
-    g.boundingSphere = base.boundingSphere;
-    g.boundingBox = base.boundingBox;
-    g.drawRange.start = base.drawRange.start;
-    g.drawRange.count = base.drawRange.count;
-    g.groups = base.groups;
+    copiarDaOriginal(g, base);
     this.base = base;
     this.indiceBase = base.index;
     this.geo = g;

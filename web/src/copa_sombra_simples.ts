@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import type { ContornosT3, MalhaT3 } from './copa_t3_view';
+import type { MalhaT3 } from './copa_t3_view';
+import { cantosDoRamo, copiarVertice, naCelula, type GradeT3 } from './malha_t3';
+import { aoMorrer, ehInstancia, soltarGeometria } from './sombra_indexada';
 
 /*
  * AC15 — COPA SIMPLIFICADA SÓ NO MAPA DE SOMBRA (aprovada no TG2; fixa desde o RT2, sem chave).
@@ -29,35 +31,13 @@ export const RAMOS_POR_CARTAO = 3;
 export const EXPOENTE_ESCALA = 0.4;
 export const ESCALA = RAMOS_POR_CARTAO ** EXPOENTE_ESCALA;
 
-/** Os cantos do cartão inteiro na célula do ramo (o mesmo teste do `ajustarCartoesT3`). */
-const CANTOS = [[0, 1], [1, 1], [0.5, 0]];
-
-/** O triângulo `t` (1º vértice) é um cartão de ramo inteiro? (pelo uv na grade do atlas) */
-function ehRamo(m: MalhaT3, t: number, g: Pick<ContornosT3, 'colunas' | 'linhas' | 'recuo'>): boolean {
-  let su = 0;
-  let sv = 0;
-  for (let k = 0; k < 3; k++) { su += m.uv[(t + k) * 2]; sv += m.uv[(t + k) * 2 + 1]; }
-  const cx = Math.floor((su / 3) * g.colunas);
-  const cy = Math.floor((sv / 3) * g.linhas);
-  const esc = 1 - 2 * g.recuo;
-  const achados = new Set<number>();
-  for (let k = 0; k < 3; k++) {
-    const x = (m.uv[(t + k) * 2] * g.colunas - cx - g.recuo) / esc;
-    const y = (m.uv[(t + k) * 2 + 1] * g.linhas - cy - g.recuo) / esc;
-    const i = CANTOS.findIndex(([a, b]) => Math.abs(x - a) < 0.02 && Math.abs(y - b) < 0.02);
-    if (i < 0) return false;
-    achados.add(i);
-  }
-  return achados.size === 3;
-}
-
 /**
  * A copa simplificada da sombra (pura: testada). `null` sem a grade do atlas
  * (asset sem `contornos`: não dá para saber o que é ramo) ou sem nada a tirar.
  * Sai sem normal útil nem cor (a sombra não lê): `n` e `c` são cópias do de
  * antes, para a malha continuar no formato `MalhaT3`.
  */
-export function simplificarCopaDaSombra(m: MalhaT3, grade: Pick<ContornosT3, 'colunas' | 'linhas' | 'recuo'> | null): MalhaT3 | null {
+export function simplificarCopaDaSombra(m: MalhaT3, grade: GradeT3 | null): MalhaT3 | null {
   if (!grade) return null;
   const nv = m.c.length;
   let cx = 0, cy = 0, cz = 0;
@@ -65,26 +45,18 @@ export function simplificarCopaDaSombra(m: MalhaT3, grade: Pick<ContornosT3, 'co
   cx /= nv; cy /= nv; cz /= nv;
   const out: MalhaT3 = { v: [], c: [], n: [], uv: [], b: [], tri: 0 };
   const pOut: number[] = [];
-  const copiar = (i: number, x = m.v[i * 3], y = m.v[i * 3 + 1], z = m.v[i * 3 + 2]): void => {
-    out.v.push(x, y, z);
-    out.n.push(m.n[i * 3], m.n[i * 3 + 1], m.n[i * 3 + 2]);
-    out.c.push(m.c[i]);
-    out.uv.push(m.uv[i * 2], m.uv[i * 2 + 1]);
-    out.b.push(m.b[i * 4], m.b[i * 4 + 1], m.b[i * 4 + 2], m.b[i * 4 + 3]);
-    if (m.p) pOut.push(m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]);
-  };
   let ramos = 0;
   let tirados = 0;
   for (let t = 0; t < nv; ) {
     if (m.b[t * 4 + 2] > 0 && t + 6 <= nv) {
-      for (let k = 0; k < 6; k++) copiar(t + k);
+      for (let k = 0; k < 6; k++) copiarVertice(out, pOut, m, t + k);
       out.tri += 2;
       t += 6;
       continue;
     }
     if (t + 3 > nv) break;
-    if (!ehRamo(m, t, grade)) {
-      for (let k = 0; k < 3; k++) copiar(t + k);
+    if (cantosDoRamo(naCelula(m, t, 3, grade).pts) === null) {
+      for (let k = 0; k < 3; k++) copiarVertice(out, pOut, m, t + k);
       out.tri++;
       t += 3;
       continue;
@@ -106,7 +78,7 @@ export function simplificarCopaDaSombra(m: MalhaT3, grade: Pick<ContornosT3, 'co
     const nx = mx - dx * puxa, ny = my - dy * puxa, nz = mz - dz * puxa;
     for (let k = 0; k < 3; k++) {
       const i = t + k;
-      copiar(i, nx + (m.v[i * 3] - mx) * ESCALA, ny + (m.v[i * 3 + 1] - my) * ESCALA, nz + (m.v[i * 3 + 2] - mz) * ESCALA);
+      copiarVertice(out, pOut, m, i, nx + (m.v[i * 3] - mx) * ESCALA, ny + (m.v[i * 3 + 1] - my) * ESCALA, nz + (m.v[i * 3 + 2] - mz) * ESCALA);
     }
     out.tri++;
     t += 3;
@@ -140,16 +112,6 @@ const montadas = new WeakMap<THREE.BufferGeometry, Montada>();
 /** Medição: copas trocadas pela simplificada no último passe (captura, testes). */
 export const estadoSombraSimples = { trocadas: 0 };
 
-function ehInstancia(a: unknown): boolean {
-  return (a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute === true;
-}
-
-/** Solta a geometria montada sem apagar os buffers que ela divide (o modelo e os de instância). */
-function soltar(geo: THREE.BufferGeometry): void {
-  for (const nome of Object.keys(geo.attributes)) geo.deleteAttribute(nome);
-  geo.dispose();
-}
-
 /**
  * A geometria que o passe de sombra desenha no lugar de `geo` (a copa T3 de
  * um chunk ou de um bloco), ou `null` (não é copa T3 registrada). Os atributos de instância (`aCurva`) são os MESMOS objetos da
@@ -162,21 +124,18 @@ export function geometriaDaSombraSimples(geo: THREE.BufferGeometry): THREE.Buffe
   if (modelo === undefined) return null;
   let m = montadas.get(geo);
   if (m === undefined || m.modelo !== modelo) {
-    if (m !== undefined) soltar(m.geo);
+    if (m !== undefined) soltarGeometria(m.geo);
     const nova = new THREE.BufferGeometry();
     nova.name = `${geo.name}|sombra-simples`;
     nova.setAttribute('position', modelo.position);
     nova.setAttribute('aUvT3', modelo.aUvT3);
     nova.setAttribute('aT3', modelo.aT3);
     if (m === undefined) {
-      const original = geo;
-      const aoSoltar = (): void => {
-        original.removeEventListener('dispose', aoSoltar);
-        const atual = montadas.get(original);
-        if (atual) soltar(atual.geo);
-        montadas.delete(original);
-      };
-      geo.addEventListener('dispose', aoSoltar);
+      aoMorrer(geo, () => {
+        const atual = montadas.get(geo);
+        if (atual) soltarGeometria(atual.geo);
+        montadas.delete(geo);
+      });
     }
     m = { modelo, geo: nova };
     montadas.set(geo, m);

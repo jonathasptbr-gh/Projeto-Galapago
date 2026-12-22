@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLSL_CURVA } from './sim/curva_arvore';
+import { cantosDoRamo, copiarVertice, naCelula } from './malha_t3';
 import { OTIM } from './otim';
 import { profundidadeSemCor } from './sombra_tela';
 
@@ -345,24 +346,6 @@ export function ajustarCartoesT3(m: MalhaT3, ct: ContornosT3): MalhaT3 {
   const pOut: number[] = [];
   const { colunas, linhas, recuo } = ct;
   const escala = 1 - 2 * recuo;
-  const copiar = (i: number): void => {
-    out.v.push(m.v[i * 3], m.v[i * 3 + 1], m.v[i * 3 + 2]);
-    out.n.push(m.n[i * 3], m.n[i * 3 + 1], m.n[i * 3 + 2]);
-    out.c.push(m.c[i]);
-    out.uv.push(m.uv[i * 2], m.uv[i * 2 + 1]);
-    out.b.push(m.b[i * 4], m.b[i * 4 + 1], m.b[i * 4 + 2], m.b[i * 4 + 3]);
-    if (m.p) pOut.push(m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]);
-  };
-  /** A célula pelo uv médio dos vértices e o ponto (x, y) de cada um nela. */
-  const naCelula = (ids: number[]): { cel: number; cx: number; cy: number; pts: number[][] } => {
-    let su = 0;
-    let sv = 0;
-    for (const i of ids) { su += m.uv[i * 2]; sv += m.uv[i * 2 + 1]; }
-    const cx = Math.floor((su / ids.length) * colunas);
-    const cy = Math.floor((sv / ids.length) * linhas);
-    const pts = ids.map((i) => [(m.uv[i * 2] * colunas - cx - recuo) / escala, (m.uv[i * 2 + 1] * linhas - cy - recuo) / escala]);
-    return { cel: cy * colunas + cx, cx, cy, pts };
-  };
   const uvDe = (cx: number, cy: number, x: number, y: number): [number, number] =>
     [(cx + recuo + x * escala) / colunas, (cy + recuo + y * escala) / linhas];
   /** O polígono no sentido de `sinal` (o leque sai no sentido do cartão de antes). */
@@ -372,11 +355,10 @@ export function ajustarCartoesT3(m: MalhaT3, ct: ContornosT3): MalhaT3 {
   for (let t = 0; t < nv; ) {
     const bill = m.b[t * 4 + 2] > 0;
     if (bill && t + 6 <= nv) {
-      const ids = [0, 1, 2, 3, 4, 5].map((k) => t + k);
-      const { cel, cx, cy, pts } = naCelula(ids);
+      const { cel, cx, cy, pts } = naCelula(m, t, 6, ct);
       const poli = ct.celulas[cel];
       if (!poli) {
-        for (const i of ids) copiar(i);
+        for (let k = 0; k < 6; k++) copiarVertice(out, pOut, m, t + k);
         out.tri += 2;
         t += 6;
         continue;
@@ -384,7 +366,7 @@ export function ajustarCartoesT3(m: MalhaT3, ct: ContornosT3): MalhaT3 {
       const p = noSentido(poli, areaComSinal(pts.slice(0, 3)));
       for (let k = 1; k + 1 < p.length; k++) {
         for (const [x, y] of [p[0], p[k], p[k + 1]]) {
-          copiar(t);
+          copiarVertice(out, pOut, m, t);
           const j = out.c.length - 1;
           const [u, v] = uvDe(cx, cy, x, y);
           out.uv[j * 2] = u;
@@ -398,20 +380,17 @@ export function ajustarCartoesT3(m: MalhaT3, ct: ContornosT3): MalhaT3 {
       continue;
     }
     const ids = [t, t + 1, t + 2];
-    const { cel, cx, cy, pts } = naCelula(ids);
+    const { cel, cx, cy, pts } = naCelula(m, t, 3, ct);
     const poli = ct.celulas[cel];
-    // Só o cartão inteiro da célula do ramo: base (0, 1)–(1, 1) e ápice (0,5, 0).
-    // O uv do asset tem 3 casas (~0,008 da célula): cada canto vai ao exato.
-    const CANTOS = [[0, 1], [1, 1], [0.5, 0]];
-    const exato = pts.map((q) => CANTOS.find(([x, y]) => Math.abs(q[0] - x) < 0.02 && Math.abs(q[1] - y) < 0.02));
-    const ehRamo = !bill && poli !== undefined && exato.every((q) => q !== undefined) && new Set(exato).size === 3;
-    if (!ehRamo) {
-      for (const i of ids) copiar(i);
+    // Só o cartão de ramo inteiro, numa célula com contorno.
+    const cantos = bill || poli === undefined ? null : cantosDoRamo(pts);
+    if (cantos === null) {
+      for (const i of ids) copiarVertice(out, pOut, m, i);
       out.tri++;
       t += 3;
       continue;
     }
-    const [a, b, c] = exato as number[][];
+    const [a, b, c] = cantos;
     const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
     const cores = ids.map((i) => hexRgb(m.c[i]));
     const mesmaCor = m.c[t] === m.c[t + 1] && m.c[t] === m.c[t + 2];

@@ -89,8 +89,24 @@ export function compactarVertices(arrays: readonly CompactavelArray[], tamanhos:
   return { indice, atributos, unicos };
 }
 
-function ehInstancia(a: unknown): boolean {
+export function ehInstancia(a: unknown): a is THREE.InstancedBufferAttribute {
   return (a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute === true;
+}
+
+/** Solta uma geometria montada sem apagar os buffers que ela divide (atributos e índice saem antes). */
+export function soltarGeometria(geo: THREE.BufferGeometry): void {
+  for (const nome of Object.keys(geo.attributes)) geo.deleteAttribute(nome);
+  geo.setIndex(null);
+  geo.dispose();
+}
+
+/** Chama `f` uma vez, no `dispose` de `geo`. */
+export function aoMorrer(geo: THREE.BufferGeometry, f: () => void): void {
+  const ouvinte = (): void => {
+    geo.removeEventListener('dispose', ouvinte);
+    f();
+  };
+  geo.addEventListener('dispose', ouvinte);
 }
 
 /** A compactação de um conjunto de atributos por vértice (as referências e versões de que veio). */
@@ -162,14 +178,6 @@ function comoAFonte(arr: CompactavelArray, fonte: THREE.BufferAttribute): THREE.
   return new THREE.BufferAttribute(arr, fonte.itemSize, fonte.normalized);
 }
 
-/** Solta a gêmea sem apagar os buffers que ela divide (os da compactação e os de instância). */
-function soltarGemea(g: Gemea): void {
-  const geo = g.geo;
-  for (const nome of Object.keys(geo.attributes)) geo.deleteAttribute(nome);
-  geo.setIndex(null);
-  geo.dispose();
-}
-
 /**
  * A gêmea indexada de `geo` para um programa que lê os atributos `ativos`
  * (nomes), ou `null` (geometria já indexada, sem posição, atributo que não
@@ -220,8 +228,8 @@ function lembrar(geo: THREE.BufferGeometry, ativos: readonly string[], gemea: TH
   lista.push({ ativos, attrs, versoes, gemea });
   _rapido.set(geo, lista.slice(-4));
 }
-/** O que o three lê da geometria no passe: a esfera e a caixa (corte), o trecho e os grupos. */
-function copiarDaOriginal(ng: THREE.BufferGeometry, geo: THREE.BufferGeometry): void {
+/** O que o three lê da geometria no desenho: a esfera e a caixa (corte), o trecho e os grupos. */
+export function copiarDaOriginal(ng: THREE.BufferGeometry, geo: THREE.BufferGeometry): void {
   ng.boundingSphere = geo.boundingSphere;
   ng.boundingBox = geo.boundingBox;
   ng.drawRange.start = geo.drawRange.start;
@@ -255,14 +263,14 @@ function gemeaLenta(geo: THREE.BufferGeometry, ativos: readonly string[]): THREE
   const instancias: Array<[string, THREE.BufferAttribute]> = [];
   for (const nome in geo.attributes) {
     const a = geo.attributes[nome];
-    if (ehInstancia(a)) instancias.push([nome, a as THREE.BufferAttribute]);
+    if (ehInstancia(a)) instancias.push([nome, a]);
   }
   let valida = g !== undefined && g.feita === feita && g.nomes === nomes && g.instancias.length === instancias.length;
   for (let i = 0; valida && i < instancias.length; i++) {
     valida = g!.instancias[i][0] === instancias[i][0] && g!.instancias[i][1] === instancias[i][1];
   }
   if (!valida) {
-    if (g !== undefined) soltarGemea(g);
+    if (g !== undefined) soltarGeometria(g.geo);
     const nova = new THREE.BufferGeometry();
     nova.name = `${geo.name}|sombra-indexada`;
     nova.setIndex(feita.indice);
@@ -273,24 +281,16 @@ function gemeaLenta(geo: THREE.BufferGeometry, ativos: readonly string[]): THREE
     if (porNomes === undefined) {
       porNomes = new Map();
       gemeas.set(geo, porNomes);
-      const original = geo;
-      const aoSoltar = (): void => {
-        original.removeEventListener('dispose', aoSoltar);
-        for (const atual of gemeas.get(original)?.values() ?? []) soltarGemea(atual);
-        gemeas.delete(original);
-      };
-      geo.addEventListener('dispose', aoSoltar);
+      aoMorrer(geo, () => {
+        for (const atual of gemeas.get(geo)?.values() ?? []) soltarGeometria(atual.geo);
+        gemeas.delete(geo);
+      });
     }
     porNomes.set(nomes, g);
   }
-  const ng = g!.geo;
-  // O que o three lê da geometria no passe: a esfera e a caixa (corte), o trecho e os grupos (no mesmo índice: um vértice de antes = uma posição do índice).
-  ng.boundingSphere = geo.boundingSphere;
-  ng.boundingBox = geo.boundingBox;
-  ng.drawRange.start = geo.drawRange.start;
-  ng.drawRange.count = geo.drawRange.count;
-  if (ng.groups !== geo.groups) ng.groups = geo.groups;
-  return ng;
+  // O trecho e os grupos valem na gêmea: um vértice de antes = uma posição do índice.
+  copiarDaOriginal(g!.geo, geo);
+  return g!.geo;
 }
 
 /** Os atributos que os programas já compilados de `mat` leem (a união, se há mais de um); `null` sem programa. */
