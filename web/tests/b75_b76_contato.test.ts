@@ -99,6 +99,22 @@ describe('B75 — a pedra alta no caminho', () => {
     expect(presas).toEqual([]);
   });
 
+  it('grupos de três e quatro pedras: na cunha onde nenhum passo cabe ela não congela, acha a saída', () => {
+    const grupos = [
+      [pedra(12.59, 11.31, 0.33), pedra(11.42, 11.65, 0.47), pedra(12.21, 11.95, 0.47)],
+      [pedra(11.23, 12.31, 0.63), pedra(11.54, 12.04, 0.34), pedra(12.6, 11.58, 0.37), pedra(12.6, 12.38, 0.53)],
+      [pedra(12.51, 12.02, 0.56), pedra(11.94, 11.15, 0.64), pedra(11.9, 12.73, 0.55), pedra(12.66, 11.9, 0.46)],
+    ];
+    const presas: string[] = [];
+    grupos.forEach((g, i) => {
+      for (let s = 30; s < 80; s++) for (const correndo of [true, false]) {
+        const r = atravessar(g, s, correndo);
+        if (r !== 'chegou') presas.push(`${i} semente ${s} ${correndo ? 'corre' : 'anda'}: ${r}`);
+      }
+    });
+    expect(presas).toEqual([]);
+  });
+
   it('tirada do lugar por um bote ou empurrão, ela contorna a pedra seguinte como se fosse a primeira', () => {
     const m = campo(anel(4, 12), 40);
     const c = new Corpo(acoesJson as unknown as Defs);
