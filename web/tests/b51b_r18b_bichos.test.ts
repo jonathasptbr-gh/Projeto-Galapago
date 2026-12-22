@@ -72,7 +72,8 @@ describe('B51b — o sapo na margem aberta', () => {
       for (const b of mf.bichos.values()) {
         if (b.esp !== 'sapo') continue;
         n++;
-        expect(margemAberta(mundo, b.x, b.z)).toBe(true);
+        // (quem chega à vista nasce no refúgio e sai para este lugar)
+        expect(margemAberta(mundo, b.casaX, b.casaZ)).toBe(true);
         expect(mundo.borda!(b.refX, b.refZ)).toBeGreaterThanOrEqual(0.3);
       }
     }

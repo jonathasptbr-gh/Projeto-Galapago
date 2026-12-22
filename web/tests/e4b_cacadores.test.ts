@@ -4,6 +4,7 @@ import {
   CACADORES_TESTE, Cacadores, escolherMotivo, limiarFome, tratoDaDieta, zonaAcerta,
   type Cacador, type ConsultasCacador, type DefsCacadores, type JogadorCacador, type Zona,
 } from '../src/sim/cacadores';
+import { DEFS_MICRO } from '../src/sim/microfauna';
 import type { DefsPerigo } from '../src/sim/perigo';
 
 const DEFS = perigoJson.cacadores as unknown as DefsCacadores;
@@ -310,8 +311,10 @@ describe('E4b-1 caçadores: dieta e defesa', () => {
     const { cs, c } = com('carnivoro', 0, { fome: 0 });
     expect(cs.ferir('carnivoro', 'fogo', 1, 0, 0.75)).toBe('carnivoro:fugiu');
     expect(c.vida).toBeCloseTo(1 - DEFS.criatura.dano.fogo, 6);
-    const r = rodar(cs, 5, () => jog({ x: 5 }));
+    const r = rodar(cs, 12, () => jog({ x: 5 }));
     expect(r.ev).toContain('carnivoro:sumiu');
+    // (só fora da vista dela)
+    expect(Math.hypot(c.x - 5, c.z)).toBeGreaterThan(DEFS_MICRO.populacao.vista_m);
     const v = rodar(cs, DEFS.volta_ferido_s + 1, () => jog({ x: 30 }));
     expect(v.ev).toContain('carnivoro:voltou');
     expect(c.estado).toBe('ronda');

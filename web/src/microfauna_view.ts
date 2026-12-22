@@ -8,6 +8,7 @@ import { subirAte } from './subir_atributo';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
 import { GLSL_BICHO_ANIMA, anel, desenharRato, facesDoIcosaedro, novaMalhaBicho, poseDoBicho, viradoParaFora, COMPRIMENTO_BICHO, type Estacao } from './bichos_forma';
 import { clamp01, smoothstep } from './sim/rng';
+import { virarPara } from './sim/imagem';
 import type { V3 } from './sim/v3';
 
 /**
@@ -51,6 +52,8 @@ import type { V3 } from './sim/v3';
 export interface MundoMicroView extends MundoMicro {
   /** Altura visível do chão (ou da água) no ponto (m, mundo). */
   altura(x: number, z: number): number;
+  /** Quanto (m) a cheia subiu os rios e os lagos agora. */
+  cheia?(): number;
 }
 
 export interface MicrofaunaView {
@@ -661,11 +664,8 @@ export function orientarAve(a: AveDesenhada, nx: number, ny: number, nz: number,
   const vh = Math.hypot(vx, vz);
   const alvoRumo = voando && vh > 0.25 ? Math.atan2(vz, vx) : rumoParado;
   const alvoIncl = voando ? Math.max(-INCLINACAO_MAX, Math.min(INCLINACAO_MAX, Math.atan2(vy, Math.max(vh, 0.4)))) : 0;
-  const aR = 1 - Math.exp(-dt / (voando ? 0.12 : 0.07)), aI = 1 - Math.exp(-dt / 0.1);
-  let d = alvoRumo - a.rumo;
-  d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
-  a.rumo += d * aR;
-  a.incl += (alvoIncl - a.incl) * aI;
+  a.rumo = virarPara(a.rumo, alvoRumo, dt, voando ? 0.12 : 0.07);
+  a.incl += (alvoIncl - a.incl) * (1 - Math.exp(-dt / 0.1));
   a.x = nx;
   a.y = ny;
   a.z = nz;
@@ -914,6 +914,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   const cicloAntes = new Map<string, boolean>();
   /** R18c: o pássaro desenhado (posição, rumo e inclinação alisados: aponta para onde vai). */
   const aveDesenho = new Map<string, AveDesenhada>();
+  /** O rumo desenhado de cada rato (vira aos poucos, não de estalo). */
+  const rumoRato = new Map<string, number>();
   /** R18b: a espécie de cada pássaro (pelo bioma da casa, uma vez). */
   const especieAve = new Map<string, Ave>();
 
@@ -924,13 +926,14 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   // R18c: o rumo (y) e depois a inclinação do pássaro no eixo dele (z); os outros só usam o rumo.
   o.rotation.order = 'YZX';
   /** A altura do chão de cada bicho (só reconsulta quando ele anda ou o relevo muda: `chaoMudou`). */
-  const alturas = new Map<string, { x: number; z: number; y: number }>();
+  const alturas = new Map<string, { x: number; z: number; y: number; cheia: number }>();
   const alturaDe = (id: string, x: number, z: number, m: MundoMicroView): number => {
     const a = alturas.get(id);
-    // (B63: perto de cratera e aterro a água sobe e desce com o bicho parado)
-    if (a && Math.abs(a.x - x) < 0.05 && Math.abs(a.z - z) < 0.05 && !m.aguaMudou?.(x, z, 0)) return a.y;
+    const cheia = m.cheia?.() ?? 0;
+    // (B63: perto de cratera e aterro a água sobe e desce com o bicho parado; na cheia, a do rio e do lago também)
+    if (a && Math.abs(a.x - x) < 0.05 && Math.abs(a.z - z) < 0.05 && Math.abs(a.cheia - cheia) < 0.004 && !m.aguaMudou?.(x, z, 0)) return a.y;
     const y = m.altura(x, z);
-    alturas.set(id, { x, z, y });
+    alturas.set(id, { x, z, y, cheia });
     return y;
   };
   let tempo = 0;
@@ -1058,7 +1061,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         if (b.buraco && nb < MAX_BURACOS) {
           o.position.set(b.refX, alturaDe(b.id + ':b', b.refX, b.refZ, m) + 0.012, b.refZ);
           o.rotation.set(0, 0, 0);
-          o.scale.setScalar(1);
+          // (o buraco abre e fecha com o rato que chega ou vai embora)
+          o.scale.setScalar(Math.max(0.01, b.alfa));
           o.updateMatrix();
           buracos.setMatrixAt(nb++, o.matrix);
         }
@@ -1195,7 +1199,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           }
           const rumo = Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x) + (b.estado === 'fugindo' ? 0 : 0.5 * (b.fase - 0.5));
           const sp = SAPOS[b.fase < 0.6 ? 0 : 1];
-          const s = tamanhoDeLeitura(sp.tam, PISO_LEITURA.sapo) / COMPRIMENTO_MALHA.sapo;
+          const s = (tamanhoDeLeitura(sp.tam, PISO_LEITURA.sapo) / COMPRIMENTO_MALHA.sapo) * b.alfa;
           const i = forma(x, y, z, rumo, s, s, s);
           rgb(formas.instanceColor as THREE.InstancedBufferAttribute, i, sp.dorso);
           rgb(instCorA, i, sp.ventre, 0);
@@ -1216,8 +1220,11 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           const fuga = b.estado === 'fugindo';
           if (fuga) y += Math.abs(Math.sin(t * 14)) * 0.06;
           const anda = fuga || !!b.passo;
-          const rumo = fuga ? Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x)
-            : b.passo ? b.rumo : b.fase * Math.PI * 2 + 0.3 * Math.sin(t * 0.4);
+          // Parado, fica virado para onde andou por último, com um balanço leve.
+          const alvo = fuga ? Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x)
+            : b.rumo + (b.passo ? 0 : 0.3 * Math.sin(t * 0.4));
+          const rumo = virarPara(rumoRato.get(b.id) ?? alvo, alvo, dt, 0.12);
+          rumoRato.set(b.id, rumo);
           const s = tamanhoDeLeitura(RATO.real, PISO_LEITURA.rato) / COMPRIMENTO_BICHO.rato;
           const p = poseDoBicho(t, b.fase, anda, fuga ? 4.2 : 2.2);
           const i = forma(x, y - f.alto, z, rumo, s, s, s);
@@ -1285,6 +1292,9 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       }
       if (aveDesenho.size > MAX * 2) {
         for (const id of aveDesenho.keys()) if (!sim.bichos.has(id)) aveDesenho.delete(id);
+      }
+      if (rumoRato.size > MAX * 2) {
+        for (const id of rumoRato.keys()) if (!sim.bichos.has(id)) rumoRato.delete(id);
       }
       if (especieAve.size > MAX * 4) {
         for (const id of especieAve.keys()) if (!sim.bichos.has(id)) especieAve.delete(id);

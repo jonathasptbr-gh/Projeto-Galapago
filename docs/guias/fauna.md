@@ -29,14 +29,16 @@ Dados: `microfauna.json`
 | peixe | raso do lago e do rio | bote ou corrida | junco ou mato na água; senão, o fundo |
 
 - **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta. A caminhada não pega ninguém que foge; nadando, nada se pega.
+- **Pássaro no alto:** só se pega o que está ao alcance do pulo dela na fase (`alcance_corpo_m` soma o corpo). Na copa, nem o bote nem a mira o alcançam; assustá-lo para o chão, sim.
 - **Mira do bote:** sem marca, ele mira o bicho mais perto num cone à frente, onde ele vai estar no pouso (`mira_cone_graus`).
 - **Quem come:** inseto e cigarra, só com fome; o que foge é comido mesmo com ela saciada. Os dois só se a [dieta](criatura.md#comer-beber-dormir-e-afinidade-e3b) come bicho.
 
 **Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat, a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
 
+- **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela; vale também no cenário vivo). Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai à toca, à água, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
 - **Leitura aos poucos:** no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo, as mais perto primeiro. A busca do lugar do sapo e do peixe para no meio e segue no quadro seguinte.
 
-**Conferir:** ⚙ › SOBREVIVÊNCIA › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **LEVAR AOS BICHOS**. O registro traz `microfauna`, com o custo da leitura. Teste `e3d_microfauna.test.ts`.
+**Conferir:** ⚙ › SOBREVIVÊNCIA › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **LEVAR AOS BICHOS**. O registro traz `microfauna`, com o custo da leitura. Testes `e3d_microfauna.test.ts` e `cb3_bichos.test.ts`.
 
 **Armadilhas:**
 
@@ -62,7 +64,7 @@ Arquivos: `sim/clima_fauna.ts`
 
 **Armadilhas:**
 
-- O pouso da fuga já virou a casa nova, e o pássaro nunca voltava. A casa é sempre a da célula.
+- A casa é sempre a da célula: com o pouso da fuga por casa, o pássaro nunca volta.
 
 ## Reação a pulo, vento e habilidade
 
@@ -74,7 +76,7 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 - **Em cheio vira comida:** o pulo ou o bote em cima do bicho do chão o pega.
 - **Fogo** queima quem fica perto do impacto ou em célula em chamas, menos o escondido, o da água e o do alto. O queimado não alimenta e volta: a microfauna como o comido, o cenário vivo em `volta_queimado_s`.
 - **Água e cratera** só espantam.
-- **Vento** leva os voadores: a nuvem se desfaz e se estica; depois do vento, fica um tempo parada, volta devagar e se junta. O pássaro levanta voo a favor dele.
+- **Vento** leva os voadores: a nuvem se desfaz e se estica; depois do vento, fica um tempo parada, volta devagar e se junta. O pássaro levanta voo a favor dele uma vez por rajada, e só até `deriva_max_m` de casa.
 
 **Conferir:** teste `r18_microfauna_reage.test.ts`.
 
@@ -85,6 +87,7 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 ## Pássaro
 
 - **Voo em arco** (`VooAve`): sobe, atravessa e pousa, acelerando na saída e freando na chegada. O corpo aponta para onde vai: subindo bate as asas, descendo plana.
+- **Pousa no seco:** com água à frente, procura mais para o lado, mais perto ou mais longe; por fim, uma copa.
 - **No chão nunca fica parado:** bica, saltita ou dá uns pulinhos com batida de asa, perto do lugar dele (bloco `ave`). No poleiro, só vira a cabeça.
 - **Árvore que sai ou muda de altura** (`copasMudaram`): quem estava nela voa e passa a viver no chão, ou acompanha a copa.
 - **Bicada dividida** (`BICADA`): parte o corpo inclina, parte a cabeça desce no pescoço. Só a cabeça, ela descolava do corpo.
@@ -109,8 +112,9 @@ Arquivos: `sim/agua_editada.ts`
 
 - No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa.
 - A célula perto deles guarda o desenho da água de quando foi lida. Quando ele muda, é relida, também na troca de janela.
+- Rato, pássaro, nuvem e cigarra ficam onde estavam: uma poça não os tira, só a água que cobre o lugar do rato e do pássaro.
 - O sapo vai aos pulos para o lugar novo. O peixe que perdeu a água some, ou aparece noutra água da célula. A água nova pode ganhar os dois.
-- A altura do bicho também é a da lâmina da grade. Com a do mapa, o peixe da cratera ficava dentro do chão.
+- A altura do bicho também é a da lâmina da grade, e na cheia ela vale em toda margem. Com a do mapa, o peixe da cratera e o sapo da cheia ficam embaixo.
 - O [cenário vivo](#cenário-vivo-e3e) relê os lugares dele pela mesma conta.
 
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
@@ -195,6 +199,8 @@ Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no 
 - **Carnívoro solitário:** escuro, na mata.
 - **Herbívoro de manada:** maior, pardo, com chifres e a manada em volta, junto da água.
 - Aparecem a uma distância que a deixa fora da área deles (`lugar_m`), e somem quando ela se afasta do lugar. Às vezes têm cria ali.
+- **Filhotes e manada** (`Cacadores.grupos`) andam em volta do lugar. Se ele foge ou morre, correm dela. Ele e o grupo só somem fora da vista, e na volta vêm andando de lá.
+- **Contornar** (`moverContornando`, também da presa): olha à frente e segue por um lado até a reta abrir de verdade.
 - **Área:** em volta do lugar ele age; fora dela, recua e a ignora. O carnívoro faminto caça um pouco além.
 
 | motivo | o que se vê |
@@ -220,10 +226,10 @@ Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no 
 | esbarrão: linha que passa dela | sair da linha |
 | investida do herbívoro: linha longa | pulo de lado |
 
-- No ar ninguém a acerta. O golpe que acerta empurra e atordoa um instante.
+- No ar ninguém a acerta. O golpe que acerta empurra e atordoa um instante. O golpe dela o faz deslizar, freando.
 - **A defesa dela** (`criatura.dano`): fogo, bote, esbarrão, mordida no marcado e o [golpe do fim do traço](criatura.md#toque-marca-e-habilidades-e2b). O fogo o afugenta; com pouca vida ele foge; sem vida, morre e outro demora a aparecer.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **CARNÍVORO PERTO**, **HERBÍVORO PERTO** e **MOTIVO**, que força o motivo do carnívoro (CRIA vale também para o herbívoro; DISPUTA chama a presa). O registro traz `perigo.cacadores`. Teste `e4b_cacadores.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **CARNÍVORO PERTO**, **HERBÍVORO PERTO** e **MOTIVO**, que força o motivo do carnívoro (CRIA vale também para o herbívoro; DISPUTA chama a presa). O registro traz `perigo.cacadores`. Testes `e4b_cacadores.test.ts` e `cb3_cacadores.test.ts`.
 
 **Armadilhas:**
 

@@ -22,7 +22,7 @@ import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
 import { desenhoDaAgua } from './agua_editada';
-import { DEFS_MICRO, celulasDoAnel, entre, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
@@ -173,6 +173,8 @@ export interface Ser {
   pausaS: number;
   alvo: { x: number; z: number; sobe: number } | null;
   n: number;
+  /** A regra não o quer mais, mas ele está à vista: apaga-se aos poucos antes de sair da lista (o esquilo entra no buraco). */
+  embora: boolean;
   /** R18c: abrigado do clima, o limiar fixo dele e a presença visível (0–1: some e volta aos poucos). */
   abrigo: boolean;
   limiar: number;
@@ -234,7 +236,14 @@ export function corFolhagem(estacao: number, h: number, defs: DefsCena = DEFS_CE
 }
 
 /** `tronco`: lido quando um esquilo o pede; `undefined` ainda não. */
-interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: TroncoCena | null | undefined; agua: number }
+interface CelulaCena {
+  hab: Habitat | null;
+  /** O habitat para os seres da terra (`habitatDaTerra`). */
+  terra: Habitat | null;
+  bioma: string; x: number; z: number; tronco: TroncoCena | null | undefined; agua: number;
+}
+/** Os seres que seguem a água. */
+const DA_AGUA: ReadonlySet<EspecieCena | null> = new Set<EspecieCena | null>(['vagalume', 'libelula']);
 
 /**
  * Os seres e as manchas em volta da criatura. `passo` a cada quadro; `refazer`
@@ -262,6 +271,7 @@ export class CenarioVivo {
   queimados = 0;
   /** R18c: a presença de cada espécie no clima, suavizada no tempo. */
   readonly presenca = new PresencaClima();
+  private readonly horas = new HoraDasCelulas(DEFS_MICRO.populacao.virada_s);
 
   constructor(readonly semente: number, readonly defs: DefsCena = DEFS_CENA) {}
 
@@ -275,7 +285,7 @@ export class CenarioVivo {
     if (antes && antes.agua === agua) return antes;
     if (antes && mapa === this.celulasMancha) for (let e = 0; e < 4; e++) this.manchas.delete(`${chave},${e}`);
     const hab = habitatEm(m, x, z);
-    const c: CelulaCena = { hab, bioma: hab ? m.bioma(x, z) : 'oceano', x, z, tronco: antes?.tronco, agua };
+    const c: CelulaCena = { hab, terra: habitatDaTerra(antes?.terra, hab), bioma: hab ? m.bioma(x, z) : 'oceano', x, z, tronco: antes?.tronco, agua };
     if (mapa.size > 4000) mapa.clear();
     mapa.set(chave, c);
     return c;
@@ -402,7 +412,17 @@ export class CenarioVivo {
     const c = this.celula(this.celulasSer, i, k, P.celula_m, SAL, m);
     if (!c.hab) return [];
     const est = estacaoDaCelula(ctx.posicao, hash2(i, k, this.semente ^ (SAL + 3)));
-    const esp = sorteioSer(hash2(i, k, this.semente ^ SAL), c.hab, est, ctx.noite, this.florido(c.x, c.z), this.defs);
+    const h0 = hash2(i, k, this.semente ^ SAL), florido = this.florido(c.x, c.z);
+    const esp = sorteioSer(h0, c.hab, est, ctx.noite, florido, this.defs);
+    if (c.terra === c.hab) return this.seresDaEspecie(esp, c, i, k, m);
+    // A água chegou perto de um lugar que era seco: o vagalume e a libélula seguem a água, e quem é da terra fica.
+    return [
+      ...this.seresDaEspecie(DA_AGUA.has(esp) ? esp : null, c, i, k, m),
+      ...this.seresDaEspecie(sorteioSer(h0, c.terra!, est, ctx.noite, florido, this.defs), c, i, k, m),
+    ];
+  }
+
+  private seresDaEspecie(esp: EspecieCena | null, c: CelulaCena, i: number, k: number, m: MundoCena): Ser[] {
     if (!esp) return [];
     if (esp === 'esquilo' && c.tronco === undefined) c.tronco = m.tronco(c.x, c.z, this.defs.esquilo.tronco_m);
     if (esp === 'esquilo' && !c.tronco) return [];
@@ -462,8 +482,11 @@ export class CenarioVivo {
       }
     }
     const desejados: { d: number; s: Ser }[] = [];
+    const outraHora: ContextoCena = { ...ctx, noite: !ctx.noite };
+    const aVista = (px: number, pz: number): boolean => Math.hypot(px - x, pz - z) <= DEFS_MICRO.populacao.vista_m;
     for (const { i, k } of celulasDoAnel(x, z, P.raio_m, P.celula_m)) {
-      for (const s of this.seresDaCelula(i, k, m, ctx)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
+      const naHora = this.horas.em(`${i},${k}`, hash2(i, k, this.semente ^ (SAL + 15)), ctx.noite) === ctx.noite;
+      for (const s of this.seresDaCelula(i, k, m, naHora ? ctx : outraHora)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
     }
     desejados.sort((a, b) => a.d - b.d);
     const ficam = new Set<string>();
@@ -472,19 +495,25 @@ export class CenarioVivo {
       if (s.teste) {
         // O de teste sai longe dela ou fora da hora (vagalume de dia, voador de noite).
         const foraDaHora = s.esp === 'vagalume' ? !ctx.noite : s.esp !== 'esquilo' && ctx.noite;
-        if (Math.hypot(s.x - x, s.z - z) > P.raio_m || foraDaHora) this.seres.delete(id);
+        if (Math.hypot(s.x - x, s.z - z) > P.raio_m) this.seres.delete(id);
+        else s.embora = foraDaHora;
         continue;
       }
-      // O esquilo em fuga termina de subir (e o que está no buraco sai daqui); o resto sai se a regra não o quer mais.
-      if (!ficam.has(id) && (s.estado === 'livre' || (s.toca >= 1 && !s.saindo))) this.seres.delete(id);
+      s.embora = !ficam.has(id);
+      if (!s.embora) continue;
+      // Fora da vista sai já; à vista, o voador se apaga aos poucos (`passo`) e o esquilo sobe, entra no buraco e só sai com ele fechado.
+      if (!aVista(s.x, s.z) || (s.toca >= 1 && !s.saindo && s.buraco <= 0)) this.seres.delete(id);
+      else if (s.esp === 'esquilo' && s.estado === 'livre') this.fugirAoTronco(s);
     }
     let n = this.seres.size;
     for (const { s } of desejados) {
       if (n >= P.max) break;
       if (this.seres.has(s.id)) continue;
       // R18c: quem o clima esconde agora já nasce abrigado (o voador apagado; R18e: o esquilo dentro do buraco).
-      if (abrigadoNoClima(s.limiar, this.presenca.agora(s.esp), false)) {
-        s.abrigo = true;
+      const abrigado = abrigadoNoClima(s.limiar, this.presenca.agora(s.esp), false);
+      // Numa célula que já estava à vista, quem é novo também começa apagado (o esquilo, no buraco) e aparece aos poucos.
+      if (abrigado || (this.horas.conhece(celulaDoId(s.id)) && aVista(s.casaX, s.casaZ))) {
+        s.abrigo = abrigado;
         s.alfa = 0;
         if (s.esp === 'esquilo') {
           s.estado = 'no_tronco';
@@ -497,6 +526,7 @@ export class CenarioVivo {
       this.seres.set(s.id, s);
       n++;
     }
+    this.horas.fechar();
   }
 
   /**
@@ -505,6 +535,7 @@ export class CenarioVivo {
    */
   passo(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCena, fugindo: readonly { x: number; z: number }[] = [], extra: ExtraCena = {}): void {
     this.relogio += Math.max(0, dt);
+    this.horas.avancar(dt);
     if ((this.refazS -= dt) <= 0) {
       this.refazS = this.defs.populacao.refaz_s;
       this.refazer(j.x, j.z, m, ctx);
@@ -522,7 +553,11 @@ export class CenarioVivo {
         if (abr && s.esp === 'esquilo' && s.estado === 'livre') this.fugirAoTronco(s);
       }
       if (s.der) {
-        s.alfa = s.abrigo ? Math.max(0, s.alfa - dt / 2.5) : Math.min(1, s.alfa + dt / 2.5);
+        s.alfa = s.abrigo || s.embora ? Math.max(0, s.alfa - dt / 2.5) : Math.min(1, s.alfa + dt / 2.5);
+        if (s.embora && s.alfa <= 0) {
+          this.seres.delete(s.id);
+          continue;
+        }
         // R18: o vento leva o voador; sem vento, ele volta para o lugar dele (R18c: devagar, depois de desconfiar).
         passoDaDeriva(s.der, extra.vento ? extra.vento(s.casaX + s.der.ox, s.casaZ + s.der.oz) : SEM_VENTO, dt);
         s.x = s.casaX + s.der.ox;
@@ -717,7 +752,7 @@ function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: numbe
     id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva(),
     trR: DEFS_CENA.esquilo.raio_tronco_m, casca: null, ang: Math.atan2(z - trZ, x - trX) || fase * Math.PI * 2, pausaS: 0, alvo: null, n: 0,
     trG: alturaDoBuraco(DEFS_CENA.esquilo.galho_m), toca: 0, buraco: 0, saindo: false, dentroS: 0,
-    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
+    embora: false, abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
   };
 }
 

@@ -235,7 +235,7 @@ import { CACADORES_TESTE, golpesDela } from './sim/cacadores';
 import perigoDadosJson from '../../dados/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import {
-  aguaComPeixes, defsPeixeRio, esconderijoNaBeira, lugarComBichos, sapoNaLama, type Bicho, type ContextoMicro, type JogadorMicro,
+  DEFS_MICRO, aguaComPeixes, defsPeixeRio, esconderijoNaBeira, lugarComBichos, sapoNaLama, type Bicho, type ContextoMicro, type JogadorMicro,
 } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import type { TroncoCena } from './sim/cenario_vivo';
@@ -1646,6 +1646,7 @@ const aguaMicro = consultasComSelos({
     const i = indiceAguaEm(x, z);
     return i >= 0 && agua && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] : null;
   },
+  cheia: () => agua?.sobeCheia ?? 0,
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
 const mundoMicro: MundoMicroView = {
   ...aguaMicro,
@@ -1794,6 +1795,8 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   microJogador = {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
     nadando: !correSobreAgua() && profundidadeAguaEm(l.x, l.y) >= PROF_NADO, escondida: escondidaAgora,
+    // O pássaro da copa só se pega ao alcance do pulo: a altura dele nesta fase mais o corpo dela.
+    alcanceAlto: (acoesJson.pular.altura * corpo.fatorPulo) / PX + DEFS_MICRO.captura.alcance_corpo_m * corpo.porte,
   };
   const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso, { abalos: abalosMicro, vento: ventoMicro });
   for (const c of comidos) sobrevivencia.comerMicro(c.esp);
@@ -1933,7 +1936,7 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   garantirCenarioVivo();
   if (!cenarioVivo) return;
   fugindoMicro.length = 0;
-  if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo') fugindoMicro.push(b);
+  if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo' && !b.saindo) fugindoMicro.push(b);
   const e = tempo?.estado();
   cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
     { abalos: abalosMicro, vento: ventoMicro }, pipeline.scale / 100);

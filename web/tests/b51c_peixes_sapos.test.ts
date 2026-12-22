@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { DEFS_MICRO, LEITURAS, Microfauna, type ContextoMicro, type MundoMicro } from '../src/sim/microfauna';
+import { DEFS_MICRO, LEITURAS, Microfauna, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { origemDoSelo } from '../src/mundo_chunks';
 import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
@@ -245,6 +245,9 @@ describe('B51c — a abertura e os sapos', () => {
         while (!aos.refazer(x, z, m, { ...ctx, noite }, 8, 30)) expect(++quadros).toBeLessThan(2000);
         // A rodada seguinte já é toda deste lugar e desta hora.
         while (!aos.refazer(x, z, m, { ...ctx, noite }, 8, 30)) expect(++quadros).toBeLessThan(2000);
+        // (a virada do dia chega a cada célula no tempo dela, e quem sai à vista vai embora antes de sumir)
+        const parada: JogadorMicro = { x, z, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
+        for (let t = 0; t < 60; t += 0.2) aos.passo(0.2, parada, { ...ctx, noite }, m, null);
         const inteiro = new Microfauna(s);
         expect(inteiro.refazer(x, z, m, { ...ctx, noite })).toBe(true);
         expect(quem(aos)).toEqual(quem(inteiro));

@@ -7,6 +7,7 @@
  * janela não mexe aqui. Números em `dados/perigo.json`.
  */
 
+import { difAngulo } from './imagem';
 import { Rng } from './rng';
 
 export interface DefsPerigo {
@@ -87,11 +88,8 @@ export interface ConsultasPerigo {
 /** O perigo só fere pelo fogo (o dano dos caçadores vem de `sim/cacadores.ts`). */
 export type CausaDano = 'fogo';
 
-export interface Bicho {
-  x: number;
-  z: number;
-  /** Para onde olha (rad, no plano x-z: `atan2(dz, dx)`). */
-  rumo: number;
+/** `rumo`: para onde olha (rad, no plano x-z: `atan2(dz, dx)`). */
+export interface Bicho extends Andante {
   /** Tempo restante no estado (pausa, fôlego, cansaço). */
   t: number;
 }
@@ -114,27 +112,56 @@ export interface ResultadoPerigo {
 
 const vazio = (): ResultadoPerigo => ({ dano: 0, causa: null, fome: 0, eventos: [] });
 
-/** Desvios tentados quando o caminho reto está fechado (água funda, rocha). */
-const DESVIOS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
+/** Quem anda contornando: `desvio` guarda por que lado (±1) contorna, em que rumo e quanto (m) ainda anda antes de esquecê-lo. */
+export interface Andante {
+  x: number;
+  z: number;
+  rumo: number;
+  desvio?: { lado: 1 | -1; rumo: number; resta: number };
+}
 
-/** Anda `passo` m na direção (dx, dz), contornando o que não é livre (a presa e os caçadores). */
-export function moverContornando(
-  b: { x: number; z: number; rumo: number }, dx: number, dz: number, passo: number, q: Pick<ConsultasPerigo, 'livre'>,
-): boolean {
-  if (!(passo > 0) || Math.hypot(dx, dz) < 1e-9) return false;
+/** Quanto se afasta da reta, de um lado, quando ela está fechada (água funda, rocha), em rad. */
+const DESVIOS = [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4];
+/** Até onde (m) olha à frente, até onde precisa estar aberto para endireitar e quanto anda na reta antes de esquecer o lado. */
+const OLHA_M = 0.6, ENDIREITA_M = 1.2, ESQUECE_M = 1;
+
+/**
+ * Anda `passo` m na direção (dx, dz), contornando o que não é livre (a presa e os caçadores). Olha um pouco à
+ * frente e contorna sempre pelo mesmo lado até a reta abrir: escolher de novo a cada quadro o fazia tremer na quina.
+ */
+export function moverContornando(b: Andante, dx: number, dz: number, passo: number, q: Pick<ConsultasPerigo, 'livre'>): boolean {
+  const dist = Math.hypot(dx, dz);
+  if (!(passo > 0) || dist < 1e-9) return false;
   const base = Math.atan2(dz, dx);
-  for (const d of DESVIOS) {
-    const a = base + d;
-    const nx = b.x + Math.cos(a) * passo;
-    const nz = b.z + Math.sin(a) * passo;
-    if (q.livre(nx, nz)) {
-      b.x = nx;
-      b.z = nz;
-      b.rumo = a;
-      return true;
-    }
+  const olha = Math.min(OLHA_M, dist);
+  const livre = (a: number, r: number): boolean => q.livre(b.x + Math.cos(a) * r, b.z + Math.sin(a) * r);
+  const folgado = (a: number, ate = olha): boolean => {
+    if (!livre(a, passo)) return false;
+    for (let r = 0.3; r < ate + 0.3; r += 0.3) if (!livre(a, Math.min(r, ate))) return false;
+    return true;
+  };
+  const lado = b.desvio?.lado;
+  const angulos = lado
+    ? [0, ...DESVIOS.map((d) => d * lado), ...DESVIOS.map((d) => -d * lado)]
+    : [0, ...DESVIOS.flatMap((d) => [d, -d])];
+  // Sem nenhum rumo com folga à frente, serve o que dá o passo.
+  let d = angulos.find((v) => folgado(base + v)) ?? angulos.find((v) => livre(base + v, passo));
+  if (d === undefined) return false;
+  if (b.desvio && lado) {
+    // Rente à quina a abertura vai e volta: segue no rumo em que está até haver folga de verdade para endireitar.
+    const atual = difAngulo(b.desvio.rumo, base);
+    const melhora = d * lado >= 0 && Math.abs(d) < Math.abs(atual) && folgado(base + d, Math.min(ENDIREITA_M, dist));
+    if (atual * lado > 0 && !melhora && atual * lado <= DESVIOS[DESVIOS.length - 1] && folgado(base + atual)) d = atual;
   }
-  return false;
+  b.rumo = base + d;
+  if (d !== 0) b.desvio = { lado: d > 0 ? 1 : -1, rumo: b.rumo, resta: ESQUECE_M };
+  else if (b.desvio) {
+    b.desvio.rumo = b.rumo;
+    if ((b.desvio.resta -= passo) <= 0) b.desvio = undefined;
+  }
+  b.x += Math.cos(b.rumo) * passo;
+  b.z += Math.sin(b.rumo) * passo;
+  return true;
 }
 
 export class Perigo {

@@ -43,6 +43,8 @@ export interface ConsultasDaAgua {
   /** A altura do chão desenhado, e a da lâmina da grade (`null` no seco). */
   leito(x: number, z: number): number;
   lamina(x: number, z: number): number | null;
+  /** Quanto (m) a cheia subiu os rios e os lagos agora. */
+  cheia?(): number;
 }
 
 /** As mesmas consultas, com a água da grade no trecho solto dos selos; fora dele, as do mapa, intactas. */
@@ -56,6 +58,7 @@ export function consultasComSelos(
   return {
     aguaFina,
     prof: m.prof,
+    cheia: m.cheia,
     borda: (x, z) => {
       if (!trechoSolto(selos(), x, z)) return m.borda(x, z);
       const b = bordaDaGrade(m.prof, x, z);
@@ -74,7 +77,11 @@ export function consultasComSelos(
     },
     // A cratera cheia tem a lâmina dela, e o lago que secou já não tem a do mapa.
     altura: (x, z) => {
-      if (!trechoSolto(selos(), x, z)) return m.altura(x, z);
+      if (!trechoSolto(selos(), x, z)) {
+        // Na cheia o rio, o lago e a margem alagada estão acima do nível do mapa.
+        const y = m.altura(x, z);
+        return m.cheia?.() ? Math.max(y, m.lamina(x, z) ?? y) : y;
+      }
       const leito = m.leito(x, z);
       return Math.max(leito, m.lamina(x, z) ?? leito);
     },

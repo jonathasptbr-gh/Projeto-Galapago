@@ -42,7 +42,8 @@
 
 import { Rng, clamp01 } from './rng';
 import type { Dieta } from './dieta';
-import { moverContornando, velocidadeDoPredador, type DefsPerigo } from './perigo';
+import { DEFS_MICRO } from './microfauna';
+import { moverContornando, velocidadeDoPredador, type Andante, type DefsPerigo } from './perigo';
 
 export type Especie = 'carnivoro' | 'herbivoro';
 export const ESPECIES: readonly Especie[] = ['carnivoro', 'herbivoro'];
@@ -213,12 +214,9 @@ export interface Zona {
   empurra: number;
 }
 
-export interface Cacador {
+/** `rumo`: para onde olha (rad, `atan2(dz, dx)`). */
+export interface Cacador extends Andante {
   especie: Especie;
-  x: number;
-  z: number;
-  /** Para onde olha (rad, `atan2(dz, dx)`). */
-  rumo: number;
   lugar: { x: number; z: number };
   cria: boolean;
   estado: Estado;
@@ -252,7 +250,8 @@ export interface Cacador {
   wz: number;
   /** Correu neste quadro (gasta fôlego) — e a postura na vista. */
   correndo: boolean;
-  empurrao?: { x: number; z: number };
+  /** O empurrão em curso: o deslocamento inteiro (m) e há quanto tempo (s) começou. */
+  empurrao?: { x: number; z: number; t?: number };
   /** E4b-2: a comida que ele foi comer (disputa ou cedida). */
   alvoComida: TipoOferta | null;
   /** E4b-2: tempo com ela escondida (perde a pista), com ela inalcançável (desiste). */
@@ -263,6 +262,15 @@ export interface Cacador {
   rosnadoT: number;
   /** E4b-2: a última chance de ceder à intimidação (registro e teste). */
   chance: number;
+}
+
+/** Quem vive com o caçador: os filhotes e a manada do herbívoro. */
+export interface Membro extends Andante {
+  cria: boolean;
+  /** Qual é (o lugar dele na roda). */
+  k: number;
+  /** Andou neste quadro. */
+  andando: boolean;
 }
 
 export interface ResultadoCacadores {
@@ -344,6 +352,12 @@ export function zonaAcerta(z: Zona, x: number, zz: number): boolean {
   return Math.hypot(x - (z.x0 + ax * u), zz - (z.z0 + az * u)) <= z.raio;
 }
 
+/** Até onde (m) dela ele pode estar na tela: ali não surge nem some. */
+const VISTA_M = DEFS_MICRO.populacao.vista_m;
+/** O empurrão dura isto (s), freando; e quem foge encurralado à vista some depois disto (s). */
+const EMPURRAO_S = 0.3, FUGA_MAX_S = 30;
+/** Filhotes por ninhada. */
+export const FILHOTES = 2;
 /** O salto gasta fôlego (fecha distância, mas cansa). */
 const SALTO_FOLEGO = 0.1;
 /** Estados em que o fôlego volta (na caça e no golpe, não). */
@@ -368,6 +382,10 @@ const olhar = (b: Cacador, x: number, z: number): void => {
 
 export class Cacadores {
   readonly bichos: Record<Especie, Cacador | null> = { carnivoro: null, herbivoro: null };
+  /** Os filhotes e a manada de cada um; na fuga (ou sem ele) correm até sair da vista. */
+  readonly grupos: Record<Especie, Membro[]> = { carnivoro: [], herbivoro: [] };
+  private readonly fugaGrupoS: Record<Especie, number> = { carnivoro: 0, herbivoro: 0 };
+  private tempo = 0;
   /** Segundos (× relógio de teste) até procurar lugar para o que falta. */
   readonly prox: Record<Especie, number> = { carnivoro: 0, herbivoro: 0 };
   /** Velocidade dela (m/s, suavizada): a mordida escolhe a criatura parada ou lenta. */
@@ -408,6 +426,8 @@ export class Cacadores {
     this.jz = j.z;
     this.corridaMax = j.corridaMax;
     const rel = Math.max(1, relogio);
+    this.tempo += dt;
+    for (const esp of ESPECIES) this.passoGrupo(esp, dt, j, q);
     for (const esp of ESPECIES) {
       const c = this.bichos[esp];
       if (!c) {
@@ -489,6 +509,52 @@ export class Cacadores {
   limpar(): void {
     this.bichos.carnivoro = null;
     this.bichos.herbivoro = null;
+    this.grupos.carnivoro = [];
+    this.grupos.herbivoro = [];
+  }
+
+  /**
+   * O grupo no quadro: com o caçador ali, cada um no seu lugar em volta do lugar dele (ou andando até lá); se ele
+   * foge ou morre, todos fogem dela, e cada um só sai da lista fora da vista.
+   */
+  private passoGrupo(esp: Especie, dt: number, j: JogadorCacador, q: ConsultasCacador): void {
+    const c = this.bichos[esp];
+    let g = this.grupos[esp];
+    if (!c || c.estado === 'fugir' || c.estado === 'ausente') {
+      if (!g.length) return;
+      const t = (this.fugaGrupoS[esp] += dt);
+      for (const m of g) {
+        const a = Math.atan2(m.z - j.z, m.x - j.x) + (m.k - 0.5) * 0.3;
+        m.andando = moverContornando(m, Math.cos(a), Math.sin(a), this.d[esp].vel_trote * dt, q);
+      }
+      this.grupos[esp] = g.filter((m) => t < FUGA_MAX_S && Math.hypot(m.x - j.x, m.z - j.z) <= VISTA_M);
+      return;
+    }
+    this.fugaGrupoS[esp] = 0;
+    const manada = esp === 'herbivoro' ? this.d.herbivoro.manada : 0;
+    const quer = [...Array.from({ length: c.cria ? FILHOTES : 0 }, (_, k) => ({ cria: true, k })), ...Array.from({ length: manada }, (_, k) => ({ cria: false, k }))];
+    if (g.length !== quer.length) {
+      // Ele de volta, longe do lugar: o grupo vem com ele.
+      const longe = Math.hypot(c.x - c.lugar.x, c.z - c.lugar.z) > this.d[esp].raio_area_m;
+      const em = longe ? c : c.lugar;
+      g = this.grupos[esp] = quer.map((v) => g.find((m) => m.cria === v.cria && m.k === v.k) ?? { ...v, ...this.noGrupo(v, em, manada), andando: false });
+    }
+    for (const m of g) {
+      const p = this.noGrupo(m, c.lugar, manada);
+      const falta = Math.hypot(p.x - m.x, p.z - m.z), passo = this.d[esp].vel_trote * dt;
+      m.andando = falta > Math.max(passo, 0.1);
+      if (!m.andando) Object.assign(m, p);
+      // (o lugar dele na roda caiu na água ou numa pedra: fica perto)
+      else if (falta < 1.5 && !q.livre(p.x, p.z)) m.andando = false;
+      else moverContornando(m, p.x - m.x, p.z - m.z, passo, q);
+    }
+  }
+
+  /** O lugar de um membro na roda em volta de `em`: os filhotes juntos, a manada mais aberta. */
+  private noGrupo(m: Pick<Membro, 'cria' | 'k'>, em: { x: number; z: number }, manada: number): { x: number; z: number; rumo: number } {
+    const a = m.cria ? m.k * Math.PI + this.tempo * 0.2 : (m.k / manada) * Math.PI * 2 + this.tempo * 0.05;
+    const r = m.cria ? 0.7 : 2.2 + m.k * 0.7;
+    return { x: em.x + Math.cos(a) * r, z: em.z + Math.sin(a) * r, rumo: m.cria ? a : a + Math.PI / 2 };
   }
 
   estado(): Record<string, unknown> {
@@ -510,6 +576,7 @@ export class Cacadores {
 
   private novo(esp: Especie, x: number, z: number, rumo: number): Cacador {
     const e = this.d[esp];
+    this.grupos[esp] = [];
     const fome = esp === 'carnivoro' ? this.rng.range(...this.d.carnivoro.fome_inicial) : 0;
     return {
       especie: esp, x, z, rumo, lugar: { x, z }, cria: this.rng.chance(e.chance_cria),
@@ -536,6 +603,17 @@ export class Cacadores {
       return;
     }
     this.prox[esp] = 3;
+  }
+
+  /** Um ponto livre logo além da vista dela, o mais perto da direção de `lugar`. */
+  private foraDaVista(lugar: { x: number; z: number }, j: JogadorCacador, q: ConsultasCacador): { x: number; z: number } | null {
+    const a0 = Math.atan2(lugar.z - j.z, lugar.x - j.x);
+    for (let k = 0; k < 16; k++) {
+      const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+      const x = j.x + Math.cos(a) * (VISTA_M + 2), z = j.z + Math.sin(a) * (VISTA_M + 2);
+      if (q.livre(x, z)) return { x, z };
+    }
+    return null;
   }
 
   private aguaPerto(x: number, z: number, q: ConsultasCacador): boolean {
@@ -568,10 +646,15 @@ export class Cacadores {
     if (c.estado === 'ausente') {
       // Ferido, foi embora; volta mais tarde ao lugar dele.
       if (c.t * rel >= d.volta_ferido_s) {
-        c.x = c.lugar.x;
-        c.z = c.lugar.z;
+        // Com o lugar à vista dela, vem andando de fora da vista.
+        const aVista = Math.hypot(c.lugar.x - j.x, c.lugar.z - j.z) <= VISTA_M;
+        const de = aVista ? this.foraDaVista(c.lugar, j, q) : c.lugar;
+        if (!de) return;
+        c.x = de.x;
+        c.z = de.z;
         c.vida = Math.max(c.vida, e.vida * 0.6);
-        this.mudar(c, 'ronda', null);
+        this.grupos[c.especie] = [];
+        this.mudar(c, aVista ? 'recuar' : 'ronda', null);
         r.eventos.push(`${c.especie}:voltou`);
       }
       return;
@@ -581,10 +664,15 @@ export class Cacadores {
     c.ignoraT = Math.max(0, c.ignoraT - dt);
     c.rosnadoT = Math.max(0, c.rosnadoT - dt);
     if (c.empurrao) {
-      const p = c.empurrao;
-      c.empurrao = undefined;
-      moverContornando(c, p.x, p.z, Math.hypot(p.x, p.z), q);
+      // Desliza freando, em vez de saltar o empurrão inteiro num quadro.
+      const p = c.empurrao, t0 = p.t ?? 0, t1 = Math.min(EMPURRAO_S, t0 + dt);
+      const feito = (t: number): number => 1 - (1 - t / EMPURRAO_S) ** 2;
+      moverContornando(c, p.x, p.z, Math.hypot(p.x, p.z) * (feito(t1) - feito(t0)), q);
       c.rumo = Math.atan2(-p.z, -p.x);
+      p.t = t1;
+      if (t1 >= EMPURRAO_S) c.empurrao = undefined;
+      // Enquanto desliza não anda por conta própria (senão desfaria o empurrão).
+      if (!c.ataque && c.golpeT <= 0 && c.hesitaT <= 0 && c.estado !== 'fugir') return;
     }
     if (q.queimando(c.x, c.z) && c.estado !== 'fugir') {
       c.ataque = null;
@@ -631,7 +719,7 @@ export class Cacadores {
       case 'fugir': {
         moverContornando(c, c.x - j.x, c.z - j.z, this.velCorrida(c) * dt, q);
         c.correndo = true;
-        if (c.t >= 4) {
+        if ((c.t >= 4 && dist > VISTA_M) || c.t >= FUGA_MAX_S) {
           this.mudar(c, 'ausente');
           r.eventos.push(`${c.especie}:sumiu`);
         }

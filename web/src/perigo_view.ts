@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import perigoJson from '../../dados/perigo.json';
 import { Perigo, passoDoPerigo, type ConsultasPerigo, type DefsPerigo, type JogadorPerigo } from './sim/perigo';
 import {
-  Cacadores, ESPECIES, tratoDaDieta, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie,
-  type GolpeDela, type Motivo, type Oferta, type Zona,
+  Cacadores, ESPECIES, FILHOTES, tratoDaDieta, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie,
+  type GolpeDela, type Membro, type Motivo, type Oferta, type Zona,
 } from './sim/cacadores';
+import { virarPara } from './sim/imagem';
 import type { Sobrevivencia } from './sobrevivencia';
 
 /**
@@ -87,6 +88,8 @@ interface CorpoCacador {
   fase: number;
   px: number;
   pz: number;
+  /** O rumo desenhado (rad): vira aos poucos para o da simulação. */
+  rumo: number;
 }
 
 const COR = {
@@ -127,7 +130,7 @@ function montarCacador(scene: THREE.Scene, esp: Especie): CorpoCacador {
 
   const cria: THREE.Mesh[] = [];
   const matCria = new THREE.MeshLambertMaterial({ color: cor.cria });
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < FILHOTES; k++) {
     const f = new THREE.Mesh(new THREE.SphereGeometry(herb ? 0.2 : 0.14, 8, 6), matCria);
     f.scale.set(1.4, 0.9, 1);
     f.visible = false;
@@ -161,7 +164,7 @@ function montarCacador(scene: THREE.Scene, esp: Especie): CorpoCacador {
     g, corpo, cabeca, pata, cria, manada,
     zonaBase: zona(disco, matBase), zonaCarga: zona(disco, matCarga),
     zonaLinhaBase: zona(faixa, matBase), zonaLinhaCarga: zona(faixa, matCarga),
-    fase: 0, px: 0, pz: 0,
+    fase: 0, px: 0, pz: 0, rumo: 0,
   };
   scene.add(g, ...cria, ...manada, c.zonaBase, c.zonaCarga, c.zonaLinhaBase, c.zonaLinhaCarga);
   return c;
@@ -250,11 +253,25 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
   scene.add(carneVista);
   let ultimoJ: { x: number; z: number } | null = null;
 
-  const desenharCacador = (esp: Especie, c: Cacador | null, dt: number, m: MundoDoPerigo): void => {
-    const v = vistas[esp];
-    v.g.visible = !!c && c.estado !== 'ausente';
+  /** Os filhotes e a manada (`Cacadores.grupos`), com ou sem o caçador. */
+  const desenharGrupo = (v: CorpoCacador, grupo: readonly Membro[], m: MundoDoPerigo): void => {
     for (const f of v.cria) f.visible = false;
     for (const b of v.manada) b.visible = false;
+    for (const w of grupo) {
+      const o = (w.cria ? v.cria : v.manada)[w.k];
+      if (!o) continue;
+      const pulo = w.andando ? Math.abs(Math.sin(tempo * 11 + w.k)) * 0.07 : w.cria ? 0 : Math.abs(Math.sin(tempo * 1.3 + w.k)) * 0.02;
+      o.position.set(w.x, m.altura(w.x, w.z) + (w.cria ? 0.14 : 0.42) + pulo, w.z);
+      o.rotation.y = -w.rumo;
+      o.visible = true;
+    }
+  };
+
+  const desenharCacador = (esp: Especie, c: Cacador | null, dt: number, m: MundoDoPerigo): void => {
+    const v = vistas[esp];
+    const antes = v.g.visible;
+    v.g.visible = !!c && c.estado !== 'ausente';
+    desenharGrupo(v, cacadores.grupos[esp], m);
     desenharZona(v, c && c.estado !== 'ausente' ? c.ataque : null, m);
     if (!c || c.estado === 'ausente') return;
     const herb = esp === 'herbivoro';
@@ -269,28 +286,11 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
     const alturaBase = herb ? 0.46 : 0.34;
     const tremor = p.tremor ? Math.sin(tempo * 60) * p.tremor : 0;
     v.g.position.set(c.x + tremor, m.altura(c.x, c.z) + alturaBase * (1 - p.baixa) + pulo + arco, c.z);
-    v.g.rotation.y = -c.rumo;
+    v.rumo = antes ? virarPara(v.rumo, c.rumo, dt, 0.08) : c.rumo;
+    v.g.rotation.y = -v.rumo;
     v.g.scale.set(1, (1 - p.baixa * 0.5) * p.alto, 1);
     v.cabeca.rotation.z = -p.cabeca;
     v.pata.rotation.z = p.pata * 0.6;
-    // Cria (filhotes) no lugar; a manada do herbívoro em volta dele.
-    if (c.cria) {
-      v.cria.forEach((f, k) => {
-        const a = k * Math.PI + tempo * 0.2;
-        const x = c.lugar.x + Math.cos(a) * 0.7, z = c.lugar.z + Math.sin(a) * 0.7;
-        f.position.set(x, m.altura(x, z) + 0.14, z);
-        f.rotation.y = -a;
-        f.visible = true;
-      });
-    }
-    v.manada.forEach((b, k) => {
-      const a = (k / v.manada.length) * Math.PI * 2 + tempo * 0.05;
-      const r = 2.2 + k * 0.7;
-      const x = c.lugar.x + Math.cos(a) * r, z = c.lugar.z + Math.sin(a) * r;
-      b.position.set(x, m.altura(x, z) + 0.42 + Math.abs(Math.sin(tempo * 1.3 + k)) * 0.02, z);
-      b.rotation.y = -(a + Math.PI / 2);
-      b.visible = true;
-    });
   };
 
   return {

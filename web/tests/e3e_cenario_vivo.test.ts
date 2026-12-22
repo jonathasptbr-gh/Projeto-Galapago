@@ -177,7 +177,8 @@ describe('E3e — teto do pool e desenho', () => {
     expect((v.estado().desenho as Record<string, number>).vagalumes).toBeGreaterThan(0);
     // De dia o vagalume de teste sai; borboletas, esquilo e libélula entram.
     v.sim.chamar(0, 0, m, false);
-    v.quadro(1.1, jog(), dia(0), m, []);
+    // (à vista, uns se apagam e os outros surgem aos poucos)
+    for (let q = 0; q < 100; q++) v.quadro(0.25, jog(), dia(0), m, []);
     const perto = v.estado().desenho as Record<string, number>;
     expect(perto.vagalumes).toBe(0);
     expect(perto.formas).toBeGreaterThan(0);

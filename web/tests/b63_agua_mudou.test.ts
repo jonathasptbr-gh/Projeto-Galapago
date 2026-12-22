@@ -153,7 +153,9 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
       mf.refazer(0, 0, m, ctx);
       for (const b of bichosDaAgua(mf)) vistos[b.esp as 'sapo' | 'peixe']++;
       cheia = false;
-      mf.refazer(0, 0, m, ctx);
+      // (à vista: o sapo procura a água, não acha e se apaga)
+      const j: JogadorMicro = { x: 0, z: 9, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
+      for (let t = 0; t < 12; t += PASSO) mf.passo(PASSO, j, ctx, m, null);
       expect(bichosDaAgua(mf)).toEqual([]);
     }
     expect(vistos.sapo).toBeGreaterThan(0);
@@ -231,6 +233,8 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
       };
       havia += libelulas();
       cheia = false;
+      libelulas();
+      for (let t = 0; t < 5; t += PASSO) cv.passo(PASSO, { x: 0, z: 9, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true }, { posicao: 1, noite: false }, m);
       expect(libelulas()).toBe(0);
     }
     expect(havia).toBeGreaterThan(0);
