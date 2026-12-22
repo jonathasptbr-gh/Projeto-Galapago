@@ -59,7 +59,7 @@ function copas() {
 
 /** O chão como em `mundo_chunks`: nuvem, chão, biomas e o mediump por último. */
 function chao(): THREE.Material {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mat = new THREE.MeshLambertMaterial();
   mat.name = 'chao';
   const nuvens = criarNuvens();
   comSombraDeNuvens(mat, nuvens);

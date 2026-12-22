@@ -165,7 +165,7 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
   const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
   const chunk = gerarChunkRelevo(ORIGEM[0] / 16 + 1, ORIGEM[1] / 16 + 1, SEMENTE, { fonte: mapa.relevo });
 
-  it('2.048 triângulos, sem parede, posição = consulta da sim; pesos e cor por vértice', () => {
+  it('2.048 triângulos, sem parede, posição = consulta da sim; pesos por vértice', () => {
     const geo = geometriaTerrenoRelevo(chunk);
     const pos = geo.getAttribute('position');
     const idx = geo.getIndex()!;
@@ -187,13 +187,14 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
     }
     // Nenhuma parede vertical (o modo em blocos tinha normal.y = 0).
     expect(menorNy).toBeGreaterThan(0.5);
-    const cor = geo.getAttribute('color');
-    for (let i = 0; i < cor.count; i++) expect(cor.getX(i) + cor.getY(i) + cor.getZ(i)).toBeGreaterThan(0);
+    // GRAM-09: a cor do chão nasce no fragmento, dos pesos de bioma.
+    expect(geo.getAttribute('color')).toBeUndefined();
+    expect(geo.getAttribute('pesosBioma').count).toBe(pos.count);
     geo.dispose();
   });
 
   it('o patch entra DEPOIS do chão e escreve a cor ANTES do código dele', () => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
     const u = comBiomasRelevo(mat);
     const shader = compilar(mat);
@@ -202,7 +203,11 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
     expect(shader.vertexShader).toContain('vChaoXZ = chaoMundo.xz;');
     const f = shader.fragmentShader;
     expect(f.indexOf('corBioma')).toBeGreaterThan(0);
-    expect(f.indexOf('corBioma')).toBeLessThan(f.indexOf('vec3 cor = diffuseColor.rgb * vCorVertice;'));
+    expect(f.indexOf('corBioma')).toBeLessThan(f.indexOf('vec3 cor = diffuseColor.rgb;'));
+    // GRAM-09: a pintura dos biomas vale sem cor por vértice (nenhum trecho preso a USE_COLOR).
+    expect(mat.vertexColors).toBe(false);
+    expect(f).not.toMatch(/USE_COLOR|vColor|vCorVertice/);
+    expect(f).toContain('diffuseColor.rgb = corBioma;');
     expect(f.match(/#include <map_fragment>/g)).toHaveLength(1);
     expect(shader.uniforms.uBiomaA).toBe(u.uBiomaA);
     expect(shader.uniforms.tDetalhe).toBeDefined();

@@ -17,7 +17,7 @@ import { compilar } from './apoio/shader';
  */
 
 function cena() {
-  const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const chaoMat = new THREE.MeshLambertMaterial();
   const chao = criarChao(chaoMat, superficieJson);
   const sistema = criarSistemaGrama(chao.uniforms, superficieJson, criarNuvens());
   const celulas = Array.from({ length: 8 }, () => ','.repeat(12));

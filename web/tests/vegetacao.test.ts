@@ -835,7 +835,7 @@ describe('vegetação — altura do plantio', () => {
 
   it('criarGrama leva a altura do campo para a MATRIZ da instância (não para o shader)', () => {
     const celulas = mapaEmNiveis();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     const chao = criarChao(mat, superficieJson);
     const grama = criarGrama(celulas, chao.uniforms, superficieJson, undefined, {
       terrenos: terrenosJson,
@@ -875,7 +875,7 @@ describe('vegetação — altura do plantio', () => {
 
   it('sem legenda o campo é todo chão: a grama volta para perto de y=0 (reserva)', () => {
     const celulas = Array.from({ length: 8 }, () => ','.repeat(8));
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     const chao = criarChao(mat, superficieJson);
     const grama = criarGrama(celulas, chao.uniforms, superficieJson);
     const m4 = new THREE.Matrix4();
@@ -1067,7 +1067,7 @@ describe('vegetação — reserva e robustez', () => {
 
   it('criarGrama liga a máscara no chão e começa na primavera', () => {
     const celulas = mapaGrande(12, 8);
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial();
     const chao = criarChao(mat, superficieJson);
     const grama = criarGrama(celulas, chao.uniforms, superficieJson);
 
@@ -1189,7 +1189,7 @@ describe('vegetação — reserva e robustez', () => {
 
     // O patch do chão aprendeu a máscara: a terra da pegada é multiplicada por
     // `(1 - grama)`, então na grama a pisada não vira barro.
-    const mat2 = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat2 = new THREE.MeshLambertMaterial();
     criarChao(mat2, superficieJson);
     const shader = compilar(mat2);
     expect(shader.fragmentShader).toContain('tMascaraGrama');

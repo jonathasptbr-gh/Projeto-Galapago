@@ -63,7 +63,7 @@ describe('AC10 — virada suave da grama e do chão', () => {
   });
 
   it('o chão mistura a tinta pelo uniform, sem salto', () => {
-    const chao = criarChao(new THREE.MeshLambertMaterial({ vertexColors: true }), superficieJson);
+    const chao = criarChao(new THREE.MeshLambertMaterial(), superficieJson);
     const s = new Superficie({ ...superficieJson, origem: { x0: 0, z0: 0 } } as never, {
       largura: 4, altura: 3, celulas: ['....', '....', '....'],
     });

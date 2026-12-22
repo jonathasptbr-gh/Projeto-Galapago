@@ -36,7 +36,7 @@ function mapaDeGrama(largura = 12, altura = 8): string[] {
 
 /** A grama com o chão de verdade (os uniforms são os mesmos objetos). */
 function gramaDaCena(nuvens?: ReturnType<typeof criarNuvens>) {
-  const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const chaoMat = new THREE.MeshLambertMaterial();
   const chao = criarChao(chaoMat, superficieJson);
   const grama = criarGrama(mapaDeGrama(), chao.uniforms, superficieJson, nuvens);
   const malhaCartoes = grama.camadas.cartoes[0];
@@ -101,7 +101,7 @@ describe('grama — orla encolhida no desenho', () => {
   }
 
   it('o cartão e a cerda da fronteira são MENORES que os do miolo', () => {
-    const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const chaoMat = new THREE.MeshLambertMaterial();
     const chao = criarChao(chaoMat, superficieJson);
     const grama = criarGrama(mapaComPedra(), chao.uniforms, superficieJson);
     const malhaCartoes = grama.camadas.cartoes[0];

@@ -13,13 +13,13 @@ import { misturaDeEstacao } from './sim/tempo';
  * CHÃO — a metade de desenho da superfície (fatia C4 do plano de clima).
  *
  * Duas camadas na MESMA malha e no MESMO material do chão, sem draw call nem
- * material novo (o `MeshLambertMaterial` com cor por vértice continua um só):
+ * material novo (o `MeshLambertMaterial` continua um só):
  *
  * 1. **detalhe**: uma textura 128×128 em tons de cinza gerada aqui (LCG
  *    determinístico, sem `Math.random`, sem asset) com mancha de baixa
  *    frequência, grão fino e riscos de grama. Amostrada em coordenada de
  *    MUNDO (`xz`), porque a malha exportada não tem UV útil: a mancha fica
- *    parada no chão quando a câmera anda. Multiplica a cor do vértice, então
+ *    parada no chão quando a câmera anda. Multiplica a cor da base, então
  *    a mesma textura serve para grama, terra e areia — o que muda é a cor.
  * 2. **splat**: a textura RGBA da `sim/superficie.ts` (R neve, G umidade,
  *    B serapilheira, A pegada), amostrada pelo mesmo `xz` e reenviada à GPU
@@ -325,12 +325,6 @@ ${GLSL_ESTILO_CHAO}`;
  * Depois do `map_fragment` (o `color_fragment`, do `nuvens.ts`, vem logo em
  * seguida e NÃO é tocado). A ordem é a do plano (§5.2): detalhe → umidade →
  * serapilheira → neve → pegada → tinta.
- *
- * Detalhe importante: no ponto `map_fragment` a cor do vértice ainda NÃO
- * entrou (o `color_fragment` multiplica depois). Como a neve e a folha
- * precisam saber sobre que cor estão cobrindo, ela entra aqui (`vColor`) e o
- * `diffuseColor` sai dividido por ela: o produto final do `color_fragment` é
- * exatamente `cor`. Sem isso a neve sairia verde em cima da grama.
  */
 const FRAGMENTO_CODIGO = `#include <map_fragment>
       // Splat e detalhe em coordenada de MUNDO (a malha não tem UV útil).
@@ -338,12 +332,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       vec4 sp = texture2D(tSplat, chaoUv);
       float grao = texture2D(tDetalhe, vChaoXZ * uDetalheEscala).r;
 
-      // Cor do vértice (grama/terra/areia): entra aqui, sai compensada no fim.
-      vec3 vCorVertice = vec3(1.0);
-      #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
-        vCorVertice = vColor.rgb;
-      #endif
-      vec3 cor = diffuseColor.rgb * vCorVertice;
+      vec3 cor = diffuseColor.rgb;
 
       // Máscara de grama (usada no estilo e na pegada, abaixo). A máscara é 1
       // byte por célula, filtrada linear; o ruído largo do detalhe empurra o
@@ -413,9 +402,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // 7) Tinta sazonal por cima de tudo (outono quente, inverno frio).
       cor *= mix(vec3(1.0), uTinta, uTintaForca);
 
-      // 8) O \`color_fragment\`, que roda em seguida, multiplica pela cor do
-      //    vértice: divide por ela para o produto final ser \`cor\`.
-      diffuseColor.rgb = clamp(cor, 0.0, 1.0) / max(vCorVertice, vec3(1e-3));`;
+      diffuseColor.rgb = clamp(cor, 0.0, 1.0);`;
 
 export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUniforms): Chao {
   // `nuvens` já está no material pelo patch de `nuvens.ts` (a sombra de nuvem

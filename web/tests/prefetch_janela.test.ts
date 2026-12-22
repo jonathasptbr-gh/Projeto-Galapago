@@ -438,7 +438,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
 
   it('as matrizes do lote são as mesmas que o criarGrama usa', () => {
     const celulas = Array.from({ length: 8 }, () => ','.repeat(12));
-    const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const chaoMat = new THREE.MeshLambertMaterial();
     const chao = criarChao(chaoMat, superficieJson);
     const grama = criarGrama(celulas, chao.uniforms, superficieJson);
     const malhaCartoes = grama.camadas.cartoes[0];
