@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** caça a bugs; e a fila de publicação: B53, B57 e B59. Com o B60 no ar, abre o M0; com vaga, LR2 e LR1.
+- **Em andamento:** M0 (primeira montanha); caça a bugs; e a fila de publicação: B53, B57 e B59. Com vaga, LR2 e LR1.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -94,7 +94,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola |
 | GL7 | **Faixas quentes** (futuro) | estepe, deserto, savana; pede rever o modelo de globo |
-| M0 | **Primeira montanha, crua** (aprovado; abre quando o B60 publicar) | uma montanha de ~50 u para subir no celular e julgar, opção MONTANHA em ⚙ desligada e lugar no TELEPORTE ([fatia](conceito/montanha.md#primeira-fatia)); nunca junto de outro lote de água ou relevo |
+| M0 | **Primeira montanha, crua** (aprovado, em curso) | uma montanha de ~50 u para subir no celular e julgar, opção MONTANHA em ⚙ desligada e lugar no TELEPORTE ([fatia](conceito/montanha.md#primeira-fatia)); nunca junto de outro lote de água ou relevo |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o M0 e o E6 |
 
 ## Pele — depois do músculo
