@@ -1,0 +1,64 @@
+Unused exports (53)
+soltarAquecimento             function  src/aquecer_programas.ts:48:17      
+aquecimentosRegistrados       function  src/aquecer_programas.ts:53:17      
+bytesPorVertice               function  src/atributos_compactos.ts:143:17   
+reiniciarFolhagemT3ParaTeste  function  src/flora_detalhada.ts:363:17       
+ESCALA_ARVORE                           src/flora_detalhada.ts:485:3        
+ESCALA_FLORA                            src/flora_detalhada.ts:486:3        
+comporGiroY                             src/flora_detalhada.ts:487:3        
+floraTipada                             src/flora_detalhada.ts:490:3        
+malhasDoPrefixo                         src/flora_detalhada.ts:491:3        
+parDaEspecie                            src/flora_detalhada.ts:492:3        
+planejarFlora                           src/flora_detalhada.ts:493:3        
+variantesDaEspecie                      src/flora_detalhada.ts:495:3        
+GRAMA_ALTA                              src/grama_view.ts:230:26            
+pontoDaCabeca                 function  src/microfauna_view.ts:280:17       
+definirMedidorJobs            function  src/mundo_chunks.ts:226:17          
+classeDoMaterial              function  src/ordem_opacos.ts:63:17           
+coberturaDeCopa                         src/particulas_view.ts:86:10        
+contornoAntigoEm              function  src/sim/agua_esteira.ts:137:17      
+pesoTangenciaRastro           function  src/sim/agua_fluidez.ts:239:17      
+vidaRastro                    function  src/sim/agua_fluidez.ts:248:17      
+deslocamentoDaBeira           function  src/sim/beira_viva.ts:317:17        
+fichaDaCelula                 function  src/sim/fogo.ts:166:17              
+FRONDE_GRUPOS                           src/sim/fronde.ts:45:14             
+contagemVazia                 function  src/sim/frutos.ts:682:17            
+ladrilhosDeJuncoLidos         function  src/sim/mapa/abrigo_junco.ts:131:17 
+cartaoPlano                   function  src/sim/mapa/beira_plantas.ts:585:17
+chunkDeCelula                 function  src/sim/mapa/chunk.ts:55:17         
+valorConteudo                 function  src/sim/mapa/chunk.ts:104:17        
+hashChunk                     function  src/sim/mapa/chunk.ts:129:17        
+RAIO_SOLTURA                            src/sim/mapa/edicao_relevo.ts:114:14
+pertoDaAguaNaArea             function  src/sim/mapa/grama_chunk.ts:530:17  
+gramaDoChunk                  function  src/sim/mapa/grama_chunk.ts:918:17  
+biomaDaCelula                 function  src/sim/mapa/habitat.ts:40:17       
+esquecerBacias                function  src/sim/mapa/hidrografia.ts:287:17  
+lagoasDaVarzea                function  src/sim/mapa/hidrografia.ts:2388:17 
+lagoasDoBanhado               function  src/sim/mapa/hidrografia.ts:2403:17 
+memoriaDaAgua                 function  src/sim/mapa/hidrografia.ts:2777:17 
+margemDoCampo                 function  src/sim/mapa/margem_chunk.ts:159:17 
+FIM_AMENA                               src/sim/mapa/temperatura.ts:62:14   
+DESVIO_MAX                              src/sim/mapa/temperatura.ts:79:14   
+beiraDoSapo                   function  src/sim/microfauna.ts:1260:17       
+lamaDoSapo                    function  src/sim/microfauna.ts:1298:17       
+margemAberta                  function  src/sim/microfauna.ts:1323:17       
+lugarNoRio                    function  src/sim/microfauna.ts:1499:17       
+segundosAtePerderVida         function  src/sim/necessidades.ts:410:17      
+normalEm                      function  src/sim/niveis.ts:116:17            
+respostaBrisaEm               function  src/sim/resposta_altura.ts:111:17   
+soproBaixoNaPonta             function  src/sim/sopro_baixo.ts:140:17       
+forcaDoSoproNaAltura          function  src/sim/sopro.ts:279:17             
+gramaAlta                     function  src/sim/trilha_baixa.ts:80:17       
+empurraoBaixo                 function  src/sim/trilha_baixa.ts:90:17       
+descidaDaPonta                function  src/sim/trilha_baixa.ts:107:17      
+balancoDaPonta                function  src/sim/vento_porte.ts:167:17       
+Unused exported types (9)
+AssetPlanoFlora   type       src/flora_detalhada.ts:498:3 
+EspecieFlora      type       src/flora_detalhada.ts:499:3 
+GrupoFloraTipado  type       src/flora_detalhada.ts:501:3 
+ItemFlora         type       src/flora_detalhada.ts:502:3 
+TipoFlora         type       src/flora_detalhada.ts:506:3 
+GramaOpcoes       type       src/grama_view.ts:1298:15    
+AmbienteFogo      type       src/sim/fogo_janela.ts:129:15
+NomePorte         type       src/sim/vento_porte.ts:94:13 
+PrefetchJanela    interface  src/streaming_comum.ts:233:18

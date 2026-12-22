@@ -1,0 +1,12 @@
+   src/chao_view.ts 14 | /** * CHÃO — a metade de desenho da superfície (fatia C4 do plano de clima). * * Duas camadas na MESMA malha e no MESMO 
+   src/controls.ts 17 | /** * VISTA ÍNTIMA (operador, 2026-12-16): no zoom mais próximo a câmera deita * mais e o animal desce para o terço de b
+   src/grama_view.ts 168 | /** * D-L5: a grama lê a sombra do sol com UMA amostra (o `texture` de um * `sampler2DShadow` já compara 2×2 texels com 
+   src/grama_view.ts 190 | /** * A7c (operador, 2026-12-12): a pegada INCLINA a cerda em vez de encolhê-la. * Operador, 2026-12-13: a A7c deitava 1
+   src/mundo_chunks.ts 1001 | /** * Roda jobs dos chunks da lista, na ordem, que tenham dados, até o orçamento * (pelo menos um, se houver). Devolve q
+   src/mundo_chunks.ts 1828 | /** * L4: um chunk da janela ATUAL que terminou depois da troca entra na cena * agora, inteiro (nada de chunk pela metad
+   src/sombra_tela.ts 675 | /** * Envolve o `shadowMap.render` do renderer: o three o chama DEPOIS de atualizar * as matrizes da cena e da câmera, e
+   src/sim/contato.ts 468 | /** Árvores da vegetação (células locais da janela) viram colisores px. */
+   src/sim/flora_plano.ts 274 | /** * Sub-bosque: probabilidades por célula (janela de 80×80 ≈ 3–6 mil células de * terra). Samambaia é a malha cara (80
+   src/sim/necessidades.ts 39 | /** * Gastos pontuais: o comando do jogador, o pulo automático, o BOTE (o pulo * manual, E2b) e as habilidades por gesto
+   src/sim/mapa/hidrografia.ts 234 | /** * Boca da foz (A5, 2026-12-11): a lâmina alarga `FOZ_ALARGA` células antes de * entrar no destino, numa transição de
+../hoje 11

@@ -1,0 +1,14 @@
+3263fc95 125 arquivos 0.49s 13
+web/src/sim/chao_mata.ts:49 URLSearchParams
+web/src/sim/estilo2.ts:24 URLSearchParams
+web/src/sim/estilo2.ts:75 URLSearchParams
+web/src/sim/mapa/preparo.ts:246 performance.now
+web/src/sim/mapa/preparo.ts:257 performance.now
+web/src/sim/mapa/preparo.ts:267 performance.now
+web/src/sim/mapa/preparo.ts:271 performance.now
+web/src/sim/mapa/preparo.ts:281 performance.now
+web/src/sim/mapa/preparo.ts:301 performance.now
+web/src/sim/mapa/preparo.ts:315 performance.now
+web/src/sim/mapa/preparo.ts:318 performance.now
+web/src/sim/mapa/semente.ts:31 URLSearchParams
+web/src/sim/mapa/semente.ts:46 URLSearchParams

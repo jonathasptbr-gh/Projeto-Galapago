@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "suppressions": {
+    "src/aquecer_programas.ts": {
+      "exports": {
+        "aquecimentosRegistrados": {},
+        "soltarAquecimento": {}
+      }
+    },
+    "src/atributos_compactos.ts": {
+      "exports": {
+        "bytesPorVertice": {}
+      }
+    },
+    "src/flora_detalhada.ts": {
+      "exports": {
+        "ESCALA_ARVORE": {},
+        "ESCALA_FLORA": {},
+        "malhasDoPrefixo": {},
+        "parDaEspecie": {},
+        "planejarFlora": {},
+        "reiniciarFolhagemT3ParaTeste": {},
+        "variantesDaEspecie": {}
+      },
+      "types": {
+        "EspecieFlora": {},
+        "ItemFlora": {}
+      }
+    },
+    "src/grama_view.ts": {
+      "exports": {
+        "GRAMA_ALTA": {}
+      },
+      "types": {
+        "GramaOpcoes": {}
+      }
+    },
+    "src/microfauna_view.ts": {
+      "exports": {
+        "pontoDaCabeca": {}
+      }
+    },
+    "src/mundo_chunks.ts": {
+      "exports": {
+        "definirMedidorJobs": {}
+      }
+    },
+    "src/ordem_opacos.ts": {
+      "exports": {
+        "classeDoMaterial": {}
+      }
+    },
+    "src/particulas_view.ts": {
+      "exports": {
+        "coberturaDeCopa": {}
+      }
+    },
+    "src/sim/agua_esteira.ts": {
+      "exports": {
+        "contornoAntigoEm": {}
+      }
+    },
+    "src/sim/agua_fluidez.ts": {
+      "exports": {
+        "pesoTangenciaRastro": {},
+        "vidaRastro": {}
+      }
+    },
+    "src/sim/beira_viva.ts": {
+      "exports": {
+        "deslocamentoDaBeira": {}
+      }
+    },
+    "src/sim/fogo.ts": {
+      "exports": {
+        "fichaDaCelula": {}
+      }
+    },
+    "src/sim/fronde.ts": {
+      "exports": {
+        "FRONDE_GRUPOS": {}
+      }
+    },
+    "src/sim/frutos.ts": {
+      "exports": {
+        "contagemVazia": {}
+      }
+    },
+    "src/sim/mapa/abrigo_junco.ts": {
+      "exports": {
+        "ladrilhosDeJuncoLidos": {}
+      }
+    },
+    "src/sim/mapa/beira_plantas.ts": {
+      "exports": {
+        "cartaoPlano": {}
+      }
+    },
+    "src/sim/mapa/chunk.ts": {
+      "exports": {
+        "chunkDeCelula": {},
+        "hashChunk": {},
+        "valorConteudo": {}
+      }
+    },
+    "src/sim/mapa/edicao_relevo.ts": {
+      "exports": {
+        "RAIO_SOLTURA": {}
+      }
+    },
+    "src/sim/mapa/grama_chunk.ts": {
+      "exports": {
+        "gramaDoChunk": {},
+        "pertoDaAguaNaArea": {}
+      }
+    },
+    "src/sim/mapa/habitat.ts": {
+      "exports": {
+        "biomaDaCelula": {}
+      }
+    },
+    "src/sim/mapa/hidrografia.ts": {
+      "exports": {
+        "esquecerBacias": {},
+        "lagoasDaVarzea": {},
+        "lagoasDoBanhado": {},
+        "memoriaDaAgua": {}
+      }
+    },
+    "src/sim/mapa/margem_chunk.ts": {
+      "exports": {
+        "margemDoCampo": {}
+      }
+    },
+    "src/sim/mapa/temperatura.ts": {
+      "exports": {
+        "DESVIO_MAX": {},
+        "FIM_AMENA": {}
+      }
+    },
+    "src/sim/microfauna.ts": {
+      "exports": {
+        "beiraDoSapo": {},
+        "lamaDoSapo": {},
+        "lugarNoRio": {},
+        "margemAberta": {}
+      }
+    },
+    "src/sim/necessidades.ts": {
+      "exports": {
+        "segundosAtePerderVida": {}
+      }
+    },
+    "src/sim/niveis.ts": {
+      "exports": {
+        "normalEm": {}
+      }
+    },
+    "src/sim/resposta_altura.ts": {
+      "exports": {
+        "respostaBrisaEm": {}
+      }
+    },
+    "src/sim/sopro.ts": {
+      "exports": {
+        "forcaDoSoproNaAltura": {}
+      }
+    },
+    "src/sim/sopro_baixo.ts": {
+      "exports": {
+        "soproBaixoNaPonta": {}
+      }
+    },
+    "src/sim/trilha_baixa.ts": {
+      "exports": {
+        "descidaDaPonta": {},
+        "empurraoBaixo": {}
+      }
+    },
+    "src/sim/vento_porte.ts": {
+      "exports": {
+        "balancoDaPonta": {}
+      }
+    }
+  }
+}

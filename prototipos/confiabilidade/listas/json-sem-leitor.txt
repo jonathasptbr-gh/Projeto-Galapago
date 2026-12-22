@@ -1,0 +1,5 @@
+../hoje chaves 2905 sem leitor 34
+   cenario_vivo.json 16 .flores.margarida, .flores.botao_ouro, .flores.papoula, .flores.violeta, .flores.campainha, .flores.cravo, .flores.urze, .flores.calendula, .desenho.detalhe.miolos.margarida, .desenho.detalhe.miolos.botao_ouro, .desenho.detalhe.miolos.papoula, .desenho.detalhe.miolos.violeta, .desenho.detalhe.miolos.campainha, .desenho.detalhe.miolos.cravo
+   flora_especies.json 1 .cogumelos.boleto
+   frutos.json 1 .especies.boleto
+   necessidades.json 16 .comer.fome_por_mordida.boleto, .fases.temas.arquetipo.opcoes.patas_longas, .fases.temas.arquetipo.opcoes.ancas_fortes, .fases.temas.arquetipo.opcoes.patas_espalmadas, .fases.temas.arquetipo.opcoes.pelo_denso, .fases.temas.arquetipo.opcoes.mandibula_forte, .fases.temas.arquetipo.opcoes.focinho_doce, .fases.temas.arquetipo.opcoes.estomago_de_capim, .fases.temas.arquetipo.opcoes.faro_de_trilha, .fases.temas.arquetipo.opcoes.glandula, .fases.temas.desempenho.opcoes.impulso, .fases.temas.desempenho.opcoes.bote_certeiro, .fases.temas.desempenho.opcoes.termorregulacao, .fases.temas.desempenho.opcoes.bracada

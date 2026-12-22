@@ -1,0 +1,79 @@
+forma 12
+   hermite grama_textura.ts:238
+   hermite microfauna_view.ts:637
+   cfgnum path_view.ts:103
+   clamp01 pegadas_lama.ts:43
+   clamp01 pegadas_lama.ts:43
+   hermite sim/beira_viva.ts:112
+   hermite sim/beira_viva.ts:112
+   clamp01 sim/cor.ts:26
+   clamp01 sim/grama_estilo.ts:107
+   hermite sim/mapa/hidrografia.ts:1443
+   hermite sim/mapa/hidrografia.ts:2004
+   hermite sim/mapa/hidrografia.ts:2956
+corpo 8
+   v@cenario_vivo_view.ts:264 | v@microfauna_view.ts:324
+   aoConferir@copa_t3_view.ts:150 | aoConferir@grama_view.ts:1471
+   misturaCor@grama_textura.ts:281 | mistura@sim/frutos.ts:241
+   indice@sim/agua.ts:307 | indice@sim/fogo.ts:311
+   dentro@sim/agua.ts:312 | dentro@sim/fogo.ts:315
+   chave@sim/mapa/abrigo_junco.ts:178 | chaveGrade@sim/mapa/hidrografia.ts:317 | chaveCelula@sim/mapa/vegetacao.ts:220
+   finito@sim/mapa/save.ts:61 | finito@sim/salvar_vida.ts:66
+   pct@sim/salvar_vida.ts:130 | pct@sobrevivencia.ts:352
+constante 4
+   FUNDO_MIN@sim/beira_reflexo.ts:24 | FUNDO_MIN@sim/mapa/campo.ts:49
+   TAU@sim/caidos_malha.ts:59 | TAU@sim/corpo.ts:75 | TAU@sim/mapa/vegetacao.ts:73 | TAU@sim/vento.ts:70
+   ZERO@sim/cenario_vivo.ts:185 | ZERO@sim/microfauna.ts:325
+   MEIA@sim/mapa/save.ts:47 | MEIA@sim/mapa/semente.ts:12
+numero 15
+   374761393: agua_medicao.ts:71 | chao_view.ts:89 | fogo_view.ts:41 | sim/brisas.ts:70 | sim/clima.ts:211 | sim/folhas_queda.ts:26 | sim/mapa/ruido.ts:19 | sim/rng.ts:58
+   668265263: agua_medicao.ts:71 | chao_view.ts:89 | sim/mapa/ruido.ts:19
+   1442695041: agua_medicao.ts:71 | sim/mapa/ruido.ts:19
+   1274126177: agua_medicao.ts:72 | chao_view.ts:90 | sim/mapa/ruido.ts:20
+   12.9898: audio/motor_som.ts:324 | audio/som_jogo.ts:145 | cenario_vivo_view.ts:617 | sim/caidos_malha.ts:449 | sim/clima_fauna.ts:91 | sim/copa_deitada.ts:99 | sim/microfauna.ts:1203 | sim/vento.ts:299
+   43758.5453: audio/motor_som.ts:324 | audio/som_jogo.ts:145 | cenario_vivo_view.ts:617 | sim/caidos_malha.ts:449 | sim/clima_fauna.ts:91 | sim/copa_deitada.ts:99 | sim/microfauna.ts:1203 | sim/vento.ts:299
+   668265261: fogo_view.ts:41 | sim/brisas.ts:70 | sim/folhas_queda.ts:26 | sim/rng.ts:58
+   2654435761: fogo_view.ts:41 | sim/nuvem_cratera.ts:83 | sim/rng.ts:58
+   2246822507: fogo_view.ts:42 | pegadas_view.ts:131 | sim/brisas.ts:71 | sim/clima.ts:210 | sim/folhas_queda.ts:27 | sim/rng.ts:59
+   2654435769: pegadas_view.ts:131 | sim/brisas.ts:71 | sim/clima.ts:209 | sim/clima.ts:210 | sim/rng.ts:10
+   3266489909: pegadas_view.ts:133 | sim/brisas.ts:71 | sim/clima.ts:211 | sim/folhas_queda.ts:28 | sim/rng.ts:60
+   2.399963229728653: sim/agua_respingos.ts:161 | sim/nuvem_cratera.ts:133
+   104729: sim/beira_malha.ts:145 | sim/flora_plano.ts:910 | sim/mapa/hidrografia.ts:1496
+   16777619: sim/mapa/chunk.ts:123 | sombra_indexada.ts:63
+   2166136261: sim/mapa/chunk.ts:130 | sombra_indexada.ts:60
+glsl 0
+nome 34
+   anel
+   tubo
+   hash2
+   ruidoPeriodico
+   texturaVazia
+   origemDe
+   f3
+   lerEstilo
+   materiaisDe
+   par
+   normalizar
+   novaVaga
+   inclinacaoEm
+   entre
+   f1
+   faixa
+   chaveCelula
+   categoriaDe
+   f4
+   passoMolhado
+   suave
+   mistura
+   smoothstep
+   sal
+   lamaDaBeira
+   ruidoValor
+   finito
+   jitter
+   r1
+   alturaEm
+   sub
+   mul
+   coresDe
+   fmt

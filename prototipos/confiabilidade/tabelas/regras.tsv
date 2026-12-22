@@ -1,0 +1,28 @@
+tipo	achado	regra	pega
+comentario	CLIM-N1	botao	inteiro
+comentario	JOGO-V02	botao	inteiro
+comentario	TESTES-3-05	botao	inteiro
+comentario	TESTES-3-N1	botao+UPPER	inteiro
+comentario	XC-N1	botao	inteiro
+comentario	CLIM-17	jsdoc-orfao	inteiro
+comentario	DIAG-14	jsdoc-orfao	inteiro
+comentario	FLOR-02	botao (nos leitores, nao no cabecalho)	parte
+comentario	GRAM-16	botao	parte
+comentario	JOGO-11	snake (fator_acao)	parte
+comentario	FLOR-11	UPPER (ORLA_ACEITA)	parte
+comentario	AGUA-12	jsdoc-orfao	parte
+comentario	MAIN-13	jsdoc-orfao	parte
+comentario	MAPA-11	jsdoc-orfao	parte
+comentario	MAPA-17	jsdoc-orfao	parte
+comentario	(os outros 28)	-	perde
+chave	MUND-01 MUND-02 AGUA-04 CLIM-08 DIAG-10 DIAG-11 GRAM-15 MAIN-09	OTIM sem quem troque	pega
+chave	AGUA-01 AGUA-03(esteira) MAIN-08 TESTES-1-04 CLIM-07 TESTES-3-04 XC-12 CRIA-06 FLOR-02 MAPA-02 MAPA-04 AGUA-11	valor constante	pega
+chave	JOGO-01 JOGO-02	campo escrito 1x (semPredador; 1 real em 7 alarmes)	pega
+chave	FLOR-01 FLOR-05	setter sem chamador	pega
+chave	AGUA-03(reflexo) INF-02 CRIA-05 XC-01 XC-02 XC-03 AGUA-02 CRIA-07 FLOR-03 MAIN-14 MAPA-03(tufos) MAPA-03(relevo) REND-02 TESTES-1-06 TESTES-1-07 TESTES-1-08 XC-04 XC-06 XC-07 XC-13	-	perde
+morto	XC-09 AGUA-04 XC-05 XC-08 XC-10 XC-11 TESTES-1-18 DIAG-06	OTIM sem quem troque	pega
+morto	MUND-09 XR-18 JOGO-04 CRIA-04 TESTES-3-03 TESTES-3-06	valor constante	pega (JOGO-04, CRIA-04 em parte)
+morto	CLIM-10	chave de JSON sem leitor	pega
+redundancia	CRIA-09	chave de JSON sem leitor	pega
+morto	MAPA-10	no-void (void grad)	pega
+desperdicio	MAPA-05	no-void (void grad)	pega

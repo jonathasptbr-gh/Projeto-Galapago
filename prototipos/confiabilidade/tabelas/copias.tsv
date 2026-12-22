@@ -1,0 +1,93 @@
+tipo	id	proprio	jscpd_ts50	jscpd_glsl25	motivo
+RED	INF-04	N	N	N	JSON repetido em duas pastas; só comparação de arquivos pegaria
+RED	XR-01	P	P	N	corpo igual com nome trocado
+RED	AGUA-06	N	N	P	laço GLSL dentro de string
+RED	AGUA-07	P	N	P	ruído GLSL igual
+RED	CLIM-09	N	N	N	import do JSON errado; é grafo de imports
+RED	CLIM-13	N	N	N	conta em linha com outra forma da função
+RED	CLIM-14	N	N	N	valor padrão divergente
+RED	CLIM-15	N	N	N	mesma grandeza, expressões diferentes
+RED	CRIA-09	N	N	N	número no código igual a chave do JSON
+RED	CRIA-12	P	P	N	cópia no mesmo arquivo
+RED	DIAG-08	N	N	N	três tabelas de prefixo já divergentes
+RED	DIAG-09	N	N	N	constante com outro nome
+RED	FLOR-08	A	N	N	só o hash da célula (número raro)
+RED	FLOR-05	N	P	N	percurso ramo/billboard; ehCartao não
+RED	FLOR-12	N	N	N	constante contra campo de objeto
+RED	GRAM-13	A	N	N	ChaoUniforms e origemDoChao por nome; no-op não
+RED	GRAM-14	N	N	N	conta redundante, não cópia
+RED	INF-11	N	N	N	dependência de pacote
+RED	JOGO-06	P	P	N	esquecer/limpar iguais
+RED	JOGO-07	N	N	N	leitura do registro com 30 tokens; PASSO com outro nome
+RED	JOGO-11	N	N	N	cópia de dado, não de código
+RED	MAIN-03	N	N	N	três expressões para a mesma pergunta
+RED	MAPA-12	P	P	N	idem XR-01
+RED	MAPA-13	N	N	N	chamada com os mesmos argumentos escritos de outro modo
+RED	MAPA-14	N	N	N	constantes comuns (0.54, 0.68) em outra ordem
+RED	MAPA-09	N	N	N	fórmulas de 1 linha (só 1 par a 30 tokens)
+RED	MUND-06	N	N	N	lista em bench/, fora de src
+RED	MUND-10	N	N	N	dois caminhos vivos, não texto
+RED	RECO-10	N	P	N	bloco dentro de função maior
+RED	RECO-11	N	A	N	uma das quatro contas
+RED	REND-07	N	N	N	só a 30 tokens
+RED	TESTES-1-05	N	N	N	espelho TS de GLSL: outra língua
+RED	TESTES-1-10	N	N	N	idem CLIM-13
+RED	TESTES-2-07	P	P	N	lados() em 7 testes
+RED	TESTES-2-08	P	A	N	constante FNV e compilar() por nome
+RED	TESTES-2-09	N	A	N	um par dos 7
+RED	TESTES-3-16	P	A	N	JANELAS por nome
+RED	XC-16	N	N	N	mesmo padrão com valores e nomes diferentes
+RED	XR-05	P	N	N	TRONCO_BASE: nome e valor iguais
+RED	XR-08	P	N	N	constantes do hash
+RED	XR-09	P	N	P	ruído GLSL
+RED	XR-11	P	P	N	registro/clonar/mesclar
+RED	XR-15	P	N	N	GRAMA_SOME: nome e valor iguais
+REAP	TESTES-1-02	P	P	N	distLinha = distanciaALinha com nome trocado
+REAP	XR-02	P	A	N	forma do leitor de cfg e nomes
+REAP	AGUA-05	P	P	N	forma t*t*(3-2t)
+REAP	AGUA-06	P	P	N	idem XR-11
+REAP	AGUA-07	P	P	N	LCG
+REAP	AGUA-13	P	N	N	forma em linha, sem função
+REAP	AGUA-14	N	P	A	corpo de construtor parecido
+REAP	CLIM-12-vento	P	A	N	forma e nomes
+REAP	CLIM-12-view	P	N	N	forma e LCG em linha
+REAP	CLIM-13-view	N	P	A	idem AGUA-14
+REAP	CRIA-16	P	A	N	smoothstep em linha e liso
+REAP	DIAG-07	A	N	N	percentil e ResumoQuadros por nome; 3 dos 5 percentis têm outro nome
+REAP	DIAG-13	N	N	N	API do navegador chamada direto
+REAP	FLOR-09	P	P	N	idem JOGO-06
+REAP	FLOR-10	P	P	N	LCG, misturar, V3
+REAP	FLOR-06	P	N	N	constante 43758 do hash GLSL
+REAP	FLOR-13	N	N	N	três objetos literais no mesmo arquivo
+REAP	GRAM-06	N	N	N	termo de fórmula em contextos diferentes
+REAP	GRAM-10	N	P	N	lista de vértices literal
+REAP	GRAM-11	N	P	N	bloco define+onBeforeRender
+REAP	GRAM-12	P	P	N	LCG e leitores
+REAP	INF-09	N	N	N	bench/ e tools/ .mjs fora da varredura
+REAP	JOGO-08	P	P	N	mover e DESVIOS
+REAP	JOGO-12	P	N	N	clamp01 e hexParaRgb por nome
+REAP	JOGO-06-view	N	N	N	112 na mão com DIAS_POR_ANO importado
+REAP	JOGO-09	P	P	N	forma
+REAP	JOGO-10	A	A	N	anelDoSapo; triângulos não
+REAP	MAIN-12	N	A	N	comandos repetidos; conversões não
+REAP	MAPA-15	P	P	N	forma
+REAP	MAPA-08	A	A	N	smoothstep; sal, LRU e interpolação não
+REAP	RECO-12	N	P	N	bloco de 6 linhas
+REAP	REND-11	A	P	N	remendo de shader
+REAP	TESTES-1-13	A	A	N	compilar/quadro por nome
+REAP	TESTES-2-06	P	P	N	mesmo cabeçalho em 3 testes
+REAP	TESTES-3-18	N	N	N	opções iguais em objeto do teste
+REAP	TESTES-3-19	N	N	N	espelho TS de GLSL
+REAP	XC-19	A	N	N	duas das seis etapas
+REAP	XR-03	P	N	N	constante do hash GLSL
+REAP	XR-04	N	N	A	cabeçalho de uniforms, subconjuntos diferentes
+REAP	XR-06	P	A	N	forma e nomes
+REAP	XR-07	P	P	N	LCG
+REAP	XR-10	N	A	N	alguns dos 26 sítios
+REAP	XR-12	P	P	N	V3 e sorteio
+REAP	XR-14	P	P	N	idem JOGO-06
+REAP	XR-16	A	N	N	aba/sessao iguais; localStorage direto não
+REAP	XR-17	A	N	N	idem DIAG-07
+REAP	XR-19	N	N	N	só o clamp local; a conta do vento não
+REAP	XR-20	N	P	A	idem AGUA-14
+REAP	XR-21	P	N	N	ehInstancia por nome

@@ -1,0 +1,4 @@
+// portão mínimo sobre a saída do detector: node gate_min.mjs det.json
+import fs from 'fs';const {R}=JSON.parse(fs.readFileSync(process.argv[2]));const v=process.argv[3];const arqs=g=>new Set(g.map(x=>x.arq)).size;const S=x=>x.arq.replace('src/','')+':'+x.l;
+const P={forma:R.inline.filter(x=>x.tipo!=='clamp').map(x=>x.tipo+' '+S(x)),corpo:R.corpoA.filter(g=>g[0].nos>=12&&arqs(g)>1).map(g=>g.map(x=>x.nome+'@'+S(x)).join(' | ')),constante:R.constValor.filter(g=>!g[0].nome.startsWith('_')).map(g=>g.map(x=>x.nome+'@'+S(x)).join(' | ')),numero:R.numero.filter(g=>![1048576,33554432].includes(g[0].v)&&!/^2026/.test(g[0].v)).map(g=>g[0].v+': '+g.map(S).join(' | ')),glsl:R.glslB.filter(g=>g[0].nome!=='main').map(g=>g.map(x=>x.nome+'@'+S(x)).join(' | ')),nome:R.nome.map(g=>g[0].nome)};
+for(const k in P){console.log(k,P[k].length);if(v)P[k].forEach(x=>console.log('   '+x))}

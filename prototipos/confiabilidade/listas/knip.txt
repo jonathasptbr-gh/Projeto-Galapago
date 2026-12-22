@@ -1,0 +1,11 @@
+Unused exports (3)
+comporGiroY            src/flora_detalhada.ts:487:3 
+floraTipada            src/flora_detalhada.ts:490:3 
+gramaAlta    function  src/sim/trilha_baixa.ts:80:17
+Unused exported types (6)
+AssetPlanoFlora   type       src/flora_detalhada.ts:498:3 
+GrupoFloraTipado  type       src/flora_detalhada.ts:501:3 
+TipoFlora         type       src/flora_detalhada.ts:506:3 
+AmbienteFogo      type       src/sim/fogo_janela.ts:129:15
+NomePorte         type       src/sim/vento_porte.ts:94:13 
+PrefetchJanela    interface  src/streaming_comum.ts:233:18

@@ -1,0 +1,95 @@
+regra	nome	local
+snake	dura_s	dados/acoes.json:2
+snake	atraso_s	dados/acoes.json:2
+snake	carga_tiro_s	dados/acoes.json:2
+snake	caminho_livre	dados/acoes.json:2
+UPPER	ESCALA_POR_ESPECIE	dados/flora_especies.json:130
+snake	carga_tiro_s	dados/gestos.json:2
+soTeste	SecurityError	web/src/armazenamento.ts:4
+snake	h_rumo	web/src/caixa_sombra.ts:25
+UPPER	CODIGO_CHAO	web/src/chao_view.ts:41
+camel	texImage	web/src/contador_gl.ts:5
+camel	texSubImage	web/src/contador_gl.ts:5
+UPPER	TIME_ELAPSED	web/src/cronometro_gpu.ts:8
+UPPER	TIME_ELAPSED	web/src/cronometro_gpu.ts:12
+soTeste	GPU_DISJOINT	web/src/cronometro_gpu.ts:14
+camel	ScaleFX	web/src/estilo2.ts:10
+arquivo	cena.json	web/src/flora_detalhada.ts:16
+arquivo	cena.json	web/src/flora_detalhada.ts:102
+UPPER	GLSL_DESTAQUE	web/src/frutos_view.ts:17
+soTeste	contornoDoCartao	web/src/grama_textura.ts:738
+botao	JUNCO DE LONGE	web/src/grama_view.ts:1707
+arquivo	index-xxxx.js	web/src/main.ts:606
+camel	MemoryInfo	web/src/main.ts:714
+soTeste	uBatida	web/src/main.ts:2708
+arquivo	version.json	web/src/mapa_testes_view.ts:467
+arquivo	cena.json	web/src/mundo_chunks.ts:4
+arquivo	cena.json	web/src/mundo_chunks.ts:1294
+camel	barkMat	web/src/neve_objetos.ts:147
+camel	FsrRcasF	web/src/nitidez.ts:51
+snake	raio_min	web/src/oclusao_view.ts:14
+camel	leafTree	web/src/oclusao_view.ts:18
+snake	vista_antes	web/src/origem_render.ts:39
+snake	vista_depois	web/src/origem_render.ts:39
+snake	agua_eventos	web/src/registro_desempenho.ts:50
+snake	agua_micro	web/src/registro_desempenho.ts:51
+snake	agua_cenario	web/src/registro_desempenho.ts:51
+snake	agua_acoes	web/src/registro_desempenho.ts:54
+camel	texImage	web/src/registro_desempenho.ts:163
+camel	PerformanceLongAnimationFrameTiming	web/src/registro_desempenho.ts:486
+camel	normalY	web/src/relevo_view.ts:36
+UPPER	LAMA_BEIRA	web/src/relevo_view.ts:158
+camel	cobreN	web/src/relevo_view.ts:325
+camel	cobreL	web/src/relevo_view.ts:325
+camel	cobreN	web/src/relevo_view.ts:496
+camel	cobreL	web/src/relevo_view.ts:496
+camel	uFeixesContraste	web/src/render.ts:89
+snake	snake_case	web/src/sim/corpo.ts:204
+camel	RandomNumberGenerator	web/src/sim/corpo.ts:501
+camel	pesoNoTronco	web/src/sim/dobra_arvore.ts:7
+soTeste	uRajadasArvore	web/src/sim/dobra_arvore.ts:79
+camel	baseMundo	web/src/sim/dobra_arvore.ts:108
+camel	baseMundo	web/src/sim/dobra_arvore.ts:109
+snake	q_inclina	web/src/sim/flora_plano.ts:1180
+snake	q_giro	web/src/sim/flora_plano.ts:1180
+camel	cortesX	web/src/sim/grama_lote.ts:81
+arquivo	agua_selo.ts	web/src/sim/mapa/hidrografia.ts:20
+camel	ChunkManager	web/src/sim/mapa/inicio.ts:10
+botao	MANCHA DE CONTATO	web/src/sim/mapa/mancha_contato.ts:88
+UPPER	BRISA_TAU_MAX	web/src/sim/resposta_altura.ts:12
+camel	RandomNumberGenerator	web/src/sim/rng.ts:2
+snake	dir_base	web/src/sim/vento.ts:13
+arquivo	data/vento_visivel.json	web/src/sim/vento_visivel.ts:45
+arquivo	data/vento_visivel.json	web/src/sim/vento_visivel.ts:128
+arquivo	data/vento_visivel.json	web/src/sim/vento_visivel.ts:136
+arquivo	version.json	web/src/versao.ts:11
+arquivo	cena.json	web/src/world.ts:7
+arquivo	cena.json	web/src/world_gen.ts:26
+camel	raioX	web/src/world_gen.ts:159
+camel	raioY	web/src/world_gen.ts:159
+camel	raioZ	web/src/world_gen.ts:159
+camel	barkMat	web/src/world_gen.ts:248
+camel	loadWolf	web/src/world_gen.ts:361
+snake	test_agua	web/tests/agua.test.ts:21
+snake	perto_v	web/tests/agua.test.ts:39
+snake	test_agua	web/tests/agua.test.ts:84
+camel	onTaskUpdate	web/tests/ceder_laco.ts:6
+camel	onTaskUpdate	web/tests/ceder_laco.ts:7
+snake	test_corpo	web/tests/corpo.test.ts:12
+arquivo	cie.json	web/tests/grama_l112.test.ts:327
+camel	barkMat	web/tests/neve_objetos.test.ts:29
+UPPER	RCAS_LIMIT	web/tests/nitidez.test.ts:33
+snake	test_vento	web/tests/vento.test.ts:7
+botaoUI	CONFIG	dados/acoes.json:2
+botaoUI	CONFIG	dados/gestos.json:2
+nomeValorUI	CENÁRIO VIVO: OFF	web/src/cenario_vivo_view.ts:44
+botaoUI	FLORES	web/src/cenario_vivo_view.ts:81
+botaoUI	COR DO CAMINHO	web/src/cor_caminho.ts:5
+botaoUI	JUNCO DE LONGE	web/src/grama_view.ts:1707
+botaoUI	DIREITO	web/src/mouse.ts:2
+botaoUI	LEVAR À CAÍDA	web/src/sim/caidas.ts:211
+nomeValorUI	PONTOS DE REFERÊNCIA: DESCONTO INICIAL	web/src/sim/corpo.ts:802
+botaoUI	FAIXA DO JUNCO	web/src/sim/mapa/abrigo_junco.ts:29
+botaoUI	A/B/C/OFF	web/src/sim/mapa/mancha_contato.ts:25
+botaoUI	MANCHA DE CONTATO	web/src/sim/mapa/mancha_contato.ts:88
+nomeValorUI	REFLEXO: SÓ DO CÉU	web/src/teste_gpu_jogo.ts:224

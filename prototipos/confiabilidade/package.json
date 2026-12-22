@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": { "knip": "6.57.0", "typescript": "5.9.3" }
+}
