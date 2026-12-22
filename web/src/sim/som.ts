@@ -1,5 +1,5 @@
 /**
- * AU1 — ÁUDIO MÍNIMO, a parte pura (`docs/guias/web.md#som-au1`): o que tocar,
+ * AU1 — ÁUDIO MÍNIMO, a parte pura (`docs/guias/arte.md#som`): o que tocar,
  * quanto e de onde, sem Web Audio. O motor (`audio/motor_som.ts`) só executa.
  *
  * - **passo por terreno:** a amostra do chão sob a criatura escolhe o tipo;

@@ -24,7 +24,7 @@ Low poly pintado, com luz de ilustração. É guia de direção, não molde.
 
 ## Cortes do modo Artístico
 
-A [pintura](../guias/web.md#opção-de-imagem) já existe atrás do MODO; faltam os cortes. O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
+A [pintura](../guias/render.md#opção-de-imagem) já existe atrás do MODO; faltam os cortes. O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
 
 Referências do operador: [a pintura que ele quer](../estudos/artistico/referencia/pintura-referencia.jpg) e [a primeira versão no aparelho](../estudos/artistico/referencia/pintura-0.1.61-aparelho.jpg), que ele achou verde demais e sem contorno.
 

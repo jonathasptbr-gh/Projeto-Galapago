@@ -3,7 +3,7 @@ import { OTIM } from './otim';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 
 /**
- * AC14 — CHAVES DE MEDIÇÃO DA COPA T3 (guia em `docs/guias/web.md#teste-de-gpu`).
+ * AC14 — CHAVES DE MEDIÇÃO DA COPA T3 (guia em `docs/guias/medicao.md#teste-de-gpu`).
  *
  * Duas chaves do `OTIM` que nascem LIGADAS (o jogo de hoje, o mesmo programa
  * e a mesma chave de programa) e que só o TESTE DE GPU desliga, para medir o

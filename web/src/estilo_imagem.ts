@@ -1,6 +1,6 @@
 /**
  * OPÇÃO DE IMAGEM nas configurações (decisão do operador, 2026-12-14; guia em
- * `docs/guias/web.md#opção-de-imagem`). A lógica pura (degraus da câmera
+ * `docs/guias/render.md#opção-de-imagem`). A lógica pura (degraus da câmera
  * do pixel) mora em `sim/imagem.ts`; aqui ela liga no `Pipeline`.
  *
  * - **Normal**: sem gancho e com o passe final de sempre — o quadro é o mesmo

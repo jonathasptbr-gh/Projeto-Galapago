@@ -135,30 +135,8 @@ núcleo está no [conceito](../conceito/nucleo.md).
 
 ## Painel de opções (⚙)
 
-O ⚙ do cartão do topo abre o painel no topo da tela, centrado, dentro das
-áreas seguras e da altura visível (`dvh`/`innerHeight`); se o conteúdo passa
-da altura, a lista rola por dentro, sem rolar o jogo. A versão fica no título
-(**OPÇÕES · VERSÃO 0.S.P**, e **ATUALIZAR PARA …** logo abaixo quando houver).
-O resto vem em seis categorias recolhíveis (`<details>`, cabeçalho de 44 px
-com seta), **sempre fechadas** ao abrir o painel, também ao reabrir na mesma
-partida (nada lembra quais estavam abertas; operador, 2026-12-16); abrir uma
-não fecha as outras:
-
-| categoria | botões |
-|---|---|
-| IMAGEM E DESEMPENHO | MODO: NATURAL / ARTÍSTICO (EM CONSTRUÇÃO) ([web](web.md#modo-natural-e-artístico)) |
-| CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, CAMINHO: PONTILHADO / SÓ DESTINO, seletor de HABILIDADES (FOGO · TIRO, CRATERA · SEGURAR PARADO, ÁGUA · CORRER, VENTO · BOTE) |
-| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), PREDADOR PERTO (TESTE), CARNÍVORO PERTO e HERBÍVORO PERTO (TESTE), MOTIVO (TESTE) ([E4b-1](#caçadores-e4b-1)), OFERECER COMIDA, ESCONDER PERTO DO CARNÍVORO, TERRENO, INTIMIDAR e TRATO PELA DIETA (TESTE) ([E4b-2](#saídas-além-de-fugir-e-lutar-e4b-2)), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
-| TEMPO E CLIMA | ACELERADOR, CLIMA |
-| MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
-| TELEPORTE | LUGARES e MOMENTOS: os botões que levam a um ponto ou disparam um momento ([web](web.md#teleporte)) |
-| MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
-
-Fecha pelo ✕, pelo ⚙, por Esc ou **tocando fora do painel**: enquanto ele
-está aberto, um fundo (`#configFundo`) cobre o jogo e engole o toque inteiro
-(do dedo descer até o `click` que vem depois de soltar), então o toque que fecha não manda o lobo andar nem
-mexe a câmera. Comportamento em
-[`painel_opcoes.ts`](../../web/src/painel_opcoes.ts).
+Categorias, abrir e fechar: [guia web](web.md#painel-de-opções). O que cada botão de teste
+daqui faz está em [Opções de teste](#opções-de-teste) e na seção do sistema.
 
 ## Opções de teste
 
@@ -174,12 +152,12 @@ GPU** inclui o desenho na medição; os dois persistem. **TESTE DE GPU** roda
 ~1 min com o jogo parado e mostra quanto cada etapa do desenho custa (tabela
 e frases "a sombra custa X ms de Y"); tocar de novo cancela, e fechar o
 painel, tocar outra opção ou sair do app também — o jogo volta como estava
-([web](web.md#teste-de-gpu)). **GRAVAR DADOS** /
-**COPIAR REGISTRO** levam o registro detalhado de desempenho ([web](web.md)).
+([medição](medicao.md#teste-de-gpu)). **GRAVAR DADOS** /
+**COPIAR REGISTRO** levam o registro detalhado de desempenho ([medição](medicao.md#registro-detalhado)).
 Em **SOMBRA (TESTE)**, **SOMBRA NA GRADE** e **SOMBRA GUARDADA** (OFF → 0,5
 px → 1 px) ligam e desligam as otimizações L3.4 e L3.5 da sombra, ligadas por
-padrão desde 2026-12-15 ([web](web.md)); a escolha persiste. O cartão do topo mostra o fps real e, embaixo, o `potencial`
-(quantos quadros caberiam sem o teto da tela, ver [web](web.md)). A HUD e os botões vivem em
+padrão desde 2026-12-15 ([render](render.md#sombra-do-sol)); a escolha persiste. O cabeçalho do ⚙ mostra o fps real e, embaixo, o `potencial`
+(quantos quadros caberiam sem o teto da tela, ver [medição](medicao.md#painel-de-debug)). A HUD e os botões vivem em
 [`index.html`](../../web/index.html) / [`hud.ts`](../../web/src/hud.ts).
 
 ## Sobrevivência (E1)
@@ -1040,7 +1018,7 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
 - O cenário vivo, o R10 (vagalume, borboleta, libélula, flores na grama) e
   o R11 (flores no vento) são fixos desde o R19. **Testes** em ⚙ ›
   TELEPORTE › MOMENTOS: **NOITE COM VAGALUMES (22 H)** e **PRIMAVERA
-  FLORIDA (10 H)** (ver [web](web.md#teleporte)); no TESTE
+  FLORIDA (10 H)** (ver [medição](medicao.md#teleporte)); no TESTE
   DE GPU, a etapa `cenario-vivo`.
 
 ## Comer e beber (E2)

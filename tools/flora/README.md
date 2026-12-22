@@ -133,7 +133,7 @@ baixo, o líquen na mesma rocha e os dados do GL3, em 3 sementes.
   A ferramenta (`corte.mjs`) está no git até o commit `433502f`.
 - **Os cartões da copa também não sobram:** 93–96 % deles ganham texel no
   mapa de sombra. O que sobrava eram as instâncias fora da vista, e isso o
-  jogo já corta na tela (`recorteFloraTela`, no [guia web](../../docs/guias/web.md#trabalho-que-o-quadro-não-faz)).
+  jogo já corta na tela (`recorteFloraTela`, no [guia do desenho](../../docs/guias/render.md#menos-vértices-e-menos-instâncias)).
   Apagar cartão não rende; trocar por menos e maiores rende, e é o que a
   sombra faz (AC15, `copa_sombra_simples.ts`).
 - **Onde ainda há triângulo:** 40–55 % da árvore é tronco e galho, com normal

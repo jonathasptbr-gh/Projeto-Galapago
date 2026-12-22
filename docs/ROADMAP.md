@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada mais muda na tela. Próximo: lote 9, os guias no formato novo, em 5 sessões; a primeira é a do guia web e do desenho (9a).
+- **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). Nada mais muda na tela. Próximo: lote 9, os guias no formato novo, em 5 sessões; a segunda é a dos guias do mundo e do clima (9b).
 - Até o último lote, cada sessão de lote revisa, publica e abre a seguinte, uma por vez ([decisão 11](revisao/2026-12-19.md#decisões-do-operador-2026-12-19), do operador). Depois, a gerência abre até o número que ele puser aqui.
 - Em paralelo, sem sessão: o operador joga o esqueleto (E6).
 
@@ -13,7 +13,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 1. **Visibilidade (AC20):** quais das 8 propostas do [estudo](estudos/visibilidade/README.md) viram lote; o cruzamento com o MAPA DE TESTES da 0.1.213 já está lá. Espera o fim da limpeza.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Montanha:** as [10 decisões](conceito/montanha.md#decisões-para-o-operador) antes do bloco de montanha, junto da revisão da neve (5b).
-4. **Chaves de desempenho ainda abertas:** ficam como estão (decisão 1 da revisão); a lista está no resumo do XC no [apêndice](revisao/2026-12-19-achados.md). O botão COPA T3 COMPACTA se decide ao fechar o B53.
+4. **Chaves de desempenho ainda abertas:** ficam como estão (decisão 1 da revisão); a lista está no [guia de medição](guias/medicao.md#chaves-de-desempenho). O botão COPA T3 COMPACTA se decide ao fechar o B53.
 5. **Pausa do relatório noturno:** o chão, as pegadas, a neve da copa e o fogo já param; a chuva enchendo as poças, o rastro na água e a folha molhada também param? Sem resposta, seguem andando.
 6. **Cor por vértice do chão (GRAM-09):** tirar a conta poupa ~0,3 ms por trecho novo do mapa (estimado) e muda 3–4 pixels isolados. Recomendado: tirar.
 7. **Corte de serra no tronco caído com galhos (`Troncos_caidos_1`):** fica ou vira só raiz partida? Tirar muda a imagem. Sem resposta, fica.

@@ -38,61 +38,45 @@ A vegetação por bioma e POIs são gerados em
 água ou declive excessivo. Pântano mais comum, lentidão e neblina baixa são
 **futuro**, não código presente ([roadmap](../ROADMAP.md)).
 
-## Janela móvel e precisão
+## Streaming dos chunks
 
-[`gerenciador.ts`](../../web/src/sim/mapa/gerenciador.ts) desloca a janela
-quando o corpo chega a 24 células da borda. O
-[`coordenador_fila.ts`](../../web/src/coordenador_fila.ts) (L4; limiares,
-tipos e funções puras em [`streaming_comum.ts`](../../web/src/streaming_comum.ts))
-pede preparo antecipado por chunk ao
-[`prefetch_worker.ts`](../../web/src/prefetch_worker.ts) para a próxima
-janela e a seguinte, monta chunks em fatias pela ordem em que entram na tela
-e troca os ponteiros/rebaseia as posições uma única vez. O
-Worker entrega, além do mapa, da vegetação e da grama, os chunks do mapa já
-gerados, a margem e a lâmina d'água dos chunks novos
-([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)); a cena só
-monta as malhas. A margem, a lâmina e a flora dele valem enquanto nenhum selo
-novo alcançar o chunk (`selosAlcancamChunk`: o disco do selo e o trecho solto
-da água); o chunk que o selo alcança e ainda não começou volta a pedir os dados
-ao Worker. O Worker guarda os 3 últimos pares (mapa, vegetação) por janela e
-número de selos; a fila guarda dados de chunk e protege do despejo a janela
-atual mais 2 chunks em volta, e a janela que deixa de ser alvo fica até 60
-quadros (um quadro sem passo de física não conta como parado: são 10 seguidos).
-O **boot** usa o mesmo Worker ([`preparo_boot.ts`](../../web/src/preparo_boot.ts),
-M-L3): com o resumo do asset da flora, ele prepara os 25 chunks enquanto a
-thread principal gera o mapa, a `Mundo`, a superfície, a água e o fogo; a cena
-só monta as malhas, em fatias de ~24 ms. O Worker segue vivo como o do
-streaming. Sem Worker, com erro ou sem resposta em 120 s, o boot monta tudo
-na thread principal, como antes.
-Sem janela pronta, espera. **AC18** (registro da
-0.1.169: 2,1 s parado numa troca com a pré-carga ainda em "pedido"): com a
-troca pendente e os dados da janela sem resposta, um **Worker de socorro**
-(nasce junto com o da fila: ~1,1 MB de heap parado; nascer na hora
-atrasaria a 1ª resposta ~60–80 ms; e já no boot prepara a janela atual uma
-vez, um pedido `aquecer` cuja resposta é só o tempo e é descartada: a 1ª
-resposta real cai de ~0,45–0,5 s para ~45–70 ms no Chromium, sem custo
-visível no boot) prepara só os dados dela (mapa, vegetação,
-estático), em paralelo com o da fila, que é serial e estava ocupado com
-chunks; se a pendente vira outra janela com o pedido em voo (o animal mudou
-de borda), o socorro larga o pedido e pede a nova (RV1); dados que chegam com
-a janela fora dos alvos ficam guardados (até 3) e voltam sem pedido novo. Na
-borda da `Mundo` (2 células) sem a janela pronta, o corpo **espera ali** até
-`ESPERA_BORDA_MS` (2 s; era 4 s — teto + ~1,8 s do síncrono é o pior caso;
-o socorro frio leva ~0,6–0,7 s no Node) enquanto os dados
-chegam e a fase `dados` e os trabalhos da janela andam no orçamento do
-quadro; então troca forçada (os chunks que faltam pelo último recurso). Só
-depois disso, ou sem Worker nenhum, o preparo síncrono de antes, que trava o
-quadro. O log diz `GALAPAGO_SOCORRO`, `GALAPAGO_ESPERA_BORDA` e `espera` (ms)
-na troca, também na que caiu no síncrono depois da espera (`sincAposEspera`);
-a sessão do registro detalhado soma `esperas_borda`, `espera_max_ms` e
-`sinc_apos_espera`. Os sopros do pulo e do bote estão em coordenada de mundo
-e não se rebaseiam na troca (RV1, [teste](../../web/tests/rv1_sopro_troca.test.ts)). A cena reaproveita chunks montados e
-prepara só os novos. Estado de superfície, água e escavação da área comum é
-herdado em [`continuidade.ts`](../../web/src/sim/continuidade.ts); fora dela
-pode se perder. Não mover a origem gráfica sem rebase da simulação, da rota,
-do traço e da água. Coordenadas globais e geração não devem depender de
-`Float32` de GPU longe da origem: amostre no mundo global com números JS e
-use coordenadas locais para desenhar.
+Arquivos: `coordenador_fila.ts`, `streaming_comum.ts`, `prefetch_worker.ts`, `mundo_chunks.ts`, `sim/continuidade.ts`, `sim/mapa/gerenciador.ts`, `sim/mapa/janela.ts`, `sim/mapa/preparo.ts`, `sim/mapa/margem_chunk.ts`, `sim/mapa/estatico_janela.ts`
+
+A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da borda. A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebaseia posições, uma vez.
+
+- **Quem faz o quê:** o Worker gera mapa, vegetação, grama, margem, lâmina d'água, plano da flora, pesos do relevo, copas das partículas e os campos estáticos da janela, e devolve os buffers por transferência. A cena só monta malhas.
+- **Fila por chunk** ([`coordenador_fila.ts`](../../web/src/coordenador_fila.ts)): dado e chunk montado ficam guardados por chunk; mudar o alvo não os joga fora. Vai ao Worker um pedido de janela por vez, com até `LOTE_CHUNKS` chunks.
+- **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto pela urgência.
+- **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegadaDaCamera`), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
+- **O que a troca exige:** os dados da janela e os chunks que cruzam a pegada mais `MARGEM_NECESSARIA` células. Os outros terminam depois e entram inteiros na tela.
+- **Montagem:** cada chunk sobe em 10 trabalhos (`NOMES_JOBS`), dentro de `PREFETCH_ORCAMENTO_MS` por quadro. O trabalho seguinte só começa se a média dele cabe no que resta; o primeiro do quadro sempre roda.
+- **Diagonal:** a troca em x e z juntos também vem pronta: o preparo passa a mirar a janela diagonal.
+- **Parado:** só depois de `QUADROS_PARADO` quadros sem passo de física; um quadro solto sem passo não muda o alvo. A janela que deixa de ser alvo ainda fica por um tempo.
+- **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
+- **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde. Sopro em coordenada de mundo não se rebaseia.
+- **Faixa nova** não nasce seca: recebe a película de chuva e a umidade típicas da janela anterior; a cheia e o encharque valem para a janela inteira.
+- **Selo novo** (cratera, aterro) depois do pedido: o chunk que ele alcança (`selosAlcancamChunk`) pede os dados de novo, e o que é da janela se refaz no quadro.
+- **Memória do Worker:** `MemoriaJanela` guarda os chunks do mapa e o campo de relevo da última janela, e o Worker guarda os últimos pares de mapa e vegetação. O que sai para a thread principal é cópia.
+
+**Quando o Worker atrasa**, nesta ordem:
+
+1. Chunk da janela atual na pegada e não montado: montado no quadro, um por quadro (`GALAPAGO_CHUNK_SINC`).
+2. Troca pendente sem os dados: o Worker de **socorro** prepara só os dados da janela, em paralelo com o da fila, que é serial. Ele nasce e se aquece no boot; se a pendente muda, larga o pedido e pede a nova.
+3. Na borda da `Mundo`, o corpo **espera ali** até `ESPERA_BORDA_MS`, com o preparo andando no orçamento.
+4. Depois disso, troca forçada, com os chunks que faltam pelo último recurso; sem os dados, ou sem Worker, o preparo síncrono, que trava o quadro.
+
+**Conferir:** `?debug=1` e os logs `GALAPAGO_JANELA`, `GALAPAGO_TAREFA`, `GALAPAGO_SOCORRO` e `GALAPAGO_ESPERA_BORDA`. O registro traz esperas da borda e trocas síncronas.
+
+**Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com um Worker de latência fixa. Dá CPU por fase e por trabalho, adiamentos e os chunks que a tela mostraria sem montar.
+`GALAPAGO_OTIM_OFF=chave,…` compara com chaves de `OTIM` desligadas.
+
+**Armadilhas:**
+
+- O que o Worker entrega é igual ao que a thread principal calcularia: o caminho síncrono e o último recurso dependem disso. Conta nova no Worker ganha teste de paridade (`boot_worker`, `pesos_worker`, `memoria_worker`).
+- Não mover a origem gráfica sem rebasear simulação, rota, traço e água.
+- As bacias da hidrografia têm memória por thread: conta que as pede na thread principal paga o cálculo a frio, dezenas de ms. Mandar o resultado pronto do Worker, como os pesos do relevo.
+- Chunk refeito pode espelhar um cartão de grama diferente: a paridade é do índice na região do pedido. Por isso só se refaz fora da tela.
+- Geração e coordenada global se fazem em números JS, no mundo inteiro; a GPU só recebe coordenada local.
 
 ## Temperatura por lugar e escala (GL1)
 
@@ -138,7 +122,9 @@ mundo desenhado é o mesmo em toda latitude.
   >10 000 células da origem; em toda semente o início e ±8 192 células em
   volta têm ΔT de latitude 0 ([teste](../../web/tests/temperatura.test.ts)).
 
-**Escala e origem flutuante.** A simulação já anda em px locais da janela e o
+### Precisão longe da origem
+
+A simulação já anda em px locais da janela e o
 campo roda em float64; a janela e a altura a 100 000 células batem como na
 origem. O tremor era da GPU: a cena é montada em coordenada de mundo e, a
 10⁵ células, o float32 arredonda a translação da câmera em passos de 1/128

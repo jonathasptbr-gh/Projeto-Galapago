@@ -22,9 +22,9 @@ grande da beira com vento e passagem. A densidade e o desenho não mudam.
 L2.3: o estilo estático do cartão e da cerda (mancha, clareira e o sorteio
 de quem some nela) vem pronto do lote no atributo `aEstilo`
 ([`grama_estilo.ts`](../../web/src/sim/grama_estilo.ts)); quem a clareira
-apaga nem chega à vista. L2.2 (reserva, desligada até medir no aparelho):
+apaga nem chega à vista. L2.2 (ligada por padrão):
 o carpete grava antes a profundidade (gêmea de pré-passe, mesmo vértice com
-`invariant`) e pinta só o cartão da frente em `EqualDepth` ([web](web.md)). A grama lê a sombra do sol com **uma** amostra (D-L5: o
+`invariant`) e pinta só o cartão da frente em `EqualDepth` ([render](render.md#folhagem-recortada)). A grama lê a sombra do sol com **uma** amostra (D-L5: o
 `sampler2DShadow` já filtra 2×2), não as 5 do PCF; chão, troncos e copas
 seguem com 5.
 

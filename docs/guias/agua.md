@@ -464,7 +464,7 @@ o shader não muda.
   chaves e o shader ficam). `agua-reflexo-ceu` mede o raio no ALTA; as das
   poças só entram com poças na tela (`agua-sem-pocas`, `agua-pocas-so-ceu`);
   `agua-caustica-nova` sai quando a CÁUSTICA já é a nova. O teste espera os
-  programas prontos antes de medir ([web](web.md#teste-de-gpu)).
+  programas prontos antes de medir ([medição](medicao.md#teste-de-gpu)).
 
 ## AG1b: contorno na linha d'água, como opção
 

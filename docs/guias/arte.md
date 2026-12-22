@@ -204,7 +204,7 @@ e a grama, a água, o céu e o material da criatura:
 
 ### Perfis de qualidade
 
-Os perfis saíram do menu (2026-12-16; o menu só tem o [MODO](web.md#modo-natural-e-artístico),
+Os perfis saíram do menu (2026-12-16; o menu só tem o [MODO](render.md#qualidade-e-modo),
 e NATURAL é a ALTA): `?qualidade=alta|media|baixa` na URL escolhe o perfil
 para testes e capturas. Os perfis estão em
 [`qualidade.ts`](../../web/src/qualidade.ts) e só mexem em uniform,
@@ -215,7 +215,7 @@ resolução e tamanho do mapa de sombra — nenhum material é recriado:
 | resolução | 2× | 1,5× | 1× |
 | feixes de luz | sim | não | não |
 | tilt-shift | sim | não | não |
-| mapa de sombra (redesenhado todo quadro; 2048 em todas foi tentado no D-L3 e rejeitado pelo operador; lote 12: é a densidade, o mapa sai da caixa pela tela, ver o guia web) | 4096 | 2048 | 2048 |
+| mapa de sombra (redesenhado todo quadro; 2048 em todas foi tentado no D-L3 e rejeitado pelo operador; lote 12: é a densidade, o mapa sai da caixa pela tela, ver [render](render.md#sombra-do-sol)) | 4096 | 2048 | 2048 |
 | FXAA (D-L9: fora com 2 px de cena ou mais por px CSS) | só com a escala abaixo de 100% | sim | não |
 | partículas (chuva, neve, folhas) | cheias | cheias | reduzidas (`escala_baixa`) |
 | água: refração do leito | sim | não | não |
@@ -225,6 +225,25 @@ resolução e tamanho do mapa de sombra — nenhum material é recriado:
 O passe em meia resolução é pré-compilado no boot (`Pipeline.aquecer`), então
 voltar para ALTA no meio do jogo não compila programa novo. FPS real só se
 mede no aparelho: Opções → COPIAR REGISTRO com o perfil ligado e desligado.
+
+## Som
+
+Arquivos: `sim/som.ts`, `audio/*.ts`
+
+Dados: `audio.json`
+
+Gravações reais de natureza, macias e próximas, como num documentário: posicionais, sem música, e por enquanto sem os sons do caçador e da interface. Som novo só de biblioteca CC0, porque o repositório é público.
+
+- **Partes:** [`sim/som.ts`](../../web/src/sim/som.ts) decide (puro, testado); [`audio/motor_som.ts`](../../web/src/audio/motor_som.ts) toca no Web Audio (camadas em laço, golpes curtos); [`audio/som_jogo.ts`](../../web/src/audio/som_jogo.ts) lê o retrato do quadro; [`audio/som_ui.ts`](../../web/src/audio/som_ui.ts) cuida do ⚙ e da pausa.
+- **Volumes, distâncias, cortes e limiares** moram em [`dados/audio.json`](../../dados/audio.json); origem e licença, em [`CREDITOS.md`](../../web/public/audio/CREDITOS.md). Os arquivos se refazem por [`tools/audio/preparar.py`](../../tools/audio/preparar.py).
+- **Distância:** a câmera é o ouvinte e dá o lado; o volume cai pela distância da fonte até a **criatura**.
+- **Passos:** quase calados e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
+- **Chão do passo**, na ordem: água rasa, neve, lama, pedra, folhas, terra ou grama. Em mato alto (sub-bosque, capim da beira) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam.
+- **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
+- **Ambiente:** vento pela força do clima, chuva, a água mais perto (o lago é o som do rio, abafado), pássaros com luz e tempo calmo, insetos e sapos à noite, o fogo mais perto. O coaxo é sintetizado.
+- **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.
+- **Carga:** os arquivos baixam um por vez depois da abertura, [sob demanda](web.md#pwa-e-publicação). Camada calada por um tempo para de tocar.
+- **Conferir:** TESTAR SONS no [TELEPORTE](medicao.md#teleporte) e `__GALAPAGO__.som()`.
 
 ## Modelo 3D pronto
 

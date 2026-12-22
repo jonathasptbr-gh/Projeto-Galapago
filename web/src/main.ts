@@ -393,7 +393,7 @@ pipeline.aquecer();
 // começa Normal. Os testes trocam por `__GALAPAGO__.imagem.aplicar`.
 const modoImagem = new ModoImagem(pipeline, rig.focus);
 modoImagem.aplicar('normal', dprDoPerfil());
-// ESTILO2 (docs/guias/web.md#opção-de-imagem): xBR e pintura. `?estilo2=` vence o MODO;
+// ESTILO2 (docs/guias/render.md#opção-de-imagem): xBR e pintura. `?estilo2=` vence o MODO;
 // sem ele, o MODO ARTÍSTICO usa a pintura e o NATURAL o quadro de sempre.
 const estilo2 = new Estilo2(pipeline, rig.focus);
 // AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).

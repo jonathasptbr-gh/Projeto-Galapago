@@ -33,7 +33,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | fechamento de código | `tools/testes.sh` |
 | e2e local (nuvem) | `pnpm run test:e2e` em `web/`, antes do push |
 | tempo da simulação | `tools/bench.sh` (no CI, aviso que não bloqueia) |
-| captura de tela | `tools/captura.sh` ([guia web](guias/web.md)) |
+| captura de tela | `tools/captura.sh` ([guia web](guias/web.md#captura-de-tela)) |
 | publicado? | `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
 | saúde do método (opcional) | `tools/reavaliar.sh` (`tools/reavaliar.mjs`, `tools/reavaliar_contas.mjs`) |
 | modelo do Sketchfab | `node tools/sketchfab.mjs` ([guia de arte](guias/arte.md)) |

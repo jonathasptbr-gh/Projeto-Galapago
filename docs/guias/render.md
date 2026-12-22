@@ -1,0 +1,188 @@
+# Render — como o quadro é desenhado e o que o barateia
+
+A regra das otimizações: imagem e mecânica ficam iguais; sai só trabalho que não aparece.
+
+Otimização decidida fica fixa; a que uma etapa do [TESTE DE GPU](medicao.md#teste-de-gpu) mede, que um botão escolhe ou que fica de reserva tem chave em `OTIM`. A lista das abertas está em [medição](medicao.md#chaves-de-desempenho).
+
+## O quadro
+
+Arquivos: `render.ts`, `nevoa_perto.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.ts`, `subir_atributo.ts`
+
+`Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem:
+
+1. **Sombra e cena** num alvo próprio (RGBA8 linear, sem `samples`), com a [origem flutuante](mundo.md#precisão-longe-da-origem).
+2. **Passe em meia resolução:** feixes de luz e tilt-shift, só se o perfil os usa. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda.
+3. **Passe final** na tela, nesta ordem: FXAA, nitidez, mistura do tilt-shift, bruma, névoa baixa, feixes, cor.
+4. **Cena por cima** (`cenaPorCima`): o pontilhado do caminho e o marcador do destino.
+
+O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoClear` já limpam. O céu é o último dos opacos, preso ao fundo da profundidade, e só pinta onde nada foi desenhado.
+
+**Ordem dos opacos** (`ordemOpacos`, [`ordem_opacos.ts`](../../web/src/ordem_opacos.ts)): depois do `sort` do three, cada trecho se parte de forma estável.
+
+- Classe 0, na frente: grava profundidade sem `discard` (chão, sub-bosque, arbusto, lobo, tufos).
+- Classe 1: grava com `discard` (troncos, rochas, galhos, frutos, flores da grama, beira, casca do relevo). O `discard` se lê no fragmento compilado, com os `#if` resolvidos.
+- Classe 2: não grava profundidade (a cor dos pré-passes). Não sai do lugar e fecha o trecho: num empate exato de profundidade a ordem decide o pixel.
+- `renderOrder` fixa o resto: −2 os pré-passes, depois a cena, a água e, no fim dos opacos, o céu.
+
+**Remendar material:** `encadearRemendo` ([`remendo.ts`](../../web/src/remendo.ts)) roda o remendo anterior primeiro e soma um sufixo à chave do programa. Sem isso, dois materiais remendados em ordens diferentes disputariam o mesmo programa.
+
+Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): ele a congela. Os pré-passes encadeiam à mão por isso.
+
+## Qualidade e modo
+
+Arquivos: `qualidade.ts`
+
+O menu tem um botão só, **MODO** (`galapago-modo`; `?modo=natural|artistico` vence):
+
+- **NATURAL** (padrão): o perfil ALTA.
+- **ARTÍSTICO (EM CONSTRUÇÃO)**: o perfil ALTA com a [pintura](#opção-de-imagem). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
+
+Os perfis ALTA, MÉDIA e BAIXA (`PERFIS` em [`qualidade.ts`](../../web/src/qualidade.ts)) só se escolhem por `?qualidade=alta|media|baixa`, para teste e captura; nada guardado os escolhe. Mudam resolução, feixes, tilt-shift, tamanho do mapa de sombra, FXAA, partículas, luz da água e a copa.
+O perfil vale do boot em diante, e o passe em meia resolução compila no boot em todos (`Pipeline.aquecer`). Não há queda automática de resolução pelo FPS.
+
+**Resolução travada em 720p** (regra do operador: não descer abaixo): o lado **menor** do desenho tem no máximo `LADO_MENOR_MAX` pixels, na proporção da tela (`dprTravado`). O perfil que já desenha menos fica com o dele. O `resize` refaz a conta a cada giro ou mudança de janela.
+A meia unidade no cálculo faz o `Math.floor` do three dar 720, não 719.
+
+## Nitidez e FXAA
+
+Arquivos: `nitidez.ts`
+
+A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, com 4 leituras por pixel (`nitidezFinal`):
+
+- **RCAS** do FSR 1 (AMD, MIT): afasta o pixel da média da cruz em volta, limitado pelo mínimo e pelo máximo dos vizinhos (sem halo) e menor onde parece ruído. Conta na cor comprimida `c/(1+c)`, porque a cena é HDR.
+- Força de 0 a 1 no botão **NITIDEZ** ou em `?nitidez=`; o padrão é 1.
+- **FXAA** entra abaixo de um corte de `dpr`: 2 sem nitidez, `CORTE_FXAA_NITIDEZ` com ela. O botão **FXAA NA ALTA**, ligado por padrão, volta o corte a 2: a ALTA em 720p usa os dois (escolha do operador). Com a nitidez em 0 o corte é sempre 2.
+- Só no modo normal: Pixel 1/3, xBR e pintura recebem o passe final sem a linha.
+
+## Precisão no fragmento
+
+Arquivos: `fragmento_mediump.ts`
+
+`mediumpFragmento` põe em `mediump` (fp16), **nome a nome**, o fragmento da grama, da copa T3 e do chão. Não há `precision mediump float` geral. Entra por último na cadeia de remendos e só troca o qualificador; o vértice não muda. As listas estão no [arquivo](../../web/src/fragmento_mediump.ts).
+
+- **`mediump`:** cor e peso de mistura em [0, 1], uniform de cor que só o fragmento declara, varying de cor e o Lambert do three.
+- **`highp`:** posição, UV, coordenada e profundidade da sombra, profundidade da névoa, entrada de hash e ruído, distâncias da beira, peso de borda de bioma, a `normal` (o brilho da copa a eleva a potência alta) e tudo o que decide `discard`, porque o pré-passe recorta com o mesmo texto.
+- **Para ver a precisão no SwiftShader,** que calcula tudo em 32 bits: `__GALAPAGO__.mediump.emulacao.bits` arredonda a mantissa (10 = fp16, 8 = pessimista). Só captura.
+
+## Opção de imagem
+
+Arquivos: `estilo_imagem.ts`, `estilo2.ts`, `estilo_pintura.ts`, `sim/imagem.ts`, `sim/estilo2.ts`
+
+Fora do menu: só o código, os testes e a URL escolhem. `?estilo2=xbr|pintura|normal` vence o MODO; `__GALAPAGO__.imagem.aplicar('pixel3')` liga o Pixel 1/3.
+
+- **Normal:** o `Pipeline` sem gancho.
+- **Pixel 1/3:** a cena num alvo de 1/3 da resolução, com folga em volta, ampliada sem suavização; sem FXAA nem tilt-shift. O HUD é HTML e continua nítido.
+  - Contra a cintilação, a câmera que desenha o alvo anda **em degraus** (`DEGRAUS_PIXEL`), com histerese; o passe final leva o alvo à câmera de verdade por uma afim, exata no plano do foco. O movimento na tela continua liso.
+  - Névoa, bruma e feixes reconstroem o mundo com a câmera que desenhou o alvo.
+- **xBR:** o Pixel 1/3 com a ampliação xBR nível 2 no lugar da crua.
+- **Pintura:** o xBR com um passe a mais no alvo de 1/3, entre a cena e a ampliação.
+  - O contorno vem primeiro: no salto de profundidade e de valor o texel fica o original e ganha uma linha no tom mais fundo do material.
+  - Dentro, Kuwahara de 4 quadrantes só com texels da mesma superfície. A criatura fica sem mancha nem paleta, com silhueta.
+  - Cada texel cai num material e o valor em degraus escolhe o tom da rampa dele (`PALETA`; sem rosa, conferido em teste). O longe vai em 3 faixas verde-azuladas, no lugar da bruma lisa.
+  - Os números (`PINTURA_PADRAO`) vêm de `&pinta=raio,tons,frio,quente,longe,borda,paleta` e trocam na hora por `__GALAPAGO__.estilo2.pintura.ajustar({...})`; o raio, só ao recarregar.
+
+## Sombra do sol
+
+Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_blocos.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
+
+O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os cortes tiram o que ninguém lê.
+
+**A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, centrada no centro da tela.
+
+- O tamanho do texel no mundo é fixo; o mapa cresce com a caixa. Quem dimensiona é a vista íntima: a copa alta na borda de baixo da tela fica longe do foco.
+- Duas faixas de zoom (`FAIXAS_SOMBRA`), com sobreposição contra o vaivém da pinça: a caixa única redesenharia o mapa maior em todo zoom.
+- **Os dois mapas ficam vivos:** o da outra faixa nasce no boot e a troca só aponta `shadow.map` para ele. Girar o aparelho ou mudar a janela refaz na hora o mapa em uso; o da outra faixa, só com a tela assentada.
+- Profundidade de 16 bits (`sombraD16`; a câmera é ortográfica, e o degrau fica bem abaixo do `bias`) e cor R8, que ninguém lê. Quem não recorta por alfa compila um fragmento vazio (`sombraFragmentoVazio`).
+
+**O que entra no passe** ([`sombra_tela.ts`](../../web/src/sombra_tela.ts)):
+
+- **Corte pela vista:** no passe inteiro (sem mapa guardado), fica fora o objeto cuja sombra, varrida no sentido da luz, não alcança o volume da câmera.
+  - Com o mapa preso ao mundo esse corte não vale, porque a vista vai andar: só a tesoura corta.
+  - O rastro para no chão mais baixo que a vista enxerga (`rastroAteOChao`); com sol rasante ou fora do chão montado, vai até o fundo da câmera da sombra.
+- **Tesoura** (`tesouraSombra`, `corteNaTesoura`): o passe limpa o mapa inteiro e desenha só no retângulo que a vista pode ler; a malha inteira fora dele sai.
+- **Blocos** (`blocosSombra`): cada 2×2 chunks tem, por malha de flora, uma malha só de sombra, usada quando as chamadas poupadas pagam os triângulos a mais. O bloco que muda se remonta aos pedaços depois do passe (`ORCAMENTO_MS`) e só entra completo.
+- **Gêmea indexada** (`sombraIndexada`): a flora vem em triângulos soltos; no passe entra uma cópia com índice, só com os atributos que o programa lê.
+- **Copa simples** ([`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)): um cartão de ramo em cada `RAMOS_POR_CARTAO`, maior e puxado para o centro, com o mesmo recorte do atlas. Miolo e cortinas do salgueiro ficam inteiros. Fixa e aprovada: a sombra continua rendada.
+- Com sol ou sombra em intensidade 0 e os feixes sem ler o mapa, o passe inteiro é pulado.
+- Quantas amostras cada material lê está em `sombra_amostras.ts`: a grama lê uma (o comparador já filtra 2×2); o resto, as 5 do PCF.
+
+**Mapa guardado** (`cacheSombra`, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)): o mapa sem o lobo fica guardado e só o retângulo dele se redesenha (o remendo).
+
+- Redesenha quando muda a cena da região, o sol (além do atraso do botão SOMBRA GUARDADA, padrão `ATRASO_PADRAO_PX`), a vista ou um uniforme da profundidade.
+- Sol baixo, relógio acelerado, uniforme andando ou sol que num quadro só passa do atraso: mapa inteiro todo quadro, sem conferir (o sol rápido se confere de novo a cada `SONDA_SOL` quadros).
+- **Quem muda a sombra avisa:** uniforme novo num material de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo.
+- O vento não entra na profundidade: a sombra da flora não balança. Com ele, o mapa guardado cairia todo quadro.
+- Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo. O teto (`?tetoSombra=`, TETO DA SOMBRA) é só opção de teste.
+- **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose do redesenho, com folga em volta (`FOLGA_MUNDO_U`), e só a faixa que entra é desenhada. Redesenha se a vista sai do mapa ou se as faixas passam de `FAIXA_MAX_PARTE` da região.
+  - Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas: desligar uma num teste desliga também o mapa preso.
+- `__GALAPAGO__.cacheSombra` conta redesenhos, remendos, faixas e motivos.
+
+**Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador, botão SOMBRA NA GRADE).
+
+**Troca de janela** ([`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts)): com sol baixo, a sombra longa da faixa nova surgiria de uma vez no meio da tela.
+
+- A flora e a casca das moitas da faixa que entra vão ao passe com um material que descarta parte dos texels numa grade de Bayer, até `ESMAECER.duracaoS`; a faixa que sai se apaga no mesmo tempo, num grupo só da camada de sombra.
+- Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha todo quadro e os blocos do chunk que esmaece dão lugar aos originais. Lugar para ver: SOL BAIXO NA TROCA DE FAIXA.
+
+## Folhagem recortada
+
+A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o fragmento é o custo, também no celular. As malhas são da [flora](flora.md); aqui, só como são desenhadas.
+
+- **Pré-passe de profundidade**, ligado no carpete (`prepasseCartoes`) e nas copas T3 (`prepasseCopasT3`): uma gêmea de cada malha grava só a profundidade, com o **mesmo vértice**, `invariant gl_Position` e os mesmos `discard`. A cor pinta depois em `EqualDepth`, sem gravar.
+  - A gêmea da copa lê na hora a geometria, o `count` cortado e os buffers da copa. Na BAIXA, sem T3, fica invisível.
+  - Mudou o vértice ou o `discard` da cor, muda o da gêmea.
+- **Lâmina mínima** (`laminaMinima`, `comLaminaMinima` em [`grama_view.ts`](../../web/src/grama_view.ts)): a cerda com menos de 1 px serrilha e pisca. O vértice empurra os lados até 1 px e a cor puxa para a média do gramado na fração que a lâmina de verdade não cobre.
+- **Cartão no contorno** (`cartaoAjustado`): o cartão do carpete é um quadrilátero em volta do desenho (`CARTAO_CONTORNO`), não o quadrado da textura, com os mesmos 4 vértices.
+  - O contorno sai de `contornoDoCartao`, ferramenta de teste: refazer se a textura mudar. As duas formas moram no mesmo buffer.
+  - Vento e passagem do cartão crescem em linha com `uv.y`: com potência, o contorno, que acaba abaixo de 1, desenharia outra forma que o quadrado.
+- **Copa no contorno** (`cartaoAjustadoCopas`): pronto e **desligado**. Um polígono por cartão de ramo e de tufo, gravado pela oficina no `flora_t3.json`. Só troca por `definirCartaoAjustadoCopas`: escrever em `OTIM` não refaz as copas vivas.
+- **Estilo por instância:** a mancha de cor e a clareira de terra saem prontas do preparo do lote (`aEstilo`, `sim/grama_estilo.ts`), e as instâncias que a clareira apaga saem do lote.
+- **Trechos:** cada chunk desenha a grama em até 8 pedaços contíguos, cada um com a sua caixa, na ordem original das instâncias. Trocar a ordem muda pixel nos empates de profundidade.
+
+## Menos vértices e menos instâncias
+
+Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
+
+- **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0.
+- **Por instância da flora** (`recorteFloraTela`): a malha cortada pela borda da vista recebe uma geometria com cópias compactas só das instâncias cuja esfera, com folga, toca a vista. A sombra vê todas.
+  - A folga cobre o que o vértice anda com vento, pêndulo e passagem (`raioDeRecorte`): movimento novo da planta pede rever a folga.
+  - Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda.
+- **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário.
+- **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
+- **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora e grama e exige recarregar.
+  - A **copa T3 fica em Float32** (`ATRIBUTOS_COMPACTOS.copaT3` desligado, botão COPA T3 COMPACTA). Era a suspeita dos galhos sem folha (B53), e **não é a causa**: o defeito aparece nos dois formatos. O botão se decide ao fechar o bug.
+
+## Trabalho que o quadro não faz
+
+Arquivos: `matrizes_fixas.ts`
+
+- **Escondido quando não pinta nada:** estrelas de dia, flores fora da primavera, casca do relevo sem neve nem lama, fogo, rota e poças vazias. O programa deles já compilou no [boot](web.md#boot).
+- **Matrizes:** a cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`). Quem mover um deles precisa atualizar à mão; `__GALAPAGO__.conferirMatrizes()` tem de dar 0.
+- **Chão vivo:** a superfície anda em passo agregado, não a cada quadro, e a textura só sobe quando um byte muda.
+- **Vento no vértice:** rajadas e sopros vivos vêm juntos no começo do uniforme (`sim/vagas.ts`) e o laço para no primeiro vazio; a passagem testa um círculo por grupo de amostras antes de cada uma.
+- **Ruído** de névoa, clareira e espuma só se calcula onde o resultado não é zero.
+- **Água analítica:** câmera, rota, marcadores e respingos só chamam `aguaFixaEm` onde o teto do nível (`tetoNivelAguaEm`) passa do chão. A rota guarda a altura de cada ponto; correnteza e pata lembram o último.
+- **Por quadro, sem refazer:** fogo apagado não monta o ambiente; os obstáculos da água se achatam por janela; poça de janela seca não refaz a malha vazia; marcador escondido não lê o chão.
+
+## Armadilhas do desenho
+
+O que foi medido ou estudado e recusado; o que depende do navegador ou do three diz o que faria rever.
+
+- **Sombra:** o mapa de 2048 e o de 3072 na ALTA e a forma opaca da copa foram recusados pelo operador no aparelho. Refazer o mapa a cada 2 quadros parado também saiu.
+- **Trocar o mapa de sombra soltando o antigo** aloca muita memória no meio da pinça e trava a GPU: por isso os dois ficam vivos.
+- **Mapa com a pose do foco:** mover a origem da profundidade a cada passo reamostra a borda da sombra das copas; preso ao mundo, ela para quieta.
+- **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Fica desligada.
+- **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice.
+- **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
+- **Pixel e filtros:** o alvo de 1/4 custa quase o mesmo que o de 1/3 (sombra, vértices e chamadas não caem) e perde o salgueiro. Kuwahara generalizado custou um quadro inteiro e apaga a chuva; alpha-to-coverage estraga o fundo da água.
+- **Aquarela e chão pintado** (descartados pelo operador): o papel fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa e deixa uma ilha de cartões em volta do lobo. MMPX e ScaleFX pedem escala inteira.
+- **Ampliar com EASU:** exigiria o passe final na resolução da tela e não ganhou do RCAS.
+- **Nada de "longe":** a câmera é ortográfica, então LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
+- **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).
+- **Normal por derivada no tronco:** pouparia vértices, mas a normal por vértice também move a leitura da sombra (`normalBias`), a neve na casca (`vNeveUp`) e a curva da beira.
+- **WebGPU e TSL, não agora:** não barateiam a GPU, que é o limite, e pedem reescrever todo `onBeforeCompile` e o pós. Rever se o multi-draw-indirect chegar ao Chrome Android sem flag, ou se o three resolver a [queda de fps no celular](https://github.com/mrdoob/three.js/issues/30560).
+- **MSAA no alvo da cena:** no WebGL2 do Chrome resolve por blit, caro em GPU de ladrilhos.
+- **Occlusion query e Hi-Z:** resposta quadros atrasada, e de cima quase nada tapa um chunk inteiro.
+- **O Chrome Android quase nunca tem** o cronômetro de GPU (daí o [TESTE DE GPU](medicao.md#teste-de-gpu)), a compilação em paralelo (daí o aquecimento no boot) nem a instância com base; `WEBGL_multi_draw` poupa só CPU.
+- **`OffscreenCanvas` num Worker:** cena, toque e HUD por mensagem; só se a thread principal voltar a travar. Isolamento cross-origin e WASM: nada pede.
+- **Adreno:** o vértice roda ao menos duas vezes (binning e ladrilho); `discard` desliga o early-Z da chamada; o sentido da profundidade não muda no meio do passe.

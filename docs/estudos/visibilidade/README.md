@@ -1,7 +1,7 @@
 # Visibilidade — quem não é visto, não é lembrado (AC20)
 
 Estado: aberto
-Destino: [decisão pendente 1 do roadmap](../../ROADMAP.md#decisões-pendentes); o que for feito vai ao [guia web](../../guias/web.md).
+Destino: [decisão pendente 1 do roadmap](../../ROADMAP.md#decisões-pendentes); o que for feito vai ao [guia do desenho](../../guias/render.md).
 
 O que o jogo desenha ou calcula para a tela sem aparecer nela, sombras incluídas, e o que
 dá para cortar com a mesma imagem ao olho normal. Nada daqui está ligado no jogo: o

@@ -1,0 +1,122 @@
+# Medição — medir e comparar dentro do jogo
+
+Tudo fica em ⚙ › **MEDIÇÃO E TESTES** e ⚙ › **TELEPORTE**. O que o quadro faz está em [render](render.md); tempo de simulação em Node, no [bench](web.md#tempo-é-no-bench).
+
+**Regra do operador:** o que ele precisa testar ganha um botão no mesmo commit, com o estado no rótulo, nunca só um parâmetro na URL. Lugar ou momento vai no TELEPORTE. Aprovado, o liga/desliga sai e o valor fica fixo, sem chave guardada nem parâmetro.
+
+## Painel de debug
+
+Arquivos: `medidor_trabalho.ts`, `metrica_quadros.ts`, `metrica_streaming.ts`, `medidor_perf.ts`, `cronometro_gpu.ts`
+
+- **PAINEL DEBUG** (ou `?debug=1`) mostra FPS, tempos de quadro, chamadas, triângulos, streaming, sombra e as fases mais caras. A métrica usa o intervalo real entre quadros, não o `dt` limitado da simulação.
+- **Potencial:** o navegador entrega um quadro por atualização da tela, e isso não se destrava. O `potencial N fps`, também na HUD, é quantos quadros caberiam sem esse teto, pelo tempo que o quadro trabalha.
+- **ESPERAR GPU** (`?debug=1&gpu=1`) lê 1 pixel por quadro para esperar a GPU: o número passa a incluir o desenho. A espera custa; só age com o painel aberto e serve para comparar versões.
+- **`?perf=1`** abre um medidor à parte (fica guardado; `?perf=0` desliga): FPS médio e 1 % pior, p95 e p99, resolução, e botões que tiram um sistema por vez (sombra, copa, flora, grama, água, pós, DPR 1).
+  - **MEDIR** roda a sequência sozinho e COPIAR leva a tabela.
+  - Mostra o tempo de GPU por passe onde existe `EXT_disjoint_timer_query_webgl2`, que no Chrome do Android costuma faltar.
+- `metrica_streaming.ts` prende a cada troca de janela os quadros do preparo e os `QUADROS_POS_TROCA` seguintes, com quantos passaram de `LIMIAR_ENGASGO_MS`.
+
+## Registro detalhado
+
+Arquivos: `registro_desempenho.ts`, `contador_gl.ts`
+
+Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVAR DADOS** baixa o JSON e **COPIAR REGISTRO** o põe na área de transferência.
+
+- **Fases e etapas:** o laço é medido em `FASES`, que somam o trabalho do quadro; `ETAPAS` são partes delas (troca, preparo, água, vida) e não entram na soma. Fase nova se declara ali.
+- **Quadros lentos** (acima de `LIMIAR_LENTO_MS`) guardam as fases do quadro **anterior**, que é o trabalho que precede o intervalo longo, e `fora_ms`, o que passou fora do laço (GPU, compositor, coleta).
+- **Piores da sessão** por intervalo, trabalho e preparo, com o job de montagem que mais pesou (`pico_job`; nomes em `NOMES_JOBS`), e os piores long animation frames.
+- **`abertura`** são os quadros atrás da tela de carregamento: ficam fora do histograma, dos lentos e dos máximos.
+- **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados.
+- Também traz histograma, série no tempo, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e os últimos `teste_gpu` e `mapa_testes`.
+
+### Armadilhas do registro
+
+- **O heap não mostra coleta no celular:** sem isolamento cross-origin, que o GitHub Pages não dá, o Chrome devolve faixas em cache por minutos. Quando `dispositivo.heap` diz `quantizado`, o número da série é só ordem de grandeza. A coleta grande vem de `gc_grande`.
+- Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
+
+## Teste de GPU
+
+Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
+
+Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro de GPU. A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
+
+- **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
+- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes. Dá ms, sem o teto da tela. A sombra se redesenha inteira a cada quadro, como explorando, menos nas etapas do mapa guardado.
+- **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
+- **Programas prontos:** quadro só conta com todo programa da cena compilado (`programasProntos`); o que não fica pronto em `prontoMaxMs` é medido com aviso em `erros`.
+- **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
+- **Ler o resultado:** a coluna **faixa** dá a menor e a maior diferença bloco a bloco; larga ou cruzando o zero é ruído, como diferença de até 0,05 ms. Etapa que desliga uma otimização e deixa o quadro mais lento diz quanto ela poupa.
+- **Sinal:** no registro, `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A tabela do painel mostra a diferença e a faixa com o sinal trocado (quanto o quadro muda).
+
+**Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
+Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la.
+O programa que ela muda compila no aquecimento. O e2e conta as etapas: número novo, teste novo.
+
+Ficam de fora o passe final em si (tirá-lo quebra a imagem), a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto (há por categoria).
+
+## Mapa de testes
+
+Arquivos: `mapa_testes_view.ts`, `sim/mapa_testes.ts`
+
+Dados: `mapa_testes.json`
+
+**MAPA DE TESTES (≈5 MIN)** mede o jogo sempre no mesmo lugar, hora e clima, para comparar versões. O TESTE DE GPU sozinho depende de onde o animal está.
+
+- **Mundo de ensaio:** o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
+- **Configuração fixa:** SUB-BOSQUE do JSON e o resto dos testes no padrão do código (`leitorDoEnsaio`); escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
+- **Roteiro:** cada estação em cada clima seco, depois o percurso andando, trotando e correndo com pulos por uma troca de janela, depois as etapas do TESTE DE GPU. A tempestade vem no fim, para a água acumulada não pesar em medida seca.
+- **Medida:** o intervalo entre quadros por estação × clima, por trecho e no percurso; a soma dos passes da GPU onde houver cronômetro. Cada medição espera janela pronta e programas compilados (com teto; `sem_pronto` diz quando estourou).
+- `agua_no_chao` no começo de cada medição mostra a tempestade que chegou mais molhada.
+- A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada. No fim, ao cancelar ou com o app no fundo, volta ao save do jogador com COPIAR RESULTADO DO MAPA. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
+
+Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Hoje há estação cujo lugar não confere com o nome ([B54](../ROADMAP.md#bugs)).
+
+## Testes da versão
+
+Arquivos: `testes_versao.ts`, `sombra_teto.ts`
+
+Os botões de **TESTES DA VERSÃO** são a NITIDEZ, o SUB-BOSQUE (recarrega) e os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega. A URL vence a escolha guardada, que vence o padrão do código.
+
+- Ficam ali só os de desempenho, as escolhas visuais abertas e o que o operador ainda não viu.
+- Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
+- **SOMBRA (TESTE)** reúne SOMBRA NA GRADE, SOMBRA GUARDADA (OFF → 0,5 → 1 px) e TETO DA SOMBRA. O que cada um faz está em [render](render.md#sombra-do-sol).
+- Os padrões são as "configurações ideais de visual" do operador: nitidez cheia com FXAA NA ALTA ligado, sombra na grade, guardada com 1 px e sem teto.
+
+## Teleporte
+
+Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
+
+- **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago. O rótulo diz o achado e a distância, ou que não há.
+- A maioria procura na janela carregada. Caída e ponte são raras: sem nenhuma, o animal vai aonde a regra do mapa põe uma, e se aperta de novo.
+- **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência, sol baixo na troca de faixa.
+- Lugar novo usa regra (o mais perto que cumpre), não coordenada. Alguns hoje não levam aonde dizem ([B54](../ROADMAP.md#bugs)).
+
+## Censo de visibilidade
+
+Arquivos: `visibilidade.ts`, `visibilidade_etapas.ts`, `sombra_conferencia.ts`
+
+Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos por categoria (por estêncil, num alvo próprio), instâncias fora da vista e da tesoura da sombra, e o que cada categoria muda no mapa de sombra.
+
+- `__GALAPAGO__.visibilidade` tem `tela`, `instancias`, `sombra` e `variante`. Para as estações do mapa de testes: `node bench/visibilidade_censo.mjs` em `web/`, depois do build.
+- `categoriaDe` é a tabela única de categorias, pelo nome do objeto: serve ao censo, ao TESTE DE GPU e ao `?perf=1`. Objeto novo precisa cair nela.
+- As etapas `vis-*` medem as propostas do [estudo aberto](../estudos/visibilidade/README.md); nenhuma fica ligada no jogo.
+
+## Chaves de desempenho
+
+As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) e as duas de `ATRIBUTOS_COMPACTOS` escolhem entre dois caminhos no mesmo build. Todas ficam como estão até o operador decidir ([decisão 4](../ROADMAP.md#decisões-pendentes)).
+
+| chaves | padrão | para que ficam |
+|---|---|---|
+| `encaixeTexel`, `cacheSombra` | ligadas | botões da SOMBRA (TESTE) |
+| `sombraPresaAoMundo`, `tesouraSombra`, `corteNaTesoura`, `sombraIndexada` | ligadas | etapas da sombra |
+| `blocosSombra` | ligada | sem etapa própria: as que mexem na flora a desligam, e o censo também |
+| `caixaSombraPelaTela`, `sombraD16`, `sombraFragmentoVazio` | ligadas | etapas da sombra |
+| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento` | ligadas | botão e etapa |
+| `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
+| `cartaoAjustadoCopas` | desligada | reserva, com botão e etapa |
+| `ATRIBUTOS_COMPACTOS.ligado` | ligada | botão |
+| `ATRIBUTOS_COMPACTOS.copaT3` | desligada | botão, só com ATRIBUTOS COMPACTOS ligado; decide-se ao fechar o B53 |
+| `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
+| `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
+| `copaCaidaRala` | ligada | escolha visual (COPA CAÍDA) |
+| `aguaCausticaNova`, `aguaContornoLinha` | desligadas | escolha visual na [água](agua.md) |
