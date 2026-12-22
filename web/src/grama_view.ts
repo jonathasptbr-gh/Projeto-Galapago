@@ -10,7 +10,7 @@ import { BEIRA_COLUNAS, CARTAO_CONTORNO, mipsDaBeira, texturaBeira, texturaCarta
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
 import { PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
-import { FAIXA_JUNCO, FLOATS_FAIXA } from './sim/mapa/abrigo_junco';
+import { FAIXA_JUNCO, FLOATS_FAIXA, verticesSemCheia } from './sim/mapa/abrigo_junco';
 import { GLSL_PASSAGEM } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA } from './sim/trilha_baixa';
 import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
@@ -35,7 +35,7 @@ import { OTIM } from './otim';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { compactarGeometria } from './atributos_compactos';
 import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
-import { CHEIA_MAX } from './sim/chuva_agua';
+import { CHEIA_MAX, pesoCheia } from './sim/chuva_agua';
 import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
 
 /**
@@ -692,31 +692,61 @@ export function geometriaFaixaJunco(dados: Float32Array | undefined): THREE.Buff
   const buf = new THREE.InterleavedBuffer(dados, FLOATS_FAIXA);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0));
-  g.setAttribute('aFaixa', new THREE.InterleavedBufferAttribute(buf, 2, 3));
+  g.setAttribute('aFaixa', new THREE.InterleavedBufferAttribute(buf, 3, 3));
   g.computeBoundingBox();
   g.computeBoundingSphere();
+  // B59: na cheia o shader a sobe até isto.
+  g.boundingSphere!.radius += CHEIA_MAX;
   return g;
 }
 
-/** O material da faixa: multiplica a cor da tela (o alfa da cena fica). */
-function materialFaixaJunco(): THREE.ShaderMaterial {
+/**
+ * B59: a malha da faixa. Sem `OTIM.juncoNaCheia` ou com o rio no nível normal,
+ * só os triângulos de sempre se desenham (os da cheia vêm no fim do buffer), e
+ * a malha que só tem os da cheia some.
+ */
+export function malhaFaixaJunco(dados: Float32Array | undefined, mat: THREE.Material, cheia: { readonly value: number }): THREE.Mesh | null {
+  const geo = geometriaFaixaJunco(dados);
+  if (!dados || !geo) return null;
+  const todos = dados.length / FLOATS_FAIXA, semCheia = verticesSemCheia(dados);
+  const conta = (): number => (OTIM.juncoNaCheia && cheia.value > 0 ? todos : semCheia);
+  const malha = new THREE.Mesh(geo, mat);
+  geo.setDrawRange(0, conta());
+  // O three lê o `drawRange` depois do `onBeforeRender` da malha.
+  malha.onBeforeRender = (): void => geo.setDrawRange(0, conta());
+  Object.defineProperty(malha, 'visible', { configurable: true, get: (): boolean => conta() > 0, set: (): void => {} });
+  return malha;
+}
+
+/**
+ * O material da faixa: multiplica a cor da tela (o alfa da cena fica). B59:
+ * com `OTIM.juncoNaCheia`, sobe com `cheia` (`uBeiraCheia`) e cobre a terra
+ * que ela alaga.
+ */
+export function materialFaixaJunco(cheia: { readonly value: number }): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
     name: 'faixa-junco',
     uniforms: {
       uFaixaForca: { value: FAIXA_JUNCO.forca },
       uFaixaLargura: { value: FAIXA_JUNCO.largura },
+      uFaixaSobe: { get value(): number { return OTIM.juncoNaCheia ? cheia.value : 0; } },
+      uFaixaPeso: { get value(): number { return OTIM.juncoNaCheia ? pesoCheia(cheia.value) : 0; } },
     },
-    vertexShader: `attribute vec2 aFaixa;
-varying vec2 vFaixa;
+    vertexShader: `attribute vec3 aFaixa;
+uniform float uFaixaSobe;
+varying vec3 vFaixa;
 void main() {
   vFaixa = aFaixa;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(0.0, uFaixaSobe, 0.0), 1.0);
 }`,
     fragmentShader: `uniform float uFaixaForca;
 uniform float uFaixaLargura;
-varying vec2 vFaixa;
+uniform float uFaixaSobe;
+uniform float uFaixaPeso;
+varying vec3 vFaixa;
 void main() {
-  float f = (1.0 - smoothstep(0.0, uFaixaLargura, vFaixa.x)) * clamp(vFaixa.y, 0.0, 1.0);
+  float agua = max(clamp(vFaixa.y, 0.0, 1.0), uFaixaPeso * smoothstep(0.0, ${FAIXA_JUNCO.lamina.toFixed(3)}, vFaixa.z + uFaixaSobe));
+  float f = (1.0 - smoothstep(0.0, uFaixaLargura, vFaixa.x)) * agua;
   gl_FragColor = vec4(vec3(1.0 - uFaixaForca * f), 1.0);
 }`,
     transparent: true,
@@ -1680,7 +1710,7 @@ export function criarSistemaGrama(
   // AC9: atributos de vértice compactos (f16, int8, uint16), mesmo shader.
   const geoBeira = compactarGeometria(geometriaBeira());
   // B40: a faixa do junco na água (uma malha por chunk com junco na água).
-  const matFaixaJunco = materialFaixaJunco();
+  const matFaixaJunco = materialFaixaJunco(uniforms.uBeiraCheia as { value: number });
 
   // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.
   const geoCartoes = compactarGeometria(geometriaCartao());
@@ -1887,9 +1917,8 @@ export function criarSistemaGrama(
     };
     // B40: a faixa do junco na água do chunk, numa malha só (fora de
     // `camadas`: não é instância de grama para quem conta).
-    const geoSombra = geometriaFaixaJunco(lote.faixaJunco);
-    if (geoSombra) {
-      const sombra = new THREE.Mesh(geoSombra, matFaixaJunco);
+    const sombra = malhaFaixaJunco(lote.faixaJunco, matFaixaJunco, uniforms.uBeiraCheia as { value: number });
+    if (sombra) {
       sombra.name = 'sombra-junco';
       sombra.renderOrder = SOMBRA_JUNCO.ordem;
       sombra.castShadow = false;
@@ -1907,7 +1936,7 @@ export function criarSistemaGrama(
       beira: lote.beira ?? 0,
       dispose: (): void => {
         for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores, ...camadas.beira]) malha.dispose();
-        geoSombra?.dispose();
+        sombra?.geometry.dispose();
       },
     };
   };

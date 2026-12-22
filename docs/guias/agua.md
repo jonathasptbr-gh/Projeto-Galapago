@@ -202,7 +202,7 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 - **Lâmina da grade:** cobre poças, trecho solto e cheia. `criarPocas` monta a malha em pedaços, dentro de `ORCAMENTO_POCAS_MS` por quadro, na região da câmera.
 - **Poça sem bolha:** a profundidade desenhada segue a simulada com atraso (`relaxarProfundidade`): a poça cresce, não pipoca. `suavizarProfundidade` só arredonda a beira.
 - Na troca de janela a malha da grade sai inteira num quadro só. Editar o relevo recomeça a obra; mudar a região da câmera, no máximo uma vez por obra.
-- **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio.
+- **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio. No começo dela, a terra alagada junto do rio sai transparente; **BEIRA DA CHEIA** (`aguaBeiraDaCheia`, desligada; [B59](../ROADMAP.md#bugs)) a cobre em qualquer nível, da subida até a margem secar (`coberturaNaCheia`).
 - **Lama:** onde o chão tem casca de lama, as duas lâminas sobem o mesmo tanto mais `FOLGA_LAMA_AGUA`. A conta repete a de `relevo_view.ts`: mudar uma pede mudar a outra.
 - **Ordem:** lâmina fixa, da grade e, por cima, a faixa do junco.
 
@@ -324,7 +324,7 @@ A água ao longo do junco escurece numa faixa (`FAIXA_JUNCO`), que liga a toucei
 
 ![Beira de junco sem e com a faixa de abrigo](../estudos/juncos/faixa_b40_antes_depois.jpg)
 
-**Armadilha:** na cheia a faixa segue o rio de sempre e aparece cortada dentro da água nova ([B59](../ROADMAP.md#bugs)).
+**Armadilha:** na cheia a faixa segue o rio de sempre e aparece cortada dentro da água nova. Com **SOMBRA DO JUNCO NA CHEIA** (`juncoNaCheia`, desligada; [B59](../ROADMAP.md#bugs)), sobe com o nível e cobre a terra alagada.
 
 ## Beira viva
 

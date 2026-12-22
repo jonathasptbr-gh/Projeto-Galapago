@@ -162,6 +162,18 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => BAIXADA.encaixada, escrever: (_a, on) => { BAIXADA.encaixada = on; },
     recarrega: true,
   },
+  {
+    // B59: a terra alagada junto do rio coberta desde o começo da cheia; vale na próxima malha das poças.
+    botao: 'testeBeiraCheia', nome: 'BEIRA DA CHEIA', param: 'beiraCheia', chave: 'galapago-teste-beira-cheia-b59',
+    ler: () => OTIM.aguaBeiraDaCheia, escrever: (_a, on) => { OTIM.aguaBeiraDaCheia = on; },
+    sim: 'NOVA', nao: 'ATUAL',
+  },
+  {
+    // B59: a faixa escura do junco acompanha a água da cheia; troca ao vivo.
+    botao: 'testeJuncoCheia', nome: 'SOMBRA DO JUNCO NA CHEIA', param: 'juncoCheia', chave: 'galapago-teste-junco-cheia-b59',
+    ler: () => OTIM.juncoNaCheia, escrever: (_a, on) => { OTIM.juncoNaCheia = on; },
+    sim: 'NOVA', nao: 'ATUAL',
+  },
 ];
 
 /**

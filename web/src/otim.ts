@@ -242,6 +242,18 @@ export const OTIM = {
    */
   aguaContornoLinha: false,
   /**
+   * B59 [escolha, desligada] [decisão: B59]: BEIRA DA CHEIA — no começo da
+   * cheia a terra alagada junto do rio já nasce coberta de água
+   * (`sim/agua_poca.coberturaNaCheia`) e, na vazante, segue coberta até secar,
+   * sem a faixa de lama entre as duas.
+   */
+  aguaBeiraDaCheia: false,
+  /**
+   * B59 [escolha, desligada] [decisão: B59]: SOMBRA DO JUNCO NA CHEIA — a faixa
+   * escura do junco sobe com o nível e cobre a terra alagada (`grama_view`).
+   */
+  juncoNaCheia: false,
+  /**
    * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
    * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças

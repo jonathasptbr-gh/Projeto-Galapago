@@ -132,7 +132,7 @@ export interface LoteGrama {
   aguaBeira?: Float32Array;
   /**
    * B40: a faixa escura da água ao longo da touceira de junco do chunk
-   * (`sim/mapa/abrigo_junco.faixaDoJunco`: triângulos soltos, 5 números por
+   * (`sim/mapa/abrigo_junco.faixaDoJunco`: triângulos soltos, 6 números por
    * vértice). Ausente sem junco com água perto.
    */
   faixaJunco?: Float32Array;

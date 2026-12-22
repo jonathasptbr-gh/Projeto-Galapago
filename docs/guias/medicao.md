@@ -120,4 +120,4 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
 | `copaCaidaRala` | ligada | escolha visual (COPA CAÍDA) |
-| `aguaCausticaNova`, `aguaContornoLinha` | desligadas | escolha visual na [água](agua.md) |
+| `aguaCausticaNova`, `aguaContornoLinha`, `aguaBeiraDaCheia`, `juncoNaCheia` | desligadas | escolha visual na [água](agua.md) |

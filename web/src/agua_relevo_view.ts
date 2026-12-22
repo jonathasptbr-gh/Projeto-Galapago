@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import type { Agua } from './sim/agua';
 import { alturaChao } from './sim/mapa/altura_jogo';
 import type { MapaGerado } from './sim/mapa/janela';
-import { RESOLUCAO_RELEVO, aguaFixaEm, type AguaFixa } from './sim/mapa/relevo';
+import { RESOLUCAO_RELEVO, aguaComBordaEm, aguaFixaEm, type AguaFixa } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
@@ -34,7 +34,7 @@ import { clamp01 } from './sim/rng';
 import { OTIM } from './otim';
 import { comChavesDaAgua, definesDaAgua, texturaDaCaustica } from './agua_medicao';
 import { LACO_ANTIGO_HOJE, LACO_ANTIGO_LINHA } from './agua_contorno_linha';
-import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
+import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
 import { fluxoVisual, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA,
@@ -1186,6 +1186,8 @@ interface VerticeFixo {
   /** `undefined` = ainda não consultado (só se consulta perto da água fixa). */
   fixa?: AguaFixa | null;
   fixaPerto?: boolean;
+  /** Distância com sinal até a beira da água fixa (positiva dentro). */
+  borda?: number;
   fluxoFixo?: readonly [number, number, number, number];
 }
 const verticesFixos = new WeakMap<MapaGerado, { selos: number; relevo: unknown; tabela: Map<number, VerticeFixo> }>();
@@ -1312,6 +1314,10 @@ export function* obraGeometriaPocas(
   // (`peso` 1: toma a superfície inteira; a lâmina fixa esmaece por baixo).
   const sobe = agua.sobeCheia;
   const pesoCh = pesoCheia(sobe);
+  // B59: com a escolha ligada, a terra molhada fora do contorno do rio fica coberta em
+  // qualquer nível (`coberturaNaCheia`): a água da cheia ainda está na margem depois que
+  // ele volta ao normal, e uma regra presa a `sobe` abriria o barranco de uma vez.
+  const beiraJa = OTIM.aguaBeiraDaCheia;
   const bolsao = agua.bolsao;
   // Cada vértice consulta quatro células: a resposta vale a obra inteira (0 =
   // ainda não consultada, 1 = seca, 2 = molhada).
@@ -1328,7 +1334,7 @@ export function* obraGeometriaPocas(
   };
   // A7f: perto do rio/lago da cheia a beira segue o plano do nível (ver
   // `profundidadeCheia`); a zona sai dos rios da cheia a cada malha (barato).
-  const zonaCheia = pesoCh > 0
+  const zonaCheia = pesoCh > 0 || beiraJa
     ? zonaDaCheia(agua.rioDeCheia, (i) => agua.chao[i] + (agua.rios.get(i) ?? 0), largura, altura)
     : null;
 
@@ -1348,8 +1354,11 @@ export function* obraGeometriaPocas(
       for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx, nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= largura || nz >= altura) continue;
-        if (agua.rios.has(nz * largura + nx) && !molhada(nx, nz)) continue;
-        celulas.add(nz * largura + nx);
+        // B59: com a BEIRA, a célula de rio vizinha entra seca: a terra dela fora do contorno
+        // completa a margem (sem ela, a lâmina coberta acabava em dentes de uma célula).
+        const j = nz * largura + nx;
+        if (agua.rios.has(j) && !molhada(nx, nz) && !(beiraJa && agua.rioDeCheia.has(j))) continue;
+        celulas.add(j);
       }
     }
   }
@@ -1431,7 +1440,9 @@ export function* obraGeometriaPocas(
     // sumir por baixo dela sem desenhar linha d'água por cima do lago.
     const consulta = amostraRio || vizinhoFixo || influencia > 0;
     if (consulta && est.fixa === undefined) {
-      est.fixa = aguaFixaEm(wx, wz, mapa.semente);
+      const { agua: aguaAqui, borda } = aguaComBordaEm(wx, wz, mapa.semente);
+      est.fixa = aguaAqui;
+      est.borda = borda;
       // A lâmina fixa também desenha o vértice seco vizinho da água dela (herda o
       // nível): ali a cobertura da grade é a complementar, não a cheia.
       let perto = !!est.fixa;
@@ -1465,7 +1476,7 @@ export function* obraGeometriaPocas(
     // O piso vale na zona inteira, também no vértice seco do anel: o triângulo
     // que atravessa a beira não mergulha sob a casca entre os vértices.
     const pesoBeira = naZona ? pesoCh : 0;
-    const piso = chao + PELICULA + (BEIRA_CHEIA - PELICULA) * pesoBeira;
+    const piso = chao + PELICULA + (BEIRA_CHEIA - PELICULA) * (naZona && beiraJa ? 1 : pesoBeira);
     // B1: a altura usa só a água acima das microdepressões (sem elas, a mesma).
     let nivelAlto = nivelPlano, profAlta = Math.max(profAqui, pocaPlana);
     if (guardada > 0 && pesoNivel > 0) {
@@ -1483,7 +1494,7 @@ export function* obraGeometriaPocas(
     // A7: a cobertura é a da lâmina fixa (cheia até a linha d'água, que sai da
     // margem); só a faixa solta esmaece, complementar à malha fixa. A cor usa a
     // mesma reta rasa→funda dos lagos (satura em 0,6 u).
-    const c = mistura;
+    const c = beiraJa ? coberturaNaCheia(mistura, est.borda ?? -Infinity) : mistura;
     cor.copy(RASA).lerp(FUNDA, Math.min(1, profVisual / 0.6));
     // Fluxo da grade (vazão ÷ profundidade) e, na faixa, o do rio fixo.
     const grade = pesoNivel > 0

@@ -17,6 +17,7 @@ import { smoothstep } from './ruido';
 import { CARTAO_JUNCO, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { chaveInteira } from '../vec';
+import { CHEIA_MAX } from '../chuva_agua';
 import { aguaComBordaEm, alturaProcedural, juncosDaBeiraDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 
 export const FAIXA_JUNCO = {
@@ -38,8 +39,8 @@ export const FAIXA_JUNCO = {
   sobreAgua: 0.015,
 } as const;
 
-/** Floats por vértice da malha da faixa: x, y, z, distância ao pé, água (0–1). */
-export const FLOATS_FAIXA = 5;
+/** Floats por vértice da malha da faixa: x, y, z, distância ao pé, água (0–1), coluna (nível − chão, negativa no seco). */
+export const FLOATS_FAIXA = 6;
 
 /** Um pé de junco com água em volta: posição e nível. */
 export interface PeJunco {
@@ -209,13 +210,15 @@ export function aguaCobre(chao: number, nivel: number): number {
 
 /**
  * A malha da faixa do quadrado [x0, x0+lado]²: triângulos soltos,
- * `FLOATS_FAIXA` por vértice (x, y, z, d, água). Só as células com algum
- * vértice perto de junco E com água; `undefined` sem nenhuma. O y é o nível
- * da água (+ `sobreAgua`); no seco, o nível do pé mais perto (a água 0 apaga
- * a faixa ali e o chão por cima a esconde).
+ * `FLOATS_FAIXA` por vértice (x, y, z, d, água, coluna). Só as células com
+ * algum vértice perto de junco E com água; `undefined` sem nenhuma. O y é o
+ * nível da água (+ `sobreAgua`); no seco, o nível do pé mais perto (a água 0
+ * apaga a faixa ali e o chão por cima a esconde). B59: com `chaoSeco`, os
+ * triângulos que só a cheia alcança vêm no fim (`verticesSemCheia`).
  */
 export function faixaDoJunco(
   pes: readonly PeJunco[], x0: number, z0: number, lado: number, agua: AguaNoPonto,
+  chaoSeco?: (x: number, z: number) => number,
 ): Float32Array | undefined {
   if (!pes.length) return undefined;
   const F = FAIXA_JUNCO;
@@ -223,6 +226,7 @@ export function faixaDoJunco(
   const perto = new PertoDoJunco(pes, F.alcance);
   const nv = (n + 1) * (n + 1);
   const vx = new Float32Array(nv * FLOATS_FAIXA);
+  /** 1 = tem água; 2 = só a cheia alcança. */
   const util = new Uint8Array(nv);
   let algum = false;
   for (let k = 0; k <= n; k++) {
@@ -242,8 +246,10 @@ export function faixaDoJunco(
       const m = a ? aguaCobre(a.chao, a.nivel) : 0;
       vx[o + 1] = (m > 0 && a ? a.nivel : pe.agua) + F.sobreAgua;
       vx[o + 4] = m;
-      if (m > 0 && d < F.alcance) {
-        util[v] = 1;
+      const coluna = a ? a.nivel - a.chao : chaoSeco ? pe.agua - chaoSeco(x, z) : -1;
+      vx[o + 5] = Math.max(-1, coluna);
+      if (d < F.alcance && (m > 0 || (chaoSeco && coluna + CHEIA_MAX > 0))) {
+        util[v] = m > 0 ? 1 : 2;
         algum = true;
       }
     }
@@ -252,21 +258,31 @@ export function faixaDoJunco(
   const tri: number[] = [];
   const poe = (v: number, y: number): void => {
     const o = v * FLOATS_FAIXA;
-    tri.push(vx[o], Number.isFinite(vx[o + 1]) ? vx[o + 1] : y, vx[o + 2], vx[o + 3], vx[o + 4]);
+    tri.push(vx[o], Number.isFinite(vx[o + 1]) ? vx[o + 1] : y, vx[o + 2], vx[o + 3], vx[o + 4], vx[o + 5]);
   };
-  for (let k = 0; k < n; k++) {
+  // Os da cheia (2) ficam depois de todos os de sempre (1).
+  for (const vez of [1, 2]) for (let k = 0; k < n; k++) {
     for (let i = 0; i < n; i++) {
       const a = k * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
-      if (!(util[a] | util[b] | util[c] | util[d])) continue;
+      const usa = (...vs: number[]): boolean => (vs.some((v) => util[v] === 1) ? 1 : vs.some((v) => util[v]) ? 2 : 0) === vez;
       // O vértice sem pé perto (d = alcance, água 0) herda o y da célula.
       let y = Number.NaN;
-      for (const v of [a, b, c, d]) if (util[v]) { y = vx[v * FLOATS_FAIXA + 1]; break; }
+      for (const v of [a, b, c, d]) if (vez === 1 ? util[v] === 1 : util[v]) { y = vx[v * FLOATS_FAIXA + 1]; break; }
       // Cada triângulo só com algum vértice útil (o outro fica de fora).
-      if (util[a] | util[c] | util[b]) for (const v of [a, c, b]) poe(v, y);
-      if (util[b] | util[c] | util[d]) for (const v of [b, c, d]) poe(v, y);
+      if (usa(a, c, b)) for (const v of [a, c, b]) poe(v, y);
+      if (usa(b, c, d)) for (const v of [b, c, d]) poe(v, y);
     }
   }
   return Float32Array.from(tri);
+}
+
+/** B59: quantos vértices da malha vêm antes dos triângulos que só a cheia alcança (nenhum vértice com água perto do junco). */
+export function verticesSemCheia(faixa: Float32Array): number {
+  const F = FLOATS_FAIXA;
+  const comAgua = (o: number): boolean => faixa[o + 4] > 0 && faixa[o + 3] < FAIXA_JUNCO.alcance;
+  let o = 0;
+  while (o < faixa.length && (comAgua(o) || comAgua(o + F) || comAgua(o + 2 * F))) o += 3 * F;
+  return o / F;
 }
 
 /** A faixa do chunk (cx, cz): os pés da área com a folga do alcance e a água do jogo. */
@@ -274,5 +290,5 @@ export function faixaDoJuncoNoChunk(cx: number, cz: number, semente: number, pes
   const L = TAMANHO_CHUNK;
   const x0 = cx * L, z0 = cz * L;
   const lista = pes ?? pesDeJuncoNaArea(x0, z0, x0 + L, z0 + L, semente, FAIXA_JUNCO.alcance);
-  return faixaDoJunco(lista, x0, z0, L, aguaDoJogo(semente));
+  return faixaDoJunco(lista, x0, z0, L, aguaDoJogo(semente), (x, z) => alturaProcedural(x, z, semente));
 }
