@@ -1,5 +1,5 @@
 /**
- * MONTANHA (M0 [decisão: M0]): a primeira montanha do mundo, crua, somada ao
+ * MONTANHA (M0 [decisão: Montanha crua (M0)]): a primeira montanha do mundo, crua, somada ao
  * relevo antes da hidrografia (`relevo.baseJogo`): os rios já são traçados
  * sobre o chão levantado. Só existe com a opção ligada (⚙ › TESTES DA VERSÃO);
  * desligada, tudo aqui é zero e o mundo é o de sempre.
@@ -31,6 +31,9 @@ const RAIO_NUCLEO = 130;
 const ALTURA_NUCLEO = 33;
 /** Bacias (células da grade) em volta da do início que a montanha não toca. */
 const ANEL_INICIO = 1;
+/** Folga (u) entre o disco e essas bacias, e em quantos pontos da borda ela é conferida (um a cada ~7 u). */
+const FOLGA_INICIO = 6;
+const PONTOS_DA_BORDA = 384;
 /** Até quantas células da grade se procura o lugar. */
 const BUSCA = 6;
 
@@ -70,14 +73,14 @@ function longeDoInicio(x: number, z: number, gx0: number, gz0: number, semente: 
     const b = baciaEm(px, pz, semente);
     return Math.abs(b.gx - gx0) <= ANEL_INICIO && Math.abs(b.gz - gz0) <= ANEL_INICIO;
   };
-  for (let i = 0; i < 96; i++) {
-    const a = (i / 96) * Math.PI * 2;
-    if (dentro(x + (RAIO_MACICO + 4) * Math.cos(a), z + (RAIO_MACICO + 4) * Math.sin(a))) return false;
+  for (let i = 0; i < PONTOS_DA_BORDA; i++) {
+    const a = (i / PONTOS_DA_BORDA) * Math.PI * 2;
+    if (dentro(x + (RAIO_MACICO + FOLGA_INICIO) * Math.cos(a), z + (RAIO_MACICO + FOLGA_INICIO) * Math.sin(a))) return false;
   }
   for (let gz = gz0 - ANEL_INICIO; gz <= gz0 + ANEL_INICIO; gz++) {
     for (let gx = gx0 - ANEL_INICIO; gx <= gx0 + ANEL_INICIO; gx++) {
       const [sx, sz] = sitioBacia(gx, gz, semente);
-      if (Math.hypot(sx - x, sz - z) < RAIO_MACICO + 4) return false;
+      if (Math.hypot(sx - x, sz - z) < RAIO_MACICO + FOLGA_INICIO) return false;
     }
   }
   return true;
@@ -246,7 +249,7 @@ export function pesoDaMontanha(x: number, z: number, semente: number): number {
 }
 
 /** Altura (u) do chão em que a serra começa e em que ela toma tudo, na montanha. */
-const SERRA_DA_MONTANHA: readonly [number, number] = [15, 26];
+export const SERRA_DA_MONTANHA: readonly [number, number] = [15, 26];
 /** Inclinação (graus) em que a rocha começa a aparecer e em que ela toma o chão. */
 const ROCHA_INCLINADA: readonly [number, number] = [30, 40];
 /** Altura (u) do chão a partir da qual nenhuma árvore nasce na montanha. */
@@ -264,4 +267,12 @@ export function bordaDaMontanha(bordaH: number, ruido: number, peso: number, alt
     + 0.18 * clamp01((altura - SERRA_DA_MONTANHA[0]) / (SERRA_DA_MONTANHA[1] - SERRA_DA_MONTANHA[0])) + 3 * ruido;
   const rocha = 0.45 + 0.21 * smoothstep(ROCHA_INCLINADA[0], ROCHA_INCLINADA[1], graus) + ruido;
   return bordaH + peso * (Math.max(sobe, rocha) - bordaH);
+}
+
+/** Algum ponto da linha (x, z intercalados) cai no disco da montanha? Com a opção desligada, nunca. */
+export function tocaMontanha(pontos: Float64Array, semente: number): boolean {
+  if (!MONTANHA.ligada) return false;
+  const m = primeiraMontanha(semente);
+  for (let i = 0; i < pontos.length; i += 2) if (Math.hypot(pontos[i] - m.x, pontos[i + 1] - m.z) < RAIO_MACICO) return true;
+  return false;
 }

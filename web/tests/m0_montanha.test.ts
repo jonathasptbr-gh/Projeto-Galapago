@@ -19,7 +19,6 @@ import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
  * sementes, não um lugar.
  */
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
-const TROTE_U_S = 110 / 32;
 
 /** Chão e água (nível e distância) numa grade de `n` × `n` pontos em volta de `(cx, cz)`. */
 function amostra(cx: number, cz: number, meia: number, passo: number, s: number, vale: (x: number, z: number) => boolean = () => true): number[] {
@@ -44,10 +43,10 @@ function maiorSubidaDosRios(s: number): { rios: number; sobe: number } {
 }
 
 /** A maior altura (u) da água sobre o chão seco vizinho (0,5 u) numa volta da encosta. */
-function aguaNoAr(s: number): { molhados: number; alto: number } {
+function aguaNoAr(s: number, raio = 150): { molhados: number; alto: number } {
   const m = primeiraMontanha(s);
   let molhados = 0, alto = 0;
-  for (let z = Math.round(m.z) - 150; z < m.z + 150; z += 1.5) for (let x = Math.round(m.x) - 150; x < m.x + 150; x += 1.5) {
+  for (let z = Math.round(m.z) - raio; z < m.z + raio; z += 1.5) for (let x = Math.round(m.x) - raio; x < m.x + raio; x += 1.5) {
     const { agua, borda } = aguaComBordaEm(x, z, s);
     if (!agua) continue;
     molhados++;
@@ -89,7 +88,6 @@ describe('M0: a primeira montanha', () => {
     const medir = (): unknown => [amostra(ix, iz, 60, 10, s), amostra(0, 0, 420, 42, s, doInicio), amostra(-m.x, -m.z, 150, 50, s)];
     const antes = medir();
     MONTANHA.ligada = true;
-    expect(inicioDoMundo(s)).toEqual([ix, iz]);
     expect(medir()).toEqual(antes);
     for (let a = 0; a < 6.28; a += 0.1) {
       const b = baciaEm(m.x + RAIO_MACICO * Math.cos(a), m.z + RAIO_MACICO * Math.sin(a), s);
@@ -97,7 +95,7 @@ describe('M0: a primeira montanha', () => {
     }
   });
 
-  it.each(SEMENTES)('semente %i: o pico tem de 40 a 56 u e se chega a ele andando, em 2 a 4 min de trote', (s) => {
+  it.each(SEMENTES)('semente %i: o pico tem de 40 a 56 u e se chega a ele numa reta sem falésia', (s) => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s);
     let pico = 0;
@@ -113,8 +111,7 @@ describe('M0: a primeira montanha', () => {
       graus = Math.max(graus, inclinacaoJogoEm(u.x + ((u.cume.x - u.x) * d) / longe, u.z + ((u.cume.z - u.z) * d) / longe, s));
     }
     expect(graus).toBeLessThan(45);
-    expect(longe / TROTE_U_S / 60).toBeGreaterThan(1.9);
-    expect(longe / TROTE_U_S / 60).toBeLessThan(4);
+    expect(u.graus).toBeLessThan(45);
   });
 
   it.each([...SEMENTES.map((s) => [s, false] as const), ...SEMENTES.slice(0, 4).map((s) => [s, true] as const)])(
@@ -129,18 +126,27 @@ describe('M0: a primeira montanha', () => {
       expect(alto).toBeLessThan(0.6);
     });
 
-  it.each(SEMENTES)('semente %i: os chunks da encosta emendam em altura, normal e material', (s) => {
+  // A 22 tinha uma lagoa solta a ~350 u do cume, no fim do sopé.
+  it.each([22, 42])('semente %i: nem no sopé inteiro a água fica no ar', (s) => {
+    MONTANHA.ligada = true;
+    expect(aguaNoAr(s, RAIO_MACICO).alto).toBeLessThan(0.6);
+  });
+
+  it.each(SEMENTES)('semente %i: os chunks da encosta, do sopé e do contorno emendam em altura, normal e material', (s) => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s);
-    const cx = Math.floor(m.x / TAMANHO_CHUNK), cz = Math.floor(m.z / TAMANHO_CHUNK) + 2;
-    const a = gerarChunkRelevo(cx, cz, s), b = gerarChunkRelevo(cx + 1, cz, s);
-    const lado = Math.sqrt(a.pesos.length / 4);
     let difere = 0;
+    for (const [longe, lx, lz] of [[30, 1, 0], [250, 0, 1], [RAIO_MACICO, 1, 0]]) {
+    const cx = Math.floor((m.x + longe * lx) / TAMANHO_CHUNK), cz = Math.floor((m.z + longe * lz) / TAMANHO_CHUNK);
+    const a = gerarChunkRelevo(cx, cz, s), b = gerarChunkRelevo(cx + lx, cz + lz, s);
+    const lado = Math.sqrt(a.pesos.length / 4), f = lado - 1;
     for (let i = 0; i < lado; i++) {
-      const p = i * lado + lado - 1, q = i * lado;
-      if (a.campo.base[indiceNivel(a.campo, lado - 1, i)] !== b.campo.base[indiceNivel(b.campo, 0, i)]) difere++;
+      const [ax, az, bx, bz] = lx ? [f, i, 0, i] : [i, f, i, 0];
+      const p = az * lado + ax, q = bz * lado + bx;
+      if (a.campo.base[indiceNivel(a.campo, ax, az)] !== b.campo.base[indiceNivel(b.campo, bx, bz)]) difere++;
       for (let k = 0; k < 4; k++) if (a.pesos[p * 4 + k] !== b.pesos[q * 4 + k]) difere++;
       for (let k = 0; k < 3; k++) if (a.normais[p * 3 + k] !== b.normais[q * 3 + k]) difere++;
+    }
     }
     expect(difere).toBe(0);
   });

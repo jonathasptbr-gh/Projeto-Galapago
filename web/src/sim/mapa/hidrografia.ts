@@ -22,7 +22,7 @@ import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { chaveInteira } from '../vec';
-import { chaveDoMundo, pesoDaMontanha } from './montanha';
+import { MONTANHA, chaveDoMundo, pesoDaMontanha, tocaMontanha } from './montanha';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -650,6 +650,17 @@ function lagoasDaPlanicie(
  * recarrega o jogo, e o Worker recebe o mesmo valor quando nasce.
  */
 export const BAIXADA = { encaixada: false };
+
+/** M0: por bacia, se algum rio dela passa na montanha. */
+const BACIA_NA_MONTANHA = new WeakMap<Bacia, boolean>();
+/** As baixadas da bacia são encaixadas? Pela opção, e sempre na bacia de um rio da montanha: ele desce mais, e a lagoa solta ficaria no ar. */
+function encaixada(b: Bacia, semente: number): boolean {
+  if (BAIXADA.encaixada) return true;
+  if (!MONTANHA.ligada) return false;
+  let v = BACIA_NA_MONTANHA.get(b);
+  if (v === undefined) BACIA_NA_MONTANHA.set(b, v = b.rios.some((r) => tocaMontanha(r.pontos, semente)));
+  return v;
+}
 /** B60: queda do nível do rio (u) que já põe o ponto fora da lagoa de cima. */
 const DESCIDA_LAGOA = 0.03;
 /** B60: descida do aterro de cima sobre o de baixo, por u de diferença entre as distâncias (até o dobro disto de inclinação). */
@@ -3008,7 +3019,7 @@ function calcularAguaEm(
   for (const b of bacias) {
     for (const rr of b.rios) {
       if (!rr.passagens.length || !naCaixa(rr.caixa, x, z, x, z)) continue;
-      if (BAIXADA.encaixada) {
+      if (encaixada(b, semente)) {
         const e = baixadasEncaixadas(rr, x, z, original, semente, base);
         cava = Math.min(cava, e.cava);
         if (e.contorno > -Infinity) borda = maxSuave(borda, e.contorno, UNIAO);
@@ -3050,7 +3061,7 @@ function calcularAguaEm(
     borda = maxSuave(borda, cLago, UNIAO);
     if (noAlcanceDoLago(b, r)) {
       // B60: o alcance do lago não desfaz o aterro da baixada.
-      const g = chaoDoLago(b, x, z, cLago, BAIXADA.encaixada ? solo : original, semente, base);
+      const g = chaoDoLago(b, x, z, cLago, encaixada(b, semente) ? solo : original, semente, base);
       if (g < chao) chao = g;
       else if (cLago <= 0 && g > original) {
         // Terra fora da água nunca abaixo do nível: a baixada rente ao lago e

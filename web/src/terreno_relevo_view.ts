@@ -505,14 +505,14 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
 /**
  * M0 (só com a MONTANHA ligada): a rocha da encosta, em camadas de ~1 u de
  * altura. As camadas seguem a curva de nível: na câmera de cima são elas que
- * mostram que o chão sobe, e quanto. Fora da beira, que tem a laje dela.
+ * mostram que o chão sobe, e quanto. Some perto da água, onde manda a beira.
  */
 const ROCHA_MONTANHA = `corBioma *= luzBioma;
         {
           float mtG1 = texture2D(tDetalhe, vChaoXZ * 0.55 + vec2(0.17, 0.83)).r;
           float mtG2 = texture2D(tDetalhe, vChaoXZ * 1.9 + vec2(0.61, 0.29)).r;
           float mtRocha = (1.0 - smoothstep(${Math.cos((27 * Math.PI) / 180).toFixed(4)}, ${Math.cos((17 * Math.PI) / 180).toFixed(4)},
-            normalize(vChaoNormal).y + (rb1 - 0.5) * 0.06)) * (1.0 - step(0.001, vBeiraAgua));
+            normalize(vChaoNormal).y + (rb1 - 0.5) * 0.06)) * (1.0 - smoothstep(0.0, 0.4, vBeiraAgua));
           float mtY = vChaoY + (rb1 - 0.5) * 1.4 + (mtG1 - 0.5) * 0.4;
           float mtCamada = smoothstep(0.2, 0.8, 0.5 + 0.3 * cos(mtY * 5.7) + 0.3 * cos(mtY * 2.3 + 1.0));
           float mtFenda = 1.0 - smoothstep(0.0, 0.05, abs(mtG1 - 0.5));

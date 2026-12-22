@@ -12,7 +12,7 @@
 import { SEMENTE_MUNDO, elevacao, pesosBioma, rotuloBioma, ruidoBordaH, umidade } from './campo';
 import type { AguaHabitat, Bioma } from './campo';
 import { inclinacaoJogoEm } from './altura_jogo';
-import { bordaDaMontanha, pesoDaMontanha } from './montanha';
+import { SERRA_DA_MONTANHA, bordaDaMontanha, pesoDaMontanha } from './montanha';
 import { alturaProcedural, hidroDoRelevo } from './relevo';
 
 /** Água do habitat no centro da célula `(x, z)`. */
@@ -40,7 +40,10 @@ export function pesosHabitat(
   if (peso > 0) {
     // M0: na montanha a serra segue a altura e a inclinação do chão.
     const ruido = ruidoBordaH(x, z, semente);
-    borda = bordaDaMontanha(alt + ruido, ruido, peso, alturaProcedural(x + 0.5, z + 0.5, semente), inclinacaoJogoEm(x + 0.5, z + 0.5, semente));
+    const altura = alturaProcedural(x + 0.5, z + 0.5, semente);
+    // Do alto da faixa para cima já é tudo serra: a inclinação (3 amostras) não muda nada.
+    const graus = altura >= SERRA_DA_MONTANHA[1] ? 0 : inclinacaoJogoEm(x + 0.5, z + 0.5, semente);
+    borda = bordaDaMontanha(alt + ruido, ruido, peso, altura, graus);
   }
   return pesosBioma(x, z, alt, umi, borda, ub, semente, aguaDaCelula(x, z, semente));
 }

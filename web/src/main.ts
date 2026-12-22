@@ -2536,12 +2536,17 @@ document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
     b.textContent = 'MONTANHA: LIGUE EM TESTES DA VERSÃO';
     return;
   }
-  const s = subidaDaMontanha(mapaJanela.semente);
-  const dx = s.cume.x - s.x, dz = s.cume.z - s.z;
-  porNoPonto(s.x, s.z);
-  corpo.olhar = v2(dx / Math.hypot(dx, dz), dz / Math.hypot(dx, dz));
-  rig.yaw = Math.atan2(-dx, -dz);
-  b.textContent = `MONTANHA: PICO EM FRENTE, A ${Math.round(Math.hypot(dx, dz))} M`;
+  // É longe (centenas de metros): a conta e as janelas no caminho levam segundos, e o rótulo avisa antes.
+  b.textContent = 'MONTANHA: LEVANDO…';
+  setTimeout(() => {
+    if (!corpo || !mapaJanela) return;
+    const s = subidaDaMontanha(mapaJanela.semente);
+    const dx = s.cume.x - s.x, dz = s.cume.z - s.z;
+    porNoPonto(s.x, s.z);
+    corpo.olhar = v2(dx / Math.hypot(dx, dz), dz / Math.hypot(dx, dz));
+    rig.yaw = Math.atan2(-dx, -dz);
+    b.textContent = `MONTANHA: PICO EM FRENTE, A ${Math.round(Math.hypot(dx, dz))} M (O CHÃO LEVA ALGUNS SEGUNDOS)`;
+  }, 60);
 });
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com

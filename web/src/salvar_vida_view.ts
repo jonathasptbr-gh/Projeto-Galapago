@@ -78,7 +78,13 @@ export function ligarSalvarVida(o: {
   }
   if (conferir) mostrarConferencia(o.restaurada ? resumoDaVida(o.restaurada, o.nomeFase()) : 'NADA VOLTOU: VIDA NOVA');
 
+  const avisarSoLeitura = (): void => mostrarConferencia('COM A MONTANHA LIGADA, A VIDA SALVA FICA GUARDADA:\nNÃO SE LÊ, NÃO SE GRAVA E NÃO SE APAGA');
+
   document.getElementById('vidaRecarregar')?.addEventListener('click', () => {
+    if (o.soLeitura) {
+      avisarSoLeitura();
+      return;
+    }
     gravar();
     try {
       s?.setItem(CHAVE_CONFERIR, '1');
@@ -89,9 +95,13 @@ export function ligarSalvarVida(o: {
   });
   const apagarBtn = document.getElementById('vidaApagar') as HTMLButtonElement | null;
   apagarBtn?.addEventListener('click', () => {
+    if (o.soLeitura) {
+      avisarSoLeitura();
+      return;
+    }
     if (!confirm('Apagar a vida salva e recomeçar como bola de pelo?')) return;
     desligado = true;
-    if (!o.soLeitura) apagarVidaGuardada();
+    apagarVidaGuardada();
     location.replace(o.urlNova());
   });
   return { gravar };

@@ -57,7 +57,7 @@ describe('M0: subir a montanha', () => {
     const r = subir(s);
     expect(r.falta).toBeLessThan(3);
     expect(r.degraus).toBe(0);
-    expect(r.segundos).toBeGreaterThan(115);
+    expect(r.segundos).toBeGreaterThan(120);
     expect(r.segundos).toBeLessThan(240);
   });
 });
