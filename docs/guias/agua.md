@@ -1007,7 +1007,9 @@ mudam):
   `planejarFlora`, itens com `margem`): pedras meio dentro d'água, mais na
   curva de fora e na correnteza; seixos miúdos na praia; plantas baixas de
   beira; no olho d'água, anel de 6–8 pedras (sem fechar a saída), plantas
-  baixas dentro e samambaias em volta. As pedras na água ganham os anéis de
+  baixas dentro e samambaias em volta. O que passa de 0,15 de escala projeta
+  sombra; o seixo menor, não (a mesma malha de pedra vira dois grupos no chunk
+  que tem os dois). As pedras na água ganham os anéis de
   obstáculo da A5. Desliga com o sub-bosque (`densidadeSubBosque` 0).
 - **Grama sem degrau:** `pertoDaAguaNaArea` (grama_chunk) amostra o contorno
   analítico numa grade de 1 u; abaixo de 0,3 do tamanho o fio sai (senão

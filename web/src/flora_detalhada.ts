@@ -1236,7 +1236,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
 
   /**
    * O plano já em buffers (do Worker, ou do `floraTipada` aqui) vira um
-   * `InstancedMesh` por malha, na ordem alfabética (determinístico e fácil de
+   * `InstancedMesh` por malha e sombra, na ordem alfabética (determinístico e fácil de
    * ler no `children` do grupo no smoke). Só cópia de buffer: as matrizes já
    * vêm compostas.
    */

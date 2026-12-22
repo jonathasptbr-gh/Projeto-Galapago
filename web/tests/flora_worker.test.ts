@@ -62,10 +62,16 @@ function chunksDeFloresta(quantos: number): Array<[number, number]> {
     .map((e) => e.c);
 }
 
-/** Matrizes e cores esperadas, pelo three, na ordem do `montar` (malha → item). */
+/** O grupo de uma malha: a sombra faz parte dele (a pedra da margem tem as duas). */
+const chaveDoGrupo = (malha: string, sombra: boolean): string => `${malha}|${sombra}`;
+
+/** Matrizes e cores esperadas, pelo three, na ordem do `montar` (malha e sombra → item). */
 function esperadoPeloThree(plano: PlanoFlora): Map<string, { m: Float32Array; c: Float32Array }> {
   const porMalha = new Map<string, PlanoFlora['itens']>();
-  for (const it of plano.itens) (porMalha.get(it.malha) ?? porMalha.set(it.malha, []).get(it.malha)!).push(it);
+  for (const it of plano.itens) {
+    const k = chaveDoGrupo(it.malha, it.sombra);
+    (porMalha.get(k) ?? porMalha.set(k, []).get(k)!).push(it);
+  }
   // FL1: a camada a mais do chão da mata fica no fim do grupo da malha (`floraTipada`).
   for (const [k, l] of porMalha) porMalha.set(k, [...l.filter((it) => !it.fl1), ...l.filter((it) => it.fl1)]);
   const out = new Map<string, { m: Float32Array; c: Float32Array }>();
@@ -147,7 +153,7 @@ function conferir(asset: FloraAsset, edicoes: EdicaoRelevo[], chunks: Array<[num
       expect(b.count).toBe(a.count);
       expect(b.instanceMatrix.array).toEqual(a.instanceMatrix.array);
       expect(b.instanceColor!.array).toEqual(a.instanceColor!.array);
-      const ref = three.get(a.userData.malha as string)!;
+      const ref = three.get(chaveDoGrupo(a.userData.malha as string, a.castShadow))!;
       expect(Buffer.from((b.instanceMatrix.array as Float32Array).buffer.slice(0))).toEqual(
         Buffer.from(ref.m.buffer),
       );

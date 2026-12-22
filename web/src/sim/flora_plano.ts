@@ -1125,10 +1125,10 @@ export function planejarFlora(
 
 // --- plano em arrays tipados (Worker → thread principal) --------------------
 
-/** As instâncias de uma malha: um `InstancedMesh` na thread principal. */
+/** As instâncias de uma malha com a mesma sombra: um `InstancedMesh` na thread principal. */
 export interface GrupoFloraTipado {
   malha: string;
-  /** Tipo e sombra do PRIMEIRO item da malha (é o que o `montar` usa). */
+  /** O tipo do primeiro item (a malha é de um tipo só) e a sombra de todos eles. */
   tipo: TipoFlora;
   sombra: boolean;
   /** Primeira instância do grupo e quantas são, nos buffers do plano. */
@@ -1140,8 +1140,9 @@ export interface GrupoFloraTipado {
 
 /**
  * O plano da flora pronto para virar `InstancedMesh`: grupos por malha em
- * ordem alfabética, as matrizes (16 floats por instância, coluna a coluna) e a
- * cor (RGB) de todas as instâncias em sequência, mais os números do plano.
+ * ordem alfabética (dois quando ela tem itens com e sem sombra), as matrizes
+ * (16 floats por instância, coluna a coluna) e a cor (RGB) de todas as
+ * instâncias em sequência, mais os números do plano.
  */
 export interface FloraTipada {
   grupos: GrupoFloraTipado[];
@@ -1225,7 +1226,11 @@ function comporQuaternio(
   out[o + 15] = 1;
 }
 
-/** O plano em grupos por malha (a ordem do `montar`) e buffers tipados. */
+/**
+ * O plano em grupos por malha e sombra (a ordem do `montar`) e buffers tipados.
+ * Na margem, a mesma pedra serve ao seixo sem sombra e à pedra grande com
+ * sombra: são dois grupos, o que projeta antes.
+ */
 export function floraTipada(plano: PlanoFlora): FloraTipada {
   const porMalha = new Map<string, ItemFlora[]>();
   for (const item of plano.itens) {
@@ -1239,13 +1244,15 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
   const curvas = new Float32Array(n * 4);
   const grupos: GrupoFloraTipado[] = [];
   let k = 0;
-  for (const malha of [...porMalha.keys()].sort()) {
-    const todos = porMalha.get(malha)!;
+  const listas = [...porMalha.keys()].sort()
+    .flatMap((malha) => [true, false].map((sombra) => porMalha.get(malha)!.filter((it) => it.sombra === sombra)))
+    .filter((lista) => lista.length > 0);
+  for (const todos of listas) {
     // FL1: as plantas da camada a mais no fim do grupo (a etapa do TESTE DE
     // GPU desenha só as de antes com `count`); sem elas, a ordem de sempre.
     const fl1 = todos.reduce((n, it) => n + (it.fl1 ? 1 : 0), 0);
     const lista = fl1 ? [...todos.filter((it) => !it.fl1), ...todos.filter((it) => it.fl1)] : todos;
-    grupos.push({ malha, tipo: lista[0].tipo, sombra: lista[0].sombra, inicio: k, quantidade: lista.length, ...(fl1 ? { fl1 } : {}) });
+    grupos.push({ malha: lista[0].malha, tipo: lista[0].tipo, sombra: lista[0].sombra, inicio: k, quantidade: lista.length, ...(fl1 ? { fl1 } : {}) });
     for (const item of lista) {
       if (item.inclina) {
         const [a, dx, dz] = item.inclina;
