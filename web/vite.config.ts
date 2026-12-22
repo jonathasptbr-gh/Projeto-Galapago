@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { dadosSemTextos } from './build/dados_sem_textos.js';
 import { hashesDoPublico, serviceWorkerVersionado } from './build/service_worker.js';
 import { calcularVersao, type Versao } from './build/versao.js';
 
@@ -30,7 +31,8 @@ export default defineConfig(({ command }) => {
     // O jogo importa JSON de `../dados`, fora da pasta do Vite: sem isto o
     // servidor de dev responde 403 e o `pnpm dev` não abre.
     server: { fs: { allow: [resolve(raiz, '..')] } },
-    plugins: [serviceWorkerVersionado(), versaoNoBuild(versao)],
+    plugins: [dadosSemTextos(), serviceWorkerVersionado(), versaoNoBuild(versao)],
+    worker: { plugins: () => [dadosSemTextos()] },
     define: {
       __GALAPAGO_VERSAO__: JSON.stringify(versao.versao),
       // C-L4: o hash de cada arquivo de `public/` vai na URL (`src/arquivos.ts`).

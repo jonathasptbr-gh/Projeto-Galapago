@@ -1431,6 +1431,10 @@ SW (outros `galapago-web-*`, `galapago-port-v1`) saem ao assumir.
   quando precisa e o SW guarda a cópia conferida; numa versão nova, ela é
   atualizada junto só se o aparelho já a usava. Cada qualidade baixa só
   a sua copa.
+- As chaves que começam com `_` nos JSON de dados (`_leia`, `_doc`: texto para
+  quem edita) não vão nos bundles do jogo nem do Worker
+  ([`dados_sem_textos.ts`](../../web/build/dados_sem_textos.ts)); dev e testes
+  leem o arquivo inteiro. Nenhum código pode depender delas.
 - O three vai num chunk próprio (`assets/three-*.js`, ~160 KB gzip), que não
   muda entre deploys do jogo.
 - Navegação: rede primeiro (ao reabrir com rede, abre a versão publicada);
