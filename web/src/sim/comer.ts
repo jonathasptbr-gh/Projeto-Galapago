@@ -2,13 +2,13 @@
  * COMER E BEBER (E2 do esqueleto, 2026-12-16) — regra pura, sem DOM nem
  * `three`. A criatura come o fruto maduro (ou caído), a planta de chão e o
  * cogumelo da camada de fruto (`sim/frutos`, F1/F2) e bebe na beira de
- * qualquer água. A forma é a mais simples de jogar no celular: **parar perto**
- * — parada há `parado_para_agir` s, ela morde o comestível mais perto ao
- * alcance a cada `segundos_por_mordida` e, na beira, bebe enquanto ficar.
+ * qualquer água. Parada há `parado_para_agir` s, ela bebe sozinha na beira e
+ * pode morder a cada `segundos_por_mordida`: o comível marcado ao alcance ou,
+ * com o instinto, o mais perto que ela não recusa (`sobrevivencia`).
  *
  * O que foi comido some da planta e volta pela regra da janela: o registro
- * (`Comidos`) só esconde o fruto enquanto ele ainda estaria comível (maduro
- * ou no chão) neste ciclo; quando o calendário o leva para fora disso, o
+ * (`Comidos`) só esconde o fruto enquanto ele ainda estaria comível (maduro,
+ * no chão ou podre) neste ciclo; quando o calendário o leva para fora disso, o
  * registro o esquece e no ano seguinte ele cresce de novo. É só memória da
  * sessão — nada vai ao save (a memória do mundo é músculo).
  */
@@ -84,7 +84,7 @@ export const COMIDOS = new Comidos();
 /**
  * A regra da janela: o fruto comido fica escondido enquanto ainda estaria
  * comível neste ciclo. Devolve true se ele deve sumir do desenho; quando a
- * fase sai de maduro/chão, esquece-o (no próximo ano ele cresce de novo).
+ * fase sai de maduro, chão e podre, esquece-o (no próximo ano ele cresce de novo).
  */
 export function escondidoPorComido(
   comidos: Comidos,

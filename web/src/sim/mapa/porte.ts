@@ -14,6 +14,7 @@
  * árvore anciã é também a de tronco mais grosso.
  */
 
+import { clamp } from '../rng';
 import { hash2, ruidoValor } from './ruido';
 
 /** As faixas, da muda à anciã: multiplicador da altura da árvore. */
@@ -80,7 +81,7 @@ export function porteDaArvore(
   const idade = idadeDoBosque(x, z, semente);
   // A idade desloca o sorteio: bosque velho puxa para as faixas altas.
   let u = hash2(wx, wz, SAL_PORTE) + (idade - 0.5) * 2 * PESO_BOSQUE;
-  u = Math.min(0.9999, Math.max(0, u));
+  u = clamp(u, 0, 0.9999);
   let faixa = 0;
   let acc = 0;
   for (; faixa < pesos.length - 1; faixa++) {

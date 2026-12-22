@@ -16,6 +16,7 @@ import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
 import { alturaEm } from '../niveis';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
 import { RECUO_MAX, inclinacaoEm, ondaDaBeira, receitaDaBeira } from '../beira_viva';
+import { clamp, clamp01 } from '../rng';
 import { TAMANHO_CHUNK } from './campo';
 import type { MemoChunks } from './regiao';
 import { gerarChunkRelevo, regiaoDosPesos, type ChunkRelevo } from './relevo_chunk';
@@ -326,7 +327,7 @@ export function tetoDoRecuo(margem: Float32Array | null, lado: number, total: nu
         melhor = Math.max(melhor, v);
       }
     }
-    res[i] = Math.min(RECUO_MAX, Math.max(0, melhor - FOLGA_RECUO));
+    res[i] = clamp(melhor - FOLGA_RECUO, 0, RECUO_MAX);
   }
   return res;
 }
@@ -404,7 +405,7 @@ export function laminaDoCampo(
     prof[i] = d;
     comNivel[i] = 1;
     mistura[i] = Math.min(1, d / 0.6);
-    const peso = Math.min(1, Math.max(0, solto?.(wx, wz) ?? 0));
+    const peso = clamp01(solto?.(wx, wz) ?? 0);
     // Água A1: cobertura cheia até a beira (a margem é a interseção com o chão
     // e a `margemAgua` desenha a linha d'água); só a faixa solta esmaece.
     alfa[i] = 1 - peso;

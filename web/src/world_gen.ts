@@ -4,6 +4,7 @@ import type { WindUniforms, WolfActor } from './world';
 import { criarLeitorPatas } from './patas_lobo';
 import { faseNaTroca, RITMO_MAX, RITMO_MIN } from './sim/pegadas';
 import { baseNaPegada } from './sim/mapa/altura_jogo';
+import { clamp } from './sim/rng';
 import { TRONCO_BASE, type Arvore, type Especie } from './sim/natureza';
 import terrenosJson from '../../dados/terrenos.json';
 import superficieJson from '../../dados/superficie.json';
@@ -425,7 +426,7 @@ export function montarLobo(
   // `ritmoDoLobo`, L17: a pata no apoio fica parada no chão).
   let marcha = 1;
   const setMarcha = (fator: number) => {
-    marcha = Number.isFinite(fator) && fator > 0 ? Math.min(RITMO_MAX, Math.max(RITMO_MIN, fator)) : 1;
+    marcha = Number.isFinite(fator) && fator > 0 ? clamp(fator, RITMO_MIN, RITMO_MAX) : 1;
     if (current) current.setEffectiveTimeScale(marcha);
   };
   const trocar = (name: string) => {

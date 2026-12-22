@@ -950,7 +950,7 @@ export function rumoDoJunco(x: number, z: number): number {
 function penderDoJunco(x: number, z: number, h1: number, h2: number): readonly [number, number] {
   const rumo = rumoDoJunco(x, z) + (h1 - 0.5) * 2 * JUNCO_RUMO_VARIA;
   const k = ruidoValor(x / 10, z / 10, S_MOLHO + 31);
-  const ang = JUNCO_PENDE[0] + (JUNCO_PENDE[1] - JUNCO_PENDE[0]) * Math.min(1, Math.max(0, 0.75 * k + 0.25 * h2));
+  const ang = JUNCO_PENDE[0] + (JUNCO_PENDE[1] - JUNCO_PENDE[0]) * clamp01(0.75 * k + 0.25 * h2);
   return [Math.sin(ang) * Math.cos(rumo), Math.sin(ang) * Math.sin(rumo)];
 }
 

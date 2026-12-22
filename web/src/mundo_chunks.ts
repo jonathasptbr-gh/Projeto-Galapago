@@ -131,6 +131,7 @@ import type { LoteGrama } from './sim/grama_lote';
 import { Mundo, SUPERFICIE, type ObjetoMapa, type Terrenos } from './sim/mundo';
 import type { Vec2, Vec2i } from './sim/vec';
 import type { Arvore } from './sim/natureza';
+import { clamp } from './sim/rng';
 import folhagemJson from '../../dados/folhagem.json';
 import superficieJson from '../../dados/superficie.json';
 import camera3dJson from '../../dados/camera3d.json';
@@ -265,8 +266,8 @@ export function arvoresDaCena(vegetacao: VegetacaoMapa): Arvore[] {
     // T1: o porte (`sim/mapa/porte`) multiplica a altura; a largura cresce um
     // pouco mais (o `world_gen` já multiplica o raio pela escala).
     const porte = a.porte ?? 1;
-    const escala = (0.78 + 0.44 * Math.min(1.4, Math.max(0, (a.altura - 0.8) / 0.7))) * porte;
-    const largura = (0.9 + 0.2 * Math.min(1.4, Math.max(0, (a.raio - 0.55) / 0.4))) * ((a.largura ?? 1) / porte);
+    const escala = (0.78 + 0.44 * clamp((a.altura - 0.8) / 0.7, 0, 1.4)) * porte;
+    const largura = (0.9 + 0.2 * clamp((a.raio - 0.55) / 0.4, 0, 1.4)) * ((a.largura ?? 1) / porte);
     return {
       x: a.x,
       z: a.z,
@@ -1489,7 +1490,8 @@ export async function construirCenaJanela(
       triangulosGrama: 0,
     };
     // Os dados da janela que o chunk precisa (árvores e POIs DELE) são
-    // copiados agora: o chunk não segura a janela que o criou.
+    // copiados agora. O mapa e a memória de chunks da janela de origem, não: os
+    // jobs leem `mapaJanela` e `memo`, e o chunk os retém enquanto está no cache.
     // O recorte é o mesmo do Worker (`entradaFloraDoChunk`): árvores com
     // tronco no chunk e os POIs cuja clareira alcança a beira dele.
     const entradaFlora = entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacaoJanela);
@@ -1890,7 +1892,8 @@ export async function construirCenaJanela(
     const chunks: ChunkCena[] = [];
     const aMontar: ChunkCena[] = [];
     // Chunks do mapa gerados para as regiões dos chunks novos desta janela
-    // (vizinhos se repetem): a memória morre com a janela, não cresce.
+    // (vizinhos se repetem). Não cresce depois: morre com a janela e com os
+    // chunks que ela criou (cada um a retém enquanto está no cache).
     const memo: MemoChunks = new Map();
     // Os que o Worker já gerou entram prontos (a geração é pura: dá o mesmo).
     for (const ch of dados.chunksMapa ?? []) memo.set(chaveDe(ch.cx, ch.cz), ch);

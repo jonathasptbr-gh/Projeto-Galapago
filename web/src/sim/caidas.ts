@@ -18,7 +18,7 @@
  * - **Habitat** (`troncoAntigoEm`): larvas e insetos no tronco antigo (E3d).
  */
 import { COMPRIMENTO_CAIDO, COPA_CAIDA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
-import { hash2 } from './mapa/ruido';
+import { clamp01, hash2 } from './mapa/ruido';
 import caidasJson from '../../../dados/caidas.json';
 
 /**
@@ -142,7 +142,7 @@ export function formasDeCaidas(itens: readonly ItemCaida[]): FormaCaida[] {
 export function pertoDoEixo(f: FormaCaida, x: number, z: number): { d: number; t: number } {
   const ex = f.x1 - f.x0, ez = f.z1 - f.z0;
   const l2 = ex * ex + ez * ez || 1;
-  const t = Math.max(0, Math.min(1, ((x - f.x0) * ex + (z - f.z0) * ez) / l2));
+  const t = clamp01(((x - f.x0) * ex + (z - f.z0) * ez) / l2);
   return { d: Math.hypot(x - (f.x0 + ex * t), z - (f.z0 + ez * t)), t };
 }
 

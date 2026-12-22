@@ -764,11 +764,8 @@ export function bloqueioGrama(celulas: string[]): Uint8Array {
 function nivelDoSimbolo(simbolo: string, legenda: Record<string, unknown> | null): number | null {
   // Água não tem altura de plantio: o leito do rio é uma cova, não um piso.
   if (simbolo === '~') return null;
-  const entrada = legenda?.[simbolo];
-  const reg = registro(entrada);
-  if (reg && typeof reg.altura === 'number' && Number.isFinite(reg.altura)) return reg.altura;
   // Sem legenda (ou símbolo desconhecido) tudo é chão: nível 1.
-  return 1;
+  return numero(registro(legenda?.[simbolo])?.altura, 1);
 }
 
 export interface CampoAlturaOpcoes {

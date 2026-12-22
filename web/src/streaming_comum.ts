@@ -40,11 +40,10 @@ export const MARGEM_SHIFT = MARGEM_JANELA;
  * Quantas células de antecedência a pré-construção começa, medidas do disparo
  * de borda (o shift acontece a `MARGEM_SHIFT` da borda).
  *
- * 32 → 40 (2026-11-30): dentro de 80×80 a maior distância possível entre o
- * corpo e o disparo de QUALQUER eixo é 24 (o miolo). Com 40, todo ponto da
- * janela tem um eixo ao alcance, então mesmo PARADO (`direcaoMaisProxima`)
- * existe um lado para preparar; com 32 a borda chegava sem preparo em parte dos
- * casos e o shift caía no caminho síncrono (0,5–1,5 s de engasgo).
+ * Dentro de 80×80 a maior distância possível entre o corpo e o disparo do eixo
+ * mais perto é `40 − MARGEM_SHIFT` (16, no miolo). Com 40, todo ponto da janela
+ * tem um eixo ao alcance, então mesmo PARADO (`direcaoMaisProxima`) existe um
+ * lado para preparar, sem cair no shift síncrono (0,5–1,5 s de engasgo).
  */
 export const PREFETCH_DISTANCIA = 40;
 /** Folga (células) além da antecedência antes de jogar fora a janela preparada. */
