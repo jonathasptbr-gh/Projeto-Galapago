@@ -86,7 +86,7 @@ Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o S
 | `teste_gpu` | `teste_gpu.spec.mjs` |
 | `sombra_teto` | `sombra_teto.spec.mjs` |
 | `mapa_testes` | `mapa_testes.spec.mjs` |
-| `dois_dedos` | `dois_dedos.spec.mjs` |
+| `dois_dedos_1`, `dois_dedos_2` | `dois_dedos.spec.mjs`, metade dos testes em cada (`--shard`) |
 | `carregamento` | `carregamento_sem_engasgo.spec.mjs` |
 | `resto` | `abertura.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
 

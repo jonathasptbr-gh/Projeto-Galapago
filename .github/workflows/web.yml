@@ -152,9 +152,11 @@ jobs:
           # AC21: o MAPA DE TESTES curto duas vezes (~2 min local), fora do resto.
           - nome: mapa_testes
             specs: e2e/mapa_testes.spec.mjs
-          # Os gestos com dois dedos (5–7 min), fora do resto: junto, ele passava do teto do job.
-          - nome: dois_dedos
-            specs: e2e/dois_dedos.spec.mjs
+          # Os gestos com dois dedos (14 min num job só), metade em cada: gesto novo se reparte sozinho.
+          - nome: dois_dedos_1
+            specs: e2e/dois_dedos.spec.mjs --shard=1/2
+          - nome: dois_dedos_2
+            specs: e2e/dois_dedos.spec.mjs --shard=2/2
           # A abertura e a troca de janela sem compilar nada (5–8 min).
           - nome: carregamento
             specs: e2e/carregamento_sem_engasgo.spec.mjs
