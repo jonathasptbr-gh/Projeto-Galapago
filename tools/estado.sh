@@ -112,7 +112,7 @@ if (process.env.CI === '1') {
     // Push só de documentação não publica: o site segue no último commit de código.
     const mesmoJogo = !igual && execFileSync('tools/so_docs.sh', [v.sha ?? '', head], { encoding: 'utf8' }).trim() === 'true';
     console.log(`site serve: ${v.versao ? "versão " + v.versao + " · " : ""}${curto(v.sha)} (run #${v.run}) — ${igual ? 'É o HEAD local' : mesmoJogo ? `É o jogo do HEAD local (${curto(head)} só difere em documentação)` : 'NÃO é o HEAD local ' + curto(head)}`);
-    if (!igual && !mesmoJogo) console.log('  (o CDN do Pages pode levar alguns minutos para trocar; publicado só quando o site servir o SHA)');
+    if (!igual && !mesmoJogo) console.log('  (quem publica é o run do último commit de código, com os e2e verdes: push só de documentação não publica; depois, o CDN leva alguns minutos)');
   });
 }
 

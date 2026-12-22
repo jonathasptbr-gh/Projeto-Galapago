@@ -90,7 +90,7 @@ Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o S
 | `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
 
 - Spec novo entra sozinho no `resto`; o pesado ganha linha na matriz e entra em `ignorar` do `resto`. O guardião exige todo spec e todo job da matriz nesta tabela.
-- Um commit de código só vai ao ar pelo run dele, com os e2e dele verdes; se o run falhar, só repeti-lo ou outro commit de código publica. `publicar` corre um por vez, com fila (`queue: max`), e não publica se já foi ao ar um commit que descende deste (`tools/ordem_publicacao.mjs`): runs paralelos terminam fora de ordem.
+- Commit de código só vai ao ar pelo run dele, com os e2e dele verdes; run que falha se repete. Os deploys esperam em fila, e não publica quem já tem um descendente no ar (`tools/ordem_publicacao.mjs`): runs terminam fora de ordem.
 
 ### Captura de tela
 
