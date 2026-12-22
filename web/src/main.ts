@@ -1614,8 +1614,8 @@ function quadroDoPerigo(dt: number): void {
   const l = localDe(corpo.pos);
   const golpe = perigoView.quadro(dt, {
     x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
-    // Sem dar pé para ELA (o filhote nada antes), como em `nadando`.
-    escondido: profundidadeAguaDela(l.x, l.y) >= profNadoDela(),
+    // Sem dar pé para ELA (o filhote nada antes), e fundo demais para o carnívoro entrar.
+    escondido: profundidadeAguaDela(l.x, l.y) >= Math.max(profNadoDela(), perigoDadosJson.cacadores.saidas.terreno.agua_m),
     // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.
     corridaMax: corridaMaxima(corpo.velocidade, sobrevivencia.fatorCorrida(), (acoesJson as { sprint?: { fator?: number } }).sprint?.fator ?? 1.7, PX),
     // E4b-2: as saídas — o abrigo, a água e a ponte, o porte da fase e o fruto marcado (o que ela cede).
@@ -1991,9 +1991,9 @@ function nadando(): boolean {
   return profundidadeAguaDela(l.x, l.y) >= profNadoDela();
 }
 
-/** A água que o corpo sente ao andar e pular (`Mundo.agua`), em px da sim: nadando, vale a superfície, não o leito. */
 /** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
 const LAMINA_SUSTENTA = 0.1;
+/** A água que o corpo sente ao andar e pular (`Mundo.agua`), em px da sim: nadando, vale a superfície, não o leito. */
 const aguaDoCorpo: AguaDoCorpo = {
   // O fio que escorre pela parede da cratera não leva o peso dela.
   lamina: (p) => {

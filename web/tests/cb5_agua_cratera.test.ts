@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
 import { Agua } from '../src/sim/agua';
-import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
+import { velocidadeCorrenteza } from '../src/sim/agua_fluidez';
+import { SELO_RELEVO, aplicarEdicoes, trechoSolto } from '../src/sim/mapa/edicao_relevo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { aguaSobreSelo, campoAguaDaJanela } from '../src/mundo_chunks';
@@ -86,6 +87,13 @@ describe('CB5 — duas crateras e o começo do rio', () => {
     const { m, g } = abrir(s, c), selo = { x: c[0], z: c[1], ...SELO_RELEVO.cratera };
     aplicarEdicoes(m.relevo!, [selo]);
     aguaSobreSelo(g, m, selo);
+    // A corrente da nascente, lida como a da grade (vazão ÷ fundura), é a do rio do mapa.
+    for (const i of g.alimentadores) {
+      const x = m.origem[0] + (i % 80) + 0.5, z = m.origem[1] + Math.floor(i / 80) + 0.5;
+      if (!trechoSolto([selo], x, z)) continue;
+      const a = aguaFixaEm(x, z, s)!;
+      expect(Math.hypot(g.fluxo[i].x, g.fluxo[i].y) / g.agua[i]).toBeCloseTo(velocidadeCorrenteza(a.declive, a.tipo), 2);
+    }
     chuva(g, 0, 150);
     expect(g.agua[Math.floor(c[1] - m.origem[1]) * 80 + Math.floor(c[0] - m.origem[0])]).toBeGreaterThan(0.1);
   });

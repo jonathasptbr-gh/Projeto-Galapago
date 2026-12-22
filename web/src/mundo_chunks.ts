@@ -623,11 +623,13 @@ export function soltarTrechos(agua: Agua, mapa: MapaGerado, selos: readonly Edic
   for (const i of solto) if (!nascentes.includes(i) && agua.soltar(cel(i))) n++;
   for (const i of nascentes) {
     // Um selo anterior pode tê-la soltado, ou este ter cavado o chão dela.
-    if (agua.rios.has(i) && agua.chao[i] === Math.fround(chaoDe(i))) continue;
     const r = rio(i);
-    agua.soltar(cel(i));
-    agua.alterarChao(cel(i), chaoDe(i));
-    agua.rio(cel(i), r.prof, r.dir, r.vel, true);
+    if (!agua.rios.has(i) || agua.chao[i] !== Math.fround(chaoDe(i))) {
+      agua.soltar(cel(i));
+      agua.alterarChao(cel(i), chaoDe(i));
+    }
+    // No trecho solto o rastro e o desenho leem VAZÃO (velocidade × fundura), como na grade.
+    agua.rio(cel(i), r.prof, r.dir, r.vel * r.prof, true);
   }
   // Fronteira: só a fixa de MONTANTE (ou do mesmo nível, como o lago) alimenta;
   // a de jusante só sorve. Assim um aterro no leito corta a água abaixo dele.
