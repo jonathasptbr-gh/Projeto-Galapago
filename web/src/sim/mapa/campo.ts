@@ -100,7 +100,7 @@ const PANTANO_INICIO = 0.06;
 const PANTANO_PLENO = 0.3;
 
 /** Deslocamento de sal causado pela semente: 0 na semente calibrada. */
-function sal(base: number, semente: number): number {
+export function sal(base: number, semente: number): number {
   return (base + (semente - SEMENTE_MUNDO)) | 0;
 }
 

@@ -38,7 +38,7 @@
  * desenhado é o mesmo em toda latitude.
  */
 
-import { SEMENTE_MUNDO, elevacao, nivelContinuo } from './campo';
+import { SEMENTE_MUNDO, elevacao, nivelContinuo, sal } from './campo';
 import { clamp01, fbm } from './ruido';
 
 /** Distância (células) do equador ameno ao polo: ~8,2 h de trote (GL0). */
@@ -81,10 +81,6 @@ export const DESVIO_MAX = DESVIO_LONGO.amplitude + DESVIO_REGIAO.amplitude;
 // Sais próprios (fora da faixa dos de `campo.ts`); a semente desloca todos.
 const S_DESVIO_LONGO = 9103;
 const S_DESVIO_REGIAO = 9133;
-
-function sal(base: number, semente: number): number {
-  return (base + (semente - SEMENTE_MUNDO)) | 0;
-}
 
 /** As faixas do eixo frio, da amena à calota (pela latitude, não pela altitude). */
 export const FAIXAS_CLIMA = ['amena', 'temperada_fria', 'boreal', 'tundra', 'calota'] as const;

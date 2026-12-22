@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SEMENTE_MUNDO, elevacao, nivelDeJogo } from '../src/sim/mapa/campo';
 import { baciaEm } from '../src/sim/mapa/bacia';
@@ -17,6 +18,24 @@ function baciaInicial() {
   const { gx, gz } = baciaEm(0, 0, S);
   return descreverBacia(gx, gz, S, baseJogo);
 }
+
+it('os sais da hidrografia não ganham colisão nova', () => {
+  // Quantos sais seguidos cada um usa (o maior `+ k`, mais um); sem entrada, 1.
+  const faixa: Record<string, number> = {
+    S_MARGEM: 24, S_POCA_LAGO: 8, S_DECOR: 33, S_DELTA: 4, S_OLHO: 2, S_SAIDA: 2,
+  };
+  const fonte = readFileSync(new URL('../src/sim/mapa/hidrografia.ts', import.meta.url), 'utf8');
+  const sais = [...fonte.matchAll(/^const (S_\w+) = (\d+);/gm)].map((m) => ({ nome: m[1], de: Number(m[2]), ate: Number(m[2]) + (faixa[m[1]] ?? 1) }));
+  expect(sais.length).toBeGreaterThanOrEqual(23);
+  const colisoes: string[] = [];
+  sais.forEach((a, i) => sais.slice(i + 1).forEach((b) => {
+    if (a.de < b.ate && b.de < a.ate) colisoes.push([a.nome, b.nome].sort().join(' × '));
+  }));
+  // As de hoje: campos diferentes com o mesmo sal; separá-las mudaria o mapa.
+  expect(colisoes.sort()).toEqual([
+    'S_ENSEADA × S_POCA_LAGO', 'S_LAGOA × S_LAMA', 'S_LAGOA × S_POCA_LAGO', 'S_LAMA × S_POCA_LAGO',
+  ]);
+});
 
 describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
   it('coloca início seco na margem do lago; jogo, malha e água de grade concordam', () => {

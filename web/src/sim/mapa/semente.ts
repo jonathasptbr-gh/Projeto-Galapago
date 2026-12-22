@@ -6,11 +6,11 @@
  * padrão; a origem inválida vira `null` e a página decide onde abrir.
  */
 
-import { LIMITE_COORDENADA, TAMANHO_CHUNK } from './campo';
+import { LARGURA_JANELA, LIMITE_COORDENADA, TAMANHO_CHUNK } from './campo';
 
 /** Sem borda do mundo: só o limite de sanidade das coordenadas (G1). */
 const MEIA = LIMITE_COORDENADA;
-const MAX_ORIGEM = MEIA - 80;
+const MAX_ORIGEM = MEIA - LARGURA_JANELA;
 
 /** Maior semente aceita (inteiro de 31 bits); a menor é 0. */
 export const SEMENTE_MAX = 0x7fffffff;

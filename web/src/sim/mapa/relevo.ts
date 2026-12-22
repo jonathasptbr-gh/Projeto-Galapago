@@ -48,31 +48,37 @@ export function decorDaMargemDoRelevo(x0: number, z0: number, x1: number, z1: nu
   return decorDaMargem(x0, z0, x1, z1, semente, baseJogo);
 }
 
-/**
- * N3b: as plantas da beira de um chunk inteiro, guardadas (as últimas
- * `MEMO_BEIRA_MAX`). A flora (taboa, nenúfar) e a grama (molhos de junco e
- * ciperácea) pedem o mesmo chunk: medido na N3, a consulta custa ~440 ms por
- * janela de 80 u (é o `aguaEm` perto da água, ~36 µs por ponto) e sem a
- * memória ela rodaria duas vezes.
- */
-const MEMO_BEIRA = new Map<string, PlantaBeira[]>();
+/** Ladrilhos de chunk que cada memória de plantas guarda (sai o usado há mais tempo). */
 const MEMO_BEIRA_MAX = 96;
-function plantasDoLadrilho(tx: number, tz: number, semente: number): PlantaBeira[] {
-  // FL1: o fator do chão da mata muda a beira (moitas a mais): entra na chave.
-  const chave = `${semente}:${CHAO_MATA.fator}:${tx},${tz}`;
-  const memo = MEMO_BEIRA.get(chave);
-  if (memo) {
-    MEMO_BEIRA.delete(chave);
-    MEMO_BEIRA.set(chave, memo);
-    return memo;
-  }
+
+/** Guarda a lista de plantas por ladrilho de chunk; `calcular` só roda quando ela não está lá. */
+function guardarPorLadrilho(
+  calcular: (tx: number, tz: number, semente: number) => PlantaBeira[],
+): (tx: number, tz: number, semente: number) => PlantaBeira[] {
+  const memo = new Map<string, PlantaBeira[]>();
+  return (tx, tz, semente) => {
+    // FL1: o fator do chão da mata muda as plantas (moitas a mais): entra na chave.
+    const chave = `${semente}:${CHAO_MATA.fator}:${tx},${tz}`;
+    const achada = memo.get(chave);
+    if (achada) memo.delete(chave);
+    const lista = achada ?? calcular(tx, tz, semente);
+    memo.set(chave, lista);
+    if (memo.size > MEMO_BEIRA_MAX) memo.delete(memo.keys().next().value as string);
+    return lista;
+  };
+}
+
+/**
+ * N3b: as plantas da beira de um chunk inteiro, guardadas. A flora (taboa,
+ * nenúfar) e a grama (molhos de junco e ciperácea) pedem o mesmo chunk: a
+ * consulta custa ~440 ms por janela de 80 u (é o `aguaEm` perto da água,
+ * ~36 µs por ponto) e sem a memória ela rodaria duas vezes.
+ */
+const plantasDoLadrilho = guardarPorLadrilho((tx, tz, semente) => {
   const L = TAMANHO_CHUNK;
   const x0 = tx * L, z0 = tz * L;
-  const lista = aguaPodeTocar(x0, z0, L, L, semente, baseJogo) ? plantasDaBeira(x0, z0, x0 + L, z0 + L, semente, baseJogo) : [];
-  MEMO_BEIRA.set(chave, lista);
-  if (MEMO_BEIRA.size > MEMO_BEIRA_MAX) MEMO_BEIRA.delete(MEMO_BEIRA.keys().next().value as string);
-  return lista;
-}
+  return aguaPodeTocar(x0, z0, L, L, semente, baseJogo) ? plantasDaBeira(x0, z0, x0 + L, z0 + L, semente, baseJogo) : [];
+});
 
 /**
  * N3: ciperácea, junco, taboa e nenúfar da beira com o ponto no retângulo.
@@ -110,21 +116,10 @@ export function juncosDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: nu
  * com o ponto no retângulo, guardadas por ladrilho de chunk como as da beira
  * (a grama, o abrigo e a sombra pedem o mesmo chunk). Nada no 1×.
  */
-const MEMO_MOITA_MATA = new Map<string, PlantaBeira[]>();
-function moitasMataDoLadrilho(tx: number, tz: number, semente: number): PlantaBeira[] {
-  const chave = `${semente}:${CHAO_MATA.fator}:${tx},${tz}`;
-  const memo = MEMO_MOITA_MATA.get(chave);
-  if (memo) {
-    MEMO_MOITA_MATA.delete(chave);
-    MEMO_MOITA_MATA.set(chave, memo);
-    return memo;
-  }
+const moitasMataDoLadrilho = guardarPorLadrilho((tx, tz, semente) => {
   const L = TAMANHO_CHUNK;
-  const lista = moitasDaMata(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda);
-  MEMO_MOITA_MATA.set(chave, lista);
-  if (MEMO_MOITA_MATA.size > MEMO_BEIRA_MAX) MEMO_MOITA_MATA.delete(MEMO_MOITA_MATA.keys().next().value as string);
-  return lista;
-}
+  return moitasDaMata(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda);
+});
 export function moitasDaMataDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
   if (CHAO_MATA.fator <= 1) return [];
   const L = TAMANHO_CHUNK;
