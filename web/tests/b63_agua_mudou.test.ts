@@ -11,7 +11,7 @@ import { SELO_RELEVO, aplicarEdicoes, crateras, trechoSolto, type EdicaoRelevo }
 import { crescerDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
-import { CenarioVivo, type MundoCena } from '../src/sim/cenario_vivo';
+import { CenarioVivo, REVER_MANCHAS_S, type MundoCena } from '../src/sim/cenario_vivo';
 import { criarMicrofaunaView, type MundoMicroView } from '../src/microfauna_view';
 
 const ctx: ContextoMicro = { estacao: 0, noite: true, dias: 0, come: () => false, comFome: false };
@@ -299,5 +299,34 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
   it('houve bichos na água mexida, e a água nova ganhou peixe', () => {
     expect(soma.fora).toBeGreaterThan(20);
     expect(soma.novos).toBeGreaterThan(0);
+  });
+});
+
+describe('DS18 — a mancha de flor acompanha a água da cratera com ela parada', () => {
+  const j: JogadorMicro = { x: 0.5, z: 0.5, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
+  const c18 = { posicao: 1.5, noite: false } as never;
+  const nadaMolhado = (cv: CenarioVivo, prof: (x: number, z: number) => number): number => cv.plantas.filter((p) => prof(p.x, p.z) > 0.03).length;
+  it.each([42, 7, 1234, 5, 9001])('semente %i: a água sobe aos poucos, e nenhuma planta fica dentro dela', (semente) => {
+    let raio = 0, solto = false;
+    const prof = (x: number, z: number): number => (Math.hypot(x, z) < raio ? 0.4 : 0);
+    const m = { ...SEM_MAPA, prof, bioma: () => 'planicie', aguaMudou: () => solto, tronco: () => null } as unknown as MundoCena;
+    const cv = new CenarioVivo(semente);
+    const jogar18 = (s: number): void => { for (let t = 0; t < s; t += 0.25) cv.passo(0.25, j, c18, m); };
+    jogar18(3);
+    const antes = cv.versaoPlantas;
+    expect(cv.plantas.length).toBeGreaterThan(20);
+    jogar18(5);
+    expect(cv.versaoPlantas).toBe(antes);
+    solto = true;
+    cv.relevoMudou();
+    for (raio = 2; raio <= 14; raio += 3) jogar18(3);
+    raio = 14;
+    jogar18(3);
+    expect(cv.versaoPlantas).toBeGreaterThan(antes);
+    expect(nadaMolhado(cv, prof)).toBe(0);
+    // Água parada: a lista não muda e o desenho não refaz.
+    const depois = cv.versaoPlantas;
+    jogar18(REVER_MANCHAS_S);
+    expect(cv.versaoPlantas).toBe(depois);
   });
 });
