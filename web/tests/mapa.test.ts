@@ -7,15 +7,16 @@ import {
   TAMANHO_CHUNK,
   declive,
   elevacao,
+  materiaisDoBioma,
   nivelDeJogo,
   rotuloBioma,
 } from '../src/sim/mapa/campo';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { pesosHabitat } from '../src/sim/mapa/habitat';
-import { baseJogo, hidroDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaFixaEm, baseJogo, hidroDoRelevo } from '../src/sim/mapa/relevo';
 import { brejoDePassagem } from '../src/sim/mapa/hidrografia';
 import type { Bioma } from '../src/sim/mapa/campo';
-import { type ChunkMapa, gerarChunk, hashChunk, valorComHalo, valorConteudo } from '../src/sim/mapa/chunk';
+import { type ChunkMapa, gerarChunk, hashChunk, valorConteudo } from '../src/sim/mapa/chunk';
 import { gerarJanela, gerarJanelaComChunks, indicePesoJanela } from '../src/sim/mapa/janela';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 import { fbm, hash2, ridged } from '../src/sim/mapa/ruido';
@@ -46,11 +47,27 @@ interface Contagem {
   divergencias: number;
 }
 
-function compararCelula(a: ChunkMapa, b: ChunkMapa, x: number, z: number, contagem: Contagem): void {
-  const va = valorComHalo(a, x, z);
-  const vb = valorConteudo(b, x, z);
+/** A célula de mundo `(x, z)` pela regra pura, sem chunk: o que qualquer chunk tem de dar ali. */
+function celulaPura(x: number, z: number, semente = SEMENTE_MUNDO): { nivel: number; bioma: Bioma; pesos: number[] } {
+  if (aguaFixaEm(x + 0.5, z + 0.5, semente)) return { nivel: 0, bioma: 'oceano', pesos: [0, 0, 0, 0] };
+  const h = Math.fround(elevacao(x, z, semente));
+  const habitat = pesosHabitat(x, z, h, undefined, undefined, undefined, semente);
+  return { nivel: nivelDeJogo(h), bioma: rotuloBioma(habitat), pesos: [...materiaisDoBioma(habitat)] };
+}
+
+/** As duas células de uma divisa (uma em cada chunk) contra a regra pura. */
+function compararDivisa(
+  a: ChunkMapa, ax: number, az: number, b: ChunkMapa, bx: number, bz: number, contagem: Contagem, puras: typeof celulaPura = celulaPura,
+): void {
   contagem.comparacoes++;
-  if (va.h !== vb.h || va.nivel !== vb.nivel || va.bioma !== vb.bioma) contagem.divergencias++;
+  for (const [c, x, z] of [[a, ax, az], [b, bx, bz]] as const) {
+    const v = valorConteudo(c, x, z), p = puras(x, z);
+    const i = (z - c.cz * TAMANHO_CHUNK) * TAMANHO_CHUNK + x - c.cx * TAMANHO_CHUNK;
+    if (v.nivel !== p.nivel || v.bioma !== p.bioma || p.pesos.some((w, k) => w !== c.pesos[k * CELULAS_POR_CHUNK + i])) {
+      contagem.divergencias++;
+      return;
+    }
+  }
 }
 
 function fnvBytes(hash: number, bytes: ArrayLike<number>): number {
@@ -127,7 +144,14 @@ describe('ruído', () => {
 });
 
 describe('emenda entre chunks', () => {
-  it('10.000 pares na MESMA coordenada: halo de um = miolo do outro, 0 divergências', () => {
+  it('10.000 pares de células vizinhas na divisa: cada chunk dá a regra pura da coordenada, 0 divergências', () => {
+    const memo = new Map<string, ReturnType<typeof celulaPura>>();
+    const pura = (x: number, z: number): ReturnType<typeof celulaPura> => {
+      const chave = `${x},${z}`;
+      let p = memo.get(chave);
+      if (!p) memo.set(chave, (p = celulaPura(x, z)));
+      return p;
+    };
     const cache = new Map<string, ChunkMapa>();
     const chunk = (cx: number, cz: number): ChunkMapa => {
       const chave = `${cx},${cz}`;
@@ -147,18 +171,20 @@ describe('emenda entre chunks', () => {
       if (rnd() < 0.5) {
         const bx = Math.floor(rnd() * 7);
         const bz = Math.floor(rnd() * 8);
-        compararCelula(chunk(bx, bz), chunk(bx + 1, bz), (bx + 1) * TAMANHO_CHUNK, bz * TAMANHO_CHUNK + t, contagem);
+        const x = (bx + 1) * TAMANHO_CHUNK, z = bz * TAMANHO_CHUNK + t;
+        compararDivisa(chunk(bx, bz), x - 1, z, chunk(bx + 1, bz), x, z, contagem, pura);
       } else {
         const bx = Math.floor(rnd() * 8);
         const bz = Math.floor(rnd() * 7);
-        compararCelula(chunk(bx, bz), chunk(bx, bz + 1), bx * TAMANHO_CHUNK + t, (bz + 1) * TAMANHO_CHUNK, contagem);
+        const x = bx * TAMANHO_CHUNK + t, z = (bz + 1) * TAMANHO_CHUNK;
+        compararDivisa(chunk(bx, bz), x, z - 1, chunk(bx, bz + 1), x, z, contagem, pura);
       }
     }
     expect(contagem.comparacoes).toBe(10_000);
     expect(contagem.divergencias).toBe(0);
   });
 
-  it('exaustivo 4×4: todas as fronteiras, nos dois sentidos, 0 divergências', () => {
+  it('exaustivo 4×4: todas as fronteiras, dos dois lados, 0 divergências', () => {
     const cache = new Map<string, ChunkMapa>();
     const chunk = (cx: number, cz: number): ChunkMapa => {
       const chave = `${cx},${cz}`;
@@ -174,29 +200,28 @@ describe('emenda entre chunks', () => {
         const a = chunk(bx, bz);
         if (bx < 3) {
           const b = chunk(bx + 1, bz);
+          const x = (bx + 1) * TAMANHO_CHUNK;
           for (let t = 0; t < TAMANHO_CHUNK; t++) {
             const z = bz * TAMANHO_CHUNK + t;
-            compararCelula(a, b, (bx + 1) * TAMANHO_CHUNK, z, contagem);
-            compararCelula(b, a, bx * TAMANHO_CHUNK + TAMANHO_CHUNK - 1, z, contagem);
+            compararDivisa(a, x - 1, z, b, x, z, contagem);
           }
         }
         if (bz < 3) {
           const b = chunk(bx, bz + 1);
+          const z = (bz + 1) * TAMANHO_CHUNK;
           for (let t = 0; t < TAMANHO_CHUNK; t++) {
             const x = bx * TAMANHO_CHUNK + t;
-            compararCelula(a, b, x, (bz + 1) * TAMANHO_CHUNK, contagem);
-            compararCelula(b, a, x, bz * TAMANHO_CHUNK + TAMANHO_CHUNK - 1, contagem);
+            compararDivisa(a, x, z - 1, b, x, z, contagem);
           }
         }
       }
     }
-    expect(contagem.comparacoes).toBe(768);
+    expect(contagem.comparacoes).toBe(384);
     expect(contagem.divergencias).toBe(0);
   });
 
   it('controle negativo: semente por chunk diverge em pelo menos uma comparação', () => {
-    let comparacoes = 0;
-    let divergencias = 0;
+    const contagem: Contagem = { comparacoes: 0, divergencias: 0 };
     // Duas divisas bastam: cada semente nova refaz a hidrografia, e divergir em
     // uma delas já é divergir.
     for (let bcx = 1; bcx <= 2; bcx++) {
@@ -204,14 +229,12 @@ describe('emenda entre chunks', () => {
       // Erro proposital: a semente passa a depender do chunk.
       const errado = gerarChunk(bcx, 0, SEMENTE_MUNDO + bcx * 1000);
       for (let t = 0; t < 10; t++) {
-        const va = valorComHalo(normal, bcx * TAMANHO_CHUNK, t);
-        const vb = valorConteudo(errado, bcx * TAMANHO_CHUNK, t);
-        comparacoes++;
-        if (va.h !== vb.h || va.nivel !== vb.nivel || va.bioma !== vb.bioma) divergencias++;
+        const x = bcx * TAMANHO_CHUNK;
+        compararDivisa(normal, x - 1, t, errado, x, t, contagem);
       }
     }
-    expect(comparacoes).toBe(20);
-    expect(divergencias).toBeGreaterThan(0);
+    expect(contagem.comparacoes).toBe(20);
+    expect(contagem.divergencias).toBeGreaterThan(0);
   });
 });
 
@@ -345,13 +368,18 @@ describe('mundo sem mar e sem borda (G1)', () => {
       const b = gerarChunk(cx + 1, cz);
       let terra = 0;
       for (let i = 0; i < CELULAS_POR_CHUNK; i++) {
-        expect(a.h[i]).toBeGreaterThan(0);
-        if (a.bioma[i] !== 4) terra++;
+        if (a.bioma[i] === 4) continue;
+        expect(a.nivel[i]).toBeGreaterThanOrEqual(1);
+        terra++;
       }
       expect(terra).toBeGreaterThan(CELULAS_POR_CHUNK / 2);
+      const contagem: Contagem = { comparacoes: 0, divergencias: 0 };
+      const x = (cx + 1) * TAMANHO_CHUNK;
       for (let j = 0; j < TAMANHO_CHUNK; j++) {
-        expect(a.haloH[(j + 1) * 18 + 17]).toBe(b.h[j * TAMANHO_CHUNK]);
+        const z = cz * TAMANHO_CHUNK + j;
+        compararDivisa(a, x - 1, z, b, x, z, contagem);
       }
+      expect(contagem).toEqual({ comparacoes: TAMANHO_CHUNK, divergencias: 0 });
     }
   });
 });

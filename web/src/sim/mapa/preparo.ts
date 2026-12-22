@@ -232,13 +232,9 @@ function copiaDoChunk(c: ChunkMapa): ChunkMapa {
   return {
     cx: c.cx,
     cz: c.cz,
-    h: c.h.slice(),
     nivel: c.nivel.slice(),
     bioma: c.bioma.slice(),
     pesos: c.pesos.slice(),
-    haloH: c.haloH.slice(),
-    haloNivel: c.haloNivel.slice(),
-    haloBioma: c.haloBioma.slice(),
   };
 }
 
@@ -434,9 +430,7 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
     if (f.sombraMoitas) out.push(f.sombraMoitas.buffer as ArrayBuffer);
   }
   for (const c of dados.chunksMapa ?? []) {
-    for (const a of [c.h, c.nivel, c.bioma, c.pesos, c.haloH, c.haloNivel, c.haloBioma]) {
-      out.push(a.buffer as ArrayBuffer);
-    }
+    for (const a of [c.nivel, c.bioma, c.pesos]) out.push(a.buffer as ArrayBuffer);
   }
   // Um buffer só pode aparecer uma vez na lista de transferência.
   return [...new Set(out)];

@@ -138,7 +138,7 @@ export interface MemoriaJanela {
   campo: CampoNiveis | null;
 }
 
-/** Chunks do mapa guardados na memória (~9,3 KB cada: ~0,9 MB). */
+/** Chunks do mapa guardados na memória (~5,3 KB cada: ~0,5 MB). */
 export const TETO_CHUNKS_MEMORIA = 100;
 
 export function novaMemoriaJanela(semente: number): MemoriaJanela {

@@ -905,7 +905,7 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   sempre. No Node: herança 3,5–4,6 → 1,1–1,2 ms, construtor da `Superficie`
   2,2–2,6 → 0,2 ms. Teste: `heranca_rapida.test`.
 - **Memória do Worker** (M-L4): entre pedidos, o Worker guarda os chunks do
-  mapa (até 100, ~0,9 MB; sai o mais antigo) e o campo de relevo sem
+  mapa (até 100, ~0,5 MB; sai o mais antigo) e o campo de relevo sem
   edições da última janela (~0,1 MB), em
   [`janela.ts`](../../web/src/sim/mapa/janela.ts) (`MemoriaJanela`); os
   vértices do campo que a janela nova repete são copiados, e as regiões da

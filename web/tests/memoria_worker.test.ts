@@ -65,7 +65,7 @@ describe('M-L4 — memória do Worker entre pedidos', () => {
       const doZero = prepararJanela(x, z, semente, novos, edicoes, undefined, { estatico: true });
       expect(desvio(emOrdem(comMemoria), emOrdem(doZero)), `passo ${k} (${x}, ${z})`).toBeNull();
       // O que sai é cópia: zerar (como a transferência faz) não toca a memória.
-      for (const c of comMemoria.chunksMapa ?? []) c.h.fill(0);
+      for (const c of comMemoria.chunksMapa ?? []) c.nivel.fill(0);
     });
     expect(memoria.chunks.size).toBeLessThanOrEqual(TETO_CHUNKS_MEMORIA);
     // O campo guardado é o da última janela, sem a cratera.

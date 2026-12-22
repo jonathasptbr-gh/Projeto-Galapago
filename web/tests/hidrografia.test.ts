@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
+import { SEMENTE_MUNDO, elevacao, nivelDeJogo } from '../src/sim/mapa/campo';
 import { baciaEm } from '../src/sim/mapa/bacia';
 import { chunkDeCelula, gerarChunk } from '../src/sim/mapa/chunk';
 import { barraDoLago, descreverBacia } from '../src/sim/mapa/hidrografia';
@@ -166,8 +166,14 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
       expect(alturaProcedural((cx + 1) * 16, wz, S)).toBeCloseTo(a.campo.base[(j + 1) * 35 + 33], 5);
       expect(a.campo.base[(j + 1) * 35 + 33]).toBe(vizinho.campo.base[(j + 1) * 35 + 1]);
     }
+    // Dos dois lados da divisa o nível é o da coordenada de mundo.
     const ca = gerarChunk(cx, cz), cb = gerarChunk(cx + 1, cz);
-    for (let j = 0; j < 16; j++) expect(ca.haloNivel[(j + 1) * 18 + 17]).toBe(cb.nivel[j * 16]);
+    const nivelEm = (x: number, z: number): number =>
+      aguaFixaEm(x + 0.5, z + 0.5) ? 0 : nivelDeJogo(Math.fround(elevacao(x, z)));
+    for (let j = 0; j < 16; j++) {
+      expect(ca.nivel[j * 16 + 15]).toBe(nivelEm(cx * 16 + 15, cz * 16 + j));
+      expect(cb.nivel[j * 16]).toBe(nivelEm(cx * 16 + 16, cz * 16 + j));
+    }
     const pontos: Array<[number, number]> = [];
     for (let i = 0; i < 10_000; i++) {
       const x = (i % 100) * 16 - 800;
