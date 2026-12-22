@@ -216,7 +216,8 @@ export function chaoMinimoSobAVista(cantos: ArrayLike<number>, caixas: ArrayLike
     const px = cantos[k * 3], py = cantos[k * 3 + 1], pz = cantos[k * 3 + 2];
     const lx = cantos[12 + k * 3], ly = cantos[12 + k * 3 + 1], lz = cantos[12 + k * 3 + 2];
     if (!(py > yMax && ly < yMin)) return Number.NaN;
-    for (const y of [yMax, yMin]) {
+    for (let j = 0; j < 2; j++) {
+      const y = j === 0 ? yMax : yMin;
       const t = (py - y) / (py - ly);
       const x = px + (lx - px) * t;
       const z = pz + (lz - pz) * t;
@@ -687,60 +688,77 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     trocarAlvo(alvo, face, nivel);
   };
 
-  /** O trecho do passe de sombra: tempo de GPU, cor desligada e a máscara religada no fim (C13). */
-  const passe = (sol: THREE.DirectionalLight, desenho: () => void): void => {
+  /** O cronômetro do trecho aberto (`null`: não mede). */
+  let medindo: CronometroGpu | null = null;
+  /** Abre o trecho do passe de sombra: tempo de GPU e cor desligada. Todo `abrirPasse` termina no `fecharPasse`, num `finally`. */
+  const abrirPasse = (sol: THREE.DirectionalLight): void => {
     const c = opcoes.cronometro?.() ?? null;
-    const medir = c !== null && c.medindo;
-    if (medir) c.trocar('sombra');
+    medindo = c !== null && c.medindo ? c : null;
+    medindo?.trocar('sombra');
     aplicarFragmentoVazio(OTIM.sombraFragmentoVazio);
     // O clear do mapa continua limpando a cor (nada a carregar da memória).
     mascaraCor.setMask(true);
     sombraEmCurso = sol.shadow;
-    try {
-      desenho();
-    } finally {
-      sombraEmCurso = null;
-      // C13: os materiais de profundidade desligam a máscara de cor; o próximo
-      // clear (o fundo da cena) precisa dela ligada.
-      mascaraCor.setMask(true);
-      if (medir) c.trocar('cena');
-    }
+  };
+  const fecharPasse = (): void => {
+    sombraEmCurso = null;
+    // C13: os materiais de profundidade desligam a máscara de cor; o próximo
+    // clear (o fundo da cena) precisa dela ligada.
+    mascaraCor.setMask(true);
+    medindo?.trocar('cena');
+    medindo = null;
   };
   /** Os atributos que os programas de um material de profundidade leem (a união, se há mais de um). */
   const ativosDe = (mat: THREE.Material): string[] | null => ativosDoMaterial(renderer, mat);
   const _trocadas: THREE.Mesh[] = [];
   const _originais: THREE.BufferGeometry[] = [];
+  let simples = 0;
+  const trocarGemea = (o: THREE.Object3D): void => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.castShadow || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.customDepthMaterial) return;
+    const s = geometriaDaSombraSimples(m.geometry);
+    const base = s ?? m.geometry;
+    const ativos = OTIM.sombraIndexada ? ativosDe(m.customDepthMaterial) : null;
+    const g = (ativos === null ? null : gemeaDeSombra(base, ativos)) ?? s;
+    if (g === null) return;
+    if (s !== null) simples++;
+    _trocadas.push(m);
+    _originais.push(m.geometry);
+    m.geometry = g;
+  };
   /**
-   * Lote 6 (`OTIM.sombraIndexada`): durante `desenho`, cada malha que vai ao
-   * passe com material de profundidade já compilado desenha a gêmea indexada
-   * da geometria dela (`sombra_indexada`); depois a original volta.
+   * O desenho do three com as gêmeas. Lote 6 (`OTIM.sombraIndexada`): cada
+   * malha que vai ao passe com material de profundidade já compilado desenha a
+   * gêmea indexada da geometria dela (`sombra_indexada`); depois a original volta.
    * AC15 (fixa desde o RT2): a copa T3 desenha antes a forma simplificada
    * (`copa_sombra_simples`), e a gêmea indexada sai dela.
    */
-  const comGemeas = (cena: THREE.Object3D, desenho: () => void): void => {
-    let simples = 0;
-    cena.traverseVisible((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || !m.castShadow || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.customDepthMaterial) return;
-      const s = geometriaDaSombraSimples(m.geometry);
-      const base = s ?? m.geometry;
-      const ativos = OTIM.sombraIndexada ? ativosDe(m.customDepthMaterial) : null;
-      const g = (ativos === null ? null : gemeaDeSombra(base, ativos)) ?? s;
-      if (g === null) return;
-      if (s !== null) simples++;
-      _trocadas.push(m);
-      _originais.push(m.geometry);
-      m.geometry = g;
-    });
+  const originalComGemeas = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
+    simples = 0;
+    cena.traverseVisible(trocarGemea);
     estadoSombraSimples.trocadas = simples;
     estadoSombraIndexada.trocadas = _trocadas.length;
     try {
-      desenho();
+      original(luzes, cena, camera);
     } finally {
       for (let i = 0; i < _trocadas.length; i++) _trocadas[i].geometry = _originais[i];
       _trocadas.length = 0;
       _originais.length = 0;
     }
+  };
+
+  /** Copia o retângulo `de` para o array fixo `para`. */
+  const copiarRet = (para: Ret, de: readonly number[]): Ret => {
+    para[0] = de[0]; para[1] = de[1]; para[2] = de[2]; para[3] = de[3];
+    return para;
+  };
+  const _tesEstado: Ret = [0, 0, 0, 0];
+  let limparDoRenderer: THREE.WebGLRenderer['clear'] = renderer.clear;
+  /** O clear do mapa inteiro com a tesoura ligada (no lugar do `renderer.clear` durante o desenho). */
+  const limparSemTesoura = (cor?: boolean, prof?: boolean, est?: boolean): void => {
+    renderer.state.setScissorTest(false);
+    limparDoRenderer.call(renderer, cor, prof, est);
+    renderer.state.setScissorTest(true);
   };
 
   /**
@@ -754,27 +772,28 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   ): void => {
     const alvo = sol.shadow.map;
     if (tesoura === null || alvo === null) {
-      passe(sol, () => comGemeas(cena, () => original(luzes, cena, camera)));
+      abrirPasse(sol);
+      try {
+        originalComGemeas(luzes, cena, camera);
+      } finally {
+        fecharPasse();
+      }
       return;
     }
-    passe(sol, () => comGemeas(cena, () => {
-      const limpar = renderer.clear;
-      renderer.clear = (cor?: boolean, prof?: boolean, est?: boolean): void => {
-        renderer.state.setScissorTest(false);
-        limpar.call(renderer, cor, prof, est);
-        renderer.state.setScissorTest(true);
-      };
-      alvo.scissor.set(tesoura[0], tesoura[1], tesoura[2], tesoura[3]);
-      alvo.scissorTest = true;
-      try {
-        original(luzes, cena, camera);
-      } finally {
-        renderer.clear = limpar;
-        alvo.scissorTest = false;
-        alvo.scissor.set(0, 0, alvo.width, alvo.height);
-      }
-    }));
-    estadoCacheSombra.tesoura = [tesoura[0], tesoura[1], tesoura[2], tesoura[3]];
+    abrirPasse(sol);
+    limparDoRenderer = renderer.clear;
+    renderer.clear = limparSemTesoura;
+    alvo.scissor.set(tesoura[0], tesoura[1], tesoura[2], tesoura[3]);
+    alvo.scissorTest = true;
+    try {
+      originalComGemeas(luzes, cena, camera);
+    } finally {
+      renderer.clear = limparDoRenderer;
+      alvo.scissorTest = false;
+      alvo.scissor.set(0, 0, alvo.width, alvo.height);
+      fecharPasse();
+    }
+    estadoCacheSombra.tesoura = copiarRet(_tesEstado, tesoura);
   };
 
   /**
@@ -905,6 +924,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   /** L5b: as malhas que o corte deixou no passe sem cache (o corte pelo retângulo as confere). */
   const _mantidos: THREE.Mesh[] = [];
   const _caixaDin = new THREE.Box3();
+  /** Os arrays fixos do cache e do estado (os campos apontam para eles ou são `null`). */
+  const _retCache: Ret = [0, 0, 0, 0];
+  const _tesCache: Ret = [0, 0, 0, 0];
+  const _regiaoEstado: Ret = [0, 0, 0, 0];
   const _ret: [number, number, number, number] = [0, 0, 0, 0];
   const _verts: number[] = [];
   const _q = new THREE.Vector3();
@@ -1069,6 +1092,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       return !(Math.abs(nx) <= 1 - mx && Math.abs(ny) <= 1 - my && nz > -1 + 1e-3 && nz < 1 - 1e-3);
     };
     const planos = cache.frustum.planes;
+    const fT = Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
+    const fx = extra * Math.abs(p[0]) * larg / 2 + fT, fy = extra * Math.abs(p[5]) * alt / 2 + fT;
     for (let i = 0; i < n; i++) {
       _q.set(_verts[i * 3], _verts[i * 3 + 1], _verts[i * 3 + 2]);
       for (let k = 0; k < 5; k++) if (planos[k].distanceToPoint(_q) < -FOLGA_CACHE + 1e-6) return false;
@@ -1080,8 +1105,6 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       const t = cache.tesoura;
       if (t !== null) {
         const tx = ((p[0] * _q.x + p[12] + 1) / 2) * larg, ty = ((p[5] * _q.y + p[13] + 1) / 2) * alt;
-        const fT = Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
-        const fx = extra * Math.abs(p[0]) * larg / 2 + fT, fy = extra * Math.abs(p[5]) * alt / 2 + fT;
         if (tx - fx < t[0] || tx + fx > t[0] + t[2] || ty - fy < t[1] || ty + fy > t[1] + t[3]) return false;
       }
     }
@@ -1240,6 +1263,11 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     return nova;
   };
 
+  /** O three limpa ao entrar no alvo: no remendo ele fica, só a cor é descartada. */
+  const soDescartarCor = (): void => {
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, COR_DO_ALVO);
+  };
+
   /**
    * Os dinâmicos no mapa, na pose do cache: guarda na reserva o estático do
    * retângulo deles e os desenha só ali (tesoura, sem limpar; a cor do alvo é
@@ -1255,10 +1283,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       alvo.scissorTest = true;
     }
     const limpar = renderer.clear;
-    renderer.clear = (): void => {
-      // O three limpa ao entrar no alvo: aqui ele fica, só a cor é descartada.
-      gl.invalidateFramebuffer(gl.FRAMEBUFFER, COR_DO_ALVO);
-    };
+    renderer.clear = soDescartarCor;
     const mL = sol.matrixWorld.elements, mA = sol.target.matrixWorld.elements;
     const l0 = mL[12], l1 = mL[13], l2 = mL[14], a0 = mA[12], a1 = mA[13], a2 = mA[14];
     mL[12] = cache.posLuz.x; mL[13] = cache.posLuz.y; mL[14] = cache.posLuz.z;
@@ -1273,8 +1298,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       alvo.scissor.set(0, 0, alvo.width, alvo.height);
     }
     if (ret !== null) {
-      cache.retangulo = [ret[0], ret[1], ret[2], ret[3]];
-      estadoCacheSombra.retangulo = [ret[0], ret[1], ret[2], ret[3]];
+      cache.retangulo = copiarRet(_retCache, ret);
+      copiarRet(estadoCacheSombra.retangulo, ret);
     } else soltarCache('dinamico');
   };
 
@@ -1349,7 +1374,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     cache.comprimento = comprimento;
     cache.matriz.copy(sol.shadow.matrix);
     cache.vista.copy(sol.shadow.camera.matrixWorldInverse);
-    cache.tesoura = tesoura === null ? null : [tesoura[0], tesoura[1], tesoura[2], tesoura[3]];
+    cache.tesoura = tesoura === null ? null : copiarRet(_tesCache, tesoura);
     parametrosDaSombra(sol, camera, cache.parametros);
     guardarVigiados();
     cache.mundo = mundo;
@@ -1362,7 +1387,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       } else {
         g[0] = tesoura[0]; g[1] = tesoura[1]; g[2] = tesoura[0] + tesoura[2]; g[3] = tesoura[1] + tesoura[3];
       }
-      estadoCacheSombra.regiao = [g[0], g[1], g[2], g[3]];
+      estadoCacheSombra.regiao = copiarRet(_regiaoEstado, g);
       cache.camMundo.copy(sol.shadow.camera.matrixWorld);
       conf.yRef = Number.isFinite(corte.yChao) ? corte.yChao : chaoMaisBaixo();
       conf.chao = fonteChao?.()?.caixas ?? null;
@@ -1370,7 +1395,12 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     estadoCacheSombra.dinamicos = _dinamicos.length;
     if (_dinamicos.length !== 0) {
-      passe(sol, () => desenharDinamicos(luzes, camera, sol, retanguloDosDinamicos(sol)));
+      abrirPasse(sol);
+      try {
+        desenharDinamicos(luzes, camera, sol, retanguloDosDinamicos(sol));
+      } finally {
+        fecharPasse();
+      }
       sol.shadow.matrix.copy(cache.matriz);
     }
   };
@@ -1532,19 +1562,16 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
           t[2] = _faixas[i + 2] - _faixas[i];
           t[3] = _faixas[i + 3] - _faixas[i + 1];
           cortarPelaTesoura(sol, t, _mantidos);
+          abrirPasse(sol);
+          // A tesoura também corta o clear de entrada do three: só a faixa é limpa.
+          alvo.scissor.set(t[0], t[1], t[2], t[3]);
+          alvo.scissorTest = true;
           try {
-            passe(sol, () => comGemeas(cena, () => {
-              // A tesoura também corta o clear de entrada do three: só a faixa é limpa.
-              alvo.scissor.set(t[0], t[1], t[2], t[3]);
-              alvo.scissorTest = true;
-              try {
-                original(luzes, cena, camera);
-              } finally {
-                alvo.scissorTest = false;
-                alvo.scissor.set(0, 0, alvo.width, alvo.height);
-              }
-            }));
+            originalComGemeas(luzes, cena, camera);
           } finally {
+            alvo.scissorTest = false;
+            alvo.scissor.set(0, 0, alvo.width, alvo.height);
+            fecharPasse();
             for (let j = base; j < corte.desligados.length; j++) corte.desligados[j].castShadow = true;
             corte.desligados.length = base;
           }
@@ -1577,17 +1604,23 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       // AC2: o estático volta ao lugar velho do lobo antes das faixas (que limpam e redesenham o delas).
       const velho = cache.retangulo;
       if (velho !== null) {
-        passe(sol, () => copiar(reservaPara(sol.shadow.map!), sol.shadow.map!, 0, 0, velho[2], velho[3], velho[0], velho[1]));
+        abrirPasse(sol);
+        try {
+          copiar(reservaPara(sol.shadow.map!), sol.shadow.map!, 0, 0, velho[2], velho[3], velho[0], velho[1]);
+        } finally {
+          fecharPasse();
+        }
         cache.retangulo = null;
       }
       desenharFaixas(luzes, cena, camera, sol);
       const g = cache.regiao;
       g[0] = _cobre[0]; g[1] = _cobre[1]; g[2] = _cobre[2]; g[3] = _cobre[3];
-      estadoCacheSombra.regiao = [g[0], g[1], g[2], g[3]];
+      estadoCacheSombra.regiao = copiarRet(_regiaoEstado, g);
       assinarRegiao(cena);
       _faixas.length = 0;
     }
-    passe(sol, () => {
+    abrirPasse(sol);
+    try {
       const alvo = sol.shadow.map!;
       const velho = cache.retangulo;
       if (velho !== null) {
@@ -1598,7 +1631,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
         // `_ret` veio da conferência deste quadro.
         desenharDinamicos(luzes, camera, sol, _ret);
       } else trocarAlvo(alvoCena, face, nivel);
-    });
+    } finally {
+      fecharPasse();
+    }
     // Receptores e feixes leem o mapa com a matriz da pose do cache.
     sol.shadow.matrix.copy(cache.matriz);
   };
