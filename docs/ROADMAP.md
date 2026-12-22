@@ -60,7 +60,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | RT6 | **Outono e inverno na flora** (R32, R35) | folhas secas no chão, se o peso permitir; só perdem a folha as espécies que perdem. Depois do RT4 |
 | RT7 | **Água: retoques** (R20, R33, DS9, DS10, DS11) | espuma na correnteza, vitória-régia que reage, V do rastro, poça na grama, margem que segue o chão; em opção desligada. Depois do CB5 |
 | RT8 | **Relevo do mapa todo** (R38, DS12) | morros, barrancos e ravinas fora da montanha, abrindo espaço para tocas e cavernas. Pede conceito com o operador antes; depois da MA4 |
-| RT9 | **Publicação** (DS15) | aprovado: dividir os e2e longos (dois dedos, TESTE DE GPU, smoke, sombra), sem tirar conferência, até o CI fechar em ~8 min; na próxima vaga. A decidir: canal de teste separado (recomendado: não agora) |
+| RT9 | **Publicação** | aprovado: dividir os e2e longos (dois dedos, TESTE DE GPU, smoke, sombra), sem tirar conferência, até o CI fechar em ~8 min; na próxima vaga. |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 
@@ -125,6 +125,6 @@ O detalhe de cada pedido fica no [Estacionamento](conceito/README.md#estacioname
 ## Fora do roadmap (confirmados)
 
 - Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29), plano de otimização do Godot (P25). O esqueleto não é a fatia vertical: a fatia é um pedaço polido; o esqueleto é o jogo inteiro em versão crua.
-- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado do ESTILO2; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
+- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado do ESTILO2; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou); endereço de teste separado do jogo (DS15).
 - O corte de serra do tronco caído com galhos (`Troncos_caidos_1`) fica; trocá-lo por raiz partida mudaria a imagem.
 - Próximo jogo (civilizado estilo Pokémon utópico): fora de escopo; gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.

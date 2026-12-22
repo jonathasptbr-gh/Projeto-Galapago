@@ -70,5 +70,4 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS12 | RT8 | umidade mais esticada, para andar no eixo x trocar de bioma mais depressa | mundo |
 | DS13 | RT4 | espécies novas de sub-bosque, além das que existem (adiado no FL1) | flora |
 | DS14 | 22 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
-| DS15 | RT9 | canal de teste separado do jogo publicado, para o operador ver uma mudança antes de ela ir ao ar | publicação |
 | DS18 | RT4 | depois de uma cratera que muda a água, a mancha de flor só se acerta quando ela anda ou a estação muda (visto no B63) | flora, cratera |
