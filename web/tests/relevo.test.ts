@@ -265,7 +265,6 @@ describe('relevo (camada de desenho C6)', () => {
     expect(copia.visible).toBe(false);
     expect(copia.receiveShadow).toBe(true);
     expect(copia.castShadow).toBe(false);
-    // `atualizar` existe e não faz upload: o splat sobe pelo chão.
-    expect(() => relevo.atualizar()).not.toThrow();
+
   });
 });

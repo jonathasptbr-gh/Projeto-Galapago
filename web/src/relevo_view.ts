@@ -2,8 +2,12 @@ import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
 import { BEIRA_VIVA_GLSL } from './beira_viva_view';
+import type { ChaoUniforms } from './chao_view';
+import { encadearRemendo, remendar } from './remendo';
+import { secao } from './sim/cfg';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import { lerVolume, type Volume } from './sim/relevo';
+import { smoothstep } from './sim/rng';
 
 /**
  * RELEVO VOLUMÉTRICO DO CHÃO — a metade de desenho (fatia C6 do plano de clima).
@@ -65,19 +69,10 @@ import { lerVolume, type Volume } from './sim/relevo';
  */
 export const COR_TERRA_MOLHADA = '#5b4733';
 
-/** Os uniforms que o chão publica (o mesmo objeto, não uma cópia). */
-export type ChaoUniforms = Record<string, THREE.IUniform>;
-
+/** A casca de um chunk. O splat sobe pelo chão (uniformes compartilhados): nada aqui a atualizar. */
 export interface Relevo {
   /** A cópia deslocável da malha do chão (`Mesh` ou `InstancedMesh`). */
   mesh: THREE.Mesh | THREE.InstancedMesh;
-  /** O splat sobe pelo `chao` (uniformes compartilhados); aqui não há upload. */
-  atualizar(s?: unknown): void;
-}
-
-/** Registro não-array, para as seções do cfg. */
-function registro(v: unknown): Record<string, unknown> | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
 /**
@@ -85,9 +80,7 @@ function registro(v: unknown): Record<string, unknown> | null {
  * grama); a seção do relevo mora em `visual.volume`.
  */
 function volumeDe(cfg: unknown): Volume {
-  const raiz = registro(cfg) ?? {};
-  const visual = registro(raiz.visual) ?? {};
-  return lerVolume(visual.volume);
+  return lerVolume(secao(cfg, 'visual').volume);
 }
 
 /**
@@ -101,12 +94,6 @@ function bordaUniforme([a, b]: [number, number]): [number, number] {
   return [inicio, Math.min(1, inicio + 1e-3)];
 }
 
-/** Canto e tamanho do mundo, com reserva no mesmo lugar do `chao_view.ts`. */
-function origemDoChao(chao: ChaoUniforms): { x0: number; z0: number } {
-  const v = chao?.uChaoOrigem?.value as THREE.Vector2 | undefined;
-  if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) return { x0: v.x, z0: v.y };
-  return { x0: X0, z0: Z0 };
-}
 
 /** A duplicação: mesma geometria, mesmas matrizes, material próprio. */
 function duplicar(
@@ -353,7 +340,9 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       float relevoCobreL = smoothstep(uRelevoBordaL.x + relevoRuido, uRelevoBordaL.y + relevoRuido, relevoSp.g) * (1.0 - relevoCobreN);
       // Trilha compactada (A): só dentro da neve, com a borda dela.
       // A trilha usa um ruído menor: a pegada inicial (A≈0,4) tem de aparecer
-      // inteira, sem o ruído do detalhe comer metade dela.\n      float relevoRuidoT = (relevoGrao - 0.5) * 2.0 * 0.05;\n      float relevoCobreT = smoothstep(uRelevoTrilhaBorda.x + relevoRuidoT, uRelevoTrilhaBorda.y + relevoRuidoT, relevoSp.a) * relevoCobreN;
+      // inteira, sem o ruído do detalhe comer metade dela.
+      float relevoRuidoT = (relevoGrao - 0.5) * 2.0 * 0.05;
+      float relevoCobreT = smoothstep(uRelevoTrilhaBorda.x + relevoRuidoT, uRelevoTrilhaBorda.y + relevoRuidoT, relevoSp.a) * relevoCobreN;
       if (vRelevoUp < 0.55 || (relevoCobreN + relevoCobreL < 0.02)) discard;
       // P1: a marca da pata só existe onde a casca é lama (não na neve).
       vec2 relevoPegadaRG = pegadaEm(vRelevoXZ) * relevoCobreL;
@@ -392,7 +381,7 @@ const FRAGMENTO_COR = `#include <color_fragment>
       float relevoFaisca = pow(max(0.0, relevoGrao - 0.9) * 10.0, 3.0) * uRelevoBrilho;
       relevoCorNeve += vec3(relevoFaisca);
       vec3 relevoCorTrilha = uRelevoCorTrilha * (0.88 + 0.24 * relevoGrao);
-      relevoCorNeve = mix(relevoCorNeve, relevoCorTrilha, relevoCobreT);\n      // Reforço de leitura: a trilha também escurece um pouco.
+      relevoCorNeve = mix(relevoCorNeve, relevoCorTrilha, relevoCobreT);
       // Chão da beira: na beira, a lama é a terra molhada do chão (a mesma
       // cor, mais escura rente à água); o grão e os torrões dão a variação.
       float relevoDistBeira = (1.0 - relevoBA.x) * 2.0;
@@ -410,12 +399,13 @@ const FRAGMENTO_COR = `#include <color_fragment>
       float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
       diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);
       // P1: o fundo da pegada é lama mais molhada e mais escura.
-      diffuseColor.rgb *= (1.0 - 0.5 * relevoPegada) * (1.0 + 0.18 * relevoRebordo);\n      diffuseColor.rgb *= 1.0 - 0.16 * relevoCobreT;`;
+      diffuseColor.rgb *= (1.0 - 0.5 * relevoPegada) * (1.0 + 0.18 * relevoRebordo);
+      // Reforço de leitura: a trilha também escurece um pouco.
+      diffuseColor.rgb *= 1.0 - 0.16 * relevoCobreT;`;
 
 /**
- * Cria a casca de relevo em cima de `fonte` (o `InstancedMesh` do chão, na cena
- * detalhada, ou o `Mesh` do terreno gerado). `chao` são os uniforms VIVOS do
- * `chao_view.ts`: splat, detalhe, canto e tamanho entram por REFERÊNCIA — o
+ * O material da casca, um só para todos os chunks. `chao` são os uniforms VIVOS
+ * do `chao_view.ts`: splat, detalhe, canto e tamanho entram por REFERÊNCIA — o
  * upload do splat continua sendo um só.
  */
 export function criarMaterialRelevo(
@@ -424,7 +414,6 @@ export function criarMaterialRelevo(
   nuvens?: NuvensUniforms
 ): THREE.Material {
   const v = volumeDe(cfg);
-  const origem = origemDoChao(chao);
   const bordaN = bordaUniforme(v.neve_borda);
   const bordaL = bordaUniforme(v.lama_borda);
   const bordaT = bordaUniforme(v.trilha_borda);
@@ -434,7 +423,7 @@ export function criarMaterialRelevo(
     // Do chão, por referência: nada é copiado nem recriado aqui.
     tSplat: chao.tSplat ?? { value: null },
     tDetalhe: chao.tDetalhe ?? { value: null },
-    uChaoOrigem: chao.uChaoOrigem ?? { value: new THREE.Vector2(origem.x0, origem.z0) },
+    uChaoOrigem: chao.uChaoOrigem ?? { value: new THREE.Vector2(X0, Z0) },
     uChaoTam: chao.uChaoTam ?? { value: new THREE.Vector2(LARGURA, ALTURA) },
     uRelevoNeve: { value: v.neve_altura },
     uRelevoLama: { value: v.lama_altura },
@@ -476,36 +465,26 @@ export function criarMaterialRelevo(
   // neve ficaria mais clara que o terreno ao redor. O patch de nuvens entra
   // ANTES (na `color_fragment`) e o da casca encadeia por cima.
   if (nuvens) comSombraDeNuvens(mat, nuvens);
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    for (const nome of Object.keys(uniforms)) shader.uniforms[nome] = uniforms[nome];
-    shader.vertexShader = VERTICE_DECL + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
-    shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <clipping_planes_fragment>',
-      FRAGMENTO_DESCARTE
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      FRAGMENTO_NORMAL
-    );
-    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', FRAGMENTO_COR);
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|relevo`;
+  let compilado = false;
+  encadearRemendo(mat, 'relevo', (shader) => {
+    compilado = true;
+    remendar(shader, {
+      uniforms,
+      verticeDecl: VERTICE_DECL,
+      vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
+      fragmentoDecl: FRAGMENTO_DECL,
+      fragmento: [
+        ['#include <clipping_planes_fragment>', FRAGMENTO_DESCARTE],
+        ['#include <normal_fragment_begin>', FRAGMENTO_NORMAL],
+        ['#include <color_fragment>', FRAGMENTO_COR],
+      ],
+    });
+  });
 
   // Sem neve nem lama em lugar nenhum da janela, a casca descarta TODO pixel
   // (sobre o terreno inteiro, uma camada a mais com discard). O `chao_view`
   // chama isto a cada subida do splat; o material só sai da lista depois de
   // compilado uma vez, para a primeira neve não esperar um programa novo.
-  let compilado = false;
-  const compilar = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    compilado = true;
-    compilar.call(mat, shader, renderer);
-  };
   const atualizarCasca = (textura: Uint8Array): void => {
     mat.visible = !compilado || cascaPodeAparecer(textura, bordaN, bordaL, BORDA_RUIDO);
   };
@@ -526,12 +505,8 @@ export function cascaPodeAparecer(
   bordaL: readonly [number, number],
   ruido: number
 ): boolean {
-  const passo = (a: number, b: number, x: number): number => {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
   const soma = (r: number, g: number): number =>
-    passo(bordaN[0] - ruido, bordaN[1] - ruido, (r + 1) / 255) + passo(bordaL[0] - ruido, bordaL[1] - ruido, (g + 1) / 255);
+    smoothstep(bordaN[0] - ruido, bordaN[1] - ruido, (r + 1) / 255) + smoothstep(bordaL[0] - ruido, bordaL[1] - ruido, (g + 1) / 255);
   const LIMIAR = 0.02 - 1e-3;
   let rMax = 0;
   let gMax = 0;
@@ -561,14 +536,5 @@ export function criarRelevo(
   nuvens?: NuvensUniforms,
   material?: THREE.Material
 ): Relevo {
-  const mat = material ?? criarMaterialRelevo(chao, cfg, nuvens);
-  const mesh = duplicar(fonte, mat);
-
-  const atualizar = (_s?: unknown): void => {
-    // Nada a subir: o splat é o MESMO objeto do chão e sobe em
-    // `chao.atualizar`. O método existe para o `World` tratar a casca como as
-    // outras camadas sem abrir exceção no laço.
-  };
-
-  return { mesh, atualizar };
+  return { mesh: duplicar(fonte, material ?? criarMaterialRelevo(chao, cfg, nuvens)) };
 }

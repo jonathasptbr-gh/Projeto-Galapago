@@ -2456,9 +2456,7 @@ export async function construirCenaJanela(
     },
     folhagem,
     oclusao,
-    get relevo(): Relevo | undefined {
-      return conteudoAtual?.relevo ?? undefined;
-    },
+
     updateSun,
     alturaChao(x: number, z: number): number {
       const mapaAtual = conteudoAtual?.mapa ?? mapa;

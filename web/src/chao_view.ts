@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import type { NuvensUniforms } from './nuvens';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
+import { encadearRemendo, remendar } from './remendo';
+import { numero, registro, secao, triplo } from './sim/cfg';
 import type { EstadoClima } from './sim/clima';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
+import { smoothstep, sorteio } from './sim/rng';
 import type { Superficie } from './sim/superficie';
 import { misturaDeEstacao } from './sim/tempo';
 
@@ -81,14 +84,6 @@ export const VISUAL_PADRAO: Visual = {
 
 const LADO_DETALHE = 128;
 
-/** LCG determinístico (o mesmo de `nuvens.ts`): nada aqui sorteia de verdade. */
-function sorteio(semente: number): () => number {
-  let s = semente >>> 0;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
 
 /** Hash inteiro 2D estável (o ruído de valor não depende de ordem de chamada). */
 function hash2(x: number, y: number): number {
@@ -97,9 +92,6 @@ function hash2(x: number, y: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function suave(t: number): number {
-  return t * t * (3 - 2 * t);
-}
 
 /** Ruído de valor periódico em `celulas`×`celulas` (emenda no giro da textura). */
 function ruidoPeriodico(x: number, y: number, celulas: number): number {
@@ -107,8 +99,8 @@ function ruidoPeriodico(x: number, y: number, celulas: number): number {
   const fy = (y / LADO_DETALHE) * celulas;
   const x0 = Math.floor(fx);
   const y0 = Math.floor(fy);
-  const tx = suave(fx - x0);
-  const ty = suave(fy - y0);
+  const tx = smoothstep(0, 1, fx - x0);
+  const ty = smoothstep(0, 1, fy - y0);
   const xa = ((x0 % celulas) + celulas) % celulas;
   const ya = ((y0 % celulas) + celulas) % celulas;
   const xb = (xa + 1) % celulas;
@@ -231,31 +223,16 @@ function texturaSplat(s: Superficie): THREE.DataTexture {
 
 // --- leitura do cfg ---------------------------------------------------------
 
-function numero(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
-}
-
-function registro(v: unknown): Record<string, unknown> | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-}
-
-function triplo(v: unknown, padrao: [number, number, number]): [number, number, number] {
-  if (!Array.isArray(v) || v.length < 3) return padrao;
-  return [numero(v[0], padrao[0]), numero(v[1], padrao[1]), numero(v[2], padrao[2])];
-}
 
 /** `visual` é só desenho: daqui saem cores e forças, nunca regra de jogo. */
 function visualDe(cfg: unknown): Visual {
-  const raiz = registro(cfg) ?? {};
-  const vis = registro(raiz.visual) ?? {};
-  const secao = (nome: string): Record<string, unknown> => registro(vis[nome]) ?? {};
-
-  const de = secao('detalhe');
-  const um = secao('umidade');
-  const se = secao('serapilheira');
-  const ne = secao('neve');
-  const pe = secao('pegada');
-  const ti = secao('tinta');
+  const vis = secao(cfg, 'visual');
+  const de = secao(vis, 'detalhe');
+  const um = secao(vis, 'umidade');
+  const se = secao(vis, 'serapilheira');
+  const ne = secao(vis, 'neve');
+  const pe = secao(vis, 'pegada');
+  const ti = secao(vis, 'tinta');
 
   const padraoTinta = VISUAL_PADRAO.tinta.estacoes;
   const lista = Array.isArray(ti.estacoes) ? ti.estacoes : [];
@@ -293,15 +270,13 @@ function visualDe(cfg: unknown): Visual {
 
 /** Resolução do splat em texels por célula (a mesma que a sim lê). */
 function resolucaoDe(cfg: unknown): number {
-  const raiz = registro(cfg) ?? {};
-  const res = Math.floor(numero(raiz.resolucao, 2));
+  const res = Math.floor(numero(registro(cfg)?.resolucao, 2));
   return Math.min(8, Math.max(1, res));
 }
 
 /** Canto (x0,z0) do mundo em unidades — o mesmo `origem` que a sim usa. */
 function origemDe(cfg: unknown): { x0: number; z0: number } {
-  const raiz = registro(cfg) ?? {};
-  const origem = registro(raiz.origem) ?? {};
+  const origem = secao(cfg, 'origem');
   return { x0: numero(origem.x0, X0), z0: numero(origem.z0, Z0) };
 }
 
@@ -483,19 +458,13 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
     ...uniformsEstiloChao(),
   };
 
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    for (const nome of Object.keys(uniforms)) shader.uniforms[nome] = uniforms[nome];
-
-    shader.vertexShader = VERTICE_DECL + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
-
-    shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', FRAGMENTO_CODIGO);
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|chao`;
+  encadearRemendo(mat, 'chao', (shader) => remendar(shader, {
+    uniforms,
+    verticeDecl: VERTICE_DECL,
+    vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
+    fragmentoDecl: FRAGMENTO_DECL,
+    fragmento: [['#include <map_fragment>', FRAGMENTO_CODIGO]],
+  }));
 
   const atualizar = (s: Superficie, _clima: EstadoClima | null, estacao: number): void => {
     if (!s || !s.textura) return;

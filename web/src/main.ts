@@ -4524,12 +4524,9 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     },
     chao: world.chao,
     // Getter: a janela troca no streaming; um valor fixo apontaria para a
-    // grama/relevo da janela antiga depois do primeiro shift.
+    // grama da janela antiga depois do primeiro shift.
     get grama() {
       return world?.grama ?? null;
-    },
-    get relevo() {
-      return world?.relevo ?? null;
     },
     get janela() {
       return mapaJanela;

@@ -1,5 +1,6 @@
 /**
- * TERRENO CONTÍNUO DO JOGO (T2 do relevo orgânico) — malha, material e mar.
+ * TERRENO CONTÍNUO DO JOGO (T2 do relevo orgânico) — a malha do chão, o
+ * material dela e a lâmina de água dentro da terra.
  *
  * Substitui o terreno em blocos (topo plano por célula + paredes) por uma
  * malha de altura por chunk: 33×33 vértices (2 segmentos por célula), os
@@ -13,10 +14,12 @@
  *   ruído (a textura de detalhe, já amostrada pelo chão) e é afiado — a borda
  *   sai recortada e irregular, em dedos, nunca reta nem borrada. As camadas do
  *   `chao_view` continuam por cima, na mesma ordem.
- * - **Mar:** por chunk, só onde há chão abaixo do nível do mar. A cor e a
- *   opacidade vêm da PROFUNDIDADE (nível do mar − chão) nos vértices do chunk;
- *   a linha d'água é a interseção do terreno com o plano, orgânica por
- *   construção. Some a distância de costa por BFS de 1 texel por célula.
+ * - **Margem:** a distância com sinal à água fixa (`margemDoChunk`), o teto do
+ *   recuo (`tetoDoChunk`) e a margem viva (`vivaDoChunk`) por vértice, uma vez
+ *   por chunk; o chão e a lâmina leem as mesmas.
+ * - **Lâmina:** lago, rio e afluente no nível da água de cada chunk
+ *   (`geometriaAguaInterior`); a beira é a interseção do plano com o relevo.
+ *   O material é o da água (`agua_relevo_view`).
  *
  * Só desenho: nenhuma regra mora aqui.
  */
@@ -30,6 +33,7 @@ import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { corDoTopo, coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
+import { encadearRemendo, remendar } from './remendo';
 import { RECUO_MAX } from './sim/beira_viva';
 
 /**
@@ -534,23 +538,17 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
       ),
     },
   };
-  const anterior = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    anterior?.call(mat, shader, renderer);
-    for (const nome of Object.keys(uniforms)) shader.uniforms[nome] = uniforms[nome];
-    shader.vertexShader = VERTICE_DECL + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
-    shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', FRAGMENTO_CODIGO);
-    // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `#include <opaque_fragment>
-      gl_FragColor.a = leitoMarca;`,
-    );
-  };
-  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|biomas-relevo`;
+  encadearRemendo(mat, 'biomas-relevo', (shader) => remendar(shader, {
+    uniforms,
+    verticeDecl: VERTICE_DECL,
+    vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
+    fragmentoDecl: FRAGMENTO_DECL,
+    fragmento: [
+      ['#include <map_fragment>', FRAGMENTO_CODIGO],
+      // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
+      ['#include <opaque_fragment>', '#include <opaque_fragment>\n      gl_FragColor.a = leitoMarca;'],
+    ],
+  }));
   return uniforms;
 }
 
