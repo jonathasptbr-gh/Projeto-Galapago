@@ -238,13 +238,13 @@ import { CACADORES_TESTE, golpesDela } from './sim/cacadores';
 import perigoDadosJson from '../../dados/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import {
-  DEFS_MICRO, aguaComPeixes, defsPeixeRio, esconderijoNaBeira, lugarComBichos, sapoNaLama, type Bicho, type ContextoMicro, type JogadorMicro,
+  DEFS_MICRO, aguaComPeixes, defsPeixeRio, lugarComBichos, sapoNaLama, temFeixe, type Bicho, type ContextoMicro, type JogadorMicro,
 } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
-import type { TroncoCena } from './sim/cenario_vivo';
+import { lugarDaCena, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
-import { LADO_ALTAS_BEIRA, altasDaBeiraNoLadrilho, juncoMaisPerto } from './sim/mapa/abrigo_junco';
+import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
 import { abrigoDePlantasEm, abrigoMaisPerto } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
 
@@ -1688,41 +1688,7 @@ const mundoMicro: MundoMicroView = {
     if (l < 1e-6) return null;
     return { x: a.direcao.x / l, z: a.direcao.y / l, v: velocidadeCorrenteza(a.declive, 'rio') * (a.corrente ?? 1) };
   },
-  // B51d: o esconderijo do peixe — o junco, o capim alto ou a moita da beira (não a margem limpa).
-  cobertura: (x, z, raio) => coberturaDaBeira(x, z, raio),
 };
-
-/** B51d: o capim da beira nasce onde a margem não é limpa (L17: `crescerDaGramaEm` ≥ 0,44, como na lama do sapo). */
-const CAPIM_DA_BEIRA = 0.44;
-/**
- * B51d: a cobertura alta da beira em volta de `(x, z)` até `raio` m, numa
- * consulta só (as plantas da beira da área e as moitas perto): um ponto da
- * água está coberto com um molho de junco, ciperácea, taboa ou arbusto da
- * beira a até `perto` m (o molho abre ~0,3 m), ou com a margem seca a `perto`
- * m tendo capim alto ou moita. A margem limpa (lama ou cascalho) não cobre.
- */
-function coberturaDaBeira(x: number, z: number, raio: number): (px: number, pz: number, perto: number) => boolean {
-  const moitas = (cenaJanela?.abrigosPlantas() ?? []).filter((q) => Math.abs(q.x - x) <= raio + 3 && Math.abs(q.z - z) <= raio + 3);
-  return (px, pz, perto) => {
-    // Primeiro o barato: a margem seca a `perto` m com capim alto ou moita.
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      const qx = px + Math.cos(a) * perto, qz = pz + Math.sin(a) * perto;
-      if (profundidadeAguaEm(qx, qz) > 0.03) continue;
-      if (crescerDaGramaEm(qx, qz) >= CAPIM_DA_BEIRA) return true;
-      if (moitas.length && abrigoDePlantasEm(moitas, qx, qz) >= 0.5) return true;
-    }
-    // Depois as plantas altas da beira, por ladrilhos (lidos só quando um ponto da água pede).
-    if (!mapaJanela) return false;
-    const r = perto + 0.3, L = LADO_ALTAS_BEIRA;
-    for (let tx = Math.floor((px - r) / L); tx <= Math.floor((px + r) / L); tx++) {
-      for (let tz = Math.floor((pz - r) / L); tz <= Math.floor((pz + r) / L); tz++) {
-        for (const p of altasDaBeiraNoLadrilho(tx, tz, mapaJanela.semente)) if (Math.hypot(p.x - px, p.z - pz) <= r) return true;
-      }
-    }
-    return false;
-  };
-}
 /**
  * R18: os ABALOS do quadro (o pouso do pulo e do bote, o fogo, a água, a
  * cratera e o vento da habilidade), lidos pela microfauna e pelo cenário vivo
@@ -1812,12 +1778,16 @@ document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   const n = microfauna.chamar(l.x, l.y, mundoMicro);
   (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
 });
-// B51 (TELEPORTE › LUGARES): o raso com peixe (pela regra do anel) mais perto; ela fica parada no seco a 2,5 m.
+/** R25: o peixe tem um feixe de juncos para onde fugir? */
+const comFeixe = (p: Bicho): boolean => temFeixe(mundoMicro, p.casaX, p.casaZ);
+// B51 (TELEPORTE › LUGARES): o raso com peixe (pela regra do anel) mais perto, de preferência com juncos ao alcance dele;
+// ela fica parada no seco a 2,5 m.
 document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !microfauna || !microCtx) return;
   const aqui = localDe(corpo.pos);
-  const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
+  const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 80, 2.5, comFeixe)
+    ?? aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
   if (!r) {
     procuraLugar.alem(b, 'LEVAR À ÁGUA COM PEIXES', naAguaAlem(null));
     return;
@@ -1826,16 +1796,15 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
-// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com junco ou mato alto da beira perto
-// (onde ele se esconde), mais perto; sem esconderijo perto, só a corrente forte. Ela fica no seco a 2,5 m.
+// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com juncos ao alcance (onde ele se esconde),
+// mais perto; sem juncos, só a corrente forte. Ela fica no seco a 2,5 m.
 document.getElementById('testePeixeRio')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !microfauna || !microCtx) return;
   const aqui = localDe(corpo.pos);
   const PR = defsPeixeRio();
   const forte = (p: Bicho): boolean => !!p.corrente && p.corrente.v >= PR.forte_ms;
-  const coberto = (p: Bicho): boolean => forte(p) && !!esconderijoNaBeira(mundoMicro, p.casaX, p.casaZ, PR.esconde_m, PR.cobre_m);
-  const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, coberto)
+  const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, (p) => forte(p) && comFeixe(p))
     ?? aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, forte);
   if (!r) {
     procuraLugar.alem(b, 'LEVAR AO PEIXE NO RIO', naAguaAlem('rio'));
@@ -1954,6 +1923,36 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.
   desempenho.etapa(E.vida_plantas, cenarioVivo.plantasMs());
 }
+// R25/R34 (TELEPORTE › LUGARES): o grupo de borboletas nas flores e o esquilo mais perto; ela fica parada no seco a 4 e a 5 m.
+for (const [id, nome, esp, longe, alem] of [
+  ['testeBorboletas', 'LEVAR ÀS BORBOLETAS', 'borboleta', 4, () => naTerraAlem],
+  ['testeEsquilo', 'LEVAR A UM ESQUILO', 'esquilo', 5, () => naMataAlem],
+] as const) {
+  document.getElementById(id)?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
+    if (!corpo || !mapaJanela || !microCtx || !tempo) return;
+    const e = tempo.estado(), posicao = e.posicaoEstacao ?? e.estacao;
+    // De noite os dois dormem, e no inverno não há borboleta: não adianta procurar.
+    if (microCtx.noite || (esp === 'borboleta' && Math.round(posicao) % 4 === 3)) {
+      b.textContent = `${nome}: SÓ DE DIA${esp === 'borboleta' ? ', FORA DO INVERNO' : ''}`;
+      return;
+    }
+    const aqui = localDe(corpo.pos);
+    const r = lugarDaCena(mapaJanela.semente, esp, aqui.x, aqui.y, mundoCena, { posicao, noite: false }, 72, longe);
+    if (!r) {
+      procuraLugar.alem(b, nome, alem());
+      return;
+    }
+    porNoPonto(r.lobo.x, r.lobo.z);
+    b.textContent = `${nome}: ${esp === 'borboleta' ? `${r.n} ` : ''}A ${Math.round(Math.hypot(r.ser.x - aqui.x, r.ser.z - aqui.y))} M`;
+  });
+}
+// R25/R28 (MEDIÇÃO E TESTES): o susto de uma cratera, sem cavar: os bichos a até 6 m dela fogem agora.
+document.getElementById('testeAssustar')?.addEventListener('click', () => {
+  if (!corpo) return;
+  const l = localDe(corpo.pos);
+  abalar('cratera', l.x, l.y);
+});
 /** E3e: os botões de teste — noite com vagalumes e primavera florida (põem vagalumes, ou borboletas, esquilo e libélula, em volta dela). */
 function ligarBotoesCenario(): void {
   const chamar = (noite: boolean): number => {

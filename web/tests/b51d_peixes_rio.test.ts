@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  Microfauna, aguaDoPeixeNoRio, defsPeixeRio, esconderijoNaBeira, lugarNoRio, type Bicho, type ContextoMicro, type MundoMicro,
+  Microfauna, aguaDoPeixeNoRio, defsPeixeRio, lugarNoRio, type Bicho, type ContextoMicro, type MundoMicro,
 } from '../src/sim/microfauna';
 import { FUSO_PEIXE, NADO, passoDoPeixe, type PeixeDesenhado } from '../src/microfauna_view';
 
@@ -80,7 +80,7 @@ describe('B51d — peixe nos rios e córregos', () => {
 
   it('desenhado: na corrente forte fica parado no lugar, de frente para ela, com a cauda batendo', () => {
     const p: PeixeDesenhado = {
-      x: 0, z: 0, vx: 0, vz: 0, rumo: 0.3, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 1, flanco: 0, faseB: 0.3, real: 0.3, sup: 0,
+      x: 0, z: 0, vx: 0, vz: 0, rumo: 0.3, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 1, flanco: 0, faseB: 0.3, real: 0.3, sup: 0, desce: 0,
     };
     const contra = { x: 1, z: 0, v: 1.2 };
     let andou = 0;
@@ -108,98 +108,5 @@ describe('B51d — peixe nos rios e córregos', () => {
     const meio = FUSO_PEIXE[1];
     expect(meio[1]).toBeGreaterThanOrEqual(0.095 * 1.3);
     expect(meio[3]).toBeGreaterThanOrEqual(0.095 * 1.3);
-  });
-});
-
-/**
- * O lago do B51c: água para x ≥ 20 (rasa até 40); a margem de z < 0 é LIMPA
- * (cascalho, barro), a de z ≥ 4 tem capim alto; o junco em (20,5; 7).
- */
-function lago(comCobertura: boolean): MundoMicro {
-  return {
-    prof: (x) => (x < 20 ? 0 : x < 40 ? 0.25 : 2),
-    borda: (x) => x - 20,
-    bioma: () => 'planicie',
-    junco: (x, z, r) => (Math.hypot(20.5 - x, 7 - z) <= r ? { x: 20.5, z: 7 } : null),
-    cobertura: comCobertura
-      ? () => (px, pz, perto) => {
-        // O capim alto: a margem seca (x < 20) a `perto` m, só onde z ≥ 4.
-        const margemCoberta = px - perto < 20 && pz >= 4;
-        return margemCoberta || Math.hypot(px - 20.5, pz - 7) <= perto + 0.3;
-      }
-      : undefined,
-  };
-}
-
-const parada = (x: number, z: number) => ({ x, z, movendo: true, correndo: false, noAr: false, nadando: false, escondida: false });
-
-/** Um peixe de teste em (21,5; 1), assustado por ela vindo de `de`; devolve onde ele se escondeu. */
-function esconder(m: MundoMicro, de: { x: number; z: number }): Bicho {
-  const mf = new Microfauna(42);
-  mf.chamar(21.5, 1, m);
-  const b = [...mf.bichos.values()].find((p) => p.esp === 'peixe')!;
-  b.x = b.casaX = 21.5;
-  b.z = b.casaZ = 1;
-  for (const o of [...mf.bichos.keys()]) if (o !== b.id) mf.bichos.delete(o);
-  for (let k = 0; k < 400 && b.estado !== 'escondido'; k++) mf.passo(1 / 30, parada(de.x, de.z), { ...ctx, come: () => false }, m, null);
-  expect(b.estado).toBe('escondido');
-  return b;
-}
-
-describe('B51d — o esconderijo é o junco e o mato alto, não a margem limpa', () => {
-  it('assustado, vai para a água junto do capim alto ou do junco (a margem limpa de z < 0 está mais perto)', () => {
-    const m = lago(true);
-    for (const de of [{ x: 23.5, z: 1 }, { x: 22.5, z: -1.5 }, { x: 24, z: 0 }]) {
-      const b = esconder(m, de);
-      const cobre = m.cobertura!(b.x, b.z, 1)(b.x, b.z, PR.cobre_m);
-      expect(cobre).toBe(true);
-      expect(b.z).toBeGreaterThanOrEqual(3.2);
-      expect(m.prof(b.x, b.z)).toBeGreaterThan(0.03);
-    }
-  });
-
-  it('sem nada que esconda perto, vai para o fundo, longe dela (não para a beira)', () => {
-    const m = lago(false);
-    const semJunco: MundoMicro = { ...m, junco: () => null };
-    const b = esconder(semJunco, { x: 20.5, z: 1 });
-    expect(b.x).toBeGreaterThan(21.5 + 1);
-    expect(semJunco.prof(b.x, b.z)).toBeGreaterThan(0.03);
-  });
-
-  it('a busca: o ponto da água coberto mais perto; nenhum sem cobertura; sem a consulta, o pé de junco', () => {
-    const e = esconderijoNaBeira(lago(true), 21.5, 1, PR.esconde_m, PR.cobre_m)!;
-    expect(e.z).toBeGreaterThanOrEqual(3);
-    expect(Math.hypot(e.x - 21.5, e.z - 1)).toBeLessThanOrEqual(PR.esconde_m + 1e-9);
-    const nada: MundoMicro = { ...lago(true), cobertura: () => () => false };
-    expect(esconderijoNaBeira(nada, 21.5, 1, PR.esconde_m, PR.cobre_m)).toBeNull();
-    expect(esconderijoNaBeira(lago(false), 21.5, 4, 4, PR.cobre_m)).toEqual({ x: 20.5, z: 7 });
-  });
-
-  it('a busca é uma por célula e antes do susto (o cardume não busca no mesmo quadro)', () => {
-    const m = lago(true);
-    let consultas = 0;
-    // (só as buscas destes quatro: o anel em volta dela também traz os peixes do lago, que buscam os deles)
-    const contada: MundoMicro = { ...m, cobertura: (x, z, r) => (Math.abs(x - 21.6) < 1 && Math.abs(z - 1) < 0.5 && consultas++, m.cobertura!(x, z, r)) };
-    const mf = new Microfauna(42);
-    for (let i = 0; i < 4; i++) {
-      mf.chamar(21.5, 1, contada);
-      const b = mf.bichos.get('teste:peixe')!;
-      mf.bichos.delete('teste:peixe');
-      b.id = `p${i}`;
-      b.x = b.casaX = 21.2 + i * 0.3;
-      b.z = b.casaZ = 1;
-      mf.bichos.set(b.id, b);
-    }
-    for (const o of [...mf.bichos.keys()]) if (!o.startsWith('p')) mf.bichos.delete(o);
-    // Ela a 10 m, parada: lido o anel (a abertura não busca), um quadro acha o esconderijo do primeiro; a mesma célula serve a todos.
-    mf.passo(1 / 30, { ...parada(31, 1), movendo: false }, ctx, contada, null);
-    expect(consultas).toBe(0);
-    for (let k = 0; k < 60; k++) mf.passo(1 / 30, { ...parada(31, 1), movendo: false }, ctx, contada, null);
-    expect(consultas).toBe(1);
-    for (let k = 0; k < 200; k++) mf.passo(1 / 30, parada(23, 1), { ...ctx, come: () => false }, contada, null);
-    expect(consultas).toBe(1);
-    const meus = [...mf.bichos.values()].filter((b) => /^p\d$/.test(b.id));
-    expect(meus.length).toBe(4);
-    expect(meus.every((b) => b.estado === 'escondido' && b.z >= 3.2)).toBe(true);
   });
 });

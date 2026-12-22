@@ -22,7 +22,7 @@ const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => true
 const parada = { x: 26, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
 
 const novoPeixe = (): PeixeDesenhado => ({
-  x: 0, z: 0, vx: 0, vz: 0, rumo: 0, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 0, flanco: 0, faseB: 0.3, real: 0.3, sup: 0,
+  x: 0, z: 0, vx: 0, vz: 0, rumo: 0, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 0, flanco: 0, faseB: 0.3, real: 0.3, sup: 0, desce: 0,
 });
 
 describe('B51c — o nado sem cortes', () => {
@@ -92,9 +92,10 @@ describe('B51c — o nado sem cortes', () => {
     const peixes = [...v.sim.bichos.values()].filter((b) => b.esp === 'peixe');
     expect(peixes.length).toBeGreaterThan(0);
     v.quadro(1 / 60, parada, ctx, m, null, { abalos: peixes.map((p) => ({ tipo: 'bote' as const, x: p.x, z: p.z })) });
+    // (ela no ar: ninguém se sente seguro para voltar)
     const alfas: number[] = [];
-    for (let k = 0; k < 240; k++) {
-      v.quadro(1 / 60, parada, ctx, m, null);
+    for (let k = 0; k < 420; k++) {
+      v.quadro(1 / 60, { ...parada, noAr: true }, ctx, m, null);
       alfas.push(alfaDoPeixe());
     }
     expect(peixes.every((b) => b.estado === 'escondido')).toBe(true);
@@ -192,6 +193,7 @@ describe('B51c — a abertura e os sapos', () => {
   /** Um rio sinuoso de mentira por semente: juncos numa margem, lama aberta em trechos, corrente; conta as leituras. */
   const rioSinuoso = (s: number): { m: MundoMicro; lidas: () => number } => {
     let n = 0;
+    const lidos = new Set<string>();
     const meio = (x: number): number => 9 * Math.sin(x / 11 + s) + 4 * Math.sin(x / 4.7 + 2 * s);
     const dentro = (x: number, z: number): number => 1.6 - Math.abs(z - meio(x));
     const m: MundoMicro = {
@@ -201,7 +203,11 @@ describe('B51c — a abertura e os sapos', () => {
       lama: (x, z) => (n++, Math.sin(x / 6 + s) > 0.2 && Math.abs(dentro(x, z)) < 2.2 ? 0.8 : 0),
       corrente: (x, z) => (n++, dentro(x, z) > 0 ? { x: 1, z: 0, v: 0.7 * dentro(x, z) } : null),
       junco: (x, z, raio) => {
-        n += raio > 0.45 ? LEITURAS.junco : LEITURAS.juncoRente;
+        // (o peixe varre a água em volta, com raio 0,71: o ladrilho de 2 m é lido uma vez, como na memória do mundo)
+        const chave = `${Math.floor(x / 2)},${Math.floor(z / 2)}`;
+        if (raio !== 0.71) n += raio > 0.45 ? LEITURAS.junco : LEITURAS.juncoRente;
+        else if (!lidos.has(chave)) n += LEITURAS.juncoRente;
+        lidos.add(chave);
         let melhor: { x: number; z: number } | null = null, d = raio;
         for (let i = Math.floor((x - raio) / 1.7); i <= Math.ceil((x + raio) / 1.7); i++) {
           const jx = i * 1.7, jz = meio(jx) + 1.4, q = Math.hypot(jx - x, jz - z);

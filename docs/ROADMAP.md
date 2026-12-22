@@ -51,7 +51,6 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| RT1 | **Bichos** (R25, R28, R34) | peixes que somem nos juncos, borboletas em grupo nas flores, esquilo que corre e entra no tronco como esquilo, asas dos pássaros redesenhadas. Depois do CB3 |
 | RT3 | **Vento e som** (R22, R30) | vento como vapor fino, uma mecânica só com as folhas no ar; água mais baixa e sons dos animais da área. Depois do CB4 |
 | RT4 | **Plantas** (R2, R21, R23, R27, R39, R40, DS13, DS18) | menos samambaia e mais grama alta, sub-bosque que inclina no vento, sombra das moitas, caule nas flores, folha larga com nervura |
 | RT5 | **Árvore caída** (R36, R37) | touceira, tronco e copa refeitos com as peças da árvore em pé, e a cratera de onde saiu. Depois do RT4 |

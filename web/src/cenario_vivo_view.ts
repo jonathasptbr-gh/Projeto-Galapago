@@ -6,8 +6,12 @@ import { subirAte } from './subir_atributo';
 import { criarUniformesPassagem, ligarVentoPorte } from './flora_vento';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { CenarioVivo, DEFS_CENA, maxPlantasCena, meiaLarguraNaCasca, pontoNaCasca, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
-import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, facesDoIcosaedro, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho } from './bichos_forma';
+import { CASCA_M, CenarioVivo, DEFS_CENA, maxPlantasCena, meiaLarguraNaCasca, pontoNaCasca, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
+import {
+  BOCA_LADO, COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, GLSL_ESQUILO, TOM_BICHO, desenharEsquilo, disco, facesDoIcosaedro, geometriaDaMalha, moverEsquilo,
+  novaMalhaBicho, triBicho, type CorpoEsquilo,
+} from './bichos_forma';
+import { virarPara } from './sim/imagem';
 import { GRAMA_SOME } from './sim/grama_lote';
 import { smoothstep } from './sim/rng';
 
@@ -247,8 +251,10 @@ const PARTE_CENA = { ico: 0, esquilo: 1, esquiloMove: 2, buraco: 3 } as const;
  * pássaro (0,5 m).
  */
 export const PISO_ESQUILO = 0.5;
-/** R18e: o raio do buraco na casca (m) e quanto o esquilo encolhe dentro dele (fração do tamanho que sobra). */
-export const BURACO = { raio: 0.075, encolhe: 0.35, cabe: 0.8 } as const;
+/** R18e: o raio do buraco na casca (m) e a fração da largura do tronco em que ele cabe. */
+const BURACO = { raio: 0.075, cabe: 0.8 } as const;
+/** R25: da beira do buraco (onde o corpo começa a dobrar) ao meio dele, e até onde o esquilo anda para caber inteiro (unidades da malha). */
+const PASSA_BOCA = { meio: 0.17, entra: 0.92, sai: 0.36 } as const;
 
 /**
  * R18e: a malha única das formas do cenário — o icosaedro (raio 1), o
@@ -265,8 +271,9 @@ export function geometriaDoCenario(): THREE.BufferGeometry {
 
 /**
  * R18e: o esquilo e o buraco no material das formas (por cima do brilho, no
- * mesmo programa). `aPoseCena` por instância: (desenho, passada, cauda, toca);
- * a toca (0–1) escurece o esquilo que entra no buraco.
+ * mesmo programa). Por instância, `aPoseCena` (desenho, patas da frente,
+ * patas de trás, cauda) e `aCorpo` (arqueia, estica, curva, boca):
+ * `GLSL_ESQUILO`. O que passou da boca do buraco escurece.
  */
 function comFormaDoEsquilo(mat: THREE.MeshLambertMaterial): void {
   const antes = mat.onBeforeCompile;
@@ -277,8 +284,11 @@ function comFormaDoEsquilo(mat: THREE.MeshLambertMaterial): void {
 attribute float aParte;
 attribute float aTom;
 attribute vec4 aOsso;
+attribute vec3 aEstica;
 attribute vec4 aPoseCena;
+attribute vec4 aCorpo;
 ${GLSL_BICHO_ANIMA}
+${GLSL_ESQUILO}
 bool cenaMostra() {
   float d = aPoseCena.x;
   if (d < 0.5) return aParte < 0.5;
@@ -286,32 +296,32 @@ bool cenaMostra() {
   return aParte > 2.5;
 }`)
       .replace('#include <color_vertex>', `#include <color_vertex>
+bool cenaEsquilo = aPoseCena.x > 0.5 && aPoseCena.x < 1.5;
+vec3 cenaP = cenaEsquilo ? esquiloPonto(position, aEstica, aOsso, aPoseCena, aCorpo) : position;
+float cenaToca = cenaEsquilo ? esquiloNaToca(cenaP, aCorpo.w) : 0.0;
 #ifdef USE_INSTANCING_COLOR
   vec3 cenaCor = instanceColor.rgb;
   if (aTom > 0.5 && aTom < 1.5) cenaCor = mix(cenaCor, vec3(0.86, 0.74, 0.55), 0.7);
   else if (aTom > 1.5 && aTom < 2.5) cenaCor = mix(cenaCor, vec3(0.7, 0.42, 0.38), 0.55);
   else if (aTom > 3.5) cenaCor = vec3(0.025, 0.02, 0.018);
-  vColor.rgb = cenaCor * (1.0 - 0.85 * aPoseCena.w);
+  vColor.rgb = cenaCor * (1.0 - 0.85 * min(1.0, cenaToca / 0.15));
 #endif`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-vec3 cenaP = position;
-if (aParte > 1.5 && aParte < 2.5) {
-  // As patas (passada) e a cauda (balança e ergue), no vértice.
-  float curvaCauda = 0.5 * sin(aPoseCena.z * 1.7);
-  cenaP = bichoAnima(position, aOsso, aPoseCena.y, aPoseCena.z, curvaCauda);
-  objectNormal = bichoAnimaNormal(objectNormal, aOsso, aPoseCena.y, aPoseCena.z, curvaCauda);
+if (cenaEsquilo) {
+  objectNormal = esquiloNormal(objectNormal, aOsso, aPoseCena, aCorpo, cenaToca);
+  cenaP = esquiloEntra(cenaP, aCorpo.w);
 }
 if (!cenaMostra()) cenaP = vec3(0.0);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 transformed = cenaP;`);
   };
-  mat.customProgramCacheKey = () => 'cenario-formas-r18e';
+  mat.customProgramCacheKey = () => 'cenario-formas-r34';
 }
 
 /**
  * R18e: para onde o esquilo aponta. `rumo` (rad, no chão) e `incl` (rad, o
- * focinho para cima +, para baixo −). No tronco subindo (e entrando no
- * buraco), de frente para a casca e de cabeça para cima; **saindo do buraco e
+ * focinho para cima +, para baixo −). No tronco subindo, de frente para a
+ * casca e de cabeça para cima (R25: e entra no buraco de cabeça); **saindo do buraco e
  * descendo, de costas para o tronco e de cabeça para baixo**; no chão, de nível.
  */
 export function orientacaoDoEsquilo(s: Ser, t: number): { rumo: number; incl: number; noTronco: boolean; desce: boolean } {
@@ -471,6 +481,10 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   const poseCena = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FORMAS * 4), 4);
   poseCena.setUsage(THREE.DynamicDrawUsage);
   formas.geometry.setAttribute('aPoseCena', poseCena);
+  // R34: a espinha, a cauda e a boca do buraco (só o esquilo usa).
+  const corpoCena = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FORMAS * 4), 4);
+  corpoCena.setUsage(THREE.DynamicDrawUsage);
+  formas.geometry.setAttribute('aCorpo', corpoCena);
   comFormaDoEsquilo(formas.material as THREE.MeshLambertMaterial);
   // A asa: um quadrado no plano do chão, da raiz (z = 0) à ponta (z = 1).
   const asaGeo = new THREE.PlaneGeometry(1, 1);
@@ -682,8 +696,10 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     poseCena.setXYZW(nf, DESENHO_CENA.ico, 0, 0, 0);
     nf++;
   };
+  /** R34: o corpo de cada esquilo à vista (some quando ele entra no buraco). */
+  const esquilos = new Map<string, CorpoEsquilo & { x: number; z: number; h: number; v: number }>();
   /** R18e: o esquilo em forma (a qualquer distância) e o buraco na casca dele, quando está à vista. */
-  const esquilo = (s: Ser, t: number, m: MundoCenaView): void => {
+  const esquilo = (s: Ser, t: number, dt: number, m: MundoCenaView): void => {
     const or = orientacaoDoEsquilo(s, t);
     // A altura do chão no pé do tronco (não ao lado, onde o chão pode ser outro).
     const yChao = or.noTronco ? alturaSer(s, s.trX, s.trZ, m, 0.3) : alturaSer(s, s.x, s.z, m, 0.3);
@@ -701,30 +717,46 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       poseCena.setXYZW(nf, DESENHO_CENA.buraco, 0, 0, 0);
       nf++;
     }
-    if (s.toca >= 0.999 || nf >= MAX_FORMAS) return;
-    const climbing = or.noTronco && s.estado === 'no_tronco' && !s.saindo && s.sobe < s.trG;
-    const descendo = or.desce && (s.saindo || (s.alvo !== null && s.sobe > s.alvo.sobe));
-    const correndo = s.estado === 'fugindo' || (s.alvo !== null && s.sobe <= 0);
-    const andando = climbing || descendo || correndo || (s.toca > 0 && s.toca < 1);
-    const p = poseDoBicho(t, s.fase, andando, s.estado === 'fugindo' ? 3.4 : climbing ? 2.6 : 1.8);
-    // Entrando (ou saindo), encolhe e entra na casca.
-    const k = (PISO_ESQUILO / COMPRIMENTO_BICHO.esquilo) * (1 - (1 - BURACO.encolhe) * s.toca);
-    let x = s.x, y: number, z = s.z;
-    if (or.noTronco) {
-      // Os pés na casca (o corpo da sim fica a 7 cm dela), o corpo para fora.
-      ({ x, z } = pontoNaCasca(s, s.sobe, 0.012 - s.toca * 0.05));
-      y = yChao + s.sobe;
-    } else {
-      y = yChao + (correndo ? Math.abs(Math.sin(t * 13)) * 0.06 : 0);
+    if (s.toca >= 0.999) {
+      esquilos.delete(s.id);
+      return;
     }
-    o.position.set(x, y, z);
-    o.rotation.set(0, -or.rumo, or.incl);
+    if (nf >= MAX_FORMAS) return;
+    const k = PISO_ESQUILO / COMPRIMENTO_BICHO.esquilo;
+    let e = esquilos.get(s.id);
+    if (!e) {
+      e = { fase: s.fase * 6.28, corre: 0, estica: 0, senta: 0, rumo: or.rumo, incl: or.incl, x: s.x, z: s.z, h: s.sobe, v: 0 };
+      esquilos.set(s.id, e);
+    }
+    e.rumo = virarPara(e.rumo, or.rumo, dt, 0.09);
+    e.incl += (or.incl - e.incl) * (1 - Math.exp(-dt / 0.08));
+    // R25: entrando, segue a subida pela casca e o buraco engole a cabeça, o corpo e a cauda; saindo, o contrário.
+    const h = s.toca > 0 ? s.sobe + s.toca * (s.trG - s.sobe + k * (s.saindo ? PASSA_BOCA.sai : PASSA_BOCA.entra)) : s.sobe;
+    const naBoca = or.noTronco && s.buraco > 0.01 ? (s.trG - h) / k - PASSA_BOCA.meio : NaN;
+    const boca = Number.isNaN(naBoca) ? 0 : or.desce ? -naBoca - BOCA_LADO : naBoca + BOCA_LADO;
+    const v = dt > 0 ? Math.min(4, Math.hypot(s.x - e.x, s.z - e.z, h - e.h) / dt) : 0;
+    e.v += (v - e.v) * (1 - Math.exp(-dt / 0.05));
+    e.x = s.x;
+    e.z = s.z;
+    e.h = h;
+    // Quieto no lugar dele, de tempos em tempos se senta e olha em volta.
+    const sentado = s.estado === 'livre' && !or.noTronco && !s.alvo && Math.sin(t * 0.55 + s.fase * 20) > -0.1;
+    const p = moverEsquilo(e, dt, t, s.fase, e.v, sentado);
+    // Os pés na casca (o corpo da sim fica a `CASCA_M` dela); no chão, onde a sim o pôs.
+    const naArvore = Math.min(1, Math.abs(e.incl) / (Math.PI / 2));
+    let { x, z } = s;
+    if (or.noTronco) ({ x, z } = pontoNaCasca(s, Math.min(h, s.trG), CASCA_M + (0.012 - CASCA_M) * naArvore));
+    o.position.set(x, yChao + h, z);
+    o.rotation.set(0, -e.rumo, e.incl + p.incl * (1 - 0.6 * naArvore));
     o.scale.setScalar(k);
+    // (no tronco o salto é curto: ele não larga a casca)
+    o.translateY(p.pula * k * (1 - 0.7 * naArvore));
     o.updateMatrix();
     formas.setMatrixAt(nf, o.matrix);
     formas.setColorAt(nf, c.setHex(COR.esquilo));
     brilhoFormas.setX(nf, 0);
-    poseCena.setXYZW(nf, DESENHO_CENA.esquilo, p.passada, p.cauda, s.toca);
+    poseCena.setXYZW(nf, DESENHO_CENA.esquilo, p.frente, p.tras, p.cauda);
+    corpoCena.setXYZW(nf, p.arqueia, p.estica, p.curva, boca);
     nf++;
   };
   /** O laço da borboleta e da libélula em volta do lugar delas, no instante `tt` (raio `r`, ritmo `w`). */
@@ -744,6 +776,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       relerJa = false;
       msPlantas = relogio() - tPlantas;
       if (alturas.size > MAX * 4) alturas.clear();
+      if (esquilos.size > 32) for (const id of esquilos.keys()) if (!sim.seres.has(id)) esquilos.delete(id);
       nf = 0;
       na = 0;
       let np = pontosPlantas, nl = 0;
@@ -769,8 +802,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
         let x = s.x, z = s.z, y: number, rumo: number;
         if (s.esp === 'borboleta' || s.esp === 'libelula') {
           const lib = s.esp === 'libelula';
-          // Laço em volta do lugar; a libélula mais larga e mais rápida.
-          const r = lib ? 2 : 1.2, w = lib ? 0.9 : 0.5;
+          // Laço em volta do lugar; a libélula mais larga e mais rápida; R25: a borboleta, em volta da flor dela.
+          const r = lib ? 2 : 0.55, w = lib ? 0.9 : 0.5;
           // R18: empurrada pelo vento ou por um abalo (`der`), retoma o laço depois.
           x = lacoX(s, t, r, w);
           z = lacoZ(s, t, r, w);
@@ -778,7 +811,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto * (0.3 + 0.7 * al) + (lib ? 0.08 * Math.sin(t * 2) : 0.22 * Math.abs(Math.sin(t * 2.6))) + 0.5 * (s.der?.disp ?? 0);
         } else {
           // R18e: o esquilo (e o buraco dele) em forma, a qualquer distância.
-          esquilo(s, t, m);
+          esquilo(s, t, dt, m);
           continue;
         }
         // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
@@ -817,6 +850,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       subirAte(formas.instanceColor, nf);
       subirAte(brilhoFormas, nf);
       subirAte(poseCena, nf);
+      subirAte(corpoCena, nf);
       asas.count = na;
       asas.visible = na > 0;
       subirAte(asas.instanceMatrix, na);

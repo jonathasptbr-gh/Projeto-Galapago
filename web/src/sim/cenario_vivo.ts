@@ -55,6 +55,12 @@ export interface DefSer {
   enxame: [number, number];
   alto: [number, number];
   florido?: boolean;
+  /**
+   * R25: vive em grupos — a fração (0–1) das células dela que tem o grupo (o
+   * `enxame` inteiro); as outras ficam vazias. Quem tem `florido` e `grupo`
+   * mora nas flores da mancha mais florida por perto.
+   */
+  grupo?: number;
 }
 
 export interface FaseManchas { plantas_x: number; flor: number }
@@ -253,14 +259,16 @@ export class CenarioVivo {
   readonly seres = new Map<string, Ser>();
   /** As plantas das manchas em volta (no máximo `max_plantas`, as mais perto primeiro). */
   plantas: Planta[] = [];
-  /** Os centros das manchas com flor (para o campo florido das borboletas). */
-  private floridos: { x: number; z: number }[] = [];
+  /** As manchas com flor (o centro e as flores), para o campo florido das borboletas. */
+  private floridos: { x: number; z: number; flores: Planta[] }[] = [];
   /** Sobe a cada troca da lista de plantas (o desenho refaz só então). */
   versaoPlantas = 0;
   private readonly celulasSer = new Map<string, CelulaCena>();
   private readonly celulasMancha = new Map<string, CelulaCena>();
   /** Manchas prontas por célula e estação (a geração só roda quando a célula entra). */
   private readonly manchas = new Map<string, { flor: boolean; x: number; z: number; plantas: Planta[] }>();
+  /** As flores de cada mancha (separadas uma vez). */
+  private readonly floresDaMancha = new WeakMap<Planta[], Planta[]>();
   private refazS = 0;
   private conferirTroncos = false;
   private chaveRefeita = '';
@@ -382,12 +390,15 @@ export class CenarioVivo {
     if (chave === this.chaveRefeita) return;
     this.chaveRefeita = chave;
     const achadas: { d: number; plantas: Planta[] }[] = [];
-    const floridos: { x: number; z: number }[] = [];
+    const floridos: { x: number; z: number; flores: Planta[] }[] = [];
     for (const { i, k, d } of celulasDoAnel(x, z, r, cel)) {
       const mc = this.manchaDaCelula(i, k, m, posicao);
       if (!mc) continue;
       achadas.push({ d, plantas: mc.plantas });
-      if (mc.flor) floridos.push({ x: mc.x, z: mc.z });
+      if (!mc.flor) continue;
+      let flores = this.floresDaMancha.get(mc.plantas);
+      if (!flores) this.floresDaMancha.set(mc.plantas, flores = mc.plantas.filter((p) => p.flor));
+      floridos.push({ x: mc.x, z: mc.z, flores });
     }
     achadas.sort((a, b) => a.d - b.d);
     const plantas: Planta[] = [];
@@ -402,8 +413,20 @@ export class CenarioVivo {
 
   /** Há mancha com flor a até `raio` m de `(x, z)`? */
   florido(x: number, z: number, raio = 6): boolean {
-    for (const f of this.floridos) if (Math.abs(f.x - x) < raio && Math.abs(f.z - z) < raio && Math.hypot(f.x - x, f.z - z) < raio) return true;
-    return false;
+    return this.maisFlorida(x, z, raio) !== null;
+  }
+
+  /** R25: as flores da mancha mais florida a até `raio` m (entre iguais, a mais perto), ou `null`. */
+  private maisFlorida(x: number, z: number, raio = 6): Planta[] | null {
+    let melhor: Planta[] | null = null, dMin = raio;
+    for (const f of this.floridos) {
+      if (Math.abs(f.x - x) >= raio || Math.abs(f.z - z) >= raio) continue;
+      const d = Math.hypot(f.x - x, f.z - z);
+      if (d >= raio || (melhor && (f.flores.length < melhor.length || (f.flores.length === melhor.length && d >= dMin)))) continue;
+      melhor = f.flores;
+      dMin = d;
+    }
+    return melhor;
   }
 
   /** Os seres que a célula `(i, k)` quer agora (nenhum, um ou um enxame). */
@@ -427,6 +450,8 @@ export class CenarioVivo {
     if (esp === 'esquilo' && c.tronco === undefined) c.tronco = m.tronco(c.x, c.z, this.defs.esquilo.tronco_m);
     if (esp === 'esquilo' && !c.tronco) return [];
     const d = this.defs.especies[esp];
+    if (d.grupo !== undefined && hash2(i, k, this.semente ^ (SAL + 16)) >= d.grupo) return [];
+    const flores = d.grupo !== undefined && d.florido ? this.maisFlorida(c.x, c.z) : null;
     const n = d.enxame[0] + Math.floor(hash2(i, k, this.semente ^ (SAL + 4)) * (d.enxame[1] - d.enxame[0] + 1));
     const out: Ser[] = [];
     for (let j = 0; j < n; j++) {
@@ -443,6 +468,12 @@ export class CenarioVivo {
         z = trZ + Math.sin(a) * r;
       }
       const alto = d.alto[0] + (d.alto[1] - d.alto[0]) * h(8);
+      if (flores) {
+        // R25: cada uma tem a flor dela na mancha.
+        const f = flores[Math.floor(h(7) * flores.length)];
+        x = f.x + 0.3 * (h(5) - 0.5);
+        z = f.z + 0.3 * (h(6) - 0.5);
+      }
       const id = `${i},${k}:${esp}:${j}`;
       // R18: o queimado volta depois de `volta_queimado_s`.
       const volta = this.fora.get(id);
@@ -517,7 +548,7 @@ export class CenarioVivo {
         s.alfa = 0;
         if (s.esp === 'esquilo') {
           s.estado = 'no_tronco';
-          s.sobe = s.trG;
+          s.sobe = paradaNoTronco(s);
           s.toca = 1;
           s.alfa = 1;
           naCasca(s);
@@ -574,7 +605,7 @@ export class CenarioVivo {
         }
         // R18c: desce aos poucos (trechos com pausa, olhando) e volta para o lugar dele em arrancadas.
         // R18e: o círculo do buraco some depois que ele se afasta dele.
-        if (s.trG - s.sobe > 0.3) s.buraco = Math.max(0, s.buraco - dt / E.buraco.some_s);
+        if (paradaNoTronco(s) - s.sobe > 0.3 || s.sobe <= 0) s.buraco = Math.max(0, s.buraco - dt / E.buraco.some_s);
         this.voltaDoEsquilo(s, dt);
         continue;
       }
@@ -593,9 +624,10 @@ export class CenarioVivo {
   }
 
   /**
-   * R18e: o esquilo no tronco. Sobe colado na casca até `trG` (nunca acima);
-   * no último trecho o círculo escuro aparece na casca, do lado dele, e ele
-   * entra encolhendo e escurecendo (`toca` 0 → 1); dentro, o círculo some
+   * R18e: o esquilo no tronco. Sobe colado na casca até a beira do buraco
+   * (`paradaNoTronco`); no último trecho o círculo escuro aparece na casca, do
+   * lado dele, e ele entra de cabeça (R25: `toca` 0 → 1, o quanto do corpo já
+   * passou da boca); dentro, o círculo some
    * depois. Espera ela ir longe (correr ou pular perto zera a espera; no clima
    * ruim, espera o clima deixar); então o círculo aparece de novo e ele sai
    * pelo mesmo buraco (`toca` 1 → 0) e desce de cabeça para baixo (livre).
@@ -615,11 +647,12 @@ export class CenarioVivo {
       return;
     }
     if (s.toca < 1) {
-      s.sobe = Math.min(s.trG, s.sobe + E.sobe_ms * dt);
+      const para = paradaNoTronco(s);
+      s.sobe = Math.min(para, s.sobe + E.sobe_ms * dt);
       naCasca(s);
       // O círculo aparece só na hora: no último trecho da subida (o que ele sobe em `aparece_s`).
-      if (s.sobe >= s.trG - E.sobe_ms * B.aparece_s) s.buraco = Math.min(1, s.buraco + dt / B.aparece_s);
-      if (s.sobe >= s.trG && s.buraco >= 1) s.toca = Math.min(1, s.toca + dt / B.entra_s);
+      if (s.sobe >= para - E.sobe_ms * B.aparece_s) s.buraco = Math.min(1, s.buraco + dt / B.aparece_s);
+      if (s.sobe >= para && s.buraco >= 1) s.toca = Math.min(1, s.toca + dt / B.entra_s);
       s.dentroS = 0;
       s.seguroS = 0;
       return;
@@ -772,6 +805,36 @@ export function alturaDoBuraco(galho: number, defs: DefsCena = DEFS_CENA): numbe
 
 /** R18c: o corpo do esquilo fica a esta distância (m) da casca. */
 export const CASCA_M = 0.07;
+
+/** R25: os pés do esquilo param a esta distância (m) abaixo do meio do buraco: a cabeça já está na beira dele. */
+const ABAIXO_DA_BOCA = 0.3;
+/** R25: a altura (m) em que o esquilo para para entrar no buraco, e aonde chega ao sair dele. */
+export const paradaNoTronco = (s: Pick<Ser, 'trG'>): number => Math.max(0, s.trG - ABAIXO_DA_BOCA);
+
+/**
+ * R25: LEVAR ÀS BORBOLETAS e LEVAR A UM ESQUILO — o ser da espécie mais perto
+ * de `(x, z)` (até `raio` m, pela regra do anel, com o cenário montado do zero
+ * em cada parada da procura) e o seco a `afastar` m dele, fora do susto.
+ * `n` = quantos há a até 3 m; `null` = nenhum lugar.
+ */
+export function lugarDaCena(
+  semente: number, esp: EspecieCena, x: number, z: number, m: MundoCena, ctx: ContextoCena, raio = 72, afastar = 4, defs: DefsCena = DEFS_CENA,
+): { ser: Ser; lobo: { x: number; z: number }; n: number } | null {
+  const lado = defs.populacao.raio_m * 1.2;
+  const paradas = celulasDoAnel(x, z, raio, lado).sort((a, b) => a.d - b.d).map((p) => [(p.i + 0.5) * lado, (p.k + 0.5) * lado]);
+  for (const [cx, cz] of [[x, z], ...paradas]) {
+    const c = new CenarioVivo(semente, defs);
+    c.refazer(cx, cz, m, ctx);
+    const seres = [...c.seres.values()].filter((s) => s.esp === esp && !s.abrigo).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
+    for (const s of seres) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2, lx = s.x + Math.cos(a) * afastar, lz = s.z + Math.sin(a) * afastar;
+        if (m.prof(lx, lz) <= 0.03) return { ser: s, lobo: { x: lx, z: lz }, n: seres.filter((o) => Math.hypot(o.x - s.x, o.z - s.z) <= 3).length };
+      }
+    }
+  }
+  return null;
+}
 
 /** O tronco do esquilo: o raio, a casca e a altura do buraco (o que o mundo não sabe vem dos dados). */
 function porNoTronco(s: Ser, t: TroncoCena | null | undefined, defs: DefsCena): void {

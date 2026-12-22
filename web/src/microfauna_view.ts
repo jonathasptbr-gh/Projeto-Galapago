@@ -174,6 +174,12 @@ export const NADO = {
   ampBase: 0.6, ampGanho: 1.0, ampCorpos: 4,
   /** Entra (s) e sai (s) aos poucos; descendo `fundoSai` m enquanto some. */
   entraS: 1.4, saiS: 0.9, fundoSai: 0.07,
+  /**
+   * R25: chegando ao esconderijo (a `desceM` m dele) desce rumo ao fundo, até
+   * `desceAte` da lâmina (no máximo `desceMax` m), a `desceMs` m/s; só some
+   * depois de entrar no feixe (a `dentroM` m do ponto).
+   */
+  desceM: 3, desceAte: 0.6, desceMax: 0.4, desceMs: 0.6, dentroM: 0.25,
 } as const;
 
 /** B51c: o peixe desenhado (posição, velocidade, rumo, fase da cauda, entrar/sair). */
@@ -183,6 +189,8 @@ export interface PeixeDesenhado {
   faseB: number; real: number;
   /** A superfície da água (m, mundo) onde ele está (a última lida). */
   sup: number;
+  /** R25: quanto (m) desceu da superfície rumo ao fundo. */
+  desce: number;
 }
 
 /**
@@ -250,13 +258,21 @@ export const DESENHO = { ico: 0, passaro: 1, sapo: 2, rato: 3 } as const;
 /** As partes da malha (`aParte`): qual desenho e o que se mexe. */
 const PARTE = { ico: 0, corpo: 1, cabeca: 2, asaE: 3, asaD: 4, sapo: 5, pernas: 6, rato: 7, ratoMove: 8 } as const;
 /** O tom de cada face (`aTom`): de onde vem a cor. */
-const TOM = { dorso: 0, ventre: 1, asa: 2, ombro: 3, escuro: 4, peito: 5, cabeca: 6 } as const;
+const TOM = { dorso: 0, ventre: 1, asa: 2, ombro: 3, escuro: 4, peito: 5, cabeca: 6, cobertura: 7 } as const;
 /** Onde fica a mancha de cor (`aCorC.w`). */
 const MANCHA = { cabeca: 0, peito: 1, ombro: 2 } as const;
 /** Altura do corpo do pássaro acima do pé (unidades da malha, comprimento ~0,93). */
 const Y_AVE = 0.13;
-/** O eixo da asa (y, z) e o pescoço (x, y), em unidades da malha. */
+/** O eixo da asa (y, z), em unidades da malha. */
 const ASA_Y = 0.11 + Y_AVE, ASA_Z = 0.08;
+/**
+ * R28: a ASA tem braço e mão. O braço vai do ombro ao punho, curto e largo; a
+ * mão, do punho à ponta fina, com as penas longas. O punho (x, z) é a dobra
+ * do meio: batendo, a mão se estende na descida e, na subida, cai e recua.
+ */
+const PUNHO: [number, number] = [0.13, 0.25];
+/** R28: quanto a mão recua (rad) por radiano que ela cai. */
+const MAO_RECUA = 0.75;
 /**
  * R18d: o pivô do pescoço fica DENTRO do corpo (antes, em [0,2; 0,25], a
  * cabeça girava solta na frente do peito e descolava na bicada). O pescoço
@@ -295,19 +311,21 @@ export const COMPRIMENTO_MALHA = { passaro: 0.93, sapo: 0.82 } as const;
 /** R18e: o rato (`bichos_forma.desenharRato`, focinho à ponta da cauda): cores do dorso, do ventre e da pele (orelha, pata, cauda). */
 export const RATO = { real: 0.3, dorso: 0x6e6258, ventre: 0xcdbfa8, pele: 0xc4978a } as const;
 
-/** Monta a malha não indexada: posição, posição alternativa (asa fechada, perna esticada), parte e tom. */
+/** Monta a malha não indexada: posição, posição alternativa (asa fechada, perna esticada), parte, tom e osso (na asa, quanto é da mão). */
 export function geometriaDasFormas(): THREE.BufferGeometry {
-  const pos: number[] = [], alt: number[] = [], parte: number[] = [], tom: number[] = [];
-  /** Um triângulo voltado para fora de `centro`; `fa` = a posição alternativa de cada vértice. */
-  const tri = (a: V3, b: V3, c: V3, centro: V3, p: number, t: number, fa?: [V3, V3, V3]): void => {
+  const pos: number[] = [], alt: number[] = [], parte: number[] = [], tom: number[] = [], ossos: number[] = [];
+  /** Um triângulo voltado para fora de `centro`; `fa` = a posição alternativa de cada vértice; `mao` = o peso da mão. */
+  const tri = (a: V3, b: V3, c: V3, centro: V3, p: number, t: number, fa?: [V3, V3, V3], mao: [number, number, number] = [0, 0, 0]): void => {
     const fora = viradoParaFora(a, b, c, centro);
     const vs: V3[] = fora ? [a, b, c] : [a, c, b];
+    const ms = fora ? mao : [mao[0], mao[2], mao[1]];
     const fs: V3[] = fa ? (fora ? fa : [fa[0], fa[2], fa[1]]) : vs;
     for (let k = 0; k < 3; k++) {
       pos.push(...vs[k]);
       alt.push(...fs[k]);
       parte.push(p);
       tom.push(t);
+      ossos.push(ms[k], 0, 0, 0);
     }
   };
   /** Bipirâmide: anel (pontos em volta do eixo x) ligado à ponta da frente e à de trás; `tomDe` por aresta do anel. */
@@ -357,19 +375,42 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
   tri(c1, c3, c4, [-0.38, 0, 0], PARTE.corpo, TOM.asa);
   /** O ponto do lado esquerdo (+1) ou direito (−1): o desenho é espelhado em z. */
   const noLado = (lado: number) => (v: V3): V3 => [v[0], v[1], v[2] * lado];
-  // Asas: aberta (posição) e fechada no flanco (alternativa); o ombro é a mancha de quem a tem ali.
+  // Asas (R28): aberta (posição) e dobrada no flanco (alternativa), com o punho perto do ombro e a ponta
+  // fina das penas longas sobre a base da cauda; o ombro é a mancha de quem a tem ali.
+  /** Um ponto da asa: aberta (x, z), fechada (x, y, z) e se é da mão. */
+  const asa: Record<string, { a: [number, number]; f: V3; mao: number }> = {
+    raizF: { a: [0.1, ASA_Z], f: [0.08, 0.1, 0.155], mao: 0 },
+    raizT: { a: [-0.14, ASA_Z], f: [-0.1, 0.13, 0.13], mao: 0 },
+    punhoF: { a: PUNHO, f: [0.1, 0.03, 0.165], mao: 0 },
+    punhoT: { a: [-0.15, 0.28], f: [-0.22, 0.085, 0.13], mao: 0 },
+    maoF: { a: [0.075, 0.46], f: [-0.08, -0.01, 0.165], mao: 1 },
+    maoT: { a: [-0.105, 0.47], f: [-0.25, 0.07, 0.115], mao: 1 },
+    ponta: { a: [-0.085, 0.68], f: [-0.45, 0.055, 0.045], mao: 1 },
+    // As coberteiras: a faixa da frente do braço, na cor entre o dorso e a asa.
+    cobreT: { a: [-0.03, ASA_Z], f: [-0.03, 0.125, 0.145], mao: 0 },
+    cobreP: { a: [-0.005, 0.27], f: [-0.1, 0.06, 0.155], mao: 0 },
+  };
   for (const lado of [1, -1]) {
     const z = noLado(lado);
     const yw = ASA_Y;
-    const ab = { rf: z([0.1, yw, ASA_Z]), rb: z([-0.13, yw, ASA_Z]), tb: z([-0.17, yw, 0.5]), tf: z([0, yw, 0.52]) };
-    const fe = { rf: z([0.08, 0.1 + Y, 0.155]), rb: z([-0.12, 0.11 + Y, 0.15]), tb: z([-0.36, 0.06 + Y, 0.07]), tf: z([-0.1, -0.02 + Y, 0.16]) };
     const p = lado > 0 ? PARTE.asaE : PARTE.asaD;
     const dentro: V3 = [0, yw - 1, 0];
-    tri(ab.rf, ab.rb, ab.tb, dentro, p, TOM.asa, [fe.rf, fe.rb, fe.tb]);
-    tri(ab.rf, ab.tb, ab.tf, dentro, p, TOM.asa, [fe.rf, fe.tb, fe.tf]);
-    const o = 0.004;
+    const pena = (nomes: [string, string, string], t: number, sobe = 0): void => {
+      const q = nomes.map((n) => asa[n]);
+      const [a, b, c] = q.map((v) => z([v.a[0], yw + sobe, v.a[1]]));
+      const [fa, fb, fc] = q.map((v) => z([v.f[0], v.f[1] + Y, v.f[2] + sobe]));
+      tri(a, b, c, dentro, p, t, [fa, fb, fc], [q[0].mao, q[1].mao, q[2].mao]);
+    };
+    pena(['raizF', 'raizT', 'punhoT'], TOM.asa);
+    pena(['raizF', 'punhoT', 'punhoF'], TOM.asa);
+    pena(['punhoF', 'punhoT', 'maoT'], TOM.asa);
+    pena(['punhoF', 'maoT', 'maoF'], TOM.asa);
+    pena(['maoF', 'maoT', 'ponta'], TOM.asa);
+    pena(['raizF', 'cobreT', 'cobreP'], TOM.cobertura, 0.003);
+    pena(['raizF', 'cobreP', 'punhoF'], TOM.cobertura, 0.003);
+    const o = 0.006;
     tri(z([0.1, yw + o, ASA_Z]), z([-0.03, yw + o, ASA_Z]), z([0.04, yw + o, 0.2]), dentro, p, TOM.ombro,
-      [z([0.08, 0.1 + Y, 0.158]), z([-0.03, 0.105 + Y, 0.156]), z([0.03, 0.05 + Y, 0.162])]);
+      [z([0.08, 0.1 + Y, 0.162]), z([-0.03, 0.105 + Y, 0.158]), z([0.03, 0.05 + Y, 0.168])]);
   }
 
   // Sapo (B51c): +x é o focinho, y para cima, a barriga em y ≈ 0. Sentado: a
@@ -446,7 +487,6 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
   }
 
   // R18e: o rato (corpo, focinho, orelhas redondas, cauda fina e patas; `bichos_forma`), com o osso das patas e da cauda.
-  const ossos: number[] = new Array((pos.length / 3) * 4).fill(0);
   const rato = novaMalhaBicho();
   desenharRato(rato, PARTE.rato, PARTE.ratoMove);
   pos.push(...rato.pos);
@@ -478,9 +518,9 @@ attribute float aTom;
 attribute vec3 aFechado;
 // (desenho, asa aberta ou perna esticada 0–1, batida da asa em rad, cabeça virada em rad)
 attribute vec4 aPose;
-// ventre e a bicada (rad); asa; mancha e onde ela fica (0 cabeça, 1 peito, 2 ombro)
+// ventre e a bicada (rad); asa e a mão dela (R28: rad, + para cima); mancha e onde ela fica (0 cabeça, 1 peito, 2 ombro)
 attribute vec4 aCorA;
-attribute vec3 aCorB;
+attribute vec4 aCorB;
 attribute vec4 aCorC;
 attribute vec4 aOsso;
 ${GLSL_BICHO_ANIMA}
@@ -497,12 +537,17 @@ vec3 microGira(vec3 v, float ang, int eixo) {
   if (eixo == 1) return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
   return vec3(v.x * c + v.y * s, -v.x * s + v.y * c, v.z);
 }
+// R28: a mão da asa gira no punho (cai e recua) por cima do braço.
+vec3 microMao(vec3 v, float lado) {
+  return microGira(microGira(v, aCorB.w * lado, 0), min(0.0, aCorB.w) * ${f(MAO_RECUA)} * lado, 1);
+}
 vec3 microCor(vec3 dorso) {
   float t = aTom, onde = aCorC.w;
   if (t < 0.5) return dorso;
   if (t < 1.5) return aCorA.rgb;
-  if (t < 2.5) return aCorB;
-  if (t < 3.5) return onde > 1.5 ? aCorC.rgb : aCorB;
+  if (t < 2.5) return aCorB.rgb;
+  if (t < 3.5) return onde > 1.5 ? aCorC.rgb : mix(dorso, aCorB.rgb, 0.45);
+  if (t > 6.5) return mix(dorso, aCorB.rgb, 0.45);
   if (t < 4.5) return vec3(0.09, 0.08, 0.07);
   if (t < 5.5) return onde > 0.5 && onde < 1.5 ? aCorC.rgb : aCorA.rgb;
   return onde < 0.5 ? aCorC.rgb : dorso;
@@ -523,9 +568,12 @@ if (aParte > 7.5) {
   // Asa: aberta (girando no eixo do ombro, a batida) ou fechada no flanco.
   float lado = aParte < 3.5 ? 1.0 : -1.0;
   vec3 eixo = vec3(0.0, ${f(ASA_Y)}, ${f(ASA_Z)} * lado);
-  vec3 aberta = eixo + microGira(position - eixo, aPose.z * lado, 0);
+  vec3 punho = vec3(${f(PUNHO[0])}, ${f(ASA_Y)}, ${f(PUNHO[1])} * lado);
+  vec3 estendida = aOsso.x > 0.5 ? punho + microMao(position - punho, lado) : position;
+  vec3 nAsa = aOsso.x > 0.5 ? microMao(objectNormal, lado) : objectNormal;
+  vec3 aberta = eixo + microGira(estendida - eixo, aPose.z * lado, 0);
   microP = mix(aFechado, aberta, aPose.y);
-  objectNormal = normalize(mix(vec3(0.0, 0.2, lado), microGira(objectNormal, aPose.z * lado, 0), aPose.y));
+  objectNormal = normalize(mix(vec3(0.0, 0.2, lado), microGira(nAsa, aPose.z * lado, 0), aPose.y));
 } else if (aParte > 1.5 && aParte < 2.5) {
   // Cabeça: bica (abaixa no pescoço) e vira.
   vec3 pv = vec3(${f(PESCOCO[0])}, ${f(PESCOCO[1])}, 0.0);
@@ -542,7 +590,7 @@ if (!microMostra()) microP = vec3(0.0);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 transformed = microP;`);
   };
-  mat.customProgramCacheKey = () => 'microfauna-formas-r18e';
+  mat.customProgramCacheKey = () => 'microfauna-formas-r28';
   return mat;
 }
 
@@ -599,6 +647,18 @@ const SAPOS = [
   { dorso: 0x5a6a2a, ventre: 0xdcd8a8, mancha: 0xb4c45a, pernas: 0x45452a, tam: 0.1 },
 ] as const;
 
+/** R28: a mão no voo plano (rad): quase reta, a ponta um pouco caída. */
+const MAO_PLANA = -0.05;
+/**
+ * R28: a dobra do punho (rad) na fase da batida (o braço vai com o seno
+ * dela): na descida a mão está estendida, com a ponta um pouco para cima pela
+ * força do ar; na subida ela cai e recua, e a asa sobe mais curta.
+ */
+function dobraDaMao(fase: number): number {
+  const sobe = 0.5 + 0.5 * Math.cos(fase - 0.4);
+  return 0.14 - 1.05 * sobe * sobe;
+}
+
 /**
  * R18b: a pose do pássaro no instante `t`: asa aberta (0–1), batida (rad),
  * cabeça virada (rad) e bicada (rad). Subindo na fuga bate as asas; descendo,
@@ -613,21 +673,24 @@ export function poseDoPassaro(
    * o pulinho no chão (u 0–1), com batida de asa na caminhada.
    */
   r18c?: { subida?: number; bicando?: boolean; salto?: { u: number; asa: boolean } | null },
-): { asa: number; batida: number; cabeca: number; bica: number } {
+): { asa: number; batida: number; mao: number; cabeca: number; bica: number } {
   let abre = fugindo ? 1 : clamp01(voo / 0.25);
-  let batida = 0;
+  let batida = 0, mao = 0;
   const bateFase = t * Math.PI * 2 * 8 + fase * 6;
   if (r18c?.subida !== undefined) {
     abre = 1;
     const bate = r18c.subida > -0.5 || ((t * 0.8 + fase) % 1) < 0.35;
     batida = bate ? 0.15 + 0.75 * Math.sin(bateFase) : 0.12 + 0.04 * Math.sin(t * 3);
+    mao = bate ? dobraDaMao(bateFase) : MAO_PLANA;
   } else if (r18c?.salto?.asa) {
     // O pulinho da caminhada: a asa abre meio e bate rápido enquanto está no ar.
     abre = 0.75 * Math.sin(Math.PI * r18c.salto.u);
     batida = 0.2 + 0.7 * Math.sin(t * Math.PI * 2 * 11 + fase * 6);
+    mao = dobraDaMao(t * Math.PI * 2 * 11 + fase * 6);
   } else if (abre > 0) {
     const bate = fugindo || ((t * 0.8 + fase) % 1) < 0.35;
     batida = bate ? 0.15 + 0.75 * Math.sin(bateFase) : 0.12 + 0.04 * Math.sin(t * 3);
+    mao = bate ? dobraDaMao(bateFase) : MAO_PLANA;
   }
   // Cabeça: vira rápido para um lado novo a cada ~1,6 s.
   const s = t / 1.6 + fase * 7, k = Math.floor(s), u = s - k;
@@ -642,11 +705,17 @@ export function poseDoPassaro(
     const P = r18c?.bicando ? 0.9 + 0.5 * fase : 2.5 + 1.5 * fase, c = (((t + fase * 13) % P) + P) % P;
     if (c < 0.5) bica = 0.95 * Math.abs(Math.sin((c / 0.5) * Math.PI * 2));
   }
-  return { asa: abre, batida, cabeca: r18c?.bicando && bica > 0 ? 0 : cabeca, bica };
+  return { asa: abre, batida, mao, cabeca: r18c?.bicando && bica > 0 ? 0 : cabeca, bica };
 }
 
 /** R18c: o desenho do pássaro de um quadro para o outro (posição, rumo e inclinação alisados). */
-export interface AveDesenhada { x: number; y: number; z: number; rumo: number; incl: number }
+export interface AveDesenhada {
+  x: number; y: number; z: number; rumo: number; incl: number;
+  /** R28: quanto a asa está aberta (0–1): ela se desdobra e se recolhe, não troca de estalo. */
+  asa: number;
+}
+/** R28: em quanto tempo (s) a asa se abre e se fecha. */
+const ABRE_ASA_S = 0.045;
 
 /** R18c: a inclinação máxima do corpo no voo (rad): subindo aponta para cima, descendo para baixo. */
 export const INCLINACAO_MAX = 0.75;
@@ -871,7 +940,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   const geoFormas = geometriaDasFormas();
   const instPose = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const instCorA = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const instCorB = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const instCorB = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const instCorC = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage);
   geoFormas.setAttribute('aPose', instPose);
   geoFormas.setAttribute('aCorA', instCorA);
@@ -973,7 +1042,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
     const a = smoothstep(0, 1, v.alfa);
     const L = tamanhoDeLeitura(v.real, PISO_LEITURA.peixe);
     const [sx, sz] = AGUA_MICRO.sombraDesloc, k = L / v.real;
-    o.position.set(v.x + sx * k, v.sup - AGUA_MICRO.sombraFundo - (1 - a) * NADO.fundoSai, v.z + sz * k);
+    o.position.set(v.x + sx * k, v.sup - AGUA_MICRO.sombraFundo - v.desce - (1 - a) * NADO.fundoSai, v.z + sz * k);
     o.rotation.set(0, -v.rumo, 0);
     o.scale.set(L * 1.05, 1, L * AGUA_MICRO.largura * 1.15);
     o.updateMatrix();
@@ -981,7 +1050,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
     nadoAgua.setXYZW(na, 0, 0, 0, 0);
     dadosAgua.setXYZW(na++, TIPO.sombra, AGUA_MICRO.alfaSombra * a, v.flanco, v.faseB);
     // O corpo logo abaixo da superfície (o dorso a ~1 cm dela); some descendo.
-    o.position.set(v.x, v.sup - (AGUA_MICRO.fundo + AGUA_MICRO.dorso * L) - (1 - a) * NADO.fundoSai, v.z);
+    o.position.set(v.x, v.sup - (AGUA_MICRO.fundo + AGUA_MICRO.dorso * L) - v.desce - (1 - a) * NADO.fundoSai, v.z);
     o.scale.set(L, L, L);
     o.updateMatrix();
     aguaMicro.setMatrixAt(na, o.matrix);
@@ -1070,13 +1139,15 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         const dist = Math.hypot(b.x - j.x, b.z - j.z);
         if (b.esp === 'peixe') {
           // B51c: o peixe desenhado segue o ponto da volta (ou o da fuga) com mola; a cauda soma a fase;
-          // escondido (mergulhou), afunda e some aos poucos; o que volta ou nasce, entra aos poucos.
+          // R25: desce ao chegar ao esconderijo e some só dentro dele; o que volta ou nasce, entra aos poucos.
           let px = b.x, pz = b.z, flanco = 0;
-          const fuga = b.estado === 'fugindo';
+          let v = peixes.get(b.id);
+          const falta = b.estado === 'livre' || !v ? Infinity : Math.hypot(b.refX - v.x, b.refZ - v.z);
+          const fuga = b.estado === 'fugindo' || (b.estado === 'escondido' && falta > NADO.dentroM && falta < Infinity);
           // B51d: na corrente forte do rio ele fica parado no lugar, de frente para ela.
           const contra = b.corrente && b.corrente.v >= forteMs ? b.corrente : null;
           if (fuga) flanco = 0.8;
-          else if (b.estado === 'livre' && contra) {
+          else if (b.estado === 'livre' && contra && !b.rota) {
             // Mantém o lugar: só um balanço lento de lado e de leve para trás e para a frente; o arranque
             // é uma arrancada curta contra a corrente (o flanco acende) e a água o devolve devagar.
             const ar = arranqueDoPeixe(t, b.fase);
@@ -1086,7 +1157,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             pz += -contra.z * frente + contra.x * lado;
             if (ar.u >= 0) flanco = Math.sin(ar.u * Math.PI);
             if (comecou(b.id, ar.u >= 0) && dist < ONDA_MICRO.arranqueAte) onda(px, pz, ONDA_MICRO.arranque);
-          } else if (b.estado === 'livre') {
+          } else if (b.estado === 'livre' && !b.rota) {
             // Nada em volta da casa; o arranque adianta a volta (somado, sem voltar), acende o flanco e abre uma onda.
             const ar = arranqueDoPeixe(t, b.fase);
             const w = (Math.PI * 2) / AGUA_MICRO.voltaNado * (b.fase < 0.5 ? 1 : -1);
@@ -1097,17 +1168,24 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             if (ar.u >= 0) flanco = Math.sin(ar.u * Math.PI);
             if (comecou(b.id, ar.u >= 0) && dist < ONDA_MICRO.arranqueAte) onda(px, pz, ONDA_MICRO.arranque);
           }
-          let v = peixes.get(b.id);
           if (!v) {
             const real = AGUA_MICRO.peixeMin + AGUA_MICRO.peixeVar * b.fase;
             v = {
               x: px, z: pz, vx: 0, vz: 0, rumo: b.fase * Math.PI * 2, giro: 0, fase: b.fase * 6.28, amp: NADO.ampBase, curva: 0,
-              alfa: 0, flanco: 0, faseB: b.fase, real, sup: 0,
+              alfa: 0, flanco: 0, faseB: b.fase, real, sup: 0, desce: 0,
             };
             peixes.set(b.id, v);
           }
-          passoDoPeixe(v, dt, px, pz, fuga, b.estado === 'escondido' ? 0 : 1, flanco, b.estado === 'livre' ? contra : null);
+          // (o que surge noutro lugar, sem caminho pela água, não o atravessa apagado)
+          if (v.alfa <= 0 && Math.hypot(px - v.x, pz - v.z) > 1.5) {
+            v.x = px;
+            v.z = pz;
+            v.vx = v.vz = 0;
+          }
+          passoDoPeixe(v, dt, px, pz, fuga, b.estado === 'escondido' && !fuga ? 0 : 1, flanco, b.estado === 'livre' && !b.rota ? contra : null);
           v.sup = alturaDe(b.id, b.x, b.z, m);
+          const fundo = falta < NADO.desceM ? Math.min(NADO.desceMax, NADO.desceAte * m.prof(v.x, v.z)) * (1 - smoothstep(0.8, NADO.desceM, falta)) : 0;
+          v.desce += Math.max(-NADO.desceMs * dt, Math.min(NADO.desceMs * dt, fundo - v.desce));
           na = desenharPeixe(v, na);
           continue;
         }
@@ -1149,7 +1227,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           if (b.salto) alvo += Math.sin(Math.PI * b.salto.u) * L * (b.salto.asa ? 0.4 : 0.22);
           let a = aveDesenho.get(b.id);
           if (!a) {
-            a = { x, y: alvo, z, rumo: b.rumo, incl: 0 };
+            a = { x, y: alvo, z, rumo: b.rumo, incl: 0, asa: voando ? 1 : 0 };
             aveDesenho.set(b.id, a);
           }
           y = a.y + Math.max(-8 * dt, Math.min(8 * dt, alvo - a.y));
@@ -1159,6 +1237,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           ditoDaAve.bicando = b.acao === 'bica' && !b.salto;
           ditoDaAve.salto = b.salto;
           const p = poseDoPassaro(t, b.fase, false, 0, b.poleiroY === null && !voando, ditoDaAve);
+          a.asa += (p.asa - a.asa) * (1 - Math.exp(-dt / ABRE_ASA_S));
           // O corpo reage à batida: sobe na descida da asa e desce na subida (e balança o bico junto).
           let arfa = 0, inclBate = 0;
           if (voando && p.batida > 0.13) {
@@ -1176,9 +1255,9 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           const i = nf++;
           rgb(formas.instanceColor as THREE.InstancedBufferAttribute, i, ave.dorso);
           rgb(instCorA, i, ave.ventre, bic.cabeca);
-          rgb(instCorB, i, ave.asa);
+          rgb(instCorB, i, ave.asa, p.mao);
           rgb(instCorC, i, ave.mancha, MANCHA[ave.onde]);
-          instPose.setXYZW(i, DESENHO.passaro, p.asa, p.batida, p.cabeca);
+          instPose.setXYZW(i, DESENHO.passaro, a.asa, p.batida, p.cabeca);
           nAves++;
           continue;
         }

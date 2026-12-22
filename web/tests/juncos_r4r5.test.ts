@@ -7,13 +7,13 @@ import { origemDoSelo } from '../src/mundo_chunks';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { smoothstep } from '../src/sim/rng';
 import {
-  FAIXA_JUNCO, FLOATS_FAIXA, LADO_ALTAS_BEIRA, aguaDoJogo, altasDaBeiraNoLadrilho, faixaDoJunco, faixaDoJuncoNoChunk, juncoMaisPerto, ladrilhosDeJuncoLidos,
+  FAIXA_JUNCO, FLOATS_FAIXA, aguaDoJogo, faixaDoJunco, faixaDoJuncoNoChunk, juncoMaisPerto, ladrilhosDeJuncoLidos,
   pesDeJunco, pesDeJuncoNaArea,
   type AguaNoPonto, type PeJunco,
 } from '../src/sim/mapa/abrigo_junco';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { CARTAO_JUNCO, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
-import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { repartir } from '../src/sim/mapa/grama_chunk';
 import superficieJson from '../../dados/superficie.json';
@@ -202,17 +202,15 @@ describe('B40 — a faixa do junco na água', () => {
   });
 
   it('a memória dos ladrilhos separa o mundo com e sem MONTANHA, na mesma semente', () => {
-    const L = LADO_ALTAS_BEIRA;
     let difere = 0;
     try {
       for (const s of [42, 12]) {
         MONTANHA.ligada = false;
         const m = primeiraMontanha(s);
         for (let x = m.x - 200; x < m.x + 200; x += 9) for (let z = m.z - 200; z < m.z + 200; z += 9) {
-          const [tx, tz] = [Math.floor(x / L), Math.floor(z / L)];
           const [sem, com] = [false, true].map((ligada) => {
             MONTANHA.ligada = ligada;
-            return JSON.stringify(altasDaBeiraNoLadrilho(tx, tz, s));
+            return JSON.stringify(juncoMaisPerto(x, z, 3, s));
           });
           if (sem !== com) difere++;
         }
@@ -268,10 +266,6 @@ describe('B40 — a faixa do junco na água', () => {
       const lidos = ladrilhosDeJuncoLidos();
       for (let k = 0; k < 160; k++) juncoMaisPerto(beira[0][0] + Math.cos(k) * 2.5, beira[0][1] + Math.sin(k) * 2.5, 0.45, s);
       expect(ladrilhosDeJuncoLidos() - lidos).toBeLessThan(30);
-      const L = LADO_ALTAS_BEIRA, [tx, tz] = [Math.floor(beira[0][0] / L), Math.floor(beira[0][1] / L)];
-      const altas = plantasDaBeiraDoRelevo(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, s)
-        .filter((p) => ['junco', 'ciperacea', 'taboa', 'arbusto'].includes(p.tipo)).map((p) => ({ x: p.x, z: p.z }));
-      expect(altasDaBeiraNoLadrilho(tx, tz, s)).toEqual(altas);
     }
     expect(achou).toBeGreaterThan(5);
     expect(longe).toBeGreaterThan(5);

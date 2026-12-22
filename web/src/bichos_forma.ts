@@ -29,10 +29,12 @@ export interface MalhaBicho {
   parte: number[];
   tom: number[];
   osso: number[];
+  /** R34: a outra posição do vértice (a cauda do esquilo esticada na corrida); no resto, a mesma. */
+  estica: number[];
 }
 
 export function novaMalhaBicho(): MalhaBicho {
-  return { pos: [], parte: [], tom: [], osso: [] };
+  return { pos: [], parte: [], tom: [], osso: [], estica: [] };
 }
 
 const SEM_OSSO: readonly [number, number, number, number] = [0, 0, 0, 0];
@@ -92,13 +94,46 @@ export function corpoDeAneis(m: MalhaBicho, estacoes: readonly Estacao[], frente
  * Um tubo (`lados` lados) ao longo de `pontos` (no plano xy, z = 0), com o
  * raio de cada ponto, fechado nas pontas: a cauda. O peso da cauda vai de 0
  * na base a 1 na ponta, em volta do pivô `base`. `achata` (≤ 1) achata o
- * tubo de lado (a cauda do esquilo é mais larga que funda).
+ * tubo de lado (a cauda do esquilo é mais larga que funda). R34: `esticado`
+ * é o mesmo tubo noutra pose (pontos e raios), para o vértice passar de uma à
+ * outra; o osso guarda quanto (rad) cada anel gira entre as duas.
  */
 export function tubo(
   m: MalhaBicho, pontos: readonly V3[], raios: readonly number[], lados: number, parte: number, tom: number, base: readonly [number, number], achata = 1,
+  esticado?: { pontos: readonly V3[]; raios: readonly number[] },
 ): void {
   const n = pontos.length;
-  const aneis: V3[][] = [];
+  const A = aneisDoTubo(pontos, raios, lados, achata);
+  const E = esticado ? aneisDoTubo(esticado.pontos, esticado.raios, lados, achata) : A;
+  const aneis = A.aneis;
+  const peso = (k: number): number => k / (n - 1);
+  const giro = (k: number): number => Math.atan2(Math.sin(E.angulos[k] - A.angulos[k]), Math.cos(E.angulos[k] - A.angulos[k]));
+  const osso = (k: number): number[] => [base[0], base[1], esticado ? giro(k) : 0, Math.max(1e-3, peso(k))];
+  /** O triângulo dos pontos `i` dos anéis `k`, voltado para fora de `centro`. */
+  const tri = (ks: [number, number, number], is: [number, number, number], centro: V3): void => triOsso(
+    m, [aneis[ks[0]][is[0]], aneis[ks[1]][is[1]], aneis[ks[2]][is[2]]], [osso(ks[0]), osso(ks[1]), osso(ks[2])], centro, parte, tom,
+    [E.aneis[ks[0]][is[0]], E.aneis[ks[1]][is[1]], E.aneis[ks[2]][is[2]]],
+  );
+  for (let k = 0; k + 1 < n; k++) {
+    const c: V3 = [(pontos[k][0] + pontos[k + 1][0]) / 2, (pontos[k][1] + pontos[k + 1][1]) / 2, (pontos[k][2] + pontos[k + 1][2]) / 2];
+    for (let i = 0; i < lados; i++) {
+      const i2 = (i + 1) % lados;
+      // O osso é o do ponto de cada vértice (a ponta gira mais que a base).
+      tri([k, k + 1, k + 1], [i, i, i2], c);
+      tri([k, k + 1, k], [i, i2, i2], c);
+    }
+  }
+  // As tampas (a da base fica dentro do corpo; a da ponta fecha a cauda).
+  for (const k of [0, n - 1]) {
+    const dentro: V3 = k === 0 ? pontos[1] : pontos[n - 2];
+    for (let i = 1; i + 1 < lados; i++) tri([k, k, k], [0, i, i + 1], dentro);
+  }
+}
+
+/** Os anéis do tubo e o ângulo (rad, no plano xy) dele em cada ponto. */
+function aneisDoTubo(pontos: readonly V3[], raios: readonly number[], lados: number, achata: number): { aneis: V3[][]; angulos: number[] } {
+  const n = pontos.length;
+  const aneis: V3[][] = [], angulos: number[] = [];
   for (let k = 0; k < n; k++) {
     const a = pontos[Math.max(0, k - 1)], b = pontos[Math.min(n - 1, k + 1)];
     let tx = b[0] - a[0], ty = b[1] - a[1];
@@ -115,35 +150,22 @@ export function tubo(
       anelK.push([pontos[k][0] + nx * c, pontos[k][1] + ny * c, pontos[k][2] + s]);
     }
     aneis.push(anelK);
+    angulos.push(Math.atan2(ty, tx));
   }
-  const peso = (k: number): number => k / (n - 1);
-  const osso = (k: number): number[] => [base[0], base[1], 0, Math.max(1e-3, peso(k))];
-  for (let k = 0; k + 1 < n; k++) {
-    const c: V3 = [(pontos[k][0] + pontos[k + 1][0]) / 2, (pontos[k][1] + pontos[k + 1][1]) / 2, (pontos[k][2] + pontos[k + 1][2]) / 2];
-    for (let i = 0; i < lados; i++) {
-      const i2 = (i + 1) % lados;
-      // O osso é o do ponto de cada vértice (a ponta gira mais que a base).
-      triOsso(m, [aneis[k][i], aneis[k + 1][i], aneis[k + 1][i2]], [osso(k), osso(k + 1), osso(k + 1)], c, parte, tom);
-      triOsso(m, [aneis[k][i], aneis[k + 1][i2], aneis[k][i2]], [osso(k), osso(k + 1), osso(k)], c, parte, tom);
-    }
-  }
-  // As tampas (a da base fica dentro do corpo; a da ponta fecha a cauda).
-  for (const k of [0, n - 1]) {
-    const dentro: V3 = k === 0 ? pontos[1] : pontos[n - 2];
-    for (let i = 1; i + 1 < lados; i++) {
-      triOsso(m, [aneis[k][0], aneis[k][i], aneis[k][i + 1]], [osso(k), osso(k), osso(k)], dentro, parte, tom);
-    }
-  }
+  return { aneis, angulos };
 }
 
-/** Um triângulo voltado para fora de `centro`, com o osso de cada vértice. */
-function triOsso(m: MalhaBicho, v: [V3, V3, V3], ossos: [readonly number[], readonly number[], readonly number[]], centro: V3, parte: number, tom: number): void {
+/** Um triângulo voltado para fora de `centro`, com o osso e a outra posição de cada vértice. */
+function triOsso(
+  m: MalhaBicho, v: [V3, V3, V3], ossos: [readonly number[], readonly number[], readonly number[]], centro: V3, parte: number, tom: number, estica = v,
+): void {
   const ordem = viradoParaFora(v[0], v[1], v[2], centro) ? [0, 1, 2] : [0, 2, 1];
   for (const i of ordem) {
     m.pos.push(v[i][0], v[i][1], v[i][2]);
     m.parte.push(parte);
     m.tom.push(tom);
     m.osso.push(...ossos[i]);
+    m.estica.push(...estica[i]);
   }
 }
 
@@ -200,6 +222,14 @@ export function disco(m: MalhaBicho, centro: V3, u: V3, v: V3, raio: number, lad
 /** Comprimento da malha (focinho à ponta da cauda), para o tamanho real. */
 export const COMPRIMENTO_BICHO = { esquilo: 0.99, rato: 1.22 } as const;
 
+/** R34: o sinal da perna do esquilo no osso: o par da frente e o de trás. */
+export const PATA = { frente: 1, tras: -1 } as const;
+/** R34: a cauda do esquilo esticada na corrida: o mesmo comprimento, quase reta atrás do corpo e um pouco mais fina. */
+const CAUDA_ESTICADA = {
+  pontos: [[-0.21, 0.15, 0], [-0.36, 0.19, 0], [-0.53, 0.22, 0], [-0.7, 0.225, 0], [-0.86, 0.205, 0], [-0.98, 0.17, 0]] as V3[],
+  raios: [0.05, 0.095, 0.115, 0.11, 0.09, 0.035],
+};
+
 /**
  * O ESQUILO (operador: "completo"): corpo, cabeça com orelhas pontudas e
  * focinho, olhos e nariz escuros, a cauda grande e peluda em S (larga, mais
@@ -223,12 +253,12 @@ export function desenharEsquilo(m: MalhaBicho, parte: number, parteMove: number)
   tubo(
     m,
     [[-0.21, 0.15, 0], [-0.34, 0.22, 0], [-0.42, 0.38, 0], [-0.38, 0.56, 0], [-0.44, 0.7, 0], [-0.56, 0.74, 0]],
-    [0.05, 0.12, 0.145, 0.14, 0.115, 0.05], 6, parteMove, TOM_BICHO.dorso, [-0.21, 0.15], 0.75,
+    [0.05, 0.12, 0.145, 0.14, 0.115, 0.05], 6, parteMove, TOM_BICHO.dorso, [-0.21, 0.15], 0.75, CAUDA_ESTICADA,
   );
-  // Patas curtas: as da frente finas, as de trás fortes (a coxa larga, dobrada); alternam em diagonal.
+  // Patas curtas: as da frente finas, as de trás fortes (a coxa larga, dobrada). R34: os pares vão juntos, aos saltos.
   for (const l of [1, -1]) {
-    perna(m, [0.15, 0.1, 0.055 * l], [0.19, 0, 0.06 * l], 0.022, 0.013, l, parteMove);
-    perna(m, [-0.11, 0.12, 0.09 * l], [-0.03, 0, 0.095 * l], 0.05, 0.02, -l, parteMove);
+    perna(m, [0.15, 0.1, 0.055 * l], [0.19, 0, 0.06 * l], 0.022, 0.013, PATA.frente, parteMove);
+    perna(m, [-0.11, 0.12, 0.09 * l], [-0.03, 0, 0.095 * l], 0.05, 0.02, PATA.tras, parteMove);
   }
 }
 
@@ -278,6 +308,67 @@ vec3 bichoAnimaNormal(vec3 n, vec4 osso, float passada, float cauda, float curva
   return n;
 }`;
 
+/**
+ * R34/R25: a forma do buraco do esquilo no vértice (unidades da malha): o raio
+ * da dobra na boca, até onde (m da malha) o corpo entra na madeira antes de
+ * se achatar, quanto ele se espreme ao passar e a altura do que passa.
+ */
+const TOCA_ESQUILO = { dobra: 0.06, fundo: 0.14, espreme: 0.8, baixa: 0.14 } as const;
+/** R25: somado (a cabeça entra) ou tirado (a cabeça sai) da boca em `aCorpo.w`, para o vértice saber de que lado está o buraco. */
+export const BOCA_LADO = 10;
+
+/**
+ * GLSL: o ESQUILO (R34) — `pose` = (o desenho, par da frente rad, par de trás
+ * rad, cauda de lado rad) e `corpo` = (arqueia, estica, curva, boca):
+ * - **arqueia** (−1 a 1): a espinha. Negativo, o corpo se alonga e as costas
+ *   baixam (o salto esticado); positivo, encurta e arqueia (as patas juntas).
+ * - **estica** (0–1): a cauda, do S em pé à reta atrás do corpo; **curva** (rad)
+ *   a ondula na vertical, mais na ponta.
+ * - **boca** (R25): onde (x da malha) está a beira do buraco, ± `BOCA_LADO`. O
+ *   que passou dela dobra para dentro da madeira; 0 = sem buraco.
+ */
+export const GLSL_ESQUILO = `
+vec2 esquiloEspinha(vec2 p, float a) {
+  float x = clamp(p.x, -0.32, 0.42);
+  return vec2(p.x * (1.0 - 0.13 * a), p.y + a * 0.055 * (1.0 - (x * x) / 0.0576));
+}
+vec3 esquiloPonto(vec3 p, vec3 esticada, vec4 osso, vec4 pose, vec4 corpo) {
+  vec3 q;
+  if (osso.w > 0.0) {
+    vec3 piv = vec3(osso.x, osso.y, 0.0);
+    q = mix(p, esticada, corpo.y) - piv;
+    q = piv + bichoGiraY(bichoGiraZ(q, corpo.z * osso.w), pose.w * osso.w);
+    q.xy += esquiloEspinha(piv.xy, corpo.x) - piv.xy;
+  } else if (abs(osso.z) > 0.5) {
+    vec3 piv = vec3(osso.x, osso.y, p.z);
+    q = piv + bichoGiraZ(p - piv, osso.z > 0.0 ? pose.y : pose.z);
+    q.xy += esquiloEspinha(piv.xy, corpo.x) - piv.xy;
+  } else q = vec3(esquiloEspinha(p.xy, corpo.x), p.z);
+  return q;
+}
+// Quanto o vértice passou da beira do buraco (negativo: falta).
+float esquiloAlemDaBoca(vec3 q, float boca) {
+  if (abs(boca) < 1.0) return -9.0;
+  float lado = sign(boca);
+  return lado * q.x - (lado * boca - ${BOCA_LADO.toFixed(1)});
+}
+float esquiloNaToca(vec3 q, float boca) { return max(0.0, esquiloAlemDaBoca(q, boca)); }
+vec3 esquiloEntra(vec3 q, float boca) {
+  // Chegando à boca ele se abaixa (as orelhas e a cauda também): o que passa cabe no buraco.
+  float s = esquiloAlemDaBoca(q, boca);
+  q.y = mix(q.y, min(q.y, ${TOCA_ESQUILO.baixa.toFixed(3)}), smoothstep(-0.16, 0.0, s));
+  if (s <= 0.0) return q;
+  float lado = sign(boca), r = ${TOCA_ESQUILO.dobra.toFixed(3)}, a = min(s / r, 1.5708), alem = max(0.0, s - r * 1.5708);
+  float aperta = mix(1.0, ${TOCA_ESQUILO.espreme.toFixed(3)}, min(1.0, s / 0.12));
+  float y = max(0.0, q.y) * aperta;
+  return vec3(q.x - lado * s + lado * (r + y) * sin(a), max(-${TOCA_ESQUILO.fundo.toFixed(3)}, -r + (r + y) * cos(a) - alem), q.z * aperta);
+}
+vec3 esquiloNormal(vec3 n, vec4 osso, vec4 pose, vec4 corpo, float s) {
+  if (osso.w > 0.0) n = bichoGiraY(bichoGiraZ(n, corpo.z * osso.w + corpo.y * osso.z), pose.w * osso.w);
+  else if (abs(osso.z) > 0.5) n = bichoGiraZ(n, osso.z > 0.0 ? pose.y : pose.z);
+  return s > 0.0 ? bichoGiraZ(n, -sign(corpo.w) * min(s / ${TOCA_ESQUILO.dobra.toFixed(3)}, 1.5708)) : n;
+}`;
+
 /** A malha pronta (posição, parte, tom e osso), com as normais chapadas. */
 export function geometriaDaMalha(m: MalhaBicho): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -285,10 +376,61 @@ export function geometriaDaMalha(m: MalhaBicho): THREE.BufferGeometry {
   g.setAttribute('aParte', new THREE.Float32BufferAttribute(m.parte, 1));
   g.setAttribute('aTom', new THREE.Float32BufferAttribute(m.tom, 1));
   g.setAttribute('aOsso', new THREE.Float32BufferAttribute(m.osso, 4));
+  g.setAttribute('aEstica', new THREE.Float32BufferAttribute(m.estica, 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
 }
+
+/** R34: o corpo do esquilo desenhado, alisado de um quadro para o outro. */
+export interface CorpoEsquilo {
+  /** A fase do salto (rad; soma, nunca pula) e quanto dele há (0 parado, 1 correndo). */
+  fase: number;
+  corre: number;
+  /** A cauda esticada (0–1), sentado olhando (0–1), o rumo e a inclinação (rad). */
+  estica: number;
+  senta: number;
+  rumo: number;
+  incl: number;
+}
+/** R34: o que o vértice recebe e quanto o corpo sobe (unidades da malha) e inclina (rad). */
+export interface PoseEsquilo { frente: number; tras: number; cauda: number; arqueia: number; estica: number; curva: number; pula: number; incl: number }
+
+/** R34: o salto do esquilo — o comprimento (m) devagar e correndo, e a velocidade (m/s) da corrida cheia. */
+const SALTO_ESQUILO = { curto: 0.3, longo: 0.8, corrida: 3.2 } as const;
+
+/**
+ * R34: um quadro do esquilo que anda a `v` m/s. Ele corre aos SALTOS: os dois
+ * pés de trás empurram juntos, o corpo se estica no ar com as patas da frente
+ * adiante, elas tocam, e o corpo se arqueia com as de trás passando à frente.
+ * Quanto mais rápido, mais longo o salto e mais esticada a cauda, que ondula
+ * atrasada do corpo; parado, ela volta ao S, com um tremor de vez em quando.
+ */
+export function moverEsquilo(e: CorpoEsquilo, dt: number, t: number, sorte: number, v: number, sentado: boolean): PoseEsquilo {
+  const S = SALTO_ESQUILO;
+  const u = Math.min(1, v / S.corrida), perto = (tau: number): number => 1 - Math.exp(-dt / tau);
+  e.fase = (e.fase + (dt * v * Math.PI * 2) / (S.curto + (S.longo - S.curto) * u)) % (Math.PI * 2);
+  e.corre += ((v > 0.05 ? 0.45 + 0.55 * u : 0) - e.corre) * perto(0.07);
+  e.estica += (Math.min(1, u * 1.35) - e.estica) * perto(u > e.estica ? 0.12 : 0.35);
+  e.senta += ((sentado ? 1 : 0) - e.senta) * perto(0.18);
+  const c = Math.cos(e.fase), s = Math.sin(e.fase), k = e.corre;
+  // Parado: a cauda balança devagar e, de vez em quando, treme depressa.
+  const ciclo = (t * 0.23 + sorte * 3) % 1, tremor = ciclo < 0.16 ? Math.sin((ciclo / 0.16) * Math.PI) * Math.sin(t * 34) : 0;
+  const parado = (1 - k) * (1 - e.estica);
+  return {
+    frente: k * (0.15 + 0.95 * c) + 0.9 * e.senta * (1 - k),
+    // (sentado, o pé de trás desfaz o giro do corpo e fica chato no chão)
+    tras: k * (0.1 - 0.95 * Math.cos(e.fase - 0.35)) - SENTADO * e.senta * (1 - k),
+    cauda: parado * (0.2 * Math.sin(t * 1.3 + sorte * 9) + 0.3 * tremor) + 0.07 * k * Math.sin(e.fase * 0.5),
+    arqueia: -k * c + 0.3 * parado,
+    estica: e.estica,
+    curva: 0.3 * k * e.estica * Math.sin(e.fase - 1.3) + parado * (0.07 * Math.sin(t * 0.9 + sorte * 5) + 0.12 * tremor) - 0.35 * e.senta * (1 - k),
+    pula: k * k * 0.13 * Math.max(0, 0.35 + 0.65 * c),
+    incl: -0.24 * k * s + SENTADO * e.senta * (1 - k),
+  };
+}
+/** R34: quanto (rad) o esquilo se ergue sentado, olhando. */
+const SENTADO = 0.75;
 
 /**
  * A pose das pernas e da cauda no instante `t` (s): `passada` (rad) das

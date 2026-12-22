@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   CenarioVivo, DEFS_CENA, densidadeSer, maxPlantasCena, estacaoDaCelula, sorteioSer, tipoDeMancha, type ContextoCena, type MundoCena,
+  paradaNoTronco,
 } from '../src/sim/cenario_vivo';
 import type { JogadorMicro } from '../src/sim/microfauna';
 import {
@@ -97,7 +98,7 @@ describe('E3e — esquilo', () => {
     for (let k = 0; k < 60; k++) c.passo(0.05, longe(), dia(1), m, []);
     expect(s.estado).toBe('no_tronco');
     // R18e: sobe até o buraco (logo abaixo do 1º galho) e entra.
-    expect(s.sobe).toBeCloseTo(s.trG, 5);
+    expect(s.sobe).toBeCloseTo(paradaNoTronco(s), 5);
     expect(s.toca).toBe(1);
     // Ela longe por `seguro_s`: desce e volta para casa.
     for (let k = 0; k < 500; k++) c.passo(0.05, longe(), dia(1), m, []);

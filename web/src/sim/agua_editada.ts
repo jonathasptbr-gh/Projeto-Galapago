@@ -10,7 +10,7 @@
 import { fundoDeCratera, raioSoltura, trechoSolto, type EdicaoRelevo } from './mapa/edicao_relevo';
 
 /** Acima desta profundidade (m) o ponto conta como molhado (a de `habitatEm`). */
-const MOLHADO = 0.03;
+export const MOLHADO = 0.03;
 /** Até onde (m) e de quanto em quanto a borda é medida na grade de 1 m. */
 const BORDA_ATE = 1.5, BORDA_PASSO = 0.25;
 
