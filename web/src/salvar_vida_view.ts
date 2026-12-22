@@ -1,4 +1,4 @@
-import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
+import { apagarPreferencia, armazenamentoDaAba, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { CHAVE_VIDA, INTERVALO_SALVAR_S, VERSAO_VIDA, lerVida, resumoDaVida, serializarVida, type PosicaoSalva, type VidaSalva, type VidaSobrevivencia } from './sim/salvar_vida';
 
 /**
@@ -23,14 +23,6 @@ export function lerVidaGuardada(): VidaSalva | null {
 
 export function apagarVidaGuardada(): void {
   apagarPreferencia(CHAVE_VIDA);
-}
-
-function sessao(): Storage | null {
-  try {
-    return sessionStorage;
-  } catch {
-    return null;
-  }
 }
 
 function mostrarConferencia(texto: string): void {
@@ -74,7 +66,7 @@ export function ligarSalvarVida(o: {
   });
   window.addEventListener('pagehide', gravar);
 
-  const s = sessao();
+  const s = armazenamentoDaAba();
   let conferir = false;
   try {
     conferir = s?.getItem(CHAVE_CONFERIR) === '1';

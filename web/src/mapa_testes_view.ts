@@ -18,6 +18,7 @@
  * entrar lá (AC20) entra aqui sem mudança.
  */
 import cfgJson from '../../dados/mapa_testes.json';
+import { armazenamentoDaAba as aba } from './armazenamento';
 import {
   FaseParada,
   maisPesada,
@@ -38,14 +39,6 @@ export const CONFIG_MAPA = cfgJson as unknown as ConfigMapaTestes;
 const CHAVE_PLANO = 'galapago-mapa-testes-plano';
 /** O último resultado, na aba (sobrevive à recarga da volta). */
 const CHAVE_RESULTADO = 'galapago-mapa-testes-resultado';
-
-function aba(): Storage | null {
-  try {
-    return sessionStorage;
-  } catch {
-    return null;
-  }
-}
 
 /** A página é o mundo de ensaio (`?ensaio=1`)? */
 export function modoEnsaio(search = location.search): boolean {

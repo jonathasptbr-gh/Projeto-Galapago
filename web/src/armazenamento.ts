@@ -11,6 +11,15 @@ export type FonteArmazenamento = () => Pick<Storage, 'getItem' | 'setItem' | 're
 
 const doNavegador: FonteArmazenamento = () => localStorage;
 
+/** O `sessionStorage` (vale só nesta aba, sobrevive à recarga); `null` se o navegador o recusa. */
+export function armazenamentoDaAba(): Storage | null {
+  try {
+    return sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * AC21: no mundo de ensaio do MAPA DE TESTES nada é gravado nem apagado (o
  * save e as preferências do jogador ficam como estavam); a leitura continua.

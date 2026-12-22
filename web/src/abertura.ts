@@ -8,6 +8,7 @@
  * aviso, em vez de cair calado na semente padrão.
  */
 
+import { gravarPreferencia, lerPreferencia } from './armazenamento';
 import { SEMENTE_MUNDO } from './sim/mapa/campo';
 import {
   SEMENTE_MAX,
@@ -18,7 +19,7 @@ import {
 } from './sim/mapa/semente';
 
 /** Chave da última semente usada (`localStorage`). */
-export const CHAVE_ULTIMA_SEMENTE = 'galapago-semente-ultima';
+const CHAVE_ULTIMA_SEMENTE = 'galapago-semente-ultima';
 
 /** Parâmetros da URL que descrevem o mundo; "trocar semente" tira todos. */
 const PARAMS_MUNDO = ['semente', 'seed', 'x', 'z'];
@@ -51,21 +52,9 @@ export function urlSemMundo(href: string): string {
   return url.toString();
 }
 
-function lerUltima(): string | null {
-  try {
-    return localStorage.getItem(CHAVE_ULTIMA_SEMENTE);
-  } catch {
-    return null;
-  }
-}
-
-/** Guarda a semente que entrou no jogo (pela tela ou pelo link). */
-export function lembrarSemente(semente: number): void {
-  try {
-    localStorage.setItem(CHAVE_ULTIMA_SEMENTE, String(semente));
-  } catch {
-    // Sem armazenamento (aba privada): a tela só não lembra.
-  }
+/** Guarda a semente que entrou no jogo (pela tela ou pelo link); sem armazenamento, a tela só não lembra. */
+function lembrarSemente(semente: number): void {
+  gravarPreferencia(CHAVE_ULTIMA_SEMENTE, String(semente));
 }
 
 /**
@@ -73,7 +62,7 @@ export function lembrarSemente(semente: number): void {
  * vem da URL quando a semente também veio dela.
  */
 export function escolherSemente(): Promise<{ semente: number; origem: [number, number] | null }> {
-  const decisao = decidirAbertura(location.search, lerUltima());
+  const decisao = decidirAbertura(location.search, lerPreferencia(CHAVE_ULTIMA_SEMENTE));
   if (decisao.tipo === 'link') {
     lembrarSemente(decisao.semente);
     return Promise.resolve({ semente: decisao.semente, origem: decisao.origem });
