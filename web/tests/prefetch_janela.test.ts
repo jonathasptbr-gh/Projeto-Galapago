@@ -32,6 +32,7 @@ import {
 } from '../src/mundo_chunks';
 import type { Terrenos } from '../src/sim/mundo';
 import { buffersDoLote } from '../src/sim/mapa/grama_chunk';
+import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import { estilizarLote } from '../src/sim/grama_estilo';
 import { margemDoCampo, relevoDoChunkNaJanela } from '../src/sim/mapa/margem_chunk';
 import {
@@ -259,17 +260,27 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     const mapa = janelaGerada();
     // Colisão, alvos, superfície e água nascem do MESMO mapa/vegetação: o
     // jogador não cai no vazio nem vê um chão diferente do que pisa.
+    const vegetacao = gerarVegetacaoDaJanela(mapa);
     const mundoWorker = mundoDaJanela(dados.mapa, TERRENOS, dados.vegetacao);
-    const mundoSync = mundoDaJanela(mapa, TERRENOS, gerarVegetacaoDaJanela(mapa));
+    const mundoSync = mundoDaJanela(mapa, TERRENOS, vegetacao);
     expect(mundoWorker.celulas).toEqual(mundoSync.celulas);
     expect(mundoWorker.alturas).toEqual(mundoSync.alturas);
     expect(mundoWorker.objetos).toEqual(mundoSync.objetos);
-    const aguaWorker = campoAguaDaJanela(dados.mapa);
+    // Do Worker a água e a superfície chegam pelo estático (`estaticoDaJanela`).
+    const estatico = estaticoDaJanela(dados.mapa, {}, dados.vegetacao);
+    const aguaWorker = campoAguaDaJanela(dados.mapa, {}, estatico);
     const aguaSync = campoAguaDaJanela(mapa);
-    expect(aguaWorker.rios.size).toBe(aguaSync.rios.size);
-    expect(superficieDaJanela(dados.mapa, dados.vegetacao).larguraTex).toBe(
-      superficieDaJanela(mapa, dados.vegetacao).larguraTex
-    );
+    expect(aguaSync.rios.size).toBeGreaterThan(0);
+    expect([...aguaWorker.rios]).toEqual([...aguaSync.rios]);
+    mesmosDados(aguaWorker.chao, aguaSync.chao, 'chão da água');
+    mesmosDados(aguaWorker.agua, aguaSync.agua, 'água');
+    // Os arrays estáticos são privados da `Superficie`.
+    type Estaticos = Record<'exposicao' | 'lama' | 'piso', Float32Array> & { textura: Uint8Array };
+    const supWorker = superficieDaJanela(dados.mapa, dados.vegetacao, estatico) as unknown as Estaticos;
+    const supSync = superficieDaJanela(mapa, vegetacao) as unknown as Estaticos;
+    // A janela tem copa e água: a exposição depende do mapa e da vegetação.
+    expect(new Set(supSync.exposicao).size).toBeGreaterThan(2);
+    for (const nome of ['exposicao', 'lama', 'piso', 'textura'] as const) mesmosDados(supWorker[nome], supSync[nome], nome);
   });
 
   it('os buffers que atravessam o Worker são reais e únicos', () => {
@@ -295,8 +306,10 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     expect(new Set(buffers).size).toBe(buffers.length);
     expect(dados.margens).toHaveLength(25);
     expect(dados.chunksMapa!.length).toBeGreaterThanOrEqual(25);
-    for (const b of buffers) expect(b.byteLength).toBeGreaterThanOrEqual(0);
-    expect(buffers[0].byteLength).toBeGreaterThan(0);
+    // Vazio só o da beira, no chunk sem planta de beira.
+    const vazios = new Set(dados.gramaChunks.filter((g) => g.lote.beira === 0)
+      .flatMap((g) => [g.lote.matrizesBeira.buffer, g.lote.tonsBeira.buffer, g.lote.aguaBeira!.buffer]));
+    for (const b of buffers) if (!vazios.has(b)) expect(b.byteLength).toBeGreaterThan(0);
   });
 
   /** O que chega do Worker: clone estruturado com os buffers transferidos. */
