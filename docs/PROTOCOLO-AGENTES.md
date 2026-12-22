@@ -32,7 +32,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | o teste percebe o erro? | `node tools/quebra.mjs`; em correção de bug, `--desfaz` ([guia web](guias/web.md#testes-que-provam)) |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh` |
-| e2e local (nuvem) | `pnpm run test:e2e` em `web/`, antes do push |
+| e2e local (nuvem) | `pnpm exec playwright test e2e/<spec>` em `web/`: só os specs do que mudou |
 | tempo da simulação | `tools/bench.sh` (no CI, aviso que não bloqueia) |
 | captura de tela | `tools/captura.sh` ([guia web](guias/web.md#captura-de-tela)) |
 | publicado? | `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
@@ -62,7 +62,7 @@ O que é proibido está no [contrato](../AGENTS.md#regras-do-código).
 
 - Conferir o diff antes do commit.
 - Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
-- Conflito em pull ou push: mostrar o trecho e pedir decisão.
+- Conflito em pull ou push: mostrar o trecho e pedir decisão. Só no roadmap, vale o `main`, e a sessão edita as próprias linhas sem parar.
 
 ## Documentar
 
@@ -93,7 +93,12 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 
 ## Publicar
 
-- Gate verde (`tools/testes.sh`), revisão feita (§Revisar) e, na nuvem, o e2e local antes do push.
+- Gate verde (`tools/testes.sh`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. O resto dos e2e é do CI, que não publica sem todos verdes.
+- **Depois de um rebase:** repetir o gate. O e2e local, só se o conflito foi em código que ele exercita.
+- **CI vermelho** tem dono, a sessão que publicou: conserta ou reverte antes de o próximo entrar.
+- **Fila:** com mais de uma sessão, a gerência dá a ordem. Lotes prontos ao mesmo tempo e sem arquivos em comum vão **num push só** (até 3):
+  - a gerência escolhe quem empurra; essa sessão põe os commits dos outros ramos sobre o `main`, roda o gate uma vez e publica;
+  - cada commit fica com o seu lote, para reverter um sem os outros; se o CI cair, o dono do teste que falhou conserta, e sem dono claro sai o último lote que entrou.
 - Na sessão na nuvem o operador autorizou push direto em `main`; o branch `claude/*` da sessão não publica. Clone raso: `git fetch --unshallow` antes do build (senão a versão sai `.dev`).
 - Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`. No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
 - Conferir com `tools/estado.sh --ci` que o site serve o jogo do HEAD. Push só de documentação roda só o guardião e não publica: o site segue no último código aprovado.
