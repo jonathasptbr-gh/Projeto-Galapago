@@ -278,14 +278,14 @@ Arquivos: `sim/frio_sono.ts`
 
 Números no bloco `frio_sono` de [`necessidades.json`](../../dados/necessidades.json).
 
-- **Dormir é tocar nela.** De dia só com sono baixo; à noite, com mais folga. Andar ou tocar nela de novo acorda. Descansada e com luz, acorda sozinha.
+- **Dormir é tocar nela.** De dia só com sono baixo; à noite, com mais folga. Mandar andar ou tocar nela de novo acorda; dormindo, ela não passeia sozinha. Descansada e com luz, acorda sozinha.
 - **Abrigo:** dormindo debaixo de copa cheia o sono volta duas vezes mais rápido. Contam a copa e a [árvore caída](flora.md#árvores-caídas), não a moita. A regra aceita toca, mas o jogo não tem nenhuma. Dormindo, fome e sede caem menos.
 - **Temperatura sentida:** ar e lugar ([clima](clima.md#temperatura)), menos o molhado, mais o abrigo. Para o calor, a sombra refresca.
 - **Frio** abaixo de `limiar_c`: tira pouca vida e gasta fome. **Calor** acima de `limiar_calor_c`: tira pouca vida e gasta sede.
 - **Molhado:** a chuva a céu aberto molha aos poucos; entrar na água, na hora. Copa e árvore caída abrigam; a mata do chão, só em parte. Encharcada, o frio começa antes e dói o dobro.
 - Deitar, molhar e secar andam em segundos reais; o resto, no relógio das necessidades.
 
-**Conferir:** ⚙ › SOBREVIVÊNCIA › **MOLHAR** e **ESTADO**; ⚙ › TEMPO E CLIMA para acelerar e mudar o clima. Hora e estação se escolhem com `?calib=1` ([painel](clima.md#painel-de-calibração)).
+**Conferir:** `sono_passeio.test.ts`; ⚙ › SOBREVIVÊNCIA › **MOLHAR** e **ESTADO**; ⚙ › TEMPO E CLIMA para acelerar e mudar o clima. Hora e estação se escolhem com `?calib=1` ([painel](clima.md#painel-de-calibração)).
 
 ## Frutos em destaque e derrubar (E3c)
 
