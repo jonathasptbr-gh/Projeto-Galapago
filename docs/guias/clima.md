@@ -198,6 +198,7 @@ Grama, flor, beira, taboa, samambaia e sub-bosque usam a mesma conta, `ventoPort
 - **Rigidez:** o mesmo cálculo com `RIGIDEZ_LENHOSA` serve à copa, que anda menos e para antes.
 - **Rajada** deita a planta quando a faixa passa no ponto dela.
 - **Vento forte** vem em ondas que correm no rumo do vento, em camadas (`CAMADAS_FORTE`), nunca em uníssono (decisão do operador). A fase anda quadro a quadro a partir do lugar do animal (`FasesDoForte`): longe da origem do mundo a onda tem a mesma velocidade. A planta alta só acompanha as longas.
+- **Inclinar, não esticar** ([`tomba_planta.ts`](../../web/src/sim/tomba_planta.ts)): samambaia, folha larga e arbustos giram inteiros em volta do pé, como a árvore; o fruto faz a mesma conta. Vértice a vértice, pareciam de borracha.
 - **Flor da grama:** balança com o porte do capim, na altura dela.
 
 **Armadilhas:**

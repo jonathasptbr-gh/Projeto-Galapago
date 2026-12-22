@@ -31,6 +31,8 @@ import { hash2 } from './mapa/ruido';
 import { clamp01, smoothstep } from './rng';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';
 import { rigidezDaArvore } from './dobra_arvore';
+import type { FormaF2 } from './flora_f2';
+import { codigoDaPlanta } from './tomba_planta';
 
 /** E3c: `podre` é o fruto comível no chão depois dos dias bons (faz mal leve). */
 export type FaseFruto = 'nada' | 'flor' | 'verde' | 'maduro' | 'chao' | 'podre';
@@ -451,11 +453,10 @@ export interface ArvoreComFruto {
   escala: readonly [number, number, number];
   /** `[dx, dz, ângulo, −encaixe]` da copa da árvore curvada da beira (L5/T2b: só translada), ou nada. */
   curva?: readonly [number, number, number, number];
-  /**
-   * F2: quanto o fruto balança com o vento da copa (multiplica a escala
-   * horizontal do buffer; padrão 1). A moita baixa balança bem menos que a copa.
-   */
-  balanco?: number;
+  /** F2: a forma da moita, que balança com o vento das plantas baixas (R2, `sim/tomba_planta`), não com o da árvore. */
+  planta?: FormaF2;
+  /** O fruto não balança (a copa do tronco caído). */
+  parado?: boolean;
 }
 
 const SAL_FRUTO = 0x5f7a;
@@ -510,7 +511,7 @@ export function pontosDoFruto(
       saida.push(
         gx, gy, gz,
         cx, naAgua ? NaN : chao(cx, cz), cz,
-        arv.x, arv.y, arv.z, rigidezDaArvore(sx, sy) * (arv.balanco ?? 1),
+        arv.x, arv.y, arv.z, arv.parado ? 0 : arv.planta ? codigoDaPlanta(arv.planta, sy) : rigidezDaArvore(sx, sy),
         ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff),
       );
       n++;

@@ -342,22 +342,22 @@ export function tilia(seed) {
 /**
  * T2b (operador, 2026-12-14): a bétula no lugar da emergente, mesmo papel (a
  * árvore alta que passa da mata) e a que segue nas faixas frias do GL3.
- * Tronco alto e fino de **casca branca** com faixas escuras e o pé
- * escuro e gretado; galhos finos que sobem e arqueiam, com raminhos
+ * Tronco alto e fino de **casca branca**, de uma cor só: os riscos, as
+ * manchas e o pé gretado são do shader (`web/src/casca_betula.ts`); galhos finos que sobem e arqueiam, com raminhos
  * pendentes de folha pequena e clara; copa estreita e oval nos dois terços
  * de cima.
  */
 export function betula(seed) {
   const r = new RNG(seed), parts = treeParts(), [lenho, folhas, sombra] = parts;
-  const branca = color('#e8e4d8'), marca = color('#34302b'), pe = color('#5a524a');
+  const branca = color('#e8e4d8'), pe = color('#5a524a');
   const galho = color('#5b4c42'), verde = mix(color('#79bb48'), color('#90c757'), r.randf());
   const altura = r.range(13.2, 14.6), raio = r.range(0.17, 0.20), nSeg = 14, pontos = [V()];
   for (let i = 1; i <= nSeg; i++) {
     const t = i / nSeg;
     pontos.push(V(Math.sin(t * 2.6 + seed) * 0.16, altura * 0.97 * t, Math.cos(t * 2.0 + seed) * 0.12));
-    // Faixas escuras (lenticelas) em segmentos sorteados; o pé fica escuro.
-    const cor = pontos[i][1] < 1.1 ? mix(pe, branca, Math.min(1, pontos[i][1] / 1.1) * 0.5) : (r.randf() < 0.35 ? mix(marca, branca, 0.25) : light(branca, r.range(0, 0.05)));
-    lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.055), raio * (1 - i * 0.055), cor, 6);
+    // Os sorteios da cor antiga ficam: tirá-los mudaria os galhos e a copa.
+    if (pontos[i][1] >= 1.1 && r.randf() >= 0.35) r.range(0, 0.05);
+    lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.055), raio * (1 - i * 0.055), branca, 6);
   }
   for (let i = 0; i < 4; i++) {
     const a = TAU * i / 4 + r.range(-0.3, 0.3), dir = V(Math.cos(a), 0, Math.sin(a));

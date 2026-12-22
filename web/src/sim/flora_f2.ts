@@ -153,9 +153,6 @@ export function especieF2DaCelula(wx: number, wz: number, bioma: string, semente
   return null;
 }
 
-/** Quanto o fruto da moita balança com a conta da copa (`sim/frutos`, `balanco`). */
-export const BALANCO_FRUTO_F2: Readonly<Record<FormaF2, number>> = { arbusto: 0.15, perene: 0.12, baixo: 0.08, erva: 0.2 };
-
 // --- cogumelos -----------------------------------------------------------------
 
 /**

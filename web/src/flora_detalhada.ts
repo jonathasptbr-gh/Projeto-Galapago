@@ -60,21 +60,22 @@ import { ajustarCartoesT3, aplicarCopaT3, atributoT3, lerContornosT3, type Conto
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
+import { PLANTAS_F2 } from './sim/tomba_planta';
+import { aplicarCascaBetula } from './casca_betula';
+import { aplicarNervura, uvDasFolhas } from './nervura_view';
 import { ancorasDoCaido, especieDaMalhaF2, PREFIXO_F2, type FormaF2 } from './sim/flora_f2';
 
 /**
  * F2 (item 3): as três formas das moitas — o mesmo vento por porte (com a
  * altura, V2c) e a mesma passagem das plantas do L13 (`flora_vento`), cada
- * uma com a medida das malhas dela (`F2_*` da oficina): arbusto (amora,
- * framboesa, rosa-mosqueta; até ~1,6 × 1,0 u), perene (o azevinho, em cone
- * de ~1,8 × 0,75 u, sem a cor do outono), baixo (mirtilo,
- * ~0,45 × 0,35) e erva (haste fina).
+ * uma com a medida das malhas dela (`PLANTAS_F2`, a mesma que o fruto usa
+ * para balançar junto). O perene não leva a cor do outono.
  */
 export const FORMAS_F2: Readonly<Record<FormaF2, FormaPlanta>> = {
-  arbusto: { porte: PORTES.arbusto, abre: 0.14, altura: 1.45, raio: 1.0 },
-  perene: { porte: PORTES.arbusto, abre: 0.12, altura: 1.6, raio: 0.75 },
-  baixo: { porte: PORTES.sub_bosque, abre: 0.07, altura: 0.42, raio: 0.35 },
-  erva: { porte: PORTES.ciperacea, abre: 0.2, altura: 0.9, raio: 0.3 },
+  arbusto: { ...PLANTAS_F2.arbusto, abre: 0.14, tomba: true },
+  perene: { ...PLANTAS_F2.perene, abre: 0.12, tomba: true },
+  baixo: { ...PLANTAS_F2.baixo, abre: 0.07, tomba: true },
+  erva: { ...PLANTAS_F2.erva, abre: 0.2, tomba: true },
 };
 import {
   floraTipada,
@@ -515,17 +516,22 @@ export interface MateriaisFlora {
   copaDeitada: {
     t3: THREE.MeshLambertMaterial;
     t3Perene: THREE.MeshLambertMaterial;
+    t3Betula: THREE.MeshLambertMaterial;
     estilo: THREE.MeshLambertMaterial;
     estiloPerene: THREE.MeshLambertMaterial;
+    estiloBetula: THREE.MeshLambertMaterial;
   };
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
   copaPerene?: THREE.MeshLambertMaterial;
+  /** R21: a copa da bétula, igual à comum e do mesmo programa, amarela no outono. */
+  copaBetula: THREE.MeshLambertMaterial;
   /** T3: as copas de ramos e billboards (comum, salgueiro, perene) e as sombras delas. */
   t3: {
     u: UniformesT3;
     copa: THREE.MeshLambertMaterial;
     copaSalgueiro: THREE.MeshLambertMaterial;
     copaPerene?: THREE.MeshLambertMaterial;
+    copaBetula: THREE.MeshLambertMaterial;
     sombra: THREE.MeshDepthMaterial;
     sombraPerene: THREE.MeshDepthMaterial;
     /** AC1: o material de pré-passe de profundidade de cada copa T3 (`OTIM.prepasseCopasT3`). */
@@ -612,20 +618,23 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   // `aCurva`, que só a árvore tem); rocha, caído e raiz ficam na `casca`.
   const cascaArvore = makeBarkMaterial(opcoes.wind, passagem);
   aplicarNeveNoObjeto(cascaArvore, opcoes.chao, superficieJson);
+  aplicarCascaBetula(cascaArvore);
   aplicarOclusao(cascaArvore, opcoes.oclusao, 'casca');
   aplicarCurva(cascaArvore);
 
-  const copa = makeLeafMaterial(opcoes.wind, passagem);
-  aplicarFolhagem(copa, opcoes.folhagem, true);
-  aplicarCopaEsferica(copa);
-  aplicarOclusao(copa, opcoes.oclusao, 'folha');
-  aplicarCurva(copa);
+  const copaEstilo = (folhagem: UniformesFolhagem): THREE.MeshLambertMaterial => {
+    const m = makeLeafMaterial(opcoes.wind, passagem);
+    aplicarFolhagem(m, folhagem, true);
+    aplicarCopaEsferica(m);
+    aplicarOclusao(m, opcoes.oclusao, 'folha');
+    aplicarCurva(m);
+    return m;
+  };
+  const betula = { ...opcoes.folhagem, uCopaA: opcoes.folhagem.uBetulaA, uCopaB: opcoes.folhagem.uBetulaB };
+  const copa = copaEstilo(opcoes.folhagem);
+  const copaBetula = copaEstilo(betula);
 
-  const copaSalgueiro = makeLeafMaterial(opcoes.wind, passagem);
-  aplicarFolhagem(copaSalgueiro, opcoes.folhagem, true);
-  aplicarCopaEsferica(copaSalgueiro);
-  aplicarOclusao(copaSalgueiro, opcoes.oclusao, 'folha');
-  aplicarCurva(copaSalgueiro);
+  const copaSalgueiro = copaEstilo(opcoes.folhagem);
 
   // L13 (B24): samambaia, planta do sub-bosque e taboa, cada uma com o seu
   // material (vento por porte e passagem); as árvores não passam por aqui.
@@ -645,6 +654,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   const copaCaida = makePlantaMaterial(opcoes.wind, passagem, 'copa-caida', FORMA_COPA_CAIDA);
   for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva, copaCaida]) aplicarFolhagem(mat, opcoes.folhagem, false);
   aplicarFolhagem(f2.perene, perene, false);
+  aplicarNervura(subBosque);
 
   // Lote 12: sem `alphaTest` na malha (a flora não recorta), fragmento vazio (`OTIM.sombraFragmentoVazio`).
   const sombraArvore = comFragmentoVazio(criarSombraCurva());
@@ -682,6 +692,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     u: uT3,
     copa: copaT3(opcoes.folhagem, false),
     copaSalgueiro: copaT3(opcoes.folhagem, true),
+    copaBetula: copaT3(betula, false),
     ...(previewF1 ? { copaPerene: copaT3(perene, false) } : {}),
     sombra: criarSombraT3(uT3, opcoes.folhagem.uQuedaT3),
     sombraPerene: criarSombraT3(uT3, { value: 0 }),
@@ -705,16 +716,14 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   const copaDeitada = {
     t3: deitada(opcoes.folhagem, true),
     t3Perene: deitada(perene, true),
+    t3Betula: deitada(betula, true),
     estilo: deitada(opcoes.folhagem, false),
     estiloPerene: deitada(perene, false),
+    estiloBetula: deitada(betula, false),
   };
-  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
-  const copaPerene = makeLeafMaterial(opcoes.wind, passagem);
-  aplicarFolhagem(copaPerene, perene, true);
-  aplicarCopaEsferica(copaPerene);
-  aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
-  aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  if (!previewF1) return { casca, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  const copaPerene = copaEstilo(perene);
+  return { casca, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
 }
 
 /**
@@ -796,10 +805,12 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (t3 && tipo === 'copa') {
     if (nome.startsWith('Folhas_Conifera_') && materiais.t3.copaPerene) return materiais.t3.copaPerene;
     if (nome.startsWith('Folhas_Salgueiro_')) return materiais.t3.copaSalgueiro;
+    if (nome.startsWith('Folhas_Betula_')) return materiais.t3.copaBetula;
     return materiais.t3.copa;
   }
   if (tipo === 'copa' && nome.startsWith('Folhas_Conifera_') && materiais.copaPerene) return materiais.copaPerene;
   if (tipo === 'copa' && nome.startsWith('Folhas_Salgueiro_')) return materiais.copaSalgueiro;
+  if (tipo === 'copa' && nome.startsWith('Folhas_Betula_')) return materiais.copaBetula;
   if (tipo === 'copa') return materiais.copa;
   if (tipo === 'tronco') return materiais.cascaArvore;
   if (tipo === 'samambaia') return materiais.samambaia;
@@ -868,6 +879,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.computeBoundingSphere();
     // L15: o material da samambaia lê `aFronde`; a histórica leva zeros.
     if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
+    // R40: as nervuras da folha larga.
+    const folhas = nome.startsWith('Sub_bosque_') ? uvDasFolhas(geo.getAttribute('position').count) : null;
+    if (folhas) geo.setAttribute('uv', folhas);
     // AC9: atributos compactos (a esfera já saiu do Float32).
     compactarGeometria(geo);
     geometrias.set(nome, geo);
@@ -1006,11 +1020,13 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   function vestirDeitada(inst: THREE.InstancedMesh): void {
     const nome = inst.userData.malha as string;
-    const conifera = (lerNomeDaCopaCaida(nome).copa ?? '').startsWith('Folhas_Conifera_') && Boolean(materiais.copaPerene);
+    const copaDe = lerNomeDaCopaCaida(nome).copa ?? '';
+    const conifera = copaDe.startsWith('Folhas_Conifera_') && Boolean(materiais.copaPerene);
+    const betula = copaDe.startsWith('Folhas_Betula_');
     const d = materiais.copaDeitada;
     inst.material = geometrias.get(nome)?.userData.copa === 't3'
-      ? (conifera ? d.t3Perene : d.t3)
-      : (conifera ? d.estiloPerene : d.estilo);
+      ? (conifera ? d.t3Perene : betula ? d.t3Betula : d.t3)
+      : (conifera ? d.estiloPerene : betula ? d.estiloBetula : d.estilo);
   }
   const preDaCopa = (m: THREE.Material | THREE.Material[]): THREE.Material | undefined =>
     Array.isArray(m) ? undefined : materiais.t3.pre.get(m);

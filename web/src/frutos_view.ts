@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { geometriaPonto, materialPonto, ORDEM_MANCHA } from './mancha_contato_view';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
+import { GLSL_FRUTO_DA_PLANTA, GLSL_TOMBA_PLANTA } from './sim/tomba_planta';
 import { subirAte } from './subir_atributo';
 import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, sorteiosDoFruto, type BuffersFruto, type FaseFruto, type GalhoQueimado } from './sim/frutos';
 import { COMIDOS, escondidoPorComido, procurarNoBuffer, type Achado } from './sim/comer';
@@ -126,7 +127,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPort
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nattribute vec4 aBase;\n' +
       'attribute float aDestaque;\nuniform float uDestaque;\nvarying float vDestaque;\n' +
-      topoVentoCopa(shader.vertexShader) +
+      topoVentoCopa(shader.vertexShader) + GLSL_TOMBA_PLANTA + GLSL_FRUTO_DA_PLANTA +
       shader.vertexShader.replace(
         '#include <color_vertex>',
         `#include <color_vertex>
@@ -135,10 +136,15 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPort
         '#include <begin_vertex>',
         `#include <begin_vertex>
         #ifdef USE_INSTANCING
-        if (aBase.w > 0.0) {
+        if (aBase.w < 0.0) {
+          // R2: o fruto da moita anda com o galho: o mesmo tombo da planta (sim/tomba_planta).
+          vec3 frutoMundo = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+          vec3 frutoTomba = frutoDaPlanta(frutoMundo, (modelMatrix * vec4(aBase.xyz, 1.0)).xyz, aBase.w);
+          transformed += frutoTomba / vec3(instanceMatrix[0][0], instanceMatrix[1][1], instanceMatrix[2][2]);
+        } else if (aBase.w > 0.0) {
           // B50: a mesma dobra da copa (sim/dobra_arvore) no ponto do fruto, no
           // mundo: a altura acima da base da árvore e a distância ao eixo dela;
-          // aBase.w é a rigidez da árvore × o balanço do fruto (sim/frutos).
+          // aBase.w é a rigidez da árvore (sim/frutos).
           vec3 frutoMundo = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
           vec3 frutoDobra = dobraNoMundo(frutoMundo.y - aBase.y, length(frutoMundo.xz - aBase.xz), dobraDaArvoreK(aBase.xyz, aBase.w));
           transformed += frutoDobra / vec3(instanceMatrix[0][0], instanceMatrix[1][1], instanceMatrix[2][2]);
@@ -150,7 +156,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPort
       `#include <emissivemap_fragment>${GLSL_DESTAQUE_FRAGMENTO}`,
     );
   };
-  mat.customProgramCacheKey = () => 'fruto-dobra-b50';
+  mat.customProgramCacheKey = () => 'fruto-dobra-r2';
   return mat;
 }
 

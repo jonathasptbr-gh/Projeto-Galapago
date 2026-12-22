@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import {
+  cfgDaBetula,
   desfolhaGradual,
   paletaDaEstacao,
   paletaDoAno,
   passoMolhado,
   passoNeveCopa,
   type FolhagemCfg,
+  type PaletaFolhagem,
 } from './sim/folhagem';
 import { glslHash } from './glsl_comum';
 import { encadearRemendo, remendar } from './remendo';
@@ -50,6 +52,9 @@ const ESCURECE = 0.12;
 export interface UniformesFolhagem {
   uCopaA: { value: THREE.Vector3 };
   uCopaB: { value: THREE.Vector3 };
+  /** R21: as duas cores da bétula, que no outono amarela em vez de avermelhar (`cfgDaBetula`). */
+  uBetulaA: { value: THREE.Vector3 };
+  uBetulaB: { value: THREE.Vector3 };
   uMistura: { value: number };
   uQueda: { value: number };
   /** T3: fração de folhas caídas da copa caduca (`desfolhaGradual`); 0 nas perenes. */
@@ -193,6 +198,8 @@ export function criarFolhagem(cfg: unknown): UniformesFolhagem {
   const u: UniformesFolhagem = {
     uCopaA: { value: new THREE.Vector3(p.cor_a[0], p.cor_a[1], p.cor_a[2]) },
     uCopaB: { value: new THREE.Vector3(p.cor_b[0], p.cor_b[1], p.cor_b[2]) },
+    uBetulaA: { value: new THREE.Vector3(p.cor_a[0], p.cor_a[1], p.cor_a[2]) },
+    uBetulaB: { value: new THREE.Vector3(p.cor_b[0], p.cor_b[1], p.cor_b[2]) },
     uMistura: { value: p.mistura },
     uQueda: { value: p.queda },
     uQuedaT3: { value: desfolhaGradual(0.3) },
@@ -231,9 +238,13 @@ export function atualizarFolhagem(
 
   // B8: com a fração do ano, a paleta vira suave na primeira semana da
   // estação (`paletaDoAno`); sem ela, a paleta cheia da estação inteira.
-  const p = fracaoAno !== undefined && Number.isFinite(fracaoAno)
-    ? paletaDoAno(cfg, fracaoAno)
-    : paletaDaEstacao(cfg, estacao);
+  const paletaDe = (c: FolhagemCfg): PaletaFolhagem => (fracaoAno !== undefined && Number.isFinite(fracaoAno)
+    ? paletaDoAno(c, fracaoAno)
+    : paletaDaEstacao(c, estacao));
+  const p = paletaDe(cfg);
+  const betula = paletaDe(cfgDaBetula(cfg));
+  u.uBetulaA.value.fromArray(betula.cor_a);
+  u.uBetulaB.value.fromArray(betula.cor_b);
   u.uCopaA.value.set(p.cor_a[0], p.cor_a[1], p.cor_a[2]);
   u.uCopaB.value.set(p.cor_b[0], p.cor_b[1], p.cor_b[2]);
   u.uMistura.value = p.mistura;
