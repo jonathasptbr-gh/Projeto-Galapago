@@ -51,7 +51,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| RT3 | **Vento e som** (R22, R30) | vento como vapor fino, uma mecânica só com as folhas no ar; água mais baixa e sons dos animais da área. Depois do CB4 |
+| RT3 | **Vento visível** (R22) | vento como vapor fino, uma mecânica só com a grama e as folhas no ar |
 | RT4 | **Plantas** (R2, R21, R27, R39, R40, DS13, DS18) | menos samambaia e mais grama alta, sub-bosque que inclina no vento, caule nas flores, folha larga com nervura |
 | RT5 | **Árvore caída** (R36, R37) | touceira, tronco e copa refeitos com as peças da árvore em pé, e a cratera de onde saiu. Depois do RT4 |
 | RT6 | **Outono e inverno na flora** (R32, R35) | folhas secas no chão, se o peso permitir; só perdem a folha as espécies que perdem. Depois do RT4 |
