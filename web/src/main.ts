@@ -36,7 +36,7 @@ import {
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
-import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { encontroRioLago, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { beiraComReflexo } from './sim/beira_reflexo';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
@@ -188,7 +188,7 @@ import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
 import estiloJson from './data/estilo.json';
-import { margemDaGramaNaArea, obraMargemDaGrama, type MargemDaGrama } from './sim/mapa/grama_chunk';
+import { crescerDaGramaNaArea, type CrescerDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
@@ -226,7 +226,7 @@ import {
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
-import { pesDeJuncoNaArea } from './sim/mapa/abrigo_junco';
+import { LADO_ALTAS_BEIRA, altasDaBeiraNoLadrilho, juncoMaisPerto } from './sim/mapa/abrigo_junco';
 import { abrigoDePlantasEm, abrigoMaisPerto } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
 
@@ -453,48 +453,20 @@ const passadaLobo = new Passada();
 let toqueLobo: ToquePatas | null = null;
 const amostrasPatas: AmostraPata[] = [];
 /** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura) e o cenário vivo (R10). */
-const gramaCaptura = new Map<string, MargemDaGrama | undefined>();
+const gramaCaptura = new Map<string, CrescerDaGrama>();
 /** L17: o fator de crescer da grama da beira no ponto (1 sem água perto; abaixo de 0,45 não nasce). */
 function crescerDaGramaEm(x: number, z: number): number {
   const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32;
   const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
   const chave = `${semente}:${x0}:${z0}`;
-  if (!gramaCaptura.has(chave)) {
-    // AC19: a área que o cenário vivo começou termina daqui (mesma conta).
-    const obra = gramaObras.get(chave);
-    gramaObras.delete(chave);
-    let pronta: MargemDaGrama | undefined;
-    if (obra) for (let r = obra.next(); ; r = obra.next()) { if (r.done) { pronta = r.value; break; } }
-    else pronta = margemDaGramaNaArea(x0, z0, 32, 32, semente);
+  let area = gramaCaptura.get(chave);
+  if (!area) {
+    // A área lê do mundo só os pontos da grade que as consultas usam (a área inteira custa dezenas de ms).
+    area = crescerDaGramaNaArea(x0, z0, 32, 32, semente);
     if (gramaCaptura.size > 256) gramaCaptura.clear();
-    gramaCaptura.set(chave, pronta);
+    gramaCaptura.set(chave, area);
   }
-  return gramaCaptura.get(chave)?.crescer(x, z) ?? 1;
-}
-/** AC19: as áreas de grama em conta, por linhas (`obraMargemDaGrama`), até o cenário vivo as terminar. */
-const gramaObras = new Map<string, Generator<void, MargemDaGrama | undefined, void>>();
-/** AC19: adianta a área de grama do ponto até o relógio `prazo` (ms); `true` quando ela está pronta. */
-function prepararGramaEm(x: number, z: number, prazo: number): boolean {
-  const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32;
-  const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
-  const chave = `${semente}:${x0}:${z0}`;
-  if (gramaCaptura.has(chave)) return true;
-  let obra = gramaObras.get(chave);
-  if (!obra) {
-    if (gramaObras.size > 16) gramaObras.clear();
-    obra = obraMargemDaGrama(x0, z0, 32, 32, semente);
-    gramaObras.set(chave, obra);
-  }
-  do {
-    const r = obra.next();
-    if (r.done) {
-      gramaObras.delete(chave);
-      if (gramaCaptura.size > 256) gramaCaptura.clear();
-      gramaCaptura.set(chave, r.value);
-      return true;
-    }
-  } while (performance.now() < prazo);
-  return false;
+  return area.crescer(x, z);
 }
 /** As patas que pousaram neste quadro (lidas logo depois do mixer, em `syncViews`). */
 let pousosLobo: PataNoChao[] = [];
@@ -1628,19 +1600,7 @@ const mundoMicro: MundoMicroView = {
     return melhor;
   },
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
-  junco: (x, z, raio) => {
-    if (!mapaJanela) return null;
-    let melhor: { x: number; z: number } | null = null;
-    let dMin = raio;
-    for (const p of pesDeJuncoNaArea(x, z, x, z, mapaJanela.semente, raio)) {
-      const d = Math.hypot(p.x - x, p.z - z);
-      if (d <= dMin) {
-        dMin = d;
-        melhor = { x: p.x, z: p.z };
-      }
-    }
-    return melhor;
-  },
+  junco: (x, z, raio) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente) : null),
   altura: (x, z) => alturaChaoEm({ x, z }),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
@@ -1658,22 +1618,6 @@ const mundoMicro: MundoMicroView = {
   cobertura: (x, z, raio) => coberturaDaBeira(x, z, raio),
 };
 
-/** B51d: as plantas altas da beira (junco, ciperácea, taboa, arbusto) por ladrilho de `LADO_ALTAS_BEIRA` m (~0,5–0,8 ms cada). */
-const LADO_ALTAS_BEIRA = 4;
-const altasBeira = new Map<string, readonly { x: number; z: number }[]>();
-function altasDaBeiraNoLadrilho(tx: number, tz: number): readonly { x: number; z: number }[] {
-  if (!mapaJanela) return [];
-  const L = LADO_ALTAS_BEIRA, chave = `${mapaJanela.semente}:${tx}:${tz}`;
-  let v = altasBeira.get(chave);
-  if (!v) {
-    v = plantasDaBeiraDoRelevo(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, mapaJanela.semente)
-      .filter((p) => p.tipo === 'junco' || p.tipo === 'ciperacea' || p.tipo === 'taboa' || p.tipo === 'arbusto')
-      .map((p) => ({ x: p.x, z: p.z }));
-    if (altasBeira.size > 256) altasBeira.clear();
-    altasBeira.set(chave, v);
-  }
-  return v;
-}
 /** B51d: o capim da beira nasce onde a margem não é limpa (L17: `crescerDaGramaEm` ≥ 0,44, como na lama do sapo). */
 const CAPIM_DA_BEIRA = 0.44;
 /**
@@ -1694,11 +1638,12 @@ function coberturaDaBeira(x: number, z: number, raio: number): (px: number, pz: 
       if (crescerDaGramaEm(qx, qz) >= CAPIM_DA_BEIRA) return true;
       if (moitas.length && abrigoDePlantasEm(moitas, qx, qz) >= 0.5) return true;
     }
-    // Depois as plantas altas da beira, pelos ladrilhos de 4 m (lidos só quando um ponto da água pede).
+    // Depois as plantas altas da beira, por ladrilhos (lidos só quando um ponto da água pede).
+    if (!mapaJanela) return false;
     const r = perto + 0.3, L = LADO_ALTAS_BEIRA;
     for (let tx = Math.floor((px - r) / L); tx <= Math.floor((px + r) / L); tx++) {
       for (let tz = Math.floor((pz - r) / L); tz <= Math.floor((pz + r) / L); tz++) {
-        for (const p of altasDaBeiraNoLadrilho(tx, tz)) if (Math.hypot(p.x - px, p.z - pz) <= r) return true;
+        for (const p of altasDaBeiraNoLadrilho(tx, tz, mapaJanela.semente)) if (Math.hypot(p.x - px, p.z - pz) <= r) return true;
       }
     }
     return false;
@@ -1856,8 +1801,6 @@ const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
-  // AC19: a área de grama nova anda por linhas, em quadros seguidos.
-  prepararGrama: prepararGramaEm,
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
   semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z),
   tronco: (x, z, raio) => {

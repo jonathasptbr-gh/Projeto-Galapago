@@ -215,25 +215,56 @@ export function margemDaGramaNaArea(
   altura: number,
   semente: number,
 ): MargemDaGrama | undefined {
-  const obra = obraMargemDaGrama(x0, z0, largura, altura, semente);
-  for (;;) {
-    const r = obra.next();
-    if (r.done) return r.value;
-  }
+  const grade = gradeDaMargem(x0, z0, largura, altura, semente);
+  if (!grade) return undefined;
+  grade.lerTudo();
+  return grade.temBeira() ? grade.margem : undefined;
+}
+
+/** O fator de crescer da grama numa área, lido do mundo ponto a ponto. */
+export interface CrescerDaGrama {
+  /** O mesmo número de `MargemDaGrama.crescer` (1 sem água perto). */
+  crescer: (x: number, z: number) => number;
+  /** Quantos pontos da grade já foram lidos do mundo — medição. */
+  lidos: () => number;
 }
 
 /**
- * AC19: a mesma conta de `margemDaGramaNaArea`, parando (`yield`) depois de
- * cada linha da grade de 1 u — quem tem pressa (o cenário vivo) a faz aos
- * poucos, em quadros seguidos; o resultado é o mesmo.
+ * O `crescer` de `margemDaGramaNaArea` para quem pede poucos pontos (a
+ * microfauna e o cenário vivo): a mesma área, a mesma grade de 1 u e os mesmos
+ * números, mas cada ponto da grade só é lido quando uma consulta o usa — ~50 µs
+ * por ponto, 1089 numa área de 32 u.
  */
-export function* obraMargemDaGrama(
+export function crescerDaGramaNaArea(
   x0: number,
   z0: number,
   largura: number,
   altura: number,
   semente: number,
-): Generator<void, MargemDaGrama | undefined, void> {
+): CrescerDaGrama {
+  const grade = gradeDaMargem(x0, z0, largura, altura, semente);
+  if (!grade) return { crescer: () => 1, lidos: () => 0 };
+  return {
+    // Longe da beira o fator é 1 com ou sem água na área: a busca da beira (`temBeira`) fica para quem está perto.
+    crescer: (x, z) => (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8 || !grade.temBeira() ? 1 : grade.margem.crescer(x, z)),
+    lidos: grade.lidos,
+  };
+}
+
+/** O quanto um ponto da grade da margem já foi lido: a distância à água, a receita da margem, e a altura e a onda. */
+const LIDO_DISTANCIA = 1, LIDO_RECEITA = 2, LIDO_TUDO = 3;
+
+/** A grade de 1 u da margem na área e as contas sobre ela (`undefined` sem água que toque a área). */
+function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, semente: number): {
+  /** Lê a grade inteira, no nível de `perto` (sem isto, cada conta lê os pontos que usa). */
+  lerTudo: () => void;
+  lidos: () => number;
+  /** Algum ponto da grade está perto da beira? Sem nenhum, a grama da área é a de longe da água. */
+  temBeira: () => boolean;
+  /** A distância à água (u) interpolada. */
+  distancia: (x: number, z: number) => number;
+  margem: MargemDaGrama;
+} | undefined {
   if (!aguaPodeTocarArea(x0, z0, largura, altura, semente)) return undefined;
   const nx = Math.ceil(largura) + 1;
   const nz = Math.ceil(altura) + 1;
@@ -253,41 +284,64 @@ export function* obraMargemDaGrama(
   const rAmp = new Float32Array(nx * nz);
   const rGrao = new Float32Array(nx * nz);
   const chao = (a: number, b: number): number => alturaProcedural(a, b, semente);
-  let algum = false;
-  for (let z = 0; z < nz; z++) {
-    for (let x = 0; x < nx; x++) {
+  const lido = new Uint8Array(nx * nz);
+  let algum = false, procurada = false, cheia = false, nLidos = 0;
+  /** Lê o ponto (x, z) da grade até o nível pedido (o que já foi lido não se repete). */
+  const ler = (x: number, z: number, ate: number): void => {
+    const i = z * nx + x;
+    const antes = lido[i];
+    if (antes >= ate) return;
+    lido[i] = ate;
+    if (antes < LIDO_DISTANCIA) {
+      nLidos++;
       const b = aguaComBordaEm(x0 + x, z0 + z, semente).borda;
-      const i = z * nx + x;
       dist[i] = Number.isFinite(b) ? Math.min(8, -b) : 8;
       if (dist[i] < GRAMA_BEIRA[1] + 1 + LARGURA_BANCO) algum = true;
-      // B22: a receita até `AMOSTRA_RECEITA` u (antes 3): a entrada do banco
-      // de cascalho e a grama alta que cresce do fim dele vão até ~4,5 u.
-      if (dist[i] < AMOSTRA_RECEITA) {
-        const v = margemVivaDoRelevo(x0 + x, z0 + z, semente);
-        gram[i] = v.gramado;
-        casc[i] = v.cascalho;
-        lama[i] = v.lama;
-        causa[i] = v.causaHidrica;
-        laje[i] = v.laje;
-        if (dist[i] < AVANCO_MAX + 1.5) {
-          const rb = receitaDaBeira(v, inclinacaoEm(chao, x0 + x, z0 + z));
-          rSobe[i] = ONDA_AMP * rb.fator;
-          rIncl[i] = rb.incl;
-          rAmp[i] = rb.amp;
-          rGrao[i] = rb.grao;
-        }
-        if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente) - v.nivel);
-      }
     }
-    yield;
-  }
-  if (!algum) return undefined;
+    // B22: a receita até `AMOSTRA_RECEITA` u (antes 3): a entrada do banco
+    // de cascalho e a grama alta que cresce do fim dele vão até ~4,5 u.
+    if (ate < LIDO_RECEITA || !(dist[i] < AMOSTRA_RECEITA)) return;
+    const v = margemVivaDoRelevo(x0 + x, z0 + z, semente);
+    gram[i] = v.gramado;
+    casc[i] = v.cascalho;
+    lama[i] = v.lama;
+    causa[i] = v.causaHidrica;
+    laje[i] = v.laje;
+    if (ate < LIDO_TUDO) return;
+    if (dist[i] < AVANCO_MAX + 1.5) {
+      const rb = receitaDaBeira(v, inclinacaoEm(chao, x0 + x, z0 + z));
+      rSobe[i] = ONDA_AMP * rb.fator;
+      rIncl[i] = rb.incl;
+      rAmp[i] = rb.amp;
+      rGrao[i] = rb.grao;
+    }
+    if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente) - v.nivel);
+  };
+  const lerTudo = (): void => {
+    for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) ler(x, z, LIDO_TUDO);
+    cheia = true;
+  };
+  const temBeira = (): boolean => {
+    if (!procurada && !cheia) {
+      for (let z = 0; z < nz && !algum; z++) for (let x = 0; x < nx && !algum; x++) ler(x, z, LIDO_DISTANCIA);
+      procurada = true;
+    }
+    return algum;
+  };
   const lerp = (campo: Float32Array, x: number, z: number): number => {
     const fx = Math.min(nx - 1.001, Math.max(0, x - x0));
     const fz = Math.min(nz - 1.001, Math.max(0, z - z0));
     const ix = Math.floor(fx), iz = Math.floor(fz);
     const u = fx - ix, v = fz - iz;
     const i = iz * nx + ix;
+    if (!cheia) {
+      const ate = campo === dist ? LIDO_DISTANCIA
+        : campo === gram || campo === casc || campo === lama || campo === causa || campo === laje ? LIDO_RECEITA : LIDO_TUDO;
+      ler(ix, iz, ate);
+      ler(ix + 1, iz, ate);
+      ler(ix, iz + 1, ate);
+      ler(ix + 1, iz + 1, ate);
+    }
     return (campo[i] * (1 - u) + campo[i + 1] * u) * (1 - v) + (campo[i + nx] * (1 - u) + campo[i + nx + 1] * u) * v;
   };
   // Rente à água, a distância exata numa grade fina de `PASSO_FINO`, só nos
@@ -441,7 +495,7 @@ export function* obraMargemDaGrama(
     if (ro > 0) k += (FENDA_ALTURA - k) * ro;
     return tr > 0 ? k + (TRILHO_ALTURA - k) * tr : k;
   };
-  return { perto, deitar, crescer, trilho, gastar };
+  return { lerTudo, lidos: () => nLidos, temBeira, distancia: (x, z) => lerp(dist, x, z), margem: { perto, deitar, crescer, trilho, gastar } };
 }
 
 /**

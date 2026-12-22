@@ -13,7 +13,7 @@ import {
 } from '../src/agua_relevo_view';
 import { chover } from '../src/sim/chuva_agua';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
-import { margemDaGramaNaArea, obraMargemDaGrama } from '../src/sim/mapa/grama_chunk';
+import { crescerDaGramaNaArea, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { PREPARO_PLANTAS, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import type { JogadorMicro } from '../src/sim/microfauna';
@@ -172,25 +172,31 @@ describe('AC19 — a obra das poças diante da cratera e do giro da câmera', ()
   });
 });
 
-describe('AC19 — a grama da beira por linhas', () => {
-  it('a obra dá a mesma margem que a conta de uma vez, uma linha da grade por pedaço', () => {
+describe('AC19 — a grama da beira por ponto', () => {
+  it('o crescer por ponto dá o mesmo número da área inteira, lendo só os pontos que usa', () => {
     const [ox, oz] = origemDoSelo(SEMENTE_MUNDO);
     let comparadas = 0;
     for (let a = -3; a <= 3 && comparadas < 2; a++) for (let b = -3; b <= 3 && comparadas < 2; b++) {
       const x0 = Math.floor(ox / 32) * 32 + a * 32, z0 = Math.floor(oz / 32) * 32 + b * 32;
       const ref = margemDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
       if (!ref) continue;
-      const obra = obraMargemDaGrama(x0, z0, 32, 32, SEMENTE_MUNDO);
-      let pedacos = 0;
-      let r = obra.next();
-      for (; !r.done; r = obra.next()) pedacos++;
-      const nova = r.value!;
-      expect(pedacos).toBe(33);
+      const nova = crescerDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
+      expect(nova.lidos()).toBe(0);
+      let naBeira = 0;
       for (let i = 0; i < 400; i++) {
         const x = x0 + ((i * 7.31) % 32), z = z0 + ((i * 3.77) % 32);
         expect(nova.crescer(x, z)).toBe(ref.crescer(x, z));
-        expect(nova.perto(x, z)).toBe(ref.perto(x, z));
-        expect(nova.gastar(x, z)).toBe(ref.gastar(x, z));
+        if (ref.crescer(x, z) !== 1) naBeira++;
+      }
+      expect(naBeira).toBeGreaterThan(5);
+      // Uma consulta na beira não lê a área (33 × 33 pontos) inteira.
+      const uma = crescerDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
+      for (let i = 0; i < 400; i++) {
+        const x = x0 + ((i * 7.31) % 32), z = z0 + ((i * 3.77) % 32);
+        if (!(ref.crescer(x, z) < 1)) continue;
+        uma.crescer(x, z);
+        expect(uma.lidos()).toBeLessThan(33 * 33 / 4);
+        break;
       }
       comparadas++;
     }
@@ -202,31 +208,18 @@ describe('AC19 — a grama da beira por linhas', () => {
 describe('AC19 — cenário vivo sem o pico', () => {
   const jog = (x: number, z = 0): JogadorMicro => ({ x, z, movendo: true, correndo: true, noAr: false, nadando: false, escondida: false });
   const ctx = { posicao: 0.3, noite: false };
-  /** Um mundo de campo com chão ondulado e grama variando; conta as leituras do chão e os passos da grama. */
+  /** Um mundo de campo com chão ondulado e grama variando; conta as leituras do chão. */
   const mundo = () => {
-    const conta = { altura: 0, chao: 0, passosGrama: 0 };
-    const prontas = new Map<string, number>();
-    const area = (x: number, z: number): string => `${Math.floor(x / 32)},${Math.floor(z / 32)}`;
+    const conta = { altura: 0, chao: 0 };
     const m: MundoCenaView = {
       prof: () => 0,
       bioma: () => 'planicie',
       junco: () => null,
       tronco: () => null,
       altura: (x, z) => { conta.altura++; return 0.3 * Math.sin(x * 0.37) + 0.2 * Math.cos(z * 0.21); },
-      grama: (x, z) => { prontas.set(area(x, z), 4); return 1 + 0.3 * Math.sin(x * 1.3 + z * 0.7); },
-      // A área nova precisa de 4 passos (como as linhas da margem da grama).
+      grama: (x, z) => 1 + 0.3 * Math.sin(x * 1.3 + z * 0.7),
       // Uma leitura do chão de planta = uma consulta de cratera (`semPlanta`).
       semPlanta: () => { conta.chao++; return false; },
-      prepararGrama: (x, z, prazo) => {
-        const k = area(x, z);
-        do {
-          const n = prontas.get(k) ?? 0;
-          if (n >= 4) return true;
-          conta.passosGrama++;
-          prontas.set(k, n + 1);
-        } while (performance.now() < prazo);
-        return (prontas.get(k) ?? 0) >= 4;
-      },
     };
     return { m, conta };
   };
@@ -245,7 +238,7 @@ describe('AC19 — cenário vivo sem o pico', () => {
     ];
   };
 
-  it('com orçamento zero: uma planta (ou um passo da grama) por quadro, e o desenho final igual ao de uma vez', () => {
+  it('com orçamento zero: uma planta por quadro, e o desenho final igual ao de uma vez', () => {
     const a = mundo(), b = mundo();
     const cenaA = new THREE.Scene(), cenaB = new THREE.Scene();
     const lenta = criarCenarioVivoView(cenaA, 7, undefined, { orcamentoMs: 0 });
@@ -253,17 +246,15 @@ describe('AC19 — cenário vivo sem o pico', () => {
     inteira.quadro(0.016, jog(3), ctx, b.m, []);
     const plantas = inteira.sim.plantas.length;
     expect(plantas).toBeGreaterThan(100);
-    let quadros = 0, maiorAltura = 0, maiorGrama = 0;
+    let quadros = 0, maiorAltura = 0;
     // Até o desenho aparecer, ela segue vazia; cada quadro lê no máximo um chão.
     for (; quadros < 5000; quadros++) {
-      const h0 = a.conta.chao, g0 = a.conta.passosGrama;
+      const h0 = a.conta.chao;
       lenta.quadro(0.016, jog(3), ctx, a.m, []);
       maiorAltura = Math.max(maiorAltura, a.conta.chao - h0);
-      maiorGrama = Math.max(maiorGrama, a.conta.passosGrama - g0);
       if ((cenaA.getObjectByName('cenario-rasteira') as THREE.InstancedMesh).count > 0) break;
     }
     expect(maiorAltura).toBeLessThanOrEqual(1);
-    expect(maiorGrama).toBeLessThanOrEqual(1);
     expect(quadros).toBeGreaterThan(plantas / 3);
     expect(desenho(cenaA, lenta)).toEqual(desenho(cenaB, inteira));
   });

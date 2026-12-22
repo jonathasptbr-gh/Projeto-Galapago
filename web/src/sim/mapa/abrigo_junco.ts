@@ -14,7 +14,8 @@
  */
 import { TAMANHO_CHUNK } from './campo';
 import { CARTAO_JUNCO, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
-import { aguaComBordaEm, alturaProcedural, plantasDaBeiraDoRelevo } from './relevo';
+import { CHAO_MATA } from '../chao_mata';
+import { aguaComBordaEm, alturaProcedural, juncosDaBeiraDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 
 export const FAIXA_JUNCO = {
   /** Passo da grade da faixa (u); múltiplo de 0,5 para cair na memória de `aguaEm`. */
@@ -81,6 +82,85 @@ export function pesDeJuncoNaArea(
 ): PeJunco[] {
   return pesDeJunco(cartoesDaBeira(plantas))
     .filter((p) => p.x >= x0 - folga && p.x <= x1 + folga && p.z >= z0 - folga && p.z <= z1 + folga);
+}
+
+/** Lado (u) dos ladrilhos da beira guardados (`altasDaBeiraNoLadrilho`, `juncoMaisPerto`). */
+export const LADO_ALTAS_BEIRA = 2;
+/** Até onde (u) um pé do molho de junco fica do ponto da planta, com folga (`MOLHO_RAIO_JUNCO`: até ~0,59). */
+const ALCANCE_MOLHO = 0.65;
+
+/**
+ * A memória de uma leitura da beira por ladrilho: quem procura perto de um
+ * ponto (a microfauna) repete o mesmo lugar dezenas de vezes, e cada ponto da
+ * beira custa ~50 µs. A planta depende só da célula dela, então os ladrilhos
+ * dão as mesmas da consulta por área.
+ */
+function porLadrilho<T>(ler: (x0: number, z0: number, x1: number, z1: number, semente: number) => readonly T[]) {
+  const MAX = 1024;
+  const memo = new Map<number, readonly T[]>();
+  const conta = { lidos: 0 };
+  let sementeMemo = NaN, fatorMemo = NaN;
+  const em = (tx: number, tz: number, semente: number): readonly T[] => {
+    // O fator do chão da mata muda os arbustos da beira.
+    if (sementeMemo !== semente || fatorMemo !== CHAO_MATA.fator) {
+      memo.clear();
+      sementeMemo = semente;
+      fatorMemo = CHAO_MATA.fator;
+    }
+    const chave = (tx + 0x1000000) * 0x2000000 + (tz + 0x1000000);
+    let v = memo.get(chave);
+    if (!v) {
+      const L = LADO_ALTAS_BEIRA;
+      v = ler(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, semente);
+      if (memo.size >= MAX) memo.delete(memo.keys().next().value as number);
+      memo.set(chave, v);
+      conta.lidos++;
+    }
+    return v;
+  };
+  return { em, conta };
+}
+
+const altas = porLadrilho((x0, z0, x1, z1, semente) => plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente)
+  .filter((p) => p.tipo === 'junco' || p.tipo === 'ciperacea' || p.tipo === 'taboa' || p.tipo === 'arbusto')
+  .map((p) => ({ x: p.x, z: p.z })));
+const pesPorLadrilho = porLadrilho((x0, z0, x1, z1, semente) => pesDeJunco(cartoesDaBeira(juncosDaBeiraDoRelevo(x0, z0, x1, z1, semente))));
+
+/** Quantos ladrilhos de junco já saíram do mundo (os repetidos vêm da memória) — medição. */
+export function ladrilhosDeJuncoLidos(): number {
+  return pesPorLadrilho.conta.lidos;
+}
+
+/** O ponto de cada planta alta da beira (junco, ciperácea, taboa, arbusto) no ladrilho `(tx, tz)` de `LADO_ALTAS_BEIRA` u. */
+export function altasDaBeiraNoLadrilho(tx: number, tz: number, semente: number): readonly { x: number; z: number }[] {
+  return altas.em(tx, tz, semente);
+}
+
+/** O pé de junco com água mais perto de `(x, z)` até `raio` u, ou `null`. */
+export function juncoMaisPerto(x: number, z: number, raio: number, semente: number): { x: number; z: number } | null {
+  const L = LADO_ALTAS_BEIRA;
+  const cx = Math.floor(x / L), cz = Math.floor(z / L);
+  let melhor: PeJunco | null = null;
+  let dMin = raio;
+  // Do ladrilho do ponto para fora: com um pé achado, os que não podem ter outro mais perto nem são lidos.
+  const aneis = Math.ceil((raio + ALCANCE_MOLHO) / L);
+  for (let r = 0; r <= aneis; r++) {
+    for (let tx = cx - r; tx <= cx + r; tx++) {
+      const borda = tx === cx - r || tx === cx + r;
+      for (let tz = cz - r; tz <= cz + r; tz += borda ? 1 : 2 * r) {
+        const dx = Math.max(tx * L - x, 0, x - (tx + 1) * L), dz = Math.max(tz * L - z, 0, z - (tz + 1) * L);
+        if (Math.hypot(dx, dz) > dMin + ALCANCE_MOLHO) continue;
+        for (const p of pesPorLadrilho.em(tx, tz, semente)) {
+          const d = Math.hypot(p.x - x, p.z - z);
+          if (d <= dMin) {
+            dMin = d;
+            melhor = p;
+          }
+        }
+      }
+    }
+  }
+  return melhor && { x: melhor.x, z: melhor.z };
 }
 
 /** Índice de pés em baldes de 1 u: o pé mais perto até `alcance`. */

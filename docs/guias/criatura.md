@@ -624,7 +624,8 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     escuro, visível sempre), o pássaro levanta voo e pousa a 7 m, à vista
     (R18; antes sumia), o sapo para a água (mergulha; B51b)
     ou, sem margem aberta, para o pé de junco com água mais perto (a faixa do
-    B40, `pesDeJuncoNaArea`). Parada, ou no ar do bote, não assusta.
+    B40, `juncoMaisPerto`: ladrilhos de 2 m guardados, porque o sapo e a
+    fuga perguntam dezenas de vezes no mesmo lugar). Parada, ou no ar do bote, não assusta.
   - **Só o bote ou a corrida pegam:** a corrida (sprint) por cima, a até 0,8 m,
     ou o **pouso do bote** a até 1,1 m (evento `bote:pouso` do corpo). A
     caminhada não pega. **Mira automática:** sem marca, o bote mira o bicho
@@ -979,10 +980,10 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   cratera) fica guardado entre as listas (a planta da mancha é o mesmo
   objeto); só a troca de janela e a edição do relevo (`chaoMudou`) o relêem.
   A lista nova é preparada aos poucos (`PREPARO_PLANTAS`: até 2 ms por
-  quadro, ao menos uma planta ou uma linha da grama) e a rasteira só é
-  redesenhada com todas prontas — até lá fica o desenho anterior. A área de
-  32 m da grama da beira, a conta cara, anda por linhas
-  (`obraMargemDaGrama`, `prepararGrama` no `main`). Na abertura, manchas e
+  quadro, ao menos uma planta) e a rasteira só é
+  redesenhada com todas prontas — até lá fica o desenho anterior. A grama da
+  beira é lida ponto a ponto (`crescerDaGramaNaArea`: só os pontos da grade
+  que a consulta usa, não a área de 32 m). Na abertura, manchas e
   rasteira saem atrás da tela de carregamento (`antecipar`). Antes:
   `refazerPlantas` relia ~700 chãos a cada lista (95 ms no 1º quadro, até
   26 ms no jogo, S24). Testes em

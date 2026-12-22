@@ -4,11 +4,13 @@ import {
 } from '../src/grama_textura';
 import { SOMBRA_JUNCO, geometriaFaixaJunco } from '../src/grama_view';
 import {
-  FAIXA_JUNCO, FLOATS_FAIXA, aguaDoJogo, faixaDoJunco, pesDeJunco,
+  FAIXA_JUNCO, FLOATS_FAIXA, LADO_ALTAS_BEIRA, aguaDoJogo, altasDaBeiraNoLadrilho, faixaDoJunco, juncoMaisPerto, ladrilhosDeJuncoLidos,
+  pesDeJunco, pesDeJuncoNaArea,
   type AguaNoPonto, type PeJunco,
 } from '../src/sim/mapa/abrigo_junco';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { CARTAO_JUNCO, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
+import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { repartir } from '../src/sim/mapa/grama_chunk';
 import superficieJson from '../src/data/superficie.json';
@@ -182,6 +184,38 @@ describe('B40 — a faixa do junco na água', () => {
       expect(v.y).toBeCloseTo(a.nivel + FAIXA_JUNCO.sobreAgua, 3);
     }
     expect(comAgua).toBeGreaterThan(50);
+  });
+  it('o junco mais perto por ladrilhos é o da consulta por área, e o mundo é lido uma vez só', () => {
+    let achou = 0, longe = 0;
+    for (const s of [42, 7]) {
+      const beira: [number, number][] = [];
+      for (let x = -160; x < 160 && beira.length < 12; x += 7.3) for (let z = -160; z < 160 && beira.length < 12; z += 7.3) {
+        if (Math.abs(aguaComBordaEm(x, z, s).borda) < 2) beira.push([x, z]);
+      }
+      const consulta = (x: number, z: number, raio: number) => {
+        let melhor: { x: number; z: number } | null = null, d = raio;
+        for (const p of pesDeJuncoNaArea(x, z, x, z, s, raio)) {
+          const e = Math.hypot(p.x - x, p.z - z);
+          if (e <= d) { d = e; melhor = { x: p.x, z: p.z }; }
+        }
+        return melhor;
+      };
+      for (const [x, z] of beira) for (const raio of [4, 1.2, 0.45]) {
+        const a = juncoMaisPerto(x, z, raio, s);
+        expect(a).toEqual(consulta(x, z, raio));
+        if (a) achou++; else longe++;
+      }
+      // O sapo pergunta em volta do mesmo junco dezenas de vezes: nenhuma leitura nova do mundo.
+      const lidos = ladrilhosDeJuncoLidos();
+      for (let k = 0; k < 160; k++) juncoMaisPerto(beira[0][0] + Math.cos(k) * 2.5, beira[0][1] + Math.sin(k) * 2.5, 0.45, s);
+      expect(ladrilhosDeJuncoLidos() - lidos).toBeLessThan(30);
+      const L = LADO_ALTAS_BEIRA, [tx, tz] = [Math.floor(beira[0][0] / L), Math.floor(beira[0][1] / L)];
+      const altas = plantasDaBeiraDoRelevo(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, s)
+        .filter((p) => ['junco', 'ciperacea', 'taboa', 'arbusto'].includes(p.tipo)).map((p) => ({ x: p.x, z: p.z }));
+      expect(altasDaBeiraNoLadrilho(tx, tz, s)).toEqual(altas);
+    }
+    expect(achou).toBeGreaterThan(5);
+    expect(longe).toBeGreaterThan(5);
   });
   it('R5b: o nível da água do junco atravessa o lote e a repartição por chunk', () => {
     const cartoes: CartaoBeira[] = [

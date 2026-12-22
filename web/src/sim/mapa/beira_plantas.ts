@@ -321,9 +321,13 @@ export function beiraMansa(agua: { tipo: string; declive: number; corrente?: num
   return agua.tipo === 'rio' && agua.declive <= DECLIVE_JUNCO && (agua.corrente ?? 1) <= CORRENTE_JUNCO;
 }
 
-/** As plantas da beira com o ponto dentro do retângulo `[x0, x1) × [z0, z1)`. */
+/**
+ * As plantas da beira com o ponto dentro do retângulo `[x0, x1) × [z0, z1)`.
+ * `soJunco`: só os juncos, os mesmos — o ponto longe demais da linha d'água
+ * (ou fundo demais) para ser junco sai antes da receita da margem.
+ */
 export function plantasDaBeira(
-  x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo,
+  x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo, soJunco = false,
 ): PlantaBeira[] {
   const out: PlantaBeira[] = [];
   const s = (S_BEIRA + semente) | 0;
@@ -334,8 +338,8 @@ export function plantasDaBeira(
     for (let k = k0; k < k1; k++) {
       const [x, z] = pontoDaCelula(i, k, s);
       if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
-      const p = plantaNoPonto(x, z, i, k, s, semente, base, clima);
-      if (p) out.push(p);
+      const p = plantaNoPonto(x, z, i, k, s, semente, base, clima, soJunco);
+      if (p && (!soJunco || p.tipo === 'junco')) out.push(p);
     }
   }
   return out;
@@ -343,10 +347,11 @@ export function plantasDaBeira(
 
 function plantaNoPonto(
   x: number, z: number, i: number, k: number, s: number, semente: number, base: BaseRelevo,
-  clima: Map<number, { mata: number; serra: number }>,
+  clima: Map<number, { mata: number; serra: number }>, soJunco: boolean,
 ): PlantaBeira | null {
   const { chao, agua, borda } = aguaEm(x, z, semente, base);
   if (!(borda > -ALCANCE_CANDIDATO)) return null;
+  if (soJunco && (agua && borda > 0 ? agua.nivel - chao > RASO_JUNCO : -borda > Math.max(JUNCO_TERRA, AVANCO_MAX))) return null;
   const sorte = hash2(i, k, s + 2);
   const giro = hash2(i, k, s + 3) * Math.PI * 2;
   const tam = hash2(i, k, s + 4);

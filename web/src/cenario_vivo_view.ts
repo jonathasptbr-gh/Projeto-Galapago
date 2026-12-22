@@ -53,19 +53,12 @@ export interface MundoCenaView extends MundoCena {
    * sub-bosque e árvore também saem). Sem ele, fica em todo lugar.
    */
   semPlanta?(x: number, z: number): boolean;
-  /**
-   * AC19: adianta a conta da grama da área do ponto até o relógio `prazo`
-   * (ms); `true` quando ela está pronta (`grama` ali não custa mais). Sem
-   * ele, a grama sai inteira na 1ª consulta.
-   */
-  prepararGrama?(x: number, z: number, prazo: number): boolean;
 }
 
 /**
  * AC19: o preparo do chão das plantas novas, por quadro. O cenário vivo lê o
  * chão (altura, grama, cratera) das plantas que entram na lista aos poucos —
- * no máximo `orcamentoMs` por quadro (pelo menos uma planta ou uma linha da
- * grama) — e só redesenha a rasteira quando todas estão prontas; até lá fica
+ * no máximo `orcamentoMs` por quadro (pelo menos uma planta) — e só redesenha a rasteira quando todas estão prontas; até lá fica
  * o desenho anterior. `relogio` é o de `performance.now()` (o teste troca).
  */
 export const PREPARO_PLANTAS = {
@@ -609,8 +602,6 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       const p = lista[iPreparo];
       if (chaoPlantas.has(p) || (!p.flor && Math.hypot(p.x - j.x, p.z - j.z) > alcance)) continue;
       if (feitas > 0 && relogio() >= prazo) { pronta = false; break; }
-      // A área de grama nova é a conta cara: ela anda por linhas, e a planta espera.
-      if (m.prepararGrama && !m.prepararGrama(p.x, p.z, prazo)) { pronta = false; feitas++; break; }
       chaoPlanta(p, m);
       feitas++;
     }

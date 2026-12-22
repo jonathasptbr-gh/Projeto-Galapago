@@ -100,6 +100,11 @@ export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: n
   return out;
 }
 
+/** Só os juncos de `plantasDaBeiraDoRelevo`, sem a memória por chunk (para quem procura junco perto de um ponto). */
+export function juncosDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
+  return aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo) ? plantasDaBeira(x0, z0, x1, z1, semente, baseJogo, true) : [];
+}
+
 /**
  * FL1c: as moitas de esconder do meio da mata (`beira_plantas.moitasDaMata`)
  * com o ponto no retângulo, guardadas por ladrilho de chunk como as da beira
