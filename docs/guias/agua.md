@@ -8,7 +8,7 @@ Todo rio e lago nasce de uma regra pura do lugar e da semente. A chuva e as edi�
 
 ## Rios e lagos
 
-Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
+Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`, `sim/mapa/lamina_no_ar.ts`
 
 [`hidrografia.ts`](../../web/src/sim/mapa/hidrografia.ts) descreve uma bacia por célula de `PASSO_BACIA` e responde a tudo sobre a água fixa em (x, z, semente), sem estado de janela. As constantes citadas moram ali.
 
@@ -26,6 +26,10 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
 - **O nível nunca sobe** rio abaixo. O rio enche até `ENCHE_PLANO` a baixada em vez de cavar; na serra enche pouco e corta garganta.
 - **Baixada no caminho:** fechada e funda, vira lagoa; rasa, brejo aterrado até rente à água; aberta, planície aluvial com dique e lagoas. Nada disso perto da foz nem na nascente.
 - Entre duas partes do mesmo rio vale a baixada mais perto. O aterro vem antes de qualquer corte, e uma lagoa não cobre outro rio mais baixo.
+- **Baixada encaixada** (`BAIXADA`, botão **LAGOA SEM ÁGUA NO AR** em ⚙ › TESTES DA VERSÃO, desligada; recarrega): a lagoa acaba onde o rio dela já desceu ou onde começa uma baixada mais baixa, e o aterro de cima desce em rampa até o de baixo.
+- Onde essa rampa não cabe até o rio de baixo, o corte dele deixa parede na margem. Onde a lagoa da planície de baixo encosta na de cima, ainda sobra lâmina no ar.
+- Desligada, sobra água no nível de cima sobre o chão de baixo, e os dois aterros se encontram em degrau ([B60](../ROADMAP.md#bugs)).
+- **Conferir:** ⚙ › TELEPORTE › **LEVAR À LAGOA COM ÁGUA NO AR** leva ao mesmo lugar com a opção ligada ou não.
 - **Largura do vale:** `VALE_PLANO` fora da serra e `VALE` nela (`valeEm`).
 - **Foz:** o rio alarga, vira no máximo `FOZ_VIRADA_MAX` e o meandro desliza de fase até casar com a margem. Assim não entra no lago torto nem em ângulo reto.
 
@@ -175,7 +179,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 [`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma as chaves de `OTIM` em `#define`; no padrão nenhum entra no programa.
 
 - **CÁUSTICA: ATUAL / NOVA** (`aguaCausticaNova`): a nova lê uma textura de células no lugar de dois ruídos. O operador escolheu a NOVA; falta fixá-la (LR1 do [roadmap](../ROADMAP.md#acabamento--fila-única-ao-lado-do-esqueleto)).
-- **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 5](../ROADMAP.md#decisões-pendentes).
+- **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 4](../ROADMAP.md#decisões-pendentes).
 - As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-pocas` e `agua-caustica-nova`.
 
 **Armadilhas:**

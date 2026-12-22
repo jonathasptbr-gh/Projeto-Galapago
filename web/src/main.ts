@@ -55,9 +55,11 @@ import { SUPERFICIE, type Mundo, type Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
 import { PROF_NADO, fatorVau, type Agua } from './sim/agua';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
-import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
+import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
+import { BAIXADA } from './sim/mapa/hidrografia';
+import { RAIO_LAMINA, lugarComLaminaNoAr } from './sim/mapa/lamina_no_ar';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
@@ -81,7 +83,7 @@ import { criarPegadasView, type PegadasView } from './pegadas_view';
 import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
-import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
+import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
 import { Rng, clamp, clamp01 } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
@@ -110,6 +112,7 @@ import {
   construirCenaJanela,
   copasParaParticulas,
   gerarVegetacaoDaJanela,
+  assetFloraAtual,
   resumoFloraAtual,
   mundoDaJanela,
   origemDoSelo,
@@ -120,6 +123,7 @@ import {
   alturaDoLeito,
   aguaSobreSelo,
   limparCrateraDaJanela,
+  seloMoveArvore,
 } from './mundo_chunks';
 import {
   linhaPainelStreaming,
@@ -203,6 +207,7 @@ import {
   type Batida, type SoproDoBote,
 } from './sim/sopro';
 import { SOPROS_BAIXOS_JOGO } from './flora_vento';
+import { consultasComSelos } from './sim/agua_editada';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
@@ -226,6 +231,7 @@ import {
   aguaComPeixes, defsPeixeRio, esconderijoNaBeira, lugarComBichos, sapoNaLama, type Bicho, type ContextoMicro, type JogadorMicro,
 } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
+import type { TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { LADO_ALTAS_BEIRA, altasDaBeiraNoLadrilho, juncoMaisPerto } from './sim/mapa/abrigo_junco';
@@ -1559,10 +1565,24 @@ let microCtx: ContextoMicro | null = null;
 let escondidaS = 0;
 let escondidaAgora = false;
 let microJogador: JogadorMicro | null = null;
-const mundoMicro: MundoMicroView = {
+/** B63: a água, o junco e a margem dos bichos; no trecho de uma cratera ou aterro, os da água da grade. */
+const aguaMicro = consultasComSelos({
   prof: (x, z) => profundidadeAguaEm(x, z),
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
+  junco: (x, z, raio) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente) : null),
+  // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
+  // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
+  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
+  altura: (x, z) => alturaChaoEm({ x, z }),
+  leito: (x, z) => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  lamina: (x, z) => {
+    const i = indiceAguaEm(x, z);
+    return i >= 0 && agua && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] : null;
+  },
+}, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
+const mundoMicro: MundoMicroView = {
+  ...aguaMicro,
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
@@ -1587,11 +1607,6 @@ const mundoMicro: MundoMicroView = {
     return melhor;
   },
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
-  junco: (x, z, raio) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente) : null),
-  altura: (x, z) => alturaChaoEm({ x, z }),
-  // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
-  // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
-  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
   // B51d: a corrente do rio (a desenhada: rápida no meio, parada na beira); fora do rio (lago, poça da várzea), nenhuma.
   corrente: (x, z) => {
     if (!mapaJanela) return null;
@@ -1792,12 +1807,14 @@ let copasCenario: readonly { x: number; z: number; raio: number; topo?: number; 
 const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
+  // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
+  altura: (x, z) => alturaChaoEm({ x, z }),
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
   semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z),
   tronco: (x, z, raio) => {
-    let melhor: { x: number; z: number; raio: number; galho?: number } | null = null;
+    let melhor: TroncoCena | null = null;
     let dMin = raio, iMin = -1;
     for (let i = 0; i < copasCenario.length; i++) {
       const c = copasCenario[i];
@@ -1810,27 +1827,31 @@ const mundoCena: MundoCenaView = {
         melhor = { x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) };
       }
     }
-    // R18e: a altura do 1º galho da árvore real (o encaixe da copa na malha do tronco, na escala dela).
-    const galho = melhor ? galhoDaCopa(melhor.x, melhor.z, iMin) : null;
-    if (melhor && galho !== null) melhor.galho = galho;
-    return melhor;
+    return melhor ? comArvoreReal(melhor, iMin) : null;
   },
 };
 /**
- * R18e: o 1º galho (m acima do chão) da árvore da copa `i` (as copas saem de
- * `vegetacao.arvores` na mesma ordem; se não bate, procura pela posição).
- * `null` sem o asset da flora (a mata simples).
+ * O tronco com o 1º galho (R18e) e a casca desenhada (B62) da árvore da copa
+ * `i` (as copas saem de `vegetacao.arvores` na mesma ordem; se não bate,
+ * procura pela posição). Sem o asset da flora (a mata simples), como veio.
  */
-function galhoDaCopa(x: number, z: number, i: number): number | null {
-  const resumo = resumoFloraAtual();
+function comArvoreReal(t: TroncoCena, i: number): TroncoCena {
+  const asset = assetFloraAtual();
   const arvores = cenaJanela?.vegetacao.arvores;
-  if (!resumo || !arvores) return null;
-  const a = arvores[i] && arvores[i].x === x && arvores[i].z === z ? arvores[i] : arvores.find((v) => v.x === x && v.z === z);
-  return a ? galhoDaArvore(resumo, a) : null;
+  if (!asset || !arvores || !mapaJanela) return t;
+  const a = arvores[i] && arvores[i].x === t.x && arvores[i].z === t.z ? arvores[i] : arvores.find((v) => v.x === t.x && v.z === t.z);
+  if (!a) return t;
+  return { ...t, galho: galhoDaArvore(asset, a) ?? undefined, casca: cascaDaArvore(asset, a, mapaJanela.semente, mundoCena.altura) };
 }
+/** B64: as copas que o fogo queimou saem das partículas e voltam com a rebrota. */
+const copasDoFogo = new CopasDoFogo<CopaParticula>();
 function definirCopasJunto(lista: readonly CopaParticula[]): void {
   copasCenario = lista;
-  particulas?.definirCopas(lista);
+  cenarioVivo?.troncosMudaram();
+  microfauna?.sim.copasMudaram(mundoMicro);
+  // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
+  const inteiras = copasDoFogo.definir(lista, fogo);
+  particulas?.definirCopas(inteiras);
 }
 /** O desenho do cenário vivo (nasce no primeiro quadro, ou no aquecimento do boot: AC18). */
 function garantirCenarioVivo(): void {
@@ -2486,6 +2507,19 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
+// B60 (TELEPORTE › LUGARES): a lagoa com lâmina no ar mais perto, o mesmo lugar com LAGOA SEM ÁGUA NO AR ligada ou não.
+document.getElementById('testeLagoaNoAr')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  const aqui = paraCena(corpo.pos);
+  const l = lugarComLaminaNoAr(aqui.x, aqui.z, mapaJanela.semente);
+  if (!l) {
+    b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: NENHUMA ATÉ ${RAIO_LAMINA} M (A SEMENTE 12 TEM)`;
+    return;
+  }
+  porNoPonto(l.x, l.z);
+  b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: ${Math.round(Math.hypot(l.x - aqui.x, l.z - aqui.z))} M`;
+});
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
 // os frutos do galho junto.
@@ -2918,14 +2952,16 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   }
   // Cratera: o fundo perde as árvores (lista, colisão, alvos e partículas);
   // grama, sub-bosque e o chão de terra vêm do campo, nos chunks refeitos.
+  const veg = cenaJanela.vegetacao;
+  // B72: a árvore no relevo que subiu ou desceu leva a copa e o pé junto (e a que sai, também conta).
+  const copasVelhas = seloMoveArvore(veg, selo);
   if (selo.altura < 0) {
-    const veg = cenaJanela.vegetacao;
     if (limparCrateraDaJanela(m, veg, mundo, selo) > 0) {
       refazerAlvos(m, veg);
-      definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
     }
     for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, selo);
   }
+  if (copasVelhas) definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
   const solto = { ...selo, raio: raioSoltura(selo) + FAIXA_AGUA };
   const temAgua = celulasDoSelo(solto).some(([x, z]) => m.celulas[z - m.origem[1]]?.[x - m.origem[0]] === '~');
@@ -2934,7 +2970,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const sujos = chunksDoSelo(temAgua ? solto : selo);
   const refeitos = cenaJanela.refazerChunks(sujos, outras);
   // R17 (d): as flores do cenário vivo relêem o chão (não ficam no ar), e os bichos parados também.
-  cenarioVivo?.chaoMudou();
+  cenarioVivo?.chaoMudou({ x: selo.x, z: selo.z, raio: selo.raio + 1 });
   microfauna?.chaoMudou();
   nuvemCratera.simulacao.emitir({
     x: selo.x, z: selo.z, raio: selo.raio, agua: nivelNuvem !== null,
@@ -2975,6 +3011,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
+  // B60: o Worker gera o mesmo chão e a mesma água da thread principal.
+  w.postMessage({ baixadaEncaixada: BAIXADA.encaixada });
   return w;
 }
 
@@ -3936,6 +3974,8 @@ function loop(now: number): void {
   etapaAgua(E.agua_pocas);
   desempenho.marca(F.agua);
   atualizarFogo(dt, pausa);
+  const copasAgora = fogo ? copasDoFogo.conferir(dt, fogo) : null;
+  if (copasAgora) particulas?.definirCopas(copasAgora);
   desempenho.marca(F.fogo);
 
   livePath();

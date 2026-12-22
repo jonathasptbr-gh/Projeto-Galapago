@@ -3,7 +3,7 @@ import { GLSL_CURVA } from './sim/curva_arvore';
 import { cantosDoRamo, copiarVertice, naCelula } from './malha_t3';
 import { HASH_FOLHA, QUEDA_T3_CODIGO } from './folhagem_view';
 import { OTIM } from './otim';
-import { defineDaChave, encadearRemendo, remendar } from './remendo';
+import { comGemeaDePrepasse, encadearRemendo, remendar } from './remendo';
 import { hexParaRgb, rgbParaHex } from './sim/cor';
 import { profundidadeSemCor } from './sombra_tela';
 
@@ -90,10 +90,6 @@ export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): v
 
 /** AC1: o define que põe `invariant gl_Position` no vértice da copa T3 (cor e pré-passe). */
 export const DEFINE_INVARIANTE_T3 = 'T3_INVARIANTE';
-const INVARIANTE_T3_DECL = `#ifdef ${DEFINE_INVARIANTE_T3}
-invariant gl_Position;
-#endif
-`;
 /** `renderOrder` das gêmeas de pré-passe da copa T3 (o mesmo das da grama: antes do chão). */
 export const ORDEM_PREPASSE_T3 = -2;
 const FIM_DO_ALFA = '#include <alphatest_fragment>';
@@ -127,32 +123,7 @@ export function fragmentoDePrepasseT3(fragmento: string): string {
  * programa e o estado de antes.
  */
 export function comPrepasseT3(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
-  // Sem `encadearRemendo`: a chave dos patches de antes muda em jogo (mediump, medição) e ele a congelaria.
-  const compilar = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    compilar.call(mat, shader, renderer);
-    shader.vertexShader = INVARIANTE_T3_DECL + shader.vertexShader;
-  };
-  const chaveCor = (): string => mat.customProgramCacheKey();
-  const pre = mat.clone();
-  pre.name = `${mat.name}-pre`;
-  pre.colorWrite = false;
-  pre.depthWrite = true;
-  pre.depthFunc = THREE.LessEqualDepth;
-  pre.defines = { [DEFINE_INVARIANTE_T3]: '' };
-  pre.onBeforeCompile = (shader, renderer) => {
-    mat.onBeforeCompile.call(mat, shader, renderer);
-    shader.fragmentShader = fragmentoDePrepasseT3(shader.fragmentShader);
-  };
-  pre.customProgramCacheKey = () => `${chaveCor()}|pre`;
-
-  defineDaChave(mat, DEFINE_INVARIANTE_T3, () => OTIM.prepasseCopasT3, {
-    aoConferir: (ligada) => {
-      mat.depthFunc = ligada ? THREE.EqualDepth : THREE.LessEqualDepth;
-      mat.depthWrite = !ligada;
-    },
-  });
-  return pre;
+  return comGemeaDePrepasse(mat, DEFINE_INVARIANTE_T3, () => OTIM.prepasseCopasT3, fragmentoDePrepasseT3);
 }
 
 /**

@@ -78,4 +78,4 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Estudos abertos
 
-- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120), [confiabilidade](docs/estudos/confiabilidade/README.md) (≤200).
+- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120).

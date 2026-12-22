@@ -307,13 +307,12 @@ export function alturaDoSopro(h: number): number {
  *
  * `UNIFORME_BATIDA` = `BATIDA_VAGAS` pares de `vec4`: `(x, z, dx, dz)` — a base da
  * árvore (m, cena) e o rumo do empurrão (unitário, de quem bateu para a
- * árvore) — e `(idade s, força, raio m, 0)`. Força 0: vaga livre.
+ * árvore) — e `(idade s, força, 0, 0)`. Força 0: vaga livre. Quem lê só a soma
+ * na própria árvore batida (`MESMA_ARVORE_M`): não há queda com a distância.
  */
 export const BATIDA_VAGAS = 2;
 /** Força da batida (como a do sopro: × `SOPRO_COPA` na copa). */
 export const BATIDA_FORCA = 1.3;
-/** Raio (m) em volta da base (cai a partir da metade). */
-export const BATIDA_RAIO = 0.9;
 
 /**
  * Até esta distância (m) entre as bases é a MESMA árvore. Duas árvores vizinhas
@@ -369,7 +368,7 @@ export function dadosDaBatida(saida: Float32Array, lista: readonly Batida[]): vo
     const b = lista[i];
     if (![b.x, b.z, b.dx, b.dz, b.idade, b.forca].every(Number.isFinite) || b.forca <= 0) continue;
     if (b.idade < 0 || b.idade >= SOPRO_VIDA_ARVORE) continue;
-    saida.set([b.x, b.z, b.dx, b.dz, b.idade, b.forca, BATIDA_RAIO, 0], i * 8);
+    saida.set([b.x, b.z, b.dx, b.dz, b.idade, b.forca], i * 8);
   }
 }
 
@@ -381,18 +380,15 @@ export function dadosDaBatida(saida: Float32Array, lista: readonly Batida[]): vo
  */
 export interface Parcela { x: number; z: number; tau: number }
 
-/** As parcelas da batida (`UNIFORME_BATIDA`) no ponto. */
-export function parcelasDaBatida(d: ArrayLike<number>, x: number, z: number): Parcela[] {
+/** As parcelas das batidas (`UNIFORME_BATIDA`) na árvore batida. */
+export function parcelasDaBatida(d: ArrayLike<number>): Parcela[] {
   const out: Parcela[] = [];
   for (let i = 0; i < BATIDA_VAGAS; i++) {
     const o = i * 8;
     const idade = d[o + 4];
     const forca = d[o + 5];
-    const raio = d[o + 6];
     if (!(forca > 0) || !(idade > 0) || idade >= SOPRO_VIDA_ARVORE) continue;
-    const r = Math.hypot(x - d[o], z - d[o + 1]);
-    if (!(r < raio)) continue;
-    const k = forca * (1 - smoothstep(0.5 * raio, raio, r)) * (1 - smoothstep(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
+    const k = forca * (1 - smoothstep(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
     out.push({ x: d[o + 2] * k, z: d[o + 3] * k, tau: idade });
   }
   return out;

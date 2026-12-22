@@ -21,6 +21,16 @@ import {
 const OTIM_ANTES = { ...OTIM };
 afterEach(() => Object.assign(OTIM, OTIM_ANTES));
 
+/**
+ * As leituras diretas de preferência de um módulo, sem importação nem comentário e com a quebra de linha desfeita.
+ * Até o primeiro ')': `lerPreferencia(chaveSave(semente)` fica assim; sem parêntese, é o leitor passado adiante.
+ */
+function leiturasDePreferencia(fonte: string): string[] {
+  const codigo = fonte.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/[^\n]*/gm, ' ').replace(/^import\b[^;]*;/gm, ' ');
+  const achadas = codigo.matchAll(/\blerPreferencia\s*\([^)]*\)|=\s*lerPreferencia\s*[,;)]|[(,]\s*lerPreferencia\b(?!\s*\()/g);
+  return [...achadas].map((m) => m[0].replace(/\s+/g, ' ').replace(/ ?\( ?/g, '(').replace(/,? ?\)/g, ')'));
+}
+
 describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
   it('URL vence o guardado, que vence o padrão', () => {
     expect(ligadoInicial('?mediump=0', 'mediump', '1', true)).toBe(false);
@@ -61,7 +71,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual([
       'testeRioPedra', 'testeTroncoAgua', 'testePedraMeia', 'testePedraSubmersa', 'testeNadaRio', 'testeNadaLago', 'testeCaidaRecente', 'testeCaidaAntiga',
       'testePonte', 'testeLevarMoita', 'testeMoitaBeira', 'testeAguaPeixes', 'testePeixeRio', 'testeSapoLama', 'testeLevarBichos', 'testeCorrerArvore', 'testeSalgueiro', 'testeArvoreFrutos',
-      'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago',
+      'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago', 'testeLagoaNoAr',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons', 'testeSolTroca',
@@ -69,7 +79,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
       'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
-      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCopaT3Compacta', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeContornoLinha',
+      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCopaT3Compacta', 'testeCausticaNova', 'testeCopaCaida', 'testeSubBosque', 'testeContornoLinha', 'testeBaixada',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
@@ -129,6 +139,15 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);
   });
 
+  it('a guarda das preferências vê a chamada quebrada em linhas e o leitor passado adiante', () => {
+    expect(leiturasDePreferencia("import {\n  lerPreferencia,\n} from './armazenamento';\n// lerPreferencia('nota')\n/* lerPreferencia('bloco') */\n")).toEqual([]);
+    expect(leiturasDePreferencia("const a = lerPreferencia('x');")).toEqual(["lerPreferencia('x')"]);
+    expect(leiturasDePreferencia("const a = lerPreferencia(\n  'x',\n);")).toEqual(["lerPreferencia('x')"]);
+    expect(leiturasDePreferencia("const a = lerPreferencia\n  ('x');")).toEqual(["lerPreferencia('x')"]);
+    expect(leiturasDePreferencia('f(\n  lerPreferencia,\n);')).toEqual(['(lerPreferencia']);
+    expect(leiturasDePreferencia('const ler =\n  lerPreferencia;')).toEqual(['= lerPreferencia;']);
+  });
+
   it('AC21: nenhum módulo lê preferência nova sem passar pelo ensaio', () => {
     // Toda leitura direta de preferência em web/src foi pensada para o ensaio: a
     // configuração de teste passa por `lerConfigTeste`/`leitorDoEnsaio`, as escolhas
@@ -149,13 +168,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       .filter((f) => f.endsWith('.ts') && !f.endsWith('armazenamento.ts'));
     const achadas: string[] = [];
     for (const f of arquivos) {
-      for (const linha of readFileSync(new URL(f, raiz), 'utf8').split('\n')) {
-        if (/^\s*import\b/.test(linha) || /^\s*(\/\/|\*)/.test(linha)) continue;
-        // Até o primeiro ')': `lerPreferencia(chaveSave(semente)` fica assim; sem parêntese, o leitor passado adiante.
-        for (const m of linha.matchAll(/lerPreferencia\([^)]*\)|= lerPreferencia[,)]|[(,] ?lerPreferencia\b(?!\()/g)) {
-          achadas.push(`${f.replaceAll('\\', '/')}: ${m[0]}`);
-        }
-      }
+      for (const l of leiturasDePreferencia(readFileSync(new URL(f, raiz), 'utf8'))) achadas.push(`${f.replaceAll('\\', '/')}: ${l}`);
     }
     expect(achadas.length).toBeGreaterThan(10);
     expect(achadas.filter((a) => !permitidas.has(a))).toEqual([]);

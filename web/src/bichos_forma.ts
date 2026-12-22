@@ -48,6 +48,17 @@ export function triBicho(m: MalhaBicho, a: V3, b: V3, c: V3, centro: V3, parte: 
   triOsso(m, [a, b, c], [osso, osso, osso], centro, parte, tom);
 }
 
+/** As 20 faces do icosaedro de raio 1: o corpo mínimo do bicho miúdo. */
+export function facesDoIcosaedro(): [V3, V3, V3][] {
+  const ico = new THREE.IcosahedronGeometry(1, 0);
+  const p = ico.getAttribute('position');
+  const v = (i: number): V3 => [p.getX(i), p.getY(i), p.getZ(i)];
+  const faces: [V3, V3, V3][] = [];
+  for (let i = 0; i < p.count; i += 3) faces.push([v(i), v(i + 1), v(i + 2)]);
+  ico.dispose();
+  return faces;
+}
+
 /** Estação de um corpo de anéis: (x, topo, ventre, meia-largura). */
 export type Estacao = readonly [number, number, number, number];
 

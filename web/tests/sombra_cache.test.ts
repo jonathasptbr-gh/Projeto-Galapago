@@ -413,7 +413,6 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     definirSombraSempreRefeita(null);
     OTIM.cacheSombra = cachePadrao;
     OTIM.sombraPresaAoMundo = mundoPadrao;
-    estadoCacheSombra.referencia = false;
     AJUSTE_CACHE.remendosMax = Infinity;
   });
 
@@ -621,7 +620,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'vista' });
   });
 
-  it('acelerador, chave desligada, referência e pulo noturno', () => {
+  it('acelerador, chave desligada, mapa à parte e pulo noturno', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -642,14 +641,14 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     OTIM.cacheSombra = true;
     expect(quadro(f, m).ultimo).toBe('redesenho');
     expect(quadro(f, m).ultimo).toBe('remendo');
-    // Referência (captura) num mapa à parte: o cache continua valendo.
+    // Desenhar num mapa à parte (o de outra faixa de zoom) não estraga o guardado: ele continua valendo.
     const mapa = m.sol.shadow.map;
     const outro = new THREE.WebGLRenderTarget(1024, 1024);
     outro.depthTexture = new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType);
     m.sol.shadow.map = outro;
-    estadoCacheSombra.referencia = true;
-    quadro(f, m);
-    estadoCacheSombra.referencia = false;
+    OTIM.cacheSombra = false;
+    expect(quadro(f, m).ultimo).toBe('inteiro');
+    OTIM.cacheSombra = true;
     m.sol.shadow.map = mapa;
     expect(quadro(f, m).ultimo).toBe('remendo');
     // C12: o pulo noturno deixa o mapa velho; a volta da luz redesenha.
@@ -962,14 +961,13 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     f.r.shadowMap.render([m.sol], m.cena, m.camera);
     return { ultimo: estadoCacheSombra.ultimo, motivo: estadoCacheSombra.ultimoMotivo, passes: f.passes.slice(antes) };
   }
-  /** Anda o foco (luz, alvo, câmera e lobo juntos) `dx` u em x. */
-  function andar(m: ReturnType<typeof mundo>, dx: number): void {
-    const foco = m.sol.target.position.clone();
-    foco.x += dx;
-    m.posicionar(foco);
-    m.camera.position.x += dx;
+  /** Anda o foco (luz, alvo, câmera e lobo juntos) `dx` u em x e `dz` em z. */
+  function andar(m: ReturnType<typeof mundo>, dx: number, dz = 0): void {
+    const passo = new THREE.Vector3(dx, 0, dz);
+    m.posicionar(m.sol.target.position.clone().add(passo));
+    m.camera.position.add(passo);
     m.camera.updateMatrixWorld();
-    m.lobo.position.x += dx;
+    m.lobo.position.add(passo);
   }
 
   it('o foco andando não derruba o mapa: remenda o lobo e a matriz fica a do redesenho', () => {
@@ -990,15 +988,24 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
   });
 
-  it('andando além da meia folga, só a faixa que entra é desenhada; a região cresce e a conferência segue', () => {
+  it.each([[3, 0], [-3, 0], [0, 3], [0, -3]])('andando (%i, %i) u, além da meia folga, só a faixa que entra é desenhada; a região cresce e a conferência segue', (dx, dz) => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
-    quadro(f, m);
+    // Vista pequena: as quatro bordas da região caem dentro do mapa.
+    Object.assign(m.camera, { left: -4, right: 4, top: 6, bottom: -6 });
+    m.camera.updateProjectionMatrix();
+    const nasce = quadro(f, m);
+    expect(nasce.ultimo).toBe('redesenho');
+    // A região é o que o redesenho desenhou, nem um texel a mais.
+    const [x, y, w, h] = nasce.passes[0].tesoura!;
+    expect(estadoCacheSombra.regiao).toEqual([x, y, x + w, y + h]);
+    expect(Math.min(x, y)).toBeGreaterThan(0);
+    expect(Math.max(x + w, y + h)).toBeLessThan(1024);
     quadro(f, m);
     const antes = estadoCacheSombra.regiao!.slice();
     const faixas0 = estadoCacheSombra.faixas;
-    andar(m, 3);
+    andar(m, dx, dz);
     const r = quadro(f, m);
     expect(r.ultimo).toBe('remendo');
     expect(estadoCacheSombra.faixas).toBeGreaterThan(faixas0);
@@ -1008,6 +1015,13 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(area(depois)).toBeGreaterThan(area(antes as Ret));
     const faixas = r.passes.filter((p) => p.desenhados.includes(m.chao));
     expect(faixas.length).toBe(estadoCacheSombra.faixas - faixas0);
+    // A borda da frente anda o quanto a vista andou (a folga em volta dela é a mesma do redesenho); as outras ficam.
+    const mt = m.sol.shadow.matrix;
+    const andou = new THREE.Vector3(dx, 0, dz).applyMatrix4(mt).sub(new THREE.Vector3().applyMatrix4(mt)).multiplyScalar(1024);
+    for (const [i, d] of [andou.x, andou.y, andou.x, andou.y].entries()) {
+      const paraFora = i < 2 ? Math.min(0, d) : Math.max(0, d);
+      expect(Math.abs(depois[i] - antes[i] - paraFora), `borda ${i}`).toBeLessThanOrEqual(2);
+    }
     let novos = 0;
     for (const p of faixas) {
       const t = p.tesoura!;
@@ -1022,6 +1036,29 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     const s = quadro(f, m);
     expect(s.ultimo).toBe('remendo');
     expect(s.passes).toHaveLength(1);
+  });
+
+  it.each([['u', 1], ['u', -1], ['v', 1], ['v', -1]] as const)('andando só no eixo %s do mapa (%i), a vista chega à borda dele e o redesenho vem: nunca lê fora', (eixo, lado) => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    Object.assign(m.camera, { left: -4, right: 4, top: 6, bottom: -6 });
+    m.camera.updateProjectionMatrix();
+    // Chão que não acaba antes do mapa.
+    m.chao.scale.set(3, 1, 3);
+    definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
+    quadro(f, m);
+    // O passo de 1/4 u no chão que, no mapa guardado, anda num eixo só.
+    const e = m.sol.shadow.matrix.elements;
+    const passo = eixo === 'u' ? new THREE.Vector2(e[9], -e[1]) : new THREE.Vector2(-e[8], e[0]);
+    const det = e[0] * e[9] - e[8] * e[1];
+    passo.multiplyScalar((lado * Math.sign(det)) / (4 * passo.length()));
+    let fim = quadro(f, m), passos = 0;
+    while (fim.ultimo === 'remendo' && passos++ < 300) {
+      andar(m, passo.x, passo.y);
+      fim = quadro(f, m);
+    }
+    expect([fim.ultimo, fim.motivo]).toEqual(['redesenho', 'borda']);
   });
 
   it('a vista que sai do mapa guardado redesenha (borda); desligada, o foco andando redesenha (pose)', () => {
@@ -1040,6 +1077,42 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'parametros' });
     andar(m, 0.3);
     expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'pose' });
+  });
+
+  it('a região guardada tem as quatro bordas certas: a pedra que encosta nela redesenha, a que passa rente não', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    andar(m, 7); // fora da origem: a posição da luz também entra na conta
+    quadro(f, m);
+    quadro(f, m);
+    const regiao = estadoCacheSombra.regiao!.slice();
+    const e = m.sol.shadow.matrix.elements;
+    /** O ponto a 3 u do chão que cai no texel (u, v) do mapa guardado, pela matriz que os receptores usam. */
+    const doTexel = (u: number, v: number): THREE.Vector3 => {
+      const a = u / 1024 - e[12] - e[4] * 3, b = v / 1024 - e[13] - e[5] * 3;
+      const det = e[0] * e[9] - e[8] * e[1];
+      return new THREE.Vector3((a * e[9] - e[8] * b) / det, 3, (e[0] * b - a * e[1]) / det);
+    };
+    // A pedra é um cubo de 1 u: esfera de raio √3/2, mais 0,5 u de folga (`FOLGA_ESFERA_TESOURA`). Meia unidade para cada lado da borda.
+    const raio = Math.sqrt(3) / 2 + 0.5;
+    const px = [1024 / 68, 1024 / 92];
+    const meio = [(regiao[0] + regiao[2]) / 2, (regiao[1] + regiao[3]) / 2];
+    const por = (lado: number, d: number): string => {
+      const t = [...meio];
+      t[lado % 2] = regiao[lado] + (lado < 2 ? -1 : 1) * (raio + d) * px[lado % 2];
+      m.longe.position.copy(doTexel(t[0], t[1]));
+      const q = quadro(f, m);
+      return q.ultimo === 'redesenho' ? `redesenho: ${q.motivo}` : q.ultimo;
+    };
+    for (const lado of [0, 1, 2, 3]) {
+      expect([lado, por(lado, 0.5)]).toEqual([lado, 'remendo']);
+      expect([lado, por(lado, 0.25)]).toEqual([lado, 'remendo']);
+      expect([lado, por(lado, -0.25)]).toEqual([lado, 'redesenho: cena']);
+      // Sair também muda o que está desenhado.
+      expect([lado, por(lado, 0.5)]).toEqual([lado, 'redesenho: cena']);
+    }
+    expect(estadoCacheSombra.regiao).toEqual(regiao);
   });
 
   it('a árvore que mexe dentro da região redesenha; a pedra longe, fora dela, não', () => {

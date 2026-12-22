@@ -71,6 +71,9 @@ interface EstadoCelula {
   carbonizado: boolean;
 }
 
+/** A célula sem marca de fogo. */
+const VIVA: EstadoCelula = { copa: 1, arbusto: 1, queimando: false, carbonizado: false };
+
 /** Como a instância aparece: a escala e o tom sobre a original. */
 interface Aparencia {
   s: number;
@@ -156,8 +159,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
 
   // --- flora -----------------------------------------------------------------
   const indices = new WeakMap<THREE.InstancedMesh, IndiceMalha>();
-  /** Células de mundo que a view já alterou (para restaurar na rebrota). */
-  const tocadas = new Set<string>();
+  /** Alguma malha já saiu da original nesta sessão (sem fogo nenhum até aqui, a flora nem é percorrida). */
+  let houveFogo = false;
 
   const indiceDe = (inst: THREE.InstancedMesh): IndiceMalha => {
     let idx = indices.get(inst);
@@ -243,17 +246,22 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     const tol = idx.tipo === 'copa' ? TOLERANCIA_COPA : TOLERANCIA_BAIXA;
     const mudancas: { chave: string; ids: number[]; a: Aparencia; antes: Aparencia }[] = [];
     let subir = false;
-    for (const [chave, e] of alvo) {
+    const conferir = (chave: string, e: EstadoCelula): void => {
       const ids = idx.celulas.get(chave);
-      if (!ids) continue;
+      if (!ids) return;
       const a = aparenciaDe(idx.tipo, e);
       if (!a) return;
       const antes = idx.aplicadas.get(chave) ?? INTEIRA;
-      if (a.s === antes.s && a.tom === antes.tom) continue;
+      if (a.s === antes.s && a.tom === antes.tom) return;
       mudancas.push({ chave, ids, a, antes });
       subir ||= a.tom !== antes.tom || a.s === 0 || a.s === 1 || Math.abs(a.s - antes.s) > tol;
-    }
+    };
+    for (const [chave, e] of alvo) conferir(chave, e);
+    // As que o fogo já deu como vivas voltam pela memória DESTA malha: fora de cena
+    // na hora da rebrota (B73), ela se acerta quando volta.
+    for (const chave of idx.aplicadas.keys()) if (!alvo.has(chave)) conferir(chave, VIVA);
     if (!subir) return;
+    houveFogo = true;
     // Uma célula passou da tolerância: as outras da malha vão na mesma subida.
     let matriz = false;
     let tinta = false;
@@ -281,19 +289,11 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         copa: ca > 0 ? fogo.resta.arvore[i] / ca : 1,
         arbusto: cb > 0 ? fogo.resta.arbusto[i] / cb : 1,
         queimando,
-        carbonizado: ca > 0 && fogo.resta.arvore[i] < 0.5 * ca && fogo.queimado[i] > 0,
+        carbonizado: fogo.copaQueimada(i),
       });
     }
-    // Células antes alteradas que já voltaram: restaurar.
-    for (const chave of tocadas) {
-      if (!alvo.has(chave)) alvo.set(chave, { copa: 1, arbusto: 1, queimando: false, carbonizado: false });
-    }
-    if (!alvo.size) return;
+    if (!alvo.size && !houveFogo) return;
     for (const inst of malhasFlora()) aplicarMalha(inst, alvo);
-    tocadas.clear();
-    for (const [chave, e] of alvo) {
-      if (e.copa < 0.999 || e.arbusto < 0.999 || e.queimando || e.carbonizado) tocadas.add(chave);
-    }
   };
 
   const atualizarChao = (fogo: Fogo, alturaChao: AlturaChao): void => {

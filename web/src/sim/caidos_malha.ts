@@ -19,6 +19,7 @@
 
 import { misturarHex } from './cor';
 import { sorteio } from './rng';
+import { TAU } from './vec';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
 export interface MalhaCaido {
@@ -56,7 +57,6 @@ export const COMPRIMENTO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos_recente_0: RECENTE.comprimento,
 };
 
-const TAU = Math.PI * 2;
 
 const CASCA = '#77492c';
 const CASCA_ESCURA = '#4e2f1c';

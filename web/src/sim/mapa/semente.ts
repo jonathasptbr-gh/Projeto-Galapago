@@ -8,9 +8,7 @@
 
 import { LARGURA_JANELA, LIMITE_COORDENADA, TAMANHO_CHUNK } from './campo';
 
-/** Sem borda do mundo: só o limite de sanidade das coordenadas (G1). */
-const MEIA = LIMITE_COORDENADA;
-const MAX_ORIGEM = MEIA - LARGURA_JANELA;
+const MAX_ORIGEM = LIMITE_COORDENADA - LARGURA_JANELA;
 
 /** Maior semente aceita (inteiro de 31 bits); a menor é 0. */
 export const SEMENTE_MAX = 0x7fffffff;
@@ -52,6 +50,6 @@ export function origemDaBusca(search: string): [number, number] | null {
   const z = Number(brutoZ);
   if (!Number.isInteger(x) || !Number.isInteger(z)) return null;
   if (x % TAMANHO_CHUNK !== 0 || z % TAMANHO_CHUNK !== 0) return null;
-  if (x < -MEIA || x > MAX_ORIGEM || z < -MEIA || z > MAX_ORIGEM) return null;
+  if (x < -LIMITE_COORDENADA || x > MAX_ORIGEM || z < -LIMITE_COORDENADA || z > MAX_ORIGEM) return null;
   return [x, z];
 }

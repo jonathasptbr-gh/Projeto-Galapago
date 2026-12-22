@@ -1,10 +1,10 @@
 # Montanha — bioma completo (plano MB)
 
-Estado: aberto
+Estado: decidido-não-implementado
 
 O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, com zonas de transição para os rios não quebrarem: cachoeiras, lagos, neve e gelo, trilhas, várias rotas de subida, penhascos e desfiladeiros (decisão do operador).
 
-O resto é **proposta**, com números não medidos no jogo, e espera as [10 decisões](#decisões-para-o-operador); a ordem está na [proposta de roadmap](#proposta-de-roadmap).
+As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. Começa pela [primeira fatia](#primeira-fatia); a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
 
 ![Corte da planície ao pico na faixa amena: sopé, andares de altitude com a temperatura, rio que desce sem subir, cachoeiras nas escarpas, lago de circo](../estudos/mb/mb_corte.png)
 
@@ -66,10 +66,10 @@ Um campo puro novo em `sim/mapa/`, *macico(x, z, semente)*, de 0 a 1, com duas f
 1. **Cadeias:** `ridged` de baixíssima frequência (onda de ~3 000 u), com o domínio entortado (±400 u) e esticado numa direção sorteada por região: **cadeia de 1 500–4 000 u de comprimento e 250–500 u de núcleo**.
 2. **Maciços isolados:** uma grade de 1 024 u (4 × 4 bacias); cada célula sorteia por hash, com chance de ~20%, um domo de raio 150–300 u com o centro deslocado. É o monte solitário no meio da planície.
 
-Frequência proposta (decisão 2): **núcleo** (acima de 0,5) em ~7% do chão e **influência** (acima de 0,15, sopé incluído) em ~20%. Uma janela de 80 u encosta em no máximo dois maciços.
+Frequência (decisão 2): **núcleo** (acima de 0,5) em ~7% do chão e **influência** (acima de 0,15, sopé incluído) em ~20%. Uma janela de 80 u encosta em no máximo dois maciços.
 
 - **Início intacto:** o campo é 0 na bacia do início e nas 8 vizinhas, e o lugar de partida ([`inicio.ts`](../../web/src/sim/mapa/inicio.ts)) não muda.
-- **Primeira montanha garantida** (decisão 3): a célula da grade mais perto do início, fora desse anel, sempre sorteia maciço, a 2–4 bacias (~2–4 min de trote). O jogador a encontra cedo, sem ela estar no quintal.
+- **Primeira montanha garantida** (decisão 3): a célula da grade mais perto do início, fora desse anel, sempre sorteia maciço, a 2–4 bacias (~2,5–5 min de trote). O jogador a encontra cedo, sem ela estar no quintal.
 - **Relação com as bacias:** a montanha **levanta** o que já existe, mais no divisor que no fundo: `S × (0,35 + 0,65 × smoothstep(0,2; 0,9; t))`, com `t` da bacia (0 no fundo, 1 no divisor).
   - Bacia **na borda**: o divisor vira montanha, e o rio nasce lá em cima e desce até o lago terminal na planície.
   - Bacia **dentro** do núcleo: o fundo também sobe e vira **vale suspenso**, com um **lago de altitude** (o terminal da bacia, lá no alto).
@@ -240,7 +240,8 @@ Os andares saem da **temperatura** (GL3), então sobem e descem com a faixa do g
 - Nenhuma árvore acima de 35° de inclinação (hoje o corte é 30°) nem na crista exposta; a borda da mata sobe mais na face ao sol e desce na face polar.
 - Beira de cachoeira e de lago de circo: musgo e salgueiro-anão.
 - Fora da montanha a serra baixa não muda de flora por este plano; quem decide a linha de árvore é o GL3. Com ~10 °C ela subiria a ~24 u na amena, acima do topo da serra baixa.
-- **Arte nova** (gasto, decisão 10): pinheiro torto (variação do pinheiro que já existe, deitado pelo vento) e flor alpina (tapete baixo com flor de verão).
+- **Arte nova** (decisão 10): pinheiro torto (variação do pinheiro que já existe, deitado pelo vento), flor alpina (tapete baixo com flor de verão), pedras, musgos e o que mais faltar para cada andar ter a **densidade de elementos dos outros biomas**.
+  - Para economizar, o menos importante pode nascer mais simples que o dos outros biomas e ser refinado depois.
 
 ## Fauna e criatura
 
@@ -269,15 +270,28 @@ Depois do GL2:
 - **Por maciço (cache):** rotas, circos e cânion numa grade de 4 u, em até ~1 000 × 1 000 u, uma vez por maciço no Worker. Chave pela célula da grade; puro, sem depender da ordem.
 - **Pedras:** ≤ +5% de triângulos. **Cachoeira:** fita de 40–200 triângulos e as partículas que já existem, ≤ 2 chamadas de desenho a mais por janela.
 - **Emenda e determinismo:** tudo é função de `(x, z, semente)` mais os caches por bacia e por maciço; a emenda de chunk continua exata e a mesma semente dá o mesmo mundo.
-- **Efeito colateral aceito:** o mundo muda **só onde há maciço** (rios e lagos de lá mudam de lugar) e, com a decisão 9 recomendada, também na serra baixa. As crateras salvas continuam valendo pela coordenada.
+- **Efeito colateral aceito:** o mundo muda **só onde há maciço** (rios e lagos de lá mudam de lugar) e, pela decisão 9, também na serra baixa. Mudar o gerador sobe `VERSAO_GERADOR`, e as **crateras salvas se perdem** ([save](../guias/mundo.md#edições-do-relevo-e-save)).
 
 ## Proposta de roadmap
 
-Bloco "Montanha — bioma completo": **proposta, aguarda o operador**.
+Bloco "Montanha — bioma completo". O operador aprovou pôr na frente **só a primeira fatia**; o resto espera o teste do esqueleto (E6).
+
+### Primeira fatia
+
+**Objetivo:** subir no celular uma montanha crua de ~50 u e julgar tamanho, forma e tempo de subida. É um recorte do M1 com a rocha mais simples do M3; entra **depois do B60**, que mexe no mesmo gerador.
+
+- **Entra:** a primeira montanha garantida (só ela), com sopé, soerguimento e picos, ruído girado, rocha simples pela inclinação e os rios traçados sobre o chão levantado.
+- **Não entra:** neve, frio pela altura, escarpas, cachoeiras, rotas, flora nova, cadeias e degraus na serra baixa.
+- **Opção MONTANHA** em ⚙, desligada, e um lugar MONTANHA no TELEPORTE, no pé dela. Desligada, o mundo fica bit a bit igual e nenhum save muda; ligada, não lê nem grava por cima das crateras salvas.
+- **Aceite:** do pé ao pico andando, sem pular, em 2–4 min de trote; nenhum chão que prenda a criatura; nenhum rio sobe nem flutua; a região do início não muda.
+- **Prova:** testes em 10 sementes (mundo igual com a opção desligada, pico entre 40 e 56 u, caminho até o pico com inclinação < 45°, rio que não sobe, emenda dos chunks); preparo do chunk medido, meta ≤ +15%; capturas do pé, da encosta e do pico.
+- **Risco:** sem escarpas ela pode ler como morro grande ([por quê](#por-que-a-serra-não-lê-como-montanha)). Se ler, a resposta é o M2, não mais altura.
+
+### Etapas
 
 | # | item | entrega | depende de |
 |---|------|---------|------------|
-| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~36 u com sopé de ~200 u, picos, ruído girado; início intacto; frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | as 10 decisões |
+| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~36 u com sopé de ~200 u, picos, ruído girado; início intacto; frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | primeira fatia, E6 |
 | M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; queda limitada a ~6 u; teste de alcance e volta em 10 sementes | M1 |
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado, tom da altitude (C e E); silhueta do lobo atrás do relevo; sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |
@@ -293,15 +307,15 @@ A espinha é M1 → M2 → M4 → M5, uma de cada vez: mexem no mesmo gerador. M
 
 ## Decisões para o operador
 
-Múltipla escolha, com a recomendação em primeiro:
+Fechadas (decisão do operador); só mudam com ele:
 
-1. **Altura do pico mais alto:** **~50 u (recomendado:** ~80 lobos, 2–4 min de subida, neve perene só no topo na amena) · ~30 u (subida curta, sem neve perene na amena) · ~80 u (expedição longa; a câmera mostra menos de um terço dele por tela).
-2. **Quanta montanha:** **média (recomendado:** cadeias + maciços isolados, ~20% do mundo sob influência, ~7% de núcleo) · rara (~8%, a montanha vira evento) · muita (~35%, o mundo fica acidentado).
-3. **Primeira montanha:** **garantida a 2–4 bacias do início (recomendado, ~2–4 min de trote)** · ao acaso · já visível da bacia do início.
-4. **Subir:** **todo pico com ≥ 2 rotas, uma fácil (serpentina ≤ 30°) e uma difícil (crista ou degraus) (recomendado)** · só rotas fáceis · só difíceis (montanha como desafio).
-5. **Pulo do alto:** **desce até ~6 u; borda maior barra até existir dano de queda (recomendado)** · livre como hoje (qualquer altura) · com dano (o dano de queda ainda não é item do roadmap).
-6. **Cachoeiras:** **variadas: muitas de 1–4 u, 1–3 por maciço de 6–15 u, rara de 15–25 u (recomendado)** · só baixas (até 4 u) · monumentais (até 40 u, pede pico de 80 u).
-7. **Penhascos:** **médio, ~10–15% do núcleo acima de 45° (recomendado)** · poucos (~5%) · muitos (~25%; o protótipo com A + B inteiros chegou a 29% da serra).
-8. **Neve na faixa amena:** **perene só acima de ~40 u, do outono à primavera acima de ~23 u (recomendado)** · perene mais baixa (~30 u) · só nas faixas frias (pico amena sem neve no verão).
-9. **Serra baixa fora da montanha:** **ganha os degraus pequenos do B, até ~3,5 u (recomendado)** · fica como hoje. Os degraus mudam o traçado de rios e lagos dessa serra: no protótipo, um lago do alto sumiu.
-10. **Arte nova (gasto):** **pinheiro torto + flor alpina + cachoeira (malha e partículas) (recomendado)** · só a cachoeira · nada novo (só espécies que já existem).
+1. **Altura do pico mais alto:** ~50 u (~80 lobos, 2–4 min de subida).
+2. **Quanta montanha:** média, com cadeias e maciços isolados: ~20% do mundo sob influência, ~7% de núcleo.
+3. **Primeira montanha:** garantida a 2–4 bacias do início; a região do início não muda.
+4. **Subir:** todo pico com pelo menos duas rotas, uma fácil (serpentina ≤ 30°) e uma difícil (crista ou degraus).
+5. **Pulo do alto:** desce até ~6 u; borda maior barra. Revê-se quando existir dano de queda.
+6. **Cachoeiras:** variadas: muitas de 1–4 u, 1–3 por maciço de 6–15 u, rara de 15–25 u.
+7. **Penhascos:** médio, ~10–15% do núcleo acima de 45°.
+8. **Neve na faixa amena:** perene só acima de ~40 u; do outono à primavera acima de ~23 u. Só aparece com o GL2.
+9. **Serra baixa fora da montanha:** ganha os degraus pequenos do B, até ~3,5 u. Rios e lagos dessa serra podem mudar de lugar (no protótipo, um lago do alto sumiu).
+10. **Arte nova (gasto):** árvore, flor, cachoeira, pedras, musgos e tudo o que for preciso para manter a densidade de elementos dos outros biomas. O menos importante pode sair mais simples e ser refinado depois. O gasto ainda não foi estimado.

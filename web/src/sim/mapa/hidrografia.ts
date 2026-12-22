@@ -21,6 +21,7 @@
 import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
+import { chaveInteira } from '../vec';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -315,12 +316,13 @@ export function trocarMemoriaHidro(nova?: MemoriaHidro): MemoriaHidro {
   return antes;
 }
 
-function chaveGrade(gx: number, gz: number): number {
-  return (gx + 0x8000) * 0x10000 + (gz + 0x8000);
-}
-
 function sal(base: number, semente: number): number {
   return (base + semente) | 0;
+}
+
+/** Os sorteios (0..1, pelo número `q`) da lagoa do passo `k` de um rio, do lado `sg` (±1). */
+function sorteioDoLado(k: number, sg: number, id: number, sl: number): (q: number) => number {
+  return (q) => hash2(k * 2 + (sg > 0 ? 1 : 0), id + q, sl);
 }
 
 function dentroDaBacia(x: number, z: number, gx: number, gz: number, semente: number): boolean {
@@ -613,7 +615,7 @@ function lagoasDaPlanicie(
   let j = 0;
   for (let k = 0; (k + 1) * PASSO_LAGOA_PLANICIE < acc[acc.length - 1]; k++) {
     for (const sg of [-1, 1]) {
-      const hh = (q: number): number => hash2(k * 2 + (sg > 0 ? 1 : 0), id + q, sl);
+      const hh = sorteioDoLado(k, sg, id, sl);
       if (hh(1) >= CHANCE_LAGOA_PLANICIE) continue;
       const c = pontoAoLongo(l, acc, (k + 0.5 + 0.6 * (hh(0) - 0.5)) * PASSO_LAGOA_PLANICIE, j);
       j = c.j;
@@ -638,6 +640,60 @@ function lagoasDaPlanicie(
   return out;
 }
 
+/**
+ * B60 [decisão: B60]: a baixada encaixada (⚙ › TESTES DA VERSÃO, desligada).
+ * Ligada, a lagoa de passagem acaba onde o rio dela já desceu e onde começa a
+ * baixada mais baixa, e o aterro de cima desce em rampa até o de baixo.
+ * Desligada, a água fica no nível de cima sobre o chão de baixo (lâmina no ar)
+ * e os dois aterros se encontram em degrau. Muda chão e água: quem a troca
+ * recarrega o jogo, e o Worker recebe o mesmo valor quando nasce.
+ */
+export const BAIXADA = { encaixada: false };
+/** B60: queda do nível do rio (u) que já põe o ponto fora da lagoa de cima. */
+const DESCIDA_LAGOA = 0.03;
+/** B60: descida do aterro de cima sobre o de baixo, por u de diferença entre as distâncias (até o dobro disto de inclinação). */
+const RAMPA_BAIXADAS = 0.25;
+
+/** B60: a fração do rio em que o nível já desceu `DESCIDA_LAGOA` abaixo da baixada `pa`. */
+function saidaDaBaixada(r: Rio, pa: Passagem): number {
+  const n = r.niveis.length - 1, alvo = pa.nivel - DESCIDA_LAGOA;
+  let i = Math.round(pa.s1 * n);
+  while (i < n && r.niveis[i + 1] >= alvo) i++;
+  if (i >= n) return 1;
+  return (i + clamp01((r.niveis[i] - alvo) / (r.niveis[i] - r.niveis[i + 1]))) / n;
+}
+
+/**
+ * B60: as baixadas do rio `r` no ponto, encaixadas: o chão delas juntas, e o
+ * contorno e o nível da lagoa mais dentro (`-Infinity`: sem lagoa).
+ */
+function baixadasEncaixadas(
+  r: Rio, x: number, z: number, original: number, semente: number, base: BaseRelevo,
+): { chao: number; contorno: number; nivel: number; cava: number } {
+  const aqui = r.passagens.filter((pa) => naCaixa(pa.caixa, x, z, x, z))
+    .map((pa) => ({ pa, dist: distanciaAoTrecho(pa, x, z) }))
+    .filter(({ pa, dist }) => dist < pa.alcance + pa.banda);
+  const res = { chao: original, contorno: -Infinity, nivel: 0, cava: Infinity };
+  if (!aqui.length) return res;
+  const s = pontoNoRio(r, x, z).s;
+  const perto = Math.min(...aqui.map((q) => q.dist));
+  let alto = -Infinity;
+  for (const { pa, dist } of aqui) {
+    let teto = (saidaDaBaixada(r, pa) - s) * r.comprimento;
+    for (const o of aqui) if (o.pa.nivel < pa.nivel - DESCIDA_LAGOA) teto = Math.min(teto, o.dist - dist);
+    const ps = passagemEm(pa, x, z, original, semente, base, teto);
+    alto = Math.max(alto, ps.chao - RAMPA_BAIXADAS * (dist - perto));
+    if (pa.aberta && ps.contorno > -0.6) res.cava = Math.min(res.cava, ps.chao);
+    if (ps.contorno > res.contorno) {
+      res.contorno = ps.contorno;
+      res.nivel = pa.nivel;
+    }
+  }
+  // A rampa só desce: nunca abaixo do relevo, menos na lagoa cavada.
+  res.chao = Math.max(alto, Math.min(original, res.cava));
+  return res;
+}
+
 /** N6: distância com sinal (u, > 0 dentro) às lagoas da planície `pa`, unidas; `-Infinity` longe. */
 function lagoaDaPlanicie(pa: Passagem, x: number, z: number): number {
   let melhor = -Infinity;
@@ -654,9 +710,10 @@ function lagoaDaPlanicie(pa: Passagem, x: number, z: number): number {
  * perto: `peso` (1 dentro do alcance, 0 além da faixa), o `contorno` da
  * lagoa (u com sinal, > 0 na água; `-Infinity` no brejo e fora) e o chão
  * (`chao`: o fundo da lagoa ou o aterro do brejo sobre `original`).
+ * `teto` (B60) limita o contorno da lagoa.
  */
 function passagemEm(
-  pa: Passagem, x: number, z: number, original: number, semente: number, base: BaseRelevo,
+  pa: Passagem, x: number, z: number, original: number, semente: number, base: BaseRelevo, teto = Infinity,
 ): { peso: number; contorno: number; chao: number; dist: number } {
   const dist = distanciaAoTrecho(pa, x, z);
   const peso = 1 - smoothstep(pa.alcance, pa.alcance + pa.banda, dist);
@@ -665,7 +722,7 @@ function passagemEm(
     // Planície: aterro rente ao nível com o dique na beira; as lagoas
     // afundam o chão até o fundo da N5 sob o nível (o chão original já
     // está abaixo dele, o aterro em volta é que as fecha).
-    const c = pa.lagoas.length ? lagoaDaPlanicie(pa, x, z) : -Infinity;
+    const c = pa.lagoas.length ? Math.min(lagoaDaPlanicie(pa, x, z), teto) : -Infinity;
     const dique = smoothstep(pa.beira, pa.beira + 0.8, dist) * (1 - smoothstep(pa.beira + 1.2, pa.beira + LARG_DIQUE_PLANICIE, dist));
     let alvo = pa.nivel + SOLEIRA_PASSAGEM + DIQUE_PLANICIE * dique;
     if (c > -0.6) alvo = Math.min(alvo, pa.nivel - fundoDaLagoa(c) + (SOLEIRA_PASSAGEM + FUNDO_POCA) * (1 - smoothstep(-0.6, 0, c)));
@@ -679,7 +736,7 @@ function passagemEm(
     const gx = base(x + 0.5, z, semente) - base(x - 0.5, z, semente);
     const gz = base(x, z + 0.5, semente) - base(x, z - 0.5, semente);
     const grad = Math.max(0.04, Math.hypot(gx, gz));
-    contorno = Math.min((pa.nivel - 0.02 - original) / grad, pa.alcance - dist);
+    contorno = Math.min((pa.nivel - 0.02 - original) / grad, pa.alcance - dist, teto);
   }
   if (contorno > 0) {
     return { peso, contorno, dist, chao: Math.max(original, LEITO_MIN, pa.nivel - LABIO - TALUDE_PASSAGEM * contorno) };
@@ -1441,6 +1498,7 @@ function engrossar(r: Rio, j: number, raioAfluente: number): void {
   const ganho = Math.hypot(r.raios[j], raioAfluente) - r.raios[j];
   for (let i = j + 1; i <= n; i++) {
     const q = Math.min(1, (i - j) / RAMPA_CONFLUENCIA);
+    /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
     r.raios[i] += ganho * q * q * (3 - 2 * q);
   }
   r.caixa[0] -= ganho; r.caixa[1] -= ganho; r.caixa[2] += ganho; r.caixa[3] += ganho;
@@ -1454,7 +1512,7 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     cache = new Map();
     caches.set(semente, cache);
   }
-  const chave = chaveGrade(gx, gz);
+  const chave = chaveInteira(gx, gz);
   const salvo = cache.get(chave);
   if (salvo) return salvo;
   const [lx, lz, fundo] = terminal(gx, gz, semente, base);
@@ -1584,7 +1642,7 @@ function baciasNaArea(
   const cx0 = Math.floor(x0 / PASSO_BACIA), cx1 = Math.floor(x1 / PASSO_BACIA);
   const cz0 = Math.floor(z0 / PASSO_BACIA), cz1 = Math.floor(z1 / PASSO_BACIA);
   if (cx0 === cx1 && cz0 === cz1) {
-    const chave = chaveGrade(cx0, cz0);
+    const chave = chaveInteira(cx0, cz0);
     if (chave !== vizinhancaChave || semente !== vizinhancaSemente) {
       const lista: Bacia[] = [];
       for (let gz = cz0 - 1; gz <= cz0 + 1; gz++) {
@@ -1641,7 +1699,7 @@ export function instalarBacias(semente: number, bacias: readonly Bacia[]): numbe
   }
   let n = 0;
   for (const b of bacias) {
-    const chave = chaveGrade(b.gx, b.gz);
+    const chave = chaveInteira(b.gx, b.gz);
     const salva = cache.get(chave);
     guardarBacia(cache, chave, salva ?? b);
     if (!salva) n++;
@@ -2002,6 +2060,7 @@ function chaoCortado(
   if (h2 <= 1e-4) return original;
   const v = (d - inicio - largura) / Math.max(0.3, h2 * vale);
   if (v >= 1) return original;
+  /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
   return Math.min(original, base + h1 + h2 * v * v * (3 - 2 * v));
 }
 
@@ -2459,7 +2518,7 @@ function lagoasDoRio(r: Rio, semente: number, base: BaseRelevo): Float64Array[] 
   let i = 0;
   for (let k = 0; (k + 1) * PASSO_LAGOA < acc[nf]; k++) {
     for (const sg of [-1, 1]) {
-      const hh = (j: number): number => hash2(k * 2 + (sg > 0 ? 1 : 0), id + j, sl);
+      const hh = sorteioDoLado(k, sg, id, sl);
       const c = pontoAoLongo(r.fino, acc, (k + 0.5 + 0.6 * (hh(0) - 0.5)) * PASSO_LAGOA, i);
       i = c.j;
       const { x: px, z: pz } = c;
@@ -2909,6 +2968,17 @@ function calcularAguaEm(
   for (const b of bacias) {
     for (const rr of b.rios) {
       if (!rr.passagens.length || !naCaixa(rr.caixa, x, z, x, z)) continue;
+      if (BAIXADA.encaixada) {
+        const e = baixadasEncaixadas(rr, x, z, original, semente, base);
+        cava = Math.min(cava, e.cava);
+        if (e.contorno > -Infinity) borda = maxSuave(borda, e.contorno, UNIAO);
+        if (e.contorno > lagoaContorno) {
+          lagoaContorno = e.contorno;
+          lagoaNivel = e.nivel;
+        }
+        solo = Math.max(solo, e.chao);
+        continue;
+      }
       // Do mesmo rio vale a baixada mais perto: a planície de cima (nível
       // mais alto) não aterra por cima da de baixo, ao longo do rio.
       let maisPerto = Infinity, soloRio = original;
@@ -2939,7 +3009,8 @@ function calcularAguaEm(
     const cLago = contornoDoLago(b, x, z, semente);
     borda = maxSuave(borda, cLago, UNIAO);
     if (noAlcanceDoLago(b, r)) {
-      const g = chaoDoLago(b, x, z, cLago, original, semente, base);
+      // B60: o alcance do lago não desfaz o aterro da baixada.
+      const g = chaoDoLago(b, x, z, cLago, BAIXADA.encaixada ? solo : original, semente, base);
       if (g < chao) chao = g;
       else if (cLago <= 0 && g > original) {
         // Terra fora da água nunca abaixo do nível: a baixada rente ao lago e
@@ -2963,6 +3034,7 @@ function calcularAguaEm(
       // de 0,5 u faria dente num fio mais fino); alargar, sempre pode.
       const raio0 = raioRio(rr, p.s);
       const t = clamp01(p.lado + 0.5);
+      /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
       const fRio = fatorDoRio(rr, p.s, oDireita + (oEsquerda - oDireita) * t * t * (3 - 2 * t), oCurta);
       // N4: dentro do delta o canal estreita (distributário mais fino que o
       // tronco): o lóbulo de terra fica à vista dos dois lados.
@@ -3853,7 +3925,7 @@ function pocaDoLago(b: Bacia, x: number, z: number, semente: number, base: BaseR
   const gi = Math.floor(x / PASSO_POCA_LAGO), gj = Math.floor(z / PASSO_POCA_LAGO);
   const n = Math.ceil(ALCANCE_LAGOA_LAGO / PASSO_POCA_LAGO);
   for (let j = gj - n; j <= gj + n; j++) for (let i = gi - n; i <= gi + n; i++) {
-    const chave = chaveGrade(i, j);
+    const chave = chaveInteira(i, j);
     let poca = cache.get(chave);
     if (poca === undefined) {
       poca = criarPocaDoLago(b, i, j, semente, base);
@@ -3933,7 +4005,7 @@ function candidatoDoLago(b: Bacia, i: number, j: number, semente: number, base: 
     cache = new Map();
     CANDIDATOS_LAGO.set(b, cache);
   }
-  const chave = chaveGrade(i, j);
+  const chave = chaveInteira(i, j);
   const guardado = cache.get(chave);
   if (guardado !== undefined) return guardado;
   const s = sal(S_POCA_LAGO, semente);

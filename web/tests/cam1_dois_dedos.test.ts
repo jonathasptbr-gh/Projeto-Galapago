@@ -284,6 +284,60 @@ describe('CAM1: um dedo só não gira', () => {
     expect(d.soltar(1)).toBe(false); // não vai ao gesto (ele foi anulado)
   });
 
+  it('B67: três dedos, sai o que gira e depois o que desenha: o toque seguinte vale', () => {
+    const d = new DoisDedos();
+    d.baixar(1, { x: 100, y: 800 }, false, H);
+    expect(d.baixar(2, { x: 300, y: 800 }, true, H)).toBe('giro_traco');
+    expect(d.baixar(3, { x: 200, y: 600 }, true, H)).toBe('ignorar');
+    expect(d.soltar(2)).toBe(false);
+    expect(d.soltar(1)).toBe(true);
+    // Sobrou o terceiro: sozinho não faz nada, e com um dedo novo vira o par da câmera.
+    expect(d.modo).toBe('resto');
+    expect(d.baixar(4, { x: 400, y: 600 }, false, H)).toBe('dois_dedos');
+    const r = somar(d, [[3, 230, 600], [4, 430, 600], [3, 260, 600], [4, 460, 600]]);
+    expect(r.giro).toBeCloseTo(60, 6);
+    d.soltar(3);
+    d.soltar(4);
+    expect(d.baixar(5, { x: 100, y: 100 }, false, H)).toBe('um_dedo');
+  });
+
+  it('B67: em toda ordem de descer e sair (até 4 dedos) nada quebra, e a tela vazia volta a um dedo', () => {
+    const erros: string[] = [];
+    const conferir = (seq: readonly number[], desenhando: boolean): void => {
+      const d = new DoisDedos();
+      const embaixo = new Set<number>();
+      let dono = -1;
+      for (const id of seq) {
+        if (embaixo.delete(id)) {
+          // Só quem começou o gesto (e não o teve anulado) o termina.
+          if (d.soltar(id) !== (id === dono)) erros.push(`${seq}: soltar ${id}`);
+          if (id === dono) dono = -1;
+        } else {
+          const descida = d.baixar(id, { x: 100 * id, y: 500 }, desenhando && dono !== -1, H);
+          if ((descida === 'um_dedo') !== (embaixo.size === 0)) erros.push(`${seq}: ${descida} em ${id}`);
+          if (descida === 'um_dedo') dono = id;
+          else if (descida === 'dois_dedos') dono = -1;
+          embaixo.add(id);
+        }
+        for (const k of embaixo) {
+          if (d.mover(k, { x: 100 * k + 5, y: 505 }).doGesto !== (k === dono)) erros.push(`${seq}: mover ${k}`);
+        }
+      }
+      if ((d.modo === 'livre') !== (embaixo.size === 0)) erros.push(`${seq}: acaba ${d.modo}`);
+    };
+    const visitar = (seq: readonly number[]): void => {
+      if (seq.length === 7) {
+        for (const desenhando of [false, true]) {
+          try { conferir(seq, desenhando); } catch (e) { erros.push(`${seq}: ${String(e)}`); }
+        }
+        return;
+      }
+      for (let id = 1; id <= 4; id++) visitar([...seq, id]);
+    };
+    visitar([]);
+    expect(erros.slice(0, 5)).toEqual([]);
+  });
+
   it('limpar (aba oculta) esquece tudo', () => {
     const d = new DoisDedos();
     d.baixar(1, { x: 100, y: 800 }, false, H);

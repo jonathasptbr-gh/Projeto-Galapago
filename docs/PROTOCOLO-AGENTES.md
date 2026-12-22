@@ -28,7 +28,8 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | só documentação | `tools/docs.sh` (roda `tools/docs.mjs` e os testes dele) |
 | edição de texto | `tools/patch.sh --check <arquivo> <antigo> <novo>` antes de gravar (`tools/patch.mjs`); o lote (`-`) é atômico |
 | iteração da simulação (em `web/`) | `pnpm exec vitest run tests/<arquivo>.test.ts` |
-| sobras, chaves, comentários e pureza | `node tools/codigo.mjs` ([guia web](guias/web.md#guardião-do-código)) |
+| sobras, chaves, comentários, pureza e cópias | `node tools/codigo.mjs` ([guia web](guias/web.md#guardião-do-código)) |
+| o teste percebe o erro? | `node tools/quebra.mjs`; em correção de bug, `--desfaz` ([guia web](guias/web.md#testes-que-provam)) |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh` |
 | e2e local (nuvem) | `pnpm run test:e2e` em `web/`, antes do push |
@@ -75,6 +76,7 @@ No mesmo commit do código. O que nasce e morre em cada tipo de doc está no [co
 ## Revisar
 
 Com o gate verde e **antes de publicar**, a sessão do lote chama um ou mais agentes (Opus) que não escreveram o código. Eles recebem o diff, a linha do item e esta seção; não a conclusão do autor. Não editam o clone.
+A pergunta 3 começa pela saída de `node tools/quebra.mjs` (em correção de bug, também `--desfaz`), que a sessão roda antes e entrega junto.
 Lote só de documentação ou trivial (texto, número, uma linha) dispensa a revisão.
 
 1. **Funciona?** O pedido vale no caso vizinho: duas coisas juntas, dedo ainda na tela, outra semente? Executar.

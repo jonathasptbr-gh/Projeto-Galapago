@@ -104,6 +104,59 @@ export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo): number {
   return n;
 }
 
+/** De quanto em quanto tempo (s) as copas são relidas do fogo. */
+const RELE_COPAS_S = 0.5;
+
+/**
+ * As copas que o fogo deixou (B64): a queimada não solta folha nem abafa chuva
+ * e neve, e volta com a rebrota. Guarda a lista inteira da janela; quem chama
+ * entrega às partículas a que sai daqui.
+ */
+export class CopasDoFogo<C extends { x: number; z: number }> {
+  private todas: readonly C[] = [];
+  /** Os índices das queimadas na última lista entregue. */
+  private fora: number[] = [];
+  private espera = 0;
+  private fogo: Fogo | null = null;
+  private versao = -1;
+
+  /** A lista nova da janela (troca ou cratera), já sem as queimadas. */
+  definir(todas: readonly C[], fogo: Fogo | null): readonly C[] {
+    this.todas = todas;
+    this.fora = this.queimadas(fogo);
+    return this.inteiras();
+  }
+
+  /** Um quadro: a lista a entregar se alguma copa queimou ou voltou; senão `null`. */
+  conferir(dt: number, fogo: Fogo): readonly C[] | null {
+    // (a árvore que queima sozinha perde a copa sem mudar a versão: com fogo aceso, relê sempre)
+    if ((this.espera -= dt) > 0 || (fogo === this.fogo && fogo.versao === this.versao && !fogo.nAtivos)) return null;
+    this.espera = RELE_COPAS_S;
+    const fora = this.queimadas(fogo);
+    if (fora.length === this.fora.length && fora.every((v, k) => v === this.fora[k])) return null;
+    this.fora = fora;
+    return this.inteiras();
+  }
+
+  private queimadas(fogo: Fogo | null): number[] {
+    this.fogo = fogo;
+    this.versao = fogo?.versao ?? -1;
+    const out: number[] = [];
+    if (!fogo) return out;
+    this.todas.forEach((c, k) => {
+      const cel = { x: Math.floor(c.x) - fogo.origem[0], y: Math.floor(c.z) - fogo.origem[1] };
+      if (fogo.dentro(cel) && fogo.copaQueimada(fogo.indice(cel))) out.push(k);
+    });
+    return out;
+  }
+
+  private inteiras(): readonly C[] {
+    if (!this.fora.length) return this.todas;
+    const fora = new Set(this.fora);
+    return this.todas.filter((_, k) => !fora.has(k));
+  }
+}
+
 /**
  * Raio da TEMPESTADE SECA (decisão do operador: raro). Só em tempestade com
  * pouca chuva; a chance por segundo é `porSegundo`. Devolve a célula local que

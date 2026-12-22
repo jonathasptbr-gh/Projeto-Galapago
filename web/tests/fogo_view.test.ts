@@ -147,6 +147,20 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     expect(gpu.dados()).toEqual(originais);
   });
 
+  it('B73: a árvore fora de cena na rebrota volta inteira, não queimada', () => {
+    const { cena, malhas, fogo, andar } = cenario();
+    const originais = buffers(malhas);
+    fogo.acender({ x: 4, y: 4 }, SECO);
+    andar(120);
+    expect(buffers(malhas)).not.toEqual(originais);
+    for (const m of malhas) m.removeFromParent();
+    andar(3900, { ...SECO, crescimento: 1, dias: 0.1 });
+    expect(fogo.nAtivos).toBe(0);
+    for (const m of malhas) cena.add(m);
+    andar(2);
+    expect(buffers(malhas)).toEqual(originais);
+  });
+
   it('malha remontada com o fogo parado recebe o estado da célula', () => {
     const { cena, malhas, fogo, andar } = cenario();
     fogo.acender({ x: 4, y: 4 }, SECO);

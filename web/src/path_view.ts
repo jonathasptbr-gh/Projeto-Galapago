@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { numero } from './sim/cfg';
 import type { Vec2 } from './sim/vec';
 import { comprimento, pontoEm } from './sim/trajetoria';
 import { mostrarSeTem } from './malhas_vazias';
@@ -99,8 +100,7 @@ export class PathView {
     total = comprimento(traco)
   ): void {
     const emAltura = (l: { x: number; z: number }): number => {
-      const h = alturaEm?.(l);
-      return typeof h === 'number' && Number.isFinite(h) ? h : 0;
+      return numero(alturaEm?.(l), 0);
     };
     if (!traco.length || total < 1) {
       this.dots.count = 0;

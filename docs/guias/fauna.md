@@ -42,7 +42,7 @@ Dados: `microfauna.json`
 
 - Lagostim e lagartixa saíram por decisão do operador; não voltam.
 - Ler o anel inteiro num quadro travava a abertura; quase todo o custo era a busca do junco. Consulta nova por célula entra no limite de leituras.
-- Abertos no [roadmap](../ROADMAP.md#bugs): B63 (cratera que muda a água) e B66 (primeira busca do esconderijo do peixe).
+- Aberto no [roadmap](../ROADMAP.md#bugs): B66 (primeira busca do esconderijo do peixe).
 
 ## Volta e abrigo da microfauna
 
@@ -56,9 +56,9 @@ Arquivos: `sim/clima_fauna.ts`
 
 - O bicho do chão vai à toca sem pressa; o pássaro voa para dentro de uma copa ou para longe; o voador desce e some na vegetação.
 - Quem nasce no anel com clima ruim já nasce abrigado. Sapo e peixe não ligam para o clima.
-- O cenário vivo usa a mesma tabela.
+- O cenário vivo usa a mesma tabela. O vagalume não voa com chuva nenhuma: o fator negativo esconde todos antes da chuva cheia.
 
-**Conferir:** ⚙ › TEMPO E CLIMA › CLIMA. Teste `r18c_microfauna_refinada.test.ts`. Aberto no [roadmap](../ROADMAP.md#bugs): B61 (vagalumes na chuva).
+**Conferir:** ⚙ › TEMPO E CLIMA › CLIMA. Teste `r18c_microfauna_refinada.test.ts`.
 
 **Armadilhas:**
 
@@ -86,12 +86,15 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 
 - **Voo em arco** (`VooAve`): sobe, atravessa e pousa, acelerando na saída e freando na chegada. O corpo aponta para onde vai: subindo bate as asas, descendo plana.
 - **No chão nunca fica parado:** bica, saltita ou dá uns pulinhos com batida de asa, perto do lugar dele (bloco `ave`). No poleiro, só vira a cabeça.
+- **Árvore que sai ou muda de altura** (`copasMudaram`): quem estava nela voa e passa a viver no chão, ou acompanha a copa.
 - **Bicada dividida** (`BICADA`): parte o corpo inclina, parte a cabeça desce no pescoço. Só a cabeça, ela descolava do corpo.
 - **Espécie pelo bioma** (`AVES`): cada um tem as suas, com ventre claro, asa escura e uma mancha. No chão pousa no alto do capim, senão o capim o cobre.
 
-**Conferir:** teste `r18d_bicada_tamanho.test.ts`.
+**Conferir:** testes `r18d_bicada_tamanho.test.ts` e `b72_relevo_editado.test.ts`.
 
 ## Peixe e sapo
+
+Arquivos: `sim/agua_editada.ts`
 
 **Peixe** (bloco `peixe_rio` e `raso_*`):
 
@@ -102,9 +105,17 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 
 **Sapo:** fica na margem de lama ou cascalho, com água visível perto; sem margem aberta, na linha d'água ao lado do junco. Sem os dois, a célula não tem sapo. Dá um pulinho de vez em quando.
 
+**Cratera e aterro** (`agua_editada.ts`):
+
+- No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa.
+- A célula perto deles guarda o desenho da água de quando foi lida. Quando ele muda, é relida, também na troca de janela.
+- O sapo vai aos pulos para o lugar novo. O peixe que perdeu a água some, ou aparece noutra água da célula. A água nova pode ganhar os dois.
+- A altura do bicho também é a da lâmina da grade. Com a do mapa, o peixe da cratera ficava dentro do chão.
+- O [cenário vivo](#cenário-vivo-e3e) relê os lugares dele pela mesma conta.
+
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro.test.ts`, `b51c_peixes_sapos.test.ts` e `b51d_peixes_rio.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro.test.ts`, `b51c_peixes_sapos.test.ts`, `b51d_peixes_rio.test.ts` e `b63_agua_mudou.test.ts`.
 
 **Armadilhas:**
 
@@ -150,12 +161,12 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 **Esquilo:** foge de quem chega, de bicho que foge perto e de abalo. Ninguém o pega.
 
-- Corre até a casca do tronco, do lado em que está, e sobe colado nela até logo abaixo do primeiro galho da árvore real (`galhoDaArvore`). Ali entra num **buraco** que aparece e some.
+- Corre até a casca do tronco, do lado em que está, e sobe colado nela até logo abaixo do primeiro galho. A casca (`cascaDaArvore`) e o galho (`galhoDaArvore`) são os da malha desenhada, com o porte, o giro e a curva da árvore. Ali entra num **buraco** que aparece e some.
 - Seguro, sai pelo mesmo buraco, desce de cabeça para baixo e volta em arrancadas com pausas.
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
 
-- **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira.
+- **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira. Na cratera e no aterro só as dali são relidas, no mesmo quadro.
 - **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
 **Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.
@@ -164,13 +175,14 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo.test.ts`, `ac19_picos_cpu.test.ts` e `r17_detalhe_cenario.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo.test.ts`, `ac19_picos_cpu.test.ts` e `r17_detalhe_cenario.test.ts`; a casca, `esquilo_casca.test.ts`.
 
 **Armadilhas:**
 
 - Inseto grande demais foi recusado pelo operador: destaque é cor, não tamanho.
 - O esquilo já subiu a uma altura fixa e saía pelo topo da árvore baixa. O limite é o galho da árvore.
-- Aberto no [roadmap](../ROADMAP.md#bugs): B62 (esquilo erra o tronco).
+- O raio do contato (`raioDoTroncoEmPe`) é bem maior que o tronco desenhado: por ele, o esquilo subia no ar.
+- Quem muda a lista de árvores avisa (`troncosMudaram`, em `definirCopasJunto`): sem isso o esquilo sobe na árvore que a cratera tirou.
 
 ## Caçadores (E4b-1)
 

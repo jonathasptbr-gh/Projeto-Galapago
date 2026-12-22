@@ -16,6 +16,11 @@ export const BASE_DA_F1: Readonly<Record<EspecieF1, EspecieAtual>> = {
   conifera: 'betula',
 };
 
+/** A árvore guarda a folha o ano todo (`estacoes.folha`: a conífera). */
+export function folhaPerene(especie: EspecieF1): boolean {
+  return registro.especies[especie].estacoes.folha === 'perene';
+}
+
 /** Mancha suave, ancorada em coordenada mundial, sem dependência da janela. */
 function bosque(x: number, z: number, escala: number, sal: number): number {
   const fx = x / escala, fz = z / escala;

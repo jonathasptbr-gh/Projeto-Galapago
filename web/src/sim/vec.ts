@@ -25,6 +25,11 @@ export const normalized = (a: Vec2): Vec2 => {
 };
 export const same = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
 export const cellKey = (c: Vec2i): string => `${c.x},${c.y}`;
+/** Chave numérica de uma célula inteira para `Map` (sem criar texto); única com `x` e `z` de −32768 a 32767. */
+export const chaveInteira = (x: number, z: number): number => (x + 0x8000) * 0x10000 + (z + 0x8000);
+
+/** Uma volta (rad). */
+export const TAU = Math.PI * 2;
 
 export const angle = (a: Vec2): number => Math.atan2(a.y, a.x);
 export const fromAngle = (rad: number): Vec2 => ({ x: Math.cos(rad), y: Math.sin(rad) });

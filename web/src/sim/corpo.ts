@@ -44,6 +44,7 @@ import {
   rotated,
   sub,
   v2,
+  TAU,
   wrapPi,
 } from './vec';
 import { Rng, smoothstep } from './rng';
@@ -72,7 +73,6 @@ import {
   tNoEixo,
 } from './contato';
 
-const TAU = Math.PI * 2;
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
 const PASSO_TERRENO = 4;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
@@ -307,10 +307,11 @@ export class Corpo {
   fatorPulo = 1;
   /**
    * E1b (barra unificada): o trecho zerado bloqueia — sede zerada não corre
-   * nem pula; sono zerado deixa ela quieta (apagada, não anda). Tudo falso =
-   * o de sempre.
+   * nem pula; sono zerado deixa ela quieta (apagada, não anda). `passeio`
+   * (B69): dormindo, ela não sai a passear sozinha; o comando ainda vale.
+   * Tudo falso = o de sempre.
    */
-  bloqueio = { correr: false, pular: false, quieta: false };
+  bloqueio = { correr: false, pular: false, quieta: false, passeio: false };
   /** E3b: segundos que ela ainda hesita antes de seguir o traço (afinidade baixa). */
   hesitarS = 0;
   caminhadaMaxPx = 45;
@@ -1850,6 +1851,7 @@ export class Corpo {
     else if (this.emRota()) this.pos = this._avancarRota(dt, mundo, alvos);
     else if (this.emInercia()) this._avancarInercia(dt, mundo);
     else if (this._perseguindo) this._perseguir(dt, mundo, alvos);
+    else if (this.bloqueio.passeio) this.autonomia = 'parado';
     else this._autonomia(dt, mundo);
     this._checarMarcas(alvos);
   }

@@ -1209,7 +1209,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   let rapidosSeguidos = 0;
   /** Quadros de sonda que ainda vão ao cache: o redesenho e a conferência que mede a altura de novo. */
   let sonda = 0;
-  /** Chamado em todo passe com o corte (fora a captura de referência), com ou sem cache. */
+  /** Chamado em todo passe com o corte, com ou sem cache. */
   const semCache = (camera: THREE.Camera, sol: THREE.DirectionalLight): string => {
     let motivo = '';
     _pAlvo.setFromMatrixPosition(sol.target.matrixWorld);
@@ -1690,18 +1690,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       original(luzes, cena, camera);
       return;
     }
-    const referencia = estadoCacheSombra.referencia;
     // L1.9: noite sem lua ou céu fechado, e os feixes sem ler o mapa — o mapa
     // antigo fica, multiplicado por zero.
     const leitor = opcoes.leitorDoMapa ? opcoes.leitorDoMapa() : true;
     if (sombraDispensavel(sol.intensity, sol.shadow.intensity, sol.shadow.map !== null, leitor)) {
       // C12: o mapa fica velho; quando a luz volta, ele é redesenhado.
-      if (!referencia) {
-        soltarCache('noite');
-        estadoCacheSombra.ultimo = 'pulo';
-        pedidosSombra.tudo = '';
-        pedidosSombra.objetos.length = 0;
-      }
+      soltarCache('noite');
+      estadoCacheSombra.ultimo = 'pulo';
+      pedidosSombra.tudo = '';
+      pedidosSombra.objetos.length = 0;
       return;
     }
     // Lote 12: o mapa em 16 bits (chave `sombraD16`), feito antes do three.
@@ -1729,8 +1726,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     // L3.3: os blocos de sombra da flora (chave desligada: os originais, como antes).
     const blocos = OTIM.blocosSombra ? blocosDaSombra : null;
     // L3.5: o mapa estático guardado e o remendo dos dinâmicos.
-    const cachear = !referencia && OTIM.cacheSombra && cortar && podeCachear(sol, camera);
-    const anda = cortar && !referencia ? semCache(camera, sol) : '';
+    const cachear = OTIM.cacheSombra && cortar && podeCachear(sol, camera);
+    const anda = cortar ? semCache(camera, sol) : '';
     const previsto = cachear ? anda : '';
     if (previsto !== '') estadoCacheSombra.rapidos++;
     if (cachear && previsto === '') {
@@ -1754,19 +1751,17 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       return;
     }
     // O caminho de antes: o mapa inteiro, todo quadro. Desenhar no alvo do
-    // cache o deixa velho (a captura de referência desenha num alvo à parte).
-    if (sol.shadow.map === cache.alvo && sol.shadow.map !== null) soltarCache(referencia ? 'referencia' : previsto !== '' ? previsto : 'inteiro');
-    if (!referencia) {
-      estadoCacheSombra.inteiros++;
-      estadoCacheSombra.ultimo = 'inteiro';
-      estadoCacheSombra.ultimoMotivo = previsto;
-      pedidosSombra.tudo = '';
-      pedidosSombra.objetos.length = 0;
-    }
+    // cache o deixa velho (o de outra faixa de zoom é um alvo à parte).
+    if (sol.shadow.map === cache.alvo && sol.shadow.map !== null) soltarCache(previsto !== '' ? previsto : 'inteiro');
+    estadoCacheSombra.inteiros++;
+    estadoCacheSombra.ultimo = 'inteiro';
+    estadoCacheSombra.ultimoMotivo = previsto;
+    pedidosSombra.tudo = '';
+    pedidosSombra.objetos.length = 0;
     corte.blocos = blocos;
     blocos?.comecar();
-    // L5: a tesoura só com o corte (a vista do quadro) e fora da captura de referência.
-    corte.medirTopo = OTIM.tesouraSombra && cortar && !referencia;
+    // L5: a tesoura só com o corte (a vista do quadro).
+    corte.medirTopo = OTIM.tesouraSombra && cortar;
     corte.topo = -Infinity;
     corte.mantidos = corte.medirTopo && OTIM.corteNaTesoura ? _mantidos : null;
     _mantidos.length = 0;
@@ -1779,7 +1774,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     corte.medirTopo = false;
     corte.mantidos = null;
     _mantidos.length = 0;
-    if (!referencia) estadoCacheSombra.tesoura = null;
+    estadoCacheSombra.tesoura = null;
     try {
       blocos?.ativar(corte.desligados);
       desenhar(luzes, cena, camera, sol, tesoura);

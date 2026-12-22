@@ -10,7 +10,7 @@
  *   neblina e calor. Nada de rótulo: o clima já anda em rampa.
  * - **Presença** de uma espécie (0–1): o produto, por condição, de
  *   `1 − intensidade × (1 − fator da tabela)`; fator 1 não liga, 0 esconde
- *   todos na condição cheia.
+ *   todos na condição cheia e o negativo esconde todos antes dela (B61).
  * - **Cada um tem o seu limiar** (`limiarDoBicho`, fixo pelo sorteio dele):
  *   sai quem tem o limiar acima da presença; com folga (histerese) para não
  *   piscar. A presença ainda é suavizada no tempo (`suave_s`), então mesmo o
@@ -40,7 +40,7 @@ export interface DefsClimaFauna {
   /** A suavização da presença no tempo (s) e a folga do limiar. */
   suave_s: number;
   folga: number;
-  /** Espécie → fator (0–1) por condição; a espécie fora da tabela não liga para o clima. */
+  /** Espécie → fator (0–1, ou negativo) por condição; a espécie fora da tabela não liga para o clima. */
   tabela: Record<string, Partial<Record<CondicaoClima, number>>>;
 }
 
@@ -81,7 +81,7 @@ export function presencaNoClima(esp: string, cond: Condicoes, D: DefsClimaFauna 
   for (const k of CONDICOES_CLIMA) {
     const f = t[k];
     if (f === undefined) continue;
-    p *= 1 - cond[k] * (1 - f);
+    p *= Math.max(0, 1 - cond[k] * (1 - f));
   }
   return p;
 }
@@ -98,6 +98,8 @@ export function limiarDoBicho(fase: number): number {
  */
 export function abrigadoNoClima(limiar: number, p: number, antes: boolean, D: DefsClimaFauna = DEFS_CLIMA_FAUNA): boolean {
   if (p >= 0.999) return false;
+  // Perto de zero é ninguém: sem isto a folga deixava fora quem tem o limiar abaixo dela.
+  if (p < 0.01) return true;
   return antes ? limiar > p - D.folga : limiar > p + D.folga;
 }
 

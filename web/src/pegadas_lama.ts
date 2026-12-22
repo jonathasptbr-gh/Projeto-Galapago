@@ -18,6 +18,7 @@ import superficieJson from '../../dados/superficie.json';
 import type { ChunkCena } from './mundo_chunks';
 import { lamaDaBeira } from './sim/pegadas';
 import { cobreLama } from './sim/relevo';
+import { clamp01 } from './sim/rng';
 import type { Superficie } from './sim/superficie';
 
 const VOLUME = (superficieJson as { visual?: { volume?: unknown } }).visual?.volume ?? {};
@@ -40,7 +41,7 @@ function lamaDaMalha(chunks: readonly ChunkCena[], x: number, z: number): number
     const fx = (x - pos.getX(0)) / passo, fz = (z - pos.getZ(0)) / passo;
     const i = Math.min(lado - 2, Math.max(0, Math.floor(fx)));
     const j = Math.min(linhas - 2, Math.max(0, Math.floor(fz)));
-    const u = Math.min(1, Math.max(0, fx - i)), w = Math.min(1, Math.max(0, fz - j));
+    const u = clamp01(fx - i), w = clamp01(fz - j);
     // Triângulos a→d→b e a→s→d (diagonal NW–SE), como na malha.
     const a = j * lado + i, b = a + 1, s = a + lado, d = s + 1;
     const pesos: Array<[number, number]> = u >= w

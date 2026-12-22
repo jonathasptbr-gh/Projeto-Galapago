@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { ChaoUniforms } from './chao_view';
 import { glslHash } from './glsl_comum';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
-import { antesDeDesenhar, defineDaChave, encadearRemendo, remendar } from './remendo';
+import { antesDeDesenhar, comGemeaDePrepasse, defineDaChave, encadearRemendo, remendar } from './remendo';
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
@@ -1402,10 +1402,6 @@ export function comLaminaMinima(
 
 /** L2.2: o define que põe `invariant gl_Position` no vértice do cartão. */
 export const DEFINE_INVARIANTE = 'GRAMA_INVARIANTE';
-const INVARIANTE_DECL = `#ifdef ${DEFINE_INVARIANTE}
-invariant gl_Position;
-#endif
-`;
 /** `renderOrder` das gêmeas do pré-passe: antes do chão e da grama (0). */
 export const ORDEM_PREPASSE = -2;
 /**
@@ -1434,32 +1430,7 @@ const PREPASSE_FRAGMENTO_MAIN = `void main() {
  * antes (o define sai, `LessEqual`, `depthWrite`).
  */
 export function comPrepasseDeProfundidade(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
-  const compilar = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader, renderer) => {
-    compilar.call(mat, shader, renderer);
-    shader.vertexShader = INVARIANTE_DECL + shader.vertexShader;
-  };
-  const chaveCartao = (): string => mat.customProgramCacheKey();
-  const pre = mat.clone();
-  pre.name = `${mat.name}-pre`;
-  pre.colorWrite = false;
-  pre.depthWrite = true;
-  pre.depthFunc = THREE.LessEqualDepth;
-  pre.defines = { [DEFINE_INVARIANTE]: '' };
-  pre.onBeforeCompile = (shader, renderer) => {
-    // O vértice é o do cartão, texto por texto; só o `main` do fragmento muda.
-    mat.onBeforeCompile.call(mat, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace(/void main\(\) \{[\s\S]*$/, PREPASSE_FRAGMENTO_MAIN);
-  };
-  pre.customProgramCacheKey = () => `${chaveCartao()}|pre`;
-
-  defineDaChave(mat, DEFINE_INVARIANTE, () => OTIM.prepasseCartoes, {
-    aoConferir: (ligada) => {
-      mat.depthFunc = ligada ? THREE.EqualDepth : THREE.LessEqualDepth;
-      mat.depthWrite = !ligada;
-    },
-  });
-  return pre;
+  return comGemeaDePrepasse(mat, DEFINE_INVARIANTE, () => OTIM.prepasseCartoes, (f) => f.replace(/void main\(\) \{[\s\S]*$/, PREPASSE_FRAGMENTO_MAIN));
 }
 
 /**

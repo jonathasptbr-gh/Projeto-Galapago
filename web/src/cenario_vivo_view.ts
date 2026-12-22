@@ -6,11 +6,10 @@ import { subirAte } from './subir_atributo';
 import { criarUniformesPassagem, ligarVentoPorte } from './flora_vento';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { CenarioVivo, DEFS_CENA, maxPlantasCena, raioDoTroncoEm, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
-import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho } from './bichos_forma';
+import { CenarioVivo, DEFS_CENA, maxPlantasCena, meiaLarguraNaCasca, pontoNaCasca, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
+import { COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, TOM_BICHO, desenharEsquilo, disco, facesDoIcosaedro, geometriaDaMalha, novaMalhaBicho, poseDoBicho, triBicho } from './bichos_forma';
 import { GRAMA_SOME } from './sim/grama_lote';
 import { smoothstep } from './sim/rng';
-import type { V3 } from './sim/v3';
 
 /**
  * CENÁRIO VIVO (E3e): o desenho e a ligação. A regra é `sim/cenario_vivo.ts`.
@@ -215,7 +214,9 @@ export interface CenarioVivoView {
    * R17 (d): o chão mudou (cratera, aterro): relê a altura das plantas e dos
    * seres no próximo quadro (antes a flor ficava no ar sobre a cratera).
    */
-  chaoMudou(): void;
+  chaoMudou(onde?: { x: number; z: number; raio: number }): void;
+  /** B62: a lista de árvores mudou; os esquilos relêem os troncos. */
+  troncosMudaram(): void;
   /**
    * AC19: monta as manchas e a rasteira em volta de `(x, z)` de uma vez (a
    * abertura, atrás da tela de carregamento): o 1º quadro do jogo já as acha.
@@ -247,7 +248,7 @@ const PARTE_CENA = { ico: 0, esquilo: 1, esquiloMove: 2, buraco: 3 } as const;
  */
 export const PISO_ESQUILO = 0.5;
 /** R18e: o raio do buraco na casca (m) e quanto o esquilo encolhe dentro dele (fração do tamanho que sobra). */
-export const BURACO = { raio: 0.075, encolhe: 0.35 } as const;
+export const BURACO = { raio: 0.075, encolhe: 0.35, cabe: 0.8 } as const;
 
 /**
  * R18e: a malha única das formas do cenário — o icosaedro (raio 1), o
@@ -256,13 +257,7 @@ export const BURACO = { raio: 0.075, encolhe: 0.35 } as const;
  */
 export function geometriaDoCenario(): THREE.BufferGeometry {
   const m = novaMalhaBicho();
-  const ico = new THREE.IcosahedronGeometry(1, 0);
-  const ip = ico.getAttribute('position');
-  for (let i = 0; i < ip.count; i += 3) {
-    const v = (k: number): V3 => [ip.getX(i + k), ip.getY(i + k), ip.getZ(i + k)];
-    triBicho(m, v(0), v(1), v(2), [0, 0, 0], PARTE_CENA.ico, TOM_BICHO.dorso);
-  }
-  ico.dispose();
+  for (const [a, b, c] of facesDoIcosaedro()) triBicho(m, a, b, c, [0, 0, 0], PARTE_CENA.ico, TOM_BICHO.dorso);
   desenharEsquilo(m, PARTE_CENA.esquilo, PARTE_CENA.esquiloMove);
   disco(m, [0, 0, 0], [0, 1, 0], [0, 0, 1], 1, 8, PARTE_CENA.buraco, TOM_BICHO.escuro, -0.12);
   return geometriaDaMalha(m);
@@ -540,11 +535,24 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     alturas.set(s.id, { x, z, y });
     return y;
   };
-  let chaoPlantas = new WeakMap<Planta, { chao: number; crescer: number; fora: boolean }>();
+  let chaoPlantas = new WeakMap<Planta, { chao: number; crescer: number; fora: boolean; edicao: number }>();
+  /** B72: os lugares em que o relevo mudou desde a última leitura geral; a planta num mais novo que a leitura dela é relida. */
+  const edicoes: { x: number; z: number; raio: number }[] = [];
+  const chaoValido = (p: Planta): boolean => {
+    const a = chaoPlantas.get(p);
+    if (!a) return false;
+    for (; a.edicao < edicoes.length; a.edicao++) {
+      const e = edicoes[a.edicao];
+      if ((p.x - e.x) ** 2 + (p.z - e.z) ** 2 <= e.raio ** 2) return false;
+    }
+    return true;
+  };
   const chaoPlanta = (p: Planta, m: MundoCenaView): { chao: number; crescer: number; fora: boolean } => {
     let a = chaoPlantas.get(p);
-    if (a === undefined) {
-      a = { chao: m.altura(p.x, p.z), crescer: m.grama ? m.grama(p.x, p.z) : 1, fora: m.semPlanta?.(p.x, p.z) ?? false };
+    if (a === undefined || !chaoValido(p)) {
+      a = {
+        chao: m.altura(p.x, p.z), crescer: m.grama ? m.grama(p.x, p.z) : 1, fora: m.semPlanta?.(p.x, p.z) ?? false, edicao: edicoes.length,
+      };
       chaoPlantas.set(p, a);
     }
     return a;
@@ -571,6 +579,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
    * relevo (`chaoMudou`). `true` quando a lista inteira está pronta.
    */
   let versaoPreparo = -1, iPreparo = 0, msPlantas = 0;
+  let relerJa = false;
   const preparo = { quadros: 0, plantas: 0, maiorPorQuadro: 0 };
   const prepararPlantas = (j: JogadorMicro, m: MundoCenaView, orcamentoMs: number): boolean => {
     if (versaoPreparo !== sim.versaoPlantas) {
@@ -584,7 +593,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     let pronta = true;
     for (; iPreparo < lista.length; iPreparo++) {
       const p = lista[iPreparo];
-      if (chaoPlantas.has(p) || (!p.flor && Math.hypot(p.x - j.x, p.z - j.z) > alcance)) continue;
+      if (chaoValido(p) || (!p.flor && Math.hypot(p.x - j.x, p.z - j.z) > alcance)) continue;
       if (feitas > 0 && relogio() >= prazo) { pronta = false; break; }
       chaoPlanta(p, m);
       feitas++;
@@ -677,14 +686,13 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     const or = orientacaoDoEsquilo(s, t);
     // A altura do chão no pé do tronco (não ao lado, onde o chão pode ser outro).
     const yChao = or.noTronco ? alturaSer(s, s.trX, s.trZ, m, 0.3) : alturaSer(s, s.x, s.z, m, 0.3);
-    const ca = Math.cos(s.ang), sa = Math.sin(s.ang);
     if (s.buraco > 0.01 && nf < MAX_FORMAS) {
       // O círculo escuro na casca, do lado em que ele sobe, logo abaixo do 1º galho; aparece e some crescendo/encolhendo.
-      const rb = raioDoTroncoEm(s.trR, s.trG) + 0.012;
+      const b = pontoNaCasca(s, s.trG, 0.012);
       const k = smoothstep(0, 1, s.buraco);
-      o.position.set(s.trX + ca * rb, yChao + s.trG, s.trZ + sa * rb);
+      o.position.set(b.x, yChao + s.trG, b.z);
       o.rotation.set(0, -s.ang, 0);
-      o.scale.setScalar(BURACO.raio * k);
+      o.scale.setScalar(Math.min(BURACO.raio, BURACO.cabe * meiaLarguraNaCasca(s, s.trG)) * k);
       o.updateMatrix();
       formas.setMatrixAt(nf, o.matrix);
       formas.setColorAt(nf, c.setHex(COR.buraco));
@@ -703,9 +711,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     let x = s.x, y: number, z = s.z;
     if (or.noTronco) {
       // Os pés na casca (o corpo da sim fica a 7 cm dela), o corpo para fora.
-      const r = raioDoTroncoEm(s.trR, s.sobe) + 0.012 - s.toca * 0.05;
-      x = s.trX + ca * r;
-      z = s.trZ + sa * r;
+      ({ x, z } = pontoNaCasca(s, s.sobe, 0.012 - s.toca * 0.05));
       y = yChao + s.sobe;
     } else {
       y = yChao + (correndo ? Math.abs(Math.sin(t * 13)) * 0.06 : 0);
@@ -732,7 +738,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);
       const tPlantas = relogio();
-      refazerPlantas(j, m, opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
+      refazerPlantas(j, m, relerJa ? Infinity : opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
+      relerJa = false;
       msPlantas = relogio() - tPlantas;
       if (alturas.size > MAX * 4) alturas.clear();
       nf = 0;
@@ -833,12 +840,22 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     chamar(x, z, m, noite) {
       return sim.chamar(x, z, m, noite);
     },
-    chaoMudou() {
-      chaoPlantas = new WeakMap();
+    chaoMudou(onde) {
       alturas.clear();
+      if (onde) {
+        // As poucas plantas dali são relidas no próximo quadro, sem repartir: antes ficavam no ar.
+        edicoes.push(onde);
+        // (com a lista inteira ainda por reler, segue repartido; o segundo selo do quadro não cancela o primeiro)
+        relerJa ||= versaoDesenhada === sim.versaoPlantas;
+      } else {
+        chaoPlantas = new WeakMap();
+        edicoes.length = 0;
+        relerJa = false;
+      }
       versaoDesenhada = -1;
       versaoPreparo = -1;
     },
+    troncosMudaram: () => sim.troncosMudaram(),
     antecipar(x, z, posicao, m) {
       sim.prepararManchas(x, z, m, posicao);
       refazerPlantas({ x, z, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false }, m, Infinity);

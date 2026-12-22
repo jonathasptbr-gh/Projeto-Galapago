@@ -21,9 +21,10 @@
 import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
-import { celulasDoAnel, entre, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { desenhoDaAgua } from './agua_editada';
+import { DEFS_MICRO, celulasDoAnel, entre, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
-import { DEFS_REACAO, FogoPerto, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
+import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
 
@@ -106,7 +107,14 @@ export interface DefsCena {
 export const DEFS_CENA: Readonly<DefsCena> = cenaJson as unknown as DefsCena;
 
 /** R18e: o tronco do esquilo (m, mundo): o centro, o raio em pé e a altura do 1º galho, quando se sabe. */
-export interface TroncoCena { x: number; z: number; raio?: number; galho?: number }
+export interface TroncoCena {
+  x: number;
+  z: number;
+  raio?: number;
+  galho?: number;
+  /** B62: a casca desenhada (`flora_plano.cascaDaArvore`): o ponto dela, a partir do centro, à altura `h` do lado `ang`. */
+  casca?: ((h: number, ang: number) => readonly [number, number]) | null;
+}
 
 /** O mundo da microfauna mais o tronco (m, mundo). */
 export interface MundoCena extends MundoMicro {
@@ -152,6 +160,8 @@ export interface Ser {
   /** R18c: o raio do tronco do esquilo (m) e o lado dele em que o esquilo sobe (rad). */
   trR: number;
   ang: number;
+  /** B62: a casca desenhada do tronco; `null` (o mundo não a sabe): o círculo de raio `trR`. */
+  casca: TroncoCena['casca'] | null;
   /** R18e: a altura do buraco (m, logo abaixo do 1º galho), o quanto ele entrou (0 fora, 1 dentro) e o círculo na casca (0–1). */
   trG: number;
   toca: number;
@@ -182,7 +192,6 @@ export interface Planta {
 }
 
 const SAL = 0xe3e0;
-const ZERO = { x: 0, z: 0 } as const;
 
 /** A estação (0–3) da célula na posição contínua: na virada, a célula passa quando o sorteio dela fica abaixo do avanço. */
 export function estacaoDaCelula(posicao: number, h: number): number {
@@ -224,7 +233,8 @@ export function corFolhagem(estacao: number, h: number, defs: DefsCena = DEFS_CE
   return v[Math.min(v.length - 1, Math.floor(h * v.length))];
 }
 
-interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: TroncoCena | null }
+/** `tronco`: lido quando um esquilo o pede; `undefined` ainda não. */
+interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: TroncoCena | null | undefined; agua: number }
 
 /**
  * Os seres e as manchas em volta da criatura. `passo` a cada quadro; `refazer`
@@ -243,6 +253,7 @@ export class CenarioVivo {
   /** Manchas prontas por célula e estação (a geração só roda quando a célula entra). */
   private readonly manchas = new Map<string, { flor: boolean; x: number; z: number; plantas: Planta[] }>();
   private refazS = 0;
+  private conferirTroncos = false;
   private chaveRefeita = '';
   /** R18: o relógio da sessão (s), os queimados (id → quando voltam) e o fogo. */
   private relogio = 0;
@@ -254,14 +265,17 @@ export class CenarioVivo {
 
   constructor(readonly semente: number, readonly defs: DefsCena = DEFS_CENA) {}
 
-  private celula(mapa: Map<string, CelulaCena>, i: number, k: number, cel: number, sal: number, m: MundoCena, comTronco: boolean): CelulaCena {
+  private celula(mapa: Map<string, CelulaCena>, i: number, k: number, cel: number, sal: number, m: MundoCena): CelulaCena {
     const chave = `${i},${k}`;
-    let c = mapa.get(chave);
-    if (c) return c;
-    const x = (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 1))) * cel;
-    const z = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 2))) * cel;
+    const antes = mapa.get(chave);
+    // B63: a cratera ou o aterro mudou a água dali: o lugar é outro (e a mancha dele também).
+    const x = antes?.x ?? (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 1))) * cel;
+    const z = antes?.z ?? (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 2))) * cel;
+    const agua = desenhoDaAgua(m, i, k, cel, DEFS_MICRO.populacao.raso_max, x, z);
+    if (antes && antes.agua === agua) return antes;
+    if (antes && mapa === this.celulasMancha) for (let e = 0; e < 4; e++) this.manchas.delete(`${chave},${e}`);
     const hab = habitatEm(m, x, z);
-    c = { hab, bioma: hab ? m.bioma(x, z) : 'oceano', x, z, tronco: comTronco && hab === 'mata' ? m.tronco(x, z, this.defs.esquilo.tronco_m) : null };
+    const c: CelulaCena = { hab, bioma: hab ? m.bioma(x, z) : 'oceano', x, z, tronco: antes?.tronco, agua };
     if (mapa.size > 4000) mapa.clear();
     mapa.set(chave, c);
     return c;
@@ -270,7 +284,7 @@ export class CenarioVivo {
   /** A mancha da célula `(i, k)` na estação dela, ou `null`. */
   manchaDaCelula(i: number, k: number, m: MundoCena, posicao: number): { flor: boolean; x: number; z: number; plantas: Planta[] } | null {
     const M = this.defs.manchas;
-    const c = this.celula(this.celulasMancha, i, k, M.celula_m, SAL + 10, m, false);
+    const c = this.celula(this.celulasMancha, i, k, M.celula_m, SAL + 10, m);
     if (!c.hab || c.hab === 'raso') return null;
     const est = estacaoDaCelula(posicao, hash2(i, k, this.semente ^ (SAL + 11)));
     const chave = `${i},${k},${est}`;
@@ -385,11 +399,12 @@ export class CenarioVivo {
   /** Os seres que a célula `(i, k)` quer agora (nenhum, um ou um enxame). */
   seresDaCelula(i: number, k: number, m: MundoCena, ctx: ContextoCena): Ser[] {
     const P = this.defs.populacao;
-    const c = this.celula(this.celulasSer, i, k, P.celula_m, SAL, m, true);
+    const c = this.celula(this.celulasSer, i, k, P.celula_m, SAL, m);
     if (!c.hab) return [];
     const est = estacaoDaCelula(ctx.posicao, hash2(i, k, this.semente ^ (SAL + 3)));
     const esp = sorteioSer(hash2(i, k, this.semente ^ SAL), c.hab, est, ctx.noite, this.florido(c.x, c.z), this.defs);
     if (!esp) return [];
+    if (esp === 'esquilo' && c.tronco === undefined) c.tronco = m.tronco(c.x, c.z, this.defs.esquilo.tronco_m);
     if (esp === 'esquilo' && !c.tronco) return [];
     const d = this.defs.especies[esp];
     const n = d.enxame[0] + Math.floor(hash2(i, k, this.semente ^ (SAL + 4)) * (d.enxame[1] - d.enxame[0] + 1));
@@ -417,8 +432,7 @@ export class CenarioVivo {
       }
       const ser = novoSer(id, esp, x, z, alto, trX, trZ, h(9), false);
       if (esp === 'esquilo') {
-        ser.trR = c.tronco?.raio ?? this.defs.esquilo.raio_tronco_m;
-        ser.trG = alturaDoBuraco(c.tronco?.galho ?? this.defs.esquilo.galho_m, this.defs);
+        porNoTronco(ser, c.tronco, this.defs);
         ser.ang = Math.atan2(z - trZ, x - trX);
       }
       out.push(ser);
@@ -426,8 +440,27 @@ export class CenarioVivo {
     return out;
   }
 
+  /**
+   * B62: a lista de árvores mudou (cratera, troca de janela): cada célula relê o
+   * tronco dela, e o esquilo cuja árvore saiu vai embora.
+   */
+  troncosMudaram(): void {
+    for (const c of this.celulasSer.values()) c.tronco = undefined;
+    this.conferirTroncos = true;
+    this.refazS = 0;
+  }
+
   private refazerSeres(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {
     const P = this.defs.populacao;
+    if (this.conferirTroncos) {
+      this.conferirTroncos = false;
+      for (const [id, s] of this.seres) {
+        if (s.esp !== 'esquilo') continue;
+        const t = m.tronco(s.trX, s.trZ, 0.05);
+        if (t) porNoTronco(s, t, this.defs);
+        else this.seres.delete(id);
+      }
+    }
     const desejados: { d: number; s: Ser }[] = [];
     for (const { i, k } of celulasDoAnel(x, z, P.raio_m, P.celula_m)) {
       for (const s of this.seresDaCelula(i, k, m, ctx)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
@@ -491,7 +524,7 @@ export class CenarioVivo {
       if (s.der) {
         s.alfa = s.abrigo ? Math.max(0, s.alfa - dt / 2.5) : Math.min(1, s.alfa + dt / 2.5);
         // R18: o vento leva o voador; sem vento, ele volta para o lugar dele (R18c: devagar, depois de desconfiar).
-        passoDaDeriva(s.der, extra.vento ? extra.vento(s.casaX + s.der.ox, s.casaZ + s.der.oz) : ZERO, dt);
+        passoDaDeriva(s.der, extra.vento ? extra.vento(s.casaX + s.der.ox, s.casaZ + s.der.oz) : SEM_VENTO, dt);
         s.x = s.casaX + s.der.ox;
         s.z = s.casaZ + s.der.oz;
         continue;
@@ -512,7 +545,8 @@ export class CenarioVivo {
       }
       if (s.estado === 'fugindo') {
         // R18c: corre até a casca do tronco, do lado em que vem (não ao centro dele).
-        if (andar(s, s.trX + Math.cos(s.ang) * (s.trR + CASCA_M), s.trZ + Math.sin(s.ang) * (s.trR + CASCA_M), E.fuga_ms * dt)) {
+        const casca = pontoNaCasca(s, s.sobe, CASCA_M);
+        if (andar(s, casca.x, casca.z, E.fuga_ms * dt)) {
           s.estado = 'no_tronco';
           s.seguroS = 0;
         }
@@ -566,7 +600,8 @@ export class CenarioVivo {
   private fugirAoTronco(s: Ser): void {
     s.estado = 'fugindo';
     s.alvo = null;
-    if (Math.hypot(s.x - s.trX, s.z - s.trZ) > s.trR + 0.05) s.ang = Math.atan2(s.z - s.trZ, s.x - s.trX);
+    // Já no tronco, segue do lado em que está.
+    if (s.sobe <= 0 && Math.hypot(s.x - s.trX, s.z - s.trZ) > s.trR + 0.05) s.ang = Math.atan2(s.z - s.trZ, s.x - s.trX);
   }
 
   /**
@@ -657,8 +692,7 @@ export class CenarioVivo {
     const tr = m.tronco(x, z, 15);
     if (tr) {
       const e = novoSer('teste:esquilo', 'esquilo', tr.x + 1.5, tr.z + 1.5, 0, tr.x, tr.z, 0.7, true);
-      e.trR = tr.raio ?? this.defs.esquilo.raio_tronco_m;
-      e.trG = alturaDoBuraco(tr.galho ?? this.defs.esquilo.galho_m, this.defs);
+      porNoTronco(e, tr, this.defs);
       novos.push(e);
     }
     for (let r = 1; r <= 10; r++) {
@@ -681,7 +715,7 @@ export class CenarioVivo {
 function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: number, trX: number, trZ: number, fase: number, teste: boolean): Ser {
   return {
     id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva(),
-    trR: DEFS_CENA.esquilo.raio_tronco_m, ang: Math.atan2(z - trZ, x - trX) || fase * Math.PI * 2, pausaS: 0, alvo: null, n: 0,
+    trR: DEFS_CENA.esquilo.raio_tronco_m, casca: null, ang: Math.atan2(z - trZ, x - trX) || fase * Math.PI * 2, pausaS: 0, alvo: null, n: 0,
     trG: alturaDoBuraco(DEFS_CENA.esquilo.galho_m), toca: 0, buraco: 0, saindo: false, dentroS: 0,
     abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
   };
@@ -704,11 +738,36 @@ export function alturaDoBuraco(galho: number, defs: DefsCena = DEFS_CENA): numbe
 /** R18c: o corpo do esquilo fica a esta distância (m) da casca. */
 export const CASCA_M = 0.07;
 
-/** R18c: o esquilo no tronco fica colado na casca, do lado `ang`, à altura em que está (o corpo a ~7 cm do eixo da casca). */
+/** O tronco do esquilo: o raio, a casca e a altura do buraco (o que o mundo não sabe vem dos dados). */
+function porNoTronco(s: Ser, t: TroncoCena | null | undefined, defs: DefsCena): void {
+  s.trR = t?.raio ?? defs.esquilo.raio_tronco_m;
+  s.trG = alturaDoBuraco(t?.galho ?? defs.esquilo.galho_m, defs);
+  s.casca = t?.casca ?? null;
+}
+
+/** O ponto (m, mundo) do lado do esquilo no tronco dele, à altura `h` e a `folga` m da casca. */
+export function pontoNaCasca(s: Ser, h: number, folga: number): { x: number; z: number } {
+  const c = Math.cos(s.ang), sn = Math.sin(s.ang);
+  if (s.casca) {
+    const [px, pz] = s.casca(h, s.ang);
+    return { x: s.trX + px + c * folga, z: s.trZ + pz + sn * folga };
+  }
+  const r = raioDoTroncoEm(s.trR, h) + folga;
+  return { x: s.trX + c * r, z: s.trZ + sn * r };
+}
+
+/** B62: meia largura (m) do tronco à altura `h`, vista do lado do esquilo: o buraco cabe nela. */
+export function meiaLarguraNaCasca(s: Ser, h: number): number {
+  if (!s.casca) return raioDoTroncoEm(s.trR, h);
+  const a = s.casca(h, s.ang + Math.PI / 2), b = s.casca(h, s.ang - Math.PI / 2);
+  return Math.hypot(a[0] - b[0], a[1] - b[1]) / 2;
+}
+
+/** R18c: o esquilo no tronco fica colado na casca, do lado `ang`, à altura em que está (o corpo a ~7 cm da casca). */
 export function naCasca(s: Ser): void {
-  const r = raioDoTroncoEm(s.trR, s.sobe) + CASCA_M;
-  s.x = s.trX + Math.cos(s.ang) * r;
-  s.z = s.trZ + Math.sin(s.ang) * r;
+  const p = pontoNaCasca(s, s.sobe, CASCA_M);
+  s.x = p.x;
+  s.z = p.z;
 }
 
 /** Anda até `(tx, tz)`; `true` quando chegou. */

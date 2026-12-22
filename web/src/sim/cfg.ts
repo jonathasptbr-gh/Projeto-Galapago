@@ -8,9 +8,14 @@ import { clamp01 } from './rng';
 
 export type Registro = Record<string, unknown>;
 
+/** É dicionário (e não array)? */
+export function ehRegistro(v: unknown): v is Registro {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 /** Valor que é dicionário (e não array); senão, `null`. */
 export function registro(v: unknown): Registro | null {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Registro) : null;
+  return ehRegistro(v) ? v : null;
 }
 
 /** A seção `nome` de um cfg; ausente ou de outro tipo, vazia (cada campo cai na sua reserva). */
@@ -18,9 +23,14 @@ export function secao(cfg: unknown, nome: string): Registro {
   return registro(registro(cfg)?.[nome]) ?? {};
 }
 
+/** É número, e nem NaN nem infinito? */
+export function finito(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
 /** Número finito, ou a reserva. */
 export function numero(v: unknown, padrao: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
+  return finito(v) ? v : padrao;
 }
 
 /** Número positivo; zero ou negativo cai na reserva. */

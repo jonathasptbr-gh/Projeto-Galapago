@@ -1,3 +1,4 @@
+import { finito } from './cfg';
 import { type Vec2, type Vec2i, cellKey, distance, lerp } from './vec';
 import { alturaEm as alturaDoCampo, inclinacaoEm, type CampoNiveis } from './niveis';
 import { ALTURA_NIVEL } from './natureza';
@@ -151,7 +152,7 @@ export class Mundo {
     if (this.alturas && this.dentro(c)) {
       const linha = this.alturas[c.y];
       const v = linha ? linha[c.x] : undefined;
-      if (typeof v === 'number' && Number.isFinite(v)) return v;
+      if (finito(v)) return v;
     }
     return this.terreno(c).altura ?? 0;
   }

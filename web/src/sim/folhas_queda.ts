@@ -17,6 +17,8 @@ export interface CopaDaFolha {
   topo: number;
   /** Altura visível do chão no pé da árvore: ali a folha some. */
   chao: number;
+  /** A árvore não perde a folha (a conífera): cobre da chuva e da neve, mas nada cai dela. */
+  perene?: boolean;
 }
 
 const chaveDe = (c: CopaDaFolha): string => `${c.x},${c.z}`;
@@ -40,7 +42,7 @@ export function distribuirFolhas(
   antes: readonly CopaDaFolha[] = [],
 ): CopaDaFolha[] {
   const porChave = new Map<string, { copa: CopaDaFolha; sorte: number; faltam: number }>();
-  for (const copa of copas) porChave.set(chaveDe(copa), { copa, sorte: sorteDaArvore(copa), faltam: 0 });
+  for (const copa of copas) if (!copa.perene) porChave.set(chaveDe(copa), { copa, sorte: sorteDaArvore(copa), faltam: 0 });
   const n = porChave.size;
   if (n === 0) return [];
   const ordem = [...porChave.values()].sort((a, b) => a.sorte - b.sorte || a.copa.x - b.copa.x || a.copa.z - b.copa.z);

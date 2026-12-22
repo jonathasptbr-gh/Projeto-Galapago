@@ -82,6 +82,9 @@ export function novaDeriva(): Deriva {
   return { ox: 0, oz: 0, vx: 0, vz: 0, disp: 0, ex: 0, ez: 0, es: 0, calma: 0 };
 }
 
+/** O `w` de `passoDaDeriva` onde não há vento. */
+export const SEM_VENTO = { x: 0, z: 0 } as const;
+
 /**
  * Um quadro da deriva. `w`: o vento no ponto (o empurrão do abalo soma por
  * cima enquanto dura). Acima do `limiar`, a velocidade vai para o vento; sem

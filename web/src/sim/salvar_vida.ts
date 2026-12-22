@@ -16,6 +16,8 @@
  */
 import type { EstadoCiclo } from './fases';
 import type { EstadoNecessidades } from './necessidades';
+import { ehRegistro, finito } from './cfg';
+import { porcento } from './estatistica';
 import { clamp01 } from './rng';
 
 /** Chave única do `localStorage` (o número de versão também vai dentro). */
@@ -63,9 +65,6 @@ export function serializarVida(v: VidaSalva): string {
   return JSON.stringify(v);
 }
 
-const finito = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const objeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-
 /**
  * Lê o texto guardado. `vida: null` = começa uma vida nova; `motivo` diz por
  * quê (sem save não há motivo: é o caso normal).
@@ -78,10 +77,10 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
   } catch {
     return { vida: null, motivo: 'save corrompido (JSON inválido)' };
   }
-  if (!objeto(bruto)) return { vida: null, motivo: 'save corrompido (não é objeto)' };
+  if (!ehRegistro(bruto)) return { vida: null, motivo: 'save corrompido (não é objeto)' };
   if (bruto.versao !== VERSAO_VIDA) return { vida: null, motivo: `save de outra versão (${String(bruto.versao)}; esta lê ${VERSAO_VIDA})` };
   const s = bruto.sobrevivencia;
-  if (!objeto(s) || !objeto(s.necessidades) || !objeto(s.ciclo)) return { vida: null, motivo: 'save corrompido (sobrevivência)' };
+  if (!ehRegistro(s) || !ehRegistro(s.necessidades) || !ehRegistro(s.ciclo)) return { vida: null, motivo: 'save corrompido (sobrevivência)' };
   const n = s.necessidades;
   for (const k of ['fome', 'sede', 'sono', 'vida'] as const) if (!finito(n[k])) return { vida: null, motivo: `save corrompido (${k})` };
   if (!finito(s.ciclo.idadeDias)) return { vida: null, motivo: 'save corrompido (idade)' };
@@ -89,11 +88,11 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
   if (!finito(bruto.relogioS) || bruto.relogioS < 0) return { vida: null, motivo: 'save corrompido (relógio)' };
   const p = bruto.posicao;
   const posicao: PosicaoSalva | null =
-    objeto(p) && finito(p.semente) && finito(p.origemX) && finito(p.origemZ) && finito(p.x) && finito(p.z) && finito(p.olharX) && finito(p.olharZ)
+    ehRegistro(p) && finito(p.semente) && finito(p.origemX) && finito(p.origemZ) && finito(p.x) && finito(p.z) && finito(p.olharX) && finito(p.olharZ)
       ? { semente: p.semente, origemX: p.origemX, origemZ: p.origemZ, x: p.x, z: p.z, olharX: p.olharX, olharZ: p.olharZ }
       : null;
   const recusas: Record<string, number> = {};
-  if (objeto(s.recusas)) for (const [k, g] of Object.entries(s.recusas)) if (finito(g)) recusas[k] = g;
+  if (ehRegistro(s.recusas)) for (const [k, g] of Object.entries(s.recusas)) if (finito(g)) recusas[k] = g;
   return {
     vida: {
       versao: VERSAO_VIDA,
@@ -127,13 +126,12 @@ export function posicaoNaJanela(p: PosicaoSalva | null, semente: number, origem:
 
 /** O que voltou, em uma linha (o botão RECARREGAR E CONFERIR mostra depois do recarregamento). */
 export function resumoDaVida(v: VidaSalva, nomeFase: string): string {
-  const pct = (x: number): string => `${Math.round(x * 100)}%`;
   const n = v.sobrevivencia.necessidades;
   const c = v.sobrevivencia.ciclo;
   const pesos = Object.keys(c.pesos ?? {}).length;
   return [
     `VOLTOU: ${nomeFase} · DIA ${c.idadeDias.toFixed(1).replace('.', ',')}`,
-    `VIDA ${pct(n.vida)} · FOME ${pct(n.fome)} · SEDE ${pct(n.sede)} · SONO ${pct(n.sono)}`,
+    `VIDA ${porcento(n.vida)} · FOME ${porcento(n.fome)} · SEDE ${porcento(n.sede)} · SONO ${porcento(n.sono)}`,
     `ESCOLHAS ${c.escolhas?.length ?? 0} · PESOS ${pesos} · MUDANÇAS ${c.mudancas?.length ?? 0} · RECUSAS ${Object.keys(v.sobrevivencia.recusas).length}`,
     v.posicao ? 'NO MESMO LUGAR' : 'LUGAR: INÍCIO',
   ].join('\n');

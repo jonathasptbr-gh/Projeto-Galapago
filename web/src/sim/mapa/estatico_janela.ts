@@ -22,6 +22,7 @@ import { bolsoesDaJanela } from '../chuva_agua';
 import type { Vec2i } from '../vec';
 import { Y_MAR_JOGO, alturaChao, chaoMedioDaCelula } from './altura_jogo';
 import type { VegetacaoMapa } from './vegetacao';
+import { folhaPerene } from './flora_f1';
 import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
 import { bocasDaJanela, type BocasJanela } from './bocas_janela';
@@ -238,6 +239,7 @@ export interface CopaParticula {
   topo: number;
   chao: number;
   porte: number;
+  perene: boolean;
 }
 
 /** Copas para as partículas (cobertura da chuva/neve e a queda da folha). */
@@ -255,6 +257,8 @@ export function copasParaParticulas(
       chao,
       // R18c: o porte da árvore (o raio do tronco em pé sai dele, `contato.raioDoTroncoEmPe`; o esquilo sobe na casca).
       porte: a.porte ?? 1,
+      // B73: a mesma que o desenho pinta sem outono (`flora_especies.json`).
+      perene: !!a.especieF1 && folhaPerene(a.especieF1),
     };
   });
 }
@@ -264,20 +268,20 @@ function alturaDoNivel(nivel: number): number {
 }
 
 /**
- * M-L8: as copas das partículas da janela (`CopaParticula`, 6 números por árvore), com
+ * M-L8: as copas das partículas da janela (`CopaParticula`, 7 números por árvore), com
  * o chão visível do mapa já com os selos do pedido.
  */
 export function copasDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): Float64Array {
   const lista = copasParaParticulas(vegetacao, (x, z) => alturaVisivel(mapa, x, z));
-  const out = new Float64Array(lista.length * 6);
-  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo, c.chao, c.porte], i * 6));
+  const out = new Float64Array(lista.length * 7);
+  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo, c.chao, c.porte, +c.perene], i * 7));
   return out;
 }
 
 /** As copas de `copasDaJanela` de volta em objetos. */
 export function copasDeBuffer(b: Float64Array): CopaParticula[] {
   const out: CopaParticula[] = [];
-  for (let i = 0; i < b.length; i += 6) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3], chao: b[i + 4], porte: b[i + 5] });
+  for (let i = 0; i < b.length; i += 7) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3], chao: b[i + 4], porte: b[i + 5], perene: b[i + 6] === 1 });
   return out;
 }
 

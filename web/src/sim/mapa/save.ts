@@ -12,6 +12,7 @@
  * camada de apresentação.
  */
 
+import { finito } from '../cfg';
 import { LIMITE_COORDENADA } from './campo';
 import { MAX_EDICOES_RELEVO, edicaoValida, type EdicaoRelevo } from './edicao_relevo';
 
@@ -43,8 +44,6 @@ export interface SaveMapa {
 
 const TIPOS: ReadonlySet<string> = new Set<TipoEdicao>(['escavado', 'arvore_removida']);
 const CHAVE = /^-?\d+,-?\d+$/;
-/** Sem borda do mundo: só o limite de sanidade das coordenadas (G1). */
-const MEIA = LIMITE_COORDENADA;
 
 /** Lê uma chave `"x,z"`; devolve `null` se o formato estiver errado. */
 export function interpretarChave(chave: string): [number, number] | null {
@@ -56,10 +55,6 @@ export function interpretarChave(chave: string): [number, number] | null {
 
 function inteiro(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v);
-}
-
-function finito(v: unknown): v is number {
-  return typeof v === 'number' && Number.isFinite(v);
 }
 
 /**
@@ -97,7 +92,7 @@ export function validarSave(dado: unknown): string[] {
         erros.push(`edição "${chave}" não é "x,z"`);
         continue;
       }
-      if (par[0] < -MEIA || par[0] >= MEIA || par[1] < -MEIA || par[1] >= MEIA) {
+      if (par.some((v) => v < -LIMITE_COORDENADA || v >= LIMITE_COORDENADA)) {
         erros.push(`edição "${chave}" fora do limite de coordenadas`);
       }
       if (typeof valor !== 'string' || !TIPOS.has(valor)) {
@@ -111,7 +106,7 @@ export function validarSave(dado: unknown): string[] {
       if (s.relevo.length > MAX_EDICOES_RELEVO) erros.push(`relevo passa de ${MAX_EDICOES_RELEVO} selos`);
       s.relevo.forEach((e, i) => {
         if (!edicaoValida(e)) erros.push(`selo de relevo ${i} inválido`);
-        else if (Math.abs(e.x) > MEIA + 8 || Math.abs(e.z) > MEIA + 8) erros.push(`selo de relevo ${i} fora do limite de coordenadas`);
+        else if (Math.abs(e.x) > LIMITE_COORDENADA + 8 || Math.abs(e.z) > LIMITE_COORDENADA + 8) erros.push(`selo de relevo ${i} fora do limite de coordenadas`);
       });
     }
   }

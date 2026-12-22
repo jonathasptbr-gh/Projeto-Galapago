@@ -309,10 +309,12 @@ export class Fogo {
     this._par = { capim: par('capim'), arbusto: par('arbusto'), arvore: par('arvore') };
   }
 
+  /** @copia indice: uma linha sobre a grade da própria classe, lida por célula no passo do fogo: dividi-la com a água só somaria uma chamada. */
   indice(c: Vec2i): number {
     return c.y * this.largura + c.x;
   }
 
+  /** @copia dentro: uma linha sobre a grade da própria classe, lida por célula no passo do fogo: dividi-la com a água só somaria uma chamada. */
   dentro(c: Vec2i): boolean {
     return c.x >= 0 && c.y >= 0 && c.x < this.largura && c.y < this.altura;
   }
@@ -485,6 +487,12 @@ export class Fogo {
   /** Células ativas (queimando, aquecendo ou rebrotando), em ordem de entrada. */
   ativos(): number[] {
     return [...this._ativos];
+  }
+
+  /** A árvore da célula perdeu a copa no fogo (volta com a rebrota)? */
+  copaQueimada(i: number): boolean {
+    const carga = this.carga.arvore[i];
+    return carga > 0 && this.queimado[i] > 0 && this.resta.arvore[i] < 0.5 * carga;
   }
 
   /** Estado visível da célula. */
