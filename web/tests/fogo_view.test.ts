@@ -73,8 +73,8 @@ describe('chamas na troca de janela', () => {
     const novo = new Fogo(12, 12, [100 + dx, 200 + dz], 5);
     const queimam = [[5, 5], [6, 5], [5, 7]];
     for (const [x, z] of queimam) {
-      velho.definirCelula({ x, y: z }, { capim: 1, umidade: 0 });
-      novo.definirCelula({ x: x - dx, y: z - dz }, { capim: 1, umidade: 0 });
+      velho.definirCelula({ x, y: z }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
+      novo.definirCelula({ x: x - dx, y: z - dz }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
       velho.acender({ x, y: z }, SECO);
     }
     view.atualizar(velho, 0, 1 / 60, { x: 105, z: 205 }, () => 0);
