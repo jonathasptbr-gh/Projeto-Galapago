@@ -6,6 +6,7 @@ import { ligarSombraSoDaTela } from './sombra_tela';
 import { desenharComOrigemFlutuante } from './origem_render';
 import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
+import { GLSL_RUIDO_HOSKINS } from './estilo_chao';
 import { alivioNevoa } from './nevoa_perto';
 import { criarOrdemOpacos } from './ordem_opacos';
 import { CORTE_FXAA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, NITIDEZ_PADRAO } from './nitidez';
@@ -47,6 +48,8 @@ export interface QuadroEstilo {
  * a Normal) o quadro é o de sempre.
  */
 export interface GanchoEstiloImagem {
+  /** O passe final do estilo. */
+  readonly material: THREE.ShaderMaterial;
   /** Depois de recriar o alvo da cena (`resize`). */
   aoRedimensionar(alvo: THREE.WebGLRenderTarget): void;
   /** Antes do desenho da cena. */
@@ -69,22 +72,7 @@ const GLSL_ATMOSFERA = `
   uniform float uTempo;
   uniform float uTilt;
 
-  float hash12(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-  }
-  // Ruído de valor com período de 289 células (sem perder precisão longe da origem).
-  float ruido(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash12(mod(i, 289.0));
-    float b = hash12(mod(i + vec2(1.0, 0.0), 289.0));
-    float c = hash12(mod(i + vec2(0.0, 1.0), 289.0));
-    float d = hash12(mod(i + vec2(1.0, 1.0), 289.0));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-  }
+  ${GLSL_RUIDO_HOSKINS}
   // Ponto do mundo visto no pixel uv à profundidade prof (câmera ortográfica).
   vec3 pontoMundo(vec2 uv, float prof) {
     vec2 ndc = uv * 2.0 - 1.0;
@@ -423,7 +411,7 @@ ${GLSL_NITIDEZ}
             if (dentro > 0.0) {
               float nevoa = 1.0 - exp(-uNevoaDens * dentro);
               vec2 pn = pm.xz * uNevoaEscala + uTempo * vec2(0.021, 0.013);
-              float n = ruido(pn) * 0.7 + ruido(pn * 2.7 + 3.1) * 0.3;
+              float n = estiloRuido(pn) * 0.7 + estiloRuido(pn * 2.7 + 3.1) * 0.3;
               float mancha = mix(1.0 - uNevoaVar, 1.0, smoothstep(0.3, 0.75, n));
               col = mix(col, uNevoaCor, nevoa * mancha * uNevoaForca);
             }
@@ -602,9 +590,14 @@ ${GLSL_NITIDEZ}
     return this.material.fragmentShader.replace(LINHA_NITIDEZ, '');
   }
 
-  /** Pixel 1/3: troca o material do passe final (mesmos uniforms); `null` volta ao de sempre. */
-  trocarMaterialFinal(m: THREE.ShaderMaterial | null): void {
-    this.quad.material = m ?? this.material;
+  /**
+   * Põe um estilo no quadro: o gancho, o passe final dele (mesmos uniforms) e a
+   * escala do alvo em %. Sem gancho, o passe de sempre; sem escala, o alvo fica.
+   */
+  instalarEstilo(g: GanchoEstiloImagem | null, escala: number | null): void {
+    this.estiloImagem = g;
+    this.quad.material = g?.material ?? this.material;
+    if (escala !== null) this.setScale(escala);
   }
 
   /** Números fixos do estilo (`dados/estilo.json` → `pos`). */

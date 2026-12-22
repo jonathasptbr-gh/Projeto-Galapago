@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { LEITURA_PADRAO } from '../src/estilo_imagem';
-import { ESTILO2_INICIAL, Estilo2, fragmentoXbr, trocarUma } from '../src/estilo2';
+import { LEITURA_PADRAO, trocarUma } from '../src/estilo_imagem';
+import { ESTILO2_INICIAL, Estilo2, fragmentoXbr } from '../src/estilo2';
 import { ESTILOS2, PINTURA_PADRAO, estilo2DaUrl, pinturaDaUrl } from '../src/sim/estilo2';
 import { LEITURA_XBR, LINHA_BRUMA, PALETA, etapasPintura, fragmentoFinalPintura, fragmentoPintura } from '../src/estilo_pintura';
-import type { Pipeline } from '../src/render';
+import type { GanchoEstiloImagem, Pipeline } from '../src/render';
 
 describe('estudo ESTILO2: parâmetro do endereço', () => {
-  it('sem ?estilo2= o estudo fica desligado (nada compila)', () => {
+  it('sem ?estilo2= quem escolhe é o MODO', () => {
     expect(estilo2DaUrl('')).toBeNull();
     expect(estilo2DaUrl('?semente=42&debug=1')).toBeNull();
-    // Nos testes não há `location`: desligado.
+    // Nos testes não há `location`.
     expect(ESTILO2_INICIAL).toBeNull();
   });
 
@@ -73,9 +73,7 @@ describe('AC11a: pintura', () => {
     const p = {
       uniforms: {} as Record<string, THREE.IUniform>,
       fragmentoFinal: base,
-      estiloImagem: null as { aoRedimensionar(a: THREE.WebGLRenderTarget): void } | null,
-      trocarMaterialFinal: vi.fn(),
-      setScale: () => p.estiloImagem?.aoRedimensionar(cena),
+      instalarEstilo: vi.fn((g: GanchoEstiloImagem | null) => g?.aoRedimensionar(cena)),
     };
     const estilo = new Estilo2(p as unknown as Pipeline, new THREE.Vector3());
     const alvo = (): THREE.Texture | null => p.uniforms.tPintura.value as THREE.Texture | null;
@@ -93,7 +91,7 @@ describe('AC11a: pintura', () => {
     expect(alvo()).not.toBeNull();
     expect(alvo()).not.toBe(primeiro);
     expect(estilo.pintura!.material).toBe(material);
-    expect(p.trocarMaterialFinal).toHaveBeenLastCalledWith(material);
+    expect(p.instalarEstilo.mock.lastCall![0]!.material).toBe(material);
     soltar.mockRestore();
   });
 

@@ -30,8 +30,9 @@
  */
 import * as THREE from 'three';
 import type { GanchoEstiloImagem, Pipeline } from './render';
-import { GanchoPixel } from './estilo_imagem';
-import { fragmentoXbr, trocarUma } from './estilo2';
+import { ESTILO_PADRAO } from './estilo';
+import { GanchoPixel, trocarUma } from './estilo_imagem';
+import { fragmentoXbr } from './estilo2';
 import type { ParamPintura } from './sim/estilo2';
 import type { EtapaGpu } from './teste_gpu';
 
@@ -40,8 +41,8 @@ export const LINHA_BRUMA = 'float bruma = smoothstep(uBrumaIni, uBrumaFim, prof)
 /** A leitura do alvo pela xBR (`estilo2.ts`), trocada pela do alvo pintado. */
 export const LEITURA_XBR = 'return texture2D(tScene, (e + vec2(dx, dy) + 0.5) / uResolution).rgb;';
 
-/** A bruma do jogo de dia (`dados/estilo.json`, `pos.bruma_forca`): a força do longe cresce e cai com ela. */
-const BRUMA_REFERENCIA = 0.08;
+/** A bruma do jogo de dia: a força do longe cresce e cai com ela. */
+const BRUMA_REFERENCIA = ESTILO_PADRAO.pos.brumaForca;
 
 type Cor = readonly [number, number, number];
 type Rampa = readonly [Cor, Cor, Cor, Cor, Cor];

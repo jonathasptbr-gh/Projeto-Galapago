@@ -14,20 +14,12 @@
  */
 import type * as THREE from 'three';
 import type { Pipeline } from './render';
-import { GanchoPixel, LEITURA_PADRAO, MARGEM_PIXEL } from './estilo_imagem';
-import { ESCALA_PIXEL } from './sim/imagem';
+import { ESCALA_ALVO_PEQUENO, GanchoPixel, fragmentoDoAlvoPequeno, trocarUma } from './estilo_imagem';
 import { estilo2DaUrl, pinturaDaUrl, type NomeEstilo2 } from './sim/estilo2';
 import { GanchoPintura } from './estilo_pintura';
 
 /** O estilo do endereço; `null` = quem escolhe é o MODO. */
 export const ESTILO2_INICIAL = estilo2DaUrl(typeof location !== 'undefined' ? location.search : '');
-
-/** Troca exata de uma ocorrência (o trecho do shader mudou → erro claro). */
-export function trocarUma(fonte: string, antigo: string, novo: string): string {
-  const i = fonte.indexOf(antigo);
-  if (i < 0 || fonte.indexOf(antigo, i + 1) >= 0) throw new Error(`estilo2: trecho mudou: ${antigo.slice(0, 40)}`);
-  return fonte.slice(0, i) + novo + fonte.slice(i + antigo.length);
-}
 
 /** xBR-lv2 sobre o alvo pequeno; `p` é a posição contínua em texels (y para cima). */
 const GLSL_XBR = `
@@ -106,17 +98,8 @@ const GLSL_XBR = `
 
 /** Passe final do xBR: o do Pixel 1/3 com a leitura da cor pela xBR. */
 export function fragmentoXbr(base: string): string {
-  let f = trocarUma(base, 'varying vec2 vUv;', `varying vec2 vUvTela;
-        uniform vec4 uPixM;
-        uniform vec2 uPixT;`);
-  f = trocarUma(f, 'void main() {', `${GLSL_XBR}
+  return trocarUma(fragmentoDoAlvoPequeno(base, 'xbr(texelCont)'), 'void main() {', `${GLSL_XBR}
         void main() {`);
-  return trocarUma(f, LEITURA_PADRAO, `vec2 texelCont = vec2(
-            uPixM.x * vUvTela.x + uPixM.y * vUvTela.y,
-            uPixM.z * vUvTela.x + uPixM.w * vUvTela.y) + uPixT;
-          vec2 texelPx = floor(texelCont);
-          vec2 vUv = (texelPx + 0.5) / uResolution;
-          vec3 col = xbr(texelCont);`);
 }
 
 /** Troca de estilo na hora (o MODO, o endereço e `__GALAPAGO__.estilo2.usar`). */
@@ -135,21 +118,15 @@ export class Estilo2 {
     if (nome === 'pintura') {
       this.pintura ??= new GanchoPintura(p, this.foco, pinturaDaUrl(typeof location !== 'undefined' ? location.search : ''));
       this.pintura.reiniciar();
-      p.estiloImagem = this.pintura;
-      p.trocarMaterialFinal(this.pintura.material);
-      p.setScale(ESCALA_PIXEL * MARGEM_PIXEL);
+      p.instalarEstilo(this.pintura, ESCALA_ALVO_PEQUENO);
       return;
     }
     if (nome === 'xbr') {
       this.xbr ??= new GanchoPixel(p, this.foco, fragmentoXbr);
       this.xbr.reiniciar();
-      p.estiloImagem = this.xbr;
-      p.trocarMaterialFinal(this.xbr.material);
-      p.setScale(ESCALA_PIXEL * MARGEM_PIXEL);
+      p.instalarEstilo(this.xbr, ESCALA_ALVO_PEQUENO);
       return;
     }
-    p.estiloImagem = null;
-    p.trocarMaterialFinal(null);
-    p.setScale(100);
+    p.instalarEstilo(null, 100);
   }
 }

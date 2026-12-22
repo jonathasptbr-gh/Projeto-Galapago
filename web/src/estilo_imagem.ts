@@ -33,11 +33,13 @@ import {
  * giro em degrau não ler fora dele nos cantos.
  */
 export const MARGEM_PIXEL = 1.06;
+/** A escala (%) do alvo da cena nos estilos que ampliam o pixel (`Pipeline.instalarEstilo`). */
+export const ESCALA_ALVO_PEQUENO = ESCALA_PIXEL * MARGEM_PIXEL;
 
-/** Troca `antigo` por `novo` em `fonte`; exige uma ocorrência só. */
-function trocar(fonte: string, antigo: string, novo: string): string {
+/** Troca `antigo` por `novo` em `fonte`; exige uma ocorrência só (o trecho do shader mudou → erro claro). */
+export function trocarUma(fonte: string, antigo: string, novo: string): string {
   const i = fonte.indexOf(antigo);
-  if (i < 0 || fonte.indexOf(antigo, i + 1) >= 0) throw new Error(`estilo_imagem: trecho do passe final mudou: ${antigo.slice(0, 40)}`);
+  if (i < 0 || fonte.indexOf(antigo, i + 1) >= 0) throw new Error(`trecho do passe final mudou: ${antigo.slice(0, 40)}`);
   return fonte.slice(0, i) + novo + fonte.slice(i + antigo.length);
 }
 
@@ -52,19 +54,26 @@ const VERT_TELA = `
 export const LEITURA_PADRAO = 'vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;';
 
 /**
- * Passe final do pixel: o do `Pipeline` com a leitura da cena trocada. Cada
- * pixel da tela vai, pela afim `uPixM`/`uPixT`, ao texel do alvo pequeno que o
- * cobre, e tudo (profundidade, névoa, feixes) lê o centro desse texel.
+ * Passe final sobre o alvo pequeno: o do `Pipeline` com a leitura da cena
+ * trocada pela expressão `cor`. Cada pixel da tela vai, pela afim
+ * `uPixM`/`uPixT`, à posição em texels do alvo pequeno (`texelCont`), e tudo o
+ * mais (profundidade, névoa, feixes) lê o centro do texel que o cobre.
  */
-export function fragmentoPixel(base: string): string {
-  const f = trocar(base, 'varying vec2 vUv;', `varying vec2 vUvTela;
+export function fragmentoDoAlvoPequeno(base: string, cor: string): string {
+  const f = trocarUma(base, 'varying vec2 vUv;', `varying vec2 vUvTela;
         uniform vec4 uPixM;
         uniform vec2 uPixT;`);
-  return trocar(f, LEITURA_PADRAO, `vec2 texelPx = floor(vec2(
+  return trocarUma(f, LEITURA_PADRAO, `vec2 texelCont = vec2(
             uPixM.x * vUvTela.x + uPixM.y * vUvTela.y,
-            uPixM.z * vUvTela.x + uPixM.w * vUvTela.y) + uPixT);
+            uPixM.z * vUvTela.x + uPixM.w * vUvTela.y) + uPixT;
+          vec2 texelPx = floor(texelCont);
           vec2 vUv = (texelPx + 0.5) / uResolution;
-          vec3 col = texture2D(tScene, vUv).rgb;`);
+          vec3 col = ${cor};`);
+}
+
+/** Passe final do pixel: a ampliação crua, um texel por vez. */
+export function fragmentoPixel(base: string): string {
+  return fragmentoDoAlvoPequeno(base, 'texture2D(tScene, vUv).rgb');
 }
 
 /**
@@ -248,17 +257,12 @@ export class ModoImagem {
     this.nome = nome;
     if (nome === 'pixel3' && this.pixel) {
       this.pixel.reiniciar();
-      p.estiloImagem = this.pixel;
-      p.trocarMaterialFinal(this.pixel.material);
       p.dpr = dpr;
-      p.setScale(ESCALA_PIXEL * MARGEM_PIXEL);
+      p.instalarEstilo(this.pixel, ESCALA_ALVO_PEQUENO);
       return;
     }
-    p.estiloImagem = null;
-    p.trocarMaterialFinal(null);
-    if (p.dpr !== dpr || p.scale !== 100) {
-      p.dpr = dpr;
-      p.setScale(100);
-    }
+    const refazer = p.dpr !== dpr || p.scale !== 100;
+    p.dpr = dpr;
+    p.instalarEstilo(null, refazer ? 100 : null);
   }
 }
