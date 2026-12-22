@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** CB5; RT9; RT2; RT1; RT4; MA2. **Aprovados, conforme vagar:** a MA3, depois da MA2; os demais RT do Acabamento, a começar pelo RT3. As 13 decisões da lista da caça (D1 a D13): aprovadas como recomendadas.
+- **Em andamento:** CB5; RT2; RT1; RT4; MA2; RT3. **Aprovados, conforme vagar:** a MA3, depois da MA2; os demais RT do Acabamento. As 13 decisões da lista da caça (D1 a D13): aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4** (operador, 2026-12-22). Nunca duas nos mesmos arquivos.
 
