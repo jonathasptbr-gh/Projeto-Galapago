@@ -14,10 +14,10 @@
  * sem esta linha (`Pipeline.fragmentoFinal`) e o `Pipeline` zera a força
  * quando o material do passe não é o dele.
  *
- * O FXAA amolecia: a trava em 720p levou a ALTA de 2 para 1,75 pixel por
- * pixel CSS e, abaixo de 2, o FXAA liga (D-L9). Com a nitidez, o corte desce
- * a `CORTE_FXAA_NITIDEZ` e a ALTA volta a não ter FXAA, como a 822p de antes;
- * o RCAS (4 leituras) entra no lugar do FXAA (9 leituras).
+ * FXAA: abaixo de 2 pixels por pixel CSS ele liga (D-L9), e a ALTA em 720p
+ * desenha 1,75 no S24: tem FXAA e RCAS juntos (escolha do operador). Só com o
+ * botão FXAA NA ALTA desligado (`Pipeline.fxaaForcado`) o corte desce a
+ * `CORTE_FXAA_NITIDEZ` e o RCAS (4 leituras) fica no lugar do FXAA (9).
  *
  * Força: `?nitidez=` de 0 a 1 (1 = o RCAS cheio, 0 stop do FSR). `?nitidez=0`
  * e `OTIM.nitidezFinal` desligada dão o quadro de antes (com o FXAA).
@@ -28,8 +28,8 @@ export const NITIDEZ_PADRAO = 1;
 
 /**
  * Densidade (pixels de desenho por pixel CSS) a partir da qual o FXAA sai com a
- * nitidez ligada (era 2, D-L9): a ALTA em 720p (1,75 no S24) fica sem ele,
- * como a 822p de antes; MÉDIA (1,5) e BAIXA seguem como estão.
+ * nitidez ligada e o botão FXAA NA ALTA desligado: a ALTA em 720p (1,75 no S24)
+ * fica sem ele e a MÉDIA (1,5) não muda. Com o botão ligado (o padrão), o corte é 2.
  */
 export const CORTE_FXAA_NITIDEZ = 1.7;
 

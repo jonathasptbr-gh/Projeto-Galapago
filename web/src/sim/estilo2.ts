@@ -1,15 +1,13 @@
 /**
- * ESTILO2 (estudo do operador, 2026-12-16; `docs/ESTUDO-ESTILO2.md`) — lógica
- * pura, sem DOM nem `three`. Ficou o xBR, base do modo Artístico; a aquarela
- * e o chão pintado foram descartados pelo operador no mesmo dia e o código
- * deles saiu. Atrás do parâmetro de endereço `?estilo2=`; sem ele nada muda
- * no jogo.
+ * ESTILO2: os nomes dos estilos do passe final e os números da pintura —
+ * lógica pura, sem DOM nem `three`. `?estilo2=` força um estilo; sem ele, o
+ * MODO escolhe (`main.ts`): ARTÍSTICO → `pintura`, NATURAL → `normal`.
  *
  * - `xbr`: o Pixel 1/3 com a ampliação xBR (nível 2) no lugar da crua;
- * - `pintura` (AC11a, `docs/ESTUDO-ARTISTICO.md`): o xBR sobre a cena
- *   pintada em 1/3 — manchas chapadas, poucos tons, sombra fria e luz
- *   dourada, o longe em faixas mais claras (`estilo_pintura.ts`);
- * - `normal`: o quadro de sempre (para comparar na mesma página).
+ * - `pintura` (AC11a): o xBR sobre a cena pintada em 1/3 — manchas chapadas,
+ *   poucos tons, sombra fria e luz dourada, o longe em faixas mais claras
+ *   (`estilo_pintura.ts`);
+ * - `normal`: o quadro sem estilo.
  */
 
 export type NomeEstilo2 = 'normal' | 'xbr' | 'pintura';
@@ -17,8 +15,8 @@ export type NomeEstilo2 = 'normal' | 'xbr' | 'pintura';
 export const ESTILOS2: readonly NomeEstilo2[] = ['normal', 'xbr', 'pintura'];
 
 /**
- * O estilo pedido no endereço. `null` sem o parâmetro (o jogo de sempre);
- * valor desconhecido vale `normal` (o estudo ligado, para trocar na página).
+ * O estilo pedido no endereço. `null` sem o parâmetro (o MODO escolhe);
+ * valor desconhecido vale `normal`.
  */
 export function estilo2DaUrl(busca: string): NomeEstilo2 | null {
   const v = new URLSearchParams(busca).get('estilo2');

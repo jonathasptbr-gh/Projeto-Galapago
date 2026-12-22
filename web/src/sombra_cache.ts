@@ -28,7 +28,7 @@ import * as THREE from 'three';
  * - algum uniforme vigiado da profundidade cruzou um limiar (C3, `uQuedaT3`);
  * - o sol está baixo (amanhecer, entardecer) ou andou além da tolerância:
  *   a sombra do topo mais alto da região sobre o chão mais baixo visto andaria
- *   mais de 0,5 px do buffer (P1);
+ *   mais que `AJUSTE_CACHE.atrasoMaxPx` (px do buffer; P1);
  * - a vista saiu da região do cache (planos com folga, caixa do mapa) ou o
  *   chão visto desceu abaixo do chão do redesenho (L3.1);
  * - a assinatura da cena na região mudou (comparação exata, abaixo);

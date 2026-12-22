@@ -35,10 +35,10 @@ import * as THREE from 'three';
 export const ATRIBUTOS_COMPACTOS = {
   ligado: true,
   /**
-   * B53 (S24, Adreno 750, 2026-12-18): com a copa T3 compacta, árvores de
-   * várias espécies apareciam só com os galhos no aparelho (no SwiftShader,
-   * certas); com ATRIBUTOS COMPACTOS desligado o operador não achou mais
-   * nenhuma. A copa T3 (em pé, deitada e a forma simples da sombra) fica em
+   * B53 (S24, Adreno 750): árvores só com os galhos no aparelho (no
+   * SwiftShader, certas). O S24 da 0.1.213 viu o defeito com esta chave ligada
+   * e desligada: o formato compacto não é a causa, e o padrão espera ela
+   * aparecer. A copa T3 (em pé, deitada e a forma simples da sombra) fica em
    * Float32 por padrão (~84 mil vértices × 36 B ≈ +3 MB, mais as gêmeas
    * indexadas); o resto segue compacto. Ligada: o caminho de antes (botão
    * COPA T3 COMPACTA, recarrega).

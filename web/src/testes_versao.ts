@@ -92,7 +92,7 @@ export interface TesteLigaDesliga {
 /** Os liga/desliga vigentes (a nitidez, que tem 5 forças, fica à parte). */
 export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
   {
-    // AC4: com a nitidez a ALTA em 720p fica sem FXAA; ligado, o corte volta a 2 (D-L9).
+    // AC4: ligado (o padrão), a ALTA em 720p tem FXAA e nitidez; desligado, só a nitidez.
     botao: 'testeFxaa', nome: 'FXAA NA ALTA', param: 'fxaaAlta', chave: 'galapago-teste-fxaa-alta',
     ler: (a) => a.fxaaForcado, escrever: (a, on) => { a.fxaaForcado = on; },
     sim: 'LIGADO', nao: 'DESLIGADO',

@@ -1,9 +1,9 @@
 /**
- * ESTILO2 (estudo do operador, 2026-12-16; `docs/ESTUDO-ESTILO2.md`): o xBR,
- * atrás de `?estilo2=xbr`, base do modo Artístico, e a pintura dele (AC11a,
- * `?estilo2=pintura`, `estilo_pintura.ts`). Sem o parâmetro
- * este módulo nem é criado (`main.ts`): o quadro é o de sempre. A aquarela e
- * o chão pintado do estudo foram descartados pelo operador e o código saiu.
+ * ESTILO2: o passe final do modo ARTÍSTICO. O módulo é sempre criado
+ * (`main.ts`) e o MODO escolhe: ARTÍSTICO usa a pintura (AC11a,
+ * `estilo_pintura.ts`), NATURAL o quadro normal. `?estilo2=xbr`, `pintura` ou
+ * `normal` força o estilo e vence o MODO; o `xbr` (a base da pintura) só
+ * aparece por ele.
  *
  * O Pixel 1/3 da opção IMAGEM (a mesma câmera em degraus, travada na grade)
  * com a ampliação **xBR nível 2** (Hyllian) no lugar da crua. Escolhida contra
@@ -19,7 +19,7 @@ import { ESCALA_PIXEL } from './sim/imagem';
 import { estilo2DaUrl, pinturaDaUrl, type NomeEstilo2 } from './sim/estilo2';
 import { GanchoPintura } from './estilo_pintura';
 
-/** O estilo do endereço; `null` = o jogo de sempre. */
+/** O estilo do endereço; `null` = quem escolhe é o MODO. */
 export const ESTILO2_INICIAL = estilo2DaUrl(typeof location !== 'undefined' ? location.search : '');
 
 /** Troca exata de uma ocorrência (o trecho do shader mudou → erro claro). */
@@ -119,7 +119,7 @@ export function fragmentoXbr(base: string): string {
           vec3 col = xbr(texelCont);`);
 }
 
-/** O estudo ligado: troca de estilo na hora (`__GALAPAGO__.estilo2.usar`). */
+/** Troca de estilo na hora (o MODO, o endereço e `__GALAPAGO__.estilo2.usar`). */
 export class Estilo2 {
   nome: NomeEstilo2 = 'normal';
   private xbr: GanchoPixel | null = null;

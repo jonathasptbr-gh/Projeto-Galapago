@@ -158,7 +158,7 @@ export const OTIM = {
    */
   cartaoAjustado: true,
   /**
-   * AC7b: o cartão de ramo e o billboard do miolo das copas T3 viram o
+   * AC7b [reserva]: o cartão de ramo e o billboard do miolo das copas T3 viram o
    * polígono ajustado ao alfa da célula (`flora_t3.json` › `contornos`,
    * `copa_t3_view.ajustarCartoesT3`): ramo 4 vértices e 2 triângulos no lugar
    * de 3 e 1, com 79 % da área; tufo 6 e 4 no lugar de 4 e 2, com 84 %. A

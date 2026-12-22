@@ -40,8 +40,8 @@ export const CAIXA_ANTIGA = { meiaX: 34, meiaY: 46 } as const;
  * abaixo. Medido (SwiftShader, semente 42, mata e campo): o topo de quem
  * projeta fica até ~20 u acima do foco (`faixaY` do registro, que soma a
  * margem de 3 u); o chão visto, ~1,5 u abaixo no plano (12 cobre vales). Na
- * vista íntima (6, −32°) a copa de 20 u na borda de baixo da tela fica a
- * ~37 u do foco: é ela, e não a altura máxima, que dimensiona a caixa.
+ * vista íntima (6, −23°) a copa de 20 u na borda de baixo da tela fica a
+ * ~55 u do foco: é ela, e não a altura máxima, que dimensiona a caixa.
  */
 export const ALTURA_ACIMA = 20;
 export const ALTURA_ABAIXO = 12;
@@ -88,8 +88,9 @@ export function meiaCaixaDaVista(
  * `controls`) pede um mapa de ~35,7 M texels; a ponta longe da pinça, ~15 M.
  * Uma caixa só para a faixa toda faria todo zoom pagar a íntima. Então a caixa
  * é a da faixa em uso: `longe` cobre as alturas de 14 a 18,75 (a de partida),
- * `perto` de 6 a 15. A troca solta o mapa (um passe de sombra refeito), e a
- * folga entre 14 e 15 evita trocar de novo a cada vaivém da pinça perto de 14.
+ * `perto` de 6 a 15. A troca aponta o mapa para o guardado da outra faixa
+ * (`aplicarCaixaSombra`) e o redesenha; a folga entre 14 e 15 evita trocar de
+ * novo a cada vaivém da pinça perto de 14.
  */
 export type FaixaSombra = 'perto' | 'longe';
 export const FAIXAS_SOMBRA: Readonly<Record<FaixaSombra, readonly [number, number]>> = {

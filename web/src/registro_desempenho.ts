@@ -1045,7 +1045,6 @@ export class RegistroDesempenho {
     return n;
   }
 
-  /** Mediana e p5 dos intervalos no anel (o vsync estimado). */
   /**
    * Lote 12: o ritmo do rAF numa janela curta (`janelaMs`, padrão 3 s): média,
    * percentis e quantos intervalos (ms entre carimbos do rAF). Separa um teto
@@ -1075,6 +1074,7 @@ export class RegistroDesempenho {
     };
   }
 
+  /** Mediana e p5 dos intervalos no anel (o vsync estimado). */
   intervalos(tMs: number): { mediana: number; p5: number } {
     let n = 0;
     for (let i = 0; i < this.nAnel; i++) {

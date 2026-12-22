@@ -586,9 +586,10 @@ ${GLSL_NITIDEZ}
   /**
    * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou
    * mais por pixel CSS — o serrilhado nessa densidade some no celular. AC4:
-   * com a nitidez ligada, o corte desce a 1,7 (a ALTA travada em 720p desenha
-   * 1,75 no S24): o FXAA amolecia a imagem que a 822p de antes, sem ele, não
-   * tinha. Chamado a cada quadro (o TESTE DE GPU troca a chave no meio).
+   * com a nitidez ligada e o botão FXAA NA ALTA desligado, o corte desce a 1,7
+   * e a ALTA em 720p (1,75 no S24) fica sem ele; no padrão (`fxaaForcado`) o
+   * corte é 2 e ela tem FXAA e RCAS. Chamado a cada quadro (o TESTE DE GPU
+   * troca a chave no meio).
    */
   private atualizarFxaa(): void {
     const densidade = this.dpr * (this.scale / 100);

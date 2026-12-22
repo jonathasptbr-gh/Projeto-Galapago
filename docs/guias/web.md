@@ -494,10 +494,9 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   qualquer sol; o mapa mantém o texel de antes (68/4096 u em x, 92/4096 u em
   y: o mesmo desfoque e o mesmo encaixe em u) e é refeito quando o aspecto
   muda (giro do aparelho, janela). Quem dimensiona é a **vista íntima** (6,
-  −32°): a copa de ~20 u acima do foco na borda de baixo da tela fica a ~37 u
-  dele, além dos ±34 u de antes. Caixa ALTA: retrato 76,5 × 87,7 u, mapa
-  4608 × 3904; paisagem 1,78: 77,6 × 87,7 u, 4672 × 3904 (antes 68 × 92 u,
-  4096²). Medido (SwiftShader, campo e mata, zoom 6 e 18,75, 4 giros, 12 h e
+  −23°): a copa de ~20 u acima do foco na borda de baixo da tela fica a ~55 u
+  dele, além dos ±34 u de antes (68 × 92 u, 4096²); o tamanho do mapa de cada
+  faixa de zoom está abaixo. Medido com a íntima ainda a −32° (SwiftShader, campo e mata, zoom 6 e 18,75, 4 giros, 12 h e
   17 h): a folga entre a região lida (topo de quem projeta + a margem de 3 u
   do corte) e a borda foi de −8,3 u (caixa de antes) para −4,4 u — o que
   falta é a margem de 3 u na vista deitada: o topo real cabe. Prova de imagem
