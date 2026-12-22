@@ -327,7 +327,7 @@ transformed = cenaP;`);
 export function orientacaoDoEsquilo(s: Ser, t: number): { rumo: number; incl: number; noTronco: boolean; desce: boolean } {
   const noTronco = s.estado === 'no_tronco' || s.sobe > 0;
   if (noTronco) {
-    const desce = s.saindo || (s.estado === 'livre' && s.sobe > 0);
+    const desce = s.saindo || s.recua || (s.estado === 'livre' && s.sobe > 0);
     return desce ? { rumo: s.ang, incl: -Math.PI / 2, noTronco, desce } : { rumo: s.ang + Math.PI, incl: Math.PI / 2, noTronco, desce };
   }
   let rumo: number;
@@ -731,7 +731,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     e.rumo = virarPara(e.rumo, or.rumo, dt, 0.09);
     e.incl += (or.incl - e.incl) * (1 - Math.exp(-dt / 0.08));
     // R25: entrando, segue a subida pela casca e o buraco engole a cabeça, o corpo e a cauda; saindo, o contrário.
-    const h = s.toca > 0 ? s.sobe + s.toca * (s.trG - s.sobe + k * (s.saindo ? PASSA_BOCA.sai : PASSA_BOCA.entra)) : s.sobe;
+    const h = s.toca > 0 ? s.sobe + s.toca * (s.trG - s.sobe + k * (or.desce ? PASSA_BOCA.sai : PASSA_BOCA.entra)) : s.sobe;
     const naBoca = or.noTronco && s.buraco > 0.01 ? (s.trG - h) / k - PASSA_BOCA.meio : NaN;
     const boca = Number.isNaN(naBoca) ? 0 : or.desce ? -naBoca - BOCA_LADO : naBoca + BOCA_LADO;
     const v = dt > 0 ? Math.min(4, Math.hypot(s.x - e.x, s.z - e.z, h - e.h) / dt) : 0;

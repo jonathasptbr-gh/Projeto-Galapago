@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { geometriaDasFormas, materialDasFormas, poseDoPassaro } from '../src/microfauna_view';
+import { criarMicrofaunaView, geometriaDasFormas, materialDasFormas, poseDoPassaro, type MundoMicroView } from '../src/microfauna_view';
 import { compilar } from './apoio/shader';
 import { Glsl, trecho } from './apoio/glsl';
 
@@ -62,6 +63,38 @@ describe('R28 — a asa do pássaro', () => {
     expect(desce.n).toBeGreaterThan(5);
     expect(sobe.n).toBeGreaterThan(5);
     expect(sobe.env / sobe.n).toBeLessThan((desce.env / desce.n) * 0.95);
+  });
+
+  it('a asa se desdobra e se recolhe aos poucos quando ele levanta voo e pousa', () => {
+    const cena = new THREE.Scene(), v = criarMicrofaunaView(cena, 42);
+    const mundo = { prof: () => 0, bioma: () => 'planicie', junco: () => null, altura: () => 0 } as MundoMicroView;
+    v.chamar(0, 0, mundo);
+    const id = [...v.sim.bichos.values()].find((b) => b.esp === 'passaro' && b.teste)!.id;
+    const malha = cena.getObjectByName('microfauna-formas') as THREE.InstancedMesh, pose = malha.geometry.getAttribute('aPose');
+    const asas: number[] = [];
+    const quadro = (abala: boolean): void => {
+      const b = v.sim.bichos.get(id)!;
+      v.quadro(1 / 60, { x: 9, z: 9, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false }, { estacao: 0, noite: false, dias: 0, come: () => false, comFome: true },
+        mundo, null, { abalos: abala ? [{ tipo: 'agua', x: b.x - 1, z: b.z }] : [] });
+      for (const k of v.sim.bichos.keys()) if (k !== id) v.sim.bichos.delete(k);
+      // (no quadro em que o anel se refaz há outros pássaros: o de teste é o mais perto de onde a sim o tem)
+      const mat = new THREE.Matrix4();
+      let asa = NaN, dMin = Infinity;
+      for (let i = 0; i < malha.count; i++) {
+        if (pose.getX(i) !== 1) continue;
+        malha.getMatrixAt(i, mat);
+        const d = Math.hypot(mat.elements[12] - b.x, mat.elements[14] - b.z);
+        if (d < dMin) [dMin, asa] = [d, pose.getY(i)];
+      }
+      asas.push(asa);
+    };
+    for (let k = 0; k < 5; k++) quadro(false);
+    asas.length = 0;
+    quadro(true);
+    for (let k = 0; k < 300; k++) quadro(false);
+    expect(Math.max(...asas)).toBeGreaterThan(0.95);
+    expect(asas.at(-1)).toBeLessThan(0.8);
+    for (let k = 1; k < asas.length; k++) expect(Math.abs(asas[k] - asas[k - 1])).toBeLessThan(0.4);
   });
 
   it('fechada, a asa encosta no flanco e a ponta fica sobre a base da cauda', () => {

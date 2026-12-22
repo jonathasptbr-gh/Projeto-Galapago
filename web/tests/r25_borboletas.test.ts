@@ -52,6 +52,30 @@ describe('R25 — as borboletas', () => {
     expect(lugaresJunta).toBeLessThan(lugaresSolta * 0.45);
   });
 
+  it('na virada da estação elas voam para as flores novas, sem salto', () => {
+    for (const s of [42, 7, 1]) {
+      const c = montar(s, s * 13, s % 40), antes = new Map<Ser, [number, number]>();
+      const longe = { x: s * 13, z: s % 40, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
+      let trocaram = 0;
+      for (let t = 0; t < 40; t += 0.1) {
+        c.passo(0.1, longe, { posicao: Math.min(1.5, t / 10), noite: false }, mundo);
+        for (const b of borboletas(c)) {
+          const a = antes.get(b);
+          if (a) {
+            const d = Math.hypot(b.casaX - a[0], b.casaZ - a[1]);
+            expect(d).toBeLessThan(0.1);
+            if (d > 0) trocaram++;
+          }
+          antes.set(b, [b.casaX, b.casaZ]);
+        }
+      }
+      expect(trocaram).toBeGreaterThan(0);
+      const flores = c.plantas.filter((p) => p.flor), bs = borboletas(c).filter((b) => !b.embora);
+      const fora = bs.filter((b) => Math.min(...flores.map((f) => Math.hypot(f.x - b.casaX, f.z - b.casaZ))) > 0.25);
+      expect(fora.length, `semente ${s}`).toBe(0);
+    }
+  });
+
   it('LEVAR ÀS BORBOLETAS acha um grupo, com ela no seco a 4 m', () => {
     for (const s of SEMENTES) {
       const r = lugarDaCena(s, 'borboleta', s * 13, s % 40, mundo, dia)!;

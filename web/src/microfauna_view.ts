@@ -1176,8 +1176,9 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             };
             peixes.set(b.id, v);
           }
-          // (o que surge noutro lugar, sem caminho pela água, não o atravessa apagado)
-          if (v.alfa <= 0 && Math.hypot(px - v.x, pz - v.z) > 1.5) {
+          // (o que surge noutro lugar, sem caminho pela água, não o atravessa: nem apagado, nem pelo seco de onde a água saiu)
+          if (Math.hypot(px - v.x, pz - v.z) > 1.5 && (v.alfa <= 0 || m.prof(v.x, v.z) <= 0.03)) {
+            v.alfa = 0;
             v.x = px;
             v.z = pz;
             v.vx = v.vz = 0;

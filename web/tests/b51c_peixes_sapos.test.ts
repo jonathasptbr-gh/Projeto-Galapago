@@ -94,7 +94,7 @@ describe('B51c — o nado sem cortes', () => {
     v.quadro(1 / 60, parada, ctx, m, null, { abalos: peixes.map((p) => ({ tipo: 'bote' as const, x: p.x, z: p.z })) });
     // (ela no ar: ninguém se sente seguro para voltar)
     const alfas: number[] = [];
-    for (let k = 0; k < 420; k++) {
+    for (let k = 0; k < 600; k++) {
       v.quadro(1 / 60, { ...parada, noAr: true }, ctx, m, null);
       alfas.push(alfaDoPeixe());
     }

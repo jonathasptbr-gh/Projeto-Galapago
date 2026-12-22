@@ -78,6 +78,8 @@ describe('R25 — o peixe foge para longe, até um feixe de juncos', () => {
     expect(fim(f.rota).x).toBeGreaterThan(8);
     expect(m.prof(fim(f.rota).x, 0)).toBeGreaterThan(0.85);
     expect(temFeixe(m, 2, 0)).toBe(false);
+    // O cardume se espalha também ali.
+    expect(new Set([0, 0.3, 0.6, 0.9].map((fase) => JSON.stringify(fim(escolherFuga(lido(m, 2, 0), m, de, { x: 0, z: 0 }, fase, D).rota)))).size).toBeGreaterThan(1);
   });
 
   it('a água que secou depois da leitura fecha o caminho', () => {
@@ -179,6 +181,73 @@ describe('R25 — a ida e a volta', () => {
     expect(sumiu).toBe(true);
     expect(Math.abs(some!.x - 9)).toBeLessThan(0.4 + NADO.dentroM + 0.1);
     expect(some!.y).toBeLessThan(cheio.y - 0.15);
+  });
+});
+
+describe('R25 — os casos vizinhos da fuga', () => {
+  const calmo = (x: number, z: number): JogadorMicro => ela(x, z, { movendo: false });
+
+  it('vários cardumes assustados antes de a água estar lida: ninguém some em água aberta', () => {
+    const casas = [[2, 0], [3, 14], [2, -15]], m = comJuncos((x) => (x < 0 ? 0 : 0.4), [...feixe(10, 1), ...feixe(10, 14), ...feixe(10, -14)]);
+    const mf = new Microfauna(42);
+    mf.chamar(2, 0, { ...m, prof: () => 0.3 });
+    const modelo = mf.bichos.get('teste:peixe')!;
+    mf.bichos.clear();
+    const peixes = casas.map(([x, z], k) => ({ ...modelo, id: `teste:peixe${k}`, x, z, casaX: x, casaZ: z }) as Bicho);
+    for (const p of peixes) mf.bichos.set(p.id, p);
+    for (const p of peixes) mf.abalo({ tipo: 'cratera', x: p.x - 1, z: p.z }, calmo(-6, 0), ctx, m, []);
+    for (let t = 0; t < 8; t += DT) {
+      mf.passo(DT, calmo(-6, 0), ctx, m, null);
+      for (const id of mf.bichos.keys()) if (!id.startsWith('teste:peixe')) mf.bichos.delete(id);
+      for (const p of peixes) if (p.estado === 'escondido') expect(Math.min(...[1, 14, -14].map((z) => Math.hypot(p.x - 10, p.z - z))), p.id).toBeLessThan(0.5);
+    }
+    expect(peixes.every((p) => p.estado === 'escondido')).toBe(true);
+  });
+
+  it('ela entra no caminho: ele escolhe outro, sem passar por ela', () => {
+    const { mf, b, so } = sozinho(1, 0), m = comJuncos((x) => (x < 0 ? 0 : 0.4), [...feixe(12, 0), ...feixe(5, 10)]);
+    for (let t = 0; t < 2; t += DT) { mf.passo(DT, calmo(-8, 0), ctx, m, null); so(); }
+    mf.abalo({ tipo: 'pouso', x: 0, z: -1 }, calmo(-8, 0), ctx, m, []);
+    const alvo = { x: b.refX, z: b.refZ }, meio = { x: (1 + alvo.x) / 2, z: alvo.z / 2 };
+    let perto = Infinity;
+    for (let t = 0; t < 8 && b.estado !== 'escondido'; t += DT) {
+      mf.passo(DT, calmo(meio.x, meio.z), ctx, m, null);
+      so();
+      perto = Math.min(perto, Math.hypot(b.x - meio.x, b.z - meio.z));
+    }
+    expect(b.estado).toBe('escondido');
+    expect(perto).toBeGreaterThan(0.7);
+    expect(Math.min(Math.hypot(b.x - 12, b.z), Math.hypot(b.x - 5, b.z - 10))).toBeLessThan(0.5);
+  });
+
+  it('a água seca no meio da fuga ou da volta: ele vai a outro esconderijo, e sempre acaba em casa', () => {
+    let seco = false;
+    const m = comJuncos((x) => (x < 0 || (seco && x > 5.5 && x < 7.5) ? 0 : 0.4), [...feixe(10, 0), ...feixe(3, 10)]);
+    const { mf, b, so } = sozinho(2, 0), muda = mf as unknown as { aguaDaFugaMudou(x: number, z: number, m: MundoMicro): void };
+    const rodar = (s: number, j: JogadorMicro, ate = ''): void => { for (let t = 0; t < s && b.estado !== ate; t += DT) { mf.passo(DT, j, ctx, m, null); so(); } };
+    rodar(2, calmo(-8, 0));
+    mf.abalo({ tipo: 'pouso', x: 1, z: -1 }, calmo(-8, 0), ctx, m, []);
+    expect(b.refX).toBeGreaterThan(9);
+    rodar(0.3, calmo(-8, 0));
+    seco = true;
+    muda.aguaDaFugaMudou(6.5, 0, m);
+    expect(b.estado).toBe('fugindo');
+    rodar(8, calmo(-8, 0), 'escondido');
+    expect(Math.hypot(b.x - 3, b.z - 10)).toBeLessThan(0.5);
+    // A volta cortada: mergulha ali e reaparece em casa.
+    seco = false;
+    muda.aguaDaFugaMudou(6.5, 0, m);
+    b.x = 10;
+    b.z = 0;
+    b.estado = 'escondido';
+    rodar(40, ela(-16, 0), 'livre');
+    expect(b.rota).not.toBeNull();
+    seco = true;
+    muda.aguaDaFugaMudou(6.5, 0, m);
+    expect(b.estado).toBe('escondido');
+    rodar(40, ela(-16, 0), 'livre');
+    rodar(20, ela(-16, 0));
+    expect(Math.hypot(b.x - 2, b.z)).toBeLessThan(0.01);
   });
 });
 
