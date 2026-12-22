@@ -24,6 +24,7 @@ import { Afinidade, Recusas, decidirApagar, decidirIda, decidirMordida, forcaIns
 import type { VidaSobrevivencia } from './sim/salvar_vida';
 import { CicloDeVida, TRACOS, fatoresDoCiclo, habilidadesLiberadas, nomeDoTraco, textoDaVivencia, textoDoEfeito, type Opcao, type TrocaDeLua } from './sim/fases';
 import type { Corpo } from './sim/corpo';
+import { clamp01 } from './sim/rng';
 import { CHAVE_DIETA, NOME_DIETA, NOME_ITEM, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta, type ItemEscada } from './sim/dieta';
 import type { EspecieMicro } from './sim/microfauna';
 import { decidirDormir, passoMolhado, podeDormirPorToque, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from './sim/frio_sono';
@@ -926,7 +927,7 @@ export function criarSobrevivencia(opts: {
       ciclo.importar(v.ciclo);
       painelLua = null;
       aplicarCiclo();
-      afinidade.valor = Math.min(1, Math.max(0, v.afinidade));
+      afinidade.valor = clamp01(v.afinidade);
       afinidadeAntes = afinidade.valor;
       recusas.importar(v.recusas);
       dormindo = v.dormindo || nec.apagada;

@@ -1,4 +1,5 @@
 import { PainelOpcoes } from './painel_opcoes';
+import { clamp, clamp01 } from './sim/rng';
 import { GESTO_DA_HABILIDADE, HABILIDADES_GESTO, type Habilidade, type Seletor } from './sim/marca';
 
 /** E2b: botão e nome de cada habilidade do seletor. */
@@ -119,7 +120,7 @@ export class Hud {
   }
 
   setVelocidade(v: number): void {
-    const valor = Math.max(1, Math.min(1000, v));
+    const valor = clamp(v, 1, 1000);
     this.velocidadeValorEl.textContent = `${valor % 1 === 0 ? valor : valor.toFixed(1)}×`;
     const pos = Math.round((100 * Math.log10(valor)) / 3);
     if (this.velocidadeEl.value !== String(pos)) this.velocidadeEl.value = String(pos);
@@ -168,7 +169,7 @@ export class Hud {
   }
 
   setEnergia(v: number): void {
-    this.energyEl.style.width = `${Math.max(0, Math.min(1, v)) * 100}%`;
+    this.energyEl.style.width = `${clamp01(v) * 100}%`;
     this.energyEl.style.background = v < 0.25 ? '#ef7c6a' : '#7ee06a';
   }
 
@@ -217,8 +218,8 @@ export class Hud {
 
 /** O slider trabalha em escala logarítmica: posição 0–100 → 1× a 1000×. */
 function velocidadeDoSlider(pos: number): number {
-  const bruto = Math.pow(10, (Math.max(0, Math.min(100, pos)) / 100) * 3);
+  const bruto = Math.pow(10, (clamp(pos, 0, 100) / 100) * 3);
   const arredondado =
     bruto < 10 ? Math.round(bruto * 10) / 10 : bruto < 100 ? Math.round(bruto) : Math.round(bruto / 5) * 5;
-  return Math.max(1, Math.min(1000, arredondado));
+  return clamp(arredondado, 1, 1000);
 }

@@ -31,6 +31,7 @@
  * relógio real. A mesma sequência de chamadas dá as mesmas pegadas.
  */
 
+import { numero, positivo } from './cfg';
 import { clamp01, smoothstep } from './rng';
 import { PROF_NADO } from './agua';
 
@@ -310,19 +311,18 @@ export class ToquePatas {
 
   constructor(cfg: ToqueCfg = {}) {
     const p = PADRAO_TOQUE;
-    const num = (v: number | undefined, r: number) => (typeof v === 'number' && Number.isFinite(v) ? v : r);
     const apoio = cfg.apoio && cfg.apoio.length === 4 && cfg.apoio.every(Number.isFinite) ? cfg.apoio : p.apoio;
     this.cfg = {
       apoio: [apoio[0], apoio[1], apoio[2], apoio[3]],
-      contato: Math.max(0, num(cfg.contato, p.contato)),
-      arma: Math.max(0, num(cfg.arma, p.arma)),
-      lenta: Math.max(0, num(cfg.lenta, p.lenta)),
-      lenta_min: Math.max(0, num(cfg.lenta_min, p.lenta_min)),
-      rapida: Math.max(0, num(cfg.rapida, p.rapida)),
-      pata: num(cfg.pata, p.pata) > 0 ? num(cfg.pata, p.pata) : p.pata,
-      perto: Math.max(0, num(cfg.perto, p.perto)),
-      trava_max: Math.max(0, num(cfg.trava_max, p.trava_max)),
-      solta: Math.max(0, num(cfg.solta, p.solta)),
+      contato: Math.max(0, numero(cfg.contato, p.contato)),
+      arma: Math.max(0, numero(cfg.arma, p.arma)),
+      lenta: Math.max(0, numero(cfg.lenta, p.lenta)),
+      lenta_min: Math.max(0, numero(cfg.lenta_min, p.lenta_min)),
+      rapida: Math.max(0, numero(cfg.rapida, p.rapida)),
+      pata: positivo(cfg.pata, p.pata),
+      perto: Math.max(0, numero(cfg.perto, p.perto)),
+      trava_max: Math.max(0, numero(cfg.trava_max, p.trava_max)),
+      solta: Math.max(0, numero(cfg.solta, p.solta)),
     };
   }
 
@@ -473,14 +473,13 @@ export class Pegadas {
 
   constructor(cfg: PegadasCfg = {}) {
     const p = PADRAO_PEGADAS;
-    const pos = (v: number | undefined, r: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : r);
     this.cfg = {
       lama_min: clamp01(cfg.lama_min ?? p.lama_min),
       funda_min: clamp01(cfg.funda_min ?? p.funda_min),
-      meia_vida_h: pos(cfg.meia_vida_h, p.meia_vida_h),
+      meia_vida_h: positivo(cfg.meia_vida_h, p.meia_vida_h),
       chuva_acelera: Math.max(0, cfg.chuva_acelera ?? p.chuva_acelera),
       some_abaixo: clamp01(cfg.some_abaixo ?? p.some_abaixo),
-      max: Math.max(1, Math.floor(pos(cfg.max, p.max))),
+      max: Math.max(1, Math.floor(positivo(cfg.max, p.max))),
     };
   }
 

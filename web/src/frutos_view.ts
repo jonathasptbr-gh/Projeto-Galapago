@@ -6,8 +6,8 @@
  * icosaedro de 20 triângulos por fruto. A cada passo do calendário
  * (`atualizarFrutos`, chamado pelo laço do jogo) as camadas vivas reescrevem
  * matrizes e cores só dos frutos visíveis (`preencherFrutos`), e a contagem
- * da instância encolhe para eles. O passo é de 1/8 de dia de jogo: com o
- * relógio em 1× isso é a cada 3 min; no acelerador do HUD, mais vezes.
+ * da instância encolhe para eles. O passo é de 1/8 de dia de jogo (~48 s
+ * reais no relógio 1×, com o dia de 386 s); no acelerador do HUD, mais vezes.
  *
  * Vento: o fruto no galho anda com a copa da árvore dele (a mesma conta
  * rígida da copa em `world.makeLeafMaterial`, pela base da árvore em
@@ -50,7 +50,7 @@ const GLSL_DESTAQUE_FRAGMENTO = `
   }`;
 
 /** Passo do calendário em que os frutos são reescritos (fração do ano). */
-const PASSO_ATUALIZACAO = 1 / (112 * 8);
+const PASSO_ATUALIZACAO = 1 / (DIAS_POR_ANO * 8);
 
 let geometriaBase: THREE.BufferGeometry | null = null;
 function geometriaFruto(): THREE.BufferGeometry {

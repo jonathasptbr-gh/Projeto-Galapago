@@ -32,6 +32,7 @@
  *   mudar o corpo.
  * - **A morte zera** idade, vivência, pesos e mudanças.
  */
+import { taxa } from './cfg';
 
 export type Traco = 'velocidade' | 'pulo' | 'frio' | 'dano';
 export const TRACOS: readonly Traco[] = ['velocidade', 'pulo', 'frio', 'dano'];
@@ -399,7 +400,7 @@ export class CicloDeVida {
   /** E5c: volta do save (o que falta ou não é número vira o começo). */
   importar(e: EstadoCiclo): void {
     this.zerar();
-    const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+    const num = (v: unknown): number => taxa(v, 0);
     const cont = (o: unknown): Contagem => {
       const r: Contagem = VAZIO();
       if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (k in this.defs.vivencias) r[k as Vivencia] = num(v);

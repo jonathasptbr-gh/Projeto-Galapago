@@ -56,7 +56,8 @@ export function criarQuedaDeFrutos(o: {
         if (rajada.idade >= SOPRO_VIDA || alcance > E3C.raio_sopro_m) rajada = null;
       }
       if (!pos) return;
-      // Peneira: só procura árvore quando corre (ou para rearmar a que ficou encostada).
+      // Procura em todo quadro: o `Esbarrao` precisa das encostadas também andando
+      // (para não disparar ao começar a correr encostada).
       const arvores = arvoresDeFrutoPerto(pos.x, pos.z, raioBusca);
       const novas = esb.passo(correndo, pos.x, pos.z, arvores);
       for (const a of novas) {
