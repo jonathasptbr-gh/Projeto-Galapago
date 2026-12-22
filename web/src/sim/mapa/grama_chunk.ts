@@ -36,9 +36,9 @@ import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
-import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, moitasDaMataDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
+import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, moitasDaMataDoRelevo } from './relevo';
 import { cartoesDaBeira, MOLHO_RAIO } from './beira_plantas';
-import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea } from './abrigo_junco';
+import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea, plantasDosPes } from './abrigo_junco';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
 import { ruidoValor } from './ruido';
 import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
@@ -573,9 +573,13 @@ export function gramaDosChunks(
   // raio do molho em volta (o molho do vizinho que entra no chunk); cada
   // cartão fica no chunk onde cai (`repartir`).
   const folga = MOLHO_RAIO * 1.5;
-  const areaBeira = [cx0 * TAMANHO_CHUNK - folga, cz0 * TAMANHO_CHUNK - folga, (cx1 + 1) * TAMANHO_CHUNK + folga, (cz1 + 1) * TAMANHO_CHUNK + folga] as const;
+  const area = [cx0 * TAMANHO_CHUNK, cz0 * TAMANHO_CHUNK, (cx1 + 1) * TAMANHO_CHUNK, (cz1 + 1) * TAMANHO_CHUNK] as const;
+  const areaBeira = [area[0] - folga, area[1] - folga, area[2] + folga, area[3] + folga] as const;
+  // As plantas de uma consulta só: a dos pés de junco (B40), que vai mais longe.
+  const longe = plantasDosPes(...area, semente, FAIXA_JUNCO.alcance);
+  const plantas = longe.filter((p) => p.x >= areaBeira[0] && p.x < areaBeira[2] && p.z >= areaBeira[1] && p.z < areaBeira[3]);
   // FL1c: e as moitas de esconder do meio da mata (os mesmos cartões da moita da beira).
-  const cartoesBeira = cartoesDaBeira([...plantasDaBeiraDoRelevo(...areaBeira, semente), ...moitasDaMataDoRelevo(...areaBeira, semente)]);
+  const cartoesBeira = cartoesDaBeira([...plantas, ...moitasDaMataDoRelevo(...areaBeira, semente)]);
   const lote = instanciarGrama(campos, superficieJson, {
     beira: cartoesBeira,
     alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
@@ -599,9 +603,7 @@ export function gramaDosChunks(
   if (estilo) for (const g of porChunk) estilizarLote(g.lote, estilo);
   // B40: a faixa do junco na água, com os pés até o alcance fora dos chunks
   // (a faixa do vizinho entra sem corte na divisa).
-  const pes = pesDeJuncoNaArea(
-    cx0 * TAMANHO_CHUNK, cz0 * TAMANHO_CHUNK, (cx1 + 1) * TAMANHO_CHUNK, (cz1 + 1) * TAMANHO_CHUNK, semente, FAIXA_JUNCO.alcance,
-  );
+  const pes = pesDeJuncoNaArea(...area, semente, FAIXA_JUNCO.alcance, longe);
   if (pes.length) {
     for (const g of porChunk) {
       const f = faixaDoJuncoNoChunk(g.cx, g.cz, semente, pes);
@@ -653,9 +655,18 @@ export function repartir(
   chunks: ReadonlyArray<readonly [number, number]>,
   crateras: readonly EdicaoRelevo[] = [],
 ): GramaChunk[] {
-  const indice = new Map<string, number>();
-  chunks.forEach(([cx, cz], i) => indice.set(`${cx},${cz}`, i));
   const n = chunks.length;
+  // O índice de cada chunk pedido no retângulo que envolve todos (-1: não pedido).
+  let cx0 = Infinity, cz0 = Infinity, cx1 = -Infinity, cz1 = -Infinity;
+  for (const [cx, cz] of chunks) {
+    cx0 = Math.min(cx0, cx);
+    cz0 = Math.min(cz0, cz);
+    cx1 = Math.max(cx1, cx);
+    cz1 = Math.max(cz1, cz);
+  }
+  const nx = n ? cx1 - cx0 + 1 : 0;
+  const indice = new Int32Array(n ? nx * (cz1 - cz0 + 1) : 0).fill(-1);
+  chunks.forEach(([cx, cz], i) => { indice[(cz - cz0) * nx + cx - cx0] = i; });
   const NT = TRECHOS_GRAMA;
   const { colunas, lado } = lote.baldes;
   if (lado < TAMANHO_CHUNK) throw new Error(`repartir: balde do lote (${lado}) menor que o chunk`);
@@ -681,11 +692,11 @@ export function repartir(
       const z = cm.matrizes[i * 16 + 14];
       const cx = Math.floor(Math.floor(x) / TAMANHO_CHUNK);
       const cz = Math.floor(Math.floor(z) / TAMANHO_CHUNK);
-      let k = indice.get(`${cx},${cz}`);
-      if (k !== undefined && crateras.length && fundoDeCratera(crateras, x, z)) k = undefined;
-      dono[li][i] = k ?? -1;
+      let k = cx >= cx0 && cx <= cx1 && cz >= cz0 && cz <= cz1 ? indice[(cz - cz0) * nx + cx - cx0] : -1;
+      if (k >= 0 && crateras.length && fundoDeCratera(crateras, x, z)) k = -1;
+      dono[li][i] = k;
       baldeLote[li][i] = b;
-      if (k === undefined) continue;
+      if (k < 0) continue;
       minCol[k] = Math.min(minCol[k], b % colunas);
       minLin[k] = Math.min(minLin[k], Math.floor(b / colunas));
     }
@@ -748,8 +759,9 @@ export function repartir(
       if (v < 0) continue;
       const k = (v / NT) | 0;
       const destino = cursor[v]++;
-      if (cm.extra) e[k].set(cm.extra.subarray(i * 4, i * 4 + 4), destino * 4);
-      m[k].set(cm.matrizes.subarray(i * 16, i * 16 + 16), destino * 16);
+      if (cm.extra) for (let q = 0; q < 4; q++) e[k][destino * 4 + q] = cm.extra[i * 4 + q];
+      const mk = m[k];
+      for (let q = 0; q < 16; q++) mk[destino * 16 + q] = cm.matrizes[i * 16 + q];
     }
     return { m, n: totais, e, cortes };
   };

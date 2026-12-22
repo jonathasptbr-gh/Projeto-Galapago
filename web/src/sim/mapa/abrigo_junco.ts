@@ -13,7 +13,7 @@
  * a escuridão (1 no pé, 0 em `largura`) é feita no shader da faixa.
  */
 import { TAMANHO_CHUNK } from './campo';
-import { CARTAO_JUNCO, cartoesDaBeira, type CartaoBeira } from './beira_plantas';
+import { CARTAO_JUNCO, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { aguaComBordaEm, alturaProcedural, plantasDaBeiraDoRelevo } from './relevo';
 
 export const FAIXA_JUNCO = {
@@ -67,11 +67,19 @@ export function pesDeJunco(cartoes: readonly CartaoBeira[]): PeJunco[] {
   return out;
 }
 
-/** Os pés de junco com o pé até `folga` u fora do retângulo. */
-export function pesDeJuncoNaArea(x0: number, z0: number, x1: number, z1: number, semente: number, folga: number): PeJunco[] {
+/** As plantas da beira de que `pesDeJuncoNaArea` precisa para o retângulo com a `folga`. */
+export function plantasDosPes(x0: number, z0: number, x1: number, z1: number, semente: number, folga: number): PlantaBeira[] {
   // O molho abre até ~0,5 u do ponto da planta: a busca das plantas vai um pouco além.
   const f = folga + 0.8;
-  return pesDeJunco(cartoesDaBeira(plantasDaBeiraDoRelevo(x0 - f, z0 - f, x1 + f, z1 + f, semente)))
+  return plantasDaBeiraDoRelevo(x0 - f, z0 - f, x1 + f, z1 + f, semente);
+}
+
+/** Os pés de junco com o pé até `folga` u fora do retângulo (`plantas`: as de `plantasDosPes`, se já lidas). */
+export function pesDeJuncoNaArea(
+  x0: number, z0: number, x1: number, z1: number, semente: number, folga: number,
+  plantas: readonly PlantaBeira[] = plantasDosPes(x0, z0, x1, z1, semente, folga),
+): PeJunco[] {
+  return pesDeJunco(cartoesDaBeira(plantas))
     .filter((p) => p.x >= x0 - folga && p.x <= x1 + folga && p.z >= z0 - folga && p.z <= z1 + folga);
 }
 
