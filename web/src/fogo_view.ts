@@ -12,7 +12,8 @@
  * 3. **Flora:** a árvore que queima perde a copa (encolhe até sumir, escurece
  *    enquanto arde) e o tronco fica carbonizado; o sub-bosque encolhe com o
  *    arbusto. Volta com a rebrota. Mexe só nas matrizes/cores de instância dos
- *    `InstancedMesh` da flora (nome `flora:*`), guardando as originais.
+ *    `InstancedMesh` da flora (nome `flora:*`), guardando as originais, e só
+ *    sobe à GPU o buffer da malha em que uma célula mudou.
  */
 
 import * as THREE from 'three';
@@ -62,10 +63,35 @@ interface Original {
   cor: THREE.Color;
 }
 
+/** O que o fogo mostra de uma célula na flora: o que resta da copa e do arbusto (0..1). */
+interface EstadoCelula {
+  copa: number;
+  arbusto: number;
+  queimando: boolean;
+  carbonizado: boolean;
+}
+
+/** Como a instância aparece: a escala e o tom sobre a original. */
+interface Aparencia {
+  s: number;
+  tom: number;
+}
+const INTEIRA: Aparencia = { s: 1, tom: 1 };
+
+/**
+ * Quanto a escala pode se afastar da desenhada antes de a malha subir de novo:
+ * a rebrota anda um fio por vez, e isto é no máximo ~meio pixel na câmera mais
+ * próxima (a copa vai a ~9 u do pé, a planta baixa a ~1,5 u).
+ */
+const TOLERANCIA_COPA = 1 / 4096;
+const TOLERANCIA_BAIXA = 1 / 1024;
+
 interface IndiceMalha {
   /** Célula de mundo `x,z` → instâncias. */
   celulas: Map<string, number[]>;
   originais: Map<number, Original>;
+  /** Célula → a aparência escrita nos buffers DESTA malha; fora daqui, a original. */
+  aplicadas: Map<string, Aparencia>;
   tipo: string;
 }
 
@@ -136,7 +162,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   const indiceDe = (inst: THREE.InstancedMesh): IndiceMalha => {
     let idx = indices.get(inst);
     if (idx) return idx;
-    idx = { celulas: new Map(), originais: new Map(), tipo: String(inst.userData?.tipo ?? '') };
+    idx = { celulas: new Map(), originais: new Map(), aplicadas: new Map(), tipo: String(inst.userData?.tipo ?? '') };
     for (let i = 0; i < inst.count; i++) {
       inst.getMatrixAt(i, m);
       const chave = `${Math.floor(m.elements[12])},${Math.floor(m.elements[14])}`;
@@ -157,17 +183,33 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     return out;
   };
 
-  /** Aplica (ou restaura, com fração 1 e sem marca) o estado de uma célula às instâncias. */
+  /** O estado de uma célula queimada nas instâncias do `tipo`; `null` = o fogo não mexe neste tipo. */
+  const aparenciaDe = (tipo: string, e: EstadoCelula): Aparencia | null => {
+    let s = 1;
+    let tom = 1;
+    if (tipo === 'copa') {
+      s = e.copa;
+      tom = e.queimando ? 0.35 + 0.4 * e.copa : 1;
+    } else if (tipo === 'tronco') {
+      tom = e.carbonizado ? 0.16 : e.queimando ? 0.45 : 1;
+    } else if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'arbusto') {
+      s = e.arbusto;
+      tom = e.queimando ? 0.4 : 1;
+    } else {
+      return null;
+    }
+    return s >= 0.999 && tom >= 0.999 ? INTEIRA : { s: Math.max(0, s), tom };
+  };
+
+  /** Escreve a aparência nas instâncias da célula (a inteira devolve a original, exata). */
   const aplicarCelula = (
     inst: THREE.InstancedMesh,
     idx: IndiceMalha,
     ids: number[],
-    copa: number,
-    arbusto: number,
-    queimando: boolean,
-    carbonizado: boolean,
-  ): boolean => {
-    let mudou = false;
+    a: Aparencia,
+    matriz: boolean,
+    tinta: boolean,
+  ): void => {
     for (const id of ids) {
       let orig = idx.originais.get(id);
       if (!orig) {
@@ -178,37 +220,58 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         orig = { matriz: om, cor: oc };
         idx.originais.set(id, orig);
       }
-      let s = 1;
-      let tom = 1;
-      if (idx.tipo === 'copa') {
-        s = copa;
-        tom = queimando ? 0.35 + 0.4 * copa : 1;
-      } else if (idx.tipo === 'tronco') {
-        tom = carbonizado ? 0.16 : queimando ? 0.45 : 1;
-      } else if (idx.tipo === 'samambaia' || idx.tipo === 'sub_bosque' || idx.tipo === 'arbusto') {
-        s = arbusto;
-        tom = queimando ? 0.4 : 1;
-      } else {
-        continue;
+      if (matriz) {
+        if (a.s === 1) inst.setMatrixAt(id, orig.matriz);
+        else {
+          orig.matriz.decompose(pos, q, esc);
+          esc.multiplyScalar(a.s);
+          m.compose(pos, q, esc);
+          inst.setMatrixAt(id, m);
+        }
       }
-      if (s >= 0.999 && tom >= 0.999) {
-        inst.setMatrixAt(id, orig.matriz);
-        if (inst.instanceColor) inst.setColorAt(id, orig.cor);
-      } else {
-        orig.matriz.decompose(pos, q, esc);
-        esc.multiplyScalar(Math.max(0, s));
-        m.compose(pos, q, esc);
-        inst.setMatrixAt(id, m);
-        if (inst.instanceColor) inst.setColorAt(id, cor.copy(orig.cor).multiplyScalar(tom));
-      }
-      mudou = true;
+      if (tinta) inst.setColorAt(id, a.tom === 1 ? orig.cor : cor.copy(orig.cor).multiplyScalar(a.tom));
     }
-    return mudou;
+  };
+
+  /**
+   * Leva o estado das células (`alvo`) à malha. Só sobe à GPU o buffer que
+   * mudou (escala na matriz, tom na cor): a versão dele é o que invalida o
+   * cache da sombra e o recorte da flora.
+   */
+  const aplicarMalha = (inst: THREE.InstancedMesh, alvo: Map<string, EstadoCelula>): void => {
+    const idx = indiceDe(inst);
+    const tol = idx.tipo === 'copa' ? TOLERANCIA_COPA : TOLERANCIA_BAIXA;
+    const mudancas: { chave: string; ids: number[]; a: Aparencia; antes: Aparencia }[] = [];
+    let subir = false;
+    for (const [chave, e] of alvo) {
+      const ids = idx.celulas.get(chave);
+      if (!ids) continue;
+      const a = aparenciaDe(idx.tipo, e);
+      if (!a) return;
+      const antes = idx.aplicadas.get(chave) ?? INTEIRA;
+      if (a.s === antes.s && a.tom === antes.tom) continue;
+      mudancas.push({ chave, ids, a, antes });
+      subir ||= a.tom !== antes.tom || a.s === 0 || a.s === 1 || Math.abs(a.s - antes.s) > tol;
+    }
+    if (!subir) return;
+    // Uma célula passou da tolerância: as outras da malha vão na mesma subida.
+    let matriz = false;
+    let tinta = false;
+    for (const { chave, ids, a, antes } of mudancas) {
+      const mudaS = a.s !== antes.s, mudaTom = a.tom !== antes.tom && inst.instanceColor !== null;
+      aplicarCelula(inst, idx, ids, a, mudaS, mudaTom);
+      if (a === INTEIRA) idx.aplicadas.delete(chave);
+      else idx.aplicadas.set(chave, a);
+      matriz ||= mudaS;
+      tinta ||= mudaTom;
+    }
+    if (matriz) inst.instanceMatrix.needsUpdate = true;
+    if (tinta && inst.instanceColor) inst.instanceColor.needsUpdate = true;
   };
 
   const atualizarFlora = (fogo: Fogo): void => {
     const [ox, oz] = fogo.origem;
-    const alvo = new Map<string, { copa: number; arbusto: number; queimando: boolean; carbonizado: boolean }>();
+    const alvo = new Map<string, EstadoCelula>();
     for (const i of fogo.ativos()) {
       const x = i % fogo.largura, z = Math.floor(i / fogo.largura);
       const queimando = fogo.calor[i] > 0;
@@ -226,20 +289,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       if (!alvo.has(chave)) alvo.set(chave, { copa: 1, arbusto: 1, queimando: false, carbonizado: false });
     }
     if (!alvo.size) return;
-    for (const inst of malhasFlora()) {
-      const idx = indiceDe(inst);
-      if (idx.tipo !== 'copa' && idx.tipo !== 'tronco' && idx.tipo !== 'samambaia' && idx.tipo !== 'sub_bosque' && idx.tipo !== 'arbusto') continue;
-      let mudou = false;
-      for (const [chave, e] of alvo) {
-        const ids = idx.celulas.get(chave);
-        if (!ids) continue;
-        mudou = aplicarCelula(inst, idx, ids, e.copa, e.arbusto, e.queimando, e.carbonizado) || mudou;
-      }
-      if (mudou) {
-        inst.instanceMatrix.needsUpdate = true;
-        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-      }
-    }
+    for (const inst of malhasFlora()) aplicarMalha(inst, alvo);
     tocadas.clear();
     for (const [chave, e] of alvo) {
       if (e.copa < 0.999 || e.arbusto < 0.999 || e.queimando || e.carbonizado) tocadas.add(chave);
