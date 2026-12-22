@@ -4,7 +4,7 @@ Estado: decidido-não-implementado
 
 O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, com zonas de transição para os rios não quebrarem: cachoeiras, lagos, neve e gelo, trilhas, várias rotas de subida, penhascos e desfiladeiros (decisão do operador).
 
-As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. Começa pela [primeira fatia](#primeira-fatia); a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
+As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, crua e atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)); a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
 
 ![Corte da planície ao pico na faixa amena: sopé, andares de altitude com a temperatura, rio que desce sem subir, cachoeiras nas escarpas, lago de circo](../estudos/mb/mb_corte.png)
 
@@ -274,24 +274,13 @@ Depois do GL2:
 
 ## Proposta de roadmap
 
-Bloco "Montanha — bioma completo". O operador aprovou pôr na frente **só a primeira fatia**; o resto espera o teste do esqueleto (E6).
-
-### Primeira fatia
-
-**Objetivo:** subir no celular uma montanha crua de ~50 u e julgar tamanho, forma e tempo de subida. É um recorte do M1 com a rocha mais simples do M3; entra **depois do B60**, que mexe no mesmo gerador.
-
-- **Entra:** a primeira montanha garantida (só ela), com sopé, soerguimento e picos, ruído girado, rocha simples pela inclinação e os rios traçados sobre o chão levantado.
-- **Não entra:** neve, frio pela altura, escarpas, cachoeiras, rotas, flora nova, cadeias e degraus na serra baixa.
-- **Opção MONTANHA** em ⚙, desligada, e um lugar MONTANHA no TELEPORTE, no pé dela. Desligada, o mundo fica bit a bit igual e nenhum save muda; ligada, não lê nem grava por cima das crateras salvas.
-- **Aceite:** do pé ao pico andando, sem pular, em 2–4 min de trote; nenhum chão que prenda a criatura; nenhum rio sobe nem flutua; a região do início não muda.
-- **Prova:** testes em 10 sementes (mundo igual com a opção desligada, pico entre 40 e 56 u, caminho até o pico com inclinação < 45°, rio que não sobe, emenda dos chunks); preparo do chunk medido, meta ≤ +15%; capturas do pé, da encosta e do pico.
-- **Risco:** sem escarpas ela pode ler como morro grande ([por quê](#por-que-a-serra-não-lê-como-montanha)). Se ler, a resposta é o M2, não mais altura.
+Bloco "Montanha — bioma completo". A [primeira montanha](../guias/mundo.md#montanha) está no jogo para o operador julgar tamanho, forma e tempo de subida; se ler como morro grande, a resposta é o M2, não mais altura. O resto espera esse julgamento e o teste do esqueleto (E6).
 
 ### Etapas
 
 | # | item | entrega | depende de |
 |---|------|---------|------------|
-| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~36 u com sopé de ~200 u, picos, ruído girado; início intacto; frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | primeira fatia, E6 |
+| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~36 u com sopé de ~200 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | julgamento da primeira montanha, E6 |
 | M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; queda limitada a ~6 u; teste de alcance e volta em 10 sementes | M1 |
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado, tom da altitude (C e E); silhueta do lobo atrás do relevo; sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |

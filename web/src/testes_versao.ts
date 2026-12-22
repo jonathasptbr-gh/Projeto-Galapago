@@ -6,6 +6,7 @@ import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { BAIXADA } from './sim/mapa/hidrografia';
+import { MONTANHA } from './sim/mapa/montanha';
 import { clamp } from './sim/rng';
 import {
   CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata, fatorChaoMataInicial, proximoFatorChaoMata,
@@ -167,6 +168,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeJuncoCheia', nome: 'SOMBRA DO JUNCO NA CHEIA', param: 'juncoCheia', chave: 'galapago-teste-junco-cheia-b59',
     ler: () => OTIM.juncoNaCheia, escrever: (_a, on) => { OTIM.juncoNaCheia = on; },
     sim: 'NOVA', nao: 'ATUAL',
+  },
+  {
+    // M0: a primeira montanha, crua, longe do início; muda chão, água e flora em volta dela.
+    botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
+    ler: () => MONTANHA.ligada, escrever: (_a, on) => { MONTANHA.ligada = on; },
+    recarrega: true,
   },
 ];
 

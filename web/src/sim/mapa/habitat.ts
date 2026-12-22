@@ -9,9 +9,11 @@
  * então a mesma célula tem o mesmo bioma em qualquer caminho.
  */
 
-import { SEMENTE_MUNDO, elevacao, pesosBioma, rotuloBioma, umidade } from './campo';
+import { SEMENTE_MUNDO, elevacao, pesosBioma, rotuloBioma, ruidoBordaH, umidade } from './campo';
 import type { AguaHabitat, Bioma } from './campo';
-import { hidroDoRelevo } from './relevo';
+import { inclinacaoJogoEm } from './altura_jogo';
+import { bordaDaMontanha, pesoDaMontanha } from './montanha';
+import { alturaProcedural, hidroDoRelevo } from './relevo';
 
 /** Água do habitat no centro da célula `(x, z)`. */
 export function aguaDaCelula(x: number, z: number, semente: number = SEMENTE_MUNDO): AguaHabitat {
@@ -33,7 +35,14 @@ export function pesosHabitat(
 ): Float32Array {
   const alt = h ?? elevacao(x, z, semente);
   const umi = u ?? umidade(x, z, alt, semente);
-  return pesosBioma(x, z, alt, umi, hb, ub, semente, aguaDaCelula(x, z, semente));
+  const peso = pesoDaMontanha(x + 0.5, z + 0.5, semente);
+  let borda = hb;
+  if (peso > 0) {
+    // M0: na montanha a serra segue a altura e a inclinação do chão.
+    const ruido = ruidoBordaH(x, z, semente);
+    borda = bordaDaMontanha(alt + ruido, ruido, peso, alturaProcedural(x + 0.5, z + 0.5, semente), inclinacaoJogoEm(x + 0.5, z + 0.5, semente));
+  }
+  return pesosBioma(x, z, alt, umi, borda, ub, semente, aguaDaCelula(x, z, semente));
 }
 
 /**

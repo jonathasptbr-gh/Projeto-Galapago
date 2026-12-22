@@ -41,6 +41,8 @@ import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { aguaEm, ondaAltaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
 import { AVANCO_MAX } from '../beira_viva';
 import { elevacao, mataDaAltitude, mataDaUmidade, ruidoBordaH, ruidoBordaU, serraDoClima, umidade } from './campo';
+import { bordaDaMontanha, pesoDaMontanha } from './montanha';
+import { baseJogo } from './relevo';
 import { BEIRA_EXTRA, MOITA_MATA, camadasExtras } from '../chao_mata';
 
 /**
@@ -272,7 +274,9 @@ export function mataEm(x: number, z: number, semente: number): number {
 /** Mata e serra (0..1) do ponto, como em `pesosBioma` (sem a água). */
 function climaEm(x: number, z: number, semente: number): { mata: number; serra: number } {
   const h = elevacao(x, z, semente);
-  const bordaH = h + ruidoBordaH(x, z, semente);
+  const ruido = ruidoBordaH(x, z, semente);
+  const peso = pesoDaMontanha(x, z, semente);
+  const bordaH = peso > 0 ? bordaDaMontanha(h + ruido, ruido, peso, baseJogo(x, z, semente), 0) : h + ruido;
   const bordaU = umidade(x, z, h, semente) + ruidoBordaU(x, z, semente);
   const serra = serraDoClima(bordaH);
   return { mata: (1 - serra) * mataDaUmidade(bordaU) * mataDaAltitude(bordaH), serra };

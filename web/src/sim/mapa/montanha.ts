@@ -1,0 +1,267 @@
+/**
+ * MONTANHA (M0 [decisão: M0]): a primeira montanha do mundo, crua, somada ao
+ * relevo antes da hidrografia (`relevo.baseJogo`): os rios já são traçados
+ * sobre o chão levantado. Só existe com a opção ligada (⚙ › TESTES DA VERSÃO);
+ * desligada, tudo aqui é zero e o mundo é o de sempre.
+ *
+ * O maciço fica num encontro de três divisores de água (vértice do Voronoi das
+ * bacias): os divisores viram cristas, os rios nascem lá em cima e descem a
+ * três lagos no sopé. Puro em `(x, z, semente)`.
+ */
+
+import { baciaEm, sitioBacia, PASSO_BACIA } from './bacia';
+import { sal } from './campo';
+import { clamp01, hash2, ruidoValor, smoothstep, fbm } from './ruido';
+
+/** A opção MONTANHA. Muda chão e água: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor. */
+export const MONTANHA = { ligada: false };
+
+/** Chave das memórias por semente: os dois mundos (com e sem montanha) não se misturam. */
+export function chaveDoMundo(semente: number): number {
+  return MONTANHA.ligada ? semente + 2 ** 32 : semente;
+}
+
+/** Raio (u) da influência: o pé do sopé. */
+export const RAIO_MACICO = 420;
+/** Soma (u) do sopé no fim dele, onde começa o núcleo. */
+const ALTURA_SOPE = 9;
+/** Raio (u) em que o sopé acaba de subir. */
+const RAIO_NUCLEO = 130;
+/** Soma (u) do cume principal sobre o sopé, mais um sorteio de até 3 u. */
+const ALTURA_NUCLEO = 33;
+/** Bacias (células da grade) em volta da do início que a montanha não toca. */
+const ANEL_INICIO = 1;
+/** Até quantas células da grade se procura o lugar. */
+const BUSCA = 6;
+
+const S_LUGAR = 14011;
+const S_FORMA = 14029;
+const S_TORCE = 14051;
+const S_CRISTA = 14071;
+
+/** Quanto os sulcos abrem e fecham a pirâmide (fração da distância ao cume). */
+const SULCO = 0.72;
+/** Altura (u) do ruído de crista na encosta. */
+const CRISTA = 7;
+
+/** Quanto do relevo de hoje some no núcleo, e a altura (u) a que ele tende. */
+const CALMA = 0.75;
+const CHAO_NUCLEO = 6;
+
+/** Um cume: pirâmide de faces irregulares (as arestas leem na câmera). */
+interface Cume { x: number; z: number; alto: number; raio: number; faces: Float64Array; sal: number }
+
+export interface Macico { x: number; z: number; cumes: Cume[] }
+
+/** Centro e raio do círculo pelos três sítios, se nenhum outro sítio cai nele. */
+function encontroDeDivisores(a: [number, number], b: [number, number], c: [number, number], semente: number): [number, number] | null {
+  const bx = b[0] - a[0], bz = b[1] - a[1], cx = c[0] - a[0], cz = c[1] - a[1];
+  const d = 2 * (bx * cz - bz * cx);
+  if (Math.abs(d) < 1) return null;
+  const b2 = bx * bx + bz * bz, c2 = cx * cx + cz * cz;
+  const ux = (cz * b2 - bz * c2) / d, uz = (bx * c2 - cx * b2) / d;
+  const x = a[0] + ux, z = a[1] + uz;
+  return baciaEm(x, z, semente).f1 >= Math.hypot(ux, uz) - 1e-6 ? [x, z] : null;
+}
+
+/** O disco da montanha não encosta em nenhuma das bacias em volta do início? */
+function longeDoInicio(x: number, z: number, gx0: number, gz0: number, semente: number): boolean {
+  const dentro = (px: number, pz: number): boolean => {
+    const b = baciaEm(px, pz, semente);
+    return Math.abs(b.gx - gx0) <= ANEL_INICIO && Math.abs(b.gz - gz0) <= ANEL_INICIO;
+  };
+  for (let i = 0; i < 96; i++) {
+    const a = (i / 96) * Math.PI * 2;
+    if (dentro(x + (RAIO_MACICO + 4) * Math.cos(a), z + (RAIO_MACICO + 4) * Math.sin(a))) return false;
+  }
+  for (let gz = gz0 - ANEL_INICIO; gz <= gz0 + ANEL_INICIO; gz++) {
+    for (let gx = gx0 - ANEL_INICIO; gx <= gx0 + ANEL_INICIO; gx++) {
+      const [sx, sz] = sitioBacia(gx, gz, semente);
+      if (Math.hypot(sx - x, sz - z) < RAIO_MACICO + 4) return false;
+    }
+  }
+  return true;
+}
+
+function cume(x: number, z: number, alto: number, raio: number, sorte: (q: number) => number): Cume {
+  const n = 4 + Math.floor(sorte(0) * 2);
+  const giro = sorte(1) * Math.PI * 2;
+  const faces = new Float64Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const a = giro + ((i + 0.5 * (sorte(2 + i) - 0.5)) / n) * Math.PI * 2;
+    faces[i * 2] = Math.cos(a);
+    faces[i * 2 + 1] = Math.sin(a);
+  }
+  return { x, z, alto, raio, faces, sal: Math.floor(sorte(9) * 1e6) };
+}
+
+const memo = new Map<number, Macico>();
+let ultimaSemente = Number.NaN;
+let ultimo: Macico | null = null;
+
+/** A primeira montanha da semente: a mais perto do início que não toca as bacias dele. */
+export function primeiraMontanha(semente: number): Macico {
+  if (semente === ultimaSemente && ultimo) return ultimo;
+  let m = memo.get(semente);
+  if (!m) {
+    m = criar(semente);
+    if (memo.size > 16) memo.clear();
+    memo.set(semente, m);
+  }
+  ultimaSemente = semente;
+  ultimo = m;
+  return m;
+}
+
+function criar(semente: number): Macico {
+  const { gx: gx0, gz: gz0 } = baciaEm(0, 0, semente);
+  let lugar: [number, number] | null = null, perto = Infinity;
+  for (let raio = 2; raio <= BUSCA && !(perto < (raio - 1.5) * PASSO_BACIA); raio++) {
+    for (let gz = gz0 - raio; gz <= gz0 + raio; gz++) {
+      for (let gx = gx0 - raio; gx <= gx0 + raio; gx++) {
+        if (Math.max(Math.abs(gx - gx0), Math.abs(gz - gz0)) !== raio) continue;
+        const a = sitioBacia(gx, gz, semente);
+        const viz: Array<[number, number]> = [];
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dz) viz.push(sitioBacia(gx + dx, gz + dz, semente));
+        for (let i = 0; i < viz.length; i++) {
+          for (let j = i + 1; j < viz.length; j++) {
+            const p = encontroDeDivisores(a, viz[i], viz[j], semente);
+            if (!p) continue;
+            const d = Math.hypot(p[0], p[1]);
+            if (d < perto && longeDoInicio(p[0], p[1], gx0, gz0, semente)) {
+              perto = d;
+              lugar = p;
+            }
+          }
+        }
+      }
+    }
+  }
+  if (!lugar) throw new Error(`semente ${semente}: sem lugar para a montanha`);
+  const [x, z] = lugar;
+  const s0 = sal(S_FORMA, semente);
+  const sorte = (k: number) => (q: number): number => hash2(k, q, s0);
+  const alto = ALTURA_NUCLEO + 3 * hash2(0, 0, sal(S_LUGAR, semente));
+  const cumes = [cume(x, z, alto, 104, sorte(1))];
+  // Os cumes menores, em volta: uma serra curta, não um cone sozinho.
+  const n = 2 + Math.floor(sorte(2)(0) * 2);
+  const giro = sorte(2)(1) * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const q = sorte(10 + i);
+    const a = giro + ((i + 0.5 * (q(20) - 0.5)) / n) * Math.PI * 2, d = 62 + 34 * q(21);
+    cumes.push(cume(x + d * Math.cos(a), z + d * Math.sin(a), alto * (0.52 + 0.22 * q(22)), 76, q));
+  }
+  return { x, z, cumes };
+}
+
+/** Senos e cossenos do giro do domínio em cada oitava (~37° a mais em cada). */
+const GIROS = [0.61, 1.26, 1.91].map((a) => [Math.cos(a), Math.sin(a)] as const);
+
+/** Crista 0..1 com o domínio girado em cada oitava: as cristas não seguem os eixos x e z. */
+function cristas(x: number, z: number, salt: number): number {
+  let soma = 0, norma = 0, amp = 1, freq = 1 / 52;
+  for (let i = 0; i < GIROS.length; i++) {
+    const [c, s] = GIROS[i];
+    const n = 1 - Math.abs(2 * ruidoValor((x * c - z * s) * freq, (x * s + z * c) * freq, salt + i * 1013) - 1);
+    soma += amp * n * n;
+    norma += amp;
+    amp *= 0.42;
+    freq *= 2;
+  }
+  return soma / norma;
+}
+
+/**
+ * Memória do último ponto de cada vaga (o preparo do chunk pede o mesmo ponto
+ * várias vezes): `x`, `z`, quanto do chão de hoje some e quanto se soma. Só
+ * poupa conta; o valor é o mesmo sem ela.
+ */
+const VAGAS = 1 << 16;
+const vagas = new Float64Array(VAGAS * 4).fill(Number.NaN);
+let sementeDasVagas = Number.NaN;
+
+/** O chão `h` (u) de hoje em `(x, z)` com a montanha somada; `h` fora dela e com a opção desligada. */
+export function comMontanha(h: number, x: number, z: number, semente: number): number {
+  if (!MONTANHA.ligada) return h;
+  const m = primeiraMontanha(semente);
+  const r = Math.hypot(x - m.x, z - m.z);
+  if (r >= RAIO_MACICO) return h;
+  if (semente !== sementeDasVagas) {
+    vagas.fill(Number.NaN);
+    sementeDasVagas = semente;
+  }
+  const v = ((Math.imul(Math.floor(x * 2), 73856093) ^ Math.imul(Math.floor(z * 2), 19349663)) & (VAGAS - 1)) * 4;
+  if (vagas[v] !== x || vagas[v + 1] !== z) {
+    vagas[v] = x;
+    vagas[v + 1] = z;
+    calcularSoma(m, r, x, z, semente, v);
+  }
+  return h + vagas[v + 2] * (CHAO_NUCLEO - h) + vagas[v + 3];
+}
+
+/** Escreve na vaga `v` o quanto o chão de hoje some e o quanto se soma em `(x, z)`, a `r` do cume. */
+function calcularSoma(m: Macico, r: number, x: number, z: number, semente: number, v: number): void {
+  const st = sal(S_TORCE, semente);
+  // O contorno entortado: nada no cume (fica onde foi posto) nem no pé (a borda é exata).
+  const torce = 44 * smoothstep(0, 90, r) * (1 - smoothstep(RAIO_MACICO * 0.7, RAIO_MACICO, r));
+  const px = x + torce * (fbm(x / 85, z / 85, st, 2) - 0.5), pz = z + torce * (fbm(x / 85 + 41, z / 85 + 17, st, 2) - 0.5);
+  const rr = Math.hypot(px - m.x, pz - m.z);
+  const sope = ALTURA_SOPE * clamp01((RAIO_MACICO - rr) / (RAIO_MACICO - RAIO_NUCLEO)) ** 1.7;
+  let nucleo = 0;
+  for (const c of m.cumes) {
+    const cx = px - c.x, cz = pz - c.z;
+    const rc = Math.hypot(cx, cz);
+    let ro = 0;
+    for (let i = 0; i < c.faces.length; i += 2) ro = Math.max(ro, cx * c.faces[i] + cz * c.faces[i + 1]);
+    // Nem com o sulco mais fundo o ponto entra na pirâmide: nada a somar.
+    if ((0.75 * ro + 0.25 * rc) * (1 - SULCO / 2) >= c.raio) continue;
+    // Sulcos e contrafortes que descem do cume: o ruído anda no ângulo, então nenhum fecha em tigela.
+    if (rc > 0) {
+      const cos = cx / rc, sen = cz / rc, e = rc / 90;
+      const n = 0.65 * ruidoValor(cos * 1.9 + e + 50, sen * 1.9 + 50, c.sal) + 0.35 * ruidoValor(cos * 4.3 + 90, sen * 4.3 + e + 90, c.sal + 1);
+      ro = (0.75 * ro + 0.25 * rc) * (1 + SULCO * (n - 0.5));
+    }
+    const h = c.alto * clamp01(1 - ro / c.raio) ** 1.45;
+    if (h > nucleo) nucleo = h;
+  }
+  const forca = smoothstep(0, 14, nucleo) * smoothstep(0, 26, r);
+  const crista = forca > 0 ? forca * CRISTA * (cristas(x, z, sal(S_CRISTA, semente)) - 0.45) : 0;
+  const { t } = baciaEm(x, z, semente);
+  // No núcleo a serra baixa de hoje, com as cristas em grade, some sob a montanha.
+  vagas[v + 2] = CALMA * smoothstep(0, 12, nucleo);
+  vagas[v + 3] = Math.max(0, (sope + nucleo) * (0.35 + 0.65 * smoothstep(0.2, 0.9, t)) + crista);
+}
+
+/** Até onde (u, do cume) os rios são de montanha, e onde voltam a ser os da planície. */
+const RIO_DE_MONTANHA: readonly [number, number] = [190, 300];
+
+/**
+ * 0..1: quanto o ponto está na encosta (0 fora dela e com a opção desligada).
+ * Ali o rio não enche baixada nem abre garganta, e o vale dele é estreito.
+ */
+export function pesoDaMontanha(x: number, z: number, semente: number): number {
+  if (!MONTANHA.ligada) return 0;
+  const m = primeiraMontanha(semente);
+  return 1 - smoothstep(RIO_DE_MONTANHA[0], RIO_DE_MONTANHA[1], Math.hypot(x - m.x, z - m.z));
+}
+
+/** Altura (u) do chão em que a serra começa e em que ela toma tudo, na montanha. */
+const SERRA_DA_MONTANHA: readonly [number, number] = [15, 26];
+/** Inclinação (graus) em que a rocha começa a aparecer e em que ela toma o chão. */
+const ROCHA_INCLINADA: readonly [number, number] = [30, 40];
+/** Altura (u) do chão a partir da qual nenhuma árvore nasce na montanha. */
+export const LINHA_ARVORE_MONTANHA = 24;
+
+/**
+ * A altitude de bioma (com o ruído de borda, `bordaH` de `campo`) na montanha:
+ * quem decide a serra ali é a altura e a inclinação do chão, não a elevação do
+ * ruído de base, que não conhece o maciço. Fora dela (`peso` 0) devolve `bordaH`.
+ * `ruido` é o ruído de borda já somado em `bordaH`: a linha da serra não fica reta.
+ */
+export function bordaDaMontanha(bordaH: number, ruido: number, peso: number, altura: number, graus: number): number {
+  if (peso <= 0) return bordaH;
+  const sobe = 0.32 + 0.16 * clamp01(altura / SERRA_DA_MONTANHA[0])
+    + 0.18 * clamp01((altura - SERRA_DA_MONTANHA[0]) / (SERRA_DA_MONTANHA[1] - SERRA_DA_MONTANHA[0])) + 3 * ruido;
+  const rocha = 0.45 + 0.21 * smoothstep(ROCHA_INCLINADA[0], ROCHA_INCLINADA[1], graus) + ruido;
+  return bordaH + peso * (Math.max(sobe, rocha) - bordaH);
+}

@@ -59,6 +59,8 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { BAIXADA } from './sim/mapa/hidrografia';
+import { MONTANHA } from './sim/mapa/montanha';
+import { subidaDaMontanha } from './sim/mapa/subida_montanha';
 import { RAIO_LAMINA, lugarComLaminaNoAr } from './sim/mapa/lamina_no_ar';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
 import { passoTraco, pontoEm } from './sim/trajetoria';
@@ -260,6 +262,12 @@ const ENSAIO = modoEnsaio();
 // Testes da versão (⚙ MEDIÇÃO E TESTES): nitidez, FXAA, lâmina, ordem, mediump.
 // AC21: no ensaio a configuração de teste é a fixa do mapa (`lerConfigTeste`), não a do jogador nem a da URL.
 aplicarTestesIniciais(pipeline, ENSAIO ? '' : location.search, lerConfigTeste);
+/**
+ * M0: com a MONTANHA ligada o chão é outro; as crateras e a vida salvas são do
+ * mundo sem ela, então nada é lido, gravado nem apagado. É o valor do boot: o
+ * clique que troca a opção ainda grava a página que está saindo.
+ */
+const SAVE_INTOCADO = MONTANHA.ligada;
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
@@ -358,10 +366,10 @@ const sobrevivencia = criarSobrevivencia({
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
   },
-  aoMorrer: apagarVidaGuardada,
+  aoMorrer: () => { if (!SAVE_INTOCADO) apagarVidaGuardada(); },
 });
 // E5c: a vida guardada volta antes do boot (relógio e posição, em `iniciarSistemas`/`bootJanela`).
-const vidaGuardada = ENSAIO ? null : lerVidaGuardada();
+const vidaGuardada = ENSAIO || SAVE_INTOCADO ? null : lerVidaGuardada();
 if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
 
 /**
@@ -2520,6 +2528,21 @@ document.getElementById('testeLagoaNoAr')?.addEventListener('click', (ev) => {
   porNoPonto(l.x, l.z);
   b.textContent = `LEVAR À LAGOA COM ÁGUA NO AR: ${Math.round(Math.hypot(l.x - aqui.x, l.z - aqui.z))} M`;
 });
+// M0 (TELEPORTE › LUGARES): o pé da montanha, com a câmera virada para o cume (em frente, reto).
+document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  if (!MONTANHA.ligada) {
+    b.textContent = 'MONTANHA: LIGUE EM TESTES DA VERSÃO';
+    return;
+  }
+  const s = subidaDaMontanha(mapaJanela.semente);
+  const dx = s.cume.x - s.x, dz = s.cume.z - s.z;
+  porNoPonto(s.x, s.z);
+  corpo.olhar = v2(dx / Math.hypot(dx, dz), dz / Math.hypot(dx, dz));
+  rig.yaw = Math.atan2(-dx, -dz);
+  b.textContent = `MONTANHA: PICO EM FRENTE, A ${Math.round(Math.hypot(dx, dz))} M`;
+});
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
 // os frutos do galho junto.
@@ -2873,6 +2896,10 @@ let saveProtegido = false;
  */
 function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
   if (ENSAIO) return [];
+  if (SAVE_INTOCADO) {
+    saveProtegido = true;
+    return [];
+  }
   const leitura = lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente);
   saveProtegido = leitura.protegido;
   if (leitura.aviso) console.warn(...leitura.aviso);
@@ -3000,7 +3027,7 @@ function apagarEdicoesRelevo(): void {
     return;
   }
   if (!confirm('Apagar as crateras e os aterros desta semente? O jogo vai recarregar.')) return;
-  apagarPreferencia(chaveSave(gerente.semente));
+  if (!SAVE_INTOCADO) apagarPreferencia(chaveSave(gerente.semente));
   location.reload();
 }
 
@@ -3013,6 +3040,8 @@ function novoWorkerPreparo(): Worker {
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // B60: o Worker gera o mesmo chão e a mesma água da thread principal.
   w.postMessage({ baixadaEncaixada: BAIXADA.encaixada });
+  // M0: e a mesma montanha.
+  w.postMessage({ montanhaLigada: MONTANHA.ligada });
   return w;
 }
 
@@ -4392,6 +4421,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     nomeFase: () => String(sobrevivencia.estado().fase),
     restaurada: vidaGuardada,
     urlNova: () => urlDoRecomeco(location.href),
+    soLeitura: SAVE_INTOCADO,
   });
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
