@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** CB4; RT9; RT2; RT1. **Aprovados, conforme vagar:** o CB5 (água); depois, os RT do Acabamento. As 13 decisões da lista da caça (D1 a D13): aprovadas como recomendadas.
+- **Em andamento:** CB4; CB5; RT9; RT2; RT1. **Aprovados, conforme vagar:** os demais RT do Acabamento, a começar pelo RT4. As 13 decisões da lista da caça (D1 a D13): aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **5 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4** (operador, 2026-12-22). Nunca duas nos mesmos arquivos.
 
@@ -31,7 +31,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B77 | a neve no chão sob a árvore queimada segue rala, como se a copa ainda cobrisse: a exposição é calculada uma vez por janela e o fogo não a avisa (achado no B64) | fogo, superfície | suspeita: só lido no código |
 | B78 | as contas em TypeScript do rastro (`velocidadeOndaRastro`, `pesoTangenciaRastro`) não têm o ramo do shader para a ação parada: em v = 0 dão onda 0, e o shader desenha um anel a 0,65 u/s. Só testes as usam; na tela nada muda (achado no LR2) | rastro na água | reproduzido em Node; acertar a cópia |
 | B79 | na primeira visita, se a flora falhar em todas as tentativas de baixar, o jogo abre com a mata simples até recarregar, sem aviso nem botão (achado no CB2) | abertura, flora | reproduzido |
-| B80 | com a MONTANHA ligada, na semente 203 (923/18), um canto de 4 u² entre três pedras de onde não se sai; nenhum em outras 30 sementes (achado na MA1) | montanha, pedras | reproduzido em teste |
+| B80 | com a MONTANHA ligada, na semente 203 (923/18), um canto de 4 u² entre três pedras de onde não se sai; nenhum em outras 30 sementes (achado na MA1); e, junto de alguns rios dela, degraus de 2 a 3 u no chão e água até ~1 u acima dele | montanha, pedras, rios | reproduzido em teste |
 | B81 | rota sem fim em cena densa com lago e ponte: 11 de 60 na bancada do CB1 (eram 14); sem lago, 0 de 210 | rota | reproduzido em Node; no RT2, se couber |
 | B82 | morrer dormindo, desligar a SOBREVIVÊNCIA na tela de morte e religar à noite começa a vida nova dormindo (achado no CB2) | sono, recomeço | suspeita: só lido no código |
 | CB4 | **fogo, clima e neve** ([lista da caça](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/caca-bugs/caca/ACHADOS.md), 107 defeitos com prova): luz da chuva salta; folhas viram hélice; copa queimada encolhe; fruto no ar; neve some ao recarregar | clima, fogo | reproduzidos |
