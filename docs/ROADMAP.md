@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** M0 (primeira montanha, na vez de publicar); LR2; B54, B68 e B74 a B76; caça a bugs. Depois do M0, com vaga, LR1.
+- **Em andamento:** M0 (primeira montanha, na vez de publicar); LR2; B54, B68 e B74 a B76; caça a bugs. Depois do M0, com vaga, LR1 e LR3.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -26,8 +26,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B54 | TELEPORTE e estações do MAPA DE TESTES erradas: na mata e no lago com árvores não há árvore à vista; os lugares do TELEPORTE não levam aonde dizem (0.1.213); CORRER CONTRA ÁRVORE aceita corredor cortado por tronco (só lido no código) | teleporte, mapa de testes | aberto |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
-| B59 | enchente: (1) a faixa escura dos juncos cortada no limite do rio, com a água passando dele; (2) no início, por ~8 s, um barranco de lama entre a água da enchente e a do rio (operador, 2026-12-20) | enchente, juncos, lama | corrigido nas opções SOMBRA DO JUNCO NA CHEIA e BEIRA DA CHEIA (⚙ › TESTES DA VERSÃO), desligadas até o operador aprovar |
-| B60 | riacho flutuante: as pernas do lobo aparecem abaixo da linha d'água vista de lado; no mesmo lugar, morros cortados (operador, 2026-12-20). A lagoa de baixada guardava o nível de cima depois de o rio descer, e dois aterros se encontravam em degrau | água, relevo | corrigido na opção LAGOA SEM ÁGUA NO AR, desligada; espera o operador aprovar; ao fixar, subir `VERSAO_GERADOR`. Sobram: água no ar onde a lagoa de baixo encosta na de cima (semente 6, -226/-13) e paredes: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u |
+| B59 | enchente: (1) a faixa escura dos juncos cortada no limite do rio, com a água passando dele; (2) no início, por ~8 s, um barranco de lama entre a água da enchente e a do rio (operador, 2026-12-20) | enchente, juncos, lama | corrigido nas opções SOMBRA DO JUNCO NA CHEIA e BEIRA DA CHEIA (⚙ › TESTES DA VERSÃO); o operador aprovou, e o LR3 as fixa |
+| B60 | riacho flutuante: as pernas do lobo aparecem abaixo da linha d'água vista de lado; no mesmo lugar, morros cortados (operador, 2026-12-20). A lagoa de baixada guardava o nível de cima depois de o rio descer, e dois aterros se encontravam em degrau | água, relevo | corrigido na opção LAGOA SEM ÁGUA NO AR, desligada; o operador aprovou, e o LR3 a fixa. Sobram: água no ar onde a lagoa de baixo encosta na de cima (semente 6, -226/-13) e paredes: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u |
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
 | B68 | em terreno alto, pedra, tronco caído e galho somem junto com a copa quando a câmera abre a vista em volta dela; deviam ficar (achado na limpeza) | flora, câmera | suspeita: só lido no código |
 | B77 | a neve no chão sob a árvore queimada segue rala, como se a copa ainda cobrisse: a exposição é calculada uma vez por janela e o fogo não a avisa (achado no B64) | fogo, superfície | suspeita: só lido no código |
@@ -51,7 +51,8 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| LR1 | **Decisões da revisão no jogo** (aprovado) | relatório noturno aberto: a chuva nas poças, o rastro na água e a folha molhada também param; sai a conta da cor por vértice do chão (GRAM-09; muda 3–4 pixels isolados); cáustica NOVA fixa, sem o botão nem a chave |
+| LR1 | **Decisões da revisão no jogo** (aprovado) | no relatório noturno, poças, rastro na água e folha molhada também param; sai a conta da cor por vértice do chão (GRAM-09); cáustica NOVA fixa, sem botão |
+| LR3 | **Opções da água aprovadas** (com o LR1) | ficam fixas, sem botão, as três opções do B59 e do B60; sobe `VERSAO_GERADOR`, e as crateras salvas se perdem (o operador sabe). Junto, o R41: sombra dos juncos menor |
 | LR2 | **Testes que faltam** (aprovado) | cada conta do shader repetida em TypeScript comparada com o shader, começando pela beira viva, o rastro e a bicada; e o gesto da [corrida travada](guias/criatura.md#gestos-e-traço), do toque até parar |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
