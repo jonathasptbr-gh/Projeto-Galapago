@@ -4,16 +4,20 @@ Estado: decidido-não-implementado
 
 O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, com zonas de transição para os rios não quebrarem: cachoeiras, lagos, neve e gelo, trilhas, várias rotas de subida, penhascos e desfiladeiros (decisão do operador).
 
-As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, crua e atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)); a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
+As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, crua e atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)).
+
+O operador a subiu e a achou baixa, um morro sem volume: a [próxima fatia](#próxima-fatia-montanha-alta-e-com-volume) responde a isso, e a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
 
 ![Corte da planície ao pico na faixa amena: sopé, andares de altitude com a temperatura, rio que desce sem subir, cachoeiras nas escarpas, lago de circo](../estudos/mb/mb_corte.png)
 
+O desenho é anterior à decisão 1: as alturas dele são de um pico de 50 u, e as que valem são as do texto.
+
 ## Resumo
 
-- **Um campo novo, o maciço**, decide onde há montanha: cadeias longas e maciços isolados. Ele **soma altura em u** por cima do relevo de hoje (até ~36 u) e é zero perto do início: o mundo inicial fica bit a bit igual.
-- **Pico de ~50 u** (hoje a serra para em 12 u): ~80 lobos de altura, 2–4 min de trote do sopé ao topo pela rota fácil.
+- **Um campo novo, o maciço**, decide onde há montanha: cadeias longas e maciços isolados. Ele **soma altura em u** por cima do relevo de hoje (até ~100 u) e é zero perto do início: o mundo inicial fica bit a bit igual.
+- **Pico de ~120 u** (hoje a serra para em 12 u): ~200 lobos de altura, ~4 telas, 3–4 min de trote do sopé ao topo pela rota fácil.
 - **Sopé de ~200 u** entre a planície e a montanha: o chão sobe suave e o rio desce sem subir, de corredeira e cachoeira a leque de cascalho e meandro.
-- **Andares por temperatura**, não por altura fixa: mata montana, árvore anã e torta (krummholz), prado alpino, rocha com líquen, neve perene. Na faixa amena a neve perene começa a ~40 u; nas faixas frias, bem mais baixo.
+- **Andares por temperatura**, não por altura fixa: mata montana, árvore anã e torta (krummholz), prado alpino, rocha com líquen, neve perene. Na faixa amena a neve perene começa a ~90 u; nas faixas frias, bem mais baixo.
 - **O frio do pico** vem de um termo extra pela altura em u acima de 12 u, com teto ([altitude e frio](#altitude-frio-e-o-nível)).
 - **Rotas por regra:** todo pico tem pelo menos duas, uma fácil e outra difícil; os picos se ligam por colos, e **todo chão aonde se chega tem volta** ([regra anti-poço](#rotas-e-trilhas)).
 - **Água de altitude:** nascentes e lagos de circo, corredeiras, cachoeiras onde a escarpa corta o rio, cânion com rio no fundo e saídas.
@@ -83,8 +87,8 @@ A altura final é a de hoje mais três camadas, funções puras de `(x, z, semen
 altura = altura_hoje + soerguimento(macico, t) + forma_alpina + degraus (B)
 ```
 
-- **Soerguimento:** 0 no pé do sopé, ~10 u no fim dele, até **~36 u** no núcleo, em perfil côncavo: a encosta fica mais íngreme no alto.
-- **Picos:** uma grade de ~128 u sorteia 0–1 pico por célula do núcleo, cada um uma pirâmide de 3–4 faces (não cone: as arestas leem na câmera) somando +4 a +12 u. O mais alto de cada maciço fica entre **40 e 56 u**.
+- **Soerguimento:** 0 no pé do sopé, ~10 u no fim dele, até **~100 u** no núcleo, em perfil côncavo: a encosta fica mais íngreme no alto.
+- **Picos:** uma grade de ~128 u sorteia 0–1 pico por célula do núcleo, cada um uma pirâmide de 3–4 faces (não cone: as arestas leem na câmera) somando +10 a +25 u. O mais alto de cada maciço fica entre **110 e 130 u**.
 - **Cristas:** a crista afiada do B, mais alta, ligando picos vizinhos. Entre dois picos ela baixa num **colo** (passo): pelo menos 8 u abaixo do pico mais baixo e inclinação ≤ 35° dos dois lados.
 - **Circos:** abaixo de cada pico, na face polar (a mais fria), uma tigela de raio 25–50 u com paredes de 40–60° em três lados e o fundo quase plano: lugar do **lago de circo** e da neve que sobra.
 - **Vales em U:** onde o fundo do vale corre dentro do núcleo, chão plano de 8–20 u e paredes de 30–40°, em vez do V do rio de serra. É o caminho natural da rota fácil.
@@ -94,14 +98,16 @@ altura = altura_hoje + soerguimento(macico, t) + forma_alpina + degraus (B)
   | onde | altura | frequência |
   |---|---|---|
   | sopé e serra baixa | 2–4 u | a do B (3–9% da serra > 45°) |
-  | montanha | 6–15 u | linhas de 30–150 u, ~1 a cada 60 u de encosta |
-  | paredão de pico | 15–25 u | 1–2 por maciço, na face do circo |
+  | montanha | 8–16 u | linhas de 30–150 u, em degraus sucessivos |
+  | paredão gigante | ~30 u, uma tela inteira | 1–3 por maciço, na face do circo |
 
-  Meta (decisão 7): **10–15% do núcleo acima de 45°**, 15% entre 35° e 45°, o resto andável.
+  Meta (decisão 7): **~20% do núcleo acima de 45°**, ~15% entre 35° e 45°, o resto andável.
 - **Duas rochas por maciço** (sorteio por hash), que forma e material leem juntos: **granito** (paredões e domos, blocos arredondados, fendas verticais, pouco terraço) ou **estratificada** (camadas horizontais, muito terraço, tálus miúdo).
 - **Desfiladeiro e cânion:** ver [água](#água-de-altitude).
 
-Limite da malha: o chão é um plano de alturas a cada 0,5 u, sem negativo nem parede a 90°. Um paredão de 15 u a 75° ocupa ~4 u na horizontal (8 triângulos), o que basta; a textura estica, e os estratos por altura disfarçam.
+Limite da malha: o chão é um plano de alturas a cada 0,5 u, sem negativo nem parede a 90°. Um paredão de 15 u a 75° ocupa ~4 u na horizontal (8 triângulos), o que basta.
+
+A textura projetada de cima estica na parede: ali ela se projeta de lado (triplanar). Sobreposição de verdade (saliência, bloco solto, arco) só com malha própria encostada no paredão.
 
 ## Altitude, frio e o nível
 
@@ -110,10 +116,10 @@ Limite da malha: o chão é um plano de alturas a cada 0,5 u, sem negativo nem p
 A elevação continua dizendo "serra baixa", e o maciço soma u por cima. Proposta para [`temperatura.ts`](../../web/src/sim/mapa/temperatura.ts):
 
 ```
-ΔT_montanha = −0,65 °C × fatorAltitude(ΔT_lat) × max(0, altura_u − 12), teto −30 °C
+ΔT_montanha = −0,23 °C × fatorAltitude(ΔT_lat) × max(0, altura_u − 12), teto −30 °C
 ```
 
-- Fora da montanha a altura não passa de 12 u (salvo os degraus do B, até 3,5 u, que dão no máximo −2 °C): **a faixa amena fica bit a bit igual** onde o maciço é zero.
+- Fora da montanha a altura não passa de 12 u (salvo os degraus do B, até 3,5 u, que dão no máximo −1 °C): **a faixa amena fica bit a bit igual** onde o maciço é zero.
 - O `fatorAltitude` (1 na amena, 2 na tundra) vale também aqui: a montanha fria esfria mais rápido ao subir.
 
 Faixa amena (verão médio 27 °C, inverno médio 1 °C, sem o desvio do clima e sem a oscilação do dia):
@@ -121,16 +127,18 @@ Faixa amena (verão médio 27 °C, inverno médio 1 °C, sem o desvio do clima e
 | altura | ΔT | verão médio | inverno médio | o que acontece |
 |---:|---:|---:|---:|---|
 | 12 u (topo da serra baixa) | −9,0 | 18 | −8 | como hoje |
-| 24 u | −16,8 | 10 | −16 | **linha de árvore** (verão médio ~10 °C, regra do GL3) |
-| 30 u | −20,7 | 6 | −20 | prado alpino; neve do outono à primavera |
-| 40 u | −27,2 | 0 | −26 | **linha de neve perene** (verão médio ≤ 0) |
-| 50 u (pico) | −33,7 | −7 | −33 | neve e gelo o ano todo |
+| 46 u | −16,8 | 10 | −16 | **linha de árvore** (verão médio ~10 °C, regra do GL3) |
+| 63 u | −20,7 | 6 | −20 | prado alpino; neve do outono à primavera |
+| 91 u | −27,2 | 0 | −26 | **linha de neve perene** (verão médio ≤ 0) |
+| 120 u (pico) | −33,8 | −7 | −33 | neve e gelo o ano todo |
 
-No fim da temperada fria (fator 1,36) a neve perene desce para ~19 u; na boreal a montanha inteira acima da serra baixa é branca. Os limiares (10 °C e 0 °C) são do GL2 e do GL3: este plano só pede que leiam a mesma temperatura.
+No fim da temperada fria (fator 1,36) a neve perene desce para menos da metade da altura; na boreal a montanha inteira acima da serra baixa é branca. Os limiares (10 °C e 0 °C) são do GL2 e do GL3: este plano só pede que leiam a mesma temperatura.
 
-**Na câmera:** 50 u não cabem numa tela; a montanha é um lugar que se sobe, não um cenário que se vê inteiro. O que dá a altura é a **mudança de andar** (mata, anã, prado, rocha, neve) a cada ~2–3 telas de subida, os paredões de frente e a sombra longa no fim da tarde.
+**Na câmera:** uma tela mostra no máximo ~30 u de altura (dedução pela inclinação da câmera); a montanha é um lugar que se sobe, não um cenário que se vê inteiro.
 
-**No lobo:** a rota fácil de ~400 u a ≤ 30° leva ~2 min de trote (3,4 u/s); a de crista, a 35–45°, quase o dobro, porque a marcha cai.
+O que dá a altura é a **mudança de andar** (mata, anã, prado, rocha, neve) a cada ~2–3 telas de subida, os paredões de frente e a sombra longa no fim da tarde.
+
+**No lobo:** a rota fácil de ~600 u a ≤ 30° leva ~3 min de trote (3,4 u/s); a de crista, a 35–45°, quase o dobro, porque a marcha cai.
 
 ## Zonas de transição
 
@@ -172,7 +180,7 @@ Como toda mudança na água, entra como opção desligada até o operador aprova
 
 ## Neve e gelo
 
-- **Linha de neve pela temperatura** (tabela acima): neve no inverno em toda parte, do outono à primavera acima de ~23 u, **perene** acima de ~40 u na amena.
+- **Linha de neve pela temperatura** (tabela acima): neve no inverno em toda parte, do outono à primavera acima de ~43 u, **perene** acima de ~90 u na amena.
 - **Neve perene** é a neve de equilíbrio do [GL2](biomas.md#o-que-falta): o pico já nasce branco quando entra na janela.
 - **Face polar e circo** seguram neve mais baixo (−2 °C equivalentes); **crista exposta** segura menos (o vento varre). Isso faz manchas de neve, não uma régua horizontal.
 - **Gelo:** lagos de circo e de altitude congelam pela regra do GL4; acima da neve perene, o ano todo. A cachoeira congela em colunas quando a média do dia fica abaixo de −5 °C (desenho próprio, depende do GL4).
@@ -187,10 +195,10 @@ Depois, cada rota **esculpe** o chão num corredor de 2–4 u: onde passa de 30�
 
 Três tipos, e **todo pico tem pelo menos dois** (decisão 4), saindo de lados diferentes:
 
-| rota | como é | inclinação | tempo (pico de 50 u) |
+| rota | como é | inclinação | tempo (pico de 120 u) |
 |---|---|---|---|
-| **fácil** | vale em U, serpentina, colo | ≤ 30° (marcha cheia) | ~2 min de trote |
-| **crista** | sobe pela aresta, exposta ao vento | 35–45° (marcha reduzida) | ~3–4 min |
+| **fácil** | vale em U, serpentina, colo | ≤ 30° (marcha cheia) | ~3 min de trote |
+| **crista** | sobe pela aresta, exposta ao vento | 35–45° (marcha reduzida) | ~5 min |
 | **degraus** | escada de ressaltos ≤ 0,8 u numa parede | pulo a pulo | curta e lenta |
 
 - **Trilhas de animal:** a rota fácil e alguns ramos (a lagos, colos e bebedouros) viram **chão gasto**, terra batida sem grama de 0,6–1 u: um dado por célula que o shader pinta e que a fauna usa como caminho preferido.
@@ -220,7 +228,7 @@ Pela inclinação e pela temperatura, contínuo, no shader do chão (C e E):
 | > 45° | paredão escuro com o topo marcado |
 
 - A grama ([`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts)) não nasce acima de ~35°.
-- **Pedras** (D, ≤ +5% de triângulos): **tálus** no pé dos paredões (miúdo na rocha estratificada, grosso no granito), **matacões** no prado e no platô, **campo de blocos** no alto do granito.
+- **Pedras** (D; densidades na [próxima fatia](#próxima-fatia-montanha-alta-e-com-volume)): **tálus** no pé dos paredões (miúdo na rocha estratificada, grosso no granito), **matacões** no prado e no platô, **campo de blocos** no alto do granito.
   - O matacão grande bloqueia como tronco, o tálus não; nenhum cai numa rota ou rampa.
 - **Lapa:** a cada ~100 u de paredão, uma reentrância no pé (malha de rocha em arco, instanciada; o plano de alturas não faz caverna): abrigo.
 
@@ -231,15 +239,15 @@ Os andares saem da **temperatura** (GL3), então sobem e descem com a faixa do g
 | andar | altura (amena) | espécies |
 |---|---|---|
 | mata do sopé | < 12 u | a de hoje (mista, caducifólia) |
-| mata montana | 12–24 u | conífera atual, abeto e pinheiro; bétula na borda e na clareira |
-| krummholz | 24–28 u | **pinheiro torto** (novo), bétula-anã, salgueiro-anão |
-| prado alpino | 28–36 u | grama curta, **flor alpina** (nova, tapete), mirtilo, musgo |
-| rocha | 36–40 u | líquen na rocha, musgo nas fendas úmidas |
-| neve | > 40 u | nada |
+| mata montana | 12–46 u | conífera atual, abeto e pinheiro; bétula na borda e na clareira |
+| krummholz | 46–57 u | **pinheiro torto** (novo), bétula-anã, salgueiro-anão |
+| prado alpino | 57–80 u | grama curta, **flor alpina** (nova, tapete), mirtilo, musgo |
+| rocha | 80–91 u | líquen na rocha, musgo nas fendas úmidas |
+| neve | > 91 u | nada |
 
 - Nenhuma árvore acima de 35° de inclinação (hoje o corte é 30°) nem na crista exposta; a borda da mata sobe mais na face ao sol e desce na face polar.
 - Beira de cachoeira e de lago de circo: musgo e salgueiro-anão.
-- Fora da montanha a serra baixa não muda de flora por este plano; quem decide a linha de árvore é o GL3. Com ~10 °C ela subiria a ~24 u na amena, acima do topo da serra baixa.
+- Fora da montanha a serra baixa não muda de flora por este plano; quem decide a linha de árvore é o GL3. Com ~10 °C ela subiria a ~46 u na amena, acima do topo da serra baixa.
 - **Arte nova** (decisão 10): pinheiro torto (variação do pinheiro que já existe, deitado pelo vento), flor alpina (tapete baixo com flor de verão), pedras, musgos e o que mais faltar para cada andar ter a **densidade de elementos dos outros biomas**.
   - Para economizar, o menos importante pode nascer mais simples que o dos outros biomas e ser refinado depois.
 
@@ -249,7 +257,7 @@ Os andares saem da **temperatura** (GL3), então sobem e descem com a faixa do g
 - **Subir:** pelas rotas, com a regra de inclinação de sempre. A rota riscada não busca caminho: numa escarpa longa, o jogador risca a volta.
 - **Pular:** de degrau em degrau (≤ 0,8 u) nas rotas de degraus.
 - **Cair:** até ~6 u (decisão 5); acima de 3 u, um pouso pesado de ~0,5 s (só animação e pausa, sem dano).
-- **Frio:** ela já sente a temperatura do lugar, com dano lento abaixo de 6 °C. Pela tabela, acima de ~30 u isso valeria até no verão: subir passa a ter preço, a calibrar junto com o M1.
+- **Frio:** ela já sente a temperatura do lugar, com dano lento abaixo de 6 °C. Pela tabela, acima de ~63 u isso valeria até no verão: subir passa a ter preço, a calibrar junto com o M1.
 - **Abrigo:** a lapa corta vento e neve. A regra do frio já aceita uma toca ([`frio_sono.ts`](../../web/src/sim/frio_sono.ts)), que hoje não existe no mapa.
 - **Escalar parede:** não. Fica como possível habilidade do [núcleo](nucleo.md), decidida lá.
 
@@ -259,28 +267,67 @@ Depois do GL2:
 
 - **Vento** mais forte com a altura e na crista exposta, sentido pela grama e pela copa.
 - **Nevasca no alto:** no mesmo céu chove no vale e neva no pico.
-- **Nuvem presa ao pico:** neblina numa faixa de altura (~25–35 u) em certas horas e climas, como a neblina baixa do pântano, só que no alto.
+- **Nuvem presa ao pico:** neblina numa faixa de altura (~60–85 u) em certas horas e climas, como a neblina baixa do pântano, só que no alto.
 - **Raio** cai mais em pico e crista (o raio já existe no [clima](../guias/clima.md)).
 
 ## Desempenho e determinismo
 
-- **Malha do chão:** igual (33 × 33 vértices por chunk). Textura triplanar só na rocha, se o custo couber (medir no M3).
-- **Sombra:** a caixa da sombra supõe até 20 u acima do foco (`ALTURA_ACIMA`); o pico pede rever. O protótipo mostrou serrilhado na sombra do paredão alto: conferir o viés, sem baixar o mapa de 4096.
+- **Malha do chão:** igual (33 × 33 vértices por chunk). Textura triplanar só na rocha; falta medir o custo.
+- **Sombra:** a caixa da sombra cobre até 20 u acima do foco (`ALTURA_ACIMA`) e **não deve crescer com o pico**: a conta dela dá 35 milhões de texels no zoom perto com 20 u, 72 com 30 e 151 com 45.
+  - Conta o que a tela mostra, não a altura da montanha; conferir se o topo do paredão gigante perde sombra e se a sombra dele sai serrilhada na sombra do paredão alto: conferir o viés, sem baixar o mapa de 4096.
 - **Geração:** o maciço e a forma alpina somam poucos ruídos por amostra, menos que a conta da água. **Meta: preparo do chunk ≤ +15%**, no Worker.
 - **Por maciço (cache):** rotas, circos e cânion numa grade de 4 u, em até ~1 000 × 1 000 u, uma vez por maciço no Worker. Chave pela célula da grade; puro, sem depender da ordem.
-- **Pedras:** ≤ +5% de triângulos. **Cachoeira:** fita de 40–200 triângulos e as partículas que já existem, ≤ 2 chamadas de desenho a mais por janela.
+- **Pedras:** teto por chunk, medido na próxima fatia; a montanha tem pouca árvore e grama, e sobra orçamento (no protótipo, ~125 mil triângulos no quadro com as pedras). **Cachoeira:** fita de 40–200 triângulos e as partículas que já existem, ≤ 2 chamadas de desenho a mais por janela.
 - **Emenda e determinismo:** tudo é função de `(x, z, semente)` mais os caches por bacia e por maciço; a emenda de chunk continua exata e a mesma semente dá o mesmo mundo.
 - **Efeito colateral aceito:** o mundo muda **só onde há maciço** (rios e lagos de lá mudam de lugar) e, pela decisão 9, também na serra baixa. Mudar o gerador sobe `VERSAO_GERADOR`, e as **crateras salvas se perdem** ([save](../guias/mundo.md#edições-do-relevo-e-save)).
 
 ## Proposta de roadmap
 
-Bloco "Montanha — bioma completo". A [primeira montanha](../guias/mundo.md#montanha) está no jogo para o operador julgar tamanho, forma e tempo de subida; se ler como morro grande, a resposta é o M2, não mais altura. O resto espera esse julgamento e o teste do esqueleto (E6).
+Bloco "Montanha — bioma completo". A próxima fatia vem antes do teste do esqueleto (E6), por escolha do operador; o resto espera o E6.
+
+### Próxima fatia: montanha alta e com volume
+
+![À esquerda, a encosta mais íngreme da primeira montanha; no meio e à direita, o protótipo com 120 u, paredões e pedras cruas](../estudos/mb/mb_volume.jpg)
+
+**Por que a primeira não lê** (medido): só ~0,5% do núcleo passa de 45°; o chão é liso, sem nada que faça sombra; e a rocha, projetada de cima, estica e parece capim na encosta. Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
+
+**O protótipo** (fora do repositório, imagem por software, 4 sementes com 120 u): 17–23% do núcleo acima de 45°, cume alcançado a pé em todas (busca numa grade de 1 u), por rampas onde o degrau some, e nenhum rio que sobe.
+
+Falta resolver: a reta do pé ao cume bate em paredão (o TELEPORTE usa essa reta hoje), e em 3 das 4 a água ficou até 1,7 u no ar em 1 ou 2 pontos.
+
+**Volume por zona.** Chance por célula; para comparar, a mata tem samambaia em 5% das células, planta larga em 8% e pedra em 1,5%. São pontos de partida: laje e pináculo são proposta, o resto vem do protótipo.
+
+| zona | elementos | densidade | malha |
+|---|---|---|---|
+| sopé | matacão solto, cascalho em manchas | 1% e 10% | pedra de hoje (`Rochas_*`, 56 triângulos) em escala maior |
+| patamar | matacão (0,7–2,4 u), cascalho, laje rente ao chão | 1%, 35%, 2% | matacão novo; cascalho de 20 triângulos, sem sombra |
+| pé do paredão (~3 u) | bloco caído (0,6–2 u) e tálus | 10% e 100% | bloco novo; tálus de 20 triângulos |
+| parede | bloco e saliência encravados (0,7–2,1 u) | 20% | novo: é o que dá sobreposição |
+| borda | pedra na beirada, topo claro | 10% | matacão |
+| alto | campo de blocos, pináculo raro (5–10 u) | 4% e 1–3 por pico | pináculo novo |
+
+- **Relevo fino:** ressaltos de rocha na própria malha do chão, ~2 u na parede e ~0,3 u no patamar.
+- **Leitura:** textura de lado na parede, com estratos e fendas; parede mais escura que o topo; grama fora do chão acima de 30°; patamar com terra pedregosa no lugar do chão liso.
+- **Bloqueio:** matacão, bloco e pináculo barram como tronco; cascalho e tálus não. Nenhum bloqueia a única passagem.
+- **Gasto:** nenhuma compra. Pela duração da sessão da primeira montanha (~2 h), o pedaço 1 deve levar de uma a duas vezes isso, e o 2 e o 3, uma vez cada (dedução, não medida).
+
+**Pedaços**, cada um visto no celular, atrás da opção MONTANHA:
+
+1. **Alta, com paredões e pedras.** 120 u, degraus de 8–16 u, um gigante de ~30 u, rocha de lado, relevo fino e todas as pedras da tabela, menos laje e pináculo.
+   - *Aceite:* do pé, a tela mostra paredão com sombra e pedras; chega-se ao cume a pé; nada prende a criatura; o pulo para na borda maior que ~6 u.
+   - *Prova:* em 10 sementes, busca pelo chão andável do pé ao cume e a volta de todo lugar aonde se cai, 15–25% acima de 45°, rio que não sobe nem fica no ar, emenda; preparo do chunk ≤ +15%; capturas do pé, da parede, da borda e do cume.
+2. **Formações.** Os outros gigantes, pináculos, lajes, saliência larga e arco, e as duas rochas (granito e estratificada).
+   - *Aceite:* dois paredões da mesma montanha não parecem o mesmo. *Prova:* capturas em 3 sementes; triângulos e chamadas medidos.
+3. **Vida e leitura no alto.** Musgo, líquen e plantas frias já modeladas, tom frio com a altitude, silhueta do lobo atrás da rocha.
+   - *Aceite:* o lobo nunca some da tela, e o alto não parece vazio ao lado da mata. *Prova:* elementos por tela contados na montanha e na mata.
+
+**Risco:** paredão entre a câmera e o lobo o esconde. Até o pedaço 3, vale a câmera de hoje, que sobe sozinha; perto de um gigante ela vira vista de cima.
 
 ### Etapas
 
 | # | item | entrega | depende de |
 |---|------|---------|------------|
-| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~36 u com sopé de ~200 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | julgamento da primeira montanha, E6 |
+| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~100 u com sopé de ~290 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | próxima fatia, E6 |
 | M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; queda limitada a ~6 u; teste de alcance e volta em 10 sementes | M1 |
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado, tom da altitude (C e E); silhueta do lobo atrás do relevo; sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |
@@ -298,13 +345,13 @@ A espinha é M1 → M2 → M4 → M5, uma de cada vez: mexem no mesmo gerador. M
 
 Fechadas (decisão do operador); só mudam com ele:
 
-1. **Altura do pico mais alto:** ~50 u (~80 lobos, 2–4 min de subida).
+1. **Altura do pico mais alto:** ~120 u (~200 lobos, 3–4 min de subida). Era ~50 u; mudou depois de o operador subir a primeira montanha.
 2. **Quanta montanha:** média, com cadeias e maciços isolados: ~20% do mundo sob influência, ~7% de núcleo.
 3. **Primeira montanha:** garantida a 2–4 bacias do início; a região do início não muda.
 4. **Subir:** todo pico com pelo menos duas rotas, uma fácil (serpentina ≤ 30°) e uma difícil (crista ou degraus).
 5. **Pulo do alto:** desce até ~6 u; borda maior barra. Revê-se quando existir dano de queda.
 6. **Cachoeiras:** variadas: muitas de 1–4 u, 1–3 por maciço de 6–15 u, rara de 15–25 u.
-7. **Penhascos:** médio, ~10–15% do núcleo acima de 45°.
-8. **Neve na faixa amena:** perene só acima de ~40 u; do outono à primavera acima de ~23 u. Só aparece com o GL2.
+7. **Penhascos:** ~20% do núcleo acima de 45°, em paredões de 8–16 u, e 1–3 gigantes de ~30 u por maciço. Era ~10–15%.
+8. **Neve na faixa amena:** perene só no topo; do outono à primavera da metade para cima. Com o pico de 120 u, o alvo passa a ~90 u e ~43 u. Só aparece com o GL2.
 9. **Serra baixa fora da montanha:** ganha os degraus pequenos do B, até ~3,5 u. Rios e lagos dessa serra podem mudar de lugar (no protótipo, um lago do alto sumiu).
-10. **Arte nova (gasto):** árvore, flor, cachoeira, pedras, musgos e tudo o que for preciso para manter a densidade de elementos dos outros biomas. O menos importante pode sair mais simples e ser refinado depois. O gasto ainda não foi estimado.
+10. **Arte nova (gasto):** árvore, flor, cachoeira, pedras, musgos e tudo o que for preciso para manter a densidade de elementos dos outros biomas. O menos importante pode sair mais simples e ser refinado depois. Sem compra: as malhas nascem de código. A estimativa está na [próxima fatia](#próxima-fatia-montanha-alta-e-com-volume).
