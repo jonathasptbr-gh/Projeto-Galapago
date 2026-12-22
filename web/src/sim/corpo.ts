@@ -76,6 +76,8 @@ import {
 
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
 const PASSO_TERRENO = 4;
+/** Um passo que anda mais que isto (px) é salto de posição, não movimento (`Corpo.vista`). */
+const SALTO_VISTA_PX = 32;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
@@ -395,6 +397,9 @@ export class Corpo {
   /** MA1: o pouso deste bote já passou por `Mundo.alvoDoBote`. */
   private _boteMirado = false;
   _boteDe: Vec2 = v2(0, 0);
+  /** A posição e a altura antes do último passo (`vista`). */
+  _antes: Vec2 = v2(Number.NaN, Number.NaN);
+  _antesZ = 0;
   _boteAte: Vec2 = v2(0, 0);
   /**
    * B36: o arco da rota (px) do ponto em que o bote cai, quando ele mira o
@@ -713,6 +718,7 @@ export class Corpo {
       p.y -= dzPx;
     };
     mexer(this.pos);
+    mexer(this._antes);
     for (const p of this.traco) mexer(p);
     // Os pontos andaram no lugar: os arcos são refeitos com as contas da origem nova.
     this._arcosTracoDe = null;
@@ -742,6 +748,18 @@ export class Corpo {
       a: v2(c.a.x - dxPx, c.a.y - dzPx),
       b: v2(c.b.x - dxPx, c.b.y - dzPx),
     }));
+  }
+
+  /**
+   * Onde DESENHÁ-LA (px da sim): entre o passo anterior e o último, na fração `alfa` (0 a 1) do passo seguinte
+   * que o quadro já acumulou. Sem isto o quadro fora de 1/60 s mostra 0, 1 ou 2 passos, e ela treme. Um salto de
+   * posição (teleporte) aparece direto. A regra do jogo lê `pos`.
+   */
+  vista(alfa: number): { x: number; y: number; z: number } {
+    const { x, y } = this.pos;
+    if (!(Math.hypot(x - this._antes.x, y - this._antes.y) <= SALTO_VISTA_PX)) return { x, y, z: this.z };
+    const a = clamp(alfa, 0, 1);
+    return { ...lerp(this._antes, this.pos, a), z: this._antesZ + (this.z - this._antesZ) * a };
   }
 
   /** A criatura está atordoada (não obedece comando e não anda)? */
@@ -1621,6 +1639,9 @@ export class Corpo {
   // ---------------------------------------------------------------- avanço
 
   passo(dt: number, mundo: Mundo, alvos: Alvo[] = []): void {
+    this._antes.x = this.pos.x;
+    this._antes.y = this.pos.y;
+    this._antesZ = this.z;
     // B37: um dt inválido (aba voltando, relógio torto) não entra na conta.
     const d = Number.isFinite(dt) ? Math.max(dt, 0) : 0;
     this._esbarraoT = Math.max(0, this._esbarraoT - d);

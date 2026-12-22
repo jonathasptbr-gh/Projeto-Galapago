@@ -201,10 +201,11 @@ export interface DepsCoordenador<C extends ConteudoPreparavel> {
   efeitos: EfeitosShift;
   log: LogStreaming;
   /**
-   * Margem do shift em células; sem ela, `MARGEM_SHIFT` (o jogo). Os testes de
-   * caracterização fixam 16 para os cenários desenhados com a margem antiga.
+   * Margem do shift em células, lida na hora (o jogo: `margemDaVista`, pela
+   * tela); sem ela, `MARGEM_SHIFT`. Os testes de caracterização fixam 16 para
+   * os cenários desenhados com a margem antiga.
    */
-  margem?: number;
+  margem?: () => number;
   /**
    * T6: os selos de edição do relevo feitos até agora; vão no pedido para o
    * Worker plantar a grama sobre o chão editado. Sem o método, nenhum.

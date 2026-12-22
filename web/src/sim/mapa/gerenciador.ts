@@ -26,8 +26,8 @@ import { clamp } from '../rng';
  * células à frente do corpo. Com 16 o operador via a borda da janela (o vazio
  * sem chunk) no topo da tela andando em linha reta. A troca continua de 16 em
  * 16 células (um chunk); muda só onde ela acontece. As funções puras daqui
- * mantêm 16 como padrão do parâmetro; o jogo passa esta margem pelo
- * coordenador (`MARGEM_SHIFT`) em todas as chamadas.
+ * mantêm 16 como padrão do parâmetro; o jogo passa esta margem (ou uma maior,
+ * com a tela deitada: `margemDaVista`, em `controls.ts`) pelo coordenador.
  */
 export const MARGEM_JANELA = 24;
 

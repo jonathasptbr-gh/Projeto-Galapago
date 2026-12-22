@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 
 const DEG = Math.PI / 180;
 /** B37: alvo a mais que isto (m) do foco é um salto de posição: o foco vai direto. */
@@ -55,6 +56,28 @@ export function pitchDaAltura(altura: number): number {
  */
 export function deslocamentoDaTela(altura: number): number {
   return DESLOCA_TELA_INTIMO * aproximacao(altura);
+}
+
+/**
+ * Até onde (NDC, 0 no centro e 1 na borda) o animal pode ir na tela: para os
+ * lados e para baixo, e para cima (a barra do topo cobre um pedaço).
+ */
+export const LIMITE_VISTA = { x: 0.78, baixo: 0.85, cima: 0.7 };
+
+/** Quanto (células) o foco se adianta ao animal na rota, já sem o atraso da mola, com folga para a troca que atrasa. */
+const ADIANTO_FOCO = 5.5;
+/** Mais que isto e ela trocaria de janela ao ir e voltar (a troca anda 16, a janela tem 80). */
+const MARGEM_JANELA_MAX = 30;
+
+/**
+ * A que distância da borda (células) a janela anda, pelo aspecto da tela: a
+ * de sempre no retrato; deitada, a vista de cima é larga e o canto dela
+ * alcança mais longe em qualquer giro.
+ */
+export function margemDaVista(aspect: number): number {
+  const meia = ALTURA_CAMERA_MAX / 2;
+  const canto = Math.hypot(meia * aspect, meia / Math.sin(-PITCH_LONGE_GRAUS * DEG));
+  return THREE.MathUtils.clamp(Math.ceil(canto + ADIANTO_FOCO), MARGEM_JANELA, MARGEM_JANELA_MAX);
 }
 
 export class CameraRig {
@@ -167,6 +190,31 @@ export class CameraRig {
       this.followVel.multiplyScalar(damp);
       this.focus.addScaledVector(this.followVel, h);
     }
+    this.updatePosition();
+  }
+
+  /**
+   * O animal nunca sai da tela: se `(x, y, z)` passa de `LIMITE_VISTA`, o foco
+   * anda no chão só o que falta. Vale depois da mola e do giro do quadro.
+   */
+  manterNaVista(x: number, y: number, z: number): void {
+    if (!Number.isFinite(x + y + z)) return;
+    const hh = this.height / 2;
+    const hw = hh * this.aspect;
+    const sen = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    const p = this.pitch + this.ajustePitch;
+    const dx = x - this.focus.x;
+    const dz = z - this.focus.z;
+    // Direita da tela (cos, −sen) e frente no chão (−sen, −cos), que sobe na tela por −sen(pitch).
+    const direita = dx * cos - dz * sen;
+    const sobe = -Math.sin(p);
+    const alto = (-dx * sen - dz * cos) * sobe + (y - this.focus.y) * Math.cos(p) - (this.camera.top + this.camera.bottom) / 2;
+    const foraX = direita - THREE.MathUtils.clamp(direita, -LIMITE_VISTA.x * hw, LIMITE_VISTA.x * hw);
+    const foraY = (alto - THREE.MathUtils.clamp(alto, -LIMITE_VISTA.baixo * hh, LIMITE_VISTA.cima * hh)) / sobe;
+    if (foraX === 0 && foraY === 0) return;
+    this.focus.x += foraX * cos - foraY * sen;
+    this.focus.z += -foraX * sen - foraY * cos;
     this.updatePosition();
   }
 

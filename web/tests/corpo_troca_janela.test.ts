@@ -13,6 +13,7 @@ type Ponto = () => Vec2;
 /** Os campos com posição local, e como enchê-los de pontos. */
 const POSICAO: Record<string, (c: Corpo, p: Ponto) => void> = {
   pos: (c, p) => { c.pos = p(); },
+  _antes: (c, p) => { c._antes = p(); },
   rota: (c, p) => { c.rota = [p(), p()]; },
   traco: (c, p) => { c.traco = [p(), p(), p()]; },
   marcas: (c, p) => { c.marcas = [{ tipo: 'batida', ponto: p(), dir: { x: 1, y: 0 }, chave: 'x' }]; },

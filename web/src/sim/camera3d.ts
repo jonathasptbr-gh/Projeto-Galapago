@@ -3,6 +3,8 @@
  * pitch que não deixa o morro tapar a criatura. A câmera em si é a
  * `CameraRig` de `controls.ts`.
  */
+import { clamp, clamp01 } from './rng';
+import { wrapPi } from './vec';
 import type { Vec3 } from './vec3';
 
 /** Alturas ortográficas entre as quais a distância mínima do giro cresce (a pinça vai de 6 a 18,75). */
@@ -28,6 +30,71 @@ export function distanciaMinimaCameraAuto(altura: number): number {
   const u = (Math.min(ALTURA_LONGE, Math.max(ALTURA_PERTO, altura)) - ALTURA_PERTO) /
     (ALTURA_LONGE - ALTURA_PERTO);
   return CAMERA_AUTO_MIN_PERTO + (CAMERA_AUTO_MIN_LONGE - CAMERA_AUTO_MIN_PERTO) * u;
+}
+
+/** Espera (s) antes de a câmera automática girar num caminho novo: um recuo curto do dedo não a vira. */
+const CAMERA_AUTO_ESPERA_S = 0.7;
+
+/** O que a câmera automática precisa saber do quadro. */
+export interface QuadroCameraAuto {
+  /** Do animal ao fim do caminho (px da sim). */
+  dx: number;
+  dz: number;
+  /** O fim do caminho na tela, de lado (NDC: −1 e 1 são as bordas). */
+  ndcX: number;
+  desenhando: boolean;
+  /** Altura da vista (o zoom). */
+  altura: number;
+  yaw: number;
+}
+
+/**
+ * CÂMERA AUTO: aponta o "para cima" da tela para o fim do caminho, com forte suavização (tau ~1,2 s, teto de
+ * 45°/s) para o desenho não sacudir a vista.
+ *
+ * - **Borda:** no retrato sobra pouca tela de lado. Com o alvo perto da lateral (|NDC.x| > 0,45) a espera cai
+ *   depressa, o tau encurta e o teto sobe; o reforço é menor num caminho já fechado.
+ * - **A mão manda** (operador, 2026-12-22): quem gira a vista no meio do caminho fica com ela até o próximo traço.
+ */
+export class CameraAuto {
+  private espera = 0;
+  private naMao = false;
+
+  constructor(public ligada: boolean) {}
+
+  /** Um dedo desceu para um gesto, ou ela acabou de ser ligada: a espera recomeça. */
+  esperar(): void {
+    this.espera = CAMERA_AUTO_ESPERA_S;
+  }
+
+  /** Um traço novo começou: a câmera volta a ser automática. */
+  tracoNovo(): void {
+    this.naMao = false;
+    this.esperar();
+  }
+
+  /** O jogador girou a vista: ela fica onde ele a pôs até o próximo traço. */
+  girouNaMao(): void {
+    this.naMao = true;
+  }
+
+  /** Quanto girar o yaw neste quadro (rad). */
+  giro(dt: number, q: QuadroCameraAuto): number {
+    if (!this.ligada || this.naMao || !(dt > 0)) return 0;
+    const borda = clamp01((Math.abs(q.ndcX) - 0.45) / 0.5);
+    const forca = borda * (q.desenhando ? 1 : 0.6);
+    if (this.espera > 0) {
+      this.espera = Math.max(0, this.espera - dt * (1 + 9 * forca));
+      if (this.espera > 0) return 0;
+    }
+    // Perto, um caminho curto já justifica o giro; afastado, só um mais longo.
+    if (Math.hypot(q.dx, q.dz) < distanciaMinimaCameraAuto(q.altura)) return 0;
+    const delta = wrapPi(Math.atan2(-q.dx, -q.dz) - q.yaw);
+    if (Math.abs(delta) < 0.0005) return 0;
+    const tau = 1.2 - 0.85 * forca; // 1,2 s → 0,35 s na borda
+    const teto = ((45 + 170 * forca) * Math.PI * dt) / 180;
+    return clamp(delta * (1 - Math.exp(-dt / tau)), -teto, teto);
+  }
 }
 
 /** Opções da câmera que não deixa o morro tapar a criatura (T4, decisão D4). */

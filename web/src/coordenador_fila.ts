@@ -326,7 +326,9 @@ interface JanelaFila<C> {
 
 export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStreaming {
   private readonly deps: DepsFila<C>;
-  private readonly margem: number;
+  private get margem(): number {
+    return this.deps.margem?.() ?? MARGEM_SHIFT;
+  }
   private porta: PortaPreparo | null = null;
   private _workerFalhou = false;
   /** As janelas em preparo por chave de origem (no máximo W1 e W2). */
@@ -407,7 +409,6 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
 
   constructor(deps: DepsFila<C>) {
     this.deps = deps;
-    this.margem = deps.margem ?? MARGEM_SHIFT;
     // Os selos do save já estão em tudo o que nasce daqui em diante.
     this.selosVistos = deps.edicoes?.().length ?? 0;
   }

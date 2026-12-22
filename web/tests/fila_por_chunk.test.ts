@@ -281,7 +281,7 @@ function montar(opcoes: Opcoes) {
     edicoes: () => cena.edicoes,
     contarAlvos: () => 3,
     medir: (etapa) => medidas.push(etapa),
-    margem: MARGEM_TESTE,
+    margem: () => MARGEM_TESTE,
     pegada: () => {
       if (estado.caixa) return estado.caixa;
       if (estado.pegada === undefined) return null;

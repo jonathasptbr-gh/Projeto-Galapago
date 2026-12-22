@@ -44,7 +44,8 @@ export function fatorRoda(deltaY: number, deltaMode: number): number {
   return Math.exp(deltaRodaPx(deltaY, deltaMode) * RODA_GANHO);
 }
 
-export function ligarMouse(canvas: HTMLElement, rig: CameraRig): void {
+/** `girar`: o arrasto em px, no mesmo caminho da barra do topo. */
+export function ligarMouse(canvas: HTMLElement, rig: CameraRig, girar: (px: number) => void): void {
   let girando = false;
   let x0 = 0;
   const parar = (): void => {
@@ -65,7 +66,7 @@ export function ligarMouse(canvas: HTMLElement, rig: CameraRig): void {
     if (!girando) return;
     // o direito foi solto fora do nosso alcance (outro app, menu do sistema)
     if (e.pointerType === 'mouse' && (e.buttons & 2) === 0) return parar();
-    rig.rotatePixels(e.clientX - x0);
+    if (e.clientX !== x0) girar(e.clientX - x0);
     x0 = e.clientX;
   });
   canvas.addEventListener('pointerup', (e) => {

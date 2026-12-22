@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ALTURA_CAMERA_MAX, CameraRig, aproximacao } from './controls';
+import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, margemDaVista } from './controls';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
@@ -65,8 +65,8 @@ import { mataEm } from './sim/mapa/beira_plantas';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
-import { v2, wrapPi, type Vec2 } from './sim/vec';
-import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
+import { v2, type Vec2 } from './sim/vec';
+import { CameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo } from './sim/tempo';
@@ -88,7 +88,7 @@ import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
 import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
-import { Rng, clamp, clamp01 } from './sim/rng';
+import { Rng, clamp } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
 import { ligarSomNaTela } from './audio/som_ui';
@@ -607,9 +607,11 @@ const bichosAlvo: AlvoReativo[] = QUEM.map((quem) => ({
 }));
 const ID_BICHO = Object.fromEntries(QUEM.map((q, i) => [q, `reativo:${i}`])) as Record<Quem, string>;
 let ultimoCarimbo: Vec2 | null = null;
-/** Posição da criatura no quadro anterior: mede a velocidade real da marcha. */
+/** Posição da criatura no quadro anterior: o rumo que o streaming prevê. */
 const posAnterior: Vec2 = { x: 0, y: 0 };
-/** Velocidade da marcha suavizada (px/s): o passo fixo não cai todo quadro. */
+/** Onde ela foi desenhada no quadro anterior (`Corpo.vista`): a velocidade da marcha que se vê. */
+const vistaAnterior: Vec2 = { x: 0, y: 0 };
+/** Velocidade da marcha suavizada (px/s). */
 let velMarcha = 0;
 let pathView: PathView | null = null;
 let last = performance.now();
@@ -1104,8 +1106,7 @@ const ALTURA_ENSAIO = rig.height;
 function iniciarEnsaio(): void {
   sobrevivencia.proteger(true);
   tempo?.definirVelocidade(1);
-  cameraAuto = false;
-  cameraAutoDelay = 0;
+  cameraAuto.ligada = false;
   const pontosSim = (pontos: [number, number][]): Vec2[] => {
     // A rota como um traço: um ponto por metro entre os pontos do trecho.
     if (!corpo) return [];
@@ -1258,9 +1259,7 @@ function atualizarPainelDebug(): void {
     ...falhasDaCopa(),
   ].join('\n');
 }
-let cameraAuto = lerPreferencia('galapago-camera-auto') !== '0';
-let cameraAutoDelay = 0;
-const CAMERA_AUTO_DELAY = 0.7;
+const cameraAuto = new CameraAuto(lerPreferencia('galapago-camera-auto') !== '0');
 let tempo: Tempo | null = null;
 let clima: Clima | null = null;
 let climaAgora: EstadoClima | null = null;
@@ -2267,7 +2266,7 @@ function snapshot(): string {
       cenarioVivo: cenarioVivo?.estado() ?? null,
       alvos: alvos.length,
       camera,
-      cameraAuto,
+      cameraAuto: cameraAuto.ligada,
       particulas: modoParticulas,
       qualidade,
       clima_forcado: clima?.forcado ?? null,
@@ -2841,8 +2840,10 @@ function rebasearJanela(dx: number, dz: number): void {
   corpo.rebasear(dx * PX, dz * PX);
   cenaJanela?.marcarChaoDaSombra();
   invalidarSombra('rebase');
-  posAnterior.x -= dx * PX;
-  posAnterior.y -= dz * PX;
+  for (const p of [posAnterior, vistaAnterior]) {
+    p.x -= dx * PX;
+    p.y -= dz * PX;
+  }
   for (const p of gestoPontosMundo) {
     p.x -= dx * PX;
     p.y -= dz * PX;
@@ -3286,6 +3287,7 @@ function criarCoordenador(
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
     corpoAnterior: () => posAnterior,
+    margem: () => margemDaVista(rig.aspect),
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
     // Registro detalhado: as etapas da troca e do preparo no quadro corrente.
@@ -3569,10 +3571,10 @@ function ligarModoCaminho(): void {
 }
 
 function toggleCameraAuto(): void {
-  cameraAuto = !cameraAuto;
-  cameraAutoDelay = cameraAuto ? CAMERA_AUTO_DELAY : 0;
-  gravarPreferencia('galapago-camera-auto', cameraAuto ? '1' : '0');
-  hud.setCameraAuto(cameraAuto);
+  cameraAuto.ligada = !cameraAuto.ligada;
+  if (cameraAuto.ligada) cameraAuto.esperar();
+  gravarPreferencia('galapago-camera-auto', cameraAuto.ligada ? '1' : '0');
+  hud.setCameraAuto(cameraAuto.ligada);
 }
 
 /**
@@ -3657,20 +3659,16 @@ const ndcAlvo = new THREE.Vector3();
 /** Alvo da clareira (o animal), reutilizado a cada quadro. */
 const oclusaoAlvo = new THREE.Vector3();
 
-/**
- * Câmera automática: aponta o "para cima" da tela para o destino final do
- * caminho em relação ao animal. Forte suavização angular (tau ~1,2 s e teto de
- * 45°/s) para o desenho não sacudir a vista.
- *
- * BORDA DA TELA (2026-12-01): no retrato sobra pouca tela horizontal, e um
- * caminho lateral morre na borda antes de a câmera virar. Quando o alvo se
- * aproxima das laterais (|NDC.x| > 0,45), o atraso de início cai rápido, o tau
- * encurta e o teto de giro sobe — a câmera "persegue" o dedo e libera espaço
- * para continuar desenhando. O reforço é maior durante o DESENHO; ao seguir um
- * caminho já fechado ele fica mais discreto para não sacudir a vista.
- */
+/** O giro do jogador (barra, dedos, mouse): a câmera automática espera o próximo traço. */
+function girarNaMao(px: number): void {
+  if (px === 0) return;
+  cameraAuto.girouNaMao();
+  rig.rotatePixels(px);
+}
+
+/** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho. */
 function atualizarCameraAuto(dt: number): void {
-  if (!cameraAuto || !corpo || !gestos) return;
+  if (!cameraAuto.ligada || !corpo || !gestos) return;
   let alvo: Vec2 | null = null;
   if (!caminhoVale()) return;
   if (corpo.traco.length) {
@@ -3679,31 +3677,20 @@ function atualizarCameraAuto(dt: number): void {
     alvo = gestoPontosMundo[gestoPontosMundo.length - 1];
   }
   if (!alvo) return;
-  // Quanto o alvo está para a LATERAL da tela (0 no centro, 1 na borda).
   const alvoLocal = localDe(alvo);
   // `lookAt` não atualiza a matriz inversa; sem isto o NDC usaria a câmera do
   // quadro anterior (e a borda errada no primeiro quadro).
   rig.camera.updateMatrixWorld();
   ndcAlvo.set(alvoLocal.x, 0.0, alvoLocal.y).project(rig.camera);
-  const borda = clamp01((Math.abs(ndcAlvo.x) - 0.45) / 0.5);
-  const forcaBorda = borda * (gestos.desenhando() ? 1 : 0.6);
-  // Atraso inicial: um recuo curto no começo do gesto não vira a câmera — mas
-  // perto da borda ele é consumido até 10× mais rápido.
-  if (cameraAutoDelay > 0) {
-    cameraAutoDelay = Math.max(0, cameraAutoDelay - Math.max(0, dt) * (1 + 9 * forcaBorda));
-    if (cameraAutoDelay > 0) return;
-  }
-  const dx = alvo.x - corpo.pos.x;
-  const dz = alvo.y - corpo.pos.y;
-  // Perto, um caminho curto já justifica o giro; afastado, só um mais longo.
-  if (Math.hypot(dx, dz) < distanciaMinimaCameraAuto(rig.height)) return;
-  const desejado = Math.atan2(-dx, -dz);
-  const delta = wrapPi(desejado - rig.yaw);
-  if (Math.abs(delta) < 0.0005) return;
-  const tau = 1.2 - 0.85 * forcaBorda; // 1,2 s → 0,35 s na borda
-  let passo = delta * (1 - Math.exp(-Math.max(0, dt) / tau));
-  const teto = ((45 + 170 * forcaBorda) * Math.PI) / 180 * Math.max(0, dt);
-  passo = Math.max(-teto, Math.min(teto, passo));
+  const passo = cameraAuto.giro(dt, {
+    dx: alvo.x - corpo.pos.x,
+    dz: alvo.y - corpo.pos.y,
+    ndcX: ndcAlvo.x,
+    desenhando: gestos.desenhando(),
+    altura: rig.height,
+    yaw: rig.yaw,
+  });
+  if (passo === 0) return;
   rig.yaw = Math.atan2(Math.sin(rig.yaw + passo), Math.cos(rig.yaw + passo));
   rig.updatePosition();
 }
@@ -3809,10 +3796,12 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
 function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   ossosFrescos = false;
   if (!world || !mundo || !corpo) return;
-  const local = localDe(corpo.pos);
+  // O quadro mostra o ponto entre os dois últimos passos: ela anda liso em qualquer taxa de quadros.
+  const visto = corpo.vista(acc / FIXED);
+  const local = localDe(visto);
   // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
   const chaoY = correSobreAgua() ? Math.max(alturaCorpoEm({ x: local.x, z: local.y }), laminaEm(local.x, local.y)) : alturaCorpoEm({ x: local.x, z: local.y });
-  const y = chaoY + corpo.z / PX;
+  const y = chaoY + visto.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
   // ANDAR NÃO É SÓ ROTA (2026-11-29): a inércia de chegada, a perseguição e o
@@ -3832,14 +3821,15 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   // quanto o corpo avança e fica parada no chão. Na neve, na rampa, na
   // inércia e no sprint o corpo anda em outra velocidade; ela sai do próprio
   // deslocamento do quadro, então vale para qualquer causa.
-  const passoPx = Math.hypot(corpo.pos.x - posAnterior.x, corpo.pos.y - posAnterior.y);
+  const passoPx = Math.hypot(visto.x - vistaAnterior.x, visto.y - vistaAnterior.y);
   const velPx = dt > 0 ? passoPx / dt : 0;
-  // Distância andada na sessão (registro; o rebase move `posAnterior` junto).
+  // Distância andada na sessão (registro; o rebase move `vistaAnterior` junto).
   if (passoPx < 5 * PX) desempenho.distanciaU += passoPx / PX;
   posAnterior.x = corpo.pos.x;
   posAnterior.y = corpo.pos.y;
-  // Suaviza a medida: com passo fixo de 1/60 s há quadro sem passo, e sem o
-  // filtro a velocidade do clipe piscava (0,65× ↔ 1×) e travava a passada.
+  vistaAnterior.x = visto.x;
+  vistaAnterior.y = visto.y;
+  // Suaviza a medida: a arrancada e o tranco não dão salto no ritmo do clipe.
   velMarcha += (velPx - velMarcha) * (1 - Math.exp(-Math.max(dt, 0) / 0.12));
   world.wolf.setMarcha(andando ? ritmoDoLobo(clipe, velMarcha / PX) : 1);
   world.wolf.mixer.update(dt);
@@ -3891,6 +3881,8 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
   rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
   rig.updatePosition();
+  // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
+  rig.manterNaVista(local.x, chaoY + 0.55, local.y);
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
@@ -4434,7 +4426,7 @@ function onBarDown(e: PointerEvent): void {
 }
 function onBarMove(e: PointerEvent): void {
   const px = giroDaBarra.mover(e.pointerId, e.clientX);
-  if (px !== 0) rig.rotatePixels(px);
+  girarNaMao(px);
 }
 function onBarUp(e: PointerEvent): void {
   giroDaBarra.soltar(e.pointerId);
@@ -4456,7 +4448,7 @@ function onDown(e: PointerEvent): void {
   gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
   gestoPontosMundo = [];
   gestoIndice = 0;
-  cameraAutoDelay = CAMERA_AUTO_DELAY;
+  cameraAuto.esperar();
   gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
 }
 
@@ -4464,7 +4456,7 @@ function onMove(e: PointerEvent): void {
   if (!gestos) return;
   const mov = dedos.mover(e.pointerId, { x: e.clientX, y: e.clientY });
   if (mov.altura !== null) rig.setHeight(mov.altura);
-  if (mov.girarPx !== 0) rig.rotatePixels(mov.girarPx);
+  girarNaMao(mov.girarPx);
   if (!mov.doGesto) return;
   if (gestos.ativo() && !gestos.desenhando() && gestos.segurando()) {
     const min = gestosJson.limiares.desenho_min_px;
@@ -4473,12 +4465,14 @@ function onMove(e: PointerEvent): void {
       gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
       gestoPontosMundo = [];
       gestoIndice = 0;
-      cameraAutoDelay = CAMERA_AUTO_DELAY;
+      cameraAuto.tracoNovo();
       gestos.recomecar(p, quandoFoi(e));
       tracoStarted = false;
     }
   }
+  const desenhava = gestos.desenhando();
   gestos.mover(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
+  if (!desenhava && gestos.desenhando()) cameraAuto.tracoNovo();
   // Aqui NÃO se refaz a rota: o laço chama `livePath()` uma vez por quadro. Um
   // `livePath` por evento de ponteiro repetia Douglas-Peucker + limpeza +
   // marcas dezenas de vezes no mesmo quadro e deixava o arrasto pesado.
@@ -4543,7 +4537,7 @@ function ligarEntradas(): void {
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
   teclado = ligarTeclado(() => document.getElementById('abertura')?.hidden === false);
-  ligarMouse(canvas, rig);
+  ligarMouse(canvas, rig, girarNaMao);
   // Aba oculta: o rAF para, e o 1º quadro de volta traria todo o tempo fora
   // como um "engasgo". Esse quadro não entra, e na volta a métrica recomeça.
   // Ir para o segundo plano também interrompe o toque em curso (B2).
@@ -4612,7 +4606,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   vento = new Vento(ventoJson as never);
 
   hud.setPuloAuto(corpo.puloAuto);
-  hud.setCameraAuto(cameraAuto);
+  hud.setCameraAuto(cameraAuto.ligada);
   hud.setVelocidade(velocidade);
   hud.setSensTraco(sensTraco);
   hud.setHabilidades(habilidades);

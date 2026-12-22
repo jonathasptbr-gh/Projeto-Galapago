@@ -72,7 +72,13 @@ Arquivos: `controls.ts`, `sim/camera3d.ts`
 - **O deslocamento é do quadro, não da câmera:** ela segue no raio do foco. Sombra e céu se centram em `CameraRig.centroTela`, que é o centro da tela no plano do foco.
 - **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`.
 - **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`).
-- **CÂMERA AUTO** (`galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para, mesmo com o dedo na tela.
+- **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para, mesmo com o dedo na tela.
+- **A mão manda:** girar a vista (barra, dedos ou mouse) no meio do caminho cala a CÂMERA AUTO até o próximo traço. Um toque não é traço.
+- **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `LIMITE_VISTA`): o adianto da rota e a mola param onde ela chegaria à borda, em qualquer zoom.
+- **Entre dois passos** (`Corpo.vista`): o corpo anda em passos de 1/60 s, e o quadro a mostra no ponto entre os dois últimos. Sem isso ela treme quando a tela não anda a 60 exatos. Desenho segue `vista`; regra de jogo lê `pos`.
+- **Tela deitada:** a vista é larga, então a janela do mapa troca mais cedo (`margemDaVista`), e o canto não mostra o vazio.
+
+**Conferir:** `rt2_camera.test.ts` e `camera3d.test.ts`.
 
 **Armadilhas:**
 

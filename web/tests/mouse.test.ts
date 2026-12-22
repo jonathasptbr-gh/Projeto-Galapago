@@ -47,7 +47,7 @@ describe('mouse: escuta no canvas', () => {
     vi.stubGlobal('document', Object.assign(new EventTarget(), { documentElement: new EventTarget() }));
     canvas = Object.assign(new EventTarget(), { setPointerCapture: () => {} });
     rig = new CameraRig();
-    ligarMouse(canvas as unknown as HTMLElement, rig);
+    ligarMouse(canvas as unknown as HTMLElement, rig, (px) => rig.rotatePixels(px));
   });
   afterEach(() => vi.unstubAllGlobals());
 
