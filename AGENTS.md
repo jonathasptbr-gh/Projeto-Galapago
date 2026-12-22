@@ -76,4 +76,4 @@ Seis tipos, cada um com nascimento e morte ([§Documentar](docs/PROTOCOLO-AGENTE
 
 #### Estudos abertos
 
-- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120).
+- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120), [confiabilidade](docs/estudos/confiabilidade/README.md) (≤200).
