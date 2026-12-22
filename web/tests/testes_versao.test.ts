@@ -139,6 +139,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       "main.ts: lerPreferencia('galapago-camera-auto')", "main.ts: lerPreferencia('galapago-velocidade')", "main.ts: lerPreferencia('galapago-sens-traco')",
       'main.ts: lerPreferencia(chaveSave(semente)', "main.ts: lerPreferencia('galapago-calib')", 'main.ts: lerPreferencia(chave)',
       'salvar_vida_view.ts: lerPreferencia(CHAVE_VIDA)',
+      // A última semente só aparece na tela de abertura, que o ensaio pula.
+      'abertura.ts: lerPreferencia(CHAVE_ULTIMA_SEMENTE)',
       // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (o main passa `lerConfigTeste`).
       'audio/som_jogo.ts: = lerPreferencia,', 'testes_versao.ts: = lerPreferencia)',
     ]);
