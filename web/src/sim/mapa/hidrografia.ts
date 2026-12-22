@@ -712,11 +712,11 @@ function distanciaALinha(l: Float64Array, x: number, z: number): number {
 /**
  * N6: o brejo das baixadas de passagem no ponto (0..1): o chão até ~20 cm
  * acima do nível delas, dentro do alcance — o banhado onde o junco e a
- * taboa nascem (no brejo e na volta da lagoa).
+ * taboa nascem (no brejo e na volta da lagoa). `original` é o relevo sem a
+ * água dali; sem ele (NaN), é calculado se alguma passagem o ler.
  */
-export function brejoDePassagem(x: number, z: number, semente: number, base: BaseRelevo): number {
+export function brejoDePassagem(x: number, z: number, semente: number, base: BaseRelevo, original = Number.NaN): number {
   let v = 0;
-  let original = Number.NaN;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     for (const rr of b.rios) {
       if (!rr.passagens.length || !naCaixa(rr.caixa, x, z, x, z)) continue;
@@ -3210,6 +3210,8 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
   let nivel = Number.NaN, banhado = 0, lenta = 0, laje = 0, ehLago = 0, corrente = 0;
   let aoLongo = DERIVA_LAGO[0] * x + DERIVA_LAGO[1] * z;
   let melhor = -Infinity;
+  // O relevo sem a água no ponto, calculado só se alguém o ler.
+  let original = Number.NaN;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva. N4: a
     // beira dele é a do relevo, com o delta.
@@ -3220,7 +3222,10 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
       aoLongo = DERIVA_LAGO[0] * x + DERIVA_LAGO[1] * z;
     }
     // N1: as bordas das poças do banhado (R4) têm lama à vista.
-    if (lago > -BANHADO_LAGO - 2 || b.pantano) banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
+    if (lago > -BANHADO_LAGO - 2 || b.pantano) {
+      if (Number.isNaN(original)) original = base(x, z, semente);
+      banhado = Math.max(banhado, banhadoDoLago(b, x, z, original, semente, lago));
+    }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
@@ -3232,7 +3237,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
       const contorno = raioRio(rr, p.s) * AGUA_NO_RAIO - p.distancia;
       if (contorno > melhor) {
         melhor = contorno;
-        const original = base(x, z, semente);
+        if (Number.isNaN(original)) original = base(x, z, semente);
         const receita = receitaEm(rr, p, x, z, original, semente, base);
         ({ barranco, gramado, cascalho, varzea } = receita);
         nivel = p.nivel;
@@ -3251,7 +3256,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
     }
   }
   // N6: o brejo das baixadas de passagem é banhado (junco, taboa, chão encharcado).
-  banhado = Math.max(banhado, brejoDePassagem(x, z, semente, base));
+  banhado = Math.max(banhado, brejoDePassagem(x, z, semente, base, original));
   // R5: a laje é rocha lavada, sem lama.
   const lama = lamaDaBeira(x, z, semente, gramado, cascalho, varzea, banhado) * (1 - laje);
   const causaHidrica = Math.max(rampa(CURVA_HIDRICA[0], CURVA_HIDRICA[1], Math.abs(curva)),
@@ -3787,9 +3792,12 @@ const POCAS_LAGO = new WeakMap<Bacia, Map<number, Float64Array | null>>();
  * `BANHADO_PANTANO` do centro); nos outros lagos, só um ou dois trechos da
  * volta (um ruído no ângulo, ~1/3–1/2 do contorno) e só no lado baixo e plano
  * (chão até `BAIXO_BANHADO` acima da água), até `BANHADO_LAGO` além da beira.
- * `original` é o relevo sem a água em `(x, z)`. Contínuo em tudo.
+ * `original` é o relevo sem a água em `(x, z)` e `contorno`, o
+ * `contornoDoLago` dali (quem já tem passa). Contínuo em tudo.
  */
-function banhadoDoLago(b: Bacia, x: number, z: number, original: number, semente: number): number {
+function banhadoDoLago(
+  b: Bacia, x: number, z: number, original: number, semente: number, contorno = contornoDoLago(b, x, z, semente),
+): number {
   const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
   // N4: o delta é aluvião baixo e encharcado: banhado cheio no lóbulo,
   // caindo a 0 a 1,5 u dele.
@@ -3797,7 +3805,7 @@ function banhadoDoLago(b: Bacia, x: number, z: number, original: number, semente
   for (const d of b.deltas) anel = Math.max(anel, rampa(-1.5, 0.5, campoDelta(d, x, z)));
   // N4: a distância conta da beira pelo relevo (era do círculo do raio, que
   // fica 7% fora da lâmina: o mesmo recuo).
-  const e = Math.max(0, -contornoDoLago(b, x, z, semente) - (1 - MARGEM_LAGO) * b.raioLago);
+  const e = Math.max(0, -contorno - (1 - MARGEM_LAGO) * b.raioLago);
   if (e >= BANHADO_LAGO) return anel;
   // Ruído no ângulo: lido num círculo de raio 2,2 em volta de um ponto da
   // bacia, periódico na volta e com 2–3 lóbulos.
@@ -3922,7 +3930,7 @@ function candidatoDoLago(b: Bacia, i: number, j: number, semente: number, base: 
   const e = -contornoDoLago(b, cx, cz, semente);
   if (e >= PONTA_LAGOA + DIQUE_LAGOA) {
     const original = base(cx, cz, semente);
-    const banhado = banhadoDoLago(b, cx, cz, original, semente);
+    const banhado = banhadoDoLago(b, cx, cz, original, semente, -e);
     const acima = original - b.nivelLago;
     ok = banhado >= 0.2 && acima > 0.01 && acima < ALTO_POCA_LAGO &&
       hash2(i, j, s + 2) < banhado * (0.8 - 0.4 * Math.min(1, e / BANHADO_LAGO));
@@ -4030,18 +4038,20 @@ export function hidroEm(x: number, z: number, semente: number = SEMENTE_MUNDO, b
   let distRio = ALCANCE_HIDRO;
   let tipo: TipoAgua | null = null;
   let banhado = 0;
+  let original = Number.NaN;
   const a = ALCANCE_HIDRO;
   for (const b of baciasNaArea(x - a, z - a, x + a, z + a, semente, base)) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
     // N4: da beira pelo relevo (mais o recuo de 7% que o círculo do raio tinha).
-    const dLago = r > b.raioLago * (RELEVO_LAGO + 0.5) + a ? r - b.raioLago
-      : Math.max(0, -contornoDoLago(b, x, z, semente) - (1 - MARGEM_LAGO) * b.raioLago);
+    const contorno = r > b.raioLago * (RELEVO_LAGO + 0.5) + a ? undefined : contornoDoLago(b, x, z, semente);
+    const dLago = contorno === undefined ? r - b.raioLago : Math.max(0, -contorno - (1 - MARGEM_LAGO) * b.raioLago);
     if (dLago < dist) {
       dist = dLago;
       tipo = b.pantano ? 'pantano' : 'lago';
     }
     if (r < b.raioLago * RELEVO_LAGO + BANHADO_LAGO + 1 || (b.pantano && r < BANHADO_PANTANO)) {
-      banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
+      if (Number.isNaN(original)) original = base(x, z, semente);
+      banhado = Math.max(banhado, banhadoDoLago(b, x, z, original, semente, contorno));
     }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x - a, z - a, x + a, z + a)) continue;
@@ -4055,7 +4065,7 @@ export function hidroEm(x: number, z: number, semente: number = SEMENTE_MUNDO, b
       }
     }
   }
-  banhado = Math.max(banhado, brejoDePassagem(x, z, semente, base));
+  banhado = Math.max(banhado, brejoDePassagem(x, z, semente, base, original));
   if (banhado > 0.05 && (tipo === null || tipo === 'pantano' || dist > 2)) tipo = 'pantano';
   const perto = dist >= ALCANCE_HIDRO ? 0 : Math.exp(-dist / 8);
   return { distAgua: dist, distRio, tipoAgua: tipo, umidadeHidro: Math.max(perto, banhado), banhado };
