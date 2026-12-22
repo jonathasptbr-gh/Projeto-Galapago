@@ -141,6 +141,40 @@ describe('R18b — o pássaro com forma', () => {
   });
 });
 
+describe('o relevo que muda (cratera, aterro)', () => {
+  it('os bichos parados e os buracos dos ratos descem com o chão', () => {
+    const longe = { x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
+    let ratos = 0;
+    for (const s of [42, 7, 3]) {
+      /** Meio segundo com o chão em `antes` e meio com ele em `depois` (o pássaro desce a 8 m/s); a altura de cada desenho no fim. */
+      const correr = (antes: number, depois: number): { formas: number[]; buracos: number[] } => {
+        let chao = antes;
+        const m: MundoMicroView = { ...mundo, prof: () => 0, borda: () => -Infinity, altura: () => chao };
+        const cena = new THREE.Scene();
+        const v = criarMicrofaunaView(cena, s);
+        v.sim.refazer(0, 0, m, ctx);
+        for (let q = 0; q < 30; q++) v.quadro(1 / 60, longe, ctx, m, null);
+        chao = depois;
+        v.chaoMudou();
+        for (let q = 0; q < 30; q++) v.quadro(1 / 60, longe, ctx, m, null);
+        const alturas = (nome: string): number[] => {
+          const malha = cena.getObjectByName(nome) as THREE.InstancedMesh;
+          return Array.from({ length: malha.count }, (_, i) => malha.instanceMatrix.array[i * 16 + 13]);
+        };
+        return { formas: alturas('microfauna-formas'), buracos: alturas('microfauna-buracos') };
+      };
+      const mudou = correr(0, -1.5), sempre = correr(-1.5, -1.5);
+      expect(mudou.formas.length).toBeGreaterThan(0);
+      ratos += mudou.buracos.length;
+      expect(mudou.formas.length).toBe(sempre.formas.length);
+      expect(mudou.buracos.length).toBe(sempre.buracos.length);
+      mudou.formas.forEach((y, i) => expect(y).toBeCloseTo(sempre.formas[i], 4));
+      mudou.buracos.forEach((y, i) => expect(y).toBeCloseTo(sempre.buracos[i], 4));
+    }
+    expect(ratos).toBeGreaterThan(0);
+  });
+});
+
 describe('B51b — o anel vira onda da água (ondulação ANTIGA)', () => {
   it('a fuga do peixe solta uma onda isotrópica no relógio da água; ela some depois da vida do epicentro', () => {
     const m: MundoMicroView = { ...mundo, lama: undefined, altura: () => 0 };

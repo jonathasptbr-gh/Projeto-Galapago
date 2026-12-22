@@ -2941,8 +2941,9 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const outras = preparo.map((p) => ({ mapa: p.mapa, vegetacao: p.vegetacao }));
   const sujos = chunksDoSelo(temAgua ? solto : selo);
   const refeitos = cenaJanela.refazerChunks(sujos, outras);
-  // R17 (d): as flores do cenário vivo relêem o chão (não ficam no ar).
+  // R17 (d): as flores do cenário vivo relêem o chão (não ficam no ar), e os bichos parados também.
   cenarioVivo?.chaoMudou();
+  microfauna?.chaoMudou();
   nuvemCratera.simulacao.emitir({
     x: selo.x, z: selo.z, raio: selo.raio, agua: nivelNuvem !== null,
     y: nivelNuvem ?? chaoNuvem, chunks: sujos,
@@ -3105,6 +3106,7 @@ function criarCoordenador(
         // AC19: o chão das plantas guardado é o do relevo da janela antiga
         // (crateras fora dela não entravam): relido aos poucos, sem pico.
         cenarioVivo?.chaoMudou();
+        microfauna?.chaoMudou();
         // L4: o fogo troca junto (ver `fogoDoMapa`): o `construir.mundo` deste
         // mapa guardou a vegetação, e o `extras`, o fogo pronto.
         const vegetacao = vegetacaoDoMapa.get(j.mapa);

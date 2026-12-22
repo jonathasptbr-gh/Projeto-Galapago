@@ -59,6 +59,8 @@ export interface MicrofaunaView {
   chamar(x: number, z: number, m: MundoMicroView): number;
   /** B51b: as ondulações dos bichos na água (no relógio `agora` da água), para o shader da lâmina. */
   ondas(agora: number): EpicentroAgua[];
+  /** O chão mudou (cratera, aterro, troca de janela): relê a altura dos bichos parados e dos buracos no próximo quadro. */
+  chaoMudou(): void;
   readonly sim: Microfauna;
   estado(): Record<string, unknown>;
 }
@@ -935,7 +937,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   const o = new THREE.Object3D();
   // R18c: o rumo (y) e depois a inclinação do pássaro no eixo dele (z); os outros só usam o rumo.
   o.rotation.order = 'YZX';
-  /** A altura do chão de cada bicho (só reconsulta quando ele anda). */
+  /** A altura do chão de cada bicho (só reconsulta quando ele anda ou o relevo muda: `chaoMudou`). */
   const alturas = new Map<string, { x: number; z: number; y: number }>();
   const alturaDe = (id: string, x: number, z: number, m: MundoMicroView): number => {
     const a = alturas.get(id);
@@ -1033,6 +1035,9 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         out.push({ x: w.x, z: w.z, t0: agora - idade, forca: w.forca, tipo: 'acao', dx: 0, dz: 0 });
       }
       return out.reverse();
+    },
+    chaoMudou() {
+      alturas.clear();
     },
     estado() {
       return {
