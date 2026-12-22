@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { WebGLGeometries } from 'three/src/renderers/webgl/WebGLGeometries.js';
 import { categoriaDe } from '../src/visibilidade';
 import { foraDaSombra, gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from '../src/visibilidade_etapas';
 
@@ -70,6 +71,28 @@ describe('AC20 — variantes do estudo de visibilidade', () => {
     expect(gemea.geometry).toBe(antes.geo);
     expect(gemea.instanceMatrix).toBe(antes.im);
     expect(zDe(malha)).toEqual([-10, 0, 10]);
+  });
+
+  it.each([['da frente', gramaDaFrente], ['recortada', gramaRecortada]] as const)('grama %s: o desfazer solta da GPU todos os buffers novos e nenhum dos de antes', (_nome, variar) => {
+    const { cena, malha, camera } = cenaDeGrama();
+    // O registro de buffers do three: o que subiu e o dispose da geometria não soltou.
+    const vivos = new Set<unknown>();
+    // (Os tipos do pacote não têm o 4º argumento, os estados de VAO.)
+    const Registro = WebGLGeometries as unknown as new (...a: unknown[]) => WebGLGeometries;
+    const registro = new Registro({}, { remove: (a: unknown) => vivos.delete(a) }, { memory: { geometries: 0 } }, { releaseStatesOfGeometry: () => {} });
+    const desenhar = (): void => {
+      const g = malha.geometry;
+      registro.get(malha, g);
+      for (const a of [g.index, ...Object.values(g.attributes), malha.instanceMatrix, malha.instanceColor]) vivos.add(a);
+    };
+    desenhar();
+    const antes = [...vivos];
+    const desfazer = variar(cena, camera);
+    desenhar();
+    expect(vivos.size).toBe(antes.length + 3);
+    desfazer();
+    expect(vivos.size).toBe(antes.length);
+    for (const a of antes) expect(vivos.has(a)).toBe(true);
   });
 
   it('grama recortada: só as instâncias que tocam a vista, na ordem de antes', () => {

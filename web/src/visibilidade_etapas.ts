@@ -79,13 +79,14 @@ function trocarInstancias(m: THREE.InstancedMesh, gemea: THREE.InstancedMesh | n
       gemea.instanceMatrix = antes.gIm!;
       gemea.count = antes.gN!;
     }
-    // A geometria rasa sai da GPU com os atributos novos; os de vértice que ela
-    // dividia (pequenos) sobem de novo no próximo desenho da original.
+    // O dispose tira da GPU o que a geometria guarda na hora: ficam nela só os
+    // buffers novos (o índice e os de vértice são da original).
+    geo.setIndex(null);
+    for (const k of Object.keys(geo.attributes)) geo.deleteAttribute(k);
+    for (const [k, a] of novos) geo.setAttribute(k, a);
+    geo.setAttribute('instanceMatrix', im);
+    if (ic) geo.setAttribute('instanceColor', ic);
     geo.dispose();
-    const solta = new THREE.BufferGeometry();
-    solta.setAttribute('instanceMatrix', im);
-    if (ic) solta.setAttribute('instanceColor', ic);
-    solta.dispose();
   };
 }
 
