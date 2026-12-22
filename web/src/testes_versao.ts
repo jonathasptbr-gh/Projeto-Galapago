@@ -196,16 +196,14 @@ export function rotuloVirada(nomeDestino?: string): string {
 const virgula = (v: number): string => String(v).replace('.', ',');
 
 /** B45: rótulos dos botões de nado e do tronco depois do clique (null = nada na janela). */
-export function rotuloNado(rio: boolean, v?: number | null): string {
+export function rotuloNado(rio: boolean, v?: number): string {
   const nome = rio ? 'LOBO NADANDO NO RIO' : 'LOBO NADANDO NA ÁGUA PARADA';
   if (v === undefined) return nome;
-  if (v === null) return `${nome}: NADA AQUI`;
   return rio ? `${nome} · ${virgula(Math.round(v * 10) / 10)} U/S` : nome;
 }
 
-export function rotuloTroncoAgua(v?: number | null): string {
+export function rotuloTroncoAgua(v?: number): string {
   if (v === undefined) return 'LOBO NO TRONCO NA ÁGUA';
-  if (v === null) return 'LOBO NO TRONCO NA ÁGUA: NADA AQUI';
   return `LOBO NO TRONCO NA ÁGUA · ${virgula(Math.round(v * 10) / 10)} U/S`;
 }
 
@@ -213,17 +211,15 @@ export function rotuloTroncoAgua(v?: number | null): string {
 export const NOME_PEDRA_FUNDURA = { meia: 'LEVAR À PEDRA MEIO AFUNDADA', submersa: 'LEVAR À PEDRA SUBMERSA' } as const;
 
 /** AG1b: rótulo depois do clique — a fração da altura da pedra fora d'água (`fora`, 0..1) ou null (nenhuma na janela). */
-export function rotuloPedraFundura(fundura: keyof typeof NOME_PEDRA_FUNDURA, fora?: number | null): string {
+export function rotuloPedraFundura(fundura: keyof typeof NOME_PEDRA_FUNDURA, fora?: number): string {
   const nome = NOME_PEDRA_FUNDURA[fundura];
   if (fora === undefined) return nome;
-  if (fora === null) return `${nome}: NADA AQUI`;
   return fundura === 'submersa' ? `${nome}: INTEIRA NA ÁGUA` : `${nome}: ${Math.round(fora * 100)}% FORA D'ÁGUA`;
 }
 
-/** R8: rótulo do LOBO NO RIO COM PEDRA depois do clique (null = nada na janela). */
-export function rotuloRioPedra(v?: number | null, pedra = true): string {
+/** R8: rótulo do LOBO NO RIO COM PEDRA; com `v`, depois do clique. */
+export function rotuloRioPedra(v?: number, pedra = true): string {
   if (v === undefined) return 'LOBO NO RIO COM PEDRA';
-  if (v === null) return 'LOBO NO RIO COM PEDRA: NADA AQUI';
   return `LOBO NO RIO COM PEDRA: ${pedra ? 'PEDRA' : 'TRONCO'} · ${virgula(Math.round(v * 10) / 10)} U/S`;
 }
 

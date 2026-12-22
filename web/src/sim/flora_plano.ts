@@ -396,8 +396,8 @@ export function caidaSeriaPonte(
  * não tem nenhuma): a mesma regra do mapa sem a flora — a célula sorteada para
  * caída (`CAIDAS_DADOS.probChao` × a densidade do sub-bosque), do tipo, no
  * seco; a ponte, o tronco do rio (`troncosNaCurva`). É candidato: o bioma, a
- * árvore na célula ou a clareira podem tirá-lo, e o botão, apertado de novo
- * com a janela já lá, acha a caída de fato. Até `raio` u; `null` sem nenhum.
+ * árvore na célula ou a clareira podem tirá-lo, e a busca do TELEPORTE, com a
+ * janela já lá, acha a caída de fato ou segue. Até `raio` u; `null` sem nenhum.
  */
 export function caidaProvavel(
   x: number, z: number, semente: number, tipo: TipoCaida | 'ponte', densidadeSub: number, raio = 400,

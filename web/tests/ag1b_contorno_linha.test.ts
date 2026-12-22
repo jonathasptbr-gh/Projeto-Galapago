@@ -154,7 +154,6 @@ describe('AG1b — lugares das pedras', () => {
     expect(pedraPorFundura(lista, 'submersa')).toBe(lista[3]);
     expect(pedraPorFundura([lista[0]], 'submersa')).toBeNull();
     expect(rotuloPedraFundura('meia', 0.36)).toBe("LEVAR À PEDRA MEIO AFUNDADA: 36% FORA D'ÁGUA");
-    expect(rotuloPedraFundura('submersa', null)).toBe('LEVAR À PEDRA SUBMERSA: NADA AQUI');
   });
 
   it('encontroRioLago: o lago mais perto a até 4 u de um rio; o turvo só sem claro; nenhum = null', () => {

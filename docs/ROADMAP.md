@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** MA1 (montanha alta); LR2; B68 e B74; caça a bugs. **Aprovados, conforme vagar:** CB1, CB2, CB3 e CB4; o CB5, por último (água, nunca junto da MA1).
+- **Em andamento:** MA1 (montanha alta); LR2; caça a bugs. **Aprovados, conforme vagar:** CB1, CB2, CB3 e CB4; o CB5, por último (água, nunca junto da MA1).
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 
@@ -24,7 +24,6 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B53 | árvores **caídas** recentes sem folhas (operador, 2026-12-20). As em pé tinham causa e foram corrigidas; a copa deitada não passa por ela e nunca sumiu nas conferências. Pode ser caída antiga ou galho, que não têm folha | flora, copas | não reproduzido; pendente do aparelho |
-| B54 | TELEPORTE quase nunca leva ao lugar certo, MONTANHA inclusive (operador, 0.1.360). Falta: MONTANHA põe no sopé quase plano, com o pico fora da tela; e o botão que não acha o lugar na janela só avisa e não sai do lugar (56 de 276 apertos em 12 sementes) | teleporte | em curso, na frente |
 | B55 | CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira da água, não só a linha de contato (0.1.213) | água | aberto; a chave nasce desligada |
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B60 | riacho flutuante e morros cortados (operador, 2026-12-20): sobram água no ar onde a lagoa de baixada de baixo encosta na de cima (semente 6, -226/-13) e paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |

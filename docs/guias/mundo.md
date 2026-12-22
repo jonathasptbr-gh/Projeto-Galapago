@@ -61,7 +61,7 @@ Uma montanha por semente, crua, de ~50 u, só com **MONTANHA** ligada em ⚙ (na
 - **Rios na encosta** (`pesoDaMontanha`): vale estreito, sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
 - **Serra e rocha:** ali o bioma segue a altura e a inclinação do chão (`bordaDaMontanha`), e nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`. O chão inclinado mostra rocha em camadas que seguem a curva de nível (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`).
 - **Saves:** ligada, crateras e vida salvas não são lidas, gravadas nem apagadas; elas são do mundo sem montanha.
-- **TELEPORTE › MONTANHA** põe a criatura no pé da subida mais fácil (`subidaDaMontanha`), com o cume em frente. Fica longe (centenas de metros): a janela leva segundos para chegar.
+- **TELEPORTE › MONTANHA** alterna a encosta (`encostaDaSubida`), o cume e o pé da subida mais fácil (`subidaDaMontanha`), com o cume em frente. Fica longe (centenas de metros): a janela leva segundos para chegar.
 
 **Armadilhas:**
 
