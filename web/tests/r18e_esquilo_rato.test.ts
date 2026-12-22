@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CenarioVivo, DEFS_CENA, alturaDoBuraco, type ContextoCena, type MundoCena, type Ser } from '../src/sim/cenario_vivo';
+import { CenarioVivo, DEFS_CENA, alturaDoBuraco, paradaNoTronco, type ContextoCena, type MundoCena, type Ser } from '../src/sim/cenario_vivo';
 import { DEFS_MICRO, ESPECIES_MICRO, Microfauna, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { ESCADA, NOME_ITEM } from '../src/sim/dieta';
 import { ESCALA_ARVORE, ESCALA_FLORA, galhoDaArvore, type AssetPlanoFlora } from '../src/sim/flora_plano';
@@ -50,7 +50,8 @@ describe('R18e — as formas 3D', () => {
       // Patas: os vértices com sinal ±1 (as duas diagonais); cauda: o peso de 0 a 1.
       const sinais = new Set<number>(), pesos: number[] = [];
       for (let i = 0; i < m.osso.length; i += 4) {
-        if (m.osso[i + 2] !== 0) sinais.add(m.osso[i + 2]);
+        // (na cauda, o terceiro número é o giro da pose esticada)
+        if (m.osso[i + 2] !== 0 && m.osso[i + 3] === 0) sinais.add(m.osso[i + 2]);
         if (m.osso[i + 3] > 0) pesos.push(m.osso[i + 3]);
       }
       expect([...sinais].sort()).toEqual([-1, 1]);
@@ -139,7 +140,7 @@ describe('R18e — o esquilo entra no buraco logo abaixo do 1º galho e volta po
         max = Math.max(max, s.sobe);
       }
       expect(max).toBeLessThanOrEqual(s.trG + 1e-9);
-      expect(s.sobe).toBeCloseTo(s.trG, 9);
+      expect(s.sobe).toBeCloseTo(paradaNoTronco(s), 9);
       expect(s.toca).toBe(1);
     }
     expect(alturaDoBuraco(3.4)).toBeCloseTo(3.4 - B.abaixo_m, 9);
@@ -152,7 +153,7 @@ describe('R18e — o esquilo entra no buraco logo abaixo do 1º galho e volta po
     let entrouCom = -1, maxAntes = 0;
     for (let k = 0; k < 30 * 8; k++) {
       c.passo(DT, perto(), dia, m);
-      if (s.sobe < s.trG - DEFS_CENA.esquilo.sobe_ms * B.aparece_s - 0.06) maxAntes = Math.max(maxAntes, s.buraco);
+      if (s.sobe < paradaNoTronco(s) - DEFS_CENA.esquilo.sobe_ms * B.aparece_s - 0.06) maxAntes = Math.max(maxAntes, s.buraco);
       if (entrouCom < 0 && s.toca > 0) entrouCom = s.buraco;
     }
     expect(maxAntes).toBe(0);
@@ -211,7 +212,7 @@ describe('R18e — o esquilo entra no buraco logo abaixo do 1º galho e volta po
     const dentro = [...c2.seres.values()].filter((s) => s.esp === 'esquilo' && s.toca === 1);
     expect(dentro.length).toBeGreaterThan(0);
     for (const s of dentro) {
-      expect(s.sobe).toBeCloseTo(s.trG, 9);
+      expect(s.sobe).toBeCloseTo(paradaNoTronco(s), 9);
       expect(s.trG).toBeLessThan(3);
     }
   });

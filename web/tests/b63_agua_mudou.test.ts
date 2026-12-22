@@ -200,11 +200,18 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
       seco = false;
       const mf = new Microfauna(semente);
       const rodar = (): void => { for (let t = 0; t < 4; t += PASSO) mf.passo(PASSO, j, ctx, m, null); };
+      /** Quantos peixes assustados agora fogem para o junco. */
+      const noJunco = (): number => {
+        for (const b of mf.bichos.values()) if (b.esp === 'peixe') mf.abalo({ tipo: 'pouso', x: b.x - 0.5, z: b.z }, j, ctx, m, []);
+        return [...mf.bichos.values()].filter((b) => b.esp === 'peixe' && b.casaX < 0 && b.refX === J.x && b.refZ === J.z).length;
+      };
       rodar();
-      usavam += [...mf.bichos.values()].filter((b) => b.casaX < 0 && b.esconderijo === J).length;
+      usavam += noJunco();
       seco = true;
       rodar();
-      expect([...mf.bichos.values()].filter((b) => b.esconderijo === J).length).toBe(0);
+      expect(noJunco()).toBe(0);
+      // Quem estava a caminho parou antes do seco.
+      for (const b of mf.bichos.values()) if (b.esp === 'peixe') expect(b.x).toBeLessThanOrEqual(0);
     }
     expect(usavam).toBeGreaterThan(0);
   });

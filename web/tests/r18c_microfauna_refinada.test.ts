@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFS_MICRO, Microfauna, alturaNoVoo, avancoDoVoo, novoBicho, type Bicho, type ContextoMicro, type EspecieMicro, type JogadorMicro, type MundoMicro,
 } from '../src/sim/microfauna';
-import { CenarioVivo, DEFS_CENA, raioDoTroncoEm, type ContextoCena, type MundoCena } from '../src/sim/cenario_vivo';
+import { paradaNoTronco, CenarioVivo, DEFS_CENA, raioDoTroncoEm, type ContextoCena, type MundoCena } from '../src/sim/cenario_vivo';
 import {
   DEFS_CLIMA_FAUNA, abrigadoNoClima, condicoesDoClima, limiarDoBicho, presencaNoClima, type Condicoes,
 } from '../src/sim/clima_fauna';
@@ -54,7 +54,7 @@ describe('R18c — o voo aponta para onde vai', () => {
   });
 
   it('subindo o corpo inclina para cima, descendo para baixo, e o rumo segue o movimento no chão', () => {
-    const a: AveDesenhada = { x: 0, y: 0, z: 0, rumo: 0, incl: 0 };
+    const a: AveDesenhada = { x: 0, y: 0, z: 0, rumo: 0, incl: 0, asa: 1 };
     // Sobe a 2 m/s indo para +z a 3 m/s.
     for (let k = 0; k < 30; k++) orientarAve(a, a.x, a.y + 2 * DT, a.z + 3 * DT, DT, true, 0);
     expect(a.incl).toBeGreaterThan(0.4);
@@ -225,7 +225,7 @@ describe('R18c — o esquilo sobe colado no tronco', () => {
       if (s.estado === 'no_tronco') maxErro = Math.max(maxErro, Math.abs(Math.hypot(s.x - s.trX, s.z - s.trZ) - (raioDoTroncoEm(s.trR, s.sobe) + 0.07)));
     }
     expect(s.estado).toBe('no_tronco');
-    expect(s.sobe).toBeCloseTo(s.trG, 5);
+    expect(s.sobe).toBeCloseTo(paradaNoTronco(s), 5);
     expect(maxErro).toBeLessThan(1e-9);
     expect(Math.abs(Math.atan2(s.z - s.trZ, s.x - s.trX) - lado)).toBeLessThan(1e-6);
     // Desce aos poucos: com pausas, colado na casca, e em 10 s ainda não está no chão.
@@ -398,7 +398,7 @@ describe('R18c — a microfauna por clima', () => {
     expect(abrigados.length).toBeGreaterThanOrEqual(Math.floor(es.length * 0.85));
     for (const s of abrigados) {
       expect(s.estado).toBe('no_tronco');
-      expect(s.sobe).toBeCloseTo(s.trG, 3);
+      expect(s.sobe).toBeCloseTo(paradaNoTronco(s), 3);
       expect(s.toca).toBe(1);
     }
     // Com o tempo bom, quem ficou no anel sai pelo buraco (o que ficou fora do anel, dentro do buraco, sai da lista).

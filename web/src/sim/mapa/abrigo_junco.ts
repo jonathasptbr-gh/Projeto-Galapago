@@ -88,8 +88,8 @@ export function pesDeJuncoNaArea(
     .filter((p) => p.x >= x0 - folga && p.x <= x1 + folga && p.z >= z0 - folga && p.z <= z1 + folga);
 }
 
-/** Lado (u) dos ladrilhos da beira guardados (`altasDaBeiraNoLadrilho`, `juncoMaisPerto`). */
-export const LADO_ALTAS_BEIRA = 2;
+/** Lado (u) dos ladrilhos da beira guardados (`juncoMaisPerto`). */
+export const LADO_LADRILHO_BEIRA = 2;
 /** Até onde (u) um pé do molho de junco fica do ponto da planta, com folga (`MOLHO_RAIO_JUNCO`: até ~0,59). */
 const ALCANCE_MOLHO = 0.65;
 
@@ -115,7 +115,7 @@ function porLadrilho<T>(ler: (x0: number, z0: number, x1: number, z1: number, se
     const chave = (tx + 0x1000000) * 0x2000000 + (tz + 0x1000000);
     let v = memo.get(chave);
     if (!v) {
-      const L = LADO_ALTAS_BEIRA;
+      const L = LADO_LADRILHO_BEIRA;
       v = ler(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, semente);
       if (memo.size >= MAX) memo.delete(memo.keys().next().value as number);
       memo.set(chave, v);
@@ -126,9 +126,6 @@ function porLadrilho<T>(ler: (x0: number, z0: number, x1: number, z1: number, se
   return { em, conta };
 }
 
-const altas = porLadrilho((x0, z0, x1, z1, semente) => plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente)
-  .filter((p) => p.tipo === 'junco' || p.tipo === 'ciperacea' || p.tipo === 'taboa' || p.tipo === 'arbusto')
-  .map((p) => ({ x: p.x, z: p.z })));
 const pesPorLadrilho = porLadrilho((x0, z0, x1, z1, semente) => pesDeJunco(cartoesDaBeira(juncosDaBeiraDoRelevo(x0, z0, x1, z1, semente))));
 
 /**
@@ -139,14 +136,9 @@ export function ladrilhosDeJuncoLidos(): number {
   return pesPorLadrilho.conta.lidos;
 }
 
-/** O ponto de cada planta alta da beira (junco, ciperácea, taboa, arbusto) no ladrilho `(tx, tz)` de `LADO_ALTAS_BEIRA` u. */
-export function altasDaBeiraNoLadrilho(tx: number, tz: number, semente: number): readonly { x: number; z: number }[] {
-  return altas.em(tx, tz, semente);
-}
-
 /** O pé de junco com água mais perto de `(x, z)` até `raio` u, ou `null`. */
 export function juncoMaisPerto(x: number, z: number, raio: number, semente: number): { x: number; z: number } | null {
-  const L = LADO_ALTAS_BEIRA;
+  const L = LADO_LADRILHO_BEIRA;
   const cx = Math.floor(x / L), cz = Math.floor(z / L);
   let melhor: PeJunco | null = null;
   let dMin = raio;
