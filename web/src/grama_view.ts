@@ -1393,7 +1393,7 @@ export const FOLGA_DINAMICA: Record<(typeof CAMADAS_GRAMA)[number], number> = {
 /** A beira deitada sobe com a cheia (`uBeiraCheia` ≤ `CHEIA_MAX`) e balança 4 mm. */
 export const SOBE_BEIRA = CHEIA_MAX + 0.004;
 
-/** Rascunho de `caixaRealDaGrama`: roda por malha e por câmera a cada quadro. */
+/** Rascunho de `caixaRealDaGrama`. */
 const _caixaLo = new Float64Array(3);
 const _caixaHi = new Float64Array(3);
 
@@ -1948,9 +1948,21 @@ export function criarSistemaGrama(
           ? baldes.extensao.subarray((indiceCamada * nBaldes + b) * EXTENSAO_POR_BALDE, (indiceCamada * nBaldes + b + 1) * EXTENSAO_POR_BALDE)
           : null;
         const caixaReal = new THREE.Box3();
-        const caixaDoRecorte = (): THREE.Box3 => real
-          ? caixaRealDaGrama(real, nome, uniforms, caixaReal)
-          : formas.caixa;
+        // A caixa vale enquanto a altura e a largura do estilo (os uniforms que
+        // ela lê) forem as com que foi feita: o recorte a pede a cada quadro.
+        let altoFeito = Number.NaN;
+        let largoFeito = Number.NaN;
+        const caixaDoRecorte = (): THREE.Box3 => {
+          if (!real) return formas.caixa;
+          const alto = uniforms.uGramaAltura.value as number;
+          const largo = uniforms.uGramaLargura.value as number;
+          if (alto !== altoFeito || largo !== largoFeito) {
+            altoFeito = alto;
+            largoFeito = largo;
+            caixaRealDaGrama(real, nome, uniforms, caixaReal);
+          }
+          return caixaReal;
+        };
         malha.intersectsFrustum = function (this: THREE.InstancedMesh, frustum: THREE.Frustum): boolean {
           return frustum.intersectsBox(_caixaGrama.copy(caixaDoRecorte()).applyMatrix4(this.matrixWorld));
         };

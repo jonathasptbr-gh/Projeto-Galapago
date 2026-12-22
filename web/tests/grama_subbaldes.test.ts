@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { FAIXA_TRECHO_GRAMA, gramaDosChunks, repartir, TRECHOS_GRAMA } from '../src/sim/mapa/grama_chunk';
 import { LADO_BALDE_GRAMA, type LoteGrama } from '../src/sim/grama_lote';
@@ -20,6 +20,7 @@ import {
   geometriaFlor,
   SOBE_BEIRA,
 } from '../src/grama_view';
+import { volumeDeRecorte } from '../src/recorte_chunks';
 import { lerGrama } from '../src/sim/vegetacao';
 import superficieJson from '../src/data/superficie.json';
 
@@ -230,6 +231,35 @@ describe('L2.1/C7 — formas e caixa real', () => {
 });
 
 describe('L2.1 — a vista', () => {
+  it('a caixa do recorte só é refeita quando a altura ou a largura do estilo muda', () => {
+    const sis = criarSistemaGrama({}, superficieJson);
+    const [{ cx, cz, lote }] = gramaDosChunks([[-2, -2]], 20261130);
+    const m = sis.malhas(lote, [cx * 16, cz * 16]);
+    const vista = new THREE.Frustum();
+    const nBaldes = lote.baldes.cortesCartoes.length - 1;
+    for (const [li, nome] of (['cartoes', 'tufos'] as const).entries()) {
+      const malha = m.camadas[nome][0];
+      const caixa = volumeDeRecorte(malha)!.caixa;
+      const real = caixa();
+      const refeita = vi.spyOn(real.min, 'set');
+      caixa();
+      malha.intersectsFrustum(vista);
+      expect(refeita).not.toHaveBeenCalled();
+      const k = li * nBaldes + Number(malha.name.split(':')[1]);
+      const ext = lote.baldes.extensao!.subarray(k * EXTENSAO_POR_BALDE, (k + 1) * EXTENSAO_POR_BALDE);
+      for (const [u, v] of [['uGramaAltura', 1.7], ['uGramaLargura', 2.3]] as const) {
+        refeita.mockClear();
+        sis.uniforms[u].value = v;
+        malha.intersectsFrustum(vista);
+        expect(refeita).toHaveBeenCalledTimes(1);
+        const certa = caixaRealDaGrama(ext, nome, sis.uniforms, new THREE.Box3());
+        expect([caixa().min.toArray(), caixa().max.toArray()]).toEqual([certa.min.toArray(), certa.max.toArray()]);
+      }
+      sis.uniforms.uGramaAltura.value = 1;
+      sis.uniforms.uGramaLargura.value = 1;
+    }
+  });
+
   it('uma malha por trecho, matriz congelada, TODAS com a esfera do chunk (a ordem de antes); o recorte é pela caixa do trecho', () => {
     const sis = criarSistemaGrama({}, superficieJson);
     const [{ cx, cz, lote }] = gramaDosChunks([[-2, -2]], 20261130);
