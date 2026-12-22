@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Espera o operador:** o [estudo de confiabilidade](estudos/confiabilidade/README.md), pronto, com plano em 3 lotes e 5 decisões. LR1 e LR2, na [fila do acabamento](#acabamento--fila-única-ao-lado-do-esqueleto), e os lotes de bugs vêm depois.
+- **Em andamento:** [confiabilidade](estudos/confiabilidade/README.md), 3 lotes aprovados, um por vez; o 1 está em curso. Um mês após o 3, varredura de prova (até US$ 50). Depois do lote 1: B70 e B71; em seguida LR1, LR2 e os outros bugs.
 - A gerência abre até **4 sessões** ao mesmo tempo (operador, 2026-12-22), sem duas nos mesmos arquivos.
 - Sem sessão: o operador joga o esqueleto (E6).
 
