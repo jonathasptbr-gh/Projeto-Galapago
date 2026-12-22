@@ -86,6 +86,35 @@ describe('chamas na troca de janela', () => {
   });
 });
 
+describe('chão queimado na GPU', () => {
+  it('sobe só as células marcadas, a cada refresco da rebrota e com o fogo apagado', () => {
+    const { cena, fogo, andar } = cenario();
+    fogo.definirCelula({ x: 5, y: 4 }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
+    const chao = cena.getObjectByName('fogo:chao') as THREE.InstancedMesh;
+    const attrs = [chao.instanceMatrix, chao.instanceColor!];
+    /** O que a GPU tem: o primeiro envio inteiro e, depois, só as faixas pedidas. */
+    const gpu = attrs.map((a) => ({ versao: a.version, dados: [...a.array] }));
+    fogo.acender({ x: 4, y: 4 }, SECO);
+    let subidas = 0;
+    for (let i = 0; i < 900; i++) {
+      andar(1, { ...SECO, crescimento: 1, dias: i < 300 ? 0 : 0.15 });
+      attrs.forEach((a, k) => {
+        if (a.version !== gpu[k].versao) {
+          expect(a.updateRanges).toEqual([{ start: 0, count: chao.count * a.itemSize }]);
+          const { start, count } = a.updateRanges[0];
+          for (let j = start; j < start + count; j++) gpu[k].dados[j] = a.array[j];
+          gpu[k].versao = a.version;
+          subidas++;
+        }
+        const usados = chao.count * a.itemSize;
+        expect(gpu[k].dados.slice(0, usados)).toEqual([...a.array.slice(0, usados)]);
+      });
+    }
+    expect(subidas).toBeGreaterThan(50);
+    expect(chao.count).toBe(0);
+  });
+});
+
 describe('flora queimada na GPU (sobe só o que mudou)', () => {
   it('célula parada não sobe de novo; a rebrota lenta sobe de tempo em tempo e devolve a original exata', () => {
     const { malhas, gpu, fogo, andar } = cenario();

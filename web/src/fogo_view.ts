@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import type { Fogo } from './sim/fogo';
 import { mostrarSeTem } from './malhas_vazias';
+import { subirAte } from './subir_atributo';
 
 /** Lista vazia de chamas escolhidas (só lida; trocada inteira quando há fogo). */
 const SEM_CHAMAS: readonly number[] = [];
@@ -320,8 +321,9 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     }
     chao.count = n;
     mostrarSeTem(chao);
-    chao.instanceMatrix.needsUpdate = true;
-    if (chao.instanceColor) chao.instanceColor.needsUpdate = true;
+    // Na rebrota a escala anda a cada refresco: sobem só as células marcadas, não o teto.
+    subirAte(chao.instanceMatrix, n);
+    subirAte(chao.instanceColor, n);
   };
 
   const escolherChamas = (fogo: Fogo, foco: { x: number; z: number }): void => {
@@ -362,14 +364,10 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       chamas.setColorAt(n, cor);
       n++;
     }
-    // L1.6: sem chama agora nem no quadro anterior não há o que subir (os
-    // buffers não mudaram desde a última subida, e 0 instâncias não pintam).
-    const vazioDeNovo = n === 0 && chamas.count === 0;
     chamas.count = n;
     mostrarSeTem(chamas);
-    if (vazioDeNovo) return;
-    chamas.instanceMatrix.needsUpdate = true;
-    if (chamas.instanceColor) chamas.instanceColor.needsUpdate = true;
+    subirAte(chamas.instanceMatrix, n);
+    subirAte(chamas.instanceColor, n);
   };
 
   return {
