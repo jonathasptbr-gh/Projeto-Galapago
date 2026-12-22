@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { empurrar, montar, posDe, reage, sincronizar } from '../src/sim/alvos';
+import { empurrar, montar, porId, posDe, reage, sincronizar } from '../src/sim/alvos';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import terrenosJson from '../src/data/terrenos.json';
 import { Boneco } from './boneco';
@@ -31,6 +31,21 @@ describe('alvos', () => {
     expect(out[0].travavel).toBe(false);
     expect(out[1].travavel).toBe(false);
     expect(posDe(out, 'arvore:2,2')).toEqual({ x: m.centro({ x: 2, y: 2 }).x, y: m.centro({ x: 2, y: 2 }).y + 6 });
+  });
+
+  it('a busca por id segue a lista: a nova, a que cresce no lugar e o primeiro de um id repetido', () => {
+    const m = mundo();
+    const obj = [{ tipo: 'arvore', celula: [2, 2] as [number, number] }, { tipo: 'arvore', celula: [2, 2] as [number, number] }];
+    const a = montar(obj, [boneco(10, 10)], m), b = montar(obj, [boneco(90, 90)], m);
+    for (const l of [a, b, a]) {
+      expect(porId(l, 'reativo:0')).toBe(l[2]);
+      expect(porId(l, 'arvore:2,2')).toBe(l[0]);
+      expect(porId(l, 'reativo:1')).toBeNull();
+    }
+    a.push({ ...a[2], id: 'reativo:1' });
+    expect(porId(a, 'reativo:1')).toBe(a[3]);
+    a.length = 2;
+    expect(porId(a, 'reativo:0')).toBeNull();
   });
 
   it('sincroniza o alvo reativo que se move', () => {

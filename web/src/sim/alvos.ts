@@ -72,8 +72,22 @@ function visivel(dados: unknown): boolean {
   return true;
 }
 
+/**
+ * O índice por id de cada lista de alvos, montado na primeira busca. A lista é
+ * trocada inteira por `montar` (o `sincronizar` só mexe nos campos dos alvos);
+ * o tamanho confere quem acrescente ou tire no lugar.
+ */
+const INDICES = new WeakMap<readonly Alvo[], { n: number; ids: Map<string, Alvo> }>();
+
 export function porId(out: Alvo[], id: string): Alvo | null {
-  return out.find((a) => a.id === id) ?? null;
+  let ix = INDICES.get(out);
+  if (ix === undefined || ix.n !== out.length) {
+    ix = { n: out.length, ids: new Map() };
+    // Id repetido: vale o primeiro.
+    for (const a of out) if (!ix.ids.has(a.id)) ix.ids.set(a.id, a);
+    INDICES.set(out, ix);
+  }
+  return ix.ids.get(id) ?? null;
 }
 
 export function posDe(out: Alvo[], id: string): Vec2 {
