@@ -1,13 +1,18 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
-import { aguaSobreSelo, campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import { alturaVisivel } from '../src/sim/mapa/estatico_janela';
+import { velocidadeCorrenteza } from '../src/sim/agua_fluidez';
+import { alturaDoLeito, aguaSobreSelo, campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { bordaDaGrade, consultasComSelos } from '../src/sim/agua_editada';
-import { Microfauna, habitatEm, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
+import { Microfauna, beiraDoSapo, habitatEm, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
 import { SELO_RELEVO, aplicarEdicoes, crateras, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { crescerDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { CenarioVivo, type MundoCena } from '../src/sim/cenario_vivo';
+import { criarMicrofaunaView, type MundoMicroView } from '../src/microfauna_view';
 
 const ctx: ContextoMicro = { estacao: 0, noite: true, dias: 0, come: () => false, comFome: false };
 const PASSO = 1 / 15;
@@ -22,23 +27,42 @@ function cena(semente: number) {
     const c = { x: Math.floor(x - mapa.origem[0]), y: Math.floor(z - mapa.origem[1]) };
     return agua.dentro(c) ? agua.agua[agua.indice(c)] : 0;
   };
+  const lamina = (x: number, z: number): number | null => {
+    const c = { x: Math.floor(x - mapa.origem[0]), y: Math.floor(z - mapa.origem[1]) };
+    const i = agua.dentro(c) ? agua.indice(c) : -1;
+    return i >= 0 && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] : null;
+  };
   const areas = new Map<string, ReturnType<typeof crescerDaGramaNaArea>>();
   const grama = (x: number, z: number): number => {
     const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32, chave = `${x0}:${z0}`;
     if (!areas.has(chave)) areas.set(chave, crescerDaGramaNaArea(x0, z0, 32, 32, semente));
     return areas.get(chave)!.crescer(x, z);
   };
-  const m: MundoMicro = {
+  const m: MundoMicroView = {
     ...consultasComSelos({
       prof,
       borda: (x, z) => aguaComBordaEm(x, z, semente).borda,
       junco: (x, z, raio) => juncoMaisPerto(x, z, raio, semente),
       lama: (x, z) => (grama(x, z) < 0.44 ? 0.5 : 0),
+      altura: (x, z) => alturaVisivel(mapa, x, z),
+      leito: (x, z) => alturaDoLeito(mapa, x, z),
+      lamina,
     }, () => selos, () => crateras(selos)),
     bioma: () => 'planicie',
+    corrente: (x: number, z: number) => {
+      const a = aguaComBordaEm(x, z, semente).agua;
+      if (!a || a.tipo !== 'rio') return null;
+      const l = Math.hypot(a.direcao.x, a.direcao.y);
+      return l < 1e-6 ? null : { x: a.direcao.x / l, z: a.direcao.y / l, v: velocidadeCorrenteza(a.declive, 'rio') * (a.corrente ?? 1) };
+    },
   };
-  return { mapa, agua, prof, m, selos };
+  return { mapa, agua, prof, m, selos, lamina };
 }
+
+/** Um mapa sem água, junco nem margem aberta. */
+const SEM_MAPA = { borda: () => -Infinity, junco: () => null, lama: () => 0, altura: () => 0, leito: () => 0, lamina: () => null };
+/** Um selo que solta tudo em volta da origem, sem cavar. */
+const SOLTO: EdicaoRelevo = { x: 0, z: 0, raio: 40, altura: 0 };
 
 type Cena = ReturnType<typeof cena>;
 const bichosDaAgua = (mf: Microfauna): Bicho[] => [...mf.bichos.values()].filter((b) => b.esp === 'sapo' || b.esp === 'peixe');
@@ -77,7 +101,7 @@ function jogar(c: Cena, mf: Microfauna, em: { x: number; z: number }, s: number)
 
 describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junto', () => {
   const soma = { fora: 0, novos: 0 };
-  it.each([42, 7, 1234, 9001])('semente %i: nenhum sapo ou peixe fica no lugar que secou ou afundou', (semente) => {
+  it.each([42, 7, 1234, 5, 9001])('semente %i: nenhum sapo ou peixe fica no lugar que secou ou afundou', (semente) => {
     const alvos = lugares(cena(semente), semente);
     expect(alvos.length).toBeGreaterThan(0);
     for (const b of alvos.filter((_, n) => n % Math.ceil(alvos.length / 4) === 0)) {
@@ -86,9 +110,12 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
         const mf = new Microfauna(semente);
         jogar(c, mf, { x: b.casaX, z: b.casaZ }, 2);
         const secoAntes = (x: number, z: number): boolean => aguaComBordaEm(x, z, semente).borda < 0;
-        // Dois selos no lugar: a cratera na margem enche com o rio; o aterro a seca.
+        // Dois selos: a cratera na margem enche com o rio; o aterro a seca.
         for (let n = 0; n < 2; n++) {
-          const selo: EdicaoRelevo = { x: b.casaX, z: b.casaZ, ...SELO_RELEVO[tipo] };
+          // (o segundo, 2 m para o lado mais seco: a cratera abre água onde não havia)
+          const lado = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => ({ x: b.casaX + 2 * n * Math.cos(q * Math.PI / 4), z: b.casaZ + 2 * n * Math.sin(q * Math.PI / 4) }))
+            .sort((p, q) => Math.max(-9, aguaComBordaEm(p.x, p.z, semente).borda) - Math.max(-9, aguaComBordaEm(q.x, q.z, semente).borda))[0];
+          const selo: EdicaoRelevo = { ...lado, ...SELO_RELEVO[tipo] };
           c.selos.push(selo);
           aplicarEdicoes(c.mapa.relevo!, c.selos);
           aguaSobreSelo(c.agua, c.mapa, selo);
@@ -97,7 +124,10 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
         jogar(c, mf, { x: b.casaX, z: b.casaZ }, 45);
         const errados = bichosDaAgua(mf).filter((q) => !noLugar(c, q)).map((q) => `${tipo} ${q.id} em ${q.casaX.toFixed(1)}, ${q.casaZ.toFixed(1)}`);
         expect(errados).toEqual([]);
-        soma.novos += bichosDaAgua(mf).filter((q) => q.esp === 'peixe' && secoAntes(q.casaX, q.casaZ)).length;
+        const novos = bichosDaAgua(mf).filter((q) => q.esp === 'peixe' && secoAntes(q.casaX, q.casaZ));
+        soma.novos += novos.length;
+        // Desenhado na lâmina que se vê, não no fundo da cratera.
+        for (const q of novos) expect(c.m.altura(q.casaX, q.casaZ)).toBeCloseTo(c.lamina(q.casaX, q.casaZ)!, 6);
       }
     }
   });
@@ -106,7 +136,7 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
     // Um lago de grade de 5 m de raio aberto no meio do campo.
     let cheia = true;
     const selo = { x: 0, z: 0, raio: 5, altura: -1.2 };
-    const mapa = { prof: (x: number, z: number) => (cheia && Math.hypot(x, z) < 2.4 ? 0.3 : 0), borda: () => -Infinity, junco: () => null, lama: () => 0 };
+    const mapa = { ...SEM_MAPA, prof: (x: number, z: number) => (cheia && Math.hypot(x, z) < 2.4 ? 0.3 : 0) };
     const m: MundoMicro = { ...consultasComSelos(mapa, () => [selo], () => [selo]), bioma: () => 'planicie' };
     expect(habitatEm(m, 0, 0)).toBe('raso');
     expect(habitatEm({ ...m, borda: mapa.borda }, 0, 0)).toBe('beira');
@@ -123,6 +153,101 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
     }
     expect(vistos.sapo).toBeGreaterThan(0);
     expect(vistos.peixe).toBeGreaterThan(0);
+  });
+
+  it('o peixe do rio que muda de leito aparece no leito novo', () => {
+    let meio = 1.2;
+    const prof = (_x: number, z: number): number => (Math.abs(z - meio) < 0.8 ? 0.25 : 0);
+    const m: MundoMicro = {
+      ...consultasComSelos({ ...SEM_MAPA, prof }, () => [SOLTO], () => []), bioma: () => 'planicie', corrente: () => ({ x: 1, z: 0, v: 1 }),
+    };
+    let mudaram = 0;
+    for (let semente = 1; semente <= 20; semente++) {
+      meio = 1.2;
+      const mf = new Microfauna(semente);
+      mf.refazer(0, 0, m, ctx);
+      const antes = new Set([...mf.bichos.values()].filter((b) => b.esp === 'peixe').map((b) => b.id));
+      meio = 3.8;
+      mf.refazer(0, 0, m, ctx);
+      for (const b of mf.bichos.values()) {
+        if (b.esp !== 'peixe') continue;
+        expect(prof(b.casaX, b.casaZ)).toBeGreaterThan(0.03);
+        if (antes.has(b.id)) mudaram++;
+      }
+    }
+    expect(mudaram).toBeGreaterThan(3);
+  });
+
+  it('o junco do lado que secou deixa de ser esconderijo do peixe', () => {
+    let seco = false;
+    const J = { x: 1.6, z: 0 };
+    const prof = (x: number): number => (seco && x > 0 ? 0 : 0.3);
+    const m: MundoMicro = {
+      ...consultasComSelos({
+        ...SEM_MAPA, prof, junco: (x, z, raio) => (Math.hypot(J.x - x, J.z - z) <= raio ? J : null),
+      }, () => [SOLTO], () => []), bioma: () => 'planicie',
+    };
+    const j: JogadorMicro = { x: -6, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
+    let usavam = 0;
+    for (let semente = 1; semente <= 40; semente++) {
+      seco = false;
+      const mf = new Microfauna(semente);
+      const rodar = (): void => { for (let t = 0; t < 4; t += PASSO) mf.passo(PASSO, j, ctx, m, null); };
+      rodar();
+      usavam += [...mf.bichos.values()].filter((b) => b.casaX < 0 && b.esconderijo === J).length;
+      seco = true;
+      rodar();
+      expect([...mf.bichos.values()].filter((b) => b.esconderijo === J).length).toBe(0);
+    }
+    expect(usavam).toBeGreaterThan(0);
+  });
+
+  it('na beira íngreme da cratera, o sapo fica no raso, não no fundo', () => {
+    // Margem em x = 1; do lado da célula (z > 0) a água é funda, do outro é rasa.
+    const m: MundoMicro = {
+      ...consultasComSelos({ ...SEM_MAPA, prof: (x, z) => (x > 1 ? 0 : z > 0 ? 0.6 : 0.2) }, () => [SOLTO], () => []), bioma: () => 'planicie',
+    };
+    const s = beiraDoSapo(m, 0.5, 3, { x: 0.5, z: 0 });
+    expect(m.prof(s.x, s.z)).toBeCloseTo(0.2, 6);
+  });
+
+  it('o cenário vivo relê os lugares dele: a libélula deixa a água que secou', () => {
+    let cheia = true;
+    const m: MundoCena = {
+      ...consultasComSelos({ ...SEM_MAPA, prof: () => (cheia ? 0.3 : 0) }, () => [SOLTO], () => []), bioma: () => 'planicie', tronco: () => null,
+    };
+    let havia = 0;
+    for (let semente = 1; semente <= 10; semente++) {
+      cheia = true;
+      const cv = new CenarioVivo(semente);
+      const libelulas = (): number => {
+        cv.refazer(0, 0, m, { posicao: 1, noite: false });
+        return [...cv.seres.values()].filter((s) => s.esp === 'libelula').length;
+      };
+      havia += libelulas();
+      cheia = false;
+      expect(libelulas()).toBe(0);
+    }
+    expect(havia).toBeGreaterThan(0);
+  });
+
+  it('o peixe parado sobe com a água da cratera', () => {
+    let nivel = 0.2;
+    const m: MundoMicroView = {
+      ...consultasComSelos({ ...SEM_MAPA, prof: () => 0.3, lamina: () => nivel }, () => [SOLTO], () => []), bioma: () => 'planicie',
+    };
+    const cenaView = new THREE.Scene();
+    const v = criarMicrofaunaView(cenaView, 42);
+    const malha = cenaView.getObjectByName('microfauna-agua') as THREE.InstancedMesh;
+    const j: JogadorMicro = { x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
+    const maisAlto = (): number => {
+      for (let t = 0; t < 4; t += PASSO) v.quadro(PASSO, j, ctx, m, null);
+      expect(malha.count).toBeGreaterThan(0);
+      return Math.max(...Array.from({ length: malha.count }, (_, i) => malha.instanceMatrix.array[i * 16 + 13]));
+    };
+    const antes = maisAlto();
+    nivel = 0.7;
+    expect(maisAlto() - antes).toBeCloseTo(0.5, 1);
   });
 
   it('longe de cratera e aterro nada é relido', () => {

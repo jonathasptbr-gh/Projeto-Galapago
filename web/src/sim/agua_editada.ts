@@ -35,12 +35,17 @@ export interface ConsultasDaAgua {
   borda(x: number, z: number): number;
   junco(x: number, z: number, raio: number): { x: number; z: number } | null;
   lama(x: number, z: number): number;
+  /** A altura visível (m, mundo) do chão ou da água do mapa. */
+  altura(x: number, z: number): number;
+  /** A altura do chão desenhado, e a da lâmina da grade (`null` no seco). */
+  leito(x: number, z: number): number;
+  lamina(x: number, z: number): number | null;
 }
 
 /** As mesmas consultas, com a água da grade no trecho solto dos selos; fora dele, as do mapa, intactas. */
-export function consultasComSelos(m: ConsultasDaAgua, selos: () => readonly EdicaoRelevo[], crateras: () => readonly EdicaoRelevo[]): ConsultasDaAgua & {
-  aguaMudou(x: number, z: number, raio: number): boolean;
-} {
+export function consultasComSelos(
+  m: ConsultasDaAgua, selos: () => readonly EdicaoRelevo[], crateras: () => readonly EdicaoRelevo[],
+): Omit<ConsultasDaAgua, 'leito' | 'lamina'> & { aguaMudou(x: number, z: number, raio: number): boolean } {
   return {
     prof: m.prof,
     borda: (x, z) => (trechoSolto(selos(), x, z) ? bordaDaGrade(m.prof, x, z) : m.borda(x, z)),
@@ -53,6 +58,12 @@ export function consultasComSelos(m: ConsultasDaAgua, selos: () => readonly Edic
     lama: (x, z) => {
       const l = m.lama(x, z);
       return l < 0.5 && fundoDeCratera(crateras(), x, z) ? 0.5 : l;
+    },
+    // A cratera cheia tem a lâmina dela, e o lago que secou já não tem a do mapa.
+    altura: (x, z) => {
+      if (!trechoSolto(selos(), x, z)) return m.altura(x, z);
+      const leito = m.leito(x, z);
+      return Math.max(leito, m.lamina(x, z) ?? leito);
     },
     aguaMudou: (x, z, raio) => selos().some((e) => Math.hypot(x - e.x, z - e.z) < raioSoltura(e) + raio),
   };

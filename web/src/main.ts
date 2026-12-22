@@ -1571,6 +1571,12 @@ const aguaMicro = consultasComSelos({
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
+  altura: (x, z) => alturaChaoEm({ x, z }),
+  leito: (x, z) => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  lamina: (x, z) => {
+    const i = indiceAguaEm(x, z);
+    return i >= 0 && agua && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] : null;
+  },
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
 const mundoMicro: MundoMicroView = {
   ...aguaMicro,
@@ -1598,7 +1604,6 @@ const mundoMicro: MundoMicroView = {
     return melhor;
   },
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
-  altura: (x, z) => alturaChaoEm({ x, z }),
   // B51d: a corrente do rio (a desenhada: rápida no meio, parada na beira); fora do rio (lago, poça da várzea), nenhuma.
   corrente: (x, z) => {
     if (!mapaJanela) return null;
@@ -1799,6 +1804,8 @@ let copasCenario: readonly { x: number; z: number; raio: number; topo?: number; 
 const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
+  // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
+  altura: (x, z) => alturaChaoEm({ x, z }),
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.

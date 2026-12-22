@@ -417,7 +417,6 @@ export class Microfauna {
     if (this.rodadaAcabou || !aosPoucos) {
       this.buscas.clear();
       this.prontas.clear();
-      this.relidas.clear();
     }
     let completo = true;
     for (const { i, k } of anel) {
@@ -458,6 +457,7 @@ export class Microfauna {
       if (completo && !ficam.has(id) && b.estado !== 'fugindo') this.bichos.delete(id);
     }
     if (this.relidas.size) this.mudarDeLugar(desejados, m);
+    if (completo) this.relidas.clear();
     let n = this.bichos.size;
     for (const { b } of desejados) {
       if (n >= P.max) break;
@@ -500,7 +500,7 @@ export class Microfauna {
         continue;
       }
       if (b.esp !== 'sapo') continue;
-      const longe = Math.hypot(novo.casaX - b.casaX, novo.casaZ - b.casaZ) > 0.3;
+      const longe = Math.hypot(novo.casaX - b.casaX, novo.casaZ - b.casaZ) > 0.05;
       b.refX = novo.refX;
       b.refZ = novo.refZ;
       if (!longe) continue;
@@ -516,6 +516,7 @@ export class Microfauna {
 
   /** Os bichos que a célula `(i, k)` quer agora (nenhum, um ou um cardume), sem os comidos. */
   daCelula(i: number, k: number, m: MundoMicro, ctx: ContextoMicro): Bicho[] {
+    this.conferirAgua(`${i},${k}`, i, k, m);
     return deUmaVez(this.lerCelula(i, k, m, ctx));
   }
 
@@ -1314,6 +1315,8 @@ export function capturaDe(
 export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: number; z: number }): { x: number; z: number } {
   return deUmaVez(beiraEmPartes(m, x, z, junco));
 }
+/** B63: o sapo da cratera não fica em água mais funda que isto (m). */
+const SAPO_FUNDO = 0.3;
 function* beiraEmPartes(m: MundoMicro, x: number, z: number, junco: { x: number; z: number }): Busca<{ x: number; z: number }> {
   const dx = junco.x - x, dz = junco.z - z, l = Math.hypot(dx, dz);
   if (l < 1e-6) return { x, z };
@@ -1328,6 +1331,8 @@ function* beiraEmPartes(m: MundoMicro, x: number, z: number, junco: { x: number;
       const b = bordaEm(px, pz);
       yield 1;
       if (b < 0.05 || b > 0.6) continue;
+      // B63: a beira de uma cratera é íngreme: ali a borda sozinha não diz que é raso.
+      if (m.aguaMudou?.(px, pz, 0) && m.prof(px, pz) > SAPO_FUNDO) continue;
       naAgua ??= { x: px, z: pz };
       if (r < 0.45) continue;
       const livre = !m.junco(px, pz, 0.45);

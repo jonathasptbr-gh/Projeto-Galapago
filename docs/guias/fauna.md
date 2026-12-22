@@ -108,7 +108,8 @@ Arquivos: `sim/agua_editada.ts`
 
 - No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa.
 - A célula perto deles guarda o desenho da água de quando foi lida. Quando ele muda, é relida, também na troca de janela.
-- O sapo vai aos pulos para o lugar novo. O peixe que perdeu a água some. A água nova pode ganhar os dois.
+- O sapo vai aos pulos para o lugar novo. O peixe que perdeu a água some, ou aparece noutra água da célula. A água nova pode ganhar os dois.
+- A altura do bicho também é a da lâmina da grade. Com a do mapa, o peixe da cratera ficava dentro do chão.
 - O [cenário vivo](#cenário-vivo-e3e) relê os lugares dele pela mesma conta.
 
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).

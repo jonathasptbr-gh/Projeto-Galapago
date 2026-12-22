@@ -927,7 +927,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   const alturas = new Map<string, { x: number; z: number; y: number }>();
   const alturaDe = (id: string, x: number, z: number, m: MundoMicroView): number => {
     const a = alturas.get(id);
-    if (a && Math.abs(a.x - x) < 0.05 && Math.abs(a.z - z) < 0.05) return a.y;
+    // (B63: perto de cratera e aterro a água sobe e desce com o bicho parado)
+    if (a && Math.abs(a.x - x) < 0.05 && Math.abs(a.z - z) < 0.05 && !m.aguaMudou?.(x, z, 0)) return a.y;
     const y = m.altura(x, z);
     alturas.set(id, { x, z, y });
     return y;
