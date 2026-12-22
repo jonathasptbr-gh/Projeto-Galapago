@@ -459,7 +459,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     if (Array.isArray(ref.material)) return false;
     for (const m of vistos) {
       if (!b.fatias.has(m)) return false;
-      if (m.material !== ref.material || m.customDepthMaterial !== ref.customDepthMaterial) return false;
+      if (m.material !== ref.material) return false;
       if ((m.instanceColor === null) !== (alvo.instanceColor === null) || m.morphTexture !== null) return false;
       if (!mesmasMatrizes(m.matrixWorld, alvo.matrixWorld)) return false;
     }
@@ -519,9 +519,20 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     r.vistos.push(malha);
   };
 
+  /** Os originais vistos usam todos o mesmo material de profundidade? */
+  const mesmaProfundidade = (vistos: readonly THREE.InstancedMesh[]): boolean => {
+    const ref = vistos[0].customDepthMaterial;
+    for (const m of vistos) if (m.customDepthMaterial !== ref) return false;
+    return true;
+  };
+
   /** Desenha o bloco no lugar dos originais que o corte deixou (se ainda confere). */
   const ligar = (r: Registro, desligados: THREE.Object3D[]): boolean => {
     const b = r.bloco!;
+    // Um chunk esmaecendo (`sombra_esmaecer`) leva a variante da profundidade
+    // e os vizinhos não: vão os originais e o bloco ESPERA, sem ir à fila
+    // (remontar daria o mesmo bloco, a cada passe). No fim ele volta a conferir.
+    if (!mesmaProfundidade(r.vistos)) return false;
     if (!conferir(r, b)) {
       estado.naoConferem++;
       pendentes.add(r);

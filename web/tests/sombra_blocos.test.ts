@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { definirBlocosDaSombra, definirSombraSoDaTela, ligarSombraSoDaTela } from '../src/sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, triangulosDe, usarBloco, type GerenteBlocosSombra } from '../src/sombra_blocos';
 import { OTIM } from '../src/otim';
+import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
 
 /** L3.3: a sombra da flora por bloco de 2×2 chunks (malhas só de sombra). */
 
@@ -388,6 +389,43 @@ describe('blocos de sombra da flora (L3.3)', () => {
     expect(segundo.on.instancias).toEqual(segundo.off.instancias);
     expect(segundo.on.nomes.filter((n) => n.startsWith('sombra-bloco:')).length).toBe(8);
     expect(segundo.on.instancias.length).toBe(15 * 5 - 1 + 15);
+  });
+
+  it('esmaecer (AC13): o bloco com um chunk entrando é montado uma vez, espera a transição e volta ao passe', () => {
+    const j = janela();
+    definirSombraSoDaTela(false);
+    const cam = camera(32, 32, 10);
+    for (const g of j.chunks.children) marcarEsmaecivel(g.children[0]);
+    // A janela anda: o chunk (0,0) entra ao lado dos três do bloco dele.
+    const novo = j.chunks.children.find((g) => g.name === 'chunk:0,0')!;
+    novo.removeFromParent();
+    j.passe(cam);
+    j.chunks.add(novo);
+    j.cena.updateMatrixWorld(true);
+    const e = criarEsmaecer();
+    e.entrar([novo], 0);
+    const antes = { refeitos: j.gerente.estado.refeitos, passos: j.gerente.estado.passos };
+    const doBloco = (d: Desenho): string[] => d.nomes.filter((n) => n.startsWith('sombra-bloco:1:0,0|'));
+    for (let ms = 0; ms < 1000; ms += 100) {
+      e.quadro(ms);
+      const { on, off } = ab(j, cam);
+      expect(on.instancias).toEqual(off.instancias);
+      expect(doBloco(on)).toEqual([]);
+    }
+    // Uma montagem por malha (Samambaia e Tronco), feita no 1º passe; nada depois.
+    expect(j.gerente.estado.refeitos - antes.refeitos).toBe(2);
+    expect(j.gerente.estado.pendentes).toBe(0);
+    const passos = j.gerente.estado.passos;
+    // Fogo num original durante a espera: chega ao bloco quando ele volta.
+    const tronco = novo.children[0].children[1] as THREE.InstancedMesh;
+    tronco.setMatrixAt(0, new THREE.Matrix4().makeScale(0.2, 0.2, 0.2).setPosition(4, 0, 4));
+    tronco.instanceMatrix.needsUpdate = true;
+    e.quadro(1000);
+    expect(e.ativas).toBe(0);
+    const { on, off } = ab(j, cam);
+    expect(on.instancias).toEqual(off.instancias);
+    expect(doBloco(on).sort()).toEqual(['sombra-bloco:1:0,0|Samambaia', 'sombra-bloco:1:0,0|Tronco']);
+    expect(j.gerente.estado.passos).toBe(passos);
   });
 
   it('bloco que some da cena é solto sem soltar a forma compartilhada', () => {

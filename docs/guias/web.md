@@ -410,7 +410,8 @@ de reserva têm a sua chave em [`otim.ts`](../../web/src/otim.ts)
   quando elas conferem e as chamadas poupadas pagam os triângulos a mais;
   senão vão as originais. O bloco que muda é remontado depois do passe aos
   pedaços (um chunk de uma malha por passo, orçamento de 1 ms por quadro) e
-  só entra completo. Chave `blocosSombra`.
+  só entra completo; com um chunk esmaecendo (AC13) ele espera, sem remontar.
+  Chave `blocosSombra`.
 - **Câmera da sombra na grade de texels (L3.4, [`sombra_encaixe.ts`](../../web/src/sombra_encaixe.ts)) — ligada por decisão do operador (2026-12-15), depois de comparar no aparelho:**
   a câmera da sombra anda até meio texel para uma âncora perto do foco (pula a
   cada ~16 u) cair num canto de texel; andando, a borda das sombras não
