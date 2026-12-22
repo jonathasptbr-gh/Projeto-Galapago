@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import terrenosJson from '../src/data/terrenos.json';
 import aguaJson from '../src/data/agua.json';
-import { gerarJanela } from '../src/sim/mapa/janela';
+import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
+import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
 import type { Terrenos } from '../src/sim/mundo';
 import type { EstadoClima } from '../src/sim/clima';
 import { herdarSobreposicao, type EstadoJanela } from '../src/sim/continuidade';
@@ -19,9 +20,21 @@ const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
 const [OX, OZ] = origemDoSelo(SEMENTE);
 
+/** O mapa e a vegetação de cada origem, uma vez por arquivo: só são lidos. */
+const mapas = new Map<string, { mapa: MapaGerado; vegetacao: VegetacaoMapa }>();
+function mapaDe(ox: number, oz: number): { mapa: MapaGerado; vegetacao: VegetacaoMapa } {
+  const k = `${ox},${oz}`;
+  let m = mapas.get(k);
+  if (!m) {
+    const mapa = gerarJanela(ox, oz, SEMENTE);
+    mapas.set(k, m = { mapa, vegetacao: gerarVegetacaoDaJanela(mapa) });
+  }
+  return m;
+}
+
+/** Uma janela nova, com superfície e água só dela. */
 function janela(ox: number, oz: number): EstadoJanela & { celulas: string[] } {
-  const mapa = gerarJanela(ox, oz, SEMENTE);
-  const vegetacao = gerarVegetacaoDaJanela(mapa);
+  const { mapa, vegetacao } = mapaDe(ox, oz);
   return {
     origem: { x: mapa.origem[0], y: mapa.origem[1] },
     mundo: mundoDaJanela(mapa, TERRENOS, vegetacao),
@@ -64,11 +77,11 @@ describe('continuidade na troca de janela (B1) — superfície', () => {
   ])('%s: neve, pegada e umidade da área comum atravessam exatas (ponto flutuante)', (_n, dx, dz) => {
     const a = janela(OX, OZ);
     for (let h = 0; h < 6; h++) a.superficie.passo(600, NEVANDO, 3);
-    const comum = terraEmComum(a, janela(OX + dx, OZ + dz));
+    const b = janela(OX + dx, OZ + dz);
+    const comum = terraEmComum(a, b);
     expect(comum.length).toBeGreaterThan(20);
     for (const p of comum.slice(0, 8)) a.superficie.pisar(p.x, p.z);
 
-    const b = janela(OX + dx, OZ + dz);
     const h = herdarSobreposicao(a, b);
     expect(h.texels).toBe((80 - Math.abs(dx)) * (80 - Math.abs(dz)) * 4);
     let subByte = 0;
