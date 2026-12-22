@@ -45,9 +45,9 @@ Dados: `gestos.json`, `acoes.json`
 **Dois dedos** ([`dois_dedos.ts`](../../web/src/sim/dois_dedos.ts)), em qualquer lugar da tela:
 
 - **Juntos:** o gesto de um dedo é anulado. Se o meio anda para o lado (`LIMIAR_DOIS_DEDOS_PX`), é giro; se a distância muda (`LIMIAR_PINCA_PX`, em dois eventos seguidos), é pinça. Decidido, fica até um dedo sair: pinçar não gira e girar não dá zoom.
-- **Um já desenhando:** o segundo só gira a câmera e o caminho continua. Um terceiro dedo não faz nada.
+- **Um já desenhando:** o segundo só gira a câmera e o caminho continua. Um terceiro dedo não faz nada; se os outros dois saem, ele espera sair ou fazer par com um dedo novo.
 
-**Conferir:** `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts` e o e2e `dois_dedos`. Defeito aberto do toque: B67 do [roadmap](../ROADMAP.md#bugs).
+**Conferir:** `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts` e o e2e `dois_dedos`.
 
 **Armadilhas:**
 
