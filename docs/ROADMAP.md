@@ -4,9 +4,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** CB5; RT9; RT2; RT1; RT4. **Aprovados, conforme vagar:** a MA2, primeiro; os demais RT do Acabamento, a começar pelo RT3. As 13 decisões da lista da caça (D1 a D13): aprovadas como recomendadas.
+- **Em andamento:** CB5; RT9; RT2; RT1; RT4; MA2. **Aprovados, conforme vagar:** a MA3, depois da MA2; os demais RT do Acabamento, a começar pelo RT3. As 13 decisões da lista da caça (D1 a D13): aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **5 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4** (operador, 2026-12-22). Nunca duas nos mesmos arquivos.
+- A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4** (operador, 2026-12-22). Nunca duas nos mesmos arquivos.
 
 ## Decisões pendentes
 
@@ -100,7 +100,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente; gelo fino quebra; rio menor no frio |
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
-| MA2 | **Água que desce na montanha** (próxima, aprovada) | o B84; rio que só desce, no fundo do vale, com cachoeira no degrau e pequenos lagos naturais em platôs ([conceito](conceito/montanha.md#próxima-fatia-água-que-desce-natureza-e-formações)) |
+| MA2 | **Água que desce na montanha** (em curso) | o B84; rio que só desce, no fundo do vale, com cachoeira no degrau e pequenos lagos naturais em platôs ([conceito](conceito/montanha.md#próxima-fatia-água-que-desce-natureza-e-formações)) |
 | MA3 | **Natureza na montanha** (aprovada) | gramados, platôs e vegetação que rareia com a altura; rocha pura só nas paredes, cristas e no topo. Depois da MA2 e do RT4 |
 | MA4 | **Formações e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; tom da altitude, silhueta do lobo e caçadores que respeitem o paredão (hoje andam por ele) |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera a MA4 e o E6 |
