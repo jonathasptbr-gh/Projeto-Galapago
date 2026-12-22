@@ -183,6 +183,22 @@ describe('MA1: o que muda na regra', () => {
     expect(mundo.falesiaEm(corpo.pos)).toBe(false);
   });
 
+  it.each([42, 7, 1])('semente %i: o bote que recua para a borda não leva a rota para além dela', (s) => {
+    MONTANHA.ligada = true;
+    const [, borda] = lugaresDaMontanha(s), { mundo, em } = janela(borda.x, borda.z, s), [c, d] = borda.olhar;
+    const corpo = new Corpo(acoesJson as never);
+    corpo.rng = new Rng(7);
+    corpo.pos = em(borda.x, borda.z);
+    const de = { ...corpo.pos };
+    corpo.rota = [0, 1, 2, 3, 4].map((u) => em(borda.x + c * u, borda.z + d * u));
+    corpo.totalRota = 4 * 32;
+    corpo.rotaT = 0;
+    expect(corpo.emRota()).toBe(true);
+    expect(corpo.comandar({ acao: 'pular' } as never, mundo, [])).toContain('ok');
+    for (let t = 0; t < 1.5 && !corpo.drenarEventos().includes('bote:pouso'); t += 1 / 30) corpo.passo(1 / 30, mundo, []);
+    expect(corpo.rotaT - Math.hypot(corpo.pos.x - de.x, corpo.pos.y - de.y)).toBeLessThan(16);
+  });
+
   it('não se cai num recanto da parede de onde não se volta; o salto de até 0,8 u tem volta e vale', () => {
     MONTANHA.ligada = true;
     const r = grade(42).recantos.find((q) => q.desce > REGRA_RELEVO.puloSobe + 0.2)!;

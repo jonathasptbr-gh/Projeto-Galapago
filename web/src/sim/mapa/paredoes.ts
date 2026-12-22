@@ -75,19 +75,20 @@ interface Rampa { rumo: number; fase: number; altura: Float64Array }
 interface Plano { rampas: Rampa[]; gigante: Gigante }
 
 const memoPlano = new Map<number, Plano>();
-let ultimaSemente = Number.NaN;
+let ultimoMundo = Number.NaN;
 let ultimoPlano: Plano | null = null;
 
 function planoDosParedoes(semente: number, longe: LongeDaAgua): Plano {
-  if (semente === ultimaSemente && ultimoPlano) return ultimoPlano;
-  let p = memoPlano.get(chaveDoMundo(semente));
+  const mundo = chaveDoMundo(semente);
+  if (mundo === ultimoMundo && ultimoPlano) return ultimoPlano;
+  let p = memoPlano.get(mundo);
   if (!p) {
     const rampas = criarRampas(semente, longe);
     p = { rampas, gigante: criarGigante(semente, longe, rampas) };
     if (memoPlano.size > 16) memoPlano.clear();
-    memoPlano.set(chaveDoMundo(semente), p);
+    memoPlano.set(mundo, p);
   }
-  ultimaSemente = semente;
+  ultimoMundo = mundo;
   ultimoPlano = p;
   return p;
 }

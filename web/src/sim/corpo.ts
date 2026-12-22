@@ -1388,7 +1388,10 @@ export class Corpo {
   _voarBote(mundo: Mundo): void {
     if (!this._boteMirado) {
       this._boteMirado = true;
-      if (Number.isFinite(this._boteAte.x) && Number.isFinite(this._boteAte.y)) this._boteAte = mundo.alvoDoBote(this._boteDe, this._boteAte);
+      const mira = this._boteAte, ate = Number.isFinite(mira.x) && Number.isFinite(mira.y) ? mundo.alvoDoBote(this._boteDe, mira) : mira;
+      // Recuado para a borda, ele não cai no ponto do caminho que mirou: a rota não salta com ele.
+      if (ate !== mira) this._boteRotaS = -1;
+      this._boteAte = ate;
     }
     const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
     const ideal = add(this._boteDe, mul(sub(this._boteAte, this._boteDe), clamp(u, 0, 1)));
