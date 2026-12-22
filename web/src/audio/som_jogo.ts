@@ -3,8 +3,8 @@
  * quadro), decide com `sim/som.ts` e manda o `MotorSom` tocar.
  *
  * Criatura: passos por terreno, comer, beber, respiração cansada, ganido de
- * dor e o sono. Ambiente: vento, chuva, rio/lago (posicional na água mais
- * perto), pássaros de dia, insetos e sapos à noite, fogo (posicional).
+ * dor e o sono. Ambiente: vento, chuva, água mansa e corredeira, os bichos que
+ * há em volta (`sim/som_ambiente`) e o fogo.
  * Sem música e sem os sons do caçador e da interface (por enquanto).
  */
 import defsJson from '../../../dados/audio.json';
@@ -15,6 +15,7 @@ import {
   SEQUENCIA_TESTE,
   type ChaoSom, type Distancia, type ItemTeste, type PontoPerto, type PrefsSom, type TipoPasso,
 } from '../sim/som';
+import { AmbienteDaArea, SOM_AMBIENTE, type AguaQueSoa, type BichoQueSoa } from '../sim/som_ambiente';
 import { MotorSom, type Ponto3 } from './motor_som';
 
 export const DEFS_SOM = defsJson;
@@ -55,6 +56,10 @@ export interface EntradaSom {
   neve: number;
   aguaEm: (x: number, z: number) => number;
   correnteEm: (x: number, z: number) => number;
+  /** R30: a água num ponto (velocidade e água branca), ou `null` no seco. */
+  aguaSom: (x: number, z: number) => AguaQueSoa | null;
+  /** R30: os bichos em volta. */
+  bichos: () => Iterable<BichoQueSoa>;
   fogoPerto: (x: number, z: number, raio: number) => (PontoPerto & { n: number }) | null;
 }
 
@@ -65,6 +70,9 @@ export const ARQUIVOS_SOM: readonly string[] = [
 ];
 
 const DUR_TESTE_S = 1.8;
+/** As camadas do ambiente de antes e as do que segue o lugar (R30): um conjunto toca, o outro cala. */
+const SO_DE_ANTES = ['passaros', 'insetos'];
+const SO_DO_LUGAR = ['corredeira', 'aves', 'aves2', 'grilos'];
 
 export class SomJogo {
   readonly motor = new MotorSom();
@@ -82,6 +90,11 @@ export class SomJogo {
   /** Onde soam a água e o fogo: um objeto fixo por camada (o motor guarda a referência). */
   private readonly posAgua: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posFogo: Ponto3 = { x: 0, y: 0, z: 0 };
+  private readonly posCorredeira: Ponto3 = { x: 0, y: 0, z: 0 };
+  private readonly posAves: Ponto3 = { x: 0, y: 0, z: 0 };
+  private readonly posGrilos: Ponto3 = { x: 0, y: 0, z: 0 };
+  /** R30: o ambiente que segue o lugar. */
+  readonly area = new AmbienteDaArea(DEFS_SOM.area, DEFS_SOM.ambiente, DEFS_SOM.distancia);
   private mordidas: number | null = null;
   private goleS = 0;
   private buscaS = 0;
@@ -107,6 +120,10 @@ export class SomJogo {
     this.motor.camada('passaros', a.passaros.arquivo, false);
     this.motor.camada('insetos', a.insetos.arquivo, false);
     this.motor.camada('agua', a.agua.arquivo, true, 1, 16000);
+    this.motor.camada('corredeira', a.agua.arquivo, true);
+    this.motor.camada('aves', a.passaros.arquivo, true);
+    this.motor.camada('aves2', a.passaros.arquivo, true, DEFS_SOM.area.bichos.segundo.taxa);
+    this.motor.camada('grilos', a.insetos.arquivo, true);
     this.motor.camada('fogo', a.fogo.arquivo, true);
     this.motor.camada('respiracao', c.respiracao.arquivo, true, c.respiracao.taxa);
     this.motor.camada('dormir', c.dormir.arquivo, true, c.dormir.taxa, c.dormir.corte_hz);
@@ -262,6 +279,52 @@ export class SomJogo {
       this.corrente = this.agua ? aguaCorrente(e.correnteEm(this.agua.x, this.agua.z), A.agua.corrente_rio) : 0;
       this.fogo = e.fogoPerto(cri.x, cri.z, A.fogo.raio);
     }
+    if (this.fogo) {
+      const g = ganhoPorDistancia(this.fogo.d, this.dist) * Math.min(1, 0.35 + this.fogo.n / A.fogo.cheio_com);
+      this.motor.ajustar('fogo', A.fogo.volume * g);
+      this.posFogo.x = this.fogo.x;
+      this.posFogo.y = cri.y + 0.5;
+      this.posFogo.z = this.fogo.z;
+      this.motor.posicionar('fogo', this.posFogo);
+    } else this.motor.ajustar('fogo', 0);
+    if (SOM_AMBIENTE.novo) this.ambienteDoLugar(e);
+    else this.ambienteDeAntes(e);
+  }
+
+  /** R30: a água pela força dela, os bichos que há em volta, tudo em rampa. */
+  private ambienteDoLugar(e: EntradaSom): void {
+    const a = this.area, y = e.criatura.y;
+    a.quadro({
+      dt: e.dt, x: e.criatura.x, z: e.criatura.z, luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve,
+      agua: this.agua, aguaSom: e.aguaSom, bichos: e.bichos, sorteio: () => this.rnd(),
+    });
+    for (const id of SO_DE_ANTES) this.motor.ajustar(id, 0);
+    this.motor.ajustar('vento', a.vento, a.taxaVento);
+    this.motor.ajustar('chuva', a.chuva);
+    this.motor.ajustar('agua', a.agua.volume, undefined, a.corteHz);
+    this.motor.ajustar('corredeira', a.corredeira.volume);
+    this.motor.ajustar('aves', a.passaros.volume);
+    this.motor.ajustar('aves2', a.passaros.volume * DEFS_SOM.area.bichos.segundo.volume);
+    this.motor.ajustar('grilos', a.insetos.volume);
+    this.por('agua', this.posAgua, a.agua.pos, y);
+    this.por('corredeira', this.posCorredeira, a.corredeira.pos, y);
+    this.por('aves', this.posAves, a.passaros.pos, y);
+    this.por('aves2', this.posAves, a.passaros.pos, y);
+    this.por('grilos', this.posGrilos, a.insetos.pos, y);
+    if (a.coaxo) this.coaxo({ x: a.coaxo.x, y, z: a.coaxo.z }, a.coaxo.volume);
+  }
+
+  private por(id: string, p: Ponto3, em: { x: number; z: number }, y: number): void {
+    p.x = em.x;
+    p.y = y;
+    p.z = em.z;
+    this.motor.posicionar(id, p);
+  }
+
+  /** O ambiente de antes do R30, para comparar no botão SOM AMBIENTE. */
+  private ambienteDeAntes(e: EntradaSom): void {
+    const A = DEFS_SOM.ambiente, cri = e.criatura;
+    for (const id of SO_DO_LUGAR) this.motor.ajustar(id, 0);
     const mix = mixAmbiente({ luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve, distAgua: this.agua ? this.agua.d : Infinity }, A);
     this.motor.ajustar('vento', A.vento.volume * mix.vento, mix.taxaVento);
     this.motor.ajustar('chuva', A.chuva.volume * mix.chuva);
@@ -277,14 +340,6 @@ export class SomJogo {
       this.posAgua.z = this.agua.z;
       this.motor.posicionar('agua', this.posAgua);
     } else this.motor.ajustar('agua', 0);
-    if (this.fogo) {
-      const g = ganhoPorDistancia(this.fogo.d, this.dist) * Math.min(1, 0.35 + this.fogo.n / A.fogo.cheio_com);
-      this.motor.ajustar('fogo', A.fogo.volume * g);
-      this.posFogo.x = this.fogo.x;
-      this.posFogo.y = cri.y + 0.5;
-      this.posFogo.z = this.fogo.z;
-      this.motor.posicionar('fogo', this.posFogo);
-    } else this.motor.ajustar('fogo', 0);
     // --- sapos: coaxos soltos perto da água, à noite.
     if (mix.sapos > 0.02 && this.agua) {
       this.coaxoS -= e.dt * A.sapos.coaxos_por_s * mix.sapos;
@@ -302,11 +357,12 @@ export class SomJogo {
   private quadroTeste(e: EntradaSom): void {
     const t = this.teste!;
     const A = DEFS_SOM.ambiente, C = DEFS_SOM.criatura;
+    const W = DEFS_SOM.area, doLugar = SOM_AMBIENTE.novo;
     const item = SEQUENCIA_TESTE[t.i];
     const cri = e.criatura;
     // Ao lado da criatura (à direita da câmera), para ouvir que é posicional.
     const lado = { x: cri.x - e.camera.frente.z * 2, y: cri.y, z: cri.z + e.camera.frente.x * 2 };
-    for (const id of ['vento', 'chuva', 'passaros', 'insetos', 'agua', 'fogo', 'respiracao', 'dormir']) this.motor.ajustar(id, 0);
+    for (const id of ['vento', 'chuva', 'agua', 'fogo', 'respiracao', 'dormir', ...SO_DE_ANTES, ...SO_DO_LUGAR]) this.motor.ajustar(id, 0);
     const laco = (id: string, vol: number, corte?: number): void => {
       this.motor.ajustar(id, vol, undefined, corte);
       this.motor.posicionar(id, lado);
@@ -328,9 +384,10 @@ export class SomJogo {
       if (novo) this.coaxo(lado, A.sapos.volume);
     } else if (item === 'respiracao') laco('respiracao', C.respiracao.volume);
     else if (item === 'dormir') laco('dormir', C.dormir.volume);
-    else if (item === 'rio') laco('agua', A.agua.volume, 16000);
-    else if (item === 'lago') laco('agua', A.agua.volume_lago, A.agua.corte_lago_hz);
-    else if (item === 'vento') laco('vento', A.vento.volume);
+    else if (item === 'corredeira') laco('agua', A.agua.volume, 16000);
+    else if (item === 'rio') laco('agua', doLugar ? W.agua.lento : A.agua.volume, doLugar ? W.agua.corte_lento_hz : 16000);
+    else if (item === 'lago') laco('agua', doLugar ? W.agua.lago : A.agua.volume_lago, A.agua.corte_lago_hz);
+    else if (item === 'vento') laco('vento', doLugar ? W.vento.volume : A.vento.volume);
     else if (item === 'chuva') laco('chuva', A.chuva.volume);
     else if (item === 'passaros') laco('passaros', A.passaros.volume);
     else if (item === 'insetos') laco('insetos', A.insetos.volume);

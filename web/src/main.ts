@@ -35,7 +35,7 @@ import {
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
-  velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
+  corredeira, velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { encontroRioLago, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { beiraComReflexo } from './sim/beira_reflexo';
@@ -91,6 +91,7 @@ import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from '
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
+import { corredeiraMaisPerto, type AguaQueSoa } from './sim/som_ambiente';
 import { ligarSomNaTela } from './audio/som_ui';
 import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
@@ -2659,6 +2660,23 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
+// R30 (TELEPORTE › LUGARES): a margem da água branca cheia mais perto, para ouvir a corredeira no volume dela.
+document.getElementById('testeCorredeira')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  const m = mapaJanela, aqui = paraCena(corpo.pos);
+  const p = corredeiraMaisPerto({ x: m.origem[0], z: m.origem[1], largura: m.largura, altura: m.altura }, aqui.x, aqui.z, aguaSomEm);
+  const ao = p && pontoAoLado(p, 2, rig.yaw, chaoLivre);
+  if (!ao) {
+    procuraLugar.alem(b, 'LEVAR A UMA CORREDEIRA', (vistos) => pontoAlem(vistos, (x, z) => {
+      const f = aguaFixaEm(x, z, m.semente);
+      return !!f && corredeira(f.declive, f.tipo) >= 0.5;
+    }));
+    return;
+  }
+  porNoPonto(ao.x, ao.z);
+  b.textContent = `LEVAR A UMA CORREDEIRA: ${Math.round(Math.hypot(ao.x - aqui.x, ao.z - aqui.z))} M`;
+});
 // M0/B54/MA1 (TELEPORTE › LUGARES): o pé do paredão gigante, a borda dele, o cume e a rampa de subida, um por toque.
 const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME' } as const;
 let paradaMontanha = 0;
@@ -3956,6 +3974,17 @@ ligarSomNaTela(som);
 const somFrente = new THREE.Vector3();
 const somCima = new THREE.Vector3();
 const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0 };
+const memoSom = novoMemoAgua();
+/** R30: a água de um ponto para o som, sem as bocas (a procura espalhada trocaria a tabela delas a cada ponto). */
+function aguaSomEm(x: number, z: number): AguaQueSoa | null {
+  if (!(profundidadeAguaEm(x, z) > 0)) return null;
+  const f = aguaFixaMemo(memoSom, x, z, gerente?.semente ?? 42);
+  if (f) return { v: velocidadeCorrenteza(f.declive, f.tipo), branca: Math.max(corredeira(f.declive, f.tipo), f.tipo === 'rio' ? f.queda ?? 0 : 0) };
+  const i = indiceAguaEm(x, z), g = i >= 0 ? agua?.fluxo[i] : null;
+  if (!g || !agua) return { v: 0, branca: 0 };
+  const [, , v, branca] = fluxoVisualGrade(g.x, g.y, agua.agua[i]);
+  return { v, branca };
+}
 function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): void {
   if (!world || !corpo) return;
   const cam = rig.camera;
@@ -3989,6 +4018,8 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
     neve: climaAgora?.neve ?? 0,
     aguaEm: profundidadeAguaEm,
     correnteEm: (x, z) => Math.hypot(...correnteVisualEm(x, z)),
+    aguaSom: aguaSomEm,
+    bichos: () => microfauna?.sim.bichos.values() ?? [],
     fogoPerto: (x, z, raio) => (fogo && fogo.nAtivos > 0 ? fogoMaisPerto(fogo.origem, fogo.largura, fogo.calor, fogo.ativos(), x, z, raio) : null),
   });
 }

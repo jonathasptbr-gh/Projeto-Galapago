@@ -10,6 +10,7 @@ import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
 import { TREMOR } from './controls';
 import { FURO_COPAS } from './oclusao_view';
+import { SOM_AMBIENTE } from './sim/som_ambiente';
 import { clamp } from './sim/rng';
 import {
   CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata, fatorChaoMataInicial, proximoFatorChaoMata,
@@ -173,6 +174,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
     ler: () => MONTANHA.ligada, escrever: (_a, on) => { MONTANHA.ligada = on; },
     recarrega: true,
+  },
+  {
+    // R30: a água pela força dela e os bichos que há em volta, ou o ambiente de antes; troca ao vivo.
+    botao: 'testeSomAmbiente', nome: 'SOM AMBIENTE', param: 'somAmbiente', chave: 'galapago-teste-som-ambiente-r30',
+    ler: () => SOM_AMBIENTE.novo, escrever: (_a, on) => { SOM_AMBIENTE.novo = on; },
+    sim: 'NOVO', nao: 'ANTES',
   },
 ];
 

@@ -39,5 +39,21 @@
     "insetos": { "arquivo": "insetos", "volume": 0.18, "luz_ini": 0.05, "luz_cheia": 0.4 },
     "sapos": { "volume": 0.15, "perto_agua_m": 20, "coaxos_por_s": 0.7 },
     "fogo": { "arquivo": "fogo", "volume": 0.8, "raio": 30, "cheio_com": 8 }
+  },
+  "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'agua' é a água mansa: volume e corte (Hz) do lago, do rio lento (v_lento, u/s: a menor correnteza do mapa) e do ligeiro (v_ligeiro: onde a água branca começa). 'corredeira' é a água branca: 'volume' no trecho mais íngreme, 'expoente' segura o começo; a procura olha 'pontos' lugares até 'raio' m, 'por_quadro' de cada vez. 'bichos': a soma dos bichos à mostra em volta (cada um pelo ganho da distância) em que o coro está a 63 %; 'segundo' é a cópia do canto que cobre as pausas da gravação. As rampas em segundos.",
+  "area": {
+    "vento": { "volume": 0.8, "piso": 0.25 },
+    "agua": {
+      "lago": 0.09, "lento": 0.16, "ligeiro": 0.25,
+      "corte_lago_hz": 600, "corte_lento_hz": 1300, "corte_ligeiro_hz": 2600, "v_lento": 0.3, "v_ligeiro": 1.0
+    },
+    "corredeira": { "volume": 0.7, "expoente": 1.5, "raio": 22, "pontos": 160, "por_quadro": 4 },
+    "bichos": {
+      "distancia": { "ref": 6, "max": 36, "queda": 0.6 },
+      "passaros_soma": 1.6, "insetos_soma": 1.6, "sapos_soma": 0.8, "cigarra_dia": 0.35,
+      "segundo": { "taxa": 0.94, "volume": 0.7 }
+    },
+    "rampa_agua_s": 1.2,
+    "rampa_bichos_s": 3
   }
 }
