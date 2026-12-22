@@ -28,7 +28,10 @@ export const REGRA_MONTANHA = {
   /** O pulo desce até esta altura (unidades); mais alto, para na borda. */
   puloDesce: 6,
   /** Chão andável (u²) menor que isto, cercado de falésia, é recanto: não se cai nele de onde não se volta. */
-  recanto: 60,
+  recanto: 400,
+  /** Chão andável (u²) que o pouso precisa ter ligado a ele a até `folgaRaio` u: numa língua estreita, uma pedra tapa a saída. */
+  folga: 10,
+  folgaRaio: 3,
 };
 
 
@@ -309,7 +312,18 @@ export class Mundo {
     return desce > REGRA_RELEVO.puloSobe && this.noRecanto(destino);
   }
 
-  /** O chão andável ligado a `pos` acaba antes de `recanto` u²? A borda da janela conta como saída. */
+  /**
+   * MA1: onde o bote mirado em `alvo` cai. Na borda alta demais o pouso é
+   * escolhido antes do voo: recuar só no fim mostraria a queda pela parede e
+   * a volta. Sem a MONTANHA, o próprio alvo.
+   */
+  alvoDoBote(origem: Vec2, alvo: Vec2): Vec2 {
+    if (!MONTANHA.ligada || !this.relevo) return alvo;
+    if (!this.falesiaEm(alvo) && !this.desceDemais(origem, alvo)) return alvo;
+    return this.pouso(origem, alvo, distance(origem, alvo), SUPERFICIE);
+  }
+
+  /** O chão andável ligado a `pos` acaba antes de `recanto` u², ou é apertado em volta dele? A borda da janela conta como saída. */
   private noRecanto(pos: Vec2): boolean {
     const r = this.relevo!, passo = 1 / r.resolucao, nx = r.largura * r.resolucao, nz = r.altura * r.resolucao;
     const andavel = (i: number, j: number, t: number): boolean =>
@@ -318,9 +332,12 @@ export class Mundo {
     const i0 = Math.floor(u), j0 = Math.floor(v);
     // Os triângulos da treliça: 0 é o de cima da diagonal; 1, o de baixo.
     const fila = [((j0 * nx + i0) << 1) | (u - i0 >= v - j0 ? 0 : 1)], vistos = new Set(fila), basta = REGRA_MONTANHA.recanto / (passo * passo * 0.5);
+    const raio2 = (REGRA_MONTANHA.folgaRaio / passo) ** 2;
+    let falta = REGRA_MONTANHA.folga / (passo * passo * 0.5);
     for (let k = 0; k < fila.length; k++) {
-      if (fila.length >= basta) return false;
       const t = fila[k] & 1, i = (fila[k] >> 1) % nx, j = Math.floor((fila[k] >> 1) / nx);
+      if ((i - i0) ** 2 + (j - j0) ** 2 <= raio2) falta--;
+      if (fila.length >= basta) return falta > 0;
       for (const [a, b] of t ? [[i, j], [i - 1, j], [i, j + 1]] : [[i, j], [i + 1, j], [i, j - 1]]) {
         if (a < 0 || b < 0 || a >= nx || b >= nz) return false;
         const id = ((b * nx + a) << 1) | (1 - t);

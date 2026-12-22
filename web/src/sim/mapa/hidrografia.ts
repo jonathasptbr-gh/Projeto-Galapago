@@ -1349,7 +1349,7 @@ function tracarRio(
     // flanco até a confluência, sem degrau no último ponto nem lâmina alta
     // sobre o vale (A5).
     const monte = pesoDaMontanha(px, pz, semente);
-    chaos[i] = principal ? chaoCortado(principal, h, pontoNoRio(principal, px, pz), undefined, 1, SEM_RECEITA, monte) : h;
+    chaos[i] = principal ? chaoCortado(principal, h, pontoNoRio(principal, px, pz), undefined, 1, SEM_RECEITA, monte, px, pz) : h;
     alvo[i] = chaos[i] - (i === 0 ? 0.1 : 0.15);
     if (monte > 0) alvo[i] -= monte * Math.max(0, h - beiraMaisBaixa(pontos, i, raios[i] * AGUA_NO_RAIO + 1, semente, base));
     montes[i] = monte;
@@ -1960,17 +1960,18 @@ const ALCANCE_VARZEA = 10;
  */
 function chaoCortado(
   r: Rio, original: number, p: PontoRio, leito?: number, fator = 1, receita: ReceitaMargem = SEM_RECEITA,
-  monte = 0,
+  monte = 0, x = 0, z = 0,
 ): number {
+  noVale.dique = -Infinity;
   if (monte > 0) {
     const vale = chaoCortado(r, original, p, leito, fator, receita);
-    const naBeira = p.nivel - 0.03;
-    if (original <= naBeira) return vale;
-    const d = p.distancia - (raioRio(r, p.s) * fator * AGUA_NO_RAIO + PRAIA_BEIRA);
-    if (d <= 0) return vale;
-    const cortado = vale + (Math.max(vale, Math.min(original, naBeira + encostaDoVale(d))) - vale) * monte;
-    // MA1: na encosta tão íngreme quanto o vale ele não acabaria nunca: some aos poucos, antes da caixa do rio.
-    return cortado + (original - cortado) * monte * smoothstep(FIM_DO_VALE[0], FIM_DO_VALE[1], d);
+    if (p.distancia <= raioRio(r, p.s) * fator * AGUA_NO_RAIO + PRAIA_BEIRA) {
+      // Na praia o chão já é o da beira; o vale de outro rio que passe ali não a derruba.
+      noVale.dique = p.nivel - 0.03 - INCLINACAO_VALE * PRAIA_BEIRA;
+      return vale;
+    }
+    medirVale(r, x, z, fator, original);
+    return vale + (noVale.chao - vale) * monte;
   }
   const { barranco, gramado, cascalho, parede, varzea, largVarzea } = receita;
   const leito0 = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
@@ -2082,6 +2083,8 @@ const INCLINACAO_VALE = 0.9;
 
 /** MA1: distância (u) da praia em que o vale da montanha começa a sumir e em que acaba. */
 const FIM_DO_VALE: readonly [number, number] = [7, 16];
+/** Até onde (u do eixo) um trecho de rio mexe na encosta: o fim do vale e a meia largura do rio maior. */
+const ALCANCE_VALE = 24;
 
 /**
  * M0: na montanha, o chão (u sobre a beira) a `d` da praia do rio: manso junto
@@ -2090,6 +2093,46 @@ const FIM_DO_VALE: readonly [number, number] = [7, 16];
  */
 function encostaDoVale(d: number): number {
   return (INCLINACAO_VALE * d * d) / (d + 3);
+}
+
+/**
+ * MA1: o vale do rio `r` em `(x, z)`: o chão cortado (`chao`) e a altura até
+ * onde a margem se ergue ao lado de chão mais baixo que a água (`dique`).
+ */
+const noVale = { chao: 0, dique: -Infinity };
+/** A margem erguida não passa desta subida (u por u) a partir de outro trecho mais baixo do mesmo rio. */
+const SOBE_DO_BAIXO = 3;
+
+/**
+ * Mede `noVale` por todos os trechos perto, e não só pelo mais próximo: no
+ * meandro que desce a montanha dois trechos vizinhos têm níveis muito
+ * diferentes, e trocar de um para o outro abriria uma parede no meio do chão.
+ */
+function medirVale(r: Rio, x: number, z: number, fator: number, original: number): void {
+  const n = r.niveis.length - 1, nf = n * FINO, fino = r.fino, blocos = r.blocos;
+  let chao = original, dique = -Infinity, teto = Infinity;
+  for (let k = 0; k * 4 < blocos.length; k++) {
+    const ex = Math.max(blocos[k * 4] - x, 0, x - blocos[k * 4 + 2]), ez = Math.max(blocos[k * 4 + 1] - z, 0, z - blocos[k * 4 + 3]);
+    if (ex * ex + ez * ez > ALCANCE_VALE * ALCANCE_VALE) continue;
+    for (let i = k * BLOCO_RIO; i < Math.min(nf, (k + 1) * BLOCO_RIO); i++) {
+      const ax = fino[i * 2], az = fino[i * 2 + 1], sx = fino[i * 2 + 2] - ax, sz = fino[i * 2 + 3] - az, l2 = sx * sx + sz * sz;
+      const reto = l2 > 0 ? ((x - ax) * sx + (z - az) * sz) / l2 : 0, u = clamp01(reto);
+      const dist = Math.hypot(x - (ax + sx * u), z - (az + sz * u));
+      if (dist > ALCANCE_VALE) continue;
+      const t = (i + u) / FINO, j = Math.min(n - 1, Math.floor(t));
+      const nivel = r.niveis[j] + (r.niveis[j + 1] - r.niveis[j]) * (t - j) - 0.03;
+      // Fora do trecho, no rumo dele, o nível segue o declive (menos além da nascente e da foz): sem isso o rio íngreme cavaria a encosta rio acima.
+      const cai = Math.max(0, r.niveis[j] - r.niveis[j + 1]) / FINO, acima = i ? nivel + cai * Math.max(0, -reto) : nivel, abaixo = i < nf - 1 ? nivel - cai * Math.max(0, reto - 1) : nivel;
+      const c = Math.max(0, dist - raioRio(r, (i + u) / nf) * fator * AGUA_NO_RAIO), d = Math.max(0, c - PRAIA_BEIRA);
+      const corte = Math.min(original, acima + encostaDoVale(d));
+      // Na encosta tão íngreme quanto o vale ele não acabaria nunca: some aos poucos, antes da caixa do rio.
+      chao = Math.min(chao, corte + (original - corte) * smoothstep(FIM_DO_VALE[0], FIM_DO_VALE[1], d));
+      dique = Math.max(dique, abaixo - INCLINACAO_VALE * c - 4 * Math.max(0, c - FIM_DO_VALE[0]));
+      teto = Math.min(teto, acima + SOBE_DO_BAIXO * c);
+    }
+  }
+  noVale.chao = chao;
+  noVale.dique = Math.min(dique, teto);
 }
 
 /** M0: o chão mais baixo dos dois lados do ponto `i` do rio, a `d` do eixo: na encosta, o lado que desce. */
@@ -3029,7 +3072,9 @@ function calcularAguaEm(
     borda = maxSuave(borda, cLago, UNIAO);
     if (noAlcanceDoLago(b, r)) {
       // B60: o alcance do lago não desfaz o aterro da baixada.
-      const g = chaoDoLago(b, x, z, cLago, solo, semente, base);
+      let g = chaoDoLago(b, x, z, cLago, solo, semente, base);
+      // MA1: junto da encosta alta a margem alargaria além do alcance do lago: volta ao chão antes dele.
+      if (monte > 0 && cLago < 0) g += (solo - g) * monte * smoothstep(0, 1, (r / b.raioLago - 1) / (RELEVO_LAGO - 0.4)) * smoothstep(0, 3, -cLago);
       if (g < chao) chao = g;
       else if (cLago <= 0 && g > original) {
         // Terra fora da água nunca abaixo do nível: a baixada rente ao lago e
@@ -3076,7 +3121,6 @@ function calcularAguaEm(
       if (receita.poca > -Infinity) contorno = maxSuave(contorno, receita.poca, UNIAO_POCA);
       borda = maxSuave(borda, contorno, UNIAO);
       nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno));
-      if (contorno <= 0) dique = Math.max(dique, p.nivel - 0.03 + INCLINACAO_VALE * contorno);
       if (contorno > bordaPerto) {
         bordaPerto = contorno;
         perto = p;
@@ -3088,7 +3132,8 @@ function calcularAguaEm(
 
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
-      chao = Math.min(chao, chaoCortado(rr, solo, p, leito, fator, receita, monte));
+      chao = Math.min(chao, chaoCortado(rr, solo, p, leito, fator, receita, monte, x, z));
+      if (monte > 0) dique = Math.max(dique, noVale.dique);
       poca = Math.max(poca, receita.poca);
     }
     // R4: as poças do banhado entram no contorno do lago (dedos rente a ele,

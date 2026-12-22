@@ -392,6 +392,8 @@ export class Corpo {
   miraAuto: ((de: Vec2, dir: Vec2, alcance: number) => Vec2 | null) | null = null;
   /** E2b: o bote em curso (o pulo manual), de onde para onde. */
   _bote = false;
+  /** MA1: o pouso deste bote já passou por `Mundo.alvoDoBote`. */
+  private _boteMirado = false;
   _boteDe: Vec2 = v2(0, 0);
   _boteAte: Vec2 = v2(0, 0);
   /**
@@ -1363,6 +1365,7 @@ export class Corpo {
     const ate = this._ateOTronco(r.ate);
     const parou = distance(ate, r.ate) > 0.5;
     this._bote = true;
+    this._boteMirado = false;
     this._boteDe = { ...this.pos };
     this._boteAte = ate;
     this._boteRotaS = r.mirou || !naRota || parou ? -1 : rotaS;
@@ -1383,6 +1386,10 @@ export class Corpo {
 
   /** Um quadro do voo do bote: a posição segue a reta de-até pelo arco. */
   _voarBote(mundo: Mundo): void {
+    if (!this._boteMirado) {
+      this._boteMirado = true;
+      if (Number.isFinite(this._boteAte.x) && Number.isFinite(this._boteAte.y)) this._boteAte = mundo.alvoDoBote(this._boteDe, this._boteAte);
+    }
     const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
     const ideal = add(this._boteDe, mul(sub(this._boteAte, this._boteDe), clamp(u, 0, 1)));
     // B37: ponto inválido cancela o voo (o `_sanear` cuida do resto).
@@ -3123,7 +3130,7 @@ export class Corpo {
   /**
    * B1: o pouso — do pulo manual, do automático ou da inércia no ar — segue
    * a regra do relevo (`Mundo.pousoValido`): até `puloSobe` acima da
-   * decolagem, nunca na falésia. Fora dela, recua pela linha do salto até o
+   * decolagem, nunca na falésia (nem fundo demais, na MONTANHA: `desceDemais`). Fora dela, recua pela linha do salto até o
    * pouso válido mais longe (`Mundo.pouso`), ou volta à decolagem. Sem relevo
    * (mapas de teste antigos), nada muda.
    */

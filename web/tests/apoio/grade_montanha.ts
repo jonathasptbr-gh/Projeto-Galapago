@@ -10,7 +10,7 @@ import { pedrasDaMontanha } from '../../src/sim/mapa/pedras_montanha';
 
 const MEIO = 260;
 const NUCLEO = 222;
-/** O pulo mais longo (u) olhado, em meias unidades. */
+/** O pulo olhado (u, em meias unidades): o parado chega a 2,7 u; o correndo, a 4,5 u, dá mais saídas. */
 const PULO = 6;
 /** Raio (u) da pedra que barra por unidade de escala (`contato.colisoresDaFlora`) e o do corpo. */
 const PEDRA = 0.85;
@@ -79,6 +79,25 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
   };
   const { de, tam } = areas(chao), livre = areas(semPedra), basta = REGRA_MONTANHA.recanto * 8;
   const alto = (i: number, j: number): number => (H[j * n + i] + H[(j + 1) * n + i + 1] + H[j * n + i + 1]) / 3;
+  // A folga em volta do pouso (`Mundo.noRecanto`): o chão ligado a ele, sem as pedras.
+  const folgas = new Map<number, boolean>(), rf = REGRA_MONTANHA.folgaRaio * 2;
+  const apertado = (k0: number): boolean => {
+    let f = folgas.get(k0);
+    if (f === undefined) {
+      const i0 = (k0 >> 1) % N, j0 = Math.floor((k0 >> 1) / N), vistos = new Set([k0]), fila = [k0];
+      for (let q = 0; q < fila.length; q++) {
+        const w = fila[q], i = (w >> 1) % N, j = Math.floor((w >> 1) / N);
+        for (const [a, b] of w & 1 ? [[i, j], [i - 1, j], [i, j + 1]] : [[i, j], [i + 1, j], [i, j - 1]]) {
+          const v = (b * N + a) * 2 + 1 - (w & 1);
+          if (a < 0 || b < 0 || a >= N || b >= N || (a - i0) ** 2 + (b - j0) ** 2 > rf * rf || vistos.has(v) || semPedra[v] !== 1) continue;
+          vistos.add(v);
+          fila.push(v);
+        }
+      }
+      folgas.set(k0, f = fila.length < REGRA_MONTANHA.folga * 8);
+    }
+    return f;
+  };
   const vai: Array<Set<number>> = tam.map(() => new Set()), volta: Array<Set<number>> = tam.map(() => new Set());
   const recantos: GradeMontanha['recantos'] = [];
   for (let j = PULO; j < N - PULO; j++) for (let i = PULO; i < N - PULO; i++) {
@@ -89,7 +108,7 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
       if (b < 0 || b === a) continue;
       const desce = alto(i, j) - alto(pi, pj);
       if (-desce > REGRA_RELEVO.puloSobe || desce > REGRA_MONTANHA.puloDesce) continue;
-      if (desce > REGRA_RELEVO.puloSobe && livre.tam[livre.de[k]] < basta) {
+      if (desce > REGRA_RELEVO.puloSobe && (livre.tam[livre.de[k]] < basta || apertado(k))) {
         if (recantos.length < 200) recantos.push({ deX: x0 + (i + 0.67) / 2, deZ: z0 + (j + 0.33) / 2, x: x0 + (pi + 0.67) / 2, z: z0 + (pj + 0.33) / 2, desce });
         continue;
       }

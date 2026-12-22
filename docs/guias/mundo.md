@@ -85,7 +85,7 @@ A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`
 
 - **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus` cai aos poucos até `fator_lento`.
 - **Falésia** (acima de `andar_max_graus`): não se entra nela andando, nem subindo nem descendo: a regra é da inclinação do chão. Quem já está nela (pouso, empurrão) só sai descendo ou de lado.
-- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída e desce qualquer altura; nunca pousa na falésia. Com a MONTANHA ligada, `desceDemais` recusa a descida maior que `puloDesce` e a que acaba num chão de menos de `recanto` u² cercado de falésia: o salto para antes, na borda.
+- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída e desce qualquer altura; nunca pousa na falésia. Com a MONTANHA ligada, `desceDemais` recusa a descida maior que `puloDesce` e a que acaba num chão de menos de `recanto` u² cercado de falésia ou apertado (`folga`): o salto para antes, na borda, e o bote já nasce mirando ali (`alvoDoBote`).
 - **Água** é andável, com vau e nado ([água](agua.md)). Fora da janela não se anda.
 
 ## Streaming dos chunks

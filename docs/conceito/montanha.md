@@ -296,6 +296,8 @@ Faltam dois **pedaços**, cada um visto no celular, atrás da mesma opção:
 2. **Vida e leitura no alto.** Musgo, líquen e plantas frias já modeladas, tom frio com a altitude, silhueta do lobo atrás da rocha.
    - *Aceite:* o lobo nunca some da tela, e o alto não parece vazio ao lado da mata. *Prova:* elementos por tela contados na montanha e na mata.
 
+**Gasto:** nenhuma compra.
+
 **Bloqueio:** pináculo barra como matacão e bloco; nenhum bloqueia a única passagem.
 
 **Risco:** paredão entre a câmera e o lobo o esconde. Até o segundo pedaço, vale a câmera de hoje, que sobe sozinha; perto de um gigante ela vira vista de cima.
@@ -331,4 +333,4 @@ Fechadas (decisão do operador); só mudam com ele:
 7. **Penhascos:** ~20% do núcleo acima de 45°, em paredões de 8–16 u, e 1–3 gigantes de ~30 u por maciço. Era ~10–15%.
 8. **Neve na faixa amena:** perene só no topo; do outono à primavera da metade para cima. Com o pico de 120 u, o alvo passa a ~90 u e ~43 u. Só aparece com o GL2.
 9. **Serra baixa fora da montanha:** ganha os degraus pequenos do B, até ~3,5 u. Rios e lagos dessa serra podem mudar de lugar (no protótipo, um lago do alto sumiu).
-10. **Arte nova (gasto):** árvore, flor, cachoeira, pedras, musgos e tudo o que for preciso para manter a densidade de elementos dos outros biomas. O menos importante pode sair mais simples e ser refinado depois. Sem compra: as malhas nascem de código. A estimativa está na [próxima fatia](#próxima-fatia-formações-e-vida-no-alto).
+10. **Arte nova (gasto):** árvore, flor, cachoeira, pedras, musgos e tudo o que for preciso para manter a densidade de elementos dos outros biomas. O menos importante pode sair mais simples e ser refinado depois. Sem compra: as malhas nascem de código.

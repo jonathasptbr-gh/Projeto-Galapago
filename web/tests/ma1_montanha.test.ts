@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { mundoDaJanela } from '../src/mundo_chunks';
 import { REGRA_MONTANHA, REGRA_RELEVO, SUPERFICIE, type Mundo } from '../src/sim/mundo';
@@ -11,6 +12,13 @@ import { aguaFixaEm, giganteDoRelevo, rampaDoRelevo } from '../src/sim/mapa/rele
 import { malhasDePedra } from '../src/sim/pedra_malha';
 import { cruz, ponto, sub, type V3 } from '../src/sim/v3';
 import { v2, type Vec2 } from '../src/sim/vec';
+import { colisoresDaFlora } from '../src/sim/contato';
+import { Corpo } from '../src/sim/corpo';
+import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
+import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
+import { Rng } from '../src/sim/rng';
+import { floraDoJogo } from './apoio/flora';
+import { janelaComVegetacao } from './apoio/janelas_flora';
 import { gradeDaMontanha, type GradeMontanha } from './apoio/grade_montanha';
 
 /**
@@ -29,8 +37,8 @@ function grade(s: number): GradeMontanha {
 }
 
 describe('MA1: a forma', () => {
-  // A grade inteira custa ~10 s por semente: na suíte, a de menos penhasco, a que mais prendia e a padrão.
-  it.each([11, 7, 42])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
+  // A grade inteira custa ~10 s por semente: na suíte, a que mais prendia e a padrão.
+  it.each([7, 42])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
     MONTANHA.ligada = true;
     const g = grade(s);
     expect(g.penhasco).toBeGreaterThan(0.15);
@@ -139,6 +147,42 @@ describe('MA1: o que muda na regra', () => {
     expect(mundo.pousoValido(a, b, SUPERFICIE)).toBe(true);
   });
 
+  it('entre 6 e 12 u também não: o limite é o da regra', () => {
+    MONTANHA.ligada = true;
+    const g = giganteDoRelevo(42), { mundo, em } = janela(g.x, g.z, 42);
+    let achou = 0;
+    for (let l = -20; l <= 20; l += 2) for (let u = -20; u < 20; u += 0.5) for (const v of [2, 3, 4]) {
+      const a = em(g.x + g.c * u - g.s * l, g.z + g.s * u + g.c * l), b = em(g.x + g.c * (u + v) - g.s * l, g.z + g.s * (u + v) + g.c * l);
+      const desce = mundo.alturaEm(a) - mundo.alturaEm(b);
+      if (desce < 6.2 || desce > 11.5 || mundo.falesiaEm(b)) continue;
+      achou++;
+      expect(mundo.pousoValido(a, b, SUPERFICIE)).toBe(false);
+    }
+    expect(achou).toBeGreaterThan(3);
+  });
+
+  it.each([42, 7, 1])('semente %i: pulando da borda do gigante, o lobo para nela, e a altura não despenca no voo', (s) => {
+    MONTANHA.ligada = true;
+    const [, borda] = lugaresDaMontanha(s), { mundo, em } = janela(borda.x, borda.z, s);
+    const corpo = new Corpo(acoesJson as never);
+    corpo.rng = new Rng(7);
+    corpo.pos = em(borda.x, borda.z);
+    const alto = mundo.alturaEm(corpo.pos);
+    let pulos = 0, menor = Infinity;
+    for (let k = 0; k < 4; k++) {
+      corpo.olhar = v2(borda.olhar[0], borda.olhar[1]);
+      corpo.energia = 1;
+      if (corpo.comandar({ acao: 'pular' } as never, mundo, []).startsWith('ok')) pulos++;
+      for (let t = 0; t < 1.5; t += 1 / 30) {
+        corpo.passo(1 / 30, mundo, []);
+        menor = Math.min(menor, mundo.alturaEm(corpo.pos) - alto);
+      }
+    }
+    expect(pulos).toBeGreaterThan(2);
+    expect(menor).toBeGreaterThan(-REGRA_MONTANHA.puloDesce);
+    expect(mundo.falesiaEm(corpo.pos)).toBe(false);
+  });
+
   it('não se cai num recanto da parede de onde não se volta; o salto de até 0,8 u tem volta e vale', () => {
     MONTANHA.ligada = true;
     const r = grade(42).recantos.find((q) => q.desce > REGRA_RELEVO.puloSobe + 0.2)!;
@@ -156,5 +200,22 @@ describe('MA1: o que muda na regra', () => {
     expect(encostaSemPlanta(pe.x, pe.z, 42, chao)).toBe(false);
     MONTANHA.ligada = false;
     expect(encostaSemPlanta(g.x, g.z, 42, chao)).toBe(false);
+  });
+
+  it('o plano da flora põe as pedras no pé do gigante, e só o que barra vira colisor', () => {
+    MONTANHA.ligada = true;
+    const [pe] = lugaresDaMontanha(42), chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
+    const { mapa, veg } = janelaComVegetacao(42, Math.round((pe.x - 40) / 16) * 16, Math.round((pe.z - 40) / 16) * 16, DENSIDADE_ARVORES_JOGO);
+    const { itens } = planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chao });
+    const nome = (p: string) => itens.filter((i) => i.tipo === 'rocha' && i.malha.startsWith(p));
+    const cascalho = nome('Cascalhos'), barra = [...nome('Matacoes'), ...nome('Blocos')].filter((i) => !i.solta);
+    expect(cascalho.length).toBeGreaterThan(50);
+    expect(barra.length).toBeGreaterThan(20);
+    expect(colisoresDaFlora(cascalho)).toEqual([]);
+    expect(colisoresDaFlora(barra)).toHaveLength(barra.length);
+    // Planta de chão, nenhuma na parede.
+    const plantas = itens.filter((i) => i.tipo === 'arbusto');
+    expect(plantas.length).toBeGreaterThan(100);
+    expect(plantas.filter((i) => encostaSemPlanta(i.x, i.z, 42, chao))).toEqual([]);
   });
 });

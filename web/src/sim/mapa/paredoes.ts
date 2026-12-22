@@ -6,7 +6,7 @@
  *
  * Puro em `(x, z, semente)`; zero fora da montanha e com a opção desligada.
  */
-import { type Macico, MONTANHA, RAIO_MACICO, VAGAS, cristas, primeiraMontanha, somaDaMontanha, vagaDoPonto } from './montanha';
+import { type Macico, MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, cristas, primeiraMontanha, somaDaMontanha, vagaDoPonto } from './montanha';
 import { sal } from './campo';
 import { TAU } from '../vec';
 import { hash2, ruidoValor, smoothstep } from './ruido';
@@ -26,6 +26,8 @@ const ONDE: readonly [number, number] = [0.13, 0.25];
 /** O gigante: desnível (u), meia largura (u) ao longo da encosta e a do sumiço nas pontas, e a parede (fração da subida). */
 const GIGANTE = 34;
 const GIGANTE_LARGO: readonly [number, number] = [34, 56];
+/** Até onde (u, morro acima e abaixo) ele vale inteiro e onde acaba: a soma lisa pode voltar à faixa dele mais longe. */
+const GIGANTE_FUNDO: readonly [number, number] = [36, 64];
 const GIGANTE_PAREDE = 0.15;
 const GIGANTE_PATAMAR = 0.1;
 /** Soma lisa (u) no meio da parede do gigante. */
@@ -78,12 +80,12 @@ let ultimoPlano: Plano | null = null;
 
 function planoDosParedoes(semente: number, longe: LongeDaAgua): Plano {
   if (semente === ultimaSemente && ultimoPlano) return ultimoPlano;
-  let p = memoPlano.get(semente);
+  let p = memoPlano.get(chaveDoMundo(semente));
   if (!p) {
     const rampas = criarRampas(semente, longe);
     p = { rampas, gigante: criarGigante(semente, longe, rampas) };
     if (memoPlano.size > 16) memoPlano.clear();
-    memoPlano.set(semente, p);
+    memoPlano.set(chaveDoMundo(semente), p);
   }
   ultimaSemente = semente;
   ultimoPlano = p;
@@ -240,13 +242,13 @@ function calcularParedao(m: Macico, x: number, z: number, semente: number, longe
   const fora = naRampa.fora;
   const alto = smoothstep(SOBE_DEGRAU[0], SOBE_DEGRAU[1], lisa);
   const n9 = ruidoValor(x / 9, z / 9, sf + 1) - 0.5, n3 = ruidoValor(x / 3.1, z / 3.1, sf + 2) - 0.5;
-  let soma = naRampa.soma, parede = 0, resto = 1;
+  let soma = naRampa.soma * alto, parede = 0, resto = 1;
 
   // O gigante toma o lugar dos degraus na faixa dele.
   const lado = Math.abs(-(x - g.x) * g.s + (z - g.z) * g.c), frente = (x - g.x) * g.c + (z - g.z) * g.s;
-  if (lado < GIGANTE_LARGO[1] && Math.abs(frente) < 80) {
+  if (lado < GIGANTE_LARGO[1] && Math.abs(frente) < GIGANTE_FUNDO[1]) {
     const v = (lisa - g.soma) / GIGANTE + 0.05 * n9 + 0.03 * n3;
-    const dele = 1 - smoothstep(GIGANTE_LARGO[0], GIGANTE_LARGO[1], lado);
+    const dele = (1 - smoothstep(GIGANTE_LARGO[0], GIGANTE_LARGO[1], lado)) * (1 - smoothstep(GIGANTE_FUNDO[0], GIGANTE_FUNDO[1], Math.abs(frente)));
     resto = 1 - dele * (1 - smoothstep(0.42, 0.62, Math.abs(v)));
     if (Math.abs(v) < 0.5) {
       const fv = v + 0.5, meio = 0.5 - GIGANTE_PAREDE / 2;
