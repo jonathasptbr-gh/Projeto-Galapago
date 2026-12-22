@@ -6,7 +6,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Limpeza da revisão completa**, 9 lotes em ordem, uma sessão cada: [lista de trabalho](revisao/2026-12-19.md). O lote de bugs, já publicado, era o único que mudava a tela.
 - Até o último lote, cada sessão de lote revisa, publica e abre a seguinte, uma por vez ([decisão 11](revisao/2026-12-19.md#decisões-do-operador-2026-12-19), do operador). Depois, a gerência abre até o número que ele puser aqui.
-- Próximo: lote 7, reaproveitamento e comentários.
+- Próximo: lote 8, conceito e material passado.
 - Em paralelo, sem sessão: o operador joga o esqueleto (E6).
 
 ## Decisões pendentes
@@ -14,8 +14,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 1. **Visibilidade (AC20):** quais das 8 propostas do [estudo](estudos/visibilidade/README.md) viram lote; o cruzamento com o MAPA DE TESTES da 0.1.213 já está lá. Espera o fim da limpeza.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Montanha:** as [10 decisões](conceito/montanha.md#decisões-para-o-operador) antes do bloco de montanha, junto da revisão da neve (5b).
-4. **Chaves de desempenho ainda abertas:** ficam como estão (decisão 1 da revisão); a lista está no resumo do XC no [apêndice](revisao/2026-12-19-achados.md).
+4. **Chaves de desempenho ainda abertas:** ficam como estão (decisão 1 da revisão); a lista está no resumo do XC no [apêndice](revisao/2026-12-19-achados.md). O botão COPA T3 COMPACTA se decide ao fechar o B53.
 5. **Pausa do relatório noturno:** o chão, as pegadas, a neve da copa e o fogo já param; a chuva enchendo as poças, o rastro na água e a folha molhada também param? Sem resposta, seguem andando.
+6. **Cor por vértice do chão (GRAM-09):** tirar a conta poupa ~0,3 ms por trecho novo do mapa (estimado) e muda 3–4 pixels isolados. Recomendado: tirar.
+7. **Corte de serra no tronco caído com galhos (`Troncos_caidos_1`):** fica ou vira só raiz partida? Tirar muda a imagem. Sem resposta, fica.
 
 ## Bugs
 
@@ -32,6 +34,11 @@ Aqui ficam os relatados pelo operador; cada um sai da tabela quando a correção
 | B60 | riacho flutuante fora do canal: as pernas do lobo aparecem abaixo da linha d'água vista de lado; no mesmo lugar, morros cortados em outro sentido, como fronteira mal encaixada entre zonas do terreno (operador, 2026-12-20) | água, relevo | aberto |
 | B61 | vagalumes aparecem em dia de chuva ou temporal; não devem voar com chuva (operador, 2026-12-20) | microfauna, clima | aberto |
 | B62 | esquilo erra o tronco com frequência e escala no ar (operador, 2026-12-20) | esquilo | aberto |
+| B63 | depois de uma cratera que muda a água, o sapo segue no lugar que secou e a água nova não ganha sapo nem peixe (achado na limpeza) | cenário vivo | reproduzido em Node |
+| B64 | árvore queimada segue soltando folhas, e abafando chuva e neve, até a janela trocar: o fogo não avisa as partículas (achado na limpeza) | fogo, partículas | reproduzido em Node |
+| B65 | segurar até correr e arrastar o mesmo dedo: ao soltar, ela segue correndo (achado na limpeza) | toque | reproduzido em Node; o operador diz se é defeito |
+| B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
+| B67 | três dedos: solto o que gira a câmera e o que desenha, o próximo toque dá erro e a tela só volta a responder quando todos saem (achado na limpeza; é antigo) | toque | reproduzido em Node |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
