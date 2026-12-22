@@ -78,6 +78,7 @@ import {
   banhadoDaJanela,
   cfgSuperficieDaJanela,
   copasDaSuperficie,
+  copasDoChao,
   copasParaParticulas,
   selosDoCampo,
   type EstaticoJanela,
@@ -254,7 +255,7 @@ export function alturaDoLeito(mapa: MapaGerado, x: number, z: number): number {
 }
 
 /** Copas para as partículas: a regra mora na simulação (M-L8). */
-export { copasParaParticulas };
+export { copasDoChao, copasParaParticulas };
 
 /**
  * Árvores da janela no formato do construtor de cena (`natureza.Arvore`).
@@ -288,14 +289,16 @@ export function arvoresDaCena(vegetacao: VegetacaoMapa): Arvore[] {
  * T6, janela viva: uma cratera nova tira as árvores do fundo dela da lista de
  * vegetação (a cena e a janela usam a mesma) e da colisão da `Mundo`. As
  * janelas geradas depois já nascem sem elas (`gerarVegetacaoDaJanela`).
+ * `edicoes` é a lista inteira, com a cratera nova: o chunk refeito conta o
+ * rebaixo somado, e duas rasas no mesmo lugar também abrem fundo.
  */
 export function limparCrateraDaJanela(
   mapa: MapaGerado,
   vegetacao: VegetacaoMapa,
   mundo: Mundo | null,
-  selo: EdicaoRelevo,
+  edicoes: readonly EdicaoRelevo[],
 ): number {
-  const crs = crateras([selo]);
+  const crs = crateras(edicoes);
   const saem = vegetacao.arvores.filter((a) => fundoDeCratera(crs, a.x, a.z));
   if (!saem.length) return 0;
   removerArvoresDasCrateras(vegetacao, crs);

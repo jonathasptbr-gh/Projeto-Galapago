@@ -42,11 +42,12 @@ export const COPA_TETO = 0.25;
  * O vaivém (0,5..1) da árvore com base em (x, z): a fase própria de antes
  * (`0,75 + 0,25·sin(t + 0,45x + 0,33z)`) e, no vento forte, as ondas que
  * correm (`ondasDoForteEm`, pela altura da árvore). `ao`/`atravessa`: a
- * posição no rumo do vento e de través; `forte`: o de `partesDoVento`.
+ * posição no rumo do vento e de través, a partir da referência das ondas, e
+ * `fases` as delas ali (`FasesDoForte`); `forte`: o de `partesDoVento`.
  */
-export function ondaDaCopa(x: number, z: number, ao: number, atravessa: number, tempo: number, forte: number): number {
+export function ondaDaCopa(x: number, z: number, ao: number, atravessa: number, tempo: number, forte: number, fases: ArrayLike<number>): number {
   let osc = Math.sin(tempo + x * 0.45 + z * 0.33);
-  if (forte > 0) osc += (2 * ondasDoForteEm(ONDAS_COPA, ao, atravessa, tempo) - 1 - osc) * forte;
+  if (forte > 0) osc += (2 * ondasDoForteEm(ONDAS_COPA, ao, atravessa, fases) - 1 - osc) * forte;
   return 0.75 + 0.25 * osc;
 }
 

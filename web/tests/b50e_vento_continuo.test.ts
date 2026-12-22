@@ -18,6 +18,7 @@ import {
   passoDasBatidas, type Batida,
 } from '../src/sim/sopro';
 import { GLSL_PENDULO_FUNCOES } from '../src/sim/pendulo';
+import { ondasParadas } from './apoio/vento';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { BRISAS_MAX } from '../src/sim/brisas';
 
@@ -31,7 +32,7 @@ function entradas(sopro: Float32Array, batida: Float32Array | null = null, raj =
   const rajadas = new Float32Array(RAJADAS_MAX * 4);
   if (raj > 0) rajadas.set([0, raj, 0, 0], 0);
   return {
-    fundo: 0, dir, tempo: 0, rajadas, brisas: new Float32Array(BRISAS_MAX * 4),
+    fundo: 0, dir, tempo: 0, ondas: ondasParadas(), rajadas, brisas: new Float32Array(BRISAS_MAX * 4),
     sopro, batida, centro: { x: 10, z: 10 },
   };
 }

@@ -80,13 +80,22 @@ export function cfgSuperficieDaJanela(mapa: MapaGerado): SuperficieConfig {
   };
 }
 
+/** O raio da copa que abriga o chão da neve e o da que cobre a chuva no ar, sobre o raio da árvore. */
+const COPA_NO_CHAO = 1.4;
+const COPA_NO_AR = 2.2;
+
 /** Copas da exposição de neve e serapilheira da `Superficie` (mundo). */
 export function copasDaSuperficie(vegetacao: VegetacaoMapa): CopaCenario[] {
   return vegetacao.arvores.map((a) => ({
     x: a.x,
     z: a.z,
-    raio: a.raio * 1.4 * (a.largura ?? 1),
+    raio: a.raio * COPA_NO_CHAO * (a.largura ?? 1),
   }));
+}
+
+/** As mesmas copas a partir da lista das partículas (a que o fogo filtra). */
+export function copasDoChao(copas: readonly CopaParticula[]): CopaCenario[] {
+  return copas.map((c) => ({ x: c.x, z: c.z, raio: c.raio * (COPA_NO_CHAO / COPA_NO_AR) }));
 }
 
 /**
@@ -252,7 +261,7 @@ export function copasParaParticulas(
     return {
       x: a.x,
       z: a.z,
-      raio: a.raio * 2.2 * (a.largura ?? 1),
+      raio: a.raio * COPA_NO_AR * (a.largura ?? 1),
       topo: chao + TRONCO_BASE[a.especie] * (a.porte ?? 1),
       chao,
       // R18c: o porte da árvore (o raio do tronco em pé sai dele, `contato.raioDoTroncoEmPe`; o esquilo sobe na casca).

@@ -12,6 +12,7 @@ import { Rng } from '../src/sim/rng';
 import { BATIDA_VAGAS, type Batida, MESMA_ARVORE_M, baterArvore, dadosDaBatida, passoDasBatidas } from '../src/sim/sopro';
 import { type Vec2, v2 } from '../src/sim/vec';
 import { CampoVentoArvores } from '../src/sim/vento_arvores';
+import { ondasParadas } from './apoio/vento';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { JANELAS_4_SEMENTES, janelaComVegetacao } from './apoio/janelas_flora';
 
@@ -158,7 +159,7 @@ describe('B70 — só a árvore batida balança e solta fruto, em várias sement
         passoDasBatidas(lista, DT);
         dadosDaBatida(batida, lista);
         const e = {
-          fundo: 0.2, dir, tempo: i * DT, rajadas: new Float32Array(RAJADAS_MAX * 4), brisas: new Float32Array(BRISAS_MAX * 4),
+          fundo: 0.2, dir, tempo: i * DT, ondas: ondasParadas(i * DT), rajadas: new Float32Array(RAJADAS_MAX * 4), brisas: new Float32Array(BRISAS_MAX * 4),
           sopro: new Float32Array(8), centro: { x: a.x, z: a.z },
         };
         campo.passo(DT, { ...e, batida });
@@ -184,7 +185,7 @@ describe('B70 — só a árvore batida balança e solta fruto, em várias sement
         passoDasBatidas(lista, DT);
         dadosDaBatida(batida, lista);
         campo.passo(DT, {
-          fundo: 0, dir: { x: 1, z: 0 }, tempo: 0, rajadas: new Float32Array(RAJADAS_MAX * 4), brisas: new Float32Array(BRISAS_MAX * 4),
+          fundo: 0, dir: { x: 1, z: 0 }, tempo: 0, ondas: ondasParadas(), rajadas: new Float32Array(RAJADAS_MAX * 4), brisas: new Float32Array(BRISAS_MAX * 4),
           sopro: new Float32Array(8), batida, centro: { x: a.x, z: a.z },
         });
         return campo.amostra(a.x, a.z).tronco.x;

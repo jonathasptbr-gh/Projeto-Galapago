@@ -1,0 +1,59 @@
+import * as THREE from 'three';
+import type { Fogo } from './sim/fogo';
+
+/**
+ * A grama lê a queima (`sim/fogo`): uma textura com quanto do capim de cada
+ * célula o fogo levou, que encurta a lâmina, o cartão e a flor até a mancha do
+ * chão queimado aparecer, e a deixa crescer com a rebrota. Sem fogo na janela,
+ * o vértice não lê a textura. A densidade da grama não muda.
+ */
+
+/** O que sobra de altura no capim queimado: fica abaixo do quadrado do chão (`fogo_view`). */
+const TOCO = 0.06;
+
+const vazia = (): THREE.DataTexture => {
+  const t = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat, THREE.UnsignedByteType);
+  t.needsUpdate = true;
+  return t;
+};
+
+/** Os uniformes de `GLSL_QUEIMA`; em `uQueimaCaixa`, a origem (xz) e 1/tamanho da janela (0: sem fogo). */
+export const UNIFORMES_QUEIMA = {
+  tQueima: { value: vazia() },
+  uQueimaCaixa: { value: new THREE.Vector4() },
+};
+
+/** `sobraDaQueima(p)`: a fração da altura que a planta de base `p` (xz de mundo) tem. */
+export const GLSL_QUEIMA = `uniform sampler2D tQueima;
+uniform vec4 uQueimaCaixa;
+float sobraDaQueima(vec2 p) {
+  if (uQueimaCaixa.z <= 0.0) return 1.0;
+  vec2 q = (p - uQueimaCaixa.xy) * uQueimaCaixa.zw;
+  if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return 1.0;
+  return 1.0 - ${(1 - TOCO).toFixed(3)} * texture2D(tQueima, q).r;
+}
+`;
+
+/** Leva o estado do fogo à textura. */
+export function pintarQueima(fogo: Fogo | null): void {
+  const caixa = UNIFORMES_QUEIMA.uQueimaCaixa.value;
+  const marcadas = fogo ? fogo.ativos().filter((i) => fogo.capimQueimado(i) > 0) : [];
+  if (!fogo || !marcadas.length) {
+    caixa.set(0, 0, 0, 0);
+    return;
+  }
+  const { largura: L, altura: A } = fogo;
+  let t = UNIFORMES_QUEIMA.tQueima.value;
+  if (t.image.width !== L || t.image.height !== A) {
+    t.dispose();
+    t = new THREE.DataTexture(new Uint8Array(L * A), L, A, THREE.RedFormat, THREE.UnsignedByteType);
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.unpackAlignment = 1;
+    UNIFORMES_QUEIMA.tQueima.value = t;
+  }
+  const dados = t.image.data as Uint8Array;
+  dados.fill(0);
+  for (const i of marcadas) dados[i] = Math.round(fogo.capimQueimado(i) * 255);
+  t.needsUpdate = true;
+  caixa.set(fogo.origem[0], fogo.origem[1], 1 / L, 1 / A);
+}

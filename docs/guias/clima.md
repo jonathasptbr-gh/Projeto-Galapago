@@ -70,6 +70,7 @@ Arquivos: `ceu_view.ts`, `nuvens.ts`, `sim/pantano.ts`
 - **Uma luz só com sombra.** Direção e cor misturam sol e lua pelo peso da lua; a força é a do mais forte dos dois. Uma luz do céu alinhada ao luminar dá a transição macia no lado oposto.
 - **Troca de luminar:** com a lua oposta ao sol, a mistura passa pelo zênite em segundos e a sombra varreria o chão. `sombraNaTrocaDeLuminar` a apaga enquanto a luz está longe do astro que domina.
 - **Céu fechado** apaga a sombra aos poucos e desbota as cores para um cinza que acompanha o dia.
+- **Sol e lua no horizonte:** a luz do céu acende aos poucos com a do luminar (`LUZ_SEM_LUMINAR`), também sob chuva e neblina.
 - **Noite:** o piso do cenário é `luz_minima_noite`, na luz do céu. `luzCena`, a luz das partículas e do que não recebe iluminação, tem piso próprio de 25 % do meio-dia. O brilho da folha molhada usa `luzBrilho`, sem piso: com ele, as copas salpicam de cinza-claro à noite e na chuva.
 - **Névoa:** a neblina e a chuva encurtam a névoa da cena e engrossam a [névoa baixa](arte.md#atmosfera).
 - **Névoa do banhado** ([`pantano.ts`](../../web/src/sim/pantano.ts)): sobre a lama do pântano, de madrugada e de manhã cedo, com um resto à noite. É sorteada por dia, mais provável no clima úmido, e só visual.
@@ -84,17 +85,18 @@ Arquivos: `ceu_view.ts`, `nuvens.ts`, `sim/pantano.ts`
 
 ## Superfície do chão
 
-Arquivos: `sim/superficie.ts`, `sim/relevo.ts`, `chao_view.ts`, `relevo_view.ts`, `neve_objetos.ts`
+Arquivos: `sim/superficie.ts`, `sim/superficie_volta.ts`, `sim/relevo.ts`, `chao_view.ts`, `relevo_view.ts`, `neve_objetos.ts`
 
 Dados: `superficie.json`
 
 A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janela: R neve, G umidade, B serapilheira, A pegada.
 
-- **Neve** acumula com frio e precipitação, menos sob a copa e nunca na água. O degelo vira umidade.
+- **Neve** acumula com frio e precipitação, menos sob a copa e nunca na água. O degelo vira umidade. A copa queimada deixa de cobrir e a rebrota volta a cobrir (`definirCopas`). A cratera leva a neve do fundo, e a que enche de água não junta outra (`tirarNeve`).
+- **Na volta ao jogo**, o chão é refeito pelo clima dos dias que passaram (`sim/superficie_volta.ts`): o save guarda a hora, não a grade. A trilha pisada se perde.
 - **Umidade** sobe com a chuva e seca em horas de jogo. No banhado ela tem piso: os baixos são lama sempre.
 - **Serapilheira** segue a estação, com pico no outono.
-- **Marcha:** neve funda fora da trilha atrasa e cansa mais; a lama do banhado atrasa menos.
-- **Pisada:** andar carimba o canal A, em discos que se sobrepõem. Na neve abre trilha e vala, que duram dias de jogo; fora dela o rastro some em dezenas de segundos reais. É ela que segura a [grama baixa aberta](#passagem-na-vegetação).
+- **Marcha:** neve funda fora da trilha atrasa e cansa mais; a lama do banhado atrasa menos. A conta lê o chão logo adiante, não o que a própria pata acabou de baixar, e a trilha pela metade alivia pela metade.
+- **Pisada:** andar, e não voar no pulo ou no bote, carimba o canal A, em discos que se sobrepõem. Na neve abre trilha e vala, que duram dias de jogo; fora dela o rastro some em dezenas de segundos reais. É ela que segura a [grama baixa aberta](#passagem-na-vegetação).
 - **Troca de janela:** a área comum passa por cópia e a faixa nova recebe só a umidade típica da anterior; neve, serapilheira e pegada nela começam do zero. O que sai da janela se perde.
 
 **No desenho:**
@@ -154,7 +156,7 @@ Andam em tempo real: não aceleram com o relógio.
 - **Chuva e neve** ocupam uma caixa em volta do foco que se repete no shader. A quantidade cresce com a intensidade até `max`; na tempestade o pingo também alonga e cai mais rápido.
 - **Pingo:** fita virada para a câmera, com largura em px de CSS. Linha de 1 px some na tela densa do celular.
 - **Copa** (`GradeCopas`): com o foco da câmera sob uma copa, a chuva e a neve da tela inteira rareiam. Não há abrigo por árvore.
-- **Folhas** caem da copa ao pé de cada árvore da janela: muitas no outono, pétalas na primavera, poucas no verão, nenhuma no inverno. O vento engrossa a queda. Da conífera não cai folha (`folhaPerene`), mas ela abriga.
+- **Folhas** caem da copa ao pé de cada árvore da janela: muitas no outono, pétalas na primavera, poucas no verão, nenhuma no inverno. A copa rala solta menos e a nua, nada; a cor vira com a da copa. O vento engrossa a queda. Da conífera não cai folha (`folhaPerene`), mas ela abriga.
 - **Modo:** vem do [perfil](render.md#qualidade-e-modo), sem botão. ALTA e MÉDIA desenham tudo (`ligado`); BAIXA, a fração `escala_baixa` (`reduzido`). O ajuste automático por FPS existe na classe e nenhum perfil o usa.
 
 **Armadilhas:**
@@ -193,7 +195,7 @@ Grama, flor, beira, taboa, samambaia e sub-bosque usam a mesma conta, `ventoPort
 - **Lei da altura** (`leiDaAltura`): a planta é um pêndulo amortecido. Mais alta, balança mais longe, mais devagar e por mais tempo. A grama dá um tremido e assenta antes de o sopro acabar.
 - **Rigidez:** o mesmo cálculo com `RIGIDEZ_LENHOSA` serve à copa, que anda menos e para antes.
 - **Rajada** deita a planta quando a faixa passa no ponto dela.
-- **Vento forte** vem em ondas que correm no rumo do vento, em camadas (`CAMADAS_FORTE`), nunca em uníssono (decisão do operador). A planta alta só acompanha as longas.
+- **Vento forte** vem em ondas que correm no rumo do vento, em camadas (`CAMADAS_FORTE`), nunca em uníssono (decisão do operador). A fase anda quadro a quadro a partir do lugar do animal (`FasesDoForte`): longe da origem do mundo a onda tem a mesma velocidade. A planta alta só acompanha as longas.
 - **Flor da grama:** balança com o porte do capim, na altura dela.
 
 **Armadilhas:**
@@ -285,7 +287,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 
 ## Fogo
 
-Arquivos: `sim/fogo.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`
+Arquivos: `sim/fogo.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`
 
 Dados: `fogo.json`
 
@@ -293,13 +295,14 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 
 - **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só no estado tempestade com pouca chuva, no começo dela ou quando neva. Com CLIMA: TEMPESTADE forçado ele não cai. Correr não deixa fogo: é a habilidade da água.
 - **Espalha** pelo calor às vizinhas, até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento. Queima um trecho e para: decisão do operador, a vegetação é verde.
-- **Não pega** no que está úmido: margem e banhado são barreira. Chuva, neve e água apagam; cratera e aterro são aceiro.
+- **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro.
+- **Chuva e neve caindo:** a tempestade apaga em instantes; a chuva comum, devagar, e o fogo quase não passa adiante (`chuva_apaga`, `chuva_abafa`); a garoa não apaga. A neve caindo só enfraquece as chamas (`neve_enfraquece`). Decisão do operador.
 - **Estação:** o verão e o fim do outono secam; chuva recente desconta.
 - **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela.
 - **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
-- **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores numa célula em chamas ([presa e fogo](fauna.md#presa-e-fogo-e4)). A microfauna queima nela e foge do impacto do tiro.
-- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, copa que some e volta com a rebrota. Sem copa, a árvore não solta folha nem segura a chuva e a neve que caem; o acúmulo no chão ainda conta a copa de antes.
+- **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores sobre uma célula em chamas, no chão ou no bote que passa por cima ([presa e fogo](fauna.md#presa-e-fogo-e4)). A microfauna queima nela e foge do impacto do tiro.
+- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, grama que encurta até o toco (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
 
 Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).
 

@@ -52,6 +52,7 @@ export interface EntradaSom {
   luzSolar: number;
   vento: number;
   chuva: number;
+  neve: number;
   aguaEm: (x: number, z: number) => number;
   correnteEm: (x: number, z: number) => number;
   fogoPerto: (x: number, z: number, raio: number) => (PontoPerto & { n: number }) | null;
@@ -261,7 +262,7 @@ export class SomJogo {
       this.corrente = this.agua ? aguaCorrente(e.correnteEm(this.agua.x, this.agua.z), A.agua.corrente_rio) : 0;
       this.fogo = e.fogoPerto(cri.x, cri.z, A.fogo.raio);
     }
-    const mix = mixAmbiente({ luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, distAgua: this.agua ? this.agua.d : Infinity }, A);
+    const mix = mixAmbiente({ luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve, distAgua: this.agua ? this.agua.d : Infinity }, A);
     this.motor.ajustar('vento', A.vento.volume * mix.vento, mix.taxaVento);
     this.motor.ajustar('chuva', A.chuva.volume * mix.chuva);
     this.motor.ajustar('passaros', A.passaros.volume * mix.passaros);

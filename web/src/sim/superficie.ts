@@ -275,6 +275,13 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
  */
 export const NEVE_TRILHA = 0.05;
 
+/** Larguras das rampas da marcha: acima da neve funda e abaixo da trilha feita. */
+const RAMPA_NEVE = 0.08;
+const RAMPA_TRILHA = 0.4;
+
+/** A que distância (u) à frente a marcha lê a neve: além do disco da última pisada. */
+const A_FRENTE = 0.8;
+
 /** Fator de meia-vida: `0.5 ** (dt/3600/h)`, com reserva para h inválido. */
 function meiaVida(dt: number, horas: number): number {
   if (!(horas > 0)) return 1;
@@ -285,8 +292,8 @@ function meiaVida(dt: number, horas: number): number {
 /**
  * A superfície do chão: neve (R), umidade (G), serapilheira (B) e pegada (A).
  *
- * A exposição à neve é uma máscara ESTÁTICA calculada no construtor (símbolo
- * do terreno × cobertura das copas): água 0, sob copa cheia
+ * A exposição à neve é uma máscara (símbolo do terreno × cobertura das
+ * copas) refeita só quando as copas mudam (`definirCopas`): água 0, sob copa cheia
  * `exposicao_copa`, e o símbolo do terreno multiplica (ausente = 1).
  */
 export class Superficie {
@@ -297,6 +304,7 @@ export class Superficie {
   /** RGBA, linha a linha (j = z), byte = round(valor * 255). */
   readonly textura: Uint8Array;
 
+  private readonly cru: SuperficieConfig;
   private readonly cfg: Resolvido;
   private readonly largura: number;
   private readonly altura: number;
@@ -320,6 +328,7 @@ export class Superficie {
    * conta de sempre (o `mapa` precisa trazer as copas e o banhado).
    */
   constructor(cfg: SuperficieConfig, mapa: MapaSuperficie, estatico?: SuperficieEstatica | null) {
+    this.cru = cfg;
     this.cfg = resolver(cfg);
     const res = this.cfg.resolucao;
     const celulas = Array.isArray(mapa?.celulas) ? mapa.celulas : [];
@@ -358,8 +367,16 @@ export class Superficie {
     this.lama = new Float32Array(n);
     this.piso = new Float32Array(n);
     this.preencherLama(mapa?.banhado);
+    this.definirCopas(Array.isArray(mapa?.copas) ? mapa.copas : []);
+  }
 
-    const copas = Array.isArray(mapa?.copas) ? mapa.copas : [];
+  /**
+   * A exposição à neve com estas copas: no construtor, e de novo quando uma
+   * copa queima, volta ou some com a cratera. A neve que já está no chão fica.
+   */
+  definirCopas(copas: readonly CopaCenario[]): void {
+    const res = this.cfg.resolucao;
+    const n = this.larguraTex * this.alturaTex;
     const base = new Float32Array(n);
     for (let j = 0; j < this.alturaTex; j++) {
       const cz = Math.floor((j + 0.5) / res);
@@ -729,14 +746,91 @@ export class Superficie {
   /**
    * Multiplicador de velocidade no ponto (regra ligada por decisão do
    * operador em 2026-11-29): a neve funda atrasa e a trilha compacta devolve
-   * a velocidade normal.
+   * a velocidade normal. A neve é a de `adiante`.
    */
-  fatorVelocidade(x: number, z: number): number {
+  fatorVelocidade(x: number, z: number, olhar?: { x: number; y: number }): number {
     const v = this.cfg.velocidade;
-    const a = this.amostrar(x, z);
+    const a = this.adiante(x, z, olhar);
     // R4: a lama do banhado atrasa a marcha (a neve funda, quando há, manda).
-    if (a.neve > v.neve_funda && a.pegada < v.trilha) return 1 - v.atraso;
-    return 1 - v.lama * this.lamaEm(x, z);
+    return Math.min(1 - v.atraso * this.pesoDaNeve(a), 1 - v.lama * (1 - this.pesoDaNeve(a)) * this.lamaEm(x, z));
+  }
+
+  /** Quanto a neve pesa na marcha (0..1): cheio na funda sem trilha, em rampa no meio-termo. */
+  private pesoDaNeve(a: { neve: number; pegada: number }): number {
+    const v = this.cfg.velocidade;
+    return smoothstep(v.neve_funda, v.neve_funda + RAMPA_NEVE, a.neve) * (1 - smoothstep(v.trilha - RAMPA_TRILHA, v.trilha, a.pegada));
+  }
+
+  /**
+   * O chão em que ela vai pisar: `A_FRENTE` u adiante no rumo do `olhar` (sem
+   * ele, no ponto). Sob o corpo está a pegada que ela acabou de fazer, e com
+   * ela a neve virava trilha e voltava a ser funda a cada passo.
+   */
+  private adiante(x: number, z: number, olhar?: { x: number; y: number }): { neve: number; pegada: number } {
+    const l = olhar ? Math.hypot(olhar.x, olhar.y) : 0;
+    if (!(l > 1e-6)) return this.amostrar(x, z);
+    // Média de três pontos em fila: a trilha não é lida texel a texel.
+    const media = { neve: 0, pegada: 0 };
+    for (const d of [A_FRENTE, A_FRENTE + 0.3, A_FRENTE + 0.6]) {
+      const a = this.amostrar(x + (olhar!.x / l) * d, z + (olhar!.y / l) * d);
+      media.neve += a.neve / 3;
+      media.pegada += a.pegada / 3;
+    }
+    return media;
+  }
+
+  /** Neve (0..1) no ponto em unidades de mundo; fora do mapa 0. */
+  neveEm(x: number, z: number): number {
+    const k = this.texelEm(x, z);
+    return k < 0 ? 0 : this.neve[k];
+  }
+
+  /** O texel do ponto em unidades de mundo; fora do mapa −1. */
+  private texelEm(x: number, z: number): number {
+    const i = Math.floor((x - this.cfg.x0) * this.cfg.resolucao);
+    const j = Math.floor((z - this.cfg.z0) * this.cfg.resolucao);
+    return i >= 0 && j >= 0 && i < this.larguraTex && j < this.alturaTex ? j * this.larguraTex + i : -1;
+  }
+
+  /**
+   * Tira a neve e a trilha dos texels a até `raio` u de (x, z) em que `onde`
+   * vale: a cratera leva a neve com a terra, e a água dela não a deixa juntar.
+   */
+  tirarNeve(x: number, z: number, raio: number, onde: (x: number, z: number) => boolean): void {
+    const { x0, z0, resolucao: res } = this.cfg;
+    const i0 = Math.max(0, Math.floor((x - raio - x0) * res)), i1 = Math.min(this.larguraTex - 1, Math.floor((x + raio - x0) * res));
+    const j0 = Math.max(0, Math.floor((z - raio - z0) * res)), j1 = Math.min(this.alturaTex - 1, Math.floor((z + raio - z0) * res));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const k = j * this.larguraTex + i;
+        if (this.neve[k] <= 0 || !onde(x0 + (i + 0.5) / res, z0 + (j + 0.5) / res)) continue;
+        this.neve[k] = 0;
+        this.pegada[k] = 0;
+        if (this.escreverTexel(k)) this.sujo = true;
+      }
+    }
+  }
+
+  /**
+   * O chão depois de `passos` seguidos de clima sem ninguém por perto (o jogo
+   * restaurado não guarda a superfície): a conta do `passo` numa tabela de
+   * exposições, levada a cada texel pela dele.
+   */
+  reconstituir(passos: Iterable<{ dt: number; clima: EstadoClima; estacao: number }>): void {
+    const n = 64;
+    const tabela = new Superficie({ ...this.cru, resolucao: 1 }, { largura: n, altura: 1, celulas: [] });
+    for (let k = 0; k < n; k++) tabela.exposicao[k] = k / (n - 1);
+    for (const p of passos) tabela.passo(p.dt, p.clima, p.estacao);
+    for (let k = 0; k < this.exposicao.length; k++) {
+      const e = this.exposicao[k] * (n - 1), a = Math.min(n - 2, Math.floor(e)), t = e - a;
+      const em = (v: Float32Array): number => v[a] + (v[a + 1] - v[a]) * t;
+      this.neve[k] = em(tabela.neve);
+      this.umidade[k] = Math.max(this.piso[k], em(tabela.umidade));
+      this.serapilheira[k] = em(tabela.serapilheira);
+      this.pegada[k] = 0;
+      this.escreverTexel(k);
+    }
+    this.sujo = true;
   }
 
   /** R4: lama do banhado (0..1) no ponto em unidades de mundo; fora do mapa 0. */
@@ -749,11 +843,10 @@ export class Superficie {
   }
 
   /** Bônus de energia por passo na neve funda (0 fora dela ou na trilha). */
-  ganhoEnergia(x: number, z: number): number {
+  ganhoEnergia(x: number, z: number, olhar?: { x: number; y: number }): number {
     const v = this.cfg.velocidade;
-    const a = this.amostrar(x, z);
-    if (a.neve > v.neve_funda && a.pegada < v.trilha) return v.ganho_energia;
-    return 0;
+    const a = this.adiante(x, z, olhar);
+    return v.ganho_energia * this.pesoDaNeve(a);
   }
 
   /** Escreve os quatro canais do texel `k` na textura RGBA; `true` se algum byte mudou. */

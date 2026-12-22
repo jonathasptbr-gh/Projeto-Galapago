@@ -12,10 +12,11 @@ import { alturaDoSopro, dadosDoSopro, forcaDoSoproNaAltura, glslAlturaDoSopro, g
 import { SOPROS_BAIXOS, curvaBaixa, soproBaixoEm, soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { DOBRA_TRILHA, GLSL_TRILHA_BAIXA, aberturaDaPegada, anguloDaPonta, descidaDaPonta, empurraoBaixo } from '../src/sim/trilha_baixa';
 import { CAMPO_LADO, CAMPO_LINHAS, CampoVentoArvores, GLSL_CAMPO_ARVORES, TEXELS } from '../src/sim/vento_arvores';
-import { ondasDoForte } from '../src/sim/vento_forte';
+import { FasesDoForte, fasesNoTempo, ondasDoForte, ondasDoForteEm, ondasNaAltura } from '../src/sim/vento_forte';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, GLSL_VENTO_TOPO, PORTES, RAJADAS_MAX, balancoDaPonta, rajadaEm, totalDoVento, type Porte } from '../src/sim/vento_porte';
 import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
+import { ondasParadas } from './apoio/vento';
 import { Glsl, conferir, grade, trecho, type Textura } from './apoio/glsl';
 
 /** LR2 — as contas do vento, do sopro e da passagem repetidas em TypeScript contra o texto que o jogo manda à GPU. */
@@ -31,7 +32,9 @@ const par = (v: { x: number; z: number }): number[] => [v.x, v.z];
 const RAJADAS = vagas(RAJADAS_MAX, [0.2, 0.9, 0.11, 0.04], [-1.5, 0.8, 0.05, -0.12]);
 const BRISAS = vagas(BRISAS_MAX, [0, 0, 1.2, 0.35], [2, -1, 0.7, 1.4], [-5, 6, 1, 3.1]);
 const DIR = [Math.fround(0.8), Math.fround(-0.6)];
-const vento = (): Glsl => new Glsl(GLSL_VENTO_TOPO + GLSL_VENTO_PORTE).por({ uVentoDir: DIR, uRajadas: RAJADAS, uBrisas: BRISAS });
+const vento = (): Glsl => new Glsl(GLSL_VENTO_TOPO + GLSL_VENTO_PORTE).por({ uVentoDir: DIR, uRajadas: RAJADAS, uBrisas: BRISAS, uForteRef: [0, 0] });
+/** O instante para o shader: o relógio e as fases das ondas do vento forte nele. */
+const noTempo = (t: number): { uVentoTime: number; uForteFases: number[] } => ({ uVentoTime: t, uForteFases: fasesNoTempo(t) });
 
 describe('o vento por porte', () => {
   it('a resposta à brisa pela altura', () => {
@@ -52,15 +55,19 @@ describe('o vento por porte', () => {
 
   it('as ondas do vento forte', () => {
     const g = vento();
-    conferir(grade(PONTOS, [0, 3.7, 21], ALTURAS), (p, t, h) => g.por({ uVentoTime: t }).funcao('ondasDoForte')(p, h),
+    conferir(grade(PONTOS, [0, 3.7, 21], ALTURAS), (p, t, h) => g.por(noTempo(t)).funcao('ondasDoForte')(p, h),
       (p, t, h) => ondasDoForte(...noRumo(p), t, h), 2e-3);
+    const f = new FasesDoForte();
+    f.passo(2.5, { x: DIR[0], y: DIR[1] }, 4100, -2900);
+    conferir(grade(PONTOS, ALTURAS), ([x, z], h) => g.por({ uForteRef: par({ x: f.ref.x, z: f.ref.y }), uForteFases: [...f.fases] }).funcao('ondasDoForte')([4100 + x, z - 2900], h),
+      (p, h) => ondasDoForteEm(ondasNaAltura(h), ...noRumo(p), f.fases), 2e-3);
   });
 
   const FORCAS = [0, 0.1, 0.2, 0.8, 1.3, 2.4];
 
   it('o total do vento, do ar parado à tempestade', () => {
     const g = vento();
-    conferir(grade(PONTOS, FORCAS, [0, 3.7, 21], [0.3, 1.65], [0, 2.1]), (p, forca, t, h, fase) => g.por({ uVentoBase: forca, uVentoTime: t }).funcao('ventoPorte')(p, fase, 1.3, h),
+    conferir(grade(PONTOS, FORCAS, [0, 3.7, 21], [0.3, 1.65], [0, 2.1]), (p, forca, t, h, fase) => g.por({ uVentoBase: forca, ...noTempo(t) }).funcao('ventoPorte')(p, fase, 1.3, h),
       (p, forca, t, h, fase) => {
         const [ao, atravessa] = noRumo(p);
         return totalDoVento(forca, t, ao, fase, 1.3, rajadaEm(RAJADAS, ...p), respostaBrisaEm(BRISAS, ...p, h), atravessa, h);
@@ -69,14 +76,14 @@ describe('o vento por porte', () => {
 
   /** O balanço da ponta como o material o escreve (`alvo(base, altura)`), contra `balancoDaPonta`. */
   const conferirPorte = (g: Glsl, porte: Porte, faseDe: P2, alturas: number[]): void => {
-    conferir(grade(PONTOS, FORCAS, [0, 3.7, 21], alturas), ([x, z], forca, t, h) => g.por({ uVentoBase: forca, uVentoTime: t }).funcao('alvo')([x, 0, z], h),
+    conferir(grade(PONTOS, FORCAS, [0, 3.7, 21], alturas), ([x, z], forca, t, h) => g.por({ uVentoBase: forca, ...noTempo(t) }).funcao('alvo')([x, 0, z], h),
       (p, forca, t, h) => {
         const [ao, atravessa] = noRumo(p), alt = Math.max(0.05, h);
         return balancoDaPonta(porte, h, forca, t, ao, p[0] * faseDe[0] + p[1] * faseDe[1], rajadaEm(RAJADAS, ...p), respostaBrisaEm(BRISAS, ...p, alt), atravessa);
       }, 5e-5);
   };
   const doMaterial = (texto: string, funcao: string): Glsl =>
-    new Glsl(texto + funcao).por({ uVentoDir: DIR, uRajadas: RAJADAS, uBrisas: BRISAS });
+    new Glsl(texto + funcao).por({ uVentoDir: DIR, uRajadas: RAJADAS, uBrisas: BRISAS, uForteRef: [0, 0] });
   const declaracoes = (vs: string): string => vs.slice(0, vs.indexOf('#include <batching_pars_vertex>'));
 
   it.each(Object.keys(FORMAS_FLORA) as NomeForma[])('a ponta da flora: %s', (nome) => {
@@ -219,7 +226,7 @@ describe('o vento das árvores', () => {
       batida[12] += 0.05;
       // A batida nova toma a vaga: a de antes segue, herdada, numa terceira linha do campo.
       if (q === 6) batida.set([2, 2, 0, -1, 0, 1.1], 8);
-      campo.passo(0.05, { fundo: 1.4, dir: { x: DIR[0], z: DIR[1] }, tempo: q * 0.05, rajadas: RAJADAS, brisas: BRISAS, sopro: sopro(0.3 + q * 0.05), batida, centro: { x: 0, z: 0 } });
+      campo.passo(0.05, { fundo: 1.4, dir: { x: DIR[0], z: DIR[1] }, tempo: q * 0.05, ondas: ondasParadas(q * 0.05), rajadas: RAJADAS, brisas: BRISAS, sopro: sopro(0.3 + q * 0.05), batida, centro: { x: 0, z: 0 } });
     }
     const g = arvore().por({ uCampoArvores: textura(campo.dados) });
     const bases: P2[] = [[3, -5], [3.1, -5], [3.4, -5], [0.3, 0.9], [-0.01, -0.01], [-31.9, 30], [14, 9.99], [2, 2], [-7, 4.2]];

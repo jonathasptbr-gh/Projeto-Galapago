@@ -100,7 +100,7 @@ describe('AU1 — volume pela distância', () => {
 
 describe('AU1 — dia e noite', () => {
   const A = DEFS_SOM.ambiente;
-  const base = { vento: 0.5, chuva: 0, distAgua: 5 };
+  const base = { vento: 0.5, chuva: 0, neve: 0, distAgua: 5 };
   it('de dia pássaros; à noite insetos e sapos perto da água', () => {
     const dia = mixAmbiente({ ...base, luzSolar: 1 }, A);
     const noite = mixAmbiente({ ...base, luzSolar: 0 }, A);
@@ -110,6 +110,12 @@ describe('AU1 — dia e noite', () => {
     expect(noite.passaros).toBe(0);
     expect(noite.insetos).toBeGreaterThan(0.9);
     expect(noite.sapos).toBeGreaterThan(0.9);
+  });
+
+  it('a neve caindo cala os insetos e abafa os pássaros', () => {
+    const noite = { ...base, luzSolar: 0 }, dia = { ...base, luzSolar: 1 };
+    expect(mixAmbiente({ ...noite, neve: 1 }, A).insetos).toBe(0);
+    expect(mixAmbiente({ ...dia, neve: 1 }, A).passaros).toBeLessThan(0.6 * mixAmbiente(dia, A).passaros);
   });
 
   it('sapos só perto da água; a chuva cala os pássaros; o vento segue a força', () => {
@@ -251,7 +257,7 @@ describe('AU1b — sons mais sutis', () => {
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 60, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } },
     criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, pausa: false, chao: () => chao({ campo: 0.8 }),
-    eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, aguaEm: () => 0, correnteEm: () => 0, fogoPerto: () => null,
+    eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, aguaEm: () => 0, correnteEm: () => 0, fogoPerto: () => null,
     ...over,
   });
 

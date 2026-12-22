@@ -601,6 +601,18 @@ export function novosBuffersFruto(capacidade: number): BuffersFruto {
   };
 }
 
+/**
+ * O fruto no galho (semente `s`) queimou, com `resta` (0..1) da copa ou do
+ * arbusto dele? Cada um some num ponto da queima e volta no mesmo da rebrota,
+ * antes de a folhagem acabar.
+ */
+export function frutoQueimado(resta: number, s: number): boolean {
+  return resta < 0.6 + 0.35 * hash2(s, 0, SAL_FRUTO + 7);
+}
+
+/** O galho de um fruto (base da planta e semente dele) queimou? `naCopa` falso: é arbusto. */
+export type GalhoQueimado = (baseX: number, baseZ: number, semente: number, naCopa: boolean) => boolean;
+
 /** Contagem por fase, para teste e medição. */
 export type ContagemFases = Record<FaseFruto, number>;
 
@@ -624,6 +636,8 @@ export function preencherFrutos(
   quedas?: RegistroQuedas | null,
   /** E3d: o progresso (0–1) da queda animada do fruto derrubado agora, ou `null` (já no chão). */
   caindo?: ((semente: number, x: number, z: number) => number | null) | null,
+  /** O fogo levou o galho: o fruto que está nele não aparece (o do chão fica). */
+  queimado?: GalhoQueimado | null,
 ): number {
   let n = 0;
   const total = Math.floor(pontos.length / PASSO_FRUTO);
@@ -639,6 +653,7 @@ export function preencherFrutos(
     if (e.fase === 'nada' || e.tamanho <= 0.02) continue;
     const noChao = e.fase === 'chao' || e.fase === 'podre';
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
+    if (queimado && !noChao && !FORMAS_COGUMELO.has(fen.forma) && queimado(pontos[o + 6], pontos[o + 8], pontos[o + 11] | 0, fen.naCopa)) continue;
     const flor = e.fase === 'flor';
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.
     const b42 = !flor;

@@ -16,6 +16,7 @@
 import {
   crateras,
   escombrosDasCrateras,
+  deltaEm,
   fundoDeCratera,
   seloTocaArea,
   type EdicaoRelevo,
@@ -691,6 +692,9 @@ export function planejarFlora(
   for (const especie of ESPECIES) variantesPorEspecie.set(especie, variantesDaEspecie(asset, especie));
 
   const crs = opcoes.crateras ?? [];
+  // O chão sem as crateras: o vão que uma delas abre sob a ponta de um tronco caído não o tira do lugar.
+  const chaoEditado = opcoes.alturaChao;
+  const chaoDeAntes = chaoEditado && crs.length ? (x: number, z: number): number => chaoEditado(x, z) - deltaEm(crs, x, z) : chaoEditado;
   // R6: beira de mata (árvore inclinada, raízes, troncos caídos na curva de fora).
   const beiraDeMata = opcoes.margemViva !== false && Number.isFinite(mapa.semente);
   const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, mapa.semente);
@@ -857,7 +861,7 @@ export function planejarFlora(
         const giro = hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2;
         // B49: a caída que deitaria sobre água ou vala (seria ponte) é rara.
         if (spec.tipo === 'tronco_caido' && !ponteFica(wx, wz) && Number.isFinite(mapa.semente)
-          && caidaSeriaPonte(malha, x, z, giro, escala, mapa.semente, opcoes.alturaChao)) continue;
+          && caidaSeriaPonte(malha, x, z, giro, escala, mapa.semente, chaoDeAntes)) continue;
         itens.push({
           tipo: spec.tipo,
           malha,

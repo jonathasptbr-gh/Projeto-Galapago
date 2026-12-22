@@ -125,6 +125,8 @@ function paleta(cfg: CeuConfig, e: EstiloLuz, ce: EstiloCeu): Paleta {
 const DISTANCIA_LUMINAR = 90;
 /** Lado (px da tela) do ponto da estrela. */
 const ESTRELA_PX = 2.4;
+/** Força da luz em que a cor dela passa da noite (sem luminar no céu) à do sol ou da lua. */
+const LUZ_SEM_LUMINAR = [0.005, 0.12] as const;
 /** Fim do núcleo claro das texturas do sol e da lua (fração do meio-tamanho). */
 const NUCLEO_SOL = 0.4;
 const NUCLEO_LUA = 0.46;
@@ -499,7 +501,8 @@ export class Ceu {
     const intensidade = Math.max(intensidadeSol, intensidadeLua);
     // Sem luminar no céu, a cor da luz é a da noite (senão o quente de
     // `corSol`, calculado pela elevação, tinge de laranja a madrugada).
-    if (intensidade < 0.02) this.corLuz.copy(pal.hemiCeuNoite);
+    // Em rampa: `luzCena` tem piso, e trocada de uma vez a cor saltava ~12× num quadro.
+    this.corLuz.lerp(pal.hemiCeuNoite, 1 - smoothstep(LUZ_SEM_LUMINAR[0], LUZ_SEM_LUMINAR[1], intensidade));
     this.sol.color.copy(this.corLuz);
     // Parte da luz vai para a envolvente (mesma cor, sem sombra).
     this.sol.intensity = intensidade * (1 - pal.envolve);

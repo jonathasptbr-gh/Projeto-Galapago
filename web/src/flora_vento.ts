@@ -26,6 +26,7 @@
 import * as THREE from 'three';
 import { GLSL_FRONDE } from './sim/fronde';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
+import { FasesDoForte } from './sim/vento_forte';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, GLSL_VENTO_TOPO, PORTES, RAJADAS_MAX, type Porte } from './sim/vento_porte';
 import { SoprosBaixos } from './sim/sopro_baixo';
 import { remendar } from './remendo';
@@ -51,6 +52,13 @@ export interface UniformesPassagem extends UniformesVentoPorte {
 export const SOPROS_BAIXOS_JOGO = new SoprosBaixos();
 export const UNIFORME_SOPRO_BAIXO = { value: SOPROS_BAIXOS_JOGO.dados };
 
+/** As ondas do vento forte em curso: o `main` anda com elas a cada quadro, e todo material com vento as lê. */
+export const ONDAS_FORTE_JOGO = new FasesDoForte();
+export const UNIFORMES_FORTE = {
+  uForteRef: { value: ONDAS_FORTE_JOGO.ref },
+  uForteFases: { value: ONDAS_FORTE_JOGO.fases },
+};
+
 /** Liga tudo o que `GLSL_VENTO_TOPO` e `GLSL_VENTO_PORTE` declaram. */
 export function ligarVentoPorte(uniforms: Record<string, THREE.IUniform>, wind: WindUniforms, vento: UniformesVentoPorte): void {
   uniforms.uVentoTime = wind.time;
@@ -61,6 +69,7 @@ export function ligarVentoPorte(uniforms: Record<string, THREE.IUniform>, wind: 
   uniforms.uVentoBase = vento.uVentoBase;
   uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
   uniforms.uSoproBaixo = UNIFORME_SOPRO_BAIXO;
+  Object.assign(uniforms, UNIFORMES_FORTE);
 }
 
 /** Uniformes parados (raio < 0: nada empurra; força 0: nenhuma banda nem sopro): os da grama nascem daqui. */

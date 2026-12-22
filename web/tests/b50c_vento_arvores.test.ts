@@ -14,6 +14,7 @@ import {
 import {
   DOBRA_FORCA_TETO, DOBRA_RIGIDEZ, GLSL_DOBRA_ARVORE, forteDaArvore, rigidezDaArvore,
 } from '../src/sim/dobra_arvore';
+import { ondasParadas } from './apoio/vento';
 import { ondaDaCopa } from '../src/sim/vento_copa';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { BRISAS_MAX } from '../src/sim/brisas';
@@ -27,7 +28,7 @@ function entradas(r: number, tempo = 0): EntradasCampo {
   const rajadas = new Float32Array(RAJADAS_MAX * 4);
   if (r > 0) rajadas.set([0, r, 0, 0], 0);
   return {
-    fundo: 0.3, dir, tempo, rajadas, brisas: new Float32Array(BRISAS_MAX * 4),
+    fundo: 0.3, dir, tempo, ondas: ondasParadas(tempo), rajadas, brisas: new Float32Array(BRISAS_MAX * 4),
     sopro: new Float32Array(8), batida: null, centro: { x: 10, z: 10 },
   };
 }
@@ -115,7 +116,7 @@ describe('B50c — o vento acumula energia na árvore', () => {
     for (const r of [0.9, 1.2]) {
       const v = serie(0, 99, 30, r).tronco;
       // O centro da célula da base (10, 10) é (11, 11); vento em +x, tempo 0.
-      const alvo = CAMPO_TRONCO * forteDaArvore(0.3 + r) * ondaDaCopa(11, 11, 11, 11, 0, 0);
+      const alvo = CAMPO_TRONCO * forteDaArvore(0.3 + r) * ondaDaCopa(11, 11, 11, 11, 0, 0, [0, 0, 0, 0]);
       expect(alvo).toBeGreaterThan(0);
       expect(v[v.length - 1]).toBeCloseTo(CAMPO_TETO_TRONCO * Math.tanh(alvo / CAMPO_TETO_TRONCO), 4);
     }

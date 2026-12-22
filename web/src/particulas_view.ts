@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { EstadoClima } from './sim/clima';
-import type { EstadoTempo } from './sim/tempo';
+import { misturaDeEstacao, type EstadoTempo } from './sim/tempo';
+import { desfolhaGradual } from './sim/folhagem';
+import { fracaoDoAno } from './sim/frutos';
 import { GradeCopas } from './sim/cobertura_copa';
 import { distribuirFolhas, type CopaDaFolha } from './sim/folhas_queda';
 import { fracao, numero, texto } from './sim/cfg';
@@ -24,6 +26,13 @@ import { clamp, clamp01, sorteio } from './sim/rng';
  *
  * Números de design: `dados/particulas.json`.
  */
+
+/** Quanto cai em cada estação (pétala, pouca, muita, nenhuma), antes do vento. */
+const FOLHAS_POR_ESTACAO = [0.35, 0.08, 1, 0];
+/** Com menos do que esta fração das folhas na copa, a queda rareia até a copa nua. */
+const COPA_RALA = 0.35;
+/** Em quantos passos a cor das folhas anda na virada da estação. */
+const PASSOS_COR = 32;
 
 /** 'reduzido' fixa a contagem em `escala_baixa` (perfil de qualidade BAIXA). */
 export type ModoParticulas = 'auto' | 'ligado' | 'reduzido' | 'desligado';
@@ -84,14 +93,18 @@ interface Norm {
 
 /**
  * Quanto de cada sistema desenhar (0–1) a partir do clima e da estação.
- * A chuva/neve usam os canais JÁ separados por temperatura no `Clima`.
+ * A chuva/neve usam os canais JÁ separados por temperatura no `Clima`. As
+ * folhas seguem a copa: a virada suave da estação (`posicaoEstacao`) e o que
+ * ainda há para cair (`desfolha`, a fração já caída de `desfolhaGradual`).
  */
-export function intensidadesDe(clima: EstadoClima, estacao: number): Intensidades {
+export function intensidadesDe(clima: EstadoClima, posicaoEstacao: number, desfolha = 0): Intensidades {
   // A chuva segue a precipitação LÍQUIDA direto: garoa 0,2, chuva 0,55,
   // tempestade 0,95 — é o que dá a variação de densidade entre os climas.
   const chuva = clamp01((clima.chuva - 0.03) / 0.92);
   const neve = clamp01((clima.neve - 0.03) / 0.92);
-  const base = [0.35, 0.08, 1, 0][((estacao % 4) + 4) % 4] ?? 0;
+  const m = misturaDeEstacao(posicaoEstacao, 4);
+  const naCopa = clamp01((1 - desfolha) / COPA_RALA);
+  const base = (FOLHAS_POR_ESTACAO[m.de] + (FOLHAS_POR_ESTACAO[m.para] - FOLHAS_POR_ESTACAO[m.de]) * m.t) * naCopa;
   const vento = clamp01(clima.vento / 2.2);
   return { chuva, neve, folhas: clamp01(base * (0.45 + 0.75 * vento)) };
 }
@@ -286,7 +299,8 @@ export class Particulas {
   private readonly luz = new THREE.Color(1, 1, 1);
   private readonly centro = new THREE.Vector3();
   private tempo = 0;
-  private estacaoCores = -1;
+  /** A mistura de estações pintada nas folhas (`de|para|passo`). */
+  private coresPintadas = '';
   /** Intensidades com inércia: contagem que pula a cada quadro quebra o loop. */
   private readonly suave = { chuva: 0, neve: 0, folhas: 0 };
   /**
@@ -299,6 +313,8 @@ export class Particulas {
   private quedaChuva = 0;
   private quedaNeve = 0;
   private quedaFolhas = 0;
+  /** O giro acumulado das folhas: tempo × vento giraria a folha a cada mudança do vento. */
+  private giroFolhas = 0;
 
   constructor(scene: THREE.Scene, cfg: ParticulasConfig = {}) {
     this.cfg = normalizar(cfg);
@@ -389,7 +405,7 @@ export class Particulas {
     this.tempo += passo;
     this.luz.copy(luz);
 
-    const alvo = intensidadesDe(clima, estado.estacao);
+    const alvo = intensidadesDe(clima, estado.posicaoEstacao, desfolhaGradual(fracaoDoAno(estado)));
     const kSuave = 1 - Math.exp(-passo / 1.2);
     this.suave.chuva += (alvo.chuva - this.suave.chuva) * kSuave;
     this.suave.neve += (alvo.neve - this.suave.neve) * kSuave;
@@ -425,6 +441,8 @@ export class Particulas {
     this.quedaNeve = (this.quedaNeve + (this.neve.mat.uniforms.uQueda.value as number) * passo) % caixa.altura;
     this.quedaFolhas += (uFolhas.uQueda.value as number) * passo;
     uFolhas.uQuedaFase.value = this.quedaFolhas;
+    this.giroFolhas += (1 + ventoForca) * passo;
+    uFolhas.uGiroFase.value = this.giroFolhas;
 
     const luzForca = Math.min(1, Math.max(this.luz.r, this.luz.g, this.luz.b));
     for (const sis of [this.chuva, this.neve, this.folhas]) {
@@ -442,9 +460,12 @@ export class Particulas {
       if (u.uQuedaDesloc) u.uQuedaDesloc.value = sis === this.chuva ? this.quedaChuva : this.quedaNeve;
     }
 
-    if (this.estacaoCores !== estado.estacao) {
-      this.estacaoCores = estado.estacao;
-      this.pintarFolhas(estado.estacao);
+    const m = misturaDeEstacao(estado.posicaoEstacao, 4);
+    const passoCor = Math.round(m.t * PASSOS_COR);
+    const chave = `${m.de}|${m.para}|${passoCor}`;
+    if (this.coresPintadas !== chave) {
+      this.coresPintadas = chave;
+      this.pintarFolhas(m.de, m.para, passoCor / PASSOS_COR);
     }
   }
 
@@ -475,15 +496,22 @@ export class Particulas {
     }
   }
 
-  private pintarFolhas(estacao: number): void {
-    const lista = this.cfg.folhas.cores[((estacao % 4) + 4) % 4] ?? [];
+  /** A cor de cada folha entre as duas estações da virada, na rampa da copa; estação sem folha usa a cor da outra. */
+  private pintarFolhas(de: number, para: number, t: number): void {
+    const lista = this.cfg.folhas.cores;
+    const cores = (e: number, reserva: number): THREE.Color[] => {
+      const l = lista[e]?.length ? lista[e] : lista[reserva]?.length ? lista[reserva] : ['#ffffff'];
+      return l.map((c) => new THREE.Color(c));
+    };
+    const antes = cores(de, para), depois = cores(para, de);
+    const c = new THREE.Color();
     const geo = this.folhas.mesh.geometry;
     const attr = geo.getAttribute('aCor') as THREE.BufferAttribute;
     const arr = attr.array as Float32Array;
-    const cores = lista.length ? lista.map((c) => new THREE.Color(c)) : [new THREE.Color('#ffffff')];
     const rnd = sorteio(7717);
     for (let i = 0; i < this.cfg.folhas.max; i++) {
-      const c = cores[Math.min(cores.length - 1, Math.floor(rnd() * cores.length))];
+      const r = rnd();
+      c.copy(antes[Math.floor(r * antes.length)]).lerp(depois[Math.floor(r * depois.length)], t);
       arr[i * 3] = c.r;
       arr[i * 3 + 1] = c.g;
       arr[i * 3 + 2] = c.b;
@@ -717,6 +745,7 @@ export class Particulas {
         uTempo: { value: 0 },
         uQueda: { value: queda },
         uQuedaFase: { value: 0 },
+        uGiroFase: { value: 0 },
         uTamanho: { value: tamanho },
         uEscala: { value: 1 },
         uOpacidade: { value: this.cfg.folhas.opacidade },
@@ -732,6 +761,7 @@ export class Particulas {
         attribute vec3 aCor;
         attribute float aGiro;
         uniform float uTempo;
+        uniform float uGiroFase;
         uniform float uQueda;
         uniform float uQuedaFase;
         uniform float uTamanho;
@@ -755,7 +785,7 @@ export class Particulas {
             y,
             cos(uTempo * 0.7 + s * 1.7) * balanco + uVento.y * (0.25 + 0.45 * uVentoForca)
           );
-          vAng = uTempo * aGiro * (1.0 + uVentoForca) + s;
+          vAng = uGiroFase * aGiro + s;
           vCorP = aCor * uLuz * (0.08 + 0.92 * uLuzForca * uLuzForca);
           float faseQueda = clamp(y / max(aAlto, 0.001), 0.0, 1.0);
           vAlpha = uOpacidade * smoothstep(0.0, 0.06, faseQueda) * (1.0 - smoothstep(0.95, 1.0, faseQueda));

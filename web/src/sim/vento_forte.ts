@@ -21,6 +21,11 @@
  * `sim/vento_porte` a usa só multiplicada pela parte forte, então no dia
  * limpo (força ≤ 0,8) nada muda. O shader (`GLSL_VENTO_FORTE`) repete a conta
  * com os MESMOS números.
+ *
+ * - **Fase corrida** (`FasesDoForte`): a posição entra a partir de um ponto
+ *   junto do animal, e a fase desse ponto se acumula quadro a quadro. Com a
+ *   posição a partir da origem do mundo, o giro lento do rumo multiplicava a
+ *   distância: longe, as ondas disparavam e corriam contra o vento.
  */
 
 import { BRISA_PERIODO, BRISA_PERIODO_REF } from './resposta_altura';
@@ -61,7 +66,7 @@ export function acompanha(t: number, p: number): number {
 
 /** As camadas vistas por uma planta de altura fixa: o que não depende do ponto nem do tempo. */
 export interface OndasNaAltura {
-  camadas: readonly { k: number; cos: number; sin: number; velocidade: number; fase: number; peso: number }[];
+  camadas: readonly { k: number; cos: number; sin: number; fase: number; peso: number }[];
   /** A soma dos pesos. */
   pesos: number;
 }
@@ -73,7 +78,6 @@ export function ondasNaAltura(altura: number): OndasNaAltura {
     k: (2 * Math.PI) / c.comprimento,
     cos: Math.cos(c.desvio),
     sin: Math.sin(c.desvio),
-    velocidade: c.velocidade,
     fase: c.fase,
     peso: c.peso * acompanha(t, c.comprimento / c.velocidade),
   }));
@@ -81,49 +85,90 @@ export function ondasNaAltura(altura: number): OndasNaAltura {
 }
 
 /**
- * As ondas do vento forte (0..1) no ponto: `ao` a posição no rumo do vento,
+ * As ondas do vento forte (0..1) com a referência parada na origem: `ao` a posição no rumo do vento,
  * `atravessa` a posição atravessando (u), `tempo` (s) e a `altura` da planta (u).
  * Espelho do GLSL de `ondasDoForte`.
  */
 export function ondasDoForte(ao: number, atravessa: number, tempo: number, altura: number): number {
-  return ondasDoForteEm(ondasNaAltura(altura), ao, atravessa, tempo);
+  return ondasDoForteEm(ondasNaAltura(altura), ao, atravessa, fasesNoTempo(tempo));
 }
 
-/** `ondasDoForte` com a altura já preparada (`ondasNaAltura`): o mesmo número. */
-export function ondasDoForteEm(o: OndasNaAltura, ao: number, atravessa: number, tempo: number): number {
+/** Radianos por segundo de cada camada e da modulação no ponto de referência. */
+const RITMOS = [...CAMADAS_FORTE.map((c) => ((2 * Math.PI) / c.comprimento) * c.velocidade), FORTE_VARIA.ritmo];
+
+/** As fases (rad) das camadas e da modulação `tempo` s depois de partirem de zero num ponto parado. */
+export function fasesNoTempo(tempo: number): number[] {
+  return RITMOS.map((r) => -r * tempo);
+}
+
+/**
+ * O ponto de referência das ondas e a fase de cada camada nele: anda com o
+ * animal e com o tempo, sem salto no que já se vê.
+ */
+export class FasesDoForte {
+  /** O ponto de referência (mundo, xz). */
+  readonly ref = { x: 0, y: 0 };
+  /** Fase (rad) das três camadas e da modulação na referência. */
+  readonly fases: [number, number, number, number] = [0, 0, 0, 0];
+  private tempo = 0;
+
+  /** `tempo` (s) do vento, `dir` o rumo (unitário) e o novo ponto de referência. */
+  passo(tempo: number, dir: { x: number; y: number }, x: number, z: number): void {
+    const dt = tempo - this.tempo;
+    this.tempo = tempo;
+    const mx = x - this.ref.x, mz = z - this.ref.y;
+    const ao = mx * dir.x + mz * dir.y, atravessa = -mx * dir.y + mz * dir.x;
+    this.ref.x = x;
+    this.ref.y = z;
+    CAMADAS_FORTE.forEach((c, i) => {
+      this.somar(i, ((2 * Math.PI) / c.comprimento) * (ao * Math.cos(c.desvio) + atravessa * Math.sin(c.desvio)) - RITMOS[i] * dt);
+    });
+    this.somar(3, atravessa * FORTE_VARIA.atravessa + ao * FORTE_VARIA.rumo - RITMOS[3] * dt);
+  }
+
+  private somar(i: number, d: number): void {
+    this.fases[i] = (this.fases[i] + d) % (2 * Math.PI);
+  }
+}
+
+/** `ondasDoForte` com a altura preparada (`ondasNaAltura`), a posição a partir da referência e as `fases` nela. */
+export function ondasDoForteEm(o: OndasNaAltura, ao: number, atravessa: number, fases: ArrayLike<number>): number {
   let soma = 0;
   for (let i = 0; i < o.camadas.length; i++) {
     const c = o.camadas[i];
     const x = ao * c.cos + atravessa * c.sin;
-    soma += c.peso * (0.5 + 0.5 * Math.sin(c.k * (x - c.velocidade * tempo) + c.fase));
+    soma += c.peso * (0.5 + 0.5 * Math.sin(c.k * x + fases[i] + c.fase));
   }
   const v = FORTE_VARIA;
-  const m = v.fundo + (1 - v.fundo) * (0.5 + 0.5 * Math.sin(atravessa * v.atravessa + ao * v.rumo - tempo * v.ritmo));
+  const m = v.fundo + (1 - v.fundo) * (0.5 + 0.5 * Math.sin(atravessa * v.atravessa + ao * v.rumo + fases[3]));
   return (m * soma) / o.pesos;
 }
 
 const f4 = (n: number): string => n.toFixed(4);
 
-/** O mesmo em GLSL: `ondasDoForte(p, altura)` (usa `uVentoTime` e `uVentoDir`). */
-export const GLSL_VENTO_FORTE = `float ondasDoForte(vec2 p, float altura) {
+/** O mesmo em GLSL: `ondasDoForte(p, altura)` (usa `uVentoDir`; a referência e as fases são as de `FasesDoForte`). */
+export const GLSL_VENTO_FORTE = `uniform vec2 uForteRef;
+uniform vec4 uForteFases;
+float ondasDoForte(vec2 p, float altura) {
   float fT = clamp(${f4(BRISA_PERIODO_REF)} * sqrt(max(altura, 0.05)), ${f4(BRISA_PERIODO[0])}, ${f4(BRISA_PERIODO[1])});
   vec2 fD = length(uVentoDir) > 1e-4 ? normalize(uVentoDir) : vec2(1.0, 0.0);
-  float fAo = dot(p, fD);
-  float fAt = dot(p, vec2(-fD.y, fD.x));
+  vec2 fP = p - uForteRef;
+  float fAo = dot(fP, fD);
+  float fAt = dot(fP, vec2(-fD.y, fD.x));
   float soma = 0.0;
   float pesos = 0.0;
-${CAMADAS_FORTE.map((c) => {
+${CAMADAS_FORTE.map((c, i) => {
   const p = c.comprimento / c.velocidade;
   return `  {
     float r = fT / ${f4(p)};
     r *= r;
     float w = ${f4(c.peso)} / (1.0 + r * r);
     float x = fAo * ${f4(Math.cos(c.desvio))} + fAt * ${f4(Math.sin(c.desvio))};
-    soma += w * (0.5 + 0.5 * sin(${f4((2 * Math.PI) / c.comprimento)} * (x - ${f4(c.velocidade)} * uVentoTime) + ${f4(c.fase)}));
+    soma += w * (0.5 + 0.5 * sin(${f4((2 * Math.PI) / c.comprimento)} * x + uForteFases[${i}] + ${f4(c.fase)}));
     pesos += w;
   }`;
 }).join('\n')}
-  float m = ${f4(FORTE_VARIA.fundo)} + ${f4(1 - FORTE_VARIA.fundo)} * (0.5 + 0.5 * sin(fAt * ${f4(FORTE_VARIA.atravessa)} + fAo * ${f4(FORTE_VARIA.rumo)} - uVentoTime * ${f4(FORTE_VARIA.ritmo)}));
+  float m = ${f4(FORTE_VARIA.fundo)} + ${f4(1 - FORTE_VARIA.fundo)} * (0.5 + 0.5 * sin(fAt * ${f4(FORTE_VARIA.atravessa)} + fAo * ${f4(FORTE_VARIA.rumo)} + uForteFases[3]));
   return m * soma / pesos;
 }
 `;

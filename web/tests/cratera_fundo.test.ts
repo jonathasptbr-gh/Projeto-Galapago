@@ -139,7 +139,7 @@ describe('T6 — fundo de cratera sem vegetação, chão de terra e escombros', 
     const mundo = mundoDaJanela(mapa, terrenos, veg);
     const celula = { x: Math.floor(alvo.x - origem[0]), y: Math.floor(alvo.z - origem[1]) };
     expect(mundo.bloqueio(celula, SUPERFICIE)).toBe('objeto');
-    expect(limparCrateraDaJanela(mapa, veg, mundo, selo)).toBeGreaterThan(0);
+    expect(limparCrateraDaJanela(mapa, veg, mundo, [selo])).toBeGreaterThan(0);
     expect(veg.arvores.some((a) => fundoDeCratera([selo], a.x, a.z))).toBe(false);
     expect(mundo.bloqueio(celula, SUPERFICIE)).not.toBe('objeto');
     // Janela nova com o campo editado: a vegetação pura já vem sem a árvore.

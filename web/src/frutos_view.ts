@@ -25,7 +25,7 @@ import { geometriaPonto, materialPonto, ORDEM_MANCHA } from './mancha_contato_vi
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { subirAte } from './subir_atributo';
-import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, sorteiosDoFruto, type BuffersFruto, type FaseFruto } from './sim/frutos';
+import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, sorteiosDoFruto, type BuffersFruto, type FaseFruto, type GalhoQueimado } from './sim/frutos';
 import { COMIDOS, escondidoPorComido, procurarNoBuffer, type Achado } from './sim/comer';
 import { QUEDAS, escolherQueda, quantosCaem, type ArvoreFruto } from './sim/derrubar';
 
@@ -164,7 +164,10 @@ export interface CamadaFruto {
 }
 
 const vivas = new Set<Camada>();
+/** A fração do ano do último passo do calendário (quando todas as camadas foram refeitas). */
 let ultimaFracao: number | null = null;
+/** A do último quadro: a de quem refaz uma camada só, fora do passo (queda, comida, chunk novo). */
+let fracaoAgora: number | null = null;
 
 /**
  * Lote 6: folga (u) em volta de cada fruto no recorte
@@ -195,6 +198,8 @@ class Camada implements CamadaFruto {
   private readonly desenho: { matrizes: Float32Array; cores: Float32Array; bases: Float32Array; destaques: Float32Array; oclusoes: Float32Array };
   /** E3c: as árvores de fruto do chunk (base e frutos), feitas na primeira consulta. */
   private arvores: ArvoreCamada[] | null = null;
+  /** As células das plantas com fruto, feitas na primeira consulta do fogo. */
+  private celulas: Set<string> | null = null;
   /** Índices (no buffer do calendário) do último recorte; `null`: a malha está com todos. */
   private selecao: Int32Array | null = null;
   private nSelecao = 0;
@@ -245,14 +250,14 @@ class Camada implements CamadaFruto {
       };
       malha.add(mancha);
     }
-    if (ultimaFracao !== null) this.atualizar(ultimaFracao);
+    if (fracaoAgora !== null) this.atualizar(fracaoAgora);
     else this.aplicarContagem(0);
   }
 
   atualizar(fracao: number): void {
     // E2: o comido some (só com algo comido: o caminho de antes fica igual).
     const comido = COMIDOS.tamanho > 0 ? esconderComido : null;
-    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, comido, QUEDAS, CAINDO.size > 0 ? caindoAgora : null));
+    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, comido, QUEDAS, CAINDO.size > 0 ? caindoAgora : null, QUEIMA.size > 0 ? galhoQueimado : null));
   }
 
   /** E3c: as árvores de fruto do chunk (coordenadas do chunk), pela base guardada em cada fruto. */
@@ -270,6 +275,16 @@ class Camada implements CamadaFruto {
     }
     this.arvores = [...porBase.values()];
     return this.arvores;
+  }
+
+  /** Alguma planta com fruto desta camada está numa das células (`chaveCelula`)? */
+  temEm(celulas: ReadonlySet<string>): boolean {
+    if (!this.celulas) {
+      this.celulas = new Set();
+      for (let o = 0; o + PASSO_FRUTO <= this.pontos.length; o += PASSO_FRUTO) this.celulas.add(chaveCelula(this.pontos[o + 6], this.pontos[o + 8]));
+    }
+    for (const c of celulas) if (this.celulas.has(c)) return true;
+    return false;
   }
 
   /** E3c: ponto da cena → coordenadas do chunk (`null`: chunk fora da cena). */
@@ -298,6 +313,7 @@ class Camada implements CamadaFruto {
       const s = p[o + 11] | 0;
       const e = estadoAgora(fen, fracao, s, p[o], p[o + 2], QUEDAS);
       if (e.fase !== 'maduro' || e.tamanho <= 0.02 || COMIDOS.tem(s, p[o], p[o + 2])) continue;
+      if (QUEIMA.size > 0 && galhoQueimado(p[o + 6], p[o + 8], s, fen.naCopa)) continue;
       cand.push(s);
       offs.push(o);
     }
@@ -340,7 +356,7 @@ class Camada implements CamadaFruto {
     const yLoc = chaoY + (_loc.y - p.y);
     const r = this.malha.geometry.boundingSphere;
     if (r && Math.hypot(r.center.x - _loc.x, r.center.z - _loc.z) > r.radius + alcance) return melhor;
-    const achado = procurarNoBuffer(this.pontos, fracao, _loc.x, yLoc, _loc.z, alcance, alto, ESPECIES_FRUTO, COMIDOS, melhor ? melhor.achado : null, aceita, QUEDAS);
+    const achado = procurarNoBuffer(this.pontos, fracao, _loc.x, yLoc, _loc.z, alcance, alto, ESPECIES_FRUTO, COMIDOS, melhor ? melhor.achado : null, aceita, QUEDAS, QUEIMA.size > 0 ? galhoQueimado : null);
     return achado && achado !== melhor?.achado ? { achado, camada: this } : melhor;
   }
 
@@ -440,6 +456,34 @@ class Camada implements CamadaFruto {
   }
 }
 
+/**
+ * O que o fogo deixou de cada célula: a copa e o arbusto, em degraus de 1/20 e
+ * parados abaixo de meia copa (ali já não há fruto), para refazer poucas vezes.
+ */
+const QUEIMA = new Map<string, { copa: number; arbusto: number }>();
+const chaveCelula = (x: number, z: number): string => `${Math.floor(x)},${Math.floor(z)}`;
+const degrau = (v: number): number => Math.round(Math.max(0.5, v) * 20) / 20;
+const galhoQueimado: GalhoQueimado = (x, z, s, naCopa) => {
+  const q = QUEIMA.get(chaveCelula(x, z));
+  return !!q && frutoQueimado(naCopa ? q.copa : q.arbusto, s);
+};
+
+/** O estado do fogo por célula de mundo (`x,z`), do `fogo_view`: refaz só as camadas com planta que mudou. */
+export function queimarFrutos(celulas: ReadonlyMap<string, { copa: number; arbusto: number }>): void {
+  if (!celulas.size && !QUEIMA.size) return;
+  const mudaram = new Set<string>();
+  for (const [chave, e] of celulas) {
+    const copa = degrau(e.copa), arbusto = degrau(e.arbusto), antes = QUEIMA.get(chave);
+    if (copa === (antes?.copa ?? 1) && arbusto === (antes?.arbusto ?? 1)) continue;
+    mudaram.add(chave);
+    if (copa === 1 && arbusto === 1) QUEIMA.delete(chave);
+    else QUEIMA.set(chave, { copa, arbusto });
+  }
+  for (const chave of [...QUEIMA.keys()]) if (!celulas.has(chave)) { QUEIMA.delete(chave); mudaram.add(chave); }
+  if (!mudaram.size || fracaoAgora === null) return;
+  for (const c of vivas) if (c.temEm(mudaram)) c.atualizar(fracaoAgora);
+}
+
 /** E3d: os derrubados caindo agora (semente e lugar do galho → início em ms e a camada). */
 const CAINDO = new Map<string, { t0: number; camada: Camada }>();
 let agoraQuedaMs = 0;
@@ -498,7 +542,7 @@ export function procurarComida(
     comer: () => {
       COMIDOS.marcar(achado.semente, achado.x, achado.z);
       // A mesma semente e lugar podem estar na camada dos cogumelos e na outra: refaz as do chunk.
-      for (const c of vivas) if (c.malha.parent === camada.malha.parent) c.atualizar(ultimaFracao ?? fracao);
+      for (const c of vivas) if (c.malha.parent === camada.malha.parent) c.atualizar(fracaoAgora ?? fracao);
     },
   };
 }
@@ -590,7 +634,8 @@ export function criarCamadasFruto(pontos: Float32Array, material: THREE.Material
  * pulo de estação do menu).
  */
 export function atualizarFrutos(fracao: number): void {
-  if (CAINDO.size > 0) animarQuedas(ultimaFracao ?? fracao);
+  fracaoAgora = fracao;
+  if (CAINDO.size > 0) animarQuedas(fracao);
   if (ultimaFracao !== null) {
     let d = Math.abs(fracao - ultimaFracao);
     d = Math.min(d, 1 - d);
@@ -602,8 +647,8 @@ export function atualizarFrutos(fracao: number): void {
 
 /** E2: refaz todas as camadas (o registro de comidos mudou por fora: a opção desligou). */
 export function refazerFrutos(): void {
-  if (ultimaFracao === null) return;
-  for (const c of vivas) c.atualizar(ultimaFracao);
+  if (fracaoAgora === null) return;
+  for (const c of vivas) c.atualizar(fracaoAgora);
 }
 
 // --- E3c: balançar e derrubar ---------------------------------------------------
@@ -659,7 +704,9 @@ export function balancarArvores(arvores: readonly ArvoreFruto[], fracao: number,
   }
   estadoQuedaFrutos.caidos += caidos;
   if (arvores.length) estadoQuedaFrutos.ultimo = `${origem}: ${arvores.length} árvore(s), ${caidos} fruto(s)`;
-  for (const c of refazer) c.atualizar(ultimaFracao ?? fracao);
+  // A queda foi marcada em `fracao`: refeita na do último passo, ela estaria no futuro e o fruto sumiria.
+  fracaoAgora = fracao;
+  for (const c of refazer) c.atualizar(fracao);
   return caidos;
 }
 
@@ -667,6 +714,6 @@ export function balancarArvores(arvores: readonly ArvoreFruto[], fracao: number,
 export function apodrecerFrutosDoChao(fracao: number): number {
   let n = 0;
   for (const c of vivas) n += c.apodrecer(fracao);
-  for (const c of vivas) c.atualizar(ultimaFracao ?? fracao);
+  for (const c of vivas) c.atualizar(fracao);
   return n;
 }

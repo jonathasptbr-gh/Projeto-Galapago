@@ -20,9 +20,10 @@ export class Overlays {
   private readonly marca: THREE.Mesh;
 
   constructor(scene: THREE.Scene) {
+    // Os anéis da carga, do atingido e do golpe também: rente ao chão, a grama e a neve os cobriam.
     this.charge = new THREE.Mesh(
       new THREE.RingGeometry(0.56, 0.7, 32),
-      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
     );
     this.charge.rotation.x = -Math.PI / 2;
     this.charge.visible = false;
@@ -40,7 +41,7 @@ export class Overlays {
 
     this.hit = new THREE.Mesh(
       new THREE.RingGeometry(0.34, 0.55, 24),
-      new THREE.MeshBasicMaterial({ color: 0xff5a44, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: 0xff5a44, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
     );
     this.hit.rotation.x = -Math.PI / 2;
     this.hit.visible = false;
@@ -50,7 +51,7 @@ export class Overlays {
     this.attack = new THREE.Group();
     const arc = new THREE.Mesh(
       new THREE.RingGeometry(0.72, 0.9, 32, 1, -0.55, 1.1),
-      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
     );
     arc.rotation.x = -Math.PI / 2;
     arc.renderOrder = 3;

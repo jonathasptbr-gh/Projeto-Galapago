@@ -19,7 +19,7 @@ import {
 } from './fogo';
 import type { MapaGerado } from './mapa/janela';
 import type { VegetacaoMapa } from './mapa/vegetacao';
-import { type EdicaoRelevo, contribuicao } from './mapa/edicao_relevo';
+import { type EdicaoRelevo, contribuicao, crateras, fundoDeCratera } from './mapa/edicao_relevo';
 import type { Rng } from './rng';
 
 /** A partir deste rebaixo/aterro (unidades) a célula é terra exposta. */
@@ -83,12 +83,16 @@ export function fogoDaJanela(
       fogo.definirIndice(i, f);
     }
   }
-  for (const e of edicoes) aplicarSeloAoFogo(fogo, e);
+  for (const e of edicoes) aplicarSeloAoFogo(fogo, e, edicoes);
   return fogo;
 }
 
-/** O selo de relevo tira o combustível das células que viram terra exposta. */
-export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo): number {
+/**
+ * O selo de relevo tira o combustível das células que viram terra exposta: por
+ * ele só, ou pelo rebaixo somado das crateras de `todas` (o chão sem planta).
+ */
+export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo, todas: readonly EdicaoRelevo[] = [e]): number {
+  const crs = crateras(todas);
   const [ox, oz] = fogo.origem;
   const r = Math.ceil(e.raio) + 1;
   let n = 0;
@@ -96,7 +100,7 @@ export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo): number {
     for (let x = Math.floor(e.x) - r; x <= Math.floor(e.x) + r; x++) {
       const c = { x: x - ox, y: z - oz };
       if (!fogo.dentro(c)) continue;
-      if (Math.abs(contribuicao(e, x + 0.5, z + 0.5)) < TERRA_EXPOSTA) continue;
+      if (Math.abs(contribuicao(e, x + 0.5, z + 0.5)) < TERRA_EXPOSTA && !fundoDeCratera(crs, x + 0.5, z + 0.5)) continue;
       fogo.removerCombustivel(c, true);
       n++;
     }

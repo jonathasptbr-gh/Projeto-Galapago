@@ -91,7 +91,7 @@ describe('B72 — a folha cai até o chão novo', () => {
     // A cratera que só rebaixa a borda da árvore também conta, mesmo sem tirar nenhuma.
     const cratera: EdicaoRelevo = { x: alvo.x + 2.6, z: alvo.z, ...SELO_RELEVO.cratera };
     const n = veg.arvores.length;
-    if (limparCrateraDaJanela(mapa, veg, null, cratera) === 0) expect(veg.arvores.length).toBe(n);
+    if (limparCrateraDaJanela(mapa, veg, null, [cratera]) === 0) expect(veg.arvores.length).toBe(n);
     expect(veg.arvores.includes(alvo)).toBe(true);
     expect(seloMoveArvore(veg, cratera)).toBe(true);
   });

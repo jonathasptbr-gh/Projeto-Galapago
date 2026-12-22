@@ -86,6 +86,7 @@ import { criarPegadasView, type PegadasView } from './pegadas_view';
 import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
+import { superficieNaVolta } from './sim/superficie_volta';
 import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
 import { Rng, clamp, clamp01 } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
@@ -114,6 +115,7 @@ import {
   celulaInicial,
   carregarFloraDaCena,
   construirCenaJanela,
+  copasDoChao,
   copasParaParticulas,
   gerarVegetacaoDaJanela,
   assetFloraAtual,
@@ -212,7 +214,7 @@ import {
   UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, passoDoSoproDoBote, soproDoBote, soproEm,
   type Batida, type SoproDoBote,
 } from './sim/sopro';
-import { SOPROS_BAIXOS_JOGO } from './flora_vento';
+import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO } from './flora_vento';
 import { consultasComSelos } from './sim/agua_editada';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
@@ -1915,13 +1917,15 @@ function comArvoreReal(t: TroncoCena, i: number): TroncoCena {
 }
 /** B64: as copas que o fogo queimou saem das partículas e voltam com a rebrota. */
 const copasDoFogo = new CopasDoFogo<CopaParticula>();
-function definirCopasJunto(lista: readonly CopaParticula[]): void {
+function definirCopasJunto(lista: readonly CopaParticula[], cortou = false): void {
   copasCenario = lista;
   cenarioVivo?.troncosMudaram();
   microfauna?.sim.copasMudaram(mundoMicro);
   // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
   const inteiras = copasDoFogo.definir(lista, fogo);
   particulas?.definirCopas(inteiras);
+  // A neve cai cheia onde a copa queimou ou a árvore saiu com a cratera (a janela nova já nasce com todas).
+  if (cortou || inteiras !== lista) superficie?.definirCopas(copasDoChao(inteiras));
 }
 /** O desenho do cenário vivo (nasce no primeiro quadro, ou no aquecimento do boot: AC18). */
 function garantirCenarioVivo(): void {
@@ -2959,19 +2963,16 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
   const et = tempo?.estado();
   const dias = avancarChuvaRecente(dt);
   const chuva = climaAgora?.chuva ?? 0;
-  let neve = climaAgora?.neve ?? 0;
-  if (superficie && corpo) {
-    const l = localDe(corpo.pos);
-    neve = Math.max(neve, superficie.amostrar(l.x, l.y).neve);
-  }
   const estacao = et?.estacao ?? 1;
   const fracao = et && et.diasDaEstacao > 0 ? et.diaDaEstacao / et.diasDaEstacao : 0.5;
   const v = vento;
   const f = fogo;
+  const s = superficie;
   return {
     vento: { x: 0, y: 0 },
     chuva,
-    neve,
+    neve: climaAgora?.neve ?? 0,
+    neveEm: s && f ? (x, z) => s.neveEm(f.origem[0] + x + 0.5, f.origem[1] + z + 0.5) : undefined,
     secura: securaDoTempo(estacao, fracao, chuvaRecente, fogoJson),
     crescimento: crescimentoDaEstacao(estacao, fogoJson),
     dias,
@@ -3009,8 +3010,8 @@ function atualizarFogo(dt: number, pausa: boolean): void {
   fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
 }
 const alturaChaoDoFogo = (x: number, z: number): number => alturaChaoEm({ x, z });
-/** A altura do chão num ponto da sim (px), sem fecho novo por quadro. */
-const alturaChaoDeSim = (q: Vec2): number => alturaChaoEm(paraCena(q));
+/** A altura do chão com a neve por cima num ponto da sim (px), sem fecho novo por quadro. */
+const alturaCaminhoDeSim = (q: Vec2): number => alturaCaminho(paraCena(q));
 
 /** Alvos da janela nova; a mira que saiu da janela é limpa. */
 function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
@@ -3116,7 +3117,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   // R18: a cratera só espanta (o aterro também sacode o chão).
   abalar('cratera', selo.x, selo.z);
   sincronizarCampo(m);
-  if (fogo) aplicarSeloAoFogo(fogo, selo);
+  if (fogo) aplicarSeloAoFogo(fogo, selo, edicoesRelevo);
   aguaSobreSelo(agua, m, selo);
   // As janelas em preparo têm campo e água próprios: recebem o selo também
   // (L4: todas, W1 e W2 na fila por chunk).
@@ -3131,12 +3132,13 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   // B72: a árvore no relevo que subiu ou desceu leva a copa e o pé junto (e a que sai, também conta).
   const copasVelhas = seloMoveArvore(veg, selo);
   if (selo.altura < 0) {
-    if (limparCrateraDaJanela(m, veg, mundo, selo) > 0) {
+    if (limparCrateraDaJanela(m, veg, mundo, edicoesRelevo) > 0) {
       refazerAlvos(m, veg);
     }
-    for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, selo);
+    for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, edicoesRelevo);
   }
-  if (copasVelhas) definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
+  if (copasVelhas) definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })), true);
+  if (selo.altura < 0) superficie?.tirarNeve(selo.x, selo.z, selo.raio, (x, z) => fundoDeCratera(craterasAtuais(edicoesRelevo), x, z));
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
   const solto = { ...selo, raio: raioSoltura(selo) + FAIXA_AGUA };
   const temAgua = celulasDoSelo(solto).some(([x, z]) => m.celulas[z - m.origem[1]]?.[x - m.origem[0]] === '~');
@@ -3969,6 +3971,7 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
     luzSolar: tempo ? tempo.estado().luzSolar : 1,
     vento: climaAgora?.vento ?? 0.5,
     chuva: climaAgora?.chuva ?? 0,
+    neve: climaAgora?.neve ?? 0,
     aguaEm: profundidadeAguaEm,
     correnteEm: (x, z) => Math.hypot(...correnteVisualEm(x, z)),
     fogoPerto: (x, z, raio) => (fogo && fogo.nAtivos > 0 ? fogoMaisPerto(fogo.origem, fogo.largura, fogo.calor, fogo.ativos(), x, z, raio) : null),
@@ -4160,7 +4163,10 @@ function loop(now: number): void {
   desempenho.marca(F.agua);
   atualizarFogo(dt, pausa);
   const copasAgora = fogo ? copasDoFogo.conferir(dt, fogo) : null;
-  if (copasAgora) particulas?.definirCopas(copasAgora);
+  if (copasAgora) {
+    particulas?.definirCopas(copasAgora);
+    superficie?.definirCopas(copasDoChao(copasAgora));
+  }
   desempenho.marca(F.fogo);
 
   livePath();
@@ -4215,13 +4221,18 @@ function loop(now: number): void {
         superficie.passo(superficieAcc, climaAgora, et.estacao);
         superficieAcc = 0;
         superficieReal = 0;
+        // A água que encheu uma cratera derrete a neve que cai nela.
+        if (climaAgora.neve > 0) for (const c of craterasAtuais(edicoesRelevo)) {
+          superficie.tirarNeve(c.x, c.z, c.raio, (x, z) => profundidadeAguaEm(x, z) > 0.02);
+        }
       }
       // Pisada: carimba a cada 0,30 unidade andada na superfície (o raio do
       // disco é 0,4, então os carimbos se sobrepõem de propósito: o rastro
       // fica contínuo; o que se evita é carimbar todo quadro parado).
       const w = localDe(corpo.pos);
       const ult = ultimoCarimbo;
-      if (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA) {
+      // No ar (bote, pulo) ela não pisa: a trilha recomeça no pouso.
+      if (!corpo.noAr() && (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA)) {
         superficie.pisar(w.x, w.y);
         ultimoCarimbo = { x: w.x, y: w.y };
       }
@@ -4234,7 +4245,7 @@ function loop(now: number): void {
     world.grama?.atualizar(et.posicaoEstacao, climaAgora);
   }
   pathView?.rotateMarker(time);
-  overlays?.update(corpo, alvos, time, paraCena, alturaChaoDeSim,
+  overlays?.update(corpo, alvos, time, paraCena, alturaCaminhoDeSim,
     comidaMarcada && corpo.marcaId === comidaMarcada.id ? simDeMundo(comidaMarcada.x, comidaMarcada.z) : null);
   vento?.avancar(dt);
   if (vento && world) {
@@ -4282,12 +4293,15 @@ function loop(now: number): void {
     if (dir.lengthSq() > 1e-6) dir.normalize();
     world.wind.force.value = u.forca + rajada;
     world.wind.time.value = u.tempo;
+    // As ondas do vento forte correm a partir do animal, a qualquer distância da origem.
+    ONDAS_FORTE_JOGO.passo(u.tempo, dir, aqui.x, aqui.y);
     // B50c (AC14 nº 1): o vento por árvore, com o acúmulo, uma vez por célula na CPU.
     if (world.grama && OTIM.campoVentoArvores) {
       passoCampoArvores(dt, {
         fundo: u.forca,
         dir: { x: dir.x, z: dir.y },
         tempo: u.tempo,
+        ondas: ONDAS_FORTE_JOGO,
         rajadas: UNIFORME_RAJADAS_ARVORE.value,
         brisas: world.grama.uniforms.uBrisas.value as Float32Array,
         sopro: world.grama.uniforms.uSopro.value as Float32Array,
@@ -4560,10 +4574,10 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   corpo.terreno = {
     // Vau (2026-12-04): na água a marcha cai com a profundidade.
     fatorVelocidade: (x, y) =>
-      (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX) : 1) *
+      (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
       (correSobreAgua() ? 1 : fatorVau(profundidadeAguaEm(origemMundo.x + x / PX, origemMundo.y + y / PX))),
     ganhoEnergia: (x, y) =>
-      superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX) : 0,
+      superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 0,
     emChamas: (x, y) => queimandoEm(origemMundo.x + x / PX, origemMundo.y + y / PX),
   };
 
@@ -4906,6 +4920,8 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   const vegetacao = gerarVegetacaoDaJanela(mapaJanela);
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
   superficie = superficieDaJanela(mapaJanela, vegetacao);
+  // O save não guarda o chão: a neve, a umidade e as folhas voltam pelo clima dos dias que passaram.
+  if (vidaGuardada) superficieNaVolta(superficie, vidaGuardada.relogioS, calendarioJson as never, climaJson as never);
   corpo = new Corpo(acoesJson as unknown as Defs);
   const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
   if (puloGuardado !== null) corpo.puloAuto = puloGuardado === '1';
@@ -4970,7 +4986,10 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));
-  fogoView = criarFogoView(scene);
+  const vistaDoFogo = criarFogoView(scene);
+  fogoView = vistaDoFogo;
+  // O chunk refeito ou novo entra com a flora inteira: a queima chega a ela no mesmo quadro.
+  cenaJanela.grupoChunks.addEventListener('childadded', () => vistaDoFogo.floraMudou());
   atualizarUrl();
   iniciarSistemas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
 }

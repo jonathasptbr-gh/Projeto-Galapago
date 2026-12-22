@@ -81,6 +81,8 @@ export interface EntradaAmbiente {
   vento: number;
   /** Chuva líquida 0..1. */
   chuva: number;
+  /** Neve caindo 0..1. */
+  neve: number;
   /** Distância da criatura à água mais perto (m); `Infinity` sem água. */
   distAgua: number;
 }
@@ -105,11 +107,14 @@ export interface MixAmbiente {
 
 /**
  * O ambiente pela hora e pelo clima: os pássaros cantam com luz e calam na
- * chuva e na ventania; insetos e sapos tomam a noite (os sapos perto da água).
+ * chuva, na neve e na ventania; insetos e sapos tomam a noite (os sapos perto
+ * da água). Na neve caindo os insetos se abrigam todos e os pássaros, metade,
+ * como na tabela de clima da fauna (`microfauna.json`).
  */
 export function mixAmbiente(e: Readonly<EntradaAmbiente>, d: Readonly<DefsAmbiente>): MixAmbiente {
   const forca = clamp01((e.vento - d.vento.minimo) / (d.vento.maximo - d.vento.minimo));
   const chuva = clamp01(e.chuva);
+  const neve = smoothstep(0.05, 0.4, e.neve);
   const dia = smoothstep(d.passaros.luz_ini, d.passaros.luz_cheia, e.luzSolar);
   const noite = 1 - smoothstep(d.insetos.luz_ini, d.insetos.luz_cheia, e.luzSolar);
   const calaVento = 1 - smoothstep(0.55, 0.9, forca);
@@ -118,8 +123,8 @@ export function mixAmbiente(e: Readonly<EntradaAmbiente>, d: Readonly<DefsAmbien
     vento: 0.15 + 0.85 * forca,
     taxaVento: d.vento.taxa_min + (d.vento.taxa_max - d.vento.taxa_min) * forca,
     chuva,
-    passaros: dia * (1 - 0.85 * chuva) * calaVento,
-    insetos: noite * (1 - 0.7 * chuva) * calaVento,
+    passaros: dia * (1 - 0.85 * chuva) * (1 - 0.5 * neve) * calaVento,
+    insetos: noite * (1 - 0.7 * chuva) * (1 - neve) * calaVento,
     sapos: noite * agua * (1 - 0.3 * chuva),
   };
 }

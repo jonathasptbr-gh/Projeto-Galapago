@@ -5,7 +5,7 @@
     "limiar_ignicao": 1.0,
     "taxa_aquecimento": 0.8,
     "esfria_aquecimento": 0.6,
-    "recupera_calor": 0.5,
+    "recupera_calor": 0.2,
     "apaga_sem_combustivel": 1.5,
     "umidade_nao_queima": 0.85,
     "peso_umidade": 4.0,
@@ -20,8 +20,10 @@
   },
   "clima": {
     "chuva_umidade": 0.8,
-    "chuva_apaga": 0.8,
+    "chuva_apaga": 0.55,
+    "chuva_abafa": 1.6,
     "neve_umidade": 0.9,
+    "neve_enfraquece": 0.5,
     "agua_apaga": 0.02,
     "secura_desconta": 0.5
   },

@@ -71,8 +71,10 @@ export interface AmbienteFogo {
   vento: Vec2;
   /** Chuva caindo agora (0..1). */
   chuva: number;
-  /** Neve caindo/no chão (0..1). */
+  /** Neve caindo agora (0..1): molha e enfraquece, não apaga. */
   neve: number;
+  /** Neve no chão da célula local `(x, z)` (0..1): funda, apaga o que queima nela. Sem ele, chão limpo. */
+  neveEm?: (x: number, z: number) => number;
   /** Secura da estação e do tempo (0..1): 1 = verão seco (`securaDoTempo`). */
   secura: number;
   /** Ritmo de rebrota (0 = parado): `crescimentoDaEstacao`. */
@@ -102,7 +104,7 @@ export const PADRAO = {
     limiar_ignicao: 1.0,
     taxa_aquecimento: 0.8,
     esfria_aquecimento: 0.6,
-    recupera_calor: 0.5,
+    recupera_calor: 0.2,
     apaga_sem_combustivel: 1.5,
     umidade_nao_queima: 0.85,
     peso_umidade: 4.0,
@@ -110,7 +112,7 @@ export const PADRAO = {
     diagonal: 0.7,
   },
   vento: { a_favor: 1.6, contra: 0.15, forte: 0.7, apaga_foco_pequeno: 1.5 },
-  clima: { chuva_umidade: 0.8, chuva_apaga: 0.8, neve_umidade: 0.9, agua_apaga: 0.02, secura_desconta: 0.5 },
+  clima: { chuva_umidade: 0.8, chuva_apaga: 0.55, chuva_abafa: 1.6, neve_umidade: 0.9, neve_enfraquece: 0.5, agua_apaga: 0.02, secura_desconta: 0.5 },
   camadas: {
     capim: { inflamavel: 1.0, calor: 0.6, queima_s: 3.0, rebrota_dias: 3.0 },
     arbusto: { inflamavel: 0.7, calor: 0.8, queima_s: 8.0, rebrota_dias: 7.0 },
@@ -365,6 +367,8 @@ export class Fogo {
       this.resta[k][i] = 0;
       if (permanente) this.carga[k][i] = 0;
     }
+    // A terra exposta não rebrota, e sem rebrota a marca da queimada não sairia dela.
+    if (permanente) this.queimado[i] = 0;
     this.aquecimento[i] = 0;
     if (this.calor[i] > 0) this.soltarFoco(i);
     this.calor[i] = 0;
@@ -394,14 +398,19 @@ export class Fogo {
     return this.resta.capim[i] + this.resta.arbusto[i] + this.resta.arvore[i];
   }
 
-  /** Umidade efetiva (0..1) da célula com o ambiente e a água. */
-  umidade(i: number, amb: Readonly<AmbienteFogo>, agua?: Agua): number {
+  /**
+   * Umidade efetiva (0..1) da célula com o ambiente e a água. `caindo`: a
+   * neve que cai conta (impede acender), além da do chão da célula.
+   */
+  umidade(i: number, amb: Readonly<AmbienteFogo>, agua?: Agua, caindo = true): number {
     const cl = this.cfg.clima;
     // A secura tira umidade do que é seco; o que é encharcado (margem,
     // pântano) continua encharcado — é a barreira natural.
     const ub = this.umidadeBase[i];
     const base = ub * (1 - cl.secura_desconta * clamp01(amb.secura) * (1 - ub));
-    let u = base + cl.chuva_umidade * clamp01(amb.chuva) + cl.neve_umidade * clamp01(amb.neve);
+    const noChao = amb.neveEm ? amb.neveEm(i % this.largura, Math.floor(i / this.largura)) : 0;
+    const neve = clamp01(Math.max(noChao, caindo ? amb.neve : 0));
+    let u = base + cl.chuva_umidade * clamp01(amb.chuva) + cl.neve_umidade * neve;
     if (agua && agua.largura === this.largura && agua.altura === this.altura) {
       u = Math.max(u, agua.umidade[i]);
       if (agua.agua[i] > cl.agua_apaga) u = 1;
@@ -489,6 +498,12 @@ export class Fogo {
     return [...this._ativos];
   }
 
+  /** Quanto do capim da célula o fogo levou (0..1; volta com a rebrota). */
+  capimQueimado(i: number): number {
+    const carga = this.carga.capim[i];
+    return carga > 0 && (this.calor[i] > 0 || this.queimado[i] > 0) ? clamp01(1 - this.resta.capim[i] / carga) : 0;
+  }
+
   /** A árvore da célula perdeu a copa no fogo (volta com a rebrota)? */
   copaQueimada(i: number): boolean {
     const carga = this.carga.arvore[i];
@@ -525,7 +540,8 @@ export class Fogo {
     if (this._ativos.size === 0) return;
     const { campo: cp, vento: vt, clima: cl, foco: fc } = this.cfg;
     const naoQueima = cp.umidade_nao_queima;
-    const taxa = cp.taxa_aquecimento;
+    // Debaixo de chuva o calor chega menos à vizinha: o que arde se apaga sem passar adiante.
+    const taxa = cp.taxa_aquecimento * (1 - clamp01(cl.chuva_abafa * clamp01(amb.chuva)));
     const diagonal = cp.diagonal;
     const forcaGlobal = Math.hypot(amb.vento.x, amb.vento.y);
     const aFavor = vt.a_favor, contra = vt.contra;
@@ -545,8 +561,8 @@ export class Fogo {
     const [ox, oz] = this.origem;
     for (const i of lista) {
       if (this.calor[i] <= 0) continue;
-      const u = this.umidade(i, amb, agua);
-      // Água de grade em cima, ou molhado demais: apaga.
+      const u = this.umidade(i, amb, agua, false);
+      // Água de grade em cima, neve funda no chão ou molhado demais: apaga.
       if (u >= 0.999) {
         this.apagar(i);
         mudou = true;
@@ -567,7 +583,10 @@ export class Fogo {
       if (calor <= 0) {
         this.calor[i] = Math.max(0, this.calor[i] - cp.apaga_sem_combustivel * dt);
       } else {
-        this.calor[i] = Math.min(calor, this.calor[i] + cp.recupera_calor * dt);
+        // A neve caindo baixa o teto do calor: a chama fraca aquece menos as vizinhas.
+        const anda = cp.recupera_calor * dt;
+        const teto = calor * (1 - cl.neve_enfraquece * clamp01(amb.neve));
+        this.calor[i] = this.calor[i] > teto ? Math.max(teto, Math.min(calor, this.calor[i]) - anda) : Math.min(teto, this.calor[i] + anda);
       }
       // Chuva apaga aos poucos; vento forte apaga foco pequeno sem árvore.
       this.calor[i] = Math.max(0, this.calor[i] - cl.chuva_apaga * clamp01(amb.chuva) * dt);

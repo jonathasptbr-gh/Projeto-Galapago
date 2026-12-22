@@ -70,7 +70,7 @@ async function cenaComCratera(
   const s = selo(origem);
   edicoes.push(s);
   aplicarEdicoes(cena.conteudoAtual!.mapa.relevo!, edicoes);
-  limparCrateraDaJanela(cena.conteudoAtual!.mapa, cena.vegetacao, janela.mundo, s);
+  limparCrateraDaJanela(cena.conteudoAtual!.mapa, cena.vegetacao, janela.mundo, edicoes);
   const sujos = chunksDoSelo({ ...s, raio: s.raio + 6 });
   cena.refazerChunks(sujos);
   let esperouSemMontar = false;

@@ -194,6 +194,8 @@ export interface EntradasCampo {
   /** Rumo do vento (unitário, mundo xz). */
   dir: { x: number; z: number };
   tempo: number;
+  /** A referência e as fases das ondas do vento forte (`vento_forte.FasesDoForte`). */
+  ondas: { ref: { x: number; y: number }; fases: ArrayLike<number> };
   /** As bandas de rajada das árvores (`UNIFORME_RAJADAS_ARVORE`). */
   rajadas: ArrayLike<number>;
   /** As brisas (`uBrisas`). */
@@ -343,7 +345,8 @@ export class CampoVentoArvores {
         // O que a árvore sente no lugar (as contas de antes, agora uma vez por célula).
         const raj = rajadaEm(e.rajadas, x - dx * DOBRA_RAJADA_ATRASO, z - dz * DOBRA_RAJADA_ATRASO);
         const forte = forteDaArvore(fundo + raj);
-        const onda = ondaDaCopa(x, z, x * dx + z * dz, -x * dz + z * dx, e.tempo, forteDoFundo);
+        const rx = x - e.ondas.ref.x, rz = z - e.ondas.ref.y;
+        const onda = ondaDaCopa(x, z, rx * dx + rz * dz, -rx * dz + rz * dx, e.tempo, forteDoFundo, e.ondas.fases);
         // A brisa na copa (lei da altura, `RIGIDEZ_LENHOSA`) com a parte do tempo já feita por sopro.
         let somaC = 0, somaR = 0;
         for (let b = 0; b < nb; b++) {

@@ -13,6 +13,7 @@ import {
   alturaDoSopro, curvaDasFolhas, curvaDoEmpurrao, dadosDoSopro, forcaDoSoproNaAltura,
   subidaAdiantada,
 } from '../src/sim/sopro';
+import { ondasParadas } from './apoio/vento';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { GLSL_SOPRO_BAIXO, soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { BRISAS_MAX } from '../src/sim/brisas';
@@ -133,7 +134,7 @@ describe('B50d — a altura do vento: o sopro nasce perto do chão', () => {
     const sopro = new Float32Array(8);
     dadosDoSopro(sopro, { x: 9, y: 8 }, { x: 11, y: 8 }, 2, 2.2);
     c.passo(QUADRO, {
-      fundo: 0, dir, tempo: 0, rajadas: new Float32Array(RAJADAS_MAX * 4), brisas: new Float32Array(BRISAS_MAX * 4),
+      fundo: 0, dir, tempo: 0, ondas: ondasParadas(), rajadas: new Float32Array(RAJADAS_MAX * 4), brisas: new Float32Array(BRISAS_MAX * 4),
       sopro, batida: null, centro: { x: 10, z: 10 },
     });
     const a = c.amostra(10, 10);

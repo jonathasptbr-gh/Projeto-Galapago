@@ -31,7 +31,9 @@ import {
 import floraJson from '../public/data/flora.json';
 // @ts-expect-error — módulo da oficina em JS puro
 import { SUB_BOSQUE_HASTES, SUB_BOSQUE_PIVO, hastesDoSubBosque, sub_bosque } from '../../tools/flora/geometry.mjs';
+import { fasesNoTempo } from '../src/sim/vento_forte';
 import { compilar } from './apoio/shader';
+import { ondasParadas } from './apoio/vento';
 
 interface MalhaF { v: number[]; c: string[]; tri: number; fr: number[]; frondes: number[][]; pivo: number[] }
 const antigo = floraJson.meshes as unknown as Record<string, MalhaF>;
@@ -159,7 +161,7 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
       let pico = 0;
       for (let s = 0; s < BRISA_DURACAO + BRISA_CAUDA; s += 1 / 30) {
         c.passo(1 / 30, {
-          fundo: 0.2, dir: { x: 1, z: 0 }, tempo: s, rajadas: RAJ,
+          fundo: 0.2, dir: { x: 1, z: 0 }, tempo: s, ondas: ondasParadas(s), rajadas: RAJ,
           brisas: comSopro ? sopro(bx, bz, s) : new Float32Array(BRISAS_MAX * 4),
           sopro: new Float32Array(8), batida: null, centro: { x, z },
         });
@@ -184,11 +186,11 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
   it('no dia limpo o vaivém é o de antes; no vento forte segue as ondas, sem uníssono', () => {
     for (const t of [0, 3.3, 41.7]) {
       for (const [x, z] of [[0, 0], [153, 206]]) {
-        expect(ondaDaCopa(x, z, x, z, t, partesDoVento(0.5).forte)).toBeCloseTo(0.75 + 0.25 * Math.sin(t + x * 0.45 + z * 0.33), 9);
+        expect(ondaDaCopa(x, z, x, z, t, partesDoVento(0.5).forte, fasesNoTempo(t))).toBeCloseTo(0.75 + 0.25 * Math.sin(t + x * 0.45 + z * 0.33), 9);
       }
     }
     // Tempestade: árvores ao longo do rumo do vento em instantes diferentes não andam juntas.
-    const serie = (ao: number): number[] => Array.from({ length: 400 }, (_, i) => ondaDaCopa(0, 0, ao, 0, i * 0.05, 1));
+    const serie = (ao: number): number[] => Array.from({ length: 400 }, (_, i) => ondaDaCopa(0, 0, ao, 0, i * 0.05, 1, fasesNoTempo(i * 0.05)));
     const corr = (a: number[], b: number[]): number => {
       const ma = a.reduce((s, x) => s + x, 0) / a.length, mb = b.reduce((s, x) => s + x, 0) / b.length;
       let num = 0, da = 0, db = 0;
