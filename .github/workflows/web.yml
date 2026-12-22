@@ -157,9 +157,12 @@ jobs:
           # AC21: o MAPA DE TESTES curto duas vezes (~2 min local), fora do resto.
           - nome: mapa_testes
             specs: e2e/mapa_testes.spec.mjs
+          # Os gestos com dois dedos (5–7 min), fora do resto: junto, ele passava do teto do job.
+          - nome: dois_dedos
+            specs: e2e/dois_dedos.spec.mjs
           - nome: resto
             specs: ''
-            ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs,mapa_testes.spec.mjs
+            ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs,mapa_testes.spec.mjs,dois_dedos.spec.mjs
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4

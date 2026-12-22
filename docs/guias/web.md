@@ -86,7 +86,8 @@ Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o S
 | `teste_gpu` | `teste_gpu.spec.mjs` |
 | `sombra_teto` | `sombra_teto.spec.mjs` |
 | `mapa_testes` | `mapa_testes.spec.mjs` |
-| `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `dois_dedos.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
+| `dois_dedos` | `dois_dedos.spec.mjs` |
+| `resto` | `abertura.spec.mjs`, `carregamento_sem_engasgo.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
 
 - Spec novo entra sozinho no `resto`; o pesado ganha linha na matriz e entra em `ignorar` do `resto`. O guardião exige todo spec e todo job da matriz nesta tabela.
 - `publicar` não troca o site se ele já serve um commit que descende deste: runs paralelos terminam fora de ordem.
@@ -185,8 +186,7 @@ Fontes: [`sw.js`](../../web/public/sw.js), [`build/service_worker.ts`](../../web
 
 - **Cache por conteúdo:** um cache só (`galapago-web-arquivos`), que atravessa versões, com a chave `arquivo?v=<hash>`. A versão nova baixa só o que mudou, confere cada corpo pelo hash e apaga o que não é dela ao assumir. O three vai num chunk próprio, que não muda entre publicações do jogo.
 - **Cada versão recebe os seus bytes:** a página pede com o hash dela, então a aba antiga nunca lê o dado da nova.
-- **Sob demanda** (`SOB_DEMANDA`): o que só uma qualidade usa (as copas) e os sons ficam fora do precache obrigatório; a página pede e o worker guarda. Numa versão nova só se atualizam se o aparelho já os usava.
-  - Arquivo novo desse tipo entra na lista à mão; fora dela, todo aparelho o baixa na instalação.
+- **Sob demanda** (`SOB_DEMANDA`): as copas (só uma qualidade usa) e os sons ficam fora do precache; a página pede e o worker guarda. Numa versão nova só se atualizam se o aparelho já os usava. Arquivo novo desse tipo entra na lista à mão, senão todo aparelho o baixa na instalação.
 - **Primeira visita:** a copa e os sons descem antes de o worker existir; quando ele assume, a página diz o que usou (`guardarUsados`) e ele guarda a cópia.
 - **Navegação:** rede primeiro, então reabrir com rede traz a versão publicada; sem rede, com erro do servidor ou sem a página inteira em 3,5 s, o `index.html` da versão guardada. ATUALIZAR (`?nova=1`) espera a rede sem esse limite.
 - O worker novo só assume quando as abas antigas fecham: a partida em curso não recarrega à força. Ele não toca no `localStorage`: o save atravessa a troca de versão.
