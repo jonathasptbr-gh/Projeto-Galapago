@@ -56,6 +56,36 @@ function cenario() {
   return { cena, malhas, gpu, fogo, andar };
 }
 
+describe('chamas na troca de janela', () => {
+  it.each([[3, 0], [-2, 4], [0, -3]])('a janela anda (%i, %i): no mesmo quadro as chamas estão nas células que queimam', (dx, dz) => {
+    const cena = new THREE.Scene();
+    const view = criarFogoView(cena);
+    const chamas = cena.getObjectByName('fogo:chamas') as THREE.InstancedMesh;
+    /** As células de mundo com chama desenhada. */
+    const acesas = (): string[] => {
+      const m = new THREE.Matrix4();
+      return Array.from({ length: chamas.count }, (_, i) => {
+        chamas.getMatrixAt(i, m);
+        return `${Math.floor(m.elements[12])},${Math.floor(m.elements[14])}`;
+      }).sort();
+    };
+    const velho = new Fogo(12, 12, [100, 200], 5);
+    const novo = new Fogo(12, 12, [100 + dx, 200 + dz], 5);
+    const queimam = [[5, 5], [6, 5], [5, 7]];
+    for (const [x, z] of queimam) {
+      velho.definirCelula({ x, y: z }, { capim: 1, umidade: 0 });
+      novo.definirCelula({ x: x - dx, y: z - dz }, { capim: 1, umidade: 0 });
+      velho.acender({ x, y: z }, SECO);
+    }
+    view.atualizar(velho, 0, 1 / 60, { x: 105, z: 205 }, () => 0);
+    const esperado = queimam.map(([x, z]) => `${100 + x},${200 + z}`).sort();
+    expect(acesas()).toEqual(esperado);
+    novo.copiarSobreposicaoDe(velho, dx, dz);
+    view.atualizar(novo, 1 / 60, 1 / 60, { x: 105, z: 205 }, () => 0);
+    expect(acesas()).toEqual(esperado);
+  });
+});
+
 describe('flora queimada na GPU (sobe só o que mudou)', () => {
   it('célula parada não sobe de novo; a rebrota lenta sobe de tempo em tempo e devolve a original exata', () => {
     const { malhas, gpu, fogo, andar } = cenario();

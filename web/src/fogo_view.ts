@@ -382,15 +382,17 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         mostrarSeTem(chamas);
         return;
       }
+      // Janela nova: os índices de célula são outros; o chão e as chamas são refeitos já.
+      const trocou = fogo !== fogoChao;
       tChao -= dt;
-      if (fogo !== fogoChao || (fogo.versao !== versaoChao && tChao <= 0)) {
+      if (trocou || (fogo.versao !== versaoChao && tChao <= 0)) {
         tChao = REFRESCO_CHAO_S;
         atualizarChao(fogo, alturaChao);
         versaoChao = fogo.versao;
         fogoChao = fogo;
       }
       tChamas -= dt;
-      if (tChamas <= 0) {
+      if (trocou || tChamas <= 0) {
         escolherChamas(fogo, foco);
         tChamas = REFRESCO_CHAMAS_S;
       }
