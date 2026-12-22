@@ -9,7 +9,7 @@
  * horária vista de fora, a convenção que `makeGeometry` inverte).
  */
 import { misturarHex } from './cor';
-import { sorteio } from './rng';
+import { smoothstep, sorteio } from './rng';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
 export interface MalhaPedra { v: number[]; c: string[]; tri: number }
@@ -23,6 +23,9 @@ export const VARIANTES_PEDRA = 3;
 const COR_TOPO = '#b9b5aa';
 const COR_LADO = '#8f8b84';
 const COR_BASE = '#5f5c5a';
+/** O pé da pedra puxa para a terra em volta, do chão até esta altura (em meias larguras): sem isso ela parece pousada. */
+const COR_PE = '#5a4a37';
+const ALTO_PE = 1.1;
 
 /** Um semiespaço: `n · p ≤ d`. */
 interface Plano { n: V3; d: number }
@@ -82,7 +85,8 @@ function porPedra(out: MalhaPedra, forma: FormaPedra, faces: number, centro: V3,
     const cor = misturarHex(n[1] > 0 ? misturarHex(COR_LADO, COR_TOPO, n[1]) : misturarHex(COR_LADO, COR_BASE, -n[1]), '#7d756a', 0.35 * Math.abs((n[0] * 7.3 + n[2] * 3.1) % 1));
     const fora = sub(mul(soma(soma(pa, pb), pd), 1 / 3), centro);
     out.v.push(...(ponto(cruz(sub(pb, pa), sub(pd, pa)), fora) > 0 ? [...pa, ...pd, ...pb] : [...pa, ...pb, ...pd]));
-    out.c.push(cor, cor, cor);
+    const t = out.v.length - 9;
+    for (let i = 0; i < 3; i++) out.c.push(misturarHex(COR_PE, cor, 0.25 + 0.75 * smoothstep(0, ALTO_PE, out.v[t + i * 3 + 1] / raio)));
     out.tri++;
   });
 }
