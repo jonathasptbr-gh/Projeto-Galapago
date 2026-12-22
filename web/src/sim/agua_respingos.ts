@@ -49,8 +49,14 @@ export class RespingosAgua {
   private readonly baixos = new Float64Array(4);
   private readonly armadas = new Uint8Array(4);
   private readonly validas = new Uint8Array(4);
-  private anterior: { tempo: number; x: number; z: number } | null = null;
-  private movimento: { tempo: number; x: number; z: number } | null = null;
+  /** O quadro anterior (tempo, x, z); tempo NaN = nenhum. */
+  private antT = NaN;
+  private antX = 0;
+  private antZ = 0;
+  /** O último deslocamento real do corpo, de onde sai a velocidade; NaN = nenhum. */
+  private movT = NaN;
+  private movX = 0;
+  private movZ = 0;
   private vx = 0;
   private vz = 0;
   private temVelocidade = false;
@@ -73,32 +79,32 @@ export class RespingosAgua {
 
   atualizar(q: QuadroRespingos, perfil: PerfilRespingos): void {
     if (!Number.isFinite(q.tempo + q.x + q.z)) return;
-    const p = this.anterior;
-    const dt = p ? q.tempo - p.tempo : 0;
-    const d = p ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
-    const salto = !!p && (dt < 0 || dt > 0.25 || d > Math.max(0.8, dt * 6));
-    if (p && dt < 0) this.vidas.fill(0);
+    const tem = !Number.isNaN(this.antT);
+    const dt = tem ? q.tempo - this.antT : 0;
+    const d = tem ? Math.hypot(q.x - this.antX, q.z - this.antZ) : 0;
+    const salto = tem && (dt < 0 || dt > 0.25 || d > Math.max(0.8, dt * 6));
+    if (tem && dt < 0) this.vidas.fill(0);
     this.expirar(q.tempo);
     const teto = Math.max(0, Math.min(MAX_RESPINGOS, Math.floor(perfil.max)));
     this.vidas.fill(0, teto); // Trocar para BAIXA corta também o pool já vivo.
-    const continua = !!p && !salto && q.andando && !q.noAr;
+    const continua = tem && !salto && q.andando && !q.noAr;
     // A sim anda a 60 Hz, mas o desenho pode ter quadros sem passo. Só medir
     // entre deslocamentos reais: dividir pelo dt de um render duplicaria U.
-    if (!continua || !this.movimento || q.tempo - this.movimento.tempo > 0.25) {
-      this.movimento = { tempo: q.tempo, x: q.x, z: q.z };
+    if (!continua || Number.isNaN(this.movT) || q.tempo - this.movT > 0.25) {
+      this.movT = q.tempo; this.movX = q.x; this.movZ = q.z;
       this.vx = this.vz = 0;
       this.temVelocidade = false;
     } else if (d > 1e-8 && dt > 0) {
-      const m = this.movimento, intervalo = q.tempo - m.tempo;
+      const intervalo = q.tempo - this.movT;
       if (intervalo > 0) {
-        const vx = (q.x - m.x) / intervalo, vz = (q.z - m.z) / intervalo;
+        const vx = (q.x - this.movX) / intervalo, vz = (q.z - this.movZ) / intervalo;
         // 144 Hz não divide 60 Hz: o intervalo entre passos oscila. Filtro
         // ponderado pelo intervalo real evita transformar esse alias em força.
         const peso = this.temVelocidade ? 1 - Math.exp(-intervalo / 0.08) : 1;
         this.vx += (vx - this.vx) * peso;
         this.vz += (vz - this.vz) * peso;
         this.temVelocidade = true;
-        m.tempo = q.tempo; m.x = q.x; m.z = q.z;
+        this.movT = q.tempo; this.movX = q.x; this.movZ = q.z;
       }
     }
     const vx = this.vx, vz = this.vz;
@@ -140,7 +146,7 @@ export class RespingosAgua {
         this.distanciaCorpo %= 0.45;
       }
     }
-    this.anterior = { tempo: q.tempo, x: q.x, z: q.z };
+    this.antT = q.tempo; this.antX = q.x; this.antZ = q.z;
   }
 
   private rajada(c: ContatoRespingo, vx: number, vz: number, velocidade: number,

@@ -168,13 +168,15 @@ export interface HistoricoRastro {
   epicentros: readonly EpicentroAgua[];
   anterior: AmostraRastro | null;
   percorrido: number;
+  /** Anéis e esteira do corpo na última amostra (`rastroCriatura`). */
+  contato: { aneis: number; esteira: number };
 }
 export function criarRastroAgua(): HistoricoRastro {
-  return { epicentros: [], anterior: null, percorrido: 0 };
+  return { epicentros: [], anterior: null, percorrido: 0, contato: { aneis: 0, esteira: 0 } };
 }
 
 /** Mede o corpo por posição/tempo; o olhar não fabrica movimento lateral. */
-export function velocidadeRelativaRastro(h: HistoricoRastro, a: AmostraRastro): [number, number] {
+function velocidadeRelativaRastro(h: HistoricoRastro, a: AmostraRastro): [number, number] {
   const p = h.anterior, dt = p ? a.tempo - p.tempo : 0;
   if (!p || dt <= 0) return [0, 0];
   return [(a.x - p.x) / dt - ((p.correnteX ?? 0) + (a.correnteX ?? 0)) * 0.5,
@@ -215,7 +217,8 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
   if (molhado && !voltou && !salto && (a.acao || (p !== null && !eraMolhado))) {
     epicentros.push({ x: a.x, z: a.z, t0: a.tempo, forca: contato.aneis, tipo: 'acao', dx: 0, dz: 0 });
   }
-  return { epicentros: epicentros.slice(-MAX_EPICENTROS_AGUA), anterior: { ...a }, percorrido };
+  if (epicentros.length > MAX_EPICENTROS_AGUA) epicentros.splice(0, epicentros.length - MAX_EPICENTROS_AGUA);
+  return { epicentros, anterior: { ...a }, percorrido, contato };
 }
 
 /** Envelope estilizado, não dispersão Kelvin física. Cada emissão é circular;

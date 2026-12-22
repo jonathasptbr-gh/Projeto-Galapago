@@ -34,8 +34,8 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, rastroCriatura,
-  velocidadeCorrenteza, velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
+import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
+  velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { encontroRioLago, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { beiraComReflexo } from './sim/beira_reflexo';
@@ -1506,11 +1506,9 @@ function atualizarFluidez(): void {
     // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
     const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
     const [correnteX, correnteZ] = correnteVisualEm(x, z);
-    const amostra = { x, z, tempo: time, profundidade, correnteX, correnteZ,
-      dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao };
-    const relativa = velocidadeRelativaRastro(historicoAgua, amostra);
-    const r = rastroCriatura(profundidade, Math.hypot(...relativa));
-    historicoAgua = avancarRastroAgua(historicoAgua, amostra);
+    historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: time, profundidade, correnteX, correnteZ,
+      dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
+    const r = historicoAgua.contato;
     atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
     const pes = patasDoLobo();
