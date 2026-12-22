@@ -129,7 +129,7 @@ if (process.env.METRICAS === '1') {
 }
 if (resumo) {
   console.log = logOriginal;
-  const assuntos = /^(CI do HEAD|site serve|deploy do Pages|credencial|runs concluídos|CI: |métricas)/;
+  const assuntos = /^(CI do HEAD|site serve|(último )?deploy do Pages|credencial|runs concluídos|CI: |métricas)/;
   for (const l of capturado.filter((x) => assuntos.test(x))) logOriginal('  ' + l);
 }
 EOF
