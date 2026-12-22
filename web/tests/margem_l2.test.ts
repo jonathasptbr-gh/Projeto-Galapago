@@ -181,7 +181,11 @@ describe('L2 — o que boia e os molhos de junco', () => {
 
   it('o nenúfar continua deitado no nível (sem regressão do tipo)', () => {
     const lista = plantas(AREAS[0]).filter((p) => p.tipo === 'nenufar');
-    for (const c of cartoesDaBeira(lista)) {
+    // Medido: 36 nenúfares no lago da área, um cartão cada.
+    expect(lista.length).toBeGreaterThan(20);
+    const cartoes = cartoesDaBeira(lista);
+    expect(cartoes.length).toBeGreaterThanOrEqual(lista.length);
+    for (const c of cartoes) {
       expect([CARTAO_NENUFAR, CARTAO_NENUFAR_FLOR]).toContain(c.tipo);
       expect(Number.isFinite(c.nivel)).toBe(true);
     }
