@@ -101,6 +101,8 @@ describe('cena — montagem por chunk (L4)', () => {
     const { cena } = await cenaDoBoot();
     const viz = leste();
     const fonte = { mapa: viz.mapa, vegetacao: viz.vegetacao };
+    // Os dois prontos antes da troca: já vêm do caso anterior, ou são montados aqui (o caso roda sozinho).
+    for (const [cx, cz] of [[5, 1], [5, 2]] as const) if (!cena.chunkMontado(cx, cz)) cena.montarChunkJa(cx, cz, fonte);
     for (const [cx, cz] of chunksDeOrigem(16, 0)) cena.garantirChunk(cx, cz, fonte);
     const prep = cena.preparar(viz.mapa, viz.mundo, { vegetacao: viz.vegetacao, gramaChunks: [] });
     expect(prep.janelaPronta).toBe(false);
