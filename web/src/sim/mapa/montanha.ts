@@ -11,7 +11,7 @@
  */
 
 import { baciaEm, sitioBacia, PASSO_BACIA } from './bacia';
-import { sal } from './campo';
+import { SERRA_DO_CLIMA, sal } from './campo';
 import { clamp01, hash2, ruidoValor, smoothstep, fbm } from './ruido';
 
 /** A opção MONTANHA. Muda chão e água: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor. */
@@ -268,10 +268,6 @@ export function pesoDaMontanha(x: number, z: number, semente: number): number {
   return 1 - smoothstep(RIO_DE_MONTANHA[0], RIO_DE_MONTANHA[1], Math.hypot(x - m.x, z - m.z));
 }
 
-/** Altura (u) do chão em que a serra começa e em que ela toma tudo, na montanha. */
-export const SERRA_DA_MONTANHA: readonly [number, number] = [15, 26];
-/** Inclinação (graus) em que a rocha começa a aparecer e em que ela toma o chão. */
-const ROCHA_INCLINADA: readonly [number, number] = [22, 31];
 /** Altura (u) do chão a partir da qual nenhuma árvore nasce na montanha. */
 export const LINHA_ARVORE_MONTANHA = 24;
 
@@ -286,14 +282,10 @@ export function encostaSemPlanta(x: number, z: number, semente: number, chao: (x
 
 /**
  * A altitude de bioma (com o ruído de borda, `bordaH` de `campo`) na montanha:
- * quem decide a serra ali é a altura e a inclinação do chão, não a elevação do
- * ruído de base, que não conhece o maciço. Fora dela (`peso` 0) devolve `bordaH`.
- * `ruido` é o ruído de borda já somado em `bordaH`: a linha da serra não fica reta.
+ * quem decide a serra ali é a cobertura do chão (`serra`, 0..1, de
+ * `cobertura_montanha.serraDaCobertura`), não a elevação do ruído de base, que
+ * não conhece o maciço. Fora dela (`peso` 0) devolve `bordaH`.
  */
-export function bordaDaMontanha(bordaH: number, ruido: number, peso: number, altura: number, graus: number): number {
-  if (peso <= 0) return bordaH;
-  const sobe = 0.32 + 0.16 * clamp01(altura / SERRA_DA_MONTANHA[0])
-    + 0.18 * clamp01((altura - SERRA_DA_MONTANHA[0]) / (SERRA_DA_MONTANHA[1] - SERRA_DA_MONTANHA[0])) + 3 * ruido;
-  const rocha = 0.45 + 0.21 * smoothstep(ROCHA_INCLINADA[0], ROCHA_INCLINADA[1], graus) + ruido;
-  return bordaH + peso * (Math.max(sobe, rocha) - bordaH);
+export function bordaDaMontanha(bordaH: number, peso: number, serra: number): number {
+  return peso > 0 ? bordaH + peso * (SERRA_DO_CLIMA[0] - 0.02 + (SERRA_DO_CLIMA[1] - SERRA_DO_CLIMA[0] + 0.04) * serra - bordaH) : bordaH;
 }

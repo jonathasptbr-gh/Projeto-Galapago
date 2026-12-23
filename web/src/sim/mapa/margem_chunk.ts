@@ -12,22 +12,18 @@
 import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo, margemVivaDoRelevo } from './relevo';
 import { fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
-import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
-import { alturaEm } from '../niveis';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
 import { RECUO_MAX, inclinacaoEm, ondaDaBeira, receitaDaBeira } from '../beira_viva';
 import { clamp, clamp01 } from '../rng';
 import { TAMANHO_CHUNK } from './campo';
 import type { MemoChunks } from './regiao';
-import { gerarChunkRelevo, regiaoDosPesos, type ChunkRelevo } from './relevo_chunk';
+import { chaoDoChunk, gerarChunkRelevo, regiaoDosPesos, type ChunkRelevo } from './relevo_chunk';
 import type { MapaGerado } from './janela';
 import {
   FAIXA_AGUA,
-  contribuicao,
   pesoAguaEditavel,
   raioSoltura,
   seloTocaArea,
-  type CampoEditavel,
   type EdicaoRelevo,
 } from './edicao_relevo';
 
@@ -79,27 +75,6 @@ export function relevoDoChunkComRegiao(
     ...(pesos ? { pesos } : {}),
   });
   return relevo;
-}
-
-/**
- * B14: altura do chão do chunk em coordenada de mundo, também fora do campo
- * (o halo da margem e a inclinação da beira na divisa). Fora do campo, o
- * procedural MAIS os selos do campo (cratera/aterro), somados na mesma ordem
- * e em Float32 como `aplicarEdicoes`: o vizinho, que tem o ponto no próprio
- * campo, lê o mesmo valor. Sem selo é o `alturaChao` de sempre.
- */
-export function chaoDoChunk(c: ChunkRelevo): (x: number, z: number) => number {
-  const selos = (c.campo as CampoEditavel).selos ?? [];
-  if (!selos.length) return (x, z) => alturaChao(c.campo, x, z, c.semente);
-  return (x, z) => {
-    if (dentroDoCampo(c.campo, x, z)) return alturaEm(c.campo, x, z);
-    let h = Math.fround(alturaJogoEm(x, z, c.semente));
-    for (const e of selos) {
-      const d = contribuicao(e, x, z);
-      if (d !== 0) h = Math.fround(h + d);
-    }
-    return h;
-  };
 }
 
 /**
