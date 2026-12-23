@@ -326,7 +326,7 @@ Só com **MONTANHA** ligada. `margemDaMontanha` diz, em cada ponto, quanto ele �
 | suave | lago parado, rio plano com gramado e, de trecho em trecho, a margem de pedra | cascalho, por onde se chega à água |
 | comum | platô com lago, baixo e plano | terra, lama e areia, como no resto do mapa |
 
-- **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa.
+- **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa, e não fazem espuma. As pedras comuns da beira não nascem ali, fora o anel da nascente; a moita da beira também não.
 - **Rochas no meio da água:** ocasionais, mais comuns na corrente. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
 - **Travessias** (`travessiasDaMontanha`): de 2 a 5 pedras de topo chato em linha, com vãos de até `VAO_PASSO`, que qualquer fase pula. O dado traz as pedras em ordem e as duas margens; ela ainda não fica em pé nelas.
 
