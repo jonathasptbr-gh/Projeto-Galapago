@@ -98,6 +98,8 @@ import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
 import { malhasDePedra } from './sim/pedra_malha';
+import { aplicarRochaDaMontanha, ehRochaPintada } from './rocha_montanha_view';
+import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
 import { URZE, malhasDeUrze } from './sim/urze';
 import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimples } from './copa_sombra_simples';
@@ -501,6 +503,8 @@ export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
   /** R37: a casca da bétula caída (as outras caídas usam a `casca`). */
   cascaBetulaCaida: THREE.MeshLambertMaterial;
+  /** MA4c: as rochas grandes da montanha, pintadas como o paredão (só com ela ligada). */
+  rochaMontanha?: THREE.MeshLambertMaterial;
   /** L5: a casca do tronco das árvores, com a curva da beira. */
   cascaArvore: THREE.MeshLambertMaterial;
   /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
@@ -591,6 +595,15 @@ export interface SistemaFlora {
   descartar(): void;
 }
 
+/** MA4c: o material da rocha grande: parado no vento, com a neve por cima da pintura (na âncora de cor, o último remendo roda primeiro). */
+export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao']): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat.name = 'rocha-montanha';
+  aplicarNeveNoObjeto(mat, chao, superficieJson);
+  aplicarRochaDaMontanha(mat, chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0]);
+  return mat;
+}
+
 /**
  * Materiais da cena antiga, na mesma ordem de patches do construtor dela
  * (removido com o mundo antigo em 2026-12-02): vento → neve (casca) /
@@ -603,6 +616,8 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   // V3b: as copas, os troncos das árvores e os frutos também leem a brisa e o
   // vento forte em ondas, rígidos (`sim/vento_copa`).
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
+  // MA4c: a rocha grande da montanha, pintada como o paredão.
+  const rochas = MONTANHA.ligada ? { rochaMontanha: criarRochaDaMontanha(opcoes.chao) } : {};
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
@@ -703,7 +718,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
       sombraT3: criarSombraT3(uT3, folhas),
     };
   });
-  return { casca, cascaArvore, cascaBetulaCaida, copas, subBosque, samambaia, taboa, f2, copaCaida, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
+  return { casca, ...rochas, cascaArvore, cascaBetulaCaida, copas, subBosque, samambaia, taboa, f2, copaCaida, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
 }
 
 /**
@@ -791,6 +806,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'copa_caida') return materiais.copaCaida;
   if (tipo === 'tronco_caido' && troncoDaCaida(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
   if (tipo === 'urze') return materiais.f2.baixo;
+  if (tipo === 'rocha' && materiais.rochaMontanha && ehRochaPintada(nome)) return materiais.rochaMontanha;
   return materiais.casca;
 }
 
