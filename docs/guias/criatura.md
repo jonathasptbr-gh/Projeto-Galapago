@@ -215,7 +215,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Batida** num bicho: uma por traço, mesmo que ele ande e o dedo continue na tela.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts` e `cb6_rota.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts` e `saida_rota.test.ts`.
 
 **Armadilhas:**
 
