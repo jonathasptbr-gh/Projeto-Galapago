@@ -39,7 +39,8 @@ const MEIA_LARGURA_MUNDO = LIMITE_COORDENADA;
 const ORIGEM_MINIMA = -MEIA_LARGURA_MUNDO;
 const ORIGEM_MAXIMA_X = MEIA_LARGURA_MUNDO - LARGURA_JANELA;
 const ORIGEM_MAXIMA_Z = MEIA_LARGURA_MUNDO - ALTURA_JANELA;
-const PASSOS_POR_EIXO = 8;
+/** Só o salto (TELEPORTE) passa de um passo; o teto (16 km) é o de sanidade, para um salto longe trocar de janela uma vez só (DO1). */
+const PASSOS_POR_EIXO = 1024;
 
 /**
  * A origem que a janela de canto pedido de fato usa (limitada ao mundo), sem
@@ -68,7 +69,7 @@ export interface DeslizeJanela {
 /**
  * A REGRA DO STREAMING, pura: dada a origem da janela e a posição LOCAL do
  * jogador (em células), devolve o próximo canto e o deslocamento, andando um
- * chunk por vez e no máximo 8 passos por eixo. É esta função que `atualizar`
+ * chunk por vez até o jogador caber. É esta função que `atualizar`
  * aplica e que a pré-construção usa para prever a janela seguinte — as duas
  * não podem divergir, então existe uma só.
  */
