@@ -220,8 +220,10 @@ export function gerarChunkRelevo(
         const t = terraDeCratera(crs, ox + ix / r, oz + iz / r);
         if (t <= 0) continue;
         const k = (iz * lado + ix) * 4;
-        for (let c = 0; c < 4; c++) p[c] = (pesos[k + c] / 255) * (1 - t) + (c === 0 ? t : 0);
-        pesos.set(pesosEmBytes(p), k);
+        // A soma do vértice (`SOMA_NA_MONTANHA`) diz quanto ele é montanha: a cratera não a muda.
+        const soma = pesos[k] + pesos[k + 1] + pesos[k + 2] + pesos[k + 3];
+        for (let c = 0; c < 4; c++) p[c] = (pesos[k + c] / soma) * (1 - t) + (c === 0 ? t : 0);
+        pesosEmBytes(p).forEach((b, c) => { pesos[k + c] = Math.round((b * soma) / 255); });
       }
     }
   }

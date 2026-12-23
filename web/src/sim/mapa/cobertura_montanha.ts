@@ -2,8 +2,8 @@
  * MA3: o que cobre o chão da montanha — grama, terra, pedra solta ou rocha
  * viva — em qualquer ponto, por uma regra só e contínua: a altura, a
  * inclinação, a água por perto, o abrigo da dobra do morro e o ruído do lugar.
- * O bioma (`habitat`), a cor do chão (`relevo_chunk`), a grama (`grama_chunk`),
- * a flora e o chão de pedras leem daqui, e por isso concordam.
+ * O bioma (`habitat`), e por ele a flora, a cor do chão (`relevo_chunk`) e a
+ * grama (`grama_chunk`) leem daqui, e por isso concordam.
  *
  * Puro em `(x, z, semente)` e no chão dado; com a opção desligada ou fora da
  * montanha, `peso` é 0 e nada muda.
@@ -28,8 +28,8 @@ export interface CoberturaMontanha {
 /** Altura (u) em que a vegetação começa a rarear e em que ela já quase acabou. */
 const RAREIA: readonly [number, number] = [9, 112];
 /** Quanto do chão manso fica sem grama embaixo e no alto (0..1), e o expoente da subida entre os dois. */
-const FALTA: readonly [number, number] = [-0.04, 0.93];
-const FALTA_CURVA = 1.3;
+const FALTA: readonly [number, number] = [-0.22, 0.93];
+const FALTA_CURVA = 0.95;
 /** Meia largura da passagem entre a mancha de grama e o chão nu. */
 const FRANJA = 0.2;
 /** Quanto a beira d'água e a dobra abrigada devolvem de grama, e a crista exposta tira. */

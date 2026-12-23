@@ -39,6 +39,7 @@ import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, moitasDaMataDoRelevo } from './relevo';
 import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira } from './beira_plantas';
+import { chaoDoChunk } from './relevo_chunk';
 import { campoGramaAlta } from './grama_alta';
 import { coberturaDaMontanha, porteDaGrama, tomDoAlto } from './cobertura_montanha';
 import { MONTANHA, pesoDaMontanha } from './montanha';
@@ -243,16 +244,16 @@ export function crescerDaGramaNaArea(
   semente: number,
 ): CrescerDaGrama {
   const grade = gradeDaMargem(x0, z0, largura, altura, semente);
-  const alta = alturaDaGrama(semente);
-  if (!grade) return { crescer: alta, lidos: () => 0 };
+  const alta = campoGramaAlta(semente), altura1 = alturaDaGrama(alta, semente);
+  if (!grade) return { crescer: (x, z) => altura1(1, x, z), lidos: () => 0 };
   return {
     crescer: (x, z) => {
       // Longe da beira só a grama alta (R27) muda o fator, com ou sem água na área.
-      if (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8) return alta(x, z);
+      if (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8) return altura1(1, x, z);
       grade.alocar();
       const k = grade.margem.crescer(x, z);
       // A busca da beira (`temBeira`) pode varrer a área: só quando a resposta depende dela.
-      return comGramaAlta(k === 1 || !grade.temBeira() ? 1 : k, alta, x, z);
+      return altura1(k === 1 || !grade.temBeira() ? 1 : k, x, z);
     },
     lidos: grade.lidos,
   };
@@ -263,10 +264,16 @@ function comGramaAlta(margem: number, alta: (x: number, z: number) => number, x:
   return margem < 1 ? margem : Math.max(margem, alta(x, z));
 }
 
-/** R27 e MA3: quantas vezes a grama cresce longe da água: as manchas altas, e na montanha a altura que cai morro acima. */
-function alturaDaGrama(semente: number): (x: number, z: number) => number {
-  const alta = campoGramaAlta(semente);
-  return MONTANHA.ligada ? (x, z) => alta(x, z) * porteDaGrama(x, z, semente) : alta;
+/** Abaixo deste fator não há grama (margem aberta): quem lê a altura da grama conta com isso, e o capim do alto não passa dele. */
+const GRAMA_MIN = 0.45;
+
+/** R27 e MA3: quantas vezes a grama cresce no ponto, dado o fator da margem: com as manchas altas, e na montanha mais curta morro acima. */
+function alturaDaGrama(alta: (x: number, z: number) => number, semente: number): (margem: number, x: number, z: number) => number {
+  if (!MONTANHA.ligada) return (margem, x, z) => comGramaAlta(margem, alta, x, z);
+  return (margem, x, z) => {
+    const k = comGramaAlta(margem, alta, x, z);
+    return k <= GRAMA_MIN ? k : Math.max(GRAMA_MIN, k * porteDaGrama(x, z, semente));
+  };
 }
 
 /** Cobertura de grama em que os fios começam a sumir e em que o tapete é cheio, e quanto o ruído miúdo (u) a parte em tufos soltos. */
@@ -635,13 +642,15 @@ export function celulasComGramaNaAgua(
  * O lote de uma região inteira, na densidade de projeto (sem teto por janela):
  * a água rasa do gramado recebe grama (R1, os fios que entram nela), o plantio
  * nasce em `alturaChao` e a margem da água encolhe, deita e cresce os fios.
- * `beira`: os cartões de junco e ciperácea, se houver.
+ * `beira`: os cartões de junco e ciperácea, se houver. `chaoExato`: o chão que
+ * vale também fora da região (a inclinação na borda), se `alturaChao` não valer.
  */
 export function gramaDaRegiao(
   regiao: MapaGerado,
   semente: number,
   alturaChao: (x: number, z: number) => number,
   beira?: readonly CartaoBeira[],
+  chaoExato = alturaChao,
 ): LoteGrama {
   const campos = prepararCamposGrama(celulasComGramaNaAgua(regiao.celulas, regiao.origem, semente), {
     origem: regiao.origem,
@@ -649,14 +658,14 @@ export function gramaDaRegiao(
     niveis: regiao.alturas,
   });
   const margem = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
-  const alta = alturaDaGrama(semente), monte = gramaNaMontanha(regiao, semente, alturaChao);
+  const altura1 = alturaDaGrama(campoGramaAlta(semente), semente), monte = gramaNaMontanha(regiao, semente, chaoExato);
   return instanciarGrama(campos, superficieJson, {
     beira,
     alturaChao,
     pertoDaAgua: monte ? (x, z) => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto,
     deitarNaAgua: margem?.deitar,
     // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
-    crescerNaAgua: margem ? (x, z) => comGramaAlta(margem.crescer(x, z), alta, x, z) : alta,
+    crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),
     gastarNaAgua: margem?.gastar,
   });
 }
@@ -732,7 +741,7 @@ export function gramaDosChunks(
   const plantas = longe.filter((p) => p.x >= areaBeira[0] && p.x < areaBeira[2] && p.z >= areaBeira[1] && p.z < areaBeira[3]);
   // FL1c: e as moitas de esconder do meio da mata (os mesmos cartões da moita da beira).
   const cartoesBeira = cartoesDaBeira([...plantas, ...moitasDaMataDoRelevo(...areaBeira, semente)]);
-  const lote = gramaDaRegiao(regiao, semente, (x, z) => alturaChaoGrampeada(campoRelevo, x, z), cartoesBeira);
+  const lote = gramaDaRegiao(regiao, semente, (x, z) => alturaChaoGrampeada(campoRelevo, x, z), cartoesBeira, chaoDoChunk({ campo: campoRelevo, semente }));
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.
   // Só as que tocam os chunks pedidos (o teste roda por instância).
   const crs = ((relevo as CampoEditavel | undefined)?.crateras ?? []).filter((e) =>

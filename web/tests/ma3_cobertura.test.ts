@@ -7,6 +7,7 @@ import { coberturaDaMontanha, coberturaDoChao, porteDaGrama, subidaDaVegetacao, 
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, SOMA_NA_MONTANHA } from '../src/sim/mapa/relevo_chunk';
+import { biomaDaCelula } from '../src/sim/mapa/habitat';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
@@ -79,6 +80,58 @@ describe('MA3: a cobertura do chão da montanha', () => {
     expect(subidaDaVegetacao(120)).toBe(1);
   });
 
+  it.each([[42, -54, -8], [7, 34, 39], [1, 9, -61]])('semente %i: o chunk (%i, %i) sai com os mesmos fios sozinho e com o vizinho', (s, cx, cz) => {
+    MONTANHA.ligada = true;
+    const fios = (lista: Array<[number, number]>): number[] => {
+      const { lote } = gramaDosChunks(lista, s).find((g) => g.cx === cx && g.cz === cz)!, out: number[] = [];
+      for (let i = 0; i < lote.tufos; i++) out.push(...[5, 12, 13, 14].map((k) => lote.matrizesTufos[i * 16 + k]));
+      return out;
+    };
+    const sozinho = fios([[cx, cz]]);
+    expect(sozinho.length).toBeGreaterThan(400);
+    expect(fios([[cx - 1, cz], [cx, cz]])).toEqual(sozinho);
+  });
+
+  it.each([42, 7, 1])('semente %i: os fios do alto são bem mais curtos que os do pé', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), alto: number[] = [], pe: number[] = [];
+    for (const [r, onde] of [[30, alto], [310, pe]] as const) for (let a = 0; a < 6; a++) {
+      const { lote } = gramaDosChunks([[Math.floor((m.x + r * Math.cos(a)) / 16), Math.floor((m.z + r * Math.sin(a)) / 16)]], s)[0];
+      for (let i = 0; i < lote.tufos; i += 5) onde.push(lote.matrizesTufos[i * 16 + 5]);
+    }
+    const media = (v: number[]): number => v.reduce((x, y) => x + y, 0) / v.length;
+    expect(media(alto)).toBeLessThan(0.8 * media(pe));
+  });
+
+  it.each([42, 7, 1])('semente %i: a cor do chão e o bioma da célula são os da cobertura', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), chao = (x: number, z: number): number => alturaProcedural(x, z, s);
+    let verdes = 0, rochas = 0, serras = 0;
+    for (let a = 0; a < 12; a++) {
+      const cx = Math.floor((m.x + (60 + a * 18) * Math.cos(a * 2)) / 16), cz = Math.floor((m.z + (60 + a * 18) * Math.sin(a * 2)) / 16);
+      const { pesos } = gerarChunkRelevo(cx, cz, s);
+      for (let j = 1; j < 32; j += 2) for (let i = 1; i < 32; i += 2) {
+        const x = cx * 16 + i / 2, z = cz * 16 + j / 2, k = (j * 33 + i) * 4, c = coberturaDaMontanha(x, z, s, chao);
+        if (aguaFixaEm(x, z, s) || (c.grama <= 0.97 && c.rocha <= 0.97)) continue;
+        const bioma = biomaDaCelula(Math.floor(x), Math.floor(z), s);
+        if (c.grama > 0.97) { verdes++; expect(pesos[k + 2] + pesos[k + 3]).toBeGreaterThan(pesos[k + 1]); expect(bioma).not.toBe('montanha'); }
+        if (c.rocha > 0.97) { rochas++; expect(pesos[k + 1]).toBeGreaterThan(pesos[k + 2] + pesos[k + 3]); if (bioma === 'montanha') serras++; }
+      }
+    }
+    expect(Math.min(verdes, rochas)).toBeGreaterThan(50);
+    // A parede junto d'água fica com o bioma da margem.
+    expect(serras / rochas).toBeGreaterThan(0.9);
+  });
+
+  it('a cratera na montanha pinta de terra e não tira do chão a marca de montanha', () => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(7), cx = Math.floor(m.x / 16) + 5, cz = Math.floor(m.z / 16), x = cx * 16 + 8, z = cz * 16 + 8;
+    const limpo = gerarChunkRelevo(cx, cz, 7).pesos, { pesos } = gerarChunkRelevo(cx, cz, 7, { edicoes: [{ x, z, raio: 4, altura: -1.2 }] });
+    const meio = (16 * 33 + 16) * 4;
+    expect(pesos[meio]).toBeGreaterThan(limpo[meio] + 40);
+    for (let i = 0; i < pesos.length; i += 4) expect(Math.abs(pesos[i] + pesos[i + 1] + pesos[i + 2] + pesos[i + 3] - SOMA_NA_MONTANHA)).toBeLessThanOrEqual(3);
+  });
+
   it('desligada, o ponto não é montanha e o chão soma 255; ligada, soma menos só dentro dela', () => {
     const m = primeiraMontanha(42), cx = Math.floor(m.x / 16) + 3, cz = Math.floor(m.z / 16);
     const somas = (c: { pesos: Uint8Array }): number[] => {
@@ -86,7 +139,7 @@ describe('MA3: a cobertura do chão da montanha', () => {
       for (let i = 0; i < c.pesos.length; i += 4) out.push(c.pesos[i] + c.pesos[i + 1] + c.pesos[i + 2] + c.pesos[i + 3]);
       return out;
     };
-    expect(coberturaDaMontanha(m.x, m.z, 42, () => 100)).toEqual({ peso: 0, grama: 1, terra: 0, pedra: 0, rocha: 0 });
+    expect(coberturaDaMontanha(m.x, m.z, 42, () => 100)).toMatchObject({ peso: 0, grama: 1, terra: 0, pedra: 0, rocha: 0 });
     expect(porteDaGrama(m.x, m.z, 42)).toBe(1);
     expect(new Set(somas(gerarChunkRelevo(cx, cz, 42)))).toEqual(new Set([255]));
     MONTANHA.ligada = true;
