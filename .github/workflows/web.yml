@@ -159,8 +159,8 @@ jobs:
           if-no-files-found: error
 
   # Os e2e repartidos pelo tempo de cada teste (tools/e2e_partes.mjs), todos sobre o
-  # mesmo build: teste novo entra sozinho na parte mais leve. Com o gate e a suíte
-  # são 10 jobs por run, metade dos 20 que a conta roda ao mesmo tempo.
+  # mesmo build: teste novo entra sozinho na parte mais leve. São 8, mais os 2
+  # da suíte: dois runs juntos cabem nos 20 jobs que a conta roda ao mesmo tempo.
   e2e:
     needs: build
     name: e2e (${{ matrix.parte }})
@@ -169,7 +169,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7]
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4

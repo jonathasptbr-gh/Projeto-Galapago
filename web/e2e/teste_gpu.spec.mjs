@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 // o quadro de antes e o de depois são do mesmo instante. Com o relógio virtual os
 // tempos medidos são 0 (o `performance.now` não anda dentro do quadro): esta prova
 // confere sequência, restauração e imagem, não números.
-// Três testes, cada um com o jogo aberto do zero: no CI eles se repartem entre os jobs.
+// Cada teste vem com o jogo aberto do zero: no CI eles se repartem entre os jobs.
 let errors, antes, tocar;
 
 test.beforeEach(async ({ page }) => {
@@ -120,12 +120,12 @@ test('TESTE DE GPU: o botão abre o teste e cancela; tudo volta (0 bytes de dife
   expect(depois.dif).toBe(0);
 });
 
-// Todas as etapas, metade em cada teste: uma sim, uma não, na ordem do jogo.
-for (const metade of [0, 1]) test(`TESTE DE GPU: a metade ${metade + 1} das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)`, async ({ page }) => {
+// Todas as etapas, um terço em cada teste: uma a cada três, na ordem do jogo.
+for (const terco of [0, 1, 2]) test(`TESTE DE GPU: o terço ${terco + 1} das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)`, async ({ page }) => {
   // As etapas são as que o jogo pôs na fila (`etapasDoJogo`, pelo perfil e pela
   // cena): etapa nova não mexe aqui. A prova é que cada uma roda, sai no
   // resultado e devolve o jogo como estava.
-  const { total, todas, etapas } = await page.evaluate((metade) => {
+  const { total, todas, etapas } = await page.evaluate((terco) => {
     const g = window.__GALAPAGO__;
     // A fila inteira, lida sem rodar nenhuma etapa.
     g.testeGpu.iniciar();
@@ -138,10 +138,10 @@ for (const metade of [0, 1]) test(`TESTE DE GPU: a metade ${metade + 1} das etap
       aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0,
       // 2 blocos (referência, etapa) de 1 quadro: o CI desenha ~1–2 s por quadro.
       intercalado: { blocos: 2, quadros: 1, descartar: 0 },
-    }, todas.filter((_, i) => i % 2 === metade));
+    }, todas.filter((_, i) => i % 3 === terco));
     return { total: g.testeGpu.teste.progresso.total, todas, etapas: ids() };
-  }, metade);
-  expect(etapas).toEqual(todas.filter((_, i) => i % 2 === metade));
+  }, terco);
+  expect(etapas).toEqual(todas.filter((_, i) => i % 3 === terco));
   // Uma de cada parte da lista; com céu limpo, as das poças ficam de fora.
   expect(todas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'dpr-1', 'dpr-1.5']));
   expect(todas).not.toContain('agua-caustica-nova');
