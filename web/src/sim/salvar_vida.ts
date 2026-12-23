@@ -54,6 +54,8 @@ export interface PosicaoSalva {
   z: number;
   olharX: number;
   olharZ: number;
+  /** A versão do gerador do chão em que ela estava (save antigo não tem): noutra, ela volta no chão firme mais perto. */
+  gerador?: number;
 }
 
 export interface VidaSalva {
@@ -100,7 +102,7 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
   const p = bruto.posicao;
   const posicao: PosicaoSalva | null =
     ehRegistro(p) && finito(p.semente) && finito(p.origemX) && finito(p.origemZ) && finito(p.x) && finito(p.z) && finito(p.olharX) && finito(p.olharZ)
-      ? { semente: p.semente, origemX: p.origemX, origemZ: p.origemZ, x: p.x, z: p.z, olharX: p.olharX, olharZ: p.olharZ }
+      ? { semente: p.semente, origemX: p.origemX, origemZ: p.origemZ, x: p.x, z: p.z, olharX: p.olharX, olharZ: p.olharZ, ...(finito(p.gerador) ? { gerador: p.gerador } : {}) }
       : null;
   const recusas: Record<string, number> = {};
   if (ehRegistro(s.recusas)) for (const [k, g] of Object.entries(s.recusas)) if (finito(g)) recusas[k] = g;

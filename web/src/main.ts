@@ -71,7 +71,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
-import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
+import { encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { PedrasSoltasView } from './chao_pedras_view';
@@ -79,14 +79,14 @@ import { PedrasSoltasView } from './chao_pedras_view';
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
 import { lugaresDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
-import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
+
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, SEM_OCLUSAO_PADRAO, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -257,6 +257,8 @@ import { criarSobrevivencia } from './sobrevivencia';
 import { apagarVidaGuardada, haVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
 import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_save';
 import { posicaoNaJanela, type VidaSalva } from './sim/salvar_vida';
+import { chaoFirmePerto } from './sim/chao_firme';
+import { noPeDaFormacao } from './sim/mapa/formacoes_montanha';
 import { criarTomDaBarra } from './barra_tom';
 import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
 import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
@@ -306,12 +308,7 @@ else if (ENSAIO) {
   apagarChavesAposentadas();
   aplicarTestesIniciais(location.search);
 }
-/**
- * M0, RT8 e B60: com a MONTANHA, o RELEVO NOVO, a MARGEM SEGUE O CHÃO ou a MARGEM FIRME ligados o chão é outro; as crateras e a vida salvas são do
- * mundo de sempre, então nada é lido, gravado nem apagado. É o valor do boot: o
- * clique que troca a opção ainda grava a página que está saindo.
- */
-const SAVE_INTOCADO = MONTANHA.ligada || RELEVO_NOVO.ligada || MARGEM_NO_CHAO.ligada || MARGEM_FIRME.ligada;
+
 /** Com o jogo em duas abas, só a última em que se jogou grava. */
 const donoDoSave = criarDonoDoSave(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 recarregarAoVoltar(donoDoSave, () => location.reload());
@@ -443,7 +440,7 @@ const sobrevivencia = criarSobrevivencia({
   },
   aoMorrer: () => {
     procuraLugar.parar();
-    if (!SAVE_INTOCADO && !donoDoSave.perdeu()) apagarVidaGuardada();
+    if (!donoDoSave.perdeu()) apagarVidaGuardada();
     // Recarregar com a tela de morte à vista já recomeça na origem da semente.
     history.replaceState(null, '', urlDoRecomeco(location.href));
   },
@@ -461,7 +458,7 @@ let vidaGuardada: VidaSalva | null = null;
 let vidaEmEspera = false;
 /** Toma a posse do save e lê a vida: ao entrar no mundo, depois da abertura (outra aba pode ter jogado enquanto isso). */
 function abrirVidaGuardada(): void {
-  if (ENSAIO || SAVE_INTOCADO) return;
+  if (ENSAIO) return;
   donoDoSave.assumir();
   vidaEmEspera = !sobrevivencia.ligada();
   if (vidaEmEspera) return;
@@ -1365,7 +1362,6 @@ const alturasDaCamera = {
 /** MA4: na montanha o raio passa da beira da janela, e lá não há relevo desenhado que tape (nem altura barata). */
 const SEM_CHAO = -1e6;
 function naoSeDesenha(x: number, z: number): boolean {
-  if (!MONTANHA.ligada) return false;
   const [ox, oz] = mapaJanela!.origem;
   return x < ox || z < oz || x > ox + LARGURA_JANELA || z > oz + ALTURA_JANELA;
 }
@@ -1393,12 +1389,11 @@ const pitchOclusao = new PitchSemOclusaoMemo();
 let silhueta: SilhuetaDoLobo | null = null;
 const focoOclusao = { x: 0, y: 0, z: 0 };
 /** As opções do raio pela distância da câmera; o mesmo objeto enquanto ela não muda (a memória do raio o compara). */
-let semOclusao: OpcoesSemOclusao = SEM_OCLUSAO_PADRAO;
+let semOclusao: OpcoesSemOclusao = SEM_OCLUSAO_MONTANHA;
 function semOclusaoDaqui(): OpcoesSemOclusao {
   const distancia = rig.camera.olho;
-  const base = MONTANHA.ligada ? SEM_OCLUSAO_MONTANHA : SEM_OCLUSAO_PADRAO;
-  if (distancia === Infinity) return base;
-  if (semOclusao.distancia !== distancia || semOclusao.limite !== base.limite) semOclusao = { ...base, distancia };
+  if (distancia === Infinity) return SEM_OCLUSAO_MONTANHA;
+  if (semOclusao.distancia !== distancia) semOclusao = { ...SEM_OCLUSAO_MONTANHA, distancia };
   return semOclusao;
 }
 /** CÂMERA PRÓXIMA: quanto (radianos, ≤ 0) a vista já baixou para achar chão, e o ritmo (1/s). */
@@ -1693,7 +1688,7 @@ const queimandoEm = (x: number, z: number): boolean =>
 const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
 /** MA4: a parede que os bichos também não sobem nem descem: a do paredão e a do barranco, só nas opções que os põem. */
 const paredeParaBicho = (x: number, z: number): boolean =>
-  (MONTANHA.ligada || RELEVO_NOVO.ligada) && !!mundo && mundo.falesiaEm({ x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX });
+  !!mundo && mundo.falesiaEm({ x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX });
 /** E4: as consultas do perigo, em ponto de mundo (células). */
 const mundoDoPerigo: MundoDoPerigo = {
   livre: (x, z) =>
@@ -1972,7 +1967,7 @@ const mundoCena: MundoCenaView = {
   grama: crescerDaGramaEm,
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha e do barranco.
   semPlanta: (x, z) => (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
-    || ((MONTANHA.ligada || RELEVO_NOVO.ligada) && !!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
+    || (!!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
   // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
   tronco: (x, z, raio) => troncoDoEsquilo(copasCenario, x, z, raio, (c, i) => comArvoreReal({ x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) }, i)),
 };
@@ -2950,10 +2945,7 @@ function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) 
   document.getElementById(id)?.addEventListener('click', (ev) => {
     const b = ev.currentTarget as HTMLElement;
     if (!corpo || !mapaJanela) return;
-    if (!MONTANHA.ligada) {
-      b.textContent = `${titulo}: LIGUE ${titulo === 'MONTANHA' ? '' : 'A MONTANHA '}EM TESTES DA VERSÃO`;
-      return;
-    }
+
     if (esperando) return;
     esperando = true;
     const levar = (): void => {
@@ -2996,10 +2988,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
   document.getElementById(botao)?.addEventListener('click', (ev) => {
     const b = ev.currentTarget as HTMLElement;
     if (!corpo || !mapaJanela) return;
-    if (!RELEVO_NOVO.ligada) {
-      b.textContent = `${nome}: LIGUE O RELEVO NOVO EM TESTES DA VERSÃO`;
-      return;
-    }
+
     b.textContent = `${nome}: PROCURANDO…`;
     setTimeout(() => {
       if (!corpo || !mapaJanela) return;
@@ -3378,10 +3367,7 @@ let saveProtegido = false;
  */
 function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
   if (ENSAIO) return [];
-  if (SAVE_INTOCADO) {
-    saveProtegido = true;
-    return [];
-  }
+
   const leitura = lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente);
   saveProtegido = leitura.protegido;
   if (leitura.aviso) console.warn(...leitura.aviso);
@@ -3513,7 +3499,7 @@ function apagarEdicoesRelevo(): void {
     return;
   }
   if (!confirm('Apagar as crateras e os aterros desta semente? O jogo vai recarregar.')) return;
-  if (!SAVE_INTOCADO) apagarPreferencia(chaveSave(gerente.semente));
+  apagarPreferencia(chaveSave(gerente.semente));
   location.reload();
 }
 
@@ -3524,8 +3510,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // M0: o Worker gera o mesmo chão da thread principal.
-  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora, relevoNovo: RELEVO_NOVO.ligada, margemNoChao: MARGEM_NO_CHAO.ligada, margemFirme: MARGEM_FIRME.ligada });
+  // MA3: e a mesma urze fora da montanha.
+  w.postMessage({ urzeFora: URZE.fora });
   // R37: e as mesmas árvores caídas (a grama abre a cova delas).
   w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
   return w;
@@ -3541,7 +3527,6 @@ let formasProntas: MensagemFormas | null = null;
 let planoNoWorker: Promise<void> | null = null;
 const workersDoPreparo = new Set<Worker>();
 function prepararMontanha(semente: number): void {
-  if (!MONTANHA.ligada) return;
   let w: Worker;
   try {
     w = novoWorkerPreparo();
@@ -4372,7 +4357,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   );
   world.oclusao.uOclusaoSome.value.set(...faixaDoSumico(aproximacao(rig.height), rig.vistaProxima(), rig.pitch));
   VISTA_LARGA.forma = formaAMais(aproximacao(rig.height));
-  if (MONTANHA.ligada && mapaJanela && corpo) {
+  if (mapaJanela && corpo) {
     silhueta ??= criarSilhueta(world.wolf.root);
     const v = rig.vistaProxima();
     const l = v ? linhaDaVista(focoOclusao, rig.focus, v) : { yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch };
@@ -4823,7 +4808,7 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }
   // MA3b: o cascalho que a pata joga e a encosta solta que escorre sob o passo.
-  if (MONTANHA.ligada && world?.grama) {
+  if (world?.grama) {
     pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
     const c = paraCena(corpo.pos);
     pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && apoioAltoEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);
@@ -5126,10 +5111,10 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     relogioS: () => tempo?.segundos ?? null,
     posicao: () => corpo && gerente ? {
       semente: gerente.semente, origemX: gerente.origem[0], origemZ: gerente.origem[1],
-      ...paraCena(corpo.pos), olharX: corpo.olhar.x, olharZ: corpo.olhar.y,
+      ...paraCena(corpo.pos), olharX: corpo.olhar.x, olharZ: corpo.olhar.y, gerador: VERSAO_GERADOR,
     } : null,
     urlNova: () => urlDoRecomeco(location.href),
-    soLeitura: SAVE_INTOCADO,
+
     perdeuPosse: () => donoDoSave.perdeu(),
   });
   clima = new Clima(climaJson as never);
@@ -5354,7 +5339,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
   // Os caçadores, a presa e a zona vermelha: escondidos até o primeiro bicho.
   if (mapaJanela) perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
-  if (MONTANHA.ligada) silhueta ??= criarSilhueta(world.wolf.root);
+  silhueta ??= criarSilhueta(world.wolf.root);
   garantirCenarioVivo();
   // AC19: as manchas e a rasteira em volta dela já aqui (eram ~95 ms no 1º quadro do jogo).
   if (cenarioVivo && corpo) {
@@ -5417,7 +5402,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
 async function bootJanela(semente: number, origemUrl: [number, number] | null): Promise<void> {
   hud.setSemente(semente);
   // A aba aberta em segundo plano só entra no mundo ao ser vista: não toma o save de quem está jogando.
-  if (!ENSAIO && !SAVE_INTOCADO) await esperarAVista();
+  if (!ENSAIO) await esperarAVista();
   window.galapagoCarga?.esperar();
   abrirVidaGuardada();
   // E5c: a janela de onde ela estava (mesma semente), mesmo sem `?x=&z=` na URL.
@@ -5467,7 +5452,12 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   corpo.pos = { ...mundo.centro(celula) };
   const voltou = posicaoNaJanela(salva, semente, mapaJanela.origem, mapaJanela.largura, mapaJanela.altura);
   if (voltou && salva) {
-    corpo.pos = { x: voltou.x * PX, y: voltou.z * PX };
+    const ali = { x: voltou.x * PX, y: voltou.z * PX }, [ox, oz] = mapaJanela.origem;
+    // Guardada em outro chão (gerador antigo), o ponto pode ter virado parede: ela volta no firme mais perto.
+    corpo.pos = salva.gerador === VERSAO_GERADOR ? ali : chaoFirmePerto(mundo, ali, {
+      agua: (p) => !!aguaFixaEm(ox + p.x / PX, oz + p.y / PX, semente),
+      tapado: (p) => noPeDaFormacao(ox + p.x / PX, oz + p.y / PX, semente),
+    }, mapaJanela.largura, mapaJanela.altura) ?? corpo.pos;
     if (Math.hypot(salva.olharX, salva.olharZ) > 0.01) corpo.olhar = v2(salva.olharX, salva.olharZ);
   }
 

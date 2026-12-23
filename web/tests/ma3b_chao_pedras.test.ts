@@ -8,7 +8,7 @@ import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { buffersDoLote, gramaDoChunk, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
-import { CARTAO_PEDRA, CHAO_PEDRAS, VARIANTES_CARTAO_PEDRA, pedraSoltaEm, pedrasDoChunk, type CobrePedra, type LotePedras } from '../src/sim/mapa/chao_pedras';
+import { CARTAO_PEDRA, VARIANTES_CARTAO_PEDRA, pedraSoltaEm, pedrasDoChunk, type CobrePedra, type LotePedras } from '../src/sim/mapa/chao_pedras';
 import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
 import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
@@ -253,19 +253,17 @@ describe('MA3b: chão de pedras', () => {
 
   it('empurra-se pedra no chão de pedra e no seixo; no gramado, fora da montanha, com o botão ou a MONTANHA desligada, não', () => {
     const chao = (a: number, b: number): number => alturaJogoEm(a, b, 42), m = primeiraMontanha(42), { cx, cz } = lotes.get(42)![0];
-    let pedra = 0, grama = 1, em: [number, number] = [0, 0];
+    let pedra = 0, grama = 1;
     for (let a = 0; a < 6.28; a += 0.1) for (let d = 0; d < 200; d += 4) {
       const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d, c = coberturaDaMontanha(x, z, 42, chao), q = pedraSoltaEm(x, z, 42, chao);
-      if (c.pedra > 0.9 && q > pedra) { pedra = q; em = [x, z]; }
+      if (c.pedra > 0.9) pedra = Math.max(pedra, q);
       if (c.peso === 1 && c.grama > 0.95) grama = Math.min(grama, q);
     }
     expect(Number.isFinite(cx + cz)).toBe(true);
     expect(pedra).toBeGreaterThan(0.9);
     expect(grama).toBeLessThan(0.05);
     expect(pedraSoltaEm(m.x + 4000, m.z, 42, chao)).toBe(0);
-    CHAO_PEDRAS.ligado = false;
-    expect(pedraSoltaEm(...em, 42, chao)).toBe(0);
-    CHAO_PEDRAS.ligado = true;
+
   });
 
   it('com a MONTANHA desligada não há pedra nenhuma', () => {

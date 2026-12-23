@@ -7,7 +7,7 @@ import mapaJson from '../../dados/mapa_testes.json';
 import revisaoJson from '../../dados/revisao.json';
 import superficieJson from '../../dados/superficie.json';
 import { Clima, opcoesDeForcar } from '../src/sim/clima';
-import { MONTANHA } from '../src/sim/mapa/montanha';
+
 import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
 import { cantoDaJanela, cenaVizinha, filaDaRevisao, opcoesDaCena, pacoteSeguinte, type CenaRevisao, type ConfigRevisao } from '../src/sim/revisao';
 import { Superficie } from '../src/sim/superficie';
@@ -19,21 +19,16 @@ import { CENAS_MAX, PACOTES_MAX, errosDaRevisao, type NomesDoJogo } from './apoi
 const cfg = revisaoJson as ConfigRevisao;
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const lugaresBox = html.slice(html.indexOf('id="lugaresBox"'), html.indexOf('id="momentosBox"'));
-// A água da montanha (cachoeira, lago, travessia) só existe com a opção ligada.
-const semMontanha: string[] = lugaresDaMontanha(cfg.semente).map((l) => l.nome);
-MONTANHA.ligada = true;
-const paradas: string[] = lugaresDaMontanha(cfg.semente).map((l) => l.nome);
-MONTANHA.ligada = false;
+
 const jogo: NomesDoJogo = {
   opcoes: TESTES_LIGA_DESLIGA.map((t) => t.param),
   estacoes: mapaJson.estacoes.map((e) => e.id),
   lugares: [...lugaresBox.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]),
   climas: opcoesDeForcar(climaJson as never).map((o) => o.id),
-  paradas,
-  paradasDaMontanha: paradas.filter((p) => !semMontanha.includes(p)),
+  paradas: lugaresDaMontanha(cfg.semente).map((l) => l.nome),
 };
 const cena = (o: Partial<CenaRevisao> = {}): CenaRevisao => ({ nome: 'c', olhe: 'o', estacao: 'mata', clima: 'limpo', ...o });
-const com = (...cenas: CenaRevisao[]): ConfigRevisao => ({ semente: 1, pacotes: [{ nome: 'P', opcoes: ['montanha'], cenas }] });
+const com = (...cenas: CenaRevisao[]): ConfigRevisao => ({ semente: 1, pacotes: [{ nome: 'P', opcoes: ['contrasteCriatura'], cenas }] });
 
 describe('LC4: os pacotes à espera', () => {
   it('os dados de hoje valem: no máximo 3 pacotes, 6 cenas, e tudo o que citam existe', () => {
@@ -43,7 +38,7 @@ describe('LC4: os pacotes à espera', () => {
 
   it('o quarto pacote e a sétima cena reprovam', () => {
     const p = (o: string) => ({ nome: o, opcoes: [o], cenas: [cena()] });
-    const tres = { semente: 1, pacotes: ['montanha', 'urze', 'tremor'].map(p) };
+    const tres = { semente: 1, pacotes: ['cameraProxima', 'urze', 'tremor'].map(p) };
     expect(errosDaRevisao(tres, jogo)).toEqual([]);
     expect(errosDaRevisao({ ...tres, pacotes: [...tres.pacotes, p('somAmbiente')] }, jogo)[0]).toMatch(/^4 pacotes à espera/);
     expect(errosDaRevisao(com(...Array.from({ length: 6 }, () => cena())), jogo)).toEqual([]);
@@ -63,16 +58,15 @@ describe('LC4: os pacotes à espera', () => {
     expect(erro(cena({ olhe: 'o'.repeat(63) }))).toEqual([]);
     expect(erro(cena({ olhe: 'o'.repeat(64) }))[0]).toMatch(/texto longo demais/);
     const p = com(cena()).pacotes[0];
-    // A opção fixa existe e não é a julgada; a água da montanha pede a montanha, julgada ou fixa.
-    const lago = { nome: 'P', opcoes: ['chaoPedras'], cenas: [cena({ estacao: undefined, montanha: 'lago' })] };
+    // A opção fixa existe e não é a julgada.
+    const lago = { nome: 'P', opcoes: ['urze'], cenas: [cena({ estacao: undefined, montanha: 'lago' })] };
     const erroDe = (o: object): string[] => errosDaRevisao({ semente: 1, pacotes: [{ ...lago, ...o }] }, jogo);
-    expect(erroDe({})).toEqual(['P › c: lago só existe com a opção montanha']);
-    expect(erroDe({ fixas: ['montanha'] })).toEqual([]);
-    expect(erroDe({ fixas: ['montanha', 'x', 'chaoPedras'] })).toEqual(['P: a opção x não existe', 'P: a opção chaoPedras é julgada e fixa']);
+    expect(erroDe({ fixas: ['aguaAcertos'] })).toEqual([]);
+    expect(erroDe({ fixas: ['aguaAcertos', 'x', 'urze'] })).toEqual(['P: a opção x não existe', 'P: a opção urze é julgada e fixa']);
     expect(erro(cena({ mes: 4, dia: -1, hora: 24, zoom: 99 }))).toHaveLength(4);
     expect(erro(cena({ mes: 3, dia: 14, hora: 0, zoom: 6 }))).toEqual([]);
     expect(errosDaRevisao({ semente: 1, pacotes: [{ ...p, opcoes: ['x'] }] }, jogo)).toEqual(['P: a opção x não existe']);
-    expect(errosDaRevisao({ semente: 1, pacotes: [p, p] }, jogo)).toEqual(['P: a opção montanha está em dois pacotes']);
+    expect(errosDaRevisao({ semente: 1, pacotes: [p, p] }, jogo)).toEqual(['P: a opção contrasteCriatura está em dois pacotes']);
     expect(errosDaRevisao({ semente: 0.5, pacotes: [{ nome: '', opcoes: [], cenas: [cena()] }] }, jogo)).toEqual(['semente', 'pacote sem nome', ': sem opção']);
   });
 });
