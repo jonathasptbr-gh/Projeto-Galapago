@@ -46,8 +46,8 @@ import { coberturaDaMontanha, coberturaVazia, porteDaGrama, tomDoAlto } from './
 import { MONTANHA, pesoDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { sobUrzeDaSerra } from '../urze';
-import { pedrasDaSerra, sobPedra } from './pedras_serra';
-import { SERRA_VIVA, celulasComCapimDaSerra, gramaNaSerra, porteDaSerra, secaDaSerra, serraEm, serraVazia } from './serra_viva';
+import { pedrasDaSerra, sobPedras } from './pedras_serra';
+import { SERRA_VIVA, celulasComCapimDaSerra, gramaNaSerra, porteDaSerra, secaDaSerra, serraPorCima, serraVazia } from './serra_viva';
 import type { MapaGerado } from './janela';
 import { arbustosDoChunk } from './mancha_contato';
 import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea, plantasDosPes } from './abrigo_junco';
@@ -310,7 +310,7 @@ function gramaPelaCobertura(r: MapaGerado, semente: number, chao: (x: number, z:
   if (!monte && !serra) return undefined;
   const pedras = serra ? pedrasDaSerra(x0 - 2, z0 - 2, x0 + r.largura + 2, z0 + r.altura + 2, semente, chao) : [];
   const nx = r.largura * 2 + 3, nz = r.altura * 2 + 3, lido = new Float32Array(nx * nz).fill(NaN);
-  const c = coberturaVazia(), urze = serra && sobUrzeDaSerra(semente);
+  const c = coberturaVazia(), urze = serra && sobUrzeDaSerra(semente), sob = sobPedras(pedras, FOLGA_DA_PEDRA);
   const em = (i: number, k: number): number => {
     const q = k * nx + i;
     if (Number.isNaN(lido[q])) {
@@ -331,8 +331,8 @@ function gramaPelaCobertura(r: MapaGerado, semente: number, chao: (x: number, z:
     return lido[q];
   };
   return (x, z) => {
-    if (pedras.length && sobPedra(pedras, x, z, FOLGA_DA_PEDRA)) return 0;
-    if (serra && hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO) < RALO_NA_SERRA && serraEm(x, z, semente) > 0.5 + 0.3 * hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO + 1)) return 0;
+    if (serra && hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO) < RALO_NA_SERRA && serraPorCima(x, z, semente) > 0.5 + 0.3 * hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO + 1)) return 0;
+    if (pedras.length && sob(x, z)) return 0;
     const u = Math.min(nx - 2, Math.max(0, (x - x0 + 0.5) * 2)), v = Math.min(nz - 2, Math.max(0, (z - z0 + 0.5) * 2));
     const i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
     return (em(i, k) * (1 - fx) + em(i + 1, k) * fx) * (1 - fz) + (em(i, k + 1) * (1 - fx) + em(i + 1, k + 1) * fx) * fz;

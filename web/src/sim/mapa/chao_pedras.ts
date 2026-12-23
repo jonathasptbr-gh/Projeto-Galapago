@@ -108,7 +108,7 @@ export function pedraDaCobertura(c: CoberturaMontanha, saida: CobrePedra): Cobre
 const daRegra: CoberturaMontanha = coberturaVazia(), daSerra: CoberturaSerra = serraVazia();
 
 /** LC2: quanto (0..1) do chão nu da serra viva tem pedra solta: mais no solo raso das fiadas, quase nada na terra. */
-const NA_SERRA = { rocha: 0.5, terra: 0.24 } as const;
+const NA_SERRA = { rocha: 0.34, terra: 0.12 } as const;
 const soloDaSerra = (c: CoberturaSerra): number => smoothstep(0.5, 0.8, c.peso) * (NA_SERRA.rocha * c.rocha + NA_SERRA.terra * c.terra);
 
 /**
@@ -151,7 +151,8 @@ export function pedrasDoChunk(
     if (solo[k] <= 0 && q.seixo <= 0) continue;
     algum = true;
     pe[k] = pertoDaParede(em, i, j);
-    rampa[k] = rampaDoRelevo(x0 + i, z0 + j, semente);
+    // Fora do maciço não há rampa, e a primeira pergunta traça as da montanha inteira.
+    if (monte || cobre) rampa[k] = rampaDoRelevo(x0 + i, z0 + j, semente);
   }
   if (!algum) return null;
   const ler: Grade = (g, x, z) => {

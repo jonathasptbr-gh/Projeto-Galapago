@@ -232,7 +232,23 @@ export function pedrasDaSerra(x0: number, z0: number, x1: number, z1: number, se
   return out.filter((p) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1);
 }
 
-/** 0..1: quanto o ponto está debaixo de uma das pedras (1 no meio dela, 0 fora): ali não nasce planta. */
+/** `sobPedra` para muitos pontos: cada um só olha as pedras que chegam à célula dele. */
+export function sobPedras(pedras: readonly PedraDaSerra[], folga: number): (x: number, z: number) => boolean {
+  const porCelula = new Map<number, PedraDaSerra[]>(), chave = (i: number, k: number): number => i * 1048576 + k;
+  for (const p of pedras) {
+    const r = LOMBO.meia * p.escala + folga;
+    for (let k = Math.floor(p.z - r); k <= Math.floor(p.z + r); k++) for (let i = Math.floor(p.x - r); i <= Math.floor(p.x + r); i++) {
+      const q = chave(i, k), lista = porCelula.get(q);
+      if (lista) lista.push(p); else porCelula.set(q, [p]);
+    }
+  }
+  return (x, z) => {
+    const lista = porCelula.get(chave(Math.floor(x), Math.floor(z)));
+    return !!lista && sobPedra(lista, x, z, folga);
+  };
+}
+
+/** Se o ponto está debaixo de uma das pedras: ali não nasce planta. */
 export function sobPedra(pedras: readonly PedraDaSerra[], x: number, z: number, folga = 0): boolean {
   for (const p of pedras) {
     const dx = x - p.x, dz = z - p.z, alcance = (p.forma === 'lombo' ? LOMBO.meia : LAJE.largo) * p.escala + folga;

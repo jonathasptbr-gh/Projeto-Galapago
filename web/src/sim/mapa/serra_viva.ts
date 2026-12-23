@@ -104,14 +104,34 @@ function lugarNoNo(i: number, k: number, semente: number): readonly [number, num
   return v;
 }
 
-/** 0..1: quanto o lugar é exposto (`qual` 0) ou úmido (1), pela grade de `GRADE_DA_SERRA`. */
-function doLugar(qual: 0 | 1, x: number, z: number, semente: number): number {
-  const u = x / GRADE_DA_SERRA, v = z / GRADE_DA_SERRA, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
-  return (lugarNoNo(i, k, semente)[qual] * (1 - fx) + lugarNoNo(i + 1, k, semente)[qual] * fx) * (1 - fz)
-    + (lugarNoNo(i, k + 1, semente)[qual] * (1 - fx) + lugarNoNo(i + 1, k + 1, semente)[qual] * fx) * fz;
+/** `serraEm` nos nós da mesma grade. */
+const serras = new Map<number, number>();
+let mundoDasSerras = Number.NaN;
+
+function serraNoNo(i: number, k: number, semente: number): number {
+  const mundo = chaveDoMundo(semente);
+  if (mundo !== mundoDasSerras || serras.size > 60_000) {
+    serras.clear();
+    mundoDasSerras = mundo;
+  }
+  const chave = i * 1048576 + k;
+  let v = serras.get(chave);
+  if (v === undefined) serras.set(chave, v = serraEm(i * GRADE_DA_SERRA, k * GRADE_DA_SERRA, semente));
+  return v;
 }
-export const expostoEm = (x: number, z: number, semente: number): number => doLugar(0, x, z, semente);
-export const umidoEm = (x: number, z: number, semente: number): number => doLugar(1, x, z, semente);
+
+/** O valor no ponto entre os quatro nós de `GRADE_DA_SERRA` em volta. */
+function entreNos(no: (i: number, k: number, semente: number) => number, x: number, z: number, semente: number): number {
+  const u = x / GRADE_DA_SERRA, v = z / GRADE_DA_SERRA, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
+  return (no(i, k, semente) * (1 - fx) + no(i + 1, k, semente) * fx) * (1 - fz) + (no(i, k + 1, semente) * (1 - fx) + no(i + 1, k + 1, semente) * fx) * fz;
+}
+const expostoNoNo = (i: number, k: number, semente: number): number => lugarNoNo(i, k, semente)[0];
+const umidoNoNo = (i: number, k: number, semente: number): number => lugarNoNo(i, k, semente)[1];
+/** 0..1: quanto o lugar é exposto, e quanto é úmido. */
+export const expostoEm = (x: number, z: number, semente: number): number => entreNos(expostoNoNo, x, z, semente);
+export const umidoEm = (x: number, z: number, semente: number): number => entreNos(umidoNoNo, x, z, semente);
+/** `serraEm` pela grade, sem a borda fina: para o que se pergunta a cada fio de capim. */
+export const serraPorCima = (x: number, z: number, semente: number): number => entreNos(serraNoNo, x, z, semente);
 
 /** Para onde (rad) correm as camadas da rocha, uma direção por mundo. */
 export function rumoDasFiadas(semente: number): number {
@@ -194,13 +214,13 @@ const CURTA = 0.56;
 
 /** Quanto da altura da grama sobra: curta no exposto, inteira na dobra e fora da serra. */
 export function porteDaSerra(x: number, z: number, semente: number): number {
-  const serra = serraEm(x, z, semente);
+  const serra = serraPorCima(x, z, semente);
   return serra > 0 ? 1 - (1 - CURTA) * serra * smoothstep(0.1, 0.75, expostoEm(x, z, semente)) : 1;
 }
 
 /** 0..1: quanto o capim é seco e amarelo no ponto. */
 export function secaDaSerra(x: number, z: number, semente: number): number {
-  const serra = serraEm(x, z, semente);
+  const serra = serraPorCima(x, z, semente);
   return serra > 0 ? serra * smoothstep(0.15, 0.8, expostoEm(x, z, semente)) : 0;
 }
 
