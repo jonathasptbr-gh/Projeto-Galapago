@@ -12,6 +12,8 @@ import { PAREDE_DA_CASCA, SAI_MAX, cascaDoBarranco, estenderACasca, type CascaBa
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { lugarDoRelevo } from '../src/sim/mapa/lugares_relevo';
 import { margemDoCampo } from '../src/sim/mapa/margem_chunk';
+import { SERRA_DO_CLIMA, elevacao } from '../src/sim/mapa/campo';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pecasDosBarrancos, type PecaDoBarranco } from '../src/sim/mapa/pecas_barranco';
 import { DENSIDADE_SUB_BOSQUE_JOGO, prepararJanela } from '../src/sim/mapa/preparo';
@@ -22,6 +24,7 @@ import { floraDoJogo } from './apoio/flora';
 
 const SEMENTES = [42, 20261130, 7, 1, 2, 3];
 const N = 32;
+const PECA = /^(Raizes_grossas|Blocos_de_terra|Torroes|Capins_da_borda)_/;
 
 const lugares = (s: number): { x: number; z: number }[] => (['barranco', 'ravina'] as const).map((f) => lugarDoRelevo(f, s, { x: 0, z: 0 })!);
 const cascaDe = (cx: number, cz: number, s: number, selos: EdicaoRelevo[] = []): { c: ChunkRelevo; k: CascaBarranco | null } => {
@@ -157,12 +160,51 @@ describe('RT8b: as peças do barranco', () => {
         }
         for (let k = 0; k < VARIANTES_BARRANCO; k++) {
           const pts = noMundo(q, k, chao), fundo = Math.max(...pts.map(([x, y, z]) => chao(x, z) - y)), fora = Math.max(...pts.map(([x, y, z]) => y - chao(x, z)));
+          if (q.peca === 'raiz') {
+            // As duas pontas entram na terra: a de cima e a de baixo.
+            const alto = Math.max(...pts.map((v) => v[1])), baixo = pts.reduce((m, v) => (v[1] < m[1] ? v : m));
+            expect(baixo[1] - chao(baixo[0], baixo[2]), `raiz no ar em ${q.x},${q.z}`).toBeLessThan(0.15);
+            expect(alto - chao(q.x, q.z), `raiz alta em ${q.x},${q.z}`).toBeLessThan(0.45 * q.escala + 0.1);
+          }
           expect(fundo, `${q.peca} solta em ${q.x},${q.z}`).toBeGreaterThan(0.01);
           expect(fora, `${q.peca} enterrada em ${q.x},${q.z}`).toBeGreaterThan(0.03);
         }
       }
     }
     for (const peca of ['raiz', 'bloco', 'torrao', 'capim']) expect(contas[peca] ?? 0, peca).toBeGreaterThan(0);
+  });
+
+  it('na serra a parede é de rocha: muita pedra, e nem terra, nem raiz, nem capim', () => {
+    let serra = 0;
+    for (const s of SEMENTES) {
+      const chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
+      for (let j = -6; j < 6; j++) for (let i = -6; i < 6; i++) {
+        const x = i * 48, z = j * 48;
+        if (elevacao(x, z, s) < SERRA_DO_CLIMA[0] + 0.03) continue;
+        for (const q of pecasDosBarrancos(x - 8, z - 8, x + 8, z + 8, s, chao, () => true)) {
+          if (elevacao(q.x, q.z, s) < SERRA_DO_CLIMA[0] + 0.01) continue;
+          expect(q.peca).toBe('pedra');
+          serra++;
+        }
+      }
+    }
+    expect(serra).toBeGreaterThan(30);
+  });
+
+  it('nem a casca nem as peças entram na água', () => {
+    let naBeira = 0;
+    for (const s of SEMENTES.slice(0, 4)) {
+      const p = lugares(s)[1], cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16), chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
+      const { mapa, vegetacao } = prepararJanela((cx - 2) * 16, (cz - 2) * 16, s, [], []);
+      const itens = planejarFlora(mapa, vegetacao, floraDoJogo(), { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, alturaChao: chao }).itens;
+      for (const i of itens) if (PECA.test(i.malha)) expect(aguaComBordaEm(i.x, i.z, s).borda).toBeLessThanOrEqual(-0.1);
+      // A linha d'água posta no meio do chunk da parede: dentro dela a casca some.
+      const { c, k: seca } = [-1, 0, 1].map((i) => cascaDe(cx + i, cz, s)).find((q) => q.k)!, meio = (seca!.pos[0] + seca!.pos[seca!.pos.length - 3]) / 2;
+      const m = Float32Array.from({ length: (N + 1) ** 2 }, (_, v) => c.campo.origem[0] + (v % (N + 1)) / 2 - meio), k = cascaDoBarranco(c, m);
+      for (let v = 0; v < (k?.pos.length ?? 0) / 3; v++) if (Math.min(...[0, 1, 2].map((q) => m[k!.de[v * 3 + q]])) > 0.05) expect(k!.parede[v * 2]).toBe(0);
+      naBeira += seca!.indices.length - (k?.indices.length ?? 0);
+    }
+    expect(naBeira).toBeGreaterThan(0);
   });
 
   it('mais raiz na mata que no campo, e nenhuma com o relevo de sempre', () => {
@@ -181,7 +223,7 @@ describe('RT8b: as peças do barranco', () => {
   it('na janela pronta as peças estão lá, sem colisor, fora da cratera, e o Worker manda a mesma casca', () => {
     const s = 7, p = lugares(s)[0], cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16), chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
     const dados = prepararJanela((cx - 2) * 16, (cz - 2) * 16, s, [[cx, cz], [cx, cz - 1], [cx - 1, cz]], [], undefined, { semGrama: true }), pega = (crateras: { x: number; z: number; raio: number; altura: number }[] = []) =>
-      planejarFlora(dados.mapa, dados.vegetacao, floraDoJogo(), { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, alturaChao: chao, crateras }).itens.filter((i) => /^(Raizes_grossas|Blocos_de_terra|Torroes|Capins_da_borda)_/.test(i.malha));
+      planejarFlora(dados.mapa, dados.vegetacao, floraDoJogo(), { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, alturaChao: chao, crateras }).itens.filter((i) => PECA.test(i.malha));
     const itens = pega();
     expect(itens.length).toBeGreaterThan(15);
     expect(itens.every((i) => i.solta)).toBe(true);

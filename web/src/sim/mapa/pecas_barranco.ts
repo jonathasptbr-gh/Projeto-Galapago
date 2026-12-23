@@ -6,7 +6,7 @@
  * mundo, e o mesmo chão dá a mesma peça em qualquer janela.
  */
 import { SERRA_DO_CLIMA, elevacao } from './campo';
-import type { PecaBarranco } from '../barranco_malha';
+import { RAIZ_GROSSA, type PecaBarranco } from '../barranco_malha';
 import { pesoDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { hash2, smoothstep } from './ruido';
@@ -22,7 +22,7 @@ const VAO = 0.8;
 const PERTO = 0.7;
 /** Chance por célula: `[no aberto, na mata, na serra]`. Na serra a parede é de rocha: só pedra, `caida` no pé dela. */
 const CHANCE = {
-  raiz: [0.07, 0.16, 0], bloco: [0.62, 0.6, 0], pedra: [0.13, 0.09, 0.3], capim: [0.8, 0.55, 0], torrao: [0.5, 0.5, 0], caida: [0, 0, 0.4],
+  raiz: [0.1, 0.22, 0], bloco: [0.38, 0.36, 0], pedra: [0.13, 0.09, 0.3], capim: [0.8, 0.55, 0], torrao: [0.5, 0.5, 0], caida: [0, 0, 0.4],
 } as const;
 const SAL = 70951;
 
@@ -57,10 +57,20 @@ export function pecasDosBarrancos(
     else if (onde === 'pe') poe('torrao', 0.12 + 0.22 * a * a * smoothstep(0, 2, desce) + 0.08 * b, 0, a * 6.28, 0);
     else if (sorte < CHANCE.raiz[zona]) {
       // A raiz sai do alto da parede: precisa de parede para baixo até onde volta a entrar.
-      if (y - abaixo(1) > 0.95) poe('raiz', Math.min(1.25, 0.7 + 0.35 * b + 0.2 * (y - abaixo(1) - 0.95)), 0.05, rumo + (a - 0.5) * 0.5, deita);
+      const escala = Math.min(1.25, 0.7 + 0.35 * b + 0.2 * (y - abaixo(1) - 0.95)), giro = rumo + (a - 0.5) * 0.5;
+      // Deita pela reta de onde sai até onde volta: a parede encurva no pé.
+      let pende = Math.atan(g), d = 0;
+      for (let k = 0; k < 3; k++) {
+        d = RAIZ_GROSSA.desce * escala * Math.cos(pende);
+        pende = Math.atan2(y - abaixo(d), d);
+      }
+      // A ponta tem de entrar na terra, para qualquer dos lados que a raiz vá.
+      const fim = y - RAIZ_GROSSA.desce * escala * Math.sin(pende), lado = 0.8 * escala;
+      const entra = [-lado, lado].every((l) => chao(x + dx * d + Math.cos(giro) * l, z + dz * d - Math.sin(giro) * l) > fim - 0.1);
+      if (y - abaixo(1) > 0.95 && entra) poe('raiz', escala, 0, giro, Math.PI / 2 - pende);
     } else if (sorte < CHANCE.raiz[zona] + CHANCE.bloco[zona]) {
       // Cabe na parede: a baixa tem bloco pequeno. O centro fica rente ao chão, e a casca o abraça.
-      const escala = (0.24 + 0.42 * a * a) * (0.6 + 0.4 * smoothstep(1.2, 2.4, desce)), sai = escala * (0.3 + 0.2 * b);
+      const escala = (0.32 + 0.36 * a * a) * (0.6 + 0.4 * smoothstep(1.2, 2.4, desce)), sai = escala * (0.3 + 0.2 * b);
       out.push({ peca: 'bloco', x: x + dx * sai, z: z + dz * sai, sobe: y - abaixo(sai), giro: rumo + (b - 0.5) * 0.9, escala, dx, dz, tomba: 0.35 * deita, serra: false });
     } else if (sorte > 1 - CHANCE.pedra[zona]) {
       const escala = 0.16 + 0.34 * a ** 2 + 0.06 * b, sai = escala * 0.3;

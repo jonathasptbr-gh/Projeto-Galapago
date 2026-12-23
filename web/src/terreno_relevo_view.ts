@@ -97,7 +97,7 @@ export function semearMargemDoChunk(
 
 /** RT8b: a casca dos barrancos do chunk (`sim/mapa/casca_barranco`), memorizada como a margem. */
 const CASCAS = new WeakMap<ChunkRelevo, CascaBarranco | null>();
-function cascaDoChunk(c: ChunkRelevo): CascaBarranco | null {
+export function cascaDosBarrancosDoChunk(c: ChunkRelevo): CascaBarranco | null {
   let casca = CASCAS.get(c);
   if (casca === undefined) CASCAS.set(c, casca = cascaDoBarranco(c, margemDoChunk(c)));
   return casca;
@@ -183,7 +183,7 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
       }
     }
   }
-  const casca = cascaDoChunk(c);
+  const casca = cascaDosBarrancosDoChunk(c);
   const comCasca = <A extends Float32Array | Uint8Array>(a: A, canais: number): A => (casca ? estenderACasca(a, canais, casca) : a);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(casca ? juntar(pos, casca.pos) : pos, 3));
@@ -712,7 +712,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
       ['#include <map_fragment>', fragmentoDoChao()],
       ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),
       // RT8b: a reentrância da casca escurece e o que sobressai clareia, também na sombra do morro; por último, sobre toda cor do chão.
-      ...(RELEVO_NOVO.ligada ? [['#include <opaque_fragment>', 'outgoingLight = outgoingLight * (1.0 - 0.7 * vCascaBarranco.y) + diffuseColor.rgb * 0.12 * vCascaBarranco.x * (1.0 - vCascaBarranco.y);\n#include <opaque_fragment>'] as const] : []),
+      ...(RELEVO_NOVO.ligada ? [['#include <opaque_fragment>', 'outgoingLight = outgoingLight * (1.0 - 0.7 * vCascaBarranco.y) + reflectedLight.indirectDiffuse * 0.5 * vCascaBarranco.x * (1.0 - vCascaBarranco.y);\n#include <opaque_fragment>'] as const] : []),
       // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
       ['#include <opaque_fragment>', '#include <opaque_fragment>\n      gl_FragColor.a = leitoMarca;'],
     ],

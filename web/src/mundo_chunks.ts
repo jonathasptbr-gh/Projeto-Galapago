@@ -40,6 +40,7 @@ import {
   geometriaDaLamina,
   vivaDoChunk,
   malhaTerrenoRelevo,
+  cascaDosBarrancosDoChunk,
   margemDoChunk,
   semearMargemDoChunk,
   tetoDoChunk,
@@ -1668,6 +1669,13 @@ export async function construirCenaJanela(
         } else {
           margemDoChunk(relevoChunk);
         }
+        medicao.terrenoMs += performance.now() - t;
+      },
+      // 1b'. RT8b: a casca dos barrancos, quando a do Worker não vale (cratera nova).
+      () => {
+        if (!relevoChunk || aguaDoWorker) return;
+        const t = performance.now();
+        cascaDosBarrancosDoChunk(relevoChunk);
         medicao.terrenoMs += performance.now() - t;
       },
       // 1c. Malha do terreno e casca do relevo.

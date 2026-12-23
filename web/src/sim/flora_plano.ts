@@ -1425,7 +1425,8 @@ export function planejarFlora(
           escala: [p.escala, p.escala * (pedra ? 0.8 : 1), p.escala], cor: 0.8 + 0.2 * hash2(qx, qz, SAL_SUB_COR),
           // Fora da serra a pedra é suja da terra em volta.
           ...(pedra && !p.serra ? { tinta: [0.86, 0.74, 0.6] as const } : {}),
-          sombra: p.peca !== 'capim' && p.escala > 0.18, solta: true, margem: true,
+          // A peça pequena fica dentro da sombra da parede.
+          sombra: p.peca !== 'capim' && p.escala > 0.4, solta: true, margem: true,
           ...(p.tomba > 0 ? { inclina: [p.tomba, -p.dx, -p.dz] as [number, number, number] } : {}),
         });
         usadas.add(malha);

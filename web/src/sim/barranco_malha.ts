@@ -23,7 +23,7 @@ export const VARIANTES_BARRANCO = 3;
 export const RAIZ_GROSSA = { desce: 1.5, sai: 0.62 } as const;
 
 const COR_RAIZ = ['#3a2f25', '#75644f'] as const;
-const COR_TERRA = ['#2a1e15', '#64492f'] as const;
+const COR_TERRA = ['#2a1e15', '#583f29'] as const;
 const COR_CAPIM = ['#33501f', '#7d9a41'] as const;
 
 /** Põe um triângulo virado para `fora`, com a normal e a cor de cada ponto. */
@@ -103,10 +103,10 @@ function torrao(out: MalhaBarranco, r: () => number): void {
  */
 function blocoDeTerra(out: MalhaBarranco, r: () => number): void {
   const dentro = (p: V3): boolean => p[2] < -0.45, lado = r() < 0.5 ? -1 : 1;
-  caroco(out, [0, 0, 0], [0.85 + 0.15 * r(), 0.55 + 0.12 * r(), 0.62], 26, 0.5, r, dentro);
-  caroco(out, [lado * (0.75 + 0.15 * r()), -0.2 - 0.2 * r(), -0.06], [0.45, 0.4, 0.45], 16, 0.5, r, dentro);
-  caroco(out, [-lado * (0.55 + 0.3 * r()), 0.32 + 0.12 * r(), -0.16], [0.4, 0.28, 0.42], 14, 0.5, r, dentro);
-  if (r() < 0.7) caroco(out, [lado * 0.1, -0.68, 0.02], [0.32, 0.24, 0.34], 12, 0.5, r, dentro);
+  caroco(out, [0, 0, 0], [0.85 + 0.15 * r(), 0.55 + 0.12 * r(), 0.62], 20, 0.5, r, dentro);
+  caroco(out, [lado * (0.75 + 0.15 * r()), -0.2 - 0.2 * r(), -0.06], [0.45, 0.4, 0.45], 12, 0.5, r, dentro);
+  caroco(out, [-lado * (0.55 + 0.3 * r()), 0.32 + 0.12 * r(), -0.16], [0.4, 0.28, 0.42], 11, 0.5, r, dentro);
+  if (r() < 0.7) caroco(out, [lado * 0.1, -0.68, 0.02], [0.32, 0.24, 0.34], 10, 0.5, r, dentro);
 }
 
 /** O capim da borda: um torrão fino de terra, com as folhas que passam da beira (+Z) e pendem. */

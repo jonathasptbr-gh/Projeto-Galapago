@@ -212,6 +212,7 @@ uniform sampler2D tDetalhe;
 attribute float beiraAgua;
 attribute vec2 margemAgua;
 attribute vec4 beiraViva;
+attribute vec2 cascaBarranco;
 varying vec4 vRelevoViva;
 ${CASCA_VIVA_GLSL}
 varying float vRelevoBeira;
@@ -251,7 +252,8 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vec4 relevoMundo = relevoMatriz * vec4(transformed, 1.0);
       vec3 relevoN = normalize(relevoNormal);
       vRelevoXZ = relevoMundo.xz;
-      vRelevoUp = relevoN.y;
+      // RT8b: na parede do barranco, que vira a cada palmo, a neve só para no que é quase deitado: no meio-termo ela serrilha.
+      vRelevoUp = relevoN.y - (cascaBarranco.x > 0.0 ? 0.2 * cascaBarranco.x : 0.0);
 
       vec2 relevoUv = (relevoMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 relevoSp = texture2D(tSplat, relevoUv);
@@ -288,7 +290,9 @@ const VERTICE_CODIGO = `#include <begin_vertex>
         #endif
         // A vala BAIXA o levantamento, mas nunca abaixo do terreno: se a neve
         // já está rasa, a casca encosta no chão em vez de afundar nele.
-        transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) / relevoEscalaY;
+        // RT8b: e ali sobe aos poucos com a face.
+        float relevoParede = cascaBarranco.x > 0.0 ? 0.1 + 0.9 * smoothstep(0.55, 0.78, vRelevoUp) : 1.0;
+        transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) * relevoParede / relevoEscalaY;
       }`;
 
 const FRAGMENTO_DECL = `uniform sampler2D tSplat;
