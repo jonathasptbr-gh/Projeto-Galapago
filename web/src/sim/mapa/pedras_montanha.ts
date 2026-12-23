@@ -6,6 +6,7 @@
 import { TOPO_DA_QUEDA, cachoeirasNaArea, naCachoeira, pedrasDaCachoeira } from './cachoeiras';
 import { coberturaDaMontanha, coberturaVazia, temAguaPerto } from './cobertura_montanha';
 import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, formacoesDaMontanha, noPeDaFormacao } from './formacoes_montanha';
+import { PAREDOES_NOVOS } from './paredoes_novos';
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { aguaFixaEm, beiraDoAltoDoRelevo, granitoDoRelevo, rampaDoRelevo } from './relevo';
@@ -351,6 +352,8 @@ export function pedrasDaMontanha(
     const giro = h(2) * Math.PI * 2, sorte = h(3), tam = h(4), alto = 0.85 + 0.4 * h(5);
     // Rumo da descida.
     const dx = g > 0.02 ? -gx / g : Math.cos(giro), dz = g > 0.02 ? -gz / g : Math.sin(giro);
+    // Os paredões novos são feitos dos próprios blocos.
+    if (g > PAREDE && PAREDOES_NOVOS.ligada) continue;
     if (g > PAREDE) {
       if (sorte < CHANCE.afloramento) {
         const p = afloramento(x, z, y, g, dx, dz, granitoDoRelevo(x, z, semente) > 0.5, h, relevo);
@@ -423,7 +426,7 @@ export function pedrasDaMontanha(
   }
   pedrasDaAgua(x0, z0, x1, z1, semente, relevo, chao, passos, out);
   const L = CELULA_SALIENCIA;
-  for (let cz = Math.floor(z0 / L); cz * L < z1; cz++) for (let cx = Math.floor(x0 / L); cx * L < x1; cx++) {
+  if (!PAREDOES_NOVOS.ligada) for (let cz = Math.floor(z0 / L); cz * L < z1; cz++) for (let cx = Math.floor(x0 / L); cx * L < x1; cx++) {
     // A célula dela pode passar da janela: só lê o chão de quem nasce aqui dentro.
     const x = (cx + 0.1 + 0.8 * hash2(cx, cz, SAL_SALIENCIA)) * L, z = (cz + 0.1 + 0.8 * hash2(cx, cz, SAL_SALIENCIA + 1)) * L;
     if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;

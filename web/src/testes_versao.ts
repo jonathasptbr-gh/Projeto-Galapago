@@ -5,6 +5,7 @@ import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
 import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
 import { URZE } from './sim/urze';
+import { PAREDOES_NOVOS } from './sim/mapa/paredoes_novos';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
@@ -143,6 +144,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
     botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
     ler: () => SERRA_VIVA.ligada, escrever: (on) => { SERRA_VIVA.ligada = on; },
+    recarrega: true,
+  },
+  {
+    // PN1: a parede da montanha feita de blocos: colunas, fendas e patamares com capim.
+    botao: 'testeParedoesNovos', nome: 'PAREDÕES NOVOS', param: 'paredoesNovos', chave: 'galapago-teste-paredoes-novos-pn1',
+    ler: () => PAREDOES_NOVOS.ligada, escrever: (on) => { PAREDOES_NOVOS.ligada = on; },
     recarrega: true,
   },
   {

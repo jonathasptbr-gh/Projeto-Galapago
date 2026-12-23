@@ -30,7 +30,7 @@ export function malhaDeLajes(lote: LoteLajes, mat: THREE.Material, [x0, z0]: rea
   m.position.set(x0, 0, z0);
   m.receiveShadow = true;
   // A sombra do degrau é o tom escuro do pé: no mapa de sombra ela não passaria de um texel.
-  m.castShadow = false;
+  m.castShadow = !!lote.blocos;
   m.matrixAutoUpdate = false;
   m.updateMatrix();
   return m;

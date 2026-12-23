@@ -74,6 +74,7 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
+import { PAREDOES_NOVOS } from './sim/mapa/paredoes_novos';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
@@ -3629,7 +3630,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // MA3 e LC2: e a mesma urze fora da montanha e a mesma serra.
-  w.postMessage({ urzeFora: URZE.fora, serraViva: SERRA_VIVA.ligada });
+  w.postMessage({ urzeFora: URZE.fora, serraViva: SERRA_VIVA.ligada, paredoesNovos: PAREDOES_NOVOS.ligada });
   // R37: e as mesmas árvores caídas (a grama abre a cova delas).
   w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
   return w;
