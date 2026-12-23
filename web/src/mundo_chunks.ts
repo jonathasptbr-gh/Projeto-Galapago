@@ -33,9 +33,9 @@ import {
   type MataGerada,
 } from './world_gen';
 import { receberFormas } from './sim/mapa/formacoes_montanha';
+import { pintarRochas } from './rocha_montanha_view';
 import {
   comBiomasRelevo,
-  pintarRochas,
   geometriaAguaInterior,
   geometriaDaLamina,
   vivaDoChunk,
