@@ -12,7 +12,7 @@ import { misturaDeEstacao } from './sim/tempo';
 import { BEIRA_COLUNAS, COPA_DEITADA_V, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
 import { FAIXA_JUNCO, FLOATS_FAIXA, verticesSemCheia } from './sim/mapa/abrigo_junco';
 import { GLSL_PASSAGEM } from './sim/passagem';
-import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA } from './sim/trilha_baixa';
+import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, PASSO_FORA } from './sim/trilha_baixa';
 import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
 import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
 import { BOIA_AFASTA, BOIA_ERGUE, BOIA_LEVA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
@@ -181,14 +181,6 @@ const _corPara = new THREE.Vector3();
 
 /** O sorteio por instância da cor e do AO. */
 const HASH_GLSL = glslHash('hashGrama');
-
-/**
- * Precisão do jitter em unidade de mundo que o gradiente de `A` enxerga. É uma
- * constante de shader (menos um uniform): 0,35 unidade é meia célula, perto o
- * bastante para a borda do caminho e longe o bastante para o gradiente não
- * virar ruído de texel.
- */
-const PASSO_FORA = 0.35;
 
 /**
  * A7c (operador, 2026-12-12): a pegada INCLINA a cerda em vez de encolhê-la.

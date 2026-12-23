@@ -167,9 +167,9 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 
 ## Chão de pedras
 
-Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`
+Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedras_soltas.ts`
 
-Onde não há gramado, a [montanha](mundo.md#montanha) é coberta por pedra solta com volume, do modo como a grama cobre o campo. Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, a esconde e mostra na hora. É só desenho: não barra, não muda o chão.
+Onde não há gramado, a [montanha](mundo.md#montanha) é coberta por pedra solta com volume, do modo como a grama cobre o campo. Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, a esconde e mostra na hora. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.
 - **Onde:** célula de serra (`^`), com o contorno desmanchado por ruído até ~2 u para dentro do gramado. Fora da água; acima de ~45° a pedra rareia, e na parede (~54°) fica só a que prendeu.
@@ -178,6 +178,9 @@ Onde não há gramado, a [montanha](mundo.md#montanha) é coberta por pedra solt
 - **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida.
 - **Pé:** o desenho traz a sombra de contato (tom 0), escura em toda hora. Cada cartão tomba um pouco (`TOMBA`), para o desenho não repetir a linha.
 - **Pedra maior:** uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra, que [esmaece](#sombra-do-sol) na troca de janela. O cartão só recebe. No mesmo chunk nenhuma atravessa outra, e o pedrisco se arruma em volta delas (`LIVRE`).
+- **Rastro:** onde ela passa, o pedrisco abre para os lados e afunda. É a mesma pegada que penteia a [grama](clima.md#passagem-na-vegetação), e some com ela.
+- **Pedra empurrada** (`PedrasSoltas`): a cada `PASSO_EMPURRA` u andados uma pedra miúda salta do caminho, rola, assenta e some depois de `VIDA_SOLTA` s; a que está no caminho é empurrada de novo. No máximo `MAX_SOLTAS`, numa malha só.
+- **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos um punhado de pedras escorre morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
 - **Custo:** dois trechos de cartões e uma malha por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
 
 ## Trabalho que o quadro não faz
