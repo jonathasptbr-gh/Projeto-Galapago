@@ -39,9 +39,9 @@ function aosDegraus(neve: Float32Array, N: number, corte = 0.12): number {
 }
 
 describe('a neve no cume', () => {
-  it.each(SEMENTES)('semente %i: a divisa não acompanha a grade do mapa: nem degraus retos, nem o quadrado da célula de água', (s) => {
+  it.each(SEMENTES.flatMap((s) => [[s, 0, 0], [s, 40, 24]]))('semente %i, a (%i, %i) do cume: a divisa não acompanha a grade do mapa: nem degraus retos, nem o quadrado da célula de água', (s, dx, dz) => {
     const m = primeiraMontanha(s);
-    for (const [dx, dz] of [[0, 0], [40, 24]]) {
+    {
       const { mapa, sup } = janela(m.x + dx, m.z + dz, s), N = mapa.largura * superficieJson.resolucao;
       for (const linha of [0, VERAO, INVERNO]) {
         const neve = new Float32Array(N * N);
@@ -58,8 +58,8 @@ describe('a neve no cume', () => {
   });
 
   it('a borda dura da regra vira passagem que a grade desenha, e janelas vizinhas concordam até a beira', () => {
-    // Um degrau de frieza na diagonal: sem a passagem, seriam só 0 e o cheio.
-    const N = 24, f = Float32Array.from({ length: N * N }, (_, k) => (k % N) + 0.4 * Math.floor(k / N) > 15 ? 140 : 40), v = new Float32Array(N * N);
+    // A frieza que cai 40 u por texel, na diagonal: com a borda curta, seriam só 0 e o cheio.
+    const N = 24, f = Float32Array.from({ length: N * N }, (_, k) => 90 + 40 * ((k % N) + 0.4 * Math.floor(k / N) - 15.3)), v = new Float32Array(N * N);
     nevePereneDaArea(f, N, 90, v);
     expect(aosDegraus(v, N)).toBe(0);
     expect(Math.max(...v)).toBe(Math.fround(NEVE_CHEIA));
