@@ -11,7 +11,7 @@ import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './mapa/montanha';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 import { SERRA_VIVA, serraEm, urzeNaSerra } from './mapa/serra_viva';
 
-/** A urze fora da montanha (serra e campo alto do resto do mundo): opção de teste, desligada. Na montanha ela existe sempre; na serra, também com a SERRA VIVA (LC2). */
+/** A urze fora da montanha (no campo alto do resto do mundo): opção de teste, desligada. Na montanha e na serra (LC2) ela existe sempre. */
 export const URZE = { fora: false };
 
 export const PREFIXO_URZE = 'Urze';

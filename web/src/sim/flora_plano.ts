@@ -21,12 +21,12 @@ import {
   seloTocaArea,
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
-import { clamp01, hash2, ruidoValor, smoothstep } from './mapa/ruido';
+import { clamp01, hash2, smoothstep } from './mapa/ruido';
 import { plantasDaBeiraDoRelevo } from './mapa/plantas_beira';
-import { aguaComBordaEm, decorDaMargemDoRelevo, granitoDoRelevo, margemVivaDoRelevo } from './mapa/relevo';
+import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo } from './mapa/relevo';
 import { aguaDaPedra, desenhoNaDisputa, grupoDePedras, pisoDaMiuda, type Disputa } from './mapa/grupo_pedras';
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
-import { MONTANHA, encostaSemPlanta, pesoDaMontanha } from './mapa/montanha';
+import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
 import { raizesDosBarrancos } from './mapa/raizes_barranco';
 import { RELEVO_NOVO } from './mapa/relevo_opcao';
 import { coberturaDaMontanha, tomDoAlto } from './mapa/cobertura_montanha';
@@ -34,13 +34,13 @@ import { lugarEm, trocaDoLugar } from './mapa/lugar_planta';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
-import { pedrasDaSerra, sobPedra } from './mapa/pedras_serra';
+import { SAL_LIMO, pedrasDaSerra, rochaDoLugar, sobPedra } from './mapa/pedras_serra';
 import { SERRA_VIVA } from './mapa/serra_viva';
 import { ZIMBRO, zimbroDaCelula } from './zimbro';
 import { noPeDaFormacao } from './mapa/formacoes_montanha';
 import { naLajeDaMontanha } from './mapa/lajes_montanha';
 import { ALTO_DO_DESENHO, POR_ROCHA, PREFIXO_PEDRA, tintaDaPedraDaAgua, type FormaPedra } from './pedra_malha';
-import { fundirPedras, seFunde, type PedrasFundidas } from './pedras_fundidas';
+import { fundirPedras, seFunde, sombraNaFusao, type PedrasFundidas } from './pedras_fundidas';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
@@ -384,7 +384,6 @@ const PEDRA_MEDIA = 0.17;
 const PEDRA_GRANDE = 0.34;
 /** Distância (u) em que duas grandes da beira não têm o mesmo desenho, e até onde a sozinha não tem outra. */
 const PERTO_NA_BEIRA = 3;
-const SAL_LIMO = 58417;
 /** A tinta da pedra pequena da montanha. */
 function tintaDaPedra(rocha: 0 | 1, alto: number): [number, number, number] {
   return [0, 1, 2].map((q) => TINTA_DA_ROCHA[rocha][q] * (1 + (TINTA_DO_ALTO[q] - 1) * alto)) as [number, number, number];
@@ -395,9 +394,6 @@ function tintaNaAgua(x: number, z: number, escala: number, semente: number, roch
   if (!agua) return tintaDaPedraDaAgua(rocha);
   return tintaDaPedraDaAgua(rocha, { nivel: agua.nivel, limo: (0.45 + 0.55 * hash2(Math.floor(x * 8), Math.floor(z * 8), SAL_LIMO)) * (1 - 0.6 * clamp01(agua.declive / CORRENTE_FORTE)) });
 }
-/** A rocha da pedra da beira: na montanha, a de lá; fora, em manchas, sem pedir o plano da montanha, que custa segundos. */
-const rochaDaBeira = (x: number, z: number, semente: number): 0 | 1 =>
-  (pesoDaMontanha(x, z, semente) > 0 ? granitoDoRelevo(x, z, semente) : ruidoValor(x / 45, z / 45, SAL_LIMO + semente)) > 0.5 ? 0 : 1;
 function varianteNoBloco(lista: readonly string[], wx: number, wz: number, porBloco?: number): string {
   const sorte = hash2(wx, wz, SAL_SUB_VARIANTE);
   if (!porBloco || porBloco >= lista.length) return lista[Math.floor(sorte * lista.length) % lista.length];
@@ -1244,7 +1240,8 @@ export function planejarFlora(
       itens.push({
         tipo: 'rocha', malha, x: p.x, y: chaoS(p.x, p.z) - p.afunda, z: p.z, giro: p.giro, escala: [p.escala, p.escala * p.alto, p.escala],
         cor: porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR), sombra: p.forma !== 'laje' && p.escala > 0.25,
-        ...(porRocha ? {} : { tinta: tintaDaPedra(p.rocha, 0) }), ...(p.pes ? { pes: p.pes } : { solta: true }), ...(p.abrigo ? { abrigo: p.abrigo } : {}),
+        // A pintada leva a rocha na tinta: sem ela, o shader a tiraria da divisa da montanha.
+        tinta: porRocha ? tintaDaPedraDaAgua(p.rocha) : tintaDaPedra(p.rocha, 0), ...(p.pes ? { pes: p.pes } : { solta: true }), ...(p.abrigo ? { abrigo: p.abrigo } : {}),
       });
       usadas.add(malha);
       contagens.rocha++;
@@ -1442,7 +1439,7 @@ export function planejarFlora(
       if (d.tipo === 'rocha' && d.escala >= PEDRA_MEDIA && opcoes.alturaChao && asset.meshes[`${PREFIXO_PEDRA.calhau}_0`]) {
         const chao = opcoes.alturaChao, qx = Math.floor(d.x * 16), qz = Math.floor(d.z * 16), s = mapa.semente;
         const por = (forma: FormaPedra, x: number, z: number, escala: number, alto: number, giro: number, afunda: number, desenho: number, solta: boolean): void => {
-          const rocha = rochaDaBeira(x, z, s), malha = `${PREFIXO_PEDRA[forma]}_${2 * desenho + rocha}`;
+          const rocha = rochaDoLugar(x, z, s), malha = `${PREFIXO_PEDRA[forma]}_${2 * desenho + rocha}`;
           itens.push({ tipo: 'rocha', malha, x, y: (solta ? pisoDaMiuda(chao, x, z) : chao(x, z)) - 0.02 - afunda, z, giro, escala: [escala, escala * alto, escala], cor: 1, sombra: escala > 0.15, margem: true, ...(solta ? { solta } : {}), tinta: tintaNaAgua(x, z, escala, s, rocha) });
           usadas.add(malha);
           contagens.rocha++;
@@ -1616,7 +1613,7 @@ export interface FloraTipada {
   curvas: Float32Array;
   /** Item 2: os frutos do plano (`sim/frutos`, PASSO_FRUTO floats cada). */
   frutos: Float32Array;
-  /** PT1b: as pedras da água, fora dos grupos: uma malha só. */
+  /** PT1b e LC2: as pedras da água e as da serra, fora dos grupos: uma malha só. */
   pedras?: PedrasFundidas;
   arvores: number;
   subBosque: number;
@@ -1704,10 +1701,11 @@ function comporItem(item: ItemFlora, matrizes: Float32Array, cores: Float32Array
   for (let q = 0; q < 3; q++) cores[k * 3 + q] = item.cor * (item.tinta?.[q] ?? 1);
 }
 
-function pedrasNumaMalha(itens: readonly ItemFlora[]): PedrasFundidas {
+function pedrasNumaMalha(todas: readonly ItemFlora[]): PedrasFundidas {
+  const comSombra = todas.filter((i) => sombraNaFusao(i.malha, i.sombra)), itens = [...comSombra, ...todas.filter((i) => !sombraNaFusao(i.malha, i.sombra))];
   const matrizes = new Float32Array(itens.length * 16), tintas = new Float32Array(itens.length * 3);
   for (const [k, item] of itens.entries()) comporItem(item, matrizes, tintas, k);
-  return fundirPedras(itens.map((i) => i.malha), matrizes, tintas);
+  return fundirPedras(itens.map((i) => i.malha), matrizes, tintas, comSombra.length);
 }
 
 /**
@@ -1717,14 +1715,14 @@ function pedrasNumaMalha(itens: readonly ItemFlora[]): PedrasFundidas {
  */
 export function floraTipada(plano: PlanoFlora): FloraTipada {
   const porMalha = new Map<string, ItemFlora[]>();
-  const daAgua: ItemFlora[] = [];
+  const pedras: ItemFlora[] = [];
   for (const item of plano.itens) {
-    if (seFunde(item.malha)) { daAgua.push(item); continue; }
+    if (seFunde(item.malha)) { pedras.push(item); continue; }
     const lista = porMalha.get(item.malha);
     if (lista) lista.push(item);
     else porMalha.set(item.malha, [item]);
   }
-  const n = plano.itens.length - daAgua.length;
+  const n = plano.itens.length - pedras.length;
   const matrizes = new Float32Array(n * 16);
   const cores = new Float32Array(n * 3);
   const curvas = new Float32Array(n * 4);
@@ -1751,7 +1749,7 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
     cores,
     curvas,
     frutos: new Float32Array(plano.frutos),
-    ...(daAgua.length ? { pedras: pedrasNumaMalha(daAgua) } : {}),
+    ...(pedras.length ? { pedras: pedrasNumaMalha(pedras) } : {}),
     arvores: plano.arvores,
     subBosque: plano.subBosque,
     contagens: { ...plano.contagens },

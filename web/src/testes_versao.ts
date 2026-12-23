@@ -1,11 +1,9 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
-import { CAMERA_PROXIMA } from './sim/camera_proxima';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
 import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
 import { URZE } from './sim/urze';
-import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
 import { TREMOR } from './controls';
@@ -109,11 +107,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => CAMERA_FRENTE.ligada, escrever: (on) => { CAMERA_FRENTE.ligada = on; },
   },
   {
-    // CP1: ao aproximar, a câmera chega perto com perspectiva leve, e copa e tronco diante dela somem. Desligada = a ortográfica de sempre.
-    botao: 'testeCameraProxima', nome: 'CÂMERA PRÓXIMA', param: 'cameraProxima', chave: 'galapago-teste-camera-proxima-cp1',
-    ler: () => CAMERA_PROXIMA.ligada, escrever: (on) => { CAMERA_PROXIMA.ligada = on; },
-  },
-  {
     // R29: o furo largo junto dela e estreito perto da câmera, contra o cone que só abre.
     botao: 'testeFuroCopas', nome: 'FURO DAS COPAS', param: 'furoCopas', chave: 'galapago-teste-furo-copas-r29', sim: 'NOVO', nao: 'ANTIGO',
     ler: () => FURO_COPAS.novo, escrever: (on) => { FURO_COPAS.novo = on; },
@@ -137,12 +130,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // MA3: a urze também na serra e no campo alto fora da montanha (nela, a urze é fixa).
     botao: 'testeUrze', nome: 'URZE FORA DA MONTANHA', param: 'urze', chave: 'galapago-teste-urze-ma3',
     ler: () => URZE.fora, escrever: (on) => { URZE.fora = on; },
-    recarrega: true,
-  },
-  {
-    // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
-    botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
-    ler: () => SERRA_VIVA.ligada, escrever: (on) => { SERRA_VIVA.ligada = on; },
     recarrega: true,
   },
   {

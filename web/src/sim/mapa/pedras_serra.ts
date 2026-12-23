@@ -9,7 +9,7 @@
  */
 import { elevacao, sal } from './campo';
 import { clareirasPerto } from './clareiras';
-import { MONTANHA, chaveDoMundo, pesoDaMontanha } from './montanha';
+import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { distanciaDaAguaDoRelevo, granitoDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { ENTRE_FIADAS, SERRA_VIVA, expostoEm, naFiada, pontoDaFiada, rumoDasFiadas, rumoDoVento, serraEm } from './serra_viva';
@@ -58,6 +58,8 @@ export const CASTELO = { raio: 3.7, vao: 1.6, ocupa: 6.5 } as const;
 
 const S_NO = 62003;
 const S_CASTELO = 62011;
+/** O limo da pedra da água e as manchas de cada rocha. */
+export const SAL_LIMO = 58417;
 
 export interface Castelo { x: number; z: number; /** Para onde a ferradura abre (rad). */ abre: number }
 
@@ -133,10 +135,14 @@ function falta(x: number, z: number, meia: number, funda: number, giro: number, 
   return Math.max(0, pior + 0.05 - base);
 }
 
-const rochaEm = (x: number, z: number, semente: number): 0 | 1 => (MONTANHA.ligada && granitoDoRelevo(x, z, semente) > 0.5 ? 0 : 1);
+/** O lado (u) das manchas de cada rocha fora da montanha. */
+const MANCHA_DA_ROCHA = 45;
+/** A rocha da pedra solta: na montanha, a de lá; fora, em manchas, sem pedir o plano da montanha, que custa segundos. */
+export const rochaDoLugar = (x: number, z: number, semente: number): 0 | 1 =>
+  (pesoDaMontanha(x, z, semente) > 0 ? granitoDoRelevo(x, z, semente) : ruidoValor(x / MANCHA_DA_ROCHA, z / MANCHA_DA_ROCHA, SAL_LIMO + semente)) > 0.5 ? 0 : 1;
 
 /** Assenta a pedra no chão: afunda o que faltar, e sem apoio encolhe ou não nasce. */
-function assentar(p: Omit<PedraDaSerra, 'rocha' | 'topo' | 'pes'>, semente: number, chao: Chao): PedraDaSerra | null {
+function assentar(p: Omit<PedraDaSerra, 'topo' | 'pes'>, chao: Chao): PedraDaSerra | null {
   for (let q = 0, escala = p.escala; q < 3; q++, escala *= 0.78) {
     const [meia, funda, base, topo] = p.forma === 'lombo' ? [LOMBO.meia, LOMBO.funda, LOMBO.base, LOMBO.topo]
       : p.forma === 'laje' ? [LAJE.largo, LAJE.largo, 0.08, LAJE.topo] : p.forma === 'torre' ? [0.85 * TORRE.largo, 0.7 * TORRE.largo, TORRE.base, TORRE.topo] : [0.7, 0.7, 0.3, 1.1];
@@ -145,7 +151,7 @@ function assentar(p: Omit<PedraDaSerra, 'rocha' | 'topo' | 'pes'>, semente: numb
     if (!p.abrigo && f > (p.forma === 'laje' ? 0.07 : AFUNDA_ATE * escala * p.alto)) continue;
     const afunda = p.afunda * (escala / p.escala) + f, alto = topo * escala * p.alto - afunda;
     if (!p.abrigo && alto < (p.forma === 'laje' ? 0.01 : 0.08)) continue;
-    const feita: PedraDaSerra = { ...p, escala, afunda, topo: alto, rocha: rochaEm(p.x, p.z, semente) };
+    const feita: PedraDaSerra = { ...p, escala, afunda, topo: alto };
     if (p.forma === 'lombo') {
       const c = Math.cos(p.giro), s = Math.sin(p.giro), raio = 0.86 * LOMBO.funda * escala, l = LOMBO.meia * escala - raio;
       feita.pes = [-1, 0, 1].map((e) => ({ x: p.x + e * l * c, z: p.z - e * l * s, raio, altura: alto }));
@@ -174,10 +180,12 @@ function doNo(k: number, i: number, semente: number, chao: Chao, out: PedraDaSer
   if (g > MANSO) return;
   // O lado de baixo da fiada (através dela), para onde os blocos caem.
   const a = rumoDasFiadas(semente), nx = -Math.sin(a), nz = Math.cos(a), baixo = gx * nx + gz * nz > 0 ? -1 : 1;
+  // A fiada inteira do nó, e o castelo, são de uma rocha só.
+  const rocha = rochaDoLugar(p.x, p.z, semente);
   const escala = 0.55 + 0.85 * h(2) ** 1.5 * (0.5 + 0.5 * exposto) + 0.25 * forca;
   const por = (q: Omit<PedraDaSerra, 'rocha' | 'topo' | 'pes'>): void => {
     if (serraEm(q.x, q.z, semente) < 0.5) return;
-    const feita = assentar(q, semente, chao);
+    const feita = assentar({ ...q, rocha }, chao);
     if (feita) out.push(feita);
   };
   // A frente quebrada da camada (+Z da malha) olha para o lado de baixo.
@@ -199,9 +207,9 @@ function doNo(k: number, i: number, semente: number, chao: Chao, out: PedraDaSer
 
 /** O castelo: seis rochas em ferradura, a maior no fundo, e a laje do vão. */
 function doCastelo(c: Castelo, semente: number, chao: Chao, out: PedraDaSerra[]): void {
-  const h = (q: number): number => hash2(Math.floor(c.x) * 32 + q, Math.floor(c.z), sal(S_CASTELO + 1, semente));
+  const h = (q: number): number => hash2(Math.floor(c.x) * 32 + q, Math.floor(c.z), sal(S_CASTELO + 1, semente)), rocha = rochaDoLugar(c.x, c.z, semente);
   const por = (p: Omit<PedraDaSerra, 'rocha' | 'topo' | 'pes'>): void => {
-    const feita = assentar(p, semente, chao);
+    const feita = assentar({ ...p, rocha }, chao);
     if (feita) out.push({ ...feita, castelo: true });
   };
   // As do fundo se encostam numa massa só; as pontas da ferradura baixam e se soltam.

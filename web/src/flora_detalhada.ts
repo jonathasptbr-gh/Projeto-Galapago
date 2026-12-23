@@ -1294,7 +1294,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       grupo.add(inst);
       desenhos++;
     }
-    // PT1b: as pedras da água, uma malha só e já no lugar: uma instância, com a matriz identidade, para o programa e a sombra serem os das outras rochas.
+    // PT1b e LC2: as pedras da água e as da serra, uma malha só e já no lugar: uma instância, com a matriz identidade, para o programa e a sombra serem os das outras rochas.
     if (dados.pedras) {
       const geo = new THREE.BufferGeometry(), p = dados.pedras;
       geo.setIndex(new THREE.BufferAttribute(p.indices, 1));
@@ -1304,12 +1304,18 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       const [ex, ey, ez, raio] = p.esfera;
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(ex, ey, ez), raio);
       const inst = new THREE.InstancedMesh(geo, materiais.rochaMontanha, 1);
-      inst.name = 'flora:Pedras_da_agua';
-      inst.userData = { malha: 'Pedras_da_agua', tipo: 'rocha', quantidade: 1, fl1: 0, pedras: p.quantas };
+      inst.name = 'flora:Pedras_fundidas';
+      inst.userData = { malha: 'Pedras_fundidas', tipo: 'rocha', quantidade: 1, fl1: 0, pedras: p.quantas };
       inst.setMatrixAt(0, new THREE.Matrix4());
       // Manda o shader ler `aTinta` (`rocha_montanha_view`).
       inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([1, 0, TINTA_NO_VERTICE]), 3);
-      inst.castShadow = inst.receiveShadow = true;
+      inst.castShadow = p.sombra > 0;
+      inst.receiveShadow = true;
+      // No mapa de sombra, só o começo da malha: a laje rente ao chão e a pedra miúda da serra não fazem sombra.
+      if (p.sombra < p.indices.length) {
+        inst.onBeforeShadow = (_r, _o, _c, _s, g) => g.setDrawRange(0, p.sombra);
+        inst.onAfterShadow = (_r, _o, _c, _s, g) => g.setDrawRange(0, Infinity);
+      }
       inst.computeBoundingSphere();
       registrarRecorteFlora(inst);
       grupo.add(inst);

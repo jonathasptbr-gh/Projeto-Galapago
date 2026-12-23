@@ -2,10 +2,11 @@
  * AC19 — picos de CPU: o cenário vivo e as poças em pedaços, com o mesmo
  * resultado de antes (feito de uma vez), e cada pedaço pequeno.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import * as THREE from 'three';
 import aguaJson from '../../dados/agua.json';
 import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import { SERRA_VIVA } from '../src/sim/mapa/serra_viva';
 import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import {
@@ -175,6 +176,9 @@ describe('AC19 — a obra das poças diante da cratera e do giro da câmera', ()
 
 describe('AC19 — a grama da beira por ponto', () => {
   it('o crescer por ponto dá o mesmo número da área inteira, lendo só os pontos que usa', () => {
+    // O capim da serra tem o seu próprio porte (`lc2_serra_viva`).
+    SERRA_VIVA.ligada = false;
+    onTestFinished(() => { SERRA_VIVA.ligada = true; });
     const [ox, oz] = origemDoSelo(SEMENTE_MUNDO);
     let comparadas = 0, logoAlem = 0;
     for (let a = -3; a <= 3 && comparadas < 2; a++) for (let b = -3; b <= 3 && comparadas < 2; b++) {

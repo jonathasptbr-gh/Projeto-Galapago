@@ -153,7 +153,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
 
 Arquivos: `camera_vista.ts`, `sim/camera_proxima.ts`
 
-⚙ › TESTES DA VERSÃO › **CÂMERA PRÓXIMA** (desligada: a câmera ortográfica da [criatura](criatura.md#câmera), igual) faz a pinça chegar perto de verdade: a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima. Artístico e Pixel seguem na ortográfica (`CAMERA_PROXIMA.cabe`).
+A pinça chega perto de verdade: a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima. Artístico e Pixel seguem na ortográfica (`CAMERA_PROXIMA.cabe`).
 
 - **Medida nela, não no foco:** a câmera fica a `olho` unidades da criatura. No plano dela a tela mostra o mesmo que a ortográfica; tamanho, lugar na tela, limites, adianto e elasticidade são os mesmos, na corrida e com o celular deitado também.
 - **Uma câmera só** (`CameraVista`): `olho` infinito é a ortográfica do three. Conta nova que use a direção da vista ou a profundidade trata as duas: o raio de um ponto da tela vem de `raioDoCanto`, e o do toque, de `screenToGround`.
@@ -194,7 +194,7 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 
 Arquivos: `lajes_view.ts`, `sim/mapa/lajes_montanha.ts`, `sim/mapa/laje_malha.ts`, `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
 
-Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e, com a [SERRA VIVA](mundo.md#serra-viva), na serra. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
+Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e na [serra](mundo.md#serra-viva). Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Chão firme** (`lajeDoChao`): lajes rentes de contorno irregular, com fenda fina e falhada. É uma textura de normal, tom e fenda que o shader do terreno lê no chão de pedra: a luz mostra o relevo, o chão continua plano, e nada nele se mexe.
 - **Lajes grandes** (`lajes_montanha.ts`): placas maciças de 2 a 8 u, com beira quebrada e degrau baixo (`DEGRAU_MAX`), assentadas no plano do chão, do pé ao cume e na parede que as aceita. Cobrem mais quanto mais alto (`PARTE`); o cascalho fica nas frestas, nos canais e nos pés de encosta.
@@ -240,7 +240,7 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Pixel e filtros:** o alvo de 1/4 custa quase o mesmo que o de 1/3 (sombra, vértices e chamadas não caem) e perde o salgueiro. Kuwahara generalizado custou um quadro inteiro e apaga a chuva; alpha-to-coverage estraga o fundo da água.
 - **Aquarela e chão pintado** (descartados pelo operador): o papel fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa e deixa uma ilha de cartões em volta do lobo. MMPX e ScaleFX pedem escala inteira.
 - **Ampliar com EASU:** exigiria o passe final na resolução da tela e não ganhou do RCAS.
-- **Nada de "longe":** a câmera é ortográfica, então LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
+- **Nada de "longe":** no zoom largo a câmera é ortográfica e, de perto, o véu corta o fundo; LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
 - **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).
 - **Normal por derivada no tronco:** pouparia vértices, mas a normal por vértice também move a leitura da sombra (`normalBias`), a neve na casca (`vNeveUp`) e a curva da beira.
 - **WebGPU e TSL, não agora:** não barateiam a GPU, que é o limite, e pedem reescrever todo `onBeforeCompile` e o pós. Rever se o multi-draw-indirect chegar ao Chrome Android sem flag, ou se o three resolver a [queda de fps no celular](https://github.com/mrdoob/three.js/issues/30560).

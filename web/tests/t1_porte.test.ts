@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formaDaCaida } from '../src/sim/arvore_deitada';
+import { tortaPeloVento, porteNoAlto } from '../src/sim/mapa/flora_montanha';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
 import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
@@ -67,9 +68,12 @@ describe('T1 — porte das árvores', () => {
     for (const [s, x, z] of JANELAS) {
       for (const a of arvoresDe(s, x, z)) {
         n++;
-        expect(a.porte).toBeGreaterThan(FAIXAS_PORTE[0] * 0.9);
         expect(a.porte).toBeLessThan(FAIXAS_PORTE[4] * 1.1);
-        expect(a.largura!).toBeCloseTo(Math.pow(a.porte!, LARGURA_EXPOENTE), 9);
+        // LC2: a da serra o vento encurta e alarga.
+        if (porteNoAlto(a.x, a.z, s) === 1) {
+          expect(a.porte).toBeGreaterThan(FAIXAS_PORTE[0] * 0.9);
+          expect(a.largura!).toBeCloseTo(Math.pow(a.porte!, LARGURA_EXPOENTE), 9);
+        }
         const max = FAIXA_MAX[a.especieF1 ?? a.especie];
         if (max !== undefined) expect(a.faixaPorte).toBeLessThanOrEqual(max);
         const lista = porFaixa.get(String(a.faixaPorte)) ?? [];
@@ -239,7 +243,8 @@ describe('L5 — a árvore da beira curva para a água', () => {
           // A matriz é a da árvore de pé: o +Y local segue vertical.
           expect(Math.abs(m[k * 16 + 4]) + Math.abs(m[k * 16 + 6])).toBeLessThan(1e-6);
           const A = flora.curvas[k * 4 + 2];
-          if (!A || g.tipo !== 'tronco') continue;
+          // LC2: a da serra pende com o vento, e não para a água.
+          if (!A || g.tipo !== 'tronco' || tortaPeloVento(m[k * 16 + 12], m[k * 16 + 14], s)) continue;
           curvas++;
           expect(A).toBeGreaterThanOrEqual(INCLINA_MIN * CURVA_FATOR - 1e-6);
           expect(A).toBeLessThanOrEqual(INCLINA_MAX * CURVA_FATOR + 1e-6);

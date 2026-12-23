@@ -171,9 +171,9 @@ describe('MA4: desligada, o mundo é o de sempre', () => {
     for (const i of planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chaoDe(s) }).itens) {
       h.str(i.malha);
       h.arr([i.x, i.y, i.z, i.giro, ...i.escala, i.cor]);
-      expect(i.pes).toBeUndefined();
-      // PT1b: só a pedra da água leva tinta fora da montanha.
-      if (!/^(Quebradas|Lavadas|Calhaus)_/.test(i.malha)) expect(i.tinta).toBeUndefined();
+      // PT1b e LC2: fora da montanha só a pedra da serra tem pé, e só ela e a da água levam tinta.
+      if (!/^(Lombos|Torres|Lajes|Blocos)_/.test(i.malha)) expect(i.pes).toBeUndefined();
+      if (!/^(Quebradas|Lavadas|Calhaus|Lombos|Torres|Lajes|Blocos)_/.test(i.malha)) expect(i.tinta).toBeUndefined();
     }
     return h.valor;
   };

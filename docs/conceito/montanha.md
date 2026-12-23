@@ -31,7 +31,7 @@ O desenho é anterior à decisão 1: as alturas dele são de um pico de 50 u, e 
 - **Água:** o rio segue o fundo do vale e **o nível nunca sobe**; a energia vem do declive; na serra há laje, quedinhas de 0,14–0,6 u e garganta com saídas ([água](../guias/agua.md)).
 - **Temperatura:** `deltaAltitude` lê `nivelContinuo` = 1 + 7·h, saturado em 8; o topo da serra amena fica a −9 °C ([clima](../guias/clima.md)). Quem lê é só o frio da criatura; clima, neve e flora ainda não ([GL2 e GL3](biomas.md)).
 - **Flora:** árvore rala na serra, nenhuma acima do nível 5,5 (~7 u) nem em encosta de mais de 30°. A grama só olha a inclinação perto da água. Os modelos frios estão prontos, fora do mapa ([flora](../guias/flora.md)).
-- **Câmera** ([`controls.ts`](../../web/src/controls.ts)): ortográfica, 6 a 18,75 u na vertical da tela, inclinada −51° na partida (a mais longe) e −23° no zoom mais perto.
+- **Câmera** ([`controls.ts`](../../web/src/controls.ts)): ortográfica de longe e em perspectiva de perto, 6 a 18,75 u na vertical da tela, inclinada −51° na partida (a mais longe) e −23° no zoom mais perto.
   - Na partida, o celular em pé vê ~8,7 u de largura e ~24 u de chão em profundidade. Se o chão tapa a criatura, a câmera fica mais íngreme sozinha, até −82°.
 
 ### Por que a serra não lê como montanha
@@ -284,7 +284,7 @@ Bloco "Montanha — bioma completo". A próxima fatia vem antes do teste do esqu
 
 ### Próxima fatia: natureza e formações
 
-A montanha alta, com paredões, rampas, pedras, rios que só descem, cachoeiras e lagos do alto, já existe em todo mundo ([guia](../guias/mundo.md#montanha)). Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
+A montanha alta, com paredões, rampas, pedras, rios que só descem, cachoeiras e lagos do alto, já existe em todo mundo ([guia](../guias/mundo.md#montanha)). Na câmera a altura total não aparece: o que se lê é o **desnível dentro da tela**.
 
 Os gramados, a vegetação que rareia, a urze, as margens de pedra e o [chão de pedras](../guias/render.md#chão-de-pedras) que reage também já existem ali, assim como as duas rochas, as formações, o tom da altitude e a silhueta do lobo atrás da rocha.
 

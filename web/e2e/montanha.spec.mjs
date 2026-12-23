@@ -54,7 +54,7 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
 });
 
 // PT1: o dedo de verdade não acerta as pedras: o traço passa a 1 u delas, tremendo, e ela atravessa aos pulos assim mesmo.
-for (const [camera, param] of [['', ''], [', com a CÂMERA PRÓXIMA no fim da pinça', '&cameraProxima=1']]) test(`TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulando nelas${camera}`, async ({ page }) => {
+for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça', true]]) test(`TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulando nelas${camera}`, async ({ page }) => {
   test.setTimeout(600_000);
   const erros = [];
   page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));
@@ -64,7 +64,7 @@ for (const [camera, param] of [['', ''], [', com a CÂMERA PRÓXIMA no fim da pi
     localStorage.setItem('galapago-camera-auto', '0');
     localStorage.setItem('galapago-sobrevivencia', '0');
   });
-  await page.goto(`/?semente=42&debug=1&montanha=1${param}`, { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42&debug=1&montanha=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   const botao = page.locator('#testePeMontanha');
@@ -95,7 +95,7 @@ for (const [camera, param] of [['', ''], [', com a CÂMERA PRÓXIMA no fim da pi
     return true;
   }), { message: 'a travessia do teleporte está no corpo', timeout: 120_000 }).toBe(true);
 
-  if (param) {
+  if (perto) {
     await page.evaluate(() => window.__GALAPAGO__.rig.setHeight(0));
     await expect.poll(() => page.evaluate(() => Number.isFinite(window.__GALAPAGO__.rig.camera.olho)), { message: 'a perspectiva está ligada' }).toBe(true);
   }

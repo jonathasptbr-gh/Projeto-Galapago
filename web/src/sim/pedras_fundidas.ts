@@ -1,7 +1,8 @@
 /**
- * PT1b: as pedras da água de um chunk numa malha só, já no lugar delas: com
- * quatro desenhos de cada forma por rocha, uma malha por desenho seria uma
- * chamada de desenho cada. Puro: o Worker a monta junto do plano da flora.
+ * PT1b e LC2: as pedras da água e as da serra de um chunk numa malha só, já no
+ * lugar delas: com vários desenhos de cada forma por rocha, uma malha por
+ * desenho seria uma chamada de desenho cada. Puro: o Worker a monta junto do
+ * plano da flora. O bloco da serra fica fora: o material dele é outro.
  */
 import { hexParaRgb01, paraLinear } from './cor';
 import { DA_AGUA, PREFIXO_PEDRA, malhaPedra, type FormaPedra } from './pedra_malha';
@@ -10,11 +11,15 @@ import { DA_AGUA, PREFIXO_PEDRA, malhaPedra, type FormaPedra } from './pedra_mal
  * Por vértice, em 28 bytes: a posição (3), a normal e a cor linear normalizadas (3, o quarto byte sobra) e a tinta
  * (`tintaDaPedraDaAgua`) em dois números: o nível da água e 4 × o tipo de rocha + o limo.
  */
-export interface PedrasFundidas { posicoes: Float32Array; normais: Int8Array; cores: Uint8Array; tintas: Float32Array; indices: Uint32Array; /** A esfera que as contém: x, y, z e raio. */ esfera: [number, number, number, number]; quantas: number }
+export interface PedrasFundidas { posicoes: Float32Array; normais: Int8Array; cores: Uint8Array; tintas: Float32Array; indices: Uint32Array; /** A esfera que as contém: x, y, z e raio. */ esfera: [number, number, number, number]; quantas: number; /** Quantos índices, do começo, são das que fazem sombra. */ sombra: number }
 
-const FORMAS = new Map<string, FormaPedra>([...DA_AGUA, 'passo' as const].map((f) => [PREFIXO_PEDRA[f], f]));
+const DA_SERRA = ['lombo', 'torre', 'laje'] as const;
+const FORMAS = new Map<string, FormaPedra>([...DA_AGUA, 'passo' as const, ...DA_SERRA].map((f) => [PREFIXO_PEDRA[f], f]));
 /** A malha é de uma pedra que se funde? */
 export const seFunde = (malha: string): boolean => FORMAS.has(malha.slice(0, malha.lastIndexOf('_')));
+
+/** A pedra faz sombra na malha única? As da água, todas; das da serra, as que o plano manda. */
+export const sombraNaFusao = (malha: string, sombra: boolean): boolean => sombra || !DA_SERRA.some((f) => FORMAS.get(malha.slice(0, malha.lastIndexOf('_'))) === f);
 
 /** A malha com cada vértice uma vez e os triângulos por índice, de frente para o three (0, 2, 1). */
 interface Molde { v: number[]; n: number[]; c: number[]; i: number[] }
@@ -41,10 +46,10 @@ function moldeDe(malha: string): Molde {
   return m;
 }
 
-/** As pedras de `malhas`, com as matrizes (16) e as tintas (3) de cada uma em sequência. */
-export function fundirPedras(malhas: readonly string[], matrizes: Float32Array, tintas: Float32Array): PedrasFundidas {
+/** As pedras de `malhas`, com as matrizes (16) e as tintas (3) de cada uma em sequência; as `comSombra` primeiras fazem sombra. */
+export function fundirPedras(malhas: readonly string[], matrizes: Float32Array, tintas: Float32Array, comSombra = malhas.length): PedrasFundidas {
   const soma = (de: (m: Molde) => number): number => malhas.reduce((q, m) => q + de(moldeDe(m)), 0), total = soma((m) => m.v.length / 3);
-  const out: PedrasFundidas = { posicoes: new Float32Array(3 * total), normais: new Int8Array(4 * total), cores: new Uint8Array(4 * total), tintas: new Float32Array(2 * total), indices: new Uint32Array(soma((m) => m.i.length)), esfera: [0, 0, 0, 0], quantas: malhas.length };
+  const out: PedrasFundidas = { posicoes: new Float32Array(3 * total), normais: new Int8Array(4 * total), cores: new Uint8Array(4 * total), tintas: new Float32Array(2 * total), indices: new Uint32Array(soma((m) => m.i.length)), esfera: [0, 0, 0, 0], quantas: malhas.length, sombra: malhas.slice(0, comSombra).reduce((q, m) => q + moldeDe(m).i.length, 0) };
   const nor = [0, 0, 0];
   let o = 0, w = 0;
   for (const [i, malha] of malhas.entries()) {

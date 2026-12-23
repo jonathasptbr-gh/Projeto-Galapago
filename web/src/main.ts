@@ -74,7 +74,6 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
-import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
 import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montanha';
@@ -336,7 +335,7 @@ const respingosAgua = new RespingosAguaView(scene);
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva (botão VENTO VISÍVEL). */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
-/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (na montanha e, com a SERRA VIVA, na serra). */
+/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (na montanha e na serra). */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
@@ -3101,7 +3100,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
-// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque, com a SERRA VIVA ligada ou não (para comparar).
+// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque.
 {
   const NOME = { topo: 'NO TOPO', encosta: 'NA ENCOSTA', borda: 'NA BORDA COM A MATA' } as const;
   let vez = 0;
@@ -3119,7 +3118,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `SERRA: ${NOME[parada]}${SERRA_VIVA.ligada ? '' : ' · SERRA VIVA DESLIGADA'}`;
+      b.textContent = `SERRA: ${NOME[parada]}`;
     }, 60);
   });
 }
@@ -3628,8 +3627,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // MA3 e LC2: e a mesma urze fora da montanha e a mesma serra.
-  w.postMessage({ urzeFora: URZE.fora, serraViva: SERRA_VIVA.ligada });
+  // MA3: e a mesma urze fora da montanha.
+  w.postMessage({ urzeFora: URZE.fora });
   // R37: e as mesmas árvores caídas (a grama abre a cova delas).
   w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
   return w;

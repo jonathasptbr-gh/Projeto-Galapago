@@ -11,6 +11,7 @@ import camera3dJson from '../../dados/camera3d.json';
 import folhagemJson from '../../dados/folhagem.json';
 import registro from '../../dados/flora_especies.json';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
+import { ZIMBRO } from '../src/sim/zimbro';
 import { gerarVegetacao, type VegetacaoMapa } from '../src/sim/mapa/vegetacao';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
@@ -141,6 +142,8 @@ describe('item 3 — a regra no mapa', () => {
     const porBloco = new Map<string, Set<string>>();
     for (const it of itens) {
       const e = especieDaMalhaF2(it.malha)!;
+      // LC2: o zimbro tem a regra dele, fora do sorteio (`lc2_serra_viva`).
+      if (e === ZIMBRO) continue;
       const lx = Math.floor(it.x) - mapa.origem[0], lz = Math.floor(it.z) - mapa.origem[1];
       const bioma = mapa.biomas[lz][lx];
       expect(e.nicho[bioma] ?? 0, `${e.chave} em ${bioma}`).toBeGreaterThan(0);

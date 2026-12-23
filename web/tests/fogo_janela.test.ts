@@ -1,6 +1,7 @@
 /** Fogo da janela (P27): fichas a partir do mapa real, selos e raio da tempestade seca. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { SERRA_VIVA } from '../src/sim/mapa/serra_viva';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from '../src/sim/fogo_janela';
@@ -38,6 +39,9 @@ describe('fichas da janela', () => {
   });
 
   it('fichas guardadas por combinação = ficha célula a célula (config real)', () => {
+    // A ficha da serra muda com a cobertura do ponto (`lc2_serra_viva`).
+    SERRA_VIVA.ligada = false;
+    onTestFinished(() => { SERRA_VIVA.ligada = true; });
     const f = fogoDaJanela(MAPA, VEG, [], fogoJson);
     const arvores = new Map<number, string>();
     for (const a of VEG.arvores) {

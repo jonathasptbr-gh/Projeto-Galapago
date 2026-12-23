@@ -18,7 +18,7 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 
 ## Serra: o que falta
 
-- **Já existe** (opção SERRA VIVA): a charneca de capim curto, urze, zimbro, pedra que aflora, árvore torta e castelo de pedra ([mundo](../../guias/mundo.md#serra-viva)).
+- **Já existe:** a charneca de capim curto, urze, zimbro, pedra que aflora, árvore torta e castelo de pedra ([mundo](../../guias/mundo.md#serra-viva)).
 - **Chão e água:** olho-d'água que escorre na laje.
 - **Plantas:** capim-de-tufo (cobertura), giesta (flor amarela), líquen e musgo (cor da pedra).
 - **Animais:** borboleta na urze, pássaro de chão que levanta voo; depois, cabra e águia.

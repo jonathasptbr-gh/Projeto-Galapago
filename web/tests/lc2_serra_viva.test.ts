@@ -1,16 +1,16 @@
 // @vitest-environment node
 /**
- * LC2: a SERRA VIVA. Desligada, o jogo de sempre; ligada, a serra se cobre em
+ * LC2: a serra viva, sempre ligada no jogo (desligada, só aqui, para comparar): a serra se cobre em
  * zonas (capim, urze, zimbro, pedra que aflora), nada boia nem fecha a
  * passagem, e fora dela nada muda.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import { comRaizes } from '../src/flora_detalhada';
 import { ZIMBRO, malhaDoZimbro, zimbroDaCelula } from '../src/sim/zimbro';
 import { colisoresDaFlora } from '../src/sim/contato';
 import { ESPECIES_F2 } from '../src/sim/flora_f2';
-import { planejarFlora } from '../src/sim/flora_plano';
+import { floraTipada, planejarFlora } from '../src/sim/flora_plano';
 import { COMIDAS, ESPECIES_FRUTO, seCome } from '../src/sim/frutos';
 import { fogoDaJanela, plantaQueimada } from '../src/sim/fogo_janela';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
@@ -30,12 +30,19 @@ import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { expostoEm, SERRA_VIVA, arvoreNaSerra, coberturaDaSerraEm, gramaNaSerra, porteDaSerra, serraEm, serraVazia, urzeNaSerra, ventoNaArvore } from '../src/sim/mapa/serra_viva';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { chanceDeArvore, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
-import { LOMBO, malhaPedra } from '../src/sim/pedra_malha';
+import { LOMBO, PREFIXO_PEDRA, malhaPedra, tintaDaPedraDaAgua, type FormaPedra } from '../src/sim/pedra_malha';
 import { sobUrzeDaSerra, urzeDaCelula } from '../src/sim/urze';
 import { floraDoJogo } from './apoio/flora';
 
+/** Quantas vezes a divisa das rochas, que pede o plano da montanha inteira, foi lida. */
+const divisa = vi.hoisted(() => ({ lida: 0 }));
+vi.mock('../src/sim/mapa/paredoes', async (original) => {
+  const m = await original<typeof import('../src/sim/mapa/paredoes')>();
+  return { ...m, divisaDaMontanha: (...a: Parameters<typeof m.divisaDaMontanha>) => { divisa.lida++; return m.divisaDaMontanha(...a); } };
+});
+
 const SEMENTES = [20261130, 42, 7, 3, 11] as const;
-afterEach(() => { SERRA_VIVA.ligada = false; RELEVO_NOVO.ligada = true; });
+afterEach(() => { SERRA_VIVA.ligada = true; RELEVO_NOVO.ligada = true; });
 
 const chaoDe = (s: number) => (x: number, z: number): number => alturaJogoEm(x, z, s);
 /** Pontos de serra cheia da semente, longe uns dos outros. */
@@ -45,10 +52,11 @@ function pontosDeSerra(s: number, passo = 11, ate = 330): Array<[number, number]
   return out;
 }
 
-describe('LC2: desligada, o jogo de sempre', () => {
-  it.each(SEMENTES)('semente %i: nada da serra viva nasce, e ligar e desligar não deixa rastro', (s) => {
+describe('LC2: a serra viva é que a cobre', () => {
+  it.each(SEMENTES)('semente %i: desligada, nada da serra viva nasce, e ligar e desligar não deixa rastro', (s) => {
     const [x, z] = pontosDeSerra(s, 23)[0], ox = Math.round((x - 24) / 16) * 16, oz = Math.round((z - 24) / 16) * 16;
     const asset = floraDoJogo();
+    SERRA_VIVA.ligada = false;
     const mundo = () => {
       const mapa = gerarJanela(ox, oz, s), veg = gerarVegetacao(mapa, s, { densidade: 0.18 });
       const plano = planejarFlora(mapa, veg, comRaizes(asset), { densidadeSubBosque: 1, alturaChao: chaoDe(s) });
@@ -263,6 +271,39 @@ describe('LC2: a flora do plano', () => {
     expect(soma(fogo)).toBeGreaterThan(soma(nua));
   });
 
+  it.each(SEMENTES)('semente %i: lombos, torres e lajes viram uma malha só, no mesmo lugar, com a sombra no começo e a rocha gravada, sem pedir o plano da montanha', (s) => {
+    divisa.lida = 0;
+    const c = castelosNaArea(-350, -350, 350, 350, s)[0], { p } = plano(s, c.x, c.z), daSerra = p.itens.filter((i) => /^(Lombos|Torres|Lajes)_/.test(i.malha));
+    expect(divisa.lida).toBe(0);
+    expect(daSerra.length).toBeGreaterThan(8);
+    // O castelo é de uma rocha só, e a tinta é a da malha.
+    expect(new Set(daSerra.filter((i) => i.malha.startsWith('Torres')).map((i) => i.tinta![0])).size).toBe(1);
+    for (const i of daSerra) expect(i.tinta).toEqual(tintaDaPedraDaAgua((Number(i.malha.split('_')[1]) % 2) as 0 | 1));
+    const t = floraTipada({ ...p, itens: daSerra }), f = t.pedras!;
+    expect(t.grupos).toEqual([]);
+    expect(f.quantas).toBe(daSerra.length);
+    const forma = (malha: string): FormaPedra => (Object.entries(PREFIXO_PEDRA).find(([, q]) => q === malha.split('_')[0])![0]) as FormaPedra;
+    // Os cantos dos triângulos: os das pedras com sombra, depois os das outras.
+    const cantos = (l: typeof daSerra): number[][] => l.flatMap((i) => {
+      const { v } = malhaPedra(forma(i.malha), Number(i.malha.split('_')[1])), q = Math.cos(i.giro), w = Math.sin(i.giro);
+      return Array.from({ length: v.length / 3 }, (_, k) => {
+        const [x, y, z] = [0, 1, 2].map((e) => v[3 * k + e] * i.escala[e]);
+        return [i.x + x * q + z * w, i.y + y, i.z - x * w + z * q];
+      });
+    });
+    const ordem = (l: number[][]): number[][] => l.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
+    const lidos = (de: number, ate: number): number[][] => Array.from(f.indices.subarray(de, ate), (k) => [...f.posicoes.subarray(3 * k, 3 * k + 3)]);
+    for (const [sombra, de, ate] of [[true, 0, f.sombra], [false, f.sombra, f.indices.length]] as const) {
+      const esperado = ordem(cantos(daSerra.filter((i) => i.sombra === sombra)).map((v) => v.map(Math.fround))), veio = ordem(lidos(de, ate));
+      expect(veio.length).toBe(esperado.length);
+      const soma = (l: number[][], q: number): number => l.reduce((n, v) => n + v[q], 0) / l.length;
+      for (const q of [0, 1, 2]) expect(soma(veio, q)).toBeCloseTo(soma(esperado, q), 3);
+      expect(Math.max(...veio.map((v, k) => Math.abs(v[0] - esperado[k][0])))).toBeLessThan(1e-3);
+    }
+    expect(f.sombra).toBeGreaterThan(0);
+    expect(f.sombra).toBeLessThan(f.indices.length);
+  });
+
   it('o zimbro: moita rasteira que esconde, dá fruto que se come e não entra no sorteio das moitas', () => {
     SERRA_VIVA.ligada = true;
     const { tri, v } = Object.values(malhaDoZimbro())[0];
@@ -305,6 +346,7 @@ describe('LC2: no lote que a cena desenha', () => {
       return { x: m[12], z: m[14], alto: Math.hypot(m[4], m[5], m[6]) };
     }));
     const pesos = (): number => { const { pesos: v } = gerarChunkRelevo(cx, cz, s); let terra = 0; for (let i = 0; i < v.length; i += 4) terra += v[i]; return terra; };
+    SERRA_VIVA.ligada = false;
     const antes = lotes(), terraAntes = pesos();
     expect(antes.every((l) => !l.pedras)).toBe(true);
     SERRA_VIVA.ligada = true;
@@ -331,6 +373,7 @@ describe('LC2: no lote que a cena desenha', () => {
 
   it('a árvore da serra é menor que a do vale', () => {
     const [x, z] = pontosDeSerra(42).sort((a, b) => ventoNaArvore(b[0], b[1], 42) - ventoNaArvore(a[0], a[1], 42))[0];
+    SERRA_VIVA.ligada = false;
     expect(porteNoAlto(x, z, 42)).toBe(1);
     SERRA_VIVA.ligada = true;
     expect(porteNoAlto(x, z, 42)).toBeLessThan(0.75);

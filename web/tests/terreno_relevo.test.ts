@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import * as THREE from 'three';
 import superficieJson from '../../dados/superficie.json';
 import { criarChao } from '../src/chao_view';
+import { SERRA_VIVA } from '../src/sim/mapa/serra_viva';
 import { alturaEm, indiceNivel } from '../src/sim/niveis';
 import { elevacao, nivelDeJogo } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -116,6 +117,9 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
   });
 
   it('pesos do jogo: o vértice do centro da célula é o peso da célula (água = fundo)', () => {
+    // O chão da serra tem a sua regra (`lc2_serra_viva`).
+    SERRA_VIVA.ligada = false;
+    onTestFinished(() => { SERRA_VIVA.ligada = true; });
     // Pela regra, não por um chunk: varre uma faixa de chunks em volta da
     // origem (água e terra). A célula de água fixa é fundo (`pesosJogo`:
     // 0,75 do material 0 + 1/4 do bioma seco em volta) — o `[255, 0, 0, 0]`

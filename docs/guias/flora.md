@@ -248,7 +248,7 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 | amora; framboesa | margem, campo; mata, serra, campo | varas em arco; eretas | fruto |
 | mirtilo | serra em tapete, mata | moita baixa | fruto |
 | rosa-mosqueta | campo, margem | varas em arco, altas | fruto, no galho até o inverno |
-| azevinho; zimbro | mata; a SERRA VIVA | cone perene; moita rasteira azulada | **tóxico**; fruto, no galho pelo inverno |
+| azevinho; zimbro | mata; serra | cone perene; moita rasteira azulada | **tóxico**; fruto, no galho pelo inverno |
 | morango | campo, margem, mata | roseta rente ao chão | fruto |
 | cenoura-selvagem (sem a cicuta: operador) | campo, margem | hastes com umbela | a raiz (cavar) |
 | boleto; mata-moscas | perto de carvalho, castanheiro, conífera; de conífera, bétula | chapéu largo; vermelho | cogumelo; **tóxico** |
@@ -259,7 +259,7 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 - **O lugar escolhe a planta** (`lugar_planta.ts`, `lugares`): sombra, umidade e altura. A sorteada fora do lugar dá a vez à certa dali, no mesmo ponto; se a que sai esconde, a que entra também. Olha o clima (`mataEm`), não a árvore vizinha, que daria emenda entre chunks.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
-- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete baixo, em manchas, na faixa do meio da montanha; na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** (na serra, também SERRA VIVA) em ⚙. Não dá fruto, não esconde e não barra.
+- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete baixo, em manchas, na faixa do meio da montanha e na serra; no campo alto de fora, só com **URZE FORA DA MONTANHA** em ⚙. Não dá fruto, não esconde e não barra.
   - **Forma** ([`urze_view.ts`](../../web/src/urze_view.ts)): de um pé lenhoso saem hastes arqueadas; cada uma são duas fitas em que o shader recorta agulhas e sininhos, e longe a forma fica cheia, sem cintilar. Três idades: jovem na beira da mancha, cheia, e velha aberta no miolo.
   - **Ano** (`urzeNoAno`): rosa e lilás do verão ao começo do outono, parda no inverno (com a folha bronze) e verde na primavera. Abre com o corpo, tomba no vento, molha e pega neve e fogo.
 - **Na [serra viva](mundo.md#serra-viva):** urze no solo raso e seco (`urzeNaSerra`), **zimbro** em manchas do lugar exposto (`zimbroDaCelula`), que esconde, e bosquetes tortos nas dobras e junto da mata (`arvoreNaSerra`).

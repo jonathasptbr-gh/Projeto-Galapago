@@ -2,8 +2,9 @@
  * MA3: as plantas da montanha rareiam com a altura, a árvore do alto é baixa e
  * torta, e a urze cobre a faixa do meio sem esconder nem barrar.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { MONTANHA, LINHA_ARVORE_MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
+import { SERRA_VIVA } from '../src/sim/mapa/serra_viva';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
@@ -73,6 +74,8 @@ describe('MA3: os andares da montanha', () => {
   });
 
   it('desligada, nada muda: a mesma chance, o mesmo tamanho, árvore reta e nenhuma urze', () => {
+    SERRA_VIVA.ligada = false;
+    onTestFinished(() => { SERRA_VIVA.ligada = true; });
     const m = primeiraMontanha(42);
     expect(chanceDeArvore(0.035, m.x, m.z, 42)).toBe(0.035);
     expect([porteNoAlto(m.x, m.z, 42), moitaNoAlto(m.x, m.z, 42), folhaLargaNoAlto(m.x, m.z, 42)]).toEqual([1, 1, 1]);
@@ -110,6 +113,9 @@ describe('MA3: os andares da montanha', () => {
   });
 
   it('a velha fica no miolo da mancha e a jovem, na beira', () => {
+    // Fora da serra, que tem a sua regra.
+    SERRA_VIVA.ligada = false;
+    onTestFinished(() => { SERRA_VIVA.ligada = true; });
     URZE.fora = true;
     const perto: number[][] = [[], [], []];
     const tem = (x: number, z: number): boolean => !!urzeDaCelula(x, z, 'montanha', 42);

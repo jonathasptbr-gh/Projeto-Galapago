@@ -46,10 +46,10 @@ describe('floraTipada: a sombra de cada item é a da regra dele', () => {
     for (const p of lista) {
       const t = floraTipada(p);
       const sombrasDaMalha = new Map<string, boolean[]>();
-      // PT1b: as pedras da água vão numa malha só, com sombra: nenhuma pode ser sem.
+      // PT1b e LC2: as pedras da água e as da serra vão numa malha só: primeiro as com sombra; a da água nunca é sem.
       const daAgua = p.itens.filter((it) => seFunde(it.malha)), itensDoGrupo = p.itens.filter((it) => !seFunde(it.malha));
       expect(t.pedras?.quantas ?? 0).toBe(daAgua.length);
-      expect(daAgua.every((it) => it.sombra)).toBe(true);
+      expect(daAgua.every((it) => it.sombra || /^(Lombos|Torres|Lajes)_/.test(it.malha))).toBe(true);
       for (const it of itensDoGrupo) (sombrasDaMalha.get(it.malha) ?? sombrasDaMalha.set(it.malha, []).get(it.malha)!).push(it.sombra);
       let k = 0;
       for (const g of t.grupos) {

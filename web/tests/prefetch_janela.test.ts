@@ -318,6 +318,8 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     // Vazio só o da beira, no chunk sem planta de beira.
     const vazios = new Set(dados.gramaChunks.filter((g) => g.lote.beira === 0)
       .flatMap((g) => [g.lote.matrizesBeira.buffer, g.lote.tonsBeira.buffer, g.lote.aguaBeira!.buffer]));
+    // Nem todo chunk com pedra tem de todo tipo dela.
+    for (const g of dados.gramaChunks) for (const l of Object.values(g.lote.pedras ?? {})) if (ArrayBuffer.isView(l)) vazios.add(l.buffer as ArrayBuffer);
     for (const b of buffers) if (!vazios.has(b)) expect(b.byteLength).toBeGreaterThan(0);
   });
 

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import superficieJson from '../../dados/superficie.json';
 import { criarChao } from '../src/chao_view';
+import { SERRA_VIVA } from '../src/sim/mapa/serra_viva';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { compilar } from './apoio/shader';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
@@ -269,15 +270,15 @@ describe('MA3b: chão de pedras', () => {
 
   });
 
-  it('com a MONTANHA desligada não há pedra nenhuma', () => {
-    MONTANHA.ligada = false;
+  it('sem a montanha e a serra não há pedra nenhuma', () => {
+    MONTANHA.ligada = SERRA_VIVA.ligada = false;
     try {
       for (const [cx, cz] of chunksDe(42)) {
         expect(gramaDoChunk(cx, cz, 42).pedras).toBeUndefined();
         expect(pedrasDoChunk(cx, cz, 42, null, [], TUDO)).toBeNull();
       }
     } finally {
-      MONTANHA.ligada = true;
+      MONTANHA.ligada = SERRA_VIVA.ligada = true;
     }
   });
 });

@@ -11,15 +11,15 @@
  * correm para o mesmo lado na serra inteira (`fiadaEm`).
  *
  * O rótulo do bioma, a temperatura e os bichos não mudam. Puro em
- * `(x, z, semente)`. Com a opção desligada ninguém a consulta.
+ * `(x, z, semente)`.
  */
 import { elevacao, mataDaUmidade, ruidoBordaH, ruidoBordaU, sal, serraDoClima, umidade } from './campo';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 
-/** A opção SERRA VIVA (⚙ › TESTES DA VERSÃO), desligada. Muda chão, grama e flora: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor. */
-export const SERRA_VIVA = { ligada: false };
+/** Sempre ligada no jogo; só os testes a desligam, para comparar. */
+export const SERRA_VIVA = { ligada: true };
 
 export interface CoberturaSerra {
   /** 0..1: quanto o ponto é serra (a do clima, fora da montanha); com 0 os outros campos não valem. */

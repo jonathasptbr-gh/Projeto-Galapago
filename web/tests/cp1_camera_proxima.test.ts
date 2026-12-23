@@ -11,7 +11,7 @@ import { Rng } from '../src/sim/rng';
 
 const TELAS = [[390, 844], [844, 390]] as const;
 const ligar = (on: boolean): void => { CAMERA_PROXIMA.ligada = on; };
-afterEach(() => { ligar(false); CAMERA_PROXIMA.cabe = true; });
+afterEach(() => { ligar(true); CAMERA_PROXIMA.cabe = true; });
 
 function vista(tela: readonly [number, number], altura: number, yaw = 0): CameraRig {
   const rig = new CameraRig();
@@ -30,7 +30,8 @@ const naTela = (rig: CameraRig, x: number, y: number, z: number): THREE.Vector3 
   return new THREE.Vector3(x, y, z).project(rig.camera);
 };
 
-describe('CP1: desligada, a câmera é a de sempre', () => {
+describe('CP1: desligada, a câmera é a ortográfica do three', () => {
+  beforeEach(() => ligar(false));
   it('a matriz é a da ortográfica do three a 60 u, em toda a pinça, com ela em qualquer lugar', () => {
     const r = new Rng(5);
     for (let i = 0; i < 200; i++) {

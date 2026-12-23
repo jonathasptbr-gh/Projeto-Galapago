@@ -1,28 +1,5 @@
 {
   "_leia": "LC4 — REVISÃO (⚙ › MEDIÇÃO E TESTES). Cada pacote é o que espera o sim do operador: nome, `opcoes` (o `param` de TESTES_LIGA_DESLIGA, desligadas no ANTES e ligadas no DEPOIS), `fixas` (as ligadas dos dois lados, se ele precisa de outra) e até 6 cenas. O lugar da cena é um só: `estacao` (id do mapa_testes.json), `lugar` (id do botão de TELEPORTE › LUGARES), `montanha` (parada de lugares_montanha.ts) ou `serra` (parada de lugares_serra.ts). `clima` é um id de `forcar` do clima.json; `mes`, `dia` e `hora` trocam os dele (dia 14 = lua cheia, 0 = nova). `zoom` em metros de altura da vista; `poca`, `cratera` e `cheia` preparam a água. Julgado o pacote, ele sai daqui no mesmo commit que fixa ou tira a opção. No máximo 3 pacotes.",
   "semente": 20261130,
-  "pacotes": [
-    {
-      "nome": "SERRA VIVA",
-      "opcoes": ["serraViva"],
-      "cenas": [
-        { "nome": "TOPO DA SERRA", "olhe": "capim baixo, zimbro e pedra no alto que estava nu", "serra": "topo", "clima": "limpo" },
-        { "nome": "ENCOSTA", "olhe": "a urze em manchas, com falhas e bordas", "serra": "encosta", "clima": "ensolarado" },
-        { "nome": "BORDA COM A MATA", "olhe": "a passagem da serra para a mata, sem linha reta", "serra": "borda", "clima": "limpo" },
-        { "nome": "VENTANIA DE OUTONO", "olhe": "o capim seco e as árvores tortas no vento", "serra": "encosta", "clima": "ventania" },
-        { "nome": "NEVE NO TOPO", "olhe": "a neve sobre a pedra, a urze e o capim", "serra": "topo", "clima": "neve", "hora": 10 }
-      ]
-    },
-    {
-      "nome": "CÂMERA PRÓXIMA",
-      "opcoes": ["cameraProxima"],
-      "cenas": [
-        { "nome": "CAMPO", "olhe": "parece perto? Gire a vista e faça a pinça", "estacao": "campo", "clima": "limpo", "zoom": 6 },
-        { "nome": "MATA", "olhe": "nenhuma copa tapa a frente dela", "estacao": "mata", "clima": "limpo", "zoom": 6 },
-        { "nome": "MEIO DA PINÇA", "olhe": "aproxime e afaste: nada dá salto?", "estacao": "mata", "clima": "limpo", "zoom": 12 },
-        { "nome": "MARGEM", "olhe": "trace até o alto da tela: o caminho obedece?", "estacao": "lago", "clima": "limpo", "zoom": 6 },
-        { "nome": "NOITE NA MATA", "olhe": "dá para ler o caminho no escuro", "estacao": "mata", "clima": "limpo", "hora": 23, "zoom": 6 }
-      ]
-    }
-  ]
+  "pacotes": []
 }
