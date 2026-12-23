@@ -203,7 +203,7 @@ describe('o corpo não vira nem desliza de estalo', () => {
       const m = campo(60, 60), c = criatura(5, metros(30, 30));
       c._autoEspera = 0;
       c.fatorVelocidade = fase;
-      c.terreno = { fatorVelocidade: () => chao, ganhoEnergia: () => 0 };
+      c.terreno = { fatorVelocidade: () => chao };
       let v = 0;
       for (let k = 0; k < 1200; k++) { const p = c.pos; c.passo(DT, m, []); v = Math.max(v, distance(p, c.pos)); }
       return v;
@@ -235,7 +235,7 @@ describe('o corpo não vira nem desliza de estalo', () => {
       c._autoEspera = 0;
       const centro = s % 2 ? metros(32.2, 30) : { ...c.pos };
       const emChamas = (x: number, y: number): boolean => distance(v2(x, y), centro) < 1.2 * PX;
-      c.terreno = { fatorVelocidade: () => 1, ganhoEnergia: () => 0, emChamas };
+      c.terreno = { fatorVelocidade: () => 1, emChamas };
       let entrou = 0, dentro = emChamas(c.pos.x, c.pos.y);
       for (let k = 0; k < 30 * 60; k++) {
         c.passo(DT, m, []);
@@ -276,7 +276,7 @@ describe('o corpo não vira nem desliza de estalo', () => {
       const m = campo(60, 60), c = criatura(s, metros(30, 30)), centro = { ...c.pos };
       c._autoEspera = 0;
       const emChamas = (x: number, y: number): boolean => distance(v2(x, y), centro) < raio * PX;
-      c.terreno = { fatorVelocidade: () => 1, ganhoEnergia: () => 0, emChamas };
+      c.terreno = { fatorVelocidade: () => 1, emChamas };
       let t = 0;
       for (; t < 60 && emChamas(c.pos.x, c.pos.y); t += DT) c.passo(DT, m, []);
       expect({ s, saiu: t < 60 }).toEqual({ s, saiu: true });

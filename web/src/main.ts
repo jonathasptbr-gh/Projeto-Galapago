@@ -1166,7 +1166,6 @@ function iniciarEnsaio(): void {
         pts = [simDeMundo(aqui.x + (x - aqui.x) * k, aqui.z + (z - aqui.z) * k)];
       } else pts = pontosSim(pontos);
       if (!pts.length) return;
-      corpo.energia = 1;
       moverPara(pts);
       if (modo === 'correndo') corpo.comandar({ acao: 'segurar' } as ComandoCorpo, mundo, alvos);
     },
@@ -1896,7 +1895,7 @@ document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   const n = microfauna.chamar(l.x, l.y, mundoMicro);
   (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
 });
-/** R25: o peixe tem um feixe de juncos para onde fugir? */
+/** R25: há um feixe de juncos na água do peixe? (se ele vai até lá, é o temperamento dele que diz) */
 const comFeixe = (p: Bicho): boolean => temFeixe(mundoMicro, p.casaX, p.casaZ);
 // B51 (TELEPORTE › LUGARES): o raso com peixe (pela regra do anel) mais perto, de preferência com juncos ao alcance dele;
 // ela fica parada no seco a 2,5 m.
@@ -1914,7 +1913,7 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
-// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com juncos ao alcance (onde ele se esconde),
+// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com juncos na mesma água,
 // mais perto; sem juncos, só a corrente forte. Ela fica no seco a 2,5 m.
 document.getElementById('testePeixeRio')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
@@ -2339,7 +2338,6 @@ function snapshot(): string {
         emRota: corpo.emRota(),
         rotaT: Number(corpo.rotaT.toFixed(1)),
         totalRota: Number(corpo.totalRota.toFixed(1)),
-        energia: Number(corpo.energia.toFixed(3)),
         carga: Number(corpo.carga().toFixed(3)),
         carregando: corpo.carregando(),
         miraFinalId: corpo.miraFinalId,
@@ -4559,7 +4557,7 @@ function loop(now: number): void {
   }), !corpo.emDeslocamento());
   // R15: o tom da barra segue o bioma onde ela está (`barra_tom.ts`).
   tomDaBarra.quadro(dtReal);
-  // E5 + E1b: fase, sprint pela sede e bloqueios do trecho zerado no corpo.
+  // E5 + E1b: fase e bloqueios do trecho zerado no corpo.
   sobrevivencia.aplicarCorpo(corpo);
   // E4: caçadores, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
   if (!pausa) quadroDoPerigo(dt);
@@ -4902,7 +4900,6 @@ function loop(now: number): void {
     medidorTrabalho.fechar();
     hud.setFpsPotencial(medidorTrabalho.fpsPotencial);
     atualizarPainelDebug();
-    hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
     atualizarHudTempo();
   }
@@ -5121,8 +5118,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       (pedrasSoltas?.sim.fatorPasso() ?? 1) *
       (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
       (correSobreAgua() ? 1 : fatorVau(profundidadeAguaDela(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
-    ganhoEnergia: (x, y) =>
-      superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 0,
     emChamas: (x, y) => chamasAFerem(origemMundo.x + x / PX, origemMundo.y + y / PX),
   };
 
@@ -5711,7 +5706,6 @@ async function boot(): Promise<void> {
     corpo.porEm(r.de);
     corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, m, alvos);
     corpo._esbarradas.clear();
-    corpo.energia = Math.max(corpo.energia, 0.9);
     const pontos: Vec2[] = [];
     for (let i = 1; i <= 30; i++) pontos.push({ x: r.de.x + ((r.ate.x - r.de.x) * i) / 30, y: r.de.y + ((r.ate.y - r.de.y) * i) / 30 });
     moverPara(pontos);

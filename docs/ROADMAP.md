@@ -30,7 +30,6 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B60 | riacho flutuante e morros cortados (operador, 2026-12-20): a água no ar (até 0,5% da beira dos rios, e lagoa sobre lagoa) sai com a MARGEM FIRME, desligada; sobram paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
 | B83 | depois do fogo, o aterro perto do pé pode sumir com o tronco caído (achado no CB4) | fogo, cratera | medido em Node; não entrou no RT5 |
 | B84 | fora da montanha, rio em cima de crista: com o chão dos dois lados mais de 1 u abaixo da água em 0 a 15 de ~10 mil trechos por semente (o pior, 4 u: semente 2, -1266/227). Na montanha, corrigido na MA2 | água, relevo | corrigido só com RELEVO NOVO ligado; sai quando ele ficar fixo |
-| B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
 ## Esqueleto — o jogo em versão crua (Agora)
@@ -39,7 +38,7 @@ O esqueleto existe: necessidades, barra, comer, beber, dormir, frio, perigo e ca
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6 | **Jogar o esqueleto** — em jogo livre, sem segurar publicações | o operador joga vidas inteiras, ouvindo o som e conferindo o B46; a direção leva um roteiro curto de perguntas (do que sentiu falta, o que foi chato, onde o mundo ajudou ou atrapalhou); as respostas decidem a ordem do músculo; os números provisórios de perigo e fases se ajustam num lote depois |
+| E6 | **Jogar o esqueleto** — em jogo livre, sem segurar publicações | o operador joga vidas inteiras, ouvindo o som; a direção leva um roteiro curto de perguntas (do que sentiu falta, o que foi chato, onde o mundo ajudou ou atrapalhou); as respostas decidem a ordem do músculo; os números provisórios de perigo e fases se ajustam num lote depois |
 
 ## Acabamento — fila única, ao lado do esqueleto
 

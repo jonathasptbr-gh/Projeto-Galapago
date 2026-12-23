@@ -16,7 +16,7 @@ import { acaoDoCorpo, CHAVE_SOBREVIVENCIA, Necessidades } from '../src/sim/neces
 import { Rng } from '../src/sim/rng';
 import { lerVida, serializarVida } from '../src/sim/salvar_vida';
 import { tracarDoDedo } from '../src/sim/traco_dedo';
-import { ControleTeclado, ENERGIA_VOLTA_A_CORRER } from '../src/sim/teclado';
+import { ControleTeclado } from '../src/sim/teclado';
 import { distance, v2 } from '../src/sim/vec';
 
 /** O toque e quem manda nela: a barra do topo, o duplo toque, o engasgo, o Shift, o toque no bicho e a obediência. */
@@ -90,23 +90,27 @@ describe('o duplo toque e o engasgo', () => {
 });
 
 describe('teclado: Shift segurado', () => {
-  it('volta a correr quando há fôlego, sem ligar e desligar', () => {
+  it('corre um minuto sem parar; a sede zerada a corta, e com sede de novo a corrida volta', () => {
     const c = new Corpo(acoesJson as unknown as Defs), t = new ControleTeclado();
     c.pos = v2(640, 640);
     c.rng = new Rng(3);
     t.pressionar('KeyD');
     t.pressionar('ShiftLeft');
-    let ligou = 0, correu = false;
-    for (let k = 0; k < 60 * 60; k++) {
-      c.pos = v2(640, 640); // esteira: o mapa é pequeno
-      const energia = c.energia;
-      t.aplicar(c, mundo, [], 0);
-      if (c.correndo() && !correu) { ligou++; if (ligou > 1) expect(energia).toBeGreaterThanOrEqual(ENERGIA_VOLTA_A_CORRER); }
-      correu = c.correndo();
-      c.passo(DT, mundo, []);
-    }
-    expect(ligou).toBeGreaterThan(1);
-    expect(ligou).toBeLessThan(30);
+    const rodar = (s: number): Set<boolean> => {
+      const correu = new Set<boolean>();
+      for (let k = 0; k < s * 60; k++) {
+        c.pos = v2(640, 640); // esteira: o mapa é pequeno
+        t.aplicar(c, mundo, [], 0);
+        c.passo(DT, mundo, []);
+        correu.add(c.correndo());
+      }
+      return correu;
+    };
+    expect([...rodar(60)]).toEqual([true]);
+    c.bloqueio.correr = true;
+    expect([...rodar(1)]).toEqual([false]);
+    c.bloqueio.correr = false;
+    expect([...rodar(1)]).toEqual([true]);
   });
   it('sem obedecer, larga a direção e o pulo; depois, as teclas apertadas valem de novo', () => {
     const c = new Corpo(acoesJson as unknown as Defs), t = new ControleTeclado();

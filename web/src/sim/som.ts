@@ -212,15 +212,15 @@ export interface DefsFolego {
 
 /**
  * Fôlego: a corrida longa cansa (sobe o ofego), o descanso devolve; com o
- * sono quase no fim ela também respira pesado. Devolve 0..1, o volume da
- * respiração cansada.
+ * sono quase no fim ela também respira pesado. Sem a sobrevivência
+ * (`sono` nulo) correr não cansa. Devolve 0..1, o volume da respiração cansada.
  */
 export class Folego {
   private correndoS = 0;
   ofego = 0;
   constructor(private readonly d: Readonly<DefsFolego>) {}
   quadro(dt: number, correndo: boolean, sono: number | null, dormindo: boolean): number {
-    this.correndoS = correndo ? this.correndoS + dt : Math.max(0, this.correndoS - dt * 2);
+    this.correndoS = correndo && sono !== null ? this.correndoS + dt : Math.max(0, this.correndoS - dt * 2);
     const cansou = this.correndoS >= this.d.corrida_para_ofegar_s;
     if (cansou) this.ofego = Math.min(1, this.ofego + dt / this.d.ofego_sobe_s);
     else this.ofego = Math.max(0, this.ofego - dt / this.d.ofego_desce_s);

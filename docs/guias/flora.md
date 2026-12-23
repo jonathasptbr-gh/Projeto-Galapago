@@ -72,8 +72,8 @@ Dados: `flora_especies.json`
 - **Onde não nasce árvore**, em corte seco: encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE`.
 - **Na MONTANHA** ([`flora_montanha.ts`](../../web/src/sim/mapa/flora_montanha.ts)) as plantas rareiam com a altura, sem corte seco: mata do pé, bosquetes de árvore cada vez menor e torta para o mesmo lado (`tortaPeloVento`), depois só moita da serra, urze e capim. A folha larga acaba antes da árvore.
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
-- **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque.
-- **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e faixa de escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs, das crateras e da faixa da água (`SUB_LONGE_AGUA`).
+- **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque, e nada os marca no chão. No início as plantas baixas nascem, menos em cima dela (`RAIO_NASCER`).
+- **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs (exceção acima), das crateras e da faixa da água (`SUB_LONGE_AGUA`).
 - **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** do porte da faixa alta da beira (mesmo `CRESCE_MAX`), em grupos de até quatro. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
   - O monte aparece de cima pelo tom mais quente (`tomDosMontes`, na mancha do estilo) e pelo grupo, não pelo tamanho. Quando a criatura passa, **abre para os lados e volta** com a mesma passagem do capim da beira.
 - Galho caído só existe em floresta e margem, sem sombra. Cratera ganha escombros de rocha.
@@ -180,7 +180,7 @@ Dados: `caidas.json`
 Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A caída não envelhece. As que deitam dentro do rio são sempre antigas.
 
 - **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com tufos da grama do jogo, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
-  O desenho acompanha a encosta (`assenta`), menos na ponte; contato e ponte não.
+  O desenho acompanha a encosta (`assenta`), menos na ponte; contato e ponte não. As raízes barram e o tronco se pula onde é baixo ([contato](criatura.md#contato-e-pulo-automático-r7)).
 - **Cova** (`covaDaCaida`): malha rasa atrás da touceira, no plano do chão dali, sem grama, planta nem moita de esconder dentro (pedra fica). É só desenho: não muda relevo, água nem save. Não abre em degrau nem com a borda na água.
 - **Antiga** ([`arvore_antiga.ts`](../../web/src/sim/arvore_antiga.ts)): o tronco da espécie mais perto, seco, com musgo e galhos partidos, em três formas: rolada, arrancada com raízes nuas, partida e oca. A longa, do corte de serra (`Troncos_caidos_1`), tem desenho próprio.
 - **Galho caído:** haste seca com ramos, enfeite sem sombra nem contato.
@@ -205,7 +205,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 **Armadilhas:**
 
 - A grama e a flora acham as recentes pela mesma regra (`lugarNoChao`, `recentesDaRegiao`): filtro posto só num lado deixa cova com grama ou buraco sem cova. O chão delas leva os selos de fora do chunk (`chaoDoChunk`) e desconta todas as crateras.
-- Quatro contas leem a mesma forma: desenho, contato, abrigo e ponte. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO` e a medida da forma.
+- Quatro contas leem a mesma forma: desenho, contato, abrigo e ponte. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO`, `RAIZES_CAIDO` e a medida da forma.
 - Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata. As chances são baixas porque o operador achou caídas em excesso.
 
 ## Chão da mata

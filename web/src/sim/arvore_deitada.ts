@@ -237,7 +237,7 @@ const RAIZ_CLARA = '#8d7152';
 const TURFA = '#4f5a2c';
 
 /** O prato da touceira: centro, raio, quantas pontas e quanto a altura achata. */
-const PRATO = { y: 0.56, raio: 0.76, pontas: 18, achata: 0.94 } as const;
+export const PRATO = { y: 0.56, raio: 0.76, pontas: 18, achata: 0.94 } as const;
 
 interface Prato {
   /** O ponto da face (`lado` −1: a terra de baixo; +1: o chão de antes) a `t` do centro, na ponta `k`. */

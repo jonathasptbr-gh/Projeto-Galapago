@@ -187,7 +187,6 @@ describe('MA1: o que muda na regra', () => {
     let pulos = 0, menor = Infinity;
     for (let k = 0; k < 4; k++) {
       corpo.olhar = v2(borda.olhar[0], borda.olhar[1]);
-      corpo.energia = 1;
       if (corpo.comandar({ acao: 'pular' } as never, mundo, []).startsWith('ok')) pulos++;
       for (let t = 0; t < 1.5; t += 1 / 30) {
         corpo.passo(1 / 30, mundo, []);

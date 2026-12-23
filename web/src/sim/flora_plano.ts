@@ -711,10 +711,18 @@ function corDaArvore(a: ArvoreMapa, celulaX: number, celulaZ: number): number {
   return tom * (0.97 + 0.06 * hash2(celulaX, celulaZ, SAL_COR));
 }
 
-/** A célula de mundo já tem POI (clareira/ninho/selo)? Evita plantar em cima. */
-function dentroDePoi(pois: VegetacaoMapa['pois'], x: number, z: number): boolean {
+/**
+ * Onde ela nasce, a planta baixa só não fica em cima dela (u, até o pé da planta: cabe a maior amora com o miolo que
+ * esconde). O resto do chão é o do lugar, sem um círculo limpo à vista.
+ */
+const RAIO_NASCER = 2;
+/** As plantas do sub-bosque que não barram o passo. */
+const BAIXAS: ReadonlySet<TipoFlora> = new Set(['samambaia', 'sub_bosque']);
+
+/** A célula de mundo já tem POI (clareira/ninho/selo)? Evita plantar em cima. A planta `baixa` nasce na clareira do início. */
+function dentroDePoi(pois: VegetacaoMapa['pois'], x: number, z: number, baixa = false): boolean {
   for (const poi of pois) {
-    if (Math.hypot(x - poi.x, z - poi.z) <= poi.raio + 0.8) return true;
+    if (Math.hypot(x - poi.x, z - poi.z) <= (baixa && poi.tipo === 'inicio' ? RAIO_NASCER : poi.raio + 0.8)) return true;
   }
   return false;
 }
@@ -725,7 +733,7 @@ const SUB_LONGE_AGUA = 0.4;
 const celulasComArvore = (vegetacao: VegetacaoMapa): Set<string> =>
   new Set(vegetacao.arvores.map((a) => `${Math.floor(a.x)},${Math.floor(a.z)}`));
 
-/** A célula recebe sub-bosque: seca, de bioma vegetado, sem árvore e fora de POI. */
+/** A célula recebe sub-bosque: seca, de bioma vegetado, sem árvore e fora de POI (na clareira do início, só as `BAIXAS`: `lugarNoChao`). */
 function celulaDoSubBosque(
   mapa: MapaGerado, vegetacao: VegetacaoMapa, comArvore: ReadonlySet<string>, lx: number, lz: number,
 ): { nivel: number; bioma: string } | null {
@@ -736,7 +744,7 @@ function celulaDoSubBosque(
   // G2: margem e pântano também têm chão vegetado (sub-bosque de margem).
   if (bioma !== 'floresta' && bioma !== 'planicie' && bioma !== 'margem' && bioma !== 'pantano') return null;
   const wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
-  if (comArvore.has(`${wx},${wz}`) || dentroDePoi(vegetacao.pois, wx + 0.5, wz + 0.5)) return null;
+  if (comArvore.has(`${wx},${wz}`) || dentroDePoi(vegetacao.pois, wx + 0.5, wz + 0.5, true)) return null;
   return { nivel: nivel as number, bioma };
 }
 
@@ -765,7 +773,8 @@ function lugarNoChao(
   const z = wz + 0.15 + hash2(wx, wz, SAL_SUB_Z) * 0.7;
   // O jitter pode encostar na clareira mesmo com o CENTRO da célula fora: o
   // teste final é na posição da planta, não na célula.
-  if (dentroDePoi(em.pois, x, z)) return null;
+  const baixa = BAIXAS.has(spec.tipo);
+  if (dentroDePoi(em.pois, x, z, baixa) || (!baixa && dentroDePoi(em.pois, wx + 0.5, wz + 0.5))) return null;
   if (comSemente && noPeDaFormacao(x, z, em.semente, FOLGA_NO_PE)) return null;
   if (em.crs.length && fundoDeCratera(em.crs, x, z)) return null;
   // Chão da beira: a célula seca pode ter a posição sorteada dentro do
@@ -837,7 +846,7 @@ const paredaoEm = (x: number, z: number, semente: number, chao?: (x: number, z: 
  *
  * A "pegada" da `Superficie` é dinâmica (nasce do que o lobo pisa em tempo de
  * jogo) e não existe no planejamento; o que dá para evitar aqui é a clareira
- * do selo, os POIs de ninho/clareira e a célula do tronco.
+ * do selo (menos as plantas baixas), os POIs de ninho/clareira e a célula do tronco.
  */
 export function planejarFlora(
   mapa: MapaGerado,
@@ -960,7 +969,7 @@ export function planejarFlora(
     // entram no buffer depois dos frutos de todas as árvores.
     if (Number.isFinite(mapa.semente)) {
       for (const [c, cx, cz, n] of tufosDeCogumelo(especie, a.x, a.z)) {
-        if (dentroDePoi(vegetacao.pois, cx, cz) || (crs.length && fundoDeCratera(crs, cx, cz))) continue;
+        if (dentroDePoi(vegetacao.pois, cx, cz, true) || (crs.length && fundoDeCratera(crs, cx, cz))) continue;
         if (bordaEm(cx, cz).borda > -0.6) continue;
         const yArv = y;
         cogumelosDasArvores.push(() => pontosDoCogumelo(c.chave, cx, cz, n, 0.35, chao ?? (() => yArv), frutos));
@@ -1141,7 +1150,7 @@ export function planejarFlora(
         const qx = wx * 7 + 3, qz = wz * 7 + 5;
         const x = wx + 0.15 + hash2(qx, qz, SAL_SUB_X) * 0.7;
         const z = wz + 0.15 + hash2(qx, qz, SAL_SUB_Z) * 0.7;
-        if (dentroDePoi(vegetacao.pois, x, z) || naCova?.(x, z, 0)) continue;
+        if (dentroDePoi(vegetacao.pois, x, z, true) || naCova?.(x, z, 0)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
         if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2))) continue;
@@ -1180,7 +1189,7 @@ export function planejarFlora(
       const bioma = mapa.biomas?.[lz]?.[lx], wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
       if (!bioma || mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
       const u = urzeDaCelula(wx, wz, bioma, mapa.semente);
-      if (!u || dentroDePoi(vegetacao.pois, u.x, u.z) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
+      if (!u || dentroDePoi(vegetacao.pois, u.x, u.z, true) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
       if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3))) continue;
       const malha = urzes[u.variante % urzes.length];
       itens.push({
@@ -1258,7 +1267,7 @@ export function planejarFlora(
           }
           const x = wx + 0.08 + hash2(qx, qz, SAL_FL1 + 6) * 0.84;
           const z = wz + 0.08 + hash2(qx, qz, SAL_FL1 + 7) * 0.84;
-          if (dentroDePoi(vegetacao.pois, x, z) || naCova?.(x, z, 0)) continue;
+          if (dentroDePoi(vegetacao.pois, x, z, true) || naCova?.(x, z, 0)) continue;
           if (crs.length && fundoDeCratera(crs, x, z)) continue;
           if (aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(x, z)) continue;
           const sy = s * (ALTURA_EXTRA[0] + hash2(qx, qz, SAL_FL1 + 8) * (ALTURA_EXTRA[1] - ALTURA_EXTRA[0]));
@@ -1657,13 +1666,12 @@ export function entradaFloraDoChunk(
   cz: number,
   tamanho: number,
   vegetacao: VegetacaoMapa,
-): { vegetacao: VegetacaoMapa; poisDoChunk: VegetacaoMapa['pois'] } {
+): { vegetacao: VegetacaoMapa } {
   const x0 = cx * tamanho;
   const z0 = cz * tamanho;
   const dentro = (x: number, z: number): boolean =>
     Math.floor(x) >= x0 && Math.floor(x) < x0 + tamanho && Math.floor(z) >= z0 && Math.floor(z) < z0 + tamanho;
   const arvores = vegetacao.arvores.filter((a) => dentro(a.x, a.z));
-  const poisDoChunk = vegetacao.pois.filter((p) => dentro(p.x, p.z));
   // A flora testa a clareira de QUALQUER POI perto (um POI do vizinho pode
   // cobrir a beira deste chunk): guarda os que alcançam o chunk.
   const poisPerto = vegetacao.pois.filter(
@@ -1673,7 +1681,7 @@ export function entradaFloraDoChunk(
       p.z + p.raio >= z0 - 1 &&
       p.z - p.raio <= z0 + tamanho + 1,
   );
-  return { vegetacao: { arvores, pois: poisPerto }, poisDoChunk };
+  return { vegetacao: { arvores, pois: poisPerto } };
 }
 
 /** R36: o recorte da vegetação que `recentesDaRegiao` lê para a grama de um chunk (a touceira do vizinho entra nele). */

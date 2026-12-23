@@ -185,6 +185,11 @@ describe('AU1 — criatura', () => {
     expect(f.quadro(1 / 60, false, 0.05, true)).toBe(0);
   });
 
+  it('sem a sobrevivência (sono nulo) a corrida longa não ofega', () => {
+    const f = new Folego(DEFS_SOM.criatura.respiracao);
+    for (let i = 0; i < 60 * 60; i++) expect(f.quadro(1 / 60, true, null, false)).toBe(0);
+  });
+
   it('ganido quando a vida cai de uma vez ou leva golpe, com pausa', () => {
     const d = new Dor(0.02, 1.5);
     expect(d.quadro(0.016, 1, false)).toBe(false);

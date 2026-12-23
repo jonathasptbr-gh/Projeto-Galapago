@@ -46,7 +46,7 @@ Dados: `gestos.json`, `acoes.json`
 
 **Corrida travada** (função, por decisão do operador): com ela já correndo pelo segurar, arrastar o mesmo dedo desenha a rota nova a partir dela sem parar a corrida, e ao soltar ela **continua correndo**. Outro traço também não a para.
 
-- **Para** no fim da rota, com o esbarrão, o golpe, a sede zerada ou a estamina gasta (sem SOBREVIVÊNCIA).
+- **Para** no fim da rota, com o esbarrão, o golpe ou a sede zerada. Correr não cansa: sem a SOBREVIVÊNCIA nada a limita.
 - **Para na mão:** segurar de novo, sem arrastar, e soltar.
 - **Por que o soltar não para:** depois do arrasto o gesto termina como `trajetoria`, não como `segurar_fim`, e só este manda `soltar_segurar`. É de propósito: não "corrigir".
 
@@ -106,7 +106,7 @@ Arquivos: `teclado.ts`, `sim/teclado.ts`, `mouse.ts`
 Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta não mudam.
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelo mesmo corpo (`Corpo.dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
-- **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Acabou a estamina com ele apertado, ela volta a correr em `ENERGIA_VOLTA_A_CORRER`.
+- **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Se a corrida para com ele apertado, volta assim que puder.
 - **Não há contorno, pulo automático nem ponte** no teclado. Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - **O botão esquerdo no canvas não faz nada:** nem rota, nem toque. Painéis seguem clicáveis.
@@ -198,7 +198,7 @@ Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`, `sim/travessia.ts`, `sim/atraca
 
 Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados pela escala da fase, então a bola de pelo pula metade do que o adulto pula. Os do contorno e da ponte valem em metros para todos.
 
-- **Colisores finos:** a árvore em pé é o círculo do tronco (`colisoresDasArvores`); a pedra, um círculo com a altura dela, e o tronco caído, uma cápsula (`colisoresDaFlora`). O escombro da cratera e a copa deitada não barram.
+- **Colisores finos:** a árvore em pé é o círculo do tronco (`colisoresDasArvores`); a pedra, um círculo com a altura dela, e o tronco caído, uma cápsula, com outra atravessada no pé para as raízes (`colisoresDaFlora`). O escombro da cratera, a cova, os galhos e a copa deitada não barram.
 - **O que ela faz diante de um** (`decidir`):
 
 | obstáculo | ação |
@@ -208,22 +208,22 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 | baixo e largo, com caminho e pouso livres | pula sozinha |
 | alto e largo | contorna se der; senão para com a rota guardada, e o bote passa |
 
+- **Tronco caído:** ela só o pula se o traço o cruza (`_cruzaTronco`), no ponto baixo para o porte; senão, vai pela ponta ou pela frente das raízes, na volta mais curta (`_voltaDoTronco`). Ao longo dele, segue ao lado; no canto com as raízes, rodeia por elas.
 - **Pulo automático** (PULO AUTO, ligado; a escolha fica em `galapago-pulo-auto`): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
-- **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira.
+- **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira. Andando, passa um pouco longe da árvore; em vão estreito, rente. Água, rocha e desnível usam o leque (`desvio_angulos`).
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o traço depois do obstáculo. Numa cunha onde nenhum passo cabe, começa na hora.
 - **Saída** (`acharSaida`): se em `desiste_volta_m` a parede não a levou ao traço, procura uma vez o caminho mais curto até ele, numa grade fina de 12 m para cada lado, e anda por ele. Se o traço logo depois está num bolso fechado, vai ao primeiro ponto adiante que alcança.
 - **Caminho perdido** (o pulo a tirou dele, algo o barrou): procura outro, até `SAIDAS_BARRADAS_MAX` vezes. **Cercada**, sem caminho, para ali, com a rota guardada, e só procura de novo se o traço crescer.
-- Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`). **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, rente.
 - **Esbarrão:** na corrida, e no freio do fim dela, não há folga, e o corpo conta mais fino contra a árvore (`raio_corpo_correndo_m`): raspar não é bater (⚙ › TESTES DA VERSÃO › **CONTATO NA CORRIDA** compara).
 - **Na batida,** ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la. Num bicho, uma batida por traço, mesmo com o dedo na tela.
-- **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas), não em terra firme. Se o traço corre junto dele, ela sobe, anda no topo sem contar a água e desce na ponta ou onde o traço sai; o que só cruza segue a tabela. O puxão para o meio é de até meio passo por passo.
+- **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas), não em terra firme. Se o traço corre junto dele, ela sobe (por cima das raízes também), anda no topo sem contar a água e desce na ponta ou onde o traço sai; o que só cruza segue a tabela. O puxão para o meio é de até meio passo.
 - **Travessia de pedras** ([o dado](agua.md#margem-na-montanha)): ponte de apoios soltos, com a mesma regra de aderir. Entra-se pelas margens, com PULO AUTO e sede (gasta um pulo só; só a sede zerada a deixa a nado), e ela salta de apoio em apoio.
 - **Atração** (`atrair`), dela e do tronco-ponte: o traço que cruza a água perto (`ATRAI_MEDIA_M`, `ATRAI_PONTA_M`) passa pela linha; não o longe, ao longo do rio, de volta à mesma margem ou que acaba na água. Com o dedo na água, espera em terra (`dedoNoTraco`). Barrada, volta ao traço.
 - **Na pedra:** o traço que acaba no rio a deixa de pé na mais perto, sem passear; o que sai para o lado a leva à água; o bote pousa nela. O golpe a derruba para o lado em que bateu (`ponte:cai`), e às pedras ela só volta depois de sair em terra. O caçador a alcança ali, ao contrário do tronco.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**; a travessia de pedras é a última parada de **MONTANHA**.
-Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts` e `pt1_travessia.test.ts`.
+Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts`, `cb7_raizes.test.ts` e `pt1_travessia.test.ts`.
 
 **Armadilhas:**
 
@@ -238,7 +238,7 @@ Arquivos: `sobrevivencia.ts`, `sim/necessidades.ts`, `sim/barra.ts`, `barra_tom.
 
 Dados: `necessidades.json`
 
-**Começa desligada** (⚙ › SOBREVIVÊNCIA, `galapago-sobrevivencia`). Desligada, não há barra, bicho que ataque nem morte, a corrida usa a estamina antiga e o lobo tem o tamanho normal. Os números, todos provisórios, estão em [`necessidades.json`](../../dados/necessidades.json).
+**Começa desligada** (⚙ › SOBREVIVÊNCIA, `galapago-sobrevivencia`). Desligada, não há barra, bicho que ataque nem morte, a corrida não gasta nem cansa e o lobo tem o tamanho normal. Os números, todos provisórios, estão em [`necessidades.json`](../../dados/necessidades.json).
 
 **A barra** fica no topo, sem texto nem número. A faixa vermelha é a **vida**; por dentro corre a linha **fome, sede e sono**, em três terços da vida. Os três trechos são a energia: não há estamina à parte.
 

@@ -45,7 +45,6 @@ function atravessar(flora: Colisor[], semente: number, correndo: boolean, ang = 
   if (correndo) c.comandar({ acao: 'segurar', alvo: pontos[29], pontos: [] }, m, []);
   let antes = c.pos;
   for (let t = 0; t < 20 && c.emRota(); t += DT) {
-    c.energia = 1;
     antes = c.pos;
     c.passo(DT, m, []);
   }
@@ -144,7 +143,6 @@ describe('B75 — a pedra alta no caminho', () => {
       c.comandar({ acao: 'mover', pontos: reta(v2(5, 20), v2(33, 20), 60) }, m, []);
       if (correndo) c.comandar({ acao: 'segurar', pontos: [] }, m, []);
       for (let t = 0; t < 45 && c.emRota(); t += DT) {
-        c.energia = 1;
         c.passo(DT, m, []);
       }
       if (c.emRota()) presas.push(`${meio} ${correndo ? 'corre' : 'anda'}: em ${(c.pos.x / PX).toFixed(1)}`);

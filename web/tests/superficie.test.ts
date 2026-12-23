@@ -117,7 +117,6 @@ describe('configuração', () => {
       neve_funda: 0.5,
       atraso: 0.35,
       trilha: 0.6,
-      ganho_energia: 0.3,
     });
   });
 });
@@ -411,7 +410,6 @@ describe('determinismo e bordas', () => {
       expect(s.amostrar(x, z)).toEqual({ neve: 0, umidade: 0, serapilheira: 0, pegada: 0 });
       expect(s.pisar(x, z)).toBe(false);
       expect(s.fatorVelocidade(x, z)).toBe(1);
-      expect(s.ganhoEnergia(x, z)).toBe(0);
     }
     // A borda interna ainda é válida.
     const dentro = centroTexel(0, 0);
@@ -428,7 +426,6 @@ describe('gancho de velocidade', () => {
     expect(s.amostrar(p.x, p.z).neve).toBeGreaterThan(0.5);
     expect(s.amostrar(p.x, p.z).pegada).toBe(0);
     expect(s.fatorVelocidade(p.x, p.z)).toBeCloseTo(0.65, 6);
-    expect(s.ganhoEnergia(p.x, p.z)).toBeCloseTo(0.3, 6);
 
     // A trilha compacta devolve a velocidade com 2 carimbos (0,80 > `trilha`
     // 0,60); A só satura no terceiro, e a neve continua funda na volta.
@@ -438,7 +435,6 @@ describe('gancho de velocidade', () => {
     expect(depois.pegada).toBeCloseTo(0.8, 5);
     expect(depois.neve).toBeGreaterThan(0.5);
     expect(s.fatorVelocidade(p.x, p.z)).toBe(1);
-    expect(s.ganhoEnergia(p.x, p.z)).toBe(0);
 
     expect(s.pisar(p.x, p.z)).toBe(true);
     depois = s.amostrar(p.x, p.z);

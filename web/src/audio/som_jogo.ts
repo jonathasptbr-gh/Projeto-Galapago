@@ -255,7 +255,7 @@ export class SomJogo {
       this.rocar(cri, R.volume_contato);
       this.contatoS = R.pausa_contato_s;
     }
-    // --- comer, beber, sono, fôlego e dor (só com a sobrevivência ligada).
+    // --- comer, beber, sono, fôlego e dor (só com a sobrevivência ligada; do golpe, sempre).
     const s = e.sinais;
     if (s) {
       if (this.mordidas === null) this.mordidas = s.mordidas;
