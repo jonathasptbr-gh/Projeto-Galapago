@@ -1,5 +1,4 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
-import { OTIM } from './otim';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
 import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
@@ -49,6 +48,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-contraste-criatura-lc3', 'galapago-teste-agua-acertos-cb5', 'galapago-teste-poca-grama-rt7',
   'galapago-teste-montanha-m0', 'galapago-teste-relevo-novo-rt8', 'galapago-teste-chao-pedras-ma3b',
   'galapago-teste-margem-no-chao-ds11', 'galapago-teste-margem-firme-b60',
+  'galapago-teste-camera-proxima-cp1', 'galapago-teste-boia-reage-rt7',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -121,11 +121,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // R31: a câmera chacoalha quando ela bate na árvore correndo.
     botao: 'testeTremor', nome: 'CHACOALHAR NO ESBARRÃO', param: 'tremor', chave: 'galapago-teste-tremor-r31',
     ler: () => TREMOR.ligado, escrever: (on) => { TREMOR.ligado = on; },
-  },
-  {
-    // R33: o que boia tomba na borda tocada, volta balançando e sobe com as ondas do animal.
-    botao: 'testeBoiaReage', nome: 'VITÓRIA-RÉGIA REAGE', param: 'boiaReage', chave: 'galapago-teste-boia-reage-rt7',
-    ler: () => OTIM.boiaReage, escrever: (on) => { OTIM.boiaReage = on; },
   },
   {
     // MA3: a urze também na serra e no campo alto fora da montanha (nela, a urze é fixa).

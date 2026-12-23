@@ -205,11 +205,6 @@ export const OTIM = {
    */
   copaSombraCincoAmostras: true,
   /**
-   * R33 [escolha, desligada] [decisão: VITÓRIA-RÉGIA REAGE]: o nenúfar, o agrião e as folhas
-   * caídas tombam sob o toque do animal e voltam balançando, e sobem e descem com as ondas dele. Botão VITÓRIA-RÉGIA REAGE.
-   */
-  boiaReage: false,
-  /**
    * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
    * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças

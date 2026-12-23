@@ -567,7 +567,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
           vec3 beiraRepousoCopa = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
           beiraEmpurra += passagemEm(beiraRepousoCopa.xz) * beiraAbre;
           transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
-        } else if (uBoiaCaixa.z >= 0.0) {
+        } else {
           // R33: presa pelo talo, a folha tomba para o lado do toque, gira e quase não anda; cada ponta sobe com a onda sob ela.
           vec3 boiaPesa = boiaToque(beiraBaseMundo.xz);
           vec3 boiaPonta = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;

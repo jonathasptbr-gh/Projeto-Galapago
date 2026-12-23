@@ -1,7 +1,6 @@
 /**
- * A FOLHA QUE BOIA REAGE — regra pura da opção VITÓRIA-RÉGIA REAGE
- * (`OTIM.boiaReage`, desligada): nenúfar, agrião e folhas caídas estão presos
- * por um talo. A folha tomba e afunda na borda em que o animal toca, gira um
+ * A FOLHA QUE BOIA REAGE (R33) — regra pura: nenúfar, agrião e folhas caídas
+ * estão presos por um talo. A folha tomba e afunda na borda em que o animal toca, gira um
  * pouco, quase não sai do lugar e volta devagar, balançando; e sobe e desce com
  * as ondas dele, do peixe e do sapo (os epicentros do rastro na água).
  *
@@ -43,20 +42,24 @@ const ALCANCE = 2.5;
 export interface OndasBoia {
   /** x, z, raio e força de cada onda (força 0: vaga). */
   readonly dados: Float32Array;
-  /** Círculo (x, z, raio) que cobre todas; raio 0: nenhuma; raio < 0: a folha não reage (opção desligada). */
+  /** Círculo (x, z, raio) que cobre todas; raio 0: nenhuma. */
   readonly caixa: Float32Array;
-  /** As molas, da de agora à mais velha: x, z, quanto está dobrada (1 = o peso todo; < 0 no balanço de volta) e a velocidade disso. Na vaga a mais do fim, onde o corpo estava. */
+  /** As molas, da de agora à mais velha: x, z, quanto está dobrada (1 = o peso todo; < 0 no balanço de volta) e a velocidade disso. Na vaga a mais do fim, onde o corpo está e o raio (u) em volta dele fora do qual nenhuma mola conta. */
   readonly toques: Float32Array;
 }
 
 export function criarOndasBoia(): OndasBoia {
-  return { dados: new Float32Array(MAX_ONDAS_BOIA * 4), caixa: new Float32Array([0, 0, -1]), toques: new Float32Array((TOQUES_BOIA + 1) * 4) };
+  return { dados: new Float32Array(MAX_ONDAS_BOIA * 4), caixa: new Float32Array(3), toques: new Float32Array((TOQUES_BOIA + 1) * 4) };
 }
+
+/** A partir daqui (em `BOIA_CONTATO`) o toque não conta, e abaixo disto a mola está parada. */
+const LONGE_DO_TOQUE = 4;
+const PARADA = 1e-3;
 
 /** O corpo em x, z, `dt` s depois; `toca`: está ali, e não no ar. */
 export function corpoNaBoia(saida: OndasBoia, x: number, z: number, toca: boolean, dt: number): void {
   const t = saida.toques, fim = TOQUES_BOIA * 4, andou = Math.hypot(x - t[fim], z - t[fim + 1]);
-  t.set([x, z], fim);
+  let raio = 0;
   if (toca && Math.hypot(x - t[0], z - t[1]) >= PASSO_TOQUE) {
     t.copyWithin(4, 0, (TOQUES_BOIA - 1) * 4);
     t.set([x, z, 0, 0]);
@@ -72,20 +75,18 @@ export function corpoNaBoia(saida: OndasBoia, x: number, z: number, toca: boolea
     }
     t[o + 2] *= some;
     t[o + 3] *= some;
+    if (Math.abs(t[o + 2]) > PARADA) raio = Math.max(raio, Math.hypot(t[o] - x, t[o + 1] - z) + LONGE_DO_TOQUE * BOIA_CONTATO);
   }
+  t.set([x, z, raio], fim);
 }
 
 /**
  * Enche `saida` com as ondas vivas no instante `tempo` (epicentros do mais
- * velho ao mais novo); `null`: a opção está desligada.
+ * velho ao mais novo).
  */
-export function ondasDaBoia(epicentros: readonly EpicentroAgua[] | null, tempo: number, saida: OndasBoia): OndasBoia {
+export function ondasDaBoia(epicentros: readonly EpicentroAgua[], tempo: number, saida: OndasBoia): OndasBoia {
   const { dados, caixa } = saida;
   dados.fill(0);
-  if (!epicentros) {
-    caixa.set([0, 0, -1]);
-    return saida;
-  }
   const fracao = fracaoDoPasso(epicentros[epicentros.length - 1], tempo);
   let n = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = epicentros.length - 1; i >= 0 && n < MAX_ONDAS_BOIA; i--) {
@@ -113,6 +114,8 @@ uniform vec3 uBoiaCaixa;
 uniform vec4 uBoiaToques[${TOQUES_BOIA + 1}];
 vec3 boiaToque(vec2 q) {
   vec3 soma = vec3(0.0);
+  // Quase toda folha está longe dela e não faz a conta das molas.
+  if (distance(q, uBoiaToques[${TOQUES_BOIA}].xy) >= uBoiaToques[${TOQUES_BOIA}].z) return soma;
   for (int k = 0; k < ${TOQUES_BOIA}; k++) {
     // Nada para o lado bem no meio do toque: o rumo não vira de repente com ele por cima.
     vec2 r = (q - uBoiaToques[k].xy) / ${BOIA_CONTATO.toFixed(3)};

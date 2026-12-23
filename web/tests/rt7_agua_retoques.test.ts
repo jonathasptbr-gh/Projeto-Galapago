@@ -6,7 +6,7 @@ import { ALTURA_NA_POCA, FUNDO_DA_POCA, UNIFORMES_POCA_GRAMA, pintarPocaNaGrama,
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, obstaculosNoCorte, velocidadeOndaRastro, type EpicentroAgua, type HistoricoRastro, type ObstaculoAgua } from '../src/sim/agua_fluidez';
 import { LIMIAR_AFUNDADO } from '../src/sim/agua_corte';
 import { BRACO_NASCE, criarRastroNaTela, pontosDoBraco, rastroNaTela } from '../src/sim/agua_rastro';
-import { BOIA_DESLIZA, BOIA_ERGUE, BOIA_GIRA, BOIA_LEVA, MAX_ONDAS_BOIA, TOQUES_BOIA, corpoNaBoia, criarOndasBoia, ondasDaBoia } from '../src/sim/boia_rastro';
+import { BOIA_CONTATO, BOIA_DESLIZA, BOIA_ERGUE, BOIA_GIRA, BOIA_LEVA, BOIA_TOMBA, MAX_ONDAS_BOIA, TOQUES_BOIA, corpoNaBoia, criarOndasBoia, ondasDaBoia } from '../src/sim/boia_rastro';
 import { PASSAGEM_AMOSTRAS, PASSAGEM_GRUPOS, Passagem } from '../src/sim/passagem';
 import { Glsl, trecho } from './apoio/glsl';
 import { materiaisDaGrama } from './apoio/grama';
@@ -224,7 +224,7 @@ describe('VITÓRIA-RÉGIA REAGE (R33)', () => {
     try { g.por({ [nome]: t === 1 ? 0 : zeros(t) }); } catch { /* o trecho não a declara */ }
   }
   g.por({ modelMatrix: I, viewMatrix: I, instanceMatrix: I, cameraPosition: [0, 9, 5], uVentoDir: [1, 0], uPassagemCaixa: [0, 0, -1],
-    uPassagem: zeros(PASSAGEM_AMOSTRAS * 4), uPassagemGrupos: zeros(PASSAGEM_GRUPOS * 4), uBoiaOndas: zeros(MAX_ONDAS_BOIA * 4), uBoiaCaixa: [0, 0, -1], uBoiaToques: zeros((TOQUES_BOIA + 1) * 4) });
+    uPassagem: zeros(PASSAGEM_AMOSTRAS * 4), uPassagemGrupos: zeros(PASSAGEM_GRUPOS * 4), uBoiaOndas: zeros(MAX_ONDAS_BOIA * 4), uBoiaCaixa: zeros(3), uBoiaToques: zeros((TOQUES_BOIA + 1) * 4) });
   const folha = (coluna = 2): number[][] => CANTOS.map(([x, y]) => g.por({ position: [x, y, 0], uv: [x + 0.5, y], instanceColor: [coluna, 0.5, 0] }).funcao<number[]>('alvo')());
   const usar = (ondas: ReturnType<typeof criarOndasBoia>, p = new Passagem()): void => void g.por({
     uBoiaOndas: [...ondas.dados], uBoiaCaixa: [...ondas.caixa], uBoiaToques: [...ondas.toques], uPassagem: [...p.dados], uPassagemCaixa: [...p.caixa], uPassagemGrupos: [...p.grupos],
@@ -242,13 +242,18 @@ describe('VITÓRIA-RÉGIA REAGE (R33)', () => {
   };
   const onda = (x: number, z: number, t0 = 0, forca = 1): EpicentroAgua => ({ x, z, t0, forca, tipo: 'acao', dx: 0, dz: 0 });
 
-  it('desligada, a folha fica onde está hoje, com o animal em cima e ondas em volta', () => {
-    usar(ondasDaBoia(null, 1, criarOndasBoia()), new Passagem());
-    const hoje = folha();
-    const p = new Passagem();
-    p.atualizar(1, 0.3, 0.1, true);
-    usar(ondasDaBoia(null, 1, criarOndasBoia()), p);
-    expect(folha()).toEqual(hoje);
+  it('o corte do que está longe: fora do círculo em volta dela nenhuma mola moveria a folha, e com todas paradas ninguém faz a conta', () => {
+    const o = criarOndasBoia(), fim = TOQUES_BOIA * 4;
+    for (let k = 0; k < 240; k++) corpoNaBoia(o, k * 0.05, 0, k < 200, 1 / 60);
+    const [x, z, raio] = o.toques.subarray(fim);
+    expect([x, z]).toEqual([Math.fround(239 * 0.05), 0]);
+    expect(raio).toBeGreaterThan(4 * BOIA_CONTATO);
+    for (let a = 0; a < 6.3; a += 0.1) for (let k = 0; k < TOQUES_BOIA; k++) {
+      const d = Math.hypot(x + raio * Math.cos(a) - o.toques[k * 4], z + raio * Math.sin(a) - o.toques[k * 4 + 1]) / BOIA_CONTATO, dobra = Math.abs(o.toques[k * 4 + 2]);
+      expect(d * Math.exp(-0.5 * d * d) * 1.65 * dobra * 0.75 * BOIA_TOMBA).toBeLessThan(5e-4);
+    }
+    for (let k = 0; k < 900; k++) corpoNaBoia(o, 12, 0, false, 1 / 60);
+    expect(o.toques[fim + 2]).toBe(0);
   });
 
   it('a borda do lado do animal afunda, a outra sobe, e a folha quase não sai do lugar', () => {

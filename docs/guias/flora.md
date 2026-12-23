@@ -363,7 +363,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **O que boia** (nenúfar, agrião, folhas):
 
-- Deitado no nível da água, sem vento; sobe com a cheia. Reage ao animal só na opção [VITÓRIA-RÉGIA REAGE](agua.md#retoques-da-água).
+- Deitado no nível da água, sem vento; sobe com a cheia. [Reage ao animal](agua.md#retoques-da-água).
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
 - `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina.
 - As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
