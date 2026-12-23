@@ -64,21 +64,25 @@ export const LACO_ANTIGO_HOJE = `        // ANTIGO: o círculo (x, z, raio) vem 
 export const MEIA_RASTRO = 0.8;
 
 /** O mesmo laço com a seção na linha d'água (o AG1). */
-export const LACO_ANTIGO_LINHA = `        // ANTIGO com o CONTORNO NA LINHA D'ÁGUA (AG1b): a seção na linha d'água — a cápsula a→b de raio r
-        // onde a superfície corta o objeto (sim/agua_esteira: secaoPedra,
-        // secaoTronco) — e a força pela parte de fora dela (|fl.xy|, 0..1). A
-        // pedra é um círculo (a ≈ b), como antes; o desenho é o do B45c, só o
+export const LACO_ANTIGO_LINHA = `        // ANTIGO com o CONTORNO NA LINHA D'ÁGUA (AG1b): a seção na linha d'água — a cápsula a→b
+        // onde a superfície corta o objeto (sim/agua_corte), de raio rA a rB — e a força pela parte
+        // de fora dela (|fl.xy|, 0..1), vezes a marca de cada ponta (pontaO.yz): onde o tronco
+        // afunda, tudo some. A pedra é um círculo (a ≈ b), como antes; o desenho é o do B45c, só o
         // lugar e o tamanho seguem o objeto. Espelho: sim/agua_esteira, contornoAntigoEm.
         vec4 sgO = uAguaObstSeg[k];
-        float rO = uAguaObstFlu[k].w;
-        float forcaO = min(length(uAguaObstFlu[k].xy), 1.0);
+        vec3 pontaO = uAguaObstPonta[k];
+        float rMax = max(uAguaObstFlu[k].w, pontaO.x);
         vec2 cO = 0.5 * (sgO.xy + sgO.zw);
         vec2 eixoO = sgO.zw - sgO.xy;
         float l2O = dot(eixoO, eixoO);
-        vec2 pq = vAguaXZ - sgO.xy - eixoO * (l2O > 1e-9 ? clamp(dot(vAguaXZ - sgO.xy, eixoO) / l2O, 0.0, 1.0) : 0.0);
+        float tO = l2O > 1e-9 ? clamp(dot(vAguaXZ - sgO.xy, eixoO) / l2O, 0.0, 1.0) : 0.0;
+        vec2 pq = vAguaXZ - sgO.xy - eixoO * tO;
+        float rO = mix(uAguaObstFlu[k].w, pontaO.x, tO);
+        float marcaO = mix(pontaO.y, pontaO.z, tO);
+        float forcaO = min(length(uAguaObstFlu[k].xy), 1.0) * marcaO;
         vec2 nF = vec2(-dirF.y, dirF.x);
         // A meia largura atravessada na correnteza e o meio comprimento ao longo dela (no círculo, r e 0).
-        float meiaO = abs(dot(sgO.zw - cO, nF)) + rO;
+        float meiaO = abs(dot(sgO.zw - cO, nF)) + rMax;
         float longoO = abs(dot(sgO.zw - cO, dirF));
         vec2 rel0 = vAguaXZ - cO;
         // A8c: no rio o obstáculo deixa rastro levado pela corrente. aoLongo
@@ -99,7 +103,7 @@ export const LACO_ANTIGO_LINHA = `        // ANTIGO com o CONTORNO NA LINHA D'Á
         // Anéis (lago e remanso), achatados corrente abaixo no rio.
         vec2 rel = pq - dirF * max(frente, 0.0) * 0.65 * corre;
         float d = length(rel) - rO;
-        float contato = exp(-(d0 / 0.05) * (d0 / 0.05));
+        float contato = exp(-(d0 / 0.05) * (d0 / 0.05)) * marcaO;
         float aneis = aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - 0.6 * clamp(corre, 0.0, 1.0)) * forcaO;
         // Almofada rio acima: a água sobe contra a pedra (mais larga com a correnteza).
         float larg = 0.05 + 0.12 * corre;

@@ -18,10 +18,11 @@ import type { EstadoClima } from '../src/sim/clima';
 import { criarCampoNiveis } from '../src/sim/niveis';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 import {
-  FOLGA_LAMA_AGUA, MARGEM_REGIAO_POCAS, criarPocas, geometriaPocas, ligarSplatAgua, materialAguaRasa,
+  MARGEM_REGIAO_POCAS, criarPocas, geometriaPocas, ligarSplatAgua, materialAguaRasa,
   regiaoDaCamera,
 } from '../src/agua_relevo_view';
 import { criarMaterialRelevo } from '../src/relevo_view';
+import { FOLGA_LAMA_AGUA } from '../src/sim/relevo';
 import { compilar } from './apoio/shader';
 
 const CHUVA = { nuvens: 1, precipitacao: 0.55, vento: 0, neblina: 0, temperatura: 15, chuva: 0.55, neve: 0 } as EstadoClima;

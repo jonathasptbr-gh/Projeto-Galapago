@@ -21,7 +21,7 @@ import { cobreLama } from './sim/relevo';
 import { clamp01 } from './sim/rng';
 import type { Superficie } from './sim/superficie';
 
-const VOLUME = (superficieJson as { visual?: { volume?: unknown } }).visual?.volume ?? {};
+export const VOLUME = (superficieJson as { visual?: { volume?: unknown } }).visual?.volume ?? {};
 
 /** Lama da beira pela malha do chunk que contém (x, z); 0 fora de todos. */
 function lamaDaMalha(chunks: readonly ChunkCena[], x: number, z: number): number {

@@ -54,11 +54,16 @@ const V_DO_OBSTACULO = `        // V DO RASTRO: cada braço sai do ombro da seç
         if (corre > 0.05) {
           float ladoO = dot(sgO.zw - cO, nF), avancoO = dot(sgO.zw - cO, dirF);
           // No tronco ao longo da corrente não há ponta de cada lado: os dois saem da de rio acima.
-          float pontas = smoothstep(rO * 0.5, rO * 2.0, abs(ladoO));
+          float pontas = smoothstep(rMax * 0.5, rMax * 2.0, abs(ladoO));
           float avanco = ladoO < 0.0 ? -avancoO : avancoO;
-          vec2 desce = nF * (abs(ladoO) + rO * 0.8);
-          vec2 ombroE = cO + dirF * mix(-longoO, avanco, pontas) + desce;
-          vec2 ombroD = cO + dirF * mix(-longoO, -avanco, pontas) - desce;
+          // O raio e a marca da ponta de cada lado; a de rio acima é a a quando b fica rio abaixo.
+          vec2 pontaA = vec2(uAguaObstFlu[k].w, pontaO.y), pontaB = pontaO.xz;
+          vec2 deCima = avancoO > 0.0 ? pontaA : pontaB;
+          vec2 pontaE = mix(deCima, ladoO < 0.0 ? pontaA : pontaB, pontas);
+          vec2 pontaD = mix(deCima, ladoO < 0.0 ? pontaB : pontaA, pontas);
+          vec2 ombroE = cO + dirF * mix(-longoO, avanco, pontas) + nF * (abs(ladoO) + pontaE.x * 0.8);
+          vec2 ombroD = cO + dirF * mix(-longoO, -avanco, pontas) - nF * (abs(ladoO) + pontaD.x * 0.8);
+          float inteira = min(length(uAguaObstFlu[k].xy), 1.0);
           for (int lado = 0; lado < 2; lado++) {
             float sinal = lado == 0 ? 1.0 : -1.0;
             vec2 doOmbro = vAguaXZ - (lado == 0 ? ombroE : ombroD);
@@ -69,7 +74,7 @@ const V_DO_OBSTACULO = `        // V DO RASTRO: cada braço sai do ombro da seç
             float w = 0.05 + 0.03 * max(s, 0.0);
             if (abs(n) > 5.0 * w) continue;
             float q = max(s, 0.0) / compV;
-            float forcaV = (1.0 - q * q) * (1.0 - 0.4 * q) * smoothstep(-0.15, 0.1, s) * clamp(corre * 1.6, 0.0, 1.0) * forcaO;
+            float forcaV = (1.0 - q * q) * (1.0 - 0.4 * q) * smoothstep(-0.15, 0.1, s) * clamp(corre * 1.6, 0.0, 1.0) * FORCA_DO_LADO;
             vec2 crista = aguaCristaV(n, w);
             aguaRastroInclinacao -= (nF * sinal * ${COS_V} - dirF * ${SEN_V}) * crista.y * w * forcaV * 0.16;
             aguaRastroPresenca = max(aguaRastroPresenca, crista.x * forcaV);
@@ -78,6 +83,12 @@ const V_DO_OBSTACULO = `        // V DO RASTRO: cada braço sai do ombro da seç
           }
         }
 `;
+
+/** A força do braço é a da ponta de onde ele sai; com a ESPUMA NA CORRENTEZA, quem está quase todo afundado não abre V. */
+const forcaDoLado = (espuma: boolean): string => {
+  const f = 'inteira * (lado == 0 ? pontaE.y : pontaD.y)';
+  return espuma ? `${f} * smoothstep(${LIMIAR_AFUNDADO[0].toFixed(3)}, ${LIMIAR_AFUNDADO[1].toFixed(3)}, ${f})` : f;
+};
 
 /** A espuma de contato alongada rio abaixo e quase nenhuma na face em que a corrente bate. */
 const ESPUMA_ALONGADA = `        // ESPUMA NA CORRENTEZA. No lago (naCorrente 0), a linha de contato e os anéis de sempre.
@@ -97,7 +108,7 @@ const ESPUMA_ALONGADA = `        // ESPUMA NA CORRENTEZA. No lago (naCorrente 0)
         // Rio acima fica só a água que se levanta contra a pedra, sem espuma.
         float bate = exp(-(d0 / 0.14) * (d0 / 0.14)) * smoothstep(0.1, 0.8, -face) * corre * marca;
         aguaRastroInclinacao -= dirF * bate * 0.05;
-        // O rastro e o V de quem está quase submerso também somem.
+        // O rastro de quem está quase submerso também some.
         forcaO *= marca;
 `;
 
@@ -113,7 +124,7 @@ export function lacoDaCorrenteza(espuma: boolean, v: boolean): string {
   let t = trocar(LACO_ANTIGO_LINHA, REJEICAO, '        // Anéis (lago e remanso)',
     `${espuma ? ALCANCE_CAUDA : ''}${v ? ALCANCE_V : ''}        if (d0 > 0.9 && !noRastro${espuma ? ' && !naCauda' : ''}${v ? ' && !noV' : ''}) continue;\n`);
   if (espuma) t = trocar(t, '        // Anéis (lago e remanso)', '        if (noRastro) {', ESPUMA_ALONGADA);
-  if (v) t = trocar(t, '        if (noRastro) {', '        espumaFluxo = max(espumaFluxo, esp);', V_DO_OBSTACULO);
+  if (v) t = trocar(t, '        if (noRastro) {', '        espumaFluxo = max(espumaFluxo, esp);', V_DO_OBSTACULO.replace('FORCA_DO_LADO', forcaDoLado(espuma)));
   else t = trocar(t, '          vec2 material = ', '          float quebra = ', '          float r = aguaQuebra(dirF, vel);\n');
   return t;
 }

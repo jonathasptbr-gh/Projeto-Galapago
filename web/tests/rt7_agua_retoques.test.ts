@@ -53,8 +53,8 @@ describe('ESPUMA NA CORRENTEZA (R20)', () => {
     for (const v of [0, 0.7]) expect(media(obstaculo(frag, PEDRA, LIMIAR_AFUNDADO[0] - 0.02, v), -0.9, 0.42, -0.6, 0.6)).toBe(0);
     const cap = { ax: 0, az: 0, bx: 0, bz: 0, r: 0.3 };
     const lista = [0.2, LIMIAR_AFUNDADO[0], 0.5, 1].map((forca) => ({ x: 0, z: 0, raio: 0.3, cap, forca })) as ObstaculoAgua[];
-    expect(obstaculosDoModo(lista, true, true, LIMIAR_AFUNDADO[0]).map((o) => o.forca)).toEqual([0.5, 1]);
-    expect(obstaculosDoModo(lista, true, true)).toHaveLength(4);
+    expect(obstaculosDoModo(lista, true, LIMIAR_AFUNDADO[0]).map((o) => o.forca)).toEqual([0.5, 1]);
+    expect(obstaculosDoModo(lista, true)).toHaveLength(4);
   });
 });
 

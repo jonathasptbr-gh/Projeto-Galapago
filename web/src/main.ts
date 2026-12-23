@@ -98,7 +98,8 @@ import {
 } from './sim/pegadas';
 import { criarPegadasView, type PegadasView } from './pegadas_view';
 import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
-import { lamaNoPonto } from './pegadas_lama';
+import { VOLUME, lamaNoPonto } from './pegadas_lama';
+import { FOLGA_LAMINA, aguaSobeNaLama } from './sim/relevo';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
 import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
@@ -1379,14 +1380,14 @@ function superficieRespingo(c: ContatoRespingo): void {
   const vivo = !agua.rios.has(i) && agua.agua[i] > 0.015;
   // L1.5: sem lâmina viva, o nível fixo só vale acima de `leito + 0,015`; se
   // nem o teto dele (na mesma conta) passa disso, o contato é seco.
-  if (!vivo && tetoAguaFixaEm(c.x, c.z, mapaJanela.semente) + agua.sobeCheia + 0.008 <= c.leito + 0.015) return;
+  if (!vivo && tetoAguaFixaEm(c.x, c.z, mapaJanela.semente) + agua.sobeCheia + FOLGA_LAMINA <= c.leito + 0.015) return;
   let memo = memosContato.get(c);
   if (!memo) memosContato.set(c, (memo = novoMemoAgua()));
   const fixa = aguaFixaMemo(memo, c.x, c.z, mapaJanela.semente);
   // Mesma máscara contínua que a malha usa para esconder a lâmina fixa nos selos.
   c.nivel = nivelContatoRespingo({
     // A7e: na cheia o rio/lago está `sobeCheia` acima do nível fixo.
-    nivelFixo: fixa ? fixa.nivel + agua.sobeCheia + 0.008 : null,
+    nivelFixo: fixa ? fixa.nivel + agua.sobeCheia + FOLGA_LAMINA : null,
     nivelVivo: vivo ? agua.chao[i] + agua.agua[i] + 0.004 : null,
     leito: c.leito, pesoAguaEditavel: edicoesRelevo.length ? pesoAguaEditavel(edicoesRelevo, c.x, c.z) : 0,
   });
@@ -1496,18 +1497,25 @@ function obstaculosDoQuadro(lista: ObstaculoAgua[], x: number, z: number, n: num
   }
   return m.r;
 }
+/** Quanto a lâmina d'água desenhada no ponto de mundo está acima do nível fixo dela. */
+function aguaDesenhadaSobe(x: number, z: number): number {
+  const s = superficie?.amostrar(x, z);
+  return (agua?.sobeCheia ?? 0) + FOLGA_LAMINA + (s ? aguaSobeNaLama(s.umidade, s.neve, VOLUME) : 0);
+}
 /**
  * B45c: a lista do RASTRO NA ÁGUA (o ANTIGO, a da 0.1.106), guardada por
  * lista e escolha para o memo de `obstaculosDoQuadro` (que compara a lista).
  */
-const memoModoObst = { lista: null as readonly ObstaculoAgua[] | null, linha: false, minima: 0, r: [] as ObstaculoAgua[] };
+const memoModoObst = { lista: null as readonly ObstaculoAgua[] | null, linha: false, minima: 0, passo: 0, r: [] as ObstaculoAgua[] };
 function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoAgua[] {
   // AG1b: a escolha CONTORNO NA LINHA D'ÁGUA e as da correnteza (desligadas: a lista de hoje).
   const linha = obstaculosPelaSecao(), minima = OTIM.aguaEspumaPedra ? LIMIAR_AFUNDADO[0] : 0;
+  // O corte segue a água desenhada (a cheia, a casca de lama), que muda devagar: refeito 2 vezes por segundo.
+  const passo = Math.floor(time * 2);
   const m = memoModoObst;
-  if (m.lista !== lista || m.linha !== linha || m.minima !== minima) {
-    m.r = obstaculosDoModo(lista, true, linha, minima);
-    m.lista = lista; m.linha = linha; m.minima = minima;
+  if (m.lista !== lista || m.linha !== linha || m.minima !== minima || m.passo !== passo) {
+    m.r = obstaculosDoModo(lista, linha, minima, aguaDesenhadaSobe);
+    m.lista = lista; m.linha = linha; m.minima = minima; m.passo = passo;
   }
   return m.r;
 }

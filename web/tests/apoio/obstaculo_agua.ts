@@ -1,12 +1,12 @@
 import { MAX_OBSTACULOS_AGUA } from '../../src/agua_relevo_view';
 import { Glsl, trecho } from './glsl';
 
-/** A cápsula a→b (x, z, x, z) e o raio dela. */
+/** A cápsula a→b (x, z, x, z) e o raio dela (o da ponta a). */
 export type Seg = readonly [number, number, number, number, number];
 const zeros = (n: number): number[] => Array(n).fill(0) as number[];
 
-/** O laço dos obstáculos do fragmento `frag` com um só, na corrente `v` em +x: [espuma, inclinação x, z] no ponto e no instante. */
-export function obstaculoNaAgua(frag: string, seg: Seg, forca = 1, v = 0.7): (x: number, z: number, t?: number) => number[] {
+/** O laço dos obstáculos do fragmento `frag` com um só, na corrente `v` em +x: [espuma, inclinação x, z] no ponto e no instante. `ponta`: o raio na ponta b e a marca das duas. */
+export function obstaculoNaAgua(frag: string, seg: Seg, forca = 1, v = 0.7, ponta: readonly [number, number, number] = [seg[4], 1, 1]): (x: number, z: number, t?: number) => number[] {
   const g = new Glsl(`${trecho(frag, '#include <common>', '#include <color_fragment>')}
     vec3 alvo(vec2 dirF, float rio, float vel) {
       float espumaFluxo = 0.0; vec2 aguaRastroInclinacao = vec2(0.0); float aguaRastroPresenca = 0.0;
@@ -17,6 +17,7 @@ export function obstaculoNaAgua(frag: string, seg: Seg, forca = 1, v = 0.7): (x:
     }`, ['BEIRA_VIVA']).por({
     uAguaObstSeg: [...seg.slice(0, 4), ...zeros((MAX_OBSTACULOS_AGUA - 1) * 4)],
     uAguaObstFlu: [forca, 0, v, seg[4], ...zeros((MAX_OBSTACULOS_AGUA - 1) * 4)],
+    uAguaObstPonta: [...ponta, ...zeros((MAX_OBSTACULOS_AGUA - 1) * 3)],
   });
   return (x, z, t = 3) => g.por({ vAguaXZ: [x, z], uAguaTempo: t }).funcao<number[]>('alvo')([1, 0], v > 0 ? 1 : 0, v);
 }

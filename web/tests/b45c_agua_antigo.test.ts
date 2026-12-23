@@ -41,24 +41,19 @@ describe('B45c — o rio de antes, fixo', () => {
     expect(f).toContain('float espumaRastro = onda * (andou ? 0.48 : 0.55) * quebra;');
   });
 
-  it('a lista de obstáculos do ANTIGO é a da 0.1.106 (centro e quatro pontos da pegada)', () => {
+  it('a lista do padrão: quem toca a água pelo pé e a corta', () => {
     // Água só em x > 2: o tronco (raiz em 0, ponta em +X) toca pela cápsula, não pela raiz.
     const agua = (x: number): unknown => (x > 2 ? { nivel: 0 } : null);
     const tronco = { tipo: 'tronco_caido', malha: 'Troncos_caidos', giro: 0, x: 0, z: 0, escala: [1, 1, 1] };
     const so = obstaculosNaAgua([tronco], agua);
     expect(so).toHaveLength(1);
     expect(so[0].foraDoAntigo).toBe(true);
-    expect(obstaculosDoModo(so, true)).toHaveLength(0);
-    expect(obstaculosDoModo(so, false)).toHaveLength(1);
-    // Pedra afundada demais: sem seção (fora do R8/B45), mas na lista antiga.
+    expect(obstaculosDoModo(so)).toHaveLength(0);
+    expect(obstaculosDoModo(so, true)).toHaveLength(1);
     const pedra = { tipo: 'rocha', x: 0, z: 0, escala: [0.5, 0.5, 0.5], y: -3 };
-    const funda = obstaculosNaAgua([pedra], () => ({ nivel: 0 }));
-    expect(funda).toMatchObject([{ x: 0, z: 0, soAntigo: true }]);
-    expect(obstaculosDoModo(funda, true)).toHaveLength(1);
-    expect(obstaculosDoModo(funda, false)).toHaveLength(0);
+    expect(obstaculosDoModo(obstaculosNaAgua([pedra], () => ({ nivel: 0 })))).toHaveLength(0);
     // Na água de verdade, a mesma pedra entra nas duas.
     const meia = obstaculosNaAgua([{ ...pedra, y: -0.1 }], () => ({ nivel: 0 }));
-    expect(obstaculosDoModo(meia, true)).toHaveLength(1);
-    expect(obstaculosDoModo(meia, false)).toHaveLength(1);
+    for (const linha of [true, false]) expect(obstaculosDoModo(meia, linha)).toHaveLength(1);
   });
 });

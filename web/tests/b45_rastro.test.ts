@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ALTURA_PEDRA, pedraNoRio, rotaDeNado, secaoPedra, secaoTronco, troncoNaAgua, type AguaNado, type Capsula } from '../src/sim/agua_esteira';
+import { FORMA_PEDRA, secaoTronco, type EstacaoTronco } from '../src/sim/agua_corte';
+import { pedraNoRio, rotaDeNado, secaoPedra, troncoNaAgua, type AguaNado, type Capsula } from '../src/sim/agua_esteira';
 import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
 
 /**
@@ -81,25 +82,24 @@ describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
   });
 
   it('tronco inclinado: a cápsula só no trecho que cruza a água, a largura cheia onde o eixo cruza o nível', () => {
-    // Raiz em (0, 0) na base y = 0,3, 4 u para +x, descendo 0,15 rad; raio 0,2; nível 0.
-    const cap: Capsula = { ax: 0, az: 0, bx: 4, bz: 0, r: 0.2 };
+    // Raiz em (0, 0), 4 u para +x; o eixo a `y` do nível na raiz, descendo 0,15 rad; raio 0,2.
     const tg = Math.tan(0.15);
-    const s = secaoTronco(cap, 0.3, 0.2, 0.15, 0)!;
-    expect(s.forca).toBe(1);
-    expect(s.cap.r).toBeCloseTo(0.2, 6);
-    // O fundo toca a água em d = 0,3/tg; o topo afunda em d = 0,7/tg (> 4: a ponta fica com o topo de fora).
-    expect(s.cap.ax).toBeCloseTo(0.3 / tg + 0.2, 6);
-    expect(s.cap.bx).toBeCloseTo(4, 6);
-    // A raiz em terra, acima da água, não entra.
+    const reta = (y: number, desce: number): EstacaoTronco[] =>
+      Array.from({ length: 25 }, (_, i) => ({ x: i / 6, y: y - (i / 6) * desce, z: 0, r: 0.2, nivel: 0 }));
+    const s = secaoTronco(reta(0.5, tg))!;
+    // O fundo toca a água em 0,3/tg; o topo só afundaria em 0,7/tg (> 4: a ponta fica com o topo de fora).
+    expect(s.cap.ax - s.cap.r).toBeCloseTo(0.3 / tg, 6);
+    expect(s.cap.bx + s.cap.rb!).toBeCloseTo(4, 6);
+    // A raiz em terra, acima da água, não entra; a ponta que sai da água marca tanto quanto a outra.
     expect(s.cap.ax).toBeGreaterThan(2);
-    // Deitado reto com o eixo 0,1 acima do nível: a largura do corte é √(r² − 0,1²).
-    const reto = secaoTronco(cap, -0.1, 0.2, 0, 0)!;
-    expect(reto.cap.r).toBeCloseTo(Math.sqrt(0.04 - 0.01), 10);
-    expect(reto.cap.ax).toBe(0);
-    expect(reto.cap.bx).toBe(4);
+    expect(s.forca).toBe(1);
+    // Deitado reto com o eixo 0,1 acima do nível: a largura do corte é √(r² − 0,1²), de ponta a ponta.
+    const reto = secaoTronco(reta(0.1, 0))!, w = Math.sqrt(0.04 - 0.01);
+    expect(reto.cap).toMatchObject({ ma: 1, mb: 1 });
+    for (const [n, v] of [[reto.cap.r, w], [reto.cap.rb!, w], [reto.cap.ax, w], [reto.cap.bx, 4 - w]]) expect(n).toBeCloseTo(v, 10);
     // Todo acima da água (ponte): nada; todo abaixo: a fervura.
-    expect(secaoTronco(cap, 1, 0.2, 0.05, 0)).toBeNull();
-    const fundo = secaoTronco(cap, -0.5, 0.2, 0.05, 0)!;
+    expect(secaoTronco(reta(1.2, 0.05))).toBeNull();
+    const fundo = secaoTronco(reta(-0.3, 0.05))!;
     expect(fundo.forca).toBe(0);
     expect(fundo.fervura).toBeGreaterThan(0);
   });
@@ -109,7 +109,7 @@ describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
     const base = { tipo: 'rocha', x: 0, z: 0, escala: [0.5, 0.5, 0.5], giro: 0 };
     const [inteira] = obstaculosNaAgua([base], agua);
     expect(inteira.forca).toBeUndefined();
-    const H = ALTURA_PEDRA * 0.5;
+    const H = FORMA_PEDRA.Rochas.alto * 0.5;
     const [meia] = obstaculosNaAgua([{ ...base, y: 1 - 0.75 * H }], agua);
     expect(meia.cap!.r).toBeCloseTo(inteira.cap!.r * Math.sqrt(1 - 0.75 ** 2), 6);
     expect(meia.forca).toBeCloseTo(0.5, 6);
@@ -117,8 +117,8 @@ describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
     const [afundada] = obstaculosNaAgua([{ ...base, y: 1 - H - 0.05 }], agua);
     expect(afundada.forca).toBe(0);
     expect(afundada.fervura).toBeGreaterThan(0.5);
-    // Funda demais: fora do R8/B45; B45c: fica só para o ANTIGO (a lista da 0.1.106).
-    expect(obstaculosNaAgua([{ ...base, y: -3 }], agua)).toMatchObject([{ soAntigo: true }]);
+    // Funda demais: nem a fervura.
+    expect(obstaculosNaAgua([{ ...base, y: -3 }], agua)[0]).not.toHaveProperty('cap');
   });
 });
 
