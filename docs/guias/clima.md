@@ -292,7 +292,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
   - **Linhas:** nascem num anel afastado do corpo, repartidas em volta da linha do bote, e nunca se cruzam. Correm rentes ao chão; na borda sobem, enrolam para trás e se apagam antes do topo. É um gancho: não fecha.
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): vão baixas para fora; só na borda o rolo as levanta e, quase no topo, as solta. Dali caem sozinhas, no próprio peso.
   - O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as linhas velhas somem logo.
-- **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA), escondidas quando nada vive.
+- **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA, menos as linhas do pulo), escondidas quando nada vive.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.arVento()` (quantos véus, folhas e grama).
 

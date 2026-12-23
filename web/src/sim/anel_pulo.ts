@@ -25,6 +25,8 @@ const F = A.pecas;
 /** Anéis vivos ao mesmo tempo (pulos seguidos). */
 export const MAX_ANEIS = A.aneis;
 export const LINHAS_ANEL = A.linhas;
+/** Linhas vivas ao mesmo tempo: as do anel sucedido somem logo. */
+export const MAX_LINHAS_ANEL = A.aneis_de_linhas * A.linhas;
 export const PECAS_ANEL = F.por_anel;
 
 /** Distâncias (m) em que o chão é lido ao longo de cada linha. */
@@ -32,8 +34,12 @@ const COLUNAS = 8;
 const PASSO_CHAO = (A.borda * (1 + A.frente) + A.rolo + 0.6) / (COLUNAS - 1);
 /** O giro do rolo na borda (rad/s): entra nele na velocidade da frente. */
 const GIRO = SOPRO_VELOCIDADE / A.rolo;
+/** Quanto (s) uma peça cai no máximo, no barranco. */
+const QUEDA_MAX = 6;
 /** Vida (s) do anel: a peça mais lenta já pousou e sumiu. */
-const VIDA = 6;
+const VIDA = QUEDA_MAX + F.repouso_s + (A.borda * (1 + A.frente)) / SOPRO_VELOCIDADE + 2;
+/** Um sopro mais velho que isto (s) não faz anel: o efeito foi ligado no meio dele. */
+const SOPRO_NOVO_S = 0.3;
 
 /** O ângulo do rolo (rad, 0 embaixo, π no topo) `t` s depois da borda: perde a força e não passa de `topo`. */
 export function anguloDoRolo(t: number): number {
@@ -67,6 +73,8 @@ interface Peca {
   giro: number; tam: number; sorte: number;
   /** 0: ainda não conferida; 1: vive; −1: o chão ali não tem o que levar. */
   estado: number;
+  /** A altura de mundo do chão onde o rolo a soltou; daí ela cai livre. NaN antes. */
+  base: number;
   grama: boolean; cor: readonly number[];
 }
 
@@ -87,12 +95,19 @@ function caindo(p: Rumo, t: number): { fora: number; alto: number } {
   return { fora: s.fora + w * Math.cos(s.f) * k, alto: s.alto + (w * Math.sin(s.f) + p.peso) * k - p.peso * t };
 }
 
-/** Em quanto tempo (s) a peça solta chega ao chão. */
-export function tempoDeQueda(p: Rumo): number {
-  let a = 0, b = 8;
-  for (let i = 0; i < 24; i++) {
+/** Em quanto tempo (s) a peça solta pousa; `chao`: o do ponto a `fora` m, contado do chão onde ela foi solta. */
+export function tempoDeQueda(p: Rumo, chao: (fora: number) => number = () => 0): number {
+  const falta = (t: number): number => {
+    const c = caindo(p, t);
+    return c.alto - F.chao - chao(c.fora);
+  };
+  let b = 0;
+  while (b < QUEDA_MAX && falta(b) > 0) b += 0.05;
+  if (b >= QUEDA_MAX) return QUEDA_MAX;
+  let a = Math.max(0, b - 0.05);
+  for (let i = 0; i < 12; i++) {
     const m = (a + b) / 2;
-    if (caindo(p, m).alto > F.chao) a = m;
+    if (falta(m) > 0) a = m;
     else b = m;
   }
   return b;
@@ -118,9 +133,9 @@ export function caminhoDaPeca(p: Rumo, t: number): { fora: number; alto: number;
   // O balanço de folha que cai cresce do zero e para no chão.
   const c = Math.min(q - p.solta, p.queda);
   const s = caindo(p, c);
-  const b = F.balanco * smoothstep(0, 0.5, c) * smoothstep(0, 0.25, s.alto - F.chao);
+  const b = F.balanco * smoothstep(0, 0.5, c) * smoothstep(0, 0.3, p.queda - c);
   return {
-    fora: s.fora + b * Math.sin(F.ritmo * c + p.fase), alto: Math.max(F.chao, s.alto), lado: b * Math.cos(0.8 * F.ritmo * c + p.fase),
+    fora: s.fora + b * Math.sin(F.ritmo * c + p.fase), alto: s.alto, lado: b * Math.cos(0.8 * F.ritmo * c + p.fase),
     giro: giro + F.giro_volta * anguloDoRolo(p.solta) + 0.5 * F.ritmo * c + 0.5 * Math.sin(F.ritmo * c),
     alfa: 1 - smoothstep(0.4 * F.repouso_s, F.repouso_s, q - p.solta - p.queda), solta: true,
   };
@@ -179,20 +194,32 @@ export class AnelDoPulo {
     for (const a of this.aneis) a.idade += dt;
     while (this.aneis.length && this.aneis[0].idade > VIDA) this.aneis.shift();
     const s = q.sopro;
-    if (s[5] > 0 && !(this.antes[5] > 0 && mesmoSopro(this.antes, 0, s, 0))) this.nascer(s, clamp01(q.orcamento ?? 1));
+    if (s[5] > 0 && s[4] < SOPRO_NOVO_S && !(this.antes[5] > 0 && mesmoSopro(this.antes, 0, s, 0))) this.nascer(s, clamp01(q.orcamento ?? 1));
     for (let i = 0; i < 8; i++) this.antes[i] = s[5] > 0 ? s[i] : 0;
     for (const a of this.aneis) {
       // O chão é lido uma coluna por quadro, sempre adiante da frente.
       const pede = Math.min(COLUNAS, 2 + Math.ceil((a.idade * SOPRO_VELOCIDADE) / PASSO_CHAO));
       do this.lerColuna(a, altura); while (a.lidas < pede);
       for (const p of a.pecas) {
+        if (p.estado > 0 && Number.isNaN(p.base) && a.idade >= p.borda / SOPRO_VELOCIDADE + F.atraso_s + p.solta) this.soltar(a, p);
         if (p.estado !== 0 || a.idade < p.de / SOPRO_VELOCIDADE - F.antes_s) continue;
+        // Atrás do paredão o vento não chega.
+        if (p.de > this.entreLinhas(a, a.ar, p.a, p.de).ate) {
+          p.estado = -1;
+          continue;
+        }
         const o = this.ponto(a, p.a, p.de, 0);
         const c = chao(o.x, o.z);
         p.estado = c && Number.isFinite(c.y) && tipoDoChao(c) === 'planta' ? 1 : -1;
         if (p.estado > 0) Object.assign(p, q.peca(o.x, o.z, p.sorte));
       }
     }
+  }
+
+  /** O rolo larga a peça: a altura de onde ela cai e quanto demora, no relevo de verdade. */
+  private soltar(n: Anel, p: Peca): void {
+    p.base = this.entreLinhas(n, n.ar, p.a, noRolo(p, p.solta).fora).y;
+    p.queda = tempoDeQueda(p, (fora) => this.entreLinhas(n, n.chao, p.a, fora).y - p.base);
   }
 
   private nascer(s: ArrayLike<number>, orc: number): void {
@@ -219,14 +246,12 @@ export class AnelDoPulo {
       pecas: Array.from({ length: m }, (_v, i) => {
         const a = ((i + r.range(-0.4, 0.4)) / m) * 2 * Math.PI;
         const borda = bordaDoAnel(a) * r.range(0.94, 1.06);
-        const p = {
+        return {
           a, de: r.range(A.nasce, borda - F.corre_min), borda, rolo: A.rolo * r.range(F.rolo[0], F.rolo[1]),
           solta: (-A.topo / GIRO) * Math.log(1 - r.range(F.solta[0], F.solta[1]) / A.topo), peso: r.range(F.peso[0], F.peso[1]),
           fase: r.range(0, 2 * Math.PI), queda: 0, giro: r.range(0, 2 * Math.PI), tam: r.range(F.tamanho[0], F.tamanho[1]),
-          sorte: r.next(), estado: 0, grama: false, cor: [1, 1, 1],
+          sorte: r.next(), estado: 0, base: Number.NaN, grama: false, cor: [1, 1, 1],
         };
-        p.queda = tempoDeQueda(p);
-        return p;
       }),
     });
   }
@@ -265,7 +290,7 @@ export class AnelDoPulo {
   }
 
   /** O chão e o paredão numa direção qualquer: entre as duas linhas vizinhas. */
-  private entreLinhas(n: Anel, a: number, fora: number): { y: number; ate: number } {
+  private entreLinhas(n: Anel, solo: Float64Array, a: number, fora: number): { y: number; ate: number } {
     const q = LINHAS_ANEL;
     const volta = 2 * Math.PI;
     const de = (((a - n.angulos[0]) % volta) + volta) % volta;
@@ -276,13 +301,14 @@ export class AnelDoPulo {
     const t = clamp01((de - (n.angulos[i] - n.angulos[0])) / vao);
     const ate = Math.min(n.ate[i], n.ate[j]);
     const f = Math.min(fora, ate);
-    return { y: this.naColuna(n.chao, n, i, f) * (1 - t) + this.naColuna(n.chao, n, j, f) * t, ate };
+    return { y: this.naColuna(solo, n, i, f) * (1 - t) + this.naColuna(solo, n, j, f) * t, ate };
   }
 
   /** As linhas, no formato das fitas de `VeusDoVento.preencher`. Devolve quantas. */
   preencherLinhas(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
     let n = 0;
-    for (const anel of this.aneis) {
+    // Só os mais novos têm linhas: as do sucedido já somem.
+    for (const anel of this.aneis.slice(-A.aneis_de_linhas)) {
       anel.angulos.forEach((a, i) => {
         const borda = bordaDoAnel(a);
         const fim = borda / SOPRO_VELOCIDADE + A.some_s;
@@ -327,11 +353,11 @@ export class AnelDoPulo {
         if (p.estado <= 0) continue;
         const c = caminhoDaPeca(p, anel.idade);
         if (!(c.alfa > 0)) continue;
-        const solo = this.entreLinhas(anel, p.a, c.fora);
+        const solo = this.entreLinhas(anel, anel.ar, p.a, c.fora);
         // O paredão segura a peça no pé dele.
-        const o = this.ponto(anel, p.a, Math.min(c.fora, Math.max(p.de, solo.ate)), c.lado);
+        const o = this.ponto(anel, p.a, Math.min(c.fora, solo.ate), c.lado);
         pos[n * 3] = o.x - origem.x;
-        pos[n * 3 + 1] = solo.y + c.alto - origem.y;
+        pos[n * 3 + 1] = (c.solta && !Number.isNaN(p.base) ? p.base : solo.y) + c.alto - origem.y;
         pos[n * 3 + 2] = o.z - origem.z;
         for (let e = 0; e < 3; e++) cor[n * 4 + e] = p.cor[e];
         cor[n * 4 + 3] = c.alfa;

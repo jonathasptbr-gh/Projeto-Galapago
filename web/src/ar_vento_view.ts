@@ -12,10 +12,11 @@
 import * as THREE from 'three';
 import { glslRuido } from './glsl_comum';
 import { MAX_SOLTAS, MAX_VEUS, PONTOS_VEU, SoltasNoVento, VeusDoVento, type CoresPorEstacao } from './sim/ar_vento';
-import { AnelDoPulo, LINHAS_ANEL, MAX_ANEIS, PECAS_ANEL } from './sim/anel_pulo';
+import { AnelDoPulo, MAX_ANEIS, MAX_LINHAS_ANEL, PECAS_ANEL } from './sim/anel_pulo';
+import { subirAte } from './subir_atributo';
 
 /** Os buffers levam o vapor da rajada e as linhas do pulo, as folhas do ar e as do pulo: as mesmas duas chamadas. */
-const MAX_FITAS = MAX_VEUS + MAX_ANEIS * LINHAS_ANEL;
+const MAX_FITAS = MAX_VEUS + MAX_LINHAS_ANEL;
 const MAX_PECAS = MAX_SOLTAS + MAX_ANEIS * PECAS_ANEL;
 
 const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
@@ -171,7 +172,7 @@ export class ArVentoView {
         }
       }
       const g = this.malhaVeus.geometry;
-      for (const nome of ['position', 'outro', 'fita']) g.getAttribute(nome).needsUpdate = true;
+      for (const nome of ['position', 'outro', 'fita']) subirAte(g.getAttribute(nome) as THREE.BufferAttribute, nV * PONTOS_VEU * 2);
       g.setDrawRange(0, nV * (PONTOS_VEU - 1) * 6);
       this.malhaVeus.position.copy(origem);
       const u = this.malhaVeus.material.uniforms;
@@ -183,7 +184,7 @@ export class ArVentoView {
     this.pontos.visible = nS > 0;
     if (nS > 0) {
       const g = this.pontos.geometry;
-      for (const nome of ['position', 'cor', 'forma']) g.getAttribute(nome).needsUpdate = true;
+      for (const nome of ['position', 'cor', 'forma']) subirAte(g.getAttribute(nome) as THREE.BufferAttribute, nS);
       g.setDrawRange(0, nS);
       this.pontos.position.copy(origem);
       const u = this.pontos.material.uniforms;
