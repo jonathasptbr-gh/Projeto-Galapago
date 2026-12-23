@@ -151,8 +151,9 @@ describe('MA3b: chão de pedras', () => {
     let parede = 0;
     // O caso de cada ponto da faixa seca de 1,5 u, onde a zona ainda é cheia.
     const casoEm = (x: number, z: number): keyof typeof caso | null => {
-      const m = coberturaDaMontanha(x, z, s, chao).margem;
-      return !m || m.zona < 0.8 || m.dist < 0.2 ? null : m.suave > 0.8 ? 'suave' : m.pedra > 0.8 ? 'pedra' : m.comum > 0.8 ? 'comum' : null;
+      // Em volta da cachoeira a margem é rocha lavada (`ma4b_cachoeiras`).
+      const { margem: m, queda } = coberturaDaMontanha(x, z, s, chao);
+      return !m || queda > 0.05 || m.zona < 0.8 || m.dist < 0.2 ? null : m.suave > 0.8 ? 'suave' : m.pedra > 0.8 ? 'pedra' : m.comum > 0.8 ? 'comum' : null;
     };
     for (const lugar of lugaresDaMontanha(s).filter((l) => ['nascente', 'cachoeira', 'lago'].includes(l.nome))) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
       const cx = Math.floor(lugar.x / TAMANHO_CHUNK) + a, cz = Math.floor(lugar.z / TAMANHO_CHUNK) + b;

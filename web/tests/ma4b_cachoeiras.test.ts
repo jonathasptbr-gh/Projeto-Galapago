@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { COM_OMBROS, MEDIA, cachoeirasNaArea, pedrasDaCachoeira, rochaDaCachoeira, type Cachoeira } from '../src/sim/mapa/cachoeiras';
+import { pedraDaCobertura, type CobrePedra } from '../src/sim/mapa/chao_pedras';
 import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { FECHA } from '../src/sim/mapa/formacoes_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
@@ -82,6 +83,10 @@ describe('MA4b: as cachoeiras com rocha', () => {
     expect(c.rocha).toBeGreaterThanOrEqual(c.queda);
     expect(c.grama).toBeLessThan(0.4);
     expect(c.grama + c.rocha + c.terra + c.pedra).toBeCloseTo(1, 9);
+    // A água lava a pedra miúda dali, e o chão rachado aparece.
+    const lavada: CobrePedra = { solo: 0, seixo: 0, feitas: 0 }, seca: CobrePedra = { ...lavada };
+    pedraDaCobertura({ ...c, queda: 0 }, seca);
+    expect(pedraDaCobertura(c, lavada).solo).toBeLessThan(0.55 * seca.solo);
     MONTANHA.ligada = false;
     expect(rochaDaCachoeira(x, z, s)).toBe(0);
     expect(cachoeirasNaArea(x - 20, z - 20, x + 20, z + 20, s)).toEqual([]);
