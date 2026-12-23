@@ -224,7 +224,7 @@ describe('VITÓRIA-RÉGIA REAGE (R33)', () => {
     try { g.por({ [nome]: t === 1 ? 0 : zeros(t) }); } catch { /* o trecho não a declara */ }
   }
   g.por({ modelMatrix: I, viewMatrix: I, instanceMatrix: I, cameraPosition: [0, 9, 5], uVentoDir: [1, 0], uPassagemCaixa: [0, 0, -1],
-    uPassagem: zeros(PASSAGEM_AMOSTRAS * 4), uPassagemGrupos: zeros(PASSAGEM_GRUPOS * 4), uBoiaOndas: zeros(MAX_ONDAS_BOIA * 4), uBoiaCaixa: [0, 0, -1], uBoiaCorpo: [0, 0, 0] });
+    uPassagem: zeros(PASSAGEM_AMOSTRAS * 4), uPassagemGrupos: zeros(PASSAGEM_GRUPOS * 4), uBoiaOndas: zeros(MAX_ONDAS_BOIA * 4), uBoiaCaixa: [0, 0, 0], uBoiaCorpo: [0, 0, 0] });
   const folha = (coluna = 2): number[][] => CANTOS.map(([x, y]) => g.por({ position: [x, y, 0], uv: [x + 0.5, y], instanceColor: [coluna, 0.5, 0] }).funcao<number[]>('alvo')());
   const usar = (ondas: ReturnType<typeof criarOndasBoia>, p = new Passagem()): void => void g.por({
     uBoiaOndas: [...ondas.dados], uBoiaCaixa: [...ondas.caixa], uBoiaCorpo: [...ondas.corpo], uPassagem: [...p.dados], uPassagemCaixa: [...p.caixa], uPassagemGrupos: [...p.grupos],
