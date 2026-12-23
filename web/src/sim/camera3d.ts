@@ -34,6 +34,10 @@ export function distanciaMinimaCameraAuto(altura: number): number {
 
 /** Espera (s) antes de a câmera automática girar num caminho novo: um recuo curto do dedo não a vira. */
 const CAMERA_AUTO_ESPERA_S = 0.7;
+/** Quanto (0..1) a espera encolhe perto, onde o giro já arranca aos poucos. */
+const CAMERA_AUTO_ESPERA_PERTO = 0.5;
+/** Quanto o teto do giro de perto passa do calmo (operador, 2026-12-23: a vista não virava com o caminho). */
+const GIRO_PERTO = 1.5;
 
 /** Giro (px de dedo, ~2°) a partir do qual a mão manda: encostar na barra não cala a câmera. */
 export const GIRO_NA_MAO_PX = 6;
@@ -64,8 +68,8 @@ const GIRO_ARRANCO_S = 0.8;
  *
  * - **Borda:** no retrato sobra pouca tela de lado. Com o alvo perto da lateral (|NDC.x| > 0,45) a espera cai
  *   depressa, o tau encurta e o teto sobe; o reforço é menor num caminho já fechado.
- * - **Perto, devagar** (operador, 2026-12-22: tontura): o teto cai com `calma`, e a imagem nunca passa na tela mais
- *   depressa que no giro sem borda de longe; o reforço da borda sai (`FrenteDaCorrida` já abre o lado do caminho), e
+ * - **Perto, devagar** (operador, 2026-12-22: tontura): o teto cai com `calma`, e a imagem passa na tela no máximo
+ *   `GIRO_PERTO` vezes mais depressa que no giro sem borda de longe; o reforço da borda sai (`FrenteDaCorrida` já abre o lado do caminho), e
  *   o giro arranca e para aos poucos.
  * - **A mão manda** (operador, 2026-12-22): quem gira a vista no meio do caminho, ou toca de novo na tela, fica com
  *   ela até o próximo traço.
@@ -113,7 +117,7 @@ export class CameraAuto {
   giro(dt: number, q: QuadroCameraAuto): number {
     if (!(dt > 0)) return 0;
     if (!this.ligada || this.naMao) return (this.vel = 0);
-    const teto = ((45 * Math.PI) / 180) * q.calma;
+    const teto = ((45 * Math.PI) / 180) * Math.min(1, q.calma * (1 + (GIRO_PERTO - 1) * q.perto));
     const pedido = this.pedido(dt, q, teto) / dt;
     // Perto, a velocidade muda aos poucos; longe, na hora.
     const passo = q.perto > 0 ? (teto * dt) / (GIRO_ARRANCO_S * q.perto) : Infinity;
@@ -131,7 +135,7 @@ export class CameraAuto {
     const borda = clamp01((Math.abs(q.ndcX) - 0.45) / 0.5);
     const forca = borda * (q.desenhando ? 1 : 0.6) * (1 - q.perto);
     if (this.espera > 0) {
-      this.espera = Math.max(0, this.espera - dt * (1 + 9 * forca));
+      this.espera = Math.max(0, this.espera - (dt * (1 + 9 * forca)) / (1 - CAMERA_AUTO_ESPERA_PERTO * q.perto));
       if (this.espera > 0) return 0;
     }
     // Perto, um caminho curto já justifica o giro; afastado, só um mais longo.
@@ -148,7 +152,7 @@ export class CameraAuto {
 export const CAMERA_FRENTE = { ligada: true };
 
 /** Até onde (fração da meia tela) o foco se adianta: de lado, para o alto da tela e para baixo. */
-export const FRENTE_MAX = { lado: 0.5, cima: 0.3, baixo: 0.7 };
+export const FRENTE_MAX = { lado: 0.48, cima: 0.3, baixo: 0.7 };
 /** Quanto do ponto adiante no caminho entra na vista de longe. */
 export const ADIANTO_CAMINHO = 0.62;
 /** O trecho adiante (em alturas da vista) que dá o rumo da frente, e o traço que já a leva inteira. */
@@ -156,11 +160,23 @@ export const FRENTE_TRECHO = 0.6;
 const FRENTE_TRACO = 0.12;
 /** Com menos caminho que isto (unidades) pela frente, o rumo que valia fica: ela chega sem a vista voltar. */
 const FRENTE_FIM = 0.3;
-/** Suavização (s): da velocidade medida, do passo dela que leva a vista junto, do rumo novo e da volta ao centro. */
+/** Suavização (s): da velocidade medida, do rumo novo e da volta ao centro. */
 const FRENTE_TAU = 0.2;
-const JUNTO_TAU = 0.03;
-const RUMO_TAU = 0.12;
+const RUMO_TAU = 0.15;
 const VOLTA_TAU = 1;
+/**
+ * A vista elástica atrás do passo dela (B85). `PASSO_RIGIDEZ` (1/s): quanto menor, mais ela escapa da vista num tranco;
+ * a rigidez dobra quando ela escapa `PASSO_FOLGA` da meia tela. O ritmo dela entra aos poucos (`PASSO_PEGA`, s) e sai
+ * depressa (`PASSO_SOLTA`, s), para a vista não passar do ponto quando ela freia; e não entra inteiro (`PASSO_RITMO`):
+ * inteiro, a vista balançava mais que ela nas curvas.
+ */
+const PASSO_RIGIDEZ = 6;
+const PASSO_FOLGA = 0.6;
+const PASSO_RITMO = 0.85;
+const PASSO_PEGA = 0.12;
+const PASSO_SOLTA = 0.04;
+/** O maior passo (s) da conta da vista elástica. */
+const PASSO_CONTA = 1 / 240;
 /** Sem caminho (teclado), a velocidade (u/s) que já leva a vista inteira. */
 const FRENTE_VELOCIDADE = 1;
 
@@ -187,13 +203,22 @@ export interface VistaDaFrente {
  * Vale o RUMO do caminho, não o comprimento nem a marcha: caminho curto ou a passo adianta tanto quanto corrida
  * longa, e o adianto dura até o fim dele. Num bico ou num S apertado o ponto adiante fica perto e o adianto encolhe,
  * em vez de saltar de um lado ao outro. Sem caminho, vale a velocidade. A vista vai junto com o passo dela (`junto`)
- * e a mola só leva o adianto: pela mola sozinha, na arrancada ela correria para a borda da frente.
+ * com folga elástica, e a outra mola só leva o adianto.
  */
 export class FrenteDaCorrida {
   private vx = 0;
   private vz = 0;
+  /** O que ela andou e a vista ainda não viu. */
+  private novoX = 0;
+  private novoZ = 0;
+  /** O quanto a vista está atrás do passo dela (unidades). */
   private faltaX = 0;
   private faltaZ = 0;
+  /** A velocidade dela, amaciada, e a da vista (unidades por segundo). */
+  private passoX = 0;
+  private passoZ = 0;
+  private juntoX = 0;
+  private juntoZ = 0;
   /** O rumo no chão do mundo, de 0 (centro) a 1 (adianto inteiro). */
   private rx = 0;
   private rz = 0;
@@ -204,18 +229,46 @@ export class FrenteDaCorrida {
     const k = 1 - Math.exp(-dt / FRENTE_TAU);
     this.vx += (dx / dt - this.vx) * k;
     this.vz += (dz / dt - this.vz) * k;
-    this.faltaX += dx;
-    this.faltaZ += dz;
+    this.novoX += dx;
+    this.novoZ += dz;
   }
 
-  /** O pedaço do passo dela que a vista anda neste quadro (`dt` real): tudo o que ela andou, com um tranco a menos. */
-  junto(dt: number): { x: number; z: number } {
-    const k = dt > 0 ? 1 - Math.exp(-dt / JUNTO_TAU) : 0;
-    const x = this.faltaX * k;
-    const z = this.faltaZ * k;
-    this.faltaX -= x;
-    this.faltaZ -= z;
-    return { x, z };
+  /** O quanto a vista está atrás dela (unidades), para a mola do adianto não o cobrar de novo. */
+  get falta(): { x: number; z: number } {
+    return { x: this.faltaX, z: this.faltaZ };
+  }
+
+  /**
+   * Quanto a vista anda neste quadro (`dt` real) para acompanhar o passo dela. É uma mola sem balanço que persegue a
+   * posição e a velocidade: arrancada, freada, pulo e golpe chegam macios, e em marcha firme a vista fica só um pouco para trás.
+   */
+  junto(dt: number, v: VistaDaFrente): { x: number; z: number } {
+    if (!(dt > 0)) return { x: 0, z: 0 };
+    const x0 = this.faltaX + this.novoX;
+    const z0 = this.faltaZ + this.novoZ;
+    const px = this.novoX / dt;
+    const pz = this.novoZ / dt;
+    this.novoX = 0;
+    this.novoZ = 0;
+    const n = Math.ceil(dt / PASSO_CONTA - 1e-6);
+    const h = dt / n;
+    const freia = Math.hypot(px, pz) < 0.8 * Math.hypot(this.passoX, this.passoZ);
+    const k = 1 - Math.exp(-h / (freia ? PASSO_SOLTA : PASSO_PEGA));
+    const sen = Math.sin(v.yaw);
+    const cos = Math.cos(v.yaw);
+    for (let i = 0; i < n; i++) {
+      this.passoX += (px - this.passoX) * k;
+      this.passoZ += (pz - this.passoZ) * k;
+      const lado = (this.faltaX * cos - this.faltaZ * sen) / v.aspect;
+      const fundo = (this.faltaX * sen + this.faltaZ * cos) * Math.sin(v.pitch);
+      const w = PASSO_RIGIDEZ * (1 + Math.hypot(lado, fundo) / ((PASSO_FOLGA * v.altura) / 2));
+      const d = 1 / (1 + 2 * w * h + w * w * h * h);
+      this.juntoX = (this.juntoX + h * (w * w * (this.faltaX + px * h) + 2 * w * PASSO_RITMO * this.passoX)) * d;
+      this.juntoZ = (this.juntoZ + h * (w * w * (this.faltaZ + pz * h) + 2 * w * PASSO_RITMO * this.passoZ)) * d;
+      this.faltaX += (px - this.juntoX) * h;
+      this.faltaZ += (pz - this.juntoZ) * h;
+    }
+    return { x: x0 - this.faltaX, z: z0 - this.faltaZ };
   }
 
   /** Atualiza o rumo (`dt` real); `c` nulo é sem caminho. */

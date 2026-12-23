@@ -7,9 +7,11 @@ const DEG = Math.PI / 180;
 /** A mola que leva o foco ao alvo: rigidez e freio. */
 const MOLA_K = 12;
 const MOLA_C = 5.8;
-/** A de perto, no chão: mais pronta e sem passar do ponto, para o adianto chegar com o traço. */
-const MOLA_PERTO_K = 36;
-const MOLA_PERTO_C = 12;
+/** A de perto, no chão: sem passar do ponto. */
+const MOLA_PERTO_K = 25;
+const MOLA_PERTO_C = 10;
+/** O mais depressa (alturas da vista por segundo) que a mola de perto leva o adianto de um lado ao outro. */
+const ADIANTO_MAX = 0.45;
 
 /** R31: a câmera chacoalha no esbarrão (⚙ › TESTES DA VERSÃO). */
 export const TREMOR = { ligado: true };
@@ -102,6 +104,9 @@ export function calmaDoGiro(altura: number): number {
  */
 export const LIMITE_VISTA = { x: 0.78, baixo: 0.85, cima: 0.7 };
 
+/** Perto, quanto do que sobra do limite à borda ela pode tomar num tranco, até a vista a alcançar (`VISTA_TAU`, s). */
+const FOLGA_ELASTICA = 0.45;
+const VISTA_TAU = 0.12;
 /** Quanto (unidades) o corpo passa do ponto medido na tela: para os lados, para baixo (patas) e para cima. */
 const CORPO_NA_TELA = { x: 0.6, baixo: 0.75, cima: 0.6 };
 
@@ -267,10 +272,17 @@ export class CameraRig {
     const mola = THREE.MathUtils.lerp(MOLA_K, MOLA_PERTO_K, perto) * h;
     const freio = Math.exp(-THREE.MathUtils.lerp(MOLA_C, MOLA_PERTO_C, perto) * h);
     const freioY = Math.exp(-MOLA_C * h);
+    // Na velocidade máxima a mola empata com o freio: o erro que conta para aí.
+    const puxaMax = perto > 0 ? (ADIANTO_MAX * this.height * MOLA_PERTO_C) / MOLA_PERTO_K / perto : Infinity;
     for (let i = 0; i < passos; i++) {
-      const dx = x - this.focus.x;
+      let dx = x - this.focus.x;
       const dy = y - this.focus.y;
-      const dz = z - this.focus.z;
+      let dz = z - this.focus.z;
+      const falta = Math.hypot(dx, dz);
+      if (falta > puxaMax) {
+        dx *= puxaMax / falta;
+        dz *= puxaMax / falta;
+      }
       this.followVel.x = (this.followVel.x + dx * mola) * freio;
       this.followVel.y = (this.followVel.y + dy * MOLA_K * h) * freioY;
       this.followVel.z = (this.followVel.z + dz * mola) * freio;
@@ -300,9 +312,10 @@ export class CameraRig {
 
   /**
    * O animal nunca sai da tela: se `(x, y, z)` passa de `limitesDaVista`, o foco
-   * anda no chão só o que falta. Vale depois da mola e do giro do quadro.
+   * anda no chão só o que falta. Vale depois da mola e do giro do quadro. `perto`
+   * (0..1) dá a parada macia: ela passa um pouco do limite, ainda na tela.
    */
-  manterNaVista(x: number, y: number, z: number): void {
+  manterNaVista(x: number, y: number, z: number, dt = 0, perto = 0): void {
     if (!Number.isFinite(x + y + z)) return;
     const hh = this.height / 2;
     const hw = hh * this.aspect;
@@ -316,8 +329,15 @@ export class CameraRig {
     const sobe = -Math.sin(p);
     const alto = (-dx * sen - dz * cos) * sobe + (y - this.focus.y) * Math.cos(p) - (this.camera.top + this.camera.bottom) / 2;
     const lim = limitesDaVista(this.height, this.aspect);
-    const foraX = direita - THREE.MathUtils.clamp(direita, -lim.x * hw, lim.x * hw);
-    const foraY = (alto - THREE.MathUtils.clamp(alto, -lim.baixo * hh, lim.cima * hh)) / sobe;
+    // Passou do limite: `k` do que falta neste quadro, e tudo o que passar da folga.
+    const k = 1 - perto * Math.exp(-Math.max(0, dt) / VISTA_TAU);
+    const fora = (v: number, min: number, max: number, meia: number): number => {
+      const f = v - THREE.MathUtils.clamp(v, min, max);
+      const folga = perto * FOLGA_ELASTICA * (f > 0 ? meia - max : meia + min);
+      return f === 0 ? 0 : Math.sign(f) * Math.max(Math.abs(f) * k, Math.abs(f) - folga);
+    };
+    const foraX = fora(direita, -lim.x * hw, lim.x * hw, hw);
+    const foraY = fora(alto, -lim.baixo * hh, lim.cima * hh, hh) / sobe;
     if (foraX === 0 && foraY === 0) return;
     this.focus.x += foraX * cos - foraY * sen;
     this.focus.z += -foraX * sen - foraY * cos;

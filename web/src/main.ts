@@ -4041,16 +4041,16 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   }
   // R24: perto, a vista vai para o lado do caminho; do meio da pinça para perto, só ela.
   const perto = pertoAgora();
-  const junto = frenteDaCorrida.junto(dtReal);
+  const vista = { altura: rig.height, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch };
+  const junto = frenteDaCorrida.junto(dtReal, vista);
   if (!pausa) frenteDaCorrida.rumo(aFrente, rig.height, dtReal);
   if (perto > 0) {
-    const f = frenteDaCorrida.foco({
-      altura: rig.height, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch,
-    });
+    const f = frenteDaCorrida.foco(vista);
+    const falta = frenteDaCorrida.falta;
     rig.focus.x += junto.x * perto;
     rig.focus.z += junto.z * perto;
-    fx = THREE.MathUtils.lerp(fx, local.x + f.x, perto);
-    fz = THREE.MathUtils.lerp(fz, local.y + f.z, perto);
+    fx = THREE.MathUtils.lerp(fx, local.x + f.x - falta.x, perto);
+    fz = THREE.MathUtils.lerp(fz, local.y + f.z - falta.z, perto);
     fy = THREE.MathUtils.lerp(fy, chaoY + 0.55, perto);
   }
   rig.elasticFollow(fx, fy, fz, dtReal, perto);
@@ -4077,7 +4077,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   rig.updatePosition();
   if (mapaJanela) rig.manterNaJanela(origemMundo, LARGURA_JANELA);
   // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
-  rig.manterNaVista(local.x, chaoY + 0.55, local.y);
+  rig.manterNaVista(local.x, chaoY + 0.55, local.y, dtReal, perto);
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
