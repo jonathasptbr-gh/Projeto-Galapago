@@ -3,12 +3,15 @@
  * parede, borda, patamar e sopé. Puro: hash da célula de mundo e o chão em
  * volta dela; a mesma célula dá a mesma pedra em qualquer janela.
  */
+import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
+import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
-import { rampaDoRelevo } from './relevo';
+import { aguaFixaEm, rampaDoRelevo } from './relevo';
+import { travessiasNaArea } from './travessias_montanha';
 import type { FormaPedra } from '../pedra_malha';
-import { hash2, ruidoValor, smoothstep } from './ruido';
+import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 
-export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope';
+export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope' | 'margem' | 'agua';
 
 export interface PedraDaMontanha {
   forma: FormaPedra;
@@ -39,7 +42,7 @@ const PASSAGEM = 1.1;
 /** A folga da segunda volta, rente à pedra. */
 const PRATELEIRA = 0.6;
 /** Quanto (u) em volta das células pedidas o chão é lido: o pé e a passagem da maior pedra. */
-const MARGEM = 5;
+const MARGEM = 9;
 /** Soma (u) do maciço em que o sopé começa a ter pedras e em que acaba. */
 const SOPE: readonly [number, number] = [1.5, 12];
 /** Altura (u) do maciço a partir da qual o patamar vira campo de blocos. */
@@ -87,6 +90,93 @@ function fechaPassagem(x: number, z: number, escala: number, chao: (x: number, z
     antes = agora;
   }
   return trechos > 1;
+}
+
+/** Escala acima da qual a pedra da margem barra: a menor ela pisa e salta por cima. */
+const BARRA_DE = 0.34;
+/** Folga (u) de chão livre entre duas pedras que barram na margem: por ali se chega à água. */
+const VAO_LIVRE = 1.25;
+/** A maior escala da pedra da margem e quantas células em volta uma pode encostar na outra. */
+const MAIOR = 1.75;
+const VIZINHAS = Math.ceil(2 * FECHA * MAIOR + VAO_LIVRE);
+/** Lâmina (u) além da linha d'água em que nasce a rocha do meio da água, e a chance dela por célula, na água parada e na forte. */
+const NO_MEIO = 0.9;
+const CHANCE_NA_AGUA: readonly [number, number] = [0.012, 0.05];
+
+/** O topo da malha na escala 1 (u) e quanto o da rocha do meio da água passa dela; a rocha esticada além de `ESTICA` não nasce. */
+const TOPO_DA_MALHA = 1.08;
+const FORA_DAGUA = 0.3;
+const ESTICA = 1.5;
+/** Escala da pedra da travessia, quanto (u) ela entra no leito, e a distância (u) à travessia em que não nasce outra que barre. */
+const ESCALA_PASSO = 0.7;
+const AFUNDA_PASSO = 0.15;
+const LONGE_DO_PASSO = 1.9;
+
+/** Distância (u) do ponto ao segmento `a`–`b`. */
+function aoSegmento(x: number, z: number, a: readonly [number, number], b: readonly [number, number]): number {
+  const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp01(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1));
+  return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
+}
+
+interface CandidataMargem { x: number; z: number; escala: number; forca: number; naAgua: boolean; h: (q: number) => number }
+
+/**
+ * MA3: as pedras da margem e as rochas do meio da água. Cada célula dá no
+ * máximo uma que barra e duas menores. A que barra só fica se nenhuma vizinha
+ * de sorteio maior a apertar: entre duas há sempre passagem até a água.
+ */
+function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: number, relevo: (x: number, z: number) => number, chao: (x: number, z: number) => number, out: PedraDaMontanha[]): void {
+  const c = coberturaVazia(), lidas = new Map<number, CandidataMargem | null>(), n = x1 - x0 + 2 * VIZINHAS;
+  const margemEm = (x: number, z: number): MargemMontanha | null => (coberturaDaMontanha(x, z, semente, relevo, c).peso > 0 ? c.margem : null);
+  const candidata = (cx: number, cz: number): CandidataMargem | null => {
+    const chave = (cz - z0 + VIZINHAS) * n + cx - x0 + VIZINHAS;
+    let p = lidas.get(chave);
+    if (p !== undefined) return p;
+    p = null;
+    const h = (q: number): number => hash2(cx, cz, S_PEDRA + 100 + q);
+    const x = cx + 0.1 + 0.8 * h(0), z = cz + 0.1 + 0.8 * h(1), m = margemEm(x, z);
+    if (m) {
+      if (m.dist < -NO_MEIO) {
+        if (h(3) < CHANCE_NA_AGUA[0] + (CHANCE_NA_AGUA[1] - CHANCE_NA_AGUA[0]) * m.forca) p = { x, z, escala: 0.7 + 0.75 * h(4), forca: m.forca, naAgua: true, h };
+      } else {
+        const ha = pedrasNaMargem(m);
+        if (h(3) < ha.grande) p = { x, z, escala: Math.min(MAIOR, 0.5 + (0.5 + 0.75 * m.forca) * h(4) ** 1.5 * 1.1), forca: m.forca, naAgua: false, h };
+      }
+    }
+    lidas.set(chave, p);
+    return p;
+  };
+  const passos = travessiasNaArea(x0, z0, x1, z1, semente);
+  for (const t of passos) for (const p of t.pedras) {
+    if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
+    out.push({ forma: 'bloco', zona: 'agua', x: p.x, z: p.z, escala: ESCALA_PASSO, alto: (p.topo - chao(p.x, p.z) + AFUNDA_PASSO) / (TOPO_DA_MALHA * ESCALA_PASSO), giro: hash2(Math.floor(p.x), Math.floor(p.z), S_PEDRA + 90) * Math.PI * 2, afunda: AFUNDA_PASSO, barra: true });
+  }
+  for (let cz = z0; cz < z1; cz++) for (let cx = x0; cx < x1; cx++) {
+    const p = candidata(cx, cz);
+    if (p) {
+      let livre = rampaDoRelevo(p.x, p.z, semente) <= 0 && passos.every((t) => aoSegmento(p.x, p.z, ...t.margens) > LONGE_DO_PASSO + FECHA * p.escala);
+      for (let dz = -VIZINHAS; dz <= VIZINHAS && livre; dz++) for (let dx = -VIZINHAS; dx <= VIZINHAS && livre; dx++) {
+        const v = dx || dz ? candidata(cx + dx, cz + dz) : null;
+        if (v && v.h(3) + v.h(9) > p.h(3) + p.h(9) && Math.hypot(v.x - p.x, v.z - p.z) < FECHA * (v.escala + p.escala) + VAO_LIVRE) livre = false;
+      }
+      let alto = 0.8 + 0.35 * p.h(5);
+      if (livre && p.naAgua) {
+        const agua = aguaFixaEm(p.x, p.z, semente);
+        alto = agua ? Math.max(alto, (agua.nivel - chao(p.x, p.z) + FORA_DAGUA + 0.2 * p.escala) / (TOPO_DA_MALHA * p.escala)) : Infinity;
+        livre = alto <= ESTICA;
+      }
+      if (livre && !fechaPassagem(p.x, p.z, p.escala, relevo)) out.push({ forma: p.h(6) < 0.75 ? 'matacao' : 'bloco', zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, barra: true });
+    }
+    for (let q = 0; q < 2; q++) {
+      const h = (w: number): number => hash2(cx, cz, S_PEDRA + 120 + 10 * q + w);
+      const x = cx + h(0), z = cz + h(1), m = margemEm(x, z);
+      if (!m) continue;
+      const ha = pedrasNaMargem(m), sorte = h(3), media = sorte < ha.media;
+      if (!media && sorte >= ha.media + ha.miuda) continue;
+      const escala = media ? 0.2 + (BARRA_DE - 0.2) * h(4) : 0.1 + 0.1 * h(4);
+      out.push({ forma: h(6) < 0.8 ? 'matacao' : 'bloco', zona: 'margem', x, z, escala, alto: 0.65 + 0.35 * h(5), giro: h(2) * Math.PI * 2, afunda: 0.25 * escala, barra: false });
+    }
+  }
 }
 
 /** As pedras com a célula em `[x0, x1) × [z0, z1)`; `chao` é a altura do chão desenhado. */
@@ -163,6 +253,7 @@ export function pedrasDaMontanha(
       out.push(punhado(noSope ? 'sope' : 'patamar', x, z, 0.7 + 0.6 * h(10), giro, g, dx, dz));
     }
   }
+  pedrasDaAgua(x0, z0, x1, z1, semente, relevo, chao, out);
   return out;
 }
 

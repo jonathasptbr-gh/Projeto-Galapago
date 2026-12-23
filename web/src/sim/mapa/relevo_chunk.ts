@@ -5,7 +5,7 @@
 import { alturaEm, criarCampoNiveis, indiceNivel, normalDoVertice, type CampoNiveis } from '../niveis';
 import { TAMANHO_CHUNK, SEMENTE_MUNDO, materiaisDoBioma } from './campo';
 import { pesosHabitat } from './habitat';
-import { coberturaDaMontanha } from './cobertura_montanha';
+import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha } from './montanha';
 import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
 import { alturaProcedural, pesosEmBytes, RESOLUCAO_RELEVO, VERSAO_RELEVO } from './relevo';
@@ -156,14 +156,14 @@ function pesosDaMontanha(pesos: Uint8Array, campo: CampoNiveis, semente: number)
   const [ox, oz] = campo.origem, n = campo.largura * campo.resolucao, m = primeiraMontanha(semente);
   if (Math.hypot(Math.max(ox - m.x, 0, m.x - ox - campo.largura), Math.max(oz - m.z, 0, m.z - oz - campo.altura)) >= RAIO_MACICO) return;
   const chao = chaoDoChunk({ campo, semente });
-  const c = { peso: 0, grama: 0, terra: 0, pedra: 0, rocha: 0 }, p = [0, 0, 0, 0];
+  const c = coberturaVazia(), p = [0, 0, 0, 0];
   for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
     coberturaDaMontanha(ox + ix / campo.resolucao, oz + iz / campo.resolucao, semente, chao, c);
     if (c.peso <= 0) continue;
     const k = (iz * (n + 1) + ix) * 4, verde = pesos[k + 2] + pesos[k + 3];
     const mata = verde > 0 ? pesos[k + 2] / verde : 0;
-    // A terra que a célula já tinha é o leito e a beira: fica.
-    const beira = pesos[k] / 255, resto = 1 - beira;
+    // A terra que a célula já tinha é o leito e a beira: fica, menos onde a margem é de pedra e cascalho.
+    const lavada = c.margem ? c.margem.zona * (1 - c.margem.comum) : 0, beira = (pesos[k] / 255) * (1 - lavada), resto = 1 - beira;
     // Na orla o verde é dos fios: por baixo deles já é a terra ou a pedra do lado.
     const chaoVerde = smoothstep(VERDE_NO_CHAO[0], VERDE_NO_CHAO[1], c.grama), nu = (1 - chaoVerde) / Math.max(1e-3, 1 - c.grama);
     const novo = [beira + resto * c.terra * nu, resto * (c.pedra + c.rocha) * nu, resto * chaoVerde * mata, resto * chaoVerde * (1 - mata)];
@@ -220,8 +220,10 @@ export function gerarChunkRelevo(
         const t = terraDeCratera(crs, ox + ix / r, oz + iz / r);
         if (t <= 0) continue;
         const k = (iz * lado + ix) * 4;
-        for (let c = 0; c < 4; c++) p[c] = (pesos[k + c] / 255) * (1 - t) + (c === 0 ? t : 0);
-        pesos.set(pesosEmBytes(p), k);
+        // A soma do vértice (`SOMA_NA_MONTANHA`) diz quanto ele é montanha: a cratera não a muda.
+        const soma = pesos[k] + pesos[k + 1] + pesos[k + 2] + pesos[k + 3];
+        for (let c = 0; c < 4; c++) p[c] = (pesos[k + c] / soma) * (1 - t) + (c === 0 ? t : 0);
+        pesosEmBytes(p).forEach((b, c) => { pesos[k + c] = Math.round((b * soma) / 255); });
       }
     }
   }

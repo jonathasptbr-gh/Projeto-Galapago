@@ -314,6 +314,24 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - A grade de 1 u achata o rio estreito e chama de terra o meio dele. Rente à água vale a distância exata (`PERTO_EXATO`).
 - `meioDaPraia` e `rochaDaLaje` repetem a borda que o shader do chão pinta. Mudar um lado só abre faixa de chão nu ou põe planta na rocha.
 
+## Margem na montanha
+
+Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`
+
+Só com **MONTANHA** ligada. `margemDaMontanha` diz, em cada ponto, quanto ele é margem e de qual dos três casos, sem fronteira entre eles; quem quer saber lê o campo `margem` da [cobertura](mundo.md#montanha).
+
+| caso | onde | chão |
+|---|---|---|
+| pedra | o normal | zona larga de pedra de todo tamanho, maior na corrente forte e na queda; vence o gramado |
+| suave | lago parado, rio plano com gramado e, de trecho em trecho, a margem de pedra | cascalho, por onde se chega à água |
+| comum | platô com lago, baixo e plano | terra, lama e areia, como no resto do mapa |
+
+- **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa.
+- **Rochas no meio da água:** ocasionais, mais comuns na corrente. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
+- **Travessias** (`travessiasDaMontanha`): de 2 a 5 pedras de topo chato em linha, com vãos de até `VAO_PASSO`, que qualquer fase pula. O dado traz as pedras em ordem e as duas margens; ela ainda não fica em pé nelas.
+
+**Conferir:** ⚙ › TELEPORTE › **MONTANHA**, até MARGEM DE PEDRA, ENTRADA SUAVE, MARGEM COMUM e TRAVESSIA.
+
 ## Plantas da beira
 
 Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/beira_mata.ts`, `sim/beira_malha.ts`

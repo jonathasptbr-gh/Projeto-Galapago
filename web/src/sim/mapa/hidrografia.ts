@@ -4524,6 +4524,43 @@ export function distanciaDaAguaEm(x: number, z: number, alcance: number, semente
   return dist;
 }
 
+/** MA3: a água mais perto de um ponto da montanha, para a margem dela. */
+export interface BeiraDoAlto {
+  /** Distância (u) à linha d'água: negativa dentro, `alcance` sem água por perto. */
+  dist: number;
+  /** 0..1: quanto a corrente é forte ali (declive da água em ±`JANELA_FORCA` pontos, com a queda). */
+  forca: number;
+  /** 0..1: quanto a água é lago. */
+  parada: number;
+}
+
+/** Pontos do rio (2 u cada) para cada lado em que o declive é medido, e o declive (u por u) da corrente cheia. */
+const JANELA_FORCA = 3;
+const DECLIVE_CHEIO = 0.3;
+
+/** MA3: a beira mais perto até `alcance` (u): o rio, o lago do alto e o lago do pé. */
+export function beiraDoAltoEm(x: number, z: number, alcance: number, semente: number, base: BaseRelevo): BeiraDoAlto {
+  const out: BeiraDoAlto = { dist: alcance, forca: 0, parada: 0 };
+  for (const b of baciasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente, base)) {
+    if (Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) {
+      const d = -contornoDoLago(b, x, z, semente);
+      if (d < out.dist) { out.dist = d; out.forca = 0; out.parada = 1; }
+    }
+    for (const rr of b.rios) {
+      if (!naCaixa(rr.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) continue;
+      const p = pontoNoRio(rr, x, z, alcance + LARGURA_FORA);
+      if (p.distancia >= alcance + LARGURA_FORA) continue;
+      const d = p.distancia - AGUA_NO_RAIO * raioRio(rr, p.s);
+      if (d >= out.dist) continue;
+      const n = rr.niveis.length - 1, s0 = Math.max(0, p.s - JANELA_FORCA / n), s1 = Math.min(1, p.s + JANELA_FORCA / n);
+      out.dist = d;
+      out.parada = rr.lago ? interpolaNoRio(rr.lago, p.s) : 0;
+      out.forca = clamp01((interpolaNoRio(rr.niveis, s0) - interpolaNoRio(rr.niveis, s1)) / Math.max(1e-6, (s1 - s0) * rr.comprimento) / DECLIVE_CHEIO);
+    }
+  }
+  return out;
+}
+
 /** Dados de habitat da hidrografia num ponto (G1; consumo na G2 e na flora). */
 export function hidroEm(x: number, z: number, semente: number = SEMENTE_MUNDO, base: BaseRelevo): HidroCelula {
   let dist = ALCANCE_HIDRO;

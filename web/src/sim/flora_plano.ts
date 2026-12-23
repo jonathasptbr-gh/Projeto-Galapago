@@ -1120,7 +1120,8 @@ export function planejarFlora(
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       if (p.barra && celulasDeArvore.has(`${cx},${cz}`)) continue;
       if (dentroDePoi(vegetacao.pois, p.x, p.z) || (crs.length && fundoDeCratera(crs, p.x, p.z))) continue;
-      if (aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
+      const daAgua = p.zona === 'margem' || p.zona === 'agua';
+      if (!daAgua && aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
       const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]);
       if (!lista.length) continue;
       const malha = varianteNoBloco(lista, cx, cz, 1);
@@ -1128,7 +1129,7 @@ export function planejarFlora(
         tipo: 'rocha', malha, x: p.x, y: chaoP(p.x, p.z) - p.afunda, z: p.z, giro: p.giro,
         escala: [p.escala, p.escala * p.alto, p.escala],
         cor: 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
-        sombra: p.forma !== 'cascalho',
+        sombra: p.forma !== 'cascalho' && p.escala > 0.15,
         ...(p.inclina ? { inclina: p.inclina } : {}),
         ...(p.barra ? {} : { solta: true }),
       });

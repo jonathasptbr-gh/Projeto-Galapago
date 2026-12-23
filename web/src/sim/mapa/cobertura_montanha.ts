@@ -2,13 +2,14 @@
  * MA3: o que cobre o chão da montanha — grama, terra, pedra solta ou rocha
  * viva — em qualquer ponto, por uma regra só e contínua: a altura, a
  * inclinação, a água por perto, o abrigo da dobra do morro e o ruído do lugar.
- * O bioma (`habitat`), a cor do chão (`relevo_chunk`), a grama (`grama_chunk`),
- * a flora e o chão de pedras leem daqui, e por isso concordam.
+ * O bioma (`habitat`), e por ele a flora, a cor do chão (`relevo_chunk`) e a
+ * grama (`grama_chunk`) leem daqui, e por isso concordam.
  *
  * Puro em `(x, z, semente)` e no chão dado; com a opção desligada ou fora da
  * montanha, `peso` é 0 e nada muda.
  */
 import { sal } from './campo';
+import { ALCANCE_MARGEM, margemDaMontanha, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
@@ -23,13 +24,18 @@ export interface CoberturaMontanha {
   pedra: number;
   /** Rocha viva: a parede. */
   rocha: number;
+  /** A margem da água; `null` longe dela. */
+  margem: MargemMontanha | null;
 }
+
+/** Uma cobertura em branco, para quem lê muitos pontos na mesma. */
+export const coberturaVazia = (): CoberturaMontanha => ({ peso: 0, grama: 0, terra: 0, pedra: 0, rocha: 0, margem: null });
 
 /** Altura (u) em que a vegetação começa a rarear e em que ela já quase acabou. */
 const RAREIA: readonly [number, number] = [9, 112];
 /** Quanto do chão manso fica sem grama embaixo e no alto (0..1), e o expoente da subida entre os dois. */
-const FALTA: readonly [number, number] = [-0.04, 0.93];
-const FALTA_CURVA = 1.3;
+const FALTA: readonly [number, number] = [-0.22, 0.93];
+const FALTA_CURVA = 0.95;
 /** Meia largura da passagem entre a mancha de grama e o chão nu. */
 const FRANJA = 0.2;
 /** Quanto a beira d'água e a dobra abrigada devolvem de grama, e a crista exposta tira. */
@@ -49,12 +55,15 @@ const S_MANCHA = 58013;
 const PASSO = 4;
 const DOBRA = 9;
 const memo = new Map<number, number>();
+/** Os nós com água a menos de `UMIDO[1]` (u): só junto deles se procura a margem. */
+const molhados = new Set<number>();
 let sementeDoMemo = Number.NaN;
 
 /** Quanto (0..1) a falta de grama diminui no nó `(i, k)`: pela água perto e pela dobra do morro (a crista soma). */
 function abrigoNoNo(i: number, k: number, semente: number): number {
   if (semente !== sementeDoMemo || memo.size > 60_000) {
     memo.clear();
+    molhados.clear();
     sementeDoMemo = semente;
   }
   const chave = i * 1048576 + k;
@@ -65,6 +74,7 @@ function abrigoNoNo(i: number, k: number, semente: number): number {
       + somaDaMontanha(x, z + DOBRA, semente) + somaDaMontanha(x, z - DOBRA, semente)) / 4;
     const dobra = Math.max(-1, Math.min(1, (volta - meio) / 1.6));
     const umido = 1 - smoothstep(UMIDO[0], UMIDO[1], distanciaDaAguaDoRelevo(x, z, UMIDO[1], semente));
+    if (umido > 0) molhados.add(chave);
     memo.set(chave, v = DA_AGUA * umido + DO_ABRIGO * dobra);
   }
   return v;
@@ -76,6 +86,13 @@ function abrigo(x: number, z: number, semente: number): number {
     + (abrigoNoNo(i, k + 1, semente) * (1 - fx) + abrigoNoNo(i + 1, k + 1, semente) * fx) * fz;
 }
 
+/** A zona da margem (`ALCANCE_MARGEM`) pode chegar ao ponto? O nó da grade fica a menos de `PASSO` dele. */
+function temAguaPerto(x: number, z: number, semente: number): boolean {
+  const i = Math.round(x / PASSO), k = Math.round(z / PASSO);
+  abrigoNoNo(i, k, semente);
+  return ALCANCE_MARGEM + PASSO < UMIDO[1] && molhados.has(i * 1048576 + k);
+}
+
 /** Quanto (0..1) se subiu entre o pé e o cume, para tudo o que rareia com a altura (u) do chão. */
 export function subidaDaVegetacao(altura: number): number {
   return clamp01((altura - RAREIA[0]) / (RAREIA[1] - RAREIA[0]));
@@ -84,9 +101,10 @@ export function subidaDaVegetacao(altura: number): number {
 /** A cobertura no ponto, dada a altura (u) e a inclinação (graus) do chão ali. Escreve em `saida`. */
 export function coberturaDoChao(
   x: number, z: number, semente: number, altura: number, graus: number,
-  saida: CoberturaMontanha = { peso: 0, grama: 0, terra: 0, pedra: 0, rocha: 0 },
+  saida: CoberturaMontanha = coberturaVazia(),
 ): CoberturaMontanha {
   saida.peso = pesoDaMontanha(x, z, semente);
+  saida.margem = null;
   if (saida.peso <= 0) {
     saida.grama = 1;
     saida.terra = saida.pedra = saida.rocha = 0;
@@ -99,13 +117,22 @@ export function coberturaDoChao(
   const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
   const torto = GRAUS_RUIDO * (0.6 * medio + 0.4 * fino - 0.5), fim = GRAMA_GRAUS[0] + (GRAMA_GRAUS[1] - GRAMA_GRAUS[0]) * u + torto;
   const rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
-  const grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha);
+  let grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha), lavada = 0;
+  if (temAguaPerto(x, z, semente)) {
+    const m = margemDaMontanha(x, z, semente, altura, graus, grama, { zona: 0, dist: 0, forca: 0, pedra: 0, suave: 0, comum: 0 });
+    if (m.zona > 0) {
+      saida.margem = m;
+      grama *= 1 - semGramaNaMargem(m);
+      lavada = m.zona * (1 - m.comum);
+    }
+  }
   // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
   const solta = smoothstep(0, 1, 0.22 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.5 * (medio - 0.5) + 0.8 * (fino - 0.5));
   const resto = 1 - grama - rocha;
   saida.grama = grama;
   saida.rocha = rocha;
-  saida.pedra = resto * solta;
+  // A água lava a terra da margem: fica o cascalho.
+  saida.pedra = resto * (solta + (1 - solta) * lavada);
   saida.terra = resto - saida.pedra;
   return saida;
 }

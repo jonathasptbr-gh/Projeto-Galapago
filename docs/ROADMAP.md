@@ -31,7 +31,6 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B60 | riacho flutuante e morros cortados (operador, 2026-12-20): sobram água no ar onde a lagoa de baixada de baixo encosta na de cima (semente 6, -226/-13) e paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
 | B66 | a 1ª busca do esconderijo do peixe num trecho novo do mapa custa 13–15 ms num quadro em Node; o normal é 0,2 ms (achado na limpeza) | peixes | a observar |
-| B80 | com a MONTANHA ligada, na semente 203 (923/18), um canto de 4 u² entre três pedras de onde não se sai; nenhum em outras 30 sementes (achado na MA1) | montanha, pedras | reproduzido em teste |
 | B81 | rota sem fim em cena densa com lago e ponte: 11 de 60 na bancada do CB1 (eram 14); sem lago, 0 de 210 | rota | reproduzido em Node; no CB6 |
 | B83 | depois do fogo: a mancha queimada mostra quadrados cinza retos; a moita queimada some da vista mas ainda esconde; aterro perto do pé pode sumir com o tronco caído (achados no CB4) | fogo, moita, cratera | o 1º visto; o 2º só lido; o 3º medido em Node |
 | B89 | achados da revisão do dia ([relatório](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/revisao-dia/revisao/RELATORIO.md)): vida perdida com relógio negativo e versão velha; peixe em junco que sumiu; 2º golpe em 0,8 s; copa que volta com aterro; 8 menores e 20 textos | vários | provados; no CB6 |
@@ -96,7 +95,6 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente; gelo fino quebra; rio menor no frio |
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
-| MA3 | **Natureza na montanha** (aprovada) | gramados, platôs e vegetação que rareia com a altura; rocha pura só nas paredes, cristas e no topo; e a urze, espécie nova. Depois da MA2 e do RT4 |
 | MA3b | **Chão de pedras com volume** (operador, 2026-12-22) | cartões de pedra e cascalho sobre o chão sem grama, com rastro, pedra empurrada e pequeno deslizamento ao subir. Só desenho: pode andar ao lado do RT8 |
 | PT1 | **Travessia por pedras** (operador, 2026-12-22) | caminho que cruza o rio por rochas em linha: ela pula de uma a outra sozinha, guiada como no tronco-ponte, em qualquer fase; golpe no meio a derruba na água. Depois do CB6 e do dado da travessia na MA3 |
 | MA4 | **Formações e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; tom da altitude, silhueta do lobo e caçadores que respeitem o paredão (hoje andam por ele). Depois do RT8 |

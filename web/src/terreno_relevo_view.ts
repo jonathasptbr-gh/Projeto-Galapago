@@ -535,6 +535,8 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           // Entre os fios curtos o chão aparece: o verde dele fica no tom da base do capim.
           corBioma *= 1.0 - 0.38 * mtVerde * noMonte;
           mtClareira = mtTerra * luzBioma;
+          mtCascalho = mtChao;
+          mtLimpa = mtTinta;
           corBioma = mix(mix(corBioma, mtChao, (pesoFino.x + pesoFino.y) * noMonte * mtSeco), mtCor, mtRocha);
         }`;
 
@@ -544,13 +546,22 @@ const CLAREIRA_NA_MONTANHA = [
   'cor = mix(cor, mix(uChaoTerra * (0.85 + 0.30 * grao), mtClareira, noMonte), terraChao * mix(1.0, mtVerde, noMonte));',
 ] as const;
 
+/** A margem de pedra: o cascalho da montanha desce até a água, escuro onde ela molha, e a laje e a terra dali perdem a tinta de gramado. */
+const MARGEM_NA_MONTANHA = [
+  'corBioma *= 1.0 - 0.32 * bvRecem;',
+  `corBioma /= mix(vec3(1.0), mtLimpa, noMonte * (1.0 - mtVerde) * smoothstep(0.0, 0.4, vBeiraAgua));
+        corBioma = mix(corBioma, mtCascalho * mix(0.62, 1.0, smoothstep(0.05, 0.7, distTerra + (rb2 - 0.5) * 0.4)), pesoFino.y * noMonte * naBeira * (1.0 - ingreme));
+        corBioma *= 1.0 - 0.32 * bvRecem;`,
+] as const;
+
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {
   if (!MONTANHA.ligada) return FRAGMENTO_CODIGO.replace(' FORA_DA_MONTANHA', '');
   return FRAGMENTO_CODIGO.replace('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
     .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = clamp((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0);
       float mtVerde = 1.0;
-      vec3 mtClareira = vec3(0.0);`)
+      vec3 mtClareira = vec3(0.0), mtCascalho = vec3(0.0), mtLimpa = vec3(1.0);`)
+    .replace(MARGEM_NA_MONTANHA[0], MARGEM_NA_MONTANHA[1])
     .replace('corBioma *= luzBioma;', ROCHA_MONTANHA);
 }
 
