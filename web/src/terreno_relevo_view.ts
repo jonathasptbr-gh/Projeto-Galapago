@@ -34,6 +34,8 @@ import { MONTANHA } from './sim/mapa/montanha';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { cascaDoBarranco, estenderACasca, type CascaBarranco } from './sim/mapa/casca_barranco';
+import { texturaRestos } from './chao_view';
+import { RESTOS_U, TOM_TERRA } from './sim/chao_restos';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
 import { coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
@@ -297,6 +299,7 @@ uniform vec3 uMusgo;
 uniform vec3 uCamada;
 uniform vec3 uLaje;
 uniform vec3 uLajeEscura;
+uniform sampler2D tParede;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
@@ -306,7 +309,19 @@ varying vec2 vMargemAgua;
 varying float vMargemLaje;
 varying float vChaoY;
 varying vec2 vCascaBarranco;
-`;
+// LC10: a terra à mostra numa parede de normal \`n\`: do tom escuro ao claro em
+// manchas (\`mancha\` 0–1), com o torrão e a pedrinha do ladrilho da
+// parede (\`sim/chao_restos\`) lido de lado, e de cima no degrau dela (RT8b).
+vec3 terraDaParede(sampler2D restos, vec3 n, vec3 p, vec3 dx, vec3 dy, vec3 escura, vec3 clara, float mancha) {
+  vec3 lado = vec3(n.x * n.x, n.z * n.z, smoothstep(0.6, 0.85, n.y));
+  lado.xy *= (1.0 - lado.z) / max(lado.x + lado.y, 0.0001);
+  vec4 r = textureGrad(restos, p.zy * RESTO_ESCALA, dx.zy * RESTO_ESCALA, dy.zy * RESTO_ESCALA) * lado.x
+    + textureGrad(restos, p.xy * RESTO_ESCALA + 0.37, dx.xy * RESTO_ESCALA, dy.xy * RESTO_ESCALA) * lado.y
+    + textureGrad(restos, p.xz * RESTO_ESCALA + 0.71, dx.xz * RESTO_ESCALA, dy.xz * RESTO_ESCALA) * lado.z;
+  vec3 terra = mix(escura, clara, 0.55 * smoothstep(0.3, 0.7, mancha));
+  return mix(terra, vec3(0.33, 0.30, 0.25), 0.8 * smoothstep(0.4, 0.7, r.g)) * (r.r * LUZ_DO_RESTO);
+}
+`.replace(/RESTO_ESCALA/g, (1 / RESTOS_U).toFixed(5)).replace('LUZ_DO_RESTO', (1.15 / TOM_TERRA).toFixed(4));
 
 /**
  * Entra logo depois do \`map_fragment\`, ANTES do código do \`chao_view\` (que
@@ -443,13 +458,12 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // água — só no corte (a face inclinada); o pé plano é lama da beira.
         float naBarranco = (1.0 - smoothstep(0.2, 0.65, distTerra + (rb1 - 0.5) * 0.35)) * barranco;
         vec3 corBarranco = uBarranco * (0.75 + 0.4 * rb2) * luzBioma;
-        // R2: na parede do barranco, camadas de terra paralelas ao topo (pelo
-        // corte: húmus escuro em cima, depois faixas de argila, terra
-        // avermelhada e areia, onduladas) e raízes penduradas do gramado.
+        // R2: na parede do barranco, a terra à mostra, com o húmus escuro em cima.
         // A inclinação é a do triângulo (derivadas de tela), não a normal
         // suave do vértice: esta achata perto do topo, onde ficam as raízes.
         vec3 pParede = vec3(vChaoXZ.x, vChaoY, vChaoXZ.y);
-        vec3 nParede = normalize(cross(dFdx(pParede), dFdy(pParede)));
+        vec3 paredeDx = dFdx(pParede), paredeDy = dFdy(pParede);
+        vec3 nParede = normalize(cross(paredeDx, paredeDy));
         float parede = (1.0 - smoothstep(0.55, 0.85, abs(nParede.y))) * barranco * naBeira *
           smoothstep(0.0, 0.03, vMargemCorte);
         // Fora do if: a amostra de textura com derivadas implícitas não fica
@@ -459,15 +473,13 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float lajeT1 = texture2D(tDetalhe, vChaoXZ * 0.55 + vec2(0.17, 0.83)).r;
         float lajeT2 = texture2D(tDetalhe, vChaoXZ * 1.9 + vec2(0.61, 0.29)).r;
         if (parede > 0.001) {
-          // Camadas de terra paralelas ao topo, pela profundidade abaixo dele:
-          // variações da própria cor do barranco (a mesma família da lama e do
-          // chão em volta), duas faixas largas alternadas com transição macia,
-          // e o topo, sob a grama, um pouco mais escuro (húmus). As raízes são
-          // objetos à parte (\`sim/raiz_malha\`), não pintura.
+          // LC10: terra em manchas da própria cor do barranco, com o torrão e a
+          // pedrinha do ladrilho da parede, sem faixa nenhuma; só o topo, sob a
+          // grama, é mais escuro (húmus). As raízes são objetos à parte
+          // (\`sim/raiz_malha\`), não pintura.
           float k = vMargemCorte + (rb1 - 0.5) * 0.12 + (ondulaParede - 0.5) * 0.12;
-          float onda = 0.5 + 0.5 * cos(max(0.0, k - 0.2) * 3.14159 / 0.38);
-          vec3 corCamada = mix(corBarranco, uCamada * (0.8 + 0.3 * rb2) * luzBioma, smoothstep(0.25, 0.75, onda) * 0.55);
-          corCamada = mix(corCamada * 0.84, corCamada, smoothstep(0.08, 0.26, k));
+          vec3 corCamada = terraDaParede(tParede, nParede, pParede, paredeDx, paredeDy, corBarranco, uCamada * (0.8 + 0.3 * rb2) * luzBioma, rb1 * 0.5 + ondulaParede * 0.5);
+          corCamada = mix(corCamada * 0.78, corCamada, smoothstep(0.02, 0.4, k));
           corBarranco = mix(corBarranco, corCamada, parede);
         }
         float corte = 1.0 - smoothstep(0.8, 0.95, abs(nParede.y));
@@ -584,8 +596,8 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
 
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
 const CLAREIRA_NA_MONTANHA = [
-  'cor = mix(cor, uChaoTerra * (0.85 + 0.30 * grao), terraChao);',
-  'cor = mix(cor, mix(uChaoTerra * (0.85 + 0.30 * grao), mtClareira, noMonte), terraChao * mix(1.0, mtVerde, noMonte));',
+  'cor = mix(cor, terraSolta, terraRota);',
+  'cor = mix(cor, mix(terraSolta, mtClareira, noMonte), mix(terraRota, terraChao * mtVerde, noMonte));\n      terraRota *= 1.0 - noMonte;',
 ] as const;
 
 /** A pisada na pedra é cascalho revirado, mais escuro; a terra batida é do chão de terra. */
@@ -610,16 +622,17 @@ const MARGEM_NA_MONTANHA = [
 const ROCHA_DA_ENCOSTA = 'pesoBase.y = max(pesoBase.y, rochaEncosta * (1.0 - beiraTerra) FORA_DA_MONTANHA);';
 const ANTES_DA_AGUA = '// Terra molhada (água A1): pela distância real à linha';
 /**
- * A terra à mostra na parede do barranco e da ravina: as cores do barranco da
- * beira em faixas onduladas pela altura, com torrões. Na serra a parede é de
- * rocha em estratos, e rente à água manda a beira.
+ * A terra à mostra na parede do barranco e da ravina: a mesma da beira
+ * (`terraDaParede`), em manchas, sem faixa. Na serra a parede é de rocha em
+ * estratos, e rente à água manda a beira.
  */
 const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${cosGraus(35)}, normalize(vChaoNormal).y + (rb2 - 0.5) * 0.12);
         btFace = max(btFace, smoothstep(0.0, 0.5, vCascaBarranco.x));
-        {
-          float btTorrao = texture2D(tDetalhe, vChaoXZ * 1.3 + vec2(0.23, vChaoY * 0.4)).r;
+        vec3 pBarranco = vec3(vChaoXZ.x, vChaoY, vChaoXZ.y), btDx = dFdx(pBarranco), btDy = dFdy(pBarranco);
+        float btTorrao = texture2D(tDetalhe, vChaoXZ * 1.3 + vec2(0.23, vChaoY * 0.4)).r;
+        if (btFace > 0.0) {
+          vec3 btTerra = terraDaParede(tParede, normalize(vChaoNormal), pBarranco, btDx, btDy, uBarranco * 1.05 * luzBioma, uCamada * luzBioma, rb1 * 0.65 + rb2 * 0.35);
           float btFaixa = 0.5 + 0.5 * cos((vChaoY + (rb1 - 0.5) * 0.9 + (btTorrao - 0.5) * 0.2) * 3.14159 / 0.55);
-          vec3 btTerra = mix(uBarranco * 1.12, uCamada, 0.2 + 0.5 * smoothstep(0.25, 0.75, btFaixa)) * (0.74 + 0.5 * btTorrao) * luzBioma;
           vec3 btRocha = mix(uLajeEscura, uLaje, 0.15 + 0.5 * smoothstep(0.2, 0.8, btFaixa) + 0.5 * (btTorrao - 0.3)) * luzBioma;
           corBioma = mix(corBioma, mix(btTerra, btRocha, pesoFino.y), btFace FORA_DA_MONTANHA);
         }
@@ -672,9 +685,10 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uPraia: { value: new THREE.Color('#b3a07a') },
     uBarranco: { value: new THREE.Color('#5e3f29') },
     uMusgo: { value: new THREE.Color('#41602a') },
-    // R2: a faixa alternada da parede do barranco — terra um pouco mais
+    // R2: o tom claro das manchas da parede do barranco — terra um pouco mais
     // clara e quente que o `uBarranco`, da família da lama (`uTerraMolhada`).
     uCamada: { value: new THREE.Color('#7f5f3f') },
+    tParede: { value: texturaRestos(true) },
     // R5: laje de pedra — rocha cinza-parda lavada e a da fenda/molhada.
     uLaje: { value: new THREE.Color(COR_LAJE) },
     uLajeEscura: { value: new THREE.Color(COR_LAJE_ESCURA) },

@@ -83,6 +83,8 @@ export interface DefsCena {
     volta: { passo_m: [number, number]; ms: number; pausa_s: [number, number] };
   };
   flores: Record<string, number>;
+  /** LC8: a flor certa para o lugar (sol, sombra de mata e rocha). */
+  lugar: { de_sol: string[]; na_sombra: string[]; sombra_max: number; grama_min: number; na_rocha: number[]; rocha_x: number };
   folhagem: { verde: number[]; outono: number; inverno: number };
   manchas: {
     celula_m: number;
@@ -133,6 +135,10 @@ export interface MundoCena extends MundoMicro {
    * R18e: `galho` é a altura do 1º galho da árvore (m acima do chão dela), quando se sabe.
    */
   tronco(x: number, z: number, raio: number): TroncoCena | null;
+  /** LC8: a sombra de mata no ponto (0–1; sem ela, a do bioma: 1 na floresta). */
+  sombra?(x: number, z: number): number;
+  /** LC8: quanto do chão é grama (0–1; 1 fora da montanha e sem esta consulta). */
+  gramado?(x: number, z: number): number;
 }
 
 export interface ContextoCena {
@@ -251,6 +257,19 @@ export function corFolhagem(estacao: number, h: number, defs: DefsCena = DEFS_CE
   return v[Math.min(v.length - 1, Math.floor(h * v.length))];
 }
 
+/** LC8: a flor sorteada, se o lugar serve; na sombra da mata a de sol vira uma da mata (`h` escolhe). */
+export function florNoLugar(nome: string, sombra: number, h: number, defs: DefsCena = DEFS_CENA): string {
+  const L = defs.lugar;
+  return sombra > L.sombra_max && L.de_sol.includes(nome) ? L.na_sombra[Math.min(L.na_sombra.length - 1, Math.floor(h * L.na_sombra.length))] : nome;
+}
+
+/** LC8: a planta no chão dela: na rocha nua, só a almofada baixa da fenda. */
+function noChao(p: Planta, m: MundoCena, h: number, defs: DefsCena): Planta {
+  const L = defs.lugar;
+  if (!m.gramado || m.gramado(p.x, p.z) >= L.grama_min) return p;
+  return { x: p.x, z: p.z, flor: false, cor: L.na_rocha[Math.min(L.na_rocha.length - 1, Math.floor(h * L.na_rocha.length))], tam: Math.max(0.08, p.tam) * L.rocha_x, alto: 0 };
+}
+
 /** `tronco`: lido quando um esquilo o pede; `undefined` ainda não. */
 interface CelulaCena {
   hab: Habitat | null;
@@ -328,7 +347,8 @@ export class CenarioVivo {
     const vazia = { flor: false, x: c.x, z: c.z, plantas: [] as Planta[] };
     if (this.manchas.size > 3000) this.manchas.clear();
     // FL1: na mata, a rasteira a mais espalhada pela célula inteira (com ou sem mancha).
-    const extras = c.hab === 'mata' ? this.rasteiraExtra(i, k, M.celula_m, tipo, fase, est, m) : [];
+    const sombra = m.sombra?.(c.x, c.z) ?? (c.bioma === 'floresta' ? 1 : 0);
+    const extras = c.hab === 'mata' ? this.rasteiraExtra(i, k, M.celula_m, tipo, fase, est, m, sombra) : [];
     if (!tipo || hash2(i, k, this.semente ^ (SAL + 12)) >= tipo.densidade) {
       const soExtras = { flor: false, x: c.x, z: c.z, plantas: extras };
       this.manchas.set(chave, extras.length ? soExtras : vazia);
@@ -347,10 +367,12 @@ export class CenarioVivo {
       if (ehFlor) {
         // Uma ou duas espécies: a segunda fica com ~1/3 das flores.
         const nome = tipo.flores.length > 1 && h(100 + j) < 0.35 ? tipo.flores[1] : tipo.flores[0];
-        plantas.push({ x, z, flor: true, cor: this.defs.flores[nome] ?? 0xffffff, tam: 0.07 + 0.04 * h(130 + j), alto: 0.3 + 0.2 * h(160 + j) });
-        flor = true;
+        const aqui = florNoLugar(nome, sombra, h(3), this.defs);
+        const p = noChao({ x, z, flor: true, cor: this.defs.flores[aqui] ?? 0xffffff, tam: 0.07 + 0.04 * h(130 + j), alto: 0.3 + 0.2 * h(160 + j) }, m, h(190 + j), this.defs);
+        plantas.push(p);
+        flor ||= p.flor;
       } else {
-        plantas.push({ x, z, flor: false, cor: corFolhagem(est, h(190 + j), this.defs), tam: 0.14 + 0.12 * h(220 + j), alto: 0 });
+        plantas.push(noChao({ x, z, flor: false, cor: corFolhagem(est, h(190 + j), this.defs), tam: 0.14 + 0.12 * h(220 + j), alto: 0 }, m, h(190 + j), this.defs));
       }
     }
     for (const p of extras) plantas.push(p);
@@ -364,7 +386,7 @@ export class CenarioVivo {
    * mata `(i, k)`, por igual na célula inteira (sem mancha), menores; a flor
    * na proporção da estação e nas espécies da mancha do bioma. Nada no 1×.
    */
-  private rasteiraExtra(i: number, k: number, cel: number, tipo: TipoMancha | null, fase: FaseManchas, est: number, m: MundoCena): Planta[] {
+  private rasteiraExtra(i: number, k: number, cel: number, tipo: TipoMancha | null, fase: FaseManchas, est: number, m: MundoCena, sombra: number): Planta[] {
     const camadas = camadasExtras();
     if (!camadas) return [];
     const h = (n: number): number => hash2(i * 29 + n, k * 23 - n, this.semente ^ (SAL + 14));
@@ -378,9 +400,9 @@ export class CenarioVivo {
       const ehFlor = !!tipo && tipo.flores.length > 0 && h(70 + j) < fase.flor;
       if (ehFlor && tipo) {
         const nome = tipo.flores.length > 1 && h(100 + j) < 0.35 ? tipo.flores[1] : tipo.flores[0];
-        out.push({ x, z, flor: true, cor: this.defs.flores[nome] ?? 0xffffff, tam: R.flor[0] + (R.flor[1] - R.flor[0]) * h(130 + j), alto: 0.2 + 0.25 * h(160 + j) });
+        out.push(noChao({ x, z, flor: true, cor: this.defs.flores[florNoLugar(nome, sombra, h(100 + j), this.defs)] ?? 0xffffff, tam: R.flor[0] + (R.flor[1] - R.flor[0]) * h(130 + j), alto: 0.2 + 0.25 * h(160 + j) }, m, h(190 + j), this.defs));
       } else {
-        out.push({ x, z, flor: false, cor: corFolhagem(est, h(190 + j), this.defs), tam: R.folhagem[0] + (R.folhagem[1] - R.folhagem[0]) * h(220 + j), alto: 0 });
+        out.push(noChao({ x, z, flor: false, cor: corFolhagem(est, h(190 + j), this.defs), tam: R.folhagem[0] + (R.folhagem[1] - R.folhagem[0]) * h(220 + j), alto: 0 }, m, h(190 + j), this.defs));
       }
     }
     return out;

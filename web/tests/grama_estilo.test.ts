@@ -8,6 +8,7 @@ import {
   PASSO_ESTILO,
   estiloQuente,
   estiloSome,
+  estiloRala,
   estiloTerra,
   estilizarCamada,
   type ParamsEstiloGrama,
@@ -229,9 +230,12 @@ describe('L2.3 — estilo da grama por instância', () => {
           const x = ma[i * 16 + 12];
           const z = ma[i * 16 + 14];
           const t = estiloTerra(x, z, PARAMS);
-          const s = estiloSome(x, z, t);
+          // LC10: quem some é decidido pela faixa rala, que nunca passa da do chão.
+          const r = estiloRala(x, z, PARAMS);
+          expect(r).toBeLessThanOrEqual(t);
+          const s = t > 0 ? estiloSome(x, z, r) : 0;
           const tFma = fma.terra([x, z], PARAMS.terraEscala, PARAMS.terraLimiar);
-          if (fma.some([x, z], tFma) !== s) trocasFma++;
+          if (fma.some([x, z], tFma) !== estiloSome(x, z, t)) trocasFma++;
           const q = estiloQuente(x, z, PARAMS);
           const dq = Math.abs(fma.quente([x, z], PARAMS.manchaEscala) - q);
           if (dq > 1 / 255) qFma++;

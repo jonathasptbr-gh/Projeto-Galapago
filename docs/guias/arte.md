@@ -11,7 +11,7 @@ O jogo é 3D estilizado, low poly pintado, sem contorno. A direção para o que 
 
 ## O visual do jogo
 
-Arquivos: `estilo.ts`, `estilo_chao.ts`
+Arquivos: `estilo.ts`, `estilo_chao.ts`, `sim/chao_restos.ts`
 
 Dados: `estilo.json`
 
@@ -32,14 +32,17 @@ Dados: `estilo.json`
 - **Céu:** horizonte creme-esverdeado e zênite azul suave. Na câmera do jogo a abóbada não aparece; o horizonte vale porque dá a cor da névoa, do fundo e do céu refletido na água.
 - **Céu fechado** (chuva, neve, nublado): a luz do céu, a saturação e a tinta das sombras vão aos valores `*_nublado`. Sem isso o verde pinta neve, chuva e pelo.
 - **Chão e grama** ([`estilo_chao.ts`](../../web/src/estilo_chao.ts)): manchas largas, quentes e frias, saem do mesmo ruído do mundo nos dois, então piso e lâmina concordam. A lâmina vai da base escura e fria à ponta clara.
-- **Clareiras de terra** são raras: a grama rareia até sumir e o chão se pinta de terra.
+- **Clareiras de terra** são raras. A grama entra nelas cada vez mais rala e baixa (`estiloRala`, faixa mais larga que a do chão pintado), e a terra esfarela na borda, mais escura e úmida.
+  - **Restos** ([`chao_restos.ts`](../../web/src/sim/chao_restos.ts)): um ladrilho pintado em código, com torrão, rachadura, pedrinha, graveto, raiz e folha seca. É lido no shader do chão só onde há clareira: nenhum triângulo nem chamada a mais.
+  - A parede do barranco e da ravina lê de lado um ladrilho próprio (`terraDaParede`, em [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts)): só torrão e pedrinha, sem listra e sem raiz pintada.
+  - A folha aumenta com a serapilheira do outono; a pata a varre e bate a terra. Na montanha a clareira segue a da [rocha](render.md).
 - **Outono e inverno:** a lâmina recebe só parte do matiz pintado (`grama_matiz_estacao`), para a cor da estação aparecer.
 
 **Conferir:** `?estacao=`, `?hora=` e `?clima=` ([guia web](web.md#captura-de-tela)); testes `estilo.test.ts`, `chao_estilo.test.ts` e `agua_ceu_estilo.test.ts`.
 
 **Armadilhas:**
 
-- A mancha e a clareira têm a conta duas vezes: `GLSL_ESTILO_CHAO` no chão e `sim/grama_estilo.ts` na [grama](flora.md#grama). Mudou uma, mude a outra, senão piso e lâmina discordam.
+- A mancha e a clareira têm a conta duas vezes: `GLSL_ESTILO_CHAO` no chão e `sim/grama_estilo.ts` na [grama](flora.md#grama). Mudou uma, mude a outra, senão piso e lâmina discordam. `estiloRala` só existe na grama.
 - Vento, neve, estação, oclusão e sombra de nuvem se encadeiam nos materiais por cima da tinta. Material novo entra pela [cadeia de remendos](render.md#o-quadro).
 
 ## Atmosfera

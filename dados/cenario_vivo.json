@@ -25,6 +25,8 @@
     "urze": 11557530,
     "calendula": 14713898
   },
+  "_leia_lugar": "LC8: `de_sol` são as flores de lugar aberto: onde a sombra de mata passa de `sombra_max` (0-1), nasce no lugar uma de `na_sombra`. Na montanha, onde o chão tem menos grama que `grama_min` (0-1), a flor dá lugar à almofada da fenda da rocha: folhagem rasteira de cor `na_rocha`, × `rocha_x` do tamanho.",
+  "lugar": { "de_sol": ["margarida", "botao_ouro", "papoula", "cravo", "urze", "calendula"], "na_sombra": ["violeta", "campainha"], "sombra_max": 0.55, "grama_min": 0.45, "na_rocha": [7306066, 8158567, 6384471], "rocha_x": 0.6 },
   "folhagem": { "verde": [5208626, 4024874, 5933626], "outono": 9071152, "inverno": 7303000 },
   "manchas": {
     "celula_m": 5,

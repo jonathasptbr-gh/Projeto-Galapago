@@ -147,6 +147,18 @@
       "faixas": ["temperada"]
     }
   },
+  "_lugares": "LC8: o lugar que cada planta do chão aceita (sim/mapa/lugar_planta.ts). sombra = faixa da sombra de mata (0 campo aberto, 1 mata fechada); umido = faixa da umidade do chão (campo 0,25, serra 0,3, mata 0,5, margem 0,8, pântano 1); sol_com_umido = com esta umidade ou mais, vive ao sol; alto = serra (0-1) até onde sobe. A sorteada fora do lugar dá a vez à certa dali. O frio por latitude fica para o GL3 (`faixas`).",
+  "lugares": {
+    "samambaia": { "sombra": [0.4, 1], "umido": [0, 1], "sol_com_umido": 1, "alto": 0.6 },
+    "sub_bosque": { "sombra": [0.35, 1], "umido": [0, 1], "sol_com_umido": 0.8, "alto": 0.6 },
+    "amora": { "sombra": [0, 1], "umido": [0, 0.9], "alto": 0.5 },
+    "framboesa": { "sombra": [0, 1], "umido": [0, 0.9], "alto": 1 },
+    "mirtilo": { "sombra": [0, 1], "umido": [0, 1], "alto": 1 },
+    "rosa_mosqueta": { "sombra": [0, 0.6], "umido": [0, 0.9], "alto": 0.6 },
+    "azevinho": { "sombra": [0.35, 1], "umido": [0, 0.9], "alto": 0.5 },
+    "morango": { "sombra": [0, 1], "umido": [0, 0.9], "alto": 0.7 },
+    "cenoura": { "sombra": [0, 0.5], "umido": [0, 0.9], "alto": 0.5 }
+  },
   "_cogumelos": "Item 3 (F2): cogumelos por nicho, desenhados pela camada de fruto (dados/frutos.json, chave igual). perto = espécies de árvore em volta das quais nascem (chance por árvore, tufos de `tufo` cogumelos a 0,9–1,8 u do tronco); em = 'tronco_caido' nasce na casca do tronco caído (chance por tronco). Só no calendário (outono), decisão do operador de 2026-12-14.",
   "cogumelos": {
     "boleto": {
