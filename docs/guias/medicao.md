@@ -44,11 +44,11 @@ Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro de GPU. As etapas `zoom-perto` e `camera-proxima` não tiram nada: comparam a vista. A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
 
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
-- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes. Dá ms, sem o teto da tela. A sombra se redesenha inteira a cada quadro, como explorando, menos nas etapas do mapa guardado.
+- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. A sombra se redesenha inteira a cada quadro, como explorando, menos nas etapas do mapa guardado.
 - **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
 - **Programas prontos:** quadro só conta com todo programa da cena compilado (`programasProntos`); o que não fica pronto em `prontoMaxMs` é medido com aviso em `erros`.
 - **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
-- **Ler o resultado:** a coluna **faixa** dá a menor e a maior diferença bloco a bloco; larga ou cruzando o zero é ruído, como diferença de até 0,05 ms. Etapa que desliga uma otimização e deixa o quadro mais lento diz quanto ela poupa.
+- **Ler o resultado:** a coluna **faixa** dá as diferenças bloco a bloco, sem a pior de cada ponta; cruzando o zero é **não conclusivo**, como diferença de até 0,05 ms. Etapa que desliga uma otimização e deixa o quadro mais lento diz quanto ela poupa.
 - **Sinal:** no registro, `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A tabela do painel mostra a diferença e a faixa com o sinal trocado (quanto o quadro muda).
 
 **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
@@ -69,13 +69,14 @@ Dados: `mapa_testes.json`
 - **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
-- **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (do começo do desenho até ler 1 pixel, com ela vazia antes, em 40 quadros à parte). A **folga** é o que sobra dos 16,7 ms.
-- **O que a amostra inclui:** na GPU entra o envio do desenho, e 1 quadro em 4 refaz a sombra inteira, como andando. O número é a mediana: o custo dessa sombra aparece nos 5 % piores, entre parênteses.
+- **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms.
+- **GPU em rajada:** (5 desenhos seguidos − 1 desenho) / 4, com 1 em 4 refazendo a sombra inteira, como andando. Um desenho só até ler 1 pixel é latência (`latencia_gpu_ms`): soma envio, sincronização e relógio baixo. É assim a `gpu_ms` da série no jogo comum.
+- **Trava** (`deAcordoComATela`): o potencial nunca fica abaixo do FPS da tela nem, onde ela caiu, acima de 60. Segurou 60 com medida pior: MEDIDA INCERTA, em cinza. `medido_fps` guarda o cru.
 - **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
-- **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 3 estações (etapas e ordem do JSON, até `gpu_teto_s`; as que sobram saem em `nao_medidas`) e a primeira estação de novo: o potencial que ela perdeu é o **calor**.
+- **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 3 estações (etapas e ordem do JSON, até `gpu_teto_s`; as que sobram saem em `nao_medidas`) e a primeira estação de novo: o que o `medido_fps` perdeu é o **calor**. A primeira descansa `descanso_s` antes de medir.
 - **Engasgo** na corrida é o quadro acima de 25 ms e de 1,6 vez a mediana; cada um vai para a troca de janela mais perto, com a parte do trabalho que mais pesou nele. Quando a maior parte do intervalo passa fora do laço, ele sai como desenho na GPU e navegador.
-- **Resultado:** na volta abre uma tela por cima do jogo, da menor folga à maior, com quem limita, CPU, GPU e o FPS na tela, as 5 etapas que mais custam, o calor e os engasgos. **COPIAR RESULTADO** leva tudo, com o registro do ensaio; VER O ÚLTIMO RESULTADO a reabre enquanto a aba viver.
-- A tela do celular fica acesa onde o navegador deixa, e o painel pede para tirar do carregador quando a bateria se lê. A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada.
+- **Resultado:** na volta abre uma tela, da menor folga à maior, com quem limita, CPU, GPU e o FPS na tela, as 5 etapas que mais custam, as não conclusivas, o calor e os engasgos. **COPIAR RESULTADO** leva tudo, com o registro do ensaio; VER O ÚLTIMO RESULTADO a reabre enquanto a aba viver.
+- A tela fica acesa onde o navegador deixa, e o painel pede para tirar do carregador. Nenhum navegador diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada.
 - Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 
 ### Trocar uma estação

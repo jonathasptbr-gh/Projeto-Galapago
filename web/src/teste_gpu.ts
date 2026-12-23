@@ -5,8 +5,10 @@
  * O teste desliga uma etapa do desenho por vez e mede quanto o quadro fica mais
  * barato. Como a vsync quantiza o fps (60/30), o número medido é o do ESPERAR
  * GPU: do início do `pipeline.render` até a leitura de 1 pixel voltar, com a
- * GPU vazia antes (o quadro anterior também terminou numa leitura). Isso é o
- * envio (CPU) mais o desenho inteiro na GPU, quadro a quadro, sem o teto da tela.
+ * GPU vazia antes (o quadro anterior também terminou numa leitura), dividido
+ * pelos desenhos seguidos do quadro (`rajada`). Isso é o envio (CPU) mais o
+ * desenho inteiro na GPU, sem o teto da tela; o valor absoluto ainda traz a
+ * espera fixa, que na diferença entre referência e etapa se cancela.
  *
  * Sequência: referência, metade das etapas, referência, a outra metade,
  * referência. A diferença de cada etapa é contra a referência interpolada
@@ -79,10 +81,14 @@ export interface OpcoesTesteGpu {
    * regulador baixa ou sobe com a carga) cai igual nos dois lados.
    */
   intercalado?: { blocos: number; quadros: number; descartar: number } | null;
+  /** Desenhos seguidos por quadro do teste, com uma leitura só no fim; vale o tempo por desenho (1 sem dizer). */
+  rajada?: number;
 }
 
-/** Os blocos do modo intercalado no aparelho: 8 blocos (ABBA ×2) de 2 + 6 quadros. */
-export const INTERCALADO_PADRAO = { blocos: 8, quadros: 6, descartar: 2 };
+/** Os blocos do modo intercalado no aparelho: 16 blocos (ABBA ×4) de 1 + 2 quadros. Bloco a mais tira mais ruído que quadro a mais. */
+export const INTERCALADO_PADRAO = { blocos: 16, quadros: 2, descartar: 1 };
+/** Desenhos por quadro no aparelho: a GPU fica ocupada, o relógio não cai e a espera fixa se dilui. */
+export const RAJADA_PADRAO = 2;
 
 /** ~1 min no aparelho: 20 itens × (0,8 s + 2,2 s) mais a espera. */
 export const OPCOES_PADRAO: OpcoesTesteGpu = {
@@ -174,8 +180,9 @@ export interface LinhaResultado {
   pct: number;
   quadros: number;
   /**
-   * Modo intercalado: a menor e a maior diferença entre pares vizinhos de
-   * blocos (referência − etapa). Faixa larga ou cruzando o zero = ruído.
+   * Modo intercalado: a faixa das diferenças entre pares vizinhos de blocos
+   * (referência − etapa), sem a pior de cada ponta quando há `PARES_APARA` ou mais:
+   * ~93% de confiança na mediana com 8. Cruzando o zero = não conclusivo.
    */
   faixa_ms?: [number, number];
 }
@@ -214,6 +221,7 @@ export function referenciaEm(indice: number, refs: readonly { indice: number; ms
   return (antes ?? depois)!.ms;
 }
 
+const PARES_APARA = 8;
 /**
  * Modo intercalado: cada etapa contra as referências dos blocos dela; a faixa
  * vem das diferenças de cada bloco da etapa para a referência vizinha mais
@@ -241,7 +249,8 @@ function calcularIntercalado(medidas: readonly MedidaItem[]): ResultadoCalculado
       for (const r of refs) if (Math.abs(r.indice - b.indice) < Math.abs(viz.indice - b.indice)) viz = r;
       return mediana(viz.total) - mediana(b.total);
     });
-    const dif = ref - ms;
+    difs.sort((a, b) => a - b);
+    const apara = difs.length >= PARES_APARA ? 1 : 0, dif = ref - ms;
     etapas.push({
       id,
       rotulo: blocos[0].rotulo,
@@ -251,7 +260,7 @@ function calcularIntercalado(medidas: readonly MedidaItem[]): ResultadoCalculado
       dif_ms: r2(dif),
       pct: r1(ref > 0 ? (100 * dif) / ref : NaN),
       quadros: blocos.reduce((s, m) => s + m.total.length, 0),
-      faixa_ms: [r2(Math.min(...difs)), r2(Math.max(...difs))],
+      faixa_ms: [r2(difs[apara]), r2(difs[difs.length - 1 - apara])],
     });
   }
   const longa = medidas.find((m) => m.id === 'referencia' && m.par === undefined && m.total.length > 0);
@@ -546,7 +555,7 @@ export class TesteGpu {
       estavel: this.estavel,
       duracao_s: Math.round((Math.max(0, fim - this.inicioTeste) / 1000) * 10) / 10,
       metodo: this.opcoes.intercalado
-        ? `intercalado: cada etapa em ${this.opcoes.intercalado.blocos} blocos ABBA com a referência (${this.opcoes.intercalado.descartar} + ${this.opcoes.intercalado.quadros} quadros por bloco), mediana do tempo do pipeline.render até a leitura de 1 pixel voltar; dif = ref dos blocos da etapa − etapa; faixa = menor e maior diferença bloco a bloco`
+        ? `intercalado: cada etapa em ${this.opcoes.intercalado.blocos} blocos ABBA com a referência (${this.opcoes.intercalado.descartar} + ${this.opcoes.intercalado.quadros} quadros por bloco, ${this.opcoes.rajada ?? 1} desenhos seguidos por quadro), mediana do tempo do pipeline.render até a leitura de 1 pixel voltar, por desenho; dif = ref dos blocos da etapa − etapa; faixa = das diferenças bloco a bloco, sem a pior de cada ponta com ${PARES_APARA} pares ou mais`
         : 'mediana por item do tempo do pipeline.render até a leitura de 1 pixel voltar (envio + GPU, GPU vazia antes); jogo parado; sombra redesenhada todo quadro salvo na etapa "sombra guardada"; ref = interpolada entre as referências do início, meio e fim',
       resultado: this._resultado,
       texto: this._resultado ? textoResultado(this._resultado) : [],

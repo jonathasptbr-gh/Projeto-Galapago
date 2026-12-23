@@ -33,7 +33,7 @@ import { categoriaDe, type Categoria } from './visibilidade';
 import { foraDaSombra, gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
-import { INTERCALADO_PADRAO, OPCOES_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from './teste_gpu';
+import { INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from './teste_gpu';
 
 export interface ContextoTesteGpu {
   pipeline: Pipeline;
@@ -806,6 +806,7 @@ export class TesteGpuJogo {
     // Lote 6: blocos intercalados; a prova no navegador pode pedir outro tamanho
     // (e o roteiro curto do MAPA DE TESTES, a sequência sem blocos: `null`).
     this.teste.opcoes.intercalado = { ...INTERCALADO_PADRAO };
+    this.teste.opcoes.rajada = RAJADA_PADRAO;
     if (opcoes) Object.assign(this.teste.opcoes, opcoes);
     const sol = this.ctx.sol();
     const u = this.ctx.pipeline.uniforms;
@@ -842,21 +843,22 @@ export class TesteGpuJogo {
       ctx.prepararQuadro();
       item.etapa?.porQuadro?.();
       const anda = item.etapa ? item.etapa.andando === true : item.par !== undefined && this.andantes.has(item.par);
-      if (!item.etapa?.sombraGuardada && !anda) ctx.invalidarSombra('teste_gpu');
-      const gl = ctx.pipeline.renderer.getContext();
-      const volta = anda ? this.darPasso() : null;
+      const gl = ctx.pipeline.renderer.getContext(), rajada = Math.max(1, this.teste.opcoes.rajada ?? 1);
       const t0 = performance.now();
-      let t1 = t0;
-      try {
-        ctx.pipeline.render(ctx.cena, ctx.camera());
-        t1 = performance.now();
-      } finally {
-        volta?.();
+      for (let k = 0; k < rajada; k++) {
+        if (!item.etapa?.sombraGuardada && !anda) ctx.invalidarSombra('teste_gpu');
+        const volta = anda ? this.darPasso() : null;
+        try {
+          ctx.pipeline.render(ctx.cena, ctx.camera());
+        } finally {
+          volta?.();
+        }
       }
+      const t1 = performance.now();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL);
       const t2 = performance.now();
       // AC17: o aquecimento do item só fecha com os programas prontos.
-      this.teste.registrar(t1 - t0, t2 - t0, programasProntos(ctx.pipeline.renderer));
+      this.teste.registrar((t1 - t0) / rajada, (t2 - t0) / rajada, programasProntos(ctx.pipeline.renderer));
       this.mostrarProgresso(agora);
       return true;
     } catch (e) {

@@ -68,6 +68,8 @@ export interface VersaoEnsaio {
   corrida: boolean;
   gpu: GpuEnsaio[];
   gpu_teto_s: number;
+  /** Quanto a primeira estação espera a mais antes de medir (s): o aparelho acabou de abrir o mundo. */
+  descanso_s?: number;
   tempos: TemposEnsaio;
   max_quadros_corrida?: number;
 }
@@ -118,7 +120,7 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
   };
   const corrida = { ...cfg.corrida, max_quadros: Math.min(cfg.corrida.max_quadros, v.max_quadros_corrida ?? Infinity) };
   return [
-    ...v.estacoes.map((id): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos })),
+    ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos: i ? tempos : { ...tempos, aquecer_s: tempos.aquecer_s + (v.descanso_s ?? 0) } })),
     ...(v.corrida ? [{ tipo: 'corrida', corrida, tempos } as const] : []),
     ...v.gpu.map((g): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos, etapas: g.etapas, teto_s: v.gpu_teto_s })),
     { tipo: 'estacao', estacao: estacao(v.estacoes[0]), tempos, repete: true },
@@ -130,11 +132,11 @@ export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
   return montarRoteiro(cfg, versao).reduce((s, p) => s + CHEGADA_S + p.tempos.aquecer_s
     + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s), 0);
 }
-/** A amostra da GPU no fim de cada estação: tantos quadros, com a espera por ela (s, estimado). */
-export const QUADROS_GPU = 40;
-const AMOSTRA_GPU_S = 1.5;
-/** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s, estimado). */
-const CHEGADA_S = 8;
+/** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada) e o que levam (s, estimado). */
+export const RAJADAS_GPU = 14;
+const AMOSTRA_GPU_S = 2.5;
+/** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s; acertado pelos 432 s do completo no S24 Ultra). */
+const CHEGADA_S = 6;
 
 export interface ResumoMapa {
   quadros: number;
@@ -206,6 +208,12 @@ export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-pr
 export interface EtapaMedida { id: string; rotulo: string; dif_ms: number; pct: number; faixa_ms?: [number, number] }
 export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string }
 
+/** Diferença menor que isto (ms) é etapa sem custo, não medida ruim. */
+const SEM_CUSTO_MS = 0.5;
+/** A faixa cruza o zero e é larga: o teste não sabe se a etapa custa ou poupa. */
+export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
+  !!e.faixa_ms && e.faixa_ms[0] <= 0 && e.faixa_ms[1] >= 0 && Math.max(-e.faixa_ms[0], e.faixa_ms[1]) > SEM_CUSTO_MS;
+
 /** As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído. */
 export function maisCaras(gpu: readonly { estacao: string; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
   const melhor = new Map<string, CustoMedido>();
@@ -262,7 +270,8 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
 /** O calor: quanto (%) o FPS potencial da primeira estação caiu na repetição do fim, com o aparelho quente. */
 export function quedaPorCalor(antes: Potencial | null, depois: Potencial | null): { frio: number; quente: number; queda_pct: number } | null {
   if (!antes || !depois) return null;
-  return { frio: antes.fps, quente: depois.fps, queda_pct: r1((100 * (antes.fps - depois.fps)) / antes.fps) };
+  // Pelo medido: os dois lados com a mesma régua, sem a trava da tela.
+  return { frio: antes.medido_fps, quente: depois.medido_fps, queda_pct: r1((100 * (antes.medido_fps - depois.medido_fps)) / antes.medido_fps) };
 }
 
 /**

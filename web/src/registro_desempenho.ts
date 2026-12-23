@@ -30,6 +30,7 @@
 
 import { QUADROS_POS_TROCA } from './metrica_streaming';
 import { percentilOrdenado } from './sim/estatistica';
+import { deAcordoComATela } from './sim/potencial';
 import { BIOMAS_TERRA } from './sim/mapa/campo';
 
 /** Fases do laço, na ordem em que acontecem (somam o trabalho do quadro). */
@@ -1328,7 +1329,8 @@ export class RegistroDesempenho {
     s.gravar(off, 14, m.fora / Math.max(1, m.nFora));
     s.gravar(off, 15, gpu);
     s.gravar(off, 16, m.quadros ? 1000 / Math.max(cpu, 1e-3) : 0);
-    s.gravar(off, 17, m.quadros && m.nGpu ? 1000 / Math.max(cpu, gpu, 1e-3) : -1);
+    // Fora do MAPA DE TESTES a GPU é latência: o potencial nunca contradiz o FPS da linha.
+    s.gravar(off, 17, m.quadros && m.nGpu ? deAcordoComATela(1000 / Math.max(cpu, gpu, 1e-3), a.fps > 0 ? { media_ms: 1000 / a.fps, p95_ms: a.p95 } : null).fps : -1);
     s.gravar(off, 18, a.x);
     s.gravar(off, 19, a.z);
     s.gravar(off, 20, a.lugar);

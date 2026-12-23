@@ -5,13 +5,13 @@
  */
 import { copiarTexto } from './copiar_baixar';
 import type { ResultadoMapa } from './mapa_testes_view';
-import type { CustoMedido, EngasgosCorrida } from './sim/mapa_testes';
+import { naoConclui, type CustoMedido, type EngasgosCorrida, type EtapaMedida } from './sim/mapa_testes';
 import type { Cor, Potencial } from './sim/potencial';
 import { fmt as n } from './teste_gpu';
 
 /** As linhas de cada parte; `cores`: a da meta, na mesma ordem. */
 export interface SecaoResultado { titulo: string; linhas: string[]; cores?: Cor[] }
-const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b' };
+const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b', incerto: '#9fb0b8' };
 
 export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null }[];
@@ -22,18 +22,22 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
     titulo: 'DO PIOR AO MELHOR, EM FPS POTENCIAL (nos 5% piores quadros)',
     linhas: lista.length ? lista.map((l, i) => {
       const p = l.potencial, gpu = p.gpu_ms === null ? '' : ` · GPU ${n(p.gpu_ms)}`;
-      return `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%`
+      const cru = `o teste mediu ${n(p.medido_fps, 0)}`;
+      return (p.contradiz === 'segurou' ? `${i + 1}. ${l.rotulo}: 60 ou mais · MEDIDA INCERTA\n   a tela segurou 60, e ${cru}`
+        : `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%${p.contradiz ? `\n   a tela caiu de 60, e ${cru}` : ''}`)
         + `\n   limita: ${p.gargalo} · CPU ${n(p.cpu_ms)}${gpu} ms · na tela ${n(l.fps, 0)} FPS (1% pior ${n(l.fps_1pc, 0)})`
         + (l.aviso ? `\n   ⚠ cena errada: ${l.aviso}` : '');
     }) : ['nenhum lugar foi medido'],
     cores: lista.map((l) => l.cor),
   }];
-  const gpu = (r.gpu as { estacao: string; aviso: string | null; nao_medidas?: string[] }[] | undefined) ?? [];
+  const gpu = (r.gpu as { estacao: string; aviso: string | null; nao_medidas?: string[]; resultado?: { etapas?: EtapaMedida[] } | null }[] | undefined) ?? [];
+  const duvida = gpu.map((g) => ({ g, etapas: (g.resultado?.etapas ?? []).filter(naoConclui) })).filter((x) => x.etapas.length);
   if (gpu.length) {
     s.push({
       titulo: 'O QUE MAIS CUSTA',
       linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms (${n(e.pct, 0)}% do quadro) em ${nome(e.estacao)}`) : ['nenhuma parte foi medida']),
         ...gpu.filter((g) => g.aviso).map((g) => `⚠ cena errada em ${nome(g.estacao)}: ${g.aviso}`),
+        ...duvida.map(({ g, etapas }) => `não conclusivo em ${nome(g.estacao)}: ${etapas.map((e) => e.rotulo).join(', ')}`),
         ...gpu.filter((g) => g.nao_medidas?.length).map((g) => `não deu tempo em ${nome(g.estacao)}: ${g.nao_medidas!.join(', ')}`)],
     });
   }
@@ -75,6 +79,8 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
     return e;
   };
   por('div', 'MAPA DE TESTES', 'font-size:20px;font-weight:700');
+  const energia = r.energia as { tela_hz?: number; economia?: string } | null;
+  if (energia?.tela_hz) por('div', `tela a ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`, 'opacity:.75');
   por('div', `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`, 'opacity:.75');
   const copiar = por('button', 'COPIAR RESULTADO', `${BOTAO};background:#ffd166;color:#10151a`);
   copiar.id = 'mapaTestesCopiar';

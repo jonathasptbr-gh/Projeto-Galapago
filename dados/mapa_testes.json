@@ -169,6 +169,7 @@
         }
       ],
       "gpu_teto_s": 56,
+      "descanso_s": 10,
       "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60 }
     },
     "rapido": {
@@ -189,6 +190,7 @@
         }
       ],
       "gpu_teto_s": 15,
+      "descanso_s": 10,
       "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60 }
     },
     "curto": {

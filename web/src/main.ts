@@ -97,6 +97,7 @@ import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
+import { RAJADA, custoDaRajada } from './sim/potencial';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
 import {
   MARCHA_LOBO_GALOPE,
@@ -1076,8 +1077,26 @@ function esperarGpu(): number {
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
   return performance.now() - t;
 }
-/** A amostra da GPU: `todoQuadro` é do MAPA DE TESTES; `ms`, a última. */
-const amostraGpu = { todoQuadro: false, ultima: 0, ms: 0 };
+/** A amostra da GPU: `todoQuadro` é do MAPA DE TESTES (em rajada); `ms`, a última; `um`, a do desenho sozinho. */
+const amostraGpu = { todoQuadro: false, ultima: 0, ms: 0, um: 0, vez: 0 };
+/** O tempo de `n` desenhos seguidos da mesma cena até a GPU acabar; `sombra`: um dos a mais a refaz inteira. */
+function rajadaGpu(n: number, sombra: boolean): number {
+  const t = performance.now();
+  for (let k = 0; k < n; k++) {
+    if (sombra && k === 2) invalidarSombra('botao');
+    pipeline.render(scene, rig.camera);
+  }
+  esperarGpu();
+  return performance.now() - t;
+}
+/** O custo do quadro na GPU (`sim/potencial`): a longa e a de um só trocam de ordem a cada vez, depois de uma que a tira do relógio baixo. */
+function amostrarEmRajada(): void {
+  esperarGpu();
+  rajadaGpu(2, false);
+  const longaAntes = amostraGpu.vez++ % 2 === 1, a = rajadaGpu(longaAntes ? RAJADA : 1, longaAntes), b = rajadaGpu(longaAntes ? 1 : RAJADA, !longaAntes);
+  amostraGpu.um = longaAntes ? b : a;
+  amostraGpu.ms = custoDaRajada(amostraGpu.um, longaAntes ? a : b);
+}
 const AMOSTRA_GPU_MS = 5000;
 /** TESTE DE GPU (MEDIÇÃO): o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
 const testeGpu = new TesteGpuJogo({
@@ -1183,7 +1202,7 @@ function iniciarEnsaio(): void {
     sombraInteira: () => invalidarSombra('botao'),
     amostrarGpu: (liga) => {
       amostraGpu.todoQuadro = liga;
-      return amostraGpu.ms;
+      return amostraGpu;
     },
     custo: () => ({ chamadas: pipeline.getStats().calls, triangulos: pipeline.getStats().triangles }),
     trabalho: () => desempenho.maiorTrabalho(),
@@ -5003,9 +5022,9 @@ function loop(now: number): void {
   quadroDoSom(dtReal, eventosCorpo, pausa);
   perf?.antes(scene);
   desempenho.marca(F.estilo);
-  // Amostra da GPU: ela se esvazia antes, e do começo do desenho até ler 1 pixel é o quadro dela.
-  // Esperar custa um tranco: só no MAPA DE TESTES e, a cada poucos segundos, com o painel aberto.
-  const amostrar = amostraGpu.todoQuadro || (painelDebug !== null && (sincronizarGpu || (!ENSAIO && inicioTrabalho - amostraGpu.ultima >= AMOSTRA_GPU_MS)));
+  // Amostra da GPU no jogo: ela se esvazia antes, e do começo do desenho até ler 1 pixel é a latência
+  // dela, sempre maior que o custo. Esperar dá um tranco: só com o painel aberto, a cada poucos segundos.
+  const amostrar = !amostraGpu.todoQuadro && (painelDebug !== null && (sincronizarGpu || (!ENSAIO && inicioTrabalho - amostraGpu.ultima >= AMOSTRA_GPU_MS)));
   let espera = 0;
   if (amostrar) {
     espera = esperarGpu();
@@ -5020,10 +5039,16 @@ function loop(now: number): void {
     amostraGpu.ms = performance.now() - tDesenho;
     desempenho.amostraGpu(amostraGpu.ms);
     desempenho.saltar();
+  } else if (amostraGpu.todoQuadro) {
+    const t = performance.now();
+    amostrarEmRajada();
+    espera = performance.now() - t;
+    desempenho.amostraGpu(amostraGpu.ms);
+    desempenho.saltar();
   }
   perf?.depois();
   // `&gpu=1` (ou ESPERAR GPU): aqui a espera conta; no registro ela vai em `gpu_ms`.
-  if (sincronizarGpu) espera = 0;
+  if (sincronizarGpu && !amostraGpu.todoQuadro) espera = 0;
   medidorTrabalho.registrar(performance.now() - inicioTrabalho - espera);
   perf?.quadro(intervalo, performance.now() - inicioTrabalho - espera);
 
