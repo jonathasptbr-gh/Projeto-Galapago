@@ -100,6 +100,29 @@ describe('sombra do chão e das moitas junta por bloco (DO1)', () => {
     expect([g.estado.juntas.juntas, g.estado.juntas.bytes, g.grupo.children.length]).toEqual([0, 0, 0]);
   });
 
+  it('sem orçamento, copia uma malha por passe e só entra completa; o conjunto que muda no meio recomeça', () => {
+    let t = 0;
+    const g = criarBlocosDaSombra({ agora: () => (t += 10) });
+    const quatro = [0, 4, 8, 12].map((x) => malha('terreno_gerado', x));
+    for (let i = 0; i < 2; i++) expect(volta(g, quatro)).toEqual(quatro);
+    // Outra malha com duas já copiadas: do zero, quatro passes.
+    quatro[0] = malha('terreno_gerado', 16);
+    for (let i = 0; i < 4; i++) expect(volta(g, quatro)).toEqual(quatro);
+    expect(volta(g, quatro)).toHaveLength(1);
+    expect(retratos[0]).toEqual(quatro.flatMap((m) => triangulos(m)));
+    expect([g.estado.juntas.juntas, g.estado.juntas.refeitas]).toEqual([1, 1]);
+  });
+
+  it('a recusa de passagem é tentada de novo', () => {
+    const g = criarBlocosDaSombra({ agora: () => 0 });
+    const duas = [malha('terreno_gerado', 0), malha('terreno_gerado', 4, new THREE.MeshLambertMaterial())];
+    volta(g, duas);
+    duas[1].material = chaoMat;
+    let n = 0;
+    while (volta(g, duas).length !== 1 && n < 200) n++;
+    expect(n).toBeLessThan(130);
+  });
+
   it('não junta o que não é igual: material, matriz ou sem índice', () => {
     const a = malha('terreno_gerado', 0);
     expect(Junta.de([a], 'k')).toBeNull();

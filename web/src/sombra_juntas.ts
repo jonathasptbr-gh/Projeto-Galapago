@@ -34,8 +34,15 @@ interface Parte {
 
 /** Uma malha com as `partes` copiadas (`null`: não dá para juntar). */
 export class Junta {
+  /** Quantas partes já foram copiadas; a junta só vai ao passe com todas. */
+  private feitas = 0;
   private constructor(readonly malha: THREE.Mesh, private readonly partes: readonly Parte[], readonly bytes: number) {}
 
+  get pronta(): boolean {
+    return this.feitas === this.partes.length;
+  }
+
+  /** A junta vazia destas malhas (`copiar` traz uma por vez). */
   static de(lista: readonly THREE.Mesh[], chave: string): Junta | null {
     const ref = lista[0], nomes = JUNTAVEIS[ref?.name];
     if (lista.length < 2 || nomes === undefined || Array.isArray(ref.material)) return null;
@@ -60,13 +67,10 @@ export class Junta {
     const partes: Parte[] = [];
     let v = 0, k = 0;
     for (const malha of lista) {
-      const g = malha.geometry, i = g.index!.array;
-      for (const nome of nomes) (geo.attributes[nome].array as Float32Array).set(g.attributes[nome].array as Float32Array, v * g.attributes[nome].itemSize);
-      for (let j = 0; j < i.length; j++) indice[k + j] = i[j] + v;
-      const posicao = g.attributes.position as THREE.BufferAttribute;
-      partes.push({ malha, geo: g, posicao, versao: posicao.version, vertice: v, inicio: k, n: i.length });
+      const g = malha.geometry, posicao = g.attributes.position as THREE.BufferAttribute, n = g.index!.count;
+      partes.push({ malha, geo: g, posicao, versao: posicao.version, vertice: v, inicio: k, n });
       v += posicao.count;
-      k += i.length;
+      k += n;
     }
     geo.setIndex(new THREE.BufferAttribute(indice, 1));
     const malha = new THREE.Mesh(geo, ref.material);
@@ -81,6 +85,18 @@ export class Junta {
     return new Junta(malha, partes, bytes);
   }
 
+  /** Copia a próxima malha. */
+  copiar(): void {
+    const p = this.partes[this.feitas++], geo = this.malha.geometry;
+    for (const nome in geo.attributes) {
+      const a = p.geo.attributes[nome];
+      (geo.attributes[nome].array as Float32Array).set(a.array as Float32Array, p.vertice * a.itemSize);
+    }
+    const de = p.geo.index!.array, para = geo.index!.array;
+    for (let j = 0; j < p.n; j++) para[p.inicio + j] = de[j] + p.vertice;
+    p.versao = p.posicao.version;
+  }
+
   /** A junta é a destas malhas, como estão agora? Traz a posição que mudou no lugar. */
   conferir(vistos: readonly THREE.Mesh[]): boolean {
     if (vistos.length !== this.partes.length) return false;
@@ -88,7 +104,7 @@ export class Junta {
     for (const p of this.partes) {
       const m = p.malha;
       if (!vistos.includes(m) || m.material !== mat || m.geometry !== p.geo || p.geo.attributes.position !== p.posicao) return false;
-      if (!m.matrixWorld.equals(this.malha.matrixWorld)) return false;
+      if (!m.matrixWorld.equals(this.malha.matrixWorld) || p.geo.drawRange.start !== 0 || p.geo.drawRange.count < p.n) return false;
     }
     for (const p of this.partes) {
       if (p.posicao.version === p.versao) continue;
@@ -121,7 +137,10 @@ export class Junta {
   }
 }
 
-interface Registro { vistos: THREE.Mesh[]; passe: number; junta: Junta | null; recusada: THREE.Mesh[] | null }
+interface Registro { vistos: THREE.Mesh[]; passe: number; junta: Junta | null; recusada: THREE.Mesh[] | null; recusadaEm: number }
+
+/** Passes até tentar de novo um conjunto recusado (o material pode estar de passagem). */
+const NOVA_TENTATIVA = 120;
 
 /** Contadores (`__GALAPAGO__.blocosSombra.juntas`). */
 export interface EstadoJuntas { juntas: number; ligadas: number; trocadas: number; trisAMais: number; refeitas: number; bytes: number }
@@ -132,7 +151,7 @@ export interface GerenteJuntas {
   candidata(malha: THREE.Mesh, bloco: string): void;
   /** Liga as juntas que valem; as malhas trocadas vão para `desligados`. Devolve se alguma entrou. */
   ativar(desligados: THREE.Object3D[]): boolean;
-  /** Depois do passe: apaga, solta as que saíram e refaz UMA enquanto `cabe()`. */
+  /** Depois do passe: apaga, solta as que saíram e monta as que faltam, uma malha copiada por passo, enquanto `cabe()`. */
   terminar(cabe: () => boolean): void;
   descartar(): void;
 }
@@ -159,7 +178,7 @@ export function criarJuntas(grupo: THREE.Group, vale: (vivos: number, trisAMais:
     candidata(malha: THREE.Mesh, bloco: string): void {
       const chave = `${bloco}|${malha.name}`;
       let r = porChave.get(chave);
-      if (!r) porChave.set(chave, (r = { vistos: [], passe: -1, junta: null, recusada: null }));
+      if (!r) porChave.set(chave, (r = { vistos: [], passe: -1, junta: null, recusada: null, recusadaEm: 0 }));
       if (r.passe !== passe) {
         r.passe = passe;
         r.vistos.length = 0;
@@ -169,7 +188,7 @@ export function criarJuntas(grupo: THREE.Group, vale: (vivos: number, trisAMais:
     ativar(desligados: THREE.Object3D[]): boolean {
       estado.ligadas = estado.trocadas = estado.trisAMais = 0;
       for (const r of porChave.values()) {
-        if (r.passe !== passe || !r.junta) continue;
+        if (r.passe !== passe || !r.junta?.pronta) continue;
         const { malha } = r.junta, ref = r.vistos[0];
         // O chunk que esmaece leva outra profundidade: vão as de sempre e a junta espera.
         if (!r.vistos.every((m) => m.customDepthMaterial === ref.customDepthMaterial)) continue;
@@ -204,15 +223,24 @@ export function criarJuntas(grupo: THREE.Group, vale: (vivos: number, trisAMais:
           porChave.delete(chave);
           continue;
         }
-        if (r.junta || (r.recusada && mesmas(r.recusada, r.vistos)) || !cabe()) continue;
-        r.junta = Junta.de(r.vistos, chave);
-        r.recusada = r.junta ? null : r.vistos.slice();
-        if (!r.junta) continue;
+        if (r.junta?.pronta) continue;
+        if (r.recusada && passe - r.recusadaEm < NOVA_TENTATIVA && mesmas(r.recusada, r.vistos)) continue;
+        // Meio montada e o conjunto mudou: recomeça.
+        if (r.junta && !r.junta.conferir(r.vistos)) largar(r);
+        if (!cabe()) continue;
+        if (!r.junta) {
+          r.junta = Junta.de(r.vistos, chave);
+          r.recusada = r.junta ? null : r.vistos.slice();
+          r.recusadaEm = passe;
+          if (!r.junta) continue;
+          estado.juntas++;
+          estado.bytes += r.junta.bytes;
+        }
+        do r.junta.copiar(); while (!r.junta.pronta && cabe());
+        if (!r.junta.pronta) continue;
         grupo.add(r.junta.malha);
         r.junta.malha.updateMatrixWorld(true);
-        estado.juntas++;
         estado.refeitas++;
-        estado.bytes += r.junta.bytes;
       }
     },
     descartar(): void {

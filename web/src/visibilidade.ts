@@ -57,8 +57,9 @@ export type Categoria = (typeof CATEGORIAS)[number];
  * etapas do TESTE DE GPU que escondem uma categoria inteira e do `?perf=1`.
  */
 export function categoriaDe(o: THREE.Object3D): Categoria {
-  // L3.3: os blocos de sombra (`sombra-bloco:nível:cx,cz|Malha`) contam como a malha de flora deles.
-  const n = o.name.startsWith("sombra-bloco:") ? `flora:${o.name.slice(o.name.indexOf("|") + 1)}` : o.name;
+  // L3.3: os blocos e as juntas de sombra (`sombra-bloco:nível:cx,cz|Malha`) contam como a malha deles.
+  const dona = /^sombra-(?:bloco|junta):/.test(o.name) ? o.name.slice(o.name.indexOf('|') + 1) : '';
+  const n = dona === '' ? o.name : o.name.startsWith('sombra-junta:') || dona === 'pedra-chao' ? dona : `flora:${dona}`;
   if (n.startsWith('prepasse:flora:')) return 'copas-pre';
   if (n.startsWith('flora:Folhas_') || n.startsWith('flora:Copas_caidas')) return 'copas';
   if (n.startsWith('flora:')) {

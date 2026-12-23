@@ -48,6 +48,9 @@ describe('AC20 — variantes do estudo de visibilidade', () => {
     expect(categoriaDe(o('flora:Sub_bosque', 'sub_bosque'))).toBe('plantas');
     expect(categoriaDe(o('sombra-bloco:1:0,0|Folhas_Salgueiro'))).toBe('copas');
     expect(categoriaDe(o('sombra-bloco:1:0,0|Troncos_Salgueiro'))).toBe('troncos');
+    expect(categoriaDe(o('sombra-bloco:1:0,0|pedra-chao'))).toBe('chao-pedras');
+    expect(categoriaDe(o('sombra-junta:0,0|terreno_gerado'))).toBe('chao');
+    expect(categoriaDe(o('sombra-junta:0,0|sombra-moita-beira'))).toBe('moitas');
     expect(categoriaDe(o('terreno_gerado'))).toBe('chao');
     expect(categoriaDe(o('beira:5'))).toBe('moitas');
   });
