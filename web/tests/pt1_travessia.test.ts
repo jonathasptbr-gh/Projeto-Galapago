@@ -288,6 +288,29 @@ describe('PT1: a travessia de pedras', () => {
     }
   });
 
+  it('a linha do caminho se apaga até onde ela está em cima das pedras', () => {
+    for (const fase of FASES) {
+      const k = cena(42, 0, fase.porte), pts = traco(k, false), c = criatura(fase, pts[0]);
+      c.comandar({ acao: 'mover', pontos: pts }, k.m, []);
+      for (let t = 0; t < 10 && !(k.pedra(c.pos) === 2 && !c.noAr()); t += DT) c.passo(DT, k.m, []);
+      for (let t = 0; t < 0.1 && !c.noAr(); t += DT) c.passo(DT, k.m, []);
+      expect(Math.abs(c.tracoT - distance(pts[0], c._boteDe)), fase.nome).toBeLessThan(PX);
+    }
+  });
+
+  it('se a pedra some com ela no ar, ela cai ali na água e não volta às pedras', () => {
+    const k = cena(42, 0), c = criatura(FASES[2], v2(0, 0));
+    naPedra(k, c, 1);
+    while (!c.noAr()) c.passo(DT, k.m, []);
+    const resto = k.flora.filter((f) => !(f.passo && Math.hypot(f.ax - k.t.pedras[1].x, f.az - k.t.pedras[1].z) < 0.01)).map((f) => ({ ...f, ponte: undefined }));
+    colisoresDe(k.m).definir('flora', colisoresLocais(marcarPontes(resto, () => false), { x: k.m.origem.x, y: k.m.origem.y }, PX));
+    c.drenarEventos();
+    const v = andar(k, c, 25);
+    expect(v.eventos).toContain('ponte:desce');
+    expect(v.eventos).not.toContain('pulo:pedra');
+    expect(c.emRota()).toBe(false);
+  });
+
   it('posta noutro lugar no meio do salto, ela fica lá', () => {
     const k = cena(42, 0), pts = traco(k, false), c = criatura(FASES[2], pts[0]);
     c.comandar({ acao: 'mover', pontos: pts }, k.m, []);

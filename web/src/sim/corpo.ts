@@ -2026,7 +2026,6 @@ export class Corpo {
     this._saltoPedra = null;
     if (para < 0 || !t) return;
     this._apoioPedra = para;
-    if (!t.ponte) return this._largarTravessia(true);
     // o avanço no traço vem até onde ela pousou
     let melhor = Infinity, s0 = this.rotaT;
     for (let s = this.rotaT; s <= Math.min(this.totalRota, this.rotaT + 3 * px); s += 0.1 * px) {
