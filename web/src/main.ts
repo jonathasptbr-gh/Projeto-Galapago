@@ -4595,6 +4595,7 @@ function loop(now: number): void {
   }
 
   if (quadroDoSalto()) {
+    desempenho.marca(F.preparo);
     fecharQuadroDetalhado(preparando);
     return;
   }
