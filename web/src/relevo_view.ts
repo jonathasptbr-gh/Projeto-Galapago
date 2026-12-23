@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
 import { BEIRA_VIVA_GLSL } from './beira_viva_view';
+import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import type { ChaoUniforms } from './chao_view';
 import { encadearRemendo, remendar } from './remendo';
 import { secao } from './sim/cfg';
@@ -50,9 +51,9 @@ import { smoothstep } from './sim/rng';
  *   (128×128, gerada em código).
  *
  * O DESLOCAMENTO continua por vértice (não há como deslocar por fragmento no
- * Lambert): a pegada fina (raio 0,26) aparece pela cor e pelo bump, e a vala
+ * Lambert): a pegada fina (raio 0,4) aparece pela cor e pelo bump, e a vala
  * geométrica só abre com A alto — várias passadas no mesmo texel. A malha tem
- * ~1 vértice por célula, então cavar um disco de 0,26 unidade por geometria
+ * 2 segmentos por célula, então cavar um disco desse tamanho por geometria
  * seria pedir uma resolução que ela não tem.
  *
  * A casca usa `polygonOffset` para não brigar com o chão exatamente embaixo
@@ -315,7 +316,7 @@ varying vec4 vRelevoViva;
 ${LAMA_BEIRA_GLSL}
 ${CASCA_VIVA_GLSL}
 ${PEGADAS_GLSL}
-`;
+${GLSL_QUEIMA_CHAO}`;
 
 /**
  * No `clipping_planes_fragment` (cedo no `main`, antes de qualquer luz): o
@@ -395,6 +396,12 @@ const FRAGMENTO_COR = `#include <color_fragment>
       // só no miolo (CB2: na borda o escurecido lia como contorno).
       float relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
       relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL * relevoMiolo);
+      // A lama da queimada é cinza molhada: a mancha do chão (chao_view)
+      // segue por cima dela, mais escura.
+      if (uQueimaChaoCaixa.z > 0.0) {
+        float relevoManchaQ = texture2D(tDetalhe, vRelevoXZ * 0.11).r;
+        relevoCorLama = comQueima(relevoCorLama, queimaDoChao(vRelevoXZ, relevoManchaQ) * vec4(vec3(0.6), 1.0), relevoManchaQ, relevoGrao);
+      }
       float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
       diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);
       // P1: o fundo da pegada é lama mais molhada e mais escura.
@@ -448,6 +455,7 @@ export function criarMaterialRelevo(
     tPegadas: UNIFORMS_PEGADAS.tPegadas,
     uPegadasOrigem: UNIFORMS_PEGADAS.uPegadasOrigem,
     uPegadasTam: UNIFORMS_PEGADAS.uPegadasTam,
+    ...UNIFORMES_QUEIMA_CHAO,
   };
 
   // Material PRÓPRIO: branco (a cor vem do patch), sem cor por vértice e sem

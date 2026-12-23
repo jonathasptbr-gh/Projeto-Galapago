@@ -53,7 +53,19 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
 
   await test.step('cruza a janela (sol baixo: a faixa nova esmaece a sombra)', async () => {
     const origem = await page.evaluate(() => JSON.stringify(window.__GALAPAGO__.janela.origem));
-    await page.evaluate(() => document.getElementById('testeSolTroca').click());
+    const comecadas = () => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.comecadas);
+    const antes = await comecadas();
+    // O sol pouco antes de se pôr (oeste) e ela andando para essa borda: a faixa nova entra entre ela e o sol.
+    await page.evaluate(() => {
+      const g = window.__GALAPAGO__;
+      const { estacao, diaDaEstacao, porDoSol } = g.tempo.estado();
+      g.tempo.pularPara({ estacao, diaDaEstacao, hora: porDoSol - 0.6 });
+      const [m, margem] = [32, 24]; // sim por metro; `MARGEM_JANELA`
+      const y = Math.max(g.corpo.pos.y, (margem + 8) * m);
+      g.corpo.cancelarRota();
+      g.corpo.pos = { x: (margem + 14) * m, y };
+      g.corpo.comandar({ acao: 'mover', alvo: { x: (margem - 4) * m, y }, pontos: [{ x: (margem - 4) * m, y }] }, g.mundo, []);
+    });
     await expect.poll(() => page.evaluate(() => JSON.stringify(window.__GALAPAGO__.janela.origem)), {
       message: 'o animal anda até a janela trocar',
       timeout: 600_000,
@@ -63,6 +75,7 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
     const trocas = () => janelas.filter((d) => d && typeof d.ms === 'number');
     await expect.poll(() => trocas().length, { timeout: 600_000 }).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas), { timeout: 600_000 }).toBe(0);
+    expect(await comecadas()).toBeGreaterThan(antes);
     await quadros(8);
     // A troca usou a janela preparada (nunca o caminho síncrono da janela inteira)
     // e o trabalho dela no quadro é curto.

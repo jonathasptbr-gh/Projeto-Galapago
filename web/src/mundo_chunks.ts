@@ -64,6 +64,7 @@ import {
   craterasDoChunk,
   criarSistemaFlora,
   entradaFloraDoChunk,
+  vegetacaoEmVolta,
   resumoDaFlora,
   type CenaFlora,
   type FloraAsset,
@@ -87,7 +88,7 @@ import {
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
-import { arbustosDoChunk, moitasDaBeira, plantasDeAbrigo, PASSO_SOMBRA_MOITA, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
+import { moitasDaBeira, plantasDeAbrigo, PASSO_SOMBRA_MOITA, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
 import { malhaSombraMoitas } from './mancha_contato_view';
 import { formasDeCaidas, type FormaCaida } from './sim/caidas';
 import { Superficie, type CopaCenario } from './sim/superficie';
@@ -107,12 +108,12 @@ import {
   type FloraChunk,
   type MargemChunk,
 } from './sim/mapa/preparo';
-import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
+import { arbustosForaDasCovas, gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import type { DadosChunks } from './prefetch_worker';
 import { pesoSoltoDoChunk, regiaoDoChunk, relevoDoChunkComRegiao } from './sim/mapa/margem_chunk';
-import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
+import { chaoDoChunk as chaoComSelos, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
   crateras,
@@ -148,6 +149,7 @@ import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './s
 import { invalidarSombra } from './sombra_cache';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
+import { MONTANHA } from './sim/mapa/montanha';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
 
@@ -1577,10 +1579,16 @@ export async function construirCenaJanela(
     const entradaFlora = entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacaoJanela);
     const vegetacaoFlora = entradaFlora.vegetacao;
     const poisDoChunk = entradaFlora.poisDoChunk;
+    const floraDaGrama = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, vegetacaoJanela), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO };
     // A altura de POIs e flora sai do relevo DO CHUNK (o mesmo em qualquer
     // janela); antes do terreno montado, do campo da janela.
-    const chaoDoChunk = (x: number, z: number): number =>
-      alturaChao(relevoChunk?.campo ?? mapaJanela.relevo, x, z, mapaJanela.semente);
+    // Com os selos também fora do campo do chunk, como no Worker (`preparo`).
+    let chaoDele: { de: ChunkRelevo; em: (x: number, z: number) => number } | null = null;
+    const chaoDoChunk = (x: number, z: number): number => {
+      if (!relevoChunk) return alturaChao(mapaJanela.relevo, x, z, mapaJanela.semente);
+      if (chaoDele?.de !== relevoChunk) chaoDele = { de: relevoChunk, em: chaoComSelos(relevoChunk) };
+      return chaoDele.em(x, z);
+    };
     /**
      * L4: a partir de qual selo os dados do Worker podem estar velhos: os que
      * ele viu (`baseSelos`) e os que o campo da janela já tem (o relevo do
@@ -1711,6 +1719,7 @@ export async function construirCenaJanela(
             alturaChao: chaoDoChunk,
             // T6: o fundo das crateras fica sem planta e com escombros.
             crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos),
+            craterasEmVolta: crateras(((relevoChunk?.campo ?? mapaJanela.relevo) as CampoEditavel | undefined)?.selos ?? []),
           });
           // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
           obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
@@ -1719,7 +1728,7 @@ export async function construirCenaJanela(
           caidas = formasDeCaidas(flora.plano.itens);
           // R14: o abrigo das plantas, como o worker faria (R14c: sem mancha).
           // R14b: e as moitas da beira (cartões da grama).
-          const arbustos = arbustosDoChunk(cx, cz, mapaJanela.semente, craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos));
+          const arbustos = arbustosForaDasCovas(cx, cz, mapaJanela.semente, craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos), mapaJanela.relevo, floraDaGrama, memo);
           abrigos = [...plantasDeAbrigo(flora.plano.itens), ...moitasDaBeira(arbustos)];
           sombraMoitas = malhaSombraMoitas(sombraDasMoitas(arbustos, chaoDoChunk));
         }
@@ -1727,6 +1736,8 @@ export async function construirCenaJanela(
         marcarEsmaecivel(flora.grupo);
         grupoChunk.add(flora.grupo);
         if (sombraMoitas) {
+          // As da mata que ficaram, para o TESTE DE GPU saber quanto da malha é delas.
+          sombraMoitas.userData.moitasMata = abrigos.filter((a) => a.mata);
           marcarEsmaecivel(sombraMoitas);
           grupoChunk.add(sombraMoitas);
         }
@@ -1740,7 +1751,7 @@ export async function construirCenaJanela(
         // T6: lote semeado antes de um selo que alcança este chunk plantaria a
         // grama no chão velho (flutuando sobre a cratera, enterrada no aterro).
         if (lote && edicoesTocamChunk(edicoesRelevo(), baseSelos ?? mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
-        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao)[0].lote;
+        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao, floraDaGrama)[0].lote;
         medicao.gramaMs += performance.now() - t;
       },
       () => {
@@ -1748,6 +1759,10 @@ export async function construirCenaJanela(
         if (!lote) return;
         grama = sistemaGrama.malhas(lote, [x0, z0]);
         grupoChunk.add(grama.grupo);
+        if (grama.pedras) {
+          marcarEsmaecivel(grama.pedras);
+          grupoChunk.add(grama.pedras);
+        }
         medicao.gramaMs += performance.now() - t;
         medicao.triangulosGrama = triangulosDoGrupo(grama.grupo);
         lote = null;
@@ -2113,7 +2128,7 @@ export async function construirCenaJanela(
 
     const floraJanela = (): CenaFlora | null => {
       if (!sistemaFlora) return null;
-      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0, galho: 0, raiz: 0, beira: 0, arbusto: 0, copa_caida: 0, urze: 0 };
+      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0, galho: 0, raiz: 0, beira: 0, arbusto: 0, copa_caida: 0, cova: 0, urze: 0 };
       let arvores = 0;
       let subBosque = 0;
       let triangulos = 0;
@@ -2405,7 +2420,7 @@ export async function construirCenaJanela(
       ([cx, cz]) => !cache.has(chaveDe(cx, cz))
     );
     // Com o campo da janela (T6: já editado), a grama planta no chão de verdade.
-    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo, estiloChao);
+    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo, estiloChao, { vegetacao: dadosVegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO });
     novoMapa.edicoesGrama = (novoMapa.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
     const prep = criarConteudo(novoMapa, novoMundo, { vegetacao: dadosVegetacao, gramaChunks });
     while (!prep.passo(Infinity)) {
@@ -2443,6 +2458,12 @@ export async function construirCenaJanela(
         alvo.add(casca);
         soltar.push(() => casca.geometry.dispose());
       }
+    }
+    if (MONTANHA.ligada) for (const alvo of [grupo, vestido]) {
+      const pedras = sistemaGrama.pedrasDeAquecer();
+      if (alvo === vestido) marcarEsmaecivel(pedras.grupo);
+      alvo.add(pedras.grupo);
+      soltar.push(pedras.soltar);
     }
     conteudo.add(grupo);
     esmaecer.entrar([vestido, chunksGrupo], performance.now());

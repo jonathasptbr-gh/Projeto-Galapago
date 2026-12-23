@@ -44,6 +44,8 @@ import { CURVA_FATOR, curvarPonto, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
+import { ancoraNaAntiga, nomeDaAntigaInteira } from './arvore_antiga';
+import { ARVORE_CAIDA, MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, medirDeitada, nomeDaRecenteInteira, trisDaTouceira, troncoDaCaida, troncoDaRecente, vetorNoMundo, type CopaNoChao, type MedidaDeitada, type RecenteNoChao } from './arvore_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { arbustoMiudoDaCelula, BLOCO_F2, ESCALA_MIUDO, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
@@ -78,11 +80,13 @@ export interface MalhaPlano {
   peR?: number;
   /** T2b: altura do encaixe da copa (`sim/tronco_grosso.encaixeDaMalha`), nos troncos. */
   encY?: number;
+  /** RT5b: a copa da árvore deitada vista de cima (`sim/arvore_deitada.copaNoChao`), nos troncos. */
+  caida?: CopaNoChao;
 }
 
 /** Resumo do asset para o Worker: nome → triângulos, faixa de altura e pé do tronco. */
 export interface ResumoFlora {
-  meshes: Record<string, { tri: number; y0?: number; y1?: number; peY?: number; peR?: number; encY?: number }>;
+  meshes: Record<string, { tri: number; y0?: number; y1?: number; peY?: number; peR?: number; encY?: number; caida?: CopaNoChao }>;
   ancoras?: Record<string, readonly (readonly number[])[]>;
 }
 
@@ -91,15 +95,36 @@ export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
   for (const nome of Object.keys(asset.meshes)) {
     const m = asset.meshes[nome];
     const faixa = faixaYDaMalha(m);
+    const caida = copaCaidaDoTronco(asset, nome);
     const pe = /^Troncos_(?!caidos)[A-Za-z]+_\d+$/.test(nome) ? peDoTronco(m) : null;
     meshes[nome] = {
       tri: m.tri ?? (m.c ? m.c.length / 3 : 0),
       ...(faixa ? { y0: faixa[0], y1: faixa[1] } : {}),
       ...(pe ? { peY: pe.altura, peR: pe.raio } : {}),
       ...(pe && encaixeDoTronco(m) !== null ? { encY: encaixeDoTronco(m)! } : {}),
+      ...(caida ? { caida } : {}),
     };
   }
   return { meshes, ...(asset.ancoras ? { ancoras: { ...asset.ancoras } } : {}) };
+}
+
+/** R37: a medida da árvore deitada, pelo tronco e pela copa da espécie; `null` sem os vértices (o Worker só tem o resumo). */
+export function medidaDaCaida(asset: AssetPlanoFlora, tronco: string): MedidaDeitada | null {
+  const v = asset.meshes[tronco]?.v, faixa = faixaYDaMalha(asset.meshes[tronco.replace('Troncos_', 'Folhas_')]);
+  return v && v.length >= 9 && faixa ? medirDeitada({ v }, { y0: faixa[0], y1: faixa[1] }) : null;
+}
+
+const copasMedidas = new WeakMap<object, CopaNoChao | null>();
+/** RT5b: a copa deitada da espécie vista de cima (do resumo, ou medida no tronco uma vez). */
+export function copaCaidaDoTronco(asset: AssetPlanoFlora, tronco: string): CopaNoChao | null {
+  const m = asset.meshes[tronco] as MalhaPlano | undefined;
+  if (!m || !/^Troncos_(?!caidos)[A-Za-z]+_\d+$/.test(tronco)) return null;
+  if (m.caida) return m.caida;
+  const memo = copasMedidas.get(m);
+  if (memo !== undefined) return memo;
+  const medida = medidaDaCaida(asset, tronco), c = medida && copaNoChao(medida);
+  copasMedidas.set(m, c);
+  return c;
 }
 
 const pesMedidos = new WeakMap<object, { altura: number; raio: number } | null>();
@@ -153,7 +178,7 @@ export function faixaYDaMalha(m: MalhaPlano | undefined): [number, number] | nul
 export type EspecieFlora = 'mata' | 'tilia' | 'betula' | 'arvoreta' | 'salgueiro' | EspecieF1;
 
 /** `arbusto`: as moitas e plantas de chão da F2 (item 3, `sim/flora_f2`). */
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto' | 'copa_caida' | 'urze';
+export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto' | 'copa_caida' | 'cova' | 'urze';
 
 /**
  * AC18: todos os tipos, em tempo de execução. O aquecimento dos programas da
@@ -161,7 +186,7 @@ export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha'
  * pedem. Tipo novo no `TipoFlora` sem entrar aqui não compila (abaixo).
  */
 export const TIPOS_FLORA = [
-  'tronco', 'copa', 'samambaia', 'sub_bosque', 'rocha', 'tronco_caido', 'galho', 'raiz', 'beira', 'arbusto', 'copa_caida', 'urze',
+  'tronco', 'copa', 'samambaia', 'sub_bosque', 'rocha', 'tronco_caido', 'galho', 'raiz', 'beira', 'arbusto', 'copa_caida', 'cova', 'urze',
 ] as const satisfies readonly TipoFlora[];
 const TIPOS_FLORA_COMPLETO: [Exclude<TipoFlora, (typeof TIPOS_FLORA)[number]>] extends [never] ? true : never = true;
 void TIPOS_FLORA_COMPLETO;
@@ -197,6 +222,11 @@ export interface ItemFlora {
    */
   inclina?: [number, number, number];
   /**
+   * R37: o mesmo que `inclina`, só no desenho (`sim/arvore_deitada.assentar`):
+   * o contato, a ponte e a água seguem lendo a caída deitada no plano.
+   */
+  assenta?: [number, number, number];
+  /**
    * L5 (B10): a árvore da beira não tomba rígida, se CURVA para a água —
    * `[dx, dz, ângulo, encaixe]` no espaço da malha (`sim/curva_arvore`),
    * aplicado no shader. T2b: na copa o encaixe vem negativo (ela só
@@ -205,6 +235,8 @@ export interface ItemFlora {
   curva?: [number, number, number, number];
   /** R6: o tronco caído é recente (com o torrão e a copa deitada, item `copa_caida` à parte) ou antigo. */
   caida?: TipoCaida;
+  /** RT5b: a copa deitada da espécie vista de cima, para o abrigo (`sim/caidas`). */
+  copaVista?: CopaNoChao;
   /** FL1: planta da camada a mais do chão da mata (`sim/chao_mata`); fica no fim do grupo da malha. */
   fl1?: boolean;
   /** R27: a moita pequena e solta (`flora_f2.arbustoMiudoDaCelula`), fora da colônia. */
@@ -386,6 +418,14 @@ export function malhaDaCopaCaida(
   return nomeDaCopaCaida(forma, copa);
 }
 
+/** RT5b: a caída antiga com o tronco da árvore mais perto; a de desenho próprio, ou sem espécie no asset, fica como é. */
+function antigaDaEspecie(malha: string, x: number, z: number, arvores: readonly ArvoreMapa[], bioma: string, asset: AssetPlanoFlora): string {
+  if (!ARVORE_CAIDA.nova) return malha;
+  const { copa } = lerNomeDaCopaCaida(malhaDaCopaCaida(x, z, arvores, bioma, asset));
+  const nome = copa ? nomeDaAntigaInteira(malha, copa) : malha, tronco = troncoDaCaida(nome);
+  return tronco && asset.meshes[tronco] ? nome : malha;
+}
+
 /**
  * B49: a caída do chão com a malha, a posição, o giro e a escala dados
  * deitaria sobre água ou vala (a mesma regra de `ponteDeCaidas`, nos pontos
@@ -470,6 +510,8 @@ export interface OpcoesPlanoFlora {
    * nascem pedras pequenas de escombro (a terra vem dos pesos do chão).
    */
   crateras?: readonly EdicaoRelevo[];
+  /** Todas as crateras que `alturaChao` traz, também as de fora do chunk: a árvore caída deita no chão de antes delas. Ausente: `crateras`. */
+  craterasEmVolta?: readonly EdicaoRelevo[];
   /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
   margemViva?: boolean;
   /**
@@ -659,6 +701,111 @@ function dentroDePoi(pois: VegetacaoMapa['pois'], x: number, z: number): boolean
   return false;
 }
 
+/** Distância mínima (u) da moita à linha d'água (o raio da copa dela). */
+const SUB_LONGE_AGUA = 0.4;
+
+const celulasComArvore = (vegetacao: VegetacaoMapa): Set<string> =>
+  new Set(vegetacao.arvores.map((a) => `${Math.floor(a.x)},${Math.floor(a.z)}`));
+
+/** A célula recebe sub-bosque: seca, de bioma vegetado, sem árvore e fora de POI. */
+function celulaDoSubBosque(
+  mapa: MapaGerado, vegetacao: VegetacaoMapa, comArvore: ReadonlySet<string>, lx: number, lz: number,
+): { nivel: number; bioma: string } | null {
+  const nivel = mapa.alturas?.[lz]?.[lx];
+  if (!Number.isFinite(nivel) || (nivel as number) <= 0) return null;
+  if (mapa.celulas?.[lz]?.[lx] === '~') return null;
+  const bioma = mapa.biomas?.[lz]?.[lx];
+  // G2: margem e pântano também têm chão vegetado (sub-bosque de margem).
+  if (bioma !== 'floresta' && bioma !== 'planicie' && bioma !== 'margem' && bioma !== 'pantano') return null;
+  const wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
+  if (comArvore.has(`${wx},${wz}`) || dentroDePoi(vegetacao.pois, wx + 0.5, wz + 0.5)) return null;
+  return { nivel: nivel as number, bioma };
+}
+
+/** O que decide o lugar de uma planta de chão além do sorteio da célula. */
+interface LugarDoChao {
+  semente: number;
+  pois: VegetacaoMapa['pois'];
+  crs: readonly EdicaoRelevo[];
+  /** O chão sem as crateras (a caída não vira ponte por causa delas). */
+  chaoDeAntes?: (x: number, z: number) => number;
+  noParedao: (x: number, z: number) => boolean;
+}
+
+/** Onde a planta de chão da célula fica (posição, giro e escala), ou `null` se o ponto não a aceita. */
+function lugarNoChao(
+  spec: SpecSubBosque, malha: string, wx: number, wz: number, em: LugarDoChao,
+): { x: number; z: number; giro: number; escala: number; ponte: boolean } | null {
+  const comSemente = Number.isFinite(em.semente);
+  let sorteioEscala = hash2(wx, wz, SAL_SUB_ESCALA);
+  if (spec.tipo === 'tronco_caido' || spec.tipo === 'galho') {
+    // T1: o caído do bosque velho é maior (mesma idade que puxa o porte).
+    sorteioEscala = 0.5 * sorteioEscala + 0.5 * idadeDoBosque(wx, wz, em.semente);
+  }
+  const escala = (ESCALA_CAIDO[formaDaCaida(malha)] ?? 1) * (spec.escalaMin + sorteioEscala * (spec.escalaMax - spec.escalaMin));
+  const x = wx + 0.15 + hash2(wx, wz, SAL_SUB_X) * 0.7;
+  const z = wz + 0.15 + hash2(wx, wz, SAL_SUB_Z) * 0.7;
+  // O jitter pode encostar na clareira mesmo com o CENTRO da célula fora: o
+  // teste final é na posição da planta, não na célula.
+  if (dentroDePoi(em.pois, x, z)) return null;
+  if (em.crs.length && fundoDeCratera(em.crs, x, z)) return null;
+  // Chão da beira: a célula seca pode ter a posição sorteada dentro do
+  // contorno real da água (ou rente a ele) — a moita lia como tufo no rio.
+  if (comSemente && aguaComBordaEm(x, z, em.semente).borda > -SUB_LONGE_AGUA) return null;
+  if (em.noParedao(x, z)) return null;
+  const giro = hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2;
+  // B49: a caída que deitaria sobre água ou vala (seria ponte) é rara.
+  const ponte = spec.tipo === 'tronco_caido' && comSemente && caidaSeriaPonte(malha, x, z, giro, escala, em.semente, em.chaoDeAntes);
+  return ponte && !ponteFica(wx, wz) ? null : { x, z, giro, escala, ponte };
+}
+
+/** MA3: a fração do sub-bosque que fica na célula (1 fora da montanha): a mesma no plano da flora e na cova que a grama abre. */
+const folhaNoSubBosque = (wx: number, wz: number, semente: number): number => (Number.isFinite(semente) ? folhaLargaNoAlto(wx, wz, semente) : 1);
+
+/**
+ * R36: as caídas recentes de uma região, pela mesma regra de `planejarFlora`:
+ * a grama abre a cova e planta a touceira onde a flora vai desenhar a árvore.
+ */
+export function recentesDaRegiao(
+  mapa: MapaGerado, vegetacao: VegetacaoMapa, densidadeSub: number,
+  chao: (x: number, z: number) => number, crs: readonly EdicaoRelevo[],
+): RecenteNoChao[] {
+  const spec = SUB_BOSQUE.find((s) => s.tipo === 'tronco_caido')!;
+  const comArvore = celulasComArvore(vegetacao);
+  const chaoDeAntes = semCrateras(chao, crs);
+  const em: LugarDoChao = {
+    semente: mapa.semente, pois: vegetacao.pois, crs, chaoDeAntes,
+    noParedao: (x, z) => paredaoEm(x, z, mapa.semente, chao),
+  };
+  const out: RecenteNoChao[] = [];
+  for (let lz = 1; lz < mapa.altura - 1; lz++) {
+    for (let lx = 1; lx < mapa.largura - 1; lx++) {
+      const wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
+      if (!caidaRecente(wx, wz) || hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * folhaNoSubBosque(wx, wz, mapa.semente)) continue;
+      if (!celulaDoSubBosque(mapa, vegetacao, comArvore, lx, lz)) continue;
+      const lugar = lugarNoChao(spec, MALHA_RECENTE, wx, wz, em);
+      if (!lugar) continue;
+      const { x, z, giro, escala, ponte } = lugar;
+      out.push({
+        x, y: chao(x, z) - 0.02, z, giro, escala,
+        assenta: ponte ? null : assentar(x, z, giro, escala, chaoDeAntes),
+        cova: covaDaCaida(x, z, giro, escala, chao, bordaDaAgua(mapa.semente)),
+      });
+    }
+  }
+  return out;
+}
+
+const bordaDaAgua = (semente: number) => (x: number, z: number): number =>
+  (Number.isFinite(semente) ? aguaComBordaEm(x, z, semente).borda : -Infinity);
+
+/** O chão como era antes das crateras do jogador. */
+const semCrateras = (chao: (x: number, z: number) => number, crs: readonly EdicaoRelevo[]): ((x: number, z: number) => number) =>
+  (crs.length ? (x, z) => chao(x, z) - deltaEm(crs, x, z) : chao);
+
+/** MA1 e RT8: nenhuma planta de chão na parede da montanha nem na do barranco. */
+const paredaoEm = (x: number, z: number, semente: number, chao?: (x: number, z: number) => number): boolean =>
+  (MONTANHA.ligada || RELEVO_NOVO.ligada) && !!chao && Number.isFinite(semente) && encostaSemPlanta(x, z, semente, chao);
 /**
  * Lista de instâncias da flora para uma janela. Puro: mesma entrada (mapa,
  * vegetação, asset), mesma saída; sem WebGL, sem `Math.random`.
@@ -693,6 +840,7 @@ export function planejarFlora(
     beira: 0,
     arbusto: 0,
     copa_caida: 0,
+    cova: 0,
     urze: 0,
   };
   const usadas = new Set<string>();
@@ -701,10 +849,10 @@ export function planejarFlora(
   const variantesPorEspecie = new Map<EspecieFlora, number[]>();
   for (const especie of ESPECIES) variantesPorEspecie.set(especie, variantesDaEspecie(asset, especie));
 
-  const crs = opcoes.crateras ?? [];
+  const crs = opcoes.crateras ?? [], crsEmVolta = opcoes.craterasEmVolta ?? crs;
   // O chão sem as crateras: o vão que uma delas abre sob a ponta de um tronco caído não o tira do lugar.
   const chaoEditado = opcoes.alturaChao;
-  const chaoDeAntes = chaoEditado && crs.length ? (x: number, z: number): number => chaoEditado(x, z) - deltaEm(crs, x, z) : chaoEditado;
+  const chaoDeAntes = chaoEditado && semCrateras(chaoEditado, crsEmVolta);
   // R6: beira de mata (árvore inclinada, raízes, troncos caídos na curva de fora).
   const beiraDeMata = opcoes.margemViva !== false && Number.isFinite(mapa.semente);
   const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, mapa.semente);
@@ -809,20 +957,16 @@ export function planejarFlora(
   for (const f of cogumelosDasArvores) f();
 
   // --- sub-bosque -----------------------------------------------------------
-  /** Distância mínima (u) da moita à linha d'água (o raio da copa dela). */
-  const SUB_LONGE_AGUA = 0.4;
-  const celulasDeArvore = new Set<string>();
-  for (const a of vegetacao.arvores) {
-    celulasDeArvore.add(`${Math.floor(a.x)},${Math.floor(a.z)}`);
-  }
+  const celulasDeArvore = celulasComArvore(vegetacao);
   const malhasSub = new Map<TipoFlora, string[]>();
   for (const spec of SUB_BOSQUE) malhasSub.set(spec.tipo, malhasDoPrefixo(asset, spec.prefixo));
 
   let subBosque = 0;
   const margem = 1;
-  /** MA1 e RT8: nenhuma planta de chão na parede da montanha nem na do barranco. */
-  const noParedao = (x: number, z: number): boolean => (MONTANHA.ligada || RELEVO_NOVO.ligada) && !!opcoes.alturaChao && Number.isFinite(mapa.semente)
-    && encostaSemPlanta(x, z, mapa.semente, opcoes.alturaChao);
+  const noParedao = (x: number, z: number): boolean => paredaoEm(x, z, mapa.semente, opcoes.alturaChao);
+  const noChao: LugarDoChao = { semente: mapa.semente, pois: vegetacao.pois, crs, chaoDeAntes, noParedao };
+  const naCova = ARVORE_CAIDA.nova && opcoes.alturaChao && asset.meshes[MALHA_RECENTE]
+    ? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, crsEmVolta)).tira : null;
   /** MA3: na montanha a moita pega onde há grama, e só de vez em quando na pedra. */
   const semSolo = (x: number, z: number, sorte: number): boolean => {
     if (!MONTANHA.ligada || !opcoes.alturaChao) return false;
@@ -831,19 +975,13 @@ export function planejarFlora(
   };
   for (let lz = margem; lz < mapa.altura - margem; lz++) {
     for (let lx = margem; lx < mapa.largura - margem; lx++) {
-      const nivel = mapa.alturas?.[lz]?.[lx];
-      if (!Number.isFinite(nivel) || (nivel as number) <= 0) continue;
-      const celula = mapa.celulas?.[lz]?.[lx];
-      if (celula === '~') continue;
-      const bioma = mapa.biomas?.[lz]?.[lx];
-      // G2: margem e pântano também têm chão vegetado (sub-bosque de margem).
-      if (bioma !== 'floresta' && bioma !== 'planicie' && bioma !== 'margem' && bioma !== 'pantano') continue;
       const wx = mapa.origem[0] + lx;
       const wz = mapa.origem[1] + lz;
-      if (celulasDeArvore.has(`${wx},${wz}`)) continue;
-      if (dentroDePoi(vegetacao.pois, wx + 0.5, wz + 0.5)) continue;
+      const celula = celulaDoSubBosque(mapa, vegetacao, celulasDeArvore, lx, lz);
+      if (!celula) continue;
+      const { nivel, bioma } = celula;
 
-      const folhaLarga = Number.isFinite(mapa.semente) ? folhaLargaNoAlto(wx, wz, mapa.semente) : 1;
+      const folhaLarga = folhaNoSubBosque(wx, wz, mapa.semente);
       for (const spec of SUB_BOSQUE) {
         if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * (spec.tipo === 'rocha' ? 1 : folhaLarga)) continue;
         const lista = malhasSub.get(spec.tipo) ?? [];
@@ -858,28 +996,15 @@ export function planejarFlora(
         // B49b: a copa deitada é a copa em pé da espécie, que o jogo deita (`sim/copa_deitada`);
         // sem ela no asset, a caída fica antiga.
         const recente = !!copaCaida && !!lerNomeDaCopaCaida(copaCaida).copa;
-        if (recente) malha = MALHA_RECENTE;
-        let sorteioEscala = hash2(wx, wz, SAL_SUB_ESCALA);
-        if (spec.tipo === 'tronco_caido' || spec.tipo === 'galho') {
-          // T1: o caído do bosque velho é maior (mesma idade que puxa o porte).
-          sorteioEscala = 0.5 * sorteioEscala + 0.5 * idadeDoBosque(wx, wz, mapa.semente);
-        }
-        const escala = (ESCALA_CAIDO[malha] ?? 1) * (spec.escalaMin + sorteioEscala * (spec.escalaMax - spec.escalaMin));
-        const x = wx + 0.15 + hash2(wx, wz, SAL_SUB_X) * 0.7;
-        const z = wz + 0.15 + hash2(wx, wz, SAL_SUB_Z) * 0.7;
-        // O jitter pode encostar na clareira mesmo com o CENTRO da célula
-        // fora: o teste final é na posição da planta, não na célula.
-        if (dentroDePoi(vegetacao.pois, x, z)) continue;
-        if (crs.length && fundoDeCratera(crs, x, z)) continue;
-        // Chão da beira (2026-12-13): a célula seca pode ter a posição
-        // sorteada dentro do contorno real da água (ou rente a ele) — a moita
-        // lia como tufo plantado no rio.
-        if (Number.isFinite(mapa.semente) && aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA) continue;
-        if (noParedao(x, z)) continue;
-        const giro = hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2;
-        // B49: a caída que deitaria sobre água ou vala (seria ponte) é rara.
-        if (spec.tipo === 'tronco_caido' && !ponteFica(wx, wz) && Number.isFinite(mapa.semente)
-          && caidaSeriaPonte(malha, x, z, giro, escala, mapa.semente, chaoDeAntes)) continue;
+        if (recente) malha = ARVORE_CAIDA.nova ? nomeDaRecenteInteira(lerNomeDaCopaCaida(copaCaida).copa!) : MALHA_RECENTE;
+        else if (spec.tipo === 'tronco_caido') malha = antigaDaEspecie(malha, wx + 0.5, wz + 0.5, vegetacao.arvores, bioma, asset);
+        const lugar = lugarNoChao(spec, malha, wx, wz, noChao);
+        if (!lugar) continue;
+        const { x, z, giro, escala } = lugar;
+        // R36: a planta saiu com a terra (o abrigo dela também); pedra e tronco ficam, que são contato.
+        if ((spec.tipo === 'samambaia' || spec.tipo === 'sub_bosque') && naCova?.(x, z, 0)) continue;
+        const assenta = recente && ARVORE_CAIDA.nova && !lugar.ponte && chaoDeAntes ? assentar(x, z, giro, escala, chaoDeAntes) : null;
+        const tronco = troncoDaRecente(malha), copaVista = tronco ? copaCaidaDoTronco(asset, tronco) : null;
         itens.push({
           tipo: spec.tipo,
           malha,
@@ -890,17 +1015,26 @@ export function planejarFlora(
           escala: [escala, escala, escala],
           cor: 0.82 + hash2(wx, wz, SAL_SUB_COR) * 0.18,
           sombra: spec.sombra,
+          ...(assenta ? { assenta } : {}),
           ...(spec.tipo === 'tronco_caido' ? { caida: recente ? 'recente' as const : 'antiga' as const } : {}),
+          ...(copaVista ? { copaVista } : {}),
         });
         // F2: o cogumelo-ostra na casca do tronco caído (âncoras da malha).
-        const ancorasCaido = spec.tipo === 'tronco_caido' ? asset.ancoras?.[malha] : undefined;
+        // R37: na recente inteira, só as do tronco à vista (além delas é a copa).
+        const ancorasMalha = spec.tipo === 'tronco_caido' ? asset.ancoras?.[formaDaCaida(malha)] : undefined;
+        const ancorasCaido = tronco ? ancorasMalha?.filter((a) => a[0] > 0.6 && a[0] < 2.6)
+          : troncoDaCaida(malha) ? ancorasMalha?.map((a) => ancoraNaAntiga(formaDaCaida(malha), a)) : ancorasMalha;
         const ostra = ancorasCaido?.length ? cogumelosDoCaido(x, z) : null;
         if (ostra && ancorasCaido) {
           const [c, n] = ostra;
           const k0 = Math.floor(hash2(wx, wz, SAL_SUB_VARIANTE + 9) * ancorasCaido.length);
           const sub = Array.from({ length: Math.min(n, ancorasCaido.length) }, (_, k) => ancorasCaido[(k0 + k) % ancorasCaido.length]);
           const it = itens[itens.length - 1];
-          pontosDoFruto({ especie: c.chave, ancoras: sub, x, y: it.y, z, giro: it.giro, escala: it.escala, parado: true }, opcoes.alturaChao ?? (() => it.y), null, frutos);
+          // No tronco que acompanha a encosta, a âncora leva o assento junto.
+          const lugarDaOstra = assenta
+            ? { ancoras: sub.map((a) => vetorNoMundo([a[0], a[1], a[2]], it.giro, escala, assenta)), giro: 0, escala: [1, 1, 1] as const }
+            : { ancoras: sub, giro: it.giro, escala: it.escala };
+          pontosDoFruto({ especie: c.chave, ...lugarDaOstra, x, y: it.y, z, parado: true }, opcoes.alturaChao ?? (() => it.y), null, frutos);
         }
         usadas.add(malha);
         contagens[spec.tipo]++;
@@ -910,15 +1044,28 @@ export function planejarFlora(
           // no chão sob o centro dela (`RECENTE.centroCopa` ao longo do +X).
           const it = itens[itens.length - 1];
           const d = RECENTE.centroCopa * escala;
-          const cx = x + Math.cos(it.giro) * d, cz = z - Math.sin(it.giro) * d;
+          // R37: na inteira, a copa anda com o tronco: a mesma matriz, no meio dela.
+          const meio = ARVORE_CAIDA.nova ? vetorNoMundo([RECENTE.centroCopa, 0, 0], it.giro, escala, assenta) : null;
+          const cx = meio ? x + meio[0] : x + Math.cos(it.giro) * d, cz = meio ? z + meio[2] : z - Math.sin(it.giro) * d;
           itens.push({
+            ...(assenta ? { assenta } : {}),
             tipo: 'copa_caida', malha: copaCaida, x: cx,
-            y: (opcoes.alturaChao ? opcoes.alturaChao(cx, cz) : it.y) - 0.02, z: cz,
+            y: meio ? it.y + meio[1] : (opcoes.alturaChao ? opcoes.alturaChao(cx, cz) : it.y) - 0.02, z: cz,
             giro: it.giro, escala: [escala, escala, escala],
             cor: 0.9 + hash2(wx, wz, SAL_SUB_COR + 1) * 0.1, sombra: false,
           });
           usadas.add(copaCaida);
           contagens.copa_caida++;
+          // R36: a cova de onde ela saiu.
+          const cova = ARVORE_CAIDA.nova && opcoes.alturaChao ? covaDaCaida(x, z, giro, escala, opcoes.alturaChao, bordaDaAgua(mapa.semente)) : null;
+          if (cova) {
+            itens.push({
+              tipo: 'cova', malha: MALHA_COVA, x: cova.x, y: cova.y, z: cova.z, giro, escala: [escala, escala, escala],
+              cor: it.cor, sombra: false, ...(cova.assenta ? { assenta: cova.assenta } : {}),
+            });
+            usadas.add(MALHA_COVA);
+            contagens.cova++;
+          }
         }
       }
     }
@@ -949,7 +1096,7 @@ export function planejarFlora(
         const qx = wx * 7 + 3, qz = wz * 7 + 5;
         const x = wx + 0.15 + hash2(qx, qz, SAL_SUB_X) * 0.7;
         const z = wz + 0.15 + hash2(qx, qz, SAL_SUB_Z) * 0.7;
-        if (dentroDePoi(vegetacao.pois, x, z)) continue;
+        if (dentroDePoi(vegetacao.pois, x, z) || naCova?.(x, z, 0)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
         if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2))) continue;
@@ -1064,7 +1211,7 @@ export function planejarFlora(
           }
           const x = wx + 0.08 + hash2(qx, qz, SAL_FL1 + 6) * 0.84;
           const z = wz + 0.08 + hash2(qx, qz, SAL_FL1 + 7) * 0.84;
-          if (dentroDePoi(vegetacao.pois, x, z)) continue;
+          if (dentroDePoi(vegetacao.pois, x, z) || naCova?.(x, z, 0)) continue;
           if (crs.length && fundoDeCratera(crs, x, z)) continue;
           if (aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(x, z)) continue;
           const sy = s * (ALTURA_EXTRA[0] + hash2(qx, qz, SAL_FL1 + 8) * (ALTURA_EXTRA[1] - ALTURA_EXTRA[0]));
@@ -1216,12 +1363,13 @@ export function planejarFlora(
       for (const t of troncosNaCurva(x0, z0, x1, z1, mapa.semente, bordaEm, (x, z) => margemVivaDoRelevo(x, z, mapa.semente), chaoT)) {
         if (crs.length && fundoDeCratera(crs, t.x, t.z)) continue;
         const qx = Math.floor(t.x * 16), qz = Math.floor(t.z * 16);
-        const malha = varianteNoBloco(caidos, Math.floor(t.x), Math.floor(t.z), VARIANTES_POR_BLOCO.tronco_caido);
+        const forma = varianteNoBloco(caidos, Math.floor(t.x), Math.floor(t.z), VARIANTES_POR_BLOCO.tronco_caido);
+        const malha = antigaDaEspecie(forma, t.x, t.z, vegetacao.arvores, 'margem', asset);
         // T1: a medida da versão (`ESCALA_CAIDO`); a ponta (a ~80% do
         // comprimento dela) desce até um pouco abaixo do nível do rio.
-        const escala = t.escala * (ESCALA_CAIDO[malha] ?? 1);
+        const escala = t.escala * (ESCALA_CAIDO[forma] ?? 1);
         const queda = chaoT(t.x, t.z) - (t.nivel - 0.12);
-        const angulo = Math.max(0.03, Math.min(0.35, Math.atan2(queda, 0.8 * (COMPRIMENTO_CAIDO[malha] ?? 3.7) * escala)));
+        const angulo = Math.max(0.03, Math.min(0.35, Math.atan2(queda, 0.8 * (COMPRIMENTO_CAIDO[forma] ?? 3.7) * escala)));
         itens.push({
           tipo: 'tronco_caido', malha, x: t.x, y: chaoT(t.x, t.z) - 0.1, z: t.z,
           // O +X da malha aponta para dentro do rio.
@@ -1275,9 +1423,13 @@ export function planejarFlora(
   const malhas = [...usadas].sort();
   let triangulos = 0;
   for (const item of itens) {
-    // B49b: a copa deitada conta a copa em pé da espécie (a malha que o jogo deita).
+    // B49b: a copa deitada conta a copa em pé da espécie (a malha que o jogo deita);
+    // a antiga da espécie, por estimativa, a malha de antes da forma dela.
     const nomes = item.tipo === 'copa_caida' ? lerNomeDaCopaCaida(item.malha) : null;
-    const malha = asset.meshes[nomes?.copa ?? item.malha];
+    const tronco = item.tipo === 'tronco_caido' ? troncoDaRecente(item.malha) : null;
+    const malha = asset.meshes[nomes?.copa ?? tronco ?? formaDaCaida(item.malha)];
+    if (tronco) triangulos += trisDaTouceira();
+    if (item.tipo === 'cova') triangulos += malhaDaCova().tri;
     triangulos += malha?.tri ?? (malha?.c ? malha.c.length / 3 : 0);
   }
 
@@ -1415,8 +1567,9 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
     const lista = fl1 ? [...todos.filter((it) => !it.fl1), ...todos.filter((it) => it.fl1)] : todos;
     grupos.push({ malha: lista[0].malha, tipo: lista[0].tipo, sombra: lista[0].sombra, inicio: k, quantidade: lista.length, ...(fl1 ? { fl1 } : {}) });
     for (const item of lista) {
-      if (item.inclina) {
-        const [a, dx, dz] = item.inclina;
+      const pende = item.inclina ?? item.assenta;
+      if (pende) {
+        const [a, dx, dz] = pende;
         comporInclinado(matrizes, k, item.x, item.y, item.z, item.giro, a, dx, dz, item.escala[0], item.escala[1], item.escala[2]);
       } else {
         comporGiroY(matrizes, k, item.x, item.y, item.z, item.giro, item.escala[0], item.escala[1], item.escala[2]);
@@ -1472,6 +1625,14 @@ export function entradaFloraDoChunk(
       p.z - p.raio <= z0 + tamanho + 1,
   );
   return { vegetacao: { arvores, pois: poisPerto }, poisDoChunk };
+}
+
+/** R36: o recorte da vegetação que `recentesDaRegiao` lê para a grama de um chunk (a touceira do vizinho entra nele). */
+export function vegetacaoEmVolta(cx: number, cz: number, tamanho: number, vegetacao: VegetacaoMapa, folga = 6): VegetacaoMapa {
+  const perto = (p: { x: number; z: number }, r: number): boolean =>
+    p.x + r >= cx * tamanho - folga && p.x - r <= (cx + 1) * tamanho + folga
+    && p.z + r >= cz * tamanho - folga && p.z - r <= (cz + 1) * tamanho + folga;
+  return { arvores: vegetacao.arvores.filter((a) => perto(a, 0)), pois: vegetacao.pois.filter((p) => perto(p, p.raio)) };
 }
 
 /** T6: as crateras que tocam o chunk (o fundo fica sem planta e com escombros). */

@@ -8,8 +8,10 @@ import type { Fogo } from './sim/fogo';
  * o vértice não lê a textura. A densidade da grama não muda.
  */
 
-/** O que sobra de altura no capim queimado: fica abaixo do quadrado do chão (`fogo_view`). */
+/** O que sobra de altura no capim queimado. */
 const TOCO = 0.06;
+/** Quanto a raiz do capim todo queimado desce (altura local): o toco some no chão, e o carpete não pinta de verde a mancha (`queima_chao`). */
+const AFUNDA = 0.08;
 
 const vazia = (): THREE.DataTexture => {
   const t = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat, THREE.UnsignedByteType);
@@ -23,7 +25,10 @@ export const UNIFORMES_QUEIMA = {
   uQueimaCaixa: { value: new THREE.Vector4() },
 };
 
-/** `sobraDaQueima(p)`: a fração da altura que a planta de base `p` (xz de mundo) tem. */
+/**
+ * `sobraDaQueima(p)`: a fração da altura que a planta de base `p` (xz de mundo)
+ * tem; `afundaNaQueima(sobra)`: quanto a lâmina e o cartão descem com ela.
+ */
 export const GLSL_QUEIMA = `uniform sampler2D tQueima;
 uniform vec4 uQueimaCaixa;
 float sobraDaQueima(vec2 p) {
@@ -32,6 +37,7 @@ float sobraDaQueima(vec2 p) {
   if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return 1.0;
   return 1.0 - ${(1 - TOCO).toFixed(3)} * texture2D(tQueima, q).r;
 }
+float afundaNaQueima(float sobra) { return ${(AFUNDA / (1 - TOCO)).toFixed(4)} * (1.0 - sobra); }
 `;
 
 /** As células com valor na textura. */

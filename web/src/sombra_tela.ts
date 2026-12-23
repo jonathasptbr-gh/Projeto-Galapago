@@ -6,7 +6,7 @@ import { encaixarSombraNoTexel } from './sombra_encaixe';
 import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
 import { estadoSombraSimples, geometriaDaSombraSimples } from './copa_sombra_simples';
 import {
-  AJUSTE_CACHE,
+  ATRASO_MAX_PX,
   Assinatura,
   FAIXA_MAX_PARTE,
   FOLGA_CACHE,
@@ -1148,7 +1148,6 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     parametrosDaSombra(sol, camera, _parametros);
     if (_parametros.length !== cache.parametros.length) return 'parametros';
     for (let i = 0; i < _parametros.length; i++) if (_parametros[i] !== cache.parametros[i]) return 'parametros';
-    if (estadoCacheSombra.seguidos >= AJUSTE_CACHE.remendosMax) return 'teto';
     if (vigiadosMudaram()) return 'uniforme';
     // O sol baixo já sai antes, em `semCache` ('solBaixo').
     if (pedidosSombra.objetos.length !== 0 && produtorNaRegiao()) return 'produtor';
@@ -1175,7 +1174,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     estadoCacheSombra.hSol = h;
     estadoCacheSombra.pxPorU = pxU;
     const atraso = h > 0 ? andarDaSombra(cache.dir, _dir, h) * pxU : 0;
-    if (!(atraso <= AJUSTE_CACHE.atrasoMaxPx)) return 'sol';
+    if (!(atraso <= ATRASO_MAX_PX)) return 'sol';
     const yAlto = Math.max(conf.topoTodos, topoDin) + MARGEM;
     if (cache.mundo) {
       const m = planoDoMundo(camera, sol, corte.yChao, yAlto);
@@ -1221,7 +1220,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (solAnterior.lengthSq() > 0 && estadoCacheSombra.hSol > 0) {
       const passo = andarDaSombra(solAnterior, _dir, estadoCacheSombra.hSol) * pxDaCena(camera);
       estadoCacheSombra.passoSolPx = passo;
-      rapido = passo > AJUSTE_CACHE.atrasoMaxPx;
+      rapido = passo > ATRASO_MAX_PX;
     }
     solAnterior.copy(_dir);
     if (sonda > 0) {

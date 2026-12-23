@@ -16,10 +16,11 @@ import { encadearRemendo, remendar } from './remendo';
 /** Faixa do menor canal (linear) da cor do vértice em que a casca é a branca. */
 export const CLARO: readonly [number, number] = [0.22, 0.28];
 
-export function aplicarCascaBetula(mat: THREE.Material): void {
-  encadearRemendo(mat, 'casca-betula', (shader) => remendar(shader, {
+/** `deitada`: a árvore caída (R37), com o comprimento do tronco em x. */
+export function aplicarCascaBetula(mat: THREE.Material, deitada = false): void {
+  encadearRemendo(mat, deitada ? 'casca-betula-deitada' : 'casca-betula', (shader) => remendar(shader, {
     verticeDecl: 'varying vec3 vCascaPos;\n',
-    vertice: [['#include <begin_vertex>', '#include <begin_vertex>\n      vCascaPos = position;']],
+    vertice: [['#include <begin_vertex>', `#include <begin_vertex>\n      vCascaPos = position${deitada ? '.yxz' : ''};`]],
     fragmentoDecl: `varying vec3 vCascaPos;
 ${glslRuido('ruidoCasca', 'hashCasca')}
 `,

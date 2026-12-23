@@ -96,7 +96,6 @@ reprova('chave desligada sem dizer o que espera reprova', 'CHAVE', 2, { 'web/src
 
 reprova('o exemplo `[decisão: …]` não diz decisão nenhuma', 'CHAVE', 2, { 'web/src/otim.ts': otim('/** Nova. [decisão: …] */ a: false,'), 'web/src/b.ts': 'OTIM.a = true;\n' });
 reprova('escolha visual ligada também diz o que espera', 'CHAVE', 2, { 'web/src/otim.ts': otim('/** [escolha] Copa. */ a: true,'), 'web/src/b.ts': 'OTIM.a = false;\n' });
-reprova('as de ATRIBUTOS_COMPACTOS também', 'CHAVE', 1, { 'web/src/a.ts': 'export const ATRIBUTOS_COMPACTOS = { a: false };\nATRIBUTOS_COMPACTOS.a = true;\n' });
 
 // PURO (nenhum achado da revisão: só previne)
 passa('simulação que importa a própria sim e dados passa', {

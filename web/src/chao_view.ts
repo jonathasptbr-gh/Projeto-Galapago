@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { NuvensUniforms } from './nuvens';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
 import { encadearRemendo, remendar } from './remendo';
+import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import { numero, registro, secao, triplo } from './sim/cfg';
 import type { EstadoClima } from './sim/clima';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
@@ -319,12 +320,12 @@ uniform vec3 uTinta;
 uniform float uTintaForca;
 varying vec2 vChaoXZ;
 varying vec3 vChaoNormal;
-${GLSL_ESTILO_CHAO}`;
+${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}`;
 
 /**
  * Depois do `map_fragment` (o `color_fragment`, do `nuvens.ts`, vem logo em
  * seguida e NÃO é tocado). A ordem é a do plano (§5.2): detalhe → umidade →
- * serapilheira → neve → pegada → tinta.
+ * serapilheira → queimada → neve → pegada → tinta.
  */
 const FRAGMENTO_CODIGO = `#include <map_fragment>
       // Splat e detalhe em coordenada de MUNDO (a malha não tem UV útil).
@@ -363,6 +364,17 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // 3) Serapilheira: folha seca com o grão do detalhe.
       float folhaChao = sp.b * uSerapilheiraForca * (0.55 + 0.45 * grao);
       cor = mix(cor, uSerapilheiraCor * (0.82 + 0.40 * grao), folhaChao);
+
+      // 3b) Queimada (queima_chao.ts): a borda e o miolo levam o ruído do
+      //     detalhe, então a célula não aparece. A brasa também acende
+      //     (brasaChao, no emissivo). Sem marca na janela, nada é lido.
+      vec3 brasaChao = vec3(0.0);
+      if (uQueimaChaoCaixa.z > 0.0) {
+        float manchaQueima = texture2D(tDetalhe, vChaoXZ * 0.11).r;
+        vec4 queima = queimaDoChao(vChaoXZ, manchaQueima);
+        cor = comQueima(cor, queima, manchaQueima, grao);
+        brasaChao = brasaDaQueima(queima);
+      }
 
       // 4) Neve: cobre o chão; parede vertical (normal.y baixo) não recebe.
       //    O grão empurra a borda, então o contorno é orgânico, nunca degrau
@@ -443,11 +455,14 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
   };
 
   encadearRemendo(mat, 'chao', (shader) => remendar(shader, {
-    uniforms,
+    uniforms: { ...uniforms, ...UNIFORMES_QUEIMA_CHAO },
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
     fragmentoDecl: FRAGMENTO_DECL,
-    fragmento: [['#include <map_fragment>', FRAGMENTO_CODIGO]],
+    fragmento: [
+      ['#include <map_fragment>', FRAGMENTO_CODIGO],
+      ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += brasaChao;'],
+    ],
   }));
 
   const atualizar = (s: Superficie, _clima: EstadoClima | null, estacao: number): void => {

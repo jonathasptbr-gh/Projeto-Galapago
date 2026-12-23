@@ -51,10 +51,9 @@ Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/rai
 
 Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO** ligado em ⚙ (nasce desligado; trocar recarrega). Desligado, o mundo é bit a bit o de sempre. As crateras e a vida salvas ficam guardadas, como na [montanha](#montanha).
 
-- **Depois da água** (`formasDoRelevo`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina.
+- **Depois da água** (`formasDoRelevo`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina. O TELEPORTE de ⚙ leva a uma colina, a um barranco e a uma ravina (`lugarDoRelevo`).
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
 - **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
-- **Conferir:** ⚙ › TELEPORTE › **LEVAR A UMA COLINA**, **A UM BARRANCO** e **A UMA RAVINA**; cada toque, outro lugar (`lugarDoRelevo`).
 
 ## Montanha
 
@@ -79,7 +78,8 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 - **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído.
   - Embaixo o verde domina; no alto, a pedra; a parede é rocha. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
-- **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos com sulco, quina e fenda. O shader sabe quanto o ponto é de montanha pela soma dos pesos do vértice (`SOMA_NA_MONTANHA`).
+- **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos com sulco, quina e fenda. O shader sabe quanto o ponto é de montanha pela soma dos pesos do vértice (`SOMA_NA_MONTANHA`). A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras).
+- **Queda:** o pulo desce até `REGRA_MONTANHA.puloDesce` e não cai em `recanto` de onde não se volta ([andar no relevo](#andar-no-relevo)).
 - **Saves:** ligada, crateras e vida salvas não são lidas, gravadas nem apagadas; elas são do mundo sem montanha.
 - **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: o pé do paredão gigante, a borda dele, o cume, a rampa, a nascente mais alta, o pé da maior cachoeira e o lago mais alto. Fica longe (centenas de metros): a janela leva segundos para chegar.
 
@@ -107,7 +107,7 @@ A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`
 
 Arquivos: `coordenador_fila.ts`, `streaming_comum.ts`, `prefetch_worker.ts`, `mundo_chunks.ts`, `sim/continuidade.ts`, `sim/mapa/gerenciador.ts`, `sim/mapa/janela.ts`, `sim/mapa/preparo.ts`, `sim/mapa/margem_chunk.ts`, `sim/mapa/estatico_janela.ts`
 
-A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da borda (mais, com a [tela deitada](criatura.md#câmera)). A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebaseia posições, uma vez.
+A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da borda (mais, na [tela larga](criatura.md#câmera)). A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebaseia posições, uma vez.
 
 - **Quem faz o quê:** o Worker gera mapa, vegetação, grama, margem, lâmina d'água, plano da flora, pesos do relevo, copas das partículas e os campos estáticos da janela, e devolve os buffers por transferência. A cena só monta malhas.
 - **Fila por chunk** ([`coordenador_fila.ts`](../../web/src/coordenador_fila.ts)): dado e chunk montado ficam guardados por chunk; mudar o alvo não os joga fora. Vai ao Worker um pedido de janela por vez, com até `LOTE_CHUNKS` chunks.

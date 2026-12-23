@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ALTA_LONGE_AGUA, ALTA_SERRA_MAX, campoGramaAlta, crescerNaMancha, FORMAS_ALTAS, manchaDaCelula, type ManchaAlta } from '../src/sim/mapa/grama_alta';
+import { smoothstep } from '../src/sim/mapa/ruido';
+import { ALTA_LONGE_AGUA, ALTA_SERRA_MAX, campoGramaAlta, CRESCE_MAX, crescerNaMancha, FORMAS_ALTAS, manchaDaCelula, tomDosMontes, type ManchaAlta } from '../src/sim/mapa/grama_alta';
 import { elevacao } from '../src/sim/mapa/campo';
 import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
-import { crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { CRESCE_LONGE, CRESCE_PERTO, crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import superficieJson from '../../dados/superficie.json';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { arbustoMiudoDaCelula, BLOCO_F2, especiesDoBloco } from '../src/sim/flora_f2';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { estiloQuente } from '../src/sim/grama_estilo';
 import { monteMaisPerto } from '../src/sim/mapa/lugares_mata';
 
 /** R27: a grama do lugar cresce em tufos e montes longe da água, e a moita pequena solta. */
@@ -54,7 +56,7 @@ describe('R27: a grama alta', () => {
     expect(alturas(faixa.find((g) => g.cx === cx + 1)!.lote)).toEqual(alturas(so.lote));
   });
 
-  it('tufos e montes só longe da água e fora da serra, e o monte é o ocasional e o largo', () => {
+  it('tufos e montes só longe da água e fora da serra, e há mais tufo que monte', () => {
     let tufos = 0, montes = 0;
     for (const s of SEMENTES) {
       const [x, z] = terra(s);
@@ -67,7 +69,7 @@ describe('R27: a grama alta', () => {
       }
     }
     expect(montes).toBeGreaterThan(5);
-    expect(tufos).toBeGreaterThan(montes * 4);
+    expect(tufos).toBeGreaterThan(montes * 2);
   });
 
   it('alta no miolo e na altura do campo na borda, sem degrau', () => {
@@ -78,6 +80,65 @@ describe('R27: a grama alta', () => {
       expect(crescerNaMancha(m, m.x + m.raio, m.z, s)).toBe(1);
       expect(crescerNaMancha(m, m.x + m.raio * 0.98, m.z, s)).toBeLessThan(1.1);
     }
+  });
+
+  it('B87: os montes vêm em grupos com campo aberto entre eles, e o tom quente é só do monte', () => {
+    for (const s of SEMENTES) {
+      const G = FORMAS_ALTAS.monte.grade, ha = (i: number, k: number): boolean => !!manchaDaCelula('monte', i, k, s);
+      let montes = 0, comVizinho = 0, firmes = 0;
+      const tom = tomDosMontes(s), campo = campoGramaAlta(s);
+      for (let i = -20; i < 20; i++) for (let k = -20; k < 20; k++) {
+        if (elevacao((i + 0.5) * G, (k + 0.5) * G, s) > 0) firmes++;
+        const m = manchaDaCelula('monte', i, k, s);
+        if (!m) continue;
+        montes++;
+        if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => (a || b) && ha(i + a, k + b)))) comVizinho++;
+        expect(tom(m.x, m.z)).toBeCloseTo(1, 6);
+        expect(tom(m.x + m.raio, m.z)).toBe(0);
+        const x = m.x + 0.6 * m.raio;
+        expect(tom(x, m.z) > 0).toBe(crescerNaMancha(m, x, m.z, s) > 1);
+        expect(campo(x, m.z)).toBeGreaterThanOrEqual(crescerNaMancha(m, x, m.z, s));
+      }
+      expect(montes, `semente ${s}`).toBeGreaterThan(20);
+      expect(comVizinho / montes, `semente ${s}`).toBeGreaterThan(0.7);
+      expect(montes / firmes, `semente ${s}`).toBeLessThan(0.45);
+    }
+  });
+
+  it('B87: a parte alta do monte tem a largura da faixa alta da beira', () => {
+    const ALTA = 1.5; // vezes a grama do campo
+    // A faixa da beira: até onde o crescimento dela (`grama_chunk`, sem o ruído) passa de ALTA.
+    let beira = 0;
+    while (CRESCE_MAX + (1 - CRESCE_MAX) * smoothstep(CRESCE_PERTO, CRESCE_LONGE, beira) > ALTA) beira += 0.01;
+    for (const s of SEMENTES) {
+      const larguras: number[] = [];
+      for (let i = -20; i < 20; i++) for (let k = -20; k < 20; k++) {
+        const m = manchaDaCelula('monte', i, k, s);
+        if (!m) continue;
+        let n = 0;
+        for (let d = -m.raio; d <= m.raio; d += 0.05) if (crescerNaMancha(m, m.x + d, m.z, s) > ALTA) n++;
+        larguras.push(n * 0.05);
+      }
+      const media = larguras.reduce((a, b) => a + b, 0) / larguras.length;
+      expect(media / beira, `semente ${s}`).toBeGreaterThan(0.75);
+      expect(media / beira, `semente ${s}`).toBeLessThan(1.1);
+      expect(Math.max(...larguras) / beira, `semente ${s}`).toBeLessThan(1.5);
+    }
+  });
+
+  it('B87: a grama do monte sai com o tom mais quente que a do campo, no mesmo lugar', () => {
+    const [x, z] = terra(42), tom = tomDosMontes(42), cs: Array<[number, number]> = [[x / 16, z / 16], [x / 16 + 1, z / 16], [x / 16, z / 16 + 1], [x / 16 + 1, z / 16 + 1]];
+    const estilo = { manchaEscala: 0.05, terraEscala: 0.1, terraLimiar: 2 };
+    let noMonte = 0, n = 0, maisFrio = 0;
+    for (const { lote } of gramaDosChunks(cs, 42, undefined, undefined, estilo)) for (let i = 0; i < lote.tufos; i++) {
+      const px = lote.matrizesTufos[i * 16 + 12], pz = lote.matrizesTufos[i * 16 + 14], t = tom(px, pz), quente = lote.estiloTufos![i * 2], base = estiloQuente(px, pz, estilo);
+      if (t === 0) { expect(quente).toBeCloseTo(base, 5); continue; }
+      if (quente < base - 1e-6) maisFrio++;
+      if (t > 0.9) { noMonte += quente; n++; }
+    }
+    expect(n).toBeGreaterThan(20);
+    expect(maisFrio).toBe(0);
+    expect(noMonte / n).toBeGreaterThan(0.95);
   });
 
   it('a grama desenhada cresce ali, e as flores leem o mesmo fator', () => {

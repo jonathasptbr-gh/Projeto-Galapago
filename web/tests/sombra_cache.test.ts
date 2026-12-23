@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
-  AJUSTE_CACHE,
-  ATRASO_PADRAO_PX,
+  ATRASO_MAX_PX,
   Assinatura,
   SONDA_SOL,
   alturaSobreOChao,
@@ -29,10 +28,9 @@ import {
   retanguloDosPontos,
   type Ret,
 } from '../src/sombra_cache';
-import { remendosDoTeto } from '../src/sombra_teto';
 
-/** O teto de 8 quadros (opção de teste do AC6b): 7 remendos e o 8º redesenha. */
-const REMENDOS_MAX = remendosDoTeto(8);
+/** Remendos seguidos antes de cada redesenho pedido, nos ciclos de cópia. */
+const REMENDOS = 7;
 import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { OTIM } from '../src/otim';
 import { ligarVoltaDoContexto } from '../src/contexto_gl';
@@ -414,7 +412,6 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     definirSombraSempreRefeita(null);
     OTIM.cacheSombra = cachePadrao;
     OTIM.sombraPresaAoMundo = mundoPadrao;
-    AJUSTE_CACHE.remendosMax = Infinity;
   });
 
   function quadro(f: ReturnType<typeof rendererFalso>, m: ReturnType<typeof mundo>): { ultimo: string; motivo: string; passes: Passe[] } {
@@ -483,29 +480,23 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(quadro(f, m).ultimo).toBe('remendo');
   });
 
-  it('AC6b: sem teto (padrão) o remendo segue enquanto nada muda; com o teto de 32 quadros, o 32º redesenha', () => {
+  it('AC6b: sem teto, o remendo segue enquanto nada muda', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
-    expect(AJUSTE_CACHE.remendosMax).toBe(Infinity);
     quadro(f, m);
     expect(quadro(f, m).ultimo).toBe('redesenho');
     for (let i = 0; i < 300; i++) expect(quadro(f, m).ultimo).toBe('remendo');
     expect(estadoCacheSombra.seguidos).toBe(300);
-    expect(estadoCacheSombra.motivos.teto ?? 0).toBe(0);
     // Uma mudança de verdade ainda redesenha na hora.
     m.arvore.position.x += 1e-6;
     expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'cena' });
-    AJUSTE_CACHE.remendosMax = 31;
-    for (let i = 0; i < 31; i++) expect(quadro(f, m).ultimo).toBe('remendo');
-    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'teto' });
   });
 
-  it('cada cópia lê e grava os alvos certos com a regra de bind do GL (redesenho → remendo → teto, o lobo parando em outro lugar)', () => {
+  it('cada cópia lê e grava os alvos certos com a regra de bind do GL (redesenho → remendo → redesenho, o lobo parando em outro lugar)', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
-    AJUSTE_CACHE.remendosMax = REMENDOS_MAX;
     quadro(f, m);
     f.copias.length = 0;
     // Redesenho: guarda na reserva o estático do retângulo do lobo.
@@ -518,15 +509,16 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(reserva).not.toBe(f.fbDe(f.alvoCena));
     expect(f.copias.splice(0)).toEqual([{ de: mapa, para: reserva }]);
     const ciclo = (): void => {
-      // Remendos: devolve o velho ao mapa e guarda o novo; o teto redesenha e guarda.
-      for (let i = 0; i < REMENDOS_MAX; i++) {
+      // Remendos: devolve o velho ao mapa e guarda o novo; o redesenho pedido guarda.
+      for (let i = 0; i < REMENDOS; i++) {
         expect(quadro(f, m).ultimo).toBe('remendo');
         expect(f.copias.splice(0)).toEqual([
           { de: reserva, para: mapa },
           { de: mapa, para: reserva },
         ]);
       }
-      expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'teto' });
+      invalidarSombra('pedido');
+      expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'pedido' });
       // Antes da correção, esta lia do alvo da cena (o READ anotado ainda era o mapa).
       expect(f.copias.splice(0)).toEqual([{ de: mapa, para: reserva }]);
     };
@@ -539,16 +531,12 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     ciclo();
   });
 
-  it('redesenha pelos motivos: teto, cena, sol, uniforme, produtor, vista; o chunk longe não redesenha', () => {
+  it('redesenha pelos motivos: cena, sol, uniforme, produtor, vista; o chunk longe não redesenha', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
     quadro(f, m);
     expect(quadro(f, m).motivo).toBe('inicio');
-    // Teto (opção de teste do AC6b): o 8º quadro depois do redesenho redesenha.
-    AJUSTE_CACHE.remendosMax = REMENDOS_MAX;
-    for (let i = 0; i < REMENDOS_MAX; i++) expect(quadro(f, m).ultimo).toBe('remendo');
-    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'teto' });
     // Cena: a árvore mexe (comparação exata da matriz).
     m.arvore.position.x += 1e-6;
     expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'cena' });
@@ -559,7 +547,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     // Sol: um passo minúsculo fica no cache; um maior que o atraso padrão redesenha.
     m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 1e-6));
     expect(quadro(f, m).ultimo).toBe('remendo');
-    expect(estadoCacheSombra.atrasoPx).toBeLessThanOrEqual(ATRASO_PADRAO_PX);
+    expect(estadoCacheSombra.atrasoPx).toBeLessThanOrEqual(ATRASO_MAX_PX);
     // Um passo de 2e-3 por quadro (menos que o atraso padrão): o atraso soma até passar e redesenha.
     const passo = (k: number): void => m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), k * 2e-3));
     let k = 0;
@@ -570,11 +558,11 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     }
     expect(q).toMatchObject({ ultimo: 'redesenho', motivo: 'sol' });
     expect(k).toBeGreaterThan(1);
-    expect(estadoCacheSombra.atrasoMaxPx).toBeLessThanOrEqual(ATRASO_PADRAO_PX);
+    expect(estadoCacheSombra.atrasoMaxPx).toBeLessThanOrEqual(ATRASO_MAX_PX);
     // Sol rápido: o passo de UM quadro já passa do tolerado — o caminho de antes, sem conferir.
     passo(k + 100);
     expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'sol' });
-    expect(estadoCacheSombra.passoSolPx).toBeGreaterThan(ATRASO_PADRAO_PX);
+    expect(estadoCacheSombra.passoSolPx).toBeGreaterThan(ATRASO_MAX_PX);
     // O sol para: o cache volta, redesenhando pelo sol.
     expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'sol' });
     expect(quadro(f, m).ultimo).toBe('remendo');

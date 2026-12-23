@@ -48,15 +48,17 @@ import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
-import { COPA_CAIDA, malhasDeCaidos } from './sim/caidos_malha';
-import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
+import { COPA_CAIDA, malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
+import { ARVORE_CAIDA, MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
+import { antigaInteira } from './sim/arvore_antiga';
+import { deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
 import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
 import { ABRE_COPA_CAIDA, aplicarCopaDeitada } from './copa_caida_view';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactarGeometria, compactarSolto } from './atributos_compactos';
-import { ajustarCartoesT3, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, texturaDoAtlasT3, type UniformesT3 } from './copa_t3_view';
+import { aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, texturaDoAtlasT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -78,6 +80,7 @@ export const FORMAS_F2: Readonly<Record<FormaF2, FormaPlanta>> = {
   erva: { ...PLANTAS_F2.erva, abre: 0.2, tomba: true },
 };
 import {
+  medidaDaCaida,
   floraTipada,
   planejarFlora,
   variantesDaEspecie,
@@ -90,7 +93,6 @@ import {
 import superficieJson from '../../dados/superficie.json';
 import { baixarComprimido, baixarJson, FalhaAoBaixar } from './arquivos';
 import { lerFloraT3, type FloraT3 } from './flora_t3_bin';
-import { OTIM } from './otim';
 import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
@@ -384,27 +386,8 @@ export function reiniciarFolhagemT3ParaTeste(): void {
 /** A copa T3 pronta: as malhas e a textura do atlas (que vai aos uniformes de cada sistema). */
 interface CopaT3 { flora: FloraT3; atlas: THREE.Texture }
 let promessaT3: Promise<CopaT3 | null> | null = null;
-/** AC7b: os contornos do `flora_t3.bin` (null: asset sem eles, o cartão fica inteiro). */
+/** Os contornos do `flora_t3.bin`: a grade do atlas para a copa da sombra (null: asset sem eles). */
 let contornosT3: ContornosT3 | null = null;
-/**
- * AC7b: liga ou desliga o cartão ajustado das copas T3 (`OTIM.cartaoAjustadoCopas`)
- * e troca, na hora, os atributos das copas vivas (as duas formas ficam
- * guardadas: a volta não refaz nada). É o único jeito de trocar a chave.
- */
-export function definirCartaoAjustadoCopas(ligado: boolean): void {
-  if (OTIM.cartaoAjustadoCopas === ligado) return;
-  OTIM.cartaoAjustadoCopas = ligado;
-  for (const f of sistemasT3) f();
-}
-/**
- * RT2: a copa deitada com ~50 % (ligado) ou ~70 % das folhas (`OTIM.copaCaidaRala`);
- * troca na hora os atributos das deitadas vivas (as duas ficam guardadas).
- */
-export function definirCopaCaidaRala(ligado: boolean): void {
-  if (OTIM.copaCaidaRala === ligado) return;
-  OTIM.copaCaidaRala = ligado;
-  for (const f of sistemasT3) f();
-}
 /** Busca `flora_t3.bin` uma vez (só quando a qualidade pede). */
 export function carregarFloraT3(): Promise<CopaT3 | null> {
   if (!promessaT3) {
@@ -482,13 +465,15 @@ export function validarFloraEstilo(json: unknown): Record<string, MalhaFloraEsti
 // Mora em `sim/flora_plano.ts`, para rodar também no Worker; daqui sai só o
 // que a cena importa junto com o resto da flora.
 
-export { craterasDoChunk, entradaFloraDoChunk, resumoDaFlora } from './sim/flora_plano';
+export { craterasDoChunk, entradaFloraDoChunk, resumoDaFlora, vegetacaoEmVolta } from './sim/flora_plano';
 export type { ResumoFlora } from './sim/flora_plano';
 
 // --- cena (three) -----------------------------------------------------------
 
 export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
+  /** R37: a casca da bétula caída (as outras caídas usam a `casca`). */
+  cascaBetulaCaida: THREE.MeshLambertMaterial;
   /** L5: a casca do tronco das árvores, com a curva da beira. */
   cascaArvore: THREE.MeshLambertMaterial;
   /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
@@ -622,6 +607,10 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCascaBetula(cascaArvore);
   aplicarOclusao(cascaArvore, opcoes.oclusao, 'casca');
   aplicarCurva(cascaArvore);
+  // R37: a bétula caída é a casca dos caídos com o desenho da bétula ao longo dela.
+  const cascaBetulaCaida = makeBarkMaterial(opcoes.wind);
+  aplicarNeveNoObjeto(cascaBetulaCaida, opcoes.chao, superficieJson);
+  aplicarCascaBetula(cascaBetulaCaida, true);
 
   const copaEstilo = (folhagem: UniformesFolhagem): THREE.MeshLambertMaterial => {
     const m = makeLeafMaterial(opcoes.wind, passagem);
@@ -722,9 +711,9 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     estiloPerene: deitada(perene, false),
     estiloBetula: deitada(betula, false),
   };
-  if (!previewF1) return { casca, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  if (!previewF1) return { casca, cascaArvore, cascaBetulaCaida, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
   const copaPerene = copaEstilo(perene);
-  return { casca, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  return { casca, cascaArvore, cascaBetulaCaida, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
 }
 
 /**
@@ -819,6 +808,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'beira') return materiais.taboa;
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   if (tipo === 'copa_caida') return materiais.copaCaida;
+  if (tipo === 'tronco_caido' && troncoDaCaida(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
   if (tipo === 'urze') return materiais.f2.baixo;
   return materiais.casca;
 }
@@ -839,6 +829,16 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const materialCogumelo = criarMaterialCogumelo();
   const geometrias = new Map<string, THREE.BufferGeometry>();
 
+  /** R37: a medida da árvore deitada, pelo tronco da espécie; a copa e o tronco leem a mesma. */
+  const medidaDeitada = (tronco: string): MedidaDeitada | null => medidaDaCaida(asset, tronco);
+  /** R37, RT5b: a caída feita do tronco da espécie (a recente com a touceira, a antiga seca), montada na primeira vez que aparece. */
+  const caidaInteira = (nome: string): MalhaCaido | null => {
+    const antiga = troncoDaRecente(nome) ? null : troncoDaCaida(nome);
+    if (antiga) return asset.meshes[antiga] ? antigaInteira(formaDaCaida(nome), asset.meshes[antiga]) : null;
+    const tronco = troncoDaRecente(nome), medida = tronco && medidaDeitada(tronco);
+    return medida ? recenteInteira(asset.meshes[tronco!], medida) : null;
+  };
+
   const geometria = (nome: string): THREE.BufferGeometry | null => {
     const cache = geometrias.get(nome);
     if (cache) return cache;
@@ -854,7 +854,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       vestirDeitadaGeo(nome, geo);
       return geo;
     }
-    const malha = asset.meshes[nome];
+    const malha = asset.meshes[nome] ?? (nome === MALHA_COVA ? malhaDaCova() : caidaInteira(nome));
     if (!malha) return null;
     if (nome.startsWith('Folhas_')) {
       // A copa clássica do asset é só resumo: a geometria nasce vazia e veste
@@ -921,13 +921,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const feitosEstilo = new Map<string, AtributosMalha | null>();
   function t3De(nome: string): AtributosMalha | null {
     if (!malhasT3) return null;
-    // AC7b: a forma do cartão entra na chave (as duas ficam guardadas).
-    const ajustado = OTIM.cartaoAjustadoCopas && contornosT3 !== null;
-    const chave = ajustado ? `${nome}|ajustado` : nome;
-    const pronto = feitosT3.get(chave);
+    const pronto = feitosT3.get(nome);
     if (pronto !== undefined) return pronto;
-    const original = malhasT3.malha(nome);
-    const malha = original && ajustado ? ajustarCartoesT3(original, contornosT3!) : original;
+    const malha = malhasT3.malha(nome);
     let feito: AtributosMalha | null = null;
     if (malha) {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
@@ -940,14 +936,14 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       };
       // O billboard abre além do centro gravado na posição.
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
-      // AC15: a forma simplificada que o mapa de sombra desenha no lugar desta (das duas formas do cartão).
+      // AC15: a forma simplificada que o mapa de sombra desenha no lugar desta.
       const simples = sombraSimplesDe(nome);
       if (simples) registrarSombraSimples(feito.position, simples);
     }
-    feitosT3.set(chave, feito);
+    feitosT3.set(nome, feito);
     return feito;
   }
-  /** AC15: a copa T3 simplificada do mapa de sombra, por copa (da malha inteira, com o cartão inteiro). */
+  /** AC15: a copa T3 simplificada do mapa de sombra, por copa. */
   const sombrasSimples = new Map<string, ModeloSombraSimples | null>();
   function sombraSimplesDe(nome: string): ModeloSombraSimples | null {
     const pronto = sombrasSimples.get(nome);
@@ -972,21 +968,19 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   /** B49b: as copas deitadas vivas (o material segue a fonte da copa, como as em pé). */
   const deitadasVivas = new Set<THREE.InstancedMesh>();
   const feitosDeitada = new Map<string, AtributosMalha | null>();
-  /** B49b: a copa da qualidade (T3 ou a do estilo) deitada, guardada por fonte e forma do cartão. */
+  /** B49b: a copa da qualidade (T3 ou a do estilo) deitada, guardada por fonte. */
   function deitadaDe(nome: string, fonte: 't3' | 'estilo'): AtributosMalha | null {
     const copa = lerNomeDaCopaCaida(nome).copa;
     if (!copa) return null;
-    const ajustado = fonte === 't3' && OTIM.cartaoAjustadoCopas && contornosT3 !== null;
-    const folhas = OTIM.copaCaidaRala ? COPA_DEITADA.folhas : COPA_DEITADA.folhasAntes;
-    const chave = `${nome}|${fonte}${ajustado ? '|ajustado' : ''}|${folhas}`;
+    const medida = ARVORE_CAIDA.nova ? medidaDeitada(copa.replace('Folhas_', 'Troncos_')) : null;
+    const chave = `${nome}|${fonte}`;
     const pronto = feitosDeitada.get(chave);
     if (pronto !== undefined) return pronto;
     let feito: AtributosMalha | null = null;
     if (fonte === 't3') {
       const original = malhasT3?.malha(copa);
       if (original) {
-        const d = deitarCopa(original, folhas);
-        const malha = ajustado ? ajustarCartoesT3(d, contornosT3!) : d;
+        const malha = deitarCopa(original, undefined, medida);
         const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
         compactarGeometria(geo);
         feito = {
@@ -999,7 +993,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     } else {
       const original = copasEstilo?.[copa];
       if (original) {
-        const d = deitarCopa(original, folhas);
+        const d = deitarCopa(original, undefined, medida);
         const geo = makeGeometry({ v: d.v.slice(), n: d.n.slice(), c: d.c.slice(), i: [], tri: d.tri });
         feito = atributosDe(compactarGeometria(geo));
       }
@@ -1346,12 +1340,14 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const folhas = nomes.filter((n) => n.startsWith('Folhas_'));
     // A copa deitada (B49b) só existe com o nome composto (forma@copa da espécie).
     const deitadas = folhas.map((f) => nomeDaCopaCaida(FORMAS_COPA_CAIDA[0], f));
+    // R37: e a bétula caída inteira, a única com casca própria.
+    const inteiras = ARVORE_CAIDA.nova ? folhas.filter((f) => f.startsWith('Folhas_Betula_')).map(nomeDaRecenteInteira) : [];
     const sombraDe = (tipo: TipoFlora): string =>
       tipo === 'tronco' || tipo === 'copa' ? 'arvore' : tipo === 'arbusto' || tipo === 'sub_bosque' || tipo === 'samambaia' ? 'arbusto' : 'padrao';
     const vistos = new Set<string>();
     const grupos: FloraTipada['grupos'] = [];
     for (const tipo of TIPOS_FLORA) {
-      for (const malha of tipo === 'copa_caida' ? [...deitadas, ...nomes] : nomes) {
+      for (const malha of tipo === 'copa_caida' ? [...deitadas, ...nomes] : tipo === 'tronco_caido' ? [...nomes, ...inteiras] : nomes) {
         // A copa (em pé) veste a geometria pelo nome: só as `Folhas_*`.
         if ((tipo === 'copa') !== malha.startsWith('Folhas_')) continue;
         const deitada = tipo === 'copa_caida' ? lerNomeDaCopaCaida(malha).copa : null;

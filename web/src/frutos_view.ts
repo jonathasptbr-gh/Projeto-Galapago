@@ -16,7 +16,7 @@
  *
  * E3c: o maduro comível tem DESTAQUE (`aDestaque`, do `sim/frutos`): mais
  * saturado e com um contorno claro leve (`GLSL_DESTAQUE_FRAGMENTO`), no mesmo material e
- * no mesmo passe; `UNIFORME_DESTAQUE` liga e desliga para comparar. O balanço
+ * no mesmo passe. O balanço
  * (`balancarArvores`) derruba frutos maduros das árvores perto: a queda vai ao
  * registro `QUEDAS` e a camada da árvore refaz na hora.
  */
@@ -30,9 +30,6 @@ import { subirAte } from './subir_atributo';
 import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, sorteiosDoFruto, type BuffersFruto, type FaseFruto, type GalhoQueimado } from './sim/frutos';
 import { COMIDOS, escondidoPorComido, procurarNoBuffer, type Achado } from './sim/comer';
 import { QUEDAS, escolherQueda, quantosCaem, type ArvoreFruto } from './sim/derrubar';
-
-/** E3c: liga (1) e desliga (0) o destaque do maduro (botão DESTAQUE DO MADURO). */
-export const UNIFORME_DESTAQUE = { value: 1 };
 
 const f3 = (n: number): string => n.toFixed(3);
 /**
@@ -123,16 +120,15 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPort
     shader.uniforms.uWindTime = wind.time;
     shader.uniforms.uWindDir = wind.dir;
     shader.uniforms.uWindForce = wind.force;
-    shader.uniforms.uDestaque = UNIFORME_DESTAQUE;
     ligarVentoCopa(shader.uniforms, wind, vento);
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nattribute vec4 aBase;\n' +
-      'attribute float aDestaque;\nuniform float uDestaque;\nvarying float vDestaque;\n' +
+      'attribute float aDestaque;\nvarying float vDestaque;\n' +
       topoVentoCopa(shader.vertexShader) + GLSL_TOMBA_PLANTA + GLSL_FRUTO_DA_PLANTA +
       shader.vertexShader.replace(
         '#include <color_vertex>',
         `#include <color_vertex>
-        vDestaque = aDestaque * uDestaque;${GLSL_DESTAQUE_VERTICE}`,
+        vDestaque = aDestaque;${GLSL_DESTAQUE_VERTICE}`,
       ).replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>

@@ -15,6 +15,7 @@ import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { acaoDoCorpo, CHAVE_SOBREVIVENCIA, Necessidades } from '../src/sim/necessidades';
 import { Rng } from '../src/sim/rng';
 import { lerVida, serializarVida } from '../src/sim/salvar_vida';
+import { tracarDoDedo } from '../src/sim/traco_dedo';
 import { ControleTeclado, ENERGIA_VOLTA_A_CORRER } from '../src/sim/teclado';
 import { distance, v2 } from '../src/sim/vec';
 
@@ -211,6 +212,27 @@ describe('ela só segue quem manda quando pode', () => {
     };
     return { corpo, vida, luz, quadros, andar, mordidas: () => mordidas };
   }
+
+  it.each([1, 2, 3, 4, 5, 6])('o dedo que volta a desenhar no meio da ida à comida manda: ela segue até o fim do pedaço novo (semente %i)', (s) => {
+    const r = new Rng(s), a = r.range(0, Math.PI * 2), fim = { x: 23, z: 20 };
+    const comida = { x: fim.x + Math.cos(a) * 5, z: fim.z + Math.sin(a) * 5 };
+    const c = cena({ comida, nec: { fome: 0.05 } });
+    const pts = Array.from({ length: 31 }, (_, i) => v2(640 + i * 0.1 * 32, 640));
+    let inicio = true;
+    const desenhar = (seg: number, ate?: () => boolean): void => {
+      for (let t = 0; t < seg && !ate?.(); t += 1 / 30) { tracarDoDedo(c.corpo, c.vida, pts, mundo, inicio, []); inicio = false; c.quadros(1 / 60); }
+    };
+    const falta = (p: { x: number; z: number }): number => Math.hypot(c.corpo.pos.x / 32 - p.x, c.corpo.pos.y / 32 - p.z);
+    // Chega ao fim com o dedo parado e parte sozinha à comida.
+    desenhar(20, () => c.corpo.tracoFeito());
+    desenhar(6, () => c.corpo.emRota() && falta(fim) > 1);
+    expect(c.corpo.emRota()).toBe(true);
+    // O dedo segue desenhando, passa rente à comida e vai 9 m além dela.
+    const de = { x: fim.x, z: fim.z }, alem = { x: fim.x + Math.cos(a) * 14, z: fim.z + Math.sin(a) * 14 };
+    for (let k = 1; k <= 70; k++) pts.push(v2((de.x + (alem.x - de.x) * k / 70) * 32, (de.z + (alem.z - de.z) * k / 70) * 32));
+    desenhar(25, () => falta(alem) < 1);
+    expect(falta(alem)).toBeLessThan(1);
+  });
 
   it('morta: para onde está, e nenhum comando vale nem custa', () => {
     const c = cena();

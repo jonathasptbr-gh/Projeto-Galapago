@@ -102,7 +102,7 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 - **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume.
 - **No rio** fica parado contra a corrente forte, com a cauda na velocidade da água e o cardume em fila; no rio calmo nada como no lago.
 - **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um feixe de juncos longe (`longe_m`, no máximo `esconde_m` de caminho). Prefere o cheio, longe dela e fundo. Desce chegando e só some dentro dele.
-- **Sem juncos ao alcance,** some no ponto mais fundo e longe dela; cercado, mergulha ali mesmo. Se ela lhe corta o caminho (`cortaACaminho`) ou a água seca nele, escolhe outro.
+- **Sem juncos ao alcance,** some no ponto mais fundo e longe dela; cercado, mergulha ali mesmo. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes seguidas, e então mergulha. Se a água seca no caminho, também escolhe outro.
 - **O mapa da fuga** (`mapearFuga`) é um por célula, lido aos poucos quando ela se aproxima, com o que sobra do limite de leituras do quadro.
 - **Volta** nadando para casa, com ela longe da casa e do esconderijo. Aparece aos poucos, fundo e transparente. O pego some na hora.
 
@@ -110,16 +110,16 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 
 **Cratera e aterro** (`agua_editada.ts`):
 
-- No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa.
+- No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa. O junco que a cratera arrancou não conta: vale o próximo de pé.
 - A célula perto deles guarda o desenho da água de quando foi lida. Quando ele muda, é relida, também na troca de janela.
 - Rato, pássaro, nuvem e cigarra ficam onde estavam: uma poça não os tira, só a água que cobre o lugar do rato e do pássaro.
-- O sapo vai aos pulos para o lugar novo. O peixe que perdeu a água some, ou aparece noutra água da célula. A água nova pode ganhar os dois.
+- O sapo vai aos pulos para o lugar novo. O peixe que fica no seco corre para a água vizinha (`aguaVizinha`) e dali se esconde; o que não tem água ao alcance se apaga deitado no chão e pode aparecer noutra água da célula. A água nova pode ganhar os dois.
 - A altura do bicho também é a da lâmina da grade, e na cheia ela vale em toda margem. Com a do mapa, o peixe da cratera e o sapo da cheia ficam embaixo.
 - O [cenário vivo](#cenário-vivo-e3e) relê os lugares dele pela mesma conta.
 
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro.test.ts`, `b51c_peixes_sapos.test.ts`, `b51d_peixes_rio.test.ts`, `r25_fuga_peixe.test.ts` e `b63_agua_mudou.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro.test.ts`, `b51c_peixes_sapos.test.ts`, `b51d_peixes_rio.test.ts`, `r25_fuga_peixe.test.ts`, `cb6_bichos.test.ts` e `b63_agua_mudou.test.ts`.
 
 **Armadilhas:**
 
@@ -163,10 +163,10 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 | esquilo | dia, na mata, ao pé de uma árvore |
 
 **Esquilo:** foge de quem chega, de bicho que foge perto e de abalo. Ninguém o pega.
-
 - Mora na árvore mais perto em que cabe (`troncoDoEsquilo`). Corre à casca e sobe colado nela até logo abaixo do 1º galho. Casca (`cascaDaArvore`) e galho (`galhoDaArvore`) são os da malha desenhada, com porte, giro e curva. Ali entra **de cabeça** num buraco que aparece e some.
 - **No buraco** (`GLSL_ESQUILO`): ele para com a cabeça na beira (`paradaNoTronco`) e `toca` diz quanto passou. No vértice, o que passou da boca dobra para dentro da madeira: cabeça, corpo e, por último, cauda.
-- Seguro, sai de cabeça pelo mesmo buraco, desce e volta em arrancadas com pausas. Assustado com a cauda ainda no buraco, recua para dentro.
+- Seguro, sai de cabeça pelo mesmo buraco, desce e volta em arrancadas com pausas. Assustado com a cauda ainda no buraco, recua para dentro. No pé do tronco se endireita antes de a cabeça tocar o chão.
+- **Se a árvore sai** (`perderArvore`), ele cai até o chão e corre para outra perto, onde passa a morar. Sem outra, foge pelo seco até sair da vista. O que está dentro do buraco sai com ela.
 - **Corpo** (`moverEsquilo`): corre aos saltos, com os pares de patas juntos, a espinha que estica e arqueia e a cauda esticada atrás, ondulando. Parado, a cauda volta ao S e treme de vez em quando, e ele às vezes se senta e olha.
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
@@ -180,14 +180,14 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR ÀS BORBOLETAS** e **LEVAR A UM ESQUILO**; MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo.test.ts`, `r25_borboletas.test.ts`, `r34_esquilo.test.ts` e `esquilo_casca.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR ÀS BORBOLETAS** e **LEVAR A UM ESQUILO**; MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo`, `r25_borboletas`, `r34_esquilo`, `esquilo_casca` e `cb6_bichos`.
 
 **Armadilhas:**
 
 - Inseto grande demais foi recusado pelo operador: destaque é cor, não tamanho.
 - O esquilo já subiu a uma altura fixa e saía pelo topo da árvore baixa. O limite é o galho da árvore.
 - O raio do contato (`raioDoTroncoEmPe`) é bem maior que o tronco desenhado: por ele, o esquilo subia no ar.
-- Quem muda a lista de árvores avisa (`troncosMudaram`, em `definirCopasJunto`): sem isso o esquilo sobe na árvore que a cratera tirou.
+- Quem muda a lista de árvores avisa (`troncosMudaram`): sem isso o esquilo sobe na que a cratera tirou.
 
 ## Caçadores (E4b-1)
 

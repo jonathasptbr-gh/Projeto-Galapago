@@ -11,8 +11,7 @@
  *
  * O fator é a quantidade do chão em relação ao de hoje: 1× é o de hoje,
  * idêntico (a camada a mais não existe); 2× (o padrão) e 3× somam 1 e 2 vezes
- * a camada. Troca pelo botão SUB-BOSQUE em ⚙ › TESTES DA VERSÃO (recarrega o
- * jogo), pelo `?subBosque=1|2|3` ou pela preferência guardada. O Worker do
+ * a camada. O jogo usa sempre o 2×; o MAPA DE TESTES fixa o dele. O Worker do
  * preparo recebe o mesmo valor numa mensagem (`{ fatorChaoMata }`) logo que
  * nasce, então o plano dele e o da thread principal batem.
  *
@@ -21,13 +20,8 @@
  * recarregar (as memórias de chunk e da beira não sabem do fator).
  */
 
-/** Os fatores do botão (1× = o chão de antes do FL1). */
-export const FATORES_CHAO_MATA = [1, 2, 3] as const;
-/** O padrão do FL1: ~2× o chão de hoje. */
+/** O fator do jogo (FL1): ~2× o chão de antes. */
 export const FATOR_CHAO_MATA_PADRAO = 2;
-/** Parâmetro da URL e chave da preferência. */
-export const PARAM_CHAO_MATA = 'subBosque';
-export const CHAVE_CHAO_MATA = 'galapago-teste-sub-bosque';
 
 /** O fator vigente (lido no planejamento). */
 export const CHAO_MATA = { fator: FATOR_CHAO_MATA_PADRAO as number };
@@ -42,17 +36,6 @@ export function lerFatorChaoMata(v: unknown): number | null {
 
 export function definirFatorChaoMata(v: unknown): void {
   CHAO_MATA.fator = lerFatorChaoMata(v) ?? FATOR_CHAO_MATA_PADRAO;
-}
-
-/** URL vence a preferência; senão o padrão. */
-export function fatorChaoMataInicial(busca: string, salvo: string | null): number {
-  return lerFatorChaoMata(new URLSearchParams(busca).get(PARAM_CHAO_MATA)) ?? lerFatorChaoMata(salvo) ?? FATOR_CHAO_MATA_PADRAO;
-}
-
-/** 1 → 2 → 3 → 1. */
-export function proximoFatorChaoMata(f: number): number {
-  const i = FATORES_CHAO_MATA.indexOf((lerFatorChaoMata(f) ?? FATOR_CHAO_MATA_PADRAO) as 1 | 2 | 3);
-  return FATORES_CHAO_MATA[(i + 1) % FATORES_CHAO_MATA.length];
 }
 
 /** Quantas camadas a mais o fator pede (0 no 1×). */
@@ -150,7 +133,7 @@ export const MOITA_MATA = {
   /** Lado da célula da grade das touceiras (u). */
   grade: 7,
   /** Chance de uma touceira por célula e por camada, na mata. */
-  chance: 0.95,
+  chance: 0.88,
   /** B87: a chance no campo, na borda da mata e no pântano aberto. */
   chanceAberto: 0.75,
   /** Folga do centro em cada lado da célula (fração): o centro cai em [folga, 1 − folga]. */

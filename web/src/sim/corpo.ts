@@ -73,6 +73,7 @@ import {
   saidaDoColisor,
   tNoEixo,
 } from './contato';
+import { ALCANCE_SAIDA, acharSaida } from './saida_rota';
 
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
 const PASSO_TERRENO = 4;
@@ -80,6 +81,10 @@ const PASSO_TERRENO = 4;
 const SALTO_VISTA_PX = 32;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
+/** A resposta de `tracar` ao dedo parado no fim do traço que ela já andou. */
+export const TRACO_JA_ANDADO = 'ok: traço já andado';
+/** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
+const SAIDAS_BARRADAS_MAX = 4;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
 const RIGHT = (): Vec2 => ({ x: 1, y: 0 });
 const degToRad = (graus: number): number => (graus * Math.PI) / 180;
@@ -373,6 +378,8 @@ export class Corpo {
   _tracoFeito: { n: number; fim: Vec2 } | null = null;
   /** O caminho de agora veio do dedo (`tracar`)? O que ela faz sozinha, ou um botão manda, vem de `mover`. */
   _rotaDoTraco = false;
+  /** A rota de agora é a ida sozinha com o dedo ainda no fim do traço feito: a chegada dela não mexe em `_tracoFeito`. */
+  _idaComDedo = false;
   /** A próxima rota aceita começa do zero: o primeiro pedaço do desenho pode ser curto demais para virar rota. */
   _recomeco: '' | 'traco' | 'pedaco' = '';
   marcas: Marca[] = []; // {tipo, ponto, chave, dir, ...} a acender (batidas)
@@ -484,6 +491,15 @@ export class Corpo {
   _contornoPos: Vec2 = ZERO();
   /** B75: rodeando, o ponto do traço (px de arco) depois do obstáculo, que ela quer ver; −1 = não rodeia. */
   _rodeiaS = -1;
+  /**
+   * B81: o caminho até o traço (px), achado quando a parede não levou à saída.
+   * Vazio: já procurou e não há; `null`: ainda não procurou.
+   */
+  _saida: Vec2[] | null = null;
+  /** O ponto do traço (px de arco) a que a saída leva; vazia, o fim que o traço tinha na busca. */
+  _saidaS = 0;
+  /** Onde o caminho achado foi barrado: a busca seguinte passa longe dali. */
+  _saidaBarrada: Vec2[] = [];
   /** B76: os colisores da `Mundo` e a versão deles a que os guardados aqui já foram religados. */
   _religado: { col: Colisores; versao: number } | null = null;
   /** Pulo automático: a velocidade no ar que leva o corpo ao pouso. */
@@ -750,6 +766,8 @@ export class Corpo {
     mexer(this._puloDecolagem);
     mexer(this._ultimaPosValida);
     mexer(this._contornoPos);
+    for (const p of this._saida ?? []) mexer(p);
+    for (const p of this._saidaBarrada) mexer(p);
     // A batida na árvore é lida depois da troca de janela, no mesmo quadro.
     if (this.esbarraoEm) {
       mexer(this.esbarraoEm.de);
@@ -851,7 +869,11 @@ export class Corpo {
   _cmdMover(cmd: Comando, mundo: Mundo, alvos: Alvo[]): string {
     const pts = [{ ...this.pos }, ...(cmd.pontos ?? [])];
     if (pts.length < 2) return 'recusado: caminho vazio';
+    // O dedo parado no fim do traço já andado não recomeça o traço no meio da ida.
+    const feito = this._tracoFeito;
     const r = this._adotarTraco(pts, mundo, true, alvos);
+    this._tracoFeito = feito;
+    this._idaComDedo = feito !== null;
     if (r.startsWith('ok: rota')) this._rotaDoTraco = false;
     return r;
   }
@@ -873,16 +895,18 @@ export class Corpo {
     if (inicio) {
       this._tracoCorte = null;
       this._tracoFeito = null;
+      this._idaComDedo = false;
       this._recomeco = 'traco';
       this.tracoT = 0;
     } else if (this._tracoFeito) {
       const { n, fim } = this._tracoFeito;
       // o dedo parado treme uns px: só conta o que passa da folga de chegada
       if (pontos.length <= n || distance(pontos[pontos.length - 1], fim) <= (this.rotaCfg.chegada_px ?? 12)) {
-        return 'ok: traço já andado';
+        return TRACO_JA_ANDADO;
       }
       this._tracoCorte = { n, de: { ...this.pos } };
       this._tracoFeito = null;
+      this._idaComDedo = false;
       this._recomeco = 'pedaco';
       this.tracoT = 0;
     }
@@ -905,6 +929,7 @@ export class Corpo {
 
   /** O traço de agora acabou (chegou ou foi desfeito): o dedo que ficou na tela não o recomeça. */
   _encerrarTraco(): void {
+    if (this._idaComDedo) return;
     if (this.traco.length) this._tracoFeito = { n: this._tracoN, fim: { ...this.traco[this.traco.length - 1] } };
   }
 
@@ -970,6 +995,7 @@ export class Corpo {
       this._desvioInicioS = 0;
       this._desvioAngulo = 0;
       this._deslizeC = null;
+      this._largarSaida();
       this._contornoS = 0;
       this._contornoPx = 0;
       this._contornoPos = this.pos;
@@ -2004,6 +2030,8 @@ export class Corpo {
     if (this.bloqueio.quieta) {
       this.autonomia = 'parado';
       this._inerciaT = 0;
+      // Quem apaga no meio da carga não acorda atirando.
+      if (this._cargaAtiva) this._zerarCarga();
       return;
     }
     // E3b: afinidade baixa — ela hesita um pouco antes de seguir o traço.
@@ -2163,6 +2191,7 @@ export class Corpo {
       this._deslizeC = null;
       this._contornoPx = 0;
       this._rodeiaS = -1;
+      this._largarSaida();
     }
     this._contornoPos = base;
     if (this._rodeiaS < 0 && this._deslizeC && this._contornoPx > this._contato.rodeia_m * mundo.celulaPx) this._rodeiaS = this._depoisDoObstaculo(mundo);
@@ -2197,6 +2226,10 @@ export class Corpo {
     this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
     this.olhar = this._olharSuave;
     this._atualizarTracoT(dt, novo);
+    if (this._passouDoFimCoberto(base, novo, mundo)) {
+      this._terminarRota(alvos);
+      this._inerciaT = 0;
+    }
     return novo;
   }
 
@@ -2649,7 +2682,7 @@ export class Corpo {
    * ponta, canto entre pedras). Ela segue a parede do obstáculo sempre com ele
    * do mesmo lado, passando ao vizinho no canto, até ver em linha reta o ponto
    * do traço depois dele (`_rodeiaS`) ou um pouco adiante, e vai até lá. Passado
-   * `desiste_volta_m` sem vê-lo nem avançar no traço, fica (devolve `base`).
+   * `desiste_volta_m` sem vê-lo nem avançar no traço, procura a saída (`_irASaida`).
    */
   _rodear(base: Vec2, passo: number, mundo: Mundo): Vec2 {
     // o primeiro à vista: o logo depois da primeira pedra pode ficar num vão fechado do grupo
@@ -2657,17 +2690,93 @@ export class Corpo {
       const alvo = this._pontoEmRota(s);
       if (distance(mundo.limitarSegmento(base, alvo, SUPERFICIE), alvo) >= 0.01) continue;
       if (distance(alvo, base) > passo) return add(base, mul(normalized(sub(alvo, base)), passo));
-      this._deslizeC = null;
-      this._contornoPx = 0;
-      this._rodeiaS = -1;
+      this._acharTraco();
       return alvo;
     }
-    if (this._contornoPx > this._contato.desiste_volta_m * mundo.celulaPx) return base;
+    if (this._saida?.length || this._contornoPx > this._contato.desiste_volta_m * mundo.celulaPx) return this._irASaida(base, passo, mundo);
     // em passos curtos: o do quadro, correndo, é maior que o vão estreito por onde ela entrou
     const n = Math.max(1, Math.ceil(passo / PASSO_PAREDE_PX));
     let p = base;
     for (let i = 0; i < n; i++) p = this._seguirParede(p, passo / n, mundo);
     return p;
+  }
+
+  /** Ela alcançou o traço depois do obstáculo: o contorno acabou. */
+  _acharTraco(): void {
+    this._deslizeC = null;
+    this._contornoPx = 0;
+    this._rodeiaS = -1;
+    this._largarSaida();
+  }
+
+  _largarSaida(): void {
+    this._saida = null;
+    this._saidaBarrada = [];
+  }
+
+  /**
+   * B81: a parede que ela seguiu não leva à saída (o grupo é uma ilha entre
+   * outros). Procura uma vez o caminho até o traço depois do obstáculo e anda
+   * por ele, rente aos troncos; sem caminho, fica (devolve `base`), e só
+   * procura de novo se o traço crescer um bom pedaço.
+   */
+  _irASaida(base: Vec2, passo: number, mundo: Mundo): Vec2 {
+    if (this._saida && !this._saida.length && this.totalRota > this._saidaS + 2 * mundo.celulaPx) this._saida = null;
+    this._saida ??= this._procurarSaida(base, mundo);
+    const saida = this._saida;
+    if (!saida.length) return base;
+    const semFolga = this._semFolga;
+    this._semFolga = true;
+    try {
+      // passa por cima de cada ponto: cortar a quina raspava no tronco
+      let p = base, falta = passo;
+      for (;;) {
+        const d = distance(saida[0], p), chega = d <= falta;
+        const q = chega ? saida[0] : add(p, mul(normalized(sub(saida[0], p)), falta));
+        if (distance(mundo.limitarSegmento(p, q, SUPERFICIE), q) >= 0.01) {
+          this._saidaBarrada.push(q);
+          break;
+        }
+        if (!chega) return q;
+        p = q;
+        falta -= d;
+        if (saida.length === 1) {
+          this.rotaT = Math.max(this.rotaT, this._saidaS);
+          this._acharTraco();
+          return p;
+        }
+        saida.shift();
+      }
+      // barrada no meio (o chão entre dois pontos da grade): procura outro caminho, umas poucas vezes
+      this._saida = this._saidaBarrada.length < SAIDAS_BARRADAS_MAX ? null : [];
+      this._saidaS = this.totalRota;
+      return base;
+    } finally {
+      this._semFolga = semFolga;
+    }
+  }
+
+  _procurarSaida(base: Vec2, mundo: Mundo): Vec2[] {
+    const real = this._mundoReal ?? mundo, px = mundo.celulaPx, lim = this.limitesContato();
+    // o traço logo depois do obstáculo; se nada dele se alcança (um bolso fechado), o primeiro ponto adiante
+    const pontos: { s: number; p: Vec2 }[] = [];
+    for (let s = this._rodeiaS; s <= this.totalRota; s += px / 4) pontos.push({ s, p: this._pontoEmRota(s) });
+    const ate = this._rodeiaS + this._contato.rodeia_m * px;
+    const alvos = pontos.filter((a) => a.s <= ate).map((a) => a.p), depois = pontos.filter((a) => a.s > ate).map((a) => a.p);
+    const barreiras = colisoresDe(real).perto(base, base, ALCANCE_SAIDA + 2 * px).flatMap((c) => {
+      const raio = this._raioContato(real, c, lim, true);
+      // correndo o corpo é mais fino, mas ela pode deixar de correr no meio do caminho
+      return raio > 0 ? [{ a: c.a, b: c.b, raio: Math.max(raio, c.raio + lim.raioCorpo * px) }] : [];
+    });
+    for (const b of this._saidaBarrada) barreiras.push({ a: b, b, raio: px / 5 });
+    const saida = acharSaida(base, alvos, barreiras, (p) => mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) === '' && !mundo.falesiaEm(p), depois) ?? [];
+    this._saidaS = this.totalRota;
+    if (saida.length) {
+      const fim = saida[saida.length - 1];
+      // o primeiro ali (a grade arredonda até 1,42 px): o traço que volta por cima de si mesmo não perde a ponta
+      this._saidaS = pontos.find((a) => distance(a.p, fim) <= 1.5)?.s ?? this._rodeiaS;
+    }
+    return saida;
   }
 
   /** B75: um passo rente ao obstáculo que ela rodeia, ou ao vizinho que fecha o canto. */
@@ -2880,6 +2989,15 @@ export class Corpo {
     if (mirado) this._iniciarFinal(alvos);
     else this._iniciarInercia(dir, v0, freio, fator > 1);
     return this.pos;
+  }
+
+  /** O traço acaba em cima do obstáculo em que ela escorrega, e deste passo em diante ela só se afasta do fim. */
+  _passouDoFimCoberto(base: Vec2, novo: Vec2, mundo: Mundo): boolean {
+    const c = this._deslizeC;
+    // na ida que ela faz sozinha, o desvio curto que afasta para depois chegar vale: ela quer alcançar a comida
+    if (!c || !this._rotaDoTraco || this.noAr() || this.totalRota - this.rotaT > mundo.celulaPx) return false;
+    const fim = this.rota[this.rota.length - 1];
+    return distanciaAoEixo(fim, c) < this._raioContato(mundo, c, this.limitesContato()) && distance(novo, fim) > distance(base, fim);
   }
 
   /** INÉRCIA (v0.11.1): um "passo extra" fora da rota, desacelerando. */

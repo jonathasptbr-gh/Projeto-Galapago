@@ -1,11 +1,21 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ATRIBUTOS_COMPACTOS } from '../src/atributos_compactos';
 import { geometriaDaSombraSimples } from '../src/copa_sombra_simples';
 import { carregarFloraT3, definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { resumoDaFlora } from '../src/sim/flora_plano';
 import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo } from './apoio/flora';
+
+/** O jogo sempre compacta; desligado, a flora sai em Float32, para comparar. */
+const COMPACTO = vi.hoisted(() => ({ ligado: true }));
+vi.mock('../src/atributos_compactos', async (importar) => {
+  const m = await importar<typeof import('../src/atributos_compactos')>();
+  return {
+    ...m,
+    compactarGeometria: (g: THREE.BufferGeometry) => (COMPACTO.ligado ? m.compactarGeometria(g) : g),
+    compactarSolto: (n: string, a: THREE.BufferAttribute) => (COMPACTO.ligado ? m.compactarSolto(n, a) : a),
+  };
+});
 
 /*
  * A copa T3 (em pé, deitada e a simples da sombra) segue compacta como o resto
@@ -65,16 +75,16 @@ describe('a copa T3 nos atributos compactos', () => {
     vi.restoreAllMocks();
     reiniciarFolhagemT3ParaTeste();
     definirFolhagemT3(true);
-    ATRIBUTOS_COMPACTOS.ligado = true;
+    COMPACTO.ligado = true;
   });
 
   it('as três formas saem compactas, com os valores do Float32', async () => {
-    ATRIBUTOS_COMPACTOS.ligado = false;
+    COMPACTO.ligado = false;
     const m0 = montar();
     await esperarCarga();
     const antes = new Map(formas(m0));
     for (const [nome, g] of antes) for (const a of ['position', 'aUvT3', 'aT3']) expect(float32(g.getAttribute(a) as THREE.BufferAttribute), `${nome} ${a}`).toBe(true);
-    ATRIBUTOS_COMPACTOS.ligado = true;
+    COMPACTO.ligado = true;
     reiniciarFolhagemT3ParaTeste();
     const m = montar();
     await esperarCarga();

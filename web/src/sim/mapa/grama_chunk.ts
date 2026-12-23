@@ -39,18 +39,23 @@ import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
 import { moitasDaMataDoRelevo } from './moitas_mata';
-import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira } from './beira_plantas';
+import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { chaoDoChunk } from './relevo_chunk';
-import { campoGramaAlta } from './grama_alta';
+import { CRESCE_MAX, campoGramaAlta, tomDosMontes } from './grama_alta';
 import { coberturaDaMontanha, coberturaVazia, porteDaGrama, tomDoAlto } from './cobertura_montanha';
 import { MONTANHA, pesoDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import type { MapaGerado } from './janela';
+import { arbustosDoChunk } from './mancha_contato';
 import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea, plantasDosPes } from './abrigo_junco';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
 import { ruidoValor, smoothstep } from './ruido';
 import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
+import { ARVORE_CAIDA, gramaDasRecentes } from '../arvore_deitada';
+import { recentesDaRegiao } from '../flora_plano';
 import { gerarRegiao, type MemoChunks } from './regiao';
+import type { VegetacaoMapa } from './vegetacao';
+import { buffersDasPedras, pedrasDoChunk } from './chao_pedras';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 /** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
@@ -117,7 +122,6 @@ const GRAMA_RENTE = 0.55;
  * grama cresce de ×1 a `CRESCE_LONGE` u da linha d'água até ×`CRESCE_MAX` a
  * `CRESCE_PERTO` u dela (rente à água a orla da N1 ainda a encurta um pouco).
  */
-export const CRESCE_MAX = 2.2;
 export const CRESCE_PERTO = 0.5;
 export const CRESCE_LONGE = 3.2;
 /**
@@ -644,14 +648,16 @@ export function celulasComGramaNaAgua(
  * O lote de uma região inteira, na densidade de projeto (sem teto por janela):
  * a água rasa do gramado recebe grama (R1, os fios que entram nela), o plantio
  * nasce em `alturaChao` e a margem da água encolhe, deita e cresce os fios.
- * `beira`: os cartões de junco e ciperácea, se houver. `chaoExato`: o chão que
- * vale também fora da região (a inclinação na borda), se `alturaChao` não valer.
+ * `beira`: os cartões de junco e ciperácea, se houver. `recentes`: a cova e a
+ * touceira das árvores caídas (R36). `chaoExato`: o chão que vale também fora da
+ * região (a inclinação na borda), se `alturaChao` não valer.
  */
 export function gramaDaRegiao(
   regiao: MapaGerado,
   semente: number,
   alturaChao: (x: number, z: number) => number,
   beira?: readonly CartaoBeira[],
+  recentes?: ReturnType<typeof gramaDasRecentes>,
   chaoExato = alturaChao,
 ): LoteGrama {
   const campos = prepararCamposGrama(celulasComGramaNaAgua(regiao.celulas, regiao.origem, semente), {
@@ -663,6 +669,7 @@ export function gramaDaRegiao(
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente), monte = gramaNaMontanha(regiao, semente, chaoExato);
   return instanciarGrama(campos, superficieJson, {
     beira,
+    recentes,
     alturaChao,
     // RT8: com o relevo novo a regra da parede de terra (`instanciarGrama`) vale também longe da água.
     pertoDaAgua: monte ? (x, z) => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined),
@@ -678,6 +685,32 @@ export interface GramaChunk {
   cx: number;
   cz: number;
   lote: LoteGrama;
+}
+
+/** R36: a vegetação e a densidade do sub-bosque, de onde a grama tira as árvores caídas recentes. */
+export interface FloraDaGrama { vegetacao: VegetacaoMapa; densidadeSub: number }
+
+/**
+ * R36: as covas e touceiras de uma região. O chão leva todos os selos da
+ * janela, dentro e fora do campo, e todas as crateras dele: a mesma conta da
+ * flora (`planejarFlora`, `craterasEmVolta`).
+ */
+function gramaDasCaidas(regiao: MapaGerado, semente: number, campo: CampoNiveis, flora: FloraDaGrama): ReturnType<typeof gramaDasRecentes> | undefined {
+  if (!ARVORE_CAIDA.nova) return undefined;
+  const caidas = recentesDaRegiao(regiao, flora.vegetacao, flora.densidadeSub, chaoDoChunk({ campo, semente }), (campo as CampoEditavel).crateras ?? []);
+  return caidas.length ? gramaDasRecentes(caidas) : undefined;
+}
+
+/** R36: as moitas do chunk (abrigo e sombra) sem as que estavam numa cova, de árvore dele ou do vizinho. */
+export function arbustosForaDasCovas(
+  cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[], campo: CampoNiveis | undefined, flora: FloraDaGrama, memo?: MemoChunks,
+): PlantaBeira[] {
+  const todos = arbustosDoChunk(cx, cz, semente, crateras);
+  if (!todos.length || !campo || !ARVORE_CAIDA.nova) return todos;
+  const m = MARGEM_GRAMA_CHUNK, lado = TAMANHO_CHUNK + 2 * m;
+  const regiao = gerarRegiao(cx * TAMANHO_CHUNK - m, cz * TAMANHO_CHUNK - m, lado, lado, semente, memo);
+  const covas = gramaDasCaidas(regiao, semente, campo, flora);
+  return covas ? todos.filter((p) => !covas.tira(p.x, p.z, 0)) : todos;
 }
 
 /**
@@ -698,7 +731,9 @@ export function gramaDosChunks(
    * chunk sai com o estilo por instância e sem as instâncias que a clareira
    * apaga (`sim/grama_estilo`), DEPOIS dos cortes, y e extensão (C7).
    */
-  estilo?: ParamsEstiloGrama
+  estilo?: ParamsEstiloGrama,
+  /** R36: a vegetação da janela e a densidade do sub-bosque: com elas, a grama conhece as árvores caídas. */
+  flora?: FloraDaGrama
 ): GramaChunk[] {
   if (!chunks.length) return [];
   let cx0 = Infinity;
@@ -742,9 +777,11 @@ export function gramaDosChunks(
   // As plantas de uma consulta só: a dos pés de junco (B40), que vai mais longe.
   const longe = plantasDosPes(...area, semente, FAIXA_JUNCO.alcance);
   const plantas = longe.filter((p) => p.x >= areaBeira[0] && p.x < areaBeira[2] && p.z >= areaBeira[1] && p.z < areaBeira[3]);
+  const dasCaidas = flora ? gramaDasCaidas(regiao, semente, campoRelevo, flora) : undefined;
   // FL1c: e as moitas de esconder longe da água (os mesmos cartões da moita da beira).
-  const cartoesBeira = cartoesDaBeira([...plantas, ...moitasDaMataDoRelevo(...areaBeira, semente)]);
-  const lote = gramaDaRegiao(regiao, semente, (x, z) => alturaChaoGrampeada(campoRelevo, x, z), cartoesBeira, chaoDoChunk({ campo: campoRelevo, semente }));
+  // R36: a moita que estava na cova saiu com a terra (`arbustosForaDasCovas` tira o abrigo e a sombra).
+  const cartoesBeira = cartoesDaBeira([...plantas, ...moitasDaMataDoRelevo(...areaBeira, semente)]
+    .filter((p) => p.tipo !== 'arbusto' || !dasCaidas?.tira(p.x, p.z, 0)));
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.
   // Só as que tocam os chunks pedidos (o teste roda por instância).
   const crs = ((relevo as CampoEditavel | undefined)?.crateras ?? []).filter((e) =>
@@ -756,8 +793,20 @@ export function gramaDosChunks(
       (cz1 - cz0 + 1) * TAMANHO_CHUNK,
     ),
   );
+  const chao = (x: number, z: number): number => alturaChaoGrampeada(campoRelevo, x, z);
+  const lote = gramaDaRegiao(regiao, semente, chao, cartoesBeira, dasCaidas, chaoDoChunk({ campo: campoRelevo, semente }));
   const porChunk = repartir(lote, chunks, crs);
-  if (estilo) for (const g of porChunk) secarNaMontanha(estilizarLote(g.lote, estilo), semente);
+  if (dasCaidas) {
+    // Só no chunk que tem touceira: a chave de cada tufo custa mais que o estilo dele.
+    for (const g of porChunk) {
+      const daqui = dasCaidas.tufos.filter((t) => Math.floor(t.x / TAMANHO_CHUNK) === g.cx && Math.floor(t.z / TAMANHO_CHUNK) === g.cz);
+      if (daqui.length) g.lote.touceiras = new Set(daqui.map((t) => `${Math.fround(t.x)},${Math.fround(t.z)}`));
+    }
+  }
+  for (const g of porChunk) {
+    g.lote.semente = semente;
+    if (estilo) estilizarNoLugar(g.lote, estilo);
+  }
   // B40: a faixa do junco na água, com os pés até o alcance fora dos chunks
   // (a faixa do vizinho entra sem corte na divisa).
   const pes = pesDeJuncoNaArea(...area, semente, FAIXA_JUNCO.alcance, longe);
@@ -767,18 +816,40 @@ export function gramaDosChunks(
       if (f) g.lote.faixaJunco = f;
     }
   }
+  // MA3b: o chão de pedra e de terra da montanha ganha pedra solta.
+  for (const g of porChunk) {
+    const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, crs);
+    if (p) g.lote.pedras = p;
+  }
   return porChunk;
 }
 
-/** MA3: no alto da montanha a grama puxa para a mancha quente do estilo: o capim do alto é mais amarelo. */
-function secarNaMontanha(lote: LoteGrama, semente: number): void {
-  if (!MONTANHA.ligada) return;
-  for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes], [lote.matrizesTufos, lote.estiloTufos]] as const) {
-    if (e) for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) e[i] += tomDoAlto(m[j + 12], m[j + 14], semente) * (TOM_DO_ALTO - e[i]);
+/**
+ * B87 e MA3: a mancha quente do estilo no lugar: a grama do monte alto e a do
+ * alto da montanha puxam para ela, e o capim ali é mais amarelo.
+ */
+export function quenteNoLugar(semente: number): (quente: number, x: number, z: number) => number {
+  const doMonte = tomDosMontes(semente);
+  return (quente, x, z) => {
+    const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente);
+    return MONTANHA.ligada ? q + tomDoAlto(x, z, semente) * (TOM_DO_ALTO - q) : q;
+  };
+}
+
+/** O estilo do lote (`estilizarLote`) com o tom do lugar dele: no preparo do chunk e na vista, que o refaz quando os números mudam. */
+export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
+  estilizarLote(lote, p);
+  if (lote.semente === undefined) return lote;
+  const tom = quenteNoLugar(lote.semente);
+  for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes!], [lote.matrizesTufos, lote.estiloTufos!]] as const) {
+    for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) e[i] = tom(e[i], m[j + 12], m[j + 14]);
   }
+  return lote;
 }
 /** O tom quente da grama no cume (1 é o da mancha mais quente do campo). */
 const TOM_DO_ALTO = 1.25;
+/** O tom quente da grama no miolo do monte alto. */
+const TOM_DO_MONTE = 1.05;
 
 /** Os pontos da forma de cada camada fixa (a largura da cerda vem do mesmo JSON da vista). */
 let formas: { cartao: number[]; cerda: number[]; flor: number[] } | null = null;
@@ -1023,5 +1094,6 @@ export function buffersDoLote(lote: LoteGrama): ArrayBuffer[] {
     ...(lote.baldes.trechos ? [lote.baldes.trechos.buffer as ArrayBuffer] : []),
     ...(lote.estiloCartoes ? [lote.estiloCartoes.buffer as ArrayBuffer] : []),
     ...(lote.estiloTufos ? [lote.estiloTufos.buffer as ArrayBuffer] : []),
+    ...(lote.pedras ? buffersDasPedras(lote.pedras) : []),
   ];
 }

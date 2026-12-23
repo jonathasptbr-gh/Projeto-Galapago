@@ -16,6 +16,25 @@ Low poly pintado, com luz de ilustração. É guia de direção, não molde.
 - **Acentos pontuais:** flores em tufos, pedras soltas, troncos com musgo.
 - **Descartado:** contorno e luz em faixas de desenho animado (no Natural), iluminação global fiel, textura pintada à mão nos objetos, mundo curvo.
 
+## Princípios
+
+Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não está pronta.
+
+| # | princípio | como conferir | exemplo do jogo | erro que evita |
+|---|---|---|---|---|
+| 1 | **Tudo tem causa** | dizer em uma frase por que está ali | a cachoeira cai de uma laje; o rio corre no fundo do vale | água, pedra ou flor que surge do nada |
+| 2 | **Nasce do lugar, não pousa nele** | base enterrada, mesma rocha do chão | na montanha, a rocha grande é a parede que sobressai | esfera solta, planta flutuando |
+| 3 | **O lugar escolhe a planta** | sombra, umidade, altura e frio decidem | junco só em água lenta | samambaia no campo ao sol |
+| 4 | **Zonas, não sorteio por igual** | a tela tem cheio, vazio e borda | moitas em touceiras, urze em manchas | pontilhado uniforme |
+| 5 | **Cheio de perto, legível de longe** | chão coberto; três massas de valor na tela | gramado cheio com copa clara e sombra funda | chão nu ou tudo no mesmo verde |
+| 6 | **Reage a ela, e volta** | cada elemento novo tem ao menos uma reação | capim que abre, pedra empurrada, bicho que foge | cenário de papelão |
+| 7 | **Efeito discreto** | sem o efeito, sente-se falta; com ele, não se repara | vento como vapor, tronco submerso sem espuma | vento ilustrativo, som que ensurdece, câmera que sacode |
+| 8 | **Uma família, muitos indivíduos** | mesma espécie, tamanhos coerentes, forma e idade variam | muda a anciã na mesma mata | cópias iguais ou versões de tamanhos sem relação |
+| 9 | **O tempo passa por tudo** | conferir quatro estações, noite, chuva, neve e fogo | queda e cor por espécie | planta que só funciona na primavera |
+| 10 | **A criatura e a consequência se leem** | achar a criatura em 1 segundo; o lugar dá comida, abrigo ou perigo | junco esconde, tronco vira ponte | beleza que esconde o jogo |
+
+**Destaque se faz com cor e lugar, não com tamanho:** inseto grande e contorno foram recusados. O que já foi recusado está nas Armadilhas dos guias, e se lê antes de propor.
+
 ## Regras para o que vier
 
 - Planta e objeto nascem dos geradores da [oficina](../../tools/flora/README.md); o material novo entra na cadeia de vento, neve, estação, oclusão e sombra de nuvem.

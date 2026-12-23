@@ -22,7 +22,6 @@
 import * as THREE from 'three';
 import { aguaTemObstaculo, configurarQualidadeAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
-import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
@@ -465,19 +464,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => trocarOtim({ prepasseCopasT3: false }),
     },
     {
-      // AC7c: o padrão é o cartão inteiro; o bloco LIGA o cartão ajustado das
-      // copas T3 (AC7b; os atributos das duas formas ficam guardados, a troca
-      // não sobe nada depois da 1ª vez). Negativo = quanto o contorno pouparia;
-      // positivo = quanto custa. Até a 0.1.152 era `copa-sem-cartao-ajustado`.
-      id: 'copa-com-cartao-ajustado',
-      rotulo: 'copas com o cartão ajustado ao contorno (AC7b, desligado no AC7c)',
-      aplicar: () => {
-        const antes = OTIM.cartaoAjustadoCopas;
-        definirCartaoAjustadoCopas(true);
-        return () => definirCartaoAjustadoCopas(antes);
-      },
-    },
-    {
       // AC14: as copas saem só do mapa de sombra (a cor fica). Com a etapa
       // `copas`, separa o custo da copa na sombra do custo dela na cor (as duas
       // sem os blocos de sombra, que juntam as copas).
@@ -551,7 +537,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
             if (c) {
               const casca = o as THREE.Mesh;
               const total = casca.geometry.index!.count;
-              const resto = Math.max(0, total - quadrosDaMataNoChunk(Number(c[1]), Number(c[2]), semente, craterasDoChunk(Number(c[1]), Number(c[2]), TAMANHO_CHUNK, ctx.edicoes?.() ?? [])) * 6);
+              const resto = Math.max(0, total - quadrosDaMataNoChunk(Number(c[1]), Number(c[2]), semente, craterasDoChunk(Number(c[1]), Number(c[2]), TAMANHO_CHUNK, ctx.edicoes?.() ?? []), casca.userData.moitasMata) * 6);
               cascas.push([casca, resto, casca.visible]);
             }
           }
@@ -592,6 +578,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'troncos',
       rotulo: 'troncos e galhos das árvores (AC14)',
       aplicar: semBlocos(() => esconder(cena, (o) => o.name.startsWith('flora:') && o.userData.tipo === 'tronco')),
+    },
+    {
+      // MA3b: os cartões e as pedras soltas do chão da montanha (cor e sombra); longe dela, nada.
+      id: 'chao-pedras',
+      rotulo: 'chão de pedras da montanha (MA3b)',
+      aplicar: () => esconderCategoria(cena, 'chao-pedras'),
     },
     {
       id: 'agua',

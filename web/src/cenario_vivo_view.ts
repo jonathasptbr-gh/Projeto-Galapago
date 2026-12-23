@@ -1,6 +1,6 @@
+import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
-import { GLSL_ALTA, UNIFORME_DELA } from './grama_view';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
 import { subirAte } from './subir_atributo';
@@ -235,7 +235,7 @@ export interface CenarioVivoView {
   estado(): Record<string, unknown>;
 }
 
-const MAX = DEFS_CENA.populacao.max + 16;
+const MAX = tetoNaVista(DEFS_CENA.populacao.max, DEFS_CENA.populacao.raio_m, A_MAIS_MAX) + 16;
 const MAX_FORMAS = MAX * 2;
 /** R17: a libélula tem quatro asas (dois pares); a borboleta, duas. */
 const MAX_ASAS = MAX * 4;
@@ -254,6 +254,10 @@ const PARTE_CENA = { ico: 0, esquilo: 1, esquiloMove: 2, buraco: 3 } as const;
  * pássaro (0,5 m).
  */
 export const PISO_ESQUILO = 0.5;
+/** O queixo do esquilo, visto dos pés (unidades da malha e rad), e a altura (m) no tronco abaixo da qual ele pode tocar o chão. */
+const CABECA = { raio: 0.415, angulo: 0.268 } as const, PE_DO_TRONCO_M = 0.5;
+/** A queda (m/s) do esquilo desenhado, no máximo. */
+const QUEDA_MS = 6;
 /** R18e: o raio do buraco na casca (m) e a fração da largura do tronco em que ele cabe. */
 const BURACO = { raio: 0.075, cabe: 0.8 } as const;
 /** R25: da beira do buraco (onde o corpo começa a dobrar) ao meio dele, e até onde o esquilo anda para caber inteiro (unidades da malha). */
@@ -326,9 +330,10 @@ transformed = cenaP;`);
  * focinho para cima +, para baixo −). No tronco subindo, de frente para a
  * casca e de cabeça para cima (R25: e entra no buraco de cabeça); **saindo do buraco e
  * descendo, de costas para o tronco e de cabeça para baixo**; no chão, de nível.
+ * Sem a árvore, cai de nível, de costas para onde ela estava.
  */
 export function orientacaoDoEsquilo(s: Ser, t: number): { rumo: number; incl: number; noTronco: boolean; desce: boolean } {
-  const noTronco = s.estado === 'no_tronco' || s.sobe > 0;
+  const noTronco = s.estado === 'no_tronco' || (s.sobe > 0 && s.estado !== 'sem_arvore');
   if (noTronco) {
     const desce = s.saindo || s.recua || (s.estado === 'livre' && s.sobe > 0);
     return desce ? { rumo: s.ang, incl: -Math.PI / 2, noTronco, desce } : { rumo: s.ang + Math.PI, incl: Math.PI / 2, noTronco, desce };
@@ -336,6 +341,7 @@ export function orientacaoDoEsquilo(s: Ser, t: number): { rumo: number; incl: nu
   let rumo: number;
   if (s.estado === 'fugindo') rumo = Math.atan2(s.trZ - s.z, s.trX - s.x);
   else if (s.alvo) rumo = Math.atan2(s.alvo.z - s.z, s.alvo.x - s.x);
+  else if (s.estado === 'sem_arvore') rumo = s.ang;
   else rumo = s.fase * 6.28 + 0.4 * Math.sin(t * 0.3);
   return { rumo, incl: 0, noTronco, desce: false };
 }
@@ -396,9 +402,6 @@ export interface VentoDaRasteira {
   porte: UniformesVentoPorte;
 }
 
-/** B87: a grama em volta da planta, em vezes a altura dela (a planta fica a 0,4–0,8 da grama, `topoDaPlanta`). */
-const GRAMA_SOBRE_PLANTA = '1.4';
-
 /** R39: o raio do caule (m): mais grosso que o de verdade, para dar um pixel e meio na câmera de jogo. */
 const CAULE_RAIO = 0.012;
 
@@ -414,9 +417,7 @@ export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 rasteiraBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
         mat3 rasteiraRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-        // B87: no monte, a planta desce junto com a grama que baixa em volta dela.
-        float rasteiraTopo = max(aRasteira.x, 0.05);
-        float rasteiraH = rasteiraTopo * abreParaEla(rasteiraBase.xz, rasteiraTopo * ${GRAMA_SOBRE_PLANTA});
+        float rasteiraH = max(aRasteira.x, 0.05);
         // R39: o caule, da flor (a origem da instância) ao chão, rasteiraH abaixo.
         if (aParte > 1.5) {
           transformed.xz = position.xz * ${CAULE_RAIO.toFixed(4)} / max(length(rasteiraRot[0]), 1e-4);
@@ -426,7 +427,7 @@ export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
         vec2 rasteiraEmpurra = florEmpurra(rasteiraBase.xz, rasteiraH) * rasteiraPeso;
         // A haste não estica: a ponta desce o que a inclinação pede.
         float rasteiraK = min(0.95, length(rasteiraEmpurra) / rasteiraH);
-        vec3 rasteiraM = vec3(rasteiraEmpurra.x, rasteiraH - rasteiraTopo - rasteiraH * (1.0 - sqrt(max(1.0 - rasteiraK * rasteiraK, 0.0))), rasteiraEmpurra.y);
+        vec3 rasteiraM = vec3(rasteiraEmpurra.x, -rasteiraH * (1.0 - sqrt(max(1.0 - rasteiraK * rasteiraK, 0.0))), rasteiraEmpurra.y);
         transformed += vec3(
           dot(rasteiraRot[0], rasteiraM) / max(dot(rasteiraRot[0], rasteiraRot[0]), 1e-6),
           dot(rasteiraRot[1], rasteiraM) / max(dot(rasteiraRot[1], rasteiraRot[1]), 1e-6),
@@ -457,14 +458,13 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
   mat.onBeforeCompile = (sh) => {
     ligarVentoPorte(sh.uniforms, vento.wind, vento.porte);
     sh.uniforms.uFlorCartao = { value: cartao };
-    sh.uniforms.uDela = UNIFORME_DELA;
     sh.vertexShader =
-      `${GLSL_VENTO_TOPO}attribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}${GLSL_ALTA}` +
+      `${GLSL_VENTO_TOPO}attribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
       sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO + GLSL_RASTEIRA_PARTE);
     sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
       sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);
   };
-  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-b87';
+  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-r39';
 }
 
 export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira, opcoes: OpcoesCenarioView = {}): CenarioVivoView {
@@ -622,7 +622,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     }
     const lista = sim.plantas;
     const prazo = relogio() + orcamentoMs;
-    const alcance = D.flor_perto_m + PREPARO_PLANTAS.folga_m;
+    const alcance = D.flor_perto_m + VISTA_LARGA.aMais + PREPARO_PLANTAS.folga_m;
     let feitas = 0;
     let pronta = true;
     for (; iPreparo < lista.length; iPreparo++) {
@@ -650,7 +650,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     refZ = j.z;
     let nr = 0, np = 0;
     for (const p of sim.plantas) {
-      const longe = Math.hypot(p.x - j.x, p.z - j.z) > D.flor_perto_m;
+      const longe = Math.hypot(p.x - j.x, p.z - j.z) > D.flor_perto_m + VISTA_LARGA.aMais;
       if (longe && !p.flor) continue;
       const { chao, crescer, fora } = chaoPlanta(p, m);
       if (fora) continue;
@@ -716,7 +716,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     nf++;
   };
   /** R34: o corpo de cada esquilo à vista (some quando ele entra no buraco). */
-  const esquilos = new Map<string, CorpoEsquilo & { x: number; z: number; h: number; v: number }>();
+  const esquilos = new Map<string, CorpoEsquilo & { x: number; y: number; z: number; h: number; v: number }>();
   /** R18e: o esquilo em forma (a qualquer distância) e o buraco na casca dele, quando está à vista. */
   const esquilo = (s: Ser, t: number, dt: number, m: MundoCenaView): void => {
     const or = orientacaoDoEsquilo(s, t);
@@ -744,11 +744,18 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     const k = PISO_ESQUILO / COMPRIMENTO_BICHO.esquilo;
     let e = esquilos.get(s.id);
     if (!e) {
-      e = { fase: s.fase * 6.28, corre: 0, estica: 0, senta: 0, rumo: or.rumo, incl: or.incl, x: s.x, z: s.z, h: s.sobe, v: 0 };
+      e = { fase: s.fase * 6.28, corre: 0, estica: 0, senta: 0, rumo: or.rumo, incl: or.incl, x: s.x, y: yChao + s.sobe, z: s.z, h: s.sobe, v: 0 };
       esquilos.set(s.id, e);
     }
     e.rumo = virarPara(e.rumo, or.rumo, dt, 0.09);
     e.incl += (or.incl - e.incl) * (1 - Math.exp(-dt / 0.08));
+    // No pé do tronco ele se endireita: a cabeça chega ao chão e segue rente a ele, sem entrar.
+    let minimo = -Math.PI;
+    if (or.desce && s.sobe < PE_DO_TRONCO_M) {
+      const R = CABECA.raio * k, ao = s.trR + R, sob = m.altura(s.trX + Math.cos(s.ang) * ao, s.trZ + Math.sin(s.ang) * ao);
+      minimo = -Math.asin(Math.max(-1, Math.min(1, (s.sobe + yChao - Math.max(sob, yChao)) / R))) - CABECA.angulo;
+      e.incl = Math.max(e.incl, minimo);
+    }
     // R25: entrando, segue a subida pela casca e o buraco engole a cabeça, o corpo e a cauda; saindo, o contrário.
     const h = s.toca > 0 ? s.sobe + s.toca * (s.trG - s.sobe + k * (or.desce ? PASSA_BOCA.sai : PASSA_BOCA.entra)) : s.sobe;
     const naBoca = or.noTronco && s.buraco > 0.01 ? (s.trG - h) / k - PASSA_BOCA.meio : NaN;
@@ -765,8 +772,10 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     const naArvore = Math.min(1, Math.abs(e.incl) / (Math.PI / 2));
     let { x, z } = s;
     if (or.noTronco) ({ x, z } = pontoNaCasca(s, Math.min(h, s.trG), CASCA_M + (0.012 - CASCA_M) * naArvore));
-    o.position.set(x, yChao + h, z);
-    o.rotation.set(0, -e.rumo, e.incl + p.incl * (1 - 0.6 * naArvore));
+    // (fora do tronco, o chão que a cratera baixou de uma vez: ele cai até o de agora)
+    e.y = or.noTronco ? yChao + h : Math.max(yChao + h, e.y - QUEDA_MS * dt);
+    o.position.set(x, e.y, z);
+    o.rotation.set(0, -e.rumo, Math.max(minimo, e.incl + p.incl * (1 - 0.6 * naArvore)));
     o.scale.setScalar(k);
     // (no tronco o salto é curto: ele não larga a casca)
     o.translateY(p.pula * k * (1 - 0.7 * naArvore));
@@ -834,7 +843,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           continue;
         }
         // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
-        const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m);
+        const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m) + VISTA_LARGA.aMais;
         if (s.esp === 'borboleta') {
           const cores = BN.cores;
           const k = Math.floor(s.fase * cores.length) % cores.length;

@@ -14,10 +14,11 @@
  * Um save de outra versão do formato ou corrompido vira `null`, com o motivo:
  * quem chama começa uma vida nova e registra no console.
  */
+import calendarioJson from '../../../dados/calendario.json';
+import { SEGUNDOS_DIA } from './tempo';
 import { luaValida, type EstadoCiclo, type TrocaDeLua } from './fases';
 import type { EstadoNecessidades } from './necessidades';
 import { ehRegistro, finito } from './cfg';
-import { porcento } from './estatistica';
 import { clamp01 } from './rng';
 
 /** Chave única do `localStorage` (o número de versão também vai dentro). */
@@ -63,8 +64,15 @@ export interface VidaSalva {
   posicao: PosicaoSalva | null;
 }
 
+/**
+ * O relógio negativo (o tempo voltou para antes do primeiro ano, R26) vai em
+ * `relogioAntesS`, com o mesmo instante do ano, positivo, em `relogioS`: uma
+ * versão antiga guardada no aparelho recusa o negativo e apagaria a vida.
+ */
 export function serializarVida(v: VidaSalva): string {
-  return JSON.stringify(v);
+  if (!(v.relogioS < 0)) return JSON.stringify(v);
+  const anoS = calendarioJson.escala.dias_por_mes * calendarioJson.escala.meses_por_ano * SEGUNDOS_DIA;
+  return JSON.stringify({ ...v, relogioS: ((v.relogioS % anoS) + anoS) % anoS, relogioAntesS: v.relogioS });
 }
 
 /**
@@ -112,7 +120,7 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
         molhado: finito(s.molhado) ? clamp01(s.molhado) : 0,
         ...(luaValida(s.lua) ? { lua: s.lua } : {}),
       },
-      relogioS: bruto.relogioS,
+      relogioS: finito(bruto.relogioAntesS) && bruto.relogioAntesS < 0 ? bruto.relogioAntesS : bruto.relogioS,
       posicao,
     },
   };
@@ -127,17 +135,4 @@ export function posicaoNaJanela(p: PosicaoSalva | null, semente: number, origem:
   const x = p.x - origem[0];
   const z = p.z - origem[1];
   return x >= 0 && z >= 0 && x < largura && z < altura ? { x, z } : null;
-}
-
-/** O que voltou, em uma linha (o botão RECARREGAR E CONFERIR mostra depois do recarregamento). */
-export function resumoDaVida(v: VidaSalva, nomeFase: string): string {
-  const n = v.sobrevivencia.necessidades;
-  const c = v.sobrevivencia.ciclo;
-  const pesos = Object.keys(c.pesos ?? {}).length;
-  return [
-    `VOLTOU: ${nomeFase} · DIA ${c.idadeDias.toFixed(1).replace('.', ',')}`,
-    `VIDA ${porcento(n.vida)} · FOME ${porcento(n.fome)} · SEDE ${porcento(n.sede)} · SONO ${porcento(n.sono)}`,
-    `ESCOLHAS ${c.escolhas?.length ?? 0} · PESOS ${pesos} · MUDANÇAS ${c.mudancas?.length ?? 0} · RECUSAS ${Object.keys(v.sobrevivencia.recusas).length}`,
-    v.posicao ? 'NO MESMO LUGAR' : 'LUGAR: INÍCIO',
-  ].join('\n');
 }

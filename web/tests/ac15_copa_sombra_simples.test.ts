@@ -34,6 +34,14 @@ function centroERaio(v: readonly number[]): { c: number[]; r: number } {
 }
 
 describe('AC15 — a forma simplificada da copa (pura)', () => {
+  it('asset sem contornos, com grade inválida ou ponto fora da célula: sem grade', () => {
+    const c = T3.contornos as { celulas: Record<string, unknown> };
+    expect(lerContornosT3({ meshes: {} })).toBeNull();
+    expect(lerContornosT3({ contornos: { ...c, colunas: 0 } })).toBeNull();
+    expect(lerContornosT3({ contornos: { ...c, celulas: { 0: [[0, 0], [1, 0], [0.5, 1.2]] } } })).toBeNull();
+    expect(lerContornosT3({ contornos: c })).not.toBeNull();
+  });
+
   it('um ramo em cada 3, o miolo inteiro: a mata, o carvalho e a tília com ~metade dos vértices', () => {
     for (const nome of ['Folhas_Mata_0', 'Folhas_Carvalho_0', 'Folhas_Tilia_0', 'Folhas_Conifera_0']) {
       const m = MALHAS[nome];

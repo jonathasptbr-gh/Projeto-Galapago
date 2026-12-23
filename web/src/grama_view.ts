@@ -12,7 +12,7 @@ import { misturaDeEstacao } from './sim/tempo';
 import { BEIRA_COLUNAS, COPA_DEITADA_V, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
 import { FAIXA_JUNCO, FLOATS_FAIXA, verticesSemCheia } from './sim/mapa/abrigo_junco';
 import { GLSL_PASSAGEM } from './sim/passagem';
-import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA } from './sim/trilha_baixa';
+import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, PASSO_FORA } from './sim/trilha_baixa';
 import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
 import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
 import { BOIA_AFASTA, BOIA_ERGUE, BOIA_LEVA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
@@ -23,6 +23,7 @@ import { UNIFORMES_FORTE, UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from '.
 import { ALTURA, LARGURA } from './sim/natureza';
 import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
 import type { LoteGrama } from './sim/grama_lote';
+import { criarSistemaPedras, type SistemaPedras } from './chao_pedras_view';
 import {
   CARTAO_INCLINA,
   CERDA_ALTURA,
@@ -39,7 +40,8 @@ import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { compactarGeometria } from './atributos_compactos';
 import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
 import { CHEIA_MAX, pesoCheia } from './sim/chuva_agua';
-import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
+import { PASSO_ESTILO, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
+import { estilizarNoLugar } from './sim/mapa/grama_chunk';
 
 /**
  * GRAMA — a metade de desenho.
@@ -161,11 +163,10 @@ export interface Grama {
 const FOLGA_BALDE = 1.5;
 /**
  * Altura máxima de uma instância acima do plantio (cartão alto + inclinação;
- * CB2: o fio crescido da beira; N3b: o junco até 1,45 × 1,2 da
- * escala do molho ≈ 1,75 u; B87: o fio do monte, 0,52 u × 4 = 2,08 u). O teste
- * da CB2 a cobra em várias sementes.
+ * CB2: o fio de 0,52 u × 2,2 rente à água; N3b: o junco até 1,45 × 1,2 da
+ * escala do molho ≈ 1,75 u).
  */
-export const ALTURA_MAX_INSTANCIA = 2.1;
+export const ALTURA_MAX_INSTANCIA = 1.8;
 const _caixaGrama = new THREE.Box3();
 const _corPara = new THREE.Vector3();
 
@@ -180,14 +181,6 @@ const _corPara = new THREE.Vector3();
 
 /** O sorteio por instância da cor e do AO. */
 const HASH_GLSL = glslHash('hashGrama');
-
-/**
- * Precisão do jitter em unidade de mundo que o gradiente de `A` enxerga. É uma
- * constante de shader (menos um uniform): 0,35 unidade é meia célula, perto o
- * bastante para a borda do caminho e longe o bastante para o gradiente não
- * virar ruído de texel.
- */
-const PASSO_FORA = 0.35;
 
 /**
  * A7c (operador, 2026-12-12): a pegada INCLINA a cerda em vez de encolhê-la.
@@ -231,33 +224,12 @@ export const ABRE_PASSAGEM = { capim: 0.24, junco: 0.32, ciperacea: 0.28, arbust
 const f3 = (n: number): string => n.toFixed(3);
 
 /**
- * B87: a ponta mais clara e madura da grama alta (R27), para o monte aparecer
- * de cima: a cor × isto, da altura `ALTA_TOM[0]` à `ALTA_TOM[1]` (u). O capim
- * da beira (até ×2,2) quase não chega lá.
- */
-const ALTA_PONTA = ['1.42', '1.32', '0.92'] as const;
-const ALTA_TOM = ['0.95', '1.35'] as const;
-/** B87: em volta dela a grama alta desce a esta altura (u), inteira até `ALTA_ABRE[0]` u e nada a `ALTA_ABRE[1]`: o monte não cobre a criatura. */
-const ALTA_BAIXA = '0.36';
-const ALTA_ABRE = ['1.0', '2.1'] as const;
-/** Onde ela está (x, z do mundo), o MESMO objeto da grama e da rasteira; o `main` enche a cada quadro. Longe até o 1º. */
-export const UNIFORME_DELA: { value: THREE.Vector2 } = { value: new THREE.Vector2(1e6, 1e6) };
-export const GLSL_ALTA = `uniform vec2 uDela;
-float tomDaAlta(float h) { return smoothstep(${ALTA_TOM[0]}, ${ALTA_TOM[1]}, h); }
-float abreParaEla(vec2 q, float h) {
-  if (h < 0.6) return 1.0;
-  float k = smoothstep(0.6, 0.85, h) * (1.0 - smoothstep(${ALTA_ABRE[0]}, ${ALTA_ABRE[1]}, distance(q, uDela)));
-  return mix(1.0, ${ALTA_BAIXA} / h, k);
-}
-`;
-
-/**
  * Funções comuns aos três shaders da grama (cartão, cerda, beira): o vento por
  * porte (`sim/vento_porte`), a passagem do animal (`sim/passagem`) e a volta
  * de um deslocamento de MUNDO para o espaço local da instância (matriz de
  * rotação × escala: colunas ortogonais).
  */
-const GLSL_COMUM = `${GLSL_ALTA}${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_TRILHA_BAIXA}
+const GLSL_COMUM = `${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_TRILHA_BAIXA}
 vec2 paraLocalXZ(mat3 r, vec2 w) {
   vec3 m = vec3(w.x, 0.0, w.y);
   return vec2(dot(r[0], m) / max(dot(r[0], r[0]), 1e-6), dot(r[2], m) / max(dot(r[2], r[2]), 1e-6));
@@ -860,7 +832,6 @@ uniform float uGramaAbre;
 uniform float uGramaEncurta;
 uniform float uGramaAltura;
 varying float vUvY;
-varying float vAltaTom;
 varying vec2 vBase;
 varying float vNeve;
 varying float vUmido;
@@ -915,13 +886,13 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // 15% da altura e 60% da largura e abria um corredor de terra). O
       // gradiente de A (duas amostras a mais) só é lido onde há pegada — fora
       // da trilha, que é quase todo o carpete, continua UMA amostra por vértice.
-      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * sobraDaQueima(cartaoMundo.xz);
+      float cartaoQueima = sobraDaQueima(cartaoMundo.xz);
+      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * cartaoQueima;
+      transformed.y -= afundaNaQueima(cartaoQueima);
       // B16: a altura da planta no mundo decide se ela é "alta" (só abre na
       // passagem) ou baixa (abre na passagem e a pegada segura o caminho).
       float cartaoH = length(cartaoRot[1]) * uGramaAltura;
       float cartaoAlta = gramaAlta(cartaoH);
-      vAltaTom = tomDaAlta(cartaoH);
-      transformed.y *= abreParaEla(cartaoMundo.xz, cartaoH);
       vec2 cartaoFora = vec2(1.0, 0.0);
       if (cartaoPegada > 0.0 && cartaoAlta < 1.0) {
         vec2 cartaoD = vec2(${PASSO_FORA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
@@ -971,7 +942,6 @@ uniform vec3 uGramaBaseCor;
 uniform float uGramaVariacao;
 uniform float uGramaMatiz;
 varying float vUvY;
-varying float vAltaTom;
 varying vec2 vBase;
 varying float vNeve;
 varying float vUmido;
@@ -989,7 +959,6 @@ ${GLSL_ESTILO_CHAO}`;
 const COR_PINTADA = (hash: string, ao: string): string => `vec3 corPintada = mix(uGramaA, uGramaB, 0.5 + (${hash} - 0.5) * uGramaVariacao);
       corPintada *= mix(vec3(1.0), estiloTinta(vQuente), uGramaMatiz);
       corPintada *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), smoothstep(0.0, 1.0, vUvY));
-      corPintada *= mix(vec3(1.0), vec3(${ALTA_PONTA.join(', ')}), vAltaTom * smoothstep(0.2, 1.0, vUvY));
       corPintada *= mix(1.0, ${ao}, uGramaVariacao);`;
 
 /**
@@ -1100,7 +1069,6 @@ uniform float uGramaEncurta;
 uniform float uGramaAltura;
 uniform float uGramaLargura;
 varying float vUvY;
-varying float vAltaTom;
 varying vec2 vBase;
 varying float vNeve;
 varying float vUmido;
@@ -1165,12 +1133,12 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // passagem do animal (sim/passagem), e a pegada segura o caminho aberto
       // o mesmo tempo de antes (sim/trilha_baixa): a ponta anda o mesmo que
       // a dobra antiga e desce o que a inclinação pede (comprimento mantido).
-      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * sobraDaQueima(gramaMundo.xz);
+      float gramaQueima = sobraDaQueima(gramaMundo.xz);
+      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * gramaQueima;
+      transformed.y -= afundaNaQueima(gramaQueima);
       // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
-      vAltaTom = tomDaAlta(gramaH);
-      transformed.y *= abreParaEla(gramaMundo.xz, gramaH);
 
       // V1: vento por porte (mesma direção e força das árvores; a planta alta
       // anda mais e mais devagar) e a passagem do animal no próprio vértice.
@@ -1213,7 +1181,6 @@ uniform vec3 uGramaBaseCor;
 uniform float uGramaVariacao;
 uniform float uGramaMatiz;
 varying float vUvY;
-varying float vAltaTom;
 varying vec2 vBase;
 varying float vNeve;
 varying float vUmido;
@@ -1372,6 +1339,8 @@ function texturaDoCartao(t: { dados: Uint8Array; lado: number }): THREE.DataText
 export interface MalhasGrama {
   /** Grupo `grama`: um subgrupo por camada e, onde há, a faixa do junco. */
   grupo: THREE.Group;
+  /** MA3b: o chão de pedras do chunk, à parte do grupo da grama. */
+  pedras: THREE.Group | null;
   camadas: CamadasGrama;
   tufos: number;
   cartoes: number;
@@ -1391,6 +1360,8 @@ export interface SistemaGrama {
    * chão é da janela, a grama é de cada chunk.
    */
   malhas(lote: LoteGrama, origem: [number, number]): MalhasGrama;
+  /** MA3b: uma instância degenerada de cada material do chão de pedras, para compilar no boot. */
+  pedrasDeAquecer(): { grupo: THREE.Group; soltar(): void };
   /** Paleta da estação e flores: os uniforms são do sistema inteiro. */
   atualizar(estacao: number, clima: EstadoClima | null): void;
   /** A textura R8 da máscara de grama (o chão a lê em `tMascaraGrama`). */
@@ -1672,8 +1643,6 @@ export function criarSistemaGrama(
     // o sopro do bote (B38): os objetos que o `main.ts` enche a cada quadro e a
     // flora lê por referência.
     ...criarUniformesPassagem(),
-    // B87: onde ela está; a grama alta baixa em volta.
-    uDela: UNIFORME_DELA,
     // B50f: os sopros que a ponta soma (`sim/sopro_baixo`, onda e mola), o
     // MESMO objeto da flora e da rasteira; o `main` enche a cada quadro.
     uSoproBaixo: UNIFORME_SOPRO_BAIXO,
@@ -1807,6 +1776,10 @@ export function criarSistemaGrama(
   // AC5: mediump no fragmento, por último na cadeia (o texto de todos os patches já está lá).
   for (const m of [matCartao, matGrama, matFlor, matBeira]) comMediumpNoFragmento(m, MEDIUMP_GRAMA);
 
+  // MA3b: só nasce com o primeiro lote que tem pedra (sem a MONTANHA, nunca).
+  let sistemaPedras: SistemaPedras | null = null;
+  const pedrasDaCena = (): SistemaPedras => (sistemaPedras ??= criarSistemaPedras(uniforms, nuvens));
+
   const malhas = (lote: LoteGrama, origemLote: [number, number]): MalhasGrama => {
     const grupo = new THREE.Group();
     grupo.name = 'grama';
@@ -1822,7 +1795,7 @@ export function criarSistemaGrama(
       terraEscala: uniforms.uChaoTerraEscala.value as number,
       terraLimiar: uniforms.uChaoTerraLimiar.value as number,
     };
-    if (!lote.estiloCartoes || !lote.estiloTufos || !mesmoEstilo(lote.estiloDe, estiloAgora)) estilizarLote(lote, estiloAgora);
+    if (!lote.estiloCartoes || !lote.estiloTufos || !mesmoEstilo(lote.estiloDe, estiloAgora)) estilizarNoLugar(lote, estiloAgora);
     const { baldes } = lote;
     // L2.1 (2026-12-15, corrigido): o lote do chunk é UM balde de 16 u em
     // trechos contíguos da ordem de antes (`baldes.trechos`, ver
@@ -2013,8 +1986,11 @@ export function criarSistemaGrama(
       sombra.updateMatrix();
       grupo.add(sombra);
     }
+    // MA3b: a pedra solta do chão da montanha.
+    const pedras = lote.pedras ? pedrasDaCena().malhas(lote.pedras, origemLote) : null;
     return {
       grupo,
+      pedras: pedras?.grupo ?? null,
       camadas,
       tufos: lote.tufos,
       cartoes: lote.cartoes,
@@ -2023,6 +1999,7 @@ export function criarSistemaGrama(
       dispose: (): void => {
         for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores, ...camadas.beira]) malha.dispose();
         sombra?.geometry.dispose();
+        pedras?.soltar();
       },
     };
   };
@@ -2057,6 +2034,7 @@ export function criarSistemaGrama(
   return {
     uniforms,
     malhas,
+    pedrasDeAquecer: () => pedrasDaCena().aquecer(),
     atualizar,
     mascara: (bytes, largura, altura) => texturaMascara(bytes, largura, altura),
     configurarEstilo,

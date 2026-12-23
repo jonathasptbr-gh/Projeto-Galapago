@@ -49,7 +49,7 @@ Arquivos: `t3.mjs`, `t3_pack.mjs`, `medir-t3.mjs`
 - **Galho coberto:** trecho de galho fora do volume de folhas ganha um billboard. O teste aceita até 2 % do comprimento à vista, em 3 sementes e todas as espécies.
 - **Salgueiro:** três painéis de cortina por cortina (`T3.camadas`), que balançam com ela.
 - **Atlas** (`ATLAS`, `CELULA`, `FOLHA_T3`): por espécie, variantes de ramo e de tufo com folhas separadas, contorno e nervura; mais as cortinas e uma célula sólida para as fitas. Cinza, porque a cor vem do jogo.
-- O pacote leva também o contorno de cada cartão, que o jogo tem pronto e [desligado](../../docs/guias/render.md#folhagem-recortada).
+- O pacote leva também o contorno de cada cartão. O jogo só usa a grade do atlas que vem junto (`colunas`, `linhas`, `recuo`), na copa da sombra.
 - **Se faltar FPS:** primeiro `T3.porFolha` 2 (o salgueiro já usa 2; nele pesam as `camadas`); depois, menos cartões só na MÉDIA; por último, a MÉDIA com as copas em cartões.
 
 ## Espécies frias

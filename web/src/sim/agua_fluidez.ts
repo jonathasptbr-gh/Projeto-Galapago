@@ -11,6 +11,7 @@
  */
 
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
+import { formaDaCaida } from './arvore_deitada';
 import { ALTURA_PEDRA, correntezaNoObstaculo, secaoPedra, secaoTronco, type Capsula, type Correnteza, type SecaoNaAgua } from './agua_esteira';
 import { CHUVA_SEM_PINGO } from './chuva_agua';
 import { clamp01, smoothstep } from './rng';
@@ -432,7 +433,7 @@ export function secaoDoItem(it: ItemObstaculo, pe: Capsula, nivel: number): Seca
   if (typeof it.y !== 'number' || !Number.isFinite(nivel)) return { cap: pe, forca: 1, fervura: 0 };
   const sx = Math.abs(it.escala[0] ?? 1), sy = Math.abs(it.escala[1] ?? sx);
   if (it.tipo === 'tronco_caido') {
-    return secaoTronco(pe, it.y, (RAIO_TRONCO[it.malha ?? ''] ?? 0.16) * sx, it.inclina?.[0] ?? 0, nivel);
+    return secaoTronco(pe, it.y, raioDoTronco(it) * sx, it.inclina?.[0] ?? 0, nivel);
   }
   return secaoPedra(pe, it.y, ALTURA_PEDRA * sy, nivel);
 }
@@ -442,6 +443,7 @@ const eAguaFluxo = (a: unknown): a is AguaFluxo =>
 
 /** Raio do tronco caído por malha, na escala 1 (a antiga é mais grossa). */
 const RAIO_TRONCO: Readonly<Record<string, number>> = { Troncos_caidos: 0.28 };
+const raioDoTronco = (it: ItemObstaculo): number => RAIO_TRONCO[formaDaCaida(it.malha ?? '')] ?? 0.16;
 
 /**
  * R8: a pegada do item na água como cápsula. Pedra: um ovo curto pelo giro
@@ -454,8 +456,8 @@ export function capsulaDoItem(it: ItemObstaculo): Capsula {
   const sx = Math.abs(it.escala[0] ?? 1), sz = Math.abs(it.escala[2] ?? sx);
   if (it.tipo === 'tronco_caido') {
     // B45b: inclinado (a ponta descendo para a água), o comprimento no chão encurta.
-    const L = (COMPRIMENTO_CAIDO[it.malha ?? ''] ?? 3.7) * sx * Math.cos(it.inclina?.[0] ?? 0);
-    const r = (RAIO_TRONCO[it.malha ?? ''] ?? 0.16) * sx;
+    const L = (COMPRIMENTO_CAIDO[formaDaCaida(it.malha ?? '')] ?? 3.7) * sx * Math.cos(it.inclina?.[0] ?? 0);
+    const r = raioDoTronco(it) * sx;
     return { ax: it.x, az: it.z, bx: it.x + ux * L, bz: it.z + uz * L, r };
   }
   const h = 0.25 * sx;

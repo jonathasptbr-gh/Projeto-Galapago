@@ -29,8 +29,8 @@ function aba(id: string, fome: number) {
   const estado = { fome, morta: false };
   const g = ligarSalvarVida({
     sobrevivencia: { exportarVida: () => (estado.morta ? null : vida(estado.fome)), morta: () => estado.morta },
-    relogioS: () => 100, posicao: () => null, nomeFase: () => '', restaurada: null, urlNova: () => '', soLeitura: false,
-    perdeuPosse: () => dono.perdeu(), emEspera: () => false,
+    relogioS: () => 100, posicao: () => null, urlNova: () => '', soLeitura: false,
+    perdeuPosse: () => dono.perdeu(),
   });
   return { dono, estado, gravar: g.gravar };
 }

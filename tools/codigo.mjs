@@ -23,8 +23,8 @@ export const TETO = { soTeste: 42, impuro: 1, copia: 7 };
 const MARCAS = { soTeste: 'só teste usa', impuro: 'a simulação usa algo de fora dela', copia: 'a conta se repete' };
 /** Marcas que o knip entende como "não acusar": calariam a regra sem motivo nem teto. */
 const MARCAS_PROIBIDAS = ['public', 'internal', 'beta', 'alias'];
-/** Objetos de chaves de otimização: aqui a que nasce desligada diz por que existe. */
-const CHAVEIROS = ['OTIM', 'ATRIBUTOS_COMPACTOS'];
+/** O objeto das chaves de otimização: aqui a que nasce desligada diz por que existe. */
+const CHAVEIROS = ['OTIM'];
 /** O que a simulação não pode tocar: tela, rede, relógio de parede, armazenamento e sorteio solto. */
 const DE_FORA = new Set(['document', 'window', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'location', 'history',
   'screen', 'self', 'globalThis', 'process', 'crypto', 'performance', 'fetch', 'XMLHttpRequest', 'WebSocket', 'Worker', 'console',

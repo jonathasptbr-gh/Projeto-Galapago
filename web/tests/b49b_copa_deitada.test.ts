@@ -34,7 +34,8 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
     expect(d.tri / (em.c.length / 3)).toBeGreaterThan(COPA_DEITADA.folhas - 0.08);
     expect(d.tri / (em.c.length / 3)).toBeLessThan(COPA_DEITADA.folhas + 0.06);
     for (let t = 0; t < d.tri; t++) {
-      expect(d.b![t * 12 + 3]).toBeLessThan(COPA_DEITADA.folhas);
+      // B53: o sorteio dos que ficam volta a cobrir 0–1, como na copa em pé.
+      expect(d.b![t * 12 + 3]).toBeLessThan(1);
       expect(d.b![t * 12 + 7]).toBe(d.b![t * 12 + 3]);
     }
     // Deitada: baixa e comprida; o miolo acima do topo do capim.
@@ -89,21 +90,20 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
 });
 
 describe('RT2 — copa caída mais rala (TG2: "ainda densa a ~70 %")', () => {
-  it('~50 % das folhas da árvore em pé, e a de 70 % fica para comparar (as que ficam nos 50 % estão nos 70 %)', () => {
+  it('~50 % das folhas da árvore em pé, por sorteio uniforme (a rala é um pedaço da mais cheia)', () => {
     expect(COPA_DEITADA.folhas).toBe(0.5);
-    expect(COPA_DEITADA.folhasAntes).toBe(0.7);
     for (const nome of ['Folhas_Carvalho_0', 'Folhas_Mata_0', 'Folhas_Salgueiro_0', 'Folhas_Conifera_0']) {
       const em = T3[nome];
-      const rala = deitarCopa(em), antes = deitarCopa(em, COPA_DEITADA.folhasAntes);
+      const rala = deitarCopa(em), antes = deitarCopa(em, 0.7);
       const total = em.c.length / 3;
       expect(rala.tri / total, nome).toBeGreaterThan(0.42);
       expect(rala.tri / total, nome).toBeLessThan(0.58);
       expect(antes.tri / total, nome).toBeGreaterThan(0.62);
       expect(rala.tri / antes.tri, nome).toBeLessThan(0.78);
-      // Sorteio uniforme pelo mesmo `b.w`: a rala é um pedaço da de antes (a silhueta não muda).
+      // Sorteio uniforme pelo mesmo `b.w`: a rala é um pedaço da de 70 % (a silhueta não muda).
       const ws = new Set<number>();
-      for (let t = 0; t < antes.tri; t++) ws.add(antes.b![t * 12 + 3]);
-      for (let t = 0; t < rala.tri; t++) expect(ws.has(rala.b![t * 12 + 3])).toBe(true);
+      for (let t = 0; t < antes.tri; t++) ws.add(Math.round(antes.b![t * 12 + 3] * 0.7 * 1e6));
+      for (let t = 0; t < rala.tri; t++) expect(ws.has(Math.round(rala.b![t * 12 + 3] * COPA_DEITADA.folhas * 1e6))).toBe(true);
     }
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   ALTURA_CAMERA_MAX,
@@ -9,10 +9,12 @@ import {
   PITCH_LONGE_GRAUS,
   PITCH_PERTO_GRAUS,
 } from '../src/controls';
+import { CAMERA_FRENTE } from '../src/sim/camera3d';
 
 const DEG = Math.PI / 180;
 
 describe('câmera ortográfica do port', () => {
+  afterEach(() => { CAMERA_FRENTE.ligada = true; });
   it('começa na distância máxima (18,75) e projeta uma câmera ortográfica', () => {
     const rig = new CameraRig();
     rig.setViewport(720, 1280);
@@ -55,7 +57,37 @@ describe('câmera ortográfica do port', () => {
     expect(passo / DEG).toBeLessThan(2.3);
   });
 
-  it('na vista íntima o foco fica no terço de baixo da tela; na de partida, no centro', () => {
+  it('parado, o animal fica no centro da tela em todo zoom, em pé e deitado, no morro também', () => {
+    for (const [w, h] of [[411, 839], [839, 411], [640, 320]]) for (let a = ALTURA_CAMERA_MIN; a <= ALTURA_CAMERA_MAX; a += 0.75) {
+      const rig = new CameraRig();
+      rig.setViewport(w, h);
+      rig.setHeight(a);
+      rig.ajustePitch = -0.3;
+      rig.focusOn(5, 3, -7);
+      rig.camera.updateMatrixWorld();
+      const n = rig.focus.clone().project(rig.camera);
+      expect(Math.hypot(n.x, n.y), `${w}x${h} altura ${a}`).toBeLessThan(1e-6);
+      rig.manterNaVista(5, 3, -7, 1 / 60, 1);
+      expect(rig.focus.toArray()).toEqual([5, 3, -7]);
+    }
+  });
+
+  it('CÂMERA NA FRENTE vale na hora: desligada o quadro sobe, ligada ele volta ao centro', () => {
+    const rig = new CameraRig();
+    rig.setHeight(ALTURA_CAMERA_MIN);
+    const y = (): number => {
+      rig.updatePosition();
+      rig.camera.updateMatrixWorld();
+      return rig.focus.clone().project(rig.camera).y;
+    };
+    expect(y()).toBeCloseTo(0, 6);
+    CAMERA_FRENTE.ligada = false;
+    try { expect(y()).toBeCloseTo(-DESLOCA_TELA_INTIMO, 6); } finally { CAMERA_FRENTE.ligada = true; }
+    expect(y()).toBeCloseTo(0, 6);
+  });
+
+  it('sem a CÂMERA NA FRENTE, na vista íntima o foco fica no terço de baixo da tela; na de partida, no centro', () => {
+    CAMERA_FRENTE.ligada = false;
     const rig = new CameraRig();
     rig.setViewport(411, 839);
     for (const yaw of [0, 1.1, -2.5]) {
