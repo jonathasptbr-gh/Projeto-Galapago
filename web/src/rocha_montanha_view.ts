@@ -35,7 +35,7 @@ export function pintarRochas(d: DivisaDasRochas): void {
  * `rb1` é o ruído largo do chão no ponto. `tomDoAltoDaMontanha`: com a
  * altura, tudo fica mais claro e frio.
  */
-export const ROCHA_MONTANHA_GLSL = `uniform highp vec4 uDivisa;
+const glslDaRocha = (solta: boolean): string => `uniform highp vec4 uDivisa;
 uniform highp float uDivisaFase;
 uniform vec3 uGranito;
 ${GRANITO_GLSL}
@@ -47,8 +47,8 @@ vec3 rochaDaMontanha(sampler2D tex, highp vec3 p, vec3 n, float topo, float rb1,
   float mtG1 = mtP.x * texture2D(tex, mtA * 0.21).r + mtP.y * texture2D(tex, mtB * 0.21 + vec2(0.37, 0.11)).r;
   float mtG2 = mtP.x * texture2D(tex, mtA * 1.1).r + mtP.y * texture2D(tex, mtB * 1.1 + vec2(0.13, 0.59)).r;
   float mtG3 = mtP.x * texture2D(tex, mtA * vec2(0.33, 0.05)).r + mtP.y * texture2D(tex, mtB * vec2(0.33, 0.05) + vec2(0.71, 0.23)).r;
-  mtG1 = mix(mtG1, texture2D(tex, p.xz * 0.21 + vec2(0.19, 0.43)).r, topo);
-  mtG2 = mix(mtG2, texture2D(tex, p.xz * 1.1 + vec2(0.57, 0.31)).r, topo);
+${solta ? `  mtG1 = mix(mtG1, texture2D(tex, p.xz * 0.21 + vec2(0.19, 0.43)).r, topo);
+  mtG2 = mix(mtG2, texture2D(tex, p.xz * 1.1 + vec2(0.57, 0.31)).r, topo);` : ''}
   float mtParede = 1.0 - smoothstep(${cosGraus(62)}, ${cosGraus(44)}, n.y);
   highp float mtY = (p.y + (rb1 - 0.5) * 1.6 + (mtG1 - 0.5) * 0.35) / 1.15;
   float mtK = floor(mtY), mtF = mtY - mtK;
@@ -58,9 +58,9 @@ vec3 rochaDaMontanha(sampler2D tex, highp vec3 p, vec3 n, float topo, float rb1,
   float mtSulco = (1.0 - smoothstep(0.0, 0.26, mtF)) * mtForte * (1.0 - topo);
   float mtQuina = smoothstep(0.72, 0.95, mtF) * mtForte * (1.0 - topo);
   float mtFenda = (1.0 - smoothstep(0.0, 0.045, abs(mtG3 - 0.5 + (mtTom - 0.5) * 0.12))) * (0.35 + 0.65 * mtParede) * (1.0 - topo);
-  vec3 cor = mix(escura, clara, clamp(0.32 + 0.5 * mtTom + 0.75 * (mtG2 - 0.5) + 0.5 * (mtG1 - 0.5), 0.0, 1.0));
-  cor = mix(cor, cor * vec3(1.1, 0.98, 0.84), fract(mtTom * 3.7));
-  cor *= (1.0 - 0.5 * mtSulco) * (1.0 + 0.22 * mtQuina) * (1.0 - 0.45 * mtFenda) * mix(1.0, 1.12, mtParede);
+  vec3 mtEst = mix(escura, clara, clamp(0.32 + 0.5 * mtTom + 0.75 * (mtG2 - 0.5) + 0.5 * (mtG1 - 0.5), 0.0, 1.0));
+  mtEst = mix(mtEst, mtEst * vec3(1.1, 0.98, 0.84), fract(mtTom * 3.7));
+  mtEst *= (1.0 - 0.5 * mtSulco) * (1.0 + 0.22 * mtQuina) * (1.0 - 0.45 * mtFenda) * mix(1.0, 1.12, mtParede);
   granito = granitoEm(p.xz + (rb1 - 0.5) * 12.0, uDivisa, uDivisaFase);
   // Granito: cada placa entre duas fendas tem o seu tom; duas famílias de fendas, a comprida e a que a corta.
   float mtG4 = mtP.x * texture2D(tex, mtA * vec2(0.12, 0.025) + vec2(0.31, 0.47)).r + mtP.y * texture2D(tex, mtB * vec2(0.12, 0.025) + vec2(0.83, 0.67)).r;
@@ -68,12 +68,14 @@ vec3 rochaDaMontanha(sampler2D tex, highp vec3 p, vec3 n, float topo, float rb1,
   float mtRacha = (1.0 - smoothstep(0.0, 0.16, min(mtPf, 1.0 - mtPf))) * (1.0 - topo);
   vec3 mtGra = mix(uGranito * 0.72, uGranito, clamp(0.5 + 0.8 * (fract(sin(mtPl * 12.9898) * 43758.5453) - 0.5) + 0.9 * (mtG1 - 0.5) + 0.5 * (mtG2 - 0.5), 0.0, 1.0));
   mtGra *= (1.0 - 0.55 * mtRacha) * (1.0 - 0.35 * mtFenda * (1.0 - mtSulco)) * mix(1.0, 1.08, mtParede);
-  return mix(cor, mtGra, granito);
+  return mix(mtEst, mtGra, granito);
 }
-vec3 tomDoAltoDaMontanha(vec3 cor, float quanto) {
-  return mix(cor, dot(cor, vec3(0.3, 0.59, 0.11)) * vec3(0.95, 1.0, 1.09), 0.45 * quanto) * (1.0 + 0.16 * quanto);
+vec3 tomDoAltoDaMontanha(vec3 mtC, float quanto) {
+  return mix(mtC, dot(mtC, vec3(0.3, 0.59, 0.11)) * vec3(0.95, 1.0, 1.09), 0.45 * quanto) * (1.0 + 0.16 * quanto);
 }
 `;
+/** A do chão (sem as leituras de cima, que ele não usa) e a da rocha solta. */
+export const ROCHA_MONTANHA_GLSL = glslDaRocha(false);
 
 /** Faixa de altura (u) em que o tom do alto entra. */
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
@@ -83,7 +85,7 @@ const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Solei
 export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
 
 /**
- * Pinta as rochas grandes como o paredão, antes da neve. `borda` é a escala do
+ * Pinta as rochas grandes como o paredão; aplique depois da neve, para rodar antes dela. `borda` é a escala do
  * ruído largo do chão (`terreno_relevo_view.BORDA_PADRAO`): com ela o estrato
  * da rocha é o da parede em volta.
  */
@@ -106,7 +108,7 @@ uniform vec3 uRochaEscura;
 uniform vec3 uRochaClara;
 varying highp vec3 vRochaPos;
 varying vec3 vRochaNormal;
-${ROCHA_MONTANHA_GLSL}`,
+${glslDaRocha(true)}`,
     fragmento: [['#include <color_fragment>', `#include <color_fragment>
       {
         vec3 rochaN = normalize(vRochaNormal);

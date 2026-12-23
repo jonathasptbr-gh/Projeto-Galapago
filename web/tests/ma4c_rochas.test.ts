@@ -1,13 +1,15 @@
 /** MA4c: na parede a rocha grande é a própria parede que sobressai; bloco exposto, só onde tem apoio. */
+import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { GRANDE, pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { giganteDoRelevo, granitoDoRelevo } from '../src/sim/mapa/relevo';
-import { PREFIXO_PEDRA, malhaPedra, malhasDePedra } from '../src/sim/pedra_malha';
+import { FUNDO_DO_ROCHEDO, PREFIXO_PEDRA, malhaPedra, malhasDePedra } from '../src/sim/pedra_malha';
 import { chanfrar, facesDoPoliedro, normalGasta, type Plano } from '../src/sim/rocha_gasta';
 import type { V3 } from '../src/sim/v3';
 import { ehRochaPintada } from '../src/rocha_montanha_view';
+import { criarRochaDaMontanha } from '../src/flora_detalhada';
 import { foraDoChao } from './apoio/volume_rocha';
 
 afterEach(() => { MONTANHA.ligada = false; });
@@ -39,6 +41,11 @@ describe('MA4c: rochas naturais', () => {
         expect(p.escala).toBeGreaterThanOrEqual(GRANDE);
         expect(p.barra).toBe(true);
         expect(inclinacao(p, chao)).toBeLessThan(50);
+        // Assentado em volta toda: o chão nunca fica abaixo de onde a malha acaba.
+        for (let i = 0; i < 8; i++) {
+          const c = Math.cos((i * Math.PI) / 4), q = Math.sin((i * Math.PI) / 4), r = 0.85 * p.escala, tomba = Math.sin(p.inclina?.[0] ?? 0) * r * (p.inclina ? c * p.inclina[1] + q * p.inclina[2] : 0);
+          expect(chao(p.x, p.z) - p.afunda - FUNDO_DO_ROCHEDO * p.escala * p.alto - tomba - chao(p.x + r * c, p.z + r * q)).toBeLessThan(0.2);
+        }
       }
     }
     expect(fora.length).toBeGreaterThan(12);
@@ -74,6 +81,15 @@ describe('MA4c: rochas naturais', () => {
     expect(malhaPedra('rochedo', 0).v).not.toEqual(malhaPedra('rochedo', 2).v);
     // Toda forma de rocha grande é pintada como o paredão; a pequena, não.
     for (const [nome, m] of Object.entries(malhasDePedra())) expect(ehRochaPintada(nome)).toBe(m.n !== undefined);
+  });
+
+  it('a neve cobre a rocha pintada, e a rocha não balança com o vento', () => {
+    const mat = criarRochaDaMontanha({}), shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+    mat.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    const f = shader.fragmentShader, main = f.indexOf('void main()'), rocha = f.indexOf('vec3 rochaCor', main), neve = f.indexOf('neveCor, clamp', main);
+    expect(rocha).toBeGreaterThan(main);
+    expect(neve).toBeGreaterThan(rocha);
+    expect(shader.vertexShader).not.toContain('uVento');
   });
 
   it('o chanfro: a face segue plana e a normal passa de uma à outra', () => {

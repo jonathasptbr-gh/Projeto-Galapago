@@ -119,7 +119,9 @@ function cinza(tom: number): string {
 /** O que nunca se vê: a aresta que aponta para baixo do rochedo ou para dentro da parede, e a face que fica toda `enterrada`. */
 interface Escondida { aresta: (n: V3) => boolean; enterrada: (p: V3) => boolean }
 const NADA_ESCONDIDO: Escondida = { aresta: () => false, enterrada: () => false };
-const NO_ROCHEDO: Escondida = { aresta: (n) => n[1] < -0.3, enterrada: (p) => p[1] < -0.3 };
+/** A altura, na malha, abaixo da qual o rochedo não tem face: ali é sempre chão. */
+export const FUNDO_DO_ROCHEDO = 0.3;
+const NO_ROCHEDO: Escondida = { aresta: (n) => n[1] < -0.3, enterrada: (p) => p[1] < -FUNDO_DO_ROCHEDO };
 const NA_LAJE: Escondida = { aresta: (n) => n[1] < 0.2, enterrada: (p) => p[1] < -0.08 };
 /** Na parede: a normal da face de referência é (0, 1, `tangente`) sobre a norma. */
 const FACE_DA_PAREDE: V3 = unit([0, 1, 1.75]);
@@ -136,8 +138,7 @@ function porPeca(out: MalhaPedra, planos: readonly Plano[], leva: (p: V3) => V3,
     const pts = [a, b, d].map(leva) as [V3, V3, V3];
     if (pts.every(some.enterrada)) return;
     const nf = levaNormal(n), t = cruz(sub(pts[1], pts[0]), sub(pts[2], pts[0]));
-    // A lasca que não chega a um pixel não paga o triângulo.
-    if (Math.hypot(...t) < 6e-4) return;
+    if (Math.hypot(...t) < 1e-6) return;
     const aresta = i >= planos.length, y = nf[1];
     const ns = aresta ? [a, b, d].map((p) => levaNormal(normalGasta(planos, p, g, n))) : [nf, nf, nf];
     const luz = (aresta ? (y > -0.15 ? 1 + CLAREIA : 1 - ESCURECE) : y > 0 ? 1 + 0.12 * y : 1 + ESCURECE * y) + 0.24 * (Math.abs((n[0] * 7.3 + n[2] * 3.1) % 1) - 0.5);
