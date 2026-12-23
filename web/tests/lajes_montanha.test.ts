@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AlturaDoCorpo } from '../src/sim/altura_corpo';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
-import { gramaDoChunk } from '../src/sim/mapa/grama_chunk';
+import { gramaDoChunk, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { floraDoJogo } from './apoio/flora';
 import { janelaComVegetacao } from './apoio/janelas_flora';
@@ -149,6 +149,18 @@ describe('as lajes grandes da montanha', () => {
     expect(plantas.filter((i) => lajes.some((l) => sobreALaje(l, i.x, i.z))).map((i) => i.malha)).toEqual([]);
     const lote = gramaDoChunk(ox / 16 + 2, oz / 16 + 2, s);
     for (let i = 0; i < lote.cartoes; i++) expect(lajes.some((l) => sobreALaje(l, lote.matrizesCartoes[i * 16 + 12], lote.matrizesCartoes[i * 16 + 14], -0.01))).toBe(false);
+  });
+
+  it('nenhuma folha solta nasce por dentro de uma laje', () => {
+    const s = 7, m = primeiraMontanha(s), flora = { vegetacao: { arvores: [], pois: [] }, densidadeSub: 0, densidadeArvores: DENSIDADE_ARVORES_JOGO };
+    let folhas = 0;
+    for (let k = 0; k < 40 && folhas < 40; k++) {
+      const a = k * 2.4, d = 150 + 4 * k, cx = Math.floor((m.x + d * Math.cos(a)) / TAMANHO_CHUNK), cz = Math.floor((m.z + d * Math.sin(a)) / TAMANHO_CHUNK), lajes = lajesDoChunk(cx, cz, s);
+      if (lajes.length < 4) continue;
+      const lote = gramaDosChunks([[cx, cz]], s, undefined, undefined, undefined, flora)[0].lote.folhas;
+      for (let i = 0; lote && i < lote.matrizes.length; i += 16, folhas++) expect(lajes.some((l) => sobreALaje(l, lote.matrizes[i + 12], lote.matrizes[i + 14], -0.02))).toBe(false);
+    }
+    expect(folhas).toBeGreaterThanOrEqual(40);
   });
 
   it('a malha é fechada para fora: toda face olha para longe do miolo da laje', () => {
