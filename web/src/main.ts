@@ -1103,6 +1103,7 @@ const testeGpu = new TesteGpuJogo({
   },
   dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, modo, imagem: modoImagem.nome, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
   semente: () => mapaJanela?.semente ?? gerente?.semente ?? 42,
+  edicoes: () => edicoesRelevo,
 });
 /** AC21: o MAPA DE TESTES (só no mundo de ensaio, `?ensaio=1`). */
 let mapaTestes: MapaTestes | null = null;
@@ -2131,7 +2132,7 @@ function abrigoParaEsconder(x: number, z: number): boolean {
 /** R14: o nome da planta de abrigo no botão LEVAR A UMA MOITA. */
 const NOME_ABRIGO: Readonly<Record<string, string>> = {
   amora: 'AMORA', framboesa: 'FRAMBOESA', rosa_mosqueta: 'ROSA-MOSQUETA', azevinho: 'AZEVINHO',
-  sub_bosque: 'SUB-BOSQUE', samambaia: 'SAMAMBAIA', mirtilo: 'MIRTILO', betula_ana: 'BÉTULA-ANÃ', moita_beira: 'MOITA DA BEIRA',
+  sub_bosque: 'SUB-BOSQUE', samambaia: 'SAMAMBAIA', mirtilo: 'MIRTILO', betula_ana: 'BÉTULA-ANÃ', moita_beira: 'MOITA DE ESCONDER',
 };
 
 /**
@@ -2671,7 +2672,7 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo) return;
   const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto((cenaJanela?.abrigosPlantas() ?? []).filter((a) => a.especie === 'moita_beira'), aqui.x, aqui.z, Infinity);
+  const p = abrigoMaisPerto((cenaJanela?.abrigosPlantas() ?? []).filter((a) => a.especie === 'moita_beira' && !a.mata), aqui.x, aqui.z, Infinity);
   if (!p) {
     procuraLugar.alem(b, 'LEVAR A UMA MOITA DA BEIRA', naAguaAlem(null));
     return;
@@ -2684,7 +2685,7 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
     return;
   }
   porNoPonto(ao.x, ao.z);
-  b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M${p.mata ? ' (DA MATA)' : ''}`;
+  b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M`;
 });
 // FL1 (teste): põe ela no meio da mata (floresta longe da água) ou na beira de um rio dentro da mata, o mais perto na janela.
 for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA MATA'], ['testeBeiraMata', 'beira', 'LEVAR À BEIRA DE RIO NA MATA']] as const) {
@@ -4567,6 +4568,7 @@ function loop(now: number): void {
     const c = paraCena(corpo.pos);
     passagem.atualizar(time, c.x, c.z, !corpo.noAr());
     (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
+    (world.grama.uniforms.uDela.value as THREE.Vector2).set(c.x, c.z);
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }

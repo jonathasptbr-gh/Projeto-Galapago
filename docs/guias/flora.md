@@ -51,7 +51,7 @@ Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader
 
 ## Onde cada planta nasce
 
-Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`
+Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`
 
 Dados: `flora_especies.json`
 
@@ -73,7 +73,8 @@ Dados: `flora_especies.json`
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque.
 - **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e faixa de escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs, das crateras e da faixa da água (`SUB_LONGE_AGUA`).
-- **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** ocasionais, altos no miolo. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
+- **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** largos, altos no miolo. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
+  - O monte tem a ponta mais clara (`tomDaAlta`), para aparecer de cima, e a grama alta **baixa em volta da criatura** (`abreParaEla`), para não a cobrir. Vale também para o capim alto da beira e para a flor e a folhagem rasteira do lugar.
 - Galho caído só existe em floresta e margem, sem sombra. Cratera ganha escombros de rocha.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais.
@@ -213,12 +214,14 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 - **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o padrão**, 3× soma duas. Botão **SUB-BOSQUE** em ⚙ › TESTES DA VERSÃO, que recarrega, ou `?subBosque=`.
 - O `main` fixa o fator antes de planejar a flora e o manda ao Worker; a memória das plantas da beira o leva na chave.
 - **Moita de esconder** (`MOITA_MATA`): a principal da camada, pedida pelo operador. São as moitas da beira dos rios em touceiras, com clareiras entre elas, longe da água. Encostam no tronco e valem de esconderijo.
+  - **Onde:** mata, borda da mata, campo e pântano; fora da serra. Na mata, touceiras de 3 a 6; no resto, de 2 a 5 e mais esparsas. Por tela (160 u²): ~8 no campo, ~11 na mata.
+  - **Onde não:** nas [clareiras](#onde-cada-planta-nasce), no miolo do monte de grama alta e no fundo de cratera.
 - **Plantas pequenas** (`MISTURA_EXTRA`): samambaia, folha larga, moitas que o chunk já tem, mirtilo e morango, espalhados por igual. Vão a tamanhos menores que os comuns, com a altura variando à parte (`ALTURA_EXTRA`).
 - **Beira do rio** (`BEIRA_EXTRA`): moitas a mais, menores, no campo e na mata.
 - **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
-- **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`, `serraMax`), sem olhar o bioma.
+- **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`), sem olhar o bioma.
 
-**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~9 plantas, +5 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~8 moitas, que são ~60 cartões da grama, os mesmos na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
+**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~14 moitas, que são ~110 cartões da grama, os mesmos na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
 
 **Conferir:** TELEPORTE › LUGARES › **LEVAR AO MEIO DA MATA** e **LEVAR À BEIRA DE RIO NA MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 

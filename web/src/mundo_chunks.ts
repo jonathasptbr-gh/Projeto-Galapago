@@ -1719,7 +1719,7 @@ export async function construirCenaJanela(
           caidas = formasDeCaidas(flora.plano.itens);
           // R14: o abrigo das plantas, como o worker faria (R14c: sem mancha).
           // R14b: e as moitas da beira (cartões da grama).
-          const arbustos = arbustosDoChunk(cx, cz, mapaJanela.semente);
+          const arbustos = arbustosDoChunk(cx, cz, mapaJanela.semente, craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos));
           abrigos = [...plantasDeAbrigo(flora.plano.itens), ...moitasDaBeira(arbustos)];
           sombraMoitas = malhaSombraMoitas(sombraDasMoitas(arbustos, chaoDoChunk));
         }

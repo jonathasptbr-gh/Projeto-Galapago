@@ -96,7 +96,7 @@ export interface PlantaBeira {
   longe?: number;
   /** FL1: arbusto da camada a mais da beira (`sim/chao_mata`): menor, também na mata. */
   fl1?: boolean;
-  /** FL1c: a moita de esconder do meio da mata (`moitasDaMata`), em touceira. */
+  /** FL1c: a moita de esconder longe da água (`moitasDaMata`), em touceira. */
   mata?: boolean;
 }
 
@@ -495,22 +495,24 @@ function plantaNoPonto(
   };
 }
 
-// --- FL1c: a moita de esconder no meio da mata ----------------------------------
+// --- FL1c, B87: a moita de esconder na mata e no campo --------------------------
 
 /** Sal das touceiras da mata (por camada: + 1000 × camada). */
 const S_MOITA_MATA = 91019;
 
 /**
- * FL1c (`sim/chao_mata.MOITA_MATA`): as moitas da beira do meio da mata, em
- * touceiras de 3 a 6 com clareiras entre elas, com o ponto no retângulo
+ * FL1c e B87 (`sim/chao_mata.MOITA_MATA`): as moitas da beira longe da água,
+ * em touceiras com clareiras entre elas (de 3 a 6 na mata, de 2 a 5 no campo e
+ * na borda da mata), com o ponto no retângulo
  * `[x0, x1) × [z0, z1)`. Puro e de mundo: a touceira é a mesma em qualquer
  * chunk (a célula da grade sorteia o centro, e cada moita é emitida pelo
  * retângulo onde o PONTO dela cai). `bordaEm` é a distância com sinal à linha
- * d'água (negativa na terra; `relevo.aguaComBordaEm`). Nada no 1×.
+ * d'água (negativa na terra; `relevo.aguaComBordaEm`); `ocupado`, onde a
+ * moita não nasce (as clareiras e o miolo do monte de grama alta). Nada no 1×.
  */
 export function moitasDaMata(
   x0: number, z0: number, x1: number, z1: number, semente: number, bordaEm: (x: number, z: number) => number,
-  camadas = camadasExtras(),
+  camadas = camadasExtras(), ocupado: (x: number, z: number) => boolean = () => false,
 ): PlantaBeira[] {
   const out: PlantaBeira[] = [];
   if (camadas <= 0) return out;
@@ -519,10 +521,7 @@ export function moitasDaMata(
   // A touceira passa da célula até o anel máximo × o maior tamanho (+ o raio da moita).
   const alcance = M.anel[1] * M.escala[1] + 1;
   const clima = new Map<number, { mata: number; serra: number }>();
-  const naMata = (x: number, z: number): boolean => {
-    const c = climaNaGrade(clima, x, z, semente);
-    return c.mata >= M.mataMin && c.serra <= M.serraMax;
-  };
+  const foraDaSerra = (x: number, z: number): boolean => climaNaGrade(clima, x, z, semente).serra <= M.serraMax;
   for (let c = 1; c <= camadas; c++) {
     const desl = c === 1 ? 0 : G / 2;
     const s = (S_MOITA_MATA + 1000 * c + semente) | 0;
@@ -530,13 +529,17 @@ export function moitasDaMata(
     const k0 = Math.floor((z0 - alcance - desl) / G), k1 = Math.floor((z1 + alcance - desl) / G);
     for (let i = i0; i <= i1; i++) {
       for (let k = k0; k <= k1; k++) {
-        if (hash2(i, k, s) >= M.chance) continue;
+        const sorte = hash2(i, k, s);
+        if (sorte >= M.chance) continue;
         const cx = desl + (i + M.centro + hash2(i, k, s + 1) * (1 - 2 * M.centro)) * G;
         const cz = desl + (k + M.centro + hash2(i, k, s + 2) * (1 - 2 * M.centro)) * G;
         // Toda a touceira longe do retângulo: nada a emitir.
         if (cx + alcance < x0 || cx - alcance >= x1 || cz + alcance < z0 || cz - alcance >= z1) continue;
-        if (elevacao(cx, cz, semente) <= 0 || !naMata(cx, cz)) continue;
-        const [n0, n1] = M.porTouceira;
+        // B87: a mata tem mais touceiras, e maiores; o campo e a borda da mata, menos.
+        const naMata = climaNaGrade(clima, cx, cz, semente).mata >= M.mataMin;
+        if (!naMata && sorte >= M.chanceAberto) continue;
+        if (elevacao(cx, cz, semente) <= 0 || !foraDaSerra(cx, cz)) continue;
+        const [n0, n1] = naMata ? M.porTouceira : M.porTouceiraAberto;
         const n = n0 + Math.min(n1 - n0, Math.floor(hash2(i, k, s + 3) * (n1 - n0 + 1)));
         const a0 = hash2(i, k, s + 4) * Math.PI * 2;
         for (let j = 0; j < n; j++) {
@@ -552,8 +555,8 @@ export function moitasDaMata(
             z = cz + Math.sin(a) * r;
           }
           if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
-          if (j > 0 && !naMata(x, z)) continue;
-          if (!(bordaEm(x, z) <= -M.longeAgua)) continue;
+          if (j > 0 && !foraDaSerra(x, z)) continue;
+          if (!(bordaEm(x, z) <= -M.longeAgua) || ocupado(x, z)) continue;
           const giro = hash2(i * 3 + j, k, s + 8) * Math.PI * 2;
           out.push({ tipo: 'arbusto', x, z, escala, giro, naAgua: false, nivel: Number.NaN, fl1: true, mata: true });
         }

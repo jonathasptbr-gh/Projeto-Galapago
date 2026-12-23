@@ -78,15 +78,16 @@ export const CHANCE_EXTRA_CELULA = 0.075;
  * 0,30 → 0,13 e 0,15); a parte que sobra (`livre`) não põe planta nesta
  * grade — a principal da camada passa a ser a moita de esconder em touceiras
  * (`MOITA_MATA`, cartões da moita da beira). R27: a samambaia e a folha larga
- * caem de novo à metade, e as moitas pequenas ganham um pouco.
+ * caem de novo à metade, e as moitas pequenas ganham um pouco; B87: caem mais
+ * um terço, que é da moita de esconder.
  */
 export const MISTURA_EXTRA: ReadonlyArray<readonly ['samambaia' | 'sub_bosque' | 'f2' | 'mirtilo' | 'morango' | 'livre', number]> = [
-  ['samambaia', 0.06],
-  ['sub_bosque', 0.07],
+  ['samambaia', 0.04],
+  ['sub_bosque', 0.045],
   ['f2', 0.17],
   ['mirtilo', 0.16],
   ['morango', 0.14],
-  ['livre', 0.4],
+  ['livre', 0.445],
 ];
 
 /**
@@ -125,7 +126,7 @@ export const BEIRA_EXTRA = {
   escala: [0.45, 0.85] as const,
 };
 
-// --- FL1c: a moita de esconder no meio da mata (`beira_plantas.moitasDaMata`) ------
+// --- FL1c, B87: a moita de esconder longe da água (`beira_plantas.moitasDaMata`) ------
 
 /**
  * FL1c (operador, 2026-12-18, sobre a 0.1.180: "eu queria aqueles que se pode
@@ -138,30 +139,36 @@ export const BEIRA_EXTRA = {
  * `centro` de cada lado, então duas touceiras vizinhas ficam a ≥ 2 × folga ×
  * grade uma da outra) e as moitas num anel de até `anel` u em volta dele.
  * Tamanho de 0,45 a 1,25 (a do meio da touceira tende à maior): muitas cabem
- * a criatura. Só na mata (`mataEm` ≥ `mataMin`), fora da serra e longe da
- * água (a beira tem as suas). A camada 2 (3×) usa a grade deslocada de meia
+ * a criatura. B87 (operador, 2026-12-23): também no campo, na borda da mata e
+ * no pântano, em touceiras menores e mais esparsas, no lugar de parte das
+ * samambaias e folhas largas. Fora da serra e longe da água (a beira tem as
+ * suas). A camada 2 (3×) usa a grade deslocada de meia
  * célula. Abrigo (`mancha_contato`, espécie `moita_beira`) e sombra do sol
  * como as da beira.
  */
 export const MOITA_MATA = {
   /** Lado da célula da grade das touceiras (u). */
-  grade: 8,
-  /** Chance de uma touceira por célula e por camada. */
-  chance: 0.72,
+  grade: 7,
+  /** Chance de uma touceira por célula e por camada, na mata. */
+  chance: 0.95,
+  /** B87: a chance no campo, na borda da mata e no pântano aberto. */
+  chanceAberto: 0.75,
   /** Folga do centro em cada lado da célula (fração): o centro cai em [folga, 1 − folga]. */
   centro: 0.3,
-  /** Moitas por touceira [mín, máx]. */
+  /** Moitas por touceira na mata [mín, máx]. */
   porTouceira: [3, 6] as const,
+  /** B87: e fora dela. */
+  porTouceiraAberto: [2, 5] as const,
   /** Distância das moitas ao centro da touceira [mín, máx] (u, × o tamanho). */
   anel: [0.75, 1.55] as const,
   /** Tamanho (escala da moita da beira: raio 0,75 × escala; cartões 1,0–1,4 u × escala). */
   escala: [0.45, 1.25] as const,
   /** A do meio da touceira: no terço de cima. */
   escalaMeio: [0.85, 1.25] as const,
-  /** Mata mínima do clima (`mataEm`) no centro e em cada moita. */
+  /** Clima de mata (`mataEm`) no centro da touceira a partir do qual valem os números da mata. */
   mataMin: 0.5,
-  /** Serra máxima (a serra não é mata). */
-  serraMax: 0.5,
+  /** Serra máxima: a moita não sobe a serra. */
+  serraMax: 0.4,
   /** Distância mínima da linha d'água (u): fora da faixa das moitas da beira (`ALCANCE_ARBUSTO`). */
   longeAgua: 3.4,
 } as const;

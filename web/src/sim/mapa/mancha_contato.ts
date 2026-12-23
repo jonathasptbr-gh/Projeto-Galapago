@@ -30,7 +30,9 @@ import { ESPECIES_F2, malhaDaEspecieF2 } from '../flora_f2';
 import { BEIRA_COLUNAS, COPA_DEITADA_V, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { clamp01, smoothstep } from './ruido';
 import { TAMANHO_CHUNK } from './campo';
-import { moitasDaMataDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
+import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
+import { moitasDaMataDoRelevo } from './moitas_mata';
+import { plantasDaBeiraDoRelevo } from './relevo';
 
 /** Os números da mancha (o padrão segue o junco do B43: força 0,6, alcance 0,9). */
 export const MANCHA_CONTATO = {
@@ -111,7 +113,7 @@ export interface PlantaChao {
   z: number;
   raio: number;
   especie: string;
-  /** FL1c: a moita de esconder do meio da mata (a mesma moita da beira, em touceira). */
+  /** FL1c: a moita de esconder longe da água (a mesma moita da beira, em touceira). */
   mata?: boolean;
 }
 
@@ -248,20 +250,22 @@ export function abrigoMaisPerto(plantas: readonly PlantaChao[], x: number, z: nu
 /**
  * R14b: os arbustos da beira do chunk `(cx, cz)` (as plantas da beira guardadas
  * por ladrilho em `relevo`, a mesma consulta da grama e da taboa). FL1c: e as
- * moitas de esconder do meio da mata (`moitasDaMataDoRelevo`), POR ÚLTIMO — a
+ * moitas de esconder longe da água (`moitasDaMataDoRelevo`), POR ÚLTIMO — a
  * sombra delas fica no fim da malha (`quadrosDaMataNoChunk` conta quantos
  * quadriláteros; a etapa do TESTE DE GPU corta por ali).
  */
-export function arbustosDoChunk(cx: number, cz: number, semente: number): PlantaBeira[] {
+export function arbustosDoChunk(cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[] = []): PlantaBeira[] {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
   const x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
-  return [
+  const todos = [
     ...arbustosEm(plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
     ...arbustosEm(moitasDaMataDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
   ];
+  // O fundo da cratera não tem cartão (`grama_chunk.repartir`): nem abrigo, nem sombra.
+  return crateras.length ? todos.filter((p) => !fundoDeCratera(crateras, p.x, p.z)) : todos;
 }
 
 /** FL1c: quantos quadriláteros da sombra são das moitas da mata (os últimos de `sombraDasMoitas`). */
-export function quadrosDaMataNoChunk(cx: number, cz: number, semente: number): number {
-  return quadrosDosCartoes(cartoesDaBeira(arbustosDoChunk(cx, cz, semente).filter((p) => p.mata)));
+export function quadrosDaMataNoChunk(cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[] = []): number {
+  return quadrosDosCartoes(cartoesDaBeira(arbustosDoChunk(cx, cz, semente, crateras).filter((p) => p.mata)));
 }

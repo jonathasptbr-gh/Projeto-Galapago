@@ -288,9 +288,9 @@ const SAL_CAIDA_CHAO = 44017;
  * terra).
  */
 const SUB_BOSQUE: readonly SpecSubBosque[] = [
-  // R27: metade da samambaia e da folha larga saiu; parte do lugar é da moita pequena (`arbustoMiudoDaCelula`) e da grama alta (`mapa/grama_alta`).
-  { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.024, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
-  { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.036, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
+  // R27 e B87: a samambaia e a folha larga cederam lugar à moita de esconder (`chao_mata.MOITA_MATA`), à moita pequena (`arbustoMiudoDaCelula`) e à grama alta (`mapa/grama_alta`).
+  { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.014, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
+  { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.021, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
   { tipo: 'rocha', prefixo: 'Rochas', sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: true },
   // T1: a escala do caído é `ESCALA_CAIDO` da malha × 0,65–1,15 (a idade do
   // bosque puxa para cima); os galhos só no chão da mata.

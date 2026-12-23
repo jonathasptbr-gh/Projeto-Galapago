@@ -37,7 +37,8 @@ import { ALTURA_NIVEL } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
-import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, moitasDaMataDoRelevo } from './relevo';
+import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
+import { moitasDaMataDoRelevo } from './moitas_mata';
 import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira } from './beira_plantas';
 import { campoGramaAlta } from './grama_alta';
 import type { MapaGerado } from './janela';
@@ -688,7 +689,7 @@ export function gramaDosChunks(
   // As plantas de uma consulta só: a dos pés de junco (B40), que vai mais longe.
   const longe = plantasDosPes(...area, semente, FAIXA_JUNCO.alcance);
   const plantas = longe.filter((p) => p.x >= areaBeira[0] && p.x < areaBeira[2] && p.z >= areaBeira[1] && p.z < areaBeira[3]);
-  // FL1c: e as moitas de esconder do meio da mata (os mesmos cartões da moita da beira).
+  // FL1c: e as moitas de esconder longe da água (os mesmos cartões da moita da beira).
   const cartoesBeira = cartoesDaBeira([...plantas, ...moitasDaMataDoRelevo(...areaBeira, semente)]);
   const lote = gramaDaRegiao(regiao, semente, (x, z) => alturaChaoGrampeada(campoRelevo, x, z), cartoesBeira);
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.

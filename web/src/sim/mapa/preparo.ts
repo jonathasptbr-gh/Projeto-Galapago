@@ -287,7 +287,7 @@ export function prepararJanela(
       });
       // R14b: as moitas da beira (cartões da grama): abrigo e sombra do sol (R14c: sem mancha).
       const chao = (x: number, z: number): number => alturaChao(relevo.campo, x, z, semente);
-      const arbustos = arbustosDoChunk(cx, cz, semente);
+      const arbustos = arbustosDoChunk(cx, cz, semente, craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes));
       const sombraMoitas = sombraDasMoitas(arbustos, chao);
       floras.push({
         cx,

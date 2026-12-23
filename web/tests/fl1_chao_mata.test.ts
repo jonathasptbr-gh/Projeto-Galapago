@@ -14,7 +14,8 @@ import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { floraTipada, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { ESPECIES_F2, malhaDaEspecieF2 } from '../src/sim/flora_f2';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
-import { plantasDaBeiraDoRelevo, aguaComBordaEm, moitasDaMataDoRelevo } from '../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo, aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { moitasDaMataDoRelevo } from '../src/sim/mapa/moitas_mata';
 import { mataEm, MATA_CAMPO } from '../src/sim/mapa/beira_plantas';
 import { CenarioVivo, DEFS_CENA, type MundoCena } from '../src/sim/cenario_vivo';
 import { lugarNaMata, BEIRA_FAIXA, MEIO_LONGE_AGUA } from '../src/sim/mapa/lugares_mata';
@@ -92,14 +93,15 @@ describe('FL1: a camada a mais da flora', () => {
   });
 
   // R27: o 1× ficou com menos samambaia e folha larga, e a mesma camada pesa mais sobre ele.
-  it('quantidade: o 2× e o 3× têm ~2,5 e ~4 vezes o chão do 1× na mata (somando as janelas; FL1c: com a moita da mata)', () => {
+  it('quantidade: o 2× e o 3× têm ~3,5 e ~6 vezes o chão do 1× na mata (somando as janelas; FL1c: com a moita da mata)', () => {
     const tot = [1, 2, 3].map((f) => JANELAS.reduce((n, [s, x, z]) => n + plantasDaMata(s, x, z, f).length + moitasDaMataNaFloresta(s, x, z, f), 0));
     process.stdout.write(`FL1 chão da floresta (4 janelas): 1× ${tot[0]} · 2× ${tot[1]} (${(tot[1] / tot[0]).toFixed(2)}) · 3× ${tot[2]} (${(tot[2] / tot[0]).toFixed(2)})\n`);
-    expect(tot[0]).toBeGreaterThan(500);
-    expect(tot[1] / tot[0]).toBeGreaterThan(1.8);
-    expect(tot[1] / tot[0]).toBeLessThan(3);
-    expect(tot[2] / tot[0]).toBeGreaterThan(2.6);
-    expect(tot[2] / tot[0]).toBeLessThan(4.6);
+    // B87: menos samambaia e folha larga no 1×, mais moita de esconder na camada.
+    expect(tot[0]).toBeGreaterThan(400);
+    expect(tot[1] / tot[0]).toBeGreaterThan(2.6);
+    expect(tot[1] / tot[0]).toBeLessThan(4.2);
+    expect(tot[2] / tot[0]).toBeGreaterThan(4.5);
+    expect(tot[2] / tot[0]).toBeLessThan(7.5);
   });
 
   it('só as plantas que já existem: samambaia, sub-bosque, moitas da F2 (com mirtilo e morango); nenhuma espécie nova', () => {

@@ -3,6 +3,8 @@ import { aguaComBordaEm, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/re
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { campoGramaAlta } from '../src/sim/mapa/grama_alta';
+import { ALTURA_MAX_INSTANCIA } from '../src/grama_view';
 
 /**
  * CB2 — beira exuberante (operador, 2026-12-13, depois de um print no
@@ -25,7 +27,8 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
     it(`em ${px},${pz}: a grama rente à água é bem mais alta que no campo, e nada na água`, () => {
       // Altura média (coluna y da matriz) dos fios e cartões por faixa de distância.
       const soma = { perto: 0, meio: 0, longe: 0 }, n = { perto: 0, meio: 0, longe: 0 };
-      let naAgua = 0, maisAlta = 0;
+      let naAgua = 0;
+      const alta = campoGramaAlta(S);
       for (const { lote } of gramaDosChunks(chunksEm(px, pz), S)) {
         for (const [m, total] of [[lote.matrizesTufos, lote.tufos], [lote.matrizesCartoes, lote.cartoes]] as const) {
           for (let i = 0; i < total; i++) {
@@ -33,9 +36,9 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
             const d = -aguaComBordaEm(m[o + 12], m[o + 14], S).borda;
             if (d < 0) naAgua++;
             const h = Math.hypot(m[o + 4], m[o + 5], m[o + 6]);
-            maisAlta = Math.max(maisAlta, h);
             const faixa = d < 1 ? 'perto' : d < 2 ? 'meio' : d > 3.5 ? 'longe' : null;
-            if (!faixa) continue;
+            // O campo comum: os montes e tufos de grama alta (R27, B87) têm teste próprio.
+            if (!faixa || (faixa === 'longe' && alta(m[o + 12], m[o + 14]) > 1)) continue;
             soma[faixa] += h;
             n[faixa]++;
           }
@@ -48,10 +51,19 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
       expect(perto).toBeGreaterThan(1.6 * longe);
       expect(meio).toBeGreaterThan(1.25 * longe);
       expect(perto).toBeGreaterThan(meio);
-      // A esfera do balde de desenho cobre a instância mais alta (`ALTURA_MAX_INSTANCIA` 1,6).
-      expect(maisAlta).toBeLessThan(1.6);
     });
   }
+
+  it('B87: a caixa de desenho da grama cobre o fio mais alto, no monte e na beira, em 5 sementes', () => {
+    let maisAlta = 0;
+    for (const semente of [42, 7, 1234, 99, 2024]) for (const { lote } of gramaDosChunks([...chunksEm(131, 190), ...chunksEm(200, 260)], semente)) {
+      for (const [m, total] of [[lote.matrizesTufos, lote.tufos], [lote.matrizesCartoes, lote.cartoes]] as const) {
+        for (let i = 0; i < total; i++) maisAlta = Math.max(maisAlta, Math.hypot(m[i * 16 + 4], m[i * 16 + 5], m[i * 16 + 6]));
+      }
+    }
+    expect(maisAlta).toBeGreaterThan(1.8);
+    expect(maisAlta).toBeLessThan(ALTURA_MAX_INSTANCIA);
+  });
 
   it('na descida da mancha de lama a grama é baixa; ao lado, alta', () => {
     // Procedural (N6 mudou os rios de 131,190): a regra procurada em janelas

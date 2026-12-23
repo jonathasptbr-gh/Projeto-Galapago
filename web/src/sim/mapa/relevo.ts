@@ -33,7 +33,7 @@ import {
 } from './hidrografia';
 
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
-import { moitasDaMata, plantasDaBeira, type PlantaBeira } from './beira_plantas';
+import { plantasDaBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { chaveDoMundo, comMontanha } from './montanha';
 import { giganteDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, type Gigante, type LongeDaAgua } from './paredoes';
@@ -55,7 +55,7 @@ export function decorDaMargemDoRelevo(x0: number, z0: number, x1: number, z1: nu
 const MEMO_BEIRA_MAX = 96;
 
 /** Guarda a lista de plantas por ladrilho de chunk; `calcular` só roda quando ela não está lá. */
-function guardarPorLadrilho(
+export function guardarPorLadrilho(
   calcular: (tx: number, tz: number, semente: number) => PlantaBeira[],
 ): (tx: number, tz: number, semente: number) => PlantaBeira[] {
   const memo = new Map<string, PlantaBeira[]>();
@@ -112,29 +112,6 @@ export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: n
 /** Só os juncos de `plantasDaBeiraDoRelevo`, sem a memória por chunk (para quem procura junco perto de um ponto). */
 export function juncosDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
   return aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo) ? plantasDaBeira(x0, z0, x1, z1, semente, baseJogo, true) : [];
-}
-
-/**
- * FL1c: as moitas de esconder do meio da mata (`beira_plantas.moitasDaMata`)
- * com o ponto no retângulo, guardadas por ladrilho de chunk como as da beira
- * (a grama, o abrigo e a sombra pedem o mesmo chunk). Nada no 1×.
- */
-const moitasMataDoLadrilho = guardarPorLadrilho((tx, tz, semente) => {
-  const L = TAMANHO_CHUNK;
-  return moitasDaMata(tx * L, tz * L, (tx + 1) * L, (tz + 1) * L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda);
-});
-export function moitasDaMataDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
-  if (CHAO_MATA.fator <= 1) return [];
-  const L = TAMANHO_CHUNK;
-  const out: PlantaBeira[] = [];
-  for (let tx = Math.floor(x0 / L); tx * L < x1; tx++) {
-    for (let tz = Math.floor(z0 / L); tz * L < z1; tz++) {
-      for (const p of moitasMataDoLadrilho(tx, tz, semente)) {
-        if (p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1) out.push(p);
-      }
-    }
-  }
-  return out;
 }
 
 export const RESOLUCAO_RELEVO = cfg.resolucao;

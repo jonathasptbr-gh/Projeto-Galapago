@@ -7,7 +7,7 @@
  * tamanho e a altura, então a mancha é a mesma em qualquer chunk):
  *
  * - **tufo**: pequeno e espalhado;
- * - **monte**: ocasional e largo, alto no miolo e descendo até a borda, que dá
+ * - **monte**: um por célula na maior parte delas, largo, alto no miolo e descendo até a borda, que dá
  *   volume ao campo e à clareira.
  *
  * Não esconde a criatura e não dá fruto.
@@ -20,7 +20,7 @@ import { hash2, ruidoValor, smoothstep } from './ruido';
 
 export const FORMAS_ALTAS = {
   tufo: { grade: 3.2, chance: 0.4, raio: [0.45, 0.9] as const, alto: [1.7, 2.4] as const, sal: 93503 },
-  monte: { grade: 12, chance: 0.6, raio: [1.6, 3] as const, alto: [2.6, 3.4] as const, sal: 94513 },
+  monte: { grade: 13, chance: 0.85, raio: [2.6, 4.6] as const, alto: [3.5, 4] as const, sal: 94513 },
 } as const;
 /** Distância mínima da borda da mancha à linha d'água (u): além do capim da beira (`CRESCE_LONGE`). */
 export const ALTA_LONGE_AGUA = 3.2;
@@ -55,7 +55,18 @@ export function crescerNaMancha(m: ManchaAlta, x: number, z: number, semente: nu
   if (d >= 1) return 1;
   // A borda recortada pelo ruído do lugar: a mancha não lê como um disco.
   const recorte = 0.35 * ruidoValor(x / 0.8, z / 0.8, S_BORDA + semente);
-  return 1 + (m.alto - 1) * (1 - smoothstep(0.25, 1, d + recorte * d));
+  return 1 + (m.alto - 1) * (1 - smoothstep(0.4, 1, d + recorte * d));
+}
+
+/** B87: o ponto cai no miolo de um monte? A moita de esconder não nasce ali: a grama alta tem de aparecer. */
+export function miolosDosMontes(semente: number): (x: number, z: number) => boolean {
+  const G = FORMAS_ALTAS.monte.grade, lidos = new Map<string, ManchaAlta | null>();
+  return (x, z) => {
+    const i = Math.floor(x / G), k = Math.floor(z / G), chave = `${i},${k}`;
+    let m = lidos.get(chave);
+    if (m === undefined) lidos.set(chave, (m = manchaDaCelula('monte', i, k, semente)));
+    return !!m && Math.hypot(x - m.x, z - m.z) < 0.8 * m.raio;
+  };
 }
 
 /** Quantas vezes a grama cresce no ponto pelas manchas (1 fora delas). Cada mancha é lida do mundo uma vez, só quando a célula dela é consultada. */

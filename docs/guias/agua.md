@@ -338,7 +338,7 @@ Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/beira_mata.ts`, `sim/beira_malh
 - **Mata até a água:** quanto mais perto dela (até `INCLINA_ALCANCE`), maior a chance de a árvore se curvar para a água (`inclinacaoDaArvore`). Um tronco caído pode deitar da curva de fora para dentro do rio (`troncosNaCurva`).
 - **Mata ciliar:** `chanceCiliar`, em [`vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts), dá uma segunda chance de árvore junto da água: salgueiro até `SALGUEIRO_ATE`, arvoreta atrás.
 - Só essas duas: cada espécie nova é mais um grupo de chamadas. O sorteio é próprio e não muda as outras árvores.
-- **Moita de esconder no meio da mata** (`moitasDaMata`) usa os mesmos cartões, longe da água.
+- **Moita de esconder na mata e no campo** (`moitasDaMata`) usa os mesmos cartões, longe da água.
 - O desenho dos cartões e das espécies está na [flora](flora.md).
 
 **Armadilhas:**

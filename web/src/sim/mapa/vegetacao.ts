@@ -25,6 +25,7 @@ import {
   umidade,
 } from './campo';
 import { TAU, chaveInteira } from '../vec';
+import { POI_GRADE, POI_INICIO_RAIO, clareiraDaGrade, jitter } from './clareiras';
 import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
 import { hash2, smoothstep } from './ruido';
@@ -82,16 +83,8 @@ const DECLIVE_ARVORE = 0.75;
  */
 export const ENCOSTA_MAX_ARVORE = 30;
 
-const POI_GRADE = 128;
 const POI_MARGEM = 8;
-const POI_PROBABILIDADE = 0.35;
 const POI_DISTANCIA_INICIO = 8;
-const POI_RAIO_MIN = 2.5;
-const POI_RAIO_FAIXA = 1.5;
-const POI_INICIO_RAIO = 3.5;
-
-const JITTER_MIN = 0.15;
-const JITTER_FAIXA = 0.7;
 
 // Sais fixos; cada atributo tem o seu para não correlacionar posição, espécie e
 // escala. A semente entra nas coordenadas de mundo, não nos sais.
@@ -103,11 +96,7 @@ const SAL_GIRO = 15013;
 const SAL_TOM = 16001;
 const SAL_ARVORE_X = 17011;
 const SAL_ARVORE_Z = 18013;
-const SAL_POI = 25013;
 const SAL_POI_TIPO = 26003;
-const SAL_POI_X = 27011;
-const SAL_POI_Z = 28001;
-const SAL_POI_RAIO = 29009;
 
 /**
  * Probabilidade de árvore por célula do bioma dominante. G2 (2026-12-04): a
@@ -217,10 +206,6 @@ interface CelulaMundo {
  * o mesmo; o cache só evita repetir `elevacao`/`umidade`/`pesosBioma`.
  */
 type MemoCelulas = Map<number, CelulaMundo>;
-
-function jitter(x: number, z: number, salt: number): number {
-  return JITTER_MIN + hash2(x, z, salt) * JITTER_FAIXA;
-}
 
 /**
  * Nível e bioma dominante de uma célula de MUNDO.
@@ -349,11 +334,9 @@ function gerarPois(
 
   for (let gz = minGz; gz <= maxGz; gz++) {
     for (let gx = minGx; gx <= maxGx; gx++) {
-      if (hash2(gx, gz, SAL_POI) >= POI_PROBABILIDADE) continue;
-
-      const x = gx * POI_GRADE + jitter(gx, gz, SAL_POI_X);
-      const z = gz * POI_GRADE + jitter(gx, gz, SAL_POI_Z);
-      const raio = POI_RAIO_MIN + hash2(gx, gz, SAL_POI_RAIO) * POI_RAIO_FAIXA;
+      const circulo = clareiraDaGrade(gx, gz);
+      if (!circulo) continue;
+      const { x, z, raio } = circulo;
       const celula = celulaDeMundo(mapa, Math.floor(x), Math.floor(z), semente, memo);
       if (celula.nivel < 1 || celula.nivel > 4.5) continue;
 

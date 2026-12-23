@@ -25,6 +25,9 @@ import { OTIM } from './otim';
 import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
+import { TAMANHO_CHUNK } from './sim/mapa/campo';
+import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
+import { craterasDoChunk } from './sim/flora_plano';
 import { quadrosDaMataNoChunk } from './sim/mapa/mancha_contato';
 import { etapasPintura } from './estilo_pintura';
 import { categoriaDe, type Categoria } from './visibilidade';
@@ -51,8 +54,10 @@ export interface ContextoTesteGpu {
   aoTerminar(): void;
   /** Para o registro: dispositivo, versão, qualidade. */
   dadosRegistro(): Record<string, unknown>;
-  /** FL1c: a semente do mundo (a etapa `sub-bosque-fl1` acha as moitas da mata de cada chunk). */
+  /** FL1c: a semente do mundo (a etapa `sub-bosque-fl1` acha as moitas de esconder de cada chunk). */
   semente?(): number;
+  /** Os selos do relevo em vigor: a moita do fundo da cratera não tem sombra. */
+  edicoes?(): readonly EdicaoRelevo[];
 }
 
 const PIXEL = new Uint8Array(4);
@@ -532,7 +537,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       // malha `sombra-moita-beira` do chunk). A moita da beira a mais (FL1) e a
       // rasteira a mais ficam.
       id: 'sub-bosque-fl1',
-      rotulo: 'sub-bosque a mais do FL1 e moita da mata do FL1c (fator em uso)',
+      rotulo: 'sub-bosque a mais do FL1 e moita de esconder longe da água (fator em uso)',
       aplicar: semBlocos(() => {
         const achados: [THREE.InstancedMesh, number, boolean][] = [];
         const cascas: [THREE.Mesh, number, boolean][] = [];
@@ -546,7 +551,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
             if (c) {
               const casca = o as THREE.Mesh;
               const total = casca.geometry.index!.count;
-              const resto = Math.max(0, total - quadrosDaMataNoChunk(Number(c[1]), Number(c[2]), semente) * 6);
+              const resto = Math.max(0, total - quadrosDaMataNoChunk(Number(c[1]), Number(c[2]), semente, craterasDoChunk(Number(c[1]), Number(c[2]), TAMANHO_CHUNK, ctx.edicoes?.() ?? [])) * 6);
               cascas.push([casca, resto, casca.visible]);
             }
           }

@@ -2,8 +2,8 @@
  * FL1c — a moita de esconder no meio da mata (`sim/chao_mata.MOITA_MATA`,
  * `beira_plantas.moitasDaMata`). Provado pela regra, em várias sementes e
  * janelas: o 1× é o chão de antes; a moita da beira (RT2) é a principal da
- * camada a mais da mata; samambaia e folha larga com metade do que o FL1
- * somou; em touceiras de 3 a 6 com clareiras; tamanhos de 0,45 a 1,25; e
+ * camada a mais da mata; samambaia e folha larga com uma fração do que o FL1
+ * somou; em touceiras de 3 a 6 com clareiras (B87: e no campo, de 2 a 5); tamanhos de 0,45 a 1,25; e
  * esconde (a consulta única de esconder-se lê `abrigosPlantas`, que leva
  * as moitas de `arbustosDoChunk`).
  */
@@ -13,14 +13,19 @@ import { JANELAS_4_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janel
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO } from '../src/sim/mapa/preparo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
-import { aguaComBordaEm, moitasDaMataDoRelevo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
-import { cartoesDaBeira, mataEm, moitasDaMata, TOM_MOITA_MATA } from '../src/sim/mapa/beira_plantas';
+import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { moitasDaMataDoRelevo } from '../src/sim/mapa/moitas_mata';
+import { cartoesDaBeira, climaEm, mataEm, moitasDaMata, TOM_MOITA_MATA } from '../src/sim/mapa/beira_plantas';
 import {
   abrigoDePlantasEm, arbustosDoChunk, moitasDaBeira, quadrosDaMataNoChunk, RAIO_PLANTA, PASSO_SOMBRA_MOITA, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { lugarNaMata } from '../src/sim/mapa/lugares_mata';
 import { FATOR_CHAO_MATA_PADRAO, MISTURA_EXTRA, MOITA_MATA, definirFatorChaoMata } from '../src/sim/chao_mata';
+import { clareirasPerto } from '../src/sim/mapa/clareiras';
+import { SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';
+import { miolosDosMontes } from '../src/sim/mapa/grama_alta';
+import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { floraDoJogo } from './apoio/flora';
 
 /** FL1: os pesos de samambaia e sub-bosque do FL1 (0.1.180), para os testes da metade. */
@@ -80,7 +85,7 @@ describe('FL1c: a moita da beira é a principal da camada nova da mata', () => {
     expect(conta.moita / camada).toBeGreaterThan(0.35);
   });
 
-  it('samambaia e folha larga com menos de um quarto do que o FL1 somou (R27; pesos e contagem)', () => {
+  it('samambaia e folha larga com cerca de um sexto do que o FL1 somou (R27 e B87; pesos e contagem)', () => {
     const peso = Object.fromEntries(MISTURA_EXTRA) as Record<string, number>;
     expect(peso.samambaia).toBeLessThan(MISTURA_FL1_ANTES.samambaia / 4);
     expect(peso.sub_bosque).toBeLessThan(MISTURA_FL1_ANTES.sub_bosque / 4);
@@ -98,8 +103,8 @@ describe('FL1c: a moita da beira é a principal da camada nova da mata', () => {
     const antes = (MISTURA_FL1_ANTES.samambaia + MISTURA_FL1_ANTES.sub_bosque) / (peso.f2 + peso.mirtilo + peso.morango);
     const razao = ss / f2 / antes;
     process.stdout.write(`FL1c samambaia + folha larga a mais (3×): ${ss} contra ${f2} moitas F2 → ${razao.toFixed(2)} da razão do FL1\n`);
-    expect(razao).toBeGreaterThan(0.17);
-    expect(razao).toBeLessThan(0.33);
+    expect(razao).toBeGreaterThan(0.1);
+    expect(razao).toBeLessThan(0.22);
   });
 });
 
@@ -125,7 +130,7 @@ describe('FL1c: em touceiras, com clareiras', () => {
     expect(Math.max(...tam)).toBeLessThanOrEqual(12);
   });
 
-  it('clareiras entre elas: nos blocos de 4 u da mata a contagem é agrupada (não Poisson) e a maior parte fica vazia', () => {
+  it('clareiras entre elas: nos blocos de 4 u da mata a contagem é agrupada (não Poisson) e boa parte fica vazia', () => {
     for (const [s, x, z] of [[42, 96, 144], [99, 160, -96]] as const) {
       const { mapa } = janela(s, x, z);
       const ms = moitas(s, x, z, 2);
@@ -151,7 +156,7 @@ describe('FL1c: em touceiras, com clareiras', () => {
       process.stdout.write(`FL1c semente ${s}: ${v.length} blocos de 4 u na mata, ${(100 * vazios).toFixed(0)} % vazios, variância/média ${(varianca / m).toFixed(2)}\n`);
       // Poisson daria variância ≈ média e e^(−média) de vazios; a touceira concentra.
       expect(varianca / m).toBeGreaterThan(1.5);
-      expect(vazios).toBeGreaterThan(Math.max(0.45, Math.exp(-m) + 0.15));
+      expect(vazios).toBeGreaterThan(Math.max(0.4, Math.exp(-m) + 0.1));
     }
   });
 });
@@ -168,11 +173,11 @@ describe('FL1c: tamanhos e lugar', () => {
     expect(grandes).toBeGreaterThan(0.5);
   });
 
-  it('só na mata, longe da água; o 3× soma touceiras às do 2× (o 2× é subconjunto)', () => {
+  it('na mata e no campo, fora da serra, longe da água; o 3× soma touceiras às do 2× (o 2× é subconjunto)', () => {
     for (const [s, x, z] of JANELAS) {
       const dois = moitas(s, x, z, 2), tres = moitas(s, x, z, 3);
       for (const p of tres) {
-        expect(mataEm(p.x, p.z, s)).toBeGreaterThan(MOITA_MATA.mataMin - 0.15);
+        expect(climaEm(p.x, p.z, s).serra).toBeLessThan(MOITA_MATA.serraMax + 0.15);
         expect(aguaComBordaEm(p.x, p.z, s).borda).toBeLessThanOrEqual(-MOITA_MATA.longeAgua);
         expect(p.tipo).toBe('arbusto');
         expect(p.mata).toBe(true);
@@ -187,7 +192,8 @@ describe('FL1c: tamanhos e lugar', () => {
   it('a mesma moita em qualquer recorte (chunk a chunk = a janela inteira)', () => {
     const [s, x, z] = JANELAS[0];
     const { mapa } = janela(s, x, z);
-    const inteiro = moitas(s, x, z, 2).map((p) => `${p.x},${p.z}`).sort();
+    const inteiro = moitasDaMata(mapa.origem[0], mapa.origem[1], mapa.origem[0] + mapa.largura, mapa.origem[1] + mapa.altura, s, (px, pz) => aguaComBordaEm(px, pz, s).borda, 1)
+      .map((p) => `${p.x},${p.z}`).sort();
     const pedacos: string[] = [];
     const L = TAMANHO_CHUNK;
     for (let cx = Math.floor(mapa.origem[0] / L); cx * L < mapa.origem[0] + mapa.largura; cx++) {
@@ -198,6 +204,55 @@ describe('FL1c: tamanhos e lugar', () => {
       }
     }
     expect(pedacos.sort()).toEqual(inteiro);
+  });
+});
+
+describe('B87: a moita de esconder também no campo', () => {
+  /** Janelas com campo de várias sementes. */
+  const CAMPOS = [[7, 48, 48], [2024, -304, 256], [9001, 0, 0], [555, 128, -208], [99, 208, -112]] as const;
+  it('no campo há várias por tela, menos que na mata, e em touceiras menores', () => {
+    let campo = 0, areaCampo = 0, mata = 0, areaMata = 0;
+    for (const [s, x, z] of CAMPOS) {
+      const { mapa } = janela(s, x, z);
+      const n = moitas(s, x, z, 2).filter((p) => biomaDe(mapa, p.x, p.z) === 'planicie').length;
+      const area = mapa.biomas!.flat().filter((b) => b === 'planicie').length;
+      // Em toda janela com campo de verdade, não só na média.
+      if (area > 800) expect(n / area, `semente ${s}`).toBeGreaterThan(0.025);
+      campo += n;
+      areaCampo += area;
+      mata += moitas(s, x, z, 2).filter((p) => biomaDe(mapa, p.x, p.z) === 'floresta').length;
+      areaMata += mapa.biomas!.flat().filter((b) => b === 'floresta').length;
+    }
+    // A tela mostra ~160 u² (`lugar_a_vista.VISTA`).
+    process.stdout.write(`B87 moitas de esconder por tela: campo ${(160 * campo / areaCampo).toFixed(1)} · mata ${(160 * mata / areaMata).toFixed(1)}\n`);
+    expect(areaCampo).toBeGreaterThan(8000);
+    expect(160 * campo / areaCampo).toBeGreaterThan(5);
+    expect(mata / areaMata).toBeGreaterThan(1.2 * campo / areaCampo);
+  });
+
+  it('não nasce nas clareiras nem no miolo do monte de grama alta', () => {
+    let montes = 0;
+    for (const [s, x, z] of CAMPOS) {
+      const { mapa } = janela(s, x, z), ms = moitas(s, x, z, 2), noMiolo = miolosDosMontes(s);
+      const [ox, oz] = mapa.origem;
+      for (const p of ms) expect(noMiolo(p.x, p.z)).toBe(false);
+      for (const c of clareirasPerto(ox, oz, ox + mapa.largura, oz + mapa.altura, s)) {
+        for (const p of ms) expect(Math.hypot(p.x - c.x, p.z - c.z)).toBeGreaterThanOrEqual(c.raio + 1);
+      }
+      for (let a = ox; a < ox + mapa.largura; a += 2) for (let b = oz; b < oz + mapa.altura; b += 2) if (noMiolo(a, b)) montes++;
+    }
+    expect(montes).toBeGreaterThan(100);
+    // A clareira do início entra na lista de qualquer área em volta dela.
+    const [ix, iz] = inicioDoMundo(42);
+    expect(clareirasPerto(ix - 4, iz - 4, ix + 4, iz + 4, 42)).toContainEqual({ x: ix + 0.5, z: iz + 0.5, raio: 3.5 });
+  });
+
+  it('a do fundo da cratera sai do abrigo e da sombra, como o cartão dela', () => {
+    const [s, x, z] = JANELAS[0], p = moitas(s, x, z, 2)[5];
+    const cx = Math.floor(p.x / TAMANHO_CHUNK), cz = Math.floor(p.z / TAMANHO_CHUNK);
+    const tem = (l: readonly { x: number; z: number }[]): boolean => l.some((q) => q.x === p.x && q.z === p.z);
+    expect(tem(arbustosDoChunk(cx, cz, s))).toBe(true);
+    expect(tem(arbustosDoChunk(cx, cz, s, [{ x: p.x, z: p.z, ...SELO_RELEVO.cratera }]))).toBe(false);
   });
 });
 
