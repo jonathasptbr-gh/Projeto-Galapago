@@ -77,7 +77,7 @@ export class ArVentoView {
           float l = length(d);
           vec2 n = l > 1e-4 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);
           // Metros → px na ortográfica; o traço marcado não some abaixo de 1 px.
-          float px = max(0.75, fita.x * projectionMatrix[1][1] * uMeiaTela.y);
+          float px = max(0.75, fita.x * projectionMatrix[1][1] * uMeiaTela.y / a.w);
           a.xy += n * lado * px / uMeiaTela * a.w;
           vFita = fita;
           vLado = lado;
@@ -122,7 +122,7 @@ export class ArVentoView {
         varying vec3 vForma;
         void main() {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          float px = forma.x * uAltura * projectionMatrix[1][1] * 0.5;
+          float px = forma.x * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w;
           gl_PointSize = max(uPiso, px);
           vForma = vec3(forma.yz, gl_PointSize);
           vCor = cor;

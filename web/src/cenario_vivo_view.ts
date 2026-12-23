@@ -543,7 +543,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     obj.frustumCulled = false;
     return { pos, cor, geo, obj };
   };
-  const pontos = novosPontos(MAX_PONTOS, 'cenario-pontos', new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: true }));
+  const pontos = novosPontos(MAX_PONTOS, 'cenario-pontos', new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: false }));
   const disco = new THREE.DataTexture(pixelsDiscoSuave(VN.textura_px, VN.miolo, VN.halo), VN.textura_px, VN.textura_px, THREE.RGBAFormat);
   disco.colorSpace = THREE.SRGBColorSpace;
   disco.magFilter = THREE.LinearFilter;
@@ -622,7 +622,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     }
     const lista = sim.plantas;
     const prazo = relogio() + orcamentoMs;
-    const alcance = D.flor_perto_m + VISTA_LARGA.aMais + PREPARO_PLANTAS.folga_m;
+    const alcance = D.flor_perto_m + VISTA_LARGA.aMais + VISTA_LARGA.forma + PREPARO_PLANTAS.folga_m;
     let feitas = 0;
     let pronta = true;
     for (; iPreparo < lista.length; iPreparo++) {
@@ -650,7 +650,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     refZ = j.z;
     let nr = 0, np = 0;
     for (const p of sim.plantas) {
-      const longe = Math.hypot(p.x - j.x, p.z - j.z) > D.flor_perto_m + VISTA_LARGA.aMais;
+      const longe = Math.hypot(p.x - j.x, p.z - j.z) > D.flor_perto_m + VISTA_LARGA.aMais + VISTA_LARGA.forma;
       if (longe && !p.flor) continue;
       const { chao, crescer, fora } = chaoPlanta(p, m);
       if (fora) continue;
@@ -843,7 +843,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           continue;
         }
         // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
-        const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m) + VISTA_LARGA.aMais;
+        const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m) + VISTA_LARGA.aMais + VISTA_LARGA.forma;
         if (s.esp === 'borboleta') {
           const cores = BN.cores;
           const k = Math.floor(s.fase * cores.length) % cores.length;

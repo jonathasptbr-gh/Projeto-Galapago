@@ -143,7 +143,9 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     configurarEstiloAgua({ ...ESTILO_PADRAO.agua, brilho: 0 });
     expect(u.uAguaBrilho.value).toBe(0);
     const fs = shader.fragmentShader;
-    expect(fs).toContain('vec3 vistaAgua = -uAguaCamDir;');
+    // Na ortográfica (`uAguaOlho` 0) a vista é a do quadro; na CÂMERA PRÓXIMA, a do ponto.
+    expect(u.uAguaOlho.value).toBe(0);
+    expect(fs).toContain('vec3 vistaAgua = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo) : -uAguaCamDir;');
     // Revisão da A4: sem trilha pintada nem envelope colado à tela.
     expect(fs).not.toContain('aguaTrilha');
     expect(fs).not.toContain('encontro');

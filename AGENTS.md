@@ -78,4 +78,4 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Estudos abertos
 
-- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120), [biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220).
+- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120), [biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220), [câmera próxima](docs/estudos/camera-perspectiva/README.md) (≤60).

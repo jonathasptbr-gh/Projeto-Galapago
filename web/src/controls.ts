@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { CAMERA_FRENTE, FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { A_MAIS_MAX } from './sim/vista_larga';
+import { CameraVista } from './camera_vista';
+import { MARGEM_PROXIMA, cameraProxima, fimDoVeu, olhoDaVista, type VistaProxima } from './sim/camera_proxima';
 
 const DEG = Math.PI / 180;
 /** A mola que leva o foco ao alvo: rigidez e freio. */
@@ -49,6 +51,13 @@ export const PITCH_PERTO_GRAUS = -23;
  * meia altura: o foco fica em NDC y = −0,4, a 30% da altura da tela a partir de baixo.
  */
 export const DESLOCA_TELA_INTIMO = 0.4;
+
+/** Da câmera ortográfica ao foco (unidades): longe o bastante para nenhuma copa ficar atrás dela. */
+export const DISTANCIA_LONGE = 60;
+/** O plano de perto da câmera em perspectiva, no mínimo. */
+const PERTO_MIN = 0.4;
+/** Quanto mais longe (unidades) o véu fecha no começo da pinça, onde a vista ainda é quase a ortográfica. */
+const VEU_LONGE = 106;
 
 /** O celular deitado: tela de toque, mais larga que alta e até esta altura (px de CSS; a mesma do bloco deitado do `style.css`). */
 const ALTURA_CELULAR_DEITADO = 540;
@@ -154,14 +163,14 @@ export function vistaAMais(aspect: number, escala: number): number {
 /**
  * A que distância da borda (células) a janela anda, pelo aspecto da tela e pela
  * `escalaDaTela`: a de sempre no celular; no computador a vista é larga e o
- * canto dela alcança mais longe em qualquer giro.
+ * canto dela alcança mais longe em qualquer giro. A CÂMERA PRÓXIMA vê mais chão à frente.
  */
 export function margemDaVista(aspect: number, escala = 1): number {
-  return THREE.MathUtils.clamp(Math.ceil(alcanceDaVista(aspect, escala)), MARGEM_JANELA, MARGEM_JANELA_MAX);
+  return THREE.MathUtils.clamp(Math.ceil(alcanceDaVista(aspect, escala)), cameraProxima() ? MARGEM_PROXIMA : MARGEM_JANELA, MARGEM_JANELA_MAX);
 }
 
 export class CameraRig {
-  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
+  readonly camera = new CameraVista(-1, 1, 1, -1, 1, 200);
   readonly focus = new THREE.Vector3();
   /**
    * O ponto do chão do foco (y = `focus.y`) no CENTRO da tela. É o foco,
@@ -183,7 +192,13 @@ export class CameraRig {
   escala = 1;
   /** A altura (px) da última tela em pé. */
   private emPe: number | undefined;
-  distance = 60;
+  /** Do foco à câmera. */
+  distance = DISTANCIA_LONGE;
+  /** Onde ela está (CÂMERA PRÓXIMA): a câmera guarda o `olho` até ela, e não até o foco, e ela tem o mesmo tamanho em toda a tela. */
+  readonly ela = new THREE.Vector3(Number.NaN, 0, 0);
+  /** Quanto além do foco (na direção da vista) o véu fecha o mundo; infinito sem ele. */
+  private veu = Infinity;
+  private proxima = false;
   aspect = 1;
   private tremorT = 0;
   /** O `deslocamentoDaTela` do quadro de agora. */
@@ -240,17 +255,58 @@ export class CameraRig {
     this.camera.right = hh * this.aspect;
     this.camera.top = hh + s;
     this.camera.bottom = -hh + s;
+    this.proxima = cameraProxima();
+    this.camera.olho = olhoDaVista(aproximacao(this.height), ALTURA_CAMERA_MIN);
+    this.distance = DISTANCIA_LONGE;
     this.camera.near = 1;
     this.camera.far = 200;
     this.camera.updateProjectionMatrix();
     this.updatePosition();
   }
 
+  /** Na perspectiva a câmera recua ou avança com ela, sem mudar a abertura; os planos seguem a mesma faixa do mundo da ortográfica. */
+  private seguirAEla(): void {
+    const cam = this.camera;
+    if (!Number.isFinite(cam.olho)) return;
+    const dx = this.ela.x - this.focus.x;
+    const dz = this.ela.z - this.focus.z;
+    // Só o chão conta: no pulo ela sobe na tela, e a vista não vai junto.
+    const perto = dx * this.back.x + dz * this.back.z;
+    this.distance = cam.olho + (Number.isFinite(perto) ? THREE.MathUtils.clamp(perto, -0.5 * cam.olho, 1.5 * cam.olho) : 0);
+    cam.near = Math.max(PERTO_MIN, this.distance - DISTANCIA_LONGE + 1);
+    cam.far = this.distance + Math.min(200 - DISTANCIA_LONGE, this.veu);
+    cam.updateProjectionMatrix();
+  }
+
+  /** A vista de agora para as contas da perspectiva, ou `null` na ortográfica. `pitch`: outro que não o de agora. */
+  vistaProxima(pitch = this.pitch + this.ajustePitch): VistaProxima | null {
+    if (!Number.isFinite(this.camera.olho)) return null;
+    return {
+      distancia: this.distance, olho: this.camera.olho, yaw: this.yaw, pitch, cima: this.camera.top, lado: this.camera.right,
+    };
+  }
+
+  /**
+   * O véu da CÂMERA PRÓXIMA: fecha o mundo antes da borda da janela do mapa (o quadrado de `lado` a partir da `origem`),
+   * e nada além dele é desenhado. Na primeira metade da pinça ele chega de longe.
+   */
+  fecharNoVeu(origem: { x: number; y: number }, lado: number): void {
+    const v = this.vistaProxima();
+    this.veu = v ? fimDoVeu(this.focus, origem, lado, v) - this.distance + (1 - vistaDePerto(this.height)) * VEU_LONGE : Infinity;
+    this.updatePosition();
+  }
+
+  /** A profundidade em que o véu fecha; infinita sem ele. */
+  get fimDoVeu(): number {
+    return Number.isFinite(this.camera.olho) ? this.distance + this.veu : Infinity;
+  }
+
   updatePosition(): void {
-    // CÂMERA NA FRENTE foi ligada ou desligada em ⚙.
-    if (this.desloca !== deslocamentoDaTela(this.height)) return this.updateProjection();
+    // CÂMERA NA FRENTE ou CÂMERA PRÓXIMA foi ligada ou desligada em ⚙.
+    if (this.desloca !== deslocamentoDaTela(this.height) || this.proxima !== cameraProxima()) return this.updateProjection();
     this.euler.set(this.pitch + this.ajustePitch, this.yaw, 0, 'YXZ');
     this.back.set(0, 0, 1).applyEuler(this.euler);
+    this.seguirAEla();
     this.camera.position.copy(this.focus).addScaledVector(this.back, this.distance);
     this.camera.lookAt(this.focus);
     if (this.tremorT > 0) {

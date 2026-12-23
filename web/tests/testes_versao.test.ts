@@ -57,7 +57,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([
       'testeArvoreCaida', 'testeFolhaEspecie', 'testeFolhasChao',
-      'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor',
+      'testeCameraFrente', 'testeCameraProxima', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor',
       'testeBoiaReage', 'testeMontanha', 'testeUrze', 'testeChaoPedras', 'testeRelevoNovo', 'testeMargemNoChao', 'testeMargemFirme', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).

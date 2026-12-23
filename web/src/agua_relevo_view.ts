@@ -22,6 +22,7 @@ import { alturaChao } from './sim/mapa/altura_jogo';
 import type { MapaGerado } from './sim/mapa/janela';
 import { RESOLUCAO_RELEVO, aguaComBordaEm, aguaFixaEm, turbidezDoRelevo, type AguaFixa } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
+import { raioDoCanto } from './camera_vista';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
@@ -128,6 +129,7 @@ const luzAgua = {
   uAguaCamDireita: { value: new THREE.Vector3(1, 0, 0) },
   uAguaCamCima: { value: new THREE.Vector3(0, 0.62, -0.78) },
   uAguaMeiaTela: { value: new THREE.Vector2(1, 1) },
+  uAguaOlho: { value: 0 },
   uAguaPlano: { value: new THREE.Vector2(1, 200) },
   uAguaRefPassos: { value: 0 },
   uAguaRefRefino: { value: 0 },
@@ -315,10 +317,10 @@ function atualizarCameraAgua(camera: THREE.Camera): void {
   luzAgua.uAguaCamCima.value.set(m[4], m[5], m[6]).normalize();
   luzAgua.uAguaCamDir.value.set(-m[8], -m[9], -m[10]).normalize();
   const o = camera as THREE.OrthographicCamera;
-  if (o.isOrthographicCamera) {
-    luzAgua.uAguaMeiaTela.value.set((o.right - o.left) / (2 * o.zoom), (o.top - o.bottom) / (2 * o.zoom));
-    luzAgua.uAguaPlano.value.set(o.near, o.far);
-  }
+  const olho = (camera as { olho?: number }).olho ?? Infinity;
+  luzAgua.uAguaOlho.value = Number.isFinite(olho) ? olho : 0;
+  luzAgua.uAguaMeiaTela.value.set((o.right - o.left) / (2 * o.zoom), (o.top - o.bottom) / (2 * o.zoom));
+  luzAgua.uAguaPlano.value.set(o.near, o.far);
 }
 
 /**
@@ -366,9 +368,8 @@ export function copiarFundoAgua(
     }
   }
   luzAgua.uAguaRefracao.value = refracaoLigada ? 1 : 0;
-  const ortografica = !!camera && (camera as THREE.OrthographicCamera).isOrthographicCamera === true;
   const modo = MODOS_REFLEXO[reflexoModo];
-  const raio = querReflexo && profundidadeCopiada && ortografica;
+  const raio = querReflexo && profundidadeCopiada && !!camera;
   luzAgua.uAguaRefPassos.value = raio ? modo.passos : 0;
   luzAgua.uAguaRefRefino.value = modo.refino;
   luzAgua.uAguaRefAlcance.value = modo.alcance;
@@ -632,6 +633,7 @@ uniform vec3 uAguaCamDir;
 uniform vec3 uAguaCamDireita;
 uniform vec3 uAguaCamCima;
 uniform vec2 uAguaMeiaTela;
+uniform float uAguaOlho;
 uniform vec2 uAguaPlano;
 uniform float uAguaRefPassos;
 uniform float uAguaRefRefino;
@@ -775,7 +777,13 @@ float aguaReflexoAstro(vec3 astro, float raio, vec2 g, vec3 vista) {
 }
 // Distância à câmera (ao longo da visão) da superfície da cena no pixel uv.
 float aguaProfCena(vec2 uv) {
-  return uAguaPlano.x + textureLod(tAguaProf, uv, 0.0).x * (uAguaPlano.y - uAguaPlano.x);
+  float d = textureLod(tAguaProf, uv, 0.0).x;
+  if (uAguaOlho > 0.0) return uAguaPlano.x * uAguaPlano.y / (uAguaPlano.y - d * (uAguaPlano.y - uAguaPlano.x));
+  return uAguaPlano.x + d * (uAguaPlano.y - uAguaPlano.x);
+}
+// O ponto (relativo à câmera, na base dela, já dividido pela meia tela) no pixel.
+vec3 aguaNaTela(vec3 s) {
+  return uAguaOlho > 0.0 ? vec3(s.xy * uAguaOlho / max(s.z, 0.01), s.z) : s;
 }
 // Desfoque só dentro da mesma superfície: não puxa leito/terra nem o objeto
 // da frente para a silhueta refletida (o mesmo cuidado da refração da A2).
@@ -800,13 +808,13 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
   float passos = uAguaRefPassos;
   float alcance = max(uAguaRefAlcance, 1e-3);
   float tAnt = 0.04;
-  vec3 inicio = s0 + ds * tAnt;
+  vec3 inicio = aguaNaTela(s0 + ds * tAnt);
   float dAnt = inicio.z - aguaProfCena(inicio.xy * 0.5 + 0.5);
   for (int k = 0; k < 16; k++) {
     if (float(k) >= passos) break;
     float f = (float(k) + 1.0) / passos;
     float t = alcance * f * f + 0.04;
-    vec3 s = s0 + ds * t;
+    vec3 s = aguaNaTela(s0 + ds * t);
     vec2 uv = s.xy * 0.5 + 0.5;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
     if (s.z < uAguaPlano.x || s.z > uAguaPlano.y) break;
@@ -823,15 +831,16 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       for (int m = 0; m < 6; m++) {
         if (float(m) >= uAguaRefRefino) break;
         float meio = 0.5 * (lo + hi);
-        vec3 sm = s0 + ds * meio;
+        vec3 sm = aguaNaTela(s0 + ds * meio);
         bool atrasMeio = sm.z - aguaProfCena(sm.xy * 0.5 + 0.5) > 0.015;
         if (atrasMeio == atrasAnt) lo = meio; else hi = meio;
       }
-      vec3 sh = s0 + ds * hi;
+      vec3 sh = aguaNaTela(s0 + ds * hi);
       vec2 uvh = sh.xy * 0.5 + 0.5;
       float prof = aguaProfCena(uvh);
       float erro = abs(sh.z - prof);
       // Reconstrói a altura do acerto: nada submerso pode virar reflexo.
+      if (uAguaOlho > 0.0) sh.xy *= prof / uAguaOlho;
       float altura = uAguaCamPos.y + uAguaCamDireita.y * sh.x * uAguaMeiaTela.x +
                      uAguaCamCima.y * sh.y * uAguaMeiaTela.y + uAguaCamDir.y * prof;
       vec4 amostra = textureLod(tAguaFundo, uvh, 0.0);
@@ -969,8 +978,8 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
       .replace(
         'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
         `vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-  // Vista: a câmera é ortográfica, então a direção de visão é uma só (a do quadro).
-  vec3 vistaAgua = -uAguaCamDir;
+  // Vista: na ortográfica a direção de visão é uma só (a do quadro).
+  vec3 vistaAgua = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo) : -uAguaCamDir;
   vec3 normalAgua = vec3(
     0.055 * sin(vAguaXZ.x * 1.7 + vAguaXZ.y * 0.8 - uAguaTempo * 1.0),
     1.0,
@@ -1054,7 +1063,7 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     // seria ~2% e o espelho sumiria; aqui ele nunca some e cresce rasante.
     float calma = mix(1.0, 0.35, uAguaRefNitidez);
     vec3 normalRef = normalize(vec3(normalAgua.x * calma, 1.0, normalAgua.z * calma));
-    vec3 dirRef = reflect(uAguaCamDir, normalRef);
+    vec3 dirRef = reflect(-vistaAgua, normalRef);
     vec3 refletido = mix(uAguaCeu, uAguaZenite, smoothstep(-0.06, 0.6, dirRef.y));
 #ifdef AGUA_SEM_RAIO
     if (false) {
@@ -1181,7 +1190,8 @@ export function regiaoDaCamera(
   let raioGiro = 0, ax = 0, az = 0, bx = 0, bz = 0;
   for (const [sx, sy] of CANTOS_REGIAO) {
     p.set(sx, sy, -1).unproject(camera);
-    // Raios paralelos (ortográfica); o horizonte quase raso fica limitado.
+    raioDoCanto(camera, sx, sy, p, dir);
+    // O horizonte quase raso fica limitado.
     const t = Math.abs(dir.y) > 0.05 ? (yChao - p.y) / dir.y : 0;
     const x = p.x + dir.x * t - origem[0];
     const z = p.z + dir.z * t - origem[1];
