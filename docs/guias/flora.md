@@ -187,7 +187,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), na qualidade do jogo, virada ao longo do tronco: guarda a abertura e achata só a altura.
 
-- Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa. O botão **COPA CAÍDA** (⚙ › TESTES DA VERSÃO) compara com a fração de antes (`folhasAntes`).
+- Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa.
 - No salgueiro as cortinas escorrem do galho até o capim (`TOPO_DO_CAPIM`).
 - Segue estação, neve e queda da espécie; o sorteio das folhas que ficam volta a cobrir 0–1 (`rarearCopa`), senão o outono a despia antes da árvore em pé. Não tem vento, curva, pêndulo, pré-passe nem sombra; a beira abre quando o animal passa.
 - Sem copa nenhuma no asset, a caída nasce antiga.
@@ -214,7 +214,7 @@ Arquivos: `sim/chao_mata.ts`, `sim/mapa/lugares_mata.ts`, `nervura_view.ts`
 
 Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que já existem, para a mata não parecer árvores num campo.
 
-- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o padrão**, 3× soma duas. Botão **SUB-BOSQUE** em ⚙ › TESTES DA VERSÃO, que recarrega, ou `?subBosque=`.
+- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o do jogo**, 3× soma duas (o MAPA DE TESTES usa 3×).
 - O `main` fixa o fator antes de planejar a flora e o manda ao Worker; a memória das plantas da beira o leva na chave.
 - **Moita de esconder** (`MOITA_MATA`): a principal da camada, pedida pelo operador. São as moitas da beira dos rios em touceiras, com clareiras entre elas, longe da água. Encostam no tronco e valem de esconderijo.
   - **Onde:** mata, borda da mata, campo e pântano; fora da serra. Na mata, touceiras de 3 a 6; no resto, de 2 a 5 e mais esparsas. Por tela (160 u²): ~8 no campo, ~11 na mata.

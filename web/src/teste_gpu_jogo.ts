@@ -22,7 +22,6 @@
 import * as THREE from 'three';
 import { aguaTemObstaculo, configurarQualidadeAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
-import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
@@ -463,19 +462,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'copas-sem-prepasse',
       rotulo: 'copas sem o pré-passe de profundidade (AC1)',
       aplicar: () => trocarOtim({ prepasseCopasT3: false }),
-    },
-    {
-      // AC7c: o padrão é o cartão inteiro; o bloco LIGA o cartão ajustado das
-      // copas T3 (AC7b; os atributos das duas formas ficam guardados, a troca
-      // não sobe nada depois da 1ª vez). Negativo = quanto o contorno pouparia;
-      // positivo = quanto custa. Até a 0.1.152 era `copa-sem-cartao-ajustado`.
-      id: 'copa-com-cartao-ajustado',
-      rotulo: 'copas com o cartão ajustado ao contorno (AC7b, desligado no AC7c)',
-      aplicar: () => {
-        const antes = OTIM.cartaoAjustadoCopas;
-        definirCartaoAjustadoCopas(true);
-        return () => definirCartaoAjustadoCopas(antes);
-      },
     },
     {
       // AC14: as copas saem só do mapa de sombra (a cor fica). Com a etapa

@@ -36,14 +36,13 @@
  * copa em pé.
  *
  * B49c (TG1, operador, 2026-12-17: "copa deitada densa demais"): a deitada
- * leva ~70 % das folhas da árvore viva (`COPA_DEITADA.folhas`); compressão e
+ * leva só parte das folhas da árvore viva (`COPA_DEITADA.folhas`); compressão e
  * formato ficam. Sai o cartão inteiro: na T3 pelo sorteio dele (`b.w`, o
  * mesmo da queda de outono — os dois triângulos do miolo têm o mesmo), na do
  * estilo (uma folha por triângulo) por um hash do triângulo. Sorteio
  * uniforme, então a silhueta e a medida não mudam.
  *
- * RT2 (TG2, operador: "ainda densa"): ~50 % (`COPA_DEITADA.folhas`), com a
- * de 70 % ao lado para o operador comparar (`OTIM.copaCaidaRala`).
+ * RT2 (TG2, operador: "ainda densa"): ~50 %.
  */
 import { COPA_CAIDA, PREFIXO_COPA_CAIDA, RECENTE, TOPO_DO_CAPIM, type FormaCopaCaida } from './caidos_malha';
 import { SEP, achatarEm, eixoDeitadoEm, pontoDeitado, type MedidaDeitada } from './arvore_deitada';
@@ -65,11 +64,9 @@ export const COPA_DEITADA = {
   chao: TOPO_DO_CAPIM - 0.1,
   /**
    * B49c: a fração das folhas (cartões) da copa em pé que a deitada leva.
-   * RT2 (TG2: "ainda densa a ~70 %"): 50 %; a de antes (`folhasAntes`) fica
-   * para comparar (COPA CAÍDA em ⚙ › TESTES DA VERSÃO).
+   * RT2 (TG2: "ainda densa a ~70 %"): 50 %.
    */
   folhas: 0.5,
-  folhasAntes: 0.7,
 } as const;
 
 /** O nome da malha da copa deitada (`Copas_caidas_<forma>@Folhas_<Espécie>_<n>`); sem a copa da espécie, só o da forma (a caída fica antiga). */

@@ -222,38 +222,20 @@ test('opções abrem pela HUD real', async ({ page }) => {
   // Reabrir: tudo recolhido de novo, nada guardado.
   await page.getByRole('button', { name: 'Opções', exact: true }).click();
   await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
-  // TESTES DA VERSÃO: cada botão troca o rótulo, a chave e a preferência; dois cliques voltam.
+  // TESTES DA VERSÃO: o botão troca o rótulo, a chave e a preferência; dois cliques voltam.
   await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
-  // Padrões de visual do operador (2026-12-17): nitidez 1×, FXAA ligado, sombra guardada 1 px.
-  await expect(page.locator('#testeNitidez')).toHaveText('NITIDEZ: 1×');
-  await expect(page.locator('#testeFxaa')).toHaveText('FXAA NA ALTA: LIGADO');
-  await expect(page.locator('#sombraGrade')).toHaveText('SOMBRA NA GRADE: ON');
-  await expect(page.locator('#sombraGuardada')).toHaveText('SOMBRA GUARDADA: 1 px');
-  await expect(page.locator('#tetoSombra')).toHaveText('TETO DA SOMBRA: SEM');
+  await expect(page.locator('#testeContornoLinha')).toHaveText("CONTORNO NA LINHA D'ÁGUA: OFF");
   const testes = await page.evaluate(() => {
     const g = window.__GALAPAGO__;
-    const clicar = (id) => { document.getElementById(id).click(); return document.getElementById(id).textContent; };
-    const r = {
-      nitidez: [clicar('testeNitidez'), g.pipeline.nitidez, localStorage.getItem('galapago-teste-nitidez')],
-      fxaa: [clicar('testeFxaa'), g.pipeline.fxaaForcado, localStorage.getItem('galapago-teste-fxaa-alta')],
-      lamina: [clicar('testeLamina'), g.otim.laminaMinima, localStorage.getItem('galapago-teste-lamina-minima')],
-      ordem: [clicar('testeOrdemOpacos'), g.otim.ordemOpacos, localStorage.getItem('galapago-teste-ordem-opacos')],
-      mediump: [clicar('testeMediump'), g.otim.mediumpFragmento, localStorage.getItem('galapago-teste-mediump')],
+    const clicar = () => {
+      document.getElementById('testeContornoLinha').click();
+      g.pipeline.render(g.world.group.parent, g.rig.camera);
+      return [document.getElementById('testeContornoLinha').textContent, g.otim.aguaContornoLinha, localStorage.getItem('galapago-teste-contorno-linha-ag1b')];
     };
-    g.pipeline.render(g.world.group.parent, g.rig.camera);
-    for (let i = 0; i < 4; i++) clicar('testeNitidez');
-    for (const id of ['testeFxaa', 'testeLamina', 'testeOrdemOpacos', 'testeMediump']) clicar(id);
-    g.pipeline.render(g.world.group.parent, g.rig.camera);
-    r.volta = [g.pipeline.nitidez, g.pipeline.fxaaForcado, g.otim.laminaMinima, g.otim.ordemOpacos, g.otim.mediumpFragmento];
-    r.perdido = g.pipeline.renderer.getContext().isContextLost();
-    return r;
+    return { ida: clicar(), volta: clicar(), perdido: g.pipeline.renderer.getContext().isContextLost() };
   });
-  expect(testes.nitidez).toEqual(['NITIDEZ: 0×', 0, '0']);
-  expect(testes.fxaa).toEqual(['FXAA NA ALTA: DESLIGADO', false, '0']);
-  expect(testes.lamina).toEqual(['LÂMINA MÍNIMA: OFF', false, '0']);
-  expect(testes.ordem).toEqual(['ORDEM DOS OPACOS: OFF', false, '0']);
-  expect(testes.mediump).toEqual(['MEDIUMP: OFF', false, '0']);
-  expect(testes.volta).toEqual([1, true, true, true, true]);
+  expect(testes.ida).toEqual(["CONTORNO NA LINHA D'ÁGUA: ON", true, '1']);
+  expect(testes.volta).toEqual(["CONTORNO NA LINHA D'ÁGUA: OFF", false, '0']);
   expect(testes.perdido).toBe(false);
   // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
   const modoCaminho = await page.evaluate(() => {

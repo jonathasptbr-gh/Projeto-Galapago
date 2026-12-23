@@ -8,8 +8,7 @@ import { PathView } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
 import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, sombraGuardada, ultimoCorteSombra } from './sombra_tela';
 import { criarConferenciaSombra } from './sombra_conferencia';
-import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
-import { aplicarTeto, proximoTeto, rotuloTeto, tetoAtual, tetoInicial } from './sombra_teto';
+import { definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
 import { estadoSombraIndexada, ligarIndexadaNaTela } from './sombra_indexada';
 import { estadoSombraSimples } from './copa_sombra_simples';
 import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
@@ -66,7 +65,7 @@ import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAnti
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
-import { CHAO_MATA } from './sim/chao_mata';
+import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
@@ -220,7 +219,7 @@ import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, estadoDosTestes, leitorDoEnsaio, ligarBotoesTestes, planoSolNaTroca, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, planoSolNaTroca, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
@@ -280,9 +279,15 @@ const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
 /** AC21: a página é o mundo de ensaio do MAPA DE TESTES (sem ler nem gravar o save do jogador). */
 const ENSAIO = modoEnsaio();
-// Testes da versão (⚙ MEDIÇÃO E TESTES): nitidez, FXAA, lâmina, ordem, mediump.
-// AC21: no ensaio a configuração de teste é a fixa do mapa (`lerConfigTeste`), não a do jogador nem a da URL.
-aplicarTestesIniciais(pipeline, ENSAIO ? '' : location.search, lerConfigTeste);
+// Testes da versão (⚙ MEDIÇÃO E TESTES).
+// AC21: no ensaio vale o padrão do código e o sub-bosque do `mapa_testes.json`, não a escolha do jogador nem a URL.
+if (ENSAIO) {
+  aplicarTestesIniciais('', () => null);
+  definirFatorChaoMata(CONFIG_MAPA.sub_bosque);
+} else {
+  apagarChavesAposentadas();
+  aplicarTestesIniciais(location.search);
+}
 /**
  * M0: com a MONTANHA ligada o chão é outro; as crateras e a vida salvas são do
  * mundo sem ela, então nada é lido, gravado nem apagado. É o valor do boot: o
@@ -338,9 +343,6 @@ const hud = new Hud({
   onModo: () => cicloModo(),
   onPainelDebug: () => togglePainelDebug(),
   onDebugGpu: () => toggleDebugGpu(),
-  onSombraGrade: () => toggleSombraGrade(),
-  onSombraGuardada: () => cicloSombraGuardada(),
-  onTetoSombra: () => cicloTetoSombra(),
 });
 /** R15: o bioma onde ela está dá o tom da barra. */
 const tomDaBarra = criarTomDaBarra({
@@ -868,8 +870,8 @@ function estadoSombraRegistro(): Record<string, unknown> {
     folga_caixa_u: Number.isFinite(c.folgaCaixa) ? arred(c.folgaCaixa, 2) : null,
     folga_caixa_min_u: Number.isFinite(c.folgaCaixaMin) ? arred(c.folgaCaixaMin, 2) : null,
     faixa_y_u: c.faixaYMax.map((v) => (Number.isFinite(v) ? arred(v, 1) : null)),
-    // AC6b: o teto em uso (quadros; 0 = sem) e por que o mapa guardado foi redesenhado.
-    cache: { teto_quadros: tetoAtual(), redesenhos: c.redesenhos, remendos: c.remendos, inteiros: c.inteiros, motivos: { ...c.motivos } },
+    // AC6b: por que o mapa guardado foi redesenhado.
+    cache: { redesenhos: c.redesenhos, remendos: c.remendos, inteiros: c.inteiros, motivos: { ...c.motivos } },
   };
 }
 
@@ -978,39 +980,6 @@ function criarPainelDebug(forcar = false): void {
   painelDebug = el;
 }
 
-/**
- * SOMBRA (TESTE): o operador compara no aparelho o encaixe da sombra na grade
- * de texels (L3.4, P2) e o mapa de sombra guardado (L3.5, P1), ligando e
- * desligando no jogo. A escolha fica guardada; o padrão é o das chaves do
- * `otim.ts` (as duas ligadas, decisão do operador) e o do atraso, em
- * `sombra_cache` (`ATRASO_PADRAO_PX`).
- */
-const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
-{
-  const grade = lerConfigTeste('galapago-sombra-grade');
-  if (grade !== null) OTIM.encaixeTexel = grade === '1';
-  const guardada = Number(lerConfigTeste('galapago-sombra-guardada') ?? 'NaN');
-  if ((ATRASOS_SOMBRA_GUARDADA as readonly number[]).includes(guardada)) {
-    OTIM.cacheSombra = true;
-    AJUSTE_CACHE.atrasoMaxPx = guardada;
-  } else if (guardada === 0) {
-    OTIM.cacheSombra = false;
-  }
-  // AC6b: o teto da sombra guardada (`?tetoSombra=8|32|0` ou o botão).
-  aplicarTeto(tetoInicial(ENSAIO ? '' : location.search, lerConfigTeste('galapago-teto-sombra')));
-}
-
-/**
- * AC21: a configuração de teste (TESTES DA VERSÃO e SOMBRA (TESTE)) lida no
- * boot. No mundo de ensaio é a fixa do MAPA DE TESTES — o SUB-BOSQUE do
- * `mapa_testes.json` (3×) e o resto no padrão do código —, sem ler a
- * guardada pelo jogador (nada é gravado ali; na volta vale a dele).
- */
-function lerConfigTeste(chave: string): string | null {
-  if (!ENSAIO) return lerPreferencia(chave);
-  return leitorDoEnsaio(CONFIG_MAPA.sub_bosque)(chave);
-}
-
 /** AC21: a configuração de teste em uso, para o resultado do MAPA DE TESTES (duas medidas só se comparam com a mesma). */
 function configuracaoDeTeste(): Record<string, unknown> {
   return {
@@ -1023,39 +992,8 @@ function configuracaoDeTeste(): Record<string, unknown> {
     hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, destaque_maduro: UNIFORME_DESTAQUE.value > 0 },
     // As escolhas visuais do jogador (HUD, caminho, destaque) que o ensaio deixou no padrão: chave → a dele.
     escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
-    ...estadoDosTestes(pipeline),
-    sombra: { grade: OTIM.encaixeTexel, guardada_px: OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : 0, teto: tetoAtual() },
+    testes: estadoDosTestes(),
   };
-}
-
-/** AC6b: SEM → 8 → 32 quadros (`sombra_teto`). */
-function cicloTetoSombra(): void {
-  const t = proximoTeto(tetoAtual());
-  aplicarTeto(t);
-  gravarPreferencia('galapago-teto-sombra', String(t));
-  hud.setTetoSombra(rotuloTeto(t));
-}
-
-function toggleSombraGrade(): void {
-  OTIM.encaixeTexel = !OTIM.encaixeTexel;
-  gravarPreferencia('galapago-sombra-grade', OTIM.encaixeTexel ? '1' : '0');
-  hud.setSombraGrade(OTIM.encaixeTexel);
-}
-
-/** OFF → 0,5 px → 1 px → OFF. */
-function cicloSombraGuardada(): void {
-  if (!OTIM.cacheSombra) {
-    OTIM.cacheSombra = true;
-    AJUSTE_CACHE.atrasoMaxPx = ATRASOS_SOMBRA_GUARDADA[0];
-  } else {
-    const i = ATRASOS_SOMBRA_GUARDADA.indexOf(AJUSTE_CACHE.atrasoMaxPx as (typeof ATRASOS_SOMBRA_GUARDADA)[number]);
-    if (i >= 0 && i + 1 < ATRASOS_SOMBRA_GUARDADA.length) AJUSTE_CACHE.atrasoMaxPx = ATRASOS_SOMBRA_GUARDADA[i + 1];
-    else OTIM.cacheSombra = false;
-  }
-  // O mapa guardado com o atraso velho não vale para o novo: redesenha.
-  invalidarSombra('botao');
-  gravarPreferencia('galapago-sombra-guardada', OTIM.cacheSombra ? String(AJUSTE_CACHE.atrasoMaxPx) : '0');
-  hud.setSombraGuardada(OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : null);
 }
 
 /** Linha do painel debug: o que o passe de sombra fez desde a abertura. */
@@ -1070,9 +1008,6 @@ function linhaSombra(): string {
 function sincronizarBotoesDebug(): void {
   hud.setPainelDebug(painelDebug !== null);
   hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
-  hud.setSombraGrade(OTIM.encaixeTexel);
-  hud.setSombraGuardada(OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : null);
-  hud.setTetoSombra(rotuloTeto(tetoAtual()));
 }
 
 /** Trabalho por quadro e fps potencial (sem o teto da tela): ver `medidor_trabalho`. */
@@ -5268,7 +5203,7 @@ async function boot(): Promise<void> {
   ligarEntradas();
   criarPainelDebug();
   sincronizarBotoesDebug();
-  ligarBotoesTestes(pipeline, () => invalidarSombra('botao'));
+  ligarBotoesTestes(() => invalidarSombra('botao'));
   // AC10: VIRADA DA ESTAÇÃO pula ao meio da próxima virada (grama, chão e copas a 50 %).
   const virada = document.getElementById('testeVirada');
   virada?.addEventListener('click', () => {

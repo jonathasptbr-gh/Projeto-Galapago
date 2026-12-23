@@ -21,8 +21,7 @@ import { mataEm, MATA_CAMPO } from '../src/sim/mapa/beira_plantas';
 import { CenarioVivo, DEFS_CENA, type MundoCena } from '../src/sim/cenario_vivo';
 import { lugarNaMata, BEIRA_FAIXA, MEIO_LONGE_AGUA } from '../src/sim/mapa/lugares_mata';
 import {
-  BEIRA_EXTRA, CHAO_MATA, ESCALA_EXTRA, FATOR_CHAO_MATA_PADRAO, camadasExtras, definirFatorChaoMata, fatorChaoMataInicial, lerFatorChaoMata,
-  proximoFatorChaoMata,
+  BEIRA_EXTRA, CHAO_MATA, ESCALA_EXTRA, FATOR_CHAO_MATA_PADRAO, camadasExtras, definirFatorChaoMata, lerFatorChaoMata,
 } from '../src/sim/chao_mata';
 import { floraDoJogo } from './apoio/flora';
 
@@ -63,16 +62,12 @@ function moitasDaMataNaFloresta(s: number, x: number, z: number, fator: number):
 }
 
 describe('FL1: o fator', () => {
-  it('lê 1, 2 e 3; URL vence a preferência; o botão gira 1 → 2 → 3 → 1', () => {
+  it('o do jogo é 2×; lê 1, 2 e 3, e cada um soma as camadas dele', () => {
     expect(FATOR_CHAO_MATA_PADRAO).toBe(2);
     expect(lerFatorChaoMata('3')).toBe(3);
     expect(lerFatorChaoMata('2×'.replace('×', 'x'))).toBe(2);
     expect(lerFatorChaoMata('7')).toBeNull();
     expect(lerFatorChaoMata('abc')).toBeNull();
-    expect(fatorChaoMataInicial('?subBosque=1', '3')).toBe(1);
-    expect(fatorChaoMataInicial('', '3')).toBe(3);
-    expect(fatorChaoMataInicial('', 'lixo')).toBe(2);
-    expect([1, 2, 3].map(proximoFatorChaoMata)).toEqual([2, 3, 1]);
     expect([1, 2, 3].map((f) => camadasExtras(f))).toEqual([0, 1, 2]);
   });
 });

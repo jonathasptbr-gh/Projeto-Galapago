@@ -65,8 +65,8 @@ Arquivos: `nitidez.ts`
 A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, com 4 leituras por pixel (`nitidezFinal`):
 
 - **RCAS** do FSR 1 (AMD, MIT): afasta o pixel da média da cruz em volta, limitado pelo mínimo e pelo máximo dos vizinhos (sem halo) e menor onde parece ruído. Conta na cor comprimida `c/(1+c)`, porque a cena é HDR.
-- Força de 0 a 1 no botão **NITIDEZ** ou em `?nitidez=`; o padrão é 1.
-- **FXAA** entra abaixo de um corte de `dpr`: 2 sem nitidez, `CORTE_FXAA_NITIDEZ` com ela. O botão **FXAA NA ALTA**, ligado por padrão, volta o corte a 2: a ALTA em 720p usa os dois (escolha do operador). Com a nitidez em 0 o corte é sempre 2.
+- Força fixa em 1, o RCAS cheio (`FORCA_NITIDEZ`, escolha do operador).
+- **FXAA** entra abaixo de `dpr` 2, junto com a nitidez: a ALTA em 720p usa os dois (escolha do operador).
 - Só no modo normal: Pixel 1/3, xBR e pintura recebem o passe final sem a linha.
 
 ## Precisão no fragmento
@@ -123,16 +123,16 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
 
 **Mapa guardado** (`cacheSombra`, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)): o mapa sem o lobo fica guardado e só o retângulo dele se redesenha (o remendo).
 
-- Redesenha quando muda a cena da região, o sol (além do atraso do botão SOMBRA GUARDADA, padrão `ATRASO_PADRAO_PX`), a vista ou um uniforme da profundidade.
+- Redesenha quando muda a cena da região, o sol (além de `ATRASO_MAX_PX`), a vista ou um uniforme da profundidade.
 - Sol baixo, relógio acelerado, uniforme andando ou sol que num quadro só passa do atraso: mapa inteiro todo quadro, sem conferir (o sol rápido se confere de novo a cada `SONDA_SOL` quadros).
 - **Quem muda a sombra avisa:** uniforme novo num material de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo.
 - O vento não entra na profundidade: a sombra da flora não balança. Com ele, o mapa guardado cairia todo quadro.
-- Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo. O teto (`?tetoSombra=`, TETO DA SOMBRA) é só opção de teste.
+- Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo.
 - **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose do redesenho, com folga em volta (`FOLGA_MUNDO_U`), e só a faixa que entra é desenhada. Redesenha se a vista sai do mapa ou se as faixas passam de `FAIXA_MAX_PARTE` da região.
   - Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas: desligar uma num teste desliga também o mapa preso.
 - `__GALAPAGO__.cacheSombra` conta redesenhos, remendos, faixas e motivos.
 
-**Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador, botão SOMBRA NA GRADE).
+**Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador).
 
 **Troca de janela** ([`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts)): com sol baixo, a sombra longa da faixa nova surgiria de uma vez no meio da tela.
 
@@ -150,7 +150,6 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 - **Cartão no contorno** (`cartaoAjustado`): o cartão do carpete é um quadrilátero em volta do desenho (`CARTAO_CONTORNO`), não o quadrado da textura, com os mesmos 4 vértices.
   - O contorno sai de `contornoDoCartao`, ferramenta de teste: refazer se a textura mudar. As duas formas moram no mesmo buffer.
   - Vento e passagem do cartão crescem em linha com `uv.y`: com potência, o contorno, que acaba abaixo de 1, desenharia outra forma que o quadrado.
-- **Copa no contorno** (`cartaoAjustadoCopas`): pronto e **desligado**. Um polígono por cartão de ramo e de tufo, gravado pela oficina no `flora_t3.bin`. Só troca por `definirCartaoAjustadoCopas`: escrever em `OTIM` não refaz as copas vivas.
 - **Estilo por instância:** a mancha de cor e a clareira de terra saem prontas do preparo do lote (`aEstilo`, `sim/grama_estilo.ts`), e as instâncias que a clareira apaga saem do lote.
 - **Trechos:** cada chunk desenha a grama em até 8 pedaços contíguos, cada um com a sua caixa, na ordem original das instâncias. Trocar a ordem muda pixel nos empates de profundidade.
 

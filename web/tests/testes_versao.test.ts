@@ -1,21 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { NITIDEZ_PADRAO } from '../src/nitidez';
 import { OTIM } from '../src/otim';
-import { ATRIBUTOS_COMPACTOS } from '../src/atributos_compactos';
-import { CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata } from '../src/sim/chao_mata';
+import { CHAVE_VIDA } from '../src/sim/salvar_vida';
 import {
-  CHAVE_NITIDEZ,
+  CHAVES_APOSENTADAS,
   TESTES_LIGA_DESLIGA,
+  apagarChavesAposentadas,
   aplicarTestesIniciais,
   estadoDosTestes,
-  leitorDoEnsaio,
   ligadoInicial,
-  nitidezInicial,
-  proximaNitidez,
   rotuloLigaDesliga,
-  rotuloNitidez,
-  type AlvoTestes,
 } from '../src/testes_versao';
 
 const OTIM_ANTES = { ...OTIM };
@@ -37,28 +31,12 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(ligadoInicial('?mediump=1', 'mediump', '0', false)).toBe(true);
     expect(ligadoInicial('', 'mediump', '0', true)).toBe(false);
     expect(ligadoInicial('?mediump=xyz', 'mediump', null, true)).toBe(true);
-    expect(nitidezInicial('?nitidez=0.4', '1')).toBe(0.4);
-    expect(nitidezInicial('', '0.8')).toBe(0.8);
-    expect(nitidezInicial('', null)).toBe(NITIDEZ_PADRAO);
-    expect(nitidezInicial('', 'lixo')).toBe(NITIDEZ_PADRAO);
-  });
-
-  it('a nitidez cicla 0 → 0,4 → 0,6 → 0,8 → 1 → 0, padrão 1', () => {
-    const vistos = [NITIDEZ_PADRAO];
-    for (let i = 0; i < 5; i++) vistos.push(proximaNitidez(vistos.at(-1)!));
-    expect(vistos).toEqual([1, 0, 0.4, 0.6, 0.8, 1]);
-    expect(proximaNitidez(0.35)).toBe(0.4);
-    expect(rotuloNitidez(0.6)).toBe('0,6×');
-    expect(rotuloNitidez(1)).toBe('1×');
   });
 
   it('cada botão existe no index.html com o rótulo do padrão', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    // O padrão do Pipeline: FXAA NA ALTA ligado (operador, 2026-12-17).
-    const alvo: AlvoTestes = { nitidez: NITIDEZ_PADRAO, fxaaForcado: true };
-    expect(html).toContain(`<button id="testeNitidez">NITIDEZ: ${rotuloNitidez(NITIDEZ_PADRAO)}</button>`);
     for (const t of TESTES_LIGA_DESLIGA) {
-      expect(html).toContain(`<button id="${t.botao}">${rotuloLigaDesliga(t, t.ler(alvo))}</button>`);
+      expect(html).toContain(`<button id="${t.botao}">${rotuloLigaDesliga(t, t.ler())}</button>`);
     }
   });
 
@@ -76,10 +54,9 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons', 'testeSolTroca',
     ]);
-    // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
-    expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
-      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
-      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCopaCaida', 'testeArvoreCaida', 'testeSubBosque', 'testeContornoLinha',
+    // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
+    expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([
+      'testeArvoreCaida', 'testeContornoLinha',
       'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor', 'testeAguaAcertos',
       'testeEspumaCorrenteza', 'testeRastroV', 'testeBoiaReage', 'testePocaGrama', 'testeMontanha', 'testeUrze', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
     ]);
@@ -89,58 +66,52 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testeContato', 'testeCacadores', 'testeVagalume', 'testeBorboleta', 'testeLibelula', 'testeFloresNaGrama',
       'testeFloresVento', 'testeVentoVisivel', 'testeFrutosChao', 'testeVentoPulo', 'testeCaidas', 'testeIntensidadeRastro',
       'testeReflexo', 'testeSemR8B45', 'testeAneisChuva', 'testeCopaT3Compacta',
-      'testeCausticaNova', 'testeBaixada', 'testeBeiraCheia', 'testeJuncoCheia', 'testeLagoaNoAr']) {
+      'testeCausticaNova', 'testeBaixada', 'testeBeiraCheia', 'testeJuncoCheia', 'testeLagoaNoAr',
+      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas', 'testeOrdemOpacos', 'testeMediump',
+      'testeAtributosCompactos', 'testeCopaCaida', 'testeSubBosque', 'sombraGrade', 'sombraGuardada', 'tetoSombra']) {
       expect(html).not.toContain(`id="${id}"`);
     }
   });
 
-  it('aplica URL e guardado nas chaves (OTIM e o passe final)', () => {
-    const alvo: AlvoTestes = { nitidez: 0, fxaaForcado: false };
-    const guardado: Record<string, string> = {
-      [CHAVE_NITIDEZ]: '0.8',
-      'galapago-teste-fxaa-alta': '1',
-      'galapago-teste-ordem-opacos': '0',
-    };
-    aplicarTestesIniciais(alvo, '?laminaMinima=0&mediump=0', (k) => guardado[k] ?? null);
-    expect(alvo).toEqual({ nitidez: 0.8, fxaaForcado: true });
-    expect(OTIM.laminaMinima).toBe(false);
-    expect(OTIM.ordemOpacos).toBe(false);
-    expect(OTIM.mediumpFragmento).toBe(false);
+  it('aplica URL e guardado nas chaves', () => {
+    const antes = estadoDosTestes();
+    aplicarTestesIniciais('?contornoLinha=1', (k) => (k === 'galapago-teste-agua-acertos-cb5' ? '1' : null));
+    expect(estadoDosTestes()).toEqual({ ...antes, contornoLinha: true, aguaAcertos: true });
     // Sem nada, as chaves ficam no padrão do código.
     Object.assign(OTIM, OTIM_ANTES);
-    const limpo: AlvoTestes = { nitidez: 0, fxaaForcado: true };
-    aplicarTestesIniciais(limpo, '', () => null);
-    expect(limpo).toEqual({ nitidez: 1, fxaaForcado: true });
-    expect(OTIM).toEqual(OTIM_ANTES);
+    aplicarTestesIniciais('', () => null);
+    expect(estadoDosTestes()).toEqual(antes);
   });
 
   it('AC21: no ensaio TODA chave de TESTES DA VERSÃO (as novas também) fica no padrão e vai no estado', () => {
-    const alvo: AlvoTestes = { nitidez: 1, fxaaForcado: false };
-    aplicarTestesIniciais(alvo, '', () => null);
-    const padrao = estadoDosTestes(alvo);
-    expect(Object.keys(padrao.testes).sort()).toEqual(TESTES_LIGA_DESLIGA.map((t) => t.param).sort());
+    aplicarTestesIniciais('', () => null);
+    const padrao = estadoDosTestes();
+    expect(Object.keys(padrao).sort()).toEqual(TESTES_LIGA_DESLIGA.map((t) => t.param).sort());
     // O jogador com o contrário de cada uma guardado: toda chave passa pelo leitor.
-    const jogador: Record<string, string> = Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.chave, padrao.testes[t.param] ? '0' : '1']));
-    jogador[CHAVE_NITIDEZ] = '0.4';
-    jogador[CHAVE_CHAO_MATA] = '1';
-    aplicarTestesIniciais(alvo, '', (k) => jogador[k] ?? null);
-    const doJogador = estadoDosTestes(alvo);
-    for (const t of TESTES_LIGA_DESLIGA) expect([t.param, doJogador.testes[t.param]]).toEqual([t.param, !padrao.testes[t.param]]);
-    expect(CHAO_MATA.fator).toBe(1);
+    const jogador: Record<string, string> = Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.chave, padrao[t.param] ? '0' : '1']));
+    aplicarTestesIniciais('', (k) => jogador[k] ?? null);
+    const doJogador = estadoDosTestes();
+    for (const t of TESTES_LIGA_DESLIGA) expect([t.param, doJogador[t.param]]).toEqual([t.param, !padrao[t.param]]);
     // De volta ao padrão (as trocas que não são OTIM também).
-    for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, padrao.testes[t.param]);
-    // O ensaio não devolve nenhuma escolha guardada (cai no padrão do código), só o SUB-BOSQUE.
-    const ensaio = leitorDoEnsaio(3);
-    for (const k of [...TESTES_LIGA_DESLIGA.map((t) => t.chave), CHAVE_NITIDEZ, 'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra']) {
-      expect([k, ensaio(k)]).toEqual([k, null]);
-    }
-    aplicarTestesIniciais(alvo, '', ensaio);
-    expect(estadoDosTestes(alvo)).toEqual(padrao);
-    expect(CHAO_MATA.fator).toBe(3);
-    expect(padrao.testes.contornoLinha).toBe(false); // AG1b: desligado por padrão
-    expect(padrao.testes.aguaAcertos).toBe(false); // CB5: desligado até o operador aprovar
-    for (const p of ['espumaCorrenteza', 'rastroV', 'boiaReage', 'pocaNaGrama']) expect([p, padrao.testes[p]]).toEqual([p, false]); // RT7: idem
-    definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);
+    for (const t of TESTES_LIGA_DESLIGA) t.escrever(padrao[t.param]);
+    // O main passa no ensaio um leitor que não devolve nada.
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main).toMatch(/if \(ENSAIO\) \{\s*aplicarTestesIniciais\('', \(\) => null\);\s*definirFatorChaoMata\(CONFIG_MAPA\.sub_bosque\);/);
+    expect(padrao.contornoLinha).toBe(false); // AG1b: desligado por padrão
+    expect(padrao.aguaAcertos).toBe(false); // CB5: desligado até o operador aprovar
+    for (const p of ['espumaCorrenteza', 'rastroV', 'boiaReage', 'pocaNaGrama']) expect([p, padrao[p]]).toEqual([p, false]); // RT7: idem
+  });
+
+  it('os aposentados: a escolha guardada some, não muda nada, e o save e as escolhas vivas ficam', () => {
+    const guardado = new Map<string, string>(CHAVES_APOSENTADAS.map((c) => [c, '0']));
+    const vivas = [CHAVE_VIDA, 'galapago-save-42', 'galapago-camera-auto', ...TESTES_LIGA_DESLIGA.map((t) => t.chave)];
+    for (const c of vivas) guardado.set(c, 'x');
+    const antes = { ...OTIM };
+    const url = '?nitidez=0&fxaaAlta=0&laminaMinima=0&cartaoAjustado=0&cartaoAjustadoCopas=1&ordemOpacos=0&mediump=0&subBosque=1&tetoSombra=8';
+    aplicarTestesIniciais(url, (k) => guardado.get(k) ?? null);
+    expect(OTIM).toEqual(antes);
+    apagarChavesAposentadas((c) => guardado.delete(c));
+    expect([...guardado.keys()].sort()).toEqual([...vivas].sort());
   });
 
   it('a guarda das preferências vê a chamada quebrada em linhas e o leitor passado adiante', () => {
@@ -154,7 +125,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
 
   it('AC21: nenhum módulo lê preferência nova sem passar pelo ensaio', () => {
     // Toda leitura direta de preferência em web/src foi pensada para o ensaio: a
-    // configuração de teste passa por `lerConfigTeste`/`leitorDoEnsaio`, as escolhas
+    // configuração de teste passa pelo leitor de `aplicarTestesIniciais`, as escolhas
     // visuais e de jogo por `lerEscolhaDoJogador`; as daqui são desligadas, fixas ou
     // puladas no ensaio (save, vida), ou não mudam o quadro (som).
     const permitidas = new Set([
@@ -166,7 +137,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'dono_do_save.ts: lerPreferencia(CHAVE_DONO)',
       // A última semente só aparece na tela de abertura, que o ensaio pula.
       'abertura.ts: lerPreferencia(CHAVE_ULTIMA_SEMENTE)',
-      // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (o main passa `lerConfigTeste`).
+      // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (no ensaio o main passa outro leitor).
       'audio/som_jogo.ts: = lerPreferencia,', 'testes_versao.ts: = lerPreferencia)',
     ]);
     const raiz = new URL('../src/', import.meta.url);
@@ -178,16 +149,5 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     }
     expect(achadas.length).toBeGreaterThan(10);
     expect(achadas.filter((a) => !permitidas.has(a))).toEqual([]);
-  });
-
-  it('COPA T3 COMPACTA saiu: a preferência guardada e a URL antigas não mudam nada', () => {
-    const antes = { ...ATRIBUTOS_COMPACTOS };
-    for (const v of ['0', '1']) {
-      aplicarTestesIniciais({ nitidez: 1, fxaaForcado: false }, `?copaT3Compacta=${v}`, (chave) => (chave.includes('copa-t3-compacta') ? v : null));
-      expect(ATRIBUTOS_COMPACTOS).toEqual(antes);
-    }
-    expect(ATRIBUTOS_COMPACTOS).toEqual({ ligado: true });
-    // O diagnóstico do pré-passe (descartado no S24) saiu.
-    expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testePrepasseCopas')).toBeUndefined();
   });
 });

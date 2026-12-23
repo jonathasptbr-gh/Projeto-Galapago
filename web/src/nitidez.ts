@@ -15,34 +15,14 @@
  * quando o material do passe não é o dele.
  *
  * FXAA: abaixo de 2 pixels por pixel CSS ele liga (D-L9), e a ALTA em 720p
- * desenha 1,75 no S24: tem FXAA e RCAS juntos (escolha do operador). Só com o
- * botão FXAA NA ALTA desligado (`Pipeline.fxaaForcado`) o corte desce a
- * `CORTE_FXAA_NITIDEZ` e o RCAS (4 leituras) fica no lugar do FXAA (9).
+ * desenha 1,75 no S24: tem FXAA e RCAS juntos (escolha do operador).
  *
- * Força: `?nitidez=` de 0 a 1 (1 = o RCAS cheio, 0 stop do FSR). `?nitidez=0`
- * e `OTIM.nitidezFinal` desligada dão o quadro de antes (com o FXAA).
+ * Força fixa em 1, o RCAS cheio (0 stop do FSR). `OTIM.nitidezFinal` desligada
+ * (etapa `nitidez` do TESTE DE GPU) dá o quadro de antes, com o FXAA.
  */
 
-import { clamp01 } from './sim/rng';
-
-/** Força padrão (0–1): 1, o RCAS cheio (operador, 2026-12-17, na 0.1.73; era 0,6 dos prints do AC4). */
-export const NITIDEZ_PADRAO = 1;
-
-/**
- * Densidade (pixels de desenho por pixel CSS) a partir da qual o FXAA sai com a
- * nitidez ligada e o botão FXAA NA ALTA desligado: a ALTA em 720p (1,75 no S24)
- * fica sem ele e a MÉDIA (1,5) não muda. Com o botão ligado (o padrão), o corte é 2.
- */
-export const CORTE_FXAA_NITIDEZ = 1.7;
-
-/** `?nitidez=` (0–1) vence; fora disso, o padrão. */
-export function nitidezDaUrl(busca: string): number {
-  const v = new URLSearchParams(busca).get('nitidez');
-  if (v === null || v.trim() === '') return NITIDEZ_PADRAO;
-  const n = Number(v);
-  if (!Number.isFinite(n)) return NITIDEZ_PADRAO;
-  return clamp01(n);
-}
+/** Força (0–1): 1, o RCAS cheio (operador, 2026-12-17). */
+export const FORCA_NITIDEZ = 1;
 
 /** A linha que o passe final ganha logo depois da leitura da cena. */
 export const LINHA_NITIDEZ = 'if (uNitidez > 0.0) col = nitidez(col, vUv);';

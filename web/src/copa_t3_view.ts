@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import type { FloraT3 } from './flora_t3_bin';
 import { GLSL_CURVA } from './sim/curva_arvore';
-import { cantosDoRamo, copiarVertice, naCelula } from './malha_t3';
 import { HASH_FOLHA, QUEDA_T3_CODIGO } from './folhagem_view';
 import { OTIM } from './otim';
 import { comGemeaDePrepasse, encadearRemendo, remendar } from './remendo';
-import { hexParaRgb, rgbParaHex } from './sim/cor';
 import { profundidadeSemCor } from './sombra_tela';
 
 /**
@@ -234,7 +232,7 @@ export function maiorBillboard(m: MalhaT3): number {
 }
 
 /**
- * AC7b — os contornos do `flora_t3.bin` (`tools/flora/t3.mjs`,
+ * Os contornos do `flora_t3.bin` (`tools/flora/t3.mjs`,
  * `contornosT3`): o polígono convexo de cada célula de ramo e de tufo do
  * atlas, no espaço da célula (x, y de 0 a 1, y para baixo), que cobre todo
  * alfa que o `RECORTE` deixa passar (mips 0..4, com margem), dentro da forma
@@ -247,7 +245,7 @@ export interface ContornosT3 {
   celulas: Record<string, [number, number][]>;
 }
 
-/** Os contornos do asset, ou `null` (asset sem eles: o cartão fica inteiro). */
+/** Os contornos do asset, ou `null` (asset sem eles: a copa da sombra fica inteira). */
 export function lerContornosT3(json: unknown): ContornosT3 | null {
   const c = (json as { contornos?: ContornosT3 } | null)?.contornos;
   if (!c || !(c.colunas > 0) || !(c.linhas > 0) || !(c.recuo >= 0 && c.recuo < 0.5) || typeof c.celulas !== 'object') return null;
@@ -255,99 +253,4 @@ export function lerContornosT3(json: unknown): ContornosT3 | null {
     if (!Array.isArray(p) || p.length < 3 || !p.every((q) => q.length === 2 && q.every((x) => x >= 0 && x <= 1))) return null;
   }
   return c;
-}
-
-/** Área com sinal de um polígono (o mesmo sentido do `areaPoligono` da oficina). */
-const areaComSinal = (p: readonly (readonly number[])[]): number =>
-  p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
-
-/**
- * AC7b: a malha T3 com cada cartão de ramo (triângulo) e cada billboard do
- * miolo e da capa (quadrado em 2 triângulos) trocado pelo polígono da célula
- * dele (`ContornosT3`), em leque de n − 2 triângulos no MESMO sentido do de
- * antes. Os vértices novos do ramo saem por coordenada baricêntrica do
- * triângulo de antes (posição, normal, cor, pêndulo; o `b` é o mesmo); os do
- * billboard ficam no centro, com o canto (`b.xy`) e o uv do ponto. O polígono
- * fica dentro da forma de antes: a copa não cresce e a esfera não muda.
- * Triângulo que não é cartão de ramo (as fitas e as camadas do salgueiro) e
- * célula sem contorno ficam como estão. Os vértices repetidos do leque somem
- * na gêmea indexada da tela e da sombra (lote 6): n vértices por cartão.
- */
-export function ajustarCartoesT3(m: MalhaT3, ct: ContornosT3): MalhaT3 {
-  const out: MalhaT3 = { v: [], c: [], n: [], uv: [], b: [], tri: 0 };
-  const pOut: number[] = [];
-  const { colunas, linhas, recuo } = ct;
-  const escala = 1 - 2 * recuo;
-  const uvDe = (cx: number, cy: number, x: number, y: number): [number, number] =>
-    [(cx + recuo + x * escala) / colunas, (cy + recuo + y * escala) / linhas];
-  /** O polígono no sentido de `sinal` (o leque sai no sentido do cartão de antes). */
-  const noSentido = (p: [number, number][], sinal: number): [number, number][] =>
-    (Math.sign(areaComSinal(p)) === Math.sign(sinal) ? p : [...p].reverse());
-  const nv = m.c.length;
-  for (let t = 0; t < nv; ) {
-    const bill = m.b[t * 4 + 2] > 0;
-    if (bill && t + 6 <= nv) {
-      const { cel, cx, cy, pts } = naCelula(m, t, 6, ct);
-      const poli = ct.celulas[cel];
-      if (!poli) {
-        for (let k = 0; k < 6; k++) copiarVertice(out, pOut, m, t + k);
-        out.tri += 2;
-        t += 6;
-        continue;
-      }
-      const p = noSentido(poli, areaComSinal(pts.slice(0, 3)));
-      for (let k = 1; k + 1 < p.length; k++) {
-        for (const [x, y] of [p[0], p[k], p[k + 1]]) {
-          copiarVertice(out, pOut, m, t);
-          const j = out.c.length - 1;
-          const [u, v] = uvDe(cx, cy, x, y);
-          out.uv[j * 2] = u;
-          out.uv[j * 2 + 1] = v;
-          out.b[j * 4] = x - 0.5;
-          out.b[j * 4 + 1] = 0.5 - y;
-        }
-        out.tri++;
-      }
-      t += 6;
-      continue;
-    }
-    const ids = [t, t + 1, t + 2];
-    const { cel, cx, cy, pts } = naCelula(m, t, 3, ct);
-    const poli = ct.celulas[cel];
-    // Só o cartão de ramo inteiro, numa célula com contorno.
-    const cantos = bill || poli === undefined ? null : cantosDoRamo(pts);
-    if (cantos === null) {
-      for (const i of ids) copiarVertice(out, pOut, m, i);
-      out.tri++;
-      t += 3;
-      continue;
-    }
-    const [a, b, c] = cantos;
-    const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-    const cores = ids.map((i) => hexParaRgb(m.c[i]));
-    const corEm = (w: readonly number[], q: 0 | 1 | 2): number => w[0] * cores[0][q] + w[1] * cores[1][q] + w[2] * cores[2][q];
-    const mesmaCor = m.c[t] === m.c[t + 1] && m.c[t] === m.c[t + 2];
-    const p = noSentido(poli, areaComSinal([a, b, c]));
-    for (let k = 1; k + 1 < p.length; k++) {
-      for (const [x, y] of [p[0], p[k], p[k + 1]]) {
-        const w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det;
-        const w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det;
-        const w = [w0, w1, 1 - w0 - w1];
-        const mix = (arr: readonly number[], tam: number, o: number): number =>
-          w[0] * arr[ids[0] * tam + o] + w[1] * arr[ids[1] * tam + o] + w[2] * arr[ids[2] * tam + o];
-        out.v.push(mix(m.v, 3, 0), mix(m.v, 3, 1), mix(m.v, 3, 2));
-        const nx = mix(m.n, 3, 0), ny = mix(m.n, 3, 1), nz = mix(m.n, 3, 2), nl = Math.hypot(nx, ny, nz) || 1;
-        out.n.push(nx / nl, ny / nl, nz / nl);
-        out.c.push(mesmaCor ? m.c[t] : rgbParaHex([corEm(w, 0), corEm(w, 1), corEm(w, 2)]));
-        const [u, v] = uvDe(cx, cy, x, y);
-        out.uv.push(u, v);
-        out.b.push(m.b[t * 4], m.b[t * 4 + 1], m.b[t * 4 + 2], m.b[t * 4 + 3]);
-        if (m.p) pOut.push(mix(m.p, 3, 0), mix(m.p, 3, 1), mix(m.p, 3, 2));
-      }
-      out.tri++;
-    }
-    t += 3;
-  }
-  if (m.p) out.p = pOut;
-  return out;
 }

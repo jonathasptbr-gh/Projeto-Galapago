@@ -32,12 +32,6 @@ export interface HudCallbacks {
   onPainelDebug(): void;
   /** Liga/desliga a espera da GPU na medição (só vale com o painel aberto). */
   onDebugGpu(): void;
-  /** Teste do operador (L3.4, P2): câmera da sombra presa à grade de texels. */
-  onSombraGrade(): void;
-  /** Teste do operador (L3.5, P1): mapa de sombra guardado — OFF → 0,5 px → 1 px. */
-  onSombraGuardada(): void;
-  /** Teste do operador (AC6b): teto da sombra guardada — SEM → 8 → 32 quadros. */
-  onTetoSombra?(): void;
 }
 
 /** HUD mínima: versão + FPS no topo, energia na base, opções escondidas. */
@@ -46,9 +40,6 @@ export class Hud {
   private readonly fpsPotencialEl = document.getElementById('fpsPotencial');
   private readonly debugPainelBtn = document.getElementById('debugPainel') as HTMLButtonElement | null;
   private readonly debugGpuBtn = document.getElementById('debugGpu') as HTMLButtonElement | null;
-  private readonly sombraGradeBtn = document.getElementById('sombraGrade') as HTMLButtonElement | null;
-  private readonly sombraGuardadaBtn = document.getElementById('sombraGuardada') as HTMLButtonElement | null;
-  private readonly tetoSombraBtn = document.getElementById('tetoSombra') as HTMLButtonElement | null;
   private readonly energyEl = document.getElementById('energy')!;
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
@@ -78,9 +69,6 @@ export class Hud {
     this.modoBtn?.addEventListener('click', cb.onModo);
     this.debugPainelBtn?.addEventListener('click', cb.onPainelDebug);
     this.debugGpuBtn?.addEventListener('click', cb.onDebugGpu);
-    this.sombraGradeBtn?.addEventListener('click', cb.onSombraGrade);
-    this.sombraGuardadaBtn?.addEventListener('click', cb.onSombraGuardada);
-    if (cb.onTetoSombra) this.tetoSombraBtn?.addEventListener('click', cb.onTetoSombra);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
     for (const { h, b } of this.habilidadeBtns) b?.addEventListener('click', () => cb.onHabilidade(h));
@@ -195,24 +183,5 @@ export class Hud {
     this.debugGpuBtn.textContent = `ESPERAR GPU: ${on ? 'ON' : 'OFF'}`;
     this.debugGpuBtn.classList.toggle('on', on);
     this.debugGpuBtn.disabled = !painelAberto;
-  }
-
-  setSombraGrade(on: boolean): void {
-    if (!this.sombraGradeBtn) return;
-    this.sombraGradeBtn.textContent = `SOMBRA NA GRADE: ${on ? 'ON' : 'OFF'}`;
-    this.sombraGradeBtn.classList.toggle('on', on);
-  }
-
-  /** `null`: desligada; senão o atraso tolerado em px. */
-  setSombraGuardada(atrasoPx: number | null): void {
-    if (!this.sombraGuardadaBtn) return;
-    const rotulo = atrasoPx === null ? 'OFF' : `${String(atrasoPx).replace('.', ',')} px`;
-    this.sombraGuardadaBtn.textContent = `SOMBRA GUARDADA: ${rotulo}`;
-    this.sombraGuardadaBtn.classList.toggle('on', atrasoPx !== null);
-  }
-
-  /** AC6b: o rótulo do teto da sombra guardada (`sombra_teto.rotuloTeto`). */
-  setTetoSombra(rotulo: string): void {
-    if (this.tetoSombraBtn) this.tetoSombraBtn.textContent = `TETO DA SOMBRA: ${rotulo}`;
   }
 }

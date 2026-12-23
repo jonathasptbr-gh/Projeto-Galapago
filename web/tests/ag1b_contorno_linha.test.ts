@@ -60,8 +60,8 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
   it('liga pelo botão de TESTES DA VERSÃO; a chave de programa muda e o laço troca uma vez', () => {
     const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeContornoLinha')!;
     expect(t.nome).toBe("CONTORNO NA LINHA D'ÁGUA");
-    expect(t.ler(null as never)).toBe(false);
-    t.escrever(null as never, true);
+    expect(t.ler()).toBe(false);
+    t.escrever(true);
     expect(OTIM.aguaContornoLinha).toBe(true);
     expect(estadoChavesDaAgua()).toBe('|ag1b');
     const f = compilar(materialAguaRasa(undefined, { fixa: true })).fragmentShader;

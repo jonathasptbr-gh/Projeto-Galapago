@@ -63,7 +63,7 @@ Dados: `mapa_testes.json`
 **MAPA DE TESTES (≈5 MIN)** mede o jogo sempre no mesmo lugar, hora e clima, para comparar versões. O TESTE DE GPU sozinho depende de onde o animal está.
 
 - **Mundo de ensaio:** o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
-- **Configuração fixa:** SUB-BOSQUE do JSON e o resto dos testes no padrão do código (`leitorDoEnsaio`); escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
+- **Configuração fixa:** SUB-BOSQUE do JSON e o resto dos testes no padrão do código (`aplicarTestesIniciais` com um leitor vazio); escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
 - **Roteiro:** cada estação em cada clima seco, depois o percurso andando, trotando e correndo com pulos por uma troca de janela, depois as etapas do TESTE DE GPU. A tempestade vem no fim, para a água acumulada não pesar em medida seca.
 - **Medida:** o intervalo entre quadros por estação × clima, por trecho e no percurso; a soma dos passes da GPU onde houver cronômetro. Cada medição espera janela pronta e programas compilados (com teto; `sem_pronto` diz quando estourou).
 - `agua_no_chao` no começo de cada medição mostra a tempestade que chegou mais molhada.
@@ -73,14 +73,14 @@ Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o 
 
 ## Testes da versão
 
-Arquivos: `testes_versao.ts`, `sombra_teto.ts`
+Arquivos: `testes_versao.ts`
 
-Os botões de **TESTES DA VERSÃO** são a NITIDEZ, o SUB-BOSQUE (recarrega) e os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega. A URL vence a escolha guardada, que vence o padrão do código.
+Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega. A URL vence a escolha guardada, que vence o padrão do código.
 
-- Ficam ali só os de desempenho, as escolhas visuais abertas e o que o operador ainda não viu.
+- Ficam ali só as escolhas abertas e o que o operador ainda não viu.
+- Botão que sai entra em `CHAVES_APOSENTADAS`: a abertura apaga a escolha guardada, sem tocar no save nem na vida.
 - Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
-- **SOMBRA (TESTE)** reúne SOMBRA NA GRADE, SOMBRA GUARDADA (OFF → 0,5 → 1 px) e TETO DA SOMBRA. O que cada um faz está em [render](render.md#sombra-do-sol).
-- Os padrões são as "configurações ideais de visual" do operador: nitidez cheia com FXAA NA ALTA ligado, sombra na grade, guardada com 1 px e sem teto.
+- O que era teste e virou padrão está fixo no código: nitidez cheia com FXAA na ALTA, SUB-BOSQUE 2×, sombra na grade e guardada com 1 px.
 
 ## Teleporte
 
@@ -107,20 +107,17 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 
 ## Chaves de desempenho
 
-As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) e a de `ATRIBUTOS_COMPACTOS` escolhem entre dois caminhos no mesmo build. Todas ficam como estão até o operador decidir ([decisão 3](../ROADMAP.md#decisões-pendentes)).
+As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) escolhem entre dois caminhos no mesmo build. A ligada é o padrão aprovado, sem botão: fica para o TESTE DE GPU medir o custo dela.
 A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[decisão: Retoques da água]`, com o número da linha do roadmap ou o título em §Decisões pendentes, ou `[reserva]`. Quando a linha sai do roadmap, o guardião dos docs reprova até a chave sair também.
 
 | chaves | padrão | para que ficam |
 |---|---|---|
-| `encaixeTexel`, `cacheSombra` | ligadas | botões da SOMBRA (TESTE) |
+| `encaixeTexel`, `cacheSombra` | ligadas | etapa `sombra-p0` |
 | `sombraPresaAoMundo`, `tesouraSombra`, `corteNaTesoura`, `sombraIndexada` | ligadas | etapas da sombra |
 | `blocosSombra` | ligada | sem etapa própria: as que mexem na flora a desligam, e o censo também |
 | `caixaSombraPelaTela`, `sombraD16`, `sombraFragmentoVazio` | ligadas | etapas da sombra |
-| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento` | ligadas | botão e etapa |
+| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento` | ligadas | só etapa |
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
-| `cartaoAjustadoCopas` | desligada | reserva, com botão e etapa |
-| `ATRIBUTOS_COMPACTOS.ligado` | ligada | botão |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
-| `copaCaidaRala` | ligada | escolha visual (COPA CAÍDA) |
 | `aguaContornoLinha`, `aguaEspumaPedra`, `aguaRastroV`, `boiaReage`, `pocaNaGrama` | desligadas | escolhas visuais na [água](agua.md#retoques-da-água) |

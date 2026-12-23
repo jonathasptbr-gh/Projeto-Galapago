@@ -10,7 +10,7 @@ import { aoVoltarContexto, ligarVoltaDoContexto } from './contexto_gl';
 import { OTIM } from './otim';
 import { alivioNevoa } from './nevoa_perto';
 import { criarOrdemOpacos } from './ordem_opacos';
-import { CORTE_FXAA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, NITIDEZ_PADRAO } from './nitidez';
+import { FORCA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ } from './nitidez';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
@@ -167,13 +167,6 @@ export class Pipeline {
   private readonly material: THREE.ShaderMaterial;
   /** Opção de imagem Pixel 1/3 (`estilo_imagem.ts`); `null` nas outras. */
   estiloImagem: GanchoEstiloImagem | null = null;
-  /** AC4: força da nitidez no passe final (0–1, `?nitidez=`; `nitidez.ts`). */
-  nitidez = NITIDEZ_PADRAO;
-  /**
-   * AC4 (⚙ FXAA NA ALTA): o FXAA junto com a nitidez (corte de 2, D-L9).
-   * Ligado por padrão (operador, 2026-12-17: "configurações ideais de visual").
-   */
-  fxaaForcado = true;
   /** Tempo de GPU por passe (`?perf=1` com a extensão); `null` não mede nada. */
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
@@ -580,16 +573,12 @@ ${GLSL_NITIDEZ}
 
   /**
    * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou
-   * mais por pixel CSS — o serrilhado nessa densidade some no celular. AC4:
-   * com a nitidez ligada e o botão FXAA NA ALTA desligado, o corte desce a 1,7
-   * e a ALTA em 720p (1,75 no S24) fica sem ele; no padrão (`fxaaForcado`) o
-   * corte é 2 e ela tem FXAA e RCAS. Chamado a cada quadro (o TESTE DE GPU
-   * troca a chave no meio).
+   * mais por pixel CSS — o serrilhado nessa densidade some no celular. A
+   * ALTA em 720p (1,75 no S24) tem FXAA e nitidez.
    */
   private atualizarFxaa(): void {
     const densidade = this.dpr * (this.scale / 100);
-    const corte = OTIM.nitidezFinal && this.nitidez > 0 && !this.fxaaForcado ? CORTE_FXAA_NITIDEZ : 2;
-    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && densidade < corte ? 1 : 0;
+    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && densidade < 2 ? 1 : 0;
   }
 
   /** Pixel 1/3: o código do passe final, para o modo montar o seu (sem a nitidez do AC4). */
@@ -825,7 +814,7 @@ ${GLSL_NITIDEZ}
     c?.trocar('final');
     // AC4: a nitidez só no passe final do Normal (o Pixel e o estilo2 trocam o material).
     this.atualizarFxaa();
-    u.uNitidez.value = OTIM.nitidezFinal && this.quad.material === this.material ? this.nitidez : 0;
+    u.uNitidez.value = OTIM.nitidezFinal && this.quad.material === this.material ? FORCA_NITIDEZ : 0;
     this.renderer.setRenderTarget(null);
     // O `quadScene` não tem fundo e o `autoClear` limpa a tela (L1.8).
     this.renderer.render(this.quadScene, this.quadCamera);

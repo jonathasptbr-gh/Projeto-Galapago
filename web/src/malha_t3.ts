@@ -1,8 +1,7 @@
 import type { ContornosT3, MalhaT3 } from './copa_t3_view';
 
 /*
- * O que a copa da tela (`copa_t3_view.ajustarCartoesT3`) e a da sombra
- * (`copa_sombra_simples`) leem de uma malha T3: a célula do atlas de cada
+ * O que a copa da sombra (`copa_sombra_simples`) lê de uma malha T3: a célula do atlas de cada
  * cartão, o teste de ramo inteiro e a cópia de um vértice.
  */
 

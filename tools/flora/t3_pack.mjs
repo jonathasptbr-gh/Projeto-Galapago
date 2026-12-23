@@ -37,7 +37,7 @@ export function empacotarT3(registro, atlas = gerarAtlas()) {
   for (const m of Object.values(meshes)) triangulos += m.tri;
   return {
     meta: { malhas: Object.keys(meshes).length, triangulos },
-    // AC7b: o polígono ajustado de cada célula de ramo e de tufo (o jogo troca o cartão por ele: `ajustarCartoesT3`).
+    // AC7b: o polígono ajustado de cada célula de ramo e de tufo (a copa da sombra acha o ramo por ele: `copa_sombra_simples`).
     contornos: contornosT3(atlas),
     meshes,
   };
