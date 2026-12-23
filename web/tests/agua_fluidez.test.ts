@@ -17,7 +17,8 @@ import { CORRENTE } from '../src/sim/agua';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { geometriaAguaInterior } from '../src/terreno_relevo_view';
-import { MAX_OBSTACULOS_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { MAX_OBSTACULOS_AGUA } from '../src/agua_correnteza';
+import { atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { PERFIS } from '../src/qualidade';
 import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 

@@ -252,6 +252,7 @@ Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agu
 - **Altura dela:** na troca de apoio (chão, tronco-ponte, pedra de travessia, lâmina com a habilidade ÁGUA) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
 - **V do animal:** dois braços contínuos. `rastroNaTela` acha em cada epicentro o ponto em que o círculo da onda toca cada braço, e o shader liga os vizinhos. A ação (mergulho, pouso, peixe) é um anel.
 - **Obstáculo** (`LACO_OBSTACULOS`): a espuma da pedra e do tronco quase some na face em que a corrente bate e alonga rio abaixo; dois braços do V saem dos ombros da seção. Na água parada, a linha de contato e os anéis.
+- **Custo do obstáculo:** o vértice lista as pedras ao alcance do triângulo (`PEDRAS_DO_VERTICE`) e o pixel percorre só essas, não as 12. Mudou o alcance do desenho? Rever `ALCANCE_MAX_PEDRA` e `aguaAlcanceDaPedra` (`agua_pedras_perto.test.ts` cobra).
 - Tudo usa a espuma e a inclinação da própria lâmina: nenhuma malha nem chamada a mais. A pedra de escombro de cratera não conta (desenhava círculos parados).
 - **Só o que a água corta marca** (`obstaculosNoCorte`): nada em cima de pedra ou tronco submerso, ou quase (`LIMIAR_AFUNDADO`), nem sob o tronco-ponte ou a pedra do barranco que não chega à água.
 - **O corte** (`sim/agua_corte.ts`) sai da forma das malhas: a altura e o fundo de cada pedra (`FORMA_PEDRA`) e o eixo e o raio do tronco (`PERFIL_TRONCO`; na antiga da espécie, `fusteDaAntiga`). O tronco partido são dois cortes. Malha nova ou refeita pede medida nova ali.

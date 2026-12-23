@@ -35,7 +35,7 @@ import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
-import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO } from './agua_correnteza';
+import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
@@ -61,8 +61,6 @@ const RASA = new THREE.Color('#4f9bc0');
 const FUNDA = new THREE.Color('#245f86');
 /** Destaque discreto da crista e espuma; não muda forma, vida nem teto da normal. */
 const DESTAQUE_RASTRO = 1.15;
-/** Teto do vetor de obstáculos (rocha/tronco) do shader; o perfil usa até isto. */
-export const MAX_OBSTACULOS_AGUA = 12;
 /** B45c: quanto a cor da espuma e a luz que a acende vão para o neutro (0 = a 0.1.106). */
 export const ESPUMA_BRANCA = 0.7;
 /**
@@ -171,6 +169,8 @@ export const luzAgua = {
   // Patas (x, z) da criatura, duas por vec4: o contato parado tem a forma delas.
   uAguaPatas: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uAguaObstN: { value: 0 },
+  // O círculo em volta da seção (centro e raio): por ele, o vértice e o pixel descartam a pedra longe.
+  uAguaObstCirculo: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector3()) },
   // A cápsula do corte e a correnteza de cada obstáculo.
   uAguaObstSeg: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
   uAguaObstFlu: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
@@ -270,6 +270,7 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
     const m = Math.max(0.02, Math.min(1, forca));
     const temCorr = !!r && Math.hypot(r.fx, r.fz) > 1e-6;
     luzAgua.uAguaObstFlu.value[i].set((temCorr ? r.fx : 0) * m, (temCorr ? r.fz : 1) * m, r?.v ?? 0, c.r);
+    luzAgua.uAguaObstCirculo.value[i].set((c.ax + c.bx) / 2, (c.az + c.bz) / 2, Math.hypot(c.bx - c.ax, c.bz - c.az) / 2 + Math.max(c.r, c.rb ?? c.r));
     luzAgua.uAguaObstPonta.value[i].set(c.rb ?? c.r, c.ma ?? 1, c.mb ?? 1);
   }
   luzAgua.uAguaObstN.value = n;
@@ -544,7 +545,7 @@ varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
 varying float vTurvoAgua;
-uniform sampler2D tAguaSplat;
+${PEDRAS_DO_VERTICE}uniform sampler2D tAguaSplat;
 uniform vec2 uAguaSplatOrigem;
 uniform vec2 uAguaSplatTam;
 uniform float uAguaLama;
@@ -590,7 +591,8 @@ varying float vBeiraRecuo;
   vMargemAgua = margemAgua;
   vProfAgua = profAgua;
   vFluxoAgua = fluxoAgua;
-  vTurvoAgua = turvoAgua;`,
+  vTurvoAgua = turvoAgua;
+  vPedrasAgua = pedrasDoVertice(vAguaXZ);`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -650,6 +652,7 @@ varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
 varying float vTurvoAgua;
+flat varying highp ivec2 vPedrasAgua;
 float aguaCobertura = 1.0;
 // Fluidez (A5): o quanto o fragmento é lago calmo (marolas).
 float aguaLago = 0.0;
@@ -667,6 +670,7 @@ float aguaRastroPresenca = 0.0;
 uniform vec4 uAguaPatas[2];
 uniform float uAguaObstN;
 // Cada obstáculo: o segmento (ou o centro duas vezes) e a correnteza com o raio.
+uniform vec3 uAguaObstCirculo[${MAX_OBSTACULOS_AGUA}];
 uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];
 uniform vec4 uAguaObstFlu[${MAX_OBSTACULOS_AGUA}];
 uniform vec3 uAguaObstPonta[${MAX_OBSTACULOS_AGUA}];
@@ -961,8 +965,12 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
       }
-      for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
-        if (float(k) >= uAguaObstN) break;
+      vec2 alcanceO = aguaAlcanceDaPedra(rio * clamp(vel, 0.0, 1.2));
+      for (int vaga = 0; vaga < ${MAX_OBSTACULOS_AGUA}; vaga++) {
+        // Só as pedras que o vértice viu ao alcance do triângulo (PEDRAS_DO_VERTICE).
+        int k = (((vaga < 8 ? vPedrasAgua.x : vPedrasAgua.y) >> (4 * (vaga & 7))) & 15) - 1;
+        if (k < 0) break;
+        if (aguaLongeDaPedra(uAguaObstCirculo[k], dirF, alcanceO)) continue;
 ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
     }
     // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o

@@ -14,6 +14,38 @@ import { MAX_EPICENTROS_AGUA, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA
 const SEN_V = RASTRO_RAZAO_ONDA.toFixed(4);
 const COS_V = Math.sqrt(1 - RASTRO_RAZAO_ONDA ** 2).toFixed(4);
 
+/** Teto do vetor de obstáculos (rocha/tronco) do shader; o perfil usa até isto. */
+export const MAX_OBSTACULOS_AGUA = 12;
+/** O lado mais comprido (u) de um triângulo da lâmina, com folga (a malha é de 1 u ou mais fina). */
+export const LADO_MAX_AGUA = 1.5;
+/** O ponto mais longe (u) que uma pedra desenha, além do círculo da seção: a ponta do V na correnteza mais forte do laço (1,2). */
+export const ALCANCE_MAX_PEDRA = 6.55;
+
+/**
+ * As pedras que alcançam algum ponto dos triângulos deste vértice, 4 bits por
+ * vaga (índice + 1; 0 encerra). O pixel lê a lista de UM vértice do triângulo
+ * (`flat`): o alcance é o maior de todos (`ALCANCE_MAX_PEDRA`) mais o lado do
+ * triângulo, e por isso nenhuma pedra que o pixel desenharia fica de fora.
+ */
+export const PEDRAS_DO_VERTICE = `uniform float uAguaObstN;
+uniform vec3 uAguaObstCirculo[${MAX_OBSTACULOS_AGUA}];
+flat varying highp ivec2 vPedrasAgua;
+ivec2 pedrasDoVertice(vec2 p) {
+  ivec2 lista = ivec2(0);
+  int n = 0;
+  for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
+    if (float(k) >= uAguaObstN) break;
+    if (distance(p, uAguaObstCirculo[k].xy) > uAguaObstCirculo[k].z + ${(ALCANCE_MAX_PEDRA + LADO_MAX_AGUA).toFixed(2)}) continue;
+    if (n < 8) lista.x |= (k + 1) << (4 * n); else lista.y |= (k + 1) << (4 * (n - 8));
+    n++;
+  }
+  return lista;
+}
+`;
+
+/** Quanto a corrente alonga a espuma da pedra grande. */
+const ESTICA = '11.0';
+
 /**
  * As funções dos dois laços. `aguaQuebra`: o ruído que parte a espuma, levado
  * pela corrente em duas fases que se revezam (`aguaRiscos`). Um ruído em
@@ -33,10 +65,20 @@ vec2 aguaCristaV(float n, float w) {
   float ga = exp(-a * a), gb = 0.45 * exp(-b * b);
   return vec2(ga + gb, -2.0 * (a * ga + b * gb / 1.2) / w);
 }
+// Até onde (u, além do círculo da seção) uma pedra ainda desenha na corrente dada: rio abaixo e de lado.
+// Cobre o anel, a cauda e o V mais compridos do laço (com folga para o arredondamento).
+vec2 aguaAlcanceDaPedra(float corre) {
+  if (corre <= 0.05) return vec2(0.92);
+  float cauda = 0.32 + 0.27 * ${ESTICA} * corre, compV = (1.2 + 3.0 * corre) * 1.16;
+  return vec2(max(0.92, max(cauda, compV + 0.02)), max(0.92, max(cauda, (compV * ${SEN_V} + 5.0 * (0.05 + 0.03 * compV)) / ${COS_V} + 0.02)));
+}
+// Nada da pedra de círculo o (centro e raio) chega a este ponto?
+bool aguaLongeDaPedra(vec3 o, vec2 dirF, vec2 alcance) {
+  vec2 rel = vAguaXZ - o.xy;
+  float s = dot(rel, dirF);
+  return s < -o.z - 0.92 || s > o.z + alcance.x || abs(dot(rel, vec2(-dirF.y, dirF.x))) > o.z + alcance.y;
+}
 `;
-
-/** Quanto a corrente alonga a espuma da pedra grande. */
-const ESTICA = '11.0';
 
 /**
  * O laço de cada obstáculo. A espuma de contato alonga rio abaixo e quase some

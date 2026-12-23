@@ -1,4 +1,4 @@
-import { MAX_OBSTACULOS_AGUA } from '../../src/agua_relevo_view';
+import { MAX_OBSTACULOS_AGUA } from '../../src/agua_correnteza';
 import { Glsl, trecho } from './glsl';
 
 /** A cápsula a→b (x, z, x, z) e o raio dela (o da ponta a). */
