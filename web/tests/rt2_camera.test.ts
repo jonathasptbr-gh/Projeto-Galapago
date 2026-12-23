@@ -268,6 +268,15 @@ describe('R24: perto, a vista abre o lado do caminho desde o traço', () => {
       expect(n, `${nome}, altura ${altura}, ${v} u/s`).toBeLessThanOrEqual(trocas);
     }
   });
+  it('fora do traço, desviando, o adianto não passa do máximo; no fim do caminho, fica o rumo que valia', () => {
+    const f = new FrenteDaCorrida();
+    const v = { altura: 6, aspect: 0.46, yaw: 0, pitch: -0.4 };
+    const max = FRENTE_MAX.lado * 3 * 0.46;
+    for (let k = 0; k < 60; k++) f.rumo({ dx: -2, dz: 0, arco: 0.5, total: 6 }, 6, DT);
+    expect(f.foco(v).x).toBeCloseTo(-max, 3);
+    for (let k = 0; k < 60; k++) f.rumo({ dx: 0.2, dz: 0.1, arco: 0.25, total: 6 }, 6, DT);
+    expect(f.foco(v).x).toBeCloseTo(-max, 3);
+  });
   it('sem caminho (teclado) vale a velocidade; na pausa, não se mexe; salto inválido não entra', () => {
     const f = new FrenteDaCorrida();
     const v = { altura: 8, aspect: 0.5, yaw: 0, pitch: -0.5 };
@@ -325,6 +334,13 @@ describe('CÂMERA AUTO de perto: gira devagar', () => {
     for (let k = 1; k < g.length; k++) expect(Math.abs(g[k] - g[k - 1]) / DT).toBeLessThan((45 * calma) / 0.8 + 1e-6);
     expect(g.reduce((s, x) => s + x * DT, 0)).toBeGreaterThan(80);
     expect(Math.max(...girar(18, 0, 1))).toBeGreaterThan(200);
+    // longe: na borda, desenhando, o teto é 215°/s e chega na hora, sem arranco
+    expect(girar(18, 0, 1)[1]).toBeCloseTo(Math.min(215, 90 * (1 - Math.exp(-DT / 0.35)) / DT), 0);
+    const d = new CameraAuto(true), a = { dx: -200, dz: 0, ndcX: 0, desenhando: false, altura: 6, yaw: 0, perto: 1, calma };
+    for (let k = 0; k < 90; k++) d.giro(DT, a);
+    d.ligar(false);
+    d.ligar(true);
+    expect(d.assentar(DT, 1, calma)).toBe(0);
     // o caminho acaba no meio do giro: perto a vista assenta; longe para na hora; a mão para na hora
     for (const [perto, primeiro] of [[1, true], [0, false]] as const) {
       const c = new CameraAuto(true);

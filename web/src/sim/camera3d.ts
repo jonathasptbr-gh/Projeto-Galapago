@@ -84,6 +84,13 @@ export class CameraAuto {
     this.espera = CAMERA_AUTO_ESPERA_S;
   }
 
+  /** Ligada ou desligada em ⚙: o giro em curso não sobra para depois. */
+  ligar(on: boolean): void {
+    this.ligada = on;
+    this.vel = 0;
+    if (on) this.tracoNovo();
+  }
+
   /** Um traço novo começou, ou ela acabou de ser ligada: a câmera volta a ser automática. */
   tracoNovo(): void {
     this.naMao = false;
@@ -219,7 +226,8 @@ export class FrenteDaCorrida {
     let tau = RUMO_TAU;
     if (c) {
       if (!(c.arco > FRENTE_FIM) || !Number.isFinite(c.dx + c.dz)) return;
-      const forca = clamp01(c.total / (FRENTE_TRACO * altura)) / c.arco;
+      // Fora do traço (desviando de uma pedra) o ponto adiante fica mais longe que o arco: o rumo não passa de 1.
+      const forca = clamp01(c.total / (FRENTE_TRACO * altura)) / Math.max(c.arco, Math.hypot(c.dx, c.dz));
       x = c.dx * forca;
       z = c.dz * forca;
     } else {

@@ -3695,8 +3695,7 @@ function ligarModoCaminho(): void {
 }
 
 function toggleCameraAuto(): void {
-  cameraAuto.ligada = !cameraAuto.ligada;
-  if (cameraAuto.ligada) cameraAuto.tracoNovo();
+  cameraAuto.ligar(!cameraAuto.ligada);
   gravarPreferencia('galapago-camera-auto', cameraAuto.ligada ? '1' : '0');
   hud.setCameraAuto(cameraAuto.ligada);
 }
