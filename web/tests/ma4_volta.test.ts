@@ -6,8 +6,8 @@ import { gradeDaMontanha } from './apoio/grade_montanha';
 afterEach(() => { MONTANHA.ligada = false; });
 
 // As que prenderam enquanto a regra era escrita: uma pela parede, duas por um canto de chão entre a pedra e a queda,
-// e as duas últimas por um patamar grande que o gigante fechava (`patamarSemVolta`).
-it.each([20261130, 1234, 21, 6, 103])('semente %i: nada prende e o cume se alcança a pé', (s) => {
+// e as quatro últimas por um patamar grande cercado de parede, que hoje ganha passagem (`abrirPassagens`).
+it.each([20261130, 1234, 21, 6, 103, 713, 4])('semente %i: nada prende e o cume se alcança a pé', (s) => {
   MONTANHA.ligada = true;
   const g = gradeDaMontanha(s, primeiraMontanha(s));
   expect(g.presos).toEqual([]);

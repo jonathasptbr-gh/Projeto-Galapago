@@ -40,7 +40,7 @@ export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './
 import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { chaveDoMundo, comMontanha } from './montanha';
-import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, type Gigante, type LongeDaAgua } from './paredoes';
+import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
 export type { PlantaBeira } from './beira_plantas';
@@ -198,6 +198,8 @@ export const rampasDoRelevo = (semente: number): Array<Array<readonly [number, n
 export const gigantesDoRelevo = (semente: number): readonly Gigante[] => gigantesDaMontanha(semente, longeDaAgua);
 export const giganteDoRelevo = (semente: number): Gigante => gigantesDoRelevo(semente)[0];
 
+/** MA4: o plano dos paredões da montanha da semente (`paredoes.Plano`). */
+export const planoDoRelevo = (semente: number): Plano => planoDaMontanha(semente, longeDaAgua);
 /** MA4: a divisa das duas rochas da montanha da semente, e quanto (0..1) a rocha no ponto é granito. */
 export const divisaDoRelevo = (semente: number): DivisaDasRochas => divisaDaMontanha(semente, longeDaAgua);
 export const granitoDoRelevo = (x: number, z: number, semente: number): number => granitoEm(divisaDoRelevo(semente), x, z);

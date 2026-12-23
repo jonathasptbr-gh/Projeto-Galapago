@@ -4,6 +4,7 @@ import { criarSilhueta } from '../src/silhueta_lobo';
 import { SEM_OCLUSAO_MONTANHA, chaoTapa, pedraTapa, pitchSemOclusao } from '../src/sim/camera3d';
 import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { formacoesDaMontanha, formasDaJanela, pedrasAltasDa } from '../src/sim/mapa/formacoes_montanha';
+import { gerarJanela } from '../src/sim/mapa/janela';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { gigantesDoRelevo } from '../src/sim/mapa/relevo';
 
@@ -65,6 +66,8 @@ describe('MA4: o relevo tapa o lobo?', () => {
     const m = primeiraMontanha(42), canto = (v: number): number => Math.floor(v / 16) * 16;
     expect(formasDaJanela(0, 0, 42)).toBeUndefined();
     expect(formasDaJanela(canto(m.x), canto(m.z), 42)?.formacoes).toEqual(formacoesDaMontanha(42));
+    // Toda janela as leva, venha do Worker ou da thread principal (o boot).
+    expect(gerarJanela(canto(m.x), canto(m.z), 42).montanha?.plano.gigantes).toEqual(gigantesDoRelevo(42));
     MONTANHA.ligada = false;
     expect(formasDaJanela(canto(m.x), canto(m.z), 42)).toBeUndefined();
   });

@@ -12,8 +12,8 @@ import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { ALTURA_JANELA, LARGURA_JANELA, sal } from './campo';
 import { clareirasPerto } from './clareiras';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
-import type { DivisaDasRochas } from './rochas_montanha';
-import { distanciaDaAguaDoRelevo, divisaDoRelevo, granitoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
+import { receberPlano, type Plano } from './paredoes';
+import { distanciaDaAguaDoRelevo, granitoDoRelevo, planoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
 import { hash2, smoothstep } from './ruido';
 
 export interface Formacao {
@@ -97,30 +97,35 @@ export const VAO_DA_FORMACAO = 1.35;
 const S_PINACULO = 60013;
 const S_ARCO = 60029;
 
-const memo = new Map<number, Formacao[]>();
+const memo = new Map<number, readonly Formacao[]>();
 const NENHUMA: readonly Formacao[] = [];
+function guardar(semente: number, f: readonly Formacao[]): readonly Formacao[] {
+  if (memo.size > 8) memo.clear();
+  memo.set(chaveDoMundo(semente), f);
+  return f;
+}
 
 /** As formações da montanha da semente. */
 export function formacoesDaMontanha(semente: number): readonly Formacao[] {
   if (!MONTANHA.ligada) return NENHUMA;
-  const chave = chaveDoMundo(semente);
-  let f = memo.get(chave);
-  if (!f) {
-    if (memo.size > 8) memo.clear();
-    memo.set(chave, f = [...arcos(semente), ...pinaculos(semente)]);
-  }
-  return f;
+  return memo.get(chaveDoMundo(semente)) ?? guardar(semente, [...arcos(semente), ...pinaculos(semente)]);
 }
 
-/** O que o desenho lê da montanha inteira: a divisa das rochas e as formações. */
-export interface FormasDaMontanha { divisa: DivisaDasRochas; formacoes: readonly Formacao[] }
+/** O que se sabe da montanha inteira: o plano dos paredões (com a divisa das rochas) e as formações. */
+export interface FormasDaMontanha { plano: Plano; formacoes: readonly Formacao[] }
 
 /** As formas da montanha para a janela de canto `(x0, z0)`; ausente se ela não alcança a montanha. */
 export function formasDaJanela(x0: number, z0: number, semente: number): FormasDaMontanha | undefined {
   if (!MONTANHA.ligada) return undefined;
   const m = primeiraMontanha(semente);
   const longe = Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - LARGURA_JANELA), Math.max(z0 - m.z, 0, m.z - z0 - ALTURA_JANELA)) >= RAIO_MACICO;
-  return longe ? undefined : { divisa: divisaDoRelevo(semente), formacoes: formacoesDaMontanha(semente) };
+  return longe ? undefined : { plano: planoDoRelevo(semente), formacoes: formacoesDaMontanha(semente) };
+}
+
+/** Guarda as formas que outra thread já fez: aqui elas não se refazem. */
+export function receberFormas(semente: number, f: FormasDaMontanha): void {
+  receberPlano(semente, f.plano);
+  if (!memo.has(chaveDoMundo(semente))) guardar(semente, f.formacoes);
 }
 
 /** O que cobre a vista: um cilindro de pedra, do chão (ou do vão) ao topo (u). */

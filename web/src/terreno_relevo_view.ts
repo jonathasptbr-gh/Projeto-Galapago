@@ -488,9 +488,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
 /** MA4: a divisa das duas rochas da montanha no chão: (x, z, nx, nz) e a fase (`rochas_montanha`). Um só para todo material de chão. */
 const UNIFORMS_ROCHAS = { uDivisa: { value: new THREE.Vector4(0, 0, 1, 0) }, uDivisaFase: { value: 0 } };
 
-/** Põe no shader a divisa das rochas da montanha (a janela longe dela não a traz). */
-export function pintarRochas(d: DivisaDasRochas | undefined): void {
-  if (!d) return;
+/** Põe no shader a divisa das rochas da montanha. */
+export function pintarRochas(d: DivisaDasRochas): void {
   UNIFORMS_ROCHAS.uDivisa.value.set(d.x, d.z, d.nx, d.nz);
   UNIFORMS_ROCHAS.uDivisaFase.value = d.fase;
 }

@@ -38,7 +38,7 @@ import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './estatico_janela';
 import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
-import { formasDaJanela } from './formacoes_montanha';
+
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
 import { arbustosDoChunk, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
@@ -256,7 +256,7 @@ export function prepararJanela(
     aplicarEdicoes(mapa.relevo, edicoes);
     mapa.edicoesGrama = edicoes.length;
   }
-  if (!par) mapa.montanha = formasDaJanela(origemX, origemZ, semente);
+
   const tMapa = performance.now();
   let vegetacao: VegetacaoMapa;
   if (par) {
