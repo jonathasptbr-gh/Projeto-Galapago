@@ -7,6 +7,7 @@ import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { LINHA_ARVORE_MONTANHA, MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaComBordaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
+import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { indiceNivel } from '../src/sim/niveis';
@@ -73,6 +74,7 @@ function aguaNoAr(s: number, raio = 150, quarto?: readonly [number, number]): { 
 
 afterEach(() => {
   MONTANHA.ligada = false;
+  RELEVO_NOVO.ligada = MARGEM_NO_CHAO.ligada = MARGEM_FIRME.ligada = true;
   esquecerBacias();
 });
 
@@ -103,6 +105,8 @@ describe('M0: a primeira montanha', () => {
   });
 
   it.each(SEMENTES)('semente %i: a região do início e o que está longe da montanha não mudam', (s) => {
+    // Só a montanha: o relevo novo, em volta dela, se ajusta ao chão que ela mexe.
+    RELEVO_NOVO.ligada = MARGEM_NO_CHAO.ligada = MARGEM_FIRME.ligada = false;
     const m = primeiraMontanha(s);
     const [ix, iz] = inicioDoMundo(s);
     const { gx, gz } = baciaEm(0, 0, s);

@@ -12,8 +12,10 @@ import { instalarBacias, trocarMemoriaHidro, type Bacia, type MemoriaHidro } fro
 import { aguaComBordaEm, baciasDoRelevo, hidroDoRelevo } from '../src/sim/mapa/relevo';
 import { margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { LARGURA_JANELA } from '../src/sim/mapa/campo';
+import { chaveDoMundo } from '../src/sim/mapa/montanha';
 
 const SEMENTE = 42;
+const CHAVE = chaveDoMundo(SEMENTE);
 const ORIGEM: [number, number] = [-16, 144];
 const L = LARGURA_JANELA;
 
@@ -48,14 +50,14 @@ describe('bacias do Worker (B52)', () => {
     expect(instalarBacias(SEMENTE, doWorker)).toBe(0);
     const memo = trocarMemoriaHidro(fria);
     trocarMemoriaHidro(memo);
-    const n = memo.caches.get(SEMENTE)!.size;
+    const n = memo.caches.get(CHAVE)!.size;
     for (const [x, z] of pontos()) {
       aguaComBordaEm(x, z, SEMENTE);
       hidroDoRelevo(x, z, SEMENTE);
     }
     const x0 = Math.floor(ORIGEM[0] / 32) * 32, z0 = Math.floor(ORIGEM[1] / 32) * 32;
     for (let x = x0; x < ORIGEM[0] + L; x += 32) for (let z = z0; z < ORIGEM[1] + L; z += 32) margemDaGramaNaArea(x, z, 32, 32, SEMENTE);
-    expect(memo.caches.get(SEMENTE)!.size).toBe(n);
+    expect(memo.caches.get(CHAVE)!.size).toBe(n);
     const de = baciasDoRelevo(ORIGEM[0], ORIGEM[1], ORIGEM[0] + L, ORIGEM[1] + L, SEMENTE);
     for (const b of de) expect(doWorker).toContain(b);
     trocarMemoriaHidro(fria);
@@ -74,7 +76,7 @@ describe('bacias do Worker (B52)', () => {
     };
     const conferir = (gx: number, gz: number): void => {
       instalarBacias(SEMENTE, vizinhanca(gx, gz));
-      const cache = memo.caches.get(SEMENTE)!;
+      const cache = memo.caches.get(CHAVE)!;
       expect(cache.size).toBeLessThanOrEqual(256);
       // Todas já estão: instalar de novo não acrescenta nenhuma.
       expect(instalarBacias(SEMENTE, vizinhanca(gx, gz)), `janela ${gx},${gz}`).toBe(0);
@@ -85,10 +87,10 @@ describe('bacias do Worker (B52)', () => {
     // Parada num lugar: as de lá, sempre reinstaladas, não envelhecem.
     const casa = vizinhanca(0, 0);
     instalarBacias(SEMENTE, casa);
-    const objetos = [...memo.caches.get(SEMENTE)!.values()].filter((b) => Math.abs(b.gx) <= 1 && Math.abs(b.gz) <= 1);
+    const objetos = [...memo.caches.get(CHAVE)!.values()].filter((b) => Math.abs(b.gx) <= 1 && Math.abs(b.gz) <= 1);
     expect(objetos).toHaveLength(9);
     for (let k = 1; k <= 400; k++) instalarBacias(SEMENTE, [...casa, { ...modelo, gx: 1000 + k, gz: 50 }]);
-    const guardadas = [...memo.caches.get(SEMENTE)!.values()];
+    const guardadas = [...memo.caches.get(CHAVE)!.values()];
     for (const b of objetos) expect(guardadas).toContain(b);
     trocarMemoriaHidro(antes);
   });

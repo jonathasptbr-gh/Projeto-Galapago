@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
 import { aguaFixaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
-import { MARGEM_NO_CHAO, RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
+import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 import { MONTANHA, pesoDaMontanha, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { travessiasDaMontanha } from '../src/sim/mapa/travessias_montanha';
 import { riosNoVale } from './apoio/rios_no_vale';
@@ -12,11 +12,7 @@ import { riosNoVale } from './apoio/rios_no_vale';
  */
 const SEMENTES = [42, 20261130, 7, 1, 2, 3, 99, 1234];
 
-afterEach(() => {
-  MONTANHA.ligada = false;
-  MARGEM_NO_CHAO.ligada = false;
-  RELEVO_NOVO.ligada = false;
-});
+beforeEach(() => { MONTANHA.ligada = MARGEM_FIRME.ligada = RELEVO_NOVO.ligada = MARGEM_NO_CHAO.ligada = false; });
 
 /** Meia largura (u) da água de cada lado de cada rio perto do centro, a cada 8 u, e a altura do chão do lado acima dela. */
 function margens(s: number): Array<{ largura: number; acima: number; rio: number }> {

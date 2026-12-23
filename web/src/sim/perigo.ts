@@ -81,7 +81,7 @@ export function velocidadeDoPredador(d: DefsPerigo['predador'], corridaMax: numb
 export interface ConsultasPerigo {
   /** Chão seco onde uma criatura pode pisar (fora da água funda). */
   livre(x: number, z: number): boolean;
-  /** MA4: parede íngreme (só na MONTANHA e no RELEVO NOVO): `livre` já a recusa; quem ficou em cima de uma sai descendo. */
+  /** MA4: parede íngreme: `livre` já a recusa; quem ficou em cima de uma sai descendo. */
   parede?(x: number, z: number): boolean;
   /** Altura do chão onde o corpo pisa (u). */
   altura?(x: number, z: number): number;

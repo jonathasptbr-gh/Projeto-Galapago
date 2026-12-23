@@ -1,13 +1,14 @@
 /**
  * RT8: as colinas, barrancos, ravinas e desníveis do chão de fora da montanha
- * (`relevo_formas.ts`), fixos em todo mundo. Só os testes os desligam, para
- * comparar com o chão sem eles.
+ * (`relevo_formas.ts`), fixos em todo mundo.
+ * @soTeste desligam-nos para comparar com o chão sem eles.
  */
 export const RELEVO_NOVO = { ligada: true };
 
 /**
  * DS11: a lâmina do rio recua no lado em que o chão sobe e avança no que ele
- * baixa (`hidrografia.fatorDaMargem`). Fixa; só os testes a desligam.
+ * baixa (`hidrografia.fatorDaMargem`). Fixa.
+ * @soTeste desligam-na para comparar com o rio sem ela.
  */
 export const MARGEM_NO_CHAO = { ligada: true };
 

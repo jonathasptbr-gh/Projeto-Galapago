@@ -7,7 +7,7 @@
  *
  * Planta e copa não a acendem (a copa se abre pelo cone de `oclusao_view`):
  * quem decide se há relevo ou pedra alta na frente é a CPU (`chaoTapa` e
- * `pedraTapa`), por três pontos do corpo. Só existe com a MONTANHA ligada.
+ * `pedraTapa`), por três pontos do corpo.
  */
 import * as THREE from 'three';
 import { chaoTapa, pedraTapa } from './sim/camera3d';
