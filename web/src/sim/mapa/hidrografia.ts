@@ -1692,7 +1692,7 @@ const MARGEM_DIFERENCA = 0.4;
 /** DS11: quanto (fração da largura) a margem anda pelo chão, e quanto sobra da onda de ruído. */
 const MARGEM_ANDA = 0.42;
 const MARGEM_ONDA = 0.4;
-/** DS11: −1 (o chão do lado sobe: a água recua) a 1 (baixa: ela entra) em cada ponto do rio, por lado (0: direita, 1: esquerda), por mundo. */
+/** DS11: por ponto do rio, −1 (o chão do lado sobe: a água recua) a 1 (baixa: ela entra) à direita e à esquerda, e quanto a opção vale ali (0 na montanha). */
 const MARGEM_CHAO = new WeakMap<Rio, Float32Array>();
 
 function margemPeloChao(r: Rio, semente: number, base: BaseRelevo): Float32Array {
@@ -1713,11 +1713,12 @@ function margemPeloChao(r: Rio, semente: number, base: BaseRelevo): Float32Array
     for (let j = Math.max(0, i - janela); j <= Math.min(n - 1, i + janela); j++, k++) soma += h[j];
     return soma / k;
   };
-  v = new Float32Array(n * 2);
+  v = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     const normal = (media(alto[0], i, MARGEM_NORMAL) + media(alto[1], i, MARGEM_NORMAL)) / 2;
     const peso = 1 - pesoDaMontanha(r.pontos[i * 2], r.pontos[i * 2 + 1], semente);
-    for (const q of [0, 1]) v[i * 2 + q] = peso * Math.tanh((normal - media(alto[q], i, MARGEM_ALISA)) / MARGEM_DIFERENCA);
+    v[i * 3 + 2] = peso;
+    for (const q of [0, 1]) v[i * 3 + q] = peso * Math.tanh((normal - media(alto[q], i, MARGEM_ALISA)) / MARGEM_DIFERENCA);
   }
   MARGEM_CHAO.set(r, v);
   return v;
@@ -1731,10 +1732,12 @@ function margemPeloChao(r: Rio, semente: number, base: BaseRelevo): Float32Array
 function fatorDaMargem(r: Rio, s: number, onda: number, curta: number, lado: number, semente: number, base: BaseRelevo): number {
   if (!MARGEM_NO_CHAO.ligada) return fatorDoRio(r, s, onda, curta);
   const v = margemPeloChao(r, semente, base), t = s * (r.niveis.length - 1), i = Math.min(r.niveis.length - 2, Math.floor(t)), u = t - i;
-  const de = (k: number): number => v[k * 2] + (v[k * 2 + 1] - v[k * 2]) * lado;
+  const de = (k: number): number => v[k * 3] + (v[k * 3 + 1] - v[k * 3]) * lado, peso = v[i * 3 + 2] + (v[i * 3 + 5] - v[i * 3 + 2]) * u;
+  // Na montanha o rio é o de sempre.
+  if (peso <= 0) return fatorDoRio(r, s, onda, curta);
   // Na boca a largura é a da foz.
   const anda = MARGEM_ANDA * (1 - smoothstep(0.88, 0.96, s)) * (1 - lagoNoRio(r, s));
-  const f = fatorDoRio(r, s, onda * MARGEM_ONDA, curta) + anda * (de(i) + (de(i + 1) - de(i)) * u);
+  const f = fatorDoRio(r, s, onda * (1 - (1 - MARGEM_ONDA) * peso), curta) + anda * (de(i) + (de(i + 1) - de(i)) * u);
   // Nunca mais larga que a caixa do rio conta (`beiraLarga`).
   return Math.min(1 + IRREGULAR_RIO, f);
 }

@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
 import { aguaFixaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
 import { MARGEM_NO_CHAO, RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
+import { MONTANHA, pesoDaMontanha, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { travessiasDaMontanha } from '../src/sim/mapa/travessias_montanha';
 import { riosNoVale } from './apoio/rios_no_vale';
 
 /**
@@ -11,6 +13,7 @@ import { riosNoVale } from './apoio/rios_no_vale';
 const SEMENTES = [42, 20261130, 7, 1, 2, 3, 99, 1234];
 
 afterEach(() => {
+  MONTANHA.ligada = false;
   MARGEM_NO_CHAO.ligada = false;
   RELEVO_NOVO.ligada = false;
 });
@@ -61,6 +64,30 @@ describe('DS11: a margem acompanha o chão', () => {
     expect(depois.length).toBeGreaterThan(200);
     expect(correlacao(depois)).toBeLessThan(correlacao(antes) - 0.25);
     expect(Math.abs(media(depois.map((p) => p.largura)) / media(antes.map((p) => p.largura)) - 1)).toBeLessThan(0.06);
+  });
+
+  it.each([42, 7, 203])('semente %i: na montanha o rio e as travessias são os de sempre; fora dela a margem anda', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s);
+    const olhar = () => {
+      const dentro: string[] = [], fora: string[] = [];
+      for (const b of baciasDescritasNaArea(m.x - 600, m.z - 600, m.x + 600, m.z + 600, s, baseJogo)) for (const r of b.rios) {
+        for (let i = 3; i < r.niveis.length - 3; i += 6) for (const lado of [-0.8, -0.65, 0.65, 0.8]) {
+          const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1], sx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], sz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = Math.hypot(sx, sz) || 1;
+          const px = x - (sz / l) * r.raios[i] * lado, pz = z + (sx / l) * r.raios[i] * lado, d = Math.hypot(px - m.x, pz - m.z);
+          if (d < 350 || pesoDaMontanha(px, pz, s) <= 0) (d < 350 ? dentro : fora).push(`${px},${pz}: ${JSON.stringify(aguaFixaEm(px, pz, s))} ${alturaProcedural(px, pz, s)}`);
+        }
+      }
+      return { dentro, fora, travessias: travessiasDaMontanha(s) };
+    };
+    const antes = olhar();
+    MARGEM_NO_CHAO.ligada = true;
+    const depois = olhar();
+    expect(antes.dentro.length).toBeGreaterThan(200);
+    expect(antes.travessias.length).toBeGreaterThan(0);
+    expect(depois.dentro).toEqual(antes.dentro);
+    expect(depois.travessias).toEqual(antes.travessias);
+    expect(depois.fora).not.toEqual(antes.fora);
   });
 
   it.each(SEMENTES.slice(0, 4))('semente %i: com o relevo novo, o rio só desce, não seca e corre no fundo', (s) => {
