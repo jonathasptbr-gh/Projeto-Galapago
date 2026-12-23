@@ -296,6 +296,7 @@ Faltam três **pedaços**, nesta ordem, cada um visto no celular, atrás da mesm
    - Espécie nova, aprovada: **urze**, tapete roxo baixo na serra, no campo alto e no prado; não dá comida nem esconde.
    - **Margens** (operador): a de rio e lago é de **pedra**, uma zona larga com pedras de vários tamanhos, nunca uma linha, e vence o gramado.
    - Lago parado, ou rio plano com gramado: bem menos pedra, e **entradas suaves** de cascalho e seixo.
+   - **Rochas na água**, ocasionais, com rastro; toda pedra maior tem colisão, e a de topo largo é apoio. Às vezes, 2 a 5 em linha fazem uma travessia aos pulos.
    - Só o platô com lago, bem plano e até arborizado, tem margem comum, de terra, lama e areia.
    - *Aceite:* na metade de baixo, o verde ocupa mais tela que a rocha; subindo, inverte. *Prova:* parte de cada cobertura e plantas por tela, por faixa de altura, em 10 sementes.
 2. **Chão de pedras com volume (MA3b).** Onde o terreno é de pedra, sem gramado, cor aplicada no plano não basta: o chão ganha um relevo 3D falso, feito de cartões (*billboards*) de pedras e cascalho sobre o terreno, do mesmo jeito que a grama cobre o campo.
