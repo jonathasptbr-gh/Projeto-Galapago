@@ -296,6 +296,7 @@ Faltam três **pedaços**, nesta ordem, cada um visto no celular, atrás da mesm
    - *Aceite:* seguindo qualquer rio com os olhos, a água só desce, e a corrente desenhada vai para o mesmo lado. *Prova:* nível, chão e sentido da corrente medidos **na lâmina desenhada**, ao longo de todo rio, em 10 sementes, com e sem montanha.
 2. **Natureza na montanha (MA3).** A montanha **não é predominantemente de rocha pura**: gramados, platôs e vegetação rala entre os paredões, e a rocha pura fica nas paredes, cristas e no topo.
    - A vegetação rareia aos poucos com a altura, sem fronteira reta: mata aberta no sopé, árvore esparsa e baixa, prado com flor e pedra, tufos e musgo perto do cume ([flora alpina](#flora-alpina)).
+   - Espécie nova, aprovada: **urze**, tapete roxo baixo na serra, no campo alto e no prado; não dá comida nem esconde.
    - *Aceite:* na metade de baixo, o verde ocupa mais tela que a rocha; subindo, inverte. *Prova:* parte de cada cobertura e plantas por tela, por faixa de altura, em 10 sementes.
 3. **Formações e leitura no alto (MA4).** Outros gigantes, pináculo raro (5–10 u, 1–3 por pico), laje rente ao chão no patamar, saliência larga e arco, as duas rochas (granito e estratificada), tom frio com a altitude, silhueta do lobo atrás da rocha.
    - *Aceite:* dois paredões da mesma montanha não parecem o mesmo, do cume e da planície ela não parece morro, e o lobo nunca some da tela. *Prova:* capturas em 3 sementes; triângulos e chamadas medidos.

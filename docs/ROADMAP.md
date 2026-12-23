@@ -101,7 +101,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
 | MA2 | **Água que desce na montanha** (em curso) | o B84; rio que só desce, no fundo do vale, com cachoeira no degrau e pequenos lagos naturais em platôs ([conceito](conceito/montanha.md#próxima-fatia-água-que-desce-natureza-e-formações)) |
-| MA3 | **Natureza na montanha** (aprovada) | gramados, platôs e vegetação que rareia com a altura; rocha pura só nas paredes, cristas e no topo. Depois da MA2 e do RT4 |
+| MA3 | **Natureza na montanha** (aprovada) | gramados, platôs e vegetação que rareia com a altura; rocha pura só nas paredes, cristas e no topo; e a urze, espécie nova. Depois da MA2 e do RT4 |
 | MA4 | **Formações e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; tom da altitude, silhueta do lobo e caçadores que respeitem o paredão (hoje andam por ele) |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera a MA4 e o E6 |
 
