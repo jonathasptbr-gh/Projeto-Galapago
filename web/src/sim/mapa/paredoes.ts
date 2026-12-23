@@ -11,6 +11,7 @@ import { sal } from './campo';
 import { naFaixa } from '../rng';
 import { TAU } from '../vec';
 import { abrirPassagens, naPassagem, type Passagem } from './passagens_montanha';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
@@ -49,6 +50,20 @@ const COS_ENTRE_GIGANTES = 0.35;
 /** MA4: os contrafortes do gigante de parede dobrada: quanto (fração da subida) avançam e recuam, e o comprimento (u) de cada um. */
 const DOBRA = 0.22;
 const LONGO_DA_DOBRA = 13;
+
+/**
+ * PAREDÕES NOVOS: o pé da parede em degraus. A fração da altura dela que vira escada, quantos degraus (gigante e
+ * comum), o comprimento da escada em frações da subida, onde não há e onde é inteira, e o tamanho (u) dos
+ * trechos: onde ela alarga e estreita, os degraus fazem leque.
+ */
+const ESCADA_ALTA = 0.33;
+const ESCADA_DEGRAUS = { gigante: 4, comum: 2 } as const;
+const ESCADA_LONGA: Record<'gigante' | 'comum', readonly [number, number]> = { gigante: [0.012, 0.37], comum: [0.03, 0.5] };
+const ESCADA_TRECHO = 27;
+/** Do degrau, quanto é piso. */
+const PISO = 0.68;
+/** Nela o recorte miúdo da parede é manso: a beira do degrau é uma curva. */
+const MANSO = 0.3;
 
 /** Rampas: quantas sobem da base ao cume, a meia largura (u) livre e onde o degrau volta inteiro. */
 const RAMPAS = 2;
@@ -286,6 +301,13 @@ export function perfil(f: number, patamar: number, parede: number): number {
   return patamar * f + (1 - patamar) * smoothstep(1 - parede, 1, f) - f;
 }
 
+/** A subida (0..1) da parede entre `ini` e `fim` da faixa, com o pé em escada: `trecho` (0..1) diz o quanto ela é funda ali. */
+function subidaEmEscada(f: number, ini: number, fim: number, tipo: 'gigante' | 'comum', trecho: number): number {
+  const n = ESCADA_DEGRAUS[tipo], longa = naFaixa(ESCADA_LONGA[tipo], trecho), t = Math.max(0, Math.min(1, (f - ini) / longa + 1)) * n;
+  const k = Math.min(n - 1, Math.floor(t));
+  return (1 - ESCADA_ALTA) * smoothstep(ini, fim, f) + (ESCADA_ALTA * (k + smoothstep(PISO, 1, t - k))) / n;
+}
+
 /** 0..1: quanto `(x, z)` está numa rampa da montanha (ali não cai pedra que barre). */
 export function naRampaDaMontanha(x: number, z: number, semente: number, longe: LongeDaAgua): number {
   const m = primeiraMontanha(semente), dx = x - m.x, dz = z - m.z;
@@ -329,8 +351,10 @@ function calcularParedao(m: Macico, x: number, z: number, semente: number, longe
   // Na passagem o degrau some como na rampa: fica a encosta lisa.
   const fora = passagens.length ? Math.min(naRampa.fora, 1 - naPassagem(passagens, x, z)) : naRampa.fora;
   const alto = smoothstep(SOBE_DEGRAU[0], SOBE_DEGRAU[1], lisa);
-  const n9 = ruidoValor(x / 9, z / 9, sf + 1) - 0.5, n3 = ruidoValor(x / 3.1, z / 3.1, sf + 2) - 0.5;
+  const emEscada = PAREDOES_NOVOS.ligada ? smoothstep(0.4, 0.68, ruidoValor(x / ESCADA_TRECHO, z / ESCADA_TRECHO, so + 3)) : 0;
+  const n9 = ruidoValor(x / 9, z / 9, sf + 1) - 0.5, n3 = (ruidoValor(x / 3.1, z / 3.1, sf + 2) - 0.5) * (PAREDOES_NOVOS.ligada ? MANSO : 1);
   let soma = naRampa.soma * smoothstep(SOBE_RAMPA[0], SOBE_RAMPA[1], lisa), parede = 0, resto = 1;
+
 
   // Cada gigante toma o lugar dos degraus na faixa dele.
   for (const g of gigantes) {
@@ -341,7 +365,7 @@ function calcularParedao(m: Macico, x: number, z: number, semente: number, longe
     resto = Math.min(resto, 1 - dele * (1 - smoothstep(0.42, 0.62, Math.abs(v))));
     if (Math.abs(v) >= 0.5) continue;
     const fv = v + 0.5, meio = 0.5 - GIGANTE_PAREDE / 2, forca = dele * fora;
-    soma += forca * g.alto * (GIGANTE_PATAMAR * fv + (1 - GIGANTE_PATAMAR) * smoothstep(meio, 1 - meio, fv) - fv);
+    soma += forca * g.alto * (GIGANTE_PATAMAR * fv + (1 - GIGANTE_PATAMAR) * (PAREDOES_NOVOS.ligada ? subidaEmEscada(fv, meio, 1 - meio, 'gigante', emEscada) : smoothstep(meio, 1 - meio, fv)) - fv);
     parede = Math.max(parede, forca * smoothstep(meio - 0.03, meio + 0.03, fv) * (1 - smoothstep(1 - meio - 0.03, 1 - meio + 0.03, fv)));
   }
 
@@ -350,7 +374,8 @@ function calcularParedao(m: Macico, x: number, z: number, semente: number, longe
   if (forca > 0) {
     const u = lisa / DEGRAU + 0.4 * (ruidoValor(x / 46, z / 46, sf) - 0.5) + 0.17 * n9 + 0.1 * n3;
     const f = u - Math.floor(u);
-    soma += forca * DEGRAU * (perfil(f, RAMPA_PATAMAR, PAREDE) + CENTRO);
+    const p = PAREDOES_NOVOS.ligada ? RAMPA_PATAMAR * f + (1 - RAMPA_PATAMAR) * subidaEmEscada(f, 1 - PAREDE, 1, 'comum', emEscada) - f : perfil(f, RAMPA_PATAMAR, PAREDE);
+    soma += forca * DEGRAU * (p + CENTRO);
     parede = Math.max(parede, forca * smoothstep(1 - PAREDE - 0.04, 1 - PAREDE + 0.04, f));
   }
   const granito = parede > 0 ? granitoEm(divisa, x, z) : 0;

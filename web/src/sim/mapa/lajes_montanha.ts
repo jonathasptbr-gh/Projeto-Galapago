@@ -17,7 +17,7 @@ import { TAMANHO_CHUNK } from './campo';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { noPeDaFormacao } from './formacoes_montanha';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
-import { PAREDOES_NOVOS } from './paredoes_novos';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { RESOLUCAO_RELEVO, aguaPodeTocarArea, distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 

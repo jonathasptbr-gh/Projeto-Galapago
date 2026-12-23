@@ -31,7 +31,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
-import { PAREDOES_NOVOS } from './sim/mapa/paredoes_novos';
+import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';

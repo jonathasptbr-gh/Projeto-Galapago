@@ -6,7 +6,7 @@
 import { TOPO_DA_QUEDA, cachoeirasNaArea, naCachoeira, pedrasDaCachoeira } from './cachoeiras';
 import { coberturaDaMontanha, coberturaVazia, temAguaPerto } from './cobertura_montanha';
 import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, formacoesDaMontanha, noPeDaFormacao } from './formacoes_montanha';
-import { PAREDOES_NOVOS } from './paredoes_novos';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { aguaFixaEm, beiraDoAltoDoRelevo, granitoDoRelevo, rampaDoRelevo } from './relevo';

@@ -20,8 +20,8 @@ const QUINA = 1.42;
 const FACE = 1;
 /** A face mais estreita (u) que isto é a quina de duas outras, gasta e clara. */
 const ESTREITA = 0.26;
-const QUINA_A_PRUMO = 1.3;
-const PE = 0.5;
+const QUINA_A_PRUMO = 1.5;
+const PE = 0.4;
 
 /** `grandes` são os triângulos das faces das peças grandes, os únicos que fazem sombra; `ind`, os outros. */
 export interface MalhaKit { pos: number[]; nor: number[]; cor: number[]; grandes: number[]; ind: number[] }

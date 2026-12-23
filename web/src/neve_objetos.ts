@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { encadearRemendo, remendar } from './remendo';
 import { fracao, positivo, registro, secao, triploAparado } from './sim/cfg';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
-import { PAREDOES_NOVOS } from './sim/mapa/paredoes_novos';
+import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 
 /**
  * NEVE NOS OBJETOS — a neve do chão pousando em pedras, troncos e troncos

@@ -13,24 +13,27 @@
 import { TAMANHO_CHUNK } from './campo';
 import { type MalhaKit, malhaVazia, porBloco, porTufo } from './kit_rocha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { aguaPodeTocarArea, distanciaDaAguaDoRelevo, granitoDoRelevo } from './relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 
-/** A opção PAREDÕES NOVOS (⚙ › TESTES DA VERSÃO), desligada. Muda pedras e lajes: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor. */
-export const PAREDOES_NOVOS = { ligada: false };
 
 /** Tangente do chão em que ela ainda anda (45°) e a que o meio da célula precisa ter. */
 export const ANDA = 1;
 export const DE_PAREDE = 1.05;
+/** E a de parede franca, em que o meio dela já serve. */
+const CHEIA = 1.6;
 /** Lado (u) da célula; a chance de uma faltar (as vizinhas crescem sobre ela), do trecho de feixes ao de faces grandes; e o quanto o sítio foge do meio. */
 const CELULA = 1.5;
 const FALTA: readonly [number, number] = [0.08, 0.66];
 const TREME = 0.8;
 /** Meia largura (u) da fenda entre dois blocos: quase todas finas, algumas fundas. */
 const FENDA: readonly [number, number] = [0.012, 0.11];
+const FENDA_FUNDA = 0.21;
+const FUNDA = 0.09;
 /** O que uma coluna passa (u) do chão da célula: a comum, e a destacada. */
 const PASSA = 0.9;
-const DESTACA = 3.4;
+const DESTACA = 4.6;
 /** Junto da borda de cima ela só recorta a silhueta (u). */
 const NA_BORDA = 0.55;
 /** O degrau (u) do patamar, a chance de um bloco juntar dois num só e o desnível entre vizinhos. */
@@ -39,6 +42,8 @@ const DOBRA = 0.26;
 const DESNIVEL = 0.16;
 /** Altura (u) sobre o pé da parede até onde há patamares, e a altura do chão em que o capim rareia. */
 const ESCADA_ATE = 11;
+/** Parede mais baixa (u) que isto é uma fileira de blocos, sem patamar dentro dela: o degrau já é do chão. E a que faz cair pedra. */
+const FILEIRA = 4;
 const CAPIM: readonly [number, number] = [58, 84];
 /** Folga (u) até a água. */
 const DA_AGUA = 1.2;
@@ -71,6 +76,8 @@ export interface Celula {
   alto: number;
   verde: number;
   escada: boolean;
+  /** Parede baixa: um bloco só, rente ao patamar de cima. */
+  fileira: boolean;
   /** A descida, o rumo dela, e as alturas em que os andares acabam (o último é o topo). */
   g: number; dx: number; dz: number;
   andares: number[];
@@ -82,8 +89,16 @@ const escadaEm = (x: number, z: number, semente: number): number => smoothstep(0
 
 const chaveDe = (i: number, j: number): number => (i + 32768) * 65536 + j + 32768;
 
+/** A malha da parede alta e a dos degraus baixos, miúda: por cada célula dela passa um degrau só. */
+const LADO_DA_FILEIRA = 1.15;
+const FALTA_NA_FILEIRA = 0.22;
+
 /** O sítio da célula, ou nada: a que falta. */
-function sitio(i: number, j: number, semente: number): Ponto | null {
+function sitio(i: number, j: number, semente: number, baixa: boolean): Ponto | null {
+  if (baixa) {
+    const s = S + 3000 + semente;
+    return hash2(i, j, s) < FALTA_NA_FILEIRA ? null : [(i + 0.5 + TREME * (hash2(i, j, s + 1) - 0.5)) * LADO_DA_FILEIRA, (j + 0.5 + TREME * (hash2(i, j, s + 2) - 0.5)) * LADO_DA_FILEIRA];
+  }
   const faces = smoothstep(0.38, 0.62, ruidoValor((i * CELULA) / 8, (j * CELULA) / 8, S + 54 + semente));
   if (hash2(i, j, S + semente) < FALTA[0] + (FALTA[1] - FALTA[0]) * faces) return null;
   return [(i + 0.5 + TREME * (hash2(i, j, S + 1 + semente) - 0.5)) * CELULA, (j + 0.5 + TREME * (hash2(i, j, S + 2 + semente) - 0.5)) * CELULA];
@@ -95,53 +110,55 @@ function encosta(chao: Chao, x: number, z: number): [number, number, number] {
   return [g / 0.8, g > 0 ? -gx / g : 1, g > 0 ? -gz / g : 0];
 }
 
-export function fazerCelula(i: number, j: number, semente: number, chao: Chao): Celula | null {
-  const eu = sitio(i, j, semente);
+/** A célula `(i, j)` da malha da parede alta, ou da dos degraus baixos (`baixa`): cada uma só faz a parede dela. */
+export function fazerCelula(i: number, j: number, semente: number, chao: Chao, baixa = false): Celula | null {
+  const eu = sitio(i, j, semente, baixa), celula = baixa ? LADO_DA_FILEIRA : CELULA;
   if (!eu) return null;
-  // O meio dela é o meio do que nela é parede: a célula da borda também vira bloco, e não sobra parede nua.
-  let [x, z] = eu;
-  if (encosta(chao, x, z)[0] < DE_PAREDE) {
-    let n = 0, sx = 0, sz = 0;
-    for (let k = 0; k < 8; k++) {
-      const X = eu[0] + 0.62 * CELULA * Math.cos(k * 0.7854), Z = eu[1] + 0.62 * CELULA * Math.sin(k * 0.7854);
-      if (encosta(chao, X, Z)[0] >= DE_PAREDE) { n++; sx += X; sz += Z; }
-    }
-    if (n < 2) return null;
-    x = sx / n; z = sz / n;
-  }
-  const [g, dx, dz] = encosta(chao, x, z);
-  if (g < DE_PAREDE || somaDaMontanha(x, z, semente) <= 0) return null;
+  if (somaDaMontanha(eu[0], eu[1], semente) <= 0) return null;
   const h = (q: number): number => hash2(i, j, S + 10 + q + semente);
   // A célula: as mediatrizes com os sítios em volta.
-  let p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]): Ponto => [eu[0] + 2.6 * CELULA * a, eu[1] + 2.6 * CELULA * b]);
+  let p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]): Ponto => [eu[0] + 2.6 * celula * a, eu[1] + 2.6 * celula * b]);
   for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) {
-    const o = a || b ? sitio(i + a, j + b, semente) : null;
+    const o = a || b ? sitio(i + a, j + b, semente, baixa) : null;
     if (!o) continue;
     const l = Math.hypot(o[0] - eu[0], o[1] - eu[1]), nx = (o[0] - eu[0]) / l, nz = (o[1] - eu[1]) / l;
     // A mesma fenda dos dois lados.
-    const f = FENDA[0] + (FENDA[1] - FENDA[0]) * hash2(2 * i + a, 2 * j + b, S + 5 + semente) ** 3;
+    const q = hash2(2 * i + a, 2 * j + b, S + 5 + semente), f = q > 1 - FUNDA ? FENDA_FUNDA : FENDA[0] + (FENDA[1] - FENDA[0]) * q ** 3;
     p = cortar(p, nx, nz, nx * eu[0] + nz * eu[1] + l / 2 - f);
   }
   if (p.length < 3) return null;
-  // O que sairia da parede volta para dentro dela.
-  const dentro = p.map((q): Ponto => {
+  // O meio dela é onde ela é mais parede: a célula por que passa a frente de um degrau também vira bloco, e não sobra parede nua.
+  let [x, z] = eu, [g, dx, dz] = encosta(chao, x, z);
+  if (g < CHEIA) for (let k = 0; k < p.length; k++) for (const t of [0.3, 0.6, 0.85]) for (const w of [0, 0.5]) {
+    const b = p[(k + 1) % p.length], X = eu[0] + (p[k][0] + (b[0] - p[k][0]) * w - eu[0]) * t, Z = eu[1] + (p[k][1] + (b[1] - p[k][1]) * w - eu[1]) * t, e = encosta(chao, X, Z);
+    // Entre duas quase iguais, a mais perto do sítio.
+    if (e[0] > g + 0.25) { x = X; z = Z; [g, dx, dz] = e; }
+  }
+  if (g < DE_PAREDE) return null;
+  // O pé da parede e a crista dela, pelo rumo da descida.
+  const y = chao(x, z);
+  let base = y, crista = y, sobeAte = 0;
+  for (let q = 0.4; q < 7; q += 0.4) { const e = chao(x + dx * q, z + dz * q); if (base - e < 0.32 * ANDA) break; base = e; }
+  for (let q = 0.4; q < 7; q += 0.4) { const e = chao(x - dx * q, z - dz * q); if (e - crista < 0.32 * ANDA) break; crista = e; sobeAte = q; }
+  const fileira = crista - base < FILEIRA;
+  if (fileira !== baixa) return null;
+  // A parede baixa é uma fileira de blocos: a frente segue a curva do degrau, e o topo entra no patamar, rente a ele.
+  // Na alta, o que sairia da parede volta para dentro dela.
+  const dentro = fileira ? cortar(acima(p, chao, base + 0.08 * Math.min(1.5, crista - base), dx, dz), -dx, -dz, -(x * dx + z * dz) + sobeAte + 0.25 + 0.5 * h(11)) : p.map((q): Ponto => {
     // Do meio para fora, até onde a parede acaba: um patamar estreito no caminho também a acaba.
     let t = 0;
     while (t < 0.99 && encosta(chao, x + (q[0] - x) * (t + 0.1), z + (q[1] - z) * (t + 0.1))[0] >= ANDA) t += 0.1;
     return [x + (q[0] - x) * t, z + (q[1] - z) * t];
   });
   const pe = limpo(dentro);
-  if (pe.length < 3 || areaDe(pe) < 0.2) return null;
+  if (pe.length < 3 || areaDe(pe) < (baixa ? 0.05 : 0.2)) return null;
+  if (baixa && pe.some((q) => crista - chao(q[0], q[1]) > crista - base + 0.4)) return null;
 
-  // O pé da parede e a borda dela, pelo rumo da descida.
-  const y = chao(x, z);
-  let base = y, d = 0;
-  while (d < 7) { d += 0.8; const e = chao(x + dx * d, z + dz * d); if (base - e < 0.64 * ANDA) break; base = e; }
   const naBorda = encosta(chao, x - 1.3 * dx, z - 1.3 * dz)[0] < ANDA;
   // Escada ou coluna é do trecho, e não do bloco: o declive é o médio em volta.
   let declive = 0;
   for (let q = 0; q < 6; q++) declive += encosta(chao, x + 1.8 * Math.cos(q * 1.0472), z + 1.8 * Math.sin(q * 1.0472))[0] / 6;
-  const escada = y - base < ESCADA_ATE && 0.46 + 0.08 * h(1) < escadaEm(x, z, semente) * (1 - smoothstep(ESCADA_INGREME[0], ESCADA_INGREME[1], declive));
+  const escada = y - base < ESCADA_ATE && !fileira && 0.46 + 0.08 * h(1) < escadaEm(x, z, semente) * (1 - smoothstep(ESCADA_INGREME[0], ESCADA_INGREME[1], declive));
   // O topo: torto na coluna, quase de nível no patamar; a coluna deita para dentro da parede.
   const torce = escada ? 0.05 : 0.22, ta = torce * (h(2) - 0.5) + (escada ? 0 : 0.1) * dx * -1, tb = torce * (h(3) - 0.5) - (escada ? 0 : 0.1) * dz;
   const deita = escada ? 0.04 : Math.min(0.5, 0.05 * g) * (0.4 + h(4)), k = escada ? 0.97 : 0.9 + 0.07 * h(5);
@@ -152,7 +169,8 @@ export function fazerCelula(i: number, j: number, semente: number, chao: Chao): 
   let baixo = Infinity;
   for (const q of pe) baixo = Math.min(baixo, chao(q[0], q[1]));
   const andares: number[] = [];
-  if (escada) {
+  if (fileira) alto = crista + 0.04 + 0.3 * h(7) ** 2;
+  else if (escada) {
     // O mesmo degrau num bom trecho da parede: os patamares de vizinhas se emendam.
     const passo = PATAMAR[0] + (PATAMAR[1] - PATAMAR[0]) * hash2(Math.floor(x / 48), Math.floor(z / 48), S + 51 + semente);
     alto = Math.ceil((alto - 0.1) / passo) * passo;
@@ -171,7 +189,7 @@ export function fazerCelula(i: number, j: number, semente: number, chao: Chao): 
   }
   andares.push(alto);
   const verde = (1 - smoothstep(CAPIM[0], CAPIM[1], alto)) * clamp01(escada ? 1.2 : 3 * ruidoValor(x / 7, z / 7, S + 53 + semente) - 1.4);
-  return { x, z, pe, alto, verde, escada, g, dx, dz, andares, base: baixo };
+  return { x, z, pe, alto, verde: fileira ? 0 : verde, escada, fileira, g, dx, dz, andares, base: baixo };
 }
 
 /**
@@ -196,10 +214,10 @@ export function paredeDoChunk(cx: number, cz: number, semente: number, chao: Cha
   };
 
   const temAgua = aguaPodeTocarArea(x0 - 4, z0 - 4, TAMANHO_CHUNK + 8, TAMANHO_CHUNK + 8, semente), out = malhaVazia();
-  for (let j = Math.floor(z0 / CELULA) - 1; j * CELULA < z0 + TAMANHO_CHUNK; j++) for (let i = Math.floor(x0 / CELULA) - 1; i * CELULA < x0 + TAMANHO_CHUNK; i++) {
-    const eu = sitio(i, j, semente);
+  for (const baixa of [false, true]) for (let lado = baixa ? LADO_DA_FILEIRA : CELULA, j = Math.floor(z0 / lado) - 1; j * lado < z0 + TAMANHO_CHUNK; j++) for (let i = Math.floor(x0 / lado) - 1; i * lado < x0 + TAMANHO_CHUNK; i++) {
+    const eu = sitio(i, j, semente, baixa);
     if (!eu || eu[0] < x0 || eu[0] >= x0 + TAMANHO_CHUNK || eu[1] < z0 || eu[1] >= z0 + TAMANHO_CHUNK) continue;
-    const c = fazerCelula(i, j, semente, liso);
+    const c = fazerCelula(i, j, semente, liso, baixa);
     if (!c || fora?.(c.x, c.z) || (temAgua && distanciaDaAguaDoRelevo(c.x, c.z, 4, semente) < DA_AGUA + CELULA)) continue;
     por(out, c, (q) => hash2(i, j, S + 200 + q + semente), x0, z0, liso, granitoDoRelevo(c.x, c.z, semente) > 0.5);
   }
@@ -275,8 +293,8 @@ function por(out: MalhaKit, c: Celula, h: (q: number) => number, x0: number, z0:
     // Até onde a frente pode recuar sem entrar no chão, na altura em que o andar começa: o primeiro ponto dela que o toca manda, e o chão nunca fura a face.
     let sobra = 0;
     const toca = (q: number): boolean => [0.2, 0.5, 0.8].some((w) => { const m = esq + (dir - esq) * w; return chao(dx * (frente - q) + tx * m, dz * (frente - q) + tz * m) > de + 0.3; });
-    if (!c.escada) while (sobra < 3 && !toca(sobra + 0.1)) sobra += 0.1;
-    const recuo = sobra * (RECUA[0] + (RECUA[1] - RECUA[0]) * r(0));
+    if (!c.escada && !c.fileira) while (sobra < 3 && !toca(sobra + 0.1)) sobra += 0.1;
+    const recuo = c.fileira ? 0 : sobra * (RECUA[0] + (RECUA[1] - RECUA[0]) * r(0));
     const inteiro = limpo(c.escada ? (k ? acima(c.pe, chao, de - 0.04, dx, dz) : c.pe) : cortar(c.pe, dx, dz, frente - recuo));
     if (inteiro.length < 3) { de = ate; continue; }
     const largo = dir - esq, lascas = !c.escada && H > 1.3 && largo > 1.5 * LASCA && r(2) < FEIXE ? Math.min(3, Math.max(2, Math.round((largo / LASCA) * (0.6 + 0.5 * r(3))))) : 1;
@@ -288,21 +306,26 @@ function por(out: MalhaKit, c: Celula, h: (q: number) => number, x0: number, z0:
       const menos = lascas > 1 ? LASCA_BAIXA * H * r(8 + l) : 0, atras = lascas > 1 ? 0.3 * r(12 + l) : 0;
       if (atras > 0) p = cortar(p, dx, dz, frente - recuo - atras);
       p = limpo(p);
-      if (p.length < 3 || areaDe(p) < MENOR) continue;
+      if (p.length < 3 || areaDe(p) < (c.fileira ? 0.05 : MENOR)) continue;
       p = quinas(p, dx, dz, (q) => r(60 + 8 * l + q));
       const topo = ate - menos, alturaDele = topo - de, m = p.length;
       let mx = 0, mz = 0;
       for (const q of p) { mx += q[0] / m; mz += q[1] / m; }
-      const torce = c.escada ? 0.05 : 0.5, cai = c.escada ? 0 : 0.35 * r(26) - 0.05, ta = torce * (r(16 + l) - 0.5) - cai * dx, tb = torce * (r(20 + l) - 0.5) - cai * dz;
+      // Num recorte de chão manso no meio da parede não há bloco.
+      if (topo > chao(mx, mz) + NA_BORDA && encosta(chao, mx, mz)[0] < 0.85 * ANDA) continue;
+      const reto = c.escada || c.fileira, torce = c.fileira ? 0.09 : c.escada ? 0.05 : 0.5, cai = reto ? 0 : 0.35 * r(26) - 0.05, ta = torce * (r(16 + l) - 0.5) - cai * dx, tb = torce * (r(20 + l) - 0.5) - cai * dz;
       // Deita para a parede, e a lasca também para o lado.
-      const deita = Math.min(0.55, (c.escada ? 0.04 : 0.05 + 0.08 * r(25)) * alturaDele), lado = lascas > 1 ? 0.14 * Math.min(4, alturaDele) * (r(24) - 0.5) : 0;
+      const deita = Math.min(0.55, (reto ? 0.04 : 0.05 + 0.08 * r(25)) * alturaDele), lado = lascas > 1 ? 0.14 * Math.min(4, alturaDele) * (r(24) - 0.5) : 0;
       const cima: [number, number, number][] = [], baixo: [number, number, number][] = [], faces: boolean[] = [], expostas: boolean[] = [];
       for (let i = 0; i < m; i++) {
         const [a, b] = p[i], o = p[(i + 1) % m], e = Math.hypot(o[0] - a, o[1] - b) || 1, frontal = ((o[1] - b) * dx - (o[0] - a) * dz) / e;
         let X = a - dx * deita + tx * lado, Z = b - dz * deita + tz * lado, y = topo + ta * (a - mx) + tb * (b - mz);
         // Nada se debruça sobre o chão em que ela anda; do lado de cima, só recorta a borda.
-        for (let v = 1; v > 0.3 && encosta(chao, X, Z)[0] < ANDA; v -= 0.15) { X = mx + (a - mx) * v; Z = mz + (b - mz) * v; }
-        if ((a - mx) * dx + (b - mz) * dz < 0.1 && encosta(chao, X - 0.5 * dx, Z - 0.5 * dz)[0] < ANDA) y = Math.min(y, chao(X, Z) + NA_BORDA);
+        const demais = (): boolean => y > chao(X, Z) + NA_BORDA && encosta(chao, X, Z)[0] < ANDA;
+        if (c.fileira) for (let q = 0; q < 6 && demais(); q++) { X -= 0.1 * dx; Z -= 0.1 * dz; }
+        else for (let v = 1; v > 0.3 && demais(); v -= 0.15) { X = mx + (a - mx) * v; Z = mz + (b - mz) * v; }
+        if (demais()) y = chao(X, Z) + NA_BORDA;
+        if (!c.fileira && (a - mx) * dx + (b - mz) * dz < 0.1 && encosta(chao, X - 0.5 * dx, Z - 0.5 * dz)[0] < ANDA) y = Math.min(y, chao(X, Z) + NA_BORDA);
         cima.push([X - x0, y, Z - z0]);
         baixo.push([a - x0, Math.min(y - 0.1, k ? de - 0.25 - LASCA_BAIXA * 2 : chao(a, b) - ENTRA), b - z0]);
         const nx = (o[1] - b) / e, nz = -(o[0] - a) / e, aVista = chao((a + o[0]) / 2 + 0.12 * nx, (b + o[1]) / 2 + 0.12 * nz) < y - 0.08;
@@ -340,7 +363,7 @@ function caidos(out: MalhaKit, x0: number, z0: number, semente: number, chao: Ch
     // Tem parede logo acima?
     let perto = 0;
     for (const d of [0.6, 1.2, 1.9]) if (encosta(chao, x - dx * d, z - dz * d)[0] > 1.5) { perto = 1 - d / 3; break; }
-    if (h(3) > 1.5 * perto || fora(x, z)) continue;
+    if (h(3) > 1.5 * perto * (chao(x - 3 * dx, z - 3 * dz) - chao(x, z) > FILEIRA ? 1 : 0.3) || fora(x, z)) continue;
     // Onde ela já não anda, podem ser grandes.
     const naRampa = [0, 1, 2, 3, 4, 5].every((k) => encosta(chao, x + 0.7 * Math.cos(k * 1.047), z + 0.7 * Math.sin(k * 1.047))[0] > ANDA) ? smoothstep(ANDA + 0.05, ANDA + 0.35, g) : 0;
     const raio = 0.18 + (0.36 + 0.35 * naRampa) * h(4) ** 2 + 0.15 * perto, n = 4 + Math.floor(2.99 * h(5)), giro = h(6) * 6.28, y = chao(x, z);
@@ -351,6 +374,7 @@ function caidos(out: MalhaKit, x0: number, z0: number, semente: number, chao: Ch
       topo.push([x + 0.8 * r * c - x0, y + sobe + (ta * c + tb * s) * r, z + 0.8 * r * s - z0]);
       pe.push([x + r * c - x0, chao(x + r * c, z + r * s) - 0.15, z + r * s - z0]);
     }
-    porBloco(out, { topo, pe, faces: Array<boolean>(n).fill(true), tom: 0.9 + 0.25 * h(30), verde: 0, chanfro: 0.05, grande: false });
+    // A miúda não tem quina clara: dali não se vê, e custaria o dobro.
+    porBloco(out, { topo, pe, faces: Array<boolean>(n).fill(true), expostas: Array<boolean>(n).fill(raio > 0.42), tom: 0.9 + 0.25 * h(30), verde: 0, chanfro: 0.05, grande: false });
   }
 }

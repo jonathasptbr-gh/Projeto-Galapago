@@ -12,6 +12,7 @@ import { rochaDaCachoeira } from './cachoeiras';
 import { sal } from './campo';
 import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
@@ -105,6 +106,9 @@ export function subidaDaVegetacao(altura: number): number {
   return clamp01((altura - RAREIA[0]) / (RAREIA[1] - RAREIA[0]));
 }
 
+/** Nos paredões novos o chão deitado segura mais solo: o patamar é verde. */
+const SOLO_NO_PATAMAR = 0.12;
+
 /** A cobertura no ponto, dada a altura (u) e a inclinação (graus) do chão ali. Escreve em `saida`. */
 export function coberturaDoChao(
   x: number, z: number, semente: number, altura: number, graus: number,
@@ -124,7 +128,7 @@ export function coberturaDoChao(
   const largo = ruidoValor(gx / 21, gz / 21, s), medio = ruidoValor(gz / 7.3, gx / 7.3, s + 1);
   const lugar = smoothstep(0.2, 0.8, 0.42 * largo + 0.34 * medio + 0.24 * fino);
   const falta = FALTA[0] + (FALTA[1] - FALTA[0]) * u ** FALTA_CURVA - abrigo(x, z, semente) * smoothstep(0, 0.12, u);
-  const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
+  const solo = smoothstep(falta - FRANJA, falta + FRANJA, PAREDOES_NOVOS.ligada ? lugar + SOLO_NO_PATAMAR * (1 - u) * (1 - smoothstep(16, 28, graus)) : lugar);
   const torto = GRAUS_RUIDO * (0.6 * medio + 0.4 * fino - 0.5), fim = GRAMA_GRAUS[0] + (GRAMA_GRAUS[1] - GRAMA_GRAUS[0]) * u + torto;
   let rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
   let grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha), lavada = 0, barro = 0;
@@ -153,6 +157,8 @@ export function coberturaDoChao(
 
 /** Meio passo (u) da inclinação que a cobertura lê: a do chão em volta, não a de um triângulo. */
 const MEIO = 1;
+/** Nos paredões novos, menor: a grama do patamar vai até a beira do degrau. */
+const MEIO_NO_DEGRAU = 0.5;
 
 /**
  * A cobertura no ponto, lendo o chão desenhado (`chao`): a porta para quem põe
@@ -162,7 +168,8 @@ export function coberturaDaMontanha(
   x: number, z: number, semente: number, chao: (x: number, z: number) => number, saida?: CoberturaMontanha,
 ): CoberturaMontanha {
   if (!MONTANHA.ligada || pesoDaMontanha(x, z, semente) <= 0) return coberturaDoChao(x, z, semente, 0, 0, saida);
-  const g = Math.hypot(chao(x + MEIO, z) - chao(x - MEIO, z), chao(x, z + MEIO) - chao(x, z - MEIO)) / (2 * MEIO);
+  const m = PAREDOES_NOVOS.ligada ? MEIO_NO_DEGRAU : MEIO;
+  const g = Math.hypot(chao(x + m, z) - chao(x - m, z), chao(x, z + m) - chao(x, z - m)) / (2 * m);
   return coberturaDoChao(x, z, semente, chao(x, z), (Math.atan(g) * 180) / Math.PI, saida);
 }
 

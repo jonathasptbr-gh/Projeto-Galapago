@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
-import { ANDA, PAREDOES_NOVOS, paredeDoChunk } from '../src/sim/mapa/paredoes_novos';
+import { ANDA, paredeDoChunk } from '../src/sim/mapa/paredoes_novos';
+import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
 import { gigantesDoRelevo } from '../src/sim/mapa/relevo';
 
 const SEMENTES = [42, 7, 2024];
@@ -32,7 +33,8 @@ describe('os paredões novos', () => {
         // As lâminas do capim, que não são rocha, ficam de fora.
         if (m.cor[(i / 3) * 4 + 3] < 110) continue;
         if (sobe > 1) saliente++;
-        const g = Math.hypot(alturaJogoEm(x + 0.4, z, s) - alturaJogoEm(x - 0.4, z, s), alturaJogoEm(x, z + 0.4, s) - alturaJogoEm(x, z - 0.4, s)) / 0.8;
+        // Manso na largura do corpo dela: num rasgo mais estreito ela não cabe.
+        const g = Math.max(...[0.4, 0.7].map((q) => Math.hypot(alturaJogoEm(x + q, z, s) - alturaJogoEm(x - q, z, s), alturaJogoEm(x, z + q, s) - alturaJogoEm(x, z - q, s)) / (2 * q)));
         if (g < 0.8 * ANDA) { noChao++; pior = Math.max(pior, sobe); }
       }
     }

@@ -17,7 +17,8 @@ import { coberturaDaMontanha, coberturaDoChao, coberturaVazia, type CoberturaMon
 import { comBlocos, malhaDasLajes, type LoteLajes } from './laje_malha';
 import { lajesNaArea, sobreALaje, type Laje } from './lajes_montanha';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
-import { ANDA, PAREDOES_NOVOS, DE_PAREDE, paredeDoChunk } from './paredoes_novos';
+import { ANDA, DE_PAREDE, paredeDoChunk } from './paredoes_novos';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { PAREDE } from './pedras_montanha';
 import { aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
