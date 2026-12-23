@@ -3,6 +3,7 @@ import { MARGEM_MAX } from '../src/sim/agua_margem';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { meioDaPraia } from '../src/sim/mapa/grama_chunk';
 import { CANAIS_VIVA, margemETetoDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
+import { MONTANHA } from '../src/sim/mapa/montanha';
 import { margemVivaDoRelevo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import * as THREE from 'three';
@@ -74,6 +75,8 @@ describe('B93: a orla não acaba em dentes', () => {
     expect(conta).toBeDefined();
     expect(contaPraia).toBeDefined();
     expect(fonte).toContain('corPraia, naPraia * praiaNaBeira)');
+    // Na montanha, o cascalho de pedra também vai até onde a pedra seca já entrou.
+    if (MONTANHA.ligada) expect(fonte).toContain('pesoFino.y * noMonte * praiaNaBeira');
     const step = (b: number, x: number): number => (x < b ? 0 : 1);
     const smoothstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const peso = new Function('step', 'smoothstep', 'vBeiraAgua', 'distTerra', 'rb2', `return ${conta};`) as (...a: unknown[]) => number;
