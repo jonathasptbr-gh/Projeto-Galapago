@@ -187,12 +187,13 @@ export function cristas(x: number, z: number, salt: number, freq = 1 / 52): numb
  * poupa conta; o valor é o mesmo sem ela.
  */
 export const VAGAS = 1 << 16;
-const vagas = new Float64Array(VAGAS * 4).fill(Number.NaN);
+/** Duas metades: a dos pontos da treliça de 0,5 u e a dos meios dela (os texels da neve), que não se expulsam. */
+const vagas = new Float64Array(VAGAS * 8).fill(Number.NaN);
 let sementeDasVagas = Number.NaN;
 
-/** A vaga (0..`VAGAS` − 1) de `(x, z)`: os pontos da treliça de 0,5 u se espalham. */
+/** A vaga (0..`VAGAS` − 1) de `(x, z)`, pelo lugar: em 128 × 128 u, dois pontos da treliça de 0,5 u nunca disputam a mesma. */
 export function vagaDoPonto(x: number, z: number): number {
-  return (Math.imul(Math.floor(x * 2), 73856093) ^ Math.imul(Math.floor(z * 2), 19349663)) & (VAGAS - 1);
+  return ((Math.floor(x * 2) & 255) << 8) | (Math.floor(z * 2) & 255);
 }
 
 /** O chão `h` (u) de hoje em `(x, z)` com a montanha somada; `h` fora dela e com a opção desligada. */
@@ -216,7 +217,7 @@ function vagaDe(x: number, z: number, semente: number): number {
     vagas.fill(Number.NaN);
     sementeDasVagas = semente;
   }
-  const v = vagaDoPonto(x, z) * 4;
+  const v = (vagaDoPonto(x, z) + (Math.floor(x * 4) & 1) * VAGAS) * 4;
   if (vagas[v] !== x || vagas[v + 1] !== z) {
     vagas[v] = x;
     vagas[v + 1] = z;
