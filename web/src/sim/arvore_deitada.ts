@@ -88,6 +88,9 @@ function raioDoFuste(v: ArrayLike<number>, yc: number): number {
   return Math.max(0, Math.min(x1 - x0, z1 - z0) / 2);
 }
 
+/** Quanto as folhas passam da ponta dos galhos. */
+const FOLGA_FOLHAS = 1.12;
+
 export function medirDeitada(tronco: { v: ArrayLike<number> }, copa: { y0?: number; y1?: number }): MedidaDeitada {
   let topo = 0, r = 0;
   for (let i = 0; i < tronco.v.length; i += 3) {
@@ -100,8 +103,12 @@ export function medirDeitada(tronco: { v: ArrayLike<number> }, copa: { y0?: numb
   const k = Math.min(DEITADA.escalaMax, DEITADA.fim / alto, (DEITADA.fim - DEITADA.troncoMin) / (alto - yc));
   // As folhas passam um pouco da ponta dos galhos.
   const fino = raioDoFuste(tronco.v, yc) * k;
-  return { yc, xc: DEITADA.fim - k * (alto - yc), k, r: Math.max(0.5, r * k * 1.12), fuste: clamp(RECENTE.raio / Math.max(fino, 1e-3), 1, 3) };
+  return { yc, xc: DEITADA.fim - k * (alto - yc), k, r: Math.max(0.5, r * k * FOLGA_FOLHAS), fuste: clamp(RECENTE.raio / Math.max(fino, 1e-3), 1, 3) };
 }
+
+/** A copa deitada vista de cima (u, escala 1): o centro ao longo do tronco e os meios eixos, sem a folga das folhas. */
+export type CopaNoChao = readonly [centro: number, a: number, b: number];
+export const copaNoChao = (m: MedidaDeitada): CopaNoChao => [(m.xc + DEITADA.fim) / 2, (DEITADA.fim - m.xc) / 2, m.r / FOLGA_FOLHAS];
 
 const xDeitado = (m: MedidaDeitada, y: number): number => (y < m.yc ? (y * m.xc) / m.yc : m.xc + (y - m.yc) * m.k);
 export const eixoDeitadoEm = (x: number): number =>

@@ -42,7 +42,7 @@ import { CURVA_FATOR, curvarPonto, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
-import { ARVORE_CAIDA, MALHA_COVA, assentar, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, nomeDaRecenteInteira, trisDaTouceira, troncoDaRecente, vetorNoMundo, type RecenteNoChao } from './arvore_deitada';
+import { ARVORE_CAIDA, MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, medirDeitada, nomeDaRecenteInteira, trisDaTouceira, troncoDaRecente, vetorNoMundo, type CopaNoChao, type RecenteNoChao } from './arvore_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { arbustoMiudoDaCelula, BLOCO_F2, ESCALA_MIUDO, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
@@ -77,11 +77,13 @@ export interface MalhaPlano {
   peR?: number;
   /** T2b: altura do encaixe da copa (`sim/tronco_grosso.encaixeDaMalha`), nos troncos. */
   encY?: number;
+  /** RT5b: a copa da árvore deitada vista de cima (`sim/arvore_deitada.copaNoChao`), nos troncos. */
+  caida?: CopaNoChao;
 }
 
 /** Resumo do asset para o Worker: nome → triângulos, faixa de altura e pé do tronco. */
 export interface ResumoFlora {
-  meshes: Record<string, { tri: number; y0?: number; y1?: number; peY?: number; peR?: number; encY?: number }>;
+  meshes: Record<string, { tri: number; y0?: number; y1?: number; peY?: number; peR?: number; encY?: number; caida?: CopaNoChao }>;
   ancoras?: Record<string, readonly (readonly number[])[]>;
 }
 
@@ -90,15 +92,31 @@ export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
   for (const nome of Object.keys(asset.meshes)) {
     const m = asset.meshes[nome];
     const faixa = faixaYDaMalha(m);
+    const caida = copaCaidaDoTronco(asset, nome);
     const pe = /^Troncos_(?!caidos)[A-Za-z]+_\d+$/.test(nome) ? peDoTronco(m) : null;
     meshes[nome] = {
       tri: m.tri ?? (m.c ? m.c.length / 3 : 0),
       ...(faixa ? { y0: faixa[0], y1: faixa[1] } : {}),
       ...(pe ? { peY: pe.altura, peR: pe.raio } : {}),
       ...(pe && encaixeDoTronco(m) !== null ? { encY: encaixeDoTronco(m)! } : {}),
+      ...(caida ? { caida } : {}),
     };
   }
   return { meshes, ...(asset.ancoras ? { ancoras: { ...asset.ancoras } } : {}) };
+}
+
+const copasMedidas = new WeakMap<object, CopaNoChao | null>();
+/** RT5b: a copa deitada da espécie vista de cima (do resumo, ou medida no tronco uma vez). */
+export function copaCaidaDoTronco(asset: AssetPlanoFlora, tronco: string): CopaNoChao | null {
+  const m = asset.meshes[tronco] as MalhaPlano | undefined;
+  if (!m || !/^Troncos_(?!caidos)[A-Za-z]+_\d+$/.test(tronco)) return null;
+  if (m.caida) return m.caida;
+  const memo = copasMedidas.get(m);
+  if (memo !== undefined) return memo;
+  const faixa = faixaYDaMalha(asset.meshes[tronco.replace('Troncos_', 'Folhas_')]);
+  const c = m.v && m.v.length >= 9 && faixa ? copaNoChao(medirDeitada({ v: m.v }, { y0: faixa[0], y1: faixa[1] })) : null;
+  copasMedidas.set(m, c);
+  return c;
 }
 
 const pesMedidos = new WeakMap<object, { altura: number; raio: number } | null>();
@@ -209,6 +227,8 @@ export interface ItemFlora {
   curva?: [number, number, number, number];
   /** R6: o tronco caído é recente (com o torrão e a copa deitada, item `copa_caida` à parte) ou antigo. */
   caida?: TipoCaida;
+  /** RT5b: a copa deitada da espécie vista de cima, para o abrigo (`sim/caidas`). */
+  copaVista?: CopaNoChao;
   /** FL1: planta da camada a mais do chão da mata (`sim/chao_mata`); fica no fim do grupo da malha. */
   fl1?: boolean;
   /** R27: a moita pequena e solta (`flora_f2.arbustoMiudoDaCelula`), fora da colônia. */
@@ -965,6 +985,7 @@ export function planejarFlora(
         // R36: a planta saiu com a terra (o abrigo dela também); pedra e tronco ficam, que são contato.
         if ((spec.tipo === 'samambaia' || spec.tipo === 'sub_bosque') && naCova?.(x, z, 0)) continue;
         const assenta = recente && ARVORE_CAIDA.nova && !lugar.ponte && chaoDeAntes ? assentar(x, z, giro, escala, chaoDeAntes) : null;
+        const tronco = troncoDaRecente(malha), copaVista = tronco ? copaCaidaDoTronco(asset, tronco) : null;
         itens.push({
           tipo: spec.tipo,
           malha,
@@ -977,6 +998,7 @@ export function planejarFlora(
           sombra: spec.sombra,
           ...(assenta ? { assenta } : {}),
           ...(spec.tipo === 'tronco_caido' ? { caida: recente ? 'recente' as const : 'antiga' as const } : {}),
+          ...(copaVista ? { copaVista } : {}),
         });
         // F2: o cogumelo-ostra na casca do tronco caído (âncoras da malha).
         // R37: na recente inteira, só as do tronco à vista (além delas é a copa).

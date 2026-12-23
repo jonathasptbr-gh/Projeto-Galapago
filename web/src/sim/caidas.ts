@@ -18,7 +18,7 @@
  * - **Habitat** (`troncoAntigoEm`): larvas e insetos no tronco antigo (E3d).
  */
 import { COMPRIMENTO_CAIDO, COPA_CAIDA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
-import { formaDaCaida } from './arvore_deitada';
+import { formaDaCaida, type CopaNoChao } from './arvore_deitada';
 import { clamp01, hash2 } from './mapa/ruido';
 import caidasJson from '../../../dados/caidas.json';
 
@@ -77,6 +77,8 @@ export interface ItemCaida {
   escala: readonly number[];
   inclina?: readonly [number, number, number] | number[];
   caida?: TipoCaida;
+  /** RT5b: a copa deitada da espécie vista de cima (escala 1); sem ela, a medida única de `COPA_CAIDA`. */
+  copaVista?: CopaNoChao;
 }
 
 /** A forma de uma caída no mundo (u). */
@@ -132,8 +134,9 @@ export function formasDeCaidas(itens: readonly ItemCaida[]): FormaCaida[] {
       raio, altura: 2 * raio,
     };
     if (forma.tipo === 'recente') {
-      const c = RECENTE.centroCopa * s;
-      forma.copa = { x: it.x + dx * c, z: it.z + dz * c, dx, dz, a: COPA_CAIDA.meioComprimento * s, b: COPA_CAIDA.meiaLargura * s };
+      const [centro, a, b] = it.copaVista ?? [RECENTE.centroCopa, COPA_CAIDA.meioComprimento, COPA_CAIDA.meiaLargura];
+      const c = centro * s;
+      forma.copa = { x: it.x + dx * c, z: it.z + dz * c, dx, dz, a: a * s, b: b * s };
     }
     out.push(forma);
   }

@@ -180,7 +180,7 @@ Dados: `caidas.json`
 Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A caída não envelhece. As que deitam dentro do rio são sempre antigas.
 
 - **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com tufos da grama do jogo, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
-  O desenho acompanha a encosta (`assenta`), menos na ponte; contato, ponte e abrigo não.
+  O desenho acompanha a encosta (`assenta`), menos na ponte; contato e ponte não.
 - **Cova** (`covaDaCaida`): malha rasa atrás da touceira, no plano do chão dali, sem grama nem planta dentro (pedra fica). É só desenho: não muda relevo, água nem save. Não abre em degrau nem com a borda na água.
 - **Antiga:** só o tronco, sem torrão. São a malha da oficina, reduzida (`ESCALA_CAIDO`), e três geradas no jogo: longa com tocos e um galho, arrancada com raízes nuas, partida com o pedaço oco.
 - **Galho caído:** haste seca com ramos, enfeite sem sombra nem contato.
@@ -194,7 +194,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Para que serve** (`formasDeCaidas`; na janela, `cena.caidas()`):
 
-- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, parcial encostado no tronco (`ENCOSTA`). Soma à copa das árvores para sono, frio e esconder-se.
+- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, do tamanho da que se vê (`copaNoChao`), parcial encostado no tronco (`ENCOSTA`). Soma à copa das árvores para sono, frio e esconder-se.
 - **Ponte** (`ponteDeCaidas`): sobre água ou vala mais funda que `VAO_PONTE`, anda-se no topo do tronco e a água não conta. Como a criatura sobe é do [contato](criatura.md#contato-e-pulo-automático-r7).
 - **Comida:** cogumelo-ostra na casca; o tronco antigo é a casa dos insetos.
 

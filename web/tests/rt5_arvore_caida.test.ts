@@ -3,9 +3,10 @@ import {
   ARVORE_CAIDA, COVA, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
   recenteInteira, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
 } from '../src/sim/arvore_deitada';
-import { RECENTE } from '../src/sim/caidos_malha';
+import { abrigoDeCaidas } from '../src/sim/caidas';
+import { COPA_CAIDA, RECENTE } from '../src/sim/caidos_malha';
 import { deitarCopa } from '../src/sim/copa_deitada';
-import { faixaYDaMalha, recentesDaRegiao, resumoDaFlora, vegetacaoEmVolta } from '../src/sim/flora_plano';
+import { copaCaidaDoTronco, faixaYDaMalha, recentesDaRegiao, resumoDaFlora, vegetacaoEmVolta } from '../src/sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO, chunksDaJanela, prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
 import { estilizarLote } from '../src/sim/grama_estilo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -110,7 +111,9 @@ describe('R37 — só o desenho muda', () => {
     nova.forEach((f, i) => {
       const a = antes[i];
       expect(f.colisores).toEqual(a.colisores);
-      expect(f.caidas).toEqual(a.caidas);
+      // RT5b: a elipse da copa segue a espécie; o eixo, o raio e o tipo, não.
+      const semCopa = (x: typeof f): object[] => x.caidas.map((c) => ({ ...c, copa: undefined }));
+      expect(semCopa(f)).toEqual(semCopa(a));
       expect(f.obstaculos).toEqual(a.obstaculos);
       const comRecente = f.flora.grupos.some((g) => troncoDaRecente(g.malha));
       caidas += comRecente ? 1 : 0;
@@ -151,6 +154,35 @@ describe('R37 — na encosta', () => {
       }
     }
     expect(vistas).toBeGreaterThan(0);
+  });
+});
+
+describe('RT5b — o abrigo é do tamanho da copa que se vê', () => {
+  it.each(TRONCOS)('%s: a elipse cobre as folhas sem passar delas, e o resumo do Worker traz a mesma', (n) => {
+    const [centro, a, b] = copaCaidaDoTronco(ASSET, n)!, m = medida(n), em = T3[n.replace('Troncos_', 'Folhas_')];
+    expect(RESUMO.meshes[n].caida).toEqual([centro, a, b]);
+    if (!em) return;
+    const d = deitarCopa(em, 1, m);
+    let dentro = 0, z = 0;
+    for (let i = 0; i < d.v.length; i += 3) {
+      if (Math.hypot((d.v[i] + RECENTE.centroCopa - centro) / a, d.v[i + 2] / b) < 1.15) dentro++;
+      z = Math.max(z, Math.abs(d.v[i + 2]));
+    }
+    // A cortina do salgueiro escorre no chão além dos galhos: ali não é debaixo da copa.
+    expect(dentro / (d.v.length / 3)).toBeGreaterThan(n.includes('Salgueiro') ? 0.6 : 0.85);
+    if (!n.includes('Salgueiro')) expect(b).toBeLessThan(z * 1.25);
+  });
+
+  it('nas janelas, a caída recente abriga na ponta da copa larga; no desenho ANTIGA, a medida única', () => {
+    for (const j of JANELAS) {
+      const de = (nova: boolean) => janela(j, nova).floras!.flatMap((f) => f.caidas).filter((c) => c.tipo === 'recente');
+      for (const c of de(true)) {
+        const lado = c.copa!.b * 0.6, p = [c.copa!.x - c.copa!.dz * lado, c.copa!.z + c.copa!.dx * lado] as const;
+        expect(abrigoDeCaidas([c], ...p)).toBeGreaterThan(0.9);
+      }
+      for (const c of de(false)) expect(c.copa!.b / c.copa!.a).toBeCloseTo(COPA_CAIDA.meiaLargura / COPA_CAIDA.meioComprimento, 6);
+      expect(de(true).length).toBeGreaterThan(0);
+    }
   });
 });
 

@@ -47,7 +47,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| RT5b | **Árvore caída: sobras** | o abrigo do tamanho da copa que se vê (hoje a copa é mais larga); as antigas com o tronco das árvores em pé, menos o do corte de serra. Depois que o operador aprovar a recente |
+| RT5b | **Árvore caída: sobras** | as antigas com o tronco das árvores em pé, menos o do corte de serra. Depois que o operador aprovar a recente |
 | RT6 | **Outono e inverno na flora** (R32, R35) | folhas secas no chão, se o peso permitir; só perdem a folha as espécies que perdem. Depois do RT4 |
 | RT7 | **Água: margem que segue o chão** (DS11) | recua onde a borda sobe, entra onde baixa; opção desligada. Depois da MA2 |
 | RT8 | **Relevo do mapa todo** (R38, DS12) | colinas, barrancos, pequenas ravinas e desníveis na floresta, no campo e na serra, em opção desligada ([conceito](conceito/biomas.md#relevo-fora-da-montanha-rt8-aprovado)). Depois da MA3 e antes da MA4; cavernas, só com conceito próprio |
