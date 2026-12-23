@@ -31,6 +31,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
+import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
 import { coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
@@ -527,9 +528,14 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           float mtNoAlto = smoothstep(30.0, 90.0, vChaoY + (rb1 - 0.5) * 30.0);
           vec3 mtTerra = mix(uTerraMolhada, uCamada, 0.35 + 0.7 * mtP1) * mix(1.1, 1.3, mtNoAlto);
           mtTerra = mix(vec3(dot(mtTerra, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.9), mtTerra, mix(0.5, 0.25, mtNoAlto));
-          vec3 mtPedra = mix(uLajeEscura, uLaje, 0.35 + 0.7 * mtP2);
+          // A pedra é um chão firme de placas rentes (sim/pedra_laje), com terra nas fendas; o cascalho solto vem por cima.
+          vec4 mtPlaca = texture2D(tLaje, vChaoXZ / ${COBRE_LAJE.toFixed(1)});
+          vec3 mtPedra = mix(uLajeEscura, uLaje, 0.1 + 0.55 * mtPlaca.b + 0.35 * mtP2);
+          mtPedra = mix(mtPedra, mtPedra * vec3(1.08, 0.98, 0.86), mtP1);
+          mtPedra = mix(mix(mtPedra, mtTerra, 0.5) * 0.62, mtPedra, mtPlaca.a);
+          mtRelevo = (mtPlaca.rg * 2.0 - 1.0) * pesoFino.y * noMonte * mtSeco * (1.0 - mtRocha);
           mtTerra = mix(mtTerra, mtPedra, smoothstep(0.54 - 0.14 * mtNoAlto, 0.66 - 0.1 * mtNoAlto, mtP2 * 0.65 + mtP1 * 0.35) * 0.7);
-          mtPedra = mix(mtTerra, mtPedra, smoothstep(0.2, 0.62, mtP2 * 0.65 + mtP1 * 0.35));
+          mtPedra = mix(mtTerra, mtPedra, smoothstep(0.1, 0.42, mtP2 * 0.65 + mtP1 * 0.35));
           vec3 mtChao = (mtTerra * pesoFino.x + mtPedra * pesoFino.y) / max(pesoFino.x + pesoFino.y, 1e-3) * luzBioma / mtTinta;
           mtVerde = pesoFino.z + pesoFino.w;
           // Entre os fios curtos o chão aparece: o verde dele fica no tom da base do capim.
@@ -547,6 +553,15 @@ const CLAREIRA_NA_MONTANHA = [
   'cor = mix(cor, mix(uChaoTerra * (0.85 + 0.30 * grao), mtClareira, noMonte), terraChao * mix(1.0, mtVerde, noMonte));',
 ] as const;
 
+/** A pisada na pedra é cascalho revirado, mais escuro; a terra batida é do chão de terra. */
+const PISADA_NA_MONTANHA = [
+  'cor = mix(cor, corTerra, pisadoChao * (1.0 - grama) * (1.0 - trilhaNeve));',
+  'cor = mix(cor, mix(corTerra, mtCascalho * mtLimpa * 0.74, noMonte), pisadoChao * (1.0 - grama) * (1.0 - trilhaNeve));',
+] as const;
+/** O relevo das placas na luz: a normal inclina, o chão continua plano. */
+const NORMAL_DA_LAJE = `#include <normal_fragment_begin>
+      normal = normalize(normal + (viewMatrix * vec4(mtRelevo.x, 0.0, mtRelevo.y, 0.0)).xyz * 0.75);`;
+
 /** A margem de pedra: o cascalho da montanha desce até a água, escuro onde ela molha, e a laje e a terra dali perdem a tinta de gramado. */
 const MARGEM_NA_MONTANHA = [
   'corBioma *= 1.0 - 0.32 * bvRecem;',
@@ -561,9 +576,20 @@ function fragmentoDoChao(): string {
   return FRAGMENTO_CODIGO.replace('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
     .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = clamp((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0);
       float mtVerde = 1.0;
+      vec2 mtRelevo = vec2(0.0);
       vec3 mtClareira = vec3(0.0), mtCascalho = vec3(0.0), mtLimpa = vec3(1.0);`)
     .replace(MARGEM_NA_MONTANHA[0], MARGEM_NA_MONTANHA[1])
     .replace('corBioma *= luzBioma;', ROCHA_MONTANHA);
+}
+
+function texturaDaLaje(): THREE.DataTexture {
+  const tex = new THREE.DataTexture(lajeDoChao(), LADO_LAJE, LADO_LAJE, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /**
@@ -603,14 +629,16 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
       ),
     },
   };
+  if (MONTANHA.ligada) uniforms.tLaje = { value: texturaDaLaje() };
   encadearRemendo(mat, 'biomas-relevo', (shader) => remendar(shader, {
     uniforms,
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
-    fragmentoDecl: FRAGMENTO_DECL,
+    fragmentoDecl: MONTANHA.ligada ? `${FRAGMENTO_DECL}
+uniform sampler2D tLaje;\n` : FRAGMENTO_DECL,
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
-      ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA] : []),
+      ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),
       // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
       ['#include <opaque_fragment>', '#include <opaque_fragment>\n      gl_FragColor.a = leitoMarca;'],
     ],

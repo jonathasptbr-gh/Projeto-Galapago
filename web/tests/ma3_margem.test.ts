@@ -69,7 +69,9 @@ describe('MA3: a margem da água na montanha', () => {
     expect(beira.length).toBeGreaterThan(150);
     const longe = beira.map((p) => coberturaDaMontanha(p.x, p.z, s, chao).margem!.dist);
     expect(longe.filter((d) => d > 1.5).length / longe.length).toBeGreaterThan(0.2);
-    for (const [de, ate] of [[0.1, 0.2], [0.2, 0.35], [0.5, 2]]) expect(beira.some((p) => p.escala >= de && p.escala <= ate)).toBe(true);
+    for (const [de, ate] of [[0.2, 0.27], [0.27, 0.35], [0.5, 2]]) expect(beira.some((p) => p.escala >= de && p.escala <= ate)).toBe(true);
+    // A miúda é o seixo do chão de pedras (MA3b).
+    expect(beira.every((p) => p.escala >= 0.2)).toBe(true);
     // Entre duas que barram passa o corpo: a menor folga é maior que ele.
     const barram = todas.filter((p) => p.barra);
     for (const [i, p] of barram.entries()) for (const q of barram.slice(i + 1)) {
@@ -145,7 +147,7 @@ describe('MA3: a margem da água na montanha', () => {
     expect(forte.grande).toBeLessThan(0.6);
     const suave = pedrasNaMargem({ ...m, pedra: 0, suave: 1 });
     expect(suave.grande).toBe(0);
-    expect(suave.media + suave.miuda).toBeLessThan((calma.media + calma.miuda) / 2);
+    expect(suave.media).toBeLessThan(calma.media / 2);
   });
 
   it('a travessia é a mesma em qualquer janela que a toque, e só nelas', () => {

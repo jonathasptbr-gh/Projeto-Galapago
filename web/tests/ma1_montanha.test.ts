@@ -84,9 +84,11 @@ describe('MA1: as pedras', () => {
     const conta = (z: string, barra: boolean): number => pedras.filter((p) => p.zona === z && p.barra === barra).length;
     expect(conta('parede', false)).toBeGreaterThan(20);
     expect(conta('pe', true)).toBeGreaterThan(5);
-    expect(conta('pe', false)).toBeGreaterThan(20);
+    // O cascalho miúdo é do chão de pedras (MA3b): aqui fica só um punhado ou outro.
+    expect(conta('pe', false)).toBeGreaterThan(2);
+    expect(conta('pe', false)).toBeLessThan(40);
     expect(conta('borda', true)).toBeGreaterThan(2);
-    expect(conta('patamar', false)).toBeGreaterThan(10);
+    expect(conta('patamar', false)).toBeGreaterThan(0);
     for (const p of pedras) {
       if (p.zona === 'parede' && p.forma !== 'cascalho') expect(p.barra).toBe(false);
       if (p.barra) expect(rampaDoRelevo(p.x, p.z, s)).toBeLessThanOrEqual(0);

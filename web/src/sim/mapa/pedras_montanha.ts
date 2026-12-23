@@ -57,8 +57,8 @@ const CHANCE = {
   matacao: 0.012,
   matacaoNoAlto: 0.045,
   matacaoNoSope: 0.01,
-  /** O punhado de cascalho tem seis pedras: 0,12 cobre o chão como 35% de pedras soltas. */
-  cascalho: 0.12,
+  /** O punhado de cascalho tem seis pedras; o miúdo do chão é do `chao_pedras`. */
+  cascalho: 0.02,
   cascalhoNoSope: 0.05,
 } as const;
 
@@ -170,9 +170,8 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
       const h = (w: number): number => hash2(cx, cz, S_PEDRA + 120 + 10 * q + w);
       const x = cx + h(0), z = cz + h(1), m = margemEm(x, z);
       if (!m) continue;
-      const ha = pedrasNaMargem(m), sorte = h(3), media = sorte < ha.media;
-      if (!media && sorte >= ha.media + ha.miuda) continue;
-      const escala = media ? 0.2 + (BARRA_DE - 0.2) * h(4) : 0.1 + 0.1 * h(4);
+      if (h(3) >= pedrasNaMargem(m).media) continue;
+      const escala = 0.2 + (BARRA_DE - 0.2) * h(4);
       out.push({ forma: h(6) < 0.8 ? 'matacao' : 'bloco', zona: 'margem', x, z, escala, alto: 0.65 + 0.35 * h(5), giro: h(2) * Math.PI * 2, afunda: 0.25 * escala, barra: false });
     }
   }
@@ -229,8 +228,8 @@ export function pedrasDaMontanha(
         const escala = 0.45 + 1.35 * tam ** 1.6;
         if (!cabe(escala)) continue;
         out.push({ forma: h(6) < 0.7 ? 'bloco' : 'matacao', zona: 'pe', x, z, escala, alto, giro, afunda: 0.22 * escala, inclina: [0.35 * h(8), dx, dz], barra: true });
-      } else if (h(9) < (1.15 - 0.22 * pe) * (1 - 0.7 * rampa)) {
-        out.push(punhado('pe', x, z, 0.95 + 0.75 * h(10), giro, g, dx, dz));
+      } else if (h(9) < (0.2 - 0.04 * pe) * (1 - 0.7 * rampa)) {
+        out.push(punhado('pe', x, z, 0.55 + 0.35 * h(10), giro, g, dx, dz));
       }
       continue;
     }
@@ -249,7 +248,7 @@ export function pedrasDaMontanha(
     // Cascalho em manchas.
     const mancha = smoothstep(0.35, 0.65, ruidoValor(x / 7, z / 7, S_PEDRA + 20)) * 2;
     if (h(9) < (noSope ? CHANCE.cascalhoNoSope : CHANCE.cascalho) * mancha) {
-      out.push(punhado(noSope ? 'sope' : 'patamar', x, z, 0.7 + 0.6 * h(10), giro, g, dx, dz));
+      out.push(punhado(noSope ? 'sope' : 'patamar', x, z, 0.5 + 0.35 * h(10), giro, g, dx, dz));
     }
   }
   pedrasDaAgua(x0, z0, x1, z1, semente, relevo, chao, out);

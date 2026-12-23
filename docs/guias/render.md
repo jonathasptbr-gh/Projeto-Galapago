@@ -167,22 +167,26 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 
 ## Chão de pedras
 
-Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedras_soltas.ts`
+Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
 
-Onde não há gramado, a [montanha](mundo.md#montanha) é coberta por pedra solta com volume, do modo como a grama cobre o campo. Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, a esconde e mostra na hora. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
+Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena.
+Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, esconde e mostra a pedra solta na hora. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
+- **Chão firme** (`lajeDoChao`): lajes rentes de contorno irregular, com fenda fina e falhada. É uma textura de normal, tom e fenda que o shader do terreno lê no chão de pedra: a luz mostra o relevo, o chão continua plano, e nada nele se mexe.
 - **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.
 - **Onde:** onde a [cobertura](mundo.md#montanha) é de pedra, esparsa na terra e quase nenhuma no gramado, sem fronteira. Fora da água, salvo o seixo; acima de ~45° a pedra rareia, e na parede (~54°) fica só a que prendeu.
-- **Zonas:** miúda no patamar e na trilha, lasca na encosta, pedra média e maior ao pé do paredão (`CARTAO_PEDRA`, `tipoDoCartao`, `porPedras`).
+- **Zonas:** miúda no patamar e na trilha, lasca na encosta, um pouco mais grossa ao pé do paredão (`CARTAO_PEDRA`, `tipoDoCartao`). Metade dos desenhos de cada tipo é rala (`RALO`): a mancha rala mostra a rocha, com pedrinhas espalhadas.
 - **Seixo:** pedra redonda, na zona da [margem](agua.md#margem-na-montanha) (`margemDaMontanha`): pavimento nas entradas suaves, miúdo entre as pedras na margem de pedra, nenhum na comum. Molhado e escuro junto da lâmina, segue por baixo dela no raso (`RASO`), e não há na queda d'água.
 - **Cartão:** dois triângulos com um punhado de pedras. O atlas (`atlasDasPedras`) guarda a normal e o tom de cada pedra, não a luz: o sol da hora ilumina cada face, e a neve cai na de cima.
 - **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida.
 - **Pé:** o desenho traz a sombra de contato (tom 0), escura em toda hora. Cada cartão tomba um pouco (`TOMBA`), para o desenho não repetir a linha.
-- **Pedra maior:** uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra, que [esmaece](#sombra-do-sol) na troca de janela. O cartão só recebe. No mesmo chunk nenhuma atravessa outra, e o pedrisco se arruma em volta delas (`LIVRE`).
+- **Pedra destacada** (`PEDRAS`, `RAIO_PEDRA`): cerca de oito por tela no patamar, menos nos outros lugares.
+  - Uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra, que [esmaece](#sombra-do-sol) na troca de janela. O cartão só recebe. No mesmo chunk nenhuma atravessa outra, e o pedrisco se arruma em volta delas (`LIVRE`).
   - Na margem de pedra não há nenhuma: ali as maiores são as da [montanha](mundo.md#montanha).
-- **Rastro:** onde ela passa, o pedrisco abre para os lados e afunda. É a mesma pegada que penteia a [grama](clima.md#passagem-na-vegetação), e some com ela.
-- **Pedra empurrada** (`PedrasSoltas`): a cada `PASSO_EMPURRA` u andados uma pedra miúda salta do caminho, rola, assenta e some depois de `VIDA_SOLTA` s; a que está no caminho é empurrada de novo. No máximo `MAX_SOLTAS`, numa malha só.
-- **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos um punhado de pedras escorre morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
+- **Rastro:** a marca da pata no cascalho, sem corredor. Cada cartão tem o seu limiar de pegada (`LIMIAR`): ao passar dele, encolhe de uma vez, no lugar, e a rocha aparece mais escura. Some com a pegada.
+- **Pedra jogada** (`PedrasSoltas`): cada pata que toca o chão joga cascalho para **trás** do passo, com pouca abertura (`ABRE`). É um chute seco: sai rápido, dá até `QUIQUES` quiques, o atrito (`ATRITO`) a para em menos de 1 s, e ela fica onde parou até sumir (`VIDA_SOLTA`).
+  - Correndo, muitas e longe; andando, quase nenhuma; parada, nada. A destacada sai às vezes e anda pouco (`DESTACADA`). A que já estava no chão sob a pata é jogada de novo. No máximo `MAX_SOLTAS`, numa malha só.
+- **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos poucas pedras miúdas (`PEDRAS_DESLIZE`) escorrem morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
 - **Custo:** dois trechos de cartões e uma malha por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
 
 ## Trabalho que o quadro não faz
