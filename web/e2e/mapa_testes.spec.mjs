@@ -105,7 +105,10 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     expect(x.quadro.quadros).toBeGreaterThan(0);
     // O potencial é o do lado que demora mais, com a GPU amostrada.
     expect(x.potencial.gpu_ms).toBeGreaterThan(0);
-    expect(x.potencial.fps).toBeCloseTo(1000 / Math.max(x.potencial.cpu_ms, x.potencial.gpu_ms), -1);
+    expect(x.latencia_gpu_ms).toBeGreaterThan(0);
+    expect(x.potencial.medido_fps).toBeCloseTo(1000 / Math.max(x.potencial.cpu_ms, x.potencial.gpu_ms), -1);
+    // E nunca abaixo do que a tela mostrou.
+    expect(x.potencial.fps).toBeGreaterThanOrEqual(1000 / x.quadro.media_ms - 0.5);
     for (const k of ['media_ms', 'p50_ms', 'p95_ms', 'p99_ms', 'pior_ms']) expect(x.quadro).toHaveProperty(k);
     expect(x.cena.clima).toBe('limpo');
     // No lugar certo e com o custo que se espera dela.

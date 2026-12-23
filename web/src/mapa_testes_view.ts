@@ -18,7 +18,7 @@ import cfgJson from '../../dados/mapa_testes.json';
 import { armazenamentoDaAba as aba } from './armazenamento';
 import {
   FaseParada,
-  QUADROS_GPU,
+  RAJADAS_GPU,
   cenaErrada,
   doPiorAoMelhor,
   duracaoPrevista,
@@ -162,8 +162,8 @@ export interface ContextoMapa {
   trabalho(): Omit<QuadroCorrida, 'ms'>;
   /** O próximo quadro refaz a sombra inteira, como quando ela anda. */
   sombraInteira(): void;
-  /** Liga ou desliga a amostra da GPU em todo quadro; devolve a do último (ms). */
-  amostrarGpu(liga: boolean): number;
+  /** Liga ou desliga a amostra da GPU em todo quadro; devolve a do último: o custo do quadro e o tempo do desenho sozinho (ms). */
+  amostrarGpu(liga: boolean): { readonly ms: number; readonly um: number };
   /** Manda correr pelos pontos. */
   correr(pontos: [number, number][]): void;
   pular(): void;
@@ -190,6 +190,8 @@ export interface MedidaMapa {
   potencial: Potencial | null;
   /** Os passes da GPU pelo cronômetro dela, onde existe. */
   gpu: ResumoMapa | null;
+  /** Um desenho sozinho até ler 1 pixel (mediana, ms): a latência, só para comparar com `gpu_ms`. */
+  latencia_gpu_ms: number | null;
 }
 
 export type ResultadoMapa = Record<string, unknown> & {
@@ -200,8 +202,10 @@ export type ResultadoMapa = Record<string, unknown> & {
   medidas: MedidaMapa[];
 };
 
-/** Amostras de GPU descartadas no começo de cada medição: o resultado da consulta chega alguns quadros depois. */
+/** Consultas do cronômetro da GPU descartadas no começo de cada medição: o resultado chega alguns quadros depois. */
 const DESCARTE_GPU = 4;
+/** Rajadas descartadas no começo da amostra: a GPU ainda está em relógio baixo. */
+const DESCARTE_RAJADAS = 2;
 /** Um quadro a cada tantos refaz a sombra inteira: a proporção de uma caminhada no aparelho. */
 const SOMBRA_A_CADA = 4;
 /** A corrida acaba a esta distância do último ponto (m). */
@@ -227,6 +231,7 @@ export class MapaTestes {
   /** O trabalho de cada quadro medido e, depois deles, a amostra da GPU (`null` antes dela). */
   private cpu: number[] = [];
   private amostras: number[] | null = null;
+  private sozinhos: number[] = [];
   private descartarAmostras = 0;
   private custoMax: CustoCena = { chamadas: 0, triangulos: 0 };
   private cenaInicio: Record<string, unknown> = {};
@@ -237,7 +242,8 @@ export class MapaTestes {
   private avisoGpu: string | null = null;
   private inicio = 0;
   private acabou = false;
-  private energia: Record<string, unknown> | null = null;
+  /** Nenhum navegador diz se a economia de energia está ligada; o ritmo da tela é a pista. */
+  private readonly energia: Record<string, unknown> = { economia: 'o navegador não informa' };
   private bateria: BateriaNav | null = null;
   private readonly painel: HTMLElement;
   private readonly texto: HTMLElement;
@@ -289,7 +295,7 @@ export class MapaTestes {
     } catch { /* o aviso no botão já pede a tela ligada */ }
     try {
       this.bateria = (await nav.getBattery?.()) ?? null;
-      if (this.bateria) this.energia = { carregando: this.bateria.charging, nivel_inicio: this.bateria.level };
+      if (this.bateria) Object.assign(this.energia, { carregando: this.bateria.charging, nivel_inicio: this.bateria.level });
     } catch { /* sem leitura da bateria */ }
   }
 
@@ -385,19 +391,21 @@ export class MapaTestes {
     const amostra = this.ctx.amostrarGpu(true);
     if (!this.amostras) {
       this.amostras = [];
-      this.descartarAmostras = DESCARTE_GPU;
+      this.sozinhos = [];
+      this.descartarAmostras = DESCARTE_RAJADAS;
       return;
     }
     if (this.descartarAmostras-- > 0) return;
-    this.amostras.push(amostra);
-    if (this.amostras.length < Math.min(QUADROS_GPU, p.tempos.medir_quadros)) return;
+    this.amostras.push(amostra.ms);
+    this.sozinhos.push(amostra.um);
+    if (this.amostras.length < Math.min(RAJADAS_GPU, p.tempos.medir_quadros)) return;
     this.ctx.amostrarGpu(false);
     this.guardarMedida(p, this.semPronto || f.semPronto);
     this.entrar(this.i + 1, agora);
   }
 
   private guardarMedida(p: Extract<PassoMapa, { tipo: 'estacao' }>, semPronto: boolean): void {
-    const e = p.estacao, pos = this.ctx.posicao();
+    const e = p.estacao, pos = this.ctx.posicao(), quadro = resumirMapa(this.ms);
     this.medidas.push({
       estacao: e.id,
       rotulo: e.rotulo,
@@ -407,9 +415,10 @@ export class MapaTestes {
       custo: this.custoMax,
       cena: this.cenaInicio,
       chegada_s: this.chegadaS,
-      quadro: resumirMapa(this.ms),
-      potencial: potencialDe(this.cpu, this.amostras ?? []),
+      quadro,
+      potencial: potencialDe(this.cpu, this.amostras ?? [], quadro),
       gpu: resumirMapa(this.gpu),
+      latencia_gpu_ms: this.amostras ? (resumirMapa(this.sozinhos)?.p50_ms ?? null) : null,
     });
   }
 
@@ -442,11 +451,12 @@ export class MapaTestes {
     const [fx, fz] = c.ate[c.ate.length - 1], falta = Math.hypot(aqui.x - fx, aqui.z - fz);
     if (falta >= CHEGOU_M && s < c.max_s && this.quadros.length < c.max_quadros) return;
     this.correndo = false;
+    const quadro = resumirMapa(this.quadros.map((q) => q.ms));
     this.corrida = {
       rotulo: c.rotulo, s: r1(s), distancia_m: r1(this.distancia), chegou: falta < CHEGOU_M, falta_m: r1(falta),
       aviso: this.semPronto ? 'a cena não terminou de carregar' : falta < CHEGOU_M ? null : `parou a ${Math.round(falta)} m do fim`, custo: this.custoMax,
-      quadro: resumirMapa(this.quadros.map((q) => q.ms)),
-      potencial: potencialDe(this.quadros.map((q) => q.trabalho_ms), []),
+      quadro,
+      potencial: potencialDe(this.quadros.map((q) => q.trabalho_ms), [], quadro),
       ...engasgosDaCorrida(this.quadros, this.trocas),
     };
     this.entrar(this.i + 1, agora);
@@ -465,7 +475,7 @@ export class MapaTestes {
       tg.exigirPainel = false;
       tg.iniciar(
         this.versao === 'curto'
-          ? { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null }
+          ? { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null, rajada: 1 }
           : { tetoMs: p.teto_s * 1000 },
         p.etapas,
       );
@@ -496,7 +506,7 @@ export class MapaTestes {
     this.texto.textContent = [
       `MAPA DE TESTES ${this.i + 1}/${this.roteiro.length} · faltam ~${falta < 60 ? `${Math.ceil(falta / 10) * 10} s` : `${Math.round(falta / 60)} min`}`,
       `${lugarDo(p).rotulo}${p.tipo === 'estacao' && p.repete ? ' (DE NOVO)' : ''} · ${fazendo}`,
-      this.bateria?.charging ? 'TIRE DO CARREGADOR: ele esquenta o aparelho' : 'Deixe a tela ligada e não toque nela',
+      this.bateria?.charging ? 'TIRE DO CARREGADOR: ele esquenta o aparelho' : 'Tela ligada, sem tocar, e a economia de energia desligada',
     ].join('\n');
   }
 
@@ -544,7 +554,9 @@ export class MapaTestes {
   resultado(motivo: string | null, agora = performance.now()): { mapa_testes: ResultadoMapa } {
     const visitas = this.medidas.filter((m) => !m.repete);
     const gpu = this.etapas.map((e) => ({ estacao: String(e.estacao), etapas: (e.resultado as { etapas?: EtapaMedida[] } | null)?.etapas ?? [] }));
-    if (this.energia && this.bateria) this.energia.nivel_fim = this.bateria.level;
+    if (this.bateria) this.energia.nivel_fim = this.bateria.level;
+    const ritmos = visitas.flatMap((m) => (m.quadro ? [m.quadro.p50_ms] : []));
+    if (ritmos.length) this.energia.tela_hz = Math.round(1000 / Math.max(1e-3, Math.min(...ritmos)));
     return {
       mapa_testes: {
         formato: this.cfg.formato,
@@ -556,14 +568,14 @@ export class MapaTestes {
         duracao_s: r1((agora - this.inicio) / 1000),
         energia: this.energia,
         do_pior_ao_melhor: doPiorAoMelhor(visitas).map((m) => ({
-          estacao: m.estacao, rotulo: m.rotulo, potencial: m.potencial, cor: corDaMeta(m.potencial.fps, this.meta(m.estacao)), ...fpsDe(m.quadro), aviso: m.aviso,
+          estacao: m.estacao, rotulo: m.rotulo, potencial: m.potencial, cor: corDaMeta(m.potencial, this.meta(m.estacao)), ...fpsDe(m.quadro), aviso: m.aviso,
         })),
         mais_caras: maisCaras(gpu),
         calor: quedaPorCalor(visitas[0]?.potencial ?? null, this.medidas.find((m) => m.repete)?.potencial ?? null),
         corrida: this.corrida,
         medidas: this.medidas,
         gpu: this.etapas,
-        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (do desenho até ler 1 pixel, com ela vazia antes); quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa',
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa',
         estacoes: this.cfg.estacoes,
         registro: this.registro(),
       },

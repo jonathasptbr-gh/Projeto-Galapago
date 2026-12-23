@@ -4,7 +4,7 @@ import climaJson from '../../dados/clima.json';
 import { completarSha, opcaoDoEnsaio, type ResultadoMapa } from '../src/mapa_testes_view';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import {
-  FORA_DO_JOGO, FaseParada, cenaErrada, doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, quedaPorCalor, resumirMapa, validarConfig,
+  FORA_DO_JOGO, FaseParada, cenaErrada, doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
   type ConfigMapaTestes, type PassoMapa, type QuadroCorrida, type Versao,
 } from '../src/sim/mapa_testes';
 import { potencialDe } from '../src/sim/potencial';
@@ -45,6 +45,9 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(480);
     expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(300);
     expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140);
+    // A primeira descansa antes de medir: o aparelho acabou de abrir o mundo.
+    const [a, b] = montarRoteiro(cfg, 'completo');
+    expect(a.tempos.aquecer_s).toBeGreaterThanOrEqual(b.tempos.aquecer_s + 5);
   });
 
   it('o roteiro é o mesmo a cada vez, e o curto corre poucos quadros', () => {
@@ -99,6 +102,11 @@ describe('MAPA DE TESTES: as contas', () => {
     expect(maisCaras([{ estacao: 'x', etapas: Array.from({ length: 9 }, (_, i) => e(`e${i}`, i + 1)) }])).toHaveLength(5);
   });
 
+  it('não conclusivo: a faixa cruza o zero e é larga', () => {
+    // Do aparelho: chão −15 a 9, plantas −14 a 17.
+    expect([[-15, 9], [-14, 17], [-0.2, 0.3], [2, 9], [-9, -2]].map((f) => naoConclui({ faixa_ms: f as [number, number] }))).toEqual([true, true, false, false, false]);
+  });
+
   it('engasgos: por troca, com o trabalho que mais pesou, e no ritmo do aparelho', () => {
     const q = (ms: number, trabalho_ms: number, maior: string): QuadroCorrida => ({ ms, trabalho_ms, maior, maior_ms: trabalho_ms });
     const qs = Array.from({ length: 100 }, () => q(16, 5, 'desenho'));
@@ -135,14 +143,16 @@ describe('MAPA DE TESTES: as contas', () => {
       do_pior_ao_melhor: [{ estacao: 'outono', rotulo: 'OUTONO', potencial: potencialDe([9], [20]), cor: 'vermelho', fps: 22.4, fps_1pc: 15, aviso: '3 mil triângulos' }],
       mais_caras: [{ id: 'grama', rotulo: 'grama', ms: 9.5, pct: 30, estacao: 'outono' }],
       calor: { frio: 50, quente: 41, queda_pct: 18 }, energia: { carregando: true },
-      gpu: [{ estacao: 'outono', aviso: 'ela ficou a 5 m do lugar', nao_medidas: ['plantas'] }],
+      gpu: [{ estacao: 'outono', aviso: 'ela ficou a 5 m do lugar', nao_medidas: ['plantas'], resultado: { etapas: [{ id: 'chao', rotulo: 'chão', dif_ms: 1, pct: 2, faixa_ms: [-15, 9] }] } }],
       corrida: { s: 40, aviso: 'parou a 9 m do fim', ...engasgosDaCorrida([{ ms: 90, trabalho_ms: 80, maior: 'grama', maior_ms: 70 }], [0]) },
     } as unknown as ResultadoMapa;
     const t = linhasDoResultado(cheio), tudo = t.flatMap((x) => [x.titulo, ...x.linhas]).join('\n');
     expect(t).toHaveLength(4);
     expect(t[0].cores).toEqual(['vermelho']);
     for (const parte of ['OUTONO: 50 (50) · folga -20%', 'limita: GPU · CPU 9,0 · GPU 20,0 ms · na tela 22 FPS (1% pior 15)', 'cena errada: 3 mil triângulos', 'grama: 9,5 ms (30% do quadro) em OUTONO', '50 → 41 FPS potencial (caiu 18%)', 'carregador',
-      'cena errada em OUTONO: ela ficou a 5 m', 'não deu tempo em OUTONO: plantas', 'parou a 9 m do fim']) expect(tudo).toContain(parte);
+      'cena errada em OUTONO: ela ficou a 5 m', 'não conclusivo em OUTONO: chão', 'não deu tempo em OUTONO: plantas', 'parou a 9 m do fim']) expect(tudo).toContain(parte);
+    const incerta = { ...cheio, do_pior_ao_melhor: [{ ...(cheio.do_pior_ao_melhor as object[])[0], potencial: potencialDe([9], [51.1], { media_ms: 16.6, p95_ms: 16.8 }), cor: 'incerto' }] } as unknown as ResultadoMapa;
+    expect(linhasDoResultado(incerta)[0].linhas[0]).toContain('60 ou mais · MEDIDA INCERTA');
     expect(linhasDoResultado({ ...base, do_pior_ao_melhor: [], mais_caras: [], calor: null, energia: null, corrida: null } as unknown as ResultadoMapa)).toHaveLength(1);
   });
 

@@ -139,7 +139,7 @@ for (const terco of [0, 1, 2]) test(`TESTE DE GPU: o terço ${terco + 1} das eta
     g.testeGpu.iniciar({
       aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0,
       // 2 blocos (referência, etapa) de 1 quadro: o CI desenha ~1–2 s por quadro.
-      intercalado: { blocos: 2, quadros: 1, descartar: 0 },
+      intercalado: { blocos: 2, quadros: 1, descartar: 0 }, rajada: 1,
     }, todas.filter((_, i) => i % 3 === terco));
     return { total: g.testeGpu.teste.progresso.total, todas, etapas: ids() };
   }, terco);
