@@ -13,6 +13,8 @@ export const POUSO = 0.7;
 /** Quanto (m) da margem para dentro ela vai antes de saltar, e quanto antes do ponto da outra margem já é terra para o pouso. */
 export const SAIDA_MARGEM_M = 0.3;
 export const POUSO_MARGEM_M = 0.2;
+/** Até quanto (m) da margem para dentro ela, que alcançou o dedo e passou do ponto, ainda volta à margem para saltar. */
+export const BEIRA_MOLHADA_M = 0.8;
 /** Quanto (m) o traço tem de estar mais perto de um apoio que do outro para ela trocar: o traço que ondula no meio não a faz ir e voltar. */
 export const FOLGA_TROCA_M = 0.3;
 /** Até onde (m) do ponto da margem ela é levada a ele, e de quão perto dele sai o salto. */

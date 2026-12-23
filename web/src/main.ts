@@ -1144,11 +1144,10 @@ function iniciarEnsaio(): void {
     posicao: () => (corpo ? paraCena(corpo.pos) : { x: Number.NaN, z: Number.NaN }),
     porEm: (x, z, yaw) => {
       if (!corpo || !mundo) return;
-      corpo.cancelarRota();
+      corpo.porEm(simDeMundo(x, z));
       corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, mundo, alvos);
       corpo._autoEspera = 1e9;
       corpo.autonomia = 'parado';
-      corpo.pos = simDeMundo(x, z);
       corpo.olhar = v2(0, -1);
       rig.yaw = yaw;
       rig.setHeight(ALTURA_ENSAIO);
@@ -2396,21 +2395,21 @@ function processar(evs: EventoGesto[]): void {
     if (ev.gesto === 'trajetoria') {
       // E1b: cada comando custa sono; apagada, ela ignora.
       if (!sobrevivencia.comando()) {
-        tracoStarted = false;
+        corpo.dedoNoTraco = tracoStarted = false;
         continue;
       }
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
         if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
         const feito = corpo.tracar(pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
-        tracoStarted = false;
+        corpo.dedoNoTraco = tracoStarted = false;
         // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
         if (feito) continue;
         corpo.finalizarRota(alvos);
         // E3b: o instinto pode ignorar o traço que a afasta da comida; a afinidade baixa, largá-lo.
         sobrevivencia.aoTraco('fim', paraCena(pts[pts.length - 1]));
       }
-      tracoStarted = false;
+      corpo.dedoNoTraco = tracoStarted = false;
       continue;
     }
     const pm = pontosMundo(ev.pontos);
@@ -2474,8 +2473,7 @@ function moverPara(pontos: Vec2[]): string {
 /** Põe ela no ponto de mundo (m), sem rota (os botões de TELEPORTE). */
 function porNoPonto(x: number, z: number): void {
   if (!corpo) return;
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(x, z);
+  corpo.porEm(simDeMundo(x, z));
 }
 
 /** B54: ela cabe ali (mundo), no seco, dentro da janela e fora de árvore, pedra e tronco? */
@@ -4790,6 +4788,7 @@ function onUp(e: PointerEvent): void {
 function anularGesto(estado: GestoCancelado | null, ficaRota = false): void {
   if (!estado) return;
   if (corpo) {
+    corpo.dedoNoTraco = false;
     if (estado.desenhando && tracoStarted && !ficaRota) corpo.cancelarRota();
     if (estado.segurando) corpo.cancelarSegurar();
   }

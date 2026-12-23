@@ -214,6 +214,77 @@ describe('PT1: a travessia de pedras', () => {
     }
   }, 30_000);
 
+  it.each(SEMENTES)('semente %i: com o dedo devagar, ou parado um pouco na beira, ela espera na margem e vai pelas pedras', (s) => {
+    const falhas: string[] = [];
+    for (const fase of FASES) for (const [vel, pausa] of [[1, -1], [1.5, -1], [2.5, -1], [2, 0], [2, 0.3], [2, 0.7]]) for (const fora of [1.5, 4]) {
+      const k = cena(s, 0, fase.porte), pts = traco(k, false, fora), c = criatura(fase, pts[0]), passo = distance(pts[0], pts[1]) / PX, eventos: string[] = [], pedras = new Set<number>();
+      let andado = 0.4, espera = pausa < 0 ? 0 : 1.5, n = 0, molhou = false;
+      for (let t = 0; t < 40 && (n < pts.length || c.emRota() || c.noAr()); t += DT) {
+        if (n < pts.length) {
+          if (espera > 0 && andado >= fora + pausa) espera -= DT;
+          else andado += vel * DT;
+          n = Math.min(pts.length, 1 + Math.floor(andado / passo));
+          if (n >= 2) c.tracar(pts.slice(0, n), k.m, c.traco.length === 0 && !c.tracoFeito(), []);
+          if (n === pts.length) c.dedoNoTraco = false;
+        }
+        c.passo(DT, k.m, []);
+        eventos.push(...c.drenarEventos());
+        if (c.noAr()) continue;
+        if (k.pedra(c.pos)) pedras.add(k.pedra(c.pos));
+        // Só o meio do rio: na beira ela pode molhar os pés.
+        molhou ||= k.naAgua(c.pos) && k.entre(c.pos) && !k.pedra(c.pos) && Math.min(...k.t.margens.map(([x, z]) => distance(c.pos, k.em(x, z)))) > PX;
+      }
+      if (molhou || pedras.size !== k.t.pedras.length || eventos.filter((v) => v === 'pulo:auto').length !== 1) falhas.push(`${fase.nome} a ${vel} m/s, pausa ${pausa}, de ${fora}: molhou ${molhou}, pedras ${[...pedras]} ${eventos.join(' ')}`);
+    }
+    expect(falhas).toEqual([]);
+  }, 60_000);
+
+  it('à espera na margem, solto o dedo ela vai até o fim do traço; desfeito o caminho, volta a passear; nada disso gasta o pulo', () => {
+    const k = cena(42, 0), pts = traco(k, false, 1.5, 0, 0.28), fim = pts[pts.length - 1], margem = k.em(...k.t.margens[0]);
+    const esperando = (): Corpo => {
+      const c = criatura(FASES[2], pts[0]);
+      c.tracar(pts, k.m, true, []);
+      for (let t = 0; t < 4; t += DT) c.passo(DT, k.m, []);
+      expect(distance(c.pos, margem)).toBeLessThan(2);
+      expect(c.emRota()).toBe(true);
+      return c;
+    };
+    const solto = esperando();
+    solto.dedoNoTraco = false;
+    expect(andar(k, solto, 5).eventos).not.toContain('pulo:auto');
+    expect(distance(solto.pos, fim)).toBeLessThan(PX);
+    const c = esperando();
+    c.cancelarRota();
+    let longe = 0;
+    for (let t = 0; t < 60; t += DT) { c.passo(DT, k.m, []); longe = Math.max(longe, distance(c.pos, margem)); }
+    expect(longe).toBeGreaterThan(PX);
+    expect(c.drenarEventos()).not.toContain('pulo:auto');
+  });
+
+  it('se a cratera leva uma pedra com ela em cima de outra, a travessia se desfaz e ela segue a nado', () => {
+    for (const s of SEMENTES) {
+      const k = cena(s, 0), c = criatura(FASES[2], v2(0, 0));
+      naPedra(k, c, 1);
+      const resto = k.flora.filter((f) => !(f.passo && Math.hypot(f.ax - k.t.pedras[1].x, f.az - k.t.pedras[1].z) < 0.01)).map((f) => ({ ...f, ponte: undefined }));
+      colisoresDe(k.m).definir('flora', colisoresLocais(marcarPontes(resto, () => false), { x: k.m.origem.x, y: k.m.origem.y }, PX));
+      const v = andar(k, c, 25);
+      expect(v.eventos).not.toContain('pulo:pedra');
+      expect(v.eventos).toContain('ponte:desce');
+      expect(c.emRota(), `${s}`).toBe(false);
+      expect(v.molhou).toBe(true);
+    }
+  });
+
+  it('posta noutro lugar no meio do salto, ela fica lá', () => {
+    const k = cena(42, 0), pts = traco(k, false), c = criatura(FASES[2], pts[0]);
+    c.comandar({ acao: 'mover', pontos: pts }, k.m, []);
+    while (!c.noAr()) c.passo(DT, k.m, []);
+    c.porEm(pts[0]);
+    for (let t = 0; t < 1; t += DT) c.passo(DT, k.m, []);
+    expect(c.noAr()).toBe(false);
+    expect(distance(c.pos, pts[0])).toBeLessThan(PX);
+  });
+
   it('o traço que sai para o lado no meio do rio a leva para a água; o salto não para no ar com um tiro', () => {
     const k = cena(42, 0), c = criatura(FASES[2], v2(0, 0)), [a, b] = k.t.margens, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     naPedra(k, c, 1);

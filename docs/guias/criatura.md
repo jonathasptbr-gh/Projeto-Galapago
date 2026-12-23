@@ -215,6 +215,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas). Se o traço corre junto dele, ela sobe com um pulinho, anda no topo sem contar a água e desce na ponta ou onde o traço sai. O traço que só cruza segue a tabela. Tronco em terra firme não vira ponte.
 - **Em cima da ponte**, o puxão para o meio do tronco é de meio passo por passo, no máximo: nunca desfaz o andar.
 - **Travessia de pedras** ([o dado](agua.md#margem-na-montanha)): ponte de apoios soltos, com a mesma regra de aderir. Entra-se pelas margens, com PULO AUTO ligado e sede para pular (gasta um pulo só). Ela salta de apoio em apoio no alcance do bote da fase: o adulto, do meio da pedra; a bola de pelo, da beira.
+- **Na margem:** com o dedo devagar, ou parado logo depois da beira, ela espera ali o resto do traço (`dedoNoTraco`); solto o dedo, entra na água como sempre.
 - **De pé na pedra:** o traço que acaba no rio a deixa na pedra mais perto, e ali ela não passeia; o que sai para o lado a leva para a água. O bote também pousa na pedra. Fora da travessia, a pedra barra como as outras.
 - **Golpe na travessia:** a derruba na água, para o lado em que bateu (`ponte:cai`); ela segue a nado e só volta às pedras depois de sair em terra. O caçador a alcança ali, ao contrário do tronco.
 - **Batida** num bicho: uma por traço, mesmo que ele ande e o dedo continue na tela.
