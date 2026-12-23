@@ -279,6 +279,8 @@ export interface CoordenadorStreaming extends EstadoStreaming {
   readonly prefetch: ResumoPrefetch | null;
   readonly workerAtivo: boolean;
   readonly workerFalhou: boolean;
+  /** DO1: o corpo foi posto fora da `Mundo` e a janela de lá está sendo preparada. */
+  readonly salto: boolean;
   iniciarPrefetch(): void;
   atualizarPrefetch(): void;
   atualizarJanela(): void;

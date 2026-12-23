@@ -42,9 +42,9 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
   }));
   expect(rotulos).toEqual(['FORMAÇÕES: PROCURANDO…', 'MONTANHA: PROCURANDO…']);
   expect(plano).toBe(false);
-  await expect(page.locator('#testeFormacoes')).toContainText('O CHÃO LEVA', { timeout: 60_000 });
+  await expect(page.locator('#testeFormacoes')).toContainText('CHEGANDO', { timeout: 60_000 });
   expect(plano, 'o plano da montanha chega do Worker').toBe(true);
-  await expect(page.locator('#testePeMontanha')).toContainText('O CHÃO LEVA', { timeout: 60_000 });
+  await expect(page.locator('#testePeMontanha')).toContainText('CHEGANDO', { timeout: 60_000 });
   await expect.poll(async () => {
     const d = await lugar();
     return Math.hypot(d.x - antes.x, d.z - antes.z) > 100 && String(d.origem) !== String(antes.origem);

@@ -131,6 +131,11 @@ export interface MundoMicro {
   /** Profundidade da água no ponto (0 no seco). */
   prof(x: number, z: number): number;
   /**
+   * DO1: o mundo a até `raio` m do ponto já dá para ler sem conta cara? `false` enquanto os rios
+   * dali ainda vêm do Worker: o anel novo espera, e os bichos de antes seguem. Sem ele, dá.
+   */
+  entorno?(x: number, z: number, raio: number): boolean;
+  /**
    * B51: a distância (m) para dentro da lâmina de água VISÍVEL (negativa fora,
    * `-Infinity` longe de toda água fixa). A grade de 1 m de `prof` molha
    * também a faixa da margem coberta pelo capim; sem esta consulta vale `prof`.
@@ -450,6 +455,13 @@ export interface Comido { id: string; esp: EspecieMicro; x: number; z: number; c
 export interface ExtraMicro {
   abalos?: readonly Abalo[];
   vento?: VentoMicro;
+}
+
+/** O que as leituras procuram além da célula do anel (o junco, a lama, a vizinhança da grama), em m. */
+const ALEM_DO_ANEL = 40;
+/** DO1: dá para refazer o anel de `raio` m em volta dela agora (`MundoMicro.entorno`)? */
+export function entornoPronto(m: MundoMicro, j: { x: number; z: number }, raio: number): boolean {
+  return m.entorno?.(j.x, j.z, raio + ALEM_DO_ANEL) ?? true;
 }
 
 /**
@@ -828,7 +840,7 @@ export class Microfauna {
     this.alcanceAlto = j.alcanceAlto ?? Infinity;
     this.chaoDela = m.altura?.(j.x, j.z) ?? 0;
     this.leiturasQueSobram = this.defs.populacao.leituras_por_quadro ?? Infinity;
-    if ((this.refazS -= dt) <= 0) {
+    if ((this.refazS -= dt) <= 0 && entornoPronto(m, j, this.defs.populacao.raio_m + VISTA_LARGA.aMais)) {
       // B51c, B56: no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo
       // por quadro; faltando, o resto no quadro seguinte.
       const P = this.defs.populacao;

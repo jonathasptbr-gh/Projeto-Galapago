@@ -44,7 +44,7 @@ import { fixarTempoDaBeira } from './beira_viva_view';
 import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
-import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';
 import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -123,7 +123,7 @@ import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
 import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
-import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
+import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { temperaturaMedia } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
@@ -244,6 +244,7 @@ import {
 } from './sim/sopro';
 import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO } from './flora_vento';
 import { consultasComSelos } from './sim/agua_editada';
+import { EsperaBacias } from './sim/espera_bacias';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
@@ -1752,8 +1753,11 @@ const aguaMicro = consultasComSelos({
   },
   cheia: () => agua?.sobeCheia ?? 0,
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
+/** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela. */
+const esperaBacias = new EsperaBacias();
 const mundoMicro: MundoMicroView = {
   ...aguaMicro,
+  entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
@@ -2947,9 +2951,9 @@ function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) 
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `${titulo}: ${p.rotulo} · O CHÃO LEVA ALGUNS SEGUNDOS`;
+      b.textContent = `${titulo}: ${p.rotulo} · CHEGANDO`;
     };
-    // É longe (centenas de metros): as janelas no caminho levam segundos, e o rótulo avisa antes.
+    // É longe: a busca do lugar pode segurar o quadro, e o rótulo avisa antes.
     const avisar = (): void => {
       b.textContent = `${titulo}: LEVANDO…`;
       setTimeout(levar, 60);
@@ -3568,6 +3572,7 @@ function criarCoordenador(
     agora: () => performance.now(),
     // L4: o chão que a câmera vê (prioridade, troca e último recurso da fila).
     pegada: () => pegadaDaCamera(),
+    tela: () => TELA_PEGADA,
     gerente: g,
     cena,
     criarPorta: (ouvinte) => {
@@ -3728,6 +3733,8 @@ const DESCIDA_PEGADA = 3;
 const ALTURA_OBJETOS_PEGADA = 15;
 const PLANOS_PEGADA = [0, -DESCIDA_PEGADA, ALTURA_OBJETOS_PEGADA];
 const PEGADA: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
+/** DO1: a pegada sem a margem nem o sol: o que aparece na tela. */
+const TELA_PEGADA: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
 const PONTO_PEGADA = new THREE.Vector3();
 const DIR_PEGADA = new THREE.Vector3();
 const CANTOS_PEGADA: ReadonlyArray<readonly [number, number]> = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -3761,6 +3768,7 @@ function pegadaDaCamera(): Caixa | null {
     }
   }
   if (!Number.isFinite(x0) || !Number.isFinite(z0) || !Number.isFinite(x1) || !Number.isFinite(z1)) return null;
+  TELA_PEGADA.x0 = x0; TELA_PEGADA.z0 = z0; TELA_PEGADA.x1 = x1; TELA_PEGADA.z1 = z1;
   x0 -= MARGEM_PEGADA; z0 -= MARGEM_PEGADA; x1 += MARGEM_PEGADA; z1 += MARGEM_PEGADA;
   // Para o sol: `sunDir` aponta do chão para ele.
   const sol = world.sunDir;
@@ -4378,6 +4386,8 @@ let telaCobrindo = false;
 
 /** Tira a tela de carregamento (desvanece em 0,5 s) e anota quando, para o registro. */
 function tirarTela(): void {
+  // DO1: num salto a tela é a de espera; o laço chama de novo quando ele acaba.
+  if (esperandoSalto) return;
   const el = document.getElementById('loading');
   telaCobrindo = false;
   desempenho.emAbertura = false;
@@ -4460,6 +4470,42 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
 
 /** B52: o início da etapa corrente da fase `agua` (sem closure por quadro). */
 let tEtapaAgua = 0;
+/** DO1: a tela de espera do salto está na frente, e a cena de lá já foi desenhada uma vez atrás dela. */
+let esperandoSalto = false;
+let quadrosDoSalto = 0;
+/**
+ * DO1: um quadro do SALTO (ela foi posta fora da janela): o jogo para atrás da
+ * tela de espera e só a janela de lá anda, no orçamento de sempre. `true`
+ * enquanto espera. A tela sai no 2º quadro depois da troca: o 1º manda tudo à GPU.
+ */
+function quadroDoSalto(): boolean {
+  const tela = document.getElementById('loading');
+  if (!coordenador?.salto || !corpo) {
+    if (esperandoSalto && ++quadrosDoSalto >= 2) {
+      esperandoSalto = false;
+      if (!telaCobrindo) tela?.classList.add('off');
+    }
+    return false;
+  }
+  if (!esperandoSalto) {
+    esperandoSalto = true;
+    if (tela) {
+      tela.textContent = 'indo para lá…';
+      tela.classList.remove('off');
+    }
+  }
+  quadrosDoSalto = 0;
+  posAnterior.x = corpo.pos.x;
+  posAnterior.y = corpo.pos.y;
+  // A câmera já fica lá: a pegada dela diz que chunks a troca precisa montados.
+  const la = localDe(corpo.pos), pref = coordenador.prefetch, y = pref?.mapa && pref.agua ? alturaDoPonto(pref.mapa, la.x, la.y) + 0.55 : rig.focus.y;
+  rig.focusOn(la.x, y, la.y);
+  atualizarJanela();
+  cenaJanela?.processarDescarte(2);
+  atualizarPrefetch();
+  return true;
+}
+
 function etapaAgua(e: number): void {
   const t = performance.now();
   desempenho.etapa(e, t - tEtapaAgua);
@@ -4502,6 +4548,11 @@ function loop(now: number): void {
   last = now;
   if (!mundo || !corpo || !world) {
     pipeline.render(scene, rig.camera);
+    return;
+  }
+
+  if (quadroDoSalto()) {
+    fecharQuadroDetalhado(preparando);
     return;
   }
 
@@ -4583,6 +4634,7 @@ function loop(now: number): void {
   quedaFrutos.quadro(dt, batidaArvore && paraCena(batidaArvore.arvore));
   etapaAgua(E.vida_eventos);
   // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
+  if (!pausa) esperaBacias.quadro(dt);
   if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);
   etapaAgua(E.vida_micro);
   // E3e: o cenário vivo (só visual).
@@ -5506,6 +5558,9 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // L3.5/C11: com o acelerador do tempo o sol anda rápido demais: o mapa é redesenhado todo quadro.
   definirSombraSempreRefeita(() => Math.abs(tempo?.velocidade ?? 1) > 1);
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
+  // DO1: as bacias em volta da 1ª janela (o preparo do boot não as manda; quase sempre já estão aqui), com a tela na frente.
+  const [bx, bz] = gerente.origem;
+  baciasDoRelevo(bx - MARGEM_BACIAS, bz - MARGEM_BACIAS, bx + LARGURA_JANELA + MARGEM_BACIAS, bz + ALTURA_JANELA + MARGEM_BACIAS, gerente.semente);
   prepararMontanha(gerente.semente);
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
