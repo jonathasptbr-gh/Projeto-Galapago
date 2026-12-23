@@ -547,7 +547,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   asas.geometry.setAttribute('asaInfo', asaInfo);
   const DT = D.detalhe;
   comDesenhoDasAsas(asas.material as THREE.MeshLambertMaterial, texturaDeDados(pixelsAtlasAsas(DT.textura_px), 2 * DT.textura_px, DT.textura_px), DT.tinta);
-  const rasteira = instancias(geometriaRasteira(DT.cartao_flor), MAX_PLANTAS, 'cenario-rasteira');
+  // Dos dois lados: a folha de dentro da roseta que se inclina para a câmera mostra o avesso.
+  const rasteira = instancias(geometriaRasteira(DT.cartao_flor), MAX_PLANTAS, 'cenario-rasteira', THREE.DoubleSide);
   rasteira.instanceMatrix.setUsage(THREE.StaticDrawUsage);
   // R11: a altura do topo e o tipo (cabeça/moita) por instância, para o vento.
   const aRasteira = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANTAS * 2), 2);

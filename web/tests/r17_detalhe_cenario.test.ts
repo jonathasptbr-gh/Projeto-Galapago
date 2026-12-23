@@ -124,6 +124,7 @@ describe('R17 — geometria e custo', () => {
       v.sim.refazer(-100, 0, m, dia);
       v.quadro(0.016, jog({ x: -100 }), dia, m, []);
       const ras = cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh, tipo = ras.geometry.getAttribute('aRasteira');
+      expect((ras.material as THREE.Material).side, 'o avesso da folha de pé aparece').toBe(THREE.DoubleSide);
       let folhagens = 0;
       for (let i = 0; i < ras.count; i++) if (tipo.getY(i) === 0) {
         const k = ras.instanceMatrix.array;
