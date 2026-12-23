@@ -57,39 +57,36 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO
 
 ## Montanha
 
-Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/lugares_montanha.ts`, `sim/pedra_malha.ts`
+Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/passagens_montanha.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/rochas_montanha.ts`, `sim/mapa/lugares_montanha.ts`, `sim/pedra_malha.ts`
 
-Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce desligada; trocar recarrega). Desligada, o mundo é bit a bit o de sempre. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
+Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce desligada; trocar recarrega). Desligada, o mundo é bit a bit o de sempre. Ligada, crateras e vida salvas não são lidas, gravadas nem apagadas. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
 
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
-- **Paredões** (`paredaoEm`): degraus de 8 a 16 u, um gigante de ~32 u e o relevo fino da rocha, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`): por isso nenhum degrau ergue nem corta um rio. De 15 a 25% do núcleo passa de 45°.
+- **Paredões** (`paredaoEm`): degraus de 8 a 16 u, dois ou três gigantes de 26 a 34 u em rumos diferentes e o relevo fino, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`). De 15 a 25% do núcleo passa de 45°.
 - **Rampas** (`rampasDoRelevo`): duas faixas serpenteiam da base ao cume com a inclinação do chão inteiro (relevo, maciço e vales) limitada (`RAMPA_MAX`), nos rumos de menor corte, menos água e beira mansa onde cruzam um rio. Por elas se sobe a pé, sem pular.
-- **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale.
+- **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
   - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
-  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano.
-    - A cortina é branca e mais larga que o rio, com um poço ao pé.
+  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano. A cortina é branca e mais larga que o rio, com um poço ao pé.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
-  - Sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
 - **Pedras** (`pedrasDaMontanha`): matacão, bloco e cascalho, feitos em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé.
-- **O que barra:** matacão e bloco no chão; cascalho e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`).
-- **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído.
-  - Embaixo o verde domina; no alto, a pedra; a parede é rocha. Bioma, cor do chão, grama e flora leem daqui.
+- **Volta** (`abrirPassagens`): onde a parede fecharia um patamar maior que o recanto do pulo, o degrau some numa faixa. O plano da montanha (1,5 a 3 s) sai de um Worker próprio logo após o boot e vai às outras threads (`receberFormas`).
+- **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (contrafortes, matacões, fendas a prumo) da rocha em camadas (ressaltos deitados, blocos). Forma, pedra e cor leem a mesma conta.
+- **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume e um ou dois arcos por onde se passa. Saem de uma lista da montanha inteira. A laje rente ao chão e a saliência da parede alta são muitas e saem por célula, com as pedras.
+- **O que barra:** matacão, bloco, pináculo e os dois pés do arco; cascalho, laje, saliência e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`) ou deixaria um canto de chão preso entre a pedra e a queda (`fechaCanto`).
+- **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
-- **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos com sulco, quina e fenda. O shader sabe quanto o ponto é de montanha pela soma dos pesos do vértice (`SOMA_NA_MONTANHA`). A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras).
-- **Queda:** o pulo desce até `REGRA_MONTANHA.puloDesce` e não cai em `recanto` de onde não se volta ([andar no relevo](#andar-no-relevo)).
-- **Saves:** ligada, crateras e vida salvas não são lidas, gravadas nem apagadas; elas são do mundo sem montanha.
-- **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: o pé do paredão gigante, a borda dele, o cume, a rampa, a nascente mais alta, o pé da maior cachoeira e o lago mais alto. Fica longe (centenas de metros): a janela leva segundos para chegar.
+- **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos ou, no granito, em placas claras (`pintarRochas`). Com a altura, chão e pedra clareiam e esfriam. A soma dos pesos do vértice diz quanto o ponto é de montanha (`SOMA_NA_MONTANHA`).
+  - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras).
+- **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: pé e borda do gigante, cume, rampa, água e margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`): cada gigante, um pináculo, um arco, uma laje e uma saliência; na outra volta, outros. Sem o plano do Worker, esperam.
 
 **Armadilhas:**
 
 - Memória por semente usa `chaveDoMundo`, não a semente: com a mesma chave, os mundos com e sem montanha se misturam. O Worker recebe a opção quando nasce.
-- O nível de jogo não conhece a montanha: regra que precise da altura lê `altura_jogo.ts`.
-- `baseJogo` não tem os paredões: conta feita nela (rio, vale) vê a encosta lisa.
+- O nível de jogo não conhece a montanha, e `baseJogo` não tem os paredões: regra que precise da altura lê `altura_jogo.ts`.
 - A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta; o que some perto da água usa `distanciaDaAguaEm` ou `foraDaAguaEm`, que são contínuas.
-- Na crista de fora das bacias do início, o vale de um rio que nasce na montanha pode mudar o chão.
 
 ## Andar no relevo
 

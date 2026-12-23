@@ -21,6 +21,7 @@ import {
   rotuloDoIndice,
 } from './campo';
 import type { ChunkMapa } from './chunk';
+import { formasDaJanela, type FormasDaMontanha } from './formacoes_montanha';
 import { gerarChunk } from './chunk';
 
 const CELULAS_JANELA = LARGURA_JANELA * ALTURA_JANELA;
@@ -48,6 +49,8 @@ export interface MapaGerado extends MapaDados {
    * grama dos chunks (os selos que chegarem depois pedem grama refeita).
    */
   edicoesGrama?: number;
+  /** MA4: o plano da montanha e as formações, na janela que a alcança: feitos no Worker, a thread principal só os recebe (`receberFormas`). */
+  montanha?: FormasDaMontanha;
 }
 
 export interface JanelaGerada {
@@ -219,6 +222,8 @@ export function gerarJanelaComChunks(
     inicio,
     relevo: campoDoJogo(origemX, origemZ, LARGURA_JANELA, ALTURA_JANELA, semente, mem?.campo ?? undefined),
   };
+  const montanha = formasDaJanela(origemX, origemZ, semente);
+  if (montanha) mapa.montanha = montanha;
   if (mem && mapa.relevo) {
     // Uma cópia sem edições (quem recebe o mapa aplica os selos no dele).
     const r = mapa.relevo;

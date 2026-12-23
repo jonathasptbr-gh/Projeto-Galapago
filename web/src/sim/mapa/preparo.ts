@@ -38,6 +38,7 @@ import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type CampoEditavel
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './estatico_janela';
 import { aguaFixaEm } from './relevo';
+
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
 import { moitasDaBeira, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
@@ -255,6 +256,7 @@ export function prepararJanela(
     aplicarEdicoes(mapa.relevo, edicoes);
     mapa.edicoesGrama = edicoes.length;
   }
+
   const tMapa = performance.now();
   let vegetacao: VegetacaoMapa;
   if (par) {

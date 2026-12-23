@@ -49,9 +49,10 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
   };
   // Só as pedras tiram chão de andar; o recanto da regra olha o chão sem elas.
   const semPedra = chao.slice();
-  for (const p of pedrasDaMontanha(x0 + 2, z0 + 2, x0 + 2 * MEIO - 2, z0 + 2 * MEIO - 2, semente, na)) {
-    if (!p.barra) continue;
-    const r = PEDRA * p.escala + CORPO, u = (p.x - x0) * 2, v = (p.z - z0) * 2;
+  const barram = pedrasDaMontanha(x0 + 2, z0 + 2, x0 + 2 * MEIO - 2, z0 + 2 * MEIO - 2, semente, na)
+    .flatMap((p) => (!p.barra ? [] : p.pes ?? [{ x: p.x, z: p.z, raio: PEDRA * p.escala }]));
+  for (const p of barram) {
+    const r = p.raio + CORPO, u = (p.x - x0) * 2, v = (p.z - z0) * 2;
     for (let j = Math.floor(v - 2 * r); j <= v + 2 * r; j++) for (let i = Math.floor(u - 2 * r); i <= u + 2 * r; i++) {
       if (i < 0 || j < 0 || i >= N || j >= N) continue;
       if (Math.hypot(i + 0.67 - u, j + 0.33 - v) < 2 * r) chao[(j * N + i) * 2] = 0;

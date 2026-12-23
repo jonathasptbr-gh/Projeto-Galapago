@@ -32,8 +32,10 @@ import {
   construirMata,
   type MataGerada,
 } from './world_gen';
+import { receberFormas } from './sim/mapa/formacoes_montanha';
 import {
   comBiomasRelevo,
+  pintarRochas,
   geometriaAguaInterior,
   geometriaDaLamina,
   vivaDoChunk,
@@ -1536,6 +1538,10 @@ export async function construirCenaJanela(
     /** L4: nasce com os dados do Worker (padrão: veio o lote da grama). */
     comDados: boolean = loteDado !== null
   ): ChunkCena => {
+    if (mapaJanela.montanha) {
+      receberFormas(mapaJanela.semente, mapaJanela.montanha);
+      pintarRochas(mapaJanela.montanha.plano.divisa);
+    }
     let temDados = comDados;
     const x0 = cx * TAMANHO_CHUNK;
     const z0 = cz * TAMANHO_CHUNK;
