@@ -22,6 +22,11 @@ export const PE_CARTAO = 0.36;
 /** Folga (fração da célula) em volta do desenho: o mip não traz o vizinho. */
 const FOLGA = 0.05;
 
+/** Meia largura da sombra de contato, em meias larguras da pedra. */
+const SOMBRA_PE = 1.12;
+/** O menor tom de uma pedra: abaixo dele é sombra de contato. */
+export const TOM_MINIMO = 0.1;
+
 export interface AtlasPedras { dados: Uint8Array; largura: number; altura: number }
 
 /** Os planos de uma pedra de meia largura ~1: `fina` achata (a lasca). */
@@ -41,13 +46,13 @@ const RECEITA: Record<TipoCartaoPedra, { n: readonly [number, number]; raio: rea
   miudo: { n: [9, 13], raio: [0.045, 0.12], fina: 0.15 },
   cascalho: { n: [5, 8], raio: [0.08, 0.19], fina: 0.2 },
   lasca: { n: [5, 8], raio: [0.09, 0.22], fina: 0.9 },
-  avulsa: { n: [4, 6], raio: [0.05, 0.3], fina: 0.25 },
+  avulsa: { n: [4, 6], raio: [0.05, 0.25], fina: 0.25 },
 };
 
 /**
  * O atlas: uma linha por tipo, uma coluna por desenho. RG a normal no espaço
  * da câmera (x para a direita, y para cima), B o tom (a cor da pedra e o
- * escuro do pé dela), A a cobertura.
+ * escuro do pé dela; 0 é a sombra de contato no chão), A a cobertura.
  */
 export function atlasDasPedras(): AtlasPedras {
   const [cw, ch] = CELULA_CARTAO, tipos = Object.keys(CARTAO_PEDRA) as TipoCartaoPedra[];
@@ -57,12 +62,24 @@ export function atlasDasPedras(): AtlasPedras {
   for (const tipo of tipos) for (let v = 0; v < VARIANTES_CARTAO_PEDRA; v++) {
     const linha = CARTAO_PEDRA[tipo], r = sorteio(0x7a31 + linha * 7919 + v * 104729), rec = RECEITA[tipo];
     const n = rec.n[0] + Math.floor(r() * (rec.n[1] - rec.n[0] + 1));
+    const pes: Array<[V3, number]> = [];
     for (let i = 0; i < n; i++) {
       // A primeira é a maior, no meio; as outras em volta, da maior para a menor.
       const t = i / Math.max(1, n - 1), raio = rec.raio[1] + (rec.raio[0] - rec.raio[1]) * Math.min(1, t * 1.15 * (0.75 + 0.5 * r()));
       const a = r() * Math.PI * 2, d = i ? Math.sqrt(0.12 + 0.88 * r()) : 0.12;
       const centro: V3 = [Math.cos(a) * d * (0.5 - FOLGA - raio), 0, Math.sin(a) * d * 0.3];
       desenhar(centro, raio, r() < rec.fina, 0.35 + 0.65 * r(), r);
+      pes.push([centro, raio]);
+    }
+    for (const [centro, raio] of pes) assentar(centro, raio);
+    /** A sombra de contato: uma elipse no chão em volta do pé, atrás de toda pedra. */
+    function assentar(centro: V3, raio: number): void {
+      const rx = raio * SOMBRA_PE * cw, ry = rx * sen, mx = (centro[0] + 0.5) * cw, my = ch * PE_CARTAO - centro[2] * sen * cw;
+      for (let y = Math.max(2, Math.floor(my - ry)); y <= Math.min(ch - 3, my + ry); y++) for (let x = Math.max(2, Math.floor(mx - rx)); x <= Math.min(cw - 3, mx + rx); x++) {
+        const k = (linha * ch + y) * largura + v * cw + x;
+        if (((x + 0.5 - mx) / rx) ** 2 + ((y + 0.5 - my) / ry) ** 2 > 1 || fundo[k] > -Infinity) continue;
+        dados.set([128, Math.round((cos * 0.5 + 0.5) * 255), 0, 255], k * 4);
+      }
     }
     /** Uma pedra em pixels: os triângulos dela, com profundidade. */
     function desenhar(centro: V3, raio: number, fina: boolean, tom: number, rnd: () => number): void {
@@ -90,7 +107,7 @@ export function atlasDasPedras(): AtlasPedras {
             const h = A[1] + (B[1] - A[1]) * w1 + (C[1] - A[1]) * w2;
             dados[k * 4] = Math.round((nm[0] * 0.5 + 0.5) * 255);
             dados[k * 4 + 1] = Math.round(((nm[1] * cos - nm[2] * sen) * 0.5 + 0.5) * 255);
-            dados[k * 4 + 2] = Math.round(clamp01(face * (0.3 + 0.7 * smoothstep(-0.1, 0.75, h / raio))) * 255);
+            dados[k * 4 + 2] = Math.round(Math.max(TOM_MINIMO, clamp01(face * (0.3 + 0.7 * smoothstep(-0.1, 0.75, h / raio)))) * 255);
             dados[k * 4 + 3] = 255;
           }
         }

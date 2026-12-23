@@ -1373,6 +1373,8 @@ function texturaDoCartao(t: { dados: Uint8Array; lado: number }): THREE.DataText
 export interface MalhasGrama {
   /** Grupo `grama`: um subgrupo por camada e, onde há, a faixa do junco. */
   grupo: THREE.Group;
+  /** MA3b: o chão de pedras do chunk, à parte do grupo da grama. */
+  pedras: THREE.Group | null;
   camadas: CamadasGrama;
   tufos: number;
   cartoes: number;
@@ -2022,9 +2024,9 @@ export function criarSistemaGrama(
     }
     // MA3b: a pedra solta do chão sem gramado.
     const pedras = lote.pedras ? pedrasDaCena().malhas(lote.pedras, origemLote) : null;
-    if (pedras) grupo.add(pedras.grupo);
     return {
       grupo,
+      pedras: pedras?.grupo ?? null,
       camadas,
       tufos: lote.tufos,
       cartoes: lote.cartoes,
