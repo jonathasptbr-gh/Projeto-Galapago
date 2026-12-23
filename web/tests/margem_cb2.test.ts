@@ -3,7 +3,7 @@ import { aguaComBordaEm, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/re
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
-import { campoGramaAlta } from '../src/sim/mapa/grama_alta';
+import { campoGramaAlta, manchaDaCelula, type ManchaAlta } from '../src/sim/mapa/grama_alta';
 import { ALTURA_MAX_INSTANCIA } from '../src/grama_view';
 
 /**
@@ -27,7 +27,7 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
     it(`em ${px},${pz}: a grama rente à água é bem mais alta que no campo, e nada na água`, () => {
       // Altura média (coluna y da matriz) dos fios e cartões por faixa de distância.
       const soma = { perto: 0, meio: 0, longe: 0 }, n = { perto: 0, meio: 0, longe: 0 };
-      let naAgua = 0;
+      let naAgua = 0, maisAlta = 0;
       const alta = campoGramaAlta(S);
       for (const { lote } of gramaDosChunks(chunksEm(px, pz), S)) {
         for (const [m, total] of [[lote.matrizesTufos, lote.tufos], [lote.matrizesCartoes, lote.cartoes]] as const) {
@@ -36,6 +36,7 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
             const d = -aguaComBordaEm(m[o + 12], m[o + 14], S).borda;
             if (d < 0) naAgua++;
             const h = Math.hypot(m[o + 4], m[o + 5], m[o + 6]);
+            maisAlta = Math.max(maisAlta, h);
             const faixa = d < 1 ? 'perto' : d < 2 ? 'meio' : d > 3.5 ? 'longe' : null;
             // O campo comum: os montes e tufos de grama alta (R27, B87) têm teste próprio.
             if (!faixa || (faixa === 'longe' && alta(m[o + 12], m[o + 14]) > 1)) continue;
@@ -51,17 +52,29 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
       expect(perto).toBeGreaterThan(1.6 * longe);
       expect(meio).toBeGreaterThan(1.25 * longe);
       expect(perto).toBeGreaterThan(meio);
+      // A caixa do balde de desenho cobre a instância mais alta.
+      expect(maisAlta).toBeLessThan(ALTURA_MAX_INSTANCIA);
     });
   }
 
-  it('B87: a caixa de desenho da grama cobre o fio mais alto, no monte e na beira, em 5 sementes', () => {
+  it.each([42, 7, 1234, 99, 2024])('B87: a caixa de desenho da grama cobre o fio mais alto do monte (semente %i)', (semente) => {
+    // O monte que mais cresce perto dali, e os chunks em que o miolo dele cai: é onde nasce o fio mais alto.
+    let monte: ManchaAlta | null = null;
+    for (let i = 8; i < 14; i++) for (let k = 12; k < 18; k++) {
+      const m = manchaDaCelula('monte', i, k, semente);
+      if (m && (!monte || m.alto > monte.alto)) monte = m;
+    }
+    const { x, z, raio } = monte!, chunk = (v: number): number => Math.floor(v / TAMANHO_CHUNK), miolo = raio / 2;
+    const chunks: Array<[number, number]> = [];
+    for (let cx = chunk(x - miolo); cx <= chunk(x + miolo); cx++) for (let cz = chunk(z - miolo); cz <= chunk(z + miolo); cz++) chunks.push([cx, cz]);
     let maisAlta = 0;
-    for (const semente of [42, 7, 1234, 99, 2024]) for (const { lote } of gramaDosChunks([...chunksEm(131, 190), ...chunksEm(200, 260)], semente)) {
+    for (const { lote } of gramaDosChunks(chunks, semente)) {
       for (const [m, total] of [[lote.matrizesTufos, lote.tufos], [lote.matrizesCartoes, lote.cartoes]] as const) {
         for (let i = 0; i < total; i++) maisAlta = Math.max(maisAlta, Math.hypot(m[i * 16 + 4], m[i * 16 + 5], m[i * 16 + 6]));
       }
     }
-    expect(maisAlta).toBeGreaterThan(1.8);
+    // Mais alto que qualquer fio da beira (até 1,6 u): o monte foi mesmo medido.
+    expect(maisAlta).toBeGreaterThan(1.6);
     expect(maisAlta).toBeLessThan(ALTURA_MAX_INSTANCIA);
   });
 
