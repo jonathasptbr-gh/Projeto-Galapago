@@ -10,7 +10,7 @@ import folhagemJson from '../../dados/folhagem.json';
 import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import type { ChaoUniforms } from '../src/chao_view';
-import { criarMateriaisFlora } from '../src/flora_detalhada';
+import { copaDaMalha, criarMateriaisFlora } from '../src/flora_detalhada';
 import { FORMAS_FLORA, criarUniformesPassagem } from '../src/flora_vento';
 import { criarMaterialFruto } from '../src/frutos_view';
 import { malhasDaBeira } from '../src/sim/beira_malha';
@@ -36,7 +36,7 @@ function materiais() {
     oclusao: criarOclusao(camera3dJson),
     chao: {} as ChaoUniforms,
     passagem,
-  }, true);
+  });
   return { wind, passagem, m };
 }
 
@@ -77,15 +77,15 @@ describe('L13 — materiais da taboa, samambaia e sub-bosque', () => {
 
   it('as árvores e os frutos não abrem na passagem; desde o V3b leem a brisa da copa (a casca comum não)', () => {
     const { wind, m } = materiais();
-    for (const mat of [m.copa, m.copaPerene!, m.cascaArvore, m.casca, criarMaterialFruto(wind, criarUniformesPassagem())]) {
+    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').estilo, copaDaMalha(m, 'Folhas_Conifera_0').estilo, m.cascaArvore, m.casca, criarMaterialFruto(wind, criarUniformesPassagem())]) {
       expect(compilar(mat).vertexShader).not.toContain('passagemEm');
     }
-    for (const mat of [m.copa, m.copaPerene!, m.cascaArvore, criarMaterialFruto(wind, criarUniformesPassagem())]) {
+    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').estilo, copaDaMalha(m, 'Folhas_Conifera_0').estilo, m.cascaArvore, criarMaterialFruto(wind, criarUniformesPassagem())]) {
       expect(compilar(mat).vertexShader).toContain('dobraDaArvore(');
     }
     expect(compilar(m.casca).vertexShader).not.toContain('ventoPorte');
-    expect(m.copa.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
-    expect(compilar(m.copa).vertexShader).not.toContain('uWindForce');
+    expect(copaDaMalha(m, 'Folhas_Mata_0').estilo.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
+    expect(compilar(copaDaMalha(m, 'Folhas_Mata_0').estilo).vertexShader).not.toContain('uWindForce');
   });
 });
 

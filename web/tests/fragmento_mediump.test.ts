@@ -20,6 +20,7 @@ import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import { criarMateriaisFlora } from '../src/flora_detalhada';
+import { folhagemDaMalha } from '../src/sim/folhas_especie';
 import { criarUniformesPassagem } from '../src/flora_vento';
 import { fragmentoDePrepasseT3 } from '../src/copa_t3_view';
 import {
@@ -40,13 +41,14 @@ function grama(): THREE.Material[] {
 }
 
 function copas() {
-  return criarMateriaisFlora({
+  const { copas } = criarMateriaisFlora({
     wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.4 } },
     folhagem: criarFolhagem(folhagemJson),
     oclusao: criarOclusao(camera3dJson),
     chao: {} as ChaoUniforms,
     passagem: criarUniformesPassagem(),
-  }, true).t3;
+  });
+  return { copa: copas[0].t3, copaSalgueiro: copas[folhagemDaMalha('Folhas_Salgueiro_0').indice].t3 };
 }
 
 /** O chão como em `mundo_chunks`: nuvem, chão, biomas e o mediump por último. */

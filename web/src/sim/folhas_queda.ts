@@ -8,6 +8,8 @@
  * no mundo, e não da ordem da lista (que juntaria todas num canto da janela).
  */
 
+import { FOLHAGENS, folhaQueCai } from './folhas_especie';
+
 /** Uma copa da janela, em coordenadas de mundo. */
 export interface CopaDaFolha {
   x: number;
@@ -17,8 +19,15 @@ export interface CopaDaFolha {
   topo: number;
   /** Altura visível do chão no pé da árvore: ali a folha some. */
   chao: number;
-  /** A árvore não perde a folha (a conífera): cobre da chuva e da neve, mas nada cai dela. */
-  perene?: boolean;
+  /** O porte da árvore (1 = o da espécie). */
+  porte?: number;
+  /** A linha dela na tabela de espécies (`folhas_especie.FOLHAGENS`); da perene nada cai. Sem ela, caduca comum. */
+  folhagem?: number;
+}
+
+/** Quanta folha esta copa solta por ano (0 na perene, 1 na caduca). */
+export function soltaFolha(c: CopaDaFolha): number {
+  return c.folhagem === undefined ? 1 : folhaQueCai(FOLHAGENS[c.folhagem], c.porte);
 }
 
 const chaveDe = (c: CopaDaFolha): string => `${c.x},${c.z}`;
@@ -42,7 +51,7 @@ export function distribuirFolhas(
   antes: readonly CopaDaFolha[] = [],
 ): CopaDaFolha[] {
   const porChave = new Map<string, { copa: CopaDaFolha; sorte: number; faltam: number }>();
-  for (const copa of copas) if (!copa.perene) porChave.set(chaveDe(copa), { copa, sorte: sorteDaArvore(copa), faltam: 0 });
+  for (const copa of copas) if (soltaFolha(copa) > 0) porChave.set(chaveDe(copa), { copa, sorte: sorteDaArvore(copa), faltam: 0 });
   const n = porChave.size;
   if (n === 0) return [];
   const ordem = [...porChave.values()].sort((a, b) => a.sorte - b.sorte || a.copa.x - b.copa.x || a.copa.z - b.copa.z);

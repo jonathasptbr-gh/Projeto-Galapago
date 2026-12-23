@@ -222,7 +222,7 @@ describe('item 3 — material das moitas', () => {
       oclusao: criarOclusao(camera3dJson),
       chao: {} as ChaoUniforms,
       passagem,
-    }, true);
+    });
     const mats = Object.values(m.f2);
     expect(new Set(mats).size).toBe(4);
     for (const [nome, mat] of Object.entries(m.f2)) {

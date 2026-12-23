@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import camera3dJson from '../../dados/camera3d.json';
 import folhagemJson from '../../dados/folhagem.json';
-import { criarFolhagem } from '../src/folhagem_view';
+import { criarFolhagem, folhasDaEspecie } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import type { ChaoUniforms } from '../src/chao_view';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -10,7 +10,8 @@ import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
 import type { Arvore } from '../src/sim/natureza';
 import { construirMata } from '../src/world_gen';
-import { carregarFloraDetalhada, criarSistemaFlora, validarFlora, type FloraAsset } from '../src/flora_detalhada';
+import { FOLHAGENS, folhagemDaMalha } from '../src/sim/folhas_especie';
+import { carregarFloraDetalhada, copaDaMalha, criarSistemaFlora, validarFlora, type FloraAsset } from '../src/flora_detalhada';
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO } from '../src/sim/mapa/preparo';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import {
@@ -349,26 +350,23 @@ describe('flora detalhada — cena three sem WebGL', () => {
     sistema.descartar();
   });
 
-  it.each(['base', 'f1'])('descartar solta todos os materiais do sistema (asset %s)', (qual) => {
+  it('descartar solta todos os materiais do sistema', () => {
     const chao: ChaoUniforms = {
       tSplat: { value: null },
       tDetalhe: { value: null },
       uChaoOrigem: { value: new THREE.Vector2(...MAPA.origem) },
       uChaoTam: { value: new THREE.Vector2(MAPA.largura, MAPA.altura) },
     };
-    // Com a conífera no asset entram também as copas perenes.
-    const asset = qual === 'base' ? ASSET : { meshes: { ...ASSET.meshes, Folhas_Conifera_0: Object.values(ASSET.meshes)[0] } };
-    const sistema = criarSistemaFlora({ asset, wind: vento(), folhagem: criarFolhagem(folhagemJson), oclusao: criarOclusao(camera3dJson), chao });
-    const { f2, copaDeitada, t3, ...soltos } = sistema.materiais;
-    const { u: _u, pre, ...copasT3 } = t3;
+    const sistema = criarSistemaFlora({ asset: ASSET, wind: vento(), folhagem: criarFolhagem(folhagemJson), oclusao: criarOclusao(camera3dJson), chao });
+    const { f2, copas, t3: { pre }, ...soltos } = sistema.materiais;
     const vivos = new Map<string, THREE.Material>();
-    for (const [grupo, lista] of Object.entries({ soltos, f2, copaDeitada, copasT3, pre: Object.fromEntries([...pre.values()].map((m, i) => [i, m])) })) {
+    for (const [grupo, lista] of Object.entries({ soltos, f2, ...Object.fromEntries(copas.map((c, i) => [`copa${i}`, c])), pre: Object.fromEntries([...pre.values()].map((m, i) => [i, m])) })) {
       for (const [nome, m] of Object.entries(lista) as [string, THREE.Material][]) {
         expect(m.isMaterial, `${grupo}.${nome}`).toBe(true);
         vivos.set(`${grupo}.${nome}`, m);
       }
     }
-    expect(vivos.has('soltos.copaPerene')).toBe(qual === 'f1');
+    expect(copas.length).toBe(FOLHAGENS.length);
     for (const [nome, m] of vivos) m.addEventListener('dispose', () => vivos.delete(nome));
     sistema.descartar();
     expect([...vivos.keys()]).toEqual([]);
@@ -394,9 +392,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         if (tipo === 'fruto' || tipo === 'cogumelo') continue; // a camada do item 2/F2
         tipos.add(tipo);
         // Rochas e troncos caídos compartilham a CASCA, sem o cone (B68).
-        const esperado = tipo === 'copa' && inst.name.startsWith('flora:Folhas_Salgueiro_') ? sistema.materiais.copaSalgueiro
-          : tipo === 'copa' && inst.name.startsWith('flora:Folhas_Betula_') ? sistema.materiais.copaBetula
-          : tipo === 'copa' ? sistema.materiais.copa
+        const esperado = tipo === 'copa' ? copaDaMalha(sistema.materiais, inst.name).estilo
           : tipo === 'samambaia' ? sistema.materiais.samambaia
           : tipo === 'sub_bosque' ? sistema.materiais.subBosque
           : tipo === 'beira' ? sistema.materiais.taboa
@@ -404,7 +400,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
           : sistema.materiais.casca;
         expect(inst.material, inst.name).toBe(esperado);
         // B9: a copa caduca sem T3 faz sombra com a queda; o tronco, só com a curva.
-        if (tipo === 'copa') expect(inst.customDepthMaterial, inst.name).toBe(sistema.materiais.sombraCopa);
+        if (tipo === 'copa') expect(inst.customDepthMaterial, inst.name).toBe(copaDaMalha(sistema.materiais, inst.name).sombraEstilo);
         if (tipo === 'tronco') expect(inst.customDepthMaterial, inst.name).toBe(sistema.materiais.sombraArvore);
       }
       expect([...tipos].sort()).toEqual([
@@ -414,8 +410,10 @@ describe('flora detalhada — cena three sem WebGL', () => {
       // Executa os hooks dos materiais de produção sobre o Lambert do three:
       // não simula aplicarOclusao.
       const casca = compilar(sistema.materiais.casca);
+      const { estilo: matCopa, sombraEstilo } = copaDaMalha(sistema.materiais, 'Folhas_Mata_0');
+      const matSalgueiro = copaDaMalha(sistema.materiais, 'Folhas_Salgueiro_0').estilo;
       const tronco = compilar(sistema.materiais.cascaArvore);
-      const copa = compilar(sistema.materiais.copa);
+      const copa = compilar(matCopa);
       const sub = compilar(sistema.materiais.subBosque);
       for (const shader of [tronco, copa]) {
         for (const [nome, uniforme] of Object.entries(oclusao)) {
@@ -446,14 +444,14 @@ describe('flora detalhada — cena three sem WebGL', () => {
         // A copa lê a força pelo campo das árvores (`sim/vento_arvores`), sem o uniforme.
         if (shader === copa) expect(shader.uniforms[f]).toBeUndefined();
         else expect(shader.uniforms[f]).toBe(wind.force);
-        for (const [nome, uniforme] of Object.entries(folhagem)) expect(shader.uniforms[nome]).toBe(uniforme);
+        for (const [nome, uniforme] of Object.entries(shader === copa ? folhasDaEspecie(folhagem, folhagemDaMalha('Folhas_Mata_0')) : folhagem)) expect(shader.uniforms[nome]).toBe(uniforme);
         expect(shader.fragmentShader).toContain('float folhaNeve =');
       }
       expect(copa.vertexShader.indexOf('vOclusaoMundo =')).toBeLessThan(
         copa.vertexShader.indexOf('transformed += dobraCopa'),
       );
       expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj');
-      expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
+      expect(matCopa.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
       // L5: o tronco da árvore é a casca com a curva; a curva entra antes da
       // oclusão e do vento (eles leem o ponto já curvado), e a sombra também curva.
       expect(sistema.materiais.cascaArvore.customProgramCacheKey()).toBe('casca-vento-copa|neve-obj|casca-betula|oclusao-casca|curva-arvore');
@@ -468,8 +466,8 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(casca.vertexShader).not.toContain('aCurva');
       // T2b: a copa do salgueiro é a copa comum mais o pêndulo, que entra
       // depois do balanço rígido e usa os mesmos uniformes do vento.
-      expect(sistema.materiais.copaSalgueiro.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore|pendulo');
-      const salgueiro = compilar(sistema.materiais.copaSalgueiro);
+      expect(matSalgueiro.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore|pendulo');
+      const salgueiro = compilar(matSalgueiro);
       expect(salgueiro.vertexShader).toContain('attribute vec3 aPendulo;');
       expect(salgueiro.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       // B50: a cortina dobra com o galho de onde pende, e o pêndulo soma depois.
@@ -487,13 +485,13 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(sombra.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       expect(sombra.vertexShader).not.toContain('uQueda');
       // B9: a sombra da copa sem T3 some com a mesma queda (`uQueda`, hash da instância) do desenho.
-      const sombraCopa = compilar(sistema.materiais.sombraCopa, THREE.ShaderLib.depth);
+      const sombraCopa = compilar(sombraEstilo, THREE.ShaderLib.depth);
       expect(sombraCopa.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       expect(sombraCopa.vertexShader).toContain('uniform float uQueda;');
-      expect(sombraCopa.vertexShader).toContain('if (hashFolha(instanceMatrix[3].xz) < uQueda) transformed = vec3(0.0);');
-      expect(sombraCopa.vertexShader.indexOf('< uQueda)')).toBeLessThan(sombraCopa.vertexShader.indexOf('#include <project_vertex>'));
-      expect(sombraCopa.uniforms.uQueda).toBe(folhagem.uQueda);
-      expect(sistema.materiais.sombraCopa.customProgramCacheKey()).not.toBe(sistema.materiais.sombraArvore.customProgramCacheKey());
+      expect(sombraCopa.vertexShader).toContain('if (hashFolha(instanceMatrix[3].xz) < quedaDaArvore(uQueda, instanceMatrix)) transformed = vec3(0.0);');
+      expect(sombraCopa.vertexShader.indexOf('< quedaDaArvore(')).toBeLessThan(sombraCopa.vertexShader.indexOf('#include <project_vertex>'));
+      expect(sombraCopa.uniforms.uQueda).toBe(compilar(matCopa).uniforms.uQueda);
+      expect(sombraEstilo.customProgramCacheKey()).not.toBe(sistema.materiais.sombraArvore.customProgramCacheKey());
       expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('planta-sub_bosque|folhagem-f|nervura');
     } finally {
       cena.descartar();

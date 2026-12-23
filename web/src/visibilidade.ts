@@ -48,7 +48,7 @@ export interface ContextoCenso {
 /** As categorias do estudo (a etapa do TESTE DE GPU que as mede entre parênteses no relatório). */
 export const CATEGORIAS = [
   'chao', 'grama-cartao', 'grama-cartao-pre', 'grama-cerda', 'moitas', 'copas', 'copas-pre', 'troncos', 'plantas',
-  'rochas', 'chao-pedras', 'frutos', 'vivos', 'lobo', 'agua', 'agua-extra', 'ceu', 'particulas', 'outros',
+  'rochas', 'chao-pedras', 'folhas-chao', 'frutos', 'vivos', 'lobo', 'agua', 'agua-extra', 'ceu', 'particulas', 'outros',
 ] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
 
@@ -73,6 +73,7 @@ export function categoriaDe(o: THREE.Object3D): Categoria {
   if (n.startsWith('tufos:') || n.startsWith('flores:')) return 'grama-cerda';
   if (n.startsWith('beira:') || n === 'sombra-moita-beira') return 'moitas';
   if (n.startsWith('pedrisco:') || n.startsWith('pedra-chao')) return 'chao-pedras';
+  if (n.startsWith('folhas-chao:')) return 'folhas-chao';
   if (n === 'terreno_gerado' || n === 'relevo') return 'chao';
   if (n === 'lago_rio' || n === 'pocas_relevo') return 'agua';
   // Desenhos por cima da lâmina: a faixa do junco (B40) e os bichos da água.

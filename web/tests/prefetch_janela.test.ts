@@ -292,14 +292,22 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     // de grama (3 camadas, 3 cortes, yMin, yMax, desde a N3b a camada da
     // beira: matrizes, tons e cortes, desde a L2.1 a extensão real e o
     // retângulo dos trechos, e desde a R5b o nível da água do junco, e desde
-    // o B40 a faixa do junco na água, só no chunk que a tem); depois as
+    // o B40 a faixa do junco na água, só no chunk que a tem; e os 4 das
+    // folhas no chão (R32), onde há árvore que as perde); depois as
     // margens d'água e os chunks do mapa. Cada buffer uma vez só (a
     // transferência recusa repetidos).
     expect(buffers).not.toContain(dados.mapa.pesos.buffer);
     expect(buffers).not.toContain(dados.mapa.relevo!.base.buffer);
     const daGrama = dados.gramaChunks.flatMap((g) => buffersDoLote(g.lote));
     expect(daGrama.length).toBeGreaterThanOrEqual(25 * 14);
-    expect(daGrama.length).toBeLessThanOrEqual(25 * 15);
+    const comFolhas = dados.gramaChunks.filter((g) => g.lote.folhas);
+    expect(comFolhas.length).toBeGreaterThan(0);
+    for (const g of comFolhas) {
+      const { matrizes, dados: porCartao, cortes, alturas } = g.lote.folhas!;
+      expect(buffersDoLote(g.lote)).toEqual(expect.arrayContaining([matrizes, porCartao, cortes, alturas].map((a) => a.buffer)));
+      for (const a of [matrizes, porCartao, cortes, alturas]) expect(daGrama).toContain(a.buffer);
+    }
+    expect(daGrama.length).toBeLessThanOrEqual(25 * 15 + 4 * comFolhas.length);
     const inicioGrama = buffers.indexOf(daGrama[0]);
     expect(inicioGrama).toBeGreaterThanOrEqual(0);
     expect(buffers.slice(inicioGrama, inicioGrama + daGrama.length)).toEqual(daGrama);

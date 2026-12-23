@@ -266,7 +266,7 @@ export function prepararJanela(
     removerArvoresDasCrateras(vegetacao, crateras(edicoes));
   }
   const tVegetacao = performance.now();
-  const floraDaGrama = { vegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO };
+  const floraDaGrama = { vegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO, densidadeArvores: DENSIDADE_ARVORES_JOGO };
   const gramaChunks = opcoes.semGrama ? [] : opcoes.gramaPorChunk
     ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo, opcoes.estiloGrama, floraDaGrama)[0])
     : gramaDosChunks(chunks, semente, memo, mapa.relevo, opcoes.estiloGrama, floraDaGrama);

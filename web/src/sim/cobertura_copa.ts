@@ -14,6 +14,8 @@ export interface CopaCobertura {
   x: number;
   z: number;
   raio: number;
+  /** R35: quanto ela tapa agora (a folha que ainda tem); 1 sem o campo. */
+  tapa?: number;
 }
 
 /** 1 = debaixo da copa; 0 = céu aberto (a conta de referência, em toda a lista). */
@@ -21,7 +23,7 @@ export function coberturaDeCopa(lista: readonly CopaCobertura[], x: number, z: n
   let copa = 0;
   for (const a of lista) {
     const d = Math.hypot(x - a.x, z - a.z);
-    if (d < a.raio) copa = Math.max(copa, 1 - d / a.raio);
+    if (d < a.raio) copa = Math.max(copa, (1 - d / a.raio) * (a.tapa ?? 1));
   }
   return copa;
 }
@@ -62,6 +64,11 @@ export class GradeCopas {
         c.push(a);
       }
     }
+  }
+
+  /** O `tapa` das copas mudou: a próxima consulta refaz a conta. */
+  esquecer(): void {
+    this.fx = this.fz = Number.NaN;
   }
 
   /** O mesmo número de `coberturaDeCopa(lista, x, z)`. */

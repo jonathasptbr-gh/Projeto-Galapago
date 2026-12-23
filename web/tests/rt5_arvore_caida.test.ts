@@ -232,7 +232,7 @@ describe('RT5b — o abrigo é do tamanho da copa que se vê', () => {
       }
       for (const c of de(true)) {
         const lado = c.copa!.b * 0.6, p = [c.copa!.x - c.copa!.dz * lado, c.copa!.z + c.copa!.dx * lado] as const;
-        expect(abrigoDeCaidas([c], ...p)).toBeGreaterThan(0.9);
+        expect(abrigoDeCaidas([c], ...p, 0.4)).toBeGreaterThan(0.9);
       }
       for (const c of de(false)) expect(c.copa!.b / c.copa!.a).toBeCloseTo(COPA_CAIDA.meiaLargura / COPA_CAIDA.meioComprimento, 6);
       expect(de(true).length).toBeGreaterThan(0);
@@ -320,6 +320,20 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
       [12, 13, 14].map((k) => l.matrizesTufos[i * 16 + k].toFixed(2)).join()).sort();
     expect(so.tufos).toBe(doWorker.tufos);
     expect(chaves(so)).toEqual(chaves(doWorker));
+  });
+
+  it('R32: nenhuma folha seca fica no ar sobre a cova, onde antes dela havia', () => {
+    let antes = 0;
+    for (const j of JANELAS) {
+      const { tira } = gramaDasRecentes(recentes(j).lista);
+      const naCova = (nova: boolean): number => janela(j, nova).gramaChunks.reduce((n, { lote: { folhas: l } }) => {
+        for (let i = 0; l && i < l.matrizes.length; i += 16) if (tira(l.matrizes[i + 12], l.matrizes[i + 14], 0.3)) n++;
+        return n;
+      }, 0);
+      antes += naCova(false);
+      expect(naCova(true)).toBe(0);
+    }
+    expect(antes).toBeGreaterThan(0);
   });
 
   it.each([...JANELAS, [1, 176, -96] as const])('semente %i, janela %i,%i: nenhuma planta de pé na cova', (...j) => {

@@ -38,6 +38,7 @@ import {
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
 import type { ParamsEstiloGrama } from './grama_estilo';
+import type { LoteFolhas } from './mapa/folhas_chao';
 import type { TufoSolto } from './arvore_deitada';
 import type { LotePedras } from './mapa/chao_pedras';
 
@@ -141,6 +142,8 @@ export interface LoteGrama {
   beira: number;
   /** MA3b: a pedra solta do chão da montanha (`sim/mapa/chao_pedras`). Ausente fora dela. */
   pedras?: LotePedras;
+  /** R32: as folhas que caem no chunk no outono (`sim/mapa/folhas_chao`). Ausente sem árvore que as perca. */
+  folhas?: LoteFolhas;
   baldes: BaldesGrama;
   /**
    * L2.3: o estilo estático por instância (`sim/grama_estilo`), 2 números

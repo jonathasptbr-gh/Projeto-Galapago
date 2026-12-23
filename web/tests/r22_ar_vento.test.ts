@@ -7,8 +7,11 @@ import {
 import { ArVentoView, paletaLinear } from '../src/ar_vento_view';
 import { TIPO_FOLHA_SOPRO, VentoVisivel, type AmostraChao, type VentoDoQuadro } from '../src/sim/vento_visivel';
 import type { CopaDaFolha } from '../src/sim/folhas_queda';
+import { folhagemDaMalha } from '../src/sim/folhas_especie';
 import particulas from '../../dados/particulas.json';
 import superficie from '../../dados/superficie.json';
+
+const CONIFERA = folhagemDaMalha('Folhas_Conifera_0').indice;
 
 const FOLHAS = paletaLinear(particulas.folhas.cores);
 const GRAMAS = superficie.visual.grama.cores;
@@ -21,7 +24,7 @@ const campo = (): AmostraChao => CAMPO;
 const plano = (): number => 0;
 /** Uma mata de `n` árvores iguais em volta de (x, z). */
 const mata = (n: number, x = 0, z = 0, o: Partial<CopaDaFolha> = {}): CopaDaFolha[] =>
-  Array.from({ length: n }, (_v, i) => ({ x: x + Math.cos(i * 2.4) * Math.sqrt(i + 1), z: z + Math.sin(i * 2.4) * Math.sqrt(i + 1), raio: 2, topo: 5, chao: 0, perene: false, ...o }));
+  Array.from({ length: n }, (_v, i) => ({ x: x + Math.cos(i * 2.4) * Math.sqrt(i + 1), z: z + Math.sin(i * 2.4) * Math.sqrt(i + 1), raio: 2, topo: 5, chao: 0, ...o }));
 const quadro = (o: Partial<QuadroSoltas>): QuadroSoltas => ({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: CALMO, intensidade: 0.5, posicaoEstacao: 2, copas: [], ...o });
 function rodar(s: SoltasNoVento, segundos: number, o: Partial<QuadroSoltas>, ver?: () => void, chao: LeChao = campo): SoltasNoVento {
   const q = quadro(o);
@@ -120,7 +123,7 @@ describe('R22 — o anel do pulo leva a mesma folha e a mesma grama', () => {
     };
     const larga = { raio: 12 };
     expect(peca([])).toEqual({ grama: true, verde: true });
-    expect(peca(mata(1, 0, 0, { ...larga, perene: true }))).toEqual({ grama: true, verde: true });
+    expect(peca(mata(1, 0, 0, { ...larga, folhagem: CONIFERA }))).toEqual({ grama: true, verde: true });
     expect(peca(mata(1, 0, 0, larga))).toEqual({ grama: false, verde: false });
   });
 });
@@ -140,7 +143,7 @@ describe('R22 — folhas pelas árvores em volta', () => {
     expect(vinte / dez).toBeGreaterThan(1.7);
     expect(vinte / dez).toBeLessThan(2.3);
     expect(media([])).toBe(0);
-    expect(media(mata(20, 0, 0, { perene: true }))).toBe(0);
+    expect(media(mata(20, 0, 0, { folhagem: CONIFERA }))).toBe(0);
     expect(media(mata(20), { intensidade: 0 })).toBe(0);
     // Longe do foco não conta.
     expect(media(mata(20, 60, 0))).toBe(0);

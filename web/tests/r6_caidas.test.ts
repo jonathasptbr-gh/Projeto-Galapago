@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { nomeDaRecenteInteira } from '../src/sim/arvore_deitada';
+import { FOLHAGENS, coberturaDaFolha } from '../src/sim/folhas_especie';
 import { chunksDaJanela, prepararJanela, type FloraChunk } from '../src/sim/mapa/preparo';
 import { resumoDaFlora } from '../src/sim/flora_plano';
 import { montarFloraBase } from '../src/flora_detalhada';
@@ -161,6 +163,8 @@ describe('R6 — as raízes: restos mais grossos, inteiras mais longas e numeros
   });
 });
 
+/** As copas cheias. */
+const VERAO = 0.4;
 /** Uma caída de teste: tronco em +X de (0, 0) a (4, 0), raio 0,15, o chão em y = 0. */
 function forma(tipo: 'recente' | 'antiga'): FormaCaida {
   return formasDeCaidas([{
@@ -184,11 +188,25 @@ describe('R6 — para que serve', () => {
 
   it('abrigo: debaixo da copa da recente (1 no meio, ≥ 0,5 em boa parte); encostada no tronco; longe, nada', () => {
     const r = forma('recente'), a = forma('antiga');
-    expect(abrigoDeCaidas([r], r.copa!.x, r.copa!.z)).toBe(1);
-    expect(abrigoDeCaidas([r], r.copa!.x + 0.8, r.copa!.z + 0.6)).toBeGreaterThanOrEqual(0.5);
-    expect(abrigoDeCaidas([a], 2, a.raio + 0.2)).toBeCloseTo(ENCOSTA.valor, 5);
-    expect(abrigoDeCaidas([a], 2, a.raio + 0.2)).toBeGreaterThanOrEqual(0.5);
-    expect(abrigoDeCaidas([a, r], 2, 5)).toBe(0);
+    expect(abrigoDeCaidas([r], r.copa!.x, r.copa!.z, VERAO)).toBe(1);
+    expect(abrigoDeCaidas([r], r.copa!.x + 0.8, r.copa!.z + 0.6, VERAO)).toBeGreaterThanOrEqual(0.5);
+    expect(abrigoDeCaidas([a], 2, a.raio + 0.2, VERAO)).toBeCloseTo(ENCOSTA.valor, 5);
+    expect(abrigoDeCaidas([a], 2, a.raio + 0.2, VERAO)).toBeGreaterThanOrEqual(0.5);
+    expect(abrigoDeCaidas([a, r], 2, 5, VERAO)).toBe(0);
+  });
+
+  it('abrigo no inverno: a copa deitada tapa pela folha da espécie, como a de pé; o tronco não muda', () => {
+    const INVERNO = 0.875;
+    for (const g of FOLHAGENS) {
+      const malha = nomeDaRecenteInteira(`Folhas_${g.especie[0].toUpperCase()}${g.especie.slice(1)}_${g.variante}`);
+      const r = formasDeCaidas([{ tipo: 'tronco_caido', malha, x: 0, y: 0, z: 0, giro: 0, escala: [1, 1, 1], caida: 'recente' }])[0];
+      expect(r.copa!.folhagem, malha).toBe(g);
+      const meio = (ano: number): number => abrigoDeCaidas([r], r.copa!.x, r.copa!.z + 0.7, ano);
+      expect(meio(INVERNO) / meio(VERAO), g.nome).toBeCloseTo(coberturaDaFolha(g, 1.1, INVERNO), 5);
+      expect(meio(VERAO)).toBeGreaterThan(0.9);
+    }
+    const a = forma('antiga');
+    expect(abrigoDeCaidas([a], 2, a.raio + 0.2, INVERNO)).toBeCloseTo(ENCOSTA.valor, 5);
   });
 
   it('ponte: sobre a água ou a vala ela anda no topo do tronco; no chão plano, não', () => {
@@ -222,7 +240,7 @@ describe('R6 — para que serve', () => {
     expect(caidaMaisPerto([a, r], 30, 0, 'antiga')).toBe(a);
     expect(caidaMaisPerto([a], 0, 0, 'recente')).toBeNull();
     const p = pontoDeVista(a);
-    expect(abrigoDeCaidas([a], p.x, p.z)).toBe(0);
+    expect(abrigoDeCaidas([a], p.x, p.z, VERAO)).toBe(0);
     expect(Math.hypot(p.x - 2.15, p.z)).toBeLessThan(2);
   });
 });

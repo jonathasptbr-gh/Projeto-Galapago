@@ -70,7 +70,7 @@ Só os modelos: o jogo ainda não as planta nem baixa. Pôr no mapa por faixa é
 - A conífera do jogo é outra silhueta (cone largo). Se ela sai ou fica ao lado do abeto é decisão do GL3.
 - O pacote fica fora de `web/public` porque o service worker pré-carrega o que há lá, menos o que está em `SOB_DEMANDA`.
 - O atlas é próprio: as dez células das frias não cabem no do jogo (8 × 8). No GL3 vai o atlas próprio, ou o do jogo cresce uma linha.
-- O material perene é escolhido pelo nome `Folhas_Conifera_`: o GL3 tem de estender, senão abeto e pinheiro perdem a folha no outono.
+- A folha no ano vem de `folhagens` em `dados/flora_especies.json`, pelo nome da malha: o GL3 tem de dar uma linha a cada espécie, senão abeto e pinheiro perdem a folha como o carvalho.
 
 ## Armadilhas: apagar o que a copa esconde
 

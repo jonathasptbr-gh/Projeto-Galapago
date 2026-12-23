@@ -138,14 +138,33 @@ Arquivos: `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_view.ts`
 
 ## Folhagem na estação e no tempo
 
-Arquivos: `sim/folhagem.ts`, `folhagem_view.ts`
+Arquivos: `sim/folhagem.ts`, `sim/folhas_especie.ts`, `folhagem_view.ts`
 
 Dados: `folhagem.json`
 
-- **Cor:** `paletaDoAno` mistura as estações na mesma virada do chão; cada árvore puxa para uma de duas cores.
-- **Queda:** as folhas brotam no começo da primavera e caem ao longo do outono, aos poucos (`desfolhaGradual`).
+- **Cor:** `paletaDoAno` mistura as estações na mesma virada do chão; cada árvore puxa para uma de duas cores, as da espécie dela.
+- **Queda:** as folhas brotam no começo da primavera e caem ao longo do outono, aos poucos (`desfolhaGradual`); o salgueiro é o último.
+- **Por espécie** (`folhagens` de [`flora_especies.json`](../../dados/flora_especies.json), uma linha por variante da malha): a **perene** (conífera, azinheira) fica verde e escurece no inverno; a **semiperene** (alfeneiro, carvalho-cerquinho) perde metade.
+- **A caduca** fica nua, mas a faia e o carvalho-roble novos seguram parte da folha, seca.
+- **Quem lê a mesma linha:** a copa em pé, a caída (sempre adulta), a sombra, a folha no ar e o abrigo (`coberturaDaFolha`: a copa nua tapa metade); a neve do chão ainda conta a copa cheia.
+- **Na BAIXA**, cuja copa cai inteira ou não cai, a semiperene fica cheia. O botão **FOLHA NO INVERNO** volta à regra de antes, abrigo inclusive.
+- **Fontes:** folha seca retida em faia e carvalho novos ([Clemson](https://hgic.clemson.edu/winter-leaf-marcescence/)), alfeneiro semiperene ([Virginia Tech](https://dendro.cnre.vt.edu/dendrology/syllabus/factsheet.cfm?ID=1053)), azinheira perene ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC4885944)), salgueiro por último ([NC State](https://plants.ces.ncsu.edu/plants/salix-babylonica/common-name/weeping-willow)). As cores da macieira e da pereira e a metade do cerquinho são escolha de desenho.
 - **Neve na copa** acumula e derrete em tempo de jogo; a chuva não a lava.
 - **Folha molhada** escurece e brilha em segundos reais, e o brilho segue a [luz do céu](#céu-e-luz).
+
+## Folhas no chão
+
+Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, `sim/mapa/folhas_chao.ts`, `sim/mapa/cartao_deitado.ts`
+
+- **O que é:** cartões com um punhado de folhas secas, deitados na encosta por cima da grama, que continua inteira embaixo.
+- **Onde:** debaixo da copa que perde a folha e até 1,75 raio dela (`ALCANCE`); nada na água, na cratera, na cova da árvore caída nem na encosta íngreme.
+- **Cratera:** a árvore que ela levou não solta mais; o chunk vizinho já na tela só a perde quando é refeito.
+- **Sorteio:** a célula de mundo sorteia os seus cartões, com a cor e a forma da espécie (`folhagens`).
+- **Quando:** `folhasNoChao` põe os cartões na ordem da queda da copa, apodrece-os no inverno e os some até o começo da primavera. Fora da época não há malha desenhada.
+- **O que a move:** o vento a arrasta e levanta, menos molhada, podre ou com neve; o animal a afasta com a mesma passagem e a mesma pegada da grama. A neve cobre e o fogo queima.
+- **Custo:** viaja no lote da grama do Worker e usa os uniforms dela; não projeta sombra. Um chunk são até duas malhas (`TRECHOS_FOLHAS`), e só as já caídas são desenhadas.
+- **Outro cartão sobre o chão** usa `malhaDeCartoes` e `matrizDeitada`, com o seu material.
+- **Conferir:** ⚙ › TESTES DA VERSÃO › **FOLHAS NO CHÃO**; no TESTE DE GPU, a etapa `folhas-chao`, que a etapa `grama` também soma. O chão segue sempre a regra por espécie, mesmo com FOLHA NO INVERNO na antiga.
 
 ## Partículas
 
@@ -157,8 +176,9 @@ Andam em tempo real: não aceleram com o relógio.
 
 - **Chuva e neve** ocupam uma caixa em volta do foco que se repete no shader. A quantidade cresce com a intensidade até `max`; na tempestade o pingo também alonga e cai mais rápido.
 - **Pingo:** fita virada para a câmera, com largura em px de CSS. Linha de 1 px some na tela densa do celular.
-- **Copa** (`GradeCopas`): com o foco da câmera sob uma copa, a chuva e a neve da tela inteira rareiam. Não há abrigo por árvore.
-- **Folhas** (`intensidadesDe`; o voo é do [vento visível](#vento-visível)): muitas no outono, pétalas na primavera, poucas no verão, nenhuma no inverno. A copa rala solta menos e a nua, nada; a cor vira com a da copa. O vento engrossa a queda. Da conífera não cai folha (`folhaPerene`), mas ela abriga.
+- **Copa** (`GradeCopas`): com o foco da câmera sob uma copa, a chuva e a neve da tela inteira rareiam, menos sob a copa que perdeu a folha (`coberturaEm`; `mataEm` ignora a folha). Não há abrigo por árvore.
+- **Folhas** (`intensidadesDe`; o voo é do [vento visível](#vento-visível)): muitas no outono, pétalas na primavera, poucas no verão, nenhuma no inverno. A copa rala solta menos e a nua, nada; a cor vira com a da copa e, no outono, é a da espécie. O vento engrossa a queda.
+- **Quem solta folha** (`soltaFolha`): da perene não cai folha e da semiperene cai menos.
 - **Modo:** vem do [perfil](render.md#qualidade-e-modo), sem botão. ALTA e MÉDIA desenham tudo (`ligado`); BAIXA, a fração `escala_baixa` (`reduzido`). O ajuste automático por FPS existe na classe e nenhum perfil o usa.
 
 **Armadilhas:**
@@ -284,7 +304,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 - **Vapor** (`VeusDoVento`): poucas fitas largas, em metros, desfiadas por um ruído no fragmento, que correm no rumo do vento, acompanham o relevo, alargam e somem. Uma fração (`veus.fina`) sai como traço marcado.
   - Nada de través, nem na água: linha a favor e crista de través juntas liam como espinha de peixe.
 - **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar no ponto (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
-  - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com conífera ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
+  - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
   - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor da grama da estação (`superficie.json`).
 - **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
 - **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
