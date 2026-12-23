@@ -25,11 +25,18 @@ function noAr(s: number): { beiras: number; altas: number } {
 }
 
 describe('B60: MARGEM FIRME', () => {
-  it.each([42, 6, 7, 2, 9, 14])('semente %i: menos de 1 em mil da beira dos rios tem a água acima da terra', (s) => {
+  // Sem e com a opção, cada medida num caso: as duas juntas passam do limite de tempo no CI.
+  const semOpcao = new Map<number, ReturnType<typeof noAr>>();
+  it.each([42, 6, 7, 2, 9, 14])('semente %i: sem a opção, há beira de rio com a água acima da terra', (s) => {
     const antes = noAr(s);
+    semOpcao.set(s, antes);
+    expect(antes.altas).toBeGreaterThan(3);
+  });
+
+  it.each([42, 6, 7, 2, 9, 14])('semente %i: menos de 1 em mil da beira dos rios tem a água acima da terra', (s) => {
+    const antes = semOpcao.get(s) ?? noAr(s);
     MARGEM_FIRME.ligada = true;
     const depois = noAr(s);
-    expect(antes.altas).toBeGreaterThan(3);
     // A água é a mesma: só a terra sobe.
     expect(depois.beiras).toBe(antes.beiras);
     expect(depois.altas / depois.beiras).toBeLessThan(0.001);
@@ -133,7 +140,7 @@ describe('B60: MARGEM FIRME', () => {
     }
   });
 
-  it('a montanha não muda, e a malha do chunk é a da altura', () => {
+  it('a montanha não muda', () => {
     MONTANHA.ligada = true;
     const s = 42, m = primeiraMontanha(s), h = (): number[] => Array.from({ length: 3000 }, (_, k) => {
       const r = 350 * Math.sqrt(k / 3000), a = k * 2.4;
@@ -142,8 +149,11 @@ describe('B60: MARGEM FIRME', () => {
     const antes = h();
     MARGEM_FIRME.ligada = true;
     expect(h()).toEqual(antes);
-    MONTANHA.ligada = false;
-    const p = lugarDaLamina(s, { x: 0, z: 0 })!, cx = Math.floor(p.x / TAMANHO_CHUNK), cz = Math.floor(p.z / TAMANHO_CHUNK), c = gerarChunkRelevo(cx, cz, s);
+  });
+
+  it('a malha do chunk é a da altura', () => {
+    MARGEM_FIRME.ligada = true;
+    const s = 42, p = lugarDaLamina(s, { x: 0, z: 0 })!, cx = Math.floor(p.x / TAMANHO_CHUNK), cz = Math.floor(p.z / TAMANHO_CHUNK), c = gerarChunkRelevo(cx, cz, s);
     for (let j = 0; j <= TAMANHO_CHUNK; j++) for (let i = 0; i <= TAMANHO_CHUNK; i++) {
       const x = cx * TAMANHO_CHUNK + i, z = cz * TAMANHO_CHUNK + j;
       expect(alturaEm(c.campo, x, z)).toBeCloseTo(alturaProcedural(x, z, s), 4);
