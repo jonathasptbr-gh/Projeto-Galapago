@@ -96,7 +96,7 @@ import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lo
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
-import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
+import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
@@ -2124,13 +2124,13 @@ function profundidadeAguaDela(x: number, z: number): number {
  * A consulta única de abrigo para esconder-se (E4b-2: o caçador só a vê de
  * perto; E3d: a microfauna não se assusta): a copa ou a caída (`abrigoEm`),
  * o arbusto e a moita (R14: o abrigo vem da planta, não do desenho da
- * sombra; `sim/mapa/mancha_contato`), menos os que o fogo levou, e o junco da
- * água (B40).
+ * sombra; `sim/mapa/mancha_contato`) e o junco da água (B40), menos os que o
+ * fogo levou.
  */
 function abrigoParaEsconder(x: number, z: number): boolean {
   if (abrigoEm(x, z) >= 0.5) return true;
   if (abrigoDePlantasDePe(cenaJanela?.abrigosPlantas() ?? [], fogo, x, z) >= 0.5) return true;
-  return !!mundoMicro.junco(x, z, 1.2);
+  return !!juncoDePe(mundoMicro.junco(x, z, 1.2), fogo);
 }
 
 /** As plantas de abrigo que o fogo não levou (os botões LEVAR A UMA MOITA). */
