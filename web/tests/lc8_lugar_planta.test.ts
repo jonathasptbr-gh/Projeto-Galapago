@@ -55,8 +55,8 @@ describe('LC8: o lugar que cada planta aceita', () => {
     expect(quantoServe('azevinho', serra)).toBe(0);
   });
 
-  it('a que entra serve ali e, se a que saiu escondia, esconde também', () => {
-    for (const [s] of JANELAS) for (let i = 0; i < 60; i++) {
+  it.each(JANELAS.map(([s]) => s))('semente %i: a que entra serve ali e, se a que saiu escondia, esconde também', (s) => {
+    for (let i = 0; i < 60; i++) {
       const e = certaDali(i * 13, i * 7 - 900, campo, s, true)!;
       expect(ABRIGA[e.chave]).toBe(true);
       expect(quantoServe(e.chave, campo)).toBeGreaterThanOrEqual(0.5);

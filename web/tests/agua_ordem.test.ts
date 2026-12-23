@@ -39,13 +39,27 @@ describe('esquecerBacias', () => {
 });
 
 describe('água igual com cache frio, quente e em qualquer ordem', () => {
-  it.each([42, 7, 2024])('semente %i', (s) => {
-    const pontos: Array<[number, number]> = [];
-    for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
-    esquecerBacias();
-    const frio = pontos.map(([x, z]) => valores(x, z, s));
-    const quente = pontos.map(([x, z]) => valores(x, z, s));
+  const pontos: Array<[number, number]> = [];
+  for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
+  /** A resposta fria de cada semente, uma vez para os dois casos dela (a conta é cara: em dois casos, longe do limite de tempo). */
+  const frios = new Map<number, number[][]>();
+  const frioDe = (s: number): number[][] => {
+    let f = frios.get(s);
+    if (!f) {
+      esquecerBacias();
+      f = pontos.map(([x, z]) => valores(x, z, s));
+      frios.set(s, f);
+    }
+    return f;
+  };
+
+  it.each([42, 7, 2024])('semente %i: quente', (s) => {
+    const frio = frioDe(s), quente = pontos.map(([x, z]) => valores(x, z, s));
     expect(quente).toEqual(frio);
+  });
+
+  it.each([42, 7, 2024])('semente %i: fria e embaralhada', (s) => {
+    const frio = frioDe(s);
     // Embaralhada e de novo fria: cada rio é revisitado por outro caminho.
     const rng = new Rng(s);
     const ordem = pontos.map((_, i) => i);
