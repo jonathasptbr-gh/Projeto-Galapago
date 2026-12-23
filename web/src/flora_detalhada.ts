@@ -605,13 +605,6 @@ export interface SistemaFlora {
   descartar(): void;
 }
 
-/**
- * Materiais da cena antiga, na mesma ordem de patches do construtor dela
- * (removido com o mundo antigo em 2026-12-02): vento → neve (casca) /
- * folhagem (folhas) → oclusão por último. Só a copa e o tronco em pé recebem
- * oclusão (pedido do operador: arbusto, sub-bosque, capim e grama não entram;
- * pedra, tronco caído, galho e raiz também não, em qualquer altitude — B68).
- */
 /** MA4c: o material da rocha grande: parado no vento, com a neve por cima da pintura (na âncora de cor, o último remendo roda primeiro). */
 export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao']): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -621,6 +614,13 @@ export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao']): THREE.Me
   return mat;
 }
 
+/**
+ * Materiais da cena antiga, na mesma ordem de patches do construtor dela
+ * (removido com o mundo antigo em 2026-12-02): vento → neve (casca) /
+ * folhagem (folhas) → oclusão por último. Só a copa e o tronco em pé recebem
+ * oclusão (pedido do operador: arbusto, sub-bosque, capim e grama não entram;
+ * pedra, tronco caído, galho e raiz também não, em qualquer altitude — B68).
+ */
 export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, previewF1 = false): MateriaisFlora {
   // L13: os uniformes da passada, da brisa e do vento forte (os da grama).
   // V3b: as copas, os troncos das árvores e os frutos também leem a brisa e o
