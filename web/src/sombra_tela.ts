@@ -435,10 +435,12 @@ export function vestirProfundidade(malha: THREE.Mesh): void {
 
 /** O gerente dos blocos de sombra (`sombra_blocos.criarBlocosDaSombra`). */
 export interface BlocosDaSombra {
+  /** Onde moram as malhas dos blocos: visível só entre `ativar` e `terminar`. */
+  readonly grupo?: THREE.Object3D;
   /** Começo da volta pela cena (antes do corte). */
   comecar(): void;
-  /** Malha instanciada que projeta sombra, sob o chunk do bloco `bloco` (antes do corte). */
-  candidata(malha: THREE.InstancedMesh, bloco: string): void;
+  /** Malha que projeta sombra, sob o chunk do bloco `bloco` (antes do corte). */
+  candidata(malha: THREE.Mesh, bloco: string): void;
   /** Depois do corte: liga os blocos que valem; os originais trocados vão para `desligados`. */
   ativar(desligados: THREE.Object3D[]): void;
   /** Depois do passe: apaga os blocos e refaz, com orçamento, os que mudaram. */
@@ -623,7 +625,48 @@ function separarDinamico(raiz: THREE.Object3D, corte: Corte | null): void {
 }
 
 /**
- * Uma volta pela cena antes do passe: a variante de profundidade de cada malha
+ * DO1: quem projeta sombra neste passe, na ordem da cena, por UMA volta na
+ * árvore. Conferir, cortar, enfileirar e assinar usam esta lista: a cena não
+ * muda dentro do passe (só o `castShadow`, que o corte liga e desliga).
+ */
+const lista = {
+  objetos: [] as THREE.Object3D[],
+  /** O bloco de cada um (`userData.blocoSombra` do chunk). */
+  blocos: [] as (string | undefined)[],
+  /** O índice do ancestral mais perto que também projeta (−1: nenhum). */
+  pais: [] as number[],
+  /** Em cada índice de `objetos`: raiz de um ramo dinâmico (entra uma vez, sem descer). */
+  dinamicos: [] as boolean[],
+};
+function esvaziarLista(): void {
+  lista.objetos.length = lista.blocos.length = lista.pais.length = lista.dinamicos.length = 0;
+}
+function listar(no: THREE.Object3D, bloco: string | undefined, pai: number): void {
+  if (!no.visible) return;
+  const dinamico = ehDinamico(no), b = (no.userData.blocoSombra as string | undefined) ?? bloco;
+  if (dinamico || projeta(no)) {
+    const i = lista.objetos.push(no) - 1;
+    lista.blocos.push(b);
+    lista.pais.push(pai);
+    lista.dinamicos.push(dinamico);
+    if (dinamico) return;
+    pai = i;
+  }
+  const filhos = no.children;
+  for (let i = 0; i < filhos.length; i++) listar(filhos[i], b, pai);
+}
+
+/** A volta do corte pela `lista` deste passe. Sem `corte.dinamicos`, os ramos dinâmicos vão com os outros. */
+function marcarLista(corte: Corte, comprimento: number, cortar: boolean): void {
+  for (let i = 0; i < lista.objetos.length; i++) {
+    const no = lista.objetos[i];
+    if (lista.dinamicos[i]) marcarForaDaTela(no, corte, comprimento, cortar, lista.blocos[i]);
+    else marcarUm(no, corte, comprimento, cortar, lista.blocos[i]);
+  }
+}
+
+/**
+ * Uma volta por um ramo antes do passe: a variante de profundidade de cada malha
  * que projeta sombra e, com `cortar`, o corte do que não alcança a tela.
  */
 function marcarForaDaTela(no: THREE.Object3D, corte: Corte, comprimento: number, cortar: boolean, bloco: string | undefined): void {
@@ -633,13 +676,17 @@ function marcarForaDaTela(no: THREE.Object3D, corte: Corte, comprimento: number,
     separarDinamico(no, corte);
     return;
   }
-  const malha = no as THREE.Mesh;
   const b = (no.userData.blocoSombra as string | undefined) ?? bloco;
+  marcarUm(no, corte, comprimento, cortar, b);
+  const filhos = no.children;
+  for (let i = 0; i < filhos.length; i++) marcarForaDaTela(filhos[i], corte, comprimento, cortar, b);
+}
+
+function marcarUm(no: THREE.Object3D, corte: Corte, comprimento: number, cortar: boolean, b: string | undefined): void {
+  const malha = no as THREE.Mesh;
   if (malha.isMesh && malha.castShadow) {
     vestirProfundidade(malha);
-    if (b !== undefined && corte.blocos !== null && (malha as THREE.InstancedMesh).isInstancedMesh) {
-      corte.blocos.candidata(malha as THREE.InstancedMesh, b);
-    }
+    if (b !== undefined && corte.blocos !== null) corte.blocos.candidata(malha, b);
   }
   if (cortar && malha.isMesh && malha.castShadow) {
     const a = corte.porRetangulo ? cortavel(malha) : alcanca(malha, _frustum, _dir, corte.yChao, comprimento, corte.folga);
@@ -650,8 +697,6 @@ function marcarForaDaTela(no: THREE.Object3D, corte: Corte, comprimento: number,
     } else if (a === 1 && corte.mantidos !== null) corte.mantidos.push(malha);
   } else if (corte.medirTopo && projeta(no)) somarTopo(corte, no, -1);
   if (corte.assinatura !== null && projeta(no)) corte.assinatura.malha(malha);
-  const filhos = no.children;
-  for (let i = 0; i < filhos.length; i++) marcarForaDaTela(filhos[i], corte, comprimento, cortar, b);
 }
 
 /** O que o envoltório precisa saber de fora (o `Pipeline`). */
@@ -756,13 +801,6 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     m.geometry = g;
   };
   /**
-   * O desenho do three com as gêmeas. Lote 6 (`OTIM.sombraIndexada`): cada
-   * malha que vai ao passe com material de profundidade já compilado desenha a
-   * gêmea indexada da geometria dela (`sombra_indexada`); depois a original volta.
-   * AC15 (fixa desde o RT2): a copa T3 desenha antes a forma simplificada
-   * (`copa_sombra_simples`), e a gêmea indexada sai dela.
-   */
-  /**
    * DO1: o passe recebe quem projeta numa lista só, em ordem de material de
    * profundidade. Na ordem da cena (chunk a chunk) quase toda chamada trocava
    * de material; o mapa guarda a menor profundidade e não depende da ordem.
@@ -782,10 +820,29 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const filhos = o.children;
     for (let i = 0; i < filhos.length; i++) enfileirar(filhos[i], dentro || entra);
   };
+  /**
+   * O desenho do three com as gêmeas. Lote 6 (`OTIM.sombraIndexada`): cada
+   * malha que vai ao passe com material de profundidade já compilado desenha a
+   * gêmea indexada da geometria dela (`sombra_indexada`); depois a original volta.
+   * AC15 (fixa desde o RT2): a copa T3 desenha antes a forma simplificada
+   * (`copa_sombra_simples`), e a gêmea indexada sai dela.
+   */
   const originalComGemeas = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
     simples = 0;
     _fila.length = 0;
-    enfileirar(cena, false);
+    const { objetos, pais } = lista;
+    for (let i = 0; i < objetos.length; i++) {
+      const o = objetos[i];
+      let p = pais[i];
+      while (p >= 0 && !objetos[p].castShadow) p = pais[p];
+      if (lista.dinamicos[i]) enfileirar(o, p >= 0);
+      else if (o.castShadow) {
+        trocarGemea(o);
+        if (p < 0) _fila.push(o);
+      }
+    }
+    // Os blocos só ficam visíveis agora, depois da volta pela cena.
+    if (corte.blocos?.grupo) enfileirar(corte.blocos.grupo, false);
     _fila.sort((a, b) => materialNoPasse(a) - materialNoPasse(b));
     cenaDaFila.layers.mask = cena.layers.mask;
     estadoSombraSimples.trocadas = simples;
@@ -1072,14 +1129,14 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * redesenho (`alcanca` na região do cache), escrevendo na assinatura quem vai
    * ao mapa; junta os dinâmicos e os topos.
    */
-  const conferirCena = (no: THREE.Object3D): void => {
-    if (!no.visible) return;
-    if (ehDinamico(no)) {
-      _dinamicos.push(no);
-      separarDinamico(no, null);
-      return;
-    }
-    if (projeta(no)) {
+  const conferirCena = (): void => {
+    for (let i = 0; i < lista.objetos.length; i++) {
+      const no = lista.objetos[i];
+      if (lista.dinamicos[i]) {
+        _dinamicos.push(no);
+        separarDinamico(no, null);
+        continue;
+      }
       const malha = no as THREE.Mesh;
       if (malha.isMesh) vestirProfundidade(malha);
       const a = naRegiao(malha);
@@ -1089,16 +1146,13 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       const comCaixa = a !== -1 && (a === 1 || topo > conf.topoTodos) && caixaDaMalha(malha);
       if (comCaixa) topo = Math.min(topo, _caixaMalha.max.y + 2);
       if (topo > conf.topoTodos) conf.topoTodos = topo;
-      if (a !== 0) {
-        cache.assinatura.malha(malha);
-        let h = comCaixa ? alturaSobreOChao(_caixaMalha, topo, cache.dir, conf.yRef, conf.chao) : topo - conf.yRef;
-        // DO1: a caixa do chunk na encosta mede a encosta inteira; só quem passaria do maior de agora é medido por pedaço.
-        if (comCaixa && conf.grade !== null && h > conf.hMapa) h = alturaDaMalha(malha, conf.grade, cache.dir, h);
-        if (!(h <= conf.hMapa)) conf.hMapa = h;
-      }
+      if (a === 0) continue;
+      cache.assinatura.malha(malha);
+      let h = comCaixa ? alturaSobreOChao(_caixaMalha, topo, cache.dir, conf.yRef, conf.chao) : topo - conf.yRef;
+      // DO1: a caixa do chunk na encosta mede a encosta inteira; só quem passaria do maior de agora é medido por pedaço.
+      if (comCaixa && conf.grade !== null && h > conf.hMapa) h = alturaDaMalha(malha, conf.grade, cache.dir, h);
+      if (!(h <= conf.hMapa)) conf.hMapa = h;
     }
-    const filhos = no.children;
-    for (let i = 0; i < filhos.length; i++) conferirCena(filhos[i]);
   };
 
   /** C4: algum objeto avisado pelos produtores cai na região do cache? */
@@ -1198,7 +1252,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     conf.grade = fonteChao?.()?.grade ?? null;
     comecarAlturas();
     cache.assinatura.comecar();
-    conferirCena(cenaAtual!);
+    conferirCena();
     if (cache.assinatura.terminar()) return 'cena';
     let topoDin = -Infinity;
     if (_dinamicos.length !== 0) {
@@ -1373,7 +1427,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     corte.topo = -Infinity;
     corte.mantidos = corte.medirTopo && OTIM.corteNaTesoura ? _mantidos : null;
     _mantidos.length = 0;
-    marcarForaDaTela(cena, corte, comprimento, true, undefined);
+    marcarLista(corte, comprimento, true);
     cache.assinatura.terminar();
     // L5: o retângulo vale para os quadros do cache: a folga da região dele.
     // Os dinâmicos (o lobo) entram depois, no mesmo mapa: o topo conta com eles.
@@ -1434,7 +1488,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       cache.camMundo.copy(sol.shadow.camera.matrixWorld);
       conf.yRef = Number.isFinite(corte.yChao) ? corte.yChao : chaoMaisBaixo();
       conf.chao = fonteChao?.()?.caixas ?? null;
-      assinarRegiao(cena);
+      assinarRegiao();
     }
     estadoCacheSombra.dinamicos = _dinamicos.length;
     if (_dinamicos.length !== 0) {
@@ -1545,10 +1599,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * volta da conferência), sem comparar: depois do redesenho e das faixas.
    * Os dinâmicos e os topos da conferência deste quadro ficam como estavam.
    */
-  const assinarRegiao = (cena: THREE.Object3D): void => {
+  const assinarRegiao = (): void => {
     const nd = _dinamicos.length, topo = conf.topoTodos, h = conf.hMapa;
     cache.assinatura.comecar();
-    conferirCena(cena);
+    conferirCena();
     cache.assinatura.terminar();
     _dinamicos.length = nd;
     conf.topoTodos = topo;
@@ -1587,7 +1641,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     _mantidos.length = 0;
     _dinFaixas.length = 0;
     try {
-      marcarForaDaTela(cena, corte, 0, true, undefined);
+      marcarLista(corte, 0, true);
       const base = corte.desligados.length;
       baseDoMapaGuardado();
       naPoseDoCache(sol, () => {
@@ -1652,7 +1706,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       const g = cache.regiao;
       g[0] = _cobre[0]; g[1] = _cobre[1]; g[2] = _cobre[2]; g[3] = _cobre[3];
       estadoCacheSombra.regiao = copiarRet(_regiaoEstado, g);
-      assinarRegiao(cena);
+      assinarRegiao();
       _faixas.length = 0;
     }
     abrirPasse(sol);
@@ -1745,6 +1799,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     // Lote 12: o mapa em 16 bits (chave `sombraD16`), feito antes do three.
     prepararMapa(sol);
+    listar(cena, undefined, -1);
     // L3.4: a câmera da sombra presa à grade de texels (chave `encaixeTexel`).
     encaixarSombraNoTexel(sol.shadow);
     let cortar = corteLigado;
@@ -1807,7 +1862,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     corte.topo = -Infinity;
     corte.mantidos = corte.medirTopo && OTIM.corteNaTesoura ? _mantidos : null;
     _mantidos.length = 0;
-    marcarForaDaTela(cena, corte, comprimento, cortar, undefined);
+    marcarLista(corte, comprimento, cortar);
     const tesoura = corte.medirTopo ? tesouraDaVista(camera, sol, corte.yChao, corte.topo + MARGEM, 0) : null;
     // L5b: o que fica inteiro fora do retângulo sai do passe (antes dos blocos, que contam os cortados).
     ultimoCorteSombra.pelaTesoura = tesoura !== null && corte.mantidos !== null ? cortarPelaTesoura(sol, tesoura, _mantidos) : 0;
@@ -1829,7 +1884,13 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   };
   envolverPasseDeSombra(renderer, (doThree) => {
     original = doThree;
-    return passe;
+    return (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
+      try {
+        passe(luzes, cena, camera);
+      } finally {
+        esvaziarLista();
+      }
+    };
   });
   // O mapa guardado e a reserva do remendo voltam vazios (e a reserva, sem `initRenderTarget`).
   aoVoltarContexto(renderer, () => {

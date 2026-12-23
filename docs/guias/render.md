@@ -108,7 +108,7 @@ Fora do menu: só o código, os testes e a URL escolhem. `?estilo2=xbr|pintura|n
 
 ## Sombra do sol
 
-Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
+Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
 O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os cortes tiram o que ninguém lê.
 
@@ -125,8 +125,8 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
   - Com o mapa preso ao mundo esse corte não vale, porque a vista vai andar: só a tesoura corta.
   - O rastro para no chão mais baixo que a vista enxerga (`rastroAteOChao`); com sol rasante ou fora do chão montado, vai até o fundo da câmera da sombra.
 - **Tesoura** (`tesouraSombra`, `corteNaTesoura`): o passe limpa o mapa inteiro e desenha só no retângulo que a vista pode ler; a malha inteira fora dele sai.
-- **Blocos** (`blocosSombra`): cada 2×2 chunks tem, por malha de flora, uma malha só de sombra, usada quando as chamadas poupadas pagam os triângulos a mais. O bloco que muda se remonta aos pedaços depois do passe (`ORCAMENTO_MS`) e só entra completo.
-- **Gêmea indexada** (`sombraIndexada`): a flora vem em triângulos soltos; no passe entra uma cópia com índice, só com os atributos que o programa lê. A lista do passe vai em ordem de material de profundidade.
+- **Blocos** (`blocosSombra`): cada 2×2 chunks tem, por malha de flora, pedra do chão, terreno e moita da beira ([`sombra_juntas.ts`](../../web/src/sombra_juntas.ts)), uma só de sombra, usada quando as chamadas poupadas pagam os triângulos a mais. O que muda se remonta depois do passe (`ORCAMENTO_MS`).
+- **Gêmea indexada** (`sombraIndexada`): a flora vem em triângulos soltos; no passe entra uma cópia com índice, só com os atributos que o programa lê. O passe lê a cena uma vez (`lista`) e desenha em ordem de material.
 - **Copa simples** ([`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)): um cartão de ramo em cada `RAMOS_POR_CARTAO`, maior e puxado para o centro, com o mesmo recorte do atlas. Miolo e cortinas do salgueiro ficam inteiros. Fixa e aprovada: a sombra continua rendada.
 - Com sol ou sombra em intensidade 0 e os feixes sem ler o mapa, o passe inteiro é pulado.
 - Quantas amostras cada material lê está em `sombra_amostras.ts`: a grama lê uma (o comparador já filtra 2×2); o resto, as 5 do PCF.

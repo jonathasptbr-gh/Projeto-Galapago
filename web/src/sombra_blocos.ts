@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ehInstancia } from './sombra_indexada';
+import { criarJuntas, juntavel, type EstadoJuntas } from './sombra_juntas';
 import type { BlocosDaSombra } from './sombra_tela';
 
 /**
@@ -130,6 +131,8 @@ interface Registro {
 
 /** Contadores (`__GALAPAGO__.blocosSombra`). */
 export interface EstadoBlocosSombra {
+  /** DO1: o chão e a sombra das moitas, que não são instâncias (`sombra_juntas`). */
+  juntas: EstadoJuntas;
   /** Blocos montados agora. */
   blocos: number;
   /** No último passe: blocos desenhados e originais que eles substituíram. */
@@ -195,6 +198,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
   grupo.visible = false;
   grupo.matrixAutoUpdate = false;
   grupo.updateMatrix();
+  const juntas = criarJuntas(grupo, (vivos, aMais) => usarBloco(vivos, aMais, trisPorChamada));
   const porChave = new Map<string, Registro>();
   const porMalha = new WeakMap<THREE.InstancedMesh, Registro>();
   const ativos: Registro[] = [];
@@ -202,6 +206,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
   const ligados: THREE.InstancedMesh[] = [];
   let passe = 0;
   const estado: EstadoBlocosSombra = {
+    juntas: juntas.estado,
     blocos: 0, ligados: 0, trocados: 0, trisAMais: 0, naoConferem: 0, sozinhos: 0, caros: 0, pendentes: 0, refeitos: 0, sincronias: 0,
     montando: 0, passos: 0, copiadas: 0, instancias: 0, bytes: 0, msRefazer: 0, msRefazerMax: 0, msPassoMax: 0,
   };
@@ -555,11 +560,17 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     grupo,
     estado,
     comecar(): void {
+      juntas.comecar();
       passe++;
       ativos.length = 0;
     },
-    candidata(malha: THREE.InstancedMesh, bloco: string): void {
-      if (!malha.name.startsWith('flora:')) return;
+    candidata(qualquer: THREE.Mesh, bloco: string): void {
+      const malha = qualquer as THREE.InstancedMesh;
+      if (!malha.isInstancedMesh) {
+        if (juntavel(malha)) juntas.candidata(malha, bloco);
+        return;
+      }
+      if (!malha.name.startsWith('flora:') && malha.name !== 'pedra-chao') return;
       let r = porMalha.get(malha);
       if (!r || r.morto) {
         r = registro(`${bloco}|${String(malha.userData.malha ?? malha.name)}`);
@@ -615,7 +626,8 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
         }
         ligar(r, desligados);
       }
-      if (ligados.length > 0) grupo.visible = true;
+      const comJunta = juntas.ativar(desligados);
+      if (ligados.length > 0 || comJunta) grupo.visible = true;
     },
     terminar(): void {
       for (const m of ligados) m.castShadow = false;
@@ -657,9 +669,11 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
         estado.msRefazerMax = Math.max(estado.msRefazerMax, estado.msRefazer);
         estado.passos += passos;
       }
+      juntas.terminar(() => passos++ === 0 || agora() - t0 < orcamento);
       estado.pendentes = pendentes.size;
     },
     descartar(): void {
+      juntas.descartar();
       for (const r of porChave.values()) {
         soltarRegistro(r);
         r.morto = true;
