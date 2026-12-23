@@ -11,7 +11,7 @@ import {
 } from './frutos_view';
 import { arvoreBatida, arvoresNaRajada, receitaDoBalanco } from './sim/derrubar';
 import { E3C, FRUTOS_TESTE } from './sim/frutos';
-import { MESMA_ARVORE_M, SOPRO_VELOCIDADE, SOPRO_VIDA } from './sim/sopro';
+import { MESMA_ARVORE_M, SOPRO_VIDA, frenteDoSopro } from './sim/sopro';
 
 type Ponto = { x: number; z: number };
 
@@ -40,7 +40,7 @@ export function criarQuedaDeFrutos(o: {
       if (fracao === null) return;
       if (rajada) {
         rajada.idade += Math.max(0, dt);
-        const alcance = rajada.idade * SOPRO_VELOCIDADE;
+        const alcance = frenteDoSopro(rajada.idade);
         const meio = { x: (rajada.a.x + rajada.b.x) / 2, z: (rajada.a.z + rajada.b.z) / 2 };
         const meiaLinha = Math.hypot(rajada.b.x - rajada.a.x, rajada.b.z - rajada.a.z) / 2;
         const perto = arvoresDeFrutoPerto(meio.x, meio.z, meiaLinha + E3C.raio_sopro_m);

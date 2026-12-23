@@ -18,7 +18,7 @@
  * Números: `dados/vento_visivel.json` (`veus`, `soltas`).
  */
 import { Rng, clamp, clamp01, smoothstep } from './rng';
-import { SOPRO_VELOCIDADE, soproEm } from './sopro';
+import { soproEm, velocidadeDoSopro } from './sopro';
 import { rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
 import { corDaFolha, ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
@@ -42,7 +42,8 @@ export function arEm(v: VentoDoQuadro, x: number, z: number): { x: number; z: nu
   const rajada = rajadaEm(v.bandas, x, z);
   const vel = l > 1e-6 ? (S.fundo_ms * Math.max(0, v.base) + S.rajada_ms * rajada) / l : 0;
   const s = soproEm(v.sopro, x, z);
-  return { x: v.dirX * vel + s.x * SOPRO_VELOCIDADE, z: v.dirZ * vel + s.z * SOPRO_VELOCIDADE, rajada };
+  const f = velocidadeDoSopro(v.sopro[4]);
+  return { x: v.dirX * vel + s.x * f, z: v.dirZ * vel + s.z * f, rajada };
 }
 
 // --- véus -------------------------------------------------------------------
