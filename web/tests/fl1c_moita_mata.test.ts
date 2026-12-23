@@ -53,8 +53,9 @@ const biomaDe = (mapa: MapaGerado, x: number, z: number) => mapa.biomas?.[Math.f
 afterEach(() => definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO));
 
 describe('FL1c: o 1× é o chão de antes', () => {
-  it('no 1× não há moita da mata, e o chunk tem só as moitas da beira', () => {
-    for (const [s, x, z] of JANELAS) expect(moitas(s, x, z, 1)).toEqual([]);
+  it.each(JANELAS)('semente %i (%i, %i): no 1× não há moita da mata', (s, x, z) => expect(moitas(s, x, z, 1)).toEqual([]));
+
+  it('no 1× o chunk tem só as moitas da beira', () => {
     expect(moitasDaMata(0, 0, 200, 200, 42, () => -10, 0)).toEqual([]);
     definirFatorChaoMata(1);
     for (const [cx, cz] of [[6, 9], [8, 11], [10, 6]]) {

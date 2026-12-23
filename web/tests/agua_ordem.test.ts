@@ -44,10 +44,10 @@ describe.each([42, 7, 2024])('água igual com cache frio, quente e em qualquer o
   for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
   const frio: number[][] = [];
 
-  it.each([0, 1])('a frio, metade %i: todo ponto dá números', (metade) => {
-    if (metade === 0) esquecerBacias();
-    for (const [x, z] of pontos.slice(metade * 5000, (metade + 1) * 5000)) frio.push(valores(x, z, s));
-    expect(frio).toHaveLength((metade + 1) * 5000);
+  it.each([0, 1, 2, 3])('a frio, quarto %i: todo ponto dá números', (quarto) => {
+    if (quarto === 0) esquecerBacias();
+    for (const [x, z] of pontos.slice(quarto * 2500, (quarto + 1) * 2500)) frio.push(valores(x, z, s));
+    expect(frio).toHaveLength((quarto + 1) * 2500);
     // Longe da água a borda é infinita.
     expect(frio.flat().some(Number.isNaN)).toBe(false);
   });
