@@ -121,6 +121,42 @@ describe('AC12 — vento visível', () => {
     expect(seco[TIPO_FOLHA] + seco[TIPO_GOTA]).toBe(0);
   });
 
+  it('a poeira do sopro sai para fora na velocidade da frente e perde o embalo; a da rajada não', () => {
+    const seco = chao({ terra: 1 }), pos = new Float32Array(MAX_PARTICULAS * 3), cor = new Float32Array(MAX_PARTICULAS * 4), tam = new Float32Array(MAX_PARTICULAS);
+    /** Por poeira: a velocidade horizontal ao nascer e ~0,6 s depois, e quanto ela andou para fora da origem. */
+    const rodar = (v: (t: number) => VentoDoQuadro): { v0: number; v1: number; fora: number; quando: number }[] => {
+      const s = new VentoVisivel(5), rastro: { x: number; z: number }[][] = [], quando: number[] = [];
+      for (let i = 0; i < 150; i++) {
+        s.atualizar(quadro(i < 100 ? v(i / 60) : vento(0)), () => seco);
+        s.preencherParticulas(pos, cor, tam);
+        for (let k = 0; k < MAX_PARTICULAS; k++) if (s.tipoDaParticula(k) === TIPO_POEIRA) {
+          if (!rastro[k]) quando[k] = i / 60;
+          (rastro[k] ??= []).push({ x: pos[k * 3], z: pos[k * 3 + 2] });
+        }
+      }
+      const vel = (l: { x: number; z: number }[], i: number): number => Math.hypot(l[i + 1].x - l[i].x, l[i + 1].z - l[i].z) * 60;
+      return Object.entries(rastro).filter(([, l]) => l.length > 42).map(([k, l]) => ({
+        v0: vel(l, 0), v1: vel(l, 36), fora: Math.hypot(l[36].x, l[36].z) - Math.hypot(l[0].x, l[0].z), quando: quando[+k],
+      }));
+    };
+    const media = (l: number[]): number => l.reduce((a, b) => a + b, 0) / l.length;
+    const sopro = rodar((t) => {
+      const d = new Float32Array(8);
+      dadosDoSopro(d, { x: 0, y: 0 }, { x: 0, y: 0 }, t, 2.2);
+      return vento(0, 0, d);
+    });
+    expect(sopro.length).toBeGreaterThan(10);
+    for (const p of sopro) {
+      expect(p.v1).toBeLessThan(0.3 * p.v0);
+      expect(p.fora).toBeGreaterThan(0);
+    }
+    const cedo = sopro.filter((p) => p.quando < 0.3).map((p) => p.v0), tarde = sopro.filter((p) => p.quando > 0.7).map((p) => p.v0);
+    expect(media(cedo)).toBeGreaterThan(1.5 * media(tarde));
+    const rajada = rodar(() => vento(1.5, 2));
+    expect(rajada.length).toBeGreaterThan(10);
+    for (const p of rajada) expect(p.v1).toBeCloseTo(p.v0, 1);
+  });
+
   it('a cor da folha segue a estação: verde no verão, alaranjada no outono', () => {
     for (const k of [0.1, 0.5, 0.9]) {
       const verao = corDaFolha(1, k);

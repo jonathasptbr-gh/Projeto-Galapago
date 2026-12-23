@@ -14,7 +14,7 @@ import type { LoteFolhas } from './mapa/folhas_chao';
 import { hash2 } from './mapa/ruido';
 import { TELEPORTE } from './pedras_soltas';
 import { Rng, clamp01, distAoSegmento, naFaixa, smoothstep } from './rng';
-import { SOPRO_ALCANCE, SOPRO_VELOCIDADE } from './sopro';
+import { SOPRO_ALCANCE, frenteDoSopro } from './sopro';
 import { rajadaEm } from './vento_porte';
 import type { VentoDoQuadro } from './vento_visivel';
 
@@ -144,7 +144,7 @@ export class FolhasSoltas {
   /** O sopro do pulo: a frente da onda passa uma vez por cada folha. */
   private soprar(p: PassoDasFolhas, v: VentoDoQuadro, mundo: MundoDasFolhas): void {
     const s = v.sopro, ax = s[0], az = s[1], bx = s[2], bz = s[3], idade = s[4], forca = s[5];
-    const frente = forca > 0 ? Math.min(SOPRO_ALCANCE, idade * SOPRO_VELOCIDADE) : 0, de = frente < this.frente ? 0 : this.frente;
+    const frente = forca > 0 ? Math.min(SOPRO_ALCANCE, frenteDoSopro(idade)) : 0, de = frente < this.frente ? 0 : this.frente;
     this.frente = frente;
     if (frente <= de) return;
     this.perto(Math.min(ax, bx) - frente, Math.min(az, bz) - frente, Math.max(ax, bx) + frente, Math.max(az, bz) + frente, p.ate, (l, i, x, z) => {

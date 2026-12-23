@@ -23,7 +23,7 @@ import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
 import { MOLHADO, desenhoDaAgua } from './agua_editada';
-import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, entornoPronto, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
@@ -623,7 +623,7 @@ export class CenarioVivo {
   passo(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCena, fugindo: readonly { x: number; z: number }[] = [], extra: ExtraCena = {}): void {
     this.relogio += Math.max(0, dt);
     this.horas.avancar(dt);
-    if ((this.refazS -= dt) <= 0) {
+    if ((this.refazS -= dt) <= 0 && entornoPronto(m, j, Math.max(this.defs.manchas.raio_m, this.defs.populacao.raio_m + VISTA_LARGA.aMais))) {
       this.refazS = this.defs.populacao.refaz_s;
       this.refazer(j.x, j.z, m, ctx);
     }

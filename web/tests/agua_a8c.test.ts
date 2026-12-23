@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { aguaEm, descreverBacia, margemVivaEm } from '../src/sim/mapa/hidrografia';
 import { baseJogo } from '../src/sim/mapa/relevo';
 
@@ -40,14 +40,15 @@ describe('água A8c — nível rente e barrancos', () => {
     expect(gaps[Math.floor(gaps.length * 0.9)]).toBeLessThan(0.1);
   });
 
-  it('barrancos acima do pulo são ocasionais e não prendem o lobo num trecho longo', () => {
+  describe('barrancos', () => {
     // Pela regra, em várias sementes (N6: sem canal cortado no plano, a
     // semente 42 sozinha ficou com ~0,5% de paredes; o corte fundo é a
     // garganta da serra, mais na 7). R5: a garganta conta também — ela tem
     // saídas em rampa de laje, alternando os lados (antes ficava de fora: até
     // 146 u presos na semente 7).
     let lados = 0, paredes = 0, maiorPreso = 0;
-    for (const S of [42, 7, 3, 11]) for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0]]) {
+    // Uma semente por preparo: as quatro juntas passavam do limite de tempo.
+    for (const S of [42, 7, 3, 11]) beforeAll(() => { for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0]]) {
       for (const r of descreverBacia(gx, gz, S, baseJogo).rios) {
         const nf = r.fino.length / 2 - 1;
         let preso = 0;
@@ -76,7 +77,8 @@ describe('água A8c — nível rente e barrancos', () => {
           maiorPreso = Math.max(maiorPreso, preso);
         }
       }
-    }
+    } });
+    it('acima do pulo são ocasionais e não prendem o lobo num trecho longo', () => {
     // Medido na semente 42 antes da N6: ~4,5% dos lados, nenhum canal fechado
     // além de ~10 u. Depois (6 bacias): 0,5% (42), 2,8% (7), 1,3% (3), 0,2%
     // (11); fora da garganta, nenhum canal fechado. R5, com a garganta: o
@@ -84,6 +86,7 @@ describe('água A8c — nível rente e barrancos', () => {
     expect(paredes / lados).toBeGreaterThan(0.01);
     expect(paredes / lados).toBeLessThan(0.1);
     expect(maiorPreso).toBeLessThan(16);
+    });
   });
 
   it('o barranco vai para a curva de fora e entra na margem viva', () => {

@@ -298,6 +298,14 @@ varying float vChaoY;
 `;
 
 /**
+ * DO1: o quanto de `x` (≥ 0) há no pixel ou nos vizinhos do quadrado 2×2 dele.
+ * Num `if`, garante que onde o bloco conta os vizinhos também entram: a textura
+ * lida lá dentro tem as derivadas (o nível de detalhe) de sempre. Sobram, na
+ * borda, alguns pixels por tela com poucos níveis de diferença (medido).
+ */
+const NO_QUADRADO = '#define NO_QUADRADO(x) ((x) + abs(dFdx(x)) + abs(dFdy(x)))\n';
+
+/**
  * Entra logo depois do \`map_fragment\`, ANTES do código do \`chao_view\` (que
  * começa por \`cor = diffuseColor.rgb\`): escreve a cor de base, de onde partem
  * detalhe, umidade, neve, pegada, tinta e nuvem.
@@ -331,6 +339,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corBioma *= luzBioma;
         // Terra molhada (água A1): pela distância real à linha d'água, não pela
         // célula — some a franja de chão nu em degraus. Sob a água, leito escuro.
+        // DO1: no chão seco (vBeiraAgua = 0) tudo daqui até o leito sai multiplicado por zero.
+        if (NO_QUADRADO(vBeiraAgua) > 0.001) {
         float distTerra = (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)};
         // B93: a cor da beira some aos poucos, recortada pelo ruído, antes dos 2 u
         // em que os canais por vértice acabam: com um corte ali, a terra baixa
@@ -502,8 +512,12 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corLeito = mix(corLeito, corLajeLeito, laje * 0.85);
         corBioma = mix(corBioma, corLeito, dentroAgua);
         leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
+        }
         diffuseColor.rgb = corBioma;
       }`;
+
+/** Menos montanha que isto num pixel é sobra da interpolação dos pesos: não chega a meio nível de cor. */
+const MONTE_MINIMO = '0.001';
 
 /**
  * Rocha da montanha: na parede, a de
@@ -516,15 +530,21 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
 
           float mtSeco = 1.0 - smoothstep(0.0, 0.4, vBeiraAgua);
           float mtRocha = (1.0 - smoothstep(${cosGraus(41)}, ${cosGraus(29)}, mtN.y + (rb2 - 0.5) * 0.1)) * mix(1.0, pesoFino.y, noMonte) * mtSeco;
+          // DO1: fora da montanha e da encosta íngreme, nada deste bloco aparece.
+          if (NO_QUADRADO(max(noMonte, mtRocha)) > ${MONTE_MINIMO}) {
           float mtParede = 1.0 - smoothstep(${cosGraus(62)}, ${cosGraus(44)}, mtN.y);
+          // MA4b: quanto o ponto é rocha à vista em volta da cachoeira.
+          mtQueda = smoothstep(0.28, 0.62, clamp(((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)} - 1.0) * ${(1 / ((SOMA_NA_MONTANHA * TIRA_DA_QUEDA) / (255 - SOMA_NA_MONTANHA))).toFixed(4)}, 0.0, 1.0) + (rb2 - 0.5) * 0.35);
+          // DO1: o paredão só é lido onde há parede ou queda; no patamar basta saber de que rocha ele é.
           float mtGranito;
-          vec3 mtCor = rochaDaMontanha(tDetalhe, vec3(vChaoXZ.x, vChaoY, vChaoXZ.y), mtN, 0.0, rb1, uLajeEscura, uLaje, mtGranito) * luzBioma;
+          vec3 mtCor = vec3(0.0);
+          if (NO_QUADRADO(max(mtRocha, mtQueda)) > 0.0) mtCor = rochaDaMontanha(tDetalhe, vec3(vChaoXZ.x, vChaoY, vChaoXZ.y), mtN, 0.0, rb1, uLajeEscura, uLaje, mtGranito) * luzBioma;
+          else mtGranito = granitoEm(vChaoXZ + (rb1 - 0.5) * 12.0, uDivisa, uDivisaFase);
           // MA4b: a rocha à vista em volta da cachoeira. No chão manso ela é lida de cima: placas de granito rachadas ou
           // ressaltos que seguem a curva de nível, com fendas; na parede, o desenho de sempre.
-          mtQueda = smoothstep(0.28, 0.62, clamp(((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)} - 1.0) * ${(1 / ((SOMA_NA_MONTANHA * TIRA_DA_QUEDA) / (255 - SOMA_NA_MONTANHA))).toFixed(4)}, 0.0, 1.0) + (rb2 - 0.5) * 0.35);
           vec2 mqG = vec2(0.8 * vChaoXZ.x - 0.6 * vChaoXZ.y, 0.6 * vChaoXZ.x + 0.8 * vChaoXZ.y);
-          float mqA = texture2D(tDetalhe, mqG * 0.37 + vec2(0.41, 0.07)).r - 0.5, mqB = texture2D(tDetalhe, mqG * 0.9).r - 0.5;
-          if (mtQueda > 0.0) {
+          if (NO_QUADRADO(mtQueda) > 0.0) {
+            float mqA = texture2D(tDetalhe, mqG * 0.37 + vec2(0.41, 0.07)).r - 0.5, mqB = texture2D(tDetalhe, mqG * 0.9).r - 0.5;
             // Placas: as células de pontos sorteados, tortas pelo ruído; a rocha em camadas as tem compridas e com degraus pela altura.
             vec2 mqP = mqG * mix(vec2(0.42, 0.95), vec2(0.72), mtGranito) + vec2(mqA, mqB) * vec2(0.5, 0.12), mqI = floor(mqP), mqF = mqP - mqI;
             float mqD1 = 9.0, mqD2 = 9.0, mqTom = 0.0;
@@ -575,6 +595,7 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           corBioma = mix(corBioma, mtQuedaCor, mtQueda);
           // O tom da altitude: só na montanha.
           corBioma = tomDoAltoDaMontanha(corBioma, noMonte * ${ALTO_DA_MONTANHA}vChaoY));
+          }
         }`;
 
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
@@ -695,7 +716,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uniforms,
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
-    fragmentoDecl: MONTANHA.ligada ? `${FRAGMENTO_DECL}\nuniform sampler2D tLaje;\n${ROCHA_MONTANHA_GLSL}` : FRAGMENTO_DECL,
+    fragmentoDecl: NO_QUADRADO + (MONTANHA.ligada ? `${FRAGMENTO_DECL}\nuniform sampler2D tLaje;\n${ROCHA_MONTANHA_GLSL}` : FRAGMENTO_DECL),
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
       ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),

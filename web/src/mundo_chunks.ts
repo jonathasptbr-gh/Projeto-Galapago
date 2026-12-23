@@ -87,6 +87,7 @@ import {
   copasParaParticulas,
   selosDoCampo,
   type EstaticoJanela,
+  friezaDaJanela,
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
@@ -519,6 +520,9 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, e
         banhadoFeito = true;
       }
       return banhado;
+    },
+    get frieza() {
+      return friezaDaJanela(mapa);
     },
   }, pronto);
 }
@@ -1584,7 +1588,8 @@ export async function construirCenaJanela(
       grupoChunk.add(relevo.mesh);
       medicao.relevoMs += performance.now() - tr;
     };
-    const jobs: Array<() => void> = [
+    // Um job que devolve `true` continua na chamada seguinte (DO1).
+    const jobs: Array<() => boolean | void> = [
       // 1. Terreno do chunk (T2): a malha de altura do relevo contínuo, com
       //    as alturas copiadas do campo da janela (a mesma treliça global, então
       //    a divisa com o vizinho é idêntica) e os pesos das células da regra,
@@ -1671,6 +1676,11 @@ export async function construirCenaJanela(
         // selo que chegou desde então alcança o chunk; senão planeja aqui
         // (caminho de reserva).
         if (floraDada && aguaDoWorker && !selosAlcancamChunk(selos, desdeDoWorker(), cx, cz)) {
+          // DO1: a árvore caída de espécie nova é feita antes, uma malha por vez.
+          if (sistemaFlora.prepararMalha(floraDada.flora)) {
+            medicao.floraMs += performance.now() - t;
+            return true;
+          }
           flora = sistemaFlora.montarPreparada(floraDada.flora);
           obstaculos = floraDada.obstaculos;
           colisoresCorpo = floraDada.colisores ?? [];
@@ -1776,15 +1786,16 @@ export async function construirCenaJanela(
       },
       passoJob(): boolean {
         if (feitos >= jobs.length) return true;
-        const job = jobs[feitos];
-        feitos++;
-        if (medidorJobs) {
-          const tj = performance.now();
-          job();
-          medidorJobs(feitos - 1, performance.now() - tj, cx, cz, temDados);
-        } else {
-          job();
+        const k = feitos;
+        const tj = medidorJobs ? performance.now() : 0;
+        let continua: boolean | void = false;
+        try {
+          continua = jobs[k]();
+        } finally {
+          // Também no erro: o job que falha não se repete todo quadro.
+          if (!continua) feitos++;
         }
+        medidorJobs?.(k, performance.now() - tj, cx, cz, temDados);
         // Nada dentro de um chunk se move depois de montado (vento, neve, fogo
         // e oclusão mexem em shader/instâncias, não no objeto): a matriz é
         // feita uma vez e o three deixa de recompor centenas delas por quadro.
@@ -2011,13 +2022,14 @@ export async function construirCenaJanela(
       for (const c of aMontar) {
         if (c.pronto) continue;
         const antes = { ...c.medicao };
+        const k = c.proximoJob;
         c.passoJob();
         medicao.terrenoMs += c.medicao.terrenoMs - antes.terrenoMs;
         medicao.relevoMs += c.medicao.relevoMs - antes.relevoMs;
         medicao.floraMs += c.medicao.floraMs - antes.floraMs;
         medicao.gramaMs += c.medicao.gramaMs - antes.gramaMs;
         medicao.marMs += c.medicao.marMs - antes.marMs;
-        passosFeitos++;
+        if (c.proximoJob !== k) passosFeitos++;
         aoTerminarChunk(c);
         return true;
       }

@@ -147,7 +147,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
 **Troca de janela** ([`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts)): com sol baixo, a sombra longa da faixa nova surgiria de uma vez no meio da tela.
 
 - A flora e a sombra das moitas da faixa que entra vão ao passe com um material que descarta parte dos texels numa grade de Bayer, até `ESMAECER.duracaoS`; a faixa que sai se apaga no mesmo tempo, num grupo só da camada de sombra.
-- Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha todo quadro e os blocos do chunk que esmaece dão lugar aos originais.
+- Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha a cada nível da grade (`NIVEIS_ESMAECER`), e só se o que esmaece cai na região dele; os blocos do chunk que esmaece dão lugar aos originais.
 
 ## Câmera próxima
 
@@ -192,19 +192,21 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 
 ## Chão de pedras
 
-Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
+Arquivos: `lajes_view.ts`, `sim/mapa/lajes_montanha.ts`, `sim/mapa/laje_malha.ts`, `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
 
-Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena.
-Só existe na montanha e, com a [SERRA VIVA](mundo.md#serra-viva) ligada, na serra. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
+Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e, com a [SERRA VIVA](mundo.md#serra-viva), na serra. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Chão firme** (`lajeDoChao`): lajes rentes de contorno irregular, com fenda fina e falhada. É uma textura de normal, tom e fenda que o shader do terreno lê no chão de pedra: a luz mostra o relevo, o chão continua plano, e nada nele se mexe.
+- **Lajes grandes** (`lajes_montanha.ts`): placas maciças de 2 a 8 u, com beira quebrada e degrau baixo (`DEGRAU_MAX`), assentadas no plano do chão, do pé ao cume e na parede que as aceita. Cobrem mais quanto mais alto (`PARTE`); o cascalho fica nas frestas, nos canais e nos pés de encosta.
+  - O chão se parte em grupos (`GRUPO`), e cada grupo em lajes que se encaixam, compridas na curva de nível; onde o chão é torto a laje se parte em duas. Às vezes há outra mais fina por cima. Nenhuma é cópia de outra.
+  - Não barram: o corpo passa por cima, na altura do topo (`alturaDaLajeEm`), e a troca de laje é suavizada (`AlturaDoCorpo`). Em cima delas não há chute nem rastro no cascalho, nem grama.
+  - Uma malha por chunk, feita no Worker (`malhaDasLajes`), com o material do paredão, molhada pela chuva, com musgo embaixo e neve no alto. A que uma cratera alcança sai.
 - **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.
 - **Onde:** onde a [cobertura](mundo.md#montanha) é de pedra, esparsa na terra e quase nenhuma no gramado, sem fronteira. Fora da água, salvo o seixo; acima de ~45° a pedra rareia, e na parede (~54°) fica só a que prendeu. Em volta da cachoeira quase não há.
 - **Zonas:** miúda no patamar e na trilha, lasca na encosta, um pouco mais grossa ao pé do paredão (`CARTAO_PEDRA`, `tipoDoCartao`). Metade dos desenhos de cada tipo é rala (`RALO`): a mancha rala mostra a rocha, com pedrinhas espalhadas.
 - **Seixo:** pedra redonda, na zona da [margem](agua.md#margem-na-montanha) (`margemDaMontanha`): pavimento nas entradas suaves, miúdo entre as pedras na margem de pedra, nenhum na comum. Molhado e escuro junto da lâmina, segue por baixo dela no raso (`RASO`), e não há na queda d'água.
 - **Cartão:** dois triângulos com um punhado de pedras. O atlas (`atlasDasPedras`) guarda a normal e o tom de cada pedra, não a luz: o sol da hora ilumina cada face, e a neve cai na de cima.
-- **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida.
-- **Pé:** o desenho traz a sombra de contato (tom 0), escura em toda hora. Cada cartão tomba um pouco (`TOMBA`), para o desenho não repetir a linha.
+- **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida. O desenho traz a sombra de contato (tom 0), escura em toda hora. Cada cartão tomba um pouco (`TOMBA`), para o desenho não repetir a linha.
 - **Pedra destacada** (`PEDRAS`, `RAIO_PEDRA`): menos de dez por tela, um pouco mais ao pé do paredão.
   - Uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra, que [esmaece](#sombra-do-sol) na troca de janela. O cartão só recebe. No mesmo chunk nenhuma atravessa outra, e o pedrisco se arruma em volta delas (`LIVRE`).
   - Na margem de pedra não há nenhuma: ali as maiores são as da [montanha](mundo.md#montanha).
@@ -212,7 +214,7 @@ Só existe na montanha e, com a [SERRA VIVA](mundo.md#serra-viva) ligada, na ser
 - **Pedra jogada** (`PedrasSoltas`): cada pata que toca o chão joga cascalho para **trás** do passo, com pouca abertura (`ABRE`). É um chute seco: sai rápido, dá até `QUIQUES` quiques, o atrito (`ATRITO`) a para em cerca de 1 s, até na encosta, e ela fica onde parou até sumir (`VIDA_SOLTA`).
   - Correndo, muitas e longe; andando, quase nenhuma; parada, nada. A destacada sai às vezes e anda pouco (`DESTACADA`). A que já estava no chão sob a pata é jogada de novo. No máximo `MAX_SOLTAS`, numa malha só.
 - **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos poucas pedras miúdas (`PEDRAS_DESLIZE`) escorrem morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
-- **Custo:** dois trechos de cartões e uma malha por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
+- **Custo:** dois trechos de cartões, uma malha de pedras e uma de lajes por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
 
 ## Trabalho que o quadro não faz
 
@@ -220,9 +222,8 @@ Arquivos: `matrizes_fixas.ts`
 
 - **Escondido quando não pinta nada:** estrelas de dia, flores fora da primavera, casca do relevo sem neve nem lama, fogo, rota e poças vazias. O programa deles já compilou no [boot](web.md#boot).
 - **Matrizes:** a cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`). Quem mover um deles precisa atualizar à mão; `__GALAPAGO__.conferirMatrizes()` tem de dar 0.
-- **Chão vivo:** a superfície anda em passo agregado, não a cada quadro, e a textura só sobe quando um byte muda.
+- **Chão vivo:** a superfície anda em passo agregado, não a cada quadro, e a textura só sobe quando um byte muda. Ruído de névoa, clareira e espuma só se calcula onde o resultado não é zero. No chão, também a beira, a montanha e o paredão (`NO_QUADRADO`).
 - **Vento no vértice:** rajadas e sopros vivos vêm juntos no começo do uniforme (`sim/vagas.ts`) e o laço para no primeiro vazio; a passagem testa um círculo por grupo de amostras antes de cada uma.
-- **Ruído** de névoa, clareira e espuma só se calcula onde o resultado não é zero.
 - **Água analítica:** câmera, rota, marcadores e respingos só chamam `aguaFixaEm` onde o teto do nível (`tetoNivelAguaEm`) passa do chão. A rota guarda a altura de cada ponto; correnteza e pata lembram o último.
 - **Por quadro, sem refazer:** fogo apagado não monta o ambiente; os obstáculos da água se achatam por janela; poça de janela seca não refaz a malha vazia; marcador escondido não lê o chão.
 
@@ -243,8 +244,7 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).
 - **Normal por derivada no tronco:** pouparia vértices, mas a normal por vértice também move a leitura da sombra (`normalBias`), a neve na casca (`vNeveUp`) e a curva da beira.
 - **WebGPU e TSL, não agora:** não barateiam a GPU, que é o limite, e pedem reescrever todo `onBeforeCompile` e o pós. Rever se o multi-draw-indirect chegar ao Chrome Android sem flag, ou se o three resolver a [queda de fps no celular](https://github.com/mrdoob/three.js/issues/30560).
-- **MSAA no alvo da cena:** no WebGL2 do Chrome resolve por blit, caro em GPU de ladrilhos.
-- **Occlusion query e Hi-Z:** resposta quadros atrasada, e de cima quase nada tapa um chunk inteiro.
+- **MSAA no alvo da cena:** no WebGL2 do Chrome resolve por blit, caro em GPU de ladrilhos. **Occlusion query e Hi-Z:** resposta quadros atrasada, e de cima quase nada tapa um chunk inteiro.
 - **O Chrome Android quase nunca tem** o cronômetro de GPU (daí o [TESTE DE GPU](medicao.md#teste-de-gpu)), a compilação em paralelo (daí o aquecimento no boot) nem a instância com base; `WEBGL_multi_draw` poupa só CPU.
 - **`OffscreenCanvas` num Worker:** cena, toque e HUD por mensagem; só se a thread principal voltar a travar. Isolamento cross-origin e WASM: nada pede.
 - **Adreno:** o vértice roda ao menos duas vezes (binning e ladrilho); `discard` desliga o early-Z da chamada; o sentido da profundidade não muda no meio do passe.

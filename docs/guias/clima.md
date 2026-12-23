@@ -47,8 +47,9 @@ Só a sobrevivência o lê, no frio do lobo e do sono. Clima, flora e gelo ainda
 
 - **Latitude:** o equador ameno é `z = 0` e as duas direções esfriam até a calota, a `DIST_POLO` células. A curva é `PERFIL_LATITUDE`: contínua, zero na faixa amena e −30 °C do polo em diante, para sempre.
 - **Fronteira em língua:** dois ruídos largos entortam a latitude, então a faixa nunca é uma régua. `faixaDaLatitude` dá o rótulo.
-- **Altitude:** esfria `ESFRIA_POR_NIVEL` °C por nível acima do fundo da bacia. A taxa cresce com o frio da latitude, até `FATOR_ALTITUDE_MAX` vezes.
+- **Altitude:** esfria `ESFRIA_POR_NIVEL` °C por nível acima do fundo da bacia. A taxa cresce com o frio da latitude, até `FATOR_ALTITUDE_MAX` vezes. Na montanha, acima de 12 u, o chão esfria mais (`deltaDaMontanha`, até −30 °C), e a criatura sente (`temperaturaSobre`).
 - O topo de uma serra de 8 níveis fica 9 °C abaixo do vale na faixa amena e 18 °C do fim da tundra em diante. É decisão do operador: no frio a serra pesa mais, para as linhas de neve e de árvore descerem quando clima e flora lerem isto.
+
 - **Garantia:** em toda semente a latitude não esfria nada em volta do início (`temperatura.test.ts`).
 
 A altura entra por função ou pronta, para o relevo poder mudar sem constante espalhada.
@@ -87,16 +88,17 @@ Arquivos: `ceu_view.ts`, `nuvens.ts`, `sim/pantano.ts`
 
 ## Superfície do chão
 
-Arquivos: `sim/superficie.ts`, `sim/superficie_volta.ts`, `sim/relevo.ts`, `chao_view.ts`, `relevo_view.ts`, `neve_objetos.ts`
+Arquivos: `sim/superficie.ts`, `sim/superficie_volta.ts`, `sim/mapa/neve_montanha.ts`, `sim/relevo.ts`, `chao_view.ts`, `relevo_view.ts`, `neve_objetos.ts`
 
 Dados: `superficie.json`
 
 A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janela: R neve, G umidade, B serapilheira, A pegada.
 
 - **Neve** acumula com frio e precipitação, menos sob a copa e nunca na água. O degelo vira umidade. A copa queimada deixa de cobrir e a rebrota volta a cobrir (`definirCopas`). A cratera leva a neve do fundo, e a que enche de água não junta outra (`tirarNeve`).
+- **Neve perene** (`neve_montanha.ts`): no alto da [montanha](mundo.md#montanha) o chão tem um piso de neve que não derrete: a frieza do lugar (`friezaEm`: altura, ruído, cova, dobra e sombra, menos a parede) contra a linha da estação (`LINHA_DA_NEVE`), que desce no inverno e fica sempre abaixo do cume.
+  - A neve pisada volta devagar (`REPOE_HORA`). Atrás das rochas ela junta mais (`ROCHA_NA_NEVE`). A grade vem pronta do Worker (`friezaDaJanela`), e a faixa nova da janela já entra nevada.
 - **Na volta ao jogo**, o chão e a neve das copas são refeitos pelo clima dos dias que passaram (`sim/superficie_volta.ts`): o save guarda a hora, não a grade. A trilha pisada se perde.
-- **Umidade** sobe com a chuva e seca em horas de jogo. No banhado ela tem piso: os baixos são lama sempre.
-- **Serapilheira** segue a estação, com pico no outono.
+- **Umidade** sobe com a chuva e seca em horas de jogo. No banhado ela tem piso: os baixos são lama sempre. **Serapilheira** segue a estação, com pico no outono.
 - **Marcha:** neve funda fora da trilha atrasa; a lama do banhado atrasa menos. A conta lê o chão logo adiante, na trilha mesmo em curva, não o que a própria pata acabou de baixar, e a trilha pela metade alivia pela metade.
 - **Pisada:** andar, e não voar no pulo ou no bote, carimba o canal A, em discos que se sobrepõem. Na neve abre trilha e vala, que duram dias de jogo; fora dela o rastro some em dezenas de segundos reais. É ela que segura a [grama baixa aberta](#passagem-na-vegetação).
 - **Troca de janela:** a área comum passa por cópia e a faixa nova recebe só a umidade típica da anterior; neve, serapilheira e pegada nela começam do zero. O que sai da janela se perde.
@@ -105,15 +107,14 @@ A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janel
 
 - O chão pinta em camadas, nesta ordem: detalhe, umidade, serapilheira, [queimada](#fogo), neve, pegada, sombra da grama, tinta da estação ([`chao_view.ts`](../../web/src/chao_view.ts)).
 - **Casca** ([`relevo_view.ts`](../../web/src/relevo_view.ts)): cópia da malha do chão, deslocada por vértice, dá volume à neve e à lama. É uma chamada de desenho por chunk.
-- **Pedras e troncos** recebem neve do mesmo splat, na face de cima ([`neve_objetos.ts`](../../web/src/neve_objetos.ts), números em `NEVE_PADRAO`).
-- As chaves `visual.grama` e `visual.flores` do JSON são da [flora](flora.md).
+- **Pedras e troncos** recebem neve do mesmo splat, na face de cima, com a trilha pisada por cima ([`neve_objetos.ts`](../../web/src/neve_objetos.ts), números em `NEVE_PADRAO`).
 
 **Armadilhas:**
 
 - A pisada não pinta terra na grama (`tMascaraGrama`); ali ela só escurece um pouco.
 - A malha tem um vértice a cada 0,5 u: uma pata não cabe nela. Marca fina se faz por cor e normal, e a vala da pisada só vale na neve (na lama saía em triângulos).
 - A textura só sobe quando um byte muda. Canal que mexe todo quadro mata a economia.
-- `origem` no JSON é do mapa antigo; a janela passa a dela.
+- `origem` no JSON é do mapa antigo; a janela passa a dela. As chaves `visual.grama` e `visual.flores` são da [flora](flora.md).
 
 ## Pegadas na lama
 
@@ -250,6 +251,7 @@ Arquivos: `sim/sopro.ts`, `sim/sopro_baixo.ts`
 
 Com a habilidade VENTO ligada, o bote solta uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. Com ela desligada, o bote não faz vento.
 
+- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. Linhas, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
 - **Plantas baixas:** a onda chega, a planta dobra em ~0,2 s e volta por uma mola curta. Pulos seguidos somam (`SoprosBaixos`); a última das `SOPROS_BAIXOS` vagas é do mais velho, que sai apagando.
 - **Árvores:** mais lentas. A ida dura o mesmo que a volta; as folhas saem antes e o tronco, `EMPURRAO_ATRASO_TRONCO` depois; os dois chegam juntos ao pico. A soma é do [campo das árvores](#árvores-no-vento).
 - **Altura do sopro:** ele nasce perto do chão. Acima de `SOPRO_ALTURA` a força cai, e a copa da árvore alta quase não o sente. O vento do clima não tem essa queda.
@@ -309,12 +311,11 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 - **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar no ponto (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
   - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor da grama da estação (`superficie.json`).
-- **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
-- **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
+- **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada. **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
 - **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
   - **Linhas:** poucas, curtas e ralas. Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
-  - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): vão baixas para fora; só na borda o rolo as levanta e, quase no topo, as solta. Dali caem sozinhas, no próprio peso.
-  - O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as linhas velhas somem logo.
+  - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
+  - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as linhas velhas somem logo.
 - **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA, menos as linhas do pulo), escondidas quando nada vive.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.arVento()` (quantos véus, folhas e grama).

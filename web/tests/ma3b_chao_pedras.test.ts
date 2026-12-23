@@ -22,6 +22,9 @@ const chunksDe = (s: number): Array<[number, number]> => {
   const m = primeiraMontanha(s);
   return [[60, 0], [0, 90], [-120, 30], [40, -150]].map(([a, b]) => [Math.floor((m.x + a) / TAMANHO_CHUNK), Math.floor((m.z + b) / TAMANHO_CHUNK)]);
 };
+/** As pedras do chunk como se não houvesse lajes grandes por cima (`lajes_montanha.test.ts` prova o encontro dos dois). */
+const semLajes = (cx: number, cz: number, s: number): LotePedras | undefined =>
+  pedrasDoChunk(cx, cz, s, campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s)) ?? undefined;
 /** Chão todo de pedra, sem margem. */
 const TUDO = (): CobrePedra => ({ solo: 1, seixo: 0, feitas: 0 });
 const posicoes = (m: Float32Array): Array<[number, number, number]> =>
@@ -32,7 +35,7 @@ describe('MA3b: chão de pedras', () => {
   // Um preparo por semente: o limite de tempo é de cada um.
   for (const s of SEMENTES) beforeAll(() => {
     MONTANHA.ligada = true;
-    lotes.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: gramaDoChunk(cx, cz, s).pedras })));
+    lotes.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: semLajes(cx, cz, s) })));
   });
   afterAll(() => { MONTANHA.ligada = false; });
   /** O chunk com mais pedras destacadas. */
@@ -60,7 +63,7 @@ describe('MA3b: chão de pedras', () => {
     for (const s of SEMENTES) {
       const total = lotes.get(s)!.reduce((t, l) => t + (l.p ? l.p.tonsCartoes.length / 3 : 0), 0);
       expect(total, `semente ${s}`).toBeGreaterThan(4 * 1200);
-      const [{ cx, cz, p }] = lotes.get(s)!;
+      const [{ cx, cz }] = lotes.get(s)!, p = gramaDoChunk(cx, cz, s).pedras;
       const juntos = gramaDosChunks([[cx, cz], [cx + 1, cz]], s).find((g) => g.cx === cx)!.lote.pedras;
       // Na divisa o chão é lido da grade ou da regra, conforme o pedido: igual até o último bit do Float32.
       for (const k of ['matrizesCartoes', 'tonsCartoes', 'cortesCartoes', 'matrizesPedras', 'tonsPedras', 'alturas'] as const) {

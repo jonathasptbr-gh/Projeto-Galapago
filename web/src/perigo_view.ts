@@ -6,6 +6,7 @@ import {
   type GolpeDela, type Membro, type Motivo, type Oferta, type Zona,
 } from './sim/cacadores';
 import { virarPara } from './sim/imagem';
+import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import type { Sobrevivencia } from './sobrevivencia';
 
 /**
@@ -28,6 +29,8 @@ export const QUEM: readonly Quem[] = ['presa', 'carnivoro', 'herbivoro'];
 export interface MundoDoPerigo extends ConsultasPerigo, ConsultasCacador {
   /** Altura do chão (onde o corpo pisa) no ponto de mundo. */
   altura(x: number, z: number): number;
+  /** No que o corpo se apoia ali: de uma laje para outra ele sobe ou desce sem salto. */
+  apoio?(x: number, z: number): Apoio;
   /** E4b-2: o carnívoro comeu o fruto que ela cedeu (some do mundo). */
   comerFruto?(x: number, z: number): void;
 }
@@ -255,6 +258,14 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
   scene.add(carneVista);
   let ultimoJ: { x: number; z: number } | null = null;
 
+  const alturas = new Map<THREE.Object3D, AlturaDoCorpo>();
+  /** A altura do corpo `o` em `(x, z)`, sem salto na beira de uma laje. */
+  const alturaDe = (o: THREE.Object3D, x: number, z: number, dt: number, m: MundoDoPerigo): number => {
+    let a = alturas.get(o);
+    if (!a) alturas.set(o, (a = new AlturaDoCorpo()));
+    return a.quadro(dt, m.apoio?.(x, z) ?? 'chao', m.altura(x, z), x, z);
+  };
+
   /** Os filhotes e a manada (`Cacadores.grupos`), com ou sem o caçador. */
   const desenharGrupo = (v: CorpoCacador, grupo: readonly Membro[], dt: number, m: MundoDoPerigo): void => {
     const vistos = new Set([...v.cria, ...v.manada].filter((o) => o.visible));
@@ -263,7 +274,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
       const o = (w.cria ? v.cria : v.manada)[w.k];
       if (!o) continue;
       const pulo = w.andando ? Math.abs(Math.sin(tempo * 11 + w.k)) * 0.07 : w.cria ? 0 : Math.abs(Math.sin(tempo * 1.3 + w.k)) * 0.02;
-      o.position.set(w.x, m.altura(w.x, w.z) + (w.cria ? 0.14 : 0.42) + pulo, w.z);
+      o.position.set(w.x, alturaDe(o, w.x, w.z, dt, m) + (w.cria ? 0.14 : 0.42) + pulo, w.z);
       o.rotation.y = vistos.has(o) ? virarPara(o.rotation.y, -w.rumo, dt, 0.12) : -w.rumo;
       o.visible = true;
     }
@@ -287,7 +298,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
     const arco = c.golpeT > 0 && c.golpeTipo === 'salto' ? Math.sin(Math.PI * (1 - c.golpeT / DC.ataques.golpe_s)) * 0.9 : 0;
     const alturaBase = herb ? 0.46 : 0.34;
     const tremor = p.tremor ? Math.sin(tempo * 60) * p.tremor : 0;
-    v.g.position.set(c.x + tremor, m.altura(c.x, c.z) + alturaBase * (1 - p.baixa) + pulo + arco, c.z);
+    v.g.position.set(c.x + tremor, alturaDe(v.g, c.x, c.z, dt, m) + alturaBase * (1 - p.baixa) + pulo + arco, c.z);
     v.rumo = antes ? virarPara(v.rumo, c.rumo, dt, 0.08) : c.rumo;
     v.g.rotation.y = -v.rumo;
     v.g.scale.set(1, (1 - p.baixa * 0.5) * p.alto, 1);
@@ -332,7 +343,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
       presa.visible = !!s;
       if (s) {
         const pulo = s.estado === 'vagando' ? 0 : Math.abs(Math.sin(tempo * 12)) * 0.15;
-        presa.position.set(s.x, m.altura(s.x, s.z) + 0.18 + pulo, s.z);
+        presa.position.set(s.x, alturaDe(presa, s.x, s.z, dt, m) + 0.18 + pulo, s.z);
         presa.rotation.y = via ? virarPara(presa.rotation.y, -s.rumo, dt, 0.08) : -s.rumo;
       }
       for (const esp of ESPECIES) desenharCacador(esp, cacadores.bichos[esp], dt, m);

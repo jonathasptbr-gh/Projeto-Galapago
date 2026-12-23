@@ -27,8 +27,9 @@ import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
  * A cor, a grama, a água e a barra não mudam. Fora da transição nada muda: os
  * materiais de sempre, sem `discard` a mais (um `discard` no programa tira o
  * teste de profundidade adiantado na GPU de ladrilhos), e o mapa guardado (P1)
- * fica como está. Durante a transição (~1 s) o mapa é redesenhado a cada
- * quadro (`invalidarSombra('esmaecer')`), e no fim mais uma vez.
+ * fica como está. A grade tem `NIVEIS_ESMAECER` limiares: o mapa só muda quando
+ * o valor passa de um nível ao outro. Só aí os lançadores avisam o cache
+ * (`invalidarSombra` com o objeto), e só redesenha se algum cai na região dele.
  *
  * As variantes dividem o programa do material de origem + o trecho do
  * esmaecer (uma por material de origem, compiladas na primeira troca); cada
@@ -39,6 +40,11 @@ import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
 /** Ajuste do esmaecer (o teste e a captura mudam a duração). */
 export const ESMAECER = { duracaoS: 1 };
+
+/** Os limiares da grade de Bayer 4×4 do shader: (k + 0,5) / 16. */
+export const NIVEIS_ESMAECER = 16;
+/** O nível de `f` (0–1): quantos dos limiares ele passa. Dois valores do mesmo nível descartam os mesmos texels. */
+export const nivelDoEsmaecer = (f: number): number => Math.floor(clamp01(f) * NIVEIS_ESMAECER + 0.5);
 
 /** Para a captura e o painel (`__GALAPAGO__.esmaecerSombra.estado`): em curso, começadas e lançadores trocados. */
 export const ESTADO_ESMAECER = { ativas: 0, comecadas: 0, malhas: 0, fantasmas: 0 };
@@ -60,7 +66,7 @@ float esmaecerLimiar(vec2 p) {
   vec2 q = mod(floor(p), 4.0);
   vec2 a = mod(q, 2.0);
   vec2 b = floor(q * 0.5);
-  return (4.0 * mod(2.0 * a.x + 3.0 * a.y, 4.0) + mod(2.0 * b.x + 3.0 * b.y, 4.0) + 0.5) / 16.0;
+  return (4.0 * mod(2.0 * a.x + 3.0 * a.y, 4.0) + mod(2.0 * b.x + 3.0 * b.y, 4.0) + 0.5) / ${NIVEIS_ESMAECER}.0;
 }
 `;
 
@@ -165,6 +171,15 @@ interface Transicao {
   sobe: boolean;
   trocas: Troca[];
   fantasmas: Fantasma[];
+  /** Os objetos marcados de onde saíram as malhas (menos avisos que uma malha por vez). */
+  raizes: THREE.Object3D[];
+  /** O nível que o mapa tem. */
+  nivel: number;
+}
+
+/** O mapa muda onde estão os lançadores da transição (e só lá). */
+function avisar(t: Transicao): void {
+  for (const raiz of t.raizes) invalidarSombra('esmaecer', raiz);
 }
 
 function vestir(vaga: Vaga, malhas: readonly THREE.Mesh[]): Troca[] {
@@ -195,7 +210,7 @@ export interface Esmaecer {
   entrar(grupos: readonly THREE.Object3D[], agora: number): void;
   /** A sombra destes grupos de chunk (que acabaram de sair) some aos poucos. */
   sair(grupos: readonly THREE.Object3D[], agora: number): void;
-  /** Um quadro: avança as transições e pede o redesenho do mapa enquanto houver. */
+  /** Um quadro: avança as transições e avisa o cache do mapa a cada nível novo. */
   quadro(agora: number): void;
   /** Termina tudo agora (troca de janela nova, descarte). */
   concluir(): void;
@@ -234,19 +249,22 @@ export function criarEsmaecer(): Esmaecer {
     t.vaga.livre = true;
     t.vaga.u.value = 1;
     ESTADO_ESMAECER.ativas = transicoes.length;
-    invalidarSombra('esmaecer');
+    avisar(t);
   };
 
-  const comecar = (sobe: boolean, malhas: THREE.Mesh[], fant: Fantasma[], agora: number): void => {
+  const comecar = (sobe: boolean, raizes: THREE.Object3D[], fant: Fantasma[], agora: number): void => {
+    const malhas: THREE.Mesh[] = [];
+    for (const r of raizes) lancadoresEsmaeciveis(r, malhas);
     if (!malhas.length && !fant.length) return;
     const vaga = vagaLivre();
     vaga.u.value = sobe ? 0 : 1;
-    transicoes.push({ vaga, t0: agora, sobe, trocas: vestir(vaga, malhas), fantasmas: fant });
+    const t: Transicao = { vaga, t0: agora, sobe, trocas: vestir(vaga, malhas), fantasmas: fant, raizes, nivel: sobe ? 0 : NIVEIS_ESMAECER };
+    transicoes.push(t);
     ESTADO_ESMAECER.ativas = transicoes.length;
     ESTADO_ESMAECER.comecadas++;
     ESTADO_ESMAECER.malhas += malhas.length;
     ESTADO_ESMAECER.fantasmas += fant.length;
-    invalidarSombra('esmaecer');
+    avisar(t);
   };
 
   return {
@@ -255,13 +273,12 @@ export function criarEsmaecer(): Esmaecer {
       return transicoes.length;
     },
     entrar(grupos, agora): void {
-      const malhas: THREE.Mesh[] = [];
-      for (const g of grupos) lancadoresEsmaeciveis(g, malhas);
-      comecar(true, malhas, [], agora);
+      const raizes: THREE.Object3D[] = [];
+      for (const g of grupos) g.traverse((o) => void (o.userData[MARCA_ESMAECER] === true && raizes.push(o)));
+      comecar(true, raizes, [], agora);
     },
     sair(grupos, agora): void {
       const fant: Fantasma[] = [];
-      const malhas: THREE.Mesh[] = [];
       for (const g of grupos) {
         for (const obj of [...g.children]) {
           if (obj.userData[MARCA_ESMAECER] !== true) continue;
@@ -272,20 +289,25 @@ export function criarEsmaecer(): Esmaecer {
           });
           fant.push({ obj, pai: g, camadas });
           fantasmas.add(obj);
-          lancadoresEsmaeciveis(obj, malhas);
         }
       }
-      comecar(false, malhas, fant, agora);
+      comecar(false, fant.map((f) => f.obj), fant, agora);
     },
     quadro(agora): void {
       if (!transicoes.length) return;
       const dur = Math.max(1e-3, ESMAECER.duracaoS) * 1000;
       for (const t of [...transicoes]) {
         const f = clamp01((agora - t.t0) / dur);
-        t.vaga.u.value = t.sobe ? f : 1 - f;
-        if (f >= 1) encerrar(t);
+        if (f >= 1) {
+          encerrar(t);
+          continue;
+        }
+        const nivel = nivelDoEsmaecer(t.sobe ? f : 1 - f);
+        if (nivel === t.nivel) continue;
+        t.nivel = nivel;
+        t.vaga.u.value = nivel / NIVEIS_ESMAECER;
+        avisar(t);
       }
-      if (transicoes.length) invalidarSombra('esmaecer');
     },
     concluir(): void {
       while (transicoes.length) encerrar(transicoes[0]);

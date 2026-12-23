@@ -28,35 +28,33 @@ function* triangulosDaFaixa(margem: Float32Array): Generator<[number, number, nu
 }
 
 describe('B93: a orla não acaba em dentes', () => {
-  it('todo triângulo da faixa da beira lê a margem de verdade nos três vértices', () => {
-    for (const s of SEMENTES) {
-      let vistos = 0, saltosAntes = 0;
-      for (let cz = -4; cz < 5 && vistos < 6; cz++) for (let cx = -4; cx < 5 && vistos < 6; cx++) {
-        const c = gerarChunkRelevo(cx, cz, s);
-        const mt = margemETetoDoCampo(c);
-        if (!mt) continue;
-        const viva = vivaDoCampo(c, mt.margem, mt.conta), antes = vivaDoCampo(c, mt.margem);
-        if (!viva || !antes) continue;
-        vistos++;
-        const certo = new Map<number, number>();
-        for (const t of triangulosDaFaixa(mt.margem)) for (const i of t) {
-          let laje = certo.get(i);
-          if (laje === undefined) {
-            const v = margemVivaDoRelevo(c.campo.origem[0] + (i % (N + 1)) / 2, c.campo.origem[1] + Math.floor(i / (N + 1)) / 2, s);
-            certo.set(i, laje = v.laje);
-            const k = i * CANAIS_VIVA;
-            expect(viva[k + 5]).toBeCloseTo(v.varzea, 5);
-            expect(viva[k + 3]).toBeCloseTo(v.cascalho, 5);
-            expect(viva[k + 8]).toBeCloseTo(laje, 5);
-            // A altura é a real; antes, o vértice de fora valia "seco" (2 u).
-            if (antes[k + 6] - viva[k + 6] > 1) saltosAntes++;
-          }
+  it.each(SEMENTES)('semente %i: todo triângulo da faixa da beira lê a margem de verdade nos três vértices', (s) => {
+    let vistos = 0, saltosAntes = 0;
+    for (let cz = -4; cz < 5 && vistos < 6; cz++) for (let cx = -4; cx < 5 && vistos < 6; cx++) {
+      const c = gerarChunkRelevo(cx, cz, s);
+      const mt = margemETetoDoCampo(c);
+      if (!mt) continue;
+      const viva = vivaDoCampo(c, mt.margem, mt.conta), antes = vivaDoCampo(c, mt.margem);
+      if (!viva || !antes) continue;
+      vistos++;
+      const certo = new Map<number, number>();
+      for (const t of triangulosDaFaixa(mt.margem)) for (const i of t) {
+        let laje = certo.get(i);
+        if (laje === undefined) {
+          const v = margemVivaDoRelevo(c.campo.origem[0] + (i % (N + 1)) / 2, c.campo.origem[1] + Math.floor(i / (N + 1)) / 2, s);
+          certo.set(i, laje = v.laje);
+          const k = i * CANAIS_VIVA;
+          expect(viva[k + 5]).toBeCloseTo(v.varzea, 5);
+          expect(viva[k + 3]).toBeCloseTo(v.cascalho, 5);
+          expect(viva[k + 8]).toBeCloseTo(laje, 5);
+          // A altura é a real; antes, o vértice de fora valia "seco" (2 u).
+          if (antes[k + 6] - viva[k + 6] > 1) saltosAntes++;
         }
       }
-      expect(vistos, `semente ${s}`).toBeGreaterThan(3);
-      // A causa existe nesta semente: sem a conta a mais, a altura salta na faixa.
-      expect(saltosAntes, `semente ${s}`).toBeGreaterThan(20);
     }
+    expect(vistos).toBeGreaterThan(3);
+    // A causa existe nesta semente: sem a conta a mais, a altura salta na faixa.
+    expect(saltosAntes).toBeGreaterThan(20);
   });
 
   it('a cor da beira acaba antes do fim da faixa, mesmo com o ruído ao máximo', () => {

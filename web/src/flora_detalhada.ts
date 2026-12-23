@@ -51,7 +51,7 @@ import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
 import { ARVORE_CAIDA, MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
-import { antigaInteira } from './sim/arvore_antiga';
+import { antigaInteira, lerTronco, troncoLido } from './sim/arvore_antiga';
 import { deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
 import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
 import { ABRE_COPA_CAIDA, aplicarCopaDeitada } from './copa_caida_view';
@@ -589,6 +589,13 @@ export interface SistemaFlora {
    */
   montarPreparada(dados: FloraTipada): CenaFlora;
   /**
+   * DO1: faz UMA malha que falta das que o plano usa (a árvore caída nasce do
+   * tronco e da copa da espécie na primeira vez: 2–10 ms no Node cada), ou só
+   * lê o tronco dela. `true`: ainda pode faltar (chame de novo, noutro
+   * quadro se o orçamento acabou); `false`: `montarPreparada` acha tudo pronto.
+   */
+  prepararMalha(dados: FloraTipada): boolean;
+  /**
    * AC18: uma cena com UMA instância degenerada (matriz nula: não rasteriza)
    * de cada combinação de material e sombra que um chunk pode pedir, de todos
    * os tipos (`TIPOS_FLORA`) e malhas do asset. O desenho de aquecimento do
@@ -603,11 +610,11 @@ export interface SistemaFlora {
 }
 
 /** MA4c: o material da rocha grande: parado no vento, com a neve por cima da pintura (na âncora de cor, o último remendo roda primeiro). */
-export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao']): THREE.MeshLambertMaterial {
+export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao'], laje = false): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.name = 'rocha-montanha';
-  aplicarNeveNoObjeto(mat, chao, superficieJson);
-  aplicarRochaDaMontanha(mat, chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0]);
+  aplicarNeveNoObjeto(mat, chao, superficieJson, laje);
+  aplicarRochaDaMontanha(mat, chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0], laje ? [0.4, 0.62] : undefined);
   return mat;
 }
 
@@ -834,6 +841,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   aplicarOclusao(materialFruto, opcoes.oclusao, 'fruto');
   const materialCogumelo = criarMaterialCogumelo();
   const geometrias = new Map<string, THREE.BufferGeometry>();
+  /** Nomes do plano sem malha no asset (não se tenta de novo). */
+  const semMalha = new Set<string>();
 
   /** R37: a medida da árvore deitada, pelo tronco da espécie; a copa e o tronco leem a mesma. */
   const medidaDeitada = (tronco: string): MedidaDeitada | null => medidaDaCaida(asset, tronco);
@@ -980,7 +989,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const copa = lerNomeDaCopaCaida(nome).copa;
     if (!copa) return null;
     const medida = ARVORE_CAIDA.nova ? medidaDeitada(copa.replace('Folhas_', 'Troncos_')) : null;
-    const chave = `${nome}|${fonte}`;
+    // A forma do nome não muda a copa: as três da espécie dividem a mesma conta.
+    const chave = `${copa}|${fonte}`;
     const pronto = feitosDeitada.get(chave);
     if (pronto !== undefined) return pronto;
     let feito: AtributosMalha | null = null;
@@ -1334,6 +1344,18 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     return montarTipada(dados, plano, performance.now());
   };
 
+  const prepararMalha = (dados: FloraTipada): boolean => {
+    for (const { malha } of dados.grupos) {
+      if (geometrias.has(malha) || semMalha.has(malha)) continue;
+      const tronco = troncoDaRecente(malha) ? null : troncoDaCaida(malha);
+      const emPe = tronco ? asset.meshes[tronco] : undefined;
+      if (emPe && !troncoLido(emPe)) lerTronco(emPe);
+      else if (!geometria(malha)) semMalha.add(malha);
+      return true;
+    }
+    return false;
+  };
+
   const montarAquecimento = (): CenaFlora => {
     const nomes = Object.keys(asset.meshes).sort();
     const folhas = nomes.filter((n) => n.startsWith('Folhas_'));
@@ -1386,5 +1408,5 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     for (const mat of [...materiaisDe(materiais), materialFruto, materialCogumelo]) mat.dispose();
   };
 
-  return { materiais, montar, montarPreparada, montarAquecimento, descartarCena, descartar };
+  return { materiais, montar, montarPreparada, prepararMalha, montarAquecimento, descartarCena, descartar };
 }

@@ -1787,7 +1787,7 @@ export function criarSistemaGrama(
 
   // MA3b: só nasce com o primeiro lote que tem pedra.
   let sistemaPedras: SistemaPedras | null = null;
-  const pedrasDaCena = (): SistemaPedras => (sistemaPedras ??= criarSistemaPedras(uniforms, nuvens));
+  const pedrasDaCena = (): SistemaPedras => (sistemaPedras ??= criarSistemaPedras(uniforms, nuvens, chao as Record<string, THREE.IUniform>));
   // R32: as folhas no chão leem os mesmos uniforms.
   const sistemaFolhas = criarSistemaFolhas(uniforms, nuvens);
 

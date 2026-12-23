@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ESMAECER,
+  NIVEIS_ESMAECER,
   criarEsmaecer,
   esmaecerFixoParaTeste,
   injetarEsmaecer,
   lancadoresEsmaeciveis,
   marcarEsmaecivel,
 } from '../src/sombra_esmaecer';
+import { pedidosSombra } from '../src/sombra_cache';
 import { CAMADA_SO_SOMBRA } from '../src/mancha_contato_view';
 import { gemeaDePrepasseT3 } from '../src/copa_t3_view';
 import { compilar } from './apoio/shader';
@@ -75,6 +77,42 @@ describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
     expect(c.arvore.customDepthMaterial).toBe(c.prof);
     expect(c.casca.customDepthMaterial).toBeUndefined();
     expect(u.value).toBe(1);
+  });
+
+  it('DO1: a transição só avisa o cache quando a grade muda de verdade, com os objetos dela, e o valor passa os mesmos limiares', () => {
+    // Os limiares do shader, lidos do texto dele: quantos texels de 16 ficam com o valor `u`.
+    const divisor = Number(/ \+ 0\.5\) \/ ([\d.]+);/.exec(injetarEsmaecer('void main() {}'))![1]);
+    const ficam = (u: number): number => Array.from({ length: 16 }, (_, k) => (k + 0.5) / divisor).filter((l) => l <= u).length;
+    for (const sobe of [true, false]) {
+      const e = criarEsmaecer();
+      const c = chunk('chunk:0,0');
+      pedidosSombra.tudo = '';
+      pedidosSombra.objetos.length = 0;
+      if (sobe) e.entrar([c.grupo], 0);
+      else e.sair([c.grupo], 0);
+      expect(new Set(pedidosSombra.objetos)).toEqual(new Set([c.flora, c.casca]));
+      const u = compilar(c.arvore.customDepthMaterial as THREE.MeshDepthMaterial, { fragmentShader: 'void main() {}', vertexShader: '' }).uniforms.uEsmaecer as { value: number };
+      let avisos = 0;
+      let antes = ficam(u.value);
+      for (let ms = 5; ms < 1000; ms += 5) {
+        pedidosSombra.objetos.length = 0;
+        e.quadro(ms);
+        const f = sobe ? ms / 1000 : 1 - ms / 1000;
+        // Na divisa de um nível a conta do shader (float de 32 bits) já não dizia de que lado caía.
+        if (Math.abs(((f * 16 + 0.5) % 1) - 0.5) < 0.499) expect(ficam(u.value)).toBe(ficam(f));
+        const agora = ficam(u.value);
+        expect(pedidosSombra.objetos.length > 0).toBe(agora !== antes);
+        if (agora !== antes) avisos++;
+        antes = agora;
+      }
+      expect(avisos).toBeGreaterThan(10);
+      expect(avisos).toBeLessThanOrEqual(NIVEIS_ESMAECER);
+      pedidosSombra.objetos.length = 0;
+      e.quadro(1000);
+      expect(new Set(pedidosSombra.objetos)).toEqual(new Set([c.flora, c.casca]));
+      // Nunca o redesenho sem olhar onde estão.
+      expect(pedidosSombra.tudo).toBe('');
+    }
   });
 
   it('saída: a flora vai aos fantasmas só na camada de sombra, apaga e volta ao chunk', () => {

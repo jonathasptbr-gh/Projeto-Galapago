@@ -45,7 +45,7 @@ import { fixarTempoDaBeira } from './beira_viva_view';
 import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
-import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';
 import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -76,6 +76,8 @@ import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
+import { chunksDasLajes } from './sim/mapa/chao_pedras';
+import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montanha';
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
@@ -126,9 +128,9 @@ import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
 import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
-import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
+import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
-import { temperaturaMedia } from './sim/mapa/temperatura';
+import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
@@ -251,6 +253,7 @@ import {
 } from './sim/sopro';
 import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO } from './flora_vento';
 import { consultasComSelos } from './sim/agua_editada';
+import { EsperaBacias } from './sim/espera_bacias';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
@@ -336,8 +339,9 @@ const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores)
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
-  altura: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
-  solta: (x: number, z: number): number => (mapaJanela ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.altura) : 0),
+  leito: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  altura: (x: number, z: number): number => Math.max(chaoDasPedras.leito(x, z), alturaDaLajeEm(x, z)),
+  solta: (x: number, z: number): number => (mapaJanela && alturaDaLajeEm(x, z) === -Infinity ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.leito) : 0),
 };
 /** R32: a folha pousa no chão e para na beira da água. */
 const chaoDasFolhas = {
@@ -440,7 +444,7 @@ const sobrevivencia = criarSobrevivencia({
     const { x, z } = paraCena(corpo.pos);
     const r = world.wolf.root.position;
     return {
-      arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
+      arC: climaAgora.temperatura, lugarC: temperaturaSobre(x, z, mapaJanela.semente, alturaChaoEm({ x, z })), chuva: climaAgora.chuva,
       copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() || corpo.saltoDePedra() ? 0 : profundidadeAguaDela(x, z),
       toca: false, luzSolar: tempo.estado().luzSolar,
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
@@ -1727,6 +1731,7 @@ const mundoDoPerigo: MundoDoPerigo = {
   queimando: queimandoEm,
   chamasAFerem,
   altura: (x, z) => alturaCorpoEm({ x, z }),
+  apoio: (x, z) => lajeSob(x, z) ?? 'chao',
   // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
   mata: (x, z) => particulas?.mataEm(x, z) ?? 0,
   agua: (x, z) => profundidadeAguaEm(x, z) > 0.05,
@@ -1776,6 +1781,10 @@ let microCtx: ContextoMicro | null = null;
 let escondidaS = 0;
 let escondidaAgora = false;
 let microJogador: JogadorMicro | null = null;
+/** A altura do chão ou do topo da laje sobre ele. */
+function alturaComLaje(x: number, z: number): number {
+  return Math.max(alturaChaoEm({ x, z }), alturaDaLajeEm(x, z));
+}
 /** B63: a água, o junco e a margem dos bichos; no trecho de uma cratera ou aterro, os da água da grade. */
 const aguaMicro = consultasComSelos({
   prof: (x, z) => profundidadeAguaEm(x, z),
@@ -1785,7 +1794,7 @@ const aguaMicro = consultasComSelos({
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
-  altura: (x, z) => alturaChaoEm({ x, z }),
+  altura: alturaComLaje,
   leito: (x, z) => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
   lamina: (x, z) => {
     const i = indiceAguaEm(x, z);
@@ -1793,8 +1802,11 @@ const aguaMicro = consultasComSelos({
   },
   cheia: () => agua?.sobeCheia ?? 0,
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
+/** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela. */
+const esperaBacias = new EsperaBacias();
 const mundoMicro: MundoMicroView = {
   ...aguaMicro,
+  entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
@@ -1991,7 +2003,7 @@ const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
-  altura: (x, z) => alturaChaoEm({ x, z }),
+  altura: alturaComLaje,
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
@@ -2000,8 +2012,8 @@ const mundoCena: MundoCenaView = {
     const c = mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })) : null;
     return c && c.peso > 0 ? c.grama : 1;
   },
-  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha e do barranco.
-  semPlanta: (x, z) => (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
+  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; na parede da montanha e do barranco, e na laje.
+  semPlanta: (x, z) => lajeSob(x, z) !== null || (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
     || (!!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
   // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
   tronco: (x, z, raio) => troncoDoEsquilo(copasCenario, x, z, raio, (c, i) => comArvoreReal({ x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) }, i)),
@@ -2262,7 +2274,8 @@ function alturaCorpoEm(l: { x: number; z: number }, profNado = PROF_NADO): numbe
   // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre); PT1: ou o da pedra.
   const ponte = apoioAltoEm(l.x, l.z);
   if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l, profNado));
-  return alturaCorpoSemPonte(l, profNado);
+  // MA4d: em cima da laje da montanha, o topo dela.
+  return Math.max(alturaDaLajeEm(l.x, l.z), alturaCorpoSemPonte(l, profNado));
 }
 
 function alturaCorpoSemPonte(l: { x: number; z: number }, profNado: number): number {
@@ -3010,9 +3023,9 @@ function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) 
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `${titulo}: ${p.rotulo} · O CHÃO LEVA ALGUNS SEGUNDOS`;
+      b.textContent = `${titulo}: ${p.rotulo} · CHEGANDO`;
     };
-    // É longe (centenas de metros): as janelas no caminho levam segundos, e o rótulo avisa antes.
+    // É longe: a busca do lugar pode segurar o quadro, e o rótulo avisa antes.
     const avisar = (): void => {
       b.textContent = `${titulo}: LEVANDO…`;
       setTimeout(levar, 60);
@@ -3153,21 +3166,21 @@ function alturaCaminho(l: { x: number; z: number }): number {
  * L1.4: os pontinhos da rota ficam nos mesmos (x, z) de um quadro ao outro
  * (amostragem fixa desde o início do traço), e `alturaChaoEm` é pura em
  * (x, z) para a mesma janela e as mesmas edições do relevo: a altura de cada
- * um é guardada e só a neve (viva) é lida de novo. Janela ou edição nova
+ * um é guardada e só a neve (viva) é lida de novo. Janela, edição ou laje nova
  * esvazia a memória; o teto de pontos só a esvazia antes.
  */
-const chaoDoCaminho = { mapa: null as MapaGerado | null, versao: -1, n: 0, m: new Map<number, Map<number, number>>() };
+const chaoDoCaminho = { mapa: null as MapaGerado | null, versao: -1, lajes: -1, n: 0, m: new Map<number, Map<number, number>>() };
 function alturaChaoGuardada(l: { x: number; z: number }): number {
   const c = chaoDoCaminho;
   const versao = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
-  if (c.mapa !== mapaJanela || c.versao !== versao || c.n >= 8192) {
-    c.mapa = mapaJanela; c.versao = versao; c.n = 0; c.m.clear();
+  if (c.mapa !== mapaJanela || c.versao !== versao || c.lajes !== versaoDasLajes() || c.n >= 8192) {
+    c.mapa = mapaJanela; c.versao = versao; c.lajes = versaoDasLajes(); c.n = 0; c.m.clear();
   }
   let col = c.m.get(l.x);
   if (!col) c.m.set(l.x, (col = new Map()));
   let h = col.get(l.z);
   if (h === undefined) {
-    h = alturaChaoEm(l);
+    h = alturaComLaje(l.x, l.z);
     col.set(l.z, h);
     c.n++;
   }
@@ -3544,6 +3557,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   // B13: o chunk fora da janela atual que a janela em preparo usa sai do campo dela.
   const outras = preparo.map((p) => ({ mapa: p.mapa, vegetacao: p.vegetacao }));
   const sujos = chunksDoSelo(temAgua ? solto : selo);
+  if (selo.altura < 0) for (const [cx, cz] of chunksDasLajes(selo, m.semente)) if (!sujos.some((s) => s[0] === cx && s[1] === cz)) sujos.push([cx, cz]);
   const refeitos = cenaJanela.refazerChunks(sujos, outras);
   // R17 (d): as flores do cenário vivo relêem o chão (não ficam no ar), e os bichos parados também.
   cenarioVivo?.chaoMudou({ x: selo.x, z: selo.z, raio: selo.raio + 1 });
@@ -3646,6 +3660,7 @@ function criarCoordenador(
     agora: () => performance.now(),
     // L4: o chão que a câmera vê (prioridade, troca e último recurso da fila).
     pegada: () => pegadaDaCamera(),
+    tela: () => TELA_PEGADA,
     gerente: g,
     cena,
     criarPorta: (ouvinte) => {
@@ -3806,6 +3821,8 @@ const DESCIDA_PEGADA = 3;
 const ALTURA_OBJETOS_PEGADA = 15;
 const PLANOS_PEGADA = [0, -DESCIDA_PEGADA, ALTURA_OBJETOS_PEGADA];
 const PEGADA: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
+/** DO1: a pegada sem a margem nem o sol: o que aparece na tela. */
+const TELA_PEGADA: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
 const PONTO_PEGADA = new THREE.Vector3();
 const DIR_PEGADA = new THREE.Vector3();
 const CANTOS_PEGADA: ReadonlyArray<readonly [number, number]> = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -3839,6 +3856,7 @@ function pegadaDaCamera(): Caixa | null {
     }
   }
   if (!Number.isFinite(x0) || !Number.isFinite(z0) || !Number.isFinite(x1) || !Number.isFinite(z1)) return null;
+  TELA_PEGADA.x0 = x0; TELA_PEGADA.z0 = z0; TELA_PEGADA.x1 = x1; TELA_PEGADA.z1 = z1;
   x0 -= MARGEM_PEGADA; z0 -= MARGEM_PEGADA; x1 += MARGEM_PEGADA; z1 += MARGEM_PEGADA;
   // Para o sol: `sunDir` aponta do chão para ele.
   const sol = world.sunDir;
@@ -4293,7 +4311,8 @@ function alturaDoApoio(dt: number, x: number, z: number): number {
   const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : alturaCorpoEm({ x, z }, profNadoDela());
   // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
   const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
-  const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : 'chao';
+  const laje = lajeSob(x, z);
+  const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
 
@@ -4456,6 +4475,8 @@ let telaCobrindo = false;
 
 /** Tira a tela de carregamento (desvanece em 0,5 s) e anota quando, para o registro. */
 function tirarTela(): void {
+  // DO1: num salto a tela é a de espera; o laço chama de novo quando ele acaba.
+  if (esperandoSalto) return;
   const el = document.getElementById('loading');
   telaCobrindo = false;
   desempenho.emAbertura = false;
@@ -4538,6 +4559,42 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
 
 /** B52: o início da etapa corrente da fase `agua` (sem closure por quadro). */
 let tEtapaAgua = 0;
+/** DO1: a tela de espera do salto está na frente, e a cena de lá já foi desenhada uma vez atrás dela. */
+let esperandoSalto = false;
+let quadrosDoSalto = 0;
+/**
+ * DO1: um quadro do SALTO (ela foi posta fora da janela): o jogo para atrás da
+ * tela de espera e só a janela de lá anda, no orçamento de sempre. `true`
+ * enquanto espera. A tela sai no 2º quadro depois da troca: o 1º manda tudo à GPU.
+ */
+function quadroDoSalto(): boolean {
+  const tela = document.getElementById('loading');
+  if (!coordenador?.salto || !corpo) {
+    if (esperandoSalto && ++quadrosDoSalto >= 2) {
+      esperandoSalto = false;
+      if (!telaCobrindo) tela?.classList.add('off');
+    }
+    return false;
+  }
+  if (!esperandoSalto) {
+    esperandoSalto = true;
+    if (tela) {
+      tela.textContent = 'indo para lá…';
+      tela.classList.remove('off');
+    }
+  }
+  quadrosDoSalto = 0;
+  posAnterior.x = corpo.pos.x;
+  posAnterior.y = corpo.pos.y;
+  // A câmera já fica lá: a pegada dela diz que chunks a troca precisa montados.
+  const la = localDe(corpo.pos), pref = coordenador.prefetch, y = pref?.mapa && pref.agua ? alturaDoPonto(pref.mapa, la.x, la.y) + 0.55 : rig.focus.y;
+  rig.focusOn(la.x, y, la.y);
+  atualizarJanela();
+  cenaJanela?.processarDescarte(2);
+  atualizarPrefetch();
+  return true;
+}
+
 function etapaAgua(e: number): void {
   const t = performance.now();
   desempenho.etapa(e, t - tEtapaAgua);
@@ -4580,6 +4637,12 @@ function loop(now: number): void {
   last = now;
   if (!mundo || !corpo || !world) {
     pipeline.render(scene, rig.camera);
+    return;
+  }
+
+  if (quadroDoSalto()) {
+    desempenho.marca(F.preparo);
+    fecharQuadroDetalhado(preparando);
     return;
   }
 
@@ -4661,6 +4724,7 @@ function loop(now: number): void {
   quedaFrutos.quadro(dt, batidaArvore && paraCena(batidaArvore.arvore));
   etapaAgua(E.vida_eventos);
   // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
+  if (!pausa) esperaBacias.quadro(dt);
   if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);
   etapaAgua(E.vida_micro);
   // E3e: o cenário vivo (só visual).
@@ -4784,7 +4848,7 @@ function loop(now: number): void {
       superficieAcc += dtJogo;
       superficieReal += dt;
       if (superficieReal >= CADENCIA_SUPERFICIE && superficieAcc > 0) {
-        superficie.passo(superficieAcc, climaAgora, et.estacao);
+        superficie.passo(superficieAcc, climaAgora, et.estacao, et.posicaoEstacao);
         superficieAcc = 0;
         superficieReal = 0;
         // A água que encheu uma cratera derrete a neve que cai nela (ou que a volta ao jogo pôs ali).
@@ -5608,6 +5672,9 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // L3.5/C11: com o acelerador do tempo o sol anda rápido demais: o mapa é redesenhado todo quadro.
   definirSombraSempreRefeita(() => Math.abs(tempo?.velocidade ?? 1) > 1);
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
+  // DO1: as bacias em volta da 1ª janela (o preparo do boot não as manda; quase sempre já estão aqui), com a tela na frente.
+  const [bx, bz] = gerente.origem;
+  baciasDoRelevo(bx - MARGEM_BACIAS, bz - MARGEM_BACIAS, bx + LARGURA_JANELA + MARGEM_BACIAS, bz + ALTURA_JANELA + MARGEM_BACIAS, gerente.semente);
   prepararMontanha(gerente.semente);
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;

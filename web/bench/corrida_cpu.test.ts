@@ -110,9 +110,8 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
   rig.setHeight(c.altura ?? 18.75);
   rig.setViewport((c.aspecto ?? 0.46) * 1000, 1000);
   rig.yaw = c.yaw ?? 0;
-  const fila: Array<{ p: PedidoPreparo; pronto: number; resposta: unknown }> = [];
+  const fila: Array<{ p: PedidoPreparo; pronto: number; resposta: unknown; ouvinte: OuvintePreparo }> = [];
   const logs: Array<[string, unknown]> = [];
-  let ouvinte: OuvintePreparo | null = null;
   const memoria = novaMemoriaJanela(c.semente);
   const pares = new ParesGuardados<{ mapa: never; vegetacao: never }>();
   let q = 0;
@@ -125,12 +124,12 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     agora: () => performance.now(),
     gerente,
     cena,
-    criarPorta: (o) => {
-      ouvinte = o;
+    // A fila pede duas portas (a dela e a do Worker de socorro): cada resposta volta a quem pediu.
+    criarPorta: (ouvinte) => {
       return {
         // O "Worker" só recebe aqui; prepara entre os quadros (fora do cronômetro).
         enviar: (p) => {
-          fila.push({ p, pronto: Infinity, resposta: null });
+          fila.push({ p, pronto: Infinity, resposta: null, ouvinte });
         },
         encerrar: () => {},
       };
@@ -194,6 +193,12 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     hidroWorker = trocarMemoriaHidro(hidroPrincipal);
     const ms = performance.now() - t0;
     pares.guardar(chave, { mapa: dados.mapa as never, vegetacao: dados.vegetacao as never });
+    if (p.aquecer) {
+      // O aquecimento do socorro responde só o tempo.
+      item.resposta = { id, ms };
+      item.pronto = q;
+      return;
+    }
     const clone = structuredClone(dados);
     item.resposta = janela
       ? { id, dados: clone, ms }
@@ -216,7 +221,10 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     // O Worker prepara os pedidos novos (um por vez, na ordem) e responde depois da latência.
     for (const item of fila) if (item.resposta === null) preparar(item);
     // Respostas do Worker chegam entre quadros.
-    while (fila.length && fila[0].resposta !== null && fila[0].pronto <= q) ouvinte!.resposta(fila.shift()!.resposta as never);
+    while (fila.length && fila[0].resposta !== null && fila[0].pronto <= q) {
+      const item = fila.shift()!;
+      item.ouvinte.resposta(item.resposta as never);
+    }
     for (const e of c.roteiro ?? []) {
       if (e.q !== q) continue;
       if (e.vel) vel = e.vel;
@@ -262,6 +270,11 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     ant.x = pos.x;
     ant.y = pos.y;
     quadros.push(quadro);
+  }
+  // As trocas suaves da sombra ainda abertas prendem vagas do módulo: o caso seguinte começaria sem elas.
+  for (const ate = performance.now() + 1500; performance.now() < ate;) {
+    cena.processarDescarte?.();
+    await new Promise((ok) => setTimeout(ok, 50));
   }
   definirMedidorJobs(null);
   const trocas = logs.filter(([t, d]) => t === 'shift' && !(d as { adiado: boolean }).adiado).length;
