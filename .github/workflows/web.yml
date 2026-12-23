@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2]
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:

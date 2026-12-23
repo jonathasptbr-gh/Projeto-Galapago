@@ -153,53 +153,57 @@ describe('B83: a mancha queimada não mostra a grade', () => {
 });
 
 describe('B83: a moita queimada não esconde', () => {
-  it('a moita da mata some, deixa de esconder e de fazer sombra, e a rebrota a devolve, em várias sementes', () => {
-    let provadas = 0;
-    for (const [s, x, z] of JANELAS_4_SEMENTES) {
-      const { mapa, veg } = janelaComVegetacao(s, x, z);
-      const cartoes = moitasDaMataDoRelevo(x, z, x + 80, z + 80, s);
-      const moitas = moitasDaBeira(cartoes);
-      for (const m of moitas.filter((p) => p.x > x + 6 && p.x < x + 74 && p.z > z + 6 && p.z < z + 74).slice(0, 4)) {
-        const f = fogoDaJanela(mapa, veg, [], fogoJson);
-        if (!f.acender({ x: Math.floor(m.x) - x, y: Math.floor(m.z) - z }, SECO)) continue;
-        const cena = new THREE.Group(), view = criarFogoView(cena);
-        const sombra = malhaSombraMoitas(sombraDasMoitas(cartoes.filter((p) => p.x === m.x && p.z === m.z), () => 0))!;
-        cena.add(sombra);
-        const pos = sombra.geometry.getAttribute('position') as THREE.BufferAttribute, inteira = [...pos.array], versao = pos.version;
-        rodar(f, 60, SECO);
-        const v = (): void => view.atualizar(f, 0, 1, { x: m.x, z: m.z }, () => 0);
-        v();
-        expect(f.capimQueimado((Math.floor(m.z) - z) * 80 + Math.floor(m.x) - x)).toBe(1);
-        // Algum cartão da sombra tem de sair do lugar.
-        expect([...pos.array]).not.toEqual(inteira);
-        expect(plantaQueimada(f, m)).toBe(true);
-        // A planta segue na lista da janela (`abrigoDePlantasEm` a daria como abrigo).
-        expect(abrigoDePlantasEm(moitas, m.x, m.z)).toBe(1);
-        expect(abrigoDePlantasDePe([m], f, m.x, m.z)).toBe(0);
-        // Cada cartão da sombra some com o capim do pé dele, como o cartão desenhado; o do meio da mancha, sempre.
-        let sumiram = 0;
-        for (let o = 0; o < inteira.length; o += 12) {
-          const meio = (k: number): number => (inteira[o + k] + inteira[o + 3 + k] + inteira[o + 6 + k] + inteira[o + 9 + k]) / 4;
-          const some = f.capimQueimadoEm(meio(0), meio(2)) > 0.5, q = [...pos.array.slice(o, o + 12)];
-          if (some) for (let k = 3; k < 12; k++) expect(q[k]).toBe(q[k % 3]);
-          else expect(q).toEqual(inteira.slice(o, o + 12));
-          if (some) sumiram++;
-        }
-        expect(sumiram).toBeGreaterThan(inteira.length / 12 / 3);
-        expect(pos.version).toBe(versao + 1);
-        // Parada, os cartões não são relidos.
-        const conta = vi.spyOn(f, 'capimQueimadoEm');
-        v();
-        expect(conta).not.toHaveBeenCalled();
-        conta.mockRestore();
-        expect(pos.version).toBe(versao + 1);
-        rebrotar(f, 3);
-        v();
-        expect(abrigoDePlantasDePe([m], f, m.x, m.z)).toBe(1);
-        expect([...pos.array]).toEqual(inteira);
-        provadas++;
+  // Uma janela por caso: as quatro juntas encostam no limite de tempo num runner lento.
+  let provadas = 0, janelas = 0;
+  it.each(JANELAS_4_SEMENTES)('a moita da mata some, deixa de esconder e de fazer sombra, e a rebrota a devolve (semente %i, em %i, %i)', (s, x, z) => {
+    const { mapa, veg } = janelaComVegetacao(s, x, z);
+    const cartoes = moitasDaMataDoRelevo(x, z, x + 80, z + 80, s);
+    const moitas = moitasDaBeira(cartoes);
+    for (const m of moitas.filter((p) => p.x > x + 6 && p.x < x + 74 && p.z > z + 6 && p.z < z + 74).slice(0, 4)) {
+      const f = fogoDaJanela(mapa, veg, [], fogoJson);
+      if (!f.acender({ x: Math.floor(m.x) - x, y: Math.floor(m.z) - z }, SECO)) continue;
+      const cena = new THREE.Group(), view = criarFogoView(cena);
+      const sombra = malhaSombraMoitas(sombraDasMoitas(cartoes.filter((p) => p.x === m.x && p.z === m.z), () => 0))!;
+      cena.add(sombra);
+      const pos = sombra.geometry.getAttribute('position') as THREE.BufferAttribute, inteira = [...pos.array], versao = pos.version;
+      rodar(f, 60, SECO);
+      const v = (): void => view.atualizar(f, 0, 1, { x: m.x, z: m.z }, () => 0);
+      v();
+      expect(f.capimQueimado((Math.floor(m.z) - z) * 80 + Math.floor(m.x) - x)).toBe(1);
+      // Algum cartão da sombra tem de sair do lugar.
+      expect([...pos.array]).not.toEqual(inteira);
+      expect(plantaQueimada(f, m)).toBe(true);
+      // A planta segue na lista da janela (`abrigoDePlantasEm` a daria como abrigo).
+      expect(abrigoDePlantasEm(moitas, m.x, m.z)).toBe(1);
+      expect(abrigoDePlantasDePe([m], f, m.x, m.z)).toBe(0);
+      // Cada cartão da sombra some com o capim do pé dele, como o cartão desenhado; o do meio da mancha, sempre.
+      let sumiram = 0;
+      for (let o = 0; o < inteira.length; o += 12) {
+        const meio = (k: number): number => (inteira[o + k] + inteira[o + 3 + k] + inteira[o + 6 + k] + inteira[o + 9 + k]) / 4;
+        const some = f.capimQueimadoEm(meio(0), meio(2)) > 0.5, q = [...pos.array.slice(o, o + 12)];
+        if (some) for (let k = 3; k < 12; k++) expect(q[k]).toBe(q[k % 3]);
+        else expect(q).toEqual(inteira.slice(o, o + 12));
+        if (some) sumiram++;
       }
+      expect(sumiram).toBeGreaterThan(inteira.length / 12 / 3);
+      expect(pos.version).toBe(versao + 1);
+      // Parada, os cartões não são relidos.
+      const conta = vi.spyOn(f, 'capimQueimadoEm');
+      v();
+      expect(conta).not.toHaveBeenCalled();
+      conta.mockRestore();
+      expect(pos.version).toBe(versao + 1);
+      rebrotar(f, 3);
+      v();
+      expect(abrigoDePlantasDePe([m], f, m.x, m.z)).toBe(1);
+      expect([...pos.array]).toEqual(inteira);
+      provadas++;
     }
+    expect(++janelas).toBeLessThanOrEqual(JANELAS_4_SEMENTES.length);
+  });
+
+  it('a prova acima pegou moitas bastantes nas quatro janelas', () => {
+    expect(janelas).toBe(JANELAS_4_SEMENTES.length);
     expect(provadas).toBeGreaterThan(6);
   });
 
