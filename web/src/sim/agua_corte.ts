@@ -34,12 +34,15 @@ export const PERFIL_TRONCO: Readonly<Record<string, readonly (readonly PontoDoFu
   Troncos_caidos_3: [[[0, 0.17, 0, 0.17], [2.1, 0.16, 0.01, 0.16]], [[2.3, 0.14, 0.2, 0.14], [3, 0.14, 0.36, 0.12], [4, 0.1, 0.52, 0.1]]],
   Troncos_caidos_recente_0: [[[0, 0.57, 0.01, 0.19], [2.7, 0.42, 0.08, 0.13], [5.4, 0.17, 0.08, 0.04]]],
 };
-const FUSTE_ANTIGA: Readonly<Record<string, readonly (readonly PontoDoFuste[])[]>> =
-  Object.fromEntries(Object.keys(ANTIGAS).map((f) => [f, fusteDaAntiga(f)]));
-/** Os pedaços do fuste da malha: a antiga feita da árvore da espécie tem o fuste dela. */
+/** O fuste das caídas feitas da árvore da espécie: cada uma entorta para um lado, e o eixo vai reto pelo meio. */
+const FUSTE_DA_ESPECIE: Readonly<Record<string, readonly (readonly PontoDoFuste[])[]>> = {
+  ...Object.fromEntries(Object.keys(ANTIGAS).map((f) => [f, fusteDaAntiga(f)])),
+  Troncos_caidos_recente_0: PERFIL_TRONCO.Troncos_caidos_recente_0.map((p) => p.map(([x, y, , r]) => [x, y, 0, r] as const)),
+};
+/** Os pedaços do fuste da malha. */
 export function pedacosDoTronco(malha = ''): readonly (readonly PontoDoFuste[])[] {
   const forma = formaDaCaida(malha);
-  return (troncoDaCaida(malha) && FUSTE_ANTIGA[forma]) || PERFIL_TRONCO[forma] || PERFIL_TRONCO.Troncos_caidos;
+  return (troncoDaCaida(malha) && FUSTE_DA_ESPECIE[forma]) || PERFIL_TRONCO[forma] || PERFIL_TRONCO.Troncos_caidos;
 }
 
 /** Um ponto do eixo do tronco no mundo e o nível da água ali. */
