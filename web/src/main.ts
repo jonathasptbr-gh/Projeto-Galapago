@@ -78,6 +78,7 @@ import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
+import { coberturaDaMontanha } from './sim/mapa/cobertura_montanha';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
@@ -1907,6 +1908,9 @@ const mundoCena: MundoCenaView = {
   altura: (x, z) => alturaChaoEm({ x, z }),
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
+  // LC8: a sombra da mata e a grama da montanha escolhem a flor.
+  sombra: (x, z) => (mapaJanela ? mataEm(x, z, mapaJanela.semente) : 0),
+  gramado: (x, z) => (MONTANHA.ligada && mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })).grama : 1),
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha e do barranco.
   semPlanta: (x, z) => (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
     || ((MONTANHA.ligada || RELEVO_NOVO.ligada) && !!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),

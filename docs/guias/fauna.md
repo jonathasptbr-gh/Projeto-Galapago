@@ -170,7 +170,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Corpo** (`moverEsquilo`): corre aos saltos, com os pares de patas juntos, a espinha que estica e arqueia e a cauda esticada atrás, ondulando. Parado, a cauda volta ao S e treme de vez em quando, e ele às vezes se senta e olha.
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
-
+- **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco.
 - **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira. Na cratera e no aterro, só as dali, na hora; as manchas seguem a água (`REVER_MANCHAS_S`).
 - **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
@@ -180,7 +180,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR ÀS BORBOLETAS** e **LEVAR A UM ESQUILO**; MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo`, `r25_borboletas`, `r34_esquilo`, `esquilo_casca` e `cb6_bichos`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR ÀS BORBOLETAS** e **LEVAR A UM ESQUILO**; MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo`, `lc8_flores`, `r25_borboletas`, `r34_esquilo`, `esquilo_casca` e `cb6_bichos`.
 
 **Armadilhas:**
 
