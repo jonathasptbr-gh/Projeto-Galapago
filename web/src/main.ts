@@ -94,7 +94,7 @@ import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from '
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
-import { CORREDEIRA_LUGAR, corredeiraMaisPerto, type AguaQueSoa } from './sim/som_ambiente';
+import { CORREDEIRA_LUGAR, aguaQueSoa, corredeiraMaisPerto, type AguaQueSoa } from './sim/som_ambiente';
 import { ligarSomNaTela } from './audio/som_ui';
 import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
@@ -4089,15 +4089,16 @@ const somFrente = new THREE.Vector3();
 const somCima = new THREE.Vector3();
 const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0 };
 const memoSom = novoMemoAgua();
-/** R30: a água de um ponto para o som, sem as bocas (a procura espalhada trocaria a tabela delas a cada ponto). */
+/** R30: o rio num ponto, para o som; `null` no seco e na água parada. */
 function aguaSomEm(x: number, z: number): AguaQueSoa | null {
   if (!(profundidadeAguaEm(x, z) > 0)) return null;
-  const f = aguaFixaMemo(memoSom, x, z, gerente?.semente ?? 42);
-  if (f) return { v: velocidadeCorrenteza(f.declive, f.tipo), branca: Math.max(corredeira(f.declive, f.tipo), f.tipo === 'rio' ? f.queda ?? 0 : 0) };
+  const a = aguaQueSoa(aguaFixaMemo(memoSom, x, z, gerente?.semente ?? 42));
+  if (!a || !trechoSolto(edicoesRelevo, x, z)) return a;
+  // O trecho que a cratera soltou corre como a grade.
   const i = indiceAguaEm(x, z), g = i >= 0 ? agua?.fluxo[i] : null;
-  if (!g || !agua) return { v: 0, branca: 0 };
+  if (!g || !agua) return null;
   const [, , v, branca] = fluxoVisualGrade(g.x, g.y, agua.agua[i]);
-  return { v, branca };
+  return { v, branca, queda: 0 };
 }
 function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): void {
   if (!world || !corpo) return;
