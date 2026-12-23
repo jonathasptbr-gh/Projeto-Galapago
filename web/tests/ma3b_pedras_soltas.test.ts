@@ -111,7 +111,6 @@ describe('MA3b: o deslizamento', () => {
     const fim = centros(s).slice(-ultimas.length), media = (v: typeof fim): number => v.reduce((a, p) => a + ao(p), 0) / v.length;
     expect(media(ultimas) - media(fim)).toBeGreaterThan(0.6);
     expect(media(ultimas) - media(fim)).toBeLessThan(5);
-    // Rolando: o giro mudou.
     expect(s.rolando).toBe(0);
   });
 
