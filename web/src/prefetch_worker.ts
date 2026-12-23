@@ -52,7 +52,7 @@ export interface MensagemChaoMata {
   fatorChaoMata: number;
 }
 
-/** MA3: a opção que muda o mundo (URZE FORA DA MONTANHA) da thread principal, mandadas quando o Worker nasce. */
+/** MA3: a opção que muda o mundo (URZE FORA DA MONTANHA) da thread principal, mandada quando o Worker nasce. */
 export interface MensagemMontanha {
   urzeFora: boolean;
 

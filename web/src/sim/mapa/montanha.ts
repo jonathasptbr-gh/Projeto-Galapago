@@ -14,8 +14,11 @@ import { SERRA_DO_CLIMA, sal } from './campo';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, hash2, ruidoValor, smoothstep, fbm } from './ruido';
 
-/** A montanha, fixa em todo mundo. @soTeste desligam-na para comparar com o chão sem ela. */
-export const MONTANHA = { ligada: true };
+/** A montanha, fixa em todo mundo. */
+export const MONTANHA = {
+  /** @soTeste os testes desligam-na para comparar com o chão sem ela. */
+  ligada: true,
+};
 
 /** Chave das memórias por semente: os mundos com e sem montanha, com e sem o relevo novo e a margem que segue o chão não se misturam. */
 export function chaveDoMundo(semente: number): number {
