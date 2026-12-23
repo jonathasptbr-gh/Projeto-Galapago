@@ -102,7 +102,7 @@ describe('RT2 — copa caída mais rala (TG2: "ainda densa a ~70 %")', () => {
       expect(rala.tri / antes.tri, nome).toBeLessThan(0.78);
       // Sorteio uniforme pelo mesmo `b.w`: a rala é um pedaço da de 70 % (a silhueta não muda).
       const ws = new Set<number>();
-      for (let t = 0; t < antes.tri; t++) ws.add(Math.round(antes.b![t * 12 + 3] * COPA_DEITADA.folhasAntes * 1e6));
+      for (let t = 0; t < antes.tri; t++) ws.add(Math.round(antes.b![t * 12 + 3] * 0.7 * 1e6));
       for (let t = 0; t < rala.tri; t++) expect(ws.has(Math.round(rala.b![t * 12 + 3] * COPA_DEITADA.folhas * 1e6))).toBe(true);
     }
   });
