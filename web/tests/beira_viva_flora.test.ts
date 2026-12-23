@@ -3,8 +3,9 @@ import { AVANCO_MAX } from '../src/sim/beira_viva';
 import { descreverBacia, ondaAltaEm } from '../src/sim/mapa/hidrografia';
 import { JUNCO_TERRA } from '../src/sim/mapa/beira_plantas';
 import {
-  aguaComBordaEm, baseJogo, decorDaMargemDoRelevo, plantasDaBeiraDoRelevo,
+  aguaComBordaEm, baseJogo, decorDaMargemDoRelevo,
 } from '../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/plantas_beira';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 

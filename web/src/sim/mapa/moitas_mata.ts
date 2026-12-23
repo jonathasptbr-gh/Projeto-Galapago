@@ -9,6 +9,7 @@ import { CHAO_MATA } from '../chao_mata';
 import { moitasDaMata, type PlantaBeira } from './beira_plantas';
 import { SEMENTE_MUNDO, TAMANHO_CHUNK } from './campo';
 import { clareirasPerto } from './clareiras';
+import { beiraNoAlto } from './flora_montanha';
 import { miolosDosMontes } from './grama_alta';
 import { aguaComBordaEm, guardarPorLadrilho } from './relevo';
 
@@ -21,8 +22,8 @@ const moitasMataDoLadrilho = guardarPorLadrilho((tx, tz, semente) => {
   const L = TAMANHO_CHUNK;
   const x0 = tx * L, z0 = tz * L;
   const clareiras = clareirasPerto(x0, z0, x0 + L, z0 + L, semente), noMonte = miolosDosMontes(semente);
-  return moitasDaMata(x0, z0, x0 + L, z0 + L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda, undefined,
-    (x, z) => clareiras.some((c) => Math.hypot(x - c.x, z - c.z) < c.raio + 1) || noMonte(x, z));
+  return beiraNoAlto(moitasDaMata(x0, z0, x0 + L, z0 + L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda, undefined,
+    (x, z) => clareiras.some((c) => Math.hypot(x - c.x, z - c.z) < c.raio + 1) || noMonte(x, z)), semente);
 });
 export function moitasDaMataDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
   if (CHAO_MATA.fator <= 1) return [];

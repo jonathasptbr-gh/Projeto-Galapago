@@ -289,22 +289,14 @@ Bloco "Montanha — bioma completo". A próxima fatia vem antes do teste do esqu
 
 A montanha alta, com paredões, rampas, pedras, rios que só descem, cachoeiras e lagos do alto, já existe atrás da opção MONTANHA ([guia do mundo](../guias/mundo.md#montanha)), e o operador aprovou o rumo. Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
 
-Faltam três **pedaços**, nesta ordem, cada um visto no celular, atrás da mesma opção:
+Os gramados, a vegetação que rareia, a urze e as margens de pedra também já existem ali. Faltam dois **pedaços**, nesta ordem, cada um visto no celular, atrás da mesma opção:
 
-1. **Natureza na montanha (MA3).** A montanha **não é predominantemente de rocha pura**: gramados, platôs e vegetação rala entre os paredões, e a rocha pura fica nas paredes, cristas e no topo.
-   - A vegetação rareia aos poucos com a altura, sem fronteira reta: mata aberta no sopé, árvore esparsa e baixa, prado com flor e pedra, tufos e musgo perto do cume ([flora alpina](#flora-alpina)).
-   - Espécie nova, aprovada: **urze**, tapete roxo baixo na serra, no campo alto e no prado; não dá comida nem esconde.
-   - **Margens** (operador): a de rio e lago é de **pedra**, uma zona larga com pedras de vários tamanhos, nunca uma linha, e vence o gramado.
-   - Lago parado, ou rio plano com gramado: bem menos pedra, e **entradas suaves** de cascalho e seixo.
-   - **Rochas na água**, ocasionais, com rastro; toda pedra maior tem colisão, e a de topo largo é apoio. Às vezes, 2 a 5 em linha fazem uma travessia aos pulos.
-   - Só o platô com lago, bem plano e até arborizado, tem margem comum, de terra, lama e areia.
-   - *Aceite:* na metade de baixo, o verde ocupa mais tela que a rocha; subindo, inverte. *Prova:* parte de cada cobertura e plantas por tela, por faixa de altura, em 10 sementes.
-2. **Chão de pedras com volume (MA3b).** Onde o terreno é de pedra, sem gramado, cor aplicada no plano não basta: o chão ganha um relevo 3D falso, feito de cartões (*billboards*) de pedras e cascalho sobre o terreno, do mesmo jeito que a grama cobre o campo.
+1. **Chão de pedras com volume (MA3b).** Onde o terreno é de pedra, sem gramado, cor aplicada no plano não basta: o chão ganha um relevo 3D falso, feito de cartões (*billboards*) de pedras e cascalho sobre o terreno, do mesmo jeito que a grama cobre o campo.
    - Densidade e tamanho variam com a zona: cascalho miúdo no patamar, pedra média no tálus e no pé, lasca na encosta; sem repetição visível, sem fronteira reta, e a parede vertical segue com a rocha dela.
    - Ele **reage**: rastro onde ela passa, pedra empurrada pelo corpo, e pequeno deslizamento do caminho quando ela sobe por encosta solta (as pedras escorrem morro abaixo; no máximo atrasa um pouco o passo, sem derrubar nem prender).
    - A montanha fica tão cheia de detalhe quanto os outros biomas.
    - *Aceite:* de perto e de longe, nenhum trecho de chão de pedra parece plano pintado. *Prova:* elementos por tela contra a mata, triângulos, chamadas e tempo de quadro medidos, em 3 sementes.
-3. **Formações e leitura no alto (MA4).** Outros gigantes, pináculo raro (5–10 u, 1–3 por pico), laje rente ao chão no patamar, saliência larga e arco, as duas rochas (granito e estratificada), tom frio com a altitude, silhueta do lobo atrás da rocha.
+2. **Formações e leitura no alto (MA4).** Outros gigantes, pináculo raro (5–10 u, 1–3 por pico), laje rente ao chão no patamar, saliência larga e arco, as duas rochas (granito e estratificada), tom frio com a altitude, silhueta do lobo atrás da rocha.
    - *Aceite:* dois paredões da mesma montanha não parecem o mesmo, do cume e da planície ela não parece morro, e o lobo nunca some da tela. *Prova:* capturas em 3 sementes; triângulos e chamadas medidos.
 
 **Gasto:** nenhuma compra.

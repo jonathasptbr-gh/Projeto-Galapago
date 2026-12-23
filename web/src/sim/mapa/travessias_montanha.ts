@@ -1,0 +1,116 @@
+/**
+ * MA3: as travessias dos rios da montanha — de 2 a 5 rochas de topo chato em
+ * linha, de margem a margem, com vãos que o pulo dela alcança em qualquer
+ * fase. Só a regra e o dado: quem põe as pedras é `pedras_montanha`, e quem
+ * guiar os pulos lê daqui a ordem e as duas margens.
+ */
+import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
+import { sal } from './campo';
+import { baciasDescritasNaArea, type Rio } from './hidrografia';
+import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { aguaFixaEm, baseJogo } from './relevo';
+import { hash2 } from './ruido';
+
+export interface PedraDaTravessia {
+  x: number;
+  z: number;
+  /** Raio (u) do topo onde ela pousa. */
+  raio: number;
+  /** Altura (u) do topo. */
+  topo: number;
+}
+
+export interface Travessia {
+  /** Onde ela sai e onde chega, em terra. */
+  margens: readonly [readonly [number, number], readonly [number, number]];
+  /** As pedras, na ordem da primeira margem à segunda. */
+  pedras: PedraDaTravessia[];
+}
+
+/** Raio (u) do topo de cada pedra e o maior vão (u) de água entre dois apoios: o pulo parado da bola de pelo, com folga. */
+export const RAIO_PASSO = 0.48;
+export const VAO_PASSO = 0.95;
+/** Quanto (u) o topo passa da água. */
+const FORA_DAGUA = 0.28;
+/** O rio que pede travessia: a menor altura (u) do maciço ali, a menor largura (u), a maior descida (u) da água ao longo de ±2 pontos e a maior encosta (graus) das margens. */
+const SOMA_MIN = 3;
+const LARGURA_MIN = 3.3;
+const CALMO = 0.6;
+const MARGEM_GRAUS = 30;
+/** O maior degrau (u) entre o topo e a margem. */
+const DEGRAU = 0.8;
+/** Pontos do rio (2 u cada) entre uma travessia e a seguinte, e a chance de cada lugar que serve. */
+const ENTRE = 14;
+const CHANCE = 0.7;
+const S_TRAVESSIA = 58207;
+/** Até onde (u) uma travessia fora do retângulo pedido ainda conta nele. */
+const ALCANCE = 6;
+/** Duas travessias de rios que se juntam a menos que isto (u) uma da outra: fica a de sorteio maior. */
+const SEPARA = 6;
+
+function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
+  const [x, z] = [r.pontos[i * 2], r.pontos[i * 2 + 1]], dx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], dz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = Math.hypot(dx, dz) || 1;
+  const nx = -dz / l, nz = dx / l;
+  // A linha d'água de verdade dos dois lados do eixo.
+  const lado = (e: number): number => { let q = 0; while (q < 6 && aguaFixaEm(x + nx * e * q, z + nz * e * q, semente)) q += 0.1; return q; };
+  const a = lado(-1), b = lado(1), largura = a + b, agua = aguaFixaEm(x, z, semente);
+  if (!agua || largura < LARGURA_MIN) return null;
+  const n = Math.max(2, Math.ceil((largura - VAO_PASSO) / (2 * RAIO_PASSO + VAO_PASSO)));
+  if (n > 5) return null;
+  const vao = (largura - 2 * RAIO_PASSO * n) / (n + 1), topo = agua.nivel + FORA_DAGUA;
+  const em = (q: number): [number, number] => [x + nx * q, z + nz * q];
+  const margens = [em(-a - 0.35), em(b + 0.35)] as const;
+  if (margens.some(([p, q]) => inclinacaoJogoEm(p, q, semente) > MARGEM_GRAUS || Math.abs(alturaJogoEm(p, q, semente) - topo) > DEGRAU || aguaFixaEm(p, q, semente))) return null;
+  const pedras = Array.from({ length: n }, (_, k) => {
+    const [p, q] = em(-a + vao * (k + 1) + RAIO_PASSO * (2 * k + 1));
+    return { x: p, z: q, raio: RAIO_PASSO, topo };
+  });
+  return { margens, pedras };
+}
+
+/** As de cada rio já descrito: o rio é da semente e da opção, e some com a memória das bacias. */
+const doRio = new WeakMap<Rio, Travessia[]>();
+
+function travessiasDoRio(r: Rio, semente: number): Travessia[] {
+  let lista = doRio.get(r);
+  if (lista) return lista;
+  doRio.set(r, lista = []);
+  const n = r.niveis.length - 1, s = sal(S_TRAVESSIA, semente);
+  for (let i = 3; r.lago && i < n - 2; i++) {
+    const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
+    if (r.lago[i] > 0.3 || r.niveis[i - 2] - r.niveis[i + 2] > CALMO || somaDaMontanha(x, z, semente) <= SOMA_MIN) continue;
+    if (hash2(Math.floor(x), Math.floor(z), s) >= CHANCE) continue;
+    const t = travessiaNo(r, i, semente);
+    if (t) { lista.push(t); i += ENTRE; }
+  }
+  return lista;
+}
+
+function perto(a: Travessia, b: Travessia): boolean {
+  return a.pedras.some((p) => b.pedras.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < SEPARA));
+}
+
+function sorteio(t: Travessia): number {
+  return hash2(Math.floor(t.pedras[0].x * 16), Math.floor(t.pedras[0].z * 16), S_TRAVESSIA + 1);
+}
+
+/** As travessias com alguma parte a menos de `ALCANCE` do retângulo; vazia com a opção desligada. */
+export function travessiasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Travessia[] {
+  if (!MONTANHA.ligada) return [];
+  const m = primeiraMontanha(semente);
+  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return [];
+  // As vizinhas entram na busca além do alcance: a disputa sai igual em qualquer janela.
+  const longe = ALCANCE + SEPARA, achadas: Travessia[] = [];
+  for (const b of baciasDescritasNaArea(x0 - longe, z0 - longe, x1 + longe, z1 + longe, semente, baseJogo)) for (const r of b.rios) {
+    const c = r.caixa;
+    if (r.lago && c[0] <= x1 + longe && c[2] >= x0 - longe && c[1] <= z1 + longe && c[3] >= z0 - longe) achadas.push(...travessiasDoRio(r, semente));
+  }
+  return achadas.filter((t) => t.pedras.some((p) => p.x > x0 - ALCANCE && p.x < x1 + ALCANCE && p.z > z0 - ALCANCE && p.z < z1 + ALCANCE)
+    && !achadas.some((v) => v !== t && sorteio(v) > sorteio(t) && perto(t, v)));
+}
+
+/** Todas as travessias da montanha da semente. */
+export function travessiasDaMontanha(semente: number): Travessia[] {
+  const m = primeiraMontanha(semente), R = RAIO_MACICO;
+  return travessiasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente);
+}

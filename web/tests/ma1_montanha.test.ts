@@ -37,8 +37,8 @@ function grade(s: number): GradeMontanha {
 }
 
 describe('MA1: a forma', () => {
-  // A grade inteira custa ~10 s por semente: na suíte, a que mais prendia e a padrão.
-  it.each([7, 42])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
+  // A grade inteira custa ~10 s por semente: na suíte, a que mais prendia, a padrão e a do B80.
+  it.each([7, 42, 203])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
     MONTANHA.ligada = true;
     const g = grade(s);
     expect(g.penhasco).toBeGreaterThan(0.15);

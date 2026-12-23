@@ -10,7 +10,7 @@
  */
 import { MOLHADO } from './agua_editada';
 import { LADO_LADRILHO_BEIRA } from './mapa/abrigo_junco';
-import { clamp01 } from './rng';
+import { distAoSegmento } from './rng';
 
 /** O que a fuga lê do mundo (parte de `MundoMicro`). */
 export interface AguaDaFuga {
@@ -173,13 +173,6 @@ function ramo(mapa: MapaDeFuga, de: number, ate: number): number[] {
   }
   volta.pop();
   return ida.concat(volta.reverse());
-}
-
-/** A distância de `(px, pz)` ao segmento de `(ax, az)` a `(bx, bz)`. */
-function distAoSegmento(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
-  const t = l2 > 1e-12 ? clamp01(((px - ax) * dx + (pz - az) * dz) / l2) : 0;
-  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 
 /** Só há água de `p` a `q` (sem contar o próprio `p`)? */

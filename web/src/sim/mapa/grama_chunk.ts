@@ -31,7 +31,7 @@ import {
   pontosCerdas,
   pontosFlor,
 } from '../grama_caixas';
-import { estilizarLote, type ParamsEstiloGrama } from '../grama_estilo';
+import { estilizarLote, PASSO_ESTILO, type ParamsEstiloGrama } from '../grama_estilo';
 import { lerGrama } from '../vegetacao';
 import { ALTURA_NIVEL } from '../natureza';
 import type { CampoNiveis } from '../niveis';
@@ -40,7 +40,10 @@ import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
 import { moitasDaMataDoRelevo } from './moitas_mata';
 import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira } from './beira_plantas';
+import { chaoDoChunk } from './relevo_chunk';
 import { campoGramaAlta } from './grama_alta';
+import { coberturaDaMontanha, coberturaVazia, porteDaGrama, tomDoAlto } from './cobertura_montanha';
+import { MONTANHA, pesoDaMontanha } from './montanha';
 import type { MapaGerado } from './janela';
 import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea, plantasDosPes } from './abrigo_junco';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
@@ -245,16 +248,16 @@ export function crescerDaGramaNaArea(
   semente: number,
 ): CrescerDaGrama {
   const grade = gradeDaMargem(x0, z0, largura, altura, semente);
-  const alta = campoGramaAlta(semente);
-  if (!grade) return { crescer: alta, lidos: () => 0 };
+  const alta = campoGramaAlta(semente), altura1 = alturaDaGrama(alta, semente);
+  if (!grade) return { crescer: (x, z) => altura1(1, x, z), lidos: () => 0 };
   return {
     crescer: (x, z) => {
       // Longe da beira só a grama alta (R27) muda o fator, com ou sem água na área.
-      if (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8) return alta(x, z);
+      if (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8) return altura1(1, x, z);
       grade.alocar();
       const k = grade.margem.crescer(x, z);
       // A busca da beira (`temBeira`) pode varrer a área: só quando a resposta depende dela.
-      return comGramaAlta(k === 1 || !grade.temBeira() ? 1 : k, alta, x, z);
+      return altura1(k === 1 || !grade.temBeira() ? 1 : k, x, z);
     },
     lidos: grade.lidos,
   };
@@ -263,6 +266,52 @@ export function crescerDaGramaNaArea(
 /** R27: o fator da margem com o da grama alta: onde a margem encurta a grama (orla, trilho do bebedouro), vale o dela. */
 function comGramaAlta(margem: number, alta: (x: number, z: number) => number, x: number, z: number): number {
   return margem < 1 ? margem : Math.max(margem, alta(x, z));
+}
+
+/** Abaixo deste fator não há grama (margem aberta): quem lê a altura da grama conta com isso, e o capim do alto não passa dele. */
+const GRAMA_MIN = 0.45;
+
+/** R27 e MA3: quantas vezes a grama cresce no ponto, dado o fator da margem: com as manchas altas, e na montanha mais curta morro acima. */
+function alturaDaGrama(alta: (x: number, z: number) => number, semente: number): (margem: number, x: number, z: number) => number {
+  if (!MONTANHA.ligada) return (margem, x, z) => comGramaAlta(margem, alta, x, z);
+  return (margem, x, z) => {
+    const k = comGramaAlta(margem, alta, x, z);
+    return k <= GRAMA_MIN ? k : Math.max(GRAMA_MIN, k * porteDaGrama(x, z, semente));
+  };
+}
+
+/** Cobertura de grama em que os fios começam a sumir e em que o tapete é cheio, e quanto o ruído miúdo (u) a parte em tufos soltos. */
+const COBERTURA_CHEIA: readonly [number, number] = [0.12, 0.8];
+const TUFO_SOLTO = 0.75;
+const TUFO_LADO = 1.3;
+const S_TUFO_SOLTO = 71123;
+
+/**
+ * MA3: o fator 0..1 da grama pela cobertura da montanha, lida numa grade de
+ * 0,5 u só onde se pergunta (`undefined` fora dela): a orla encolhe os fios e
+ * o limiar da beira (`GRAMA_SOME`) os corta, sem degrau de célula.
+ */
+function gramaNaMontanha(r: MapaGerado, semente: number, chao: (x: number, z: number) => number): ((x: number, z: number) => number) | undefined {
+  const [x0, z0] = r.origem;
+  if (!MONTANHA.ligada || ![0, 1].some((a) => [0, 1].some((b) => pesoDaMontanha(x0 + a * r.largura, z0 + b * r.altura, semente) > 0))) return undefined;
+  const nx = r.largura * 2 + 3, nz = r.altura * 2 + 3, lido = new Float32Array(nx * nz).fill(NaN);
+  const c = coberturaVazia();
+  const em = (i: number, k: number): number => {
+    const q = k * nx + i;
+    if (Number.isNaN(lido[q])) {
+      const x = x0 - 0.5 + i / 2, z = z0 - 0.5 + k / 2;
+      coberturaDaMontanha(x, z, semente, chao, c);
+      // Os tufos soltos ficam na orla: nem no meio do gramado nem onde já não há grama nenhuma.
+      const solto = TUFO_SOLTO * (ruidoValor(x / TUFO_LADO, z / TUFO_LADO, S_TUFO_SOLTO + semente) - 0.5) * smoothstep(0.02, 0.2, c.grama);
+      lido[q] = 1 - c.peso * (1 - smoothstep(COBERTURA_CHEIA[0], COBERTURA_CHEIA[1], c.grama + solto));
+    }
+    return lido[q];
+  };
+  return (x, z) => {
+    const u = Math.min(nx - 2, Math.max(0, (x - x0 + 0.5) * 2)), v = Math.min(nz - 2, Math.max(0, (z - z0 + 0.5) * 2));
+    const i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
+    return (em(i, k) * (1 - fx) + em(i + 1, k) * fx) * (1 - fz) + (em(i, k + 1) * (1 - fx) + em(i + 1, k + 1) * fx) * fz;
+  };
 }
 
 /** Um campo da grade da margem ainda não criado (`alocar`). */
@@ -598,7 +647,8 @@ export function celulasComGramaNaAgua(
  * a água rasa do gramado recebe grama (R1, os fios que entram nela), o plantio
  * nasce em `alturaChao` e a margem da água encolhe, deita e cresce os fios.
  * `beira`: os cartões de junco e ciperácea, se houver. `recentes`: a cova e a
- * touceira das árvores caídas (R36).
+ * touceira das árvores caídas (R36). `chaoExato`: o chão que vale também fora da
+ * região (a inclinação na borda), se `alturaChao` não valer.
  */
 export function gramaDaRegiao(
   regiao: MapaGerado,
@@ -606,6 +656,7 @@ export function gramaDaRegiao(
   alturaChao: (x: number, z: number) => number,
   beira?: readonly CartaoBeira[],
   recentes?: ReturnType<typeof gramaDasRecentes>,
+  chaoExato = alturaChao,
 ): LoteGrama {
   const campos = prepararCamposGrama(celulasComGramaNaAgua(regiao.celulas, regiao.origem, semente), {
     origem: regiao.origem,
@@ -613,15 +664,15 @@ export function gramaDaRegiao(
     niveis: regiao.alturas,
   });
   const margem = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
-  const alta = campoGramaAlta(semente);
+  const altura1 = alturaDaGrama(campoGramaAlta(semente), semente), monte = gramaNaMontanha(regiao, semente, chaoExato);
   return instanciarGrama(campos, superficieJson, {
     beira,
     recentes,
     alturaChao,
-    pertoDaAgua: margem?.perto,
+    pertoDaAgua: monte ? (x, z) => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto,
     deitarNaAgua: margem?.deitar,
     // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
-    crescerNaAgua: margem ? (x, z) => comGramaAlta(margem.crescer(x, z), alta, x, z) : alta,
+    crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),
     gastarNaAgua: margem?.gastar,
   });
 }
@@ -713,7 +764,7 @@ export function gramaDosChunks(
   const chao = (x: number, z: number): number => alturaChaoGrampeada(campoRelevo, x, z);
   const caidas = flora && ARVORE_CAIDA.nova ? recentesDaRegiao(regiao, flora.vegetacao, flora.densidadeSub, (x, z) => alturaChao(campoRelevo, x, z, semente), crs) : [];
   const dasCaidas = caidas.length ? gramaDasRecentes(caidas) : undefined;
-  const lote = gramaDaRegiao(regiao, semente, chao, cartoesBeira, dasCaidas);
+  const lote = gramaDaRegiao(regiao, semente, chao, cartoesBeira, dasCaidas, chaoDoChunk({ campo: campoRelevo, semente }));
   const porChunk = repartir(lote, chunks, crs);
   if (dasCaidas) {
     // Só no chunk que tem touceira: a chave de cada tufo custa mais que o estilo dele.
@@ -722,7 +773,7 @@ export function gramaDosChunks(
       if (daqui.length) g.lote.touceiras = new Set(daqui.map((t) => `${Math.fround(t.x)},${Math.fround(t.z)}`));
     }
   }
-  if (estilo) for (const g of porChunk) estilizarLote(g.lote, estilo);
+  if (estilo) for (const g of porChunk) secarNaMontanha(estilizarLote(g.lote, estilo), semente);
   // B40: a faixa do junco na água, com os pés até o alcance fora dos chunks
   // (a faixa do vizinho entra sem corte na divisa).
   const pes = pesDeJuncoNaArea(...area, semente, FAIXA_JUNCO.alcance, longe);
@@ -734,6 +785,16 @@ export function gramaDosChunks(
   }
   return porChunk;
 }
+
+/** MA3: no alto da montanha a grama puxa para a mancha quente do estilo: o capim do alto é mais amarelo. */
+function secarNaMontanha(lote: LoteGrama, semente: number): void {
+  if (!MONTANHA.ligada) return;
+  for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes], [lote.matrizesTufos, lote.estiloTufos]] as const) {
+    if (e) for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) e[i] += tomDoAlto(m[j + 12], m[j + 14], semente) * (TOM_DO_ALTO - e[i]);
+  }
+}
+/** O tom quente da grama no cume (1 é o da mancha mais quente do campo). */
+const TOM_DO_ALTO = 1.25;
 
 /** Os pontos da forma de cada camada fixa (a largura da cerda vem do mesmo JSON da vista). */
 let formas: { cartao: number[]; cerda: number[]; flor: number[] } | null = null;

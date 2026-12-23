@@ -65,6 +65,13 @@ export function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
+/** A distância de `(px, pz)` ao segmento de `(ax, az)` a `(bx, bz)`. */
+export function distAoSegmento(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  const t = l2 > 1e-12 ? clamp01(((px - ax) * dx + (pz - az) * dz) / l2) : 0;
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
 /** `clamp01` que leva NaN a 0: para número que vem do save ou de fora da conta. */
 export function clamp01Seguro(v: number): number {
   return v > 1 ? 1 : v > 0 ? v : 0;
