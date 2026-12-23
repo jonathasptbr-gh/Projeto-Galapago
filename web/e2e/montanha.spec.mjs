@@ -55,7 +55,7 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
 });
 
 // PT1: o dedo de verdade não acerta as pedras: o traço passa a 1 u delas, tremendo, e ela atravessa aos pulos assim mesmo.
-test('TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulando nelas', async ({ page }) => {
+for (const [camera, param] of [['', ''], [', com a CÂMERA PRÓXIMA no fim da pinça', '&cameraProxima=1']]) test(`TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulando nelas${camera}`, async ({ page }) => {
   test.setTimeout(600_000);
   const erros = [];
   page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));
@@ -65,7 +65,7 @@ test('TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulan
     localStorage.setItem('galapago-camera-auto', '0');
     localStorage.setItem('galapago-sobrevivencia', '0');
   });
-  await page.goto('/?semente=42&debug=1&montanha=1', { waitUntil: 'domcontentloaded' });
+  await page.goto(`/?semente=42&debug=1&montanha=1${param}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   const botao = page.locator('#testePeMontanha');
@@ -96,14 +96,19 @@ test('TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulan
     return true;
   }), { message: 'a travessia do teleporte está no corpo', timeout: 120_000 }).toBe(true);
 
+  if (param) {
+    await page.evaluate(() => window.__GALAPAGO__.rig.setHeight(0));
+    await expect.poll(() => page.evaluate(() => Number.isFinite(window.__GALAPAGO__.rig.camera.olho)), { message: 'a perspectiva está ligada' }).toBe(true);
+  }
   const cdp = await page.context().newCDPSession(page);
   const toque = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ ...p, id: 1 }] : [] });
   // O dedo vai para onde, na tela, fica o próximo alvo a partir da ponta do traço, com o tremor de quem não mira.
   const rumo = (i) => page.evaluate((k) => {
     const g = window.__GALAPAGO__, c = g.corpo, o = g.janela.origem, alvo = window.__pt1.alvos[k];
     const p = c.traco[c.traco.length - 1] ?? c.pos, de = { x: o[0] + p.x / 32, z: o[1] + p.y / 32 }, falta = Math.hypot(alvo.x - de.x, alvo.z - de.z);
-    const y = g.lobo?.position?.y ?? 0, tela = (x, z) => {
-      const v = g.rig.camera.position.clone().set(x - o[0], y, z - o[1]).project(g.rig.camera);
+    // A altura do chão em que o jogo lê o dedo.
+    const y = -g.rig.plane.constant, tela = (x, z) => {
+      const v = g.rig.camera.position.clone().set(x, y, z).project(g.rig.camera);
       return [v.x * innerWidth / 2, -v.y * innerHeight / 2];
     };
     const [ax, ay] = tela(de.x, de.z), [bx, by] = tela(de.x + (alvo.x - de.x) / falta, de.z + (alvo.z - de.z) / falta), l = Math.hypot(bx - ax, by - ay);
