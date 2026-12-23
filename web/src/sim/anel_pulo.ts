@@ -74,12 +74,14 @@ export interface PecaDoAnel extends SorteDaPeca { chega: number; w: number; dura
 
 interface Peca extends PecaDoAnel {
   tam: number; sorte: number;
-  /** 0: ainda não conferida; 1: vive; −1: o chão ali não tem o que levar. */
+  /** 0: ainda não conferida; 1: vive; −1: o chão ali não tem o que levar, ou ela já sumiu. */
   estado: number;
   /** A altura de mundo do chão onde o rolo a soltou; daí ela cai livre. NaN antes. */
   base: number;
   /** Quanto (m) a que fica pelo caminho já desceu do ar para o chão, passada a beira de um barranco. */
   desceu: number;
+  /** Até onde (m) ela vai (`limite`), com `lidas` colunas do chão lidas. */
+  ate: number; lidas: number;
   grama: boolean; cor: readonly number[];
 }
 
@@ -138,6 +140,9 @@ export function tempoDeQueda(p: PecaDoAnel, chao: (fora: number, a: number) => n
 
 /** Quanto (s), antes e depois da hora de tocar o chão, a queda leva para se desfazer: a peça encosta, não bate. */
 const encosta = (p: PecaDoAnel): number => Math.min(F.encosta / p.peso, p.queda / 2);
+
+/** Quando (s do sopro) a peça já sumiu de todo; a que ainda vai cair, nunca. */
+const someu = (p: Peca): number => (p.cedo ? p.chega + p.repouso : Number.isNaN(p.base) ? Infinity : p.chega + p.dura + p.queda + encosta(p) + p.repouso);
 
 export interface PontoDaPeca {
   /** Distância (m) da linha do bote, altura (m) acima do chão, a direção (rad) e o balanço de lado (m). */
@@ -252,6 +257,7 @@ export class AnelDoPulo {
       for (const p of a.pecas) {
         if (p.estado > 0 && !p.cedo && Number.isNaN(p.base) && a.idade >= p.chega + p.dura) this.soltar(a, p);
         if (p.estado > 0 && p.cedo) this.descer(a, p, dt);
+        if (p.estado > 0 && a.idade > someu(p)) p.estado = -1;
         if (p.estado !== 0 || a.idade < chegadaDoSopro(p.de) - F.antes_s) continue;
         // Atrás do paredão o vento não chega.
         if (p.de > this.limite(a, p)) {
@@ -276,7 +282,11 @@ export class AnelDoPulo {
 
   /** Até onde (m) a peça vai: o paredão mais perto entre as direções por que ela passa ao abrir para o lado. */
   private limite(n: Anel, p: Peca): number {
-    return Math.min(this.entreLinhas(n, n.ar, p.a, 0).ate, this.entreLinhas(n, n.ar, p.a + p.vira, 0).ate);
+    if (p.lidas !== n.lidas) {
+      p.ate = Math.min(this.entreLinhas(n, n.ar, p.a, 0).ate, this.entreLinhas(n, n.ar, p.a + p.vira, 0).ate);
+      p.lidas = n.lidas;
+    }
+    return p.ate;
   }
 
   /** A que fica pelo caminho e passou da beira desce no peso dela; só descansa (e some) depois de chegar ao chão. */
@@ -337,7 +347,7 @@ export class AnelDoPulo {
         vira: F.vira * perto(), fase: r.range(0, 2 * Math.PI), ritmo: faixa(F.ritmo), giro: r.range(0, 2 * Math.PI),
         roda: faixa(F.roda) * (r.next() < 0.5 ? -1 : 1), repouso: faixa(F.repouso_s),
       });
-      return { ...p, tam: faixa(F.tamanho), sorte: r.next(), estado: 0, base: Number.NaN, desceu: 0, grama: false, cor: [1, 1, 1] };
+      return { ...p, tam: faixa(F.tamanho), sorte: r.next(), estado: 0, base: Number.NaN, desceu: 0, ate: Infinity, lidas: 0, grama: false, cor: [1, 1, 1] };
     });
   }
 
