@@ -23,6 +23,8 @@ import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { chaveInteira } from '../vec';
 import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
+import { FORA_LAGOA, barrancoDaBeira } from './relevo_formas';
+import { MARGEM_NO_CHAO } from './relevo_opcao';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -1678,6 +1680,63 @@ function fatorDoRio(r: Rio, s: number, onda: number, curta: number): number {
   const meia = raioRio(r, s) * AGUA_NO_RAIO;
   return 1 + (IRREGULAR_FIRME + (IRREGULAR_RIO - IRREGULAR_FIRME) * calma) * onda +
     ONDA_CURTA * calma * curta / meia;
+}
+
+/** DS11: a que distâncias (u) da beira o chão do lado é medido. */
+const MARGEM_LADOS = [2, 4] as const;
+/** DS11: pontos (2 u cada) para cada lado da média que alisa a altura, e da que diz o normal do trecho. */
+const MARGEM_ALISA = 2;
+const MARGEM_NORMAL = 9;
+/** DS11: a diferença (u) do normal do trecho em que a margem já anda quase tudo. */
+const MARGEM_DIFERENCA = 0.4;
+/** DS11: quanto (fração da largura) a margem anda pelo chão, e quanto sobra da onda de ruído. */
+const MARGEM_ANDA = 0.42;
+const MARGEM_ONDA = 0.4;
+/** DS11: −1 (o chão do lado sobe: a água recua) a 1 (baixa: ela entra) em cada ponto do rio, por lado (0: direita, 1: esquerda), por mundo. */
+const MARGEM_CHAO = new WeakMap<Rio, Float32Array>();
+
+function margemPeloChao(r: Rio, semente: number, base: BaseRelevo): Float32Array {
+  let v = MARGEM_CHAO.get(r);
+  if (v) return v;
+  const n = r.niveis.length, alto = [new Float64Array(n), new Float64Array(n)];
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
+    const sx = r.pontos[b * 2] - r.pontos[a * 2], sz = r.pontos[b * 2 + 1] - r.pontos[a * 2 + 1], l = Math.hypot(sx, sz) || 1;
+    for (const q of [0, 1]) for (const d of MARGEM_LADOS) {
+      // Normal do lado: (−sz, sx) aponta para `lado` > 0.
+      const k = ((r.raios[i] * AGUA_NO_RAIO + d) / l) * (q ? 1 : -1), px = x - sz * k, pz = z + sx * k;
+      alto[q][i] += (base(px, pz, semente) + barrancoDaBeira(px, pz, semente) - r.niveis[i]) / MARGEM_LADOS.length;
+    }
+  }
+  const media = (h: Float64Array, i: number, janela: number): number => {
+    let soma = 0, k = 0;
+    for (let j = Math.max(0, i - janela); j <= Math.min(n - 1, i + janela); j++, k++) soma += h[j];
+    return soma / k;
+  };
+  v = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const normal = (media(alto[0], i, MARGEM_NORMAL) + media(alto[1], i, MARGEM_NORMAL)) / 2;
+    const peso = 1 - pesoDaMontanha(r.pontos[i * 2], r.pontos[i * 2 + 1], semente);
+    for (const q of [0, 1]) v[i * 2 + q] = peso * Math.tanh((normal - media(alto[q], i, MARGEM_ALISA)) / MARGEM_DIFERENCA);
+  }
+  MARGEM_CHAO.set(r, v);
+  return v;
+}
+
+/**
+ * O fator da largura do rio num lado (`lado` 0: direita, 1: esquerda, contínuo
+ * entre os dois no eixo): a onda de sempre (`fatorDoRio`) e, com a MARGEM SEGUE
+ * O CHÃO ligada, também o chão do lado.
+ */
+function fatorDaMargem(r: Rio, s: number, onda: number, curta: number, lado: number, semente: number, base: BaseRelevo): number {
+  if (!MARGEM_NO_CHAO.ligada) return fatorDoRio(r, s, onda, curta);
+  const v = margemPeloChao(r, semente, base), t = s * (r.niveis.length - 1), i = Math.min(r.niveis.length - 2, Math.floor(t)), u = t - i;
+  const de = (k: number): number => v[k * 2] + (v[k * 2 + 1] - v[k * 2]) * lado;
+  // Na boca a largura é a da foz.
+  const anda = MARGEM_ANDA * (1 - smoothstep(0.88, 0.96, s)) * (1 - lagoNoRio(r, s));
+  const f = fatorDoRio(r, s, onda * MARGEM_ONDA, curta) + anda * (de(i) + (de(i + 1) - de(i)) * u);
+  // Nunca mais larga que a caixa do rio conta (`beiraLarga`).
+  return Math.min(1 + IRREGULAR_RIO, f);
 }
 
 /**
@@ -3388,7 +3447,8 @@ function calcularAguaEm(
       const raio0 = raioRio(rr, p.s);
       const t = clamp01(p.lado + 0.5);
       /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
-      const fRio = fatorDoRio(rr, p.s, oDireita + (oEsquerda - oDireita) * t * t * (3 - 2 * t), oCurta);
+      const lado = t * t * (3 - 2 * t);
+      const fRio = fatorDaMargem(rr, p.s, oDireita + (oEsquerda - oDireita) * lado, oCurta, lado, semente, base);
       // N4: dentro do delta o canal estreita (distributário mais fino que o
       // tronco): o lóbulo de terra fica à vista dos dois lados.
       const estreito = rr.afluente ? 1 : estreitoNoDelta(rr, b, p.s);
@@ -3869,7 +3929,7 @@ export function decorDaMargem(
           const nx = (-sz / l) * lado, nz = (sx / l) * lado;
           const curva = curvaDoLado(rr, s, lado);
           const mx = px + nx * raio0, mz = pz + nz * raio0;
-          const f = fatorDoRio(rr, s, ondaDaMargem(mx, mz, semente, lado > 0 ? 1 : 0), ondaCurta(mx, mz, semente));
+          const f = fatorDaMargem(rr, s, ondaDaMargem(mx, mz, semente, lado > 0 ? 1 : 0), ondaCurta(mx, mz, semente), lado > 0 ? 1 : 0, semente, base);
           const beira = raio0 * AGUA_NO_RAIO * Math.max(f, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
           // R2 (ajuste do operador): raízes pequenas, do tamanho da grama,
           // pendendo da borda do barranco — só onde a parede tem altura.
@@ -4553,9 +4613,8 @@ export function aguaPertoEm(x: number, z: number, alcance: number, semente: numb
   return { dist, nivel: pesos > 0 ? soma / pesos : -Infinity };
 }
 
-/** RT8: até onde (u) `foraDaAguaEm` mede o rio e o lago, e a lagoa (a caixa dela acaba aí). */
-export const FORA_MAX = 12;
-export const FORA_LAGOA = 4;
+/** RT8: até onde (u) `foraDaAguaEm` mede o rio e o lago. */
+const FORA_MAX = 12;
 
 /**
  * RT8: a que distância (u) o ponto está de toda água fixa, contínua (a `borda`

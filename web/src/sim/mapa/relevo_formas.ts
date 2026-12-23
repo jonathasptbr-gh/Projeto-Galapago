@@ -9,9 +9,8 @@
  * com a opção desligada.
  */
 import { sitioBacia, baciaEm } from './bacia';
-import { FORA_LAGOA } from './hidrografia';
 import { SERRA_DO_CLIMA, elevacao, sal } from './campo';
-import { MONTANHA, RAIO_MACICO, VAGAS, primeiraMontanha, vagaDoPonto } from './montanha';
+import { MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, primeiraMontanha, vagaDoPonto } from './montanha';
 import { perfil } from './paredoes';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, fbm, hash2, ruidoValor, smoothstep } from './ruido';
@@ -41,6 +40,9 @@ const LADO_ALTO = 1;
 const LADO_LONGE = 12;
 const LADO_VINCO = 0.3;
 const LADO_SOME: readonly [number, number] = [17, 38];
+
+/** Até onde (u) a distância às lagoas é medida (a caixa delas acaba aí): antes disso elas apagam as formas. */
+export const FORA_LAGOA = 4;
 
 /** Vale: o quanto (u) o chão longe da água sobe, e até que distância. */
 const VALE_ALTO: readonly [number, number] = [0.8, 3];
@@ -125,8 +127,8 @@ export interface Colina { x: number; z: number; raio: number; alto: number; rumo
 /** Uma ravina: os pontos da linha (x, z) da cabeça à água, o fundo (u) e o chão de cima em cada um. */
 export interface Ravina { pontos: Float64Array; fundo: Float64Array; topo: Float64Array; corte: number }
 
-/** Memórias por semente (e por mundo, com ou sem montanha): só poupam conta. */
-let mundo = Number.NaN, comMonte = false;
+/** Memórias por mundo (`chaveDoMundo`): só poupam conta. */
+let mundo = Number.NaN;
 const colinas = new Map<number, Colina | null>();
 const ravinas = new Map<number, Ravina | null>();
 /** `x`, `z`, distância e nível por nó da treliça da água. */
@@ -137,9 +139,9 @@ const somas = new Float64Array(VAGAS * 3).fill(Number.NaN);
 const inicio: [number, number] = [0, 0];
 
 function abrirMundo(semente: number): void {
-  if (semente === mundo && comMonte === MONTANHA.ligada) return;
-  mundo = semente;
-  comMonte = MONTANHA.ligada;
+  const chave = chaveDoMundo(semente);
+  if (chave === mundo) return;
+  mundo = chave;
   colinas.clear();
   ravinas.clear();
   nos.fill(Number.NaN);
@@ -255,9 +257,22 @@ function somaLisa(x: number, z: number, semente: number, base: ChaoDeBase): numb
   return soma;
 }
 
-/** 0..1: quanto a beira da água é barranco no ponto. */
-function barrancoEm(x: number, z: number, semente: number): number {
-  return smoothstep(BARRANCO_ONDE[0], BARRANCO_ONDE[1], fbm(x / 26, z / 26, sal(S_BARRANCO, semente), 2));
+/** O quanto (u) o vale sobe longe da água no ponto, com a força cheia. */
+function alturaDoVale(x: number, z: number, semente: number): number {
+  return VALE_ALTO[0] + (VALE_ALTO[1] - VALE_ALTO[0]) * smoothstep(0.3, 0.7, ruidoValor(x / 60, z / 60, sal(S_VALE, semente)));
+}
+
+/** 0..1: quanto a beira da água é barranco no ponto, com o vale de `vale` u ali. */
+function barrancoEm(x: number, z: number, semente: number, vale: number): number {
+  return smoothstep(BARRANCO_ONDE[0], BARRANCO_ONDE[1], fbm(x / 26, z / 26, sal(S_BARRANCO, semente), 2)) * smoothstep(BARRANCO_MIN * 0.8, BARRANCO_MIN, vale);
+}
+
+/** DS11: a altura (u) do barranco que a beira da água ganha no ponto; a margem do rio a lê. */
+export function barrancoDaBeira(x: number, z: number, semente: number): number {
+  if (!RELEVO_NOVO.ligada) return 0;
+  abrirMundo(semente);
+  const vale = forcaDoLugar(x, z, semente) * alturaDoVale(x, z, semente);
+  return vale * barrancoEm(x, z, semente, vale);
 }
 
 function calcularLisa(x: number, z: number, semente: number, base: ChaoDeBase): number {
@@ -279,9 +294,9 @@ function calcularLisa(x: number, z: number, semente: number, base: ChaoDeBase): 
     soma += 0.5 * (falta + Math.sqrt(falta * falta + LADO_VINCO)) * seco * smoothstep(RENTE, 3.5, fora) * (1 - smoothstep(LADO_SOME[0], LADO_SOME[1], perto.dist)) * Math.min(1, forca / INICIO_SUAVE);
   }
   // O vale: longe da água o chão é mais alto; em trechos a beira sobe de uma vez, em barranco.
-  const vale = forca * (VALE_ALTO[0] + (VALE_ALTO[1] - VALE_ALTO[0]) * smoothstep(0.3, 0.7, ruidoValor(x / 60, z / 60, sal(S_VALE, semente))));
+  const vale = forca * alturaDoVale(x, z, semente);
   const manso = livre * smoothstep(3, VALE_FIM, perto.dist);
-  const b = perto.dist < VALE_FIM ? barrancoEm(x, z, semente) * smoothstep(BARRANCO_MIN * 0.8, BARRANCO_MIN, vale) : 0;
+  const b = perto.dist < VALE_FIM ? barrancoEm(x, z, semente, vale) : 0;
   soma += vale * (b > 0 ? manso + b * (seco * smoothstep(BARRANCO_PE, BARRANCO_PE + 0.9 * vale, fora) - manso) : manso);
   soma += forca * DESNIVEL * livre * fbm(x / DESNIVEL_ESCALA, z / DESNIVEL_ESCALA, sal(S_DESNIVEL, semente), 2);
   soma += forca * ONDA * livre * ruidoValor(x / ONDA_ESCALA, z / ONDA_ESCALA, sal(S_DESNIVEL + 5, semente));
