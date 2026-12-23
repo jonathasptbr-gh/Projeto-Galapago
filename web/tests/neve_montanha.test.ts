@@ -8,6 +8,7 @@ import { LINHA_DA_NEVE, NEVE_CHEIA, friezaEm, linhaDaNeve, nevePerene } from '..
 import { deltaDaMontanha, temperaturaMedia, temperaturaSobre } from '../src/sim/mapa/temperatura';
 import { inclinacaoEm } from '../src/sim/niveis';
 import { Superficie } from '../src/sim/superficie';
+import { direcaoDoLuminar } from '../src/sim/tempo';
 import { superficieNaVolta } from '../src/sim/superficie_volta';
 import calendarioJson from '../../dados/calendario.json';
 import climaJson from '../../dados/clima.json';
@@ -54,6 +55,23 @@ describe('a neve no cume', () => {
     expect(parte('baixo', 1)).toBeLessThan(0.1);
     expect(parte('baixo', 2)).toBeGreaterThan(0.6);
     expect(naParede / parede).toBeLessThan(0.08);
+  });
+
+  it('na meia encosta a face sem sol ao meio-dia tem mais neve que a do sol', () => {
+    const sol = direcaoDoLuminar(180, 45), conta = { sombra: [0, 0], sol: [0, 0] };
+    expect(sol.z).toBeGreaterThan(0);
+    for (const s of SEMENTES) {
+      const m = primeiraMontanha(s), R = 72, campo = campoDoJogo(Math.floor(m.x) - R, Math.floor(m.z) - R, 2 * R, 2 * R, s);
+      const chao = (x: number, z: number): number => alturaChaoGrampeada(campo, x, z);
+      for (let z = m.z - R + 3; z < m.z + R - 3; z += 2.3) for (let x = m.x - R + 3; x < m.x + R - 3; x += 2.3) {
+        const y = chao(x, z), gz = (chao(x, z + 2) - chao(x, z - 2)) / 4;
+        if (y < 78 || y > 96 || Math.abs(gz) < 0.25 || inclinacaoEm(campo, x, z) > 34) continue;
+        const l = gz > 0 ? conta.sombra : conta.sol;
+        l[0]++;
+        if (nevePerene(friezaEm(x, z, s, chao), linhaDaNeve(VERAO)) > 0.3) l[1]++;
+      }
+    }
+    expect(conta.sombra[1] / conta.sombra[0]).toBeGreaterThan(1.3 * (conta.sol[1] / conta.sol[0]));
   });
 
   it('a superfície já nasce nevada, não derrete no verão, e a pegada e a trilha ficam', () => {

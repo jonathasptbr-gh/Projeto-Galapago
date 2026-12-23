@@ -33,6 +33,7 @@ import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './m
 import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { noPeDaFormacao } from './mapa/formacoes_montanha';
+import { naLajeDaMontanha } from './mapa/lajes_montanha';
 import { POR_ROCHA, PREFIXO_PEDRA } from './pedra_malha';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
@@ -773,6 +774,7 @@ function lugarNoChao(
   const baixa = BAIXAS.has(spec.tipo);
   if (dentroDePoi(em.pois, x, z, baixa) || (!baixa && dentroDePoi(em.pois, wx + 0.5, wz + 0.5))) return null;
   if (comSemente && noPeDaFormacao(x, z, em.semente, FOLGA_NO_PE)) return null;
+  if (comSemente && spec.tipo !== 'rocha' && naLajeDaMontanha(x, z, em.semente)) return null;
   if (em.crs.length && fundoDeCratera(em.crs, x, z)) return null;
   // Chão da beira: a célula seca pode ter a posição sorteada dentro do
   // contorno real da água (ou rente a ele) — a moita lia como tufo no rio.
@@ -1124,7 +1126,7 @@ export function planejarFlora(
         if (dentroDePoi(vegetacao.pois, x, z, true) || naCova?.(x, z, 0)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
-        if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2))) continue;
+        if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2)) || naLajeDaMontanha(x, z, mapa.semente)) continue;
         const s = moitaNoAlto(x, z, mapa.semente) * (e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]))
           * (daColonia ? 1 : ESCALA_MIUDO[0] + (ESCALA_MIUDO[1] - ESCALA_MIUDO[0]) * hash2(qx, qz, SAL_SUB_ESCALA + 2));
         const sy = s * (0.9 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA + 1));
@@ -1160,7 +1162,7 @@ export function planejarFlora(
       if (!bioma || mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
       const u = urzeDaCelula(wx, wz, bioma, mapa.semente);
       if (!u || dentroDePoi(vegetacao.pois, u.x, u.z, true) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
-      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3))) continue;
+      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3)) || naLajeDaMontanha(u.x, u.z, mapa.semente)) continue;
       const malha = urzes[u.variante % urzes.length];
       itens.push({
         tipo: 'urze', malha, x: u.x, y: (opcoes.alturaChao ? opcoes.alturaChao(u.x, u.z) : (mapa.alturas![lz][lx]) * ALTURA_NIVEL) - 0.03, z: u.z,

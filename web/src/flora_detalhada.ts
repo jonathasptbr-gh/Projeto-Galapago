@@ -596,11 +596,11 @@ export interface SistemaFlora {
 }
 
 /** MA4c: o material da rocha grande: parado no vento, com a neve por cima da pintura (na âncora de cor, o último remendo roda primeiro). */
-export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao']): THREE.MeshLambertMaterial {
+export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao'], laje = false): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.name = 'rocha-montanha';
-  aplicarNeveNoObjeto(mat, chao, superficieJson);
-  aplicarRochaDaMontanha(mat, chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0]);
+  aplicarNeveNoObjeto(mat, chao, superficieJson, laje);
+  aplicarRochaDaMontanha(mat, chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0], laje ? [0.4, 0.62] : undefined);
   return mat;
 }
 

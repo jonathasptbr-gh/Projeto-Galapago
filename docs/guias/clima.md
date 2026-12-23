@@ -49,6 +49,7 @@ Só a sobrevivência o lê, no frio do lobo e do sono. Clima, flora e gelo ainda
 - **Fronteira em língua:** dois ruídos largos entortam a latitude, então a faixa nunca é uma régua. `faixaDaLatitude` dá o rótulo.
 - **Altitude:** esfria `ESFRIA_POR_NIVEL` °C por nível acima do fundo da bacia. A taxa cresce com o frio da latitude, até `FATOR_ALTITUDE_MAX` vezes.
 - O topo de uma serra de 8 níveis fica 9 °C abaixo do vale na faixa amena e 18 °C do fim da tundra em diante. É decisão do operador: no frio a serra pesa mais, para as linhas de neve e de árvore descerem quando clima e flora lerem isto.
+- **Montanha:** acima de 12 u o chão dela esfria mais (`deltaDaMontanha`, até −30 °C), e a criatura sente (`temperaturaSobre`).
 - **Garantia:** em toda semente a latitude não esfria nada em volta do início (`temperatura.test.ts`).
 
 A altura entra por função ou pronta, para o relevo poder mudar sem constante espalhada.
@@ -87,13 +88,15 @@ Arquivos: `ceu_view.ts`, `nuvens.ts`, `sim/pantano.ts`
 
 ## Superfície do chão
 
-Arquivos: `sim/superficie.ts`, `sim/superficie_volta.ts`, `sim/relevo.ts`, `chao_view.ts`, `relevo_view.ts`, `neve_objetos.ts`
+Arquivos: `sim/superficie.ts`, `sim/superficie_volta.ts`, `sim/mapa/neve_montanha.ts`, `sim/relevo.ts`, `chao_view.ts`, `relevo_view.ts`, `neve_objetos.ts`
 
 Dados: `superficie.json`
 
 A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janela: R neve, G umidade, B serapilheira, A pegada.
 
 - **Neve** acumula com frio e precipitação, menos sob a copa e nunca na água. O degelo vira umidade. A copa queimada deixa de cobrir e a rebrota volta a cobrir (`definirCopas`). A cratera leva a neve do fundo, e a que enche de água não junta outra (`tirarNeve`).
+- **Neve perene** (`neve_montanha.ts`): no alto da [montanha](mundo.md#montanha) o chão tem um piso de neve que não derrete: a frieza do lugar (`friezaEm`: altura, ruído, cova, dobra e sombra, menos a parede) contra a linha da estação (`LINHA_DA_NEVE`), que desce no inverno e fica sempre abaixo do cume.
+  - A neve pisada volta devagar (`REPOE_HORA`). Atrás das rochas ela junta mais (`ROCHA_NA_NEVE`). A grade vem pronta do Worker (`friezaDaJanela`), e a faixa nova da janela já entra nevada.
 - **Na volta ao jogo**, o chão e a neve das copas são refeitos pelo clima dos dias que passaram (`sim/superficie_volta.ts`): o save guarda a hora, não a grade. A trilha pisada se perde.
 - **Umidade** sobe com a chuva e seca em horas de jogo. No banhado ela tem piso: os baixos são lama sempre.
 - **Serapilheira** segue a estação, com pico no outono.
@@ -105,7 +108,7 @@ A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janel
 
 - O chão pinta em camadas, nesta ordem: detalhe, umidade, serapilheira, [queimada](#fogo), neve, pegada, sombra da grama, tinta da estação ([`chao_view.ts`](../../web/src/chao_view.ts)).
 - **Casca** ([`relevo_view.ts`](../../web/src/relevo_view.ts)): cópia da malha do chão, deslocada por vértice, dá volume à neve e à lama. É uma chamada de desenho por chunk.
-- **Pedras e troncos** recebem neve do mesmo splat, na face de cima ([`neve_objetos.ts`](../../web/src/neve_objetos.ts), números em `NEVE_PADRAO`).
+- **Pedras e troncos** recebem neve do mesmo splat, na face de cima, com a trilha pisada por cima ([`neve_objetos.ts`](../../web/src/neve_objetos.ts), números em `NEVE_PADRAO`).
 - As chaves `visual.grama` e `visual.flores` do JSON são da [flora](flora.md).
 
 **Armadilhas:**
