@@ -77,7 +77,7 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, type CaminhoAFrente } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, type CaminhoAFrente } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -4077,6 +4077,9 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   rig.updatePosition();
   if (mapaJanela) rig.manterNaJanela(origemMundo, LARGURA_JANELA);
   // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
+  // Com a vista girando, o adianto de lado não passa do dele; só o tranco dela (a falta) passa, macio.
+  const falta = frenteDaCorrida.falta;
+  rig.manterNaVista(local.x - falta.x * perto, chaoY + 0.55, local.y - falta.z * perto, 0, 0, 1 - perto * (1 - FRENTE_MAX.lado));
   rig.manterNaVista(local.x, chaoY + 0.55, local.y, dtReal, perto);
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou

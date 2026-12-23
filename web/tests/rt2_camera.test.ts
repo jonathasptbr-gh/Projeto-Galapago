@@ -299,7 +299,9 @@ describe('B85: de perto a vista é elástica', () => {
   const PX = 32;
   const chao = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: 90 }, () => ','.repeat(90)) } as never, terrenosJson as unknown as Terrenos);
   /** O corpo de verdade num caminho (unidades), com a vista de perto: velocidade e aceleração da câmera (u/s, u/s²) e a tela. */
-  const seguir = (pts: [number, number][], w: number, h: number, altura: number, faz: (c: Corpo, k: number) => void): { v: number; a: number; rms: number; x: number; y: number } => {
+  const seguir = (pts: [number, number][], w: number, h: number, altura: number, faz: (c: Corpo, k: number) => void, girando = false): { v: number; a: number; rms: number; x: number; y: number; fora: number } => {
+    const auto = new CameraAuto(girando);
+    auto.tracoNovo();
     const rig = new CameraRig();
     rig.setViewport(w, h);
     rig.setHeight(altura);
@@ -308,7 +310,7 @@ describe('B85: de perto a vista é elástica', () => {
     c.pos = v2(45 * PX, 45 * PX);
     const pontos = pts.map(([x, y]) => v2((45 + x) * PX, (45 + y) * PX));
     c.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos }, chao, []);
-    const f = new FrenteDaCorrida(), r = { v: 0, a: 0, rms: 0, x: 0, y: 0 };
+    const f = new FrenteDaCorrida(), r = { v: 0, a: 0, rms: 0, x: 0, y: 0, fora: 0 };
     let p = { x: 45, z: 45 }, foco = { ...p }, vel = { x: 0, z: 0 };
     rig.focusOn(p.x, 0, p.z);
     const N = 330;
@@ -323,12 +325,16 @@ describe('B85: de perto a vista é elástica', () => {
         const total = c.totalTraco(), arco = Math.min(Math.max(0, total - c.tracoT), FRENTE_TRECHO * altura * PX), ad = pontoEm(c.traco, c.tracoT + arco)!;
         aFrente = { dx: ad.x / PX - q.x, dz: ad.y / PX - q.z, arco: arco / PX, total: total / PX };
       }
-      const vista = { altura, aspect: rig.aspect, yaw: 0, pitch: rig.pitch };
+      const vista = { altura, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch };
       const junto = f.junto(DT, vista), falta = f.falta;
       f.rumo(aFrente, altura, DT);
       const alvo = f.foco(vista);
       rig.focus.x += junto.x; rig.focus.z += junto.z;
       rig.elasticFollow(p.x + alvo.x - falta.x, 0, p.z + alvo.z - falta.z, DT, 1);
+      const fim = c.traco[c.traco.length - 1], calma = calmaDoGiro(altura);
+      rig.yaw += fim ? auto.giro(DT, { dx: fim.x - c.pos.x, dz: fim.y - c.pos.y, ndcX: 0, desenhando: false, altura, yaw: rig.yaw, perto: 1, calma }) : auto.assentar(DT, 1, calma);
+      rig.updatePosition();
+      rig.manterNaVista(p.x - falta.x, 0, p.z - falta.z, 0, 0, FRENTE_MAX.lado);
       rig.manterNaVista(p.x, 0, p.z, DT, 1);
       const nova = { x: (rig.focus.x - foco.x) / DT, z: (rig.focus.z - foco.z) / DT };
       const a = Math.hypot(nova.x - vel.x, nova.z - vel.z) / DT;
@@ -341,6 +347,7 @@ describe('B85: de perto a vista é elástica', () => {
       const n = rig.focus.clone().set(p.x, 0, p.z).project(rig.camera);
       r.x = Math.max(r.x, Math.abs(n.x));
       r.y = Math.max(r.y, Math.abs(n.y));
+      if (Math.abs(n.x) > limitesDaVista(altura, rig.aspect).x + 0.02) r.fora += DT;
     }
     return { ...r, rms: Math.sqrt(r.rms) };
   };
@@ -368,6 +375,18 @@ describe('B85: de perto a vista é elástica', () => {
       const r = seguir([[0, -7], [0.6, 15]], w, h, 6, corre);
       expect(r.v, `${w}×${h}`).toBeLessThan(12);
       expect(r.y, `${w}×${h}`).toBeLessThan(0.8);
+    }
+  });
+  it('com a vista girando num caminho para baixo da tela, o corpo não fica cortado de lado', () => {
+    for (const altura of [6, 7, 9]) for (const faz of [corre, () => {}]) {
+      expect(seguir([[0, 22]], 390, 844, altura, faz, true).fora, `altura ${altura}`).toBeLessThan(0.15); // já foi 1,5 s
+    }
+  });
+  it('no golpe de lado, em pé, o centro dela fica longe da borda e o corpo volta inteiro à tela depressa', () => {
+    for (const forca of [40, 64]) {
+      const r = seguir([[-15, 0]], 390, 844, 6, (c, k) => { if (k === 80) c.levarGolpe(v2(1, 0), forca, 0.4); });
+      expect(r.x).toBeLessThan(0.78);
+      expect(r.fora).toBeLessThan(0.3);
     }
   });
   it('em marcha firme a vista fica só um pouco para trás, igual em qualquer taxa de quadros', () => {

@@ -314,8 +314,9 @@ export class CameraRig {
    * O animal nunca sai da tela: se `(x, y, z)` passa de `limitesDaVista`, o foco
    * anda no chão só o que falta. Vale depois da mola e do giro do quadro. `perto`
    * (0..1) dá a parada macia: ela passa um pouco do limite, ainda na tela.
+   * `lado` (NDC) aperta o limite de lado.
    */
-  manterNaVista(x: number, y: number, z: number, dt = 0, perto = 0): void {
+  manterNaVista(x: number, y: number, z: number, dt = 0, perto = 0, lado = 1): void {
     if (!Number.isFinite(x + y + z)) return;
     const hh = this.height / 2;
     const hw = hh * this.aspect;
@@ -329,6 +330,7 @@ export class CameraRig {
     const sobe = -Math.sin(p);
     const alto = (-dx * sen - dz * cos) * sobe + (y - this.focus.y) * Math.cos(p) - (this.camera.top + this.camera.bottom) / 2;
     const lim = limitesDaVista(this.height, this.aspect);
+    const limX = Math.min(lim.x, lado);
     // Passou do limite: `k` do que falta neste quadro, e tudo o que passar da folga.
     const k = 1 - perto * Math.exp(-Math.max(0, dt) / VISTA_TAU);
     const fora = (v: number, min: number, max: number, meia: number): number => {
@@ -336,7 +338,7 @@ export class CameraRig {
       const folga = perto * FOLGA_ELASTICA * (f > 0 ? meia - max : meia + min);
       return f === 0 ? 0 : Math.sign(f) * Math.max(Math.abs(f) * k, Math.abs(f) - folga);
     };
-    const foraX = fora(direita, -lim.x * hw, lim.x * hw, hw);
+    const foraX = fora(direita, -limX * hw, limX * hw, hw);
     const foraY = fora(alto, -lim.baixo * hh, lim.cima * hh, hh) / sobe;
     if (foraX === 0 && foraY === 0) return;
     this.focus.x += foraX * cos - foraY * sen;
