@@ -507,8 +507,8 @@ export interface ItemColisor {
   escombro?: boolean;
   /** MA1: cascalho e pedra encravada na parede: não barram. */
   solta?: boolean;
-  /** MA4: os círculos que barram, quando não são o da própria pedra (os pés do arco). */
-  pes?: ReadonlyArray<{ x: number; z: number; raio: number }>;
+  /** MA4: os círculos que barram, quando não são o da própria pedra (os pés do arco). LC2: com a altura (u) da pedra, quando dá para passar por cima. */
+  pes?: ReadonlyArray<{ x: number; z: number; raio: number; altura?: number }>;
   /** Tronco do rio: [ângulo, dx, dz] da ponta que desce (o eixo no chão encurta). */
   inclina?: readonly [number, number, number] | number[];
 }
@@ -532,7 +532,7 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
     if (it.escombro || it.solta) continue;
     const [sx, sy, sz] = [Math.abs(it.escala[0] ?? 1), Math.abs(it.escala[1] ?? 1), Math.abs(it.escala[2] ?? 1)];
     if (it.pes) {
-      for (const p of it.pes) out.push({ tipo: 'pedra', ax: p.x, az: p.z, bx: p.x, bz: p.z, raio: p.raio, altura: ALTURA_DO_PE * sy });
+      for (const p of it.pes) out.push({ tipo: 'pedra', ax: p.x, az: p.z, bx: p.x, bz: p.z, raio: p.raio, altura: p.altura ?? ALTURA_DO_PE * sy });
     } else if (it.tipo === 'rocha') {
       const raio = PEDRA.raio * Math.max(sx, sz);
       if (!(raio > 0.03)) continue;

@@ -178,6 +178,16 @@
     }
   },
   "_frias": "GL3a: modelos das espécies das faixas frias, só na oficina (tools/flora/frias.mjs → tools/flora/flora_frias.json, com o lenho, as copas em cartões e em ramos do T3 e as plantas; o GL3 o leva para web/public/data). O jogo ainda não as põe no mapa: a colocação por faixa e a linha de árvore são o GL3. tipo = arvore (lenho + copa, como as F1) ou planta (malha Frio_<Malha>_0, como as F2). faixas = onde vive (temperada_fria, boreal, tundra; a 'temperada' das F2 é a faixa amena de hoje). nicho = peso relativo por faixa e o ambiente dentro dela (dado para o GL3, sem regra ainda). escala = a escala da malha no mundo (como ESCALA_ARVORE do flora_plano; altura_mundo é o resultado em u). vento: 'copa' = copa rígida pela lei da altura (V3b, V2c) e perene como a conífera (sem desfolha nem cor de outono); as formas de moita são as FORMAS_F2 (baixo = vento por porte do sub-bosque e abertura na passagem, V1/L13); 'chao' = sem vento nem passagem (como a rocha). passagem = o que acontece com o animal passando.",
+  "_serra": "LC2: plantas da SERRA VIVA (web/src/sim/mapa/serra_viva.ts), fora do sorteio por bloco da F2; a malha é gerada em código (web/src/sim/zimbro.ts). Mesmos campos da f2.",
+  "serra": {
+    "zimbro": {
+      "nome": "Zimbro", "malha": "Zimbro", "forma": "perene", "escala": [0.7, 1.25], "sombra": true,
+      "nicho": {}, "colonia": { "escala": 13, "limiar": 0.5 },
+      "estacoes": { "folha": "perene", "flor": "primavera", "fruto": "outono_inverno" },
+      "comida": { "item": "zimbro", "atrito": "nenhum", "scanner": "comestivel" },
+      "faixas": ["temperada", "boreal"]
+    }
+  },
   "frias": {
     "abeto": {
       "nome": "Abeto", "tipo": "arvore",

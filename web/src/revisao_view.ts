@@ -80,6 +80,8 @@ export interface ContextoRevisao {
   porPose(p: Pose): void;
   /** A parada do TELEPORTE › MONTANHA; leva segundos na primeira vez. */
   montanha(nome: string): Pose | null;
+  /** A parada do TELEPORTE › SERRA. */
+  serra(nome: string): Pose | null;
   /** Encerra a busca do TELEPORTE em curso. */
   parar(): void;
   /** Clima, relógio parado, chão e cheia da cena; `chegando`, também a poça e a cratera (a troca não mexe no terreno). */
@@ -207,6 +209,7 @@ export class Revisao {
         let p: Pose | null = volta ?? null;
         if (!p && est) p = { ...base, x: est.x, z: est.z, yaw: est.yaw };
         if (!p && c.montanha) p = ctx.montanha(c.montanha);
+        if (!p && c.serra) p = ctx.serra(c.serra);
         this.falhou = !p && !c.lugar;
         ctx.porPose(p ?? base);
         this.entrarEm(p || !c.lugar ? 'chegar' : 'procurar');

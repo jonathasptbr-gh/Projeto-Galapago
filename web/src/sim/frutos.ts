@@ -99,7 +99,7 @@ export interface Comida {
 export const COMIDAS: Readonly<Record<string, Comida>> = (() => {
   const out: Record<string, Comida> = {};
   const reg = registroFlora as unknown as Record<string, unknown>;
-  for (const grupo of ['especies', 'f2', 'cogumelos', 'frias']) {
+  for (const grupo of ['especies', 'f2', 'cogumelos', 'serra', 'frias']) {
     const g = reg[grupo] as Record<string, { comida?: Comida }> | undefined;
     if (!g || typeof g !== 'object') continue;
     for (const [chave, e] of Object.entries(g)) {
@@ -119,7 +119,7 @@ export function seCome(especie: string): boolean {
 const FORA_DA_COPA: ReadonlySet<string> = (() => {
   const reg = registroFlora as unknown as Record<string, unknown>;
   const out = new Set<string>();
-  for (const grupo of ['f2', 'cogumelos']) {
+  for (const grupo of ['f2', 'cogumelos', 'serra']) {
     const g = reg[grupo];
     if (g && typeof g === 'object') for (const chave of Object.keys(g)) out.add(chave);
   }

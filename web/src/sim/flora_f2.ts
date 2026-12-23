@@ -27,6 +27,7 @@ import { pesosHabitat } from './mapa/habitat';
 import { chaveDoMundo } from './mapa/montanha';
 import { aguaFixaEm } from './mapa/relevo';
 import { biomaDaMoita } from './mapa/flora_montanha';
+import { ZIMBRO } from './zimbro';
 
 /** O material da moita: `perene` é o arbusto que não muda de cor no outono (o azevinho). */
 export type FormaF2 = 'arbusto' | 'perene' | 'baixo' | 'erva';
@@ -74,7 +75,8 @@ export function malhaDaEspecieF2(e: EspecieF2): string {
 /** A espécie de uma malha `F2_*` (ou `null`). */
 export function especieDaMalhaF2(nome: string): EspecieF2 | null {
   if (!nome.startsWith(PREFIXO_F2)) return null;
-  return ESPECIES_F2.find((e) => malhaDaEspecieF2(e) === nome) ?? null;
+  // LC2: o zimbro é uma moita daqui que não entra no sorteio dos blocos.
+  return ESPECIES_F2.find((e) => malhaDaEspecieF2(e) === nome) ?? (nome === malhaDaEspecieF2(ZIMBRO) ? ZIMBRO : null);
 }
 
 /** Lado do bloco (u): o chunk do streaming (`BLOCO_VARIANTE` do plano). */

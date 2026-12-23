@@ -19,6 +19,7 @@ import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
+import { atualizarUrze } from './urze_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
 import { atualizarFolhasDoChao, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
 import { naBeira } from './sim/comer';
@@ -73,12 +74,14 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
+import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
 import { lugaresDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
+import { PARADAS_DA_SERRA, lugarDaSerra } from './sim/mapa/lugares_serra';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
@@ -328,7 +331,7 @@ const respingosAgua = new RespingosAguaView(scene);
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva (botão VENTO VISÍVEL). */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
-/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (só com a MONTANHA). */
+/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (só com a MONTANHA ou a SERRA VIVA). */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
@@ -1203,6 +1206,10 @@ function ligarRevisao(m: ContextoMapa): void {
     },
     montanha: (nome) => {
       const l = lugaresDaMontanha(CONFIG_REVISAO.semente).find((x) => x.nome === nome);
+      return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
+    },
+    serra: (nome) => {
+      const parada = PARADAS_DA_SERRA.find((q) => q === nome), l = parada && lugarDaSerra(parada, CONFIG_REVISAO.semente, { x: 0, z: 0 });
       return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
     },
     momento: (c, chegando) => {
@@ -2215,7 +2222,7 @@ const abrigosDePe = (): PlantaChao[] => (cenaJanela?.abrigosPlantas() ?? []).fil
 
 /** R14: o nome da planta de abrigo no botão LEVAR A UMA MOITA. */
 const NOME_ABRIGO: Readonly<Record<string, string>> = {
-  amora: 'AMORA', framboesa: 'FRAMBOESA', rosa_mosqueta: 'ROSA-MOSQUETA', azevinho: 'AZEVINHO',
+  amora: 'AMORA', framboesa: 'FRAMBOESA', rosa_mosqueta: 'ROSA-MOSQUETA', azevinho: 'AZEVINHO', zimbro: 'ZIMBRO', castelo: 'CASTELO DE PEDRA',
   sub_bosque: 'SUB-BOSQUE', samambaia: 'SAMAMBAIA', mirtilo: 'MIRTILO', betula_ana: 'BÉTULA-ANÃ', moita_beira: 'MOITA DE ESCONDER',
 };
 
@@ -3024,6 +3031,28 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
+// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque, com a SERRA VIVA ligada ou não (para comparar).
+{
+  const NOME = { topo: 'NO TOPO', encosta: 'NA ENCOSTA', borda: 'NA BORDA COM A MATA' } as const;
+  let vez = 0;
+  document.getElementById('testeSerra')?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
+    if (!corpo || !mapaJanela) return;
+    b.textContent = 'SERRA: PROCURANDO…';
+    setTimeout(() => {
+      if (!corpo || !mapaJanela) return;
+      const parada = PARADAS_DA_SERRA[vez++ % PARADAS_DA_SERRA.length], p = lugarDaSerra(parada, mapaJanela.semente, paraCena(corpo.pos));
+      if (!p) {
+        b.textContent = `SERRA: ${NOME[parada]} NÃO HÁ POR PERTO, TOQUE DE NOVO`;
+        return;
+      }
+      porNoPonto(p.x, p.z);
+      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+      rig.yaw = yawAtrasDe(p.olhar);
+      b.textContent = `SERRA: ${NOME[parada]}${SERRA_VIVA.ligada ? '' : ' · SERRA VIVA DESLIGADA'}`;
+    }, 60);
+  });
+}
 // B60 (TELEPORTE › LUGARES): onde a água fica mais alta no ar com a MARGEM FIRME desligada; cada toque, outro lugar.
 {
   const nome = 'LEVAR À ÁGUA ACIMA DA TERRA', vistos: { x: number; z: number }[] = [];
@@ -3532,7 +3561,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // M0: o Worker gera o mesmo chão da thread principal.
-  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora, relevoNovo: RELEVO_NOVO.ligada, margemNoChao: MARGEM_NO_CHAO.ligada, margemFirme: MARGEM_FIRME.ligada });
+  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora, serraViva: SERRA_VIVA.ligada, relevoNovo: RELEVO_NOVO.ligada, margemNoChao: MARGEM_NO_CHAO.ligada, margemFirme: MARGEM_FIRME.ligada });
   // R37: e as mesmas árvores caídas (a grama abre a cova delas).
   w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
   return w;
@@ -4715,6 +4744,7 @@ function loop(now: number): void {
     );
     // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
     atualizarFrutos(fracaoDoAno(et));
+    atualizarUrze(fracaoDoAno(et));
     // R32: a folha seca que já caiu.
     atualizarFolhasDoChao(fracaoDoAno(et));
     desempenho.marca(F.ceu);
@@ -4830,7 +4860,7 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }
   // MA3b: o cascalho que a pata joga e a encosta solta que escorre sob o passo.
-  if (MONTANHA.ligada && world?.grama) {
+  if ((MONTANHA.ligada || SERRA_VIVA.ligada) && world?.grama) {
     pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
     const c = paraCena(corpo.pos);
     pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && apoioAltoEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);

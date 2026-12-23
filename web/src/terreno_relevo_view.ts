@@ -31,6 +31,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
+import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
@@ -598,12 +599,17 @@ const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${co
         }
         `;
 
+/** LC2: a tinta quente e fria do gramado quase não pega na pedra da serra viva. Antes da luz: a parede da montanha, que vem depois, já desconta a tinta dela. */
+const SEM_TINTA_NA_SERRA = `corBioma /= mix(vec3(1.0), max(estiloTinta(estiloQuente(vChaoXZ)), vec3(0.3)), 0.8 * pesoFino.y FORA_DA_MONTANHA);
+        corBioma *= luzBioma;`;
+
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {
+  const base = SERRA_VIVA.ligada ? FRAGMENTO_CODIGO.replace('corBioma *= luzBioma;', SEM_TINTA_NA_SERRA) : FRAGMENTO_CODIGO;
   const codigo = RELEVO_NOVO.ligada
-    ? FRAGMENTO_CODIGO.replace(ROCHA_DA_ENCOSTA, '').replace(ANTES_DA_AGUA, TERRA_NO_BARRANCO + ANTES_DA_AGUA) : FRAGMENTO_CODIGO;
-  if (!MONTANHA.ligada) return codigo.replace(' FORA_DA_MONTANHA', '');
-  return codigo.replace('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
+    ? base.replace(ROCHA_DA_ENCOSTA, '').replace(ANTES_DA_AGUA, TERRA_NO_BARRANCO + ANTES_DA_AGUA) : base;
+  if (!MONTANHA.ligada) return codigo.replaceAll(' FORA_DA_MONTANHA', '');
+  return codigo.replaceAll('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
     .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = clamp((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0);
       float mtVerde = 1.0, mtQueda = 0.0;
       vec3 mtQuedaCor = vec3(0.0);
@@ -623,6 +629,9 @@ function texturaDaLaje(): THREE.DataTexture {
   return tex;
 }
 
+/** LC2: o chão de pedra da serra viva, quente e perto da terra: o cinza azulado de sempre, em mancha entre o capim, parecia água, e a tinta fria do gramado o fazia parecer de novo (`SEM_TINTA_NA_SERRA`). */
+const COR_SERRA_VIVA = ['#857f74', '#968c7c'] as const;
+
 /**
  * Acrescenta ao material do chão (DEPOIS de `criarChao`) a mistura de
  * materiais por peso. Malha sem o atributo `pesosBioma` não deve usar este
@@ -630,7 +639,7 @@ function texturaDaLaje(): THREE.DataTexture {
  */
 export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Record<string, THREE.IUniform> {
   const cores = (i: 0 | 1): THREE.Color[] =>
-    SIMBOLOS_PESO.map((s) => new THREE.Color(coresDe(s)[i]));
+    SIMBOLOS_PESO.map((s) => new THREE.Color((SERRA_VIVA.ligada && s === '^' ? COR_SERRA_VIVA : coresDe(s))[i]));
   const uniforms: Record<string, THREE.IUniform> = {
     uBiomaA: { value: cores(0) },
     uBiomaB: { value: cores(1) },

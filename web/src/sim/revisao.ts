@@ -6,7 +6,7 @@
  */
 import { TAMANHO_CHUNK } from './mapa/campo';
 
-/** Uma cena: um lugar (um dos três) num momento. */
+/** Uma cena: um lugar (um dos quatro) num momento. */
 export interface CenaRevisao {
   nome: string;
   /** O que olhar, numa frase curta. */
@@ -17,6 +17,8 @@ export interface CenaRevisao {
   lugar?: string;
   /** Parada do TELEPORTE › MONTANHA. */
   montanha?: string;
+  /** Parada do TELEPORTE › SERRA (`lugares_serra`), a mais perto do começo do mundo. */
+  serra?: string;
   /** Opção do botão CLIMA (`forcar` do `clima.json`), que já traz estação e hora. */
   clima: string;
   /** Mês do ano (0 primavera … 3 inverno), dia dele (14 = lua cheia, 0 = nova) e hora, se não os do clima. */

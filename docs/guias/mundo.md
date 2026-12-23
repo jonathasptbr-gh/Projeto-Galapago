@@ -55,6 +55,14 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
 - **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
 
+## Serra viva
+
+Arquivos: `sim/mapa/serra_viva.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`
+
+A serra coberta como charneca, só com **SERRA VIVA** ligada em ⚙ (nasce desligada; trocar recarrega). O chão não muda de altura; desligada, tudo é o de sempre. TELEPORTE › SERRA leva ao topo, à encosta e à borda com a mata.
+- **Cobertura** (`coberturaDaSerra`): capim, terra ou rocha, pela exposição (altura e vento), umidade (dobra e água) e inclinação. O capim é ralo, curto e seco no exposto e alto na dobra; sob a urze não há fio. O chão nu leva a pedra miúda da montanha (`chao_pedras.ts`).
+- **Ilha pequena** (`LARGA`): com pouca serra em volta, ela não é exposta: a grama e a mata do vizinho sobem por cima dela. **Pedra e castelo:** na [arte](arte.md#pedras-da-serra-viva). **Plantas:** na [flora](flora.md#arbustos-plantas-de-chão-e-cogumelos).
+
 ## Montanha
 
 Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/passagens_montanha.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/lugares_montanha.ts`
@@ -151,7 +159,6 @@ A simulação anda em px locais da janela e o campo em float64: longe da origem,
 **Conferir:** `?semente=20261130&x=0&z=100000` (a semente é obrigatória; canto múltiplo de 16) abre a janela lá, sem vida salva nessa semente; `origem_flutuante.test.ts` emula a conta em float32.
 
 **Armadilhas:**
-
 - Supõe que a GPU soma a translação por último em `mat4 * vec4`, a ordem do GLSL.
 - Não cobre a sombra do sol, a queda das folhas nem sorteio por posição de mundo no fragmento (cor de folha e grama, grão do chão): esses perdem precisão com a distância. Efeito novo no fragmento usa coordenada local.
 
@@ -160,13 +167,10 @@ A simulação anda em px locais da janela e o campo em float64: longe da origem,
 Arquivos: `abertura.ts`, `sim/mapa/semente.ts`
 
 Antes do boot, a [abertura](../../web/src/abertura.ts) decide a semente:
-
 - **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, no canto `?x=&z=` se houver (alinhado a 16). Vida salva nessa semente, com a SOBREVIVÊNCIA ligada, tem prioridade: a janela abre onde a criatura estava e o canto é ignorado.
 - **Sem semente** (o PWA abre assim), a tela traz a última usada (`galapago-semente-ultima`; na primeira vez, `SEMENTE_MUNDO`) e o botão ALEATÓRIA. O canto da URL é ignorado.
 - **Link com semente inválida** abre a tela com o aviso, em vez de cair calado na padrão.
-
-Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Depois do boot a URL recebe semente e canto, então recarregar volta ao mesmo mundo.
-**TROCAR SEMENTE** (⚙ › MUNDO E SAVE) grava as edições e volta à tela. Há um save por semente: trocar não apaga o de outra.
+Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Depois do boot a URL recebe semente e canto, então recarregar volta ao mesmo mundo. **TROCAR SEMENTE** (⚙ › MUNDO E SAVE) grava as edições e volta à tela. Há um save por semente: trocar não apaga o de outra.
 
 ## Edições do relevo e save
 
@@ -177,18 +181,14 @@ A **cratera** nasce de segurar parado, com a habilidade CRATERA ligada em ⚙ �
 - **O selo** (`SELO_RELEVO`) abre a `DISTANCIA_SELO` células à frente. É recusado inteiro, com aviso em ⚙, se sai da janela, se já há `MAX_EDICOES_RELEVO` ou se a soma no centro passaria de `MAX_DELTA_RELEVO`.
 - **No quadro do pedido** mudam altura, colisão (a árvore do fundo já não bloqueia), fogo (terra exposta é aceiro) e água, e a fauna perto se espanta.
 - **Perto de rio ou lago**, o trecho de água fixa em volta vira água de grade e enche a cratera. A cratera não traz água própria.
-- **O desenho vem nos quadros seguintes** (`processarRefeitos`): os chunks alcançados se montam de novo com dados do Worker, poucos ms por quadro, e os do mesmo selo trocam juntos. O chão e as plantas velhas ficam à vista até lá.
-- Se o Worker não responde em `ESPERA_REFEITO_MS`, a thread principal monta.
+- **O desenho vem nos quadros seguintes** (`processarRefeitos`): os chunks alcançados se montam de novo com dados do Worker, e os do mesmo selo trocam juntos. O chão velho fica à vista até lá. Se o Worker não responde em `ESPERA_REFEITO_MS`, a thread principal monta.
 - **APAGAR EDIÇÕES** (⚙ › MUNDO E SAVE) pede confirmação e recarrega.
 
 **O save do mundo** ([`save.ts`](../../web/src/sim/mapa/save.ts)) é a lista de selos, em `localStorage`, uma por semente (`galapago-save-<semente>`). O formato ainda exige `posicao` e `edits`, que o jogo não lê. Fogo, plantas comidas e fauna não entram; a vida da criatura tem o [save dela](criatura.md#salvar-a-vida-e5c).
-
-- Sem edição, nada se grava. Falha do armazenamento só avisa no console.
-- **Save de versão mais nova** é recusado e fica protegido: esta versão não grava por cima.
-- **Save de gerador antigo** perde as edições, porque o chão sob elas mudou.
+Sem edição, nada se grava. Falha do armazenamento só avisa no console.
+**Save de versão mais nova** é recusado e fica protegido: esta versão não grava por cima. **Save de gerador antigo** perde as edições, porque o chão sob elas mudou.
 
 **Armadilhas:**
-
 - Montar os chunks no quadro do selo trava o jogo; o atraso é de propósito e a nuvem o cobre.
 - O chunk refeito pela cratera tem a grama plantada numa região só dele (`gramaPorChunk`); no streaming, o lote é plantado junto. Misturar os dois modos espelha outros cartões.
 

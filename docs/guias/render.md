@@ -195,7 +195,7 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
 
 Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena.
-Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, esconde e mostra a pedra solta na hora. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
+Só existe com a **MONTANHA** ou a [SERRA VIVA](mundo.md#serra-viva) ligada; **CHÃO DE PEDRAS**, em ⚙, esconde e mostra a pedra solta na hora. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Chão firme** (`lajeDoChao`): lajes rentes de contorno irregular, com fenda fina e falhada. É uma textura de normal, tom e fenda que o shader do terreno lê no chão de pedra: a luz mostra o relevo, o chão continua plano, e nada nele se mexe.
 - **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.

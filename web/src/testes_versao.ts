@@ -7,6 +7,7 @@ import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
 import { MONTANHA } from './sim/mapa/montanha';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { URZE } from './sim/urze';
+import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
 import { mostrarChaoPedras } from './chao_pedras_view';
 import { CAMERA_FRENTE } from './sim/camera3d';
@@ -147,7 +148,13 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // MA3b: a pedra solta do chão; só aparece com a MONTANHA ligada. Troca ao vivo.
+    // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
+    botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
+    ler: () => SERRA_VIVA.ligada, escrever: (on) => { SERRA_VIVA.ligada = on; },
+    recarrega: true,
+  },
+  {
+    // MA3b: a pedra solta do chão; só aparece com a MONTANHA ou a SERRA VIVA ligada. Troca ao vivo.
     botao: 'testeChaoPedras', nome: 'CHÃO DE PEDRAS', param: 'chaoPedras', chave: 'galapago-teste-chao-pedras-ma3b',
     ler: () => CHAO_PEDRAS.ligado, escrever: (on) => mostrarChaoPedras(on),
   },

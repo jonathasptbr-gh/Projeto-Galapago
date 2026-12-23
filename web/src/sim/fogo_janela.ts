@@ -19,7 +19,8 @@ import {
 } from './fogo';
 import type { MapaGerado } from './mapa/janela';
 import type { VegetacaoMapa } from './mapa/vegetacao';
-import { abrigoDePlantasEm, type PlantaChao } from './mapa/mancha_contato';
+import { ABRIGO_DE_PEDRA, abrigoDePlantasEm, type PlantaChao } from './mapa/mancha_contato';
+import { SERRA_VIVA, coberturaDaSerra } from './mapa/serra_viva';
 import { type EdicaoRelevo, contribuicao, crateras, fundoDeCratera } from './mapa/edicao_relevo';
 import type { Rng } from './rng';
 
@@ -76,7 +77,10 @@ export function fogoDaJanela(
         f = fichaAgua();
       } else {
         const arvore = arvores[i];
-        if (arvore !== undefined) {
+        const c2 = SERRA_VIVA.ligada && rotulo === 'montanha' ? coberturaDaSerra(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente, 0) : null;
+        if (c2 && c2.peso > 0.5 && c2.grama > 0.5) {
+          f = ficha('serra_viva', arvore ?? null, false);
+        } else if (arvore !== undefined) {
           f = ficha(biomaFogoDoRotulo(rotulo), arvore, COM_SUB_BOSQUE.has(rotulo));
         } else {
           let g = semArvore.get(rotulo);
@@ -124,6 +128,7 @@ export function moitaQueimada(fogo: Fogo, x: number, z: number): boolean {
 
 /** O fogo levou a planta de abrigo? A moita de cartões vai com o capim; as outras, com o arbusto da célula. */
 export function plantaQueimada(fogo: Fogo, p: Pick<PlantaChao, 'x' | 'z' | 'especie'>): boolean {
+  if (p.especie === ABRIGO_DE_PEDRA) return false;
   if (p.especie === 'moita_beira') return moitaQueimada(fogo, p.x, p.z);
   const c = { x: Math.floor(p.x) - fogo.origem[0], y: Math.floor(p.z) - fogo.origem[1] };
   return fogo.dentro(c) && fogo.arbustoQueimado(fogo.indice(c)) > 0.5;
