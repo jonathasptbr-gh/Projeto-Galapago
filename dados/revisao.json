@@ -13,6 +13,17 @@
         { "nome": "LAGO DO ALTO", "olhe": "a margem de pedra e de seixo", "montanha": "lago", "clima": "limpo" },
         { "nome": "TRAVESSIA DE PEDRAS", "olhe": "ela cruza o rio pulando de pedra em pedra", "montanha": "travessia", "clima": "limpo" }
       ]
+    },
+    {
+      "nome": "CÂMERA PRÓXIMA",
+      "opcoes": ["cameraProxima"],
+      "cenas": [
+        { "nome": "CAMPO", "olhe": "parece perto? Gire a vista e faça a pinça", "estacao": "campo", "clima": "limpo", "zoom": 6 },
+        { "nome": "MATA", "olhe": "nenhuma copa tapa a frente dela", "estacao": "mata", "clima": "limpo", "zoom": 6 },
+        { "nome": "MEIO DA PINÇA", "olhe": "aproxime e afaste: nada dá salto?", "estacao": "mata", "clima": "limpo", "zoom": 12 },
+        { "nome": "MARGEM", "olhe": "trace até o alto da tela: o caminho obedece?", "estacao": "lago", "clima": "limpo", "zoom": 6 },
+        { "nome": "NOITE NA MATA", "olhe": "dá para ler o caminho no escuro", "estacao": "mata", "clima": "limpo", "hora": 23, "zoom": 6 }
+      ]
     }
   ]
 }
