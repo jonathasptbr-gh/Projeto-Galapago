@@ -9,10 +9,10 @@
  * então a mesma célula tem o mesmo bioma em qualquer caminho.
  */
 
-import { SEMENTE_MUNDO, elevacao, pesosBioma, rotuloBioma, ruidoBordaH, umidade } from './campo';
+import { SEMENTE_MUNDO, elevacao, pesosBioma, rotuloBioma, ruidoBordaH, ruidoBordaU, umidade } from './campo';
 import type { AguaHabitat, Bioma } from './campo';
-import { inclinacaoJogoEm } from './altura_jogo';
-import { SERRA_DA_MONTANHA, bordaDaMontanha, pesoDaMontanha } from './montanha';
+import { coberturaDaMontanha, secaDaMontanha, serraDaCobertura } from './cobertura_montanha';
+import { bordaDaMontanha, pesoDaMontanha } from './montanha';
 import { alturaProcedural, hidroDoRelevo } from './relevo';
 
 /** Água do habitat no centro da célula `(x, z)`. */
@@ -34,18 +34,18 @@ export function pesosHabitat(
   semente: number = SEMENTE_MUNDO,
 ): Float32Array {
   const alt = h ?? elevacao(x, z, semente);
-  const umi = u ?? umidade(x, z, alt, semente);
+  let umi = u ?? umidade(x, z, alt, semente), bordaU = ub;
   const peso = pesoDaMontanha(x + 0.5, z + 0.5, semente);
   let borda = hb;
   if (peso > 0) {
-    // M0: na montanha a serra segue a altura e a inclinação do chão.
-    const ruido = ruidoBordaH(x, z, semente);
-    const altura = alturaProcedural(x + 0.5, z + 0.5, semente);
-    // Do alto da faixa para cima já é tudo serra: a inclinação (3 amostras) não muda nada.
-    const graus = altura >= SERRA_DA_MONTANHA[1] ? 0 : inclinacaoJogoEm(x + 0.5, z + 0.5, semente);
-    borda = bordaDaMontanha(alt + ruido, ruido, peso, altura, graus);
+    // MA3: na montanha a serra é o que a cobertura do chão não deixa verde, e a mata do pé abre com a altura.
+    const chao = (a: number, b: number): number => alturaProcedural(a, b, semente);
+    borda = bordaDaMontanha(hb ?? alt + ruidoBordaH(x, z, semente), peso, serraDaCobertura(coberturaDaMontanha(x + 0.5, z + 0.5, semente, chao)));
+    const seca = secaDaMontanha(chao(x + 0.5, z + 0.5), peso);
+    bordaU = (ub ?? umi + ruidoBordaU(x, z, semente)) - seca;
+    umi -= seca;
   }
-  return pesosBioma(x, z, alt, umi, borda, ub, semente, aguaDaCelula(x, z, semente));
+  return pesosBioma(x, z, alt, umi, borda, bordaU, semente, aguaDaCelula(x, z, semente));
 }
 
 /**

@@ -1,0 +1,148 @@
+/**
+ * MA3: o que cobre o chão da montanha — grama, terra, pedra solta ou rocha
+ * viva — em qualquer ponto, por uma regra só e contínua: a altura, a
+ * inclinação, a água por perto, o abrigo da dobra do morro e o ruído do lugar.
+ * O bioma (`habitat`), a cor do chão (`relevo_chunk`), a grama (`grama_chunk`),
+ * a flora e o chão de pedras leem daqui, e por isso concordam.
+ *
+ * Puro em `(x, z, semente)` e no chão dado; com a opção desligada ou fora da
+ * montanha, `peso` é 0 e nada muda.
+ */
+import { sal } from './campo';
+import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
+import { distanciaDaAguaDoRelevo } from './relevo';
+import { clamp01, ruidoValor, smoothstep } from './ruido';
+
+export interface CoberturaMontanha {
+  /** 0..1: quanto o ponto é da montanha; com 0 os outros campos não valem. */
+  peso: number;
+  /** As quatro partes do chão (0..1, somam 1). */
+  grama: number;
+  terra: number;
+  /** Pedra solta: cascalho, tálus e lasca em chão onde se anda. */
+  pedra: number;
+  /** Rocha viva: a parede. */
+  rocha: number;
+}
+
+/** Altura (u) em que a vegetação começa a rarear e em que ela já quase acabou. */
+const RAREIA: readonly [number, number] = [9, 112];
+/** Quanto do chão manso fica sem grama embaixo e no alto (0..1), e o expoente da subida entre os dois. */
+const FALTA: readonly [number, number] = [-0.04, 0.93];
+const FALTA_CURVA = 0.95;
+/** Meia largura da passagem entre a mancha de grama e o chão nu. */
+const FRANJA = 0.16;
+/** Quanto a beira d'água e a dobra abrigada devolvem de grama, e a crista exposta tira. */
+const DA_AGUA = 0.6;
+const DO_ABRIGO = 0.2;
+/** Até onde (u) a água molha o chão em volta. */
+const UMIDO: readonly [number, number] = [2.5, 13];
+/** Inclinação (graus) em que a grama acaba, embaixo e no alto, e quanto o ruído a move. */
+const GRAMA_GRAUS: readonly [number, number] = [38, 30];
+const GRAUS_RUIDO = 9;
+/** Inclinação (graus) em que a rocha viva começa e em que ela toma o chão. */
+const ROCHA_GRAUS: readonly [number, number] = [34, 43];
+
+const S_MANCHA = 58013;
+
+/** Passo (u) da grade do abrigo e da umidade, que mudam devagar, e o alcance (u) da dobra. */
+const PASSO = 4;
+const DOBRA = 9;
+const memo = new Map<number, number>();
+let sementeDoMemo = Number.NaN;
+
+/** Quanto (0..1) a falta de grama diminui no nó `(i, k)`: pela água perto e pela dobra do morro (a crista soma). */
+function abrigoNoNo(i: number, k: number, semente: number): number {
+  if (semente !== sementeDoMemo || memo.size > 60_000) {
+    memo.clear();
+    sementeDoMemo = semente;
+  }
+  const chave = i * 1048576 + k;
+  let v = memo.get(chave);
+  if (v === undefined) {
+    const x = i * PASSO, z = k * PASSO, meio = somaDaMontanha(x, z, semente);
+    const volta = (somaDaMontanha(x + DOBRA, z, semente) + somaDaMontanha(x - DOBRA, z, semente)
+      + somaDaMontanha(x, z + DOBRA, semente) + somaDaMontanha(x, z - DOBRA, semente)) / 4;
+    const dobra = Math.max(-1, Math.min(1, (volta - meio) / 1.6));
+    const umido = 1 - smoothstep(UMIDO[0], UMIDO[1], distanciaDaAguaDoRelevo(x, z, UMIDO[1], semente));
+    memo.set(chave, v = DA_AGUA * umido + DO_ABRIGO * dobra);
+  }
+  return v;
+}
+
+function abrigo(x: number, z: number, semente: number): number {
+  const u = x / PASSO, v = z / PASSO, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
+  return (abrigoNoNo(i, k, semente) * (1 - fx) + abrigoNoNo(i + 1, k, semente) * fx) * (1 - fz)
+    + (abrigoNoNo(i, k + 1, semente) * (1 - fx) + abrigoNoNo(i + 1, k + 1, semente) * fx) * fz;
+}
+
+/** Quanto (0..1) se subiu entre o pé e o cume, para tudo o que rareia com a altura (u) do chão. */
+export function subidaDaVegetacao(altura: number): number {
+  return clamp01((altura - RAREIA[0]) / (RAREIA[1] - RAREIA[0]));
+}
+
+/** A cobertura no ponto, dada a altura (u) e a inclinação (graus) do chão ali. Escreve em `saida`. */
+export function coberturaDoChao(
+  x: number, z: number, semente: number, altura: number, graus: number,
+  saida: CoberturaMontanha = { peso: 0, grama: 0, terra: 0, pedra: 0, rocha: 0 },
+): CoberturaMontanha {
+  saida.peso = pesoDaMontanha(x, z, semente);
+  if (saida.peso <= 0) {
+    saida.grama = 1;
+    saida.terra = saida.pedra = saida.rocha = 0;
+    return saida;
+  }
+  const u = subidaDaVegetacao(altura), s = sal(S_MANCHA, semente);
+  const largo = ruidoValor(x / 21, z / 21, s), medio = ruidoValor(x / 7.3, z / 7.3, s + 1), fino = ruidoValor(x / 2.4, z / 2.4, s + 2);
+  const lugar = smoothstep(0.2, 0.8, 0.5 * largo + 0.34 * medio + 0.16 * fino);
+  const falta = FALTA[0] + (FALTA[1] - FALTA[0]) * u ** FALTA_CURVA - abrigo(x, z, semente) * smoothstep(0, 0.12, u);
+  const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
+  const torto = GRAUS_RUIDO * (0.6 * medio + 0.4 * fino - 0.5), fim = GRAMA_GRAUS[0] + (GRAMA_GRAUS[1] - GRAMA_GRAUS[0]) * u + torto;
+  const rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
+  const grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha);
+  // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
+  const solta = smoothstep(0.3, 0.7, 0.15 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.7 * (medio - 0.5));
+  const resto = 1 - grama - rocha;
+  saida.grama = grama;
+  saida.rocha = rocha;
+  saida.pedra = resto * solta;
+  saida.terra = resto - saida.pedra;
+  return saida;
+}
+
+/** Meio passo (u) da inclinação que a cobertura lê: a do chão em volta, não a de um triângulo. */
+const MEIO = 1;
+
+/**
+ * A cobertura no ponto, lendo o chão desenhado (`chao`): a porta para quem põe
+ * coisa sobre o chão da montanha. `peso` 0: não é montanha.
+ */
+export function coberturaDaMontanha(
+  x: number, z: number, semente: number, chao: (x: number, z: number) => number, saida?: CoberturaMontanha,
+): CoberturaMontanha {
+  if (!MONTANHA.ligada || pesoDaMontanha(x, z, semente) <= 0) return coberturaDoChao(x, z, semente, 0, 0, saida);
+  const g = Math.hypot(chao(x + MEIO, z) - chao(x - MEIO, z), chao(x, z + MEIO) - chao(x, z - MEIO)) / (2 * MEIO);
+  return coberturaDoChao(x, z, semente, chao(x, z), (Math.atan(g) * 180) / Math.PI, saida);
+}
+
+/** Grama abaixo da qual a célula é serra (rocha e terra) e a partir da qual é campo: a grama acaba antes, pela cobertura. */
+const CELULA_VERDE: readonly [number, number] = [0.12, 0.4];
+
+/** 0..1: quanto a célula é serra na montanha: o que não é verde. */
+export function serraDaCobertura(c: CoberturaMontanha): number {
+  return 1 - smoothstep(CELULA_VERDE[0], CELULA_VERDE[1], c.grama);
+}
+
+/** Altura (u) do chão em que a mata cede ao campo e em que já não há mata. */
+const MATA_ABRE: readonly [number, number] = [13, 36];
+
+/** Quanto a umidade do clima baixa com a altura na montanha: a mata do pé abre em campo com árvore esparsa. */
+export function secaDaMontanha(altura: number, peso: number): number {
+  return 0.45 * peso * smoothstep(MATA_ABRE[0], MATA_ABRE[1], altura);
+}
+
+/** Quanto da altura da grama sobra no ponto: inteira embaixo, curta no alto. 1 fora da montanha. */
+export function porteDaGrama(x: number, z: number, semente: number): number {
+  const peso = pesoDaMontanha(x, z, semente);
+  return peso > 0 ? 1 - 0.58 * peso * smoothstep(16, 90, somaDaMontanha(x, z, semente)) : 1;
+}

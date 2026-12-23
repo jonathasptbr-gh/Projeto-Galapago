@@ -242,6 +242,9 @@ const chaoComAgua = (x: number, z: number, semente: number): number =>
 const longeDaAgua: LongeDaAgua = Object.assign(
   (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), { chao: chaoComAgua });
 
+/** Distância (u, até `alcance`) à água no ponto, contínua (a `borda` de `aguaComBordaEm` acaba na caixa do rio). */
+export const distanciaDaAguaDoRelevo = (x: number, z: number, alcance: number, semente: number): number => longeDaAgua(x, z, alcance, semente);
+
 /** 0..1: quanto o ponto está numa rampa da montanha. */
 export const rampaDoRelevo = (x: number, z: number, semente: number): number => naRampaDaMontanha(x, z, semente, longeDaAgua);
 

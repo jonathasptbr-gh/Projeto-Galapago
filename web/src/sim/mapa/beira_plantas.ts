@@ -41,6 +41,7 @@ import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { aguaEm, ondaAltaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
 import { AVANCO_MAX } from '../beira_viva';
 import { elevacao, mataDaAltitude, mataDaUmidade, ruidoBordaH, ruidoBordaU, serraDoClima, umidade } from './campo';
+import { coberturaDoChao, secaDaMontanha, serraDaCobertura } from './cobertura_montanha';
 import { bordaDaMontanha, pesoDaMontanha } from './montanha';
 import { baseJogo } from './relevo';
 import { BEIRA_EXTRA, MOITA_MATA, camadasExtras } from '../chao_mata';
@@ -276,8 +277,10 @@ export function climaEm(x: number, z: number, semente: number): { mata: number; 
   const h = elevacao(x, z, semente);
   const ruido = ruidoBordaH(x, z, semente);
   const peso = pesoDaMontanha(x, z, semente);
-  const bordaH = peso > 0 ? bordaDaMontanha(h + ruido, ruido, peso, baseJogo(x, z, semente), 0) : h + ruido;
-  const bordaU = umidade(x, z, h, semente) + ruidoBordaU(x, z, semente);
+  // Na montanha, pelo maciço liso: quem pergunta (a beira, a grama alta) está em chão manso.
+  const altura = peso > 0 ? baseJogo(x, z, semente) : 0;
+  const bordaH = peso > 0 ? bordaDaMontanha(h + ruido, peso, serraDaCobertura(coberturaDoChao(x, z, semente, altura, 0))) : h + ruido;
+  const bordaU = umidade(x, z, h, semente) + ruidoBordaU(x, z, semente) - (peso > 0 ? secaDaMontanha(altura, peso) : 0);
   const serra = serraDoClima(bordaH);
   return { mata: (1 - serra) * mataDaUmidade(bordaU) * mataDaAltitude(bordaH), serra };
 }
