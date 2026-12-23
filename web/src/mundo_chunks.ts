@@ -1751,6 +1751,10 @@ export async function construirCenaJanela(
         if (!lote) return;
         grama = sistemaGrama.malhas(lote, [x0, z0]);
         grupoChunk.add(grama.grupo);
+        if (grama.pedras) {
+          marcarEsmaecivel(grama.pedras);
+          grupoChunk.add(grama.pedras);
+        }
         medicao.gramaMs += performance.now() - t;
         medicao.triangulosGrama = triangulosDoGrupo(grama.grupo);
         lote = null;
@@ -2447,9 +2451,10 @@ export async function construirCenaJanela(
         soltar.push(() => casca.geometry.dispose());
       }
     }
-    if (MONTANHA.ligada) {
+    if (MONTANHA.ligada) for (const alvo of [grupo, vestido]) {
       const pedras = sistemaGrama.pedrasDeAquecer();
-      grupo.add(pedras.grupo);
+      if (alvo === vestido) marcarEsmaecivel(pedras.grupo);
+      alvo.add(pedras.grupo);
       soltar.push(pedras.soltar);
     }
     conteudo.add(grupo);

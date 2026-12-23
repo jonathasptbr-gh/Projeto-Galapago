@@ -6,7 +6,8 @@ import { buffersDoLote, gramaDoChunk, gramaDosChunks } from '../src/sim/mapa/gra
 import { CARTAO_PEDRA, VARIANTES_CARTAO_PEDRA, pedrasDoChunk, type LotePedras } from '../src/sim/mapa/chao_pedras';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
-import { CELULA_CARTAO, atlasDasPedras, malhaDoChao } from '../src/sim/pedra_cartao';
+import { strideNiveis } from '../src/sim/niveis';
+import { CELULA_CARTAO, TOM_MINIMO, atlasDasPedras, malhaDoChao } from '../src/sim/pedra_cartao';
 
 const SEMENTES = [42, 7, 203];
 /** Alguns chunks em volta do cume de cada semente. */
@@ -31,7 +32,11 @@ describe('MA3b: chão de pedras', () => {
       expect(total, `semente ${s}`).toBeGreaterThan(4 * 1200);
       const [{ cx, cz, p }] = lotes.get(s)!;
       const juntos = gramaDosChunks([[cx, cz], [cx + 1, cz]], s).find((g) => g.cx === cx)!.lote.pedras;
-      expect(juntos).toEqual(p);
+      // Na divisa o chão é lido da grade ou da regra, conforme o pedido: igual até o último bit do Float32.
+      for (const k of ['matrizesCartoes', 'tonsCartoes', 'cortesCartoes', 'matrizesPedras', 'tonsPedras', 'alturas'] as const) {
+        expect(juntos![k].length, k).toBe(p![k].length);
+        expect(Math.max(...Array.from(p![k], (v, i) => Math.abs(v - juntos![k][i]))), k).toBeLessThan(1e-4);
+      }
     }
   });
 
@@ -49,6 +54,50 @@ describe('MA3b: chão de pedras', () => {
         expect(!agua || agua.nivel < y + 0.35, `${s}: água em ${x},${z}`).toBe(true);
       }
     }
+  });
+
+  it('todo número do lote é finito, também na divisa do chunk', () => {
+    for (const s of SEMENTES) for (const { p } of lotes.get(s)!) if (p) for (const v of [p.matrizesCartoes, p.tonsCartoes, p.matrizesPedras, p.tonsPedras, p.alturas]) expect(v.every(Number.isFinite), `semente ${s}`).toBe(true);
+  });
+
+  it('por zona: miúdo no patamar, lasca na encosta, e ao pé do paredão mais pedras de malha, e maiores', () => {
+    const tipos = Object.keys(CARTAO_PEDRA).length, plano = Array<number>(tipos).fill(0), encosta = Array<number>(tipos).fill(0);
+    for (const s of SEMENTES) for (const { p } of lotes.get(s)!) {
+      if (p) posicoes(p.matrizesCartoes).forEach(([x, , z], i) => {
+        const g = inclinacaoJogoEm(x, z, s), t = Math.floor(p.tonsCartoes[i * 3] / VARIANTES_CARTAO_PEDRA);
+        if (g < 12) plano[t]++;
+        else if (g > 30 && g < 45) encosta[t]++;
+      });
+    }
+    const soma = (v: number[]): number => v.reduce((a, b) => a + b, 0);
+    expect(soma(plano)).toBeGreaterThan(300);
+    expect(plano[CARTAO_PEDRA.miudo] / soma(plano)).toBeGreaterThan(0.5);
+    // Na encosta a lasca é o tipo mais comum, e no patamar quase não há.
+    expect(encosta[CARTAO_PEDRA.lasca]).toBe(Math.max(...encosta));
+    expect(encosta[CARTAO_PEDRA.lasca] / soma(encosta)).toBeGreaterThan(5 * (plano[CARTAO_PEDRA.lasca] / soma(plano)));
+    // O pé, num chão de laboratório: plano, com uma parede de 8 u no meio do chunk.
+    const [cx, cz] = chunksDe(42)[0], x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
+    const campo = campoDoJogo(x0 - 8, z0 - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, 42);
+    const lado = strideNiveis(campo);
+    for (let i = 0; i < campo.base.length; i++) campo.base[i] = 60 + (i % lado > lado / 2 ? 8 : 0);
+    const p = pedrasDoChunk(cx, cz, 42, campo, () => true)!, perto: number[] = [], longe: number[] = [];
+    posicoes(p.matrizesPedras).forEach(([x], i) => {
+      const m = p.matrizesPedras.subarray(i * 16, i * 16 + 12), d = x0 + 8 - x;
+      if (d > 0) (d < 3 ? perto : d > 4 ? longe : []).push(Math.max(...[0, 4, 8].map((k) => Math.hypot(m[k], m[k + 1], m[k + 2]))));
+    });
+    expect(perto.length / 3).toBeGreaterThan(1.5 * (longe.length / 4));
+    expect(soma(perto) / perto.length).toBeGreaterThan(soma(longe) / longe.length);
+  });
+
+  it('nenhuma pedra de malha atravessa outra, e nenhum cartão brota do meio de uma', () => {
+    const p = lotes.get(42)!.find((l) => l.p && l.p.tonsPedras.length > 60)!.p!, ps = posicoes(p.matrizesPedras);
+    // O menor raio possível de cada pedra: a menor das três medidas dela.
+    const raio = (i: number): number => Math.min(...[0, 4, 8].map((k) => Math.hypot(...p.matrizesPedras.subarray(i * 16 + k, i * 16 + k + 3))));
+    ps.forEach(([x, , z], i) => {
+      const r = raio(i);
+      for (let j = 0; j < i; j++) expect(Math.hypot(ps[j][0] - x, ps[j][2] - z)).toBeGreaterThan(0.7 * (r + raio(j)));
+      for (const [a, , b] of posicoes(p.matrizesCartoes)) expect(Math.hypot(a - x, b - z) > 0.7 * r).toBe(true);
+    });
   });
 
   it('a parede íngreme fica com pouca pedra solta; o chão manso, coberto', () => {
@@ -103,19 +152,23 @@ describe('MA3b: chão de pedras', () => {
 });
 
 describe('MA3b: o atlas e a malha', () => {
-  it('todo cartão tem pedra, a normal é de face virada para a câmera e a borda da célula fica vazia', () => {
+  it('todo cartão tem pedra inteira (nenhuma chega à borda da célula), a normal é de face virada para a câmera, e o pé tem sombra', () => {
     const a = atlasDasPedras(), [cw, ch] = CELULA_CARTAO;
     expect(a.dados.length).toBe(a.largura * a.altura * 4);
     for (let l = 0; l < a.altura / ch; l++) for (let c = 0; c < a.largura / cw; c++) {
-      let cheios = 0;
+      let cheios = 0, pe = 0;
       for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
         const k = ((l * ch + y) * a.largura + c * cw + x) * 4;
         if (!a.dados[k + 3]) continue;
         cheios++;
-        expect(x > 0 && y > 0 && x < cw - 1 && y < ch - 1).toBe(true);
+        if (a.dados[k + 2] < TOM_MINIMO * 255 - 1) pe++;
+        // O desenho para no pixel 1: chegar lá é ter sido cortada.
+        expect(x > 1 && y > 1 && x < cw - 2 && y < ch - 2, `cartão ${l},${c}: pedra cortada em ${x},${y}`).toBe(true);
         expect(Math.hypot(a.dados[k] / 127.5 - 1, a.dados[k + 1] / 127.5 - 1)).toBeLessThan(1.02);
       }
       expect(cheios / (cw * ch), `cartão ${l},${c}`).toBeGreaterThan(0.1);
+      expect(pe).toBeGreaterThan(20);
+      expect(pe).toBeLessThan(cheios / 2);
     }
   });
 

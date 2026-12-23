@@ -176,7 +176,8 @@ Onde não há gramado, a [montanha](mundo.md#montanha) é coberta por pedra solt
 - **Zonas:** miúda no patamar e na trilha, lasca na encosta, pedra média e maior ao pé do paredão (`CARTAO_PEDRA`, `tipoDoCartao`, `porPedras`).
 - **Cartão:** dois triângulos com um punhado de pedras. O atlas (`atlasDasPedras`) guarda a normal e o tom de cada pedra, não a luz: o sol da hora ilumina cada face, e a neve cai na de cima.
 - **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida.
-- **Pedra maior:** uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra. O cartão só recebe.
+- **Pé:** o desenho traz a sombra de contato (tom 0), escura em toda hora. Cada cartão tomba um pouco (`TOMBA`), para o desenho não repetir a linha.
+- **Pedra maior:** uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra, que [esmaece](#sombra-do-sol) na troca de janela. O cartão só recebe. Nenhuma atravessa outra, e o pedrisco se arruma em volta delas (`LIVRE`).
 - **Custo:** dois trechos de cartões e uma malha por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
 
 ## Trabalho que o quadro não faz
