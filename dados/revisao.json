@@ -13,6 +13,16 @@
         { "nome": "LAGO DO ALTO", "olhe": "a margem de pedra e de seixo", "montanha": "lago", "clima": "limpo" },
         { "nome": "TRAVESSIA DE PEDRAS", "olhe": "ela cruza o rio pulando de pedra em pedra", "montanha": "travessia", "clima": "limpo" }
       ]
+    },
+    {
+      "nome": "RELEVO NOVO",
+      "opcoes": ["relevoNovo", "margemNoChao", "margemFirme"],
+      "cenas": [
+        { "nome": "COLINA", "olhe": "ande em volta: o chão sobe num morro", "lugar": "testeColina", "clima": "limpo" },
+        { "nome": "BARRANCO", "olhe": "a parede de terra com raízes", "lugar": "testeBarranco", "clima": "limpo" },
+        { "nome": "RAVINA", "olhe": "a vala que desce até a água", "lugar": "testeRavina", "clima": "limpo" },
+        { "nome": "MARGEM DO RIO", "olhe": "vá até a beira: a terra segura a água", "lugar": "testeLaminaBeira", "clima": "limpo", "zoom": 11 }
+      ]
     }
   ]
 }
