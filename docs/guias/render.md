@@ -222,7 +222,7 @@ Arquivos: `matrizes_fixas.ts`
 
 - **Escondido quando não pinta nada:** estrelas de dia, flores fora da primavera, casca do relevo sem neve nem lama, fogo, rota e poças vazias. O programa deles já compilou no [boot](web.md#boot).
 - **Matrizes:** a cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`). Quem mover um deles precisa atualizar à mão; `__GALAPAGO__.conferirMatrizes()` tem de dar 0.
-- **Chão vivo:** a superfície anda em passo agregado, não a cada quadro, e a textura só sobe quando um byte muda. Ruído de névoa, clareira e espuma só se calcula onde o resultado não é zero.
+- **Chão vivo:** a superfície anda em passo agregado, não a cada quadro, e a textura só sobe quando um byte muda. Ruído de névoa, clareira e espuma só se calcula onde o resultado não é zero. No chão, também a beira, a montanha e o paredão (`NO_QUADRADO`).
 - **Vento no vértice:** rajadas e sopros vivos vêm juntos no começo do uniforme (`sim/vagas.ts`) e o laço para no primeiro vazio; a passagem testa um círculo por grupo de amostras antes de cada uma.
 - **Água analítica:** câmera, rota, marcadores e respingos só chamam `aguaFixaEm` onde o teto do nível (`tetoNivelAguaEm`) passa do chão. A rota guarda a altura de cada ponto; correnteza e pata lembram o último.
 - **Por quadro, sem refazer:** fogo apagado não monta o ambiente; os obstáculos da água se achatam por janela; poça de janela seca não refaz a malha vazia; marcador escondido não lê o chão.

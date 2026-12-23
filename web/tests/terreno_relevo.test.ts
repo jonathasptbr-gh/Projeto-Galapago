@@ -27,6 +27,23 @@ import { MARGEM_MAX } from '../src/sim/agua_margem';
 import { alturaDoPonto, campoAguaDaJanela } from '../src/mundo_chunks';
 import { compilar } from './apoio/shader';
 
+/** O código com os blocos `if (NO_QUADRADO(…) …) { … }` vazios, e quantos eram. */
+function semOsCondicionais(codigo: string): { fora: string; blocos: number } {
+  let fora = codigo, blocos = 0, daqui = 0;
+  for (let i = fora.indexOf('if (NO_QUADRADO('); i >= 0; i = fora.indexOf('if (NO_QUADRADO(', daqui)) {
+    const abre = fora.indexOf('{', i);
+    let fecha = abre;
+    for (let fundo = 0; ; fecha++) {
+      if (fora[fecha] === '{') fundo++;
+      else if (fora[fecha] === '}' && --fundo === 0) break;
+    }
+    fora = fora.slice(0, abre + 1) + fora.slice(fecha);
+    daqui = abre;
+    blocos++;
+  }
+  return { fora, blocos };
+}
+
 const SEMENTE = 20261130;
 // Janela com lago e rios próximos da origem.
 const ORIGEM: [number, number] = [32, -144];
@@ -273,6 +290,20 @@ describe('água A1 — distância à margem nos chunks (semente 42, lago do iní
     // 1 na linha d'água, até 2 no leito (A2).
     expect(Math.max(...(beira.array as Float32Array))).toBe(2);
     expect(geometriaAguaInterior(a)!.getAttribute('profAgua').count).toBe(lado * lado);
+  });
+
+  it('DO1: o chão seco e longe da montanha não paga a beira nem a rocha: cinco leituras de textura', () => {
+    const mat = new THREE.MeshLambertMaterial();
+    criarChao(mat, superficieJson);
+    comBiomasRelevo(mat);
+    const f = compilar(mat).fragmentShader;
+    const cor = f.slice(f.indexOf('float leitoMarca'), f.indexOf('diffuseColor.rgb = corBioma;'));
+    const { fora, blocos } = semOsCondicionais(cor);
+    expect(blocos).toBe(2);
+    // Os dois ruídos da borda, os dois tons do bioma e o torrão do barranco.
+    expect(fora.match(/texture2D\(/g)).toHaveLength(5);
+    expect(fora).not.toContain('rochaDaMontanha(');
+    expect(cor).toContain('rochaDaMontanha(');
   });
 
   it('os dois chunks concordam na divisa (sem degrau de espuma)', () => {
