@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prontos, na fila de publicação, nesta ordem:** RT8 (com o DS11 e a MARGEM FIRME do B60), PT1 e MA4 (com rochas naturais e cachoeiras com rocha). **Em andamento:** CP1 (câmera próxima com perspectiva leve, em opção; operador) e LC8+LC10. **Depois da RT8:** LC2.
+- **Prontos, na fila de publicação, nesta ordem:** RT8 (com o DS11 e a MARGEM FIRME do B60) e PT1. **Em andamento:** CP1 (câmera próxima com perspectiva leve, em opção; operador) e LC8+LC10. **Depois da RT8:** LC2.
 - **Aprovado, depois da fila:** AC9b (mexe em todo desenho de instância). As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
@@ -96,8 +96,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
 | PT1 | **Travessia por pedras** (operador, 2026-12-22) | caminho que cruza o rio por rochas em linha: ela pula de uma a outra sozinha, guiada como no tronco-ponte, em qualquer fase; golpe no meio a derruba na água. Depois do CB6 e do dado da travessia na MA3 |
-| MA4 | **Formações e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; tom da altitude, silhueta do lobo e caçadores que respeitem o paredão (hoje andam por ele). Depois do RT8 |
-| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera a MA4 e o E6 |
+| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o E6 |
 
 ## Pele — depois do músculo
 

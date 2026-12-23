@@ -9,7 +9,8 @@
  * cartão são os mesmos poliedros de `pedra_malha`, desenhados aqui em pixels.
  */
 import { CARTAO_PEDRA, VARIANTES_CARTAO_PEDRA, type TipoCartaoPedra } from './mapa/chao_pedras';
-import { direcoes, poliedro, type Plano } from './pedra_malha';
+import { direcoes, poliedro } from './pedra_malha';
+import type { Plano } from './rocha_gasta';
 import { clamp01, smoothstep, sorteio } from './rng';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
