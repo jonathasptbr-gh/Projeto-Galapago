@@ -13,6 +13,7 @@ import { alturaChao } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { PAREDE } from './pedras_montanha';
 import { aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
@@ -53,11 +54,10 @@ const ESCORRE: readonly [number, number] = [1, 1.38];
 const PRESA = 0.12;
 /** Tangente da encosta em que o cascalho dá lugar à lasca (~15° a ~27°). */
 const LASCA: readonly [number, number] = [0.27, 0.5];
-/** Tangente que já é parede (a de `pedras_montanha`) e até onde (u) o pé dela junta pedra. */
-const PAREDE = 1.1;
+/** Até onde (u) o pé da parede junta pedra. */
 const PE = 4;
-/** Margem (u) do chão lido em volta do chunk. */
-const MARGEM = 5;
+/** Quanto (u) do chão é lido em volta do chunk: o alcance do pé. */
+const EM_VOLTA = PE + 1;
 /** Soma (u) do maciço em que a pedra solta começa. */
 const SOMA_MINIMA = 1.5;
 /** Pedras de malha por célula: no patamar, na encosta e a mais no pé do paredão. */
@@ -98,10 +98,10 @@ export function pedrasDoChunk(
   if (!algum) return null;
 
   // O chão nos cantos, com margem para achar a parede; dentro do chunk, a encosta em cada canto.
-  const lado = TAMANHO_CHUNK + 2 * MARGEM + 1;
+  const lado = TAMANHO_CHUNK + 2 * EM_VOLTA + 1;
   const chao = new Float32Array(lado * lado);
-  for (let j = 0; j < lado; j++) for (let i = 0; i < lado; i++) chao[j * lado + i] = alturaChao(campo, x0 - MARGEM + i, z0 - MARGEM + j, semente);
-  const em = (i: number, j: number): number => chao[(j + MARGEM) * lado + i + MARGEM];
+  for (let j = 0; j < lado; j++) for (let i = 0; i < lado; i++) chao[j * lado + i] = alturaChao(campo, x0 - EM_VOLTA + i, z0 - EM_VOLTA + j, semente);
+  const em = (i: number, j: number): number => chao[(j + EM_VOLTA) * lado + i + EM_VOLTA];
   const encosta = new Float32Array(n * n), pe = new Float32Array(n * n), rampa = new Float32Array(n * n), seco = new Float32Array(n * n).fill(9);
   const temAgua = aguaPodeTocarArea(x0, z0, TAMANHO_CHUNK + 1, TAMANHO_CHUNK + 1, semente);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -198,7 +198,7 @@ function cobertura(x: number, z: number, solo: number, encosta: number, seco: nu
   const borda = smoothstep(0.25, 0.8, solo + treme * 0.7);
   const mancha = smoothstep(0.25, 0.75, 0.65 * ruidoValor(x / 5.5, z / 5.5, S_BORDA + 1) + 0.35 * ruidoValor(x / 1.7, z / 1.7, S_BORDA + 2));
   const solta = Math.max(PRESA, 1 - smoothstep(ESCORRE[0], ESCORRE[1], encosta + treme * 0.4));
-  return { chance: borda * solta * (0.55 + 0.45 * mancha) * smoothstep(0.1, 0.7, seco + treme * 0.5), borda, mancha };
+  return { chance: borda * solta * (0.75 + 0.25 * mancha) * smoothstep(0.1, 0.7, seco + treme * 0.5), borda, mancha };
 }
 
 function tipoDoCartao(sorte: number, inclinado: number, pe: number): TipoCartaoPedra {
