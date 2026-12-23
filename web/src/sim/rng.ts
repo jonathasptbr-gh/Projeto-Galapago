@@ -72,6 +72,9 @@ export function distAoSegmento(px: number, pz: number, ax: number, az: number, b
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 
+/** O ponto `t` (0..1) da faixa. */
+export const naFaixa = (f: readonly [number, number], t: number): number => f[0] + (f[1] - f[0]) * t;
+
 /** `clamp01` que leva NaN a 0: para número que vem do save ou de fora da conta. */
 export function clamp01Seguro(v: number): number {
   return v > 1 ? 1 : v > 0 ? v : 0;

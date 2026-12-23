@@ -5,22 +5,25 @@ import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { GLSL_QUEIMA } from './queima_grama';
 import { encadearRemendo, remendar } from './remendo';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
+import { FolhasSoltas, type MundoDasFolhas, type PassoDasFolhas } from './sim/folhas_soltas';
 import { FORMAS_DE_FOLHA, PUNHADOS, atlasDasFolhas } from './sim/folha_cartao';
 import { FOLHAGENS } from './sim/folhas_especie';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { FOLHAS_CHAO, LADO_TRECHO_FOLHAS, TRECHOS_FOLHAS, coresDasFolhas, folhasNoChao, type LoteFolhas } from './sim/mapa/folhas_chao';
-import { GLSL_PASSAGEM } from './sim/passagem';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 
 /**
- * FOLHAS NO CHÃO NA TELA (R32): os cartões do lote (`sim/mapa/folhas_chao`),
- * deitados por cima da grama no grupo `folhas-chao` dela. Usa os uniforms da
- * grama (o splat com neve, umidade e pegada, o vento, a passagem e a queima) e
- * nasce, some e se refaz com ela. Não projeta sombra.
+ * FOLHAS NO CHÃO NA TELA (R32): as peças do lote (`sim/mapa/folhas_chao`),
+ * deitadas entre a grama no grupo `folhas-chao` dela. Usa os uniforms da grama
+ * (o splat com neve e umidade, o vento e a queima) e nasce, some e se refaz com
+ * ela. As que o corpo ou o vento levantam (`sim/folhas_soltas`) são desenhadas
+ * numa malha só, enquanto voam. Não projeta sombra.
  */
 export interface SistemaFolhas {
   /** As malhas de um lote; `origem` é o canto de mundo do chunk. */
   malhas(lote: LoteFolhas, origem: readonly [number, number]): { grupo: THREE.Group; soltar(): void };
+  /** A malha das que estão no ar: uma para a cena toda. */
+  readonly noAr: THREE.InstancedMesh;
   /** Um cartão de tamanho zero, para compilar o programa no boot. */
   aquecer(): { grupo: THREE.Group; soltar(): void };
 }
@@ -30,6 +33,11 @@ const vivas = new Map<THREE.InstancedMesh, Float32Array>();
 /** x: até que `quando` já caiu; y: quanto apodreceu. */
 const uFolhas = { value: new THREE.Vector2() };
 let desenhado = -1;
+/** As folhas que se levantam, de todos os lotes na tela. */
+export const folhasSoltas = new FolhasSoltas();
+let malhaNoAr: THREE.InstancedMesh | null = null;
+
+const _ponto = new THREE.Vector3();
 
 /** Quantos cartões do trecho já caíram. */
 function caidos(dados: Float32Array, ate: number): number {
@@ -57,17 +65,28 @@ export function atualizarFolhasDoChao(ano: number): void {
   for (const [m, dados] of vivas) contar(m, dados);
 }
 
+/** Um quadro das folhas que se movem: `p.solta` e `p.ate` completam-se aqui com o calendário. */
+export function moverFolhasDoChao(dt: number, p: Omit<PassoDasFolhas, 'ate'>, mundo: MundoDasFolhas): void {
+  const malha = malhaNoAr, [ate, podre] = uFolhas.value.toArray();
+  if (!malha) return;
+  folhasSoltas.passo(dt, { ...p, ate: FOLHAS_CHAO.ligado ? ate : 0, solta: p.solta * (1 - 0.7 * podre) }, mundo);
+  malha.count = folhasSoltas.voando;
+  malha.visible = FOLHAS_CHAO.ligado && malha.count > 0;
+  if (!malha.visible) return;
+  for (const [a, n] of [[malha.instanceMatrix, 16], [malha.instanceColor!, 3]] as const) {
+    a.clearUpdateRanges();
+    a.addUpdateRange(0, malha.count * n);
+    a.needsUpdate = true;
+  }
+}
+
 /** Recorte do cartão. */
 const ALFA = 0.42;
 /** Em quanto tempo (fração do ano) o cartão chega ao tamanho dele: não aparece de estalo. */
 const POUSA = 0.006;
-/** Quanto (u) a passagem do animal afasta a folha, e quanto a pegada a segura afastada. */
-const AFASTA = [0.42, 0.2] as const;
-/** Passo (u) do gradiente da pegada, o da grama. */
-const PASSO_PEGADA = 0.35;
-/** Quanto (u) o vento arrasta o cartão e levanta a ponta dele. */
-const VENTO = [0.1, 0.09] as const;
-/** Quanto (u) a caixa do trecho passa das posições: o cartão, a inclinação e o que o vento e a passagem deslocam. */
+/** Quanto (u) o vento arrasta a folha pousada e levanta a ponta dela. */
+const VENTO = [0.02, 0.05] as const;
+/** Quanto (u) a caixa do trecho passa das posições: a peça, a inclinação e o vento. A folha que pousa fora dela a estica. */
 const FOLGA = 1.2;
 
 const VERTICE_DECL = `uniform sampler2D tSplat;
@@ -82,43 +101,39 @@ varying vec2 vFolhaUv;
 varying vec3 vFolhaA;
 varying vec3 vFolhaB;
 varying vec4 vFolhaSolo;
-${GLSL_QUEIMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}`;
+${GLSL_QUEIMA}${GLSL_VENTO_PORTE}`;
 const VERTICE = `#include <begin_vertex>
       vFolhaUv = vec2(0.0); vFolhaA = vec3(0.0); vFolhaB = vec3(0.0); vFolhaSolo = vec4(0.0);
       #if defined(USE_INSTANCING) && defined(USE_INSTANCING_COLOR)
       {
         vec3 flPonto = instanceMatrix[3].xyz;
         vec3 flMundo = (modelMatrix * vec4(flPonto, 1.0)).xyz;
-        int flQual = int(instanceColor.x + 0.5);
-        float flSorte = fract(sin(dot(flPonto.xz, vec2(12.9898, 78.233))) * 43758.5453);
-        vFolhaA = uFolhaSeca[flQual * 2];
-        vFolhaB = uFolhaSeca[flQual * 2 + 1];
-        vFolhaUv = vec2((floor(flSorte * ${PUNHADOS.toFixed(1)}) + uv.x) / ${PUNHADOS.toFixed(1)}, (uFolhaForma[flQual] + uv.y) / ${FORMAS_DE_FOLHA.length.toFixed(1)});
+        int flDesenho = int(instanceColor.x + 0.5);
+        int flQual = flDesenho / ${PUNHADOS};
+        // O sorteio é dos dados da peça, não do lugar: não muda enquanto ela voa.
+        float flSorte = fract(sin(instanceColor.y * 912.9898 + instanceColor.z * 78.233) * 43758.5453);
+        float flTom = 0.72 + 0.5 * fract(flSorte * 13.0);
+        vFolhaA = uFolhaSeca[flQual * 2] * flTom;
+        vFolhaB = uFolhaSeca[flQual * 2 + 1] * flTom;
+        vFolhaUv = vec2((float(flDesenho - flQual * ${PUNHADOS}) + uv.x) / ${PUNHADOS.toFixed(1)}, (uFolhaForma[flQual] + uv.y) / ${FORMAS_DE_FOLHA.length.toFixed(1)});
         vec2 flUv = (flMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
         vFolhaSolo = texture2D(tSplat, flUv);
-        float flPegada = smoothstep(0.08, 0.4, vFolhaSolo.a);
         // Pousa crescendo, e o que o fogo queimou some com o capim.
+        // A que está no ar tem tamanho zero aqui (\`sim/folhas_soltas\`).
         transformed *= smoothstep(0.0, ${POUSA.toFixed(4)}, uFolhas.x - instanceColor.y) * smoothstep(0.45, 0.8, sobraDaQueima(flMundo.xz));
-        // Do espaço da peça ao do mundo: o desenho e o empurrão são somados lá.
+        // Do espaço da peça ao do mundo: o vento é somado lá.
         vec3 flVertice = mat3(instanceMatrix) * transformed;
-        vec2 flAnda = passagemEm(flMundo.xz) * ${AFASTA[0].toFixed(2)};
-        flVertice.y += length(flAnda) * 0.25 * uv.x;
-        if (flPegada > 0.0) {
-          vec2 flPasso = vec2(${PASSO_PEGADA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
-          vec2 flBorda = vec2(texture2D(tSplat, flUv - vec2(flPasso.x, 0.0)).a, texture2D(tSplat, flUv - vec2(0.0, flPasso.y)).a) - vFolhaSolo.a;
-          flAnda += normalize(flBorda + (vec2(flSorte, fract(flSorte * 7.0)) - 0.5) * 0.1) * ${AFASTA[1].toFixed(2)} * flPegada;
-        }
         // O vento arrasta e levanta uma ponta; molhada, podre ou com neve, a folha pesa e fica.
         float flSolta = (1.0 - 0.8 * vFolhaSolo.g) * (1.0 - uFolhas.y) * (1.0 - smoothstep(0.05, 0.3, vFolhaSolo.r));
         float flVento = clamp(ventoPorte(flMundo.xz, flSorte * 6.28, 3.1, 0.3), -1.0, 1.0) * flSolta;
-        flAnda += uVentoDir * flVento * ${VENTO[0].toFixed(2)};
+        vec2 flAnda = uVentoDir * flVento * ${VENTO[0].toFixed(2)};
         flVertice.y += abs(flVento) * ${VENTO[1].toFixed(2)} * uv.x * uv.y;
-        // A neve, a chuva e a pata assentam a folha com a grama embaixo.
-        flVertice.y -= instanceColor.z * max(0.75 * flPegada, max(0.7 * smoothstep(0.2, 0.6, vFolhaSolo.r), 0.35 * max(vFolhaSolo.g, uFolhas.y)));
+        // A neve e a chuva assentam a folha com a grama embaixo.
+        flVertice.y -= instanceColor.z * max(0.7 * smoothstep(0.2, 0.6, vFolhaSolo.r), 0.35 * max(vFolhaSolo.g, uFolhas.y));
         flVertice.xz += flAnda;
         // O \`project_vertex\` ainda aplica a matriz da peça (eixos ortogonais).
         mat3 flR = mat3(instanceMatrix);
-        transformed = vec3(dot(flR[0], flVertice) / dot(flR[0], flR[0]), dot(flR[1], flVertice) / dot(flR[1], flR[1]), dot(flR[2], flVertice) / dot(flR[2], flR[2]));
+        transformed = vec3(dot(flR[0], flVertice) / max(dot(flR[0], flR[0]), 1e-9), dot(flR[1], flVertice) / max(dot(flR[1], flR[1]), 1e-9), dot(flR[2], flVertice) / max(dot(flR[2], flR[2]), 1e-9));
       }
       #endif`;
 
@@ -186,11 +201,11 @@ export function criarSistemaFolhas(daGrama: Record<string, THREE.IUniform>, nuve
   }));
   const geo = geometriaDaFolha();
 
-  const malhas: SistemaFolhas['malhas'] = (lote, [x0, z0]) => {
+  const montar = (lote: LoteFolhas, [x0, z0]: readonly [number, number], reage: boolean): ReturnType<SistemaFolhas['malhas']> => {
     const grupo = new THREE.Group();
     grupo.name = 'folhas-chao';
     grupo.matrixAutoUpdate = false;
-    const todas: THREE.InstancedMesh[] = [];
+    const todas: THREE.InstancedMesh[] = [], trechos: { m: THREE.InstancedMesh; de: number; ate: number; caixa: THREE.Box3 }[] = [];
     for (let t = 0; t < TRECHOS_FOLHAS; t++) {
       const de = lote.cortes[t], ate = lote.cortes[t + 1];
       if (ate <= de) continue;
@@ -204,14 +219,33 @@ export function criarSistemaFolhas(daGrama: Record<string, THREE.IUniform>, nuve
       contar(m, dados);
       vivas.set(m, dados);
       todas.push(m);
+      trechos.push({ m, de, ate, caixa });
     }
     if (todas.length) grupo.add(...todas);
-    return { grupo, soltar: () => { for (const m of todas) { vivas.delete(m); m.dispose(); } } };
+    // A folha que saiu do lugar ou pousou: só a matriz dela sobe de novo.
+    const mudou = (i: number): void => {
+      const t = trechos.find((c) => i >= c.de && i < c.ate);
+      if (!t) return;
+      const o = i * 16;
+      if (lote.matrizes[o] || lote.matrizes[o + 2]) t.caixa.expandByPoint(_ponto.set(lote.matrizes[o + 12], lote.matrizes[o + 13], lote.matrizes[o + 14]));
+      t.m.instanceMatrix.addUpdateRange((i - t.de) * 16, 16);
+      t.m.instanceMatrix.needsUpdate = true;
+    };
+    if (reage) folhasSoltas.entrar(lote, x0, z0, mudou);
+    return { grupo, soltar: () => { if (reage) folhasSoltas.sair(lote, x0, z0); for (const m of todas) { vivas.delete(m); m.dispose(); } } };
   };
+  const noAr = (malhaNoAr = new THREE.InstancedMesh(geo, mat, 0));
+  noAr.name = 'folhas-chao:no-ar';
+  noAr.instanceMatrix = new THREE.InstancedBufferAttribute(folhasSoltas.matrizes, 16).setUsage(THREE.DynamicDrawUsage);
+  noAr.instanceColor = new THREE.InstancedBufferAttribute(folhasSoltas.dados, 3).setUsage(THREE.DynamicDrawUsage);
+  noAr.receiveShadow = true;
+  noAr.frustumCulled = false;
+  noAr.visible = false;
   return {
-    malhas,
+    malhas: (lote, origem) => montar(lote, origem, true),
+    noAr,
     aquecer: () => {
-      const a = malhas({ matrizes: new Float32Array(16), dados: new Float32Array(3), cortes: Uint32Array.of(0, 1, 1), alturas: new Float32Array(TRECHOS_FOLHAS * 2) }, [0, 0]);
+      const a = montar({ matrizes: new Float32Array(16), dados: new Float32Array(3), cortes: Uint32Array.of(0, 1, 1), alturas: new Float32Array(TRECHOS_FOLHAS * 2) }, [0, 0], false);
       // Desenha onde quer que a câmera esteja, em qualquer estação e com o botão desligado.
       for (const m of a.grupo.children as THREE.InstancedMesh[]) {
         vivas.delete(m);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { CameraVista } from './camera_vista';
 
 /*
  * CACHE DO MAPA DE SOMBRA ESTÁTICO + REMENDO DOS DINÂMICOS (L3.5, P1, 2026-12-15).
@@ -259,12 +260,14 @@ export function alturaSobreOChao(
 /**
  * Pixels do buffer por unidade de mundo de uma câmera ortográfica desenhando
  * num alvo `w × h` (o maior dos dois eixos: vale para qualquer direção).
- * `NaN` para câmera não ortográfica.
+ * Na CÂMERA PRÓXIMA, a do chão mais perto da câmera, a maior da tela; `NaN` nas outras.
  */
 export function pxPorUnidade(camera: THREE.Camera, w: number, h: number): number {
-  if (!(camera as THREE.OrthographicCamera).isOrthographicCamera) return Number.NaN;
   const p = camera.projectionMatrix.elements;
-  return Math.max(Math.abs(p[0]) * w, Math.abs(p[5]) * h) / 2;
+  const px = Math.max(Math.abs(p[0]) * w, Math.abs(p[5]) * h) / 2;
+  if ((camera as THREE.OrthographicCamera).isOrthographicCamera) return px;
+  const perto = (camera as CameraVista).chaoPerto;
+  return perto > 0 ? px / perto : Number.NaN;
 }
 
 /**
@@ -272,7 +275,8 @@ export function pxPorUnidade(camera: THREE.Camera, w: number, h: number): number
  * (`cantos`: 4 de perto, depois os 4 de longe, x y z em sequência, o canto k
  * de perto e o de longe no mesmo raio) entre `yBaixo` e `yAlto`. O lado de
  * perto é empurrado para trás (para a câmera) até ficar todo acima de `yAlto`:
- * os feixes marcham para a câmera e o corte não usa o plano de perto. Grava
+ * os feixes marcham para a câmera e o corte não usa o plano de perto. Com
+ * `converge` (perspectiva) não: a vista acaba na câmera, e recuar cruzaria os raios. Grava
  * em `saida` (x y z em sequência) e devolve quantos vértices, ou −1 quando a
  * vista não desce (câmera sem inclinação): sem região limitada.
  */
@@ -281,6 +285,7 @@ export function verticesDaVista(
   yBaixo: number,
   yAlto: number,
   saida: number[],
+  converge = false,
 ): number {
   saida.length = 0;
   // Caixa com o perto recuado: a mesma direção nos 4 raios (ortográfica).
@@ -290,6 +295,7 @@ export function verticesDaVista(
     if (!(py - ly > 1e-6)) return -1;
     s = Math.max(s, (yAlto - py) / (py - ly));
   }
+  if (converge) s = 0;
   const c = _caixa;
   for (let k = 0; k < 4; k++) {
     for (let e = 0; e < 3; e++) {

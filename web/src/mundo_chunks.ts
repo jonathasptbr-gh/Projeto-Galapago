@@ -32,6 +32,8 @@ import {
   construirMata,
   type MataGerada,
 } from './world_gen';
+import { receberFormas } from './sim/mapa/formacoes_montanha';
+import { pintarRochas } from './rocha_montanha_view';
 import {
   comBiomasRelevo,
   geometriaAguaInterior,
@@ -88,6 +90,7 @@ import {
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
+import { colisoresDasTravessias } from './sim/mapa/travessias_montanha';
 import { moitasDaBeira, plantasDeAbrigo, PASSO_SOMBRA_MOITA, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
 import { malhaSombraMoitas } from './mancha_contato_view';
 import { formasDeCaidas, type FormaCaida } from './sim/caidas';
@@ -1337,6 +1340,7 @@ export async function construirCenaJanela(
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
   const sistemaGrama: SistemaGrama = criarSistemaGrama(chao.uniforms, superficieJson, nuvens);
+  scene.add(sistemaGrama.folhasNoAr);
   // E5: números do chão e da grama pintados.
   const estiloCena = lerEstilo(estiloJson);
   const estiloChao = estiloCena.chao;
@@ -1536,6 +1540,10 @@ export async function construirCenaJanela(
     /** L4: nasce com os dados do Worker (padrão: veio o lote da grama). */
     comDados: boolean = loteDado !== null
   ): ChunkCena => {
+    if (mapaJanela.montanha) {
+      receberFormas(mapaJanela.semente, mapaJanela.montanha);
+      pintarRochas(mapaJanela.montanha.plano.divisa);
+    }
     let temDados = comDados;
     const x0 = cx * TAMANHO_CHUNK;
     const z0 = cz * TAMANHO_CHUNK;
@@ -1724,7 +1732,7 @@ export async function construirCenaJanela(
           // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
           obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
           // R7: pedras e troncos caídos viram colisores do corpo.
-          colisoresCorpo = colisoresDaFlora(flora.plano.itens);
+          colisoresCorpo = [...colisoresDaFlora(flora.plano.itens), ...colisoresDasTravessias(x0, z0, TAMANHO_CHUNK, mapaJanela.semente)];
           caidas = formasDeCaidas(flora.plano.itens);
           // R14: o abrigo das plantas, como o worker faria (R14c: sem mancha).
           // R14b: e as moitas da beira (cartões da grama).

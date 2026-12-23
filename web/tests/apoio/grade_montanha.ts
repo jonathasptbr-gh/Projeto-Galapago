@@ -5,6 +5,7 @@
  */
 import { REGRA_MONTANHA, REGRA_RELEVO } from '../../src/sim/mundo';
 import { CONTATO_PADRAO } from '../../src/sim/contato';
+import { chaveDoMundo } from '../../src/sim/mapa/montanha';
 import { alturaProcedural } from '../../src/sim/mapa/relevo';
 import { pedrasDaMontanha } from '../../src/sim/mapa/pedras_montanha';
 
@@ -27,10 +28,28 @@ export interface GradeMontanha {
   recantos: Array<{ deX: number; deZ: number; x: number; z: number; desce: number }>;
 }
 
+/** As faixas em que as alturas da grade se dividem: medi-las é quase todo o tempo, e no CI a grade inteira passa de um minuto. */
+export const FAIXAS_DA_GRADE = [0, 1, 2, 3] as const;
+const alturas = new Map<number, { H: Float32Array; feitas: Set<number> }>();
+
+/** Mede a faixa `f` das alturas da grade, uma vez, e a guarda para `gradeDaMontanha`: cada faixa cabe num caso de teste. */
+export function medirFaixa(semente: number, m: { x: number; z: number }, f: number): Float32Array {
+  const n = MEIO * 4 + 1, x0 = Math.round(m.x) - MEIO, z0 = Math.round(m.z) - MEIO, chave = chaveDoMundo(semente);
+  let a = alturas.get(chave);
+  if (!a) alturas.set(chave, a = { H: new Float32Array(n * n), feitas: new Set() });
+  if (!a.feitas.has(f)) {
+    const passo = Math.ceil(n / FAIXAS_DA_GRADE.length);
+    for (let j = f * passo; j < Math.min(n, (f + 1) * passo); j++) for (let i = 0; i < n; i++) a.H[j * n + i] = alturaProcedural(x0 + i / 2, z0 + j / 2, semente);
+    a.feitas.add(f);
+  }
+  return a.H;
+}
+
 export function gradeDaMontanha(semente: number, m: { x: number; z: number }): GradeMontanha {
   const n = MEIO * 4 + 1, N = n - 1, x0 = Math.round(m.x) - MEIO, z0 = Math.round(m.z) - MEIO;
-  const H = new Float32Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) H[j * n + i] = alturaProcedural(x0 + i / 2, z0 + j / 2, semente);
+  const H = FAIXAS_DA_GRADE.map((f) => medirFaixa(semente, m, f))[0];
+  // 4 MB por semente: quem chama guarda o resultado, não as alturas.
+  alturas.delete(chaveDoMundo(semente));
   const T = N * N * 2, limite = Math.tan((REGRA_RELEVO.andarMaxGraus * Math.PI) / 180);
   // 0: falésia; 1: anda; 2: pedra que barra. Triângulo 0, o de cima da diagonal; 1, o de baixo.
   const chao = new Uint8Array(T);
@@ -49,9 +68,10 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
   };
   // Só as pedras tiram chão de andar; o recanto da regra olha o chão sem elas.
   const semPedra = chao.slice();
-  for (const p of pedrasDaMontanha(x0 + 2, z0 + 2, x0 + 2 * MEIO - 2, z0 + 2 * MEIO - 2, semente, na)) {
-    if (!p.barra) continue;
-    const r = PEDRA * p.escala + CORPO, u = (p.x - x0) * 2, v = (p.z - z0) * 2;
+  const barram = pedrasDaMontanha(x0 + 2, z0 + 2, x0 + 2 * MEIO - 2, z0 + 2 * MEIO - 2, semente, na)
+    .flatMap((p) => (!p.barra ? [] : p.pes ?? [{ x: p.x, z: p.z, raio: PEDRA * p.escala }]));
+  for (const p of barram) {
+    const r = p.raio + CORPO, u = (p.x - x0) * 2, v = (p.z - z0) * 2;
     for (let j = Math.floor(v - 2 * r); j <= v + 2 * r; j++) for (let i = Math.floor(u - 2 * r); i <= u + 2 * r; i++) {
       if (i < 0 || j < 0 || i >= N || j >= N) continue;
       if (Math.hypot(i + 0.67 - u, j + 0.33 - v) < 2 * r) chao[(j * N + i) * 2] = 0;

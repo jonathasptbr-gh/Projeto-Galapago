@@ -172,7 +172,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
 - **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco.
 - **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira. Na cratera e no aterro, só as dali, na hora; as manchas seguem a água (`REVER_MANCHAS_S`).
-- **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
+- **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão, e a folhagem é uma roseta de folhas que sai dele, com capim em volta ou no chão nu. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
 **Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.
 
@@ -201,7 +201,7 @@ Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no 
 - **Herbívoro de manada:** maior, pardo, com chifres e a manada em volta, junto da água.
 - Aparecem a uma distância que a deixa fora da área deles (`lugar_m`), e somem quando ela se afasta do lugar. Às vezes têm cria ali.
 - **Filhotes e manada** (`Cacadores.grupos`) andam em volta do lugar. Se ele foge ou morre, correm dela. Ele e o grupo só surgem e somem fora da vista: seguido ou encurralado, segue fugindo; na volta vêm andando de lá.
-- **Contornar** (`moverContornando`, também da presa): olha à frente e segue por um lado até a reta abrir de verdade.
+- **Contornar** (`moverContornando`, também da presa): olha à frente e segue por um lado até a reta abrir de verdade. Com MONTANHA ou RELEVO NOVO ligada, a parede íngreme (`parede`) também não é chão para eles; quem ficou em cima de uma sai descendo.
 - **Área:** em volta do lugar ele age; fora dela, recua e a ignora. O carnívoro faminto caça um pouco além.
 
 | motivo | o que se vê |
@@ -248,9 +248,9 @@ Regra em `Cacadores.saidas`, números em `cacadores.saidas` e `cacadores.dieta`.
 |---|---|
 | água onde ela nada | os dois, que recuam na hora |
 | água acima de `terreno.agua_m`, ainda de pé | carnívoro |
-| degrau alto, com ela em cima; rampa suave não | herbívoro |
+| degrau alto, com ela em cima (rampa suave não) | herbívoro |
 | tronco-ponte sob ela | os dois |
-| fogo entre os dois | os dois |
+| fogo entre os dois; parede íngreme entre os dois, ao alcance do golpe mais longo (salto, investida) | os dois |
 
 - **Intimidar:** ficar firme perto dele, sem recuar. Ele sorteia ceder a cada segundo. A chance sobe com o porte e a vida dela e com o rosnado; cai com a fome dele e perto do lugar, e quase some perto da cria. O carnívoro cede menos à herbívora e mais à carnívora. Se quase cede, hesita um instante.
 - **Trato pela dieta**, só do carnívoro:

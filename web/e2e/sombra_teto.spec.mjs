@@ -202,6 +202,44 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, 
   await provar({ conferidas: 5, remendos: 2 });
 });
 
+// CP1: a CÂMERA PRÓXIMA (perspectiva) no meio da pinça, no fim dela, andando, girando e deitada.
+test('sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho', async ({ page }) => {
+  await relogio(false);
+  const altura = (z) => window.__GALAPAGO__.rig.setHeight(z);
+  await page.evaluate(() => document.getElementById('testeCameraProxima').click());
+  // Ligada, a janela do mapa troca mais cedo; enquanto os chunks novos esmaecem, o mapa se refaz todo quadro.
+  const assentar = async () => {
+    for (let calmos = 0, i = 0; calmos < 3 && i < 40; i++) {
+      await quadros(10);
+      calmos = await page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas) === 0 ? calmos + 1 : 0;
+    }
+  };
+  await assentar();
+  // No começo da pinça a câmera está a centenas de unidades: a névoa da cena vai junto, senão cobriria tudo.
+  await page.evaluate(altura, 17);
+  await quadros(10);
+  const longe = await page.evaluate(() => ({ camera: window.__GALAPAGO__.rig.distance, nevoa: window.__GALAPAGO__.scene.fog.near }));
+  expect(longe.camera).toBeGreaterThan(200);
+  expect(longe.nevoa).toBeGreaterThan(longe.camera - 60);
+  await passo('meio da pinça', altura, 20, 11);
+  await passo('fim da pinça', altura, 20, 6);
+  expect(await page.evaluate(() => window.__GALAPAGO__.rig.camera.isPerspectiveCamera)).toBe(true);
+  await passo('giro', () => { window.__GALAPAGO__.rig.yaw += 2; }, 16);
+  await passo('caminhada', () => {
+    const g = window.__GALAPAGO__;
+    const c = g.mundo.celulaDe(g.corpo.pos);
+    const pontos = [];
+    for (let k = 0; k <= 8; k++) pontos.push(g.mundo.centro({ x: c.x + k, y: c.y + Math.round(k / 3) }));
+    g.corpo.tracar(pontos, g.mundo, true);
+    g.corpo.finalizarRota();
+  }, 40);
+  await assentar();
+  await passo('caminhada parada', null, 16);
+  await page.setViewportSize({ width: 420, height: 240 });
+  await passo('deitado', null, 16);
+  await provar({ conferidas: 5, remendos: 3 });
+});
+
 /** Todas as conferências da metade, e quantas ao menos ela tem de ter feito (as duas somadas pedem 13 e 8). */
 async function provar(minimo) {
   // Controle: a mesma conferência vê o lobo sumir do redesenho.

@@ -6,7 +6,7 @@ import { ALTURA_NA_POCA, FUNDO_DA_POCA, UNIFORMES_POCA_GRAMA, pintarPocaNaGrama,
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, obstaculosNoCorte, velocidadeOndaRastro, type EpicentroAgua, type HistoricoRastro, type ObstaculoAgua } from '../src/sim/agua_fluidez';
 import { LIMIAR_AFUNDADO } from '../src/sim/agua_corte';
 import { BRACO_NASCE, criarRastroNaTela, pontosDoBraco, rastroNaTela } from '../src/sim/agua_rastro';
-import { BOIA_AFASTA, BOIA_CONTATO, BOIA_ERGUE, BOIA_LEVA, MAX_ONDAS_BOIA, corpoNaBoia, criarOndasBoia, ondasDaBoia } from '../src/sim/boia_rastro';
+import { BOIA_DESLIZA, BOIA_ERGUE, BOIA_GIRA, BOIA_LEVA, MAX_ONDAS_BOIA, TOQUES_BOIA, corpoNaBoia, criarOndasBoia, ondasDaBoia } from '../src/sim/boia_rastro';
 import { PASSAGEM_AMOSTRAS, PASSAGEM_GRUPOS, Passagem } from '../src/sim/passagem';
 import { Glsl, trecho } from './apoio/glsl';
 import { materiaisDaGrama } from './apoio/grama';
@@ -224,10 +224,10 @@ describe('VITÓRIA-RÉGIA REAGE (R33)', () => {
     try { g.por({ [nome]: t === 1 ? 0 : zeros(t) }); } catch { /* o trecho não a declara */ }
   }
   g.por({ modelMatrix: I, viewMatrix: I, instanceMatrix: I, cameraPosition: [0, 9, 5], uVentoDir: [1, 0], uPassagemCaixa: [0, 0, -1],
-    uPassagem: zeros(PASSAGEM_AMOSTRAS * 4), uPassagemGrupos: zeros(PASSAGEM_GRUPOS * 4), uBoiaOndas: zeros(MAX_ONDAS_BOIA * 4), uBoiaCaixa: [0, 0, -1], uBoiaCorpo: [0, 0, 0] });
+    uPassagem: zeros(PASSAGEM_AMOSTRAS * 4), uPassagemGrupos: zeros(PASSAGEM_GRUPOS * 4), uBoiaOndas: zeros(MAX_ONDAS_BOIA * 4), uBoiaCaixa: [0, 0, -1], uBoiaToques: zeros((TOQUES_BOIA + 1) * 4) });
   const folha = (coluna = 2): number[][] => CANTOS.map(([x, y]) => g.por({ position: [x, y, 0], uv: [x + 0.5, y], instanceColor: [coluna, 0.5, 0] }).funcao<number[]>('alvo')());
   const usar = (ondas: ReturnType<typeof criarOndasBoia>, p = new Passagem()): void => void g.por({
-    uBoiaOndas: [...ondas.dados], uBoiaCaixa: [...ondas.caixa], uBoiaCorpo: [...ondas.corpo], uPassagem: [...p.dados], uPassagemCaixa: [...p.caixa], uPassagemGrupos: [...p.grupos],
+    uBoiaOndas: [...ondas.dados], uBoiaCaixa: [...ondas.caixa], uBoiaToques: [...ondas.toques], uPassagem: [...p.dados], uPassagemCaixa: [...p.caixa], uPassagemGrupos: [...p.grupos],
   });
   /** O maior passo de um canto da folha entre dois quadros. */
   const maiorSalto = (quadros: number, por: (k: number) => void): number => {
@@ -251,25 +251,43 @@ describe('VITÓRIA-RÉGIA REAGE (R33)', () => {
     expect(folha()).toEqual(hoje);
   });
 
-  it('o animal ao lado a empurra inteira para longe, e ela fica empurrada enquanto ele está ali parado', () => {
+  it('a borda do lado do animal afunda, a outra sobe, e a folha quase não sai do lugar', () => {
     const o = criarOndasBoia();
     usar(ondasDaBoia([], 0, o));
     const solta = folha();
-    for (const dt of [1, 5, 60]) {
-      corpoNaBoia(o, -0.3, 0, true, dt);
-      usar(ondasDaBoia([], dt, o));
-      const vai = folha().map((v, i) => v[0] - solta[i][0]);
-      expect(vai[0]).toBeGreaterThan(0.12);
-      for (const d of vai) expect(d).toBeCloseTo(vai[0], 5);
-    }
-    // No ar, ela volta ao lugar.
-    corpoNaBoia(o, -0.3, 0, false, 1);
+    for (let k = 0; k < 600; k++) corpoNaBoia(o, -0.45, 0, true, 1 / 60);
     usar(ondasDaBoia([], 0, o));
-    expect(folha()).toEqual(solta);
+    const f = folha(), dy = f.map((v, i) => v[1] - solta[i][1]);
+    // Cantos 0 e 3: o lado dele.
+    for (const i of [0, 3]) expect(dy[i]).toBeLessThan(-0.08);
+    for (const i of [1, 2]) expect(dy[i]).toBeGreaterThan(0.04);
+    const meio = [0, 2].map((c) => f.reduce((s, v, i) => s + v[c] - solta[i][c], 0) / 4);
+    expect(Math.hypot(...meio)).toBeLessThan(BOIA_DESLIZA + 0.01);
+    // E gira um pouco.
+    expect(Math.abs(Math.atan2(f[1][2] - f[0][2], f[1][0] - f[0][0]) - Math.atan2(solta[1][2] - solta[0][2], solta[1][0] - solta[0][0]))).toBeLessThan(BOIA_GIRA + 0.02);
+  });
+
+  it('quando ele sai, ela volta devagar balançando, para no lugar de antes e não segue o corpo', () => {
+    const o = criarOndasBoia();
+    usar(ondasDaBoia([], 0, o));
+    const solta = folha();
+    for (let k = 0; k < 300; k++) corpoNaBoia(o, -0.45, 0, true, 1 / 60);
+    const alturas: number[] = [];
+    for (let k = 0; k < 420; k++) {
+      corpoNaBoia(o, -0.45 - Math.min(3, k / 30), 0, true, 1 / 60);
+      usar(ondasDaBoia([], 0, o));
+      alturas.push(folha()[0][1] - solta[0][1]);
+    }
+    expect(alturas[12]).toBeLessThan(-0.03);
+    // Passa do repouso para o outro lado pelo menos uma vez, cada vez menos.
+    expect(Math.max(...alturas)).toBeGreaterThan(0.01);
+    expect(Math.max(...alturas)).toBeLessThan(-alturas[0]);
+    expect(Math.abs(alturas[419])).toBeLessThan(0.003);
+    folha().forEach((v, i) => expect(Math.hypot(...v.map((c, j) => c - solta[i][j]))).toBeLessThan(0.005));
   });
 
   it('o animal nada por cima ou rente, e a folha nunca pula de um quadro ao outro; nem quando ele cai na água', () => {
-    for (const v of [1.2, 2]) for (const z of [0, 0.02, 0.15, 0.5]) {
+    for (const v of [1.2, 2, 5.8]) for (const z of [0, 0.02, 0.15, 0.5]) {
       const o = criarOndasBoia();
       let h = criarRastroAgua();
       const salto = maiorSalto(Math.round((6 / v) * 60), (k) => {
@@ -305,12 +323,14 @@ describe('VITÓRIA-RÉGIA REAGE (R33)', () => {
     const o = criarOndasBoia();
     usar(ondasDaBoia([], 1, o));
     const solta = folha();
-    corpoNaBoia(o, -BOIA_CONTATO, 0, true, 1);
+    for (let k = 0; k < 200; k++) corpoNaBoia(o, -0.42 + 0.1 * (k % 2), 0, true, 1 / 30);
     usar(ondasDaBoia(Array.from({ length: 20 }, () => onda(-0.4, 0, 0.7, 1)), 1, o));
     const desvio = Math.max(...folha().map((v, i) => Math.hypot(v[0] - solta[i][0], v[2] - solta[i][2])));
-    expect(desvio).toBeGreaterThan(BOIA_AFASTA);
-    expect(desvio).toBeLessThanOrEqual(BOIA_AFASTA + BOIA_LEVA + 1e-6);
-    expect(BOIA_AFASTA + BOIA_LEVA + BOIA_ERGUE).toBeLessThan(FOLGA_DINAMICA.beira);
+    // O maior cartão tem 0,75 u de meio lado: o canto gira com ele.
+    const teto = BOIA_DESLIZA + BOIA_LEVA + BOIA_GIRA * 0.75 * Math.SQRT2;
+    expect(desvio).toBeGreaterThan(BOIA_DESLIZA);
+    expect(desvio).toBeLessThanOrEqual(teto);
+    expect(teto + BOIA_ERGUE).toBeLessThan(FOLGA_DINAMICA.beira);
   });
 
   it('as ondas: as mais novas, só as vivas, e o círculo cobre o alcance delas', () => {

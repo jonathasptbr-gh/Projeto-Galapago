@@ -44,8 +44,6 @@ export interface ContextoTesteGpu {
   perfil(): PerfilQualidade;
   /** O estilo do quadro refeito com o estado parado (`atualizarEstiloDoQuadro`). */
   prepararQuadro(): void;
-  /** Reenvia as poças à textura que a grama lê, com o estado parado: o conteúdo muda com a POÇA NO GRAMADO. */
-  reenviarAgua?(): void;
   invalidarSombra(motivo: string): void;
   /** Sem streaming pendente e com o lobo parado. */
   estavel(): boolean;
@@ -91,7 +89,7 @@ const CHAVES_OTIM = [
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
-  'aguaPocasComRaio', 'pocaNaGrama',
+  'aguaPocasComRaio',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -203,24 +201,12 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   ctx.cena.traverse((o) => {
     if (o.name === 'pocas_relevo' && o.visible) pocas = true;
   });
-  // O laço do jogo está parado: quem troca a opção reenvia o que ela lê.
-  const trocarAgua = (valores: Parameters<typeof trocarOtim>[0]) => (): (() => void) => {
-    const desfazer = trocarOtim(valores);
-    ctx.reenviarAgua?.();
-    return () => {
-      desfazer();
-      ctx.reenviarAgua?.();
-    };
-  };
-  // Opção já ligada pelo jogador: a etapa a desliga, senão compararia o igual com o igual.
-  const pocaNaGrama = OTIM.pocaNaGrama;
   // Só o que o perfil desenha (no MÉDIA e no BAIXA o reflexo já é o céu).
   const raio = p.reflexoAgua !== 'ceu';
   const vale: Record<string, boolean> = {
     'agua-sem-pocas': pocas,
     'agua-pocas-so-ceu': pocas && raio,
     'agua-reflexo-ceu': raio,
-    'agua-poca-na-grama': pocas,
   };
   const todas: EtapaGpu[] = [
     {
@@ -241,12 +227,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-reflexo-ceu',
       rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
-    },
-    {
-      // DS10, a leitura da poça no vértice da grama: com = positivo é o que custa; sem = negativo é o que custa.
-      id: 'agua-poca-na-grama',
-      rotulo: `grama: ${pocaNaGrama ? 'sem' : 'com'} POÇA NO GRAMADO`,
-      aplicar: trocarAgua({ pocaNaGrama: !pocaNaGrama }),
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);

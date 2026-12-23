@@ -5,6 +5,8 @@
 export const VISTA_LARGA = {
   /** Quanto (unidades) o canto da tela alcança além do da tela em pé; no celular, 0 (`vistaAMais`, em `controls.ts`). */
   aMais: 0,
+  /** O mesmo, só para o que tem forma de perto e vira ponto de longe: a CÂMERA PRÓXIMA alcança mais (`formaAMais`). */
+  forma: 0,
 };
 /** Nem a tela mais larga soma mais que isto: a janela do mapa acaba, e o foco recua (`manterNaJanela`). */
 export const A_MAIS_MAX = 14;

@@ -19,7 +19,7 @@ import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { Rng } from '../src/sim/rng';
 import { floraDoJogo } from './apoio/flora';
 import { janelaComVegetacao } from './apoio/janelas_flora';
-import { gradeDaMontanha, type GradeMontanha } from './apoio/grade_montanha';
+import { FAIXAS_DA_GRADE, gradeDaMontanha, medirFaixa, type GradeMontanha } from './apoio/grade_montanha';
 
 /**
  * MA1: a montanha alta. Paredões que se leem do pé, um gigante, pedras por
@@ -38,6 +38,11 @@ function grade(s: number): GradeMontanha {
 
 describe('MA1: a forma', () => {
   // A grade inteira custa ~10 s por semente: na suíte, a que mais prendia, a padrão e a do B80.
+  it.each([7, 42, 203].flatMap((s) => FAIXAS_DA_GRADE.map((f) => [s, f])))('semente %i: as alturas da grade, faixa %i', (s, f) => {
+    MONTANHA.ligada = true;
+    expect(medirFaixa(s, primeiraMontanha(s), f).every(Number.isFinite)).toBe(true);
+  }, 60_000);
+
   it.each([7, 42, 203])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
     MONTANHA.ligada = true;
     const g = grade(s);
@@ -110,9 +115,11 @@ describe('MA1: as pedras', () => {
   it('as malhas viram a frente para fora e são baratas', () => {
     for (const [nome, m] of Object.entries(malhasDePedra())) {
       expect(m.tri, nome).toBeGreaterThan(12);
-      expect(m.tri, nome).toBeLessThan(130);
+      // Arco e pináculo são poucos por montanha; as outras grandes, dezenas por janela.
+      expect(m.tri, nome).toBeLessThan(/^Arcos/.test(nome) ? 1700 : /^Pinaculos/.test(nome) ? 750 : m.n ? 560 : 130);
       expect(m.v.length).toBe(m.tri * 9);
-      if (nome.startsWith('Cascalhos')) continue;
+      // O punhado e as formações são várias peças numa malha só.
+      if (m.n || /^Cascalhos/.test(nome)) continue;
       const v = (i: number): V3 => [m.v[i], m.v[i + 1], m.v[i + 2]];
       // Convexa: a frente (horária) de toda face dá as costas ao centro.
       for (let i = 0; i < m.v.length; i += 9) expect(ponto(cruz(sub(v(i + 3), v(i)), sub(v(i + 6), v(i))), sub(v(i), [0, 0.42, 0])), nome).toBeLessThan(1e-9);
@@ -233,7 +240,7 @@ describe('MA1: o que muda na regra', () => {
     const { mapa, veg } = janelaComVegetacao(42, Math.round((pe.x - 40) / 16) * 16, Math.round((pe.z - 40) / 16) * 16, DENSIDADE_ARVORES_JOGO);
     const { itens } = planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chao });
     const nome = (p: string) => itens.filter((i) => i.tipo === 'rocha' && i.malha.startsWith(p));
-    const cascalho = nome('Cascalhos'), barra = [...nome('Matacoes'), ...nome('Blocos')].filter((i) => !i.solta);
+    const cascalho = nome('Cascalhos'), barra = [...nome('Matacoes'), ...nome('Blocos'), ...nome('Rochedos')].filter((i) => !i.solta);
     expect(cascalho.length).toBeGreaterThan(50);
     expect(barra.length).toBeGreaterThan(20);
     expect(colisoresDaFlora(cascalho)).toEqual([]);

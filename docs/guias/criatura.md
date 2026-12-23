@@ -67,13 +67,13 @@ Dados: `gestos.json`, `acoes.json`
 
 Arquivos: `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
 
-[`controls.ts`](../../web/src/controls.ts) guarda a câmera ortográfica (`CameraRig`): mola, giro e zoom. A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
+[`controls.ts`](../../web/src/controls.ts) guarda a câmera ortográfica (`CameraRig`): mola, giro e zoom. A perspectiva de perto, em teste, é a [câmera próxima](render.md#câmera-próxima). A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
 
 - **Zoom:** a altura vai de 6 a 18,75 e parte da máxima. A inclinação é uma reta da altura (`pitchDaAltura`): de cerca de −51° longe a −23° perto.
 - **No centro:** parada e sem caminho, ela fica no centro da tela em qualquer zoom. Só o movimento a desloca, pela câmera na frente (abaixo).
 - **Sem a CÂMERA NA FRENTE** o quadro sobe ao aproximar e ela desce para o terço de baixo (`DESLOCA_TELA_INTIMO`). É do quadro, não da câmera, que segue no raio do foco. Sombra e céu se centram em `CameraRig.centroTela`, que é o centro da tela no plano do foco.
 - **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`.
-- **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`).
+- **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`). Com a MONTANHA ligada ela para em 74° (`SEM_OCLUSAO_MONTANHA`), e a [silhueta](render.md#silhueta-do-lobo) mostra o que ainda fica tapado.
 - **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para (de perto, aos poucos), mesmo com o dedo na tela.
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
 - **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.
@@ -194,7 +194,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
 ## Contato e pulo automático (R7)
 
-Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`
+Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`, `sim/travessia.ts`, `sim/atracao_travessia.ts`
 
 Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados pela escala da fase, então a bola de pelo pula metade do que o adulto pula. Os do contorno e da ponte valem em metros para todos.
 
@@ -213,22 +213,22 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o traço depois do obstáculo. Numa cunha onde nenhum passo cabe, começa na hora.
 - **Saída** (`acharSaida`): se em `desiste_volta_m` a parede não a levou ao traço, procura uma vez o caminho mais curto até ele, numa grade fina de 12 m para cada lado, e anda por ele. Se o traço logo depois está num bolso fechado, vai ao primeiro ponto adiante que alcança.
 - **Caminho perdido** (o pulo a tirou dele, algo o barrou): procura outro, até `SAIDAS_BARRADAS_MAX` vezes. **Cercada**, sem caminho, para ali, com a rota guardada, e só procura de novo se o traço crescer.
-- Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`).
-- **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, passa rente.
+- Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`). **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, rente.
 - **Esbarrão:** na corrida, e no freio do fim dela, não há folga, e o corpo conta mais fino contra a árvore (`raio_corpo_correndo_m`): raspar não é bater (⚙ › TESTES DA VERSÃO › **CONTATO NA CORRIDA** compara).
-- **Na batida,** ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la.
-- **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas). Se o traço corre junto dele, ela sobe com um pulinho, anda no topo sem contar a água e desce na ponta ou onde o traço sai. O traço que só cruza segue a tabela. Tronco em terra firme não vira ponte.
-- **Em cima da ponte**, o puxão para o meio do tronco é de meio passo por passo, no máximo: nunca desfaz o andar.
-- **Batida** num bicho: uma por traço, mesmo que ele ande e o dedo continue na tela.
+- **Na batida,** ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la. Num bicho, uma batida por traço, mesmo com o dedo na tela.
+- **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas), não em terra firme. Se o traço corre junto dele, ela sobe, anda no topo sem contar a água e desce na ponta ou onde o traço sai; o que só cruza segue a tabela. O puxão para o meio é de até meio passo por passo.
+- **Travessia de pedras** ([o dado](agua.md#margem-na-montanha)): ponte de apoios soltos, com a mesma regra de aderir. Entra-se pelas margens, com PULO AUTO e sede (gasta um pulo só; só a sede zerada a deixa a nado), e ela salta de apoio em apoio.
+- **Atração** (`atrair`), dela e do tronco-ponte: o traço que cruza a água perto (`ATRAI_MEDIA_M`, `ATRAI_PONTA_M`) passa pela linha; não o longe, ao longo do rio, de volta à mesma margem ou que acaba na água. Com o dedo na água, espera em terra (`dedoNoTraco`). Barrada, volta ao traço.
+- **Na pedra:** o traço que acaba no rio a deixa de pé na mais perto, sem passear; o que sai para o lado a leva à água; o bote pousa nela. O golpe a derruba para o lado em que bateu (`ponte:cai`), e às pedras ela só volta depois de sair em terra. O caçador a alcança ali, ao contrário do tronco.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts` e `saida_rota.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**; a travessia de pedras é a última parada de **MONTANHA**.
+Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts` e `pt1_travessia.test.ts`.
 
 **Armadilhas:**
 
 - A célula inteira da árvore como parede foi trocada pelo círculo: ela travava rotas que hoje chegam.
-- O leque de desvios sozinho renovava a própria folga e nunca saía do contorno, seguindo em paralelo ao caminho. Por isso o colisor usa a tangente.
-- Um passo reto livre não encerra o contorno: esquecer o lado nele a prendia num vaivém diante da pedra.
+- O leque de desvios sozinho seguia em paralelo ao caminho, sem sair do contorno: por isso o colisor usa a tangente. E um passo reto livre não encerra o contorno: esquecer o lado nele a prendia num vaivém diante da pedra.
 - No canto, seguir pelo vizinho sem largar o passo reto a deixa tremendo, e só virar de lado a faz ir e voltar. Por isso `_rodear` ignora o passo reto e mira o traço depois do obstáculo: o alvo comum, logo à frente, a puxa de volta ao canto.
 - O esbarrão já soltou vento e balançou a mata em volta: recusado. A batida só chega à copa, ao tronco e aos frutos daquela árvore.
 

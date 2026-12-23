@@ -16,7 +16,8 @@ Cada uma só muda com o operador (regra do operador).
 
 - **Tudo é procedural:** o mapa nasce por chunks conforme o jogador explora; item de mundo é regra que se repete com variação, e o teste prova a regra em várias sementes, não numa coordenada.
 - **Qualidade:** otimizar busca a mesma qualidade visual, não o mesmo pixel. Não reduzir a densidade da grama. O mapa de sombra fica no 4096 (3072 e 2048 recusados); a sombra a cada 2 quadros parado foi retirada.
-- **Desempenho:** resolução travada em 720p no lado curto; pré-passe da grama é padrão. A meta de ~250 mil triângulos e menos de 150 chamadas por quadro é do modo Artístico; o Natural não tem teto, só a melhor otimização sem perder qualidade.
+- **Desempenho:** resolução travada em 720p no lado curto; pré-passe da grama é padrão. A meta de ~250 mil triângulos e menos de 150 chamadas por quadro é do modo Artístico; o Natural não tem teto de triângulos.
+- **Meta de folga:** no S24 Ultra, já quente, FPS potencial (o pior entre CPU e GPU) de 90 ou mais no jogo comum e de 75 ou mais nos piores lugares do teste. Entrega que estoura a meta não sai sem otimizar, sem perder qualidade visual.
 - **Água:** toda mudança na água entra como opção desligada até o operador aprovar.
 - **Testes do operador:** o que ele precisa testar ganha um botão em ⚙ (MEDIÇÃO E TESTES; lugar ou momento no TELEPORTE) no mesmo commit; aprovado, o liga/desliga sai e o valor fica fixo, sem chave guardada nem parâmetro na URL. As seções de ⚙ abrem recolhidas.
 - **PC** só testa desempenho e movimento, sem teclas novas para ações. **Esqueleto:** sem arte nova; tudo atrás da opção SOBREVIVÊNCIA em ⚙, desligada por padrão (desligada, o jogo e o lobo são os de sempre).
@@ -78,4 +79,4 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Estudos abertos
 
-- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120), [biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220).
+- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120), [biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220), [câmera próxima](docs/estudos/camera-perspectiva/README.md) (≤60).

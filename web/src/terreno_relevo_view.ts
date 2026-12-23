@@ -26,11 +26,12 @@
 
 import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
-import { SOMA_NA_MONTANHA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
+import { SOMA_NA_MONTANHA, TIRA_DA_QUEDA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
+import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
 import { coresDe } from './world_gen';
@@ -117,8 +118,6 @@ export const SIMBOLOS_PESO = [':', '^', ',', ','] as const;
  */
 export const ALFA_LEITO = 0.25;
 
-/** Cosseno (texto GLSL) de um ângulo em graus: a normal do chão mede a inclinação. */
-const cosGraus = (g: number): string => Math.cos((g * Math.PI) / 180).toFixed(4);
 
 /** Parâmetros da borda orgânica (desenho). */
 export const BORDA_PADRAO = {
@@ -486,39 +485,45 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       }`;
 
 /**
- * Rocha da montanha (só com a MONTANHA ligada), projetada DE LADO na parede
- * (triplanar): de cima, a textura esticaria. Estratos de ~1 u que seguem a
- * curva de nível, cada um com o seu tom, sulco escuro embaixo e quina clara em
- * cima, cortados por fendas a prumo. O patamar tem
- * terra pedregosa, e no alto é quase só pedra. Some perto da água, onde manda a beira.
+ * Rocha da montanha (só com a MONTANHA ligada): na parede, a de
+ * `rocha_montanha_view`. O patamar tem terra pedregosa, e no alto é quase só
+ * pedra. Some perto da água, onde manda a beira.
  */
 const ROCHA_MONTANHA = `corBioma *= luzBioma;
         {
           vec3 mtN = normalize(vChaoNormal);
-          vec2 mtP = mtN.xz * mtN.xz;
-          mtP /= max(mtP.x + mtP.y, 1e-4);
-          vec2 mtA = vec2(vChaoXZ.y, vChaoY), mtB = vec2(vChaoXZ.x, vChaoY);
-          // Grão largo, grão fino e fendas (esticadas na altura), pelos dois lados.
-          float mtG1 = mtP.x * texture2D(tDetalhe, mtA * 0.21).r + mtP.y * texture2D(tDetalhe, mtB * 0.21 + vec2(0.37, 0.11)).r;
-          float mtG2 = mtP.x * texture2D(tDetalhe, mtA * 1.1).r + mtP.y * texture2D(tDetalhe, mtB * 1.1 + vec2(0.13, 0.59)).r;
-          float mtG3 = mtP.x * texture2D(tDetalhe, mtA * vec2(0.33, 0.05)).r + mtP.y * texture2D(tDetalhe, mtB * vec2(0.33, 0.05) + vec2(0.71, 0.23)).r;
+
           float mtSeco = 1.0 - smoothstep(0.0, 0.4, vBeiraAgua);
           float mtRocha = (1.0 - smoothstep(${cosGraus(41)}, ${cosGraus(29)}, mtN.y + (rb2 - 0.5) * 0.1)) * mix(1.0, pesoFino.y, noMonte) * mtSeco;
           float mtParede = 1.0 - smoothstep(${cosGraus(62)}, ${cosGraus(44)}, mtN.y);
-          float mtY = (vChaoY + (rb1 - 0.5) * 1.6 + (mtG1 - 0.5) * 0.35) / 1.15;
-          float mtK = floor(mtY), mtF = mtY - mtK;
-          float mtTom = fract(sin(mtK * 12.9898) * 43758.5453);
-          // O sulco sob cada estrato e a quina clara em cima dele; alguns estratos quase não os têm.
-          float mtForte = 0.35 + 0.65 * fract(mtTom * 7.31);
-          float mtSulco = (1.0 - smoothstep(0.0, 0.26, mtF)) * mtForte;
-          float mtQuina = smoothstep(0.72, 0.95, mtF) * mtForte;
-          float mtFenda = (1.0 - smoothstep(0.0, 0.045, abs(mtG3 - 0.5 + (mtTom - 0.5) * 0.12))) * (0.35 + 0.65 * mtParede);
-          vec3 mtCor = mix(uLajeEscura, uLaje, clamp(0.32 + 0.5 * mtTom + 0.75 * (mtG2 - 0.5) + 0.5 * (mtG1 - 0.5), 0.0, 1.0));
-          mtCor = mix(mtCor, mtCor * vec3(1.1, 0.98, 0.84), fract(mtTom * 3.7)) * luzBioma;
-          mtCor *= (1.0 - 0.5 * mtSulco) * (1.0 + 0.22 * mtQuina) * (1.0 - 0.45 * mtFenda) * mix(1.0, 1.12, mtParede);
+          float mtGranito;
+          vec3 mtCor = rochaDaMontanha(tDetalhe, vec3(vChaoXZ.x, vChaoY, vChaoXZ.y), mtN, 0.0, rb1, uLajeEscura, uLaje, mtGranito) * luzBioma;
+          // MA4b: a rocha à vista em volta da cachoeira. No chão manso ela é lida de cima: placas de granito rachadas ou
+          // ressaltos que seguem a curva de nível, com fendas; na parede, o desenho de sempre.
+          mtQueda = smoothstep(0.28, 0.62, clamp(((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)} - 1.0) * ${(1 / ((SOMA_NA_MONTANHA * TIRA_DA_QUEDA) / (255 - SOMA_NA_MONTANHA))).toFixed(4)}, 0.0, 1.0) + (rb2 - 0.5) * 0.35);
+          vec2 mqG = vec2(0.8 * vChaoXZ.x - 0.6 * vChaoXZ.y, 0.6 * vChaoXZ.x + 0.8 * vChaoXZ.y);
+          float mqA = texture2D(tDetalhe, mqG * 0.37 + vec2(0.41, 0.07)).r - 0.5, mqB = texture2D(tDetalhe, mqG * 0.9).r - 0.5;
+          if (mtQueda > 0.0) {
+            // Placas: as células de pontos sorteados, tortas pelo ruído; a rocha em camadas as tem compridas e com degraus pela altura.
+            vec2 mqP = mqG * mix(vec2(0.42, 0.95), vec2(0.72), mtGranito) + vec2(mqA, mqB) * vec2(0.5, 0.12), mqI = floor(mqP), mqF = mqP - mqI;
+            float mqD1 = 9.0, mqD2 = 9.0, mqTom = 0.0;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+              vec2 mqV = vec2(float(i), float(j)), mqC = mod(mqI + mqV, 289.0);
+              vec2 mqS = fract(sin(vec2(dot(mqC, vec2(12.71, 31.17)), dot(mqC, vec2(26.95, 18.33)))) * 437.585);
+              float mqD = length(mqV + 0.12 + 0.76 * mqS - mqF);
+              if (mqD < mqD1) { mqD2 = mqD1; mqD1 = mqD; mqTom = mqS.x; } else if (mqD < mqD2) mqD2 = mqD;
+            }
+            float mqRacha = 1.0 - smoothstep(0.03, 0.1, mqD2 - mqD1);
+            float mqDegrau = fract((vChaoY + mqA * 0.5) / 0.55);
+            mqRacha = max(mqRacha, (1.0 - mtGranito) * (1.0 - smoothstep(0.0, 0.16, mqDegrau)) * 0.8);
+            vec3 mqCor = mix(mix(uLajeEscura, uLaje, 0.8), uGranito, mtGranito) * (0.86 + 0.5 * mqTom + 0.35 * mqB) * (1.0 - 0.7 * mqRacha) * luzBioma;
+            mtQuedaCor = mix(mqCor, mtCor, mtParede);
+          }
+
           // A tinta quente e fria do gramado (chao_view, mais adiante) não vale na pedra: sai aqui.
           vec3 mtTinta = max(estiloTinta(estiloQuente(vChaoXZ)), vec3(0.3));
           mtCor /= mtTinta;
+          mtQuedaCor /= mtTinta;
           // O chão manso sem grama: terra parda, que clareia e seca com a altura, e pedra miúda.
           // Duas leituras giradas uma da outra: a repetição da textura não se vê.
           vec2 mtGira = vec2(0.8 * vChaoXZ.x - 0.6 * vChaoXZ.y, 0.6 * vChaoXZ.x + 0.8 * vChaoXZ.y);
@@ -532,9 +537,9 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           // A pedra é um chão firme de placas rentes (sim/pedra_laje), com terra nas fendas; o cascalho solto vem por cima.
           vec4 mtPlaca = texture2D(tLaje, vChaoXZ / ${COBRE_LAJE.toFixed(1)});
           vec3 mtPedra = mix(uLajeEscura, uLaje, 0.1 + 0.55 * mtPlaca.b + 0.35 * mtP2);
-          mtPedra = mix(mtPedra, mtPedra * vec3(1.08, 0.98, 0.86), mtP1);
+          mtPedra = mix(mtPedra, mtPedra * vec3(1.08, 0.98, 0.86), mtP1) * mix(vec3(1.04, 0.98, 0.88), vec3(1.07, 1.05, 1.04), mtGranito);
           mtPedra = mix(mix(mtPedra, mtTerra, 0.5) * 0.62, mtPedra, mtPlaca.a);
-          mtRelevo = (mtPlaca.rg * 2.0 - 1.0) * pesoFino.y * noMonte * mtSeco * (1.0 - mtRocha);
+          mtRelevo = (mtPlaca.rg * 2.0 - 1.0) * pesoFino.y * noMonte * mtSeco * (1.0 - mtRocha) * (1.0 - mtQueda);
           mtTerra = mix(mtTerra, mtPedra, smoothstep(0.54 - 0.14 * mtNoAlto, 0.66 - 0.1 * mtNoAlto, mtP2 * 0.65 + mtP1 * 0.35) * 0.7);
           mtPedra = mix(mtTerra, mtPedra, smoothstep(0.1, 0.42, mtP2 * 0.65 + mtP1 * 0.35));
           vec3 mtChao = (mtTerra * pesoFino.x + mtPedra * pesoFino.y) / max(pesoFino.x + pesoFino.y, 1e-3) * luzBioma / mtTinta;
@@ -546,6 +551,9 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           mtCascalho = mtChao;
           mtLimpa = mtTinta;
           corBioma = mix(mix(corBioma, mtChao, (pesoFino.x + pesoFino.y) * noMonte * mtSeco), mtCor, mtRocha);
+          corBioma = mix(corBioma, mtQuedaCor, mtQueda);
+          // O tom da altitude: só na montanha.
+          corBioma = tomDoAltoDaMontanha(corBioma, noMonte * ${ALTO_DA_MONTANHA}vChaoY));
         }`;
 
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
@@ -568,6 +576,7 @@ const MARGEM_NA_MONTANHA = [
   'corBioma *= 1.0 - 0.32 * bvRecem;',
   `corBioma /= mix(vec3(1.0), mtLimpa, noMonte * (1.0 - mtVerde) * smoothstep(0.0, 0.4, vBeiraAgua));
         corBioma = mix(corBioma, mtCascalho * mix(0.62, 1.0, smoothstep(0.05, 0.7, distTerra + (rb2 - 0.5) * 0.4)), pesoFino.y * noMonte * naBeira * (1.0 - ingreme));
+        corBioma = mix(corBioma, mtQuedaCor * mix(0.52, 1.0, smoothstep(0.1, 1.3, distTerra + (rb2 - 0.5) * 0.7)), mtQueda * naBeira);
         corBioma *= 1.0 - 0.32 * bvRecem;`,
 ] as const;
 
@@ -596,7 +605,8 @@ function fragmentoDoChao(): string {
   if (!MONTANHA.ligada) return codigo.replace(' FORA_DA_MONTANHA', '');
   return codigo.replace('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
     .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = clamp((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0);
-      float mtVerde = 1.0;
+      float mtVerde = 1.0, mtQueda = 0.0;
+      vec3 mtQuedaCor = vec3(0.0);
       vec2 mtRelevo = vec2(0.0);
       vec3 mtClareira = vec3(0.0), mtCascalho = vec3(0.0), mtLimpa = vec3(1.0);`)
     .replace(MARGEM_NA_MONTANHA[0], MARGEM_NA_MONTANHA[1])
@@ -639,8 +649,9 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     // clara e quente que o `uBarranco`, da família da lama (`uTerraMolhada`).
     uCamada: { value: new THREE.Color('#7f5f3f') },
     // R5: laje de pedra — rocha cinza-parda lavada e a da fenda/molhada.
-    uLaje: { value: new THREE.Color('#a19f98') },
-    uLajeEscura: { value: new THREE.Color('#57565a') },
+    uLaje: { value: new THREE.Color(COR_LAJE) },
+    uLajeEscura: { value: new THREE.Color(COR_LAJE_ESCURA) },
+    ...(MONTANHA.ligada ? UNIFORMS_ROCHAS : {}),
     // R7: beira viva (os mesmos objetos da lâmina: um relógio só).
     ...uniformsBeira,
     uRochaNormalY: {
@@ -655,8 +666,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uniforms,
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
-    fragmentoDecl: MONTANHA.ligada ? `${FRAGMENTO_DECL}
-uniform sampler2D tLaje;\n` : FRAGMENTO_DECL,
+    fragmentoDecl: MONTANHA.ligada ? `${FRAGMENTO_DECL}\nuniform sampler2D tLaje;\n${ROCHA_MONTANHA_GLSL}` : FRAGMENTO_DECL,
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
       ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),

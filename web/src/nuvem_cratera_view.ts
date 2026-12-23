@@ -29,8 +29,8 @@ export class NuvemCrateraView {
         void main() {
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mvPosition;
-          // Câmera ortográfica: o tamanho na tela não depende da distância.
-          gl_PointSize = max(1.0, forma.x * uAltura * projectionMatrix[1][1] * 0.5);
+          // Na câmera ortográfica (w = 1) o tamanho na tela não depende da distância.
+          gl_PointSize = max(1.0, forma.x * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w);
           vAlfa = forma.y;
           // Rolos (diâmetro grande) têm borda difusa; torrão e gota, firme.
           vMacio = smoothstep(0.3, 0.8, forma.x);

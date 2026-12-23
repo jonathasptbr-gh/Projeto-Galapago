@@ -4,10 +4,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prontos, na fila de publicação, nesta ordem:** RT8 (com o DS11 e a MARGEM FIRME do B60), PT1 e MA4 (com rochas naturais e cachoeiras com rocha). **Em andamento:** CP1 (câmera próxima com perspectiva leve, em opção; operador) e LC8+LC10. **Depois da RT8:** LC2.
+- **Prontos, na fila de publicação, nesta ordem:** CP1 (câmera próxima, em opção), fixar contraste e água, e o mundo fixo (montanha, relevo e margens). **Em andamento:** folhas no chão, LC8+LC10, LC2, RT8b (barrancos com volume), CB7, neve no cume e lajes.
 - **Aprovado, depois da fila:** AC9b (mexe em todo desenho de instância). As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
+- A gerência abre até **8 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
 
 ## Decisões pendentes
 
@@ -16,11 +16,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 5. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`. Cenas em ⚙ › [REVISÃO](guias/medicao.md#revisão).
-6. **ACERTOS DA ÁGUA:** (CB5) cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
-7. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
-8. **Retoques da água:** VITÓRIA-RÉGIA REAGE e POÇA NO GRAMADO, em TESTES DA VERSÃO, desligados ([guia](guias/agua.md#retoques-da-água)). Aprovados, ficam fixos.
-9. **CONTRASTE DA CRIATURA (LC3):** o dorso marfim com pontas escuras, desligado ([guia](guias/arte.md#aparência-da-criatura)). Ganha na mata, na margem, na chuva e no cume; na neve o contraste cai à metade, e à noite quase não muda (fica para o LC7). Cenas em ⚙ › REVISÃO; aprovado, fica fixo.
-10. **Relevo novo:** RELEVO NOVO e MARGEM SEGUE O CHÃO, desligados ([guia](guias/mundo.md#relevo-novo)). Fixar muda o mapa e perde as crateras salvas (sobe `VERSAO_GERADOR`); a vida continua. Fixado, corrige o B84. A MARGEM FIRME, à parte, tira a água do ar (B60) e muda o mapa do mesmo jeito ([guia](guias/agua.md#perfil-da-margem)).
+6. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL, CÂMERA PRÓXIMA (CP1) e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
+7. **Relevo novo e margens:** RELEVO NOVO, MARGEM SEGUE O CHÃO e MARGEM FIRME (B60) aprovados pelo operador (2026-12-23), ainda desligados ([relevo](guias/mundo.md#relevo-novo), [margem](guias/agua.md#perfil-da-margem)). Fixar muda o mapa, perde as crateras salvas (sobe `VERSAO_GERADOR`) e corrige o B84; a vida continua.
+8. **VITÓRIA-RÉGIA REAGE:** o operador recusou o movimento (2026-12-23); fica desligada até o movimento ser refeito ([guia](guias/agua.md#retoques-da-água)).
 
 ## Bugs
 
@@ -49,6 +47,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
+| CP1 | **Câmera próxima: o que falta** | depois do julgamento do botão: movimento, arbusto colado na câmera e custo ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
@@ -96,9 +95,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente; gelo fino quebra; rio menor no frio |
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
-| PT1 | **Travessia por pedras** (operador, 2026-12-22) | caminho que cruza o rio por rochas em linha: ela pula de uma a outra sozinha, guiada como no tronco-ponte, em qualquer fase; golpe no meio a derruba na água. Depois do CB6 e do dado da travessia na MA3 |
-| MA4 | **Formações e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; tom da altitude, silhueta do lobo e caçadores que respeitem o paredão (hoje andam por ele). Depois do RT8 |
-| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera a MA4 e o E6 |
+| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o E6 |
 
 ## Pele — depois do músculo
 

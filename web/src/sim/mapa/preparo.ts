@@ -38,8 +38,10 @@ import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type CampoEditavel
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './estatico_janela';
 import { aguaFixaEm } from './relevo';
+
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
+import { colisoresDasTravessias } from './travessias_montanha';
 import { moitasDaBeira, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
 import { formasDeCaidas, type FormaCaida } from '../caidas';
 import {
@@ -255,6 +257,7 @@ export function prepararJanela(
     aplicarEdicoes(mapa.relevo, edicoes);
     mapa.edicoesGrama = edicoes.length;
   }
+
   const tMapa = performance.now();
   let vegetacao: VegetacaoMapa;
   if (par) {
@@ -297,7 +300,7 @@ export function prepararJanela(
         cz,
         flora: floraTipada(plano),
         obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
-        colisores: colisoresDaFlora(plano.itens),
+        colisores: [...colisoresDaFlora(plano.itens), ...colisoresDasTravessias(cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK, TAMANHO_CHUNK, semente)],
         caidas: formasDeCaidas(plano.itens),
         abrigos: [...plantasDeAbrigo(plano.itens), ...moitasDaBeira(arbustos)],
         ...(sombraMoitas ? { sombraMoitas } : {}),

@@ -961,7 +961,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   geoPontos.setAttribute('position', new THREE.BufferAttribute(posPontos, 3).setUsage(THREE.DynamicDrawUsage));
   geoPontos.setAttribute('color', new THREE.BufferAttribute(corPontos, 3).setUsage(THREE.DynamicDrawUsage));
   geoPontos.setDrawRange(0, 0);
-  const pontos = new THREE.Points(geoPontos, new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: true }));
+  const pontos = new THREE.Points(geoPontos, new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: false }));
   pontos.name = 'microfauna-pontos';
   pontos.frustumCulled = false;
 
@@ -1206,7 +1206,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         }
         if (b.estado === 'escondido') continue;
         const chao = alturaDe(b.id, b.x, b.z, m);
-        const longe = dist > D.perto_m + VISTA_LARGA.aMais;
+        const longe = dist > D.perto_m + VISTA_LARGA.aMais + VISTA_LARGA.forma;
         // R18c: no clima ruim a nuvem e a cigarra descem e somem aos poucos (e voltam do mesmo jeito).
         if (b.alfa <= 0.02) continue;
         const baixa = (1 - b.alfa) * f.alto * 0.8;

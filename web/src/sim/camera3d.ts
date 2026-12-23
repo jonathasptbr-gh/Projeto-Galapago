@@ -321,6 +321,16 @@ export interface OpcoesSemOclusao {
   passo: number;
   /** Pitch mais íngreme permitido (radianos, negativo = de cima). */
   limite: number;
+  /** CÂMERA PRÓXIMA: da câmera a ela (unidades). O chão que fica atrás dela não tapa nada; sem ela, a câmera está longe de tudo. */
+  distancia?: number;
+}
+
+/**
+ * A tangente que livra o foco do chão de altura `h` (já com a margem, sobre o foco) a `s` dele: passar por cima, ou
+ * erguer até a câmera ficar do lado de cá.
+ */
+function tanSobre(h: number, s: number, distancia: number): number {
+  return Math.min(h / s, distancia > s ? Math.sqrt((distancia / s) ** 2 - 1) : 0);
 }
 
 export const SEM_OCLUSAO_PADRAO: OpcoesSemOclusao = {
@@ -330,10 +340,19 @@ export const SEM_OCLUSAO_PADRAO: OpcoesSemOclusao = {
   limite: (-82 * Math.PI) / 180,
 };
 
+/** Até onde (u, no plano) um paredão entra na frente: a câmera fica a 60 u do foco e, de perto, olha a 23°. */
+const ALCANCE_NA_MONTANHA = 56;
 /**
- * O PITCH que deixa o foco à vista (T4, D4: "a câmera sobe"). A câmera é
- * ortográfica: o que pode tapar o foco é o chão AO LONGO do eixo de visão, do
- * foco para trás (para o lado da câmera). Com `pitch` negativo e `yaw`, o raio
+ * MA4: na MONTANHA a câmera sobe menos (74°, não vira vista de topo) e olha
+ * mais longe: o que ainda tapa o lobo, a silhueta dele mostra.
+ */
+export const SEM_OCLUSAO_MONTANHA: OpcoesSemOclusao = { ...SEM_OCLUSAO_PADRAO, alcance: ALCANCE_NA_MONTANHA, limite: (-74 * Math.PI) / 180 };
+
+/**
+ * O PITCH que deixa o foco à vista (T4, D4: "a câmera sobe"). Na câmera
+ * ortográfica, o que pode tapar o foco é o chão AO LONGO do eixo de visão, do
+ * foco para trás (para o lado da câmera); na CÂMERA PRÓXIMA, na linha dela à
+ * câmera (`linhaDaVista`). Com `pitch` negativo e `yaw`, o raio
  * sobe `tan(−pitch)` por unidade andada no plano na direção (sen yaw, cos yaw).
  * Devolve o pitch mais suave (≤ `pitch`) cujo raio passa `margem` acima de todo
  * o chão examinado, ou o `limite`. Chão abaixo do raio: devolve o próprio
@@ -348,13 +367,39 @@ export function pitchSemOclusao(
 ): number {
   const sx = Math.sin(yaw);
   const sz = Math.cos(yaw);
+  const longe = opcoes.distancia ?? Infinity;
   let tanNecessaria = Math.tan(-pitch);
   for (let s = opcoes.passo; s <= opcoes.alcance + 1e-9; s += opcoes.passo) {
     const h = chaoEm(foco.x + sx * s, foco.z + sz * s);
-    const t = (h + opcoes.margem - foco.y) / s;
+    const t = tanSobre(h + opcoes.margem - foco.y, s, longe);
     if (t > tanNecessaria) tanNecessaria = t;
   }
   return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));
+}
+
+/** De quanto em quanto (u) o raio da silhueta olha o chão: fino perto do ponto, folgado além de `PERTO`. */
+const PASSO_PERTO = 0.5;
+const PASSO_LONGE = 1;
+const PERTO = 12;
+
+/** Uma pedra alta entra na frente do ponto? O raio cruza o cilindro entre a base e o topo dele, antes de `ate` (u, no plano). */
+export function pedraTapa(pedras: readonly { x: number; z: number; raio: number; de: number; ate: number }[], ponto: Vec3, yaw: number, pitch: number, ate = Infinity): boolean {
+  const sobe = Math.tan(-pitch), sx = Math.sin(yaw), sz = Math.cos(yaw);
+  return pedras.some((p) => {
+    const dx = p.x - ponto.x, dz = p.z - ponto.z, meio = dx * sx + dz * sz, lado = dx * sz - dz * sx;
+    if (Math.abs(lado) >= p.raio) return false;
+    const corda = Math.sqrt(p.raio * p.raio - lado * lado), sai = meio + corda;
+    return sai > 0 && meio - corda < ate && ponto.y + sobe * sai > p.de && ponto.y + sobe * Math.max(0, meio - corda) < p.ate;
+  });
+}
+
+/** MA4: o relevo entra na frente do ponto, na linha dele à câmera (`yaw` e `pitch`), até `ate` (u, no plano)? */
+export function chaoTapa(chaoEm: (x: number, z: number) => number, ponto: Vec3, yaw: number, pitch: number, ate = Infinity): boolean {
+  const sobe = Math.tan(-pitch), sx = Math.sin(yaw), sz = Math.cos(yaw);
+  for (let s = PASSO_PERTO; s <= Math.min(ate, ALCANCE_NA_MONTANHA); s += s < PERTO ? PASSO_PERTO : PASSO_LONGE) {
+    if (chaoEm(ponto.x + sx * s, ponto.z + sz * s) > ponto.y + sobe * s) return true;
+  }
+  return false;
 }
 
 /** As alturas do raio separadas: chão (barato), nível da água e o teto dele. */
@@ -386,6 +431,7 @@ export function pitchSemOclusaoSeparado(
 ): number {
   const sx = Math.sin(yaw);
   const sz = Math.cos(yaw);
+  const longe = opcoes.distancia ?? Infinity;
   let tanNecessaria = Math.tan(-pitch);
   const n = Math.floor(opcoes.alcance / opcoes.passo + 1e-9) + 2;
   if (BUF_CHAO.length < n) BUF_CHAO = new Float64Array(n);
@@ -394,7 +440,7 @@ export function pitchSemOclusaoSeparado(
   for (let s = opcoes.passo; s <= opcoes.alcance + 1e-9; s += opcoes.passo) {
     const h = alturas.chao(foco.x + sx * s, foco.z + sz * s);
     hs[k++] = h;
-    const t = (h + opcoes.margem - foco.y) / s;
+    const t = tanSobre(h + opcoes.margem - foco.y, s, longe);
     if (t > tanNecessaria) tanNecessaria = t;
   }
   k = 0;
@@ -408,7 +454,7 @@ export function pitchSemOclusaoSeparado(
     // `max(chão, nível)` do original: o nível só conta acima do chão (e
     // chão NaN anulava a amostra inteira).
     if (nivel === null || !(nivel > hc)) continue;
-    const t = (nivel + opcoes.margem - foco.y) / s;
+    const t = tanSobre(nivel + opcoes.margem - foco.y, s, longe);
     if (t > tanNecessaria) tanNecessaria = t;
   }
   return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));

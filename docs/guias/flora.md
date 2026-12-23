@@ -160,7 +160,7 @@ Arquivos: `oclusao_view.ts`
 
 Dados: `camera3d.json`
 
-Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom.
+Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom. Na [câmera próxima](render.md#câmera-próxima), a copa diante dela some inteira.
 
 - **Forma:** abre depressa junto dela (`furo_angulo_graus`) até `furo_raio_perto` e estreita para `furo_raio_longe` perto da câmera. A copa baixa abre o bastante e a alta não some inteira. ⚙ › TESTES DA VERSÃO › **FURO DAS COPAS** compara com o cone que só abre.
 - Recebem o cone a copa, a casca do tronco em pé acima de `tronco_min_y` e o fruto preso ao galho. Pedra, tronco caído, galho, raiz, arbusto, sub-bosque e capim, nunca.
@@ -323,7 +323,7 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 **Armadilhas:**
 
 - Movimento novo no shader da grama pede somar o teto dele em `FOLGA_DINAMICA`; senão a planta some na borda da tela. Folga fixa não cobria o cartão grande da beira. O que só existe às vezes entra como o sopro do pulo (`folgaDoSopro`), só enquanto vive.
-- O carpete lê o splat uma vez por vértice fora da trilha (com fogo ou, na opção [POÇA NO GRAMADO](agua.md#retoques-da-água), com poça na janela, mais uma). Leitura a mais multiplica por dezenas de milhares de instâncias.
+- O carpete lê o splat uma vez por vértice fora da trilha (com fogo ou com [poça na janela](agua.md#retoques-da-água), mais uma). Leitura a mais multiplica por dezenas de milhares de instâncias.
 - Com a normal da face, metade dos cartões sairia escura.
 - Teto por janela fazia a mesma área ter grama diferente conforme a janela. Hoje não há corte.
 - As contas de `sim/grama_estilo.ts` repetem o GLSL do chão em float32: mudar um lado só separa a lâmina da mancha do piso.

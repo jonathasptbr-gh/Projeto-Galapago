@@ -9,6 +9,8 @@ import type { CronometroGpu } from './cronometro_gpu';
 import { aoVoltarContexto, ligarVoltaDoContexto } from './contexto_gl';
 import { OTIM } from './otim';
 import { alivioNevoa } from './nevoa_perto';
+import type { CameraVista } from './camera_vista';
+import { VEU } from './sim/camera_proxima';
 import { criarOrdemOpacos } from './ordem_opacos';
 import { FORCA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, pedeFxaa } from './nitidez';
 
@@ -42,6 +44,9 @@ export interface QuadroEstilo {
   fechado: number;
   /** Quanto a pinça aproximou (0 na partida, 1 na mínima): alivia a bruma e firma o piso da névoa baixa (`nevoa_perto.ts`). */
   aproximacao: number;
+  /** CÂMERA PRÓXIMA: a profundidade em que o véu fecha o mundo (infinita: sem véu) e a cor dele, a do horizonte. */
+  fimDoVeu: number;
+  veu: THREE.Color;
 }
 
 /**
@@ -59,9 +64,13 @@ export interface GanchoEstiloImagem {
   depoisDaCena(camera: THREE.Camera): void;
 }
 
+/** O véu fora do alcance de qualquer pixel: a cor passa inteira. */
+const SEM_VEU = [1e6, 2e6] as const;
+
 /**
- * GLSL comum aos dois passes do estilo (E2): câmera ortográfica para
- * reconstruir o ponto do mundo pela profundidade, e ruído de valor.
+ * GLSL comum aos dois passes do estilo (E2): a câmera (ortográfica, ou em
+ * perspectiva com `uPersp`) para reconstruir o ponto do mundo pela
+ * profundidade, e ruído de valor. Na ortográfica as contas são as de sempre.
  */
 const GLSL_ATMOSFERA = `
   uniform vec3 uCamPos;
@@ -72,12 +81,24 @@ const GLSL_ATMOSFERA = `
   uniform float uFoco;
   uniform float uTempo;
   uniform float uTilt;
+  uniform float uPersp;
+  uniform float uOlho;
 
   ${glslRuido('estiloRuido', 'estiloHash')}
-  // Ponto do mundo visto no pixel uv à profundidade prof (câmera ortográfica).
+  // Direção da vista no pixel, com 1 de avanço na profundidade (uOlho: onde a tela mede uMeiaTela).
+  vec3 raioVista(vec2 uv) {
+    if (uPersp < 0.5) return uCamDir;
+    vec2 ndc = uv * 2.0 - 1.0;
+    return uCamDir + (uCamDireita * (ndc.x * uMeiaTela.x) + uCamCima * (ndc.y * uMeiaTela.y)) / uOlho;
+  }
+  // Ponto do mundo visto no pixel uv à profundidade prof.
   vec3 pontoMundo(vec2 uv, float prof) {
     vec2 ndc = uv * 2.0 - 1.0;
+    if (uPersp > 0.5) return uCamPos + raioVista(uv) * prof;
     return uCamPos + uCamDireita * (ndc.x * uMeiaTela.x) + uCamCima * (ndc.y * uMeiaTela.y) + uCamDir * prof;
+  }
+  float profLinear(float d, float perto, float longe) {
+    return uPersp > 0.5 ? perto * longe / (longe - d * (longe - perto)) : perto + d * (longe - perto);
   }
 `;
 
@@ -139,15 +160,16 @@ const FRAG_MEIO = `
       saida.rgb = centro * 0.1 + anel * 0.1;
     }
     if (uFeixesAtivo > 0.5) {
-      float prof = min(uNear + texture2D(tDepth, vUv).x * (uFar - uNear), uFoco + 40.0);
+      float prof = min(profLinear(texture2D(tDepth, vUv).x, uNear, uFar), uFoco + 40.0);
       // Um pouco acima da superfície, na direção do sol: sem acne de sombra.
       vec3 p = pontoMundo(vUv, prof) + uSolDir * 0.3;
-      float trecho = min(prof - uNear, uFeixesAltura / max(0.2, -uCamDir.y));
+      vec3 rv = raioVista(vUv);
+      float trecho = min(prof - uNear, uFeixesAltura / max(0.2, -rv.y));
       float tremor = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       // D-L9: 4 passos de marcha (eram 8); o tremor por pixel cobre o vão.
       float ar = 0.0;
       for (int k = 0; k < 4; k++) {
-        ar += aceso(p - uCamDir * (trecho * (float(k) + tremor) / 4.0));
+        ar += aceso(p - rv * (trecho * (float(k) + tremor) / 4.0));
       }
       saida.a = ar / 4.0;
     }
@@ -277,6 +299,10 @@ export class Pipeline {
       uNevoaVar: { value: 0.5 },
       uNevoaEscala: { value: 0.07 },
       uTilt: { value: 0 },
+      uPersp: { value: 0 },
+      uOlho: { value: 60 },
+      uVeu: { value: new THREE.Vector2(...SEM_VEU) },
+      uVeuCor: { value: new THREE.Color() },
       uTiltIni: { value: 3 },
       uTiltFim: { value: 9 },
       uTiltRaio: { value: 3 },
@@ -331,6 +357,8 @@ export class Pipeline {
         uniform float uNevoaEscala;
         uniform float uTiltIni;
         uniform float uTiltFim;
+        uniform vec2 uVeu;
+        uniform vec3 uVeuCor;
         varying vec2 vUv;
         ${GLSL_ATMOSFERA}
 
@@ -338,7 +366,7 @@ export class Pipeline {
           return texture2D(tDepth, uv).x;
         }
         float lin(float d) {
-          return uNear + d * (uFar - uNear);
+          return profLinear(d, uNear, uFar);
         }
         vec3 lin2srgb(vec3 c) {
           return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
@@ -401,7 +429,7 @@ ${GLSL_NITIDEZ}
           if (uNevoaForca > 0.0 && dCru < 0.9999) {
             vec3 pm = pontoMundo(vUv, prof);
             // O seno da partida é o piso: a câmera deitada da pinça não engrossa a névoa.
-            float dentro = max(0.0, uNevoaTopo - pm.y) / max(uNevoaPiso, -uCamDir.y);
+            float dentro = max(0.0, uNevoaTopo - pm.y) / max(uNevoaPiso, -raioVista(vUv).y);
             // Acima do topo da névoa ela é zero e o mix não muda nada: o ruído
             // (o trecho caro) só roda onde há névoa de fato.
             if (dentro > 0.0) {
@@ -412,6 +440,8 @@ ${GLSL_NITIDEZ}
               col = mix(col, uNevoaCor, nevoa * mancha * uNevoaForca);
             }
           }
+          // CÂMERA PRÓXIMA: o véu fecha tudo antes da borda do mundo carregado.
+          col = mix(col, uVeuCor, smoothstep(uVeu.x, uVeu.y, prof));
           vec2 p = (vUv - 0.5) * vec2(uAspecto, 1.0);
           float lado = smoothstep(-0.25, 0.85, dot(p, uLadoDir));
           col += uLadoCor * lado * lado * uLadoForca;
@@ -659,6 +689,16 @@ ${GLSL_NITIDEZ}
       (cam.top - cam.bottom) / (2 * cam.zoom)
     );
     u.uFoco.value = q.distanciaFoco;
+    u.uNear.value = cam.near;
+    u.uFar.value = cam.far;
+    const olho = (cam as CameraVista).olho ?? Infinity;
+    const perspectiva = Number.isFinite(olho);
+    u.uPersp.value = perspectiva ? 1 : 0;
+    u.uOlho.value = perspectiva ? olho : q.distanciaFoco;
+    const veu = u.uVeu.value as THREE.Vector2;
+    if (Number.isFinite(q.fimDoVeu)) veu.set(q.fimDoVeu - VEU, q.fimDoVeu);
+    else veu.set(...SEM_VEU);
+    (u.uVeuCor.value as THREE.Color).copy(q.veu);
     u.uTempo.value = q.tempo;
 
     // Feixes: o ar aceso pelo mapa de sombra do sol e pelas nuvens.
