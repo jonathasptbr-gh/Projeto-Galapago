@@ -13,16 +13,16 @@
  * Custo: a textura só é repintada quando a lista muda (marca nova ou que sai),
  * quando a área anda, e a cada `CADENCIA_DESBOTA` s enquanto houver marcas
  * (o desbotar). Cada repintura é um quad por marca (no máximo `max` da regra)
- * num alvo de 2 MB (8 deitada); nenhum upload da CPU.
+ * num alvo de 2 MB (8 na tela larga); nenhum upload da CPU.
  */
 
 import * as THREE from 'three';
 import type { Pegada } from './sim/pegadas';
 import { VISTA_LARGA } from './sim/vista_larga';
 
-/** Lado da área pintada, em unidades de mundo; com a tela deitada, o dobro (a mesma finura). */
+/** Lado da área pintada, em unidades de mundo; na tela larga, o dobro (a mesma finura). */
 const AREA = 24;
-/** Texels por lado da textura (deitada, o dobro). */
+/** Texels por lado da textura (na tela larga, o dobro). */
 const TAM_TEX = 1024;
 /** Repinta o desbotar a cada tanto (s reais). */
 const CADENCIA_DESBOTA = 0.5;

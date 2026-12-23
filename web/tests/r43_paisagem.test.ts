@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import perigoJson from '../../dados/perigo.json';
 import {
-  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, alturaMaximaDaTela, limitesDaVista, margemDaVista, vistaAMais,
+  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, escalaDaTela, limitesDaVista, margemDaVista, vistaAMais,
 } from '../src/controls';
+import { ALTURA_ABAIXO, ALTURA_ACIMA, FAIXAS_SOMBRA, caixaDaSombra } from '../src/caixa_sombra';
 import { FrenteDaCorrida } from '../src/sim/camera3d';
 import { Cacadores, type ConsultasCacador, type DefsCacadores, type JogadorCacador } from '../src/sim/cacadores';
 import { BarraGiro, DedosNoGiro, DoisDedos } from '../src/sim/dois_dedos';
@@ -13,32 +14,60 @@ import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from '../src/sim/vista_larga';
 
 const DEITADAS: Array<[number, number]> = [[640, 320], [780, 360], [844, 340], [915, 412]];
 
+/** Os 5 pontos da faixa da pinça, da mínima à de partida. */
+const PINCA = [0, 0.25, 0.5, 0.75, 1].map((t) => ALTURA_CAMERA_MIN + t * (ALTURA_CAMERA_MAX - ALTURA_CAMERA_MIN));
+
+/** Um metro do lobo na tela: px de lado, em pé (y) e no chão para a frente, e onde os pés dele ficam abaixo do meio (fração da meia tela). */
+function loboNaTela(rig: CameraRig, w: number, h: number): { lado: number; alto: number; fundo: number; pes: number } {
+  rig.focusOn(3, 1, -2);
+  rig.camera.updateMatrixWorld();
+  const px = (dx: number, dy: number, dz: number): [number, number] => {
+    const p = rig.focus.clone();
+    p.x += dx; p.y += dy; p.z += dz;
+    p.project(rig.camera);
+    return [(p.x * w) / 2, (p.y * h) / 2];
+  };
+  const o = px(0, 0, 0);
+  return { lado: px(1, 0, 0)[0] - o[0], alto: px(0, 1, 0)[1] - o[1], fundo: px(0, 0, -1)[1] - o[1], pes: o[1] / (h / 2) };
+}
+
 describe('R43: o zoom com a tela deitada', () => {
-  it('em pé e no computador, a vista mais afastada é a de sempre; no celular deitado, ela não fica miúda', () => {
-    for (const [w, h] of [[360, 640], [390, 844], [240, 420], [1280, 720], [1920, 1080]]) {
-      expect(alturaMaximaDaTela(w, h)).toBe(ALTURA_CAMERA_MAX);
+  it('o lobo tem o mesmo tamanho e a mesma inclinação em pé e deitado, em toda a pinça', () => {
+    for (const [w, h] of DEITADAS) for (const altura of PINCA) {
+      const emPe = new CameraRig(), deitado = new CameraRig();
+      emPe.setViewport(h, w);
+      deitado.setViewport(w, h);
+      for (const rig of [emPe, deitado]) rig.setHeight(altura);
+      expect(deitado.pitch).toBe(emPe.pitch);
+      const a = loboNaTela(emPe, h, w), b = loboNaTela(deitado, w, h);
+      for (const k of ['lado', 'alto', 'fundo', 'pes'] as const) expect(b[k], `${w}x${h} altura ${altura} ${k}`).toBeCloseTo(a[k], 6);
+      expect(a.lado).toBeCloseTo(w / altura, 6);
     }
-    for (const [w, h] of DEITADAS) {
-      const max = alturaMaximaDaTela(w, h);
-      expect(h / max).toBeGreaterThanOrEqual(27.9);
-      expect(max).toBeGreaterThan(ALTURA_CAMERA_MIN + 2); // sobra pinça
-    }
-    expect(alturaMaximaDaTela(600, 200)).toBeGreaterThan(ALTURA_CAMERA_MIN);
   });
-  it('girar guarda o ponto da pinça, e desgirar devolve o zoom de antes', () => {
-    for (const altura of [ALTURA_CAMERA_MIN, 9, 14, ALTURA_CAMERA_MAX]) {
+  it('sem tocar na pinça, as duas telas partem do mesmo zoom', () => {
+    const emPe = new CameraRig(), deitado = new CameraRig();
+    emPe.setViewport(360, 780);
+    deitado.setViewport(780, 360);
+    expect(deitado.height).toBe(emPe.height);
+    expect(loboNaTela(deitado, 780, 360).lado).toBeCloseTo(loboNaTela(emPe, 360, 780).lado, 6);
+  });
+  it('girar no meio do jogo não mexe no tamanho nem na inclinação, mesmo se as barras do navegador mudam a tela', () => {
+    for (const altura of PINCA) {
       const rig = new CameraRig();
-      rig.setViewport(360, 780);
+      rig.setViewport(360, 660);
       rig.setHeight(altura);
-      const pitch = rig.pitch;
-      rig.setViewport(780, 360);
-      expect(rig.height).toBeLessThanOrEqual(rig.alturaMax);
-      if (altura === ALTURA_CAMERA_MAX) expect(rig.height).toBeCloseTo(rig.alturaMax, 9);
-      if (altura === ALTURA_CAMERA_MIN) expect(rig.height).toBeCloseTo(ALTURA_CAMERA_MIN, 9);
-      rig.setViewport(360, 780);
-      expect(rig.height).toBeCloseTo(altura, 9);
-      expect(rig.pitch).toBeCloseTo(pitch, 9);
+      const pitch = rig.pitch, antes = loboNaTela(rig, 360, 660);
+      rig.setViewport(780, 300);
+      expect(loboNaTela(rig, 780, 300).lado).toBeCloseTo(antes.lado, 6);
+      expect(rig.pitch).toBe(pitch);
+      rig.setViewport(360, 660);
+      expect(loboNaTela(rig, 360, 660)).toEqual(antes);
+      expect(rig.height).toBe(altura);
     }
+  });
+  it('em pé e no computador a tela mostra a altura da pinça; deitado, menos', () => {
+    for (const [w, h] of [[360, 640], [390, 844], [240, 420], [600, 600], [1280, 720], [1920, 1080], [2560, 1080]]) expect(escalaDaTela(w, h)).toBe(1);
+    for (const [w, h] of DEITADAS) expect(escalaDaTela(w, h)).toBeCloseTo(h / w, 9);
   });
 });
 
@@ -47,19 +76,22 @@ describe('R43: a tela deitada mostra mais dos lados', () => {
     for (const [w, h] of DEITADAS) {
       const rig = new CameraRig();
       rig.setViewport(w, h);
-      for (let altura = ALTURA_CAMERA_MIN; altura <= rig.alturaMax; altura += 1) {
+      for (let altura = ALTURA_CAMERA_MIN; altura <= ALTURA_CAMERA_MAX; altura += 1) {
         rig.setHeight(altura);
         for (let g = 0; g < 360; g += 45) {
           const f = new FrenteDaCorrida();
           const a = (g * Math.PI) / 180;
           for (let i = 0; i < 60; i++) f.rumo({ dx: 9 * Math.cos(a), dz: 9 * Math.sin(a), arco: 9, total: 9 }, altura, 0.05);
           rig.yaw = 0.7;
-          const foco = f.foco({ altura, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch });
+          const foco = f.foco(rig.vistaDaFrente());
           rig.focusOn(foco.x, 0, foco.z);
+          // O adianto já para antes do limite: quem segura a vista na borda é o tranco, não o caminho (na tela de 340, as patas pedem uns cm).
+          const antes = rig.focus.clone();
           rig.manterNaVista(0, 0, 0);
+          expect(rig.focus.distanceTo(antes), `${w}x${h} altura ${altura} rumo ${g}`).toBeLessThan(h < 350 ? 0.1 : 1e-6);
           rig.camera.updateMatrixWorld();
           const p = rig.focus.clone().set(0, 0, 0).project(rig.camera);
-          const lim = limitesDaVista(altura, rig.aspect);
+          const lim = limitesDaVista(rig.alturaNaTela, rig.aspect);
           expect(Math.abs(p.x)).toBeLessThanOrEqual(lim.x + 1e-6);
           expect(p.y).toBeGreaterThanOrEqual(-lim.baixo - 1e-6);
           expect(p.y).toBeLessThanOrEqual(lim.cima + 1e-6);
@@ -68,18 +100,18 @@ describe('R43: a tela deitada mostra mais dos lados', () => {
     }
   });
   it('a distância a mais é 0 em pé e cobre o canto da tela deitada a partir dela, em todo zoom', () => {
-    expect(vistaAMais(390 / 844, ALTURA_CAMERA_MAX)).toBe(0);
-    expect(vistaAMais(1, ALTURA_CAMERA_MAX)).toBe(0);
+    expect(vistaAMais(390 / 844, 1)).toBe(0);
+    expect(vistaAMais(1, 1)).toBe(0);
     const VISTA_EM_PE = DEFS_MICRO.populacao.vista_m;
-    for (const [w, h] of DEITADAS) {
+    for (const [w, h] of [...DEITADAS, [1280, 720]]) {
       const rig = new CameraRig();
       rig.setViewport(w, h);
-      const alcance = VISTA_EM_PE + vistaAMais(rig.aspect, rig.alturaMax);
-      for (let altura = ALTURA_CAMERA_MIN; altura <= rig.alturaMax; altura += 0.5) {
+      const alcance = VISTA_EM_PE + vistaAMais(rig.aspect, rig.escala);
+      for (let altura = ALTURA_CAMERA_MIN; altura <= ALTURA_CAMERA_MAX; altura += 0.5) {
         rig.setHeight(altura);
         const f = new FrenteDaCorrida();
         for (let i = 0; i < 60; i++) f.rumo({ dx: 9, dz: 0, arco: 9, total: 9 }, altura, 0.05);
-        const foco = f.foco({ altura, aspect: rig.aspect, yaw: 0, pitch: rig.pitch });
+        const foco = f.foco(rig.vistaDaFrente());
         rig.focusOn(foco.x, 0, foco.z);
         rig.camera.updateMatrixWorld();
         for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) {
@@ -89,11 +121,29 @@ describe('R43: a tela deitada mostra mais dos lados', () => {
       }
     }
   });
-  it('a janela do mapa troca mais cedo que em pé, sem ir ao teto da margem à toa', () => {
+  it('no celular deitado nada muda de distância; no computador, sim', () => {
     for (const [w, h] of DEITADAS) {
-      const m = margemDaVista(w / h, alturaMaximaDaTela(w, h));
-      expect(m).toBeGreaterThanOrEqual(MARGEM_JANELA);
-      expect(m).toBeLessThanOrEqual(margemDaVista(w / h));
+      expect(vistaAMais(w / h, escalaDaTela(w, h))).toBe(0);
+      expect(margemDaVista(w / h, escalaDaTela(w, h))).toBe(MARGEM_JANELA);
+    }
+    expect(vistaAMais(1280 / 720, 1)).toBeGreaterThan(5);
+    expect(margemDaVista(1280 / 720)).toBeGreaterThan(MARGEM_JANELA);
+  });
+  it('a caixa da sombra cobre o que a tela deitada mostra e não pede mapa maior que em pé', () => {
+    for (const [w, h] of DEITADAS) for (const f of ['perto', 'longe'] as const) {
+      const d = caixaDaSombra(w / h, 4096, 16384, FAIXAS_SOMBRA[f], escalaDaTela(w, h)), p = caixaDaSombra(h / w, 4096, 16384, FAIXAS_SOMBRA[f]);
+      expect(d.mapaX * d.mapaY).toBeLessThanOrEqual(p.mapaX * p.mapaY);
+      const rig = new CameraRig();
+      rig.setViewport(w, h);
+      for (const altura of FAIXAS_SOMBRA[f]) {
+        rig.setHeight(altura);
+        rig.focusOn(0, 0, 0);
+        rig.camera.updateMatrixWorld();
+        for (const y of [ALTURA_ACIMA, -ALTURA_ABAIXO]) for (const [x, z] of [[0, 0], [w, 0], [0, h], [w, h]]) {
+          const q = rig.screenToGround(x, z, { left: 0, top: 0, width: w, height: h } as DOMRect, y)!;
+          expect(Math.hypot(q.x - rig.centroTela.x, q.z - rig.centroTela.z)).toBeLessThanOrEqual(d.meiaX);
+        }
+      }
     }
   });
 });

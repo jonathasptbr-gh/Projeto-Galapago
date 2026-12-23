@@ -190,7 +190,10 @@ export interface CaminhoAFrente {
 
 /** A vista em que o foco vai se adiantar. */
 export interface VistaDaFrente {
+  /** Unidades de cima a baixo da tela. */
   altura: number;
+  /** Quanto o foco pode subir, se menos que `FRENTE_MAX.cima` (tela baixa). */
+  cima?: number;
   aspect: number;
   yaw: number;
   pitch: number;
@@ -302,7 +305,7 @@ export class FrenteDaCorrida {
     const meia = v.altura / 2;
     const lado = (this.rx * cos - this.rz * sen) * FRENTE_MAX.lado * meia * v.aspect;
     const alto = -this.rx * sen - this.rz * cos;
-    const frente = alto * (alto > 0 ? FRENTE_MAX.cima : FRENTE_MAX.baixo) * meia / Math.max(0.1, -Math.sin(v.pitch));
+    const frente = alto * (alto > 0 ? v.cima ?? FRENTE_MAX.cima : FRENTE_MAX.baixo) * meia / Math.max(0.1, -Math.sin(v.pitch));
     return { x: lado * cos - frente * sen, z: -lado * sen - frente * cos };
   }
 }

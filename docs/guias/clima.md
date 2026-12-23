@@ -126,7 +126,7 @@ Arquivos: `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_view.ts`
 - **Trava da pata:** do pouso até subir, a pata fica presa no ponto, e a perna dobra até ela. O ritmo do clipe está na [criatura](criatura.md#a-pata-não-desliza-no-apoio-l17b30).
 - **Onde marca:** onde a casca desenha lama, pelo splat e pela beira da malha do chunk (`lamaNoPonto`). Lama mais mole, marca mais funda.
 - **Quanto dura:** meia-vida em horas de jogo, muito mais curta na chuva, que apaga a trilha em cerca de um minuto real. Passando do teto, sai a mais velha. Números em `PADRAO_PEGADAS`.
-- **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal (deitada, área e textura dobram), repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
+- **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal (na tela larga do computador, área e textura dobram), repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
 - **Outra espécie:** precisa de um leitor dos ossos dela, como `patas_lobo.ts`, e dá ao `ToquePatas` a altura de apoio e o tamanho da pata. Modelo sem ossos usa a `Passada`, uma marcha sintética pela distância andada.
 
 **Conferir:** `tools/captura.sh --local --pegadas [--galope]` anda o modelo pela lama mais perto. `pegadas_toque.test.ts` monta o `Lobo.glb` no Node e confere uma marca por pata por ciclo.

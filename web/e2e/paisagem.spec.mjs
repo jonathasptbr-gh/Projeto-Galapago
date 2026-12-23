@@ -89,7 +89,7 @@ test('girar com o dedo desenhando: o caminho segue sem salto, o zoom volta e nad
     const g = window.__GALAPAGO__, t = g.corpo.traco;
     const f = t[t.length - 1];
     // Em metros do mundo: o giro pode trocar a janela.
-    ok({ fim: f ? { x: g.origem.x + f.x / 32, y: g.origem.y + f.y / 32 } : null, altura: g.rig.height, max: g.rig.alturaMax, perdido: g.pipeline.renderer.getContext().isContextLost(), mesma: window.__mesma === true });
+    ok({ fim: f ? { x: g.origem.x + f.x / 32, y: g.origem.y + f.y / 32 } : null, altura: g.rig.height, naTela: g.rig.alturaNaTela, inclina: g.rig.pitch, perdido: g.pipeline.renderer.getContext().isContextLost(), mesma: window.__mesma === true });
   }))));
   const andou = (a, b) => Math.hypot(b.fim.x - a.fim.x, b.fim.y - a.fim.y);
   await toque('touchStart', 120, 560);
@@ -97,18 +97,21 @@ test('girar com o dedo desenhando: o caminho segue sem salto, o zoom volta e nad
   await expect.poll(async () => (await ler()).fim !== null).toBe(true);
   const emPe = await ler();
   await page.setViewportSize({ width: 780, height: 360 });
-  await expect.poll(async () => (await ler()).max).toBeLessThan(14);
+  await expect.poll(async () => (await ler()).naTela).toBeLessThan(6);
   // O mesmo dedo, no lugar novo dele na tela girada: não anda nada.
   await toque('touchMove', 560, 192);
   const girou = await ler();
   expect(andou(emPe, girou)).toBeLessThan(0.3);
+  // O lobo do mesmo tamanho (px por unidade) e na mesma inclinação.
+  expect(360 / girou.naTela).toBeCloseTo(780 / emPe.naTela, 6);
+  expect(girou.inclina).toBe(emPe.inclina);
   for (let k = 1; k <= 4; k++) await toque('touchMove', 560 + k * 10, 192);
   await expect.poll(async () => andou(girou, await ler()), { message: 'o traço continua com o dedo' }).toBeGreaterThan(0.8);
   await toque('touchEnd');
   expect((await ler()).fim).not.toBeNull();
   await page.setViewportSize({ width: 360, height: 780 });
   await expect.poll(async () => (await ler()).altura).toBeCloseTo(12, 6);
-  expect(await ler()).toMatchObject({ perdido: false, mesma: true, max: 18.75 });
+  expect(await ler()).toMatchObject({ perdido: false, mesma: true, naTela: 12 });
 });
 
 for (const aceita of [true, false]) test(`TELA no app instalado, num aparelho que ${aceita ? 'trava' : 'não trava'} a tela`, async ({ page }) => {

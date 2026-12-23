@@ -179,6 +179,8 @@ export class Pipeline {
   /** Perfil de qualidade (`qualidade.ts`): o que MÉDIA e BAIXA cortam. */
   private feixesLigados = true;
   private tiltLigado = true;
+  /** No celular deitado o desfoque de distância é o de em pé. */
+  celularDeitado = false;
   private fxaaLigado = true;
   private atmosfera: EstiloAtmosfera | null = null;
   /** As cores fixas do estilo e da atmosfera, já lineares (o quadro só copia e multiplica). */
@@ -684,7 +686,7 @@ ${GLSL_NITIDEZ}
     u.uNevoaPiso.value = alivio.piso;
     u.uNevoaForca.value = a.nevoaForca * q.nevoa;
 
-    const retrato = a.tiltRetrato + (1 - a.tiltRetrato) * THREE.MathUtils.smoothstep(aspecto, 0.85, 1.2);
+    const retrato = a.tiltRetrato + (1 - a.tiltRetrato) * (this.celularDeitado ? 0 : THREE.MathUtils.smoothstep(aspecto, 0.85, 1.2));
     u.uTilt.value = !this.tiltLigado ? 0 : a.tiltForca * retrato;
     u.uTiltIni.value = a.tiltInicio;
     u.uTiltFim.value = Math.max(a.tiltFim, a.tiltInicio + 0.5);

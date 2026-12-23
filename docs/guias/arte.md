@@ -50,7 +50,7 @@ O passe em meia resolução e o passe final são de [`render.ts`](../../web/src/
 - **São tempero, não base** (`feixesDoHorario`): fracos com sol alto, fortes na hora dourada, amarelados de manhã e avermelhados à tarde. O luar dá um resto. Céu fechado, chuva, neve e noite apagam (`forcaFeixes`).
 - **Na superfície:** folha, arbusto e grama acesos sob o feixe clareiam na proporção da própria cor; a sombra fica como está.
 - **Névoa baixa:** uma camada até perto da altura do foco, mais densa nos vales, com manchas lentas. Cheia na hora dourada, rala com sol alto e à noite. A neblina do clima a engrossa. De perto ela [alivia](render.md#névoa-de-perto).
-- **Tilt-shift:** desfoca o que está longe do foco em profundidade, mais fraco em retrato.
+- **Tilt-shift:** desfoca o que está longe do foco em profundidade, mais fraco no celular, em pé ou deitado.
 
 **Armadilhas:**
 

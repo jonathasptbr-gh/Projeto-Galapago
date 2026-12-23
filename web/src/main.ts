@@ -3410,7 +3410,7 @@ function criarCoordenador(
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
     corpoAnterior: () => posAnterior,
-    margem: () => margemDaVista(rig.aspect, rig.alturaMax),
+    margem: () => margemDaVista(rig.aspect, rig.escala),
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
     // Registro detalhado: as etapas da troca e do preparo no quadro corrente.
@@ -3854,7 +3854,8 @@ function resize(): void {
   telaLarga = window.innerWidth;
   telaAlta = window.innerHeight;
   rig.setViewport(window.innerWidth, window.innerHeight);
-  VISTA_LARGA.aMais = vistaAMais(rig.aspect, rig.alturaMax);
+  VISTA_LARGA.aMais = vistaAMais(rig.aspect, rig.escala);
+  pipeline.celularDeitado = rig.escala < 1;
   // 720p no lado menor: a janela (PC) ou o giro do aparelho mudam o `dpr`.
   pipeline.dpr = dprDoPerfil();
   pipeline.resize(window.innerWidth, window.innerHeight);
@@ -3886,7 +3887,7 @@ function ajustarCaixaSombra(): boolean {
   const sombra = world?.sun.shadow;
   if (!sombra) return false;
   return aplicarCaixaSombra(sombra, rig.aspect, PERFIS[qualidade].sombraMapa, OTIM.caixaSombraPelaTela,
-    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[faixaSombra], [FAIXAS_SOMBRA[outraFaixa(faixaSombra)]]);
+    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[faixaSombra], [FAIXAS_SOMBRA[outraFaixa(faixaSombra)]], rig.escala);
 }
 
 function outraFaixa(f: FaixaSombra): FaixaSombra {
@@ -3902,10 +3903,8 @@ function outraFaixa(f: FaixaSombra): FaixaSombra {
 function alocarOutraFaixa(): void {
   const sol = world?.sun;
   if (!sol || !OTIM.caixaSombraPelaTela) return;
-  // Deitado, a vista nem chega à faixa de longe.
-  if (outraFaixa(faixaSombra) === 'longe' && rig.alturaMax < FAIXAS_SOMBRA.longe[0]) return;
   if (!faltaMapaDaFaixa(sol.shadow, rig.aspect, PERFIS[qualidade].sombraMapa,
-    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[outraFaixa(faixaSombra)])) return;
+    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[outraFaixa(faixaSombra)], rig.escala)) return;
   const atual = faixaSombra;
   faixaSombra = outraFaixa(atual);
   if (ajustarCaixaSombra()) alocarMapaDaSombra(sol);
@@ -4050,7 +4049,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   }
   // R24: perto, a vista vai para o lado do caminho; do meio da pinça para perto, só ela.
   const perto = pertoAgora();
-  const vista = { altura: rig.height, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch };
+  const vista = rig.vistaDaFrente();
   const junto = frenteDaCorrida.junto(dtReal, vista);
   if (!pausa) frenteDaCorrida.rumo(aFrente, rig.height, dtReal);
   if (perto > 0) {
@@ -5243,7 +5242,6 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
 
 async function boot(): Promise<void> {
   resize();
-  faixaSombra = faixaDaSombra(rig.height, faixaSombra);
   ligarEntradas();
   ligarTelaGira(document.getElementById('telaGira') as HTMLButtonElement | null, document.getElementById('telaGiraDica'));
   criarPainelDebug();
