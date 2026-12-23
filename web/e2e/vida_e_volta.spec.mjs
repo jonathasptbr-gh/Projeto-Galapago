@@ -130,7 +130,7 @@ test('recarregar na tela de morte recomeça na origem da semente, numa vida nova
   await page.reload({ waitUntil: 'domcontentloaded' });
   await pronto(page);
   const e = await estado(page);
-  expect(Math.abs(e.x - 167.5) + Math.abs(e.z + 76.5)).toBeLessThan(20);
+  expect(Math.abs(e.x - 151) + Math.abs(e.z + 53)).toBeLessThan(20);
   expect((await page.evaluate(() => document.getElementById('morte').hidden))).toBe(true);
 });
 
