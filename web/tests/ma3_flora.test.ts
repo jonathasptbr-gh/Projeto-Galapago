@@ -7,7 +7,7 @@ import { MONTANHA, LINHA_ARVORE_MONTANHA, primeiraMontanha, somaDaMontanha } fro
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
-import { biomaDaMoita, chanceDeArvore, folhaLargaNoAlto, moitaNoAlto, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
+import { biomaDaArvore, biomaDaMoita, chanceDeArvore, folhaLargaNoAlto, moitaNoAlto, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { URZE, malhaUrze, malhasDeUrze, urzeDaCelula } from '../src/sim/urze';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
@@ -78,6 +78,25 @@ describe('MA3: os andares da montanha', () => {
     expect(tortaPeloVento(m.x, m.z, 42)).toBeNull();
     expect(biomaDaMoita('planicie', m.x, m.z, 42)).toBe('planicie');
     for (let i = 0; i < 2000; i++) expect(urzeDaCelula(i % 50, Math.floor(i / 50), 'montanha', 42)).toBeNull();
+  });
+
+  it('o bioma das plantas vira o da serra só do meio da encosta para cima', () => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(42);
+    let baixo = 0, alto = 0;
+    for (let q = 0; q < 330; q += 3) for (const e of [1, -1]) {
+      const x = m.x + e * q, h = somaDaMontanha(x, m.z, 42);
+      if (h < 15) { baixo++; expect([biomaDaArvore('floresta', x, m.z, 42), biomaDaMoita('floresta', x, m.z, 42)]).toEqual(['floresta', 'floresta']); }
+      if (h > 40) { alto++; expect([biomaDaArvore('floresta', x, m.z, 42), biomaDaMoita('floresta', x, m.z, 42)]).toEqual(['montanha', 'montanha']); }
+    }
+    expect(Math.min(baixo, alto)).toBeGreaterThan(5);
+  });
+
+  it('a touceira de urze é redonda e coberta de flor roxa', () => {
+    const { v, c } = malhaUrze(0), raio = Math.max(...v.filter((_, i) => i % 3 !== 1).map(Math.abs));
+    expect(raio).toBeLessThan(1);
+    const roxas = c.filter((h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return b > r && r > g + 30; });
+    expect(roxas.length / c.length).toBeGreaterThan(0.3);
   });
 
   it('com a opção da urze, ela nasce na serra de fora da montanha', () => {

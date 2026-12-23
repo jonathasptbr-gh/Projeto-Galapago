@@ -7,10 +7,11 @@ import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { coberturaDaMontanha, type CoberturaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
+import { ALCANCE_MARGEM, margemDaMontanha, pedrasNaMargem } from '../src/sim/mapa/margem_montanha';
 import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
-import { aguaFixaEm, baseJogo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
-import { travessiasDaMontanha, VAO_PASSO } from '../src/sim/mapa/travessias_montanha';
+import { aguaFixaEm, baseJogo, beiraDoAltoDoRelevo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { travessiasDaMontanha, travessiasNaArea, VAO_PASSO } from '../src/sim/mapa/travessias_montanha';
 
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
 
@@ -119,6 +120,40 @@ describe('MA3: a margem da água na montanha', () => {
     const naPedra = moitas.filter((p) => { const g = coberturaDaMontanha(p.x, p.z, s, chao).margem; return g && g.zona * g.pedra > 0.8; });
     expect(naPedra.length / moitas.length).toBeLessThan(0.1);
     for (const p of moitas) if (somaDaMontanha(p.x, p.z, s) > 90) expect(p.escala).toBeLessThan(1);
+  });
+
+  it('trocar de semente no meio não traz a beira da outra', () => {
+    MONTANHA.ligada = true;
+    const vazia = { zona: 0, dist: 0, forca: 0, pedra: 0, suave: 0, comum: 0 }, m = primeiraMontanha(42);
+    let mudou = 0;
+    for (let q = 0; q < 40; q++) {
+      const x = Math.floor(m.x) + q * 7, z = Math.floor(m.z) - q * 5;
+      for (const s of [42, 7]) {
+        const dist = margemDaMontanha(x, z, s, 20, 5, 1, { ...vazia }).dist;
+        expect(dist).toBeCloseTo(beiraDoAltoDoRelevo(x, z, ALCANCE_MARGEM + 2, s).dist, 9);
+        if (s === 7 && dist !== beiraDoAltoDoRelevo(x, z, ALCANCE_MARGEM + 2, 42).dist) mudou++;
+      }
+    }
+    expect(mudou).toBeGreaterThan(3);
+  });
+
+  it('a corrente forte tem mais pedra grande; a entrada suave não tem nenhuma', () => {
+    const m = { zona: 1, dist: 1, forca: 0.2, pedra: 1, suave: 0, comum: 0 }, calma = pedrasNaMargem(m), forte = pedrasNaMargem({ ...m, forca: 1 });
+    expect(forte.grande).toBeGreaterThan(calma.grande * 1.5);
+    expect(forte.grande).toBeLessThan(0.6);
+    const suave = pedrasNaMargem({ ...m, pedra: 0, suave: 1 });
+    expect(suave.grande).toBe(0);
+    expect(suave.media + suave.miuda).toBeLessThan((calma.media + calma.miuda) / 2);
+  });
+
+  it('a travessia é a mesma em qualquer janela que a toque, e só nelas', () => {
+    MONTANHA.ligada = true;
+    const todas = travessiasDaMontanha(42);
+    for (const t of todas) {
+      const { x, z } = t.pedras[0], i = Math.floor(x), k = Math.floor(z);
+      for (const [a, b] of [[0, 0], [5, 0], [0, 5], [-5, 0], [0, -5]]) expect(travessiasNaArea(i + a, k + b, i + a + 1, k + b + 1, 42)).toContainEqual(t);
+      for (const [a, b] of [[14, 0], [0, 14], [-14, 0], [0, -14]]) expect(travessiasNaArea(i + a, k + b, i + a + 1, k + b + 1, 42)).not.toContainEqual(t);
+    }
   });
 
   it('o seixo solto não toma a vaga da pedra na espuma', () => {
