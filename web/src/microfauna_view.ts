@@ -34,8 +34,7 @@ import type { V3 } from './sim/v3';
  * B51b: o anel na água saiu desta vista (era um quad claro que piscava por
  * cima de peixes que não se viam): a fuga, o arranque do peixe e o mergulho
  * do sapo viram **ondas da água** (`ondas`, epicentros isotrópicos), a
- * ondulação ANTIGA do próprio shader da lâmina (A5b), no rastro ANTIGO que o
- * B45c deixou como padrão. O peixe ganhou o tamanho real (22–30 cm), o
+ * ondulação do próprio shader da lâmina, no mesmo rastro dela. O peixe ganhou o tamanho real (22–30 cm), o
  * dorso escuro quase opaco, a sombra no leito e a cauda que ondula; o sapo
  * fica na lama aberta da margem (`sim.lamaDoSapo`).
  *

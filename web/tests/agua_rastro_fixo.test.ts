@@ -1,27 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { ESPUMA_BRANCA, materialAguaRasa } from '../src/agua_relevo_view';
-import { obstaculosDoModo, obstaculosNaAgua } from '../src/sim/agua_fluidez';
+import { obstaculosNaAgua, obstaculosNoCorte } from '../src/sim/agua_fluidez';
+import { LACO_OBSTACULOS, LACO_RASTRO } from '../src/agua_correnteza';
 import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
-/**
- * B45c: o RASTRO NA ÁGUA é o ANTIGO (o de antes do R8, 0.1.106), fixo e sem
- * botão; o R8 e o B45 saíram do shader e da CPU.
- */
+/** O rastro na água é um só, fixo: o que saiu (R8, B45, ANTIGO, CONTORNO) não volta ao shader. */
 function fragmento(): { f: string; u: Record<string, { value: unknown }> } {
   const shader = compilar(materialAguaRasa(), FONTE_MINIMO_AGUA);
   return { f: shader.fragmentShader, u: shader.uniforms };
 }
 
-describe('B45c — o rio de antes, fixo', () => {
-  it('só o ANTIGO: sem os ramos, as funções e os uniforms do R8/B45', () => {
+describe('o rastro na água, fixo', () => {
+  it('sem os ramos, as funções e os uniforms dos rastros que saíram', () => {
     const { f, u } = fragmento();
-    for (const fora of ['uAguaR8', 'uAguaCriaV', 'uAguaCriaFlu', 'rB45', 'aguaEsteiraV', 'aguaObstaculoB45', 'aguaFervuraB45', 'AGUA_R8_B45']) {
+    for (const fora of ['uAguaR8', 'uAguaCriaV', 'uAguaCriaFlu', 'rB45', 'aguaEsteiraV', 'aguaObstaculoB45', 'aguaFervuraB45', 'AGUA_R8_B45', 'ANTIGO', 'compRastro', 'abertura']) {
       expect(f).not.toContain(fora);
     }
     for (const fora of ['uAguaR8', 'uAguaCriaV', 'uAguaCriaV2', 'uAguaCriaFlu']) expect(u).not.toHaveProperty(fora);
   });
 
-  it('a espuma do ANTIGO: a cobertura da 0.1.106, mais branca, sem a curva nem o brilho do B45b', () => {
+  it('a cobertura da espuma: branca, sem a curva nem o brilho do B45b', () => {
     const { f } = fragmento();
     expect(f).toContain('aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));');
     expect(f).not.toContain('pow(1.0 - clamp(espumaFluxo');
@@ -31,29 +29,23 @@ describe('B45c — o rio de antes, fixo', () => {
     expect(ESPUMA_BRANCA).toBeLessThanOrEqual(1);
   });
 
-  it('o laço dos obstáculos e dos epicentros do ANTIGO é o da 0.1.106', () => {
+  it('os dois laços entram uma vez, e nenhum `smoothstep` tem a borda de cima menor que a de baixo (indefinido em GLSL)', () => {
     const { f } = fragmento();
-    // O círculo (x, z, raio) e o rastro A8c pela correnteza do fragmento.
-    expect(f).toContain('vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);');
-    expect(f).toContain('float compRastro = o.z * (1.5 + 4.0 * corre);');
-    // Os epicentros: deriva, abertura e espuma de antes.
-    expect(f).toContain('vec2 deriva = dirF * (vel * ');
-    expect(f).toContain('float espumaRastro = onda * (andou ? 0.48 : 0.55) * quebra;');
+    expect(f.split(LACO_OBSTACULOS)).toHaveLength(2);
+    expect(f.split(LACO_RASTRO)).toHaveLength(2);
+    expect(f).not.toMatch(/smoothstep\(0\.0, -/);
   });
 
-  it('a lista do padrão: quem toca a água pelo pé e a corta', () => {
+  it('a lista: quem a água corta, mesmo com a raiz em terra', () => {
     // Água só em x > 2: o tronco (raiz em 0, ponta em +X) toca pela cápsula, não pela raiz.
     const agua = (x: number): unknown => (x > 2 ? { nivel: 0 } : null);
     const tronco = { tipo: 'tronco_caido', malha: 'Troncos_caidos', giro: 0, x: 0, z: 0, escala: [1, 1, 1] };
     const so = obstaculosNaAgua([tronco], agua);
     expect(so).toHaveLength(1);
-    expect(so[0].foraDoAntigo).toBe(true);
-    expect(obstaculosDoModo(so)).toHaveLength(0);
-    expect(obstaculosDoModo(so, true)).toHaveLength(1);
+    expect(obstaculosNoCorte(so)).toHaveLength(1);
     const pedra = { tipo: 'rocha', x: 0, z: 0, escala: [0.5, 0.5, 0.5], y: -3 };
-    expect(obstaculosDoModo(obstaculosNaAgua([pedra], () => ({ nivel: 0 })))).toHaveLength(0);
-    // Na água de verdade, a mesma pedra entra nas duas.
+    expect(obstaculosNoCorte(obstaculosNaAgua([pedra], () => ({ nivel: 0 })))).toHaveLength(0);
     const meia = obstaculosNaAgua([{ ...pedra, y: -0.1 }], () => ({ nivel: 0 }));
-    for (const linha of [true, false]) expect(obstaculosDoModo(meia, linha)).toHaveLength(1);
+    expect(obstaculosNoCorte(meia)).toHaveLength(1);
   });
 });

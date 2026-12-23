@@ -56,9 +56,9 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([
-      'testeArvoreCaida', 'testeContornoLinha',
+      'testeArvoreCaida',
       'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor', 'testeAguaAcertos',
-      'testeEspumaCorrenteza', 'testeRastroV', 'testeBoiaReage', 'testePocaGrama', 'testeMontanha', 'testeUrze', 'testeChaoPedras', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
+      'testeBoiaReage', 'testePocaGrama', 'testeMontanha', 'testeUrze', 'testeChaoPedras', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
@@ -76,8 +76,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
 
   it('aplica URL e guardado nas chaves', () => {
     const antes = estadoDosTestes();
-    aplicarTestesIniciais('?contornoLinha=1', (k) => (k === 'galapago-teste-agua-acertos-cb5' ? '1' : null));
-    expect(estadoDosTestes()).toEqual({ ...antes, contornoLinha: true, aguaAcertos: true });
+    aplicarTestesIniciais('?pocaNaGrama=1', (k) => (k === 'galapago-teste-agua-acertos-cb5' ? '1' : null));
+    expect(estadoDosTestes()).toEqual({ ...antes, pocaNaGrama: true, aguaAcertos: true });
     // Sem nada, as chaves ficam no padrão do código.
     Object.assign(OTIM, OTIM_ANTES);
     aplicarTestesIniciais('', () => null);
@@ -98,9 +98,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // O main passa no ensaio um leitor que não devolve nada.
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toMatch(/if \(ENSAIO\) \{\s*aplicarTestesIniciais\('', \(\) => null\);\s*definirFatorChaoMata\(CONFIG_MAPA\.sub_bosque\);/);
-    expect(padrao.contornoLinha).toBe(false); // AG1b: desligado por padrão
     expect(padrao.aguaAcertos).toBe(false); // CB5: desligado até o operador aprovar
-    for (const p of ['espumaCorrenteza', 'rastroV', 'boiaReage', 'pocaNaGrama']) expect([p, padrao[p]]).toEqual([p, false]); // RT7: idem
+    for (const p of ['boiaReage', 'pocaNaGrama']) expect([p, padrao[p]]).toEqual([p, false]); // RT7: idem
   });
 
   it('os aposentados: a escolha guardada some, não muda nada, e o save e as escolhas vivas ficam', () => {
@@ -108,7 +107,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     const vivas = [CHAVE_VIDA, 'galapago-save-42', 'galapago-camera-auto', ...TESTES_LIGA_DESLIGA.map((t) => t.chave)];
     for (const c of vivas) guardado.set(c, 'x');
     const antes = { ...OTIM };
-    const url = '?nitidez=0&fxaaAlta=0&laminaMinima=0&cartaoAjustado=0&cartaoAjustadoCopas=1&ordemOpacos=0&mediump=0&subBosque=1&tetoSombra=8';
+    const url = '?nitidez=0&fxaaAlta=0&laminaMinima=0&cartaoAjustado=0&cartaoAjustadoCopas=1&ordemOpacos=0&mediump=0&subBosque=1&tetoSombra=8&contornoLinha=1&espumaCorrenteza=0&rastroV=0';
     aplicarTestesIniciais(url, (k) => guardado.get(k) ?? null);
     expect(OTIM).toEqual(antes);
     apagarChavesAposentadas((c) => guardado.delete(c));

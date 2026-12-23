@@ -10,7 +10,7 @@ export function obstaculoNaAgua(frag: string, seg: Seg, forca = 1, v = 0.7, pont
   const g = new Glsl(`${trecho(frag, '#include <common>', '#include <color_fragment>')}
     vec3 alvo(vec2 dirF, float rio, float vel) {
       float espumaFluxo = 0.0; vec2 aguaRastroInclinacao = vec2(0.0); float aguaRastroPresenca = 0.0;
-      ${frag.includes('float aguaQuebraGuardada') ? 'aguaQuebraGuardada = -1.0;' : ''}
+      aguaQuebraGuardada = -1.0;
       for (int k = 0; k < 1; k++) {
         ${trecho(frag, 'vec4 sgO = uAguaObstSeg[k];', 'aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo')}
       return vec3(espumaFluxo, aguaRastroInclinacao);

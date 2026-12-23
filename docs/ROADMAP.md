@@ -18,7 +18,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 5. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`.
 6. **ACERTOS DA ÁGUA:** (CB5) cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
 7. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
-8. **Retoques da água:** os 4 botões do RT7 e o CONTORNO, desligados ([guia](guias/agua.md#retoques-da-água)). Hoje o rastro da pedra estica em riscos; os novos corrigem. Aprovados, ficam fixos; os 2 da correnteza tiram o CONTORNO.
+8. **Retoques da água:** VITÓRIA-RÉGIA REAGE e POÇA NO GRAMADO, em TESTES DA VERSÃO, desligados ([guia](guias/agua.md#retoques-da-água)). Aprovados, ficam fixos.
 
 ## Bugs
 

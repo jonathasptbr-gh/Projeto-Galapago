@@ -20,7 +20,7 @@
  * A leitura do fim deixa a GPU vazia para o quadro seguinte.
  */
 import * as THREE from 'three';
-import { aguaTemObstaculo, configurarQualidadeAgua } from './agua_relevo_view';
+import { configurarQualidadeAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
@@ -44,7 +44,7 @@ export interface ContextoTesteGpu {
   perfil(): PerfilQualidade;
   /** O estilo do quadro refeito com o estado parado (`atualizarEstiloDoQuadro`). */
   prepararQuadro(): void;
-  /** Reenvia ao shader o rastro, os obstáculos e as poças com o estado parado: o formato e o conteúdo mudam com as opções da água. */
+  /** Reenvia as poças à textura que a grama lê, com o estado parado: o conteúdo muda com a POÇA NO GRAMADO. */
   reenviarAgua?(): void;
   invalidarSombra(motivo: string): void;
   /** Sem streaming pendente e com o lobo parado. */
@@ -91,7 +91,7 @@ const CHAVES_OTIM = [
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
-  'aguaPocasComRaio', 'aguaEspumaPedra', 'aguaRastroV', 'pocaNaGrama',
+  'aguaPocasComRaio', 'pocaNaGrama',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -213,14 +213,13 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     };
   };
   // Opção já ligada pelo jogador: a etapa a desliga, senão compararia o igual com o igual.
-  const correnteza = OTIM.aguaEspumaPedra || OTIM.aguaRastroV, pocaNaGrama = OTIM.pocaNaGrama;
+  const pocaNaGrama = OTIM.pocaNaGrama;
   // Só o que o perfil desenha (no MÉDIA e no BAIXA o reflexo já é o céu).
   const raio = p.reflexoAgua !== 'ceu';
   const vale: Record<string, boolean> = {
     'agua-sem-pocas': pocas,
     'agua-pocas-so-ceu': pocas && raio,
     'agua-reflexo-ceu': raio,
-    'agua-correnteza': aguaTemObstaculo(),
     'agua-poca-na-grama': pocas,
   };
   const todas: EtapaGpu[] = [
@@ -242,12 +241,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-reflexo-ceu',
       rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
-    },
-    {
-      // R20 e DS9, o fragmento da água: com = positivo é o que custam; sem = negativo é o que custam.
-      id: 'agua-correnteza',
-      rotulo: `água: ${correnteza ? 'sem' : 'com'} ESPUMA NA CORRENTEZA e V DO RASTRO`,
-      aplicar: trocarAgua({ aguaEspumaPedra: !correnteza, aguaRastroV: !correnteza }),
     },
     {
       // DS10, a leitura da poça no vértice da grama: com = positivo é o que custa; sem = negativo é o que custa.

@@ -77,9 +77,8 @@ describe('AC16 — chaves de medição da água', () => {
     expect(m.customProgramCacheKey()).not.toContain('ac16');
   });
 
-  it('no padrão, o fragmento resolvido tem os trechos de antes (o ANTIGO, o desfoque) e só a cáustica de textura', () => {
+  it('no padrão, o fragmento resolvido tem o desfoque e só a cáustica de textura', () => {
     const f = resolver(compilar(materialAguaRasa()).fragmentShader);
-    expect(f).toContain('// ANTIGO: o círculo (x, z, raio)');
     for (const fora of ['rB45', 'uAguaR8', 'aguaObstaculoB45', 'aguaEsteiraV', 'aguaFervuraB45', 'uAguaCriaV', 'AGUA_R8_B45']) expect(f).not.toContain(fora);
     expect(f).toContain('uniform sampler2D tAguaCaustica;');
     expect(f).toContain('float causticaRede = min(1.0, min(k1, k2) * 1.5);');
@@ -183,11 +182,8 @@ describe('AC16 — chaves de medição da água', () => {
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
     expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu', 'agua-poca-na-grama']);
     expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', 'agua-poca-na-grama']);
-    // Com pedra na água perto dela, a das opções da correnteza.
-    atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [{ x: 0, z: 0, raio: 0.3 }] });
-    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', 'agua-correnteza', 'agua-poca-na-grama']);
     // O jogo está parado no teste: a etapa troca a opção e reenvia o que ela lê, na ida e na volta; já ligada, ela a desliga.
-    for (const [id, chaves] of [['agua-correnteza', ['aguaEspumaPedra', 'aguaRastroV']], ['agua-poca-na-grama', ['pocaNaGrama']]] as const) {
+    for (const [id, chaves] of [['agua-poca-na-grama', ['pocaNaGrama']]] as const) {
       for (const ligada of [false, true]) {
         for (const c of chaves) OTIM[c] = ligada;
         const lidas: boolean[] = [];

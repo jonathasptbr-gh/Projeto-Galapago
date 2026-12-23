@@ -20,11 +20,7 @@ import { OTIM } from './otim';
 /** O estado das chaves na chave do programa ('' no padrão: a chave de hoje). `poca`: a lâmina das poças. */
 export function estadoChavesDaAgua(poca = false): string {
   const raio = !poca || OTIM.aguaPocasComRaio;
-  // AG1b: o contorno na linha d'água (desligado = a chave de hoje).
-  const linha = OTIM.aguaContornoLinha ? '|ag1b' : '';
-  // As opções da correnteza (sem nenhuma, a chave de hoje).
-  const corre = `${OTIM.aguaEspumaPedra ? '|espuma' : ''}${OTIM.aguaRastroV ? '|v' : ''}`;
-  return `${raio ? '' : '|ac16:p'}${linha}${corre}`;
+  return raio ? '' : '|ac16:p';
 }
 
 /** Os `#define` do estado atual, para o começo do fragmento (`poca`: a lâmina das poças e da cheia). */

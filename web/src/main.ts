@@ -33,15 +33,14 @@ import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
-  atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, obstaculosPelaSecao,
+  atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
-  velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
+import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
+  velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
-import { LIMIAR_AFUNDADO } from './sim/agua_rastro';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';
 import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -98,7 +97,7 @@ import {
 import { criarPegadasView, type PegadasView } from './pegadas_view';
 import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { VOLUME, lamaNoPonto } from './pegadas_lama';
-import { FOLGA_LAMINA, aguaSobeNaLama } from './sim/relevo';
+import { FOLGA_LAMINA, aguaSobeNaLama, lerVolume } from './sim/relevo';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
 import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
@@ -1037,11 +1036,7 @@ const testeGpu = new TesteGpuJogo({
   lobo: () => world?.wolf.root ?? null,
   perfil: () => PERFIS[qualidade],
   prepararQuadro: () => atualizarEstiloDoQuadro(),
-  reenviarAgua: () => {
-    if (!world) return;
-    atualizarFluidez(0, true);
-    levarPocaAGrama();
-  },
+  reenviarAgua: () => levarPocaAGrama(),
   invalidarSombra,
   estavel: () =>
     !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto' && !corpo?.emRota() && !corpo?.emInercia(),
@@ -1487,8 +1482,8 @@ function patasDoLobo(): number[] | undefined {
   return patasXZ;
 }
 /** N1: os obstáculos mais perto, refeitos só quando a lista, o ponto ou o perfil mudam. */
-const memoPerto = { lista: null as readonly ObstaculoAgua[] | null, x: Number.NaN, z: Number.NaN, n: -1, r: [] as ObstaculoAgua[] };
-function obstaculosDoQuadro(lista: ObstaculoAgua[], x: number, z: number, n: number): ObstaculoAgua[] {
+const memoPerto = { lista: null as readonly ObstaculoNoCorte[] | null, x: Number.NaN, z: Number.NaN, n: -1, r: [] as ObstaculoNoCorte[] };
+function obstaculosDoQuadro(lista: ObstaculoNoCorte[], x: number, z: number, n: number): ObstaculoNoCorte[] {
   const m = memoPerto;
   if (m.lista !== lista || m.x !== x || m.z !== z || m.n !== n) {
     m.r = obstaculosMaisPerto(lista, x, z, n);
@@ -1496,25 +1491,21 @@ function obstaculosDoQuadro(lista: ObstaculoAgua[], x: number, z: number, n: num
   }
   return m.r;
 }
+const VOLUME_LIDO = lerVolume(VOLUME);
 /** Quanto a lâmina d'água desenhada no ponto de mundo está acima do nível fixo dela. */
 function aguaDesenhadaSobe(x: number, z: number): number {
   const s = superficie?.amostrar(x, z);
-  return (agua?.sobeCheia ?? 0) + FOLGA_LAMINA + (s ? aguaSobeNaLama(s.umidade, s.neve, VOLUME) : 0);
+  return (agua?.sobeCheia ?? 0) + FOLGA_LAMINA + (s ? aguaSobeNaLama(s.umidade, s.neve, VOLUME_LIDO) : 0);
 }
-/**
- * B45c: a lista do RASTRO NA ÁGUA (o ANTIGO, a da 0.1.106), guardada por
- * lista e escolha para o memo de `obstaculosDoQuadro` (que compara a lista).
- */
-const memoModoObst = { lista: null as readonly ObstaculoAgua[] | null, linha: false, minima: 0, passo: 0, r: [] as ObstaculoAgua[] };
-function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoAgua[] {
-  // AG1b: a escolha CONTORNO NA LINHA D'ÁGUA e as da correnteza (desligadas: a lista de hoje).
-  const linha = obstaculosPelaSecao(), minima = OTIM.aguaEspumaPedra ? LIMIAR_AFUNDADO[0] : 0;
+/** Os obstáculos que a água corta agora, guardados para o memo de `obstaculosDoQuadro` (que compara a lista). */
+const memoNoCorte = { lista: null as readonly ObstaculoAgua[] | null, passo: 0, r: [] as ObstaculoNoCorte[] };
+function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoNoCorte[] {
   // O corte segue a água desenhada (a cheia, a casca de lama), que muda devagar: refeito 2 vezes por segundo.
   const passo = Math.floor(time * 2);
-  const m = memoModoObst;
-  if (m.lista !== lista || m.linha !== linha || m.minima !== minima || m.passo !== passo) {
-    m.r = obstaculosDoModo(lista, linha, minima, aguaDesenhadaSobe);
-    m.lista = lista; m.linha = linha; m.minima = minima; m.passo = passo;
+  const m = memoNoCorte;
+  if (m.lista !== lista || m.passo !== passo) {
+    m.r = obstaculosNoCorte(lista, aguaDesenhadaSobe);
+    m.lista = lista; m.passo = passo;
   }
   return m.r;
 }
@@ -1529,7 +1520,7 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   if (pausa) atrasoRastro += dt;
   const tempoRastro = time - atrasoRastro;
   let criatura: FluidezQuadro['criatura'] = null;
-  let obstaculos: ObstaculoAgua[] = [];
+  let obstaculos: ObstaculoNoCorte[] = [];
   let patas: number[] | undefined;
   if (corpo) {
     const { x, z } = paraCena(corpo.pos);
@@ -1564,13 +1555,9 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   if (!pausa) pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
-  // lista, como a ondulação ANTIGA do animal (no máximo 4, sobre o rastro mais velho dela).
+  // lista; o corte pelo perfil é de `rastroNaTela`, aos poucos.
   const ondasMicro = microfauna?.ondas(time) ?? [];
-  const doRastro = adiarEpicentros(historicoAgua.epicentros, atrasoRastro);
-  // O V DO RASTRO faz o próprio corte (`rastroNaTela`), aos poucos.
-  const epicentros = OTIM.aguaRastroV ? doRastro.concat(ondasMicro) : ondasMicro.length
-    ? doRastro.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
-    : doRastro;
+  const epicentros = adiarEpicentros(historicoAgua.epicentros, atrasoRastro).concat(ondasMicro);
   if (world?.grama) {
     const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, corpo: u.uBoiaCorpo.value as Float32Array };
     ondasDaBoia(OTIM.boiaReage ? epicentros : null, time, boia);
@@ -5277,7 +5264,7 @@ async function boot(): Promise<void> {
     rioPedra.textContent = rotuloRioPedra(o.corr?.v ?? 0, !!o.pedra);
   });
   // AG1b: as pedras por fundura (a seção na linha d'água menor que a pedra; a
-  // pedra inteira abaixo da água, sem contorno com a chave): o lobo ao lado, no raso.
+  // pedra inteira abaixo da água, sem marca): o lobo ao lado, no raso.
   for (const [id, fundura] of [['testePedraMeia', 'meia'], ['testePedraSubmersa', 'submersa']] as const) {
     const b = document.getElementById(id);
     b?.addEventListener('click', () => {

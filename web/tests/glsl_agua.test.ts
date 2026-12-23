@@ -1,9 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { BEIRA_VIVA_GLSL } from '../src/beira_viva_view';
-import { OTIM } from '../src/otim';
-import { contornoAntigoEm, type Capsula } from '../src/sim/agua_esteira';
-import { MAX_EPICENTROS_AGUA, RASTRO_ARRASTO, pesoTangenciaRastro, velocidadeOndaRastro, vidaRastro } from '../src/sim/agua_fluidez';
+import { MAX_EPICENTROS_AGUA, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO } from '../src/sim/agua_fluidez';
 import { beiraAnda, beiraHash, beiraRuido, deslocamentoDaBeira, formaMicro, ondulacaoEm } from '../src/sim/beira_viva';
 import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 import { Glsl, conferir, grade, trecho } from './apoio/glsl';
@@ -48,74 +46,28 @@ describe('beira viva: a margem que anda', () => {
   });
 });
 
-describe('o rastro do lobo na água', () => {
-  // O laço dos epicentros, até a crista: a vida, a velocidade da onda e o peso da tangência.
+describe('o anel da ação na água (mergulho, pouso, peixe)', () => {
   const frag = daAgua();
-  const g = agua(frag, `vec3 alvo(vec2 dirF, float vel) {
-    vec3 saida = vec3(-1.0);
-    for (int k = 0; k < 1; k++) {
-      ${trecho(frag, 'vec4 e = uAguaEpicentros[k];', 'if (idade < 0.0')}
-      saida.x = vidaMax;
-      ${trecho(frag, 'if (idade < 0.0', 'float g1 =')}
-      saida = vec3(vidaMax, c, angular);
-    }
-    return saida;
-  }`).por({ uAguaTempo: 0 });
+  const g = agua(frag, `float alvo(vec2 dirF, float vel) {
+    float espumaFluxo = 0.0; vec2 aguaRastroInclinacao = vec2(0.0); float aguaRastroPresenca = 0.0; aguaQuebraGuardada = -1.0;
+    ${trecho(frag, '{\n        // x: a distância à linha do braço', 'if (uAguaCriatura.z > 0.0)')}
+    return aguaRastroPresenca;
+  }`).por({ uAguaTempo: 3, uAguaEpicentrosN: 1, uAguaBracosCaixa: [0, 0, -1] });
   const zeros = (n: number): number[] => Array(n).fill(0);
-  const alvo = (o: { em: [number, number]; idade: number; v: number; vel?: number }): number[] =>
-    g.por({
-      vAguaXZ: [o.em[0] + 2, o.em[1] - 1], uAguaEpicentros: [2, -1, -o.idade, 1, ...zeros((MAX_EPICENTROS_AGUA - 1) * 4)],
-      uAguaEpicentrosDir: [0, o.v, ...zeros((MAX_EPICENTROS_AGUA - 1) * 2)],
-    }).funcao<number[]>('alvo')([1, 0], o.vel ?? 0);
+  const onda = (x: number, idade: number, vel = 0): number => g.por({
+    vAguaXZ: [x + 2, -1], uAguaEpicentros: [2, -1, 2, -1, ...zeros((MAX_EPICENTROS_AGUA - 1) * 4)],
+    uAguaEpicentrosDir: [-1, idade, ...zeros((MAX_EPICENTROS_AGUA - 1) * 2)],
+  }).funcao<number>('alvo')([1, 0], vel);
 
-  it('a vida encurta com a correnteza', () => {
-    conferir([0, 0.3, 1, 2.5, 6].map((v) => [v] as [number]), (vel) => alvo({ em: [0, 0], idade: 0.1, v: 1, vel })[0], vidaRastro, 1e-6);
-  });
-
-  it('a onda corre com o animal, até o teto, e só a tangente à passada fica forte; parada, é um anel', () => {
-    // Na crista (raio 0,22 + c·idade), em vários ângulos com a passada (+z), com a deriva da água.
-    const cosseno = [-1, -0.4, 0, 0.2, 0.38, 0.6, 1];
-    const casos = grade(cosseno, [0, 0.1, 0.15, 0.4, 1, 1.7, 1.8, 4], [0, 0.05, 0.22, 0.9], [0, 0.8]);
-    const naCrista = (cos: number, v: number, idade: number, vel: number): number[] => {
-      const raio = 0.22 + velocidadeOndaRastro(v) * idade;
-      return alvo({ em: [raio * Math.sqrt(1 - cos * cos) + vel * RASTRO_ARRASTO * idade, raio * cos], idade, v, vel });
-    };
-    conferir(casos, (...a) => naCrista(...a).slice(1), (cos, v, idade) => [velocidadeOndaRastro(v), pesoTangenciaRastro(cos, v, idade)], 1e-5);
-  });
-});
-
-describe('contorno do objeto na linha d’água (o laço do CONTORNO NA LINHA D’ÁGUA)', () => {
-  afterEach(() => { OTIM.aguaContornoLinha = false; });
-
-  it('a distância à casca, a linha de contato e o teto do anel, na cápsula e no círculo', () => {
-    OTIM.aguaContornoLinha = true;
-    const frag = daAgua();
-    const g = agua(frag, `vec3 alvo(vec2 dirF, float rio, float vel) {
-      for (int k = 0; k < 1; k++) {
-        ${trecho(frag, 'vec4 sgO = uAguaObstSeg[k];', '// Almofada rio acima')}
-        return vec3(d0, contato, aneis);
+  it('abre a RASTRO_ONDA_MAX, vai com a corrente e morre com a idade', () => {
+    for (const idade of [0.2, 0.8, 1.5]) for (const vel of [0, 0.5]) {
+      const raio = 0.18 + RASTRO_ONDA_MAX * idade, centro = vel * RASTRO_ARRASTO * idade;
+      const vida = 1 - (idade * (1 + RASTRO_VIDA_CORRENTE * vel)) / VIDA_EPICENTRO;
+      for (const lado of [1, -1]) {
+        expect(onda(centro + lado * raio, idade, vel)).toBeCloseTo(vida * vida / (1 + raio * 0.6), 5);
+        expect(onda(centro + lado * (raio + 0.5), idade, vel)).toBe(0);
       }
-      return vec3(-1.0);
-    }`);
-    const zeros = Array(44).fill(0) as number[];
-    // O raio e a marca da ponta a, e os da b: o círculo, a cápsula reta e a que afina e some na ponta.
-    const capsulas = [[0.1, 0.2, 0.1, 0.2, 0.3, 0.3, 1, 1], [-1, 0.5, 1.2, -0.7, 0.18, 0.18, 1, 1], [-1, 0.5, 1.2, -0.7, 0.18, 0.05, 1, 0.2]];
-    const cap = ([ax, az, bx, bz, r, rb, ma, mb]: number[]): Capsula => ({ ax, az, bx, bz, r, rb, ma, mb });
-    const resto = Array(33).fill(0) as number[];
-    // Água parada, no instante em que a crista do anel passa por ali: aí o anel é o teto.
-    conferir(grade([-1.3, -0.4, 0, 0.31, 0.9, 1.1], [-0.8, 0, 0.25, 0.7], capsulas, [0, 0.4, 1, 2]).filter(([x, z, c]) => contornoAntigoEm(x, z, cap(c)).d0 < 0.89),
-      (x, z, c, forca) => {
-        const { d0 } = contornoAntigoEm(x, z, cap(c));
-        return g.por({ vAguaXZ: [x, z], uAguaTempo: Math.max(0, d0) * 10 / 1.6, uAguaObstSeg: [...c.slice(0, 4), ...zeros], uAguaObstFlu: [0, forca, 0, c[4], ...zeros], uAguaObstPonta: [...c.slice(5), ...resto] })
-          .funcao<number[]>('alvo')([0, 1], 0, 0);
-      },
-      (x, z, c, forca) => { const o = contornoAntigoEm(x, z, cap(c), forca); return [o.d0, o.contato, o.aneis]; }, 1e-5);
-    // Além de 0,9 da casca o laço pula o objeto (sai o -1), e a conta não dá anel nem contato.
-    for (const x of [1.31, 1.4, 1.6]) {
-      const o = contornoAntigoEm(x, 0.2, { ax: 0.1, az: 0.2, bx: 0.1, bz: 0.2, r: 0.3 });
-      expect(o.contato + o.aneis).toBeLessThan(1e-9);
-      expect(g.por({ vAguaXZ: [x, 0.2], uAguaTempo: o.d0 * 10 / 1.6, uAguaObstSeg: [0.1, 0.2, 0.1, 0.2, ...zeros], uAguaObstFlu: [0, 1, 0, 0.3, ...zeros], uAguaObstPonta: [0.3, 1, 1, ...resto] })
-        .funcao<number[]>('alvo')([0, 1], 0, 0)).toEqual([-1, -1, -1]);
     }
+    expect(onda(0.18 + RASTRO_ONDA_MAX * VIDA_EPICENTRO, VIDA_EPICENTRO)).toBe(0);
   });
 });
