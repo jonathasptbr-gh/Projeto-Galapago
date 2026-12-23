@@ -135,6 +135,11 @@ export function abrigoDePlantasDePe(plantas: readonly PlantaChao[], fogo: Fogo |
   return abrigoDePlantasEm(plantas.filter((p) => Math.hypot(x - p.x, z - p.z) < p.raio * 1.15 && !plantaQueimada(fogo, p)), x, z);
 }
 
+/** O pé de junco que o fogo não levou (o cartão dele encurta com o capim do lugar), ou `null`. */
+export function juncoDePe<P extends { x: number; z: number }>(pe: P | null, fogo: Fogo | null): P | null {
+  return pe && fogo?.nAtivos && moitaQueimada(fogo, pe.x, pe.z) ? null : pe;
+}
+
 /** De quanto em quanto tempo (s) as copas são relidas do fogo. */
 const RELE_COPAS_S = 0.5;
 

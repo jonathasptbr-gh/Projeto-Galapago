@@ -34,7 +34,8 @@ export const UNIFORMES_QUEIMA_CHAO = {
 /**
  * `queimaDoChao(p, ruido)`: a cor da marca em `p` (xz de mundo) e quanto dela
  * cobre o chão. A textura guarda a cor já multiplicada pela cobertura, para o
- * filtro não puxar preto da célula vizinha sem fogo.
+ * filtro não puxar preto da célula vizinha sem fogo. `comQueima` a pinta sobre
+ * a cor `cor` do chão ou da casca de lama; `brasaDaQueima` é o que ela acende.
  */
 export const GLSL_QUEIMA_CHAO = `uniform sampler2D tQueimaChao;
 uniform vec4 uQueimaChaoCaixa;
@@ -43,6 +44,12 @@ vec4 queimaDoChao(vec2 p, float ruido) {
   if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return vec4(0.0);
   vec4 t = texture2D(tQueimaChao, q);
   return vec4(t.rgb / max(t.a, 0.004), smoothstep(0.35, 0.65, t.a + (ruido - 0.5) * 0.6));
+}
+vec3 comQueima(vec3 cor, vec4 queima, float ruido, float grao) {
+  return mix(cor, queima.rgb * (0.4 + 0.6 * ruido + 0.5 * grao), queima.a * 0.9);
+}
+vec3 brasaDaQueima(vec4 queima) {
+  return queima.rgb * clamp((queima.r - 1.6 * queima.g) * 5.7, 0.0, 1.0) * queima.a;
 }
 `;
 

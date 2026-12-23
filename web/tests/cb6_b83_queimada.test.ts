@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import superficieJson from '../../dados/superficie.json';
 import { criarChao } from '../src/chao_view';
+import { criarMaterialRelevo } from '../src/relevo_view';
 import { criarFogoView } from '../src/fogo_view';
 import { malhaSombraMoitas } from '../src/mancha_contato_view';
 import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula, type AmbienteFogo } from '../src/sim/fogo';
-import { abrigoDePlantasDePe, fogoDaJanela, plantaQueimada } from '../src/sim/fogo_janela';
+import { abrigoDePlantasDePe, fogoDaJanela, juncoDePe, plantaQueimada } from '../src/sim/fogo_janela';
 import { moitasDaMataDoRelevo } from '../src/sim/mapa/relevo';
 import { ABRIGA, abrigoDePlantasEm, moitasDaBeira, sombraDasMoitas, type PlantaChao } from '../src/sim/mapa/mancha_contato';
 import { Glsl, type Textura } from './apoio/glsl';
@@ -100,6 +101,39 @@ describe('B83: a mancha queimada não mostra a grade', () => {
     expect(UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value.z).toBe(0);
   });
 
+  it('a mancha pinta o chão e, com chuva, a lama por cima dele; só a brasa acende', async () => {
+    const { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } = await import('../src/queima_chao');
+    const glsl = new Glsl(GLSL_QUEIMA_CHAO);
+    const com = glsl.funcao('comQueima'), brasa = glsl.funcao('brasaDaQueima');
+    const f = queimada(42), meio = [f.origem[0] + 6.5, f.origem[1] + 6.5] as const;
+    mostrar(f);
+    let em = await mancha();
+    const cinza = em(...meio), verde = [0.1, 0.3, 0.05];
+    const pintado = com(verde, cinza, 0.5, 0.5) as unknown as number[];
+    // Do verde do chão sobra só o que os 10% deixam passar.
+    expect(pintado[1] - pintado[0]).toBeLessThan(0.04);
+    expect(com(verde, [0, 0, 0, 0], 0.5, 0.5)).toEqual(verde.map(Math.fround));
+    expect(Math.max(...(brasa(cinza) as unknown as number[]))).toBe(0);
+    const g = new Fogo(13, 13, f.origem as [number, number], 42, fogoJson);
+    g.definirCelula({ x: 6, y: 6 }, fichaDaCelula('floresta', null, true, fogoJson));
+    g.acender({ x: 6, y: 6 }, SECO);
+    mostrar(g);
+    em = await mancha();
+    expect((brasa(em(...meio)) as unknown as number[])[0]).toBeGreaterThan(0.2);
+    const mat = new THREE.MeshLambertMaterial(), { uniforms } = criarChao(mat, superficieJson);
+    expect(compilar(mat).fragmentShader).toContain('cor = comQueima(cor, queima, manchaQueima, grao);');
+    const casca = compilar(criarMaterialRelevo(uniforms, superficieJson));
+    expect(casca.uniforms.tQueimaChao).toBe(UNIFORMES_QUEIMA_CHAO.tQueimaChao);
+    expect(casca.fragmentShader).toMatch(/if \(uQueimaChaoCaixa\.z > 0\.0\) \{[^}]*relevoCorLama = comQueima\(relevoCorLama, queimaDoChao\(vRelevoXZ,/);
+  });
+
+  it('o capim todo queimado desce mais que o toco que sobra dele', async () => {
+    const { GLSL_QUEIMA } = await import('../src/queima_grama');
+    const afunda = new Glsl(GLSL_QUEIMA).funcao('afundaNaQueima');
+    expect(afunda(0.06)).toBeGreaterThan(0.06);
+    expect(afunda(1)).toBe(0);
+  });
+
   it('queimada fria não sobe à GPU, e a janela que anda leva a mancha no lugar', async () => {
     const { UNIFORMES_QUEIMA_CHAO } = await import('../src/queima_chao');
     const f = queimada(7), view = criarFogoView(new THREE.Group());
@@ -153,7 +187,11 @@ describe('B83: a moita queimada não esconde', () => {
         }
         expect(sumiram).toBeGreaterThan(inteira.length / 12 / 3);
         expect(pos.version).toBe(versao + 1);
+        // Parada, os cartões não são relidos.
+        const conta = vi.spyOn(f, 'capimQueimadoEm');
         v();
+        expect(conta).not.toHaveBeenCalled();
+        conta.mockRestore();
         expect(pos.version).toBe(versao + 1);
         rebrotar(f, 3);
         v();
@@ -184,10 +222,19 @@ describe('B83: a moita queimada não esconde', () => {
     }
   });
 
+  it.each(SEMENTES)('o junco queimado não esconde, o de fora da queima sim, e volta com o capim (semente %i)', (s) => {
+    const f = queimada(s), pe = { x: f.origem[0] + 6.5, z: f.origem[1] + 6.5 }, longe = { x: f.origem[0] - 3, z: pe.z };
+    expect([juncoDePe(pe, f), juncoDePe(longe, f), juncoDePe(pe, null), juncoDePe(null, f)]).toEqual([null, longe, pe, null]);
+    rebrotar(f, 3);
+    expect(juncoDePe(pe, f)).toBe(pe);
+  });
+
   it('a consulta única de esconder-se do jogo passa pelo fogo', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     const corpo = main.slice(main.indexOf('function abrigoParaEsconder('));
-    expect(corpo.slice(0, corpo.indexOf('\n}'))).toMatch(/abrigoDePlantasDePe\([^\n]*, fogo, x, z\)/);
+    expect(corpo.slice(0, corpo.indexOf('\n}'))).toMatch(/abrigoDePlantasDePe\([^\n]*, fogo, x, z\)[^}]*juncoDePe\([^\n]*, fogo\)/);
+    // E os botões LEVAR A UMA MOITA não levam à queimada.
+    expect(main).toMatch(/const abrigosDePe = [^\n]*!plantaQueimada\(fogo, p\)/);
   });
 
   it.each(SEMENTES)('a conta do capim no ponto é a que o desenho lê da textura (semente %i)', async (s) => {

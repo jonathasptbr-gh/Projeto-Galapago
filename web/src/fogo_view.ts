@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import type { Fogo } from './sim/fogo';
 import { queimarFrutos } from './frutos_view';
-import { pintarQueima } from './queima_grama';
+import { UNIFORMES_QUEIMA, pintarQueima } from './queima_grama';
 import { pintarQueimaChao } from './queima_chao';
 import { moitaQueimada } from './sim/fogo_janela';
 import { mostrarSeTem } from './malhas_vazias';
@@ -175,7 +175,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   };
 
   /** Malha de sombra das moitas → a posição original e os quadriláteros recolhidos agora. */
-  const sombrasMexidas = new WeakMap<THREE.Mesh, { original: Float32Array; fora: Set<number> }>();
+  const sombrasMexidas = new WeakMap<THREE.Mesh, { original: Float32Array; fora: Set<number>; lida: string }>();
 
   /**
    * A moita que o fogo levou não faz sombra: os cartões dela (4 vértices cada,
@@ -185,7 +185,12 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     let m = sombrasMexidas.get(malha);
     if (!haQueima && !m?.fora.size) return;
     const attr = malha.geometry.getAttribute('position') as THREE.BufferAttribute;
-    if (!m) sombrasMexidas.set(malha, (m = { original: (attr.array as Float32Array).slice(), fora: new Set() }));
+    if (!m) sombrasMexidas.set(malha, (m = { original: (attr.array as Float32Array).slice(), fora: new Set(), lida: '' }));
+    // A queimada fria passa dias parada: sem byte novo na textura do capim, nenhum cartão muda.
+    const capim = UNIFORMES_QUEIMA.tQueima.value, ha = UNIFORMES_QUEIMA.uQueimaCaixa.value.z > 0;
+    const lida = `${haQueima} ${ha} ${capim.uuid} ${capim.version} ${fogo.origem}`;
+    if (m.lida === lida) return;
+    m.lida = lida;
     const p = m.original, atual = attr.array as Float32Array;
     let mudou = false;
     for (let o = 0; o < p.length; o += 12) {
