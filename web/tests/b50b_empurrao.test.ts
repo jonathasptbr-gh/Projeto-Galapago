@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  BATIDA_VAGAS, EMPURRAO_ARVORE, EMPURRAO_FOLHAS, SOPRO_VELOCIDADE, SOPRO_VIDA_ARVORE, type Batida, type Parcela,
+  BATIDA_VAGAS, EMPURRAO_ARVORE, EMPURRAO_FOLHAS, SOPRO_VIDA_ARVORE, chegadaDoSopro, type Batida, type Parcela,
   baterArvore, curvaDoEmpurrao, dadosDaBatida, dadosDoSopro, empurraoDasParcelas, parcelaDoSopro, parcelasDaBatida,
   passoDasBatidas,
 } from '../src/sim/sopro';
@@ -104,7 +104,7 @@ describe('B50b — sopro do bote e do pulo, e a batida: as pontas antes do tronc
       const tp = tempos(ponta);
       expect(tp.inicio, `r ${r}`).toBeLessThan(tt.inicio - 0.15 / QUADRO);
       // Começa na chegada da crista, sem salto.
-      const chegada = Math.floor((r / SOPRO_VELOCIDADE) / QUADRO);
+      const chegada = Math.floor(chegadaDoSopro(r) / QUADRO);
       expect(Math.abs(ponta[chegada])).toBeLessThan(0.01 * tp.pico);
       // A subida do tronco ≈ a volta dele.
       expect(tt.sobe / tt.volta, `r ${r}`).toBeGreaterThan(0.8);

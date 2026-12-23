@@ -17,7 +17,7 @@ import {
   BAIXA_PICO, GLSL_SOPRO_BAIXO, SOPROS_BAIXOS, SOPRO_VIDA_BAIXA, SoprosBaixos, curvaBaixa, soproBaixoNaPonta,
   tetoBaixo,
 } from '../src/sim/sopro_baixo';
-import { SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, dadosDoSopro } from '../src/sim/sopro';
+import { SOPRO_PONTA_TETO, chegadaDoSopro, dadosDoSopro } from '../src/sim/sopro';
 import { GLSL_VENTO_PORTE } from '../src/sim/vento_porte';
 import { GLSL_FLOR_VENTO } from '../src/sim/flor_vento';
 import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem, makePlantaMaterial } from '../src/flora_vento';
@@ -122,7 +122,7 @@ describe('B50f — o sopro do pulo nas plantas baixas', () => {
     const picos: number[] = [];
     for (const r of [0.5, 1.5, 3]) {
       const { v } = pulos([], r);
-      const chegada = r / SOPRO_VELOCIDADE;
+      const chegada = chegadaDoSopro(r);
       const ini = v.findIndex((x) => Math.abs(x) > 1e-6);
       expect(ini * QUADRO).toBeGreaterThanOrEqual(chegada - QUADRO);
       expect(ini * QUADRO).toBeLessThan(chegada + 2 * QUADRO);

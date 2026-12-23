@@ -33,7 +33,7 @@
 import type { Porte } from './vento_porte';
 import { SOPROS_ANTES_CORTINA } from './vento_arvores';
 import {
-  SOPRO_CRISTA, SOPRO_VELOCIDADE, SOPRO_VIDA, SOPRO_VOLTA, SOPRO_VOLTA_ATRAS,
+  SOPRO_ARRANQUE, SOPRO_CRISTA, SOPRO_FIM, SOPRO_FREIO, SOPRO_VIDA, SOPRO_VOLTA, SOPRO_VOLTA_ATRAS,
 } from './sopro';
 
 /**
@@ -84,11 +84,11 @@ vec2 pendSoproDe(vec4 s0, vec4 s1, vec2 p, float atraso) {
   vec2 sd = p - (sa + sab * st);
   float sr = length(sd);
   if (sr > s1.z || sr < 1e-3) return vec2(0.0);
-  float sf = idade * ${f4(SOPRO_VELOCIDADE)};
+  float sf = ${f4(SOPRO_FREIO)} * log(1.0 + ${(SOPRO_ARRANQUE / SOPRO_FREIO).toFixed(6)} * idade);
   float sq = (sr - sf) / ${f4(SOPRO_CRISTA)};
   float sq2 = (sr - sf + ${f4(SOPRO_VOLTA_ATRAS)}) / ${f4(SOPRO_CRISTA)};
   float sOnda = exp(-sq * sq) - ${f4(SOPRO_VOLTA)} * exp(-sq2 * sq2);
-  float sk = s1.y * sOnda * (1.0 - smoothstep(${f4(0.35 * SOPRO_VIDA)}, ${f4(SOPRO_VIDA)}, idade))
+  float sk = s1.y * sOnda * (1.0 - smoothstep(${f4(0.35 * SOPRO_FIM)}, ${f4(SOPRO_FIM)}, sf))
     * (1.0 - smoothstep(0.55 * s1.z, s1.z, sr));
   return sd / sr * sk;
 }

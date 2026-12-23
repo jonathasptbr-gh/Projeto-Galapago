@@ -25,7 +25,7 @@
  * fortes (~0,8) mal passam; na tempestade e na ventania toda rajada passa.
  */
 import { Rng, clamp, clamp01, smoothstep } from './rng';
-import { SOPRO_VELOCIDADE, SOPRO_VIDA, soproEm } from './sopro';
+import { SOPRO_VIDA, frenteDoSopro, soproEm, velocidadeDoSopro } from './sopro';
 import { partesDoVento, rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
 import dadosVento from '../../../dados/vento_visivel.json';
@@ -243,7 +243,7 @@ function pontoDoVento(rng: Rng, s: ArrayLike<number>, focoX: number, focoZ: numb
     const ax = s[0] + (s[2] - s[0]) * t;
     const az = s[1] + (s[3] - s[1]) * t;
     const a = rng.next() * Math.PI * 2;
-    const r = Math.max(0.05, s[4] * SOPRO_VELOCIDADE + rng.range(-0.8, 0.5));
+    const r = Math.max(0.05, frenteDoSopro(s[4]) + rng.range(-0.8, 0.5));
     return { x: ax + Math.cos(a) * r, z: az + Math.sin(a) * r };
   }
   const a = rng.next() * Math.PI * 2;
@@ -296,8 +296,10 @@ export interface QuadroVentoVisivel {
 const L = { x: 0, y: 1, z: 2, dx: 3, dz: 4, vel: 5, nasc: 6, vida: 7, amp: 8, freq: 9, fase: 10, agua: 11, comp: 12, curva: 13 } as const;
 const NL = 14;
 /** Campos de cada partícula no pool. */
-const P = { x: 0, y: 1, z: 2, vx: 3, vy: 4, vz: 5, nasc: 6, vida: 7, tipo: 8, r: 9, g: 10, b: 11, tam: 12, fase: 13, g2: 14, alfa: 15, giro: 16 } as const;
-const NP = 17;
+const P = { x: 0, y: 1, z: 2, vx: 3, vy: 4, vz: 5, nasc: 6, vida: 7, tipo: 8, r: 9, g: 10, b: 11, tam: 12, fase: 13, g2: 14, alfa: 15, giro: 16, freia: 17 } as const;
+const NP = 18;
+/** A poeira do sopro perde o embalo no ar neste ritmo (1/s); a da rajada segue com o vento. */
+const POEIRA_FREIA = 2.4;
 
 /** Gravidade (m/s²) por tipo: a folha plana, a poeira quase solta, a gota como os respingos. */
 const GRAVIDADE = [0.7, 0.25, 7.0, 0];
@@ -375,7 +377,7 @@ export class VentoVisivel {
     const orc = clamp01(q.orcamento ?? 1);
     const tetoL = q.arNovo ? 0 : Math.floor(MAX_LINHAS * orc);
     const tetoP = Math.floor(MAX_PARTICULAS * orc);
-    // O sopro dura 1,7 s: mais candidatos enquanto ele vive (a crista é curta).
+    // Mais candidatos enquanto o sopro vive: a crista é curta.
     const s = q.vento.sopro;
     const soproVivo = s[5] > 0 && s[4] < SOPRO_VIDA;
     this.accLinha += dt * CANDIDATOS_LINHA_S * (soproVivo ? SOPRO_MAIS_CANDIDATOS : 1);
@@ -426,7 +428,7 @@ export class VentoVisivel {
       this.linhas[k + L.y] = c.y + this.rng.range(0.25, 1.4);
       // No sopro a linha anda com a crista da onda (um pouco à frente); na rajada, mais rápida.
       this.linhas[k + L.vel] = v.sopro
-        ? SOPRO_VELOCIDADE * this.rng.range(1.0, 1.35)
+        ? velocidadeDoSopro(q.vento.sopro[4]) * this.rng.range(1.0, 1.35)
         : this.rng.range(LINHA_VELOCIDADE[0], LINHA_VELOCIDADE[1]) * (0.7 + 0.3 * v.i);
       this.linhas[k + L.vida] = this.rng.range(LINHA_VIDA[0], LINHA_VIDA[1]);
       // B50d: reta, com a curva leve e a espiral mínima (era um seno de 0,16–0,34 m: serpenteava).
@@ -488,7 +490,8 @@ export class VentoVisivel {
       alfa = 0.85;
     } else if (tipoChao === 'seco') {
       tipo = TIPO_POEIRA;
-      vel = r.range(1.6, 3.2) * (0.6 + 0.4 * v.i);
+      // No sopro, a poeira sai na velocidade da frente: forte no começo, mansa no fim.
+      vel = (v.sopro ? velocidadeDoSopro(sopro[4]) * r.range(0.5, 1) : r.range(1.6, 3.2)) * (0.6 + 0.4 * v.i);
       vy = r.range(0.35, 0.8);
       y = c.y + r.range(0.02, 0.12);
       vida = r.range(0.8, 1.3);
@@ -524,6 +527,7 @@ export class VentoVisivel {
     this.parts[k + P.g2] = GRAVIDADE[tipo];
     this.parts[k + P.alfa] = alfa;
     this.parts[k + P.giro] = 0;
+    this.parts[k + P.freia] = v.sopro && tipo === TIPO_POEIRA ? POEIRA_FREIA : 0;
     this.nascidasParticulas++;
     this.nascidasPorTipo[tipo]++;
   }
@@ -723,9 +727,11 @@ export class VentoVisivel {
         forma[i * 2] = 0;
         forma[i * 2 + 1] = 0;
       }
-      let x = this.parts[k + P.x] + this.parts[k + P.vx] * t;
+      const freia = this.parts[k + P.freia];
+      const th = freia > 0 ? (1 - Math.exp(-freia * t)) / freia : t;
+      let x = this.parts[k + P.x] + this.parts[k + P.vx] * th;
       let y = this.parts[k + P.y] + this.parts[k + P.vy] * t - 0.5 * g * t * t;
-      let z = this.parts[k + P.z] + this.parts[k + P.vz] * t;
+      let z = this.parts[k + P.z] + this.parts[k + P.vz] * th;
       if (tipo === TIPO_FOLHA) {
         // A folha rodopia: um vaivém de lado e de altura.
         const f = this.parts[k + P.fase];
