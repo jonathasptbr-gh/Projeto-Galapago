@@ -144,6 +144,9 @@ export function chaoDoChunk(c: Pick<ChunkRelevo, 'campo' | 'semente'>): (x: numb
 /** MA3: a soma dos quatro bytes do vértice que é todo da montanha; fora dela a soma é 255. O shader lê por ela quanto o ponto é de montanha (`terreno_relevo_view`). */
 export const SOMA_NA_MONTANHA = 128;
 
+/** MA4b: quanto da soma ainda sai na rocha em volta da cachoeira: abaixo de `SOMA_NA_MONTANHA`, o shader lê a rocha. */
+export const TIRA_DA_QUEDA = 0.34;
+
 /** Grama da cobertura em que o chão por baixo dos fios começa a ser verde e em que é todo. */
 const VERDE_NO_CHAO: readonly [number, number] = [0.6, 1];
 
@@ -168,7 +171,7 @@ function pesosDaMontanha(pesos: Uint8Array, campo: CampoNiveis, semente: number)
     const chaoVerde = smoothstep(VERDE_NO_CHAO[0], VERDE_NO_CHAO[1], c.grama), nu = (1 - chaoVerde) / Math.max(1e-3, 1 - c.grama);
     const novo = [beira + resto * c.terra * nu, resto * (c.pedra + c.rocha) * nu, resto * chaoVerde * mata, resto * chaoVerde * (1 - mata)];
     for (let q = 0; q < 4; q++) p[q] = (pesos[k + q] / 255) * (1 - c.peso) + novo[q] * c.peso;
-    const escala = 1 - (1 - SOMA_NA_MONTANHA / 255) * c.peso;
+    const escala = (1 - (1 - SOMA_NA_MONTANHA / 255) * c.peso) * (1 - TIRA_DA_QUEDA * c.queda * smoothstep(0.97, 1, c.peso));
     pesosEmBytes(p).forEach((b, q) => { pesos[k + q] = Math.round(b * escala); });
   }
 }

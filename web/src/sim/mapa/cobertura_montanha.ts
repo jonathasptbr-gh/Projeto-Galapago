@@ -8,6 +8,7 @@
  * Puro em `(x, z, semente)` e no chão dado; com a opção desligada ou fora da
  * montanha, `peso` é 0 e nada muda.
  */
+import { rochaDaCachoeira } from './cachoeiras';
 import { sal } from './campo';
 import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
@@ -26,10 +27,12 @@ export interface CoberturaMontanha {
   rocha: number;
   /** A margem da água; `null` longe dela. */
   margem: MargemMontanha | null;
+  /** MA4b. 0..1: a rocha à vista em volta de uma cachoeira. */
+  queda: number;
 }
 
 /** Uma cobertura em branco, para quem lê muitos pontos na mesma. */
-export const coberturaVazia = (): CoberturaMontanha => ({ peso: 0, grama: 0, terra: 0, pedra: 0, rocha: 0, margem: null });
+export const coberturaVazia = (): CoberturaMontanha => ({ peso: 0, grama: 0, terra: 0, pedra: 0, rocha: 0, margem: null, queda: 0 });
 
 /** Altura (u) em que a vegetação começa a rarear e em que ela já quase acabou. */
 const RAREIA: readonly [number, number] = [9, 112];
@@ -108,6 +111,7 @@ export function coberturaDoChao(
 ): CoberturaMontanha {
   saida.peso = pesoDaMontanha(x, z, semente);
   saida.margem = null;
+  saida.queda = 0;
   if (saida.peso <= 0) {
     saida.grama = 1;
     saida.terra = saida.pedra = saida.rocha = 0;
@@ -121,7 +125,7 @@ export function coberturaDoChao(
   const falta = FALTA[0] + (FALTA[1] - FALTA[0]) * u ** FALTA_CURVA - abrigo(x, z, semente) * smoothstep(0, 0.12, u);
   const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
   const torto = GRAUS_RUIDO * (0.6 * medio + 0.4 * fino - 0.5), fim = GRAMA_GRAUS[0] + (GRAMA_GRAUS[1] - GRAMA_GRAUS[0]) * u + torto;
-  const rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
+  let rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
   let grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha), lavada = 0, barro = 0;
   if (temAguaPerto(x, z, semente)) {
     const m = margemDaMontanha(x, z, semente, altura, graus, grama, { zona: 0, dist: 0, forca: 0, pedra: 0, suave: 0, comum: 0 });
@@ -131,6 +135,9 @@ export function coberturaDoChao(
       lavada = m.zona * (1 - m.comum);
       barro = m.zona * m.comum;
     }
+    saida.queda = rochaDaCachoeira(x, z, semente);
+    grama *= 1 - saida.queda;
+    rocha += (1 - rocha) * saida.queda;
   }
   // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
   const solta = smoothstep(0, 1, 0.22 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.5 * (medio - 0.5) + 0.8 * (fino - 0.5));
