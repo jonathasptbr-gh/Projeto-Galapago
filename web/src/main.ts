@@ -5043,7 +5043,7 @@ function loop(now: number): void {
     const t = performance.now();
     amostrarEmRajada();
     espera = performance.now() - t;
-    desempenho.amostraGpu(amostraGpu.ms);
+    desempenho.amostraGpu(amostraGpu.ms, true);
     desempenho.saltar();
   }
   perf?.depois();

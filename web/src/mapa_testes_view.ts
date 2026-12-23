@@ -40,7 +40,7 @@ import {
   type ResumoMapa,
   type Versao,
 } from './sim/mapa_testes';
-import { META_COMUM, META_PIOR, corDaMeta, potencialDe, type Potencial } from './sim/potencial';
+import { META_COMUM, META_PIOR, corDaMeta, emPares, potencialDe, type Potencial } from './sim/potencial';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
 import { TESTES_LIGA_DESLIGA } from './testes_versao';
 
@@ -416,7 +416,7 @@ export class MapaTestes {
       cena: this.cenaInicio,
       chegada_s: this.chegadaS,
       quadro,
-      potencial: potencialDe(this.cpu, this.amostras ?? [], quadro),
+      potencial: potencialDe(this.cpu, emPares(this.amostras ?? []), quadro),
       gpu: resumirMapa(this.gpu),
       latencia_gpu_ms: this.amostras ? (resumirMapa(this.sozinhos)?.p50_ms ?? null) : null,
     });

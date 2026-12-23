@@ -139,13 +139,15 @@ for (const terco of [0, 1, 2]) test(`TESTE DE GPU: o terço ${terco + 1} das eta
     g.testeGpu.iniciar({
       aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0,
       // 2 blocos (referência, etapa) de 1 quadro: o CI desenha ~1–2 s por quadro.
-      intercalado: { blocos: 2, quadros: 1, descartar: 0 }, rajada: 1,
+      intercalado: { blocos: 2, quadros: 1, descartar: 0 },
+      // Um dos terços, o que anda, vai em rajada, como no aparelho.
+      rajada: todas.indexOf('sombra-andando') % 3 === terco ? 2 : 1,
     }, todas.filter((_, i) => i % 3 === terco));
     return { total: g.testeGpu.teste.progresso.total, todas, etapas: ids() };
   }, terco);
   expect(etapas).toEqual(todas.filter((_, i) => i % 3 === terco));
   // Uma de cada parte da lista; com céu limpo, as das poças ficam de fora.
-  expect(todas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'dpr-1', 'dpr-1.5']));
+  expect(todas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'sombra-andando', 'dpr-1', 'dpr-1.5']));
   expect(todas).not.toContain('agua-caustica-nova');
   expect(todas).not.toContain('agua-pocas-so-ceu');
   expect(todas).not.toContain('agua-sem-pocas');

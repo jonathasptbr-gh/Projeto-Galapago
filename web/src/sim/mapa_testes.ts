@@ -192,9 +192,9 @@ const MOTIVOS_DA_CENA = [['fogo', 'queimando', 'fogo'], ['vagalumes', 'vagalumes
 /** Mais longe que isto (m) ela não está na estação. */
 const LONGE_M = 2;
 
-/** Da menor folga para a maior (FPS potencial); as medidas sem quadro ficam de fora. */
+/** Da menor folga para a maior (FPS potencial; no empate da trava, o FPS da tela); as medidas sem quadro ficam de fora. */
 export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial: Potencial | null }>(medidas: readonly T[]): (T & { quadro: ResumoMapa; potencial: Potencial })[] {
-  return medidas.filter((m): m is T & { quadro: ResumoMapa; potencial: Potencial } => m.quadro !== null && m.potencial !== null).sort((a, b) => a.potencial.fps - b.potencial.fps);
+  return medidas.filter((m): m is T & { quadro: ResumoMapa; potencial: Potencial } => m.quadro !== null && m.potencial !== null).sort((a, b) => a.potencial.fps - b.potencial.fps || b.quadro.media_ms - a.quadro.media_ms);
 }
 
 /** Etapas que são pedaço de outra: fora da lista do que mais custa quando a outra foi medida na mesma estação. */
@@ -268,10 +268,11 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
 }
 
 /** O calor: quanto (%) o FPS potencial da primeira estação caiu na repetição do fim, com o aparelho quente. */
-export function quedaPorCalor(antes: Potencial | null, depois: Potencial | null): { frio: number; quente: number; queda_pct: number } | null {
+export function quedaPorCalor(antes: Potencial | null, depois: Potencial | null): { frio: number; quente: number; queda_pct: number; incerto: boolean } | null {
   if (!antes || !depois) return null;
   // Pelo medido: os dois lados com a mesma régua, sem a trava da tela.
-  return { frio: antes.medido_fps, quente: depois.medido_fps, queda_pct: r1((100 * (antes.medido_fps - depois.medido_fps)) / antes.medido_fps) };
+  return { frio: antes.medido_fps, quente: depois.medido_fps, queda_pct: r1((100 * (antes.medido_fps - depois.medido_fps)) / antes.medido_fps),
+    incerto: [antes, depois].some((p) => p.contradiz === 'segurou' || p.gpu_ms === null) };
 }
 
 /**

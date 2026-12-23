@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INTERCALADO_PADRAO, montarSequenciaIntercalada, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from '../src/teste_gpu';
+import { calcularResultado, INTERCALADO_PADRAO, type MedidaItem, montarSequenciaIntercalada, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from '../src/teste_gpu';
 
 /**
  * Um aparelho de mentira: cada etapa desligada tira `custo` ms do quadro e o
@@ -42,6 +42,22 @@ describe('TESTE DE GPU intercalado (lote 6)', () => {
     const seq = montarSequenciaIntercalada([e('a'), e('b')], 4);
     expect(seq.map((i) => `${i.etapa?.id ?? 'R'}${i.par ?? ''}`)).toEqual(['R', 'Ra', 'aa', 'aa', 'Ra', 'Rb', 'bb', 'bb', 'Rb']);
     expect(INTERCALADO_PADRAO.blocos % 4).toBe(0);
+  });
+
+  it('a faixa larga perde a pior de cada ponta, e a que cruza o zero se diz', () => {
+    const custo = [-40, 2, 3, 3, 4, 3, 5, 60];
+    const medidas = (cs: readonly number[]): MedidaItem[] => cs.flatMap((c, k) => {
+      const m = (indice: number, id: string, ms: number): MedidaItem => ({ indice, id, rotulo: id, cpu: [5], total: [ms], par: 'chao' });
+      const ref = m(2 * k + (k % 2), 'referencia', 50), etapa = m(2 * k + 1 - (k % 2), 'chao', 50 - c);
+      return k % 2 ? [etapa, ref] : [ref, etapa];
+    });
+    const r = calcularResultado(medidas(custo));
+    expect(r.etapas[0]).toMatchObject({ dif_ms: 3, faixa_ms: [2, 5] });
+    expect(textoResultado(r).join()).not.toContain('não conclusivo');
+    // Com menos pares nada se apara.
+    const curto = calcularResultado(medidas([-15, 9, 3, 1]));
+    expect(curto.etapas[0].faixa_ms).toEqual([-15, 9]);
+    expect(textoResultado(curto).join()).toContain('não conclusivo');
   });
 
   it('com o regulador de clock, o intercalado acha os custos (e o zero) onde a sequência antiga erra', () => {

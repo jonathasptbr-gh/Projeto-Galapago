@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { corDaMeta, custoDaRajada, deAcordoComATela, potencialDe, RAJADA } from '../src/sim/potencial';
+import { corDaMeta, custoDaRajada, deAcordoComATela, emPares, potencialDe, RAJADA } from '../src/sim/potencial';
 
 describe('FPS potencial', () => {
   it('é o do lado que demora mais, com a folga contra os 60', () => {
@@ -18,7 +18,7 @@ describe('FPS potencial', () => {
   });
 
   it('as cores seguem a meta do lugar', () => {
-    const cor = (fps: number, meta: number): string => corDaMeta({ fps, contradiz: null }, meta);
+    const cor = (fps: number, meta: number): string => corDaMeta({ fps, contradiz: null, gpu_ms: 10 }, meta);
     expect([80, 70, 66, 65].map((f) => cor(f, 75))).toEqual(['verde', 'amarelo', 'amarelo', 'vermelho']);
     expect(cor(80, 90)).toBe('amarelo');
   });
@@ -27,6 +27,12 @@ describe('FPS potencial', () => {
     // 35 ms fixos (envio, sincronização, relógio baixo) e 12 ms por quadro.
     expect(custoDaRajada(35 + 12, 35 + 12 * RAJADA)).toBeCloseTo(12);
     expect(custoDaRajada(20, 19)).toBe(0);
+    // Rajada zerada não é GPU de graça: fica sem medida, e sem cor.
+    const p = potencialDe([5], [0, 0, 1])!;
+    expect(p.gpu_ms).toBeNull();
+    expect(corDaMeta(p, 75)).toBe('incerto');
+    // A ordem enviesa 12 contra 18: aos pares, o meio.
+    expect(emPares([12, 18, 12, 18, 9])).toEqual([15, 15]);
   });
 });
 
@@ -42,6 +48,12 @@ describe('o potencial não contradiz a tela', () => {
       expect(p.folga_pct).toBeGreaterThanOrEqual(0);
       expect(corDaMeta(p, 75)).toBe('incerto');
     }
+    // No limite (16,9 ms), a medida concorda: sem folga, e vermelho.
+    const limite = potencialDe([9], [16.9], sessenta)!;
+    expect(limite.contradiz).toBeNull();
+    expect(corDaMeta(limite, 75)).toBe('vermelho');
+    // Um engasgo de 400 ms num lugar que segura 60 não é queda.
+    expect(potencialDe([5], [10.5], { media_ms: 18.1, p95_ms: 16.7 })).toMatchObject({ fps: 95.2, contradiz: null });
     // Com folga medida, vale a medida.
     expect(potencialDe([5], [10], sessenta)).toMatchObject({ fps: 100, contradiz: null });
   });
@@ -52,8 +64,8 @@ describe('o potencial não contradiz a tela', () => {
     expect(alto).toMatchObject({ fps: 60, contradiz: 'caiu' });
     expect(corDaMeta(alto, 75)).toBe('vermelho');
     // MARGEM (37,5 fps na tela) e ENCOSTA (28,1): a régua antiga dizia 19,8 e 15,7.
-    expect(potencialDe([15.5], [50.4], caiu)).toMatchObject({ fps: 37.5, contradiz: null });
-    expect(potencialDe([20], [63.5], { media_ms: 35.6, p95_ms: 50 })).toMatchObject({ fps: 28.1, contradiz: null });
+    expect(potencialDe([15.5], [50.4], caiu)).toMatchObject({ fps: 37.5, contradiz: 'abaixo' });
+    expect(potencialDe([20], [63.5], { media_ms: 35.6, p95_ms: 50 })).toMatchObject({ fps: 28.1, contradiz: 'abaixo' });
     // Os quadros vêm em degraus de 16,7 e 33,3: 30 na tela pode ser um quadro de 20 ms, e vale a medida.
     expect(potencialDe([15], [20], { media_ms: 33.3, p95_ms: 33.4 })).toMatchObject({ fps: 50, contradiz: null });
     // OUTONO ainda frio (54,9, p95 33,3) não segurou; na repetição (60,2), sim.

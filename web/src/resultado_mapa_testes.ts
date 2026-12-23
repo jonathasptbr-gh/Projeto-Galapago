@@ -16,15 +16,15 @@ const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', verme
 export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null }[];
   const nome = (id: string): string => lista.find((l) => l.estacao === id)?.rotulo ?? id;
-  const caras = r.mais_caras as CustoMedido[], calor = r.calor as { frio: number; quente: number; queda_pct: number } | null;
+  const caras = r.mais_caras as CustoMedido[], calor = r.calor as { frio: number; quente: number; queda_pct: number; incerto?: boolean } | null;
   const c = r.corrida as (EngasgosCorrida & { s: number; aviso: string | null }) | null, energia = r.energia as { carregando?: boolean } | null;
   const s: SecaoResultado[] = [{
-    titulo: 'DO PIOR AO MELHOR, EM FPS POTENCIAL (nos 5% piores quadros)',
+    titulo: 'DO PIOR AO MELHOR, EM FPS POTENCIAL (nos piores momentos)',
     linhas: lista.length ? lista.map((l, i) => {
-      const p = l.potencial, gpu = p.gpu_ms === null ? '' : ` · GPU ${n(p.gpu_ms)}`;
+      const p = l.potencial, gpu = p.gpu_ms === null ? ' · GPU sem medida,' : ` · GPU ${n(p.gpu_ms)}`;
       const cru = `o teste mediu ${n(p.medido_fps, 0)}`;
       return (p.contradiz === 'segurou' ? `${i + 1}. ${l.rotulo}: 60 ou mais · MEDIDA INCERTA\n   a tela segurou 60, e ${cru}`
-        : `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%${p.contradiz ? `\n   a tela caiu de 60, e ${cru}` : ''}`)
+        : `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%${p.contradiz ? `\n   a tela ${p.contradiz === 'caiu' ? 'caiu de 60' : 'deu mais'}, e ${cru}` : ''}`)
         + `\n   limita: ${p.gargalo} · CPU ${n(p.cpu_ms)}${gpu} ms · na tela ${n(l.fps, 0)} FPS (1% pior ${n(l.fps_1pc, 0)})`
         + (l.aviso ? `\n   ⚠ cena errada: ${l.aviso}` : '');
     }) : ['nenhum lugar foi medido'],
@@ -35,7 +35,7 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   if (gpu.length) {
     s.push({
       titulo: 'O QUE MAIS CUSTA',
-      linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms (${n(e.pct, 0)}% do quadro) em ${nome(e.estacao)}`) : ['nenhuma parte foi medida']),
+      linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms em ${nome(e.estacao)}`) : ['nenhuma parte foi medida']),
         ...gpu.filter((g) => g.aviso).map((g) => `⚠ cena errada em ${nome(g.estacao)}: ${g.aviso}`),
         ...duvida.map(({ g, etapas }) => `não conclusivo em ${nome(g.estacao)}: ${etapas.map((e) => e.rotulo).join(', ')}`),
         ...gpu.filter((g) => g.nao_medidas?.length).map((g) => `não deu tempo em ${nome(g.estacao)}: ${g.nao_medidas!.join(', ')}`)],
@@ -44,7 +44,7 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   if (calor) {
     s.push({
       titulo: 'CALOR (o 1º lugar de novo no fim)',
-      linhas: [`${n(calor.frio, 0)} → ${n(calor.quente, 0)} FPS potencial (${calor.queda_pct > 0 ? `caiu ${n(calor.queda_pct, 0)}%` : 'não caiu'})`,
+      linhas: [`${n(calor.frio, 0)} → ${n(calor.quente, 0)} FPS potencial (${calor.queda_pct > 0 ? `caiu ${n(calor.queda_pct, 0)}%` : 'não caiu'})${calor.incerto ? ' · MEDIDA INCERTA' : ''}`,
         ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])],
     });
   }
@@ -80,7 +80,7 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
   };
   por('div', 'MAPA DE TESTES', 'font-size:20px;font-weight:700');
   const energia = r.energia as { tela_hz?: number; economia?: string } | null;
-  if (energia?.tela_hz) por('div', `tela a ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`, 'opacity:.75');
+  if (energia?.tela_hz) por('div', `melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`, 'opacity:.75');
   por('div', `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`, 'opacity:.75');
   const copiar = por('button', 'COPIAR RESULTADO', `${BOTAO};background:#ffd166;color:#10151a`);
   copiar.id = 'mapaTestesCopiar';

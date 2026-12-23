@@ -960,7 +960,7 @@ export class TesteGpuJogo {
     s.replaceChildren();
     if (t.ativo) {
       const p = t.progresso;
-      linha(s, `medindo ${p.rotulo}… (~1–2 min; fechar o painel cancela)`);
+      linha(s, `medindo ${p.rotulo}… (alguns minutos; fechar o painel cancela)`);
       return;
     }
     if (!t.ativo && t.estado !== 'parado') {
