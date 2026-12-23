@@ -36,7 +36,7 @@ export const LACO_ANTIGO_HOJE = `        // ANTIGO: o círculo (x, z, raio) vem 
         float aneis = aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - 0.6 * clamp(corre, 0.0, 1.0));
         // Almofada rio acima: a água sobe contra a pedra (mais larga com a correnteza).
         float larg = 0.05 + 0.12 * corre;
-        float almofada = exp(-(d0 / larg) * (d0 / larg)) * smoothstep(0.0, -o.z, aoLongo) * corre;
+        float almofada = exp(-(d0 / larg) * (d0 / larg)) * smoothstep(0.0, o.z, -aoLongo) * corre;
         float esp = max(contato * 0.75, max(aneis, almofada * 0.7));
         if (noRastro) {
           float q = aoLongo / compRastro;
