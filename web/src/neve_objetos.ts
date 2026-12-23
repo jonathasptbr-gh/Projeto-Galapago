@@ -72,6 +72,9 @@ interface Resolvido {
   borda: number;
 }
 
+/** A neve compactada, a mesma da casca (`superficie.json`, `volume.cor_trilha`). */
+const COR_TRILHA = [0.47, 0.54, 0.65] as const;
+
 /** Largura do `smoothstep` da neve em R (constante de shader, como o resto). */
 const RAMPA = 0.22;
 
@@ -122,6 +125,7 @@ uniform float uNeveForca;
 uniform float uNeveGrao;
 uniform float uNeveBorda;
 uniform vec3 uNeveCor;
+uniform vec3 uNeveTrilha;
 varying vec2 vNeveXZ;
 varying float vNeveUp;
 `;
@@ -140,6 +144,8 @@ const FRAGMENTO_CODIGO = `#include <color_fragment>
       float neveAcima = smoothstep(uNeveNormal - 0.15, uNeveNormal + 0.25, vNeveUp);
       float neveCobre = smoothstep(uNeveLimiar + neveRuido, uNeveLimiar + ${RAMPA.toFixed(2)} + neveRuido, neveSp.r) * neveAcima;
       vec3 neveCor = uNeveCor * (0.92 + 0.16 * neveGrao);
+      // A trilha pisada, na cor da neve compacta.
+      neveCor = mix(neveCor, uNeveTrilha * (0.85 + 0.3 * neveGrao), smoothstep(0.03, 0.26, neveSp.a));
       diffuseColor.rgb = mix(diffuseColor.rgb, neveCor, clamp(neveCobre * uNeveForca, 0.0, 1.0));`;
 
 /**
@@ -168,6 +174,7 @@ export function aplicarNeveNoObjeto(
     uNeveGrao: { value: c.grao },
     uNeveBorda: { value: c.borda },
     uNeveCor: { value: new THREE.Vector3(c.cor[0], c.cor[1], c.cor[2]) },
+    uNeveTrilha: { value: new THREE.Vector3(...COR_TRILHA) },
   };
 
   encadearRemendo(mat, 'neve-obj', (shader) => remendar(shader, {

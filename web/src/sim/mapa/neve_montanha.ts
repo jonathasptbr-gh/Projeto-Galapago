@@ -1,0 +1,113 @@
+/**
+ * A NEVE PERENE DA MONTANHA: onde ela fica o ano todo e até onde desce em cada
+ * estação. Cada ponto tem uma FRIEZA, em u de altura: a do chão mais o que o
+ * lugar guarda de neve (dobra, fenda, pé de parede, face sem sol, atrás da
+ * rocha), menos o que a encosta íngreme não segura, com um ruído que quebra a
+ * divisa em manchas. Tem neve onde a frieza passa da linha da estação.
+ *
+ * Quem a desenha e a pisa é a `Superficie`, que a trata como o piso da neve.
+ * Puro em `(x, z, semente)` e no chão dado.
+ */
+import { misturaDeEstacao } from '../tempo';
+import { sal } from './campo';
+import { RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { clamp01, ruidoValor, smoothstep } from './ruido';
+
+/** A linha da neve (u de frieza) em cada estação: primavera, verão, outono, inverno. */
+export const LINHA_DA_NEVE: readonly number[] = [80, 90, 82, 52];
+/** Meia faixa (u de frieza) em que a mancha acaba: curta, para a borda ser de neve rala e não de tinta desbotada. */
+const BORDA = 3;
+/** A neve no miolo (0..1): afunda a pata, mas a ponta da rocha aparece. */
+export const NEVE_CHEIA = 0.85;
+
+/** Quanto (u) o ruído sobe ou desce a divisa. */
+const RUIDO = 15;
+/** Quanto (u) valem a dobra do morro, a cova miúda, a face sem sol e o lado de trás da rocha. */
+const DA_DOBRA = 9;
+const DA_COVA = 20;
+const DA_SOMBRA = 9;
+export const DA_ROCHA = 16;
+/** Quanto a crista miúda, varrida pelo vento, perde do que a cova ganha. */
+const VARRIDA = 0.35;
+/** Inclinação (graus) em que a neve começa a escorrer e em que não fica quase nada, e quanto (u) isso tira. */
+const ESCORRE: readonly [number, number] = [36, 56];
+const NA_PAREDE = 95;
+/** Alcance (u) da cova miúda e da dobra do morro, e a cova (u) que já vale inteira. */
+const PERTO = 1.5;
+const LONGE = 9;
+const COVA_CHEIA = 0.4;
+const DOBRA_CHEIA = 1.6;
+
+const S_NEVE = 64013;
+
+/** A linha da neve (u de frieza) na posição contínua do ano (`EstadoTempo.posicaoEstacao`). */
+export function linhaDaNeve(posicao: number): number {
+  const m = misturaDeEstacao(posicao, LINHA_DA_NEVE.length);
+  return LINHA_DA_NEVE[m.de] + (LINHA_DA_NEVE[m.para] - LINHA_DA_NEVE[m.de]) * m.t;
+}
+
+/** A neve perene (0..1) de um ponto de `frieza` com a linha em `linha`. */
+export function nevePerene(frieza: number, linha: number): number {
+  return NEVE_CHEIA * smoothstep(linha - BORDA, linha + BORDA, frieza);
+}
+
+/** O que falta de altura (u) para que haja neve no lugar mais frio, no inverno: abaixo disso não se faz conta. */
+const MAIS_FRIO = RUIDO + DA_DOBRA + DA_COVA + DA_SOMBRA + DA_ROCHA;
+export const NEVE_DE = Math.min(...LINHA_DA_NEVE) - BORDA - MAIS_FRIO;
+
+/** A frieza (u) do ponto; `chao` é a altura do chão desenhado. */
+export function friezaEm(x: number, z: number, semente: number, chao: (x: number, z: number) => number): number {
+  const y = chao(x, z);
+  const a = chao(x - PERTO, z), b = chao(x + PERTO, z), c = chao(x, z - PERTO), d = chao(x, z + PERTO);
+  const gx = (b - a) / (2 * PERTO), gz = (d - c) / (2 * PERTO);
+  const graus = (Math.atan(Math.hypot(gx, gz)) * 180) / Math.PI;
+  const cova = Math.max(-VARRIDA, Math.min(1, ((a + b + c + d) / 4 - y) / COVA_CHEIA));
+  const volta = (somaDaMontanha(x + LONGE, z, semente) + somaDaMontanha(x - LONGE, z, semente)
+    + somaDaMontanha(x, z + LONGE, semente) + somaDaMontanha(x, z - LONGE, semente)) / 4;
+  const dobra = clamp01((volta - somaDaMontanha(x, z, semente)) / DOBRA_CHEIA);
+  // O sol passa do lado de +z: a face que desce para −z fica na sombra.
+  const sombra = Math.max(-0.6, Math.min(1, gz / 0.7));
+  const s = sal(S_NEVE, semente), r = 0.5 * ruidoValor(x / 23, z / 23, s) + 0.3 * ruidoValor(x / 7.7, z / 7.7, s + 1) + 0.2 * ruidoValor(x / 2.3, z / 2.3, s + 2);
+  return y + 2 * RUIDO * (r - 0.5) + DA_COVA * cova + DA_DOBRA * dobra + DA_SOMBRA * sombra
+    - NA_PAREDE * smoothstep(ESCORRE[0], ESCORRE[1], graus);
+}
+
+/** Uma rocha que faz sombra na neve: o centro e o raio (u). */
+export interface RochaNaNeve { x: number; z: number; raio: number }
+
+/**
+ * A frieza por texel de um retângulo de `largura × altura` células a partir de
+ * `(x0, z0)`, `res` texels por célula; `undefined` fora do alcance da neve.
+ */
+export function friezaDaArea(
+  x0: number, z0: number, largura: number, altura: number, res: number, semente: number,
+  chao: (x: number, z: number) => number, rochas: () => readonly RochaNaNeve[],
+): Float32Array | undefined {
+  const m = primeiraMontanha(semente), x1 = x0 + largura, z1 = z0 + altura;
+  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return undefined;
+  // O chão lido uma vez por canto de célula: a conta de cada texel o pede cinco vezes.
+  const F = 2, n = largura + 2 * F + 1, h = new Float32Array(n * (altura + 2 * F + 1));
+  let alto = -Infinity;
+  for (let j = 0, k = 0; j <= altura + 2 * F; j++) for (let i = 0; i < n; i++, k++) alto = Math.max(alto, h[k] = chao(x0 - F + i, z0 - F + j));
+  if (alto < NEVE_DE) return undefined;
+  const lido = (x: number, z: number): number => {
+    const u = x - x0 + F, v = z - z0 + F, i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, k = j * n + i;
+    return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fz) + (h[k + n] * (1 - fx) + h[k + n + 1] * fx) * fz;
+  };
+  const L = largura * res, A = altura * res, out = new Float32Array(L * A);
+  for (let j = 0; j < A; j++) for (let i = 0; i < L; i++) {
+    const x = x0 + (i + 0.5) / res, z = z0 + (j + 0.5) / res;
+    out[j * L + i] = lido(x, z) < NEVE_DE ? -Infinity : friezaEm(x, z, semente, lido);
+  }
+  // Atrás da rocha (o lado sem sol) a neve dura: uma mancha do tamanho dela.
+  for (const p of rochas()) {
+    const cz = p.z - 0.8 * p.raio, r = 1.7 * p.raio;
+    for (let j = Math.max(0, Math.floor((cz - r - z0) * res)); j <= Math.min(A - 1, Math.floor((cz + r - z0) * res)); j++) {
+      for (let i = Math.max(0, Math.floor((p.x - r - x0) * res)); i <= Math.min(L - 1, Math.floor((p.x + r - x0) * res)); i++) {
+        const d = Math.hypot(x0 + (i + 0.5) / res - p.x, z0 + (j + 0.5) / res - cz);
+        out[j * L + i] += DA_ROCHA * (1 - smoothstep(0.5 * r, r, d));
+      }
+    }
+  }
+  return out;
+}
