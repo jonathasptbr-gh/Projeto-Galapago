@@ -215,7 +215,7 @@ function fazerGrupo(gx: number, gz: number, semente: number): Laje[] {
   // Os sítios das lajes, em fiadas desencontradas; um que falta deixa as vizinhas maiores.
   const vagas = new Map<number, Ponto>();
   const chave = (i: number, j: number): number => (j + 64) * 256 + i + 64;
-  for (let j = -nv - 2; j <= nv + 2; j++) for (let i = -nu - 2; i <= nu + 2; i++) {
+  for (let j = -nv - 3; j <= nv + 3; j++) for (let i = -nu - 3; i <= nu + 3; i++) {
     const h = (q: number): number => hash2(gx * 97 + i, gz * 89 + j, S_LAJE + q + semente);
     if (h(0) < 0.2) continue;
     vagas.set(chave(i, j), [i + (j & 1 ? 0.5 : 0) + 0.62 * (h(1) - 0.5), j + 0.62 * (h(2) - 0.5)]);
@@ -227,7 +227,7 @@ function fazerGrupo(gx: number, gz: number, semente: number): Laje[] {
     let p = celula;
     const mx = eu[0] * ru, mz = eu[1] * rv, sx = cx + mx * co - mz * si, sz = cz + mx * si + mz * co;
     if (Math.hypot(sx - cx, sz - cz) > 1.6 * GRUPO) continue;
-    for (let b = -2; b <= 2 && p.length > 2; b++) for (let a = -2; a <= 2 && p.length > 2; a++) {
+    for (let b = -3; b <= 3 && p.length > 2; b++) for (let a = -3; a <= 3 && p.length > 2; a++) {
       const v = a || b ? vagas.get(chave(i + a, j + b)) : undefined;
       if (!v) continue;
       // A mediatriz na grade esticada, levada ao mundo; o encaixe é o mesmo dos dois lados.
@@ -278,27 +278,43 @@ export function lajesNaArea(x0: number, z0: number, x1: number, z1: number, seme
 /** O ponto está sobre a laje, com `folga` u em volta? */
 export function sobreALaje(l: Laje, x: number, z: number, folga = 0): boolean {
   if ((x - l.x) ** 2 + (z - l.z) ** 2 > (l.raio + folga) ** 2) return false;
+  // O contorno não é convexo (a lasca que falta): conta os cruzamentos e, com folga, a distância à beira.
   const p = l.borda, n = p.length;
+  let dentro = false, d2 = Infinity;
   for (let i = 0; i < n; i += 2) {
-    const ax = p[i], az = p[i + 1], ex = p[(i + 2) % n] - ax, ez = p[(i + 3) % n] - az;
-    // A lasca que falta é rasa: para quem pisa, o contorno é o convexo.
-    if (ex * (z - az) - ez * (x - ax) < -(folga + 0.02) * Math.hypot(ex, ez)) return false;
+    const ax = p[i], az = p[i + 1], bx = p[(i + 2) % n], bz = p[(i + 3) % n], ex = bx - ax, ez = bz - az;
+    if (az > z !== bz > z && x < ax + (ex * (z - az)) / ez) dentro = !dentro;
+    if (!folga) continue;
+    const t = clamp01(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1));
+    d2 = Math.min(d2, (x - ax - ex * t) ** 2 + (z - az - ez * t) ** 2);
   }
-  return true;
+  return folga > 0 ? dentro || d2 <= folga * folga : dentro && d2 >= folga * folga;
 }
 
 /** O ponto está sobre alguma laje da montanha, com ou sem ela na cena? */
 export const naLajeDaMontanha = (x: number, z: number, semente: number): boolean => lajesNaArea(x - 0.01, z - 0.01, x + 0.01, z + 0.01, semente).some((l) => sobreALaje(l, x, z));
 
 /** As lajes desenhadas, por chunk: a cena as entrega quando monta o chunk (`entregarLajes`) e as tira com ele. */
-const naCena = new Map<string, readonly Laje[]>();
+const naCena = new Map<string, (readonly Laje[])[]>();
+let trocas = 0;
+/** Sobe a cada chunk de lajes que entra ou sai: quem guarda altura confere por ele. */
+export const versaoDasLajes = (): number => trocas;
 const daCena = (cx: number, cz: number): string => `${cx},${cz}`;
 
-/** Põe as lajes do chunk na cena; a função devolvida as tira, se outras não tiverem entrado no lugar. */
+/** Põe as lajes do chunk na cena; a função devolvida as tira. Vale a última que entrou e ainda está: a do chunk refeito, e de novo a velha se ele for descartado antes da troca. */
 export function entregarLajes(cx: number, cz: number, lajes: readonly Laje[]): () => void {
   const chave = daCena(cx, cz);
-  naCena.set(chave, lajes);
-  return () => { if (naCena.get(chave) === lajes) naCena.delete(chave); };
+  const pilha = naCena.get(chave) ?? [], minha = [...lajes];
+  naCena.set(chave, pilha);
+  pilha.push(minha);
+  trocas++;
+  return () => {
+    const i = pilha.indexOf(minha);
+    if (i < 0) return;
+    pilha.splice(i, 1);
+    if (!pilha.length && naCena.get(chave) === pilha) naCena.delete(chave);
+    trocas++;
+  };
 }
 
 /** A altura (u) do topo da laje `l` no ponto. */
@@ -310,7 +326,7 @@ export function lajeSob(x: number, z: number): Laje | null {
   let qual: Laje | null = null;
   const cx = Math.floor(x / TAMANHO_CHUNK), cz = Math.floor(z / TAMANHO_CHUNK);
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const lista = naCena.get(daCena(cx + i, cz + j));
+    const lista = naCena.get(daCena(cx + i, cz + j))?.at(-1);
     if (lista) for (const l of lista) if (sobreALaje(l, x, z) && (!qual || topo(l, x, z) > topo(qual, x, z))) qual = l;
   }
   return qual;
