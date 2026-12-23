@@ -4,8 +4,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento (6):** RT2 (R42), RT4 (B87), RT5, CB6 (B81, B83, bichos e B89), MA3 e MA3b. **Na fila de publicação:** RT2 e RT3 (B85, B86 e B88); RT7.
-- **Aprovados, na ordem das vagas:** R43, RT6, PT1, RT8 (depois da MA3), MA4, DS11, AC9b. Até as 7h de 2026-12-23 a gerência segue as próprias recomendações (operador); sem mais o que fazer, revisão geral das últimas horas. As 13 decisões da caça: aprovadas como recomendadas.
+- **Em andamento (6):** MA3, MA3b, CB6 (B81, B83, bichos e B89), RT2 (limpeza dos botões velhos de ⚙), RT6 e R43. **Na fila de publicação:** RT7, RT5 e RT4 (B87).
+- **Aprovados, na ordem das vagas:** PT1 (depois da MA3 e do CB6), RT8 (depois da MA3), MA4, DS11, AC9b. Até as 7h de 2026-12-23 a gerência segue as próprias recomendações (operador); sem mais o que fazer, revisão geral das últimas horas. As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
 
