@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pararRelogio } from './sem_desenho.mjs';
 
 // TESTE DE GPU (MEDIÇÃO): o teste roda inteiro no jogo real (SwiftShader), devolve
 // o jogo exatamente como estava e o quadro desenhado depois é o de antes, byte a
@@ -34,7 +35,7 @@ test.beforeEach(async ({ page }) => {
     return r.debug.pendente == null && (r.debug.pref == null || r.debug.pref.fase === 'pronto') && !!c;
   }), { timeout: 180_000 }).toBe(true);
   // Para o relógio virtual logo adiante (pauseAt corre até lá disparando os quadros).
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5000);
+  await pararRelogio(page);
 
   // O estado que o teste mexe, e o quadro parado lido inteiro (hash + bytes guardados).
   await page.addScriptTag({ content: `

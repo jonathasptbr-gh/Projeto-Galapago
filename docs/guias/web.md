@@ -58,7 +58,7 @@ botão citado que não existe, simulação que usa tela, relógio ou sorteio e c
 
 ### Testes lentos
 
-O Vitest ([config](../../web/vitest.config.ts)) usa um worker por núcleo e 20 s por caso, sem exceção. No suite em paralelo um caso leva cerca do dobro do tempo: **o que passa de ~10 s sozinho se divide**, não ganha limite maior.
+O Vitest ([config](../../web/vitest.config.ts)) usa um worker por núcleo e 20 s por caso; no CI, 40 s, porque o mesmo caso varia ~1,6× entre as máquinas de lá. No suite em paralelo um caso leva cerca do dobro do tempo: **o que passa de ~10 s sozinho se divide**, não ganha limite maior.
 
 - Um caso por janela ou por grupo de sementes (`it.each`), quando cada iteração prova sozinha a regra; o que soma entre iterações fica num caso final.
 - Janela, cena ou preparo gerado uma vez por arquivo, em memória preguiçosa, quando os casos só leem. Quem transfere ou muta clona antes. Quem compara com o mundo feito do zero gera sem a `MemoriaJanela` (`semMemoria` em `gerenciador.test.ts`).

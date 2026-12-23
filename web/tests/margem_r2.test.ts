@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { LARGURA_BANCO, aguaEm, margemVivaEm } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo, decorDaMargemDoRelevo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
@@ -195,11 +195,7 @@ describe('R2 — raízes do barranco (ajuste do operador)', () => {
 });
 
 describe('R2 — raízes no chão desenhado', () => {
-  it('descem a parede do chão desenhado, a maior parte fora da terra', () => {
-    const flora = JSON.parse(fs.readFileSync('public/data/flora.json', 'utf8'));
-    const raizes = malhasDeRaiz();
-    const resumo = resumoDaFlora({ meshes: { ...flora.meshes, ...raizes } });
-    let n = 0, enterradas = 0;
+  describe('descem a parede do chão desenhado', () => {
     // Procedural: os chunks de raízes achadas pela regra (decor da margem) —
     // os trechos fixos ([168, 137] e [131, 304] na R2, [72, 184] e [136, 312]
     // na N2) mudavam a cada etapa da água. N6: o vale é manso e a raiz só
@@ -210,7 +206,8 @@ describe('R2 — raízes no chão desenhado', () => {
     // âncora (ancoraDaRaiz) aceita no chão analítico tomado nos vértices da
     // malha de 0,5 u (o desenhado), barato de medir.
     const chunks: { s: number; cx: number; cz: number; n: number }[] = [];
-    for (const s of [42, 11, 3]) {
+    // Uma semente por preparo: as três num caso só passavam do limite de tempo no CI.
+    for (const s of [42, 11, 3]) beforeAll(() => {
       const porChunk = new Map<string, { s: number; cx: number; cz: number; n: number }>();
       // O chão desenhado é o analítico nos vértices da malha de 0,5 u.
       const vertices = new Map<number, number>();
@@ -233,7 +230,12 @@ describe('R2 — raízes no chão desenhado', () => {
         c.n++;
       }
       chunks.push(...porChunk.values());
-    }
+    });
+    it('a maior parte fora da terra', () => {
+    const flora = JSON.parse(fs.readFileSync('public/data/flora.json', 'utf8'));
+    const raizes = malhasDeRaiz();
+    const resumo = resumoDaFlora({ meshes: { ...flora.meshes, ...raizes } });
+    let n = 0, enterradas = 0;
     chunks.sort((a, b) => b.n - a.n);
     for (const { s: S, cx, cz } of chunks.slice(0, 8)) {
       if (n > 3) break;
@@ -259,6 +261,7 @@ describe('R2 — raízes no chão desenhado', () => {
     }
     expect(n).toBeGreaterThan(3);
     expect(enterradas).toBeLessThanOrEqual(1);
+    });
   });
 });
 

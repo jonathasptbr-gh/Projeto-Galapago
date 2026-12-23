@@ -3,7 +3,8 @@ import { defineConfig } from 'vitest/config';
 import { AvisoDeCasosLentos } from './tests/apoio/casos_lentos.ts';
 import { PartesPorTempo } from './tests/apoio/partes.ts';
 
-const LIMITE_MS = 20_000;
+// No CI o dobro: o mesmo caso varia ~1,6× de uma máquina de lá para outra.
+const LIMITE_MS = process.env.CI ? 40_000 : 20_000;
 
 export default defineConfig({
   test: {
