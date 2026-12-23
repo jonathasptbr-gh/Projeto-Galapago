@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
+import { CAMERA_FRENTE, FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { A_MAIS_MAX } from './sim/vista_larga';
 
@@ -33,10 +33,10 @@ export const ALTURA_CAMERA_PADRAO = ALTURA_CAMERA_MAX;
 
 /**
  * VISTA ÍNTIMA (operador, 2026-12-16): no zoom mais próximo a câmera deita
- * mais e o animal desce para o terço de baixo da tela — a vista passa por cima
- * dele e mostra mais do que vem à frente. O deitar e o deslocamento da tela
- * vêm na pinça toda, a passo constante (`aproximacao`): nada na altura de
- * partida, tudo na mínima.
+ * mais, na pinça toda, a passo constante (`aproximacao`): nada na altura de
+ * partida, tudo na mínima. Parado, o animal fica no centro da tela; só o
+ * caminho o desloca (`FrenteDaCorrida`; operador, 2026-12-23). Com CÂMERA NA
+ * FRENTE desligada, o quadro sobe e ele desce para o terço de baixo, como antes.
  *
  * Aqui, o pitch (graus) na altura máxima, a de partida: o de sempre (a reta
  * 25 → −60°, 8 → −35°).
@@ -45,8 +45,8 @@ export const PITCH_LONGE_GRAUS = -60 + (25 * (25 - ALTURA_CAMERA_MAX)) / 17;
 /** Pitch (graus) na altura mínima (era −32,1° até a 0.1.45 e −26,1° na 0.1.46). */
 export const PITCH_PERTO_GRAUS = -23;
 /**
- * Quanto a tela sobe na altura mínima, em fração da meia altura: o foco fica
- * em NDC y = −0,4, a 30% da altura da tela a partir de baixo.
+ * Sem a CÂMERA NA FRENTE, quanto a tela sobe na altura mínima, em fração da
+ * meia altura: o foco fica em NDC y = −0,4, a 30% da altura da tela a partir de baixo.
  */
 export const DESLOCA_TELA_INTIMO = 0.4;
 
@@ -80,17 +80,16 @@ export function pitchDaAltura(altura: number): number {
 }
 
 /**
- * Quanto a tela sobe (fração da meia altura) nesta altura: 0 na de partida,
- * 0,4 na mínima, em reta (operador, 2026-12-16: gradual desde o início da
- * pinça; na 0.1.46–0.1.47 entrava só de 12 a 6).
+ * Quanto a tela sobe (fração da meia altura) nesta altura: nada, com a CÂMERA
+ * NA FRENTE; sem ela, 0 na de partida a 0,4 na mínima, em reta.
  */
 export function deslocamentoDaTela(altura: number): number {
-  return DESLOCA_TELA_INTIMO * aproximacao(altura);
+  return CAMERA_FRENTE.ligada ? 0 : DESLOCA_TELA_INTIMO * aproximacao(altura);
 }
 
-/** Até onde (alturas da vista, no chão) a tela mostra à frente do foco, nesta altura. */
+/** Até onde (alturas da vista, no chão) a tela mostra à frente do animal, nesta altura, com a vista adiantada. */
 function fundoDaVista(altura: number): number {
-  return (1 + deslocamentoDaTela(altura)) / 2 / Math.sin(-pitchDaAltura(altura));
+  return (1 + DESLOCA_TELA_INTIMO * aproximacao(altura)) / 2 / Math.sin(-pitchDaAltura(altura));
 }
 
 /**
@@ -110,6 +109,8 @@ export const LIMITE_VISTA = { x: 0.78, baixo: 0.85, cima: 0.7 };
 /** Perto, quanto do que sobra do limite à borda ela pode tomar num tranco, até a vista a alcançar (`VISTA_TAU`, s). */
 const FOLGA_ELASTICA = 0.45;
 const VISTA_TAU = 0.12;
+/** Quanto (fração da meia tela) o adianto guarda até o limite, para cima e para baixo. */
+const FOLGA_DO_TRANCO = 0.1;
 /** Quanto (unidades) o corpo passa do ponto medido na tela: para os lados, para baixo (patas) e para cima. */
 const CORPO_NA_TELA = { x: 0.6, baixo: 0.75, cima: 0.6 };
 
@@ -164,8 +165,8 @@ export class CameraRig {
   readonly focus = new THREE.Vector3();
   /**
    * O ponto do chão do foco (y = `focus.y`) no CENTRO da tela. É o foco,
-   * salvo na vista íntima, em que a tela sobe e o centro fica à frente do
-   * animal. A sombra do sol e o céu centram aqui (a caixa da sombra é pela
+   * salvo sem a CÂMERA NA FRENTE, em que a tela sobe e o centro fica à frente
+   * do animal. A sombra do sol e o céu centram aqui (a caixa da sombra é pela
    * tela, `caixa_sombra`).
    */
   readonly centroTela = new THREE.Vector3();
@@ -185,6 +186,8 @@ export class CameraRig {
   distance = 60;
   aspect = 1;
   private tremorT = 0;
+  /** O `deslocamentoDaTela` do quadro de agora. */
+  private desloca = 0;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
   private readonly back = new THREE.Vector3();
   private readonly cima = new THREE.Vector3();
@@ -212,11 +215,11 @@ export class CameraRig {
     return this.height * this.escala;
   }
 
-  /** A vista de agora para o adianto (`FrenteDaCorrida`). Na tela baixa ele desce menos o animal, que já está perto da borda. */
+  /** A vista de agora para o adianto (`FrenteDaCorrida`). Na tela baixa ele para antes, com folga para o tranco dela. */
   vistaDaFrente(): VistaDaFrente {
-    const sobra = limitesDaVista(this.alturaNaTela, this.aspect).baixo - deslocamentoDaTela(this.height);
+    const lim = limitesDaVista(this.alturaNaTela, this.aspect);
     return {
-      altura: this.alturaNaTela, cima: THREE.MathUtils.clamp(sobra, 0, FRENTE_MAX.cima),
+      altura: this.alturaNaTela, cima: Math.min(FRENTE_MAX, lim.baixo - FOLGA_DO_TRANCO), baixo: Math.min(FRENTE_MAX, lim.cima - FOLGA_DO_TRANCO),
       aspect: this.aspect, yaw: this.yaw, pitch: this.pitch + this.ajustePitch,
     };
   }
@@ -228,10 +231,11 @@ export class CameraRig {
 
   updateProjection(): void {
     const hh = this.alturaNaTela / 2;
-    // A tela sobe na vista íntima: a câmera continua no raio do foco (o cone
+    // Sem a CÂMERA NA FRENTE a tela sobe: a câmera continua no raio do foco (o cone
     // de oclusão, o tilt-shift pela distância e o modo pixel seguem iguais),
     // só o quadro é deslocado para cima e o foco desce na tela.
-    const s = hh * deslocamentoDaTela(this.height);
+    this.desloca = deslocamentoDaTela(this.height);
+    const s = hh * this.desloca;
     this.camera.left = -hh * this.aspect;
     this.camera.right = hh * this.aspect;
     this.camera.top = hh + s;
@@ -243,6 +247,8 @@ export class CameraRig {
   }
 
   updatePosition(): void {
+    // CÂMERA NA FRENTE foi ligada ou desligada em ⚙.
+    if (this.desloca !== deslocamentoDaTela(this.height)) return this.updateProjection();
     this.euler.set(this.pitch + this.ajustePitch, this.yaw, 0, 'YXZ');
     this.back.set(0, 0, 1).applyEuler(this.euler);
     this.camera.position.copy(this.focus).addScaledVector(this.back, this.distance);

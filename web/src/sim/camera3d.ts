@@ -151,8 +151,8 @@ export class CameraAuto {
 /** R24: a vista à frente da corrida no zoom próximo (⚙ › TESTES DA VERSÃO › CÂMERA NA FRENTE). */
 export const CAMERA_FRENTE = { ligada: true };
 
-/** Até onde (fração da meia tela) o foco se adianta: de lado, para o alto da tela e para baixo. */
-export const FRENTE_MAX = { lado: 0.48, cima: 0.3, baixo: 0.7 };
+/** Até onde (fração da meia tela) o foco se adianta, igual para todo lado da tela (operador, 2026-12-23). */
+export const FRENTE_MAX = 0.48;
 /** Quanto do ponto adiante no caminho entra na vista de longe. */
 export const ADIANTO_CAMINHO = 0.62;
 /** O trecho adiante (em alturas da vista) que dá o rumo da frente, e o traço que já a leva inteira. */
@@ -192,8 +192,9 @@ export interface CaminhoAFrente {
 export interface VistaDaFrente {
   /** Unidades de cima a baixo da tela. */
   altura: number;
-  /** Quanto o foco pode subir, se menos que `FRENTE_MAX.cima` (tela baixa). */
+  /** Quanto o foco pode subir e descer na tela, se menos que `FRENTE_MAX` (tela baixa: ela não chega à borda). */
   cima?: number;
+  baixo?: number;
   aspect: number;
   yaw: number;
   pitch: number;
@@ -303,9 +304,9 @@ export class FrenteDaCorrida {
     const sen = Math.sin(v.yaw);
     const cos = Math.cos(v.yaw);
     const meia = v.altura / 2;
-    const lado = (this.rx * cos - this.rz * sen) * FRENTE_MAX.lado * meia * v.aspect;
+    const lado = (this.rx * cos - this.rz * sen) * FRENTE_MAX * meia * v.aspect;
     const alto = -this.rx * sen - this.rz * cos;
-    const frente = alto * (alto > 0 ? v.cima ?? FRENTE_MAX.cima : FRENTE_MAX.baixo) * meia / Math.max(0.1, -Math.sin(v.pitch));
+    const frente = alto * ((alto > 0 ? v.cima : v.baixo) ?? FRENTE_MAX) * meia / Math.max(0.1, -Math.sin(v.pitch));
     return { x: lado * cos - frente * sen, z: -lado * sen - frente * cos };
   }
 }

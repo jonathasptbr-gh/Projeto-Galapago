@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import {
-  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, TREMOR, calmaDoGiro, deslocamentoDaTela, limitesDaVista, margemDaVista,
+  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, DESLOCA_TELA_INTIMO, TREMOR, aproximacao, calmaDoGiro, deslocamentoDaTela, limitesDaVista, margemDaVista,
 } from '../src/controls';
 import { CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, GIRO_NA_MAO_PX, type QuadroCameraAuto } from '../src/sim/camera3d';
 import { Corpo, type Defs } from '../src/sim/corpo';
@@ -236,19 +236,34 @@ describe('R24: perto, a vista abre o lado do caminho desde o traço', () => {
       const tela = new CameraRig();
       tela.setViewport(w, h);
       tela.setHeight(altura);
-      const MAX: Record<string, number> = { esquerda: FRENTE_MAX.lado, direita: FRENTE_MAX.lado, baixo: FRENTE_MAX.baixo, cima: tela.vistaDaFrente().cima! };
-      // Deitada, ela já está no pé da tela: para cima quase não há o que adiantar, e o atraso macio do passo aparece.
-      const folga = w > h && rumo === 'cima' ? 0.08 : 0;
+      const MAX: Record<string, number> = { esquerda: FRENTE_MAX, direita: FRENTE_MAX, baixo: tela.vistaDaFrente().baixo!, cima: tela.vistaDaFrente().cima! };
       const de = `${w}×${h}, altura ${altura}, ${v} u/s, ${rumo}`;
       const s = andarCaminho([[0, 0], [x * 6, z * 6]], v, altura, { w, h });
       const em = (t: number): number => oposto(rumo, s[Math.round(t / DT) - 1]);
-      expect(em(0.5), de).toBeGreaterThan(0.1 * MAX[rumo] - folga);
+      expect(em(0.5), de).toBeGreaterThan(0.1 * MAX[rumo]);
       // B85: sem correr: em 0,1 s, menos de um quinto da meia tela
       for (let k = 6; k < s.length; k++) expect(Math.abs(oposto(rumo, s[k]) - oposto(rumo, s[k - 6])), `${de}, ${s[k].t}`).toBeLessThan(0.18);
       // na arrancada quase não vai para o lado do caminho, e o adianto fica até o fim dele
       for (const q of s) expect(oposto(rumo, q), `${de}, ${q.t}`).toBeGreaterThan(-0.15);
-      for (const q of s) if (q.anda && q.t > 1.7) expect(oposto(rumo, q), `${de}, ${q.t}`).toBeGreaterThan(0.7 * MAX[rumo] - folga);
+      for (const q of s) if (q.anda && q.t > 1.7) expect(oposto(rumo, q), `${de}, ${q.t}`).toBeGreaterThan(0.7 * MAX[rumo]);
       for (const q of s) expect(oposto(rumo, q), de).toBeLessThan(MAX[rumo] + 0.12);
+    }
+  });
+  it('a mesma regra para todo lado: na tela em pé o adianto é a mesma fração para cima, para baixo e para os lados, e a diagonal, na proporção', () => {
+    const rig = new CameraRig();
+    rig.setViewport(390, 844);
+    for (const altura of [6, 9, 12]) {
+      rig.setHeight(altura);
+      for (let g = 0; g < 360; g += 15) {
+        const a = (g * Math.PI) / 180, f = new FrenteDaCorrida();
+        f.rumo({ dx: 9 * Math.cos(a), dz: 9 * Math.sin(a), arco: 9, total: 9 }, altura, 1e3);
+        const o = f.foco(rig.vistaDaFrente());
+        rig.focusOn(o.x, 0, o.z);
+        rig.camera.updateMatrixWorld();
+        const n = rig.focus.clone().set(0, 0, 0).project(rig.camera);
+        expect(n.x, `altura ${altura} rumo ${g}`).toBeCloseTo(-FRENTE_MAX * Math.cos(a), 6);
+        expect(n.y, `altura ${altura} rumo ${g}`).toBeCloseTo(FRENTE_MAX * Math.sin(a), 6);
+      }
     }
   });
   it('num caminho curto também, antes de ela parar; parada, a vista volta ao centro devagar', () => {
@@ -257,6 +272,15 @@ describe('R24: perto, a vista abre o lado do caminho desde o traço', () => {
     expect(s[fim].x).toBeGreaterThan(0.35);
     for (let k = fim + 1; k < s.length; k++) expect(Math.abs(s[k].x - s[k - 1].x) / DT).toBeLessThan(0.9);
     expect(Math.abs(s[s.length - 1].x)).toBeLessThan(0.03);
+  });
+  it('parada, volta ao centro sem passar do ponto, de todo rumo, em pé e deitada', () => {
+    for (const [w, h] of [[390, 844], [844, 390]]) for (const [rumo, x, z] of RUMOS) {
+      const s = andarCaminho([[0, 0], [x * 5, z * 5]], 3.4, 6, { w, h, depois: 7 });
+      const fim = s.findIndex((q) => !q.anda);
+      expect(oposto(rumo, s[fim]), rumo).toBeGreaterThan(0.1);
+      for (const q of s.slice(fim)) expect(oposto(rumo, q), `${w}×${h} ${rumo} ${q.t}`).toBeGreaterThan(-0.03);
+      expect(Math.abs(oposto(rumo, s[s.length - 1])), rumo).toBeLessThan(0.03);
+    }
   });
   it('com a vista girada, o lado é o da tela', () => {
     expect(andarCaminho([[0, 0], [0, -6]], 3.4, 8, { yaw: Math.PI / 2 })[90].x).toBeLessThan(-0.3);
@@ -278,7 +302,7 @@ describe('R24: perto, a vista abre o lado do caminho desde o traço', () => {
   it('fora do traço, desviando, o adianto não passa do máximo; no fim do caminho, fica o rumo que valia', () => {
     const f = new FrenteDaCorrida();
     const v = { altura: 6, aspect: 0.46, yaw: 0, pitch: -0.4 };
-    const max = FRENTE_MAX.lado * 3 * 0.46;
+    const max = FRENTE_MAX * 3 * 0.46;
     for (let k = 0; k < 120; k++) f.rumo({ dx: -2, dz: 0, arco: 0.5, total: 6 }, 6, DT);
     expect(f.foco(v).x).toBeCloseTo(-max, 3);
     for (let k = 0; k < 60; k++) f.rumo({ dx: 0.2, dz: 0.1, arco: 0.25, total: 6 }, 6, DT);
@@ -289,7 +313,7 @@ describe('R24: perto, a vista abre o lado do caminho desde o traço', () => {
     const v = { altura: 8, aspect: 0.5, yaw: 0, pitch: -0.5 };
     for (let k = 0; k < 90; k++) { f.medir(5 * DT, 0, DT); f.rumo(null, 8, DT); }
     const correndo = f.foco(v);
-    expect(correndo.x).toBeCloseTo(FRENTE_MAX.lado * 2, 2);
+    expect(correndo.x).toBeCloseTo(FRENTE_MAX * 2, 2);
     f.medir(0, 0, 0);
     f.medir(Number.NaN, 0, DT);
     f.rumo(null, 8, 0);
@@ -339,7 +363,7 @@ describe('B85: de perto a vista é elástica', () => {
       const fim = c.traco[c.traco.length - 1], calma = calmaDoGiro(altura);
       rig.yaw += fim ? auto.giro(DT, { dx: fim.x - c.pos.x, dz: fim.y - c.pos.y, ndcX: 0, desenhando: false, altura, yaw: rig.yaw, perto: 1, calma }) : auto.assentar(DT, 1, calma);
       rig.updatePosition();
-      rig.manterNaVista(p.x - falta.x, 0, p.z - falta.z, 0, 0, FRENTE_MAX.lado);
+      rig.manterNaVista(p.x - falta.x, 0, p.z - falta.z, 0, 0, FRENTE_MAX);
       rig.manterNaVista(p.x, 0, p.z, DT, 1);
       const nova = { x: (rig.focus.x - foco.x) / DT, z: (rig.focus.z - foco.z) / DT };
       const a = Math.hypot(nova.x - vel.x, nova.z - vel.z) / DT;
@@ -369,10 +393,8 @@ describe('B85: de perto a vista é elástica', () => {
   it('arrancada, freada, pulo, golpe e zigue-zague chegam macios, e ela não sai da tela', () => {
     for (const [w, h] of [[390, 844], [844, 390]]) for (const altura of [6, 9]) for (const [nome, pts, faz, pico, media] of CASOS) {
       const r = seguir(pts, w, h, altura, faz), de = `${nome}, ${w}×${h}, altura ${altura}`;
-      // Deitada a tela é baixa: o golpe para o alto dela dá o tranco que, em pé, dá o de lado (178 e 19).
-      const baixa = nome === 'golpe' && w > h ? 1.2 : 1;
-      expect(r.a, de).toBeLessThan(pico * baixa);
-      expect(r.rms, de).toBeLessThan(media * baixa);
+      expect(r.a, de).toBeLessThan(pico);
+      expect(r.rms, de).toBeLessThan(media);
       expect(r.x, de).toBeLessThan(0.8);
       expect(r.y, de).toBeLessThan(0.8);
     }
@@ -439,15 +461,22 @@ describe('CÂMERA AUTO de perto: gira devagar', () => {
       return g / DT / GRAU;
     });
   };
-  /** A velocidade (alturas de tela por segundo) do ponto do alto da tela, com a vista girando a `w` °/s. */
+  /** A velocidade (alturas de tela por segundo) do ponto do alto da tela, com a vista (de perto, adiantada para cima) girando a `w` °/s em volta dela. */
   const naTela = (altura: number, w: number): number => {
     const rig = new CameraRig();
     rig.setViewport(390, 844);
     rig.setHeight(altura);
+    const f = new FrenteDaCorrida(), adiante = (DESLOCA_TELA_INTIMO * aproximacao(altura)) / FRENTE_MAX;
+    const adiantar = (): void => {
+      f.rumo({ dx: -9 * adiante * Math.sin(rig.yaw), dz: -9 * adiante * Math.cos(rig.yaw), arco: 9, total: 9 }, altura, 1e3);
+      const o = f.foco(rig.vistaDaFrente());
+      rig.focusOn(o.x, 0, o.z);
+    };
+    adiantar();
     rig.camera.updateMatrixWorld();
     const p = rig.screenToGround(0, 0, { left: -195, top: 0, width: 390, height: 844 } as DOMRect)!;
     rig.yaw += w * GRAU * 0.001;
-    rig.updatePosition();
+    adiantar();
     rig.camera.updateMatrixWorld();
     p.project(rig.camera);
     return Math.abs(p.x) / 2 * rig.aspect / 0.001;
