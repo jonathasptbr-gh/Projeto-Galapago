@@ -3,7 +3,7 @@
  * quadro), decide com `sim/som.ts` e manda o `MotorSom` tocar.
  *
  * Criatura: passos por terreno, comer, beber, respiração cansada, ganido de
- * dor e o sono. Ambiente: vento, chuva, água mansa e corredeira, os bichos que
+ * dor e o sono. Ambiente: vento, chuva, água de queda rápida, os bichos que
  * há em volta (`sim/som_ambiente`) e o fogo.
  * Sem música e sem os sons do caçador e da interface (por enquanto).
  */
@@ -76,7 +76,7 @@ export const ARQUIVOS_SOM: readonly string[] = [
 const DUR_TESTE_S = 1.8;
 /** As camadas do ambiente de antes e as do que segue o lugar (R30): um conjunto toca, o outro cala. */
 const SO_DE_ANTES = ['passaros', 'insetos'];
-const SO_DO_LUGAR = ['corredeira', 'aves', 'aves2', 'grilos'];
+const SO_DO_LUGAR = ['aves', 'aves2', 'grilos'];
 
 export class SomJogo {
   readonly motor = new MotorSom();
@@ -94,7 +94,6 @@ export class SomJogo {
   /** Onde soam a água e o fogo: um objeto fixo por camada (o motor guarda a referência). */
   private readonly posAgua: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posFogo: Ponto3 = { x: 0, y: 0, z: 0 };
-  private readonly posCorredeira: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posAves: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posGrilos: Ponto3 = { x: 0, y: 0, z: 0 };
   /** R30: o ambiente que segue o lugar. */
@@ -124,7 +123,6 @@ export class SomJogo {
     this.motor.camada('passaros', a.passaros.arquivo, false);
     this.motor.camada('insetos', a.insetos.arquivo, false);
     this.motor.camada('agua', a.agua.arquivo, true, 1, 16000);
-    this.motor.camada('corredeira', a.agua.arquivo, true);
     this.motor.camada('aves', a.passaros.arquivo, true);
     this.motor.camada('aves2', a.passaros.arquivo, true, DEFS_SOM.area.bichos.segundo.taxa);
     this.motor.camada('grilos', a.insetos.arquivo, true);
@@ -303,18 +301,16 @@ export class SomJogo {
     const a = this.area, y = e.criatura.y;
     a.quadro({
       dt: e.dt, x: e.criatura.x, z: e.criatura.z, luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve,
-      agua: this.agua, aguaSom: e.aguaSom, bichos: e.bichos, sorteio: () => this.rnd(),
+      aguaSom: e.aguaSom, bichos: e.bichos, sorteio: () => this.rnd(),
     });
     for (const id of SO_DE_ANTES) this.motor.ajustar(id, 0);
-    this.motor.ajustar('vento', a.vento, a.taxaVento);
+    this.motor.ajustar('vento', a.vento, a.taxaVento, a.corteVentoHz);
     this.motor.ajustar('chuva', a.chuva);
     this.motor.ajustar('agua', a.agua.volume, undefined, a.corteHz);
-    this.motor.ajustar('corredeira', a.corredeira.volume);
     this.motor.ajustar('aves', a.passaros.volume);
     this.motor.ajustar('aves2', a.passaros.volume * DEFS_SOM.area.bichos.segundo.volume);
     this.motor.ajustar('grilos', a.insetos.volume);
     this.por('agua', this.posAgua, a.agua.pos, y);
-    this.por('corredeira', this.posCorredeira, a.corredeira.pos, y);
     this.por('aves', this.posAves, a.passaros.pos, y);
     this.por('aves2', this.posAves, a.passaros.pos, y);
     this.por('grilos', this.posGrilos, a.insetos.pos, y);
@@ -333,7 +329,7 @@ export class SomJogo {
     const A = DEFS_SOM.ambiente, cri = e.criatura;
     for (const id of SO_DO_LUGAR) this.motor.ajustar(id, 0);
     const mix = mixAmbiente({ luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve, distAgua: this.agua ? this.agua.d : Infinity }, A);
-    this.motor.ajustar('vento', A.vento.volume * mix.vento, mix.taxaVento);
+    this.motor.ajustar('vento', A.vento.volume * mix.vento, mix.taxaVento, 16000);
     this.motor.ajustar('chuva', A.chuva.volume * mix.chuva);
     this.motor.ajustar('passaros', A.passaros.volume * mix.passaros);
     this.motor.ajustar('insetos', A.insetos.volume * mix.insetos);
@@ -389,10 +385,8 @@ export class SomJogo {
       if (novo) this.coaxo(lado, A.sapos.volume);
     } else if (item === 'respiracao') laco('respiracao', C.respiracao.volume);
     else if (item === 'dormir') laco('dormir', C.dormir.volume);
-    else if (item === 'corredeira') laco('agua', A.agua.volume, 16000);
-    else if (item === 'rio') laco('agua', doLugar ? W.agua.lento : A.agua.volume, doLugar ? W.agua.corte_lento_hz : 16000);
-    else if (item === 'lago') laco('agua', doLugar ? W.agua.lago : A.agua.volume_lago, A.agua.corte_lago_hz);
-    else if (item === 'vento') laco('vento', doLugar ? W.vento.volume : A.vento.volume);
+    else if (item === 'corredeira') laco('agua', doLugar ? W.agua.volume : A.agua.volume, doLugar ? W.agua.corte_cheio_hz : 16000);
+    else if (item === 'vento') laco('vento', doLugar ? W.vento.volume : A.vento.volume, doLugar ? W.vento.corte_forte_hz : 16000);
     else if (item === 'chuva') laco('chuva', A.chuva.volume);
     else if (item === 'passaros') laco('passaros', A.passaros.volume);
     else if (item === 'insetos') laco('insetos', A.insetos.volume);

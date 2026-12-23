@@ -280,7 +280,7 @@ describe('AU1 — arquivos e créditos', () => {
   });
 
   it('o TESTAR SONS passa por todos os grupos do conceito', () => {
-    for (const k of ['passo:grama', 'passo:agua', 'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'vento', 'chuva', 'rio', 'lago', 'passaros', 'insetos', 'sapos', 'fogo']) {
+    for (const k of ['passo:grama', 'passo:agua', 'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'vento', 'chuva', 'corredeira', 'passaros', 'insetos', 'sapos', 'fogo']) {
       expect(SEQUENCIA_TESTE).toContain(k);
     }
   });

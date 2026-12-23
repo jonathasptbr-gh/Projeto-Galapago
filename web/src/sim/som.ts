@@ -262,10 +262,6 @@ export interface AguaOuvida extends PontoPerto {
   corrente: number;
   /** Volume 0..1, já com a distância. */
   volume: number;
-  /** Quanto dela chega (0..1): a distância e, na água parada, o tamanho; sem o volume da voz. */
-  presenca: number;
-  /** O meio da célula mais perto da voz que mais soa: ali há água (o meio do que se ouve pode cair no seco). */
-  celula: { x: number; z: number };
 }
 
 /** Fundura (u) a partir da qual a água parada soa como lago: a poça e o filme da chuva não têm voz. */
@@ -303,7 +299,6 @@ export class EscutaDaAgua {
     if (this.correntes.size > 20000) this.correntes.clear();
     let novas = 0;
     let dRio = Infinity, dLago = Infinity, lago = 0, sx = 0, sz = 0, peso = 0;
-    let rioX = 0, rioZ = 0, lagoX = 0, lagoZ = 0;
     const cx = Math.floor(x), cz = Math.floor(z);
     for (const [di, dj] of this.volta) {
       const i = cx + di, j = cz + dj;
@@ -323,18 +318,9 @@ export class EscutaDaAgua {
       const v = c.v;
       // Perto do raio a célula entra e sai devagar.
       const w = (1 - q / this.raio) ** 2;
-      if (v > 0.5) {
-        if (q < dRio) {
-          dRio = q;
-          rioX = i + 0.5;
-          rioZ = j + 0.5;
-        }
-      } else if (prof >= LAGO_SOA_PROF) {
-        if (q < dLago) {
-          dLago = q;
-          lagoX = i + 0.5;
-          lagoZ = j + 0.5;
-        }
+      if (v > 0.5) dRio = Math.min(dRio, q);
+      else if (prof >= LAGO_SOA_PROF) {
+        dLago = Math.min(dLago, q);
         lago += w;
       } else continue;
       const p = w ** 4;
@@ -345,15 +331,12 @@ export class EscutaDaAgua {
     if (!(peso > 0)) return null;
     const rio = d.volume * ganhoPorDistancia(dRio, dist);
     const parada = d.volumeLago * ganhoPorDistancia(dLago, dist) * Math.min(1, lago / LAGO_CHEIO);
-    const doRio = rio >= parada;
     const soma = rio * rio + parada * parada;
     return {
       x: sx / peso, z: sz / peso, d: Math.min(dRio, dLago),
       // A beira lenta do rio é água parada também: o rio, sozinho, já a cobre.
       corrente: soma > 0 ? smoothstep(0, 0.5, (rio * rio) / soma) : 0,
       volume: Math.max(rio, parada),
-      presenca: doRio ? rio / d.volume : parada / d.volumeLago,
-      celula: doRio ? { x: rioX, z: rioZ } : { x: lagoX, z: lagoZ },
     };
   }
 }
@@ -441,6 +424,6 @@ export function rotuloVolume(volume: number): string {
 export const SEQUENCIA_TESTE = [
   'passo:grama', 'passo:terra', 'passo:pedra', 'passo:folhas', 'passo:neve', 'passo:agua', 'passo:lama', 'rocar',
   'comer', 'beber', 'respiracao', 'ganido', 'dormir',
-  'vento', 'chuva', 'corredeira', 'rio', 'lago', 'passaros', 'insetos', 'sapos', 'fogo',
+  'vento', 'chuva', 'corredeira', 'passaros', 'insetos', 'sapos', 'fogo',
 ] as const;
 export type ItemTeste = (typeof SEQUENCIA_TESTE)[number];
