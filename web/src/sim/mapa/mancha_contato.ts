@@ -26,7 +26,7 @@
  * números que o shader dela segue.
  */
 import type { ItemFlora } from '../flora_plano';
-import { ESPECIES_F2, malhaDaEspecieF2 } from '../flora_f2';
+import { especieDaMalhaF2 } from '../flora_f2';
 import { BEIRA_COLUNAS, COPA_DEITADA_V, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { clamp01, smoothstep } from './ruido';
 import { TAMANHO_CHUNK } from './campo';
@@ -82,6 +82,7 @@ export const RAIO_PLANTA: Readonly<Record<string, number>> = {
   framboesa: 0.49,
   rosa_mosqueta: 0.8,
   azevinho: 0.64,
+  zimbro: 0.95,
   mirtilo: 0.27,
   morango: 0.2,
   cenoura: 0.16,
@@ -100,12 +101,15 @@ export const RAIO_PLANTA: Readonly<Record<string, number>> = {
  * são rente ao chão, e a cenoura é uma haste: não escondem.
  */
 export const ABRIGA: Readonly<Record<string, boolean>> = {
-  amora: true, framboesa: true, rosa_mosqueta: true, azevinho: true, sub_bosque: true, samambaia: true,
+  amora: true, framboesa: true, rosa_mosqueta: true, azevinho: true, sub_bosque: true, samambaia: true, zimbro: true,
   mirtilo: true, betula_ana: true,
   // R14b: a moita da beira (1–1,7 u de altura) esconde como o arbusto.
   moita_beira: true,
   morango: false, cenoura: false, salgueiro_anao: false,
 };
+
+/** LC2: a `especie` do abrigo que é pedra, não planta: o fogo não o leva. */
+export const ABRIGO_DE_PEDRA = 'castelo';
 
 /** Uma planta no chão de abrigo: posição, raio (u) e espécie. */
 export interface PlantaChao {
@@ -134,7 +138,8 @@ export function especieDoItem(it: Pick<ItemFlora, 'tipo' | 'malha'>): string | n
   if (it.tipo === 'sub_bosque') return 'sub_bosque';
   if (it.tipo === 'samambaia') return 'samambaia';
   if (it.tipo !== 'arbusto') return null;
-  for (const e of ESPECIES_F2) if (malhaDaEspecieF2(e) === it.malha) return e.chave;
+  const f2 = especieDaMalhaF2(it.malha);
+  if (f2) return f2.chave;
   // As das faixas frias (GL3) seguem o nome `Frio_<Malha>_0`.
   if (/Betula_ana/.test(it.malha)) return 'betula_ana';
   if (/Salgueiro_anao/.test(it.malha)) return 'salgueiro_anao';
@@ -154,6 +159,8 @@ export function plantasDeAbrigo(itens: readonly ItemFlora[]): PlantaChao[] {
   for (const it of itens) {
     const p = plantaDoItem(it);
     if (p && ABRIGA[p.especie]) out.push(p);
+    // LC2: o vão do castelo de pedra da serra.
+    if (it.abrigo) out.push({ x: it.x, z: it.z, raio: it.abrigo, especie: ABRIGO_DE_PEDRA });
   }
   return out;
 }

@@ -119,6 +119,12 @@
    "flor": null, "verde": 0.54, "maduro": 0.6, "queda": 0.84, "chao_ate": 0.84,
    "espalhamento": 0.03, "pega": 0.85, "cai": 0, "tamanho_verde": 0.4,
    "cor_flor": "#000000", "cor_verde": "#e6dfcc", "cor_maduro": "#c9bfa9", "cor_chao": "#7a6e58"
+  },
+  "zimbro": {
+   "fruto": "zimbro", "forma": "redondo", "raio": 0.03, "raio_flor": 0.03, "por_ancora": 2, "cacho": 0.05,
+   "flor": [0.06, 0.15], "verde": 0.15, "maduro": 0.54, "queda": 1.02, "chao_ate": 1.05,
+   "espalhamento": 0.03, "pega": 0.8, "cai": 0.2, "tamanho_verde": 0.55,
+   "cor_flor": "#d9dca0", "cor_verde": "#8fae8a", "cor_maduro": "#3b4a82", "cor_chao": "#23283f"
   }
  }
 }

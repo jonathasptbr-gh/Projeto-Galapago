@@ -6,6 +6,7 @@ import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
 import { MONTANHA } from './sim/mapa/montanha';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { URZE } from './sim/urze';
+import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
 import { mostrarChaoPedras } from './chao_pedras_view';
 import { CONTRASTE_CRIATURA } from './criatura_estilo';
@@ -148,6 +149,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // MA3: a urze também na serra e no campo alto fora da montanha (nela, a urze vem com a MONTANHA).
     botao: 'testeUrze', nome: 'URZE FORA DA MONTANHA', param: 'urze', chave: 'galapago-teste-urze-ma3',
     ler: () => URZE.fora, escrever: (on) => { URZE.fora = on; },
+    recarrega: true,
+  },
+  {
+    // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
+    botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
+    ler: () => SERRA_VIVA.ligada, escrever: (on) => { SERRA_VIVA.ligada = on; },
     recarrega: true,
   },
   {

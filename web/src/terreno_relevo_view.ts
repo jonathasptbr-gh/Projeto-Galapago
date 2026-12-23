@@ -31,6 +31,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
+import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
@@ -623,6 +624,9 @@ function texturaDaLaje(): THREE.DataTexture {
   return tex;
 }
 
+/** LC2: o chão de pedra da serra viva, quente e perto da terra: o cinza azulado de sempre, em mancha entre o capim, parecia água. */
+const COR_SERRA_VIVA = ['#8c8576', '#a0927a'] as const;
+
 /**
  * Acrescenta ao material do chão (DEPOIS de `criarChao`) a mistura de
  * materiais por peso. Malha sem o atributo `pesosBioma` não deve usar este
@@ -630,7 +634,7 @@ function texturaDaLaje(): THREE.DataTexture {
  */
 export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Record<string, THREE.IUniform> {
   const cores = (i: 0 | 1): THREE.Color[] =>
-    SIMBOLOS_PESO.map((s) => new THREE.Color(coresDe(s)[i]));
+    SIMBOLOS_PESO.map((s) => new THREE.Color((SERRA_VIVA.ligada && s === '^' ? COR_SERRA_VIVA : coresDe(s))[i]));
   const uniforms: Record<string, THREE.IUniform> = {
     uBiomaA: { value: cores(0) },
     uBiomaB: { value: cores(1) },

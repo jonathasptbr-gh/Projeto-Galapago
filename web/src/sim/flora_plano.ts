@@ -32,6 +32,9 @@ import { coberturaDaMontanha, tomDoAlto } from './mapa/cobertura_montanha';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
+import { pedrasDaSerra, sobPedra } from './mapa/pedras_serra';
+import { SERRA_VIVA } from './mapa/serra_viva';
+import { ZIMBRO, zimbroDaCelula } from './zimbro';
 import { noPeDaFormacao } from './mapa/formacoes_montanha';
 import { POR_ROCHA, PREFIXO_PEDRA } from './pedra_malha';
 import { PREFIXO_BEIRA } from './beira_malha';
@@ -217,7 +220,9 @@ export interface ItemFlora {
   /** MA4: multiplicador de cor por canal, sobre `cor`: a rocha de que a pedra da montanha é feita. */
   tinta?: readonly [number, number, number];
   /** MA4: os círculos que barram, quando não são o da própria pedra (os pés do arco). */
-  pes?: ReadonlyArray<{ x: number; z: number; raio: number }>;
+  pes?: ReadonlyArray<{ x: number; z: number; raio: number; altura?: number }>;
+  /** LC2: o raio (u) do vão que abriga, na laje do meio do castelo de pedra. */
+  abrigo?: number;
   /** A8b: peça da margem viva (pedra da beira, olho d'água): nasce pela linha do rio, não pela célula. */
   margem?: boolean;
   /**
@@ -989,6 +994,9 @@ export function planejarFlora(
     const c = coberturaDaMontanha(x, z, mapa.semente, opcoes.alturaChao);
     return sorte < c.peso * (1 - smoothstep(0, 0.35, c.grama + 0.05));
   };
+  /** LC2: as pedras da serra viva, e as de volta que entram aqui: planta nenhuma nasce debaixo delas. */
+  const pedrasSerra = SERRA_VIVA.ligada && densidadeSub > 0 && opcoes.alturaChao && Number.isFinite(mapa.semente)
+    ? pedrasDaSerra(mapa.origem[0] - 2, mapa.origem[1] - 2, mapa.origem[0] + mapa.largura + 2, mapa.origem[1] + mapa.altura + 2, mapa.semente, opcoes.alturaChao) : [];
   for (let lz = margem; lz < mapa.altura - margem; lz++) {
     for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const wx = mapa.origem[0] + lx;
@@ -1145,13 +1153,13 @@ export function planejarFlora(
 
   // --- MA3: a urze (`sim/urze`), tapete baixo da serra e do campo alto -------
   const urzes = malhasDoPrefixo(asset, PREFIXO_URZE);
-  if (urzes.length && densidadeSub > 0 && Number.isFinite(mapa.semente) && (MONTANHA.ligada || URZE.fora)) {
+  if (urzes.length && densidadeSub > 0 && Number.isFinite(mapa.semente) && (MONTANHA.ligada || URZE.fora || SERRA_VIVA.ligada)) {
     for (let lz = margem; lz < mapa.altura - margem; lz++) for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const bioma = mapa.biomas?.[lz]?.[lx], wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
       if (!bioma || mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
       const u = urzeDaCelula(wx, wz, bioma, mapa.semente);
       if (!u || dentroDePoi(vegetacao.pois, u.x, u.z) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
-      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3))) continue;
+      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3)) || sobPedra(pedrasSerra, u.x, u.z, 0.12)) continue;
       const malha = urzes[u.variante % urzes.length];
       itens.push({
         tipo: 'urze', malha, x: u.x, y: (opcoes.alturaChao ? opcoes.alturaChao(u.x, u.z) : (mapa.alturas![lz][lx]) * ALTURA_NIVEL) - 0.03, z: u.z,
@@ -1159,6 +1167,43 @@ export function planejarFlora(
       });
       usadas.add(malha);
       contagens.urze++;
+      subBosque++;
+    }
+  }
+
+  // --- LC2: as pedras e o zimbro da serra viva (`sim/mapa/pedras_serra`, `sim/zimbro`) ---
+  const malhaZimbro = malhaDaEspecieF2(ZIMBRO);
+  if (SERRA_VIVA.ligada && densidadeSub > 0 && opcoes.alturaChao && Number.isFinite(mapa.semente)) {
+    const chaoS = opcoes.alturaChao, x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem, x1 = mapa.origem[0] + mapa.largura - margem, z1 = mapa.origem[1] + mapa.altura - margem;
+    for (const p of pedrasSerra) {
+      if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
+      const cx = Math.floor(p.x), cz = Math.floor(p.z);
+      if (dentroDePoi(vegetacao.pois, p.x, p.z) || (crs.length && fundoDeCratera(crs, p.x, p.z)) || vegetacao.arvores.some((a) => sobPedra([p], a.x, a.z, 0.25))) continue;
+      const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]), porRocha = POR_ROCHA.has(p.forma);
+      if (!lista.length) continue;
+      const malha = varianteNoBloco(porRocha ? lista.filter((_, i) => i % 2 === p.rocha) : lista, cx, cz, 1);
+      itens.push({
+        tipo: 'rocha', malha, x: p.x, y: chaoS(p.x, p.z) - p.afunda, z: p.z, giro: p.giro, escala: [p.escala, p.escala * p.alto, p.escala],
+        cor: porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR), sombra: p.forma !== 'laje' && p.escala > 0.25,
+        ...(porRocha ? {} : { tinta: tintaDaPedra(p.rocha, 0) }), ...(p.pes ? { pes: p.pes } : { solta: true }), ...(p.abrigo ? { abrigo: p.abrigo } : {}),
+      });
+      usadas.add(malha);
+      contagens.rocha++;
+      subBosque++;
+    }
+    if (asset.meshes[malhaZimbro]) for (let lz = margem; lz < mapa.altura - margem; lz++) for (let lx = margem; lx < mapa.largura - margem; lx++) {
+      const wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
+      if (mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
+      const u = zimbroDaCelula(wx, wz, mapa.semente);
+      if (!u || dentroDePoi(vegetacao.pois, u.x, u.z) || (crs.length && fundoDeCratera(crs, u.x, u.z)) || sobPedra(pedrasSerra, u.x, u.z, 0.3)) continue;
+      const borda = aguaComBordaEm(u.x, u.z, mapa.semente).borda;
+      if (borda > -SUB_LONGE_AGUA - u.escala || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.5)) continue;
+      const y = chaoS(u.x, u.z) - 0.04, escala: [number, number, number] = [u.escala, u.escala * u.alto, u.escala];
+      itens.push({ tipo: 'arbusto', malha: malhaZimbro, x: u.x, y, z: u.z, giro: u.giro, escala, cor: 0.84 + 0.16 * hash2(wx, wz, SAL_SUB_COR), sombra: true });
+      const ancoras = asset.ancoras?.[malhaZimbro];
+      if (ancoras) pontosDoFruto({ especie: ZIMBRO.chave, ancoras, x: u.x, y, z: u.z, giro: u.giro, escala, planta: ZIMBRO.forma }, chaoS, null, frutos);
+      usadas.add(malhaZimbro);
+      contagens.arbusto++;
       subBosque++;
     }
   }

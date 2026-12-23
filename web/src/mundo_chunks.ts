@@ -152,6 +152,7 @@ import { invalidarSombra } from './sombra_cache';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
 import { MONTANHA } from './sim/mapa/montanha';
+import { celulasComCapimDaSerra } from './sim/mapa/serra_viva';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
 
@@ -2048,7 +2049,7 @@ export async function construirCenaJanela(
     const jobsJanela: Array<() => void> = [
       () => {
         const t = performance.now();
-        mascara = sistemaGrama.mascara(mascaraGrama(novoMapa.celulas), novoMapa.largura, novoMapa.altura);
+        mascara = sistemaGrama.mascara(mascaraGrama(celulasComCapimDaSerra(novoMapa.celulas, novoMapa.origem, novoMapa.semente)), novoMapa.largura, novoMapa.altura);
         medicao.gramaMs += performance.now() - t;
       },
       () => {

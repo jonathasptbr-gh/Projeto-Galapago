@@ -9,6 +9,7 @@ import superficieJson from '../../dados/superficie.json';
 import { Clima, opcoesDeForcar } from '../src/sim/clima';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
+import { PARADAS_DA_SERRA } from '../src/sim/mapa/lugares_serra';
 import { cantoDaJanela, cenaVizinha, filaDaRevisao, opcoesDaCena, pacoteSeguinte, type CenaRevisao, type ConfigRevisao } from '../src/sim/revisao';
 import { Superficie } from '../src/sim/superficie';
 import { superficieDepoisDe } from '../src/sim/superficie_volta';
@@ -30,6 +31,7 @@ const jogo: NomesDoJogo = {
   lugares: [...lugaresBox.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]),
   climas: opcoesDeForcar(climaJson as never).map((o) => o.id),
   paradas,
+  paradasDaSerra: PARADAS_DA_SERRA,
   paradasDaMontanha: paradas.filter((p) => !semMontanha.includes(p)),
 };
 const cena = (o: Partial<CenaRevisao> = {}): CenaRevisao => ({ nome: 'c', olhe: 'o', estacao: 'mata', clima: 'limpo', ...o });
@@ -56,7 +58,9 @@ describe('LC4: os pacotes à espera', () => {
     expect(erro(cena({ estacao: 'x' }))).toEqual(['P › c: o lugar x não existe']);
     expect(erro(cena({ estacao: undefined, lugar: 'x' }))).toEqual(['P › c: o lugar x não existe']);
     expect(erro(cena({ estacao: undefined, montanha: 'x' }))).toEqual(['P › c: o lugar x não existe']);
-    expect(erro(cena({ montanha: 'cume' }))).toEqual(['P › c: um lugar só (estacao, lugar ou montanha)']);
+    expect(erro(cena({ estacao: undefined, serra: 'x' }))).toEqual(['P › c: o lugar x não existe']);
+    expect(erro(cena({ estacao: undefined, serra: 'topo' }))).toEqual([]);
+    expect(erro(cena({ montanha: 'cume' }))).toEqual(['P › c: um lugar só (estacao, lugar, montanha ou serra)']);
     expect(erro(cena({ estacao: undefined }))).toHaveLength(1);
     expect(erro(cena({ clima: 'x' }))).toEqual(['P › c: o clima x não existe']);
     expect(erro(cena({ olhe: '' }))).toHaveLength(1);

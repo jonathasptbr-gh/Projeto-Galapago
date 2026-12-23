@@ -9,8 +9,9 @@ import type { V3 } from './v3';
 import { climaEm } from './mapa/beira_plantas';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './mapa/montanha';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
+import { SERRA_VIVA, serraEm, urzeNaSerra } from './mapa/serra_viva';
 
-/** A urze fora da montanha (serra e campo alto do resto do mundo): opção de teste, desligada. Na montanha ela vem com a MONTANHA. */
+/** A urze fora da montanha (serra e campo alto do resto do mundo): opção de teste, desligada. Na montanha ela vem com a MONTANHA; na serra, também com a SERRA VIVA (LC2). */
 export const URZE = { fora: false };
 
 export const PREFIXO_URZE = 'Urze';
@@ -66,6 +67,10 @@ const MANCHA = 11;
 const LIMIAR: readonly [number, number] = [0.54, 0.66];
 /** Chance por célula de 1 u no miolo da mancha. */
 const CHANCE = 0.8;
+/** LC2: na serra viva a mancha é mais aberta, com touceiras maiores. */
+const NA_SERRA = { chance: 0.62, escala: 1.18 } as const;
+/** Quanto do raio da touceira não tem capim por baixo. */
+const SEM_CAPIM = 0.62;
 /** Altura (u) na montanha em que a urze aparece, em que é plena, em que rareia e em que acaba. */
 const FAIXA = [16, 32, 60, 98] as const;
 /** Serra do clima (0..1) do campo alto, fora da montanha. */
@@ -80,17 +85,35 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
   const x = wx + 0.1 + 0.8 * hash2(wx, wz, S_URZE + 1), z = wz + 0.1 + 0.8 * hash2(wx, wz, S_URZE + 2), sorte = hash2(wx, wz, S_URZE);
   if (sorte >= CHANCE) return null;
   const naMontanha = MONTANHA.ligada && pesoDaMontanha(x, z, semente) >= 0.5;
-  if (!naMontanha && !URZE.fora) return null;
+  const naSerra = SERRA_VIVA.ligada && serraEm(x, z, semente) > 0;
+  if (!naMontanha && !URZE.fora && !naSerra) return null;
   const mancha = smoothstep(LIMIAR[0], LIMIAR[1], 0.75 * ruidoValor(x / MANCHA, z / MANCHA, S_URZE + 3 + semente) + 0.25 * ruidoValor(x / 2.6, z / 2.6, S_URZE + 4 + semente));
   if (sorte >= CHANCE * mancha) return null;
   let lugar: number;
   if (naMontanha) {
     const h = somaDaMontanha(x, z, semente);
     lugar = smoothstep(FAIXA[0], FAIXA[1], h) * (1 - smoothstep(FAIXA[2], FAIXA[3], h));
+  } else if (naSerra) {
+    lugar = urzeNaSerra(x, z, semente);
   } else {
     lugar = bioma === 'montanha' ? 1 : smoothstep(CAMPO_ALTO[0], CAMPO_ALTO[1], climaEm(x, z, semente).serra);
   }
-  if (sorte >= CHANCE * mancha * lugar) return null;
-  const escala = (0.75 + 0.5 * hash2(wx, wz, S_URZE + 5)) * (0.7 + 0.3 * mancha);
+  if (sorte >= CHANCE * mancha * lugar * (naSerra && !naMontanha ? NA_SERRA.chance : 1)) return null;
+  const escala = (naSerra && !naMontanha ? NA_SERRA.escala : 1) * (0.75 + 0.5 * hash2(wx, wz, S_URZE + 5)) * (0.7 + 0.3 * mancha);
   return { x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala, alto: 0.85 + 0.35 * hash2(wx, wz, S_URZE + 7), variante: Math.floor(hash2(wx, wz, S_URZE + 8) * VARIANTES_URZE) };
+}
+
+/** LC2: o que diz se o ponto está debaixo de uma touceira da serra viva, onde o capim não nasce; guarda as células já lidas. */
+export function sobUrzeDaSerra(semente: number): (x: number, z: number) => boolean {
+  const lidas = new Map<string, TouceiraUrze | null>();
+  return (x, z) => {
+    const cx = Math.floor(x), cz = Math.floor(z);
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const chave = `${cx + a},${cz + b}`;
+      let u = lidas.get(chave);
+      if (u === undefined) lidas.set(chave, u = urzeDaCelula(cx + a, cz + b, 'montanha', semente));
+      if (u && Math.hypot(u.x - x, u.z - z) < SEM_CAPIM * RAIO * u.escala) return true;
+    }
+    return false;
+  };
 }

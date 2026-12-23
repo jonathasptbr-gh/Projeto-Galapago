@@ -26,10 +26,10 @@ describe('CAM1: quem segue a copa', () => {
     for (const e of ['macieira', 'cerejeira', 'carvalho', 'castanheiro', 'pereira', 'conifera', 'tilia']) {
       expect(fenologiaDe(e)!.naCopa, e).toBe(true);
     }
-    for (const e of ['amora', 'framboesa', 'mirtilo', 'rosa_mosqueta', 'azevinho', 'morango', 'cenoura', 'boleto', 'mata_moscas', 'ostra']) {
+    for (const e of ['amora', 'framboesa', 'mirtilo', 'rosa_mosqueta', 'azevinho', 'morango', 'cenoura', 'boleto', 'mata_moscas', 'ostra', 'zimbro']) {
       expect(fenologiaDe(e)!.naCopa, e).toBe(false);
     }
-    expect(ESPECIES_FRUTO.length).toBe(17);
+    expect(ESPECIES_FRUTO.length).toBe(18);
     expect(frutoSegueCopa(true, false)).toBe(true);
     expect(frutoSegueCopa(true, true)).toBe(false);
     expect(frutoSegueCopa(false, false)).toBe(false);

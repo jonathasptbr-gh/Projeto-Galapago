@@ -6,11 +6,13 @@ import { alturaEm, criarCampoNiveis, indiceNivel, normalDoVertice, type CampoNiv
 import { TAMANHO_CHUNK, SEMENTE_MUNDO, materiaisDoBioma } from './campo';
 import { pesosHabitat } from './habitat';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
-import { MONTANHA, RAIO_MACICO, primeiraMontanha } from './montanha';
+import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
 import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
 import { alturaProcedural, pesosEmBytes, RESOLUCAO_RELEVO, VERSAO_RELEVO } from './relevo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { smoothstep } from './ruido';
+import { SERRA_VIVA, coberturaDaSerraEm, serraVazia } from './serra_viva';
+import { sobUrzeDaSerra } from '../urze';
 import type { MapaGerado } from './janela';
 import { aplicarEdicoes, contribuicao, crateras, terraDeCratera, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
@@ -150,6 +152,11 @@ export const TIRA_DA_QUEDA = 0.34;
 /** Grama da cobertura em que o chão por baixo dos fios começa a ser verde e em que é todo. */
 const VERDE_NO_CHAO: readonly [number, number] = [0.6, 1];
 
+/** LC2: serra do clima em que o chão deixa de ser o do campo e em que é todo o da serra viva. */
+const CAMPO_NA_SERRA: readonly [number, number] = [0.3, 0.6];
+/** LC2: quanto do chão nu mais fundo de terra já tem a cor da pedra; no solo raso é toda dela. */
+const PEDRA_NO_CHAO = 0.6;
+
 /**
  * MA3: na montanha a cor do chão sai da cobertura em cada vértice (0,5 u), não
  * da célula: grama no plano de mata ou campo que a célula já tinha, terra no
@@ -173,6 +180,32 @@ function pesosDaMontanha(pesos: Uint8Array, campo: CampoNiveis, semente: number)
     for (let q = 0; q < 4; q++) p[q] = (pesos[k + q] / 255) * (1 - c.peso) + novo[q] * c.peso;
     const escala = (1 - (1 - SOMA_NA_MONTANHA / 255) * c.peso) * (1 - TIRA_DA_QUEDA * c.queda * smoothstep(0.97, 1, c.peso));
     pesosEmBytes(p).forEach((b, q) => { pesos[k + q] = Math.round(b * escala); });
+  }
+}
+
+/**
+ * LC2: na serra viva a parte de rocha que o bioma dava ao vértice se divide pela
+ * cobertura: turfa sob a urze, terra rala e pedra. Os outros
+ * planos ficam, então a passagem para a mata e o campo é a de sempre.
+ */
+function pesosDaSerra(pesos: Uint8Array, campo: CampoNiveis, semente: number): void {
+  const [ox, oz] = campo.origem, n = campo.largura * campo.resolucao, chao = chaoDoChunk({ campo, semente }), c = serraVazia(), p = [0, 0, 0, 0], urze = sobUrzeDaSerra(semente);
+  for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
+    const k = (iz * (n + 1) + ix) * 4, daSerra = pesos[k + 1] / 255;
+    if (daSerra <= 0) continue;
+    const x = ox + ix / campo.resolucao, z = oz + iz / campo.resolucao, fora = 1 - pesoDaMontanha(x, z, semente);
+    if (fora <= 0) continue;
+    coberturaDaSerraEm(x, z, semente, chao, c);
+    // O vértice sem serra no clima ainda pode ter a rocha de uma célula vizinha: vira campo. Na serra o verde é
+    // só dos fios, que por serem ralos deixam ver o chão; debaixo da urze ele é a turfa escura.
+    const verde = 1 - smoothstep(CAMPO_NA_SERRA[0], CAMPO_NA_SERRA[1], c.peso), turfa = verde < 1 && urze(x, z);
+    const nu = 1 - verde, rocha = turfa ? 0 : PEDRA_NO_CHAO + (1 - PEDRA_NO_CHAO) * c.rocha / Math.max(1e-3, c.terra + c.rocha), muda = daSerra * fora;
+    for (let q = 0; q < 4; q++) p[q] = pesos[k + q] / 255;
+    p[0] += muda * nu * (1 - rocha);
+    p[1] = Math.max(0, p[1] + muda * (nu * rocha - 1));
+    p[2] += muda * verde * 0.45 * c.umido;
+    p[3] += muda * verde * (1 - 0.45 * c.umido);
+    pesosEmBytes(p).forEach((b, q) => { pesos[k + q] = b; });
   }
 }
 
@@ -214,6 +247,7 @@ export function gerarChunkRelevo(
     pesos = opcoes.pesos;
   } else {
     pesos = pesosJogo(opcoes.regiao ?? regiaoDosPesos(cx, cz, semente, opcoes.memo), r, lado);
+    if (SERRA_VIVA.ligada) pesosDaSerra(pesos, campo, semente);
     if (MONTANHA.ligada) pesosDaMontanha(pesos, campo, semente);
     // Fundo de cratera: terra revolvida, sem a cor do bioma.
     const crs = fonte ? (fonte as CampoEditavel).crateras ?? [] : crateras(opcoes.edicoes ?? []);

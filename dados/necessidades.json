@@ -65,7 +65,7 @@
   "segundos_por_mordida": 0.8,
   "alcance": 1.1,
   "alcance_alto": 1.4,
-  "fome_por_mordida": {"padrao": 0.05, "macieira": 0.15, "pereira": 0.15, "castanheiro": 0.1, "carvalho": 0.06, "cerejeira": 0.05, "amora": 0.04, "framboesa": 0.04, "mirtilo": 0.03, "morango": 0.04, "rosa_mosqueta": 0.04, "cenoura": 0.15, "boleto": 0.15, "ostra": 0.12},
+  "fome_por_mordida": {"padrao": 0.05, "macieira": 0.15, "pereira": 0.15, "castanheiro": 0.1, "carvalho": 0.06, "cerejeira": 0.05, "amora": 0.04, "framboesa": 0.04, "mirtilo": 0.03, "zimbro": 0.02, "morango": 0.04, "rosa_mosqueta": 0.04, "cenoura": 0.15, "boleto": 0.15, "ostra": 0.12},
   "saciada": 0.98,
   "toxico_veneno_s": 20,
   "toxico_fome": 0,

@@ -20,6 +20,11 @@ const COR_GRANITO = '#bcb4ab';
 /** MA4: a divisa das duas rochas: (x, z, nx, nz) e a fase (`rochas_montanha`), e o granito. Um só para todo material. */
 export const UNIFORMS_ROCHAS = { uDivisa: { value: new THREE.Vector4(0, 0, 1, 0) }, uDivisaFase: { value: 0 }, uGranito: { value: new THREE.Color(COR_GRANITO) } };
 
+/** LC2: sem a montanha não há divisa: a serra viva é toda da rocha em camadas. */
+export function pintarSoCamadas(): void {
+  UNIFORMS_ROCHAS.uDivisa.value.set(1e5, 0, 1, 0);
+}
+
 /** Põe no shader a divisa das rochas da montanha. */
 export function pintarRochas(d: DivisaDasRochas): void {
   UNIFORMS_ROCHAS.uDivisa.value.set(d.x, d.z, d.nx, d.nz);
@@ -81,7 +86,7 @@ export const ROCHA_MONTANHA_GLSL = glslDaRocha(false);
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
 
 /** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_malha.TOM_MEDIO`). */
-const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros)_/;
+const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros|Lombos|Torres)_/;
 export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
 
 /**

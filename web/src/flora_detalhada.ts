@@ -98,10 +98,12 @@ import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
 import { malhasDePedra } from './sim/pedra_malha';
-import { aplicarRochaDaMontanha, ehRochaPintada } from './rocha_montanha_view';
+import { aplicarRochaDaMontanha, ehRochaPintada, pintarSoCamadas } from './rocha_montanha_view';
 import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
 import { URZE, malhasDeUrze } from './sim/urze';
+import { SERRA_VIVA } from './sim/mapa/serra_viva';
+import { ancorasDoZimbro, malhaDoZimbro } from './sim/zimbro';
 import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimples } from './copa_sombra_simples';
 
 // --- asset ------------------------------------------------------------------
@@ -179,7 +181,8 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
   // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
   // R6: os caídos, a recente e as copas deitadas. MA1: as pedras da montanha (`sim/pedra_malha`).
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...(MONTANHA.ligada ? malhasDePedra() : {}), ...(MONTANHA.ligada || URZE.fora ? malhasDeUrze() : {}), ...engrossarTroncosF1(asset.meshes) } };
+  // LC2: a urze e as pedras vêm também com a serra viva, que traz o zimbro (`sim/zimbro`) e os frutos dele.
+  return { ...asset, ...(SERRA_VIVA.ligada ? { ancoras: { ...asset.ancoras, ...ancorasDoZimbro() } } : {}), meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...(MONTANHA.ligada || SERRA_VIVA.ligada ? malhasDePedra() : {}), ...(MONTANHA.ligada || URZE.fora || SERRA_VIVA.ligada ? malhasDeUrze() : {}), ...(SERRA_VIVA.ligada ? malhaDoZimbro() : {}), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /**
@@ -503,7 +506,7 @@ export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
   /** R37: a casca da bétula caída (as outras caídas usam a `casca`). */
   cascaBetulaCaida: THREE.MeshLambertMaterial;
-  /** MA4c: as rochas grandes da montanha, pintadas como o paredão (só com ela ligada). */
+  /** MA4c: as rochas grandes da montanha, pintadas como o paredão e as da serra viva (só com uma delas ligada). */
   rochaMontanha?: THREE.MeshLambertMaterial;
   /** L5: a casca do tronco das árvores, com a curva da beira. */
   cascaArvore: THREE.MeshLambertMaterial;
@@ -616,8 +619,9 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   // V3b: as copas, os troncos das árvores e os frutos também leem a brisa e o
   // vento forte em ondas, rígidos (`sim/vento_copa`).
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
-  // MA4c: a rocha grande da montanha, pintada como o paredão.
-  const rochas = MONTANHA.ligada ? { rochaMontanha: criarRochaDaMontanha(opcoes.chao) } : {};
+  // MA4c: a rocha grande da montanha, pintada como o paredão. LC2: e a da serra viva.
+  if (SERRA_VIVA.ligada && !MONTANHA.ligada) pintarSoCamadas();
+  const rochas = MONTANHA.ligada || SERRA_VIVA.ligada ? { rochaMontanha: criarRochaDaMontanha(opcoes.chao) } : {};
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
