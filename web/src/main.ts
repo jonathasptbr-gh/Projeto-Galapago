@@ -2519,7 +2519,7 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   const tocaveis = solto ? solto.tocaveis : tocaveisAgora(ponto);
   const destino = solto ? solto.destino : corpo.destinoDoTraco(); // R42
   const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
-  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX, comFogo && !!destino);
+  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX, destino, comFogo);
   if (r.acao === 'nada') return;
   if (!sobrevivencia.comando(r.acao)) return;
   // E3b: o toque no próprio animal a faz deitar (com sono) ou acordar.

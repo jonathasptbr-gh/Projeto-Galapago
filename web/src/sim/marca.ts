@@ -78,15 +78,17 @@ export function tocavelEm(ponto: Vec2, tocaveis: readonly Tocavel[], folgaPx: nu
 /**
  * Decide o toque. `ponto` é o chão sob o dedo (px da sim) ou `null` quando o
  * dedo não projeta no chão; `marcaId` é o alvo marcado ('' = nenhum);
- * `tiroAoDestino`, se há fogo para atirar no fim do caminho que o jogador fez:
- * sem ele e sem inimigo marcado, o toque no vazio não a para nem gasta nada.
+ * `destino`, o fim do caminho que o jogador fez (`Corpo.destinoDoTraco`);
+ * `comFogo`, se há FOGO e fome para ele: sem um dos dois e sem inimigo marcado,
+ * o toque no vazio não a para nem gasta nada.
  */
 export function resolverToque(
   ponto: Vec2 | null,
   tocaveis: readonly Tocavel[],
   marcaId: string,
   folgaPx: number,
-  tiroAoDestino = false
+  destino: Vec2 | null = null,
+  comFogo = false
 ): ResultadoToque {
   const marcado = marcaId ? tocaveis.find((t) => t.id === marcaId) ?? null : null;
   const sob = ponto ? tocavelEm(ponto, tocaveis, folgaPx) : null;
@@ -96,7 +98,7 @@ export function resolverToque(
     return { acao: 'marcar', id: sob.id, tipo: sob.tipo };
   }
   if (marcado && marcado.tipo === 'inimigo') return { acao: 'tiro', id: marcado.id };
-  if (tiroAoDestino) return { acao: 'tiro', id: '' };
+  if (destino && comFogo) return { acao: 'tiro', id: '' };
   return { acao: 'nada', motivo: marcado ? 'marca sem tiro' : 'sem marca' };
 }
 

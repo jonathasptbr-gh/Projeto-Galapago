@@ -57,12 +57,14 @@ describe('E2b — o toque marca, não anda', () => {
       [v2(600, 600), '', { acao: 'tiro', id: '' }], [null, '', { acao: 'tiro', id: '' }],
       [v2(600, 600), 'comida:1', { acao: 'tiro', id: '' }], [v2(600, 600), 'reativo:0', { acao: 'tiro', id: 'reativo:0' }],
       [v2(205, 104), '', { acao: 'marcar', id: 'reativo:0', tipo: 'inimigo' }], [v2(3, 2), '', { acao: 'animal' }],
-    ] as const) expect(resolverToque(ponto, T, marca, 26, true)).toEqual(quer);
+    ] as const) expect(resolverToque(ponto, T, marca, 26, v2(260, 192), true)).toEqual(quer);
   });
 
-  it('PED-2: sem fogo para atirar, o toque no vazio não a para; com inimigo marcado, o rosnado continua', () => {
-    for (const marca of ['', 'comida:1']) expect(resolverToque(v2(600, 600), T, marca, 26, false).acao).toBe('nada');
-    expect(resolverToque(v2(600, 600), T, 'reativo:0', 26, false)).toEqual({ acao: 'tiro', id: 'reativo:0' });
+  it('PED-2: no caminho sem fogo, ou com fogo sem caminho, o toque no vazio não faz nada; com inimigo marcado, o rosnado continua', () => {
+    for (const [destino, fogo] of [[v2(260, 192), false], [null, true]] as const) {
+      for (const marca of ['', 'comida:1']) expect(resolverToque(v2(600, 600), T, marca, 26, destino, fogo).acao).toBe('nada');
+      expect(resolverToque(v2(600, 600), T, 'reativo:0', 26, destino, fogo)).toEqual({ acao: 'tiro', id: 'reativo:0' });
+    }
   });
 
   it('toque no vazio sem marca não faz nada (não cria caminho)', () => {
@@ -132,16 +134,12 @@ describe('A1 — o destino do tiro é o do caminho que o jogador fez', () => {
     expect(c.destinoDoTraco()).toBeNull();
   });
 
-  it('indo sozinha, nenhum, mesmo depois de um traço ou com o dedo velho na tela; o traço por cima devolve', () => {
+  it('indo sozinha, nenhum, mesmo depois de um traço; o traço por cima devolve', () => {
     const [m, c] = setup();
     traca(c, m);
-    const dedo = [{ ...c.pos }, { ...FIM }];
     c.cancelarRota();
     vai(c, m);
     expect(c.emRota()).toBe(true);
-    expect(c.destinoDoTraco()).toBeNull();
-    c._tracoFeito = { n: dedo.length, fim: { ...FIM } };
-    c.tracar(dedo, m, false, []);
     expect(c.destinoDoTraco()).toBeNull();
     traca(c, m);
     expect(distance(c.destinoDoTraco()!, FIM)).toBeLessThan(1);

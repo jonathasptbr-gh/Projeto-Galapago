@@ -151,7 +151,7 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 
 Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
-**O toque marca, não anda.** Andar é só pelo traço ou pelo teclado. O toque vale em alvo, com folga de dedo: caçador, presa, comida (com a sobrevivência ligada) e ela mesma. No vazio, sem marca e sem caminho, não faz nada.
+**O toque marca, não anda.** Andar é só pelo traço ou pelo teclado. O toque vale em alvo, com folga de dedo: caçador, presa, comida (com a sobrevivência ligada) e ela mesma. No vazio, sem inimigo marcado, só faz algo no meio de um traço e com FOGO.
 
 - **A marca é uma trava de mira** (anel vermelho por cima de tudo). Tocar de novo desmarca; tocar noutro troca. Sai sozinha quando o alvo some e, se é comida, também quando sai da tela.
 - **Vale o que estava sob o dedo ao soltar:** o toque só vira evento depois da janela do duplo, e o bicho anda nesse meio-tempo.
