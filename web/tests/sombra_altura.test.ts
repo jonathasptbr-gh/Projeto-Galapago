@@ -121,6 +121,27 @@ describe('quanto a sombra cai (DO1)', () => {
     expect(quedaDaCaixa(g, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 1, 1)), d)).toBeGreaterThanOrEqual(6);
   });
 
+  it('com o sol quase paralelo à borda, o pedaço encostado nela não cai até o fundo da grade', () => {
+    // A ladeira desce em z; a luz vai quase toda em x e um tico para dentro em z.
+    const g = grade(chaoDe(0, 0, 64, (_x, z) => 40 - z * 0.6)), y = 40;
+    const h = quedaAteOChao(g, 30, 0, 32, 2, y, luz(50, 2));
+    expect(h).toBeLessThan(10);
+  });
+
+  it('o arbusto medido enquanto esmaece abre a sombra igual', () => {
+    const g = grade(chaoDe(-32, -32, 64, (x) => (x < 6 ? 10 : 0))), d = luz(89, 90);
+    const arbusto = (nome: string): THREE.Mesh => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 4).translate(0, 11, 0));
+      m.customDepthMaterial = new THREE.MeshDepthMaterial({ name: nome });
+      m.updateMatrixWorld();
+      return m;
+    };
+    const normal = alturaDaMalha(arbusto('sombra-arbusto'), g, d, 99);
+    expect(normal).toBeGreaterThanOrEqual(12);
+    expect(alturaDaMalha(arbusto('sombra-arbusto+esmaecer'), g, d, 99)).toBe(normal);
+    expect(alturaDaMalha(arbusto('outro'), g, d, 99)).toBeLessThan(normal);
+  });
+
   it('a copa que chega depois na mesma geometria é medida de novo', () => {
     const g = grade(chaoDe(-32, -32, 64, () => 0)), d = luz(60, 0);
     const geo = new THREE.BoxGeometry(1, 6, 1).translate(0, 3, 0);

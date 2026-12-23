@@ -171,7 +171,8 @@ export function quedaAteOChao(
     const c = x1 + Math.max(kx * d, kx * f) + FOLGA_PEGADA, e = z1 + Math.max(kz * d, kz * f) + FOLGA_PEGADA;
     let g = chao.minimo(a, b, c, e);
     // A parte que ainda vai entrar na grade (o chunk que sai, a copa sobre a borda) pode cair em qualquer chão dela.
-    if (chao.aindaEntra(a, b, c, e, kx, kz)) g = Math.min(g, chao.baixo);
+    // Sem a folga: o pedaço encostado na borda está dentro, e o sol alinhado a ela o manteria "entrando" até o fundo.
+    if (chao.aindaEntra(a + FOLGA_PEGADA, b + FOLGA_PEGADA, c - FOLGA_PEGADA, e - FOLGA_PEGADA, kx, kz)) g = Math.min(g, chao.baixo);
     if (g === -Infinity) return Infinity;
     g -= FOLGA_CHAO;
     // No começo do passo o raio mais alto já está abaixo do chão mais baixo dali: todos entraram.
@@ -237,7 +238,8 @@ function caixaDaInstancia(malha: THREE.Mesh, i: number): THREE.Box3 {
 function desvioDoShader(malha: THREE.Mesh, i: number, c: THREE.Box3): number {
   const prof = malha.customDepthMaterial as THREE.Material | undefined;
   let d = 0;
-  if (prof?.name === 'sombra-arbusto') d = (LARGURA_SOMBRA_ARBUSTO - 1) * Math.max(c.max.x - c.min.x, c.max.z - c.min.z);
+  // Esmaecendo, o nome é `sombra-arbusto+esmaecer`: a medida feita ali fica guardada.
+  if (prof?.name.startsWith('sombra-arbusto')) d = (LARGURA_SOMBRA_ARBUSTO - 1) * Math.max(c.max.x - c.min.x, c.max.z - c.min.z);
   const curva = malha.geometry.attributes.aCurva as THREE.BufferAttribute | undefined;
   if (curva && curva.getZ(i) > 0) {
     const e = _m.elements, escala = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
