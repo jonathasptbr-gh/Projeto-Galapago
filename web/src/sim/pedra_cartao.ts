@@ -44,14 +44,16 @@ function planosDaPedra(fina: boolean, faces: number, r: () => number): Plano[] {
 
 /** Quantas pedras cada tipo de cartão junta, a meia largura delas (fração do cartão) e se são lascas. */
 const RECEITA: Record<TipoCartaoPedra, { n: readonly [number, number]; raio: readonly [number, number]; fina: number }> = {
-  miudo: { n: [9, 13], raio: [0.045, 0.12], fina: 0.15 },
-  cascalho: { n: [5, 8], raio: [0.08, 0.19], fina: 0.2 },
-  lasca: { n: [5, 8], raio: [0.09, 0.22], fina: 0.9 },
-  avulsa: { n: [4, 6], raio: [0.05, 0.25], fina: 0.25 },
+  miudo: { n: [20, 28], raio: [0.03, 0.078], fina: 0.15 },
+  cascalho: { n: [14, 20], raio: [0.04, 0.115], fina: 0.2 },
+  lasca: { n: [14, 20], raio: [0.04, 0.12], fina: 0.9 },
+  avulsa: { n: [8, 12], raio: [0.03, 0.14], fina: 0.25 },
   // O seixo é redondo (`FACES_SEIXO`): a água gastou as quinas.
-  seixo: { n: [9, 14], raio: [0.05, 0.14], fina: 0 },
+  seixo: { n: [15, 22], raio: [0.035, 0.09], fina: 0 },
 };
 const FACES_SEIXO = 26;
+/** Quantas pedras tem o desenho ralo, em vezes o cheio. */
+const RALO = 0.4;
 
 /**
  * O atlas: uma linha por tipo, uma coluna por desenho. RG a normal no espaço
@@ -65,13 +67,14 @@ export function atlasDasPedras(): AtlasPedras {
   const sen = Math.sin(VISTA), cos = Math.cos(VISTA);
   for (const tipo of tipos) for (let v = 0; v < VARIANTES_CARTAO_PEDRA; v++) {
     const linha = CARTAO_PEDRA[tipo], r = sorteio(0x7a31 + linha * 7919 + v * 104729), rec = RECEITA[tipo];
-    const n = rec.n[0] + Math.floor(r() * (rec.n[1] - rec.n[0] + 1));
+    // Os desenhos da segunda metade são ralos: pedras soltas e espalhadas, sem o cacho no meio.
+    const ralo = v >= VARIANTES_CARTAO_PEDRA / 2, n = Math.round((rec.n[0] + r() * (rec.n[1] - rec.n[0])) * (ralo ? RALO : 1));
     const pes: Array<[V3, number]> = [];
     for (let i = 0; i < n; i++) {
       // A primeira é a maior, no meio; as outras em volta, da maior para a menor.
       const t = i / Math.max(1, n - 1), raio = rec.raio[1] + (rec.raio[0] - rec.raio[1]) * Math.min(1, t * 1.15 * (0.75 + 0.5 * r()));
-      const a = r() * Math.PI * 2, d = i ? Math.sqrt(0.12 + 0.88 * r()) : 0.12;
-      const centro: V3 = [Math.cos(a) * d * (0.5 - FOLGA - raio), 0, Math.sin(a) * d * 0.3];
+      const a = r() * Math.PI * 2, d = i || ralo ? Math.sqrt(0.12 + 0.88 * r()) : 0.12;
+      const centro: V3 = [Math.cos(a) * d * (0.5 - FOLGA - raio), 0, Math.sin(a) * d * (0.32 - 0.6 * raio)];
       desenhar(centro, raio, r() < rec.fina, 0.35 + 0.65 * r(), r);
       pes.push([centro, raio]);
     }

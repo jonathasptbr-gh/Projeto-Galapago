@@ -68,7 +68,7 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
     - A cortina é branca e mais larga que o rio, com um poço ao pé.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
   - Sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
-- **Pedras** (`pedrasDaMontanha`): matacão, bloco e cascalho, feitos em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé.
+- **Pedras** (`pedrasDaMontanha`): matacão, bloco e punhados raros de cascalho, feitos em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé. O cascalho que cobre o chão é o do [chão de pedras](render.md#chão-de-pedras).
 - **O que barra:** matacão e bloco no chão; cascalho e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`).
 - **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído.
   - Embaixo o verde domina; no alto, a pedra; a parede é rocha. Bioma, cor do chão, grama e flora leem daqui.

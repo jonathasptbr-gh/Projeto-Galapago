@@ -6,8 +6,6 @@ import { encadearRemendo, remendar } from './remendo';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { invalidarSombra } from './sombra_cache';
 import { CARTAO_PEDRA, CHAO_PEDRAS, LADO_TRECHO, TRECHOS_PEDRAS, VARIANTES_CARTAO_PEDRA, type LotePedras } from './sim/mapa/chao_pedras';
-import { GLSL_PASSAGEM } from './sim/passagem';
-import { ABRE_TRILHA, PASSO_FORA } from './sim/trilha_baixa';
 import { MAX_SOLTAS, PedrasSoltas, type ChaoDasPedras, type PassoDaCriatura } from './sim/pedras_soltas';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { CELULA_CARTAO, PE_CARTAO, TOM_MINIMO, atlasDasPedras, malhaDoChao } from './sim/pedra_cartao';
@@ -69,15 +67,15 @@ vec4 soloEm(vec2 q) { return texture2D(tSplat, (q - uChaoOrigem) / max(uChaoTam,
 const LER_SOLO = 'vPedraSolo = soloEm((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz);';
 
 /**
- * O RASTRO: a pegada do splat (a mesma que penteia a grama) abre o pedrisco
- * para fora do caminho (`ABRE` u) e o afunda (`AFUNDA` da largura), e a
- * passagem do corpo o sacode na hora (`SACODE` u).
+ * O RASTRO: onde a pata pisou (a pegada do splat), parte do cascalho saiu e o
+ * chão firme aparece. Nada desliza: cada cartão tem o seu limiar de pegada e,
+ * quando ela passa dele, encolhe de uma vez até `FICA` da largura, no lugar.
+ * O que se move é a pedra que a pata joga (`sim/pedras_soltas`).
  */
-const ABRE = 0.16;
-const AFUNDA = 0.42;
-const SACODE = 0.07;
+const LIMIAR: readonly [number, number] = [0.12, 0.75];
+const FICA = 0.35;
 
-const CARTAO_VERTICE_DECL = `${DECL}${GLSL_PASSAGEM}varying vec2 vPedraUv;
+const CARTAO_VERTICE_DECL = `${DECL}varying vec2 vPedraUv;
 varying vec3 vPedraLado;
 `;
 const CARTAO_VERTICE = `#include <begin_vertex>
@@ -106,22 +104,9 @@ const CARTAO_VERTICE = `#include <begin_vertex>
         float pdChao = -dot(pdPonto, pdNormal) / max(dot(pdFrente, pdNormal), ${RASPAO.toFixed(2)});
         pdPonto += pdFrente * (pdChao * mix(1.0, ${(1 - DESTACA).toFixed(2)}, step(0.0, pdPlano.y)) + ${FRENTE.toFixed(2)});
         ${LER_SOLO}
-        vec2 pdBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz, pdPassa;
-        vec2 pdLarga = passagemEm(pdBase, pdPassa);
-        vec2 pdMexe = pdPassa * ${SACODE.toFixed(2)};
-        // Enquanto o corpo está em cima a pegada espera, como na grama: o carimbo da pata não dá tranco.
-        float pdPisada = smoothstep(${ABRE_TRILHA[0].toFixed(2)}, ${ABRE_TRILHA[1].toFixed(2)}, vPedraSolo.a) * (1.0 - min(1.0, length(pdLarga)));
-        if (pdPisada > 0.0) {
-          const vec2 pdD = vec2(${PASSO_FORA.toFixed(2)}, 0.0);
-          vec2 pdFora = vec2(soloEm(pdBase - pdD.xy).a - soloEm(pdBase + pdD.xy).a, soloEm(pdBase - pdD.yx).a - soloEm(pdBase + pdD.yx).a);
-          // No miolo, onde a pegada é plana, cada pedra vai para um lado.
-          float pdLadoFora = 6.2832 * fract(vPedra.y * 51.3);
-          pdMexe += normalize(pdFora + 0.04 * vec2(cos(pdLadoFora), sin(pdLadoFora)) + vec2(1e-4, 0.0)) * (${ABRE.toFixed(2)} * pdPisada);
-        }
-        // Sob o corpo e no caminho ela fica mais baixa: não cobre as patas.
-        pdPonto *= 1.0 - ${AFUNDA.toFixed(2)} * min(1.0, pdPisada + length(pdLarga));
-        // Rente à encosta: o que anda no plano sobe ou desce com ela.
-        pdPonto += vec3(pdMexe.x, -dot(pdNormal.xz, pdMexe) / max(pdNormal.y, 0.2), pdMexe.y) / pdLargo;
+        // A marca da pata: este cartão ainda está ali ou já foi espalhado.
+        float pdLimiar = mix(${LIMIAR[0].toFixed(2)}, ${LIMIAR[1].toFixed(2)}, fract(vPedra.y * 51.3));
+        pdPonto *= mix(1.0, ${FICA.toFixed(2)}, smoothstep(pdLimiar, pdLimiar + 0.04, vPedraSolo.a));
         transformed = (pdPonto * pdRot) / pdLargo;
       }
       #endif`;
@@ -202,7 +187,6 @@ function uniformsDasPedras(daGrama: Record<string, THREE.IUniform>): Record<stri
   const cor = (hex: string): THREE.IUniform => ({ value: new THREE.Color(hex) });
   return {
     tSplat: daGrama.tSplat, uChaoOrigem: daGrama.uChaoOrigem, uChaoTam: daGrama.uChaoTam,
-    uPassagem: daGrama.uPassagem, uPassagemCaixa: daGrama.uPassagemCaixa, uPassagemGrupos: daGrama.uPassagemGrupos,
     // As cores das pedras de `sim/pedra_malha` e a da terra ao pé delas.
     uPedraClara: cor('#bdb8ab'), uPedraEscura: cor('#4f4b48'), uPedraTerra: cor('#5a4a37'),
     uPedraQuente: { value: new THREE.Vector3(1.08, 0.97, 0.84) },
