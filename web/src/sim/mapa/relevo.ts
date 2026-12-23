@@ -114,7 +114,7 @@ export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: n
 
 /** Só os juncos de `plantasDaBeiraDoRelevo`, sem a memória por chunk (para quem procura junco perto de um ponto). */
 export function juncosDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
-  return aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo) ? plantasDaBeira(x0, z0, x1, z1, semente, baseJogo, true) : [];
+  return aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo) ? beiraNoAlto(plantasDaBeira(x0, z0, x1, z1, semente, baseJogo, true), semente, (x, z) => alturaProcedural(x, z, semente)) : [];
 }
 
 export const RESOLUCAO_RELEVO = cfg.resolucao;

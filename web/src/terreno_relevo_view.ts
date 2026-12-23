@@ -534,6 +534,7 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           mtVerde = pesoFino.z + pesoFino.w;
           // Entre os fios curtos o chão aparece: o verde dele fica no tom da base do capim.
           corBioma *= 1.0 - 0.38 * mtVerde * noMonte;
+          corBioma = mix(corBioma, mtTerra * 0.75 * luzBioma, (0.3 + 0.3 * mtNoAlto) * mtVerde * noMonte);
           mtClareira = mtTerra * luzBioma;
           mtCascalho = mtChao;
           mtLimpa = mtTinta;

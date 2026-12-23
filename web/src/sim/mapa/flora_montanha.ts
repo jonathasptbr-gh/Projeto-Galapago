@@ -7,7 +7,9 @@ import { LINHA_ARVORE_MONTANHA, MONTANHA, pesoDaMontanha, somaDaMontanha } from 
 import type { Inclinacao } from './beira_mata';
 import type { PlantaBeira } from './beira_plantas';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
+import { distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
+import { travessiasNaArea } from './travessias_montanha';
 
 /** Altura (u) em que a mata do pé abre e em que ela já é só bosquete. */
 const ABRE: readonly [number, number] = [12, 26];
@@ -83,12 +85,15 @@ const BEIRA_FALTA = 0.8;
 
 /**
  * As plantas da beira na montanha: a moita não nasce entre as pedras da margem,
- * e no alto rareia e encolhe como as outras. Fora dela, a mesma lista.
+ * e no alto rareia e encolhe como as outras; na travessia não nasce nada. Fora
+ * dela, a mesma lista.
  */
 export function beiraNoAlto(plantas: PlantaBeira[], semente: number, chao: (x: number, z: number) => number): PlantaBeira[] {
   if (!MONTANHA.ligada) return plantas;
   const c = coberturaVazia(), out: PlantaBeira[] = [];
   for (const p of plantas) {
+    // Nada na frente da travessia: ela se lê como passagem.
+    if (pesoDaMontanha(p.x, p.z, semente) > 0 && travessiasNaArea(p.x, p.z, p.x, p.z, semente).some((t) => distAoSegmento(p.x, p.z, ...t.margens[0], ...t.margens[1]) < 1.6)) continue;
     const peso = p.tipo === 'arbusto' ? pesoDaMontanha(p.x, p.z, semente) : 0;
     if (peso <= 0) { out.push(p); continue; }
     const { margem } = coberturaDaMontanha(p.x, p.z, semente, chao, c);

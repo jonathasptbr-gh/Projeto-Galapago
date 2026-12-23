@@ -8,7 +8,7 @@ import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { aguaFixaEm, rampaDoRelevo } from './relevo';
 import { travessiasNaArea } from './travessias_montanha';
-import type { FormaPedra } from '../pedra_malha';
+import { TOPO_PASSO, type FormaPedra } from '../pedra_malha';
 import { distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
@@ -109,7 +109,7 @@ const TOPO_DA_MALHA = 1.08;
 const FORA_DAGUA = 0.3;
 const ESTICA = 1.5;
 /** Escala da pedra da travessia, quanto (u) ela entra no leito, e a distância (u) à travessia em que não nasce outra que barre. */
-const ESCALA_PASSO = 0.7;
+const ESCALA_PASSO = 0.62;
 const AFUNDA_PASSO = 0.15;
 const LONGE_DO_PASSO = 1.9;
 
@@ -144,7 +144,7 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
   const passos = travessiasNaArea(x0, z0, x1, z1, semente);
   for (const t of passos) for (const p of t.pedras) {
     if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
-    out.push({ forma: 'bloco', zona: 'agua', x: p.x, z: p.z, escala: ESCALA_PASSO, alto: (p.topo - chao(p.x, p.z) + AFUNDA_PASSO) / (TOPO_DA_MALHA * ESCALA_PASSO), giro: hash2(Math.floor(p.x), Math.floor(p.z), S_PEDRA + 90) * Math.PI * 2, afunda: AFUNDA_PASSO, barra: true });
+    out.push({ forma: 'passo', zona: 'agua', x: p.x, z: p.z, escala: ESCALA_PASSO, alto: (p.topo - chao(p.x, p.z) + AFUNDA_PASSO) / (TOPO_PASSO * ESCALA_PASSO), giro: hash2(Math.floor(p.x), Math.floor(p.z), S_PEDRA + 90) * Math.PI * 2, afunda: AFUNDA_PASSO, barra: true });
   }
   for (let cz = z0; cz < z1; cz++) for (let cx = x0; cx < x1; cx++) {
     const p = candidata(cx, cz);
@@ -160,7 +160,11 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
         alto = agua ? Math.max(alto, (agua.nivel - chao(p.x, p.z) + FORA_DAGUA + 0.2 * p.escala) / (TOPO_DA_MALHA * p.escala)) : Infinity;
         livre = alto <= ESTICA;
       }
-      if (livre && !fechaPassagem(p.x, p.z, p.escala, relevo)) out.push({ forma: p.h(6) < 0.75 ? 'matacao' : 'bloco', zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, barra: true });
+      if (livre && !fechaPassagem(p.x, p.z, p.escala, relevo)) {
+        // Na água, sempre a arredondada e tombada: a face plana do bloco cortaria a lâmina numa reta.
+        const rumo = p.h(7) * Math.PI * 2;
+        out.push({ forma: p.naAgua || p.h(6) < 0.75 ? 'matacao' : 'bloco', zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, ...(p.naAgua ? { inclina: [0.12 + 0.2 * p.h(8), Math.cos(rumo), Math.sin(rumo)] as [number, number, number] } : {}), barra: true });
+      }
     }
     for (let q = 0; q < 2; q++) {
       const h = (w: number): number => hash2(cx, cz, S_PEDRA + 120 + 10 * q + w);

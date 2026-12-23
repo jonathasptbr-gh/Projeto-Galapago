@@ -21,7 +21,7 @@ const FLORES = 6;
 /** Raio (u) da touceira na escala 1. */
 const RAIO = 0.72;
 
-const COR_PE = '#2e3b22', COR_FOLHA = '#56683a', COR_FLOR = ['#c25cd2', '#d67adb', '#b34cc4', '#df92d2'] as const;
+const COR_PE = '#2e3b22', COR_FOLHA = '#56683a', COR_FLOR = ['#a24fd2', '#b96ce0', '#8f3fc2', '#c98be0'] as const;
 
 export interface MalhaUrze { v: number[]; c: string[]; tri: number }
 
