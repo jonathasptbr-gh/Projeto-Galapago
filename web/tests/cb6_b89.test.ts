@@ -57,6 +57,7 @@ describe('a vida com o relógio antes do ano 0', () => {
   it('o relógio de zero para cima, e o negativo gravado sem o campo novo, ficam como estão', () => {
     expect(JSON.parse(serializarVida(vida(5)))).toEqual(vida(5));
     expect(lerVida(JSON.stringify(vida(-77))).vida!.relogioS).toBe(-77);
+    for (const lixo of ['x', null, 0, 9]) expect(lerVida(JSON.stringify({ ...vida(5), relogioAntesS: lixo })).vida!.relogioS).toBe(5);
   });
 });
 
@@ -294,5 +295,27 @@ describe('a câmera lenta do traço', () => {
     for (let k = 0; k < 120; k++) if (mover(100 + r.range(-1, 1), y + r.range(-1, 1)) && k > 30) presos++;
     expect(presos).toBe(0);
     expect(g.desenhando()).toBe(true);
+  });
+
+  it('o tremor conta de onde o dedo parou, em todo toque: a câmera lenta que soltou não volta sozinha', () => {
+    const g = new Gestos();
+    let t = 1000;
+    for (let toque = 0; toque < 3; toque++) {
+      let y = 500;
+      const mover = (z: number): boolean => { t += 16; g.mover(1, { x: 100, y: z }, t); g.tick(t); return g.planejando(); };
+      g.iniciar(1, { x: 100, y }, t);
+      for (let k = 0; k < 40; k++) mover(y -= 4);
+      // O fim do traço quase completa mais um passo do limite do tremor.
+      y -= 2.8;
+      let soltou = false;
+      for (let k = 0; k < 60; k++) {
+        const lenta = mover(y + (k % 2 ? 0.5 : -0.5) * (soltou ? 1 : 0));
+        if (soltou) expect({ toque, k, lenta }).toEqual({ toque, k, lenta: false });
+        soltou ||= !lenta;
+      }
+      expect(soltou).toBe(true);
+      g.soltar(1, { x: 100, y }, t);
+      t += 2000;
+    }
   });
 });
