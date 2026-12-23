@@ -40,9 +40,9 @@ import { smoothstep } from './sim/rng';
  *   R17: o desenho vem de um atlas (`pixelsAtlasAsas`): a borboleta com a 2ª
  *   cor e o preto na borda e na mancha, até `borboleta_perto_m`; a libélula
  *   com dois pares batendo sem parar, agitados;
- * - **rasteira** (`InstancedMesh` de octaedro + cartão, `geometriaRasteira`):
+ * - **rasteira** (`InstancedMesh` de roseta + cartão, `geometriaRasteira`):
  *   de perto, a flor (R17: cartão deitado com pétalas e miolo) e
- *   a moita da folhagem rasteira, refeitas só quando a lista ou o lado
+ *   a roseta da folhagem rasteira, refeitas só quando a lista ou o lado
  *   perto/longe muda. R10: o topo fica DENTRO da grama local
  *   (`flores_na_grama`), meio escondido às vezes; o ponto de longe acompanha.
  */
@@ -190,19 +190,45 @@ export function pixelsCartaoFlor(n: number): Uint8Array {
   return px;
 }
 
+/** As folhas da roseta: as de fora deitadas, as de dentro de pé (rumo em voltas, comprimento, altura do meio e da ponta). */
+const FOLHAS_ROSETA: readonly (readonly [number, number, number, number])[] = [
+  [0.0, 1.0, 0.15, -0.55], [0.21, 0.86, 0.3, -0.3], [0.4, 0.98, 0.1, -0.6], [0.61, 0.84, 0.35, -0.2], [0.8, 0.94, 0.2, -0.45],
+  [0.1, 0.5, 0.55, 1.0], [0.45, 0.56, 0.45, 0.85], [0.74, 0.46, 0.5, 0.95],
+];
+
 /**
- * R17 — a rasteira numa malha só (uma chamada): o octaedro da moita (8
+ * A folhagem rasteira: uma roseta de folhas soltas, do raio 1, com o pé em
+ * y = -1 (2 triângulos por folha, dobrada no meio). `uv`: x de borda a borda,
+ * y do pé à ponta. No chão nu ela aparece inteira: tem de ler como planta.
+ */
+function geometriaRoseta(): THREE.BufferGeometry {
+  const pos: number[] = [], uv: number[] = [];
+  for (const [volta, comp, meio, ponta] of FOLHAS_ROSETA) {
+    const a = volta * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), larg = 0.17 + 0.09 * comp;
+    const v = (r: number, lado: number, y: number, t: number): readonly [number[], number[]] =>
+      [[c * r - s * lado * larg, y, s * r + c * lado * larg], [0.5 + 0.5 * lado, t]];
+    const pe = v(0.04, 0, -1, 0), esq = v(comp * 0.55, -1, meio, 0.5), dir = v(comp * 0.55, 1, meio, 0.5), fim = v(comp, 0, ponta, 1);
+    for (const [p, t] of [pe, dir, esq, esq, dir, fim]) { pos.push(...p); uv.push(...t); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * R17 — a rasteira numa malha só (uma chamada): a roseta da folhagem (16
  * triângulos, `aParte` 0), o cartão deitado da flor (2 triângulos, `aParte`
  * 1, `cartao` de lado em unidades do tamanho) e o caule dela (R39: um prisma
  * de 3 lados, 6 triângulos, `aParte` 2; `y` vai de 0 no chão a 1 na flor e o
  * vértice o estica até o chão). O vértice fecha num ponto a parte que não é a
- * da instância (a moita sem cartão nem caule; a flor sem octaedro).
+ * da instância (a folhagem sem cartão nem caule; a flor sem roseta).
  */
 export function geometriaRasteira(cartao: number): THREE.BufferGeometry {
-  const oct = new THREE.OctahedronGeometry(1, 0);
   const plano = new THREE.PlaneGeometry(cartao, cartao).rotateX(-Math.PI / 2).toNonIndexed();
   const caule = new THREE.CylinderGeometry(1, 1, 1, 3, 1, true).translate(0, 0.5, 0).toNonIndexed();
-  const partes = [oct.index ? oct.toNonIndexed() : oct, plano, caule];
+  const partes = [geometriaRoseta(), plano, caule];
   const g = new THREE.BufferGeometry();
   for (const nome of ['position', 'normal', 'uv']) {
     const tam = partes[0].getAttribute(nome).itemSize;
@@ -447,7 +473,11 @@ const GLSL_RASTEIRA_PARTE = `
 const GLSL_FLOR_CARTAO = `#include <color_fragment>
       if (vRasteiraParte > 1.5) {
         diffuseColor.rgb = vec3(0.2, 0.33, 0.12);
-      } else if (vRasteiraParte > 0.5) {
+      } else if (vRasteiraParte < 0.5) {
+        // A folha: escura no pé, clara na ponta, com a nervura.
+        float florNervura = 1.0 - smoothstep(0.02, 0.09, abs(vRasteiraUv.x - 0.5));
+        diffuseColor.rgb *= mix(0.5, 1.15, vRasteiraUv.y) * (1.0 + 0.3 * florNervura);
+      } else {
         vec4 florDesenho = texture2D(uFlorCartao, vRasteiraUv);
         if (florDesenho.a < 0.5) discard;
         diffuseColor.rgb = mix(diffuseColor.rgb, vMiolo, florDesenho.r) * florDesenho.g;
@@ -464,7 +494,7 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
     sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
       sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);
   };
-  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-r39';
+  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-lc8';
 }
 
 export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira, opcoes: OpcoesCenarioView = {}): CenarioVivoView {
@@ -517,7 +547,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   asas.geometry.setAttribute('asaInfo', asaInfo);
   const DT = D.detalhe;
   comDesenhoDasAsas(asas.material as THREE.MeshLambertMaterial, texturaDeDados(pixelsAtlasAsas(DT.textura_px), 2 * DT.textura_px, DT.textura_px), DT.tinta);
-  const rasteira = instancias(geometriaRasteira(DT.cartao_flor), MAX_PLANTAS, 'cenario-rasteira');
+  // Dos dois lados: a folha de dentro da roseta que se inclina para a câmera mostra o avesso.
+  const rasteira = instancias(geometriaRasteira(DT.cartao_flor), MAX_PLANTAS, 'cenario-rasteira', THREE.DoubleSide);
   rasteira.instanceMatrix.setUsage(THREE.StaticDrawUsage);
   // R11: a altura do topo e o tipo (cabeça/moita) por instância, para o vento.
   const aRasteira = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANTAS * 2), 2);
@@ -663,13 +694,14 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
         continue;
       }
       // A flor: o cartão deitado com o miolo (R17) no topo; a folhagem: uma
-      // moita baixa com o topo no topo (nunca abaixo do chão).
+      // roseta do chão ao topo (o crescer não diz se há capim: na serra nua ela ficaria no ar).
       if (p.flor) {
         o.position.set(p.x, chao + topo, p.z);
         o.scale.set(p.tam, p.tam * 0.5, p.tam);
       } else {
-        o.position.set(p.x, chao + Math.max(p.tam * 0.15, topo - p.tam * 0.4), p.z);
-        o.scale.set(p.tam, p.tam * 0.4, p.tam * 0.8);
+        const meia = Math.max(p.tam * 0.36, topo * 0.5);
+        o.position.set(p.x, chao + meia, p.z);
+        o.scale.set(p.tam, meia, p.tam * 0.8);
       }
       o.rotation.set(0, (p.x * 7.3 + p.z * 3.1) % 6.28, 0);
       o.updateMatrix();

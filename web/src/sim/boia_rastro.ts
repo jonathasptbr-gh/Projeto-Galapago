@@ -1,24 +1,39 @@
 /**
  * A FOLHA QUE BOIA REAGE — regra pura da opção VITÓRIA-RÉGIA REAGE
- * (`OTIM.boiaReage`, desligada): nenúfar, agrião e folhas caídas se afastam
- * do animal que passa e sobem e descem com as ondas dele (e do peixe e do
- * sapo). As ondas são os epicentros do rastro na água; o contato é o corpo
- * agora, e não a passada que abre o junco (`sim/passagem`): a folha anda
- * inteira, e ali o rumo vira de um quadro ao outro com ele por cima.
+ * (`OTIM.boiaReage`, desligada): nenúfar, agrião e folhas caídas estão presos
+ * por um talo. A folha tomba e afunda na borda em que o animal toca, gira um
+ * pouco, quase não sai do lugar e volta devagar, balançando; e sobe e desce com
+ * as ondas dele, do peixe e do sapo (os epicentros do rastro na água).
+ *
+ * O toque é uma mola presa ao LUGAR: o corpo a comprime enquanto está ali e,
+ * ao seguir, larga essa e comprime outra adiante. Por isso cada folha volta no
+ * seu tempo, e nenhuma segue o corpo.
  */
 import { fracaoDoPasso, pesoNoCorte } from './agua_rastro';
-import { clamp01, smoothstep } from './rng';
+import { smoothstep } from './rng';
 import { RASTRO_ONDA_MAX, VIDA_EPICENTRO, type EpicentroAgua } from './agua_fluidez';
 
 /** Ondas que as folhas leem: as mais novas. */
 export const MAX_ONDAS_BOIA = 12;
-/** Quanto o corpo empurra a folha inteira (u), e a que distância do meio dele empurra mais (u). */
-export const BOIA_AFASTA = 0.2;
-export const BOIA_CONTATO = 0.45;
-/** Quanto (s) o empurrão leva para aparecer e sumir quando ele cai na água ou pula, e a onda para nascer. */
+/** Molas do toque: a de agora e as que ainda balançam atrás dela. */
+export const TOQUES_BOIA = 10;
+/** Distância (u) andada entre uma mola e a seguinte. */
+const PASSO_TOQUE = 0.4;
+/** A que distância (u) do toque a folha mais tomba. */
+export const BOIA_CONTATO = 0.42;
+/** Quanto tomba (u por u de folha), afunda inteira (u), escorrega (u) e gira (rad), no máximo. */
+export const BOIA_TOMBA = 0.2;
+export const BOIA_AFUNDA = 0.035;
+export const BOIA_DESLIZA = 0.05;
+export const BOIA_GIRA = 0.16;
+/** A mola: ritmo (rad/s) e amortecimento. Volta em ~1 s, com dois ou três balanços cada vez menores. */
+const MOLA = { ritmo: 3.4, amortece: 0.24 } as const;
+/** As três últimas molas somem com o caminho andado (e-vezes a cada tantas unidades): nenhuma sai da lista ainda dobrada. */
+const SOME_ANDANDO = 0.24;
+/** Quanto (s) a onda leva para nascer. */
 const BOIA_SURGE = 0.25;
 /** Quanto a onda que passa leva a folha para fora (u) e quanto ergue cada ponta (u). */
-export const BOIA_LEVA = 0.12;
+export const BOIA_LEVA = 0.03;
 export const BOIA_ERGUE = 0.045;
 /** Meia largura da onda (u): larga como uma folha, para inclinar e não tremer. */
 export const BOIA_ONDA = 0.28;
@@ -30,18 +45,34 @@ export interface OndasBoia {
   readonly dados: Float32Array;
   /** Círculo (x, z, raio) que cobre todas; raio 0: nenhuma; raio < 0: a folha não reage (opção desligada). */
   readonly caixa: Float32Array;
-  /** O corpo: x, z e quanto empurra (0..1). */
-  readonly corpo: Float32Array;
+  /** As molas, da de agora à mais velha: x, z, quanto está dobrada (1 = o peso todo; < 0 no balanço de volta) e a velocidade disso. Na vaga a mais do fim, onde o corpo estava. */
+  readonly toques: Float32Array;
 }
 
 export function criarOndasBoia(): OndasBoia {
-  return { dados: new Float32Array(MAX_ONDAS_BOIA * 4), caixa: new Float32Array([0, 0, -1]), corpo: new Float32Array(3) };
+  return { dados: new Float32Array(MAX_ONDAS_BOIA * 4), caixa: new Float32Array([0, 0, -1]), toques: new Float32Array((TOQUES_BOIA + 1) * 4) };
 }
 
 /** O corpo em x, z, `dt` s depois; `toca`: está ali, e não no ar. */
 export function corpoNaBoia(saida: OndasBoia, x: number, z: number, toca: boolean, dt: number): void {
-  const passo = Math.max(0, dt) / BOIA_SURGE;
-  saida.corpo.set([x, z, clamp01(saida.corpo[2] + (toca ? passo : -passo))]);
+  const t = saida.toques, fim = TOQUES_BOIA * 4, andou = Math.hypot(x - t[fim], z - t[fim + 1]);
+  t.set([x, z], fim);
+  if (toca && Math.hypot(x - t[0], z - t[1]) >= PASSO_TOQUE) {
+    t.copyWithin(4, 0, (TOQUES_BOIA - 1) * 4);
+    t.set([x, z, 0, 0]);
+  }
+  // Passos curtos: a mola não ganha força num quadro lento.
+  const total = Math.min(0.25, Math.max(0, dt)), n = Math.ceil(total * 60), h = total / Math.max(1, n);
+  for (let k = 0; k < TOQUES_BOIA; k++) {
+    const o = k * 4, alvo = k === 0 && toca ? 1 : 0;
+    const some = k >= TOQUES_BOIA - 3 ? Math.exp(-andou / SOME_ANDANDO) : 1;
+    for (let i = 0; i < n; i++) {
+      t[o + 3] += (MOLA.ritmo * MOLA.ritmo * (alvo - t[o + 2]) - 2 * MOLA.amortece * MOLA.ritmo * t[o + 3]) * h;
+      t[o + 2] += t[o + 3] * h;
+    }
+    t[o + 2] *= some;
+    t[o + 3] *= some;
+  }
 }
 
 /**
@@ -73,14 +104,24 @@ export function ondasDaBoia(epicentros: readonly EpicentroAgua[] | null, tempo: 
   return saida;
 }
 
-/** `boiaOnda(q)`: no ponto `q` do mundo (x, z), para onde a onda leva (xy, ≤ 1) e quanto ergue (z, ≤ 1). */
+/**
+ * `boiaOnda(q)`: no ponto `q` do mundo (x, z), para onde a onda leva (xy, ≤ 1) e quanto ergue (z, ≤ 1).
+ * `boiaToque(q)`: para longe do corpo (xy, ≤ 1) e quanto ele pesa ali (z).
+ */
 export const GLSL_BOIA = `uniform vec4 uBoiaOndas[${MAX_ONDAS_BOIA}];
 uniform vec3 uBoiaCaixa;
-uniform vec3 uBoiaCorpo;
-// Para onde o corpo empurra a folha em q (≤ 1): nada bem no meio dele, sem virar de repente.
-vec2 boiaCorpo(vec2 q) {
-  vec2 r = (q - uBoiaCorpo.xy) / ${BOIA_CONTATO.toFixed(3)};
-  return r * exp(0.5 - 0.5 * dot(r, r)) * uBoiaCorpo.z;
+uniform vec4 uBoiaToques[${TOQUES_BOIA + 1}];
+vec3 boiaToque(vec2 q) {
+  vec3 soma = vec3(0.0);
+  for (int k = 0; k < ${TOQUES_BOIA}; k++) {
+    // Nada para o lado bem no meio do toque: o rumo não vira de repente com ele por cima.
+    vec2 r = (q - uBoiaToques[k].xy) / ${BOIA_CONTATO.toFixed(3)};
+    float g = exp(-0.5 * dot(r, r)) * uBoiaToques[k].z;
+    soma += vec3(r * g * 1.6487, g);
+  }
+  soma.xy /= max(1.0, length(soma.xy));
+  soma.z = clamp(soma.z, -1.0, 1.0);
+  return soma;
 }
 vec3 boiaOnda(vec2 q) {
   vec3 soma = vec3(0.0);

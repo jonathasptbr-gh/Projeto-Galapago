@@ -1340,6 +1340,7 @@ export async function construirCenaJanela(
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
   const sistemaGrama: SistemaGrama = criarSistemaGrama(chao.uniforms, superficieJson, nuvens);
+  scene.add(sistemaGrama.folhasNoAr);
   // E5: números do chão e da grama pintados.
   const estiloCena = lerEstilo(estiloJson);
   const estiloChao = estiloCena.chao;

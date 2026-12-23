@@ -130,7 +130,7 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => TREMOR.ligado, escrever: (on) => { TREMOR.ligado = on; },
   },
   {
-    // R33: o que boia se afasta do animal e balança com as ondas dele.
+    // R33: o que boia tomba na borda tocada, volta balançando e sobe com as ondas do animal.
     botao: 'testeBoiaReage', nome: 'VITÓRIA-RÉGIA REAGE', param: 'boiaReage', chave: 'galapago-teste-boia-reage-rt7',
     ler: () => OTIM.boiaReage, escrever: (on) => { OTIM.boiaReage = on; },
   },
