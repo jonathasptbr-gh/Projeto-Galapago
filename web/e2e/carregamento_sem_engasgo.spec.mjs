@@ -60,7 +60,7 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
       const g = window.__GALAPAGO__;
       const { estacao, diaDaEstacao, porDoSol } = g.tempo.estado();
       g.tempo.pularPara({ estacao, diaDaEstacao, hora: porDoSol - 0.6 });
-      const [m, margem] = [32, 24]; // sim por metro; `MARGEM_JANELA`
+      const [m, margem] = [32, 28]; // sim por metro; `MARGEM_PROXIMA`
       const y = Math.max(g.corpo.pos.y, (margem + 8) * m);
       g.corpo.cancelarRota();
       g.corpo.pos = { x: (margem + 14) * m, y };
