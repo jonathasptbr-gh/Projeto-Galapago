@@ -1,15 +1,14 @@
 /**
- * CB5 — ACERTOS DA ÁGUA (⚙ TESTES DA VERSÃO, desligado): a lâmina da grade no
+ * CB5 — os acertos da água: a lâmina da grade no
  * pântano, na foz e no giro da câmera, e os anéis de chuva sem pingo no ar.
  */
 import * as THREE from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
 import climaJson from '../../dados/clima.json';
-import { MARGEM_REGIAO_POCAS, criarPocas, geometriaPocas, regiaoDaCamera } from '../src/agua_relevo_view';
+import { MARGEM_REGIAO_POCAS, geometriaPocas, regiaoDaCamera } from '../src/agua_relevo_view';
 import { aguaSobreSelo, campoAguaDaJanela } from '../src/mundo_chunks';
-import { OTIM } from '../src/otim';
-import { densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual } from '../src/sim/agua_fluidez';
+import { densidadeAneisChuva, fluxoVisual } from '../src/sim/agua_fluidez';
 import { pantanoPerto } from '../src/sim/agua_esteira';
 import { bocasDaChave, chaveBocas } from '../src/sim/mapa/bocas_janela';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
@@ -18,7 +17,6 @@ import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { chuva } from './apoio/agua';
 
 const SEMENTES = [42, 7, 5];
-afterEach(() => { OTIM.aguaAcertos = false; });
 
 function janelaDe(x: number, z: number, s: number) {
   const mapa = gerarJanela(Math.floor((x - 40) / 16) * 16, Math.floor((z - 40) / 16) * 16, s);
@@ -34,7 +32,7 @@ function molhados(geo: THREE.BufferGeometry) {
 const bocasEm = (s: number) => (x: number, z: number) => bocasDaChave(chaveBocas(x), chaveBocas(z), s);
 
 describe('a água do pântano fica turva na lâmina da grade', () => {
-  it.each(SEMENTES)('semente %i: na cratera e na faixa alagada; desligado, é a de sempre', (s) => {
+  it.each(SEMENTES)('semente %i: na cratera e na faixa alagada', (s) => {
     const [px, pz] = pantanoPerto((x, z) => aguaFixaEm(x, z, s), 0, 0)!;
     const { mapa, g } = janelaDe(px, pz, s);
     const selo = { x: px, z: pz, ...SELO_RELEVO.cratera };
@@ -43,8 +41,6 @@ describe('a água do pântano fica turva na lâmina da grade', () => {
     chuva(g, 0, 20);
     const naCratera = () => molhados(geometriaPocas(g, mapa)).filter((v) => Math.hypot(v.x - px, v.z - pz) < 2);
     expect(naCratera().length).toBeGreaterThan(10);
-    expect(Math.max(...naCratera().map((v) => v.turvo))).toBeLessThan(0.5);
-    OTIM.aguaAcertos = true;
     expect(Math.min(...naCratera().map((v) => v.turvo))).toBeGreaterThan(0.75);
     // Na cheia, a terra alagada tem a turbidez da água fixa ao lado, sem emenda.
     g.encharque = 1;
@@ -74,21 +70,15 @@ describe('na cheia o rio que entra no lago continua correndo', () => {
     g.encharque = 1;
     g.cheia = 1;
     chuva(g, 1, 20);
-    const parados = (): [number, number] => {
-      let pluma = 0, sem = 0;
-      for (const v of molhados(geometriaPocas(g, mapa, g.agua, undefined, bocasEm(s)))) {
-        const a = aguaFixaEm(v.x, v.z, s);
-        if (a?.tipo !== 'lago' || fluxoVisual(a, v.x, v.z, bocasEm(s)(v.x, v.z))[2] <= 0.15) continue;
-        pluma++;
-        if (v.v < 0.05) sem++;
-      }
-      return [pluma, sem];
-    };
-    const [n, antes] = parados();
-    expect(n).toBeGreaterThan(20);
-    expect(antes).toBeGreaterThan(n * 0.5);
-    OTIM.aguaAcertos = true;
-    expect(parados()[1]).toBe(0);
+    let pluma = 0, sem = 0;
+    for (const v of molhados(geometriaPocas(g, mapa, g.agua, undefined, bocasEm(s)))) {
+      const a = aguaFixaEm(v.x, v.z, s);
+      if (a?.tipo !== 'lago' || fluxoVisual(a, v.x, v.z, bocasEm(s)(v.x, v.z))[2] <= 0.15) continue;
+      pluma++;
+      if (v.v < 0.05) sem++;
+    }
+    expect(pluma).toBeGreaterThan(20);
+    expect(sem).toBe(0);
   }, 60000);
 });
 
@@ -116,30 +106,15 @@ describe('o recorte da câmera na cheia', () => {
 });
 
 describe('os anéis de chuva na água', () => {
-  it('ligado, só com pingo no ar, e sem salto quando a chuva entra', () => {
+  it('só com pingo no ar, e sem salto quando a chuva entra', () => {
     for (const [nome, e] of Object.entries(climaJson.estados as Record<string, { precipitacao: number }>)) {
-      expect([nome, densidadeAneisComPingo(e.precipitacao) > 0]).toEqual([nome, ['chuva', 'tempestade'].includes(nome)]);
-      if (e.precipitacao > 0.3) expect(densidadeAneisComPingo(e.precipitacao)).toBe(densidadeAneisChuva(e.precipitacao));
+      expect([nome, densidadeAneisChuva(e.precipitacao) > 0]).toEqual([nome, ['chuva', 'tempestade'].includes(nome)]);
+      if (e.precipitacao > 0.3) expect(densidadeAneisChuva(e.precipitacao)).toBeCloseTo(Math.min(1, 0.15 + 0.85 * e.precipitacao), 12);
     }
     let antes = 0;
     for (let c = 0; c <= 1; c += 0.01) {
-      expect(Math.abs(densidadeAneisComPingo(c) - antes)).toBeLessThan(0.05);
-      antes = densidadeAneisComPingo(c);
+      expect(Math.abs(densidadeAneisChuva(c) - antes)).toBeLessThan(0.05);
+      antes = densidadeAneisChuva(c);
     }
   });
-});
-
-it('trocar o botão refaz a lâmina na hora', () => {
-  const [px, pz] = pantanoPerto((x, z) => aguaFixaEm(x, z, 42), 0, 0)!;
-  const { mapa, g } = janelaDe(px, pz, 42), cena = new THREE.Group(), pocas = criarPocas(cena, { orcamentoMs: 1e9 });
-  const selo = { x: px, z: pz, ...SELO_RELEVO.cratera };
-  aplicarEdicoes(mapa.relevo!, [selo]);
-  aguaSobreSelo(g, mapa, selo);
-  const turvo = (): number => Math.max(...molhados((cena.children[0] as THREE.Mesh).geometry).filter((v) => Math.hypot(v.x - px, v.z - pz) < 2).map((v) => v.turvo));
-  pocas.atualizar(g, mapa, 0);
-  expect(turvo()).toBeLessThan(0.5);
-  OTIM.aguaAcertos = true;
-  pocas.atualizar(g, mapa, 0);
-  expect(turvo()).toBeGreaterThan(0.75);
-  pocas.dispose();
 });

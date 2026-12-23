@@ -125,7 +125,7 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 ## Chaves de desempenho
 
 As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) escolhem entre dois caminhos no mesmo build. A ligada é o padrão aprovado, sem botão: fica para o TESTE DE GPU medir o custo dela.
-A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[decisão: Retoques da água]`, com o número da linha do roadmap ou o título em §Decisões pendentes, ou `[reserva]`. Quando a linha sai do roadmap, o guardião dos docs reprova até a chave sair também.
+A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[decisão: Poças refletindo só o céu]`, com o número da linha do roadmap ou o título em §Decisões pendentes, ou `[reserva]`. Quando a linha sai do roadmap, o guardião dos docs reprova até a chave sair também.
 
 | chaves | padrão | para que ficam |
 |---|---|---|
@@ -137,4 +137,3 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
-| `boiaReage`, `pocaNaGrama` | desligadas | escolhas visuais na [água](agua.md#retoques-da-água) |

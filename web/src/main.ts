@@ -38,7 +38,7 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
+import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
@@ -1044,7 +1044,6 @@ const testeGpu = new TesteGpuJogo({
   lobo: () => world?.wolf.root ?? null,
   perfil: () => PERFIS[qualidade],
   prepararQuadro: () => atualizarEstiloDoQuadro(),
-  reenviarAgua: () => levarPocaAGrama(),
   invalidarSombra,
   estavel: () =>
     !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto' && !corpo?.emRota() && !corpo?.emInercia(),
@@ -1562,10 +1561,6 @@ function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoNoCorte[]
   }
   return m.r;
 }
-/** DS10: a poça desenhada chega à textura que a grama lê (nada, com a opção desligada). */
-function levarPocaAGrama(): void {
-  pintarPocaNaGrama(OTIM.pocaNaGrama ? agua : null, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
-}
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
 let atacavaNaAgua = false;
@@ -1613,14 +1608,14 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   const epicentros = adiarEpicentros(historicoAgua.epicentros, atrasoRastro).concat(ondasMicro);
   if (world?.grama) {
     const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, corpo: u.uBoiaCorpo.value as Float32Array };
-    ondasDaBoia(OTIM.boiaReage ? epicentros : null, time, boia);
-    if (OTIM.boiaReage && corpo) {
+    ondasDaBoia(epicentros, time, boia);
+    if (corpo) {
       const { x, z } = paraCena(corpo.pos);
       corpoNaBoia(boia, x, z, !corpo.noAr(), pausa ? 0 : dt);
     }
   }
   const ponta = historicoAgua.ponta ? adiarEpicentros([historicoAgua.ponta], atrasoRastro)[0] : null;
-  atualizarFluidezAgua({ ponta, tempo: time, chuva: (OTIM.aguaAcertos ? densidadeAneisComPingo : densidadeAneisChuva)(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
+  atualizarFluidezAgua({ ponta, tempo: time, chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
   respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
@@ -2780,7 +2775,7 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
-// CB5 (TELEPORTE › LUGARES): a água turva do pântano, para ver os ACERTOS DA ÁGUA (a cratera e a cheia ali).
+// CB5 (TELEPORTE › LUGARES): a água turva do pântano (a cratera e a cheia ali).
 document.getElementById('testePantano')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mapaJanela) return;
@@ -4467,9 +4462,10 @@ function loop(now: number): void {
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
     pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
-      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, OTIM.aguaAcertos && agua.sobeCheia > 0), bocasPerto);
+      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0), bocasPerto);
   }
-  levarPocaAGrama();
+  // DS10: a poça desenhada chega à textura que a grama lê.
+  pintarPocaNaGrama(agua, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
   // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
   definirPesoCheia(agua ? pesoCheia(agua.sobeCheia) : 0);
   // N3b: o nenúfar (cartão da beira) boia na água subida.

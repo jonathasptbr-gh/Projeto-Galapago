@@ -242,15 +242,6 @@ describe('VITÓRIA-RÉGIA REAGE (R33)', () => {
   };
   const onda = (x: number, z: number, t0 = 0, forca = 1): EpicentroAgua => ({ x, z, t0, forca, tipo: 'acao', dx: 0, dz: 0 });
 
-  it('desligada, a folha fica onde está hoje, com o animal em cima e ondas em volta', () => {
-    usar(ondasDaBoia(null, 1, criarOndasBoia()), new Passagem());
-    const hoje = folha();
-    const p = new Passagem();
-    p.atualizar(1, 0.3, 0.1, true);
-    usar(ondasDaBoia(null, 1, criarOndasBoia()), p);
-    expect(folha()).toEqual(hoje);
-  });
-
   it('o animal ao lado a empurra inteira para longe, e ela fica empurrada enquanto ele está ali parado', () => {
     const o = criarOndasBoia();
     usar(ondasDaBoia([], 0, o));

@@ -567,7 +567,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
           vec3 beiraRepousoCopa = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
           beiraEmpurra += passagemEm(beiraRepousoCopa.xz) * beiraAbre;
           transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
-        } else if (uBoiaCaixa.z >= 0.0) {
+        } else {
           // R33: a folha inteira se afasta do animal e da onda que passa; cada ponta sobe com a onda sob ela.
           vec2 boiaVai = boiaCorpo(beiraBaseMundo.xz) * ${f3(BOIA_AFASTA)} + boiaOnda(beiraBaseMundo.xz).xy * ${f3(BOIA_LEVA)};
           vec3 boiaPonta = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
@@ -859,7 +859,7 @@ const ESTILO_VERTICE = `
  * Depois do `begin_vertex` (o `instanceMatrix` só entra no `project_vertex`,
  * então aqui `transformed` ainda é espaço local).
  *
- * **UMA amostra de splat** fora da trilha (com capim queimado ou, na opção POÇA NO GRAMADO, com poça na janela, mais uma de cada): o carpete tem 8 vértices por
+ * **UMA amostra de splat** fora da trilha (com capim queimado ou com poça na janela, mais uma de cada): o carpete tem 8 vértices por
  * instância e ~52 mil instâncias. O gradiente de `A` (duas amostras a mais) só
  * é lido no ramo da pegada (`cartaoPegada > 0`), que é a fração pisada do
  * carpete; ali o cartão INCLINA como a cerda — na grama a pisada penteia, não
@@ -1654,7 +1654,7 @@ export function criarSistemaGrama(
     ...UNIFORMES_QUEIMA,
     // DS10: a grama encurta na poça de chuva (`poca_grama`).
     ...UNIFORMES_POCA_GRAMA,
-    // R33: as ondas que mexem o que boia (`sim/boia_rastro`); raio < 0: nada reage.
+    // R33: as ondas que mexem o que boia (`sim/boia_rastro`).
     uBoiaOndas: { value: ondasBoia.dados },
     uBoiaCaixa: { value: ondasBoia.caixa },
     uBoiaCorpo: { value: ondasBoia.corpo },

@@ -16,10 +16,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 5. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`. Cenas em ⚙ › [REVISÃO](guias/medicao.md#revisão).
-6. **ACERTOS DA ÁGUA:** (CB5) cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
-7. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
-8. **Retoques da água:** VITÓRIA-RÉGIA REAGE e POÇA NO GRAMADO, em TESTES DA VERSÃO, desligados ([guia](guias/agua.md#retoques-da-água)). Aprovados, ficam fixos.
-9. **Relevo novo:** RELEVO NOVO e MARGEM SEGUE O CHÃO, desligados ([guia](guias/mundo.md#relevo-novo)). Fixar muda o mapa e perde as crateras salvas (sobe `VERSAO_GERADOR`); a vida continua. Fixado, corrige o B84. A MARGEM FIRME, à parte, tira a água do ar (B60) e muda o mapa do mesmo jeito ([guia](guias/agua.md#perfil-da-margem)).
+6. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
+7. **Relevo novo:** RELEVO NOVO e MARGEM SEGUE O CHÃO, desligados ([guia](guias/mundo.md#relevo-novo)). Fixar muda o mapa e perde as crateras salvas (sobe `VERSAO_GERADOR`); a vida continua. Fixado, corrige o B84. A MARGEM FIRME, à parte, tira a água do ar (B60) e muda o mapa do mesmo jeito ([guia](guias/agua.md#perfil-da-margem)).
 
 ## Bugs
 

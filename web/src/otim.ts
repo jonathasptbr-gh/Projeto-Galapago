@@ -205,23 +205,6 @@ export const OTIM = {
    */
   copaSombraCincoAmostras: true,
   /**
-   * CB5 [escolha, desligada] [decisão: ACERTOS DA ÁGUA]: a lâmina da grade fica turva no
-   * pântano (cratera, aterro e cheia), a cheia guarda a corrente da foz no lago
-   * e cobre o giro da câmera, e o tempo sem pingo no ar não põe anéis de chuva
-   * na água. O botão em TESTES DA VERSÃO liga.
-   */
-  aguaAcertos: false,
-  /**
-   * R33 [escolha, desligada] [decisão: Retoques da água]: o nenúfar, o agrião e as folhas
-   * caídas se afastam do animal e sobem e descem com as ondas dele. Botão VITÓRIA-RÉGIA REAGE.
-   */
-  boiaReage: false,
-  /**
-   * DS10 [escolha, desligada] [decisão: Retoques da água]: a grama encurta dentro da poça de
-   * chuva, e a poça aparece no gramado. Botão POÇA NO GRAMADO.
-   */
-  pocaNaGrama: false,
-  /**
    * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
    * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças

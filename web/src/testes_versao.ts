@@ -1,5 +1,4 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
-import { OTIM } from './otim';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
 import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
@@ -49,7 +48,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-atributos-compactos', 'galapago-teste-copa-caida', 'galapago-teste-sub-bosque',
   'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra', 'galapago-teste-destaque-maduro',
   'galapago-teste-contorno-linha-ag1b', 'galapago-teste-espuma-correnteza-rt7', 'galapago-teste-rastro-v-rt7',
-  'galapago-teste-contraste-criatura-lc3',
+  'galapago-teste-contraste-criatura-lc3', 'galapago-teste-agua-acertos-cb5', 'galapago-teste-boia-reage-rt7', 'galapago-teste-poca-grama-rt7',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -122,21 +121,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // R31: a câmera chacoalha quando ela bate na árvore correndo.
     botao: 'testeTremor', nome: 'CHACOALHAR NO ESBARRÃO', param: 'tremor', chave: 'galapago-teste-tremor-r31',
     ler: () => TREMOR.ligado, escrever: (on) => { TREMOR.ligado = on; },
-  },
-  {
-    // CB5: os defeitos da lista da caça que mudam como a água parece, num botão só.
-    botao: 'testeAguaAcertos', nome: 'ACERTOS DA ÁGUA', param: 'aguaAcertos', chave: 'galapago-teste-agua-acertos-cb5',
-    ler: () => OTIM.aguaAcertos, escrever: (on) => { OTIM.aguaAcertos = on; },
-  },
-  {
-    // R33: o que boia se afasta do animal e balança com as ondas dele.
-    botao: 'testeBoiaReage', nome: 'VITÓRIA-RÉGIA REAGE', param: 'boiaReage', chave: 'galapago-teste-boia-reage-rt7',
-    ler: () => OTIM.boiaReage, escrever: (on) => { OTIM.boiaReage = on; },
-  },
-  {
-    // DS10: a grama encurta dentro da poça de chuva.
-    botao: 'testePocaGrama', nome: 'POÇA NO GRAMADO', param: 'pocaNaGrama', chave: 'galapago-teste-poca-grama-rt7',
-    ler: () => OTIM.pocaNaGrama, escrever: (on) => { OTIM.pocaNaGrama = on; },
   },
   {
     // M0 e MA1: a primeira montanha, longe do início; muda chão, água e flora em volta dela.

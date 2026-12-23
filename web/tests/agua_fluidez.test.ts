@@ -47,11 +47,11 @@ describe('água A5 — fluidez: regras puras', () => {
     expect(meio).toBeLessThan(0.7);
   });
 
-  it('anéis de chuva só com precipitação > 0', () => {
+  it('anéis de chuva só com pingo no ar', () => {
     expect(densidadeAneisChuva(0)).toBe(0);
     expect(densidadeAneisChuva(-1)).toBe(0);
     expect(densidadeAneisChuva(Number.NaN)).toBe(0);
-    expect(densidadeAneisChuva(0.05)).toBeGreaterThan(0);
+    expect(densidadeAneisChuva(0.05)).toBe(0);
     expect(densidadeAneisChuva(0.95)).toBeGreaterThan(densidadeAneisChuva(0.55));
     expect(densidadeAneisChuva(3)).toBe(1);
   });

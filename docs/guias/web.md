@@ -45,7 +45,7 @@ botão citado que não existe, simulação que usa tela, relógio ou sorteio e c
   - `@copia smoothstep: motivo`: juntar mudaria número, imagem ou custo por quadro.
 - O número de marcas é exato, em `TETO` no script: pôr ou tirar uma aparece no diff.
 - **Cópia** (`tools/copias.mjs`): conta comum escrita à mão, função de corpo igual (também em GLSL) ou constante com o mesmo nome e valor. Hash repetido é só aviso: os da simulação são parecidos de propósito, e juntar muda o mundo. `--utilitarios` lista as contas que já existem.
-- **Chave de otimização à espera do operador** leva `[decisão: Retoques da água]` ([chaves](medicao.md#chaves-de-desempenho)).
+- **Chave de otimização à espera do operador** leva `[decisão: Poças refletindo só o céu]` ([chaves](medicao.md#chaves-de-desempenho)).
 - **Não vê** (é do revisor): método morto em classe, função morta que outra morta chama ou com nome de variável do arquivo, export sem uso em `main.ts` e `prefetch_worker.ts`, função pendurada em `__GALAPAGO__`, conta igual escrita de outro jeito, cópia em teste ou em `tools/`, motivo inventado.
 - **Já recusados:** ESLint e Biome (2 de 190 achados reais, milhares de alarmes), TypeScript mais rígido, trava de tamanho no `main.ts` e dividir `corpo.ts`, `hidrografia.ts` ou `mundo_chunks.ts` (erram menos por linha que a média).
 

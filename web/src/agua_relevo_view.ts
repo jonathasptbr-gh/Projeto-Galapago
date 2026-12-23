@@ -32,7 +32,6 @@ import { pesoCheia } from './sim/chuva_agua';
 import { FOLGA_LAMA_AGUA, FOLGA_LAMINA } from './sim/relevo';
 import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
-import { OTIM } from './otim';
 import { texturaDaCaustica } from './agua_caustica';
 import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO } from './agua_correnteza';
@@ -1123,9 +1122,9 @@ interface VerticeFixo {
   fixaPerto?: boolean;
   /** Distância com sinal até a beira da água fixa (positiva dentro). */
   borda?: number;
+  /** O fluxo da água fixa com a pluma da foz. */
   fluxoFixo?: readonly [number, number, number, number];
-  /** ACERTOS DA ÁGUA: o fluxo fixo com a pluma da foz, e a turbidez do lugar. */
-  fluxoFoz?: readonly [number, number, number, number];
+  /** A turbidez do lugar (`turbidezDoRelevo`): a do pântano, também fora da água fixa. */
   turvo?: number;
 }
 /** As bocas de rio que um ponto pode pedir (`bocasDaChave`, com a tabela do Worker). */
@@ -1265,7 +1264,6 @@ export function* obraGeometriaPocas(
   // (`peso` 1: toma a superfície inteira; a lâmina fixa esmaece por baixo).
   const sobe = agua.sobeCheia;
   const pesoCh = pesoCheia(sobe);
-  const acertos = OTIM.aguaAcertos;
   // B59: a terra molhada fora do contorno do rio fica coberta em qualquer nível
   // (`coberturaNaCheia`): a água da cheia ainda está na margem depois que ele
   // volta ao normal, e uma regra presa a `sobe` abriria o barranco de uma vez.
@@ -1450,9 +1448,7 @@ export function* obraGeometriaPocas(
       : [0, 0, 0, 0] as [number, number, number, number];
     let doRio: readonly [number, number, number, number] | null = null;
     if (fixa && mistura0 < 1) {
-      doRio = acertos && bocasEm
-        ? (est.fluxoFoz ??= fluxoVisual(fixa, wx, wz, bocasEm(wx, wz)))
-        : (est.fluxoFixo ??= fluxoVisual(fixa, wx, wz, []));
+      doRio = est.fluxoFixo ??= fluxoVisual(fixa, wx, wz, bocasEm?.(wx, wz) ?? []);
     }
     const f = doRio ? misturarFluxos(grade, doRio, mistura0) : grade;
     const n = pos.length / 3;
@@ -1461,7 +1457,7 @@ export function* obraGeometriaPocas(
     cobertura.push(c);
     profs.push(profVisual);
     fluxos.push(f[0], f[1], f[2], f[3]);
-    turvos.push(acertos ? (est.turvo ??= turbidezDoRelevo(wx, wz, mapa.semente)) : fixa ? (fixa.turvo ?? 0) * (1 - mistura0) : 0);
+    turvos.push(est.turvo ??= turbidezDoRelevo(wx, wz, mapa.semente));
     // Sobre a água fixa o vértice conta como molhado: sem linha d'água ali.
     profMargem.push(Math.max(profGrade, profFixa * (1 - mistura)));
     // A7f: na zona da cheia a margem também é desfocada (a treliça de 0,5 u
@@ -1567,7 +1563,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   dispose(): void;
   /** AC19: pedaços de obra feitos, quadros com obra e o maior número de pedaços num quadro. */
   readonly estado: { pedacos: number; quadros: number; maiorPorQuadro: number; recomecos: number };
-  /** AC19: a profundidade desenhada (a que a obra lê), por célula; a grama a lê na POÇA NO GRAMADO. */
+  /** AC19: a profundidade desenhada (a que a obra lê), por célula; a grama a lê (`poca_grama`). */
   profundidadeDesenhada(): Float32Array;
   /** Sobe quando a profundidade desenhada muda. */
   versaoDesenhada(): number;
@@ -1598,7 +1594,6 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   let ultimaAgua: Agua | null = null;
   let ultimoMapa: MapaGerado | null = null;
   let ultimaVersao = -1;
-  let ultimosAcertos = OTIM.aguaAcertos;
   let bocas: BocasEm | undefined;
   let acumulado = 0;
   /** A7b: profundidade desenhada, que segue a da simulação com atraso curto. */
@@ -1631,7 +1626,6 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
     ultimaAgua = agua;
     ultimoMapa = mapa;
     ultimaVersao = agua.versao;
-    ultimosAcertos = OTIM.aguaAcertos;
     ultimaRegiao = regiao && { ...regiao };
   };
   const avancar = (): void => {
@@ -1699,7 +1693,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
         return;
       }
       // A câmera mostrou células novas: a malha acompanha já.
-      const novaRegiao = !mesmaRegiao(regiao, ultimaRegiao) || ultimosAcertos !== OTIM.aguaAcertos;
+      const novaRegiao = !mesmaRegiao(regiao, ultimaRegiao);
       if (acumulado < INTERVALO_POCAS && !novaRegiao) return;
       const mudou = relaxarProfundidade(visual, agua.agua, acumulado, agua.rios);
       if (mudou > 0) versaoVisual++;

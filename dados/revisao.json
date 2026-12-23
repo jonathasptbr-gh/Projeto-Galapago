@@ -3,16 +3,6 @@
   "semente": 20261130,
   "pacotes": [
     {
-      "nome": "RETOQUES DA ÁGUA",
-      "opcoes": ["aguaAcertos", "boiaReage", "pocaNaGrama"],
-      "cenas": [
-        { "nome": "CRATERA NO PÂNTANO", "olhe": "a água da cratera fica turva como a do pântano", "lugar": "testePantano", "clima": "limpo", "cratera": true },
-        { "nome": "VITÓRIAS-RÉGIAS", "olhe": "ande entre as folhas: elas se afastam e balançam", "lugar": "testeVitoriaRegia", "clima": "limpo", "zoom": 11 },
-        { "nome": "POÇA NO GRAMADO", "olhe": "a grama encurta dentro da poça, e a água aparece", "lugar": "testePocaGramado", "clima": "chuva", "zoom": 11, "poca": true },
-        { "nome": "RIACHO CHEIO NO LAGO", "olhe": "na cheia, a corrente do riacho entra no lago", "lugar": "testeRiachoLago", "clima": "chuva", "cheia": true }
-      ]
-    },
-    {
       "nome": "MONTANHA",
       "opcoes": ["montanha"],
       "cenas": [
