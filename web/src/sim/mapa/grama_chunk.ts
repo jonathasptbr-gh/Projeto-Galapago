@@ -784,7 +784,7 @@ export function gramaDosChunks(
       if (f) g.lote.faixaJunco = f;
     }
   }
-  // MA3b: o chão sem gramado da montanha ganha pedra solta.
+  // MA3b: o chão de pedra e de terra da montanha ganha pedra solta.
   for (const g of porChunk) {
     const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, crs);
     if (p) g.lote.pedras = p;

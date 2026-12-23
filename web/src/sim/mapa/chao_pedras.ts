@@ -89,13 +89,14 @@ const S_BORDA = 61211;
 /** Valor num ponto de uma grade de cantos inteiros. */
 type Grade = (g: Float32Array, x: number, z: number) => number;
 
-/** Quanto (0..1) do ponto é chão de pedra e quanto é margem de seixo. */
-export interface CobrePedra { solo: number; seixo: number }
+/** Quanto (0..1) do ponto é chão de pedra, quanto é margem de seixo e quanto já tem as pedras da margem (`pedras_montanha.ts`), que dispensam as de malha daqui. */
+export interface CobrePedra { solo: number; seixo: number; feitas: number }
 
 /** O que a cobertura da montanha (`coberturaDoChao`) dá para as pedras. Escreve em `saida`. */
 function pedraDaCobertura(c: CoberturaMontanha, saida: CobrePedra): CobrePedra {
   const m = c.margem;
   saida.solo = c.peso * (c.pedra + NA_TERRA * c.terra + NA_ROCHA * c.rocha);
+  saida.feitas = m ? c.peso * m.zona * m.pedra : 0;
   saida.seixo = m ? c.peso * (1 - c.rocha) * smoothstep(-MARGEM_FUNDO, -0.5, m.dist) * (SEIXO.suave * m.suave * smoothstep(0.35, 0.75, m.zona) + SEIXO.pedra * m.pedra * smoothstep(0.1, 0.6, m.zona)) : 0;
   return saida;
 }
@@ -122,7 +123,7 @@ export function pedrasDoChunk(
   for (let j = 0; j < lado; j++) for (let i = 0; i < lado; i++) chao[j * lado + i] = alturaChao(campo, x0 - EM_VOLTA + i, z0 - EM_VOLTA + j, semente);
   const em = (i: number, j: number): number => chao[(j + EM_VOLTA) * lado + i + EM_VOLTA];
   const encosta = new Float32Array(n * n), pe = new Float32Array(n * n), rampa = new Float32Array(n * n), seco = new Float32Array(n * n).fill(9);
-  const solo = new Float32Array(n * n), seixo = new Float32Array(n * n), aqui: CobrePedra = { solo: 0, seixo: 0 };
+  const solo = new Float32Array(n * n), seixo = new Float32Array(n * n), feitas = new Float32Array(n * n), aqui: CobrePedra = { solo: 0, seixo: 0, feitas: 0 };
   const temAgua = aguaPodeTocarArea(x0, z0, TAMANHO_CHUNK + 1, TAMANHO_CHUNK + 1, semente);
   let algum = false;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -132,6 +133,7 @@ export function pedrasDoChunk(
     const q = cobre ? cobre(x0 + i, z0 + j) : pedraDaCobertura(coberturaDoChao(x0 + i, z0 + j, semente, em(i, j), (Math.atan(encosta[k]) * 180) / Math.PI, daRegra), aqui);
     solo[k] = q.solo;
     seixo[k] = q.seixo;
+    feitas[k] = q.feitas;
     if (temAgua) seco[k] = Math.min(9, -aguaComBordaEm(x0 + i, z0 + j, semente).borda);
     if (q.solo <= 0 && q.seixo <= 0) continue;
     algum = true;
@@ -167,7 +169,7 @@ export function pedrasDoChunk(
   const maioresDaCelula = (x: number, z: number, anotar: (y: number) => void): void => {
     porPedras(x, z, (px, pz) => {
       const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
-      return { ...c, g: ler(encosta, px, pz), pe: ler(pe, px, pz), rampa: ler(rampa, px, pz) };
+      return { ...c, chance: c.chance * (1 - ler(feitas, px, pz)), g: ler(encosta, px, pz), pe: ler(pe, px, pz), rampa: ler(rampa, px, pz) };
     }, (lasca, raio, px, pz, h) => {
       if ((crateras.length && fundoDeCratera(crateras, px, pz)) || ocupado(px, pz, raio)) return;
       (maiores[celula(px, pz)] ??= []).push(px, pz, raio);
@@ -263,7 +265,7 @@ export function pedraSoltaEm(x: number, z: number, semente: number, chao: (x: nu
   if (!MONTANHA.ligada || !CHAO_PEDRAS.ligado) return 0;
   const c = coberturaDaMontanha(x, z, semente, chao, daRegra);
   if (c.peso <= 0) return 0;
-  const q = pedraDaCobertura(c, { solo: 0, seixo: 0 });
+  const q = pedraDaCobertura(c, { solo: 0, seixo: 0, feitas: 0 });
   return Math.min(1, q.solo + q.seixo);
 }
 
