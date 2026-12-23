@@ -1,7 +1,8 @@
 /**
  * MA3: os andares de plantas da montanha, por regra contínua da altura do
  * maciço — mata aberta no sopé, bosquetes de árvore baixa e torta na encosta,
- * depois só moita rasteira, urze e capim. Fora da montanha nada muda.
+ * depois só moita rasteira, urze e capim. Fora da montanha nada muda,
+ * a não ser a árvore da serra viva (LC2): em bosquetes, menor e torta pelo vento.
  */
 import { CASTELO, castelosNaArea } from './pedras_serra';
 import { SERRA_VIVA, arvoreNaSerra, rumoDoVento, serraEm, ventoNaArvore } from './serra_viva';

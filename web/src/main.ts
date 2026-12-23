@@ -327,7 +327,7 @@ const respingosAgua = new RespingosAguaView(scene);
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva (botão VENTO VISÍVEL). */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
-/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (só com a MONTANHA). */
+/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (só com a MONTANHA ou a SERRA VIVA). */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
@@ -4773,7 +4773,7 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }
   // MA3b: o cascalho que a pata joga e a encosta solta que escorre sob o passo.
-  if (MONTANHA.ligada && world?.grama) {
+  if ((MONTANHA.ligada || SERRA_VIVA.ligada) && world?.grama) {
     pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
     const c = paraCena(corpo.pos);
     pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && ponteEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);

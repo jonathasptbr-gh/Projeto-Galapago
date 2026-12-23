@@ -1,5 +1,5 @@
 /**
- * CHÃO DE PEDRAS (MA3b): onde a cobertura (`cobertura_montanha.ts`) é de pedra, o chão da montanha é coberto por
+ * CHÃO DE PEDRAS (MA3b): onde a cobertura (`cobertura_montanha.ts`) é de pedra, o chão da montanha (e o solo nu da serra viva, LC2) é coberto por
  * pedra solta, do modo como a grama cobre o campo — cartões de pedra miúda e,
  * entre eles, pedras maiores de malha. Puro: cada célula de mundo sorteia as
  * suas pedras, então a mesma célula dá as mesmas pedras em qualquer chunk ou

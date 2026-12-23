@@ -599,9 +599,9 @@ const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${co
         }
         `;
 
-/** LC2: a tinta quente e fria do gramado quase não pega na pedra da serra viva. */
-const SEM_TINTA_NA_SERRA = `corBioma *= luzBioma;
-        corBioma /= mix(vec3(1.0), max(estiloTinta(estiloQuente(vChaoXZ)), vec3(0.3)), 0.8 * pesoFino.y FORA_DA_MONTANHA);`;
+/** LC2: a tinta quente e fria do gramado quase não pega na pedra da serra viva. Antes da luz: a parede da montanha, que vem depois, já desconta a tinta dela. */
+const SEM_TINTA_NA_SERRA = `corBioma /= mix(vec3(1.0), max(estiloTinta(estiloQuente(vChaoXZ)), vec3(0.3)), 0.8 * pesoFino.y FORA_DA_MONTANHA);
+        corBioma *= luzBioma;`;
 
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {

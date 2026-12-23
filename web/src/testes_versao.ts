@@ -158,7 +158,7 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // MA3b: a pedra solta do chão; só aparece com a MONTANHA ligada. Troca ao vivo.
+    // MA3b: a pedra solta do chão; só aparece com a MONTANHA ou a SERRA VIVA ligada. Troca ao vivo.
     botao: 'testeChaoPedras', nome: 'CHÃO DE PEDRAS', param: 'chaoPedras', chave: 'galapago-teste-chao-pedras-ma3b',
     ler: () => CHAO_PEDRAS.ligado, escrever: (on) => mostrarChaoPedras(on),
   },

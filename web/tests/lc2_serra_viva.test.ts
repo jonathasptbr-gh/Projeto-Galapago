@@ -17,6 +17,8 @@ import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { pedraSoltaEm } from '../src/sim/mapa/chao_pedras';
 import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { clareirasPerto } from '../src/sim/mapa/clareiras';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { PARADAS_DA_SERRA, lugarDaSerra } from '../src/sim/mapa/lugares_serra';
 import { ABRIGO_DE_PEDRA, abrigoDePlantasEm, plantasDeAbrigo } from '../src/sim/mapa/mancha_contato';
@@ -24,11 +26,11 @@ import { CASTELO, castelosNaArea, pedrasDaSerra, sobPedra } from '../src/sim/map
 import { distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
 import { RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { SERRA_VIVA, arvoreNaSerra, coberturaDaSerraEm, gramaNaSerra, porteDaSerra, serraEm, serraVazia, urzeNaSerra } from '../src/sim/mapa/serra_viva';
+import { SERRA_VIVA, arvoreNaSerra, coberturaDaSerraEm, gramaNaSerra, porteDaSerra, serraEm, serraVazia, urzeNaSerra, ventoNaArvore } from '../src/sim/mapa/serra_viva';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
-import { tortaPeloVento } from '../src/sim/mapa/flora_montanha';
+import { chanceDeArvore, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
 import { LOMBO, malhaPedra } from '../src/sim/pedra_malha';
-import { urzeDaCelula } from '../src/sim/urze';
+import { sobUrzeDaSerra, urzeDaCelula } from '../src/sim/urze';
 import { floraDoJogo } from './apoio/flora';
 
 const SEMENTES = [20261130, 42, 7, 3, 11] as const;
@@ -187,10 +189,14 @@ describe('LC2: a flora do plano', () => {
   it.each(SEMENTES)('semente %i: junto do castelo há urze, zimbro e pedra; planta nenhuma sob pedra; o vão abriga', (s) => {
     SERRA_VIVA.ligada = true;
     const c = castelosNaArea(-350, -350, 350, 350, s)[0], { mapa, veg, p } = plano(s, c.x, c.z), itens = p.itens;
+    // O castelo fica limpo de árvore, por mais que o bioma peça, e longe de clareira.
+    expect(chanceDeArvore(0.5, c.x + 1, c.z, s)).toBe(0);
+    expect(chanceDeArvore(0.5, c.x + CASTELO.ocupa + 1, c.z, s)).toBeGreaterThan(0);
     const pedras = pedrasDaSerra(mapa.origem[0], mapa.origem[1], mapa.origem[0] + mapa.largura, mapa.origem[1] + mapa.altura, s, chaoDe(s));
     expect(itens.filter((i) => i.tipo === 'urze').length).toBeGreaterThan(20);
     expect(itens.filter((i) => /Zimbro/.test(i.malha)).length).toBeGreaterThan(2);
-    for (const i of itens) if (i.tipo === 'urze' || /Zimbro/.test(i.malha)) expect(sobPedra(pedras, i.x, i.z)).toBe(false);
+    expect(itens.filter((i) => /^F2_/.test(i.malha)).length).toBeGreaterThan(5);
+    for (const i of itens) if (i.tipo === 'urze' || i.tipo === 'arbusto') expect(sobPedra(pedras, i.x, i.z)).toBe(false);
     const abrigos = plantasDeAbrigo(itens), vao = abrigos.filter((a) => a.especie === ABRIGO_DE_PEDRA);
     expect(vao).toHaveLength(1);
     expect(Math.hypot(vao[0].x - c.x, vao[0].z - c.z)).toBeLessThan(0.1);
@@ -238,6 +244,49 @@ describe('LC2: a flora do plano', () => {
   });
 });
 
+describe('LC2: no lote que a cena desenha', () => {
+  it.each([42, 7] as const)('semente %i: sem fio sob pedra nem sob urze, capim curto e seco no exposto, pedra miúda no solo nu e o chão na cor da serra', (s) => {
+    const c = castelosNaArea(-350, -350, 350, 350, s)[0], cx = Math.floor(c.x / TAMANHO_CHUNK), cz = Math.floor(c.z / TAMANHO_CHUNK);
+    const chunks = [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((a) => [cx + a, cz + b] as const));
+    const lotes = () => gramaDosChunks(chunks, s).map((g) => g.lote);
+    /** O pé e a altura de cada cartão de capim. */
+    const fios = (l: ReturnType<typeof lotes>) => l.flatMap((q) => Array.from({ length: q.cartoes }, (_, i) => {
+      const m = q.matrizesCartoes.subarray(i * 16, i * 16 + 16);
+      return { x: m[12], z: m[14], alto: Math.hypot(m[4], m[5], m[6]) };
+    }));
+    const pesos = (): number => { const { pesos: v } = gerarChunkRelevo(cx, cz, s); let terra = 0; for (let i = 0; i < v.length; i += 4) terra += v[i]; return terra; };
+    const antes = lotes(), terraAntes = pesos();
+    expect(antes.every((l) => !l.pedras)).toBe(true);
+    SERRA_VIVA.ligada = true;
+    const depois = lotes(), capim = fios(depois), x0 = (cx - 1) * TAMANHO_CHUNK, z0 = (cz - 1) * TAMANHO_CHUNK, lado = 3 * TAMANHO_CHUNK;
+    expect(capim.length).toBeGreaterThan(1000);
+    const pedras = pedrasDaSerra(x0 - 2, z0 - 2, x0 + lado + 2, z0 + lado + 2, s, chaoDe(s)), urze = sobUrzeDaSerra(s);
+    expect(capim.filter((f) => sobPedra(pedras, f.x, f.z))).toEqual([]);
+    // A cobertura é lida a cada meia célula: na beira da touceira um fio pode sobrar.
+    const area = Array.from({ length: 4 * lado * lado }, (_, i) => urze(x0 + (i % (2 * lado)) / 2, z0 + Math.floor(i / (2 * lado)) / 2)).filter(Boolean).length / (4 * lado * lado);
+    expect(area).toBeGreaterThan(0.02);
+    expect(capim.filter((f) => urze(f.x, f.z)).length / capim.length).toBeLessThan(area * 0.4);
+    const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
+    const noAlto = capim.filter((f) => porteDaSerra(f.x, f.z, s) < 0.62), embaixo = capim.filter((f) => porteDaSerra(f.x, f.z, s) > 0.8);
+    if (noAlto.length > 200 && embaixo.length > 200) expect(media(noAlto.map((f) => f.alto))).toBeLessThan(0.85 * media(embaixo.map((f) => f.alto)));
+    expect(depois.some((l) => l.pedras)).toBe(true);
+    expect(pesos()).toBeGreaterThan(terraAntes);
+  });
+
+  it('o castelo nunca nasce numa clareira', () => {
+    const todos = SEMENTES.flatMap((s) => castelosNaArea(-750, -750, 750, 750, s).map((q) => [q, s] as const));
+    expect(todos.length).toBeGreaterThan(50);
+    for (const [q, s] of todos) expect(clareirasPerto(q.x - CASTELO.ocupa, q.z - CASTELO.ocupa, q.x + CASTELO.ocupa, q.z + CASTELO.ocupa, s)).toHaveLength(0);
+  });
+
+  it('a árvore da serra é menor que a do vale', () => {
+    const [x, z] = pontosDeSerra(42).sort((a, b) => ventoNaArvore(b[0], b[1], 42) - ventoNaArvore(a[0], a[1], 42))[0];
+    expect(porteNoAlto(x, z, 42)).toBe(1);
+    SERRA_VIVA.ligada = true;
+    expect(porteNoAlto(x, z, 42)).toBeLessThan(0.75);
+  });
+});
+
 describe('LC2: o TELEPORTE da serra', () => {
   it.each(SEMENTES)('semente %i: as três paradas existem, no seco, com e sem o RELEVO NOVO', (s) => {
     for (const novo of [false, true]) {
@@ -248,6 +297,17 @@ describe('LC2: o TELEPORTE da serra', () => {
         expect(Math.hypot(...l!.olhar)).toBeCloseTo(1, 5);
         expect(distanciaDaAguaDoRelevo(l!.x, l!.z, 4, s)).toBeGreaterThan(3);
         expect(serraEm(l!.x, l!.z, s)).toBeGreaterThan(0.3);
+        // Quem vem do topo não acha a encosta ao pé do mesmo castelo.
+        if (parada === 'encosta') {
+          const m = lugarDaSerra('encosta', s, lugarDaSerra('topo', s, { x: 0, z: 0 })!)!;
+          expect(castelosNaArea(m.x, m.z, m.x, m.z, s, 20)).toEqual([]);
+        }
+        // O topo olha o vão do castelo, de fora dele; a borda vê a serra e a mata.
+        if (parada === 'topo') expect(Math.hypot(...((c) => [c.x - l!.x, c.z - l!.z] as const)(castelosNaArea(l!.x, l!.z, l!.x, l!.z, s)[0]))).toBeCloseTo(CASTELO.raio + 1.8, 3);
+        if (parada === 'borda') {
+          const volta = Array.from({ length: 12 }, (_, k) => [l!.x + 9 * Math.cos(k * Math.PI / 6), l!.z + 9 * Math.sin(k * Math.PI / 6)] as const);
+          expect(volta.some(([x, z]) => climaEm(x, z, s).mata > 0.6) && volta.some(([x, z]) => serraEm(x, z, s) > 0.9)).toBe(true);
+        }
       }
     }
   });

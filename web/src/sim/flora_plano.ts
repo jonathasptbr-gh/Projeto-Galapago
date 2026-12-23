@@ -1123,7 +1123,7 @@ export function planejarFlora(
         if (dentroDePoi(vegetacao.pois, x, z) || naCova?.(x, z, 0)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
-        if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2))) continue;
+        if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2)) || sobPedra(pedrasSerra, x, z, 0.12)) continue;
         const s = moitaNoAlto(x, z, mapa.semente) * (e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]))
           * (daColonia ? 1 : ESCALA_MIUDO[0] + (ESCALA_MIUDO[1] - ESCALA_MIUDO[0]) * hash2(qx, qz, SAL_SUB_ESCALA + 2));
         const sy = s * (0.9 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA + 1));

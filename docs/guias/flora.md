@@ -262,7 +262,7 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 - **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
-- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete roxo baixo, em manchas, na faixa do meio da montanha. Não dá fruto, não esconde e não barra. Na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** em ⚙. A cenoura-selvagem entrou sem a cicuta (operador).
+- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete roxo baixo, em manchas, na faixa do meio da montanha. Não dá fruto, não esconde e não barra. Na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** (ou, na serra, SERRA VIVA) em ⚙. A cenoura-selvagem entrou sem a cicuta (operador).
 - **Na [serra viva](mundo.md#serra-viva):** urze no solo raso e seco (`urzeNaSerra`), **zimbro** em manchas do lugar exposto (`zimbroDaCelula`), que esconde, e bosquetes tortos nas dobras e junto da mata (`arvoreNaSerra`).
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 

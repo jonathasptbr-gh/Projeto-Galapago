@@ -23,6 +23,8 @@ const RUMOS = 12;
 const VISTA = 9;
 const SECO = 4;
 const MANSO = 24;
+/** Distância (u) da encosta ao castelo de pedra. */
+const LONGE_DO_CASTELO = 22;
 
 const serve = (x: number, z: number, semente: number): boolean => pesoDaMontanha(x, z, semente) <= 0
   && inclinacaoJogoEm(x, z, semente) < MANSO && distanciaDaAguaDoRelevo(x, z, SECO, semente) >= SECO;
@@ -54,6 +56,8 @@ function daEncosta(x: number, z: number, semente: number): LugarDaSerra | null {
   if (exposto < 0.35 || exposto > 0.75 || !serve(x, z, semente)) return null;
   const grama = media(emVolta(x, z, VISTA / 2, (px, pz) => coberturaDaSerra(px, pz, semente, 0).grama));
   if (grama < 0.4 || grama > 0.75 || media(emVolta(x, z, VISTA / 2, (px, pz) => urzeNaSerra(px, pz, semente))) < 0.45) return null;
+  // Longe do castelo: ao lado dele a encosta seria o topo outra vez.
+  if (castelosNaArea(x, z, x, z, semente, LONGE_DO_CASTELO).length) return null;
   const dx = alturaJogoEm(x + 4, z, semente) - alturaJogoEm(x - 4, z, semente), dz = alturaJogoEm(x, z + 4, semente) - alturaJogoEm(x, z - 4, semente);
   return Math.hypot(dx, dz) < 0.8 ? null : { x, z, olhar: olhando(dx, dz) };
 }
