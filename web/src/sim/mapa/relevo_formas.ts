@@ -60,7 +60,7 @@ const ONDA = 1.8;
 const ONDA_ESCALA = 30;
 
 /** Colinas: uma por célula de `COLINA_PASSO` u, com esta chance; altura e raio (u). */
-const COLINA_PASSO = 44;
+export const COLINA_PASSO = 44;
 const COLINA_CHANCE = 0.85;
 const COLINA_ALTA: readonly [number, number] = [3, 8];
 const COLINA_RAIO: readonly [number, number] = [11, 21];
@@ -87,7 +87,7 @@ const DEGRAU_PAREDE = 0.34;
 const DEGRAU_ONDE: readonly [number, number] = [0.4, 0.55];
 
 /** Ravinas: uma por célula, com esta chance; fundo (u), distância (u) da cabeça à água e passo (u) da linha. */
-const RAVINA_PASSO = 64;
+export const RAVINA_PASSO = 64;
 const RAVINA_CHANCE = 0.9;
 const RAVINA_FUNDO: readonly [number, number] = [2, 4];
 const RAVINA_LONGE: readonly [number, number] = [22, 36];
@@ -239,7 +239,7 @@ function alturaDaColina(c: Colina, x: number, z: number, semente: number): numbe
   const lado = Math.abs(((Math.atan2(dz, dx) - c.rumo) % TAU + TAU + Math.PI) % TAU - Math.PI);
   const w = c.corte * (1 - smoothstep(c.largo * 0.55, c.largo, lado)) * smoothstep(0.15, 0.35, q);
   if (w <= 0) return h;
-  const meia = Math.min(0.12, (0.42 * CORTE_FUNDO * c.alto * 0.5) / c.raio);
+  const meia = Math.min(0.12, (0.32 * CORTE_FUNDO * c.alto * 0.5) / c.raio);
   return h * (1 - CORTE_FUNDO * w * smoothstep(CORTE_ONDE - meia, CORTE_ONDE + meia, q));
 }
 

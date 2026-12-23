@@ -3448,7 +3448,7 @@ function calcularAguaEm(
       const t = clamp01(p.lado + 0.5);
       /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
       const lado = t * t * (3 - 2 * t);
-      const fRio = fatorDaMargem(rr, p.s, oDireita + (oEsquerda - oDireita) * lado, oCurta, lado, semente, base);
+      const fRio = fatorDaMargem(rr, p.s, oDireita + (oEsquerda - oDireita) * t * t * (3 - 2 * t), oCurta, lado, semente, base);
       // N4: dentro do delta o canal estreita (distributário mais fino que o
       // tronco): o lóbulo de terra fica à vista dos dois lados.
       const estreito = rr.afluente ? 1 : estreitoNoDelta(rr, b, p.s);

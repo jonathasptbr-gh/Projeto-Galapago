@@ -44,6 +44,7 @@ import { chaoDoChunk } from './relevo_chunk';
 import { campoGramaAlta } from './grama_alta';
 import { coberturaDaMontanha, coberturaVazia, porteDaGrama, tomDoAlto } from './cobertura_montanha';
 import { MONTANHA, pesoDaMontanha } from './montanha';
+import { RELEVO_NOVO } from './relevo_opcao';
 import type { MapaGerado } from './janela';
 import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea, plantasDosPes } from './abrigo_junco';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
@@ -663,7 +664,8 @@ export function gramaDaRegiao(
   return instanciarGrama(campos, superficieJson, {
     beira,
     alturaChao,
-    pertoDaAgua: monte ? (x, z) => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto,
+    // RT8: com o relevo novo a regra da parede de terra (`instanciarGrama`) vale também longe da água.
+    pertoDaAgua: monte ? (x, z) => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined),
     deitarNaAgua: margem?.deitar,
     // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
     crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),

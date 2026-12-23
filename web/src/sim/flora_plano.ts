@@ -26,6 +26,8 @@ import { plantasDaBeiraDoRelevo } from './mapa/plantas_beira';
 import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo } from './mapa/relevo';
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
 import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
+import { raizesDosBarrancos } from './mapa/raizes_barranco';
+import { RELEVO_NOVO } from './mapa/relevo_opcao';
 import { coberturaDaMontanha } from './mapa/cobertura_montanha';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
@@ -818,8 +820,8 @@ export function planejarFlora(
 
   let subBosque = 0;
   const margem = 1;
-  /** MA1: na montanha, nenhuma planta de chão na parede. */
-  const noParedao = (x: number, z: number): boolean => MONTANHA.ligada && !!opcoes.alturaChao && Number.isFinite(mapa.semente)
+  /** MA1 e RT8: nenhuma planta de chão na parede da montanha nem na do barranco. */
+  const noParedao = (x: number, z: number): boolean => (MONTANHA.ligada || RELEVO_NOVO.ligada) && !!opcoes.alturaChao && Number.isFinite(mapa.semente)
     && encostaSemPlanta(x, z, mapa.semente, opcoes.alturaChao);
   /** MA3: na montanha a moita pega onde há grama, e só de vez em quando na pedra. */
   const semSolo = (x: number, z: number, sorte: number): boolean => {
@@ -1186,6 +1188,24 @@ export function planejarFlora(
       usadas.add(malha);
       contagens[tipo]++;
       subBosque++;
+    }
+
+    // RT8: a raiz à mostra na quina dos barrancos e das ravinas do relevo novo.
+    if (RELEVO_NOVO.ligada && raizes.length && opcoes.alturaChao) {
+      const chaoR = opcoes.alturaChao;
+      const naMata = (x: number, z: number): boolean => mapa.biomas?.[Math.floor(z) - mapa.origem[1]]?.[Math.floor(x) - mapa.origem[0]] === 'floresta';
+      for (const r of raizesDosBarrancos(x0, z0, x1, z1, mapa.semente, chaoR, naMata)) {
+        if (crs.length && fundoDeCratera(crs, r.x, r.z)) continue;
+        const qx = Math.floor(r.x * 16), qz = Math.floor(r.z * 16);
+        const malha = raizes[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * raizes.length) % raizes.length];
+        itens.push({
+          tipo: 'raiz', malha, x: r.x, y: chaoR(r.x, r.z) - 0.01, z: r.z, giro: r.giro, inclina: [r.tomba, -r.dx, -r.dz],
+          escala: [r.escala, r.escala, r.escala], cor: 0.85 + 0.15 * hash2(qx, qz, SAL_SUB_COR), sombra: false, margem: true,
+        });
+        usadas.add(malha);
+        contagens.raiz++;
+        subBosque++;
+      }
     }
 
     // R6: troncos caídos na curva de fora (a malha do sub-bosque), da beira

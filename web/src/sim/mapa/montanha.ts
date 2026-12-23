@@ -274,11 +274,14 @@ export const LINHA_ARVORE_MONTANHA = 66;
 
 /** MA1: a inclinação (u por u) acima da qual nenhuma planta de chão nasce na montanha: 30°. */
 const ENCOSTA_SEM_PLANTA = Math.tan(Math.PI / 6);
+/** RT8: idem na parede de barranco e ravina, fora dela: a encosta gramada chega a ~40°. */
+const BARRANCO_SEM_PLANTA = Math.tan((40 * Math.PI) / 180);
 
 /** MA1: o ponto é encosta da montanha íngreme demais para planta de chão? `chao` é a altura do chão desenhado. */
 export function encostaSemPlanta(x: number, z: number, semente: number, chao: (x: number, z: number) => number): boolean {
-  return pesoDaMontanha(x, z, semente) > 0
-    && Math.hypot(chao(x + 0.5, z) - chao(x - 0.5, z), chao(x, z + 0.5) - chao(x, z - 0.5)) > ENCOSTA_SEM_PLANTA;
+  const limite = pesoDaMontanha(x, z, semente) > 0 ? ENCOSTA_SEM_PLANTA : RELEVO_NOVO.ligada ? BARRANCO_SEM_PLANTA : Infinity;
+  return limite < Infinity
+    && Math.hypot(chao(x + 0.5, z) - chao(x - 0.5, z), chao(x, z + 0.5) - chao(x, z - 0.5)) > limite;
 }
 
 /**

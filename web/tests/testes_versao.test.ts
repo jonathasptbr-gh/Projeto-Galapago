@@ -71,7 +71,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual([
       'testeRioPedra', 'testeTroncoAgua', 'testePedraMeia', 'testePedraSubmersa', 'testeNadaRio', 'testeCorredeira', 'testeNadaLago', 'testeCaidaRecente', 'testeCaidaAntiga',
       'testePonte', 'testeLevarMoita', 'testeMoitaBeira', 'testeAguaPeixes', 'testePeixeRio', 'testeSapoLama', 'testeLevarBichos', 'testeBorboletas', 'testeEsquilo', 'testeCorrerArvore', 'testeSalgueiro', 'testeArvoreFrutos',
-      'testeGramaAlta', 'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago', 'testePantano', 'testeVitoriaRegia', 'testePocaGramado', 'testePeMontanha',
+      'testeGramaAlta', 'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago', 'testePantano', 'testeVitoriaRegia', 'testePocaGramado', 'testePeMontanha', 'testeColina', 'testeBarranco', 'testeRavina',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons', 'testeSolTroca',
@@ -81,7 +81,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
       'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCopaCaida', 'testeSubBosque', 'testeContornoLinha',
       'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor', 'testeAguaAcertos',
-      'testeEspumaCorrenteza', 'testeRastroV', 'testeBoiaReage', 'testePocaGrama', 'testeMontanha', 'testeUrze', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
+      'testeEspumaCorrenteza', 'testeRastroV', 'testeBoiaReage', 'testePocaGrama', 'testeMontanha', 'testeUrze', 'testeRelevoNovo', 'testeMargemNoChao', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',

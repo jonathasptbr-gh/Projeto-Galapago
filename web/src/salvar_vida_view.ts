@@ -52,7 +52,7 @@ export function ligarSalvarVida(o: {
   restaurada: VidaSalva | null;
   /** URL do recomeço (sem o canto da janela), para o APAGAR. */
   urlNova: () => string;
-  /** M0: com a MONTANHA ligada a vida guardada (de outro chão) não se grava nem se apaga. */
+  /** M0: com uma opção que muda o mundo ligada a vida guardada (de outro chão) não se grava nem se apaga. */
   soLeitura: boolean;
   /** Outra aba tomou a posse do save (`dono_do_save`): esta não grava nem apaga. */
   perdeuPosse: () => boolean;
@@ -90,7 +90,7 @@ export function ligarSalvarVida(o: {
       : o.emEspera() ? 'SOBREVIVÊNCIA DESLIGADA:\nA VIDA SALVA ESPERA VOCÊ LIGAR' : 'NADA VOLTOU: VIDA NOVA');
   }
 
-  const avisarSoLeitura = (): void => mostrarConferencia('COM A MONTANHA LIGADA, A VIDA SALVA FICA GUARDADA:\nNÃO SE LÊ, NÃO SE GRAVA E NÃO SE APAGA');
+  const avisarSoLeitura = (): void => mostrarConferencia('COM A MONTANHA, O RELEVO NOVO OU A MARGEM DE TESTE LIGADOS, A VIDA SALVA FICA GUARDADA:\nNÃO SE LÊ, NÃO SE GRAVA E NÃO SE APAGA');
 
   document.getElementById('vidaRecarregar')?.addEventListener('click', () => {
     if (o.soLeitura) {

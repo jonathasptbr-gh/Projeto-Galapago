@@ -31,6 +31,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
+import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
@@ -555,10 +556,30 @@ const MARGEM_NA_MONTANHA = [
         corBioma *= 1.0 - 0.32 * bvRecem;`,
 ] as const;
 
+/** RT8: com o relevo novo, fora da montanha a encosta não vira rocha pela inclinação: a mansa fica com o chão do bioma e a parede é de terra. */
+const ROCHA_DA_ENCOSTA = 'pesoBase.y = max(pesoBase.y, rochaEncosta * (1.0 - beiraTerra) FORA_DA_MONTANHA);';
+const ANTES_DA_AGUA = '// Terra molhada (água A1): pela distância real à linha';
+/**
+ * A terra à mostra na parede do barranco e da ravina: as cores do barranco da
+ * beira em faixas onduladas pela altura, com torrões. Na serra a parede é de
+ * rocha em estratos, e rente à água manda a beira.
+ */
+const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${cosGraus(35)}, normalize(vChaoNormal).y + (rb2 - 0.5) * 0.12);
+        {
+          float btTorrao = texture2D(tDetalhe, vChaoXZ * 1.3 + vec2(0.23, vChaoY * 0.4)).r;
+          float btFaixa = 0.5 + 0.5 * cos((vChaoY + (rb1 - 0.5) * 0.9 + (btTorrao - 0.5) * 0.2) * 3.14159 / 0.55);
+          vec3 btTerra = mix(uBarranco * 1.12, uCamada, 0.2 + 0.5 * smoothstep(0.25, 0.75, btFaixa)) * (0.74 + 0.5 * btTorrao) * luzBioma;
+          vec3 btRocha = mix(uLajeEscura, uLaje, 0.15 + 0.5 * smoothstep(0.2, 0.8, btFaixa) + 0.5 * (btTorrao - 0.3)) * luzBioma;
+          corBioma = mix(corBioma, mix(btTerra, btRocha, pesoFino.y), btFace FORA_DA_MONTANHA);
+        }
+        `;
+
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {
-  if (!MONTANHA.ligada) return FRAGMENTO_CODIGO.replace(' FORA_DA_MONTANHA', '');
-  return FRAGMENTO_CODIGO.replace('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
+  const codigo = RELEVO_NOVO.ligada
+    ? FRAGMENTO_CODIGO.replace(ROCHA_DA_ENCOSTA, '').replace(ANTES_DA_AGUA, TERRA_NO_BARRANCO + ANTES_DA_AGUA) : FRAGMENTO_CODIGO;
+  if (!MONTANHA.ligada) return codigo.replace(' FORA_DA_MONTANHA', '');
+  return codigo.replace('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
     .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = clamp((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0);
       float mtVerde = 1.0;
       vec3 mtClareira = vec3(0.0), mtCascalho = vec3(0.0), mtLimpa = vec3(1.0);`)

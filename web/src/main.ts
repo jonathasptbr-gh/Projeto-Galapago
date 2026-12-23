@@ -68,6 +68,8 @@ import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
+import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
+import { MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
@@ -282,11 +284,11 @@ const ENSAIO = modoEnsaio();
 // AC21: no ensaio a configuração de teste é a fixa do mapa (`lerConfigTeste`), não a do jogador nem a da URL.
 aplicarTestesIniciais(pipeline, ENSAIO ? '' : location.search, lerConfigTeste);
 /**
- * M0: com a MONTANHA ligada o chão é outro; as crateras e a vida salvas são do
- * mundo sem ela, então nada é lido, gravado nem apagado. É o valor do boot: o
+ * M0 e RT8: com a MONTANHA, o RELEVO NOVO ou a MARGEM SEGUE O CHÃO ligados o chão é outro; as crateras e a vida salvas são do
+ * mundo de sempre, então nada é lido, gravado nem apagado. É o valor do boot: o
  * clique que troca a opção ainda grava a página que está saindo.
  */
-const SAVE_INTOCADO = MONTANHA.ligada;
+const SAVE_INTOCADO = MONTANHA.ligada || RELEVO_NOVO.ligada || MARGEM_NO_CHAO.ligada;
 /** Com o jogo em duas abas, só a última em que se jogou grava. */
 const donoDoSave = criarDonoDoSave(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 recarregarAoVoltar(donoDoSave, () => location.reload());
@@ -1910,9 +1912,9 @@ const mundoCena: MundoCenaView = {
   altura: (x, z) => alturaChaoEm({ x, z }),
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
-  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha.
+  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha e do barranco.
   semPlanta: (x, z) => (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
-    || (MONTANHA.ligada && !!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
+    || ((MONTANHA.ligada || RELEVO_NOVO.ligada) && !!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
   // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
   tronco: (x, z, raio) => troncoDoEsquilo(copasCenario, x, z, raio, (c, i) => comArvoreReal({ x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) }, i)),
 };
@@ -2870,6 +2872,34 @@ document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
     b.textContent = `MONTANHA: ${PARADA_MONTANHA[p.nome]} · O CHÃO LEVA ALGUNS SEGUNDOS`;
   }, 60);
 });
+// RT8 (TELEPORTE › LUGARES): a colina, o barranco e a ravina mais perto dela; cada toque, outro lugar.
+for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colina'], ['testeBarranco', 'LEVAR A UM BARRANCO', 'barranco'],
+  ['testeRavina', 'LEVAR A UMA RAVINA', 'ravina']] as const satisfies readonly (readonly [string, string, FormaDoRelevo])[]) {
+  const vistos: { x: number; z: number }[] = [];
+  document.getElementById(botao)?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
+    if (!corpo || !mapaJanela) return;
+    if (!RELEVO_NOVO.ligada) {
+      b.textContent = `${nome}: LIGUE O RELEVO NOVO EM TESTES DA VERSÃO`;
+      return;
+    }
+    b.textContent = `${nome}: PROCURANDO…`;
+    setTimeout(() => {
+      if (!corpo || !mapaJanela) return;
+      const p = lugarDoRelevo(forma, mapaJanela.semente, paraCena(corpo.pos), vistos);
+      if (!p) {
+        vistos.length = 0;
+        b.textContent = `${nome}: NENHUM PERTO, TOQUE DE NOVO`;
+        return;
+      }
+      vistos.push(p);
+      porNoPonto(p.x, p.z);
+      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+      rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
+      b.textContent = `${nome}: ${p.alto.toFixed(1).replace('.', ',')} M DE ALTURA`;
+    }, 60);
+  });
+}
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
 // os frutos do galho junto.
@@ -3382,7 +3412,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // M0: o Worker gera o mesmo chão da thread principal.
-  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora });
+  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora, relevoNovo: RELEVO_NOVO.ligada, margemNoChao: MARGEM_NO_CHAO.ligada });
   return w;
 }
 

@@ -25,6 +25,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 import { MONTANHA } from './sim/mapa/montanha';
+import { MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { URZE } from './sim/urze';
 
 /**
@@ -49,10 +50,12 @@ export interface MensagemChaoMata {
   fatorChaoMata: number;
 }
 
-/** M0 e MA3: as opções MONTANHA e URZE da thread principal, mandadas quando o Worker nasce. */
+/** M0, MA3 e RT8: as opções que mudam o mundo (MONTANHA, URZE, RELEVO NOVO e MARGEM SEGUE O CHÃO) da thread principal, mandadas quando o Worker nasce. */
 export interface MensagemMontanha {
   montanhaLigada: boolean;
   urzeFora: boolean;
+  relevoNovo: boolean;
+  margemNoChao: boolean;
 }
 
 /**
@@ -121,6 +124,8 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   if ('montanhaLigada' in ev.data) {
     MONTANHA.ligada = ev.data.montanhaLigada;
     URZE.fora = ev.data.urzeFora;
+    RELEVO_NOVO.ligada = ev.data.relevoNovo;
+    MARGEM_NO_CHAO.ligada = ev.data.margemNoChao;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;
