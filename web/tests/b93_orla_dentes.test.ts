@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MARGEM_MAX } from '../src/sim/agua_margem';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { meioDaPraia } from '../src/sim/mapa/grama_chunk';
 import { CANAIS_VIVA, margemETetoDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { margemVivaDoRelevo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
@@ -64,14 +65,24 @@ describe('B93: a orla não acaba em dentes', () => {
     expect(FIM_DA_BEIRA[0] - RUIDO_DO_FIM / 2).toBeGreaterThan(MARGEM_MAX * 0.45);
   });
 
-  it('o chão desenhado usa esse fim: o peso da beira cai a zero antes do corte', () => {
+  it('o chão desenhado usa esses fins: o peso cai a zero antes do corte, e a praia vai até a grama', () => {
     const mat = new THREE.MeshLambertMaterial();
     comBiomasRelevo(mat);
-    const conta = /float naBeira = ([^;]+);/.exec(compilar(mat).fragmentShader)?.[1];
+    const fonte = compilar(mat).fragmentShader;
+    const conta = /float naBeira = ([^;]+);/.exec(fonte)?.[1];
+    const contaPraia = /float praiaNaBeira = ([^;]+);/.exec(fonte)?.[1];
     expect(conta).toBeDefined();
+    expect(contaPraia).toBeDefined();
+    expect(fonte).toContain('corPraia, naPraia * praiaNaBeira)');
     const step = (b: number, x: number): number => (x < b ? 0 : 1);
     const smoothstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const peso = new Function('step', 'smoothstep', 'vBeiraAgua', 'distTerra', 'rb2', `return ${conta};`) as (...a: unknown[]) => number;
+    // B22: no banco de cascalho a grama só nasce no fim da praia; se a pintura acabar antes, sobra chão verde nu.
+    const praia = new Function('step', 'smoothstep', 'vBeiraAgua', 'distTerra', `return ${contaPraia};`) as (...a: unknown[]) => number;
+    const praiaEm = (d: number): number => praia(step, smoothstep, 1 - d / MARGEM_MAX, d);
+    for (let d = 0; d <= meioDaPraia(1) - 0.1; d += 0.02) expect(praiaEm(d)).toBeGreaterThan(0.95);
+    expect(praiaEm(meioDaPraia(1))).toBeGreaterThan(0.5);
+    expect(praiaEm(MARGEM_MAX - 0.01)).toBe(0);
     for (const rb2 of [0, 0.5, 1]) {
       let antes = 1;
       for (let d = 0; d < MARGEM_MAX; d += 0.02) {
