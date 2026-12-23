@@ -47,12 +47,14 @@ const VOLTA = [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const;
 /**
  * A maior altura (u) da água sobre o chão seco vizinho (0,5 u) numa volta da
  * encosta. No rio que desce a 45° o chão a jusante já é mais baixo que a água
- * de cima: vale a água mais baixa das que o tocam.
+ * de cima: vale a água mais baixa das que o tocam. `quarto` (0 ou 1 em cada
+ * eixo) varre só um quarto do quadrado.
  */
-function aguaNoAr(s: number, raio = 150): { molhados: number; alto: number } {
+function aguaNoAr(s: number, raio = 150, quarto?: readonly [number, number]): { molhados: number; alto: number } {
   const m = primeiraMontanha(s);
   let molhados = 0, alto = 0;
   for (let z = Math.round(m.z) - raio; z < m.z + raio; z += 1.5) for (let x = Math.round(m.x) - raio; x < m.x + raio; x += 1.5) {
+    if (quarto && (Number(x >= m.x) !== quarto[0] || Number(z >= m.z) !== quarto[1])) continue;
     const { agua, borda } = aguaComBordaEm(x, z, s);
     if (!agua) continue;
     molhados++;
@@ -150,9 +152,9 @@ describe('M0: a primeira montanha', () => {
   });
 
   // A 22 tinha uma lagoa solta a ~350 u do cume, no fim do sopé.
-  it.each([22, 42])('semente %i: nem no sopé inteiro a água fica no ar', (s) => {
+  it.each([22, 42].flatMap((s) => [[s, 0, 0], [s, 1, 0], [s, 0, 1], [s, 1, 1]] as const))('semente %i, quarto %i %i: nem no sopé inteiro a água fica no ar', (s, a, b) => {
     MONTANHA.ligada = true;
-    expect(aguaNoAr(s, RAIO_MACICO).alto).toBeLessThan(0.7);
+    expect(aguaNoAr(s, RAIO_MACICO, [a, b]).alto).toBeLessThan(0.7);
   });
 
   it.each(SEMENTES)('semente %i: os chunks da encosta, do sopé e do contorno emendam em altura, normal e material', (s) => {

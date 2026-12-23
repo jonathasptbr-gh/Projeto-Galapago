@@ -13,7 +13,8 @@ import { JANELAS_4_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janel
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO } from '../src/sim/mapa/preparo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
-import { aguaComBordaEm, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/plantas_beira';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { moitasDaMataDoRelevo } from '../src/sim/mapa/moitas_mata';
 import { cartoesDaBeira, climaEm, mataEm, moitasDaMata, TOM_MOITA_MATA } from '../src/sim/mapa/beira_plantas';
 import {

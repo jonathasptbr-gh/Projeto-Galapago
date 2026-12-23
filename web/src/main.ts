@@ -38,7 +38,8 @@ import {
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
-import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
+import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { LIMIAR_AFUNDADO } from './sim/agua_rastro';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';

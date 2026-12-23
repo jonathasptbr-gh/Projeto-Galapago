@@ -13,7 +13,7 @@
  * que afundava a borda saiu, e a água fixa vem das bacias (`hidrografia.ts`).
  */
 import cfg from '../../../../dados/relevo.json';
-import { SEMENTE_MUNDO, TAMANHO_CHUNK, elevacao } from './campo';
+import { SEMENTE_MUNDO, elevacao } from './campo';
 import {
   aguaEm, turbidezEm,
   aguaPodeTocar,
@@ -35,9 +35,8 @@ import {
 } from './hidrografia';
 
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
-import { plantasDaBeira, type PlantaBeira } from './beira_plantas';
+import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
-import { beiraNoAlto } from './flora_montanha';
 import { chaveDoMundo, comMontanha } from './montanha';
 import { giganteDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, type Gigante, type LongeDaAgua } from './paredoes';
 export type { PlantaBeira } from './beira_plantas';
@@ -72,49 +71,6 @@ export function guardarPorLadrilho(
     if (memo.size > MEMO_BEIRA_MAX) memo.delete(memo.keys().next().value as string);
     return lista;
   };
-}
-
-/**
- * N3b: as plantas da beira de um chunk inteiro, guardadas. A flora (taboa,
- * nenúfar) e a grama (molhos de junco e ciperácea) pedem o mesmo chunk: a
- * consulta custa ~440 ms por janela de 80 u (é o `aguaEm` perto da água,
- * ~36 µs por ponto) e sem a memória ela rodaria duas vezes.
- */
-const plantasDoLadrilho = guardarPorLadrilho((tx, tz, semente) => {
-  const L = TAMANHO_CHUNK;
-  const x0 = tx * L, z0 = tz * L;
-  return aguaPodeTocar(x0, z0, L, L, semente, baseJogo) ? beiraNoAlto(plantasDaBeira(x0, z0, x0 + L, z0 + L, semente, baseJogo), semente, (x, z) => alturaProcedural(x, z, semente)) : [];
-});
-
-/**
- * N3: ciperácea, junco, taboa e nenúfar da beira com o ponto no retângulo.
- * N3b: o retângulo é partido nos ladrilhos dos chunks; o ladrilho inteiro sai
- * da memória e a sobra (a faixa da borda) é calculada na hora.
- */
-export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
-  if (!aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo)) return [];
-  const L = TAMANHO_CHUNK;
-  const out: PlantaBeira[] = [];
-  for (let tx = Math.floor(x0 / L); tx * L < x1; tx++) {
-    for (let tz = Math.floor(z0 / L); tz * L < z1; tz++) {
-      const ax = tx * L, az = tz * L;
-      if (ax >= x0 && az >= z0 && ax + L <= x1 && az + L <= z1) {
-        for (const p of plantasDoLadrilho(tx, tz, semente)) out.push(p);
-        continue;
-      }
-      const ra = Math.max(ax, x0), rb = Math.min(ax + L, x1);
-      const sa = Math.max(az, z0), sb = Math.min(az + L, z1);
-      if (ra < rb && sa < sb && aguaPodeTocar(ra, sa, rb - ra, sb - sa, semente, baseJogo)) {
-        for (const p of beiraNoAlto(plantasDaBeira(ra, sa, rb, sb, semente, baseJogo), semente, (x, z) => alturaProcedural(x, z, semente))) out.push(p);
-      }
-    }
-  }
-  return out;
-}
-
-/** Só os juncos de `plantasDaBeiraDoRelevo`, sem a memória por chunk (para quem procura junco perto de um ponto). */
-export function juncosDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
-  return aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo) ? beiraNoAlto(plantasDaBeira(x0, z0, x1, z1, semente, baseJogo, true), semente, (x, z) => alturaProcedural(x, z, semente)) : [];
 }
 
 export const RESOLUCAO_RELEVO = cfg.resolucao;

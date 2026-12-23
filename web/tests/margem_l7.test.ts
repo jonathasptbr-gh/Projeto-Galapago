@@ -12,7 +12,7 @@ import {
   type CartaoBeira,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
-import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/plantas_beira';
 import { juncoNoChao } from '../src/sim/grama_lote';
 import { texturaBeira } from '../src/grama_textura';
 

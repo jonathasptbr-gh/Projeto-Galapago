@@ -10,7 +10,8 @@ import { baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
 import { ALCANCE_MARGEM, margemDaMontanha, pedrasNaMargem } from '../src/sim/mapa/margem_montanha';
 import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
-import { aguaFixaEm, baseJogo, beiraDoAltoDoRelevo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/plantas_beira';
+import { aguaFixaEm, baseJogo, beiraDoAltoDoRelevo } from '../src/sim/mapa/relevo';
 import { travessiasDaMontanha, travessiasNaArea, VAO_PASSO } from '../src/sim/mapa/travessias_montanha';
 
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
@@ -120,6 +121,7 @@ describe('MA3: a margem da água na montanha', () => {
     const naPedra = moitas.filter((p) => { const g = coberturaDaMontanha(p.x, p.z, s, chao).margem; return g && g.zona * g.pedra > 0.8; });
     expect(naPedra.length / moitas.length).toBeLessThan(0.1);
     for (const p of moitas) if (somaDaMontanha(p.x, p.z, s) > 90) expect(p.escala).toBeLessThan(1);
+    for (const p of moitas) expect(Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5))).toBeLessThan(0.65);
   });
 
   it('trocar de semente no meio não traz a beira da outra', () => {

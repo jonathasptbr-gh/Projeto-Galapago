@@ -334,7 +334,7 @@ Só com **MONTANHA** ligada. `margemDaMontanha` diz, em cada ponto, quanto ele �
 
 ## Plantas da beira
 
-Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/beira_mata.ts`, `sim/beira_malha.ts`
+Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/plantas_beira.ts`, `sim/mapa/beira_mata.ts`, `sim/beira_malha.ts`
 
 [`beira_plantas.ts`](../../web/src/sim/mapa/beira_plantas.ts) semeia pela linha d'água, não pela célula. O que é pequeno e numeroso é cartão da grama; só a taboa é malha (`beira_malha.ts`).
 
