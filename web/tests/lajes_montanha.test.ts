@@ -47,12 +47,16 @@ function soCascalho(X: number, Z: number, s: number, lajes: readonly Laje[], R =
 }
 
 describe('as lajes grandes da montanha', () => {
-  it.each(SEMENTES)('semente %i: no cume, menos de um terço do chão é só cascalho; na encosta de rocha, nenhuma tela inteira', (s) => {
-    const m = primeiraMontanha(s), tudo = lajesNaArea(m.x - 26, m.z - 26, m.x + 26, m.z + 26, s), cume = soCascalho(m.x, m.z, s, tudo);
-    const encosta = [0.4, 1.9, 3.3, 4.8].flatMap((a) => [55, 95].map((d) => [m.x + Math.cos(a) * d, m.z + Math.sin(a) * d] as const))
-      .filter(([x, z]) => alturaJogoEm(x, z, s) > 45).map(([x, z]) => soCascalho(x, z, s, lajesNaArea(x - 14, z - 14, x + 14, z + 14, s), 12));
-    process.stdout.write(`LAJES ${s}: cume só cascalho ${cume.toFixed(2)}; encosta ${encosta.map((q) => q.toFixed(2)).join(' ')}\n`);
+  it.each(SEMENTES)('semente %i: no cume, menos de um terço do chão é só cascalho', (s) => {
+    const m = primeiraMontanha(s), cume = soCascalho(m.x, m.z, s, lajesNaArea(m.x - 26, m.z - 26, m.x + 26, m.z + 26, s));
+    process.stdout.write(`LAJES ${s}: cume só cascalho ${cume.toFixed(2)}\n`);
     expect(cume).toBeLessThan(1 / 3);
+  });
+
+  it.each(SEMENTES.flatMap((s) => [55, 95].map((d) => [s, d])))('semente %i, a %i u do cume: na encosta de rocha, nenhuma tela inteira de cascalho', (s, d) => {
+    const m = primeiraMontanha(s), encosta = [0.4, 1.9, 3.3, 4.8].map((a) => [m.x + Math.cos(a) * d, m.z + Math.sin(a) * d] as const)
+      .filter(([x, z]) => alturaJogoEm(x, z, s) > 45).map(([x, z]) => soCascalho(x, z, s, lajesNaArea(x - 14, z - 14, x + 14, z + 14, s), 12));
+    process.stdout.write(`LAJES ${s}: encosta a ${d} u ${encosta.map((q) => q.toFixed(2)).join(' ')}\n`);
     for (const q of encosta) expect(q).toBeLessThan(0.92);
   });
 
