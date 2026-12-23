@@ -109,7 +109,8 @@ import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
-import { LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
+import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
+import { pedrasAltasDa, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
@@ -1340,10 +1341,36 @@ const chaoDaCamera = (x: number, z: number): number => (mapaJanela ? alturaDoPon
  * analítica só onde o teto do nível ainda pode subir a câmera.
  */
 const alturasDaCamera = {
-  chao: (x: number, z: number): number => alturaDoLeito(mapaJanela!, x, z),
+  chao: (x: number, z: number): number => (naoSeDesenha(x, z) ? SEM_CHAO : alturaDoLeito(mapaJanela!, x, z)),
   nivel: (x: number, z: number): number | null => aguaFixaEm(x, z, mapaJanela!.semente)?.nivel ?? null,
-  teto: (x: number, z: number): number => tetoAguaFixaEm(x, z, mapaJanela!.semente),
+  teto: (x: number, z: number): number => (naoSeDesenha(x, z) ? SEM_CHAO : tetoAguaFixaEm(x, z, mapaJanela!.semente)),
 };
+/** MA4: na montanha o raio passa da beira da janela, e lá não há relevo desenhado que tape (nem altura barata). */
+const SEM_CHAO = -1e6;
+function naoSeDesenha(x: number, z: number): boolean {
+  if (!MONTANHA.ligada) return false;
+  const [ox, oz] = mapaJanela!.origem;
+  return x < ox || z < oz || x > ox + LARGURA_JANELA || z > oz + ALTURA_JANELA;
+}
+
+/** MA4: quanto (u) em volta dela se procura pedra que a tape, e a altura (u) a partir da qual tapa. */
+const PEDRA_PERTO = 8;
+const PEDRA_ALTA = 0.8;
+let altasDaMontanha: { de: FormasDaMontanha; pedras: PedraAlta[] } | null = null;
+/** As pedras altas perto do corpo (px locais): os matacões, que já são colisores, e as formações. */
+function pedrasAltasPerto(pos: { x: number; y: number }): PedraAlta[] {
+  const m = mapaJanela!, chao = alturasDaCamera.chao, out: PedraAlta[] = [];
+  for (const c of colisoresDe(mundo!).perto(pos, pos, PEDRA_PERTO * PX)) {
+    if (c.tipo !== 'pedra' || c.altura < PEDRA_ALTA) continue;
+    const x = c.a.x / PX + origemMundo.x, z = c.a.y / PX + origemMundo.y, de = chao(x, z);
+    out.push({ x, z, raio: c.raio / PX, de, ate: de + c.altura });
+  }
+  if (!m.montanha) return out;
+  if (altasDaMontanha?.de !== m.montanha) {
+    altasDaMontanha = { de: m.montanha, pedras: m.montanha.formacoes.flatMap((f) => pedrasAltasDa(f, (x, z) => alturaDoLeito(m, x, z))) };
+  }
+  return out.concat(altasDaMontanha.pedras);
+}
 const pitchOclusao = new PitchSemOclusaoMemo();
 /** MA4: o lobo por cima do relevo que o tapa (só com a MONTANHA). */
 let silhueta: SilhuetaDoLobo | null = null;
@@ -4193,7 +4220,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   );
   if (MONTANHA.ligada && mapaJanela && corpo) {
     silhueta ??= criarSilhueta(world.wolf.root);
-    silhueta.atualizar(alturasDaCamera.chao, local.x, chaoY, local.y, corpo.olhar, rig.yaw, rig.pitch + rig.ajustePitch, corpo.porte, dtReal);
+    silhueta.atualizar(alturasDaCamera.chao, pedrasAltasPerto(corpo.pos), local.x, chaoY, local.y, corpo.olhar, rig.yaw, rig.pitch + rig.ajustePitch, corpo.porte, dtReal);
   }
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
@@ -5133,6 +5160,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
   // Os caçadores, a presa e a zona vermelha: escondidos até o primeiro bicho.
   if (mapaJanela) perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
+  if (MONTANHA.ligada) silhueta ??= criarSilhueta(world.wolf.root);
   garantirCenarioVivo();
   // AC19: as manchas e a rasteira em volta dela já aqui (eram ~95 ms no 1º quadro do jogo).
   if (cenarioVivo && corpo) {

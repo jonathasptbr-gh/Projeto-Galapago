@@ -5,12 +5,13 @@
  * numa cor chapada. O corpo tapa partes de si mesmo: por isso a cópia é trazida
  * `PARA_A_CAMERA` u, e só o que está a mais que isso na frente conta.
  *
- * Planta e copa não a acendem: quem decide se há relevo na frente é a CPU
- * (`chaoTapa`), por três pontos do corpo. Rocha e tronco já se abrem pelo cone
- * de oclusão (`oclusao_view`). Só existe com a MONTANHA ligada.
+ * Planta e copa não a acendem (a copa se abre pelo cone de `oclusao_view`):
+ * quem decide se há relevo ou pedra alta na frente é a CPU (`chaoTapa` e
+ * `pedraTapa`), por três pontos do corpo. Só existe com a MONTANHA ligada.
  */
 import * as THREE from 'three';
-import { chaoTapa } from './sim/camera3d';
+import { chaoTapa, pedraTapa } from './sim/camera3d';
+import type { PedraAlta } from './sim/mapa/formacoes_montanha';
 import { clamp01 } from './sim/rng';
 
 /** Maior que meia largura do lobo adulto e menor que o seu comprimento (u). */
@@ -24,8 +25,8 @@ const ALTURA_DO_CORPO = 0.4;
 const ESMAECE_S = 0.15;
 
 export interface SilhuetaDoLobo {
-  /** `x, y, z`: o chão onde ele pisa; `rumo`: para onde olha (unitário). `chaoEm`: a altura do relevo. */
-  atualizar(chaoEm: (x: number, z: number) => number, x: number, y: number, z: number, rumo: { x: number; y: number }, yaw: number, pitch: number, porte: number, dt: number): void;
+  /** `x, y, z`: o chão onde ele pisa; `rumo`: para onde olha (unitário). `chaoEm`: a altura do relevo; `pedras`: as altas em volta. */
+  atualizar(chaoEm: (x: number, z: number) => number, pedras: readonly PedraAlta[], x: number, y: number, z: number, rumo: { x: number; y: number }, yaw: number, pitch: number, porte: number, dt: number): void;
   /** 0..1: quanto está acesa. */
   readonly acesa: number;
 }
@@ -64,9 +65,12 @@ export function criarSilhueta(root: THREE.Object3D): SilhuetaDoLobo {
   let acesa = 0;
   return {
     get acesa() { return acesa; },
-    atualizar(chaoEm, x, y, z, rumo, yaw, pitch, porte, dt) {
+    atualizar(chaoEm, pedras, x, y, z, rumo, yaw, pitch, porte, dt) {
       const l = MEIO_CORPO * porte, h = y + ALTURA_DO_CORPO * porte;
-      const tapa = [0, l, -l].some((d) => chaoTapa(chaoEm, { x: x + rumo.x * d, y: h, z: z + rumo.y * d }, yaw, pitch));
+      const tapa = [0, l, -l].some((d) => {
+        const p = { x: x + rumo.x * d, y: h, z: z + rumo.y * d };
+        return pedraTapa(pedras, p, yaw, pitch) || chaoTapa(chaoEm, p, yaw, pitch);
+      });
       acesa = clamp01(acesa + ((tapa ? 1 : -1) * Math.max(0, dt)) / ESMAECE_S);
       material.opacity = OPACIDADE * acesa;
       for (const c of copias) c.visible = acesa > 0;

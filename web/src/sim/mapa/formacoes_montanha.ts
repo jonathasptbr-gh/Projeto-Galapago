@@ -9,10 +9,11 @@
 import { ARCO, TOPO_PINACULO } from '../pedra_malha';
 import { TAU } from '../vec';
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
-import { sal } from './campo';
+import { ALTURA_JANELA, LARGURA_JANELA, sal } from './campo';
 import { clareirasPerto } from './clareiras';
-import { MONTANHA, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
-import { distanciaDaAguaDoRelevo, granitoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
+import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
+import type { DivisaDasRochas } from './rochas_montanha';
+import { distanciaDaAguaDoRelevo, divisaDoRelevo, granitoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
 import { hash2, smoothstep } from './ruido';
 
 export interface Formacao {
@@ -109,6 +110,37 @@ export function formacoesDaMontanha(semente: number): readonly Formacao[] {
     memo.set(chave, f = [...arcos(semente), ...pinaculos(semente)]);
   }
   return f;
+}
+
+/** O que o desenho lê da montanha inteira: a divisa das rochas e as formações. */
+export interface FormasDaMontanha { divisa: DivisaDasRochas; formacoes: readonly Formacao[] }
+
+/** As formas da montanha para a janela de canto `(x0, z0)`; ausente se ela não alcança a montanha. */
+export function formasDaJanela(x0: number, z0: number, semente: number): FormasDaMontanha | undefined {
+  if (!MONTANHA.ligada) return undefined;
+  const m = primeiraMontanha(semente);
+  const longe = Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - LARGURA_JANELA), Math.max(z0 - m.z, 0, m.z - z0 - ALTURA_JANELA)) >= RAIO_MACICO;
+  return longe ? undefined : { divisa: divisaDoRelevo(semente), formacoes: formacoesDaMontanha(semente) };
+}
+
+/** O que cobre a vista: um cilindro de pedra, do chão (ou do vão) ao topo (u). */
+export interface PedraAlta { x: number; z: number; raio: number; de: number; ate: number }
+
+/** Quantos cilindros fazem a viga do arco e, em fração da altura, onde ela começa. */
+const VIGA = 5;
+const VIGA_DE = 0.5;
+
+/** Os cilindros da formação, com o chão que está debaixo dela. */
+export function pedrasAltasDa(f: Formacao, chao: (x: number, z: number) => number): PedraAlta[] {
+  const pe = chao(f.x, f.z) - f.afunda, alto = (f.tipo === 'arco' ? ARCO.alto : TOPO_PINACULO) * f.alto * f.escala;
+  const out = f.pes.map((p) => ({ ...p, de: pe, ate: pe + alto }));
+  if (f.tipo === 'pinaculo') return out;
+  const [a, b] = f.pes;
+  for (let i = 1; i < VIGA; i++) {
+    const t = i / VIGA;
+    out.push({ x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z), raio: a.raio, de: pe + VIGA_DE * alto, ate: pe + alto });
+  }
+  return out;
 }
 
 /** O ponto está no pé de uma formação, com `folga` u em volta? */

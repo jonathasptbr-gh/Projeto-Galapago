@@ -31,8 +31,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
-import { divisaDoRelevo } from './sim/mapa/relevo';
-import { GRANITO_GLSL } from './sim/mapa/rochas_montanha';
+import { GRANITO_GLSL, type DivisaDasRochas } from './sim/mapa/rochas_montanha';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
@@ -489,10 +488,9 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
 /** MA4: a divisa das duas rochas da montanha no chão: (x, z, nx, nz) e a fase (`rochas_montanha`). Um só para todo material de chão. */
 const UNIFORMS_ROCHAS = { uDivisa: { value: new THREE.Vector4(0, 0, 1, 0) }, uDivisaFase: { value: 0 } };
 
-/** Põe no shader a divisa das rochas da montanha da semente. */
-export function pintarRochas(semente: number): void {
-  if (!MONTANHA.ligada) return;
-  const d = divisaDoRelevo(semente);
+/** Põe no shader a divisa das rochas da montanha (a janela longe dela não a traz). */
+export function pintarRochas(d: DivisaDasRochas | undefined): void {
+  if (!d) return;
   UNIFORMS_ROCHAS.uDivisa.value.set(d.x, d.z, d.nx, d.nz);
   UNIFORMS_ROCHAS.uDivisaFase.value = d.fase;
 }

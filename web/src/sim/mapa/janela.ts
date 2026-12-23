@@ -21,6 +21,7 @@ import {
   rotuloDoIndice,
 } from './campo';
 import type { ChunkMapa } from './chunk';
+import type { FormasDaMontanha } from './formacoes_montanha';
 import { gerarChunk } from './chunk';
 
 const CELULAS_JANELA = LARGURA_JANELA * ALTURA_JANELA;
@@ -48,6 +49,8 @@ export interface MapaGerado extends MapaDados {
    * grama dos chunks (os selos que chegarem depois pedem grama refeita).
    */
   edicoesGrama?: number;
+  /** MA4: a divisa das rochas e as formações, na janela que alcança a montanha (o Worker já as tem; ~1 s na primeira vez). */
+  montanha?: FormasDaMontanha;
 }
 
 export interface JanelaGerada {

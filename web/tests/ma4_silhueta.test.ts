@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { criarSilhueta } from '../src/silhueta_lobo';
-import { SEM_OCLUSAO_MONTANHA, chaoTapa, pitchSemOclusao } from '../src/sim/camera3d';
-import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
-import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
-import { MONTANHA } from '../src/sim/mapa/montanha';
+import { SEM_OCLUSAO_MONTANHA, chaoTapa, pedraTapa, pitchSemOclusao } from '../src/sim/camera3d';
+import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
+import { formacoesDaMontanha, formasDaJanela, pedrasAltasDa } from '../src/sim/mapa/formacoes_montanha';
+import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { gigantesDoRelevo } from '../src/sim/mapa/relevo';
 
 /** MA4: o lobo nunca some atrás do relevo: a silhueta acende quando o chão o tapa. */
 const GRAU = Math.PI / 180;
@@ -20,21 +21,52 @@ describe('MA4: o relevo tapa o lobo?', () => {
     expect(chaoTapa(() => 0, p, 1, -60 * GRAU)).toBe(false);
   });
 
-  it.each([42, 7, 1234])('semente %i: no pé do paredão, com ele do lado da câmera, ou ela se vê ou a silhueta acende', (s) => {
+  it.each([42, 7, 1234])('semente %i: a até 60 u de todo gigante que fica do lado da câmera, em qualquer zoom, ou ela se vê ou a silhueta acende', (s) => {
     MONTANHA.ligada = true;
-    const pe = lugaresDaMontanha(s)[0], chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
-    // A câmera fica do lado para onde ela olha: atrás da parede.
-    const yaw = Math.atan2(pe.olhar[0], pe.olhar[1]);
-    let tapada = 0;
-    for (let u = 0; u < 4; u += 0.5) {
-      const p = { x: pe.x + pe.olhar[0] * u, z: pe.z + pe.olhar[1] * u, y: 0 };
-      p.y = chao(p.x, p.z) + 0.55;
-      const pitch = pitchSemOclusao(chao, p, yaw, -60 * GRAU, SEM_OCLUSAO_MONTANHA);
-      expect(pitch).toBeGreaterThanOrEqual(-74 * GRAU - 1e-9);
-      if (chaoTapa(chao, p, yaw, pitch)) tapada++;
-      else expect(pitch).toBeGreaterThanOrEqual(-74 * GRAU);
+    const chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
+    let tapada = 0, olhados = 0;
+    const some: string[] = [];
+    for (const g of gigantesDoRelevo(s)) for (let u = 0; u < 60; u += 3) for (let v = -20; v <= 20; v += 10) {
+      const x = g.x + g.c * u - g.s * v, z = g.z + g.s * u + g.c * v;
+      if (inclinacaoJogoEm(x, z, s) > 35) continue;
+      const y = chao(x, z), yaw = Math.atan2(-g.c, -g.s);
+      for (const zoom of [-23, -35, -51]) {
+        const pitch = pitchSemOclusao(chao, { x, y: y + 0.55, z }, yaw, zoom * GRAU, SEM_OCLUSAO_MONTANHA);
+        expect(pitch).toBeGreaterThanOrEqual(-74 * GRAU - 1e-9);
+        olhados++;
+        if (chaoTapa(chao, { x, y: y + 0.4, z }, yaw, pitch)) { tapada++; continue; }
+        // Conta à parte, até a câmera (60 u): nada passa mais de meio u acima do raio.
+        for (let d = 0.25; d < 60 * Math.cos(pitch); d += 0.25) {
+          if (chao(x - g.c * d, z - g.s * d) > y + 0.4 + Math.tan(-pitch) * d + 0.5) { some.push(`${x.toFixed(0)},${z.toFixed(0)} a ${zoom}°, parede a ${d} u`); break; }
+        }
+      }
     }
+    expect(some).toEqual([]);
+    expect(olhados).toBeGreaterThan(150);
     expect(tapada).toBeGreaterThan(0);
+  });
+
+  it.each([42, 7, 1234])('semente %i: atrás de cada pináculo e de cada arco a silhueta acende; na frente e ao lado, não', (s) => {
+    MONTANHA.ligada = true;
+    const chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
+    for (const f of formacoesDaMontanha(s)) {
+      const pedras = pedrasAltasDa(f, chao), y = chao(f.x, f.z) + 0.4;
+      // O arco se olha de frente: a viga cruza a vista.
+      const yaw = f.tipo === 'arco' ? f.giro : 0.7, d = f.tipo === 'arco' ? 3 : 2, em = (k: number, l = 0): { x: number; y: number; z: number } =>
+        ({ x: f.x - k * Math.sin(yaw) + l * Math.cos(yaw), y, z: f.z - k * Math.cos(yaw) - l * Math.sin(yaw) });
+      expect(pedraTapa(pedras, em(d), yaw, -51 * GRAU), `${f.tipo} por trás`).toBe(true);
+      expect(pedraTapa(pedras, em(-3), yaw, -51 * GRAU), `${f.tipo} pela frente`).toBe(false);
+      expect(pedraTapa(pedras, em(d, 6), yaw, -51 * GRAU), `${f.tipo} ao lado`).toBe(false);
+    }
+  });
+
+  it('a janela só leva as formas da montanha quando a alcança, e nunca com a opção desligada', () => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(42), canto = (v: number): number => Math.floor(v / 16) * 16;
+    expect(formasDaJanela(0, 0, 42)).toBeUndefined();
+    expect(formasDaJanela(canto(m.x), canto(m.z), 42)?.formacoes).toEqual(formacoesDaMontanha(42));
+    MONTANHA.ligada = false;
+    expect(formasDaJanela(canto(m.x), canto(m.z), 42)).toBeUndefined();
   });
 });
 
@@ -54,7 +86,7 @@ describe('MA4: o desenho da silhueta', () => {
     expect(c.skeleton).toBe(pele.skeleton);
     expect(c.geometry).toBe(pele.geometry);
     expect([c.castShadow, m.depthWrite, m.depthFunc, c.visible]).toEqual([false, false, THREE.GreaterDepth, false]);
-    const passo = (chao: (x: number, z: number) => number): void => s.atualizar(chao, 0, 0, 0, { x: 0, y: 1 }, 0, -60 * GRAU, 1, 0.1);
+    const passo = (chao: (x: number, z: number) => number): void => s.atualizar(chao, [], 0, 0, 0, { x: 0, y: 1 }, 0, -60 * GRAU, 1, 0.1);
     passo(() => 0);
     expect(c.visible).toBe(false);
     for (let k = 0; k < 3; k++) passo((_x, z) => (z > 2 ? 20 : 0));
