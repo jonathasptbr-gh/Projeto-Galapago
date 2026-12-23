@@ -9,7 +9,7 @@ import { criarFogoView } from '../src/fogo_view';
 import { malhaSombraMoitas } from '../src/mancha_contato_view';
 import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula, type AmbienteFogo } from '../src/sim/fogo';
 import { abrigoDePlantasDePe, fogoDaJanela, juncoDePe, plantaQueimada } from '../src/sim/fogo_janela';
-import { moitasDaMataDoRelevo } from '../src/sim/mapa/relevo';
+import { moitasDaMataDoRelevo } from '../src/sim/mapa/moitas_mata';
 import { ABRIGA, abrigoDePlantasEm, moitasDaBeira, sombraDasMoitas, type PlantaChao } from '../src/sim/mapa/mancha_contato';
 import { Glsl, type Textura } from './apoio/glsl';
 import { JANELAS_4_SEMENTES, janelaComVegetacao } from './apoio/janelas_flora';
