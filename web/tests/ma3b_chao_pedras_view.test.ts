@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { criarSistemaPedras, mostrarChaoPedras } from '../src/chao_pedras_view';
 
 const LOTE = {
@@ -12,7 +13,10 @@ describe('MA3b: o botão CHÃO DE PEDRAS', () => {
   it('esconde e mostra na hora o que está na cena, e o lote seguinte nasce como o botão está', () => {
     const sistema = criarSistemaPedras({}), antes = sistema.malhas(LOTE, [0, 0]), solto = sistema.malhas(LOTE, [16, 0]);
     expect(antes.grupo.visible).toBe(true);
+    // Descartado no meio do esmaecer, sai também de onde os fantasmas o puseram.
+    new THREE.Group().add(solto.grupo);
     solto.soltar();
+    expect(solto.grupo.parent).toBeNull();
     mostrarChaoPedras(false);
     expect(antes.grupo.visible).toBe(false);
     // O chunk solto já saiu da lista: ninguém mexe nele.
