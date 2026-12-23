@@ -68,6 +68,10 @@ describe('R43: o zoom com a tela deitada', () => {
   it('em pé e no computador a tela mostra a altura da pinça; deitado, menos', () => {
     for (const [w, h] of [[360, 640], [390, 844], [240, 420], [600, 600], [1280, 720], [1920, 1080], [2560, 1080]]) expect(escalaDaTela(w, h)).toBe(1);
     for (const [w, h] of DEITADAS) expect(escalaDaTela(w, h)).toBeCloseTo(h / w, 9);
+    // A janela baixa do computador não é um celular deitado.
+    const pc = new CameraRig();
+    pc.setViewport(1366, 400, false);
+    expect(pc.alturaNaTela).toBe(ALTURA_CAMERA_MAX);
   });
 });
 

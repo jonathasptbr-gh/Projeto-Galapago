@@ -50,7 +50,7 @@ export const PITCH_PERTO_GRAUS = -23;
  */
 export const DESLOCA_TELA_INTIMO = 0.4;
 
-/** O celular deitado: mais largo que alto e até esta altura (px de CSS; a mesma do bloco deitado do `style.css`). */
+/** O celular deitado: tela de toque, mais larga que alta e até esta altura (px de CSS; a mesma do bloco deitado do `style.css`). */
 const ALTURA_CELULAR_DEITADO = 540;
 
 /**
@@ -199,10 +199,11 @@ export class CameraRig {
     this.setHeight(ALTURA_CAMERA_PADRAO);
   }
 
-  setViewport(width: number, height: number): void {
+  /** `toque`: a tela é de dedo; a janela baixa do computador fica com a vista de sempre. */
+  setViewport(width: number, height: number, toque = true): void {
     this.aspect = Math.max(0.1, width / Math.max(1, height));
     if (height >= width) this.emPe = height;
-    this.escala = escalaDaTela(width, height, this.emPe);
+    this.escala = toque ? escalaDaTela(width, height, this.emPe) : 1;
     this.updateProjection();
   }
 

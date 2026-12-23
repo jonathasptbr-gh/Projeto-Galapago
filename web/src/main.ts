@@ -3853,7 +3853,7 @@ let telaAngulo = screen.orientation?.angle ?? 0;
 function resize(): void {
   telaLarga = window.innerWidth;
   telaAlta = window.innerHeight;
-  rig.setViewport(window.innerWidth, window.innerHeight);
+  rig.setViewport(window.innerWidth, window.innerHeight, matchMedia('(pointer: coarse)').matches);
   VISTA_LARGA.aMais = vistaAMais(rig.aspect, rig.escala);
   pipeline.celularDeitado = rig.escala < 1;
   // 720p no lado menor: a janela (PC) ou o giro do aparelho mudam o `dpr`.

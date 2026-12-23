@@ -89,7 +89,7 @@ test('girar com o dedo desenhando: o caminho segue sem salto, o zoom volta e nad
     const g = window.__GALAPAGO__, t = g.corpo.traco;
     const f = t[t.length - 1];
     // Em metros do mundo: o giro pode trocar a janela.
-    ok({ fim: f ? { x: g.origem.x + f.x / 32, y: g.origem.y + f.y / 32 } : null, altura: g.rig.height, naTela: g.rig.alturaNaTela, inclina: g.rig.pitch, perdido: g.pipeline.renderer.getContext().isContextLost(), mesma: window.__mesma === true });
+    ok({ fim: f ? { x: g.origem.x + f.x / 32, y: g.origem.y + f.y / 32 } : null, altura: g.rig.height, naTela: g.rig.alturaNaTela, inclina: g.rig.pitch, desfoque: g.pipeline.uniforms.uTilt.value, perdido: g.pipeline.renderer.getContext().isContextLost(), mesma: window.__mesma === true });
   }))));
   const andou = (a, b) => Math.hypot(b.fim.x - a.fim.x, b.fim.y - a.fim.y);
   await toque('touchStart', 120, 560);
@@ -105,6 +105,8 @@ test('girar com o dedo desenhando: o caminho segue sem salto, o zoom volta e nad
   // O lobo do mesmo tamanho (px por unidade) e na mesma inclinação.
   expect(360 / girou.naTela).toBeCloseTo(780 / emPe.naTela, 6);
   expect(girou.inclina).toBe(emPe.inclina);
+  expect(emPe.desfoque).toBeGreaterThan(0);
+  expect(girou.desfoque).toBe(emPe.desfoque);
   for (let k = 1; k <= 4; k++) await toque('touchMove', 560 + k * 10, 192);
   await expect.poll(async () => andou(girou, await ler()), { message: 'o traço continua com o dedo' }).toBeGreaterThan(0.8);
   await toque('touchEnd');
