@@ -44,7 +44,7 @@ Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro de GPU. As etapas `zoom-perto` e `camera-proxima` não tiram nada: comparam a vista. A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
 
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
-- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. A sombra se refaz a cada quadro (menos nas etapas do mapa guardado): a parte dela, também em copas e plantas, é a de um redesenho.
+- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. A sombra se refaz a cada quadro (menos com o mapa guardado): a parte dela é de um redesenho.
 - **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
 - **Programas prontos:** quadro só conta com todo programa da cena compilado (`programasProntos`); o que não fica pronto em `prontoMaxMs` é medido com aviso em `erros`.
 - **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
