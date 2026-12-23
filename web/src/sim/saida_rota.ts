@@ -28,11 +28,13 @@ const COMECO = 5;
 
 /**
  * O caminho mais curto de `de` ao mais perto dos `alvos` que se alcança, sem
- * `de`, ou `null`. `chao(p)` diz se o chão deixa pisar em `p` (água, falésia,
+ * `de`. Se nenhum se alcança, o caminho ao primeiro de `depois` que se alcança;
+ * senão, `null`. `chao(p)` diz se o chão deixa pisar em `p` (água, falésia,
  * borda); só é perguntado aonde a busca chega.
  */
 export function acharSaida(
   de: Vec2, alvos: readonly Vec2[], barreiras: readonly Barreira[], chao: (p: Vec2) => boolean,
+  depois: readonly Vec2[] = [],
 ): Vec2[] | null {
   // a grade se alinha às células, para o bloco cair inteiro numa delas
   const x0 = Math.floor(de.x / BLOCO_PX) * BLOCO_PX - ALCANCE_SAIDA + GRADE / 2, y0 = Math.floor(de.y / BLOCO_PX) * BLOCO_PX - ALCANCE_SAIDA + GRADE / 2;
@@ -58,15 +60,18 @@ export function acharSaida(
     if (!blocos[k]) blocos[k] = chao({ x: x0 + bx * BLOCO_PX + BLOCO_PX / 2 - GRADE / 2, y: y0 + by * BLOCO_PX + BLOCO_PX / 2 - GRADE / 2 }) ? 1 : 2;
     return blocos[k] === 1;
   };
-  const chegada = new Set<number>();
-  let cx0 = LADO, cx1 = 0, cy0 = LADO, cy1 = 0;
-  for (const p of alvos) {
+  const livresDe = (ps: readonly Vec2[]): number[] => ps.flatMap((p) => {
     const i = Math.round((p.x - x0) / GRADE), j = Math.round((p.y - y0) / GRADE);
-    if (i < 0 || j < 0 || i >= LADO || j >= LADO || !livre(j * LADO + i)) continue;
-    chegada.add(j * LADO + i);
-    [cx0, cx1, cy0, cy1] = [Math.min(cx0, i), Math.max(cx1, i), Math.min(cy0, j), Math.max(cy1, j)];
+    return i < 0 || j < 0 || i >= LADO || j >= LADO || !livre(j * LADO + i) ? [] : [j * LADO + i];
+  });
+  const chegada = new Set(livresDe(alvos)), reserva = livresDe(depois);
+  if (!chegada.size && !reserva.length) return null;
+  // sem alvo livre a caixa é a grade toda: a busca abre por igual em volta dela
+  let cx0 = 0, cx1 = LADO, cy0 = 0, cy1 = LADO;
+  if (chegada.size) {
+    const xs = [...chegada].map((n) => n % LADO), ys = [...chegada].map((n) => Math.floor(n / LADO));
+    [cx0, cx1, cy0, cy1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   }
-  if (!chegada.size) return null;
   const di = Math.round((de.x - x0) / GRADE), dj = Math.round((de.y - y0) / GRADE);
   const comecos: number[] = [];
   for (let j = dj - COMECO; j <= dj + COMECO; j++) for (let i = di - COMECO; i <= di + COMECO; i++) comecos.push(j * LADO + i);
@@ -75,34 +80,36 @@ export function acharSaida(
   // de um vizinho é o mesmo ou 2 a mais. Duas pilhas bastam no lugar do monte.
   const falta = (x: number, y: number): number => Math.max(0, cx0 - x, x - cx1) + Math.max(0, cy0 - y, y - cy1);
   const veioDe = new Int32Array(LADO * LADO).fill(-1), custo = new Int32Array(LADO * LADO).fill(0x7fffffff), feito = new Uint8Array(LADO * LADO);
+  const caminhoAte = (i: number): Vec2[] => {
+    const volta: Vec2[] = [];
+    for (let n = i; n >= 0; n = veioDe[n]) volta.push(ponto(n));
+    return cortarEscada(volta.reverse(), perto, chao);
+  };
   // o nó livre mais perto pode ser um bolso de um nó só na quina: aí começa do seguinte
   for (const comeco of comecos) {
     if (feito[comeco] || !livre(comeco)) continue;
-    let agora = [comeco], depois: number[] = [];
+    let agora = [comeco], seguintes: number[] = [];
     custo[comeco] = 0;
     veioDe[comeco] = -1;
     while (agora.length) {
       const i = agora.pop()!;
       if (!feito[i]) {
         feito[i] = 1;
-        if (chegada.has(i)) {
-          const volta: Vec2[] = [];
-          for (let n = i; n >= 0; n = veioDe[n]) volta.push(ponto(n));
-          return cortarEscada(volta.reverse(), perto, chao);
-        }
+        if (chegada.has(i) || (!chegada.size && i === reserva[0])) return caminhoAte(i);
         const x = i % LADO, y = (i - x) / LADO, h = falta(x, y);
         for (let k = 0; k < 4; k++) {
           const vx = x + (k === 0 ? 1 : k === 1 ? -1 : 0), vy = y + (k === 2 ? 1 : k === 3 ? -1 : 0), v = vy * LADO + vx;
           if (vx < 0 || vy < 0 || vx >= LADO || vy >= LADO || feito[v] || custo[v] <= custo[i] + 1 || !livre(v)) continue;
           custo[v] = custo[i] + 1;
           veioDe[v] = i;
-          (falta(vx, vy) < h ? agora : depois).push(v);
+          (falta(vx, vy) < h ? agora : seguintes).push(v);
         }
       }
-      if (!agora.length) [agora, depois] = [depois, agora];
+      if (!agora.length) [agora, seguintes] = [seguintes, agora];
     }
   }
-  return null;
+  const alcancado = reserva.find((i) => feito[i]);
+  return alcancado === undefined ? null : caminhoAte(alcancado);
 }
 
 /** Troca a escada da grade por trechos retos que não encostam em nada (amostra de 1 px, com meia folga). */

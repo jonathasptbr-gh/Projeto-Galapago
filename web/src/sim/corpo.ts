@@ -81,6 +81,8 @@ const PASSO_TERRENO = 4;
 const SALTO_VISTA_PX = 32;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
+/** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
+const SAIDAS_BARRADAS_MAX = 4;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
 const RIGHT = (): Vec2 => ({ x: 1, y: 0 });
 const degToRad = (graus: number): number => (graus * Math.PI) / 180;
@@ -490,6 +492,10 @@ export class Corpo {
    * Vazio: já procurou e não há; `null`: ainda não procurou.
    */
   _saida: Vec2[] | null = null;
+  /** O ponto do traço (px de arco) a que a saída leva; vazia, o fim que o traço tinha na busca. */
+  _saidaS = 0;
+  /** Onde o caminho achado foi barrado: a busca seguinte passa longe dali. */
+  _saidaBarrada: Vec2[] = [];
   /** B76: os colisores da `Mundo` e a versão deles a que os guardados aqui já foram religados. */
   _religado: { col: Colisores; versao: number } | null = null;
   /** Pulo automático: a velocidade no ar que leva o corpo ao pouso. */
@@ -757,6 +763,7 @@ export class Corpo {
     mexer(this._ultimaPosValida);
     mexer(this._contornoPos);
     for (const p of this._saida ?? []) mexer(p);
+    for (const p of this._saidaBarrada) mexer(p);
     // A batida na árvore é lida depois da troca de janela, no mesmo quadro.
     if (this.esbarraoEm) {
       mexer(this.esbarraoEm.de);
@@ -977,7 +984,7 @@ export class Corpo {
       this._desvioInicioS = 0;
       this._desvioAngulo = 0;
       this._deslizeC = null;
-      this._saida = null;
+      this._largarSaida();
       this._contornoS = 0;
       this._contornoPx = 0;
       this._contornoPos = this.pos;
@@ -2171,8 +2178,10 @@ export class Corpo {
       this._deslizeC = null;
       this._contornoPx = 0;
       this._rodeiaS = -1;
-      this._saida = null;
+      this._largarSaida();
     }
+    // o pulo a tira do caminho: no pouso ela procura outro
+    if (this.noAr() && this._saida?.length) this._saida = null;
     this._contornoPos = base;
     if (this._rodeiaS < 0 && this._deslizeC && this._contornoPx > this._contato.rodeia_m * mundo.celulaPx) this._rodeiaS = this._depoisDoObstaculo(mundo);
     let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo) : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
@@ -2682,15 +2691,22 @@ export class Corpo {
     this._deslizeC = null;
     this._contornoPx = 0;
     this._rodeiaS = -1;
+    this._largarSaida();
+  }
+
+  _largarSaida(): void {
     this._saida = null;
+    this._saidaBarrada = [];
   }
 
   /**
    * B81: a parede que ela seguiu não leva à saída (o grupo é uma ilha entre
    * outros). Procura uma vez o caminho até o traço depois do obstáculo e anda
-   * por ele, rente aos troncos; sem caminho, fica (devolve `base`).
+   * por ele, rente aos troncos; sem caminho, fica (devolve `base`), e só
+   * procura de novo se o traço crescer um bom pedaço.
    */
   _irASaida(base: Vec2, passo: number, mundo: Mundo): Vec2 {
+    if (this._saida && !this._saida.length && this.totalRota > this._saidaS + 2 * mundo.celulaPx) this._saida = null;
     this._saida ??= this._procurarSaida(base, mundo);
     const saida = this._saida;
     if (!saida.length) return base;
@@ -2702,17 +2718,23 @@ export class Corpo {
       for (;;) {
         const d = distance(saida[0], p), chega = d <= falta;
         const q = chega ? saida[0] : add(p, mul(normalized(sub(saida[0], p)), falta));
-        if (distance(mundo.limitarSegmento(p, q, SUPERFICIE), q) >= 0.01) break;
+        if (distance(mundo.limitarSegmento(p, q, SUPERFICIE), q) >= 0.01) {
+          this._saidaBarrada.push(q);
+          break;
+        }
         if (!chega) return q;
         p = q;
         falta -= d;
         if (saida.length === 1) {
+          this.rotaT = Math.max(this.rotaT, this._saidaS);
           this._acharTraco();
           return p;
         }
         saida.shift();
       }
-      this._saida = [];
+      // barrada no meio (o chão entre dois pontos da grade): procura outro caminho, umas poucas vezes
+      this._saida = this._saidaBarrada.length < SAIDAS_BARRADAS_MAX ? null : [];
+      this._saidaS = this.totalRota;
       return base;
     } finally {
       this._semFolga = semFolga;
@@ -2721,15 +2743,24 @@ export class Corpo {
 
   _procurarSaida(base: Vec2, mundo: Mundo): Vec2[] {
     const real = this._mundoReal ?? mundo, px = mundo.celulaPx, lim = this.limitesContato();
-    const alvos: Vec2[] = [];
-    const ate = Math.min(this._rodeiaS + this._contato.rodeia_m * px, this.totalRota);
-    for (let s = this._rodeiaS; s <= ate; s += px / 4) alvos.push(this._pontoEmRota(s));
+    // o traço logo depois do obstáculo; se nada dele se alcança (um bolso fechado), o primeiro ponto adiante
+    const pontos: { s: number; p: Vec2 }[] = [];
+    for (let s = this._rodeiaS; s <= this.totalRota; s += px / 4) pontos.push({ s, p: this._pontoEmRota(s) });
+    const ate = this._rodeiaS + this._contato.rodeia_m * px;
+    const alvos = pontos.filter((a) => a.s <= ate).map((a) => a.p), depois = pontos.filter((a) => a.s > ate).map((a) => a.p);
     const barreiras = colisoresDe(real).perto(base, base, ALCANCE_SAIDA + 2 * px).flatMap((c) => {
       const raio = this._raioContato(real, c, lim, true);
       // correndo o corpo é mais fino, mas ela pode deixar de correr no meio do caminho
       return raio > 0 ? [{ a: c.a, b: c.b, raio: Math.max(raio, c.raio + lim.raioCorpo * px) }] : [];
     });
-    return acharSaida(base, alvos, barreiras, (p) => mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) === '' && !mundo.falesiaEm(p)) ?? [];
+    for (const b of this._saidaBarrada) barreiras.push({ a: b, b, raio: px / 5 });
+    const saida = acharSaida(base, alvos, barreiras, (p) => mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) === '' && !mundo.falesiaEm(p), depois) ?? [];
+    this._saidaS = this.totalRota;
+    if (saida.length) {
+      const fim = saida[saida.length - 1];
+      this._saidaS = pontos.reduce((m, a) => (distance(a.p, fim) < distance(m.p, fim) - 0.5 ? a : m)).s;
+    }
+    return saida;
   }
 
   /** B75: um passo rente ao obstáculo que ela rodeia, ou ao vizinho que fecha o canto. */
