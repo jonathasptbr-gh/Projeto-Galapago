@@ -80,7 +80,7 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 - **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
 - **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos ou, no granito, em placas claras (`pintarRochas`). Com a altura, chão e pedra clareiam e esfriam. A soma dos pesos do vértice diz quanto o ponto é de montanha (`SOMA_NA_MONTANHA`).
-- **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: pé e borda do gigante, cume, rampa, água e margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`): cada gigante, um pináculo, um arco, uma laje e uma saliência; na outra volta, outros. Tocados antes de o plano chegar do Worker, esperam (PROCURANDO…).
+- **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: pé e borda do gigante, cume, rampa, água e margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`): cada gigante, um pináculo, um arco, uma laje e uma saliência; na outra volta, outros. Sem o plano do Worker, esperam.
 
 **Armadilhas:**
 
