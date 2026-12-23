@@ -7,10 +7,11 @@ import { floraDoJogo } from './apoio/flora';
 import { janelaComVegetacao } from './apoio/janelas_flora';
 import { alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
-import { buffersDasPedras, lajesDoChunk, pedrasDoChunk } from '../src/sim/mapa/chao_pedras';
+import { chunksDoSelo } from '../src/sim/mapa/edicao_relevo';
+import { buffersDasPedras, chunksDasLajes, lajesDoChunk, pedrasDoChunk } from '../src/sim/mapa/chao_pedras';
 import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { noPeDaFormacao } from '../src/sim/mapa/formacoes_montanha';
-import { alturaDaLajeEm, entregarLajes, lajeSob, lajesNaArea, sobreALaje, type Laje } from '../src/sim/mapa/lajes_montanha';
+import { alturaDaLajeEm, entregarLajes, lajeSob, lajesNaArea, sobreALaje, versaoDasLajes, type Laje } from '../src/sim/mapa/lajes_montanha';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
@@ -18,6 +19,15 @@ import { malhaDasLajes } from '../src/sim/mapa/laje_malha';
 
 const SEMENTES = [42, 7, 2024];
 const chaoDe = (s: number) => (x: number, z: number): number => alturaJogoEm(x, z, s);
+/** A régua dos testes: o ponto está dentro do contorno desenhado? (pela soma dos ângulos, sem usar `sobreALaje`) */
+const noContorno = (l: Laje, x: number, z: number): boolean => {
+  let volta = 0;
+  for (let i = 0; i < l.borda.length; i += 2) {
+    const j = (i + 2) % l.borda.length, ax = l.borda[i] - x, az = l.borda[i + 1] - z, bx = l.borda[j] - x, bz = l.borda[j + 1] - z;
+    volta += Math.atan2(ax * bz - az * bx, ax * bx + az * bz);
+  }
+  return Math.abs(volta) > Math.PI;
+};
 const area = (p: readonly number[]): number => {
   let a = 0;
   for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; }
@@ -70,9 +80,39 @@ describe('as lajes grandes da montanha', () => {
   it('duas lajes não se atravessam, e nenhuma é cópia de outra', () => {
     const m = primeiraMontanha(42), lajes = lajesNaArea(m.x - 24, m.z - 24, m.x + 24, m.z + 24, 42), deBaixo = lajes.filter((l) => !lajes.some((q) => q !== l && q.a === l.a && q.b === l.b && q.c < l.c));
     let dentro = 0;
-    for (const l of deBaixo) for (const q of deBaixo) if (q !== l) for (let i = 0; i < l.borda.length; i += 2) if (sobreALaje(q, l.borda[i], l.borda[i + 1], -0.06)) dentro++;
+    for (const l of deBaixo) for (const q of deBaixo) if (q !== l) for (let i = 0; i < l.borda.length; i += 2) if (sobreALaje(q, l.borda[i], l.borda[i + 1], -0.02)) dentro++;
     expect(dentro).toBe(0);
     expect(new Set(lajes.map((l) => `${area(l.borda).toFixed(3)}|${l.a.toFixed(3)}`)).size).toBe(lajes.length);
+  });
+
+  it.each(SEMENTES)('semente %i: quem pisa em qualquer ponto do desenho da laje está sobre ela, e fora dele não', (s) => {
+    const m = primeiraMontanha(s), lajes = lajesNaArea(m.x - 14, m.z - 14, m.x + 14, m.z + 14, s);
+    let em = 0;
+    for (const l of lajes) for (let k = 0; k < 120; k++) {
+      const a = k * 2.399963, r = l.raio * Math.sqrt((k + 0.5) / 120) * 1.05, x = l.x + Math.cos(a) * r, z = l.z + Math.sin(a) * r, dentro = noContorno(l, x, z);
+      if (dentro) em++;
+      expect(sobreALaje(l, x, z)).toBe(dentro);
+      if (sobreALaje(l, x, z, -0.1)) expect(dentro).toBe(true);
+      if (dentro) expect(sobreALaje(l, x, z, 0.1)).toBe(true);
+    }
+    expect(em).toBeGreaterThan(2000);
+  });
+
+  it('nenhuma laje que a cratera tira fica num chunk que não se refaz', () => {
+    const m = primeiraMontanha(42);
+    let alem = 0;
+    for (let k = 0; k < 60; k++) {
+      const e = { x: m.x + 24 * Math.cos(k * 2.4) * Math.sqrt(k / 60), z: m.z + 24 * Math.sin(k * 2.4) * Math.sqrt(k / 60), raio: 3, altura: -1 };
+      const doSelo = new Set(chunksDoSelo(e).map(String)), refeitos = new Set([...doSelo, ...chunksDasLajes(e, 42).map(String)]);
+      const cx = Math.floor(e.x / TAMANHO_CHUNK), cz = Math.floor(e.z / TAMANHO_CHUNK);
+      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+        const c: [number, number] = [cx + i, cz + j];
+        if (lajesDoChunk(...c, 42).length === lajesDoChunk(...c, 42, [e]).length) continue;
+        expect(refeitos.has(String(c)), String(c)).toBe(true);
+        if (!doSelo.has(String(c))) alem++;
+      }
+    }
+    expect(alem).toBeGreaterThan(5);
   });
 
   it('são as mesmas em qualquer chunk e ordem; a que uma cratera alcança sai; sem a montanha não há nenhuma', () => {
@@ -134,10 +174,16 @@ describe('as lajes grandes da montanha', () => {
   it('ela anda por cima: o corpo fica no topo, e a troca de laje não salta nem atrasa a subida', () => {
     const m = primeiraMontanha(42), cx = Math.floor(m.x / TAMANHO_CHUNK), cz = Math.floor(m.z / TAMANHO_CHUNK), l = lajesDoChunk(cx, cz, 42)[0];
     expect(alturaDaLajeEm(l.x, l.z)).toBe(-Infinity);
-    const tirar = entregarLajes(cx, cz, [l]), outra = entregarLajes(cx, cz, [l]);
+    const versao = versaoDasLajes(), tirar = entregarLajes(cx, cz, [l]), outra = entregarLajes(cx, cz, [l]);
+    expect(versaoDasLajes()).toBeGreaterThan(versao);
     expect(alturaDaLajeEm(l.x, l.z)).toBeCloseTo(l.a * l.x + l.b * l.z + l.c, 9);
     // A malha refeita entra antes de a velha sair: a velha não leva a nova.
     tirar();
+    expect(lajeSob(l.x, l.z)).toBe(l);
+    // E a refeita que é descartada antes da troca devolve a velha.
+    const refeita = entregarLajes(cx, cz, []);
+    expect(lajeSob(l.x, l.z)).toBeNull();
+    refeita();
     expect(lajeSob(l.x, l.z)).toBe(l);
     outra();
     expect(lajeSob(l.x, l.z)).toBeNull();

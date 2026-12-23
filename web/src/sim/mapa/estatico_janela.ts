@@ -20,7 +20,7 @@ import { Agua } from '../agua';
 import { velocidadeCorrenteza } from '../agua_fluidez';
 import { bolsoesDaJanela } from '../chuva_agua';
 import type { Vec2i } from '../vec';
-import { Y_MAR_JOGO, alturaChao, alturaChaoGrampeada, chaoMedioDaCelula } from './altura_jogo';
+import { Y_MAR_JOGO, alturaChao, alturaChaoGrampeada, alturaJogoEm, chaoMedioDaCelula } from './altura_jogo';
 import { friezaDaArea } from './neve_montanha';
 import { pedrasDaMontanha } from './pedras_montanha';
 import type { VegetacaoMapa } from './vegetacao';
@@ -122,13 +122,18 @@ export function superficieEstaticaDaJanela(
   }, selosDoCampo(mapa));
 }
 
+/** Até onde (u) além da janela uma rocha ainda deita mancha de neve nela. */
+const VOLTA_DAS_ROCHAS = 6;
+
 /** A frieza da neve perene, por texel da `Superficie` da janela; `undefined` longe do alto da montanha. */
 export function friezaDaJanela(mapa: MapaGerado): Float32Array | undefined {
   const [x0, z0] = mapa.origem, s = mapa.semente, campo = mapa.relevo;
   if (!campo) return undefined;
-  const chao = (x: number, z: number): number => alturaChaoGrampeada(campo, x, z);
+  // Fora da janela, o chão da regra: a mancha da rocha logo além da beira entra, e as janelas vizinhas concordam.
+  const x1 = x0 + mapa.largura, z1 = z0 + mapa.altura, V = VOLTA_DAS_ROCHAS;
+  const chao = (x: number, z: number): number => (x >= x0 && x <= x1 && z >= z0 && z <= z1 ? alturaChaoGrampeada(campo, x, z) : alturaJogoEm(x, z, s));
   return friezaDaArea(x0, z0, mapa.largura, mapa.altura, superficieJson.resolucao, s, chao, () =>
-    pedrasDaMontanha(x0, z0, x0 + mapa.largura, z0 + mapa.altura, s, chao).filter((p) => p.escala > ROCHA_NA_NEVE && !p.pes).map((p) => ({ x: p.x, z: p.z, raio: p.escala })));
+    pedrasDaMontanha(x0 - V, z0 - V, x1 + V, z1 + V, s, chao).filter((p) => p.escala > ROCHA_NA_NEVE && !p.pes).map((p) => ({ x: p.x, z: p.z, raio: p.escala })));
 }
 
 /** Selos já aplicados ao campo de relevo da janela. */

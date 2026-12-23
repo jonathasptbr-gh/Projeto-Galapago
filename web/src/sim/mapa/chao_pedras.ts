@@ -108,6 +108,16 @@ export function lajesDoChunk(cx: number, cz: number, semente: number, crateras: 
   return crateras.length ? l.filter((q) => !crateras.some((c) => seloTocaArea(c, q.x - q.raio, q.z - q.raio, 2 * q.raio, 2 * q.raio))) : l;
 }
 
+/** Os chunks tocados pelas lajes que a cratera `e` tira: além dos que ela mesma alcança, também se refazem. */
+export function chunksDasLajes(e: EdicaoRelevo, semente: number): Array<[number, number]> {
+  const out = new Map<string, [number, number]>(), chunk = (v: number): number => Math.floor(v / TAMANHO_CHUNK), r = e.raio + 1;
+  for (const l of lajesNaArea(e.x - r, e.z - r, e.x + r, e.z + r, semente)) {
+    if (!seloTocaArea(e, l.x - l.raio, l.z - l.raio, 2 * l.raio, 2 * l.raio)) continue;
+    for (let cz = chunk(l.z - l.raio); cz <= chunk(l.z + l.raio); cz++) for (let cx = chunk(l.x - l.raio); cx <= chunk(l.x + l.raio); cx++) out.set(`${cx},${cz}`, [cx, cz]);
+  }
+  return [...out.values()];
+}
+
 /** O que a cobertura da montanha (`coberturaDoChao`) dá para as pedras. Escreve em `saida`. */
 export function pedraDaCobertura(c: CoberturaMontanha, saida: CobrePedra): CobrePedra {
   const m = c.margem;

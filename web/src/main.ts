@@ -74,7 +74,8 @@ import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
-import { alturaDaLajeEm, lajeSob } from './sim/mapa/lajes_montanha';
+import { chunksDasLajes } from './sim/mapa/chao_pedras';
+import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montanha';
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
@@ -335,8 +336,9 @@ const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores)
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
-  altura: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
-  solta: (x: number, z: number): number => (mapaJanela && alturaDaLajeEm(x, z) === -Infinity ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.altura) : 0),
+  leito: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  altura: (x: number, z: number): number => Math.max(chaoDasPedras.leito(x, z), alturaDaLajeEm(x, z)),
+  solta: (x: number, z: number): number => (mapaJanela && alturaDaLajeEm(x, z) === -Infinity ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.leito) : 0),
 };
 /** R32: a folha pousa no chão e para na beira da água. */
 const chaoDasFolhas = {
@@ -1722,6 +1724,7 @@ const mundoDoPerigo: MundoDoPerigo = {
   queimando: queimandoEm,
   chamasAFerem,
   altura: (x, z) => alturaCorpoEm({ x, z }),
+  apoio: (x, z) => lajeSob(x, z) ?? 'chao',
   // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
   mata: (x, z) => particulas?.mataEm(x, z) ?? 0,
   agua: (x, z) => profundidadeAguaEm(x, z) > 0.05,
@@ -1780,7 +1783,7 @@ const aguaMicro = consultasComSelos({
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
-  altura: (x, z) => alturaChaoEm({ x, z }),
+  altura: (x, z) => Math.max(alturaChaoEm({ x, z }), alturaDaLajeEm(x, z)),
   leito: (x, z) => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
   lamina: (x, z) => {
     const i = indiceAguaEm(x, z);
@@ -1989,11 +1992,11 @@ const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
-  altura: (x, z) => alturaChaoEm({ x, z }),
+  altura: (x, z) => Math.max(alturaChaoEm({ x, z }), alturaDaLajeEm(x, z)),
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
-  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha e do barranco.
-  semPlanta: (x, z) => (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
+  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; na parede da montanha e do barranco, e na laje.
+  semPlanta: (x, z) => lajeSob(x, z) !== null || (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
     || (!!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
   // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
   tronco: (x, z, raio) => troncoDoEsquilo(copasCenario, x, z, raio, (c, i) => comArvoreReal({ x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) }, i)),
@@ -3124,15 +3127,15 @@ function alturaCaminho(l: { x: number; z: number }): number {
  * L1.4: os pontinhos da rota ficam nos mesmos (x, z) de um quadro ao outro
  * (amostragem fixa desde o início do traço), e `alturaChaoEm` é pura em
  * (x, z) para a mesma janela e as mesmas edições do relevo: a altura de cada
- * um é guardada e só a neve (viva) é lida de novo. Janela ou edição nova
+ * um é guardada e só a neve (viva) é lida de novo. Janela, edição ou laje nova
  * esvazia a memória; o teto de pontos só a esvazia antes.
  */
-const chaoDoCaminho = { mapa: null as MapaGerado | null, versao: -1, n: 0, m: new Map<number, Map<number, number>>() };
+const chaoDoCaminho = { mapa: null as MapaGerado | null, versao: -1, lajes: -1, n: 0, m: new Map<number, Map<number, number>>() };
 function alturaChaoGuardada(l: { x: number; z: number }): number {
   const c = chaoDoCaminho;
   const versao = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
-  if (c.mapa !== mapaJanela || c.versao !== versao || c.n >= 8192) {
-    c.mapa = mapaJanela; c.versao = versao; c.n = 0; c.m.clear();
+  if (c.mapa !== mapaJanela || c.versao !== versao || c.lajes !== versaoDasLajes() || c.n >= 8192) {
+    c.mapa = mapaJanela; c.versao = versao; c.lajes = versaoDasLajes(); c.n = 0; c.m.clear();
   }
   let col = c.m.get(l.x);
   if (!col) c.m.set(l.x, (col = new Map()));
@@ -3515,6 +3518,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   // B13: o chunk fora da janela atual que a janela em preparo usa sai do campo dela.
   const outras = preparo.map((p) => ({ mapa: p.mapa, vegetacao: p.vegetacao }));
   const sujos = chunksDoSelo(temAgua ? solto : selo);
+  if (selo.altura < 0) for (const [cx, cz] of chunksDasLajes(selo, m.semente)) if (!sujos.some((s) => s[0] === cx && s[1] === cz)) sujos.push([cx, cz]);
   const refeitos = cenaJanela.refazerChunks(sujos, outras);
   // R17 (d): as flores do cenário vivo relêem o chão (não ficam no ar), e os bichos parados também.
   cenarioVivo?.chaoMudou({ x: selo.x, z: selo.z, raio: selo.raio + 1 });

@@ -51,9 +51,10 @@ export function nevePerene(frieza: number, linha: number): number {
   return NEVE_CHEIA * smoothstep(linha - BORDA, linha + BORDA, frieza);
 }
 
-/** O que falta de altura (u) para que haja neve no lugar mais frio, no inverno: abaixo disso não se faz conta. */
-const MAIS_FRIO = RUIDO + DA_DOBRA + DA_COVA + DA_SOMBRA + DA_ROCHA;
-export const NEVE_DE = Math.min(...LINHA_DA_NEVE) - BORDA - MAIS_FRIO;
+/** Altura (u) do chão abaixo da qual não há neve perene nem se faz conta, e a partir da qual o lugar conta inteiro. */
+export const NEVE_DE = 20;
+const CONTA_INTEIRA = 32;
+const NO_BAIXO = 60;
 
 /** A frieza (u) do ponto; `chao` é a altura do chão desenhado. */
 export function friezaEm(x: number, z: number, semente: number, chao: (x: number, z: number) => number): number {
@@ -69,7 +70,7 @@ export function friezaEm(x: number, z: number, semente: number, chao: (x: number
   const sombra = Math.max(-0.6, Math.min(1, gz / 0.7));
   const s = sal(S_NEVE, semente), r = 0.5 * ruidoValor(x / 23, z / 23, s) + 0.3 * ruidoValor(x / 7.7, z / 7.7, s + 1) + 0.2 * ruidoValor(x / 2.3, z / 2.3, s + 2);
   return y + 2 * RUIDO * (r - 0.5) + DA_COVA * cova + DA_DOBRA * dobra + DA_SOMBRA * sombra
-    - NA_PAREDE * smoothstep(ESCORRE[0], ESCORRE[1], graus);
+    - NA_PAREDE * smoothstep(ESCORRE[0], ESCORRE[1], graus) - NO_BAIXO * (1 - smoothstep(NEVE_DE, CONTA_INTEIRA, y));
 }
 
 /** Uma rocha que faz sombra na neve: o centro e o raio (u). */
@@ -99,15 +100,17 @@ export function friezaDaArea(
     const x = x0 + (i + 0.5) / res, z = z0 + (j + 0.5) / res;
     out[j * L + i] = lido(x, z) < NEVE_DE ? -Infinity : friezaEm(x, z, semente, lido);
   }
-  // Atrás da rocha (o lado sem sol) a neve dura: uma mancha do tamanho dela.
+  // Atrás da rocha (o lado sem sol) a neve dura: uma mancha do tamanho dela. As de rochas juntas não se somam.
+  const guarda = new Float32Array(L * A);
   for (const p of rochas()) {
     const cz = p.z - 0.8 * p.raio, r = 1.7 * p.raio;
     for (let j = Math.max(0, Math.floor((cz - r - z0) * res)); j <= Math.min(A - 1, Math.floor((cz + r - z0) * res)); j++) {
       for (let i = Math.max(0, Math.floor((p.x - r - x0) * res)); i <= Math.min(L - 1, Math.floor((p.x + r - x0) * res)); i++) {
         const d = Math.hypot(x0 + (i + 0.5) / res - p.x, z0 + (j + 0.5) / res - cz);
-        out[j * L + i] += DA_ROCHA * (1 - smoothstep(0.5 * r, r, d));
+        guarda[j * L + i] = Math.max(guarda[j * L + i], DA_ROCHA * (1 - smoothstep(0.5 * r, r, d)));
       }
     }
   }
+  for (let k = 0; k < out.length; k++) out[k] += guarda[k];
   return out;
 }
