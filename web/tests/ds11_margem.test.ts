@@ -66,25 +66,32 @@ describe('DS11: a margem acompanha o chão', () => {
     expect(Math.abs(media(depois.map((p) => p.largura)) / media(antes.map((p) => p.largura)) - 1)).toBeLessThan(0.06);
   });
 
-  it.each([42, 7, 203])('semente %i: na montanha o rio e as travessias são os de sempre; fora dela a margem anda', (s) => {
+  // As duas leituras da montanha, cada uma num caso: juntas passam perto do limite de tempo no CI.
+  type Olhar = { dentro: string[]; fora: string[]; travessias: ReturnType<typeof travessiasDaMontanha> };
+  const deSempre = new Map<number, Olhar>();
+  const olhar = (s: number): Olhar => {
     MONTANHA.ligada = true;
-    const m = primeiraMontanha(s);
-    const olhar = () => {
-      const dentro: string[] = [], fora: string[] = [];
-      for (const b of baciasDescritasNaArea(m.x - 600, m.z - 600, m.x + 600, m.z + 600, s, baseJogo)) for (const r of b.rios) {
-        for (let i = 3; i < r.niveis.length - 3; i += 6) for (const lado of [-0.8, -0.65, 0.65, 0.8]) {
-          const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1], sx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], sz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = Math.hypot(sx, sz) || 1;
-          const px = x - (sz / l) * r.raios[i] * lado, pz = z + (sx / l) * r.raios[i] * lado, d = Math.hypot(px - m.x, pz - m.z);
-          if (d < 350 || pesoDaMontanha(px, pz, s) <= 0) (d < 350 ? dentro : fora).push(`${px},${pz}: ${JSON.stringify(aguaFixaEm(px, pz, s))} ${alturaProcedural(px, pz, s)}`);
-        }
+    const m = primeiraMontanha(s), dentro: string[] = [], fora: string[] = [];
+    for (const b of baciasDescritasNaArea(m.x - 600, m.z - 600, m.x + 600, m.z + 600, s, baseJogo)) for (const r of b.rios) {
+      for (let i = 3; i < r.niveis.length - 3; i += 6) for (const lado of [-0.8, -0.65, 0.65, 0.8]) {
+        const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1], sx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], sz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = Math.hypot(sx, sz) || 1;
+        const px = x - (sz / l) * r.raios[i] * lado, pz = z + (sx / l) * r.raios[i] * lado, d = Math.hypot(px - m.x, pz - m.z);
+        if (d < 350 || pesoDaMontanha(px, pz, s) <= 0) (d < 350 ? dentro : fora).push(`${px},${pz}: ${JSON.stringify(aguaFixaEm(px, pz, s))} ${alturaProcedural(px, pz, s)}`);
       }
-      return { dentro, fora, travessias: travessiasDaMontanha(s) };
-    };
-    const antes = olhar();
-    MARGEM_NO_CHAO.ligada = true;
-    const depois = olhar();
+    }
+    return { dentro, fora, travessias: travessiasDaMontanha(s) };
+  };
+  it.each([42, 7, 203])('semente %i: a montanha de sempre tem rio e travessias para comparar', (s) => {
+    const antes = olhar(s);
+    deSempre.set(s, antes);
     expect(antes.dentro.length).toBeGreaterThan(200);
     expect(antes.travessias.length).toBeGreaterThan(0);
+  });
+
+  it.each([42, 7, 203])('semente %i: na montanha o rio e as travessias são os de sempre; fora dela a margem anda', (s) => {
+    const antes = deSempre.get(s) ?? olhar(s);
+    MARGEM_NO_CHAO.ligada = true;
+    const depois = olhar(s);
     expect(depois.dentro).toEqual(antes.dentro);
     expect(depois.travessias).toEqual(antes.travessias);
     expect(depois.fora).not.toEqual(antes.fora);

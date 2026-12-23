@@ -421,7 +421,7 @@ const sobrevivencia = criarSobrevivencia({
     const r = world.wolf.root.position;
     return {
       arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
-      copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() ? 0 : profundidadeAguaDela(x, z),
+      copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() || corpo.saltoDePedra() ? 0 : profundidadeAguaDela(x, z),
       toca: false, luzSolar: tempo.estado().luzSolar,
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
@@ -1107,11 +1107,10 @@ function iniciarEnsaio(): void {
     posicao: () => (corpo ? paraCena(corpo.pos) : { x: Number.NaN, z: Number.NaN }),
     porEm: (x, z, yaw) => {
       if (!corpo || !mundo) return;
-      corpo.cancelarRota();
+      corpo.porEm(simDeMundo(x, z));
       corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, mundo, alvos);
       corpo._autoEspera = 1e9;
       corpo.autonomia = 'parado';
-      corpo.pos = simDeMundo(x, z);
       corpo.olhar = v2(0, -1);
       rig.yaw = yaw;
       rig.setHeight(ALTURA_ENSAIO);
@@ -2085,7 +2084,7 @@ const profNadoDela = (): number => PROF_NADO * (corpo?.porte ?? 1);
 
 /** Ela não dá pé onde está (correndo por cima da água, dá). */
 function nadando(): boolean {
-  if (!corpo || correSobreAgua()) return false;
+  if (!corpo || correSobreAgua() || corpo.saltoDePedra()) return false;
   const l = localDe(corpo.pos);
   return profundidadeAguaDela(l.x, l.y) >= profNadoDela();
 }
@@ -2148,13 +2147,24 @@ function ponteEm(x: number, z: number): number | null {
   return ponteDeCaidas(formas, x, z, (px, pz) => alturaDoLeito(m, px, pz), profundidadeAguaCrua);
 }
 
+/** PT1: o topo da pedra de travessia em (x, z), ou `null`. */
+function topoDaPedraEm(x: number, z: number): number | null {
+  for (const t of contatoSinc.travessias) if (t.passos!.some((p) => Math.hypot(p.x - x, p.z - z) <= t.raio)) return t.topo!;
+  return null;
+}
+
+/** O que a sustenta acima da água em (x, z), o tronco-ponte ou a pedra de travessia: a altura do topo, ou `null`. */
+function apoioAltoEm(x: number, z: number): number | null {
+  return ponteEm(x, z) ?? topoDaPedraEm(x, z);
+}
+
 /**
  * Profundidade da água onde ela pisa: 0 em cima da ponte (R6: o tronco sobre
- * o rio é chão — ela anda por cima, sem nadar nem vadear).
+ * o rio é chão — ela anda por cima, sem nadar nem vadear) e da pedra da travessia.
  */
 function profundidadeAguaEm(x: number, z: number): number {
   const p = profundidadeAguaCrua(x, z);
-  return p > 0 && ponteEm(x, z) !== null ? 0 : p;
+  return p > 0 && apoioAltoEm(x, z) !== null ? 0 : p;
 }
 
 /**
@@ -2167,7 +2177,7 @@ function profundidadeAguaDela(x: number, z: number): number {
   const leito = alturaDoLeito(mapaJanela, x, z);
   if (tetoAguaFixaEm(x, z, mapaJanela.semente) - leito <= VAU_RASO) return p;
   const fio = fundoDoFio(aguaComBordaEm(x, z, mapaJanela.semente), leito);
-  return fio > p && ponteEm(x, z) === null ? fio : p;
+  return fio > p && apoioAltoEm(x, z) === null ? fio : p;
 }
 
 /**
@@ -2209,8 +2219,8 @@ function abrigoEm(x: number, z: number): number {
  */
 function alturaCorpoEm(l: { x: number; z: number }, profNado = PROF_NADO): number {
   if (!mapaJanela) return GROUND_Y;
-  // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre).
-  const ponte = ponteEm(l.x, l.z);
+  // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre); PT1: ou o da pedra.
+  const ponte = apoioAltoEm(l.x, l.z);
   if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l, profNado));
   return alturaCorpoSemPonte(l, profNado);
 }
@@ -2438,20 +2448,20 @@ function processar(evs: EventoGesto[]): void {
     if (ev.gesto === 'trajetoria') {
       // E1b: cada comando custa sono; apagada, ela ignora.
       if (!sobrevivencia.comando()) {
-        tracoStarted = false;
+        corpo.dedoNoTraco = tracoStarted = false;
         continue;
       }
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
         const feito = tracarDoDedo(corpo, sobrevivencia, pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
-        tracoStarted = false;
+        corpo.dedoNoTraco = tracoStarted = false;
         // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
         if (feito) continue;
         corpo.finalizarRota(alvos);
         // E3b: o instinto pode ignorar o traço que a afasta da comida; a afinidade baixa, largá-lo.
         sobrevivencia.aoTraco('fim', paraCena(pts[pts.length - 1]));
       }
-      tracoStarted = false;
+      corpo.dedoNoTraco = tracoStarted = false;
       continue;
     }
     const pm = pontosMundo(ev.pontos);
@@ -2528,8 +2538,7 @@ function moverPara(pontos: Vec2[]): string {
 /** Põe ela no ponto de mundo (m), sem rota (os botões de TELEPORTE). */
 function porNoPonto(x: number, z: number): void {
   if (!corpo) return;
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(x, z);
+  corpo.porEm(simDeMundo(x, z));
 }
 
 /** B54: ela cabe ali (mundo), no seco, dentro da janela e fora de árvore, pedra e tronco? */
@@ -3917,7 +3926,7 @@ function togglePuloAuto(): void {
 }
 
 /** R7: o que a `Mundo` do corpo já tem dos colisores da flora (lista, mundo, origem). */
-const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], relidaS: 0 };
+const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], travessias: [] as readonly ColisorMundo[], relidaS: 0 };
 /** De quanto em quanto (s) a água é relida: a cheia faz ponte do tronco seco, e a vazante a desfaz. */
 const RELE_PONTES_S = 1;
 
@@ -3937,7 +3946,7 @@ function sincronizarContato(): void {
   const marcada = marcarPontes(lista, (x, z) => ponteEm(x, z) !== null);
   if (igual && !pontesMudaram(contatoSinc.marcada, marcada)) return;
   colisoresDe(mundo).definir('flora', colisoresLocais(marcada, origemMundo, PX));
-  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y, marcada });
+  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y, marcada, travessias: marcada.filter((c) => c.tipo === 'travessia' && c.ponte) });
 }
 
 /**
@@ -4229,10 +4238,13 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
 const alturaDela = new AlturaDoCorpo();
 /** A altura em que ela se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
 function alturaDoApoio(dt: number, x: number, z: number): number {
-  const y = alturaCorpoEm({ x, z }, profNadoDela());
+  // PT1: no salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
+  const salto = corpo?.saltoDePedra();
+  const em = (p: Vec2): number => alturaCorpoEm(paraCena(p), profNadoDela());
+  const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : alturaCorpoEm({ x, z }, profNadoDela());
   // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
   const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
-  const apoio: Apoio = lamina > y ? 'lamina' : ponteEm(x, z) !== null ? 'ponte' : 'chao';
+  const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : 'chao';
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
 
@@ -4828,7 +4840,7 @@ function loop(now: number): void {
   if ((MONTANHA.ligada || SERRA_VIVA.ligada) && world?.grama) {
     pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
     const c = paraCena(corpo.pos);
-    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && ponteEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);
+    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && apoioAltoEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);
   }
   atualizarPegadas(dt, dtJogo);
   desempenho.marca(F.pegadas);
@@ -5040,6 +5052,7 @@ function onUp(e: PointerEvent): void {
 function anularGesto(estado: GestoCancelado | null, ficaRota = false): void {
   if (!estado) return;
   if (corpo) {
+    corpo.dedoNoTraco = false;
     if (estado.desenhando && tracoStarted && !ficaRota) corpo.cancelarRota();
     if (estado.segurando) corpo.cancelarSegurar();
   }
@@ -5700,10 +5713,9 @@ async function boot(): Promise<void> {
       procuraLugar.alem(correrArvore, 'CORRER CONTRA ÁRVORE', naTerraAlem);
       return;
     }
-    corpo.cancelarRota();
+    corpo.porEm(r.de);
     corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, m, alvos);
     corpo._esbarradas.clear();
-    corpo.pos = { ...r.de };
     corpo.energia = Math.max(corpo.energia, 0.9);
     const pontos: Vec2[] = [];
     for (let i = 1; i <= 30; i++) pontos.push({ x: r.de.x + ((r.ate.x - r.de.x) * i) / 30, y: r.de.y + ((r.ate.y - r.de.y) * i) / 30 });
