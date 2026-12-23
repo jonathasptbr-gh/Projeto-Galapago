@@ -1,6 +1,7 @@
 /**
- * A FOLHA QUE BOIA REAGE — regra pura: nenúfar, agrião e folhas caídas
- * se afastam do animal que passa e sobem e descem com as ondas dele (e do peixe e do
+ * A FOLHA QUE BOIA REAGE — regra pura da opção VITÓRIA-RÉGIA REAGE
+ * (`OTIM.boiaReage`, desligada): nenúfar, agrião e folhas caídas se afastam
+ * do animal que passa e sobem e descem com as ondas dele (e do peixe e do
  * sapo). As ondas são os epicentros do rastro na água; o contato é o corpo
  * agora, e não a passada que abre o junco (`sim/passagem`): a folha anda
  * inteira, e ali o rumo vira de um quadro ao outro com ele por cima.
@@ -27,14 +28,14 @@ const ALCANCE = 2.5;
 export interface OndasBoia {
   /** x, z, raio e força de cada onda (força 0: vaga). */
   readonly dados: Float32Array;
-  /** Círculo (x, z, raio) que cobre todas; raio 0: nenhuma. */
+  /** Círculo (x, z, raio) que cobre todas; raio 0: nenhuma; raio < 0: a folha não reage (opção desligada). */
   readonly caixa: Float32Array;
   /** O corpo: x, z e quanto empurra (0..1). */
   readonly corpo: Float32Array;
 }
 
 export function criarOndasBoia(): OndasBoia {
-  return { dados: new Float32Array(MAX_ONDAS_BOIA * 4), caixa: new Float32Array(3), corpo: new Float32Array(3) };
+  return { dados: new Float32Array(MAX_ONDAS_BOIA * 4), caixa: new Float32Array([0, 0, -1]), corpo: new Float32Array(3) };
 }
 
 /** O corpo em x, z, `dt` s depois; `toca`: está ali, e não no ar. */
@@ -45,11 +46,15 @@ export function corpoNaBoia(saida: OndasBoia, x: number, z: number, toca: boolea
 
 /**
  * Enche `saida` com as ondas vivas no instante `tempo` (epicentros do mais
- * velho ao mais novo).
+ * velho ao mais novo); `null`: a opção está desligada.
  */
-export function ondasDaBoia(epicentros: readonly EpicentroAgua[], tempo: number, saida: OndasBoia): OndasBoia {
+export function ondasDaBoia(epicentros: readonly EpicentroAgua[] | null, tempo: number, saida: OndasBoia): OndasBoia {
   const { dados, caixa } = saida;
   dados.fill(0);
+  if (!epicentros) {
+    caixa.set([0, 0, -1]);
+    return saida;
+  }
   const fracao = fracaoDoPasso(epicentros[epicentros.length - 1], tempo);
   let n = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = epicentros.length - 1; i >= 0 && n < MAX_ONDAS_BOIA; i--) {

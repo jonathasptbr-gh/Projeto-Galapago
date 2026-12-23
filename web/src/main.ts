@@ -1608,8 +1608,8 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   const epicentros = adiarEpicentros(historicoAgua.epicentros, atrasoRastro).concat(ondasMicro);
   if (world?.grama) {
     const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, corpo: u.uBoiaCorpo.value as Float32Array };
-    ondasDaBoia(epicentros, time, boia);
-    if (corpo) {
+    ondasDaBoia(OTIM.boiaReage ? epicentros : null, time, boia);
+    if (OTIM.boiaReage && corpo) {
       const { x, z } = paraCena(corpo.pos);
       corpoNaBoia(boia, x, z, !corpo.noAr(), pausa ? 0 : dt);
     }

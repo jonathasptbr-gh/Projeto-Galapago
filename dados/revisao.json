@@ -15,13 +15,11 @@
       ]
     },
     {
-      "nome": "RELEVO NOVO",
-      "opcoes": ["relevoNovo", "margemNoChao", "margemFirme"],
+      "nome": "MARGENS DO RIO",
+      "opcoes": ["margemNoChao", "margemFirme"],
+      "fixas": ["relevoNovo"],
       "cenas": [
-        { "nome": "COLINA", "olhe": "ande em volta: o chão sobe num morro", "lugar": "testeColina", "clima": "limpo" },
-        { "nome": "BARRANCO", "olhe": "a parede de terra com raízes", "lugar": "testeBarranco", "clima": "limpo" },
-        { "nome": "RAVINA", "olhe": "a vala que desce até a água", "lugar": "testeRavina", "clima": "limpo" },
-        { "nome": "MARGEM DO RIO", "olhe": "vá até a beira: a terra segura a água", "lugar": "testeLaminaBeira", "clima": "limpo", "zoom": 11 }
+        { "nome": "MARGEM", "olhe": "vá até a beira: a terra segura a água", "lugar": "testeLaminaBeira", "clima": "limpo", "zoom": 11 }
       ]
     }
   ]
