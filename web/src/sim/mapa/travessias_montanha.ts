@@ -4,6 +4,7 @@
  * fase. Só a regra e o dado: quem põe as pedras é `pedras_montanha`, e quem
  * guiar os pulos lê daqui a ordem e as duas margens.
  */
+import type { ColisorMundo } from '../contato';
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
 import { baciasDescritasNaArea, type Rio } from './hidrografia';
@@ -113,4 +114,13 @@ export function travessiasNaArea(x0: number, z0: number, x1: number, z1: number,
 export function travessiasDaMontanha(semente: number): Travessia[] {
   const m = primeiraMontanha(semente), R = RAIO_MACICO;
   return travessiasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente);
+}
+
+/** As travessias cuja primeira pedra está no chunk de canto (x, z) e lado `lado`, como o corpo as lê: cada uma sai de um chunk só. */
+export function colisoresDasTravessias(x: number, z: number, lado: number, semente: number): ColisorMundo[] {
+  return travessiasNaArea(x, z, x + lado, z + lado, semente)
+    .filter(({ pedras: [p] }) => p.x >= x && p.x < x + lado && p.z >= z && p.z < z + lado)
+    .map(({ margens: [a, b], pedras }) => ({
+      tipo: 'travessia', ax: a[0], az: a[1], bx: b[0], bz: b[1], raio: RAIO_PASSO, altura: 0, passos: pedras.map((p) => ({ x: p.x, z: p.z })), topo: pedras[0].topo,
+    }));
 }

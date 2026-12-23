@@ -66,7 +66,7 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
-import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
+import { lugaresDaMontanha, lugarNaTravessia } from './sim/mapa/lugares_montanha';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
@@ -388,7 +388,7 @@ const sobrevivencia = criarSobrevivencia({
     const r = world.wolf.root.position;
     return {
       arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
-      copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() ? 0 : profundidadeAguaDela(x, z),
+      copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() || corpo.saltoDePedra() ? 0 : profundidadeAguaDela(x, z),
       toca: false, luzSolar: tempo.estado().luzSolar,
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
@@ -2033,7 +2033,7 @@ const profNadoDela = (): number => PROF_NADO * (corpo?.porte ?? 1);
 
 /** Ela não dá pé onde está (correndo por cima da água, dá). */
 function nadando(): boolean {
-  if (!corpo || correSobreAgua()) return false;
+  if (!corpo || correSobreAgua() || corpo.saltoDePedra()) return false;
   const l = localDe(corpo.pos);
   return profundidadeAguaDela(l.x, l.y) >= profNadoDela();
 }
@@ -2096,13 +2096,24 @@ function ponteEm(x: number, z: number): number | null {
   return ponteDeCaidas(formas, x, z, (px, pz) => alturaDoLeito(m, px, pz), profundidadeAguaCrua);
 }
 
+/** PT1: o topo da pedra de travessia em (x, z), ou `null`. */
+function topoDaPedraEm(x: number, z: number): number | null {
+  for (const t of contatoSinc.travessias) if (t.passos!.some((p) => Math.hypot(p.x - x, p.z - z) <= t.raio)) return t.topo!;
+  return null;
+}
+
+/** O que a sustenta acima da água em (x, z), o tronco-ponte ou a pedra de travessia: a altura do topo, ou `null`. */
+function apoioAltoEm(x: number, z: number): number | null {
+  return ponteEm(x, z) ?? topoDaPedraEm(x, z);
+}
+
 /**
  * Profundidade da água onde ela pisa: 0 em cima da ponte (R6: o tronco sobre
- * o rio é chão — ela anda por cima, sem nadar nem vadear).
+ * o rio é chão — ela anda por cima, sem nadar nem vadear) e da pedra da travessia.
  */
 function profundidadeAguaEm(x: number, z: number): number {
   const p = profundidadeAguaCrua(x, z);
-  return p > 0 && ponteEm(x, z) !== null ? 0 : p;
+  return p > 0 && apoioAltoEm(x, z) !== null ? 0 : p;
 }
 
 /**
@@ -2115,7 +2126,7 @@ function profundidadeAguaDela(x: number, z: number): number {
   const leito = alturaDoLeito(mapaJanela, x, z);
   if (tetoAguaFixaEm(x, z, mapaJanela.semente) - leito <= VAU_RASO) return p;
   const fio = fundoDoFio(aguaComBordaEm(x, z, mapaJanela.semente), leito);
-  return fio > p && ponteEm(x, z) === null ? fio : p;
+  return fio > p && apoioAltoEm(x, z) === null ? fio : p;
 }
 
 /**
@@ -2157,8 +2168,8 @@ function abrigoEm(x: number, z: number): number {
  */
 function alturaCorpoEm(l: { x: number; z: number }, profNado = PROF_NADO): number {
   if (!mapaJanela) return GROUND_Y;
-  // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre).
-  const ponte = ponteEm(l.x, l.z);
+  // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre); PT1: ou o da pedra.
+  const ponte = apoioAltoEm(l.x, l.z);
   if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l, profNado));
   return alturaCorpoSemPonte(l, profNado);
 }
@@ -2876,6 +2887,29 @@ document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
     corpo.olhar = v2(p.olhar[0], p.olhar[1]);
     rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
     b.textContent = `MONTANHA: ${PARADA_MONTANHA[p.nome]} · O CHÃO LEVA ALGUNS SEGUNDOS`;
+  }, 60);
+});
+// PT1 (TELEPORTE › LUGARES): à margem de uma travessia de pedras, a mais perto que ainda não viu; o caminho quem traça é o jogador.
+const travessiasVistas = new Set<string>();
+document.getElementById('testeTravessia')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mapaJanela) return;
+  if (!MONTANHA.ligada) {
+    b.textContent = 'TRAVESSIA DE PEDRAS: LIGUE A MONTANHA EM TESTES DA VERSÃO';
+    return;
+  }
+  b.textContent = 'TRAVESSIA DE PEDRAS: LEVANDO…';
+  setTimeout(() => {
+    if (!corpo || !mapaJanela) return;
+    const p = lugarNaTravessia(mapaJanela.semente, paraCena(corpo.pos), travessiasVistas);
+    if (!p) {
+      b.textContent = 'TRAVESSIA DE PEDRAS: NENHUMA NESTA MONTANHA';
+      return;
+    }
+    porNoPonto(p.x, p.z);
+    corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+    rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
+    b.textContent = `TRAVESSIA DE ${p.pedras} PEDRAS: TRACE POR CIMA DELAS · O CHÃO LEVA ALGUNS SEGUNDOS`;
   }, 60);
 });
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
@@ -3731,7 +3765,7 @@ function togglePuloAuto(): void {
 }
 
 /** R7: o que a `Mundo` do corpo já tem dos colisores da flora (lista, mundo, origem). */
-const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], relidaS: 0 };
+const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], travessias: [] as readonly ColisorMundo[], relidaS: 0 };
 /** De quanto em quanto (s) a água é relida: a cheia faz ponte do tronco seco, e a vazante a desfaz. */
 const RELE_PONTES_S = 1;
 
@@ -3751,7 +3785,7 @@ function sincronizarContato(): void {
   const marcada = marcarPontes(lista, (x, z) => ponteEm(x, z) !== null);
   if (igual && !pontesMudaram(contatoSinc.marcada, marcada)) return;
   colisoresDe(mundo).definir('flora', colisoresLocais(marcada, origemMundo, PX));
-  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y, marcada });
+  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y, marcada, travessias: marcada.filter((c) => c.tipo === 'travessia' && c.ponte) });
 }
 
 /**
@@ -4020,10 +4054,13 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
 const alturaDela = new AlturaDoCorpo();
 /** A altura em que ela se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
 function alturaDoApoio(dt: number, x: number, z: number): number {
-  const y = alturaCorpoEm({ x, z }, profNadoDela());
+  // PT1: no salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
+  const salto = corpo?.saltoDePedra();
+  const em = (p: Vec2): number => alturaCorpoEm(paraCena(p), profNadoDela());
+  const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : alturaCorpoEm({ x, z }, profNadoDela());
   // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
   const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
-  const apoio: Apoio = lamina > y ? 'lamina' : ponteEm(x, z) !== null ? 'ponte' : 'chao';
+  const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : 'chao';
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
 

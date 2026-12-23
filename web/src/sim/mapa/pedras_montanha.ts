@@ -7,7 +7,7 @@ import { coberturaDaMontanha, coberturaVazia, temAguaPerto } from './cobertura_m
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { aguaFixaEm, rampaDoRelevo } from './relevo';
-import { travessiasNaArea } from './travessias_montanha';
+import { travessiasNaArea, type Travessia } from './travessias_montanha';
 import { TOPO_PASSO, type FormaPedra } from '../pedra_malha';
 import { distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
@@ -113,6 +113,10 @@ const ESCALA_PASSO = 0.62;
 const AFUNDA_PASSO = 0.15;
 const LONGE_DO_PASSO = 1.9;
 
+/** A pedra deixa livres as travessias e o chegar às margens delas? */
+const longeDosPassos = (passos: readonly Travessia[], x: number, z: number, escala: number): boolean =>
+  passos.every((t) => distAoSegmento(x, z, ...t.margens[0], ...t.margens[1]) > LONGE_DO_PASSO + FECHA * escala);
+
 interface CandidataMargem { x: number; z: number; escala: number; forca: number; naAgua: boolean; h: (q: number) => number }
 
 /**
@@ -120,7 +124,7 @@ interface CandidataMargem { x: number; z: number; escala: number; forca: number;
  * máximo uma que barra e duas menores. A que barra só fica se nenhuma vizinha
  * de sorteio maior a apertar: entre duas há sempre passagem até a água.
  */
-function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: number, relevo: (x: number, z: number) => number, chao: (x: number, z: number) => number, out: PedraDaMontanha[]): void {
+function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: number, relevo: (x: number, z: number) => number, chao: (x: number, z: number) => number, passos: readonly Travessia[], out: PedraDaMontanha[]): void {
   const c = coberturaVazia(), lidas = new Map<number, CandidataMargem | null>(), n = x1 - x0 + 2 * VIZINHAS;
   const margemEm = (x: number, z: number): MargemMontanha | null => (temAguaPerto(x, z, semente) && coberturaDaMontanha(x, z, semente, relevo, c).peso > 0 ? c.margem : null);
   const candidata = (cx: number, cz: number): CandidataMargem | null => {
@@ -141,7 +145,6 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
     lidas.set(chave, p);
     return p;
   };
-  const passos = travessiasNaArea(x0, z0, x1, z1, semente);
   for (const t of passos) for (const p of t.pedras) {
     if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
     out.push({ forma: 'passo', zona: 'agua', x: p.x, z: p.z, escala: ESCALA_PASSO, alto: (p.topo - chao(p.x, p.z) + AFUNDA_PASSO) / (TOPO_PASSO * ESCALA_PASSO), giro: hash2(Math.floor(p.x), Math.floor(p.z), S_PEDRA + 90) * Math.PI * 2, afunda: AFUNDA_PASSO, barra: true });
@@ -149,7 +152,7 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
   for (let cz = z0; cz < z1; cz++) for (let cx = x0; cx < x1; cx++) {
     const p = candidata(cx, cz);
     if (p) {
-      let livre = rampaDoRelevo(p.x, p.z, semente) <= 0 && passos.every((t) => distAoSegmento(p.x, p.z, ...t.margens[0], ...t.margens[1]) > LONGE_DO_PASSO + FECHA * p.escala);
+      let livre = rampaDoRelevo(p.x, p.z, semente) <= 0 && longeDosPassos(passos, p.x, p.z, p.escala);
       for (let dz = -VIZINHAS; dz <= VIZINHAS && livre; dz++) for (let dx = -VIZINHAS; dx <= VIZINHAS && livre; dx++) {
         const v = dx || dz ? candidata(cx + dx, cz + dz) : null;
         if (v && v.h(3) + v.h(9) > p.h(3) + p.h(9) && Math.hypot(v.x - p.x, v.z - p.z) < FECHA * (v.escala + p.escala) + VAO_LIVRE) livre = false;
@@ -186,6 +189,7 @@ export function pedrasDaMontanha(
   if (!MONTANHA.ligada) return out;
   const m = primeiraMontanha(semente);
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return out;
+  const passos = travessiasNaArea(x0, z0, x1, z1, semente);
   const relevo = chaoGuardado(x0 - MARGEM, z0 - MARGEM, x1 + MARGEM, z1 + MARGEM, chao);
   for (let cz = z0; cz < z1; cz++) for (let cx = x0; cx < x1; cx++) {
     const h = (q: number): number => hash2(cx, cz, S_PEDRA + q);
@@ -223,7 +227,7 @@ export function pedrasDaMontanha(
       }
     }
     // De perto, no chão exato: a prateleira de meia unidade não aparece no guardado.
-    const cabe = (escala: number): boolean => rampa <= 0 && !fechaPassagem(x, z, escala, relevo) && !fechaPassagem(x, z, escala, chao, PRATELEIRA, 0.2);
+    const cabe = (escala: number): boolean => rampa <= 0 && longeDosPassos(passos, x, z, escala) && !fechaPassagem(x, z, escala, relevo) && !fechaPassagem(x, z, escala, chao, PRATELEIRA, 0.2);
     if (pe < Infinity) {
       if (sorte < CHANCE.blocoDoPe) {
         const escala = 0.45 + 1.35 * tam ** 1.6;
@@ -252,7 +256,7 @@ export function pedrasDaMontanha(
       out.push(punhado(noSope ? 'sope' : 'patamar', x, z, 0.7 + 0.6 * h(10), giro, g, dx, dz));
     }
   }
-  pedrasDaAgua(x0, z0, x1, z1, semente, relevo, chao, out);
+  pedrasDaAgua(x0, z0, x1, z1, semente, relevo, chao, passos, out);
   return out;
 }
 

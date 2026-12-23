@@ -6,7 +6,7 @@
  */
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
-import { travessiasDaMontanha } from './travessias_montanha';
+import { travessiasDaMontanha, type Travessia } from './travessias_montanha';
 import { RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { pedrasDaMontanha } from './pedras_montanha';
 import { baciasDescritasNaArea } from './hidrografia';
@@ -119,4 +119,16 @@ export function lugaresDaMontanha(semente: number): LugarDaMontanha[] {
     { nome: 'subida', x: subida[0], z: subida[1], olhar: [(m.x - subida[0]) / rs, (m.z - subida[1]) / rs] },
     ...naAgua,
   ];
+}
+
+/** PT1: a margem da travessia mais perto de `de` que não está em `vistas` (e entra nela; todas vistas, recomeça), de costas para a terra; `null` sem nenhuma. */
+export function lugarNaTravessia(semente: number, de: { x: number; z: number }, vistas: Set<string>): { x: number; z: number; olhar: readonly [number, number]; pedras: number } | null {
+  const chave = (t: Travessia): string => `${semente},${t.margens[0].join()}`, todas = travessiasDaMontanha(semente);
+  if (todas.every((t) => vistas.has(chave(t)))) vistas.clear();
+  const longe = (t: Travessia): number => Math.hypot(t.margens[0][0] - de.x, t.margens[0][1] - de.z);
+  const t = todas.filter((k) => !vistas.has(chave(k))).sort((a, b) => longe(a) - longe(b))[0];
+  if (!t) return null;
+  vistas.add(chave(t));
+  const [[ax, az], [bx, bz]] = t.margens, l = Math.hypot(bx - ax, bz - az), olhar = [(bx - ax) / l, (bz - az) / l] as const;
+  return { x: ax, z: az, olhar, pedras: t.pedras.length };
 }

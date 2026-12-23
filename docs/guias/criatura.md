@@ -189,7 +189,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
 ## Contato e pulo automático (R7)
 
-Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`
+Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`, `sim/travessia.ts`
 
 Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados pela escala da fase, então a bola de pelo pula metade do que o adulto pula. Os do contorno e da ponte valem em metros para todos.
 
@@ -214,10 +214,14 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Na batida,** ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la.
 - **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas). Se o traço corre junto dele, ela sobe com um pulinho, anda no topo sem contar a água e desce na ponta ou onde o traço sai. O traço que só cruza segue a tabela. Tronco em terra firme não vira ponte.
 - **Em cima da ponte**, o puxão para o meio do tronco é de meio passo por passo, no máximo: nunca desfaz o andar.
+- **Travessia de pedras** ([o dado](agua.md#margem-na-montanha)): ponte de apoios soltos, com a mesma regra de aderir. Entra-se pelas margens, com PULO AUTO ligado e sede para pular (gasta um pulo só). Ela salta de apoio em apoio no alcance do bote da fase: o adulto, do meio da pedra; a bola de pelo, da beira.
+- **De pé na pedra:** o traço que acaba no rio a deixa na pedra mais perto, e ali ela não passeia; o que sai para o lado a leva para a água. O bote também pousa na pedra. Fora da travessia, a pedra barra como as outras.
+- **Golpe na travessia:** a derruba na água, para o lado em que bateu (`ponte:cai`); ela segue a nado e só volta às pedras depois de sair em terra. O caçador a alcança ali, ao contrário do tronco.
 - **Batida** num bicho: uma por traço, mesmo que ele ande e o dedo continue na tela.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts` e `saida_rota.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE**, **LEVAR À PONTE** e **LEVAR A UMA TRAVESSIA DE PEDRAS**.
+Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts` e `pt1_travessia.test.ts`.
 
 **Armadilhas:**
 

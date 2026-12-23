@@ -249,7 +249,7 @@ A espuma é a do desenho **ANTIGO**, mais branca. Aprovada pelo operador.
 Arquivos: `sim/agua_esteira.ts`, `agua_contorno_linha.ts`, `sim/altura_corpo.ts`
 
 - **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista. O tempo é o do passo da física (`tempoDoPasso`), igual a 60, 90 ou 120 Hz.
-- **Altura dela:** na troca de apoio (chão, tronco-ponte, lâmina com a habilidade ÁGUA) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
+- **Altura dela:** na troca de apoio (chão, tronco-ponte, pedra de travessia, lâmina com a habilidade ÁGUA) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
 - **Obstáculo:** no padrão, pedra e tronco são um círculo do tamanho da pegada, com espuma de contato, anéis e, no rio, rastro a jusante. A pedra submersa também marca; a de escombro de cratera não conta (desenhava círculos parados).
 - A cápsula cortada na linha d'água (`secaoDoItem`) só é desenhada com o CONTORNO ou os [retoques](#retoques-da-água) da espuma e do V ligados; sem eles, serve aos botões. `fervuraSubmersa` não tem desenho.
 - **Quantos aparecem:** `fluidezAgua` em `qualidade.ts`. Com menos epicentros, o perfil encurta a cauda em vez de pontilhar. Na BAIXA não há obstáculo.
@@ -328,7 +328,8 @@ Só com **MONTANHA** ligada. `margemDaMontanha` diz, em cada ponto, quanto ele �
 
 - **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa, e não fazem espuma. As pedras comuns da beira não nascem ali, fora o anel da nascente; a moita da beira também não.
 - **Rochas no meio da água:** ocasionais, mais comuns na corrente. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
-- **Travessias** (`travessiasDaMontanha`): de 2 a 5 pedras de topo chato em linha, com vãos de até `VAO_PASSO`, que qualquer fase pula. O dado traz as pedras em ordem e as duas margens; ela ainda não fica em pé nelas.
+- **Travessias** (`travessiasDaMontanha`): de 2 a 5 pedras de topo chato em linha, com vãos de até `VAO_PASSO`, que qualquer fase pula.
+  O dado traz as pedras em ordem e as duas margens, e nenhuma outra pedra que barre nasce perto delas. O corpo o recebe com os colisores do chunk (`colisoresDasTravessias`) e pula de uma a outra ([contato](criatura.md#contato-e-pulo-automático-r7)).
 
 **Conferir:** ⚙ › TELEPORTE › **MONTANHA**, até MARGEM DE PEDRA, ENTRADA SUAVE, MARGEM COMUM e TRAVESSIA.
 

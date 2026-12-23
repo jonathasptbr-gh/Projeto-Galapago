@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Em andamento (6):** MA3, MA3b, CB6 (B81, B83, bichos e B89), RT2 (limpeza dos botões velhos de ⚙), RT6 e R43. **Na fila de publicação:** RT7, RT5 e RT4 (B87).
-- **Aprovados, na ordem das vagas:** PT1 (depois da MA3 e do CB6), RT8 (depois da MA3), MA4, DS11, AC9b. Até as 7h de 2026-12-23 a gerência segue as próprias recomendações (operador); sem mais o que fazer, revisão geral das últimas horas. As 13 decisões da caça: aprovadas como recomendadas.
+- **Aprovados, na ordem das vagas:** RT8 (depois da MA3), MA4, DS11, AC9b. Até as 7h de 2026-12-23 a gerência segue as próprias recomendações (operador); sem mais o que fazer, revisão geral das últimas horas. As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
 
@@ -93,7 +93,6 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
 | MA3b | **Chão de pedras com volume** (operador, 2026-12-22) | cartões de pedra e cascalho sobre o chão sem grama, com rastro, pedra empurrada e pequeno deslizamento ao subir. Só desenho: pode andar ao lado do RT8 |
-| PT1 | **Travessia por pedras** (operador, 2026-12-22) | caminho que cruza o rio por rochas em linha: ela pula de uma a outra sozinha, guiada como no tronco-ponte, em qualquer fase; golpe no meio a derruba na água. Depois do CB6 e do dado da travessia na MA3 |
 | MA4 | **Formações e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; tom da altitude, silhueta do lobo e caçadores que respeitem o paredão (hoje andam por ele). Depois do RT8 |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera a MA4 e o E6 |
 

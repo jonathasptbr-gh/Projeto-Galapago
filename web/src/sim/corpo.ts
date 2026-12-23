@@ -74,6 +74,7 @@ import {
   tNoEixo,
 } from './contato';
 import { ALCANCE_SAIDA, acharSaida } from './saida_rota';
+import { ENTRADA_M, PARTIDA_M, type Rumo, SAIDA_MARGEM_M, aoLongo, apoio, apoios, eMargem, pedraEm, pisa, pontoNaAgua, pousoNoApoio, rumoNaTravessia } from './travessia';
 
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
 const PASSO_TERRENO = 4;
@@ -81,6 +82,10 @@ const PASSO_TERRENO = 4;
 const SALTO_VISTA_PX = 32;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
+/** PT1: a altura do salto entre pedras (fração da do pulo dela), a da queda na água (px) e quanto (s) a queda dura. */
+const ALTURA_PEDRA = 0.6;
+const ALTURA_QUEDA_PX = 5;
+const QUEDA_S = 0.25;
 /** A resposta de `tracar` ao dedo parado no fim do traço que ela já andou. */
 export const TRACO_JA_ANDADO = 'ok: traço já andado';
 /** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
@@ -508,6 +513,10 @@ export class Corpo {
   _naPonte: Colisor | null = null;
   /** B44b: a ponte de que ela acabou de descer (só volta a subir depois de se afastar). */
   _ponteSaida: Colisor | null = null;
+  /** PT1: em cima de uma travessia (`_naPonte`), o apoio em que ela está (`sim/travessia`). */
+  _apoioPedra = 0;
+  /** PT1: o bote em curso é o salto da travessia: para que apoio (−1: para a água). */
+  _saltoPedra: number | null = null;
   /** B44b: o traço adere a cada ponte perto? (por quadro) */
   _adereCache = new Map<Colisor, boolean>();
   /** CAUDA do sprint (v0.11.4): ao soltar, o embalo cai aos poucos. */
@@ -778,6 +787,7 @@ export class Corpo {
       ...c,
       a: v2(c.a.x - dxPx, c.a.y - dzPx),
       b: v2(c.b.x - dxPx, c.b.y - dzPx),
+      ...(c.passos ? { passos: c.passos.map((p) => v2(p.x - dxPx, p.y - dzPx)) } : {}),
     }));
   }
 
@@ -796,6 +806,12 @@ export class Corpo {
   /** A criatura está atordoada (não obedece comando e não anda)? */
   atordoado(): boolean {
     return this.atordoadoT > 0;
+  }
+
+  /** PT1: o salto de uma pedra da travessia em curso: de onde, até onde (px) e a fração andada; o corpo vai de um apoio ao outro. */
+  saltoDePedra(): { de: Vec2; ate: Vec2; u: number } | null {
+    if (!this._bote || this._saltoPedra === null) return null;
+    return { de: this._boteDe, ate: this._boteAte, u: clamp(1 - this._puloT / Math.max(this._puloDur, 0.001), 0, 1) };
   }
 
   /** Está no SPRINT do segurar (correndo)? Só leitura. */
@@ -834,6 +850,7 @@ export class Corpo {
     this._sprint = false;
     this._sprintCaudaT = 0;
     this.eventos.push('levou:golpe');
+    this._cairDaPedra(d, Math.max(forcaPx, 0));
     return true;
   }
 
@@ -1390,6 +1407,7 @@ export class Corpo {
     this._puloAltura = (d.altura ?? 26) * this.fatorPulo;
     this._puloDecolagem = { ...this.pos };
     this._bote = false;
+    this._saltoPedra = null;
     this.eventos.push('pulo:on');
     if (bote && d.bote) this._armarBote(d, alvos);
   }
@@ -1413,6 +1431,7 @@ export class Corpo {
     if (length(dir) < 0.01) dir = this.olhar;
     const marcado = this.marcaId ? porId(alvos, this.marcaId) : null;
     const comprimento = this.comprimentoBote();
+    if (this._naPonte?.passos) this._naPonte = null;
     // B36: andando pela rota, o bote mira o ponto do CAMINHO no fim do
     // alcance, contado ao longo da rota a partir de onde ela está (atalho em
     // linha reta, mesmo com curvas); o caminho acabando antes, o fim dele.
@@ -1474,10 +1493,14 @@ export class Corpo {
    */
   _pousarBote(mundo: Mundo, alvos: Alvo[]): void {
     this._bote = false;
+    if (this._saltoPedra !== null) {
+      this._pousarNaPedra(mundo.celulaPx);
+      return;
+    }
     const real = this._mundoReal ?? mundo, lim = this.limitesContato();
-    // dentro do tronco de árvore ou da pedra alta (o tronco-ponte é chão: ela pousa em cima)
+    // dentro do tronco de árvore ou da pedra alta (o tronco-ponte e a pedra da travessia são chão: ela pousa em cima)
     const cabe = (p: Vec2): boolean =>
-      mundo.andavel(mundo.celulaDe(p), SUPERFICIE) &&
+      !!this._pedraSob(p) || mundo.andavel(mundo.celulaDe(p), SUPERFICIE) &&
       !colisoresDe(real).perto(p, p, 2 * mundo.celulaPx).some((c) => {
         const r = c.ponte ? 0 : this._raioContato(real, c, lim, true);
         return r > 0 && distanciaAoEixo(p, c) < r;
@@ -1493,6 +1516,7 @@ export class Corpo {
       }
       this.pos = ok;
     }
+    this._subirNaPedra(this._pedraSob(this.pos));
     // B36: caiu no ponto do caminho que mirou — a rota segue dali (o arco
     // salta junto; recuado pelo relevo, a projeção de sempre o alcança).
     if (this._boteRotaS >= 0 && this._boteRota === this.rota && this.emRota() && distance(this.pos, this._boteAte) < 6) {
@@ -1732,7 +1756,7 @@ export class Corpo {
     this._mundoReal = mundo;
     this._adereCache.clear();
     this._religarColisores(colisoresDe(mundo));
-    if (this._naPonte && distanciaAoEixo(this.pos, this._naPonte) > this._naPonte.raio + (this.limitesContato().raioCorpo + 0.1) * mundo.celulaPx) {
+    if (this._naPonte && distanciaAoEixo(this.pos, this._naPonte) > this._naPonte.raio + (this._naPonte.passos ? ENTRADA_M : this.limitesContato().raioCorpo + 0.1) * mundo.celulaPx) {
       this._naPonte = null;
     }
     if (this._mc && this._mc.base === mundo && this._mc.objetos === mundo.objetos) return this._mc.m;
@@ -1783,6 +1807,7 @@ export class Corpo {
       return c.raio + (corpo + (semFolga ? 0 : lim.folgaArvore)) * px;
     }
     if (c.altura <= lim.passaPorCima) return 0;
+    if (c.passo && this._pedraDoCaminho(mundo, c)) return 0;
     // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
     if (c.ponte && this._podePonte(c, px)) return 0;
     return c.raio + lim.raioCorpo * px;
@@ -1790,9 +1815,13 @@ export class Corpo {
 
   // ------------------------------------------------------------ B44b: ponte
 
-  /** O traço (rota) adere ao tronco-ponte `c`? (`aderePonte`, guardado por quadro). */
+  /** Ela anda, acabou de andar ou vai andar no tronco-ponte `c`? */
   _podePonte(c: Colisor, px: number): boolean {
-    if (c === this._naPonte || c === this._ponteSaida) return true;
+    return c === this._naPonte || c === this._ponteSaida || this._adere(c, px);
+  }
+
+  /** O traço (rota) adere à ponte `c`? (`aderePonte`, guardado por quadro). */
+  _adere(c: Colisor, px: number): boolean {
     if (!this.emRota()) return false;
     const guardado = this._adereCache.get(c);
     if (guardado !== undefined) return guardado;
@@ -1886,6 +1915,172 @@ export class Corpo {
       return this._centrarNaPonte(novo, k, passo);
     }
     return novo;
+  }
+
+  // ------------------------------------------------------------ PT1: travessia de pedras
+
+  /** A travessia em cuja pedra o ponto está (com a pedra), ou `null`. */
+  _pedraSob(p: Vec2): { t: Colisor; k: number } | null {
+    for (const t of this._mundoReal ? colisoresDe(this._mundoReal).travessias : []) {
+      const k = t.ponte ? pedraEm(p, t) : 0;
+      if (k > 0) return { t, k };
+    }
+    return null;
+  }
+
+  _subirNaPedra(onde: { t: Colisor; k: number } | null): void {
+    if (!onde) return;
+    this._naPonte = onde.t;
+    this._apoioPedra = onde.k;
+    this._ponteSaida = null;
+  }
+
+  /** Na margem de um dos lados, antes da água? A que caiu na água só volta às pedras depois de sair em terra. */
+  _naEntrada(t: Colisor, px: number): boolean {
+    const s = aoLongo(this.pos, t), beira = t === this._ponteSaida ? 0 : SAIDA_MARGEM_M * px;
+    return s <= beira || distance(t.a, t.b) - s <= beira;
+  }
+
+  /** A pedra é da travessia em que ela está, ou da que o traço segue e ela ainda vai subir? */
+  _pedraDoCaminho(mundo: Mundo, c: Colisor): boolean {
+    const t = colisoresDe(mundo).travessias.find((k) => k.passos!.some((p) => distance(p, c.a) < 1));
+    if (!t?.ponte) return false;
+    return t === this._naPonte || (this._podeSaltar() && this._naEntrada(t, mundo.celulaPx) && this._adere(t, mundo.celulaPx));
+  }
+
+  /** O pulo automático está ligado e ela tem sede para pular? */
+  _podeSaltar(): boolean {
+    return this.puloAuto && !this.bloqueio.pular;
+  }
+
+  /** De pé no apoio `k`, o que a rota pede. A ida que ela faz sozinha quer chegar: larga a pedra mais cedo que o traço do jogador. */
+  _rumoNaTravessia(t: Colisor, k: number, px: number): Rumo {
+    const lateral = this._contato.ponte_dist_m * (this._rotaDoTraco && !eMargem(t, k) ? 2 : 1) * px;
+    return rumoNaTravessia(t, k, (s) => this._pontoEmRota(s), this.rotaT, this.totalRota, lateral, px);
+  }
+
+  /** Perto da margem de uma travessia que o traço segue: daqui em diante ela é guiada pelas pedras. */
+  _entrarTravessia(mundo: Mundo): boolean {
+    const px = mundo.celulaPx, lista = this._mundoReal ? colisoresDe(this._mundoReal).travessias : [];
+    if (!lista.length || this.noAr() || !this._podeSaltar()) return false;
+    for (const t of lista) for (const k of [0, apoios(t) - 1]) {
+      if (distance(this.pos, apoio(t, k)) > ENTRADA_M * px || !this._naEntrada(t, px) || !this._adere(t, px)) continue;
+      if (this._rumoNaTravessia(t, k, px).acao !== 'pula' || !mundo.caminhoLivre(this.pos, apoio(t, k), SUPERFICIE)) continue;
+      this._naPonte = t;
+      this._apoioPedra = k;
+      this._ponteSaida = null;
+      this.eventos.push('ponte:sobe', 'pulo:auto');
+      return true;
+    }
+    return false;
+  }
+
+  /** Larga a travessia; `caiu`: só volta a ela depois de sair em terra. */
+  _largarTravessia(caiu: boolean): void {
+    if (!this._naPonte) return;
+    this._ponteSaida = caiu ? this._naPonte : null;
+    this._naPonte = null;
+    this.eventos.push('ponte:desce');
+  }
+
+  /** O salto da travessia: um voo reto e certo até `ate`, para o apoio `para` (−1: a água). */
+  _saltarPedra(ate: Vec2, para: number, dur: number, altura: number): void {
+    this._bote = true;
+    this._boteMirado = true;
+    this._boteDe = { ...this.pos };
+    this._boteAte = ate;
+    this._boteRotaS = -1;
+    this._boteRota = null;
+    this._saltoPedra = para;
+    this._puloDur = this._puloT = dur;
+    this._puloAltura = altura;
+    this._puloDecolagem = { ...this.pos };
+    this._barrado = false;
+    const v = sub(ate, this.pos);
+    if (para >= 0 && length(v) > 0.5) this.olhar = this._dirSuave = this._olharSuave = normalized(v);
+  }
+
+  _pousarNaPedra(px: number): void {
+    const para = this._saltoPedra!, t = this._naPonte;
+    this._saltoPedra = null;
+    if (para < 0 || !t) return;
+    this._apoioPedra = para;
+    // o avanço no traço vem até onde ela pousou
+    let melhor = Infinity, s0 = this.rotaT;
+    for (let s = this.rotaT; s <= Math.min(this.totalRota, this.rotaT + 3 * px); s += 0.1 * px) {
+      const d = distance(this._pontoEmRota(s), this.pos);
+      if (d < melhor) [melhor, s0] = [d, s];
+    }
+    this.rotaT = s0;
+    if (eMargem(t, para)) this._largarTravessia(false);
+  }
+
+  /** O golpe no meio da travessia a derruba na água, para o lado em que bateu. */
+  _cairDaPedra(dir: Vec2, forcaPx: number): void {
+    const t = this._naPonte;
+    if (!t?.passos || (this._saltoPedra === null && eMargem(t, this._apoioPedra))) return;
+    this._largarTravessia(true);
+    this._empurraoExt = ZERO();
+    this._puloFilaT = 0;
+    this._saltarNaAgua(t, dir, forcaPx);
+    this.eventos.push('ponte:cai');
+  }
+
+  /** Da pedra para a água, no rumo `dir`. */
+  _saltarNaAgua(t: Colisor, dir: Vec2, forcaPx: number): void {
+    const m = this._mundoReal, corpoPx = (this.limitesContato().raioCorpo + 0.1) * (m?.celulaPx ?? 32);
+    this._saltarPedra(pontoNaAgua(this.pos, t, dir, corpoPx, forcaPx, (p) => !m?.agua || m.agua.lamina(p) !== null), -1, QUEDA_S, ALTURA_QUEDA_PX);
+  }
+
+  /**
+   * Um passo em cima da travessia: vai para o apoio que o traço pede e salta
+   * assim que o alcança (o adulto, do meio da pedra; a bola de pelo, da
+   * beira). O traço que acaba no rio a deixa de pé na pedra mais perto; o que
+   * sai para o lado a leva para a água.
+   */
+  _avancarTravessia(dt: number, mundo: Mundo, alvos: Alvo[]): Vec2 {
+    const t = this._naPonte!, k = this._apoioPedra, px = mundo.celulaPx, base = { ...this.pos };
+    if (this.noAr()) return base;
+    this._rampaT = Math.min(this._rampaT + dt, this._rampaS());
+    const passo = this.velocidadeBase() * this._fatorSprint() * this._fatorRampa() * dt;
+    const rumo = this._rumoNaTravessia(t, k, px);
+    const ate = (alvo: Vec2): Vec2 => add(base, mul(normalized(sub(alvo, base)), Math.min(passo, distance(alvo, base))));
+    const andar = (novo: Vec2): Vec2 => {
+      this._barrado = false;
+      this._virarPara(sub(novo, base), dt);
+      this._atualizarTracoT(dt, novo);
+      return novo;
+    };
+    if (rumo.acao === 'pula') {
+      if (eMargem(t, k) && distance(base, apoio(t, k)) > PARTIDA_M * px) return andar(ate(apoio(t, k)));
+      const pouso = pousoNoApoio(base, t, rumo.para, this.comprimentoBote() * 0.9, px), meta = apoio(t, rumo.para), novo = ate(meta);
+      if (!pouso && pisa(novo, t, k, px)) return andar(novo);
+      // esperando o fôlego do pulo, ela segue até a beira
+      if ((this._recargas['pular'] ?? 0) > 0) return pisa(novo, t, k, px) ? andar(novo) : base;
+      this.rotaT = Math.max(this.rotaT, rumo.s);
+      this.eventos.push('pulo:on', 'pulo:pedra');
+      this._saltarPedra(pouso ?? { ...meta }, rumo.para, Math.max(fasesDe(this.defs.pular, [0.06, 0.42, 0.06])[1], 0.1), (this.defs.pular?.altura ?? 26) * this.fatorPulo * ALTURA_PEDRA);
+      return base;
+    }
+    if (eMargem(t, k)) {
+      this._largarTravessia(false);
+      return base;
+    }
+    if (rumo.acao === 'sai') {
+      if ((this._recargas['pular'] ?? 0) > 0) return base;
+      const dir = sub(this._pontoEmRota(rumo.s), base);
+      this.rotaT = Math.max(this.rotaT, rumo.s);
+      this._largarTravessia(true);
+      this.eventos.push('pulo:on', 'pulo:ponte:desce');
+      this._saltarNaAgua(t, dir, 0);
+      return base;
+    }
+    // o traço acaba aqui: até o ponto dele, sem sair do topo
+    const c = apoio(t, k), v = sub(this.rota[this.rota.length - 1], c), novo = ate(add(c, mul(normalized(v), Math.min(length(v), t.raio * 0.5))));
+    if (distance(novo, base) > 0.5) return andar(novo);
+    this._terminarRota(alvos);
+    this._inerciaT = 0;
+    return base;
   }
 
   /** Corta o passo a→b no primeiro colisor em que ele entra. */
@@ -2057,6 +2252,9 @@ export class Corpo {
       else this._checarMarcas(alvos);
       return;
     }
+    // PT1: no teclado e atrás de um alvo não há travessia; parada numa pedra dela, ela espera o caminho
+    if (this._diretaAtiva || this._perseguindo) { if (this._naPonte?.passos) this._largarTravessia(false); }
+    else if (!this._naPonte && !this.noAr()) this._subirNaPedra(this._pedraSob(this.pos));
     if (this._diretaAtiva) this._avancarDireta(dt, mundo);
     else if (this.emRota()) this.pos = this._avancarRota(dt, mundo, alvos);
     else if (this.emInercia()) this._avancarInercia(dt, mundo);
@@ -2090,6 +2288,7 @@ export class Corpo {
    */
   _avancarRota(dt: number, mundo: Mundo, alvos: Alvo[]): Vec2 {
     if (this.rota.length === 0 || this.totalRota <= 0.001) return this._terminarRota(alvos);
+    if (this._naPonte?.passos || this._entrarTravessia(mundo)) return this._avancarTravessia(dt, mundo, alvos);
     const base = { ...this.pos };
     // RAMPA DE ACELERAÇÃO: o começo da caminhada NOVA é mais lento
     this._rampaT = Math.min(this._rampaT + dt, this._rampaS());
@@ -3175,6 +3374,11 @@ export class Corpo {
     // vaguear não é rota: a marcha volta à caminhada (a animação também).
     this.trote = false;
     this._autoT += dt;
+    // PT1: numa pedra no meio do rio ela não passeia: cairia na água
+    if (this._naPonte?.passos) {
+      this.autonomia = 'parado';
+      return;
+    }
     let base = { ...this.pos };
     if (this._autoEspera > 0) {
       this._autoEspera -= dt;
@@ -3294,7 +3498,7 @@ export class Corpo {
    * (mapas de teste antigos), nada muda.
    */
   _validarPouso(mundo: Mundo): void {
-    if (!mundo.relevo) return;
+    if (!mundo.relevo || this.saltoDePedra() || this._pedraSob(this.pos)) return;
     const de = this._puloDecolagem;
     const subida = mundo.apoioEm(this.pos) - mundo.apoioEm(de);
     if (!mundo.falesiaEm(this.pos) && subida <= REGRA_RELEVO.puloSobe + 1e-6 && !mundo.desceDemais(de, this.pos)) return;
