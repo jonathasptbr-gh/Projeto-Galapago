@@ -74,6 +74,7 @@ export function guardarPorLadrilho(
 }
 
 export const RESOLUCAO_RELEVO = cfg.resolucao;
+export const NIVEL_MAR_RELEVO = cfg.nivelMar;
 export const VERSAO_RELEVO = cfg.versao;
 
 /** O perfil do jogo: deslocamento da elevação e os nós da curva altura × elevação. */

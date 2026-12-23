@@ -12,11 +12,10 @@
  */
 import { alturaEm, chaoDaCelula, criarCampoNiveis, type CampoNiveis } from '../niveis';
 import { SEMENTE_MUNDO } from './campo';
-import cfg from '../../../../dados/relevo.json';
-import { RESOLUCAO_RELEVO, alturaProcedural } from './relevo';
+import { NIVEL_MAR_RELEVO, RESOLUCAO_RELEVO, alturaProcedural } from './relevo';
 
 /** Superfície do mar (y). */
-export const Y_MAR_JOGO = cfg.nivelMar; // do dado: `relevo` importa este módulo pela flora da montanha, e no Worker ainda não rodou
+export const Y_MAR_JOGO = NIVEL_MAR_RELEVO;
 
 /** Altura procedural do perfil do jogo num vértice da treliça (Float32, como no campo). */
 function amostraJogo(x: number, z: number, semente: number): number {
