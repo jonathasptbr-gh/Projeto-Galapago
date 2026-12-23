@@ -508,6 +508,8 @@ export interface OpcoesPlanoFlora {
    * nascem pedras pequenas de escombro (a terra vem dos pesos do chão).
    */
   crateras?: readonly EdicaoRelevo[];
+  /** Todas as crateras que `alturaChao` traz, também as de fora do chunk: a árvore caída deita no chão de antes delas. Ausente: `crateras`. */
+  craterasEmVolta?: readonly EdicaoRelevo[];
   /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
   margemViva?: boolean;
   /**
@@ -845,10 +847,10 @@ export function planejarFlora(
   const variantesPorEspecie = new Map<EspecieFlora, number[]>();
   for (const especie of ESPECIES) variantesPorEspecie.set(especie, variantesDaEspecie(asset, especie));
 
-  const crs = opcoes.crateras ?? [];
+  const crs = opcoes.crateras ?? [], crsEmVolta = opcoes.craterasEmVolta ?? crs;
   // O chão sem as crateras: o vão que uma delas abre sob a ponta de um tronco caído não o tira do lugar.
   const chaoEditado = opcoes.alturaChao;
-  const chaoDeAntes = chaoEditado && crs.length ? semCrateras(chaoEditado, crs) : chaoEditado;
+  const chaoDeAntes = chaoEditado && semCrateras(chaoEditado, crsEmVolta);
   // R6: beira de mata (árvore inclinada, raízes, troncos caídos na curva de fora).
   const beiraDeMata = opcoes.margemViva !== false && Number.isFinite(mapa.semente);
   const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, mapa.semente);
@@ -962,7 +964,7 @@ export function planejarFlora(
   const noParedao = (x: number, z: number): boolean => paredaoEm(x, z, mapa.semente, opcoes.alturaChao);
   const noChao: LugarDoChao = { semente: mapa.semente, pois: vegetacao.pois, crs, chaoDeAntes, noParedao };
   const naCova = ARVORE_CAIDA.nova && opcoes.alturaChao && asset.meshes[MALHA_RECENTE]
-    ? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, crs)).tira : null;
+    ? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, crsEmVolta)).tira : null;
   /** MA3: na montanha a moita pega onde há grama, e só de vez em quando na pedra. */
   const semSolo = (x: number, z: number, sorte: number): boolean => {
     if (!MONTANHA.ligada || !opcoes.alturaChao) return false;

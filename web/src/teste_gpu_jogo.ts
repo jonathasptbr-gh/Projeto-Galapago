@@ -537,7 +537,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
             if (c) {
               const casca = o as THREE.Mesh;
               const total = casca.geometry.index!.count;
-              const resto = Math.max(0, total - quadrosDaMataNoChunk(Number(c[1]), Number(c[2]), semente, craterasDoChunk(Number(c[1]), Number(c[2]), TAMANHO_CHUNK, ctx.edicoes?.() ?? [])) * 6);
+              const resto = Math.max(0, total - quadrosDaMataNoChunk(Number(c[1]), Number(c[2]), semente, craterasDoChunk(Number(c[1]), Number(c[2]), TAMANHO_CHUNK, ctx.edicoes?.() ?? []), casca.userData.moitasMata) * 6);
               cascas.push([casca, resto, casca.visible]);
             }
           }

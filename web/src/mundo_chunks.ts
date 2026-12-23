@@ -88,7 +88,7 @@ import {
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
-import { arbustosDoChunk, moitasDaBeira, plantasDeAbrigo, PASSO_SOMBRA_MOITA, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
+import { moitasDaBeira, plantasDeAbrigo, PASSO_SOMBRA_MOITA, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
 import { malhaSombraMoitas } from './mancha_contato_view';
 import { formasDeCaidas, type FormaCaida } from './sim/caidas';
 import { Superficie, type CopaCenario } from './sim/superficie';
@@ -108,12 +108,12 @@ import {
   type FloraChunk,
   type MargemChunk,
 } from './sim/mapa/preparo';
-import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
+import { arbustosForaDasCovas, gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import type { DadosChunks } from './prefetch_worker';
 import { pesoSoltoDoChunk, regiaoDoChunk, relevoDoChunkComRegiao } from './sim/mapa/margem_chunk';
-import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
+import { chaoDoChunk as chaoComSelos, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
   crateras,
@@ -1582,8 +1582,13 @@ export async function construirCenaJanela(
     const floraDaGrama = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, vegetacaoJanela), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO };
     // A altura de POIs e flora sai do relevo DO CHUNK (o mesmo em qualquer
     // janela); antes do terreno montado, do campo da janela.
-    const chaoDoChunk = (x: number, z: number): number =>
-      alturaChao(relevoChunk?.campo ?? mapaJanela.relevo, x, z, mapaJanela.semente);
+    // Com os selos também fora do campo do chunk, como no Worker (`preparo`).
+    let chaoDele: { de: ChunkRelevo; em: (x: number, z: number) => number } | null = null;
+    const chaoDoChunk = (x: number, z: number): number => {
+      if (!relevoChunk) return alturaChao(mapaJanela.relevo, x, z, mapaJanela.semente);
+      if (chaoDele?.de !== relevoChunk) chaoDele = { de: relevoChunk, em: chaoComSelos(relevoChunk) };
+      return chaoDele.em(x, z);
+    };
     /**
      * L4: a partir de qual selo os dados do Worker podem estar velhos: os que
      * ele viu (`baseSelos`) e os que o campo da janela já tem (o relevo do
@@ -1714,6 +1719,7 @@ export async function construirCenaJanela(
             alturaChao: chaoDoChunk,
             // T6: o fundo das crateras fica sem planta e com escombros.
             crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos),
+            craterasEmVolta: crateras(((relevoChunk?.campo ?? mapaJanela.relevo) as CampoEditavel | undefined)?.selos ?? []),
           });
           // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
           obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
@@ -1722,7 +1728,7 @@ export async function construirCenaJanela(
           caidas = formasDeCaidas(flora.plano.itens);
           // R14: o abrigo das plantas, como o worker faria (R14c: sem mancha).
           // R14b: e as moitas da beira (cartões da grama).
-          const arbustos = arbustosDoChunk(cx, cz, mapaJanela.semente, craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos));
+          const arbustos = arbustosForaDasCovas(cx, cz, mapaJanela.semente, craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos), mapaJanela.relevo, floraDaGrama, memo);
           abrigos = [...plantasDeAbrigo(flora.plano.itens), ...moitasDaBeira(arbustos)];
           sombraMoitas = malhaSombraMoitas(sombraDasMoitas(arbustos, chaoDoChunk));
         }
@@ -1730,6 +1736,8 @@ export async function construirCenaJanela(
         marcarEsmaecivel(flora.grupo);
         grupoChunk.add(flora.grupo);
         if (sombraMoitas) {
+          // As da mata que ficaram, para o TESTE DE GPU saber quanto da malha é delas.
+          sombraMoitas.userData.moitasMata = abrigos.filter((a) => a.mata);
           marcarEsmaecivel(sombraMoitas);
           grupoChunk.add(sombraMoitas);
         }

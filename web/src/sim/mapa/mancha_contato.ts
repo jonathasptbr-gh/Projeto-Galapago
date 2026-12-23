@@ -266,6 +266,11 @@ export function arbustosDoChunk(cx: number, cz: number, semente: number, cratera
 }
 
 /** FL1c: quantos quadriláteros da sombra são das moitas da mata (os últimos de `sombraDasMoitas`). */
-export function quadrosDaMataNoChunk(cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[] = []): number {
-  return quadrosDosCartoes(cartoesDaBeira(arbustosDoChunk(cx, cz, semente, crateras).filter((p) => p.mata)));
+export function quadrosDaMataNoChunk(
+  cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[] = [],
+  /** As que ficaram depois das covas (`grama_chunk.arbustosForaDasCovas`); ausente, todas. */
+  ficaram?: readonly { x: number; z: number }[],
+): number {
+  const fica = (p: PlantaBeira): boolean => !ficaram || ficaram.some((q) => q.x === p.x && q.z === p.z);
+  return quadrosDosCartoes(cartoesDaBeira(arbustosDoChunk(cx, cz, semente, crateras).filter((p) => p.mata && fica(p))));
 }
