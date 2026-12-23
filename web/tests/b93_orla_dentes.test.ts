@@ -4,7 +4,9 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { CANAIS_VIVA, margemETetoDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { margemVivaDoRelevo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { FIM_DA_BEIRA, RUIDO_DO_FIM } from '../src/terreno_relevo_view';
+import * as THREE from 'three';
+import { comBiomasRelevo, FIM_DA_BEIRA, RUIDO_DO_FIM } from '../src/terreno_relevo_view';
+import { compilar } from './apoio/shader';
 
 /**
  * B93: a terra encharcada da orla acabava em dentes retos de triângulo. A cor
@@ -60,5 +62,26 @@ describe('B93: a orla não acaba em dentes', () => {
     expect(FIM_DA_BEIRA[1] + RUIDO_DO_FIM / 2).toBeLessThan(MARGEM_MAX);
     // E começa inteira: até o meio da faixa a beira é a de sempre.
     expect(FIM_DA_BEIRA[0] - RUIDO_DO_FIM / 2).toBeGreaterThan(MARGEM_MAX * 0.45);
+  });
+
+  it('o chão desenhado usa esse fim: o peso da beira cai a zero antes do corte', () => {
+    const mat = new THREE.MeshLambertMaterial();
+    comBiomasRelevo(mat);
+    const conta = /float naBeira = ([^;]+);/.exec(compilar(mat).fragmentShader)?.[1];
+    expect(conta).toBeDefined();
+    const step = (b: number, x: number): number => (x < b ? 0 : 1);
+    const smoothstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const peso = new Function('step', 'smoothstep', 'vBeiraAgua', 'distTerra', 'rb2', `return ${conta};`) as (...a: unknown[]) => number;
+    for (const rb2 of [0, 0.5, 1]) {
+      let antes = 1;
+      for (let d = 0; d < MARGEM_MAX; d += 0.02) {
+        const p = peso(step, smoothstep, 1 - d / MARGEM_MAX, d, rb2);
+        if (d < 0.9) expect(p).toBe(1);
+        if (d > MARGEM_MAX - 0.05) expect(p).toBe(0);
+        // Sem degrau: nunca muda muito em 2 cm.
+        expect(Math.abs(p - antes)).toBeLessThan(0.08);
+        antes = p;
+      }
+    }
   });
 });
