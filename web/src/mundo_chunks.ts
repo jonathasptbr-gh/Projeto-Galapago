@@ -148,6 +148,7 @@ import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './s
 import { invalidarSombra } from './sombra_cache';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
+import { MONTANHA } from './sim/mapa/montanha';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
 
@@ -2443,6 +2444,11 @@ export async function construirCenaJanela(
         alvo.add(casca);
         soltar.push(() => casca.geometry.dispose());
       }
+    }
+    if (MONTANHA.ligada) {
+      const pedras = sistemaGrama.pedrasDeAquecer();
+      grupo.add(pedras.grupo);
+      soltar.push(pedras.soltar);
     }
     conteudo.add(grupo);
     esmaecer.entrar([vestido, chunksGrupo], performance.now());

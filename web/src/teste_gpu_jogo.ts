@@ -594,6 +594,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: semBlocos(() => esconder(cena, (o) => o.name.startsWith('flora:') && o.userData.tipo === 'tronco')),
     },
     {
+      // MA3b: os cartões e as pedras soltas do chão da montanha (cor e sombra); longe dela, nada.
+      id: 'chao-pedras',
+      rotulo: 'chão de pedras da montanha (MA3b)',
+      aplicar: () => esconderCategoria(cena, 'chao-pedras'),
+    },
+    {
       id: 'agua',
       rotulo: 'água (lagos, rios e poças)',
       aplicar: () => esconderCategoria(cena, 'agua'),

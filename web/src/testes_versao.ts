@@ -6,6 +6,8 @@ import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { MONTANHA } from './sim/mapa/montanha';
+import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
+import { mostrarChaoPedras } from './chao_pedras_view';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
 import { TREMOR } from './controls';
@@ -200,6 +202,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
     ler: () => MONTANHA.ligada, escrever: (_a, on) => { MONTANHA.ligada = on; },
     recarrega: true,
+  },
+  {
+    // MA3b: a pedra solta do chão sem gramado; só aparece com a MONTANHA ligada. Troca ao vivo.
+    botao: 'testeChaoPedras', nome: 'CHÃO DE PEDRAS', param: 'chaoPedras', chave: 'galapago-teste-chao-pedras-ma3b',
+    ler: () => CHAO_PEDRAS.ligado, escrever: (_a, on) => mostrarChaoPedras(on),
   },
   {
     // R30: a água pela força dela e os bichos que há em volta, ou o ambiente de antes; troca ao vivo.

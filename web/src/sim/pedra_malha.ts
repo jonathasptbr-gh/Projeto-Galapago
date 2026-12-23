@@ -28,10 +28,10 @@ const COR_PE = '#5a4a37';
 const ALTO_PE = 1.1;
 
 /** Um semiespaço: `n · p ≤ d`. */
-interface Plano { n: V3; d: number }
+export interface Plano { n: V3; d: number }
 
 /** O poliedro da interseção dos planos, em triângulos: cada face é um leque. */
-function poliedro(planos: readonly Plano[], tri: (a: V3, b: V3, c: V3, n: V3) => void): void {
+export function poliedro(planos: readonly Plano[], tri: (a: V3, b: V3, c: V3, n: V3) => void): void {
   for (let i = 0; i < planos.length; i++) {
     const { n, d } = planos[i];
     // Um quadrado grande no plano da face, cortado por todos os outros.
@@ -54,7 +54,7 @@ function poliedro(planos: readonly Plano[], tri: (a: V3, b: V3, c: V3, n: V3) =>
 }
 
 /** Direções espalhadas por igual na esfera (espiral áurea), com um tremor. */
-function direcoes(n: number, treme: number, r: () => number): V3[] {
+export function direcoes(n: number, treme: number, r: () => number): V3[] {
   return Array.from({ length: n }, (_, i): V3 => {
     const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.399963, l = Math.sqrt(1 - y * y);
     return unit([Math.cos(a) * l + (r() - 0.5) * treme, y + (r() - 0.5) * treme, Math.sin(a) * l + (r() - 0.5) * treme]);
