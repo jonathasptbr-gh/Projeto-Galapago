@@ -4,7 +4,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prontos, na fila de publicação, nesta ordem:** CP1 (câmera próxima, em opção), fixar contraste e água, e o mundo fixo (montanha, relevo e margens). **Em andamento:** folhas no chão, LC8+LC10, LC2, RT8b (barrancos com volume), CB7, neve no cume e lajes.
+- **Prioridade:** renovar o TESTE DE DESEMPENHO (DP1), que mede a meta de folga nos piores lugares; passa na frente da fila quando ficar pronto.
+- **Fila de publicação, nesta ordem:** vento do pulo, travadas da corrida e do teleporte (DO1), neve no cume e lajes; orla sem dentes (B93); LC8+LC10 e LC2.
+- **Em andamento:** barrancos com volume (RT8b), topo das cachoeiras (MA4), custo da sombra (DO1). **Depois:** rochas novas na água e caminho de pedras desalinhado (PT1b).
 - **Aprovado, depois da fila:** AC9b (mexe em todo desenho de instância). As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **8 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
@@ -16,7 +18,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 5. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL, CÂMERA PRÓXIMA (CP1) e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
-6. **VITÓRIA-RÉGIA REAGE:** o operador recusou o movimento (2026-12-23); fica desligada até o movimento ser refeito ([guia](guias/agua.md#retoques-da-água)).
+6. **VITÓRIA-RÉGIA REAGE:** o movimento recusado (2026-12-23) foi refeito; desligada até o operador julgar ([guia](guias/agua.md#retoques-da-água)).
 
 ## Bugs
 
