@@ -1,44 +1,62 @@
 /**
- * AC21 — MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio e quem roda
- * o roteiro de `sim/mapa_testes.ts` no jogo.
+ * MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio e quem roda o roteiro de
+ * `sim/mapa_testes.ts` no jogo.
  *
- * Entrar: o botão grava o save do jogador como sempre (vida e edições), guarda
- * na aba (`sessionStorage`) o endereço de volta e recarrega com `?ensaio=1`.
- * No ensaio o boot usa a semente do `mapa_testes.json`, não lê a vida nem as
- * edições guardadas e o armazenamento não grava nada (o `?ensaio=1` em `armazenamento.ts`): o
- * save do jogador não é tocado. No fim (ou CANCELAR, ou o app para o fundo) o
- * resultado vai para a aba e o jogo recarrega o endereço de volta, que abre o
- * save dele; ali o resultado aparece em MEDIÇÃO E TESTES (COPIAR RESULTADO) e
- * entra em `mapa_testes` no COPIAR REGISTRO.
+ * Entrar: o botão grava o save do jogador como sempre (vida e edições), guarda na aba
+ * (`sessionStorage`) o endereço de volta e recarrega com `?ensaio=1`. No ensaio o boot usa a
+ * semente do `mapa_testes.json`, não lê a vida nem as edições guardadas e o armazenamento não
+ * grava nada (o `?ensaio=1` em `armazenamento.ts`): o save do jogador não é tocado. No fim (ou
+ * CANCELAR, ou o app para o fundo) o resultado vai para a aba e o jogo recarrega o endereço de
+ * volta, que abre o save dele com a tela do resultado (`resultado_mapa_testes.ts`).
  *
- * Medida: o intervalo entre quadros (o quadro inteiro, como o registro) e,
- * onde houver `EXT_disjoint_timer_query`, a soma dos passes da GPU. Os quadros
- * do aquecimento (troca de clima, teleporte, programas compilando) ficam fora.
- * As etapas são as do TESTE DE GPU de hoje (`etapasDoJogo`): etapa nova que
- * entrar lá (AC20) entra aqui sem mudança.
+ * Medida: o intervalo entre quadros (o quadro inteiro, como o registro) e, onde houver
+ * `EXT_disjoint_timer_query`, a soma dos passes da GPU. A chegada (teleporte, janela,
+ * programas) e o aquecimento ficam fora. Cada estação confere antes de medir que ela está no
+ * lugar e que o quadro desenha o que se espera (`cenaErrada`).
  */
 import cfgJson from '../../dados/mapa_testes.json';
 import { armazenamentoDaAba as aba } from './armazenamento';
 import {
   FaseParada,
-  maisPesada,
+  QUADROS_GPU,
+  cenaErrada,
+  doPiorAoMelhor,
+  duracaoPrevista,
+  engasgosDaCorrida,
+  fpsDe,
+  maisCaras,
   montarRoteiro,
+  quedaPorCalor,
   r1,
   resumirMapa,
   validarConfig,
+  type CenaEnsaio,
   type ConfigMapaTestes,
-  type ModoTrecho,
+  type CustoCena,
+  type EtapaMedida,
+  type LugarEnsaio,
   type PassoMapa,
+  type QuadroCorrida,
   type ResumoMapa,
+  type Versao,
 } from './sim/mapa_testes';
+import { META_COMUM, META_PIOR, corDaMeta, potencialDe, type Potencial } from './sim/potencial';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
+import { TESTES_LIGA_DESLIGA } from './testes_versao';
 
 export const CONFIG_MAPA = cfgJson as unknown as ConfigMapaTestes;
 
-/** Plano da ida (endereço de volta e roteiro), na aba. */
+/** Leitor das preferências do ensaio: as `opcoes` do JSON ligadas; nada do jogador. */
+export function opcaoDoEnsaio(chave: string): string | null {
+  return TESTES_LIGA_DESLIGA.some((t) => t.chave === chave && CONFIG_MAPA.opcoes.includes(t.param)) ? '1' : null;
+}
+
+/** Plano da ida (endereço de volta e versão do roteiro), na aba. */
 const CHAVE_PLANO = 'galapago-mapa-testes-plano';
 /** O último resultado, na aba (sobrevive à recarga da volta). */
 const CHAVE_RESULTADO = 'galapago-mapa-testes-resultado';
+/** Marca de resultado ainda não mostrado. */
+const CHAVE_VOLTOU = 'galapago-mapa-testes-voltou';
 
 /** A página é o mundo de ensaio (`?ensaio=1`)? */
 export function modoEnsaio(search = location.search): boolean {
@@ -47,7 +65,7 @@ export function modoEnsaio(search = location.search): boolean {
 
 interface Plano {
   volta: string;
-  curto: boolean;
+  versao: Versao;
 }
 
 function lerPlano(): Plano | null {
@@ -70,15 +88,16 @@ export function urlDoEnsaio(href: string): string {
 }
 
 /** Guarda na aba o endereço de agora, a que `voltarDoEnsaio` volta. */
-export function guardarVolta(curto = false): void {
-  aba()?.setItem(CHAVE_PLANO, JSON.stringify({ volta: location.href, curto } satisfies Plano));
+export function guardarVolta(versao: Versao = 'completo'): void {
+  aba()?.setItem(CHAVE_PLANO, JSON.stringify({ volta: location.href, versao } satisfies Plano));
 }
 
 /** Botão: grava o save (`gravarSave`), guarda o plano e vai ao ensaio. */
-export function irAoEnsaio(gravarSave: () => void, curto = false): void {
+export function irAoEnsaio(gravarSave: () => void, versao: Versao): void {
   gravarSave();
-  guardarVolta(curto);
+  // O resultado velho sai antes: com a aba cheia, o plano não caberia.
   aba()?.removeItem(CHAVE_RESULTADO);
+  guardarVolta(versao);
   location.assign(urlDoEnsaio(location.href));
 }
 
@@ -89,10 +108,32 @@ export function voltarDoEnsaio(): void {
   location.replace(volta);
 }
 
+/** Guarda o resultado na aba; se não couber, sem o registro do jogo. */
+function guardarResultado(r: { mapa_testes: Record<string, unknown> }): void {
+  for (const m of [r.mapa_testes, { ...r.mapa_testes, registro: null }]) {
+    try {
+      aba()?.setItem(CHAVE_RESULTADO, JSON.stringify({ mapa_testes: m }));
+      aba()?.setItem(CHAVE_VOLTOU, '1');
+      return;
+    } catch (e) {
+      console.error('MAPA DE TESTES: não coube na aba', e);
+    }
+  }
+}
+
+/** Uma vez, na página que abre depois do ensaio: há resultado novo a mostrar. */
+export function voltouDoEnsaio(): boolean {
+  const novo = aba()?.getItem(CHAVE_VOLTOU) === '1';
+  aba()?.removeItem(CHAVE_VOLTOU);
+  return novo;
+}
+
 /** O resultado guardado na aba (o jogo normal mostra e põe no registro). */
-export function resultadoGuardado(): Record<string, unknown> | null {
+export function resultadoGuardado(): { mapa_testes: ResultadoMapa } | null {
   try {
-    return JSON.parse(aba()?.getItem(CHAVE_RESULTADO) ?? 'null') as Record<string, unknown> | null;
+    const r = JSON.parse(aba()?.getItem(CHAVE_RESULTADO) ?? 'null') as { mapa_testes: ResultadoMapa } | null;
+    // De outra versão do jogo, na mesma aba, a tela não o sabe ler.
+    return r?.mapa_testes.formato === CONFIG_MAPA.formato ? r : null;
   } catch {
     return null;
   }
@@ -102,93 +143,125 @@ export function resultadoGuardado(): Record<string, unknown> | null {
 export interface ContextoMapa {
   /** Corpo, mundo e relógio prontos. */
   pronto(): boolean;
-  /** Janela sem troca nem preparo pendente. */
+  /** Ela no miolo de uma janela inteira montada, sem troca nem preparo pendente. */
   janelaPronta(): boolean;
   /** Todos os programas compilados (AC17). */
   programasProntos(): boolean;
   posicao(): { x: number; z: number };
-  /** Põe o animal no ponto, parado, com a câmera em `yaw` e o zoom do começo. */
+  /** Põe o animal no ponto, parado, com a câmera em `yaw` e o zoom de partida. */
   porEm(x: number, z: number, yaw: number): void;
-  /** Clima forçado e o relógio na estação/dia do ensaio e na hora. */
-  clima(estado: string, hora: number): void;
-  /** Só o relógio de volta à hora (no começo da medição, depois do aquecimento). */
-  hora(hora: number): void;
-  /** A água que já está no chão: a cheia (m), a umidade do chão no animal e a chuva na água (0–1). */
-  aguaNoChao(): { cheia_m: number; umidade_aqui: number | null; chuva_na_agua: number };
-  /** Estado do clima e hora de agora (para o resultado). */
-  climaAgora(): { tipo: string; chuva: number; neblina: number; hora: number };
-  /** Manda andar pelos pontos (`andando`: um passo curto de caminhada; senão a rota inteira, `correndo` com sprint). */
-  mover(pontos: [number, number][], modo: ModoTrecho): void;
-  emRota(): boolean;
+  /** Clima, relógio, chão e zoom da cena; `chegando`: a janela já é a dela (enche a poça, chama os vagalumes). */
+  momento(cena: CenaEnsaio, chegando: boolean): void;
+  /** A cada quadro parado na cena: mantém o fogo aceso. */
+  manter(cena: CenaEnsaio): void;
+  /** O que a cena tem de fato: clima, hora, água no chão, células queimando, vagalumes. */
+  cenaAgora(): Record<string, unknown>;
+  /** Chamadas e triângulos do último quadro. */
+  custo(): CustoCena;
+  /** O trabalho do quadro anterior e a parte que mais pesou. */
+  trabalho(): Omit<QuadroCorrida, 'ms'>;
+  /** O próximo quadro refaz a sombra inteira, como quando ela anda. */
+  sombraInteira(): void;
+  /** Liga ou desliga a amostra da GPU em todo quadro; devolve a do último (ms). */
+  amostrarGpu(liga: boolean): number;
+  /** Manda correr pelos pontos. */
+  correr(pontos: [number, number][]): void;
   pular(): void;
   /** Origem da janela (muda na troca). */
   janela(): string;
   testeGpu: TesteGpuJogo;
   dadosRegistro(): Record<string, unknown>;
+  /** O registro detalhado do jogo (COPIAR REGISTRO) desta rodada. */
+  registro(): Record<string, unknown>;
 }
 
-interface Medida {
+export interface MedidaMapa {
   estacao: string;
-  clima: string;
+  rotulo: string;
+  /** A primeira estação de novo, no fim (o calor). */
+  repete: boolean;
+  /** Por que a cena não é a que se queria medir; `null`: é. */
+  aviso: string | null;
   pos: [number, number];
-  clima_real: ReturnType<ContextoMapa['climaAgora']>;
-  /** No começo da medição: deixa visível a rodada que chegou mais molhada (a água acumula com o tempo real). */
-  agua_no_chao: ReturnType<ContextoMapa['aguaNoChao']> | null;
-  aquecer_s: number;
-  descartados: number;
-  sem_pronto: boolean;
+  custo: CustoCena;
+  cena: Record<string, unknown>;
+  chegada_s: number;
   quadro: ResumoMapa | null;
+  potencial: Potencial | null;
+  /** Os passes da GPU pelo cronômetro dela, onde existe. */
   gpu: ResumoMapa | null;
 }
 
-/** Amostras de GPU descartadas no começo de cada medição: o atraso da consulta (o resultado chega alguns quadros depois). */
-const DESCARTE_GPU = 4;
+export type ResultadoMapa = Record<string, unknown> & {
+  estado: 'fim' | 'interrompido';
+  motivo: string | null;
+  roteiro: Versao;
+  duracao_s: number;
+  medidas: MedidaMapa[];
+};
 
-/** O trecho acaba a esta distância do último ponto (m). */
+/** Amostras de GPU descartadas no começo de cada medição: o resultado da consulta chega alguns quadros depois. */
+const DESCARTE_GPU = 4;
+/** Um quadro a cada tantos refaz a sombra inteira: a proporção de uma caminhada no aparelho. */
+const SOMBRA_A_CADA = 4;
+/** A corrida acaba a esta distância do último ponto (m). */
 const CHEGOU_M = 2;
+
+interface BateriaNav { charging: boolean; level: number }
 
 /** Quem roda o roteiro no mundo de ensaio: `quadro()` a cada quadro do jogo. */
 export class MapaTestes {
+  readonly versao: Versao;
   readonly roteiro: PassoMapa[];
-  readonly curto: boolean;
   private i = -1;
+  /** `null`: chegando (a janela ainda não é a do lugar). */
   private fase: FaseParada | null = null;
+  private entrou = 0;
+  private chegadaS = 0;
+  private semPronto = false;
   private ms: number[] = [];
   private gpu: number[] = [];
+  private gpuDescartar = 0;
   private medindo = false;
-  private readonly medidas: Medida[] = [];
-  private percurso: Record<string, unknown> | null = null;
-  private etapas: Record<string, unknown> | null = null;
+  private quadroParado = 0;
+  /** O trabalho de cada quadro medido e, depois deles, a amostra da GPU (`null` antes dela). */
+  private cpu: number[] = [];
+  private amostras: number[] | null = null;
+  private descartarAmostras = 0;
+  private custoMax: CustoCena = { chamadas: 0, triangulos: 0 };
+  private cenaInicio: Record<string, unknown> = {};
+  private readonly medidas: MedidaMapa[] = [];
+  private corrida: Record<string, unknown> | null = null;
+  private readonly etapas: Record<string, unknown>[] = [];
+  private etapasIniciadas = false;
+  private avisoGpu: string | null = null;
   private inicio = 0;
   private acabou = false;
+  private energia: Record<string, unknown> | null = null;
+  private bateria: BateriaNav | null = null;
   private readonly painel: HTMLElement;
   private readonly texto: HTMLElement;
-  // percurso
-  private trecho = -1;
-  private trechoInicio = 0;
-  private trechoQuadros = 0;
+  // corrida
+  private correndo = false;
+  private quadros: QuadroCorrida[] = [];
+  private trocas: number[] = [];
   private proximoPulo = 0;
-  private trocas = 0;
-  private pulos = 0;
   private distancia = 0;
-  private ultimaPos: { x: number; z: number } | null = null;
+  private ultimaPos = { x: 0, z: 0 };
   private ultimaJanela = '';
-  private trechos: Record<string, unknown>[] = [];
-  private msPercurso: number[] = [];
-  private gpuPercurso: number[] = [];
-  private etapasIniciadas = false;
+  private comecoCorrida = 0;
   /** Gancho de prova (e2e): o resultado antes de voltar; `null` = volta normal. */
-  aoFim: ((r: Record<string, unknown>) => void) | null = null;
+  aoFim: ((r: { mapa_testes: ResultadoMapa }) => void) | null = null;
 
-  constructor(private readonly ctx: ContextoMapa, curto = lerPlano()?.curto ?? false, private readonly cfg = CONFIG_MAPA) {
+  constructor(private readonly ctx: ContextoMapa, versao = lerPlano()?.versao ?? 'completo', readonly cfg = CONFIG_MAPA) {
     const erros = validarConfig(cfg);
     if (erros.length) throw new Error(`mapa_testes.json: ${erros.join(', ')}`);
-    this.curto = curto;
-    this.roteiro = montarRoteiro(cfg, curto);
+    this.versao = versao;
+    this.roteiro = montarRoteiro(cfg, versao);
     this.painel = document.createElement('div');
     this.painel.id = 'mapaTestesAndamento';
     this.painel.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9999;max-width:calc(100% - 32px);'
-      + 'background:rgba(0,0,0,.78);color:#fff;font:12px/1.5 monospace;padding:8px 12px;border-radius:8px;text-align:center';
+      + 'background:rgba(0,0,0,.78);color:#fff;font:12px/1.5 monospace;padding:8px 12px;border-radius:8px;text-align:center;white-space:pre-line';
     this.texto = document.createElement('div');
     this.texto.textContent = 'MAPA DE TESTES: carregando o mundo de ensaio…';
     const cancelar = document.createElement('button');
@@ -201,21 +274,30 @@ export class MapaTestes {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') this.terminar('app em segundo plano');
     });
+    void this.segurarATela();
   }
 
   get passoAtual(): number {
     return this.i;
   }
 
+  /** A tela não apaga durante o teste (onde o navegador deixa), e o carregador entra no resultado: carregando, o aparelho esquenta mais. */
+  private async segurarATela(): Promise<void> {
+    const nav = navigator as Navigator & { getBattery?: () => Promise<BateriaNav> };
+    try {
+      await nav.wakeLock?.request('screen');
+    } catch { /* o aviso no botão já pede a tela ligada */ }
+    try {
+      this.bateria = (await nav.getBattery?.()) ?? null;
+      if (this.bateria) this.energia = { carregando: this.bateria.charging, nivel_inicio: this.bateria.level };
+    } catch { /* sem leitura da bateria */ }
+  }
+
   /** Tempo da GPU de um quadro (soma dos passes), quando a consulta existe. */
   quadroGpu(ms: number): void {
-    // A consulta chega alguns quadros depois: as primeiras de cada medição ainda são do aquecimento.
-    if ((this.medindo || this.trecho >= 0) && this.gpuDescartar > 0) {
-      this.gpuDescartar--;
-      return;
-    }
-    if (this.medindo && Number.isFinite(ms)) this.gpu.push(ms);
-    else if (this.trecho >= 0 && Number.isFinite(ms)) this.gpuPercurso.push(ms);
+    if (!this.medindo) return;
+    if (this.gpuDescartar > 0) this.gpuDescartar--;
+    else if (Number.isFinite(ms)) this.gpu.push(ms);
   }
 
   /** Começo de cada quadro do jogo (fora do TESTE DE GPU), com o intervalo desde o anterior. */
@@ -230,9 +312,11 @@ export class MapaTestes {
     const p = this.roteiro[this.i];
     if (!p) return;
     try {
-      if (p.tipo === 'estacao') this.quadroEstacao(agora, intervalo);
-      else if (p.tipo === 'percurso') this.quadroPercurso(agora, intervalo, p);
-      else this.quadroEtapas(agora, p);
+      if (!this.fase) this.chegar(agora, p);
+      else if (p.tipo === 'estacao') this.quadroEstacao(agora, intervalo, this.fase, p);
+      else if (p.tipo === 'corrida') this.quadroCorrida(agora, intervalo, this.fase, p);
+      else this.quadroEtapas(agora, this.fase, p);
+      this.mostrar(agora);
     } catch (e) {
       console.error('MAPA DE TESTES: erro', e);
       this.terminar(`erro: ${e instanceof Error ? e.message : String(e)}`);
@@ -246,237 +330,285 @@ export class MapaTestes {
       this.terminar(null);
       return;
     }
-    const est = p.tipo === 'percurso' ? p.de : p.estacao;
-    // Teleporte só quando a estação muda (os climas da mesma estação não saem do lugar).
-    const antes = i > 0 ? this.roteiro[i - 1] : null;
-    const mesma = antes?.tipo === 'estacao' && p.tipo === 'estacao' && antes.estacao.id === p.estacao.id;
-    if (!mesma) this.ctx.porEm(est.x, est.z, est.yaw);
-    this.ctx.clima(p.clima.estado, p.clima.hora);
-    this.fase = new FaseParada(p.tipo === 'percurso' ? { ...this.cfg.tempos, ...(this.curto ? this.cfg.curto.tempos : {}), medir_s: 0, medir_quadros: 0 } : p.tempos);
+    const l = lugarDo(p);
+    this.ctx.porEm(l.x, l.z, l.yaw);
+    this.ctx.momento(l.cena, false);
+    this.fase = null;
+    // Cancelar na chegada não pode guardar o que se mediu no lugar anterior.
+    this.amostras = null;
+    this.entrou = agora;
+    this.medindo = false;
+  }
+
+  /** Espera a janela do lugar inteira e os programas; daí prepara a cena e começa a aquecer. */
+  private chegar(agora: number, p: PassoMapa): void {
+    const s = (agora - this.entrou) / 1000, pronto = this.pronto();
+    if (!pronto && s < p.tempos.aquecer_max_s) return;
+    this.semPronto = !pronto;
+    this.quadroParado = 0;
+    this.chegadaS = r1(s);
+    this.ctx.momento(lugarDo(p).cena, true);
+    this.fase = new FaseParada(p.tipo === 'estacao' ? p.tempos : { ...p.tempos, medir_s: 0, medir_quadros: 0 });
     this.ms = [];
     this.gpu = [];
-    this.medindo = false;
-    this.climaInicio = null;
-    this.aguaInicio = null;
-    this.mostrar(agora);
+    this.cpu = [];
+    this.amostras = null;
+    this.custoMax = { chamadas: 0, triangulos: 0 };
+  }
+
+  /** Parada, a sombra fica guardada e o quadro sai leve demais: refaz a parte que a caminhada refaz. */
+  private comoAndando(): void {
+    if (this.quadroParado++ % SOMBRA_A_CADA === 0) this.ctx.sombraInteira();
   }
 
   private pronto(): boolean {
     return this.ctx.janelaPronta() && this.ctx.programasProntos();
   }
 
-  private quadroEstacao(agora: number, intervalo: number): void {
-    const p = this.roteiro[this.i];
-    const f = this.fase;
-    if (p.tipo !== 'estacao' || !f) return;
-    const era = f.fase;
-    const fase = f.quadro(agora, this.pronto());
+  private quadroEstacao(agora: number, intervalo: number, f: FaseParada, p: Extract<PassoMapa, { tipo: 'estacao' }>): void {
+    this.ctx.manter(p.estacao.cena);
+    this.comoAndando();
+    const era = f.fase, fase = f.quadro(agora, this.pronto());
     if (era === 'aquecer' && fase === 'medir') {
-      // A medição começa sempre na mesma hora, por mais que o aquecimento tenha levado.
-      this.ctx.hora(p.clima.hora);
-      this.climaInicio = this.ctx.climaAgora();
-      this.aguaInicio = this.ctx.aguaNoChao();
+      this.cenaInicio = this.ctx.cenaAgora();
       this.gpuDescartar = DESCARTE_GPU;
     }
     // O intervalo que acaba neste quadro é do quadro anterior: só conta se ele já era medição.
-    if (era === 'medir' && fase !== 'aquecer') this.ms.push(intervalo);
+    if (era === 'medir') {
+      this.ms.push(intervalo);
+      this.cpu.push(this.ctx.trabalho().trabalho_ms);
+      this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
+    }
     this.medindo = fase === 'medir';
-    if (fase === 'fim') {
-      this.medidas.push({
-        estacao: p.estacao.id,
-        clima: p.clima.id,
-        pos: this.posArred(),
-        clima_real: this.climaInicio ?? this.ctx.climaAgora(),
-        agua_no_chao: this.aguaInicio,
-        aquecer_s: f.aquecerS,
-        descartados: f.descartados,
-        sem_pronto: f.semPronto,
-        quadro: resumirMapa(this.ms),
-        gpu: resumirMapa(this.gpu),
-      });
-      this.entrar(this.i + 1, agora);
-    } else this.mostrar(agora);
-  }
-
-  private quadroPercurso(agora: number, intervalo: number, p: Extract<PassoMapa, { tipo: 'percurso' }>): void {
-    const f = this.fase;
-    if (!f) return;
-    if (this.trecho < 0) {
-      // Aquecimento parado na estação de partida, como as outras.
-      if (f.quadro(agora, this.pronto()) === 'aquecer') {
-        this.mostrar(agora);
-        return;
-      }
-      this.trechos = [];
-      this.trocas = 0;
-      this.pulos = 0;
-      this.distancia = 0;
-      this.ultimaPos = this.ctx.posicao();
-      this.ultimaJanela = this.ctx.janela();
-      this.gpuDescartar = DESCARTE_GPU;
-      this.iniciarTrecho(0, agora, p);
+    if (fase !== 'fim') return;
+    // A GPU, em quadros à parte: esperar por ela muda o ritmo do que se mediu até aqui.
+    const amostra = this.ctx.amostrarGpu(true);
+    if (!this.amostras) {
+      this.amostras = [];
+      this.descartarAmostras = DESCARTE_GPU;
       return;
     }
-    const t = p.trechos[this.trecho];
-    this.msPercurso.push(intervalo);
-    this.msTrecho.push(intervalo);
-    this.trechoQuadros++;
-    const aqui = this.ctx.posicao();
-    if (this.ultimaPos) this.distancia += Math.hypot(aqui.x - this.ultimaPos.x, aqui.z - this.ultimaPos.z);
-    this.ultimaPos = aqui;
-    const jan = this.ctx.janela();
-    if (jan !== this.ultimaJanela) {
-      this.trocas++;
-      this.ultimaJanela = jan;
-    }
-    const fim = t.ate[t.ate.length - 1];
-    const dFim = Math.hypot(aqui.x - fim[0], aqui.z - fim[1]);
-    const s = (agora - this.trechoInicio) / 1000;
-    if (t.modo === 'andando' && !this.ctx.emRota()) this.ctx.mover(t.ate, 'andando');
-    if (t.modo === 'correndo' && t.pulo_s && s >= this.proximoPulo) {
-      this.ctx.pular();
-      this.pulos++;
-      this.proximoPulo += t.pulo_s;
-    }
-    // `andando` acaba no tempo (a caminhada só dá alguns metros); os outros no ponto final.
-    const chegou = t.modo !== 'andando' && dFim < CHEGOU_M;
-    if (chegou || s >= t.max_s || this.trechoQuadros >= t.max_quadros) {
-      this.trechos.push({ modo: t.modo, s: r1(s), quadros: this.trechoQuadros, chegou, falta_m: r1(dFim), quadro: resumirMapa(this.msTrecho) });
-      if (this.trecho + 1 < p.trechos.length) this.iniciarTrecho(this.trecho + 1, agora, p);
-      else {
-        this.percurso = {
-          clima: p.clima.id,
-          de: p.de.id,
-          trechos: this.trechos,
-          quadro: resumirMapa(this.msPercurso),
-          gpu: resumirMapa(this.gpuPercurso),
-          trocas_janela: this.trocas,
-          pulos: this.pulos,
-          distancia_m: r1(this.distancia),
-          fim: this.posArred(),
-        };
-        this.trecho = -1;
-        this.entrar(this.i + 1, agora);
-        return;
-      }
-    }
-    this.mostrar(agora);
-  }
-
-  private msTrecho: number[] = [];
-  private climaInicio: ReturnType<ContextoMapa['climaAgora']> | null = null;
-  private aguaInicio: ReturnType<ContextoMapa['aguaNoChao']> | null = null;
-  /** Amostras de GPU que ainda caem fora (do aquecimento). */
-  private gpuDescartar = 0;
-
-  private iniciarTrecho(k: number, agora: number, p: Extract<PassoMapa, { tipo: 'percurso' }>): void {
-    this.trecho = k;
-    this.trechoInicio = agora;
-    this.trechoQuadros = 0;
-    this.msTrecho = [];
-    const t = p.trechos[k];
-    this.proximoPulo = t.pulo_s ?? Infinity;
-    this.ctx.mover(t.ate, t.modo);
-  }
-
-  private quadroEtapas(agora: number, p: Extract<PassoMapa, { tipo: 'etapas' }>): void {
-    const tg = this.ctx.testeGpu;
-    if (!this.etapasIniciadas) {
-      const f = this.fase;
-      if (f && f.quadro(agora, this.pronto()) === 'aquecer') {
-        this.mostrar(agora);
-        return;
-      }
-      this.etapasIniciadas = true;
-      tg.exigirPainel = false;
-      tg.iniciar(
-        this.curto ? { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null } : undefined,
-        p.soEtapas ?? undefined,
-      );
-      this.mostrar(agora);
-      return;
-    }
-    if (tg.ativo) {
-      this.mostrar(agora);
-      return;
-    }
-    tg.exigirPainel = true;
-    this.etapas = { estacao: p.estacao.id, clima: p.clima.id, ...(tg.paraRegistro() ?? {}) };
+    if (this.descartarAmostras-- > 0) return;
+    this.amostras.push(amostra);
+    if (this.amostras.length < Math.min(QUADROS_GPU, p.tempos.medir_quadros)) return;
+    this.ctx.amostrarGpu(false);
+    this.guardarMedida(p, this.semPronto || f.semPronto);
     this.entrar(this.i + 1, agora);
   }
 
-  private posArred(): [number, number] {
-    const q = this.ctx.posicao();
-    return [r1(q.x), r1(q.z)];
+  private guardarMedida(p: Extract<PassoMapa, { tipo: 'estacao' }>, semPronto: boolean): void {
+    const e = p.estacao, pos = this.ctx.posicao();
+    this.medidas.push({
+      estacao: e.id,
+      rotulo: e.rotulo,
+      repete: p.repete === true,
+      aviso: cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), semPronto, this.cenaInicio),
+      pos: [r1(pos.x), r1(pos.z)],
+      custo: this.custoMax,
+      cena: this.cenaInicio,
+      chegada_s: this.chegadaS,
+      quadro: resumirMapa(this.ms),
+      potencial: potencialDe(this.cpu, this.amostras ?? []),
+      gpu: resumirMapa(this.gpu),
+    });
+  }
+
+  private quadroCorrida(agora: number, intervalo: number, f: FaseParada, { corrida: c }: Extract<PassoMapa, { tipo: 'corrida' }>): void {
+    if (!this.correndo) {
+      if (f.quadro(agora, this.pronto()) === 'aquecer') return;
+      this.semPronto ||= f.semPronto;
+      this.correndo = true;
+      this.quadros = [];
+      this.trocas = [];
+      this.distancia = 0;
+      this.ultimaPos = this.ctx.posicao();
+      this.ultimaJanela = this.ctx.janela();
+      this.comecoCorrida = agora;
+      this.proximoPulo = c.pulo_s;
+      this.ctx.correr(c.ate);
+      return;
+    }
+    this.quadros.push({ ms: intervalo, ...this.ctx.trabalho() });
+    this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
+    const aqui = this.ctx.posicao(), jan = this.ctx.janela(), s = (agora - this.comecoCorrida) / 1000;
+    this.distancia += Math.hypot(aqui.x - this.ultimaPos.x, aqui.z - this.ultimaPos.z);
+    this.ultimaPos = aqui;
+    if (jan !== this.ultimaJanela) this.trocas.push(this.quadros.length - 1);
+    this.ultimaJanela = jan;
+    if (s >= this.proximoPulo) {
+      this.ctx.pular();
+      this.proximoPulo += c.pulo_s;
+    }
+    const [fx, fz] = c.ate[c.ate.length - 1], falta = Math.hypot(aqui.x - fx, aqui.z - fz);
+    if (falta >= CHEGOU_M && s < c.max_s && this.quadros.length < c.max_quadros) return;
+    this.correndo = false;
+    this.corrida = {
+      rotulo: c.rotulo, s: r1(s), distancia_m: r1(this.distancia), chegou: falta < CHEGOU_M, falta_m: r1(falta),
+      aviso: this.semPronto ? 'a cena não terminou de carregar' : falta < CHEGOU_M ? null : `parou a ${Math.round(falta)} m do fim`, custo: this.custoMax,
+      quadro: resumirMapa(this.quadros.map((q) => q.ms)),
+      potencial: potencialDe(this.quadros.map((q) => q.trabalho_ms), []),
+      ...engasgosDaCorrida(this.quadros, this.trocas),
+    };
+    this.entrar(this.i + 1, agora);
+  }
+
+  private quadroEtapas(agora: number, f: FaseParada, p: Extract<PassoMapa, { tipo: 'gpu' }>): void {
+    const tg = this.ctx.testeGpu;
+    if (!this.etapasIniciadas) {
+      this.ctx.manter(p.estacao.cena);
+      this.comoAndando();
+      this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
+      if (f.quadro(agora, this.pronto()) === 'aquecer') return;
+      this.etapasIniciadas = true;
+      const pos = this.ctx.posicao(), e = p.estacao;
+      this.avisoGpu = cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), this.semPronto || f.semPronto, this.ctx.cenaAgora());
+      tg.exigirPainel = false;
+      tg.iniciar(
+        this.versao === 'curto'
+          ? { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null }
+          : { tetoMs: p.teto_s * 1000 },
+        p.etapas,
+      );
+      return;
+    }
+    if (tg.ativo) return;
+    this.etapasIniciadas = false;
+    tg.exigirPainel = true;
+    this.guardarEtapas(p);
+    this.entrar(this.i + 1, agora);
+  }
+
+  /** O TESTE DE GPU desta estação, inteiro ou só até onde foi. */
+  private guardarEtapas(p: Extract<PassoMapa, { tipo: 'gpu' }>): void {
+    this.etapas.push({ estacao: p.estacao.id, aviso: this.avisoGpu, cena: this.ctx.cenaAgora(), ...(this.ctx.testeGpu.paraRegistro() ?? {}) });
   }
 
   private ultimoTexto = 0;
   private mostrar(agora: number): void {
-    if (agora - this.ultimoTexto < 250) return;
-    this.ultimoTexto = agora;
     const p = this.roteiro[this.i];
-    if (!p) return;
-    const n = `${this.i + 1}/${this.roteiro.length}`;
-    const s = Math.round((agora - this.inicio) / 1000);
-    let o: string;
-    if (p.tipo === 'estacao') o = `${p.estacao.rotulo} · ${p.clima.rotulo} · ${this.fase?.fase === 'medir' ? 'medindo' : 'preparando'}`;
-    else if (p.tipo === 'percurso') o = this.trecho < 0 ? 'PERCURSO · preparando' : `PERCURSO · ${p.trechos[this.trecho].modo.toUpperCase()}`;
-    else o = this.ctx.testeGpu.ativo ? `ETAPAS DO TESTE DE GPU · ${this.ctx.testeGpu.teste.progresso.feito}/${this.ctx.testeGpu.teste.progresso.total}` : 'ETAPAS · preparando';
-    this.texto.textContent = `MAPA DE TESTES ${n} · ${s} s\n${o}`;
-    this.texto.style.whiteSpace = 'pre-line';
+    if (!p || agora - this.ultimoTexto < 250) return;
+    this.ultimoTexto = agora;
+    const s = (agora - this.inicio) / 1000, tg = this.ctx.testeGpu;
+    const falta = Math.max(0, duracaoPrevista(this.cfg, this.versao) - s);
+    const fazendo = p.tipo === 'gpu' && tg.ativo ? `o que cada parte custa ${tg.teste.progresso.feito}/${tg.teste.progresso.total}`
+      : p.tipo === 'corrida' && this.correndo ? 'correndo'
+        : !this.fase ? 'chegando' : this.fase.fase === 'medir' ? 'medindo' : 'preparando';
+    this.texto.textContent = [
+      `MAPA DE TESTES ${this.i + 1}/${this.roteiro.length} · faltam ~${falta < 60 ? `${Math.ceil(falta / 10) * 10} s` : `${Math.round(falta / 60)} min`}`,
+      `${lugarDo(p).rotulo}${p.tipo === 'estacao' && p.repete ? ' (DE NOVO)' : ''} · ${fazendo}`,
+      this.bateria?.charging ? 'TIRE DO CARREGADOR: ele esquenta o aparelho' : 'Deixe a tela ligada e não toque nela',
+    ].join('\n');
+  }
+
+  /**
+   * Leva ao lugar e devolve o que o quadro desenha nele, sem andar o roteiro: a ferramenta dos
+   * piores lugares, o censo e a prova das estações. `quadros`: quantos olhar com a cena pronta.
+   */
+  async visitar(l: LugarEnsaio, quadros = 6, esperaS = 60): Promise<{ custo: CustoCena; pronto: boolean; longe: number; cena: Record<string, unknown> }> {
+    this.acabou = true;
+    this.painel.remove();
+    const proximo = (): Promise<unknown> => new Promise((r) => requestAnimationFrame(r));
+    while (!this.ctx.pronto()) await proximo();
+    this.ctx.porEm(l.x, l.z, l.yaw);
+    this.ctx.momento(l.cena, false);
+    const t = performance.now();
+    do await proximo(); while (!this.pronto() && performance.now() - t < esperaS * 1000);
+    const pronto = this.pronto();
+    this.ctx.momento(l.cena, true);
+    let custo: CustoCena = { chamadas: 0, triangulos: 0 };
+    for (let k = 0; k < quadros; k++) {
+      this.ctx.manter(l.cena);
+      await proximo();
+      custo = maiorCusto(custo, this.ctx.custo());
+    }
+    const pos = this.ctx.posicao();
+    return { custo, pronto, longe: Math.hypot(pos.x - l.x, pos.z - l.z), cena: this.ctx.cenaAgora() };
+  }
+
+  /** A meta de FPS potencial da estação: a dos piores lugares, ou a do jogo comum na leve. */
+  private meta(id: string): number {
+    return this.cfg.estacoes.find((e) => e.id === id)?.leve ? META_COMUM : META_PIOR;
+  }
+
+  /** O registro do jogo; sem ele, o resultado sai do mesmo jeito. */
+  private registro(): Record<string, unknown> | null {
+    try {
+      return this.ctx.registro();
+    } catch (e) {
+      console.error('MAPA DE TESTES: sem registro', e);
+      return null;
+    }
   }
 
   /** O resultado (também parcial, na interrupção). */
-  resultado(motivo: string | null, agora = performance.now()): Record<string, unknown> {
+  resultado(motivo: string | null, agora = performance.now()): { mapa_testes: ResultadoMapa } {
+    const visitas = this.medidas.filter((m) => !m.repete);
+    const gpu = this.etapas.map((e) => ({ estacao: String(e.estacao), etapas: (e.resultado as { etapas?: EtapaMedida[] } | null)?.etapas ?? [] }));
+    if (this.energia && this.bateria) this.energia.nivel_fim = this.bateria.level;
     return {
       mapa_testes: {
         formato: this.cfg.formato,
         estado: motivo ? 'interrompido' : 'fim',
         motivo,
-        roteiro: this.curto ? 'curto' : 'completo',
+        roteiro: this.versao,
         ...this.ctx.dadosRegistro(),
-        mundo: { semente: this.cfg.semente, estacao: this.cfg.estacao, dia: this.cfg.dia },
+        semente: this.cfg.semente,
         duracao_s: r1((agora - this.inicio) / 1000),
-        metodo: 'intervalo entre quadros do jogo andando (o quadro inteiro, como o registro), sem os quadros de aquecimento (troca de clima, teleporte, janela e programas); gpu = soma dos passes (EXT_disjoint_timer_query), quando há',
-        estacoes: this.cfg.estacoes.map(({ id, x, z, yaw, por_que }) => ({ id, x, z, yaw, por_que })),
-        climas: this.cfg.climas,
+        energia: this.energia,
+        do_pior_ao_melhor: doPiorAoMelhor(visitas).map((m) => ({
+          estacao: m.estacao, rotulo: m.rotulo, potencial: m.potencial, cor: corDaMeta(m.potencial.fps, this.meta(m.estacao)), ...fpsDe(m.quadro), aviso: m.aviso,
+        })),
+        mais_caras: maisCaras(gpu),
+        calor: quedaPorCalor(visitas[0]?.potencial ?? null, this.medidas.find((m) => m.repete)?.potencial ?? null),
+        corrida: this.corrida,
         medidas: this.medidas,
-        mais_pesada: maisPesada(this.medidas),
-        percurso: this.percurso,
-        etapas: this.etapas,
+        gpu: this.etapas,
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (do desenho até ler 1 pixel, com ela vazia antes); quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa',
+        estacoes: this.cfg.estacoes,
+        registro: this.registro(),
       },
     };
+  }
+
+  /** O que se mediu, com o parcial do passo em curso; fica guardado antes de qualquer espera pela rede. */
+  private async fecharResultado(motivo: string | null): Promise<{ mapa_testes: ResultadoMapa }> {
+    const tg = this.ctx.testeGpu, p = this.roteiro[this.i];
+    this.ctx.amostrarGpu(false);
+    if (tg.ativo) tg.interromper(motivo ?? 'mapa de testes');
+    tg.exigirPainel = true;
+    if (this.etapasIniciadas && p?.tipo === 'gpu') this.guardarEtapas(p);
+    else if (this.amostras && p?.tipo === 'estacao') this.guardarMedida(p, this.semPronto || !!this.fase?.semPronto);
+    const r = this.resultado(motivo);
+    guardarResultado(r);
+    return completarSha(r);
   }
 
   /** Fim (`motivo` null) ou interrupção: guarda o resultado e volta ao save do jogador. */
   terminar(motivo: string | null): void {
     if (this.acabou) return;
     this.acabou = true;
-    const tg = this.ctx.testeGpu;
-    if (tg.ativo) tg.interromper(motivo ?? 'mapa de testes');
-    tg.exigirPainel = true;
-    const r = this.resultado(motivo);
     this.texto.textContent = 'MAPA DE TESTES: voltando ao seu jogo…';
-    void completarSha(r).then((final) => {
-      aba()?.setItem(CHAVE_RESULTADO, JSON.stringify(final));
-      if (this.aoFim) {
-        this.aoFim(final);
-        return;
-      }
-      voltarDoEnsaio();
+    void this.fecharResultado(motivo).then((final) => {
+      guardarResultado(final);
+      this.aoFim?.(final);
+    }).catch((e: unknown) => console.error('MAPA DE TESTES: resultado perdido', e)).finally(() => {
+      if (!this.aoFim) voltarDoEnsaio();
     });
   }
 }
+
+const lugarDo = (p: PassoMapa): LugarEnsaio => (p.tipo === 'corrida' ? p.corrida : p.estacao);
+const maiorCusto = (a: CustoCena, b: CustoCena): CustoCena => ({ chamadas: Math.max(a.chamadas, b.chamadas), triangulos: Math.max(a.triangulos, b.triangulos) });
 
 /**
  * O SHA do build que rodou, pelo `version.json` do CI; `null` fora do site ou
  * se ele já serve outra versão (publicação no meio do roteiro ou app em cache).
  */
-export async function completarSha(r: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const m = r.mapa_testes as Record<string, unknown>;
+export async function completarSha<T extends Record<string, unknown>>(r: { mapa_testes: T }): Promise<{ mapa_testes: T & { sha: string | null } }> {
+  const m = r.mapa_testes;
   let sha: string | null = null;
   try {
-    const resp = await fetch(`${import.meta.env.BASE_URL}version.json`, { cache: 'no-store' });
+    const resp = await fetch(`${import.meta.env.BASE_URL}version.json`, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
     const j = (await resp.json()) as { versao?: unknown; sha?: unknown };
     sha = typeof j.sha === 'string' && typeof j.versao === 'string' && j.versao === m.versao ? j.sha : null;
   } catch {

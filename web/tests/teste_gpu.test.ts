@@ -89,6 +89,23 @@ describe('TESTE DE GPU — sequência', () => {
     expect(restaurou).toBe(1);
   });
 
+  it('o teto conta da medida, não da espera, e diz as etapas que ficaram de fora', () => {
+    const { log, etapas } = cenario(4);
+    const t = new TesteGpu({ ...RAPIDO, esperaMaxMs: 100_000, intercalado: { blocos: 2, quadros: 3, descartar: 1 }, tetoMs: 200 });
+    t.iniciar(etapas, 0);
+    let agora = 0;
+    while (t.ativo) {
+      agora += 16;
+      if (t.quadro(agora, agora > 1000)) t.registrar(1, 2);
+    }
+    const r = t.paraRegistro() as unknown as { estado: string; nao_medidas: string[] };
+    expect(r.estado).toBe('fim');
+    expect(log.length).toBeGreaterThan(0);
+    const medidas = new Set(log.map((l) => l.slice(1)));
+    expect(r.nao_medidas.length).toBeGreaterThan(0);
+    expect([...medidas, ...r.nao_medidas]).toEqual(['e0', 'e1', 'e2', 'e3']);
+  });
+
   it('aquece e mede o mínimo de quadros (tempo e quadros) por item', () => {
     const { etapas } = cenario(2);
     const t = new TesteGpu({ aquecerMs: 100, aquecerQuadros: 2, medirMs: 200, medirQuadros: 3, esperaMaxMs: 0 });

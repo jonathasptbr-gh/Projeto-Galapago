@@ -1,39 +1,208 @@
 {
-  "_leia": "AC21 — MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES). Mundo fixo de ensaio: semente, estação e dia próprios e save limpo (o do jogador não é lido nem gravado; ao sair o jogo recarrega o save dele). Configuração fixa no ensaio (gerência, 2026-12-18, pelo conceito do operador: mata no 3×): SUB-BOSQUE `sub_bosque` e as outras chaves de TESTES DA VERSÃO no padrão do código, sem ler as do jogador; a qualidade é a do jogador; tudo vai em `configuracao` no resultado. As estações foram escolhidas uma vez com os localizadores do TELEPORTE (LEVAR AO MEIO DA MATA, À BEIRA DO LAGO COM ÁRVORES, A UM SALGUEIRO, LOBO NO RIO COM PEDRA) a partir do começo da semente 20261130, com o giro da câmera em que a regra acha o lugar, e `b54_lugares.test.ts` confere cada uma com o nome; o campo florido é o pedaço de 16 m com mais flores e nenhuma árvore; x e z em metros do mundo, yaw da câmera em radianos. Cada estação mede os climas secos em ordem; os que molham (`molha`, a tempestade) vêm depois do percurso e das etapas, em todas as estações, para as poças e o chão molhado não pesarem em nenhuma medida seca; o percurso sai da primeira estação e passa pelos pontos andando, trotando e correndo com pulos, cruzando a troca de janela de x 16 (o rio fica na janela seguinte). As etapas do TESTE DE GPU rodam uma vez, em `etapas_em`, de dia limpo. `curto` é o roteiro da prova no navegador (e2e). Tempos: mínimos em segundos E em quadros (os dois valem); o aquecimento também espera a janela pronta e os programas compilados (AC17/AC18), até `aquecer_max_s`.",
-  "formato": 1,
+  "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência; tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s. curto: o roteiro da prova no navegador. A REVISÃO usa as estações campo, mata e lago pelo id.",
+  "formato": 3,
   "semente": 20261130,
-  "estacao": 0,
-  "dia": 14,
   "sub_bosque": 3,
-  "climas": [
-    { "id": "dia_limpo", "rotulo": "DIA LIMPO", "estado": "limpo", "hora": 10 },
-    { "id": "sol_baixo_neblina", "rotulo": "SOL BAIXO COM NEBLINA", "estado": "neblina", "hora": 7 },
-    { "id": "noite", "rotulo": "NOITE", "estado": "limpo", "hora": 23 },
-    { "id": "tempestade", "rotulo": "TEMPESTADE", "estado": "tempestade", "hora": 15, "molha": true }
-  ],
+  "opcoes": [],
   "estacoes": [
-    { "id": "mata", "rotulo": "MEIO DA MATA (MOITAS, SUB-BOSQUE)", "x": 7.5, "z": -75.5, "yaw": 0.92, "por_que": "mata: árvores à vista, sub-bosque, moitas da mata (FL1/FL1c), copas e sombra densas" },
-    { "id": "campo", "rotulo": "CAMPO FLORIDO", "x": 24, "z": -104, "yaw": 0, "por_que": "pedaço com mais flores e nenhuma árvore na janela de partida: grama e flores ao vento até o horizonte" },
-    { "id": "lago", "rotulo": "BEIRA DO LAGO COM ÁRVORES", "x": 40.9, "z": -78.5, "yaw": -0.262, "por_que": "árvore da margem com a água entre ela e a câmera: reflexo da cena, refração e luz da água" },
-    { "id": "salgueiro", "rotulo": "SALGUEIRO", "x": 41.9, "z": -85, "yaw": 0, "por_que": "cortinas do salgueiro em pêndulo, no seco ao lado do lago" },
-    { "id": "rio", "rotulo": "RIO COM PEDRA", "x": 78.7, "z": -87.4, "yaw": 0, "por_que": "raso do rio corrente com pedra (V e espuma), na janela seguinte" }
+    {
+      "id": "outono",
+      "rotulo": "OUTONO NA MATA",
+      "x": 97,
+      "z": -407,
+      "yaw": 0,
+      "cena": { "clima": "nublado", "mes": 2, "dia": 20, "hora": 10 },
+      "por_que": "folhas no chão, muitas copas e sub-bosque: o quadro com mais chamadas da varredura",
+      "esperado": { "chamadas": 230, "triangulos": 410000 }
+    },
+    {
+      "id": "mata",
+      "rotulo": "MATA FECHADA",
+      "x": -291,
+      "z": 573,
+      "yaw": 0,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "mata sem água à vista: copas, moitas, sub-bosque e sombra densas",
+      "esperado": { "chamadas": 210, "triangulos": 420000 }
+    },
+    {
+      "id": "margem",
+      "rotulo": "MARGEM NA TEMPESTADE",
+      "x": -411,
+      "z": -419,
+      "yaw": 0,
+      "cena": { "clima": "tempestade", "mes": 1, "hora": 15, "cheia": true, "poca": true },
+      "por_que": "junco, salgueiro e nenúfar, água em quase metade da tela, chuva, poça e cheia",
+      "esperado": { "chamadas": 85, "triangulos": 170000 }
+    },
+    {
+      "id": "encosta",
+      "rotulo": "ENCOSTA COM CACHOEIRA",
+      "x": -535,
+      "z": 365,
+      "yaw": 4.712,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "montanha: queda, espuma, rochas e formações",
+      "esperado": { "chamadas": 205, "triangulos": 335000 }
+    },
+    {
+      "id": "pedras",
+      "rotulo": "CHÃO DE PEDRAS COM SALGUEIROS",
+      "x": -939,
+      "z": 361,
+      "yaw": 1.571,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "montanha: cascalho e pedra no chão, salgueiros e água",
+      "esperado": { "chamadas": 160, "triangulos": 315000 }
+    },
+    {
+      "id": "alto",
+      "rotulo": "ALTO DA MONTANHA",
+      "x": -987,
+      "z": 605,
+      "yaw": 1.571,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "montanha: o segundo maior peso da varredura",
+      "esperado": { "chamadas": 215, "triangulos": 385000 }
+    },
+    {
+      "id": "lago",
+      "rotulo": "LAGO COM VITÓRIA-RÉGIA",
+      "x": 601,
+      "z": 369,
+      "yaw": 1.571,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "trinta nenúfares, reflexo e refração na tela",
+      "esperado": { "chamadas": 155, "triangulos": 300000 }
+    },
+    {
+      "id": "incendio",
+      "rotulo": "INCÊNDIO NA MATA",
+      "x": -211,
+      "z": 537,
+      "yaw": 1.571,
+      "cena": { "clima": "ensolarado", "mes": 1, "hora": 13, "fogo": true },
+      "por_que": "mata com fogo em volta: chama, fumaça, luz e queimado",
+      "esperado": { "chamadas": 225, "triangulos": 455000 }
+    },
+    {
+      "id": "vagalumes",
+      "rotulo": "NOITE DE VAGALUMES",
+      "x": -459,
+      "z": -83,
+      "yaw": 1.571,
+      "cena": { "clima": "limpo", "mes": 1, "dia": 14, "hora": 22, "vagalumes": true },
+      "por_que": "noite de lua cheia (sombra e brilho dela na água) com o enxame, à beira da água",
+      "esperado": { "chamadas": 160, "triangulos": 360000 }
+    },
+    {
+      "id": "neve",
+      "rotulo": "NEVE NA MATA",
+      "x": 513,
+      "z": -627,
+      "yaw": 1.571,
+      "cena": { "clima": "neve" },
+      "por_que": "neve no chão, nas copas e caindo sobre a mata",
+      "esperado": { "chamadas": 195, "triangulos": 375000 }
+    },
+    {
+      "id": "ravina",
+      "rotulo": "RAVINA",
+      "x": 424.4,
+      "z": -368.9,
+      "yaw": -2.876,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "as duas paredes do relevo novo",
+      "esperado": { "chamadas": 180, "triangulos": 330000 }
+    },
+    {
+      "id": "barranco",
+      "rotulo": "BARRANCO",
+      "x": -33,
+      "z": -419.3,
+      "yaw": -3.033,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "a parede de terra do relevo novo",
+      "esperado": { "chamadas": 180, "triangulos": 380000 }
+    },
+    {
+      "id": "campo",
+      "rotulo": "CAMPO ABERTO (LEVE)",
+      "x": 633,
+      "z": -347,
+      "yaw": 1.571,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "a referência: grama e nada mais",
+      "esperado": { "chamadas": 110, "triangulos": 195000 },
+      "leve": true
+    }
   ],
-  "etapas_em": "mata",
-  "percurso": {
-    "clima": "dia_limpo",
-    "de": "mata",
-    "trechos": [
-      { "modo": "andando", "ate": [[24, -104]], "max_s": 6, "max_quadros": 360 },
-      { "modo": "trotando", "ate": [[24, -104], [41.9, -85]], "max_s": 25, "max_quadros": 1500 },
-      { "modo": "correndo", "ate": [[60, -86], [78.7, -87.4]], "pulo_s": 1.5, "max_s": 20, "max_quadros": 1200 }
-    ]
+  "corrida": {
+    "id": "corrida",
+    "rotulo": "CORRIDA NA MONTANHA",
+    "x": -939,
+    "z": 361,
+    "yaw": 0.7,
+    "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+    "por_que": "troca de janela atrás de troca de janela, com rocha, chão de pedras e salgueiros a montar",
+    "ate": [ [ -941, 367 ], [ -945, 375 ], [ -953, 383 ], [ -961, 391 ], [ -967, 399 ], [ -975, 407 ], [ -983, 413 ], [ -991, 419 ], [ -995, 427 ], [ -1003, 433 ], [ -1011, 441 ], [ -1019, 449 ], [ -1025, 457 ], [ -1027, 465 ], [ -1031, 473 ], [ -1035, 481 ], [ -1037, 489 ], [ -1037, 497 ], [ -1037, 505 ], [ -1037, 513 ], [ -1037, 519 ] ],
+    "pulo_s": 4,
+    "max_s": 40,
+    "max_quadros": 9000
   },
-  "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 20, "medir_s": 6, "medir_quadros": 60 },
-  "curto": {
-    "estacoes": ["mata", "campo"],
-    "climas": ["dia_limpo"],
-    "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4 },
-    "percurso_max_quadros": 6,
-    "etapas": ["ceu", "lobo"]
+  "versoes": {
+    "completo": {
+      "estacoes": [ "outono", "barranco", "margem", "vagalumes", "ravina", "neve", "campo", "lago", "mata", "incendio", "encosta", "alto", "pedras" ],
+      "corrida": true,
+      "gpu": [
+        {
+          "estacao": "encosta",
+          "etapas": [ "rochas", "agua", "sombra", "chao", "chao-pedras", "formacoes", "grama", "copas", "agua-movimento", "agua-contato", "plantas", "zoom-perto", "camera-proxima" ]
+        },
+        {
+          "estacao": "margem",
+          "etapas": [ "agua", "agua-luz", "moitas", "particulas", "grama", "agua-movimento", "agua-contato", "agua-reflexo-ceu", "copas", "chao", "microfauna", "zoom-perto", "camera-proxima" ]
+        },
+        {
+          "estacao": "outono",
+          "etapas": [ "grama", "sombra", "copas", "folhas-chao", "plantas", "troncos", "moitas", "chao", "mancha-pontos", "lobo", "nitidez", "zoom-perto", "camera-proxima" ]
+        }
+      ],
+      "gpu_teto_s": 56,
+      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60 }
+    },
+    "rapido": {
+      "estacoes": [ "outono", "margem", "encosta" ],
+      "corrida": false,
+      "gpu": [
+        {
+          "estacao": "encosta",
+          "etapas": [ "rochas", "agua", "sombra", "chao", "chao-pedras" ]
+        },
+        {
+          "estacao": "margem",
+          "etapas": [ "agua", "agua-luz", "moitas", "particulas", "grama" ]
+        },
+        {
+          "estacao": "outono",
+          "etapas": [ "grama", "sombra", "copas", "folhas-chao", "plantas" ]
+        }
+      ],
+      "gpu_teto_s": 15,
+      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60 }
+    },
+    "curto": {
+      "estacoes": [ "mata", "campo" ],
+      "corrida": true,
+      "gpu": [
+        {
+          "estacao": "mata",
+          "etapas": [ "ceu", "lobo" ]
+        }
+      ],
+      "gpu_teto_s": 600,
+      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4 },
+      "max_quadros_corrida": 6
+    }
   }
 }

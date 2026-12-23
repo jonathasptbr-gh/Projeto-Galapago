@@ -30,6 +30,7 @@
 
 import { QUADROS_POS_TROCA } from './metrica_streaming';
 import { percentilOrdenado } from './sim/estatistica';
+import { BIOMAS_TERRA } from './sim/mapa/campo';
 
 /** Fases do laço, na ordem em que acontecem (somam o trabalho do quadro). */
 export const FASES = [
@@ -559,8 +560,16 @@ export class AnelSerie {
 export const CAMPOS_SERIE = [
   't_s', 'fps', 'p95_ms', 'heap_mb', 'geometrias', 'texturas', 'programas',
   'chunks', 'triangulos_k', 'chamadas', 'trocas', 'distancia_u',
+  // Médias desde a linha anterior: o trabalho (CPU), a fase `render`, o que passou fora do laço e a
+  // GPU (amostrada com o PAINEL DEBUG aberto e no MAPA DE TESTES); o potencial só da CPU e o do pior
+  // dos dois lados. Sem amostra da GPU, ela e o último são -1.
+  'cpu_ms', 'render_ms', 'fora_ms', 'gpu_ms', 'potencial_cpu_fps', 'potencial_fps',
+  // Onde ela está: metros do mundo, índice em `lugares` e o zoom.
+  'x', 'z', 'lugar', 'zoom',
 ] as const;
-const CASAS_SERIE = [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+const CASAS_SERIE = [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1];
+/** O `lugar` de cada linha: o bioma sob ela, ou a MONTANHA (`montanha` é o bioma da serra; `oceano`, a água fixa). */
+export const LUGARES_SERIE = ['?', ...BIOMAS_TERRA, 'oceano', 'MONTANHA'] as const;
 /** Série a cada 10 s, 30 min. */
 export const CADENCIA_SERIE_MS = 10_000;
 export const CAP_SERIE = 180;
@@ -585,6 +594,11 @@ export interface AmostraSerie {
   chunks: number;
   triangulos: number;
   chamadas: number;
+  x: number;
+  z: number;
+  /** Índice em `LUGARES_SERIE`. */
+  lugar: number;
+  zoom: number;
 }
 
 export class RegistroDesempenho {
@@ -644,6 +658,10 @@ export class RegistroDesempenho {
   /** Série a cada 10 s. */
   readonly serie = new AnelSerie(CAMPOS_SERIE, CAP_SERIE);
   private proximaSerie = CADENCIA_SERIE_MS;
+  /** Somas desde a última linha da série. */
+  private readonly desdeALinha = { quadros: 0, cpu: 0, render: 0, fora: 0, nFora: 0, gpu: 0, nGpu: 0 };
+  /** O trabalho do quadro anterior, para o que passou fora do laço. */
+  private trabalhoAntes = 0;
   trocas = 0;
   /** RV1: trocas que esperaram na borda (`espera`), o pior tempo e as que ainda caíram no síncrono. */
   esperasBorda = 0;
@@ -758,7 +776,21 @@ export class RegistroDesempenho {
     }
     if (!Number.isFinite(intervalo) || intervalo < 0) return false;
     this.histograma.registrar(intervalo, t0);
+    this.desdeALinha.fora += Math.max(0, intervalo - this.trabalhoAntes);
+    this.desdeALinha.nFora++;
     return true;
+  }
+
+  /** O tempo desde a última marca não é de fase nenhuma (a espera de uma amostra da GPU): fica fora do trabalho. */
+  saltar(): void {
+    this.cursor = this.agora();
+  }
+
+  /** Uma amostra do quadro na GPU (ms). */
+  amostraGpu(ms: number): void {
+    if (this.emAbertura) return;
+    this.desdeALinha.gpu += ms;
+    this.desdeALinha.nGpu++;
   }
 
   /** Fecha a fase `f`: soma o tempo desde a marca anterior. */
@@ -806,6 +838,15 @@ export class RegistroDesempenho {
     this.totalGc++;
   }
 
+  /** O trabalho (ms) do último quadro fechado e a parte dele que mais pesou: o job da montagem de chunk, se passou de metade, ou a fase. */
+  maiorTrabalho(): { trabalho_ms: number; maior: string; maior_ms: number } {
+    const q = this.atual, pico = picoDoQuadro(q);
+    let f = 0;
+    for (let i = 1; i < N_FASES; i++) if (q[i] > q[f]) f = i;
+    const doJob = pico !== null && q[X.picoMs] * 2 >= q[f];
+    return { trabalho_ms: q[X.trabalho], maior: doJob ? `montagem: ${String(pico.job)}` : FASES[f], maior_ms: arred(doJob ? q[X.picoMs] : q[f]) };
+  }
+
   /** Houve uma troca efetiva neste quadro (o registro do shift recebe as janelas). */
   troca(registro: Record<string, unknown>, tMs: number): void {
     this.trocaNoQuadro = registro;
@@ -837,6 +878,12 @@ export class RegistroDesempenho {
     let trabalho = 0;
     for (let i = 0; i < N_FASES; i++) trabalho += a[i];
     a[X.trabalho] = trabalho;
+    this.trabalhoAntes = trabalho;
+    if (!this.emAbertura) {
+      this.desdeALinha.quadros++;
+      this.desdeALinha.cpu += trabalho;
+      this.desdeALinha.render += a[F.render];
+    }
     a[X.envios] = c.envios;
     a[X.bytes] = c.bytes;
     a[X.programas] = c.programas;
@@ -1274,12 +1321,24 @@ export class RegistroDesempenho {
     s.gravar(off, 9, a.chamadas);
     s.gravar(off, 10, this.trocas);
     s.gravar(off, 11, this.distanciaU);
+    const m = this.desdeALinha, n = Math.max(1, m.quadros), cpu = m.cpu / n, gpu = m.nGpu ? m.gpu / m.nGpu : -1;
+    s.gravar(off, 12, cpu);
+    s.gravar(off, 13, m.render / n);
+    s.gravar(off, 14, m.fora / Math.max(1, m.nFora));
+    s.gravar(off, 15, gpu);
+    s.gravar(off, 16, m.quadros ? 1000 / Math.max(cpu, 1e-3) : 0);
+    s.gravar(off, 17, m.quadros && m.nGpu ? 1000 / Math.max(cpu, gpu, 1e-3) : -1);
+    s.gravar(off, 18, a.x);
+    s.gravar(off, 19, a.z);
+    s.gravar(off, 20, a.lugar);
+    s.gravar(off, 21, a.zoom);
+    m.quadros = m.cpu = m.render = m.fora = m.nFora = m.gpu = m.nGpu = 0;
     return true;
   }
 
   /** A série para o relatório. */
-  resumoSerie(): { campos: readonly string[]; linhas: number[][] } {
-    return { campos: CAMPOS_SERIE, linhas: this.serie.linhas(CASAS_SERIE) };
+  resumoSerie(): { campos: readonly string[]; lugares: readonly string[]; linhas: number[][] } {
+    return { campos: CAMPOS_SERIE, lugares: LUGARES_SERIE, linhas: this.serie.linhas(CASAS_SERIE) };
   }
 
   /** A sessão (segundos, segundo plano, distância, trocas). */

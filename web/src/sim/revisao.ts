@@ -6,17 +6,8 @@
  */
 import { TAMANHO_CHUNK } from './mapa/campo';
 
-/** Uma cena: um lugar (um dos três) num momento. */
-export interface CenaRevisao {
-  nome: string;
-  /** O que olhar, numa frase curta. */
-  olhe: string;
-  /** Estação do MAPA DE TESTES, pelo `id`. */
-  estacao?: string;
-  /** Botão de TELEPORTE › LUGARES, pelo `id`; a busca parte do começo do mundo. */
-  lugar?: string;
-  /** Parada do TELEPORTE › MONTANHA. */
-  montanha?: string;
+/** Um momento do mundo: o clima, o relógio, o zoom e a água no chão. */
+export interface MomentoCena {
   /** Opção do botão CLIMA (`forcar` do `clima.json`), que já traz estação e hora. */
   clima: string;
   /** Mês do ano (0 primavera … 3 inverno), dia dele (14 = lua cheia, 0 = nova) e hora, se não os do clima. */
@@ -31,6 +22,19 @@ export interface CenaRevisao {
   cratera?: boolean;
   /** Rios e lagos na cheia. */
   cheia?: boolean;
+}
+
+/** Uma cena: um lugar (um dos três) num momento. */
+export interface CenaRevisao extends MomentoCena {
+  nome: string;
+  /** O que olhar, numa frase curta. */
+  olhe: string;
+  /** Estação do MAPA DE TESTES, pelo `id`. */
+  estacao?: string;
+  /** Botão de TELEPORTE › LUGARES, pelo `id`; a busca parte do começo do mundo. */
+  lugar?: string;
+  /** Parada do TELEPORTE › MONTANHA. */
+  montanha?: string;
 }
 
 export interface PacoteRevisao {

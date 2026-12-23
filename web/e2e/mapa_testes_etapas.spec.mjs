@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { desenhar, semDesenho } from './sem_desenho.mjs';
+
+// Cada etapa do TESTE DE GPU do MAPA DE TESTES tira mesmo o que diz, na estação em que ele a
+// mede: com ela o quadro parado muda, ou faz menos chamadas (a sombra guardada é a mesma
+// imagem), e volta idêntico sem ela. Etapa que não muda nada mediria ruído e diria "de graça".
+const cfg = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', import.meta.url), 'utf8'));
+for (const { estacao, etapas } of cfg.versoes.completo.gpu) test(`MAPA DE TESTES: cada etapa da GPU em ${estacao} tira algo do quadro e devolve`, async ({ page }) => {
+  test.setTimeout(600_000);
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(e.stack ?? e.message));
+  await semDesenho(page);
+  await page.setViewportSize({ width: 180, height: 400 });
+  await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
+  const chegou = await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), cfg.estacoes.find((e) => e.id === estacao));
+  expect(chegou.pronto).toBe(true);
+  await desenhar(page, true);
+  const r = await page.evaluate((ids) => {
+    const g = window.__GALAPAGO__, t = g.testeGpu, gl = g.pipeline.renderer.getContext();
+    const ler = (etapa) => {
+      etapa?.porQuadro?.();
+      g.invalidarSombra('e2e');
+      t.desenharParado();
+      const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+      gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px;
+    };
+    const dif = (a, b) => a.reduce((n, v, i) => n + (v !== b[i]), 0), chamadas = () => g.pipeline.getStats().calls;
+    ler();
+    const todas = t.etapas(), base = ler(), cheio = chamadas(), firme = dif(base, ler());
+    return { firme, etapas: ids.map((id) => {
+      const e = todas.find((x) => x.id === id);
+      if (!e) return { id, falta: true };
+      const desfazer = e.aplicar(), mudou = dif(base, ler(e)), menos = cheio - chamadas();
+      desfazer();
+      return { id, mudou, menos, voltou: dif(base, ler()) };
+    }) };
+  }, etapas);
+  expect(r.firme).toBe(0);
+  expect(r.etapas.filter((e) => e.falta || !(e.mudou > 0 || e.menos > 0) || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
+  expect(erros).toEqual([]);
+});

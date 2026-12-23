@@ -27,7 +27,10 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - **Piores da sessão** por intervalo, trabalho e preparo, com o job de montagem que mais pesou (`pico_job`; nomes em `NOMES_JOBS`), e os piores long animation frames.
 - **`abertura`** são os quadros atrás da tela de carregamento: ficam fora do histograma, dos lentos e dos máximos.
 - **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados.
-- Também traz histograma, série no tempo, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e os últimos `teste_gpu` e `mapa_testes`.
+- A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e dos potenciais.
+- **GPU na série:** só com o PAINEL DEBUG aberto, 1 quadro a cada 5 s, porque esperar por ela custa um tranco; sem amostra, `gpu_ms` e `potencial_fps` são -1 e fica só o `potencial_cpu_fps`.
+- As opções de TESTES DA VERSÃO em uso vão em `configuracao`.
+- Também traz histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e os últimos `teste_gpu` e `mapa_testes`.
 
 ### Armadilhas do registro
 
@@ -38,7 +41,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 
-Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro de GPU. A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
+Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro de GPU. As etapas `zoom-perto` e `camera-proxima` não tiram nada: comparam a vista. A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
 
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
 - **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes. Dá ms, sem o teto da tela. A sombra se redesenha inteira a cada quadro, como explorando, menos nas etapas do mapa guardado.
@@ -56,20 +59,36 @@ Ficam de fora o passe final em si (tirá-lo quebra a imagem), a copa T3 contra a
 
 ## Mapa de testes
 
-Arquivos: `mapa_testes_view.ts`, `sim/mapa_testes.ts`
+Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
 
 Dados: `mapa_testes.json`
 
-**MAPA DE TESTES (≈5 MIN)** mede o jogo sempre no mesmo lugar, hora e clima, para comparar versões. O TESTE DE GPU sozinho depende de onde o animal está.
+**MAPA DE TESTES (≈8 MIN)** mede o jogo sempre nos piores lugares do mundo e diz onde ele pesa e por quê. O **RÁPIDO (≈2 MIN)** vai só aos 3 piores. O TESTE DE GPU sozinho depende de onde o animal está.
 
 - **Mundo de ensaio:** o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
-- **Configuração fixa:** SUB-BOSQUE do JSON e o resto dos testes no padrão do código (`aplicarTestesIniciais` com um leitor vazio); escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
-- **Roteiro:** cada estação em cada clima seco, depois o percurso andando, trotando e correndo com pulos por uma troca de janela, depois as etapas do TESTE DE GPU. A tempestade vem no fim, para a água acumulada não pesar em medida seca.
-- **Medida:** o intervalo entre quadros por estação × clima, por trecho e no percurso; a soma dos passes da GPU onde houver cronômetro. Cada medição espera janela pronta e programas compilados (com teto; `sem_pronto` diz quando estourou).
-- `agua_no_chao` no começo de cada medição mostra a tempestade que chegou mais molhada.
-- A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada. No fim, ao cancelar ou com o app no fundo, volta ao save do jogador com COPIAR RESULTADO DO MAPA. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
+- **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
+- **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
+- **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
+- **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (do começo do desenho até ler 1 pixel, com ela vazia antes, em 40 quadros à parte). A **folga** é o que sobra dos 16,7 ms.
+- **O que a amostra inclui:** na GPU entra o envio do desenho, e 1 quadro em 4 refaz a sombra inteira, como andando. O número é a mediana: o custo dessa sombra aparece nos 5 % piores, entre parênteses.
+- **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
+- **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 3 estações (etapas e ordem do JSON, até `gpu_teto_s`; as que sobram saem em `nao_medidas`) e a primeira estação de novo: o potencial que ela perdeu é o **calor**.
+- **Engasgo** na corrida é o quadro acima de 25 ms e de 1,6 vez a mediana; cada um vai para a troca de janela mais perto, com a parte do trabalho que mais pesou nele. Quando a maior parte do intervalo passa fora do laço, ele sai como desenho na GPU e navegador.
+- **Resultado:** na volta abre uma tela por cima do jogo, da menor folga à maior, com quem limita, CPU, GPU e o FPS na tela, as 5 etapas que mais custam, o calor e os engasgos. **COPIAR RESULTADO** leva tudo, com o registro do ensaio; VER O ÚLTIMO RESULTADO a reabre enquanto a aba viver.
+- A tela do celular fica acesa onde o navegador deixa, e o painel pede para tirar do carregador quando a bateria se lê. A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada.
+- Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 
-Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Estação nova ou mudada passa por `b54_lugares.test.ts`, que confere o lugar com o nome (do campo florido, só que é seco e sem árvore; as flores, não).
+### Trocar uma estação
+
+`estacoes_pesadas.test.ts` reprova a estação que deixou de ser pesada ou perdeu o motivo dela. Quem acha a substituta é [`piores_lugares.mjs`](../../web/bench/piores_lugares.mjs), em `web/`:
+
+- `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo; `caminho` acha a rota da corrida.
+- `medir` conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
+- `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
+- O `peso` da varredura só ordena lugares: não é tempo, e não conta chamada. O `esperado` sai do `medir`.
+- Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela e voltar idêntico. Que ela tira só o que o rótulo diz, o teste não prova.
+- O contraste da criatura é cor pintada no material dela, sem passe próprio: a etapa `lobo` o mede junto.
+- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista.
 
 ## Revisão
 
