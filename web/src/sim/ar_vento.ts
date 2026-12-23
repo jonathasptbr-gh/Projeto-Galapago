@@ -22,7 +22,8 @@ import { SOPRO_VELOCIDADE, soproEm } from './sopro';
 import { rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
 import { corDaFolha, ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
-import type { CopaDaFolha } from './folhas_queda';
+import { FOLHAGENS, FOLHA_POR_ESPECIE } from './folhas_especie';
+import { soltaFolha, type CopaDaFolha } from './folhas_queda';
 import dados from '../../../dados/vento_visivel.json';
 
 /** Botão VENTO VISÍVEL: o R22 (novo) ou as linhas e folhas de antes. */
@@ -212,10 +213,10 @@ interface Solta {
   pousada: number;
 }
 
-/** O peso da copa na conta das folhas: a área dela, com piso e teto. */
+/** O peso da copa na conta das folhas: a área dela, com piso e teto, × quanto a espécie solta. */
 export function pesoDaCopa(c: CopaDaFolha): number {
-  if (c.perene || !(c.topo - c.chao > 0.5)) return 0;
-  return clamp((c.raio / S.folha.raio_ref) ** 2, S.folha.peso[0], S.folha.peso[1]);
+  if (!(c.topo - c.chao > 0.5)) return 0;
+  return soltaFolha(c) * clamp((c.raio / S.folha.raio_ref) ** 2, S.folha.peso[0], S.folha.peso[1]);
 }
 
 /** Quantas folhas devem estar no ar com estas copas (soma de pesos) e esta intensidade. */
@@ -238,6 +239,7 @@ export function corDaEstacao(cores: CoresPorEstacao, posicaoEstacao: number, sor
 export class SoltasNoVento {
   private readonly lista: Solta[] = [];
   private readonly rng: Rng;
+  private readonly coresEspecie: CoresPorEstacao[] = [];
   private accFolha = 0;
   private accGrama = 0;
   private perto: { c: CopaDaFolha; ate: number }[] = [];
@@ -270,12 +272,20 @@ export class SoltasNoVento {
 
   /** A peça que o anel do pulo leva (`anel_pulo`): folha sob copa que solta folha, grama fora dela. */
   pecaDoRolo(posicaoEstacao: number, x: number, z: number, sorteio: number): { grama: boolean; cor: readonly number[] } {
-    const grama = !this.perto.some(({ c }) => Math.hypot(x - c.x, z - c.z) < c.raio);
+    const copa = this.perto.find(({ c }) => Math.hypot(x - c.x, z - c.z) < c.raio)?.c;
+    const grama = !copa;
     // No inverno a folha é a do chão, seca: a cor do rolo de antes.
     if (!grama && !this.coresFolha[misturaDeEstacao(posicaoEstacao, 4).para]?.length) return { grama, cor: corDaFolha(posicaoEstacao, sorteio) };
-    const cor = corDaEstacao(grama ? this.coresGrama : this.coresFolha, posicaoEstacao, sorteio);
+    const cor = corDaEstacao(copa ? this.coresDe(copa) : this.coresGrama, posicaoEstacao, sorteio);
     // A lâmina que rola rente ao chão some no meio da grama se tiver a luz dela: mesmo matiz, mais clara.
     return { grama, cor: grama ? cor.map((c) => c * S.grama.tom_rolo) : cor };
+  }
+
+  /** As cores da folha desta copa: no outono, as da espécie (`folhas_especie`). */
+  private coresDe(c: CopaDaFolha): CoresPorEstacao {
+    const f = c.folhagem;
+    if (f === undefined || !FOLHA_POR_ESPECIE.ligada || !FOLHAGENS[f].seca.length) return this.coresFolha;
+    return (this.coresEspecie[f] ??= this.coresFolha.map((l, e) => (e === 2 ? FOLHAGENS[f].seca : l)));
   }
 
   /** As que estão vivas, para quem confere. */
@@ -403,7 +413,7 @@ export class SoltasNoVento {
     if (solo === null || !Number.isFinite(solo)) return false;
     const alto = c.topo - c.chao;
     const y = Math.max(solo + 0.03, c.chao + alto * queda * r.range(0.7, 1));
-    const cor = corDaEstacao(this.coresFolha, q.posicaoEstacao, r.next());
+    const cor = corDaEstacao(this.coresDe(c), q.posicaoEstacao, r.next());
     this.por(FOLHA, x, y, z, solo, alto, c.topo, F.queda, F.tamanho, cor);
     return true;
   }

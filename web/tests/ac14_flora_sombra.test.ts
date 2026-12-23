@@ -12,7 +12,7 @@ import folhagemJson from '../../dados/folhagem.json';
 import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import type { ChaoUniforms } from '../src/chao_view';
-import { criarMateriaisFlora } from '../src/flora_detalhada';
+import { copaDaMalha, criarMateriaisFlora } from '../src/flora_detalhada';
 import { criarUniformesPassagem } from '../src/flora_vento';
 import { estadoChavesDaCopa } from '../src/flora_sombra_medicao';
 import { SOMBRA_UMA_AMOSTRA } from '../src/sombra_amostras';
@@ -26,7 +26,7 @@ function materiais() {
     oclusao: criarOclusao(camera3dJson),
     chao: {} as ChaoUniforms,
     passagem: criarUniformesPassagem(),
-  }, true);
+  });
 }
 
 afterEach(() => {
@@ -40,7 +40,7 @@ describe('AC14 — chaves de medição da copa T3', () => {
     expect(OTIM.copaSombraCincoAmostras).toBe(true);
     expect(estadoChavesDaCopa()).toBe('');
     const m = materiais();
-    expect(m.t3.copa.customProgramCacheKey()).not.toContain('ac14');
+    expect(copaDaMalha(m, 'Folhas_Mata_0').t3.customProgramCacheKey()).not.toContain('ac14');
   });
 
   it('o trecho de 1 amostra existe nesta versão do three', () => {
@@ -50,7 +50,7 @@ describe('AC14 — chaves de medição da copa T3', () => {
 
   it('sem o vento no vértice: a cor e o pré-passe perdem o balanço por árvore, o resto fica', () => {
     const m = materiais();
-    for (const mat of [m.t3.copa, m.t3.copaSalgueiro, m.t3.copaPerene!]) {
+    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').t3, copaDaMalha(m, 'Folhas_Salgueiro_0').t3, copaDaMalha(m, 'Folhas_Conifera_0').t3]) {
       const pre = m.t3.pre.get(mat)!;
       const ligado = compilar(mat);
       expect(ligado.vertexShader).toContain('transformed += dobraCopa;');
@@ -70,19 +70,19 @@ describe('AC14 — chaves de medição da copa T3', () => {
 
   it('1 amostra de sombra: só o fragmento da cor muda', () => {
     const m = materiais();
-    const ligado = compilar(m.t3.copa);
+    const ligado = compilar(copaDaMalha(m, 'Folhas_Mata_0').t3);
     OTIM.copaSombraCincoAmostras = false;
-    const um = compilar(m.t3.copa);
+    const um = compilar(copaDaMalha(m, 'Folhas_Mata_0').t3);
     expect(um.vertexShader).toBe(ligado.vertexShader);
     expect(ligado.fragmentShader).toContain('#include <shadowmap_pars_fragment>');
     expect(um.fragmentShader).not.toContain('#include <shadowmap_pars_fragment>');
     expect(um.fragmentShader).toContain('shadow = texture( shadowMap, shadowCoord.xyz );');
-    expect(m.t3.copa.customProgramCacheKey()).toContain('|ac14:vs1');
+    expect(copaDaMalha(m, 'Folhas_Mata_0').t3.customProgramCacheKey()).toContain('|ac14:vs1');
   });
 
   it('trocar a chave recompila a cor e a gêmea do pré-passe no próximo desenho; voltar também', () => {
     const m = materiais();
-    const mat = m.t3.copa;
+    const mat = copaDaMalha(m, 'Folhas_Mata_0').t3;
     const pre = m.t3.pre.get(mat)!;
     quadro(mat);
     quadro(pre);

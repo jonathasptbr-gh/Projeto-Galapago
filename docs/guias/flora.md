@@ -194,7 +194,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Para que serve** (`formasDeCaidas`; na janela, `cena.caidas()`):
 
-- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, do tamanho da que se vê (`copaNoChao`), parcial encostado no tronco (`ENCOSTA`). Soma à copa das árvores para sono, frio e esconder-se.
+- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, do tamanho da que se vê (`copaNoChao`), parcial encostado no tronco (`ENCOSTA`). A copa nua tapa metade, como em pé. Soma à copa das árvores para sono, frio e esconder-se.
 - **Ponte** (`ponteDeCaidas`): sobre água ou vala mais funda que `VAO_PONTE`, anda-se no topo do tronco e a água não conta. Como a criatura sobe é do [contato](criatura.md#contato-e-pulo-automático-r7).
 - **Comida:** cogumelo-ostra na casca; o tronco antigo é a casa dos insetos.
 
@@ -230,7 +230,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 **Samambaia e folha larga em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
 
-**Nervura da folha larga** ([`nervura_view.ts`](../../web/src/nervura_view.ts)): desenho por pixel sobre a malha, sem textura. **Casca da bétula** ([`casca_betula.ts`](../../web/src/casca_betula.ts)): idem, reconhecida pela cor clara do vértice; no outono a copa dela só amarela (`betula_outono`).
+**Nervura da folha larga** ([`nervura_view.ts`](../../web/src/nervura_view.ts)): desenho por pixel sobre a malha, sem textura. **Casca da bétula** ([`casca_betula.ts`](../../web/src/casca_betula.ts)): idem, reconhecida pela cor clara do vértice; no outono a copa dela só amarela (`folhagens`).
 
 **Armadilhas:**
 

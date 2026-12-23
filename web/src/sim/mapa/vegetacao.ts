@@ -278,13 +278,6 @@ function escolherNaTabela(tabela: ReadonlyArray<readonly [Especie, number]>, sor
   return tabela[tabela.length - 1][0];
 }
 
-/** Dentro da janela + margem (coordenada local). */
-function dentroDaMargem(mapa: MapaGerado, x: number, z: number): boolean {
-  const lx = x - mapa.origem[0];
-  const lz = z - mapa.origem[1];
-  return lx >= -MARGEM && lx < LARGURA_JANELA + MARGEM && lz >= -MARGEM && lz < ALTURA_JANELA + MARGEM;
-}
-
 function removerDentroDePoi<T extends { x: number; z: number }>(itens: T[], pois: PoiMapa[]): T[] {
   return itens.filter((item) =>
     pois.every((poi) => {
@@ -294,6 +287,9 @@ function removerDentroDePoi<T extends { x: number; z: number }>(itens: T[], pois
     }),
   );
 }
+
+/** O retângulo de mundo que `gerarPois` serve. */
+interface AreaDeMundo { x0: number; z0: number; largura: number; altura: number }
 
 interface PoisGerados {
   /** Todos os POIs que podem afetar a janela (a remoção usa esta lista). */
@@ -312,9 +308,8 @@ function gerarPois(
   mapa: MapaGerado,
   semente: number,
   memo: MemoCelulas,
+  { x0, z0, largura, altura }: AreaDeMundo,
 ): PoisGerados {
-  const origemX = mapa.origem[0];
-  const origemZ = mapa.origem[1];
   const remocao: PoiMapa[] = [];
   const saida: PoiMapa[] = [];
 
@@ -326,12 +321,12 @@ function gerarPois(
     raio: POI_INICIO_RAIO,
   };
   remocao.push(inicio);
-  if (dentroDaMargem(mapa, inicio.x, inicio.z)) saida.push(inicio);
+  if (inicio.x >= x0 - MARGEM && inicio.x < x0 + largura + MARGEM && inicio.z >= z0 - MARGEM && inicio.z < z0 + altura + MARGEM) saida.push(inicio);
 
-  const minGx = Math.floor((origemX - MARGEM - POI_MARGEM) / POI_GRADE);
-  const maxGx = Math.floor((origemX + LARGURA_JANELA + MARGEM + POI_MARGEM) / POI_GRADE);
-  const minGz = Math.floor((origemZ - MARGEM - POI_MARGEM) / POI_GRADE);
-  const maxGz = Math.floor((origemZ + ALTURA_JANELA + MARGEM + POI_MARGEM) / POI_GRADE);
+  const minGx = Math.floor((x0 - MARGEM - POI_MARGEM) / POI_GRADE);
+  const maxGx = Math.floor((x0 + largura + MARGEM + POI_MARGEM) / POI_GRADE);
+  const minGz = Math.floor((z0 - MARGEM - POI_MARGEM) / POI_GRADE);
+  const maxGz = Math.floor((z0 + altura + MARGEM + POI_MARGEM) / POI_GRADE);
 
   for (let gz = minGz; gz <= maxGz; gz++) {
     for (let gx = minGx; gx <= maxGx; gx++) {
@@ -352,8 +347,8 @@ function gerarPois(
       remocao.push(poi);
 
       // "afeta a janela": o círculo do POI toca o retângulo da janela.
-      const tocaX = x + raio > origemX && x - raio < origemX + LARGURA_JANELA;
-      const tocaZ = z + raio > origemZ && z - raio < origemZ + ALTURA_JANELA;
+      const tocaX = x + raio > x0 && x - raio < x0 + largura;
+      const tocaZ = z + raio > z0 && z - raio < z0 + altura;
       if (tocaX && tocaZ) saida.push(poi);
     }
   }
@@ -386,17 +381,33 @@ export function gerarVegetacao(
   semente: number = mapa.semente,
   opcoes: OpcoesVegetacao = {},
 ): VegetacaoMapa {
-  const origemX = mapa.origem[0];
-  const origemZ = mapa.origem[1];
+  const { arvores, pois } = vegetacaoNaArea(mapa, semente, opcoes, {
+    x0: mapa.origem[0], z0: mapa.origem[1], largura: LARGURA_JANELA, altura: ALTURA_JANELA,
+  }, MARGEM);
+  return { arvores, pois };
+}
+
+/** A maior chance de árvore por célula entre os biomas: acima dela o sorteio dispensa ler a célula. */
+const DENSIDADE_MAXIMA = Math.max(...Object.values(DENSIDADE_ARVORE));
+
+/**
+ * As árvores de um retângulo de mundo com `folga` células em volta (R32: as que
+ * cobrem um chunk de folhas), as mesmas de qualquer janela que as contenha; o
+ * `mapa` só poupa a leitura do campo nas células que ele tem.
+ */
+export function arvoresNaArea(mapa: MapaGerado, semente: number, densidade: number, area: AreaDeMundo, folga: number): ArvoreMapa[] {
+  return vegetacaoNaArea(mapa, semente, { densidade }, area, folga).arvores;
+}
+
+function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegetacao, area: AreaDeMundo, folga: number): VegetacaoMapa {
   const densidadePedida = opcoes.densidade ?? 1;
   const fatorArvore = Number.isFinite(densidadePedida) && densidadePedida >= 0 ? densidadePedida : 1;
   const arvores: ArvoreMapa[] = [];
   const memo: MemoCelulas = new Map();
 
-  for (let lz = -MARGEM; lz < ALTURA_JANELA + MARGEM; lz++) {
-    for (let lx = -MARGEM; lx < LARGURA_JANELA + MARGEM; lx++) {
-      const wx = origemX + lx;
-      const wz = origemZ + lz;
+  for (let wz = area.z0 - folga; wz < area.z0 + area.altura + folga; wz++) {
+    for (let wx = area.x0 - folga; wx < area.x0 + area.largura + folga; wx++) {
+      if (hash2(wx, wz, SAL_ARVORE) >= DENSIDADE_MAXIMA * fatorArvore && hash2(wx, wz, SAL_CILIAR) >= CILIAR_DENSIDADE * fatorArvore) continue;
       const celula = celulaDeMundo(mapa, wx, wz, semente, memo);
       if (celula.nivel <= 0) continue;
 
@@ -476,7 +487,10 @@ export function gerarVegetacao(
     }
   }
 
-  const pois = gerarPois(mapa, semente, memo);
+  const pois = gerarPois(mapa, semente, memo, {
+    x0: area.x0 - folga + MARGEM, z0: area.z0 - folga + MARGEM,
+    largura: area.largura + 2 * (folga - MARGEM), altura: area.altura + 2 * (folga - MARGEM),
+  });
   return {
     arvores: removerDentroDePoi(arvores, pois.remocao),
     pois: pois.saida,

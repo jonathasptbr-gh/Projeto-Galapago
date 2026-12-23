@@ -15,10 +15,11 @@ import folhagemJson from '../../dados/folhagem.json';
 import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import type { ChaoUniforms } from '../src/chao_view';
-import { criarMateriaisFlora } from '../src/flora_detalhada';
+import { copaDaMalha, criarMateriaisFlora } from '../src/flora_detalhada';
 import { criarUniformesPassagem } from '../src/flora_vento';
 import { DEFINE_INVARIANTE_T3, ORDEM_PREPASSE_T3, fragmentoDePrepasseT3, gemeaDePrepasseT3 } from '../src/copa_t3_view';
 import { OTIM } from '../src/otim';
+import { FOLHAGENS } from '../src/sim/folhas_especie';
 import { compilar, quadro } from './apoio/shader';
 
 function materiais() {
@@ -28,7 +29,7 @@ function materiais() {
     oclusao: criarOclusao(camera3dJson),
     chao: {} as ChaoUniforms,
     passagem: criarUniformesPassagem(),
-  }, true);
+  });
 }
 
 afterEach(() => {
@@ -42,8 +43,8 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
 
   it('cada copa T3 tem o material de pré-passe: clone, mesmo vértice com invariant, fragmento cortado no alfa', () => {
     const m = materiais();
-    const copas = { copa: m.t3.copa, salgueiro: m.t3.copaSalgueiro, perene: m.t3.copaPerene!, betula: m.t3.copaBetula! };
-    expect(m.t3.pre.size).toBe(4);
+    const copas = { copa: copaDaMalha(m, 'Folhas_Mata_0').t3, salgueiro: copaDaMalha(m, 'Folhas_Salgueiro_0').t3, perene: copaDaMalha(m, 'Folhas_Conifera_0').t3, betula: copaDaMalha(m, 'Folhas_Betula_0').t3 };
+    expect(m.t3.pre.size).toBe(FOLHAGENS.length);
     for (const [nome, mat] of Object.entries(copas)) {
       const pre = m.t3.pre.get(mat)!;
       expect(pre, nome).toBeDefined();
@@ -99,7 +100,7 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
 
   it('a copa segue a chave: EQUAL sem gravar profundidade e com invariant; desligada, o de antes', () => {
     const m = materiais();
-    for (const mat of [m.t3.copa, m.t3.copaSalgueiro, m.t3.copaPerene!]) {
+    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').t3, copaDaMalha(m, 'Folhas_Salgueiro_0').t3, copaDaMalha(m, 'Folhas_Conifera_0').t3]) {
       expect(mat.depthFunc).toBe(THREE.EqualDepth);
       expect(mat.depthWrite).toBe(false);
       expect(mat.defines?.[DEFINE_INVARIANTE_T3]).toBe('');
@@ -117,17 +118,17 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
       expect(mat.depthWrite).toBe(false);
     }
     // A copa do estilo (BAIXA) e as sombras não mudam.
-    expect(m.copa.depthFunc).toBe(THREE.LessEqualDepth);
-    expect(m.copa.depthWrite).toBe(true);
-    expect(m.t3.sombra.depthFunc).toBe(THREE.LessEqualDepth);
-    expect(m.t3.pre.has(m.copa)).toBe(false);
+    expect(copaDaMalha(m, 'Folhas_Mata_0').estilo.depthFunc).toBe(THREE.LessEqualDepth);
+    expect(copaDaMalha(m, 'Folhas_Mata_0').estilo.depthWrite).toBe(true);
+    expect(copaDaMalha(m, 'Folhas_Mata_0').sombraT3.depthFunc).toBe(THREE.LessEqualDepth);
+    expect(m.t3.pre.has(copaDaMalha(m, 'Folhas_Mata_0').estilo)).toBe(false);
   });
 
   it('a gêmea lê da copa na hora: geometria, count, buffers, esfera; visível só com a copa T3 e a chave', () => {
     const m = materiais();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-    const malha = new THREE.InstancedMesh(geo, m.t3.copa, 5);
+    const malha = new THREE.InstancedMesh(geo, copaDaMalha(m, 'Folhas_Mata_0').t3, 5);
     malha.name = 'flora:Folhas_Teste';
     malha.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(15), 3);
     malha.receiveShadow = false;
@@ -144,7 +145,7 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
     expect(malha.renderOrder).toBe(0);
     expect(g.castShadow).toBe(false);
     expect(g.layers).toBe(malha.layers);
-    expect(g.material).toBe(m.t3.pre.get(m.t3.copa));
+    expect(g.material).toBe(m.t3.pre.get(copaDaMalha(m, 'Folhas_Mata_0').t3));
     // Matriz de mundo = a da copa (filha com identidade).
     grupo.position.set(3, 1, -2);
     grupo.updateMatrixWorld(true);
@@ -171,11 +172,11 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
     OTIM.prepasseCopasT3 = false;
     expect(g.visible).toBe(false);
     OTIM.prepasseCopasT3 = true;
-    malha.material = m.copa;
+    malha.material = copaDaMalha(m, 'Folhas_Mata_0').estilo;
     expect(g.visible).toBe(false);
-    malha.material = m.t3.copaSalgueiro;
+    malha.material = copaDaMalha(m, 'Folhas_Salgueiro_0').t3;
     expect(g.visible).toBe(true);
-    expect(g.material).toBe(m.t3.pre.get(m.t3.copaSalgueiro));
+    expect(g.material).toBe(m.t3.pre.get(copaDaMalha(m, 'Folhas_Salgueiro_0').t3));
     // Morre com a copa.
     let solta = 0;
     g.addEventListener('dispose', () => solta++);

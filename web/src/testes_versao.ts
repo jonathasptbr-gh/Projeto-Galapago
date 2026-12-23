@@ -1,6 +1,8 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
+import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
+import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
 import { MONTANHA } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
@@ -87,6 +89,16 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeArvoreCaida', nome: 'ÁRVORE CAÍDA', param: 'arvoreCaida', chave: 'galapago-teste-arvore-caida-r37', sim: 'NOVA', nao: 'ANTIGA',
     ler: () => ARVORE_CAIDA.nova, escrever: (on) => { ARVORE_CAIDA.nova = on; },
     recarrega: true,
+  },
+  {
+    // R35: a folha pela espécie (perene, semiperene, caduca; o novo segura folha seca), contra a de antes (só a conífera guarda a folha).
+    botao: 'testeFolhaEspecie', nome: 'FOLHA NO INVERNO', param: 'folhaEspecie', chave: 'galapago-teste-folha-especie-r35', sim: 'POR ESPÉCIE', nao: 'ANTIGA',
+    ler: () => FOLHA_POR_ESPECIE.ligada, escrever: (on) => { FOLHA_POR_ESPECIE.ligada = on; },
+  },
+  {
+    // R32: no outono, a folha seca sobre o chão e a grama em volta das árvores que a perdem.
+    botao: 'testeFolhasChao', nome: 'FOLHAS NO CHÃO', param: 'folhasChao', chave: 'galapago-teste-folhas-chao-r32',
+    ler: () => FOLHAS_CHAO.ligado, escrever: (on) => { FOLHAS_CHAO.ligado = on; },
   },
   {
     // AG1b: a espuma, o anel e o V do rastro na seção do objeto na linha

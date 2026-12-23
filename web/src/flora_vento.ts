@@ -23,7 +23,7 @@
  * distância ao centro; o pé fica preso no chão.
  *
  * As árvores NÃO usam isto: a copa e o tronco têm os materiais próprios
- * (`copa`, `copaPerene`, `cascaArvore`) e os frutos delas seguem a conta
+ * (`copas`, `cascaArvore`) e os frutos delas seguem a conta
  * rígida da copa (`frutos_view`).
  */
 import * as THREE from 'three';

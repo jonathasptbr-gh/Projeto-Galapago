@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { compactarGeometria } from './atributos_compactos';
+import { malhaDeCartoes } from './cartoes_chao_view';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
-import { definirVolumeDeRecorte } from './recorte_chunks';
 import { encadearRemendo, remendar } from './remendo';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { invalidarSombra } from './sombra_cache';
@@ -273,25 +273,6 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
   }));
   const geoCartao = geometriaCartaoPedra(), { mat: matPedra, geo: geoPedra } = pedraDeMalha(uniforms, nuvens);
 
-  const malha = (nome: string, geo: THREE.BufferGeometry, mat: THREE.Material, matrizes: Float32Array, tons: Float32Array, de: number, ate: number, caixa: THREE.Box3): THREE.InstancedMesh => {
-    // Nasce com 0 e recebe a vista do buffer do lote, sem cópia (como a grama).
-    const m = new THREE.InstancedMesh(geo, mat, 0);
-    m.name = nome;
-    m.count = ate - de;
-    m.instanceMatrix = new THREE.InstancedBufferAttribute(matrizes.subarray(de * 16, ate * 16), 16);
-    m.instanceColor = new THREE.InstancedBufferAttribute(tons.subarray(de * 3, ate * 3), 3);
-    m.receiveShadow = true;
-    m.matrixAutoUpdate = false;
-    m.updateMatrix();
-    m.boundingBox = caixa;
-    m.boundingSphere = caixa.getBoundingSphere(new THREE.Sphere());
-    m.intersectsFrustum = function (this: THREE.InstancedMesh, f: THREE.Frustum): boolean {
-      return f.intersectsBox(_caixa.copy(caixa).applyMatrix4(this.matrixWorld));
-    };
-    definirVolumeDeRecorte(m, { caixa: () => caixa, dono: m });
-    return m;
-  };
-
   const malhas: SistemaPedras['malhas'] = (lote, [x0, z0]) => {
     const grupo = new THREE.Group();
     grupo.name = 'chao-pedras';
@@ -304,10 +285,10 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
       const caixa = new THREE.Box3(new THREE.Vector3(tx - FOLGA, baixo - FOLGA, z0 - FOLGA), new THREE.Vector3(tx + LADO_TRECHO + FOLGA, alto + FOLGA, z0 + TAMANHO_CHUNK + FOLGA));
       inteira.union(caixa);
       const [de, ate] = [lote.cortesCartoes[t], lote.cortesCartoes[t + 1]];
-      if (ate > de) todas.push(malha(`pedrisco:${t}`, geoCartao, matCartao, lote.matrizesCartoes, lote.tonsCartoes, de, ate, caixa));
+      if (ate > de) todas.push(malhaDeCartoes(`pedrisco:${t}`, geoCartao, matCartao, lote.matrizesCartoes, lote.tonsCartoes, de, ate, caixa));
     }
     if (lote.tonsPedras.length) {
-      const maiores = malha('pedra-chao', geoPedra, matPedra, lote.matrizesPedras, lote.tonsPedras, 0, lote.tonsPedras.length / 3, inteira);
+      const maiores = malhaDeCartoes('pedra-chao', geoPedra, matPedra, lote.matrizesPedras, lote.tonsPedras, 0, lote.tonsPedras.length / 3, inteira);
       maiores.castShadow = true;
       todas.push(maiores);
     }
@@ -329,5 +310,3 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
     },
   };
 }
-
-const _caixa = new THREE.Box3();

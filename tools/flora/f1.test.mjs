@@ -45,8 +45,8 @@ test('F1: silhuetas e nichos não são cópias da flora anterior', () => {
   assert.equal(registro.especies.conifera.nicho.montanha, 1);
   // T2: a pereira herda o papel do butiá (margem e campo), mas é caduca.
   assert.ok(registro.especies.pereira.nicho.margem > 0);
-  assert.equal(registro.especies.pereira.estacoes.folha, 'caduca');
-  assert.equal(registro.especies.conifera.estacoes.folha, 'perene');
+  assert.equal(registro.folhagens.pereira[0].folha, 'caduca');
+  assert.equal(registro.folhagens.conifera[0].folha, 'perene');
 });
 
 test('F1: pranchas trazem âncora F0 rotulada como referência, não como substituição', () => {

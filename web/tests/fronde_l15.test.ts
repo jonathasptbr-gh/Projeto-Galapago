@@ -88,7 +88,7 @@ describe('L15 — o shader da samambaia', () => {
     oclusao: criarOclusao(camera3dJson),
     chao: {} as ChaoUniforms,
     passagem: criarUniformesPassagem(),
-  }, true);
+  });
 
   it('a samambaia gira o grupo pelo aFronde (com a dobra do L13 só sem grupo); a taboa não muda', () => {
     const vs = compilar(m.samambaia).vertexShader;

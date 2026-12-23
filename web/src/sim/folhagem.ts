@@ -47,8 +47,6 @@ export interface PaletaFolhagem {
 export interface FolhagemCfg {
   /** As quatro estações, na ordem do ano (primavera … inverno). */
   estacoes?: unknown[];
-  /** As duas cores da bétula no outono. */
-  betula_outono?: Record<string, unknown>;
   /** Acúmulo/degelo da neve nas folhas. */
   neve_copa?: Record<string, unknown>;
   /** Resposta da folha à chuva. */
@@ -63,7 +61,6 @@ export const PADRAO = {
     { cor_a: [0.94, 0.7, 0.24], cor_b: [0.82, 0.34, 0.2], mistura: 0.62, queda: 0.45, brilho: 0.42 },
     { cor_a: [0.46, 0.4, 0.32], cor_b: [0.38, 0.33, 0.28], mistura: 0.72, queda: 0.7, brilho: 0.3 },
   ] as PaletaFolhagem[],
-  betula_outono: { cor_a: [0.98, 0.8, 0.2], cor_b: [0.93, 0.68, 0.12] } as Pick<PaletaFolhagem, 'cor_a' | 'cor_b'>,
   neve_copa: { neve_por_s: 0.0003, degelo_c: 3, degelo_por_s: 0.0000875, limiar_c: 4.5 },
   molhado: { tempo_s: 1.5, escurece: 0.12 },
 };
@@ -122,21 +119,6 @@ export function paletaDaEstacao(cfg: FolhagemCfg, estacao: number): PaletaFolhag
     queda: fracao(vindo.queda, padrao.queda),
     brilho: fracao(vindo.brilho, padrao.brilho),
   };
-}
-
-const CFGS_BETULA = new WeakMap<FolhagemCfg, FolhagemCfg>();
-
-/** R21: a folhagem da bétula — a de todas, com o outono amarelo dela (sem o vermelho). Guardada por cfg: o desenho pede a cada quadro. */
-export function cfgDaBetula(cfg: FolhagemCfg): FolhagemCfg {
-  let feito = CFGS_BETULA.get(cfg);
-  if (!feito) {
-    const cores = secao(cfg, 'betula_outono'), padrao = PADRAO.betula_outono;
-    const estacoes = [0, 1, 2, 3].map((e) => paletaDaEstacao(cfg, e));
-    estacoes[2] = { ...estacoes[2], cor_a: triploAparado(cores.cor_a, padrao.cor_a), cor_b: triploAparado(cores.cor_b, padrao.cor_b) };
-    feito = { ...cfg, estacoes };
-    CFGS_BETULA.set(cfg, feito);
-  }
-  return feito;
 }
 
 /** Fração do ano da rampa de virada: a mesma semana do relógio (7 de 112 dias). */
@@ -229,6 +211,9 @@ export function passoMolhado(
   return clamp01(alvo + (atual - alvo) * k);
 }
 
+/** Começo e fim da queda das folhas, na fração do ano. */
+export const QUEDA_DO_ANO: readonly [number, number] = [0.52, 0.74];
+
 /**
  * T3 — desfolha gradual (decisão do operador, 2026-12-14): a fração das
  * folhas da copa caduca que já caiu, pela fração do ano `f` (primavera
@@ -237,7 +222,8 @@ export function passoMolhado(
  * perde as folhas aos poucos no outono (de 0,52 a 0,74, curva suave) e fica
  * nua no inverno. O shader some com cada cartão quando o
  * sorteio dele (o billboard do miolo primeiro) fica abaixo deste valor.
- * Perenes não usam.
+ * Perenes não usam. A espécie que cai noutra época traz a `janela` da queda
+ * dela (`sim/folhas_especie`).
  *
  * B31 (2026-12-14): a brotação era no começo da primavera (0–0,08), e o jogo
  * novo começa no dia 0 da primavera às 9 h (f ≈ 0,003): as árvores nasciam
@@ -246,11 +232,10 @@ export function passoMolhado(
  * DEPOIS dela, no dia 9 (o primeiro com a copa cheia; `inicio` do
  * `calendario.json`).
  */
-export function desfolhaGradual(f: number): number {
+export function desfolhaGradual(f: number, janela: readonly [number, number] = QUEDA_DO_ANO): number {
   if (!Number.isFinite(f)) return 0;
   const x = f - Math.floor(f);
   if (x < 0.25) return 1 - smoothstep(0, 0.08, x);
   if (x < 0.5) return 0;
-  if (x < 0.75) return smoothstep(0.52, 0.74, x);
-  return 1;
+  return smoothstep(janela[0], janela[1], x);
 }

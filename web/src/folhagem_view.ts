@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import {
-  cfgDaBetula,
   desfolhaGradual,
   paletaDaEstacao,
   paletaDoAno,
@@ -9,8 +8,10 @@ import {
   type FolhagemCfg,
   type PaletaFolhagem,
 } from './sim/folhagem';
+import { FOLHAGENS, FOLHA_POR_ESPECIE, PORTE_NOVA, folhaCaida, paletaDaEspecie, type FolhagemDaEspecie } from './sim/folhas_especie';
 import { glslHash } from './glsl_comum';
 import { encadearRemendo, remendar } from './remendo';
+import { ESCALA_ARVORE } from './sim/flora_plano';
 
 /**
  * FOLHAGEM — a metade de desenho da vegetação (fatia "folhagem" do plano de
@@ -52,13 +53,12 @@ const ESCURECE = 0.12;
 export interface UniformesFolhagem {
   uCopaA: { value: THREE.Vector3 };
   uCopaB: { value: THREE.Vector3 };
-  /** R21: as duas cores da bétula, que no outono amarela em vez de avermelhar (`cfgDaBetula`). */
-  uBetulaA: { value: THREE.Vector3 };
-  uBetulaB: { value: THREE.Vector3 };
   uMistura: { value: number };
   uQueda: { value: number };
-  /** T3: fração de folhas caídas da copa caduca (`desfolhaGradual`); 0 nas perenes. */
+  /** T3: fração de folhas caídas da copa (`desfolhaGradual` × o que a espécie perde); 0 nas perenes. */
   uQuedaT3: { value: number };
+  /** R35: a parte que a árvore nova segura no inverno e 1 ÷ a escala da espécie (`folhasDaEspecie`). */
+  uRetem: { value: THREE.Vector2 };
   uBrilho: { value: number };
   uNeveCopa: { value: number };
   uMolhado: { value: number };
@@ -72,9 +72,45 @@ export interface UniformesFolhagem {
  * segura o objeto vivo nem copia nada a cada quadro.
  */
 const CFGS = new WeakMap<UniformesFolhagem, FolhagemCfg>();
+/** R35: as copas das árvores, uma por linha da tabela de espécies, na ordem de `FOLHAGENS`. */
+const ESPECIES = new WeakMap<UniformesFolhagem, UniformesFolhagem[]>();
+/** A data (em 1/8192 do ano) e o botão com que as copas das espécies foram escritas. */
+const ESCRITAS = new WeakMap<UniformesFolhagem, string>();
+
+/**
+ * R35: os uniformes da copa de uma espécie — os de todas (neve, chuva, sol),
+ * com as cores, a queda e a retenção próprias. Mesmo programa, valores diferentes.
+ */
+export function folhasDaEspecie(u: UniformesFolhagem, f: FolhagemDaEspecie): UniformesFolhagem {
+  let todas = ESPECIES.get(u);
+  if (!todas) {
+    todas = FOLHAGENS.map((e) => ({
+      ...u,
+      uCopaA: { value: u.uCopaA.value.clone() },
+      uCopaB: { value: u.uCopaB.value.clone() },
+      uMistura: { value: e.folha === 'perene' ? 0 : u.uMistura.value },
+      uQueda: { value: e.cai * u.uQueda.value },
+      uQuedaT3: { value: e.cai * u.uQuedaT3.value },
+      uRetem: { value: new THREE.Vector2(e.retemNova, 1 / (ESCALA_ARVORE[e.especie as keyof typeof ESCALA_ARVORE] ?? 1)) },
+    }));
+    ESPECIES.set(u, todas);
+  }
+  return todas[f.indice];
+}
 
 /** O sorteio por folha e por árvore; a queda na sombra (`criarSombraT3`, `criarSombraCopa`) usa o mesmo. */
 export const HASH_FOLHA = glslHash('hashFolha');
+
+/**
+ * R35: o que já caiu desta árvore — a nova (a escala dela sobre a da espécie,
+ * `PORTE_NOVA`) segura parte da folha seca. Entra com `QUEDA_CODIGO` e `QUEDA_T3_CODIGO`.
+ */
+export const QUEDA_DECL = `uniform vec2 uRetem;
+${HASH_FOLHA}
+float quedaDaArvore(float queda, mat4 inst) {
+  return queda * (1.0 - uRetem.x * (1.0 - smoothstep(${PORTE_NOVA[0].toFixed(2)}, ${PORTE_NOVA[1].toFixed(2)}, length(inst[1].xyz) * uRetem.y)));
+}
+`;
 
 /** Declarações do vértice (antes do shader do Lambert). */
 const VERTICE_DECL = `uniform float uQueda;
@@ -83,7 +119,7 @@ varying vec3 vFolhaNormal;
 varying vec2 vFolhaXZ;
 varying float vFolhaY;
 varying float vFolhaBaseY;
-${HASH_FOLHA}
+${QUEDA_DECL}
 `;
 
 /**
@@ -111,12 +147,12 @@ const VERTICE_CODIGO = `#include <begin_vertex>
  * folha quando o hash da posição da instância cai abaixo de `uQueda`.
  * `transformed = vec3(0.0)` leva os três vértices ao mesmo ponto — triângulo
  * degenerado, sem fragmento (e sem custo de fragmento). A sombra da copa sem
- * T3 entra com este mesmo trecho (precisa de `uQueda` e `HASH_FOLHA`).
+ * T3 entra com este mesmo trecho (precisa de `uQueda` e `QUEDA_DECL`).
  */
 export const QUEDA_CODIGO = `#ifdef USE_INSTANCING
         // Queda de folha: mesmo hash da cor, para o tufo que some ser sempre o
         // mesmo dentro da estação (nada de folha piscando a cada quadro).
-        if (hashFolha(instanceMatrix[3].xz) < uQueda) transformed = vec3(0.0);
+        if (hashFolha(instanceMatrix[3].xz) < quedaDaArvore(uQueda, instanceMatrix)) transformed = vec3(0.0);
       #endif
       #include <project_vertex>`;
 
@@ -126,12 +162,12 @@ export const QUEDA_CODIGO = `#ifdef USE_INSTANCING
  * primeiro), misturado a 25% com o hash da árvore para as copas vizinhas não
  * desfolharem iguais. `t3Escala` zera também o quad do billboard, que abre
  * depois (`copa_t3_view`). A sombra T3 entra com este mesmo trecho (precisa de
- * `uQuedaT3`, `aT3` e `HASH_FOLHA`).
+ * `uQuedaT3`, `aT3` e `QUEDA_DECL`).
  */
 export const QUEDA_T3_CODIGO = `float t3Escala = 1.0;
       #ifdef USE_INSTANCING
         float t3Sorteio = mix(aT3.w, hashFolha(instanceMatrix[3].xz), 0.25);
-        if (t3Sorteio < uQuedaT3) { transformed = vec3(0.0); t3Escala = 0.0; }
+        if (t3Sorteio < quedaDaArvore(uQuedaT3, instanceMatrix)) { transformed = vec3(0.0); t3Escala = 0.0; }
       #endif
       #include <project_vertex>`;
 
@@ -198,11 +234,10 @@ export function criarFolhagem(cfg: unknown): UniformesFolhagem {
   const u: UniformesFolhagem = {
     uCopaA: { value: new THREE.Vector3(p.cor_a[0], p.cor_a[1], p.cor_a[2]) },
     uCopaB: { value: new THREE.Vector3(p.cor_b[0], p.cor_b[1], p.cor_b[2]) },
-    uBetulaA: { value: new THREE.Vector3(p.cor_a[0], p.cor_a[1], p.cor_a[2]) },
-    uBetulaB: { value: new THREE.Vector3(p.cor_b[0], p.cor_b[1], p.cor_b[2]) },
     uMistura: { value: p.mistura },
     uQueda: { value: p.queda },
     uQuedaT3: { value: desfolhaGradual(0.3) },
+    uRetem: { value: new THREE.Vector2(0, 1) },
     uBrilho: { value: p.brilho },
     uNeveCopa: { value: 0 },
     uMolhado: { value: 0 },
@@ -242,14 +277,27 @@ export function atualizarFolhagem(
     ? paletaDoAno(c, fracaoAno)
     : paletaDaEstacao(c, estacao));
   const p = paletaDe(cfg);
-  const betula = paletaDe(cfgDaBetula(cfg));
-  u.uBetulaA.value.fromArray(betula.cor_a);
-  u.uBetulaB.value.fromArray(betula.cor_b);
+  const ano = fracaoAno ?? (Math.floor(Number.isFinite(estacao) ? estacao : 0) + 0.5) / 4;
+  const data = `${Math.round(ano * 8192)}|${FOLHA_POR_ESPECIE.ligada}`;
+  const especies = ESPECIES.get(u);
+  if (especies && ESCRITAS.get(u) !== data) {
+    ESCRITAS.set(u, data);
+    especies.forEach((e, i) => {
+      const f = FOLHAGENS[i];
+      const pe = paletaDaEspecie(cfg, f, ano, paletaDe);
+      e.uCopaA.value.fromArray(pe.cor_a);
+      e.uCopaB.value.fromArray(pe.cor_b);
+      e.uMistura.value = pe.mistura;
+      e.uQueda.value = pe.queda;
+      e.uQuedaT3.value = folhaCaida(f, ano);
+      e.uRetem.value.x = FOLHA_POR_ESPECIE.ligada ? f.retemNova : 0;
+    });
+  }
   u.uCopaA.value.set(p.cor_a[0], p.cor_a[1], p.cor_a[2]);
   u.uCopaB.value.set(p.cor_b[0], p.cor_b[1], p.cor_b[2]);
   u.uMistura.value = p.mistura;
   u.uQueda.value = p.queda;
-  u.uQuedaT3.value = desfolhaGradual(fracaoAno ?? (Math.floor(Number.isFinite(estacao) ? estacao : 0) + 0.5) / 4);
+  u.uQuedaT3.value = desfolhaGradual(ano);
   u.uBrilho.value = p.brilho;
 
   // Sem clima (antes do primeiro `plano`), nada acumula e nada molha; o que já

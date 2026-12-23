@@ -1579,7 +1579,7 @@ export async function construirCenaJanela(
     const entradaFlora = entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacaoJanela);
     const vegetacaoFlora = entradaFlora.vegetacao;
     const poisDoChunk = entradaFlora.poisDoChunk;
-    const floraDaGrama = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, vegetacaoJanela), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO };
+    const floraDaGrama = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, vegetacaoJanela), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO, densidadeArvores: DENSIDADE_ARVORES_JOGO };
     // A altura de POIs e flora sai do relevo DO CHUNK (o mesmo em qualquer
     // janela); antes do terreno montado, do campo da janela.
     // Com os selos também fora do campo do chunk, como no Worker (`preparo`).
@@ -2420,7 +2420,7 @@ export async function construirCenaJanela(
       ([cx, cz]) => !cache.has(chaveDe(cx, cz))
     );
     // Com o campo da janela (T6: já editado), a grama planta no chão de verdade.
-    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo, estiloChao, { vegetacao: dadosVegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO });
+    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo, estiloChao, { vegetacao: dadosVegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO, densidadeArvores: DENSIDADE_ARVORES_JOGO });
     novoMapa.edicoesGrama = (novoMapa.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
     const prep = criarConteudo(novoMapa, novoMundo, { vegetacao: dadosVegetacao, gramaChunks });
     while (!prep.passo(Infinity)) {
@@ -2465,6 +2465,9 @@ export async function construirCenaJanela(
       alvo.add(pedras.grupo);
       soltar.push(pedras.soltar);
     }
+    const folhas = sistemaGrama.folhasDeAquecer();
+    grupo.add(folhas.grupo);
+    soltar.push(folhas.soltar);
     conteudo.add(grupo);
     esmaecer.entrar([vestido, chunksGrupo], performance.now());
     return {

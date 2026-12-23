@@ -24,6 +24,7 @@ import { ALTURA, LARGURA } from './sim/natureza';
 import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
 import type { LoteGrama } from './sim/grama_lote';
 import { criarSistemaPedras, type SistemaPedras } from './chao_pedras_view';
+import { criarSistemaFolhas, type SistemaFolhas } from './folhas_chao_view';
 import {
   CARTAO_INCLINA,
   CERDA_ALTURA,
@@ -1362,6 +1363,8 @@ export interface SistemaGrama {
   malhas(lote: LoteGrama, origem: [number, number]): MalhasGrama;
   /** MA3b: uma instância degenerada de cada material do chão de pedras, para compilar no boot. */
   pedrasDeAquecer(): { grupo: THREE.Group; soltar(): void };
+  /** R32: um cartão degenerado das folhas no chão, para compilar no boot. */
+  folhasDeAquecer: SistemaFolhas['aquecer'];
   /** Paleta da estação e flores: os uniforms são do sistema inteiro. */
   atualizar(estacao: number, clima: EstadoClima | null): void;
   /** A textura R8 da máscara de grama (o chão a lê em `tMascaraGrama`). */
@@ -1779,6 +1782,8 @@ export function criarSistemaGrama(
   // MA3b: só nasce com o primeiro lote que tem pedra (sem a MONTANHA, nunca).
   let sistemaPedras: SistemaPedras | null = null;
   const pedrasDaCena = (): SistemaPedras => (sistemaPedras ??= criarSistemaPedras(uniforms, nuvens));
+  // R32: as folhas no chão leem os mesmos uniforms.
+  const sistemaFolhas = criarSistemaFolhas(uniforms, nuvens);
 
   const malhas = (lote: LoteGrama, origemLote: [number, number]): MalhasGrama => {
     const grupo = new THREE.Group();
@@ -1988,6 +1993,8 @@ export function criarSistemaGrama(
     }
     // MA3b: a pedra solta do chão da montanha.
     const pedras = lote.pedras ? pedrasDaCena().malhas(lote.pedras, origemLote) : null;
+    const folhas = lote.folhas ? sistemaFolhas.malhas(lote.folhas, origemLote) : null;
+    if (folhas) grupo.add(folhas.grupo);
     return {
       grupo,
       pedras: pedras?.grupo ?? null,
@@ -2000,6 +2007,7 @@ export function criarSistemaGrama(
         for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores, ...camadas.beira]) malha.dispose();
         sombra?.geometry.dispose();
         pedras?.soltar();
+        folhas?.soltar();
       },
     };
   };
@@ -2035,6 +2043,7 @@ export function criarSistemaGrama(
     uniforms,
     malhas,
     pedrasDeAquecer: () => pedrasDaCena().aquecer(),
+    folhasDeAquecer: sistemaFolhas.aquecer,
     atualizar,
     mascara: (bytes, largura, altura) => texturaMascara(bytes, largura, altura),
     configurarEstilo,

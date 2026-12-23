@@ -36,7 +36,8 @@ import type { MeshData } from './types';
 import { makeBarkMaterial, makeGeometry, makeLeafMaterial, type WindUniforms } from './world';
 import { atributoFronde, criarUniformesPassagem, makePlantaMaterial, type FormaPlanta, type MalhaComFrondes, type UniformesPassagem } from './flora_vento';
 import { PORTES } from './sim/vento_porte';
-import { HASH_FOLHA, QUEDA_CODIGO, aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
+import { QUEDA_CODIGO, QUEDA_DECL, aplicarFolhagem, folhasDaEspecie, type UniformesFolhagem } from './folhagem_view';
+import { FOLHAGENS, folhagemDaMalha } from './sim/folhas_especie';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { comFragmentoVazio, profundidadeSemCor } from './sombra_tela';
@@ -470,6 +471,32 @@ export type { ResumoFlora } from './sim/flora_plano';
 
 // --- cena (three) -----------------------------------------------------------
 
+/** Os materiais da copa de uma espécie: em pé e deitada, nas duas qualidades, com as sombras. */
+export interface CopaDaEspecie {
+  /** A copa do estilo (baixa) e a de ramos e billboards (T3, alta e média). */
+  estilo: THREE.MeshLambertMaterial;
+  t3: THREE.MeshLambertMaterial;
+  /**
+   * B49b: a copa deitada — o programa das copas em pé, sem a dobra do vento e
+   * com a passagem (`copa_caida_view`).
+   */
+  deitadaEstilo: THREE.MeshLambertMaterial;
+  deitadaT3: THREE.MeshLambertMaterial;
+  /** B9: a sombra com a curva e a mesma queda do desenho. */
+  sombraEstilo: THREE.MeshDepthMaterial;
+  sombraT3: THREE.MeshDepthMaterial;
+}
+
+/** Os materiais da copa da malha `Folhas_<Especie>_<n>`, em pé ou deitada. */
+export function copaDaMalha(materiais: MateriaisFlora, malha: string): CopaDaEspecie {
+  return materiais.copas[folhagemDaMalha(malha).indice];
+}
+
+/** O material da copa caída `nome` (`Copas_caidas_…`): a deitada da espécie dela, de cartões ou inteira. */
+export function copaDaCaida(materiais: MateriaisFlora, nome: string, cartoes: boolean): THREE.MeshLambertMaterial {
+  return copaDaMalha(materiais, lerNomeDaCopaCaida(nome).copa ?? '')[cartoes ? 'deitadaT3' : 'deitadaEstilo'];
+}
+
 export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
   /** R37: a casca da bétula caída (as outras caídas usam a `casca`). */
@@ -478,13 +505,14 @@ export interface MateriaisFlora {
   cascaArvore: THREE.MeshLambertMaterial;
   /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
   sombraArvore: THREE.MeshDepthMaterial;
-  /** B9: a sombra da copa caduca sem T3 — a curva e a queda por árvore (`uQueda`). */
-  sombraCopa: THREE.MeshDepthMaterial;
   /** R14: a sombra do sol dos arbustos (F2 com sombra, sub-bosque, samambaia), mais larga (`LARGURA_SOMBRA_ARBUSTO`). */
   sombraArbusto: THREE.MeshDepthMaterial;
-  copa: THREE.MeshLambertMaterial;
-  /** T2b: a copa do salgueiro — a copa comum com o pêndulo das cortinas (`pendulo_view`). */
-  copaSalgueiro: THREE.MeshLambertMaterial;
+  /**
+   * R35: os materiais de copa de cada linha da tabela de espécies, na ordem de
+   * `FOLHAGENS` (`copaDaMalha`). O programa é o mesmo; mudam as cores, a queda
+   * e o que a árvore nova segura. Só o salgueiro tem o pêndulo das cortinas (T2b).
+   */
+  copas: CopaDaEspecie[];
   /** L13: a planta do sub-bosque (vento por porte e passagem, `flora_vento`). */
   subBosque: THREE.MeshLambertMaterial;
   /** L13: a samambaia e a taboa, cada uma com o seu porte e a sua medida. */
@@ -494,32 +522,9 @@ export interface MateriaisFlora {
   f2: Record<FormaF2, THREE.MeshLambertMaterial>;
   /** R6: a copa deitada da caída recente (o desenho do R6, sem a copa da espécie). */
   copaCaida: THREE.MeshLambertMaterial;
-  /**
-   * B49b: a copa deitada com a folhagem da mata — o programa das copas em pé
-   * (T3 na alta e na média, a do estilo na baixa; a perene na conífera), sem
-   * a dobra do vento e com a passagem (`copa_caida_view`).
-   */
-  copaDeitada: {
-    t3: THREE.MeshLambertMaterial;
-    t3Perene: THREE.MeshLambertMaterial;
-    t3Betula: THREE.MeshLambertMaterial;
-    estilo: THREE.MeshLambertMaterial;
-    estiloPerene: THREE.MeshLambertMaterial;
-    estiloBetula: THREE.MeshLambertMaterial;
-  };
-  /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
-  copaPerene?: THREE.MeshLambertMaterial;
-  /** R21: a copa da bétula, igual à comum e do mesmo programa, amarela no outono. */
-  copaBetula: THREE.MeshLambertMaterial;
-  /** T3: as copas de ramos e billboards (comum, salgueiro, perene) e as sombras delas. */
+  /** T3: os uniformes do atlas e os pré-passes. */
   t3: {
     u: UniformesT3;
-    copa: THREE.MeshLambertMaterial;
-    copaSalgueiro: THREE.MeshLambertMaterial;
-    copaPerene?: THREE.MeshLambertMaterial;
-    copaBetula: THREE.MeshLambertMaterial;
-    sombra: THREE.MeshDepthMaterial;
-    sombraPerene: THREE.MeshDepthMaterial;
     /** AC1: o material de pré-passe de profundidade de cada copa T3 (`OTIM.prepasseCopasT3`). */
     pre: ReadonlyMap<THREE.Material, THREE.MeshLambertMaterial>;
   };
@@ -593,7 +598,7 @@ export interface SistemaFlora {
  * oclusão (pedido do operador: arbusto, sub-bosque, capim e grama não entram;
  * pedra, tronco caído, galho e raiz também não, em qualquer altitude — B68).
  */
-export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, previewF1 = false): MateriaisFlora {
+export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): MateriaisFlora {
   // L13: os uniformes da passada, da brisa e do vento forte (os da grama).
   // V3b: as copas, os troncos das árvores e os frutos também leem a brisa e o
   // vento forte em ondas, rígidos (`sim/vento_copa`).
@@ -612,25 +617,20 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarNeveNoObjeto(cascaBetulaCaida, opcoes.chao, superficieJson);
   aplicarCascaBetula(cascaBetulaCaida, true);
 
-  const copaEstilo = (folhagem: UniformesFolhagem): THREE.MeshLambertMaterial => {
+  const copaEstilo = (folhagem: UniformesFolhagem, salgueiro: boolean): THREE.MeshLambertMaterial => {
     const m = makeLeafMaterial(opcoes.wind, passagem);
     aplicarFolhagem(m, folhagem, true);
     aplicarCopaEsferica(m);
     aplicarOclusao(m, opcoes.oclusao, 'folha');
     aplicarCurva(m);
+    // T2b: as cortinas do salgueiro sentem os mesmos sopros e rajadas no ponto que a grama (V2/V2b).
+    if (salgueiro) aplicarPendulo(m, opcoes.wind, passagem);
     return m;
   };
-  const betula = { ...opcoes.folhagem, uCopaA: opcoes.folhagem.uBetulaA, uCopaB: opcoes.folhagem.uBetulaB };
-  const copa = copaEstilo(opcoes.folhagem);
-  const copaBetula = copaEstilo(betula);
-
-  const copaSalgueiro = copaEstilo(opcoes.folhagem);
 
   // L13 (B24): samambaia, planta do sub-bosque e taboa, cada uma com o seu
   // material (vento por porte e passagem); as árvores não passam por aqui.
-  // T2b: as cortinas do salgueiro sentem os mesmos sopros e rajadas no ponto que a grama (V2/V2b).
-  aplicarPendulo(copaSalgueiro, opcoes.wind, passagem);
-  // As perenes (azevinho, conífera): neve e chuva sim, a queda e a cor do outono não.
+  // A moita perene (azevinho): neve e chuva sim, a queda e a cor do outono não.
   const perene = { ...opcoes.folhagem, uQueda: { value: 0 }, uQuedaT3: { value: 0 }, uMistura: { value: 0 } };
   const subBosque = makePlantaMaterial(opcoes.wind, passagem, 'sub_bosque');
   const samambaia = makePlantaMaterial(opcoes.wind, passagem, 'samambaia');
@@ -648,13 +648,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
 
   // Lote 12: sem `alphaTest` na malha (a flora não recorta), fragmento vazio (`OTIM.sombraFragmentoVazio`).
   const sombraArvore = comFragmentoVazio(criarSombraCurva());
-  const sombraCopa = comFragmentoVazio(criarSombraCopa(opcoes.folhagem.uQueda));
   const sombraArbusto = comFragmentoVazio(criarSombraArbusto());
-  // L3.5/C3: a queda das copas entra na profundidade; o limiar de cada tufo
-  // (`hash` da GPU, e na T3 `mix(aT3.w, hash, 0,25)`) fica em [0, 1]. O
-  // cache da sombra redesenha quando a queda anda por essa faixa.
-  vigiarNaSombra(opcoes.folhagem.uQueda, [0, 1]);
-  vigiarNaSombra(opcoes.folhagem.uQuedaT3, [0, 1]);
   // T3: as mesmas cadeias de patch, com a queda por cartão e o atlas por último.
   const uT3 = criarUniformesT3();
   const prepassesT3 = new Map<THREE.Material, THREE.MeshLambertMaterial>();
@@ -678,16 +672,6 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     prepassesT3.set(m, pre);
     return m;
   };
-  const t3 = {
-    u: uT3,
-    copa: copaT3(opcoes.folhagem, false),
-    copaSalgueiro: copaT3(opcoes.folhagem, true),
-    copaBetula: copaT3(betula, false),
-    ...(previewF1 ? { copaPerene: copaT3(perene, false) } : {}),
-    sombra: criarSombraT3(uT3, opcoes.folhagem.uQuedaT3),
-    sombraPerene: criarSombraT3(uT3, { value: 0 }),
-    pre: prepassesT3,
-  };
   // B49b: a copa deitada — a mesma cadeia da copa em pé (folhagem, esférica,
   // atlas da T3, mediump), sem curva, sem pêndulo, sem pré-passe, e a dobra do
   // vento trocada pela passagem.
@@ -703,17 +687,23 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     }
     return m;
   };
-  const copaDeitada = {
-    t3: deitada(opcoes.folhagem, true),
-    t3Perene: deitada(perene, true),
-    t3Betula: deitada(betula, true),
-    estilo: deitada(opcoes.folhagem, false),
-    estiloPerene: deitada(perene, false),
-    estiloBetula: deitada(betula, false),
-  };
-  if (!previewF1) return { casca, cascaArvore, cascaBetulaCaida, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
-  const copaPerene = copaEstilo(perene);
-  return { casca, cascaArvore, cascaBetulaCaida, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  const copas = FOLHAGENS.map((f): CopaDaEspecie => {
+    const folhas = folhasDaEspecie(opcoes.folhagem, f), salgueiro = f.especie === 'salgueiro';
+    // L3.5/C3: a queda das copas entra na profundidade; o limiar de cada tufo
+    // (`hash` da GPU, e na T3 `mix(aT3.w, hash, 0,25)`) fica em [0, 1]. O
+    // cache da sombra redesenha quando a queda anda por essa faixa.
+    vigiarNaSombra(folhas.uQueda, [0, 1]);
+    vigiarNaSombra(folhas.uQuedaT3, [0, 1]);
+    return {
+      estilo: copaEstilo(folhas, salgueiro),
+      t3: copaT3(folhas, salgueiro),
+      deitadaEstilo: deitada(folhas, false),
+      deitadaT3: deitada(folhas, true),
+      sombraEstilo: comFragmentoVazio(criarSombraCopa(folhas)),
+      sombraT3: criarSombraT3(uT3, folhas),
+    };
+  });
+  return { casca, cascaArvore, cascaBetulaCaida, copas, subBosque, samambaia, taboa, f2, copaCaida, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
 }
 
 /**
@@ -770,38 +760,29 @@ function criarSombraArbusto(): THREE.MeshDepthMaterial {
  * B9: sombra da copa rígida sem T3 — a curva e a MESMA queda por árvore do
  * desenho (`QUEDA_CODIGO` da folhagem). Sem isso, a caduca nua no inverno
  * faria sombra de copa cheia.
- * A conífera e as perenes seguem com `sombraArvore` (queda 0).
+ * Na perene a queda é sempre 0.
  */
-function criarSombraCopa(queda: { value: number }): THREE.MeshDepthMaterial {
+function criarSombraCopa({ uQueda, uRetem }: UniformesFolhagem): THREE.MeshDepthMaterial {
   const mat = criarSombraCurva();
   mat.name = 'sombra-copa';
   encadearRemendo(mat, 'queda-copa', (shader) => remendar(shader, {
-    uniforms: { uQueda: queda },
-    verticeDecl: `uniform float uQueda;\n${HASH_FOLHA}\n`,
+    uniforms: { uQueda, uRetem },
+    verticeDecl: `uniform float uQueda;\n${QUEDA_DECL}`,
     vertice: [['#include <project_vertex>', QUEDA_CODIGO]],
   }));
   return mat;
 }
 
-/** Todos os materiais guardados em `v` (objetos e mapas aninhados: `f2`, `copaDeitada`, `t3`), cada um uma vez. */
+/** Todos os materiais guardados em `v` (objetos, listas e mapas aninhados: `f2`, `copas`, `t3`), cada um uma vez. */
 function materiaisDe(v: unknown, achados = new Set<THREE.Material>()): Set<THREE.Material> {
   if (v instanceof THREE.Material) achados.add(v);
-  else if (v instanceof Map) for (const m of v.values()) materiaisDe(m, achados);
+  else if (v instanceof Map || Array.isArray(v)) for (const m of v.values()) materiaisDe(m, achados);
   else if (v && Object.getPrototypeOf(v) === Object.prototype) for (const m of Object.values(v)) materiaisDe(m, achados);
   return achados;
 }
 
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t3 = false): THREE.MeshLambertMaterial {
-  if (t3 && tipo === 'copa') {
-    if (nome.startsWith('Folhas_Conifera_') && materiais.t3.copaPerene) return materiais.t3.copaPerene;
-    if (nome.startsWith('Folhas_Salgueiro_')) return materiais.t3.copaSalgueiro;
-    if (nome.startsWith('Folhas_Betula_')) return materiais.t3.copaBetula;
-    return materiais.t3.copa;
-  }
-  if (tipo === 'copa' && nome.startsWith('Folhas_Conifera_') && materiais.copaPerene) return materiais.copaPerene;
-  if (tipo === 'copa' && nome.startsWith('Folhas_Salgueiro_')) return materiais.copaSalgueiro;
-  if (tipo === 'copa' && nome.startsWith('Folhas_Betula_')) return materiais.copaBetula;
-  if (tipo === 'copa') return materiais.copa;
+  if (tipo === 'copa') return copaDaMalha(materiais, nome)[t3 ? 't3' : 'estilo'];
   if (tipo === 'tronco') return materiais.cascaArvore;
   if (tipo === 'samambaia') return materiais.samambaia;
   if (tipo === 'sub_bosque') return materiais.subBosque;
@@ -821,7 +802,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
  */
 export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const { asset } = opcoes;
-  const materiais = criarMateriaisFlora(opcoes, Boolean(asset.meshes.Folhas_Conifera_0));
+  const materiais = criarMateriaisFlora(opcoes);
   // Item 2: os frutos (`frutos_view`), um material para todos os chunks.
   const materialFruto = criarMaterialFruto(opcoes.wind, opcoes.passagem ?? criarUniformesPassagem());
   // CAM1: o fruto no galho some junto com a copa da árvore na transparência da câmera.
@@ -1016,13 +997,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   function vestirDeitada(inst: THREE.InstancedMesh): void {
     const nome = inst.userData.malha as string;
-    const copaDe = lerNomeDaCopaCaida(nome).copa ?? '';
-    const conifera = copaDe.startsWith('Folhas_Conifera_') && Boolean(materiais.copaPerene);
-    const betula = copaDe.startsWith('Folhas_Betula_');
-    const d = materiais.copaDeitada;
-    inst.material = geometrias.get(nome)?.userData.copa === 't3'
-      ? (conifera ? d.t3Perene : betula ? d.t3Betula : d.t3)
-      : (conifera ? d.estiloPerene : betula ? d.estiloBetula : d.estilo);
+    inst.material = copaDaCaida(materiais, nome, geometrias.get(nome)?.userData.copa === 't3');
   }
   const preDaCopa = (m: THREE.Material | THREE.Material[]): THREE.Material | undefined =>
     Array.isArray(m) ? undefined : materiais.t3.pre.get(m);
@@ -1077,10 +1052,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const nome = inst.userData.malha as string;
     const t3 = geometrias.get(nome)?.userData.copa === 't3';
     inst.material = materialDoTipo('copa', materiais, nome, t3);
-    // B9: a sombra some com a copa que cai (a perene não cai: `sombraArvore`).
-    inst.customDepthMaterial = t3
-      ? (nome.startsWith('Folhas_Conifera_') ? materiais.t3.sombraPerene : materiais.t3.sombra)
-      : (inst.material === materiais.copaPerene ? materiais.sombraArvore : materiais.sombraCopa);
+    // B9: a sombra some com a copa que cai.
+    inst.customDepthMaterial = copaDaMalha(materiais, nome)[t3 ? 'sombraT3' : 'sombraEstilo'];
   }
   function aplicarCopas(): void {
     if (folhagemT3Ligada && !folhagemT3Quebrada && !malhasT3) {
@@ -1352,7 +1325,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         if ((tipo === 'copa') !== malha.startsWith('Folhas_')) continue;
         const deitada = tipo === 'copa_caida' ? lerNomeDaCopaCaida(malha).copa : null;
         const chave = deitada
-          ? `deitada|${deitada.startsWith('Folhas_Conifera_')}`
+          ? `deitada|${folhagemDaMalha(deitada).indice}`
           : tipo === 'copa'
             ? `copa|${materialDoTipo(tipo, materiais, malha).uuid}|${materialDoTipo(tipo, materiais, malha, true).uuid}`
             : `${materialDoTipo(tipo, materiais, malha).uuid}|${sombraDe(tipo)}`;

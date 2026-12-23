@@ -7,9 +7,10 @@ import floraF1 from '../public/data/flora_f1.json';
 import { CLARO } from '../src/casca_betula';
 import type { ChaoUniforms } from '../src/chao_view';
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
-import { criarMateriaisFlora } from '../src/flora_detalhada';
+import { copaDaMalha, criarMateriaisFlora } from '../src/flora_detalhada';
 import { criarOclusao } from '../src/oclusao_view';
-import { cfgDaBetula, PADRAO, paletaDaEstacao } from '../src/sim/folhagem';
+import { paletaDaEstacao, type PaletaFolhagem } from '../src/sim/folhagem';
+import { folhagemDaMalha, paletaDaEspecie } from '../src/sim/folhas_especie';
 import { compilar } from './apoio/shader';
 
 /** R21 — a bétula: tronco de uma cor com o desenho no shader, e a copa que amarela no outono. */
@@ -50,12 +51,12 @@ describe('R21 — a copa da bétula no outono', () => {
   const amarela = ([r, g, b]: readonly number[]): boolean => g / r > 0.7 && b < 0.35;
 
   it('amarela no outono; nas outras estações é a de todas', () => {
-    const cfg = cfgDaBetula(folhagemJson);
-    const outono = paletaDaEstacao(cfg, 2);
+    const betula = folhagemDaMalha('Folhas_Betula_0');
+    const em = (e: number): PaletaFolhagem => paletaDaEspecie(folhagemJson, betula, (e + 0.5) / 4, (c) => paletaDaEstacao(c, e));
+    const outono = em(2);
     expect(amarela(outono.cor_a) && amarela(outono.cor_b)).toBe(true);
     expect(amarela(paletaDaEstacao(folhagemJson, 2).cor_b)).toBe(false);
-    for (const e of [0, 1, 3]) expect(paletaDaEstacao(cfg, e)).toEqual(paletaDaEstacao(folhagemJson, e));
-    expect(folhagemJson.betula_outono).toEqual(PADRAO.betula_outono);
+    for (const e of [0, 1, 3]) expect(em(e).cor_a).toEqual(paletaDaEstacao(folhagemJson, e).cor_a);
   });
 
   it('cada copa de bétula lê a cor dela no mesmo programa da copa comum', () => {
@@ -63,14 +64,15 @@ describe('R21 — a copa da bétula no outono', () => {
     const m = criarMateriaisFlora({
       wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.4 } },
       folhagem, oclusao: criarOclusao(camera3dJson), chao: {} as ChaoUniforms,
-    }, true);
+    });
     atualizarFolhagem(folhagem, 2, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1));
-    for (const [betula, comum] of [[m.copaBetula, m.copa], [m.t3.copaBetula, m.t3.copa], [m.copaDeitada.t3Betula, m.copaDeitada.t3], [m.copaDeitada.estiloBetula, m.copaDeitada.estilo]]) {
+    const b = copaDaMalha(m, 'Folhas_Betula_0'), c = copaDaMalha(m, 'Folhas_Cerejeira_0');
+    for (const [betula, comum] of [[b.estilo, c.estilo], [b.t3, c.t3], [b.deitadaT3, c.deitadaT3], [b.deitadaEstilo, c.deitadaEstilo]]) {
       expect(betula.customProgramCacheKey()).toBe(comum.customProgramCacheKey());
       const cor = (mat: THREE.Material): number[] => (compilar(mat).uniforms.uCopaB.value as THREE.Vector3).toArray();
       expect(amarela(cor(betula))).toBe(true);
       expect(amarela(cor(comum))).toBe(false);
-      expect(compilar(betula).uniforms.uQuedaT3).toBe(folhagem.uQuedaT3);
+      expect(compilar(betula).uniforms.uQuedaT3.value).toBe(folhagem.uQuedaT3.value);
     }
   });
 });

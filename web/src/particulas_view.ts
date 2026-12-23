@@ -3,7 +3,8 @@ import type { EstadoClima } from './sim/clima';
 import { misturaDeEstacao, type EstadoTempo } from './sim/tempo';
 import { desfolhaGradual } from './sim/folhagem';
 import { fracaoDoAno } from './sim/frutos';
-import { GradeCopas } from './sim/cobertura_copa';
+import { GradeCopas, type CopaCobertura } from './sim/cobertura_copa';
+import { FOLHAGENS, FOLHA_POR_ESPECIE, coberturaDaFolha } from './sim/folhas_especie';
 import { distribuirFolhas, type CopaDaFolha } from './sim/folhas_queda';
 import { fracao, numero, texto } from './sim/cfg';
 import { clamp, clamp01, sorteio } from './sim/rng';
@@ -293,6 +294,11 @@ export class Particulas {
   private readonly lugarDaFolha: Float32Array;
   /** L1.13f: as copas em grade (refeita quando a lista muda) e o último foco. */
   private grade: GradeCopas | null = null;
+  /** As mesmas copas com o que cada uma tapa na data (`tapar`), e a grade delas. */
+  private tapadas: CopaCobertura[] = [];
+  private gradeComFolha: GradeCopas | null = null;
+  private ano = 0.3;
+  private porEspecie = FOLHA_POR_ESPECIE.ligada;
   private readonly chuva: Sistema;
   private readonly neve: Sistema;
   private readonly folhas: Sistema;
@@ -344,7 +350,7 @@ export class Particulas {
   definirCopas(lista: readonly CopaDaFolha[]): void {
     // Lista nova a cada troca: quem guarda as copas vê que mudou pela identidade.
     this.copas = [];
-    this.grade = null;
+    this.grade = this.gradeComFolha = null;
     for (const a of lista) {
       this.copas.push({
         x: a.x,
@@ -352,10 +358,34 @@ export class Particulas {
         raio: Math.max(0, a.raio),
         topo: a.topo,
         chao: a.chao,
-        perene: a.perene,
+        porte: a.porte,
+        folhagem: a.folhagem,
       });
     }
+    this.tapadas = this.copas.map(({ x, z, raio }) => ({ x, z, raio }));
+    this.tapar();
     this.soltarFolhas();
+  }
+
+  /** R35: quanto cada copa tapa na data (a que perdeu a folha, só os galhos). */
+  private tapar(): void {
+    this.copas.forEach((c, i) => {
+      this.tapadas[i].tapa = c.folhagem === undefined ? 1 : coberturaDaFolha(FOLHAGENS[c.folhagem], c.porte ?? 1, this.ano);
+    });
+    this.gradeComFolha?.esquecer();
+  }
+
+  /** A data e o botão FOLHA NO INVERNO: a cobertura anda em passos de um quarto de dia. */
+  private seguirFolhas(ano: number): void {
+    const passo = Math.round(ano * 448) / 448;
+    if (FOLHA_POR_ESPECIE.ligada !== this.porEspecie) {
+      this.porEspecie = FOLHA_POR_ESPECIE.ligada;
+      this.ano = passo;
+      this.definirCopas(this.copas);
+    } else if (passo !== this.ano) {
+      this.ano = passo;
+      this.tapar();
+    }
   }
 
   /** Põe cada folha na copa dela: o pé (o chão da árvore) e a altura da queda. */
@@ -374,8 +404,13 @@ export class Particulas {
     geo.computeBoundingSphere();
   }
 
-  /** E3: cobertura de copa (0..1) num ponto de cena, a mesma das partículas. */
+  /** E3: quanto a copa tapa (0..1) num ponto de cena, a mesma das partículas; a que perdeu a folha tapa menos (R35). */
   coberturaEm(x: number, z: number): number {
+    return (this.gradeComFolha ??= new GradeCopas(this.tapadas)).cobertura(x, z);
+  }
+
+  /** Quanto o ponto está dentro da mata (0..1), com ou sem folha nas árvores. */
+  mataEm(x: number, z: number): number {
     return (this.grade ??= new GradeCopas(this.copas)).cobertura(x, z);
   }
 
@@ -408,18 +443,20 @@ export class Particulas {
     luz: THREE.Color,
     escala = 1,
   ): void {
+    const ano = fracaoDoAno(estado);
+    this.seguirFolhas(ano);
     if (this.modoAtual === 'desligado') return;
     const passo = clamp(dt, 0, 0.1);
     this.tempo += passo;
     this.luz.copy(luz);
 
-    const alvo = intensidadesDe(clima, estado.posicaoEstacao, desfolhaGradual(fracaoDoAno(estado)));
+    const alvo = intensidadesDe(clima, estado.posicaoEstacao, desfolhaGradual(ano));
     const kSuave = 1 - Math.exp(-passo / 1.2);
     this.suave.chuva += (alvo.chuva - this.suave.chuva) * kSuave;
     this.suave.neve += (alvo.neve - this.suave.neve) * kSuave;
     this.suave.folhas += (alvo.folhas - this.suave.folhas) * kSuave;
     const inten = this.suave;
-    const copa = (this.grade ??= new GradeCopas(this.copas)).cobertura(foco.x, foco.z);
+    const copa = this.coberturaEm(foco.x, foco.z);
     const caixa = this.cfg.caixa;
     this.centro.set(foco.x, foco.y + caixa.altura * 0.4, foco.z);
 

@@ -18,7 +18,8 @@
  * - **Habitat** (`troncoAntigoEm`): larvas e insetos no tronco antigo (E3d).
  */
 import { COMPRIMENTO_CAIDO, COPA_CAIDA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
-import { formaDaCaida, type CopaNoChao } from './arvore_deitada';
+import { formaDaCaida, troncoDaRecente, type CopaNoChao } from './arvore_deitada';
+import { PORTE_NOVA, coberturaDaFolha, folhagemDaMalha, type FolhagemDaEspecie } from './folhas_especie';
 import { clamp01, hash2 } from './mapa/ruido';
 import caidasJson from '../../../dados/caidas.json';
 
@@ -91,8 +92,8 @@ export interface FormaCaida {
   raio: number;
   /** Altura do topo do tronco acima do chão onde ele deita (u): 2 × raio. */
   altura: number;
-  /** Recente: a elipse da copa deitada (centro, rumo do tronco, meios eixos). */
-  copa?: { x: number; z: number; dx: number; dz: number; a: number; b: number };
+  /** Recente: a elipse da copa deitada (centro, rumo do tronco, meios eixos) e a folhagem da espécie. */
+  copa?: { x: number; z: number; dx: number; dz: number; a: number; b: number; folhagem: FolhagemDaEspecie };
 }
 
 /**
@@ -136,7 +137,7 @@ export function formasDeCaidas(itens: readonly ItemCaida[]): FormaCaida[] {
     if (forma.tipo === 'recente') {
       const [centro, a, b] = it.copaVista ?? [RECENTE.centroCopa, COPA_CAIDA.meioComprimento, COPA_CAIDA.meiaLargura];
       const c = centro * s;
-      forma.copa = { x: it.x + dx * c, z: it.z + dz * c, dx, dz, a: a * s, b: b * s };
+      forma.copa = { x: it.x + dx * c, z: it.z + dz * c, dx, dz, a: a * s, b: b * s, folhagem: folhagemDaMalha(troncoDaRecente(it.malha) ?? '') };
     }
     out.push(forma);
   }
@@ -157,9 +158,10 @@ export const ENCOSTA = { cheio: 0.35, some: 0.75, valor: 0.6 } as const;
 /**
  * 0–1: o quanto (x, z) é abrigo de caída — 1 no meio da copa deitada da
  * recente (≥ 0,5 em ~70% da elipse), `ENCOSTA.valor` encostada no tronco
- * (até `cheio` u além do raio, sumindo em `some`).
+ * (até `cheio` u além do raio, sumindo em `some`). Na data `ano` (fração do
+ * ano), a copa tapa pela folha que tem, como a adulta em pé; o tronco não muda.
  */
-export function abrigoDeCaidas(formas: readonly FormaCaida[], x: number, z: number): number {
+export function abrigoDeCaidas(formas: readonly FormaCaida[], x: number, z: number, ano: number): number {
   let melhor = 0;
   for (const f of formas) {
     if (f.copa) {
@@ -167,7 +169,7 @@ export function abrigoDeCaidas(formas: readonly FormaCaida[], x: number, z: numb
       const px = x - c.x, pz = z - c.z;
       const u = (px * c.dx + pz * c.dz) / c.a, v = (-px * c.dz + pz * c.dx) / c.b;
       const e = u * u + v * v;
-      if (e < 1) melhor = Math.max(melhor, Math.min(1, 1.6 * (1 - e)));
+      if (e < 1) melhor = Math.max(melhor, Math.min(1, 1.6 * (1 - e)) * coberturaDaFolha(c.folhagem, PORTE_NOVA[1], ano));
     }
     const { d } = pertoDoEixo(f, x, z);
     const fora = d - f.raio;

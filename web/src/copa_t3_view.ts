@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { FloraT3 } from './flora_t3_bin';
 import { GLSL_CURVA } from './sim/curva_arvore';
-import { HASH_FOLHA, QUEDA_T3_CODIGO } from './folhagem_view';
+import { QUEDA_DECL, QUEDA_T3_CODIGO, type UniformesFolhagem } from './folhagem_view';
 import { OTIM } from './otim';
 import { comGemeaDePrepasse, encadearRemendo, remendar } from './remendo';
 import { profundidadeSemCor } from './sombra_tela';
@@ -171,12 +171,12 @@ export function gemeaDePrepasseT3(
  * Sombra da copa T3: curva da beira (como `sombraArvore`), a queda gradual e a
  * abertura do billboard (voltado para o sol) da cor, e o recorte do atlas.
  */
-export function criarSombraT3(u: UniformesT3, quedaT3: { value: number }): THREE.MeshDepthMaterial {
+export function criarSombraT3(u: UniformesT3, { uQuedaT3, uRetem }: Pick<UniformesFolhagem, 'uQuedaT3' | 'uRetem'>): THREE.MeshDepthMaterial {
   const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   mat.name = 'sombra-copa-t3';
   mat.onBeforeCompile = (shader) => remendar(shader, {
-    uniforms: { uAtlasT3: u.uAtlasT3, uQuedaT3: quedaT3 },
-    verticeDecl: `${GLSL_CURVA}${VERTICE_DECL}uniform float uQuedaT3;\n${HASH_FOLHA}\n`,
+    uniforms: { uAtlasT3: u.uAtlasT3, uQuedaT3, uRetem },
+    verticeDecl: `${GLSL_CURVA}${VERTICE_DECL}uniform float uQuedaT3;\n${QUEDA_DECL}`,
     vertice: [
       ['#include <begin_vertex>', '#include <begin_vertex>\n      transformed = curvarPonto(transformed, aCurva);'],
       ['#include <project_vertex>', QUEDA_T3_CODIGO],

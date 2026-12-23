@@ -22,7 +22,7 @@ import { bolsoesDaJanela } from '../chuva_agua';
 import type { Vec2i } from '../vec';
 import { Y_MAR_JOGO, alturaChao, chaoMedioDaCelula } from './altura_jogo';
 import type { VegetacaoMapa } from './vegetacao';
-import { folhaPerene } from './flora_f1';
+import { folhagemDaArvore } from '../folhas_especie';
 import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
 import { bocasDaJanela, type BocasJanela } from './bocas_janela';
@@ -82,7 +82,7 @@ export function cfgSuperficieDaJanela(mapa: MapaGerado): SuperficieConfig {
 
 /** O raio da copa que abriga o chão da neve e o da que cobre a chuva no ar, sobre o raio da árvore. */
 const COPA_NO_CHAO = 1.4;
-const COPA_NO_AR = 2.2;
+export const COPA_NO_AR = 2.2;
 
 /** Copas da exposição de neve e serapilheira da `Superficie` (mundo). */
 export function copasDaSuperficie(vegetacao: VegetacaoMapa): CopaCenario[] {
@@ -248,7 +248,8 @@ export interface CopaParticula {
   topo: number;
   chao: number;
   porte: number;
-  perene: boolean;
+  /** R35: a linha da tabela de espécies (`folhas_especie.FOLHAGENS`). */
+  folhagem: number;
 }
 
 /** Copas para as partículas (cobertura da chuva/neve e a queda da folha). */
@@ -266,8 +267,7 @@ export function copasParaParticulas(
       chao,
       // R18c: o porte da árvore (o raio do tronco em pé sai dele, `contato.raioDoTroncoEmPe`; o esquilo sobe na casca).
       porte: a.porte ?? 1,
-      // B73: a mesma que o desenho pinta sem outono (`flora_especies.json`).
-      perene: !!a.especieF1 && folhaPerene(a.especieF1),
+      folhagem: folhagemDaArvore(a).indice,
     };
   });
 }
@@ -283,14 +283,14 @@ function alturaDoNivel(nivel: number): number {
 export function copasDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): Float64Array {
   const lista = copasParaParticulas(vegetacao, (x, z) => alturaVisivel(mapa, x, z));
   const out = new Float64Array(lista.length * 7);
-  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo, c.chao, c.porte, +c.perene], i * 7));
+  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo, c.chao, c.porte, c.folhagem], i * 7));
   return out;
 }
 
 /** As copas de `copasDaJanela` de volta em objetos. */
 export function copasDeBuffer(b: Float64Array): CopaParticula[] {
   const out: CopaParticula[] = [];
-  for (let i = 0; i < b.length; i += 7) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3], chao: b[i + 4], porte: b[i + 5], perene: b[i + 6] === 1 });
+  for (let i = 0; i < b.length; i += 7) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3], chao: b[i + 4], porte: b[i + 5], folhagem: b[i + 6] });
   return out;
 }
 

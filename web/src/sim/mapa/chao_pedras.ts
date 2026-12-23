@@ -11,6 +11,7 @@
 import type { CampoNiveis } from '../niveis';
 import { alturaChao } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
+import { matrizDeitada } from './cartao_deitado';
 import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
 import { coberturaDaMontanha, coberturaDoChao, coberturaVazia, type CoberturaMontanha } from './cobertura_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha } from './montanha';
@@ -175,7 +176,7 @@ export function pedrasDoChunk(
       (maiores[celula(px, pz)] ??= []).push(px, pz, raio);
       const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz);
       const alto = lasca ? 0.25 + 0.2 * h(5) : 0.6 + 0.4 * h(5);
-      deitar(pedras, px, y + raio * alto * 0.35, pz, h(10) * Math.PI * 2, raio * (lasca ? 1.3 : 1), raio * alto, raio * (0.65 + 0.35 * h(6)), gx, gz);
+      matrizDeitada(pedras, px, y + raio * alto * 0.35, pz, h(10) * Math.PI * 2, raio * (lasca ? 1.3 : 1), raio * alto, raio * (0.65 + 0.35 * h(6)), gx, gz);
       trocarEixos(pedras, Math.floor(h(11) * 24));
       tonsPedras.push(h(7), h(8), 0.25 * h(9));
       anotar(y);
@@ -210,7 +211,7 @@ export function pedrasDoChunk(
           // Seixo: miúdo e regular junto da água, um pouco maior para fora.
           const largura = LARGURA_SEIXO * (LARGURA_CARTAO[0] + (LARGURA_CARTAO[1] - LARGURA_CARTAO[0]) * h(4) ** 2) * (0.85 + 0.3 * smoothstep(0, 3, longe));
           const molhada = 1 - smoothstep(0.15, MOLHADO, longe + 0.4 * (h(9) - 0.5));
-          deitar(cartoes, px, y, pz, 0, largura, largura, largura, gx, gz);
+          matrizDeitada(cartoes, px, y, pz, 0, largura, largura, largura, gx, gz);
           tons.push(CARTAO_PEDRA.seixo * VARIANTES_CARTAO_PEDRA + Math.floor(h(6) * VARIANTES_CARTAO_PEDRA) + (h(7) < 0.5 ? 0.5 : 0), h(8), molhada > 0 ? -molhada : 0.3 * h(9));
           anotar(y);
           continue;
@@ -221,7 +222,7 @@ export function pedrasDoChunk(
         const tipo = tipoDoCartao(h(5), smoothstep(LASCA[0], LASCA[1], ler(encosta, px, pz)) * (1 - 0.7 * trilho), aoPe);
         const y = alturaChao(campo, px, pz, semente);
         const [gx, gz] = gradiente(px, pz);
-        deitar(cartoes, px, y, pz, 0, largura, largura, largura, gx, gz);
+        matrizDeitada(cartoes, px, y, pz, 0, largura, largura, largura, gx, gz);
         tons.push(CARTAO_PEDRA[tipo] * VARIANTES_CARTAO_PEDRA + Math.floor(h(6) * VARIANTES_CARTAO_PEDRA) + (h(7) < 0.5 ? 0.5 : 0), h(8), 1 - c.borda * (0.55 + 0.45 * h(9)));
         anotar(y);
       }
@@ -292,18 +293,6 @@ function porPedras(
     const raio = (RAIO_PEDRA[0] + (RAIO_PEDRA[1] - RAIO_PEDRA[0]) * h(3) ** 2.2) * (1 + 0.35 * c.pe) * (0.7 + 0.3 * c.borda);
     por(h(4) < 0.2 + 0.6 * inclinado * (1 - c.pe), raio, px, pz, h);
   }
-}
-
-/** Acrescenta a matriz de uma pedra com o "para cima" dela na normal do chão (gradiente `gx`, `gz`). */
-function deitar(out: number[], x: number, y: number, z: number, giro: number, sx: number, sy: number, sz: number, gx: number, gz: number): void {
-  const l = 1 / Math.sqrt(1 + gx * gx + gz * gz), ny = l, nx = -gx * l, nz = -gz * l;
-  // O eixo x girado no plano e posto rente ao chão; o z fecha a base.
-  const c = Math.cos(giro), s = Math.sin(giro), d = c * nx + s * nz;
-  let ax = c - nx * d, ay = -ny * d, az = s - nz * d;
-  const la = Math.hypot(ax, ay, az);
-  ax /= la; ay /= la; az /= la;
-  const bx = ay * nz - az * ny, by = az * nx - ax * nz, bz = ax * ny - ay * nx;
-  out.push(ax * sx, ay * sx, az * sx, 0, nx * sy, ny * sy, nz * sy, 0, bx * sz, by * sz, bz * sz, 0, x, y, z, 1);
 }
 
 /**

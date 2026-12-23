@@ -6,7 +6,7 @@
       "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [8.5, 10.5], "copa": 3.2, "ramos": 10, "cor_folha": "#4a953f", "limite_triangulos": 3900 },
       "nicho": { "floresta": 0.58, "planicie": 0.07, "margem": 0.08 },
       "distribuicao": { "escala_bosque": 18, "influencia_bosque": 0.35 },
-      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "outono" },
+      "estacoes": { "flor": "primavera", "fruto": "outono" },
       "comida": { "item": "bolota", "atrito": "altura", "scanner": "comestivel" }
     },
     "macieira": {
@@ -14,7 +14,7 @@
       "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [5, 6.5], "copa": 2.6, "ramos": 8, "cor_folha": "#5b9a47", "limite_triangulos": 4000 },
       "nicho": { "floresta": 0.08, "planicie": 0.18, "margem": 0.10 },
       "distribuicao": { "escala_bosque": 14, "influencia_bosque": 0.22 },
-      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "outono" },
+      "estacoes": { "flor": "primavera", "fruto": "outono" },
       "comida": { "item": "maca", "atrito": "altura", "scanner": "comestivel" }
     },
     "cerejeira": {
@@ -22,7 +22,7 @@
       "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [5.5, 7.5], "copa": 2.8, "ramos": 9, "cor_folha": "#57954a", "limite_triangulos": 4300 },
       "nicho": { "floresta": 0.08, "planicie": 0.12, "margem": 0.13 },
       "distribuicao": { "escala_bosque": 15, "influencia_bosque": 0.20 },
-      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "verao" },
+      "estacoes": { "flor": "primavera", "fruto": "verao" },
       "comida": { "item": "cereja", "atrito": "altura", "scanner": "comestivel" }
     },
     "castanheiro": {
@@ -30,7 +30,7 @@
       "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [9, 11], "copa": 2.9, "ramos": 10, "cor_folha": "#539040", "limite_triangulos": 4700 },
       "nicho": { "floresta": 0.12, "planicie": 0.07 },
       "distribuicao": { "escala_bosque": 20, "influencia_bosque": 0.28 },
-      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "outono" },
+      "estacoes": { "flor": "primavera", "fruto": "outono" },
       "comida": { "item": "castanha", "atrito": "ourico", "scanner": "comestivel" }
     },
     "pereira": {
@@ -38,7 +38,7 @@
       "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [6.5, 8.5], "copa": 1.9, "ramos": 9, "cor_folha": "#468f45", "limite_triangulos": 3700 },
       "nicho": { "margem": 0.38, "planicie": 0.22 },
       "distribuicao": { "escala_bosque": 16, "influencia_bosque": 0.24 },
-      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "verao_outono" },
+      "estacoes": { "flor": "primavera", "fruto": "verao_outono" },
       "comida": { "item": "pera", "atrito": "altura", "scanner": "comestivel" }
     },
     "conifera": {
@@ -46,9 +46,47 @@
       "forma": { "arquetipo": "conifera", "variantes": 2, "altura": [8.5, 11], "copa": 2.6, "ramos": 8, "cor_folha": "#346b4c", "limite_triangulos": 3500 },
       "nicho": { "montanha": 1 },
       "distribuicao": { "escala_bosque": 22, "influencia_bosque": 0.27 },
-      "estacoes": { "folha": "perene", "flor": "nenhuma", "fruto": "outono" },
+      "estacoes": { "flor": "nenhuma", "fruto": "outono" },
       "comida": { "item": "pinha", "atrito": "altura", "scanner": "nao_comestivel" }
     }
+  },
+  "_folhagens": "R35/R32: a folha de cada árvore pelo ano. Uma linha por variante da malha (`Folhas_<Especie>_<n>`; uma linha só vale para todas). nome = a espécie real; folha = caduca (cai toda), semiperene (cai a fração `cai`) ou perene (não cai); retem_nova = a parte das folhas que a árvore nova segura, secas, no inverno (faia e carvalho); janela = começo e fim da queda na fração do ano (sem ela, a de `desfolhaGradual`, 0,52 a 0,74); primavera/verao/outono/inverno = as cores da copa (linear) e a mistura nessa estação, no lugar das de `folhagem.json` (na perene, sem elas a cor é a da malha); seca = as cores (sRGB) da folha que cai; forma = o desenho dela no chão (oval, lobada ou fina; sem ela, oval). Fontes no guia do clima.",
+  "folhagens": {
+    "carvalho": [
+      { "nome": "Carvalho-roble", "folha": "caduca", "forma": "lobada", "retem_nova": 0.5, "outono": { "cor_a": [0.60, 0.31, 0.08], "cor_b": [0.46, 0.20, 0.06], "mistura": 0.78 }, "inverno": { "cor_a": [0.36, 0.20, 0.08], "cor_b": [0.28, 0.15, 0.06], "mistura": 0.85 }, "seca": ["#a8743a", "#8a5a2c"] },
+      { "nome": "Azinheira", "folha": "perene", "primavera": { "cor_a": [0.10, 0.22, 0.07], "cor_b": [0.15, 0.28, 0.10], "mistura": 0.4 }, "verao": { "cor_a": [0.07, 0.17, 0.05], "cor_b": [0.10, 0.21, 0.07], "mistura": 0.5 }, "outono": { "cor_a": [0.07, 0.16, 0.05], "cor_b": [0.10, 0.20, 0.07], "mistura": 0.5 }, "inverno": { "cor_a": [0.05, 0.11, 0.04], "cor_b": [0.07, 0.14, 0.055], "mistura": 0.65 } }
+    ],
+    "mata": [
+      { "nome": "Faia", "folha": "caduca", "retem_nova": 0.65, "outono": { "cor_a": [0.82, 0.38, 0.07], "cor_b": [0.66, 0.24, 0.06], "mistura": 0.75 }, "inverno": { "cor_a": [0.50, 0.24, 0.09], "cor_b": [0.40, 0.18, 0.07], "mistura": 0.85 }, "seca": ["#c07a36", "#9c5a28"] },
+      { "nome": "Carvalho-cerquinho", "folha": "semiperene", "forma": "lobada", "cai": 0.5, "outono": { "cor_a": [0.46, 0.42, 0.10], "cor_b": [0.60, 0.36, 0.09], "mistura": 0.5 }, "inverno": { "cor_a": [0.18, 0.19, 0.06], "cor_b": [0.36, 0.22, 0.08], "mistura": 0.6 }, "seca": ["#9a7a40", "#7f6638"] }
+    ],
+    "tilia": [
+      { "nome": "Tília", "folha": "caduca", "outono": { "cor_a": [0.96, 0.80, 0.26], "cor_b": [0.88, 0.70, 0.21] }, "seca": ["#d0ac48", "#b08a3a"] }
+    ],
+    "betula": [
+      { "nome": "Bétula", "folha": "caduca", "outono": { "cor_a": [0.98, 0.80, 0.20], "cor_b": [0.93, 0.68, 0.12] }, "seca": ["#e0b83c", "#c89a30"] }
+    ],
+    "arvoreta": [
+      { "nome": "Alfeneiro", "folha": "semiperene", "cai": 0.55, "outono": { "cor_a": [0.28, 0.34, 0.09], "cor_b": [0.42, 0.32, 0.10], "mistura": 0.45 }, "inverno": { "cor_a": [0.12, 0.17, 0.06], "cor_b": [0.22, 0.17, 0.08], "mistura": 0.55 }, "seca": ["#7d7a48", "#6c5a3e"] }
+    ],
+    "salgueiro": [
+      { "nome": "Salgueiro-chorão", "folha": "caduca", "forma": "fina", "janela": [0.60, 0.80], "outono": { "cor_a": [0.86, 0.80, 0.32], "cor_b": [0.76, 0.73, 0.29] }, "inverno": { "cor_a": [0.80, 0.70, 0.30], "cor_b": [0.70, 0.62, 0.28], "mistura": 0.6 }, "seca": ["#c4b258", "#a89a4c"] }
+    ],
+    "macieira": [
+      { "nome": "Macieira", "folha": "caduca", "outono": { "cor_a": [0.74, 0.53, 0.13], "cor_b": [0.62, 0.38, 0.11] }, "seca": ["#b89a48", "#94703a"] }
+    ],
+    "cerejeira": [
+      { "nome": "Cerejeira", "folha": "caduca", "outono": { "cor_a": [0.72, 0.12, 0.05], "cor_b": [0.68, 0.24, 0.06], "mistura": 0.78 }, "seca": ["#a8522f", "#86402a"] }
+    ],
+    "castanheiro": [
+      { "nome": "Castanheiro", "folha": "caduca", "forma": "fina", "outono": { "cor_a": [0.86, 0.53, 0.10], "cor_b": [0.70, 0.38, 0.08], "mistura": 0.7 }, "seca": ["#c8923c", "#a06c30"] }
+    ],
+    "pereira": [
+      { "nome": "Pereira", "folha": "caduca", "outono": { "cor_a": [0.66, 0.19, 0.06], "cor_b": [0.80, 0.38, 0.09], "mistura": 0.72 }, "seca": ["#a8502e", "#b87a34"] }
+    ],
+    "conifera": [
+      { "nome": "Conífera", "folha": "perene", "inverno": { "cor_a": [0.025, 0.09, 0.05], "cor_b": [0.035, 0.11, 0.06], "mistura": 0.5 } }
+    ]
   },
   "_f2": "Item 3 (F2): arbustos e plantas de chão. malha = F2_<Malha>_0 em flora_estilo.json; forma = material de vento/passagem (arbusto, perene — sem a cor do outono —, baixo, erva); escala = faixa sorteada da malha (medidas reais em u); nicho = chance por célula do bioma, dentro da colônia (ruído de `colonia.escala` u acima de `colonia.limiar`); faixas = onde a espécie vive no GL3 (só dado por ora). O fruto segue dados/frutos.json pela chave da espécie.",
   "f2": {

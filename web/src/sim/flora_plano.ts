@@ -47,6 +47,7 @@ import { ARVORE_CAIDA, MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCai
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { arbustoMiudoDaCelula, BLOCO_F2, ESCALA_MIUDO, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
+import { varianteEm } from './folhas_especie';
 import { mataEm } from './mapa/beira_plantas';
 import {
   ALTURA_EXTRA, BIOMAS_MATA, CHANCE_EXTRA_CELULA, CHAO_MATA, ESCALA_EXTRA, ESCALA_EXTRA_F2, MATA_MINIMA, MISTURA_EXTRA, camadasExtras,
@@ -290,7 +291,6 @@ export const ESCALA_FLORA = 1;
 const ESPECIES: readonly EspecieFlora[] = ['mata', 'tilia', 'betula', 'arvoreta', 'salgueiro', ...ESPECIES_F1];
 
 // Sais fixos do planejamento (mesma ideia dos sais de `sim/mapa/vegetacao`).
-const SAL_VARIANTE = 31013;
 const SAL_COR = 32003;
 const SAL_SUB_VARIANTE = 34019;
 const SAL_SUB_X = 35023;
@@ -405,7 +405,7 @@ export function malhaDaCopaCaida(
   const tentar = (especie: EspecieFlora, cx: number, cz: number): void => {
     const variantes = variantesDaEspecie(asset, especie);
     if (!variantes.length) return;
-    const variante = variantes[Math.floor(hash2(cx, cz, SAL_VARIANTE) * variantes.length) % variantes.length];
+    const variante = variantes[varianteEm(cx, cz, variantes.length)];
     copa = parDaEspecie(asset, especie, variante)?.copa ?? null;
   };
   if (a) {
@@ -557,7 +557,7 @@ export function arvoreDoAsset(
   const especie = (a.especieF1 && variantesPorEspecie.get(a.especieF1)?.length ? a.especieF1 : a.especie) as EspecieFlora;
   const variantes = variantesPorEspecie.get(especie);
   if (!variantes || !variantes.length) return null;
-  const variante = variantes[Math.floor(hash2(Math.floor(a.x), Math.floor(a.z), SAL_VARIANTE) * variantes.length) % variantes.length];
+  const variante = variantes[varianteEm(a.x, a.z, variantes.length)];
   const par = parDaEspecie(asset, especie, variante);
   if (!par) return null;
   return {

@@ -586,6 +586,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconderCategoria(cena, 'chao-pedras'),
     },
     {
+      // R32: os cartões de folha seca; fora do outono e do inverno, nada.
+      id: 'folhas-chao',
+      rotulo: 'folhas no chão (R32; no outono)',
+      aplicar: () => esconderCategoria(cena, 'folhas-chao'),
+    },
+    {
       id: 'agua',
       rotulo: 'água (lagos, rios e poças)',
       aplicar: () => esconderCategoria(cena, 'agua'),

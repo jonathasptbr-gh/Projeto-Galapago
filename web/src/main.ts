@@ -18,6 +18,7 @@ import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
+import { atualizarFolhasDoChao } from './folhas_chao_view';
 import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -1415,7 +1416,7 @@ function amostraChaoVento(x: number, z: number): AmostraChao | null {
   const s = superficie?.amostrar(x, z);
   a.umidade = s?.umidade ?? 0;
   a.neve = s?.neve ?? 0;
-  a.copa = particulas?.coberturaEm(x, z) ?? 0;
+  a.copa = particulas?.mataEm(x, z) ?? 0;
   // O fundo da cratera é terra revolvida (o chão do chunk usa a mesma conta);
   // os pesos da janela não mudam com a edição.
   if (edicoesRelevo.length) {
@@ -1593,7 +1594,7 @@ const mundoDoPerigo: MundoDoPerigo = {
   chamasAFerem,
   altura: (x, z) => alturaCorpoEm({ x, z }),
   // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
-  mata: (x, z) => particulas?.coberturaEm(x, z) ?? 0,
+  mata: (x, z) => particulas?.mataEm(x, z) ?? 0,
   agua: (x, z) => profundidadeAguaEm(x, z) > 0.05,
   // E4b-2: a água (o carnívoro não entra na funda) e o fruto cedido que ele come.
   prof: (x, z) => profundidadeAguaEm(x, z),
@@ -2096,7 +2097,7 @@ const NOME_ABRIGO: Readonly<Record<string, string>> = {
  */
 function abrigoEm(x: number, z: number): number {
   const copa = particulas?.coberturaEm(x, z) ?? 0;
-  return copa >= 1 ? copa : Math.max(copa, abrigoDeCaidas(caidasDaJanela(), x, z));
+  return copa >= 1 ? copa : Math.max(copa, abrigoDeCaidas(caidasDaJanela(), x, z, tempo ? fracaoDoAno(tempo.estado()) : 0.4));
 }
 
 /**
@@ -4421,6 +4422,8 @@ function loop(now: number): void {
     );
     // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
     atualizarFrutos(fracaoDoAno(et));
+    // R32: a folha seca que já caiu.
+    atualizarFolhasDoChao(fracaoDoAno(et));
     desempenho.marca(F.ceu);
     if (superficie) {
       // A superfície anda em SEGUNDOS DE JOGO (o `fator` e o acelerador já

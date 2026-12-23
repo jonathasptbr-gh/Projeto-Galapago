@@ -53,9 +53,10 @@ import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDa
 import { ARVORE_CAIDA, gramaDasRecentes } from '../arvore_deitada';
 import { recentesDaRegiao } from '../flora_plano';
 import { gerarRegiao, type MemoChunks } from './regiao';
-import type { VegetacaoMapa } from './vegetacao';
+import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunk } from './folhas_chao';
+import { arvoresNaArea, type VegetacaoMapa } from './vegetacao';
 import { buffersDasPedras, pedrasDoChunk } from './chao_pedras';
-import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
+import { fundoDeCratera, removerArvoresDasCrateras, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 /** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
 export const MARGEM_GRAMA_CHUNK = 4;
@@ -685,8 +686,11 @@ export interface GramaChunk {
   lote: LoteGrama;
 }
 
-/** R36: a vegetação e a densidade do sub-bosque, de onde a grama tira as árvores caídas recentes. */
-export interface FloraDaGrama { vegetacao: VegetacaoMapa; densidadeSub: number }
+/**
+ * R36: a vegetação e a densidade do sub-bosque, de onde a grama tira as árvores caídas recentes. R32: e a
+ * densidade das árvores, para as folhas no chão (elas vêm do mundo: o chunk da borda tem as de fora da janela).
+ */
+export interface FloraDaGrama { vegetacao: VegetacaoMapa; densidadeSub: number; densidadeArvores?: number }
 
 /**
  * R36: as covas e touceiras de uma região. O chão leva todos os selos da
@@ -730,7 +734,7 @@ export function gramaDosChunks(
    * apaga (`sim/grama_estilo`), DEPOIS dos cortes, y e extensão (C7).
    */
   estilo?: ParamsEstiloGrama,
-  /** R36: a vegetação da janela e a densidade do sub-bosque: com elas, a grama conhece as árvores caídas. */
+  /** R36: com ela, a grama conhece as árvores caídas; R32: e, com a densidade das árvores, o chunk ganha as folhas no chão. */
   flora?: FloraDaGrama
 ): GramaChunk[] {
   if (!chunks.length) return [];
@@ -818,6 +822,16 @@ export function gramaDosChunks(
   for (const g of porChunk) {
     const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, crs);
     if (p) g.lote.pedras = p;
+  }
+  if (flora?.densidadeArvores) {
+    const arvores = arvoresNaArea(regiao, semente, flora.densidadeArvores, { x0: area[0], z0: area[1], largura: area[2] - area[0], altura: area[3] - area[1] }, ALCANCE_FOLHAS);
+    // A árvore que uma cratera levou não solta mais folha, nem no chunk vizinho (todas as crateras, não só as daqui).
+    // O vizinho já montado que o selo não toca só muda quando for refeito.
+    removerArvoresDasCrateras({ arvores }, (relevo as CampoEditavel | undefined)?.crateras ?? []);
+    for (const g of porChunk) {
+      const f = folhasDoChunk(g.cx, g.cz, semente, campoRelevo, arvores, crs, dasCaidas?.tira);
+      if (f) g.lote.folhas = f;
+    }
   }
   return porChunk;
 }
@@ -1093,5 +1107,6 @@ export function buffersDoLote(lote: LoteGrama): ArrayBuffer[] {
     ...(lote.estiloCartoes ? [lote.estiloCartoes.buffer as ArrayBuffer] : []),
     ...(lote.estiloTufos ? [lote.estiloTufos.buffer as ArrayBuffer] : []),
     ...(lote.pedras ? buffersDasPedras(lote.pedras) : []),
+    ...(lote.folhas ? buffersDasFolhas(lote.folhas) : []),
   ];
 }

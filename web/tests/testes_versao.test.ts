@@ -56,7 +56,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([
-      'testeArvoreCaida', 'testeContornoLinha',
+      'testeArvoreCaida', 'testeFolhaEspecie', 'testeFolhasChao', 'testeContornoLinha',
       'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor', 'testeAguaAcertos',
       'testeEspumaCorrenteza', 'testeRastroV', 'testeBoiaReage', 'testePocaGrama', 'testeMontanha', 'testeUrze', 'testeChaoPedras', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
     ]);
