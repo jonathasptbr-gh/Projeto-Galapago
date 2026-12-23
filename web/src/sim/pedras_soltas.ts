@@ -12,7 +12,9 @@
 import { Rng, clamp01, smoothstep } from './rng';
 
 /** Quantas pedras se movem ou descansam ao mesmo tempo. */
-export const MAX_SOLTAS = 128;
+export const MAX_SOLTAS = 192;
+/** Quantas das mais antigas já estão encolhendo, para nenhuma sumir de uma vez quando a nova toma o lugar. */
+const FOLGA_SOLTAS = 64;
 /** Velocidade (u/s) do corpo em que a pata mal raspa e em que joga com toda a força. */
 const FORCA: readonly [number, number] = [0.4, 4.5];
 /** Pedras miúdas que uma pata joga, devagar e na corrida. */
@@ -45,7 +47,7 @@ const DEVOLVE = 0.32;
 const DEIXA = 0.6;
 /** Vida (s) no chão e tempo (s) de sumir. */
 export const VIDA_SOLTA = 16;
-const SOME = 1.5;
+const SOME = 0.8;
 /** Salto (u) da criatura entre dois passos que é teleporte, não passo. */
 const TELEPORTE = 2;
 
@@ -162,9 +164,12 @@ export class PedrasSoltas {
     const joga = (p: Solta, leva: number): void => {
       // A soma de dois sorteios: quase todas saem perto do rumo, poucas bem abertas.
       const a = (r.next() + r.next() - 1) * ABRE, s = Math.sin(a), k = Math.cos(a);
-      this.chutar(p, -fx * k + fz * s, -fz * k - fx * s, entre(CHUTE, forca) * leva * (0.6 + 0.6 * r.next()), (0.35 + 1.6 * forca * r.next()) * leva);
+      const x = -fx * k + fz * s, z = -fz * k - fx * s, sai = entre(CHUTE, forca) * leva * (0.6 + 0.6 * r.next());
+      // Rente ao chão: na encosta o chute acompanha a ladeira, sem voar por cima dela.
+      const e = 0.15, ladeira = (chao.altura(pata.x + x * e, pata.z + z * e) - chao.altura(pata.x - x * e, pata.z - z * e)) / (2 * e);
+      this.chutar(p, x, z, sai, (0.35 + 1.6 * forca * r.next()) * leva, ladeira);
     };
-    for (const p of this.pedras) if (p.viva && p.parada && Math.hypot(p.x - pata.x, p.z - pata.z) < ALCANCE) joga(p, p.raio < DESTACADA.raio[0] ? 1 : DESTACADA.leva);
+    for (const p of this.pedras) if (p.viva && p.parada && p.idade < VIDA_SOLTA - SOME && Math.hypot(p.x - pata.x, p.z - pata.z) < ALCANCE) joga(p, p.raio < DESTACADA.raio[0] ? 1 : DESTACADA.leva);
     const solta = clamp01(chao.solta(pata.x, pata.z));
     if (solta <= 0) return;
     const poe = (raio: number, leva: number): void => joga(this.nova(pata.x + (r.next() - 0.5) * 0.1, pata.z + (r.next() - 0.5) * 0.1, raio, chao), leva);
@@ -175,6 +180,8 @@ export class PedrasSoltas {
   private nova(x: number, z: number, raio: number, chao: ChaoDasPedras): Solta {
     const p = this.pedras[this.proxima], r = this.rng;
     this.proxima = (this.proxima + 1) % MAX_SOLTAS;
+    const antiga = this.pedras[(this.proxima + FOLGA_SOLTAS) % MAX_SOLTAS];
+    if (antiga.viva) antiga.idade = Math.max(antiga.idade, VIDA_SOLTA - SOME);
     p.x = x; p.z = z; p.raio = raio; p.y = chao.altura(x, z) + raio * 0.5;
     p.vx = p.vy = p.vz = 0;
     p.idade = 0; p.viva = true;
@@ -183,10 +190,10 @@ export class PedrasSoltas {
     return p;
   }
 
-  /** Põe a pedra em movimento no rumo `(x, z)`, a `forca` u/s, e `sobe` u/s para cima. */
-  private chutar(p: Solta, x: number, z: number, forca: number, sobe: number): void {
+  /** Põe a pedra em movimento no rumo `(x, z)`, a `forca` u/s, e `sobe` u/s acima do chão, que nesse rumo sobe `ladeira`. */
+  private chutar(p: Solta, x: number, z: number, forca: number, sobe: number, ladeira = 0): void {
     const l = Math.hypot(x, z) || 1;
-    p.vx = (x / l) * forca; p.vz = (z / l) * forca; p.vy = sobe;
+    p.vx = (x / l) * forca; p.vz = (z / l) * forca; p.vy = sobe + ladeira * forca;
     p.parada = false;
     p.idade = 0;
     p.quiques = 0;
@@ -194,7 +201,9 @@ export class PedrasSoltas {
 
   /** Um passo de física de uma pedra: voa, quica no máximo `QUIQUES` vezes, raspa no chão e para. */
   private rolar(p: Solta, dt: number, gx: number, gz: number, chao: ChaoDasPedras): void {
-    if (p.vy <= 0 && p.y <= p.piso + 0.01) {
+    // O chão sobe ou desce sob ela a esta velocidade: o voo e o quique se medem em relação a ele.
+    const chaoSobe = p.vx * gx + p.vz * gz;
+    if (p.vy <= chaoSobe + 0.01 && p.y <= p.piso + 0.01) {
       // A queda ao longo da encosta contra o atrito, que na água e no gramado é maior.
       const k = GRAVIDADE / (1 + gx * gx + gz * gz);
       p.vx -= gx * k * dt; p.vz -= gz * k * dt;
@@ -212,9 +221,9 @@ export class PedrasSoltas {
     p.piso = chao.altura(p.x, p.z) + p.raio * 0.5;
     if (p.y < p.piso) {
       p.y = p.piso;
-      const quica = p.vy < -0.5 && p.quiques < QUIQUES;
-      p.vy = quica ? -DEVOLVE * p.vy : 0;
+      const bate = p.vy - chaoSobe, quica = bate < -0.5 && p.quiques < QUIQUES;
       if (quica) { p.quiques++; p.vx *= DEIXA; p.vz *= DEIXA; }
+      p.vy = p.vx * gx + p.vz * gz - (quica ? DEVOLVE * bate : 0);
     }
     girar(p.q, dz, -dx, Math.hypot(dx, dz) / Math.max(p.raio, 0.02));
   }

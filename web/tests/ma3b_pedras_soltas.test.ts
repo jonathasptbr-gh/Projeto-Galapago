@@ -44,22 +44,22 @@ const centros = (s: PedrasSoltas): Array<[number, number, number, number]> => {
 
 describe('MA3b: o cascalho que a pata joga', () => {
   /** Uma pata toca o chão em (0, 0) com ela a `v` u/s no rumo dado; devolve quanto cada pedra andou ao longo e de lado, e quanto levou até todas pararem. */
-  const umaPata = (v: number, rx: number, rz: number, semente: number, solta = 1): { ao: number[]; lado: number[]; seg: number; alto: number } => {
-    const s = new PedrasSoltas(semente), chao = encosta(0, solta), d = v * DT;
+  const umaPata = (v: number, rx: number, rz: number, semente: number, t = 0): { ao: number[]; lado: number[]; seg: number; alto: number } => {
+    const s = new PedrasSoltas(semente), chao = encosta(t), d = v * DT;
     s.passo(DT, { x: -rx * d, z: -rz * d, noChao: true, patas: [] }, chao);
     s.passo(DT, { x: 0, z: 0, noChao: true, patas: [{ x: 0, z: 0 }] }, chao);
     let seg = DT, alto = 0;
     while (s.rolando && seg < 5) {
       s.passo(DT, { x: 0, z: 0, noChao: true, patas: [] }, chao);
-      alto = Math.max(alto, ...centros(s).map((p) => p[1]));
+      alto = Math.max(alto, ...centros(s).map((p) => p[1] - t * p[0]));
       seg += DT;
     }
     const ps = centros(s);
     return { ao: ps.map((p) => p[0] * rx + p[2] * rz), lado: ps.map((p) => Math.abs(p[2] * rx - p[0] * rz)), seg, alto };
   };
   const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
-  const muitas = (v: number, rx = 1, rz = 0): { ao: number[]; lado: number[]; seg: number; alto: number; n: number } => {
-    const todas = Array.from({ length: 60 }, (_, i) => umaPata(v, rx, rz, i + 1));
+  const muitas = (v: number, rx = 1, rz = 0, t = 0): { ao: number[]; lado: number[]; seg: number; alto: number; n: number } => {
+    const todas = Array.from({ length: 60 }, (_, i) => umaPata(v, rx, rz, i + 1, t));
     return { ao: todas.flatMap((t) => t.ao), lado: todas.flatMap((t) => t.lado), seg: Math.max(...todas.map((t) => t.seg)), alto: Math.max(...todas.map((t) => t.alto)), n: todas.reduce((a, t) => a + t.ao.length, 0) / 60 };
   };
 
@@ -83,6 +83,28 @@ describe('MA3b: o cascalho que a pata joga', () => {
     parado(s, chao, 4, 6);
     expect(centros(s)).toEqual(antes);
     for (const [, y, , r] of antes) expect(y).toBeCloseTo(r * 0.5, 2);
+  });
+
+  it('subindo a encosta ela desce mais do que no plano, mas continua rente e para logo', () => {
+    const plano = muitas(3.4), sobe = muitas(3.4, 1, 0, 0.6), ingreme = muitas(3.4, 1, 0, 0.9), desce = muitas(3.4, -1, 0, 0.6);
+    expect(-media(sobe.ao)).toBeGreaterThan(1.1 * -media(plano.ao));
+    expect(-media(desce.ao)).toBeLessThan(-media(plano.ao));
+    for (const c of [sobe, ingreme, desce]) {
+      expect(c.seg).toBeLessThan(1);
+      expect(c.alto).toBeLessThan(1.5 * plano.alto);
+    }
+  });
+
+  it('correndo sem parar, nenhuma some de uma vez: a que vai dar lugar encolhe antes', () => {
+    const s = new PedrasSoltas(), chao = encosta(0), m = new Marcha(s, chao);
+    let antes = new Float32Array(s.matrizes);
+    const tamanho = (q: Float32Array, i: number): number => Math.hypot(q[i], q[i + 1], q[i + 2]);
+    for (let x = 0; x < 45; x += 0.09) {
+      m.quadro(x, 0.09);
+      for (let i = 0; i < antes.length; i += 16) if (Math.hypot(s.matrizes[i + 12] - antes[i + 12], s.matrizes[i + 14] - antes[i + 14]) > 1) expect(tamanho(antes, i)).toBeLessThan(0.006);
+      antes = new Float32Array(s.matrizes);
+    }
+    expect(s.vivas).toBeGreaterThan(60);
   });
 
   it('a velocidade só cai depois da saída, com no máximo dois quiques', () => {
@@ -209,7 +231,7 @@ describe('MA3b: o deslizamento', () => {
       for (let q = 0; q < 2; q += DT) s.passo(DT, { x: 0, z: 5, noChao: true, patas: [] }, chao);
       return centros(s).reduce((a, p) => a + p[0], 0) / s.vivas;
     };
-    expect(meioX(0.7)).toBeLessThan(meioX(0) - 0.12);
+    expect(meioX(0.7)).toBeLessThan(meioX(0) - 0.05);
     const s = new PedrasSoltas(), chao = encosta(0), eixo = (): number[] => Array.from(s.matrizes.subarray(0, 3));
     s.passo(DT, { x: 0, z: -0.08, noChao: true, patas: [] }, chao);
     s.passo(DT, { x: 0, z: 0, noChao: true, patas: [{ x: 0, z: 0 }] }, chao);
@@ -264,7 +286,8 @@ describe('MA3b: o deslizamento', () => {
     andar(a, chao, 40);
     andar(b, chao, 40);
     expect(a.matrizes).toEqual(b.matrizes);
-    expect(a.vivas).toBe(MAX_SOLTAS);
+    expect(a.vivas).toBeLessThanOrEqual(MAX_SOLTAS);
+    expect(a.vivas).toBeGreaterThan(MAX_SOLTAS / 2);
     expect(a.matrizes.every(Number.isFinite)).toBe(true);
     parado(a, chao, 40, VIDA_SOLTA + 4);
     expect(a.vivas).toBe(0);

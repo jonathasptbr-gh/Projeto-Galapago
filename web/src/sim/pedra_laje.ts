@@ -19,7 +19,7 @@ const QUINA = 0.16;
 
 /** Ruído suave que repete a cada `n` células, com a tabela `g` (`n`×`n`): -0,5 a 0,5. */
 function suave(g: Float32Array, n: number, u: number, v: number): number {
-  const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, a = fx * fx * (3 - 2 * fx), b = fy * fy * (3 - 2 * fy);
+  const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, a = smoothstep(0, 1, fx), b = smoothstep(0, 1, fy);
   const em = (p: number, q: number): number => g[(q % n) * n + (p % n)];
   return (em(i, j) * (1 - a) + em(i + 1, j) * a) * (1 - b) + (em(i, j + 1) * (1 - a) + em(i + 1, j + 1) * a) * b - 0.5;
 }
@@ -35,6 +35,7 @@ export function lajeDoChao(): Uint8Array {
   for (let k = 0; k < n; k++) for (const [i, j] of [[1, 0], [0, 1]]) {
     if (r() < JUNTA) grupo[raiz(k)] = raiz(volta(Math.floor(k / PLACAS) + j) * PLACAS + volta((k % PLACAS) + i));
   }
+  const grupoDe = Int32Array.from({ length: n }, (_, k) => raiz(k));
   const altura = new Float32Array(L * L), fenda = new Float32Array(L * L), cor = new Float32Array(L * L);
   for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
     const a = x / L, b = y / L, o = y * L + x;
@@ -46,18 +47,18 @@ export function lajeDoChao(): Uint8Array {
       const q = volta(cv + j) * PLACAS + volta(cu + i), qx = cu + i + px[q] - u, qz = cv + j + pz[q] - v, d = qx * qx + qz * qz;
       if (d < perto) { perto = d; k = q; dx = qx; dz = qz; }
     }
-    const meu = raiz(k);
+    const meu = grupoDe[k];
     // Distância à divisa mais próxima com outra laje (a mediatriz entre as duas placas).
     let beira = 1;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       const q = volta(cv + j) * PLACAS + volta(cu + i);
-      if (raiz(q) === meu) continue;
+      if (grupoDe[q] === meu) continue;
       const ex = cu + i + px[q] - u - dx, ez = cv + j + pz[q] - v - dz, l = Math.hypot(ex, ez);
       beira = Math.min(beira, ((dx + ex / 2) * ex + (dz + ez / 2) * ez) / l);
     }
     // A fenda abre e fecha ao longo da divisa.
-    const aberta = smoothstep(-0.2, 0.25, suave(falha, 23, a, b)), g = suave(grao[0], 31, a, b), f = suave(grao[1], 83, a, b);
-    altura[o] = 2.4 * aberta * smoothstep(0, QUINA, beira) + 2.6 * g + 0.9 * f;
+    const aberta = beira < QUINA ? smoothstep(-0.2, 0.25, suave(falha, 23, a, b)) : 0, g = suave(grao[0], 31, a, b), f = suave(grao[1], 83, a, b);
+    altura[o] = -2.4 * aberta * (1 - smoothstep(0, QUINA, beira)) + 2.6 * g + 0.9 * f;
     fenda[o] = 1 - aberta * (1 - smoothstep(FENDA * 0.3, FENDA * 1.8, beira));
     cor[o] = 0.5 + 0.45 * (tom[meu] - 0.5) + 0.5 * g + 0.4 * f;
   }

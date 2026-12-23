@@ -66,7 +66,7 @@ const EM_VOLTA = PE + 1;
 const NA_TERRA = 0.45;
 const NA_ROCHA = 1;
 /** Pedras de malha por célula, no patamar, na encosta e a mais no pé do paredão: uma ou outra na tela, não um tapete. */
-const PEDRAS = { patamar: 0.022, encosta: 0.035, pe: 0.09 } as const;
+const PEDRAS = { patamar: 0.022, encosta: 0.035, pe: 0.045 } as const;
 /** Meia largura (u) da pedra de malha. */
 const RAIO_PEDRA: readonly [number, number] = [0.065, 0.14];
 
