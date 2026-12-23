@@ -7,8 +7,7 @@ Rios, lagos e a beira estão na [água](agua.md); árvores, plantas e grama, na 
 ## Medidas
 
 - 1 célula = 1 unidade de cena = `PX` px da simulação. Chunk de `TAMANHO_CHUNK` células, janela de `CHUNKS_JANELA` × `CHUNKS_JANELA` chunks (80×80 células).
-- ±`LIMITE_COORDENADA` células é só a faixa em que a conta é segura: valida URL e save, não é borda do mundo.
-- `sim/mapa/` é puro: tudo sai de (coordenada, semente), sem estado de quem perguntou antes.
+- ±`LIMITE_COORDENADA` células é só a faixa em que a conta é segura: valida URL e save, não é borda do mundo. `sim/mapa/` é puro: tudo sai de (coordenada, semente), sem estado de quem perguntou antes.
 
 ## Campo, bacias e biomas
 
@@ -26,7 +25,6 @@ Arquivos: `sim/mapa/campo.ts`, `sim/mapa/bacia.ts`, `sim/mapa/ruido.ts`, `sim/ma
 - O ruído é hash inteiro (`ruido.ts`), sem `Math.sin`: seno muda entre aparelhos e a semente deixaria de ser a mesma.
 - Há três hashes: `hash2` (mapa), `sementeDaCelula` (grama e fogo) e o das brisas. Parecem repetidos; trocar um pelo outro muda o que cada semente mostra.
 - Mudar o gerador muda o chão sob as edições guardadas: sobe `VERSAO_GERADOR` ([save](#edições-do-relevo-e-save)).
-- Regra de mundo se prova em várias sementes e janelas, nunca numa coordenada.
 
 ## Início da partida
 
@@ -34,21 +32,29 @@ Arquivos: `sim/mapa/inicio.ts`
 
 Sem vida salva nem canto no link, a criatura começa na margem seca do lago da bacia da origem, do lado oposto à chegada dos rios e, entre os candidatos, onde há mais mata por perto.
 
-- O lugar é seco num quadrado de 5×5 células e fica longe do leito dos rios.
-- Se nenhum ponto da margem serve, a busca abre em anéis em volta da origem.
+- O lugar é seco num quadrado de 5×5 células e fica longe do leito dos rios. Se nenhum ponto da margem serve, a busca abre em anéis em volta da origem.
 - `mundo_sementes.test.ts` confere, em sementes fixas e sorteadas, que o começo é seco e que há lago, rios e lagoas em volta.
 
 ## Relevo
 
 Arquivos: `sim/mapa/relevo.ts`, `sim/mapa/relevo_chunk.ts`, `sim/mapa/altura_jogo.ts`, `sim/niveis.ts`, `terreno_relevo_view.ts`
-
 Dados: `relevo.json`, `terrenos.json`
 
 - **Altura contínua:** o perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva a elevação à altura em unidades. A base já sai escavada por rios e lagos (`alturaProcedural`).
 - **Malha por chunk:** 2 segmentos por célula, sem parede vertical. Os vértices de fora do chunk (halo) entram só na normal, e a emenda não aparece.
 - **Material:** cada vértice mistura quatro materiais (terra, rocha, chão de mata, campo) por pesos que somam 255. O fragmento recorta a borda com ruído; as cores vêm de [`terrenos.json`](../../dados/terrenos.json).
-- **Uma altura só:** quem precisa do chão chama [`altura_jogo.ts`](../../web/src/sim/mapa/altura_jogo.ts). A conta interpola os mesmos triângulos da malha; interpolar bilinear faria o pé flutuar ou afundar.
-- `baseNaPegada` dá o chão mais baixo sob um objeto largo: tronco e pedra não ficam com o pé no ar na encosta.
+- **Uma altura só:** quem precisa do chão chama [`altura_jogo.ts`](../../web/src/sim/mapa/altura_jogo.ts). A conta interpola os mesmos triângulos da malha; interpolar bilinear faria o pé flutuar ou afundar. `baseNaPegada` dá o chão mais baixo sob um objeto largo: tronco e pedra não ficam com o pé no ar na encosta.
+
+## Relevo novo
+
+Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/raizes_barranco.ts`, `sim/mapa/lugares_relevo.ts`
+
+Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO** ligado em ⚙ (nasce desligado; trocar recarrega). Desligado, o mundo é bit a bit o de sempre. As crateras e a vida salvas ficam guardadas, como na [montanha](#montanha).
+
+- **Depois da água** (`formasDoRelevo`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina.
+- **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
+- **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina e sem planta (`encostaSemPlanta`); a grama só falta na parede.
+- **Conferir:** ⚙ › TELEPORTE › **LEVAR A UMA COLINA**, **A UM BARRANCO** e **A UMA RAVINA**; cada toque, outro lugar (`lugarDoRelevo`).
 
 ## Montanha
 
@@ -74,7 +80,6 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
   - Embaixo o verde domina; no alto, a pedra; a parede é rocha. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
 - **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos com sulco, quina e fenda. O shader sabe quanto o ponto é de montanha pela soma dos pesos do vértice (`SOMA_NA_MONTANHA`).
-- **Queda:** o pulo desce até `REGRA_MONTANHA.puloDesce` e não cai em `recanto` de onde não se volta ([andar no relevo](#andar-no-relevo)).
 - **Saves:** ligada, crateras e vida salvas não são lidas, gravadas nem apagadas; elas são do mundo sem montanha.
 - **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: o pé do paredão gigante, a borda dele, o cume, a rampa, a nascente mais alta, o pé da maior cachoeira e o lago mais alto. Fica longe (centenas de metros): a janela leva segundos para chegar.
 
@@ -83,7 +88,7 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 - Memória por semente usa `chaveDoMundo`, não a semente: com a mesma chave, os mundos com e sem montanha se misturam. O Worker recebe a opção quando nasce.
 - O nível de jogo não conhece a montanha: regra que precise da altura lê `altura_jogo.ts`.
 - `baseJogo` não tem os paredões: conta feita nela (rio, vale) vê a encosta lisa.
-- A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta; o que some perto da água usa `distanciaDaAguaEm`, que é contínua.
+- A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta; o que some perto da água usa `distanciaDaAguaEm` ou `foraDaAguaEm`, que são contínuas.
 - Na crista de fora das bacias do início, o vale de um rio que nasce na montanha pode mudar o chão.
 
 ## Andar no relevo
@@ -106,11 +111,10 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 
 - **Quem faz o quê:** o Worker gera mapa, vegetação, grama, margem, lâmina d'água, plano da flora, pesos do relevo, copas das partículas e os campos estáticos da janela, e devolve os buffers por transferência. A cena só monta malhas.
 - **Fila por chunk** ([`coordenador_fila.ts`](../../web/src/coordenador_fila.ts)): dado e chunk montado ficam guardados por chunk; mudar o alvo não os joga fora. Vai ao Worker um pedido de janela por vez, com até `LOTE_CHUNKS` chunks.
-- **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto pela urgência.
+- **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto pela urgência. A troca em x e z juntos mira a janela diagonal.
 - **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegadaDaCamera`), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
 - **O que a troca exige:** os dados da janela e os chunks que cruzam a pegada mais `MARGEM_NECESSARIA` células. Os outros terminam depois e entram inteiros na tela.
 - **Montagem:** cada chunk sobe em 10 trabalhos (`NOMES_JOBS`), dentro de `PREFETCH_ORCAMENTO_MS` por quadro. O trabalho seguinte só começa se a média dele cabe no que resta; o primeiro do quadro sempre roda.
-- **Diagonal:** a troca em x e z juntos também vem pronta: o preparo passa a mirar a janela diagonal.
 - **Parado:** só depois de `QUADROS_PARADO` quadros sem passo de física; um quadro solto sem passo não muda o alvo. A janela que deixa de ser alvo ainda fica por um tempo.
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
 - **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde (decisão do operador, por enquanto). Sopro em coordenada de mundo não se rebaseia.
@@ -126,7 +130,6 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 4. Depois disso, troca forçada, com os chunks que faltam pelo último recurso; sem os dados, ou sem Worker, o preparo síncrono, que trava o quadro.
 
 **Conferir:** `?debug=1` e os logs `GALAPAGO_JANELA`, `GALAPAGO_TAREFA`, `GALAPAGO_SOCORRO` e `GALAPAGO_ESPERA_BORDA`. O registro traz esperas da borda e trocas síncronas.
-
 **Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com um Worker de latência fixa. Dá CPU por fase e por trabalho, adiamentos e os chunks que a tela mostraria sem montar.
 `GALAPAGO_OTIM_OFF=chave,…` compara com chaves de `OTIM` desligadas.
 
@@ -143,7 +146,6 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 Arquivos: `origem_render.ts`
 
 A simulação anda em px locais da janela e o campo em float64: longe da origem, regra e altura são exatas. O problema é a GPU, que faz conta em float32: a 100 000 células a translação da câmera anda em degraus e a imagem treme.
-
 [`origem_render.ts`](../../web/src/origem_render.ts) divide a vista a cada quadro. A translação vai já arredondada em float32 e o resto (menos de 1/256 de célula) entra na projeção: `P·V = P′·V′`, sem mexer em malha. O erro que sobra em cada vértice fica parado, e não treme.
 
 **Conferir:** `?semente=20261130&x=0&z=100000` (a semente é obrigatória; canto múltiplo de 16) abre a janela lá, sem vida salva nessa semente; `origem_flutuante.test.ts` emula a conta em float32.
@@ -164,7 +166,6 @@ Antes do boot, a [abertura](../../web/src/abertura.ts) decide a semente:
 - **Link com semente inválida** abre a tela com o aviso, em vez de cair calado na padrão.
 
 Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Depois do boot a URL recebe semente e canto, então recarregar volta ao mesmo mundo.
-
 **TROCAR SEMENTE** (⚙ › MUNDO E SAVE) grava as edições e volta à tela. Há um save por semente: trocar não apaga o de outra.
 
 ## Edições do relevo e save
@@ -196,5 +197,4 @@ A **cratera** nasce de segurar parado, com a habilidade CRATERA ligada em ⚙ �
 Arquivos: `sim/nuvem_cratera.ts`, `nuvem_cratera_view.ts`, `pontos_dinamicos.ts`
 
 Cobre a espera do chão novo: poeira e torrões em terra, névoa e gotas se o centro do selo está na água. Dura enquanto algum chunk do selo monta, entre o mínimo e o máximo de `TEMPO_NUVEM`, e depois some. Se o Worker passar do máximo, o chão velho aparece sem nuvem até a troca.
-
 [`pontos_dinamicos.ts`](../../web/src/pontos_dinamicos.ts) é a base dos `Points` que mudam a cada quadro, aqui e nos respingos da água: tamanho do ponto em metros, névoa da cena e desenho depois da lâmina.

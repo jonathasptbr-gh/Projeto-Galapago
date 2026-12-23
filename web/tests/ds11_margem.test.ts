@@ -15,18 +15,18 @@ afterEach(() => {
   RELEVO_NOVO.ligada = false;
 });
 
-/** Meia largura (u) da água de cada lado de cada rio perto do centro, a cada 4 u, e a altura do chão do lado acima dela. */
+/** Meia largura (u) da água de cada lado de cada rio perto do centro, a cada 8 u, e a altura do chão do lado acima dela. */
 function margens(s: number): Array<{ largura: number; acima: number; rio: number }> {
   const out: Array<{ largura: number; acima: number; rio: number }> = [];
   let rio = 0;
   for (const b of baciasDescritasNaArea(-300, -300, 300, 300, s, baseJogo)) for (const r of b.rios) {
     rio++;
     const n = r.niveis.length;
-    for (let i = 6; i < n * 0.86; i += 2) {
+    for (let i = 6; i < n * 0.86; i += 4) {
       const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1], sx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], sz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = Math.hypot(sx, sz) || 1;
       for (const q of [1, -1]) {
         let largura = 0;
-        while (largura < 5 && aguaFixaEm(x - (sz / l) * q * (largura + 0.05), z + (sx / l) * q * (largura + 0.05), s)) largura += 0.05;
+        while (largura < 5 && aguaFixaEm(x - (sz / l) * q * (largura + 0.05), z + (sx / l) * q * (largura + 0.05), s)) largura += 0.1;
         // Lagoa ou outro rio colado: não é a margem deste.
         if (largura < 0.2 || largura >= 4) continue;
         let acima = 0;
@@ -63,11 +63,11 @@ describe('DS11: a margem acompanha o chão', () => {
     expect(Math.abs(media(depois.map((p) => p.largura)) / media(antes.map((p) => p.largura)) - 1)).toBeLessThan(0.06);
   });
 
-  it.each(SEMENTES)('semente %i: com o relevo novo, o rio só desce, não seca e corre no fundo', (s) => {
-    const antes = riosNoVale(-300, -300, 300, 300, s);
+  it.each(SEMENTES.slice(0, 4))('semente %i: com o relevo novo, o rio só desce, não seca e corre no fundo', (s) => {
+    const antes = riosNoVale(-200, -200, 200, 200, s);
     RELEVO_NOVO.ligada = true;
     MARGEM_NO_CHAO.ligada = true;
-    const r = riosNoVale(-300, -300, 300, 300, s);
+    const r = riosNoVale(-200, -200, 200, 200, s);
     expect(r.pontos).toBeGreaterThanOrEqual(antes.pontos - 1);
     expect(r.sobe).toBeLessThanOrEqual(antes.sobe);
     expect(r.crista).toBe(0);

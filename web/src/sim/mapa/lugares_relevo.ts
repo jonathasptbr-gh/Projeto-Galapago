@@ -30,7 +30,7 @@ const MANSO = 25;
 const PAREDE = 52;
 /** Rumos em volta da colina; passo (u) da procura do pé; quanto (u) o barranco e a ravina se conferem. */
 const RUMOS = 16;
-const PASSO = 0.5;
+const PASSO_DO_PE = 0.5;
 const PERTO = 5;
 
 /** De pé no seco, fora da montanha e da serra (onde a parede é de pedra, não de terra). */
@@ -57,9 +57,9 @@ function doBarranco(i: number, j: number, semente: number): LugarDoRelevo | null
   if (!c || c.corte <= 0) return null;
   const dx = Math.cos(c.rumo), dz = Math.sin(c.rumo);
   let pe = -1;
-  for (let d = 2; d < c.raio * c.comprida * 1.3; d += PASSO) if (inclinacaoJogoEm(c.x + dx * d, c.z + dz * d, semente) > PAREDE) pe = d;
+  for (let d = 2; d < c.raio * c.comprida * 1.3; d += PASSO_DO_PE) if (inclinacaoJogoEm(c.x + dx * d, c.z + dz * d, semente) > PAREDE) pe = d;
   if (pe < 0) return null;
-  for (let d = pe + PERTO / 2; d < pe + PERTO * 1.5; d += PASSO) {
+  for (let d = pe + PERTO / 2; d < pe + PERTO * 1.5; d += PASSO_DO_PE) {
     const x = c.x + dx * d, z = c.z + dz * d;
     if (!serve(x, z, semente)) continue;
     const alto = alturaJogoEm(c.x + dx * (pe - 2.5), c.z + dz * (pe - 2.5), semente) - alturaJogoEm(x, z, semente);

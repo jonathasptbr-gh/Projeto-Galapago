@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Em andamento (6):** MA3, MA3b, CB6 (B81, B83, bichos e B89), RT2 (limpeza dos botões velhos de ⚙), RT6 e R43. **Na fila de publicação:** RT7, RT5 e RT4 (B87).
-- **Aprovados, na ordem das vagas:** PT1 (depois da MA3 e do CB6), RT8 (depois da MA3), MA4, DS11, AC9b. Até as 7h de 2026-12-23 a gerência segue as próprias recomendações (operador); sem mais o que fazer, revisão geral das últimas horas. As 13 decisões da caça: aprovadas como recomendadas.
+- **Aprovados, na ordem das vagas:** PT1 (depois da MA3 e do CB6), MA4, AC9b. Até as 7h de 2026-12-23 a gerência segue as próprias recomendações (operador); sem mais o que fazer, revisão geral das últimas horas. As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
 
@@ -20,6 +20,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 7. **ACERTOS DA ÁGUA:** (CB5) cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
 8. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
 9. **Retoques da água:** os 4 botões do RT7 e o CONTORNO, desligados ([guia](guias/agua.md#retoques-da-água)). Hoje o rastro da pedra estica em riscos; os novos corrigem. Aprovados, ficam fixos; os 2 da correnteza tiram o CONTORNO.
+10. **Relevo novo:** RELEVO NOVO e MARGEM SEGUE O CHÃO, desligados ([guia](guias/mundo.md#relevo-novo)). Fixar muda o mapa e perde as crateras salvas (sobe `VERSAO_GERADOR`); a vida continua. Fixado, corrige o B84.
 
 ## Bugs
 
@@ -34,7 +35,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B81 | rota sem fim em cena densa com lago e ponte: 11 de 60 na bancada do CB1 (eram 14); sem lago, 0 de 210 | rota | reproduzido em Node; no CB6 |
 | B83 | depois do fogo: a mancha queimada mostra quadrados cinza retos; a moita queimada some da vista mas ainda esconde; aterro perto do pé pode sumir com o tronco caído (achados no CB4) | fogo, moita, cratera | o 1º visto; o 2º só lido; o 3º medido em Node |
 | B89 | achados da revisão do dia ([relatório](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/revisao-dia/revisao/RELATORIO.md)): vida perdida com relógio negativo e versão velha; peixe em junco que sumiu; 2º golpe em 0,8 s; copa que volta com aterro; 8 menores e 20 textos | vários | provados; no CB6 |
-| B84 | fora da montanha, rio em cima de crista: com o chão dos dois lados mais de 1 u abaixo da água em 0 a 15 de ~10 mil trechos por semente (o pior, 4 u: semente 2, -1266/227). Na montanha, corrigido na MA2 | água, relevo | medido; mudar pede opção em ⚙ |
+| B84 | fora da montanha, rio em cima de crista: com o chão dos dois lados mais de 1 u abaixo da água em 0 a 15 de ~10 mil trechos por semente (o pior, 4 u: semente 2, -1266/227). Na montanha, corrigido na MA2 | água, relevo | corrigido só com RELEVO NOVO ligado; sai quando ele ficar fixo |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
@@ -54,8 +55,6 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 |---|------|---------------|
 | RT5 | **Árvore caída** (R36, R37) | touceira, tronco e copa refeitos com as peças da árvore em pé, e a cratera de onde saiu. Depois do RT4 |
 | RT6 | **Outono e inverno na flora** (R32, R35) | folhas secas no chão, se o peso permitir; só perdem a folha as espécies que perdem. Depois do RT4 |
-| RT7 | **Água: margem que segue o chão** (DS11) | recua onde a borda sobe, entra onde baixa; opção desligada. Depois da MA2 |
-| RT8 | **Relevo do mapa todo** (R38, DS12) | colinas, barrancos, pequenas ravinas e desníveis na floresta, no campo e na serra, em opção desligada ([conceito](conceito/biomas.md#relevo-fora-da-montanha-rt8-aprovado)). Depois da MA3 e antes da MA4; cavernas, só com conceito próprio |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 
