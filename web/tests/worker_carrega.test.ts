@@ -33,9 +33,10 @@ describe('o Worker do preparo', () => {
     expect(escopo.onmessage).toBeTypeOf('function');
   });
 
-  it('RT8: o Worker faz o mesmo chão da thread principal, no campo e na montanha', () => {
+  it.each(['no campo', 'na montanha'])('RT8: o Worker faz o mesmo chão da thread principal, %s', (onde) => {
     const m = primeiraMontanha(42);
-    for (const [x, z] of [[160, -112], [m.x, m.z].map((v) => Math.floor(v / 16) * 16)]) {
+    {
+      const [x, z] = onde === 'no campo' ? [160, -112] : [m.x, m.z].map((v) => Math.floor(v / 16) * 16);
       let base: Float32Array | undefined;
       const escopo: { onmessage?: (ev: { data: unknown }) => void; postMessage: (m: { dados: { mapa: { relevo: { base: Float32Array } } } }) => void } = {
         postMessage: (m) => { base = m.dados.mapa.relevo.base; },
