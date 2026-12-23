@@ -3,9 +3,10 @@ import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { buffersDoLote, gramaDoChunk, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
-import { CARTAO_PEDRA, VARIANTES_CARTAO_PEDRA, pedrasDoChunk, type LotePedras } from '../src/sim/mapa/chao_pedras';
+import { CARTAO_PEDRA, CHAO_PEDRAS, VARIANTES_CARTAO_PEDRA, pedraSoltaEm, pedrasDoChunk, type LotePedras } from '../src/sim/mapa/chao_pedras';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
-import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
+import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { strideNiveis } from '../src/sim/niveis';
 import { CELULA_CARTAO, TOM_MINIMO, atlasDasPedras, malhaDoChao } from '../src/sim/pedra_cartao';
 
@@ -44,15 +45,17 @@ describe('MA3b: chão de pedras', () => {
     for (const s of SEMENTES) for (const { cx, cz, p } of lotes.get(s)!) {
       if (!p) continue;
       const m = 4, r = gerarRegiao(cx * TAMANHO_CHUNK - m, cz * TAMANHO_CHUNK - m, TAMANHO_CHUNK + 2 * m, TAMANHO_CHUNK + 2 * m, s);
-      for (const [x, y, z] of posicoes(p.matrizesCartoes)) {
+      posicoes(p.matrizesCartoes).forEach(([x, y, z], n) => {
+        expect(Math.abs(y - alturaJogoEm(x, z, s))).toBeLessThan(0.02);
+        // O seixo da margem tem regra própria.
+        if (Math.floor(p.tonsCartoes[n * 3] / VARIANTES_CARTAO_PEDRA) === CARTAO_PEDRA.seixo) return;
         const i = Math.floor(x) - r.origem[0], j = Math.floor(z) - r.origem[1];
         let perto = false;
         for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (r.celulas[j + b]?.[i + a] === '^') perto = true;
         expect(perto, `${s}: ${x},${z}`).toBe(true);
-        expect(Math.abs(y - alturaJogoEm(x, z, s))).toBeLessThan(0.02);
         const agua = aguaFixaEm(x, z, s);
         expect(!agua || agua.nivel < y + 0.35, `${s}: água em ${x},${z}`).toBe(true);
-      }
+      });
     }
   });
 
@@ -136,6 +139,45 @@ describe('MA3b: chão de pedras', () => {
     const noFundo = (p: LotePedras): number => posicoes(p.matrizesCartoes).filter(([a, , b]) => Math.hypot(a - cratera.x, b - cratera.z) < 1).length;
     expect(noFundo(pedrasDoChunk(cx, cz, 42, campo, () => true)!)).toBeGreaterThan(5);
     expect(noFundo(pedrasDoChunk(cx, cz, 42, campo, () => true, [cratera])!)).toBe(0);
+  });
+
+  it('a margem é uma zona de seixo, molhada junto da água e por baixo dela, e a mansa quase só tem nas entradas', () => {
+    for (const s of SEMENTES) {
+      const lago = lugaresDaMontanha(s).at(-1)!, cx = Math.floor(lago.x / TAMANHO_CHUNK), cz = Math.floor(lago.z / TAMANHO_CHUNK);
+      const seixos = (pedra: boolean, plano: boolean): Array<[number, number]> => {
+        const out: Array<[number, number]> = [];
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
+          const x0 = (cx + a) * TAMANHO_CHUNK, z0 = (cz + b) * TAMANHO_CHUNK, campo = campoDoJogo(x0 - 8, z0 - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s);
+          if (plano) campo.base.fill(50);
+          const p = pedrasDoChunk(cx + a, cz + b, s, campo, () => pedra);
+          if (p) posicoes(p.matrizesCartoes).forEach(([x, , z], i) => {
+            if (Math.floor(p.tonsCartoes[i * 3] / VARIANTES_CARTAO_PEDRA) === CARTAO_PEDRA.seixo) out.push([-aguaComBordaEm(x, z, s).borda, p.tonsCartoes[i * 3 + 2]]);
+          });
+        }
+        return out;
+      };
+      const cheia = seixos(true, true), mansa = seixos(false, true), longe = cheia.map(([d]) => d);
+      const quantos = (de: number, ate: number): number => longe.filter((d) => d >= de && d < ate).length;
+      expect(Math.min(...longe), `semente ${s}`).toBeGreaterThan(-1.8);
+      expect(Math.max(...longe)).toBeLessThan(6);
+      // Uma zona: há seixo dentro da água, na beira e a mais de 2 u dela.
+      for (const [de, ate] of [[-1.3, 0], [0, 1], [1, 2], [2, 4]]) expect(quantos(de, ate), `semente ${s}, de ${de} a ${ate} u`).toBeGreaterThan(40);
+      expect(cheia.filter(([d]) => d < -0.1).every(([, tom]) => tom < 0)).toBe(true);
+      expect(cheia.filter(([d]) => d > 1).every(([, tom]) => tom >= 0)).toBe(true);
+      expect(mansa.length).toBeLessThan(0.7 * cheia.length);
+    }
+  });
+
+  it('empurra-se pedra no chão sem gramado e no seixo; no gramado, com o botão ou a MONTANHA desligada, não', () => {
+    const m = primeiraMontanha(42), lago = lugaresDaMontanha(42).at(-1)!;
+    expect(pedraSoltaEm(m.x, m.z, 42, true)).toBe(1);
+    let seixo = 0;
+    for (let a = 0; a < 6.28; a += 0.05) for (let d = 0; d < 14; d += 0.5) seixo = Math.max(seixo, pedraSoltaEm(lago.x + Math.cos(a) * d, lago.z + Math.sin(a) * d, 42, false));
+    expect(seixo).toBeGreaterThan(0.5);
+    expect(pedraSoltaEm(m.x + 4000, m.z, 42, false)).toBe(0);
+    CHAO_PEDRAS.ligado = false;
+    expect(pedraSoltaEm(m.x, m.z, 42, true)).toBe(0);
+    CHAO_PEDRAS.ligado = true;
   });
 
   it('com a MONTANHA desligada não há pedra nenhuma', () => {
