@@ -192,7 +192,7 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 
 ## Chão de pedras
 
-Arquivos: `lajes_view.ts`, `sim/mapa/lajes_montanha.ts`, `sim/mapa/laje_malha.ts`, `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
+Arquivos: `lajes_view.ts`, `sim/mapa/lajes_montanha.ts`, `sim/mapa/laje_malha.ts`, `sim/mapa/kit_rocha.ts`, `sim/mapa/paredoes_novos.ts`, `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
 
 Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e, com a [SERRA VIVA](mundo.md#serra-viva), na serra. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
