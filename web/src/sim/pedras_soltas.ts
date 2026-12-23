@@ -3,7 +3,7 @@
  * pisar no chão de pedras (`sim/mapa/chao_pedras`) e o pequeno deslizamento
  * da encosta solta, em que ele escorre morro abaixo e o passo atrasa um pouco.
  * É um chute seco: a pedra sai rápido, dá um ou dois quiques, o atrito a para
- * em menos de um segundo e ela fica onde parou. Puro e determinístico; só
+ * em cerca de um segundo e ela fica onde parou. Puro e determinístico; só
  * desenho e ritmo do passo: nada aqui barra, prende ou derruba a criatura.
  *
  * Unidades de mundo (u, s). Um número fixo de pedras: a nova toma o lugar da
@@ -45,6 +45,8 @@ const ATRITO = 8;
 const QUIQUES = 2;
 const DEVOLVE = 0.32;
 const DEIXA = 0.6;
+/** O quanto (u/s), no máximo, o chão que sobe sob a pedra a levanta: no degrau ela bate, não voa. */
+const LEVANTA = 1.2;
 /** Vida (s) no chão e tempo (s) de sumir. */
 export const VIDA_SOLTA = 16;
 const SOME = 0.8;
@@ -193,7 +195,7 @@ export class PedrasSoltas {
   /** Põe a pedra em movimento no rumo `(x, z)`, a `forca` u/s, e `sobe` u/s acima do chão, que nesse rumo sobe `ladeira`. */
   private chutar(p: Solta, x: number, z: number, forca: number, sobe: number, ladeira = 0): void {
     const l = Math.hypot(x, z) || 1;
-    p.vx = (x / l) * forca; p.vz = (z / l) * forca; p.vy = sobe + ladeira * forca;
+    p.vx = (x / l) * forca; p.vz = (z / l) * forca; p.vy = sobe + Math.min(LEVANTA, ladeira * forca);
     p.parada = false;
     p.idade = 0;
     p.quiques = 0;
@@ -223,7 +225,7 @@ export class PedrasSoltas {
       p.y = p.piso;
       const bate = p.vy - chaoSobe, quica = bate < -0.5 && p.quiques < QUIQUES;
       if (quica) { p.quiques++; p.vx *= DEIXA; p.vz *= DEIXA; }
-      p.vy = p.vx * gx + p.vz * gz - (quica ? DEVOLVE * bate : 0);
+      p.vy = Math.min(LEVANTA, p.vx * gx + p.vz * gz) - (quica ? DEVOLVE * bate : 0);
     }
     girar(p.q, dz, -dx, Math.hypot(dx, dz) / Math.max(p.raio, 0.02));
   }

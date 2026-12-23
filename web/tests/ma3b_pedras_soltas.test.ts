@@ -95,6 +95,23 @@ describe('MA3b: o cascalho que a pata joga', () => {
     }
   });
 
+  it('a pedra que bate num degrau não voa', () => {
+    // Um barranco de 2 u logo atrás da pata.
+    const chao: ChaoDasPedras = { altura: (x) => (x > -0.25 ? 0 : Math.min(2, (-0.25 - x) * 12)), solta: () => 1 };
+    let alto = 0;
+    for (let k = 1; k <= 80; k++) {
+      const s = new PedrasSoltas(k);
+      s.passo(DT, { x: -0.09, z: 0, noChao: true, patas: [] }, chao);
+      s.passo(DT, { x: 0, z: 0, noChao: true, patas: [{ x: 0, z: 0 }] }, chao);
+      for (let q = 0; q < 3; q += DT) {
+        s.passo(DT, { x: 0, z: 0, noChao: true, patas: [] }, chao);
+        for (const [x, y] of centros(s)) alto = Math.max(alto, y - chao.altura(x, 0));
+      }
+      expect(s.rolando).toBe(0);
+    }
+    expect(alto).toBeLessThan(0.5);
+  });
+
   it('correndo sem parar, nenhuma some de uma vez: a que vai dar lugar encolhe antes', () => {
     const s = new PedrasSoltas(), chao = encosta(0), m = new Marcha(s, chao);
     let antes = new Float32Array(s.matrizes);
