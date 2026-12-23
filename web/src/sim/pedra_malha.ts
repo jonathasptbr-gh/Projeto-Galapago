@@ -1,7 +1,7 @@
 /**
  * PEDRAS DA MONTANHA (MA1) — malhas geradas em código, puras e determinísticas
- * (sem `three`, sem `Math.random`), somadas ao asset da flora só com a MONTANHA
- * ligada (`flora_detalhada.comRaizes`).
+ * (sem `three`, sem `Math.random`), somadas ao asset da flora
+ * (`flora_detalhada.comRaizes`).
  *
  * A pedra pequena é um poliedro convexo: a interseção de semiespaços
  * sorteados, de faces planas e quinas vivas. A grande é feita de várias peças

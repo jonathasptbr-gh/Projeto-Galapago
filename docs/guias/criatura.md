@@ -385,7 +385,7 @@ Arquivos: `sim/salvar_vida.ts`, `sim/chao_firme.ts`, `salvar_vida_view.ts`
 
 Recarregar a página continua a mesma vida, com a SOBREVIVÊNCIA ligada. A chave é `galapago-vida-v1` no `localStorage`, com a versão dentro (`VERSAO_VIDA`).
 
-- **Entra:** a barra e os estados, idade e fase, vivência, escolhas e mudanças, o relatório ou o painel da lua aberto, afinidade e recusas, o relógio, a posição e o rumo. Em outra semente, o lugar é o início; com outra `VERSAO_GERADOR`, o chão firme mais perto (`chaoFirmePerto`).
+- **Entra:** a barra e os estados, idade e fase, vivência, escolhas, pesos e mudanças, o relatório ou o painel da lua aberto, afinidade e recusas, o relógio, a posição e o rumo. Em outra semente, o lugar é o início; com outra `VERSAO_GERADOR`, o chão firme mais perto (`chaoFirmePerto`).
 - **Não entra:** caçadores e bichos, o comido no mundo e as opções do ⚙, que têm chave própria.
 - **Quando grava:** a cada `INTERVALO_SALVAR_S`, ao esconder a aba e ao sair da página, só com a sobrevivência ligada e se outra aba não entrou no mundo depois ([duas abas](web.md#preferências-e-save)). A morte apaga na hora, e recarregar na tela dela recomeça na origem.
 - **Desligada:** o jogo abre no lugar do link, às 9 h, e a vida guardada fica intacta. Ligar a opção recarrega nela. Desligar na tela de morte cancela o recomeço: ela segue onde está, e religar dá uma vida nova.

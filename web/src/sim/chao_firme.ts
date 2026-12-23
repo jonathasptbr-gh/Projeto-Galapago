@@ -6,7 +6,7 @@
 import { SUPERFICIE, type Mundo } from './mundo';
 import type { Vec2 } from './vec';
 
-/** O que o chão da janela não conta por si (px locais): água e pé de formação. */
+/** O que o chão da janela não conta por si (px locais): água, e pé de formação ou rochedo que barra. */
 export interface Impedimentos {
   agua(p: Vec2): boolean;
   tapado(p: Vec2): boolean;

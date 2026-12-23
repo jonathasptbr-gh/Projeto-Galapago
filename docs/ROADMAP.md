@@ -26,6 +26,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B60 | riacho flutuante e morros cortados (operador, 2026-12-20): a água no ar está corrigida ([margem firme](guias/agua.md#perfil-da-margem)); sobram paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
+| B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863) | água, relevo | aberto |
 | B83 | depois do fogo, o aterro perto do pé pode sumir com o tronco caído (achado no CB4) | fogo, cratera | medido em Node; não entrou no RT5 |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
