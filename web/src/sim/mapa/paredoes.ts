@@ -8,7 +8,7 @@
  */
 import { type Macico, MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, cristas, primeiraMontanha, somaDaMontanha, vagaDoPonto } from './montanha';
 import { sal } from './campo';
-import { naFaixa } from '../rng';
+import { clamp01, naFaixa } from '../rng';
 import { TAU } from '../vec';
 import { abrirPassagens, naPassagem, type Passagem } from './passagens_montanha';
 import { PAREDOES_NOVOS } from './relevo_opcao';
@@ -303,7 +303,7 @@ export function perfil(f: number, patamar: number, parede: number): number {
 
 /** A subida (0..1) da parede entre `ini` e `fim` da faixa, com o pé em escada: `trecho` (0..1) diz o quanto ela é funda ali. */
 function subidaEmEscada(f: number, ini: number, fim: number, tipo: 'gigante' | 'comum', trecho: number): number {
-  const n = ESCADA_DEGRAUS[tipo], longa = naFaixa(ESCADA_LONGA[tipo], trecho), t = Math.max(0, Math.min(1, (f - ini) / longa + 1)) * n;
+  const n = ESCADA_DEGRAUS[tipo], longa = naFaixa(ESCADA_LONGA[tipo], trecho), t = clamp01((f - ini) / longa + 1) * n;
   const k = Math.min(n - 1, Math.floor(t));
   return (1 - ESCADA_ALTA) * smoothstep(ini, fim, f) + (ESCADA_ALTA * (k + smoothstep(PISO, 1, t - k))) / n;
 }

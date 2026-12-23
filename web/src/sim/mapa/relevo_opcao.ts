@@ -11,7 +11,7 @@ export const RELEVO_NOVO = {
  * A opção PAREDÕES NOVOS (⚙ › TESTES DA VERSÃO), desligada: a parede da montanha em blocos (`paredoes_novos`), com degraus no pé (`paredoes`).
  * Muda chão, pedras e lajes: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor.
  */
-export const PAREDOES_NOVOS = { ligada: false };
+export const PAREDOES_NOVOS = { ligada: true };
 
 /**
  * DS11: a lâmina do rio recua no lado em que o chão sobe e avança no que ele

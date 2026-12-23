@@ -363,7 +363,7 @@ function caidos(out: MalhaKit, x0: number, z0: number, semente: number, chao: Ch
     // Tem parede logo acima?
     let perto = 0;
     for (const d of [0.6, 1.2, 1.9]) if (encosta(chao, x - dx * d, z - dz * d)[0] > 1.5) { perto = 1 - d / 3; break; }
-    if (h(3) > 1.5 * perto * (chao(x - 3 * dx, z - 3 * dz) - chao(x, z) > FILEIRA ? 1 : 0.3) || fora(x, z)) continue;
+    if (h(3) > 1.5 * perto * (chao(x - 3 * dx, z - 3 * dz) - chao(x, z) > FILEIRA ? 1 : 0.6) || fora(x, z)) continue;
     // Onde ela já não anda, podem ser grandes.
     const naRampa = [0, 1, 2, 3, 4, 5].every((k) => encosta(chao, x + 0.7 * Math.cos(k * 1.047), z + 0.7 * Math.sin(k * 1.047))[0] > ANDA) ? smoothstep(ANDA + 0.05, ANDA + 0.35, g) : 0;
     const raio = 0.18 + (0.36 + 0.35 * naRampa) * h(4) ** 2 + 0.15 * perto, n = 4 + Math.floor(2.99 * h(5)), giro = h(6) * 6.28, y = chao(x, z);
