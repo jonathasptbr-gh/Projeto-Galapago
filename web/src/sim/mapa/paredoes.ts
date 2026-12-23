@@ -9,6 +9,7 @@
 import { type Macico, MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, cristas, primeiraMontanha, somaDaMontanha, vagaDoPonto } from './montanha';
 import { sal } from './campo';
 import { TAU } from '../vec';
+import { patamarSemVolta } from './patamar_preso';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
@@ -43,6 +44,8 @@ const OUTRO_LARGO: readonly [number, number] = [0.6, 0.95];
 const OUTRO_LIVRE = 0.75;
 const OUTRO_QUEDA = 0.5;
 const COS_ENTRE_GIGANTES = 0.35;
+/** Quantos lugares se olham para cada um dos outros: o que fecha um patamar sem volta fica sem gigante. */
+const LUGARES_OLHADOS = 4;
 /** MA4: os contrafortes do gigante de parede dobrada: quanto (fração da subida) avançam e recuam, e o comprimento (u) de cada um. */
 const DOBRA = 0.22;
 const LONGO_DA_DOBRA = 13;
@@ -97,7 +100,7 @@ export interface LongeDaAgua {
 interface Rampa { rumo: number; fase: number; altura: Float64Array }
 
 /** O plano dos paredões de uma montanha: as rampas, os gigantes e a divisa das duas rochas. */
-interface Plano { rampas: Rampa[]; gigantes: Gigante[]; divisa: DivisaDasRochas }
+interface Plano { rampas: readonly Rampa[]; gigantes: readonly Gigante[]; divisa: DivisaDasRochas }
 
 const memoPlano = new Map<number, Plano>();
 let ultimoMundo = Number.NaN;
@@ -197,10 +200,17 @@ function medirRampas(rampas: readonly Rampa[], dx: number, dz: number, r: number
 function criarGigantes(semente: number, longe: LongeDaAgua, rampas: readonly Rampa[]): Gigante[] {
   const s0 = sal(S_GIGANTE, semente), h = (q: number): number => hash2(q, 7, s0);
   const de = (f: readonly [number, number], t: number): number => f[0] + (f[1] - f[0]) * t;
-  const out = [criarGigante(semente, longe, rampas, { soma: GIGANTE_SOMA, alto: GIGANTE, largo: 1, dobrada: false }, [])!];
+  const out = lugaresDoGigante(semente, longe, rampas, { soma: GIGANTE_SOMA, alto: GIGANTE, largo: 1, dobrada: false }, []).slice(0, 1);
+  const m = primeiraMontanha(semente);
+  /** Com `g` no lugar, o chão em volta dele tem volta? */
+  const temVolta = (g: Gigante): boolean => {
+    const gigantes = [...out, g], plano: Plano = { rampas, gigantes, divisa: criarDivisa(semente, gigantes) };
+    return !patamarSemVolta(g.x, g.z, (x, z) => longe.chao(x, z, semente) + calcularParedao(m, x, z, semente, longe, plano));
+  };
   for (let k = 1; k < GIGANTES; k++) {
     // O segundo é dobrado em contrafortes; o terceiro, reto como o primeiro.
-    const g = criarGigante(semente, longe, rampas, { soma: de(OUTRO_SOMA, h(4 * k)), alto: de(OUTRO_ALTO, h(4 * k + 1)), largo: de(OUTRO_LARGO, h(4 * k + 2)), dobrada: k === 1 }, out);
+    const f = { soma: de(OUTRO_SOMA, h(4 * k)), alto: de(OUTRO_ALTO, h(4 * k + 1)), largo: de(OUTRO_LARGO, h(4 * k + 2)), dobrada: k === 1 };
+    const g = lugaresDoGigante(semente, longe, rampas, f, out).slice(0, LUGARES_OLHADOS).find(temVolta);
     if (g) out.push(g);
   }
   return out;
@@ -215,10 +225,10 @@ function criarDivisa(semente: number, gigantes: readonly Gigante[]): DivisaDasRo
   return { x, z, nx: (lado * (a.x - x)) / l, nz: (lado * (a.z - z)) / l, fase: TAU * hash2(1, 0, s0) };
 }
 
-/** O lugar de um gigante de feitio `f`: na encosta mais longe da água e das rampas, onde a soma lisa é `f.soma`; `null` se nenhum lugar longe dos `outros` serve (o primeiro sempre tem lugar). */
-function criarGigante(semente: number, longe: LongeDaAgua, rampas: readonly Rampa[], f: Pick<Gigante, 'soma' | 'alto' | 'largo' | 'dobrada'>, outros: readonly Gigante[]): Gigante | null {
+/** Os lugares de um gigante de feitio `f`, do melhor ao pior: na encosta mais longe da água e das rampas, onde a soma lisa é `f.soma`; vazio se nenhum longe dos `outros` serve (o primeiro sempre tem lugar). */
+function lugaresDoGigante(semente: number, longe: LongeDaAgua, rampas: readonly Rampa[], f: Pick<Gigante, 'soma' | 'alto' | 'largo' | 'dobrada'>, outros: readonly Gigante[]): Gigante[] {
   const m = primeiraMontanha(semente), s0 = sal(S_GIGANTE, semente);
-  let melhor: Gigante | null = null, nota = -Infinity;
+  const achados: Array<{ nota: number; g: Gigante }> = [];
   for (let i = 0; i < 48; i++) {
     const a = TAU * ((i + hash2(i, 0, s0)) / 48), c = Math.cos(a), s = Math.sin(a);
     if (outros.some((o) => o.c * c + o.s * s > COS_ENTRE_GIGANTES)) continue;
@@ -236,9 +246,9 @@ function criarGigante(semente: number, longe: LongeDaAgua, rampas: readonly Ramp
     const queda = somaDaMontanha(x - 12 * c, z - 12 * s, semente) - somaDaMontanha(x + 12 * c, z + 12 * s, semente);
     const v = 3 * livre + Math.min(1, queda / 16);
     if (outros.length && (livre < OUTRO_LIVRE || queda < OUTRO_QUEDA * 16)) continue;
-    if (v > nota) { nota = v; melhor = { x, z, c, s, ...f }; }
+    achados.push({ nota: v, g: { x, z, c, s, ...f } });
   }
-  return melhor;
+  return achados.sort((a, b) => b.nota - a.nota).map((a) => a.g);
 }
 
 /** Os paredões gigantes da montanha da semente; o primeiro é o mais alto. */
@@ -287,14 +297,14 @@ export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaA
   }
   const v = vagaDoPonto(x, z) * 3;
   if (vagas[v] !== x || vagas[v + 1] !== z) {
-    vagas[v + 2] = calcularParedao(m, x, z, semente, longe);
+    vagas[v + 2] = calcularParedao(m, x, z, semente, longe, planoDosParedoes(semente, longe));
     vagas[v] = x;
     vagas[v + 1] = z;
   }
   return vagas[v + 2];
 }
 
-function calcularParedao(m: Macico, x: number, z: number, semente: number, longe: LongeDaAgua): number {
+function calcularParedao(m: Macico, x: number, z: number, semente: number, longe: LongeDaAgua, { rampas, gigantes, divisa }: Plano): number {
   const dx = x - m.x, dz = z - m.z, r = Math.hypot(dx, dz);
   const lisa = somaDaMontanha(x, z, semente);
   if (lisa <= SOBE_RAMPA[0]) return 0;
@@ -302,7 +312,6 @@ function calcularParedao(m: Macico, x: number, z: number, semente: number, longe
   if (seco <= 0) return 0;
   const c = r > 0 ? dx / r : 1, s = r > 0 ? dz / r : 0;
   const so = sal(S_ONDE, semente), sf = sal(S_FASE, semente), sn = sal(S_FINO, semente);
-  const { rampas, gigantes, divisa } = planoDosParedoes(semente, longe);
   medirRampas(rampas, dx, dz, r, lisa);
   const fora = naRampa.fora;
   const alto = smoothstep(SOBE_DEGRAU[0], SOBE_DEGRAU[1], lisa);

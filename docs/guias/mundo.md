@@ -58,13 +58,13 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO
 
 ## Montanha
 
-Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/rochas_montanha.ts`, `sim/mapa/lugares_montanha.ts`, `sim/pedra_malha.ts`
+Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/patamar_preso.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/rochas_montanha.ts`, `sim/mapa/lugares_montanha.ts`, `sim/pedra_malha.ts`
 
 Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce desligada; trocar recarrega). Desligada, o mundo é bit a bit o de sempre. Ligada, crateras e vida salvas não são lidas, gravadas nem apagadas. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
 
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
-- **Paredões** (`paredaoEm`): degraus de 8 a 16 u, dois ou três gigantes de 26 a 34 u em rumos diferentes (o segundo, dobrado) e o relevo fino da rocha, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`). De 15 a 25% do núcleo passa de 45°.
+- **Paredões** (`paredaoEm`): degraus de 8 a 16 u, dois ou três gigantes de 26 a 34 u em rumos diferentes (só onde não fecham patamar: `patamarSemVolta`) e o relevo fino, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`). De 15 a 25% do núcleo passa de 45°.
 - **Rampas** (`rampasDoRelevo`): duas faixas serpenteiam da base ao cume com a inclinação do chão inteiro (relevo, maciço e vales) limitada (`RAMPA_MAX`), nos rumos de menor corte, menos água e beira mansa onde cruzam um rio. Por elas se sobe a pé, sem pular.
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.

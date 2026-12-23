@@ -32,6 +32,7 @@ import { coberturaDaMontanha, tomDoAlto } from './mapa/cobertura_montanha';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
+import { noPeDaFormacao } from './mapa/formacoes_montanha';
 import { POR_ROCHA, PREFIXO_PEDRA } from './pedra_malha';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
@@ -268,6 +269,8 @@ const SAL_VARIANTE = 31013;
 const SAL_COR = 32003;
 const SAL_SUB_VARIANTE = 34019;
 const SAL_SUB_X = 35023;
+/** MA4: folga (u) do pé de uma formação em que não nasce sub-bosque. */
+const FOLGA_NO_PE = 0.5;
 const SAL_SUB_Z = 36007;
 const SAL_SUB_GIRO = 37003;
 const SAL_SUB_ESCALA = 38011;
@@ -882,6 +885,7 @@ export function planejarFlora(
         // O jitter pode encostar na clareira mesmo com o CENTRO da célula
         // fora: o teste final é na posição da planta, não na célula.
         if (dentroDePoi(vegetacao.pois, x, z)) continue;
+        if (noPeDaFormacao(x, z, mapa.semente, FOLGA_NO_PE)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         // Chão da beira (2026-12-13): a célula seca pode ter a posição
         // sorteada dentro do contorno real da água (ou rente a ele) — a moita

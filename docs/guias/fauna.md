@@ -250,7 +250,7 @@ Regra em `Cacadores.saidas`, números em `cacadores.saidas` e `cacadores.dieta`.
 | água acima de `terreno.agua_m`, ainda de pé | carnívoro |
 | degrau alto, com ela em cima (rampa suave não) | herbívoro |
 | tronco-ponte sob ela | os dois |
-| fogo entre os dois; parede íngreme entre os dois, ao alcance do salto | os dois |
+| fogo entre os dois; parede íngreme entre os dois, ao alcance do golpe mais longo (salto, investida) | os dois |
 
 - **Intimidar:** ficar firme perto dele, sem recuar. Ele sorteia ceder a cada segundo. A chance sobe com o porte e a vida dela e com o rosnado; cai com a fome dele e perto do lugar, e quase some perto da cria. O carnívoro cede menos à herbívora e mais à carnívora. Se quase cede, hesita um instante.
 - **Trato pela dieta**, só do carnívoro:

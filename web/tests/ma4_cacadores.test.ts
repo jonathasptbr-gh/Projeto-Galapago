@@ -50,6 +50,24 @@ describe('MA4: a regra', () => {
     expect(ev.some((e) => e.startsWith(`${esp}:recuou`))).toBe(true);
   });
 
+  it.each([5, 6, 7, 7.9])('a investida do herbívoro que defende o lugar não a fere do outro lado do muro, a %f m, e ele desiste', (d) => {
+    // Ele no alto e ela embaixo: o desnível não a protege.
+    const q: Consultas = { ...COM_MURO, altura: (x) => 3 - COM_MURO.altura!(x, 0) };
+    const { cs, c } = cacando('herbivoro', 6.2 - d < 4 ? 6.2 - d : 3.5, 0, q);
+    Object.assign(c, { estado: 'aviso', motivo: 'defesa', fome: 0 });
+    let dano = 0;
+    const ev: string[] = [], ela = c.x + d;
+    for (let t = 0; t < 20; t += DT) { const r = cs.passo(DT, 1, jog(ela, 0), q); dano += r.dano; ev.push(...r.eventos); }
+    expect(dano).toBe(0);
+    expect(ev.some((e) => e.startsWith('herbivoro:recuou'))).toBe(true);
+    // Sem o muro ele fere daqui: é a parede que a protege.
+    const livre: Consultas = { ...RESTO, livre: () => true, altura: () => 0 }, s = cacando('herbivoro', 0, 0, livre);
+    Object.assign(s.c, { estado: 'aviso', motivo: 'defesa', fome: 0 });
+    let semMuro = 0;
+    for (let t = 0; t < 20; t += DT) semMuro += s.cs.passo(DT, 1, jog(d, 0), livre).dano;
+    expect(semMuro).toBeGreaterThan(0);
+  });
+
   it('sem a parede nas consultas, tudo como antes: o carnívoro atravessa e fere', () => {
     const q: Consultas = { ...RESTO, livre: () => true, altura: COM_MURO.altura };
     const { cs, c } = cacando('carnivoro', 0, 0, q);

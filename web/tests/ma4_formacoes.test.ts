@@ -88,6 +88,16 @@ describe('MA4: pináculos e arcos', () => {
     }
   });
 
+  it.each([100, 103])('semente %i: nem o sub-bosque nasce dentro do pé de uma formação', (s) => {
+    MONTANHA.ligada = true;
+    for (const f of formacoesDaMontanha(s)) {
+      const { mapa, veg } = janelaComVegetacao(s, Math.round((f.x - 40) / 16) * 16, Math.round((f.z - 40) / 16) * 16, DENSIDADE_ARVORES_JOGO);
+      const dentro = planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chaoDe(s) }).itens
+        .filter((i) => (i.malha.startsWith('Rochas_') || i.tipo === 'tronco_caido' || i.tipo === 'galho') && noPeDaFormacao(i.x, i.z, s, 0.3));
+      expect(dentro.map((i) => i.malha)).toEqual([]);
+    }
+  }, 40_000);
+
   it.each([42, 7, 1234])('semente %i: em volta de cada uma, nenhuma outra pedra que barre encosta nos pés, e a colisão é a dos pés', (s) => {
     MONTANHA.ligada = true;
     for (const f of formacoesDaMontanha(s)) {

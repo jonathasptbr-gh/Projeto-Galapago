@@ -145,7 +145,10 @@ export function pedrasAltasDa(f: Formacao, chao: (x: number, z: number) => numbe
 
 /** O ponto está no pé de uma formação, com `folga` u em volta? */
 export function noPeDaFormacao(x: number, z: number, semente: number, folga = VAO_DA_FORMACAO): boolean {
-  return formacoesDaMontanha(semente).some((f) => Math.hypot(x - f.x, z - f.z) < 9 && f.pes.some((p) => Math.hypot(x - p.x, z - p.z) < p.raio + folga));
+  if (!MONTANHA.ligada) return false;
+  // Longe da montanha, a lista nem se monta.
+  const m = primeiraMontanha(semente);
+  return Math.hypot(x - m.x, z - m.z) < RAIO_MACICO && formacoesDaMontanha(semente).some((f) => Math.hypot(x - f.x, z - f.z) < 9 && f.pes.some((p) => Math.hypot(x - p.x, z - p.z) < p.raio + folga));
 }
 
 /** O lugar serve para um pé de escala `escala`: firme, seco, fora da rampa e da clareira, e sem fechar passagem. */
