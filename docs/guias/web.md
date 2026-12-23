@@ -77,7 +77,7 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 
 ### e2e e CI
 
-Os testes de navegador moram em `web/e2e/` e rodam sobre o build. No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
+Os testes de navegador moram em `web/e2e/` e rodam sobre o build, que tem de ser o do código de agora (`build_em_dia.mjs`). No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
 Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a suíte em pedaços, `tools/testes.sh suite --shard`) e o `build`, que carimba o SHA e sobe um artefato: todos os e2e o testam e o `publicar` o manda ao Pages, só com tudo verde.
 
 | spec | confere | desenha |

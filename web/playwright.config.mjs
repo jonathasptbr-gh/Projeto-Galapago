@@ -18,6 +18,8 @@ const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.mjs',
+  // Recusa o `dist/` de outro código.
+  globalSetup: './e2e/build_em_dia.mjs',
   outputDir: './test-results',
   fullyParallel: false,
   workers: 1,
