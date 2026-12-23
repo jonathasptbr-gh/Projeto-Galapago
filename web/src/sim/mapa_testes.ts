@@ -133,8 +133,8 @@ export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
     + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s), 0);
 }
 /** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada) e o que levam (s, estimado). */
-export const RAJADAS_GPU = 14;
-const AMOSTRA_GPU_S = 2.5;
+export const RAJADAS_GPU = 16;
+const AMOSTRA_GPU_S = 2.8;
 /** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s; acertado pelos 432 s do completo no S24 Ultra). */
 const CHEGADA_S = 6;
 
@@ -220,14 +220,14 @@ export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
  * As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído.
  * O teste refaz a sombra em todo quadro: a etapa dela vale pela fração em que o jogo a refaz (`sombra_refeita`).
  */
-export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: number | null; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
+export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: number | null | undefined; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
   const melhor = new Map<string, CustoMedido>();
   for (const g of gpu) {
     const tem = new Set(g.etapas.map((e) => e.id));
     for (const e of g.etapas) {
       if (SO_COMPARA.has(e.id) || tem.has(PARTE_DE[e.id]) || !(e.dif_ms > 0) || (e.faixa_ms && e.faixa_ms[0] <= 0)) continue;
-      const vezes = e.id === 'sombra' ? (g.sombra_refeita ?? 1) : 1, ms = e.dif_ms * vezes;
-      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(e.id === 'sombra' ? { por_redesenho_ms: r1(e.dif_ms) } : {}) });
+      const vezes = e.id === 'sombra' && g.sombra_refeita !== undefined ? (g.sombra_refeita ?? 0) : 1, ms = e.dif_ms * vezes;
+      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(e.id === 'sombra' && g.sombra_refeita !== undefined ? { por_redesenho_ms: r1(e.dif_ms) } : {}) });
     }
   }
   return [...melhor.values()].sort((a, b) => b.ms - a.ms).slice(0, n);

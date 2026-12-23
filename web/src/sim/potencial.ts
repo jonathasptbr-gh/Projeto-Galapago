@@ -23,10 +23,27 @@ export const RAJADA = 5;
 /** ms por quadro, do tempo de 1 desenho e do de `n` seguidos. */
 export const custoDaRajada = (um: number, varios: number, n = RAJADA): number => Math.max(0, (varios - um) / (n - 1));
 
-/** Quantos dos desenhos a mais refazem a sombra inteira, para dar na média a `fracao` do jogo; `resto` passa para a rajada seguinte. */
-export function sombrasNaRajada(fracao: number, resto: number, n = RAJADA): { sombras: number; resto: number } {
-  const quer = clamp01(fracao) * (n - 1) + resto, sombras = Math.min(n - 1, Math.floor(quer + 1e-9));
-  return { sombras, resto: quer - sombras };
+/** Passes de sombra do sol até um instante e quantos refizeram o mapa inteiro. */
+export interface PassesDeSombra { passes: number; refeitas: number }
+/** Em que fração dos passes entre os dois instantes o jogo refez a sombra inteira; `null`: nenhum passe (sem sombra do sol). */
+export function fracaoRefeita(antes: PassesDeSombra, depois: PassesDeSombra): number | null {
+  const passes = depois.passes - antes.passes;
+  return passes > 0 ? clamp01((depois.refeitas - antes.refeitas) / passes) : null;
+}
+
+/** Uma rajada: os ms por desenho e se a sombra foi refeita em todos os desenhos a mais ou em nenhum. */
+export interface AmostraRajada { ms: number; comSombra: boolean }
+/**
+ * A GPU na fração em que o jogo refaz a sombra: um redesenho é a diferença entre as rajadas com ele e
+ * sem ele, e cada par de rajadas vai para a fração. Sortear quantas refazer arredondaria na mediana.
+ */
+export function gpuNaFracao(amostras: readonly AmostraRajada[], fracao: number | null): { serie: number[]; redesenho_ms: number | null } {
+  const de = (comSombra: boolean): number[] => emPares(amostras.filter((a) => a.comSombra === comSombra).map((a) => a.ms));
+  const mediana = (v: readonly number[]): number => percentilOrdenado([...v].sort((a, b) => a - b), 50);
+  const sem = de(false), com = de(true);
+  if (fracao === null || !sem.length || !com.length) return { serie: sem, redesenho_ms: null };
+  const redesenho = Math.max(0, mediana(com) - mediana(sem));
+  return { serie: [...sem.map((ms) => ms + fracao * redesenho), ...com.map((ms) => ms - (1 - fracao) * redesenho)], redesenho_ms: redesenho };
 }
 
 /** O que a tela mostrou no mesmo lugar (ms entre quadros). */

@@ -97,7 +97,7 @@ import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
-import { RAJADA, custoDaRajada, sombrasNaRajada } from './sim/potencial';
+import { RAJADA, custoDaRajada } from './sim/potencial';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
 import {
   MARCHA_LOBO_GALOPE,
@@ -1078,12 +1078,12 @@ function esperarGpu(): number {
   return performance.now() - t;
 }
 /** A amostra da GPU: `todoQuadro` é do MAPA DE TESTES (em rajada); `ms`, a última; `um`, a do desenho sozinho. */
-const amostraGpu = { todoQuadro: false, ultima: 0, ms: 0, um: 0, vez: 0, sombra: 0, resto: 0 };
-/** O tempo de `n` desenhos seguidos da mesma cena até a GPU acabar; `sombras` dos desenhos a mais a refazem inteira. */
-function rajadaGpu(n: number, sombras: number): number {
+const amostraGpu = { todoQuadro: false, ultima: 0, ms: 0, um: 0, vez: 0, comSombra: false };
+/** O tempo de `n` desenhos seguidos da mesma cena até a GPU acabar; `sombra`: os desenhos a mais a refazem inteira. */
+function rajadaGpu(n: number, sombra: boolean): number {
   const t = performance.now();
   for (let k = 0; k < n; k++) {
-    if (k > 0 && k <= sombras) invalidarSombra('botao');
+    if (sombra && k > 0) invalidarSombra('botao');
     pipeline.render(scene, rig.camera);
   }
   esperarGpu();
@@ -1092,10 +1092,11 @@ function rajadaGpu(n: number, sombras: number): number {
 /** O custo do quadro na GPU (`sim/potencial`): a longa e a de um só trocam de ordem a cada vez, depois de uma que a tira do relógio baixo. */
 function amostrarEmRajada(): void {
   esperarGpu();
-  rajadaGpu(2, 0);
-  const { sombras, resto } = sombrasNaRajada(amostraGpu.sombra, amostraGpu.resto);
-  const longaAntes = amostraGpu.vez++ % 2 === 1, a = rajadaGpu(longaAntes ? RAJADA : 1, longaAntes ? sombras : 0), b = rajadaGpu(longaAntes ? 1 : RAJADA, longaAntes ? 0 : sombras);
-  amostraGpu.resto = resto;
+  rajadaGpu(2, false);
+  // Dois a dois: um par sem refazer a sombra, o seguinte refazendo sempre (`gpuNaFracao`).
+  const vez = amostraGpu.vez++, longaAntes = vez % 2 === 1;
+  amostraGpu.comSombra = vez % 4 >= 2;
+  const a = rajadaGpu(longaAntes ? RAJADA : 1, amostraGpu.comSombra), b = rajadaGpu(longaAntes ? 1 : RAJADA, amostraGpu.comSombra);
   amostraGpu.um = longaAntes ? b : a;
   amostraGpu.ms = custoDaRajada(amostraGpu.um, longaAntes ? a : b);
 }
@@ -1206,9 +1207,9 @@ function iniciarEnsaio(): void {
       const c = estadoCacheSombra, refeitas = c.redesenhos + c.inteiros;
       return { passes: refeitas + c.remendos, refeitas };
     },
-    amostrarGpu: (liga, sombra = 0) => {
+    amostrarGpu: (liga) => {
       amostraGpu.todoQuadro = liga;
-      amostraGpu.sombra = sombra;
+      if (!liga) amostraGpu.vez = 0;
       return amostraGpu;
     },
     custo: () => ({ chamadas: pipeline.getStats().calls, triangulos: pipeline.getStats().triangles }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { corDaMeta, custoDaRajada, deAcordoComATela, emPares, potencialDe, RAJADA, sombrasNaRajada } from '../src/sim/potencial';
+import { corDaMeta, custoDaRajada, deAcordoComATela, emPares, potencialDe, fracaoRefeita, gpuNaFracao, RAJADA } from '../src/sim/potencial';
 
 describe('FPS potencial', () => {
   it('é o do lado que demora mais, com a folga contra os 60', () => {
@@ -37,17 +37,22 @@ describe('FPS potencial', () => {
 });
 
 describe('a sombra na rajada', () => {
-  it('dá na média a fração que o jogo refaz, sem passar dos desenhos a mais', () => {
-    for (const fracao of [0, 0.1, 0.3, 0.51, 0.95, 1]) {
-      let resto = 0, soma = 0;
-      for (let i = 0; i < 40; i++) {
-        const s = sombrasNaRajada(fracao, resto);
-        expect(s.sombras).toBeLessThanOrEqual(RAJADA - 1);
-        resto = s.resto;
-        soma += s.sombras;
-      }
-      expect(Math.abs(soma / (40 * (RAJADA - 1)) - fracao)).toBeLessThan(0.01);
+  it('conta só os passes entre os dois instantes', () => {
+    expect(fracaoRefeita({ passes: 100, refeitas: 90 }, { passes: 200, refeitas: 130 })).toBe(0.4);
+    expect(fracaoRefeita({ passes: 100, refeitas: 90 }, { passes: 100, refeitas: 90 })).toBeNull();
+  });
+
+  it('a GPU sai na fração do jogo, sem arredondar, com a ordem enviesada e ruído', () => {
+    // 12 ms por quadro, 8 por redesenho; a longa depois mede 3 a mais; ruído de ±0,2.
+    const amostras = Array.from({ length: 16 }, (_, i) => ({ comSombra: i % 4 >= 2, ms: 12 + (i % 4 >= 2 ? 8 : 0) + (i % 2 ? 1.5 : -1.5) + 0.2 * Math.sin(i * 7) }));
+    for (const f of [0, 0.05, 0.45, 0.57, 0.94, 1]) {
+      const g = gpuNaFracao(amostras, f), p = potencialDe([1], g.serie)!;
+      expect(Math.abs(p.gpu_ms! - (12 + 8 * f)), String(f)).toBeLessThan(0.3);
+      expect(g.redesenho_ms).toBeCloseTo(8, 0);
     }
+    // Sem sombra do sol, só as rajadas sem ela.
+    expect(gpuNaFracao(amostras, null)).toMatchObject({ redesenho_ms: null, serie: { length: 4 } });
+    expect(gpuNaFracao([], 0.5).serie).toEqual([]);
   });
 });
 
