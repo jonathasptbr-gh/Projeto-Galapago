@@ -27,7 +27,7 @@ import { gerarRegiao } from '../src/sim/mapa/regiao';
 import { distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
 import { RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { SERRA_VIVA, arvoreNaSerra, coberturaDaSerraEm, gramaNaSerra, porteDaSerra, serraEm, serraVazia, urzeNaSerra, ventoNaArvore } from '../src/sim/mapa/serra_viva';
+import { expostoEm, SERRA_VIVA, arvoreNaSerra, coberturaDaSerraEm, gramaNaSerra, porteDaSerra, serraEm, serraVazia, urzeNaSerra, ventoNaArvore } from '../src/sim/mapa/serra_viva';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { chanceDeArvore, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
 import { LOMBO, malhaPedra } from '../src/sim/pedra_malha';
@@ -100,8 +100,8 @@ describe('LC2: a cobertura', () => {
     expect(fora).toBeGreaterThan(1000);
   });
 
-  it.each(SEMENTES)('semente %i: a ilha pequena de serra no meio da mata ou do campo não fica nua: grama quase inteira e árvore', (s) => {
-    const R = 260, n = 2 * R, r = gerarRegiao(-R, -R, n, n, s), visto = new Uint8Array(n * n), c = serraVazia(), chao = chaoDe(s), grama: number[] = [], arvore: number[] = [];
+  it.each(SEMENTES)('semente %i: a ilha pequena de serra no meio da mata ou do campo segue o vizinho: pouco exposta, com grama, e com árvore só onde a mata chega', (s) => {
+    const R = 300, n = 2 * R, r = gerarRegiao(-R, -R, n, n, s), visto = new Uint8Array(n * n), c = serraVazia(), chao = chaoDe(s), grama: number[] = [], exposto: number[] = [], naMata: number[] = [], noCampo: number[] = [];
     for (let q0 = 0; q0 < n * n; q0++) {
       if (visto[q0] || r.celulas[Math.floor(q0 / n)][q0 % n] !== '^') continue;
       const ilha: number[] = [], fila = [q0];
@@ -116,17 +116,30 @@ describe('LC2: a cobertura', () => {
       }
       // Até ~25 u de lado; a que o recorte cortou não conta.
       if (ilha.length > 500 || ilha.some((q) => q % n === 0 || q % n === n - 1 || q < n || q >= n * (n - 1))) continue;
-      for (const q of ilha) {
-        const x = q % n - R + 0.5, z = Math.floor(q / n) - R + 0.5;
+      if (ilha.length < 4) continue;
+      // O vizinho: mata ou campo em volta de cada célula da beira.
+      let mata = 0, campo = 0;
+      for (const q of ilha) for (const d of [-3 * n, 3 * n, -3, 3]) {
+        const b = r.biomas[Math.floor((q + d) / n)]?.[(q + d) % n];
+        if (b === 'floresta') mata++;
+        if (b === 'planicie') campo++;
+      }
+      for (let j = 0; j < ilha.length; j += Math.ceil(ilha.length / 25)) {
+        const q = ilha[j], x = q % n - R + 0.5, z = Math.floor(q / n) - R + 0.5;
         grama.push(gramaNaSerra(x, z, s, chao, c));
-        arvore.push(arvoreNaSerra(0.02, x, z, s));
+        exposto.push(expostoEm(x, z, s));
+        if (mata > 3 * campo) naMata.push(arvoreNaSerra(0.012, x, z, s));
+        if (campo > 3 * mata) noCampo.push(arvoreNaSerra(0.012, x, z, s));
       }
     }
     const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
     expect(grama.length).toBeGreaterThan(50);
     expect(media(grama)).toBeGreaterThan(0.8);
     expect(grama.filter((g) => g < 0.1).length / grama.length).toBeLessThan(0.12);
-    expect(media(arvore)).toBeGreaterThan(0.03);
+    expect(media(exposto)).toBeLessThan(0.3);
+    // 0,22 na mata e 0,035 no campo.
+    if (naMata.length > 20) expect(media(naMata)).toBeGreaterThan(0.12);
+    if (noCampo.length > 20) expect(media(noCampo)).toBeLessThan(0.09);
   });
 
   it('as árvores da serra pendem para sotavento, todas para o mesmo lado', () => {

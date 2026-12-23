@@ -13,7 +13,7 @@
  * O rótulo do bioma, a temperatura e os bichos não mudam. Puro em
  * `(x, z, semente)`. Com a opção desligada ninguém a consulta.
  */
-import { elevacao, ruidoBordaH, sal, serraDoClima } from './campo';
+import { elevacao, mataDaUmidade, ruidoBordaH, ruidoBordaU, sal, serraDoClima, umidade } from './campo';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
@@ -79,10 +79,10 @@ export function serraEm(x: number, z: number, semente: number): number {
   return serra > 0 ? serra * (1 - pesoDaMontanha(x, z, semente)) : 0;
 }
 
-/** Raio (em nós da grade) em que se olha quanta serra há em volta, e a média em que a serra é uma ilha pequena no meio do vizinho e em que já é serra larga. */
-const EM_VOLTA = 5;
+/** Os nós da grade em volta (~20 u) em que se olha quanta serra ou montanha há, e a média em que a serra é uma ilha pequena no meio do vizinho e em que já é serra larga. */
+const EM_VOLTA = [[5, 0], [4, 4], [0, 5], [-4, 4], [-5, 0], [-4, -4], [0, -5], [4, -4]] as const;
 const LARGA: readonly [number, number] = [0.22, 0.48];
-/** Quanto da exposição sobra na ilha: sem morro em volta, o vento não a varre. */
+/** Quanto da exposição sobra na ilha: sem morro em volta, o vento quase não seca o chão dela. */
 const NA_ILHA = 0.25;
 
 /** Os nós da grade do lugar: exposição, umidade e o quanto (0..1) a serra é larga ali. */
@@ -106,7 +106,7 @@ function lugarNoNo(i: number, k: number, semente: number): readonly [number, num
     const molha = 1 - smoothstep(MOLHA[0], MOLHA[1], distanciaDaAguaDoRelevo(x, z, MOLHA[1], semente));
     const exposto = clamp01(0.24 + 0.46 * alta - 0.38 * dobra + 0.22 * Math.max(-1, Math.min(1, sobe / BARLAVENTO)) - 0.4 * molha);
     let volta = 0;
-    for (const [a, b] of [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]]) volta += serraNoNo(i + Math.round(a * EM_VOLTA), k + Math.round(b * EM_VOLTA), semente) / 8;
+    for (const [a, b] of EM_VOLTA) volta += (serraNoNo(i + a, k + b, semente) + pesoDaMontanha((i + a) * GRADE_DA_SERRA, (k + b) * GRADE_DA_SERRA, semente)) / EM_VOLTA.length;
     const larga = smoothstep(LARGA[0], LARGA[1], volta);
     nos.set(chave, v = [exposto * (NA_ILHA + (1 - NA_ILHA) * larga), clamp01(Math.max(molha, 0.85 * dobra)), larga]);
   }
@@ -251,6 +251,8 @@ export function urzeNaSerra(x: number, z: number, semente: number): number {
 /** Tamanho (u) do bosquete e a chance de árvore por célula no miolo dele, na escala da mata (0,22 na floresta). */
 const BOSQUETE_LADO = 15;
 const BOSQUETE = 0.2;
+/** A mesma chance no campo e na mata (`DENSIDADE_ARVORE`), para a ilha pequena de serra continuar o vizinho. */
+const NO_VIZINHO: readonly [number, number] = [0.035, 0.22];
 
 /** A chance de árvore da serra: nas dobras, e mais rala morro acima; nunca menor que a do bioma. */
 export function arvoreNaSerra(doBioma: number, x: number, z: number, semente: number): number {
@@ -259,9 +261,12 @@ export function arvoreNaSerra(doBioma: number, x: number, z: number, semente: nu
   const s = sal(S_MANCHA + 11, semente);
   const miolo = smoothstep(0.42, 0.66, 0.7 * ruidoValor(x / BOSQUETE_LADO, z / BOSQUETE_LADO, s) + 0.3 * ruidoValor(x / 5, z / 5, s + 1));
   // Junto da mata e do campo a serra ainda tem árvore; daí para cima, só no abrigo.
-  // Na ilha pequena, a mata sobe por cima dela.
-  const lugar = Math.max(0.75 * (1 - smoothstep(0.55, 0.98, serra)), umidoEm(x, z, semente), 1 - entreNos(largaNoNo, x, z, semente)) * (1 - smoothstep(0.35, 0.65, expostoEm(x, z, semente)));
-  return Math.max(doBioma, smoothstep(0.3, 0.5, serra) * BOSQUETE * miolo * lugar);
+  const lugar = Math.max(0.75 * (1 - smoothstep(0.55, 0.98, serra)), umidoEm(x, z, semente)) * (1 - smoothstep(0.35, 0.65, expostoEm(x, z, semente)));
+  const daSerra = Math.max(doBioma, smoothstep(0.3, 0.5, serra) * BOSQUETE * miolo * lugar), larga = entreNos(largaNoNo, x, z, semente);
+  if (larga >= 1) return daSerra;
+  // Na ilha pequena vale o vizinho que a umidade dá ali: a mata sobe por cima dela, o campo segue aberto.
+  const mata = mataDaUmidade(umidade(x, z, elevacao(x, z, semente), semente) + ruidoBordaU(x, z, semente));
+  return daSerra * larga + (NO_VIZINHO[0] + (NO_VIZINHO[1] - NO_VIZINHO[0]) * mata) * (1 - larga);
 }
 
 /** 0..1: quanto o vento dobra e encolhe a árvore ali. */
