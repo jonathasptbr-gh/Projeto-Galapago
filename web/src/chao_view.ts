@@ -172,9 +172,9 @@ function texturaDetalhe(): THREE.DataTexture {
   return tex;
 }
 
-/** LC10: o ladrilho da terra exposta (`sim/chao_restos`). */
-function texturaRestos(): THREE.DataTexture {
-  const tex = new THREE.DataTexture(ladrilhoDosRestos(), LADO_RESTOS, LADO_RESTOS, THREE.RGBAFormat);
+/** LC10: o ladrilho da terra exposta (`sim/chao_restos`); `parede`, o do barranco. */
+export function texturaRestos(parede = false): THREE.DataTexture {
+  const tex = new THREE.DataTexture(ladrilhoDosRestos(parede), LADO_RESTOS, LADO_RESTOS, THREE.RGBAFormat);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

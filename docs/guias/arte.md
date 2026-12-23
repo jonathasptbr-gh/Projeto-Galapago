@@ -34,6 +34,7 @@ Dados: `estilo.json`
 - **Chão e grama** ([`estilo_chao.ts`](../../web/src/estilo_chao.ts)): manchas largas, quentes e frias, saem do mesmo ruído do mundo nos dois, então piso e lâmina concordam. A lâmina vai da base escura e fria à ponta clara.
 - **Clareiras de terra** são raras. A grama entra nelas cada vez mais rala e baixa (`estiloRala`, faixa mais larga que a do chão pintado), e a terra esfarela na borda, mais escura e úmida.
   - **Restos** ([`chao_restos.ts`](../../web/src/sim/chao_restos.ts)): um ladrilho pintado em código, com torrão, rachadura, pedrinha, graveto, raiz e folha seca. É lido no shader do chão só onde há clareira: nenhum triângulo nem chamada a mais.
+  - A parede do barranco e da ravina lê de lado um ladrilho próprio (`terraDaParede`, em [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts)): só torrão e pedrinha, sem listra e sem raiz pintada.
   - A folha aumenta com a serapilheira do outono; a pata a varre e bate a terra. Na montanha a clareira segue a da [rocha](render.md).
 - **Outono e inverno:** a lâmina recebe só parte do matiz pintado (`grama_matiz_estacao`), para a cor da estação aparecer.
 

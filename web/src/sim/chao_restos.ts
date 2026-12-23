@@ -45,9 +45,10 @@ function torroes(celulas: number, sal: number): (x: number, y: number) => { pert
   };
 }
 
-/** RGBA: a luz (R), a cobertura de pedra e madeira (G), a da folha (B) e quanto é madeira (A). */
-export function ladrilhoDosRestos(): Uint8Array {
-  const n = LADO_RESTOS, luz = new Float32Array(n * n), duro = new Float32Array(n * n), folha = new Float32Array(n * n), madeira = new Float32Array(n * n).fill(0.5);
+/** A luz da terra sem nada em cima: a mesma nos dois ladrilhos, feita uma vez. */
+let terra: Float32Array | null = null;
+function soTerra(): Float32Array {
+  const n = LADO_RESTOS, luz = new Float32Array(n * n);
   const grandes = torroes(9, S_RESTOS), miudos = torroes(27, S_RESTOS + 10);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     // Torrão grande com rachadura só entre alguns, e o farelo miúdo por cima.
@@ -55,6 +56,16 @@ export function ladrilhoDosRestos(): Uint8Array {
     const racha = g.qual > 0.45 ? 0.32 * (1 - clamp01(g.fresta / 0.12)) : 0;
     luz[y * n + x] = TOM_TERRA + (g.qual - 0.5) * 0.2 - racha + (m.qual - 0.5) * 0.46 - 0.46 * clamp01(m.perto - 0.3) + (hash2(x, y, S_RESTOS + 20) - 0.5) * 0.07;
   }
+  return luz;
+}
+
+/**
+ * RGBA: a luz (R), a cobertura de pedra e madeira (G), a da folha (B) e quanto
+ * é madeira (A). `parede`: o do barranco, só com torrão e pedra, porque raiz
+ * pintada em pé foi recusada (a de lá é objeto).
+ */
+export function ladrilhoDosRestos(parede = false): Uint8Array {
+  const n = LADO_RESTOS, luz = (terra ??= soTerra()).slice(), duro = new Float32Array(n * n), folha = new Float32Array(n * n), madeira = new Float32Array(n * n).fill(0.5);
   /** Pinta uma peça: `forma(dx, dy)` (px) devolve [cobertura, luz] ou a sombra dela no chão. */
   const peca = (cx: number, cy: number, raio: number, alvo: Float32Array, lenho: number, forma: (dx: number, dy: number) => { cobre: number; luz: number; sombra: number }): void => {
     for (let j = -Math.ceil(raio); j <= raio; j++) for (let i = -Math.ceil(raio); i <= raio; i++) {
@@ -82,7 +93,7 @@ export function ladrilhoDosRestos(): Uint8Array {
       y += Math.sin(rumo) * 2;
     }
   };
-  for (let i = 0; i < QUANTOS.raizes; i++) haste(i, 100, (0.9 + 1.1 * h(i, 90)) * PX, (0.05 + 0.04 * h(i, 91)) * PX, 2.6, 0.5);
+  if (!parede) for (let i = 0; i < QUANTOS.raizes; i++) haste(i, 100, (0.9 + 1.1 * h(i, 90)) * PX, (0.05 + 0.04 * h(i, 91)) * PX, 2.6, 0.5);
   for (let i = 0; i < QUANTOS.pedras; i++) {
     // Muitas miúdas e poucas maiores, achatadas e tortas.
     const r = (0.035 + 0.13 * h(i, 200) ** 3) * PX, a = h(i, 201) * Math.PI, c = Math.cos(a), s = Math.sin(a), chata = 0.62 + 0.3 * h(i, 202), tom = 0.5 + 0.32 * h(i, 203);
@@ -91,8 +102,8 @@ export function ladrilhoDosRestos(): Uint8Array {
       return { cobre: clamp01(beira - d + 0.5), luz: tom * (1.12 - 0.5 * (d / beira) ** 3), sombra: clamp01(1 - (d - beira) / (r * 0.6 + 1)) };
     });
   }
-  for (let i = 0; i < QUANTOS.gravetos; i++) haste(i, 300, (0.35 + 0.65 * h(i, 290)) * PX, (0.02 + 0.02 * h(i, 291)) * PX, 0.7, 0.72);
-  for (let i = 0; i < QUANTOS.folhas; i++) {
+  if (!parede) for (let i = 0; i < QUANTOS.gravetos; i++) haste(i, 300, (0.35 + 0.65 * h(i, 290)) * PX, (0.02 + 0.02 * h(i, 291)) * PX, 0.7, 0.72);
+  if (!parede) for (let i = 0; i < QUANTOS.folhas; i++) {
     // A ordem (i) vira a altura da cobertura: o shader mostra as primeiras fora do outono e todas nele.
     const meia = (0.09 + 0.06 * h(i, 400)) * PX, a = h(i, 401) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), gorda = 0.42 + 0.2 * h(i, 402), tom = 0.4 + 0.42 * h(i, 403), dobra = (h(i, 404) - 0.5) * 0.5, sempre = i < QUANTOS.folhas * 0.3 ? 1 : 0.5;
     peca(h(i, 405) * n, h(i, 406) * n, meia * 1.4 + 2, folha, 0.5, (dx, dy) => {

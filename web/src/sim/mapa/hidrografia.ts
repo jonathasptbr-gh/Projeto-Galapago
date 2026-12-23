@@ -3689,7 +3689,7 @@ export interface MargemViva {
   cascalho: number;
   /**
    * R2: altura de mundo do topo da parede do barranco (de onde pendem as
-   * raízes e começam as camadas de terra); só vale onde há `barranco`.
+   * raízes e começa a terra à mostra); só vale onde há `barranco`.
    */
   topoParede: number;
   /** R3: várzea / brejo (0..1) — a mesma que abre a faixa rasa com as poças. */

@@ -166,8 +166,8 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     // R1: o gramado até a água tira a lama e a terra molhada da beira.
     res[k + 2] = v.gramado;
     // R2: o banco de cascalho alarga a praia; no barranco, quanto o chão
-    // está abaixo do topo da parede (0 no topo, a altura dela no pé) — as
-    // camadas de terra da parede seguem essa medida.
+    // está abaixo do topo da parede (0 no topo, a altura dela no pé): dali sai o húmus
+    // escuro do topo.
     res[k + 3] = v.cascalho;
     if (v.barranco > 0.01) res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
     // R3: a várzea / brejo (terra encharcada com musgo, fundo de lama).

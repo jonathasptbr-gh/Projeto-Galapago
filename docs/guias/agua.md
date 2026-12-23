@@ -296,7 +296,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 
 - **Pela altura, não pela distância:** a beira comum é vegetada até a água. Só a mancha de lama, o cascalho, a laje e a parede do barranco abrem o chão.
 - **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`).
-- **Barranco:** camadas em tons próximos do próprio barro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
+- **Barranco:** terra em manchas da própria cor do barro, com torrão e pedrinha (`terraDaParede`), sem faixa; só o topo é mais escuro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
 - **Sem verde pintado:** onde a beira é verde, é planta. Exceções: o musgo rente à nascente e o limo sob a água.
 - **Laje:** placas e fendas, mais escura onde molha. O capim nasce só nas fendas.
 
