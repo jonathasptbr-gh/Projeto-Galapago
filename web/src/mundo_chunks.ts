@@ -34,6 +34,7 @@ import {
 } from './world_gen';
 import {
   comBiomasRelevo,
+  pintarRochas,
   geometriaAguaInterior,
   geometriaDaLamina,
   vivaDoChunk,
@@ -1534,6 +1535,7 @@ export async function construirCenaJanela(
     /** L4: nasce com os dados do Worker (padrão: veio o lote da grama). */
     comDados: boolean = loteDado !== null
   ): ChunkCena => {
+    pintarRochas(mapaJanela.semente);
     let temDados = comDados;
     const x0 = cx * TAMANHO_CHUNK;
     const z0 = cz * TAMANHO_CHUNK;

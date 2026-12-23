@@ -28,7 +28,7 @@ import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } fro
 import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
 import { raizesDosBarrancos } from './mapa/raizes_barranco';
 import { RELEVO_NOVO } from './mapa/relevo_opcao';
-import { coberturaDaMontanha } from './mapa/cobertura_montanha';
+import { coberturaDaMontanha, tomDoAlto } from './mapa/cobertura_montanha';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
@@ -330,6 +330,12 @@ export const VARIANTES_POR_BLOCO: Readonly<Partial<Record<TipoFlora, number>>> =
 const SAL_BLOCO = 46021;
 /** MA4: a pedra solta sobre o granito é mais clara e fria; sobre a rocha em camadas, mais quente. */
 const TINTA_DA_ROCHA: Readonly<Record<0 | 1, readonly [number, number, number]>> = { 0: [1.04, 1.02, 1.02], 1: [1, 0.93, 0.83] };
+/** O tom da altitude na pedra (1: o alto): mais clara e fria, como o chão (`terreno_relevo_view`). */
+const TINTA_DO_ALTO = [1.06, 1.12, 1.2] as const;
+/** A tinta da pedra da montanha; a formação já traz a cor da rocha na malha. */
+function tintaDaPedra(rocha: 0 | 1, formacao: boolean, alto: number): [number, number, number] {
+  return [0, 1, 2].map((q) => (formacao ? 1 : TINTA_DA_ROCHA[rocha][q]) * (1 + (TINTA_DO_ALTO[q] - 1) * alto)) as [number, number, number];
+}
 function varianteNoBloco(lista: readonly string[], wx: number, wz: number, porBloco?: number): string {
   const sorte = hash2(wx, wz, SAL_SUB_VARIANTE);
   if (!porBloco || porBloco >= lista.length) return lista[Math.floor(sorte * lista.length) % lista.length];
@@ -1141,7 +1147,7 @@ export function planejarFlora(
         sombra: p.forma !== 'cascalho' && p.escala > 0.15,
         ...(p.inclina ? { inclina: p.inclina } : {}),
         ...(p.barra ? {} : { solta: true }),
-        ...(POR_ROCHA.has(p.forma) ? {} : { tinta: TINTA_DA_ROCHA[p.rocha] }),
+        tinta: tintaDaPedra(p.rocha, POR_ROCHA.has(p.forma), tomDoAlto(p.x, p.z, mapa.semente)),
         ...(p.pes ? { pes: p.pes } : {}),
       });
       usadas.add(malha);

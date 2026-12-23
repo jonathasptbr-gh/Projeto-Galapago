@@ -78,8 +78,8 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 - **O que barra:** matacão, bloco, pináculo e os dois pés do arco; cascalho, laje, saliência e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`) ou deixaria um canto de chão preso entre a pedra e a queda (`fechaCanto`).
 - **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
-- **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos com sulco, quina e fenda. O shader sabe quanto o ponto é de montanha pela soma dos pesos do vértice (`SOMA_NA_MONTANHA`).
-- **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: o pé do paredão gigante, a borda dele, o cume, a rampa, a nascente mais alta, o pé da maior cachoeira e o lago mais alto. Fica longe (centenas de metros): a janela leva segundos para chegar.
+- **Rocha da parede** (`ROCHA_MONTANHA`, em `terreno_relevo_view.ts`): projetada de lado, em estratos ou, no granito, em placas claras entre fendas a prumo (`pintarRochas`). Com a altura, chão e pedra clareiam e esfriam. O shader sabe quanto o ponto é de montanha pela soma dos pesos do vértice (`SOMA_NA_MONTANHA`).
+- **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: o pé do paredão gigante, a borda dele, o cume, a rampa, a água e as margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`), cada gigante, um pináculo, um arco, uma laje e uma saliência; na volta seguinte, outros. Fica longe (centenas de metros): a janela leva segundos para chegar.
 
 **Armadilhas:**
 

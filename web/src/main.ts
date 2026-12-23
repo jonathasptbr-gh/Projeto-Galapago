@@ -21,6 +21,7 @@ import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
+import { criarSilhueta, type SilhuetaDoLobo } from './silhueta_lobo';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
 import { VentoVisivelView } from './vento_visivel_view';
@@ -67,7 +68,7 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
-import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
+import { lugaresDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
 import { MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
@@ -76,7 +77,7 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, type CaminhoAFrente } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, SEM_OCLUSAO_PADRAO, type CaminhoAFrente } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -1344,6 +1345,8 @@ const alturasDaCamera = {
   teto: (x: number, z: number): number => tetoAguaFixaEm(x, z, mapaJanela!.semente),
 };
 const pitchOclusao = new PitchSemOclusaoMemo();
+/** MA4: o lobo por cima do relevo que o tapa (só com a MONTANHA). */
+let silhueta: SilhuetaDoLobo | null = null;
 const focoOclusao = { x: 0, y: 0, z: 0 };
 
 /** Célula da água de grade da janela no ponto de MUNDO (ou -1 fora). */
@@ -1637,11 +1640,15 @@ const queimandoEm = (x: number, z: number): boolean =>
   !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
 /** As chamas dali a ferem? A pergunta única do dano, do sono e do passeio: com a habilidade FOGO, não. */
 const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
+/** MA4: a parede que os bichos também não sobem nem descem: a do paredão e a do barranco, só nas opções que os põem. */
+const paredeParaBicho = (x: number, z: number): boolean =>
+  (MONTANHA.ligada || RELEVO_NOVO.ligada) && !!mundo && mundo.falesiaEm({ x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX });
 /** E4: as consultas do perigo, em ponto de mundo (células). */
 const mundoDoPerigo: MundoDoPerigo = {
   livre: (x, z) =>
     !!mundo && mundo.andavel({ x: Math.floor(x - origemMundo.x), y: Math.floor(z - origemMundo.y) }, 'superficie') &&
-    profundidadeAguaEm(x, z) < PROF_NADO,
+    profundidadeAguaEm(x, z) < PROF_NADO && !paredeParaBicho(x, z),
+  parede: paredeParaBicho,
   queimando: queimandoEm,
   chamasAFerem,
   altura: (x, z) => alturaCorpoEm({ x, z }),
@@ -2849,28 +2856,42 @@ document.getElementById('testePocaGramado')?.addEventListener('click', (ev) => {
   porNoPonto(ao.x, ao.z);
   b.textContent = `${nome}: ${Math.round(ao.d)} M`;
 });
-// M0/B54/MA1 (TELEPORTE › LUGARES): o pé do paredão gigante, a borda dele, o cume e a rampa de subida, um por toque.
+// M0/B54/MA1/MA4 (TELEPORTE › LUGARES): os lugares da montanha e as formações dela, um por toque.
 const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME',
   nascente: 'NA NASCENTE MAIS ALTA', cachoeira: 'NO PÉ DA MAIOR CACHOEIRA', lago: 'NO LAGO MAIS ALTO',
   margemPedra: 'MARGEM DE PEDRA', margemSuave: 'ENTRADA SUAVE DE SEIXO', margemComum: 'MARGEM COMUM NO PLATÔ', travessia: 'TRAVESSIA DE PEDRAS' } as const;
-let paradaMontanha = 0;
-document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  if (!MONTANHA.ligada) {
-    b.textContent = 'MONTANHA: LIGUE EM TESTES DA VERSÃO';
-    return;
-  }
-  // É longe (centenas de metros): a conta e as janelas no caminho levam segundos, e o rótulo avisa antes.
-  b.textContent = 'MONTANHA: LEVANDO…';
-  setTimeout(() => {
+const PARADA_FORMACAO = { gigante: 'PAREDÃO GIGANTE', pinaculo: 'PINÁCULO', arco: 'ARCO', laje: 'LAJE', saliencia: 'SALIÊNCIA DA PAREDE' } as const;
+function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) => { x: number; z: number; olhar: readonly [number, number]; rotulo: string }): void {
+  document.getElementById(id)?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
     if (!corpo || !mapaJanela) return;
-    const lugares = lugaresDaMontanha(mapaJanela.semente), p = lugares[paradaMontanha++ % lugares.length];
-    porNoPonto(p.x, p.z);
-    corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-    rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
-    b.textContent = `MONTANHA: ${PARADA_MONTANHA[p.nome]} · O CHÃO LEVA ALGUNS SEGUNDOS`;
-  }, 60);
+    if (!MONTANHA.ligada) {
+      b.textContent = `${titulo}: LIGUE ${titulo === 'MONTANHA' ? '' : 'A MONTANHA '}EM TESTES DA VERSÃO`;
+      return;
+    }
+    // É longe (centenas de metros): a conta e as janelas no caminho levam segundos, e o rótulo avisa antes.
+    b.textContent = `${titulo}: LEVANDO…`;
+    setTimeout(() => {
+      if (!corpo || !mapaJanela) return;
+      const p = proximo(mapaJanela.semente);
+      porNoPonto(p.x, p.z);
+      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+      rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
+      b.textContent = `${titulo}: ${p.rotulo} · O CHÃO LEVA ALGUNS SEGUNDOS`;
+    }, 60);
+  });
+}
+let paradaMontanha = 0;
+botaoDaMontanha('testePeMontanha', 'MONTANHA', (semente) => {
+  const lugares = lugaresDaMontanha(semente), p = lugares[paradaMontanha++ % lugares.length];
+  return { ...p, rotulo: PARADA_MONTANHA[p.nome] };
+});
+// A lista de cada volta: na seguinte, outro pináculo, outro arco, outra laje.
+let formacoesAVer: ReturnType<typeof lugaresDasFormacoes> = [], voltaDasFormacoes = 0;
+botaoDaMontanha('testeFormacoes', 'FORMAÇÕES', (semente) => {
+  if (!formacoesAVer.length) formacoesAVer = lugaresDasFormacoes(semente, voltaDasFormacoes++);
+  const p = formacoesAVer.shift()!;
+  return { ...p, rotulo: `${PARADA_FORMACAO[p.nome]} · ${p.granito ? 'GRANITO' : 'ROCHA EM CAMADAS'}` };
 });
 // RT8 (TELEPORTE › LUGARES): a colina, o barranco e a ravina mais perto dela; cada toque, outro lugar.
 for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colina'], ['testeBarranco', 'LEVAR A UM BARRANCO', 'barranco'],
@@ -4150,7 +4171,8 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.yaw,
     rig.pitch,
     mapaJanela,
-    (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0
+    (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0,
+    MONTANHA.ligada ? SEM_OCLUSAO_MONTANHA : SEM_OCLUSAO_PADRAO
   );
   const ajusteAlvo = pitchLivre - rig.pitch;
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
@@ -4169,6 +4191,10 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.camera.position,
     oclusaoAlvo.set(local.x, chaoY + 0.5, local.y)
   );
+  if (MONTANHA.ligada && mapaJanela && corpo) {
+    silhueta ??= criarSilhueta(world.wolf.root);
+    silhueta.atualizar(alturasDaCamera.chao, local.x, chaoY, local.y, corpo.olhar, rig.yaw, rig.pitch + rig.ajustePitch, corpo.porte, dtReal);
+  }
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
   // A sombra centra no centro da tela (na vista íntima ele fica à frente do
@@ -4916,6 +4942,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
     pipeline,
+    // MA4: quanto a silhueta do lobo está acesa (0..1).
+    silhueta: () => silhueta?.acesa ?? 0,
     // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).
     som: () => som.resumo(),
     // R22: quantos véus, anéis do pulo, folhas e lâminas de grama no ar agora.
