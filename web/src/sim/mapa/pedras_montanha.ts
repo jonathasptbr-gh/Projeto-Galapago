@@ -261,6 +261,13 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
   }
 }
 
+/** O ponto está dentro de uma pedra que barra? */
+export function dentroDeRochedo(x: number, z: number, semente: number, chao: (x: number, z: number) => number): boolean {
+  if (!MONTANHA.ligada) return false;
+  const R = 8, i = Math.floor(x), j = Math.floor(z);
+  return pedrasDaMontanha(i - R, j - R, i + R, j + R, semente, chao).some((p) => p.barra && !p.pes && Math.hypot(p.x - x, p.z - z) < Math.max(p.largo ?? 0, p.escala));
+}
+
 /** As pedras com a célula em `[x0, x1) × [z0, z1)`; `chao` é a altura do chão desenhado. */
 export function pedrasDaMontanha(
   x0: number, z0: number, x1: number, z1: number, semente: number, chao: (x: number, z: number) => number,

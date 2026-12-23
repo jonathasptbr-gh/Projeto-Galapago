@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { naMontanha } from './apoio/na_montanha';
 import { describe, expect, it } from 'vitest';
 import { SEMENTE_MUNDO, elevacao, nivelDeJogo } from '../src/sim/mapa/campo';
 import { baciaEm } from '../src/sim/mapa/bacia';
@@ -220,6 +221,8 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
       const b = descreverBacia(gx, gz, seed, baseJogo);
       const principal = b.rios[0];
       for (const r of b.rios) {
+        // O rio da montanha tem perfil e largura próprios (`ma2_rios`).
+        if (naMontanha(r.pontos, seed)) continue;
         rios++;
         const P = r.pontos, n = r.niveis.length - 1;
         const dx = P[2 * n], dz = P[2 * n + 1];
@@ -261,7 +264,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     // Censo da A5 (4 sementes, 7×7 bacias): com o envelope antigo (zero na foz)
     // 74% das bocas viravam > 6°/ponto antes da margem; com a fase ancorada, 84%.
     const rioLago = [S, 42].flatMap((seed) => Array.from({ length: 49 }, (_, i) =>
-      descreverBacia((i % 7) - 3, Math.floor(i / 7) - 3, seed, baseJogo).rios.filter((r) => !r.afluente).length))
+      descreverBacia((i % 7) - 3, Math.floor(i / 7) - 3, seed, baseJogo).rios.filter((r) => !r.afluente && !naMontanha(r.pontos, seed)).length))
       .reduce((a, c) => a + c, 0);
     expect(curvos / rioLago).toBeGreaterThan(0.8);
   });
@@ -273,7 +276,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     let juncoes = 0;
     for (const seed of [S, 42]) for (let gz = -3; gz <= 3; gz++) for (let gx = -3; gx <= 3; gx++) {
       for (const r of descreverBacia(gx, gz, seed, baseJogo).rios) {
-        if (!r.afluente) continue;
+        if (!r.afluente || naMontanha(r.pontos, seed)) continue;
         juncoes++;
         const n = r.niveis.length - 1, jx = r.pontos[2 * n], jz = r.pontos[2 * n + 1];
         for (let dz = -5; dz <= 5; dz += 0.5) for (let dx = -5; dx <= 5; dx += 0.5) {

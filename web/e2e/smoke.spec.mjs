@@ -91,8 +91,7 @@ async function trocarJanela(page) {
   await page.evaluate(() => {
     const g = window.__GALAPAGO__;
     // Chão seco e plano logo depois da faixa que dispara a troca (56 indo para +).
-    for (let y = 30; y <= 50; y++) {
-      const c = { x: 58, y };
+    for (const c of Array.from({ length: 6 * 41 }, (_, k) => ({ x: 58 + Math.floor(k / 41), y: 20 + (k % 41) }))) {
       const perto = [-2, -1, 0, 1, 2].flatMap((i) => [-2, -1, 0, 1, 2].map((j) => ({ x: c.x + i, y: c.y + j })));
       if (!perto.every((p) => g.mundo.andavel(p, 'superficie') && g.mundo.altura(p) === g.mundo.altura(c) && g.mundo.celulas[p.y]?.[p.x] !== '~')) continue;
       g.corpo.pos = g.mundo.centro(c);

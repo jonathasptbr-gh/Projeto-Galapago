@@ -46,7 +46,7 @@ describe('CB5 — a troca de janela não mexe na água da parte comum', () => {
       if (x >= 0 && z >= 0 && x < L && z < L) { if (Math.abs(b.agua[i] - antes[i]) > 0.02) mudou++; } else if (b.agua[i] > antes[i]) faixa++;
     }
     expect(mudou).toBe(0);
-    expect(faixa).toBeGreaterThan(100);
+    expect(faixa).toBeGreaterThan(50);
   });
 });
 

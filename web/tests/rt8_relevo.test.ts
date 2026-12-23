@@ -1,39 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
-import { gerarChunk } from '../src/sim/mapa/chunk';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { BASE_DAS_FORMAS, aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { colinaDaCelula, ravinaDaCelula, type Ravina } from '../src/sim/mapa/relevo_formas';
 import { RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 
-/** RT8: o relevo de fora da montanha, atrás da opção RELEVO NOVO. */
+/** RT8: o relevo de fora da montanha. */
 const SEMENTES = [42, 20261130, 7, 1, 2, 3, 99, 1234];
 
 afterEach(() => {
-  RELEVO_NOVO.ligada = false;
-  MONTANHA.ligada = false;
+  RELEVO_NOVO.ligada = true;
+  MONTANHA.ligada = true;
 });
-
-/** Assinatura (FNV-1a) do chão, da água e dos chunks em volta do início e longe dele. */
-function assinatura(s: number): string {
-  let h = 0x811c9dc5;
-  const f = new Float64Array(1), b = new Uint8Array(f.buffer);
-  const conta = (v: number): void => { f[0] = v; for (let i = 0; i < 8; i++) h = Math.imul(h ^ b[i], 0x01000193) >>> 0; };
-  const [ix, iz] = inicioDoMundo(s);
-  conta(ix);
-  conta(iz);
-  for (const [cx, cz] of [[ix, iz], [ix + 170, iz - 90]]) for (let j = -30; j < 30; j++) for (let i = -30; i < 30; i++) {
-    const x = cx + i * 1.5, z = cz + j * 1.5;
-    conta(alturaProcedural(x, z, s));
-    conta(aguaFixaEm(x, z, s)?.nivel ?? -9);
-  }
-  const c = gerarChunk(Math.floor(ix / 16), Math.floor(iz / 16), s);
-  for (const v of Object.values(c)) if (ArrayBuffer.isView(v)) for (const n of v as unknown as Float32Array) conta(n);
-  return h.toString(16);
-}
-
-/** Tiradas do jogo de antes do RT8, no Node do CI (`.nvmrc`): em outro, o último bit do Float64 muda. */
-const DE_SEMPRE: Record<number, string> = { 42: '6f0d3461', 20261130: '29c747a3', 7: 'ffb00887', 1: 'd4a17ecf', 2: '205bb724', 3: 'f4e94f1f', 99: '398b1ac3', 1234: 'c35a525' };
 
 function ravinasEmVolta(s: number, n = 5): Ravina[] {
   const [ix, iz] = inicioDoMundo(s), ci = Math.floor(ix / 64), cj = Math.floor(iz / 64), out: Ravina[] = [];
@@ -45,15 +23,6 @@ function ravinasEmVolta(s: number, n = 5): Ravina[] {
 }
 
 describe('RT8: relevo novo', () => {
-  it.each(SEMENTES)('semente %i: desligado, o mundo é o de sempre, também depois de ligar', (s) => {
-    const antes = assinatura(s);
-    RELEVO_NOVO.ligada = true;
-    expect(assinatura(s)).not.toBe(antes);
-    RELEVO_NOVO.ligada = false;
-    expect(assinatura(s)).toBe(antes);
-    expect(antes).toBe(DE_SEMPRE[s]);
-  });
-
   it.each(SEMENTES)('semente %i: colinas de até 8 u a cada uma ou duas telas, suaves no início', (s) => {
     RELEVO_NOVO.ligada = true;
     const [ix, iz] = inicioDoMundo(s), ci = Math.floor(ix / 44), cj = Math.floor(iz / 44), altos: number[] = [];

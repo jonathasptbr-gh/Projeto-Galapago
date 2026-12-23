@@ -10,7 +10,7 @@ import { climaEm } from './mapa/beira_plantas';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './mapa/montanha';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 
-/** A urze fora da montanha (serra e campo alto do resto do mundo): opção de teste, desligada. Na montanha ela vem com a MONTANHA. */
+/** A urze fora da montanha (serra e campo alto do resto do mundo): opção de teste, desligada. Na montanha ela existe sempre. */
 export const URZE = { fora: false };
 
 export const PREFIXO_URZE = 'Urze';

@@ -1,9 +1,8 @@
 /**
- * MONTANHA (M0 [decisão: Montanha crua (M0)]): a primeira montanha do mundo, somada lisa ao
+ * MONTANHA: a primeira montanha do mundo, somada lisa ao
  * relevo antes da hidrografia (`relevo.baseJogo`): os rios já são traçados
  * sobre o chão levantado; paredões, rampas e pedras vêm depois da água
- * (`paredoes.ts`, `pedras_montanha.ts`). Só existe com a opção ligada (⚙ › TESTES DA VERSÃO);
- * desligada, tudo aqui é zero e o mundo é o de sempre.
+ * (`paredoes.ts`, `pedras_montanha.ts`).
  *
  * O maciço fica num encontro de três divisores de água (vértice do Voronoi das
  * bacias): os divisores viram cristas, os rios nascem lá em cima e descem a
@@ -15,8 +14,11 @@ import { SERRA_DO_CLIMA, sal } from './campo';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, hash2, ruidoValor, smoothstep, fbm } from './ruido';
 
-/** A opção MONTANHA. Muda chão e água: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor. */
-export const MONTANHA = { ligada: false };
+/** A montanha, fixa em todo mundo. */
+export const MONTANHA = {
+  /** @soTeste os testes desligam-na para comparar com o chão sem ela. */
+  ligada: true,
+};
 
 /** Chave das memórias por semente: os mundos com e sem montanha, com e sem o relevo novo e a margem que segue o chão não se misturam. */
 export function chaveDoMundo(semente: number): number {

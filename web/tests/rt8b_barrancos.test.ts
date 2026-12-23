@@ -3,7 +3,7 @@
  * parede sem fresta na divisa dos chunks e sem borda solta, e as peças nascem
  * presas à terra, sem barrar a criatura.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { VARIANTES_BARRANCO, malhaDoBarranco, type PecaBarranco } from '../src/sim/barranco_malha';
 import { colisoresDaFlora } from '../src/sim/contato';
 import { planejarFlora } from '../src/sim/flora_plano';
@@ -41,8 +41,8 @@ function raizes(c: ChunkRelevo, k: CascaBarranco): Float32Array {
   return estenderACasca(pos, 3, k).slice(pos.length);
 }
 
-beforeEach(() => { RELEVO_NOVO.ligada = true; });
-afterEach(() => { RELEVO_NOVO.ligada = MONTANHA.ligada = false; });
+// O mundo do jogo: relevo novo e montanha fixos.
+afterEach(() => { RELEVO_NOVO.ligada = MONTANHA.ligada = true; });
 
 describe('RT8b: a casca do barranco', () => {
   it.each(SEMENTES)('semente %i: sai da parede, nunca longe demais, e some sob o chão onde a parede acaba', (s) => {

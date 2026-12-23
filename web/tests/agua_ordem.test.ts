@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aguaEm, esquecerBacias, trocarMemoriaHidro } from '../src/sim/mapa/hidrografia';
+import { chaveDoMundo } from '../src/sim/mapa/montanha';
 import { aguaComBordaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
 import { Rng } from '../src/sim/rng';
 
@@ -24,14 +25,14 @@ describe('esquecerBacias', () => {
     aguaEm(10, 20, s, baseJogo);
     const quente = trocarMemoriaHidro();
     trocarMemoriaHidro(quente);
-    const antes = [...quente.caches.get(s)!.values()];
+    const antes = [...quente.caches.get(chaveDoMundo(s))!.values()];
     expect(antes.length).toBeGreaterThanOrEqual(9);
     esquecerBacias();
     // O mesmo ponto: as nove bacias em volta são descritas de novo.
     aguaEm(10, 20, s, baseJogo);
     const fria = trocarMemoriaHidro();
     trocarMemoriaHidro(fria);
-    const depois = [...(fria.caches.get(s)?.values() ?? [])];
+    const depois = [...(fria.caches.get(chaveDoMundo(s))?.values() ?? [])];
     expect(depois).toHaveLength(9);
     for (const b of depois) expect(antes).not.toContain(b);
   });

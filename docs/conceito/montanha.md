@@ -286,7 +286,7 @@ Bloco "Montanha — bioma completo". A próxima fatia vem antes do teste do esqu
 
 ### Próxima fatia: natureza e formações
 
-A montanha alta, com paredões, rampas, pedras, rios que só descem, cachoeiras e lagos do alto, já existe atrás da opção MONTANHA ([guia do mundo](../guias/mundo.md#montanha)), e o operador aprovou o rumo. Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
+A montanha alta, com paredões, rampas, pedras, rios que só descem, cachoeiras e lagos do alto, já existe em todo mundo ([guia](../guias/mundo.md#montanha)). Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
 
 Os gramados, a vegetação que rareia, a urze, as margens de pedra e o [chão de pedras](../guias/render.md#chão-de-pedras) que reage também já existem ali, assim como as duas rochas, as formações, o tom da altitude e a silhueta do lobo atrás da rocha.
 
