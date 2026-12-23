@@ -94,7 +94,9 @@ describe('relevo (camada de desenho C6)', () => {
     expect(sh.vertexShader).toContain('instanceMatrix');
     // O deslocamento continua por VÉRTICE, agora com a vala da trilha (que só
     // BAIXA o levantamento, nunca abaixo do terreno).
-    expect(sh.vertexShader).toContain('transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) / relevoEscalaY');
+    // RT8b: na parede do barranco ela sobe aos poucos com a face; no chão, o fator é 1.
+    expect(sh.vertexShader).toContain('float relevoParede = cascaBarranco.x > 0.0 ? 0.1 + 0.9 * smoothstep(0.55, 0.78, vRelevoUp) : 1.0;');
+    expect(sh.vertexShader).toContain('transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) * relevoParede / relevoEscalaY');
     // A8c: a lama da beira dos rios entra como G do splat.
     expect(sh.vertexShader).toContain('relevoSp.g = max(relevoSp.g, relevoSobe)');
     expect(sh.vertexShader).toContain('uRelevoValaBorda');
