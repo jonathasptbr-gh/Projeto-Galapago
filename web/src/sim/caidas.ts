@@ -18,7 +18,7 @@
  * - **Habitat** (`troncoAntigoEm`): larvas e insetos no tronco antigo (E3d).
  */
 import { COMPRIMENTO_CAIDO, COPA_CAIDA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
-import { formaDaCaida, troncoDaRecente, type CopaNoChao } from './arvore_deitada';
+import { PRATO, eixoDeitadoEm, formaDaCaida, troncoDaRecente, type CopaNoChao } from './arvore_deitada';
 import { PORTE_NOVA, coberturaDaFolha, folhagemDaMalha, type FolhagemDaEspecie } from './folhas_especie';
 import { clamp01, hash2 } from './mapa/ruido';
 import caidasJson from '../../../dados/caidas.json';
@@ -66,6 +66,22 @@ export const RAIO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos_3: 0.16,
   [`${PREFIXO_RECENTE}_0`]: (RECENTE.raio + RECENTE.ponta) / 2,
 };
+
+/**
+ * As raízes de pé na ponta da caída (u, escala 1), vistas de cima: uma cápsula
+ * atravessada no eixo, com o centro em `x`, o meio comprimento e o raio, e a
+ * altura. É a parte cheia da malha; a ponta fina das raízes passa dela.
+ */
+export const RAIZES_CAIDO: Readonly<Record<string, { x: number; meio: number; raio: number; altura: number }>> = {
+  Troncos_caidos_2: { x: -0.02, meio: 0.3, raio: 0.2, altura: 0.6 },
+  [`${PREFIXO_RECENTE}_0`]: { x: -0.22, meio: 0.5, raio: 0.32, altura: PRATO.y + PRATO.raio * PRATO.achata },
+};
+
+/** O topo do tronco da recente (u, escala 1) em pontos iguais do pé à ponta: a touceira o ergue no pé. */
+export const TOPOS_RECENTE: readonly number[] = Array.from({ length: 10 }, (_, k) => {
+  const t = k / 9;
+  return eixoDeitadoEm(t * RECENTE.comprimento) + RECENTE.raio + (RECENTE.ponta - RECENTE.raio) * t;
+});
 
 /** O que o plano diz de um tronco caído (o `ItemFlora` serve). */
 export interface ItemCaida {
@@ -126,7 +142,7 @@ export function formasDeCaidas(itens: readonly ItemCaida[]): FormaCaida[] {
     const s = Math.abs(it.escala[0]) || 1;
     const { L, raio, ang, dx, dz, x1, z1 } = eixoDaCaida(it);
     // RT2: o desenho da recente fica erguido (`ergueRecente`), mas a forma não: o vão sob o
-    // tronco faria dela ponte (`ponteDeCaidas`) no chão plano, e o pulo (B44(a)) mudaria.
+    // tronco faria dela ponte (`ponteDeCaidas`) no chão plano. O pulo lê o topo desenhado (`TOPOS_RECENTE`).
     const y0 = it.y + raio * 0.92;
     const forma: FormaCaida = {
       tipo: it.caida ?? 'antiga',

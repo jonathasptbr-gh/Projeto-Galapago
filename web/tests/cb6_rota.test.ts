@@ -101,7 +101,7 @@ describe('B81 — a rota acaba na mata fechada', () => {
 
   it('a janela troca, ou o dedo segue desenhando, no meio da saída: ela chega do mesmo jeito', () => {
     let comSaida = 0;
-    for (const [s, lago] of [[83, false], [26, true], [125, true], [150, true], [217, true], [270, true]] as const) {
+    for (const [s, lago] of [[83, false], [26, false], [26, true], [121, true], [133, true], [270, true]] as const) {
       const { m, via } = cena(s, lago), c = criatura(s, via[0]), pts = desenho(via);
       let saidas = 0, antes: Vec2[] | null = null, dedo = pts.length - 30;
       c.tracar(pts.slice(0, dedo), m, true, []);

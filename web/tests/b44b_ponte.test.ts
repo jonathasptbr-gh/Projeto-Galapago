@@ -170,7 +170,7 @@ describe('B44b — no corpo', () => {
     expect(r.eventos).toContain('pulo:obstaculo:tronco');
   });
 
-  it('tronco em terra firme: sem mudança (não sobe; a régua do R7)', () => {
+  it('tronco em terra firme: não sobe, e o traço ao longo dele não a faz pular (B46)', () => {
     const correr = (ponte: boolean): { r: Volta; pos: Vec2 } => {
       const m = mapa();
       const log = tronco(ponte);
@@ -181,8 +181,7 @@ describe('B44b — no corpo', () => {
     const terra = correr(false);
     expect(terra.r.eventos.some((e) => e.startsWith('ponte:'))).toBe(false);
     expect(terra.r.eventos).not.toContain('pulo:ponte');
-    // a régua do R7 de hoje: o tronco baixo à frente, ela pula (o colisor barra)
-    expect(terra.r.eventos).toContain('pulo:obstaculo:tronco');
+    expect(terra.r.eventos).not.toContain('pulo:obstaculo:tronco');
     expect(terra.r.passou).toBe(true);
   });
 });

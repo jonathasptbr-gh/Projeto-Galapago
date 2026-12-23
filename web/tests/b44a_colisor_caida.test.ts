@@ -58,13 +58,15 @@ function mapaCom(cols: Colisor[]): Mundo {
 }
 
 describe('B44(a) — o colisor sai da forma da caída', () => {
-  it('a recente: 5,4 u da raiz à ponta, raio fino ~0,145 u, baixa (ela pula)', () => {
+  it('a recente: 5,4 u da raiz à ponta, raio fino ~0,145 u, erguida no pé e baixa na ponta (ali ela pula)', () => {
     const [t] = colisoresDaFlora([caida(RECENTE, 10, 1)]);
     expect(Math.hypot(t.bx - t.ax, t.bz - t.az)).toBeCloseTo(5.4);
     expect(t.bz).toBeCloseTo(6.4);
     expect(t.raio).toBeCloseTo(0.145);
     expect(t.altura).toBeCloseTo(0.29);
-    expect(decidir(colisor(caida(RECENTE, 10, 1)), v2(1, 0), lim, PX)).toBe('pula');
+    const c = colisor(caida(RECENTE, 10, 1));
+    expect(decidir(c, v2(1, 0), lim, PX, v2(10 * PX, 6 * PX))).toBe('pula');
+    expect(decidir(c, v2(1, 0), lim, PX, v2(10 * PX, 2 * PX))).toBe('alto');
     // antes (padrão `Troncos_caidos`): 3,7 u · 0,28 u
     expect(t.raio).toBeLessThan(0.2);
   });
