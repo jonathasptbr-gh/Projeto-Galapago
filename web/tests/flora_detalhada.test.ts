@@ -179,8 +179,11 @@ describe('flora detalhada — planejamento puro', () => {
       const lz = Math.floor(item.z) - MAPA.origem[1];
       expect(['floresta', 'planicie', 'margem', 'pantano']).toContain(MAPA.biomas[lz][lx]);
       expect(celulasDeArvore.has(`${Math.floor(item.x)},${Math.floor(item.z)}`)).toBe(false);
+      // CB7: na clareira do início a planta baixa nasce, menos em cima dela; pedra, tronco e galho não.
+      const baixa = ['samambaia', 'sub_bosque', 'arbusto'].includes(item.tipo);
       for (const poi of VEGETACAO.pois) {
-        expect(Math.hypot(item.x - poi.x, item.z - poi.z)).toBeGreaterThan(poi.raio + 0.79);
+        const longe = baixa && poi.tipo === 'inicio' ? 2 : poi.raio + 0.79;
+        expect(Math.hypot(item.x - poi.x, item.z - poi.z), `${item.tipo} em ${poi.tipo}`).toBeGreaterThan(longe);
       }
     }
   });

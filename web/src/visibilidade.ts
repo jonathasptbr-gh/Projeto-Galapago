@@ -79,7 +79,7 @@ export function categoriaDe(o: THREE.Object3D): Categoria {
   // Desenhos por cima da lâmina: a faixa do junco (B40) e os bichos da água.
   if (n === 'sombra-junco' || n === 'microfauna-agua') return 'agua-extra';
   if (n.startsWith('ceu_')) return 'ceu';
-  if (n === 'frutos' || n === 'cogumelos' || n === 'mancha-cogumelo' || n === 'pois') return 'frutos';
+  if (n === 'frutos' || n === 'cogumelos' || n === 'mancha-cogumelo') return 'frutos';
   if (n.startsWith('microfauna-') || n.startsWith('cenario-')) return 'vivos';
   if (n.startsWith('particulas_') || n.startsWith('vento-') || n === 'respingos-caminhada' || n === 'nuvem-cratera') return 'particulas';
   for (let a: THREE.Object3D | null = o; a; a = a.parent) if (a.name === 'Wolf' || a.name.startsWith('lobo')) return 'lobo';

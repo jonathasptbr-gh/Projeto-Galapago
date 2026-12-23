@@ -172,9 +172,9 @@ function janela(opcoes: OpcoesJanela = {}): Janela {
       flora.add(inst);
     }
     g.add(flora);
-    // Fora da flora (não entra em bloco): um POI instanciado que projeta sombra.
+    // Fora da flora (não entra em bloco): uma malha instanciada que projeta sombra.
     const poi = new THREE.InstancedMesh(base.planta, mats.planta, 1);
-    poi.name = 'pois';
+    poi.name = 'solta';
     poi.setMatrixAt(0, m.makeTranslation(x0 + 8, 0, z0 + 8));
     poi.castShadow = true;
     poi.computeBoundingSphere();
