@@ -70,17 +70,23 @@ describe('R22 — as linhas do pulo saem num anel', () => {
 
   it('correm retas e rentes ao chão e se apagam antes da borda; nenhuma sobe nem volta', () => {
     for (const semente of [1, 2, 3, 4]) {
-      let ultima = 0, antes: number[] = [];
-      rodar(3, [PULO], (_a, t, linhas, _f, _p, alfa) => {
+      // Pulo parado: a direção e a distância de cada ponto saem direto da origem.
+      const PARADO = [0, 0, 0, 0, 0];
+      let ultima = 0, pico = 0, antes: number[] = [];
+      rodar(3, [PARADO], (_a, t, linhas, _f, _p, alfa) => {
         if (linhas.length) ultima = t;
-        const cabecas = linhas.map((l) => longe(l[0], PULO));
+        const cabecas = linhas.map((l) => longe(l[0], PARADO));
         if (antes.length === cabecas.length) cabecas.forEach((r, i) => expect(r).toBeGreaterThanOrEqual(antes[i] - 1e-5));
         antes = cabecas;
         linhas.forEach((l, i) => l.forEach((p, j) => {
+          pico = Math.max(pico, alfa[i][j]);
           expect(p.y).toBeCloseTo(A.altura, 5);
-          if (longe(p, PULO) > A.borda * (1 + A.frente) * A.some[1]) expect(alfa[i][j]).toBe(0);
+          if (longe(p, PARADO) > bordaDoAnel(Math.atan2(p.z, p.x)) * A.some[1] + 1e-5) expect(alfa[i][j]).toBe(0);
         }));
       }, { semente });
+      // Discretas, mas visíveis.
+      expect(pico).toBeGreaterThan(0.2);
+      expect(pico).toBeLessThan(0.5);
       expect(ultima).toBeGreaterThan(0.6);
       expect(ultima).toBeLessThan((A.borda * (1 + A.frente) * A.some[1]) / SOPRO_VELOCIDADE + A.rabo_s + A.atraso_s + 0.05);
     }
