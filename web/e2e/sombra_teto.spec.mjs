@@ -207,13 +207,26 @@ test('sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho', async ({ p
   await relogio(false);
   const altura = (z) => window.__GALAPAGO__.rig.setHeight(z);
   await page.evaluate(() => document.getElementById('testeCameraProxima').click());
-  // Ligada, a janela do mapa troca mais cedo; enquanto os chunks novos esmaecem, o mapa se refaz todo quadro.
+  // Ligada, a janela do mapa troca mais cedo; enquanto os chunks novos esmaecem, o mapa se refaz a cada nível do esmaecer.
   const assentar = async () => {
     for (let calmos = 0, i = 0; calmos < 3 && i < 40; i++) {
       await quadros(10);
       calmos = await page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas) === 0 ? calmos + 1 : 0;
     }
   };
+  await assentar();
+  // DO1: no meio do esmaecer, o mapa só se refaz quando a grade muda de nível, e é sempre o do redesenho.
+  await page.evaluate(() => {
+    const c = window.__GALAPAGO__.corpo;
+    c.pos = { x: c.pos.x + 25 * 32, y: c.pos.y };
+  });
+  const esmaecendo = () => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas > 0);
+  for (let i = 0; i < 200 && !(await esmaecendo()); i++) await quadros(1);
+  for (const n of [2, 3, 5, 8]) {
+    await quadros(n);
+    expect(await esmaecendo()).toBe(true);
+    await conferir(`esmaecendo, mais ${n} quadros`);
+  }
   await assentar();
   // No começo da pinça a câmera está a centenas de unidades: a névoa da cena vai junto, senão cobriria tudo.
   await page.evaluate(altura, 17);
