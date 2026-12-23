@@ -835,8 +835,10 @@ export function gramaDosChunks(
     removerArvoresDasCrateras({ arvores }, (relevo as CampoEditavel | undefined)?.crateras ?? []);
     // 1 u em volta: o monte da moita vizinha entra sem corte na divisa.
     const moitas = [...longe, ...moitasDaMataDoRelevo(area[0] - 1, area[1] - 1, area[2] + 1, area[3] + 1, semente)].filter((p) => p.tipo === 'arbusto' && !p.naAgua && !dasCaidas?.tira(p.x, p.z, 0));
-    for (const g of porChunk) {
-      const f = folhasDoChunk(g.cx, g.cz, semente, campoRelevo, arvores, crs, dasCaidas?.tira, moitas);
+    for (const [i, g] of porChunk.entries()) {
+      // MA4d: a folha não nasce por dentro da laje.
+      const tira = lajes[i].length ? (x: number, z: number, folga: number): boolean => !!dasCaidas?.tira(x, z, folga) || lajes[i].some((l) => sobreALaje(l, x, z)) : dasCaidas?.tira;
+      const f = folhasDoChunk(g.cx, g.cz, semente, campoRelevo, arvores, crs, tira, moitas);
       if (f) g.lote.folhas = f;
     }
   }
