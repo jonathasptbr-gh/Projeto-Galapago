@@ -215,7 +215,7 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 - **Poça sem bolha:** a profundidade desenhada segue a simulada com atraso (`relaxarProfundidade`): a poça cresce, não pipoca. `suavizarProfundidade` só arredonda a beira.
 - Na troca de janela a malha da grade sai inteira num quadro só. Editar o relevo recomeça a obra; mudar a região da câmera, no máximo uma vez por obra.
 - **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio. A terra alagada junto do rio fica coberta em qualquer nível, da subida até a margem secar (`coberturaNaCheia`).
-- **Lama:** onde o chão tem casca de lama, as duas lâminas sobem o mesmo tanto mais `FOLGA_LAMA_AGUA`. A conta repete a de `relevo_view.ts`: mudar uma pede mudar a outra.
+- **Lama:** onde o chão tem casca de lama, as duas lâminas sobem o mesmo tanto mais `FOLGA_LAMA_AGUA`. A conta repete a de `relevo_view.ts`, e `aguaSobeNaLama` é o espelho dela: mudar uma pede mudar as outras.
 - **Ordem:** lâmina fixa, da grade e, por cima, a faixa do junco.
 
 **Armadilhas:**
@@ -246,12 +246,15 @@ A espuma é a do desenho **ANTIGO**, mais branca. Aprovada pelo operador.
 
 ## Rastro e obstáculos
 
-Arquivos: `sim/agua_esteira.ts`, `agua_contorno_linha.ts`, `sim/altura_corpo.ts`
+Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `agua_contorno_linha.ts`, `sim/altura_corpo.ts`
 
 - **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista. O tempo é o do passo da física (`tempoDoPasso`), igual a 60, 90 ou 120 Hz.
 - **Altura dela:** na troca de apoio (chão, tronco-ponte, lâmina com a habilidade ÁGUA) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
-- **Obstáculo:** no padrão, pedra e tronco são um círculo do tamanho da pegada, com espuma de contato, anéis e, no rio, rastro a jusante. A pedra submersa também marca; a de escombro de cratera não conta (desenhava círculos parados).
-- A cápsula cortada na linha d'água (`secaoDoItem`) só é desenhada com o CONTORNO ou os [retoques](#retoques-da-água) da espuma e do V ligados; sem eles, serve aos botões. `fervuraSubmersa` não tem desenho.
+- **Obstáculo:** no padrão, pedra e tronco são um círculo no pé, com espuma de contato, anéis e, no rio, rastro a jusante. O da pedra encolhe com o corte. A pedra de escombro de cratera não conta (desenhava círculos parados).
+- **Só o que a água corta marca** (`obstaculosDoModo`), com as opções ligadas ou não: nada em cima de pedra ou tronco submerso, nem sob o tronco-ponte.
+- **O corte** (`sim/agua_corte.ts`) sai da forma das malhas: a altura de cada pedra (`FORMA_PEDRA`) e o eixo e o raio do tronco (`PERFIL_TRONCO`), que afina, entorta e se inclina. O tronco partido são dois cortes. Malha nova ou refeita pede medida nova ali.
+- O nível é o da água **desenhada**, ponto a ponto (`aguaDesenhadaSobe`): o rio desce, a cheia e a casca de lama sobem. Onde o tronco afunda, a marca some aos poucos.
+- A cápsula do corte só é desenhada com o CONTORNO ou os [retoques](#retoques-da-água) da espuma e do V ligados; sem eles, decide o círculo e serve aos botões. `fervuraSubmersa` não tem desenho.
 - **Quantos aparecem:** `fluidezAgua` em `qualidade.ts`. Com menos epicentros, o perfil encurta a cauda em vez de pontilhar. Na BAIXA não há obstáculo.
 - **CONTORNO NA LINHA D'ÁGUA** (⚙ › TESTES DA VERSÃO, desligada): a espuma contorna a seção na linha d'água, não o volume. [`agua_contorno_linha.ts`](../../web/src/agua_contorno_linha.ts) troca o laço do shader ao montar o programa; desligada, o programa é byte a byte o de sempre.
 

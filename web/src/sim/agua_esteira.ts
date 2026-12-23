@@ -2,16 +2,21 @@
  * OBSTÁCULOS NA ÁGUA — lógica pura, sem `three`, DOM nem sorteio.
  *
  * A pedra e o tronco como cápsula (raiz → ponta) com a correnteza amostrada
- * uma vez por objeto (`correntezaNoObstaculo`), a seção deles na linha d'água
- * (`secaoPedra`, `secaoTronco`), o espelho do contorno do AG1b
+ * uma vez por objeto (`correntezaNoObstaculo`), a seção da pedra na linha d'água
+ * (`secaoPedra`; a do tronco está em `sim/agua_corte`), o espelho do contorno do AG1b
  * (`contornoAntigoEm`) e os pontos dos botões de teste (pedra, tronco e nado).
  * O RASTRO NA ÁGUA desenhado é o ANTIGO (`agua_relevo_view`).
  */
 import { clamp01, smoothstep } from './rng';
 
-/** Uma cápsula na água: segmento (ax, az) → (bx, bz) de raio `r`. */
+/**
+ * Uma cápsula na água: segmento (ax, az) → (bx, bz) de raio `r`. O tronco
+ * cortado afina até `rb` na ponta b, e a marca que ele deixa na água vai de
+ * `ma` a `mb` (0..1; onde ele afunda, some). Ausentes: `r`, 1 e 1.
+ */
 export interface Capsula {
   ax: number; az: number; bx: number; bz: number; r: number;
+  rb?: number; ma?: number; mb?: number;
 }
 
 /** Correnteza no objeto: direção unitária (fx, fz) e velocidade (u/s). */
@@ -45,13 +50,9 @@ export function correntezaNoObstaculo(
 // ---------------------------------------------------------------------------
 // B45b: o objeto meio afundado. A SEÇÃO do objeto na linha d'água, não a
 // pegada no chão: a pedra 3/4 dentro d'água corta a superfície num círculo
-// menor que ela; o tronco inclinado, numa elipse curta onde o cilindro
-// atravessa o nível. A força cai conforme o objeto afunda; inteiro abaixo da
+// menor que ela. A força cai conforme o objeto afunda; inteiro abaixo da
 // água, a fervura (a lâmina por cima dele).
 // ---------------------------------------------------------------------------
-
-/** Altura da malha da pedra (u) na escala 1 (`Rochas_*`: y de −0,06 a 0,78). */
-export const ALTURA_PEDRA = 0.78;
 
 /** A seção do objeto na linha d'água: a cápsula cortada, a força (0..1) e a fervura do submerso (0..1). */
 export interface SecaoNaAgua {
@@ -73,65 +74,28 @@ export function fervuraSubmersa(laminaPorCima: number, altura: number): number {
 /**
  * Pedra: meio elipsoide de altura `altura` com a base em `base` (y) e a
  * pegada `cap`. Na linha d'água (nível − base = h) o corte encolhe por
- * √(1 − (h/H)²) — a esfera de raio R corta √(R² − (nível − centro)²) — e a
+ * √(1 − (h/H)²) — a esfera de raio R corta √(R² − (nível − centro)²); a `quina`
+ * maior que 2 é a pedra de topo chato, que só encolhe perto dele — e a
  * força cai por √(1 − h/H) (a parte de fora). Base acima da água (pedra na
  * beira, o chão já seco): o pé dela inteiro. Submersa: a fervura, numa
  * mancha de 0,8 da pegada; funda demais, `null`.
  */
-export function secaoPedra(cap: Capsula, base: number, altura: number, nivel: number): SecaoNaAgua | null {
+export function secaoPedra(cap: Capsula, base: number, altura: number, nivel: number, quina = 2): SecaoNaAgua | null {
   const h = nivel - base;
   if (!(altura > 0) || h <= 0) return { cap, forca: 1, fervura: 0 };
   if (h >= altura) {
     const fervura = fervuraSubmersa(h - altura, altura);
     return fervura > 0.01 ? { cap: escalarCapsula(cap, 0.8), forca: 0, fervura } : null;
   }
-  const q = Math.sqrt(1 - (h / altura) ** 2);
+  const q = (1 - (h / altura) ** quina) ** (1 / quina);
   return { cap: escalarCapsula(cap, q), forca: Math.sqrt(1 - h / altura), fervura: 0 };
-}
-
-/**
- * Tronco caído: cilindro de raio `raio` deitado sobre a base `base` na raiz
- * (`cap.a`), descendo `inclina` rad para a ponta (`cap.b`, já no comprimento
- * horizontal). Na linha d'água ele corta onde |nível − eixo| < raio: do ponto
- * em que o fundo toca a água ao ponto em que o topo afunda, com a meia largura
- * √(raio² − (nível − eixo)²), cheia onde o eixo cruza o nível. A cápsula vai
- * só nesse trecho (a raiz em terra e a ponta afundada saem). Todo acima da
- * água (ponte): `null`. Todo abaixo: a fervura ao longo dele.
- */
-export function secaoTronco(cap: Capsula, base: number, raio: number, inclina: number, nivel: number): SecaoNaAgua | null {
-  const sx = cap.bx - cap.ax, sz = cap.bz - cap.az;
-  const L = Math.hypot(sx, sz);
-  if (!(raio > 0) || L < 1e-6) return { cap, forca: 1, fervura: 0 };
-  const ux = sx / L, uz = sz / L;
-  const tg = Math.tan(Math.max(0, inclina));
-  // Altura acima da água do fundo e do topo na raiz; descem d·tg ao longo.
-  const fundo0 = base - nivel, topo0 = base + 2 * raio - nivel;
-  if (topo0 <= 0) {
-    const fervura = fervuraSubmersa(-topo0, 2 * raio);
-    return fervura > 0.01 ? { cap: { ...cap, r: raio * 0.8 }, forca: 0, fervura } : null;
-  }
-  if (fundo0 - L * tg >= 0) return null;
-  const d0 = fundo0 > 0 ? (tg > 1e-6 ? fundo0 / tg : L) : 0;
-  const d1 = tg > 1e-6 ? Math.min(L, topo0 / tg) : L;
-  const dm = Math.min(d1, Math.max(d0, tg > 1e-6 ? (fundo0 + raio) / tg : 0));
-  const eixo = fundo0 + raio - dm * tg;
-  const r = Math.max(0.04, Math.sqrt(Math.max(0, raio * raio - eixo * eixo)));
-  // As pontas da elipse de corte (não as cortadas pela raiz ou pela ponta) recuam um raio: a tampa da cápsula fecha nelas.
-  let s0 = d0 + (d0 > 0 ? r : 0), s1 = d1 - (d1 < L ? r : 0);
-  if (s0 > s1) s0 = s1 = (d0 + d1) / 2;
-  // Raiz já molhada: a força pela parte de fora no ponto mais alto da seção.
-  const forca = Math.min(1, Math.sqrt(Math.max(0, topo0 - d0 * tg) / raio));
-  return {
-    cap: { ax: cap.ax + ux * s0, az: cap.az + uz * s0, bx: cap.ax + ux * s1, bz: cap.az + uz * s1, r },
-    forca, fervura: 0,
-  };
 }
 
 /**
  * AG1b: o contorno do ANTIGO com o CONTORNO NA LINHA D'ÁGUA ligado. Espelho do
  * GLSL de `LACO_ANTIGO_LINHA` (`agua_contorno_linha`), sem ruído nem tempo, na seção `c` do objeto na
  * linha d'água: a distância à casca (`d0`), a linha de contato,
- * exp(−(d0/0,05)²), e o teto dos anéis (0,45 × a força, até 0,9 u da casca).
+ * exp(−(d0/0,05)²), e o teto dos anéis (0,45 × a força, até 0,9 u da casca), os dois vezes a marca dali.
  * A espuma e o anel nascem só aqui: fora da seção não há contorno.
  * @soTeste cópia em TS da conta do shader; `tests/glsl_agua.test.ts` a compara com ele.
  */
@@ -139,9 +103,10 @@ export function contornoAntigoEm(x: number, z: number, c: Capsula, forca = 1): {
   const sx = c.bx - c.ax, sz = c.bz - c.az;
   const l2 = sx * sx + sz * sz;
   const t = l2 > 1e-9 ? clamp01(((x - c.ax) * sx + (z - c.az) * sz) / l2) : 0;
-  const d0 = Math.hypot(x - c.ax - sx * t, z - c.az - sz * t) - c.r;
-  const aneis = d0 >= 0 && d0 <= 0.9 ? 0.45 * clamp01(forca) * (1 - d0 / 0.9) ** 2 : 0;
-  return { d0, contato: Math.exp(-((d0 / 0.05) ** 2)), aneis };
+  const ma = c.ma ?? 1, marca = ma + ((c.mb ?? 1) - ma) * t;
+  const d0 = Math.hypot(x - c.ax - sx * t, z - c.az - sz * t) - (c.r + ((c.rb ?? c.r) - c.r) * t);
+  const aneis = d0 >= 0 && d0 <= 0.9 ? 0.45 * clamp01(forca) * marca * (1 - d0 / 0.9) ** 2 : 0;
+  return { d0, contato: Math.exp(-((d0 / 0.05) ** 2)) * marca, aneis };
 }
 
 // ---------------------------------------------------------------------------

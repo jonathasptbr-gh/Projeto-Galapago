@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { BEIRA_VIVA_GLSL } from '../src/beira_viva_view';
 import { OTIM } from '../src/otim';
-import { contornoAntigoEm } from '../src/sim/agua_esteira';
+import { contornoAntigoEm, type Capsula } from '../src/sim/agua_esteira';
 import { MAX_EPICENTROS_AGUA, RASTRO_ARRASTO, pesoTangenciaRastro, velocidadeOndaRastro, vidaRastro } from '../src/sim/agua_fluidez';
 import { beiraAnda, beiraHash, beiraRuido, deslocamentoDaBeira, formaMicro, ondulacaoEm } from '../src/sim/beira_viva';
 import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
@@ -98,20 +98,23 @@ describe('contorno do objeto na linha d’água (o laço do CONTORNO NA LINHA D�
       return vec3(-1.0);
     }`);
     const zeros = Array(44).fill(0) as number[];
-    const capsulas = [[0.1, 0.2, 0.1, 0.2, 0.3], [-1, 0.5, 1.2, -0.7, 0.18]];
+    // O raio e a marca da ponta a, e os da b: o círculo, a cápsula reta e a que afina e some na ponta.
+    const capsulas = [[0.1, 0.2, 0.1, 0.2, 0.3, 0.3, 1, 1], [-1, 0.5, 1.2, -0.7, 0.18, 0.18, 1, 1], [-1, 0.5, 1.2, -0.7, 0.18, 0.05, 1, 0.2]];
+    const cap = ([ax, az, bx, bz, r, rb, ma, mb]: number[]): Capsula => ({ ax, az, bx, bz, r, rb, ma, mb });
+    const resto = Array(33).fill(0) as number[];
     // Água parada, no instante em que a crista do anel passa por ali: aí o anel é o teto.
-    conferir(grade([-1.3, -0.4, 0, 0.31, 0.9, 1.1], [-0.8, 0, 0.25, 0.7], capsulas, [0, 0.4, 1, 2]).filter(([x, z, [ax, az, bx, bz, r]]) => contornoAntigoEm(x, z, { ax, az, bx, bz, r }).d0 < 0.89),
+    conferir(grade([-1.3, -0.4, 0, 0.31, 0.9, 1.1], [-0.8, 0, 0.25, 0.7], capsulas, [0, 0.4, 1, 2]).filter(([x, z, c]) => contornoAntigoEm(x, z, cap(c)).d0 < 0.89),
       (x, z, c, forca) => {
-        const { d0 } = contornoAntigoEm(x, z, { ax: c[0], az: c[1], bx: c[2], bz: c[3], r: c[4] });
-        return g.por({ vAguaXZ: [x, z], uAguaTempo: Math.max(0, d0) * 10 / 1.6, uAguaObstSeg: [...c.slice(0, 4), ...zeros], uAguaObstFlu: [0, forca, 0, c[4], ...zeros] })
+        const { d0 } = contornoAntigoEm(x, z, cap(c));
+        return g.por({ vAguaXZ: [x, z], uAguaTempo: Math.max(0, d0) * 10 / 1.6, uAguaObstSeg: [...c.slice(0, 4), ...zeros], uAguaObstFlu: [0, forca, 0, c[4], ...zeros], uAguaObstPonta: [...c.slice(5), ...resto] })
           .funcao<number[]>('alvo')([0, 1], 0, 0);
       },
-      (x, z, [ax, az, bx, bz, r], forca) => { const o = contornoAntigoEm(x, z, { ax, az, bx, bz, r }, forca); return [o.d0, o.contato, o.aneis]; }, 1e-5);
+      (x, z, c, forca) => { const o = contornoAntigoEm(x, z, cap(c), forca); return [o.d0, o.contato, o.aneis]; }, 1e-5);
     // Além de 0,9 da casca o laço pula o objeto (sai o -1), e a conta não dá anel nem contato.
     for (const x of [1.31, 1.4, 1.6]) {
       const o = contornoAntigoEm(x, 0.2, { ax: 0.1, az: 0.2, bx: 0.1, bz: 0.2, r: 0.3 });
       expect(o.contato + o.aneis).toBeLessThan(1e-9);
-      expect(g.por({ vAguaXZ: [x, 0.2], uAguaTempo: o.d0 * 10 / 1.6, uAguaObstSeg: [0.1, 0.2, 0.1, 0.2, ...zeros], uAguaObstFlu: [0, 1, 0, 0.3, ...zeros] })
+      expect(g.por({ vAguaXZ: [x, 0.2], uAguaTempo: o.d0 * 10 / 1.6, uAguaObstSeg: [0.1, 0.2, 0.1, 0.2, ...zeros], uAguaObstFlu: [0, 1, 0, 0.3, ...zeros], uAguaObstPonta: [0.3, 1, 1, ...resto] })
         .funcao<number[]>('alvo')([0, 1], 0, 0)).toEqual([-1, -1, -1]);
     }
   });

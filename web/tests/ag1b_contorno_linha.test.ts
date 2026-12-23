@@ -7,7 +7,8 @@ import { OTIM } from '../src/otim';
 import { TESTES_LIGA_DESLIGA, rotuloPedraFundura } from '../src/testes_versao';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { obstaculosDoModo, obstaculosNaAgua, type ObstaculoAgua } from '../src/sim/agua_fluidez';
-import { ALTURA_PEDRA, contornoAntigoEm, encontroRioLago, pedraPorFundura, secaoPedra, type Capsula } from '../src/sim/agua_esteira';
+import { FORMA_PEDRA } from '../src/sim/agua_corte';
+import { contornoAntigoEm, encontroRioLago, pedraPorFundura, secaoPedra, type Capsula } from '../src/sim/agua_esteira';
 import { espumaDoTroncoAtravessado } from './apoio/obstaculo_agua';
 import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
@@ -19,6 +20,7 @@ import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
  */
 
 const hash = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
+const ALTURA_PEDRA = FORMA_PEDRA.Rochas.alto;
 type V4 = { x: number; y: number; z: number; w: number };
 const lago = (nivel: number) => (): unknown => ({ nivel });
 
@@ -41,18 +43,16 @@ describe('AG1b — chave desligada: a água de hoje', () => {
     }
   });
 
-  it('uniforms do ANTIGO desligado: o círculo (x, z, raio) do pé, direção unitária', () => {
+  it('uniforms do ANTIGO desligado: o círculo (x, z, raio) do pé, do tamanho do corte, direção unitária', () => {
     const sh = compilar(materialAguaRasa());
     const s = 0.5, H = ALTURA_PEDRA * s;
     const [meia] = obstaculosNaAgua([{ tipo: 'rocha', x: 3, z: -2, escala: [s, s, s], giro: 0, y: -0.75 * H }], lago(0));
-    atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo([meia], true) });
+    atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo([meia]) });
     const seg = sh.uniforms.uAguaObstSeg.value as V4[], fl = sh.uniforms.uAguaObstFlu.value as V4[];
     expect(seg[0]).toMatchObject({ x: 3, y: -2, z: 3, w: -2 });
-    expect(fl[0].w).toBe(meia.raio);
+    expect(fl[0].w).toBeCloseTo(meia.raio * Math.sqrt(1 - 0.75 ** 2), 10);
     // A direção de hoje: a correnteza como vem (lago parado: (0, 0)), sem a força.
     expect([fl[0].x, fl[0].y, fl[0].z]).toEqual([meia.corr?.fx ?? 0, meia.corr?.fz ?? 1, meia.corr?.v ?? 0]);
-    // A lista do ANTIGO de hoje não muda (mesmo objeto, mesmo ponto).
-    expect(obstaculosDoModo([meia], true, false)[0]).toBe(meia);
   });
 });
 
@@ -68,9 +68,9 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
     expect(f).not.toContain(LACO_ANTIGO_HOJE);
     expect(f.split(LACO_ANTIGO_LINHA).length).toBe(2);
     const laco = LACO_ANTIGO_LINHA;
-    expect(laco).toContain('float forcaO = min(length(uAguaObstFlu[k].xy), 1.0);');
+    expect(laco).toContain('float forcaO = min(length(uAguaObstFlu[k].xy), 1.0) * marcaO;');
     expect(laco).toContain('float d0 = length(pq) - rO;');
-    expect(laco).toContain('float contato = exp(-(d0 / 0.05) * (d0 / 0.05));');
+    expect(laco).toContain('float contato = exp(-(d0 / 0.05) * (d0 / 0.05)) * marcaO;');
     expect(laco).toContain('aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45');
     expect(laco).not.toContain('vec3 o = vec3(');
   });
@@ -106,7 +106,7 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
     const [inteira] = obstaculosNaAgua([{ ...pedra, y: 0.01 }], lago(0));
     const [meia] = obstaculosNaAgua([{ ...pedra, y: -0.75 * H }], lago(0));
     expect(meia.cap!.r).toBeCloseTo(inteira.cap!.r * Math.sqrt(1 - 0.75 ** 2), 6);
-    atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo([inteira, meia], true, true) });
+    atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo([inteira, meia], true) });
     const seg = u.uAguaObstSeg.value as V4[], fl = u.uAguaObstFlu.value as V4[];
     expect(u.uAguaObstN.value).toBe(2);
     expect(fl[1].w).toBeCloseTo(meia.cap!.r, 10);
@@ -116,20 +116,18 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
     expect(Math.hypot(fl[1].x, fl[1].y)).toBeCloseTo(meia.forca!, 6);
   });
 
-  it('submersa: sem contorno (fora da lista do ANTIGO); a de hoje ainda a desenha no pé', () => {
+  it('submersa: sem contorno nem círculo, com a opção e sem ela', () => {
     const s = 0.5, H = ALTURA_PEDRA * s;
     const pedra = { tipo: 'rocha', x: 0, z: 0, escala: [s, s, s], giro: 0 };
     const raso = obstaculosNaAgua([{ ...pedra, y: -H - 0.02 }], lago(0));
     expect(raso).toHaveLength(1);
     expect(raso[0].fervura).toBeGreaterThan(0);
-    expect(obstaculosDoModo(raso, true, true)).toEqual([]);
-    expect(obstaculosDoModo(raso, true, false)).toHaveLength(1);
-    // Funda demais (sem seção): hoje fica na lista da 0.1.106; com a chave, não.
+    for (const linha of [true, false]) expect(obstaculosDoModo(raso, linha)).toEqual([]);
     const fundo = obstaculosNaAgua([{ ...pedra, y: -H - 2 }], lago(0));
-    expect(obstaculosDoModo(fundo, true, true)).toEqual([]);
+    for (const linha of [true, false]) expect(obstaculosDoModo(fundo, linha)).toEqual([]);
     OTIM.aguaContornoLinha = true;
     const { uniforms: u } = compilar(materialAguaRasa());
-    atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo(raso, true, true) });
+    atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: obstaculosDoModo(raso, true) });
     expect(u.uAguaObstN.value).toBe(0);
     const [encosta] = obstaculosNaAgua([{ ...pedra, y: -H + 0.01 }], lago(0));
     expect(encosta.cap!.r).toBeLessThan(0.25 * encosta.raio);
@@ -139,14 +137,15 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
   it('tronco inclinado: o contorno só no trecho que cruza a água; o ponto da escolha é o meio da seção', () => {
     const tronco = { tipo: 'tronco_caido', malha: 'Troncos_caidos', giro: 0, x: 0, z: 0, escala: [1, 1, 1], y: 0.3, inclina: [0.35, 1, 0] };
     const agua = (x: number): unknown => (x > 1 ? { nivel: 0 } : null);
-    const [o] = obstaculosDoModo(obstaculosNaAgua([tronco], agua), true, true) as ObstaculoAgua[];
+    const [o] = obstaculosDoModo(obstaculosNaAgua([tronco], agua), true) as ObstaculoAgua[];
     const c = o.cap!;
     const tg = Math.tan(0.35);
     expect(c.ax).toBeGreaterThan(0.3 / tg);
     expect(c.bx).toBeLessThan(0.86 / tg);
     expect(o.x).toBeCloseTo((c.ax + c.bx) / 2, 10);
     expect(contornoAntigoEm(0, 0.28, c, o.forca ?? 1).contato).toBeLessThan(1e-6);
-    expect(contornoAntigoEm((c.ax + c.bx) / 2, c.r, c, o.forca ?? 1).contato).toBeCloseTo(1, 10);
+    // No meio, o contorno está no raio dali, com a marca dali.
+    expect(contornoAntigoEm((c.ax + c.bx) / 2, (c.az + c.bz) / 2 + (c.r + c.rb!) / 2, c, o.forca ?? 1).contato).toBeGreaterThan(0.9 * (c.ma! + c.mb!) / 2);
   });
 });
 

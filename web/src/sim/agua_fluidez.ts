@@ -12,7 +12,8 @@
 
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
 import { formaDaCaida } from './arvore_deitada';
-import { ALTURA_PEDRA, correntezaNoObstaculo, secaoPedra, secaoTronco, type Capsula, type Correnteza, type SecaoNaAgua } from './agua_esteira';
+import { correntezaNoObstaculo, type Capsula, type Correnteza } from './agua_esteira';
+import { cortar, eixoDoTronco, formaDaPedra, pedacosDoTronco, type CorteNaAgua, type SubidaDaAgua } from './agua_corte';
 import { CHUVA_SEM_PINGO } from './chuva_agua';
 import { clamp01, smoothstep } from './rng';
 
@@ -322,33 +323,40 @@ export interface ObstaculoAgua {
    */
   forca?: number;
   fervura?: number;
-  /**
-   * B45c: a lista da 0.1.106 (o RASTRO NA ÁGUA ANTIGO) não é a do R8/B45:
-   * `soAntigo` = só nela (sem seção na linha d'água); `foraDoAntigo` = só
-   * no R8/B45 (o tronco que toca a água pela cápsula, não pela raiz).
-   */
-  soAntigo?: boolean;
+  /** O corte, para refazer a seção na cheia; ausente = a seção não muda (item sem altura). */
+  corte?: CorteNaAgua;
+  /** O tronco que só toca a água pela cápsula, não pela raiz: fora da lista do padrão, que desenha a raiz. */
   foraDoAntigo?: boolean;
 }
 
 /**
- * B45c: os obstáculos que cada RASTRO NA ÁGUA desenha (ANTIGO = a lista da
- * 0.1.106). AG1b (`linha`, a escolha CONTORNO NA LINHA D'ÁGUA): no ANTIGO,
- * só quem a superfície corta — com seção (`cap`), sem estar inteiro debaixo
- * d'água (`fervura`) — e o ponto da escolha dos mais perto é o meio da seção,
- * não a raiz do tronco na margem. `forcaMinima` (ESPUMA NA CORRENTEZA) tira
- * também quem está quase inteiro debaixo d'água.
+ * Os obstáculos que o RASTRO NA ÁGUA desenha, no nível da água desenhada
+ * (`sobe`: a cheia, a casca de lama): só quem a superfície corta. O que está inteiro
+ * abaixo dela, ou acima, não marca a água.
+ *
+ * Com `linha` (o CONTORNO NA LINHA D'ÁGUA e os retoques da correnteza), a
+ * seção inteira, e o ponto da escolha dos mais perto é o meio dela;
+ * `forcaMinima` (ESPUMA NA CORRENTEZA) tira também quem está quase todo
+ * afundado. No padrão, o círculo do pé: o da pedra encolhe com o corte, e o do
+ * tronco só vale se o corte chega nele.
  */
-export function obstaculosDoModo(lista: readonly ObstaculoAgua[], antigo: boolean, linha = false, forcaMinima = 0): ObstaculoAgua[] {
-  if (antigo && linha) {
-    const out: ObstaculoAgua[] = [];
-    for (const o of lista) {
-      if (!o.cap || (o.fervura ?? 0) > 0 || !((o.forca ?? 1) > forcaMinima)) continue;
-      out.push({ ...o, x: (o.cap.ax + o.cap.bx) / 2, z: (o.cap.az + o.cap.bz) / 2 });
+export function obstaculosDoModo(lista: readonly ObstaculoAgua[], linha = false, forcaMinima = 0, sobe?: SubidaDaAgua): ObstaculoAgua[] {
+  const out: ObstaculoAgua[] = [];
+  for (const o of lista) {
+    const secao = o.corte && sobe ? cortar(o.corte, sobe) : o.cap ? { cap: o.cap, forca: o.forca ?? 1, fervura: o.fervura ?? 0 } : null;
+    if (!secao || secao.fervura > 0) continue;
+    const { cap, forca } = secao;
+    if (linha) {
+      if (forca > forcaMinima) out.push({ ...o, cap, forca, x: (cap.ax + cap.bx) / 2, z: (cap.az + cap.bz) / 2 });
+      continue;
     }
-    return out;
+    if (o.foraDoAntigo) continue;
+    const c = o.corte;
+    if (!c) out.push(o);
+    else if ('pe' in c) out.push({ ...o, raio: o.raio * Math.min(1, cap.r / c.pe.r) });
+    else if (Math.min(Math.hypot(cap.ax - o.x, cap.az - o.z), Math.hypot(cap.bx - o.x, cap.bz - o.z)) < o.raio) out.push(o);
   }
-  return lista.filter((o) => (antigo ? !o.foraDoAntigo : !o.soAntigo));
+  return out;
 }
 
 /** Item de flora (só o que a regra lê). */
@@ -363,6 +371,8 @@ export interface ItemObstaculo {
   /** B45b: a base do item (y de mundo) e a inclinação do tronco ([ângulo, dx, dz]); sem y, a pegada inteira. */
   y?: number;
   inclina?: readonly number[];
+  /** R37: a inclinação só do desenho (a caída recente assentada na encosta): a espuma segue o tronco que se vê. */
+  assenta?: readonly number[];
   /** Escombro de cratera: submerso quando ela enche, sem anel nem espuma (A7b). */
   escombro?: boolean;
   /** O seixo que ela pisa (margem da montanha): miúdo demais para espuma, e tomaria a vaga da pedra grande. */
@@ -394,7 +404,7 @@ export function obstaculosNaAgua(
       const a = aguaEm(x, z);
       if (a == null) return false;
       // B45b: o nível da primeira água achada (o centro vem primeiro).
-      if (Number.isNaN(nivel) && typeof (a as { nivel?: unknown }).nivel === 'number') nivel = (a as { nivel: number }).nivel;
+      if (Number.isNaN(nivel)) nivel = nivelDe(a);
       return true;
     };
     // B45c: `tocaAntigo` é o critério da 0.1.106 (o centro ou um dos quatro
@@ -403,51 +413,61 @@ export function obstaculosNaAgua(
     const toca = tocaAntigo ||
       [0.25, 0.5, 0.75, 1].map((t) => molha(pe.ax + (pe.bx - pe.ax) * t, pe.az + (pe.bz - pe.az) * t)).some(Boolean);
     if (!toca) continue;
-    // B45b: a seção na linha d'água (a base e a altura do objeto contra o nível).
-    const secao = secaoDoItem(it, pe, nivel);
-    if (!secao) {
-      // Fora do R8/B45 (ponte, afundado demais), mas na lista da 0.1.106.
-      if (tocaAntigo) out.push({ x: it.x, z: it.z, raio, soAntigo: true });
-      continue;
-    }
-    const cap = secao.cap;
-    // R8: a correnteza no objeto (a mais rápida em volta dele), uma vez aqui.
-    const corr = correntezaNoObstaculo(cap, (x, z) => {
-      const a = aguaEm(x, z);
-      return eAguaFluxo(a) ? fluxoVisual(a, x, z, []) : null;
+    cortesDoItem(it, pe, nivel, aguaEm).forEach((corte, i) => {
+      const secao = corte ? cortar(corte) : { cap: pe, forca: 1, fervura: 0 };
+      // Fora da água de agora: só a cheia pode trazê-lo.
+      const cap = secao?.cap;
+      // R8: a correnteza no objeto (a mais rápida em volta dele), uma vez aqui.
+      const corr = correntezaNoObstaculo(cap ?? pe, (x, z) => {
+        const a = aguaEm(x, z);
+        return eAguaFluxo(a) ? fluxoVisual(a, x, z, []) : null;
+      });
+      const o: ObstaculoAgua = { x: it.x, z: it.z, raio, corr, pedra: it.tipo === 'rocha' };
+      if (cap) o.cap = cap;
+      if (corte) o.corte = corte;
+      if (secao && secao.forca < 1) o.forca = secao.forca;
+      if (secao && secao.fervura > 0) o.fervura = secao.fervura;
+      if (!tocaAntigo || i > 0) o.foraDoAntigo = true;
+      out.push(o);
     });
-    const o: ObstaculoAgua = { x: it.x, z: it.z, raio, cap, corr, pedra: it.tipo === 'rocha' };
-    if (secao.forca < 1) o.forca = secao.forca;
-    if (secao.fervura > 0) o.fervura = secao.fervura;
-    if (!tocaAntigo) o.foraDoAntigo = true;
-    out.push(o);
   }
   return out;
 }
 
+const nivelDe = (a: unknown): number => {
+  const n = (a as { nivel?: unknown } | null)?.nivel;
+  return typeof n === 'number' ? n : Number.NaN;
+};
+
 /**
- * B45b: a seção do item na linha d'água `nivel` (`secaoPedra`,
- * `secaoTronco`). Sem a base (`y`) ou sem nível, a pegada inteira de antes.
+ * O que corta o item na água (`sim/agua_corte`), um por pedaço do tronco. Nele, o nível é
+ * o de cada ponto (o rio desce), e na terra o do ponto molhado mais perto.
+ * Sem a base (`y`) ou sem nível, `null`: vale a pegada inteira.
  */
-export function secaoDoItem(it: ItemObstaculo, pe: Capsula, nivel: number): SecaoNaAgua | null {
-  if (typeof it.y !== 'number' || !Number.isFinite(nivel)) return { cap: pe, forca: 1, fervura: 0 };
-  const sx = Math.abs(it.escala[0] ?? 1), sy = Math.abs(it.escala[1] ?? sx);
-  if (it.tipo === 'tronco_caido') {
-    return secaoTronco(pe, it.y, raioDoTronco(it) * sx, it.inclina?.[0] ?? 0, nivel);
+function cortesDoItem(it: ItemObstaculo, pe: Capsula, nivel: number, aguaEm: (x: number, z: number) => unknown): (CorteNaAgua | null)[] {
+  const { y } = it;
+  if (typeof y !== 'number' || !Number.isFinite(nivel)) return [null];
+  if (it.tipo !== 'tronco_caido') {
+    const { alto, quina } = formaDaPedra(it.malha);
+    return [{ pe, y, alto: alto * Math.abs(it.escala[1] ?? it.escala[0] ?? 1), quina, nivel }];
   }
-  return secaoPedra(pe, it.y, ALTURA_PEDRA * sy, nivel);
+  return pedacosDoTronco(it.malha).map((p) => {
+    const tronco = eixoDoTronco(p, { ...it, y }, it.inclina ?? it.assenta).map((e) => ({ ...e, nivel: nivelDe(aguaEm(e.x, e.z)) }));
+    const molhados = tronco.flatMap((e, i) => (Number.isFinite(e.nivel) ? [i] : []));
+    return { tronco: tronco.map((e, i) => {
+      if (Number.isFinite(e.nivel)) return e;
+      const perto = molhados.reduce((m, k) => (Math.abs(k - i) < Math.abs(m - i) ? k : m), molhados[0] ?? -1);
+      return { ...e, nivel: perto < 0 ? nivel : tronco[perto].nivel };
+    }) };
+  });
 }
 
 const eAguaFluxo = (a: unknown): a is AguaFluxo =>
   !!a && typeof a === 'object' && 'direcao' in a && 'declive' in a && 'tipo' in a;
 
-/** Raio do tronco caído por malha, na escala 1 (a antiga é mais grossa). */
-const RAIO_TRONCO: Readonly<Record<string, number>> = { Troncos_caidos: 0.28 };
-const raioDoTronco = (it: ItemObstaculo): number => RAIO_TRONCO[formaDaCaida(it.malha ?? '')] ?? 0.16;
-
 /**
  * R8: a pegada do item na água como cápsula. Pedra: um ovo curto pelo giro
- * (a malha tem ~1,9 × 1,4 u na escala 1). Tronco caído: da raiz (a origem da
+ * (`FORMA_PEDRA`). Tronco caído: da raiz (a origem da
  * malha, na margem) até a ponta, em +X local girado.
  */
 export function capsulaDoItem(it: ItemObstaculo): Capsula {
@@ -457,11 +477,11 @@ export function capsulaDoItem(it: ItemObstaculo): Capsula {
   if (it.tipo === 'tronco_caido') {
     // B45b: inclinado (a ponta descendo para a água), o comprimento no chão encurta.
     const L = (COMPRIMENTO_CAIDO[formaDaCaida(it.malha ?? '')] ?? 3.7) * sx * Math.cos(it.inclina?.[0] ?? 0);
-    const r = raioDoTronco(it) * sx;
+    const r = 0.16 * sx;
     return { ax: it.x, az: it.z, bx: it.x + ux * L, bz: it.z + uz * L, r };
   }
-  const h = 0.25 * sx;
-  return { ax: it.x - ux * h, az: it.z - uz * h, bx: it.x + ux * h, bz: it.z + uz * h, r: 0.6 * sz };
+  const { meia, r } = formaDaPedra(it.malha), h = meia * sx;
+  return { ax: it.x - ux * h, az: it.z - uz * h, bx: it.x + ux * h, bz: it.z + uz * h, r: r * sz };
 }
 
 /**

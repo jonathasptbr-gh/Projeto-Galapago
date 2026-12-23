@@ -29,6 +29,7 @@ import {
   AVANCO_MAX_GLSL, BEIRA_VIVA_GLSL, atualizarBeiraViva, definirCheiaDaBeira, definirOndaDoPerfil, uniformsBeira,
 } from './beira_viva_view';
 import { pesoCheia } from './sim/chuva_agua';
+import { FOLGA_LAMA_AGUA, FOLGA_LAMINA } from './sim/relevo';
 import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { OTIM } from './otim';
@@ -174,6 +175,8 @@ const luzAgua = {
   // A cápsula (ou o círculo) e a correnteza de cada obstáculo.
   uAguaObstSeg: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
   uAguaObstFlu: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
+  // Só o laço da seção lê: o raio na ponta b e a marca das pontas a e b.
+  uAguaObstPonta: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector3(0, 1, 1)) },
 };
 
 /**
@@ -286,6 +289,7 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
       const m = Math.max(0.02, Math.min(1, o.forca ?? 1));
       const temCorr = !!r && Math.hypot(r.fx, r.fz) > 1e-6;
       luzAgua.uAguaObstFlu.value[i].set((temCorr ? r.fx : 0) * m, (temCorr ? r.fz : 1) * m, r?.v ?? 0, c ? c.r : o.raio);
+      luzAgua.uAguaObstPonta.value[i].set(c ? c.rb ?? c.r : o.raio, c?.ma ?? 1, c?.mb ?? 1);
       continue;
     }
     // O círculo (x, z, raio); sem correnteza, lago.
@@ -449,12 +453,6 @@ function copiarSplatAgua(): void {
   if (t) luzAgua.uAguaSplatTam.value.copy(t);
 }
 
-/**
- * A7c: folga (u) da lâmina acima da casca de lama. A casca tem
- * `polygonOffset` −2 e a água −1: no empate a lama ganharia, e a beira rasa
- * piscaria. 1,5 cm some na linha d'água (6 mm de profundidade desenhada).
- */
-export const FOLGA_LAMA_AGUA = 0.015;
 
 /** B51: a luz da cena na água (o mesmo objeto do uniform; a silhueta e a ondulação da microfauna a leem). */
 export function luzDaAgua(): THREE.Color {
@@ -765,7 +763,7 @@ uniform float uAguaObstN;
 // Cada obstáculo: o segmento (ou o centro duas vezes) e a correnteza com o raio.
 uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];
 uniform vec4 uAguaObstFlu[${MAX_OBSTACULOS_AGUA}];
-${BEIRA_VIVA_GLSL}
+${obstaculosPelaSecao() ? `uniform vec3 uAguaObstPonta[${MAX_OBSTACULOS_AGUA}];\n` : ''}${BEIRA_VIVA_GLSL}
 // Fluidez (A5). Correnteza: ruído levado pelo fluxo em DUAS fases (mapa de
 // fluxo): cada fase anda dir·v·t e reinicia a cada ciclo; o peso triangular
 // esconde o reinício. É uma fase só desta camada — as ondas da normal e a
@@ -1526,7 +1524,7 @@ export function* obraGeometriaPocas(
     const movel = pesoNivel > 0
       ? Math.max(piso, Math.min(nivelAlto + 0.004, chao + profAlta + PELICULA))
       : piso;
-    const y = fixa ? movel * mistura + (fixa.nivel + sobe + 0.008) * (1 - mistura) : movel;
+    const y = fixa ? movel * mistura + (fixa.nivel + sobe + FOLGA_LAMINA) * (1 - mistura) : movel;
     const profFixa = fixa ? Math.max(0, fixa.nivel + sobe - chao) : 0;
     const profGrade = fixa ? pocaPlana * mistura + profFixa * (1 - mistura) : pocaPlana;
     const profVisual = Math.max(0, profGrade);
