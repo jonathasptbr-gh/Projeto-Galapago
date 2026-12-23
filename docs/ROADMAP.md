@@ -19,8 +19,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 6. **ACERTOS DA ÁGUA:** (CB5) cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
 7. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
 8. **Retoques da água:** VITÓRIA-RÉGIA REAGE e POÇA NO GRAMADO, em TESTES DA VERSÃO, desligados ([guia](guias/agua.md#retoques-da-água)). Aprovados, ficam fixos.
-9. **CONTRASTE DA CRIATURA (LC3):** o dorso marfim com pontas escuras, desligado ([guia](guias/arte.md#aparência-da-criatura)). Ganha na mata, na margem, na chuva e no cume; na neve o contraste cai à metade, e à noite quase não muda (fica para o LC7). Cenas em ⚙ › REVISÃO; aprovado, fica fixo.
-10. **Relevo novo:** RELEVO NOVO e MARGEM SEGUE O CHÃO, desligados ([guia](guias/mundo.md#relevo-novo)). Fixar muda o mapa e perde as crateras salvas (sobe `VERSAO_GERADOR`); a vida continua. Fixado, corrige o B84. A MARGEM FIRME, à parte, tira a água do ar (B60) e muda o mapa do mesmo jeito ([guia](guias/agua.md#perfil-da-margem)).
+9. **Relevo novo:** RELEVO NOVO e MARGEM SEGUE O CHÃO, desligados ([guia](guias/mundo.md#relevo-novo)). Fixar muda o mapa e perde as crateras salvas (sobe `VERSAO_GERADOR`); a vida continua. Fixado, corrige o B84. A MARGEM FIRME, à parte, tira a água do ar (B60) e muda o mapa do mesmo jeito ([guia](guias/agua.md#perfil-da-margem)).
 
 ## Bugs
 
