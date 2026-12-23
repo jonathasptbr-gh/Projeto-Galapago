@@ -156,13 +156,13 @@ export function pedrasDoChunk(
       anotar(y);
     });
   };
+  for (let t = 0; t < TRECHOS_PEDRAS; t++) { alturas[t * 2] = Infinity; alturas[t * 2 + 1] = -Infinity; }
+  const anotarEm = (t: number) => (y: number): void => { alturas[t * 2] = Math.min(alturas[t * 2], y); alturas[t * 2 + 1] = Math.max(alturas[t * 2 + 1], y); };
+  const temSolo = (x: number, z: number): boolean => { const k = (z - z0) * n + x - x0; return solo[k] + solo[k + 1] + solo[k + n] + solo[k + n + 1] > 0; };
+  // As maiores do chunk primeiro: o pedrisco se arruma em volta delas.
+  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (temSolo(x, z)) maioresDaCelula(x, z, anotarEm(Math.floor((x - x0) / LADO_TRECHO)));
   for (let t = 0; t < TRECHOS_PEDRAS; t++) {
-    const tx = x0 + t * LADO_TRECHO;
-    let baixo = Infinity, alto = -Infinity;
-    const anotar = (y: number): void => { baixo = Math.min(baixo, y); alto = Math.max(alto, y); };
-    const temSolo = (x: number, z: number): boolean => { const k = (z - z0) * n + x - x0; return solo[k] + solo[k + 1] + solo[k + n] + solo[k + n + 1] > 0; };
-    // As maiores primeiro: o pedrisco se arruma em volta delas.
-    for (let z = z0; z < z1; z++) for (let x = tx; x < tx + LADO_TRECHO; x++) if (temSolo(x, z)) maioresDaCelula(x, z, anotar);
+    const tx = x0 + t * LADO_TRECHO, anotar = anotarEm(t);
     for (let z = z0; z < z1; z++) for (let x = tx; x < tx + LADO_TRECHO; x++) {
       if (!temSolo(x, z)) continue;
       for (let q = 0; q < CARTOES_POR_CELULA; q++) {
@@ -186,8 +186,6 @@ export function pedrasDoChunk(
       }
     }
     cortes[t + 1] = tons.length / 3;
-    alturas[t * 2] = baixo;
-    alturas[t * 2 + 1] = alto;
   }
   if (!cartoes.length && !pedras.length) return null;
   return {

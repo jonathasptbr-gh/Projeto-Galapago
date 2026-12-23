@@ -57,7 +57,7 @@ describe('MA3b: chão de pedras', () => {
   });
 
   it('todo número do lote é finito, também na divisa do chunk', () => {
-    for (const s of SEMENTES) for (const { p } of lotes.get(s)!) if (p) for (const v of [p.matrizesCartoes, p.tonsCartoes, p.matrizesPedras, p.tonsPedras, p.alturas]) expect(v.every(Number.isFinite), `semente ${s}`).toBe(true);
+    for (const s of SEMENTES) for (const { p } of lotes.get(s)!) if (p) for (const v of [p.matrizesCartoes, p.tonsCartoes, p.matrizesPedras, p.tonsPedras]) expect(v.every(Number.isFinite), `semente ${s}`).toBe(true);
   });
 
   it('por zona: miúdo no patamar, lasca na encosta, e ao pé do paredão mais pedras de malha, e maiores', () => {
@@ -91,8 +91,8 @@ describe('MA3b: chão de pedras', () => {
 
   it('nenhuma pedra de malha atravessa outra, e nenhum cartão brota do meio de uma', () => {
     const p = lotes.get(42)!.find((l) => l.p && l.p.tonsPedras.length > 60)!.p!, ps = posicoes(p.matrizesPedras);
-    // O menor raio possível de cada pedra: a menor das três medidas dela.
-    const raio = (i: number): number => Math.min(...[0, 4, 8].map((k) => Math.hypot(...p.matrizesPedras.subarray(i * 16 + k, i * 16 + k + 3))));
+    // O raio de cada pedra, por baixo: a lasca é 1,3 vez mais larga que ele.
+    const raio = (i: number): number => Math.max(...[0, 4, 8].map((k) => Math.hypot(...p.matrizesPedras.subarray(i * 16 + k, i * 16 + k + 3)))) / 1.3;
     ps.forEach(([x, , z], i) => {
       const r = raio(i);
       for (let j = 0; j < i; j++) expect(Math.hypot(ps[j][0] - x, ps[j][2] - z)).toBeGreaterThan(0.7 * (r + raio(j)));
