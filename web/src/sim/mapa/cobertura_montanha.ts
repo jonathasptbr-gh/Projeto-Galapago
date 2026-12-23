@@ -50,6 +50,9 @@ const GRAUS_RUIDO = 9;
 const ROCHA_GRAUS: readonly [number, number] = [34, 43];
 
 const S_MANCHA = 58013;
+/** O giro (cosseno e seno, ~37°) do plano em que as manchas são lidas e quanto (u) o ruído fino o entorta. */
+const GIRA_C = 0.8, GIRA_S = 0.6;
+const TORCE = 1.6;
 
 /** Passo (u) da grade do abrigo e da umidade, que mudam devagar, e o alcance (u) da dobra. */
 const PASSO = 4;
@@ -111,7 +114,9 @@ export function coberturaDoChao(
     return saida;
   }
   const u = subidaDaVegetacao(altura), s = sal(S_MANCHA, semente);
-  const largo = ruidoValor(x / 21, z / 21, s), medio = ruidoValor(x / 7.3, z / 7.3, s + 1), fino = ruidoValor(x / 2.4, z / 2.4, s + 2);
+  // As manchas são lidas num plano girado e torto pelo ruído fino: alinhado aos eixos, o gramado sairia com canto reto.
+  const fino = ruidoValor(x / 2.4, z / 2.4, s + 2), gx = GIRA_C * x - GIRA_S * z + TORCE * (fino - 0.5), gz = GIRA_S * x + GIRA_C * z - TORCE * (fino - 0.5);
+  const largo = ruidoValor(gx / 21, gz / 21, s), medio = ruidoValor(gz / 7.3, gx / 7.3, s + 1);
   const lugar = smoothstep(0.2, 0.8, 0.42 * largo + 0.34 * medio + 0.24 * fino);
   const falta = FALTA[0] + (FALTA[1] - FALTA[0]) * u ** FALTA_CURVA - abrigo(x, z, semente) * smoothstep(0, 0.12, u);
   const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
