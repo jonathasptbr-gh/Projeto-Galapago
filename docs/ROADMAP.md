@@ -4,8 +4,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento:** RT2 (B85); MA2; RT5; RT7; RT9; CB6 (sobras: B66, B81, B83 e bichos); revisão geral do dia (só leitura). **Prontos, na fila de publicação:** CB5; RT3; RT4.
-- **Aprovados, conforme vagar:** a MA3, depois da MA2; o RT6, depois do RT3 e do RT4. As 13 decisões da caça (D1 a D13): aprovadas como recomendadas.
+- **Em andamento:** RT2 (B85); MA2; RT5; RT7; RT9; CB6 (sobras: B66, B81, B83 e bichos); revisão geral do dia (só leitura). **Publicando:** RT3 e RT4.
+- **Aprovados, conforme vagar:** o RT6, na próxima vaga; a MA3, depois da MA2. As 13 decisões da caça (D1 a D13): aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Sessão parada só esperando a fila de publicação não conta (operador, 2026-12-22). Nunca duas nos mesmos arquivos.
 
@@ -18,6 +18,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 5. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 6. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`.
 7. **ACERTOS DA ÁGUA:** (CB5) cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
+8. **Botões do RT2 a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
 
 ## Bugs
 

@@ -52,5 +52,5 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS10 | RT7 | grama sob a poça: a grama não lê a água, e a poça no gramado some sob as lâminas; deitar ou encurtar a grama ali custa uma leitura por tufo | água, grama |
 | DS11 | RT7 | margem do rio que segue o chão: a água recua onde a borda sobe e entra onde baixa; hoje a largura ondula só por ruído | água |
 | DS12 | RT8 | umidade mais esticada, para andar no eixo x trocar de bioma mais depressa | mundo |
-| DS13 | RT4 | espécies novas de sub-bosque, além das que existem (adiado no FL1) | flora |
+| DS13 | 21 | espécies novas de sub-bosque, além das que existem (adiado no FL1) | flora |
 | DS14 | 22 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
