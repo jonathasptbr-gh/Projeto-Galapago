@@ -23,6 +23,7 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { PARADAS_DA_SERRA, lugarDaSerra } from '../src/sim/mapa/lugares_serra';
 import { ABRIGO_DE_PEDRA, abrigoDePlantasEm, plantasDeAbrigo } from '../src/sim/mapa/mancha_contato';
 import { CASTELO, castelosNaArea, pedrasDaSerra, sobPedra } from '../src/sim/mapa/pedras_serra';
+import { gerarRegiao } from '../src/sim/mapa/regiao';
 import { distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
 import { RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
@@ -97,6 +98,35 @@ describe('LC2: a cobertura', () => {
       expect(gramaNaSerra(x, z, s, chao, c)).toBe(1);
     }
     expect(fora).toBeGreaterThan(1000);
+  });
+
+  it.each(SEMENTES)('semente %i: a ilha pequena de serra no meio da mata ou do campo não fica nua: grama quase inteira e árvore', (s) => {
+    const R = 260, n = 2 * R, r = gerarRegiao(-R, -R, n, n, s), visto = new Uint8Array(n * n), c = serraVazia(), chao = chaoDe(s), grama: number[] = [], arvore: number[] = [];
+    for (let q0 = 0; q0 < n * n; q0++) {
+      if (visto[q0] || r.celulas[Math.floor(q0 / n)][q0 % n] !== '^') continue;
+      const ilha: number[] = [], fila = [q0];
+      visto[q0] = 1;
+      while (fila.length) {
+        const q = fila.pop()!, i = q % n, k = (q - i) / n;
+        ilha.push(q);
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const u = i + a, v = k + b, w = v * n + u;
+          if (u >= 0 && v >= 0 && u < n && v < n && !visto[w] && r.celulas[v][u] === '^') { visto[w] = 1; fila.push(w); }
+        }
+      }
+      // Até ~25 u de lado; a que o recorte cortou não conta.
+      if (ilha.length > 500 || ilha.some((q) => q % n === 0 || q % n === n - 1 || q < n || q >= n * (n - 1))) continue;
+      for (const q of ilha) {
+        const x = q % n - R + 0.5, z = Math.floor(q / n) - R + 0.5;
+        grama.push(gramaNaSerra(x, z, s, chao, c));
+        arvore.push(arvoreNaSerra(0.02, x, z, s));
+      }
+    }
+    const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
+    expect(grama.length).toBeGreaterThan(50);
+    expect(media(grama)).toBeGreaterThan(0.8);
+    expect(grama.filter((g) => g < 0.1).length / grama.length).toBeLessThan(0.12);
+    expect(media(arvore)).toBeGreaterThan(0.03);
   });
 
   it('as árvores da serra pendem para sotavento, todas para o mesmo lado', () => {

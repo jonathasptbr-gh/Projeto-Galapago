@@ -79,11 +79,17 @@ export function serraEm(x: number, z: number, semente: number): number {
   return serra > 0 ? serra * (1 - pesoDaMontanha(x, z, semente)) : 0;
 }
 
-/** Os nós da grade do lugar: exposição e umidade intercaladas. */
-const nos = new Map<number, readonly [number, number]>();
+/** Raio (em nós da grade) em que se olha quanta serra há em volta, e a média em que a serra é uma ilha pequena no meio do vizinho e em que já é serra larga. */
+const EM_VOLTA = 5;
+const LARGA: readonly [number, number] = [0.22, 0.48];
+/** Quanto da exposição sobra na ilha: sem morro em volta, o vento não a varre. */
+const NA_ILHA = 0.25;
+
+/** Os nós da grade do lugar: exposição, umidade e o quanto (0..1) a serra é larga ali. */
+const nos = new Map<number, readonly [number, number, number]>();
 let mundoDosNos = Number.NaN;
 
-function lugarNoNo(i: number, k: number, semente: number): readonly [number, number] {
+function lugarNoNo(i: number, k: number, semente: number): readonly [number, number, number] {
   const mundo = chaveDoMundo(semente);
   if (mundo !== mundoDosNos || nos.size > 60_000) {
     nos.clear();
@@ -99,7 +105,10 @@ function lugarNoNo(i: number, k: number, semente: number): readonly [number, num
     const alta = smoothstep(ALTA[0], ALTA[1], meio);
     const molha = 1 - smoothstep(MOLHA[0], MOLHA[1], distanciaDaAguaDoRelevo(x, z, MOLHA[1], semente));
     const exposto = clamp01(0.24 + 0.46 * alta - 0.38 * dobra + 0.22 * Math.max(-1, Math.min(1, sobe / BARLAVENTO)) - 0.4 * molha);
-    nos.set(chave, v = [exposto, clamp01(Math.max(molha, 0.85 * dobra))]);
+    let volta = 0;
+    for (const [a, b] of [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]]) volta += serraNoNo(i + Math.round(a * EM_VOLTA), k + Math.round(b * EM_VOLTA), semente) / 8;
+    const larga = smoothstep(LARGA[0], LARGA[1], volta);
+    nos.set(chave, v = [exposto * (NA_ILHA + (1 - NA_ILHA) * larga), clamp01(Math.max(molha, 0.85 * dobra)), larga]);
   }
   return v;
 }
@@ -127,6 +136,7 @@ function entreNos(no: (i: number, k: number, semente: number) => number, x: numb
 }
 const expostoNoNo = (i: number, k: number, semente: number): number => lugarNoNo(i, k, semente)[0];
 const umidoNoNo = (i: number, k: number, semente: number): number => lugarNoNo(i, k, semente)[1];
+const largaNoNo = (i: number, k: number, semente: number): number => lugarNoNo(i, k, semente)[2];
 /** 0..1: quanto o lugar é exposto, e quanto é úmido. */
 export const expostoEm = (x: number, z: number, semente: number): number => entreNos(expostoNoNo, x, z, semente);
 export const umidoEm = (x: number, z: number, semente: number): number => entreNos(umidoNoNo, x, z, semente);
@@ -249,7 +259,8 @@ export function arvoreNaSerra(doBioma: number, x: number, z: number, semente: nu
   const s = sal(S_MANCHA + 11, semente);
   const miolo = smoothstep(0.42, 0.66, 0.7 * ruidoValor(x / BOSQUETE_LADO, z / BOSQUETE_LADO, s) + 0.3 * ruidoValor(x / 5, z / 5, s + 1));
   // Junto da mata e do campo a serra ainda tem árvore; daí para cima, só no abrigo.
-  const lugar = Math.max(0.75 * (1 - smoothstep(0.55, 0.98, serra)), umidoEm(x, z, semente)) * (1 - smoothstep(0.35, 0.65, expostoEm(x, z, semente)));
+  // Na ilha pequena, a mata sobe por cima dela.
+  const lugar = Math.max(0.75 * (1 - smoothstep(0.55, 0.98, serra)), umidoEm(x, z, semente), 1 - entreNos(largaNoNo, x, z, semente)) * (1 - smoothstep(0.35, 0.65, expostoEm(x, z, semente)));
   return Math.max(doBioma, smoothstep(0.3, 0.5, serra) * BOSQUETE * miolo * lugar);
 }
 
