@@ -213,13 +213,16 @@ describe('GerenciadorJanela', () => {
     expect(noOutroCanto.deslocamento).toEqual([0, 0]);
   });
 
-  it('atualizar para no limite de 8 passos por eixo', () => {
+  it('DO1: atualizar com o corpo longe vai direto à janela dele, por qualquer distância', () => {
     const gerente = new GerenciadorJanela(0, 0);
 
     expect(gerente.atualizar(-1000, -1000)).toBe(true);
 
-    expect(gerente.deslocamento).toEqual([-8 * TAMANHO_CHUNK, -8 * TAMANHO_CHUNK]);
-    expect(gerente.origem).toEqual([-8 * TAMANHO_CHUNK, -8 * TAMANHO_CHUNK]);
+    expect(gerente.deslocamento).toEqual([-64 * TAMANHO_CHUNK, -64 * TAMANHO_CHUNK]);
+    expect(gerente.origem).toEqual([-64 * TAMANHO_CHUNK, -64 * TAMANHO_CHUNK]);
+    const [ox] = gerente.origem;
+    expect(-1000 - ox).toBeGreaterThanOrEqual(16); // com a margem
+    expect(gerente.atualizar(-1000 - ox, -1000 - ox)).toBe(false);
   });
 
   it('recusa origem fora da grade de chunks', () => {

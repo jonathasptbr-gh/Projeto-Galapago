@@ -1995,6 +1995,21 @@ export function instalarBacias(semente: number, bacias: readonly Bacia[]): numbe
   return n;
 }
 
+/**
+ * DO1: as bacias que `baciasNaArea` pode pedir para pontos do retângulo já
+ * estão na memória desta thread? Só olha (nada é descrito): quem lê a água na
+ * thread principal espera as do Worker em vez de as traçar no quadro.
+ */
+export function baciasProntas(x0: number, z0: number, x1: number, z1: number, semente: number): boolean {
+  const cache = caches.get(chaveDoMundo(semente));
+  if (!cache) return false;
+  const cx1 = Math.floor(x1 / PASSO_BACIA) + 1, cz1 = Math.floor(z1 / PASSO_BACIA) + 1;
+  for (let gz = Math.floor(z0 / PASSO_BACIA) - 1; gz <= cz1; gz++) {
+    for (let gx = Math.floor(x0 / PASSO_BACIA) - 1; gx <= cx1; gx++) if (!cache.has(chaveInteira(gx, gz))) return false;
+  }
+  return true;
+}
+
 interface PontoRio {
   distancia: number;
   /** 0 na nascente, 1 no lago. */

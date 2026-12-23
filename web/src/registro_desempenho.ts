@@ -853,7 +853,8 @@ export class RegistroDesempenho {
     this.ultimaTroca = tMs;
     this.trocas++;
     const espera = typeof registro.espera === 'number' ? registro.espera : 0;
-    if (espera > 0) {
+    // DO1: a espera do salto (TELEPORTE) é atrás da tela, não na borda.
+    if (espera > 0 && registro.salto !== true) {
       this.esperasBorda++;
       this.esperaMaxMs = Math.max(this.esperaMaxMs, espera);
     }
