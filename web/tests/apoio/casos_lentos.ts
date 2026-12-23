@@ -11,7 +11,11 @@ export function casosLentos(casos: Iterable<{ nome: string; ms: number; limiteMs
 
 /** Imprime os casos lentos no fim da suíte; no CI, também como aviso na página do run. */
 export class AvisoDeCasosLentos implements Reporter {
-  constructor(private readonly limiteMs: number) {}
+  private readonly limiteMs: number;
+
+  constructor(limiteMs: number) {
+    this.limiteMs = limiteMs;
+  }
 
   onTestRunEnd(modulos: readonly TestModule[]): void {
     const lentos = casosLentos(modulos.flatMap((m) => [...m.children.allTests()].map((t) => ({

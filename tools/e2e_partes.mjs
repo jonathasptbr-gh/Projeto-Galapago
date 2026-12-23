@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Reparte os e2e entre os jobs do CI pelo tempo de cada teste.
+// Reparte os e2e (e a suíte do Vitest, por web/tests/apoio/partes.ts) entre os jobs do CI pelo tempo de cada um.
 //   node tools/e2e_partes.mjs 3/7             a lista da parte 3 de 7 (para `playwright test --test-list`)
-//   node tools/e2e_partes.mjs --medir <run>…  regrava web/e2e/tempos.json com a média desses runs do CI
+//   node tools/e2e_partes.mjs --medir <run>…  regrava os dois tempos.json com a média desses runs do CI
 // Teste novo entra sozinho: sem tempo medido, conta TEMPO_NOVO e vai para a parte mais leve.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -9,8 +9,12 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const TEMPOS = fileURLToPath(new URL('../web/e2e/tempos.json', import.meta.url));
+const TEMPOS_SUITE = fileURLToPath(new URL('../web/tests/tempos.json', import.meta.url));
 /** Segundos de quem ainda não foi medido: como o de um teste que desenha de verdade. */
 export const TEMPO_NOVO = 120;
+/** Arquivo da suíte abaixo disto (segundos) fica fora do tempos.json e conta como `ARQUIVO_LEVE`. */
+const ARQUIVO_PESADO = 10;
+export const ARQUIVO_LEVE = 3;
 
 /** `[chromium] › e2e/x.spec.mjs:5:1 › título` → `[chromium] › x.spec.mjs › título`: a linha do arquivo muda à toa. */
 const semLinha = (s) => s.trim().replace(/^(\[\w+\] › )(?:e2e\/)?([^:›]+):\d+:\d+/, '$1$2');
@@ -21,8 +25,8 @@ export function lerLista(saida) {
 }
 
 /** O mais demorado primeiro, sempre para a parte mais leve. O resultado não depende da ordem de `testes`. */
-export function repartir(testes, tempos, n) {
-  const peso = (t) => tempos[t] ?? TEMPO_NOVO;
+export function repartir(testes, tempos, n, novo = TEMPO_NOVO) {
+  const peso = (t) => tempos[t] ?? novo;
   const partes = Array.from({ length: n }, () => ({ s: 0, testes: [] }));
   for (const t of [...testes].sort((a, b) => peso(b) - peso(a) || (a < b ? -1 : 1))) {
     const leve = partes.reduce((m, p) => (p.s < m.s ? p : m));
@@ -38,17 +42,34 @@ export function lerTempos(log) {
     .map(([, t, v, u]) => [semLinha(t), v * { ms: 0.001, s: 1, m: 60 }[u]]);
 }
 
+/** Os tempos por arquivo no log de um job da suíte: `✓ tests/x.test.ts (3 tests) 1234ms`. */
+export function lerTemposSuite(log) {
+  return [...log.replace(/\x1b\[[0-9;]*m/g, '').matchAll(/✓ +tests\/(\S+\.test\.ts) .*?(\d+)ms\s*$/gm)].map(([, f, ms]) => [f, ms / 1000]);
+}
+
+/** A média de cada nome, em segundos inteiros e em ordem alfabética. */
+export function medias(pares, minimo = 0) {
+  const vistos = {};
+  for (const [t, s] of pares) (vistos[t] ??= []).push(s);
+  return Object.fromEntries(Object.keys(vistos).sort()
+    .map((t) => [t, Math.round(vistos[t].reduce((a, b) => a + b) / vistos[t].length)]).filter(([, s]) => s >= minimo));
+}
+
 function medir(runs) {
   const gh = (caminho, ...resto) => execFileSync('gh', ['api', `repos/{owner}/{repo}/actions/${caminho}`, ...resto], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 1 << 28 });
-  const vistos = {};
+  const e2e = [], suite = [];
   for (const run of runs) {
-    const jobs = gh(`runs/${run}/jobs?per_page=100`, '--jq', '.jobs[]|select(.name|startswith("e2e"))|.id').split('\n').filter(Boolean);
-    for (const job of jobs) for (const [t, s] of lerTempos(gh(`jobs/${job}/logs`))) (vistos[t] ??= []).push(s);
+    for (const linha of gh(`runs/${run}/jobs?per_page=100`, '--jq', '.jobs[]|[.id,.name]|@tsv').split('\n').filter(Boolean)) {
+      const [job, nome] = linha.split('\t');
+      if (nome.startsWith('e2e')) e2e.push(...lerTempos(gh(`jobs/${job}/logs`)));
+      if (nome.startsWith('testes')) suite.push(...lerTemposSuite(gh(`jobs/${job}/logs`)));
+    }
   }
-  const medias = Object.keys(vistos).sort().map((t) => [t, Math.round(vistos[t].reduce((a, b) => a + b) / vistos[t].length)]);
-  if (!medias.length) throw new Error('nenhum tempo de e2e nesses runs');
-  writeFileSync(TEMPOS, `${JSON.stringify(Object.fromEntries(medias), null, 2)}\n`);
-  console.log(`${medias.length} testes em web/e2e/tempos.json`);
+  if (!e2e.length || !suite.length) throw new Error('esses runs não têm os tempos dos e2e e da suíte');
+  for (const [arquivo, tempos] of [[TEMPOS, medias(e2e)], [TEMPOS_SUITE, medias(suite, ARQUIVO_PESADO)]]) {
+    writeFileSync(arquivo, `${JSON.stringify(tempos, null, 2)}\n`);
+    console.log(`${Object.keys(tempos).length} tempos em ${arquivo}`);
+  }
 }
 
 function principal(args) {

@@ -86,7 +86,8 @@ jobs:
         continue-on-error: true
         run: tools/bench.sh
 
-  # A suíte do Vitest em pedaços iguais em arquivos: arquivo novo se reparte sozinho.
+  # A suíte do Vitest em pedaços de mesmo tempo (web/tests/apoio/partes.ts): arquivo
+  # novo se reparte sozinho.
   testes:
     needs: mudancas
     if: needs.mudancas.outputs.so_docs != 'true'

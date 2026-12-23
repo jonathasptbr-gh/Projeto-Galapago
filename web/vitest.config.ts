@@ -1,6 +1,7 @@
 import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
-import { AvisoDeCasosLentos } from './tests/apoio/casos_lentos';
+import { AvisoDeCasosLentos } from './tests/apoio/casos_lentos.ts';
+import { PartesPorTempo } from './tests/apoio/partes.ts';
 
 const LIMITE_MS = 20_000;
 
@@ -17,6 +18,8 @@ export default defineConfig({
     maxWorkers: availableParallelism(),
     // Caso que termina sem conferir nada reprova: teste vazio passa sempre.
     expect: { requireAssertions: true },
+    // O CI divide a suíte (`--shard`) pelo tempo de cada arquivo; os longos correm primeiro.
+    sequence: { sequencer: PartesPorTempo },
     // Limite por caso. Caso que passa de ~10 s sozinho se divide ou
     // reaproveita a janela gerada (guia web, "Testes lentos"); subir o
     // limite não é a correção.

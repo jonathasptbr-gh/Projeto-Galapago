@@ -149,13 +149,15 @@ test('--desfaz: o teste que fica vermelho sem a correção prova; o que passa co
 });
 
 test('a configuração do Vitest reprova teste que não confere nada', () => {
-  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'vazio-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'vazio-'));
+  const raiz = path.join(base, 'web');
   try {
     fs.mkdirSync(path.join(raiz, 'tests/apoio'), { recursive: true });
-    for (const f of ['vitest.config.ts', 'tests/ceder_laco.ts', 'tests/apoio/casos_lentos.ts', 'package.json']) fs.copyFileSync(path.join(RAIZ, 'web', f), path.join(raiz, f));
+    fs.symlinkSync(path.join(RAIZ, 'tools'), path.join(base, 'tools'));
+    for (const f of ['vitest.config.ts', 'tests/ceder_laco.ts', 'tests/apoio/casos_lentos.ts', 'tests/apoio/partes.ts', 'tests/tempos.json', 'package.json']) fs.copyFileSync(path.join(RAIZ, 'web', f), path.join(raiz, f));
     fs.symlinkSync(path.join(RAIZ, 'web/node_modules'), path.join(raiz, 'node_modules'));
     fs.writeFileSync(path.join(raiz, 'tests/a.test.ts'), "import { expect, it } from 'vitest';\nit('confere', () => { expect(1).toBe(1); });\nit('vazio', () => { for (const x of [] as number[]) expect(x).toBe(1); });\n");
     spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--no-cache', '--reporter', 'json', '--outputFile', 'saida.json'], { cwd: raiz });
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(raiz, 'saida.json'), 'utf8')).testResults[0].assertionResults.map(a => [a.title, a.status]), [['confere', 'passed'], ['vazio', 'failed']]);
-  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });

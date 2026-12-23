@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { TEMPO_NOVO, lerLista, lerTempos, repartir } from './e2e_partes.mjs';
+import { fileURLToPath } from 'node:url';
+import { TEMPO_NOVO, lerLista, lerTempos, lerTemposSuite, medias, repartir } from './e2e_partes.mjs';
 
 const T = (nome) => `[chromium] › ${nome}`;
 
@@ -39,4 +41,19 @@ test('a lista e o log do Playwright dão o mesmo nome, sem a linha do arquivo', 
     '2026-12-22T22:12:19.84Z   ✘   3 [chromium] › e2e/z.spec.mjs:9:1 › caiu (6.7m)',
   ].join('\n');
   assert.deepEqual(lerTempos(log), [[nome, 15.5], [T('y.spec.mjs › longo'), 402]]);
+});
+
+test('o log da suíte dá o tempo por arquivo, e a média guarda só os pesados', () => {
+  const log = '2026-12-23T00:19:26Z  \x1b[32m✓\x1b[39m tests/a.test.ts \x1b[2m(\x1b[22m3 tests\x1b[2m)\x1b[22m\x1b[33m 80176\x1b[2mms\x1b[22m\x1b[39m\n2026-12-23T00:19:27Z  ✓ tests/b.test.ts (1 test) 900ms\n';
+  assert.deepEqual(lerTemposSuite(log), [['a.test.ts', 80.176], ['b.test.ts', 0.9]]);
+  assert.deepEqual(medias([...lerTemposSuite(log), ['a.test.ts', 60]], 10), { 'a.test.ts': 70 });
+});
+
+test('a ferramenta recusa parte que não existe ', () => {
+  const roda = (arg) => spawnSync(process.execPath, [fileURLToPath(new URL('e2e_partes.mjs', import.meta.url)), arg], { encoding: 'utf8' });
+  for (const arg of ['0/7', '8/7', 'x']) {
+    const r = roda(arg);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /uso:/);
+  }
 });
