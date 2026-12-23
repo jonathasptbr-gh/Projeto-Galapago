@@ -251,7 +251,7 @@ describe('MA3b: chão de pedras', () => {
     expect(margem).toBeGreaterThan(0.5);
   });
 
-  it('empurra-se pedra no chão de pedra e no seixo; no gramado, fora da montanha, com o botão ou a MONTANHA desligada, não', () => {
+  it('empurra-se pedra no chão de pedra e no seixo; no gramado, fora da montanha ou com ela desligada, não', () => {
     const chao = (a: number, b: number): number => alturaJogoEm(a, b, 42), m = primeiraMontanha(42), { cx, cz } = lotes.get(42)![0];
     let pedra = 0, grama = 1;
     for (let a = 0; a < 6.28; a += 0.1) for (let d = 0; d < 200; d += 4) {

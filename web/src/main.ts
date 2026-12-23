@@ -259,6 +259,7 @@ import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_sa
 import { posicaoNaJanela, type VidaSalva } from './sim/salvar_vida';
 import { chaoFirmePerto } from './sim/chao_firme';
 import { noPeDaFormacao } from './sim/mapa/formacoes_montanha';
+import { dentroDeRochedo } from './sim/mapa/pedras_montanha';
 import { criarTomDaBarra } from './barra_tom';
 import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
 import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
@@ -324,7 +325,7 @@ const respingosAgua = new RespingosAguaView(scene);
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva (botão VENTO VISÍVEL). */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
-/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (só com a MONTANHA). */
+/** MA3b: o cascalho que a pata joga para trás e o do deslizamento. */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
@@ -1368,7 +1369,7 @@ function pedrasAltasPerto(pos: { x: number; y: number }): PedraAlta[] {
   return out.concat(altasDaMontanha.pedras);
 }
 const pitchOclusao = new PitchSemOclusaoMemo();
-/** MA4: o lobo por cima do relevo que o tapa (só com a MONTANHA). */
+/** MA4: o lobo por cima do relevo que o tapa. */
 let silhueta: SilhuetaDoLobo | null = null;
 const focoOclusao = { x: 0, y: 0, z: 0 };
 /** As opções do raio pela distância da câmera; o mesmo objeto enquanto ela não muda (a memória do raio o compara). */
@@ -5440,7 +5441,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
     // Guardada em outro chão (gerador antigo), o ponto pode ter virado parede: ela volta no firme mais perto.
     corpo.pos = salva.gerador === VERSAO_GERADOR ? ali : chaoFirmePerto(mundo, ali, {
       agua: (p) => !!aguaFixaEm(ox + p.x / PX, oz + p.y / PX, semente),
-      tapado: (p) => noPeDaFormacao(ox + p.x / PX, oz + p.y / PX, semente),
+      tapado: (p) => noPeDaFormacao(ox + p.x / PX, oz + p.y / PX, semente) || dentroDeRochedo(ox + p.x / PX, oz + p.y / PX, semente, (x, z) => alturaChaoEm({ x, z })),
     }, mapaJanela.largura, mapaJanela.altura) ?? corpo.pos;
     if (Math.hypot(salva.olharX, salva.olharZ) > 0.01) corpo.olhar = v2(salva.olharX, salva.olharZ);
   }

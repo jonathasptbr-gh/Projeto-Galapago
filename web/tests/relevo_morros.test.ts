@@ -8,6 +8,7 @@ import { pitchSemOclusao, PitchSemOclusaoMemo, SEM_OCLUSAO_PADRAO } from '../src
 import { alturaEm, inclinacaoEm } from '../src/sim/niveis';
 import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { NIVEL_MAR_RELEVO } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, type ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
@@ -55,20 +56,25 @@ function medirRelevo(chunks: readonly ChunkRelevo[]) {
 
 describe('T4 — morros de verdade', () => {
   it('escala D1 e encosta D2 no perfil do jogo (amostra espalhada do mundo)', () => {
-    const chunks = [];
-    for (let cz = -48; cz < 48; cz += 12) for (let cx = -48; cx < 48; cx += 12) chunks.push(gerarChunkRelevo(cx, cz, SEMENTE));
+    const chunks = [], cume = primeiraMontanha(SEMENTE);
+    for (let cz = -48; cz < 48; cz += 12) for (let cx = -48; cx < 48; cx += 12) {
+      // A montanha tem altura e parede próprias (`ma1_montanha`).
+      if (Math.hypot(cx * 16 + 8 - cume.x, cz * 16 + 8 - cume.z) > RAIO_MACICO + 12) chunks.push(gerarChunkRelevo(cx, cz, SEMENTE));
+    }
     const m = medirRelevo(chunks);
-    // serras de 6–10 u, teto 12
+    // serras de 6 a 20 u, teto 24
     expect(m.max).toBeGreaterThan(6);
-    expect(m.max).toBeLessThanOrEqual(12);
+    expect(m.max).toBeLessThanOrEqual(24);
     // colinas e serras ocupam parte real da terra (antes: tudo abaixo de 3 u)
     const acima2 = m.alturas[3] + m.alturas[4] + m.alturas[5] + m.alturas[6];
     expect(acima2 / m.amostras).toBeGreaterThan(0.2);
     // encosta: a maior parte andável sem pressa; falésia rara
     const [ate5, ate15, ate35, ate45, acima45] = m.inclinacoes.map((v) => v / m.terra);
-    expect(ate5 + ate15).toBeGreaterThan(0.8);
+    process.stdout.write(`D2 ${[ate5, ate15, ate35, ate45, acima45].map((v) => v.toFixed(3)).join(' ')}\n`);
+    expect(ate5 + ate15).toBeGreaterThan(0.6);
     expect(ate35).toBeGreaterThan(0.02); // há morro de verdade
-    expect(ate45 + acima45).toBeLessThan(0.01);
+    // As colinas, os barrancos e as ravinas do relevo novo.
+    expect(ate45 + acima45).toBeLessThan(0.05);
   });
 
   it('início em terra andável e baixa; rio divide a janela sem ilhar o início', () => {

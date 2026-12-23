@@ -1779,7 +1779,7 @@ export function criarSistemaGrama(
   // AC5: mediump no fragmento, por último na cadeia (o texto de todos os patches já está lá).
   for (const m of [matCartao, matGrama, matFlor, matBeira]) comMediumpNoFragmento(m, MEDIUMP_GRAMA);
 
-  // MA3b: só nasce com o primeiro lote que tem pedra (sem a MONTANHA, nunca).
+  // MA3b: só nasce com o primeiro lote que tem pedra.
   let sistemaPedras: SistemaPedras | null = null;
   const pedrasDaCena = (): SistemaPedras => (sistemaPedras ??= criarSistemaPedras(uniforms, nuvens));
   // R32: as folhas no chão leem os mesmos uniforms.

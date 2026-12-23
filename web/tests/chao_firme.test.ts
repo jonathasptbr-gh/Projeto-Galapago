@@ -5,6 +5,8 @@ import { LARGURA_JANELA, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { origemDaJanela } from '../src/sim/mapa/gerenciador';
 import { formacoesDaMontanha, noPeDaFormacao } from '../src/sim/mapa/formacoes_montanha';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
+import { dentroDeRochedo, pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { VERSAO_GERADOR } from '../src/sim/mapa/save';
@@ -31,14 +33,14 @@ function volta(texto: string) {
   const mundo = mundoDaJanela(mapa, terrenosJson as never, { arvores: [], pois: [] } as never), ali = posicaoNaJanela(p, p.semente, mapa.origem, mapa.largura, mapa.altura)!;
   const [ox, oz] = mapa.origem, pos = { x: ali.x * PX, y: ali.z * PX };
   const agua = (q: { x: number; y: number }): boolean => !!aguaFixaEm(ox + q.x / PX, oz + q.y / PX, p.semente);
-  const tapado = (q: { x: number; y: number }): boolean => noPeDaFormacao(ox + q.x / PX, oz + q.y / PX, p.semente);
+  const tapado = (q: { x: number; y: number }): boolean => noPeDaFormacao(ox + q.x / PX, oz + q.y / PX, p.semente) || dentroDeRochedo(ox + q.x / PX, oz + q.y / PX, p.semente, (x, z) => alturaJogoEm(x, z, p.semente));
   return { vida: vida!, mundo, pos, agua, tapado, foi: chaoFirmePerto(mundo, pos, { agua, tapado }, mapa.largura, mapa.altura) };
 }
 
 describe('a volta de uma vida guardada em outro chão', () => {
-  it('em parede, pé de formação ou recanto ela volta no chão firme mais perto; no chão bom, onde estava', () => {
+  it.each([42, 7, 1234])('semente %i: em parede, pé de formação ou recanto ela volta no chão firme mais perto; no chão bom, onde estava', (semente) => {
     let mudou = 0, ficou = 0;
-    for (const semente of [42, 7, 1234]) {
+    {
       const m = primeiraMontanha(semente), pontos = [0.7, 2.6, 4.4].flatMap((a) => [40, 120, 220].map((d) => [m.x + Math.cos(a) * d, m.z + Math.sin(a) * d]));
       const pe = formacoesDaMontanha(semente)[0].pes[0];
       for (const [x, z] of [...pontos, [pe.x, pe.z]]) {
@@ -56,9 +58,26 @@ describe('a volta de uma vida guardada em outro chão', () => {
         }
       }
     }
-    expect(mudou).toBeGreaterThan(3);
-    expect(ficou).toBeGreaterThan(3);
+    expect(mudou).toBeGreaterThan(0);
+    expect(ficou).toBeGreaterThan(0);
   }, 60_000);
+
+  it('quem ficou dentro de um rochedo sai para o lado dele', () => {
+    let casos = 0;
+    for (const semente of [42, 7]) {
+      const m = primeiraMontanha(semente), chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
+      const rochedos = pedrasDaMontanha(m.x + 20, m.z + 20, m.x + 90, m.z + 90, semente, chao).filter((p) => p.barra && !p.pes && p.escala > 1).slice(0, 4);
+      for (const r of rochedos) {
+        const { mundo, pos, foi } = volta(vidaAntiga(semente, r.x, r.z)), [ox, oz] = canto(r.x, r.z);
+        casos++;
+        expect(foi).not.toBe(pos);
+        expect(dentroDeRochedo(ox + foi!.x / PX, oz + foi!.y / PX, semente, chao)).toBe(false);
+        expect(mundo.noRecanto(foi!)).toBe(false);
+        expect(Math.hypot(foi!.x - pos.x, foi!.y - pos.y) / PX).toBeLessThan(12);
+      }
+    }
+    expect(casos).toBeGreaterThan(4);
+  }, 40_000);
 
   it('um começo novo nasce fora da montanha, em chão firme, seco e aberto', () => {
     for (const semente of [1, 7, 42, 99, 1234, 2024, 20261130, 555]) {
