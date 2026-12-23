@@ -4,6 +4,7 @@ import {
   aguaEm, decorDaMargem, descreverBacia, margemVivaEm, saidaEm, type Rio,
 } from '../src/sim/mapa/hidrografia';
 import { baseJogo } from '../src/sim/mapa/relevo';
+import { naMontanha } from './apoio/na_montanha';
 
 /**
  * R5 — laje de pedra. Onde o rio tem energia na serra (declive forte) e em
@@ -19,7 +20,8 @@ const cache = new Map<number, Rio[]>();
 function rios(s: number): Rio[] {
   let r = cache.get(s);
   if (!r) {
-    r = BACIAS.flatMap(([gx, gz]) => descreverBacia(gx, gz, s, baseJogo).rios);
+    // O rio que toca a montanha segue outra regra (`ma2_rios`, `ma3_margem`).
+    r = BACIAS.flatMap(([gx, gz]) => descreverBacia(gx, gz, s, baseJogo).rios).filter((q) => !naMontanha(q.pontos, s));
     cache.set(s, r);
   }
   return r;

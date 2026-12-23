@@ -1,3 +1,4 @@
+import { naMontanha } from './apoio/na_montanha';
 import { describe, expect, it } from 'vitest';
 import { elevacao } from '../src/sim/mapa/campo';
 import { aguaEm, brejoDePassagem, descreverBacia, gargantaDoRio, type Rio } from '../src/sim/mapa/hidrografia';
@@ -31,7 +32,8 @@ function curvaturas(r: Rio): number[] {
 
 describe('N6 — rio no vale', () => {
   for (const s of SEMENTES) {
-    const todos = rios(s);
+    // O rio da montanha tem perfil próprio (`ma2_rios`).
+    const todos = rios(s).filter((r) => !naMontanha(r.pontos, s));
 
     it(`semente ${s}: o nível nunca sobe, nem na baixada (antes: 19 e 198 pontos subiam)`, () => {
       let pontos = 0;

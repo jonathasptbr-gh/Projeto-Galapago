@@ -51,7 +51,7 @@ function jogo(ligada: boolean, dona = true, luzSolar = 1) {
   if (guardada) vida.restaurarVida(guardada.sobrevivencia);
   const { gravar } = ligarSalvarVida({
     sobrevivencia: vida, relogioS: () => 5, posicao: () => null, urlNova: () => '',
-    soLeitura: false, perdeuPosse: () => false,
+    perdeuPosse: () => false,
   });
   const corpo = new Corpo(acoesJson as unknown as Defs);
   const passar = (s: number): void => { for (let t = 0; t < s; t += 0.1) { vida.quadro(0.1, 'parado'); vida.aplicarCorpo(corpo); } };
@@ -74,8 +74,9 @@ describe('a vida gravada pela versão anterior', () => {
     expect(Object.keys(depois.sobrevivencia)).toEqual(expect.arrayContaining(Object.keys(antes.sobrevivencia)));
   });
 
-  it('as crateras gravadas por ela continuam lidas', () => {
-    expect(lerSaveDaSemente(CRATERAS_ANTIGAS, 42)).toEqual({ relevo: [{ x: 170.5, z: -76.5, raio: 3, altura: -0.8 }], protegido: false });
+  it('as crateras gravadas por ela são de outro chão: descartadas, sem travar a gravação das novas', () => {
+    const lido = lerSaveDaSemente(CRATERAS_ANTIGAS, 42);
+    expect([lido.relevo, lido.protegido, lido.aviso?.[0]]).toEqual([[], false, 'GALAPAGO_SAVE_GERADOR_ANTIGO']);
   });
 });
 

@@ -9,9 +9,7 @@ export const CENAS_MAX = 6;
 const LETRAS_MAX = 64;
 
 /** O que existe no jogo, para conferir os dados. */
-export interface NomesDoJogo { opcoes: readonly string[]; estacoes: readonly string[]; lugares: readonly string[]; climas: readonly string[]; paradas: readonly string[];
-  /** As paradas que só existem com a MONTANHA ligada (a água dela). */
-  paradasDaMontanha: readonly string[] }
+export interface NomesDoJogo { opcoes: readonly string[]; estacoes: readonly string[]; lugares: readonly string[]; climas: readonly string[]; paradas: readonly string[] }
 
 /** Os limites de cada número da cena: mês, dia do mês, hora e altura da vista. */
 const FAIXAS = { mes: [0, 3], dia: [0, 27], hora: [0, 23.99], zoom: [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX] } as const;
@@ -43,7 +41,7 @@ export function errosDaRevisao(cfg: ConfigRevisao, n: NomesDoJogo): string[] {
       const dados = lugares.filter(([v]) => v !== undefined);
       if (dados.length !== 1) erros.push(`${onde}: um lugar só (estacao, lugar ou montanha)`);
       for (const [v, lista] of dados) if (!lista.includes(v!)) erros.push(`${onde}: o lugar ${v} não existe`);
-      if (n.paradasDaMontanha.includes(c.montanha ?? '') && ![...p.opcoes, ...(p.fixas ?? [])].includes('montanha')) erros.push(`${onde}: ${c.montanha} só existe com a opção montanha`);
+
       for (const k of ['mes', 'dia', 'hora', 'zoom'] as const) {
         const v = c[k], [de, ate] = FAIXAS[k];
         if (v !== undefined && !(v >= de && v <= ate)) erros.push(`${onde}: ${k} ${v} fora de ${de} a ${ate}`);

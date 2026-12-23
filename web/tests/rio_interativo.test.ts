@@ -69,9 +69,18 @@ function trechoDeRio(mapa: MapaGerado, trechoSimples = false, aceita?: (x: numbe
   throw new Error('janela sem rio');
 }
 
+/** O canto da janela com um rio largo mais perto do começo do jogo. */
+let comRio: readonly [number, number] | null = null;
 function janela(dx = 0, dz = 0) {
-  const [ox, oz] = origemDoSelo(S);
-  return gerarJanela(ox + dx, oz + dz, S);
+  if (!comRio) {
+    const [ox, oz] = origemDoSelo(S), voltas: [number, number][] = [];
+    for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) voltas.push([i * 48, j * 48]);
+    voltas.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    comRio = voltas.map(([a, b]) => [ox + a, oz + b] as const).find(([x, z]) => {
+      try { return !!trechoDeRio(gerarJanela(x, z, S)); } catch { return false; }
+    }) ?? [ox, oz];
+  }
+  return gerarJanela(comRio[0] + dx, comRio[1] + dz, S);
 }
 
 /**

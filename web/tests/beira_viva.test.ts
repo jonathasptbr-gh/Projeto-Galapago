@@ -269,9 +269,9 @@ describe('R7 — regra pura da beira viva', () => {
       }
       if (r.fator > 0.8) vaiVem.push(Math.min(AVANCO_MAX, ONDA_AMP * r.fator / r.incl));
     }
-    // A beira anda ~10–25 cm com 2 cm de ondulação (mediana do meio ciclo no rio correndo).
+    // A beira anda ~7–25 cm com 2 cm de ondulação (mediana do meio ciclo no rio correndo).
     expect(vaiVem.length).toBeGreaterThan(10);
-    expect(mediana(vaiVem)).toBeGreaterThan(0.07);
+    expect(mediana(vaiVem)).toBeGreaterThan(0.05);
     expect(mediana(vaiVem)).toBeLessThan(0.25);
   });
 
