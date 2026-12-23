@@ -114,7 +114,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto pela urgência. A troca em x e z juntos mira a janela diagonal.
 - **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegadaDaCamera`), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
 - **O que a troca exige:** os dados da janela e os chunks que cruzam a pegada mais `MARGEM_NECESSARIA` células. Os outros terminam depois e entram inteiros na tela.
-- **Montagem:** cada chunk sobe em 10 trabalhos (`NOMES_JOBS`), dentro de `PREFETCH_ORCAMENTO_MS` por quadro. O trabalho seguinte só começa se a média dele cabe no que resta; o primeiro do quadro sempre roda.
+- **Montagem:** cada chunk sobe em 9 trabalhos (`NOMES_JOBS`), dentro de `PREFETCH_ORCAMENTO_MS` por quadro. O trabalho seguinte só começa se a média dele cabe no que resta; o primeiro do quadro sempre roda.
 - **Parado:** só depois de `QUADROS_PARADO` quadros sem passo de física; um quadro solto sem passo não muda o alvo. A janela que deixa de ser alvo ainda fica por um tempo.
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
 - **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde (decisão do operador, por enquanto). Sopro em coordenada de mundo não se rebaseia.

@@ -1,5 +1,5 @@
 /**
- * A ALTURA DO CORPO quando ela troca de apoio: do chão para o tronco-ponte, da
+ * A ALTURA DO CORPO quando ela troca de apoio: do chão para o tronco-ponte ou a pedra da travessia, da
  * lâmina (correndo por cima da água) para o nado. O apoio novo pode estar
  * dezenas de centímetros acima ou abaixo; o corpo vai até ele em vez de
  * aparecer lá. No mesmo apoio a altura é a dele, sem atraso.

@@ -11,7 +11,9 @@
  *   para o animal e desfaz o caminho, e só aquela árvore balança (a mola do
  *   B41, `sim/sopro` `UNIFORME_BATIDA`), sem vento;
  * - **pedra:** círculo com a altura da pedra;
- * - **tronco caído:** cápsula (segmento + raio) com a altura da casca.
+ * - **tronco caído:** cápsula (segmento + raio) com a altura da casca, que na
+ *   recente desce do pé à ponta (`alturaEm`): ela só pula onde é baixo;
+ * - **raízes da caída:** cápsula atravessada no pé do tronco, com a altura delas.
  *
  * A DECISÃO diante de um colisor no caminho é pelo PORTE (`porte` = a escala
  * da fase do E5: bola de pelo 0,5, filhote 0,75, adulto 1), em metros × porte:
@@ -32,15 +34,19 @@
  * `ponte_trecho_m`), o colisor não barra: ela sobe com o pulinho automático,
  * anda centrada no eixo e desce na ponta ou onde o traço sai. Se o traço
  * cruza o tronco, a régua de cima (contorna ou pula). Tronco em terra firme
- * não muda.
+ * não muda. A travessia de pedras (PT1, `sim/travessia`) adere pela mesma regra.
  */
 
 import { type Vec2, type Vec2i, add, distance, dot, length, mul, normalized, sub } from './vec';
 import acoesJson from '../../../dados/acoes.json';
-import { eixoDaCaida } from './caidas';
+import { formaDaCaida } from './arvore_deitada';
+import { RAIZES_CAIDO, TOPOS_RECENTE, eixoDaCaida } from './caidas';
+import { PREFIXO_RECENTE } from './caidos_malha';
+import { PREFIXO_PEDRA } from './pedra_malha';
 import { clamp01 } from './rng';
 
-export type TipoColisor = 'arvore' | 'pedra' | 'tronco';
+/** `travessia` (PT1): não barra nem entra na grade; é a ponte de pedras, de margem a margem (`sim/travessia`). */
+export type TipoColisor = 'arvore' | 'pedra' | 'tronco' | 'raizes' | 'travessia';
 
 /** Um colisor em px locais (a = b: círculo; a ≠ b: cápsula). Altura em m. */
 export interface Colisor {
@@ -49,10 +55,18 @@ export interface Colisor {
   b: Vec2;
   raio: number;
   altura: number;
+  /** Tronco erguido: a altura do topo (m) em pontos iguais de `a` a `b`. */
+  topos?: readonly number[];
+  /** Raízes: o pé (`a`) do tronco delas. */
+  pe?: Vec2;
   /** Árvore: a célula dela na `Mundo` (a cratera tira a árvore e o colisor some junto). */
   celula?: Vec2i;
-  /** B44b: tronco caído sobre água ou vala (a ponte do R6): ela pode subir e andar nele. */
+  /** B44b: tronco caído sobre água ou vala (a ponte do R6), ou a travessia inteira: ela pode subir e andar nele. */
   ponte?: boolean;
+  /** PT1: a pedra é de uma travessia. */
+  passo?: boolean;
+  /** PT1: na travessia, o centro do topo das pedras (px), de `a` a `b`; o `raio` é o do topo. */
+  passos?: Vec2[];
 }
 
 /** Colisor em coordenadas de MUNDO (m, x/z), como o plano da flora o entrega. */
@@ -64,8 +78,14 @@ export interface ColisorMundo {
   bz: number;
   raio: number;
   altura: number;
-  /** B44b: tronco caído sobre água ou vala (`marcarPontes`). */
+  topos?: readonly number[];
+  pe?: { x: number; z: number };
+  /** B44b: tronco caído sobre água ou vala, ou travessia com todas as pedras (`marcarPontes`). */
   ponte?: boolean;
+  passo?: boolean;
+  /** PT1: o centro das pedras da travessia e a altura (u) do topo delas. */
+  passos?: { x: number; z: number }[];
+  topo?: number;
 }
 
 export interface DefsContato {
@@ -179,12 +199,20 @@ export function meiaLargura(c: Colisor, dir: Vec2, pxPorM: number): number {
   return (Math.abs(dot(ab, lado)) * 0.5 + c.raio) / pxPorM;
 }
 
-/** Contorna ou pula? (a régua do cabeçalho). */
-export function decidir(c: Colisor, dir: Vec2, lim: Limites, pxPorM: number): Decisao {
-  if (c.tipo !== 'arvore' && c.altura <= lim.passaPorCima) return 'passa';
+/** A altura (m) do colisor no ponto do eixo mais perto de `p`. Na ponte vale a do topo em que ela anda. */
+export function alturaEm(c: Colisor, p: Vec2): number {
+  if (!c.topos || c.ponte) return c.altura;
+  const u = tNoEixo(p, c) * (c.topos.length - 1), k = Math.min(c.topos.length - 2, Math.floor(u));
+  return c.topos[k] + (c.topos[k + 1] - c.topos[k]) * (u - k);
+}
+
+/** Contorna ou pula? (a régua do cabeçalho), encostando nele em `em`. */
+export function decidir(c: Colisor, dir: Vec2, lim: Limites, pxPorM: number, em: Vec2 = c.a): Decisao {
+  const altura = alturaEm(c, em);
+  if (c.tipo !== 'arvore' && altura <= lim.passaPorCima) return 'passa';
   if (c.tipo === 'arvore') return 'contorna';
   if (meiaLargura(c, dir, pxPorM) <= lim.contorna) return 'contorna';
-  if (c.altura <= lim.sobe) return 'pula';
+  if (altura <= lim.sobe) return 'pula';
   return 'alto';
 }
 
@@ -225,7 +253,7 @@ export function tNoEixo(p: Vec2, c: Colisor): number {
 export function aderePonte(
   c: Colisor, frente: readonly Vec2[], tang: Vec2, d: Required<DefsContato>, pxPorM: number,
 ): boolean {
-  if (!c.ponte || c.tipo !== 'tronco') return false;
+  if (!c.ponte || (c.tipo !== 'tronco' && c.tipo !== 'travessia')) return false;
   const eixo = sub(c.b, c.a);
   if (length(eixo) < 1e-6 || frente.length === 0) return false;
   const dist = d.ponte_dist_m * pxPorM;
@@ -252,11 +280,13 @@ export function aderePonte(
 
 /**
  * B44b: marca `ponte: true` nos troncos caídos que são ponte (a regra do R6,
- * `ponteDeCaidas`, lida por `ehPonte` em pontos do eixo). Devolve uma lista
- * nova; a original não muda.
+ * `ponteDeCaidas`, lida por `ehPonte` em pontos do eixo) e nas travessias (PT1)
+ * com todas as pedras na lista: a cratera tira a pedra, e o chunk dela pode
+ * ainda não ter chegado. Devolve uma lista nova; a original não muda.
  */
 export function marcarPontes(lista: readonly ColisorMundo[], ehPonte: (x: number, z: number) => boolean): ColisorMundo[] {
   return lista.map((c) => {
+    if (c.tipo === 'travessia') return c.passos!.every((p) => lista.some((k) => k.passo && Math.hypot(k.ax - p.x, k.az - p.z) < 0.01)) ? { ...c, ponte: true } : c;
     if (c.tipo !== 'tronco') return c;
     for (const t of [0.3, 0.5, 0.7]) {
       if (ehPonte(c.ax + (c.bx - c.ax) * t, c.az + (c.bz - c.az) * t)) return { ...c, ponte: true };
@@ -347,6 +377,8 @@ export class Colisores {
   private sujo = false;
   /** Sobe a cada `definir`: a lista mudou. */
   versao = 0;
+  /** PT1: as travessias da janela: fora da grade, porque não barram. */
+  travessias: Colisor[] = [];
   constructor(readonly celulaPx: number) {}
 
   tem(grupo: string): boolean {
@@ -354,14 +386,15 @@ export class Colisores {
   }
 
   definir(grupo: string, lista: readonly Colisor[]): void {
-    this.grupos.set(grupo, lista.slice());
+    this.grupos.set(grupo, lista.filter((c) => c.tipo !== 'travessia'));
+    if (grupo === 'flora') this.travessias = lista.filter((c) => c.tipo === 'travessia');
     this.sujo = true;
     this.versao++;
   }
 
   /** O colisor desta lista que é o mesmo objeto do mundo que `c` (tipo e lugar, a menos de 1 px). */
   noLugarDe(c: Colisor): Colisor | null {
-    return this.perto(c.a, c.a, 1).find((k) => k.tipo === c.tipo && distance(k.a, c.a) < 1 && distance(k.b, c.b) < 1) ?? null;
+    return (c.tipo === 'travessia' ? this.travessias : this.perto(c.a, c.a, 1)).find((k) => k.tipo === c.tipo && distance(k.a, c.a) < 1 && distance(k.b, c.b) < 1) ?? null;
   }
 
   lista(): Colisor[] {
@@ -455,7 +488,11 @@ export function colisoresLocais(lista: readonly ColisorMundo[], origem: { x: num
     b: { x: (c.bx - origem.x) * pxPorM, y: (c.bz - origem.y) * pxPorM },
     raio: c.raio * pxPorM,
     altura: c.altura,
+    ...(c.topos ? { topos: c.topos } : {}),
+    ...(c.pe ? { pe: { x: (c.pe.x - origem.x) * pxPorM, y: (c.pe.z - origem.y) * pxPorM } } : {}),
     ...(c.ponte ? { ponte: true } : {}),
+    ...(c.passo ? { passo: true } : {}),
+    ...(c.passos ? { passos: c.passos.map((p) => ({ x: (p.x - origem.x) * pxPorM, y: (p.z - origem.y) * pxPorM })) } : {}),
   }));
 }
 
@@ -499,13 +536,23 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
     } else if (it.tipo === 'rocha') {
       const raio = PEDRA.raio * Math.max(sx, sz);
       if (!(raio > 0.03)) continue;
-      out.push({ tipo: 'pedra', ax: it.x, az: it.z, bx: it.x, bz: it.z, raio, altura: PEDRA.altura * sy });
+      out.push({ tipo: 'pedra', ax: it.x, az: it.z, bx: it.x, bz: it.z, raio, altura: PEDRA.altura * sy, ...(it.malha.startsWith(PREFIXO_PEDRA.passo) ? { passo: true } : {}) });
     } else if (it.tipo === 'tronco_caido') {
       // B44(a): da ponta da raiz à ponta, com o raio médio da malha — a
       // recente (5,4 u, fina) e as antigas. A copa deitada (`copa_caida`)
       // não colide: o corpo atravessa e as folhas abrem (R6).
-      const e = eixoDaCaida(it);
-      out.push({ tipo: 'tronco', ax: it.x, az: it.z, bx: e.x1, bz: e.z1, raio: e.raio, altura: 2 * e.raio });
+      const e = eixoDaCaida(it), forma = formaDaCaida(it.malha), raizes = RAIZES_CAIDO[forma];
+      out.push({
+        tipo: 'tronco', ax: it.x, az: it.z, bx: e.x1, bz: e.z1, raio: e.raio, altura: 2 * e.raio,
+        ...(forma.startsWith(PREFIXO_RECENTE) ? { topos: TOPOS_RECENTE.map((y) => y * sx) } : {}),
+      });
+      if (raizes) {
+        const x = it.x + e.dx * raizes.x * sx, z = it.z + e.dz * raizes.x * sx, m = raizes.meio * sx;
+        out.push({
+          tipo: 'raizes', ax: x - e.dz * m, az: z + e.dx * m, bx: x + e.dz * m, bz: z - e.dx * m,
+          raio: raizes.raio * sx, altura: raizes.altura * sy, pe: { x: it.x, z: it.z },
+        });
+      }
     }
   }
   return out;

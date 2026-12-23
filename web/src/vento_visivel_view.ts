@@ -119,7 +119,7 @@ export class VentoVisivelView {
           vForma = forma;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           // Pixel inteiro (quadrado nítido), do tamanho em metros na ortográfica.
-          gl_PointSize = tamanho > 0.0 ? max(uPiso, floor(tamanho * uAltura * projectionMatrix[1][1] * 0.5 + 0.5)) : 0.0;
+          gl_PointSize = tamanho > 0.0 ? max(uPiso, floor(tamanho * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w + 0.5)) : 0.0;
           vCor = cor;
         }`,
       fragmentShader: `

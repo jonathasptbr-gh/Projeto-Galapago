@@ -22,7 +22,7 @@ export class RespingosAguaView {
         void main() {
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mvPosition;
-          gl_PointSize = max(1.0, forma.x * uAltura * projectionMatrix[1][1] * 0.5);
+          gl_PointSize = max(1.0, forma.x * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w);
           vAlfa = forma.y;
           #include <fog_vertex>
         }`, `

@@ -22,8 +22,6 @@ const LARGURA = 60;
 class Jogo {
   readonly corpo = new Corpo(acoesJson as unknown as Defs);
   readonly eventos: string[] = [];
-  /** Falso: a corrida gasta a estamina; verdadeiro: ela fica cheia. */
-  folego = true;
   private readonly gestos = new Gestos(gestosJson.limiares);
   private readonly mundo: Mundo;
   private ms = 0;
@@ -67,7 +65,6 @@ class Jogo {
     for (let t = 0; t < s - 1e-9; t += DT) {
       this.ms += DT * 1000;
       this.processar(this.gestos.tick(this.ms));
-      if (this.folego) this.corpo.energia = 1;
       this.corpo.passo(DT, this.mundo, []);
       this.eventos.push(...this.corpo.drenarEventos());
       if (this.gestos.desenhando()) this.tracar();
@@ -225,15 +222,15 @@ describe('corrida travada — o que a para', () => {
     expect(j.corpo.emRota()).toBe(true);
   });
 
-  it('a estamina gasta', () => {
+  it('o cansaço, nunca: corre até o fim do caminho', () => {
     const j = travada([], 1300);
-    j.folego = false;
-    j.rodar(1);
-    expect(correndo(j)).toBe(true);
-    j.rodar(2);
-    expect(j.eventos).toContain('sprint:off');
-    expect(correndo(j)).toBe(false);
-    expect(j.corpo.emRota()).toBe(true);
+    let s = 0;
+    for (; j.corpo.emRota() && s < 30; s += DT) {
+      expect(correndo(j)).toBe(true);
+      j.rodar(DT);
+    }
+    expect(s).toBeGreaterThan(2.3); // mais do que a estamina antiga durava
+    expect(s).toBeLessThan(30);
   });
 
   it('segurar de novo sem arrastar, e soltar', () => {

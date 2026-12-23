@@ -7,7 +7,6 @@ import {
   ICONES,
   NECESSIDADES,
   Necessidades,
-  energiaDoSprint,
   fraseDaMorte,
   porteDoLobo,
   sobrevivenciaLigada,
@@ -122,7 +121,6 @@ describe('E1b — trecho zerado: tira vida, anula a regeneração e bloqueia', (
     expect(n.bloqueios()).toMatchObject({ correr: true, pular: true, habilidades: false });
     expect(n.gastar('pulo')).toBe(false);
     expect(n.fatorAndar()).toBe(B.fraco_velocidade);
-    expect(energiaDoSprint(true, n, 1)).toBe(0);
     n.sede = 0.5;
     expect(n.fatorAndar()).toBe(1);
   });

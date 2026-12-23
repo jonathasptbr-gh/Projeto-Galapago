@@ -49,7 +49,6 @@ function subida(s: number): Subida {
       corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos } as never, mundo, []);
       corpo.trote = true;
       for (let t = 0; t < 40 && corpo.emRota(); t += DT) {
-        corpo.energia = 1;
         corpo.passo(DT, mundo, []);
         r.segundos += DT;
         r.degraus += corpo.drenarEventos().filter((e) => e === 'pulo:degrau').length;

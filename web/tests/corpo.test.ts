@@ -1086,23 +1086,19 @@ describe('corpo', () => {
 
   // ---------------------------------------------------------------- v0.11: sprint do segurar
 
-  /** SEGURAR durante um CAMINHO = SPRINT: acelera e gasta energia. */
-  it('sprint durante o caminho gasta energia', () => {
+  /** SEGURAR durante um CAMINHO = SPRINT: acelera, até o soltar. */
+  it('sprint durante o caminho acelera', () => {
     const [m, c] = setup(MAPA);
     c.comandar({ acao: 'mover', pontos: [v2(330, 48)] }, m, []);
     rodar(c, m, 0.3);
     igual(c.comandar({ acao: 'segurar' }, m, []), 'ok: sprint', 'segurar com caminho corre');
     checar(c._sprint, 'sprint ligado');
-    const e0 = c.energia;
     const antes = { ...c.pos };
     rodar(c, m, 0.2);
     const v = distance(c.pos, antes) / 0.2;
     checar(v > 150, 'acelerou');
-    checar(c.energia < e0 - 0.05, 'gastou energia');
     c.comandar({ acao: 'soltar_segurar' }, m, []);
-    const e1 = c.energia;
-    rodar(c, m, 0.3);
-    checar(c.energia > e1, 'recuperou a energia');
+    checar(!c._sprint, 'sprint desligado');
   });
 
   /** v0.11.4: a CAUDA mantém o embalo depois do soltar. */
@@ -1114,7 +1110,6 @@ describe('corpo', () => {
     rodar(c, m, 0.2);
     c.comandar({ acao: 'soltar_segurar' }, m, []);
     const p0 = { ...c.pos };
-    const e0 = c.energia;
     rodar(c, m, 0.1);
     const v = distance(c.pos, p0) / 0.1;
     checar(v > 140, 'ainda acelerado logo após soltar');
@@ -1123,7 +1118,6 @@ describe('corpo', () => {
     rodar(c, m, 0.1);
     const v2med = distance(c.pos, p1) / 0.1;
     checar(v2med < 125, 'voltou à velocidade normal depois da cauda');
-    checar(c.energia > e0, 'a energia não é mais gasta ao soltar');
   });
 
   // ---------------------------------------------------------------- v0.18: rampa de aceleração
@@ -1226,12 +1220,10 @@ describe('corpo', () => {
     igual(c.comandar({ acao: 'segurar' }, m, []), 'ok: sprint', 'segurar cancela a carga e corre');
     checar(!c.carregando(), 'a carga foi cancelada');
     checar(c._sprint, 'sprint ligado');
-    const e0 = c.energia;
     const antes = { ...c.pos };
     rodar(c, m, 0.2);
     const v = distance(c.pos, antes) / 0.2;
     checar(v > 150, 'acelerou');
-    checar(c.energia < e0 - 0.05, 'gastou energia');
     igual(c.comandar({ acao: 'soltar_segurar' }, m, []), 'ok', 'soltar não atira');
     checar(!c.carregando(), 'continua sem carga');
   });
@@ -1640,8 +1632,8 @@ describe('corpo', () => {
 
 // ---------------------------------------------------------------- regra de TERRENO (neve/trilha)
 // A regra é EXTERNA e injetada pelo jogo (`Corpo.terreno`); aqui provamos que
-// o corpo obedece: a neve funda atrasa, a trilha compacta devolve a velocidade
-// normal e o sprint custa mais energia na neve.
+// o corpo obedece: a neve funda atrasa, e a trilha compacta devolve a
+// velocidade normal.
 describe('terreno da criatura', () => {
   /** Traça a MESMA rota reta por `segundos` e devolve a distância andada. */
   function andarCom(terreno: RegraTerreno | null, segundos: number): number {
@@ -1655,7 +1647,7 @@ describe('terreno da criatura', () => {
 
   it('neve funda atrasa a marcha da criatura', () => {
     // 0,65 = 1 − atraso (0,35) da superfície na neve funda sem trilha.
-    const neve: RegraTerreno = { fatorVelocidade: () => 0.65, ganhoEnergia: () => 0 };
+    const neve: RegraTerreno = { fatorVelocidade: () => 0.65 };
     const comNeve = andarCom(neve, 0.6);
     const semNeve = andarCom(null, 0.6);
     checar(semNeve > 10, 'andou sem terreno');
@@ -1665,32 +1657,10 @@ describe('terreno da criatura', () => {
 
   it('trilha compacta devolve a velocidade normal', () => {
     // A trilha pisada devolve 1 na superfície: o corpo anda como sem terreno.
-    const trilha: RegraTerreno = { fatorVelocidade: () => 1, ganhoEnergia: () => 0 };
+    const trilha: RegraTerreno = { fatorVelocidade: () => 1 };
     const comTrilha = andarCom(trilha, 0.6);
     const semTerreno = andarCom(null, 0.6);
     perto(comTrilha, semTerreno, 1e-6, 'mesma distância no mesmo tempo');
-  });
-
-  it('sprint custa mais energia na neve funda', () => {
-    const [m1, c1] = setup(MAPA);
-    const [m2, c2] = setup(MAPA);
-    c1.terreno = { fatorVelocidade: () => 1, ganhoEnergia: () => 0.3 };
-    for (const [m, c] of [
-      [m1, c1],
-      [m2, c2],
-    ] as [Mundo, Corpo][]) {
-      c.comandar({ acao: 'mover', pontos: [v2(330, 48)] }, m, []);
-      rodar(c, m, 0.3);
-      igual(c.comandar({ acao: 'segurar' }, m, []), 'ok: sprint', 'segurar com caminho corre');
-    }
-    perto(c1.energia, c2.energia, 1e-9, 'mesma energia antes do sprint');
-    rodar(c1, m1, 0.5);
-    rodar(c2, m2, 0.5);
-    checar(c1.energia < c2.energia, 'a neve gastou mais energia');
-    const gastoNeve = 1 - c1.energia;
-    const gastoSeco = 1 - c2.energia;
-    const razao = gastoNeve / gastoSeco;
-    checar(razao > 1.25 && razao < 1.35, `gasto ~30% maior (${razao.toFixed(3)})`);
   });
 });
 
@@ -1818,7 +1788,7 @@ describe('toque interrompido (B2): o corpo anula o que o toque começou', () => 
     expect(c.drenarEventos()).toEqual([]);
   });
 
-  it('sprint do segurar para sem cauda; a energia volta a recuperar', () => {
+  it('sprint do segurar para sem cauda', () => {
     const [m, c] = setup(MAPA);
     expect(c.comandar({ acao: 'mover', pontos: [v2(340, 48)] }, m)).toMatch(/^ok/);
     expect(c.comandar({ acao: 'segurar' }, m)).toBe('ok: sprint');
@@ -1829,9 +1799,6 @@ describe('toque interrompido (B2): o corpo anula o que o toque começou', () => 
     expect(c.correndo()).toBe(false);
     expect(c._sprintCaudaT).toBe(0);
     expect(c.emRota()).toBe(true); // a rota já confirmada é de outro toque
-    const energia = c.energia;
-    rodar(c, m, 0.3);
-    expect(c.energia).toBeGreaterThan(energia);
   });
 
   it('habilidade iniciada pelo segurar é abortada: não entra em recarga', () => {

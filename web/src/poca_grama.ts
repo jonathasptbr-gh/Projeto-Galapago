@@ -3,10 +3,10 @@ import { LIMIAR_MARGEM_POCA } from './sim/agua_poca';
 import { smoothstep } from './sim/rng';
 
 /**
- * A POÇA NO GRAMADO (`OTIM.pocaNaGrama`, desligada): a grama lê onde há água
- * de chuva e encurta ali, até a poça aparecer entre as lâminas. Uma textura de
- * um byte por célula da janela, uma leitura por vértice; sem poça (ou com a
- * opção desligada), o vértice não lê a textura. A densidade da grama não muda.
+ * A POÇA NO GRAMADO: a grama lê onde há água de chuva e encurta ali, até a
+ * poça aparecer entre as lâminas. Uma textura de um byte por célula da janela,
+ * uma leitura por vértice; sem poça, o vértice não lê a textura. A densidade da
+ * grama não muda.
  */
 
 /** O que sobra da altura no fundo da poça: as pontas ainda furam a lâmina d'água. */
@@ -73,7 +73,7 @@ export function pocasNoGramado(
 /** A última pintura: igual a ela, não se percorre a janela outra vez. */
 const pintada = { agua: null as AguaDaPoca | null, prof: null as ArrayLike<number> | null, versao: -1, x: 0, z: 0 };
 
-/** Leva à textura a profundidade desenhada das poças (`prof`, por célula, que muda com `versao`); `null` desliga. */
+/** Leva à textura a profundidade desenhada das poças (`prof`, por célula, que muda com `versao`); `null`: ainda sem água. */
 export function pintarPocaNaGrama(agua: AguaDaPoca | null, origem: readonly [number, number], prof: ArrayLike<number>, versao: number): void {
   const caixa = UNIFORMES_POCA_GRAMA.uPocaCaixa.value;
   if (!agua || prof.length !== agua.largura * agua.altura) {

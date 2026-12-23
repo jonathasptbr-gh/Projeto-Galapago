@@ -97,7 +97,7 @@ A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janel
 - **Na volta ao jogo**, o chão e a neve das copas são refeitos pelo clima dos dias que passaram (`sim/superficie_volta.ts`): o save guarda a hora, não a grade. A trilha pisada se perde.
 - **Umidade** sobe com a chuva e seca em horas de jogo. No banhado ela tem piso: os baixos são lama sempre.
 - **Serapilheira** segue a estação, com pico no outono.
-- **Marcha:** neve funda fora da trilha atrasa e cansa mais; a lama do banhado atrasa menos. A conta lê o chão logo adiante, na trilha mesmo em curva, não o que a própria pata acabou de baixar, e a trilha pela metade alivia pela metade.
+- **Marcha:** neve funda fora da trilha atrasa; a lama do banhado atrasa menos. A conta lê o chão logo adiante, na trilha mesmo em curva, não o que a própria pata acabou de baixar, e a trilha pela metade alivia pela metade.
 - **Pisada:** andar, e não voar no pulo ou no bote, carimba o canal A, em discos que se sobrepõem. Na neve abre trilha e vala, que duram dias de jogo; fora dela o rastro some em dezenas de segundos reais. É ela que segura a [grama baixa aberta](#passagem-na-vegetação).
 - **Troca de janela:** a área comum passa por cópia e a faixa nova recebe só a umidade típica da anterior; neve, serapilheira e pegada nela começam do zero. O que sai da janela se perde.
 
@@ -154,17 +154,20 @@ Dados: `folhagem.json`
 
 ## Folhas no chão
 
-Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, `sim/mapa/folhas_chao.ts`, `sim/mapa/cartao_deitado.ts`
+Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, `sim/folhas_soltas.ts`, `sim/mapa/folhas_chao.ts`, `sim/mapa/cartao_deitado.ts`
 
-- **O que é:** cartões com um punhado de folhas secas, deitados na encosta por cima da grama, que continua inteira embaixo.
-- **Onde:** debaixo da copa que perde a folha e até 1,75 raio dela (`ALCANCE`); nada na água, na cratera, na cova da árvore caída nem na encosta íngreme.
+- **O que é:** folhas secas soltas e grupinhos de até quatro (`GRUPINHOS`), deitados entre a grama, que continua inteira. Tamanho, giro, tom e altura variam por peça.
+- **Onde:** cheia sob a copa que perde a folha, rareando em manchas até bem além dela (`alcanceDaFolha`), e amontoada contra o tronco e a moita (`MONTE`); nada na água, na cratera, na cova da árvore caída nem na encosta íngreme.
 - **Cratera:** a árvore que ela levou não solta mais; o chunk vizinho já na tela só a perde quando é refeito.
-- **Sorteio:** a célula de mundo sorteia os seus cartões, com a cor e a forma da espécie (`folhagens`).
+- **Sorteio:** a célula de mundo sorteia as suas peças, com a cor e a forma da espécie (`folhagens`).
 - **Quando:** `folhasNoChao` põe os cartões na ordem da queda da copa, apodrece-os no inverno e os some até o começo da primavera. Fora da época não há malha desenhada.
-- **O que a move:** o vento a arrasta e levanta, menos molhada, podre ou com neve; o animal a afasta com a mesma passagem e a mesma pegada da grama. A neve cobre e o fogo queima.
+- **O que a move** (`sim/folhas_soltas.ts`): cada peça por si. O corpo a levanta para o lado em que ela está dele e um pouco para trás; ela gira, às vezes vira, plana balançando e **fica onde pousou**, até o chunk ser refeito. Andando quase nada, correndo mais.
+- **Também a levantam** o sopro do pulo e a rajada. Molhada, podre ou sob a neve, quase não se mexe. No chão, o vento só treme a ponta dela; a neve cobre e o fogo queima.
+- **No ar** ela sai do lote (tamanho zero) e é desenhada numa malha só (`folhas-chao:no-ar`, até `MAX_VOANDO`); ao pousar volta. O buffer do lote só é escrito nessas duas horas.
 - **Custo:** viaja no lote da grama do Worker e usa os uniforms dela; não projeta sombra. Um chunk são até duas malhas (`TRECHOS_FOLHAS`), e só as já caídas são desenhadas.
+- **Peso:** na mata mais cheia medida, ~4.800 peças por chunk (até 6.700) e ~5% a mais de triângulos na tela que os cartões antigos; o resto da janela fica fora do recorte da câmera.
 - **Outro cartão sobre o chão** usa `malhaDeCartoes` e `matrizDeitada`, com o seu material.
-- **Conferir:** ⚙ › TESTES DA VERSÃO › **FOLHAS NO CHÃO**; no TESTE DE GPU, a etapa `folhas-chao`, que a etapa `grama` também soma. O chão segue sempre a regra por espécie, mesmo com FOLHA NO INVERNO na antiga.
+- **Conferir:** ⚙ › TESTES DA VERSÃO › **FOLHAS NO CHÃO**; `__GALAPAGO__.folhasNoAr()`; no TESTE DE GPU, a etapa `folhas-chao`, que a etapa `grama` também soma. O chão segue sempre a regra por espécie, mesmo com FOLHA NO INVERNO na antiga.
 
 ## Partículas
 

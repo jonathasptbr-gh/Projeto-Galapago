@@ -10,7 +10,7 @@
  *   `chao_view` (detalhe, splat de superfície, tinta da estação e sombra de
  *   nuvem);
  * - casca de relevo (`relevo_view`), grama volumétrica (`grama_view`), mata
- *   (`world_gen.construirMata`), POIs e o mar por chunk, colorido pela
+ *   (`world_gen.construirMata`) e o mar por chunk, colorido pela
  *   profundidade sobre o relevo contínuo (`terreno_relevo_view`);
  * - lobo (`world_gen.carregarLobo`), luz/sol, vento e nuvens — os sistemas que
  *   o `main` já atualiza por quadro.
@@ -91,6 +91,7 @@ import {
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
+import { colisoresDasTravessias } from './sim/mapa/travessias_montanha';
 import { moitasDaBeira, plantasDeAbrigo, PASSO_SOMBRA_MOITA, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
 import { malhaSombraMoitas } from './mancha_contato_view';
 import { formasDeCaidas, type FormaCaida } from './sim/caidas';
@@ -195,11 +196,9 @@ export const RETENCAO_CHUNKS = 1;
 /**
  * Etapas da montagem de um chunk (`criarChunk`): região e relevo do chunk,
  * margem da água, malha do terreno e casca do relevo (L7: cada par em dois
- * jobs), lâmina d'água, flora, plantio da grama,
- * malhas da grama e POIs. Cada uma cabe
- * num passo; o progresso da janela conta por elas.
+ * jobs), lâmina d'água, flora, plantio e malhas da grama. Cada uma cabe num passo; o progresso da janela conta por elas.
  */
-const JOBS_POR_CHUNK = 10;
+const JOBS_POR_CHUNK = 9;
 
 /**
  * L7: estimativa (ms) de cada job da montagem, média móvel do que ele levou
@@ -224,7 +223,7 @@ export interface PicoPasso {
 }
 
 /**
- * Medidor opcional de cada job da montagem de chunk (índice 0–9 em `NOMES_JOBS`, ms, chunk,
+ * Medidor opcional de cada job da montagem de chunk (índice 0–8 em `NOMES_JOBS`, ms, chunk,
  * se tinha os dados do Worker): a simulação de corrida (`bench/corrida_cpu`)
  * o liga para achar o job que estoura o orçamento. `null` no jogo.
  */
@@ -249,7 +248,7 @@ export function origemDoSelo(semente: number): [number, number] {
 /**
  * Altura VISÍVEL do chão num ponto de mundo (T2): o relevo contínuo da janela
  * (o mesmo da malha), ou o mar onde o chão está submerso. Fora do campo da
- * janela, calculada na hora. É o que o lobo, os POIs e as partículas usam.
+ * janela, calculada na hora. É o que o lobo e as partículas usam.
  */
 export function alturaDoPonto(mapa: MapaGerado, x: number, z: number): number {
   // A regra mora na simulação (M-L8: o Worker usa a mesma nas copas).
@@ -690,7 +689,6 @@ export interface MedicaoJanela {
   terrenoMs: number;
   relevoMs: number;
   floraMs: number;
-  poisMs: number;
   gramaMs: number;
   marMs: number;
   totalMs: number;
@@ -720,7 +718,7 @@ export interface DadosConteudo {
 }
 
 /**
- * UM CHUNK DA CENA (etapa 2, 2026-12-03): terreno + casca, flora, grama e POIs
+ * UM CHUNK DA CENA (etapa 2, 2026-12-03): terreno + casca, flora e grama
  * de 16×16 células, montado UMA vez e guardado enquanto estiver perto.
  */
 export interface ChunkCena {
@@ -747,7 +745,6 @@ export interface ChunkCena {
     relevoMs: number;
     floraMs: number;
     gramaMs: number;
-    poisMs: number;
     /** Mar do chunk (T2: o mar é por chunk, só onde há chão submerso). */
     marMs: number;
     triangulosTerreno: number;
@@ -764,7 +761,7 @@ export interface ChunkCena {
   readonly caidas: readonly FormaCaida[];
   /** R14: os arbustos e as moitas deste chunk (abrigo). */
   readonly abrigos: readonly PlantaChao[];
-  /** Um job da montagem (terreno, flora, grama, POIs). `true` = pronto. */
+  /** Um job da montagem (terreno, flora, grama). `true` = pronto. */
   passoJob(): boolean;
   /** Etapas do descarte, independentes e idempotentes (como as da janela). */
   passosDescarte(): Array<() => void>;
@@ -838,7 +835,7 @@ export interface ConteudoJanela {
   passoJanela(): boolean;
   /**
    * Etapas do descarte, na ordem: terreno (geometria), flora, mata (grupo e
-   * objetos), POIs e grama (malhas + máscara). O mar é dos chunks (T2).
+   * objetos) e grama (malhas + máscara). O mar é dos chunks (T2).
    *
    * Cada etapa é INDEPENDENTE — não depende de o grupo estar no pai; `aplicar`
    * e `descartarConteudo` já tiraram — e IDEMPOTENTE: soltar o que já foi solto
@@ -878,7 +875,7 @@ export interface DescarteFeito {
  *
  * Antes a fila era uma janela por vez e `processarDescarte` executava no mínimo
  * uma janela inteira por quadro, mesmo estourando o orçamento — então logo
- * depois de cada shift havia outro engasgo, com terreno, flora, POIs, grama e mar
+ * depois de cada shift havia outro engasgo, com terreno, flora, grama e mar
  * (GPU e textura) caindo todos no mesmo quadro.
  *
  * Executa etapas enquanto houver fila e o orçamento permitir; se o orçamento já
@@ -944,7 +941,7 @@ export interface RefeitosFeitos {
  * cratera remontava os chunks alcançados inteiros no mesmo quadro (100–550 ms
  * medidos no node, o pior com água). Agora `refazerChunks` só enfileira e esta
  * passada, uma por quadro, executa jobs (relevo, margem, malha, lâmina, flora,
- * grama, POIs) até o orçamento — sempre pelo menos um, para andar. Os chunks
+ * grama) até o orçamento — sempre pelo menos um, para andar. Os chunks
  * de um mesmo tiro (`lote`) trocam juntos, quando o último fica pronto; cada
  * um troca o velho só se o velho AINDA está no cache (`vale`) — senão ele foi
  * despejado ou trocado, e o novo vai para o descarte (`soltar`), sem segurar
@@ -1138,7 +1135,7 @@ export function descartarObjetos(raiz: THREE.Object3D): void {
   raiz.traverse((o) => {
     const malha = o as THREE.Mesh;
     if (!malha.isMesh) return;
-    // B20: a `InstancedMesh` (mata simples, POIs) solta `instanceMatrix` e
+    // B20: a `InstancedMesh` (mata simples) solta `instanceMatrix` e
     // `instanceColor` só no `dispose` dela; sem isto sobravam para o GC.
     if ((malha as THREE.InstancedMesh).isInstancedMesh) (malha as THREE.InstancedMesh).dispose();
     malha.geometry?.dispose();
@@ -1155,36 +1152,6 @@ export function descartarObjetos(raiz: THREE.Object3D): void {
       mat.dispose();
     }
   });
-}
-
-/** POIs (clareiras e ninhos) como discos no chão, na altura do ponto. */
-function criarPoisEm(
-  alturaEm: (x: number, z: number) => number,
-  lista: VegetacaoMapa['pois'],
-  geo: THREE.BufferGeometry,
-  mat: THREE.Material
-): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, lista.length));
-  mesh.count = lista.length;
-  mesh.name = 'pois';
-  mesh.receiveShadow = false;
-  mesh.castShadow = false;
-  const m = new THREE.Matrix4();
-  const p = new THREE.Vector3();
-  const q = new THREE.Quaternion();
-  const s = new THREE.Vector3();
-  for (let i = 0; i < lista.length; i++) {
-    const poi = lista[i];
-    const y = alturaEm(poi.x, poi.z) + 0.015;
-    p.set(poi.x, y, poi.z);
-    s.set(poi.raio, 1, poi.raio);
-    m.compose(p, q, s);
-    mesh.setMatrixAt(i, m);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
-  // A esfera sai das instâncias (o disco tem o raio do POI): culling certo.
-  mesh.computeBoundingSphere();
-  return mesh;
 }
 
 /** Quantos triângulos as malhas instanciadas de um grupo desenham. */
@@ -1340,6 +1307,7 @@ export async function construirCenaJanela(
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
   const sistemaGrama: SistemaGrama = criarSistemaGrama(chao.uniforms, superficieJson, nuvens);
+  scene.add(sistemaGrama.folhasNoAr);
   // E5: números do chão e da grama pintados.
   const estiloCena = lerEstilo(estiloJson);
   const estiloChao = estiloCena.chao;
@@ -1352,7 +1320,7 @@ export async function construirCenaJanela(
   nuvens.uNuvemTinta.value.set(estiloCena.ceu.nuvemSombra);
   sistemaGrama.configurarEstilo(estiloChao);
   // Recursos de cena compartilhados por TODAS as janelas: mudam só os buffers
-  // de instância (flora/grama/POIs) e a textura do mar. Sem isto cada shift
+  // de instância (flora/grama) e a textura do mar. Sem isto cada shift
   // criava material novo e o programa era recompilado na troca.
   const materialRelevo = criarMaterialRelevo(chao.uniforms, superficieJson, nuvens);
   const atualizarCasca = materialRelevo.userData.atualizarCasca as ((t: Uint8Array) => void) | undefined;
@@ -1360,14 +1328,6 @@ export async function construirCenaJanela(
   // chuva: material próprio, que a otimização do splat não esconde.
   const materialRelevoBeira = criarMaterialRelevo(chao.uniforms, superficieJson, nuvens);
   if (atualizarCasca) chao.aoSubirSplat(atualizarCasca);
-  const geoPois = new THREE.CircleGeometry(1, 14);
-  geoPois.rotateX(-Math.PI / 2);
-  const matPois = new THREE.MeshLambertMaterial({
-    color: 0x8a6040,
-    transparent: true,
-    opacity: 0.6,
-    depthWrite: false,
-  });
   // Lagos e afluentes: o material das poças em modo contorno (água A1: linha
   // d'água pela distância à margem, espuma fina, transparência pela profundidade).
   const matAguaInterior = materialAguaRasa(PALETA_AGUA_INTERIOR, { fixa: true });
@@ -1430,8 +1390,8 @@ export async function construirCenaJanela(
 
   // --- CACHE DE CHUNKS (etapa 2, 2026-12-03) --------------------------------
   //
-  // Antes cada troca de janela remontava os 25 chunks — terreno, flora, grama,
-  // POIs — para andar 16 células. Agora cada chunk é montado UMA vez e
+  // Antes cada troca de janela remontava os 25 chunks — terreno, flora,
+  // grama — para andar 16 células. Agora cada chunk é montado UMA vez e
   // guardado: a janela seguinte reaproveita os 20 que continuam e só monta os
   // 5 novos. Cada chunk é um grupo com as suas malhas (e as suas caixas): a
   // câmera descarta o que está fora da tela, e a GPU só recebe o que aparece.
@@ -1519,7 +1479,7 @@ export async function construirCenaJanela(
     });
   };
 
-  /** Um chunk: terreno + casca, flora, grama e POIs, montados em etapas. */
+  /** Um chunk: terreno + casca, flora e grama, montados em etapas. */
   const criarChunk = (
     cx: number,
     cz: number,
@@ -1560,7 +1520,6 @@ export async function construirCenaJanela(
     // R14b: a sombra do sol das moitas da beira (só no passe de sombra).
     let sombraMoitas: THREE.Mesh | null = null;
     let grama: MalhasGrama | null = null;
-    let pois: THREE.InstancedMesh | null = null;
     let aguaInterior: THREE.Mesh | null = null;
     let lote = loteDado;
     let regiao: MapaGerado | null = null;
@@ -1573,7 +1532,6 @@ export async function construirCenaJanela(
       relevoMs: 0,
       floraMs: 0,
       gramaMs: 0,
-      poisMs: 0,
       marMs: 0,
       triangulosTerreno: 0,
       triangulosGrama: 0,
@@ -1585,9 +1543,8 @@ export async function construirCenaJanela(
     // tronco no chunk e os POIs cuja clareira alcança a beira dele.
     const entradaFlora = entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacaoJanela);
     const vegetacaoFlora = entradaFlora.vegetacao;
-    const poisDoChunk = entradaFlora.poisDoChunk;
     const floraDaGrama = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, vegetacaoJanela), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO, densidadeArvores: DENSIDADE_ARVORES_JOGO };
-    // A altura de POIs e flora sai do relevo DO CHUNK (o mesmo em qualquer
+    // A altura da flora sai do relevo DO CHUNK (o mesmo em qualquer
     // janela); antes do terreno montado, do campo da janela.
     // Com os selos também fora do campo do chunk, como no Worker (`preparo`).
     let chaoDele: { de: ChunkRelevo; em: (x: number, z: number) => number } | null = null;
@@ -1738,7 +1695,7 @@ export async function construirCenaJanela(
           // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
           obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
           // R7: pedras e troncos caídos viram colisores do corpo.
-          colisoresCorpo = colisoresDaFlora(flora.plano.itens);
+          colisoresCorpo = [...colisoresDaFlora(flora.plano.itens), ...colisoresDasTravessias(x0, z0, TAMANHO_CHUNK, mapaJanela.semente)];
           caidas = formasDeCaidas(flora.plano.itens);
           // R14: o abrigo das plantas, como o worker faria (R14c: sem mancha).
           // R14b: e as moitas da beira (cartões da grama).
@@ -1780,20 +1737,6 @@ export async function construirCenaJanela(
         medicao.gramaMs += performance.now() - t;
         medicao.triangulosGrama = triangulosDoGrupo(grama.grupo);
         lote = null;
-      },
-      // 4. POIs cujo centro cai no chunk.
-      () => {
-        if (!poisDoChunk.length) return;
-        const t = performance.now();
-        const malhaPois = criarPoisEm(
-          (x, z) => chaoDoChunk(x, z),
-          poisDoChunk,
-          geoPois,
-          matPois
-        );
-        pois = malhaPois;
-        grupoChunk.add(malhaPois);
-        medicao.poisMs += performance.now() - t;
       },
     ];
     let feitos = 0;
@@ -1904,11 +1847,6 @@ export async function construirCenaJanela(
             grama.dispose();
             grama = null;
           },
-          () => {
-            if (!pois) return;
-            pois.dispose();
-            pois = null;
-          },
         ];
       },
     };
@@ -1986,7 +1924,6 @@ export async function construirCenaJanela(
       terrenoMs: 0,
       relevoMs: 0,
       floraMs: 0,
-      poisMs: 0,
       gramaMs: 0,
       marMs: 0,
       totalMs: 0,
@@ -2086,7 +2023,6 @@ export async function construirCenaJanela(
         medicao.relevoMs += c.medicao.relevoMs - antes.relevoMs;
         medicao.floraMs += c.medicao.floraMs - antes.floraMs;
         medicao.gramaMs += c.medicao.gramaMs - antes.gramaMs;
-        medicao.poisMs += c.medicao.poisMs - antes.poisMs;
         medicao.marMs += c.medicao.marMs - antes.marMs;
         passosFeitos++;
         aoTerminarChunk(c);
@@ -2313,7 +2249,7 @@ export async function construirCenaJanela(
   /**
    * T6 — REFAZ SÓ OS CHUNKS SUJOS. Depois que um selo de cratera/aterro entrou
    * no campo da janela atual, cada chunk guardado que ele alcança é montado de
-   * novo (terreno, casca, mar, lago, flora, grama e POIs) sobre o campo editado
+   * novo (terreno, casca, mar, lago, flora e grama) sobre o campo editado
    * e troca o velho no cache, na tela e nas janelas em preparo. O velho vai
    * para a fila de descarte. Chunk fora da janela atual (não acontece com o
    * selo junto da criatura) só sai do cache se ninguém o usa: quando voltar,

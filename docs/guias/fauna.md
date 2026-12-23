@@ -26,7 +26,7 @@ Dados: `microfauna.json`
 | rato | campo e mata | bote ou corrida | a toca, um disco escuro |
 | pássaro | campo, beira e mata, no chão ou na copa | bote ou corrida | voa e pousa longe, à vista |
 | sapo | margem aberta | bote ou corrida | a água, onde mergulha |
-| peixe | raso do lago e do rio | bote ou corrida | um feixe de juncos longe; senão, o fundo |
+| peixe | raso do lago e do rio | bote ou corrida | um feixe de juncos, quase sempre perto; senão, o fundo ou a sombra |
 
 - **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta. A caminhada não pega ninguém que foge; nadando, nada se pega.
 - **Pássaro no alto:** só se pega o que está ao alcance do pulo dela na fase (`alcance_corpo_m` soma o corpo). Na copa ou no alto do voo, nem o bote nem a mira o alcançam; saindo do chão ou pousando, sim.
@@ -99,10 +99,10 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 
 **Peixe** (bloco `peixe_rio` e `raso_*`):
 
-- **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume.
-- **No rio** fica parado contra a corrente forte, com a cauda na velocidade da água e o cardume em fila; no rio calmo nada como no lago.
-- **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um feixe de juncos longe (`longe_m`, no máximo `esconde_m` de caminho). Prefere o cheio, longe dela e fundo. Desce chegando e só some dentro dele.
-- **Sem juncos ao alcance,** some no ponto mais fundo e longe dela; cercado, mergulha ali mesmo. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes seguidas, e então mergulha. Se a água seca no caminho, também escolhe outro.
+- **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume. **No rio** fica parado contra a corrente forte, com a cauda na velocidade da água e o cardume em fila; no rio calmo nada como no lago.
+- **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um feixe de juncos. Prefere o cheio, longe dela e fundo. Desce chegando e só some dentro dele.
+- **Temperamento** (`temperamentoDoPeixe`): a semente do peixe diz até onde ele vai (a maioria perto, poucos longe), quando se assusta, a demora e a velocidade. A cada susto só o alcance varia um pouco.
+- **Sem juncos ao alcance dele,** some no fundo ou na sombra ali perto; sem isso, o alcance alarga até `esconde_m`; cercado, mergulha onde está. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes, e mergulha. Se a água seca, também escolhe outro.
 - **O mapa da fuga** (`mapearFuga`) é um por célula, lido aos poucos quando ela se aproxima, com o que sobra do limite de leituras do quadro.
 - **Volta** nadando para casa, com ela longe da casa e do esconderijo. Aparece aos poucos, fundo e transparente. O pego some na hora.
 
@@ -172,7 +172,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
 - **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco.
 - **Preparo aos poucos** (`PREPARO_PLANTAS`): o chão de cada planta fica guardado entre as listas e só a troca de janela ou a edição do relevo (`chaoMudou`) o relê. A lista nova só aparece inteira. Na cratera e no aterro, só as dali, na hora; as manchas seguem a água (`REVER_MANCHAS_S`).
-- **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
+- **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão, e a folhagem é uma roseta de folhas que sai dele, com capim em volta ou no chão nu. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
 **Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.
 

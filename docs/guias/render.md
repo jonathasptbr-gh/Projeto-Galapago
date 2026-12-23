@@ -149,6 +149,21 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
 - A flora e a sombra das moitas da faixa que entra vão ao passe com um material que descarta parte dos texels numa grade de Bayer, até `ESMAECER.duracaoS`; a faixa que sai se apaga no mesmo tempo, num grupo só da camada de sombra.
 - Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha todo quadro e os blocos do chunk que esmaece dão lugar aos originais.
 
+## Câmera próxima
+
+Arquivos: `camera_vista.ts`, `sim/camera_proxima.ts`
+
+⚙ › TESTES DA VERSÃO › **CÂMERA PRÓXIMA** (desligada: a câmera ortográfica da [criatura](criatura.md#câmera), igual) faz a pinça chegar perto de verdade: a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima. Artístico e Pixel seguem na ortográfica (`CAMERA_PROXIMA.cabe`).
+
+- **Medida nela, não no foco:** a câmera fica a `olho` unidades da criatura. No plano dela a tela mostra o mesmo que a ortográfica; tamanho, lugar na tela, limites, adianto e elasticidade são os mesmos, na corrida e com o celular deitado também.
+- **Uma câmera só** (`CameraVista`): `olho` infinito é a ortográfica do three. Conta nova que use a direção da vista ou a profundidade trata as duas: o raio de um ponto da tela vem de `raioDoCanto`, e o do toque, de `screenToGround`.
+- **Véu:** o mundo some na cor do horizonte antes de `ALCANCE`, ou antes da borda da janela do mapa (`fimDoVeu`); o plano de longe corta ali, e é isso que limita o custo na beira do paredão. A janela troca mais cedo (`MARGEM_PROXIMA`), e na descida a vista baixa até achar chão (`pitchComChao`).
+- **Copa e tronco diante dela** somem pela distância à câmera (`faixaDoSumico`), por manchas presas ao mundo; a sombra fica. Arbusto e sub-bosque não somem. A [silhueta do lobo](#silhueta-do-lobo) olha a linha dele à câmera e para nela.
+- **Toque:** o bicho e a comida longe aparecem menores, e a folga do dedo cresce com a distância (`CameraRig.folgaDoPonto`).
+- **Sombra:** o mapa guardado, o preso ao mundo e a tesoura valem iguais. O atraso do sol se mede no chão mais perto da câmera (`chaoMaisPerto`, lido no relevo), o maior da tela: o mapa inteiro todo quadro começa um pouco mais cedo na pinça.
+
+**Conferir:** `cp1_camera_proxima.test.ts` e o e2e `sombra_teto`.
+
 ## Folhagem recortada
 
 A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o fragmento é o custo, também no celular. As malhas são da [flora](flora.md); aqui, só como são desenhadas.

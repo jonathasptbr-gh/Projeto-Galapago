@@ -1,5 +1,4 @@
 import { PainelOpcoes } from './painel_opcoes';
-import { clamp01 } from './sim/rng';
 import { rotuloVelocidade, sliderDaVelocidade, velocidadeDoSlider } from './sim/tempo';
 import { GESTO_DA_HABILIDADE, HABILIDADES_GESTO, type Habilidade, type Seletor } from './sim/marca';
 
@@ -34,13 +33,12 @@ export interface HudCallbacks {
   onDebugGpu(): void;
 }
 
-/** HUD mínima: versão + FPS no topo, energia na base, opções escondidas. */
+/** HUD mínima: versão + FPS no topo, opções escondidas. */
 export class Hud {
   private readonly fpsEl = document.getElementById('fps')!;
   private readonly fpsPotencialEl = document.getElementById('fpsPotencial');
   private readonly debugPainelBtn = document.getElementById('debugPainel') as HTMLButtonElement | null;
   private readonly debugGpuBtn = document.getElementById('debugGpu') as HTMLButtonElement | null;
-  private readonly energyEl = document.getElementById('energy')!;
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
   private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
@@ -155,11 +153,6 @@ export class Hud {
 
   setClima(texto: string): void {
     this.climaEl.textContent = texto;
-  }
-
-  setEnergia(v: number): void {
-    this.energyEl.style.width = `${clamp01(v) * 100}%`;
-    this.energyEl.style.background = v < 0.25 ? '#ef7c6a' : '#7ee06a';
   }
 
   setFps(v: number): void {

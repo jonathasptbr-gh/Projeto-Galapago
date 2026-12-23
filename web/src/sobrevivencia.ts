@@ -8,7 +8,6 @@ import {
   NECESSIDADES,
   Necessidades,
   amparar,
-  energiaDoSprint,
   fraseDaMorte,
   passoDaOpcao,
   porteDoLobo,
@@ -35,7 +34,7 @@ import { geometriaBarra, passoRastro, formaFisica, rastroInicial, svgDoSimbolo }
  * SOBREVIVÊNCIA (esqueleto): a barra na tela, a opção em ⚙, a morte e o
  * recomeço. A regra é `sim/necessidades.ts`; aqui só o desenho e a entrada.
  * **Desligada por padrão** (operador, 2026-12-17): nada aparece, nada cai,
- * a estamina antiga volta e o lobo tem o tamanho de sempre — o jogo de antes.
+ * correr não custa e o lobo tem o tamanho de sempre — o jogo de antes.
  *
  * E1b (barra unificada): a VIDA é a caixa, e dentro dela a linha
  * fome | sede | sono é a energia; a caixa ferida aperta a linha. O trecho
@@ -87,7 +86,7 @@ export interface Sobrevivencia {
   apagarQueimadura(): void;
   /** E4: comer a presa (o `comer` do E2, sem veneno). */
   reporFome(q: number): void;
-  /** E5 + E1b: velocidade, pulo, sprint e bloqueios no corpo (desligada, o de sempre). */
+  /** E5 + E1b: velocidade, pulo e bloqueios no corpo (desligada, o de sempre). */
   aplicarCorpo(corpo: Corpo): void;
   /** E5: o relatório noturno (ou o da lua, E5b) está aberto (o jogo pausa). */
   pausado(): boolean;
@@ -277,7 +276,6 @@ export function criarSobrevivencia(opts: {
     s.setProperty('--fis-raio-linha', `${formaFisica(FIS, 1000, 1).linha.r}px`);
     s.setProperty('--fis-vao', `${FIS.vao_trechos_px}px`);
   }
-  const energiaEl = document.getElementById('energyWrap');
   const morteEl = document.getElementById('morte');
   const faseEl = document.getElementById('faseNec');
   const relatorioEl = document.getElementById('relatorio');
@@ -339,8 +337,6 @@ export function criarSobrevivencia(opts: {
       estadoBtn.disabled = !ligada;
     }
     if (caixa) caixa.hidden = !ligada;
-    // E1b: ligada, a estamina deixa de existir (a energia é a linha da barra).
-    if (energiaEl) energiaEl.hidden = ligada;
     for (const b of [relatorioAgoraBtn, pularLuaBtn, molharBtn]) if (b) b.disabled = !ligada;
     if (faseTesteBtn) {
       faseTesteBtn.textContent = `FASE (TESTE): ${ciclo.fase().nome}`;
@@ -1055,7 +1051,6 @@ export function criarSobrevivencia(opts: {
       corpo.fatorPulo = f.pulo;
       // R7: o porte da fase mede o que ela pula sozinha e o que contorna.
       corpo.porte = f.escala;
-      corpo.energia = energiaDoSprint(on, nec, corpo.energia);
       const b = on ? nec.bloqueios() : null;
       corpo.bloqueio.correr = !!b?.correr;
       corpo.bloqueio.pular = !!b?.pular;

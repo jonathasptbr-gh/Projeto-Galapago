@@ -104,10 +104,10 @@ describe('estilo E6 — água e céu', () => {
     const lago = materialAguaRasa(PALETA_AGUA_INTERIOR);
     const s = compilar(lago);
     expect(s.fragmentShader).toContain('vec4 aguaReflexoTela(vec3 origem, vec3 dir)');
-    expect(s.fragmentShader).toContain('reflect(uAguaCamDir, normalRef)');
+    expect(s.fragmentShader).toContain('reflect(-vistaAgua, normalRef)');
     expect(s.fragmentShader).toContain('smoothstep(-0.06, 0.6, dirRef.y)');
     // Vista ortográfica: no lago a direção é a da câmera, não a do ponto.
-    expect(s.fragmentShader).toContain('vec3 vistaAgua = -uAguaCamDir;');
+    expect(s.fragmentShader).toContain('vec3 vistaAgua = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo) : -uAguaCamDir;');
     // Sem jitter (pontilhado sem histórico temporal), valida depois do refino:
     // uma silhueta distante não é uma interseção, e leito nunca vira reflexo.
     expect(s.fragmentShader).not.toContain('float tremor');
@@ -240,6 +240,12 @@ describe('estilo E6 — água e céu', () => {
       const fog = scene.fog as THREE.Fog;
       expect(fog.color.equals(new THREE.Color(ESTILO_PADRAO.ceu.horizonteDia))).toBe(true);
       const distancias = [fog.near, fog.far];
+      // CÂMERA PRÓXIMA: a névoa se mede da criatura; a câmera mais longe ou mais perto a leva junto.
+      ceu.distanciaFoco = 400;
+      atualizar();
+      expect([fog.near, fog.far]).toEqual(distancias.map((d) => d + 340));
+      ceu.distanciaFoco = 60;
+      atualizar();
       expect((scene.background as THREE.Color).equals(fog.color)).toBe(true);
       expect((u.uZenite.value as THREE.Color).equals(new THREE.Color(ESTILO_PADRAO.ceu.zeniteDia))).toBe(true);
       expect([fog.near, fog.far]).toEqual(distancias);

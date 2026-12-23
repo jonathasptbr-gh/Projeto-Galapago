@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
+import { ateOPlano, raioDoCanto } from './camera_vista';
+import { CAMERA_PROXIMA, eixoDaLinha, faixaDoSumico, formaAMais, linhaDaVista, pitchComChao } from './sim/camera_proxima';
+import { ALTURA_CAMERA_MAX, CameraRig, DISTANCIA_LONGE, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
@@ -18,7 +20,7 @@ import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
-import { atualizarFolhasDoChao } from './folhas_chao_view';
+import { atualizarFolhasDoChao, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
 import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -39,7 +41,7 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
+import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
@@ -85,7 +87,7 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, SEM_OCLUSAO_PADRAO, type CaminhoAFrente } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, SEM_OCLUSAO_PADRAO, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -108,7 +110,7 @@ import { FOLGA_LAMINA, aguaSobeNaLama, lerVolume } from './sim/relevo';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieDepoisDe, superficieNaVolta } from './sim/superficie_volta';
 import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
-import { Rng } from './sim/rng';
+import { Rng, smoothstep } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
 import { CORREDEIRA_LUGAR, aguaQueSoa, corredeiraMaisPerto, type AguaQueSoa } from './sim/som_ambiente';
@@ -333,6 +335,24 @@ const chaoDasPedras = {
   altura: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
   solta: (x: number, z: number): number => (mapaJanela ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.altura) : 0),
 };
+/** R32: a folha pousa no chão e para na beira da água. */
+const chaoDasFolhas = {
+  altura: chaoDasPedras.altura,
+  agua: (x: number, z: number): boolean => profundidadeAguaEm(x, z) > 0,
+};
+
+/** R32: o corpo, o sopro do pulo e a rajada levantam as folhas do chão. */
+function moverFolhas(dt: number): void {
+  if (!world?.grama || !corpo) return;
+  const g = world.grama.uniforms;
+  const c = paraCena(corpo.pos), s = superficie?.amostrar(c.x, c.z);
+  moverFolhasDoChao(dt, {
+    x: c.x, z: c.z, noChao: !corpo.noAr() && ponteEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0,
+    // Encharcada ou sob a neve, quase não se mexe.
+    solta: (1 - 0.85 * (s?.umidade ?? 0)) * (1 - smoothstep(0.05, 0.3, s?.neve ?? 0)),
+    vento: { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number, dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array },
+  }, chaoDasFolhas);
+}
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
@@ -417,7 +437,7 @@ const sobrevivencia = criarSobrevivencia({
     const r = world.wolf.root.position;
     return {
       arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
-      copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() ? 0 : profundidadeAguaDela(x, z),
+      copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() || corpo.saltoDePedra() ? 0 : profundidadeAguaDela(x, z),
       toca: false, luzSolar: tempo.estado().luzSolar,
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
@@ -492,6 +512,8 @@ const estilo2 = new Estilo2(pipeline, rig.focus);
 let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
 function aplicarModo(): void {
   if (ESTILO2_INICIAL === null) estilo2.usar(modo === 'artistico' ? 'pintura' : 'normal');
+  // A pintura e o Pixel são presos à grade da câmera ortográfica.
+  CAMERA_PROXIMA.cabe = modo !== 'artistico' && ESTILO2_INICIAL === null;
   hud.setModo(ROTULO_MODO[modo]);
 }
 if (ESTILO2_INICIAL !== null) estilo2.usar(ESTILO2_INICIAL);
@@ -1049,7 +1071,6 @@ const testeGpu = new TesteGpuJogo({
   lobo: () => world?.wolf.root ?? null,
   perfil: () => PERFIS[qualidade],
   prepararQuadro: () => atualizarEstiloDoQuadro(),
-  reenviarAgua: () => levarPocaAGrama(),
   invalidarSombra,
   estavel: () =>
     !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto' && !corpo?.emRota() && !corpo?.emInercia(),
@@ -1102,11 +1123,10 @@ function iniciarEnsaio(): void {
     posicao: () => (corpo ? paraCena(corpo.pos) : { x: Number.NaN, z: Number.NaN }),
     porEm: (x, z, yaw) => {
       if (!corpo || !mundo) return;
-      corpo.cancelarRota();
+      corpo.porEm(simDeMundo(x, z));
       corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, mundo, alvos);
       corpo._autoEspera = 1e9;
       corpo.autonomia = 'parado';
-      corpo.pos = simDeMundo(x, z);
       corpo.olhar = v2(0, -1);
       rig.yaw = yaw;
       rig.setHeight(ALTURA_ENSAIO);
@@ -1146,7 +1166,6 @@ function iniciarEnsaio(): void {
         pts = [simDeMundo(aqui.x + (x - aqui.x) * k, aqui.z + (z - aqui.z) * k)];
       } else pts = pontosSim(pontos);
       if (!pts.length) return;
-      corpo.energia = 1;
       moverPara(pts);
       if (modo === 'correndo') corpo.comandar({ acao: 'segurar' } as ComandoCorpo, mundo, alvos);
     },
@@ -1374,6 +1393,18 @@ const pitchOclusao = new PitchSemOclusaoMemo();
 /** MA4: o lobo por cima do relevo que o tapa (só com a MONTANHA). */
 let silhueta: SilhuetaDoLobo | null = null;
 const focoOclusao = { x: 0, y: 0, z: 0 };
+/** As opções do raio pela distância da câmera; o mesmo objeto enquanto ela não muda (a memória do raio o compara). */
+let semOclusao: OpcoesSemOclusao = SEM_OCLUSAO_PADRAO;
+function semOclusaoDaqui(): OpcoesSemOclusao {
+  const distancia = rig.camera.olho;
+  const base = MONTANHA.ligada ? SEM_OCLUSAO_MONTANHA : SEM_OCLUSAO_PADRAO;
+  if (distancia === Infinity) return base;
+  if (semOclusao.distancia !== distancia || semOclusao.limite !== base.limite) semOclusao = { ...base, distancia };
+  return semOclusao;
+}
+/** CÂMERA PRÓXIMA: quanto (radianos, ≤ 0) a vista já baixou para achar chão, e o ritmo (1/s). */
+let desceNoVazio = 0;
+const DESCE_RITMO = 1.2;
 
 /** Célula da água de grade da janela no ponto de MUNDO (ou -1 fora). */
 function indiceAguaEm(x: number, z: number): number {
@@ -1595,10 +1626,6 @@ function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoNoCorte[]
   }
   return m.r;
 }
-/** DS10: a poça desenhada chega à textura que a grama lê (nada, com a opção desligada). */
-function levarPocaAGrama(): void {
-  pintarPocaNaGrama(OTIM.pocaNaGrama ? agua : null, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
-}
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
 let atacavaNaAgua = false;
@@ -1645,7 +1672,7 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   const ondasMicro = microfauna?.ondas(time) ?? [];
   const epicentros = adiarEpicentros(historicoAgua.epicentros, atrasoRastro).concat(ondasMicro);
   if (world?.grama) {
-    const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, corpo: u.uBoiaCorpo.value as Float32Array };
+    const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, toques: u.uBoiaToques.value as Float32Array };
     ondasDaBoia(OTIM.boiaReage ? epicentros : null, time, boia);
     if (OTIM.boiaReage && corpo) {
       const { x, z } = paraCena(corpo.pos);
@@ -1653,7 +1680,7 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
     }
   }
   const ponta = historicoAgua.ponta ? adiarEpicentros([historicoAgua.ponta], atrasoRastro)[0] : null;
-  atualizarFluidezAgua({ ponta, tempo: time, chuva: (OTIM.aguaAcertos ? densidadeAneisComPingo : densidadeAneisChuva)(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
+  atualizarFluidezAgua({ ponta, tempo: time, chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
   respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
@@ -1868,7 +1895,7 @@ document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   const n = microfauna.chamar(l.x, l.y, mundoMicro);
   (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
 });
-/** R25: o peixe tem um feixe de juncos para onde fugir? */
+/** R25: há um feixe de juncos na água do peixe? (se ele vai até lá, é o temperamento dele que diz) */
 const comFeixe = (p: Bicho): boolean => temFeixe(mundoMicro, p.casaX, p.casaZ);
 // B51 (TELEPORTE › LUGARES): o raso com peixe (pela regra do anel) mais perto, de preferência com juncos ao alcance dele;
 // ela fica parada no seco a 2,5 m.
@@ -1886,7 +1913,7 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
-// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com juncos ao alcance (onde ele se esconde),
+// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com juncos na mesma água,
 // mais perto; sem juncos, só a corrente forte. Ela fica no seco a 2,5 m.
 document.getElementById('testePeixeRio')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
@@ -2071,7 +2098,7 @@ const profNadoDela = (): number => PROF_NADO * (corpo?.porte ?? 1);
 
 /** Ela não dá pé onde está (correndo por cima da água, dá). */
 function nadando(): boolean {
-  if (!corpo || correSobreAgua()) return false;
+  if (!corpo || correSobreAgua() || corpo.saltoDePedra()) return false;
   const l = localDe(corpo.pos);
   return profundidadeAguaDela(l.x, l.y) >= profNadoDela();
 }
@@ -2134,13 +2161,24 @@ function ponteEm(x: number, z: number): number | null {
   return ponteDeCaidas(formas, x, z, (px, pz) => alturaDoLeito(m, px, pz), profundidadeAguaCrua);
 }
 
+/** PT1: o topo da pedra de travessia em (x, z), ou `null`. */
+function topoDaPedraEm(x: number, z: number): number | null {
+  for (const t of contatoSinc.travessias) if (t.passos!.some((p) => Math.hypot(p.x - x, p.z - z) <= t.raio)) return t.topo!;
+  return null;
+}
+
+/** O que a sustenta acima da água em (x, z), o tronco-ponte ou a pedra de travessia: a altura do topo, ou `null`. */
+function apoioAltoEm(x: number, z: number): number | null {
+  return ponteEm(x, z) ?? topoDaPedraEm(x, z);
+}
+
 /**
  * Profundidade da água onde ela pisa: 0 em cima da ponte (R6: o tronco sobre
- * o rio é chão — ela anda por cima, sem nadar nem vadear).
+ * o rio é chão — ela anda por cima, sem nadar nem vadear) e da pedra da travessia.
  */
 function profundidadeAguaEm(x: number, z: number): number {
   const p = profundidadeAguaCrua(x, z);
-  return p > 0 && ponteEm(x, z) !== null ? 0 : p;
+  return p > 0 && apoioAltoEm(x, z) !== null ? 0 : p;
 }
 
 /**
@@ -2153,7 +2191,7 @@ function profundidadeAguaDela(x: number, z: number): number {
   const leito = alturaDoLeito(mapaJanela, x, z);
   if (tetoAguaFixaEm(x, z, mapaJanela.semente) - leito <= VAU_RASO) return p;
   const fio = fundoDoFio(aguaComBordaEm(x, z, mapaJanela.semente), leito);
-  return fio > p && ponteEm(x, z) === null ? fio : p;
+  return fio > p && apoioAltoEm(x, z) === null ? fio : p;
 }
 
 /**
@@ -2195,8 +2233,8 @@ function abrigoEm(x: number, z: number): number {
  */
 function alturaCorpoEm(l: { x: number; z: number }, profNado = PROF_NADO): number {
   if (!mapaJanela) return GROUND_Y;
-  // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre).
-  const ponte = ponteEm(l.x, l.z);
+  // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre); PT1: ou o da pedra.
+  const ponte = apoioAltoEm(l.x, l.z);
   if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l, profNado));
   return alturaCorpoSemPonte(l, profNado);
 }
@@ -2300,7 +2338,6 @@ function snapshot(): string {
         emRota: corpo.emRota(),
         rotaT: Number(corpo.rotaT.toFixed(1)),
         totalRota: Number(corpo.totalRota.toFixed(1)),
-        energia: Number(corpo.energia.toFixed(3)),
         carga: Number(corpo.carga().toFixed(3)),
         carregando: corpo.carregando(),
         miraFinalId: corpo.miraFinalId,
@@ -2424,20 +2461,20 @@ function processar(evs: EventoGesto[]): void {
     if (ev.gesto === 'trajetoria') {
       // E1b: cada comando custa sono; apagada, ela ignora.
       if (!sobrevivencia.comando()) {
-        tracoStarted = false;
+        corpo.dedoNoTraco = tracoStarted = false;
         continue;
       }
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
         const feito = tracarDoDedo(corpo, sobrevivencia, pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
-        tracoStarted = false;
+        corpo.dedoNoTraco = tracoStarted = false;
         // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
         if (feito) continue;
         corpo.finalizarRota(alvos);
         // E3b: o instinto pode ignorar o traço que a afasta da comida; a afinidade baixa, largá-lo.
         sobrevivencia.aoTraco('fim', paraCena(pts[pts.length - 1]));
       }
-      tracoStarted = false;
+      corpo.dedoNoTraco = tracoStarted = false;
       continue;
     }
     const pm = pontosMundo(ev.pontos);
@@ -2461,30 +2498,43 @@ function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
   if (!corpo) return out;
   for (const quem of QUEM) {
     const b = perigoView?.bicho(quem);
-    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', ...vistoEm(simDeMundo(b.x, b.z)), raio: RAIO_BICHO[quem] });
+    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', ...vistoEm(simDeMundo(b.x, b.z), RAIO_BICHO[quem]) });
   }
-  if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: 6 });
+  if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: raioDaComida(comidaMarcada) });
   if (ponto && sobrevivencia.ligada() && tempo) {
     const l = localDe(ponto);
-    const achado = procurarComida(l.x, alturaChaoEm({ x: l.x, z: l.y }), l.y, fracaoDoAno(tempo.estado()), 0.9, 2.2);
+    const chaoDali = alturaChaoEm({ x: l.x, z: l.y });
+    const achado = procurarComida(l.x, chaoDali, l.y, fracaoDoAno(tempo.estado()), 0.9 * rig.folgaDoPonto(l.x, chaoDali, l.y), 2.2);
     if (achado) {
       const id = `comida:${achado.x.toFixed(2)},${achado.z.toFixed(2)}`;
       especieDaComida.clear();
       especieDaComida.set(id, achado.especie);
-      if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(achado.x, achado.z), raio: 6 });
+      if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(achado.x, achado.z), raio: raioDaComida(achado) });
     }
   }
-  out.push({ id: 'animal', tipo: 'animal', ...vistoEm({ ...corpo.pos }), raio: 12 });
+  out.push({ id: 'animal', tipo: 'animal', ...vistoEm({ ...corpo.pos }, 12) });
   return out;
+}
+
+function raioDaComida(l: { x: number; z: number }): number {
+  return raioDoToque(6, rig.folgaDoPonto(l.x, alturaChaoEm(l), l.z));
 }
 
 /** O meio do corpo de um animal, em m acima do pé (o toque mira o que se vê, não o pé). */
 const MEIO_CORPO_M = 0.45;
-/** O pé (px da sim) e onde o meio do corpo aparece no plano em que `mundoDeTela` lê o dedo. */
-function vistoEm(pos: Vec2): { pos: Vec2; visto: Vec2 } {
+/** O pé (px da sim), onde o meio do corpo aparece no plano em que `mundoDeTela` lê o dedo, e o raio do toque, que na CÂMERA PRÓXIMA cresce para o que está longe. */
+function vistoEm(pos: Vec2, raio: number): { pos: Vec2; visto: Vec2; raio: number } {
   const chao = corpo ? alturaChaoEm(paraCena(corpo.pos)) : 0;
-  rig.camera.getWorldDirection(_vTela);
-  return { pos, visto: pontoVisto(pos, alturaCorpoEm(paraCena(pos), profNadoDela()) + MEIO_CORPO_M - chao, _vTela, PX) };
+  const c = paraCena(pos);
+  const meio = alturaCorpoEm(c, profNadoDela()) + MEIO_CORPO_M;
+  rig.rumoDoOlhar(c.x, meio, c.z, _vTela);
+  const k = rig.folgaDoPonto(c.x, meio, c.z);
+  return { pos, visto: pontoVisto(pos, meio - chao, _vTela, PX), raio: raioDoToque(raio, k) };
+}
+
+/** O raio (px da sim) com que a folga do dedo, fixa no chão, vale `k` vezes mais. */
+function raioDoToque(raio: number, k: number): number {
+  return (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX;
 }
 
 /** Ponto de mundo (m) → px da sim (local da janela). */
@@ -2501,8 +2551,7 @@ function moverPara(pontos: Vec2[]): string {
 /** Põe ela no ponto de mundo (m), sem rota (os botões de TELEPORTE). */
 function porNoPonto(x: number, z: number): void {
   if (!corpo) return;
-  corpo.cancelarRota();
-  corpo.pos = simDeMundo(x, z);
+  corpo.porEm(simDeMundo(x, z));
 }
 
 /** B54: ela cabe ali (mundo), no seco, dentro da janela e fora de árvore, pedra e tronco? */
@@ -2820,7 +2869,7 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   porNoPonto(r.lago[0], r.lago[1]);
   b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
 });
-// CB5 (TELEPORTE › LUGARES): a água turva do pântano, para ver os ACERTOS DA ÁGUA (a cratera e a cheia ali).
+// CB5 (TELEPORTE › LUGARES): a água turva do pântano (a cratera e a cheia ali).
 document.getElementById('testePantano')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mapaJanela) return;
@@ -3719,10 +3768,10 @@ function pegadaDaCamera(): Caixa | null {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const [sx, sy] of CANTOS_PEGADA) {
     PONTO_PEGADA.set(sx, sy, -1).unproject(camera);
+    raioDoCanto(camera, sx, sy, PONTO_PEGADA, DIR_PEGADA);
     for (const plano of PLANOS_PEGADA) {
       const y = rig.focus.y + plano;
-      // Raios paralelos (ortográfica) até o plano do chão.
-      const t = (y - PONTO_PEGADA.y) / DIR_PEGADA.y;
+      const t = ateOPlano(camera, PONTO_PEGADA, DIR_PEGADA, y);
       const x = PONTO_PEGADA.x + DIR_PEGADA.x * t;
       const z = PONTO_PEGADA.z + DIR_PEGADA.z * t;
       if (x < x0) x0 = x;
@@ -3809,6 +3858,8 @@ const quadroEstilo: QuadroEstilo = {
   nevoa: 1,
   fechado: 0,
   aproximacao: 0,
+  fimDoVeu: Infinity,
+  veu: new THREE.Color(),
 };
 const corFeixeLua = new THREE.Color();
 
@@ -3850,6 +3901,8 @@ function atualizarEstiloDoQuadro(): void {
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
   q.tempo = time;
+  q.fimDoVeu = rig.fimDoVeu;
+  if (scene.fog) q.veu.copy(scene.fog.color);
   q.sombra = world.sun.shadow;
   q.nuvens = world.nuvens;
   pipeline.atualizarEstilo(q);
@@ -3864,7 +3917,7 @@ function togglePuloAuto(): void {
 }
 
 /** R7: o que a `Mundo` do corpo já tem dos colisores da flora (lista, mundo, origem). */
-const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], relidaS: 0 };
+const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], travessias: [] as readonly ColisorMundo[], relidaS: 0 };
 /** De quanto em quanto (s) a água é relida: a cheia faz ponte do tronco seco, e a vazante a desfaz. */
 const RELE_PONTES_S = 1;
 
@@ -3884,7 +3937,7 @@ function sincronizarContato(): void {
   const marcada = marcarPontes(lista, (x, z) => ponteEm(x, z) !== null);
   if (igual && !pontesMudaram(contatoSinc.marcada, marcada)) return;
   colisoresDe(mundo).definir('flora', colisoresLocais(marcada, origemMundo, PX));
-  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y, marcada });
+  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y, marcada, travessias: marcada.filter((c) => c.tipo === 'travessia' && c.ponte) });
 }
 
 /**
@@ -4032,7 +4085,7 @@ function atualizarCameraAuto(dt: number): void {
   // `lookAt` não atualiza a matriz inversa; sem isto o NDC usaria a câmera do
   // quadro anterior (e a borda errada no primeiro quadro).
   rig.camera.updateMatrixWorld();
-  ndcAlvo.set(alvoLocal.x, 0.0, alvoLocal.y).project(rig.camera);
+  ndcAlvo.set(alvoLocal.x, alturaChaoEm({ x: alvoLocal.x, z: alvoLocal.y }), alvoLocal.y).project(rig.camera);
   const passo = cameraAuto.giro(dt, {
     dx: alvo.x - corpo.pos.x,
     dz: alvo.y - corpo.pos.y,
@@ -4176,10 +4229,13 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
 const alturaDela = new AlturaDoCorpo();
 /** A altura em que ela se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
 function alturaDoApoio(dt: number, x: number, z: number): number {
-  const y = alturaCorpoEm({ x, z }, profNadoDela());
+  // PT1: no salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
+  const salto = corpo?.saltoDePedra();
+  const em = (p: Vec2): number => alturaCorpoEm(paraCena(p), profNadoDela());
+  const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : alturaCorpoEm({ x, z }, profNadoDela());
   // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
   const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
-  const apoio: Apoio = lamina > y ? 'lamina' : ponteEm(x, z) !== null ? 'ponte' : 'chao';
+  const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : 'chao';
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
 
@@ -4268,6 +4324,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     fz = THREE.MathUtils.lerp(fz, local.y + f.z - falta.z, perto);
     fy = THREE.MathUtils.lerp(fy, chaoY + 0.55, perto);
   }
+  rig.ela.set(local.x, chaoY + 0.55, local.y);
   rig.elasticFollow(fx, fy, fz, dtReal, perto);
   atualizarCameraAuto(dtReal);
   // MORRO NÃO TAPA A CRIATURA (T4, decisão D4): se o chão entre a câmera e o
@@ -4277,16 +4334,23 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   focoOclusao.x = local.x;
   focoOclusao.y = chaoY + 0.55;
   focoOclusao.z = local.y;
-  const pitchLivre = pitchOclusao.calcular(
+  // CÂMERA PRÓXIMA: o que tapa é o chão na linha dela à câmera, que só no centro da tela é o eixo.
+  const proxima = rig.vistaProxima(rig.pitch);
+  const linha = proxima ? linhaDaVista(focoOclusao, rig.focus, proxima) : rig;
+  const linhaLivre = pitchOclusao.calcular(
     mapaJanela ? alturasDaCamera : chaoDaCamera,
     focoOclusao,
-    rig.yaw,
-    rig.pitch,
+    linha.yaw,
+    linha.pitch,
     mapaJanela,
     (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0,
-    MONTANHA.ligada ? SEM_OCLUSAO_MONTANHA : SEM_OCLUSAO_PADRAO
+    semOclusaoDaqui()
   );
-  const ajusteAlvo = pitchLivre - rig.pitch;
+  const pitchLivre = !proxima ? linhaLivre : linhaLivre < linha.pitch ? eixoDaLinha(linhaLivre, focoOclusao, rig.focus, proxima) : rig.pitch;
+  // Na descida a vista baixa um pouco, devagar, para o alto da tela achar chão.
+  const descer = proxima && mapaJanela ? pitchComChao(alturasDaCamera.chao, rig.focus, proxima) - rig.pitch : 0;
+  desceNoVazio += (descer - desceNoVazio) * (1 - Math.exp(-DESCE_RITMO * Math.max(0, dtReal)));
+  const ajusteAlvo = Math.min(pitchLivre - rig.pitch, proxima ? desceNoVazio : 0);
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
   rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
   rig.passoTremor(dtReal);
@@ -4297,6 +4361,10 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const falta = frenteDaCorrida.falta;
   rig.manterNaVista(local.x - falta.x * perto, chaoY + 0.55, local.y - falta.z * perto, 0, 0, 1 - perto * (1 - FRENTE_MAX));
   rig.manterNaVista(local.x, chaoY + 0.55, local.y, dtReal, perto);
+  if (mapaJanela) {
+    rig.fecharNoVeu(origemMundo, LARGURA_JANELA);
+    rig.lerChaoPerto(alturasDaCamera.chao);
+  }
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
@@ -4306,9 +4374,14 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.camera.position,
     oclusaoAlvo.set(local.x, chaoY + 0.5, local.y)
   );
+  world.oclusao.uOclusaoSome.value.set(...faixaDoSumico(aproximacao(rig.height), rig.vistaProxima(), rig.pitch));
+  VISTA_LARGA.forma = formaAMais(aproximacao(rig.height));
   if (MONTANHA.ligada && mapaJanela && corpo) {
     silhueta ??= criarSilhueta(world.wolf.root);
-    silhueta.atualizar(alturasDaCamera.chao, pedrasAltasPerto(corpo.pos), local.x, chaoY, local.y, corpo.olhar, rig.yaw, rig.pitch + rig.ajustePitch, corpo.porte, dtReal);
+    const v = rig.vistaProxima();
+    const l = v ? linhaDaVista(focoOclusao, rig.focus, v) : { yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch };
+    const ate = v ? Math.hypot(rig.camera.position.x - local.x, rig.camera.position.z - local.y) : Infinity;
+    silhueta.atualizar(alturasDaCamera.chao, pedrasAltasPerto(corpo.pos), local.x, chaoY, local.y, corpo.olhar, l.yaw, l.pitch, corpo.porte, dtReal, ate);
   }
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
@@ -4350,6 +4423,7 @@ function tirarTela(): void {
  */
 const som = new SomJogo();
 ligarSomNaTela(som);
+const somPos = new THREE.Vector3();
 const somFrente = new THREE.Vector3();
 const somCima = new THREE.Vector3();
 const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0 };
@@ -4367,10 +4441,12 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
   const e = cam.matrixWorld.elements;
   somFrente.set(-e[8], -e[9], -e[10]).normalize();
   somCima.set(e[4], e[5], e[6]).normalize();
+  // O ouvinte fica à distância da ortográfica: o lado de cada som não muda com a CÂMERA PRÓXIMA.
+  somPos.copy(cam.position).addScaledVector(somFrente, rig.distance - DISTANCIA_LONGE);
   const r = world.wolf.root.position;
   som.quadro({
     dt, pausa, eventos,
-    camera: { pos: cam.position, frente: somFrente, cima: somCima },
+    camera: { pos: somPos, frente: somFrente, cima: somCima },
     criatura: r,
     escala: 1,
     correndo: corpo.correndo() && corpo.emDeslocamento(),
@@ -4481,7 +4557,7 @@ function loop(now: number): void {
   }), !corpo.emDeslocamento());
   // R15: o tom da barra segue o bioma onde ela está (`barra_tom.ts`).
   tomDaBarra.quadro(dtReal);
-  // E5 + E1b: fase, sprint pela sede e bloqueios do trecho zerado no corpo.
+  // E5 + E1b: fase e bloqueios do trecho zerado no corpo.
   sobrevivencia.aplicarCorpo(corpo);
   // E4: caçadores, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
   if (!pausa) quadroDoPerigo(dt);
@@ -4578,9 +4654,10 @@ function loop(now: number): void {
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
     pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
-      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, OTIM.aguaAcertos && agua.sobeCheia > 0), bocasPerto);
+      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0), bocasPerto);
   }
-  levarPocaAGrama();
+  // DS10: a poça desenhada chega à textura que a grama lê.
+  pintarPocaNaGrama(agua, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
   // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
   definirPesoCheia(agua ? pesoCheia(agua.sobeCheia) : 0);
   // N3b: o nenúfar (cartão da beira) boia na água subida.
@@ -4608,6 +4685,7 @@ function loop(now: number): void {
     etQuadro = et;
     climaAgora = clima.atualizar(et);
     ceu.aproximacao = aproximacao(rig.height);
+    ceu.distanciaFoco = rig.distance;
     ceu.atualizar(et, climaAgora, rig.centroTela, dt, pipeline.scale / 100);
     // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
     atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
@@ -4752,8 +4830,9 @@ function loop(now: number): void {
   if (MONTANHA.ligada && world?.grama) {
     pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
     const c = paraCena(corpo.pos);
-    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && ponteEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);
+    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && apoioAltoEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);
   }
+  moverFolhas(dt);
   atualizarPegadas(dt, dtJogo);
   desempenho.marca(F.pegadas);
   if (particulas && tempo && climaAgora && ceu && world) {
@@ -4821,7 +4900,6 @@ function loop(now: number): void {
     medidorTrabalho.fechar();
     hud.setFpsPotencial(medidorTrabalho.fpsPotencial);
     atualizarPainelDebug();
-    hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
     atualizarHudTempo();
   }
@@ -4964,6 +5042,7 @@ function onUp(e: PointerEvent): void {
 function anularGesto(estado: GestoCancelado | null, ficaRota = false): void {
   if (!estado) return;
   if (corpo) {
+    corpo.dedoNoTraco = false;
     if (estado.desenhando && tracoStarted && !ficaRota) corpo.cancelarRota();
     if (estado.segurando) corpo.cancelarSegurar();
   }
@@ -5039,8 +5118,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       (pedrasSoltas?.sim.fatorPasso() ?? 1) *
       (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
       (correSobreAgua() ? 1 : fatorVau(profundidadeAguaDela(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
-    ganhoEnergia: (x, y) =>
-      superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 0,
     emChamas: (x, y) => chamasAFerem(origemMundo.x + x / PX, origemMundo.y + y / PX),
   };
 
@@ -5093,6 +5170,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     arVento: () => ({ veus: arVento.veus.vivos, aneis: arVento.anel.vivos, pecasDoAnel: arVento.anel.pecas, folhas: arVento.soltas.quantas(FOLHA), grama: arVento.soltas.quantas(GRAMA) }),
     // MA3b: pedras soltas no chão, as que ainda rolam e os deslizamentos até agora.
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
+    // R32: quantas folhas do chão estão no ar.
+    folhasNoAr: () => folhasSoltas.voando,
     imagem: modoImagem,
     // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
     estilo2,
@@ -5624,11 +5703,9 @@ async function boot(): Promise<void> {
       procuraLugar.alem(correrArvore, 'CORRER CONTRA ÁRVORE', naTerraAlem);
       return;
     }
-    corpo.cancelarRota();
+    corpo.porEm(r.de);
     corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, m, alvos);
     corpo._esbarradas.clear();
-    corpo.pos = { ...r.de };
-    corpo.energia = Math.max(corpo.energia, 0.9);
     const pontos: Vec2[] = [];
     for (let i = 1; i <= 30; i++) pontos.push({ x: r.de.x + ((r.ate.x - r.de.x) * i) / 30, y: r.de.y + ((r.ate.y - r.de.y) * i) / 30 });
     moverPara(pontos);

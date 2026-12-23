@@ -155,12 +155,6 @@ body.teclado #tecladoDica { display: block; }
   width: 17px; height: 17px; border: none; border-radius: 50%; background: var(--gold);
 }
 
-#energyWrap {
-  position: absolute; left: 12%; right: 12%; bottom: calc(13px + env(safe-area-inset-bottom));
-  height: 7px; border-radius: 5px; overflow: hidden;
-  background: rgba(4, 12, 8, 0.55); border: 1px solid rgba(184,240,196,0.16);
-  pointer-events: none;
-}
 /*
  * R9 (classe `nova`, a base da FÍSICA): barra minimalista (no topo desde o R15) — cores sólidas, sem margem,
  * sem texto. A sombra (#molduraVida) é sempre o máximo; a VIDA é a faixa
@@ -276,8 +270,7 @@ body.teclado #tecladoDica { display: block; }
 #relatorioOpcoes { display: grid; gap: 8px; }
 #relatorio button small { display: block; margin-top: 4px; font-size: 9px; color: var(--dim); }
 #relatorioEvolucao:empty { display: none; }
-#relatorio[hidden], #necessidades[hidden], #morte[hidden], #necessidades > #avisoNec[hidden], #energyWrap[hidden] { display: none; }
-#energy { display: block; height: 100%; width: 100%; background: var(--green); transition: width 0.12s linear; }
+#relatorio[hidden], #necessidades[hidden], #morte[hidden], #necessidades > #avisoNec[hidden] { display: none; }
 
 #loading {
   position: fixed; inset: 0; display: grid; place-items: center; align-content: center; z-index: 10;
@@ -328,8 +321,6 @@ body.teclado #tecladoDica { display: block; }
   grid-template-columns: repeat(12, minmax(0, 1fr));
   background: rgba(6, 17, 12, 0.86); border: 1px solid var(--line); border-radius: 11px;
 }
-/* A energia mora no mesmo canto, e o ⚙ aberto cobre a barra. */
-body:has(#revisaoBarra) #energyWrap { display: none; }
 #revisaoTexto { grid-column: 1 / span 10; min-height: 48px; align-self: center; padding-left: 3px; }
 #revisaoTitulo { font-size: 13px; color: var(--gold); letter-spacing: 0.04em; }
 #revisaoOlhe { margin-top: 3px; font-size: 11px; line-height: 1.3; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import defsJson from '../../dados/necessidades.json';
 import calendario from '../../dados/calendario.json';
-import { Necessidades, energiaDoSprint, fraseDaMorte, passoDaOpcao, type AmbientePasso, type DefsNecessidades } from '../src/sim/necessidades';
+import { Necessidades, fraseDaMorte, passoDaOpcao, type AmbientePasso, type DefsNecessidades } from '../src/sim/necessidades';
 import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from '../src/sim/frio_sono';
 
 const DEFS = defsJson as unknown as DefsNecessidades;
@@ -199,19 +199,11 @@ describe('E3: molhado', () => {
 });
 
 describe('E3: desligada, nada muda', () => {
-  it('sem a opção o passo não anda e a estamina é a do corpo; sem ambiente não há ícone', () => {
+  it('sem a opção o passo não anda; sem ambiente não há ícone', () => {
     const n = new Necessidades(DEFS, S_DIA);
     const frio = amb({ ...NOITE, arC: -20 }, 1, true);
     for (let i = 0; i < 30 * 60; i++) passoDaOpcao(false, n, 1 / 30, 60, 'parado', frio);
     expect(n.estado()).toEqual({ fome: 1, sede: 1, sono: 1, vida: 1, morta: false, icones: [], apagada: false });
-    // Desligada, a energia do sprint é a do corpo (a estamina de antes).
-    n.sede = 0;
-    expect(energiaDoSprint(false, n, 0.37)).toBe(0.37);
-    // Ligada, não há estamina: correr depende só da sede.
-    expect(energiaDoSprint(true, n, 0.37)).toBe(0);
-    n.sede = 0.01;
-    expect(energiaDoSprint(true, n, 0.37)).toBe(1);
-
     const e1 = new Necessidades(DEFS, S_DIA);
     for (let i = 0; i < 30 * 60; i++) e1.passo(1 / 30, 'parado');
     expect(e1.icones()).toEqual([]);

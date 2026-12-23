@@ -41,7 +41,6 @@ function correrReto(m: Mundo, semente: number, fim = 18, correndo = true): { esb
   if (correndo) c.comandar({ acao: 'segurar', alvo: pts[29], pontos: [] }, m, []);
   let esbarrou = false;
   for (let t = 0; t < 10 && (c.emRota() || c.emInercia()); t += DT) {
-    c.energia = 1;
     c.passo(DT, m, []);
     if (c.drenarEventos().includes('esbarrao:arvore')) esbarrou = true;
   }
@@ -128,7 +127,6 @@ describe('B70 — correndo em volta da pedra com árvore perto', () => {
     c.pos = v2(7 * PX, 6.5 * PX);
     const eventos: string[] = [];
     for (let t = 0; t < 4; t += DT) {
-      c.energia = 1;
       c.dirigir(v2(1, 0));
       if (t === 0) c.comandar({ acao: 'segurar', alvo: c.pos, pontos: [] }, m, []);
       c.passo(DT, m, []);

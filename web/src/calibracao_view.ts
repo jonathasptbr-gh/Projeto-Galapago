@@ -28,7 +28,7 @@ export function criarPainelCalibracao(acoes: AcoesCalibracao, saltos: { hora: nu
   caixa.id = 'calibracao';
   caixa.style.cssText = [
     'position:fixed',
-    // Embaixo à direita: o alto é do cartão do HUD e do ⚙; acima da barra de energia.
+    // Embaixo à direita: o alto é do cartão do HUD e do ⚙.
     'right:8px',
     'bottom:28px',
     'max-width:min(360px, calc(100vw - 16px))',

@@ -54,14 +54,12 @@ function andar(m: Mundo, c: Corpo, b: Vec2, seg = 12, vigiar?: Colisor, correr =
   c.comandar({ acao: 'mover', pontos: pts }, m, []);
   if (correr) {
     c.comandar({ acao: 'segurar' }, m, []);
-    c.energia = 1;
   }
   const eventos: string[] = [];
   let t = 0;
   let perto = Infinity;
   let boteNoAr = false;
   while (c.emRota() && t < seg) {
-    if (correr) c.energia = 1;
     c.passo(DT, m, []);
     eventos.push(...c.drenarEventos());
     if (vigiar && !c.noAr()) perto = Math.min(perto, distanciaAoEixo(c.pos, vigiar));
@@ -228,7 +226,6 @@ describe('R7 — árvore: contorna andando, esbarra correndo', () => {
     const derrubadas: string[] = [];
     let noEsbarrao = -1;
     for (let t = 0; t < 12 && c.emRota(); t += DT) {
-      c.energia = 1;
       c.passo(DT, m, []);
       const ev = c.drenarEventos();
       eventos.push(...ev);

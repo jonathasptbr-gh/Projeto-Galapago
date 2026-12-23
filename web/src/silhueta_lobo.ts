@@ -25,8 +25,8 @@ const ALTURA_DO_CORPO = 0.4;
 const ESMAECE_S = 0.15;
 
 export interface SilhuetaDoLobo {
-  /** `x, y, z`: o chão onde ele pisa; `rumo`: para onde olha (unitário). `chaoEm`: a altura do relevo; `pedras`: as altas em volta. */
-  atualizar(chaoEm: (x: number, z: number) => number, pedras: readonly PedraAlta[], x: number, y: number, z: number, rumo: { x: number; y: number }, yaw: number, pitch: number, porte: number, dt: number): void;
+  /** `x, y, z`: o chão onde ele pisa; `rumo`: para onde olha (unitário). `chaoEm`: a altura do relevo; `pedras`: as altas em volta; `yaw` e `pitch`: a linha dele à câmera, que fica a `ate` u no plano. */
+  atualizar(chaoEm: (x: number, z: number) => number, pedras: readonly PedraAlta[], x: number, y: number, z: number, rumo: { x: number; y: number }, yaw: number, pitch: number, porte: number, dt: number, ate?: number): void;
   /** 0..1: quanto está acesa. */
   readonly acesa: number;
 }
@@ -41,7 +41,9 @@ export function criarSilhueta(root: THREE.Object3D): SilhuetaDoLobo {
   material.name = 'silhueta_lobo';
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>',
-      `#include <project_vertex>\n  gl_Position = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ${PARA_A_CAMERA.toFixed(2)}, 0.0));`);
+      `#include <project_vertex>\n  // Na perspectiva, rumo ao olho: a cópia não sai de cima do corpo.
+  mvPosition.xyz -= (isOrthographic ? vec3(0.0, 0.0, -1.0) : normalize(mvPosition.xyz)) * ${PARA_A_CAMERA.toFixed(2)};
+  gl_Position = projectionMatrix * mvPosition;`);
   };
   const originais: THREE.Mesh[] = [];
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) originais.push(o as THREE.Mesh); });
@@ -65,11 +67,11 @@ export function criarSilhueta(root: THREE.Object3D): SilhuetaDoLobo {
   let acesa = 0;
   return {
     get acesa() { return acesa; },
-    atualizar(chaoEm, pedras, x, y, z, rumo, yaw, pitch, porte, dt) {
+    atualizar(chaoEm, pedras, x, y, z, rumo, yaw, pitch, porte, dt, ate) {
       const l = MEIO_CORPO * porte, h = y + ALTURA_DO_CORPO * porte;
       const tapa = [0, l, -l].some((d) => {
         const p = { x: x + rumo.x * d, y: h, z: z + rumo.y * d };
-        return pedraTapa(pedras, p, yaw, pitch) || chaoTapa(chaoEm, p, yaw, pitch);
+        return pedraTapa(pedras, p, yaw, pitch, ate) || chaoTapa(chaoEm, p, yaw, pitch, ate);
       });
       acesa = clamp01(acesa + ((tapa ? 1 : -1) * Math.max(0, dt)) / ESMAECE_S);
       material.opacity = OPACIDADE * acesa;

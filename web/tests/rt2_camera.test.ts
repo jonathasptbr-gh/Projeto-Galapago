@@ -387,8 +387,9 @@ describe('B85: de perto a vista é elástica', () => {
   // [caso, caminho, o que ela faz, aceleração máxima, aceleração média quadrática máxima] — com a câmera rígida de antes:
   // corrida 62 e 14, freada 75 e 11, pulo 75 e 13, golpe 302 e 30, zigue-zague 73 a 81 e 36.
   const CASOS: [string, [number, number][], (c: Corpo, k: number) => void, number, number][] = [
-    ['corrida', [[-28, 0]], corre, 30, 11], ['freada', [[-9, 0]], corre, 45, 10], ['pulo', [[-18, 0]], pula, 40, 11],
-    ['golpe', [[-15, 0]], apanha, 125, 16], ['zigue-zague', zigue, corre, 85, 23],
+    // (a corrida não chega ao fim do caminho nos 5,5 s: parar correndo é a freada, curta ou depois de correr muito)
+    ['corrida', [[-40, 0]], corre, 30, 11], ['freada', [[-9, 0]], corre, 45, 10], ['freada longa', [[-22, 0]], corre, 45, 11], ['pulo', [[-18, 0]], pula, 40, 11],
+    ['golpe', [[-15, 0]], apanha, 125, 16], ['zigue-zague', zigue, corre, 85, 24],
   ];
   it('arrancada, freada, pulo, golpe e zigue-zague chegam macios, e ela não sai da tela', () => {
     for (const [w, h] of [[390, 844], [844, 390]]) for (const altura of [6, 9]) for (const [nome, pts, faz, pico, media] of CASOS) {
@@ -400,7 +401,7 @@ describe('B85: de perto a vista é elástica', () => {
     }
   });
   it('a corrida reta para o alto e para baixo da tela arranca tão macia quanto a de lado', () => {
-    for (const [w, h] of [[390, 844], [844, 390]]) for (const altura of [6, 9, 12]) for (const z of [-28, 28]) {
+    for (const [w, h] of [[390, 844], [844, 390]]) for (const altura of [6, 9, 12]) for (const z of [-40, 40]) {
       const r = seguir([[0, z]], w, h, altura, corre), de = `${w}×${h}, altura ${altura}, z ${z}`;
       expect(r.a, de).toBeLessThan(40);
       expect(r.rms, de).toBeLessThan(11);
@@ -416,7 +417,7 @@ describe('B85: de perto a vista é elástica', () => {
   });
   it('com a vista girando num caminho para baixo da tela, o corpo não fica cortado de lado', () => {
     for (const altura of [6, 7, 9]) for (const faz of [corre, () => {}]) {
-      expect(seguir([[0, 22]], 390, 844, altura, faz, true).fora, `altura ${altura}`).toBeLessThan(0.15); // já foi 1,5 s
+      expect(seguir([[0, 22]], 390, 844, altura, faz, true).fora, `altura ${altura}`).toBeLessThan(0.17); // já foi 1,5 s; parando correndo, 9 quadros
     }
   });
   it('no golpe de lado, em pé, o centro dela fica longe da borda e o corpo volta inteiro à tela depressa', () => {

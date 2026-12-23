@@ -83,22 +83,22 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 
 Arquivos: `criatura_estilo.ts`
 
-O pelo recebe duas cores, azul-acinzentada e creme, com manchas largas presas à posição de repouso da pele: elas acompanham os ossos. É fosco e recebe a luz e a sombra da cena.
+O dorso é marfim; pernas, focinho e ponta da cauda, castanho escuro (`criatura` em `estilo.json`). As manchas ficam presas à posição de repouso da pele e acompanham os ossos. É fosco e recebe a luz e a sombra da cena.
 
 - Só os materiais `Main` e `Main_Light` do modelo mudam. Olhos e nariz ficam com o brilho do GLB.
 - Não há textura, contorno, luz em faixas nem passe extra. Modelo, escala, clipes e regras não mudam.
-- **CONTRASTE DA CRIATURA** (⚙ › TESTES DA VERSÃO, desligada; `contraste` em `estilo.json`): dorso marfim; pernas, focinho e ponta da cauda em castanho escuro. Troca ao vivo, sem recompilar. É só imagem: quem a caça não vê diferença.
+- O contraste é só imagem: quem a caça não vê diferença.
 
-Diferença de claridade (L de 0 a 100) entre ela e o chão em volta, desligada → ligada:
+Diferença de claridade (L de 0 a 100) entre ela e o chão em volta:
 
 | campo | mata | margem | chuva na mata | cume | neve | lua cheia | lua nova | incêndio |
 |---|---|---|---|---|---|---|---|---|
-| −10 → +7 | −6 → +10 | −6 → +9 | −1 → +15 | 0 → +19 | −32 → −17 | −4 → +2 | 0 → +2 | −12 → +5 |
+| +7 | +10 | +9 | +15 | +19 | −17 | +2 | +2 | +5 |
 
-- **Armadilha:** a distância de cor média não serve de prova. No campo ela cai (25 → 20), mas o cinza escuro se confunde com a sombra da grama e o claro não. Castanho por inteiro foi descartado: tem a claridade da grama.
+- **Armadilha:** a distância de cor média não serve de prova: um cinza escuro fica mais longe da grama que o marfim, e mesmo assim se confunde com a sombra dela. Castanho por inteiro tem a claridade da grama.
 - **Medida:** repetida, ela varia menos de 1, e até 5 no incêndio, onde a chama se move.
 - **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade e fazia o marfim devolver mais luz do que recebia.
-- **Limite:** o ganho é na mata, na margem, na chuva e no cume. Na neve a diferença cai à metade e ainda se lê; no incêndio ela também cai. À noite a opção quase não ajuda: a lua nova deixa a tela quase preta.
+- **Limite:** ela se destaca mais na mata, na margem, na chuva e no cume. Na neve é mais escura que o chão. À noite quase não se destaca: a lua nova deixa a tela quase preta.
 
 **Conferir:** teste `criatura_estilo.test.ts`.
 
@@ -129,7 +129,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Distância:** a câmera é o ouvinte e dá o lado; o volume cai pela distância da fonte até a **criatura**.
 - **Passos:** quase calados e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
 - **Chão do passo**, na ordem: água rasa, neve, lama, pedra, folhas, terra ou grama. Em mato alto (sub-bosque, grama alta, capim da beira) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam.
-- **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
+- **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, cansaço, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto. O vento fraco sai grave (`corte_calmo_hz`): aberto, ele tem o timbre da água.
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça, pântano e o trecho solto por cratera calam.
   - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica abaixo dos passos e das mordidas.

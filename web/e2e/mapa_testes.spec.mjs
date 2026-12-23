@@ -34,17 +34,17 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     return { semente: r.janela.semente, x: r.janela.origem[0] + r.corpo.pos[0] / 32, z: r.janela.origem[1] + r.corpo.pos[1] / 32 };
   });
 
-  // O jogador com uma configuração de teste fora do padrão: os acertos da água ligados e uma escolha aposentada.
+  // O jogador com uma configuração de teste fora do padrão: o chacoalhar desligado e uma escolha aposentada.
   await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
     localStorage.setItem('galapago-teste-sub-bosque', '1');
-    localStorage.setItem('galapago-teste-agua-acertos-cb5', '1');
+    localStorage.setItem('galapago-teste-tremor-r31', '0');
     localStorage.setItem('galapago-debug-gpu', '1');
     localStorage.setItem('galapago-caminho-so-destino', '1');
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await esperarJogo();
-  await expect(page.locator('#testeAguaAcertos')).toHaveText('ACERTOS DA ÁGUA: ON');
+  await expect(page.locator('#testeTremor')).toHaveText('CHACOALHAR NO ESBARRÃO: OFF');
   // A escolha de um botão que saiu some na abertura.
   expect(await page.evaluate(() => localStorage.getItem('galapago-teste-sub-bosque'))).toBeNull();
   await page.evaluate(() => {
@@ -88,7 +88,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.dpr).toBeGreaterThan(0);
   // A configuração do ensaio é a fixa do mapa (3×, o resto no padrão), não a do jogador; e vai no JSON.
   expect(m.configuracao.sub_bosque).toBe(3);
-  expect(m.configuracao.testes.aguaAcertos).toBe(false);
+  expect(m.configuracao.testes.tremor).toBe(true);
   expect(m.configuracao.qualidade).toBe(m.qualidade);
   // O ESPERAR GPU guardado pelo jogador não vale no ensaio; o modo é o padrão.
   expect(m.configuracao.esperar_gpu).toBe(false);
@@ -99,7 +99,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.configuracao.hud.caminho_so_destino).toBe(false);
   for (const x of m.medidas) expect(x.agua_no_chao).toHaveProperty('cheia_m');
   // Na volta vale a do jogador.
-  await expect(page.locator('#testeAguaAcertos')).toHaveText('ACERTOS DA ÁGUA: ON');
+  await expect(page.locator('#testeTremor')).toHaveText('CHACOALHAR NO ESBARRÃO: OFF');
   expect(m.medidas.map((x) => [x.estacao, x.clima])).toEqual([['mata', 'dia_limpo'], ['campo', 'dia_limpo']]);
   for (const x of m.medidas) {
     expect(x.quadro.quadros).toBeGreaterThan(0);
