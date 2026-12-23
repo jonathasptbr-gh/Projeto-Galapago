@@ -119,8 +119,11 @@ export function formasDaJanela(x0: number, z0: number, semente: number): FormasD
   if (!MONTANHA.ligada) return undefined;
   const m = primeiraMontanha(semente);
   const longe = Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - LARGURA_JANELA), Math.max(z0 - m.z, 0, m.z - z0 - ALTURA_JANELA)) >= RAIO_MACICO;
-  return longe ? undefined : { plano: planoDoRelevo(semente), formacoes: formacoesDaMontanha(semente) };
+  return longe ? undefined : formasDaMontanha(semente);
 }
+
+/** As formas da montanha da semente: segundos na primeira vez de cada thread. */
+export const formasDaMontanha = (semente: number): FormasDaMontanha => ({ plano: planoDoRelevo(semente), formacoes: formacoesDaMontanha(semente) });
 
 /** Guarda as formas que outra thread já fez: aqui elas não se refazem. */
 export function receberFormas(semente: number, f: FormasDaMontanha): void {

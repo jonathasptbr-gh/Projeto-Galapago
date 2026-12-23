@@ -6,10 +6,12 @@ import { semDesenho } from './sem_desenho.mjs';
 // tela notasse. Aqui o TELEPORTE leva à montanha e a janela chega por ele.
 test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ page }) => {
   const erros = [], janelas = [];
+  let plano = false;
   page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));
   page.on('console', (m) => {
     const t = m.text();
     if (m.type() === 'error' || t.includes('GALAPAGO_PREFETCH_ERRO')) erros.push(`console.${m.type()}: ${t}`);
+    if (t.startsWith('GALAPAGO_MONTANHA')) plano = true;
     if (/^GALAPAGO_JANELA\b/.test(t)) Promise.all(m.args().map((a) => a.jsonValue())).then(([, d]) => janelas.push(d)).catch(() => {});
   });
   await semDesenho(page);
@@ -23,6 +25,8 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
     const r = JSON.parse(window.__GALAPAGO__.registro()), [x, z] = r.janela.origem;
     return { x: x + r.corpo.pos[0] / 32, z: z + r.corpo.pos[1] / 32, origem: [x, z] };
   });
+  // MA4: o plano da montanha chega de um Worker próprio, antes de alguém ir lá.
+  await expect.poll(() => plano, { message: 'o plano da montanha chega do Worker', timeout: 60_000 }).toBe(true);
   const antes = await lugar();
   await page.evaluate(() => document.getElementById('testePeMontanha').click());
   await expect(page.locator('#testePeMontanha')).toContainText('O CHÃO LEVA', { timeout: 60_000 });

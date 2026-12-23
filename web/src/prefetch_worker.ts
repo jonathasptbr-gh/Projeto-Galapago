@@ -25,6 +25,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 import { MONTANHA } from './sim/mapa/montanha';
+import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 import { MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { URZE } from './sim/urze';
 
@@ -57,6 +58,11 @@ export interface MensagemMontanha {
   relevoNovo: boolean;
   margemNoChao: boolean;
 }
+
+/** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
+export interface PedidoFormas { formasDe: number }
+/** MA4: as formas prontas: a resposta do pedido, e o que a thread principal repassa aos outros Workers. */
+export interface MensagemFormas { semente: number; formas: FormasDaMontanha }
 
 /**
  * M-L4: memória entre pedidos — os chunks do mapa (até `TETO_CHUNKS_MEMORIA`,
@@ -112,7 +118,16 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha | PedidoFormas | MensagemFormas>) => {
+  if ('formasDe' in ev.data) {
+    const semente = ev.data.formasDe;
+    escopo.postMessage({ semente, formas: formasDaMontanha(semente) } satisfies MensagemFormas);
+    return;
+  }
+  if ('formas' in ev.data) {
+    receberFormas(ev.data.semente, ev.data.formas);
+    return;
+  }
   if ('resumoFlora' in ev.data) {
     resumoFlora = ev.data.resumoFlora;
     return;

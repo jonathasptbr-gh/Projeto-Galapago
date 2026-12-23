@@ -110,7 +110,8 @@ import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
-import { pedrasAltasDa, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
+import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
+import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
@@ -3464,6 +3465,28 @@ function novoWorkerPreparo(): Worker {
   return w;
 }
 
+/**
+ * MA4: as formas da montanha saem de um Worker só para isso, logo depois do
+ * boot, e vão à thread principal e aos Workers do preparo: a primeira chegada à
+ * montanha, andando ou pelo TELEPORTE, já as encontra prontas.
+ */
+let formasProntas: MensagemFormas | null = null;
+const workersDoPreparo = new Set<Worker>();
+function prepararMontanha(semente: number): void {
+  if (!MONTANHA.ligada) return;
+  const w = novoWorkerPreparo();
+  w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
+    formasProntas = ev.data;
+    receberFormas(ev.data.semente, ev.data.formas);
+    for (const p of workersDoPreparo) p.postMessage(formasProntas);
+    w.terminate();
+    console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length });
+  };
+  // Sem ele, cada thread faz as suas quando precisar.
+  w.onerror = () => w.terminate();
+  w.postMessage({ formasDe: semente } satisfies PedidoFormas);
+}
+
 /** M-L3: o preparo do boot nos Workers (o primeiro vira o do streaming). */
 let preparoBoot: PreparoBoot | null = null;
 
@@ -3489,6 +3512,8 @@ function criarCoordenador(
       // cache de bacias já quentes para a primeira troca).
       const worker = (preparoBoot?.entregarWorker() as Worker | null) ?? novoWorkerPreparo();
       preparoBoot = null;
+      workersDoPreparo.add(worker);
+      if (formasProntas) worker.postMessage(formasProntas);
       worker.onmessage = (ev: MessageEvent<RespostaPreparo>) => {
         // O navegador desserializa a mensagem no PRIMEIRO acesso a `data`: é
         // esse custo, na thread principal, que o `clone` do relatório mostra.
@@ -3511,7 +3536,10 @@ function criarCoordenador(
           }
           worker.postMessage(pedido);
         },
-        encerrar: () => worker.terminate(),
+        encerrar: () => {
+          workersDoPreparo.delete(worker);
+          worker.terminate();
+        },
       };
     },
     construir: {
@@ -5328,6 +5356,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // L3.5/C11: com o acelerador do tempo o sol anda rápido demais: o mapa é redesenhado todo quadro.
   definirSombraSempreRefeita(() => Math.abs(tempo?.velocidade ?? 1) > 1);
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
+  prepararMontanha(gerente.semente);
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));

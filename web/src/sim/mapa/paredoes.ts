@@ -301,7 +301,8 @@ let sementeDasVagas = Number.NaN;
 export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaAgua): number {
   if (!MONTANHA.ligada) return 0;
   const m = primeiraMontanha(semente);
-  if (Math.hypot(x - m.x, z - m.z) >= RAIO_MACICO) return 0;
+  // No sopé não há degrau nem rampa: nem se pede o plano.
+  if (Math.hypot(x - m.x, z - m.z) >= RAIO_MACICO || somaDaMontanha(x, z, semente) <= SOBE_RAMPA[0]) return 0;
   if (!vagas || semente !== sementeDasVagas) {
     vagas = (vagas ?? new Float64Array(VAGAS * 3)).fill(Number.NaN);
     sementeDasVagas = semente;
