@@ -18,8 +18,11 @@ import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 
-/** Sempre ligada no jogo; só os testes a desligam, para comparar. */
-export const SERRA_VIVA = { ligada: true };
+/** A serra viva, fixa em todo mundo. */
+export const SERRA_VIVA = {
+  /** @soTeste os testes desligam-na para comparar com a serra de antes. */
+  ligada: true,
+};
 
 export interface CoberturaSerra {
   /** 0..1: quanto o ponto é serra (a do clima, fora da montanha); com 0 os outros campos não valem. */

@@ -5,6 +5,7 @@
  * passagem, e fora dela nada muda.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as THREE from 'three';
 import fogoJson from '../../dados/fogo.json';
 import { comRaizes } from '../src/flora_detalhada';
 import { ZIMBRO, malhaDoZimbro, zimbroDaCelula } from '../src/sim/zimbro';
@@ -32,7 +33,7 @@ import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { chanceDeArvore, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
 import { LOMBO, PREFIXO_PEDRA, malhaPedra, tintaDaPedraDaAgua, type FormaPedra } from '../src/sim/pedra_malha';
 import { sobUrzeDaSerra, urzeDaCelula } from '../src/sim/urze';
-import { floraDoJogo } from './apoio/flora';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
 /** Quantas vezes a divisa das rochas, que pede o plano da montanha inteira, foi lida. */
 const divisa = vi.hoisted(() => ({ lida: 0 }));
@@ -302,6 +303,17 @@ describe('LC2: a flora do plano', () => {
     }
     expect(f.sombra).toBeGreaterThan(0);
     expect(f.sombra).toBeLessThan(f.indices.length);
+    // O mapa de sombra desenha só o começo, e a tela volta a desenhar tudo; sem pedra com sombra, a malha não projeta.
+    const sistema = criarFloraDeTeste(asset);
+    const daCena = (d: typeof t): THREE.InstancedMesh => sistema.montarPreparada(d).grupo.children.find((m) => m.name === 'flora:Pedras_fundidas') as THREE.InstancedMesh;
+    const malha = daCena(t), nada = null as never;
+    expect(malha.castShadow).toBe(true);
+    malha.onBeforeShadow(nada, nada, nada, nada, malha.geometry, nada, nada);
+    expect(malha.geometry.drawRange).toEqual({ start: 0, count: f.sombra });
+    malha.onAfterShadow(nada, nada, nada, nada, malha.geometry, nada, nada);
+    expect(malha.geometry.drawRange).toEqual({ start: 0, count: Infinity });
+    expect(daCena(floraTipada({ ...p, itens: daSerra.filter((i) => !i.sombra) })).castShadow).toBe(false);
+    sistema.descartar();
   });
 
   it('o zimbro: moita rasteira que esconde, dá fruto que se come e não entra no sorteio das moitas', () => {

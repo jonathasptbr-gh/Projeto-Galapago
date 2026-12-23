@@ -1,8 +1,7 @@
 /**
  * LC2: os lugares da serra a que o TELEPORTE leva, na ordem: o topo (junto do
  * castelo de pedra), a encosta (capim, urze e pedra que aflora) e a borda com a
- * mata. A procura vai em anéis em volta dela e lê só a regra, com a SERRA VIVA
- * ligada ou não. Puro em `(semente, de onde)`.
+ * mata. A procura vai em anéis em volta dela e lê só a regra. Puro em `(semente, de onde)`.
  */
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { climaEm } from './beira_plantas';

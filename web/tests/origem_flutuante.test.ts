@@ -53,7 +53,7 @@ function telaExata(proj: THREE.Matrix4, mv: THREE.Matrix4, p: V4, meia: number):
  * maior tremor (células) de vértices fixos do mundo (malha absoluta, como o
  * chão) e de um objeto que segue a câmera (como o lobo).
  */
-function medirTremor(foco: THREE.Vector3, partida: boolean, fma: boolean): { mundo: number; lobo: number } {
+function medirTremor(foco: THREE.Vector3, partida: boolean, fma: boolean): { mundo: number; lobo: number; deriva: number } {
   const rig = new CameraRig();
   rig.setHeight(ALTURA_CAMERA_MIN);
   rig.setViewport(1080, 2340);
@@ -95,7 +95,8 @@ function medirTremor(foco: THREE.Vector3, partida: boolean, fma: boolean): { mun
   // Em perspectiva o erro também deriva devagar com a distância, e isso não é tremor: conta-se o salto entre quadros.
   const salto = (serie: Array<[number, number]>): number =>
     Math.max(...serie.slice(1).map((s, q) => Math.max(Math.abs(s[0] - serie[q][0]), Math.abs(s[1] - serie[q][1]))));
-  return { mundo: Math.max(...erros.map(salto)), lobo: salto(errosLobo) };
+  const deriva = Math.max(...erros.flatMap((l) => [0, 1].map((k) => Math.max(...l.map((s) => s[k])) - Math.min(...l.map((s) => s[k])))));
+  return { mundo: Math.max(...erros.map(salto)), lobo: salto(errosLobo), deriva };
 }
 
 describe('GL1 — origem flutuante do desenho', () => {
@@ -126,6 +127,7 @@ describe('GL1 — origem flutuante do desenho', () => {
       expect(sem.mundo).toBeGreaterThan(2e-3);
       // Com ela: o erro de cada vértice é estático.
       expect(com.mundo).toBeLessThan(1e-5);
+      expect(com.deriva).toBeLessThan(5e-4);
       // O lobo (malha pequena com posição) continua firme.
       expect(com.lobo).toBeLessThan(1e-5);
       // Perto da origem a partição não piora nada.

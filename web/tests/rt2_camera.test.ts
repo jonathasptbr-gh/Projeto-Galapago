@@ -111,7 +111,7 @@ describe('CAM-2: o canto da vista fica dentro da janela', () => {
   });
   it('no retrato a margem é a de sempre, e nenhuma faz a janela ir e voltar', () => {
     expect(margemDaVista(360 / 780)).toBe(MARGEM_PROXIMA);
-    expect(margemDaVista(915 / 412)).toBeGreaterThanOrEqual(MARGEM_PROXIMA);
+    expect(margemDaVista(915 / 412)).toBeGreaterThan(MARGEM_PROXIMA);
     for (const aspecto of [0.4, 1, 1.8, 2.3, 4]) {
       const m = margemDaVista(aspecto);
       const d = deslizarJanela(0, 0, m - 0.01, 40, m);

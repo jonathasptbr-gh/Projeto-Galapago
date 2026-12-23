@@ -92,7 +92,7 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
       triSimples += tris(s!) * c.count;
     }
     console.info(`[AC15] copas T3 simplificadas na sombra: ${triSimples} triângulos (inteiras: ${triT3})`);
-    // 111 587 de 206 785 (54 % dos triângulos; o miolo, 2 triângulos por tufo, fica inteiro).
+    // 113 379 de 210 477 (54 % dos triângulos; o miolo, 2 triângulos por tufo, fica inteiro).
     expect(triSimples).toBe(113379);
     sistema.descartar();
   });

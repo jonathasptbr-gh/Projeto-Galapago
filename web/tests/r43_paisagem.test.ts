@@ -131,7 +131,9 @@ describe('R43: a tela deitada mostra mais dos lados', () => {
       expect(margemDaVista(w / h, escalaDaTela(w, h))).toBe(MARGEM_PROXIMA);
     }
     expect(vistaAMais(1280 / 720, 1)).toBeGreaterThan(5);
-    expect(margemDaVista(1280 / 720)).toBeGreaterThanOrEqual(MARGEM_PROXIMA);
+    // A da câmera próxima já cobre 16:9; a tela mais larga pede mais.
+    expect(margemDaVista(1280 / 720)).toBe(MARGEM_PROXIMA);
+    expect(margemDaVista(2.3)).toBeGreaterThan(MARGEM_PROXIMA);
   });
   it('a caixa da sombra cobre o que a tela deitada mostra e não pede mapa maior que em pé', () => {
     // A conta exata é a da ortográfica; a de perto está em `cp1_camera_proxima`.

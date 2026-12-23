@@ -88,7 +88,7 @@ Na [serra](mundo.md#serra-viva), a pedra é o próprio chão que sobressai (`ped
 - **Assentar:** pedra sem apoio na encosta afunda, encolhe ou não nasce. Os círculos que barram levam a altura real dela, e a baixa se pula.
 - **Castelo de pedra** (`casteloDaCelula`): no topo mais alto de cada `LONGE` u, torres em ferradura aberta para sotavento. O vão do meio abriga, e o fogo não o leva.
 - **Rocha** (`rochaDoLugar`): granito ou em camadas, em manchas, a mesma regra da pedra da beira dos rios; a fiada do nó e o castelo são de uma só. Vai na tinta da pedra, sem o plano da montanha, que custa segundos.
-- **Uma malha por chunk:** lombos, torres e lajes vão juntos, com as [pedras da água](agua.md#margem-na-montanha) (`fundirPedras`); as que fazem sombra vêm primeiro, e o mapa de sombra desenha só esse começo. O bloco, de outro material, fica à parte.
+- **Uma malha por chunk:** lombos, torres e lajes, as da montanha também, vão juntos, com as [pedras da água](agua.md#margem-na-montanha) (`fundirPedras`); as que fazem sombra vêm primeiro, e o mapa de sombra desenha só esse começo. O bloco, de outro material, fica à parte.
 
 ## Aparência da criatura
 
