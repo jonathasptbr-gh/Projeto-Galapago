@@ -14,3 +14,17 @@ export const semDesenho = (alvo) => alvo.addInitScript(trocar, false);
 
 /** Só para o preparo de um teste que desenha: `false` para, `true` volta. */
 export const desenhar = (page, liga) => page.evaluate(trocar, liga);
+
+/**
+ * Para o relógio virtual 5 s adiante, correndo os quadros até lá. Na máquina lenta esses 5 s podem passar
+ * entre ler a hora e parar, e o Playwright recusa voltar ao passado: lê de novo e para outra vez.
+ */
+export const pararRelogio = async (page) => {
+  for (let i = 0; ; i++) {
+    try {
+      return await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5000);
+    } catch (e) {
+      if (i >= 4 || !String(e).includes('fast-forward to the past')) throw e;
+    }
+  }
+};

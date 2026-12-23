@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { esquecerBacias, memoriaDaAgua } from '../src/sim/mapa/hidrografia';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { origemDoSelo } from '../src/mundo_chunks';
@@ -37,14 +37,19 @@ const [OX, OZ] = origemDoSelo(S);
 
 describe('M-L5 — janela igual com e sem a memória de aguaEm', () => {
   esquecerBacias();
-  it.each([
+  describe.each([
     ['do selo', 0],
     ['vizinha, com a memória da anterior', 16],
   ])('janela %s', (_, d) => {
-    memoriaDaAgua(false);
-    const sem = prepararJanela(OX + d, OZ, S);
-    memoriaDaAgua(true);
-    const com = prepararJanela(OX + d, OZ, S);
-    expect(diferenca(com, sem, 'janela')).toBeNull();
+    let sem: ReturnType<typeof prepararJanela>;
+    // À parte: as duas janelas num caso só passavam do limite de tempo no CI.
+    beforeAll(() => {
+      memoriaDaAgua(false);
+      sem = prepararJanela(OX + d, OZ, S);
+      memoriaDaAgua(true);
+    });
+    it('dá os mesmos dados', () => {
+      expect(diferenca(prepararJanela(OX + d, OZ, S), sem, 'janela')).toBeNull();
+    });
   });
 });

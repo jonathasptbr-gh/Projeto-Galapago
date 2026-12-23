@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { desenhar } from './sem_desenho.mjs';
+import { desenhar, pararRelogio } from './sem_desenho.mjs';
 
 // AC6b: SEM o teto de 8 quadros, o mapa de sombra guardado continua igual ao
 // redesenho completo depois de cada evento do jogo. A cada conferência, o mapa
@@ -55,7 +55,7 @@ test.beforeEach(async ({ page }) => {
     const r = JSON.parse(window.__GALAPAGO__.registro());
     return r.debug.pendente == null && (r.debug.pref == null || r.debug.pref.fase === 'pronto') && !!window.__GALAPAGO__.cenaJanela;
   }), { timeout: 180_000 }).toBe(true);
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5000);
+  await pararRelogio(page);
 
   quadros = async (n) => {
     for (let i = 0; i < n; i++) await page.clock.runFor(16);

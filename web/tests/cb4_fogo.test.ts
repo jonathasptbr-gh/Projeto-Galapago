@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import { criarFogoView } from '../src/fogo_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, balancarArvores, criarCamadasFruto, procurarComida } from '../src/frutos_view';
@@ -112,22 +112,23 @@ describe('duas crateras rasas no mesmo lugar', () => {
 
 describe('a cratera na ponta de um tronco caído', () => {
   const RESUMO = resumoDaFlora(floraDoJogo({ estilo: false }));
-  it('não o tira do lugar, em várias sementes', () => {
-    let provados = 0;
-    for (const [s, x, z] of JANELAS_4_SEMENTES) {
-      const { mapa, veg } = janelaComVegetacao(s, x, z);
-      const chao = (px: number, pz: number): number => alturaJogoEm(px, pz, s);
-      const caidas = (o: object) => planejarFlora(mapa, veg, RESUMO, { alturaChao: chao, ...o } as never).itens.filter((i) => i.tipo === 'tronco_caido' && !i.margem);
-      for (const t of caidas({}).slice(0, 3)) {
-        const e = eixoDaCaida(t), d = Math.min(2.6, e.L);
-        const selo: EdicaoRelevo = { x: t.x + e.dx * d, z: t.z + e.dz * d, raio: 3, altura: -0.8 };
-        if (fundoDeCratera([selo], t.x, t.z)) continue;
-        const depois = caidas({ alturaChao: (px: number, pz: number) => chao(px, pz) + contribuicao(selo, px, pz), crateras: [selo] });
-        expect(depois.some((o) => o.x === t.x && o.z === t.z), `semente ${s}, tronco em ${t.x.toFixed(1)}, ${t.z.toFixed(1)}`).toBe(true);
-        provados++;
-      }
+  // Uma janela por preparo: as quatro num caso só passavam do limite de tempo no CI.
+  const provados: { onde: string; ficou: boolean }[] = [];
+  for (const [s, x, z] of JANELAS_4_SEMENTES) beforeAll(() => {
+    const { mapa, veg } = janelaComVegetacao(s, x, z);
+    const chao = (px: number, pz: number): number => alturaJogoEm(px, pz, s);
+    const caidas = (o: object) => planejarFlora(mapa, veg, RESUMO, { alturaChao: chao, ...o } as never).itens.filter((i) => i.tipo === 'tronco_caido' && !i.margem);
+    for (const t of caidas({}).slice(0, 3)) {
+      const e = eixoDaCaida(t), d = Math.min(2.6, e.L);
+      const selo: EdicaoRelevo = { x: t.x + e.dx * d, z: t.z + e.dz * d, raio: 3, altura: -0.8 };
+      if (fundoDeCratera([selo], t.x, t.z)) continue;
+      const depois = caidas({ alturaChao: (px: number, pz: number) => chao(px, pz) + contribuicao(selo, px, pz), crateras: [selo] });
+      provados.push({ onde: `semente ${s}, tronco em ${t.x.toFixed(1)}, ${t.z.toFixed(1)}`, ficou: depois.some((o) => o.x === t.x && o.z === t.z) });
     }
-    expect(provados).toBeGreaterThan(3);
+  });
+  it('não o tira do lugar, em várias sementes', () => {
+    for (const p of provados) expect(p.ficou, p.onde).toBe(true);
+    expect(provados.length).toBeGreaterThan(3);
   });
 });
 
