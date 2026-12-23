@@ -122,8 +122,9 @@ const CARTAO_FRAGMENTO = `vec4 pdTexel = texture2D(tPedras, vPedraUv, -0.4);
       pdVista.xy = vec2(pdVista.x * vPedraLado.y - pdVista.y * vPedraLado.z, pdVista.x * vPedraLado.z + pdVista.y * vPedraLado.y);
       pdVista.z = sqrt(max(0.0, 1.0 - dot(pdVista.xy, pdVista.xy)));
       diffuseColor.rgb = corDaPedra(pdTexel.b, dot(pdVista, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-      // A sombra de contato: o chão escuro onde a pedra encosta.
-      diffuseColor.rgb = mix(uPedraTerra * ${ESCURO_PE.toFixed(2)}, diffuseColor.rgb, smoothstep(0.02, ${TOM_MINIMO.toFixed(2)}, pdTexel.b));`;
+      // A sombra de contato: o chão escuro onde a pedra encosta (na neve, azulado).
+      vec3 pdPe = mix(uPedraTerra * ${ESCURO_PE.toFixed(2)}, vec3(0.62, 0.68, 0.78), smoothstep(0.12, 0.4, vPedraSolo.r));
+      diffuseColor.rgb = mix(pdPe, diffuseColor.rgb, smoothstep(0.02, ${TOM_MINIMO.toFixed(2)}, pdTexel.b));`;
 const CARTAO_NORMAL = `vec3 normal = normalize(pdVista);
       vec3 nonPerturbedNormal = normal;`;
 
@@ -246,7 +247,7 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
     }
     if (todas.length) grupo.add(...todas);
     vivos.add(grupo);
-    return { grupo, soltar: () => { vivos.delete(grupo); for (const m of todas) m.dispose(); } };
+    return { grupo, soltar: () => { vivos.delete(grupo); grupo.removeFromParent(); for (const m of todas) m.dispose(); } };
   };
   return {
     malhas,
