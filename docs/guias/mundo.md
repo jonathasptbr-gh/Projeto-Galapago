@@ -64,7 +64,7 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
   - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
-  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Dezenas de 1 a 4,5 u, até umas quatro de 6 a 15 u por montanha e, rara, uma maior; entre duas há sempre um trecho plano.
+  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano.
     - A cortina é branca e mais larga que o rio, com um poço ao pé.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
   - Sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.

@@ -51,7 +51,7 @@ function seguirRios(s: number) {
         const px = x - (tz / l) * q * d, pz = z + (tx / l) * q * d;
         if (aguaFixaEm(px, pz, s)) continue;
         const h = agua.nivel - alturaProcedural(px, pz, s);
-        if (cortina) r.cortinaNoAr = Math.max(r.cortinaNoAr, h);
+        if (cortina) r.cortinaNoAr = Math.max(r.cortinaNoAr, h - Math.max(rio.queda[k - 1], rio.queda[k], rio.queda[k + 1] ?? 0));
         else if (h > 0.5) { r.noAr++; break; }
       }
       if (cortina) continue;
@@ -79,7 +79,8 @@ describe('MA2: os rios da montanha', () => {
     expect(r.crista / r.pontos).toBeLessThan(0.015);
     expect(r.piorCrista).toBeLessThan(1.3);
     expect(r.noAr / r.pontos).toBeLessThan(0.01);
-    expect(r.cortinaNoAr).toBeLessThan(4);
+    // O chão ao lado da cortina não fica abaixo do pé dela.
+    expect(r.cortinaNoAr).toBeLessThan(0.5);
   });
 
   it.each(SEMENTES)('semente %i: muitas cachoeiras pequenas, algumas médias e poucos lagos, planos, no alto', (s) => {
@@ -115,7 +116,7 @@ describe('MA2: os rios da montanha', () => {
       }
     }
     expect(pequenas).toBeGreaterThan(30);
-    expect(medias).toBeLessThan(6);
+    expect(medias).toBeLessThan(8);
     expect(maior).toBeGreaterThan(5);
     expect(maior).toBeLessThan(25);
     expect(lagos).toBeGreaterThan(2);

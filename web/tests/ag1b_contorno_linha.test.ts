@@ -32,7 +32,7 @@ describe('AG1b — chave desligada: a água de hoje', () => {
       const sh = compilar(materialAguaRasa(undefined, op));
       // Regravar só depois de conferir a diferença do texto do programa.
       expect(hash(sh.vertexShader)).toBe('ca98e1ad8d929692');
-      expect(hash(sh.fragmentShader)).toBe('83005093420688d2');
+      expect(hash(sh.fragmentShader)).toBe('ee4e7000bc1f1bf9');
       expect(sh.fragmentShader).toContain(LACO_ANTIGO_HOJE);
       expect(sh.fragmentShader).not.toContain('AG1b');
     }

@@ -465,6 +465,8 @@ const MENOR_CACHOEIRA = 0.65;
 const CORTINA_BRANCA = 1.9;
 /** Pontos de 2 u da corredeira mais longa entre duas quedas. */
 const CORREDEIRA_PONTOS = 10;
+/** O que (u) ela desce no máximo a cada ponto: mais íngreme, é queda com poço. */
+const CORREDEIRA_DESCE = 0.6;
 const S_CACHOEIRA = 61667;
 /** MA2: lagos do alto: a chance do primeiro e do segundo de cada rio, a soma (u) do maciço de onde existem, raio (u), corte (u) máximo, quanto (u) os lados ficam acima da água, fundo (u) e distância (u à foz; pontos ao outro lago). */
 const LAGOS_ALTO_CHANCE = [0.8, 0.35] as const;
@@ -1413,7 +1415,7 @@ function cachoeirasDoRio(
     if (niveis[p - 1] - niveis[e] >= PEQUENA_ALTA[0] * 0.8) cair(p, e);
     // Depois da queda, às vezes, um trecho de corredeira.
     const solto = Math.floor(CORREDEIRA_PONTOS * Math.max(0, 2 * sorteio(p, 2) - 1));
-    for (p = e + 1; p <= e + solto && p !== media && p <= n && lago[p] === 0; p++);
+    for (p = e + 1; p <= e + solto && p !== media && p <= n && lago[p] === 0 && niveis[p - 1] - niveis[p] < CORREDEIRA_DESCE; p++);
   }
   // A quedinha da laje que ficou dentro de um poço ou lago some: ali a água já não cai, e a espuma sairia em água parada.
   for (let i = 0; i < n; i++) queda[i] = Math.min(queda[i], Math.max(0, niveis[i] - niveis[i + 1]));

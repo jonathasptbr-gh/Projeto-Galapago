@@ -1119,7 +1119,8 @@ ${OTIM.aguaContornoLinha ? LACO_ANTIGO_LINHA : LACO_ANTIGO_HOJE}      aguaEspuma
     if (uAguaRefPassos > 0.5) {
 #endif
       vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);
-      refletido = mix(refletido, cena.rgb, cena.a);
+      // MA2: a cortina da cachoeira (corredeira acima de 1) é inclinada e não espelha a encosta.
+      refletido = mix(refletido, cena.rgb, cena.a * (1.0 - smoothstep(1.0, 1.4, vFluxoAgua.w)));
     }
     float fresnelRef = 0.3 + 0.7 * pow(1.0 - clamp(dot(normalRef, vistaAgua), 0.0, 1.0), 2.0);
     // Marolas do lago (A5): cristas largas e lentas, em manchas que derivam,
