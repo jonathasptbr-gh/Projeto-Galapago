@@ -18,6 +18,7 @@
  *   de uma estação à outra no seu ponto da rampa.
  */
 
+import { VISTA_LARGA } from './vista_larga';
 import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
@@ -524,7 +525,7 @@ export class CenarioVivo {
 
   private refazerSeres(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {
     const P = this.defs.populacao;
-    const aVista = (px: number, pz: number): boolean => Math.hypot(px - x, pz - z) <= DEFS_MICRO.populacao.vista_m;
+    const aVista = (px: number, pz: number): boolean => Math.hypot(px - x, pz - z) <= DEFS_MICRO.populacao.vista_m + VISTA_LARGA.aMais;
     if (this.conferirTroncos) {
       this.conferirTroncos = false;
       for (const [id, s] of this.seres) {
@@ -538,7 +539,8 @@ export class CenarioVivo {
     }
     const desejados: { d: number; s: Ser }[] = [];
     const outraHora: ContextoCena = { ...ctx, noite: !ctx.noite };
-    for (const { i, k } of celulasDoAnel(x, z, P.raio_m, P.celula_m)) {
+    const raio = P.raio_m + VISTA_LARGA.aMais;
+    for (const { i, k } of celulasDoAnel(x, z, raio, P.celula_m)) {
       const naHora = this.horas.em(`${i},${k}`, hash2(i, k, this.semente ^ (SAL + 15)), ctx.noite) === ctx.noite;
       for (const s of this.seresDaCelula(i, k, m, naHora ? ctx : outraHora)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
     }
@@ -554,7 +556,7 @@ export class CenarioVivo {
       if (s.teste) {
         // O de teste sai longe dela ou fora da hora (vagalume de dia, voador de noite).
         const foraDaHora = s.esp === 'vagalume' ? !ctx.noite : s.esp !== 'esquilo' && ctx.noite;
-        if (Math.hypot(s.x - x, s.z - z) > P.raio_m) this.seres.delete(id);
+        if (Math.hypot(s.x - x, s.z - z) > raio) this.seres.delete(id);
         else s.embora = foraDaHora;
         continue;
       }

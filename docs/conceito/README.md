@@ -36,7 +36,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R32 | RT6 | outono: versão da grama ou camada extra (se o peso permitir) de folhas secas cobrindo o chão, podendo até substituir a grama normal; manter o deslocamento da grama pelo animal | flora, grama |
 | R35 | RT6 | inverno: pesquisar quais árvores perdem as folhas; muitas espécies não perdem, e hoje todas perdem | flora, copas, estações |
 | R38 | RT8 | relevo (observação maior): o mapa é plano e liso demais em todas as regiões, não só nas montanhas; usar mais encostas, morros, barrancos e ravinas. Abre espaço para cavernas, tocas e túneis simples, importantes para a narrativa e para vários elementos de interação | relevo, mundo, conceito |
-| R43 | B85 | modo paisagem: o app gira com o celular, com a tela inteira servindo deitada; é um experimento para o operador julgar | tela, câmera, HUD |
+| R43 | B85 | sobras da tela deitada: na borda larga falta um pouco de chuva, neve, folha no ar e véu de vento, e só as 48 chamas e os 12 obstáculos na água mais perto aparecem; e o desfoque da distância é o dobro do de em pé | clima, fogo, água, estilo |
 | DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |

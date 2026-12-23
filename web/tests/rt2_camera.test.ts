@@ -62,7 +62,7 @@ describe('CAM-2: o canto da vista fica dentro da janela', () => {
     for (const [w, h] of [[360, 780], [780, 360], [915, 412], [1280, 720]]) {
       const rig = new CameraRig();
       rig.setViewport(w, h);
-      const m = margemDaVista(rig.aspect);
+      const m = margemDaVista(rig.aspect, rig.alturaMax);
       for (let g = 0; g < 360; g += 5) {
         // o corpo no limite da troca, no canto da janela, com a vista adiantada para fora
         rig.yaw = (g * Math.PI) / 180;
@@ -77,7 +77,7 @@ describe('CAM-2: o canto da vista fica dentro da janela', () => {
     }
   });
   it('na tela muito larga, o foco recua só o que falta para o canto não passar da janela', () => {
-    for (const [w, h] of [[915, 340], [915, 320], [2560, 1080]]) {
+    for (const [w, h] of [[2560, 1080], [1920, 720], [3440, 1300]]) {
       const rig = new CameraRig();
       rig.setViewport(w, h);
       const m = margemDaVista(rig.aspect);

@@ -86,7 +86,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a
 | `teste_gpu.spec.mjs` | o TESTE DE GPU roda, cancela e devolve o jogo | sim |
 | `sombra_teto.spec.mjs` | a sombra guardada é igual ao redesenho | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
-| `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs` | gestos, roteiro, abertura, save, e a janela da MONTANHA vinda do Worker | não |
+| `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs` | tela deitada e giro, gestos, roteiro, abertura, save, e a janela da MONTANHA vinda do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
 - **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os regrava). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
@@ -149,16 +149,16 @@ Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 
 ## Painel de opções
 
-Arquivos: `painel_opcoes.ts`, `hud.ts`
+Arquivos: `painel_opcoes.ts`, `hud.ts`, `tela_gira.ts`
 
-O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O cabeçalho traz versão, relógio, data, lua, clima, fps e potencial.
-As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
+O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O cabeçalho traz versão, relógio, data, lua, clima, fps e potencial. As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
+**Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙, no relatório, na abertura, na barra da vida e na faixa de girar. O computador fica com o de sempre.
 
 | categoria | o que tem | guia |
 |---|---|---|
 | IMAGEM E DESEMPENHO | o MODO | [render](render.md#qualidade-e-modo) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
-| CONTROLE E CÂMERA | câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
+| CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
 | SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md), [fauna](fauna.md) |
 | TEMPO E CLIMA | acelerador e clima | [clima](clima.md) |
 | MUNDO E SAVE | trocar semente, apagar edições | [mundo](mundo.md#semente-e-abertura) |
@@ -190,11 +190,12 @@ Fontes: [`sw.js`](../../web/public/sw.js), [`build/service_worker.ts`](../../web
 - **Primeira visita:** a copa e os sons descem antes de o worker existir; quando ele assume, a página diz o que usou (`guardarUsados`) e ele guarda a cópia.
 - **Navegação:** rede primeiro, então reabrir com rede traz a versão publicada; sem rede, com erro do servidor ou sem a página inteira em 3,5 s, o `index.html` da versão guardada. ATUALIZAR (`?nova=1`) espera a rede sem esse limite.
 - O worker novo só assume quando as abas antigas fecham: a partida em curso não recarrega à força. Ele não toca no `localStorage`: o save atravessa a troca de versão.
+- **TELA** (`tela_gira.ts`): o app gira pelo manifesto; EM PÉ (`galapago-tela-em-pe`) o trava, no primeiro toque, porque o Android só trava em tela cheia.
+  O app já instalado relê o manifesto dias depois; ir a EM PÉ e voltar a GIRA o solta na hora, até fechar.
 - Chave de JSON que começa com `_` (`_leia`) é texto para quem edita e só sai no build. Dev e testes ainda a leem: código que dependa dela passa no teste e quebra no jogo publicado.
 - O push em `main` publica pelo CI. **Publicado** é o site servir o SHA, ou um que só difere dele em documentação (`tools/estado.sh --ci`), não o CI verde; consulta que falha sai como "desconhecido", com código 1. Log de falha: `node tools/ci-log.mjs <run_id>`.
 
 ### Armadilhas da publicação
 
-- Hospedagem estática pode servir corpo vazio ou velho: corpo que não confere com o hash não entra no cache.
-- O GLSL não é minificado: o ganho não paga o risco de um shader quebrar só no aparelho.
+- Hospedagem estática pode servir corpo vazio ou velho: corpo que não confere com o hash não entra no cache. O GLSL não é minificado: o ganho não paga o risco de um shader quebrar só no aparelho.
 - A listagem de artefatos do Actions atrasa e o nome se repete na segunda tentativa: por isso o artefato do Pages leva o número da tentativa e o job espera ele aparecer.

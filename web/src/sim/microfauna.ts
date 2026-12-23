@@ -23,6 +23,7 @@
  *   depois de `volta_dias` dia de jogo.
  */
 
+import { VISTA_LARGA } from './vista_larga';
 import microJson from '../../../dados/microfauna.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01, smoothstep } from './rng';
@@ -510,7 +511,7 @@ export class Microfauna {
   refazer(x: number, z: number, m: MundoMicro, ctx: ContextoMicro, novas = Infinity, leituras = Infinity): boolean {
     const P = this.defs.populacao;
     const cel = P.celula_m;
-    const r = P.raio_m;
+    const r = P.raio_m + VISTA_LARGA.aMais;
     this.ela.x = x;
     this.ela.z = z;
     const outraHora: ContextoMicro = { ...ctx, noite: !ctx.noite };
@@ -596,7 +597,7 @@ export class Microfauna {
 
   /** O ponto pode estar na tela? */
   private aVista(x: number, z: number): boolean {
-    return Math.hypot(x - this.ela.x, z - this.ela.z) <= this.defs.populacao.vista_m;
+    return Math.hypot(x - this.ela.x, z - this.ela.z) <= this.defs.populacao.vista_m + VISTA_LARGA.aMais;
   }
 
   /** O bicho novo numa célula à vista: a nuvem e a cigarra surgem aos poucos, o do chão sai do refúgio e o pássaro vem voando. */
@@ -627,7 +628,7 @@ export class Microfauna {
   /** Um ponto logo além da vista, para o lado de `(x, z)`. */
   private foraDaVista(x: number, z: number, fase: number): { x: number; z: number } {
     const a = Math.hypot(x - this.ela.x, z - this.ela.z) > 0.5 ? Math.atan2(z - this.ela.z, x - this.ela.x) + (fase - 0.5) * 0.8 : fase * Math.PI * 2;
-    const r = this.defs.populacao.vista_m + 2;
+    const r = this.defs.populacao.vista_m + VISTA_LARGA.aMais + 2;
     return { x: this.ela.x + Math.cos(a) * r, z: this.ela.z + Math.sin(a) * r };
   }
 

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista } from './controls';
+import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
+import { VISTA_LARGA } from './sim/vista_larga';
+import { ligarTelaGira } from './tela_gira';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
@@ -55,7 +57,7 @@ import { tracarDoDedo } from './sim/traco_dedo';
 import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
-import { BarraGiro, DoisDedos } from './sim/dois_dedos';
+import { BarraGiro, DedosNoGiro, DoisDedos } from './sim/dois_dedos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import { SUPERFICIE, type AguaDoCorpo, type Mundo, type Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
@@ -1234,6 +1236,7 @@ let sensTraco = sensibilidadeTraco(lerPreferencia('galapago-sens-traco'));
 /** CAM1: os dedos no canvas — um dedo (gesto), pinça, giro de dois dedos e giro enquanto desenha (`sim/dois_dedos`). */
 const dedos = new DoisDedos();
 const giroDaBarra = new BarraGiro();
+const dedosNoGiro = new DedosNoGiro();
 
 function nowMs(): number {
   return performance.now();
@@ -3397,7 +3400,7 @@ function criarCoordenador(
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
     corpoAnterior: () => posAnterior,
-    margem: () => margemDaVista(rig.aspect),
+    margem: () => margemDaVista(rig.aspect, rig.alturaMax),
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
     // Registro detalhado: as etapas da troca e do preparo no quadro corrente.
@@ -3790,14 +3793,14 @@ function girarNaMao(px: number): void {
 }
 
 /** Quanto a câmera é a de perto (R24): do meio da pinça para dentro, inteira; com CÂMERA NA FRENTE desligada, nada. */
-function vistaDePerto(): number {
-  return CAMERA_FRENTE.ligada ? Math.min(1, 2 * aproximacao(rig.height)) : 0;
+function pertoAgora(): number {
+  return CAMERA_FRENTE.ligada ? vistaDePerto(rig.height) : 0;
 }
 
 /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho. */
 function atualizarCameraAuto(dt: number): void {
   if (!cameraAuto.ligada || !corpo || !gestos) return;
-  const perto = vistaDePerto();
+  const perto = pertoAgora();
   const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
   let alvo: Vec2 | null = null;
   if (caminhoVale()) {
@@ -3832,14 +3835,32 @@ function virarVista(passo: number): void {
   rig.updatePosition();
 }
 
+/** O tamanho da tela (px de CSS) no último `resize`. */
+let telaLarga = 0;
+let telaAlta = 0;
+
 function resize(): void {
+  telaLarga = window.innerWidth;
+  telaAlta = window.innerHeight;
   rig.setViewport(window.innerWidth, window.innerHeight);
+  VISTA_LARGA.aMais = vistaAMais(rig.aspect, rig.alturaMax);
   // 720p no lado menor: a janela (PC) ou o giro do aparelho mudam o `dpr`.
   pipeline.dpr = dprDoPerfil();
   pipeline.resize(window.innerWidth, window.innerHeight);
   // Lote 12: a caixa da sombra segue o aspecto da tela (giro do aparelho, janela).
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
   refazerOutraFaixa();
+}
+
+/** O giro do aparelho avisa duas vezes (`resize` e `orientationchange`): só refaz os alvos se o tamanho mudou. */
+function telaMudou(): void {
+  if (window.innerWidth === telaLarga && window.innerHeight === telaAlta) return;
+  if ((window.innerWidth > window.innerHeight) !== (telaLarga > telaAlta)) {
+    // O que o dedo já desenhou vira chão com a tela em que foi desenhado.
+    if (gestos?.desenhando()) pontosMundoGest();
+    dedosNoGiro.girou();
+  }
+  resize();
 }
 
 /**
@@ -4012,7 +4033,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     }
   }
   // R24: perto, a vista vai para o lado do caminho; do meio da pinça para perto, só ela.
-  const perto = vistaDePerto();
+  const perto = pertoAgora();
   const junto = frenteDaCorrida.junto(dtReal);
   if (!pausa) frenteDaCorrida.rumo(aFrente, rig.height, dtReal);
   if (perto > 0) {
@@ -4604,20 +4625,27 @@ function fecharQuadroDetalhado(preparando: boolean): void {
 }
 
 function onBarDown(e: PointerEvent): void {
+  dedosNoGiro.baixar(e.pointerId, { x: e.clientX, y: e.clientY });
   giroDaBarra.baixar(e.pointerId, e.clientX);
   bar.setPointerCapture(e.pointerId);
 }
+/** Onde o dedo está, sem salto se a tela girou com ele nela. */
+function pontoDoDedo(e: PointerEvent): Vec2 {
+  return dedosNoGiro.ponto(e.pointerId, { x: e.clientX, y: e.clientY });
+}
 function onBarMove(e: PointerEvent): void {
-  const px = giroDaBarra.mover(e.pointerId, e.clientX);
+  const px = giroDaBarra.mover(e.pointerId, pontoDoDedo(e).x);
   girarNaMao(px);
 }
 function onBarUp(e: PointerEvent): void {
+  dedosNoGiro.soltar(e.pointerId);
   giroDaBarra.soltar(e.pointerId);
 }
 
 function onDown(e: PointerEvent): void {
   if (!gestos || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
   canvas.setPointerCapture(e.pointerId);
+  dedosNoGiro.baixar(e.pointerId, { x: e.clientX, y: e.clientY });
   const descida = dedos.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, gestos.desenhando(), rig.height);
   // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue);
   // um 3º dedo não faz nada.
@@ -4639,13 +4667,13 @@ function onDown(e: PointerEvent): void {
 
 function onMove(e: PointerEvent): void {
   if (!gestos) return;
-  const mov = dedos.mover(e.pointerId, { x: e.clientX, y: e.clientY });
+  const p = pontoDoDedo(e);
+  const mov = dedos.mover(e.pointerId, p);
   if (mov.altura !== null) rig.setHeight(mov.altura);
   girarNaMao(mov.girarPx);
   if (!mov.doGesto) return;
   if (gestos.ativo() && !gestos.desenhando() && gestos.segurando()) {
     const min = gestosJson.limiares.desenho_min_px;
-    const p = { x: e.clientX, y: e.clientY };
     if (Math.hypot(p.x - gestos.inicio().x, p.y - gestos.inicio().y) > min) {
       gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
       gestoPontosMundo = [];
@@ -4656,7 +4684,7 @@ function onMove(e: PointerEvent): void {
     }
   }
   const desenhava = gestos.desenhando();
-  gestos.mover(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
+  gestos.mover(e.pointerId, p, quandoFoi(e));
   if (!desenhava && gestos.desenhando()) comecouTraco();
   // Aqui NÃO se refaz a rota: o laço chama `livePath()` uma vez por quadro. Um
   // `livePath` por evento de ponteiro repetia Douglas-Peucker + limpeza +
@@ -4664,6 +4692,8 @@ function onMove(e: PointerEvent): void {
 }
 
 function onUp(e: PointerEvent): void {
+  const p = pontoDoDedo(e);
+  dedosNoGiro.soltar(e.pointerId);
   const doGesto = dedos.soltar(e.pointerId);
   if (!gestos || !doGesto) return;
   const t = quandoFoi(e);
@@ -4675,7 +4705,7 @@ function onUp(e: PointerEvent): void {
     const ponto = mundoDeTela({ x: e.clientX, y: e.clientY });
     toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), destino: corpo?.destinoDoTraco() ?? null, t: nowMs() };
   }
-  processar(gestos.soltar(e.pointerId, { x: e.clientX, y: e.clientY }, t));
+  processar(gestos.soltar(e.pointerId, p, t));
   // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
 }
 
@@ -4698,6 +4728,7 @@ function anularGesto(estado: GestoCancelado | null, ficaRota = false): void {
 }
 
 function onCancel(e: PointerEvent): void {
+  dedosNoGiro.soltar(e.pointerId);
   const doGesto = dedos.soltar(e.pointerId);
   if (!gestos || !doGesto) return;
   anularGesto(gestos.cancelar(e.pointerId, nowMs()));
@@ -4706,13 +4737,14 @@ function onCancel(e: PointerEvent): void {
 /** App/aba em segundo plano com o dedo na tela: o toque foi interrompido. */
 function cancelarToquesAtivos(): void {
   dedos.limpar();
+  dedosNoGiro.limpar();
   giroDaBarra.limpar();
   if (gestos) anularGesto(gestos.cancelarTudo(nowMs()));
 }
 
 function ligarEntradas(): void {
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  window.addEventListener('resize', telaMudou);
+  window.addEventListener('orientationchange', () => setTimeout(telaMudou, 120));
   bar.addEventListener('pointerdown', onBarDown);
   bar.addEventListener('pointermove', onBarMove);
   bar.addEventListener('pointerup', onBarUp);
@@ -5173,6 +5205,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
 async function boot(): Promise<void> {
   resize();
   ligarEntradas();
+  ligarTelaGira(document.getElementById('telaGira') as HTMLButtonElement | null, document.getElementById('telaGiraDica'));
   criarPainelDebug();
   sincronizarBotoesDebug();
   ligarBotoesTestes(() => invalidarSombra('botao'));

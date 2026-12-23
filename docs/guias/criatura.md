@@ -65,7 +65,7 @@ Dados: `gestos.json`, `acoes.json`
 
 ## Câmera
 
-Arquivos: `controls.ts`, `sim/camera3d.ts`
+Arquivos: `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
 
 [`controls.ts`](../../web/src/controls.ts) guarda a câmera ortográfica (`CameraRig`): mola, giro e zoom. A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
 
@@ -85,9 +85,12 @@ Arquivos: `controls.ts`, `sim/camera3d.ts`
 - **Tremor** (`CameraRig.chacoalhar`): no esbarrão o quadro chacoalha e para em um terço de segundo. O foco não se move. ⚙ › TESTES DA VERSÃO › **CHACOALHAR NO ESBARRÃO** desliga.
 - **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `limitesDaVista`): o adianto da rota e a mola param onde o corpo chegaria à borda, em qualquer zoom.
 - **Entre dois passos** (`Corpo.vista`): o corpo anda em passos de 1/60 s, e o quadro a mostra no ponto entre os dois últimos. Sem isso ela treme quando a tela não anda a 60 exatos. Desenho segue `vista`; regra de jogo lê `pos`.
-- **Tela deitada:** a vista é larga, então a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
+- **Zoom deitado** (`alturaMaximaDaTela`): o celular deitado tem pouca altura, então a vista afasta menos, para ela não ficar miúda (`PX_POR_UNIDADE_MIN`). A câmera de perto já vale quase inteira aí. Girar guarda o ponto da pinça, e desgirar devolve o zoom de antes.
+- **Tela deitada, bordas:** a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
+- **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela deitada alcança além da em pé (0 em pé): fauna, flor, bicho miúdo e pegadas. Distância nova desse tipo soma também.
+- **Girar com o dedo na tela** (`DedosNoGiro`): o dedo segue de onde estava, sem salto no traço, no giro nem na pinça.
 
-**Conferir:** `rt2_camera.test.ts` e `camera3d.test.ts`.
+**Conferir:** `rt2_camera.test.ts`, `camera3d.test.ts`, `r43_paisagem.test.ts` e o e2e `paisagem`.
 
 **Armadilhas:**
 

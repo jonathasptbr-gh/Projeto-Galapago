@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FRENTE_MAX } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 
 const DEG = Math.PI / 180;
@@ -45,6 +46,17 @@ export const PITCH_PERTO_GRAUS = -23;
  * em NDC y = −0,4, a 30% da altura da tela a partir de baixo.
  */
 export const DESLOCA_TELA_INTIMO = 0.4;
+
+/** Deitado, o celular tem pouca altura: a vista não afasta além destes px de tela por unidade, para ela não ficar miúda. */
+const PX_POR_UNIDADE_MIN = 28;
+/** Nem na tela mais baixa a pinça fica sem faixa. */
+const ALTURA_DEITADA_MIN = 9;
+
+/** A vista mais afastada nesta tela (px de CSS): a de sempre em pé e no computador, mais perto no celular deitado. */
+export function alturaMaximaDaTela(largura: number, altura: number): number {
+  if (!(largura > altura)) return ALTURA_CAMERA_MAX;
+  return THREE.MathUtils.clamp(altura / PX_POR_UNIDADE_MIN, ALTURA_DEITADA_MIN, ALTURA_CAMERA_MAX);
+}
 
 /** Quanto a pinça aproximou: 0 na altura máxima (a de partida), 1 na mínima, em reta. */
 export function aproximacao(altura: number): number {
@@ -102,6 +114,11 @@ export function limitesDaVista(altura: number, aspect: number): typeof LIMITE_VI
   };
 }
 
+/** Quanto da câmera de perto (`FrenteDaCorrida`) vale nesta altura: entra do meio da pinça para perto. */
+export function vistaDePerto(altura: number): number {
+  return Math.min(1, 2 * aproximacao(altura));
+}
+
 /** Quanto (células) o foco se adianta ao animal na rota, já sem o atraso da mola, com folga para a troca que atrasa. */
 const ADIANTO_FOCO = 5.5;
 /** Mais que isto e ela trocaria de janela ao ir e voltar (a troca anda 16, a janela tem 80). */
@@ -109,15 +126,28 @@ const MARGEM_JANELA_MAX = 30;
 /** Folga (células) do canto da tela à borda da janela: o chão mais baixo que o foco leva o canto mais longe. */
 const FOLGA_CANTO = 0.5;
 
+/** Até onde (unidades) a tela pode mostrar o chão a partir do animal, na vista mais afastada e em qualquer giro. */
+function alcanceDaVista(aspect: number, alturaMax: number): number {
+  const largo = (alturaMax / 2) * aspect;
+  const canto = Math.hypot(largo, alturaMax * fundoDaVista(alturaMax));
+  return canto + Math.max(ADIANTO_FOCO, largo * FRENTE_MAX.lado * vistaDePerto(alturaMax));
+}
+
+/** Aspecto do celular em pé, a tela das distâncias de sempre. */
+const ASPECTO_EM_PE = 0.46;
+
+/** Quanto a tela deitada alcança além da em pé (`VISTA_LARGA.aMais`). */
+export function vistaAMais(aspect: number, alturaMax: number): number {
+  return aspect > 1 ? Math.max(0, alcanceDaVista(aspect, alturaMax) - alcanceDaVista(ASPECTO_EM_PE, ALTURA_CAMERA_MAX)) : 0;
+}
+
 /**
- * A que distância da borda (células) a janela anda, pelo aspecto da tela: a
- * de sempre no retrato; deitada, a vista de cima é larga e o canto dela
- * alcança mais longe em qualquer giro.
+ * A que distância da borda (células) a janela anda, pelo aspecto da tela e pela
+ * vista mais afastada dela (`alturaMaximaDaTela`): a de sempre no retrato;
+ * deitada, a vista é larga e o canto dela alcança mais longe em qualquer giro.
  */
-export function margemDaVista(aspect: number): number {
-  const meia = ALTURA_CAMERA_MAX / 2;
-  const canto = Math.hypot(meia * aspect, meia / Math.sin(-PITCH_LONGE_GRAUS * DEG));
-  return THREE.MathUtils.clamp(Math.ceil(canto + ADIANTO_FOCO), MARGEM_JANELA, MARGEM_JANELA_MAX);
+export function margemDaVista(aspect: number, alturaMax = ALTURA_CAMERA_MAX): number {
+  return THREE.MathUtils.clamp(Math.ceil(alcanceDaVista(aspect, alturaMax)), MARGEM_JANELA, MARGEM_JANELA_MAX);
 }
 
 export class CameraRig {
@@ -138,6 +168,8 @@ export class CameraRig {
    */
   ajustePitch = 0;
   height = ALTURA_CAMERA_MAX;
+  /** A vista mais afastada nesta tela (`alturaMaximaDaTela`). */
+  alturaMax = ALTURA_CAMERA_MAX;
   distance = 60;
   aspect = 1;
   private tremorT = 0;
@@ -157,7 +189,11 @@ export class CameraRig {
 
   setViewport(width: number, height: number): void {
     this.aspect = Math.max(0.1, width / Math.max(1, height));
-    this.updateProjection();
+    // A pinça fica no mesmo ponto da faixa: girar e desgirar o aparelho devolve o zoom de antes.
+    const antes = this.alturaMax;
+    this.alturaMax = alturaMaximaDaTela(width, height);
+    const t = (antes - this.height) / (antes - ALTURA_CAMERA_MIN);
+    this.setHeight(this.alturaMax - t * (this.alturaMax - ALTURA_CAMERA_MIN));
   }
 
   focusOn(x: number, y: number, z: number): void {
@@ -303,7 +339,7 @@ export class CameraRig {
   }
 
   setHeight(height: number): void {
-    this.height = THREE.MathUtils.clamp(height, ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX);
+    this.height = THREE.MathUtils.clamp(height, ALTURA_CAMERA_MIN, this.alturaMax);
     this.pitch = pitchDaAltura(this.height);
     this.updateProjection();
   }

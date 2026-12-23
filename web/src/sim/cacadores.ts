@@ -40,6 +40,7 @@
  * `fracao_da_corrida_dela` × a corrida máxima dela, um pouco mais lenta).
  */
 
+import { VISTA_LARGA } from './vista_larga';
 import { Rng, clamp01 } from './rng';
 import type { Dieta } from './dieta';
 import { DEFS_MICRO } from './microfauna';
@@ -357,7 +358,7 @@ export function zonaAcerta(z: Zona, x: number, zz: number): boolean {
 }
 
 /** Até onde (m) dela ele pode estar na tela: ali não surge nem some. */
-const VISTA_M = DEFS_MICRO.populacao.vista_m;
+const vistaM = (): number => DEFS_MICRO.populacao.vista_m + VISTA_LARGA.aMais;
 /** A manada fica a até isto (m) do lugar: ele e os seus só surgem com a roda inteira fora da vista. */
 const RODA_M = 4;
 /** O empurrão dura isto (s), freando. */
@@ -450,7 +451,7 @@ export class Cacadores {
         if (this.prox[esp] <= 0 && !this.grupos[esp].length) this.aparecer(esp, j, q, r);
         continue;
       }
-      if (c.estado !== 'ausente' && Math.hypot(j.x - c.lugar.x, j.z - c.lugar.z) > this.d.some_m && Math.hypot(c.x - j.x, c.z - j.z) > VISTA_M) {
+      if (c.estado !== 'ausente' && Math.hypot(j.x - c.lugar.x, j.z - c.lugar.z) > this.d.some_m && Math.hypot(c.x - j.x, c.z - j.z) > vistaM()) {
         this.bichos[esp] = null;
         this.prox[esp] = this.rng.range(...this.d.aparecer_s);
         r.eventos.push(`${esp}:longe`);
@@ -540,7 +541,7 @@ export class Cacadores {
         const a = Math.atan2(m.z - j.z, m.x - j.x) + (m.k - 0.5) * 0.3;
         m.andando = moverContornando(m, Math.cos(a), Math.sin(a), this.d[esp].vel_trote * dt, q);
       }
-      this.grupos[esp] = g.filter((m) => Math.hypot(m.x - j.x, m.z - j.z) <= VISTA_M);
+      this.grupos[esp] = g.filter((m) => Math.hypot(m.x - j.x, m.z - j.z) <= vistaM());
       return;
     }
     const manada = esp === 'herbivoro' ? this.d.herbivoro.manada : 0;
@@ -615,7 +616,7 @@ export class Cacadores {
       const dist = this.rng.range(...d.lugar_m);
       const x = j.x + Math.cos(a) * dist, z = j.z + Math.sin(a) * dist;
       // (nunca à vista dela, nem ele nem o grupo)
-      if (dist < Math.max(area + 6, VISTA_M + RODA_M) || !q.livre(x, z)) continue;
+      if (dist < Math.max(area + 6, vistaM() + RODA_M) || !q.livre(x, z)) continue;
       if (esp === 'carnivoro' ? q.mata(x, z) < d.mata_min : !this.aguaPerto(x, z, q)) continue;
       const outro = this.bichos[esp === 'carnivoro' ? 'herbivoro' : 'carnivoro'];
       if (outro && Math.hypot(outro.lugar.x - x, outro.lugar.z - z) < area * 1.5) continue;
@@ -631,7 +632,7 @@ export class Cacadores {
     const a0 = Math.atan2(lugar.z - j.z, lugar.x - j.x);
     for (let k = 0; k < 16; k++) {
       const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
-      const x = j.x + Math.cos(a) * (VISTA_M + RODA_M), z = j.z + Math.sin(a) * (VISTA_M + RODA_M);
+      const x = j.x + Math.cos(a) * (vistaM() + RODA_M), z = j.z + Math.sin(a) * (vistaM() + RODA_M);
       if (q.livre(x, z)) return { x, z };
     }
     return null;
@@ -668,7 +669,7 @@ export class Cacadores {
       // Ferido, foi embora; volta mais tarde ao lugar dele.
       if (c.t * rel >= d.volta_ferido_s && !this.grupos[c.especie].length) {
         // Com o lugar à vista dela, vem andando de fora da vista.
-        const aVista = Math.hypot(c.lugar.x - j.x, c.lugar.z - j.z) <= VISTA_M + RODA_M;
+        const aVista = Math.hypot(c.lugar.x - j.x, c.lugar.z - j.z) <= vistaM() + RODA_M;
         const de = aVista ? this.foraDaVista(c.lugar, j, q) : c.lugar;
         if (!de) return;
         c.x = de.x;
@@ -739,7 +740,7 @@ export class Cacadores {
       case 'fugir': {
         moverContornando(c, c.x - j.x, c.z - j.z, this.velCorrida(c) * dt, q);
         c.correndo = true;
-        if (c.t >= 4 && dist > VISTA_M) {
+        if (c.t >= 4 && dist > vistaM()) {
           this.mudar(c, 'ausente');
           r.eventos.push(`${c.especie}:sumiu`);
         }

@@ -108,7 +108,7 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
   const ant = { ...pos };
   const rig = new CameraRig();
   rig.setHeight(c.altura ?? 18.75);
-  rig.setViewport(c.aspecto ?? 0.46, 1);
+  rig.setViewport((c.aspecto ?? 0.46) * 1000, 1000);
   rig.yaw = c.yaw ?? 0;
   const fila: Array<{ p: PedidoPreparo; pronto: number; resposta: unknown }> = [];
   const logs: Array<[string, unknown]> = [];

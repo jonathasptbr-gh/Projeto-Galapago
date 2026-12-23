@@ -1,3 +1,4 @@
+import { VISTA_LARGA } from './sim/vista_larga';
 import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_ALTA, UNIFORME_DELA } from './grama_view';
@@ -628,7 +629,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     }
     const lista = sim.plantas;
     const prazo = relogio() + orcamentoMs;
-    const alcance = D.flor_perto_m + PREPARO_PLANTAS.folga_m;
+    const alcance = D.flor_perto_m + VISTA_LARGA.aMais + PREPARO_PLANTAS.folga_m;
     let feitas = 0;
     let pronta = true;
     for (; iPreparo < lista.length; iPreparo++) {
@@ -656,7 +657,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     refZ = j.z;
     let nr = 0, np = 0;
     for (const p of sim.plantas) {
-      const longe = Math.hypot(p.x - j.x, p.z - j.z) > D.flor_perto_m;
+      const longe = Math.hypot(p.x - j.x, p.z - j.z) > D.flor_perto_m + VISTA_LARGA.aMais;
       if (longe && !p.flor) continue;
       const { chao, crescer, fora } = chaoPlanta(p, m);
       if (fora) continue;
@@ -849,7 +850,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           continue;
         }
         // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
-        const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m);
+        const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m) + VISTA_LARGA.aMais;
         if (s.esp === 'borboleta') {
           const cores = BN.cores;
           const k = Math.floor(s.fase * cores.length) % cores.length;
