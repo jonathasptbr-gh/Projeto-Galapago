@@ -4093,12 +4093,8 @@ const memoSom = novoMemoAgua();
 function aguaSomEm(x: number, z: number): AguaQueSoa | null | undefined {
   if (!(profundidadeAguaEm(x, z) > 0)) return undefined;
   const a = aguaQueSoa(aguaFixaMemo(memoSom, x, z, gerente?.semente ?? 42));
-  if (!a || !trechoSolto(edicoesRelevo, x, z)) return a;
-  // O trecho que a cratera soltou corre como a grade.
-  const i = indiceAguaEm(x, z), g = i >= 0 ? agua?.fluxo[i] : null;
-  if (!g || !agua) return null;
-  const [, , v, branca] = fluxoVisualGrade(g.x, g.y, agua.agua[i]);
-  return { v, branca, queda: 0 };
+  // O trecho que a cratera soltou cala: na água da grade, a rasa passa por água branca e oscila.
+  return a && trechoSolto(edicoesRelevo, x, z) ? null : a;
 }
 function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): void {
   if (!world || !corpo) return;
