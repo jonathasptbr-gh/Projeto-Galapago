@@ -81,6 +81,8 @@ const PASSO_TERRENO = 4;
 const SALTO_VISTA_PX = 32;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
+/** A resposta de `tracar` ao dedo parado no fim do traço que ela já andou. */
+export const TRACO_JA_ANDADO = 'ok: traço já andado';
 /** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
 const SAIDAS_BARRADAS_MAX = 4;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
@@ -900,7 +902,7 @@ export class Corpo {
       const { n, fim } = this._tracoFeito;
       // o dedo parado treme uns px: só conta o que passa da folga de chegada
       if (pontos.length <= n || distance(pontos[pontos.length - 1], fim) <= (this.rotaCfg.chegada_px ?? 12)) {
-        return 'ok: traço já andado';
+        return TRACO_JA_ANDADO;
       }
       this._tracoCorte = { n, de: { ...this.pos } };
       this._tracoFeito = null;
@@ -2992,7 +2994,8 @@ export class Corpo {
   /** O traço acaba em cima do obstáculo em que ela escorrega, e deste passo em diante ela só se afasta do fim. */
   _passouDoFimCoberto(base: Vec2, novo: Vec2, mundo: Mundo): boolean {
     const c = this._deslizeC;
-    if (!c || this.noAr() || this.totalRota - this.rotaT > mundo.celulaPx) return false;
+    // na ida que ela faz sozinha, o desvio curto que afasta para depois chegar vale: ela quer alcançar a comida
+    if (!c || !this._rotaDoTraco || this.noAr() || this.totalRota - this.rotaT > mundo.celulaPx) return false;
     const fim = this.rota[this.rota.length - 1];
     return distanciaAoEixo(fim, c) < this._raioContato(mundo, c, this.limitesContato()) && distance(novo, fim) > distance(base, fim);
   }

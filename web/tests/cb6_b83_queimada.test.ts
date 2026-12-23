@@ -232,7 +232,9 @@ describe('B83: a moita queimada não esconde', () => {
   it('a consulta única de esconder-se do jogo passa pelo fogo', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     const corpo = main.slice(main.indexOf('function abrigoParaEsconder('));
-    expect(corpo.slice(0, corpo.indexOf('\n}'))).toMatch(/abrigoDePlantasDePe\([^\n]*, fogo, x, z\)[^}]*juncoDePe\([^\n]*, fogo\)/);
+    expect(corpo.slice(0, corpo.indexOf('\n}'))).toMatch(/abrigoDePlantasDePe\([^\n]*, fogo, x, z\)[^}]*mundoMicro\.junco\(x, z, 1\.2\)/);
+    // O junco queimado sai da busca de todos (ela, o peixe e o sapo), e o vizinho de pé ainda vale.
+    expect(main).toMatch(/junco: [^\n]*juncoMaisPerto\([^\n]*juncoDePe\(p, fogo\) !== null/);
     // E os botões LEVAR A UMA MOITA não levam à queimada.
     expect(main).toMatch(/const abrigosDePe = [^\n]*!plantaQueimada\(fogo, p\)/);
   });
