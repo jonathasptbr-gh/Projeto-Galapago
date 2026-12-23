@@ -130,6 +130,8 @@ export const ALFA_LEITO = 0.25;
  */
 export const FIM_DA_BEIRA = [1.15, 1.75] as const;
 export const RUIDO_DO_FIM = 0.4;
+/** B93: a praia acaba mais longe: a grama só nasce no fim do banco de cascalho (`grama_chunk.meioDaPraia`). */
+export const FIM_DA_PRAIA = [1.8, 1.98] as const;
 
 /** Parâmetros da borda orgânica (desenho). */
 export const BORDA_PADRAO = {
@@ -334,6 +336,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // (encharcada até o fim da faixa) acabava em dentes de triângulo.
         float naBeira = step(0.001, vBeiraAgua) *
           (1.0 - smoothstep(${FIM_DA_BEIRA[0].toFixed(2)}, ${FIM_DA_BEIRA[1].toFixed(2)}, distTerra + (rb2 - 0.5) * ${RUIDO_DO_FIM.toFixed(2)}));
+        float praiaNaBeira = step(0.001, vBeiraAgua) *
+          (1.0 - smoothstep(${FIM_DA_PRAIA[0].toFixed(2)}, ${FIM_DA_PRAIA[1].toFixed(2)}, distTerra));
         // R7: beira viva — o MESMO campo da lâmina. O micro-relevo desloca a
         // linha média (a faixa molhada, a lama, a praia e o leito seguem as
         // reentrâncias e as pontas) e ergue o chão nas pontas; a ondulação
@@ -403,7 +407,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // N1: rente à água, sem lama, só o chão mais escuro do encharcado.
         corBioma = mix(corBioma, corUmida * 0.82, zonaRente * naBeira * (1.0 - cascalho) * 0.6);
         // R3: várzea / brejo — a faixa inteira, entre os dedos e as poças, é
-        // terra encharcada e escura até o fim dela (o desenho lê até 2 u da
+        // terra encharcada e escura até perto do fim dela (o desenho lê até 2 u da
         // água mais perto: as poças levam a faixa adiante). A lama da beira
         // continua em volta de cada poça. Sem musgo pintado (chão da beira).
         float varzea = vMargemVarzea;
@@ -428,7 +432,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float calhau = texture2D(tDetalhe, vChaoXZ * 1.7 + vec2(0.41, 0.07)).r;
         corPraia *= mix(1.0, 0.62 + 0.5 * smoothstep(0.32, 0.6, calhau), cascalho);
         corPraia *= mix(0.72, 1.0, smoothstep(0.05, 0.5, distTerra));
-        corBioma = mix(corBioma, corPraia, naPraia * naBeira);
+        corBioma = mix(corBioma, corPraia, naPraia * praiaNaBeira);
         // Barranco: terra exposta e escura, cortada pela correnteza, rente à
         // água — só no corte (a face inclinada); o pé plano é lama da beira.
         float naBarranco = (1.0 - smoothstep(0.2, 0.65, distTerra + (rb1 - 0.5) * 0.35)) * barranco;

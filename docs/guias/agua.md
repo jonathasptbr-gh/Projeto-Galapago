@@ -291,7 +291,7 @@ Arquivos: `sim/agua_respingos.ts`, `agua_respingos_view.ts`
 O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts) e a grama recua em [`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts), os dois a partir da `MargemViva`.
 
 - **Pela altura, não pela distância:** a beira comum é vegetada até a água. Só a mancha de lama, o cascalho, a laje e a parede do barranco abrem o chão.
-- **Fim da beira:** a cor some aos poucos antes dos 2 u (`FIM_DA_BEIRA`), recortada pelo ruído. A margem viva é calculada também nos vértices encostados na faixa (`conta`, em `margemETetoDoCampo`); sem eles a terra baixa acabava em dentes de triângulo. Teste `b93_orla_dentes.test.ts`.
+- **Fim da beira:** a cor some aos poucos antes dos 2 u (`FIM_DA_BEIRA`), recortada pelo ruído; a praia vai mais longe (`FIM_DA_PRAIA`), até a grama do banco de cascalho. A margem viva é calculada também nos vértices encostados na faixa (`conta`, em `margemETetoDoCampo`); sem eles a terra baixa acabava em dentes de triângulo. Teste `b93_orla_dentes.test.ts`.
 - **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`).
 - **Barranco:** camadas em tons próximos do próprio barro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
 - **Sem verde pintado:** onde a beira é verde, é planta. Exceções: o musgo rente à nascente e o limo sob a água.

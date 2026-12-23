@@ -32,6 +32,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B84 | fora da montanha, rio em cima de crista: com o chão dos dois lados mais de 1 u abaixo da água em 0 a 15 de ~10 mil trechos por semente (o pior, 4 u: semente 2, -1266/227). Na montanha, corrigido na MA2 | água, relevo | corrigido só com RELEVO NOVO ligado; sai quando ele ficar fixo |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
+| B94 | a lama do banhado (umidade fixa do `superficie.ts`) cobre o banco de cascalho e corta a praia numa borda quase reta e miúda; ex.: semente 42, -71,-86 (achado na revisão do B93) | margem, superfície | a decidir |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
