@@ -117,7 +117,7 @@ export const MEDIUMP_CHAO: PrecisaoFragmento = {
   varyings: [],
   locais: [
     'cor', 'sp', 'grao', 'gramaBruta', 'grama', 'faceUp', 'quenteChao', 'pesoTerra',
-    'terraChao', 'umidChao', 'folhaChao', 'neveChao', 'corNeve', 'pisadoChao', 'trilhaNeve',
+    'terraChao', 'umidChao', 'folhaChao', 'manchaQueima', 'queima', 'arde', 'brasaChao', 'neveChao', 'corNeve', 'pisadoChao', 'trilhaNeve',
     'corTerra', 'corNeveTrilha', 'tomBioma', 'luzBioma', 'corBioma', 'corMolhada', 'corUmida',
     'corPraia', 'corBarranco', 'corCamada', 'corLaje', 'corLajeLeito', 'corLeito',
     'nuvemMascara', 'sombraNuvem',

@@ -66,7 +66,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - **Moita da beira e da mata:** projeta os próprios cartões, com o recorte de folha do atlas. `sombraDasMoitas` os monta no Worker, numa malha que só a câmera da sombra vê (`CAMADA_SO_SOMBRA`).
   - O arbusto lê o mapa `FOLGA_SOMBRA_ARBUSTO` mais perto do sol, para o painel em pé não se listrar com a própria folha.
 - **Mancha de contato:** resta só nos cogumelos, um disco por pé (`materialPonto`, `MANCHA_PADRAO`). Ela multiplica a cor da tela em três alturas, então escurece o chão e a base da grama em volta. Com sol, anda para o lado oposto; sem sol, volta ao pé, mais fraca e larga.
-- **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas, dos [caçadores](fauna.md#saídas-além-de-fugir-e-lutar-e4b-2) e da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). Do [sono e do frio](criatura.md#noite-sono-e-frio-e3), moita não abriga.
+- **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas, dos [caçadores](fauna.md#saídas-além-de-fugir-e-lutar-e4b-2) e da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). Do [sono e do frio](criatura.md#noite-sono-e-frio-e3), moita não abriga. A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR A UMA MOITA** e **LEVAR A UMA MOITA DA BEIRA**; etapa `sombra-moitas-beira` do [TESTE DE GPU](medicao.md#teste-de-gpu); teste `r14c_mancha_contato.test.ts`.
 

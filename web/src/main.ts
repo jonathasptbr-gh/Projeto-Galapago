@@ -96,7 +96,7 @@ import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lo
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
-import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
+import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
@@ -257,7 +257,7 @@ import { lugarDaCena, troncoDoEsquilo, type TroncoCena } from './sim/cenario_viv
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
-import { abrigoDePlantasEm, abrigoMaisPerto } from './sim/mapa/mancha_contato';
+import { abrigoMaisPerto, type PlantaChao } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
 
 const FIXED = 1 / 60;
@@ -2124,13 +2124,17 @@ function profundidadeAguaDela(x: number, z: number): number {
  * A consulta única de abrigo para esconder-se (E4b-2: o caçador só a vê de
  * perto; E3d: a microfauna não se assusta): a copa ou a caída (`abrigoEm`),
  * o arbusto e a moita (R14: o abrigo vem da planta, não do desenho da
- * sombra; `sim/mapa/mancha_contato`) e o junco da água (B40).
+ * sombra; `sim/mapa/mancha_contato`), menos os que o fogo levou, e o junco da
+ * água (B40).
  */
 function abrigoParaEsconder(x: number, z: number): boolean {
   if (abrigoEm(x, z) >= 0.5) return true;
-  if (abrigoDePlantasEm(cenaJanela?.abrigosPlantas() ?? [], x, z) >= 0.5) return true;
+  if (abrigoDePlantasDePe(cenaJanela?.abrigosPlantas() ?? [], fogo, x, z) >= 0.5) return true;
   return !!mundoMicro.junco(x, z, 1.2);
 }
+
+/** As plantas de abrigo que o fogo não levou (os botões LEVAR A UMA MOITA). */
+const abrigosDePe = (): PlantaChao[] => (cenaJanela?.abrigosPlantas() ?? []).filter((p) => !fogo || !plantaQueimada(fogo, p));
 
 /** R14: o nome da planta de abrigo no botão LEVAR A UMA MOITA. */
 const NOME_ABRIGO: Readonly<Record<string, string>> = {
@@ -2655,7 +2659,7 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mundo) return;
   const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto(cenaJanela?.abrigosPlantas() ?? [], aqui.x, aqui.z, 30);
+  const p = abrigoMaisPerto(abrigosDePe(), aqui.x, aqui.z, 30);
   if (!p) {
     procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
     return;
@@ -2675,7 +2679,7 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo) return;
   const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto((cenaJanela?.abrigosPlantas() ?? []).filter((a) => a.especie === 'moita_beira' && !a.mata), aqui.x, aqui.z, Infinity);
+  const p = abrigoMaisPerto(abrigosDePe().filter((a) => a.especie === 'moita_beira' && !a.mata), aqui.x, aqui.z, Infinity);
   if (!p) {
     procuraLugar.alem(b, 'LEVAR A UMA MOITA DA BEIRA', naAguaAlem(null));
     return;

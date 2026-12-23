@@ -505,6 +505,26 @@ export class Fogo {
     return carga > 0 && (this.calor[i] > 0 || this.queimado[i] > 0) ? clamp01(1 - this.resta.capim[i] / carga) : 0;
   }
 
+  /**
+   * `capimQueimado` no ponto de mundo `(x, z)`, entre os centros das quatro
+   * células em volta: a mesma conta que encurta a grama e a moita de cartões
+   * no desenho (`queima_grama`, a textura com filtro linear).
+   */
+  capimQueimadoEm(x: number, z: number): number {
+    const px = x - this.origem[0] - 0.5, pz = z - this.origem[1] - 0.5;
+    if (px < -0.5 || pz < -0.5 || px > this.largura - 0.5 || pz > this.altura - 0.5) return 0;
+    const x0 = Math.floor(px), z0 = Math.floor(pz), tx = px - x0, tz = pz - z0;
+    const em = (i: number, j: number): number =>
+      this.capimQueimado(clamp(j, 0, this.altura - 1) * this.largura + clamp(i, 0, this.largura - 1));
+    return (em(x0, z0) * (1 - tx) + em(x0 + 1, z0) * tx) * (1 - tz) + (em(x0, z0 + 1) * (1 - tx) + em(x0 + 1, z0 + 1) * tx) * tz;
+  }
+
+  /** Quanto do arbusto da célula o fogo levou (0..1; volta com a rebrota). */
+  arbustoQueimado(i: number): number {
+    const carga = this.carga.arbusto[i];
+    return carga > 0 && (this.calor[i] > 0 || this.queimado[i] > 0) ? clamp01(1 - this.resta.arbusto[i] / carga) : 0;
+  }
+
   /** A árvore da célula perdeu a copa no fogo (volta com a rebrota)? */
   copaQueimada(i: number): boolean {
     const carga = this.carga.arvore[i];
