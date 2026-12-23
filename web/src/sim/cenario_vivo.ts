@@ -18,7 +18,7 @@
  *   de uma estação à outra no seu ponto da rampa.
  */
 
-import { VISTA_LARGA } from './vista_larga';
+import { VISTA_LARGA, tetoNaVista } from './vista_larga';
 import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
@@ -539,14 +539,14 @@ export class CenarioVivo {
     }
     const desejados: { d: number; s: Ser }[] = [];
     const outraHora: ContextoCena = { ...ctx, noite: !ctx.noite };
-    const raio = P.raio_m + VISTA_LARGA.aMais;
+    const raio = P.raio_m + VISTA_LARGA.aMais, teto = tetoNaVista(P.max, P.raio_m);
     for (const { i, k } of celulasDoAnel(x, z, raio, P.celula_m)) {
       const naHora = this.horas.em(`${i},${k}`, hash2(i, k, this.semente ^ (SAL + 15)), ctx.noite) === ctx.noite;
       for (const s of this.seresDaCelula(i, k, m, naHora ? ctx : outraHora)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
     }
     desejados.sort((a, b) => a.d - b.d);
     const ficam = new Set<string>();
-    for (const { s } of desejados.slice(0, P.max)) ficam.add(s.id);
+    for (const { s } of desejados.slice(0, teto)) ficam.add(s.id);
     for (const [id, s] of this.seres) {
       // Sem a árvore, ele foge até sair da vista.
       if (s.estado === 'sem_arvore' && !aVista(s.x, s.z)) {
@@ -568,7 +568,7 @@ export class CenarioVivo {
     }
     let n = this.seres.size;
     for (const { s } of desejados) {
-      if (n >= P.max && !this.seres.has(s.id)) continue;
+      if (n >= teto && !this.seres.has(s.id)) continue;
       const ja = this.seres.get(s.id);
       if (ja) {
         if (s.esp === 'borboleta') ja.flor = Math.hypot(s.casaX - ja.casaX, s.casaZ - ja.casaZ) > 0.05 ? { x: s.casaX, z: s.casaZ } : null;

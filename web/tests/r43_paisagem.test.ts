@@ -7,6 +7,7 @@ import { FrenteDaCorrida } from '../src/sim/camera3d';
 import { Cacadores, type ConsultasCacador, type DefsCacadores, type JogadorCacador } from '../src/sim/cacadores';
 import { BarraGiro, DedosNoGiro, DoisDedos } from '../src/sim/dois_dedos';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
+import { CenarioVivo, DEFS_CENA } from '../src/sim/cenario_vivo';
 import { DEFS_MICRO } from '../src/sim/microfauna';
 import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from '../src/sim/vista_larga';
 
@@ -161,6 +162,17 @@ describe('R43: quem nasce e some por distância segue a tela larga', () => {
       const c = cs.bichos.carnivoro;
       expect(c, `semente ${s}`).toBeTruthy();
       expect(Math.hypot(c!.lugar.x, c!.lugar.z)).toBeGreaterThan(DEFS_MICRO.populacao.vista_m + aMais);
+    }
+  });
+  it.each([8, 12.5, A_MAIS_MAX])('com %f a mais, os vagalumes da margem comprida vão até a borda da tela', (aMais) => {
+    VISTA_LARGA.aMais = aMais;
+    const margem = { prof: (_x: number, z: number) => (Math.abs(z) < 4 ? 0.2 : 0), bioma: () => 'planicie', junco: () => null, tronco: () => null };
+    for (let s = 1; s <= 10; s++) {
+      const c = new CenarioVivo(s);
+      c.refazer(0, 0, margem, { posicao: 1, noite: true });
+      const longe = [...c.seres.values()].map((v) => Math.hypot(v.x, v.z));
+      expect(Math.max(...longe), `semente ${s}`).toBeGreaterThan(DEFS_MICRO.populacao.vista_m + aMais);
+      expect(longe.length).toBeLessThanOrEqual(tetoNaVista(DEFS_CENA.populacao.max, DEFS_CENA.populacao.raio_m));
     }
   });
   it('o teto de bichos guarda o tanto por área', () => {

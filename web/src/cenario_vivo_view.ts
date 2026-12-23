@@ -1,4 +1,4 @@
-import { VISTA_LARGA } from './sim/vista_larga';
+import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_ALTA, UNIFORME_DELA } from './grama_view';
@@ -236,7 +236,7 @@ export interface CenarioVivoView {
   estado(): Record<string, unknown>;
 }
 
-const MAX = DEFS_CENA.populacao.max + 16;
+const MAX = tetoNaVista(DEFS_CENA.populacao.max, DEFS_CENA.populacao.raio_m, A_MAIS_MAX) + 16;
 const MAX_FORMAS = MAX * 2;
 /** R17: a libélula tem quatro asas (dois pares); a borboleta, duas. */
 const MAX_ASAS = MAX * 4;
