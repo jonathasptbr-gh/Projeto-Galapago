@@ -94,7 +94,7 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 ## Publicar
 
 - Gate verde (`tools/testes.sh`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. O resto dos e2e é do CI, que não publica sem todos verdes.
-- **Depois de um rebase:** repetir o gate. O e2e local, só se o conflito foi em código que ele exercita.
+- **Depois de um rebase:** repetir o gate; se só entrou documentação, basta `tools/docs.sh`. O e2e local, só se o conflito foi em código que ele exercita.
 - **CI vermelho** tem dono, a sessão que publicou: conserta ou reverte antes de o próximo entrar.
 - **Fila:** com mais de uma sessão, a gerência dá a ordem. Lotes prontos ao mesmo tempo e sem arquivos em comum vão **num push só** (até 3):
   - a gerência escolhe quem empurra; essa sessão põe os commits dos outros ramos sobre o `main`, roda o gate uma vez e publica;
