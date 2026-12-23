@@ -33,6 +33,7 @@ import {
   relevoDoChunkNaJanela,
   type LaminaAgua,
 } from './margem_chunk';
+import { cascaDoBarranco, type CascaBarranco } from './casca_barranco';
 import { chaoDoChunk } from './relevo_chunk';
 import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
@@ -100,6 +101,8 @@ export interface MargemChunk {
    * para eles. Ausente em dados antigos.
    */
   pesos?: Uint8Array;
+  /** RT8b: a casca dos barrancos do chunk (`cascaDoBarranco`); ausente em dados antigos. */
+  casca?: CascaBarranco | null;
 }
 
 /**
@@ -316,6 +319,7 @@ export function prepararJanela(
       viva: vivaDoCampo(relevo, margem),
       lamina: laminaDoCampo(relevo, pesoSoltoDoChunk(edicoes, cx, cz)),
       pesos: relevo.pesos,
+      casca: cascaDoBarranco(relevo, margem),
     };
   });
   const tRelevo = performance.now();
@@ -408,6 +412,7 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
     if (m.viva) out.push(m.viva.buffer as ArrayBuffer);
     if (m.teto) out.push(m.teto.buffer as ArrayBuffer);
     if (m.pesos) out.push(m.pesos.buffer as ArrayBuffer);
+    if (m.casca) for (const a of Object.values(m.casca) as Array<CascaBarranco[keyof CascaBarranco]>) out.push(a.buffer as ArrayBuffer);
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.anel, l.indices]) out.push(a.buffer as ArrayBuffer);
   }

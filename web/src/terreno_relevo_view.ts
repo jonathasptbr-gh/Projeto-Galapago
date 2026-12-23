@@ -33,6 +33,7 @@ import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
+import { cascaDoBarranco, estenderACasca, type CascaBarranco } from './sim/mapa/casca_barranco';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
 import { coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
@@ -83,11 +84,21 @@ export function semearMargemDoChunk(
   margem: Float32Array | null,
   viva?: Float32Array | null,
   teto?: Float32Array | null,
+  casca?: CascaBarranco | null,
 ): void {
   MARGENS.set(c, margem);
   if (teto !== undefined) TETOS.set(c, teto);
   else TETOS.delete(c);
   if (viva !== undefined) VIVAS.set(c, viva);
+  if (casca !== undefined) CASCAS.set(c, casca);
+}
+
+/** RT8b: a casca dos barrancos do chunk (`sim/mapa/casca_barranco`), memorizada como a margem. */
+const CASCAS = new WeakMap<ChunkRelevo, CascaBarranco | null>();
+function cascaDoChunk(c: ChunkRelevo): CascaBarranco | null {
+  let casca = CASCAS.get(c);
+  if (casca === undefined) CASCAS.set(c, casca = cascaDoBarranco(c, margemDoChunk(c)));
+  return casca;
 }
 
 /**
@@ -137,7 +148,7 @@ export const BORDA_PADRAO = {
 
 /**
  * Geometria do chunk em coordenadas de MUNDO: posição, normal, pesos (`pesosBioma`, RGBA8 normalizado) e
- * índices dos triângulos NW–SE.
+ * índices dos triângulos NW–SE. Com parede de barranco, os vértices da casca dela (RT8b) vêm depois dos do campo.
  */
 export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   const campo = c.campo;
@@ -170,23 +181,27 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
       }
     }
   }
+  const casca = cascaDoChunk(c);
+  const comCasca = <A extends Float32Array | Uint8Array>(a: A, canais: number): A => (casca ? estenderACasca(a, canais, casca) : a);
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(c.normais, 3));
-  geo.setAttribute('pesosBioma', new THREE.BufferAttribute(c.pesos, 4, true));
+  geo.setAttribute('position', new THREE.BufferAttribute(casca ? juntar(pos, casca.pos) : pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(casca ? juntar(c.normais, casca.normais) : c.normais, 3));
+  geo.setAttribute('pesosBioma', new THREE.BufferAttribute(comCasca(c.pesos, 4), 4, true));
+  // Sem casca não há o atributo, e o WebGL lê zero: nada muda.
+  if (casca) geo.setAttribute('cascaBarranco', new THREE.BufferAttribute(juntar(new Float32Array(total * 2), casca.parede), 2));
   // Faixa de terra molhada (água A1): 0 a `MARGEM_MAX` unidades em terra, 1 na
   // linha d'água; acima de 1 é o leito (A2), até 2 a `MARGEM_MAX` dentro da
   // água. Zero (o padrão sem atributo) = seco.
   const margem = margemDoChunk(c);
   const beira = new Float32Array(total);
   if (margem) for (let i = 0; i < total; i++) beira[i] = Math.min(2, Math.max(0, 1 + margem[i] / MARGEM_MAX));
-  geo.setAttribute('beiraAgua', new THREE.BufferAttribute(beira, 1));
+  geo.setAttribute('beiraAgua', new THREE.BufferAttribute(comCasca(beira, 1), 1));
   // Margem viva (A8b): lado da curva (praia/barranco), nascente, gramado (R1)
   // e cascalho (R2) num vec4; a profundidade abaixo do topo da parede do
   // barranco (R2) e a várzea (R3) num float cada — o mesmo buffer
   // intercalado, sem cópia.
   const viva = margem ? vivaDoChunk(c) : null;
-  const intercalado = new THREE.InterleavedBuffer(viva ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
+  const intercalado = new THREE.InterleavedBuffer(comCasca(viva ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('margemViva', new THREE.InterleavedBufferAttribute(intercalado, 4, 0));
   geo.setAttribute('margemCorte', new THREE.InterleavedBufferAttribute(intercalado, 1, 4));
   geo.setAttribute('margemVarzea', new THREE.InterleavedBufferAttribute(intercalado, 1, 5));
@@ -199,10 +214,17 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(intercalado, 4, 9));
   // R7c: ondulação da margem (cos/sen ao longo da corrente e o ritmo).
   geo.setAttribute('beiraOnda', new THREE.InterleavedBufferAttribute(intercalado, 3, 13));
-  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.setIndex(new THREE.BufferAttribute(casca ? juntar(indices, casca.indices.map((i) => i + total)) : indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;
+}
+
+function juntar<A extends Float32Array | Uint16Array>(a: A, b: A): A {
+  const out = new (a.constructor as new (n: number) => A)(a.length + b.length);
+  out.set(a);
+  out.set(b, a.length);
+  return out;
 }
 
 /** A malha do terreno de um chunk (o material é o do chão, compartilhado). */
@@ -228,6 +250,8 @@ attribute vec2 margemAgua;
 attribute float margemLaje;
 attribute vec4 beiraViva;
 attribute vec3 beiraOnda;
+attribute vec2 cascaBarranco;
+varying vec2 vCascaBarranco;
 varying vec4 vBeiraViva;
 varying vec3 vBeiraOnda;
 varying vec4 vPesosBioma;
@@ -250,6 +274,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vMargemLaje = margemLaje;
       vBeiraViva = beiraViva;
       vBeiraOnda = beiraOnda;
+      vCascaBarranco = cascaBarranco;
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
@@ -280,6 +305,7 @@ varying float vMargemVarzea;
 varying vec2 vMargemAgua;
 varying float vMargemLaje;
 varying float vChaoY;
+varying vec2 vCascaBarranco;
 `;
 
 /**
@@ -589,6 +615,7 @@ const ANTES_DA_AGUA = '// Terra molhada (água A1): pela distância real à linh
  * rocha em estratos, e rente à água manda a beira.
  */
 const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${cosGraus(35)}, normalize(vChaoNormal).y + (rb2 - 0.5) * 0.12);
+        btFace = max(btFace, smoothstep(0.0, 0.5, vCascaBarranco.x));
         {
           float btTorrao = texture2D(tDetalhe, vChaoXZ * 1.3 + vec2(0.23, vChaoY * 0.4)).r;
           float btFaixa = 0.5 + 0.5 * cos((vChaoY + (rb1 - 0.5) * 0.9 + (btTorrao - 0.5) * 0.2) * 3.14159 / 0.55);
@@ -670,6 +697,8 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
       ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),
+      // RT8b: a reentrância da casca do barranco, escura; por último, sobre toda cor do chão.
+      ...(RELEVO_NOVO.ligada ? [['#include <opaque_fragment>', 'outgoingLight *= 1.0 - 0.5 * vCascaBarranco.y;\n#include <opaque_fragment>'] as const] : []),
       // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
       ['#include <opaque_fragment>', '#include <opaque_fragment>\n      gl_FragColor.a = leitoMarca;'],
     ],

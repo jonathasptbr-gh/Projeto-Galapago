@@ -1664,7 +1664,7 @@ export async function construirCenaJanela(
         // pré-buscado refazer margem, lâmina e flora aqui).
         aguaDoWorker = aguaDada !== undefined && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz);
         if (aguaDada && aguaDoWorker) {
-          semearMargemDoChunk(relevoChunk, aguaDada.margem, aguaDada.viva, aguaDada.teto);
+          semearMargemDoChunk(relevoChunk, aguaDada.margem, aguaDada.viva, aguaDada.teto, aguaDada.casca);
         } else {
           margemDoChunk(relevoChunk);
         }
