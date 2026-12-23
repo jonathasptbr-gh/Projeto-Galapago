@@ -25,9 +25,10 @@ export const VERSAO_SAVE = 2;
  * Versão do GERADOR que produziu o mundo; muda quando o campo muda.
  * 2 (G1 do habitat, 2026-12-03): mundo sem mar e sem borda, bacias regionais.
  * 3 (B60, 2026-12-22): a lagoa de baixada acaba onde o rio desce.
+ * 4 (2026-12-23): a montanha, o relevo novo (colinas, barrancos, ravinas) e as margens que seguem e seguram o chão, em todo mundo.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 3;
+export const VERSAO_GERADOR = 4;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

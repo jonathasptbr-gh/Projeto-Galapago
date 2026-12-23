@@ -49,7 +49,7 @@ Dados: `relevo.json`, `terrenos.json`
 
 Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/raizes_barranco.ts`, `sim/mapa/lugares_relevo.ts`
 
-Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO** ligado em ⚙ (nasce desligado; trocar recarrega). Desligado, o mundo é bit a bit o de sempre. As crateras e a vida salvas ficam guardadas, como na [montanha](#montanha).
+Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo.
 
 - **Depois da água** (`formasDoRelevo`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina. O TELEPORTE de ⚙ leva a uma colina, a um barranco e a uma ravina (`lugarDoRelevo`).
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
@@ -60,7 +60,7 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO
 Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/passagens_montanha.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/lugares_montanha.ts`
 Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
 
-Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce desligada; trocar recarrega). Desligada, o mundo é bit a bit o de sempre. Ligada, crateras e vida salvas não são lidas, gravadas nem apagadas. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
+Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
 
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
@@ -87,7 +87,7 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 
 **Armadilhas:**
 
-- Memória por semente usa `chaveDoMundo`, não a semente: com a mesma chave, os mundos com e sem montanha se misturam. O Worker recebe a opção quando nasce.
+- Memória por semente usa `chaveDoMundo`, não a semente: os testes desligam a montanha, o relevo ou as margens (`relevo_opcao.ts`) para comparar, e com a mesma chave os dois mundos se misturam.
 - O nível de jogo não conhece a montanha, e `baseJogo` não tem os paredões: regra que precise da altura lê `altura_jogo.ts`.
 - A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta; o que some perto da água usa `distanciaDaAguaEm` ou `foraDaAguaEm`, que são contínuas.
 

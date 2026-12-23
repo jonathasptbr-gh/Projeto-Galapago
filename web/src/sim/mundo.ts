@@ -350,8 +350,10 @@ export class Mundo {
   }
 
   /** O chão andável ligado a `pos` acaba antes de `recanto` u², ou é apertado em volta dele? A borda da janela conta como saída. */
-  private noRecanto(pos: Vec2): boolean {
-    const r = this.relevo!, passo = 1 / r.resolucao, nx = r.largura * r.resolucao, nz = r.altura * r.resolucao;
+  noRecanto(pos: Vec2): boolean {
+    const r = this.relevo;
+    if (!r) return false;
+    const passo = 1 / r.resolucao, nx = r.largura * r.resolucao, nz = r.altura * r.resolucao;
     const andavel = (i: number, j: number, t: number): boolean =>
       inclinacaoEm(r, r.origem[0] + (i + (t ? 0.25 : 0.75)) * passo, r.origem[1] + (j + (t ? 0.75 : 0.25)) * passo) <= REGRA_RELEVO.andarMaxGraus;
     const u = (this.origem.x + pos.x / this.celulaPx - r.origem[0]) / passo, v = (this.origem.y + pos.y / this.celulaPx - r.origem[1]) / passo;

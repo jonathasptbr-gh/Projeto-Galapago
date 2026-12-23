@@ -63,7 +63,7 @@ const RECUO = 2.5;
 
 /**
  * O lugar em volta de `de` em que a água fica mais alta no ar com a MARGEM
- * FIRME desligada, esteja ela como estiver: o mesmo lugar antes e depois. Ela fica em
+ * FIRME desligada: é ali que se vê o que ela segura. Ela fica em
  * terra, de frente para a água; `null` se não há nenhum.
  */
 export function lugarDaLamina(

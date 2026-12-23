@@ -27,7 +27,7 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/lamina_beira.ts`, `sim/mapa/bocas
 - **Baixada no caminho:** fechada e funda, vira lagoa; rasa, brejo aterrado até rente à água; aberta, planície aluvial com dique e lagoas. Nada disso perto da foz nem na nascente.
 - Entre duas partes do mesmo rio vale a baixada mais perto. O aterro vem antes de qualquer corte, e uma lagoa não cobre outro rio mais baixo.
 - **Baixada encaixada** (`baixadasEncaixadas`): a lagoa acaba onde o rio dela já desceu ou onde começa uma baixada mais baixa, e o aterro de cima desce em rampa até o de baixo.
-- Onde essa rampa não cabe até o rio de baixo, o corte dele deixa parede na margem. Onde a lagoa da planície de baixo encosta na de cima, ainda sobra lâmina no ar sem a MARGEM FIRME ([B60](../ROADMAP.md#bugs)).
+- Onde essa rampa não cabe até o rio de baixo, o corte dele deixa parede na margem. Onde a lagoa da planície de baixo encosta na de cima, quem segura a água é a [margem firme](#perfil-da-margem).
 - **Largura do vale:** `VALE_PLANO` fora da serra e `VALE` nela (`valeEm`).
 - **Foz:** o rio alarga, vira no máximo `FOZ_VIRADA_MAX` e o meandro desliza de fase até casar com a margem. Assim não entra no lago torto nem em ângulo reto.
 
@@ -71,9 +71,9 @@ A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receit
 
 - **Lama em manchas** (`lamaDaBeira`): por ruído, e na borda das poças da várzea e do banhado. Rara no gramado; nenhuma no cascalho e na laje.
 - `causaHidrica` (curva, água lenta, cascalho, várzea, banhado) não muda a lama: diz só se a mancha é um bebedouro, que é a sem causa.
-- **MARGEM SEGUE O CHÃO** (⚙ › TESTES DA VERSÃO, desligada; trocar recarrega): a largura do rio recua no lado em que o chão sobe e avança no que ele baixa (`fatorDaMargem`), com menos da onda de ruído; a largura média fica igual. Vale fora da montanha e longe da foz. Teste `ds11_margem.test.ts`.
-- **MARGEM FIRME** (⚙ › TESTES DA VERSÃO, desligada; trocar recarrega): a terra encostada na água segura o nível dela por 1 u e some no chão de sempre em 3 u (`margemFirme`). O nível é o da lâmina na beira, não o nominal do rio.
-- Com ela, a lagoa de baixada encostada em outra mais alta recua até o pé da margem. Os rios não mudam; na montanha ela some aos poucos na saia. TELEPORTE › LEVAR À ÁGUA ACIMA DA TERRA vai ao pior ponto em volta, o mesmo com ela ligada ou não (`lamina_beira.ts`). Teste `b60_margem_firme.test.ts`.
+- **A margem segue o chão:** a largura do rio recua no lado em que o chão sobe e avança no que ele baixa (`fatorDaMargem`), com menos da onda de ruído; a largura média fica igual. Vale fora da montanha e longe da foz. Teste `ds11_margem.test.ts`.
+- **Margem firme:** a terra encostada na água segura o nível dela por 1 u e some no chão de sempre em 3 u (`margemFirme`). O nível é o da lâmina na beira, não o nominal do rio.
+- Com ela, a lagoa de baixada encostada em outra mais alta recua até o pé da margem. Os rios não mudam; na montanha ela some aos poucos na saia. TELEPORTE › LEVAR À ÁGUA ACIMA DA TERRA vai aonde, sem ela, a água ficaria mais alta no ar (`lamina_beira.ts`). Teste `b60_margem_firme.test.ts`.
 - **Pedras e plantas da margem:** `decorDaMargem` põe o anel do olho-d'água, os seixos do banco e as raízes do barranco. Os seixos soltos da praia ficam acima da onda mais alta; os do banco, não.
 
 ### Memória e Worker
@@ -315,7 +315,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 
 Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`
 
-Só com **MONTANHA** ligada. `margemDaMontanha` diz, em cada ponto, quanto ele é margem e de qual dos três casos, sem fronteira entre eles; quem quer saber lê o campo `margem` da [cobertura](mundo.md#montanha).
+`margemDaMontanha` diz, em cada ponto, quanto ele é margem e de qual dos três casos, sem fronteira entre eles; quem quer saber lê o campo `margem` da [cobertura](mundo.md#montanha).
 
 | caso | onde | chão |
 |---|---|---|

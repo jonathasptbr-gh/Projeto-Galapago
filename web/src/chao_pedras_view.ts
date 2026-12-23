@@ -4,8 +4,8 @@ import { malhaDeCartoes } from './cartoes_chao_view';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { encadearRemendo, remendar } from './remendo';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
-import { invalidarSombra } from './sombra_cache';
-import { CARTAO_PEDRA, CHAO_PEDRAS, LADO_TRECHO, TRECHOS_PEDRAS, VARIANTES_CARTAO_PEDRA, type LotePedras } from './sim/mapa/chao_pedras';
+
+import { CARTAO_PEDRA, LADO_TRECHO, TRECHOS_PEDRAS, VARIANTES_CARTAO_PEDRA, type LotePedras } from './sim/mapa/chao_pedras';
 import { MAX_SOLTAS, PedrasSoltas, type ChaoDasPedras, type PassoDaCriatura } from './sim/pedras_soltas';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { CELULA_CARTAO, PE_CARTAO, TOM_MINIMO, atlasDasPedras, malhaDoChao } from './sim/pedra_cartao';
@@ -30,16 +30,6 @@ export interface SistemaPedras {
   aquecer(): { grupo: THREE.Group; soltar(): void };
 }
 
-/** Os grupos vivos, para o botão de ⚙ esconder e mostrar sem recarregar. */
-const vivos = new Set<THREE.Group>();
-
-/** Liga e desliga o chão de pedras (⚙ › CHÃO DE PEDRAS). */
-export function mostrarChaoPedras(ligado: boolean): void {
-  if (CHAO_PEDRAS.ligado === ligado) return;
-  CHAO_PEDRAS.ligado = ligado;
-  for (const g of vivos) g.visible = ligado;
-  invalidarSombra('chao-pedras');
-}
 
 /** Altura do cartão em larguras. */
 const ALTO_CARTAO = CELULA_CARTAO[1] / CELULA_CARTAO[0];
@@ -233,7 +223,7 @@ export class PedrasSoltasView {
   atualizar(dt: number, c: PassoDaCriatura, chao: ChaoDasPedras): void {
     this.sim.passo(dt, c, chao);
     if (this.sim.mudou) this.malha.instanceMatrix.needsUpdate = true;
-    this.malha.visible = CHAO_PEDRAS.ligado && this.sim.vivas > 0;
+    this.malha.visible = this.sim.vivas > 0;
   }
 }
 
@@ -260,7 +250,7 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
   const malhas: SistemaPedras['malhas'] = (lote, [x0, z0]) => {
     const grupo = new THREE.Group();
     grupo.name = 'chao-pedras';
-    grupo.visible = CHAO_PEDRAS.ligado;
+
     grupo.matrixAutoUpdate = false;
     const todas: THREE.InstancedMesh[] = [], inteira = new THREE.Box3();
     for (let t = 0; t < TRECHOS_PEDRAS; t++) {
@@ -277,8 +267,8 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
       todas.push(maiores);
     }
     if (todas.length) grupo.add(...todas);
-    vivos.add(grupo);
-    return { grupo, soltar: () => { vivos.delete(grupo); grupo.removeFromParent(); for (const m of todas) m.dispose(); } };
+
+    return { grupo, soltar: () => { grupo.removeFromParent(); for (const m of todas) m.dispose(); } };
   };
   return {
     malhas,
