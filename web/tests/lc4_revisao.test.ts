@@ -28,7 +28,7 @@ const jogo: NomesDoJogo = {
   paradas: lugaresDaMontanha(cfg.semente).map((l) => l.nome),
 };
 const cena = (o: Partial<CenaRevisao> = {}): CenaRevisao => ({ nome: 'c', olhe: 'o', estacao: 'mata', clima: 'limpo', ...o });
-const com = (...cenas: CenaRevisao[]): ConfigRevisao => ({ semente: 1, pacotes: [{ nome: 'P', opcoes: ['contrasteCriatura'], cenas }] });
+const com = (...cenas: CenaRevisao[]): ConfigRevisao => ({ semente: 1, pacotes: [{ nome: 'P', opcoes: ['tremor'], cenas }] });
 
 describe('LC4: os pacotes à espera', () => {
   it('os dados de hoje valem: no máximo 3 pacotes, 6 cenas, e tudo o que citam existe', () => {
@@ -61,12 +61,12 @@ describe('LC4: os pacotes à espera', () => {
     // A opção fixa existe e não é a julgada.
     const lago = { nome: 'P', opcoes: ['urze'], cenas: [cena({ estacao: undefined, montanha: 'lago' })] };
     const erroDe = (o: object): string[] => errosDaRevisao({ semente: 1, pacotes: [{ ...lago, ...o }] }, jogo);
-    expect(erroDe({ fixas: ['aguaAcertos'] })).toEqual([]);
-    expect(erroDe({ fixas: ['aguaAcertos', 'x', 'urze'] })).toEqual(['P: a opção x não existe', 'P: a opção urze é julgada e fixa']);
+    expect(erroDe({ fixas: ['boiaReage'] })).toEqual([]);
+    expect(erroDe({ fixas: ['boiaReage', 'x', 'urze'] })).toEqual(['P: a opção x não existe', 'P: a opção urze é julgada e fixa']);
     expect(erro(cena({ mes: 4, dia: -1, hora: 24, zoom: 99 }))).toHaveLength(4);
     expect(erro(cena({ mes: 3, dia: 14, hora: 0, zoom: 6 }))).toEqual([]);
     expect(errosDaRevisao({ semente: 1, pacotes: [{ ...p, opcoes: ['x'] }] }, jogo)).toEqual(['P: a opção x não existe']);
-    expect(errosDaRevisao({ semente: 1, pacotes: [p, p] }, jogo)).toEqual(['P: a opção contrasteCriatura está em dois pacotes']);
+    expect(errosDaRevisao({ semente: 1, pacotes: [p, p] }, jogo)).toEqual(['P: a opção tremor está em dois pacotes']);
     expect(errosDaRevisao({ semente: 0.5, pacotes: [{ nome: '', opcoes: [], cenas: [cena()] }] }, jogo)).toEqual(['semente', 'pacote sem nome', ': sem opção']);
   });
 });
