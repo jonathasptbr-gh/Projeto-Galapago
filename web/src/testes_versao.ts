@@ -83,7 +83,7 @@ export interface TesteLigaDesliga {
 /** Os liga/desliga vigentes. */
 export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
   {
-    // R36 e R37: a caída recente com touceira de grama, cova e o tronco com galhos da espécie, contra a de antes.
+    // R36 e R37: a caída recente com touceira de grama, cova e o tronco com galhos da espécie, contra a de antes. RT5b: e a antiga com o tronco da espécie, e o abrigo do tamanho da copa.
     botao: 'testeArvoreCaida', nome: 'ÁRVORE CAÍDA', param: 'arvoreCaida', chave: 'galapago-teste-arvore-caida-r37', sim: 'NOVA', nao: 'ANTIGA',
     ler: () => ARVORE_CAIDA.nova, escrever: (on) => { ARVORE_CAIDA.nova = on; },
     recarrega: true,

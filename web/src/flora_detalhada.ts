@@ -49,7 +49,8 @@ import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
-import { ARVORE_CAIDA, MALHA_COVA, malhaDaCova, medirDeitada, nomeDaRecenteInteira, recenteInteira, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
+import { ARVORE_CAIDA, MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
+import { antigaInteira } from './sim/arvore_antiga';
 import { deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
 import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
 import { ABRE_COPA_CAIDA, aplicarCopaDeitada } from './copa_caida_view';
@@ -79,7 +80,7 @@ export const FORMAS_F2: Readonly<Record<FormaF2, FormaPlanta>> = {
   erva: { ...PLANTAS_F2.erva, abre: 0.2, tomba: true },
 };
 import {
-  faixaYDaMalha,
+  medidaDaCaida,
   floraTipada,
   planejarFlora,
   variantesDaEspecie,
@@ -807,7 +808,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'beira') return materiais.taboa;
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   if (tipo === 'copa_caida') return materiais.copaCaida;
-  if (tipo === 'tronco_caido' && troncoDaRecente(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
+  if (tipo === 'tronco_caido' && troncoDaCaida(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
   if (tipo === 'urze') return materiais.f2.baixo;
   return materiais.casca;
 }
@@ -829,13 +830,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const geometrias = new Map<string, THREE.BufferGeometry>();
 
   /** R37: a medida da árvore deitada, pelo tronco da espécie; a copa e o tronco leem a mesma. */
-  const medidaDeitada = (tronco: string): MedidaDeitada | null => {
-    const t = asset.meshes[tronco], copa = asset.meshes[tronco.replace('Troncos_', 'Folhas_')];
-    const faixa = copa && faixaYDaMalha(copa);
-    return t && faixa ? medirDeitada(t, { y0: faixa[0], y1: faixa[1] }) : null;
-  };
-  /** R37: a recente inteira (tronco da espécie e touceira), feita na primeira vez que aparece. */
+  const medidaDeitada = (tronco: string): MedidaDeitada | null => medidaDaCaida(asset, tronco);
+  /** R37, RT5b: a caída feita do tronco da espécie (a recente com a touceira, a antiga seca), montada na primeira vez que aparece. */
   const caidaInteira = (nome: string): MalhaCaido | null => {
+    const antiga = troncoDaRecente(nome) ? null : troncoDaCaida(nome);
+    if (antiga) return asset.meshes[antiga] ? antigaInteira(formaDaCaida(nome), asset.meshes[antiga]) : null;
     const tronco = troncoDaRecente(nome), medida = tronco && medidaDeitada(tronco);
     return medida ? recenteInteira(asset.meshes[tronco!], medida) : null;
   };

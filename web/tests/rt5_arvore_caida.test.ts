@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  ARVORE_CAIDA, COVA, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
-  recenteInteira, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
+  ARVORE_CAIDA, COVA, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, formaDaCaida, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
+  recenteInteira, troncoDaCaida, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
 } from '../src/sim/arvore_deitada';
 import { abrigoDeCaidas } from '../src/sim/caidas';
 import { COPA_CAIDA, RECENTE } from '../src/sim/caidos_malha';
@@ -115,15 +115,16 @@ describe('R37 — só o desenho muda', () => {
       const semCopa = (x: typeof f): object[] => x.caidas.map((c) => ({ ...c, copa: undefined }));
       expect(semCopa(f)).toEqual(semCopa(a));
       expect(f.obstaculos).toEqual(a.obstaculos);
-      const comRecente = f.flora.grupos.some((g) => troncoDaRecente(g.malha));
-      caidas += comRecente ? 1 : 0;
-      if (!comRecente) expect(f.flora.matrizes).toEqual(a.flora.matrizes);
+      // A caída feita do tronco da espécie muda a ordem dos grupos; sem nenhuma, o plano é o mesmo.
+      if (f.flora.grupos.some((g) => troncoDaRecente(g.malha))) caidas++;
+      if (!f.flora.grupos.some((g) => troncoDaCaida(g.malha))) expect(f.flora.matrizes).toEqual(a.flora.matrizes);
       // A planta de dentro da cova saiu, com o abrigo dela; as outras ficam iguais.
       expect(f.abrigos).toEqual(a.abrigos!.filter((p) => !tira(p.x, p.z, 0)));
-      const outros = (x: typeof f): number[][][] => x.flora.grupos.filter((g) => !/caidas_|recente|^Cova/.test(g.malha))
-        .map((g) => Array.from({ length: g.quantidade }, (_, k) => [...x.flora.matrizes.subarray((g.inicio + k) * 16, (g.inicio + k + 1) * 16)])
-          .filter((m) => !PLANTA.test(g.malha) || !tira(m[12], m[14], 0)))
-        .filter((g) => g.length);
+      // RT5b: a antiga de cada espécie é uma malha; aqui conta a forma.
+      const outros = (x: typeof f): string[] => x.flora.grupos.filter((g) => !/caidas_|recente|^Cova/.test(g.malha))
+        .flatMap((g) => Array.from({ length: g.quantidade }, (_, k) => [...x.flora.matrizes.subarray((g.inicio + k) * 16, (g.inicio + k + 1) * 16)])
+          .filter((m) => !PLANTA.test(g.malha) || !tira(m[12], m[14], 0))
+          .map((m) => `${formaDaCaida(g.malha)} ${m.join()}`)).sort();
       expect(outros(f)).toEqual(outros(a));
     });
     expect(caidas).toBeGreaterThan(0);
@@ -176,6 +177,16 @@ describe('RT5b — o abrigo é do tamanho da copa que se vê', () => {
   it('nas janelas, a caída recente abriga na ponta da copa larga; no desenho ANTIGA, a medida única', () => {
     for (const j of JANELAS) {
       const de = (nova: boolean) => janela(j, nova).floras!.flatMap((f) => f.caidas).filter((c) => c.tipo === 'recente');
+      // A elipse é a da espécie do tronco desenhado ali, na escala dele.
+      for (const { flora, caidas } of janela(j, true).floras!) for (const g of flora.grupos) {
+        const tronco = troncoDaRecente(g.malha);
+        for (let k = 0; tronco && k < g.quantidade; k++) {
+          const m = flora.matrizes.subarray((g.inicio + k) * 16), c = caidas.find((q) => Math.hypot(q.x0 - m[12], q.z0 - m[14]) < 1e-3)!;
+          const s = Math.hypot(m[0], m[1], m[2]), [centro, a, b] = copaCaidaDoTronco(ASSET, tronco)!;
+          expect([c.copa!.a, c.copa!.b, Math.hypot(c.copa!.x - c.x0, c.copa!.z - c.z0)].map((q) => q.toFixed(4)))
+            .toEqual([a * s, b * s, centro * s].map((q) => q.toFixed(4)));
+        }
+      }
       for (const c of de(true)) {
         const lado = c.copa!.b * 0.6, p = [c.copa!.x - c.copa!.dz * lado, c.copa!.z + c.copa!.dx * lado] as const;
         expect(abrigoDeCaidas([c], ...p)).toBeGreaterThan(0.9);

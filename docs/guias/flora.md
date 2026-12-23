@@ -173,7 +173,7 @@ Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele
 
 ## Árvores caídas
 
-Arquivos: `sim/caidas.ts`, `sim/caidos_malha.ts`, `sim/arvore_deitada.ts`, `sim/copa_deitada.ts`, `copa_caida_view.ts`
+Arquivos: `sim/caidas.ts`, `sim/caidos_malha.ts`, `sim/arvore_deitada.ts`, `sim/arvore_antiga.ts`, `sim/copa_deitada.ts`, `copa_caida_view.ts`
 
 Dados: `caidas.json`
 
@@ -182,7 +182,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 - **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com tufos da grama do jogo, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
   O desenho acompanha a encosta (`assenta`), menos na ponte; contato e ponte não.
 - **Cova** (`covaDaCaida`): malha rasa atrás da touceira, no plano do chão dali, sem grama nem planta dentro (pedra fica). É só desenho: não muda relevo, água nem save. Não abre em degrau nem com a borda na água.
-- **Antiga:** só o tronco, sem torrão. São a malha da oficina, reduzida (`ESCALA_CAIDO`), e três geradas no jogo: longa com tocos e um galho, arrancada com raízes nuas, partida com o pedaço oco.
+- **Antiga** ([`arvore_antiga.ts`](../../web/src/sim/arvore_antiga.ts)): o tronco da espécie mais perto, seco, com musgo e galhos partidos, em três formas: rolada, arrancada com raízes nuas, partida e oca. A longa, do corte de serra (`Troncos_caidos_1`), tem desenho próprio.
 - **Galho caído:** haste seca com ramos, enfeite sem sombra nem contato.
 
 **Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), na qualidade do jogo, virada ao longo do tronco: guarda a abertura e achata só a altura.

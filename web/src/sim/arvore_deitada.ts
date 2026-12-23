@@ -13,17 +13,17 @@
  *   assentada no chão dali (`covaDaCaida`). É desenho: o relevo, a água, o
  *   contato e o save não a conhecem.
  *
- * O eixo, o comprimento e o raio da caída (contato, ponte, abrigo) seguem em
- * `sim/caidas`; aqui só o desenho.
+ * O eixo, o comprimento e o raio da caída (contato, ponte) seguem em
+ * `sim/caidas`; daqui saem o desenho e o tamanho da copa que abriga (`copaNoChao`).
  */
-import { MEDIDA_RAIZ, Oficina, PREFIXO_RECENTE, RAIZ, RAIZES_RECENTE, RECENTE, entre, raiz, torrao, type MalhaCaido } from './caidos_malha';
+import { MEDIDA_RAIZ, Oficina, PREFIXO_CAIDO, PREFIXO_RECENTE, RAIZ, RAIZES_RECENTE, RECENTE, entre, raiz, torrao, type MalhaCaido } from './caidos_malha';
 import { misturarHex } from './cor';
 import { clamp, smoothstep, sorteio } from './rng';
 import { encaixeDaMalha, pontosNoCorte } from './tronco_grosso';
 import { TAU } from './vec';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
-/** R37: a recente inteira (padrão) ou a de antes; troca com o jogo recarregado, e o Worker recebe o mesmo valor. */
+/** R37, RT5b: as caídas feitas da árvore em pé e o abrigo do tamanho da copa (padrão), ou o desenho de antes; troca com o jogo recarregado, e o Worker recebe o mesmo valor. */
 export const ARVORE_CAIDA = { nova: true };
 
 /** O separador dos nomes `<caída>@<malha da espécie>` (o tronco inteiro e a copa deitada). */
@@ -32,10 +32,14 @@ export const SEP = '@';
 export function nomeDaRecenteInteira(copa: string): string {
   return `${PREFIXO_RECENTE}_0${SEP}${copa.replace(/^Folhas_/, 'Troncos_')}`;
 }
-/** O tronco em pé de que a caída é feita, ou `null` (as antigas e a recente de antes). */
-export function troncoDaRecente(nome: string): string | null {
+/** O tronco em pé de que a caída é feita, recente ou antiga, ou `null` (as de desenho próprio). */
+export function troncoDaCaida(nome: string): string | null {
   const i = nome.indexOf(SEP);
-  return i >= 0 && nome.startsWith(PREFIXO_RECENTE) ? nome.slice(i + 1) : null;
+  return i >= 0 && nome.startsWith(PREFIXO_CAIDO) ? nome.slice(i + 1) : null;
+}
+/** O mesmo, só nas recentes. */
+export function troncoDaRecente(nome: string): string | null {
+  return nome.startsWith(PREFIXO_RECENTE) ? troncoDaCaida(nome) : null;
 }
 
 /** O nome pelo qual `RAIO_CAIDO` e `COMPRIMENTO_CAIDO` conhecem a caída: a espécie não muda o eixo. */
@@ -130,7 +134,7 @@ const CORTES = 24;
  * O centro da peça em cada vértice: no fuste, o meio do corte naquela altura;
  * nos galhos (cada um uma peça solta da malha), o ponto mais perto na linha dele.
  */
-function centrosDosVertices(v: ArrayLike<number>): Float32Array {
+export function centrosDosVertices(v: ArrayLike<number>): { centros: Float32Array; peca: Int32Array } {
   const nv = v.length / 3;
   const pontos: V3[] = [], de = new Int32Array(nv);
   const vistos = new Map<string, number>();
@@ -195,7 +199,7 @@ function centrosDosVertices(v: ArrayLike<number>): Float32Array {
   }
   const saida = new Float32Array(nv * 3);
   for (let i = 0; i < nv; i++) saida.set(centros[de[i]], i * 3);
-  return saida;
+  return { centros: saida, peca: de.map(raizDe) };
 }
 
 /** O fuste mais grosso (u): perto do raio do contato (`RECENTE.raio`). */
@@ -203,7 +207,7 @@ const FUSTE_MAX = 0.28;
 
 /** O tronco da espécie deitado, com os galhos, de face lisa como o de pé. */
 export function deitarTronco(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: MedidaDeitada): MalhaCaido {
-  const centros = centrosDosVertices(tronco.v);
+  const { centros } = centrosDosVertices(tronco.v);
   const nv = tronco.c.length;
   const v: number[] = new Array(nv * 3), n: number[] = new Array(nv * 3);
   for (let i = 0; i < nv; i++) {

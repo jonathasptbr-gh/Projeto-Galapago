@@ -42,7 +42,8 @@ import { CURVA_FATOR, curvarPonto, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
-import { ARVORE_CAIDA, MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, medirDeitada, nomeDaRecenteInteira, trisDaTouceira, troncoDaRecente, vetorNoMundo, type CopaNoChao, type RecenteNoChao } from './arvore_deitada';
+import { ancoraNaAntiga, nomeDaAntigaInteira } from './arvore_antiga';
+import { ARVORE_CAIDA, MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, medirDeitada, nomeDaRecenteInteira, trisDaTouceira, troncoDaCaida, troncoDaRecente, vetorNoMundo, type CopaNoChao, type MedidaDeitada, type RecenteNoChao } from './arvore_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { arbustoMiudoDaCelula, BLOCO_F2, ESCALA_MIUDO, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
@@ -105,6 +106,12 @@ export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
   return { meshes, ...(asset.ancoras ? { ancoras: { ...asset.ancoras } } : {}) };
 }
 
+/** R37: a medida da árvore deitada, pelo tronco e pela copa da espécie; `null` sem os vértices (o Worker só tem o resumo). */
+export function medidaDaCaida(asset: AssetPlanoFlora, tronco: string): MedidaDeitada | null {
+  const v = asset.meshes[tronco]?.v, faixa = faixaYDaMalha(asset.meshes[tronco.replace('Troncos_', 'Folhas_')]);
+  return v && v.length >= 9 && faixa ? medirDeitada({ v }, { y0: faixa[0], y1: faixa[1] }) : null;
+}
+
 const copasMedidas = new WeakMap<object, CopaNoChao | null>();
 /** RT5b: a copa deitada da espécie vista de cima (do resumo, ou medida no tronco uma vez). */
 export function copaCaidaDoTronco(asset: AssetPlanoFlora, tronco: string): CopaNoChao | null {
@@ -113,8 +120,7 @@ export function copaCaidaDoTronco(asset: AssetPlanoFlora, tronco: string): CopaN
   if (m.caida) return m.caida;
   const memo = copasMedidas.get(m);
   if (memo !== undefined) return memo;
-  const faixa = faixaYDaMalha(asset.meshes[tronco.replace('Troncos_', 'Folhas_')]);
-  const c = m.v && m.v.length >= 9 && faixa ? copaNoChao(medirDeitada({ v: m.v }, { y0: faixa[0], y1: faixa[1] })) : null;
+  const medida = medidaDaCaida(asset, tronco), c = medida && copaNoChao(medida);
   copasMedidas.set(m, c);
   return c;
 }
@@ -408,6 +414,14 @@ export function malhaDaCopaCaida(
   }
   if (!copa) tentar(ESPECIE_DA_FORMA[forma], Math.floor(x), Math.floor(z));
   return nomeDaCopaCaida(forma, copa);
+}
+
+/** RT5b: a caída antiga com o tronco da árvore mais perto; a de desenho próprio, ou sem espécie no asset, fica como é. */
+function antigaDaEspecie(malha: string, x: number, z: number, arvores: readonly ArvoreMapa[], bioma: string, asset: AssetPlanoFlora): string {
+  if (!ARVORE_CAIDA.nova) return malha;
+  const { copa } = lerNomeDaCopaCaida(malhaDaCopaCaida(x, z, arvores, bioma, asset));
+  const nome = copa ? nomeDaAntigaInteira(malha, copa) : malha, tronco = troncoDaCaida(nome);
+  return tronco && asset.meshes[tronco] ? nome : malha;
 }
 
 /**
@@ -724,7 +738,7 @@ function lugarNoChao(
     // T1: o caído do bosque velho é maior (mesma idade que puxa o porte).
     sorteioEscala = 0.5 * sorteioEscala + 0.5 * idadeDoBosque(wx, wz, em.semente);
   }
-  const escala = (ESCALA_CAIDO[malha] ?? 1) * (spec.escalaMin + sorteioEscala * (spec.escalaMax - spec.escalaMin));
+  const escala = (ESCALA_CAIDO[formaDaCaida(malha)] ?? 1) * (spec.escalaMin + sorteioEscala * (spec.escalaMax - spec.escalaMin));
   const x = wx + 0.15 + hash2(wx, wz, SAL_SUB_X) * 0.7;
   const z = wz + 0.15 + hash2(wx, wz, SAL_SUB_Z) * 0.7;
   // O jitter pode encostar na clareira mesmo com o CENTRO da célula fora: o
@@ -979,6 +993,7 @@ export function planejarFlora(
         // sem ela no asset, a caída fica antiga.
         const recente = !!copaCaida && !!lerNomeDaCopaCaida(copaCaida).copa;
         if (recente) malha = ARVORE_CAIDA.nova ? nomeDaRecenteInteira(lerNomeDaCopaCaida(copaCaida).copa!) : MALHA_RECENTE;
+        else if (spec.tipo === 'tronco_caido') malha = antigaDaEspecie(malha, wx + 0.5, wz + 0.5, vegetacao.arvores, bioma, asset);
         const lugar = lugarNoChao(spec, malha, wx, wz, noChao);
         if (!lugar) continue;
         const { x, z, giro, escala } = lugar;
@@ -1003,7 +1018,8 @@ export function planejarFlora(
         // F2: o cogumelo-ostra na casca do tronco caído (âncoras da malha).
         // R37: na recente inteira, só as do tronco à vista (além delas é a copa).
         const ancorasMalha = spec.tipo === 'tronco_caido' ? asset.ancoras?.[formaDaCaida(malha)] : undefined;
-        const ancorasCaido = troncoDaRecente(malha) ? ancorasMalha?.filter((a) => a[0] > 0.6 && a[0] < 2.6) : ancorasMalha;
+        const ancorasCaido = tronco ? ancorasMalha?.filter((a) => a[0] > 0.6 && a[0] < 2.6)
+          : troncoDaCaida(malha) ? ancorasMalha?.map((a) => ancoraNaAntiga(formaDaCaida(malha), a)) : ancorasMalha;
         const ostra = ancorasCaido?.length ? cogumelosDoCaido(x, z) : null;
         if (ostra && ancorasCaido) {
           const [c, n] = ostra;
@@ -1325,12 +1341,13 @@ export function planejarFlora(
       for (const t of troncosNaCurva(x0, z0, x1, z1, mapa.semente, bordaEm, (x, z) => margemVivaDoRelevo(x, z, mapa.semente), chaoT)) {
         if (crs.length && fundoDeCratera(crs, t.x, t.z)) continue;
         const qx = Math.floor(t.x * 16), qz = Math.floor(t.z * 16);
-        const malha = varianteNoBloco(caidos, Math.floor(t.x), Math.floor(t.z), VARIANTES_POR_BLOCO.tronco_caido);
+        const forma = varianteNoBloco(caidos, Math.floor(t.x), Math.floor(t.z), VARIANTES_POR_BLOCO.tronco_caido);
+        const malha = antigaDaEspecie(forma, t.x, t.z, vegetacao.arvores, 'margem', asset);
         // T1: a medida da versão (`ESCALA_CAIDO`); a ponta (a ~80% do
         // comprimento dela) desce até um pouco abaixo do nível do rio.
-        const escala = t.escala * (ESCALA_CAIDO[malha] ?? 1);
+        const escala = t.escala * (ESCALA_CAIDO[forma] ?? 1);
         const queda = chaoT(t.x, t.z) - (t.nivel - 0.12);
-        const angulo = Math.max(0.03, Math.min(0.35, Math.atan2(queda, 0.8 * (COMPRIMENTO_CAIDO[malha] ?? 3.7) * escala)));
+        const angulo = Math.max(0.03, Math.min(0.35, Math.atan2(queda, 0.8 * (COMPRIMENTO_CAIDO[forma] ?? 3.7) * escala)));
         itens.push({
           tipo: 'tronco_caido', malha, x: t.x, y: chaoT(t.x, t.z) - 0.1, z: t.z,
           // O +X da malha aponta para dentro do rio.
@@ -1384,10 +1401,11 @@ export function planejarFlora(
   const malhas = [...usadas].sort();
   let triangulos = 0;
   for (const item of itens) {
-    // B49b: a copa deitada conta a copa em pé da espécie (a malha que o jogo deita).
+    // B49b: a copa deitada conta a copa em pé da espécie (a malha que o jogo deita);
+    // a antiga da espécie, por estimativa, a malha de antes da forma dela.
     const nomes = item.tipo === 'copa_caida' ? lerNomeDaCopaCaida(item.malha) : null;
     const tronco = item.tipo === 'tronco_caido' ? troncoDaRecente(item.malha) : null;
-    const malha = asset.meshes[nomes?.copa ?? tronco ?? item.malha];
+    const malha = asset.meshes[nomes?.copa ?? tronco ?? formaDaCaida(item.malha)];
     if (tronco) triangulos += trisDaTouceira();
     if (item.tipo === 'cova') triangulos += malhaDaCova().tri;
     triangulos += malha?.tri ?? (malha?.c ? malha.c.length / 3 : 0);
