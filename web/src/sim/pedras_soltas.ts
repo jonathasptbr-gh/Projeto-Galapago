@@ -41,6 +41,8 @@ export interface ChaoDasPedras { altura(x: number, z: number): number; solta(x: 
 
 interface Solta {
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
+  /** Altura (u) do meio dela quando encosta no chão. */
+  piso: number;
   raio: number; idade: number; parada: boolean; viva: boolean;
   /** Giro acumulado (quatérnio). */
   q: [number, number, number, number];
@@ -53,7 +55,7 @@ export class PedrasSoltas {
   mudou = false;
   /** Deslizamentos até agora. */
   deslizes = 0;
-  private readonly pedras: Solta[] = Array.from({ length: MAX_SOLTAS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, raio: 0, idade: 0, parada: true, viva: false, q: [0, 0, 0, 1] }));
+  private readonly pedras: Solta[] = Array.from({ length: MAX_SOLTAS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, piso: 0, raio: 0, idade: 0, parada: true, viva: false, q: [0, 0, 0, 1] }));
   private readonly rng: Rng;
   private proxima = 0;
   private vez = 0;
@@ -94,7 +96,13 @@ export class PedrasSoltas {
       if (!p.viva) continue;
       // A que assenta neste passo ainda grava onde parou.
       const rolava = !p.parada;
-      for (let k = 0; k < n && !p.parada; k++) this.rolar(p, dt / n, chao);
+      if (rolava) {
+        // A encosta é lida uma vez por quadro: a pedra anda centímetros nele.
+        const e = 0.15, gx = (chao.altura(p.x + e, p.z) - chao.altura(p.x - e, p.z)) / (2 * e), gz = (chao.altura(p.x, p.z + e) - chao.altura(p.x, p.z - e)) / (2 * e);
+        const solta = chao.solta(p.x, p.z) > 0;
+        p.piso = chao.altura(p.x, p.z) + p.raio * 0.5;
+        for (let k = 0; k < n && !p.parada; k++) this.rolar(p, dt / n, gx, gz, solta, chao);
+      }
       p.idade += dt;
       if (p.idade >= VIDA_SOLTA) p.viva = false;
       if (rolava || p.idade > VIDA_SOLTA - SOME) this.escrever(i);
@@ -161,28 +169,27 @@ export class PedrasSoltas {
   }
 
   /** Um passo de física de uma pedra: cai, quica pouco, corre pela encosta e freia. */
-  private rolar(p: Solta, dt: number, chao: ChaoDasPedras): void {
-    const e = 0.15, gx = (chao.altura(p.x + e, p.z) - chao.altura(p.x - e, p.z)) / (2 * e), gz = (chao.altura(p.x, p.z + e) - chao.altura(p.x, p.z - e)) / (2 * e);
-    const piso = chao.altura(p.x, p.z) + p.raio * 0.5, noChao = p.y <= piso + 0.01;
+  private rolar(p: Solta, dt: number, gx: number, gz: number, solta: boolean, chao: ChaoDasPedras): void {
+    const noChao = p.y <= p.piso + 0.01;
     if (noChao) {
       // A gravidade ao longo da encosta contra o atrito, que cresce com a idade.
       const k = (GRAVIDADE * 0.55) / (1 + gx * gx + gz * gz), v = Math.hypot(p.vx, p.vz);
       p.vx -= gx * k * dt; p.vz -= gz * k * dt;
-      const freio = (FREIO + FREIO_IDADE * p.idade) * (chao.solta(p.x, p.z) > 0 ? 1 : 2) * dt, agora = Math.hypot(p.vx, p.vz);
+      const freio = (FREIO + FREIO_IDADE * p.idade) * (solta ? 1 : 2) * dt, agora = Math.hypot(p.vx, p.vz);
       const sobra = agora > 0 ? Math.max(0, agora - freio) / agora : 0;
       p.vx *= sobra; p.vz *= sobra;
       if (p.vy <= 0 && p.idade > 0.15 && Math.min(v, agora * sobra) < 0.06) {
         p.parada = true;
-        p.y = piso;
+        p.y = p.piso;
         return;
       }
     }
     p.vy -= GRAVIDADE * dt;
     const dx = p.vx * dt, dz = p.vz * dt;
     p.x += dx; p.z += dz; p.y += p.vy * dt;
-    const novo = chao.altura(p.x, p.z) + p.raio * 0.5;
-    if (p.y < novo) {
-      p.y = novo;
+    p.piso = chao.altura(p.x, p.z) + p.raio * 0.5;
+    if (p.y < p.piso) {
+      p.y = p.piso;
       p.vy = p.vy < -0.8 ? -0.25 * p.vy : 0;
     }
     girar(p.q, dz, -dx, Math.hypot(dx, dz) / Math.max(p.raio, 0.02));
