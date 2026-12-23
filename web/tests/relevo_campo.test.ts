@@ -22,14 +22,12 @@ describe('relevo contínuo (perfil do jogo)', () => {
     expect(alturaDoPerfil(1e-8) - alturaDoPerfil(-1e-8)).toBeLessThan(1e-6);
   });
 
-  it('antiga borda ±1024 continua terra, sem costura artificial nem mar', () => {
-    for (const seed of [1, 17, 20261130]) for (const sinal of [-1, 1]) {
-      expect(baseJogo(sinal * 1024, 0, seed)).toBeGreaterThan(0.28);
-      expect(Number.isFinite(alturaProcedural(sinal * 50_000, 300, seed))).toBe(true);
-      expect(Math.abs(alturaProcedural(sinal * 1023, 0, seed) - alturaProcedural(sinal * 1022.99999, 0, seed))).toBeLessThan(0.0001);
-      for (let x = 990; x < 1050; x += 0.5) {
-        expect(Math.abs(elevacaoRelevo(sinal * x, 45, seed) - elevacaoRelevo(sinal * (x + 0.00001), 45, seed))).toBeLessThan(0.0001);
-      }
+  it.each([1, 17, 20261130].flatMap((seed) => [[seed, -1], [seed, 1]]))('semente %i: antiga borda (lado %i) ±1024 continua terra, sem costura artificial nem mar', (seed, sinal) => {
+    expect(baseJogo(sinal * 1024, 0, seed)).toBeGreaterThan(0.28);
+    expect(Number.isFinite(alturaProcedural(sinal * 50_000, 300, seed))).toBe(true);
+    expect(Math.abs(alturaProcedural(sinal * 1023, 0, seed) - alturaProcedural(sinal * 1022.99999, 0, seed))).toBeLessThan(0.0001);
+    for (let x = 990; x < 1050; x += 0.5) {
+      expect(Math.abs(elevacaoRelevo(sinal * x, 45, seed) - elevacaoRelevo(sinal * (x + 0.00001), 45, seed))).toBeLessThan(0.0001);
     }
   });
 

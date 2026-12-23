@@ -20,7 +20,7 @@ const PX = 32;
 const DT = 1 / 20;
 /** Pontos do caminho (~1 u) andados em cada janela. */
 const TRECHO = 24;
-/** Janelas andadas em cada um dos dois primeiros testes. */
+/** Janelas andadas em cada um dos dois primeiros terços. */
 const TERCO = 5;
 
 afterEach(() => { MONTANHA.ligada = false; });
@@ -61,17 +61,19 @@ function subida(s: number): Subida {
 }
 
 describe.each([42, 22, 7])('M0: subir a montanha, semente %i', (s) => {
-  // A mesma subida em três testes: inteira, ela encosta no limite de tempo num runner lento.
+  // A mesma subida em quatro testes: inteira, ela encosta no limite de tempo num runner lento.
   let r: Subida;
   beforeEach(() => { MONTANHA.ligada = true; });
 
-  it('acha o caminho e anda o primeiro terço', () => {
+  it('acha o caminho', () => {
     r = subida(s);
-    const antes = r.falta();
+    expect(r.falta()).toBeGreaterThan(3);
+  });
+
+  it('anda o primeiro terço', () => {
     r.anda(TERCO);
     expect(r.trechos).toBe(TERCO);
     expect(r.falta()).toBeGreaterThan(1.5);
-    expect(antes).toBeGreaterThan(3);
   });
 
   it('anda o segundo terço', () => {

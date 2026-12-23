@@ -38,14 +38,25 @@ describe('esquecerBacias', () => {
   });
 });
 
-describe('água igual com cache frio, quente e em qualquer ordem', () => {
-  it.each([42, 7, 2024])('semente %i', (s) => {
-    const pontos: Array<[number, number]> = [];
-    for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
-    esquecerBacias();
-    const frio = pontos.map(([x, z]) => valores(x, z, s));
-    const quente = pontos.map(([x, z]) => valores(x, z, s));
-    expect(quente).toEqual(frio);
+describe.each([42, 7, 2024])('água igual com cache frio, quente e em qualquer ordem, semente %i', (s) => {
+  // Em casos seguidos, na ordem: junto, passa do limite de tempo num runner lento.
+  const pontos: Array<[number, number]> = [];
+  for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
+  const frio: number[][] = [];
+
+  it.each([0, 1])('a frio, metade %i: todo ponto dá números', (metade) => {
+    if (metade === 0) esquecerBacias();
+    for (const [x, z] of pontos.slice(metade * 5000, (metade + 1) * 5000)) frio.push(valores(x, z, s));
+    expect(frio).toHaveLength((metade + 1) * 5000);
+    // Longe da água a borda é infinita.
+    expect(frio.flat().some(Number.isNaN)).toBe(false);
+  });
+
+  it('quente, os mesmos números', () => {
+    expect(pontos.map(([x, z]) => valores(x, z, s))).toEqual(frio);
+  });
+
+  it('embaralhada e de novo a frio, os mesmos números', () => {
     // Embaralhada e de novo fria: cada rio é revisitado por outro caminho.
     const rng = new Rng(s);
     const ordem = pontos.map((_, i) => i);
