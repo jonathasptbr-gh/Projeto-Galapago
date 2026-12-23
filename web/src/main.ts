@@ -50,7 +50,7 @@ import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sinc
 import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, marcaValida, pontoVisto, resolverToque, seletorInicial,
 } from './sim/marca';
-import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
+import { type Comando as ComandoCorpo, Corpo, TRACO_JA_ANDADO, type Defs } from './sim/corpo';
 import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
@@ -1695,7 +1695,7 @@ const aguaMicro = consultasComSelos({
   prof: (x, z) => profundidadeAguaEm(x, z),
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
-  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, vale) : null),
+  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => juncoDePe(p, fogo) !== null && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
@@ -2127,7 +2127,7 @@ function profundidadeAguaDela(x: number, z: number): number {
 function abrigoParaEsconder(x: number, z: number): boolean {
   if (abrigoEm(x, z) >= 0.5) return true;
   if (abrigoDePlantasDePe(cenaJanela?.abrigosPlantas() ?? [], fogo, x, z) >= 0.5) return true;
-  return !!juncoDePe(mundoMicro.junco(x, z, 1.2), fogo);
+  return !!mundoMicro.junco(x, z, 1.2);
 }
 
 /** As plantas de abrigo que o fogo não levou (os botões LEVAR A UMA MOITA). */
@@ -2390,7 +2390,10 @@ function processar(evs: EventoGesto[]): void {
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
         if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
-        corpo.tracar(pts, mundo, !tracoStarted, alvos);
+        const feito = corpo.tracar(pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
+        tracoStarted = false;
+        // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
+        if (feito) continue;
         corpo.finalizarRota(alvos);
         // E3b: o instinto pode ignorar o traço que a afasta da comida; a afinidade baixa, largá-lo.
         sobrevivencia.aoTraco('fim', paraCena(pts[pts.length - 1]));

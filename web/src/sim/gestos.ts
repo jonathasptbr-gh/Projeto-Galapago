@@ -45,7 +45,7 @@ const PADRAO: Limiares = {
 };
 
 /** O dedo parado treme até isto (px, de ponta a ponta): menos não é mexer. */
-const TREMOR_PX = 4;
+const TREMOR_PX = 3;
 
 /**
  * SENSIBILIDADE POR DIREÇÃO (2026-11-30, pedido do operador): no retrato sobra
@@ -94,6 +94,8 @@ export class Gestos {
   /** Quando o dedo mexeu pela última vez. */
   private tMexeu = 0;
   private ondeMexeu: Vec2 = { x: 0, y: 0 };
+  /** O dedo já conta como parado, e o tremor é medido do ponto em que parou. */
+  private parado = false;
   private pontosAgora: Vec2[] = [];
   private t0 = 0;
   private inicioAgora: Vec2 = { x: 0, y: 0 };
@@ -133,6 +135,7 @@ export class Gestos {
     this.tDesenho = tMs;
     this.tMexeu = tMs;
     this.ondeMexeu = pos;
+    this.parado = false;
     this.desenhoFlag = true;
   }
 
@@ -233,6 +236,7 @@ export class Gestos {
     this.t0 = tMs;
     this.inicioAgora = pos;
     this.ondeMexeu = pos;
+    this.parado = false;
     this.tMexeu = tMs;
     this.segurandoAgora = false;
     this.segundoToque = this.pendenteT >= 0
@@ -248,6 +252,11 @@ export class Gestos {
     if (distance(this.ondeMexeu, pos) > TREMOR_PX) {
       this.ondeMexeu = pos;
       this.tMexeu = tMs;
+      this.parado = false;
+    } else if (!this.parado && tMs - this.tMexeu > this.lim.desenho_parado_ms) {
+      // Parou: o tremor conta daqui, não do último ponto em que ele mexeu.
+      this.ondeMexeu = pos;
+      this.parado = true;
     }
     if (!this.desenhoFlag && distance(pos, this.inicioAgora) > this.lim.desenho_min_px) {
       this.desenhoFlag = true;

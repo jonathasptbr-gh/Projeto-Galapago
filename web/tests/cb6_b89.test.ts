@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
@@ -202,6 +203,30 @@ it.each([42, 7, 5, 9001])('aterro em cima da queimada: a moita segue queimada e 
   expect(f.carga.arbusto[i]).toBe(0);
 });
 
+it('a árvore na beira da cratera fica de pé e guarda a copa queimada', () => {
+  const f = new Fogo(13, 13, [0, 0], 42, fogoJson as never), SECO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento: 0 };
+  for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('floresta', 'arvore', true, fogoJson as never));
+  f.acender({ x: 6, y: 6 }, SECO);
+  for (let t = 0; t < 90; t += 0.1) f.passo(0.1, SECO);
+  const e: EdicaoRelevo = { x: 6.5, z: 6.5, ...SELO_RELEVO.cratera }, crs = crateras([e]);
+  aplicarSeloAoFogo(f, e, [e]);
+  let beira = 0;
+  for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) {
+    const fundo = [[0, 0], [1, 0], [0, 1], [1, 1]].filter(([i, k]) => fundoDeCratera(crs, x + i, y + k)).length;
+    if (!fundoDeCratera(crs, x + 0.5, y + 0.5) || fundo === 4) continue;
+    expect(f.carga.arvore[y * 13 + x]).toBeGreaterThan(0);
+    beira++;
+  }
+  expect(beira).toBeGreaterThan(0);
+});
+
+it('o jogo diz aos caçadores quando ela está invencível, e soltar o dedo parado não corta a ida sozinha', () => {
+  const fonte = (f: string): string => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  expect(fonte('main.ts')).toContain('invencivel: corpo.invencivel()');
+  expect(fonte('perigo_view.ts')).toMatch(/const jc = \{[^}]*invencivel: j\.invencivel/);
+  expect(fonte('main.ts')).toMatch(/=== TRACO_JA_ANDADO;[^}]*if \(feito\) continue;\s*corpo\.finalizarRota/);
+});
+
 describe('o corpo', () => {
   it('quem apaga no meio da carga do tiro não atira ao acordar', () => {
     const m = campo(), c = novoCorpo(1);
@@ -257,16 +282,16 @@ describe('o corpo', () => {
 });
 
 describe('a câmera lenta do traço', () => {
-  it.each([1, 2, 3, 4])('o dedo parado que treme até 1,2 px não a segura; desenhar devagar, sim (semente %i)', (s) => {
+  it.each([1, 2, 3, 4])('o dedo parado que treme até 1 px não a segura; desenhar devagar, sim (semente %i)', (s) => {
     const g = new Gestos(), r = new Rng(s);
     let t = 1000, y = 500;
     const mover = (x: number, z: number): boolean => { t += 16; g.mover(1, { x, y: z }, t); g.tick(t); return g.planejando(); };
     g.iniciar(1, { x: 100, y }, t);
     for (let k = 0; k < 40; k++) mover(100, y -= 3);
-    // 50 px/s: devagar, mas desenhando.
-    for (let k = 0; k < 60; k++) expect(mover(100, y -= 0.8)).toBe(true);
+    // 50 e 18 px/s: devagar, mas desenhando.
+    for (const passo of [0.8, 0.29]) for (let k = 0; k < 60; k++) expect(mover(100, y -= passo)).toBe(true);
     let presos = 0;
-    for (let k = 0; k < 120; k++) if (mover(100 + r.range(-1.2, 1.2), y + r.range(-1.2, 1.2)) && k > 30) presos++;
+    for (let k = 0; k < 120; k++) if (mover(100 + r.range(-1, 1), y + r.range(-1, 1)) && k > 30) presos++;
     expect(presos).toBe(0);
     expect(g.desenhando()).toBe(true);
   });
