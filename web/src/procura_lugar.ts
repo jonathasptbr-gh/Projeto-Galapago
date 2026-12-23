@@ -47,6 +47,11 @@ export class ProcuraLugar {
     return false;
   }
 
+  /** Nada sendo procurado e a janela em volta dela inteira. */
+  livre(): boolean {
+    return !this.busca && this.m.pronta();
+  }
+
   /** Outro lugar foi apertado, ela morreu ou o jogador a levou: a busca em curso acaba onde está. */
   parar(): void {
     if (this.reapertando || !this.busca) return;

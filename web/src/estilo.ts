@@ -213,6 +213,8 @@ export interface EstiloCriatura {
   claro: string;
   mancha: number;
   rugosidade: number;
+  /** LC3 (CONTRASTE DA CRIATURA): as duas cores, quanto o claro cobre só o dorso (e o escuro, o resto). */
+  contraste: { escuro: string; claro: string; manto: number };
 }
 
 export interface ConfigEstilo {
@@ -332,6 +334,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     claro: '#dfcba0',
     mancha: 0.16,
     rugosidade: 1,
+    contraste: { escuro: '#3a2418', claro: '#fff3df', manto: 1 },
   },
 };
 
@@ -367,6 +370,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
   const AG = ESTILO_PADRAO.agua;
   const cr = secao(json, 'criatura');
   const CR = ESTILO_PADRAO.criatura;
+  const ct = secao(cr, 'contraste');
   return {
     luz: {
       hemiCeuDia: hex(l.hemi_ceu_dia, L.hemiCeuDia),
@@ -476,6 +480,11 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       claro: hex(cr.claro, CR.claro),
       mancha: num(cr.mancha, CR.mancha, 0, 0.5),
       rugosidade: num(cr.rugosidade, CR.rugosidade, 0.6, 1),
+      contraste: {
+        escuro: hex(ct.escuro, CR.contraste.escuro),
+        claro: hex(ct.claro, CR.contraste.claro),
+        manto: num(ct.manto, CR.contraste.manto, 0, 1),
+      },
     },
   };
 }
