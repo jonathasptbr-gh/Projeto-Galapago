@@ -3,7 +3,7 @@
  *
  * Uma grade grande de mundo sorteia a clareira de cada célula. `vegetacao`
  * decide quais existem na janela e de que tipo são; a moita de esconder
- * (`relevo`) só precisa do círculo, para não nascer dentro dele.
+ * (`moitas_mata`) só precisa do círculo, para não nascer dentro dele.
  */
 import { inicioDoMundo } from './inicio';
 import { hash2 } from './ruido';

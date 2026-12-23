@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import floraJson from '../public/data/flora.json';
@@ -39,6 +40,9 @@ describe('R39 — o caule da flor rasteira', () => {
     expect(cabeca(0.9, [1e6, 1e6])).toBeCloseTo(0.9, 2);
     expect(cabeca(0.9, [4.3, -3])).toBeLessThan(0.36);
     expect(cabeca(0.25, [4.3, -3])).toBeCloseTo(0.25, 2);
+    // O ponto é o mesmo objeto que o `main` enche para a grama.
+    expect(readFileSync(new URL('../src/cenario_vivo_view.ts', import.meta.url), 'utf8')).toContain('sh.uniforms.uDela = UNIFORME_DELA;');
+    expect(readFileSync(new URL('../src/grama_view.ts', import.meta.url), 'utf8')).toContain('uDela: UNIFORME_DELA,');
   });
 
   it.each([[0.12, 0.05], [0.3, 0.09], [0.55, 0.14]])('flor a %f m, tamanho %f: o pé fica no chão e o alto anda com a cabeça, no vento forte', (topo, tam) => {
