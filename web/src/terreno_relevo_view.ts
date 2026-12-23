@@ -595,7 +595,7 @@ const NORMAL_DA_LAJE = `#include <normal_fragment_begin>
 const MARGEM_NA_MONTANHA = [
   'corBioma *= 1.0 - 0.32 * bvRecem;',
   `corBioma /= mix(vec3(1.0), mtLimpa, noMonte * (1.0 - mtVerde) * smoothstep(0.0, 0.4, vBeiraAgua));
-        corBioma = mix(corBioma, mtCascalho * mix(0.62, 1.0, smoothstep(0.05, 0.7, distTerra + (rb2 - 0.5) * 0.4)), pesoFino.y * noMonte * naBeira * (1.0 - ingreme));
+        corBioma = mix(corBioma, mtCascalho * mix(0.62, 1.0, smoothstep(0.05, 0.7, distTerra + (rb2 - 0.5) * 0.4)), pesoFino.y * noMonte * praiaNaBeira * (1.0 - ingreme));
         corBioma = mix(corBioma, mtQuedaCor * mix(0.52, 1.0, smoothstep(0.1, 1.3, distTerra + (rb2 - 0.5) * 0.7)), mtQueda * naBeira);
         corBioma *= 1.0 - 0.32 * bvRecem;`,
 ] as const;
