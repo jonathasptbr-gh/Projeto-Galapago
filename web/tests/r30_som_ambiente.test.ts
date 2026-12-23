@@ -145,26 +145,34 @@ describe('R30 — a água soa pela força dela', () => {
 });
 
 describe('R30 — no mapa de verdade', () => {
-  it('a maior parte da extensão dos rios é muda e a corredeira soa, em várias sementes', () => {
+  // Uma semente por caso: as quatro juntas encostam no limite de tempo num runner lento.
+  const SEMENTES = [42, 7, 2024, 99], contas = new Map<number, { rios: number; soam: number; fortes: number }>();
+  it.each(SEMENTES)('o lago e a água mansa são mudos, e a corredeira forte se ouve (semente %i)', (semente) => {
     let rios = 0, soam = 0, fortes = 0;
-    for (const semente of [42, 7, 2024, 99]) {
-      const em = (x: number, z: number): AguaQueSoa | null => aguaQueSoa(aguaFixaEm(x, z, semente));
-      let ouvidos = 0;
-      for (let x = -400.5; x < 400; x += 5) for (let z = -400.5; z < 400; z += 5) {
-        const f = aguaFixaEm(x, z, semente), a = aguaQueSoa(f);
-        if (f?.tipo === 'lago') expect(a).toBeNull();
-        if (!a) continue;
-        rios++;
-        const forca = forcaDoSom(a, W.agua);
-        if (forca > 0.1) soam++;
-        if (f!.declive < 0.05 && !f!.queda) expect(forca).toBe(0);
-        if (forca > 0.8 && ouvidos < 2) {
-          ouvidos++;
-          fortes++;
-          expect(rodar(novo(), 9, { x, z, aguaSom: em }).agua.volume, `${semente} ${x}/${z}`).toBeGreaterThan(W.agua.volume * 0.7);
-        }
+    const em = (x: number, z: number): AguaQueSoa | null => aguaQueSoa(aguaFixaEm(x, z, semente));
+    let ouvidos = 0;
+    for (let x = -400.5; x < 400; x += 5) for (let z = -400.5; z < 400; z += 5) {
+      const f = aguaFixaEm(x, z, semente), a = aguaQueSoa(f);
+      if (f?.tipo === 'lago') expect(a).toBeNull();
+      if (!a) continue;
+      rios++;
+      const forca = forcaDoSom(a, W.agua);
+      if (forca > 0.1) soam++;
+      if (f!.declive < 0.05 && !f!.queda) expect(forca).toBe(0);
+      if (forca > 0.8 && ouvidos < 2) {
+        ouvidos++;
+        fortes++;
+        expect(rodar(novo(), 9, { x, z, aguaSom: em }).agua.volume, `${semente} ${x}/${z}`).toBeGreaterThan(W.agua.volume * 0.7);
       }
     }
+    expect(rios).toBeGreaterThan(0);
+    contas.set(semente, { rios, soam, fortes });
+  });
+
+  it('a maior parte da extensão dos rios é muda e a corredeira soa, nas quatro sementes juntas', () => {
+    expect(contas.size).toBe(SEMENTES.length);
+    const soma = (k: 'rios' | 'soam' | 'fortes'): number => [...contas.values()].reduce((t, c) => t + c[k], 0);
+    const rios = soma('rios'), soam = soma('soam'), fortes = soma('fortes');
     expect(fortes).toBeGreaterThanOrEqual(4);
     expect(soam / rios).toBeGreaterThan(0.02);
     expect(soam / rios).toBeLessThan(0.2);

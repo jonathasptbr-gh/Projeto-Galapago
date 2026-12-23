@@ -65,7 +65,8 @@ describe('L2 — o que boia e os molhos de junco', () => {
     expect(pares).toBeGreaterThan(20);
   });
 
-  it('B2/R6b: o cartão que boia segue a superfície — os cantos ficam no nível da água, não na horizontal', () => {
+  describe('B2/R6b: o cartão que boia segue a superfície', () => {
+    // Um recorte por caso: juntos encostam no limite de tempo num runner lento.
     // Os chunks dos três recortes: a matriz final (`grama_lote`) é o que a GPU desenha.
     // Procedural: além dos três recortes, procura mais recortes (janelas de
     // 80 u em volta do primeiro) até achar cartões inclinados — onde a lâmina
@@ -75,56 +76,60 @@ describe('L2 — o que boia e os molhos de junco', () => {
     for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) if (i || k) areas.push([AREAS[0][0] + i * 80, AREAS[0][1] + k * 80]);
     const erros: number[] = [], errosPlano: number[] = [];
     let inclinados = 0;
-    const lotes = function* () {
-      const vistos = new Set<string>();
-      for (const [n, [cx, cz]] of areas.entries()) {
-        if (n >= AREAS.length && inclinados > 5) return;
-        const chunks: [number, number][] = [];
-        for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) {
-          const c: [number, number] = [Math.floor(cx / 16) + i, Math.floor(cz / 16) + k];
-          if (!vistos.has(c.join())) chunks.push(c);
-          vistos.add(c.join());
-        }
-        yield* gramaDosChunks(chunks, S);
+    const vistos = new Set<string>();
+    it.each(areas)('os cantos ficam no nível da água (recorte em %i, %i)', (cx, cz) => {
+      // Os recortes a mais só enquanto faltarem cartões inclinados.
+      const extra = !AREAS.some(([a, b]) => a === cx && b === cz);
+      if (extra && inclinados > 5) return void expect(vistos.size).toBeGreaterThan(0);
+      const chunks: [number, number][] = [];
+      for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) {
+        const c: [number, number] = [Math.floor(cx / 16) + i, Math.floor(cz / 16) + k];
+        if (!vistos.has(c.join())) chunks.push(c);
+        vistos.add(c.join());
       }
-    };
-    for (const { lote } of lotes()) {
-      for (let i = 0; i < lote.beira; i++) {
-        const tipo = lote.tonsBeira[i * 3];
-        if (!cartaoPlano(tipo) || lote.tonsBeira[i * 3 + 2] > 0.5) continue;
-        const m = lote.matrizesBeira.subarray(i * 16, i * 16 + 16);
-        const centro = aguaComBordaEm(m[12], m[14], S).agua;
-        if (!centro) continue;
-        // Quanto o centro boia acima da lâmina (a altura própria de cada tipo).
-        const boia = m[13] - centro.nivel;
-        expect(boia).toBeGreaterThanOrEqual(AGRIAO_BOIA - 1e-4);
-        if (Math.abs(m[1]) + Math.abs(m[9]) > 0.002) inclinados++;
-        // O cartão deitado: local (x, 0, z) com x, z em ±0,5.
-        for (const [lx, lz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
-          const x = m[12] + m[0] * lx + m[8] * lz;
-          const y = m[13] + m[1] * lx + m[9] * lz;
-          const z = m[14] + m[2] * lx + m[10] * lz;
-          const agua = aguaComBordaEm(x, z, S).agua;
-          if (!agua) continue;
-          erros.push(Math.abs(y - agua.nivel - boia));
-          errosPlano.push(Math.abs(m[13] - agua.nivel - boia));
+      const feitos = [...gramaDosChunks(chunks, S)];
+      expect(feitos).toHaveLength(chunks.length);
+      for (const { lote } of feitos) {
+        for (let i = 0; i < lote.beira; i++) {
+          const tipo = lote.tonsBeira[i * 3];
+          if (!cartaoPlano(tipo) || lote.tonsBeira[i * 3 + 2] > 0.5) continue;
+          const m = lote.matrizesBeira.subarray(i * 16, i * 16 + 16);
+          const centro = aguaComBordaEm(m[12], m[14], S).agua;
+          if (!centro) continue;
+          // Quanto o centro boia acima da lâmina (a altura própria de cada tipo).
+          const boia = m[13] - centro.nivel;
+          expect(boia).toBeGreaterThanOrEqual(AGRIAO_BOIA - 1e-4);
+          if (Math.abs(m[1]) + Math.abs(m[9]) > 0.002) inclinados++;
+          // O cartão deitado: local (x, 0, z) com x, z em ±0,5.
+          for (const [lx, lz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+            const x = m[12] + m[0] * lx + m[8] * lz;
+            const y = m[13] + m[1] * lx + m[9] * lz;
+            const z = m[14] + m[2] * lx + m[10] * lz;
+            const agua = aguaComBordaEm(x, z, S).agua;
+            if (!agua) continue;
+            erros.push(Math.abs(y - agua.nivel - boia));
+            errosPlano.push(Math.abs(m[13] - agua.nivel - boia));
+          }
         }
       }
-    }
-    const p95 = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length * 0.95)];
-    process.stdout.write(
-      `L2 B2: ${erros.length} cantos, ${inclinados} cartões inclinados; desvio P95 ${(p95(erros) * 100).toFixed(2)} cm ` +
-      `(na horizontal seria ${(p95(errosPlano) * 100).toFixed(2)} cm), máx ${(Math.max(...erros) * 100).toFixed(2)} cm\n`,
-    );
-    expect(inclinados).toBeGreaterThan(5);
-    // O que sobra é a curvatura do próprio nível rente à beira (um cartão
-    // plano não a segue); o viés de profundidade do shader cobre isso.
-    // Medido: 2,6 cm no pior trecho, onde a margem anda com o chão.
-    expect(p95(erros)).toBeLessThan(0.035);
-    expect(p95(erros)).toBeLessThan(0.4 * p95(errosPlano));
-    // A lâmina que ainda sobe (lama, cheia da grade) fica atrás do viés de
-    // profundidade do shader: ≥ 7 cm com a câmera a 30° de altura.
-    expect(BOIA_VIES * Math.sin(Math.PI / 6)).toBeGreaterThanOrEqual(0.07);
+    });
+
+    it('nos recortes juntos, o desvio é da curvatura do nível, não da horizontal', () => {
+      const p95 = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length * 0.95)];
+      process.stdout.write(
+        `L2 B2: ${erros.length} cantos, ${inclinados} cartões inclinados; desvio P95 ${(p95(erros) * 100).toFixed(2)} cm ` +
+        `(na horizontal seria ${(p95(errosPlano) * 100).toFixed(2)} cm), máx ${(Math.max(...erros) * 100).toFixed(2)} cm\n`,
+      );
+      expect(inclinados).toBeGreaterThan(5);
+      // O que sobra é a curvatura do próprio nível rente à beira (um cartão
+      // plano não a segue); o viés de profundidade do shader cobre isso.
+      // Medido: 2,6 cm no pior trecho, onde a margem anda com o chão.
+      expect(p95(erros)).toBeLessThan(0.035);
+      expect(p95(erros)).toBeLessThan(0.4 * p95(errosPlano));
+      // A lâmina que ainda sobe (lama, cheia da grade) fica atrás do viés de
+      // profundidade do shader: ≥ 7 cm com a câmera a 30° de altura.
+      expect(BOIA_VIES * Math.sin(Math.PI / 6)).toBeGreaterThanOrEqual(0.07);
+    });
   });
 
   it('B4: no molho de junco os cartões ficam espaçados e os molhos vizinhos se sobrepõem', () => {

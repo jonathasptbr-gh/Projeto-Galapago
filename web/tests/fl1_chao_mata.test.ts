@@ -268,26 +268,29 @@ describe('FL1: os lugares do TELEPORTE', () => {
 });
 
 describe('FL1: custo por chunk (o caminho do jogo: preparo do Worker)', () => {
-  it('plantas, triângulos e chamadas a mais no 1×, 2× e 3×', () => {
-    const linhas: string[] = [];
-    const res: Record<number, { plantas: number; tri: number; chamadas: number; chunks: number }> = {};
-    for (const f of [1, 2, 3]) {
-      definirFatorChaoMata(f);
-      let plantas = 0, tri = 0, chamadas = 0, chunks = 0;
-      for (const [s, x, z] of [[42, 96, 144], [99, 160, -96]] as const) {
-        const { mapa, veg } = janela(s, x, z);
-        const d = prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO, { semGrama: true, par: { mapa, vegetacao: veg } });
-        for (const fl of d.floras!) {
-          chunks++;
-          tri += fl.flora.triangulos;
-          plantas += (fl.flora.contagens.samambaia ?? 0) + (fl.flora.contagens.sub_bosque ?? 0) + (fl.flora.contagens.arbusto ?? 0);
-          // Cada grupo é uma chamada na tela e, com sombra, outra no mapa de sombra.
-          for (const g of fl.flora.grupos) chamadas += g.sombra ? 2 : 1;
-        }
+  // Um fator por caso: os três juntos encostam no limite de tempo num runner lento.
+  const res: Record<number, { plantas: number; tri: number; chamadas: number; chunks: number }> = {};
+  it.each([1, 2, 3])('o preparo no %i× tem plantas, triângulos e chamadas', (f) => {
+    definirFatorChaoMata(f);
+    let plantas = 0, tri = 0, chamadas = 0, chunks = 0;
+    for (const [s, x, z] of [[42, 96, 144], [99, 160, -96]] as const) {
+      const { mapa, veg } = janela(s, x, z);
+      const d = prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO, { semGrama: true, par: { mapa, vegetacao: veg } });
+      for (const fl of d.floras!) {
+        chunks++;
+        tri += fl.flora.triangulos;
+        plantas += (fl.flora.contagens.samambaia ?? 0) + (fl.flora.contagens.sub_bosque ?? 0) + (fl.flora.contagens.arbusto ?? 0);
+        // Cada grupo é uma chamada na tela e, com sombra, outra no mapa de sombra.
+        for (const g of fl.flora.grupos) chamadas += g.sombra ? 2 : 1;
       }
-      res[f] = { plantas, tri, chamadas, chunks };
     }
     definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);
+    res[f] = { plantas, tri, chamadas, chunks };
+    expect(Math.min(plantas, tri, chamadas)).toBeGreaterThan(0);
+  });
+
+  it('plantas, triângulos e chamadas a mais no 1×, 2× e 3×', () => {
+    const linhas: string[] = [];
     for (const f of [2, 3]) {
       const n = res[f].chunks;
       linhas.push(`${f}×: +${((res[f].plantas - res[1].plantas) / n).toFixed(1)} plantas/chunk · +${Math.round((res[f].tri - res[1].tri) / n)} tri/chunk (+${(100 * (res[f].tri / res[1].tri - 1)).toFixed(1)} % da flora) · +${((res[f].chamadas - res[1].chamadas) / n).toFixed(2)} chamadas/chunk`);
