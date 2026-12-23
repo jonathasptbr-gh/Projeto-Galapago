@@ -311,8 +311,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 - **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar no ponto (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
   - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor da grama da estação (`superficie.json`).
-- **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
-- **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
+- **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada. **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
 - **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
   - **Linhas:** poucas, curtas e ralas. Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
