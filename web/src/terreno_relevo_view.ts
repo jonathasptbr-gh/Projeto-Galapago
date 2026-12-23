@@ -100,7 +100,9 @@ export function semearMargemDoChunk(
 const VIVAS = new WeakMap<ChunkRelevo, Float32Array | null>();
 export function vivaDoChunk(c: ChunkRelevo): Float32Array | null {
   if (VIVAS.has(c)) return VIVAS.get(c) ?? null;
-  const res = vivaDoCampo(c, margemDoChunk(c), CONTAS.get(c));
+  const margem = margemDoChunk(c);
+  // Margem semeada sem a viva: a conta dos vértices é refeita, para a malha ser a mesma.
+  const res = vivaDoCampo(c, margem, margem ? CONTAS.get(c) ?? margemETetoDoCampo(c)?.conta : null);
   VIVAS.set(c, res);
   return res;
 }
