@@ -254,7 +254,7 @@ Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agu
 - **Obstáculo** (`LACO_OBSTACULOS`): a espuma da pedra e do tronco quase some na face em que a corrente bate e alonga rio abaixo; dois braços do V saem dos ombros da seção. Na água parada, a linha de contato e os anéis.
 - Tudo usa a espuma e a inclinação da própria lâmina: nenhuma malha nem chamada a mais. A pedra de escombro de cratera não conta (desenhava círculos parados).
 - **Só o que a água corta marca** (`obstaculosNoCorte`): nada em cima de pedra ou tronco submerso, ou quase (`LIMIAR_AFUNDADO`), nem sob o tronco-ponte ou a pedra do barranco que não chega à água.
-- **O corte** (`sim/agua_corte.ts`) sai da forma das malhas: a altura e o fundo de cada pedra (`FORMA_PEDRA`) e o eixo e o raio do tronco (`PERFIL_TRONCO`; na antiga da espécie, `fusteDaAntiga`), que afina, entorta e se inclina. O tronco partido são dois cortes. Malha nova ou refeita pede medida nova ali.
+- **O corte** (`sim/agua_corte.ts`) sai da forma das malhas: a altura e o fundo de cada pedra (`FORMA_PEDRA`) e o eixo e o raio do tronco (`PERFIL_TRONCO`; na antiga da espécie, `fusteDaAntiga`). O tronco partido são dois cortes. Malha nova ou refeita pede medida nova ali.
 - O nível é o da água **desenhada**, ponto a ponto (`aguaDesenhadaSobe`): o rio desce, a cheia e a casca de lama sobem. Onde o tronco afunda, a marca some aos poucos.
 - `fervuraSubmersa` não tem desenho: diz aos botões qual pedra está submersa.
 - **Quantos aparecem:** `fluidezAgua` em `qualidade.ts`. Com menos epicentros, o perfil encurta a cauda, e a ponta velha do V se apaga antes de sair da lista (`pesoNoCorte`). Na BAIXA não há obstáculo.

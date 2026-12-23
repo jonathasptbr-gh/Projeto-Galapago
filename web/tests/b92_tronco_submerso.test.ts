@@ -5,7 +5,8 @@ import { FORMA_PEDRA, PERFIL_TRONCO, cortar, pedacosDoTronco } from '../src/sim/
 import type { Capsula } from '../src/sim/agua_esteira';
 import { obstaculosNaAgua, obstaculosNoCorte, type ObstaculoAgua } from '../src/sim/agua_fluidez';
 import { ANTIGAS, antigaInteira } from '../src/sim/arvore_antiga';
-import { formaDaCaida, troncoDaCaida, vetorNoMundo } from '../src/sim/arvore_deitada';
+import { formaDaCaida, recenteInteira, troncoDaCaida, vetorNoMundo } from '../src/sim/arvore_deitada';
+import { medidaDaCaida } from '../src/sim/flora_plano';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { FOLGA_LAMA_AGUA, aguaSobeNaLama, lerVolume } from '../src/sim/relevo';
 import type { V3 } from '../src/sim/v3';
@@ -54,8 +55,9 @@ function lados(c: Capsula): [number, number, number][] {
   });
 }
 const VOLUME = lerVolume({});
+const ESPECIES = Object.keys(MALHAS).filter((n) => /^Troncos_(?!caidos)[A-Za-z]+_0$/.test(n));
 /** As antigas feitas da árvore de cada espécie (RT5b). */
-const DA_ESPECIE = Object.keys(MALHAS).filter((n) => /^Troncos_(?!caidos)[A-Za-z]+_0$/.test(n)).flatMap((t) => Object.keys(ANTIGAS).map((f) => `${f}@${t}`));
+const DA_ESPECIE = ESPECIES.flatMap((t) => Object.keys(ANTIGAS).map((f) => `${f}@${t}`));
 for (const n of DA_ESPECIE) MALHAS[n] = antigaInteira(formaDaCaida(n), MALHAS[troncoDaCaida(n)!] as Parameters<typeof antigaInteira>[1]);
 const CAIDOS = [...Object.keys(PERFIL_TRONCO), ...DA_ESPECIE];
 const lago = (): unknown => ({ nivel: 0 });
@@ -80,6 +82,18 @@ describe('o corte é o da malha desenhada', () => {
       erros.sort((a, b) => a - b);
       expect(erros[9], nome).toBeLessThan(0.035);
       expect(erros[15], nome).toBeLessThan(0.08);
+    }
+  });
+
+  it('a recente feita da árvore da espécie também: o eixo do corte passa dentro do tronco dela', () => {
+    const asset = floraDoJogo();
+    for (const t of ESPECIES) {
+      const { v } = recenteInteira(asset.meshes[t], medidaDaCaida(asset, t)!), [p] = pedacosDoTronco(`Troncos_caidos_recente_0@${t}`);
+      for (const x of [0.8, 1.4, 2, 2.6]) {
+        const f = x / p[1][0], y = p[0][1] + (p[1][1] - p[0][1]) * f;
+        const zs = corte(v, igual, 0, x).flat().filter((q) => Math.hypot(q[1] - y, q[2]) < 0.35).map((q) => q[2]);
+        expect(Math.abs(meio(zs) - p[0][2] - (p[1][2] - p[0][2]) * f), `${t} ${x}`).toBeLessThan(0.16);
+      }
     }
   });
 

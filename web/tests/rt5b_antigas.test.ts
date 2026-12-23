@@ -121,7 +121,7 @@ describe('RT5b — no mapa', () => {
       const n = preparar(j, true), a = preparar(j, false);
       n.floras.forEach((f, i) => {
         // Os mesmos obstáculos na água; o corte de cada um é o do tronco desenhado (B92).
-        const quais = (os: typeof f.obstaculos): unknown[] => os.map((o) => [o.pedra, 'corte' in o]);
+        const quais = (os: typeof f.obstaculos): unknown[] => os.map((o) => [o.pedra, o.x, o.z]);
         expect(quais(f.obstaculos)).toEqual(quais(a.floras[i].obstaculos));
         expect(f.colisores).toEqual(a.floras[i].colisores);
         expect(f.caidas.filter((c) => c.tipo === 'antiga')).toEqual(a.floras[i].caidas.filter((c) => c.tipo === 'antiga'));
