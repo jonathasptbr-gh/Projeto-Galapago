@@ -28,7 +28,7 @@ export interface PedraDaMontanha {
 }
 
 /** Tangente da inclinação que já é parede (48°) e a do chão de patamar (~37°). */
-const PAREDE = 1.1;
+export const PAREDE = 1.1;
 const PLANO = 0.75;
 /** Até onde (u) vai o pé do paredão e a borda dele. */
 const PE = 3.4;
