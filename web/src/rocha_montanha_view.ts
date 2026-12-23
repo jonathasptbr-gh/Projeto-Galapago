@@ -87,10 +87,11 @@ export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
 /**
  * Pinta as rochas grandes como o paredão; aplique depois da neve, para rodar antes dela. `borda` é a escala do
  * ruído largo do chão (`terreno_relevo_view.BORDA_PADRAO`): com ela o estrato
- * da rocha é o da parede em volta.
+ * da rocha é o da parede em volta. `deitada`: de que normal.y a que outra a
+ * face deixa os estratos e mostra o topo de uma camada só.
  */
-export function aplicarRochaDaMontanha(mat: THREE.Material, detalhe: THREE.IUniform, borda: number): void {
-  encadearRemendo(mat, 'rocha-montanha', (shader) => remendar(shader, {
+export function aplicarRochaDaMontanha(mat: THREE.Material, detalhe: THREE.IUniform, borda: number, deitada: readonly [number, number] = [0.72, 0.92]): void {
+  encadearRemendo(mat, `rocha-montanha-${deitada[0]}`, (shader) => remendar(shader, {
     uniforms: { ...UNIFORMS_ROCHAS, tRocha: detalhe, uRochaEscura: { value: new THREE.Color(COR_LAJE_ESCURA) }, uRochaClara: { value: new THREE.Color(COR_LAJE) } },
     verticeDecl: 'varying highp vec3 vRochaPos;\nvarying vec3 vRochaNormal;\n',
     vertice: [['#include <begin_vertex>', `#include <begin_vertex>
@@ -114,7 +115,7 @@ ${glslDaRocha(true)}`,
         vec3 rochaN = normalize(vRochaNormal);
         float rochaRb = texture2D(tRocha, vRochaPos.xz * ${borda.toFixed(4)}).r, rochaGranito;
         float rochaLuz = 0.9 + 0.18 * texture2D(tRocha, vRochaPos.xz * 0.013 + vec2(0.11, 0.83)).r;
-        vec3 rochaCor = rochaDaMontanha(tRocha, vRochaPos, rochaN, smoothstep(0.72, 0.92, rochaN.y), rochaRb, uRochaEscura, uRochaClara, rochaGranito) * rochaLuz;
+        vec3 rochaCor = rochaDaMontanha(tRocha, vRochaPos, rochaN, smoothstep(${deitada[0].toFixed(2)}, ${deitada[1].toFixed(2)}, rochaN.y), rochaRb, uRochaEscura, uRochaClara, rochaGranito) * rochaLuz;
         // A cor do vértice é o tom da face, da camada e da aresta gasta.
         diffuseColor.rgb = tomDoAltoDaMontanha(rochaCor, ${ALTO_DA_MONTANHA}vRochaPos.y)) * diffuseColor.rgb / ${TOM_MEDIO.toFixed(2)};
       }`]],

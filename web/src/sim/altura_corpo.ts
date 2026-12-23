@@ -7,8 +7,10 @@
  * Puro: sem DOM, `three` nem `Math.random`.
  */
 
-/** Onde o corpo se apoia. */
-export type Apoio = 'chao' | 'lamina' | 'ponte';
+import type { Laje } from './mapa/lajes_montanha';
+
+/** Onde o corpo se apoia; cada laje da montanha é um apoio. */
+export type Apoio = 'chao' | 'lamina' | 'ponte' | Laje;
 
 /** Tempo (s) em que a diferença da troca cai a ~37 %. */
 export const TROCA_APOIO_S = 0.1;

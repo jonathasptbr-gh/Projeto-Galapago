@@ -3,6 +3,8 @@ import { compactarGeometria } from './atributos_compactos';
 import { malhaDeCartoes } from './cartoes_chao_view';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { encadearRemendo, remendar } from './remendo';
+import { malhaDeLajes, materialDasLajes } from './lajes_view';
+import { entregarLajes } from './sim/mapa/lajes_montanha';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 
 import { CARTAO_PEDRA, LADO_TRECHO, TRECHOS_PEDRAS, VARIANTES_CARTAO_PEDRA, type LotePedras } from './sim/mapa/chao_pedras';
@@ -228,8 +230,8 @@ export class PedrasSoltasView {
 }
 
 /** O sistema: um material e uma geometria por camada, para todos os chunks. */
-export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms): SistemaPedras {
-  const uniforms = uniformsDasPedras(daGrama);
+export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms, chao: Record<string, THREE.IUniform> = daGrama): SistemaPedras {
+  const uniforms = uniformsDasPedras(daGrama), matLaje = materialDasLajes(chao, nuvens);
   let atlas: THREE.DataTexture | null = null;
   const matCartao = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matCartao.name = 'chao-pedra-cartao';
@@ -267,8 +269,11 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
       todas.push(maiores);
     }
     if (todas.length) grupo.add(...todas);
+    const lajes = lote.lajes ? malhaDeLajes(lote.lajes, matLaje, [x0, z0]) : null;
+    const tirar = lote.lajes ? entregarLajes(x0 / TAMANHO_CHUNK, z0 / TAMANHO_CHUNK, lote.lajes.lajes) : null;
+    if (lajes) grupo.add(lajes);
 
-    return { grupo, soltar: () => { grupo.removeFromParent(); for (const m of todas) m.dispose(); } };
+    return { grupo, soltar: () => { grupo.removeFromParent(); for (const m of todas) m.dispose(); lajes?.geometry.dispose(); tirar?.(); } };
   };
   return {
     malhas,
@@ -276,6 +281,7 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
       const a = malhas({
         matrizesCartoes: new Float32Array(16), tonsCartoes: new Float32Array(3), cortesCartoes: Uint32Array.of(0, 1, 1),
         matrizesPedras: new Float32Array(16), tonsPedras: new Float32Array(3), alturas: new Float32Array(TRECHOS_PEDRAS * 2),
+        lajes: { lajes: [], posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), indices: Uint16Array.of(0, 1, 2) },
       }, [0, 0]);
       // Desenha onde quer que a câmera esteja, e mesmo com o botão desligado.
       a.grupo.visible = true;

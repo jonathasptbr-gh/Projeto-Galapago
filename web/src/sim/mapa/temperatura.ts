@@ -191,8 +191,9 @@ export function temperaturaDoLugar(
 
 /** O desvio (°C) que ela sente no ponto `(x, z)`, com o chão na altura `y` (u): o do lugar e, na montanha, o da altura. */
 export function temperaturaSobre(x: number, z: number, semente: number, y: number): number {
+  if (pesoDaMontanha(x, z, semente) <= 0) return temperaturaMedia(x, z, semente);
   const t = temperaturaDoLugar(x, z, semente);
-  return pesoDaMontanha(x, z, semente) > 0 ? t.media + deltaDaMontanha(y, t.deltaLatitude) : t.media;
+  return t.media + deltaDaMontanha(y, t.deltaLatitude);
 }
 
 /** Só o número: o desvio médio (°C) do ponto `(x, z)`. */
