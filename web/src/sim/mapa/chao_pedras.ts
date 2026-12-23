@@ -44,8 +44,11 @@ export interface LotePedras {
   alturas: Float32Array;
 }
 
-/** Candidatos a cartão por célula de 1 u. */
-const CARTOES_POR_CELULA = 16;
+/** Candidatos a cartão por célula de 1 u: uma grade de `VAGAS`×`VAGAS`. */
+const VAGAS = 5;
+const CARTOES_POR_CELULA = VAGAS * VAGAS;
+/** Quanto do meio (fração da meia largura) de uma pedra de malha fica livre de cartão e de outra pedra. */
+const LIVRE = 0.75;
 /** Largura (u) do cartão, do menor ao maior. */
 const LARGURA_CARTAO: readonly [number, number] = [0.32, 0.66];
 /** Tangente da encosta em que a pedra solta começa a rarear (45°) e em que só sobra a que ficou presa (54°). */
@@ -114,7 +117,7 @@ export function pedrasDoChunk(
     if (somaDaMontanha(x0 + i, z0 + j, semente) < SOMA_MINIMA) solo[k] = 0;
   }
   const ler: Grade = (g, x, z) => {
-    const u = x - x0, v = z - z0, i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), fx = u - i, fz = v - j, k = j * n + i;
+    const u = x - x0, v = z - z0, i = Math.max(0, Math.min(n - 2, Math.floor(u))), j = Math.max(0, Math.min(n - 2, Math.floor(v))), fx = u - i, fz = v - j, k = j * n + i;
     return (g[k] * (1 - fx) + g[k + 1] * fx) * (1 - fz) + (g[k + n] * (1 - fx) + g[k + n + 1] * fx) * fz;
   };
 
@@ -127,21 +130,50 @@ export function pedrasDoChunk(
   const cartoes: number[] = [], tons: number[] = [], cortes = new Uint32Array(TRECHOS_PEDRAS + 1);
   const pedras: number[] = [], tonsPedras: number[] = [];
   const alturas = new Float32Array(TRECHOS_PEDRAS * 2);
+  // As pedras de malha já postas (x, z, raio): nenhuma atravessa outra, e nenhum cartão brota do meio delas.
+  const maiores: Array<number[] | undefined> = [];
+  const celula = (x: number, z: number): number => (Math.floor(z) - z0 + 1) * (TAMANHO_CHUNK + 2) + Math.floor(x) - x0 + 1;
+  const ocupado = (x: number, z: number, raio: number): boolean => {
+    // O alcance é menor que uma célula: bastam as vizinhas.
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const la = maiores[celula(x + a, z + b)];
+      if (la) for (let i = 0; i < la.length; i += 3) if (Math.hypot(la[i] - x, la[i + 1] - z) < LIVRE * (la[i + 2] + raio)) return true;
+    }
+    return false;
+  };
+  const maioresDaCelula = (x: number, z: number, anotar: (y: number) => void): void => {
+    porPedras(x, z, (px, pz) => {
+      const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
+      return { ...c, g: ler(encosta, px, pz), pe: ler(pe, px, pz), rampa: ler(rampa, px, pz) };
+    }, (lasca, raio, px, pz, h) => {
+      if ((crateras.length && fundoDeCratera(crateras, px, pz)) || ocupado(px, pz, raio)) return;
+      (maiores[celula(px, pz)] ??= []).push(px, pz, raio);
+      const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz);
+      const alto = lasca ? 0.25 + 0.2 * h(5) : 0.6 + 0.4 * h(5);
+      deitar(pedras, px, y + raio * alto * 0.35, pz, h(10) * Math.PI * 2, raio * (lasca ? 1.3 : 1), raio * alto, raio * (0.65 + 0.35 * h(6)), gx, gz);
+      trocarEixos(pedras, Math.floor(h(11) * 24));
+      tonsPedras.push(h(7), h(8), 0.25 * h(9));
+      anotar(y);
+    });
+  };
   for (let t = 0; t < TRECHOS_PEDRAS; t++) {
     const tx = x0 + t * LADO_TRECHO;
     let baixo = Infinity, alto = -Infinity;
     const anotar = (y: number): void => { baixo = Math.min(baixo, y); alto = Math.max(alto, y); };
+    const temSolo = (x: number, z: number): boolean => { const k = (z - z0) * n + x - x0; return solo[k] + solo[k + 1] + solo[k + n] + solo[k + n + 1] > 0; };
+    // As maiores primeiro: o pedrisco se arruma em volta delas.
+    for (let z = z0; z < z1; z++) for (let x = tx; x < tx + LADO_TRECHO; x++) if (temSolo(x, z)) maioresDaCelula(x, z, anotar);
     for (let z = z0; z < z1; z++) for (let x = tx; x < tx + LADO_TRECHO; x++) {
-      const k = (z - z0) * n + x - x0;
-      if (solo[k] + solo[k + 1] + solo[k + n] + solo[k + n + 1] <= 0) continue;
+      if (!temSolo(x, z)) continue;
       for (let q = 0; q < CARTOES_POR_CELULA; q++) {
         const h = (s: number): number => hash2(x, z, S_CARTAO + q * 17 + s);
-        // Uma grade de 4×4 vagas tremida: as pedras não se amontoam nem deixam buraco grande.
-        const vaga = (q * 5) % 16;
-        const px = x + ((vaga % 4) - 0.25 + 1.5 * h(1)) / 4, pz = z + (Math.floor(vaga / 4) - 0.25 + 1.5 * h(2)) / 4;
+        // A grade tremida: as pedras não se amontoam nem deixam buraco grande.
+        const px = x + ((q % VAGAS) - 0.25 + 1.5 * h(1)) / VAGAS, pz = z + (Math.floor(q / VAGAS) - 0.25 + 1.5 * h(2)) / VAGAS;
         const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
         if (h(3) >= c.chance) continue;
-        if (crateras.length && fundoDeCratera(crateras, px, pz)) continue;
+        if ((crateras.length && fundoDeCratera(crateras, px, pz)) || ocupado(px, pz, 0)) continue;
+        // Perto da beira a grade de 1 u não basta: vale a lâmina no ponto.
+        if (temAgua && ler(seco, px, pz) < 2 && aguaComBordaEm(px, pz, semente).borda > -0.1) continue;
         const aoPe = ler(pe, px, pz), trilho = ler(rampa, px, pz);
         const largura = (LARGURA_CARTAO[0] + (LARGURA_CARTAO[1] - LARGURA_CARTAO[0]) * h(4) ** 1.6)
           * (0.6 + 0.4 * c.borda) * (0.82 + 0.4 * c.mancha) * (1 + 0.3 * aoPe) * (1 - 0.25 * trilho);
@@ -152,18 +184,6 @@ export function pedrasDoChunk(
         tons.push(CARTAO_PEDRA[tipo] * VARIANTES_CARTAO_PEDRA + Math.floor(h(6) * VARIANTES_CARTAO_PEDRA) + (h(7) < 0.5 ? 0.5 : 0), h(8), 1 - c.borda * (0.55 + 0.45 * h(9)));
         anotar(y);
       }
-      porPedras(x, z, (px, pz) => {
-        const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
-        return { ...c, g: ler(encosta, px, pz), pe: ler(pe, px, pz), rampa: ler(rampa, px, pz) };
-      }, (lasca, raio, px, pz, h) => {
-        if (crateras.length && fundoDeCratera(crateras, px, pz)) return;
-        const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz);
-        const alto = lasca ? 0.25 + 0.2 * h(5) : 0.6 + 0.4 * h(5);
-        deitar(pedras, px, y + raio * alto * 0.35, pz, h(10) * Math.PI * 2, raio * (lasca ? 1.3 : 1), raio * alto, raio * (0.65 + 0.35 * h(6)), gx, gz);
-        trocarEixos(pedras, Math.floor(h(11) * 24));
-        tonsPedras.push(h(7), h(8), 0.25 * h(9));
-        anotar(y);
-      });
     }
     cortes[t + 1] = tons.length / 3;
     alturas[t * 2] = baixo;
@@ -205,7 +225,7 @@ function tipoDoCartao(sorte: number, inclinado: number, pe: number): TipoCartaoP
   if (sorte < 0.12 + 0.12 * pe) return 'avulsa';
   const resto = (sorte - 0.12) / 0.88;
   if (resto < 0.7 * inclinado) return 'lasca';
-  return resto < 0.7 * inclinado + (1 - 0.7 * inclinado) * (0.45 - 0.25 * pe) ? 'miudo' : 'cascalho';
+  return resto < 0.7 * inclinado + (1 - 0.7 * inclinado) * (0.8 - 0.6 * pe) ? 'miudo' : 'cascalho';
 }
 
 /** As pedras de malha da célula: poucas no patamar, mais na encosta, muitas e maiores ao pé do paredão, quase nenhuma na trilha. */
