@@ -13,6 +13,7 @@ import {
   type ParamsEstiloGrama,
 } from '../src/sim/grama_estilo';
 import { buffersDoLote, gramaDosChunks, quenteNoLugar } from '../src/sim/mapa/grama_chunk';
+import { tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { criarSistemaGrama } from '../src/grama_view';
 import { compilar } from './apoio/shader';
 
@@ -331,5 +332,22 @@ describe('L2.3 — estilo da grama por instância', () => {
     expect(lote.estiloDe?.terraLimiar).toBe(sis.uniforms.uChaoTerraLimiar.value);
     expect(lote.estiloTufos!.length).toBe(lote.tufos * PASSO_ESTILO);
     expect(lote.cartoes + lote.tufos + lote.estiloSumiram!).toBe(n0);
+  });
+
+  it('B87: a vista estiliza igual ao preparo, com o tom do monte alto', () => {
+    const sis = criarSistemaGrama({}, superficieJson), u = sis.uniforms;
+    const p = { manchaEscala: u.uChaoManchaEscala.value as number, terraEscala: u.uChaoTerraEscala.value as number, terraLimiar: u.uChaoTerraLimiar.value as number };
+    for (const semente of [42, 7, 1234]) {
+      const chunks: Array<[number, number]> = [[4, 8], [5, 8], [4, 9], [5, 9]], tom = tomDosMontes(semente);
+      const daVista = gramaDosChunks(chunks, semente), doPreparo = gramaDosChunks(chunks, semente, undefined, undefined, p);
+      let noMonte = 0;
+      daVista.forEach(({ cx, cz, lote }, k) => {
+        sis.malhas(lote, [cx * 16, cz * 16]);
+        expect(lote.estiloTufos).toEqual(doPreparo[k].lote.estiloTufos);
+        expect(lote.estiloCartoes).toEqual(doPreparo[k].lote.estiloCartoes);
+        for (let o = 0; o < lote.tufos * 16; o += 16) if (tom(lote.matrizesTufos[o + 12], lote.matrizesTufos[o + 14]) > 0.5) noMonte++;
+      });
+      expect(noMonte, `semente ${semente}`).toBeGreaterThan(20);
+    }
   });
 });

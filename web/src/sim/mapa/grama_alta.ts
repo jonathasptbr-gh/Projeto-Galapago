@@ -9,7 +9,7 @@
  * - **tufo**: pequeno e espalhado;
  * - **monte**: do porte da faixa alta da beira (a altura `CRESCE_MAX` e a
  *   largura dela), alto no miolo e descendo até a borda. Nasce em grupos de
- *   dois a quatro, e o tom mais quente (`tomDosMontes`) o destaca do campo.
+ *   até quatro, e o tom mais quente (`tomDosMontes`) o destaca do campo.
  *
  * Quando a criatura passa, abre para os lados e volta, pelo mesmo caminho da
  * beira (`passagem`). Não a esconde e não dá fruto.

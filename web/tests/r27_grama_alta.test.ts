@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ALTA_LONGE_AGUA, ALTA_SERRA_MAX, campoGramaAlta, crescerNaMancha, FORMAS_ALTAS, manchaDaCelula, tomDosMontes, type ManchaAlta } from '../src/sim/mapa/grama_alta';
+import { smoothstep } from '../src/sim/mapa/ruido';
+import { ALTA_LONGE_AGUA, ALTA_SERRA_MAX, campoGramaAlta, CRESCE_MAX, crescerNaMancha, FORMAS_ALTAS, manchaDaCelula, tomDosMontes, type ManchaAlta } from '../src/sim/mapa/grama_alta';
 import { elevacao } from '../src/sim/mapa/campo';
 import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
-import { crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { CRESCE_LONGE, CRESCE_PERTO, crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import superficieJson from '../../dados/superficie.json';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { arbustoMiudoDaCelula, BLOCO_F2, especiesDoBloco } from '../src/sim/flora_f2';
@@ -96,11 +97,32 @@ describe('R27: a grama alta', () => {
         expect(tom(m.x + m.raio, m.z)).toBe(0);
         const x = m.x + 0.6 * m.raio;
         expect(tom(x, m.z) > 0).toBe(crescerNaMancha(m, x, m.z, s) > 1);
-        expect(campo(x, m.z)).toBeGreaterThanOrEqual(1);
+        expect(campo(x, m.z)).toBeGreaterThanOrEqual(crescerNaMancha(m, x, m.z, s));
       }
       expect(montes, `semente ${s}`).toBeGreaterThan(20);
       expect(comVizinho / montes, `semente ${s}`).toBeGreaterThan(0.7);
       expect(montes / firmes, `semente ${s}`).toBeLessThan(0.45);
+    }
+  });
+
+  it('B87: a parte alta do monte tem a largura da faixa alta da beira', () => {
+    const ALTA = 1.5; // vezes a grama do campo
+    // A faixa da beira: até onde o crescimento dela (`grama_chunk`, sem o ruído) passa de ALTA.
+    let beira = 0;
+    while (CRESCE_MAX + (1 - CRESCE_MAX) * smoothstep(CRESCE_PERTO, CRESCE_LONGE, beira) > ALTA) beira += 0.01;
+    for (const s of SEMENTES) {
+      const larguras: number[] = [];
+      for (let i = -20; i < 20; i++) for (let k = -20; k < 20; k++) {
+        const m = manchaDaCelula('monte', i, k, s);
+        if (!m) continue;
+        let n = 0;
+        for (let d = -m.raio; d <= m.raio; d += 0.05) if (crescerNaMancha(m, m.x + d, m.z, s) > ALTA) n++;
+        larguras.push(n * 0.05);
+      }
+      const media = larguras.reduce((a, b) => a + b, 0) / larguras.length;
+      expect(media / beira, `semente ${s}`).toBeGreaterThan(0.75);
+      expect(media / beira, `semente ${s}`).toBeLessThan(1.1);
+      expect(Math.max(...larguras) / beira, `semente ${s}`).toBeLessThan(1.5);
     }
   });
 
