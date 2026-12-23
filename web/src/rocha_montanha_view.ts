@@ -105,12 +105,12 @@ vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
   float ktVeio = (1.0 - smoothstep(0.035, 0.06 + ktLarg, ktF)) * step(0.3, ktK) * smoothstep(0.9, 0.3, ktLarg);
   vec3 ktCor = vec3(KIT_COR) * (0.9 + 0.12 * ktK + 0.3 * (ktGrao - 0.5));
   // A face a prumo quase só recebe a luz do céu: mais clara, para o volume ler na sombra.
-  ktCor *= (1.0 + 0.17 * ktVeio) * mix(1.5, 1.0, ktTopo);
+  ktCor *= (1.0 + 0.17 * ktVeio) * mix(vec3(1.74, 1.62, 1.5), vec3(1.0), ktTopo);
   float ktVerde = clamp((KIT_CHEIO - alfa) / (KIT_CHEIO - KIT_VERDE), 0.0, 1.0);
   float ktTufo = texture2D(tex, p.xz * 0.9).r;
-  return mix(ktCor, vec3(0.115, 0.2, 0.035) * (0.55 + 0.95 * ktTufo), smoothstep(0.36, 0.5, ktVerde + 0.5 * (ktTufo - 0.5)));
+  return mix(ktCor, vec3(0.1, 0.165, 0.035) * (0.4 + 1.15 * ktTufo), smoothstep(0.36, 0.5, ktVerde + 0.5 * (ktTufo - 0.5)));
 }
-`.replace(/KIT_CHEIO/g, (ALFA_DO_KIT.cheio / 255).toFixed(4)).replace('KIT_VERDE', (ALFA_DO_KIT.verde / 255).toFixed(4)).replace('KIT_COR', '0.415, 0.36, 0.28');
+`.replace(/KIT_CHEIO/g, (ALFA_DO_KIT.cheio / 255).toFixed(4)).replace('KIT_VERDE', (ALFA_DO_KIT.verde / 255).toFixed(4)).replace('KIT_COR', '0.41, 0.365, 0.3');
 
 /** Faixa de altura (u) em que o tom do alto entra. */
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';

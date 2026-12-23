@@ -15,8 +15,8 @@ export interface LoteLajes {
   /** RGBA por vértice: o tom que multiplica a cor da rocha. */
   cores: Uint8Array;
   indices: Uint16Array | Uint32Array;
-  /** Tem blocos dos paredões novos: a malha faz sombra. */
-  blocos?: boolean;
+  /** Quantos índices, do primeiro em diante, são as peças grandes dos paredões novos: só elas fazem sombra. */
+  blocos?: number;
 }
 
 /** Largura e queda (u) da quina gasta. */
@@ -29,15 +29,16 @@ const MUSGO = [0.62, 0.86, 0.42] as const;
 
 /** O lote com os blocos dos paredões novos na mesma malha. */
 export function comBlocos(l: LoteLajes, kit: MalhaKit): LoteLajes {
-  const nv = l.posicoes.length / 3, total = nv + kit.pos.length / 3, ni = l.indices.length;
+  const nv = l.posicoes.length / 3, total = nv + kit.pos.length / 3, ng = kit.grandes.length, ni = ng + l.indices.length;
   const posicoes = new Float32Array(total * 3), normais = new Int8Array(total * 4), cores = new Uint8Array(total * 4);
   const indices = total > 65535 ? new Uint32Array(ni + kit.ind.length) : new Uint16Array(ni + kit.ind.length);
   posicoes.set(l.posicoes); posicoes.set(kit.pos, nv * 3);
   normais.set(l.normais); normais.set(kit.nor, nv * 4);
   cores.set(l.cores); cores.set(kit.cor, nv * 4);
-  indices.set(l.indices);
+  for (let i = 0; i < ng; i++) indices[i] = kit.grandes[i] + nv;
+  indices.set(l.indices, ng);
   for (let i = 0; i < kit.ind.length; i++) indices[ni + i] = kit.ind[i] + nv;
-  return { lajes: l.lajes, posicoes, normais, cores, indices, blocos: true };
+  return { lajes: l.lajes, posicoes, normais, cores, indices, blocos: ng };
 }
 
 export function malhaDasLajes(lajes: Laje[], x0: number, z0: number): LoteLajes {

@@ -649,6 +649,8 @@ const SEM_TINTA_NA_SERRA = `corBioma /= mix(vec3(1.0), max(estiloTinta(estiloQue
 const FUNDO_DA_FENDA = [
   'corBioma = mix(corBioma, mtQuedaCor, mtQueda);',
   `corBioma = mix(corBioma, mtQuedaCor, mtQueda);
+          // O pé da parede, entre o gramado e o primeiro bloco, é terra, e não rocha esticada.
+          corBioma = mix(corBioma, mtTerra * 0.8 * luzBioma, 0.85 * noMonte * mtRocha * (1.0 - mtQueda) * smoothstep(${cosGraus(56)}, ${cosGraus(47)}, normalize(vChaoNormal).y));
           corBioma *= 1.0 - 0.55 * noMonte * (1.0 - mtQueda) * (1.0 - smoothstep(${cosGraus(64)}, ${cosGraus(50)}, normalize(vChaoNormal).y));`,
 ] as const;
 

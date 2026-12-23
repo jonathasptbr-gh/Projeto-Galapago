@@ -24,8 +24,9 @@ describe('os paredões novos', () => {
       const m = paredeDoChunk(cx, cz, s, chao);
       if (!m) continue;
       expect(m.pos.every(Number.isFinite)).toBe(true);
-      expect(m.ind.length / 3).toBeLessThan(9000);
-      blocos += m.ind.length / 3;
+      const triangulos = (m.ind.length + m.grandes.length) / 3;
+      expect(triangulos).toBeLessThan(9000);
+      blocos += triangulos;
       for (let i = 0; i < m.pos.length; i += 3) {
         const x = cx * TAMANHO_CHUNK + m.pos[i], z = cz * TAMANHO_CHUNK + m.pos[i + 2], sobe = m.pos[i + 1] - alturaJogoEm(x, z, s);
         // As lâminas do capim, que não são rocha, ficam de fora.

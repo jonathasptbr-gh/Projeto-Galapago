@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { encadearRemendo, remendar } from './remendo';
 import { fracao, positivo, registro, secao, triploAparado } from './sim/cfg';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
+import { PAREDOES_NOVOS } from './sim/mapa/paredoes_novos';
 
 /**
  * NEVE NOS OBJETOS — a neve do chão pousando em pedras, troncos e troncos
@@ -82,6 +83,13 @@ const VARRIDA = `float neveVento = 0.62 * texture2D(tDetalhe, vec2(0.0869 * vNev
 
 /** O molhado na rocha: a umidade do splat escurece, como no cascalho em volta. */
 const MOLHADA = `diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.02, 0.35, neveSp.g);
+      `;
+
+/** O chão da parede é íngreme demais para a neve, mas o topo do bloco não: ele lê a do chão em volta. Só nos blocos (`kit_rocha.ALFA_DO_KIT`). */
+const NEVE_NA_PAREDE = `if (vColor.a < 0.95 && vNeveUp > 0.3) {
+        vec2 nevePasso = 2.4 / max(uChaoTam, vec2(0.001));
+        neveSp.r = max(neveSp.r, 0.9 * max(max(texture2D(tSplat, neveUv + nevePasso * vec2(1.0, 0.0)).r, texture2D(tSplat, neveUv - nevePasso * vec2(1.0, 0.0)).r), max(texture2D(tSplat, neveUv + nevePasso * vec2(0.0, 1.0)).r, texture2D(tSplat, neveUv - nevePasso * vec2(0.0, 1.0)).r)));
+      }
       `;
 
 /** Largura do `smoothstep` da neve em R (constante de shader, como o resto). */
@@ -188,12 +196,13 @@ export function aplicarNeveNoObjeto(
     uNeveTrilha: { value: new THREE.Vector3(...COR_TRILHA) },
   };
 
-  encadearRemendo(mat, laje ? 'neve-obj-laje' : 'neve-obj', (shader) => remendar(shader, {
+  const daParede = laje && PAREDOES_NOVOS.ligada ? NEVE_NA_PAREDE : '';
+  encadearRemendo(mat, laje ? `neve-obj-laje${daParede && '-kit'}` : 'neve-obj', (shader) => remendar(shader, {
     uniforms,
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
     fragmentoDecl: FRAGMENTO_DECL,
-    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}vec3 neveCor =`).replace('float neveGrao =', `${VARRIDA}\n      float neveGrao =`) : FRAGMENTO_CODIGO]],
+    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}vec3 neveCor =`).replace('float neveGrao =', `${daParede}${VARRIDA}\n      float neveGrao =`) : FRAGMENTO_CODIGO]],
   }));
 
   return uniforms;
