@@ -51,6 +51,9 @@ const SEM_LUGAR: Record<string, string> = {
   _boteRota: 'a própria `rota` de quando o bote saiu',
   miraAuto: 'função de quem chama',
   rng: 'sorteio',
+  _atraiCortes: 'comprimento ao longo do caminho',
+  _atraiEspera: 'comprimento ao longo do caminho',
+  _saltoPedra: 'o número da pedra em que o salto cai (PT1)',
 };
 
 describe('corpo na troca de janela', () => {
