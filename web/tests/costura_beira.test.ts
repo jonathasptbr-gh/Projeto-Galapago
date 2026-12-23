@@ -35,7 +35,7 @@ interface Lado {
 function lado(c: ChunkRelevo): Lado | null {
   const mt = margemETetoDoCampo(c);
   if (!mt) return null;
-  const viva = vivaDoCampo(c, mt.margem);
+  const viva = vivaDoCampo(c, mt.margem, mt.conta);
   return viva ? { ...mt, viva } : null;
 }
 

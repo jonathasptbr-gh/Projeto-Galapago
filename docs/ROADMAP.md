@@ -31,6 +31,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863) | água, relevo | aberto |
 | B83 | depois do fogo, o aterro perto do pé pode sumir com o tronco caído (achado no CB4) | fogo, cratera | medido em Node; não entrou no RT5 |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
+| B94 | a lama do banhado (umidade fixa do `superficie.ts`) cobre o banco de cascalho e corta a praia numa borda quase reta e miúda; ex.: semente 42, -71,-86 (achado na revisão do B93) | margem, superfície | a decidir |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
