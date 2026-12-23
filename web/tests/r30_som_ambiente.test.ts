@@ -108,7 +108,30 @@ describe('R30 — a água soa pela força dela', () => {
     }
     // Um quadro de 1/30 s não anda mais que 3 % do volume cheio.
     expect(salto).toBeLessThan(0.03 * W.agua.volume);
-    expect(salto).toBeGreaterThan(0);
+    expect(a.agua.volume).toBeGreaterThan(0.01);
+  });
+
+  it('o mapa que chega depois do teleporte não deixa o rio mudo', () => {
+    for (const espera of [0.3, 1, 2]) {
+      const a = novo();
+      rodar(a, espera, { x: 500, aguaSom: () => undefined });
+      expect(rodar(a, 3, { x: 500, aguaSom: () => CHEIA }).agua.volume, `espera ${espera}`).toBeGreaterThan(W.agua.volume * 0.7);
+    }
+  });
+
+  it('cada quadro lê do mapa até o limite, no lago também, e a água que muda é relida', () => {
+    for (const agua of [null, CHEIA]) {
+      let lidas = 0, max = 0;
+      const a = novo();
+      for (let i = 0; i < 200; i++) {
+        lidas = 0;
+        a.quadro(entrada({ aguaSom: () => (lidas++, agua) }));
+        max = Math.max(max, lidas);
+      }
+      expect(max).toBe(W.escuta.leituras);
+    }
+    const a = rodar(novo(), 10, { aguaSom: () => CHEIA });
+    expect(rodar(a, 60, { aguaSom: () => null }).agua.volume).toBeLessThan(0.001);
   });
 
   it('o TELEPORTE acha o trecho cheio mais perto, e não a corredeira fraca', () => {

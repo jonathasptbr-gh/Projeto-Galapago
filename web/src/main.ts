@@ -37,7 +37,7 @@ import {
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
-  corredeira, velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
+  velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { beiraComReflexo } from './sim/beira_reflexo';
@@ -2767,8 +2767,8 @@ document.getElementById('testeCorredeira')?.addEventListener('click', (ev) => {
   const ao = p && margemDe(p);
   if (!ao) {
     procuraLugar.alem(b, 'LEVAR A UMA CORREDEIRA', (vistos) => pontoAlem(vistos, (x, z) => {
-      const f = aguaFixaEm(x, z, m.semente);
-      return !!f && corredeira(f.declive, f.tipo) >= CORREDEIRA_LUGAR;
+      const a = aguaQueSoa(aguaFixaEm(x, z, m.semente));
+      return !!a && Math.max(a.branca, a.queda) >= CORREDEIRA_LUGAR;
     }));
     return;
   }
@@ -4105,9 +4105,9 @@ const somFrente = new THREE.Vector3();
 const somCima = new THREE.Vector3();
 const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0 };
 const memoSom = novoMemoAgua();
-/** R30: o rio num ponto, para o som; `null` no seco e na água parada. */
-function aguaSomEm(x: number, z: number): AguaQueSoa | null {
-  if (!(profundidadeAguaEm(x, z) > 0)) return null;
+/** R30: a água num ponto, para o som (`AguaEm`). */
+function aguaSomEm(x: number, z: number): AguaQueSoa | null | undefined {
+  if (!(profundidadeAguaEm(x, z) > 0)) return undefined;
   const a = aguaQueSoa(aguaFixaMemo(memoSom, x, z, gerente?.semente ?? 42));
   if (!a || !trechoSolto(edicoesRelevo, x, z)) return a;
   // O trecho que a cratera soltou corre como a grade.
