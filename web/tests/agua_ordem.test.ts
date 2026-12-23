@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { aguaEm, esquecerBacias, trocarMemoriaHidro } from '../src/sim/mapa/hidrografia';
 import { chaveDoMundo } from '../src/sim/mapa/montanha';
 import { aguaComBordaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
@@ -38,28 +38,33 @@ describe('esquecerBacias', () => {
   });
 });
 
-describe('água igual com cache frio, quente e em qualquer ordem', () => {
-  // Montar as bacias frias é o caro: uma montagem por etapa, para caber no limite de tempo.
-  describe.each([42, 7, 2024])('semente %i', (s) => {
-    const pontos: Array<[number, number]> = [];
-    for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
-    const frio: number[][] = [];
-    beforeAll(() => esquecerBacias());
-    for (const de of [0, 5000]) beforeAll(() => {
-      for (const [x, z] of pontos.slice(de, de + 5000)) frio.push(valores(x, z, s));
-    });
-    it('quente', () => {
-      expect(pontos.map(([x, z]) => valores(x, z, s))).toEqual(frio);
-    });
-    it('embaralhada e de novo fria: cada rio é revisitado por outro caminho', () => {
-      const rng = new Rng(s);
-      const ordem = pontos.map((_, i) => i);
-      for (let i = ordem.length - 1; i > 0; i--) {
-        const j = rng.int(0, i);
-        [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
-      }
-      esquecerBacias();
-      for (const i of ordem) expect(valores(pontos[i][0], pontos[i][1], s), `${pontos[i]}`).toEqual(frio[i]);
-    });
+describe.each([42, 7, 2024])('água igual com cache frio, quente e em qualquer ordem, semente %i', (s) => {
+  // Em casos seguidos, na ordem: junto, passa do limite de tempo num runner lento.
+  const pontos: Array<[number, number]> = [];
+  for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
+  const frio: number[][] = [];
+
+  it.each([0, 1])('a frio, metade %i: todo ponto dá números', (metade) => {
+    if (metade === 0) esquecerBacias();
+    for (const [x, z] of pontos.slice(metade * 5000, (metade + 1) * 5000)) frio.push(valores(x, z, s));
+    expect(frio).toHaveLength((metade + 1) * 5000);
+    // Longe da água a borda é infinita.
+    expect(frio.flat().some(Number.isNaN)).toBe(false);
+  });
+
+  it('quente, os mesmos números', () => {
+    expect(pontos.map(([x, z]) => valores(x, z, s))).toEqual(frio);
+  });
+
+  it('embaralhada e de novo a frio, os mesmos números', () => {
+    // Embaralhada e de novo fria: cada rio é revisitado por outro caminho.
+    const rng = new Rng(s);
+    const ordem = pontos.map((_, i) => i);
+    for (let i = ordem.length - 1; i > 0; i--) {
+      const j = rng.int(0, i);
+      [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
+    }
+    esquecerBacias();
+    for (const i of ordem) expect(valores(pontos[i][0], pontos[i][1], s), `${pontos[i]}`).toEqual(frio[i]);
   });
 });

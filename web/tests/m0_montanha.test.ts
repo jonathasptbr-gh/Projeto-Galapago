@@ -89,7 +89,7 @@ describe('M0: a primeira montanha', () => {
     expect(amostra(m.x, m.z, 300, 40, s)).toEqual(antes);
   });
 
-  // A 617871687 já entrou 6 u nelas, por uma quina entre dois pontos da borda. Uma semente por caso: juntas, quase estouravam o tempo.
+  // A 617871687 já entrou 6 u nelas, por uma quina entre dois pontos da borda.
   it.each([617871687, ...SEMENTES, ...Array.from({ length: 12 }, (_, i) => 1000 + i * 7919)])('semente %i: o disco fica fora das 3×3 bacias do início', (s) => {
     const m = primeiraMontanha(s), [ix, iz] = inicioDoMundo(s), casa = baciaEm(ix, iz, s);
     let dentro = 0;
