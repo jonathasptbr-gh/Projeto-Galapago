@@ -107,7 +107,11 @@ describe('MA3b: chão de pedras', () => {
     const celulas = { manso: 0, parede: 0 }, pedras = { manso: 0, parede: 0 };
     for (const s of SEMENTES) for (const { cx, cz, p } of lotes.get(s)!) {
       if (!p) continue;
-      const zona = (x: number, z: number): 'manso' | 'parede' | null => { const g = inclinacaoJogoEm(x, z, s); return g < 30 ? 'manso' : g > 60 ? 'parede' : null; };
+      // O gramado não conta: ali não nasce pedra em inclinação nenhuma.
+      const zona = (x: number, z: number): 'manso' | 'parede' | null => {
+        const g = inclinacaoJogoEm(x, z, s);
+        return g > 60 ? 'parede' : g < 30 && coberturaDaMontanha(x, z, s, (a, b) => alturaJogoEm(a, b, s)).grama < 0.2 ? 'manso' : null;
+      };
       for (let z = 0; z < TAMANHO_CHUNK; z += 0.5) for (let x = 0; x < TAMANHO_CHUNK; x += 0.5) {
         const q = zona(cx * TAMANHO_CHUNK + x + 0.25, cz * TAMANHO_CHUNK + z + 0.25);
         if (q) celulas[q] += 0.25;
@@ -116,7 +120,7 @@ describe('MA3b: chão de pedras', () => {
     }
     expect(celulas.parede).toBeGreaterThan(20);
     expect(pedras.manso / celulas.manso).toBeGreaterThan(5);
-    expect(pedras.parede / celulas.parede).toBeLessThan(0.4 * (pedras.manso / celulas.manso));
+    expect(pedras.parede / celulas.parede).toBeLessThan(0.25 * (pedras.manso / celulas.manso));
   });
 
   it('varia o desenho e a posição das pedras maiores, sem virar nenhuma do avesso', () => {
