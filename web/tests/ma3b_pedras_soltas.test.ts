@@ -112,6 +112,23 @@ describe('MA3b: o cascalho que a pata joga', () => {
     expect(alto).toBeLessThan(0.5);
   });
 
+  it('a que sai da fresta não atravessa a laje ao lado: bate na beira ou para em cima', () => {
+    // Fresta de 1,2 u entre duas lajes 0,5 u mais altas.
+    const fresta: ChaoDasPedras = { altura: (x) => (Math.abs(x) < 0.6 ? 0 : 0.5), solta: (x) => (Math.abs(x) < 0.6 ? 1 : 0) };
+    let paradas = 0;
+    for (let k = 0; k < 6; k++) {
+      const s = new PedrasSoltas(), m = new Marcha(s, fresta, Math.cos(k), Math.sin(k));
+      for (let u = -1.5; u < 1.5; u += 3 * DT) m.quadro(u, 3 * DT);
+      parado(s, fresta, 1.6, 2);
+      for (const [x, y, , tam] of centros(s)) {
+        paradas++;
+        expect(y).toBeGreaterThan(fresta.altura(x, 0));
+        expect(y).toBeLessThan(fresta.altura(x, 0) + tam + 0.02);
+      }
+    }
+    expect(paradas).toBeGreaterThan(5);
+  });
+
   it('correndo sem parar, nenhuma some de uma vez: a que vai dar lugar encolhe antes', () => {
     const s = new PedrasSoltas(), chao = encosta(0), m = new Marcha(s, chao);
     let antes = new Float32Array(s.matrizes);

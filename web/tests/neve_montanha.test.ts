@@ -4,7 +4,7 @@ import { alturaChaoGrampeada, campoDoJogo } from '../src/sim/mapa/altura_jogo';
 import { cfgSuperficieDaJanela, friezaDaJanela } from '../src/sim/mapa/estatico_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
-import { LINHA_DA_NEVE, NEVE_CHEIA, friezaEm, linhaDaNeve, nevePerene } from '../src/sim/mapa/neve_montanha';
+import { LINHA_DA_NEVE, NEVE_CHEIA, NEVE_DE, friezaDaArea, friezaEm, linhaDaNeve, nevePerene } from '../src/sim/mapa/neve_montanha';
 import { deltaDaMontanha, temperaturaMedia, temperaturaSobre } from '../src/sim/mapa/temperatura';
 import { inclinacaoEm } from '../src/sim/niveis';
 import { Superficie } from '../src/sim/superficie';
@@ -72,6 +72,14 @@ describe('a neve no cume', () => {
       }
     }
     expect(conta.sombra[1] / conta.sombra[0]).toBeGreaterThan(1.3 * (conta.sol[1] / conta.sol[0]));
+  });
+
+  it('a sombra de rochas amontoadas não se soma, e no baixo da montanha nunca há neve perene', () => {
+    const m = primeiraMontanha(42), x0 = Math.floor(m.x) - 10, z0 = Math.floor(m.z) - 10, r = { x: m.x, z: m.z, raio: 2 };
+    const area = (altura: number, rochas: Array<typeof r>) => friezaDaArea(x0, z0, 20, 20, 2, 42, () => altura, () => rochas);
+    expect(area(70, [r, r, r])).toEqual(area(70, [r]));
+    expect(area(NEVE_DE - 1, [r])).toBeUndefined();
+    for (const f of area(NEVE_DE + 3, [r])!) expect(nevePerene(f, Math.min(...LINHA_DA_NEVE))).toBe(0);
   });
 
   it('a superfície já nasce nevada, não derrete no verão, e a pegada e a trilha ficam', () => {
