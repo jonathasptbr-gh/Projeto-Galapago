@@ -7,7 +7,8 @@ import acoesJson from '../../dados/acoes.json';
 import necessidadesJson from '../../dados/necessidades.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { PROF_NADO } from '../src/sim/agua';
-import { type ColisorMundo, colisoresDaFlora, colisoresDe, colisoresLocais, marcarPontes } from '../src/sim/contato';
+import { ATRAI_PONTA_M, atrair } from '../src/sim/atracao_travessia';
+import { type ColisorMundo, colisoresDaFlora, colisoresDe, colisoresLocais, distanciaAoEixo, marcarPontes } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -17,10 +18,12 @@ import { pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { colisoresDasTravessias, travessiasDaMontanha, type Travessia } from '../src/sim/mapa/travessias_montanha';
 import { mundoDaJanela } from '../src/mundo_chunks';
-import { type Mundo, type Terrenos } from '../src/sim/mundo';
+import { Mundo as MundoPlano, type Mundo, type Terrenos } from '../src/sim/mundo';
+import { Necessidades } from '../src/sim/necessidades';
 import { PREFIXO_PEDRA } from '../src/sim/pedra_malha';
 import { Rng } from '../src/sim/rng';
-import { distance, type Vec2, v2 } from '../src/sim/vec';
+import { comprimento, pontoEm } from '../src/sim/trajetoria';
+import { distance, dot, normalized, sub, type Vec2, v2 } from '../src/sim/vec';
 
 /** Nas de 3, 11 e 1234, uma pedra comum da montanha tapava uma das margens. */
 const SEMENTES = [42, 99, 3, 11, 1234];
@@ -104,6 +107,40 @@ function andar(k: Cena, c: Corpo, segundos = 15, cada?: () => void): Volta {
   }
   return v;
 }
+
+/** O traço de um dedo: cruza a linha a `fora` u do meio dela, `graus` torto, treme `ruido` u e acaba 1,5 u terra adentro; `null` se ali o rio não tem as duas margens. */
+const deDedo = (k: Cena, volta: boolean, fora: number, graus: number, ruido: number, r: Rng): Vec2[] | null => {
+  const [a, b] = volta ? [k.t.margens[1], k.t.margens[0]] : k.t.margens, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+  const g = (graus * Math.PI) / 180, dx = ux * Math.cos(g) - uz * Math.sin(g), dz = ux * Math.sin(g) + uz * Math.cos(g);
+  const mx = (a[0] + b[0]) / 2 - uz * fora, mz = (a[1] + b[1]) / 2 + ux * fora, em = (q: number, e = 0): Vec2 => k.em(mx + dx * q - dz * e, mz + dz * q + dx * e);
+  const borda = (e: number): number => { let q = 0; for (let seco = 0; seco < 1 && q < 9; q += 0.1) seco = k.naAgua(em(e * q)) || k.pedra(em(e * q)) ? 0 : seco + 0.1; return q + 0.5; };
+  const antes = borda(-1), depois = borda(1), n = Math.round((antes + depois) / 0.25);
+  if (antes > 9 || depois > 9) return null;
+  let e = 0;
+  return Array.from({ length: n + 1 }, (_, i) => em(-antes + ((antes + depois) * i) / n, (e = e * 0.7 + (r.next() - 0.5) * 2 * ruido * 0.7)));
+};
+/** O dedo desenha a `dedo` u/s, ela atrás dele, e ele solta no fim. */
+const seguirDedo = (k: Cena, c: Corpo, pts: readonly Vec2[], dedo: number): Volta => {
+  const v: Volta = { eventos: [], molhou: false, pedras: new Set(), segundos: 0 };
+  let n = 0;
+  for (; v.segundos < 25; v.segundos += DT) {
+    const m = Math.min(pts.length, 2 + Math.floor((v.segundos * dedo) / 0.25));
+    if (m > n) {
+      c.tracar(pts.slice(0, m), k.m, n === 0, []);
+      c.dedoNoTraco = m < pts.length;
+      if (m === pts.length) c.finalizarRota([]);
+      n = m;
+    }
+    if (n === pts.length && !c.emRota() && !c.noAr()) break;
+    c.passo(DT, k.m, []);
+    v.eventos.push(...c.drenarEventos());
+    if (!c.noAr()) {
+      if (k.pedra(c.pos)) v.pedras.add(k.pedra(c.pos));
+      v.molhou ||= k.naAgua(c.pos) && k.entre(c.pos);
+    }
+  }
+  return v;
+};
 
 describe('PT1: a travessia de pedras', () => {
   it.each(SEMENTES)('semente %i: nos dois sentidos e em todas as fases ela vai de pedra em pedra sem tocar a água', (s) => {
@@ -370,6 +407,224 @@ describe('PT1: a travessia de pedras', () => {
       const v = andar(k, c, 20);
       expect(v.eventos, `caso ${i}`).not.toContain('ponte:sobe');
       expect([...v.pedras].filter((p) => i < 2 || p !== 2), `caso ${i}`).toEqual([]);
+    }
+  });
+
+  /** Os traços da medida: por fase, desvio (u) e ângulo (graus), com lado, sentido e pressa do dedo sorteados. */
+  const RUIDO_U = 0.25;
+  const sorteio = (i: number, fora: number, graus: number): { r: Rng; fora: number; graus: number; volta: boolean; dedo: number } => {
+    const r = new Rng(Math.round(fora * 10) + graus * 100 + i), lado = r.next() < 0.5 ? -1 : 1, volta = r.next() < 0.5, dedo = r.next() < 0.5 ? 6 : 20;
+    return { r, fora: fora * lado, graus: graus * (r.next() < 0.5 ? -1 : 1), volta, dedo };
+  };
+
+  it.each(SEMENTES)('semente %i: o traço de dedo, torto e até 2 u para o lado, a leva pelas pedras com as patas secas', (s) => {
+    const n = travessias(s).length, falhas: string[] = [];
+    let certos = 0, todos = 0, certosPerto = 0, todosPerto = 0;
+    for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 2))) for (const fora of [0, 0.5, 1, 1.5, 2]) for (const graus of [0, 25, 45]) {
+      const fase = FASES[(todos + i) % FASES.length];
+      const q = sorteio(i, fora, graus), k = cena(s, i, fase.porte), pts = deDedo(k, q.volta, q.fora, q.graus, RUIDO_U, q.r);
+      if (!pts) continue;
+      const c = criatura(fase, pts[0]), v = seguirDedo(k, c, pts, q.dedo);
+      const certo = v.pedras.size === k.t.pedras.length && !v.molhou && !c.emRota() && distance(c.pos, pts[pts.length - 1]) < 1.5 * PX;
+      todos++;
+      certos += +certo;
+      if (fora <= 1 && graus === 0) { todosPerto++; certosPerto += +certo; }
+      if (!certo) falhas.push(`${i} ${fase.nome} ${q.fora} u ${q.graus}°: pedras ${v.pedras.size}/${k.t.pedras.length} molhou ${v.molhou}`);
+    }
+    expect(todos).toBeGreaterThan(20);
+    // Sem a atração, só o traço reto em cima da linha passava: perto de 1 em cada 7. O que falha é quase só o de 45° em rio largo, que entra na água longe das pedras.
+    expect(certos / todos, falhas.join('\n')).toBeGreaterThanOrEqual(0.75);
+    expect(certosPerto, falhas.join('\n')).toBe(todosPerto);
+  }, 120_000);
+
+  it.each(SEMENTES)('semente %i: a rota atraída não dá volta grande nem laço, e o traço que cresce não muda o que ela já andou', (s) => {
+    for (const fora of [0, 0.5, 1, 1.5, 2]) for (const graus of [0, 25, 45]) {
+      const q = sorteio(0, fora, graus), k = cena(s, 0), pts = deDedo(k, q.volta, q.fora, q.graus, RUIDO_U, q.r);
+      if (!pts) continue;
+      const linhas = colisoresDe(k.m).travessias.filter((t) => t.ponte), inteira = atrair(pts, linhas, k.naAgua, () => true, { vai: 0, cortes: [], emCima: false }, PX);
+      expect(comprimento(inteira.rota)).toBeLessThan(comprimento(pts) + 2 * ATRAI_PONTA_M * PX);
+      // Ao longo do rumo do traço ela só avança, fora o recuo curto na margem.
+      const u = normalized(sub(pts[pts.length - 1], pts[0]));
+      let frente = -Infinity, recuo = 0;
+      for (const p of inteira.rota) { frente = Math.max(frente, dot(p, u)); recuo = Math.max(recuo, frente - dot(p, u)); }
+      expect(recuo / PX, `${fora} u ${graus}°`).toBeLessThan(3);
+      let cortes: number[] = [], antes: Vec2[] | null = null;
+      for (let m = 2; m <= pts.length; m++) {
+        const vai = antes ? comprimento(antes) * 0.6 : 0, r = atrair(pts.slice(0, m), linhas, k.naAgua, () => true, { vai, cortes, emCima: false }, PX);
+        // Depois da outra margem, a volta ao traço ainda se ajusta ao dedo.
+        const saida = k.em(...k.t.margens[q.volta ? 0 : 1]);
+        if (antes && cortes.length) for (let x = 0; x <= vai && distance(pontoEm(antes, x)!, saida) > PX / 2; x += PX / 2) expect(distance(pontoEm(antes, x)!, pontoEm(r.rota, x)!), `${m} pontos, ${x / PX} u`).toBeLessThan(1);
+        antes = cortes.length || r.cortes.length ? r.rota : null;
+        cortes = r.cortes;
+      }
+    }
+  });
+
+  it.each(SEMENTES)('semente %i: o traço longe, ao longo do rio, que volta à mesma margem ou que acaba na água fica como está', (s) => {
+    const k = cena(s, 0), linhas = colisoresDe(k.m).travessias.filter((t) => t.ponte), [a, b] = k.t.margens, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+    /** `q` ao longo da travessia desde a margem, `e` para o lado (u). */
+    const em = (q: number, e: number): Vec2 => k.em(a[0] + ux * q - uz * e, a[1] + uz * q + ux * e);
+    const linha = (...ps: [number, number][]): Vec2[] => ps.flatMap(([q, e], i) => i === 0 ? [em(q, e)] : Array.from({ length: 20 }, (_, j) => em(ps[i - 1][0] + ((q - ps[i - 1][0]) * (j + 1)) / 20, ps[i - 1][1] + ((e - ps[i - 1][1]) * (j + 1)) / 20)));
+    const casos: Record<string, Vec2[]> = {
+      longe: linha([-1.5, 6], [l + 1.5, 6]),
+      'pela margem': linha([-1.5, -6], [-1.5, 6]),
+      'ao longo do rio': linha([-1.5, 6], [l / 2, 5], [l / 2, -5]),
+      'volta à mesma margem': linha([-1.5, 1], [l / 2, 0.8], [-1.5, -1]),
+      'acaba na água': linha([-1.5, 1], [l * 0.6, 1]),
+    };
+    for (const [nome, pts] of Object.entries(casos)) expect(atrair(pts, linhas, k.naAgua, () => true, { vai: 0, cortes: [], emCima: false }, PX).rota, nome).toBe(pts);
+  });
+
+  it('o tronco-ponte puxa igual: o traço que cruza a água ao lado dele a leva por cima; o de longe, a nado', () => {
+    for (const [fora, sobe] of [[0.3, true], [1, true], [1.8, true], [4.5, false]] as const) for (const lado of [-1, 1]) {
+      const m = MundoPlano.criar({ celula_px: PX, celulas: Array.from({ length: 16 }, () => ','.repeat(24)) }, terrenosJson as unknown as Terrenos);
+      const tronco = { tipo: 'tronco' as const, a: v2(8 * PX, 8 * PX), b: v2(14 * PX, 8 * PX), raio: 0.15 * PX, altura: 0.3, ponte: true };
+      m.agua = { lamina: (p) => (p.x > 9 * PX && p.x < 13 * PX ? 1 : null), profNado: () => 0.4 };
+      colisoresDe(m).definir('flora', [tronco]);
+      const z = (8 + fora * lado) * PX, pts = Array.from({ length: 41 }, (_, i) => v2((6 + i * 0.25) * PX, z + Math.sin(i) * 0.1 * PX)), c = criatura(FASES[2], pts[0]);
+      c.tracar(pts, m, true, []);
+      c.finalizarRota([]);
+      const eventos: string[] = [];
+      for (let t = 0; t < 15 && (c.emRota() || c.noAr()); t += DT) { c.passo(DT, m, []); eventos.push(...c.drenarEventos()); }
+      expect(eventos.includes('ponte:sobe'), `${fora * lado} u`).toBe(sobe);
+      expect(distance(c.pos, pts[40]) / PX).toBeLessThan(1);
+    }
+  });
+
+  it.each(SEMENTES)('semente %i: o traço lento que entra longe e chega às pedras não a prende na água nem a faz voltar', (s) => {
+    for (const longe of [3.6, 5.5]) for (const para of [true, false]) {
+      const k = cena(s, 0), [a, b] = k.t.margens, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+      const n = 48, pts = Array.from({ length: n + 1 }, (_, i) => { const u = i / n, q = -1.5 + (l + 3) * u, e = longe * Math.max(0, 1 - u * 1.6); return k.em(a[0] + ux * q - uz * e, a[1] + uz * q + ux * e); });
+      const c = criatura(FASES[2], pts[0]), ate = para ? Math.round(n * 0.6) : n, passo = distance(pts[0], pts[n]) / PX / n, rumo = normalized(sub(pts[n], pts[0]));
+      let frente = -Infinity, recuo = 0, parada = 0;
+      for (let t = 0, m = 0; t < 14; t += DT) {
+        const novo = Math.min(ate + 1, 2 + Math.floor((t * 4) / passo));
+        if (novo > m) { c.tracar(pts.slice(0, (m = novo)), k.m, t === 0, []); if (m === n + 1) { c.dedoNoTraco = false; c.finalizarRota([]); } }
+        const antes = { ...c.pos };
+        c.passo(DT, k.m, []);
+        frente = Math.max(frente, dot(c.pos, rumo));
+        recuo = Math.max(recuo, frente - dot(c.pos, rumo));
+        if (c.emRota() && !c.noAr() && k.naAgua(c.pos) && k.entre(c.pos) && distance(antes, c.pos) < 0.01) parada += DT;
+      }
+      expect(parada, `${longe} u, para ${para}`).toBeLessThan(0.3);
+      expect(recuo / PX, `${longe} u, para ${para}`).toBeLessThan(2);
+    }
+  });
+
+  it('se o desvio até as pedras dá num barranco que a fase não desce, ela segue o traço em vez de travar', () => {
+    const q = sorteio(0, 1, 45), k = cena(99, 0, FASES[0].porte), pts = deDedo(k, q.volta, q.fora, q.graus, RUIDO_U, q.r)!, c = criatura(FASES[0], pts[0]);
+    seguirDedo(k, c, pts, q.dedo);
+    expect(c._semAtracao).toBe(true);
+    expect(c.emRota()).toBe(false);
+    expect(distance(c.pos, pts[pts.length - 1])).toBeLessThan(PX);
+  });
+
+  it('o tronco-ponte em diagonal sobre o rio puxa o traço que cruza reto, e ela entra e sai dele em terra', () => {
+    for (const graus of [-50, -40, 0, 40, 50]) for (const fora of [-0.8, 0.8]) for (const dedo of [2, 1000]) {
+      const m = MundoPlano.criar({ celula_px: PX, celulas: Array.from({ length: 24 }, () => ','.repeat(24)) }, terrenosJson as unknown as Terrenos);
+      const naAgua = (p: Vec2): boolean => p.x > 10 * PX && p.x < 13 * PX, g = (graus * Math.PI) / 180, meio = 1.5 / Math.cos(g) + 0.8;
+      const ponta = (e: number): Vec2 => v2((11.5 + e * meio * Math.cos(g)) * PX, (12 + e * meio * Math.sin(g)) * PX);
+      const tronco = { tipo: 'tronco' as const, a: ponta(-1), b: ponta(1), raio: 0.15 * PX, altura: 0.3, ponte: true };
+      m.agua = { lamina: (p) => (naAgua(p) ? 1 : null), profNado: () => 0.4 };
+      colisoresDe(m).definir('flora', [tronco]);
+      const pts = Array.from({ length: 41 }, (_, i) => v2((6.5 + i * 0.25) * PX, (12 + fora) * PX)), c = criatura(FASES[0], pts[0]);
+      let nadou = 0, n = 0;
+      const eventos: string[] = [];
+      for (let t = 0; t < 30 && (n < pts.length || c.emRota() || c.noAr()); t += DT) {
+        const ate = Math.min(pts.length, 2 + Math.floor((t * dedo) / 0.25));
+        if (ate > n) c.tracar(pts.slice(0, ate), m, n === 0, []);
+        if (ate > n && ate === pts.length) { c.dedoNoTraco = false; c.finalizarRota([]); }
+        n = ate;
+        c.passo(DT, m, []);
+        eventos.push(...c.drenarEventos());
+        if (!c.noAr() && naAgua(c.pos) && distanciaAoEixo(c.pos, tronco) > 0.4 * PX) nadou += DT;
+      }
+      expect(eventos, `${graus}° ${fora} u`).toContain('ponte:sobe');
+      expect(nadou, `${graus}° ${fora} u`).toBeLessThan(0.1);
+      expect(distance(c.pos, pts[40]) / PX).toBeLessThan(1);
+    }
+  });
+
+  it('os limites da atração: espera de longe, encaixe de perto, folga depois de encaixada, e nada se ela já nada ou não passa', () => {
+    const t = { tipo: 'travessia' as const, a: v2(10 * PX, 12 * PX), b: v2(14 * PX, 12 * PX), passos: [v2(11.3 * PX, 12 * PX), v2(12.7 * PX, 12 * PX)], raio: 0.5 * PX, altura: 1, ponte: true };
+    const naAgua = (p: Vec2): boolean => p.x > 10.2 * PX && p.x < 13.8 * PX, livre = { vai: 0, cortes: [], emCima: false };
+    const traco = (fora: number, ate = 40): Vec2[] => Array.from({ length: ate + 1 }, (_, i) => v2((7 + i * 0.25) * PX, (12 + fora) * PX));
+    const puxa = (fora: number, a: Parameters<typeof atrair>[4], passa = true): boolean => atrair(traco(fora), [t], naAgua, () => passa, a, PX).cortes.length > 0;
+    expect(puxa(2, livre)).toBe(true);
+    expect(puxa(3, livre)).toBe(false);
+    expect(puxa(3, { ...livre, cortes: [2 * PX] })).toBe(true);
+    expect(puxa(3, { ...livre, emCima: true })).toBe(true);
+    expect(puxa(1, livre, false)).toBe(false);
+    // A água começa a 3,2 u do começo do traço.
+    expect(puxa(1, { ...livre, vai: 3.4 * PX })).toBe(true);
+    expect(puxa(1, { ...livre, vai: 5 * PX })).toBe(false);
+    expect(atrair(traco(3, 20), [t], naAgua, () => true, livre, PX).espera).not.toBeNull();
+    expect(atrair(traco(4.5, 20), [t], naAgua, () => true, livre, PX).espera).toBeNull();
+  });
+
+  it('a espera do dedo é em terra: já na água, ela segue', () => {
+    const k = cena(42, 0), pts = traco(k, false).map((p) => v2(p.x, p.y)), i = pts.findIndex((p) => k.naAgua(p)), c = criatura(FASES[2], pts[i]);
+    for (const [de, anda] of [[pts[i + 1], true], [pts[0], false]] as const) {
+      c.pos = { ...de };
+      c.puloAuto = false;
+      c.tracar([de, ...pts.slice(i + 2, i + 12)], k.m, true, []);
+      c._atraiEspera = 0;
+      for (let t = 0; t < 0.5; t += DT) c.passo(DT, k.m, []);
+      expect(distance(c.pos, de) > 1).toBe(anda);
+    }
+  });
+
+  it('o tronco-ponte quase paralelo à margem não puxa quem só molha a pata na beira', () => {
+    for (const fora of [0.8, 1.4, 2]) {
+      const m = MundoPlano.criar({ celula_px: PX, celulas: Array.from({ length: 20 }, () => ','.repeat(24)) }, terrenosJson as unknown as Terrenos);
+      // A água é a metade de baixo; o tronco sai da margem quase ao longo dela e chega à outra.
+      m.agua = { lamina: (p) => (p.y > 8 * PX && p.y < 11 * PX ? 1 : null), profNado: () => 0.4 };
+      colisoresDe(m).definir('flora', [{ tipo: 'tronco' as const, a: v2(6 * PX, 7.5 * PX), b: v2(16 * PX, 11.5 * PX), raio: 0.15 * PX, altura: 0.3, ponte: true }]);
+      const pts = Array.from({ length: 41 }, (_, i) => v2((6 + i * 0.2 + fora) * PX, (7.6 + 0.6 * Math.sin((Math.PI * i) / 40)) * PX)), c = criatura(FASES[2], pts[0]);
+      c.tracar(pts, m, true, []);
+      expect(c.rota.every((p) => pts.some((q) => distance(p, q) < 0.6 * PX)), `${fora} u`).toBe(true);
+    }
+  });
+
+  it('a ida sozinha com o dedo parado no fim do traço já andado não trava na margem', () => {
+    for (const s of SEMENTES) {
+      const k = cena(s, 0), [a, b] = k.t.margens, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+      const em = (q: number, e: number): Vec2 => k.em(a[0] + ux * q - uz * e, a[1] + uz * q + ux * e), pts = Array.from({ length: 9 }, (_, i) => em(-3.5 + i * 0.25, 0.5)), c = criatura(FASES[2], pts[0]);
+      for (let t = 0; t < 5; t += DT) { c.tracar(pts, k.m, t === 0, []); c.passo(DT, k.m, []); }
+      expect(c.tracoFeito()).toBeTruthy();
+      c.comandar({ acao: 'mover', pontos: [em(l / 2, 1)] }, k.m, []);
+      let t = 0;
+      for (; t < 8 && (c.emRota() || c.noAr()); t += DT) { c.tracar(pts, k.m, false, []); c.passo(DT, k.m, []); }
+      expect(t, `semente ${s}`).toBeLessThan(6);
+    }
+  });
+
+  it('com o dedo parado no meio da água, ela espera em terra; o dedo que segue a leva pelas pedras, e o que solta ali a leva a nado', () => {
+    for (const segue of [true, false]) {
+      const k = cena(42, 0), q = sorteio(0, 1, 0), pts = deDedo(k, false, 1, 0, 0.1, q.r)!, c = criatura(FASES[2], pts[0]), meio = Math.round(pts.length * 0.4);
+      c.tracar(pts.slice(0, meio), k.m, true, []);
+      c.dedoNoTraco = true;
+      expect(k.naAgua(pts[meio - 1])).toBe(true);
+      for (let t = 0; t < 4; t += DT) c.passo(DT, k.m, []);
+      expect(k.naAgua(c.pos)).toBe(false);
+      expect(c.emRota()).toBe(true);
+      if (segue) c.tracar(pts, k.m, false, []);
+      c.dedoNoTraco = false;
+      c.finalizarRota([]);
+      const v = andar(k, c);
+      expect(v.pedras.size).toBe(segue ? k.t.pedras.length : 0);
+      expect(v.molhou).toBe(!segue);
+    }
+  });
+
+  it('a sede de um pulo não a tira das pedras: só a sede zerada leva a nado', () => {
+    const nec = new Necessidades(necessidadesJson as unknown as ConstructorParameters<typeof Necessidades>[0], 1);
+    for (const [sede, pelas] of [[0.02, true], [0, false]] as const) {
+      nec.sede = sede;
+      const k = cena(42, 0), q = sorteio(0, 1, 0), pts = deDedo(k, false, 1, 0, 0.1, q.r)!, c = criatura(FASES[2], pts[0]);
+      c.bloqueio.pular = nec.bloqueios().pular;
+      expect(seguirDedo(k, c, pts, 20).pedras.size).toBe(pelas ? k.t.pedras.length : 0);
     }
   });
 

@@ -53,3 +53,76 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
   await expect.poll(() => janelas.some((d) => d?.prefetch === true && d.prefetchMs?.worker > 0), { message: 'a janela da montanha vem do Worker', timeout: 180_000 }).toBe(true);
   expect(erros).toEqual([]);
 });
+
+// PT1: o dedo de verdade não acerta as pedras: o traço passa a 1 u delas, tremendo, e ela atravessa aos pulos assim mesmo.
+test('TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulando nelas', async ({ page }) => {
+  test.setTimeout(600_000);
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));
+  await semDesenho(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(() => {
+    localStorage.setItem('galapago-camera-auto', '0');
+    localStorage.setItem('galapago-sobrevivencia', '0');
+  });
+  await page.goto('/?semente=42&debug=1&montanha=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
+  await expect(page.locator('#loading')).toHaveClass(/off/);
+  const botao = page.locator('#testePeMontanha');
+  for (let i = 0; i < 20 && !/TRAVESSIA/.test(await botao.textContent()); i++) {
+    await page.evaluate(() => document.getElementById('testePeMontanha').click());
+    await expect(botao).not.toContainText('LEVANDO', { timeout: 60_000 });
+  }
+  await expect(botao).toContainText('TRAVESSIA');
+  // As travessias da janela chegam ao corpo com os colisores do chunk; a mais perto dela é a do teleporte.
+  await expect.poll(() => page.evaluate(() => {
+    const c = window.__GALAPAGO__.corpo, d = (p) => Math.hypot(p.x - c.pos.x, p.y - c.pos.y);
+    const t = (c._religado?.col?.travessias ?? []).filter((k) => k.ponte).sort((p, q) => Math.min(d(p.a), d(p.b)) - Math.min(d(q.a), d(q.b)))[0];
+    if (!t || Math.min(d(t.a), d(t.b)) > 8 * 32) return false;
+    c._autoEspera = 1e9;
+    c.autonomia = 'parado';
+    const [a, b] = d(t.a) < d(t.b) ? [t.a, t.b] : [t.b, t.a], l = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
+    const em = (q, e) => ({ x: a.x + ux * q - uy * e, y: a.y + uy * q + ux * e });
+    // Lugar no mundo: a janela pode trocar no meio.
+    const o = window.__GALAPAGO__.janela.origem, mundo = (p) => ({ x: o[0] + p.x / 32, z: o[1] + p.y / 32 });
+    window.__pt1 = { n: t.passos.length, passos: t.passos.map(mundo), alvos: [em(-24, 32), em(l / 2, 32), em(l + 48, 32)].map(mundo), pisou: [], raio: t.raio / 32 };
+    const passo = c.passo.bind(c);
+    c.passo = (...x) => {
+      const r = passo(...x), p = mundoDe();
+      if (!c.noAr()) window.__pt1.passos.forEach((k, i) => { if (Math.hypot(k.x - p.x, k.z - p.z) <= window.__pt1.raio && !window.__pt1.pisou.includes(i)) window.__pt1.pisou.push(i); });
+      return r;
+    };
+    const mundoDe = () => { const w = window.__GALAPAGO__.janela.origem; return { x: w[0] + c.pos.x / 32, z: w[1] + c.pos.y / 32 }; };
+    return true;
+  }), { message: 'a travessia do teleporte está no corpo', timeout: 120_000 }).toBe(true);
+
+  const cdp = await page.context().newCDPSession(page);
+  const toque = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ ...p, id: 1 }] : [] });
+  // O dedo vai para onde, na tela, fica o próximo alvo a partir da ponta do traço, com o tremor de quem não mira.
+  const rumo = (i) => page.evaluate((k) => {
+    const g = window.__GALAPAGO__, c = g.corpo, o = g.janela.origem, alvo = window.__pt1.alvos[k];
+    const p = c.traco[c.traco.length - 1] ?? c.pos, de = { x: o[0] + p.x / 32, z: o[1] + p.y / 32 }, falta = Math.hypot(alvo.x - de.x, alvo.z - de.z);
+    const y = g.lobo?.position?.y ?? 0, tela = (x, z) => {
+      const v = g.rig.camera.position.clone().set(x - o[0], y, z - o[1]).project(g.rig.camera);
+      return [v.x * innerWidth / 2, -v.y * innerHeight / 2];
+    };
+    const [ax, ay] = tela(de.x, de.z), [bx, by] = tela(de.x + (alvo.x - de.x) / falta, de.z + (alvo.z - de.z) / falta), l = Math.hypot(bx - ax, by - ay);
+    return { falta, x: (bx - ax) / l, y: (by - ay) / l };
+  }, i);
+  const dedo = { x: 180, y: 520 };
+  await toque('touchStart', dedo);
+  let alvo = 0;
+  for (let k = 0; k < 400 && alvo < 3; k++) {
+    const r = await rumo(alvo);
+    if (r.falta < 0.5) { alvo++; continue; }
+    const passo = Math.min(8, 4 + r.falta * 4), treme = Math.sin(k * 2.1) * 2;
+    dedo.x += r.x * passo - r.y * treme;
+    dedo.y += r.y * passo + r.x * treme;
+    await toque('touchMove', dedo);
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(ok)));
+  }
+  expect(alvo, 'o dedo chegou à outra margem').toBe(3);
+  await toque('touchEnd');
+  await expect.poll(() => page.evaluate(() => window.__pt1.pisou.length === window.__pt1.n && !window.__GALAPAGO__.corpo.emRota()), { message: 'pisou em todas as pedras e chegou', timeout: 180_000 }).toBe(true);
+  expect(erros).toEqual([]);
+});

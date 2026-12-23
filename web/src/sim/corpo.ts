@@ -73,6 +73,7 @@ import {
   saidaDoColisor,
   tNoEixo,
 } from './contato';
+import { ESPERA_M, atrair } from './atracao_travessia';
 import { ALCANCE_SAIDA, acharSaida } from './saida_rota';
 import { BEIRA_MOLHADA_M, ENTRADA_M, PARTIDA_M, type Rumo, aoLongo, apoio, apoios, eMargem, pedraEm, pisa, pontoNaAgua, pousoNoApoio, rumoNaTravessia } from './travessia';
 
@@ -385,6 +386,11 @@ export class Corpo {
   _rotaDoTraco = false;
   /** O dedo ainda desenha o traço de agora (`tracar`)? Quem lê a tela diz quando ele sai. */
   dedoNoTraco = false;
+  /** PT1: os encaixes da rota de agora nas travessias, e onde (arco) ela espera o dedo que ainda atravessa a água (`atrair`). */
+  _atraiCortes: number[] = [];
+  _atraiEspera: number | null = null;
+  /** PT1: o desvio até a linha a barrou: o resto deste traço segue como o dedo o fez. */
+  _semAtracao = false;
   /** A rota de agora é a ida sozinha com o dedo ainda no fim do traço feito: a chegada dela não mexe em `_tracoFeito`. */
   _idaComDedo = false;
   /** A próxima rota aceita começa do zero: o primeiro pedaço do desenho pode ser curto demais para virar rota. */
@@ -915,7 +921,8 @@ export class Corpo {
    */
   tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: Alvo[] = []): string {
     const r = this._adotarTraco(pontos, mundo, inicio, alvos);
-    this.dedoNoTraco = true;
+    // Na ida sozinha, o dedo que ficou no fim do traço já andado não a segura na margem.
+    if (r !== TRACO_JA_ANDADO) this.dedoNoTraco = true;
     if (r.startsWith('ok: rota')) this._rotaDoTraco = true;
     return r;
   }
@@ -952,10 +959,29 @@ export class Corpo {
       const base = { ...this.pos };
       if (distance(base, nova[0]) > (this.rotaCfg.chegada_px ?? 12)) nova = [base, ...nova];
     }
-    this._guardarRota(nova, this._recomeco !== '');
+    const recomeca = this._recomeco !== '';
+    nova = this._atrair(nova, mundo, recomeca);
+    this._guardarRota(nova, recomeca);
     this._recomeco = '';
     this._montarMarcas(alvos);
     return `ok: rota de ${Math.trunc(this.totalRota)} px`;
+  }
+
+  /** PT1: a rota que atravessa a água perto de uma travessia ou de um tronco-ponte passa por ele (`atrair`). */
+  _atrair(rota: Vec2[], mundo: Mundo, recomeca: boolean): Vec2[] {
+    const col = colisoresDe(mundo), pedras = this._podeSaltar() ? col.travessias : [];
+    const linhas = [...pedras, ...col.lista()].filter((k) => k.ponte && (k.tipo === 'tronco' || k.tipo === 'travessia'));
+    const agua = mundo.agua;
+    if (recomeca) this._semAtracao = false;
+    if (!linhas.length || !agua || this._semAtracao) {
+      this._atraiCortes = [];
+      this._atraiEspera = null;
+      return rota;
+    }
+    const r = atrair(rota, linhas, (p) => agua.lamina(p) !== null, (p, q) => distance(mundo.limitarSegmento(p, q, SUPERFICIE), q) < 0.01, { vai: recomeca ? 0 : this.rotaT, cortes: recomeca ? [] : this._atraiCortes, emCima: this._naPonte !== null }, mundo.celulaPx);
+    this._atraiCortes = r.cortes;
+    this._atraiEspera = r.espera;
+    return r.rota;
   }
 
   /** O traço de agora acabou (chegou ou foi desfeito): o dedo que ficou na tela não o recomeça. */
@@ -2316,6 +2342,16 @@ export class Corpo {
     if (this.rota.length === 0 || this.totalRota <= 0.001) return this._terminarRota(alvos);
     if (this._naPonte?.passos || this._entrarTravessia(mundo)) return this._avancarTravessia(dt, mundo, alvos);
     const base = { ...this.pos };
+    // PT1: barrada antes de chegar às pedras (o barranco, a pedra), ela larga o desvio e segue o traço
+    if (this._atraiCortes.length && !this._naPonte && !this.noAr() && ((this._barrado && !this._deslizeC) || this._saida?.length === 0)) {
+      this._semAtracao = true;
+      this._largarSaida();
+      this._guardarRota(this._atrair(this._pontosDeRota(this.traco, mundo), mundo, false), false);
+      this.rotaT = this._projetar(base).s;
+      this._montarMarcas(alvos);
+    }
+    // PT1: o dedo ainda no meio da água perto das pedras: na beira, ela espera para que lado ele vai
+    if (this.dedoNoTraco && this._atraiEspera !== null && !this.noAr() && !this._naPonte && this.rotaT >= this._atraiEspera - ESPERA_M * mundo.celulaPx && mundo.agua?.lamina(base) === null) return base;
     // RAMPA DE ACELERAÇÃO: o começo da caminhada NOVA é mais lento
     this._rampaT = Math.min(this._rampaT + dt, this._rampaS());
     const fatorRampa = this._fatorRampa();
