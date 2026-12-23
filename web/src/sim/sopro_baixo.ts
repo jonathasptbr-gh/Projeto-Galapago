@@ -16,8 +16,8 @@
  * cima do balanço; e o `uSopro` tem UMA vaga — o pulo novo trocava o sopro e
  * a planta voltava de uma vez (o B50e só resolveu isso nas árvores).
  *
- * **Agora: onda e mola.** A onda corre pelo chão a `SOPRO_VELOCIDADE` a
- * partir da linha; quando chega a um ponto (`chegada = r / v`) a planta dali
+ * **Agora: onda e mola.** A onda corre pelo chão (`frenteDoSopro`) a
+ * partir da linha; quando chega a um ponto (`chegadaDoSopro`) a planta dali
  * faz a curva `curvaBaixa(tau)`, com `tau = idade − chegada`:
  *
  * - **dobra** em meia onda (`½ − ½·cos`) até o máximo em `BAIXA_PICO`
@@ -48,8 +48,8 @@
  * teste de uniforme (`break`).
  */
 import {
-  SOPRO_ALCANCE, SOPRO_PONTA, SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, SOPRO_VIDA, alturaDoSopro, foraDaLinha,
-  glslAlturaDoSopro, mesmoSopro,
+  SOPRO_ARRANQUE, SOPRO_FIM, SOPRO_FREIO, SOPRO_PONTA, SOPRO_PONTA_TETO, SOPRO_VIDA, alturaDoSopro, chegadaDoSopro,
+  foraDaLinha, glslAlturaDoSopro, mesmoSopro, restoDoSopro,
 } from './sopro';
 import { smoothstep } from './rng';
 
@@ -70,10 +70,10 @@ export const BAIXA_APAGA: readonly [number, number] = [1.4, 1.9];
 /** O teto macio: linear até esta fração do teto, depois encosta nele. */
 export const BAIXA_TETO_LINEAR = 0.75;
 /**
- * A vida (s) de um sopro nas plantas baixas: a chegada mais longe (o alcance
- * e o apagar da chegada, ~1,7 s) + a curva inteira (`BAIXA_APAGA[1]`).
+ * A vida (s) de um sopro nas plantas baixas: a chegada mais longe
+ * (`SOPRO_VIDA`) + a curva inteira (`BAIXA_APAGA[1]`).
  */
-export const SOPRO_VIDA_BAIXA = Math.min(SOPRO_ALCANCE / SOPRO_VELOCIDADE, SOPRO_VIDA) + BAIXA_APAGA[1];
+export const SOPRO_VIDA_BAIXA = SOPRO_VIDA + BAIXA_APAGA[1];
 
 const W0 = (2 * Math.PI) / BAIXA_PERIODO;
 const MA = BAIXA_AMORTECE * W0;
@@ -110,10 +110,9 @@ export function soproBaixoEm(d: ArrayLike<number>, x: number, z: number): { x: n
     if (!(forca > 0)) break;
     const { dx, dz, r } = foraDaLinha(d, o, x, z);
     if (r > alcance || r < 1e-3) continue;
-    const chegada = r / SOPRO_VELOCIDADE;
-    const c = curvaBaixa(idade - chegada);
+    const c = curvaBaixa(idade - chegadaDoSopro(r));
     if (c === 0) continue;
-    const k = forca * c * (1 - smoothstep(0.35 * SOPRO_VIDA, SOPRO_VIDA, chegada)) * (1 - smoothstep(0.55 * alcance, alcance, r));
+    const k = forca * c * restoDoSopro(r) * (1 - smoothstep(0.55 * alcance, alcance, r));
     sx += (dx / r) * k;
     sz += (dz / r) * k;
   }
@@ -232,6 +231,7 @@ export class SoprosBaixos {
 }
 
 const f4 = (n: number): string => n.toFixed(4);
+const f6 = (n: number): string => n.toFixed(6);
 
 /**
  * O mesmo em GLSL: `curvaBaixa(t)`, `soproBaixo(p)` (a soma dos sopros do
@@ -243,8 +243,8 @@ export const GLSL_SOPRO_BAIXO = `uniform vec4 uSoproBaixo[${2 * SOPROS_BAIXOS}];
 float curvaBaixa(float t) {
   if (t <= 0.0 || t >= ${f4(BAIXA_APAGA[1])}) return 0.0;
   if (t < ${f4(BAIXA_PICO)}) return 0.5 - 0.5 * cos(${f4(Math.PI / BAIXA_PICO)} * t);
-  float u = ${f4(MTPK - BAIXA_PICO)} + t;
-  return exp(-${f4(MA)} * u) * sin(${f4(MWD)} * u) * ${f4(1 / MNORMA)}
+  float u = ${f6(MTPK - BAIXA_PICO)} + t;
+  return exp(-${f6(MA)} * u) * sin(${f6(MWD)} * u) * ${f6(1 / MNORMA)}
     * (1.0 - smoothstep(${f4(BAIXA_APAGA[0])}, ${f4(BAIXA_APAGA[1])}, t));
 }
 vec2 soproBaixoDe(vec4 a, vec4 b, vec2 p) {
@@ -253,10 +253,10 @@ vec2 soproBaixoDe(vec4 a, vec4 b, vec2 p) {
   vec2 sd = p - (a.xy + sab * st);
   float sr = length(sd);
   if (sr > b.z || sr < 1e-3) return vec2(0.0);
-  float chegada = sr * ${f4(1 / SOPRO_VELOCIDADE)};
-  float c = curvaBaixa(b.x - chegada);
+  // chegadaDoSopro e restoDoSopro (sim/sopro).
+  float c = curvaBaixa(b.x - ${f6(SOPRO_FREIO / SOPRO_ARRANQUE)} * (exp(sr * ${f6(1 / SOPRO_FREIO)}) - 1.0));
   if (c == 0.0) return vec2(0.0);
-  return sd * (b.y * c * (1.0 - smoothstep(${f4(0.35 * SOPRO_VIDA)}, ${f4(SOPRO_VIDA)}, chegada))
+  return sd * (b.y * c * (1.0 - smoothstep(${f4(0.35 * SOPRO_FIM)}, ${f4(SOPRO_FIM)}, sr))
     * (1.0 - smoothstep(0.55 * b.z, b.z, sr)) / sr);
 }
 vec2 soproBaixo(vec2 p) {
