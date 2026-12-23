@@ -376,6 +376,8 @@ export class Corpo {
   _tracoFeito: { n: number; fim: Vec2 } | null = null;
   /** O caminho de agora veio do dedo (`tracar`)? O que ela faz sozinha, ou um botão manda, vem de `mover`. */
   _rotaDoTraco = false;
+  /** A rota de agora é a ida sozinha com o dedo ainda no fim do traço feito: a chegada dela não mexe em `_tracoFeito`. */
+  _idaComDedo = false;
   /** A próxima rota aceita começa do zero: o primeiro pedaço do desenho pode ser curto demais para virar rota. */
   _recomeco: '' | 'traco' | 'pedaco' = '';
   marcas: Marca[] = []; // {tipo, ponto, chave, dir, ...} a acender (batidas)
@@ -865,7 +867,11 @@ export class Corpo {
   _cmdMover(cmd: Comando, mundo: Mundo, alvos: Alvo[]): string {
     const pts = [{ ...this.pos }, ...(cmd.pontos ?? [])];
     if (pts.length < 2) return 'recusado: caminho vazio';
+    // O dedo parado no fim do traço já andado não recomeça o traço no meio da ida.
+    const feito = this._tracoFeito;
     const r = this._adotarTraco(pts, mundo, true, alvos);
+    this._tracoFeito = feito;
+    this._idaComDedo = feito !== null;
     if (r.startsWith('ok: rota')) this._rotaDoTraco = false;
     return r;
   }
@@ -887,6 +893,7 @@ export class Corpo {
     if (inicio) {
       this._tracoCorte = null;
       this._tracoFeito = null;
+      this._idaComDedo = false;
       this._recomeco = 'traco';
       this.tracoT = 0;
     } else if (this._tracoFeito) {
@@ -897,6 +904,7 @@ export class Corpo {
       }
       this._tracoCorte = { n, de: { ...this.pos } };
       this._tracoFeito = null;
+      this._idaComDedo = false;
       this._recomeco = 'pedaco';
       this.tracoT = 0;
     }
@@ -919,6 +927,7 @@ export class Corpo {
 
   /** O traço de agora acabou (chegou ou foi desfeito): o dedo que ficou na tela não o recomeça. */
   _encerrarTraco(): void {
+    if (this._idaComDedo) return;
     if (this.traco.length) this._tracoFeito = { n: this._tracoN, fim: { ...this.traco[this.traco.length - 1] } };
   }
 
@@ -2019,6 +2028,8 @@ export class Corpo {
     if (this.bloqueio.quieta) {
       this.autonomia = 'parado';
       this._inerciaT = 0;
+      // Quem apaga no meio da carga não acorda atirando.
+      if (this._cargaAtiva) this._zerarCarga();
       return;
     }
     // E3b: afinidade baixa — ela hesita um pouco antes de seguir o traço.
@@ -2213,6 +2224,10 @@ export class Corpo {
     this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
     this.olhar = this._olharSuave;
     this._atualizarTracoT(dt, novo);
+    if (this._passouDoFimCoberto(base, novo, mundo)) {
+      this._terminarRota(alvos);
+      this._inerciaT = 0;
+    }
     return novo;
   }
 
@@ -2972,6 +2987,14 @@ export class Corpo {
     if (mirado) this._iniciarFinal(alvos);
     else this._iniciarInercia(dir, v0, freio, fator > 1);
     return this.pos;
+  }
+
+  /** O traço acaba em cima do obstáculo em que ela escorrega, e deste passo em diante ela só se afasta do fim. */
+  _passouDoFimCoberto(base: Vec2, novo: Vec2, mundo: Mundo): boolean {
+    const c = this._deslizeC;
+    if (!c || this.noAr() || this.totalRota - this.rotaT > mundo.celulaPx) return false;
+    const fim = this.rota[this.rota.length - 1];
+    return distanciaAoEixo(fim, c) < this._raioContato(mundo, c, this.limitesContato()) && distance(novo, fim) > distance(base, fim);
   }
 
   /** INÉRCIA (v0.11.1): um "passo extra" fora da rota, desacelerando. */

@@ -137,8 +137,10 @@ export function ladrilhosDeJuncoLidos(): number {
   return pesPorLadrilho.conta.lidos;
 }
 
-/** O pé de junco com água mais perto de `(x, z)` até `raio` u, ou `null`. */
-export function juncoMaisPerto(x: number, z: number, raio: number, semente: number): { x: number; z: number } | null {
+/** O pé de junco com água mais perto de `(x, z)` até `raio` u entre os que `vale` aceita, ou `null`. */
+export function juncoMaisPerto(
+  x: number, z: number, raio: number, semente: number, vale?: (p: { x: number; z: number }) => boolean,
+): { x: number; z: number } | null {
   const L = LADO_LADRILHO_BEIRA;
   const cx = Math.floor(x / L), cz = Math.floor(z / L);
   let melhor: PeJunco | null = null;
@@ -153,7 +155,7 @@ export function juncoMaisPerto(x: number, z: number, raio: number, semente: numb
         if (Math.hypot(dx, dz) > dMin + ALCANCE_MOLHO) continue;
         for (const p of pesPorLadrilho.em(tx, tz, semente)) {
           const d = Math.hypot(p.x - x, p.z - z);
-          if (d <= dMin) {
+          if (d <= dMin && (!vale || vale(p))) {
             dMin = d;
             melhor = p;
           }

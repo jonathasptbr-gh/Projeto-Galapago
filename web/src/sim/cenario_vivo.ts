@@ -609,7 +609,7 @@ export class CenarioVivo {
     // R18c: a presença de cada espécie no clima (uma vez por quadro, suavizada).
     this.presenca.avancar(ESPECIES_CENA, ctx.clima, dt);
     for (const s of this.seres.values()) {
-      // R18c: o clima esconde e deixa sair (o voador some aos poucos; o esquilo sobe para a copa).
+      // R18c: o clima esconde e deixa sair (o voador some aos poucos; o esquilo entra no buraco do tronco).
       const abr = abrigadoNoClima(s.limiar, this.presenca.agora(s.esp), s.abrigo);
       if (abr !== s.abrigo) {
         s.abrigo = abr;

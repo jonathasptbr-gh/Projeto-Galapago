@@ -43,7 +43,7 @@ function cena(semente: number) {
     ...consultasComSelos({
       prof,
       borda: (x, z) => aguaComBordaEm(x, z, semente).borda,
-      junco: (x, z, raio) => juncoMaisPerto(x, z, raio, semente),
+      junco: (x, z, raio, vale) => juncoMaisPerto(x, z, raio, semente, vale),
       lama: (x, z) => (grama(x, z) < 0.44 ? 0.5 : 0),
       altura: (x, z) => alturaVisivel(mapa, x, z),
       leito: (x, z) => alturaDoLeito(mapa, x, z),
@@ -192,7 +192,7 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
     const prof = (x: number): number => (seco && x > 0 ? 0 : 0.3);
     const m: MundoMicro = {
       ...consultasComSelos({
-        ...SEM_MAPA, prof, junco: (x, z, raio) => (Math.hypot(J.x - x, J.z - z) <= raio ? J : null),
+        ...SEM_MAPA, prof, junco: (x, z, raio, vale) => (Math.hypot(J.x - x, J.z - z) <= raio && vale!(J) ? J : null),
       }, () => [SOLTO], () => []), bioma: () => 'planicie',
     };
     const j: JogadorMicro = { x: -6, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };

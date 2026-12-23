@@ -306,7 +306,7 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 
 - **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só no estado tempestade com pouca chuva, no começo dela ou quando neva. Com CLIMA: TEMPESTADE forçado ele não cai. Correr não deixa fogo: é a habilidade da água.
 - **Espalha** pelo calor às vizinhas, até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento. Queima um trecho e para: decisão do operador, a vegetação é verde.
-- **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro.
+- **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro (`Fogo.exposta`). A planta que fica de pé neles guarda o que o fogo deixou dela, e volta com a rebrota.
 - **Chuva e neve caindo:** a tempestade apaga em instantes; a chuva comum, devagar, e o fogo quase não passa adiante (`chuva_apaga`, `chuva_abafa`); a garoa não apaga. A neve caindo só enfraquece as chamas (`neve_enfraquece`). Decisão do operador.
 - **Estação:** o verão e o fim do outono secam; chuva recente desconta.
 - **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela.

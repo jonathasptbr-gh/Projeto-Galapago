@@ -1662,7 +1662,7 @@ function quadroDoPerigo(dt: number): void {
   perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   const l = localDe(corpo.pos);
   const golpe = perigoView.quadro(dt, {
-    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
+    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(), invencivel: corpo.invencivel(),
     // Sem dar pé para ELA (o filhote nada antes), e fundo demais para o carnívoro entrar.
     escondido: profundidadeAguaDela(l.x, l.y) >= Math.max(profNadoDela(), perigoDadosJson.cacadores.saidas.terreno.agua_m),
     // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.
@@ -1698,7 +1698,7 @@ const aguaMicro = consultasComSelos({
   prof: (x, z) => profundidadeAguaEm(x, z),
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
-  junco: (x, z, raio) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente) : null),
+  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, vale) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
@@ -2773,7 +2773,9 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   const semente = mapaJanela.semente;
   const r = encontroRioLago((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
   if (!r) {
-    b.textContent = 'LEVAR AO RIACHO QUE ENCONTRA O LAGO: NENHUM ATÉ 120 M';
+    const agua = (x: number, z: number) => aguaFixaEm(x, z, semente);
+    // A grade da busca é larga: basta o encontro estar perto de um ponto com água.
+    procuraLugar.alem(b, 'LEVAR AO RIACHO QUE ENCONTRA O LAGO', (vistos) => pontoAlem(vistos, (x, z) => !!agua(x, z) && !!encontroRioLago(agua, x, z, 8)));
     return;
   }
   porNoPonto(r.lago[0], r.lago[1]);
@@ -3178,8 +3180,7 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
 }
 
 /**
- * Um quadro do fogo: rastro da corrida rápida (TESTE), raio da tempestade
- * seca, o passo da grade (com a água) e o desenho. Com o jogo pausado só o
+ * Um quadro do fogo: raio da tempestade seca, o passo da grade (com a água) e o desenho. Com o jogo pausado só o
  * desenho anda: as chamas ondulam, nada queima nem rebrota e raio não cai.
  */
 function atualizarFogo(dt: number, pausa: boolean): void {

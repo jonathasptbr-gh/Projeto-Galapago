@@ -44,6 +44,9 @@ const PADRAO: Limiares = {
   desenho_parado_ms: 200,
 };
 
+/** O dedo parado treme até isto (px, de ponta a ponta): menos não é mexer. */
+const TREMOR_PX = 4;
+
 /**
  * SENSIBILIDADE POR DIREÇÃO (2026-11-30, pedido do operador): no retrato sobra
  * pouca tela para arrastar o dedo, e um caminho lateral ou para baixo morre na
@@ -90,6 +93,7 @@ export class Gestos {
   private tDesenho = 0;
   /** Quando o dedo mexeu pela última vez. */
   private tMexeu = 0;
+  private ondeMexeu: Vec2 = { x: 0, y: 0 };
   private pontosAgora: Vec2[] = [];
   private t0 = 0;
   private inicioAgora: Vec2 = { x: 0, y: 0 };
@@ -128,6 +132,7 @@ export class Gestos {
     this.t0 = tMs;
     this.tDesenho = tMs;
     this.tMexeu = tMs;
+    this.ondeMexeu = pos;
     this.desenhoFlag = true;
   }
 
@@ -227,6 +232,8 @@ export class Gestos {
     this.pontosAgora = [pos];
     this.t0 = tMs;
     this.inicioAgora = pos;
+    this.ondeMexeu = pos;
+    this.tMexeu = tMs;
     this.segurandoAgora = false;
     this.segundoToque = this.pendenteT >= 0
       && tMs - this.pendenteT <= this.lim.toque_duplo_janela_ms
@@ -237,6 +244,9 @@ export class Gestos {
   private moverCaminho(pos: Vec2, tMs: number): void {
     if (distance(this.pontosAgora[this.pontosAgora.length - 1], pos) > 1) {
       this.pontosAgora.push(pos);
+    }
+    if (distance(this.ondeMexeu, pos) > TREMOR_PX) {
+      this.ondeMexeu = pos;
       this.tMexeu = tMs;
     }
     if (!this.desenhoFlag && distance(pos, this.inicioAgora) > this.lim.desenho_min_px) {

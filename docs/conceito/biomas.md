@@ -4,7 +4,7 @@ Estado: decidido-não-implementado
 
 Andar para longe do início leva ao frio: mata mista, conífera, tundra e gelo. **O frio vira um lugar aonde se chega andando**, não só uma estação.
 
-**Já existe:** a temperatura de cada lugar ([mundo](../guias/mundo.md)), os modelos das espécies frias, fora do mapa ([flora](../guias/flora.md)), e o ritmo de dia, estação e ano ([clima](../guias/clima.md)). Só o frio da criatura lê o lugar; o mundo desenhado é igual em toda latitude.
+**Já existe:** a temperatura de cada lugar ([clima](../guias/clima.md)), os modelos das espécies frias, fora do mapa ([flora](../guias/flora.md)), e o ritmo de dia, estação e ano ([clima](../guias/clima.md)). Só o frio da criatura lê o lugar; o mundo desenhado é igual em toda latitude.
 
 ## Decisões do operador
 

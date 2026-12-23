@@ -26,6 +26,9 @@ import type { Rng } from './rng';
 /** A partir deste rebaixo/aterro (unidades) a célula é terra exposta. */
 export const TERRA_EXPOSTA = 0.12;
 
+/** Os cantos da célula: a árvore dela pode estar em qualquer ponto. */
+const CANTOS = [[0, 0], [1, 0], [0, 1], [1, 1]] as const;
+
 /** Biomas com sub-bosque (o mesmo critério de `planejarFlora`). */
 const COM_SUB_BOSQUE = new Set(['floresta', 'planicie', 'margem', 'pantano']);
 
@@ -103,7 +106,8 @@ export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo, todas: readonly E
       const c = { x: x - ox, y: z - oz };
       if (!fogo.dentro(c)) continue;
       if (Math.abs(contribuicao(e, x + 0.5, z + 0.5)) < TERRA_EXPOSTA && !fundoDeCratera(crs, x + 0.5, z + 0.5)) continue;
-      fogo.removerCombustivel(c, true);
+      // A planta só sai no fundo da cratera; no aterro e na beira ela fica de pé.
+      fogo.removerCombustivel(c, true, CANTOS.some(([i, k]) => !fundoDeCratera(crs, x + i, z + k)));
       n++;
     }
   }

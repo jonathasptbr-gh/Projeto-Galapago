@@ -20,7 +20,7 @@ Um jogo sobre **uma criatura e o desenvolvimento dela num ecossistema, para sobr
 | [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
 | [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |
-| [montanha](montanha.md) | plano do bioma de montanha e as 10 decisões | M1 a M11 |
+| [montanha](montanha.md) | plano do bioma de montanha e as 11 decisões | MA3, MA3b, MA4, M1 a M11 |
 | [estilo](estilo.md) | direção visual e cortes do modo Artístico | AC11b, 5b e 21 |
 
 ## Estacionamento

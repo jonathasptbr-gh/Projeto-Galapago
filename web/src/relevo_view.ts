@@ -51,9 +51,9 @@ import { smoothstep } from './sim/rng';
  *   (128×128, gerada em código).
  *
  * O DESLOCAMENTO continua por vértice (não há como deslocar por fragmento no
- * Lambert): a pegada fina (raio 0,26) aparece pela cor e pelo bump, e a vala
+ * Lambert): a pegada fina (raio 0,4) aparece pela cor e pelo bump, e a vala
  * geométrica só abre com A alto — várias passadas no mesmo texel. A malha tem
- * ~1 vértice por célula, então cavar um disco de 0,26 unidade por geometria
+ * 2 segmentos por célula, então cavar um disco desse tamanho por geometria
  * seria pedir uma resolução que ela não tem.
  *
  * A casca usa `polygonOffset` para não brigar com o chão exatamente embaixo
