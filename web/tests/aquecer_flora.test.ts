@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { entradaFloraDoChunk, resumoDaFlora } from '../src/flora_detalhada';
 import { aquecerGeometriasFlora, origemDoSelo } from '../src/mundo_chunks';
+import { troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
@@ -71,6 +72,32 @@ describe('aquecer as geometrias da flora (lote 8)', () => {
     aquecerGeometriasFlora(quente, ASSET);
     expect(contar(quente)).toBe(0);
     expect(contar(sistema())).toBeGreaterThan(5);
+  });
+
+  it('DO1: prepararMalha faz uma geometria por chamada, e a montagem depois é a mesma sem fazer nenhuma', () => {
+    // As malhas que nascem da conta cara (as árvores caídas de cada espécie) com as dos chunks.
+    const caidas = dados.floras!.filter((f) => f.flora.grupos.some((g) => troncoDaCaida(g.malha) || troncoDaRecente(g.malha)));
+    expect(caidas.length).toBeGreaterThan(0);
+    const direto = sistema();
+    const aosPoucos = sistema();
+    const espia = vi.spyOn(THREE.BufferGeometry.prototype, 'computeBoundingSphere');
+    for (const f of [...caidas, ...floras]) {
+      espia.mockClear();
+      let chamadas = 0;
+      while (aosPoucos.prepararMalha(f.flora)) {
+        expect(new Set(espia.mock.contexts).size).toBeLessThanOrEqual(1);
+        espia.mockClear();
+        expect(++chamadas).toBeLessThan(200);
+      }
+      expect(aosPoucos.prepararMalha(f.flora)).toBe(false);
+      const b = aosPoucos.montarPreparada(f.flora);
+      expect(espia.mock.calls.length).toBe(0);
+      const a = direto.montarPreparada(f.flora);
+      expect(assinatura(b.grupo)).toEqual(assinatura(a.grupo));
+      a.descartar();
+      b.descartar();
+    }
+    espia.mockRestore();
   });
 
   it('o aquecimento não deixa instância nem malha viva', () => {

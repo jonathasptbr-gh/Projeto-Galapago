@@ -3,6 +3,8 @@ import {
   CoordenadorFila,
   ANEL_GUARDA,
   ESPERA_BORDA_MS,
+  ESPERA_CHUNK_MS,
+  ESPERA_SALTO_MS,
   LOTE_CHUNKS,
   QUADROS_PARADO,
   chunksDeOrigem,
@@ -14,6 +16,7 @@ import {
 } from '../src/coordenador_fila';
 import {
   PREFETCH_DISCORDANCIA_QUADROS,
+  PREFETCH_ORCAMENTO_MS,
   PREFETCH_VIGIA_MS,
   PX_CELULA,
   type JanelaTrocada,
@@ -256,7 +259,12 @@ function montar(opcoes: Opcoes) {
   const cena = new CenaFalsa(ordem, relogio);
   cena.montarTodos(gerente.origem);
   const portas: PortaFalsa[] = [];
-  const estado = { pegada: opcoes.pegada as number | undefined, caixa: null as Caixa | null };
+  const emVolta = (r: number): Caixa => {
+    const x = gerente.origem[0] + pos.x / PX_CELULA;
+    const z = gerente.origem[1] + pos.y / PX_CELULA;
+    return { x0: x - r, z0: z - r, x1: x + r, z1: z + r };
+  };
+  const estado = { caixaTela: null as Caixa | null, pegada: opcoes.pegada as number | undefined, caixa: null as Caixa | null };
   const coord = new CoordenadorFila<ConteudoFalso>({
     agora: () => relogio.t,
     gerente,
@@ -284,12 +292,9 @@ function montar(opcoes: Opcoes) {
     margem: () => MARGEM_TESTE,
     pegada: () => {
       if (estado.caixa) return estado.caixa;
-      if (estado.pegada === undefined) return null;
-      const x = gerente.origem[0] + pos.x / PX_CELULA;
-      const z = gerente.origem[1] + pos.y / PX_CELULA;
-      const r = estado.pegada;
-      return { x0: x - r, z0: z - r, x1: x + r, z1: z + r };
+      return estado.pegada === undefined ? null : emVolta(estado.pegada);
     },
+    tela: () => estado.caixaTela,
     efeitos: {
       rebasear: (dx, dz) => {
         ordem.push('rebase');
@@ -597,7 +602,24 @@ describe('fila por chunk — troca', () => {
     expect(m.coord.adiamentos).toBe(1);
   });
 
-  it('chunk que entra na pegada sem estar montado é montado no quadro, um por quadro', () => {
+  it('DO1: chunk da pegada sem dados espera o Worker; com eles, monta no orçamento; nada é calculado no quadro', () => {
+    const m = prepararLeste(6);
+    m.cena.custoJob = 2;
+    m.quadro(6 * PX_CELULA, 0);
+    m.estado.pegada = 40; // a câmera passa a ver a janela inteira
+    m.cena.jobsPorQuadro.length = 0;
+    for (let i = 0; i < 400 && chunksDeOrigem(16, 0).some(([cx, cz]) => !m.cena.chunkMontado(cx, cz)); i++) {
+      const t = m.relogio.t;
+      m.quadro(0, 0);
+      // Um job que começa no fim do orçamento passa dele no máximo pelo próprio custo, na passada urgente e na de sempre.
+      expect(m.relogio.t - t).toBeLessThanOrEqual(2 * (PREFETCH_ORCAMENTO_MS + 2));
+      if (i % 3 === 2) m.responderUltimo();
+    }
+    expect(chunksDeOrigem(16, 0).every(([cx, cz]) => m.cena.chunkMontado(cx, cz))).toBe(true);
+    expect(m.cena.montadosJa).toEqual([]);
+  });
+
+  it('DO1: sem resposta em ESPERA_CHUNK_MS, ou sem Worker, o chunk da pegada é montado no quadro, um por quadro', () => {
     const m = prepararLeste(6);
     m.quadro(6 * PX_CELULA, 0);
     expect(m.gerente.origem).toEqual([16, 0]);
@@ -606,10 +628,54 @@ describe('fila por chunk — troca', () => {
     m.estado.pegada = 40; // a câmera passa a ver a janela inteira
     const antes = m.cena.montadosJa.length;
     m.quadro(0, 0);
+    expect(m.cena.montadosJa.length - antes).toBe(0);
+    m.relogio.t += ESPERA_CHUNK_MS + 1;
+    m.quadro(0, 0);
     expect(m.cena.montadosJa.length - antes).toBe(1);
+    m.porta().ouvinte.erro('quebrou');
     m.quadro(0, 0);
     expect(m.cena.montadosJa.length - antes).toBe(2);
     expect(m.doTag('GALAPAGO_CHUNK_SINC').length).toBe(m.cena.montadosJa.length);
+  });
+
+  it('DO1: o que já aparece na tela não espera: monta no quadro, com ou sem dados, antes de um da folga mais perto dela', () => {
+    const m = montar({ pos: [40, 40], pegada: 6 });
+    m.quadro(0, 0);
+    // Faltam três: (1,2) perto dela e só na folga; (4,1) e (4,2) na tela, um com os dados e o outro sem.
+    m.cena.chunks.delete('1,2');
+    m.cena.chunks.delete('4,2');
+    m.cena.chunks.set('4,1', { temDados: true, feitos: 0 });
+    m.estado.caixa = { x0: 0, z0: 0, x1: 80, z1: 80 };
+    m.estado.caixaTela = { x0: 34, z0: 0, x1: 80, z1: 80 };
+    m.quadro(0, 0);
+    m.quadro(0, 0);
+    expect([...m.cena.montadosJa].sort()).toEqual(['4,1', '4,2']);
+    expect(m.cena.chunkMontado(1, 2)).toBe(false);
+  });
+
+  it('DO1: o prazo de um salto começa nele: nem uma espera velha na borda nem outro salto o gastam', () => {
+    const m = montar({ pos: [40, 40], pegada: 20 });
+    m.quadro(0, 0);
+    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0); // espera na borda
+    m.quadro(40 * PX_CELULA - m.pos.x, 0); // voltou ao miolo
+    // O Worker responde a tudo (o vigia dele, de 15 s, é outra história), menos à janela do salto.
+    const passar = (ms: number): void => {
+      for (let t = 0; t < ms; t += 1000) {
+        m.responderUltimo();
+        for (const p of m.socorro()?.pedidos.splice(0) ?? []) m.socorro()!.responder(p);
+        m.relogio.t += 1000;
+        m.quadro(0, 0);
+      }
+    };
+    passar(ESPERA_SALTO_MS * 2);
+    m.cena.jobsPausados = true; // a janela chega, os chunks dela não ficam prontos
+    m.quadro(400 * PX_CELULA, 0);
+    expect(m.coord.salto).toBe(true);
+    passar(ESPERA_SALTO_MS * 0.7);
+    m.quadro(0, 400 * PX_CELULA); // outro, no meio do primeiro
+    passar(ESPERA_SALTO_MS * 0.7);
+    expect(m.coord.salto).toBe(true);
+    expect(m.cena.sincronos).toHaveLength(0);
   });
 
   it('borda da Mundo com os dados da janela: troca forçada (não o síncrono inteiro)', () => {
@@ -643,6 +709,52 @@ describe('fila por chunk — troca', () => {
     expect(s).toMatchObject({ prefetch: false, adiado: false, sincAposEspera: true });
     expect(s.espera as number).toBeGreaterThan(ESPERA_BORDA_MS);
     expect(s.espera as number).toBeLessThanOrEqual(ESPERA_BORDA_MS * 1.5 + 1);
+  });
+
+  it('DO1: no salto (o corpo posto fora da Mundo) a troca espera a janela e os chunks que a câmera vê, sem nada síncrono', () => {
+    const m = montar({ pos: [40, 40], pegada: 20 });
+    m.quadro(0, 0);
+    expect(m.coord.salto).toBe(false);
+    m.pos.x += 200 * PX_CELULA;
+    m.pos.y -= 130 * PX_CELULA;
+    expect(m.coord.salto).toBe(true);
+    let quadros = 0;
+    for (; m.coord.salto && quadros < 400; quadros++) {
+      m.relogio.t += 16;
+      m.quadro(0, 0);
+      if (quadros % 5 !== 4) continue;
+      m.responderUltimo();
+      for (const p of m.socorro()!.pedidos.splice(0)) m.socorro()!.responder(p);
+    }
+    expect(m.coord.salto).toBe(false);
+    expect(m.trocas).toHaveLength(1); // direto, por longe que seja
+    // Na troca, tudo o que a câmera vê já está montado, e com os dados do Worker.
+    const [ox, oz] = m.gerente.origem;
+    const x = ox + m.pos.x / PX_CELULA, z = oz + m.pos.y / PX_CELULA, perto = (a: number, c: number): boolean => c * 16 < a + 20 && c * 16 + 16 > a - 20;
+    for (const [cx, cz] of chunksDeOrigem(ox, oz)) {
+      if (perto(x, cx) && perto(z, cz)) expect(m.cena.chunkMontado(cx, cz)).toBe(true);
+    }
+    expect(m.cena.montadosJa).toEqual([]);
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.shifts.at(-1)).toMatchObject({ prefetch: true, adiado: false });
+    expect(m.shifts.at(-1)).not.toHaveProperty('forcada');
+  });
+
+  it('DO1: o salto sem Worker, ou passado ESPERA_SALTO_MS, não prende o jogo: sai pelo caminho da borda', () => {
+    const m = montar({ pos: [40, 40], pegada: 20 });
+    m.pos.x += 200 * PX_CELULA;
+    m.quadro(0, 0);
+    expect(m.coord.salto).toBe(true);
+    m.relogio.t += ESPERA_SALTO_MS + 1;
+    expect(m.coord.salto).toBe(false);
+    m.quadro(0, 0);
+    expect(m.cena.sincronos).toHaveLength(1);
+    const n = montar({ pos: [40, 40], pegada: 20 });
+    n.porta().ouvinte.erro('quebrou');
+    n.pos.x += 200 * PX_CELULA;
+    expect(n.coord.salto).toBe(false);
+    n.quadro(0, 0);
+    expect(n.cena.sincronos).toHaveLength(1);
   });
 
   it('RV1: o teto da espera na borda cabe no socorro frio (~0,6–0,7 s no Node, ~2–3× no celular) e não passa de 2 s', () => {
