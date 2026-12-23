@@ -42,7 +42,7 @@ describe('MA4b: as cachoeiras com rocha', () => {
         expect(p.barra).toBe(false);
         expect(p.topo - (aguaFixaEm(x, z, s)?.nivel ?? p.topo)).toBeLessThan(0.5);
       }
-      const ombros = pedras.filter((p) => p.forma === 'ombro'), blocos = pedras.filter((p) => p.forma === 'matacao');
+      const ombros = pedras.filter((p) => p.forma === 'ombro'), blocos = pedras.filter((p) => p.forma === 'rochedo' && p.barra);
       if (blocos.length) comBloco++;
       if (q.alto >= COM_OMBROS) { altas++; if (ombros.length) comOmbro++; } else {
         expect(ombros).toEqual([]);

@@ -6,7 +6,7 @@
  * altura e da largura da queda. Uma lista por rio, igual em qualquer janela.
  * Puro; vazio com a opção desligada.
  */
-import { SOLEIRA, TOPO_MATACAO, TOPO_OMBRO, type FormaPedra } from '../pedra_malha';
+import { SOLEIRA, TOPO_OMBRO, type FormaPedra } from '../pedra_malha';
 import { distAoSegmento } from '../rng';
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
@@ -48,8 +48,9 @@ const FURA = 3;
 const FURA_DUAS = 4.3;
 /** Largura (u) que cada laje da soleira cobre. */
 const POR_LAJE = 0.95;
+const TOPO_DO_BLOCO = 1.05;
 /** Altura (u) do topo de cada forma na escala 1. */
-export const TOPO_DA_QUEDA: Partial<Record<FormaPedra, number>> = { soleira: 0, matacao: TOPO_MATACAO, ombro: TOPO_OMBRO };
+export const TOPO_DA_QUEDA: Partial<Record<FormaPedra, number>> = { soleira: 0, rochedo: TOPO_DO_BLOCO, ombro: TOPO_OMBRO };
 /** Folga (u) entre duas pedras que barram: por ela se passa. */
 const VAO = 1.3;
 /** Inclinação (graus) em que o chão já é parede: a pedra ali não barra. */
@@ -205,8 +206,8 @@ function montar(q: Cachoeira, semente: number): PedraDaQueda[] {
   const naAgua = (u: number, lado: number, escala: number, fora: number): boolean => {
     const p = em(u, lado), agua = aguaFixaEm(p.x, p.z, semente);
     if (!agua || naTravessia(p.x, p.z, escala) || !cabe(p.x, p.z, escala)) return false;
-    const topo = agua.nivel + fora, alto = Math.max(0.75, Math.min(1.5, (topo - chao(p.x, p.z) + 0.2 * escala) / (TOPO_MATACAO * escala))), rumo = h() * Math.PI * 2;
-    out.push({ forma: 'matacao', x: p.x, z: p.z, escala, alto, giro: h() * Math.PI * 2, topo, inclina: [0.1 + 0.2 * h(), Math.cos(rumo), Math.sin(rumo)], barra: true });
+    const topo = agua.nivel + fora, alto = Math.max(0.75, Math.min(1.5, (topo - chao(p.x, p.z) + 0.35 * escala) / (TOPO_DO_BLOCO * escala))), rumo = h() * Math.PI * 2;
+    out.push({ forma: 'rochedo', x: p.x, z: p.z, escala, alto, giro: h() * Math.PI * 2, topo, inclina: [0.1 + 0.2 * h(), Math.cos(rumo), Math.sin(rumo)], barra: true });
     return true;
   };
   // As que furam a cortina larga.
@@ -238,14 +239,22 @@ function montar(q: Cachoeira, semente: number): PedraDaQueda[] {
       for (let u = 0.55; u < n - 0.1; u += 0.62) doLado(u + 0.15 * h(), e, Math.min(1.35, tamanho) * (0.65 + 0.45 * h()));
     }
   }
-  // Os blocos caídos no poço, do maior ao menor, mais perto das beiras que do meio.
+  // Os blocos caídos no poço, do maior ao menor: os primeiros encostam na beira, ao pé dos ombros; os outros rolaram para dentro.
   const blocos = q.alto >= MEDIA ? 6 : q.alto >= COM_OMBROS ? 4 : 2, maior = Math.min(1.15, 0.38 + 0.1 * q.alto);
   for (let k = 0; k < blocos; k++) {
     // O lugar que não serve cede a outro, para uma pedra menor.
     for (let q = 0, tamanho = maior * (1 - 0.13 * k) * (0.75 + 0.35 * h()); q < TENTA; q++, tamanho *= 0.82) {
       const u = n - 0.1 + (0.9 + 0.25 * q) * h(), e = (k + q) % 2 ? 1 : -1;
-      if (naAgua(u, e * beira(u, e) * (0.35 + 0.6 * h()), Math.max(0.3, tamanho), 0.18 + 0.2 * h())) break;
+      if (naAgua(u, e * beira(u, e) * (k < 3 ? 0.8 + 0.25 * h() : 0.35 + 0.6 * h()), Math.max(0.3, tamanho), 0.15 + 0.18 * h())) break;
     }
+  }
+  // O entulho na junção: pedra miúda, meio enterrada, na linha da água do pé e junto do que já caiu. Pisa-se por cima.
+  const miudas = q.alto >= COM_OMBROS ? 8 : 3;
+  for (let k = 0; k < miudas; k++) {
+    const u = n - 0.5 + 1.5 * h(), e = k % 2 ? 1 : -1, escala = 0.16 + 0.16 * h(), p = em(u, e * (beira(u, e) + 0.45 * (h() - 0.35)));
+    if (naTravessia(p.x, p.z, 0) || rampaDoRelevo(p.x, p.z, semente) > 0) continue;
+    const alto = 0.8 + 0.3 * h();
+    out.push({ forma: 'rochedo', x: p.x, z: p.z, escala, alto, giro: h() * Math.PI * 2, topo: chao(p.x, p.z) + escala * alto * 0.6, barra: false });
   }
   return out;
 }
