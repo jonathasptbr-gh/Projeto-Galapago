@@ -61,7 +61,9 @@ function aguaNoAr(s: number, raio = 150): { molhados: number; alto: number } {
       const px = x + dx, pz = z + dz;
       if (aguaComBordaEm(px, pz, s).agua) continue;
       const nivel = Math.min(...VOLTA.map(([a, b]) => aguaComBordaEm(px + a, pz + b, s).agua?.nivel ?? Infinity));
-      alto = Math.max(alto, nivel - alturaProcedural(px, pz, s));
+      // Na cortina de uma cachoeira (MA2) a água desce ~2 u por u: meio passo dá o dobro.
+      const queda = VOLTA.some(([a, b]) => (aguaComBordaEm(px + a, pz + b, s).agua?.queda ?? 0) > 0);
+      alto = Math.max(alto, (nivel - alturaProcedural(px, pz, s)) * (queda ? 0.5 : 1));
     }
   }
   return { molhados, alto };

@@ -42,6 +42,8 @@ const RAMPA_LARGA: readonly [number, number] = [3.5, 13];
 const RAMPA_MAX = 0.65;
 /** Até onde (u, do cume) a rampa vai: além do último cume menor, onde já não há degrau. */
 const FIM_DA_RAMPA = 336;
+/** O custo de cada ponto do eixo por u/u que a beira do rio passa de `RAMPA_MAX`: a rampa cruza o rio onde ele deixa. */
+const BEIRA_INGREME = 40;
 /** Passo (u) da altura guardada da rampa, rumos comparados e o cosseno do menor ângulo entre duas. */
 const PASSO_RAMPA = 2;
 const RUMOS = 48;
@@ -114,7 +116,7 @@ function limitarInclinacao(h: Float64Array, max: number): Float64Array {
   return out;
 }
 
-/** As rampas: os rumos em que a encosta pede menos corte e que menos cruzam a água, bem separados. */
+/** As rampas: os rumos em que a encosta pede menos corte e que menos cruzam a água e a beira íngreme dela, bem separados. */
 function criarRampas(semente: number, longe: LongeDaAgua): Rampa[] {
   const m = primeiraMontanha(semente), s0 = sal(S_RAMPA, semente);
   const n = Math.ceil(FIM_DA_RAMPA / PASSO_RAMPA) + 1;
@@ -127,7 +129,13 @@ function criarRampas(semente: number, longe: LongeDaAgua): Rampa[] {
       const r = k * PASSO_RAMPA, a = rumoDaRampa({ rumo, fase }, r), x = m.x + r * Math.cos(a), z = m.z + r * Math.sin(a);
       lisa[k] = somaDaMontanha(x, z, semente);
       chao[k] = longe.chao(x, z, semente);
-      if (k % 2 === 0) custo += 2 * (1 - smoothstep(2, 16, longe(x, z, 16, semente)));
+      const d = longe(x, z, LONGE_DA_AGUA[1], semente);
+      if (k % 2 === 0) custo += 2 * (1 - smoothstep(2, 16, d));
+      // Perto da água a rampa não mexe no chão: a beira tem de ser mansa por si, de frente e de lado.
+      if (d < LONGE_DA_AGUA[1] && lisa[k] > SOBE_RAMPA[0]) {
+        const g = Math.hypot(longe.chao(x + 1, z, semente) - longe.chao(x - 1, z, semente), longe.chao(x, z + 1, semente) - longe.chao(x, z - 1, semente)) / 2;
+        custo += BEIRA_INGREME * Math.max(0, g - RAMPA_MAX) * (1 - smoothstep(LONGE_DA_AGUA[0], LONGE_DA_AGUA[1], d));
+      }
     }
     const altura = limitarInclinacao(chao, RAMPA_MAX * PASSO_RAMPA);
     // A correção acaba aos poucos no fim da rampa, sem degrau.

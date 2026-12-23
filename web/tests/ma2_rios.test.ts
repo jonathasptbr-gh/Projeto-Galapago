@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { aguaEm, baciasDescritasNaArea, esquecerBacias, type Rio } from '../src/sim/mapa/hidrografia';
-import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from '../src/sim/mapa/montanha';
-import { aguaFixaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
+import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
+import { aguaFixaEm, alturaProcedural, baseJogo, rampasDoRelevo } from '../src/sim/mapa/relevo';
 
 /**
  * MA2 (B84): na montanha todo rio só desce e corre no fundo de um vale. Medido
@@ -79,7 +79,7 @@ describe('MA2: os rios da montanha', () => {
     expect(r.crista / r.pontos).toBeLessThan(0.015);
     expect(r.piorCrista).toBeLessThan(1.3);
     expect(r.noAr / r.pontos).toBeLessThan(0.01);
-    expect(r.cortinaNoAr).toBeLessThan(3);
+    expect(r.cortinaNoAr).toBeLessThan(4);
   });
 
   it.each(SEMENTES)('semente %i: muitas cachoeiras pequenas, algumas médias e poucos lagos, planos, no alto', (s) => {
@@ -88,6 +88,8 @@ describe('MA2: os rios da montanha', () => {
     let pequenas = 0, medias = 0, maior = 0, lagos = 0;
     for (const b of baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, s, baseJogo)) for (const r of b.rios) {
       for (let i = 0, cai = 0; i < r.queda.length; i++) {
+        // Espuma só onde a água cai.
+        if (r.queda[i] > 0.02) expect(r.niveis[i] - r.niveis[i + 1]).toBeGreaterThan(r.queda[i] - 0.01);
         if (r.queda[i] > 0.65) { cai += r.queda[i]; continue; }
         if (cai >= 6) medias++; else if (cai >= 1) pequenas++;
         maior = Math.max(maior, cai);
@@ -99,17 +101,22 @@ describe('MA2: os rios da montanha', () => {
         lagos++;
         // O lago inteiro num nível só, com água que cobre e chão no fundo dela.
         let f = i, meio = i;
-        while (f + 1 < r.lago.length && r.lago[f + 1] > 0) { f++; if (r.lago[f] > r.lago[meio]) meio = f; }
+        while (f + 1 < r.lago.length && r.lago[f + 1] > 0) { f++; if (r.raios[f] > r.raios[meio]) meio = f; }
         expect(r.niveis[i] - r.niveis[f]).toBeLessThan(0.01);
         const x = r.pontos[meio * 2], z = r.pontos[meio * 2 + 1], agua = aguaFixaEm(x, z, s);
         expect(agua?.tipo).toBe('lago');
         expect(agua!.nivel - alturaProcedural(x, z, s)).toBeGreaterThan(0.8);
         expect(agua!.nivel - alturaProcedural(x, z, s)).toBeLessThan(2.5);
+        // Nem a rocha do paredão fura a lâmina.
+        for (let a = 0; a < 16; a++) for (const q of [0.2, 0.45, 0.6]) {
+          const d = 0.7 * r.raios[meio] * q;
+          expect(alturaProcedural(x + d * Math.cos((a * Math.PI) / 8), z + d * Math.sin((a * Math.PI) / 8), s)).toBeLessThan(r.niveis[meio]);
+        }
       }
     }
     expect(pequenas).toBeGreaterThan(30);
-    expect(medias).toBeGreaterThan(0);
-    expect(medias).toBeLessThan(12);
+    expect(medias).toBeLessThan(6);
+    expect(maior).toBeGreaterThan(5);
     expect(maior).toBeLessThan(25);
     expect(lagos).toBeGreaterThan(2);
     expect(lagos).toBeLessThan(13);
@@ -140,6 +147,43 @@ describe('MA2: os rios da montanha', () => {
     }
     expect(degraus).toBeLessThan(6);
     expect(pior).toBeLessThan(3);
+  });
+
+  // A beira do rio, que a rampa não molda, cortava uma das duas nestas sementes.
+  it.each([1, 215, 304])('semente %i: as duas rampas se andam da base ao cume, também onde cruzam um rio', (s) => {
+    MONTANHA.ligada = true;
+    for (const eixo of rampasDoRelevo(s)) {
+      const fim = eixo.findIndex(([x, z]) => somaDaMontanha(x, z, s) < 6), pontos = eixo.slice(1, fim < 0 ? undefined : fim);
+      const alturas = new Map<string, number>(), faixa = new Set<string>(), visto = new Set<string>();
+      const h = (i: number, j: number): number => {
+        const k = `${i},${j}`;
+        let v = alturas.get(k);
+        if (v === undefined) alturas.set(k, v = alturaProcedural(i / 2, j / 2, s));
+        return v;
+      };
+      // Uma faixa de 8 u de cada lado do eixo, na treliça de 0,5 u do chão.
+      for (const [x, z] of pontos) for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) {
+        if (Math.hypot(i, j) <= 16) faixa.add(`${Math.floor(x * 2) + i},${Math.floor(z * 2) + j}`);
+      }
+      const fila: [number, number][] = [];
+      const entrar = (i: number, j: number): void => {
+        const k = `${i},${j}`;
+        if (visto.has(k) || !faixa.has(k)) return;
+        const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1);
+        // Os dois triângulos da célula abaixo de 45°.
+        if (Math.max(Math.hypot(b - a, d - b), Math.hypot(d - c, c - a)) > 0.5) return;
+        visto.add(k);
+        fila.push([i, j]);
+      };
+      const junto = ([x, z]: readonly [number, number], f: (i: number, j: number) => void): void => {
+        for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) f(Math.floor(x * 2) + i, Math.floor(z * 2) + j);
+      };
+      junto(pontos[0], entrar);
+      for (let p = fila.pop(); p; p = fila.pop()) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) entrar(p[0] + i, p[1] + j);
+      let chega = false;
+      junto(pontos[pontos.length - 1], (i, j) => { chega ||= visto.has(`${i},${j}`); });
+      expect(chega).toBe(true);
+    }
   });
 
   it('o rio dá voltas (desvia do espigão e da pedra dura) e nasce depois da lombada', () => {

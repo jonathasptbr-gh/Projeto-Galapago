@@ -77,7 +77,7 @@ export interface AguaFluxo {
   tipo: 'lago' | 'rio';
   /** N2: fração da velocidade na seção do rio (0..1, ausente = 1); só desenho. */
   corrente?: number;
-  /** R5: água branca da quedinha d'água (0..1, ausente = 0); só desenho. */
+  /** R5: água branca da quedinha d'água (0..1, ausente = 0; na cachoeira da montanha, até 1,9); só desenho. */
   queda?: number;
 }
 

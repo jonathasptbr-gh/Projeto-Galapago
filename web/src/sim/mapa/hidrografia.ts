@@ -451,10 +451,12 @@ const PEQUENA_ALTA: readonly [number, number] = [1.2, 4.5];
 const PEQUENA_POCO = 9;
 const MEDIA_ALTA: readonly [number, number] = [6, 13];
 const MEDIA_POCO = 6;
-const CHANCE_MEDIA = 0.3;
+const CHANCE_MEDIA = 0.2;
 /** Pontos de 2 u entre a nascente e a primeira queda; altura (u) que cada segmento de 2 u leva; meia largura (u) da menor e da maior cortina; leito (u) atrás dela. */
 const CACHOEIRA_LONGE = 3;
 const QUEDA_POR_TRECHO = 3.5;
+/** O trecho plano (pontos de 2 u) que separa sempre duas quedas: coladas, elas somariam uma só, de até 30 u. */
+const POCO_MENOR = 1;
 const QUEDA_MEIA: readonly [number, number] = [0.9, 2.2];
 const QUEDA_FUNDO = 0.35;
 /** A queda (u) por segmento acima da qual é cachoeira da montanha; as quedinhas da laje vão até `QUEDA_MAX`. */
@@ -1373,7 +1375,7 @@ function cachoeirasDoRio(
   const cair = (p: number, e: number): void => {
     const alto = niveis[p - 1], h = alto - niveis[e];
     // A queda alta desce por mais de um segmento: uma cortina inclinada, que a câmera vê de cima.
-    const m = lago[p] > 0 ? 1 : Math.min(e - p + 1, Math.ceil(h / QUEDA_POR_TRECHO));
+    const m = lago[p] > 0 ? 1 : Math.max(1, Math.min(e - p + 1 - POCO_MENOR, Math.ceil(h / QUEDA_POR_TRECHO)));
     for (let k = p; k <= e; k++) niveis[k] = k - p + 1 < m ? Math.max(niveis[e], Math.min(niveis[k], alto - (h * (k - p + 1)) / m)) : niveis[e];
     for (let k = p; k < p + m; k++) queda[k - 1] = niveis[k - 1] - niveis[k];
     // A borda, a cortina e o poço ao pé são mais largos que o rio dali.
@@ -1406,13 +1408,15 @@ function cachoeirasDoRio(
     if (!pode(p)) { p++; continue; }
     const alvo = PEQUENA_ALTA[0] + (PEQUENA_ALTA[1] - PEQUENA_ALTA[0]) * sorteio(p, 0) ** 1.6;
     let e = p;
-    while (e + 1 < n && e + 1 !== media && pode(e + 1) && e - p + 1 < PEQUENA_POCO && niveis[p - 1] - niveis[e + 1] <= alvo) e++;
+    while (e + 1 < n && e + 1 !== media && pode(e + 1) && e - p + 1 < PEQUENA_POCO && (e - p < POCO_MENOR || niveis[p - 1] - niveis[e + 1] <= alvo)) e++;
     // O trecho manso continua em rampa.
     if (niveis[p - 1] - niveis[e] >= PEQUENA_ALTA[0] * 0.8) cair(p, e);
     // Depois da queda, às vezes, um trecho de corredeira.
     const solto = Math.floor(CORREDEIRA_PONTOS * Math.max(0, 2 * sorteio(p, 2) - 1));
     for (p = e + 1; p <= e + solto && p !== media && p <= n && lago[p] === 0; p++);
   }
+  // A quedinha da laje que ficou dentro de um poço ou lago some: ali a água já não cai, e a espuma sairia em água parada.
+  for (let i = 0; i < n; i++) queda[i] = Math.min(queda[i], Math.max(0, niveis[i] - niveis[i + 1]));
 }
 
 /**
@@ -4490,6 +4494,10 @@ export interface HidroCelula {
   banhado: number;
 }
 
+/** MA2: a meia largura (u) de lâmina até a qual a distância à água se mede do eixo, e o máximo que um lago do alto passa dela. */
+const RIO_COMUM = 2.2;
+const LARGURA_FORA = 12;
+
 /**
  * MA1: distância (u) ao eixo do rio, à beira do lago ou à baixada cheia mais perto, até
  * `alcance`. Contínua em todo o plano (ao contrário da `borda` de `aguaEm`,
@@ -4503,7 +4511,9 @@ export function distanciaDaAguaEm(x: number, z: number, alcance: number, semente
     }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) continue;
-      dist = Math.min(dist, pontoNoRio(rr, x, z, dist).distancia);
+      // MA2: no lago do alto e no poço largo conta a beira, não o eixo.
+      const p = pontoNoRio(rr, x, z, dist + LARGURA_FORA);
+      if (p.distancia < dist + LARGURA_FORA) dist = Math.min(dist, Math.max(0, p.distancia - Math.max(0, AGUA_NO_RAIO * raioRio(rr, p.s) - RIO_COMUM)));
       for (const pa of rr.passagens) {
         if (naCaixa(pa.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) dist = Math.min(dist, Math.max(0, distanciaAoTrecho(pa, x, z) - pa.alcance));
       }

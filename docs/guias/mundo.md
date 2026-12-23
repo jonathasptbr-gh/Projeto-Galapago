@@ -59,13 +59,14 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Paredões** (`paredaoEm`): degraus de 8 a 16 u, um gigante de ~32 u e o relevo fino da rocha, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`): por isso nenhum degrau ergue nem corta um rio. De 15 a 25% do núcleo passa de 45°.
-- **Rampas** (`rampasDoRelevo`): duas faixas serpenteiam da base ao cume com a inclinação do chão inteiro (relevo, maciço e vales) limitada (`RAMPA_MAX`), nos rumos de menor corte e menos água. Por elas se sobe a pé, sem pular.
+- **Rampas** (`rampasDoRelevo`): duas faixas serpenteiam da base ao cume com a inclinação do chão inteiro (relevo, maciço e vales) limitada (`RAMPA_MAX`), nos rumos de menor corte, menos água e beira mansa onde cruzam um rio. Por elas se sobe a pé, sem pular.
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale.
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
   - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
-  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Muitas de 1 a 4,5 u e poucas de 6 a 13 u; degraus seguidos somam mais. A alta desce por segmentos de até `QUEDA_POR_TRECHO`: cortina branca, mais larga que o rio, e poço ao pé.
-  - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 4 a 10 por montanha. A água para nele e sai pela outra ponta.
+  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Dezenas de 1 a 4,5 u, até umas quatro de 6 a 15 u por montanha e, rara, uma maior; entre duas há sempre um trecho plano.
+    - A cortina é branca e mais larga que o rio, com um poço ao pé.
+  - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
   - Sem baixada cheia, garganta nem barranco. Nas bacias de rio que passa na montanha, a baixada é [encaixada](agua.md) como no resto do mundo.
 - **Pedras** (`pedrasDaMontanha`): matacão, bloco e cascalho, feitos em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé.
 - **O que barra:** matacão e bloco no chão; cascalho e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`).
