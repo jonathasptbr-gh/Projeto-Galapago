@@ -77,14 +77,20 @@ export function relevoDoChunkComRegiao(
   return relevo;
 }
 
+/** O vértice está dentro da água ou a menos de `MARGEM_MAX` dela. */
+const naFaixa = (margem: number): boolean => margem > -MARGEM_MAX + 1e-3;
+
 /**
  * Margem d'água do chunk e o teto do recuo da linha d'água (`tetoDoRecuo`),
  * ambos nos vértices do chunk (`(nx+1) × (nz+1)`), ou `null` sem água por
  * perto. Os dois saem do mesmo array com halo, então os dois lados da divisa
  * concordam (B6: o teto era calculado depois do recorte, com a coordenada
  * presa à borda, e dava um degrau na linha d'água na divisa).
+ *
+ * B93: `conta` marca (1) os vértices da faixa da beira e os encostados nela, os
+ * que `vivaDoCampo` calcula: sai do mesmo halo, então a divisa concorda.
  */
-export function margemETetoDoCampo(c: ChunkRelevo): { margem: Float32Array; teto: Float32Array } | null {
+export function margemETetoDoCampo(c: ChunkRelevo): { margem: Float32Array; teto: Float32Array; conta: Uint8Array } | null {
   const r = c.campo.resolucao;
   const passo = 1 / r;
   const h = haloMargem(passo);
@@ -118,12 +124,16 @@ export function margemETetoDoCampo(c: ChunkRelevo): { margem: Float32Array; teto
   const total = (nx + 1) * (nz + 1);
   const margem = new Float32Array(total);
   const teto = new Float32Array(total);
+  const conta = new Uint8Array(total);
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
     const j = (z + h) * ladoH + x + h;
     margem[z * (nx + 1) + x] = d[j];
     teto[z * (nx + 1) + x] = tetoH[j];
+    let perto = false;
+    for (let b = -1; b <= 1 && !perto; b++) for (let a = -1; a <= 1 && !perto; a++) perto = naFaixa(d[j + b * ladoH + a]);
+    if (perto) conta[z * (nx + 1) + x] = 1;
   }
-  return { margem, teto };
+  return { margem, teto, conta };
 }
 
 /**
@@ -139,10 +149,13 @@ export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
 /**
  * Margem viva (A8b) nos vértices do chunk, em grupos de `CANAIS_VIVA` — ver
  * `MargemViva` —, ou `null` sem água. Só os vértices a menos de
- * `MARGEM_MAX` da linha d'água (ou dentro dela) consultam o rio; o resto é 0.
+ * `MARGEM_MAX` da linha d'água (ou dentro dela) consultam o rio, e, com a
+ * `conta` de `margemETetoDoCampo` (o jogo a passa sempre), os encostados neles;
+ * o resto é 0. B93: sem esse vértice a mais, os canais saltavam para "seco"
+ * dentro da faixa, e a beira baixa acabava em dentes de triângulo.
  * Ponto a ponto, sem halo: os dois lados da divisa leem a mesma função.
  */
-export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float32Array | null {
+export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null, conta?: Uint8Array | null): Float32Array | null {
   if (!margem) return null;
   const r = c.campo.resolucao;
   const nx = c.campo.largura * r, nz = c.campo.altura * r;
@@ -157,7 +170,7 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
   let algum = false;
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
     const i = z * (nx + 1) + x;
-    if (margem[i] <= -MARGEM_MAX + 1e-3) continue;
+    if (conta ? conta[i] === 0 : !naFaixa(margem[i])) continue;
     const v = margemVivaDoRelevo((ox * r + x) / r, (oz * r + z) / r, c.semente);
     // O barranco íngreme (A8c) pinta como a margem de fora: terra exposta.
     const k = i * CANAIS_VIVA;

@@ -49,6 +49,8 @@ import { RECUO_MAX } from './sim/beira_viva';
 const MARGENS = new WeakMap<ChunkRelevo, Float32Array | null>();
 /** B6: o teto do recuo da linha d'água, saído do mesmo array com halo da margem. */
 const TETOS = new WeakMap<ChunkRelevo, Float32Array | null>();
+/** B93: os vértices que a margem viva calcula (`margemETetoDoCampo().conta`). */
+const CONTAS = new WeakMap<ChunkRelevo, Uint8Array>();
 export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
   if (MARGENS.has(c)) return MARGENS.get(c) ?? null;
   // A conta é pura (`sim/mapa/margem_chunk`): o Worker da pré-construção faz a
@@ -56,6 +58,7 @@ export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
   const res = margemETetoDoCampo(c);
   MARGENS.set(c, res?.margem ?? null);
   TETOS.set(c, res?.teto ?? null);
+  if (res) CONTAS.set(c, res.conta);
   return res?.margem ?? null;
 }
 
@@ -97,7 +100,7 @@ export function semearMargemDoChunk(
 const VIVAS = new WeakMap<ChunkRelevo, Float32Array | null>();
 export function vivaDoChunk(c: ChunkRelevo): Float32Array | null {
   if (VIVAS.has(c)) return VIVAS.get(c) ?? null;
-  const res = vivaDoCampo(c, margemDoChunk(c));
+  const res = vivaDoCampo(c, margemDoChunk(c), CONTAS.get(c));
   VIVAS.set(c, res);
   return res;
 }
@@ -118,6 +121,13 @@ export const SIMBOLOS_PESO = [':', '^', ',', ','] as const;
  */
 export const ALFA_LEITO = 0.25;
 
+
+/**
+ * B93: faixa (u da linha d'água) em que a cor da beira some, e o ruído que
+ * recorta o fim dela. Com o ruído ao máximo tudo acaba antes de `MARGEM_MAX`.
+ */
+export const FIM_DA_BEIRA = [1.15, 1.75] as const;
+export const RUIDO_DO_FIM = 0.4;
 
 /** Parâmetros da borda orgânica (desenho). */
 export const BORDA_PADRAO = {
@@ -317,7 +327,11 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Terra molhada (água A1): pela distância real à linha d'água, não pela
         // célula — some a franja de chão nu em degraus. Sob a água, leito escuro.
         float distTerra = (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)};
-        float naBeira = step(0.001, vBeiraAgua);
+        // B93: a cor da beira some aos poucos, recortada pelo ruído, antes dos 2 u
+        // em que os canais por vértice acabam: com um corte ali, a terra baixa
+        // (encharcada até o fim da faixa) acabava em dentes de triângulo.
+        float naBeira = step(0.001, vBeiraAgua) *
+          (1.0 - smoothstep(${FIM_DA_BEIRA[0].toFixed(2)}, ${FIM_DA_BEIRA[1].toFixed(2)}, distTerra + (rb2 - 0.5) * ${RUIDO_DO_FIM.toFixed(2)}));
         // R7: beira viva — o MESMO campo da lâmina. O micro-relevo desloca a
         // linha média (a faixa molhada, a lama, a praia e o leito seguem as
         // reentrâncias e as pontas) e ergue o chão nas pontas; a ondulação
@@ -325,7 +339,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // laje, ~1,5 s). Três instantes da ondulação: agora, −1,5 s e −3 s.
         float bvMicro = 0.0, bvMedio = 0.0, bvRecem = 0.0;
         float dAguaBruta = (vBeiraAgua - 1.0) * ${MARGEM_MAX.toFixed(1)};
-        if (naBeira > 0.5 && vBeiraViva.z > 0.0 && vBeiraAgua < 1.6) {
+        if (vBeiraAgua > 0.001 && vBeiraViva.z > 0.0 && vBeiraAgua < 1.6) {
           bvMicro = vBeiraViva.z * beiraForma(vChaoXZ, vBeiraViva.w);
           bvMedio = beiraAnda(-bvMicro, vBeiraViva.x);
           if (uBeiraOnda > 0.0 && vBeiraViva.y > 0.0) {
