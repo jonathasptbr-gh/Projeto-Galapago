@@ -305,9 +305,13 @@ const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores)
 /** MA3b: as pedras soltas que ela empurra e as do deslizamento (só com a MONTANHA). */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
-  altura: (x: number, z: number): number => alturaChaoEm({ x, z }),
-  solta: (x: number, z: number): number =>
-    (mapaJanela ? pedraSoltaEm(x, z, mapaJanela.semente, mapaJanela.celulas[Math.floor(z) - mapaJanela.origem[1]]?.[Math.floor(x) - mapaJanela.origem[0]] === '^') : 0),
+  // O leito, não a lâmina: a pedra que cai na água afunda.
+  altura: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  solta: (x: number, z: number): number => {
+    if (!mapaJanela) return 0;
+    const em = (a: number, b: number): number => alturaDoLeito(mapaJanela!, a, b), encosta = Math.hypot(em(x + 0.5, z) - em(x - 0.5, z), em(x, z + 0.5) - em(x, z - 0.5));
+    return pedraSoltaEm(x, z, mapaJanela.semente, mapaJanela.celulas[Math.floor(z) - mapaJanela.origem[1]]?.[Math.floor(x) - mapaJanela.origem[0]] === '^', encosta);
+  },
 };
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);
