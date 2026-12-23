@@ -522,21 +522,35 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           vec2 mtGira = vec2(0.8 * vChaoXZ.x - 0.6 * vChaoXZ.y, 0.6 * vChaoXZ.x + 0.8 * vChaoXZ.y);
           float mtP1 = 0.5 * (texture2D(tDetalhe, vChaoXZ * 0.31 + vec2(0.17, 0.83)).r + texture2D(tDetalhe, mtGira * 0.83).r);
           float mtP2 = 0.5 * (texture2D(tDetalhe, vChaoXZ * 1.37 + vec2(0.61, 0.29)).r + texture2D(tDetalhe, mtGira * 2.3 + vec2(0.23, 0.47)).r);
+          mtP1 = clamp((mtP1 - 0.5) * 1.7 + 0.5, 0.0, 1.0);
+          mtP2 = clamp((mtP2 - 0.5) * 1.7 + 0.5, 0.0, 1.0);
           float mtNoAlto = smoothstep(30.0, 90.0, vChaoY + (rb1 - 0.5) * 30.0);
           vec3 mtTerra = mix(uTerraMolhada, uCamada, 0.35 + 0.7 * mtP1) * mix(1.1, 1.3, mtNoAlto);
           mtTerra = mix(vec3(dot(mtTerra, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.9), mtTerra, mix(0.5, 0.25, mtNoAlto));
           vec3 mtPedra = mix(uLajeEscura, uLaje, 0.35 + 0.7 * mtP2);
-          mtTerra = mix(mtTerra, mtPedra, smoothstep(0.54, 0.66, mtP2 * 0.65 + mtP1 * 0.35) * 0.7);
-          mtPedra = mix(mtTerra, mtPedra, smoothstep(0.34, 0.5, mtP2 * 0.65 + mtP1 * 0.35));
+          mtTerra = mix(mtTerra, mtPedra, smoothstep(0.54 - 0.14 * mtNoAlto, 0.66 - 0.1 * mtNoAlto, mtP2 * 0.65 + mtP1 * 0.35) * 0.7);
+          mtPedra = mix(mtTerra, mtPedra, smoothstep(0.2, 0.62, mtP2 * 0.65 + mtP1 * 0.35));
           vec3 mtChao = (mtTerra * pesoFino.x + mtPedra * pesoFino.y) / max(pesoFino.x + pesoFino.y, 1e-3) * luzBioma / mtTinta;
+          mtVerde = pesoFino.z + pesoFino.w;
+          // Entre os fios curtos o chão aparece: o verde dele fica no tom da base do capim.
+          corBioma *= 1.0 - 0.38 * mtVerde * noMonte;
+          mtClareira = mtTerra * luzBioma;
           corBioma = mix(mix(corBioma, mtChao, (pesoFino.x + pesoFino.y) * noMonte * mtSeco), mtCor, mtRocha);
         }`;
+
+/** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
+const CLAREIRA_NA_MONTANHA = [
+  'cor = mix(cor, uChaoTerra * (0.85 + 0.30 * grao), terraChao);',
+  'cor = mix(cor, mix(uChaoTerra * (0.85 + 0.30 * grao), mtClareira, noMonte), terraChao * mix(1.0, mtVerde, noMonte));',
+] as const;
 
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {
   if (!MONTANHA.ligada) return FRAGMENTO_CODIGO.replace(' FORA_DA_MONTANHA', '');
   return FRAGMENTO_CODIGO.replace('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
-    .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = clamp((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0);`)
+    .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = clamp((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0);
+      float mtVerde = 1.0;
+      vec3 mtClareira = vec3(0.0);`)
     .replace('corBioma *= luzBioma;', ROCHA_MONTANHA);
 }
 
@@ -584,6 +598,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     fragmentoDecl: FRAGMENTO_DECL,
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
+      ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA] : []),
       // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
       ['#include <opaque_fragment>', '#include <opaque_fragment>\n      gl_FragColor.a = leitoMarca;'],
     ],
