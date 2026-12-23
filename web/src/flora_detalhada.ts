@@ -95,6 +95,8 @@ import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
 import { malhasDePedra } from './sim/pedra_malha';
+import { aplicarRochaDaMontanha, ehRochaPintada } from './rocha_montanha_view';
+import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
 import { URZE, malhasDeUrze } from './sim/urze';
 import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimples } from './copa_sombra_simples';
@@ -489,6 +491,8 @@ export type { ResumoFlora } from './sim/flora_plano';
 
 export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
+  /** MA4c: as rochas grandes da montanha, pintadas como o paredão (só com ela ligada). */
+  rochaMontanha?: THREE.MeshLambertMaterial;
   /** L5: a casca do tronco das árvores, com a curva da beira. */
   cascaArvore: THREE.MeshLambertMaterial;
   /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
@@ -613,6 +617,12 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   // V3b: as copas, os troncos das árvores e os frutos também leem a brisa e o
   // vento forte em ondas, rígidos (`sim/vento_copa`).
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
+  // MA4c: a rocha grande da montanha, pintada como o paredão.
+  const rochaMontanha = MONTANHA.ligada ? makeBarkMaterial(opcoes.wind) : undefined;
+  if (rochaMontanha) {
+    aplicarRochaDaMontanha(rochaMontanha, opcoes.chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0]);
+    aplicarNeveNoObjeto(rochaMontanha, opcoes.chao, superficieJson);
+  }
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
@@ -722,9 +732,9 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     estiloPerene: deitada(perene, false),
     estiloBetula: deitada(betula, false),
   };
-  if (!previewF1) return { casca, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  if (!previewF1) return { casca, rochaMontanha, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
   const copaPerene = copaEstilo(perene);
-  return { casca, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  return { casca, rochaMontanha, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
 }
 
 /**
@@ -820,6 +830,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   if (tipo === 'copa_caida') return materiais.copaCaida;
   if (tipo === 'urze') return materiais.f2.baixo;
+  if (tipo === 'rocha' && materiais.rochaMontanha && ehRochaPintada(nome)) return materiais.rochaMontanha;
   return materiais.casca;
 }
 
