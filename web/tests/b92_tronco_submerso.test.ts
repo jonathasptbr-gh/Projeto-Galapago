@@ -98,19 +98,20 @@ describe('o corte é o da malha desenhada', () => {
   });
 
   it('FORMA_PEDRA tem a altura e a pegada de cada pedra que a água corta', () => {
-    for (const [prefixo, f] of Object.entries(FORMA_PEDRA)) for (let i = 0; i < 3; i++) {
-      const { v } = MALHAS[`${prefixo}_${i}`];
+    for (const [prefixo, f] of Object.entries(FORMA_PEDRA)) for (let i = 0; i < (prefixo === 'Ombros' ? 2 : 3); i++) {
+      // A rocha partida varia mais de uma variante a outra.
+      const { v } = MALHAS[`${prefixo}_${i}`], mais = /^(Rochedos|Ombros)$/.test(prefixo) ? 0.04 : 0;
       let topo = 0;
       for (let k = 1; k < v.length; k += 3) topo = Math.max(topo, v[k]);
-      expect(Math.abs(topo - f.alto), prefixo).toBeLessThan(0.08);
+      expect(Math.abs(topo - f.alto), prefixo).toBeLessThan(0.08 + mais);
       let fundo = 0;
       for (let k = 1; k < v.length; k += 3) fundo = Math.min(fundo, v[k]);
-      expect(-fundo, prefixo).toBeLessThanOrEqual(f.fundo + 0.005);
-      expect(-fundo, prefixo).toBeGreaterThan(f.fundo - 0.13);
+      expect(-fundo, prefixo).toBeLessThanOrEqual(f.fundo + 0.005 + mais);
+      expect(-fundo, prefixo).toBeGreaterThan(f.fundo - 0.13 - mais);
       for (const h of [0.3, 0.5, 0.75]) {
         const p = corte(v, igual, 1, h * f.alto).flat(), q = (1 - h ** f.quina) ** (1 / f.quina);
-        expect(Math.abs(meia(p.map((a) => a[0])) - (f.meia + f.r) * q), `${prefixo} ${h}`).toBeLessThan(0.21);
-        expect(Math.abs(meia(p.map((a) => a[2])) - f.r * q), `${prefixo} ${h}`).toBeLessThan(0.17);
+        expect(Math.abs(meia(p.map((a) => a[0])) - (f.meia + f.r) * q), `${prefixo} ${h}`).toBeLessThan(0.21 + mais);
+        expect(Math.abs(meia(p.map((a) => a[2])) - f.r * q), `${prefixo} ${h}`).toBeLessThan(0.17 + mais);
       }
     }
   });
