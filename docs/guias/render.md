@@ -165,6 +165,20 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 - **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
 - **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora (com a copa T3) e grama e exige recarregar.
 
+## Chão de pedras
+
+Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`
+
+Onde não há gramado, a [montanha](mundo.md#montanha) é coberta por pedra solta com volume, do modo como a grama cobre o campo. Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, a esconde e mostra na hora. É só desenho: não barra, não muda o chão.
+
+- **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.
+- **Onde:** célula de serra (`^`), com o contorno desmanchado por ruído até ~2 u para dentro do gramado. Fora da água; acima de ~45° a pedra rareia, e na parede (~54°) fica só a que prendeu.
+- **Zonas:** miúda no patamar e na trilha, lasca na encosta, pedra média e maior ao pé do paredão (`CARTAO_PEDRA`, `tipoDoCartao`, `porPedras`).
+- **Cartão:** dois triângulos com um punhado de pedras. O atlas (`atlasDasPedras`) guarda a normal e o tom de cada pedra, não a luz: o sol da hora ilumina cada face, e a neve cai na de cima.
+- **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida.
+- **Pedra maior:** uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra. O cartão só recebe.
+- **Custo:** dois trechos de cartões e uma malha por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
+
 ## Trabalho que o quadro não faz
 
 Arquivos: `matrizes_fixas.ts`
