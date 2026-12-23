@@ -65,7 +65,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
-import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
+import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { PedrasSoltasView } from './chao_pedras_view';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
@@ -307,7 +307,7 @@ let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   altura: (x: number, z: number): number => alturaChaoEm({ x, z }),
   solta: (x: number, z: number): number =>
-    CHAO_PEDRAS.ligado && mapaJanela?.celulas[Math.floor(z) - mapaJanela.origem[1]]?.[Math.floor(x) - mapaJanela.origem[0]] === '^' ? 1 : 0,
+    (mapaJanela ? pedraSoltaEm(x, z, mapaJanela.semente, mapaJanela.celulas[Math.floor(z) - mapaJanela.origem[1]]?.[Math.floor(x) - mapaJanela.origem[0]] === '^') : 0),
 };
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);

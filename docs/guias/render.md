@@ -173,8 +173,9 @@ Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts
 Onde não há gramado, a [montanha](mundo.md#montanha) é coberta por pedra solta com volume, do modo como a grama cobre o campo. Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, a esconde e mostra na hora. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.
-- **Onde:** célula de serra (`^`), com o contorno desmanchado por ruído até ~2 u para dentro do gramado. Fora da água; acima de ~45° a pedra rareia, e na parede (~54°) fica só a que prendeu.
+- **Onde:** célula de serra (`^`), com o contorno desmanchado por ruído até ~2 u para dentro do gramado. Fora da água, salvo o seixo; acima de ~45° a pedra rareia, e na parede (~54°) fica só a que prendeu.
 - **Zonas:** miúda no patamar e na trilha, lasca na encosta, pedra média e maior ao pé do paredão (`CARTAO_PEDRA`, `tipoDoCartao`, `porPedras`).
+- **Margem de seixo** (`seixoDaMargem`): junto de rio e lago da montanha, uma zona de pedra redonda, de 2 a 5 u, que muda de largura e segue por baixo da água no raso. Molhada e escura junto da lâmina. No chão plano com gramado quase some, salvo nas entradas, que são pavimento cheio.
 - **Cartão:** dois triângulos com um punhado de pedras. O atlas (`atlasDasPedras`) guarda a normal e o tom de cada pedra, não a luz: o sol da hora ilumina cada face, e a neve cai na de cima.
 - **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida.
 - **Pé:** o desenho traz a sombra de contato (tom 0), escura em toda hora. Cada cartão tomba um pouco (`TOMBA`), para o desenho não repetir a linha.

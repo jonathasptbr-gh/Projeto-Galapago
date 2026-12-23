@@ -21,7 +21,7 @@ import { hash2, ruidoValor, smoothstep } from './ruido';
 export const CHAO_PEDRAS = { ligado: true };
 
 /** As linhas do atlas de cartões (`sim/pedra_cartao`), na ordem. */
-export const CARTAO_PEDRA = { miudo: 0, cascalho: 1, lasca: 2, avulsa: 3 } as const;
+export const CARTAO_PEDRA = { miudo: 0, cascalho: 1, lasca: 2, avulsa: 3, seixo: 4 } as const;
 export type TipoCartaoPedra = keyof typeof CARTAO_PEDRA;
 /** Desenhos por linha do atlas. */
 export const VARIANTES_CARTAO_PEDRA = 8;
@@ -33,7 +33,7 @@ export const LADO_TRECHO = TAMANHO_CHUNK / TRECHOS_PEDRAS;
 export interface LotePedras {
   /** Matriz 4×4 por cartão, deitada na encosta: a vista vira o cartão para a câmera e usa o plano do chão na profundidade. */
   matrizesCartoes: Float32Array;
-  /** Por cartão: o desenho (linha × variantes + coluna; + 0,5 espelha), o tom 0..1 e quanto puxa para a terra 0..1. */
+  /** Por cartão: o desenho (linha × variantes + coluna; + 0,5 espelha), o tom 0..1 e quanto puxa para a terra 0..1 (negativo: quanto está molhada pela água ao lado). */
   tonsCartoes: Float32Array;
   /** Onde começa cada trecho (`TRECHOS_PEDRAS` + 1). */
   cortesCartoes: Uint32Array;
@@ -68,6 +68,16 @@ const PEDRAS = { patamar: 0.3, encosta: 0.62, pe: 1.1 } as const;
 /** Meia largura (u) da pedra de malha. */
 const RAIO_PEDRA: readonly [number, number] = [0.09, 0.3];
 
+/** A margem de seixo: até onde (u) ela sobe da lâmina, da mais estreita à mais larga, e até onde desce por baixo dela. */
+const MARGEM_LARGA: readonly [number, number] = [1.8, 5];
+const MARGEM_FUNDO = 1.3;
+/** Quanto da margem de pedra sobra na mansa (chão plano e gramado) fora das entradas. */
+const MARGEM_MANSA = 0.12;
+/** Até onde (u) da lâmina a pedra fica molhada. */
+const MOLHADO = 0.7;
+/** Largura do seixo, em vezes a do cartão. */
+const LARGURA_SEIXO = 0.82;
+
 const S_CARTAO = 61057;
 const S_MEDIA = 61129;
 const S_BORDA = 61211;
@@ -98,7 +108,8 @@ export function pedrasDoChunk(
     solo[j * n + i] = soma / 16;
     if (soma) algum = true;
   }
-  if (!algum) return null;
+  const temAgua = aguaPodeTocarArea(x0, z0, TAMANHO_CHUNK + 1, TAMANHO_CHUNK + 1, semente);
+  if (!algum && !temAgua) return null;
 
   // O chão nos cantos, com margem para achar a parede; dentro do chunk, a encosta em cada canto.
   const lado = TAMANHO_CHUNK + 2 * EM_VOLTA + 1;
@@ -106,15 +117,14 @@ export function pedrasDoChunk(
   for (let j = 0; j < lado; j++) for (let i = 0; i < lado; i++) chao[j * lado + i] = alturaChao(campo, x0 - EM_VOLTA + i, z0 - EM_VOLTA + j, semente);
   const em = (i: number, j: number): number => chao[(j + EM_VOLTA) * lado + i + EM_VOLTA];
   const encosta = new Float32Array(n * n), pe = new Float32Array(n * n), rampa = new Float32Array(n * n), seco = new Float32Array(n * n).fill(9);
-  const temAgua = aguaPodeTocarArea(x0, z0, TAMANHO_CHUNK + 1, TAMANHO_CHUNK + 1, semente);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i;
-    if (solo[k] <= 0) continue;
+    if (somaDaMontanha(x0 + i, z0 + j, semente) < SOMA_MINIMA) { solo[k] = 0; continue; }
+    if (temAgua) seco[k] = Math.min(9, -aguaComBordaEm(x0 + i, z0 + j, semente).borda);
+    if (solo[k] <= 0 && seco[k] > MARGEM_LARGA[1] + 1) continue;
     encosta[k] = Math.hypot(em(i + 1, j) - em(i - 1, j), em(i, j + 1) - em(i, j - 1)) / 2;
     pe[k] = pertoDaParede(em, i, j);
     rampa[k] = rampaDoRelevo(x0 + i, z0 + j, semente);
-    if (temAgua) seco[k] = -aguaComBordaEm(x0 + i, z0 + j, semente).borda;
-    if (somaDaMontanha(x0 + i, z0 + j, semente) < SOMA_MINIMA) solo[k] = 0;
   }
   const ler: Grade = (g, x, z) => {
     const u = x - x0, v = z - z0, i = Math.max(0, Math.min(n - 2, Math.floor(u))), j = Math.max(0, Math.min(n - 2, Math.floor(v))), fx = u - i, fz = v - j, k = j * n + i;
@@ -161,19 +171,34 @@ export function pedrasDoChunk(
   const temSolo = (x: number, z: number): boolean => { const k = (z - z0) * n + x - x0; return solo[k] + solo[k + 1] + solo[k + n] + solo[k + n + 1] > 0; };
   // As maiores do chunk primeiro: o pedrisco se arruma em volta delas.
   for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (temSolo(x, z)) maioresDaCelula(x, z, anotarEm(Math.floor((x - x0) / LADO_TRECHO)));
+  const temMargem = (x: number, z: number): boolean => {
+    const k = (z - z0) * n + x - x0, a = Math.min(seco[k], seco[k + 1], seco[k + n], seco[k + n + 1]), b = Math.max(seco[k], seco[k + 1], seco[k + n], seco[k + n + 1]);
+    return a < MARGEM_LARGA[1] && b > -MARGEM_FUNDO;
+  };
   for (let t = 0; t < TRECHOS_PEDRAS; t++) {
     const tx = x0 + t * LADO_TRECHO, anotar = anotarEm(t);
     for (let z = z0; z < z1; z++) for (let x = tx; x < tx + LADO_TRECHO; x++) {
-      if (!temSolo(x, z)) continue;
+      const beira = temAgua && temMargem(x, z);
+      if (!beira && !temSolo(x, z)) continue;
       for (let q = 0; q < CARTOES_POR_CELULA; q++) {
         const h = (s: number): number => hash2(x, z, S_CARTAO + q * 17 + s);
         // A grade tremida: as pedras não se amontoam nem deixam buraco grande.
         const px = x + ((q % VAGAS) - 0.25 + 1.5 * h(1)) / VAGAS, pz = z + (Math.floor(q / VAGAS) - 0.25 + 1.5 * h(2)) / VAGAS;
         const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
-        if (h(3) >= c.chance) continue;
+        // Perto da lâmina a grade de 1 u não basta: vale a água no ponto.
+        const longe = beira && ler(seco, px, pz) < 2 ? -aguaComBordaEm(px, pz, semente).borda : ler(seco, px, pz);
+        const margem = beira ? seixoDaMargem(px, pz, longe, ler(solo, px, pz), ler(encosta, px, pz)) : 0;
+        if (h(3) >= Math.max(margem, longe > 0.1 ? c.chance : 0)) continue;
         if ((crateras.length && fundoDeCratera(crateras, px, pz)) || ocupado(px, pz, 0)) continue;
-        // Perto da beira a grade de 1 u não basta: vale a lâmina no ponto.
-        if (temAgua && ler(seco, px, pz) < 2 && aguaComBordaEm(px, pz, semente).borda > -0.1) continue;
+        if (h(10) < margem || longe <= 0.1) {
+          // Seixo: miúdo e regular junto da água, um pouco maior para fora.
+          const largura = LARGURA_SEIXO * (LARGURA_CARTAO[0] + (LARGURA_CARTAO[1] - LARGURA_CARTAO[0]) * h(4) ** 2) * (0.85 + 0.3 * smoothstep(0, 3, longe));
+          const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz), molhada = 1 - smoothstep(0.15, MOLHADO, longe + 0.4 * (h(9) - 0.5));
+          deitar(cartoes, px, y, pz, 0, largura, largura, largura, gx, gz);
+          tons.push(CARTAO_PEDRA.seixo * VARIANTES_CARTAO_PEDRA + Math.floor(h(6) * VARIANTES_CARTAO_PEDRA) + (h(7) < 0.5 ? 0.5 : 0), h(8), molhada > 0 ? -molhada : 0.3 * h(9));
+          anotar(y);
+          continue;
+        }
         const aoPe = ler(pe, px, pz), trilho = ler(rampa, px, pz);
         const largura = (LARGURA_CARTAO[0] + (LARGURA_CARTAO[1] - LARGURA_CARTAO[0]) * h(4) ** 1.6)
           * (0.6 + 0.4 * c.borda) * (0.82 + 0.4 * c.mancha) * (1 + 0.3 * aoPe) * (1 - 0.25 * trilho);
@@ -217,6 +242,29 @@ function cobertura(x: number, z: number, solo: number, encosta: number, seco: nu
   const mancha = smoothstep(0.25, 0.75, 0.65 * ruidoValor(x / 5.5, z / 5.5, S_BORDA + 1) + 0.35 * ruidoValor(x / 1.7, z / 1.7, S_BORDA + 2));
   const solta = Math.max(PRESA, 1 - smoothstep(ESCORRE[0], ESCORRE[1], encosta + treme * 0.4));
   return { chance: borda * solta * (0.75 + 0.25 * mancha) * smoothstep(0.1, 0.7, seco + treme * 0.5), borda, mancha };
+}
+
+/**
+ * Quanto (0..1) o ponto é margem de seixo, a `longe` u da lâmina (negativo:
+ * dentro dela). Uma zona de largura que muda, nunca uma linha. Na margem
+ * mansa — chão plano e gramado — quase não há, salvo nas entradas, que são
+ * pavimento cheio.
+ */
+function seixoDaMargem(x: number, z: number, longe: number, solo: number, encosta: number): number {
+  const largo = ruidoValor(x / 9, z / 9, S_BORDA + 3), treme = ruidoValor(x / 1.6, z / 1.6, S_BORDA + 4) - 0.5;
+  const ate = MARGEM_LARGA[0] + (MARGEM_LARGA[1] - MARGEM_LARGA[0]) * smoothstep(0.2, 0.8, largo) + 1.6 * treme;
+  const zona = smoothstep(-MARGEM_FUNDO, -0.5, longe + 0.8 * treme) * (1 - smoothstep(0.55 * ate, ate, longe));
+  const mansa = (1 - solo) * (1 - smoothstep(0.15, 0.4, encosta)), entrada = smoothstep(0.56, 0.66, ruidoValor(x / 6, z / 6, S_BORDA + 5) + 0.12 * treme);
+  return zona * (1 - mansa * (1 - MARGEM_MANSA) * (1 - entrada)) * (1 - smoothstep(ESCORRE[0], ESCORRE[1], encosta));
+}
+
+/** Quanto (0..1) do ponto é pedra solta que o corpo empurra: o chão sem gramado e a margem de seixo. */
+export function pedraSoltaEm(x: number, z: number, semente: number, semGramado: boolean): number {
+  if (!MONTANHA.ligada || !CHAO_PEDRAS.ligado) return 0;
+  if (semGramado) return 1;
+  if (somaDaMontanha(x, z, semente) < SOMA_MINIMA) return 0;
+  const { borda } = aguaComBordaEm(x, z, semente);
+  return borda > -MARGEM_LARGA[1] - 1 ? seixoDaMargem(x, z, -borda, 0, 0) : 0;
 }
 
 function tipoDoCartao(sorte: number, inclinado: number, pe: number): TipoCartaoPedra {

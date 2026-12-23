@@ -31,6 +31,7 @@ export interface AtlasPedras { dados: Uint8Array; largura: number; altura: numbe
 
 /** Os planos de uma pedra de meia largura ~1: `fina` achata (a lasca). */
 function planosDaPedra(fina: boolean, faces: number, r: () => number): Plano[] {
+  if (faces === FACES_SEIXO) return direcoes(faces, 0.3, r).map((n) => ({ n, d: 0.86 + 0.08 * r() }));
   if (!fina) return direcoes(faces, 0.55, r).map((n) => ({ n, d: 0.7 + 0.28 * r() }));
   const out: Plano[] = [{ n: unit([(r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3]), d: 0.2 + 0.12 * r() }, { n: [0, -1, 0], d: 0.2 }];
   const lados = 5 + Math.floor(r() * 2), giro = r() * Math.PI * 2;
@@ -47,7 +48,10 @@ const RECEITA: Record<TipoCartaoPedra, { n: readonly [number, number]; raio: rea
   cascalho: { n: [5, 8], raio: [0.08, 0.19], fina: 0.2 },
   lasca: { n: [5, 8], raio: [0.09, 0.22], fina: 0.9 },
   avulsa: { n: [4, 6], raio: [0.05, 0.25], fina: 0.25 },
+  // O seixo é redondo (`FACES_SEIXO`): a água gastou as quinas.
+  seixo: { n: [9, 14], raio: [0.05, 0.14], fina: 0 },
 };
+const FACES_SEIXO = 26;
 
 /**
  * O atlas: uma linha por tipo, uma coluna por desenho. RG a normal no espaço
@@ -87,7 +91,7 @@ export function atlasDasPedras(): AtlasPedras {
       const tomba = fina ? (rnd() - 0.5) * 0.7 : 0, ct = Math.cos(tomba), st = Math.sin(tomba);
       const vira = (p: V3): V3 => { const y = p[1] * ct - p[0] * st, x = p[0] * ct + p[1] * st; return [x * c - p[2] * s, y, x * s + p[2] * c]; };
       const leva = (p: V3): V3 => { const q = vira([p[0], p[1] * alto, p[2] * fino]); return soma(centro, mul(soma(q, [0, 0.45, 0]), raio)); };
-      poliedro(planosDaPedra(fina, 11, rnd), (pa, pb, pc) => {
+      poliedro(planosDaPedra(fina, tipo === 'seixo' ? FACES_SEIXO : 11, rnd), (pa, pb, pc) => {
         const [A, B, C] = [leva(pa), leva(pb), leva(pc)];
         let nm = unit(cruz(sub(B, A), sub(C, A)));
         if (ponto(nm, sub(mul(soma(soma(A, B), C), 1 / 3), soma(centro, [0, 0.45 * raio, 0]))) < 0) nm = mul(nm, -1);
