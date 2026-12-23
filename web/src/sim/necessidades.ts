@@ -516,16 +516,6 @@ export function passoDaOpcao(ligada: boolean, nec: Necessidades, dt: number, rel
   return ligada ? nec.passo(dt * relogio, acao, amb, dt) : false;
 }
 
-/**
- * A energia do sprint no corpo: ligada, a estamina deixa de existir — correr
- * só depende da sede (cheia o bastante para sair, zerada não corre).
- * Desligada, a do corpo, como antes.
- */
-export function energiaDoSprint(ligada: boolean, nec: Necessidades, energiaDoCorpo: number): number {
-  if (!ligada || nec.morta) return energiaDoCorpo;
-  return nec.sede > 0 ? 1 : 0;
-}
-
 /** Multiplicador do tamanho do lobo: o da fase (E5) só com a opção ligada. */
 export function escalaDoPorte(ligada: boolean, escalaDaFase: number): number {
   return ligada ? escalaDaFase : 1;

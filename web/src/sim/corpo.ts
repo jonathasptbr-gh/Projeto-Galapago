@@ -162,10 +162,7 @@ export interface BoteDef {
 
 export interface SprintDef {
   fator?: number;
-  gasto_s?: number;
-  recarga_s?: number;
   cauda_s?: number;
-  minimo?: number;
 }
 
 export interface EmbaloDef {
@@ -252,8 +249,6 @@ export interface Comando {
 export interface RegraTerreno {
   /** Multiplicador de velocidade (0..1; 1 = chão neutro). */
   fatorVelocidade(x: number, y: number): number;
-  /** Bônus de gasto de energia no sprint (0..1; 0 = chão neutro). */
-  ganhoEnergia(x: number, y: number): number;
   /** O chão está em chamas ali? O passeio sozinho não entra. */
   emChamas?(x: number, y: number): boolean;
 }
@@ -456,8 +451,7 @@ export class Corpo {
   _cargaMaxS = 0.5; // `cargaTiroS` travado no começo da carga
   _cargaAlvoId = ''; // alvo marcado copiado no início da carga
   _cargaPonto: Vec2 | null = null; // R42: sem marca, o ponto do tiro (destino do caminho)
-  // SPRINT (v0.11): segurar DURANTE um caminho acelera e gasta ENERGIA.
-  energia = 1;
+  // SPRINT (v0.11): segurar DURANTE um caminho acelera. Quem o limita é só a sede (`bloqueio.correr`).
   _sprint = false;
   _sprintCfg: SprintDef = {};
   /** RAMPA (v0.18): tempo desde o começo da rota ATUAL. */
@@ -1185,7 +1179,7 @@ export class Corpo {
   /** Quanto o SPRINT acelera AGORA (1 = normal), com a CAUDA caindo aos poucos. */
   _fatorSprint(): number {
     const cheio = Math.max(this._sprintCfg.fator ?? 1.7, 1);
-    if (this._sprint && this.energia > 0) return cheio;
+    if (this._sprint) return cheio;
     if (this._sprintCaudaT <= 0) return 1;
     const dur = Math.max(this._sprintCfg.cauda_s ?? 0.6, 0.01);
     const u = clamp(this._sprintCaudaT / dur, 0, 1);
@@ -1213,18 +1207,6 @@ export class Corpo {
     const f = regra.fatorVelocidade(this.pos.x, this.pos.y);
     if (!Number.isFinite(f) || f <= 0) return 1;
     return clamp(f, 0, 1);
-  }
-
-  /**
-   * Ganho de energia do TERRENO externo no ponto atual (0..1).
-   * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 0 (sem custo extra).
-   */
-  _ganhoTerreno(): number {
-    const regra = this.terreno;
-    if (!regra) return 0;
-    const g = regra.ganhoEnergia(this.pos.x, this.pos.y);
-    if (!Number.isFinite(g) || g <= 0) return 0;
-    return clamp(g, 0, 1);
   }
 
   // ---------------------------------------------------------------- efeitos
@@ -1639,14 +1621,13 @@ export class Corpo {
 
   /**
    * SEGURAR (v0.16) — **CORRER**; sem caminho, a HABILIDADE:
-   * zera a carga em curso; com caminho e energia liga o SPRINT CONTÍNUO; sem
-   * caminho (ou sem energia) ativa a habilidade em si mesmo (a cratera).
+   * zera a carga em curso; com caminho liga o SPRINT CONTÍNUO; sem
+   * caminho ativa a habilidade em si mesmo (a cratera).
    */
   _cmdSegurar(): string {
     if (this._cargaAtiva) this._zerarCarga();
     if (this.emRota() || this._diretaAtiva) {
       if (this.bloqueio.correr) return 'recusado: sem sede';
-      if (this.energia <= (this._sprintCfg.minimo ?? 0.08)) return 'recusado: sem energia';
       if (this._sprint) return 'ok: já em sprint';
       if (!this.trote) {
         // corrida acelerada não existe em cima de uma caminhada
@@ -2252,21 +2233,6 @@ export class Corpo {
       if (this._sprint) this.eventos.push('sprint:off');
       this._sprint = false;
       this._sprintCaudaT = 0;
-    }
-    // ENERGIA do sprint: gasta acelerando no caminho, recupera parada/andando
-    if (this._sprint && (this.emRota() || this._diretaAtiva) && this.energia > 0) {
-      // o TERRENO pode encarecer o sprint (neve funda: +30% com ganho 0,3)
-      this.energia = Math.max(
-        0,
-        this.energia - (this._sprintCfg.gasto_s ?? 0.45) * (1 + this._ganhoTerreno()) * dt
-      );
-      if (this.energia <= 0) {
-        this._sprint = false;
-        this._sprintCaudaT = Math.max(this._sprintCfg.cauda_s ?? 0.6, 0);
-        this.eventos.push('sprint:off');
-      }
-    } else {
-      this.energia = Math.min(1, this.energia + (this._sprintCfg.recarga_s ?? 0.22) * dt);
     }
     // GOLPE DO INIMIGO (v0.14): o empurrão desliza e, atordoada, ela não anda
     if (length(this._empurraoExt) > 0.01) this._aplicarEmpurrao(dt, mundo);

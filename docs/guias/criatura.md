@@ -46,7 +46,7 @@ Dados: `gestos.json`, `acoes.json`
 
 **Corrida travada** (função, por decisão do operador): com ela já correndo pelo segurar, arrastar o mesmo dedo desenha a rota nova a partir dela sem parar a corrida, e ao soltar ela **continua correndo**. Outro traço também não a para.
 
-- **Para** no fim da rota, com o esbarrão, o golpe, a sede zerada ou a estamina gasta (sem SOBREVIVÊNCIA).
+- **Para** no fim da rota, com o esbarrão, o golpe ou a sede zerada. Correr não cansa: sem a SOBREVIVÊNCIA nada a limita.
 - **Para na mão:** segurar de novo, sem arrastar, e soltar.
 - **Por que o soltar não para:** depois do arrasto o gesto termina como `trajetoria`, não como `segurar_fim`, e só este manda `soltar_segurar`. É de propósito: não "corrigir".
 
@@ -106,7 +106,7 @@ Arquivos: `teclado.ts`, `sim/teclado.ts`, `mouse.ts`
 Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta não mudam.
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelo mesmo corpo (`Corpo.dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
-- **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Acabou a estamina com ele apertado, ela volta a correr em `ENERGIA_VOLTA_A_CORRER`.
+- **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Se a corrida para com ele apertado, volta assim que puder.
 - **Não há contorno, pulo automático nem ponte** no teclado. Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - **O botão esquerdo no canvas não faz nada:** nem rota, nem toque. Painéis seguem clicáveis.
@@ -238,7 +238,7 @@ Arquivos: `sobrevivencia.ts`, `sim/necessidades.ts`, `sim/barra.ts`, `barra_tom.
 
 Dados: `necessidades.json`
 
-**Começa desligada** (⚙ › SOBREVIVÊNCIA, `galapago-sobrevivencia`). Desligada, não há barra, bicho que ataque nem morte, a corrida usa a estamina antiga e o lobo tem o tamanho normal. Os números, todos provisórios, estão em [`necessidades.json`](../../dados/necessidades.json).
+**Começa desligada** (⚙ › SOBREVIVÊNCIA, `galapago-sobrevivencia`). Desligada, não há barra, bicho que ataque nem morte, a corrida não gasta nem cansa e o lobo tem o tamanho normal. Os números, todos provisórios, estão em [`necessidades.json`](../../dados/necessidades.json).
 
 **A barra** fica no topo, sem texto nem número. A faixa vermelha é a **vida**; por dentro corre a linha **fome, sede e sono**, em três terços da vida. Os três trechos são a energia: não há estamina à parte.
 

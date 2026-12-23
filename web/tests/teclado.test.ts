@@ -143,7 +143,7 @@ describe('teclado: corpo', () => {
     expect(k.aplicar(c, m, [], 0)).toEqual([]);
   });
 
-  it('Shift corre só andando, gasta energia e solta com a cauda', () => {
+  it('Shift corre só andando e solta com a cauda', () => {
     const [m, c] = setup();
     const k = new ControleTeclado();
     k.pressionar('ShiftLeft');
@@ -153,7 +153,6 @@ describe('teclado: corpo', () => {
     k.pressionar('KeyW');
     rodar(c, m, k, 0.6);
     expect(c.correndo()).toBe(true);
-    expect(c.energia).toBeLessThan(1);
     expect(c._fatorSprint()).toBeCloseTo(acoes.sprint?.fator ?? 1.7, 6);
     k.soltar('ShiftLeft');
     k.aplicar(c, m, [], 0);

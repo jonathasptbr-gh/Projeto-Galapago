@@ -43,7 +43,6 @@ function correr(m: Mundo, c: Corpo, b: Vec2, rapido = true): { eventos: string[]
   let parouEm: Vec2 | null = null;
   let depois = 0;
   for (let t = 0; t < 12; t += DT) {
-    c.energia = 1;
     c.passo(DT, m, []);
     const ev = c.drenarEventos();
     eventos.push(...ev);
@@ -104,7 +103,6 @@ describe('B48 — o esbarrão na árvore para e desfaz o caminho', () => {
     c.comandar({ acao: 'mover', pontos: pts }, m, []);
     c.comandar({ acao: 'segurar' }, m, []);
     for (let t = 0; t < 6; t += DT) {
-      c.energia = 1;
       c.passo(DT, m, []);
       if (!c.drenarEventos().includes('esbarrao:arvore')) continue;
       const { arvore } = c.esbarraoEm!;

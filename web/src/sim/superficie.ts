@@ -130,7 +130,6 @@ export interface SuperficieConfig {
     neve_funda?: number;
     atraso?: number;
     trilha?: number;
-    ganho_energia?: number;
     /** R4: quanto a lama do banhado cheio atrasa a marcha (0..1). */
     lama?: number;
   };
@@ -155,7 +154,7 @@ export const PADRAO: SuperficieConfig = {
   umidade: { chuva_hora: 0.5, secagem_meia_vida_h: 24, banhado: 0.8, banhado_entre: 0.35 },
   serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.0625, meia_vida_h: 720 },
   pisada: { raio: 0.4, pegada: 0.4, neve_baixa: 0.14, umidade: 0.1, meia_vida_h: 72, meia_vida_sem_neve_h: 0.6 },
-  velocidade: { neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3, lama: 0.25 },
+  velocidade: { neve_funda: 0.5, atraso: 0.35, trilha: 0.6, lama: 0.25 },
 };
 
 /**
@@ -194,7 +193,6 @@ interface Resolvido {
     neve_funda: number;
     atraso: number;
     trilha: number;
-    ganho_energia: number;
     lama: number;
   };
 }
@@ -263,7 +261,6 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
       neve_funda: fracao(ve.neve_funda, PADRAO.velocidade!.neve_funda!),
       atraso: fracao(ve.atraso, PADRAO.velocidade!.atraso!),
       trilha: fracao(ve.trilha, PADRAO.velocidade!.trilha!),
-      ganho_energia: taxa(ve.ganho_energia, PADRAO.velocidade!.ganho_energia!),
       lama: fracao(ve.lama, PADRAO.velocidade!.lama!),
     },
   };
@@ -850,13 +847,6 @@ export class Superficie {
     const j = Math.floor((z - this.cfg.z0) * this.cfg.resolucao);
     if (i < 0 || j < 0 || i >= this.larguraTex || j >= this.alturaTex) return 0;
     return this.lama[j * this.larguraTex + i];
-  }
-
-  /** Bônus de energia por passo na neve funda (0 fora dela ou na trilha). */
-  ganhoEnergia(x: number, z: number, olhar?: { x: number; y: number }): number {
-    const v = this.cfg.velocidade;
-    const a = this.adiante(x, z, olhar);
-    return v.ganho_energia * this.pesoDaNeve(a);
   }
 
   /** Escreve os quatro canais do texel `k` na textura RGBA; `true` se algum byte mudou. */

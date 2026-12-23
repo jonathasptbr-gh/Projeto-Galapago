@@ -99,8 +99,7 @@ test('segurar com rota, arrastar e soltar: ela segue correndo; segurar de novo e
   await page.evaluate(() => {
     const c = window.__GALAPAGO__.corpo;
     c.cancelarRota();
-    // Só o gesto está em prova: nem a estamina nem uma árvore do caminho param a corrida.
-    c._sprintCfg = { ...c._sprintCfg, gasto_s: 0 };
+    // Só o gesto está em prova: uma árvore do caminho não para a corrida.
     c._checarEsbarrao = () => {};
     // E a um décimo do passo: se o quadro demora no CI, o caminho acabaria no meio da prova.
     const passo = c.passo.bind(c);
@@ -175,7 +174,6 @@ test('a batida na árvore encerra o traço em curso; um traço novo a leva', asy
     window.__esbarrou = false;
     const passo = c.passo.bind(c);
     c.passo = (dt, m, alvos) => {
-      c.energia = 1;
       c._sprint = !window.__esbarrou;
       passo(dt, m, alvos);
       if (c.eventos.includes('esbarrao:arvore')) window.__esbarrou = true;
