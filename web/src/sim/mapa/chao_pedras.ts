@@ -1,5 +1,5 @@
 /**
- * CHÃO DE PEDRAS (MA3b): onde não há gramado, o chão da montanha é coberto por
+ * CHÃO DE PEDRAS (MA3b): onde a cobertura (`cobertura_montanha.ts`) é de pedra, o chão da montanha é coberto por
  * pedra solta, do modo como a grama cobre o campo — cartões de pedra miúda e,
  * entre eles, pedras maiores de malha. Puro: cada célula de mundo sorteia as
  * suas pedras, então a mesma célula dá as mesmas pedras em qualquer chunk ou
@@ -12,7 +12,8 @@ import type { CampoNiveis } from '../niveis';
 import { alturaChao } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
-import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { coberturaDaMontanha, coberturaDoChao, coberturaVazia, type CoberturaMontanha } from './cobertura_montanha';
+import { MONTANHA, RAIO_MACICO, primeiraMontanha } from './montanha';
 import { PAREDE } from './pedras_montanha';
 import { aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
@@ -61,21 +62,21 @@ const LASCA: readonly [number, number] = [0.27, 0.5];
 const PE = 4;
 /** Quanto (u) do chão é lido em volta do chunk: o alcance do pé. */
 const EM_VOLTA = PE + 1;
-/** Soma (u) do maciço em que a pedra solta começa. */
-const SOMA_MINIMA = 1.5;
+/** Quanto cada parte da cobertura que não é pedra solta conta como chão de pedra: a terra tem pedra esparsa, e a rocha a que ficou presa. */
+const NA_TERRA = 0.45;
+const NA_ROCHA = 1;
 /** Pedras de malha por célula: no patamar, na encosta e a mais no pé do paredão. */
 const PEDRAS = { patamar: 0.3, encosta: 0.62, pe: 1.1 } as const;
 /** Meia largura (u) da pedra de malha. */
 const RAIO_PEDRA: readonly [number, number] = [0.09, 0.3];
 
-/** A margem de seixo: até onde (u) ela sobe da lâmina, da mais estreita à mais larga, e até onde desce por baixo dela. */
-const MARGEM_LARGA: readonly [number, number] = [1.8, 5];
+/** Quanto (0..1) do cartão é seixo na margem cheia: na suave, que é pavimento, e na de pedra, entre as pedras. */
+const SEIXO = { suave: 0.95, pedra: 0.55 } as const;
+/** Até onde (u) o seixo desce por baixo da lâmina. */
 const MARGEM_FUNDO = 1.3;
 /** O fundo (u) em que o seixo acaba, e a queda da água por unidade em que não há nenhum. */
 const RASO = 0.45;
 const QUEDA = 0.6;
-/** Quanto da margem de pedra sobra na mansa (chão plano e gramado) fora das entradas. */
-const MARGEM_MANSA = 0.12;
 /** Até onde (u) da lâmina a pedra fica molhada. */
 const MOLHADO = 0.7;
 /** Largura do seixo, em vezes a do cartão. */
@@ -88,47 +89,56 @@ const S_BORDA = 61211;
 /** Valor num ponto de uma grade de cantos inteiros. */
 type Grade = (g: Float32Array, x: number, z: number) => number;
 
+/** Quanto (0..1) do ponto é chão de pedra e quanto é margem de seixo. */
+export interface CobrePedra { solo: number; seixo: number }
+
+/** O que a cobertura da montanha (`coberturaDoChao`) dá para as pedras. Escreve em `saida`. */
+function pedraDaCobertura(c: CoberturaMontanha, saida: CobrePedra): CobrePedra {
+  const m = c.margem;
+  saida.solo = c.peso * (c.pedra + NA_TERRA * c.terra + NA_ROCHA * c.rocha);
+  saida.seixo = m ? c.peso * (1 - c.rocha) * smoothstep(-MARGEM_FUNDO, -0.5, m.dist) * (SEIXO.suave * m.suave * smoothstep(0.35, 0.75, m.zona) + SEIXO.pedra * m.pedra * smoothstep(0.1, 0.6, m.zona)) : 0;
+  return saida;
+}
+
+const daRegra: CoberturaMontanha = coberturaVazia();
+
 /**
- * As pedras do chunk `(cx, cz)`; `null` onde não há nenhuma. `pedra(x, z)` diz
- * se a célula de mundo é chão sem gramado; o contorno dela é desmanchado aqui.
+ * As pedras do chunk `(cx, cz)`; `null` onde não há nenhuma. `cobre` troca a
+ * cobertura da montanha por outra (o teste).
  */
 export function pedrasDoChunk(
   cx: number, cz: number, semente: number, campo: CampoNiveis | null | undefined,
-  pedra: (x: number, z: number) => boolean, crateras: readonly EdicaoRelevo[] = [],
+  crateras: readonly EdicaoRelevo[] = [], cobre?: (x: number, z: number) => CobrePedra,
 ): LotePedras | null {
   if (!MONTANHA.ligada) return null;
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
   const m = primeiraMontanha(semente);
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return null;
 
-  // O contorno do chão sem gramado, borrado em 5×5 células nos cantos: 0 no gramado, 1 na pedra.
   const n = TAMANHO_CHUNK + 1;
-  const solo = new Float32Array(n * n);
-  let algum = false;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    let soma = 0;
-    for (let b = -2; b < 2; b++) for (let a = -2; a < 2; a++) if (pedra(x0 + i + a, z0 + j + b)) soma++;
-    solo[j * n + i] = soma / 16;
-    if (soma) algum = true;
-  }
-  const temAgua = aguaPodeTocarArea(x0, z0, TAMANHO_CHUNK + 1, TAMANHO_CHUNK + 1, semente);
-  if (!algum && !temAgua) return null;
-
   // O chão nos cantos, com margem para achar a parede; dentro do chunk, a encosta em cada canto.
   const lado = TAMANHO_CHUNK + 2 * EM_VOLTA + 1;
   const chao = new Float32Array(lado * lado);
   for (let j = 0; j < lado; j++) for (let i = 0; i < lado; i++) chao[j * lado + i] = alturaChao(campo, x0 - EM_VOLTA + i, z0 - EM_VOLTA + j, semente);
   const em = (i: number, j: number): number => chao[(j + EM_VOLTA) * lado + i + EM_VOLTA];
   const encosta = new Float32Array(n * n), pe = new Float32Array(n * n), rampa = new Float32Array(n * n), seco = new Float32Array(n * n).fill(9);
+  const solo = new Float32Array(n * n), seixo = new Float32Array(n * n), aqui: CobrePedra = { solo: 0, seixo: 0 };
+  const temAgua = aguaPodeTocarArea(x0, z0, TAMANHO_CHUNK + 1, TAMANHO_CHUNK + 1, semente);
+  let algum = false;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i;
-    if (somaDaMontanha(x0 + i, z0 + j, semente) < SOMA_MINIMA) { solo[k] = 0; continue; }
-    if (temAgua) seco[k] = Math.min(9, -aguaComBordaEm(x0 + i, z0 + j, semente).borda);
-    if (solo[k] <= 0 && seco[k] > MARGEM_LARGA[1] + 1) continue;
     encosta[k] = Math.hypot(em(i + 1, j) - em(i - 1, j), em(i, j + 1) - em(i, j - 1)) / 2;
+    // A mesma conta de `coberturaDaMontanha`, com o chão já lido.
+    const q = cobre ? cobre(x0 + i, z0 + j) : pedraDaCobertura(coberturaDoChao(x0 + i, z0 + j, semente, em(i, j), (Math.atan(encosta[k]) * 180) / Math.PI, daRegra), aqui);
+    solo[k] = q.solo;
+    seixo[k] = q.seixo;
+    if (temAgua) seco[k] = Math.min(9, -aguaComBordaEm(x0 + i, z0 + j, semente).borda);
+    if (q.solo <= 0 && q.seixo <= 0) continue;
+    algum = true;
     pe[k] = pertoDaParede(em, i, j);
     rampa[k] = rampaDoRelevo(x0 + i, z0 + j, semente);
   }
+  if (!algum) return null;
   const ler: Grade = (g, x, z) => {
     const u = x - x0, v = z - z0, i = Math.max(0, Math.min(n - 2, Math.floor(u))), j = Math.max(0, Math.min(n - 2, Math.floor(v))), fx = u - i, fz = v - j, k = j * n + i;
     return (g[k] * (1 - fx) + g[k + 1] * fx) * (1 - fz) + (g[k + n] * (1 - fx) + g[k + n + 1] * fx) * fz;
@@ -174,10 +184,7 @@ export function pedrasDoChunk(
   const temSolo = (x: number, z: number): boolean => { const k = (z - z0) * n + x - x0; return solo[k] + solo[k + 1] + solo[k + n] + solo[k + n + 1] > 0; };
   // As maiores do chunk primeiro: o pedrisco se arruma em volta delas.
   for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (temSolo(x, z)) maioresDaCelula(x, z, anotarEm(Math.floor((x - x0) / LADO_TRECHO)));
-  const temMargem = (x: number, z: number): boolean => {
-    const k = (z - z0) * n + x - x0, a = Math.min(seco[k], seco[k + 1], seco[k + n], seco[k + n + 1]), b = Math.max(seco[k], seco[k + 1], seco[k + n], seco[k + n + 1]);
-    return a < MARGEM_LARGA[1] && b > -MARGEM_FUNDO;
-  };
+  const temMargem = (x: number, z: number): boolean => { const k = (z - z0) * n + x - x0; return seixo[k] + seixo[k + 1] + seixo[k + n] + seixo[k + n + 1] > 0; };
   for (let t = 0; t < TRECHOS_PEDRAS; t++) {
     const tx = x0 + t * LADO_TRECHO, anotar = anotarEm(t);
     for (let z = z0; z < z1; z++) for (let x = tx; x < tx + LADO_TRECHO; x++) {
@@ -191,10 +198,10 @@ export function pedrasDoChunk(
         // Perto da lâmina a grade de 1 u não basta: vale a água no ponto.
         const naGrade = ler(seco, px, pz), agua = beira && naGrade > -MARGEM_FUNDO - 0.6 && naGrade < 1.2 ? aguaComBordaEm(px, pz, semente) : null;
         const longe = agua ? -agua.borda : naGrade;
-        const seixo = beira && h(3) < seixoDaMargem(px, pz, longe, ler(solo, px, pz), ler(encosta, px, pz));
-        if (!seixo && (longe <= 0.1 || h(10) >= c.chance)) continue;
+        const redondo = beira && longe > -MARGEM_FUNDO && h(3) < ler(seixo, px, pz) + 0.3 * (ruidoValor(px / 1.6, pz / 1.6, S_BORDA + 4) - 0.5) * smoothstep(0, 0.2, ler(seixo, px, pz));
+        if (!redondo && (longe <= 0.1 || h(10) >= c.chance)) continue;
         if ((crateras.length && fundoDeCratera(crateras, px, pz)) || ocupado(px, pz, 0)) continue;
-        if (seixo) {
+        if (redondo) {
           const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz), a = agua?.agua;
           // Só no raso, fora da queda, e nunca numa parede que a grade de 1 u não viu.
           if (Math.hypot(gx, gz) > ESCORRE[0] || (a && (a.nivel - y > RASO || a.declive > QUEDA || (a.queda ?? 0) > 0.1))) continue;
@@ -251,27 +258,13 @@ function cobertura(x: number, z: number, solo: number, encosta: number, seco: nu
   return { chance: borda * solta * (0.75 + 0.25 * mancha) * smoothstep(0.1, 0.7, seco + treme * 0.5), borda, mancha };
 }
 
-/**
- * Quanto (0..1) o ponto é margem de seixo, a `longe` u da lâmina (negativo:
- * dentro dela). Uma zona de largura que muda, nunca uma linha. Na margem
- * mansa — chão plano e gramado — quase não há, salvo nas entradas, que são
- * pavimento cheio.
- */
-function seixoDaMargem(x: number, z: number, longe: number, solo: number, encosta: number): number {
-  const largo = ruidoValor(x / 9, z / 9, S_BORDA + 3), treme = ruidoValor(x / 1.6, z / 1.6, S_BORDA + 4) - 0.5;
-  const ate = MARGEM_LARGA[0] + (MARGEM_LARGA[1] - MARGEM_LARGA[0]) * smoothstep(0.2, 0.8, largo) + 1.6 * treme;
-  const zona = smoothstep(-MARGEM_FUNDO, -0.5, longe + 0.8 * treme) * (1 - smoothstep(0.55 * ate, ate, longe));
-  const mansa = (1 - solo) * (1 - smoothstep(0.15, 0.4, encosta)), entrada = smoothstep(0.62, 0.72, ruidoValor(x / 6, z / 6, S_BORDA + 5) + 0.12 * treme);
-  return zona * (1 - mansa * (1 - MARGEM_MANSA) * (1 - entrada)) * (1 - smoothstep(ESCORRE[0], ESCORRE[1], encosta));
-}
-
-/** Quanto (0..1) do ponto é pedra solta que o corpo empurra: o chão sem gramado e a margem de seixo. */
-export function pedraSoltaEm(x: number, z: number, semente: number, semGramado: boolean, encosta: number): number {
+/** Quanto (0..1) do ponto é pedra solta que o corpo empurra: o chão de pedra e a margem de seixo. `chao`: a altura do chão. */
+export function pedraSoltaEm(x: number, z: number, semente: number, chao: (x: number, z: number) => number): number {
   if (!MONTANHA.ligada || !CHAO_PEDRAS.ligado) return 0;
-  if (semGramado) return 1;
-  if (somaDaMontanha(x, z, semente) < SOMA_MINIMA) return 0;
-  const { borda } = aguaComBordaEm(x, z, semente);
-  return borda > -MARGEM_LARGA[1] - 1 ? seixoDaMargem(x, z, -borda, 0, encosta) : 0;
+  const c = coberturaDaMontanha(x, z, semente, chao, daRegra);
+  if (c.peso <= 0) return 0;
+  const q = pedraDaCobertura(c, { solo: 0, seixo: 0 });
+  return Math.min(1, q.solo + q.seixo);
 }
 
 function tipoDoCartao(sorte: number, inclinado: number, pe: number): TipoCartaoPedra {

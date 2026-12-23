@@ -70,7 +70,6 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
-import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { PedrasSoltasView } from './chao_pedras_view';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
@@ -319,11 +318,7 @@ let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
   altura: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
-  solta: (x: number, z: number): number => {
-    if (!mapaJanela) return 0;
-    const em = (a: number, b: number): number => alturaDoLeito(mapaJanela!, a, b), encosta = Math.hypot(em(x + 0.5, z) - em(x - 0.5, z), em(x, z + 0.5) - em(x, z - 0.5));
-    return pedraSoltaEm(x, z, mapaJanela.semente, mapaJanela.celulas[Math.floor(z) - mapaJanela.origem[1]]?.[Math.floor(x) - mapaJanela.origem[0]] === '^', encosta);
-  },
+  solta: (x: number, z: number): number => (mapaJanela ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.altura) : 0),
 };
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);
