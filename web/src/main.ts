@@ -2506,8 +2506,8 @@ const pontoSeco = (pts: [number, number][]): [number, number] | undefined =>
 /**
  * E2b — o TOQUE só vale num alvo válido: marca (trava de mira), desmarca
  * (de novo no marcado) ou, com um inimigo marcado, ATIRA (fogo, se ligado no
- * seletor); sem inimigo marcado e no meio de um caminho, atira para o destino
- * dele (R42). Parada, o toque no vazio não faz nada. Cada ação custa sono.
+ * seletor); sem inimigo marcado, no meio de um traço e com fogo, atira para o
+ * destino dele (R42). Senão, o toque no vazio não faz nada. Cada ação custa sono.
  */
 function tratarToque(pontoEvento: Vec2 | null): void {
   if (!corpo || !mundo) return;
@@ -2516,8 +2516,9 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   toqueSolto = null;
   const ponto = solto ? solto.ponto : pontoEvento;
   const tocaveis = solto ? solto.tocaveis : tocaveisAgora(ponto);
-  const destino = solto ? solto.destino : destinoDoCaminho(); // R42
-  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX, !!destino);
+  const destino = solto ? solto.destino : corpo.destinoDoTraco(); // R42
+  const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
+  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX, comFogo && !!destino);
   if (r.acao === 'nada') return;
   if (!sobrevivencia.comando(r.acao)) return;
   // E3b: o toque no próprio animal a faz deitar (com sono) ou acordar.
@@ -2539,8 +2540,7 @@ function tratarToque(pontoEvento: Vec2 | null): void {
     return;
   }
   // tiro = fogo; FOGO desligado no seletor (ou fome zerada): a mesma carga
-  // solta só um ROSNADO (intimidação), sem projétil e sem gastar fome.
-  const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
+  // solta no inimigo marcado só um ROSNADO, sem projétil e sem gastar fome.
   corpo.tiroComElemento = comFogo;
   // a fome é gasta no disparo (`tiro:disparo`, no laço): a carga desfeita não custa nada
   corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], destino: r.id === '' ? destino : undefined } as ComandoCorpo, mundo, alvos);
@@ -2582,10 +2582,6 @@ function naTelaMundo(x: number, y: number, z: number): boolean {
 }
 /** E2b: o ponto e os tocáveis do instante em que o dedo do toque saiu. */
 let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; destino: Vec2 | null; t: number } | null = null;
-/** R42: o fim do caminho em que ela está agora, ou `null`. */
-function destinoDoCaminho(): Vec2 | null {
-  return corpo?.emRota() ? { ...corpo.rota[corpo.rota.length - 1] } : null;
-}
 /** Um traço começou: a câmera volta a seguir o caminho, e o toque de antes dele já não atira para o caminho velho. */
 function comecouTraco(): void {
   cameraAuto.tracoNovo();
@@ -4673,7 +4669,7 @@ function onUp(e: PointerEvent): void {
   // janela do duplo, e o bicho anda nesse meio tempo).
   if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando()) {
     const ponto = mundoDeTela({ x: e.clientX, y: e.clientY });
-    toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), destino: destinoDoCaminho(), t: nowMs() };
+    toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), destino: corpo?.destinoDoTraco() ?? null, t: nowMs() };
   }
   processar(gestos.soltar(e.pointerId, { x: e.clientX, y: e.clientY }, t));
   // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.

@@ -24,7 +24,7 @@ Dados: `gestos.json`, `acoes.json`
 | arrastar um dedo | desenha a rota no chão, ao vivo |
 | toque num alvo | [marca](#toque-marca-e-habilidades-e2b); nela mesma, deita ou acorda |
 | toque fora, com inimigo marcado | tiro nele |
-| toque fora, sem marca, no meio de um caminho | tiro para o destino do caminho |
+| toque fora, sem inimigo marcado, no meio de um traço | com FOGO e fome para ele, tiro no destino; senão, nada |
 | dois toques | bote |
 | segurar com rota | corrida (sprint), até soltar |
 | segurar com rota e arrastar o mesmo dedo | corrida travada, com rota nova |
@@ -165,8 +165,8 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 | segurar parada | nada | cratera à frente |
 | correr | nada | rastro de água no seco; sobre a água, corre na lâmina |
 
-- **Mira do tiro:** o inimigo marcado; sem ele, o destino que o caminho tem na hora do toque. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
-- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega. Sem fome, sai o rosnado. A fome é gasta no **disparo**: carga desfeita ou toque repetido não custa.
+- **Mira do tiro:** o inimigo marcado; sem ele, o destino que o traço do jogador tem na hora do toque (`Corpo.destinoDoTraco`); indo sozinha, nenhum. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
+- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega. Sem fome ou sem FOGO, o inimigo marcado leva o rosnado. A fome é gasta no **disparo**: carga desfeita ou toque repetido não custa.
 - **Cratera recusada** (chão mexido demais, fora da janela) não gasta fome.
 - **Fogo** só pega em célula com combustível e seca.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo e muda com a fase.

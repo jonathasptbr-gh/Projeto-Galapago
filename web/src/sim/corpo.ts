@@ -371,6 +371,8 @@ export class Corpo {
    * só o pedaço novo vale.
    */
   _tracoFeito: { n: number; fim: Vec2 } | null = null;
+  /** O caminho de agora veio do dedo (`tracar`)? O que ela faz sozinha, ou um botão manda, vem de `mover`. */
+  _rotaDoTraco = false;
   /** A próxima rota aceita começa do zero: o primeiro pedaço do desenho pode ser curto demais para virar rota. */
   _recomeco: '' | 'traco' | 'pedaco' = '';
   marcas: Marca[] = []; // {tipo, ponto, chave, dir, ...} a acender (batidas)
@@ -551,6 +553,11 @@ export class Corpo {
 
   emRota(): boolean {
     return this.rota.length >= 2;
+  }
+
+  /** R42: o fim do caminho que o jogador desenhou e ela segue agora; indo sozinha, ou parada, `null`. */
+  destinoDoTraco(): Vec2 | null {
+    return this._rotaDoTraco && this.emRota() ? { ...this.rota[this.rota.length - 1] } : null;
   }
 
   /** Está FREANDO depois do fim da rota (a mini inércia da v0.11.1)? */
@@ -844,7 +851,9 @@ export class Corpo {
   _cmdMover(cmd: Comando, mundo: Mundo, alvos: Alvo[]): string {
     const pts = [{ ...this.pos }, ...(cmd.pontos ?? [])];
     if (pts.length < 2) return 'recusado: caminho vazio';
-    return this._adotarTraco(pts, mundo, true, alvos);
+    const r = this._adotarTraco(pts, mundo, true, alvos);
+    if (r.startsWith('ok: rota')) this._rotaDoTraco = false;
+    return r;
   }
 
   /**
@@ -853,7 +862,9 @@ export class Corpo {
    * lista só cresce até o próximo `inicio`.
    */
   tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: Alvo[] = []): string {
-    return this._adotarTraco(pontos, mundo, inicio, alvos);
+    const r = this._adotarTraco(pontos, mundo, inicio, alvos);
+    if (r.startsWith('ok: rota')) this._rotaDoTraco = true;
+    return r;
   }
 
   /** Guarda o traço cru, monta a rota e as marcas (travessias). */

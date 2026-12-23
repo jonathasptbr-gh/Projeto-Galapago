@@ -9,8 +9,8 @@ import { type Vec2, distance } from './vec';
  * - O toque só vale num ALVO VÁLIDO ("tocável"): marca. Toque em lugar
  *   nenhum não anda (andar é só pelo traço).
  * - A marca é uma TRAVA DE MIRA: com um INIMIGO marcado, cada toque fora de
- *   um tocável ATIRA nele. Sem inimigo marcado, atira para o destino do
- *   caminho em curso (R42); sem caminho não há tiro.
+ *   um tocável ATIRA nele. Sem inimigo marcado e com FOGO, atira para o
+ *   destino do traço em curso (R42); sem fogo ou sem traço, nada acontece.
  * - Tocar de novo no alvo marcado desmarca; tocar noutro troca.
  * - O próprio animal é tocável: o toque nele é dele (E3b: dormir/acordar).
  */
@@ -78,14 +78,15 @@ export function tocavelEm(ponto: Vec2, tocaveis: readonly Tocavel[], folgaPx: nu
 /**
  * Decide o toque. `ponto` é o chão sob o dedo (px da sim) ou `null` quando o
  * dedo não projeta no chão; `marcaId` é o alvo marcado ('' = nenhum);
- * `noCaminho`, se ela está num caminho agora.
+ * `tiroAoDestino`, se há fogo para atirar no fim do caminho que o jogador fez:
+ * sem ele e sem inimigo marcado, o toque no vazio não a para nem gasta nada.
  */
 export function resolverToque(
   ponto: Vec2 | null,
   tocaveis: readonly Tocavel[],
   marcaId: string,
   folgaPx: number,
-  noCaminho = false
+  tiroAoDestino = false
 ): ResultadoToque {
   const marcado = marcaId ? tocaveis.find((t) => t.id === marcaId) ?? null : null;
   const sob = ponto ? tocavelEm(ponto, tocaveis, folgaPx) : null;
@@ -95,7 +96,7 @@ export function resolverToque(
     return { acao: 'marcar', id: sob.id, tipo: sob.tipo };
   }
   if (marcado && marcado.tipo === 'inimigo') return { acao: 'tiro', id: marcado.id };
-  if (noCaminho) return { acao: 'tiro', id: '' };
+  if (tiroAoDestino) return { acao: 'tiro', id: '' };
   return { acao: 'nada', motivo: marcado ? 'marca sem tiro' : 'sem marca' };
 }
 

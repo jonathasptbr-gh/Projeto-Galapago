@@ -60,6 +60,11 @@ describe('E2b — o toque marca, não anda', () => {
     ] as const) expect(resolverToque(ponto, T, marca, 26, true)).toEqual(quer);
   });
 
+  it('PED-2: sem fogo para atirar, o toque no vazio não a para; com inimigo marcado, o rosnado continua', () => {
+    for (const marca of ['', 'comida:1']) expect(resolverToque(v2(600, 600), T, marca, 26, false).acao).toBe('nada');
+    expect(resolverToque(v2(600, 600), T, 'reativo:0', 26, false)).toEqual({ acao: 'tiro', id: 'reativo:0' });
+  });
+
   it('toque no vazio sem marca não faz nada (não cria caminho)', () => {
     expect(resolverToque(v2(600, 600), T, '', 26).acao).toBe('nada');
     expect(resolverToque(null, T, '', 26).acao).toBe('nada');
@@ -109,6 +114,37 @@ describe('E2b — tiro = fogo', () => {
     const evs = rodar(c, m, 1, alvos);
     expect(evs).toContain('acerto:' + alvos[0].id);
     expect(c.drenarImpactos().length).toBe(1);
+  });
+});
+
+describe('A1 — o destino do tiro é o do caminho que o jogador fez', () => {
+  const FIM = v2(260, 192), OUTRO = v2(200, 60);
+  const traca = (c: Corpo, m: Mundo, fim = FIM) => c.tracar([{ ...c.pos }, { ...fim }], m, true, []);
+  const vai = (c: Corpo, m: Mundo, fim = OUTRO) => c.comandar({ acao: 'mover', pontos: [{ ...fim }] } as never, m, []);
+
+  it('no traço, é o fim dele; parada ou desfeito, nenhum', () => {
+    const [m, c] = setup();
+    expect(c.destinoDoTraco()).toBeNull();
+    traca(c, m);
+    rodar(c, m, 0.3);
+    expect(distance(c.destinoDoTraco()!, FIM)).toBeLessThan(1);
+    c.cancelarRota();
+    expect(c.destinoDoTraco()).toBeNull();
+  });
+
+  it('indo sozinha, nenhum, mesmo depois de um traço ou com o dedo velho na tela; o traço por cima devolve', () => {
+    const [m, c] = setup();
+    traca(c, m);
+    const dedo = [{ ...c.pos }, { ...FIM }];
+    c.cancelarRota();
+    vai(c, m);
+    expect(c.emRota()).toBe(true);
+    expect(c.destinoDoTraco()).toBeNull();
+    c._tracoFeito = { n: dedo.length, fim: { ...FIM } };
+    c.tracar(dedo, m, false, []);
+    expect(c.destinoDoTraco()).toBeNull();
+    traca(c, m);
+    expect(distance(c.destinoDoTraco()!, FIM)).toBeLessThan(1);
   });
 });
 
