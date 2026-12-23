@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { raioDoCanto } from './camera_vista';
+import { CAMERA_PROXIMA, faixaDoSumico, folgaDoLonge, formaAMais, pitchComChao } from './sim/camera_proxima';
 import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
@@ -82,7 +84,7 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, type CaminhoAFrente } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_PADRAO, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -487,6 +489,8 @@ const estilo2 = new Estilo2(pipeline, rig.focus);
 let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
 function aplicarModo(): void {
   if (ESTILO2_INICIAL === null) estilo2.usar(modo === 'artistico' ? 'pintura' : 'normal');
+  // A pintura e o Pixel são presos à grade da câmera ortográfica.
+  CAMERA_PROXIMA.cabe = modo !== 'artistico' && ESTILO2_INICIAL === null;
   hud.setModo(ROTULO_MODO[modo]);
 }
 if (ESTILO2_INICIAL !== null) estilo2.usar(ESTILO2_INICIAL);
@@ -1341,6 +1345,17 @@ const alturasDaCamera = {
 };
 const pitchOclusao = new PitchSemOclusaoMemo();
 const focoOclusao = { x: 0, y: 0, z: 0 };
+/** As opções do raio pela distância da câmera; o mesmo objeto enquanto ela não muda (a memória do raio o compara). */
+let semOclusao: OpcoesSemOclusao = SEM_OCLUSAO_PADRAO;
+function semOclusaoDaqui(): OpcoesSemOclusao {
+  const distancia = rig.camera.olho;
+  if (distancia === Infinity) return SEM_OCLUSAO_PADRAO;
+  if (semOclusao.distancia !== distancia) semOclusao = { ...SEM_OCLUSAO_PADRAO, distancia };
+  return semOclusao;
+}
+/** CÂMERA PRÓXIMA: quanto (radianos, ≤ 0) a vista já baixou para achar chão, e o ritmo (1/s). */
+let desceNoVazio = 0;
+const DESCE_RITMO = 1.2;
 
 /** Célula da água de grade da janela no ponto de MUNDO (ou -1 fora). */
 function indiceAguaEm(x: number, z: number): number {
@@ -2421,30 +2436,52 @@ function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
   if (!corpo) return out;
   for (const quem of QUEM) {
     const b = perigoView?.bicho(quem);
-    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', ...vistoEm(simDeMundo(b.x, b.z)), raio: RAIO_BICHO[quem] });
+    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', ...vistoEm(simDeMundo(b.x, b.z), RAIO_BICHO[quem]) });
   }
-  if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: 6 });
+  if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: raioDaComida(comidaMarcada) });
   if (ponto && sobrevivencia.ligada() && tempo) {
     const l = localDe(ponto);
-    const achado = procurarComida(l.x, alturaChaoEm({ x: l.x, z: l.y }), l.y, fracaoDoAno(tempo.estado()), 0.9, 2.2);
+    const chaoDali = alturaChaoEm({ x: l.x, z: l.y });
+    const achado = procurarComida(l.x, chaoDali, l.y, fracaoDoAno(tempo.estado()), 0.9 * folgaDoTocavel(l.x, chaoDali, l.y), 2.2);
     if (achado) {
       const id = `comida:${achado.x.toFixed(2)},${achado.z.toFixed(2)}`;
       especieDaComida.clear();
       especieDaComida.set(id, achado.especie);
-      if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(achado.x, achado.z), raio: 6 });
+      if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(achado.x, achado.z), raio: raioDaComida(achado) });
     }
   }
-  out.push({ id: 'animal', tipo: 'animal', ...vistoEm({ ...corpo.pos }), raio: 12 });
+  out.push({ id: 'animal', tipo: 'animal', ...vistoEm({ ...corpo.pos }, 12) });
   return out;
+}
+
+function raioDaComida(l: { x: number; z: number }): number {
+  return raioDoToque(6, folgaDoTocavel(l.x, alturaChaoEm(l), l.z));
 }
 
 /** O meio do corpo de um animal, em m acima do pé (o toque mira o que se vê, não o pé). */
 const MEIO_CORPO_M = 0.45;
-/** O pé (px da sim) e onde o meio do corpo aparece no plano em que `mundoDeTela` lê o dedo. */
-function vistoEm(pos: Vec2): { pos: Vec2; visto: Vec2 } {
+/** O pé (px da sim), onde o meio do corpo aparece no plano em que `mundoDeTela` lê o dedo, e o raio do toque, que na CÂMERA PRÓXIMA cresce para o que está longe. */
+function vistoEm(pos: Vec2, raio: number): { pos: Vec2; visto: Vec2; raio: number } {
   const chao = corpo ? alturaChaoEm(paraCena(corpo.pos)) : 0;
+  const c = paraCena(pos);
+  const meio = alturaCorpoEm(c, profNadoDela()) + MEIO_CORPO_M;
   rig.camera.getWorldDirection(_vTela);
-  return { pos, visto: pontoVisto(pos, alturaCorpoEm(paraCena(pos), profNadoDela()) + MEIO_CORPO_M - chao, _vTela, PX) };
+  const k = folgaDoTocavel(c.x, meio, c.z);
+  if (rig.vistaProxima()) _vTela.set(c.x, meio, c.z).sub(rig.camera.position).normalize();
+  return { pos, visto: pontoVisto(pos, meio - chao, _vTela, PX), raio: raioDoToque(raio, k) };
+}
+
+/** Quantas vezes menor que perto dela o ponto (cena) aparece na tela. */
+function folgaDoTocavel(x: number, y: number, z: number): number {
+  if (!rig.vistaProxima()) return 1;
+  const e = rig.camera.matrixWorld.elements;
+  const p = rig.camera.position;
+  return folgaDoLonge((p.x - x) * e[8] + (p.y - y) * e[9] + (p.z - z) * e[10], rig.camera.olho);
+}
+
+/** O raio (px da sim) com que a folga do dedo, fixa no chão, vale `k` vezes mais. */
+function raioDoToque(raio: number, k: number): number {
+  return (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX;
 }
 
 /** Ponto de mundo (m) → px da sim (local da janela). */
@@ -3613,9 +3650,10 @@ function pegadaDaCamera(): Caixa | null {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const [sx, sy] of CANTOS_PEGADA) {
     PONTO_PEGADA.set(sx, sy, -1).unproject(camera);
+    raioDoCanto(camera, sx, sy, PONTO_PEGADA, DIR_PEGADA);
     for (const plano of PLANOS_PEGADA) {
       const y = rig.focus.y + plano;
-      // Raios paralelos (ortográfica) até o plano do chão.
+      // Pelo raio do canto até o plano do chão.
       const t = (y - PONTO_PEGADA.y) / DIR_PEGADA.y;
       const x = PONTO_PEGADA.x + DIR_PEGADA.x * t;
       const z = PONTO_PEGADA.z + DIR_PEGADA.z * t;
@@ -3703,6 +3741,8 @@ const quadroEstilo: QuadroEstilo = {
   nevoa: 1,
   fechado: 0,
   aproximacao: 0,
+  fimDoVeu: Infinity,
+  veu: new THREE.Color(),
 };
 const corFeixeLua = new THREE.Color();
 
@@ -3744,6 +3784,8 @@ function atualizarEstiloDoQuadro(): void {
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
   q.tempo = time;
+  q.fimDoVeu = rig.fimDoVeu;
+  if (scene.fog) q.veu.copy(scene.fog.color);
   q.sombra = world.sun.shadow;
   q.nuvens = world.nuvens;
   pipeline.atualizarEstilo(q);
@@ -4162,6 +4204,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     fz = THREE.MathUtils.lerp(fz, local.y + f.z - falta.z, perto);
     fy = THREE.MathUtils.lerp(fy, chaoY + 0.55, perto);
   }
+  rig.ela.set(local.x, chaoY + 0.55, local.y);
   rig.elasticFollow(fx, fy, fz, dtReal, perto);
   atualizarCameraAuto(dtReal);
   // MORRO NÃO TAPA A CRIATURA (T4, decisão D4): se o chão entre a câmera e o
@@ -4177,9 +4220,14 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.yaw,
     rig.pitch,
     mapaJanela,
-    (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0
+    (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0,
+    semOclusaoDaqui()
   );
-  const ajusteAlvo = pitchLivre - rig.pitch;
+  // CÂMERA PRÓXIMA: na descida a vista baixa um pouco, devagar, para o alto da tela achar chão.
+  const proxima = rig.vistaProxima(rig.pitch);
+  const descer = proxima && mapaJanela ? pitchComChao(alturasDaCamera.chao, rig.focus, proxima) - rig.pitch : 0;
+  desceNoVazio += (descer - desceNoVazio) * (1 - Math.exp(-DESCE_RITMO * Math.max(0, dtReal)));
+  const ajusteAlvo = Math.min(pitchLivre - rig.pitch, proxima ? desceNoVazio : 0);
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
   rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
   rig.passoTremor(dtReal);
@@ -4190,6 +4238,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const falta = frenteDaCorrida.falta;
   rig.manterNaVista(local.x - falta.x * perto, chaoY + 0.55, local.y - falta.z * perto, 0, 0, 1 - perto * (1 - FRENTE_MAX));
   rig.manterNaVista(local.x, chaoY + 0.55, local.y, dtReal, perto);
+  if (mapaJanela) rig.fecharNoVeu(origemMundo, LARGURA_JANELA);
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
@@ -4199,6 +4248,8 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.camera.position,
     oclusaoAlvo.set(local.x, chaoY + 0.5, local.y)
   );
+  world.oclusao.uOclusaoSome.value.set(...faixaDoSumico(aproximacao(rig.height), rig.vistaProxima()));
+  VISTA_LARGA.forma = formaAMais(aproximacao(rig.height));
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
   // A sombra centra no centro da tela (`CameraRig.centroTela`; sem a CÂMERA NA
@@ -4497,6 +4548,7 @@ function loop(now: number): void {
     etQuadro = et;
     climaAgora = clima.atualizar(et);
     ceu.aproximacao = aproximacao(rig.height);
+    ceu.distanciaFoco = rig.distance;
     ceu.atualizar(et, climaAgora, rig.centroTela, dt, pipeline.scale / 100);
     // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
     atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);

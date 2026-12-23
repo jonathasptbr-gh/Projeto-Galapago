@@ -321,6 +321,16 @@ export interface OpcoesSemOclusao {
   passo: number;
   /** Pitch mais íngreme permitido (radianos, negativo = de cima). */
   limite: number;
+  /** CÂMERA PRÓXIMA: da câmera ao foco (unidades). O chão que fica atrás dela não tapa nada; sem ela, a câmera está longe de tudo. */
+  distancia?: number;
+}
+
+/**
+ * A tangente que livra o foco do chão de altura `h` (já com a margem, sobre o foco) a `s` dele: passar por cima, ou
+ * erguer até a câmera ficar do lado de cá.
+ */
+function tanSobre(h: number, s: number, distancia: number): number {
+  return Math.min(h / s, distancia > s ? Math.sqrt((distancia / s) ** 2 - 1) : 0);
 }
 
 export const SEM_OCLUSAO_PADRAO: OpcoesSemOclusao = {
@@ -348,10 +358,11 @@ export function pitchSemOclusao(
 ): number {
   const sx = Math.sin(yaw);
   const sz = Math.cos(yaw);
+  const longe = opcoes.distancia ?? Infinity;
   let tanNecessaria = Math.tan(-pitch);
   for (let s = opcoes.passo; s <= opcoes.alcance + 1e-9; s += opcoes.passo) {
     const h = chaoEm(foco.x + sx * s, foco.z + sz * s);
-    const t = (h + opcoes.margem - foco.y) / s;
+    const t = tanSobre(h + opcoes.margem - foco.y, s, longe);
     if (t > tanNecessaria) tanNecessaria = t;
   }
   return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));
@@ -386,6 +397,7 @@ export function pitchSemOclusaoSeparado(
 ): number {
   const sx = Math.sin(yaw);
   const sz = Math.cos(yaw);
+  const longe = opcoes.distancia ?? Infinity;
   let tanNecessaria = Math.tan(-pitch);
   const n = Math.floor(opcoes.alcance / opcoes.passo + 1e-9) + 2;
   if (BUF_CHAO.length < n) BUF_CHAO = new Float64Array(n);
@@ -394,7 +406,7 @@ export function pitchSemOclusaoSeparado(
   for (let s = opcoes.passo; s <= opcoes.alcance + 1e-9; s += opcoes.passo) {
     const h = alturas.chao(foco.x + sx * s, foco.z + sz * s);
     hs[k++] = h;
-    const t = (h + opcoes.margem - foco.y) / s;
+    const t = tanSobre(h + opcoes.margem - foco.y, s, longe);
     if (t > tanNecessaria) tanNecessaria = t;
   }
   k = 0;
@@ -408,7 +420,7 @@ export function pitchSemOclusaoSeparado(
     // `max(chão, nível)` do original: o nível só conta acima do chão (e
     // chão NaN anulava a amostra inteira).
     if (nivel === null || !(nivel > hc)) continue;
-    const t = (nivel + opcoes.margem - foco.y) / s;
+    const t = tanSobre(nivel + opcoes.margem - foco.y, s, longe);
     if (t > tanNecessaria) tanNecessaria = t;
   }
   return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));

@@ -258,6 +258,8 @@ function chaoDaVista(pv: THREE.Matrix4, camera: THREE.Camera): number {
   return chaoMinimoSobAVista(_cantos, chao.caixas);
 }
 
+const emPerspectiva = (camera: THREE.Camera): boolean => (camera as THREE.PerspectiveCamera).isPerspectiveCamera === true;
+
 /** Os 8 cantos da vista (`pv` = projeção × vista) em `_cantos`: 4 de perto, depois 4 de longe. */
 function cantosDaVista(pv: THREE.Matrix4, camera: THREE.Camera): void {
   const reversa = (camera as { reversedDepth?: boolean }).reversedDepth === true;
@@ -907,7 +909,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const alvo = sol.shadow.map;
     if (!OTIM.tesouraSombra || alvo === null || !Number.isFinite(yAlto)) return null;
     cantosDaVista(_pv, camera);
-    const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _vertsTes);
+    const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _vertsTes, emPerspectiva(camera));
     if (n <= 0 || !baseDaLuz(sol)) return null;
     const p = sol.shadow.camera.projectionMatrix.elements;
     const extra = folgaDoBias(sol) + folgaU;

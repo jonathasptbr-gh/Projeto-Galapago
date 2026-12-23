@@ -82,7 +82,7 @@ describe('oclusão — configuração', () => {
 });
 
 describe('oclusão — uniformes', () => {
-  it('criarOclusao devolve só os uniformes do cone (sem alcance)', () => {
+  it('criarOclusao devolve só os uniformes do cone e do sumiço (sem alcance)', () => {
     const u = criarOclusao(cameraJson);
     expect(Object.keys(u).sort()).toEqual([
       'uOclusaoAlvo',
@@ -91,6 +91,7 @@ describe('oclusão — uniformes', () => {
       'uOclusaoConeRaioMin',
       'uOclusaoConeTan',
       'uOclusaoFuro',
+      'uOclusaoSome',
       'uOclusaoTroncoMinY',
     ]);
     expect(u.uOclusaoConeRaioMin.value).toBe(0.35);
