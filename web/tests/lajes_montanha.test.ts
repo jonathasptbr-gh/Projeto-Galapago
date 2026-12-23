@@ -14,7 +14,7 @@ import { noPeDaFormacao } from '../src/sim/mapa/formacoes_montanha';
 import { alturaDaLajeEm, entregarLajes, lajeSob, lajesNaArea, sobreALaje, versaoDasLajes, type Laje } from '../src/sim/mapa/lajes_montanha';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
-import { distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
+import { RESOLUCAO_RELEVO, distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
 import { malhaDasLajes } from '../src/sim/mapa/laje_malha';
 
 const SEMENTES = [42, 7, 2024];
@@ -79,6 +79,19 @@ describe('as lajes grandes da montanha', () => {
       });
       expect(distanciaDaAguaDoRelevo(l.x, l.z, l.raio, s)).toBeGreaterThanOrEqual(l.raio);
     }
+  });
+
+  it.each(SEMENTES)('semente %i: o chão desenhado não fura laje nenhuma: em cada vértice dele sob a laje, o topo passa por cima', (s) => {
+    const m = primeiraMontanha(s), chao = chaoDe(s), r = RESOLUCAO_RELEVO;
+    let vertices = 0;
+    for (const l of lajesNaArea(m.x - 36, m.z - 16, m.x + 36, m.z + 16, s)) for (let i = Math.ceil((l.x - l.raio) * r); i <= (l.x + l.raio) * r; i++) {
+      for (let j = Math.ceil((l.z - l.raio) * r); j <= (l.z + l.raio) * r; j++) {
+        if (!noContorno(l, i / r, j / r)) continue;
+        vertices++;
+        expect(l.a * (i / r) + l.b * (j / r) + l.c - chao(i / r, j / r), `${i / r},${j / r}`).toBeGreaterThan(0.02);
+      }
+    }
+    expect(vertices).toBeGreaterThan(2000);
   });
 
   it('duas lajes não se atravessam, e nenhuma é cópia de outra', () => {

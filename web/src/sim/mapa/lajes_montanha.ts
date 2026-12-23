@@ -17,7 +17,7 @@ import { TAMANHO_CHUNK } from './campo';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { noPeDaFormacao } from './formacoes_montanha';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
-import { aguaPodeTocarArea, distanciaDaAguaDoRelevo } from './relevo';
+import { RESOLUCAO_RELEVO, aguaPodeTocarArea, distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 
 export interface Laje {
@@ -95,6 +95,12 @@ function area(p: readonly Ponto[]): number {
   return s / 2;
 }
 
+/** O ponto está dentro do polígono convexo `p`? */
+function noConvexo(p: readonly Ponto[], x: number, z: number): boolean {
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; if ((b[0] - a[0]) * (z - a[1]) < (b[1] - a[1]) * (x - a[0])) return false; }
+  return true;
+}
+
 /** O sítio do grupo `(gx, gz)`. */
 const sitio = (gx: number, gz: number, semente: number): Ponto => [
   (gx + 0.5 + TREME_GRUPO * (hash2(gx, gz, S_GRUPO + semente) - 0.5)) * GRUPO,
@@ -163,6 +169,11 @@ function assentar(inteira: Ponto[], h: (q: number) => number, semente: number, c
   a += tomba * Math.cos(vira); b += tomba * Math.sin(vira); c -= tomba * (x * Math.cos(vira) + z * Math.sin(vira));
   let alto = -Infinity;
   for (const [px, pz, y] of pts) alto = Math.max(alto, y - a * px - b * pz - c);
+  // O calombo de dentro: nos pontos em que o terreno é desenhado, ou ele furaria a laje em quinas da grade.
+  const r = RESOLUCAO_RELEVO;
+  for (let i = Math.ceil((x - raio) * r); i <= (x + raio) * r; i++) for (let j = Math.ceil((z - raio) * r); j <= (z + raio) * r; j++) {
+    if (noConvexo(inteira, i / r, j / r)) alto = Math.max(alto, chao(i / r, j / r) - (a * i + b * j) / r - c);
+  }
   const cos = 1 / Math.hypot(1, a, b);
   c += alto + (PASSA + GROSSA * h(82) ** 1.5) / cos;
   const limite = DEGRAU_MAX[0] + (DEGRAU_MAX[1] - DEGRAU_MAX[0]) * smoothstep(0.2, EM_PAREDE, inclina);

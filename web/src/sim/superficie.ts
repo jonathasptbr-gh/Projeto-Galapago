@@ -34,7 +34,7 @@ import { finito, fracao, numero, positivo, registro, secao, taxa } from './cfg';
 import type { EstadoClima } from './clima';
 import { X0, Z0 } from './natureza';
 import { clamp, clamp01, smoothstep } from './rng';
-import { linhaDaNeve, nevePerene } from './mapa/neve_montanha';
+import { linhaDaNeve, nevePereneDaArea } from './mapa/neve_montanha';
 import { ruidoValor } from './mapa/ruido';
 
 /** N1: sal do ruído dos baixos do banhado (onde a lama fica à vista). */
@@ -507,10 +507,9 @@ export class Superficie {
     if (!frieza || !pisoNeve || Math.abs(linha - this.linha) < LINHA_ANDA || !Number.isFinite(linha)) return;
     const jaNeva = !(Math.abs(linha - this.linha) < LINHA_SALTA);
     this.linha = linha;
+    nevePereneDaArea(frieza, this.larguraTex, linha, pisoNeve);
     for (let k = 0; k < frieza.length; k++) {
-      // Na água não há neve; sob a copa, só a que cai.
-      const p = Math.fround(this.exposicao[k] > 0 ? nevePerene(frieza[k], linha) : 0);
-      pisoNeve[k] = p;
+      const p = pisoNeve[k];
       if (!jaNeva || this.neve[k] >= p) continue;
       this.neve[k] = p;
       if (this.escreverTexel(k)) this.sujo = true;

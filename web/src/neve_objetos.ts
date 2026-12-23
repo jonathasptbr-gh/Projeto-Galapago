@@ -75,8 +75,10 @@ interface Resolvido {
 /** A neve compactada, a mesma da casca (`superficie.json`, `volume.cor_trilha`). */
 const COR_TRILHA = [0.47, 0.54, 0.65] as const;
 
-/** O vento limpa pedaços do topo da laje: ali a rocha aparece no meio da neve. */
-const VARRIDA = 'neveSp.r *= 0.12 + 0.88 * smoothstep(0.36, 0.52, texture2D(tDetalhe, vNeveXZ * 0.11 + vec2(0.27, 0.61)).r);';
+/** O vento limpa pedaços do topo da laje: ali a rocha aparece no meio da neve. Duas leituras em ângulos diferentes: uma só mostraria a grade do ruído em quinas retas. */
+const VARRIDA = `float neveVento = 0.62 * texture2D(tDetalhe, vec2(0.0869 * vNeveXZ.x - 0.0675 * vNeveXZ.y, 0.0675 * vNeveXZ.x + 0.0869 * vNeveXZ.y) + vec2(0.27, 0.61)).r
+        + 0.38 * texture2D(tDetalhe, vec2(0.079 * vNeveXZ.x + 0.196 * vNeveXZ.y, -0.196 * vNeveXZ.x + 0.079 * vNeveXZ.y) + vec2(0.71, 0.18)).r;
+      neveSp.r *= 0.12 + 0.88 * smoothstep(0.39, 0.5, neveVento);`;
 
 /** O molhado na rocha: a umidade do splat escurece, como no cascalho em volta. */
 const MOLHADA = `diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.02, 0.35, neveSp.g);

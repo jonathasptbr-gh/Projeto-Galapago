@@ -96,7 +96,7 @@ A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janel
 
 - **Neve** acumula com frio e precipitação, menos sob a copa e nunca na água. O degelo vira umidade. A copa queimada deixa de cobrir e a rebrota volta a cobrir (`definirCopas`). A cratera leva a neve do fundo, e a que enche de água não junta outra (`tirarNeve`).
 - **Neve perene** (`neve_montanha.ts`): no alto da [montanha](mundo.md#montanha) o chão tem um piso de neve que não derrete: a frieza do lugar (`friezaEm`: altura, ruído, cova, dobra e sombra, menos a parede) contra a linha da estação (`LINHA_DA_NEVE`), que desce no inverno e fica sempre abaixo do cume.
-  - A neve pisada volta devagar (`REPOE_HORA`). Atrás das rochas ela junta mais (`ROCHA_NA_NEVE`). A grade vem pronta do Worker (`friezaDaJanela`), e a faixa nova da janela já entra nevada.
+  - A neve pisada volta devagar (`REPOE_HORA`). Atrás das rochas ela junta mais (`ROCHA_NA_NEVE`), e na água não há. A grade vem pronta do Worker (`friezaDaJanela`). Na divisa a neve acaba em mais de um texel (`nevePereneDaArea`): num só, ela mostraria a grade.
 - **Na volta ao jogo**, o chão e a neve das copas são refeitos pelo clima dos dias que passaram (`sim/superficie_volta.ts`): o save guarda a hora, não a grade. A trilha pisada se perde.
 - **Umidade** sobe com a chuva e seca em horas de jogo. No banhado ela tem piso: os baixos são lama sempre. **Serapilheira** segue a estação, com pico no outono.
 - **Marcha:** neve funda fora da trilha atrasa; a lama do banhado atrasa menos. A conta lê o chão logo adiante, na trilha mesmo em curva, não o que a própria pata acabou de baixar, e a trilha pela metade alivia pela metade.

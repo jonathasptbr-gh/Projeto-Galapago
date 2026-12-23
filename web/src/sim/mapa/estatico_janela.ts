@@ -28,7 +28,7 @@ import { folhagemDaArvore } from '../folhas_especie';
 import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
 import { bocasDaJanela, type BocasJanela } from './bocas_janela';
-import { aguaFixaEm, baciasDoRelevo, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
+import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
 import type { Bacia } from './hidrografia';
 import { ALTURA_NIVEL, TRONCO_BASE } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
@@ -132,8 +132,15 @@ export function friezaDaJanela(mapa: MapaGerado): Float32Array | undefined {
   // Fora da janela, o chão da regra: a mancha da rocha logo além da beira entra, e as janelas vizinhas concordam.
   const x1 = x0 + mapa.largura, z1 = z0 + mapa.altura, V = VOLTA_DAS_ROCHAS;
   const chao = (x: number, z: number): number => (x >= x0 && x <= x1 && z >= z0 && z <= z1 ? alturaChaoGrampeada(campo, x, z) : alturaJogoEm(x, z, s));
+  // O contorno da água só é medido junto das células dela (e na volta da janela, que não tem células).
+  const naAgua = (i: number, j: number): boolean => (mapa.celulas[j]?.[i] ?? '~') === '~';
+  const agua = (x: number, z: number): number => {
+    const i = Math.floor(x - x0), j = Math.floor(z - z0);
+    for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (naAgua(a, b)) return aguaComBordaEm(x, z, s).borda;
+    return -Infinity;
+  };
   return friezaDaArea(x0, z0, mapa.largura, mapa.altura, superficieJson.resolucao, s, chao, () =>
-    pedrasDaMontanha(x0 - V, z0 - V, x1 + V, z1 + V, s, chao).filter((p) => p.escala > ROCHA_NA_NEVE && !p.pes).map((p) => ({ x: p.x, z: p.z, raio: p.escala })));
+    pedrasDaMontanha(x0 - V, z0 - V, x1 + V, z1 + V, s, chao).filter((p) => p.escala > ROCHA_NA_NEVE && !p.pes).map((p) => ({ x: p.x, z: p.z, raio: p.escala })), agua);
 }
 
 /** Selos já aplicados ao campo de relevo da janela. */
