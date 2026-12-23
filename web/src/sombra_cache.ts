@@ -16,7 +16,7 @@ import type { CameraVista } from './camera_vista';
  *   CACHE (o corte da tela com folga, C1); a pose da luz vira a pose do cache.
  *   Depois os dinâmicos entram por cima, como no remendo.
  * - REMENDO: o mapa fica. O retângulo onde os dinâmicos estavam volta ao
- *   estático (cópia de uma reserva de profundidade 512²), o retângulo novo é
+ *   estático (cópia de uma reserva de profundidade 1024²), o retângulo novo é
  *   guardado na reserva e os dinâmicos são desenhados só nele (tesoura, sem
  *   limpar), na pose do cache. A matriz da sombra (receptores e feixes) é a
  *   do cache.
@@ -45,8 +45,8 @@ export const SONDA_SOL = 30;
  * todo quadro, como antes (amanhecer, entardecer, sol rasante).
  */
 export const SOL_BAIXO = 0.3;
-/** Lado da reserva de profundidade do remendo (texels). */
-export const RESERVA = 512;
+/** Lado da reserva de profundidade do remendo (texels; a cópia só toca o retângulo usado). */
+export const RESERVA = 1024;
 /** Folga (texels) em volta do retângulo dos dinâmicos. */
 export const FOLGA_RETANGULO = 3;
 /** Folga (texels) da vista até a borda da caixa do mapa (filtro PCF). */
@@ -428,36 +428,37 @@ export class Assinatura {
 }
 
 /**
- * Raio extra (u, mundo) de uma malha com esqueleto em volta das juntas: todo
- * vértice fica a até esta distância de alguma junta que o move (a distância
- * na pose de ligação, na escala de agora). Calculado uma vez por malha (a
- * parte de ligação) e escalado pelo osso mais esticado a cada quadro.
+ * Raio (u) de cada osso de uma malha com esqueleto, na pose de ligação: todo
+ * vértice que o osso move fica a até esta distância da junta dele (−1: não
+ * move nenhum). Calculado uma vez por malha; quem usa multiplica pela escala
+ * de agora. `null`: malha sem os atributos do esqueleto.
  */
-const raioLigacao = new WeakMap<THREE.SkinnedMesh, number>();
+const raiosLigacao = new WeakMap<THREE.SkinnedMesh, Float64Array | null>();
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 
-export function raioDoEsqueleto(malha: THREE.SkinnedMesh): number {
-  let r = raioLigacao.get(malha);
+function raiosDosOssos(malha: THREE.SkinnedMesh): Float64Array | null {
+  let r = raiosLigacao.get(malha);
   if (r === undefined) {
-    r = 0;
+    r = null;
     const geo = malha.geometry;
     const pos = geo.attributes.position;
     const indices = geo.attributes.skinIndex;
     const pesos = geo.attributes.skinWeight;
-    const inv = malha.skeleton?.boneInverses ?? [];
+    const inv = malha.skeleton.boneInverses;
     if (pos && indices && pesos) {
+      r = new Float64Array(inv.length).fill(-1);
       for (let i = 0; i < pos.count; i++) {
         for (let k = 0; k < 4; k++) {
           if (pesos.getComponent(i, k) <= 0) continue;
-          const osso = inv[indices.getComponent(i, k)];
-          if (!osso) continue;
-          _v.fromBufferAttribute(pos, i).applyMatrix4(malha.bindMatrix).applyMatrix4(osso);
-          r = Math.max(r, _v.length());
+          const b = indices.getComponent(i, k);
+          if (!inv[b]) continue;
+          _v.fromBufferAttribute(pos, i).applyMatrix4(malha.bindMatrix).applyMatrix4(inv[b]);
+          r[b] = Math.max(r[b], _v.length());
         }
       }
-    } else r = Infinity;
-    raioLigacao.set(malha, r);
+    }
+    raiosLigacao.set(malha, r);
   }
   return r;
 }
@@ -482,7 +483,7 @@ export function escalaMaxima(m: THREE.Matrix4): number {
 
 /**
  * Caixa de mundo (`caixa`) que contém tudo o que os dinâmicos `raizes` podem
- * desenhar neste quadro: juntas dos esqueletos + o raio de ligação e as
+ * desenhar neste quadro: as esferas dos ossos (junta e raio de ligação) e as
  * esferas das malhas rígidas. Falso se algo não dá caixa (o remendo não serve).
  */
 export function caixaDosDinamicos(raizes: readonly THREE.Object3D[], caixa: THREE.Box3): boolean {
@@ -498,18 +499,19 @@ export function caixaDosDinamicos(raizes: readonly THREE.Object3D[], caixa: THRE
         // Mundo = matrixWorld · bindMatrixInverse · Σ w·osso·inversa·bind·v.
         _m.multiplyMatrices(sk.matrixWorld, sk.bindMatrixInverse);
         const sm = escalaMaxima(_m);
-        let so = 0;
-        let r0 = Infinity, r1 = -Infinity;
-        for (const osso of sk.skeleton.bones) {
-          so = Math.max(so, escalaMaxima(osso.matrixWorld));
-          _v.setFromMatrixPosition(osso.matrixWorld).applyMatrix4(_m);
-          caixa.expandByPoint(_v);
-          r0 = Math.min(r0, _v.y);
-          r1 = Math.max(r1, _v.y);
+        const ossos = sk.skeleton.bones, raios = raiosDosOssos(sk);
+        if (raios === null || ossos.length === 0) {
+          ok = false;
+          return;
         }
-        const raio = raioDoEsqueleto(sk) * so * sm;
-        if (!Number.isFinite(raio) || sk.skeleton.bones.length === 0) ok = false;
-        else caixa.expandByScalar(raio);
+        // O vértice é a média das posições que cada osso lhe dá: cabe na caixa das esferas dos ossos.
+        for (let b = 0; b < ossos.length; b++) {
+          if (!(raios[b] >= 0)) continue;
+          const raio = raios[b] * escalaMaxima(ossos[b].matrixWorld) * sm;
+          _v.setFromMatrixPosition(ossos[b].matrixWorld).applyMatrix4(_m);
+          _esferaDin.set(_v, raio);
+          caixa.union(_esferaDin.getBoundingBox(_caixaOsso));
+        }
         return;
       }
       const geo = m.geometry;
@@ -535,6 +537,7 @@ export function caixaDosDinamicos(raizes: readonly THREE.Object3D[], caixa: THRE
   return ok;
 }
 const _esferaDin = new THREE.Sphere();
+const _caixaOsso = new THREE.Box3();
 
 /**
  * Retângulo de texels `[x, y, w, h]` do mapa `largura × altura` que cobre a

@@ -229,6 +229,36 @@ describe('regras puras do cache', () => {
     }
   });
 
+  it('DO1: a caixa do esqueleto é justa: cada osso com o seu raio, e uma malha a mais do mesmo corpo não a estica', () => {
+    // Dois ossos a 4 u um do outro: o de baixo move um vértice a 0,1 u dele, e o de cima um a 1 u.
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0.1, 0, 0, 1, 4, 0], 3));
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 0, 0, 0, 1, 0, 0, 0], 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0], 4));
+    const osso0 = new THREE.Bone(), osso1 = new THREE.Bone();
+    osso1.position.y = 4;
+    osso0.add(osso1);
+    const raiz = new THREE.Group();
+    raiz.add(osso0);
+    raiz.updateMatrixWorld(true);
+    const esqueleto = new THREE.Skeleton([osso0, osso1]);
+    const caixas = [1, 3].map(() => new THREE.Box3());
+    for (const [i, n] of [1, 3].entries()) {
+      while (raiz.children.length < 1 + n) {
+        const malha = new THREE.SkinnedMesh(geo, new THREE.MeshBasicMaterial());
+        malha.castShadow = true;
+        raiz.add(malha);
+        malha.bind(esqueleto);
+      }
+      raiz.updateMatrixWorld(true);
+      expect(caixaDosDinamicos([raiz], caixas[i])).toBe(true);
+    }
+    expect(caixas[0].min.y).toBeCloseTo(-0.1, 6);
+    expect(caixas[0].max.y).toBeCloseTo(5, 6);
+    expect(caixas[1].min.toArray()).toEqual(caixas[0].min.toArray());
+    expect(caixas[1].max.toArray()).toEqual(caixas[0].max.toArray());
+  });
+
   it('retângulo no mapa: texels da caixa vista pela câmera da sombra; fora do mapa é null', () => {
     const cam = new THREE.OrthographicCamera(-34, 34, 46, -46, 1, 180);
     cam.position.set(0, 70, 0);
