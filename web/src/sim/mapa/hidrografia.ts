@@ -4524,6 +4524,69 @@ export function distanciaDaAguaEm(x: number, z: number, alcance: number, semente
   return dist;
 }
 
+/**
+ * RT8: a distância (u, até `alcance`) à água, como em `distanciaDaAguaEm`, e o
+ * nível dela pela média dos rios e lagos perto, cada um com o inverso da
+ * distância à quarta: entre dois rios de níveis diferentes ele passa de um ao
+ * outro sem degrau.
+ */
+export function aguaPertoEm(x: number, z: number, alcance: number, semente: number, base: BaseRelevo): { dist: number; nivel: number } {
+  let dist = alcance, soma = 0, pesos = 0;
+  const conta = (d: number, nivel: number): void => {
+    if (d >= alcance) return;
+    if (d < dist) dist = d;
+    const w = (1 - d / alcance) / (d + 0.5) ** 4;
+    soma += w * nivel;
+    pesos += w;
+  };
+  for (const b of baciasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente, base)) {
+    if (Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) conta(Math.max(0, -contornoDoLago(b, x, z, semente)), b.nivelLago);
+    for (const rr of b.rios) {
+      if (!naCaixa(rr.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) continue;
+      const p = pontoNoRio(rr, x, z, alcance + LARGURA_FORA);
+      if (p.distancia < alcance + LARGURA_FORA) conta(Math.max(0, p.distancia - AGUA_NO_RAIO * raioRio(rr, p.s)), p.nivel);
+      for (const pa of rr.passagens) {
+        if (naCaixa(pa.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) conta(Math.max(0, distanciaAoTrecho(pa, x, z) - pa.alcance), pa.nivel);
+      }
+    }
+  }
+  return { dist, nivel: pesos > 0 ? soma / pesos : -Infinity };
+}
+
+/** RT8: até onde (u) `foraDaAguaEm` mede o rio e o lago, e a lagoa (a caixa dela acaba aí). */
+export const FORA_MAX = 12;
+export const FORA_LAGOA = 4;
+
+/**
+ * RT8: a que distância (u) o ponto está de toda água fixa, contínua (a `borda`
+ * de `aguaEm` salta na caixa das lagoas): `calha` até a beira do rio ou do
+ * lago, até `FORA_MAX`; `lagoa` até as lagoas e as poças deles, até `FORA_LAGOA`.
+ */
+export function foraDaAguaEm(x: number, z: number, semente: number, base: BaseRelevo): { calha: number; lagoa: number } {
+  const a = FORA_MAX + 2;
+  let calha = FORA_MAX, lagoa = FORA_LAGOA, original = Number.NaN;
+  for (const b of baciasNaArea(x - a, z - a, x + a, z + a, semente, base)) {
+    if (Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + a) calha = Math.min(calha, -contornoDoLago(b, x, z, semente));
+    lagoa = Math.min(lagoa, -pocaDoLago(b, x, z, semente, base));
+    for (const rr of b.rios) {
+      if (!naCaixa(rr.caixa, x - a, z - a, x + a, z + a)) continue;
+      const p = pontoNoRio(rr, x, z);
+      calha = Math.min(calha, p.distancia - AGUA_NO_RAIO * raioRio(rr, p.s));
+      if (p.distancia < ALCANCE_VARZEA * 2) lagoa = Math.min(lagoa, -pocaEm(rr, x, z, semente, base));
+      for (const pa of rr.passagens) {
+        if (!naCaixa(pa.caixa, x - FORA_LAGOA, z - FORA_LAGOA, x + FORA_LAGOA, z + FORA_LAGOA)) continue;
+        if (pa.aberta) { lagoa = Math.min(lagoa, -lagoaDaPlanicie(pa, x, z)); continue; }
+        const fora = distanciaAoTrecho(pa, x, z) - pa.alcance;
+        if (!pa.lagoa || fora >= FORA_LAGOA) continue;
+        if (Number.isNaN(original)) original = base(x, z, semente);
+        // A beira é a curva de nível do relevo, fechada no alcance do trecho; 4 u por u: a encosta mais mansa que ela tem.
+        lagoa = Math.min(lagoa, Math.max(fora, (original - pa.nivel) * 4));
+      }
+    }
+  }
+  return { calha, lagoa };
+}
+
 /** MA3: a água mais perto de um ponto da montanha, para a margem dela. */
 export interface BeiraDoAlto {
   /** Distância (u) à linha d'água: negativa dentro, `alcance` sem água por perto. */

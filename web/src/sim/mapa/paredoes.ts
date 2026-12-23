@@ -214,7 +214,7 @@ export function eixosDasRampas(semente: number, longe: LongeDaAgua): Array<Array
 }
 
 /** O degrau de perfil patamar e parede: `u` em desníveis; devolve quanto o chão se afasta da encosta lisa, em desníveis. */
-function perfil(f: number, patamar: number, parede: number): number {
+export function perfil(f: number, patamar: number, parede: number): number {
   return patamar * f + (1 - patamar) * smoothstep(1 - parede, 1, f) - f;
 }
 

@@ -23,6 +23,8 @@ import {
   beiraDoAltoEm,
   decorDaMargem,
   type BeiraDoAlto,
+  aguaPertoEm,
+  foraDaAguaEm,
   distanciaDaAguaEm,
   hidroEm,
   margemVivaEm,
@@ -39,6 +41,7 @@ import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { chaveDoMundo, comMontanha } from './montanha';
 import { giganteDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, type Gigante, type LongeDaAgua } from './paredoes';
+import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
 export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
@@ -193,9 +196,19 @@ export const rampasDoRelevo = (semente: number): Array<Array<readonly [number, n
 /** O paredão gigante da montanha da semente. */
 export const giganteDoRelevo = (semente: number): Gigante => giganteDaMontanha(semente, longeDaAgua);
 
+/** O chão antes do relevo novo (RT8): cortado pela água, com os paredões da montanha. */
+const chaoSemFormas = (x: number, z: number, semente: number): number => chaoComAgua(x, z, semente) + paredaoEm(x, z, semente, longeDaAgua);
+/** O que as formas do relevo novo leem do mundo. */
+export const BASE_DAS_FORMAS: ChaoDeBase = {
+  chao: chaoSemFormas,
+  borda: (x, z, semente) => (aguaPodeTocar(x, z, 0, 0, semente, baseJogo) ? aguaEm(x, z, semente, baseJogo).borda : -Infinity),
+  fora: (x, z, semente) => foraDaAguaEm(x, z, semente, baseJogo),
+  perto: (x, z, alcance, semente) => aguaPertoEm(x, z, alcance, semente, baseJogo),
+};
+
 /** Altura do chão do jogo no ponto: a base, escavada pela água onde ela toca. */
 export function alturaProcedural(x: number, z: number, semente = SEMENTE_MUNDO): number {
-  return chaoComAgua(x, z, semente) + paredaoEm(x, z, semente, longeDaAgua);
+  return chaoSemFormas(x, z, semente) + formasDoRelevo(x, z, semente, BASE_DAS_FORMAS);
 }
 
 /** RGBA8 com soma EXATA 255 (restos maiores recebem os bytes restantes). */
