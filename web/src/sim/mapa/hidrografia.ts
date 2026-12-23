@@ -25,7 +25,6 @@ import { chaveInteira } from '../vec';
 import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { FORA_LAGOA, barrancoDaBeira } from './relevo_formas';
 import { MARGEM_FIRME, MARGEM_NO_CHAO } from './relevo_opcao';
-import { distAoSegmento } from '../rng';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -713,16 +712,11 @@ function baixadasEncaixadas(
   let alto = -Infinity;
   for (const { pa, dist } of aqui) {
     let teto = (saidaDaBaixada(r, pa) - s) * r.comprimento;
-    let ateOutra = Infinity;
-    for (const o of aqui) if (o.pa.nivel < pa.nivel - DESCIDA_LAGOA) ateOutra = Math.min(ateOutra, o.dist - dist);
-    teto = Math.min(teto, ateOutra);
+    for (const o of aqui) if (o.pa.nivel < pa.nivel - DESCIDA_LAGOA) teto = Math.min(teto, o.dist - dist);
     const ps = passagemEm(pa, x, z, original, semente, base, teto);
     alto = Math.max(alto, ps.chao - RAMPA_BAIXADAS * (dist - perto));
     if (pa.aberta && ps.contorno > -0.6) res.cava = Math.min(res.cava, ps.chao);
-    if (aguas) {
-      const margem = passagemEm(pa, x, z, original, semente, base, ateOutra).contorno;
-      if (margem > -FIRME_ALCANCE) aguas.push({ contorno: ps.contorno, nivel: pa.nivel, margem });
-    }
+    if (aguas && (pa.lagoa || pa.lagoas.length)) aguas.push({ contorno: ps.contorno, nivel: pa.nivel });
     if (ps.contorno > res.contorno) {
       res.contorno = ps.contorno;
       res.nivel = pa.nivel;
@@ -3364,25 +3358,15 @@ export function tetoNivelAguaEm(x: number, z: number, semente: number, base: Bas
   return teto === -Infinity ? teto : teto + Math.abs(teto) * 2 ** -40 + 1e-9;
 }
 
-/** B60: até onde (u) da beira a margem da água de cima fica no nível dela, quanto desce por u depois, e até onde se procura. */
+/** B60: até onde (u) da beira a margem fica no nível da água, quanto desce por u depois, e onde (u) ela já sumiu no chão de sempre. */
 const FIRME_LARGA = 1;
 const FIRME_DESCE = 0.6;
-const FIRME_ALCANCE = 3.5;
+const FIRME_ALCANCE = 3;
 /** B60: a margem firme fica este tanto (u) sob o nível, como a praia de sempre (`chaoCortado`). */
 const FIRME_SOB = 0.03;
-/** B60: a parede (u por u) da margem firme sobre a beira da água de baixo. */
-const FIRME_PAREDE = 2;
-/** B60: outra volta do mesmo rio é a que está a mais que isto (u) de caminho. */
-const FIRME_VOLTA = 10;
 
 /** B60: uma água perto do ponto: o contorno (u, < 0 fora dela), o nível e, no rio, o ponto mais perto do eixo. */
-interface AguaPerto {
-  contorno: number;
-  nivel: number;
-  eixo?: readonly [number, number];
-  /** O contorno da lagoa de baixada sem o corte onde o rio dela desce, que salta de uma volta do rio à outra: é o que a margem dela lê. */
-  margem?: number;
-}
+interface AguaPerto { contorno: number; nivel: number; eixo?: readonly [number, number] }
 
 /** O ponto do rio à fração `s`. */
 function eixoDoRio(r: Rio, s: number): readonly [number, number] {
@@ -3390,38 +3374,49 @@ function eixoDoRio(r: Rio, s: number): readonly [number, number] {
   return [f[i * 2] + (f[i * 2 + 2] - f[i * 2]) * u, f[i * 2 + 1] + (f[i * 2 + 3] - f[i * 2 + 1]) * u];
 }
 
-/** B60: a volta do rio mais perto do ponto que não é a de `s`, até `FIRME_ALCANCE` u da beira; nula se não há. */
-function outraVolta(r: Rio, x: number, z: number, s: number, fator: number): AguaPerto | null {
-  const n = r.niveis.length - 1, nf = n * FINO, { fino, blocos } = r, longe = FIRME_VOLTA / r.comprimento;
-  let melhor = -FIRME_ALCANCE, onde = -1;
-  for (let k = 0; k < blocos.length / 4; k++) {
-    const ex = Math.max(blocos[k * 4] - x, 0, x - blocos[k * 4 + 2]), ez = Math.max(blocos[k * 4 + 1] - z, 0, z - blocos[k * 4 + 3]);
-    if (Math.hypot(ex, ez) > raioRio(r, 1) + FIRME_ALCANCE) continue;
-    for (let i = k * BLOCO_RIO; i < Math.min(nf, (k + 1) * BLOCO_RIO); i++) {
-      if (Math.abs(i / nf - s) < longe) continue;
-      const contorno = raioRio(r, i / nf) * fator * AGUA_NO_RAIO - distAoSegmento(x, z, fino[i * 2], fino[i * 2 + 1], fino[i * 2 + 2], fino[i * 2 + 3]);
-      if (contorno > melhor) { melhor = contorno; onde = i / nf; }
-    }
+/** B60: o nível da água parada (NaN: não há) sem a margem firme, nos pontos da grade de `GRADE_PARADA` u, por mundo. */
+const GRADE_PARADA = 0.5;
+const PARADA_MAX = 60000;
+const PARADA = { mundo: Number.NaN, niveis: new Map<number, number>() };
+
+function nivelParado(i: number, j: number, semente: number, base: BaseRelevo): number {
+  const mundo = chaveDoMundo(semente);
+  if (PARADA.mundo !== mundo || PARADA.niveis.size > PARADA_MAX) { PARADA.mundo = mundo; PARADA.niveis.clear(); }
+  const chave = chaveInteira(i, j);
+  let nivel = PARADA.niveis.get(chave);
+  if (nivel === undefined) {
+    const { agua } = calcularAguaEm(i * GRADE_PARADA, j * GRADE_PARADA, semente, base, false);
+    PARADA.niveis.set(chave, nivel = agua?.tipo === 'lago' ? agua.nivel : Number.NaN);
   }
-  if (onde < 0) return null;
-  const t = onde * n, j = Math.min(n - 1, Math.floor(t));
-  return { contorno: melhor, nivel: r.niveis[j] + (r.niveis[j + 1] - r.niveis[j]) * (t - j), eixo: eixoDoRio(r, onde) };
+  return nivel;
+}
+
+/**
+ * B60: distância (u) à água parada de nível `nivel` que existe mesmo, até
+ * `FIRME_ALCANCE`. O contorno da lagoa não serve: ela é cortada onde o rio dela
+ * já desceu, e o corte salta de uma volta do rio à outra.
+ */
+function distanciaDaParada(x: number, z: number, nivel: number, semente: number, base: BaseRelevo): number {
+  const g = GRADE_PARADA, longe = FIRME_ALCANCE + g / 2;
+  let melhor = longe;
+  for (let j = Math.ceil((z - longe) / g); j * g <= z + longe; j++) for (let i = Math.ceil((x - longe) / g); i * g <= x + longe; i++) {
+    const d = Math.hypot(i * g - x, j * g - z);
+    if (d < melhor && Math.abs(nivelParado(i, j, semente, base) - nivel) < 0.02) melhor = d;
+  }
+  return Math.max(0, melhor - g / 2);
 }
 
 /**
  * B60: a altura mínima do chão no ponto, dadas as `aguas` perto: a margem fica
- * no nível da água dela e depois desce, no máximo até a beira de outra mais
- * baixa. O nível do rio é o da lâmina na beira (na encosta e na junção ela fica
+ * no nível da água dela e depois desce até o chão de sempre. O nível do rio é o da lâmina na beira (na encosta e na junção ela fica
  * abaixo do nível dele).
  */
 function margemFirme(aguas: readonly AguaPerto[], chao: number, x: number, z: number, semente: number, base: BaseRelevo): number {
   let firme = chao;
   for (const a of aguas) {
-    const longe = Math.max(0, -(a.margem ?? a.contorno)), desce = FIRME_DESCE * Math.max(0, longe - FIRME_LARGA) + FIRME_SOB;
-    let parede = Infinity;
-    // Entre duas lagoas a de baixo recua: a parede não precisa caber.
-    for (const b of aguas) if (b.nivel < a.nivel && (a.eixo || b.eixo)) parede = Math.min(parede, b.nivel + FIRME_PAREDE * Math.max(0, -b.contorno));
-    if (Math.min(a.nivel - desce, parede) <= firme) continue;
+    if (a.nivel - FIRME_SOB <= firme) continue;
+    const longe = a.eixo ? Math.max(0, -a.contorno) : distanciaDaParada(x, z, a.nivel, semente, base);
+    if (longe >= FIRME_ALCANCE) continue;
     let nivel = a.nivel;
     if (a.eixo) {
       const dx = a.eixo[0] - x, dz = a.eixo[1] - z, k = Math.min(1, (longe + 0.25) / (Math.hypot(dx, dz) || 1));
@@ -3429,7 +3424,8 @@ function margemFirme(aguas: readonly AguaPerto[], chao: number, x: number, z: nu
       if (!lamina) continue;
       nivel = Math.min(nivel, lamina.nivel);
     }
-    firme = Math.max(firme, Math.min(nivel - desce, parede));
+    const alvo = nivel - FIRME_SOB - FIRME_DESCE * Math.max(0, longe - FIRME_LARGA);
+    if (alvo > chao) firme = Math.max(firme, chao + (alvo - chao) * (1 - smoothstep(FIRME_LARGA, FIRME_ALCANCE, longe)));
   }
   return firme;
 }
@@ -3498,7 +3494,7 @@ function calcularAguaEm(
     // N4: a beira pelo relevo, com o delta; o fundo e a margem pelo contorno.
     const cLago = contornoDoLago(b, x, z, semente);
     borda = maxSuave(borda, cLago, UNIAO);
-    if (aguas && cLago > -FIRME_ALCANCE) aguas.push({ contorno: cLago, nivel: b.nivelLago });
+    if (aguas && cLago > -2 * FIRME_ALCANCE) aguas.push({ contorno: cLago, nivel: b.nivelLago });
     let doLago = Infinity;
     if (noAlcanceDoLago(b, r)) {
       // B60: o alcance do lago não desfaz o aterro da baixada.
@@ -3555,8 +3551,6 @@ function calcularAguaEm(
       nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno) + (monte > 0 ? monte * LONGE_JUNTO * Math.max(0, -contorno - JUNTO) ** 2 : 0));
       if (aguas && contorno > -FIRME_ALCANCE) {
         aguas.push({ contorno, nivel: p.nivel, eixo: eixoDoRio(rr, p.s) });
-        const volta = outraVolta(rr, x, z, p.s, fator);
-        if (volta) aguas.push(volta);
       }
       if (contorno > bordaPerto) {
         bordaPerto = contorno;
@@ -3645,10 +3639,7 @@ function calcularAguaEm(
     // A lagoa encostada em outra mais alta recua até o pé da margem dela.
     const nivelBaixo = agua.nivel;
     const altas = aguas.filter((a) => !a.eixo && a.nivel > nivelBaixo + 0.1);
-    if (altas.some((a) => a.contorno > 0)) {
-      const nivelAlto = Math.max(...altas.filter((a) => a.contorno > 0).map((a) => a.nivel));
-      if (chao < nivelAlto - 0.008) agua = { ...agua, nivel: nivelAlto };
-    } else if (altas.length) {
+    if (altas.length) {
       chao += (margemFirme(altas, chao, x, z, semente, base) - chao) * (1 - monte);
       if (chao >= nivelBaixo) agua = null;
       borda = Math.min(borda, (nivelBaixo - chao) / FIRME_DESCE);

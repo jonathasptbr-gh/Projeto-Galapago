@@ -72,8 +72,8 @@ A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receit
 - **Lama em manchas** (`lamaDaBeira`): por ruído, e na borda das poças da várzea e do banhado. Rara no gramado; nenhuma no cascalho e na laje.
 - `causaHidrica` (curva, água lenta, cascalho, várzea, banhado) não muda a lama: diz só se a mancha é um bebedouro, que é a sem causa.
 - **MARGEM SEGUE O CHÃO** (⚙ › TESTES DA VERSÃO, desligada; trocar recarrega): a largura do rio recua no lado em que o chão sobe e avança no que ele baixa (`fatorDaMargem`), com menos da onda de ruído; a largura média fica igual. Vale fora da montanha e longe da foz. Teste `ds11_margem.test.ts`.
-- **MARGEM FIRME** (⚙ › TESTES DA VERSÃO, desligada; trocar recarrega): a terra encostada na água segura o nível dela por ~1 u e desce depois, ou em barranco até a água de baixo (`margemFirme`). O nível é o da lâmina na beira, não o nominal do rio.
-- Com ela, a lagoa de baixada encostada em outra mais alta recua até o pé da margem. Os rios não mudam, nem nada na montanha. TELEPORTE › LEVAR À ÁGUA ACIMA DA TERRA vai ao pior ponto em volta, o mesmo com ela ligada ou não (`lamina_beira.ts`). Teste `b60_margem_firme.test.ts`.
+- **MARGEM FIRME** (⚙ › TESTES DA VERSÃO, desligada; trocar recarrega): a terra encostada na água segura o nível dela por 1 u e some no chão de sempre em 3 u (`margemFirme`). O nível é o da lâmina na beira, não o nominal do rio.
+- Com ela, a lagoa de baixada encostada em outra mais alta recua até o pé da margem. Os rios não mudam; na montanha ela some aos poucos na saia. TELEPORTE › LEVAR À ÁGUA ACIMA DA TERRA vai ao pior ponto em volta, o mesmo com ela ligada ou não (`lamina_beira.ts`). Teste `b60_margem_firme.test.ts`.
 - **Pedras e plantas da margem:** `decorDaMargem` põe o anel do olho-d'água, os seixos do banco e as raízes do barranco. Os seixos soltos da praia ficam acima da onda mais alta; os do banco, não.
 
 ### Memória e Worker
