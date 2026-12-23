@@ -15,7 +15,7 @@ const arg = (k, d) => {
   const i = process.argv.indexOf(k);
   return i >= 0 ? process.argv[i + 1] : d;
 };
-const estacoes = arg('--estacoes', 'mata,campo,lago,salgueiro,rio').split(',');
+const estacoes = arg('--estacoes', 'mata,campo,lago,margem,encosta').split(',');
 const saida = arg('--saida', null);
 const largura = Number(arg('--largura', 412));
 const altura = Number(arg('--altura', 915));
@@ -31,31 +31,14 @@ try {
   p.on('pageerror', (e) => console.error('pageerror', e.message));
   await p.goto(`${base}?ensaio=1&debug=1`, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
-  // O roteiro do mapa é congelado logo no começo: a sonda põe o animal em cada estação.
-  await p.evaluate(async () => {
-    const m = window.__GALAPAGO__.mapaTestes();
-    while (m.i < 0) await new Promise((r) => setTimeout(r, 200));
-    m.acabou = true;
-    document.getElementById('mapaTestesAndamento')?.remove();
-  });
   for (const est of estacoes) {
     const t0 = Date.now();
     const info = await p.evaluate(async (est) => {
       const g = window.__GALAPAGO__;
       const m = g.mapaTestes();
       const e = m.cfg.estacoes.find((s) => s.id === est);
-      m.ctx.porEm(e.x, e.z, e.yaw);
-      // O dia limpo das 10 h, o clima em que as etapas do TESTE DE GPU rodam.
-      m.ctx.clima('limpo', 10);
-      let k = 0;
-      for (; k < 900; k++) {
-        await new Promise((r) => requestAnimationFrame(r));
-        if (k > 30 && m.ctx.janelaPronta() && m.ctx.programasProntos() && !g.corpo.emRota()) break;
-      }
-      m.ctx.hora(10);
-      for (let j = 0; j < 3; j++) await new Promise((r) => requestAnimationFrame(r));
-      const pos = m.ctx.posicao();
-      return { quadros: k, pos: [Math.round(pos.x * 10) / 10, Math.round(pos.z * 10) / 10], buffer: g.pipeline.getSize(), clima: m.ctx.climaAgora() };
+      // Na cena da estação; `visitar` congela o roteiro do mapa.
+      return { ...(await m.visitar(e)), buffer: g.pipeline.getSize() };
     }, est);
     const r = { ...info };
     for (const parte of partes) {

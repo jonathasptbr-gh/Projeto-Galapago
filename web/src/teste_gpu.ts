@@ -68,6 +68,8 @@ export interface OpcoesTesteGpu {
   esperaMaxMs: number;
   /** AC17: espera máxima, por item, pelos programas prontos (depois mede mesmo assim, com aviso). */
   prontoMaxMs?: number;
+  /** Tempo da medida inteira (sem a espera): passado ele, nenhuma etapa nova começa (as que sobram saem em `nao_medidas`). */
+  tetoMs?: number;
   /**
    * Lote 6: blocos curtos intercalados (`null`: a sequência de antes). Cada
    * etapa vira `blocos` blocos em ABBA (referência, etapa, etapa,
@@ -310,7 +312,7 @@ export function calcularResultado(medidas: readonly MedidaItem[]): ResultadoCalc
   };
 }
 
-const fmt = (v: number, casas = 1) => (Number.isFinite(v) ? v.toFixed(casas).replace('.', ',') : '—');
+export const fmt = (v: number, casas = 1) => (Number.isFinite(v) ? v.toFixed(casas).replace('.', ',') : '—');
 
 /**
  * Leitura para o operador: o quadro de referência e cada etapa como "custa X ms
@@ -394,6 +396,8 @@ export class TesteGpu {
   private desfazer: (() => void) | null = null;
   private medidas: MedidaItem[] = [];
   private medindoQuadro = false;
+  /** As etapas que o `tetoMs` deixou de fora. */
+  private naoMedidas: string[] = [];
   private _resultado: ResultadoCalculado | null = null;
   /** Restauração geral (sombra, métricas, base guardada), depois do desfazer da etapa. */
   aoRestaurar: (() => void) | null = null;
@@ -439,6 +443,7 @@ export class TesteGpu {
     this.motivo = null;
     this.estavel = null;
     this._resultado = null;
+    this.naoMedidas = [];
     this.desfazer = null;
     this.inicioTeste = agora;
     this.estado = 'esperando';
@@ -478,8 +483,10 @@ export class TesteGpu {
     }
     if (this.fase === 'medir' && agora - this.inicioItem >= meMs && this.quadrosItem >= meQ) {
       this.sairDoItem();
-      this.i++;
-      if (this.i >= this.seq.length) {
+      const par = this.seq[this.i++].par, prox = this.seq[this.i];
+      const passou = prox?.par !== undefined && prox.par !== par && agora - this.inicioMedida >= (o.tetoMs ?? Infinity);
+      if (passou) this.naoMedidas = [...new Set(this.seq.slice(this.i).map((s) => s.par ?? ''))];
+      if (!prox || passou) {
         this.terminar('fim', null, agora);
         return null;
       }
@@ -544,6 +551,7 @@ export class TesteGpu {
       resultado: this._resultado,
       texto: this._resultado ? textoResultado(this._resultado) : [],
       erros: [...this.erros],
+      ...(this.naoMedidas.length ? { nao_medidas: [...this.naoMedidas] } : {}),
     };
   }
 

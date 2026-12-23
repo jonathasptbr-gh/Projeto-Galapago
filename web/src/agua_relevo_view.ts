@@ -93,7 +93,7 @@ const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: numb
 
 // Os dois materiais (rio fixo por chunk e grade editável) dividem estes
 // uniformes. A animação corre na GPU, sem reconstruir malha a cada quadro.
-const luzAgua = {
+export const luzAgua = {
   uAguaTempo: { value: 0 },
   uAguaLuz: { value: new THREE.Color(1, 1, 1) },
   uAguaCeu: { value: new THREE.Color('#8eabc1') },
@@ -194,10 +194,6 @@ let fundoAgua: FundoAgua | null = null;
 let refracaoLigada = true;
 let reflexoModo: ModoReflexo = 'cheio';
 
-/** A chuva que a água desenha agora (0–1, `atualizarFluidezAgua`). */
-export function chuvaNaAgua(): number {
-  return luzAgua.uAguaChuva.value;
-}
 /** A profundidade já foi copiada neste quadro (zera junto com `copiado`). */
 let profundidadeCopiada = false;
 let causticasEstilo = ESTILO_PADRAO.agua.causticas;

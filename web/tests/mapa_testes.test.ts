@@ -1,68 +1,65 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
-import { completarSha } from '../src/mapa_testes_view';
-import { FaseParada, maisPesada, montarRoteiro, resumirMapa, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
-
-/** Duração prevista no aparelho (s), sem as esperas de carga nem as etapas. */
-function duracaoPrevistaS(cfg: ConfigMapaTestes): number {
-  const t = cfg.tempos;
-  const estacoes = cfg.estacoes.length * cfg.climas.length * (t.aquecer_s + t.medir_s);
-  const percurso = cfg.percurso.trechos.reduce((s, tr) => s + tr.max_s, 0);
-  return estacoes + percurso;
-}
+import climaJson from '../../dados/clima.json';
+import { completarSha, opcaoDoEnsaio, type ResultadoMapa } from '../src/mapa_testes_view';
+import { linhasDoResultado } from '../src/resultado_mapa_testes';
+import {
+  FORA_DO_JOGO, FaseParada, cenaErrada, doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, quedaPorCalor, resumirMapa, validarConfig,
+  type ConfigMapaTestes, type PassoMapa, type QuadroCorrida, type Versao,
+} from '../src/sim/mapa_testes';
+import { potencialDe } from '../src/sim/potencial';
+import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 
 const cfg = cfgJson as unknown as ConfigMapaTestes;
+const nome = (p: PassoMapa): string => (p.tipo === 'corrida' ? 'corrida' : `${p.tipo === 'gpu' ? 'gpu:' : ''}${p.estacao.id}${p.tipo === 'estacao' && p.repete ? ':de novo' : ''}`);
 
-describe('AC21 mapa de testes', () => {
-  it('os dados valem; a mata do ensaio no 3×', () => {
+describe('MAPA DE TESTES: os dados e o roteiro', () => {
+  it('os dados valem: mata no 3×, climas e opções que existem', () => {
     expect(validarConfig(cfg)).toEqual([]);
     expect(cfg.sub_bosque).toBe(3);
     expect(validarConfig({ ...cfg, sub_bosque: 4 })).toContain('sub_bosque');
+    const climas = climaJson.forcar.map((o) => o.id);
+    for (const l of [...cfg.estacoes, cfg.corrida]) expect(climas).toContain(l.cena.clima);
+    for (const param of cfg.opcoes) expect(TESTES_LIGA_DESLIGA.map((t) => t.param)).toContain(param);
   });
 
-  it('roteiro completo: 5 estações × 4 climas, percurso e etapas na mata', () => {
-    const r = montarRoteiro(cfg);
-    const est = r.filter((p) => p.tipo === 'estacao');
-    expect(est).toHaveLength(cfg.estacoes.length * cfg.climas.length);
-    expect(new Set(est.map((p) => (p.tipo === 'estacao' ? p.clima.id : ''))).size).toBe(4);
-    const n = cfg.estacoes.length;
-    // Os secos de cada estação, o percurso, as etapas e a tempestade de todas no fim.
-    expect(r.map((p) => p.tipo)).toEqual([...Array(n * 3).fill('estacao'), 'percurso', 'etapas', ...Array(n).fill('estacao')]);
-    const etapas = r[n * 3 + 1];
-    expect(etapas?.tipo === 'etapas' && etapas.estacao.id).toBe('mata');
-    expect(etapas?.tipo === 'etapas' && etapas.soEtapas).toBeNull();
-    expect(est.slice(0, 3).map((p) => (p.tipo === 'estacao' ? p.clima.estado : ''))).toEqual(['limpo', 'neblina', 'limpo']);
-    // Nenhuma medida seca, nem o percurso nem as etapas, depois de uma que molha.
-    const primeiraMolhada = r.findIndex((p) => p.tipo === 'estacao' && p.clima.molha);
-    expect(r.slice(primeiraMolhada).every((p) => p.tipo === 'estacao' && p.clima.molha)).toBe(true);
-    expect(r.slice(primeiraMolhada).map((p) => (p.tipo === 'estacao' ? p.estacao.id : ''))).toEqual(cfg.estacoes.map((e) => e.id));
+  it('as opções do mapa ligam no ensaio; as outras ficam no padrão', () => {
+    for (const t of TESTES_LIGA_DESLIGA) expect(opcaoDoEnsaio(t.chave)).toBe(cfg.opcoes.includes(t.param) ? '1' : null);
+    expect(opcaoDoEnsaio('galapago-vida')).toBeNull();
   });
 
-  it('o roteiro é o mesmo a cada vez (repetível)', () => {
-    expect(JSON.stringify(montarRoteiro(cfg))).toBe(JSON.stringify(montarRoteiro(cfg)));
-    expect(JSON.stringify(montarRoteiro(cfg, true))).toBe(JSON.stringify(montarRoteiro(cfg, true)));
+  it('completo: todas as estações, a corrida, a GPU em três e a primeira de novo', () => {
+    const r = montarRoteiro(cfg, 'completo').map(nome), g = cfg.versoes.completo.gpu.map((x) => `gpu:${x.estacao}`);
+    expect(g).toHaveLength(3);
+    expect(r).toEqual([...cfg.versoes.completo.estacoes, 'corrida', ...g, `${cfg.versoes.completo.estacoes[0]}:de novo`]);
+    expect([...cfg.versoes.completo.estacoes].sort()).toEqual(cfg.estacoes.map((e) => e.id).sort());
   });
 
-  it('roteiro curto: as mesmas posições, menos passos e quadros', () => {
-    const r = montarRoteiro(cfg, true);
-    const est = r.filter((p) => p.tipo === 'estacao');
-    expect(est.map((p) => (p.tipo === 'estacao' ? p.estacao.id : ''))).toEqual(cfg.curto.estacoes);
-    const mata = cfg.estacoes.find((e) => e.id === 'mata');
-    expect(est[0].tipo === 'estacao' && est[0].estacao).toEqual(mata);
-    const perc = r.find((p) => p.tipo === 'percurso');
-    expect(perc?.tipo === 'percurso' && perc.trechos.every((t) => t.max_quadros <= cfg.curto.percurso_max_quadros)).toBe(true);
+  it('rápido: as três piores, a GPU nelas e a primeira de novo', () => {
+    const tres = cfg.versoes.completo.gpu.map((x) => x.estacao);
+    const ida = [...tres].reverse();
+    expect(montarRoteiro(cfg, 'rapido').map(nome)).toEqual([...ida, ...tres.map((e) => `gpu:${e}`), `${ida[0]}:de novo`]);
   });
 
-  it('o percurso cruza a troca de janela (x 16) e o tempo previsto fica perto de 5 min', () => {
-    const xs = cfg.percurso.trechos.flatMap((t) => t.ate.map((p) => p[0]));
-    const de = cfg.estacoes.find((e) => e.id === cfg.percurso.de)!;
-    expect(Math.min(de.x, ...xs)).toBeLessThan(16);
-    expect(Math.max(...xs)).toBeGreaterThan(16 + 48);
-    const s = duracaoPrevistaS(cfg);
-    expect(s).toBeGreaterThan(150);
-    expect(s).toBeLessThan(260);
+  it('dura até ~8 min o completo e ~2 min o rápido', () => {
+    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(480);
+    expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(300);
+    expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140);
   });
 
+  it('o roteiro é o mesmo a cada vez, e o curto corre poucos quadros', () => {
+    for (const v of ['completo', 'rapido', 'curto'] as Versao[]) expect(JSON.stringify(montarRoteiro(cfg, v))).toBe(JSON.stringify(montarRoteiro(cfg, v)));
+    const c = montarRoteiro(cfg, 'curto').find((p) => p.tipo === 'corrida');
+    expect(c?.tipo === 'corrida' && c.corrida.max_quadros).toBe(cfg.versoes.curto.max_quadros_corrida);
+  });
+
+  it('a corrida passa por várias janelas', () => {
+    const js = new Set([[cfg.corrida.x, cfg.corrida.z], ...cfg.corrida.ate].map(([x, z]) => `${Math.floor(x / 32)},${Math.floor(z / 32)}`));
+    expect(js.size).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('MAPA DE TESTES: as contas', () => {
   it('percentis e resumo', () => {
     const cem = resumirMapa(Array.from({ length: 100 }, (_, i) => i + 1))!;
     expect(cem).toMatchObject({ p50_ms: 50, p95_ms: 95, p99_ms: 99 });
@@ -71,13 +68,82 @@ describe('AC21 mapa de testes', () => {
     expect(resumirMapa([])).toBeNull();
   });
 
-  it('a mais pesada é a do maior p50', () => {
-    const q = (p50: number) => ({ ...resumirMapa([p50])! });
-    expect(maisPesada([
-      { estacao: 'a', clima: 'x', quadro: q(20) },
-      { estacao: 'b', clima: 'y', quadro: q(30) },
-      { estacao: 'c', clima: 'z', quadro: null },
-    ])).toEqual({ estacao: 'b', clima: 'y', p50_ms: 30 });
+  it('a cena errada se diz: longe, sem carregar, leve demais; na de referência, pesada demais', () => {
+    const e = cfg.estacoes[0], leve = cfg.estacoes.find((x) => x.leve)!, bom = { chamadas: e.esperado.chamadas, triangulos: e.esperado.triangulos };
+    expect(cenaErrada(e, bom, 0, false, {})).toBeNull();
+    expect(cenaErrada(e, bom, 5, false, {})).toContain('5 m');
+    expect(cenaErrada(e, bom, 0, true, {})).toContain('carregar');
+    expect(cenaErrada(e, { ...bom, triangulos: 1000 }, 0, false, {})).toContain('triângulos');
+    expect(cenaErrada(e, { ...bom, chamadas: 1 }, 0, false, {})).toContain('chamadas');
+    expect(cenaErrada(leve, { chamadas: 1, triangulos: 1 }, 0, false, {})).toBeNull();
+    expect(cenaErrada(leve, { chamadas: 9999, triangulos: 1 }, 0, false, {})).toContain('até');
+    // O motivo da estação tem de estar na cena.
+    const fogo = cfg.estacoes.find((x) => x.cena.fogo)!, b = { chamadas: 9999, triangulos: 9e6 };
+    expect(cenaErrada(fogo, b, 0, false, { queimando: 0 })).toContain('sem fogo');
+    expect(cenaErrada(fogo, b, 0, false, { queimando: 5 })).toBeNull();
+  });
+
+  it('do pior ao melhor, sem as que não mediram', () => {
+    // O FPS da tela é o mesmo; a folga é que ordena.
+    const m = (id: string, gpu: number | null) => ({ id, quadro: resumirMapa([16.7]), potencial: gpu === null ? null : potencialDe([5], [gpu]) });
+    expect(doPiorAoMelhor([m('a', 8), m('b', 15), m('c', null)]).map((x) => x.id)).toEqual(['b', 'a']);
+  });
+
+  it('as mais caras: cada etapa onde pesou mais, sem o pedaço junto do todo, sem ruído nem comparação', () => {
+    const e = (id: string, dif_ms: number, faixa_ms: [number, number] = [1, 9]) => ({ id, rotulo: id, dif_ms, pct: dif_ms, faixa_ms });
+    const r = maisCaras([
+      { estacao: 'x', etapas: [e('agua', 9), e('agua-luz', 8), e('grama', 3), e('ceu', 5, [-1, 6]), e('zoom-perto', 20), e('lobo', -2)] },
+      { estacao: 'y', etapas: [e('grama', 6), e('agua-luz', 4)] },
+    ]);
+    expect(r.map((x) => [x.id, x.estacao, x.ms])).toEqual([['agua', 'x', 9], ['grama', 'y', 6], ['agua-luz', 'y', 4]]);
+    expect(maisCaras([{ estacao: 'x', etapas: Array.from({ length: 9 }, (_, i) => e(`e${i}`, i + 1)) }])).toHaveLength(5);
+  });
+
+  it('engasgos: por troca, com o trabalho que mais pesou, e no ritmo do aparelho', () => {
+    const q = (ms: number, trabalho_ms: number, maior: string): QuadroCorrida => ({ ms, trabalho_ms, maior, maior_ms: trabalho_ms });
+    const qs = Array.from({ length: 100 }, () => q(16, 5, 'desenho'));
+    qs[20] = q(80, 70, 'montagem: grama');
+    qs[22] = q(60, 50, 'montagem: grama');
+    qs[40] = q(70, 60, 'corpo');
+    qs[70] = q(90, 5, 'desenho');
+    const r = engasgosDaCorrida(qs, [21, 72]);
+    expect(r).toMatchObject({ trocas: 2, engasgos: 4, por_troca: [3, 1], pior_ms: 90 });
+    expect(r.trabalhos).toEqual([{ nome: 'montagem: grama', engasgos: 2, pior_ms: 80 }, { nome: FORA_DO_JOGO, engasgos: 1, pior_ms: 90 }, { nome: 'corpo', engasgos: 1, pior_ms: 70 }]);
+    // Cada engasgo é da troca mais perto, antes ou depois dela.
+    expect(engasgosDaCorrida(qs, [10, 45, 69]).por_troca).toEqual([2, 1, 1]);
+    // Onde todo quadro leva 40 ms, 40 ms não é engasgo.
+    expect(engasgosDaCorrida(Array.from({ length: 20 }, () => q(40, 5, 'desenho')), []).engasgos).toBe(0);
+    expect(engasgosDaCorrida([], [])).toMatchObject({ engasgos: 0, trocas: 0, pior_ms: 0 });
+  });
+
+  it('a corrida cabe no tempo dela', () => {
+    const { corrida: c } = cfg, pts: [number, number][] = [[c.x, c.z], ...c.ate];
+    const m = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+    // ~5,8 m/s de corrida no chão firme.
+    expect(m / 5.8).toBeLessThan(c.max_s);
+  });
+
+  it('o calor é a queda do potencial da primeira estação', () => {
+    expect(quedaPorCalor(potencialDe([20], []), potencialDe([25], []))).toEqual({ frio: 50, quente: 40, queda_pct: 20 });
+    expect(quedaPorCalor(potencialDe([20], []), null)).toBeNull();
+  });
+
+  it('a tela: lista, aviso de cena errada, custos, calor e engasgos; e aguenta um resultado parcial', () => {
+    const base = { estado: 'fim', motivo: null, roteiro: 'completo', duracao_s: 400, medidas: [] };
+    const cheio = {
+      ...base,
+      do_pior_ao_melhor: [{ estacao: 'outono', rotulo: 'OUTONO', potencial: potencialDe([9], [20]), cor: 'vermelho', fps: 22.4, fps_1pc: 15, aviso: '3 mil triângulos' }],
+      mais_caras: [{ id: 'grama', rotulo: 'grama', ms: 9.5, pct: 30, estacao: 'outono' }],
+      calor: { frio: 50, quente: 41, queda_pct: 18 }, energia: { carregando: true },
+      gpu: [{ estacao: 'outono', aviso: 'ela ficou a 5 m do lugar', nao_medidas: ['plantas'] }],
+      corrida: { s: 40, aviso: 'parou a 9 m do fim', ...engasgosDaCorrida([{ ms: 90, trabalho_ms: 80, maior: 'grama', maior_ms: 70 }], [0]) },
+    } as unknown as ResultadoMapa;
+    const t = linhasDoResultado(cheio), tudo = t.flatMap((x) => [x.titulo, ...x.linhas]).join('\n');
+    expect(t).toHaveLength(4);
+    expect(t[0].cores).toEqual(['vermelho']);
+    for (const parte of ['OUTONO: 50 (50) · folga -20%', 'limita: GPU · CPU 9,0 · GPU 20,0 ms · na tela 22 FPS (1% pior 15)', 'cena errada: 3 mil triângulos', 'grama: 9,5 ms (30% do quadro) em OUTONO', '50 → 41 FPS potencial (caiu 18%)', 'carregador',
+      'cena errada em OUTONO: ela ficou a 5 m', 'não deu tempo em OUTONO: plantas', 'parou a 9 m do fim']) expect(tudo).toContain(parte);
+    expect(linhasDoResultado({ ...base, do_pior_ao_melhor: [], mais_caras: [], calor: null, energia: null, corrida: null } as unknown as ResultadoMapa)).toHaveLength(1);
   });
 
   it('fase parada: aquece até pronto e os mínimos, descarta e mede', () => {
@@ -97,6 +163,7 @@ describe('AC21 mapa de testes', () => {
     expect(g.semPronto).toBe(true);
   });
 });
+
 
 describe('o SHA do resultado', () => {
   afterEach(() => vi.unstubAllGlobals());

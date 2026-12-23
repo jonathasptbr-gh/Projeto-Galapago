@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ateOPlano, raioDoCanto } from './camera_vista';
 import { CAMERA_PROXIMA, eixoDaLinha, faixaDoSumico, formaAMais, linhaDaVista, pitchComChao } from './sim/camera_proxima';
-import { ALTURA_CAMERA_MAX, CameraRig, DISTANCIA_LONGE, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
+import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, DISTANCIA_LONGE, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
@@ -39,7 +39,7 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
-  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
+  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
@@ -72,7 +72,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
-import { encostaSemPlanta } from './sim/mapa/montanha';
+import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
@@ -174,7 +174,10 @@ import { MedidorTrabalho } from './medidor_trabalho';
 import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
-import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, resultadoGuardado, voltarDoEnsaio, type ContextoMapa } from './mapa_testes_view';
+import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa } from './mapa_testes_view';
+import { mostrarResultadoDoMapa } from './resultado_mapa_testes';
+import type { Versao } from './sim/mapa_testes';
+import type { MomentoCena } from './sim/revisao';
 import { CONFIG_REVISAO, abrirRevisao, ligarBotaoRevisao, type Pose } from './revisao_view';
 import { MedidorStreaming } from './metrica_streaming';
 import {
@@ -186,6 +189,7 @@ import {
   FAIXAS_HIST,
   jsonCompacto,
   LIMIAR_LENTO_MS,
+  LUGARES_SERIE,
   RegistroDesempenho,
   resumoHistograma,
   type AmostraSerie,
@@ -306,7 +310,7 @@ const revisao = abrirRevisao(ENSAIO);
 // AC21: no ensaio vale o padrão do código e o sub-bosque do `mapa_testes.json`, não a escolha do jogador nem a URL.
 if (revisao) revisao.aplicarOpcoes();
 else if (ENSAIO) {
-  aplicarTestesIniciais('', () => null);
+  aplicarTestesIniciais('', opcaoDoEnsaio);
   definirFatorChaoMata(CONFIG_MAPA.sub_bosque);
 } else {
   apagarChavesAposentadas();
@@ -756,7 +760,7 @@ const contadorGl = ContadorGl.instalar(pipeline.renderer.getContext());
 /** O que o quadro passa ao fechar (reaproveitado: nada de objeto por quadro). */
 const contadoresQuadro: ContadoresQuadro = { envios: 0, bytes: 0, programas: 0, buffers: 0, texturas: 0 };
 const amostraSerie: AmostraSerie = {
-  fps: 0, p95: 0, heapMb: 0, geometrias: 0, texturas: 0, programas: 0, chunks: 0, triangulos: 0, chamadas: 0,
+  fps: 0, p95: 0, heapMb: 0, geometrias: 0, texturas: 0, programas: 0, chunks: 0, triangulos: 0, chamadas: 0, x: 0, z: 0, lugar: 0, zoom: 0,
 };
 /** Long tasks (> 50 ms) que o navegador viu, quando a API existe (Chrome). */
 let longtaskSuportada = false;
@@ -1062,6 +1066,15 @@ const medidorTrabalho = new MedidorTrabalho();
 // AC21: no ensaio o ESPERAR GPU guardado pelo jogador não vale (mudaria o tempo do quadro).
 let sincronizarGpu = PARAMS_DEBUG.get('gpu') === '1' || (!ENSAIO && lerPreferencia('galapago-debug-gpu') === '1');
 const PIXEL_SYNC = new Uint8Array(4);
+/** Espera a GPU acabar o que tem (lê 1 pixel); devolve quanto esperou (ms). */
+function esperarGpu(): number {
+  const t = performance.now(), gl = pipeline.renderer.getContext();
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
+  return performance.now() - t;
+}
+/** A amostra da GPU: `todoQuadro` é do MAPA DE TESTES; `ms`, a última. */
+const amostraGpu = { todoQuadro: false, ultima: 0, ms: 0 };
+const AMOSTRA_GPU_MS = 5000;
 /** TESTE DE GPU (MEDIÇÃO): o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
 const testeGpu = new TesteGpuJogo({
   pipeline,
@@ -1070,10 +1083,22 @@ const testeGpu = new TesteGpuJogo({
   sol: () => world?.sun ?? null,
   lobo: () => world?.wolf.root ?? null,
   perfil: () => PERFIS[qualidade],
+  chegarPerto: (perspectiva) => {
+    const altura = rig.height, ligada = CAMERA_PROXIMA.ligada;
+    const por = (h: number, proxima: boolean): void => {
+      CAMERA_PROXIMA.ligada = proxima;
+      rig.setHeight(h);
+      if (mapaJanela) rig.fecharNoVeu(origemMundo, LARGURA_JANELA);
+      // O estilo do quadro lê a matriz da câmera antes do desenho.
+      rig.camera.updateMatrixWorld();
+    };
+    por(ALTURA_CAMERA_MIN, perspectiva);
+    return () => por(altura, ligada);
+  },
   prepararQuadro: () => atualizarEstiloDoQuadro(),
   invalidarSombra,
   estavel: () =>
-    !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto' && !corpo?.emRota() && !corpo?.emInercia(),
+    (ENSAIO ? janelaPronta() : !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto') && !corpo?.emRota() && !corpo?.emInercia(),
   aoTerminar: () => {
     metrica.reiniciar();
     metrica.ignorarProximo();
@@ -1118,7 +1143,7 @@ function iniciarEnsaio(): void {
   };
   const contexto: ContextoMapa = {
     pronto: () => !!corpo && !!mundo && !!tempo && !!clima && !!coordenador,
-    janelaPronta: () => !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto',
+    janelaPronta,
     programasProntos: () => programasProntos(pipeline.renderer),
     posicao: () => (corpo ? paraCena(corpo.pos) : { x: Number.NaN, z: Number.NaN }),
     porEm: (x, z, yaw) => {
@@ -1131,45 +1156,39 @@ function iniciarEnsaio(): void {
       rig.yaw = yaw;
       rig.setHeight(ALTURA_ENSAIO);
     },
-    clima: (estado, hora) => {
-      if (!clima || !tempo) return;
-      clima.forcar(estado);
-      tempo.pularPara({ estacao: CONFIG_MAPA.estacao, diaDaEstacao: CONFIG_MAPA.dia, hora });
-      hud.setClimaForcado(estado.toUpperCase());
-      atualizarHudTempo();
+    momento: (c, chegando) => {
+      porMomento(c, chegando, 1);
+      rig.setHeight(c.zoom ?? ALTURA_ENSAIO);
+      if (chegando && c.vagalumes && corpo) cenarioVivo?.chamar(localDe(corpo.pos).x, localDe(corpo.pos).y, mundoCena, true);
     },
-    hora: (hora) => {
-      tempo?.pularPara({ estacao: CONFIG_MAPA.estacao, diaDaEstacao: CONFIG_MAPA.dia, hora });
+    manter: (c) => {
+      if (c.fogo && fogo && corpo && fogo.queimando() < FOGO_DO_ENSAIO) atearEmVolta(paraCena(corpo.pos));
     },
-    aguaNoChao: () => {
-      const l = corpo ? localDe(corpo.pos) : null;
+    cenaAgora: () => {
+      const l = corpo ? localDe(corpo.pos) : null, s = l && superficie ? superficie.amostrar(l.x, l.y) : null, v2casas = (n: number): number => Number(n.toFixed(2));
       return {
-        cheia_m: Number((agua?.sobeCheia ?? 0).toFixed(3)),
-        umidade_aqui: l && superficie ? Number(superficie.amostrar(l.x, l.y).umidade.toFixed(3)) : null,
-        chuva_na_agua: Number(chuvaNaAgua().toFixed(3)),
+        clima: climaAgora?.tipo ?? '?', chuva: v2casas(climaAgora?.chuva ?? 0), estacao: tempo?.estado().nomeEstacao ?? '?', hora: v2casas(tempo?.estado().hora ?? 0),
+        zoom: v2casas(rig.height), umidade: s ? v2casas(s.umidade) : null, neve: s ? v2casas(s.neve) : null, cheia_m: v2casas(agua?.sobeCheia ?? 0),
+        // Chunks fora da vista que a fila não pediu, e a janela seguinte em preparo (`janelaPronta`).
+        faltam_chunks: faltaMontar(), preparo: coordenador?.prefetch?.fase ?? null,
+        lua: v2casas(tempo?.estado().iluminacaoLua ?? 0),
+        poca: corpo ? pocaPerto(paraCena(corpo.pos)) : false, queimando: fogo?.queimando() ?? 0,
+        vagalumes: cenarioVivo ? [...cenarioVivo.sim.seres.values()].filter((b) => b.esp === 'vagalume').length : 0,
       };
     },
-    climaAgora: () => ({
-      tipo: climaAgora?.tipo ?? '?',
-      chuva: Number((climaAgora?.chuva ?? 0).toFixed(2)),
-      neblina: Number((climaAgora?.neblina ?? 0).toFixed(2)),
-      hora: Number((tempo?.estado().hora ?? 0).toFixed(2)),
-    }),
-    mover: (pontos, modo) => {
-      if (!corpo || !mundo) return;
-      let pts: Vec2[];
-      if (modo === 'andando') {
-        // Um passo curto de caminhada (abaixo de `caminhada_max_px`) rumo ao ponto.
-        const aqui = paraCena(corpo.pos);
-        const [x, z] = pontos[0];
-        const k = Math.min(1, 1.2 / Math.max(1e-6, Math.hypot(x - aqui.x, z - aqui.z)));
-        pts = [simDeMundo(aqui.x + (x - aqui.x) * k, aqui.z + (z - aqui.z) * k)];
-      } else pts = pontosSim(pontos);
-      if (!pts.length) return;
-      moverPara(pts);
-      if (modo === 'correndo') corpo.comandar({ acao: 'segurar' } as ComandoCorpo, mundo, alvos);
+    sombraInteira: () => invalidarSombra('botao'),
+    amostrarGpu: (liga) => {
+      amostraGpu.todoQuadro = liga;
+      return amostraGpu.ms;
     },
-    emRota: () => !!corpo && (corpo.emRota() || corpo.emInercia()),
+    custo: () => ({ chamadas: pipeline.getStats().calls, triangulos: pipeline.getStats().triangles }),
+    trabalho: () => desempenho.maiorTrabalho(),
+    correr: (pontos) => {
+      const pts = pontosSim(pontos);
+      if (!corpo || !mundo || !pts.length) return;
+      moverPara(pts);
+      corpo.comandar({ acao: 'segurar' } as ComandoCorpo, mundo, alvos);
+    },
     pular: () => {
       if (corpo && mundo) corpo.comandar({ acao: 'pular' } as ComandoCorpo, mundo, alvos);
     },
@@ -1179,6 +1198,8 @@ function iniciarEnsaio(): void {
       versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome,
       configuracao: configuracaoDeTeste(), dispositivo: dispositivo(),
     }),
+    // O TESTE DE GPU e o mapa já vão no resultado: aqui, só o resto do registro.
+    registro: () => ({ ...(JSON.parse(snapshot()) as Record<string, unknown>), teste_gpu: undefined, mapa_testes: undefined }),
   };
   if (revisao) ligarRevisao(contexto);
   else mapaTestes = new MapaTestes(contexto);
@@ -1187,6 +1208,33 @@ function iniciarEnsaio(): void {
 const HORAS_DO_CHAO = 24;
 /** A poça que a cena pede tem ao menos esta profundidade (m). */
 const POCA_DA_CENA = 0.02;
+/** Há água de poça, de verdade, a até 3 m? */
+const pocaPerto = (l: { x: number; z: number }): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dx) => [-3, -2, -1, 0, 1, 2, 3].some((dz) => profundidadeAguaEm(l.x + dx, l.z + dz) > POCA_DA_CENA));
+/** Clima, relógio (na `velocidade`) e chão de uma cena do ensaio; `chegando`: a janela já é a dela (enche a poça). */
+function porMomento(c: MomentoCena, chegando: boolean, velocidade: number): void {
+  const op = opcoesClima.find((o) => o.id === c.clima);
+  if (!op || !clima || !tempo || !superficie || !agua || !corpo) return;
+  clima.forcar(op.estado, op.frioC);
+  tempo.definirVelocidade(velocidade);
+  tempo.pularPara({ estacao: c.mes ?? op.estacao, diaDaEstacao: c.dia ?? 14, hora: c.hora ?? op.hora });
+  const e = tempo.estado(), copa = superficieDepoisDe(superficie, clima.atualizar(e), e.estacao, HORAS_DO_CHAO, folhagemJson);
+  if (world) world.folhagem.uNeveCopa.value = copa;
+  agua.cheia = agua.encharque = c.cheia ? 1 : 0;
+  for (let k = 0; chegando && c.poca && k < 4 && !pocaPerto(paraCena(corpo.pos)); k++) choverAgora(1, 10);
+  hud.setClimaForcado(op.rotulo);
+  atualizarHudTempo();
+}
+/** O fogo do ensaio volta a ser aceso, em volta dela, quando sobram menos células queimando que isto. */
+const FOGO_DO_ENSAIO = 24;
+function atearEmVolta(l: { x: number; z: number }): void {
+  if (!fogo || !mapaJanela) return;
+  const amb = ambienteDoFogo(0), [ox, oz] = mapaJanela.origem;
+  for (let k = 0; k < 24; k++) {
+    // Em espiral, de 2 a 9 m: na tela em pé e deitada, sem queimar o chão dela.
+    const a = k * 2.4, r = 2 + (7 * k) / 23;
+    fogo.acender({ x: Math.floor(l.x + Math.cos(a) * r - ox), y: Math.floor(l.z + Math.sin(a) * r - oz) }, amb, agua ?? undefined);
+  }
+}
 /** LC4: a REVISÃO no mundo de ensaio, com o que o contexto do mapa já sabe fazer. */
 function ligarRevisao(m: ContextoMapa): void {
   const pose = (): Pose => ({ ...m.posicao(), olhar: corpo ? [corpo.olhar.x, corpo.olhar.y] : [0, -1], yaw: rig.yaw, altura: rig.height });
@@ -1210,62 +1258,35 @@ function ligarRevisao(m: ContextoMapa): void {
       return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
     },
     momento: (c, chegando) => {
-      const op = opcoesClima.find((o) => o.id === c.clima);
-      if (!op || !clima || !tempo || !superficie || !agua) return;
-      clima.forcar(op.estado, op.frioC);
-      // Parado: a luz do ANTES é a do DEPOIS.
-      tempo.definirVelocidade(0);
-      tempo.pularPara({ estacao: c.mes ?? op.estacao, diaDaEstacao: c.dia ?? 14, hora: c.hora ?? op.hora });
-      const e = tempo.estado(), copa = superficieDepoisDe(superficie, clima.atualizar(e), e.estacao, HORAS_DO_CHAO, folhagemJson);
-      if (world) world.folhagem.uNeveCopa.value = copa;
-      agua.cheia = agua.encharque = c.cheia ? 1 : 0;
+      // Relógio parado: a luz do ANTES é a do DEPOIS.
+      porMomento(c, chegando, 0);
       const l = m.posicao();
-      const pocaPerto = (): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dx) => [-3, -2, -1, 0, 1, 2, 3].some((dz) => profundidadeAguaEm(l.x + dx, l.z + dz) > POCA_DA_CENA));
-      for (let k = 0; chegando && c.poca && k < 4 && !pocaPerto(); k++) choverAgora(1, 10);
       if (chegando && c.cratera && !edicoesRelevo.some((s) => Math.hypot(s.x - l.x, s.z - l.z) < 2 * DISTANCIA_SELO)) editarRelevo('cratera');
-      hud.setClimaForcado(op.rotulo);
-      atualizarHudTempo();
     },
     trocou: () => invalidarSombra('botao'),
   });
 }
 /**
- * AC21: no jogo normal, o botão do MAPA DE TESTES e o último resultado da aba
- * (a volta do ensaio): resumo, COPIAR RESULTADO e um aviso por cima do jogo.
+ * No jogo normal, os botões do MAPA DE TESTES e, na volta do ensaio, a tela do último
+ * resultado da aba (reabre em ⚙ enquanto a aba viver).
  */
 function ligarMapaTestes(): void {
-  const botao = document.getElementById('mapaTestes');
-  if (ENSAIO) {
-    if (botao) botao.hidden = true;
-    return;
+  const botoes = { mapaTestes: 'completo', mapaTestesRapido: 'rapido' } as const;
+  for (const [id, versao] of Object.entries(botoes)) {
+    const b = document.getElementById(id);
+    if (b) b.hidden = ENSAIO;
+    if (!ENSAIO) b?.addEventListener('click', () => irAoEnsaio(gravarSaveAgora, versao));
   }
-  botao?.addEventListener('click', () => irAoEnsaio(gravarSaveAgora));
-  const r = resultadoGuardado()?.mapa_testes as Record<string, unknown> | undefined;
-  const saida = document.getElementById('mapaTestesResultado');
-  if (!r || !saida) return;
-  const texto = JSON.stringify({ mapa_testes: r });
-  const linha = (t: string): void => {
-    const d = document.createElement('div');
-    d.textContent = t;
-    saida.appendChild(d);
-  };
-  saida.hidden = false;
-  saida.replaceChildren();
-  const pesada = r.mais_pesada as { estacao: string; clima: string; p50_ms: number } | null;
-  const perc = r.percurso as { quadro?: { p50_ms: number; p95_ms: number } | null; trocas_janela?: number } | null;
-  linha(`MAPA DE TESTES: ${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${String(r.duracao_s)} s; o seu jogo voltou como estava.`);
-  if (pesada) linha(`mais pesada: ${pesada.estacao} · ${pesada.clima} (p50 ${pesada.p50_ms} ms)`);
-  if (perc?.quadro) linha(`percurso: p50 ${perc.quadro.p50_ms} · p95 ${perc.quadro.p95_ms} ms · ${perc.trocas_janela ?? 0} troca(s) de janela`);
-  const copiar = document.createElement('button');
-  copiar.id = 'mapaTestesCopiar';
-  copiar.textContent = 'COPIAR RESULTADO DO MAPA';
-  copiar.addEventListener('click', () => {
-    void copiarTexto(texto).then((ok) => {
-      copiar.textContent = ok ? 'COPIADO — COLE NO CHAT' : 'NÃO COPIOU: USE COPIAR REGISTRO';
-    });
-  });
-  saida.appendChild(copiar);
-  linha('Também vai em mapa_testes no COPIAR REGISTRO.');
+  const r = ENSAIO ? undefined : resultadoGuardado()?.mapa_testes, ver = document.getElementById('mapaTestesResultado');
+  if (!r || !ver) return;
+  ver.hidden = false;
+  ver.addEventListener('click', () => mostrarResultadoDoMapa(r));
+  // Um resultado estranho não pode impedir o jogo de abrir.
+  try {
+    if (voltouDoEnsaio()) mostrarResultadoDoMapa(r);
+  } catch (e) {
+    console.error('MAPA DE TESTES: tela do resultado', e);
+  }
 }
 ligarMapaTestes();
 ligarBotaoRevisao(gravarSaveAgora, ENSAIO);
@@ -2396,6 +2417,8 @@ function snapshot(): string {
       dispositivo: dispositivo(),
       capacidades: capacidades(),
       sombra: estadoSombraRegistro(),
+      // As opções em uso: duas caminhadas só se comparam com as mesmas.
+      configuracao: configuracaoDeTeste(),
       sessao: desempenho.resumoSessao(agora),
       histograma: {
         faixas_ms: [...FAIXAS_HIST, '>100'],
@@ -2590,21 +2613,39 @@ function choverAgora(intensidade: number, segundos: number): void {
   }
 }
 
+/**
+ * Ela no miolo da janela (fora da margem que troca), nenhuma troca em preparo e todo chunk
+ * montado: a pedra, o tronco e a moita só existem para os botões depois disso.
+ */
+const janelaEmVoltaDela = (): boolean => faltaMontar() === 0;
+/** Quantos chunks da janela faltam montar; -1: ela não está no miolo ou há troca em preparo. */
+function faltaMontar(): number {
+  if (!corpo || !mapaJanela || !cenaJanela || coordenador?.pendente) return -1;
+  const { largura, altura, origem: [ox, oz] } = mapaJanela, x = corpo.pos.x / PX, z = corpo.pos.y / PX;
+  if (Math.min(x, z, largura - x, altura - z) < MARGEM_JANELA) return -1;
+  let faltam = 0;
+  for (let a = 0; a < largura; a += TAMANHO_CHUNK) for (let b = 0; b < altura; b += TAMANHO_CHUNK) {
+    if (!cenaJanela.chunkMontado((ox + a) / TAMANHO_CHUNK, (oz + b) / TAMANHO_CHUNK)) faltam++;
+  }
+  return faltam;
+}
+/** Sem nada andar na fila por isto (ms), o que falta montar está fora da vista e ninguém vai pedir. */
+const FILA_QUIETA_MS = 5000;
+let filaVista = { estado: '', desde: 0 };
+/** MAPA DE TESTES: a janela em volta dela inteira e nada em preparo, ou a fila quieta (parada, ela não pede o que a vista não toca). */
+function janelaPronta(): boolean {
+  const faltam = faltaMontar(), pre = coordenador?.prefetch;
+  if (faltam < 0) return false;
+  if (!faltam && (pre?.fase ?? 'pronto') === 'pronto') return true;
+  const estado = `${String(mapaJanela?.origem)} ${faltam} ${String(pre?.origem)} ${String(pre?.fase)}`, agora = performance.now();
+  if (estado !== filaVista.estado) filaVista = { estado, desde: agora };
+  return agora - filaVista.desde >= FILA_QUIETA_MS;
+}
 /** B54: os lugares que a janela não tem são procurados nas seguintes. */
 const procuraLugar = new ProcuraLugar({
   onde: () => (corpo ? paraCena(corpo.pos) : { x: 0, z: 0 }),
   por: (p) => porNoPonto(p.x, p.z),
-  // ela no miolo da janela (fora da margem que troca), nenhuma troca em preparo e todo chunk
-  // montado: a pedra, o tronco e a moita só existem para os botões depois disso
-  pronta: () => {
-    if (!corpo || !mapaJanela || !cenaJanela || coordenador?.pendente) return false;
-    const { largura, altura, origem: [ox, oz] } = mapaJanela, x = corpo.pos.x / PX, z = corpo.pos.y / PX;
-    if (Math.min(x, z, largura - x, altura - z) < MARGEM_JANELA) return false;
-    for (let a = 0; a < largura; a += TAMANHO_CHUNK) for (let b = 0; b < altura; b += TAMANHO_CHUNK) {
-      if (!cenaJanela.chunkMontado((ox + a) / TAMANHO_CHUNK, (oz + b) / TAMANHO_CHUNK)) return false;
-    }
-    return true;
-  },
+  pronta: janelaEmVoltaDela,
   mandou: () => !!corpo?.emRota(),
   depois: (f, ms) => void setTimeout(f, ms),
 });
@@ -4898,16 +4939,29 @@ function loop(now: number): void {
   quadroDoSom(dtReal, eventosCorpo, pausa);
   perf?.antes(scene);
   desempenho.marca(F.estilo);
+  // Amostra da GPU: ela se esvazia antes, e do começo do desenho até ler 1 pixel é o quadro dela.
+  // Esperar custa um tranco: só no MAPA DE TESTES e, a cada poucos segundos, com o painel aberto.
+  const amostrar = amostraGpu.todoQuadro || (painelDebug !== null && (sincronizarGpu || (!ENSAIO && inicioTrabalho - amostraGpu.ultima >= AMOSTRA_GPU_MS)));
+  let espera = 0;
+  if (amostrar) {
+    espera = esperarGpu();
+    desempenho.saltar();
+    amostraGpu.ultima = inicioTrabalho;
+  }
+  const tDesenho = performance.now();
   pipeline.render(scene, rig.camera);
   desempenho.marca(F.render);
-  perf?.depois();
-  // `&gpu=1` (ou ESPERAR GPU), só com o painel: ler 1 pixel bloqueia até o desenho acabar.
-  if (painelDebug && sincronizarGpu) {
-    const gl = pipeline.renderer.getContext();
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
+  if (amostrar) {
+    espera += esperarGpu();
+    amostraGpu.ms = performance.now() - tDesenho;
+    desempenho.amostraGpu(amostraGpu.ms);
+    desempenho.saltar();
   }
-  medidorTrabalho.registrar(performance.now() - inicioTrabalho);
-  perf?.quadro(intervalo, performance.now() - inicioTrabalho);
+  perf?.depois();
+  // `&gpu=1` (ou ESPERAR GPU): aqui a espera conta; no registro ela vai em `gpu_ms`.
+  if (sincronizarGpu) espera = 0;
+  medidorTrabalho.registrar(performance.now() - inicioTrabalho - espera);
+  perf?.quadro(intervalo, performance.now() - inicioTrabalho - espera);
 
   const fpsReal = metrica.fps;
   const duracaoJanelaMs = metrica.duracaoJanelaMs;
@@ -4925,10 +4979,7 @@ function loop(now: number): void {
   if (telaCobrindo && quadroDoLaco === 1) {
     // Lote 8: atrás da tela, espera a GPU acabar o 1º quadro (1 pixel) e
     // anota quanto levou. Fora do trabalho do quadro.
-    const t = performance.now();
-    const gl = pipeline.renderer.getContext();
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
-    desempenho.marcosAbertura.esperaGpuMs = performance.now() - t;
+    desempenho.marcosAbertura.esperaGpuMs = esperarGpu();
   }
 }
 
@@ -4955,6 +5006,14 @@ function fecharQuadroDetalhado(preparando: boolean): void {
   a.chunks = cenaJanela?.chunksGuardados ?? 0;
   a.triangulos = triangles;
   a.chamadas = calls;
+  const l = corpo ? localDe(corpo.pos) : null;
+  if (l && mapaJanela) {
+    const [ox, oz] = mapaJanela.origem, nome = pesoDaMontanha(l.x + ox, l.y + oz, mapaJanela.semente) >= 0.5 ? 'MONTANHA' : mapaJanela.biomas[Math.floor(l.y)]?.[Math.floor(l.x)];
+    a.x = l.x + ox;
+    a.z = l.y + oz;
+    a.lugar = Math.max(0, (LUGARES_SERIE as readonly string[]).indexOf(nome ?? '?'));
+  }
+  a.zoom = rig.height;
   desempenho.amostrarSerie(t, a);
 }
 
@@ -5257,7 +5316,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     // AC21: o MAPA DE TESTES (no ensaio), a ida (`curto`: o roteiro da prova) e o último resultado.
     mapaTestes: () => mapaTestes,
     revisao: () => revisao?.estado ?? null,
-    irAoMapaTestes: (curto = false) => irAoEnsaio(gravarSaveAgora, curto),
+    irAoMapaTestes: (versao: Versao) => irAoEnsaio(gravarSaveAgora, versao),
     mapaTestesResultado: resultadoGuardado,
     ensaio: ENSAIO,
     // O JSON do GRAVAR DADOS / COPIAR REGISTRO (captura e smoke).

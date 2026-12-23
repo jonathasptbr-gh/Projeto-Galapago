@@ -96,9 +96,9 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     for (const t of TESTES_LIGA_DESLIGA) expect([t.param, doJogador[t.param]]).toEqual([t.param, !padrao[t.param]]);
     // De volta ao padrão do código.
     for (const t of TESTES_LIGA_DESLIGA) t.escrever(padrao[t.param]);
-    // O main passa no ensaio um leitor que não devolve nada.
+    // O main passa no ensaio um leitor que só devolve as opções do mapa (`opcaoDoEnsaio`).
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    expect(main).toMatch(/if \(ENSAIO\) \{\s*aplicarTestesIniciais\('', \(\) => null\);\s*definirFatorChaoMata\(CONFIG_MAPA\.sub_bosque\);/);
+    expect(main).toMatch(/if \(ENSAIO\) \{\s*aplicarTestesIniciais\('', opcaoDoEnsaio\);\s*definirFatorChaoMata\(CONFIG_MAPA\.sub_bosque\);/);
     expect(padrao.boiaReage).toBe(false); // R33: o movimento foi recusado e vai ser refeito
   });
 

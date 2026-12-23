@@ -4,12 +4,12 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade:** renovar o TESTE DE DESEMPENHO (DP1), que mede a meta de folga nos piores lugares; passa na frente da fila quando ficar pronto.
-- **Fila de publicação, nesta ordem:** vento do pulo, travadas da corrida e do teleporte (DO1), neve no cume e lajes; orla sem dentes (B93); LC8+LC10 e LC2.
-- **Em andamento:** barrancos com volume (RT8b), topo das cachoeiras (MA4), custo da sombra (DO1). **Depois:** rochas novas na água e caminho de pedras desalinhado (PT1b).
+- **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar, começando pelo shader do chão e pela sombra ao andar.
+- **Fila de publicação, nesta ordem:** vento do pulo, travadas da corrida e do teleporte, neve no cume e lajes; orla sem dentes (B93), LC8+LC10 e LC2; rochas novas na água e caminho de pedras desalinhado (PT1b).
+- **Em pausa, esperando vaga, nesta ordem:** topo das cachoeiras (MA4) e barrancos com volume (RT8b).
 - **Aprovado, depois da fila:** AC9b (mexe em todo desenho de instância). As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **8 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
+- A gerência abre até **4 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
 
 ## Decisões pendentes
 

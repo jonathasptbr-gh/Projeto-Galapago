@@ -42,7 +42,8 @@ test.beforeEach(async ({ page }) => {
       const g = window.__GALAPAGO__;
       const cena = g.world.group.parent;
       const vis = [];
-      cena.traverse((o) => vis.push(o.visible ? 1 : 0));
+      // Os frutos se recortam pela vista de cada quadro: fora dela fica o recorte da última que os viu.
+      cena.traverse((o) => { if (o.name !== 'frutos' && o.name !== 'cogumelos') vis.push(o.visible ? 1 : 0); });
       const u = g.pipeline.uniforms;
       return {
         otim: JSON.stringify(g.otim),

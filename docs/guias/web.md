@@ -83,7 +83,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a
 | spec | confere | desenha |
 |---|---|---|
 | `smoke.spec.mjs` | boot, opções, troca de janela, gestos e cratera | sim |
-| `teste_gpu.spec.mjs` | o TESTE DE GPU roda, cancela e devolve o jogo | sim |
+| `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs` | o TESTE DE GPU roda, cancela e devolve o jogo; cada etapa tira algo | sim |
 | `sombra_teto.spec.mjs` | a sombra guardada é igual ao redesenho | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
 | `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `revisao.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs` | tela deitada e giro, gestos, roteiro, revisão, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |

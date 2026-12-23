@@ -1,27 +1,27 @@
 /**
- * AC21 — MAPA DE TESTES: o roteiro (puro) e as contas do resultado.
+ * MAPA DE TESTES: o roteiro (puro) e as contas do resultado.
  *
- * O mundo de ensaio (semente, estação e dia próprios) e as estações vêm de
- * `dados/mapa_testes.json`. O roteiro é a lista fixa de passos: cada estação
- * em cada clima (parado, câmera fixa), o percurso (andando, trotando e
- * correndo com pulos, de dia limpo) e as etapas do TESTE DE GPU uma vez, na
- * estação `etapas_em`. Quem executa é `mapa_testes_view.ts`; aqui só a ordem,
- * a validação dos dados e os números (média, p50, p95, p99 e pior quadro).
+ * O mundo de ensaio, as estações e os tempos vêm de `dados/mapa_testes.json`. As estações
+ * são os piores lugares do mundo para o desenho, achados por medida
+ * (`bench/piores_lugares.mjs`), cada uma com a sua cena (clima, mês, hora, zoom, fogo, poça),
+ * e um lugar leve de referência. O roteiro: cada estação parada, a corrida que troca de
+ * janela, o TESTE DE GPU nas piores e, no fim, a primeira estação de novo (o que ela perdeu é
+ * o calor do aparelho). Quem executa é `mapa_testes_view.ts`.
  */
-
 import { percentilOrdenado } from './estatistica';
+import type { Potencial } from './potencial';
+import type { MomentoCena } from './revisao';
 
-export interface ClimaEnsaio {
-  id: string;
-  rotulo: string;
-  /** Estado do `clima.json` forçado (`Clima.forcar`). */
-  estado: string;
-  hora: number;
-  /** Deixa poças e chão molhado: medido em todas as estações depois do resto (não contamina o seco). */
-  molha?: boolean;
+/** O momento de uma estação: o da REVISÃO, com fogo em volta dela ou um enxame de vagalumes. */
+export interface CenaEnsaio extends MomentoCena {
+  fogo?: boolean;
+  vagalumes?: boolean;
 }
 
-export interface EstacaoEnsaio {
+/** O que o quadro desenha, contado no jogo: chamadas e triângulos do pior quadro, sombra incluída. */
+export interface CustoCena { chamadas: number; triangulos: number }
+
+export interface LugarEnsaio {
   id: string;
   rotulo: string;
   /** Metros do mundo. */
@@ -29,17 +29,22 @@ export interface EstacaoEnsaio {
   z: number;
   /** Yaw da câmera (radianos). */
   yaw: number;
+  cena: CenaEnsaio;
   por_que: string;
 }
 
-export type ModoTrecho = 'andando' | 'trotando' | 'correndo';
+export interface EstacaoEnsaio extends LugarEnsaio {
+  /** Abaixo disto a cena não é a pesada que se quer medir (na `leve`, acima): o resultado avisa. */
+  esperado: CustoCena;
+  /** O lugar de referência: leve de propósito. */
+  leve?: boolean;
+}
 
-export interface TrechoPercurso {
-  modo: ModoTrecho;
-  /** Pontos do trecho (metros do mundo); o trecho acaba no último. */
+export interface CorridaEnsaio extends LugarEnsaio {
+  /** Pontos da corrida (metros do mundo). */
   ate: [number, number][];
-  /** Correndo: um pulo a cada `pulo_s` segundos. */
-  pulo_s?: number;
+  /** Um pulo a cada tantos segundos. */
+  pulo_s: number;
   max_s: number;
   max_quadros: number;
 }
@@ -52,90 +57,84 @@ export interface TemposEnsaio {
   medir_quadros: number;
 }
 
+/** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s`. */
+export interface GpuEnsaio { estacao: string; etapas: string[] }
+
+export type Versao = 'completo' | 'rapido' | 'curto';
+
+/** O que muda de uma versão do roteiro para a outra. `curto` é o da prova no navegador. */
+export interface VersaoEnsaio {
+  estacoes: string[];
+  corrida: boolean;
+  gpu: GpuEnsaio[];
+  gpu_teto_s: number;
+  tempos: TemposEnsaio;
+  max_quadros_corrida?: number;
+}
+
 export interface ConfigMapaTestes {
   formato: number;
   semente: number;
-  estacao: number;
-  dia: number;
   /** SUB-BOSQUE fixo no ensaio (1–3; o chão da mata, FL1). */
   sub_bosque: number;
-  climas: ClimaEnsaio[];
+  /** `param` das opções de TESTES DA VERSÃO ligadas no ensaio (as outras ficam no padrão do código). */
+  opcoes: string[];
   estacoes: EstacaoEnsaio[];
-  etapas_em: string;
-  percurso: { clima: string; de: string; trechos: TrechoPercurso[] };
-  tempos: TemposEnsaio;
-  curto: {
-    estacoes: string[];
-    climas: string[];
-    tempos: TemposEnsaio;
-    percurso_max_quadros: number;
-    /** Ids das etapas do TESTE DE GPU no roteiro curto. */
-    etapas: string[];
-  };
+  corrida: CorridaEnsaio;
+  versoes: Record<Versao, VersaoEnsaio>;
 }
 
 /** Um passo do roteiro. */
 export type PassoMapa =
-  | { tipo: 'estacao'; estacao: EstacaoEnsaio; clima: ClimaEnsaio; tempos: TemposEnsaio }
-  | { tipo: 'percurso'; de: EstacaoEnsaio; clima: ClimaEnsaio; trechos: TrechoPercurso[] }
-  | { tipo: 'etapas'; estacao: EstacaoEnsaio; clima: ClimaEnsaio; tempos: TemposEnsaio; soEtapas: string[] | null };
+  | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean }
+  | { tipo: 'corrida'; corrida: CorridaEnsaio; tempos: TemposEnsaio }
+  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number };
 
 /** Confere os dados (erro com o motivo: o botão não abre um roteiro quebrado). */
 export function validarConfig(cfg: ConfigMapaTestes): string[] {
   const erros: string[] = [];
-  const estacoes = new Set(cfg.estacoes.map((e) => e.id));
-  const climas = new Set(cfg.climas.map((c) => c.id));
+  const ids = new Set(cfg.estacoes.map((e) => e.id));
   if (!Number.isInteger(cfg.semente)) erros.push('semente');
   if (![1, 2, 3].includes(cfg.sub_bosque)) erros.push('sub_bosque');
-  if (!cfg.estacoes.length) erros.push('sem estações');
-  if (!cfg.climas.length) erros.push('sem climas');
-  if (estacoes.size !== cfg.estacoes.length) erros.push('estação repetida');
-  if (climas.size !== cfg.climas.length) erros.push('clima repetido');
-  for (const e of cfg.estacoes) if (![e.x, e.z, e.yaw].every(Number.isFinite)) erros.push(`estação ${e.id}`);
-  if (!estacoes.has(cfg.etapas_em)) erros.push(`etapas_em ${cfg.etapas_em}`);
-  if (!estacoes.has(cfg.percurso.de)) erros.push(`percurso.de ${cfg.percurso.de}`);
-  if (!climas.has(cfg.percurso.clima)) erros.push(`percurso.clima ${cfg.percurso.clima}`);
-  for (const t of cfg.percurso.trechos) if (!t.ate.length) erros.push(`trecho ${t.modo} sem pontos`);
-  for (const id of cfg.curto.estacoes) if (!estacoes.has(id)) erros.push(`curto.estacoes ${id}`);
-  for (const id of cfg.curto.climas) if (!climas.has(id)) erros.push(`curto.climas ${id}`);
+  if (ids.size !== cfg.estacoes.length) erros.push('estação repetida');
+  for (const e of [...cfg.estacoes, cfg.corrida]) if (![e.x, e.z, e.yaw].every(Number.isFinite) || !e.cena?.clima) erros.push(`estação ${e.id}`);
+  for (const e of cfg.estacoes) if (!(e.esperado?.chamadas > 0 && e.esperado.triangulos > 0)) erros.push(`esperado de ${e.id}`);
+  if (!cfg.corrida.ate.length) erros.push('corrida sem pontos');
+  for (const [nome, v] of Object.entries(cfg.versoes)) {
+    if (!v.estacoes.length) erros.push(`${nome} sem estações`);
+    for (const id of [...v.estacoes, ...v.gpu.map((g) => g.estacao)]) if (!ids.has(id)) erros.push(`${nome}: ${id}`);
+    for (const g of v.gpu) if (!g.etapas.length || new Set(g.etapas).size !== g.etapas.length) erros.push(`${nome}: etapas de ${g.estacao}`);
+  }
   return erros;
 }
 
-/**
- * Os passos, na ordem: cada estação em todos os climas, o percurso e as
- * etapas do TESTE DE GPU. `curto`: as estações e os climas do roteiro da
- * prova no navegador, com tempos de poucos quadros e percurso de poucos
- * quadros (a ordem e as posições são as mesmas do completo).
- */
-export function montarRoteiro(cfg: ConfigMapaTestes, curto = false): PassoMapa[] {
-  const porId = <T extends { id: string }>(l: T[], id: string): T => {
-    const v = l.find((x) => x.id === id);
-    if (!v) throw new Error(`mapa de testes: ${id} não existe`);
-    return v;
+/** Os passos, na ordem: as estações, a corrida, o TESTE DE GPU e a primeira estação de novo. */
+export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[] {
+  const v = cfg.versoes[versao], tempos = v.tempos;
+  const estacao = (id: string): EstacaoEnsaio => {
+    const e = cfg.estacoes.find((x) => x.id === id);
+    if (!e) throw new Error(`mapa de testes: ${id} não existe`);
+    return e;
   };
-  const estacoes = curto ? cfg.estacoes.filter((e) => cfg.curto.estacoes.includes(e.id)) : cfg.estacoes;
-  const climas = curto ? cfg.climas.filter((c) => cfg.curto.climas.includes(c.id)) : cfg.climas;
-  const tempos = curto ? cfg.curto.tempos : cfg.tempos;
-  const passos: PassoMapa[] = [];
-  // Os climas secos em cada estação, o percurso e as etapas; os que molham (a
-  // tempestade) depois de tudo, para a água no chão não pesar em nenhuma medida seca.
-  const secos = climas.filter((c) => !c.molha);
-  const molham = climas.filter((c) => c.molha);
-  for (const estacao of estacoes) for (const clima of secos) passos.push({ tipo: 'estacao', estacao, clima, tempos });
-  const trechos = curto
-    ? cfg.percurso.trechos.map((t) => ({ ...t, max_quadros: Math.min(t.max_quadros, cfg.curto.percurso_max_quadros) }))
-    : cfg.percurso.trechos;
-  passos.push({ tipo: 'percurso', de: porId(cfg.estacoes, cfg.percurso.de), clima: porId(cfg.climas, cfg.percurso.clima), trechos });
-  passos.push({
-    tipo: 'etapas',
-    estacao: porId(cfg.estacoes, cfg.etapas_em),
-    clima: porId(cfg.climas, cfg.percurso.clima),
-    tempos,
-    soEtapas: curto ? cfg.curto.etapas : null,
-  });
-  for (const estacao of estacoes) for (const clima of molham) passos.push({ tipo: 'estacao', estacao, clima, tempos });
-  return passos;
+  const corrida = { ...cfg.corrida, max_quadros: Math.min(cfg.corrida.max_quadros, v.max_quadros_corrida ?? Infinity) };
+  return [
+    ...v.estacoes.map((id): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos })),
+    ...(v.corrida ? [{ tipo: 'corrida', corrida, tempos } as const] : []),
+    ...v.gpu.map((g): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos, etapas: g.etapas, teto_s: v.gpu_teto_s })),
+    { tipo: 'estacao', estacao: estacao(v.estacoes[0]), tempos, repete: true },
+  ];
 }
+
+/** Quanto o roteiro leva no aparelho (s): o que se mede, o teto das etapas e `CHEGADA_S` por teleporte. */
+export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
+  return montarRoteiro(cfg, versao).reduce((s, p) => s + CHEGADA_S + p.tempos.aquecer_s
+    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s), 0);
+}
+/** A amostra da GPU no fim de cada estação: tantos quadros, com a espera por ela (s, estimado). */
+export const QUADROS_GPU = 40;
+const AMOSTRA_GPU_S = 1.5;
+/** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s, estimado). */
+const CHEGADA_S = 8;
 
 export interface ResumoMapa {
   quadros: number;
@@ -170,15 +169,100 @@ export function resumirMapa(ms: readonly number[]): ResumoMapa | null {
   };
 }
 
-/** A medição mais pesada (maior p50 do quadro inteiro) entre as das estações. */
-export function maisPesada<T extends { estacao: string; clima: string; quadro: ResumoMapa | null }>(
-  medidas: readonly T[],
-): { estacao: string; clima: string; p50_ms: number } | null {
-  let m: { estacao: string; clima: string; p50_ms: number } | null = null;
-  for (const x of medidas) {
-    if (x.quadro && (!m || x.quadro.p50_ms > m.p50_ms)) m = { estacao: x.estacao, clima: x.clima, p50_ms: x.quadro.p50_ms };
+/** O FPS médio e o do 1 % pior de uma medida. */
+export function fpsDe(q: Pick<ResumoMapa, 'media_ms' | 'p99_ms'>): { fps: number; fps_1pc: number } {
+  return { fps: r1(1000 / Math.max(1e-3, q.media_ms)), fps_1pc: r1(1000 / Math.max(1e-3, q.p99_ms)) };
+}
+
+/** Por que a cena não é a que se queria medir (`null`: é). `longe` em metros. */
+export function cenaErrada(e: EstacaoEnsaio, custo: CustoCena, longe: number, semPronto: boolean, tem: Readonly<Record<string, unknown>>): string | null {
+  if (semPronto) return 'a cena não terminou de carregar';
+  if (longe > LONGE_M) return `ela ficou a ${Math.round(longe)} m do lugar`;
+  for (const [pede, leitura, nome] of MOTIVOS_DA_CENA) if (e.cena[pede] && !tem[leitura]) return `a cena está sem ${nome}`;
+  const fora = (v: number, quer: number): boolean => (e.leve ? v > quer : v < quer);
+  const k = (n: number): string => `${Math.round(n / 1000)} mil`;
+  if (fora(custo.triangulos, e.esperado.triangulos)) return `${k(custo.triangulos)} triângulos (esperado: ${e.leve ? 'até' : 'ao menos'} ${k(e.esperado.triangulos)})`;
+  if (fora(custo.chamadas, e.esperado.chamadas)) return `${custo.chamadas} chamadas (esperado: ${e.leve ? 'até' : 'ao menos'} ${e.esperado.chamadas})`;
+  return null;
+}
+/** O que a cena pede, onde a leitura dela aparece e o nome no aviso. */
+const MOTIVOS_DA_CENA = [['fogo', 'queimando', 'fogo'], ['vagalumes', 'vagalumes', 'vagalumes'], ['poca', 'poca', 'poça'], ['cheia', 'cheia_m', 'a cheia']] as const;
+/** Mais longe que isto (m) ela não está na estação. */
+const LONGE_M = 2;
+
+/** Da menor folga para a maior (FPS potencial); as medidas sem quadro ficam de fora. */
+export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial: Potencial | null }>(medidas: readonly T[]): (T & { quadro: ResumoMapa; potencial: Potencial })[] {
+  return medidas.filter((m): m is T & { quadro: ResumoMapa; potencial: Potencial } => m.quadro !== null && m.potencial !== null).sort((a, b) => a.potencial.fps - b.potencial.fps);
+}
+
+/** Etapas que são pedaço de outra: fora da lista do que mais custa quando a outra foi medida na mesma estação. */
+export const PARTE_DE: Readonly<Record<string, string>> = {
+  'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
+  formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
+};
+/** Etapas que não tiram um pedaço da cena (trocam a câmera): fora da mesma lista. */
+export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima']);
+
+export interface EtapaMedida { id: string; rotulo: string; dif_ms: number; pct: number; faixa_ms?: [number, number] }
+export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string }
+
+/** As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído. */
+export function maisCaras(gpu: readonly { estacao: string; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
+  const melhor = new Map<string, CustoMedido>();
+  for (const g of gpu) {
+    const tem = new Set(g.etapas.map((e) => e.id));
+    for (const e of g.etapas) {
+      if (SO_COMPARA.has(e.id) || tem.has(PARTE_DE[e.id]) || !(e.dif_ms > 0) || (e.faixa_ms && e.faixa_ms[0] <= 0)) continue;
+      if (e.dif_ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(e.dif_ms), pct: r1(e.pct), estacao: g.estacao });
+    }
   }
-  return m;
+  return [...melhor.values()].sort((a, b) => b.ms - a.ms).slice(0, n);
+}
+
+/** Um quadro da corrida: o intervalo até o seguinte e o trabalho que mais pesou nele. */
+export interface QuadroCorrida { ms: number; trabalho_ms: number; maior: string; maior_ms: number }
+/** Abaixo disto (ms) nenhum quadro é engasgo; onde o jogo já anda devagar, só o que passa de `FORA_DO_RITMO` vezes a mediana. */
+const ENGASGO_MS = 25;
+const FORA_DO_RITMO = 1.6;
+/** Fora do código do jogo: a espera pela GPU, o navegador e a coleta de memória. */
+export const FORA_DO_JOGO = 'desenho na GPU e navegador';
+
+export interface EngasgosCorrida {
+  limiar_ms: number;
+  trocas: number;
+  engasgos: number;
+  /** Engasgos de cada troca: do preparo dela até a metade do caminho para a seguinte. */
+  por_troca: number[];
+  pior_ms: number;
+  /** O que mais pesou nos quadros engasgados, do mais comum ao mais raro. */
+  trabalhos: { nome: string; engasgos: number; pior_ms: number }[];
+}
+
+/** Os engasgos da corrida por troca de janela; `trocas`: os índices dos quadros em que a janela trocou. */
+export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: readonly number[]): EngasgosCorrida {
+  const ordem = quadros.map((q) => q.ms).sort((a, b) => a - b), limiar = Math.max(ENGASGO_MS, FORA_DO_RITMO * (percentilOrdenado(ordem, 50) || 0));
+  const por = trocas.map(() => 0), nomes = new Map<string, { nome: string; engasgos: number; pior_ms: number }>();
+  let engasgos = 0;
+  quadros.forEach((q, i) => {
+    if (q.ms <= limiar) return;
+    engasgos++;
+    if (trocas.length) {
+      const perto = trocas.reduce((m, t, k) => (Math.abs(t - i) < Math.abs(trocas[m] - i) ? k : m), 0);
+      por[perto]++;
+    }
+    const nome = q.ms - q.trabalho_ms > q.trabalho_ms ? FORA_DO_JOGO : q.maior, n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
+    nomes.set(nome, { nome, engasgos: n.engasgos + 1, pior_ms: Math.max(n.pior_ms, r1(q.ms)) });
+  });
+  return {
+    limiar_ms: r1(limiar), trocas: trocas.length, engasgos, por_troca: por, pior_ms: r1(ordem[ordem.length - 1] ?? 0),
+    trabalhos: [...nomes.values()].sort((a, b) => b.engasgos - a.engasgos || b.pior_ms - a.pior_ms),
+  };
+}
+
+/** O calor: quanto (%) o FPS potencial da primeira estação caiu na repetição do fim, com o aparelho quente. */
+export function quedaPorCalor(antes: Potencial | null, depois: Potencial | null): { frio: number; quente: number; queda_pct: number } | null {
+  if (!antes || !depois) return null;
+  return { frio: antes.fps, quente: depois.fps, queda_pct: r1((100 * (antes.fps - depois.fps)) / antes.fps) };
 }
 
 /**

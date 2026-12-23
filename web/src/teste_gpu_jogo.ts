@@ -20,7 +20,7 @@
  * A leitura do fim deixa a GPU vazia para o quadro seguinte.
  */
 import * as THREE from 'three';
-import { configurarQualidadeAgua } from './agua_relevo_view';
+import { configurarQualidadeAgua, luzAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
@@ -42,6 +42,8 @@ export interface ContextoTesteGpu {
   sol(): THREE.DirectionalLight | null;
   lobo(): THREE.Object3D | null;
   perfil(): PerfilQualidade;
+  /** O zoom mais perto, na ortográfica ou com a CÂMERA PRÓXIMA; o desfazer devolve a vista de agora. */
+  chegarPerto(perspectiva: boolean): () => void;
   /** O estilo do quadro refeito com o estado parado (`atualizarEstiloDoQuadro`). */
   prepararQuadro(): void;
   invalidarSombra(motivo: string): void;
@@ -565,6 +567,39 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconderCategoria(cena, 'folhas-chao'),
     },
     {
+      // As rochas todas, soltas e da montanha (cor e sombra).
+      id: 'rochas',
+      rotulo: 'rochas e formações da montanha',
+      aplicar: semBlocos(() => esconderCategoria(cena, 'rochas')),
+    },
+    {
+      id: 'formacoes',
+      rotulo: 'só as formações (lajes, saliências, pináculos, arcos, rochedos)',
+      aplicar: semBlocos(() => esconder(cena, (o) => FORMACOES.test(o.name.slice(o.name.indexOf('|') + 1)))),
+    },
+    {
+      // Samambaia, sub-bosque, moita, urze e raiz: o verde baixo que é malha.
+      id: 'plantas',
+      rotulo: 'plantas baixas (samambaia, moita, sub-bosque)',
+      aplicar: semBlocos(() => esconderCategoria(cena, 'plantas')),
+    },
+    {
+      id: 'moitas',
+      rotulo: 'junco, ciperácea e nenúfar',
+      aplicar: () => esconderCategoria(cena, 'moitas'),
+    },
+    {
+      // Os pontos de contato entram no shader da água por contagem; o quadro parado os refaz.
+      id: 'agua-contato',
+      rotulo: 'água: contato com pedra, tronco e com ela (linha, anéis, rastro)',
+      ...zerarNaAgua(['uAguaObstN', 'uAguaEpicentrosN']),
+    },
+    {
+      id: 'agua-movimento',
+      rotulo: 'água: marolas, espuma e pingos da chuva',
+      ...zerarNaAgua(['uAguaMarolas', 'uAguaEspumaForca', 'uAguaChuvaCamadas']),
+    },
+    {
       id: 'agua',
       rotulo: 'água (lagos, rios e poças)',
       aplicar: () => esconderCategoria(cena, 'agua'),
@@ -653,12 +688,16 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       id: 'lobo',
-      rotulo: 'lobo',
+      rotulo: 'lobo (com o pelo pintado do contraste)',
       aplicar: () => {
         const lobo = ctx.lobo();
         return lobo ? esconder(lobo, (o) => o === lobo) : () => {};
       },
     },
+  );
+  etapas.push(
+    { id: 'zoom-perto', rotulo: 'zoom mais perto (ortográfica)', aplicar: () => ctx.chegarPerto(false) },
+    { id: 'camera-proxima', rotulo: 'CÂMERA PRÓXIMA (zoom mais perto, perspectiva)', aplicar: () => ctx.chegarPerto(true) },
   );
   etapas.push(...etapasVisibilidade(ctx));
   etapas.push(...etapasPintura(pipeline));
@@ -679,6 +718,23 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
   }
   return etapas;
 }
+
+/** As malhas de flora que são formação da montanha (`rocha_montanha_view`), pelo nome. */
+const FORMACOES = /^(flora:)?(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros)_/;
+
+/** Uma etapa que zera números do shader da água: na hora e a cada quadro, porque o estilo do quadro os refaz. */
+function zerarNaAgua(nomes: readonly NumeroDaAgua[]): Pick<EtapaGpu, 'aplicar' | 'porQuadro'> {
+  const zerar = (): void => { for (const n of nomes) luzAgua[n].value = 0; };
+  return {
+    aplicar: () => {
+      const antes = nomes.map((n) => luzAgua[n].value);
+      zerar();
+      return () => nomes.forEach((n, i) => { luzAgua[n].value = antes[i]; });
+    },
+    porQuadro: zerar,
+  };
+}
+type NumeroDaAgua = 'uAguaObstN' | 'uAguaEpicentrosN' | 'uAguaMarolas' | 'uAguaEspumaForca' | 'uAguaChuvaCamadas';
 
 /** O que o teste guarda no começo e confere no fim (além do desfazer de cada etapa). */
 interface Base {
@@ -743,7 +799,7 @@ export class TesteGpuJogo {
 
   /**
    * Começa (o laço parte do próximo quadro). `opcoes` só para a prova no
-   * navegador; `soEtapas` (AC21, roteiro curto do MAPA DE TESTES) limita as etapas.
+   * navegador; `soEtapas` (MAPA DE TESTES) escolhe as etapas, na ordem dela.
    */
   iniciar(opcoes?: Partial<OpcoesTesteGpu>, soEtapas?: readonly string[]): void {
     if (this.teste.ativo) return;
@@ -762,7 +818,7 @@ export class TesteGpuJogo {
       bruma: u.uBrumaForca.value as number,
     };
     this.registro = null;
-    const etapas = etapasDoJogo(this.ctx).filter((e) => !soEtapas || soEtapas.includes(e.id));
+    const todas = this.etapas(), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
     this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
     this.passo = 0;
     this.teste.iniciar(etapas, performance.now());
@@ -839,6 +895,11 @@ export class TesteGpuJogo {
     };
     mover(1);
     return () => mover(-1);
+  }
+
+  /** As etapas que valem agora, na ordem do teste (também a prova de que cada uma tira algo do quadro). */
+  etapas(): EtapaGpu[] {
+    return etapasDoJogo(this.ctx);
   }
 
   /** Quadro parado avulso (prova no navegador): o estilo refeito e a cena desenhada, sem medir. */

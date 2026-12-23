@@ -157,12 +157,14 @@ describe('AC16 — chaves de medição da água', () => {
       lobo: () => null,
       perfil: () => perfil,
       prepararQuadro: () => {},
+      chegarPerto: () => () => {},
       invalidarSombra: () => {},
       estavel: () => true,
       aoTerminar: () => {},
       dadosRegistro: () => ({}),
     });
-    const daAgua = (ids: string[]): string[] => ids.filter((id) => id.startsWith('agua-') && id !== 'agua-luz');
+    const sempre = ['agua-luz', 'agua-contato', 'agua-movimento'];
+    const daAgua = (ids: string[]): string[] => ids.filter((id) => id.startsWith('agua-') && !sempre.includes(id));
     const ids = (p: (typeof PERFIS)[keyof typeof PERFIS]): string[] => {
       try {
         return daAgua(etapasDoJogo(ctx(p)).map((e) => e.id));

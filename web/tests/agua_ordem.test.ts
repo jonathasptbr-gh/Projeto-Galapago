@@ -41,7 +41,7 @@ describe('esquecerBacias', () => {
 describe('água igual com cache frio, quente e em qualquer ordem', () => {
   const pontos: Array<[number, number]> = [];
   for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
-  /** A resposta fria de cada semente, uma vez para os dois casos dela (a conta é cara: em dois casos, longe do limite de tempo). */
+  /** A resposta fria de cada semente, uma vez para os três casos dela (a conta é cara: em casos separados, longe do limite de tempo). */
   const frios = new Map<number, number[][]>();
   const frioDe = (s: number): number[][] => {
     let f = frios.get(s);
@@ -52,6 +52,8 @@ describe('água igual com cache frio, quente e em qualquer ordem', () => {
     }
     return f;
   };
+
+  it.each([42, 7, 2024])('semente %i: fria', (s) => expect(frioDe(s)).toHaveLength(pontos.length));
 
   it.each([42, 7, 2024])('semente %i: quente', (s) => {
     const frio = frioDe(s), quente = pontos.map(([x, z]) => valores(x, z, s));

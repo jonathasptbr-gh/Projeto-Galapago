@@ -33,7 +33,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh` |
 | e2e local (nuvem) | `pnpm exec playwright test e2e/<spec>` em `web/`: só os specs do que mudou |
-| tempo da simulação | `tools/bench.sh` (no CI, aviso que não bloqueia) |
+| tempo da simulação; custo nos piores lugares | `tools/bench.sh` (no CI, aviso que não bloqueia); `node bench/piores_lugares.mjs comparar` em `web/` ([guia](guias/medicao.md#trocar-uma-estação)) |
 | captura de tela | `tools/captura.sh` ([guia web](guias/web.md#captura-de-tela)) |
 | publicado? | `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
 | saúde do método (opcional) | `tools/reavaliar.sh` (`tools/reavaliar.mjs`, `tools/reavaliar_contas.mjs`) |

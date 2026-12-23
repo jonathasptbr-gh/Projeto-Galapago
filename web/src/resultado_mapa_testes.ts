@@ -1,0 +1,94 @@
+/**
+ * A tela do resultado do MAPA DE TESTES, por cima do jogo, na volta do ensaio: os lugares do
+ * pior ao melhor, o que mais custa, o calor e os engasgos, e um só botão que copia tudo
+ * (medidas, TESTE DE GPU, engasgos e registro). As linhas saem de `linhasDoResultado`, pura.
+ */
+import { copiarTexto } from './copiar_baixar';
+import type { ResultadoMapa } from './mapa_testes_view';
+import type { CustoMedido, EngasgosCorrida } from './sim/mapa_testes';
+import type { Cor, Potencial } from './sim/potencial';
+import { fmt as n } from './teste_gpu';
+
+/** As linhas de cada parte; `cores`: a da meta, na mesma ordem. */
+export interface SecaoResultado { titulo: string; linhas: string[]; cores?: Cor[] }
+const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b' };
+
+export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
+  const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null }[];
+  const nome = (id: string): string => lista.find((l) => l.estacao === id)?.rotulo ?? id;
+  const caras = r.mais_caras as CustoMedido[], calor = r.calor as { frio: number; quente: number; queda_pct: number } | null;
+  const c = r.corrida as (EngasgosCorrida & { s: number; aviso: string | null }) | null, energia = r.energia as { carregando?: boolean } | null;
+  const s: SecaoResultado[] = [{
+    titulo: 'DO PIOR AO MELHOR, EM FPS POTENCIAL (nos 5% piores quadros)',
+    linhas: lista.length ? lista.map((l, i) => {
+      const p = l.potencial, gpu = p.gpu_ms === null ? '' : ` · GPU ${n(p.gpu_ms)}`;
+      return `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%`
+        + `\n   limita: ${p.gargalo} · CPU ${n(p.cpu_ms)}${gpu} ms · na tela ${n(l.fps, 0)} FPS (1% pior ${n(l.fps_1pc, 0)})`
+        + (l.aviso ? `\n   ⚠ cena errada: ${l.aviso}` : '');
+    }) : ['nenhum lugar foi medido'],
+    cores: lista.map((l) => l.cor),
+  }];
+  const gpu = (r.gpu as { estacao: string; aviso: string | null; nao_medidas?: string[] }[] | undefined) ?? [];
+  if (gpu.length) {
+    s.push({
+      titulo: 'O QUE MAIS CUSTA',
+      linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms (${n(e.pct, 0)}% do quadro) em ${nome(e.estacao)}`) : ['nenhuma parte foi medida']),
+        ...gpu.filter((g) => g.aviso).map((g) => `⚠ cena errada em ${nome(g.estacao)}: ${g.aviso}`),
+        ...gpu.filter((g) => g.nao_medidas?.length).map((g) => `não deu tempo em ${nome(g.estacao)}: ${g.nao_medidas!.join(', ')}`)],
+    });
+  }
+  if (calor) {
+    s.push({
+      titulo: 'CALOR (o 1º lugar de novo no fim)',
+      linhas: [`${n(calor.frio, 0)} → ${n(calor.quente, 0)} FPS potencial (${calor.queda_pct > 0 ? `caiu ${n(calor.queda_pct, 0)}%` : 'não caiu'})`,
+        ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])],
+    });
+  }
+  if (c) {
+    s.push({
+      titulo: 'ENGASGOS NA CORRIDA',
+      linhas: [`${c.engasgos} em ${c.trocas} trocas de janela (${n(c.s, 0)} s); pior quadro ${n(c.pior_ms, 0)} ms`,
+        ...(c.aviso ? [`⚠ ${c.aviso}`] : []),
+        ...c.trabalhos.slice(0, 3).map((t) => `${t.nome}: ${t.engasgos} (pior ${n(t.pior_ms, 0)} ms)`)],
+    });
+  }
+  return s;
+}
+
+const ESTILO = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#10151a;color:#eef3f0;'
+  + 'font:15px/1.5 system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 24px;box-sizing:border-box';
+const BOTAO = 'display:block;width:100%;min-height:52px;margin:10px 0;border:0;border-radius:10px;font:600 17px system-ui,sans-serif';
+
+/** Abre a tela; fechar volta ao jogo, que já está atrás. */
+export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
+  document.getElementById('mapaTestesTela')?.remove();
+  const tela = document.createElement('div');
+  tela.id = 'mapaTestesTela';
+  tela.style.cssText = ESTILO;
+  // Os toques na tela não viram traço da criatura.
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']) tela.addEventListener(ev, (e) => e.stopPropagation());
+  const por = (tag: string, texto: string, css = ''): HTMLElement => {
+    const e = document.createElement(tag);
+    e.textContent = texto;
+    e.style.cssText = css;
+    tela.appendChild(e);
+    return e;
+  };
+  por('div', 'MAPA DE TESTES', 'font-size:20px;font-weight:700');
+  por('div', `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`, 'opacity:.75');
+  const copiar = por('button', 'COPIAR RESULTADO', `${BOTAO};background:#ffd166;color:#10151a`);
+  copiar.id = 'mapaTestesCopiar';
+  copiar.addEventListener('click', () => {
+    void copiarTexto(JSON.stringify({ mapa_testes: r })).then((ok) => {
+      copiar.textContent = ok ? 'COPIADO: COLE NO CHAT' : 'NÃO COPIOU: TENTE DE NOVO';
+    });
+  });
+  for (const s of linhasDoResultado(r)) {
+    por('div', s.titulo, 'margin-top:16px;font-weight:700;color:#ffd166');
+    s.linhas.forEach((l, i) => por('div', l, `white-space:pre-line;padding:3px 0;border-bottom:1px solid #ffffff1a;color:${s.cores?.[i] ? TINTA[s.cores[i]] : 'inherit'}`));
+  }
+  const fechar = por('button', 'VOLTAR AO JOGO', `${BOTAO};background:#2b3a42;color:#eef3f0;margin-top:20px`);
+  fechar.id = 'mapaTestesFechar';
+  fechar.addEventListener('click', () => tela.remove());
+  document.body.appendChild(tela);
+}
