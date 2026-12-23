@@ -1096,6 +1096,21 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect([fim.ultimo, fim.motivo]).toEqual(['redesenho', 'borda']);
   });
 
+  it('DO1: a vista maior que o mapa, parada, não acusa a borda quando só o sol gira', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    Object.assign(m.camera, { left: -60, right: 60, top: 60, bottom: -60 });
+    m.camera.updateProjectionMatrix();
+    m.chao.scale.set(3, 1, 3);
+    definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
+    quadro(f, m);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // O sol gira ~0,1°: a luz anda mais de um texel (70 u de distância), a sombra bem menos que um pixel.
+    m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.004));
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'remendo' });
+  });
+
   it('a vista que sai do mapa guardado redesenha (borda); desligada, o foco andando redesenha (pose)', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });

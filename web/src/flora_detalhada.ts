@@ -1177,6 +1177,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       geo.deleteAttribute('aUvT3');
       geo.deleteAttribute('aT3');
     }
+    geo.boundingBox = null;
     geo.setAttribute('position', alvo.position);
     geo.setAttribute('color', alvo.color);
     geo.setAttribute('normal', alvo.normal);
@@ -1194,6 +1195,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const envoltas = new Map<string, Set<THREE.BufferGeometry>>();
   const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal', 'aPendulo', 'aUvT3', 'aT3'] as const;
   function vestirEnvolta(geo: THREE.BufferGeometry, e: THREE.BufferGeometry): void {
+    e.boundingBox = null;
     for (const nome of ATRIBUTOS_ENVOLTA) {
       const a = geo.getAttribute(nome);
       if (a) e.setAttribute(nome, a);

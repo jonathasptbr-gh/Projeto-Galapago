@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CronometroGpu } from './cronometro_gpu';
 import { aoVoltarContexto, envolverPasseDeSombra } from './contexto_gl';
 import { OTIM } from './otim';
+import { GradeDoChao, alturaDaMalha, comecarAlturas, quedaDaCaixa } from './sombra_altura';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
 import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
 import { estadoSombraSimples, geometriaDaSombraSimples } from './copa_sombra_simples';
@@ -130,6 +131,8 @@ export function sombraPodeAparecer(
  */
 export interface ChaoDaSombra {
   readonly caixas: ArrayLike<number>;
+  /** DO1: o chão em células (`sombra_altura`), para a altura da sombra; sem ela, vale a caixa. */
+  readonly grade?: GradeDoChao;
 }
 
 /** Abaixo disto (−dir.y), o sol é rasante: o rastro fica inteiro (far − near). */
@@ -554,6 +557,8 @@ function topoForaDoCorte(o: THREE.Object3D): number {
 }
 
 const _caixaMalha = new THREE.Box3();
+/** A posição com que a caixa de cada malha instanciada foi feita. */
+const posicaoDaCaixa = new WeakMap<THREE.InstancedMesh, unknown>();
 /**
  * A caixa de mundo de uma malha cortável em `_caixaMalha` (falso sem caixa).
  * O topo que conta é o dela + 2 u de folga, limitado pelo da esfera.
@@ -562,7 +567,10 @@ function caixaDaMalha(malha: THREE.Mesh): boolean {
   const inst = malha as THREE.InstancedMesh;
   let bb: THREE.Box3 | null;
   if (inst.isInstancedMesh) {
-    if (inst.boundingBox === null) inst.computeBoundingBox();
+    // A copa e a malha do estilo chegam depois e trocam a posição na mesma geometria: a caixa de antes não vale.
+    const pos = inst.geometry.attributes.position;
+    if (inst.boundingBox === null || (posicaoDaCaixa.get(inst) ?? pos) !== pos) inst.computeBoundingBox();
+    if (posicaoDaCaixa.get(inst) !== pos) posicaoDaCaixa.set(inst, pos);
     bb = inst.boundingBox;
   } else {
     const geo = malha.geometry;
@@ -992,6 +1000,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     /** Chão mais baixo que a vista enxerga e as caixas de chão (para `hMapa`). */
     yRef: Number.NaN,
     chao: null as ArrayLike<number> | null,
+    grade: null as GradeDoChao | null,
   };
   // Cena de mentira para o passe dos dinâmicos: o three só lê visível, camadas e filhos.
   const cenaDinamica = { visible: true, layers: new THREE.Layers(), isMesh: false, children: _dinamicos } as unknown as THREE.Scene;
@@ -1058,7 +1067,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       if (topo > conf.topoTodos) conf.topoTodos = topo;
       if (a !== 0) {
         cache.assinatura.malha(malha);
-        const h = comCaixa ? alturaSobreOChao(_caixaMalha, topo, cache.dir, conf.yRef, conf.chao) : topo - conf.yRef;
+        let h = comCaixa ? alturaSobreOChao(_caixaMalha, topo, cache.dir, conf.yRef, conf.chao) : topo - conf.yRef;
+        // DO1: a caixa do chunk na encosta mede a encosta inteira; só quem passaria do maior de agora é medido por pedaço.
+        if (comCaixa && conf.grade !== null && h > conf.hMapa) h = alturaDaMalha(malha, conf.grade, cache.dir, h);
         if (!(h <= conf.hMapa)) conf.hMapa = h;
       }
     }
@@ -1160,6 +1171,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     // P1: o chão mais baixo visto (o atraso do sol mede a sombra caindo até ele).
     conf.yRef = Number.isFinite(corte.yChao) ? corte.yChao : chaoMaisBaixo();
     conf.chao = fonteChao?.()?.caixas ?? null;
+    conf.grade = fonteChao?.()?.grade ?? null;
+    comecarAlturas();
     cache.assinatura.comecar();
     conferirCena(cenaAtual!);
     if (cache.assinatura.terminar()) return 'cena';
@@ -1170,7 +1183,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     // P1: quanto a sombra mais alta do mapa andaria sobre o chão onde cai, em
     // px do buffer da cena.
-    const h = Math.max(conf.hMapa, topoDin - conf.yRef);
+    let hDin = topoDin - conf.yRef;
+    if (conf.grade !== null && hDin > conf.hMapa) hDin = Math.min(hDin, quedaDaCaixa(conf.grade, _caixaDin, cache.dir));
+    const h = Math.max(conf.hMapa, hDin);
     if (Number.isNaN(h)) return 'sol';
     const pxU = pxDaCena(camera);
     estadoCacheSombra.hSol = h;
@@ -1459,8 +1474,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     const extra = folgaDoBias(sol);
     if (retanguloDosPontos(_verts, n, _pLuz, _ex, _ey, p, W, H, extra * Math.abs(p[0]), extra * Math.abs(p[5]), folgaDoFiltro(sol), _rMundo) === null) return 'vista';
-    // O mapa que o passe de antes usaria (centrado na luz de agora), em texels do mapa guardado.
-    _q.setFromMatrixPosition(sol.matrixWorld).sub(cache.posLuz);
+    // O mapa que o passe de antes usaria (centrado no foco de agora), em texels do mapa guardado. Pelo foco e não
+    // pela luz: ela gira em volta dele e anda ~1 texel por quadro, e a vista maior que o mapa (montanha) acusaria 'borda' parada.
+    _q.setFromMatrixPosition(sol.target.matrixWorld).sub(cache.posAlvo);
     const dx = Math.round((_q.dot(_ex) * p[0] * W) / 2), dy = Math.round((_q.dot(_ey) * p[5] * H) / 2);
     _mapaAgora[0] = dx;
     _mapaAgora[1] = dy;

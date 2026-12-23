@@ -148,6 +148,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { congelarFixo } from './matrizes_fixas';
+import { GradeDoChao } from './sombra_altura';
 import type { ChaoDaSombra } from './sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
 import { invalidarSombra } from './sombra_cache';
@@ -1418,7 +1419,8 @@ export async function construirCenaJanela(
   // Toda entrada e saída de chunk passa por `chunksGrupo` (aplicar, troca do
   // refeito, despejo); `aplicar`, `refazerChunks` e o rebase também marcam.
   // Um anel de chunks fora da janela, se vier, entra nesta mesma lista.
-  const chaoSombra: { caixas: number[] } = { caixas: [] };
+  const chaoSombra = { caixas: [] as number[], grade: new GradeDoChao() };
+  const malhasDoChao: THREE.Mesh[] = [];
   let chaoSujo = true;
   const marcarChao = (): void => {
     chaoSujo = true;
@@ -1439,6 +1441,7 @@ export async function construirCenaJanela(
     chaoSujo = false;
     const caixas = chaoSombra.caixas;
     caixas.length = 0;
+    malhasDoChao.length = 0;
     for (const grupoChunk of chunksGrupo.children) {
       if (!grupoChunk.visible) continue;
       for (const o of grupoChunk.children) {
@@ -1448,8 +1451,11 @@ export async function construirCenaJanela(
         if (geo.boundingBox === null) geo.computeBoundingBox();
         caixaChao.copy(geo.boundingBox!).applyMatrix4(m.matrixWorld);
         caixas.push(caixaChao.min.x, caixaChao.min.z, caixaChao.max.x, caixaChao.max.z, caixaChao.min.y, caixaChao.max.y);
+        malhasDoChao.push(m);
       }
     }
+    chaoSombra.grade.refazer(malhasDoChao);
+    malhasDoChao.length = 0;
     return chaoSombra;
   };
   // L3.3: as malhas só de sombra da flora por bloco de 2×2 chunks. O grupo
