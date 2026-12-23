@@ -130,6 +130,25 @@ const CHAO_GALHO = 0.02;
 /** O raio do tronco a `x` do pé, e a altura do eixo dele (encostado no chão). */
 const raioEm = (forma: string, x: number): number => ANTIGAS[forma].raio * (1.15 - 0.35 * clamp(x / COMPRIMENTO_CAIDO[forma], 0, 1));
 const ERGUE_EIXO = 0.92;
+/** Na partida, onde o tronco quebra no eixo. */
+const quebraEm = (forma: string): number => ANTIGAS[forma].x0 + (ANTIGAS[forma].quebra ?? 1) * (COMPRIMENTO_CAIDO[forma] - ANTIGAS[forma].x0);
+/** O pedaço da ponta da partida, um pouco virado e afastado. */
+const virarPonta = (p: V3, xq: number): V3 => {
+  const a = 0.2, dx = p[0] - xq;
+  return [xq + 0.16 + dx * 0.95 * Math.cos(a) - p[2] * Math.sin(a), p[1], 0.13 + dx * Math.sin(a) + p[2] * Math.cos(a)];
+};
+
+/** Quanto do raio a casca desenhada ocupa a `t` do comprimento: o fuste da árvore afina mais que o do contato. */
+const enche = (t: number): number => Math.max(0.8, 1.07 - 0.54 * t);
+/** O fuste desenhado da antiga na escala 1, um pedaço ou os dois da partida: `[x, y, z, raio]` nas pontas (`sim/agua_corte`). */
+export function fusteDaAntiga(forma: string): (readonly [number, number, number, number])[][] {
+  const { x0, quebra } = ANTIGAS[forma], L = COMPRIMENTO_CAIDO[forma], xq = quebraEm(forma);
+  const em = (x: number, ponta: boolean): readonly [number, number, number, number] => {
+    const r = raioEm(forma, x), p: V3 = [x, r * ERGUE_EIXO, 0];
+    return [...(ponta ? virarPonta(p, xq) : p), r * enche(x / L)];
+  };
+  return quebra ? [[em(x0, false), em(xq, false)], [em(xq, true), em(L, true)]] : [[em(x0, false), em(L / 2, false), em(L, false)]];
+}
 
 /**
  * A âncora do cogumelo-ostra (`flora_f2.ancorasDoCaido`, medida no desenho
@@ -179,12 +198,8 @@ export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: 
   const k = Math.min(0.5, 1.5 / abre);
 
   // A quebra: o pedaço da ponta, um pouco virado e afastado.
-  const yq = F.quebra ? y0 + F.quebra * (y1 - y0) : Infinity, xq = X(yq);
-  const virar = (p: V3, depois: boolean): V3 => {
-    if (!depois) return p;
-    const a = 0.2, dx = p[0] - xq;
-    return [xq + 0.16 + dx * 0.95 * Math.cos(a) - p[2] * Math.sin(a), p[1], 0.13 + dx * Math.sin(a) + p[2] * Math.cos(a)];
-  };
+  const yq = F.quebra ? y0 + F.quebra * (y1 - y0) : Infinity, xq = quebraEm(forma);
+  const virar = (p: V3, depois: boolean): V3 => (depois ? virarPonta(p, xq) : p);
   /** O centro na deitada: a altura vira o comprimento e o lado (−x) a altura, achatada entre o chão e o teto. */
   const deitarCentro = (c: V3, galho: Galho | null): V3 => {
     if (!galho) return [X(c[1]), raioNoEixo(X(c[1])) * ERGUE_EIXO, 0];

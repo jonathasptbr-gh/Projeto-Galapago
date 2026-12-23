@@ -1,14 +1,13 @@
 /**
- * ESPUMA NA CORRENTEZA e V DO RASTRO: os trechos do shader da água que as duas
- * opções trocam (`OTIM.aguaEspumaPedra`, `OTIM.aguaRastroV`, desligadas). O
- * `agua_relevo_view` põe o texto da opção no lugar do de hoje ao montar o
- * programa; desligadas, o programa é byte a byte o de sempre.
+ * O RASTRO NA ÁGUA no shader: a espuma e o V da pedra e do tronco
+ * (`LACO_OBSTACULOS`) e o rastro do animal (`LACO_RASTRO`), que o
+ * `agua_relevo_view` põe no fragmento da lâmina.
  *
- * As duas usam a espuma e a inclinação que a lâmina já tem (`espumaFluxo`,
+ * Os dois usam a espuma e a inclinação que a lâmina já tem (`espumaFluxo`,
  * `aguaRastroInclinacao`): nada é desenhado em camada à parte.
  */
-import { LACO_ANTIGO_LINHA } from './agua_contorno_linha';
-import { BRACO_FOLGA, LIMIAR_AFUNDADO } from './sim/agua_rastro';
+import { LIMIAR_AFUNDADO } from './sim/agua_corte';
+import { BRACO_FOLGA } from './sim/agua_rastro';
 import { MAX_EPICENTROS_AGUA, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO } from './sim/agua_fluidez';
 
 /** Seno e cosseno da meia abertura do V: a mesma razão onda/velocidade do rastro do animal. */
@@ -16,9 +15,9 @@ const SEN_V = RASTRO_RAZAO_ONDA.toFixed(4);
 const COS_V = Math.sqrt(1 - RASTRO_RAZAO_ONDA ** 2).toFixed(4);
 
 /**
- * As funções das duas opções. `aguaQuebra`: o ruído que parte a espuma, levado
- * pela corrente em duas fases que se revezam (`aguaRiscos`). O `ponto − v·t`
- * do rastro de hoje estica com o tempo de jogo: onde a velocidade muda de um
+ * As funções dos dois laços. `aguaQuebra`: o ruído que parte a espuma, levado
+ * pela corrente em duas fases que se revezam (`aguaRiscos`). Um ruído em
+ * `ponto − v·t` estica com o tempo de jogo: onde a velocidade muda de um
  * lado ao outro do rio, minutos depois sobram riscos.
  */
 export const GLSL_CORRENTEZA = `
@@ -39,48 +38,42 @@ vec2 aguaCristaV(float n, float w) {
 /** Quanto a corrente alonga a espuma da pedra grande. */
 const ESTICA = '11.0';
 
-/** A rejeição do laço da seção, e a de cada opção: até onde a cauda e os braços ainda desenham. */
-const REJEICAO = '        if (d0 > 0.9 && !noRastro) continue;\n';
-const ALCANCE_CAUDA = `        bool naCauda = corre > 0.05 && frente > 0.0 && d0 < 0.3 + 0.27 * ${ESTICA} * corre;
-`;
-const ALCANCE_V = `        float compV = (1.2 + 3.0 * corre) * sqrt(clamp(meiaO, 0.12, 0.6) / 0.45);
+/**
+ * O laço de cada obstáculo. A espuma de contato alonga rio abaixo e quase some
+ * na face em que a corrente bate; o V são dois braços que nascem nos ombros da
+ * seção e abrem rio abaixo. A força do braço é a da ponta de onde ele sai, e
+ * quem está quase todo afundado (`LIMIAR_AFUNDADO`) não marca.
+ */
+export const LACO_OBSTACULOS = `        // A seção na linha d'água: a cápsula a→b onde a superfície corta o objeto
+        // (sim/agua_corte), de raio rA a rB, e a força pela parte de fora dela (|fl.xy|, 0..1),
+        // vezes a marca de cada ponta (pontaO.yz): onde o tronco afunda, tudo some.
+        vec4 sgO = uAguaObstSeg[k];
+        vec3 pontaO = uAguaObstPonta[k];
+        float rMax = max(uAguaObstFlu[k].w, pontaO.x);
+        vec2 cO = 0.5 * (sgO.xy + sgO.zw);
+        vec2 eixoO = sgO.zw - sgO.xy;
+        float l2O = dot(eixoO, eixoO);
+        float tO = l2O > 1e-9 ? clamp(dot(vAguaXZ - sgO.xy, eixoO) / l2O, 0.0, 1.0) : 0.0;
+        vec2 pq = vAguaXZ - sgO.xy - eixoO * tO;
+        float rO = mix(uAguaObstFlu[k].w, pontaO.x, tO);
+        float inteira = min(length(uAguaObstFlu[k].xy), 1.0);
+        float forcaO = inteira * mix(pontaO.y, pontaO.z, tO);
+        vec2 nF = vec2(-dirF.y, dirF.x);
+        // A meia largura atravessada na correnteza e o meio comprimento ao longo dela (no círculo, r e 0).
+        float meiaO = abs(dot(sgO.zw - cO, nF)) + rMax;
+        float longoO = abs(dot(sgO.zw - cO, dirF));
+        vec2 rel0 = vAguaXZ - cO;
+        float corre = rio * clamp(vel, 0.0, 1.2);
+        float d0 = length(pq) - rO;
+        float frente = dot(pq, dirF);
+        // Rejeição antes das exponenciais: fora do anel (0,9 u), da cauda e dos braços não há nada a desenhar.
+        bool naCauda = corre > 0.05 && frente > 0.0 && d0 < 0.3 + 0.27 * ${ESTICA} * corre;
+        float compV = (1.2 + 3.0 * corre) * sqrt(clamp(meiaO, 0.12, 0.6) / 0.45);
         float aoLongoV = dot(rel0, dirF) + longoO;
         bool noV = corre > 0.05 && aoLongoV > -0.2 && aoLongoV < 2.0 * longoO + compV
-          && abs(atravessa) < meiaO + (compV * ${SEN_V} + 5.0 * (0.05 + 0.03 * compV)) / ${COS_V};
-`;
-
-/** O V de um obstáculo: dois braços que nascem nos ombros da seção e abrem rio abaixo. */
-const V_DO_OBSTACULO = `        // V DO RASTRO: cada braço sai do ombro da seção (a ponta mais para aquele lado).
-        if (corre > 0.05) {
-          float ladoO = dot(sgO.zw - cO, nF), avancoO = dot(sgO.zw - cO, dirF);
-          // No tronco ao longo da corrente não há ponta de cada lado: os dois saem da de rio acima.
-          float pontas = smoothstep(rO * 0.5, rO * 2.0, abs(ladoO));
-          float avanco = ladoO < 0.0 ? -avancoO : avancoO;
-          vec2 desce = nF * (abs(ladoO) + rO * 0.8);
-          vec2 ombroE = cO + dirF * mix(-longoO, avanco, pontas) + desce;
-          vec2 ombroD = cO + dirF * mix(-longoO, -avanco, pontas) - desce;
-          for (int lado = 0; lado < 2; lado++) {
-            float sinal = lado == 0 ? 1.0 : -1.0;
-            vec2 doOmbro = vAguaXZ - (lado == 0 ? ombroE : ombroD);
-            float s = dot(doOmbro, dirF);
-            float l = dot(doOmbro, nF) * sinal;
-            if (s < -0.15 || s > compV) continue;
-            float n = l * ${COS_V} - s * ${SEN_V};
-            float w = 0.05 + 0.03 * max(s, 0.0);
-            if (abs(n) > 5.0 * w) continue;
-            float q = max(s, 0.0) / compV;
-            float forcaV = (1.0 - q * q) * (1.0 - 0.4 * q) * smoothstep(-0.15, 0.1, s) * clamp(corre * 1.6, 0.0, 1.0) * forcaO;
-            vec2 crista = aguaCristaV(n, w);
-            aguaRastroInclinacao -= (nF * sinal * ${COS_V} - dirF * ${SEN_V}) * crista.y * w * forcaV * 0.16;
-            aguaRastroPresenca = max(aguaRastroPresenca, crista.x * forcaV);
-            float quebraV = smoothstep(0.3 + 0.25 * q, 0.6 + 0.25 * q, aguaQuebra(dirF, vel));
-            espumaFluxo = max(espumaFluxo, crista.x * forcaV * (0.2 + 0.6 * quebraV));
-          }
-        }
-`;
-
-/** A espuma de contato alongada rio abaixo e quase nenhuma na face em que a corrente bate. */
-const ESPUMA_ALONGADA = `        // ESPUMA NA CORRENTEZA. No lago (naCorrente 0), a linha de contato e os anéis de sempre.
+          && abs(dot(rel0, nF)) < meiaO + (compV * ${SEN_V} + 5.0 * (0.05 + 0.03 * compV)) / ${COS_V};
+        if (d0 > 0.9 && !naCauda && !noV) continue;
+        // No lago (naCorrente 0), a linha de contato em toda a volta e os anéis.
         float naCorrente = clamp(corre * 2.0, 0.0, 1.0);
         float marca = smoothstep(${LIMIAR_AFUNDADO[0].toFixed(3)}, ${LIMIAR_AFUNDADO[1].toFixed(3)}, forcaO);
         float face = frente / max(length(pq), 1e-3);
@@ -97,34 +90,49 @@ const ESPUMA_ALONGADA = `        // ESPUMA NA CORRENTEZA. No lago (naCorrente 0)
         // Rio acima fica só a água que se levanta contra a pedra, sem espuma.
         float bate = exp(-(d0 / 0.14) * (d0 / 0.14)) * smoothstep(0.1, 0.8, -face) * corre * marca;
         aguaRastroInclinacao -= dirF * bate * 0.05;
-        // O rastro e o V de quem está quase submerso também somem.
-        forcaO *= marca;
+        // O V: cada braço sai do ombro da seção (a ponta mais para aquele lado).
+        if (corre > 0.05) {
+          float ladoO = dot(sgO.zw - cO, nF), avancoO = dot(sgO.zw - cO, dirF);
+          // No tronco ao longo da corrente não há ponta de cada lado: os dois saem da de rio acima.
+          float pontas = smoothstep(rMax * 0.5, rMax * 2.0, abs(ladoO));
+          float avanco = ladoO < 0.0 ? -avancoO : avancoO;
+          // O raio e a marca da ponta de cada lado; a de rio acima é a a quando b fica rio abaixo.
+          vec2 pontaA = vec2(uAguaObstFlu[k].w, pontaO.y), pontaB = pontaO.xz;
+          vec2 deCima = avancoO > 0.0 ? pontaA : pontaB;
+          vec2 pontaE = mix(deCima, ladoO < 0.0 ? pontaA : pontaB, pontas);
+          vec2 pontaD = mix(deCima, ladoO < 0.0 ? pontaB : pontaA, pontas);
+          vec2 ombroE = cO + dirF * mix(-longoO, avanco, pontas) + nF * (abs(ladoO) + pontaE.x * 0.8);
+          vec2 ombroD = cO + dirF * mix(-longoO, -avanco, pontas) - nF * (abs(ladoO) + pontaD.x * 0.8);
+          for (int lado = 0; lado < 2; lado++) {
+            float sinal = lado == 0 ? 1.0 : -1.0;
+            vec2 doOmbro = vAguaXZ - (lado == 0 ? ombroE : ombroD);
+            float s = dot(doOmbro, dirF);
+            float l = dot(doOmbro, nF) * sinal;
+            if (s < -0.15 || s > compV) continue;
+            float ponta = inteira * (lado == 0 ? pontaE.y : pontaD.y);
+            float n = l * ${COS_V} - s * ${SEN_V};
+            float w = 0.05 + 0.03 * max(s, 0.0);
+            if (abs(n) > 5.0 * w) continue;
+            float q = max(s, 0.0) / compV;
+            float forcaV = (1.0 - q * q) * (1.0 - 0.4 * q) * smoothstep(-0.15, 0.1, s) * clamp(corre * 1.6, 0.0, 1.0) * ponta * smoothstep(${LIMIAR_AFUNDADO[0].toFixed(3)}, ${LIMIAR_AFUNDADO[1].toFixed(3)}, ponta);
+            vec2 crista = aguaCristaV(n, w);
+            aguaRastroInclinacao -= (nF * sinal * ${COS_V} - dirF * ${SEN_V}) * crista.y * w * forcaV * 0.16;
+            aguaRastroPresenca = max(aguaRastroPresenca, crista.x * forcaV);
+            float quebraV = smoothstep(0.3 + 0.25 * q, 0.6 + 0.25 * q, aguaQuebra(dirF, vel));
+            espumaFluxo = max(espumaFluxo, crista.x * forcaV * (0.2 + 0.6 * quebraV));
+          }
+        }
+        espumaFluxo = max(espumaFluxo, esp);
+      }
 `;
 
-/** Troca o trecho de `de` (inclusive) a `ate` (exclusive), que tem de existir. */
-function trocar(texto: string, de: string, ate: string, por: string): string {
-  const i = texto.indexOf(de), f = texto.indexOf(ate, i);
-  if (i < 0 || f < 0) throw new Error(`agua_correnteza: falta "${i < 0 ? de : ate}" no laço dos obstáculos`);
-  return texto.slice(0, i) + por + texto.slice(f);
-}
-
-/** O laço dos obstáculos com uma ou as duas opções, a partir do laço da seção na linha d'água. */
-export function lacoDaCorrenteza(espuma: boolean, v: boolean): string {
-  let t = trocar(LACO_ANTIGO_LINHA, REJEICAO, '        // Anéis (lago e remanso)',
-    `${espuma ? ALCANCE_CAUDA : ''}${v ? ALCANCE_V : ''}        if (d0 > 0.9 && !noRastro${espuma ? ' && !naCauda' : ''}${v ? ' && !noV' : ''}) continue;\n`);
-  if (espuma) t = trocar(t, '        // Anéis (lago e remanso)', '        if (noRastro) {', ESPUMA_ALONGADA);
-  if (v) t = trocar(t, '        if (noRastro) {', '        espumaFluxo = max(espumaFluxo, esp);', V_DO_OBSTACULO);
-  else t = trocar(t, '          vec2 material = ', '          float quebra = ', '          float r = aguaQuebra(dirF, vel);\n');
-  return t;
-}
-
 /**
- * O laço do animal com o V DO RASTRO. Lê a lista de `sim/agua_rastro`
- * (`rastroNaTela`): primeiro os anéis das ações, com a conta de hoje; depois
+ * O rastro do animal. Lê a lista de `sim/agua_rastro`
+ * (`rastroNaTela`): primeiro os anéis das ações; depois
  * os pontos dos braços, ligados em linha. A crista de cada braço é a do trecho
  * mais perto; o ruído da espuma é um só por pixel.
  */
-export const LACO_RASTRO_V = `      {
+export const LACO_RASTRO = `      {
         // x: a distância à linha do braço, com sinal; y: o quadrado do que passa da ponta (< 0: longe de tudo).
         vec2 cristaE = vec2(0.0, -1.0), cristaD = cristaE;
         vec2 foraE = vec2(0.0), foraD = vec2(0.0);
@@ -138,7 +146,7 @@ export const LACO_RASTRO_V = `      {
           vec4 e = uAguaEpicentros[k];
           vec2 i = uAguaEpicentrosDir[k];
           if (i.x < 0.0) {
-            // A ação (mergulho, pouso, peixe): um anel, como hoje.
+            // A ação (mergulho, pouso, peixe): um anel.
             float vidaMax = ${VIDA_EPICENTRO.toFixed(1)} / (1.0 + ${RASTRO_VIDA_CORRENTE.toFixed(2)} * vel);
             if (i.y >= vidaMax) continue;
             float vida = 1.0 - i.y / vidaMax;

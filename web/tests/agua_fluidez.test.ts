@@ -12,6 +12,7 @@ import {
   rastroCriatura,
   velocidadeCorrenteza,
 } from '../src/sim/agua_fluidez';
+import { formaDaPedra } from '../src/sim/agua_corte';
 import { CORRENTE } from '../src/sim/agua';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
@@ -74,7 +75,7 @@ describe('água A5 — fluidez: regras puras', () => {
     ];
     const obs = obstaculosNaAgua(itens, agua);
     expect(obs.map((o) => o.x)).toEqual([10.2, 9.6]);
-    expect(obs[0].raio).toBeCloseTo(0.22, 6);
+    expect(obs[0].cap!.r).toBeCloseTo(formaDaPedra(undefined).r * 0.4, 6);
     expect(obstaculosPerto(obs, 9.6, 3, 1)).toEqual([obs[1]]);
     // (9,6; 3) está a 10,06 da origem; (10,2; 0) a 10,2.
     expect(obstaculosPerto(obs, 0, 0, 5)).toEqual([obs[1], obs[0]]);
@@ -180,42 +181,19 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(f).not.toMatch(/aguaCapilar\([^)]*Fluxo/);
     // A5b: anéis de rastro nascem de epicentros fixos (posição e hora), não do corpo.
     expect(f).toContain(`uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];`);
-    expect(f).toContain('float idade = uAguaTempo - e.z;');
-    // Anel orientado pelo passo e espuma no caminho (A5b, revisão).
     expect(f).toContain(`uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];`);
-    // Envelope circular: sinal positivo da tangência, sem braços retos/recortes.
-    expect(f).toContain('(dot(radial, ed) - c / vRel) / abertura');
-    expect(f).toContain('angular = exp(-tangencia * tangencia)');
-    expect(f).toContain('(d - raio) / largura');
-    expect(f).not.toContain('ql.x >= lq *');
-    // A deriva da correnteza do fragmento.
-    expect(f).toContain('vec2 deriva = dirF * (vel * ');
-    expect(f).toContain('vec2 material = vAguaXZ - deriva * idade;');
-    expect(f).toContain('float vidaMax');
-    expect(f).toContain('aguaRuido(material * 7.0)');
     const inclinacao = f.indexOf('normalAgua.xz += aguaRastroInclinacao');
     expect(inclinacao).toBeGreaterThan(0);
     expect(inclinacao).toBeLessThan(f.indexOf('vec2 pn = vAguaXZ'));
     expect(inclinacao).toBeLessThan(f.indexOf('vec3 normalRef ='));
     expect(f).toContain('length(aguaRastroInclinacao) / 0.14)');
-    expect(f).toContain('float espumaRastro');
     expect(mat.depthWrite).toBe(false);
     expect(f).not.toContain('step(0.01, vel)');
-    // Destaque +15% só na amplitude: centros, hora e velocidade não mudam.
-    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [
-      { x: 10, z: 20, t0: 3, forca: 1, tipo: 'passo', dx: 0.6, dz: -0.8 },
-      { x: 11, z: 21, t0: 4, forca: 1, tipo: 'acao', dx: 0, dz: 0 },
-    ] });
-    const e = (shader.uniforms.uAguaEpicentros as { value: { x: number; y: number; z: number; w: number }[] }).value;
-    expect(e[0]).toMatchObject({ x: 10, y: 20, z: 3 });
-    expect(e[0].w).toBeCloseTo(0.8 * 1.15, 10);
-    expect(e[1].w).toBeCloseTo(1.15, 10);
-    const direcoes = (shader.uniforms.uAguaEpicentrosDir as { value: { x: number; y: number }[] }).value;
-    expect(direcoes[0]).toMatchObject({ x: 0.6, y: -0.8 });
-    expect(direcoes[1]).toMatchObject({ x: 0, y: 0 });
-    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [] });
-    for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN', 'uAguaEpicentros', 'uAguaEpicentrosN']) {
-      expect(shader.uniforms).toHaveProperty(u);
-    }
+    // Destaque +15% só na amplitude do anel (força negativa): centro e hora não mudam.
+    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], tempo: 5, epicentros: [{ x: 11, z: 21, t0: 4, forca: 1, tipo: 'acao', dx: 0, dz: 0 }] });
+    const u = shader.uniforms as Record<string, { value: { x: number; y: number }[] }>;
+    expect(u.uAguaEpicentros.value[0]).toMatchObject({ x: 11, y: 21 });
+    expect(u.uAguaEpicentrosDir.value[0].x).toBeCloseTo(-1.15, 6);
+    expect(u.uAguaEpicentrosDir.value[0].y).toBeCloseTo(1, 6);
   });
 });

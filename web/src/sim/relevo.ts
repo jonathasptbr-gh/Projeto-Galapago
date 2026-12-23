@@ -124,6 +124,20 @@ function cobertura(x: number, [a, b]: [number, number]): number {
   return b > a ? smoothstep(a, b, x) : x >= a ? 1 : 0;
 }
 
+/** Folga (u) da lâmina d'água fixa acima do nível dela. */
+export const FOLGA_LAMINA = 0.008;
+/**
+ * A7c: folga (u) da lâmina acima da casca de lama. A casca tem
+ * `polygonOffset` −2 e a água −1: no empate a lama ganharia, e a beira rasa
+ * piscaria. 1,5 cm some na linha d'água (6 mm de profundidade desenhada).
+ */
+export const FOLGA_LAMA_AGUA = 0.015;
+/** Quanto a lâmina d'água desenhada sobe com a casca de lama: espelho do vértice de `agua_relevo_view`. */
+export function aguaSobeNaLama(umidade: number, neve: number, v: Volume): number {
+  const lama = (1 - cobertura(fracao(neve, 0), v.neve_borda)) * fracao(umidade, 0) * v.lama_altura;
+  return lama + FOLGA_LAMA_AGUA * smoothstep(0, 0.01, lama);
+}
+
 /**
  * Quanto a lama cobre o chão (0..1). A neve cobre a lama: o fator
  * `(1 − cobertura da neve)` é o que impede as duas de levantarem no mesmo ponto.

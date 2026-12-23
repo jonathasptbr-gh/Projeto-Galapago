@@ -218,7 +218,7 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 - **Poça sem bolha:** a profundidade desenhada segue a simulada com atraso (`relaxarProfundidade`): a poça cresce, não pipoca. `suavizarProfundidade` só arredonda a beira.
 - Na troca de janela a malha da grade sai inteira num quadro só. Editar o relevo recomeça a obra; mudar a região da câmera, no máximo uma vez por obra.
 - **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio. A terra alagada junto do rio fica coberta em qualquer nível, da subida até a margem secar (`coberturaNaCheia`).
-- **Lama:** onde o chão tem casca de lama, as duas lâminas sobem o mesmo tanto mais `FOLGA_LAMA_AGUA`. A conta repete a de `relevo_view.ts`: mudar uma pede mudar a outra.
+- **Lama:** onde o chão tem casca de lama, as duas lâminas sobem o mesmo tanto mais `FOLGA_LAMA_AGUA`. A conta repete a de `relevo_view.ts`, e `aguaSobeNaLama` é o espelho dela: mudar uma pede mudar as outras.
 - **Ordem:** lâmina fixa, da grade e, por cima, a faixa do junco.
 
 **Armadilhas:**
@@ -240,50 +240,44 @@ Pluma, riscos e espuma são só desenho. `velocidadeCorrenteza` não: ela també
 - **Pluma:** a corrente do rio entra no lago em leque e morre ali (`fluxoVisual`).
 - **Anéis de chuva** e **marolas** do lago dependem do perfil.
 
-A espuma é a do desenho **ANTIGO**, mais branca. Aprovada pelo operador.
+A espuma é branca (`ESPUMA_BRANCA`, `ESPUMA_BRILHO`). Aprovada pelo operador.
 
 **Armadilhas:**
 
-- A espuma em camada separada foi recusada: saía amarelada, corria contra o rio e quebrava o V. Rastro novo parte do ANTIGO.
+- A espuma em camada separada foi recusada: saía amarelada, corria contra o rio e quebrava o V.
 - Não girar o ruído pela direção da corrente: em coordenada de mundo, um grau de diferença entre vértices desloca o desenho em metros e o estica em manchas.
 
 ## Rastro e obstáculos
 
-Arquivos: `sim/agua_esteira.ts`, `agua_contorno_linha.ts`, `sim/altura_corpo.ts`
+Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agua_correnteza.ts`, `sim/altura_corpo.ts`
 
 - **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista. O tempo é o do passo da física (`tempoDoPasso`), igual a 60, 90 ou 120 Hz.
 - **Altura dela:** na troca de apoio (chão, tronco-ponte, lâmina com a habilidade ÁGUA) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
-- **Obstáculo:** no padrão, pedra e tronco são um círculo do tamanho da pegada, com espuma de contato, anéis e, no rio, rastro a jusante. A pedra submersa também marca; a de escombro de cratera não conta (desenhava círculos parados).
-- A cápsula cortada na linha d'água (`secaoDoItem`) só é desenhada com o CONTORNO ou os [retoques](#retoques-da-água) da espuma e do V ligados; sem eles, serve aos botões. `fervuraSubmersa` não tem desenho.
-- **Quantos aparecem:** `fluidezAgua` em `qualidade.ts`. Com menos epicentros, o perfil encurta a cauda em vez de pontilhar. Na BAIXA não há obstáculo.
-- **CONTORNO NA LINHA D'ÁGUA** (⚙ › TESTES DA VERSÃO, desligada): a espuma contorna a seção na linha d'água, não o volume. [`agua_contorno_linha.ts`](../../web/src/agua_contorno_linha.ts) troca o laço do shader ao montar o programa; desligada, o programa é byte a byte o de sempre.
+- **V do animal:** dois braços contínuos. `rastroNaTela` acha em cada epicentro o ponto em que o círculo da onda toca cada braço, e o shader liga os vizinhos. A ação (mergulho, pouso, peixe) é um anel.
+- **Obstáculo** (`LACO_OBSTACULOS`): a espuma da pedra e do tronco quase some na face em que a corrente bate e alonga rio abaixo; dois braços do V saem dos ombros da seção. Na água parada, a linha de contato e os anéis.
+- Tudo usa a espuma e a inclinação da própria lâmina: nenhuma malha nem chamada a mais. A pedra de escombro de cratera não conta (desenhava círculos parados).
+- **Só o que a água corta marca** (`obstaculosNoCorte`): nada em cima de pedra ou tronco submerso, ou quase (`LIMIAR_AFUNDADO`), nem sob o tronco-ponte ou a pedra do barranco que não chega à água.
+- **O corte** (`sim/agua_corte.ts`) sai da forma das malhas: a altura e o fundo de cada pedra (`FORMA_PEDRA`) e o eixo e o raio do tronco (`PERFIL_TRONCO`; na antiga da espécie, `fusteDaAntiga`). O tronco partido são dois cortes. Malha nova ou refeita pede medida nova ali.
+- O nível é o da água **desenhada**, ponto a ponto (`aguaDesenhadaSobe`): o rio desce, a cheia e a casca de lama sobem. Onde o tronco afunda, a marca some aos poucos.
+- `fervuraSubmersa` não tem desenho: diz aos botões qual pedra está submersa.
+- **Quantos aparecem:** `fluidezAgua` em `qualidade.ts`. Com menos epicentros, o perfil encurta a cauda, e a ponta velha do V se apaga antes de sair da lista (`pesoNoCorte`). Na BAIXA não há obstáculo.
 
 **Conferir:** ⚙ › TELEPORTE › LOBO NO RIO COM PEDRA, LOBO NO TRONCO NA ÁGUA, LEVAR À PEDRA MEIO AFUNDADA, LEVAR À PEDRA SUBMERSA, LOBO NADANDO NO RIO e LOBO NADANDO NA ÁGUA PARADA.
 
-**Armadilha:** o rastro do CONTORNO não cresce com o objeto além de `MEIA_RASTRO`: pela largura inteira, um tronco atravessado espumava o rio todo. Um defeito desta opção já escapou do render por software: aprovar só no aparelho.
+**Armadilha:** o ruído da espuma não anda por `ponto − v·t`: onde a velocidade muda de um lado ao outro do rio, minutos depois ele estica em riscos. `aguaQuebra` o leva em duas fases que se revezam. Defeito do rastro já escapou do render por software: aprovar só no aparelho.
 
 ### Retoques da água
 
-Arquivos: `sim/agua_rastro.ts`, `agua_correnteza.ts`, `sim/boia_rastro.ts`, `poca_grama.ts`
+Arquivos: `sim/boia_rastro.ts`, `poca_grama.ts`
 
-Quatro opções de ⚙ › TESTES DA VERSÃO, desligadas até o operador aprovar. Nenhuma põe malha nem chamada a mais; desligadas, o programa da água é byte a byte o de sempre.
+Duas opções de ⚙ › TESTES DA VERSÃO, desligadas até o operador aprovar. Nenhuma põe malha nem chamada a mais.
 
-- **ESPUMA NA CORRENTEZA** (`OTIM.aguaEspumaPedra`): a espuma da pedra e do tronco quase some na face em que a corrente bate e alonga rio abaixo. Quem está quase todo debaixo d'água (`LIMIAR_AFUNDADO`) não faz espuma nem anel. Na água parada fica a linha de contato.
-- **V DO RASTRO** (`OTIM.aguaRastroV`): dois braços contínuos, com a espuma e a inclinação da própria lâmina.
-  - Na pedra e no tronco saem dos ombros da seção.
-  - No animal, `rastroNaTela` acha em cada epicentro o ponto em que o círculo da onda toca cada braço, e o shader liga os vizinhos. A ação (mergulho, pouso, peixe) segue em anel.
 - **VITÓRIA-RÉGIA REAGE** (`OTIM.boiaReage`): nenúfar, agrião e folhas caídas se afastam do corpo (`corpoNaBoia`) e sobem e descem com as ondas dos epicentros (`ondasDaBoia`), também as do peixe e do sapo. A passada que abre o junco não serve: a folha anda inteira e pularia com ele por cima.
 - **POÇA NO GRAMADO** (`OTIM.pocaNaGrama`): a grama e a flor encurtam onde há poça de chuva, até a água aparecer; a densidade não muda. A profundidade desenhada vai a uma textura de um byte por célula, que só sobe à GPU quando muda. Custa uma leitura por vértice da grama, e só com poça na janela.
 
-As duas primeiras usam a seção na linha d'água, como o CONTORNO, e trocam trechos do laço dele (`lacoDaCorrenteza`): aprovadas as duas, a opção do CONTORNO sai.
+**Conferir:** ⚙ › TELEPORTE › LEVAR ÀS VITÓRIAS-RÉGIAS e LEVAR A UMA POÇA NO GRAMADO (se não há poça, chove na hora; o clima fica em CHUVA). Teste `rt7_agua_retoques.test.ts`.
 
-**Conferir:** ⚙ › TELEPORTE › LOBO NO RIO COM PEDRA, LOBO NO TRONCO NA ÁGUA, LOBO NADANDO NA ÁGUA PARADA, LEVAR ÀS VITÓRIAS-RÉGIAS e LEVAR A UMA POÇA NO GRAMADO (se não há poça, chove na hora; o clima fica em CHUVA). Teste `rt7_agua_retoques.test.ts`.
-
-Com menos epicentros no perfil, a ponta velha do V se apaga antes de sair da lista (`pesoNoCorte`).
-
-**Custo no aparelho:** etapas `agua-correnteza` e `agua-poca-na-grama` do [TESTE DE GPU](medicao.md#teste-de-gpu), com pedra na água ou poça por perto.
-
-**Armadilha:** o ruído da espuma não anda por `ponto − v·t`: onde a velocidade muda de um lado ao outro do rio, minutos depois ele estica em riscos. `aguaQuebra` o leva em duas fases que se revezam. O rastro de sempre e o do CONTORNO ainda têm esse defeito.
+**Custo no aparelho:** etapa `agua-poca-na-grama` do [TESTE DE GPU](medicao.md#teste-de-gpu), com poça por perto.
 
 ## Respingos
 

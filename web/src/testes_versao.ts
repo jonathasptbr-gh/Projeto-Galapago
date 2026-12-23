@@ -48,6 +48,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-cartao-ajustado-copas', 'galapago-teste-cartao-ajustado-copas-ac7c', 'galapago-teste-ordem-opacos', 'galapago-teste-mediump',
   'galapago-teste-atributos-compactos', 'galapago-teste-copa-caida', 'galapago-teste-sub-bosque',
   'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra', 'galapago-teste-destaque-maduro',
+  'galapago-teste-contorno-linha-ag1b', 'galapago-teste-espuma-correnteza-rt7', 'galapago-teste-rastro-v-rt7',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -102,13 +103,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => FOLHAS_CHAO.ligado, escrever: (on) => { FOLHAS_CHAO.ligado = on; },
   },
   {
-    // AG1b: a espuma, o anel e o V do rastro na seção do objeto na linha
-    // d'água (o AG1, revertido no acf498b, agora como escolha isolada).
-    // Desligado = a água de hoje; recompila a lâmina no próximo desenho.
-    botao: 'testeContornoLinha', nome: "CONTORNO NA LINHA D'ÁGUA", param: 'contornoLinha', chave: 'galapago-teste-contorno-linha-ag1b',
-    ler: () => OTIM.aguaContornoLinha, escrever: (on) => { OTIM.aguaContornoLinha = on; },
-  },
-  {
     // R24/B85: perto, a vista abre o lado do caminho e o giro automático é devagar. Desligado = o meio-termo com o destino, o giro de longe e ela no terço de baixo.
     botao: 'testeCameraFrente', nome: 'CÂMERA NA FRENTE', param: 'cameraFrente', chave: 'galapago-teste-camera-frente-r24',
     ler: () => CAMERA_FRENTE.ligada, escrever: (on) => { CAMERA_FRENTE.ligada = on; },
@@ -132,16 +126,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // CB5: os defeitos da lista da caça que mudam como a água parece, num botão só.
     botao: 'testeAguaAcertos', nome: 'ACERTOS DA ÁGUA', param: 'aguaAcertos', chave: 'galapago-teste-agua-acertos-cb5',
     ler: () => OTIM.aguaAcertos, escrever: (on) => { OTIM.aguaAcertos = on; },
-  },
-  {
-    // R20: a espuma da pedra e do tronco levada pela corrente, e nenhuma em quem está quase submerso.
-    botao: 'testeEspumaCorrenteza', nome: 'ESPUMA NA CORRENTEZA', param: 'espumaCorrenteza', chave: 'galapago-teste-espuma-correnteza-rt7',
-    ler: () => OTIM.aguaEspumaPedra, escrever: (on) => { OTIM.aguaEspumaPedra = on; },
-  },
-  {
-    // DS9: o V da pedra, do tronco e do animal em dois braços contínuos.
-    botao: 'testeRastroV', nome: 'V DO RASTRO', param: 'rastroV', chave: 'galapago-teste-rastro-v-rt7',
-    ler: () => OTIM.aguaRastroV, escrever: (on) => { OTIM.aguaRastroV = on; },
   },
   {
     // R33: o que boia se afasta do animal e balança com as ondas dele.

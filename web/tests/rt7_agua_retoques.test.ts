@@ -1,12 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import superficieJson from '../../dados/superficie.json';
-import { atualizarFluidezAgua, materialAguaRasa, obstaculosPelaSecao } from '../src/agua_relevo_view';
-import { estadoChavesDaAgua } from '../src/agua_medicao';
+import { materialAguaRasa } from '../src/agua_relevo_view';
 import { FOLGA_DINAMICA, criarSistemaGrama } from '../src/grama_view';
-import { OTIM } from '../src/otim';
 import { ALTURA_NA_POCA, FUNDO_DA_POCA, UNIFORMES_POCA_GRAMA, pintarPocaNaGrama, pocasNoGramado } from '../src/poca_grama';
-import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, obstaculosDoModo, velocidadeOndaRastro, type EpicentroAgua, type HistoricoRastro, type ObstaculoAgua } from '../src/sim/agua_fluidez';
-import { BRACO_NASCE, LIMIAR_AFUNDADO, criarRastroNaTela, pontosDoBraco, rastroNaTela } from '../src/sim/agua_rastro';
+import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, obstaculosNoCorte, velocidadeOndaRastro, type EpicentroAgua, type HistoricoRastro, type ObstaculoAgua } from '../src/sim/agua_fluidez';
+import { LIMIAR_AFUNDADO } from '../src/sim/agua_corte';
+import { BRACO_NASCE, criarRastroNaTela, pontosDoBraco, rastroNaTela } from '../src/sim/agua_rastro';
 import { BOIA_AFASTA, BOIA_CONTATO, BOIA_ERGUE, BOIA_LEVA, MAX_ONDAS_BOIA, corpoNaBoia, criarOndasBoia, ondasDaBoia } from '../src/sim/boia_rastro';
 import { PASSAGEM_AMOSTRAS, PASSAGEM_GRUPOS, Passagem } from '../src/sim/passagem';
 import { Glsl, trecho } from './apoio/glsl';
@@ -14,53 +13,43 @@ import { materiaisDaGrama } from './apoio/grama';
 import { espumaDoTroncoAtravessado, espumaMedia as media, obstaculoNaAgua as obstaculo } from './apoio/obstaculo_agua';
 import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
-/** RT7 — ESPUMA NA CORRENTEZA (R20), V DO RASTRO (DS9), VITÓRIA-RÉGIA REAGE (R33), POÇA NO GRAMADO (DS10) e o B55. */
-
-afterEach(() => { OTIM.aguaContornoLinha = OTIM.aguaEspumaPedra = OTIM.aguaRastroV = false; });
+/** RT7 — a espuma na correnteza (R20), o V do rastro (DS9), VITÓRIA-RÉGIA REAGE (R33), POÇA NO GRAMADO (DS10) e o B55. */
 
 const zeros = (n: number): number[] => Array(n).fill(0) as number[];
-const ligar = (o: Partial<Record<'aguaContornoLinha' | 'aguaEspumaPedra' | 'aguaRastroV', boolean>>): string => {
-  Object.assign(OTIM, o);
-  return compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA).fragmentShader;
-};
+const frag = compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA).fragmentShader;
 const PEDRA = [0, 0, 0, 0, 0.4] as const;
 
-describe('ESPUMA NA CORRENTEZA (R20)', () => {
+describe('a espuma na correnteza (R20)', () => {
   it('B55: o tronco atravessado não espuma o rio inteiro atrás dele, só o contato e as duas pontas', () => {
-    const { meio, longe, pontas } = espumaDoTroncoAtravessado(ligar({ aguaEspumaPedra: true }));
+    const { meio, longe, pontas } = espumaDoTroncoAtravessado(frag);
     expect(meio).toBeLessThan(0.01);
     expect(longe).toBe(0);
     expect(pontas).toBeGreaterThan(0.03);
   });
 
   it('quase some na face em que a corrente bate e alonga rio abaixo', () => {
-    const nova = obstaculo(ligar({ aguaEspumaPedra: true }), PEDRA);
-    const antes = obstaculo(ligar({ aguaEspumaPedra: false, aguaContornoLinha: true }), PEDRA);
-    const naFace = (f: typeof nova): number => f(-0.41, 0)[0];
-    expect(naFace(antes)).toBeGreaterThan(0.5);
-    expect(naFace(nova)).toBeLessThan(0.1);
-    expect(media(nova, 0.5, 1, -0.2, 0.2)).toBeGreaterThan(5 * media(nova, -1, -0.5, -0.2, 0.2));
-    expect(media(nova, 0.5, 0.9, -0.2, 0.2)).toBeGreaterThan(media(antes, 0.5, 0.9, -0.2, 0.2));
+    const f = obstaculo(frag, PEDRA);
+    expect(f(-0.41, 0)[0]).toBeLessThan(0.1);
+    expect(f(0.41, 0)[0]).toBeGreaterThan(0.3);
+    expect(media(f, 0.5, 1, -0.2, 0.2)).toBeGreaterThan(5 * media(f, -1, -0.5, -0.2, 0.2));
+    expect(media(f, 0.5, 0.9, -0.2, 0.2)).toBeGreaterThan(0.1);
   });
 
   it('na água parada fica a linha de contato em toda a volta', () => {
-    const f = obstaculo(ligar({ aguaEspumaPedra: true }), PEDRA, 1, 0);
+    const f = obstaculo(frag, PEDRA, 1, 0);
     for (const a of [0, 1.5, 3, 4.6]) expect(f(0.41 * Math.cos(a), 0.41 * Math.sin(a))[0]).toBeGreaterThan(0.6);
   });
 
   it('a pedra quase submersa não marca nem entra na lista; a que aparece, sim', () => {
-    const frag = ligar({ aguaEspumaPedra: true });
     for (const v of [0, 0.7]) expect(media(obstaculo(frag, PEDRA, LIMIAR_AFUNDADO[0] - 0.02, v), -0.9, 0.42, -0.6, 0.6)).toBe(0);
     const cap = { ax: 0, az: 0, bx: 0, bz: 0, r: 0.3 };
-    const lista = [0.2, LIMIAR_AFUNDADO[0], 0.5, 1].map((forca) => ({ x: 0, z: 0, raio: 0.3, cap, forca })) as ObstaculoAgua[];
-    expect(obstaculosDoModo(lista, true, true, LIMIAR_AFUNDADO[0]).map((o) => o.forca)).toEqual([0.5, 1]);
-    expect(obstaculosDoModo(lista, true, true)).toHaveLength(4);
+    const lista = [0.2, LIMIAR_AFUNDADO[0], 0.5, 1].map((forca) => ({ x: 0, z: 0, cap, forca })) as ObstaculoAgua[];
+    expect(obstaculosNoCorte(lista).map((o) => o.forca)).toEqual([0.5, 1]);
   });
 });
 
-describe('V DO RASTRO (DS9)', () => {
+describe('o V do rastro (DS9)', () => {
   it('a pedra e o tronco abrem dois braços dos ombros, iguais dos dois lados, com espuma e ondulação', () => {
-    const frag = ligar({ aguaRastroV: true });
     for (const seg of [PEDRA, [0, -1.5, 0, 1.5, 0.2], [0, 1.5, 0, -1.5, 0.2]] as const) {
       const f = obstaculo(frag, seg), ombro = Math.max(Math.abs(seg[1]), Math.abs(seg[3])) + seg[4] * 0.8;
       const x = 1, abre = x * Math.tan(Math.asin(velocidadeOndaRastro(1) / 1));
@@ -148,7 +137,6 @@ describe('V DO RASTRO (DS9)', () => {
   });
 
   it('no shader, a espuma do animal cai nos dois braços e não no meio; na água quase seca não há braço', () => {
-    const frag = ligar({ aguaRastroV: true });
     const h = nadar(() => [1, 0]);
     const g = new Glsl(`${trecho(frag, '#include <common>', '#include <color_fragment>')}
       float alvo(vec2 dirF, float vel) {
@@ -183,35 +171,31 @@ describe('V DO RASTRO (DS9)', () => {
   });
 });
 
-describe('as opções juntas', () => {
+describe('o desenho inteiro do obstáculo', () => {
   it('a espuma e a inclinação não acabam em linha reta: nenhum corte entre pontos vizinhos, na pedra pequena, na grande e no tronco', () => {
     const PASSO = 0.05;
     const segs = [0.12, 0.2, 0.4, 0.6].map((r) => [0, 0, 0, 0, r] as const).concat([[0, -1.5, 0, 1.5, 0.2] as never, [-1.5, 0.1, 1.5, -0.1, 0.2] as never]);
-    for (const o of [{ aguaEspumaPedra: true }, { aguaRastroV: true, aguaEspumaPedra: false }, { aguaEspumaPedra: true, aguaRastroV: true }]) {
-      const frag = ligar(o);
-      for (const seg of segs) for (const v of [0.7, 1.2]) {
-        const f = obstaculo(frag, seg, 1, v);
-        // Fora da borda do objeto, em linhas ao longo e através da corrente.
-        for (const c of [0, 0.45, 0.9]) for (const linha of [(s: number): [number, number] => [s, c], (s: number): [number, number] => [0.3 + 2 * c, s]]) {
-          for (let s = -1; s < 6; s += PASSO) {
-            const [x, z] = linha(s), [x1, z1] = linha(s + PASSO);
-            const t = Math.max(0, Math.min(1, ((x - seg[0]) * (seg[2] - seg[0]) + (z - seg[1]) * (seg[3] - seg[1])) / Math.max(1e-9, (seg[2] - seg[0]) ** 2 + (seg[3] - seg[1]) ** 2)));
-            if (Math.hypot(x - seg[0] - t * (seg[2] - seg[0]), z - seg[1] - t * (seg[3] - seg[1])) < seg[4] + 0.3) continue;
-            // Uma queda grande no passo: aperta até 0,5 mm. O ruído some, o corte fica.
-            let p = [x, z], q = [x1, z1], a = f(x, z), b = f(x1, z1);
-            for (let k = 0; k < 7 && Math.abs(a[0] - b[0]) > 0.06; k++) {
-              const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], c = f(m[0], m[1]);
-              if (Math.abs(c[0] - a[0]) > Math.abs(c[0] - b[0])) { q = m; b = c; } else { p = m; a = c; }
-            }
-            expect(Math.abs(a[0] - b[0]), `${JSON.stringify(o)} ${seg} v ${v} em ${x.toFixed(2)}, ${z.toFixed(2)}`).toBeLessThan(0.06);
+    for (const seg of segs) for (const v of [0.7, 1.2]) {
+      const f = obstaculo(frag, seg, 1, v);
+      // Fora da borda do objeto, em linhas ao longo e através da corrente.
+      for (const c of [0, 0.45, 0.9]) for (const linha of [(s: number): [number, number] => [s, c], (s: number): [number, number] => [0.3 + 2 * c, s]]) {
+        for (let s = -1; s < 6; s += PASSO) {
+          const [x, z] = linha(s), [x1, z1] = linha(s + PASSO);
+          const t = Math.max(0, Math.min(1, ((x - seg[0]) * (seg[2] - seg[0]) + (z - seg[1]) * (seg[3] - seg[1])) / Math.max(1e-9, (seg[2] - seg[0]) ** 2 + (seg[3] - seg[1]) ** 2)));
+          if (Math.hypot(x - seg[0] - t * (seg[2] - seg[0]), z - seg[1] - t * (seg[3] - seg[1])) < seg[4] + 0.3) continue;
+          // Uma queda grande no passo: aperta até 0,5 mm. O ruído some, o corte fica.
+          let p = [x, z], q = [x1, z1], a = f(x, z), b = f(x1, z1);
+          for (let k = 0; k < 7 && Math.abs(a[0] - b[0]) > 0.06; k++) {
+            const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], c = f(m[0], m[1]);
+            if (Math.abs(c[0] - a[0]) > Math.abs(c[0] - b[0])) { q = m; b = c; } else { p = m; a = c; }
           }
+          expect(Math.abs(a[0] - b[0]), `${seg} v ${v} em ${x.toFixed(2)}, ${z.toFixed(2)}`).toBeLessThan(0.06);
         }
       }
     }
   });
 
   it('no tronco ao longo da corrente os dois braços nascem da ponta de rio acima e não trocam com o giro', () => {
-    const frag = ligar({ aguaRastroV: true, aguaEspumaPedra: true });
     const giro = (a: number): ((x: number, z: number, t?: number) => number[]) => obstaculo(frag, [-2 * Math.cos(a), -2 * Math.sin(a), 2 * Math.cos(a), 2 * Math.sin(a), 0.2]);
     const f = giro(0.005), g = giro(-0.005);
     for (const x of [-1.5, -1, -0.5]) for (const lado of [-1, 1]) {
@@ -222,29 +206,6 @@ describe('as opções juntas', () => {
     }
   });
 
-  it('cada uma muda a chave do programa e a lista da seção; todas compilam em qualquer combinação', () => {
-    expect(obstaculosPelaSecao()).toBe(false);
-    const chaves = new Set<string>();
-    for (let k = 0; k < 8; k++) {
-      ligar({ aguaContornoLinha: !!(k & 1), aguaEspumaPedra: !!(k & 2), aguaRastroV: !!(k & 4) });
-      chaves.add(estadoChavesDaAgua());
-      expect(obstaculosPelaSecao()).toBe(k > 0);
-      if (k > 0) expect(obstaculo(ligar({}), PEDRA)(0.6, 0.1)[0]).toBeGreaterThanOrEqual(0);
-    }
-    expect(chaves.size).toBe(8);
-  });
-
-  it('desligado e ligado o V, os uniforms dos epicentros voltam ao formato de hoje', () => {
-    const u = compilar(materialAguaRasa()).uniforms;
-    const e: EpicentroAgua = { x: 3, z: 4, t0: 1, forca: 1, tipo: 'passo', dx: 1, dz: 0 };
-    const enviar = (): number[] => { atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [e], ponta: null, tempo: 2 }); return (u.uAguaEpicentros.value as { toArray(): number[] }[])[0].toArray(); };
-    const hoje = enviar();
-    expect(hoje.slice(0, 3)).toEqual([3, 4, 1]);
-    OTIM.aguaRastroV = true;
-    expect(enviar()).not.toEqual(hoje);
-    OTIM.aguaRastroV = false;
-    expect(enviar()).toEqual(hoje);
-  });
 });
 
 describe('VITÓRIA-RÉGIA REAGE (R33)', () => {
