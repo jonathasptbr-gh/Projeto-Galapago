@@ -51,7 +51,7 @@ Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader
 
 ## Onde cada planta nasce
 
-Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`
+Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`, `sim/mapa/flora_montanha.ts`
 
 Dados: `flora_especies.json`
 
@@ -66,10 +66,11 @@ Dados: `flora_especies.json`
 | carvalho, castanheiro | floresta, pouco no campo; carvalho também na margem | grande |
 | macieira, cerejeira | campo, margem, pouco na floresta | média |
 | pereira | margem e campo | ~4,9 u |
-| conífera | só na montanha | cone largo |
+| conífera | na serra e na encosta da montanha | cone largo |
 
 - **Densidade:** `DENSIDADE_ARVORE` por bioma e, para as cinco da base, `ESPECIES_POR_BIOMA`. O jogo ainda multiplica por `DENSIDADE_ARVORES_JOGO` e `DENSIDADE_SUB_BOSQUE_JOGO` ([`preparo.ts`](../../web/src/sim/mapa/preparo.ts)). A mata reduzida é um subconjunto da cheia: mudar o fator tira ou põe planta, não move.
 - **Onde não nasce árvore**, em corte seco: encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE`.
+- **Na MONTANHA** ([`flora_montanha.ts`](../../web/src/sim/mapa/flora_montanha.ts)) as plantas rareiam com a altura, sem corte seco: mata do pé, bosquetes de árvore cada vez menor e torta para o mesmo lado (`tortaPeloVento`), depois só moita da serra, urze e capim. A folha larga acaba antes da árvore.
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque.
 - **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e faixa de escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs, das crateras e da faixa da água (`SUB_LONGE_AGUA`).
@@ -205,8 +206,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 - A grama e a flora acham as recentes pela mesma regra (`lugarNoChao`, `recentesDaRegiao`): filtro posto só num lado deixa cova com grama ou buraco sem cova.
 - Quatro contas leem a mesma forma: desenho, contato, abrigo e ponte. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO` e a medida da forma.
-- Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata.
-- As chances são baixas porque o operador achou caídas em excesso.
+- Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata. As chances são baixas porque o operador achou caídas em excesso.
 
 ## Chão da mata
 
@@ -241,7 +241,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 ## Arbustos, plantas de chão e cogumelos
 
-Arquivos: `sim/flora_f2.ts`
+Arquivos: `sim/flora_f2.ts`, `sim/urze.ts`
 
 Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.json` (`f2` e `cogumelos`); a regra, em [`flora_f2.ts`](../../web/src/sim/flora_f2.ts).
 
@@ -262,8 +262,8 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 - **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
+- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete roxo baixo, em manchas, na faixa do meio da montanha. Não dá fruto, não esconde e não barra. Na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** em ⚙. A cenoura-selvagem entrou sem a cicuta (operador).
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
-- A cenoura-selvagem entrou sem a cicuta, por decisão do operador.
 
 **Conferir:** `f2_arbustos.test.ts`.
 

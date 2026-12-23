@@ -98,6 +98,7 @@ import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
 import { malhasDePedra } from './sim/pedra_malha';
 import { MONTANHA } from './sim/mapa/montanha';
+import { URZE, malhasDeUrze } from './sim/urze';
 import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimples } from './copa_sombra_simples';
 
 // --- asset ------------------------------------------------------------------
@@ -175,7 +176,7 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
   // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
   // R6: os caídos, a recente e as copas deitadas. MA1: as pedras da montanha (`sim/pedra_malha`).
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...(MONTANHA.ligada ? malhasDePedra() : {}), ...engrossarTroncosF1(asset.meshes) } };
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...(MONTANHA.ligada ? malhasDePedra() : {}), ...(MONTANHA.ligada || URZE.fora ? malhasDeUrze() : {}), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /**
@@ -827,6 +828,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   if (tipo === 'copa_caida') return materiais.copaCaida;
   if (tipo === 'tronco_caido' && troncoDaRecente(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
+  if (tipo === 'urze') return materiais.f2.baixo;
   return materiais.casca;
 }
 

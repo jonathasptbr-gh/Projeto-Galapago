@@ -33,6 +33,7 @@ import { inclinacaoJogoEm } from './altura_jogo';
 import { aguaComBordaEm, aguaFixaEm, alturaProcedural } from './relevo';
 import { pesosHabitat } from './habitat';
 import { LINHA_ARVORE_MONTANHA, pesoDaMontanha } from './montanha';
+import { biomaDaArvore, chanceDeArvore, porteNoAlto } from './flora_montanha';
 import { porteDaArvore } from './porte';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
@@ -370,8 +371,8 @@ export interface OpcoesVegetacao {
   densidade?: number;
 }
 
-function comPorte(p: { faixa: number; porte: number; largura: number }): Pick<ArvoreMapa, 'porte' | 'largura' | 'faixaPorte'> {
-  return { porte: p.porte, largura: p.largura, faixaPorte: p.faixa };
+function comPorte(p: { faixa: number; porte: number; largura: number }, alto: number): Pick<ArvoreMapa, 'porte' | 'largura' | 'faixaPorte'> {
+  return { porte: p.porte * alto, largura: p.largura * alto, faixaPorte: p.faixa };
 }
 
 /**
@@ -405,7 +406,8 @@ export function gerarVegetacao(
       // como o hash é o mesmo, a mata reduzida é um SUBCONJUNTO da padrão (a
       // mesma célula que perdeu a árvore não ganha outra).
       let temArvore = false;
-      const probabilidade = (DENSIDADE_ARVORE[celula.bioma] ?? 0) * fatorArvore;
+      const densidade = chanceDeArvore(DENSIDADE_ARVORE[celula.bioma] ?? 0, wx + 0.5, wz + 0.5, semente);
+      const probabilidade = densidade * fatorArvore;
       const acimaDaLinha =
         pesoDaMontanha(wx + 0.5, wz + 0.5, semente) >= 0.5
           // M0: na montanha o nível não conhece o maciço; a linha é pela altura do chão.
@@ -422,7 +424,8 @@ export function gerarVegetacao(
         const az = wz + jitter(wx, wz, SAL_ARVORE_Z);
         if (especie && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
           temArvore = true;
-          const especieF1 = escolherArvoreF1(celula.bioma, wx, wz);
+          // MA3: na encosta da montanha as árvores são as da serra (a conífera e a arvoreta).
+          const especieF1 = escolherArvoreF1(biomaDaArvore(celula.bioma, ax, az, semente), wx, wz);
           arvores.push({
             x: ax,
             z: az,
@@ -433,7 +436,7 @@ export function gerarVegetacao(
             raio: 0.55 + hash2(wx, wz, SAL_RAIO) * 0.4,
             giro: hash2(wx, wz, SAL_GIRO) * TAU,
             tom: 0.85 + hash2(wx, wz, SAL_TOM) * 0.3,
-            ...comPorte(porteDaArvore(celula.bioma, especieF1 ?? especie, wx, wz, ax, az, semente)),
+            ...comPorte(porteDaArvore(celula.bioma, especieF1 ?? especie, wx, wz, ax, az, semente), porteNoAlto(ax, az, semente)),
           });
         }
       }
@@ -442,7 +445,7 @@ export function gerarVegetacao(
       // Só onde a árvore do bioma não sairia nem com a densidade cheia: a mata
       // reduzida do jogo continua um subconjunto da padrão.
       const principalCheia = temArvore || (
-        hash2(wx, wz, SAL_ARVORE) < (DENSIDADE_ARVORE[celula.bioma] ?? 0) && !acimaDaLinha && declive <= DECLIVE_ARVORE &&
+        hash2(wx, wz, SAL_ARVORE) < densidade && !acimaDaLinha && declive <= DECLIVE_ARVORE &&
         inclinacaoJogoEm(wx + jitter(wx, wz, SAL_ARVORE_X), wz + jitter(wx, wz, SAL_ARVORE_Z), semente) <= ENCOSTA_MAX_ARVORE);
       if (!principalCheia && !acimaDaLinha && declive <= DECLIVE_ARVORE && fatorArvore > 0 && CILIAR_BIOMA[celula.bioma]) {
         const sorte = hash2(wx, wz, SAL_CILIAR);
@@ -465,7 +468,7 @@ export function gerarVegetacao(
               raio: 0.55 + hash2(wx, wz, SAL_CILIAR + 5) * 0.4,
               giro: hash2(wx, wz, SAL_CILIAR + 6) * TAU,
               tom: 0.85 + hash2(wx, wz, SAL_CILIAR + 7) * 0.3,
-              ...comPorte(porteDaArvore(celula.bioma, especie, wx, wz, ax, az, semente)),
+              ...comPorte(porteDaArvore(celula.bioma, especie, wx, wz, ax, az, semente), porteNoAlto(ax, az, semente)),
             });
           }
         }

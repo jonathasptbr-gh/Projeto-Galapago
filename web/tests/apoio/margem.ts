@@ -1,6 +1,7 @@
 import type { PlantaBeira } from '../../src/sim/mapa/beira_plantas';
 import { aguaEm, descreverBacia } from '../../src/sim/mapa/hidrografia';
-import { baseJogo, plantasDaBeiraDoRelevo } from '../../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from '../../src/sim/mapa/plantas_beira';
+import { baseJogo } from '../../src/sim/mapa/relevo';
 
 /** O que os testes da margem dividem: os lados dos rios e as plantas da beira em volta de um ponto. */
 

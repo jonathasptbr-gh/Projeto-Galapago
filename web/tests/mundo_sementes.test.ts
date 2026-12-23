@@ -5,7 +5,8 @@ import { JUNCO_TERRA } from '../src/sim/mapa/beira_plantas';
 import { descreverBacia, esquecerBacias, lagoasDaVarzea, lagoasDoBanhado, ondaAltaEm } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
-import { aguaComBordaEm, aguaFixaEm, baseJogo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/plantas_beira';
+import { aguaComBordaEm, aguaFixaEm, baseJogo } from '../src/sim/mapa/relevo';
 import { SEMENTE_MAX, sementeDaFracao } from '../src/sim/mapa/semente';
 import { origemDoSelo } from '../src/mundo_chunks';
 

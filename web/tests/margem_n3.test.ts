@@ -14,7 +14,8 @@ import {
   remanso,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
-import { aguaComBordaEm, baseJogo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/plantas_beira';
+import { aguaComBordaEm, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
 import { aguaEm } from '../src/sim/mapa/hidrografia';
 import { ESPECIES_BEIRA, VARIANTES_BEIRA, malhaBeira, malhasDaBeira } from '../src/sim/beira_malha';
 import { comRaizes } from '../src/flora_detalhada';

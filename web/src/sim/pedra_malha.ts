@@ -14,8 +14,8 @@ import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
 export interface MalhaPedra { v: number[]; c: string[]; tri: number }
 
-/** Matacão: arredondado, muitas faces. Bloco: caixa quebrada, quinas vivas. Cascalho: punhado de pedras miúdas numa malha só. */
-export const PREFIXO_PEDRA = { matacao: 'Matacoes', bloco: 'Blocos', cascalho: 'Cascalhos' } as const;
+/** Matacão: arredondado, muitas faces. Bloco: caixa quebrada, quinas vivas. Cascalho: punhado de pedras miúdas numa malha só. Passo: o matacão de topo chato, da travessia. */
+export const PREFIXO_PEDRA = { matacao: 'Matacoes', bloco: 'Blocos', cascalho: 'Cascalhos', passo: 'Passos' } as const;
 export type FormaPedra = keyof typeof PREFIXO_PEDRA;
 /** Versões de cada forma. */
 export const VARIANTES_PEDRA = 3;
@@ -26,6 +26,10 @@ const COR_BASE = '#5f5c5a';
 /** O pé da pedra puxa para a terra em volta, do chão até esta altura (em meias larguras): sem isso ela parece pousada. */
 const COR_PE = '#5a4a37';
 const ALTO_PE = 1.1;
+
+/** O passo: a altura do corte do topo acima do centro (em raios) e a do topo na malha (u, na escala 1). */
+const CORTE_PASSO = 0.5;
+export const TOPO_PASSO = 0.42 + CORTE_PASSO * 0.88 * 0.85;
 
 /** Um semiespaço: `n · p ≤ d`. */
 interface Plano { n: V3; d: number }
@@ -62,7 +66,10 @@ function direcoes(n: number, treme: number, r: () => number): V3[] {
 }
 
 function planosDe(forma: FormaPedra, r: () => number, faces: number): Plano[] {
-  if (forma !== 'bloco') return direcoes(faces, 0.5, r).map((n) => ({ n, d: 0.76 + 0.24 * r() }));
+  if (forma !== 'bloco') {
+    const redonda: Plano[] = direcoes(faces, 0.5, r).map((n) => ({ n, d: 0.76 + 0.24 * r() }));
+    return forma === 'passo' ? [...redonda, { n: [0, 1, 0], d: CORTE_PASSO }] : redonda;
+  }
   // A caixa torta e quatro ou cinco quinas partidas.
   const eixos: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   const out: Plano[] = eixos.map((n) => ({
@@ -95,7 +102,7 @@ export function malhaPedra(forma: FormaPedra, variante: number): MalhaPedra {
   const r = sorteio(0x9e11 + variante * 7919 + forma.length * 104729);
   const out: MalhaPedra = { v: [], c: [], tri: 0 };
   // A meia largura é a das `Rochas_*` (0,85 u na escala 1): o corpo que ela barra é o mesmo.
-  if (forma === 'matacao') porPedra(out, forma, 20, [0, 0.42, 0], 0.88, 0.85, r);
+  if (forma === 'matacao' || forma === 'passo') porPedra(out, forma, 20, [0, 0.42, 0], 0.88, 0.85, r);
   else if (forma === 'bloco') porPedra(out, forma, 0, [0, 0.42, 0], 1.02, 0.95, r);
   else {
     for (let i = 0; i < 6; i++) {

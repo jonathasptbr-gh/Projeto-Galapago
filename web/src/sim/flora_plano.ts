@@ -21,10 +21,14 @@ import {
   seloTocaArea,
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
-import { clamp01, hash2 } from './mapa/ruido';
-import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
+import { clamp01, hash2, smoothstep } from './mapa/ruido';
+import { plantasDaBeiraDoRelevo } from './mapa/plantas_beira';
+import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo } from './mapa/relevo';
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
 import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
+import { coberturaDaMontanha } from './mapa/cobertura_montanha';
+import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
+import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { PREFIXO_PEDRA } from './pedra_malha';
 import { PREFIXO_BEIRA } from './beira_malha';
@@ -148,7 +152,7 @@ export function faixaYDaMalha(m: MalhaPlano | undefined): [number, number] | nul
 export type EspecieFlora = 'mata' | 'tilia' | 'betula' | 'arvoreta' | 'salgueiro' | EspecieF1;
 
 /** `arbusto`: as moitas e plantas de chão da F2 (item 3, `sim/flora_f2`). */
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto' | 'copa_caida' | 'cova';
+export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto' | 'copa_caida' | 'cova' | 'urze';
 
 /**
  * AC18: todos os tipos, em tempo de execução. O aquecimento dos programas da
@@ -156,7 +160,7 @@ export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha'
  * pedem. Tipo novo no `TipoFlora` sem entrar aqui não compila (abaixo).
  */
 export const TIPOS_FLORA = [
-  'tronco', 'copa', 'samambaia', 'sub_bosque', 'rocha', 'tronco_caido', 'galho', 'raiz', 'beira', 'arbusto', 'copa_caida', 'cova',
+  'tronco', 'copa', 'samambaia', 'sub_bosque', 'rocha', 'tronco_caido', 'galho', 'raiz', 'beira', 'arbusto', 'copa_caida', 'cova', 'urze',
 ] as const satisfies readonly TipoFlora[];
 const TIPOS_FLORA_COMPLETO: [Exclude<TipoFlora, (typeof TIPOS_FLORA)[number]>] extends [never] ? true : never = true;
 void TIPOS_FLORA_COMPLETO;
@@ -584,7 +588,7 @@ export function cascaDaArvore(
   let casca = cascasMedidas.get(malha);
   if (!casca) cascasMedidas.set(malha, (casca = cascaDaMalha(malha.v, encaixeDoTronco(malha) ?? 0)));
   const medida = casca;
-  const inc = inclinacaoDaArvore((x, z) => aguaComBordaEm(x, z, semente), a.x, a.z);
+  const inc = inclinacaoDaArvore((x, z) => aguaComBordaEm(x, z, semente), a.x, a.z) ?? tortaPeloVento(a.x, a.z, semente);
   const curva = inc ? curvaDoTronco(asset, esc.par, inc, a.giro) : null;
   const sy = esc.base * esc.fatorAltura, sx = esc.base * esc.fatorLargura;
   const pe = baseDoTronco(asset, esc, a, chaoEm) - chaoEm(a.x, a.z);
@@ -717,6 +721,9 @@ function lugarNoChao(
   return ponte && !ponteFica(wx, wz) ? null : { x, z, giro, escala, ponte };
 }
 
+/** MA3: a fração do sub-bosque que fica na célula (1 fora da montanha): a mesma no plano da flora e na cova que a grama abre. */
+const folhaNoSubBosque = (wx: number, wz: number, semente: number): number => (Number.isFinite(semente) ? folhaLargaNoAlto(wx, wz, semente) : 1);
+
 /**
  * R36: as caídas recentes de uma região, pela mesma regra de `planejarFlora`:
  * a grama abre a cova e planta a touceira onde a flora vai desenhar a árvore.
@@ -736,7 +743,7 @@ export function recentesDaRegiao(
   for (let lz = 1; lz < mapa.altura - 1; lz++) {
     for (let lx = 1; lx < mapa.largura - 1; lx++) {
       const wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
-      if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub || !caidaRecente(wx, wz)) continue;
+      if (!caidaRecente(wx, wz) || hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * folhaNoSubBosque(wx, wz, mapa.semente)) continue;
       if (!celulaDoSubBosque(mapa, vegetacao, comArvore, lx, lz)) continue;
       const lugar = lugarNoChao(spec, MALHA_RECENTE, wx, wz, em);
       if (!lugar) continue;
@@ -796,6 +803,7 @@ export function planejarFlora(
     arbusto: 0,
     copa_caida: 0,
     cova: 0,
+    urze: 0,
   };
   const usadas = new Set<string>();
 
@@ -832,8 +840,9 @@ export function planejarFlora(
     // A copa da árvore curvada só translada (fica de pé). A matriz é a da árvore de pé.
     let curva: [number, number, number, number] | undefined;
     let curvaCopa: [number, number, number, number] | undefined;
-    if (inc) {
-      curva = curvaDoTronco(asset, par, inc, a.giro);
+    const pende = inc ?? (Number.isFinite(mapa.semente) ? tortaPeloVento(a.x, a.z, mapa.semente) : null);
+    if (pende) {
+      curva = curvaDoTronco(asset, par, pende, a.giro);
       curvaCopa = [curva[0], curva[1], curva[2], -curva[3]];
     }
     if (inc && chao && raizes.length) {
@@ -920,6 +929,12 @@ export function planejarFlora(
   const noChao: LugarDoChao = { semente: mapa.semente, pois: vegetacao.pois, crs, chaoDeAntes, noParedao };
   const naCova = ARVORE_CAIDA.nova && opcoes.alturaChao && asset.meshes[MALHA_RECENTE]
     ? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, crs)).tira : null;
+  /** MA3: na montanha a moita pega onde há grama, e só de vez em quando na pedra. */
+  const semSolo = (x: number, z: number, sorte: number): boolean => {
+    if (!MONTANHA.ligada || !opcoes.alturaChao) return false;
+    const c = coberturaDaMontanha(x, z, mapa.semente, opcoes.alturaChao);
+    return sorte < c.peso * (1 - smoothstep(0, 0.35, c.grama + 0.05));
+  };
   for (let lz = margem; lz < mapa.altura - margem; lz++) {
     for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const wx = mapa.origem[0] + lx;
@@ -928,8 +943,9 @@ export function planejarFlora(
       if (!celula) continue;
       const { nivel, bioma } = celula;
 
+      const folhaLarga = folhaNoSubBosque(wx, wz, mapa.semente);
       for (const spec of SUB_BOSQUE) {
-        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub) continue;
+        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * (spec.tipo === 'rocha' ? 1 : folhaLarga)) continue;
         const lista = malhasSub.get(spec.tipo) ?? [];
         if (!lista.length) continue;
         if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(bioma)) continue;
@@ -1024,11 +1040,12 @@ export function planejarFlora(
         const nivel = mapa.alturas?.[lz]?.[lx];
         if (!Number.isFinite(nivel) || (nivel as number) <= 0) continue;
         if (mapa.celulas?.[lz]?.[lx] === '~') continue;
-        const bioma = mapa.biomas?.[lz]?.[lx];
-        if (!bioma) continue;
+        const doMapa = mapa.biomas?.[lz]?.[lx];
+        if (!doMapa) continue;
         const wx = mapa.origem[0] + lx;
         const wz = mapa.origem[1] + lz;
         if (celulasDeArvore.has(`${wx},${wz}`)) continue;
+        const bioma = biomaDaMoita(doMapa, wx, wz, mapa.semente);
         const daColonia = especieF2DaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
         const e = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
         if (!e) continue;
@@ -1040,8 +1057,8 @@ export function planejarFlora(
         if (dentroDePoi(vegetacao.pois, x, z) || naCova?.(x, z, 0)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
-        if (borda > -SUB_LONGE_AGUA || noParedao(x, z)) continue;
-        const s = (e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]))
+        if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2))) continue;
+        const s = moitaNoAlto(x, z, mapa.semente) * (e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]))
           * (daColonia ? 1 : ESCALA_MIUDO[0] + (ESCALA_MIUDO[1] - ESCALA_MIUDO[0]) * hash2(qx, qz, SAL_SUB_ESCALA + 2));
         const sy = s * (0.9 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA + 1));
         const y = (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02;
@@ -1065,6 +1082,26 @@ export function planejarFlora(
         contagens.arbusto++;
         subBosque++;
       }
+    }
+  }
+
+  // --- MA3: a urze (`sim/urze`), tapete baixo da serra e do campo alto -------
+  const urzes = malhasDoPrefixo(asset, PREFIXO_URZE);
+  if (urzes.length && densidadeSub > 0 && Number.isFinite(mapa.semente) && (MONTANHA.ligada || URZE.fora)) {
+    for (let lz = margem; lz < mapa.altura - margem; lz++) for (let lx = margem; lx < mapa.largura - margem; lx++) {
+      const bioma = mapa.biomas?.[lz]?.[lx], wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
+      if (!bioma || mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
+      const u = urzeDaCelula(wx, wz, bioma, mapa.semente);
+      if (!u || dentroDePoi(vegetacao.pois, u.x, u.z) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
+      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3))) continue;
+      const malha = urzes[u.variante % urzes.length];
+      itens.push({
+        tipo: 'urze', malha, x: u.x, y: (opcoes.alturaChao ? opcoes.alturaChao(u.x, u.z) : (mapa.alturas![lz][lx]) * ALTURA_NIVEL) - 0.03, z: u.z,
+        giro: u.giro, escala: [u.escala, u.escala * u.alto, u.escala], cor: 0.82 + 0.18 * hash2(wx, wz, SAL_SUB_COR), sombra: false,
+      });
+      usadas.add(malha);
+      contagens.urze++;
+      subBosque++;
     }
   }
 
@@ -1191,7 +1228,8 @@ export function planejarFlora(
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       if (p.barra && celulasDeArvore.has(`${cx},${cz}`)) continue;
       if (dentroDePoi(vegetacao.pois, p.x, p.z) || (crs.length && fundoDeCratera(crs, p.x, p.z))) continue;
-      if (aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
+      const daAgua = p.zona === 'margem' || p.zona === 'agua';
+      if (!daAgua && aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
       const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]);
       if (!lista.length) continue;
       const malha = varianteNoBloco(lista, cx, cz, 1);
@@ -1199,7 +1237,7 @@ export function planejarFlora(
         tipo: 'rocha', malha, x: p.x, y: chaoP(p.x, p.z) - p.afunda, z: p.z, giro: p.giro,
         escala: [p.escala, p.escala * p.alto, p.escala],
         cor: 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
-        sombra: p.forma !== 'cascalho',
+        sombra: p.forma !== 'cascalho' && p.escala > 0.15,
         ...(p.inclina ? { inclina: p.inclina } : {}),
         ...(p.barra ? {} : { solta: true }),
       });
@@ -1218,6 +1256,11 @@ export function planejarFlora(
     const samambaias = malhasSub.get('samambaia') ?? [];
     for (const d of decorDaMargemDoRelevo(x0, z0, x1, z1, mapa.semente)) {
       if (crs.length && fundoDeCratera(crs, d.x, d.z)) continue;
+      // MA3: na margem de pedra da montanha as pedras são as dela; aqui fica só o anel do olho d'água.
+      if (d.tipo === 'rocha' && MONTANHA.ligada && opcoes.alturaChao) {
+        const { margem: beira } = coberturaDaMontanha(d.x, d.z, mapa.semente, opcoes.alturaChao);
+        if (beira && beira.comum < 0.5 && margemVivaDoRelevo(d.x, d.z, mapa.semente).nascente <= 0) continue;
+      }
       const lista = d.tipo === 'rocha' ? rochas : d.tipo === 'planta' ? plantas : d.tipo === 'raiz' ? raizes : samambaias;
       if (!lista.length) continue;
       const qx = Math.floor(d.x * 16), qz = Math.floor(d.z * 16);

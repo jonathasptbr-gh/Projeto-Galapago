@@ -2,13 +2,17 @@
  * Estrutura clonável/transferível. Separada de ChunkMapa (o kernel da regra
  * não paga nada por ela).
  */
-import { criarCampoNiveis, indiceNivel, normalDoVertice, type CampoNiveis } from '../niveis';
+import { alturaEm, criarCampoNiveis, indiceNivel, normalDoVertice, type CampoNiveis } from '../niveis';
 import { TAMANHO_CHUNK, SEMENTE_MUNDO, materiaisDoBioma } from './campo';
 import { pesosHabitat } from './habitat';
+import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
+import { MONTANHA, RAIO_MACICO, primeiraMontanha } from './montanha';
+import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
 import { alturaProcedural, pesosEmBytes, RESOLUCAO_RELEVO, VERSAO_RELEVO } from './relevo';
 import { gerarRegiao, type MemoChunks } from './regiao';
+import { smoothstep } from './ruido';
 import type { MapaGerado } from './janela';
-import { aplicarEdicoes, crateras, terraDeCratera, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
+import { aplicarEdicoes, contribuicao, crateras, terraDeCratera, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 export interface ChunkRelevo {
   cx: number;
@@ -16,7 +20,7 @@ export interface ChunkRelevo {
   semente: number;
   versao: number;
   campo: CampoNiveis;
-  pesos: Uint8Array; // RGBA intercalado, 33×33; soma de cada vértice = 255
+  pesos: Uint8Array; // RGBA intercalado, 33×33; soma de cada vértice = 255 (na montanha, `SOMA_NA_MONTANHA`)
   normais: Float32Array; // xyz intercalado, mesmos vértices; halo evita emenda de luz
 }
 
@@ -116,6 +120,59 @@ function pesosJogo(regiao: MapaGerado, r: number, lado: number): Uint8Array {
   return out;
 }
 
+/**
+ * B14: altura do chão do chunk em coordenada de mundo, também fora do campo
+ * (o halo da margem e a inclinação da beira na divisa). Fora do campo, o
+ * procedural MAIS os selos do campo (cratera/aterro), somados na mesma ordem
+ * e em Float32 como `aplicarEdicoes`: o vizinho, que tem o ponto no próprio
+ * campo, lê o mesmo valor. Sem selo é o `alturaChao` de sempre.
+ */
+export function chaoDoChunk(c: Pick<ChunkRelevo, 'campo' | 'semente'>): (x: number, z: number) => number {
+  const selos = (c.campo as CampoEditavel).selos ?? [];
+  if (!selos.length) return (x, z) => alturaChao(c.campo, x, z, c.semente);
+  return (x, z) => {
+    if (dentroDoCampo(c.campo, x, z)) return alturaEm(c.campo, x, z);
+    let h = Math.fround(alturaJogoEm(x, z, c.semente));
+    for (const e of selos) {
+      const d = contribuicao(e, x, z);
+      if (d !== 0) h = Math.fround(h + d);
+    }
+    return h;
+  };
+}
+
+/** MA3: a soma dos quatro bytes do vértice que é todo da montanha; fora dela a soma é 255. O shader lê por ela quanto o ponto é de montanha (`terreno_relevo_view`). */
+export const SOMA_NA_MONTANHA = 128;
+
+/** Grama da cobertura em que o chão por baixo dos fios começa a ser verde e em que é todo. */
+const VERDE_NO_CHAO: readonly [number, number] = [0.6, 1];
+
+/**
+ * MA3: na montanha a cor do chão sai da cobertura em cada vértice (0,5 u), não
+ * da célula: grama no plano de mata ou campo que a célula já tinha, terra no
+ * de terra, pedra solta e rocha no de rocha. Sem degrau de célula na divisa.
+ */
+function pesosDaMontanha(pesos: Uint8Array, campo: CampoNiveis, semente: number): void {
+  const [ox, oz] = campo.origem, n = campo.largura * campo.resolucao, m = primeiraMontanha(semente);
+  if (Math.hypot(Math.max(ox - m.x, 0, m.x - ox - campo.largura), Math.max(oz - m.z, 0, m.z - oz - campo.altura)) >= RAIO_MACICO) return;
+  const chao = chaoDoChunk({ campo, semente });
+  const c = coberturaVazia(), p = [0, 0, 0, 0];
+  for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
+    coberturaDaMontanha(ox + ix / campo.resolucao, oz + iz / campo.resolucao, semente, chao, c);
+    if (c.peso <= 0) continue;
+    const k = (iz * (n + 1) + ix) * 4, verde = pesos[k + 2] + pesos[k + 3];
+    const mata = verde > 0 ? pesos[k + 2] / verde : 0;
+    // A terra que a célula já tinha é o leito e a beira: fica, menos onde a margem é de pedra e cascalho.
+    const lavada = c.margem ? c.margem.zona * (1 - c.margem.comum) : 0, beira = (pesos[k] / 255) * (1 - lavada), resto = 1 - beira;
+    // Na orla o verde é dos fios: por baixo deles já é a terra ou a pedra do lado.
+    const chaoVerde = smoothstep(VERDE_NO_CHAO[0], VERDE_NO_CHAO[1], c.grama), nu = (1 - chaoVerde) / Math.max(1e-3, 1 - c.grama);
+    const novo = [beira + resto * c.terra * nu, resto * (c.pedra + c.rocha) * nu, resto * chaoVerde * mata, resto * chaoVerde * (1 - mata)];
+    for (let q = 0; q < 4; q++) p[q] = (pesos[k + q] / 255) * (1 - c.peso) + novo[q] * c.peso;
+    const escala = 1 - (1 - SOMA_NA_MONTANHA / 255) * c.peso;
+    pesosEmBytes(p).forEach((b, q) => { pesos[k + q] = Math.round(b * escala); });
+  }
+}
+
 /** Relevo do chunk no perfil do jogo: alturas com halo, pesos do chão e normais. */
 export function gerarChunkRelevo(
   cx: number,
@@ -154,6 +211,7 @@ export function gerarChunkRelevo(
     pesos = opcoes.pesos;
   } else {
     pesos = pesosJogo(opcoes.regiao ?? regiaoDosPesos(cx, cz, semente, opcoes.memo), r, lado);
+    if (MONTANHA.ligada) pesosDaMontanha(pesos, campo, semente);
     // Fundo de cratera: terra revolvida, sem a cor do bioma.
     const crs = fonte ? (fonte as CampoEditavel).crateras ?? [] : crateras(opcoes.edicoes ?? []);
     if (crs.length) {
@@ -162,8 +220,10 @@ export function gerarChunkRelevo(
         const t = terraDeCratera(crs, ox + ix / r, oz + iz / r);
         if (t <= 0) continue;
         const k = (iz * lado + ix) * 4;
-        for (let c = 0; c < 4; c++) p[c] = (pesos[k + c] / 255) * (1 - t) + (c === 0 ? t : 0);
-        pesos.set(pesosEmBytes(p), k);
+        // A soma do vértice (`SOMA_NA_MONTANHA`) diz quanto ele é montanha: a cratera não a muda.
+        const soma = pesos[k] + pesos[k + 1] + pesos[k + 2] + pesos[k + 3];
+        for (let c = 0; c < 4; c++) p[c] = (pesos[k + c] / soma) * (1 - t) + (c === 0 ? t : 0);
+        pesosEmBytes(p).forEach((b, c) => { pesos[k + c] = Math.round((b * soma) / 255); });
       }
     }
   }

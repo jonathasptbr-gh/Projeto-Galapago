@@ -166,9 +166,12 @@ export function ruidoBordaU(x: number, z: number, semente: number = SEMENTE_MUND
   );
 }
 
+/** Altitude (com o ruído de borda) em que a serra começa e em que ela toma tudo. */
+export const SERRA_DO_CLIMA: readonly [number, number] = [0.48, 0.64];
+
 /** Serra (0..1) pela altitude com o ruído de borda (`h + ruidoBordaH`). */
 export function serraDoClima(bordaH: number): number {
-  return smoothstep(0.48, 0.64, bordaH);
+  return smoothstep(SERRA_DO_CLIMA[0], SERRA_DO_CLIMA[1], bordaH);
 }
 
 /** Mata (0..1) pela umidade com o ruído de borda (`u + ruidoBordaU`). */

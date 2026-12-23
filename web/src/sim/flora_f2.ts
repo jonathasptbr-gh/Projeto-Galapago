@@ -26,6 +26,7 @@ import { elevacao, rotuloBioma, umidade } from './mapa/campo';
 import { pesosHabitat } from './mapa/habitat';
 import { chaveDoMundo } from './mapa/montanha';
 import { aguaFixaEm } from './mapa/relevo';
+import { biomaDaMoita } from './mapa/flora_montanha';
 
 /** O material da moita: `perene` é o arbusto que não muda de cor no outono (o azevinho). */
 export type FormaF2 = 'arbusto' | 'perene' | 'baixo' | 'erva';
@@ -91,7 +92,7 @@ export function biomaNoPonto(x: number, z: number, semente: number): string {
   const h = elevacao(x, z, semente);
   if (aguaFixaEm(x + 0.5, z + 0.5, semente)) return 'oceano';
   const u = umidade(x, z, h, semente);
-  return rotuloBioma(pesosHabitat(x, z, h, u, undefined, undefined, semente));
+  return biomaDaMoita(rotuloBioma(pesosHabitat(x, z, h, u, undefined, undefined, semente)), x, z, semente);
 }
 
 const memoBlocos = new Map<string, readonly EspecieF2[]>();

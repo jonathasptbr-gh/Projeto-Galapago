@@ -1,9 +1,12 @@
 /**
  * Os lugares da montanha a que o TELEPORTE › MONTANHA leva: o pé do paredão
  * gigante, a borda dele, o cume, o começo de uma rampa e, na água, a nascente
- * mais alta, o pé da maior cachoeira e o lago mais alto. Puro na semente.
+ * mais alta, o pé da maior cachoeira, o lago mais alto, os três casos da
+ * margem e uma travessia de pedras. Puro na semente.
  */
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
+import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
+import { travessiasDaMontanha } from './travessias_montanha';
 import { RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { pedrasDaMontanha } from './pedras_montanha';
 import { baciasDescritasNaArea } from './hidrografia';
@@ -24,9 +27,11 @@ const ALCANCE = 40;
 const CAMERA_LIVRE = 0.6;
 /** Soma (u) do maciço onde a rampa entra nos paredões. */
 const SOMA_DA_SUBIDA = 14;
+/** Altura (u) do maciço a partir da qual se procura cada caso de margem. */
+const SOMA_DA_MARGEM = 6;
 
 export interface LugarDaMontanha {
-  nome: 'pe' | 'borda' | 'cume' | 'subida' | 'nascente' | 'cachoeira' | 'lago';
+  nome: 'pe' | 'borda' | 'cume' | 'subida' | 'nascente' | 'cachoeira' | 'lago' | 'margemPedra' | 'margemSuave' | 'margemComum' | 'travessia';
   x: number;
   z: number;
   /** Para onde ela e a câmera olham (unitário, no plano). */
@@ -37,8 +42,9 @@ export interface LugarDaMontanha {
 interface PontoDagua { x: number; z: number; olho: readonly [number, number]; nota: number }
 
 /** A nascente mais alta, a maior queda e o lago mais alto dos rios da montanha; o que não existir fica de fora. */
-function aguasDaMontanha(semente: number): Partial<Record<'nascente' | 'cachoeira' | 'lago', PontoDagua>> {
-  const m = primeiraMontanha(semente), R = RAIO_MACICO, out: ReturnType<typeof aguasDaMontanha> = {};
+function aguasDaMontanha(semente: number): Partial<Record<'nascente' | 'cachoeira' | 'lago' | 'margemPedra' | 'margemSuave' | 'margemComum' | 'travessia', PontoDagua>> {
+  const m = primeiraMontanha(semente), R = RAIO_MACICO, c = coberturaVazia(), out: ReturnType<typeof aguasDaMontanha> = {};
+  const chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
   const melhor = (nome: keyof typeof out, p: PontoDagua): void => { if (p.nota > (out[nome]?.nota ?? 0)) out[nome] = p; };
   for (const b of baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente, baseJogo)) for (const r of b.rios) {
     if (!r.lago) continue;
@@ -50,6 +56,25 @@ function aguasDaMontanha(semente: number): Partial<Record<'nascente' | 'cachoeir
       if (cai > 0) melhor('cachoeira', { x: em(i + 2)[0], z: em(i + 2)[1], olho: em(i), nota: cai });
       if (r.lago[i] === 1) melhor('lago', { x: em(i)[0], z: em(i)[1], olho: em(i), nota: r.niveis[i] });
     }
+    // Os três casos da margem: o ponto da linha d'água onde cada um é mais cheio.
+    for (let i = 2; i < n - 1; i += 3) {
+      const [x, z] = em(i), dx = em(i + 1)[0] - x, dz = em(i + 1)[1] - z, l = Math.hypot(dx, dz) || 1;
+      if (somaDaMontanha(x, z, semente) < SOMA_DA_MARGEM) continue;
+      for (const e of [1, -1]) {
+        let q = 0;
+        while (q < 12 && aguaFixaEm(x - (dz / l) * e * q, z + (dx / l) * e * q, semente)) q += 0.5;
+        const px = x - (dz / l) * e * (q + 0.6), pz = z + (dx / l) * e * (q + 0.6), g = coberturaDaMontanha(px, pz, semente, chao, c).margem;
+        if (!g || g.zona < 0.5) continue;
+        const p = { x: px, z: pz, olho: [x, z] as const };
+        melhor('margemPedra', { ...p, nota: g.pedra + 0.3 * g.forca });
+        melhor('margemSuave', { ...p, nota: g.suave });
+        melhor('margemComum', { ...p, nota: g.comum });
+      }
+    }
+  }
+  for (const t of travessiasDaMontanha(semente)) {
+    const [[ax, az], fim] = t.margens;
+    melhor('travessia', { x: ax, z: az, olho: fim, nota: t.pedras.length });
   }
   return out;
 }

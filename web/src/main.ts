@@ -38,7 +38,8 @@ import {
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
-import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
+import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { LIMIAR_AFUNDADO } from './sim/agua_rastro';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';
@@ -66,6 +67,7 @@ import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
+import { URZE } from './sim/urze';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
@@ -2848,7 +2850,8 @@ document.getElementById('testePocaGramado')?.addEventListener('click', (ev) => {
 });
 // M0/B54/MA1 (TELEPORTE › LUGARES): o pé do paredão gigante, a borda dele, o cume e a rampa de subida, um por toque.
 const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME',
-  nascente: 'NA NASCENTE MAIS ALTA', cachoeira: 'NO PÉ DA MAIOR CACHOEIRA', lago: 'NO LAGO MAIS ALTO' } as const;
+  nascente: 'NA NASCENTE MAIS ALTA', cachoeira: 'NO PÉ DA MAIOR CACHOEIRA', lago: 'NO LAGO MAIS ALTO',
+  margemPedra: 'MARGEM DE PEDRA', margemSuave: 'ENTRADA SUAVE DE SEIXO', margemComum: 'MARGEM COMUM NO PLATÔ', travessia: 'TRAVESSIA DE PEDRAS' } as const;
 let paradaMontanha = 0;
 document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
@@ -3380,7 +3383,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // M0: o Worker gera o mesmo chão da thread principal.
-  w.postMessage({ montanhaLigada: MONTANHA.ligada });
+  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora });
   // R37: e as mesmas árvores caídas (a grama abre a cova delas).
   w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
   return w;

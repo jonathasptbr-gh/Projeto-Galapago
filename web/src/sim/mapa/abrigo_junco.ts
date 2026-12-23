@@ -19,7 +19,8 @@ import { CHAO_MATA } from '../chao_mata';
 import { chaveInteira } from '../vec';
 import { chaveDoMundo } from './montanha';
 import { CHEIA_MAX } from '../chuva_agua';
-import { aguaComBordaEm, alturaProcedural, juncosDaBeiraDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
+import { juncosDaBeiraDoRelevo, plantasDaBeiraDoRelevo } from './plantas_beira';
+import { aguaComBordaEm, alturaProcedural } from './relevo';
 
 export const FAIXA_JUNCO = {
   /** Passo da grade da faixa (u); múltiplo de 0,5 para cair na memória de `aguaEm`. */
