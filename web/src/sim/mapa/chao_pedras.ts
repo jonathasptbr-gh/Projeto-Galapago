@@ -1,0 +1,258 @@
+/**
+ * CHÃO DE PEDRAS (MA3b): onde não há gramado, o chão da montanha é coberto por
+ * pedra solta, do modo como a grama cobre o campo — cartões de pedra miúda e,
+ * entre eles, pedras maiores de malha. Puro: cada célula de mundo sorteia as
+ * suas pedras, então a mesma célula dá as mesmas pedras em qualquer chunk ou
+ * janela. Só desenho: nenhuma barra a criatura nem muda o chão.
+ *
+ * O lote de um chunk viaja dentro do lote da grama (`LoteGrama.pedras`): nasce
+ * no Worker com ela e é refeito com ela quando o chão muda.
+ */
+import type { CampoNiveis } from '../niveis';
+import { alturaChao } from './altura_jogo';
+import { TAMANHO_CHUNK } from './campo';
+import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
+import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
+import { hash2, ruidoValor, smoothstep } from './ruido';
+
+/** O desenho das pedras, para comparar em ⚙: o lote é gerado de qualquer forma e a vista o esconde. */
+export const CHAO_PEDRAS = { ligado: true };
+
+/** As linhas do atlas de cartões (`sim/pedra_cartao`), na ordem. */
+export const CARTAO_PEDRA = { miudo: 0, cascalho: 1, lasca: 2, avulsa: 3 } as const;
+export type TipoCartaoPedra = keyof typeof CARTAO_PEDRA;
+/** Desenhos por linha do atlas. */
+export const VARIANTES_CARTAO_PEDRA = 8;
+/** Trechos do chunk na camada de cartões (faixas de 8 u em x): a câmera descarta os que estão fora da tela. */
+export const TRECHOS_PEDRAS = 2;
+export const LADO_TRECHO = TAMANHO_CHUNK / TRECHOS_PEDRAS;
+
+/** As pedras de um chunk. */
+export interface LotePedras {
+  /** Matriz 4×4 por cartão, deitada na encosta: a vista vira o cartão para a câmera e usa o plano do chão na profundidade. */
+  matrizesCartoes: Float32Array;
+  /** Por cartão: o desenho (linha × variantes + coluna; + 0,5 espelha), o tom 0..1 e quanto puxa para a terra 0..1. */
+  tonsCartoes: Float32Array;
+  /** Onde começa cada trecho (`TRECHOS_PEDRAS` + 1). */
+  cortesCartoes: Uint32Array;
+  /** Matriz 4×4 por pedra de malha: a mesma malha em 24 posições, com a altura dela na normal da encosta. */
+  matrizesPedras: Float32Array;
+  tonsPedras: Float32Array;
+  /** Menor e maior altura do chão onde há pedra, por trecho. */
+  alturas: Float32Array;
+}
+
+/** Candidatos a cartão por célula de 1 u. */
+const CARTOES_POR_CELULA = 16;
+/** Largura (u) do cartão, do menor ao maior. */
+const LARGURA_CARTAO: readonly [number, number] = [0.32, 0.66];
+/** Tangente da encosta em que a pedra solta começa a rarear (45°) e em que só sobra a que ficou presa (54°). */
+const ESCORRE: readonly [number, number] = [1, 1.38];
+/** Fração dos cartões que fica presa na rocha viva. */
+const PRESA = 0.12;
+/** Tangente da encosta em que o cascalho dá lugar à lasca (~15° a ~27°). */
+const LASCA: readonly [number, number] = [0.27, 0.5];
+/** Tangente que já é parede (a de `pedras_montanha`) e até onde (u) o pé dela junta pedra. */
+const PAREDE = 1.1;
+const PE = 4;
+/** Margem (u) do chão lido em volta do chunk. */
+const MARGEM = 5;
+/** Soma (u) do maciço em que a pedra solta começa. */
+const SOMA_MINIMA = 1.5;
+/** Pedras de malha por célula: no patamar, na encosta e a mais no pé do paredão. */
+const PEDRAS = { patamar: 0.3, encosta: 0.62, pe: 1.1 } as const;
+/** Meia largura (u) da pedra de malha. */
+const RAIO_PEDRA: readonly [number, number] = [0.09, 0.3];
+
+const S_CARTAO = 61057;
+const S_MEDIA = 61129;
+const S_BORDA = 61211;
+
+/** Valor num ponto de uma grade de cantos inteiros. */
+type Grade = (g: Float32Array, x: number, z: number) => number;
+
+/**
+ * As pedras do chunk `(cx, cz)`; `null` onde não há nenhuma. `pedra(x, z)` diz
+ * se a célula de mundo é chão sem gramado; o contorno dela é desmanchado aqui.
+ */
+export function pedrasDoChunk(
+  cx: number, cz: number, semente: number, campo: CampoNiveis | null | undefined,
+  pedra: (x: number, z: number) => boolean, crateras: readonly EdicaoRelevo[] = [],
+): LotePedras | null {
+  if (!MONTANHA.ligada) return null;
+  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
+  const m = primeiraMontanha(semente);
+  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return null;
+
+  // O contorno do chão sem gramado, borrado em 5×5 células nos cantos: 0 no gramado, 1 na pedra.
+  const n = TAMANHO_CHUNK + 1;
+  const solo = new Float32Array(n * n);
+  let algum = false;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let soma = 0;
+    for (let b = -2; b < 2; b++) for (let a = -2; a < 2; a++) if (pedra(x0 + i + a, z0 + j + b)) soma++;
+    solo[j * n + i] = soma / 16;
+    if (soma) algum = true;
+  }
+  if (!algum) return null;
+
+  // O chão nos cantos, com margem para achar a parede; dentro do chunk, a encosta em cada canto.
+  const lado = TAMANHO_CHUNK + 2 * MARGEM + 1;
+  const chao = new Float32Array(lado * lado);
+  for (let j = 0; j < lado; j++) for (let i = 0; i < lado; i++) chao[j * lado + i] = alturaChao(campo, x0 - MARGEM + i, z0 - MARGEM + j, semente);
+  const em = (i: number, j: number): number => chao[(j + MARGEM) * lado + i + MARGEM];
+  const encosta = new Float32Array(n * n), pe = new Float32Array(n * n), rampa = new Float32Array(n * n), seco = new Float32Array(n * n).fill(9);
+  const temAgua = aguaPodeTocarArea(x0, z0, TAMANHO_CHUNK + 1, TAMANHO_CHUNK + 1, semente);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i;
+    if (solo[k] <= 0) continue;
+    encosta[k] = Math.hypot(em(i + 1, j) - em(i - 1, j), em(i, j + 1) - em(i, j - 1)) / 2;
+    pe[k] = pertoDaParede(em, i, j);
+    rampa[k] = rampaDoRelevo(x0 + i, z0 + j, semente);
+    if (temAgua) seco[k] = -aguaComBordaEm(x0 + i, z0 + j, semente).borda;
+    if (somaDaMontanha(x0 + i, z0 + j, semente) < SOMA_MINIMA) solo[k] = 0;
+  }
+  const ler: Grade = (g, x, z) => {
+    const u = x - x0, v = z - z0, i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), fx = u - i, fz = v - j, k = j * n + i;
+    return (g[k] * (1 - fx) + g[k + 1] * fx) * (1 - fz) + (g[k + n] * (1 - fx) + g[k + n + 1] * fx) * fz;
+  };
+
+  const e = 0.25;
+  const gradiente = (x: number, z: number): [number, number] => [
+    (alturaChao(campo, x + e, z, semente) - alturaChao(campo, x - e, z, semente)) / (2 * e),
+    (alturaChao(campo, x, z + e, semente) - alturaChao(campo, x, z - e, semente)) / (2 * e),
+  ];
+
+  const cartoes: number[] = [], tons: number[] = [], cortes = new Uint32Array(TRECHOS_PEDRAS + 1);
+  const pedras: number[] = [], tonsPedras: number[] = [];
+  const alturas = new Float32Array(TRECHOS_PEDRAS * 2);
+  for (let t = 0; t < TRECHOS_PEDRAS; t++) {
+    const tx = x0 + t * LADO_TRECHO;
+    let baixo = Infinity, alto = -Infinity;
+    const anotar = (y: number): void => { baixo = Math.min(baixo, y); alto = Math.max(alto, y); };
+    for (let z = z0; z < z1; z++) for (let x = tx; x < tx + LADO_TRECHO; x++) {
+      const k = (z - z0) * n + x - x0;
+      if (solo[k] + solo[k + 1] + solo[k + n] + solo[k + n + 1] <= 0) continue;
+      for (let q = 0; q < CARTOES_POR_CELULA; q++) {
+        const h = (s: number): number => hash2(x, z, S_CARTAO + q * 17 + s);
+        // Uma grade de 4×4 vagas tremida: as pedras não se amontoam nem deixam buraco grande.
+        const vaga = (q * 5) % 16;
+        const px = x + ((vaga % 4) - 0.25 + 1.5 * h(1)) / 4, pz = z + (Math.floor(vaga / 4) - 0.25 + 1.5 * h(2)) / 4;
+        const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
+        if (h(3) >= c.chance) continue;
+        if (crateras.length && fundoDeCratera(crateras, px, pz)) continue;
+        const aoPe = ler(pe, px, pz), trilho = ler(rampa, px, pz);
+        const largura = (LARGURA_CARTAO[0] + (LARGURA_CARTAO[1] - LARGURA_CARTAO[0]) * h(4) ** 1.6)
+          * (0.6 + 0.4 * c.borda) * (0.82 + 0.4 * c.mancha) * (1 + 0.3 * aoPe) * (1 - 0.25 * trilho);
+        const tipo = tipoDoCartao(h(5), smoothstep(LASCA[0], LASCA[1], ler(encosta, px, pz)) * (1 - 0.7 * trilho), aoPe);
+        const y = alturaChao(campo, px, pz, semente);
+        const [gx, gz] = gradiente(px, pz);
+        deitar(cartoes, px, y, pz, 0, largura, largura, largura, gx, gz);
+        tons.push(CARTAO_PEDRA[tipo] * VARIANTES_CARTAO_PEDRA + Math.floor(h(6) * VARIANTES_CARTAO_PEDRA) + (h(7) < 0.5 ? 0.5 : 0), h(8), 1 - c.borda * (0.55 + 0.45 * h(9)));
+        anotar(y);
+      }
+      porPedras(x, z, (px, pz) => {
+        const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
+        return { ...c, g: ler(encosta, px, pz), pe: ler(pe, px, pz), rampa: ler(rampa, px, pz) };
+      }, (lasca, raio, px, pz, h) => {
+        if (crateras.length && fundoDeCratera(crateras, px, pz)) return;
+        const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz);
+        const alto = lasca ? 0.25 + 0.2 * h(5) : 0.6 + 0.4 * h(5);
+        deitar(pedras, px, y + raio * alto * 0.35, pz, h(10) * Math.PI * 2, raio * (lasca ? 1.3 : 1), raio * alto, raio * (0.65 + 0.35 * h(6)), gx, gz);
+        trocarEixos(pedras, Math.floor(h(11) * 24));
+        tonsPedras.push(h(7), h(8), 0.25 * h(9));
+        anotar(y);
+      });
+    }
+    cortes[t + 1] = tons.length / 3;
+    alturas[t * 2] = baixo;
+    alturas[t * 2 + 1] = alto;
+  }
+  if (!cartoes.length && !pedras.length) return null;
+  return {
+    matrizesCartoes: Float32Array.from(cartoes), tonsCartoes: Float32Array.from(tons), cortesCartoes: cortes,
+    matrizesPedras: Float32Array.from(pedras), tonsPedras: Float32Array.from(tonsPedras), alturas,
+  };
+}
+
+/** Quanto (0..1) o canto está ao pé de uma parede: 1 encostado nela, 0 a `PE` u ou sem parede acima. */
+function pertoDaParede(em: (i: number, j: number) => number, i: number, j: number): number {
+  let perto = 0;
+  for (const [a, b] of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const) {
+    const passo = Math.hypot(a, b);
+    for (let d = 1; d * passo <= PE; d++) {
+      if ((em(i + a * d, j + b * d) - em(i + a * (d - 1), j + b * (d - 1))) / passo > PAREDE) {
+        perto = Math.max(perto, 1 - ((d - 1) * passo) / PE);
+        break;
+      }
+    }
+  }
+  return perto;
+}
+
+/** O que cobre o ponto: a chance de cada cartão, quanto dele é pedra e não gramado (0..1) e a mancha (0..1: rala a farta). */
+function cobertura(x: number, z: number, solo: number, encosta: number, seco: number): { chance: number; borda: number; mancha: number } {
+  if (solo <= 0) return { chance: 0, borda: 0, mancha: 0 };
+  const treme = ruidoValor(x / 1.3, z / 1.3, S_BORDA) - 0.5;
+  const borda = smoothstep(0.25, 0.8, solo + treme * 0.7);
+  const mancha = smoothstep(0.25, 0.75, 0.65 * ruidoValor(x / 5.5, z / 5.5, S_BORDA + 1) + 0.35 * ruidoValor(x / 1.7, z / 1.7, S_BORDA + 2));
+  const solta = Math.max(PRESA, 1 - smoothstep(ESCORRE[0], ESCORRE[1], encosta + treme * 0.4));
+  return { chance: borda * solta * (0.55 + 0.45 * mancha) * smoothstep(0.1, 0.7, seco + treme * 0.5), borda, mancha };
+}
+
+function tipoDoCartao(sorte: number, inclinado: number, pe: number): TipoCartaoPedra {
+  if (sorte < 0.12 + 0.12 * pe) return 'avulsa';
+  const resto = (sorte - 0.12) / 0.88;
+  if (resto < 0.7 * inclinado) return 'lasca';
+  return resto < 0.7 * inclinado + (1 - 0.7 * inclinado) * (0.45 - 0.25 * pe) ? 'miudo' : 'cascalho';
+}
+
+/** As pedras de malha da célula: poucas no patamar, mais na encosta, muitas e maiores ao pé do paredão, quase nenhuma na trilha. */
+function porPedras(
+  x: number, z: number,
+  zona: (px: number, pz: number) => { borda: number; chance: number; mancha: number; g: number; pe: number; rampa: number },
+  por: (lasca: boolean, raio: number, px: number, pz: number, h: (s: number) => number) => void,
+): void {
+  for (let q = 0; q < 2; q++) {
+    const h = (s: number): number => hash2(x, z, S_MEDIA + q * 17 + s);
+    const px = x + h(0), pz = z + h(1), c = zona(px, pz);
+    if (c.chance <= 0) continue;
+    const inclinado = smoothstep(LASCA[0], LASCA[1], c.g);
+    const conta = (PEDRAS.patamar + (PEDRAS.encosta - PEDRAS.patamar) * inclinado + PEDRAS.pe * c.pe) * (0.5 + c.mancha) * (1 - 0.8 * c.rampa);
+    if (h(2) >= (conta / 2) * Math.min(1, c.chance * 1.4)) continue;
+    const raio = (RAIO_PEDRA[0] + (RAIO_PEDRA[1] - RAIO_PEDRA[0]) * h(3) ** 2.2) * (1 + 0.35 * c.pe) * (0.7 + 0.3 * c.borda);
+    por(h(4) < 0.2 + 0.6 * inclinado * (1 - c.pe), raio, px, pz, h);
+  }
+}
+
+/** Acrescenta a matriz de uma pedra com o "para cima" dela na normal do chão (gradiente `gx`, `gz`). */
+function deitar(out: number[], x: number, y: number, z: number, giro: number, sx: number, sy: number, sz: number, gx: number, gz: number): void {
+  const l = 1 / Math.sqrt(1 + gx * gx + gz * gz), ny = l, nx = -gx * l, nz = -gz * l;
+  // O eixo x girado no plano e posto rente ao chão; o z fecha a base.
+  const c = Math.cos(giro), s = Math.sin(giro), d = c * nx + s * nz;
+  let ax = c - nx * d, ay = -ny * d, az = s - nz * d;
+  const la = Math.hypot(ax, ay, az);
+  ax /= la; ay /= la; az /= la;
+  const bx = ay * nz - az * ny, by = az * nx - ax * nz, bz = ax * ny - ay * nx;
+  out.push(ax * sx, ay * sx, az * sx, 0, nx * sy, ny * sy, nz * sy, 0, bx * sz, by * sz, bz * sz, 0, x, y, z, 1);
+}
+
+/**
+ * Na última matriz de `m`, qual eixo da malha aponta para cada lado: uma das 24
+ * rotações do cubo (`qual`). A mesma malha mostra outra face e outro contorno.
+ */
+function trocarEixos(m: number[], qual: number): void {
+  const o = m.length - 16, volta = qual % 3, sinais = Math.floor(qual / 3), sx = sinais & 1 ? -1 : 1, sy = sinais & 2 ? -1 : 1, troca = qual >= 12;
+  const col = [0, 1, 2].map((i) => m.slice(o + i * 4, o + i * 4 + 3));
+  const novo = [0, 1, 2].map((i) => col[(i + volta) % 3]);
+  if (troca) novo.reverse();
+  // O terceiro sinal mantém a mão da base (nenhuma face vira do avesso).
+  const s = [sx, sy, sx * sy * (troca ? -1 : 1)];
+  novo.forEach((c, i) => { for (let k = 0; k < 3; k++) m[o + i * 4 + k] = c[k] * s[i]; });
+}
+
+/** Os buffers que atravessam o Worker sem cópia. */
+export function buffersDasPedras(p: LotePedras): ArrayBuffer[] {
+  return [p.matrizesCartoes, p.tonsCartoes, p.cortesCartoes, p.matrizesPedras, p.tonsPedras, p.alturas].map((a) => a.buffer as ArrayBuffer);
+}
