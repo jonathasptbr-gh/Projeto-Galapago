@@ -305,7 +305,7 @@ Não há botão de comer. Parada um instante (`parado_para_agir`), ela age sozin
 - **Sobe** ao atender uma necessidade baixa e andando junto. **Desce** com trecho baixo (o que mais pesa), comandos demais seguidos e mandar comer o recusado. Com o sono em dia ela vale mais.
 - **Baixa**, ela hesita antes de sair e às vezes larga a rota no meio. Nunca trava.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **FOME A 20 % E SONO A 40 %** mostra o instinto; **AFINIDADE** a força alta ou baixa; **CONTADOR DO QUE COMEU** lista o que ela comeu desde que a página abriu. Teste `e3b_comer_dormir.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **FOME A 20 % E SONO A 40 %** mostra o instinto; **AFINIDADE** a força alta ou baixa. O COPIAR REGISTRO traz o que ela comeu desde que a página abriu. Teste `e3b_comer_dormir.test.ts`.
 
 **Armadilhas:**
 
@@ -343,7 +343,7 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 - **No chão:** fica bom uns dias, depois podre, e some. O podre repõe metade e envenena por pouco tempo; não vira recusa.
 - **Comidos e derrubados** ficam em `RegistroPorLugar`, só na sessão.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **FRUTOS: TODOS MADUROS**, **APODRECER FRUTOS DO CHÃO** e **DESTAQUE DO MADURO** (também `?destaqueMaduro=0|1`). ⚙ › TELEPORTE › **LEVAR A UMA ÁRVORE COM FRUTOS**. Teste `e3c_frutos.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **FRUTOS: TODOS MADUROS** e **APODRECER FRUTOS DO CHÃO**. ⚙ › TELEPORTE › **LEVAR A UMA ÁRVORE COM FRUTOS**. Teste `e3c_frutos.test.ts`.
 
 ## Fases e relatório (E5b)
 
@@ -386,7 +386,7 @@ Recarregar a página continua a mesma vida, com a SOBREVIVÊNCIA ligada. A chave
 - **Desligada:** o jogo abre no lugar do link, às 9 h, e a vida guardada fica intacta. Ligar a opção recarrega nela. Desligar na tela de morte cancela o recomeço: ela segue onde está, e religar dá uma vida nova.
 - **Save de outra versão ou corrompido:** vida nova, aviso `E5c:` no console e chave apagada. Campo estranho num save válido é preso à faixa.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **RECARREGAR E CONFERIR** mostra no topo o que voltou; **APAGAR VIDA SALVA** recomeça. Testes `salvar_vida.test.ts`, `vida_guardada.test.ts` e `dono_do_save.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **APAGAR VIDA SALVA** recomeça. Testes `salvar_vida.test.ts`, `vida_guardada.test.ts` e `dono_do_save.test.ts`.
 
 **Armadilhas:**
 

@@ -52,7 +52,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testeGramaAlta', 'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago', 'testePantano', 'testeVitoriaRegia', 'testePocaGramado', 'testePeMontanha',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
-      'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons', 'testeSolTroca',
+      'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([
@@ -68,7 +68,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testeReflexo', 'testeSemR8B45', 'testeAneisChuva', 'testeCopaT3Compacta',
       'testeCausticaNova', 'testeBaixada', 'testeBeiraCheia', 'testeJuncoCheia', 'testeLagoaNoAr',
       'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas', 'testeOrdemOpacos', 'testeMediump',
-      'testeAtributosCompactos', 'testeCopaCaida', 'testeSubBosque', 'sombraGrade', 'sombraGuardada', 'tetoSombra']) {
+      'testeAtributosCompactos', 'testeCopaCaida', 'testeSubBosque', 'sombraGrade', 'sombraGuardada', 'tetoSombra',
+      'testeSolTroca', 'frutosDestaque', 'contadorComida', 'vidaRecarregar']) {
       expect(html).not.toContain(`id="${id}"`);
     }
   });

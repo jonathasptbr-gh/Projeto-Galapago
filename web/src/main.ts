@@ -15,7 +15,7 @@ import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
-import { UNIFORME_DESTAQUE, arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
+import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
 import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -219,7 +219,7 @@ import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, planoSolNaTroca, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
@@ -989,8 +989,8 @@ function configuracaoDeTeste(): Record<string, unknown> {
     esperar_gpu: sincronizarGpu,
     calib: !!painelCalib,
     sub_bosque: CHAO_MATA.fator,
-    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, destaque_maduro: UNIFORME_DESTAQUE.value > 0 },
-    // As escolhas visuais do jogador (HUD, caminho, destaque) que o ensaio deixou no padrão: chave → a dele.
+    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino },
+    // As escolhas visuais do jogador (HUD, caminho) que o ensaio deixou no padrão: chave → a dele.
     escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
     testes: estadoDosTestes(),
   };
@@ -2830,31 +2830,6 @@ document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => 
   }
   porNoPonto(ao.x, ao.z);
   b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(ao.d)} M`;
-});
-// AC13 (teste): o sol baixo de antes do pôr (abaixo de 10°) e ela andando para
-// a borda da janela do lado do sol: a faixa nova entra entre ela e o sol, e a
-// sombra longa das árvores dela aparece aos poucos (SOMBRA DA FAIXA NOVA).
-document.getElementById('testeSolTroca')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!tempo || !corpo || !mundo) return;
-  const e = tempo.estado();
-  const dia = { estacao: e.estacao, diaDaEstacao: e.diaDaEstacao };
-  let hora = e.porDoSol - 0.6;
-  for (let h = e.porDoSol - 3; h < e.porDoSol; h += 0.1) {
-    tempo.pularPara({ ...dia, hora: h });
-    if (tempo.estado().elevacaoSol <= 10) {
-      hora = h;
-      break;
-    }
-  }
-  tempo.pularPara({ ...dia, hora });
-  atualizarHudTempo();
-  const local = { x: corpo.pos.x / PX, z: corpo.pos.y / PX };
-  const plano = planoSolNaTroca(tempo.estado().azimuteSol, local.x, local.z);
-  corpo.cancelarRota();
-  corpo.pos = { x: plano.de.x * PX, y: plano.de.z * PX };
-  moverPara([{ x: plano.para.x * PX, y: plano.para.z * PX }]);
-  b.textContent = `SOL BAIXO NA TROCA DE FAIXA: ${formatarHora(hora)}, ANDANDO PARA ${plano.lado.toUpperCase()}`;
 });
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
   CACADORES_TESTE.motivo = proximoMotivo(CACADORES_TESTE.motivo);
@@ -4798,12 +4773,9 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       semente: gerente.semente, origemX: gerente.origem[0], origemZ: gerente.origem[1],
       ...paraCena(corpo.pos), olharX: corpo.olhar.x, olharZ: corpo.olhar.y,
     } : null,
-    nomeFase: () => String(sobrevivencia.estado().fase),
-    restaurada: vidaGuardada,
     urlNova: () => urlDoRecomeco(location.href),
     soLeitura: SAVE_INTOCADO,
     perdeuPosse: () => donoDoSave.perdeu(),
-    emEspera: () => vidaEmEspera && haVidaGuardada(),
   });
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);

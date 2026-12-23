@@ -3,13 +3,11 @@
  * em `frutos_view.ts`). O `main` chama `bote` quando a rajada sai (VENTO) e
  * `quadro` a cada quadro; aqui moram o fruto do esbarrão, a crista da
  * rajada passando pelas árvores e os botões de teste de ⚙ › SOBREVIVÊNCIA:
- * FRUTOS: TODOS MADUROS (TESTE), APODRECER FRUTOS DO CHÃO (TESTE) e
- * DESTAQUE DO MADURO.
+ * FRUTOS: TODOS MADUROS (TESTE) e APODRECER FRUTOS DO CHÃO (TESTE).
  */
 
-import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import {
-  UNIFORME_DESTAQUE, apodrecerFrutosDoChao, arvoresDeFrutoPerto, balancarArvores, estadoQuedaFrutos, refazerFrutos,
+  apodrecerFrutosDoChao, arvoresDeFrutoPerto, balancarArvores, estadoQuedaFrutos, refazerFrutos,
 } from './frutos_view';
 import { arvoreBatida, arvoresNaRajada, receitaDoBalanco } from './sim/derrubar';
 import { E3C, FRUTOS_TESTE } from './sim/frutos';
@@ -23,7 +21,7 @@ export interface QuedaDeFrutos {
   /** Um quadro: a base da árvore em que ela esbarrou agora (m, cena), ou `null`. */
   quadro(dt: number, batida: Ponto | null): void;
   /** Medição (registro). */
-  estado(): { balancos: number; caidos: number; ultimo: string; rajada: boolean; maduros: boolean; destaque: boolean };
+  estado(): { balancos: number; caidos: number; ultimo: string; rajada: boolean; maduros: boolean };
 }
 
 export function criarQuedaDeFrutos(o: {
@@ -57,30 +55,19 @@ export function criarQuedaDeFrutos(o: {
       balancarArvores([a], fracao, 'corrida');
     },
     estado() {
-      return { ...estadoQuedaFrutos, rajada: rajada !== null, maduros: FRUTOS_TESTE.maduros, destaque: UNIFORME_DESTAQUE.value > 0 };
+      return { ...estadoQuedaFrutos, rajada: rajada !== null, maduros: FRUTOS_TESTE.maduros };
     },
   };
 }
-
-const CHAVE_DESTAQUE = 'galapago-teste-destaque-maduro';
 
 /** Liga os botões de teste dos frutos (⚙ › SOBREVIVÊNCIA). */
 export function ligarBotoesFrutos(fracao: () => number | null): void {
   const maduros = document.getElementById('frutosMaduros');
   const podres = document.getElementById('frutosApodrecer');
-  const destaque = document.getElementById('frutosDestaque');
-  const salvo = lerEscolhaDoJogador(CHAVE_DESTAQUE);
-  const daUrl = new URLSearchParams(location.search).get('destaqueMaduro');
-  const v = daUrl ?? salvo;
-  if (v === '0' || v === '1') UNIFORME_DESTAQUE.value = Number(v);
   const pintar = (): void => {
     if (maduros) {
       maduros.textContent = `FRUTOS: ${FRUTOS_TESTE.maduros ? 'TODOS MADUROS' : 'CALENDÁRIO'} (TESTE)`;
       maduros.classList.toggle('on', FRUTOS_TESTE.maduros);
-    }
-    if (destaque) {
-      destaque.textContent = `DESTAQUE DO MADURO: ${UNIFORME_DESTAQUE.value > 0 ? 'ON' : 'OFF'}`;
-      destaque.classList.toggle('on', UNIFORME_DESTAQUE.value > 0);
     }
   };
   maduros?.addEventListener('click', () => {
@@ -94,11 +81,6 @@ export function ligarBotoesFrutos(fracao: () => number | null): void {
     if (f === null) return;
     const n = apodrecerFrutosDoChao(f);
     podres.textContent = `APODRECER FRUTOS DO CHÃO (TESTE): ${n}`;
-  });
-  destaque?.addEventListener('click', () => {
-    UNIFORME_DESTAQUE.value = UNIFORME_DESTAQUE.value > 0 ? 0 : 1;
-    gravarPreferencia(CHAVE_DESTAQUE, String(UNIFORME_DESTAQUE.value));
-    pintar();
   });
   pintar();
 }

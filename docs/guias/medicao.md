@@ -92,7 +92,7 @@ Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox
 - Procura na janela montada. Sem o lugar nela, `ProcuraLugar` leva o animal ao próximo ponto em que a regra do mapa diz que pode haver um, espera a janela chegar e tenta de novo, até 8 vezes; o rótulo diz PROCURANDO.
 - Se não acha, ele volta e o botão avisa. Outro botão do TELEPORTE, um traço do jogador ou a morte encerram a busca.
 - **MONTANHA** alterna o pé do paredão gigante, a borda, o cume, a rampa, a nascente, a cachoeira, o lago, os três casos de margem e uma travessia de pedras.
-- **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência, sol baixo na troca de faixa.
+- **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
 - Lugar novo usa regra (o mais perto que cumpre), não coordenada: o que o nome promete aparece na tela no giro de agora e no zoom de partida (`aVista`; mata e lago voltam a ele), ela fica no seco e fora de pedra e tronco (`chaoLivre`). Sem lugar assim, chama `procuraLugar.alem`, nunca só avisa.
 
 ## Censo de visibilidade

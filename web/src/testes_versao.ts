@@ -1,7 +1,5 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
-import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
-import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { MONTANHA } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
@@ -11,7 +9,6 @@ import { TREMOR } from './controls';
 import { FURO_COPAS } from './oclusao_view';
 import { SOM_AMBIENTE } from './sim/som_ambiente';
 import { AR_VENTO } from './sim/ar_vento';
-import { clamp } from './sim/rng';
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -34,7 +31,7 @@ import { clamp } from './sim/rng';
  * CONTATO (R14c: fica só nos cogumelos, no A).
  *
  * RT2 (operador, 2026-12-23): saíram os que já tinham virado padrão, de
- * desempenho e de sombra (`CHAVES_APOSENTADAS`).
+ * desempenho, de sombra e o destaque do maduro (`CHAVES_APOSENTADAS`).
  */
 
 /**
@@ -45,7 +42,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-nitidez', 'galapago-teste-fxaa-alta', 'galapago-teste-lamina-minima', 'galapago-teste-cartao-ajustado',
   'galapago-teste-cartao-ajustado-copas', 'galapago-teste-cartao-ajustado-copas-ac7c', 'galapago-teste-ordem-opacos', 'galapago-teste-mediump',
   'galapago-teste-atributos-compactos', 'galapago-teste-copa-caida', 'galapago-teste-sub-bosque',
-  'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra',
+  'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra', 'galapago-teste-destaque-maduro',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -83,7 +80,6 @@ export interface TesteLigaDesliga {
 
 /** Os liga/desliga vigentes. */
 export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
-  {
   {
     // R36 e R37: a caída recente com touceira de grama, cova e o tronco com galhos da espécie, contra a de antes.
     botao: 'testeArvoreCaida', nome: 'ÁRVORE CAÍDA', param: 'arvoreCaida', chave: 'galapago-teste-arvore-caida-r37', sim: 'NOVA', nao: 'ANTIGA',
@@ -274,37 +270,4 @@ export function ligarBotoesTestes(aoTrocar: () => void): void {
     });
     pintar();
   }
-}
-
-/**
- * AC13 (momento SOL BAIXO NA TROCA DE FAIXA): de onde ela sai e aonde vai, em
- * células locais da janela, para cruzar a borda do lado do sol (o eixo que
- * mais pesa no azimute) — a faixa que entra fica entre ela e o sol, e as
- * árvores dela fazem a sombra longa na direção da tela. Sai a
- * `MARGEM_JANELA + 14` células daquela borda e anda até `MARGEM_JANELA − 4`
- * (a troca acontece ao cruzar a margem); no outro eixo fica onde está, longe
- * das bordas.
- */
-export function planoSolNaTroca(
-  azimuteGraus: number,
-  localX: number,
-  localZ: number,
-): { de: { x: number; z: number }; para: { x: number; z: number }; lado: 'leste' | 'oeste' | 'norte' | 'sul' } {
-  const az = (azimuteGraus * Math.PI) / 180;
-  // `direcaoDoLuminar`: x = sen(az), z = −cos(az) (para o sol).
-  const sx = Math.sin(az);
-  const sz = -Math.cos(az);
-  const meio = (v: number, lado: number): number => clamp(v, MARGEM_JANELA + 8, lado - MARGEM_JANELA - 8);
-  const longe = MARGEM_JANELA + 14;
-  const perto = MARGEM_JANELA - 4;
-  if (Math.abs(sx) >= Math.abs(sz)) {
-    const z = meio(localZ, ALTURA_JANELA);
-    return sx > 0
-      ? { de: { x: LARGURA_JANELA - longe, z }, para: { x: LARGURA_JANELA - perto, z }, lado: 'leste' }
-      : { de: { x: longe, z }, para: { x: perto, z }, lado: 'oeste' };
-  }
-  const x = meio(localX, LARGURA_JANELA);
-  return sz > 0
-    ? { de: { x, z: ALTURA_JANELA - longe }, para: { x, z: ALTURA_JANELA - perto }, lado: 'sul' }
-    : { de: { x, z: longe }, para: { x, z: perto }, lado: 'norte' };
 }

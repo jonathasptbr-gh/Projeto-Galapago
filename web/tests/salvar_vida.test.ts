@@ -7,7 +7,7 @@ import { Afinidade, Recusas } from '../src/sim/instinto';
 import { Tempo } from '../src/sim/tempo';
 import { lerVidaGuardada } from '../src/salvar_vida_view';
 import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from '../src/sim/mapa/save';
-import { CHAVE_VIDA, VERSAO_VIDA, lerVida, posicaoNaJanela, resumoDaVida, serializarVida, type VidaSalva } from '../src/sim/salvar_vida';
+import { CHAVE_VIDA, VERSAO_VIDA, lerVida, posicaoNaJanela, serializarVida, type VidaSalva } from '../src/sim/salvar_vida';
 
 const DEFS = defsJson as unknown as DefsNecessidades;
 const F = DEFS.fases;
@@ -219,13 +219,5 @@ describe('E5c — salvar a vida', () => {
     expect(posicaoNaJanela(p, 7, [100, -50], 64, 64)).toBeNull();
     expect(posicaoNaJanela(p, 42, [200, -50], 64, 64)).toBeNull();
     expect(posicaoNaJanela(null, 42, [100, -50], 64, 64)).toBeNull();
-  });
-
-  it('o resumo do RECARREGAR E CONFERIR', () => {
-    const t = resumoDaVida(salvar(vidaVivida()), 'FILHOTE');
-    expect(t).toContain('VOLTOU: FILHOTE');
-    expect(t).toContain('VIDA 70%');
-    expect(t).toContain('ESCOLHAS 1');
-    expect(t).toContain('RECUSAS 2');
   });
 });

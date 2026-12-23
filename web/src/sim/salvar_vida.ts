@@ -19,7 +19,6 @@ import { SEGUNDOS_DIA } from './tempo';
 import { luaValida, type EstadoCiclo, type TrocaDeLua } from './fases';
 import type { EstadoNecessidades } from './necessidades';
 import { ehRegistro, finito } from './cfg';
-import { porcento } from './estatistica';
 import { clamp01 } from './rng';
 
 /** Chave única do `localStorage` (o número de versão também vai dentro). */
@@ -136,17 +135,4 @@ export function posicaoNaJanela(p: PosicaoSalva | null, semente: number, origem:
   const x = p.x - origem[0];
   const z = p.z - origem[1];
   return x >= 0 && z >= 0 && x < largura && z < altura ? { x, z } : null;
-}
-
-/** O que voltou, em uma linha (o botão RECARREGAR E CONFERIR mostra depois do recarregamento). */
-export function resumoDaVida(v: VidaSalva, nomeFase: string): string {
-  const n = v.sobrevivencia.necessidades;
-  const c = v.sobrevivencia.ciclo;
-  const pesos = Object.keys(c.pesos ?? {}).length;
-  return [
-    `VOLTOU: ${nomeFase} · DIA ${c.idadeDias.toFixed(1).replace('.', ',')}`,
-    `VIDA ${porcento(n.vida)} · FOME ${porcento(n.fome)} · SEDE ${porcento(n.sede)} · SONO ${porcento(n.sono)}`,
-    `ESCOLHAS ${c.escolhas?.length ?? 0} · PESOS ${pesos} · MUDANÇAS ${c.mudancas?.length ?? 0} · RECUSAS ${Object.keys(v.sobrevivencia.recusas).length}`,
-    v.posicao ? 'NO MESMO LUGAR' : 'LUGAR: INÍCIO',
-  ].join('\n');
 }
