@@ -142,8 +142,8 @@ function afloramento(x: number, z: number, y: number, g: number, dx: number, dz:
   return null;
 }
 
-/** A pedra exposta: a grande vira rochedo e afunda até assentar em volta toda; sem chão que a apoie, não nasce. */
-function exposta(p: SemRocha, relevo: (x: number, z: number) => number): SemRocha | null {
+/** A pedra exposta: a grande vira rochedo e afunda até assentar em volta toda; sem chão que a apoie, encolhe até ser uma pequena. */
+function exposta(p: SemRocha, relevo: (x: number, z: number) => number): SemRocha {
   if (p.escala < GRANDE) return p;
   const y = relevo(p.x, p.z), r = PEGADA * p.escala, tomba = Math.sin(p.inclina?.[0] ?? 0);
   let falta = 0;
@@ -153,7 +153,7 @@ function exposta(p: SemRocha, relevo: (x: number, z: number) => number): SemRoch
     falta = Math.max(falta, y - relevo(p.x + r * c, p.z + r * s) - tomba * r * (p.inclina ? c * p.inclina[1] + s * p.inclina[2] : 0));
   }
   const afunda = Math.max(p.afunda, falta + 0.08 - FUNDO_DO_ROCHEDO * p.escala * p.alto);
-  return afunda > AFUNDA_ATE * p.escala ? null : { ...p, forma: 'rochedo', afunda };
+  return afunda > AFUNDA_ATE * p.escala ? exposta({ ...p, escala: 0.8 * p.escala, afunda: 0.8 * p.afunda }, relevo) : { ...p, forma: 'rochedo', afunda };
 }
 
 /** A saliência da célula de 5 u: na parede alta, longe do pé e da borda; não barra, e passa-se por baixo. */
@@ -243,8 +243,8 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
       if (livre && !fechaPassagem(p.x, p.z, p.escala, relevo) && !noPeDaFormacao(p.x, p.z, semente, FECHA * p.escala + VAO_DA_FORMACAO)) {
         // Na água, sempre a arredondada e tombada: a face plana do bloco cortaria a lâmina numa reta.
         const rumo = p.h(7) * Math.PI * 2;
-        const pedra: SemRocha = { forma: p.naAgua || p.h(6) < 0.75 ? 'matacao' : 'bloco', zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, ...(p.naAgua ? { inclina: [0.12 + 0.2 * p.h(8), Math.cos(rumo), Math.sin(rumo)] as [number, number, number] } : {}), barra: true }, posta = p.naAgua ? pedra : exposta(pedra, relevo);
-        if (posta) out.push(posta);
+        const pedra: SemRocha = { forma: p.naAgua || p.h(6) < 0.75 ? 'matacao' : 'bloco', zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, ...(p.naAgua ? { inclina: [0.12 + 0.2 * p.h(8), Math.cos(rumo), Math.sin(rumo)] as [number, number, number] } : {}), barra: true };
+        out.push(p.naAgua ? pedra : exposta(pedra, relevo));
       }
     }
     for (let q = 0; q < 2; q++) {
@@ -270,7 +270,7 @@ export function pedrasDaMontanha(
   /** 0..1: quanto a pedra puxa para bloco, com a rocha do lugar. */
   const bloco = (p: number, x: number, z: number): number => p + BLOCO_DA_ROCHA[granitoDoRelevo(x, z, semente) > 0.5 ? 0 : 1];
   const relevo = chaoGuardado(x0 - MARGEM, z0 - MARGEM, x1 + MARGEM, z1 + MARGEM, chao);
-  const por = (p: SemRocha): void => { const q = exposta(p, relevo); if (q) out.push(q); };
+  const por = (p: SemRocha): void => { out.push(exposta(p, relevo)); };
   for (let cz = z0; cz < z1; cz++) for (let cx = x0; cx < x1; cx++) {
     const h = (q: number): number => hash2(cx, cz, S_PEDRA + q);
     const x = cx + 0.1 + 0.8 * h(0), z = cz + 0.1 + 0.8 * h(1);

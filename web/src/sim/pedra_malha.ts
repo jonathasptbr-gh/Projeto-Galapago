@@ -123,6 +123,8 @@ const NADA_ESCONDIDO: Escondida = { aresta: () => false, enterrada: () => false 
 export const FUNDO_DO_ROCHEDO = 0.3;
 const NO_ROCHEDO: Escondida = { aresta: (n) => n[1] < -0.3, enterrada: (p) => p[1] < -FUNDO_DO_ROCHEDO };
 const NA_LAJE: Escondida = { aresta: (n) => n[1] < 0.2, enterrada: (p) => p[1] < -0.08 };
+/** A raiz da saliência, dentro da parede, e as arestas de baixo. */
+const NA_SALIENCIA: Escondida = { aresta: (n) => n[2] < -0.2 || n[1] < -0.4, enterrada: (p) => p[2] < -1 };
 /** Na parede: a normal da face de referência é (0, 1, `tangente`) sobre a norma. */
 const FACE_DA_PAREDE: V3 = unit([0, 1, 1.75]);
 const NA_PAREDE: Escondida = { aresta: (n) => ponto(n, FACE_DA_PAREDE) < 0.05, enterrada: (p) => ponto(p, FACE_DA_PAREDE) < -0.28 };
@@ -166,7 +168,7 @@ function pilar(lados: number, afina: number, topo: number, r: () => number): Pla
 function formacao(out: MalhaPedra, forma: FormaPedra, variante: number, r: () => number): void {
   const camadas = variante % 2 === 1;
   out.n = [];
-  const gasto = GASTO[camadas ? 1 : 0], some = forma === 'rochedo' || forma === 'ombro' ? NO_ROCHEDO : forma === 'afloramento' ? NA_PAREDE : forma === 'laje' ? NA_LAJE : NADA_ESCONDIDO;
+  const gasto = GASTO[camadas ? 1 : 0], some = forma === 'rochedo' || forma === 'ombro' ? NO_ROCHEDO : forma === 'afloramento' ? NA_PAREDE : forma === 'laje' ? NA_LAJE : forma === 'saliencia' ? NA_SALIENCIA : NADA_ESCONDIDO;
   const peca = (planos: readonly Plano[], c: V3, e: V3, giro: number, tom: number): void => {
     const co = Math.cos(giro), s = Math.sin(giro);
     porPeca(out, planos, (p) => [c[0] + p[0] * e[0] * co - p[2] * e[2] * s, c[1] + p[1] * e[1], c[2] + p[0] * e[0] * s + p[2] * e[2] * co], tom, gasto, some);
