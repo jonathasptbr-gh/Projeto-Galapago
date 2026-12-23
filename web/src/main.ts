@@ -2890,6 +2890,7 @@ const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO
   margemPedra: 'MARGEM DE PEDRA', margemSuave: 'ENTRADA SUAVE DE SEIXO', margemComum: 'MARGEM COMUM NO PLATÔ', travessia: 'TRAVESSIA DE PEDRAS' } as const;
 const PARADA_FORMACAO = { gigante: 'PAREDÃO GIGANTE', pinaculo: 'PINÁCULO', arco: 'ARCO', laje: 'LAJE', saliencia: 'SALIÊNCIA DA PAREDE' } as const;
 function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) => { x: number; z: number; olhar: readonly [number, number]; rotulo: string }): void {
+  let esperando = false;
   document.getElementById(id)?.addEventListener('click', (ev) => {
     const b = ev.currentTarget as HTMLElement;
     if (!corpo || !mapaJanela) return;
@@ -2897,16 +2898,27 @@ function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) 
       b.textContent = `${titulo}: LIGUE ${titulo === 'MONTANHA' ? '' : 'A MONTANHA '}EM TESTES DA VERSÃO`;
       return;
     }
-    // É longe (centenas de metros): a conta e as janelas no caminho levam segundos, e o rótulo avisa antes.
-    b.textContent = `${titulo}: LEVANDO…`;
-    setTimeout(() => {
+    if (esperando) return;
+    esperando = true;
+    const levar = (): void => {
+      esperando = false;
       if (!corpo || !mapaJanela) return;
       const p = proximo(mapaJanela.semente);
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
       b.textContent = `${titulo}: ${p.rotulo} · O CHÃO LEVA ALGUNS SEGUNDOS`;
-    }, 60);
+    };
+    // É longe (centenas de metros): as janelas no caminho levam segundos, e o rótulo avisa antes.
+    const avisar = (): void => {
+      b.textContent = `${titulo}: LEVANDO…`;
+      setTimeout(levar, 60);
+    };
+    // O plano ainda no Worker: espera por ele, sem fazer a conta (segundos) aqui.
+    if (planoNoWorker) {
+      b.textContent = `${titulo}: PROCURANDO…`;
+      void planoNoWorker.then(avisar);
+    } else avisar();
   });
 }
 let paradaMontanha = 0;
@@ -3471,6 +3483,8 @@ function novoWorkerPreparo(): Worker {
  * montanha, andando ou pelo TELEPORTE, já as encontra prontas.
  */
 let formasProntas: MensagemFormas | null = null;
+/** Cumprida quando o Worker responde ou falha; null: não há o que esperar. */
+let planoNoWorker: Promise<void> | null = null;
 const workersDoPreparo = new Set<Worker>();
 function prepararMontanha(semente: number): void {
   if (!MONTANHA.ligada) return;
@@ -3480,14 +3494,21 @@ function prepararMontanha(semente: number): void {
   } catch {
     return; // Sem Worker, cada thread faz as suas quando precisar.
   }
+  let soltar = (): void => {};
+  planoNoWorker = new Promise((ok) => { soltar = ok; });
+  const acabar = (): void => {
+    w.terminate();
+    planoNoWorker = null;
+    soltar();
+  };
   w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
     formasProntas = ev.data;
     receberFormas(ev.data.semente, ev.data.formas);
     for (const p of workersDoPreparo) p.postMessage(formasProntas);
-    w.terminate();
     console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length });
+    acabar();
   };
-  w.onerror = () => w.terminate();
+  w.onerror = acabar;
   w.postMessage({ formasDe: semente } satisfies PedidoFormas);
 }
 
