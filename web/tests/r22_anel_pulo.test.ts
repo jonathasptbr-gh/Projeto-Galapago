@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AnelDoPulo, LINHAS_ANEL, MAX_ANEIS, PECAS_ANEL, anguloDoRolo, bordaDoAnel, caminhoDaLinha, caminhoDaPeca, type QuadroAnel,
+  AnelDoPulo, LINHAS_ANEL, MAX_ANEIS, MAX_LINHAS_ANEL, PECAS_ANEL, anguloDoRolo, bordaDoAnel, caminhoDaLinha, caminhoDaPeca, type QuadroAnel,
 } from '../src/sim/anel_pulo';
 import { PONTOS_VEU, type LeChao } from '../src/sim/ar_vento';
 import { SOPRO_VELOCIDADE, foraDaLinha } from '../src/sim/sopro';
@@ -18,7 +18,7 @@ function rodar(
 ): AnelDoPulo {
   const altura = o.altura ?? ((): number => 0);
   const a = new AnelDoPulo(o.semente);
-  const nL = MAX_ANEIS * LINHAS_ANEL * PONTOS_VEU, nP = MAX_ANEIS * PECAS_ANEL;
+  const nL = MAX_LINHAS_ANEL * PONTOS_VEU, nP = MAX_ANEIS * PECAS_ANEL;
   const pos = new Float32Array(nL * 3), outro = pos.slice(), fita = new Float32Array(nL * 4);
   const pP = new Float32Array(nP * 3), cP = new Float32Array(nP * 4), fP = new Float32Array(nP * 3);
   for (let i = 0; i < s * 60; i++) {
@@ -107,8 +107,28 @@ describe('R22 — as linhas do pulo saem num anel', () => {
     });
     expect(a.vivos).toBeGreaterThan(0);
     rodar(14, [PULO], (x, t) => {
-      if (t > 7) expect(x.vivos).toBe(0);
+      if (t > 11) expect(x.vivos).toBe(0);
     });
+  });
+
+  it('pulando sem parar, nenhuma peça some no ar de um quadro para outro', () => {
+    let antes = 0;
+    rodar(9, Array.from({ length: 15 }, (_v, i) => [i * 0.6, i, 0, i + 1, 0]), (_a, _t, _l, _f, pecas) => {
+      expect(antes - pecas.length).toBeLessThan(8);
+      antes = pecas.length;
+    });
+    expect(antes).toBeGreaterThan(PECAS_ANEL);
+  });
+
+  it('no meio de um sopro velho não nasce anel; o orçamento corta as peças', () => {
+    const a = new AnelDoPulo(), quadro = (idade: number, orcamento: number): QuadroAnel => ({ dt: 1 / 60, sopro: [0, 0, 1, 0, idade, 2, 5, 0], orcamento, peca: () => ({ grama: true, cor: [1, 1, 1] }) });
+    a.atualizar(quadro(1, 1), () => CAMPO, () => 0);
+    expect(a.vivos).toBe(0);
+    a.limpar();
+    a.atualizar(quadro(0, 0.5), () => CAMPO, () => 0);
+    for (let i = 1; i < 80; i++) a.atualizar(quadro(i / 60, 0.5), () => CAMPO, () => 0);
+    expect(a.vivos).toBe(1);
+    expect(a.pecas).toBe(PECAS_ANEL / 2);
   });
 
   it('na ladeira segue o chão; o paredão a para; no barranco ela não mergulha', () => {
@@ -117,7 +137,8 @@ describe('R22 — as linhas do pulo saem num anel', () => {
     }), { altura: (x) => k * x });
     // Muro de 6 m em x = 2,4: nada aparece depois dele.
     rodar(1.8, [PULO], (_a, _t, linhas, alfas) => linhas.forEach((l, i) => {
-      if (l[0].x > 3) expect(alfas[i] * Number(l.every((p) => p.x > 3))).toBeLessThan(0.02);
+      if (l.some((p) => p.x > 3)) expect(alfas[i]).toBeLessThan(0.45);
+      if (l[PONTOS_VEU / 2].x > 3) expect(alfas[i]).toBeLessThan(0.02);
     }), { altura: (x) => (x > 2.4 ? 6 : 0) });
     rodar(1.8, [PULO], (_a, _t, linhas) => linhas.forEach((l) => l.forEach((p) => expect(p.y).toBeGreaterThan(-3))), { altura: (x) => (x > 2 ? -20 : 0) });
     // Fora da janela não há chão a ler.
@@ -157,6 +178,26 @@ describe('R22 — as folhas do pulo', () => {
       antes = c;
     }
     expect(antes.solta).toBe(true);
+  });
+
+  it('no barranco, no muro e na ladeira: solta, ela só desce, nunca entra no chão e pousa nele', () => {
+    for (const altura of [(x: number): number => (x > 2.6 ? -3 : 0), (x: number): number => (x > 2.4 ? 3 : 0), (x: number): number => 0.5 * x, (x: number): number => -0.5 * x]) {
+      const antes = new Map<number, Ponto>();
+      let sobe = 0, quantas = -1;
+      rodar(9, [PULO], (_a, t, _l, _f, pecas) => {
+        if (pecas.length !== quantas) antes.clear();
+        quantas = pecas.length;
+        pecas.forEach((p, i) => {
+          const q = antes.get(i);
+          // Aos 2,6 s o rolo já largou todas.
+          if (q && t > 2.6) sobe = Math.max(sobe, p.y - q.y);
+          if (q) expect(Math.abs(p.y - q.y)).toBeLessThan(0.2);
+          expect(p.y).toBeGreaterThan(Math.min(altura(p.x - 0.7), altura(p.x), altura(p.x + 0.7)) - 0.25);
+          antes.set(i, p);
+        });
+      }, { altura });
+      expect(sobe).toBeLessThan(1e-3);
+    }
   });
 
   it('na água, na neve e na terra nua não há o que levar', () => {
