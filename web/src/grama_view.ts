@@ -40,7 +40,8 @@ import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { compactarGeometria } from './atributos_compactos';
 import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
 import { CHEIA_MAX, pesoCheia } from './sim/chuva_agua';
-import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
+import { PASSO_ESTILO, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
+import { estilizarNoLugar } from './sim/mapa/grama_chunk';
 
 /**
  * GRAMA — a metade de desenho.
@@ -1794,7 +1795,7 @@ export function criarSistemaGrama(
       terraEscala: uniforms.uChaoTerraEscala.value as number,
       terraLimiar: uniforms.uChaoTerraLimiar.value as number,
     };
-    if (!lote.estiloCartoes || !lote.estiloTufos || !mesmoEstilo(lote.estiloDe, estiloAgora)) estilizarLote(lote, estiloAgora);
+    if (!lote.estiloCartoes || !lote.estiloTufos || !mesmoEstilo(lote.estiloDe, estiloAgora)) estilizarNoLugar(lote, estiloAgora);
     const { baldes } = lote;
     // L2.1 (2026-12-15, corrigido): o lote do chunk é UM balde de 16 u em
     // trechos contíguos da ordem de antes (`baldes.trechos`, ver

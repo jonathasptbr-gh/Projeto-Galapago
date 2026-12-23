@@ -151,6 +151,8 @@ export interface LoteGrama {
   estiloTufos?: Float32Array;
   /** L2.3: os números do estilo com que `estiloCartoes`/`estiloTufos` foram feitos. */
   estiloDe?: ParamsEstiloGrama;
+  /** B87: a semente do mundo do lote do chunk: o tom do lugar (`grama_chunk.estilizarNoLugar`) sai dela. */
+  semente?: number;
   /** R36: os pés (`x,z` em float32) dos tufos das touceiras: têm terra própria, e a clareira não os tira. */
   touceiras?: ReadonlySet<string>;
   /** L2.3: quantas instâncias saíram por `some = 1` (contador). */

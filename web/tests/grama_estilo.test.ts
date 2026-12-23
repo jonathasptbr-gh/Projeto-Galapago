@@ -12,7 +12,7 @@ import {
   estilizarCamada,
   type ParamsEstiloGrama,
 } from '../src/sim/grama_estilo';
-import { buffersDoLote, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { buffersDoLote, gramaDosChunks, quenteNoLugar } from '../src/sim/mapa/grama_chunk';
 import { criarSistemaGrama } from '../src/grama_view';
 import { compilar } from './apoio/shader';
 
@@ -198,6 +198,7 @@ describe('L2.3 — estilo da grama por instância', () => {
     const crus = gramaDosChunks(lista, 42);
     const est = gramaDosChunks(lista, 42, undefined, undefined, PARAMS);
     const fma = glsl({ fma: true, recip: false });
+    const noLugar = quenteNoLugar(42); // B87: o monte alto puxa o tom
     let antes = 0;
     let saiu = 0;
     let trocasFma = 0;
@@ -242,7 +243,7 @@ describe('L2.3 — estilo da grama por instância', () => {
             saiu++;
             continue;
           }
-          let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * 2], q) && Object.is(eb[j * 2 + 1], t);
+          let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * 2], Math.fround(noLugar(q, x, z))) && Object.is(eb[j * 2 + 1], t);
           for (let e = 0; e < 16; e++) certa &&= Object.is(mb[j * 16 + e], ma[i * 16 + e]);
           if (!certa) {
             erradas++;

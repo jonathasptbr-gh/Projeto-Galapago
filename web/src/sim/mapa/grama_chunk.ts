@@ -801,7 +801,10 @@ export function gramaDosChunks(
       if (daqui.length) g.lote.touceiras = new Set(daqui.map((t) => `${Math.fround(t.x)},${Math.fround(t.z)}`));
     }
   }
-  if (estilo) for (const g of porChunk) aquecerOTom(estilizarLote(g.lote, estilo), semente);
+  for (const g of porChunk) {
+    g.lote.semente = semente;
+    if (estilo) estilizarNoLugar(g.lote, estilo);
+  }
   // B40: a faixa do junco na água, com os pés até o alcance fora dos chunks
   // (a faixa do vizinho entra sem corte na divisa).
   const pes = pesDeJuncoNaArea(...area, semente, FAIXA_JUNCO.alcance, longe);
@@ -819,16 +822,27 @@ export function gramaDosChunks(
   return porChunk;
 }
 
-/** B87 e MA3: a grama do monte alto e a do alto da montanha puxam para a mancha quente do estilo: o capim é mais amarelo. */
-function aquecerOTom(lote: LoteGrama, semente: number): void {
+/**
+ * B87 e MA3: a mancha quente do estilo no lugar: a grama do monte alto e a do
+ * alto da montanha puxam para ela, e o capim ali é mais amarelo.
+ */
+export function quenteNoLugar(semente: number): (quente: number, x: number, z: number) => number {
   const doMonte = tomDosMontes(semente);
-  for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes], [lote.matrizesTufos, lote.estiloTufos]] as const) {
-    if (e) for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) {
-      const x = m[j + 12], z = m[j + 14], monte = doMonte(x, z);
-      if (monte > 0) e[i] += monte * (TOM_DO_MONTE - e[i]);
-      if (MONTANHA.ligada) e[i] += tomDoAlto(x, z, semente) * (TOM_DO_ALTO - e[i]);
-    }
+  return (quente, x, z) => {
+    const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente);
+    return MONTANHA.ligada ? q + tomDoAlto(x, z, semente) * (TOM_DO_ALTO - q) : q;
+  };
+}
+
+/** O estilo do lote (`estilizarLote`) com o tom do lugar dele: no preparo do chunk e na vista, que o refaz quando os números mudam. */
+export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
+  estilizarLote(lote, p);
+  if (lote.semente === undefined) return lote;
+  const tom = quenteNoLugar(lote.semente);
+  for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes!], [lote.matrizesTufos, lote.estiloTufos!]] as const) {
+    for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) e[i] = tom(e[i], m[j + 12], m[j + 14]);
   }
+  return lote;
 }
 /** O tom quente da grama no cume (1 é o da mancha mais quente do campo). */
 const TOM_DO_ALTO = 1.25;
