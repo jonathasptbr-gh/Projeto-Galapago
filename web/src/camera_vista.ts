@@ -7,6 +7,8 @@ import * as THREE from 'three';
  */
 export class CameraVista extends THREE.OrthographicCamera {
   olho = Infinity;
+  /** A profundidade do chão na beira de baixo da tela, o mais perto e o maior dela; quem posiciona a câmera a escreve. */
+  chaoPerto = 0;
   isPerspectiveCamera = false;
 
   override updateProjectionMatrix(): void {

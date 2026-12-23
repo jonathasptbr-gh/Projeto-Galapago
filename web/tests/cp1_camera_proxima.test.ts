@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, aproximacao, limitesDaVista, margemDaVista, pitchDaAltura } from '../src/controls';
 import { ABERTURA_GRAUS, ALCANCE, CAMERA_PROXIMA, DESCE_MAX, faixaDoSumico, formaAMais, olhoDaVista, pitchComChao } from '../src/sim/camera_proxima';
+import { pxPorUnidade } from '../src/sombra_cache';
 import { SEM_OCLUSAO_PADRAO, pitchSemOclusao } from '../src/sim/camera3d';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { Rng } from '../src/sim/rng';
@@ -122,6 +123,16 @@ describe('CP1: ligada', () => {
         antes = pts;
       }
       expect(pior).toBeLessThan(3);
+    }
+  });
+
+  it('px por unidade: o do chão na beira de baixo da tela, medido na projeção', () => {
+    for (const tela of TELAS) for (const altura of [6, 9, 14]) {
+      const rig = vista(tela, altura, 0.4);
+      const p = rig.screenToGround(tela[0] / 2, tela[1], { left: 0, top: 0, width: tela[0], height: tela[1] }, 1)!;
+      const a = naTela(rig, p.x, p.y, p.z), b = naTela(rig, p.x + 0.01 * Math.cos(0.4), p.y, p.z - 0.01 * Math.sin(0.4));
+      const medido = (Math.abs(b.x - a.x) / 0.01) * (tela[0] / 2);
+      expect(pxPorUnidade(rig.camera, tela[0], tela[1])).toBeCloseTo(medido, 2);
     }
   });
 

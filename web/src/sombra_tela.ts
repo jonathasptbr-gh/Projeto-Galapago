@@ -1019,7 +1019,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     );
   };
 
-  /** O mapa e a câmera dão cache? (alvo 2D com profundidade, vista ortográfica, sem acelerador.) */
+  /** O mapa e a câmera dão cache? (alvo 2D com profundidade, a câmera do jogo, sem acelerador.) */
   const podeCachear = (sol: THREE.DirectionalLight, camera: THREE.Camera): boolean => {
     const m = sol.shadow.map;
     return (
@@ -1028,7 +1028,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       !(m as unknown as { isWebGLCubeRenderTarget?: boolean }).isWebGLCubeRenderTarget &&
       m.samples === 0 &&
       renderer.shadowMap.type !== THREE.VSMShadowMap &&
-      (camera as THREE.OrthographicCamera).isOrthographicCamera === true &&
+      Number.isFinite(pxPorUnidade(camera, 1, 1)) &&
       typeof renderer.initRenderTarget === 'function' &&
       !sombraSempreRefeita()
     );
@@ -1089,7 +1089,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const vistaNaRegiao = (camera: THREE.Camera, sol: THREE.DirectionalLight, yBaixo: number, yAlto: number): boolean => {
     if (!Number.isFinite(yAlto)) return false;
     cantosDaVista(_pv, camera);
-    const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _verts);
+    const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _verts, emPerspectiva(camera));
     if (n <= 0) return false;
     const p = sol.shadow.camera.projectionMatrix.elements;
     const larg = sol.shadow.map?.width ?? sol.shadow.mapSize.x;
@@ -1187,7 +1187,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   };
   let cenaAtual: THREE.Object3D | null = null;
 
-  /** Px do buffer da cena por unidade de mundo (câmera ortográfica; `NaN` nas outras). */
+  /** Px do buffer da cena por unidade de mundo (`pxPorUnidade`). */
   const pxDaCena = (camera: THREE.Camera): number => {
     const alvoCena = renderer.getRenderTarget();
     const w = alvoCena ? alvoCena.width : gl.drawingBufferWidth;
@@ -1447,7 +1447,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const alvo = sol.shadow.map;
     if (alvo === null || !Number.isFinite(yAlto)) return 'vista';
     cantosDaVista(_pv, camera);
-    const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _verts);
+    const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _verts, emPerspectiva(camera));
     if (n <= 0) return 'vista';
     const W = alvo.width, H = alvo.height;
     const p = sol.shadow.camera.projectionMatrix.elements;

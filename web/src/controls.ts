@@ -275,6 +275,7 @@ export class CameraRig {
     this.distance = cam.olho + (Number.isFinite(perto) ? THREE.MathUtils.clamp(perto, -0.5 * cam.olho, 1.5 * cam.olho) : 0);
     cam.near = Math.max(PERTO_MIN, this.distance - DISTANCIA_LONGE + 1);
     cam.far = this.distance + Math.min(200 - DISTANCIA_LONGE, this.veu);
+    cam.chaoPerto = (this.distance * this.back.y) / (this.back.y - (cam.bottom * Math.hypot(this.back.x, this.back.z)) / cam.olho);
     cam.updateProjectionMatrix();
   }
 
