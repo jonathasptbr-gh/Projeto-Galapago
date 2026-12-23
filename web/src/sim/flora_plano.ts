@@ -14,6 +14,7 @@
  */
 
 import {
+  contribuicao,
   crateras,
   escombrosDasCrateras,
   deltaEm,
@@ -1414,15 +1415,16 @@ export function planejarFlora(
       const malhas = { raiz: malhasDoPrefixo(asset, PREFIXO_BARRANCO.raiz), bloco: malhasDoPrefixo(asset, PREFIXO_BARRANCO.bloco), torrao: malhasDoPrefixo(asset, PREFIXO_BARRANCO.torrao), capim: malhasDoPrefixo(asset, PREFIXO_BARRANCO.capim), pedra: rochas };
       for (const p of pecasDosBarrancos(x0, z0, x1, z1, mapa.semente, chaoB, naMata)) {
         const lista = malhas[p.peca];
-        if (!lista.length || (crs.length && fundoDeCratera(crs, p.x, p.z)) || aguaComBordaEm(p.x, p.z, mapa.semente).borda > (p.peca === 'raiz' || p.peca === 'capim' ? -0.1 : -0.4)) continue;
+        // O buraco da cratera é terra revolvida, não parede.
+        if (!lista.length || crs.some((e) => contribuicao(e, p.x, p.z) !== 0) || aguaComBordaEm(p.x, p.z, mapa.semente).borda > (p.peca === 'raiz' || p.peca === 'capim' ? -0.1 : -0.4)) continue;
         const qx = Math.floor(p.x * 16), qz = Math.floor(p.z * 16), pedra = p.peca === 'pedra';
         // Uma forma por bloco: cada malha a mais no chunk é uma chamada.
         const malha = varianteNoBloco(lista, Math.floor(p.x), Math.floor(p.z), 1);
         itens.push({
           tipo: pedra ? 'rocha' : 'raiz', malha, x: p.x, y: chaoB(p.x, p.z) + p.sobe, z: p.z, giro: p.giro,
           escala: [p.escala, p.escala * (pedra ? 0.8 : 1), p.escala], cor: 0.8 + 0.2 * hash2(qx, qz, SAL_SUB_COR),
-          // A pedra da parede é suja da terra em volta.
-          ...(pedra ? { tinta: [0.86, 0.74, 0.6] as const } : {}),
+          // Fora da serra a pedra é suja da terra em volta.
+          ...(pedra && !p.serra ? { tinta: [0.86, 0.74, 0.6] as const } : {}),
           sombra: p.peca !== 'capim' && p.escala > 0.18, solta: true, margem: true,
           ...(p.tomba > 0 ? { inclina: [p.tomba, -p.dx, -p.dz] as [number, number, number] } : {}),
         });

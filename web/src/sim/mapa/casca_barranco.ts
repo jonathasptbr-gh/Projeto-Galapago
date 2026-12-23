@@ -16,7 +16,7 @@ import { hash2, ruidoValor, smoothstep } from './ruido';
 
 /** Lados em que a casca parte cada quadrado de 0,5 u: inteiro na parede a prumo (que na planta é estreita), metade na mais deitada. */
 const PARTES = 8;
-const A_PRUMO = 1.6;
+const A_PRUMO = 2;
 /** A descida (u por u) em que a parede começa a ter casca e em que a tem inteira. */
 export const PAREDE_DA_CASCA: readonly [number, number] = [0.85, 1.15];
 /** Quanto (u) a parede desce em `VAO` u de cada lado do ponto: a baixa tem ressalto menor. */
@@ -60,10 +60,16 @@ const h3 = (x: number, y: number, z: number, sal: number): number => hash2(x, z,
 
 /** A célula do ponto: a distância (em células) à fenda com a vizinha, a sorte dela e onde o ponto está nela, a partir do centro. */
 const celula = { fenda: 0, sorte: 0, x: 0, y: 0, z: 0 };
+/** A própria célula primeiro: ela descarta quase todas as vizinhas. */
+const VIZINHAS = [0, -1, 1] as const;
+const longe = (f: number, d: number): number => (d === 0 ? 0 : d < 0 ? f * f : (1 - f) * (1 - f));
 function celulas(x: number, y: number, z: number, sal: number): void {
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
   let d1 = Infinity, d2 = Infinity;
-  for (let c = iz - 1; c <= iz + 1; c++) for (let b = iy - 1; b <= iy + 1; b++) for (let a = ix - 1; a <= ix + 1; a++) {
+  for (const k of VIZINHAS) for (const j of VIZINHAS) for (const i of VIZINHAS) {
+    // O canto mais perto da vizinha já está mais longe que a segunda.
+    if (longe(x - ix, i) + longe(y - iy, j) + longe(z - iz, k) >= d2) continue;
+    const a = ix + i, b = iy + j, c = iz + k;
     // Três sortes de um hash só.
     const h = h3(a, b, c, sal), s = (h * 4096) % 1, t = (s * 1024) % 1;
     const dx = x - a - h, dy = y - b - s, dz = z - c - t, d = dx * dx + dy * dy + dz * dz;
@@ -103,6 +109,9 @@ function ressalto(x: number, y: number, z: number, declive: number, rocha: numbe
     - 0.35 * vao * celula.y + 0.35 * forca * (1 - smoothstep(0, 0.35, f));
 }
 
+/** Os pontos da treliça fina, reaproveitados de um chunk ao outro (~2,7 MB). */
+let rascunho = new Float64Array(0);
+
 /** A casca do chunk, ou `null` sem parede nele. `margem`: a distância à linha d'água por vértice (`margemDoCampo`). */
 export function cascaDoBarranco(c: ChunkRelevo, margem: Float32Array | null): CascaBarranco | null {
   if (!RELEVO_NOVO.ligada) return null;
@@ -138,13 +147,14 @@ export function cascaDoBarranco(c: ChunkRelevo, margem: Float32Array | null): Ca
   }
   if (!celulasCom.length) return null;
 
-  /** O passo da casca no quadrado da malha: 1, a prumo; 2, mais deitado. O vizinho de outro chunk dá o mesmo. */
+  /** O passo da casca no quadrado da malha: 1, a prumo; 2, mais deitado. Só pela descida: o vizinho de outro chunk dá o mesmo. */
   const passoDe = (i: number, j: number): number => {
-    const de = (a: number, b: number): boolean => { const q = medir(a, b); return v[q] > 0 && Math.hypot(v[q + 1], v[q + 2]) > A_PRUMO; };
+    const de = (a: number, b: number): boolean => { const q = medir(a, b); return Math.hypot(v[q + 1], v[q + 2]) > A_PRUMO; };
     return de(i, j) || de(i + 1, j) || de(i, j + 1) || de(i + 1, j + 1) ? 1 : 2;
   };
   // A treliça fina, com um ponto de folga em volta (só para as normais): posição, parede e sombra, feitos quando pedidos.
-  const L = n * PARTES + 5, pontos = new Float64Array(L * L * 5).fill(Number.NaN);
+  const L = n * PARTES + 5, pontos = rascunho.length === L * L * 5 ? rascunho : (rascunho = new Float64Array(L * L * 5));
+  pontos.fill(Number.NaN);
   const ponto = (u: number, w: number): number => {
     const q = ((w + 2) * L + u + 2) * 5;
     if (!Number.isNaN(pontos[q])) return q;

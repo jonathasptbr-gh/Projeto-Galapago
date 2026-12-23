@@ -1,7 +1,6 @@
 # Mundo — geração, janela, precisão, semente e edições
 
 O mundo inteiro sai de uma semente, sem borda e sem mar: a mesma semente dá o mesmo lugar em qualquer ordem de visita. A cena mostra uma janela dele, que anda com a criatura.
-
 Rios, lagos e a beira estão na [água](agua.md); árvores, plantas e grama, na [flora](flora.md); a temperatura por lugar, no [clima](clima.md#temperatura).
 
 ## Medidas
@@ -47,13 +46,14 @@ Dados: `relevo.json`, `terrenos.json`
 
 ## Relevo novo
 
-Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/raizes_barranco.ts`, `sim/mapa/lugares_relevo.ts`
+Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/raizes_barranco.ts`, `sim/mapa/casca_barranco.ts`, `sim/mapa/pecas_barranco.ts`, `sim/mapa/lugares_relevo.ts`
 
 Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO** ligado em ⚙ (nasce desligado; trocar recarrega). Desligado, o mundo é bit a bit o de sempre. As crateras e a vida salvas ficam guardadas, como na [montanha](#montanha).
 
 - **Depois da água** (`formasDoRelevo`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina. O TELEPORTE de ⚙ leva a uma colina, a um barranco e a uma ravina (`lugarDoRelevo`).
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
-- **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
+- **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra (na serra, de rocha), sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta nela.
+- **Volume da parede**, só desenho, que não barra: a casca (`cascaDoBarranco`), pele fina somada à malha do chunk, sai em blocos, torrões e degraus, e as [peças](flora.md#onde-cada-planta-nasce) vão por cima. Some na cratera, no aterro e na água. `rt8b_barrancos.test.ts` prova a emenda e que nada flutua.
 
 ## Montanha
 

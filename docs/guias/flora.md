@@ -51,8 +51,7 @@ Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader
 
 ## Onde cada planta nasce
 
-Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`, `sim/mapa/flora_montanha.ts`
-
+Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/barranco_malha.ts`, `sim/mapa/grama_alta.ts`, `sim/mapa/flora_montanha.ts`
 Dados: `flora_especies.json`
 
 [`vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts) escolhe as árvores do mapa; [`flora_plano.ts`](../../web/src/sim/flora_plano.ts) escolhe a malha de cada uma e semeia o chão. Os dois são puros.
@@ -78,6 +77,7 @@ Dados: `flora_especies.json`
   - O monte aparece de cima pelo tom mais quente (`tomDosMontes`, na mancha do estilo) e pelo grupo, não pelo tamanho. Quando a criatura passa, **abre para os lados e volta** com a mesma passagem do capim da beira.
 - Galho caído só existe em floresta e margem, sem sombra. Cratera ganha escombros de rocha.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
+- **Peças do barranco** (`pecasDosBarrancos`), no [relevo novo](mundo.md#relevo-novo): raiz grossa que sai e volta à parede (mais na mata), bloco de terra e pedra encravados, capim que pende da borda e torrão no pé; na serra, só pedra. Nenhuma tem colisor.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais.
 
 **Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano.
