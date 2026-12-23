@@ -124,6 +124,22 @@ describe('MA3b: o cascalho que a pata joga', () => {
     expect(s.vivas).toBeGreaterThan(60);
   });
 
+  it('a pata só joga a pedra que está ao alcance dela', () => {
+    const s = new PedrasSoltas(), chao = encosta(0);
+    andar(s, chao, 2, 1, 5.5);
+    parado(s, chao, 2, 1);
+    const antes = centros(s);
+    // Uma pata só, fora do chão de pedras: nenhuma nasce.
+    const nua = encosta(0, 0), [alvo] = antes;
+    s.passo(DT, { x: alvo[0] - 0.09, z: alvo[2], noChao: true, patas: [] }, nua);
+    s.passo(DT, { x: alvo[0], z: alvo[2], noChao: true, patas: [{ x: alvo[0], z: alvo[2] }] }, nua);
+    parado(s, nua, alvo[0], 1);
+    const perto = (p: [number, number, number, number]): boolean => Math.hypot(p[0] - alvo[0], p[2] - alvo[2]) < 0.14;
+    centros(s).forEach((p, i) => { if (!perto(antes[i])) expect(p).toEqual(antes[i]); });
+    expect(antes.filter((p) => !perto(p)).length).toBeGreaterThan(5);
+    expect(centros(s)[0]).not.toEqual(alvo);
+  });
+
   it('a velocidade só cai depois da saída, com no máximo dois quiques', () => {
     const s = new PedrasSoltas(), chao = encosta(0);
     s.passo(DT, { x: -0.1, z: 0, noChao: true, patas: [] }, chao);
