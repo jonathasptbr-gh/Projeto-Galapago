@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Em andamento (6):** RT2 (B85), RT3 (B86 e B88), RT4 (B87), MA2, RT5 e RT7. **Esperando publicar:** RT9. **Encerrando:** revisão do dia. **Pausado:** CB6 (B66, B81, B83 e bichos), volta na próxima vaga; depois, o R43.
+- **Em andamento (6):** RT2 (B85), RT3 (B86 e B88), RT4 (B87), MA2, RT5 e RT7. **Pausado:** CB6 (B66, B81, B83, bichos e, na volta, o B89), primeiro da próxima vaga; depois, o R43 e o RT6.
 - **Aprovados, conforme vagar:** o RT6, na próxima vaga; a MA3, depois da MA2. As 13 decisões da caça (D1 a D13): aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
@@ -38,6 +38,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B86 | água alta demais (operador, 2026-12-23): só soa onde há queda rápida com corrente, em rio ou riacho, e sem ensurdecer; lago e água calma, silêncio | som | em curso no RT3 |
 | B87 | a moita de esconder falta no campo e no bosque (operador, 2026-12-23): deve tomar o lugar de boa parte das samambaias e afins; e a grama alta fora da beira precisa ser notada | flora | em curso no RT4 |
 | B88 | vento do pulo (operador, 2026-12-23): as linhas nascem ao acaso e se cruzam, e as folhas sobem e caem no lugar; deve ser um anel que sai rente ao chão, enrola para cima e para trás na borda, perde a força quase no topo e solta as folhas, que caem sozinhas | vento, folhas | em curso no RT3 |
+| B89 | achados da revisão do dia ([relatório](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/revisao-dia/revisao/RELATORIO.md)): vida perdida com relógio negativo e versão velha; peixe em junco que sumiu; 2º golpe em 0,8 s; copa que volta com aterro; 8 menores e 20 textos | vários | provados; no CB6 |
 | B84 | rio que sobe a corrente e que sobe e desce morro, na montanha (operador, 2026-12-22); conferir também no resto do mapa. A regra diz que o nível nunca sobe: falta achar onde o desenho, o chão ou a corrente a contraria | água, relevo | aberto; na MA2 |
 | B46 | com o traço ao longo de um tronco caído em terra firme, ela pula para cima do tronco duas vezes | contato | ver no E6 se incomoda |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
