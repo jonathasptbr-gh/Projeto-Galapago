@@ -334,10 +334,11 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
     message: 'Só os passos reais do corpo/main devem disparar a troca da janela',
     timeout: 180_000,
   }).toEqual(scenario.target);
+  // O registro sai numa fatia do quadro seguinte ao da troca, e um quadro do runner já levou 77 s: a mesma margem dela.
   await expect.poll(() => streaming.some((event) => event.tag === 'GALAPAGO_JANELA'
     && event.data.prefetch === true
     && event.data.origem.x === scenario.target[0]
-    && event.data.origem.y === scenario.target[1])).toBe(true);
+    && event.data.origem.y === scenario.target[1]), { timeout: 180_000 }).toBe(true);
   expect(streaming.filter((event) => event.tag === 'GALAPAGO_JANELA').every((event) => event.data.prefetch === true)).toBe(true);
   const worldPosition = await page.evaluate(() => {
     const g = window.__GALAPAGO__;

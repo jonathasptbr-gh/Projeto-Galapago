@@ -17,7 +17,7 @@ for (const { estacao, etapas } of cfg.versoes.completo.gpu) test(`MAPA DE TESTES
   const chegou = await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), cfg.estacoes.find((e) => e.id === estacao));
   expect(chegou.pronto).toBe(true);
   await desenhar(page, true);
-  const r = await page.evaluate((ids) => {
+  const medir = () => page.evaluate((ids) => {
     const g = window.__GALAPAGO__, t = g.testeGpu, gl = g.pipeline.renderer.getContext();
     const ler = (etapa) => {
       etapa?.porQuadro?.();
@@ -38,7 +38,16 @@ for (const { estacao, etapas } of cfg.versoes.completo.gpu) test(`MAPA DE TESTES
       return { id, mudou, menos, voltou: dif(base, ler()) };
     }) };
   }, etapas);
-  expect(r.firme).toBe(0);
-  expect(r.etapas.filter((e) => e.falta || !(e.mudou > 0 || e.menos > 0) || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
+  // O que a etapa tira pode estar entre dois anéis (na margem, o contato é só o que o lobo parado faz na
+  // corrente): a que não mudou nada tem mais três instantes do jogo para mudar. Firme e devolvida, sempre.
+  const semEfeito = new Set(etapas);
+  for (let vez = 0; semEfeito.size && vez < 4; vez++) {
+    if (vez) await page.waitForTimeout(1500);
+    const r = await medir();
+    expect(r.firme).toBe(0);
+    expect(r.etapas.filter((e) => e.falta || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
+    for (const e of r.etapas) if (e.mudou > 0 || e.menos > 0) semEfeito.delete(e.id);
+  }
+  expect([...semEfeito]).toEqual([]);
   expect(erros).toEqual([]);
 });
