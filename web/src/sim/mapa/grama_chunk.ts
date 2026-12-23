@@ -785,9 +785,8 @@ export function gramaDosChunks(
     }
   }
   // MA3b: o chão sem gramado da montanha ganha pedra solta.
-  const semGramado = (x: number, z: number): boolean => regiao.celulas[z - regiao.origem[1]]?.[x - regiao.origem[0]] === '^';
   for (const g of porChunk) {
-    const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, semGramado, crs);
+    const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, crs);
     if (p) g.lote.pedras = p;
   }
   return porChunk;
