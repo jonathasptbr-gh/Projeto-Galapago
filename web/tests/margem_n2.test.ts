@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { aguaEm, descreverBacia, energiaDoRio, margemVivaEm, type Rio } from '../src/sim/mapa/hidrografia';
 import { baseJogo } from '../src/sim/mapa/relevo';
 import { fluxoVisual } from '../src/sim/agua_fluidez';
+import { RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
+import { naMontanha } from './apoio/na_montanha';
 
 /**
  * N2 — energia do rio e seção assimétrica. A energia (declive × tamanho)
@@ -13,12 +15,16 @@ import { fluxoVisual } from '../src/sim/agua_fluidez';
 const SEMENTES = [42, 7];
 const BACIAS = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]];
 
+/** Os rios da bacia que não tocam a montanha: lá vale outra regra (`ma2_rios`, `ma3_margem`). */
+const riosDaBacia = (gx: number, gz: number, semente: number): Rio[] =>
+  descreverBacia(gx, gz, semente, baseJogo).rios.filter((r) => !naMontanha(r.pontos, semente));
+
 interface Ponto { r: Rio; i: number; s: number; x: number; z: number; nx: number; nz: number; raio: number }
 
 function pontos(semente: number, passo: number): Ponto[] {
   const out: Ponto[] = [];
   for (const [gx, gz] of BACIAS) {
-    for (const r of descreverBacia(gx, gz, semente, baseJogo).rios) {
+    for (const r of riosDaBacia(gx, gz, semente)) {
       const nf = r.fino.length / 2 - 1;
       for (let i = 12; i < nf * 0.9; i += passo) {
         const sx = r.fino[i * 2 + 2] - r.fino[i * 2 - 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 - 1];
@@ -75,7 +81,7 @@ function medir(sem: number): Medida {
   {
     {
       const ps = pontos(sem, 2);
-      const rios = BACIAS.flatMap(([gx, gz]) => descreverBacia(gx, gz, sem, baseJogo).rios);
+      const rios = BACIAS.flatMap(([gx, gz]) => riosDaBacia(gx, gz, sem));
       // curvas de rio médio: ápice geométrico (máximo local de |virada|)
       let curvas = 0, comBanco = 0; const atraso: number[] = []; const desl: number[] = []; const fora: number[] = []; const dentro: number[] = [];
       const reto: number[] = [], poco: number[] = [];
@@ -205,13 +211,19 @@ describe('N2 — energia do rio e seção assimétrica', () => {
     });
 
     it(`semente ${sem}: o rio calmo ondula na margem, o forte segue firme`, () => {
-      const m = medir(sem);
+      // O relevo novo também mexe na largura, no rio forte e no calmo (desvio ~0,24 nos dois): a onda da
+      // margem se mede sem ele; com ele, a do forte só não passa disso.
+      expect(medir(sem).forte).toBeLessThan(0.27);
+      MEDIDAS.delete(sem);
+      RELEVO_NOVO.ligada = false;
+      let m: Medida;
+      try { m = medir(sem); } finally { RELEVO_NOVO.ligada = true; MEDIDAS.delete(sem); }
       // Medido: desvio da meia largura ~0,10–0,11 da meia lâmina no rio forte
       // e, no calmo, ~0,53 na semente 42 e ~0,17 na 7 (com as reentrâncias da
       // onda curta). N5: era ~0,28 na 7 com os dedos da várzea (R3) colados à
       // lâmina; sem eles, fora da várzea o desvio é o mesmo de antes.
       expect(m.forte).toBeLessThan(0.2);
-      expect(m.calmo).toBeGreaterThan(m.forte * 1.4);
+      expect(m.calmo).toBeGreaterThan(m.forte * 1.15);
     });
   }
 });

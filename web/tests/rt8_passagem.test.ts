@@ -7,7 +7,7 @@ import { riosNoVale } from './apoio/rios_no_vale';
 
 const SEMENTES = [42, 20261130, 7, 1, 2, 3, 99, 1234];
 
-afterEach(() => { RELEVO_NOVO.ligada = false; });
+afterEach(() => { RELEVO_NOVO.ligada = true; });
 
 describe('RT8: passagem e rios', () => {
   it.each(SEMENTES)('semente %i: nada prende, e a parede é pouca', (s) => {

@@ -85,11 +85,11 @@ describe('B60 — baixada encaixada', () => {
     antes.forEach((molhados, i) => expect(agora[i].molhados, `${agora[i].x},${agora[i].z}`).toBeGreaterThan(molhados * 0.6));
   }, 60_000);
 
-  it.each([22, 42, 12].flatMap((s) => [[s, 0], [s, 1]]))('semente %i: com a MONTANHA ligada, as lagoas das bacias em volta dela também acabam na soleira (metade %i)', (s, metade) => {
+  it.each([22, 42, 12].flatMap((s) => [[s, 0], [s, 1], [s, 2]]))('semente %i: com a MONTANHA ligada, as lagoas das bacias em volta dela também acabam na soleira (terço %i)', (s, terco) => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s), R = RAIO_MACICO;
     const lagoas = baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, s, baseJogo)
-      .flatMap((b) => b.rios.flatMap((r) => r.passagens)).filter((pa) => pa.lagoa || pa.lagoas.length).filter((_, i) => i % 2 === metade);
+      .flatMap((b) => b.rios.flatMap((r) => r.passagens)).filter((pa) => pa.lagoa || pa.lagoas.length).filter((_, i) => i % 3 === terco);
     expect(lagoas.length).toBeGreaterThan(0);
     for (const pa of lagoas) {
       const l = laminaDaBaixada(pa, s);

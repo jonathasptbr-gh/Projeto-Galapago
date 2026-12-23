@@ -37,7 +37,7 @@ Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): 
 
 Arquivos: `silhueta_lobo.ts`
 
-Só com a MONTANHA ligada: quando o relevo ou uma pedra alta (matacão, pináculo, arco) entra na frente do lobo (`chaoTapa` e `pedraTapa`, três pontos do corpo), ele aparece por cima em cor clara, sem cortar o terreno.
+Quando o relevo ou uma pedra alta (matacão, pináculo, arco) entra na frente do lobo (`chaoTapa` e `pedraTapa`, três pontos do corpo), ele aparece por cima em cor clara, sem cortar o terreno.
 
 São as malhas dele no mesmo esqueleto, com `GreaterDepth`, trazidas 0,9 u para a câmera: sem isso o corpo se veria através de si mesmo.
 
@@ -195,7 +195,7 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
 
 Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena.
-Só existe com a **MONTANHA** ou a [SERRA VIVA](mundo.md#serra-viva) ligada; **CHÃO DE PEDRAS**, em ⚙, esconde e mostra a pedra solta na hora. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
+Só existe na montanha e, com a [SERRA VIVA](mundo.md#serra-viva) ligada, na serra. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Chão firme** (`lajeDoChao`): lajes rentes de contorno irregular, com fenda fina e falhada. É uma textura de normal, tom e fenda que o shader do terreno lê no chão de pedra: a luz mostra o relevo, o chão continua plano, e nada nele se mexe.
 - **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.

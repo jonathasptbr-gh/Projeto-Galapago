@@ -25,9 +25,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
-import { MONTANHA } from './sim/mapa/montanha';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
-import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 
 import { URZE } from './sim/urze';
@@ -54,14 +52,10 @@ export interface MensagemChaoMata {
   fatorChaoMata: number;
 }
 
-/** M0, MA3 e RT8: as opções que mudam o mundo (MONTANHA, URZE, SERRA VIVA, RELEVO NOVO, MARGEM SEGUE O CHÃO e MARGEM FIRME) da thread principal, mandadas quando o Worker nasce. */
+/** MA3 e LC2: as opções que mudam o mundo (URZE FORA DA MONTANHA e SERRA VIVA) da thread principal, mandadas quando o Worker nasce. */
 export interface MensagemMontanha {
-  montanhaLigada: boolean;
   urzeFora: boolean;
   serraViva: boolean;
-  relevoNovo: boolean;
-  margemNoChao: boolean;
-  margemFirme: boolean;
 }
 
 /** R37: a opção ÁRVORE CAÍDA da thread principal, mandada quando o Worker nasce. */
@@ -146,13 +140,9 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
     definirFatorChaoMata(ev.data.fatorChaoMata);
     return;
   }
-  if ('montanhaLigada' in ev.data) {
-    MONTANHA.ligada = ev.data.montanhaLigada;
+  if ('urzeFora' in ev.data) {
     URZE.fora = ev.data.urzeFora;
     SERRA_VIVA.ligada = ev.data.serraViva;
-    RELEVO_NOVO.ligada = ev.data.relevoNovo;
-    MARGEM_NO_CHAO.ligada = ev.data.margemNoChao;
-    MARGEM_FIRME.ligada = ev.data.margemFirme;
     return;
   }
   if ('arvoreCaidaNova' in ev.data) {

@@ -20,8 +20,6 @@ import { aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { SERRA_VIVA, coberturaDaSerra, coberturaDaSerraEm, serraEm, serraVazia, type CoberturaSerra } from './serra_viva';
 
-/** O desenho das pedras, para comparar em ⚙: o lote é gerado de qualquer forma e a vista o esconde. */
-export const CHAO_PEDRAS = { ligado: true };
 
 /** As linhas do atlas de cartões (`sim/pedra_cartao`), na ordem. */
 export const CARTAO_PEDRA = { miudo: 0, cascalho: 1, lasca: 2, avulsa: 3, seixo: 4 } as const;
@@ -278,7 +276,7 @@ function cobertura(x: number, z: number, solo: number, encosta: number, seco: nu
 
 /** Quanto (0..1) do ponto é pedra solta que o corpo empurra: o chão de pedra e a margem de seixo. `chao`: a altura do chão. */
 export function pedraSoltaEm(x: number, z: number, semente: number, chao: (x: number, z: number) => number): number {
-  if ((!MONTANHA.ligada && !SERRA_VIVA.ligada) || !CHAO_PEDRAS.ligado) return 0;
+  if (!MONTANHA.ligada && !SERRA_VIVA.ligada) return 0;
   const c = coberturaDaMontanha(x, z, semente, chao, daRegra);
   if (c.peso <= 0) return SERRA_VIVA.ligada && serraEm(x, z, semente) > 0.5 ? soloDaSerra(coberturaDaSerraEm(x, z, semente, chao, daSerra)) : 0;
   const q = pedraDaCobertura(c, { solo: 0, seixo: 0, feitas: 0 });

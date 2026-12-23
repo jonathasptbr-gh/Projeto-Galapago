@@ -1,3 +1,4 @@
+import { pesoDaMontanha } from '../src/sim/mapa/montanha';
 import { describe, expect, it } from 'vitest';
 import { aguaEm, fendaDaLaje, margemVivaEm, rochaDaLaje } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
@@ -28,6 +29,8 @@ function lados(s: number): Lado[] {
   if (out) return out;
   out = [];
   for (const l of ladosDeRio(s)) {
+    // A margem da montanha é outra regra (`ma3_margem`).
+    if (pesoDaMontanha(l.x, l.z, s) > 0) continue;
     for (let d = 0; d < 8; d += 0.05) {
       if (aguaEm(l.x + l.nx * d, l.z + l.nz * d, s, baseJogo).agua) continue;
       out.push({ ...l, beira: d });

@@ -14,7 +14,13 @@ import { SEMENTE_MUNDO, declive, elevacao, nivelDeJogo, pesosBioma, rotuloBioma,
 import { pesosHabitat } from './habitat';
 import { baciaEm } from './bacia';
 import { descreverBacia } from './hidrografia';
+import { inclinacaoJogoEm } from './altura_jogo';
+import { chaveDoMundo } from './montanha';
 import { aguaFixaEm, baseJogo, hidroDoRelevo } from './relevo';
+
+/** A inclinação (graus) até onde o começo é manso: sob ela e a 3 u em volta. */
+const MANSO = 12;
+const MANSO_EM_VOLTA = 22;
 
 const cache = new Map<number, [number, number]>();
 
@@ -92,7 +98,21 @@ function mataEmVolta(x: number, z: number, semente: number): number {
   return soma / n;
 }
 
+/** O chão do jogo é manso em volta (o nível de jogo não conhece a colina nem o barranco)? */
+function chaoManso(x: number, z: number, semente: number): boolean {
+  if (inclinacaoJogoEm(x + 0.5, z + 0.5, semente) > MANSO) return false;
+  for (let dz = -3; dz <= 3; dz += 1.5) for (let dx = -3; dx <= 3; dx += 1.5) {
+    if (inclinacaoJogoEm(x + 0.5 + dx, z + 0.5 + dz, semente) > MANSO_EM_VOLTA) return false;
+  }
+  return true;
+}
+
+/** O melhor lugar da busca em chão manso; se não há nenhum, o de qualquer chão. */
 function buscar(semente: number): [number, number] {
+  return buscarEm(semente, chaoManso) ?? buscarEm(semente, () => true) ?? [0, 0];
+}
+
+function buscarEm(semente: number, manso: typeof chaoManso): [number, number] | null {
   const { gx, gz } = baciaEm(0, 0, semente);
   const b = descreverBacia(gx, gz, semente, baseJogo);
   const chegadas = chegadasDosRios(b);
@@ -108,7 +128,7 @@ function buscar(semente: number): [number, number] {
     for (let r = Math.ceil(b.raioLago) + 3; r <= b.raioLago + 26; r++) {
       const x = Math.round(b.lagoX + r * Math.cos(a));
       const z = Math.round(b.lagoZ + r * Math.sin(a));
-      if (celulaPlana(x, z, semente, hMax) && margemSeca(x, z, semente)) return [x, z];
+      if (celulaPlana(x, z, semente, hMax) && margemSeca(x, z, semente) && manso(x, z, semente)) return [x, z];
     }
     return null;
   };
@@ -139,20 +159,21 @@ function buscar(semente: number): [number, number] {
     for (let z = -raio; z <= raio; z += 8) {
       for (let x = -raio; x <= raio; x += 8) {
         if (Math.max(Math.abs(x), Math.abs(z)) !== raio) continue;
-        if (celulaPlana(x, z, semente, 0.32) && margemSeca(x, z, semente)) return [x, z];
+        if (celulaPlana(x, z, semente, 0.32) && margemSeca(x, z, semente) && manso(x, z, semente)) return [x, z];
       }
     }
   }
-  return [0, 0];
+  return null;
 }
 
 /** Célula de início da semente: margem do lago da bacia da origem. */
 export function inicioDoMundo(semente: number = SEMENTE_MUNDO): [number, number] {
-  let pos = cache.get(semente);
+  const chave = chaveDoMundo(semente);
+  let pos = cache.get(chave);
   if (!pos) {
     pos = buscar(semente);
     if (cache.size > 64) cache.clear();
-    cache.set(semente, pos);
+    cache.set(chave, pos);
   }
   return [pos[0], pos[1]];
 }

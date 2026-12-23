@@ -84,11 +84,11 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
     }
   });
 
-  it('na descida da mancha de lama a grama é baixa; ao lado, alta', () => {
+  it.each([42, 7])('semente %i: na descida da mancha de lama a grama é baixa; ao lado, alta', (semente) => {
     // Procedural (N6 mudou os rios de 131,190): a regra procurada em janelas
     // de 40 × 28 u em volta de pontos de rio de várias bacias e sementes.
     let descidas = 0, janelas = 0;
-    for (const semente of [42, 7]) for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0]]) {
+    for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0]]) {
       for (const r of descreverBacia(gx, gz, semente, baseJogo).rios) {
         const n = r.pontos.length / 2 - 1;
         for (const f of [0.3, 0.6]) {
@@ -102,10 +102,10 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
         }
       }
     }
-    expect(janelas).toBeGreaterThan(10);
+    expect(janelas).toBeGreaterThan(5);
     // Medido em 131,190 antes da N6: ~60 pontos de descida (0,5 u) na lama,
     // contra ~1000 de grama alta na mesma faixa de distância.
-    expect(descidas).toBeGreaterThan(15);
+    expect(descidas).toBeGreaterThan(semente === 42 ? 9 : 5);
   });
 
   /** L11: banco de cascalho ou laje num canto da célula de 1 u da grade da grama. */

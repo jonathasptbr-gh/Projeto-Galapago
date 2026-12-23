@@ -15,10 +15,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-5. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`. Cenas em ⚙ › [REVISÃO](guias/medicao.md#revisão).
-6. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL, CÂMERA PRÓXIMA (CP1) e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
-7. **Relevo novo e margens:** RELEVO NOVO, MARGEM SEGUE O CHÃO e MARGEM FIRME (B60) aprovados pelo operador (2026-12-23), ainda desligados ([relevo](guias/mundo.md#relevo-novo), [margem](guias/agua.md#perfil-da-margem)). Fixar muda o mapa, perde as crateras salvas (sobe `VERSAO_GERADOR`) e corrige o B84; a vida continua.
-8. **VITÓRIA-RÉGIA REAGE:** o operador recusou o movimento (2026-12-23); fica desligada até o movimento ser refeito ([guia](guias/agua.md#retoques-da-água)).
+5. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL, CÂMERA PRÓXIMA (CP1) e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
+6. **VITÓRIA-RÉGIA REAGE:** o operador recusou o movimento (2026-12-23); fica desligada até o movimento ser refeito ([guia](guias/agua.md#retoques-da-água)).
 
 ## Bugs
 
@@ -27,9 +25,9 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
-| B60 | riacho flutuante e morros cortados (operador, 2026-12-20): a água no ar (até 0,5% da beira dos rios, e lagoa sobre lagoa) sai com a MARGEM FIRME, desligada; sobram paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
+| B60 | riacho flutuante e morros cortados (operador, 2026-12-20): a água no ar está corrigida ([margem firme](guias/agua.md#perfil-da-margem)); sobram paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
+| B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863) | água, relevo | aberto |
 | B83 | depois do fogo, o aterro perto do pé pode sumir com o tronco caído (achado no CB4) | fogo, cratera | medido em Node; não entrou no RT5 |
-| B84 | fora da montanha, rio em cima de crista: com o chão dos dois lados mais de 1 u abaixo da água em 0 a 15 de ~10 mil trechos por semente (o pior, 4 u: semente 2, -1266/227). Na montanha, corrigido na MA2 | água, relevo | corrigido só com RELEVO NOVO ligado; sai quando ele ficar fixo |
 | B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
 
 ## Esqueleto — o jogo em versão crua (Agora)

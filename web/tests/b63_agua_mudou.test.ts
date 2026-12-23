@@ -290,7 +290,8 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
         const nova = new Microfauna(semente);
         const ids = (q: Microfauna): string[] => {
           q.refazer(em.x, em.z, c.m, ctx);
-          return bichosDaAgua(q).map((o) => o.id).sort();
+          // Quem já está indo embora (o lugar secou agora) não é mais do lugar.
+          return bichosDaAgua(q).filter((o) => !o.saindo).map((o) => o.id).sort();
         };
         expect(ids(mf)).toEqual(ids(nova));
       }

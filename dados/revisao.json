@@ -14,18 +14,6 @@
       ]
     },
     {
-      "nome": "MONTANHA",
-      "opcoes": ["montanha"],
-      "cenas": [
-        { "nome": "PÉ DO PAREDÃO", "olhe": "a parede de rocha e o tamanho dela", "montanha": "pe", "clima": "limpo" },
-        { "nome": "SUBIDA", "olhe": "a rampa que leva ao cume", "montanha": "subida", "clima": "limpo" },
-        { "nome": "CUME", "olhe": "o alto: chão, plantas e vista", "montanha": "cume", "clima": "limpo" },
-        { "nome": "CACHOEIRA", "olhe": "a queda e a rocha em volta", "montanha": "cachoeira", "clima": "limpo" },
-        { "nome": "LAGO DO ALTO", "olhe": "a margem de pedra e de seixo", "montanha": "lago", "clima": "limpo" },
-        { "nome": "TRAVESSIA DE PEDRAS", "olhe": "ela cruza o rio pulando de pedra em pedra", "montanha": "travessia", "clima": "limpo" }
-      ]
-    },
-    {
       "nome": "CÂMERA PRÓXIMA",
       "opcoes": ["cameraProxima"],
       "cenas": [

@@ -35,7 +35,7 @@ import { sobUrzeDaSerra, urzeDaCelula } from '../src/sim/urze';
 import { floraDoJogo } from './apoio/flora';
 
 const SEMENTES = [20261130, 42, 7, 3, 11] as const;
-afterEach(() => { SERRA_VIVA.ligada = RELEVO_NOVO.ligada = false; });
+afterEach(() => { SERRA_VIVA.ligada = false; RELEVO_NOVO.ligada = true; });
 
 const chaoDe = (s: number) => (x: number, z: number): number => alturaJogoEm(x, z, s);
 /** Pontos de serra cheia da semente, longe uns dos outros. */

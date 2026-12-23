@@ -1,22 +1,25 @@
 /**
- * RT8: a opção RELEVO NOVO (⚙ › TESTES DA VERSÃO), desligada. Ligada, o chão
- * de fora da montanha ganha colinas, barrancos, ravinas e desníveis
- * (`relevo_formas.ts`). Muda o chão: quem a troca recarrega o jogo, e o Worker
- * recebe o mesmo valor. Desligada, o mundo é bit a bit o de sempre.
+ * RT8: as colinas, barrancos, ravinas e desníveis do chão de fora da montanha
+ * (`relevo_formas.ts`), fixos em todo mundo.
  */
-export const RELEVO_NOVO = { ligada: false };
+export const RELEVO_NOVO = {
+  /** @soTeste os testes desligam-nos para comparar com o chão sem eles. */
+  ligada: true,
+};
 
 /**
- * DS11: a opção MARGEM SEGUE O CHÃO, desligada. Ligada, a lâmina do rio recua
- * no lado em que o chão sobe e avança no que ele baixa
- * (`hidrografia.fatorDaMargem`). Muda água e chão: também recarrega.
+ * DS11: a lâmina do rio recua no lado em que o chão sobe e avança no que ele
+ * baixa (`hidrografia.fatorDaMargem`). Fixa.
  */
-export const MARGEM_NO_CHAO = { ligada: false };
+export const MARGEM_NO_CHAO = {
+  /** @soTeste os testes desligam-na para comparar com o rio sem ela. */
+  ligada: true,
+};
 
 /**
- * B60: a opção MARGEM FIRME, desligada. Ligada, onde uma água fica perto de
- * outra mais baixa o chão da margem da de cima segura o nível dela e desce em
- * barranco até a de baixo (`hidrografia.margemFirme`). Muda o chão: também
- * recarrega.
+ * B60: onde uma água fica perto de outra mais baixa, o chão da margem da de
+ * cima segura o nível dela e desce em barranco até a de baixo
+ * (`hidrografia.margemFirme`). Fixa; só os testes e a busca do TELEPORTE
+ * (`lamina_beira`) a desligam.
  */
-export const MARGEM_FIRME = { ligada: false };
+export const MARGEM_FIRME = { ligada: true };

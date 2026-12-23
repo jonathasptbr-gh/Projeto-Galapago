@@ -45,23 +45,24 @@ function emOrdem(d: DadosJanelaPreparados): DadosJanelaPreparados {
 const PASSOS: Array<[number, number]> = [[0, 0], [16, 0], [32, 16], [16, 16]];
 
 describe('M-L4 — memória do Worker entre pedidos', () => {
-  it.each([42, 7, 1234])('semente %i: cada preparo da caminhada é igual ao feito do zero', (semente) => {
+  it.each([['a janela inteira', 42, 0, 1], ['a caminhada', 42, 0, 2], ['o resto da caminhada', 42, 1, 4], ['a caminhada', 7, 0, 4], ['a caminhada', 1234, 0, 4]] as const)('%s da semente %i: cada preparo é igual ao feito do zero', (nome, semente, de, ate) => {
     const [ox, oz] = origemDoSelo(semente);
     const memoria = novaMemoriaJanela(semente);
     let anteriores = new Set<string>();
     const selo: EdicaoRelevo = { x: ox + 56.5, z: oz + 40.5, ...SELO_RELEVO.cratera };
-    PASSOS.forEach(([dx, dz], k) => {
+    PASSOS.slice(0, ate).forEach(([dx, dz], k) => {
       const x = ox + dx, z = oz + dz;
       const todos = chunksDaJanela(x, z);
       // Como o jogo: o Worker prepara só os chunks que a cena ainda não tem.
-      // Na primeira janela a memória está vazia: a semente 42 confere os 25
-      // chunks, e as outras a coluna do leste (a borda que o passo 1 estende).
+      // Na primeira janela a memória está vazia: um caso confere os 25 chunks,
+      // e os outros a coluna do leste (a borda que o passo 1 estende).
       const novos = k > 0 ? todos.filter((c) => !anteriores.has(c.join()))
-        : semente === 42 ? todos : todos.filter(([cx]) => cx === todos[todos.length - 1][0]);
+        : nome === 'a janela inteira' ? todos : todos.filter(([cx]) => cx === todos[todos.length - 1][0]);
       expect(novos.length).toBeGreaterThanOrEqual(5);
       anteriores = new Set(todos.map((c) => c.join()));
       const edicoes = k >= 2 ? [selo] : [];
       const comMemoria = prepararJanela(x, z, semente, novos, edicoes, undefined, { estatico: true, memoria });
+      if (k < de) return;
       const doZero = prepararJanela(x, z, semente, novos, edicoes, undefined, { estatico: true });
       expect(desvio(emOrdem(comMemoria), emOrdem(doZero)), `passo ${k} (${x}, ${z})`).toBeNull();
       // O que sai é cópia: zerar (como a transferência faz) não toca a memória.
@@ -73,7 +74,7 @@ describe('M-L4 — memória do Worker entre pedidos', () => {
     });
     expect(memoria.chunks.size).toBeLessThanOrEqual(TETO_CHUNKS_MEMORIA);
     // O campo guardado é o da última janela, sem a cratera.
-    const ultimo = PASSOS[PASSOS.length - 1];
+    const ultimo = PASSOS[ate - 1];
     expect(Array.from(memoria.campo!.base)).toEqual(Array.from(gerarJanela(ox + ultimo[0], oz + ultimo[1], semente).relevo!.base));
   });
 
