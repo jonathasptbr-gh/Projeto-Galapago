@@ -85,9 +85,8 @@ export const PE_ESTREITA = 0.55;
 export const PE_SEM_RAIZ = 0.16;
 const PE_MAX = 1.0;
 
-/** Maior raio dos lados dos triângulos que cruzam a altura `y`. */
-function raioNoCorte(v: ArrayLike<number>, y: number): number {
-  let r = 0;
+/** Os pontos (x, z) dos lados dos triângulos que cruzam a altura `y`. */
+export function pontosNoCorte(v: ArrayLike<number>, y: number, ver: (x: number, z: number) => void): void {
   for (let t = 0; t + 8 < v.length; t += 9) {
     for (let e = 0; e < 3; e++) {
       const a = t + e * 3, b = t + ((e + 1) % 3) * 3;
@@ -95,9 +94,15 @@ function raioNoCorte(v: ArrayLike<number>, y: number): number {
       if ((ya - y) * (yb - y) > 0 || ya === yb) continue;
       const f = (y - ya) / (yb - ya);
       const x = v[a] + (v[b] - v[a]) * f, z = v[a + 2] + (v[b + 2] - v[a + 2]) * f;
-      r = Math.max(r, Math.hypot(x, z));
+      ver(x, z);
     }
   }
+}
+
+/** Maior raio dos lados dos triângulos que cruzam a altura `y`. */
+function raioNoCorte(v: ArrayLike<number>, y: number): number {
+  let r = 0;
+  pontosNoCorte(v, y, (x, z) => { r = Math.max(r, Math.hypot(x, z)); });
   return r;
 }
 

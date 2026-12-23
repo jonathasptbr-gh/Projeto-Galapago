@@ -669,8 +669,9 @@ export function vaosDoRamo(atlas, especie, v = 0) {
  * (64 % vazio). Para cada célula de ramo e de tufo do atlas sai daqui um
  * polígono convexo (no espaço da célula, 0..1, y para baixo) que cobre tudo o
  * que o recorte da copa (`copa_t3_view`, `RECORTE`: alfa × (1 + 0,35·lod) ≥
- * 0,5) pode deixar passar, e o jogo troca o cartão por ele (`ajustarCartoesT3`,
- * chave `cartaoAjustadoCopas`). Conservador, como o da grama:
+ * 0,5) pode deixar passar. O jogo desenha o cartão inteiro (o ajustado não
+ * rendeu no aparelho) e só usa a grade do atlas que vai junto (`colunas`,
+ * `linhas`, `recuo`), na copa da sombra (`copa_sombra_simples`). Conservador, como o da grama:
  *
  * - os mips 0..`niveis` do atlas INTEIRO (caixa 2×2, a do `generateMipmap`;
  *   a borda da célula lê o vizinho, como na GPU), cada um no filtro bilinear
@@ -691,8 +692,7 @@ export function vaosDoRamo(atlas, especie, v = 0) {
  * poupar ≥ 0,04 u² (~45 px de perto), então o ramo para no 4 (+1 vértice e +1
  * triângulo, −21 % de área) e o tufo no 6 (+2 e +2, −16 %). Os triângulos da
  * copa sobem 1,9× (28 040 → ~53 700 no pacote; com 5 e 7 seriam 2,7×, para
- * −33 % e −21 %). A medida no aparelho (`copa-sem-cartao-ajustado`) decide se
- * vale o próximo passo ou se volta.
+ * −33 % e −21 %).
  */
 export const CONTORNO_T3 = Object.freeze({ niveis: 4, grade: 256, margem: 1.5, verticesRamo: 4, verticesTufo: 6 });
 

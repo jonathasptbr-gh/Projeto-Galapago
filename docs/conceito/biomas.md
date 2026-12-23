@@ -4,7 +4,7 @@ Estado: decidido-não-implementado
 
 Andar para longe do início leva ao frio: mata mista, conífera, tundra e gelo. **O frio vira um lugar aonde se chega andando**, não só uma estação.
 
-**Já existe:** a temperatura de cada lugar ([mundo](../guias/mundo.md)), os modelos das espécies frias, fora do mapa ([flora](../guias/flora.md)), e o ritmo de dia, estação e ano ([clima](../guias/clima.md)). Só o frio da criatura lê o lugar; o mundo desenhado é igual em toda latitude.
+**Já existe:** a temperatura de cada lugar ([clima](../guias/clima.md)), os modelos das espécies frias, fora do mapa ([flora](../guias/flora.md)), e o ritmo de dia, estação e ano ([clima](../guias/clima.md)). Só o frio da criatura lê o lugar; o mundo desenhado é igual em toda latitude.
 
 ## Decisões do operador
 
@@ -36,7 +36,7 @@ Regra de ouro: na faixa amena a latitude não esfria nada; só a altitude pesa, 
 - **GL2 — Clima pelo lugar.** Hoje a temperatura do clima é uma só para o mundo.
   - O mostrador, a chuva e a neve leem a temperatura de onde a criatura está; a altitude entra ponto a ponto no chão: com o mesmo céu, chove no vale e neva na serra.
   - **Neve de equilíbrio:** o trecho novo da janela nasce sem neve; no frio ele já nasce branco, por uma função pura da temperatura média e da estação. Na calota a neve é permanente.
-- **GL3 — Flora por faixa.** Densidade e espécies seguem a faixa; os nichos estão em `flora_especies.json`, chave `frias`.
+- **GL3 — Flora por faixa.** Densidade e espécies seguem a faixa; os nichos estão em `flora_especies.json`, chave `frias`. A conífera de hoje fica ao lado do abeto (operador).
   - A linha de árvore passa a ser a temperatura, no lugar do nível fixo `LINHA_ARVORE`. Proposta a confirmar: verão médio de ~10 °C, que na amena cobre de árvore a serra de hoje até o topo.
   - Tundra sem árvore, com chão e cor de grama próprios.
   - A mata boreal densa de abeto pesa mais que a conífera de hoje: medir antes de fixar a densidade.
@@ -50,10 +50,14 @@ Regra de ouro: na faixa amena a latitude não esfria nada; só a altitude pesa, 
 
 **Quem usa depois:** a fauna lê a faixa como lê o bioma, a migração vale/serra segue a altitude fria, a zona sazonal é faixa × estação; no frio o fruto atrasa e o fogo tem menos o que queimar.
 
+## Lugares aprovados (LC2, LC6, LC9 e LC13 a LC16)
+
+Serra e pântano refeitos, mata fria, taiga, turfeira e vale cárstico: a ficha de cada um está no [estudo dos biomas](../estudos/liberdade-biomas/README.md), fonte até o item entrar. O vale pede conceito com o operador antes.
+**Bolsões frios:** a serra e a montanha estreiam as peças das faixas frias, em manchas; o vizinho entra primeiro no chão, depois na moita, por fim na árvore.
+
 ## Perguntas abertas
 
-1. A conífera atual sai das faixas frias ou fica ao lado do abeto (GL3)?
-2. O rio que corre também congela, ou só o lago (GL4)? E como a criatura bebe onde tudo é gelo?
-3. O caminho de ~8,2 h de trote até o polo deve caber numa vida só, ou é para poucas (GL5)?
-4. Como repetir o relevo além do polo sem quebrar "a mesma semente, o mesmo mundo" e o save (GL5)?
-5. O frio cresce para o norte e para o sul: para que lado fica o sol de cada um (GL6)?
+1. O rio que corre também congela, ou só o lago (GL4)? E como a criatura bebe onde tudo é gelo?
+2. O caminho de ~8,2 h de trote até o polo deve caber numa vida só, ou é para poucas (GL5)?
+3. Como repetir o relevo além do polo sem quebrar "a mesma semente, o mesmo mundo" e o save (GL5)?
+4. O frio cresce para o norte e para o sul: para que lado fica o sol de cada um (GL6)?

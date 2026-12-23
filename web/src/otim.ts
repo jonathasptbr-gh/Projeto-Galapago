@@ -3,7 +3,7 @@
  *
  * Cada chave escolhe entre dois caminhos do desenho e é lida no ponto de uso;
  * o valor daqui é o padrão do jogo. Podem escrevê-las as etapas do TESTE DE
- * GPU (`teste_gpu_jogo`), os botões de ⚙ › TESTES DA VERSÃO e SOMBRA (TESTE),
+ * GPU (`teste_gpu_jogo`), os botões de ⚙ › TESTES DA VERSÃO,
  * o censo de visibilidade (`visibilidade.ts`) e a captura
  * (`__GALAPAGO__.otim`). Marcas: [reserva] caminho alternativo pronto que
  * nasce desligado; [escolha] opção visual que um botão liga; [medição] só
@@ -24,19 +24,18 @@ export const OTIM = {
    * (`sombra_encaixe`), com a fase presa a uma âncora de 16 u perto do foco:
    * andando, a borda das sombras não cintila com o passo do foco. Ligada por
    * decisão do operador (no aparelho a sombra melhora um pouco e a qualidade
-   * fica igual); o botão SOMBRA NA GRADE em SOMBRA (TESTE) troca. Desligada:
+   * fica igual); a etapa `sombra-p0` a desliga. Desligada:
    * a câmera no foco contínuo.
    */
   encaixeTexel: true,
   /**
    * L3.5 [P1]: o mapa de sombra estático fica guardado (`sombra_cache`) e só
    * é redesenhado quando algo muda (cena na região, sol além do atraso
-   * tolerado — 1 px do buffer por padrão, 0,5 px no botão SOMBRA GUARDADA em
-   * SOMBRA (TESTE) —, foco, vista fora da região, uniforme da profundidade,
-   * o teto de quadros, sol baixo); nos outros quadros só o lobo é redesenhado
+   * tolerado (1 px do buffer), foco, vista fora da região, uniforme da
+   * profundidade, sol baixo); nos outros quadros só o lobo é redesenhado
    * num retângulo do mapa (remendo). Ligada por decisão do operador (no
-   * aparelho, sem perda de qualidade nem diferença de FPS percebida); o botão
-   * também a desliga. Desligada: o mapa inteiro todo quadro.
+   * aparelho, sem perda de qualidade nem diferença de FPS percebida); a etapa
+   * `sombra-p0` a desliga. Desligada: o mapa inteiro todo quadro.
    */
   cacheSombra: true,
   /**
@@ -159,21 +158,6 @@ export const OTIM = {
    */
   cartaoAjustado: true,
   /**
-   * AC7b [reserva]: o cartão de ramo e o billboard do miolo das copas T3 viram o
-   * polígono ajustado ao alfa da célula (`flora_t3.bin` › `contornos`,
-   * `copa_t3_view.ajustarCartoesT3`): ramo 4 vértices e 2 triângulos no lugar
-   * de 3 e 1, com 79 % da área; tufo 6 e 4 no lugar de 4 e 2, com 84 %. A
-   * gêmea do pré-passe e a sombra leem a mesma geometria. A troca refaz os
-   * atributos da copa (guardados das duas formas: a volta não sobe nada).
-   * Trocar só por `flora_detalhada.definirCartaoAjustadoCopas`. Desligada:
-   * o triângulo e o quadrado inteiros, como antes.
-   * AC7c (operador, 2026-12-17, TESTE DE GPU no S24 da 0.1.125): desligada
-   * por padrão — o contorno não poupou nada medível (−0,2 ms [−1,8 a 0,65])
-   * e punha +93 mil triângulos no quadro, quase dobrando o passe de sombra.
-   * O código e o botão ficam; a etapa `copa-com-cartao-ajustado` mede ligar.
-   */
-  cartaoAjustadoCopas: false,
-  /**
    * AC8: ordem dos opacos (`ordem_opacos`). Depois da ordem do three
    * (`renderOrder`, id do material, distância), cada trecho da lista é partido
    * de forma estável: quem grava profundidade sem `discard` (chão, plantas sem
@@ -221,13 +205,6 @@ export const OTIM = {
    */
   copaSombraCincoAmostras: true,
   /**
-   * RT2: a copa deitada da caída recente com ~50 % das folhas da árvore em pé
-   * (`COPA_DEITADA.folhas`); desligada, os ~70 % do B49c. [escolha]
-   * [decisão: Chaves de desempenho ainda abertas]: botão COPA CAÍDA em ⚙ › TESTES DA VERSÃO (troca ao vivo,
-   * `definirCopaCaidaRala`).
-   */
-  copaCaidaRala: true,
-  /**
    * AG1b [escolha, desligada] [decisão: Retoques da água]: CONTORNO NA LINHA D'ÁGUA — a espuma, o anel e o
    * V do rastro (ANTIGO) nascem na seção do objeto na linha d'água (pedra =
    * domo cortado no nível, tronco = o trecho que cruza a água, objeto inteiro
@@ -274,7 +251,7 @@ export const OTIM = {
   // --- Passe final ---
   /**
    * AC4: nitidez (RCAS do FSR 1) dentro do passe final, contra o amolecido da
-   * tela ampliando os 720p (`nitidez.ts`; força em `?nitidez=`). Só no modo
+   * tela ampliando os 720p (`nitidez.ts`). Só no modo
    * Normal. Desligada: o passe final de antes (a mesma imagem, byte a byte).
    */
   nitidezFinal: true,

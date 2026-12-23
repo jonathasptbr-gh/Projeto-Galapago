@@ -64,14 +64,14 @@ const CERNE = '#d3a875';
 const ANEL = '#9c6e45';
 const MIOLO = '#bb8f5d';
 const OCO = '#2e1d12';
-const MUSGO = '#5c9a3a';
+export const MUSGO = '#5c9a3a';
 const MUSGO_CLARO = '#8cc24f';
 const SECO = '#6b5543';
-const SECO_CLARO = '#9a8370';
+export const SECO_CLARO = '#9a8370';
 const TERRA = '#4a3626';
 const TERRA_CLARA = '#6e5238';
 
-class Oficina {
+export class Oficina {
   v: number[] = [];
   c: string[] = [];
   n: number[] = [];
@@ -160,20 +160,20 @@ function tampaCortada(o: Oficina, anel: V3[], centro: V3, eixo: V3): void {
 }
 
 /** Ponta quebrada: lascas em dente, mais claras (madeira exposta). */
-function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: () => number, alcance: number): void {
+export function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: () => number, alcance: number, casca = CASCA): void {
   const k = anel.length;
   const picos = anel.map((p) => soma(soma(centro, mul(sub(p, centro), 0.4 + 0.3 * r())), mul(eixo, alcance * (0.3 + 0.9 * r()))));
   for (let i = 0; i < k; i++) {
     const q = (i + 1) % k;
     const fora = unit(soma(sub(anel[i], centro), mul(eixo, 0.6)));
-    o.tri(anel[i], picos[i], anel[q], [CASCA, CERNE, CASCA], [fora, eixo, fora], fora);
-    o.tri(anel[q], picos[i], picos[q], [CASCA, CERNE, MIOLO], [fora, eixo, eixo], fora);
+    o.tri(anel[i], picos[i], anel[q], [casca, CERNE, casca], [fora, eixo, fora], fora);
+    o.tri(anel[q], picos[i], picos[q], [casca, CERNE, MIOLO], [fora, eixo, eixo], fora);
     o.tri(picos[i], centro, picos[q], [CERNE, ANEL, CERNE], [eixo, eixo, eixo], eixo);
   }
 }
 
 /** Tufos de musgo no alto da casca (três triângulos por tufo). */
-function musgo(o: Oficina, centros: V3[], raios: number[], r: () => number, n: number): void {
+export function musgo(o: Oficina, centros: V3[], raios: number[], r: () => number, n: number): void {
   for (let m = 0; m < n; m++) {
     const s = Math.min(centros.length - 2, Math.floor(r() * (centros.length - 1)));
     const t = r();
@@ -298,7 +298,7 @@ const SECA_CLARA = '#a39280';
  * rente ao chão, meio enterrada). Afina de `r0` a `r1`; `ponta` fina (cone) ou
  * quebrada (o resto grosso, madeira clara à mostra).
  */
-function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number, opc: {
+export function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number, opc: {
   segs: number; lados: number; queda: number; chao?: number; ponta: 'fina' | 'quebrada'; cor: [string, string]; r: () => number;
 }): void {
   const d = unit(dir);
@@ -330,7 +330,7 @@ function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number,
   }
 }
 
-const entre = (r: () => number, [a, b]: readonly [number, number]): number => a + (b - a) * r();
+export const entre = (r: () => number, [a, b]: readonly [number, number]): number => a + (b - a) * r();
 
 /**
  * R6 — a raizeira sem torrão (antiga): do pé do tronco (`anel` na ponta da
@@ -338,7 +338,7 @@ const entre = (r: () => number, [a, b]: readonly [number, number]): number => a 
  * trás e para os lados (as de baixo correm rente ao chão; as de cima ficam
  * no ar, secas), e os restos curtos e grossos das que partiram.
  */
-function raizeiraNua(o: Oficina, anel: V3[], c: V3, rt: number, r: () => number, n: { inteiras: number; restos: number }): void {
+export function raizeiraNua(o: Oficina, anel: V3[], c: V3, rt: number, r: () => number, n: { inteiras: number; restos: number }): void {
   // O pé: a tampa escura de raiz velha (sem o corte claro da serra).
   const eixo: V3 = [-1, 0, 0];
   const centroPe = soma(c, [-rt * 0.35, 0, 0]);
@@ -521,11 +521,11 @@ function torraoRecente(o: Oficina, c0: V3, r: () => number): void {
   }
 }
 
-const RAIZ = '#5a4130';
+export const RAIZ = '#5a4130';
 const RAIZ_CLARA = '#86694c';
 
 /** Torrão: pirâmide dupla torta de terra (6 triângulos), normal para fora. */
-function torrao(o: Oficina, c: V3, tam: number, r: () => number): void {
+export function torrao(o: Oficina, c: V3, tam: number, r: () => number): void {
   const giro = r() * TAU;
   const anel: V3[] = [0, 1, 2].map((i) => {
     const a = giro + (TAU * i) / 3;
@@ -543,6 +543,27 @@ function torrao(o: Oficina, c: V3, tam: number, r: () => number): void {
   }
 }
 
+/** A boca de um tronco oco: o aro de madeira e a parede de dentro, escura. */
+export function bocaOca(o: Oficina, fim: V3[], cf: V3, eixo: V3, casca: string, fundura = 0.45): void {
+  const lados = fim.length;
+  const dentro = fim.map((p) => soma(cf, mul(sub(p, cf), 0.62)));
+  const fundo = dentro.map((p) => soma(p, mul(eixo, -fundura)));
+  for (let k = 0; k < lados; k++) {
+    const q = (k + 1) % lados;
+    o.tri(fim[k], dentro[k], dentro[q], [casca, MIOLO, MIOLO], [eixo, eixo, eixo], eixo);
+    o.tri(fim[k], dentro[q], fim[q], [casca, MIOLO, casca], [eixo, eixo, eixo], eixo);
+    const nk = unit(sub(cf, dentro[k])), nq = unit(sub(cf, dentro[q]));
+    const para = unit(soma(nk, nq));
+    o.tri(dentro[k], fundo[k], fundo[q], [MIOLO, OCO, OCO], [nk, nk, nq], para);
+    o.tri(dentro[k], fundo[q], dentro[q], [MIOLO, OCO, MIOLO], [nk, nq, nq], para);
+  }
+  const cFundo = soma(cf, mul(eixo, -fundura));
+  for (let k = 0; k < lados; k++) {
+    const q = (k + 1) % lados;
+    o.tri(fundo[k], cFundo, fundo[q], [OCO, OCO, OCO], [eixo, eixo, eixo], eixo);
+  }
+}
+
 /** 3 — partido em dois, o pedaço de trás oco (a madeira podre aparece). */
 function caidoPartido(): MalhaCaido {
   const r = sorteio(0x7c1d03);
@@ -552,25 +573,7 @@ function caidoPartido(): MalhaCaido {
   const p1 = eixoDeitado(2.1, (t) => 0.17 + (0.16 - 0.17) * t, 3, r);
   const a1 = tubo(o, { centros: p1.centros, raios: p1.raios, lados, cor: corCasca(lados, 0.4) });
   tampaCortada(o, a1[0], p1.centros[0], [-1, 0, 0]);
-  const fim = a1[a1.length - 1], cf = p1.centros[p1.centros.length - 1];
-  // A boca do oco: aro de madeira e a parede de dentro, escura.
-  const dentro = fim.map((p) => soma(cf, mul(sub(p, cf), 0.62)));
-  const fundo = dentro.map((p) => soma(p, [-0.45, 0, 0]));
-  const eixo: V3 = [1, 0, 0];
-  for (let k = 0; k < lados; k++) {
-    const q = (k + 1) % lados;
-    o.tri(fim[k], dentro[k], dentro[q], [CASCA, MIOLO, MIOLO], [eixo, eixo, eixo], eixo);
-    o.tri(fim[k], dentro[q], fim[q], [CASCA, MIOLO, CASCA], [eixo, eixo, eixo], eixo);
-    const nk = unit(sub(cf, dentro[k])), nq = unit(sub(cf, dentro[q]));
-    const para = unit(soma(nk, nq));
-    o.tri(dentro[k], fundo[k], fundo[q], [MIOLO, OCO, OCO], [nk, nk, nq], para);
-    o.tri(dentro[k], fundo[q], dentro[q], [MIOLO, OCO, MIOLO], [nk, nq, nq], para);
-  }
-  const cFundo = soma(cf, [-0.45, 0, 0]);
-  for (let k = 0; k < lados; k++) {
-    const q = (k + 1) % lados;
-    o.tri(fundo[k], cFundo, fundo[q], [OCO, OCO, OCO], [eixo, eixo, eixo], eixo);
-  }
+  bocaOca(o, a1[a1.length - 1], p1.centros[p1.centros.length - 1], [1, 0, 0], CASCA);
   // Pedaço 2: a copa da árvore, um pouco virado e deslocado.
   const p2 = eixoDeitado(1.7, (t) => 0.15 + (0.09 - 0.15) * t, 3, r, 0);
   const giro = 0.22, dz = 0.18, x0 = 2.3;

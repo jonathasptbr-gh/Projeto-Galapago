@@ -10,7 +10,7 @@
  */
 import { sal } from './campo';
 import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
-import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
+import { MONTANHA, chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
@@ -60,14 +60,15 @@ const DOBRA = 9;
 const memo = new Map<number, number>();
 /** Os nós com água a menos de `UMIDO[1]` (u): só junto deles se procura a margem. */
 const molhados = new Set<number>();
-let sementeDoMemo = Number.NaN;
+let mundoDoMemo = Number.NaN;
 
 /** Quanto (0..1) a falta de grama diminui no nó `(i, k)`: pela água perto e pela dobra do morro (a crista soma). */
 function abrigoNoNo(i: number, k: number, semente: number): number {
-  if (semente !== sementeDoMemo || memo.size > 60_000) {
+  const mundo = chaveDoMundo(semente);
+  if (mundo !== mundoDoMemo || memo.size > 60_000) {
     memo.clear();
     molhados.clear();
-    sementeDoMemo = semente;
+    mundoDoMemo = mundo;
   }
   const chave = i * 1048576 + k;
   let v = memo.get(chave);
@@ -182,12 +183,13 @@ export function tomDoAlto(x: number, z: number, semente: number): number {
 
 /** O porte da grama nos nós de `PASSO`: cada fio o pergunta, e a conta do maciço por fio pesava mais que o resto do semeio. */
 const portes = new Map<number, number>();
-let sementeDosPortes = Number.NaN;
+let mundoDosPortes = Number.NaN;
 
 function porteNoNo(i: number, k: number, semente: number): number {
-  if (semente !== sementeDosPortes || portes.size > 60_000) {
+  const mundo = chaveDoMundo(semente);
+  if (mundo !== mundoDosPortes || portes.size > 60_000) {
     portes.clear();
-    sementeDosPortes = semente;
+    mundoDosPortes = mundo;
   }
   const chave = i * 1048576 + k;
   let v = portes.get(chave);

@@ -10,7 +10,7 @@ import { aoVoltarContexto, ligarVoltaDoContexto } from './contexto_gl';
 import { OTIM } from './otim';
 import { alivioNevoa } from './nevoa_perto';
 import { criarOrdemOpacos } from './ordem_opacos';
-import { CORTE_FXAA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, NITIDEZ_PADRAO } from './nitidez';
+import { FORCA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, pedeFxaa } from './nitidez';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
@@ -167,13 +167,6 @@ export class Pipeline {
   private readonly material: THREE.ShaderMaterial;
   /** Opção de imagem Pixel 1/3 (`estilo_imagem.ts`); `null` nas outras. */
   estiloImagem: GanchoEstiloImagem | null = null;
-  /** AC4: força da nitidez no passe final (0–1, `?nitidez=`; `nitidez.ts`). */
-  nitidez = NITIDEZ_PADRAO;
-  /**
-   * AC4 (⚙ FXAA NA ALTA): o FXAA junto com a nitidez (corte de 2, D-L9).
-   * Ligado por padrão (operador, 2026-12-17: "configurações ideais de visual").
-   */
-  fxaaForcado = true;
   /** Tempo de GPU por passe (`?perf=1` com a extensão); `null` não mede nada. */
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
@@ -186,6 +179,8 @@ export class Pipeline {
   /** Perfil de qualidade (`qualidade.ts`): o que MÉDIA e BAIXA cortam. */
   private feixesLigados = true;
   private tiltLigado = true;
+  /** No celular deitado o desfoque de distância é o de em pé. */
+  celularDeitado = false;
   private fxaaLigado = true;
   private atmosfera: EstiloAtmosfera | null = null;
   /** As cores fixas do estilo e da atmosfera, já lineares (o quadro só copia e multiplica). */
@@ -578,18 +573,8 @@ ${GLSL_NITIDEZ}
     this.atualizarFxaa();
   }
 
-  /**
-   * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou
-   * mais por pixel CSS — o serrilhado nessa densidade some no celular. AC4:
-   * com a nitidez ligada e o botão FXAA NA ALTA desligado, o corte desce a 1,7
-   * e a ALTA em 720p (1,75 no S24) fica sem ele; no padrão (`fxaaForcado`) o
-   * corte é 2 e ela tem FXAA e RCAS. Chamado a cada quadro (o TESTE DE GPU
-   * troca a chave no meio).
-   */
   private atualizarFxaa(): void {
-    const densidade = this.dpr * (this.scale / 100);
-    const corte = OTIM.nitidezFinal && this.nitidez > 0 && !this.fxaaForcado ? CORTE_FXAA_NITIDEZ : 2;
-    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && densidade < corte ? 1 : 0;
+    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && pedeFxaa(this.dpr * (this.scale / 100)) ? 1 : 0;
   }
 
   /** Pixel 1/3: o código do passe final, para o modo montar o seu (sem a nitidez do AC4). */
@@ -701,7 +686,7 @@ ${GLSL_NITIDEZ}
     u.uNevoaPiso.value = alivio.piso;
     u.uNevoaForca.value = a.nevoaForca * q.nevoa;
 
-    const retrato = a.tiltRetrato + (1 - a.tiltRetrato) * THREE.MathUtils.smoothstep(aspecto, 0.85, 1.2);
+    const retrato = a.tiltRetrato + (1 - a.tiltRetrato) * (this.celularDeitado ? 0 : THREE.MathUtils.smoothstep(aspecto, 0.85, 1.2));
     u.uTilt.value = !this.tiltLigado ? 0 : a.tiltForca * retrato;
     u.uTiltIni.value = a.tiltInicio;
     u.uTiltFim.value = Math.max(a.tiltFim, a.tiltInicio + 0.5);
@@ -825,7 +810,7 @@ ${GLSL_NITIDEZ}
     c?.trocar('final');
     // AC4: a nitidez só no passe final do Normal (o Pixel e o estilo2 trocam o material).
     this.atualizarFxaa();
-    u.uNitidez.value = OTIM.nitidezFinal && this.quad.material === this.material ? this.nitidez : 0;
+    u.uNitidez.value = OTIM.nitidezFinal && this.quad.material === this.material ? FORCA_NITIDEZ : 0;
     this.renderer.setRenderTarget(null);
     // O `quadScene` não tem fundo e o `autoClear` limpa a tela (L1.8).
     this.renderer.render(this.quadScene, this.quadCamera);

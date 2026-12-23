@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { aoVoltarContexto, envolverPasseDeSombra, ligarVoltaDoContexto } from '../src/contexto_gl';
 import { CronometroGpu } from '../src/cronometro_gpu';
-import { criarPegadasView } from '../src/pegadas_view';
+import { UNIFORMS_PEGADAS, criarPegadasView } from '../src/pegadas_view';
 import { ligarRecorteDeChunks } from '../src/recorte_chunks';
 import { ligarRecorteFloraNaTela } from '../src/recorte_flora';
 import { estadoCacheSombra } from '../src/sombra_cache';
+import { VISTA_LARGA } from '../src/sim/vista_larga';
 import { ligarSombraSoDaTela } from '../src/sombra_tela';
 
 /** Renderer de mentira que, como o three, troca `shadowMap` e `state` inteiros quando o contexto volta. */
@@ -87,6 +88,32 @@ describe('volta do contexto WebGL', () => {
     v.atualizar(r, marcas, 1, 0, 0, 0);
     v.atualizar(r, marcas, 1, 0, 0, 0);
     expect(v.repinturas).toBe(2);
+    v.dispose();
+  });
+
+  it('girar o aparelho dobra a área das pegadas na mesma finura, e as pinta na hora; desgirar volta', () => {
+    const r = {
+      getRenderTarget: () => null, setRenderTarget: vi.fn(), getClearColor: vi.fn(), getClearAlpha: () => 1, setClearColor: vi.fn(),
+      clear: vi.fn(), render: vi.fn(), autoClear: true,
+    } as unknown as THREE.WebGLRenderer;
+    const v = criarPegadasView();
+    const marcas = [{ id: 1, x: 15, z: 0, rumo: 0, tamanho: 0.2, forca: 1, pata: 0 }] as never;
+    const finura = (): number => v.alvo.width / UNIFORMS_PEGADAS.uPegadasTam.value;
+    v.atualizar(r, marcas, 1, 0, 0, 0);
+    const [lado, antes] = [UNIFORMS_PEGADAS.uPegadasTam.value, finura()];
+    expect(UNIFORMS_PEGADAS.uPegadasOrigem.value.x + lado).toBeLessThan(15); // fora da área em pé
+    try {
+      VISTA_LARGA.aMais = 8;
+      v.atualizar(r, marcas, 1, 0, 0, 0);
+      expect(v.repinturas).toBe(2);
+      expect(UNIFORMS_PEGADAS.uPegadasTam.value).toBe(2 * lado);
+      expect(UNIFORMS_PEGADAS.uPegadasOrigem.value.x + 2 * lado).toBeGreaterThan(15);
+      expect(finura()).toBe(antes);
+    } finally {
+      VISTA_LARGA.aMais = 0;
+    }
+    v.atualizar(r, marcas, 1, 0, 0, 0);
+    expect([v.repinturas, UNIFORMS_PEGADAS.uPegadasTam.value, v.alvo.width / lado]).toEqual([3, lado, antes]);
     v.dispose();
   });
 

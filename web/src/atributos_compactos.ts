@@ -29,13 +29,7 @@ import { clamp } from './sim/rng';
  * A instância continua no `instanceMatrix` (mat4): trocar por 2 `vec4` mexe
  * em todo patch que lê a matriz (vento, oclusão, T3, frutos, sombra) — fica
  * como sobra do AC9.
- *
- * Chave: ⚙ › TESTES DA VERSÃO › ATRIBUTOS COMPACTOS (`?atributosCompactos=0`
- * volta ao Float32). Lida quando a geometria nasce: o botão grava e recarrega.
  */
-export const ATRIBUTOS_COMPACTOS = {
-  ligado: true,
-};
 
 type Regra = 'f16' | 'snorm8' | 'unorm8' | 'unorm16';
 
@@ -100,11 +94,10 @@ export function compactarAtributo(a: THREE.BufferAttribute, regra: Regra): THREE
 
 /**
  * Troca, na geometria, cada atributo por vértice de `REGRAS_COMPACTAS` pelo
- * compacto (com a chave ligada). A esfera e a caixa já calculadas ficam (vêm
+ * compacto. A esfera e a caixa já calculadas ficam (vêm
  * do Float32, mais exatas). Devolve a mesma geometria.
  */
-export function compactarGeometria(geo: THREE.BufferGeometry, ligado = ATRIBUTOS_COMPACTOS.ligado): THREE.BufferGeometry {
-  if (!ligado) return geo;
+export function compactarGeometria(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   if (!geo.boundingSphere) geo.computeBoundingSphere();
   for (const nome of Object.keys(geo.attributes)) {
     const regra = REGRAS_COMPACTAS[nome];
@@ -117,10 +110,10 @@ export function compactarGeometria(geo: THREE.BufferGeometry, ligado = ATRIBUTOS
   return geo;
 }
 
-/** Um atributo solto (fora de geometria) pela regra do nome, com a chave ligada. */
-export function compactarSolto(nome: string, a: THREE.BufferAttribute, ligado = ATRIBUTOS_COMPACTOS.ligado): THREE.BufferAttribute {
+/** Um atributo solto (fora de geometria) pela regra do nome. */
+export function compactarSolto(nome: string, a: THREE.BufferAttribute): THREE.BufferAttribute {
   const regra = REGRAS_COMPACTAS[nome];
-  if (!ligado || !regra) return a;
+  if (!regra) return a;
   return compactarAtributo(a, regra) ?? a;
 }
 

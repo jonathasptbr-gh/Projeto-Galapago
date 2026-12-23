@@ -1,3 +1,4 @@
+import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import {
   DEFS_MICRO, Microfauna, alturaNoVoo, defsPeixeRio, type Bicho, type Comido, type ContextoMicro, type CorrenteMicro, type EspecieMicro, type ExtraMicro,
@@ -83,7 +84,7 @@ const FORMA: Record<EspecieMicro, { e: [number, number, number]; cor: number; al
   peixe: { e: [0.2, 0.055, 0.07], cor: 0xb8c2c8, alto: -0.07 },
 };
 
-const MAX = DEFS_MICRO.populacao.max;
+const MAX = tetoNaVista(DEFS_MICRO.populacao.max, DEFS_MICRO.populacao.raio_m, A_MAIS_MAX);
 const PONTOS_NUVEM = 7;
 const MAX_PONTOS = MAX * PONTOS_NUVEM;
 const MAX_BURACOS = 32;
@@ -1058,6 +1059,12 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
     dadosAgua.setXYZW(na++, TIPO.peixe, AGUA_MICRO.alfaPeixe * a, v.flanco, v.faseB);
     return na;
   };
+  /** O peixe de onde a água saiu fica deitado no chão, à vista (não embaixo dele), e desce com o chão que a cratera baixou. */
+  const naLama = (v: PeixeDesenhado, dt: number, m: MundoMicroView): void => {
+    const L = tamanhoDeLeitura(v.real, PISO_LEITURA.peixe);
+    v.sup = Math.max(m.altura(v.x, v.z) + AGUA_MICRO.fundo + 2 * AGUA_MICRO.dorso * L + (1 - smoothstep(0, 1, v.alfa)) * NADO.fundoSai, v.sup - 4 * dt);
+    v.desce = Math.max(0, v.desce - NADO.desceMs * dt);
+  };
   /** O começo de um ciclo (arranque, pulinho): verdadeiro só no primeiro quadro dele. */
   const comecou = (id: string, dentro: boolean): boolean => {
     const antes = cicloAntes.get(id) ?? true;
@@ -1177,14 +1184,22 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             peixes.set(b.id, v);
           }
           // (o que surge noutro lugar, sem caminho pela água, não o atravessa: nem apagado, nem pelo seco de onde a água saiu)
-          if (Math.hypot(px - v.x, pz - v.z) > 1.5 && (v.alfa <= 0 || m.prof(v.x, v.z) <= 0.03)) {
-            v.alfa = 0;
+          const seco = m.prof(v.x, v.z) <= 0.03, salta = Math.hypot(px - v.x, pz - v.z) > 1.5 && (v.alfa <= 0 || (seco && b.estado === 'livre'));
+          if (salta && v.alfa > 0) {
+            // (à vista no seco: apaga-se ali antes)
+            naLama(v, dt, m);
+            passoDoPeixe(v, dt, v.x, v.z, false, 0, 0);
+            na = desenharPeixe(v, na);
+            continue;
+          }
+          if (salta) {
             v.x = px;
             v.z = pz;
             v.vx = v.vz = 0;
           }
           passoDoPeixe(v, dt, px, pz, fuga, b.estado === 'escondido' && !fuga ? 0 : 1, flanco, b.estado === 'livre' && !b.rota ? contra : null);
-          v.sup = alturaDe(b.id, b.x, b.z, m);
+          if (!salta && (seco || m.prof(b.x, b.z) <= 0.03)) naLama(v, dt, m);
+          else v.sup = alturaDe(b.id, b.x, b.z, m);
           const fundo = falta < NADO.desceM ? Math.min(NADO.desceMax, NADO.desceAte * m.prof(v.x, v.z)) * (1 - smoothstep(0.8, NADO.desceM, falta)) : 0;
           v.desce += Math.max(-NADO.desceMs * dt, Math.min(NADO.desceMs * dt, fundo - v.desce));
           na = desenharPeixe(v, na);
@@ -1192,7 +1207,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         }
         if (b.estado === 'escondido') continue;
         const chao = alturaDe(b.id, b.x, b.z, m);
-        const longe = dist > D.perto_m;
+        const longe = dist > D.perto_m + VISTA_LARGA.aMais;
         // R18c: no clima ruim a nuvem e a cigarra descem e somem aos poucos (e voltam do mesmo jeito).
         if (b.alfa <= 0.02) continue;
         const baixa = (1 - b.alfa) * f.alto * 0.8;
@@ -1341,6 +1356,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           peixes.delete(id);
           continue;
         }
+        if (m.prof(v.x, v.z) <= 0.03) naLama(v, dt, m);
         passoDoPeixe(v, dt, v.x, v.z, false, 0, 0);
         na = desenharPeixe(v, na);
       }

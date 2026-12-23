@@ -74,8 +74,8 @@ Dados: `flora_especies.json`
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque.
 - **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e faixa de escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs, das crateras e da faixa da água (`SUB_LONGE_AGUA`).
-- **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** largos, altos no miolo. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
-  - O monte tem a ponta mais clara (`tomDaAlta`), para aparecer de cima, e a grama alta **baixa em volta da criatura** (`abreParaEla`), para não a cobrir. Vale também para o capim alto da beira e para a flor e a folhagem rasteira do lugar.
+- **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** do porte da faixa alta da beira (mesmo `CRESCE_MAX`), em grupos de até quatro. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
+  - O monte aparece de cima pelo tom mais quente (`tomDosMontes`, na mancha do estilo) e pelo grupo, não pelo tamanho. Quando a criatura passa, **abre para os lados e volta** com a mesma passagem do capim da beira.
 - Galho caído só existe em floresta e margem, sem sombra. Cratera ganha escombros de rocha.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais.
@@ -173,38 +173,40 @@ Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele
 
 ## Árvores caídas
 
-Arquivos: `sim/caidas.ts`, `sim/caidos_malha.ts`, `sim/copa_deitada.ts`, `copa_caida_view.ts`
+Arquivos: `sim/caidas.ts`, `sim/caidos_malha.ts`, `sim/arvore_deitada.ts`, `sim/arvore_antiga.ts`, `sim/copa_deitada.ts`, `copa_caida_view.ts`
 
 Dados: `caidas.json`
 
 Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A caída não envelhece. As que deitam dentro do rio são sempre antigas.
 
-- **Recente:** casca fresca, três pernadas, torrão de terra com raízes de pé na ponta e a **copa deitada**. O tronco é desenhado um pouco erguido (`RECENTE.ergue`), senão a grama o cobria; a forma do contato não sobe.
-- **Antiga:** só o tronco, sem torrão. São a malha da oficina, reduzida (`ESCALA_CAIDO`), e três geradas no jogo: longa com tocos e um galho, arrancada com raízes nuas, partida com o pedaço oco.
+- **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com tufos da grama do jogo, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
+  O desenho acompanha a encosta (`assenta`), menos na ponte; contato e ponte não.
+- **Cova** (`covaDaCaida`): malha rasa atrás da touceira, no plano do chão dali, sem grama, planta nem moita de esconder dentro (pedra fica). É só desenho: não muda relevo, água nem save. Não abre em degrau nem com a borda na água.
+- **Antiga** ([`arvore_antiga.ts`](../../web/src/sim/arvore_antiga.ts)): o tronco da espécie mais perto, seco, com musgo e galhos partidos, em três formas: rolada, arrancada com raízes nuas, partida e oca. A longa, do corte de serra (`Troncos_caidos_1`), tem desenho próprio.
 - **Galho caído:** haste seca com ramos, enfeite sem sombra nem contato.
 
-**Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), na qualidade do jogo, virada ao longo do tronco e espremida para caber (`COPA_DEITADA`).
+**Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), na qualidade do jogo, virada ao longo do tronco: guarda a abertura e achata só a altura.
 
-- Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa. O botão **COPA CAÍDA** (⚙ › TESTES DA VERSÃO) compara com a fração de antes (`folhasAntes`).
-- No salgueiro as cortinas escorrem do galho até o capim (`TOPO_DO_CAPIM`).
-- Segue estação, neve e queda da espécie. Não tem vento, curva, pêndulo, pré-passe nem sombra; a beira abre quando o animal passa.
+- Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa.
+- No salgueiro cada cordão escorre do galho, cai e pousa em curva em volta da copa, com a ponta no capim ou na água (`CORTINA_DEITADA`).
+- Segue estação, neve e queda da espécie; o sorteio das folhas que ficam volta a cobrir 0–1 (`rarearCopa`), senão o outono a despia antes da árvore em pé. Não tem vento, curva, pêndulo, pré-passe nem sombra; a beira abre quando o animal passa.
 - Sem copa nenhuma no asset, a caída nasce antiga.
 
 **Para que serve** (`formasDeCaidas`; na janela, `cena.caidas()`):
 
-- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, parcial encostado no tronco (`ENCOSTA`). Soma à copa das árvores para sono, frio e esconder-se.
+- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, do tamanho da que se vê (`copaNoChao`), parcial encostado no tronco (`ENCOSTA`). Soma à copa das árvores para sono, frio e esconder-se.
 - **Ponte** (`ponteDeCaidas`): sobre água ou vala mais funda que `VAO_PONTE`, anda-se no topo do tronco e a água não conta. Como a criatura sobe é do [contato](criatura.md#contato-e-pulo-automático-r7).
 - **Comida:** cogumelo-ostra na casca; o tronco antigo é a casa dos insetos.
 
 **Quantas:** `caidas.json` tem a chance no chão, a do rio e a **ponte como raridade**: a caída que deitaria sobre água ou vala só fica numa parte das vezes (`ponteFica`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**. Sem nenhuma na janela, leva ao candidato provável (`caidaProvavel`) e pede para apertar de novo.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**; em TESTES DA VERSÃO, **ÁRVORE CAÍDA** (`ARVORE_CAIDA`) compara com o tronco liso e torrão. Sem nenhuma na janela, a busca segue sozinha para as janelas do candidato provável (`caidaProvavel`).
 
 **Armadilhas:**
 
+- A grama e a flora acham as recentes pela mesma regra (`lugarNoChao`, `recentesDaRegiao`): filtro posto só num lado deixa cova com grama ou buraco sem cova. O chão delas leva os selos de fora do chunk (`chaoDoChunk`) e desconta todas as crateras.
 - Quatro contas leem a mesma forma: desenho, contato, abrigo e ponte. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO` e a medida da forma.
-- Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata.
-- As chances são baixas porque o operador achou caídas em excesso.
+- Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata. As chances são baixas porque o operador achou caídas em excesso.
 
 ## Chão da mata
 
@@ -212,7 +214,7 @@ Arquivos: `sim/chao_mata.ts`, `sim/mapa/lugares_mata.ts`, `nervura_view.ts`
 
 Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que já existem, para a mata não parecer árvores num campo.
 
-- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o padrão**, 3× soma duas. Botão **SUB-BOSQUE** em ⚙ › TESTES DA VERSÃO, que recarrega, ou `?subBosque=`.
+- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o do jogo**, 3× soma duas (o MAPA DE TESTES usa 3×).
 - O `main` fixa o fator antes de planejar a flora e o manda ao Worker; a memória das plantas da beira o leva na chave.
 - **Moita de esconder** (`MOITA_MATA`): a principal da camada, pedida pelo operador. São as moitas da beira dos rios em touceiras, com clareiras entre elas, longe da água. Encostam no tronco e valem de esconderijo.
   - **Onde:** mata, borda da mata, campo e pântano; fora da serra. Na mata, touceiras de 3 a 6; no resto, de 2 a 5 e mais esparsas. Por tela (160 u²): ~8 no campo, ~11 na mata.
@@ -260,9 +262,8 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 - **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
-- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete roxo baixo, em manchas, na faixa do meio da montanha. Não dá fruto, não esconde e não barra. Na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** em ⚙.
+- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete roxo baixo, em manchas, na faixa do meio da montanha. Não dá fruto, não esconde e não barra. Na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** em ⚙. A cenoura-selvagem entrou sem a cicuta (operador).
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
-- A cenoura-selvagem entrou sem a cicuta, por decisão do operador.
 
 **Conferir:** `f2_arbustos.test.ts`.
 

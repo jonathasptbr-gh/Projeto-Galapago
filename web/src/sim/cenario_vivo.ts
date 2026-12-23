@@ -18,10 +18,11 @@
  *   de uma estação à outra no seu ponto da rampa.
  */
 
+import { VISTA_LARGA, tetoNaVista } from './vista_larga';
 import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
-import { desenhoDaAgua } from './agua_editada';
+import { MOLHADO, desenhoDaAgua } from './agua_editada';
 import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
@@ -142,7 +143,8 @@ export interface ContextoCena {
   clima?: Condicoes;
 }
 
-export type EstadoSer = 'livre' | 'fugindo' | 'no_tronco';
+/** `sem_arvore`: a árvore do esquilo saiu; ele cai, e corre para outra ou para longe. */
+export type EstadoSer = 'livre' | 'fugindo' | 'no_tronco' | 'sem_arvore';
 
 export interface Ser {
   id: string;
@@ -153,8 +155,9 @@ export interface Ser {
   z: number;
   /** Altura de voo de base acima do chão (m); o desenho oscila em volta. */
   alto: number;
-  /** Quanto o esquilo subiu no tronco (m). */
+  /** Quanto o esquilo subiu no tronco (m) e, sem a árvore, a velocidade da queda (m/s). */
   sobe: number;
+  cai: number;
   estado: EstadoSer;
   /** O tronco do esquilo (m, mundo). */
   trX: number;
@@ -512,7 +515,7 @@ export class CenarioVivo {
 
   /**
    * B62: a lista de árvores mudou (cratera, troca de janela): cada célula relê o
-   * tronco dela, e o esquilo cuja árvore saiu vai embora.
+   * tronco dela, e o esquilo cuja árvore saiu a deixa (`perderArvore`).
    */
   troncosMudaram(): void {
     for (const c of this.celulasSer.values()) c.tronco = undefined;
@@ -522,30 +525,38 @@ export class CenarioVivo {
 
   private refazerSeres(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {
     const P = this.defs.populacao;
+    const aVista = (px: number, pz: number): boolean => Math.hypot(px - x, pz - z) <= DEFS_MICRO.populacao.vista_m + VISTA_LARGA.aMais;
     if (this.conferirTroncos) {
       this.conferirTroncos = false;
       for (const [id, s] of this.seres) {
         if (s.esp !== 'esquilo') continue;
+        if (s.estado === 'sem_arvore') continue;
         const t = m.tronco(s.trX, s.trZ, 0.05);
         if (t) porNoTronco(s, t, this.defs);
-        else this.seres.delete(id);
+        else if (s.toca >= 1) this.seres.delete(id);
+        else perderArvore(s);
       }
     }
     const desejados: { d: number; s: Ser }[] = [];
     const outraHora: ContextoCena = { ...ctx, noite: !ctx.noite };
-    const aVista = (px: number, pz: number): boolean => Math.hypot(px - x, pz - z) <= DEFS_MICRO.populacao.vista_m;
-    for (const { i, k } of celulasDoAnel(x, z, P.raio_m, P.celula_m)) {
+    const raio = P.raio_m + VISTA_LARGA.aMais, teto = tetoNaVista(P.max, P.raio_m);
+    for (const { i, k } of celulasDoAnel(x, z, raio, P.celula_m)) {
       const naHora = this.horas.em(`${i},${k}`, hash2(i, k, this.semente ^ (SAL + 15)), ctx.noite) === ctx.noite;
       for (const s of this.seresDaCelula(i, k, m, naHora ? ctx : outraHora)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
     }
     desejados.sort((a, b) => a.d - b.d);
     const ficam = new Set<string>();
-    for (const { s } of desejados.slice(0, P.max)) ficam.add(s.id);
+    for (const { s } of desejados.slice(0, teto)) ficam.add(s.id);
     for (const [id, s] of this.seres) {
+      // Sem a árvore, ele foge até sair da vista.
+      if (s.estado === 'sem_arvore' && !aVista(s.x, s.z)) {
+        this.seres.delete(id);
+        continue;
+      }
       if (s.teste) {
         // O de teste sai longe dela ou fora da hora (vagalume de dia, voador de noite).
         const foraDaHora = s.esp === 'vagalume' ? !ctx.noite : s.esp !== 'esquilo' && ctx.noite;
-        if (Math.hypot(s.x - x, s.z - z) > P.raio_m) this.seres.delete(id);
+        if (Math.hypot(s.x - x, s.z - z) > raio) this.seres.delete(id);
         else s.embora = foraDaHora;
         continue;
       }
@@ -557,7 +568,7 @@ export class CenarioVivo {
     }
     let n = this.seres.size;
     for (const { s } of desejados) {
-      if (n >= P.max && !this.seres.has(s.id)) continue;
+      if (n >= teto && !this.seres.has(s.id)) continue;
       const ja = this.seres.get(s.id);
       if (ja) {
         if (s.esp === 'borboleta') ja.flor = Math.hypot(s.casaX - ja.casaX, s.casaZ - ja.casaZ) > 0.05 ? { x: s.casaX, z: s.casaZ } : null;
@@ -600,7 +611,7 @@ export class CenarioVivo {
     // R18c: a presença de cada espécie no clima (uma vez por quadro, suavizada).
     this.presenca.avancar(ESPECIES_CENA, ctx.clima, dt);
     for (const s of this.seres.values()) {
-      // R18c: o clima esconde e deixa sair (o voador some aos poucos; o esquilo sobe para a copa).
+      // R18c: o clima esconde e deixa sair (o voador some aos poucos; o esquilo entra no buraco do tronco).
       const abr = abrigadoNoClima(s.limiar, this.presenca.agora(s.esp), s.abrigo);
       if (abr !== s.abrigo) {
         s.abrigo = abr;
@@ -625,6 +636,10 @@ export class CenarioVivo {
         continue;
       }
       if (s.esp !== 'esquilo') continue;
+      if (s.estado === 'sem_arvore') {
+        this.passoSemArvore(s, dt, j, m);
+        continue;
+      }
       const dist = Math.hypot(s.x - j.x, s.z - j.z);
       if (s.estado === 'livre') {
         const susto = (dist < E.susto_m && j.movendo) || dist < 1.5 || fugindo.some((f) => Math.hypot(f.x - s.x, f.z - s.z) < E.susto_micro_m);
@@ -705,6 +720,34 @@ export class CenarioVivo {
     const seguro = dist > E.longe_m && !j.correndo && !j.noAr && !s.abrigo;
     s.seguroS = seguro ? s.seguroS + dt : 0;
     if (s.seguroS >= E.seguro_s) s.saindo = true;
+  }
+
+  /**
+   * O esquilo sem árvore: cai até o chão e corre, pelo seco, para a mais perto
+   * em que cabe (e passa a morar nela); sem nenhuma, para longe dela, trecho a
+   * trecho, até sair da vista (`refazerSeres` o tira).
+   */
+  private passoSemArvore(s: Ser, dt: number, j: JogadorMicro, m: MundoCena): void {
+    if (s.sobe > 0) {
+      s.cai += GRAVIDADE_MS2 * dt;
+      s.sobe = Math.max(0, s.sobe - s.cai * dt);
+      return;
+    }
+    if (!s.alvo) {
+      const t = m.tronco(s.x, s.z, OUTRA_ARVORE_M);
+      if (t && caminhoSeco(m, s, t)) {
+        s.trX = t.x;
+        s.trZ = t.z;
+        porNoTronco(s, t, this.defs);
+        this.fugirAoTronco(s);
+        const casa = pontoNaCasca(s, 0, 1);
+        s.casaX = casa.x;
+        s.casaZ = casa.z;
+        return;
+      }
+      s.alvo = trechoParaLonge(m, s, j);
+    }
+    if (andar(s, s.alvo.x, s.alvo.z, this.defs.esquilo.fuga_ms * dt)) s.alvo = null;
   }
 
   /** R18c: o esquilo foge para o tronco: o lado da casca de onde ele está. */
@@ -831,7 +874,7 @@ export class CenarioVivo {
 
 function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: number, trX: number, trZ: number, fase: number, teste: boolean): Ser {
   return {
-    id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva(),
+    id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, cai: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva(),
     trR: DEFS_CENA.esquilo.raio_tronco_m, casca: null, ang: Math.atan2(z - trZ, x - trX) || fase * Math.PI * 2, pausaS: 0, alvo: null, n: 0,
     trG: alturaDoBuraco(DEFS_CENA.esquilo.galho_m), toca: 0, buraco: 0, saindo: false, recua: false, flor: null, dentroS: 0,
     embora: false, abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
@@ -850,6 +893,38 @@ export function raioDoTroncoEm(raioBase: number, h: number): number {
 export function alturaDoBuraco(galho: number, defs: DefsCena = DEFS_CENA): number {
   const g = Math.max(0, galho);
   return Math.max(g * 0.6, g - defs.esquilo.buraco.abaixo_m);
+}
+
+const GRAVIDADE_MS2 = 9.8;
+/** O esquilo sem árvore procura outra até esta distância (m) e, sem ela, foge em trechos deste tamanho (m). */
+const OUTRA_ARVORE_M = 10, TRECHO_LONGE_M = 5;
+
+/** A árvore do esquilo saiu: ele a larga onde está (e o buraco vai com ela). */
+function perderArvore(s: Ser): void {
+  s.estado = 'sem_arvore';
+  s.cai = s.toca = s.buraco = 0;
+  s.saindo = s.recua = false;
+  s.alvo = null;
+}
+
+/** Só há seco de `p` a `q`? */
+function caminhoSeco(m: MundoCena, p: { x: number; z: number }, q: { x: number; z: number }): boolean {
+  const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z));
+  for (let k = 1; k <= n; k++) if (m.prof(p.x + ((q.x - p.x) * k) / n, p.z + ((q.z - p.z) * k) / n) > MOLHADO) return false;
+  return true;
+}
+
+/** O fim do próximo trecho da fuga: em 16 rumos, o mais longe dela por terra (ilhado, o mais longe). */
+function trechoParaLonge(m: MundoCena, s: Ser, ela: { x: number; z: number }): { x: number; z: number; sobe: number } {
+  let melhor = { x: s.x, z: s.z, sobe: 0 }, nota = -Infinity;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2, p = { x: s.x + Math.cos(a) * TRECHO_LONGE_M, z: s.z + Math.sin(a) * TRECHO_LONGE_M, sobe: 0 };
+    const n = Math.hypot(p.x - ela.x, p.z - ela.z) - (caminhoSeco(m, s, p) ? 0 : 100);
+    if (n <= nota) continue;
+    nota = n;
+    melhor = p;
+  }
+  return melhor;
 }
 
 /** R25: a que velocidade (m/s) a borboleta voa para a flor nova. */

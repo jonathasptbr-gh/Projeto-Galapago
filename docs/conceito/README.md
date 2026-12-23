@@ -20,7 +20,7 @@ Um jogo sobre **uma criatura e o desenvolvimento dela num ecossistema, para sobr
 | [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
 | [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |
-| [montanha](montanha.md) | plano do bioma de montanha e as 10 decisões | M1 a M11 |
+| [montanha](montanha.md) | plano do bioma de montanha e as 11 decisões | MA3, MA3b, MA4, M1 a M11 |
 | [estilo](estilo.md) | direção visual e cortes do modo Artístico | AC11b, 5b e 21 |
 
 ## Estacionamento
@@ -35,11 +35,8 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R16 | 11 | resumo da vida em números na tela da morte (dias, comidas, caças, fugas, dano por causa); rever depois do E6 | morte, HUD |
 | R32 | RT6 | outono: versão da grama ou camada extra (se o peso permitir) de folhas secas cobrindo o chão, podendo até substituir a grama normal; manter o deslocamento da grama pelo animal | flora, grama |
 | R35 | RT6 | inverno: pesquisar quais árvores perdem as folhas; muitas espécies não perdem, e hoje todas perdem | flora, copas, estações |
-| R36 | RT5 | árvore caída: touceira de raízes com tufo de grama de verdade, verdejante, não só cor verde em superfície lisa; e uma pequena cratera no lugar de onde foi arrancada | árvore caída, relevo |
-| R37 | RT5 | árvore caída em 3 seções (touceira, tronco, copa com galhos), reaproveitando o tronco das árvores normais; hoje o tronco é simplificado demais. Refazer a copa: mais achatada, com abertura de galhos na proporção da árvore normal (as vistas são pequenas) | árvore caída |
 | R44 | — | fio de água no fundo da ravina na chuva (pedido do RT8 que não entrou; conferir antes quanto a chuva simulada já junta ali) | água, relevo |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
-| R43 | B85 | modo paisagem: o app gira com o celular, com a tela inteira servindo deitada; é um experimento para o operador julgar | tela, câmera, HUD |
 | DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
@@ -49,4 +46,8 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS8 | GL5 | precisão longe da origem (além de ~20 mil células): sombra do sol, grão do chão, cor sorteada de folhas, grama e flores e a queda das folhas (`glslHash`, por seno); caminho: hash inteiro, como o `aguaHash`. Antes do GL5 ou junto | mundo |
 | DS12 | — | umidade mais esticada, para andar no eixo x trocar de bioma mais depressa | mundo |
 | DS13 | 21 | espécies novas de sub-bosque: giesta (arbusto de flor amarela, no campo) e sabugueiro (arbusto alto de margem, com fruto). A urze já foi para a MA3 | flora |
+| DS16 | 5b | inverno sem neve: hoje é uma cor parda só; geada, capim deitado e fruto vermelho que contraste | flora, estações |
+| LC18 | GL3 | tundra completa, depois dos bolsões frios ([ficha](../estudos/liberdade-biomas/README.md#tundra)) | biomas |
+| LC19 | GL5 | calota de gelo ([ficha](../estudos/liberdade-biomas/README.md#calota)) | biomas |
+| LC20 | GL7 | estepe seca no lugar de savana e deserto ([ficha](../estudos/liberdade-biomas/README.md#estepe-seca-faixa-quente-por-último)) | biomas |
 | DS14 | 22 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |

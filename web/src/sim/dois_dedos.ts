@@ -94,6 +94,56 @@ export class BarraGiro {
   }
 }
 
+/**
+ * A TELA GIROU com o dedo nela: o mesmo dedo passa a ter outras coordenadas, e o traço daria um salto. Cada
+ * dedo segue de onde estava: o primeiro evento depois do giro não anda nada, e os seguintes andam o que o dedo andar.
+ */
+export class DedosNoGiro {
+  private readonly dedos = new Map<number, { x: number; y: number; dx: number; dy: number; girou: boolean }>();
+
+  baixar(id: number, p: PontoTela): void {
+    this.dedos.set(id, { x: p.x, y: p.y, dx: 0, dy: 0, girou: false });
+  }
+
+  /** O ponto do dedo na tela de quando ele desceu. */
+  ponto(id: number, p: PontoTela): PontoTela {
+    const d = this.dedos.get(id);
+    if (!d) return { x: p.x, y: p.y };
+    if (d.girou) {
+      d.dx = d.x - p.x;
+      d.dy = d.y - p.y;
+      d.girou = false;
+    }
+    d.x = p.x + d.dx;
+    d.y = p.y + d.dy;
+    return { x: d.x, y: d.y };
+  }
+
+  girou(): void {
+    for (const d of this.dedos.values()) d.girou = true;
+  }
+
+  /** Esquece o desvio (o traço acabou) e devolve onde cada dedo está na tela de agora: a pinça mede a distância de verdade. */
+  naTela(): Array<[number, PontoTela]> {
+    return [...this.dedos].map(([id, d]) => {
+      if (!d.girou) {
+        d.x -= d.dx;
+        d.y -= d.dy;
+        d.dx = d.dy = 0;
+      }
+      return [id, { x: d.x, y: d.y }];
+    });
+  }
+
+  soltar(id: number): void {
+    this.dedos.delete(id);
+  }
+
+  limpar(): void {
+    this.dedos.clear();
+  }
+}
+
 export class DoisDedos {
   modo: ModoDedos = 'livre';
   private readonly dedos = new Map<number, PontoTela>();
@@ -204,6 +254,13 @@ export class DoisDedos {
       this.mxUltimo = mx;
     }
     return r;
+  }
+
+  /** A tela girou: os dois dedos da pinça ou do giro param por aqui, até um sair e outro descer. Devolve se havia par. */
+  soltarPar(): boolean {
+    if (this.modo !== 'decidindo' && this.modo !== 'pinca' && this.modo !== 'giro') return false;
+    this.modo = 'resto';
+    return true;
   }
 
   /** Um dedo saiu (ou foi cancelado). Devolve se ele era o do gesto de um dedo. */

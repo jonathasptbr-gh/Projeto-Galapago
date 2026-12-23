@@ -37,6 +37,12 @@ import { smoothstep } from './rng';
 export const DOBRA_TRILHA = 0.6;
 /** A7b: a rampa da pegada `A` que abre a trilha (de, até). */
 export const ABRE_TRILHA: readonly [number, number] = [0.02, 0.22];
+/**
+ * Distância (u) das amostras de `A` que dizem para que lado é fora do caminho.
+ * É uma constante de shader (menos um uniform): perto o bastante para a borda
+ * do caminho e longe o bastante para o gradiente não virar ruído de texel.
+ */
+export const PASSO_FORA = 0.35;
 /** B16: teto do deslocamento da ponta penteada (u de mundo). */
 export const DESLOCA_TRILHA = 0.22;
 /**

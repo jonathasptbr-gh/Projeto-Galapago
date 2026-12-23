@@ -8,7 +8,7 @@ import { atributoFronde } from '../src/flora_vento';
 import { atributoT3 } from '../src/copa_t3_view';
 import { malhasDeCaidos } from '../src/sim/caidos_malha';
 import { geometriaBeira, geometriaCartao, geometriaCerdas, geometriaFlor } from '../src/grama_view';
-import { bytesPorVertice, compactarGeometria, compactarSolto } from '../src/atributos_compactos';
+import { bytesPorVertice, compactarGeometria as compactar, compactarSolto as compactarUm } from '../src/atributos_compactos';
 import { compactarVertices, gemeaDeSombra } from '../src/sombra_indexada';
 import { lerT3 } from './apoio/flora';
 
@@ -32,6 +32,10 @@ const ler = (arq: string): Record<string, Malha> => {
   const j = JSON.parse(readFileSync(join(__dirname, '../public/data', arq), 'utf8')) as { meshes?: Record<string, Malha> };
   return (j.meshes ?? j) as Record<string, Malha>;
 };
+
+/** O jogo sempre compacta; `ligado` falso deixa o Float32, para comparar. */
+const compactarGeometria = (g: THREE.BufferGeometry, ligado: boolean): THREE.BufferGeometry => (ligado ? compactar(g) : g);
+const compactarSolto = (n: string, a: THREE.BufferAttribute, ligado: boolean): THREE.BufferAttribute => (ligado ? compactarUm(n, a) : a);
 
 /** A geometria como a flora monta (`flora_detalhada`), com ou sem a compactação. */
 function geoFlora(m: Malha, ligado: boolean, opc: { fronde?: boolean; t3?: boolean } = {}): THREE.BufferGeometry {

@@ -3,7 +3,7 @@ import { aguaComBordaEm, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/re
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
-import { campoGramaAlta } from '../src/sim/mapa/grama_alta';
+import { campoGramaAlta, tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { ALTURA_MAX_INSTANCIA } from '../src/grama_view';
 
 /**
@@ -27,7 +27,7 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
     it(`em ${px},${pz}: a grama rente à água é bem mais alta que no campo, e nada na água`, () => {
       // Altura média (coluna y da matriz) dos fios e cartões por faixa de distância.
       const soma = { perto: 0, meio: 0, longe: 0 }, n = { perto: 0, meio: 0, longe: 0 };
-      let naAgua = 0;
+      let naAgua = 0, maisAlta = 0;
       const alta = campoGramaAlta(S);
       for (const { lote } of gramaDosChunks(chunksEm(px, pz), S)) {
         for (const [m, total] of [[lote.matrizesTufos, lote.tufos], [lote.matrizesCartoes, lote.cartoes]] as const) {
@@ -36,6 +36,7 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
             const d = -aguaComBordaEm(m[o + 12], m[o + 14], S).borda;
             if (d < 0) naAgua++;
             const h = Math.hypot(m[o + 4], m[o + 5], m[o + 6]);
+            maisAlta = Math.max(maisAlta, h);
             const faixa = d < 1 ? 'perto' : d < 2 ? 'meio' : d > 3.5 ? 'longe' : null;
             // O campo comum: os montes e tufos de grama alta (R27, B87) têm teste próprio.
             if (!faixa || (faixa === 'longe' && alta(m[o + 12], m[o + 14]) > 1)) continue;
@@ -51,18 +52,36 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
       expect(perto).toBeGreaterThan(1.6 * longe);
       expect(meio).toBeGreaterThan(1.25 * longe);
       expect(perto).toBeGreaterThan(meio);
+      // A caixa do balde de desenho cobre a instância mais alta.
+      expect(maisAlta).toBeLessThan(ALTURA_MAX_INSTANCIA);
     });
   }
 
-  it('B87: a caixa de desenho da grama cobre o fio mais alto, no monte e na beira, em 5 sementes', () => {
-    let maisAlta = 0;
-    for (const semente of [42, 7, 1234, 99, 2024]) for (const { lote } of gramaDosChunks([...chunksEm(131, 190), ...chunksEm(200, 260)], semente)) {
-      for (const [m, total] of [[lote.matrizesTufos, lote.tufos], [lote.matrizesCartoes, lote.cartoes]] as const) {
-        for (let i = 0; i < total; i++) maisAlta = Math.max(maisAlta, Math.hypot(m[i * 16 + 4], m[i * 16 + 5], m[i * 16 + 6]));
-      }
+  /** As alturas dos fios dos chunks em que o ponto passa em `conta`, da menor à maior. */
+  const alturas = (chunks: Array<[number, number]>, semente: number, conta: (x: number, z: number) => boolean): number[] => {
+    const h: number[] = [];
+    for (const { lote } of gramaDosChunks(chunks, semente)) {
+      const m = lote.matrizesTufos;
+      for (let o = 0; o < lote.tufos * 16; o += 16) if (conta(m[o + 12], m[o + 14])) h.push(Math.hypot(m[o + 4], m[o + 5], m[o + 6]));
     }
-    expect(maisAlta).toBeGreaterThan(1.8);
-    expect(maisAlta).toBeLessThan(ALTURA_MAX_INSTANCIA);
+    return h.sort((p, q) => p - q);
+  };
+  const em = (h: number[], p: number): number => h[Math.floor((h.length - 1) * p)];
+
+  it('B87: o monte de grama alta tem o porte do capim da beira, em várias sementes', () => {
+    const beira = alturas(chunksEm(...TRECHOS[0]), S, (x, z) => {
+      const d = -aguaComBordaEm(x, z, S).borda;
+      return d > 0.3 && d < 1.3;
+    });
+    expect(beira.length).toBeGreaterThan(200);
+    for (const semente of [42, 7, 1234, 99, 2024]) {
+      const tom = tomDosMontes(semente);
+      const monte = alturas([[4, 8], [5, 8], [6, 8], [4, 9], [5, 9], [6, 9]], semente, (x, z) => tom(x, z) > 0.8);
+      expect(monte.length, `semente ${semente}`).toBeGreaterThan(30);
+      expect(em(monte, 0.5) / em(beira, 0.5), `semente ${semente}`).toBeGreaterThan(0.85);
+      expect(em(monte, 0.5) / em(beira, 0.5), `semente ${semente}`).toBeLessThan(1.18);
+      expect(em(monte, 1), `semente ${semente}`).toBeLessThan(1.1 * em(beira, 1));
+    }
   });
 
   it('na descida da mancha de lama a grama é baixa; ao lado, alta', () => {

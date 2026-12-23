@@ -1,15 +1,12 @@
-import { apagarPreferencia, armazenamentoDaAba, gravarPreferencia, lerPreferencia } from './armazenamento';
-import { CHAVE_VIDA, INTERVALO_SALVAR_S, VERSAO_VIDA, lerVida, resumoDaVida, serializarVida, type PosicaoSalva, type VidaSalva, type VidaSobrevivencia } from './sim/salvar_vida';
+import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
+import { CHAVE_VIDA, INTERVALO_SALVAR_S, VERSAO_VIDA, lerVida, serializarVida, type PosicaoSalva, type VidaSalva, type VidaSobrevivencia } from './sim/salvar_vida';
 
 /**
  * E5c (salvar a vida): a vida no `localStorage` (formato em `sim/salvar_vida`).
  * Grava a cada `INTERVALO_SALVAR_S` e em `visibilitychange`/`pagehide` (no
- * celular a aba morre sem aviso); a morte apaga. Botões em ⚙ › SOBREVIVÊNCIA:
- * RECARREGAR E CONFERIR e APAGAR VIDA SALVA.
+ * celular a aba morre sem aviso); a morte apaga. Botão em ⚙ › SOBREVIVÊNCIA:
+ * APAGAR VIDA SALVA.
  */
-
-/** Marca do RECARREGAR E CONFERIR (só nesta aba): depois do boot, mostra o que voltou. */
-const CHAVE_CONFERIR = 'galapago-vida-conferir';
 
 /** A vida guardada, ou `null` (save de outra versão ou corrompido: registra e apaga). */
 export function lerVidaGuardada(): VidaSalva | null {
@@ -30,7 +27,7 @@ export function apagarVidaGuardada(): void {
   apagarPreferencia(CHAVE_VIDA);
 }
 
-function mostrarConferencia(texto: string): void {
+function mostrarAviso(texto: string): void {
   const el = document.createElement('div');
   el.textContent = texto;
   el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;max-width:calc(100% - 32px);'
@@ -42,22 +39,18 @@ function mostrarConferencia(texto: string): void {
 
 /**
  * Liga a gravação (chamar depois do boot, com o relógio e o corpo prontos) e
- * os dois botões. `restaurada` é o que voltou no boot (para a conferência).
+ * o botão APAGAR VIDA SALVA.
  */
 export function ligarSalvarVida(o: {
   sobrevivencia: { exportarVida(): VidaSobrevivencia | null; morta(): boolean };
   relogioS: () => number | null;
   posicao: () => PosicaoSalva | null;
-  nomeFase: () => string;
-  restaurada: VidaSalva | null;
   /** URL do recomeço (sem o canto da janela), para o APAGAR. */
   urlNova: () => string;
   /** M0: com uma opção que muda o mundo ligada a vida guardada (de outro chão) não se grava nem se apaga. */
   soLeitura: boolean;
   /** Outra aba tomou a posse do save (`dono_do_save`): esta não grava nem apaga. */
   perdeuPosse: () => boolean;
-  /** Com a SOBREVIVÊNCIA desligada, a vida guardada espera por ela. */
-  emEspera: () => boolean;
 }): { gravar(): void } {
   let desligado = o.soLeitura;
   const gravar = (): void => {
@@ -77,38 +70,10 @@ export function ligarSalvarVida(o: {
   });
   window.addEventListener('pagehide', gravar);
 
-  const s = armazenamentoDaAba();
-  let conferir = false;
-  try {
-    conferir = s?.getItem(CHAVE_CONFERIR) === '1';
-    s?.removeItem(CHAVE_CONFERIR);
-  } catch {
-    /* sem sessão */
-  }
-  if (conferir) {
-    mostrarConferencia(o.restaurada ? resumoDaVida(o.restaurada, o.nomeFase())
-      : o.emEspera() ? 'SOBREVIVÊNCIA DESLIGADA:\nA VIDA SALVA ESPERA VOCÊ LIGAR' : 'NADA VOLTOU: VIDA NOVA');
-  }
-
-  const avisarSoLeitura = (): void => mostrarConferencia('COM A MONTANHA, O RELEVO NOVO OU A MARGEM DE TESTE LIGADOS, A VIDA SALVA FICA GUARDADA:\nNÃO SE LÊ, NÃO SE GRAVA E NÃO SE APAGA');
-
-  document.getElementById('vidaRecarregar')?.addEventListener('click', () => {
-    if (o.soLeitura) {
-      avisarSoLeitura();
-      return;
-    }
-    gravar();
-    try {
-      s?.setItem(CHAVE_CONFERIR, '1');
-    } catch {
-      /* sem sessão: recarrega sem o aviso */
-    }
-    location.reload();
-  });
   const apagarBtn = document.getElementById('vidaApagar') as HTMLButtonElement | null;
   apagarBtn?.addEventListener('click', () => {
     if (o.soLeitura) {
-      avisarSoLeitura();
+      mostrarAviso('COM A MONTANHA, O RELEVO NOVO OU A MARGEM DE TESTE LIGADOS, A VIDA SALVA FICA GUARDADA:\nNÃO SE LÊ, NÃO SE GRAVA E NÃO SE APAGA');
       return;
     }
     if (!confirm('Apagar a vida salva e recomeçar como bola de pelo?')) return;

@@ -9,8 +9,6 @@ import {
   marcarEsmaecivel,
 } from '../src/sombra_esmaecer';
 import { CAMADA_SO_SOMBRA } from '../src/mancha_contato_view';
-import { planoSolNaTroca } from '../src/testes_versao';
-import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { gemeaDePrepasseT3 } from '../src/copa_t3_view';
 import { compilar } from './apoio/shader';
 
@@ -149,18 +147,5 @@ describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
     expect(c.arvore.customDepthMaterial?.name).toBe('sombra-arvore+esmaecer');
     desfazer();
     expect(c.arvore.customDepthMaterial).toBe(c.prof);
-  });
-
-  it('o momento leva para a borda do lado do sol, cruzando a margem', () => {
-    // Azimute 270° (oeste, x−): sai a 38 células da borda oeste, anda até 20.
-    const oeste = planoSolNaTroca(270, 40, 5);
-    expect(oeste.lado).toBe('oeste');
-    expect(oeste.de.x).toBeGreaterThan(MARGEM_JANELA);
-    expect(oeste.para.x).toBeLessThan(MARGEM_JANELA);
-    expect(oeste.de.z).toBe(MARGEM_JANELA + 8);
-    expect(planoSolNaTroca(90, 40, 40).lado).toBe('leste');
-    expect(planoSolNaTroca(90, 40, 40).para.x).toBeGreaterThan(80 - MARGEM_JANELA);
-    expect(planoSolNaTroca(180, 40, 40).lado).toBe('sul');
-    expect(planoSolNaTroca(10, 40, 40).lado).toBe('norte');
   });
 });

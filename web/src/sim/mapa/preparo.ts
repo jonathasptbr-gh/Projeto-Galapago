@@ -21,7 +21,7 @@
 
 import type { ParamsEstiloGrama } from '../grama_estilo';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
-import { buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
+import { arbustosForaDasCovas, buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
 import { chunkDaMemoria, gerarJanela, type MapaGerado, type MemoriaJanela } from './janela';
 import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
@@ -33,14 +33,14 @@ import {
   relevoDoChunkNaJanela,
   type LaminaAgua,
 } from './margem_chunk';
-import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type EdicaoRelevo } from './edicao_relevo';
+import { chaoDoChunk } from './relevo_chunk';
+import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './estatico_janela';
-import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
-import { arbustosDoChunk, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
+import { moitasDaBeira, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
 import { formasDeCaidas, type FormaCaida } from '../caidas';
 import {
   craterasDoChunk,
@@ -266,9 +266,10 @@ export function prepararJanela(
     removerArvoresDasCrateras(vegetacao, crateras(edicoes));
   }
   const tVegetacao = performance.now();
+  const floraDaGrama = { vegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO };
   const gramaChunks = opcoes.semGrama ? [] : opcoes.gramaPorChunk
-    ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo, opcoes.estiloGrama)[0])
-    : gramaDosChunks(chunks, semente, memo, mapa.relevo, opcoes.estiloGrama);
+    ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo, opcoes.estiloGrama, floraDaGrama)[0])
+    : gramaDosChunks(chunks, semente, memo, mapa.relevo, opcoes.estiloGrama, floraDaGrama);
   const tGrama = performance.now();
   // Relevo e margem d'água de cada chunk pedido: a mesma chamada da cena
   // (`relevoDoChunkNaJanela`, com o mapa já editado), então a margem bate com a
@@ -280,14 +281,16 @@ export function prepararJanela(
     if (resumoFlora) {
       // A flora do chunk: a mesma chamada da etapa "flora" de `criarChunk`.
       const tf = performance.now();
+      // Com os selos também fora do campo do chunk: a caída perto da divisa olha o chão do vizinho.
+      const chao = chaoDoChunk(relevo), crs = craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes);
       const plano = planejarFlora(regiao, entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacao).vegetacao, resumoFlora, {
         densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
-        alturaChao: (x, z) => alturaChao(relevo.campo, x, z, semente),
-        crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes),
+        alturaChao: chao,
+        crateras: crs,
+        craterasEmVolta: crateras((relevo.campo as CampoEditavel).selos ?? []),
       });
       // R14b: as moitas da beira (cartões da grama): abrigo e sombra do sol (R14c: sem mancha).
-      const chao = (x: number, z: number): number => alturaChao(relevo.campo, x, z, semente);
-      const arbustos = arbustosDoChunk(cx, cz, semente, craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes));
+      const arbustos = arbustosForaDasCovas(cx, cz, semente, crs, mapa.relevo, floraDaGrama, memo);
       const sombraMoitas = sombraDasMoitas(arbustos, chao);
       floras.push({
         cx,

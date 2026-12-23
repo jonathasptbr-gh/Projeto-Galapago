@@ -65,8 +65,8 @@ Arquivos: `nitidez.ts`
 A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, com 4 leituras por pixel (`nitidezFinal`):
 
 - **RCAS** do FSR 1 (AMD, MIT): afasta o pixel da média da cruz em volta, limitado pelo mínimo e pelo máximo dos vizinhos (sem halo) e menor onde parece ruído. Conta na cor comprimida `c/(1+c)`, porque a cena é HDR.
-- Força de 0 a 1 no botão **NITIDEZ** ou em `?nitidez=`; o padrão é 1.
-- **FXAA** entra abaixo de um corte de `dpr`: 2 sem nitidez, `CORTE_FXAA_NITIDEZ` com ela. O botão **FXAA NA ALTA**, ligado por padrão, volta o corte a 2: a ALTA em 720p usa os dois (escolha do operador). Com a nitidez em 0 o corte é sempre 2.
+- Força fixa em 1, o RCAS cheio (`FORCA_NITIDEZ`, escolha do operador).
+- **FXAA** entra abaixo de `dpr` 2, junto com a nitidez: a ALTA em 720p usa os dois (escolha do operador).
 - Só no modo normal: Pixel 1/3, xBR e pintura recebem o passe final sem a linha.
 
 ## Precisão no fragmento
@@ -123,21 +123,21 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
 
 **Mapa guardado** (`cacheSombra`, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)): o mapa sem o lobo fica guardado e só o retângulo dele se redesenha (o remendo).
 
-- Redesenha quando muda a cena da região, o sol (além do atraso do botão SOMBRA GUARDADA, padrão `ATRASO_PADRAO_PX`), a vista ou um uniforme da profundidade.
+- Redesenha quando muda a cena da região, o sol (além de `ATRASO_MAX_PX`), a vista ou um uniforme da profundidade.
 - Sol baixo, relógio acelerado, uniforme andando ou sol que num quadro só passa do atraso: mapa inteiro todo quadro, sem conferir (o sol rápido se confere de novo a cada `SONDA_SOL` quadros).
 - **Quem muda a sombra avisa:** uniforme novo num material de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo.
 - O vento não entra na profundidade: a sombra da flora não balança. Com ele, o mapa guardado cairia todo quadro.
-- Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo. O teto (`?tetoSombra=`, TETO DA SOMBRA) é só opção de teste.
+- Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo.
 - **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose do redesenho, com folga em volta (`FOLGA_MUNDO_U`), e só a faixa que entra é desenhada. Redesenha se a vista sai do mapa ou se as faixas passam de `FAIXA_MAX_PARTE` da região.
   - Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas: desligar uma num teste desliga também o mapa preso.
 - `__GALAPAGO__.cacheSombra` conta redesenhos, remendos, faixas e motivos.
 
-**Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador, botão SOMBRA NA GRADE).
+**Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador).
 
 **Troca de janela** ([`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts)): com sol baixo, a sombra longa da faixa nova surgiria de uma vez no meio da tela.
 
 - A flora e a sombra das moitas da faixa que entra vão ao passe com um material que descarta parte dos texels numa grade de Bayer, até `ESMAECER.duracaoS`; a faixa que sai se apaga no mesmo tempo, num grupo só da camada de sombra.
-- Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha todo quadro e os blocos do chunk que esmaece dão lugar aos originais. Lugar para ver: SOL BAIXO NA TROCA DE FAIXA.
+- Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha todo quadro e os blocos do chunk que esmaece dão lugar aos originais.
 
 ## Folhagem recortada
 
@@ -150,7 +150,6 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 - **Cartão no contorno** (`cartaoAjustado`): o cartão do carpete é um quadrilátero em volta do desenho (`CARTAO_CONTORNO`), não o quadrado da textura, com os mesmos 4 vértices.
   - O contorno sai de `contornoDoCartao`, ferramenta de teste: refazer se a textura mudar. As duas formas moram no mesmo buffer.
   - Vento e passagem do cartão crescem em linha com `uv.y`: com potência, o contorno, que acaba abaixo de 1, desenharia outra forma que o quadrado.
-- **Copa no contorno** (`cartaoAjustadoCopas`): pronto e **desligado**. Um polígono por cartão de ramo e de tufo, gravado pela oficina no `flora_t3.bin`. Só troca por `definirCartaoAjustadoCopas`: escrever em `OTIM` não refaz as copas vivas.
 - **Estilo por instância:** a mancha de cor e a clareira de terra saem prontas do preparo do lote (`aEstilo`, `sim/grama_estilo.ts`), e as instâncias que a clareira apaga saem do lote.
 - **Trechos:** cada chunk desenha a grama em até 8 pedaços contíguos, cada um com a sua caixa, na ordem original das instâncias. Trocar a ordem muda pixel nos empates de profundidade.
 
@@ -165,6 +164,26 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 - **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário.
 - **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
 - **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora (com a copa T3) e grama e exige recarregar.
+
+## Chão de pedras
+
+Arquivos: `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedras_soltas.ts`
+
+Onde não há gramado, a [montanha](mundo.md#montanha) é coberta por pedra solta com volume, do modo como a grama cobre o campo. Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, a esconde e mostra na hora. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
+
+- **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.
+- **Onde:** onde a [cobertura](mundo.md#montanha) é de pedra, esparsa na terra e quase nenhuma no gramado, sem fronteira. Fora da água, salvo o seixo; acima de ~45° a pedra rareia, e na parede (~54°) fica só a que prendeu.
+- **Zonas:** miúda no patamar e na trilha, lasca na encosta, pedra média e maior ao pé do paredão (`CARTAO_PEDRA`, `tipoDoCartao`, `porPedras`).
+- **Seixo:** pedra redonda, na zona da [margem](agua.md#margem-na-montanha) (`margemDaMontanha`): pavimento nas entradas suaves, miúdo entre as pedras na margem de pedra, nenhum na comum. Molhado e escuro junto da lâmina, segue por baixo dela no raso (`RASO`), e não há na queda d'água.
+- **Cartão:** dois triângulos com um punhado de pedras. O atlas (`atlasDasPedras`) guarda a normal e o tom de cada pedra, não a luz: o sol da hora ilumina cada face, e a neve cai na de cima.
+- **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida.
+- **Pé:** o desenho traz a sombra de contato (tom 0), escura em toda hora. Cada cartão tomba um pouco (`TOMBA`), para o desenho não repetir a linha.
+- **Pedra maior:** uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra, que [esmaece](#sombra-do-sol) na troca de janela. O cartão só recebe. No mesmo chunk nenhuma atravessa outra, e o pedrisco se arruma em volta delas (`LIVRE`).
+  - Na margem de pedra não há nenhuma: ali as maiores são as da [montanha](mundo.md#montanha).
+- **Rastro:** onde ela passa, o pedrisco abre para os lados e afunda. É a mesma pegada que penteia a [grama](clima.md#passagem-na-vegetação), e some com ela.
+- **Pedra empurrada** (`PedrasSoltas`): a cada `PASSO_EMPURRA` u andados uma pedra miúda salta do caminho, rola, assenta e some depois de `VIDA_SOLTA` s; a que está no caminho é empurrada de novo. No máximo `MAX_SOLTAS`, numa malha só.
+- **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos um punhado de pedras escorre morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
+- **Custo:** dois trechos de cartões e uma malha por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
 
 ## Trabalho que o quadro não faz
 
@@ -185,7 +204,7 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Sombra:** o mapa de 2048 e o de 3072 na ALTA e a forma opaca da copa foram recusados pelo operador no aparelho. Refazer o mapa a cada 2 quadros parado também saiu.
 - **Trocar o mapa de sombra soltando o antigo** aloca muita memória no meio da pinça e trava a GPU: por isso os dois ficam vivos.
 - **Mapa com a pose do foco:** mover a origem da profundidade a cada passo reamostra a borda da sombra das copas; preso ao mundo, ela para quieta.
-- **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Fica desligada.
+- **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Retirada.
 - **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice.
 - **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
 - **Pixel e filtros:** o alvo de 1/4 custa quase o mesmo que o de 1/3 (sombra, vértices e chamadas não caem) e perde o salgueiro. Kuwahara generalizado custou um quadro inteiro e apaga a chuva; alpha-to-coverage estraga o fundo da água.

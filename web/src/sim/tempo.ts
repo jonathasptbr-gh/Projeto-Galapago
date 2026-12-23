@@ -42,7 +42,7 @@
 import { numero, positivo, texto } from './cfg';
 import { clamp, smoothstep } from './rng';
 
-const SEGUNDOS_DIA = 86400;
+export const SEGUNDOS_DIA = 86400;
 const GRAU = Math.PI / 180;
 
 export interface EstacaoConfig {

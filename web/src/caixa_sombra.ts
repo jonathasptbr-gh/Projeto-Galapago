@@ -57,19 +57,20 @@ export interface CaixaSombra {
   mapaY: number;
 }
 
-/** Meia caixa (u) que cobre a vista no aspecto dado, em toda a faixa de zoom, com giro e sol livres. */
+/** Meia caixa (u) que cobre a vista no aspecto e na `escalaDaTela` dados, em toda a faixa de zoom, com giro e sol livres. */
 export function meiaCaixaDaVista(
   aspecto: number,
   acima = ALTURA_ACIMA,
   abaixo = ALTURA_ABAIXO,
   alturas: readonly [number, number] = [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX],
+  escala = 1,
 ): { meiaX: number; meiaY: number } {
   let mx = 0, my = 0;
   const passos = 64;
   for (let i = 0; i <= passos; i++) {
     const h = alturas[0] + ((alturas[1] - alturas[0]) * i) / passos;
     const p = Math.abs(pitchDaAltura(h));
-    const meia = h / 2;
+    const meia = (h * escala) / 2;
     const w = meia * Math.max(0.1, aspecto);
     const L = meia / Math.sin(p);
     const cot = Math.cos(p) / Math.sin(p);
@@ -114,8 +115,9 @@ export function caixaDaSombra(
   lado: number,
   maxTex = 16384,
   alturas: readonly [number, number] = [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX],
+  escala = 1,
 ): CaixaSombra {
-  const { meiaX, meiaY } = meiaCaixaDaVista(aspecto, ALTURA_ACIMA, ALTURA_ABAIXO, alturas);
+  const { meiaX, meiaY } = meiaCaixaDaVista(aspecto, ALTURA_ACIMA, ALTURA_ABAIXO, alturas, escala);
   const texX = (2 * CAIXA_ANTIGA.meiaX) / lado;
   const texY = (2 * CAIXA_ANTIGA.meiaY) / lado;
   const teto = Math.max(PASSO_MAPA, Math.floor(maxTex / PASSO_MAPA) * PASSO_MAPA);
@@ -157,11 +159,12 @@ export function aplicarCaixaSombra(
   maxTex = 16384,
   alturas: readonly [number, number] = [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX],
   outras: readonly (readonly [number, number])[] = [],
+  escala = 1,
 ): boolean {
   const c: CaixaSombra = ligada
-    ? caixaDaSombra(aspecto, lado, maxTex, alturas)
+    ? caixaDaSombra(aspecto, lado, maxTex, alturas, escala)
     : { meiaX: CAIXA_ANTIGA.meiaX, meiaY: CAIXA_ANTIGA.meiaY, mapaX: lado, mapaY: lado };
-  const manter = ligada ? outras.map((a) => caixaDaSombra(aspecto, lado, maxTex, a)) : [];
+  const manter = ligada ? outras.map((a) => caixaDaSombra(aspecto, lado, maxTex, a, escala)) : [];
   const vale = (m: THREE.RenderTarget): boolean => manter.some((k) => k.mapaX === m.width && k.mapaY === m.height);
   const cam = sombra.camera as THREE.OrthographicCamera;
   const mudouCaixa = cam.left !== -c.meiaX || cam.right !== c.meiaX || cam.top !== c.meiaY || cam.bottom !== -c.meiaY;
@@ -212,8 +215,9 @@ export function faltaMapaDaFaixa(
   lado: number,
   maxTex: number,
   alturas: readonly [number, number],
+  escala = 1,
 ): boolean {
-  const c = caixaDaSombra(aspecto, lado, maxTex, alturas);
+  const c = caixaDaSombra(aspecto, lado, maxTex, alturas, escala);
   if (sombra.mapSize.x === c.mapaX && sombra.mapSize.y === c.mapaY) return false;
   return !mapasGuardados(sombra).some((m) => m.width === c.mapaX && m.height === c.mapaY);
 }

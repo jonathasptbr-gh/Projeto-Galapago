@@ -24,6 +24,7 @@ import {
   type EspecieFlora,
   type ItemFlora,
 } from '../src/sim/flora_plano';
+import { formaDaCaida, troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
 import { criarFloraDeTeste } from './apoio/flora';
 
@@ -126,7 +127,7 @@ describe('flora detalhada — planejamento puro', () => {
       for (const v of variantes) expect(usadas.has(`Troncos_${nome}_${v}`)).toBe(true);
     }
     // Toda malha usada existe e tem par no asset.
-    for (const item of plano.itens) expect(ASSET.meshes[item.malha]).toBeDefined();
+    for (const item of plano.itens) expect(ASSET.meshes[troncoDaCaida(item.malha) ?? item.malha]).toBeDefined();
     for (const especie of ESPECIES) {
       const variantes = variantesDaEspecie(ASSET, especie);
       expect(variantes.length).toBeGreaterThan(0);
@@ -215,7 +216,7 @@ describe('flora detalhada — planejamento puro', () => {
     expect(plano.triangulos).toBeLessThan(800_000);
     for (const item of plano.itens) {
       expect(item.malha.startsWith('Folhas_no_solo')).toBe(false);
-      expect(ASSET.meshes[item.malha]).toBeDefined();
+      expect(ASSET.meshes[troncoDaCaida(item.malha) ?? item.malha]).toBeDefined();
     }
     expect(plano.malhas).toEqual([...plano.malhas].sort());
     expect(new Set(plano.malhas)).toEqual(new Set(plano.itens.map((i) => i.malha)));
@@ -323,8 +324,11 @@ describe('flora detalhada — cena three sem WebGL', () => {
       // A copa da cena é a da qualidade (T3 ou estilo, aqui sem rede: vazia); o
       // plano conta os triângulos do resumo da copa clássica.
       const malha = (inst.userData as { malha: string }).malha;
-      triangulos += malha.startsWith('Folhas_')
-        ? ASSET.meshes[malha].tri! * inst.count
+      // RT5b: a caída antiga da espécie conta pela malha própria da forma (o Worker não tem os vértices do tronco).
+      const resumida = malha.startsWith('Folhas_') ? malha : troncoDaCaida(malha) && !troncoDaRecente(malha) ? formaDaCaida(malha) : null;
+      const contada = resumida && ASSET.meshes[resumida];
+      triangulos += contada
+        ? (contada.tri ?? contada.c.length / 3) * inst.count
         : (inst.geometry.getAttribute('position').count / 3) * inst.count;
     }
     expect(triangulos).toBe(cena.triangulos);

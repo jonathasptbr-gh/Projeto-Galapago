@@ -216,10 +216,9 @@ export function criarSobrevivencia(opts: {
   let bebendo = false;
   /** A marca já recusada (o aviso e a perda de afinidade uma vez por marca). */
   let recusouMarca = '';
-  // E3d: a dieta (guardada), o pasto e o contador do que ela comeu.
+  // E3d: a dieta (guardada), o pasto e o que ela comeu (vai no registro).
   let dieta: Dieta = dietaInicial(lerEscolhaDoJogador(CHAVE_DIETA));
   let pastoS = 1e9;
-  let contadorLigado = false;
   const comeu = new Map<ItemEscada, number>();
   /** AU1: mordidas desde o começo (o som de comer toca a cada nova). */
   let mordidas = 0;
@@ -301,7 +300,6 @@ export function criarSobrevivencia(opts: {
   const baixarBtn = document.getElementById('baixarFomeSono') as HTMLButtonElement | null;
   const afinidadeBtn = document.getElementById('afinidadeTeste') as HTMLButtonElement | null;
   const dietaBtn = document.getElementById('dieta') as HTMLButtonElement | null;
-  const contadorBtn = document.getElementById('contadorComida') as HTMLButtonElement | null;
   const ferirBtn = document.getElementById('ferirVida') as HTMLButtonElement | null;
   const zerarBtn = document.getElementById('zerarTrecho') as HTMLButtonElement | null;
   const estadoBtn = document.getElementById('estadoTeste') as HTMLButtonElement | null;
@@ -330,11 +328,6 @@ export function criarSobrevivencia(opts: {
       afinidadeBtn.disabled = !ligada;
     }
     if (dietaBtn) dietaBtn.textContent = `DIETA: ${NOME_DIETA[dieta]}`;
-    if (contadorBtn) {
-      contadorBtn.textContent = `CONTADOR DO QUE COMEU: ${contadorLigado ? 'ON' : 'OFF'}`;
-      contadorBtn.classList.toggle('on', contadorLigado);
-      contadorBtn.disabled = !ligada;
-    }
     if (ferirBtn) ferirBtn.disabled = !ligada;
     if (zerarBtn) {
       zerarBtn.textContent = `ZERAR TRECHO (TESTE): ${NECESSIDADES[zerarProximo].toUpperCase()}`;
@@ -575,15 +568,11 @@ export function criarSobrevivencia(opts: {
     afinidade.valor = afinidadeForcada ?? afinidadeAntes;
     desenharOpcoes();
   });
-  // E3d: DIETA herbívora → carnívora → onívora (guardada); o contador na linha de estado.
+  // E3d: DIETA herbívora → carnívora → onívora (guardada).
   dietaBtn?.addEventListener('click', () => {
     dieta = proximaDieta(dieta);
     gravarPreferencia(CHAVE_DIETA, dieta);
     pararIda();
-    desenharOpcoes();
-  });
-  contadorBtn?.addEventListener('click', () => {
-    contadorLigado = !contadorLigado;
     desenharOpcoes();
   });
   desenharOpcoes();
@@ -675,8 +664,6 @@ export function criarSobrevivencia(opts: {
     else if (dormindo) partes.push('DORMINDO');
     else if (nec.desmaioS > 0) partes.push('QUASE SEM SONO: VAI DESMAIAR');
     if (molhado > FS.molhado_aviso) partes.push('MOLHADO');
-    // E3d: o contador do que ela comeu (botão de teste).
-    if (contadorLigado && comeu.size) partes.push(`COMEU ${[...comeu].map(([k, n]) => `${NOME_ITEM[k]} ${n}`).join(' · ')}`);
     const texto = partes.join(' · ');
     if (avisoEl.textContent !== texto) avisoEl.textContent = texto;
     avisoEl.hidden = !texto;

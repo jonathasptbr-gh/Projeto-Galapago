@@ -33,9 +33,11 @@ describe('AG1b — chave desligada: a água de hoje', () => {
       const sh = compilar(materialAguaRasa(undefined, op));
       // Regravar só depois de conferir a diferença do texto do programa.
       expect(hash(sh.vertexShader)).toBe('ca98e1ad8d929692');
-      expect(hash(sh.fragmentShader)).toBe('ee4e7000bc1f1bf9');
+      expect(hash(sh.fragmentShader)).toBe('b2e4c3563416fbe9');
       expect(sh.fragmentShader).toContain(LACO_ANTIGO_HOJE);
       expect(sh.fragmentShader).not.toContain('AG1b');
+      // Em GLSL o `smoothstep` com a borda de cima menor que a de baixo é indefinido.
+      expect(sh.fragmentShader + LACO_ANTIGO_LINHA).not.toMatch(/smoothstep\(0\.0, -/);
     }
   });
 
@@ -58,8 +60,8 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
   it('liga pelo botão de TESTES DA VERSÃO; a chave de programa muda e o laço troca uma vez', () => {
     const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeContornoLinha')!;
     expect(t.nome).toBe("CONTORNO NA LINHA D'ÁGUA");
-    expect(t.ler(null as never)).toBe(false);
-    t.escrever(null as never, true);
+    expect(t.ler()).toBe(false);
+    t.escrever(true);
     expect(OTIM.aguaContornoLinha).toBe(true);
     expect(estadoChavesDaAgua()).toBe('|ag1b');
     const f = compilar(materialAguaRasa(undefined, { fixa: true })).fragmentShader;

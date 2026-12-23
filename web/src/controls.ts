@@ -1,13 +1,17 @@
 import * as THREE from 'three';
+import { CAMERA_FRENTE, FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
+import { A_MAIS_MAX } from './sim/vista_larga';
 
 const DEG = Math.PI / 180;
 /** A mola que leva o foco ao alvo: rigidez e freio. */
 const MOLA_K = 12;
 const MOLA_C = 5.8;
-/** A de perto, no chão: mais pronta e sem passar do ponto, para o adianto chegar com o traço. */
-const MOLA_PERTO_K = 36;
-const MOLA_PERTO_C = 12;
+/** A de perto, no chão: sem passar do ponto. */
+const MOLA_PERTO_K = 25;
+const MOLA_PERTO_C = 10;
+/** O mais depressa (alturas da vista por segundo) que a mola de perto leva o adianto de um lado ao outro. */
+const ADIANTO_MAX = 0.45;
 
 /** R31: a câmera chacoalha no esbarrão (⚙ › TESTES DA VERSÃO). */
 export const TREMOR = { ligado: true };
@@ -29,10 +33,10 @@ export const ALTURA_CAMERA_PADRAO = ALTURA_CAMERA_MAX;
 
 /**
  * VISTA ÍNTIMA (operador, 2026-12-16): no zoom mais próximo a câmera deita
- * mais e o animal desce para o terço de baixo da tela — a vista passa por cima
- * dele e mostra mais do que vem à frente. O deitar e o deslocamento da tela
- * vêm na pinça toda, a passo constante (`aproximacao`): nada na altura de
- * partida, tudo na mínima.
+ * mais, na pinça toda, a passo constante (`aproximacao`): nada na altura de
+ * partida, tudo na mínima. Parado, o animal fica no centro da tela; só o
+ * caminho o desloca (`FrenteDaCorrida`; operador, 2026-12-23). Com CÂMERA NA
+ * FRENTE desligada, o quadro sobe e ele desce para o terço de baixo, como antes.
  *
  * Aqui, o pitch (graus) na altura máxima, a de partida: o de sempre (a reta
  * 25 → −60°, 8 → −35°).
@@ -41,10 +45,24 @@ export const PITCH_LONGE_GRAUS = -60 + (25 * (25 - ALTURA_CAMERA_MAX)) / 17;
 /** Pitch (graus) na altura mínima (era −32,1° até a 0.1.45 e −26,1° na 0.1.46). */
 export const PITCH_PERTO_GRAUS = -23;
 /**
- * Quanto a tela sobe na altura mínima, em fração da meia altura: o foco fica
- * em NDC y = −0,4, a 30% da altura da tela a partir de baixo.
+ * Sem a CÂMERA NA FRENTE, quanto a tela sobe na altura mínima, em fração da
+ * meia altura: o foco fica em NDC y = −0,4, a 30% da altura da tela a partir de baixo.
  */
 export const DESLOCA_TELA_INTIMO = 0.4;
+
+/** O celular deitado: tela de toque, mais larga que alta e até esta altura (px de CSS; a mesma do bloco deitado do `style.css`). */
+const ALTURA_CELULAR_DEITADO = 540;
+
+/**
+ * Quanto da altura da pinça (`CameraRig.height`) cabe na tela: 1 em pé e no computador. No celular deitado, só a parte
+ * que deixa a unidade com os mesmos px de tela que em pé (operador, 2026-12-23: o lobo do mesmo tamanho nos dois). O
+ * que depende do zoom (inclinação, quadro que sobe, câmera de perto) segue a altura da pinça, igual nos dois. `emPe`: a
+ * altura da tela em pé, se já se viu; sem ela, a largura de agora.
+ */
+export function escalaDaTela(largura: number, altura: number, emPe = largura): number {
+  if (!(largura > altura) || altura > ALTURA_CELULAR_DEITADO) return 1;
+  return Math.min(1, altura / Math.max(1, emPe));
+}
 
 /** Quanto a pinça aproximou: 0 na altura máxima (a de partida), 1 na mínima, em reta. */
 export function aproximacao(altura: number): number {
@@ -62,17 +80,16 @@ export function pitchDaAltura(altura: number): number {
 }
 
 /**
- * Quanto a tela sobe (fração da meia altura) nesta altura: 0 na de partida,
- * 0,4 na mínima, em reta (operador, 2026-12-16: gradual desde o início da
- * pinça; na 0.1.46–0.1.47 entrava só de 12 a 6).
+ * Quanto a tela sobe (fração da meia altura) nesta altura: nada, com a CÂMERA
+ * NA FRENTE; sem ela, 0 na de partida a 0,4 na mínima, em reta.
  */
 export function deslocamentoDaTela(altura: number): number {
-  return DESLOCA_TELA_INTIMO * aproximacao(altura);
+  return CAMERA_FRENTE.ligada ? 0 : DESLOCA_TELA_INTIMO * aproximacao(altura);
 }
 
-/** Até onde (alturas da vista, no chão) a tela mostra à frente do foco, nesta altura. */
+/** Até onde (alturas da vista, no chão) a tela mostra à frente do animal, nesta altura, com a vista adiantada. */
 function fundoDaVista(altura: number): number {
-  return (1 + deslocamentoDaTela(altura)) / 2 / Math.sin(-pitchDaAltura(altura));
+  return (1 + DESLOCA_TELA_INTIMO * aproximacao(altura)) / 2 / Math.sin(-pitchDaAltura(altura));
 }
 
 /**
@@ -89,10 +106,15 @@ export function calmaDoGiro(altura: number): number {
  */
 export const LIMITE_VISTA = { x: 0.78, baixo: 0.85, cima: 0.7 };
 
+/** Perto, quanto do que sobra do limite à borda ela pode tomar num tranco, até a vista a alcançar (`VISTA_TAU`, s). */
+const FOLGA_ELASTICA = 0.45;
+const VISTA_TAU = 0.12;
+/** Quanto (fração da meia tela) o adianto guarda até o limite, para cima e para baixo. */
+const FOLGA_DO_TRANCO = 0.1;
 /** Quanto (unidades) o corpo passa do ponto medido na tela: para os lados, para baixo (patas) e para cima. */
 const CORPO_NA_TELA = { x: 0.6, baixo: 0.75, cima: 0.6 };
 
-/** `LIMITE_VISTA` na altura e no aspecto dados: perto, o corpo ocupa mais tela e o limite aperta, para ele caber inteiro. */
+/** `LIMITE_VISTA` na altura da tela (unidades) e no aspecto dados: perto, o corpo ocupa mais tela e o limite aperta, para ele caber inteiro. */
 export function limitesDaVista(altura: number, aspect: number): typeof LIMITE_VISTA {
   const hh = altura / 2;
   return {
@@ -102,6 +124,11 @@ export function limitesDaVista(altura: number, aspect: number): typeof LIMITE_VI
   };
 }
 
+/** Quanto da câmera de perto (`FrenteDaCorrida`) vale nesta altura: entra do meio da pinça para perto. */
+export function vistaDePerto(altura: number): number {
+  return Math.min(1, 2 * aproximacao(altura));
+}
+
 /** Quanto (células) o foco se adianta ao animal na rota, já sem o atraso da mola, com folga para a troca que atrasa. */
 const ADIANTO_FOCO = 5.5;
 /** Mais que isto e ela trocaria de janela ao ir e voltar (a troca anda 16, a janela tem 80). */
@@ -109,15 +136,28 @@ const MARGEM_JANELA_MAX = 30;
 /** Folga (células) do canto da tela à borda da janela: o chão mais baixo que o foco leva o canto mais longe. */
 const FOLGA_CANTO = 0.5;
 
+/** Até onde (unidades) a tela pode mostrar o chão a partir do animal, na vista mais afastada e em qualquer giro. */
+function alcanceDaVista(aspect: number, escala: number): number {
+  const altura = ALTURA_CAMERA_MAX * escala;
+  return Math.hypot((altura / 2) * aspect, altura * fundoDaVista(ALTURA_CAMERA_MAX)) + ADIANTO_FOCO;
+}
+
+/** Aspecto do celular em pé, a tela das distâncias de sempre. */
+const ASPECTO_EM_PE = 0.46;
+
+/** Quanto a tela larga alcança além da do celular em pé (`VISTA_LARGA.aMais`). */
+export function vistaAMais(aspect: number, escala: number): number {
+  if (!(aspect > 1)) return 0;
+  return THREE.MathUtils.clamp(alcanceDaVista(aspect, escala) - alcanceDaVista(ASPECTO_EM_PE, 1), 0, A_MAIS_MAX);
+}
+
 /**
- * A que distância da borda (células) a janela anda, pelo aspecto da tela: a
- * de sempre no retrato; deitada, a vista de cima é larga e o canto dela
- * alcança mais longe em qualquer giro.
+ * A que distância da borda (células) a janela anda, pelo aspecto da tela e pela
+ * `escalaDaTela`: a de sempre no celular; no computador a vista é larga e o
+ * canto dela alcança mais longe em qualquer giro.
  */
-export function margemDaVista(aspect: number): number {
-  const meia = ALTURA_CAMERA_MAX / 2;
-  const canto = Math.hypot(meia * aspect, meia / Math.sin(-PITCH_LONGE_GRAUS * DEG));
-  return THREE.MathUtils.clamp(Math.ceil(canto + ADIANTO_FOCO), MARGEM_JANELA, MARGEM_JANELA_MAX);
+export function margemDaVista(aspect: number, escala = 1): number {
+  return THREE.MathUtils.clamp(Math.ceil(alcanceDaVista(aspect, escala)), MARGEM_JANELA, MARGEM_JANELA_MAX);
 }
 
 export class CameraRig {
@@ -125,8 +165,8 @@ export class CameraRig {
   readonly focus = new THREE.Vector3();
   /**
    * O ponto do chão do foco (y = `focus.y`) no CENTRO da tela. É o foco,
-   * salvo na vista íntima, em que a tela sobe e o centro fica à frente do
-   * animal. A sombra do sol e o céu centram aqui (a caixa da sombra é pela
+   * salvo sem a CÂMERA NA FRENTE, em que a tela sobe e o centro fica à frente
+   * do animal. A sombra do sol e o céu centram aqui (a caixa da sombra é pela
    * tela, `caixa_sombra`).
    */
   readonly centroTela = new THREE.Vector3();
@@ -137,10 +177,17 @@ export class CameraRig {
    * tapar a criatura (T4, D4). ≤ 0; o `main` o suaviza a cada quadro.
    */
   ajustePitch = 0;
+  /** A altura da pinça: o zoom, igual em pé e deitado. O que a tela mostra é `alturaNaTela`. */
   height = ALTURA_CAMERA_MAX;
+  /** `escalaDaTela` da tela de agora. */
+  escala = 1;
+  /** A altura (px) da última tela em pé. */
+  private emPe: number | undefined;
   distance = 60;
   aspect = 1;
   private tremorT = 0;
+  /** O `deslocamentoDaTela` do quadro de agora. */
+  private desloca = 0;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
   private readonly back = new THREE.Vector3();
   private readonly cima = new THREE.Vector3();
@@ -155,9 +202,26 @@ export class CameraRig {
     this.setHeight(ALTURA_CAMERA_PADRAO);
   }
 
-  setViewport(width: number, height: number): void {
+  /** `toque`: a tela é de dedo; a janela baixa do computador fica com a vista de sempre. */
+  setViewport(width: number, height: number, toque = true): void {
     this.aspect = Math.max(0.1, width / Math.max(1, height));
+    if (height >= width) this.emPe = height;
+    this.escala = toque ? escalaDaTela(width, height, this.emPe) : 1;
     this.updateProjection();
+  }
+
+  /** Quantas unidades a tela mostra de cima a baixo. */
+  get alturaNaTela(): number {
+    return this.height * this.escala;
+  }
+
+  /** A vista de agora para o adianto (`FrenteDaCorrida`). Na tela baixa ele para antes, com folga para o tranco dela. */
+  vistaDaFrente(): VistaDaFrente {
+    const lim = limitesDaVista(this.alturaNaTela, this.aspect);
+    return {
+      altura: this.alturaNaTela, cima: Math.min(FRENTE_MAX, lim.baixo - FOLGA_DO_TRANCO), baixo: Math.min(FRENTE_MAX, lim.cima - FOLGA_DO_TRANCO),
+      aspect: this.aspect, yaw: this.yaw, pitch: this.pitch + this.ajustePitch,
+    };
   }
 
   focusOn(x: number, y: number, z: number): void {
@@ -166,11 +230,12 @@ export class CameraRig {
   }
 
   updateProjection(): void {
-    const hh = this.height / 2;
-    // A tela sobe na vista íntima: a câmera continua no raio do foco (o cone
+    const hh = this.alturaNaTela / 2;
+    // Sem a CÂMERA NA FRENTE a tela sobe: a câmera continua no raio do foco (o cone
     // de oclusão, o tilt-shift pela distância e o modo pixel seguem iguais),
     // só o quadro é deslocado para cima e o foco desce na tela.
-    const s = hh * deslocamentoDaTela(this.height);
+    this.desloca = deslocamentoDaTela(this.height);
+    const s = hh * this.desloca;
     this.camera.left = -hh * this.aspect;
     this.camera.right = hh * this.aspect;
     this.camera.top = hh + s;
@@ -182,6 +247,8 @@ export class CameraRig {
   }
 
   updatePosition(): void {
+    // CÂMERA NA FRENTE foi ligada ou desligada em ⚙.
+    if (this.desloca !== deslocamentoDaTela(this.height)) return this.updateProjection();
     this.euler.set(this.pitch + this.ajustePitch, this.yaw, 0, 'YXZ');
     this.back.set(0, 0, 1).applyEuler(this.euler);
     this.camera.position.copy(this.focus).addScaledVector(this.back, this.distance);
@@ -229,10 +296,17 @@ export class CameraRig {
     const mola = THREE.MathUtils.lerp(MOLA_K, MOLA_PERTO_K, perto) * h;
     const freio = Math.exp(-THREE.MathUtils.lerp(MOLA_C, MOLA_PERTO_C, perto) * h);
     const freioY = Math.exp(-MOLA_C * h);
+    // Na velocidade máxima a mola empata com o freio: o erro que conta para aí.
+    const puxaMax = perto > 0 ? (ADIANTO_MAX * this.height * MOLA_PERTO_C) / MOLA_PERTO_K / perto : Infinity;
     for (let i = 0; i < passos; i++) {
-      const dx = x - this.focus.x;
+      let dx = x - this.focus.x;
       const dy = y - this.focus.y;
-      const dz = z - this.focus.z;
+      let dz = z - this.focus.z;
+      const falta = Math.hypot(dx, dz);
+      if (falta > puxaMax) {
+        dx *= puxaMax / falta;
+        dz *= puxaMax / falta;
+      }
       this.followVel.x = (this.followVel.x + dx * mola) * freio;
       this.followVel.y = (this.followVel.y + dy * MOLA_K * h) * freioY;
       this.followVel.z = (this.followVel.z + dz * mola) * freio;
@@ -246,7 +320,7 @@ export class CameraRig {
    * cena), o foco recua só o que falta. É para a tela muito larga, que `margemDaVista` não cobre com a vista adiantada na rota.
    */
   manterNaJanela(origem: { x: number; y: number }, lado: number): void {
-    const hh = this.height / 2;
+    const hh = this.alturaNaTela / 2;
     const hw = hh * this.aspect;
     const fundo = hh / Math.max(0.1, -Math.sin(this.pitch + this.ajustePitch));
     const sen = Math.abs(Math.sin(this.yaw));
@@ -262,11 +336,13 @@ export class CameraRig {
 
   /**
    * O animal nunca sai da tela: se `(x, y, z)` passa de `limitesDaVista`, o foco
-   * anda no chão só o que falta. Vale depois da mola e do giro do quadro.
+   * anda no chão só o que falta. Vale depois da mola e do giro do quadro. `perto`
+   * (0..1) dá a parada macia: ela passa um pouco do limite, ainda na tela.
+   * `lado` (NDC) aperta o limite de lado.
    */
-  manterNaVista(x: number, y: number, z: number): void {
+  manterNaVista(x: number, y: number, z: number, dt = 0, perto = 0, lado = 1): void {
     if (!Number.isFinite(x + y + z)) return;
-    const hh = this.height / 2;
+    const hh = this.alturaNaTela / 2;
     const hw = hh * this.aspect;
     const sen = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
@@ -277,9 +353,17 @@ export class CameraRig {
     const direita = dx * cos - dz * sen;
     const sobe = -Math.sin(p);
     const alto = (-dx * sen - dz * cos) * sobe + (y - this.focus.y) * Math.cos(p) - (this.camera.top + this.camera.bottom) / 2;
-    const lim = limitesDaVista(this.height, this.aspect);
-    const foraX = direita - THREE.MathUtils.clamp(direita, -lim.x * hw, lim.x * hw);
-    const foraY = (alto - THREE.MathUtils.clamp(alto, -lim.baixo * hh, lim.cima * hh)) / sobe;
+    const lim = limitesDaVista(this.alturaNaTela, this.aspect);
+    const limX = Math.min(lim.x, lado);
+    // Passou do limite: `k` do que falta neste quadro, e tudo o que passar da folga.
+    const k = 1 - perto * Math.exp(-Math.max(0, dt) / VISTA_TAU);
+    const fora = (v: number, min: number, max: number, meia: number): number => {
+      const f = v - THREE.MathUtils.clamp(v, min, max);
+      const folga = perto * FOLGA_ELASTICA * (f > 0 ? meia - max : meia + min);
+      return f === 0 ? 0 : Math.sign(f) * Math.max(Math.abs(f) * k, Math.abs(f) - folga);
+    };
+    const foraX = fora(direita, -limX * hw, limX * hw, hw);
+    const foraY = fora(alto, -lim.baixo * hh, lim.cima * hh, hh) / sobe;
     if (foraX === 0 && foraY === 0) return;
     this.focus.x += foraX * cos - foraY * sen;
     this.focus.z += -foraX * sen - foraY * cos;
@@ -317,7 +401,7 @@ export class CameraRig {
    * mundo em chunks não está em y=0; o `main` passa o piso do corpo para o
    * traço do gesto cair na mesma encosta que a câmera vê).
    */
-  screenToGround(clientX: number, clientY: number, rect: DOMRect, altura = 0): THREE.Vector3 | null {
+  screenToGround(clientX: number, clientY: number, rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>, altura = 0): THREE.Vector3 | null {
     this.plane.constant = -altura;
     this.ndc.set(
       ((clientX - rect.left) / rect.width) * 2 - 1,

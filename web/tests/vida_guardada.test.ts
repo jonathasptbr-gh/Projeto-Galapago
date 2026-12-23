@@ -50,8 +50,8 @@ function jogo(ligada: boolean, dona = true, luzSolar = 1) {
   const guardada = emEspera ? null : lerVidaGuardada();
   if (guardada) vida.restaurarVida(guardada.sobrevivencia);
   const { gravar } = ligarSalvarVida({
-    sobrevivencia: vida, relogioS: () => 5, posicao: () => null, nomeFase: () => '', restaurada: guardada, urlNova: () => '',
-    soLeitura: false, perdeuPosse: () => false, emEspera: () => emEspera,
+    sobrevivencia: vida, relogioS: () => 5, posicao: () => null, urlNova: () => '',
+    soLeitura: false, perdeuPosse: () => false,
   });
   const corpo = new Corpo(acoesJson as unknown as Defs);
   const passar = (s: number): void => { for (let t = 0; t < s; t += 0.1) { vida.quadro(0.1, 'parado'); vida.aplicarCorpo(corpo); } };

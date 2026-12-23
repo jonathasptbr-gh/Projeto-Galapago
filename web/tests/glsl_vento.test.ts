@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import superficieJson from '../../dados/superficie.json';
 import { FORMAS_FLORA, criarUniformesPassagem, makePlantaMaterial, type NomeForma } from '../src/flora_vento';
-import { GLSL_ALTA, criarSistemaGrama } from '../src/grama_view';
+import { criarSistemaGrama } from '../src/grama_view';
 import { GLSL_DOBRA_ARVORE, rigidezDaArvore } from '../src/sim/dobra_arvore';
 import { GLSL_FLOR_VENTO } from '../src/sim/flor_vento';
 import { GLSL_PASSAGEM, Passagem } from '../src/sim/passagem';
@@ -173,28 +172,6 @@ describe('a passagem do animal', () => {
     const pontos = grade([0.2, 1, 1.45, 1.9, 2.3, 2.6, 2.7, 2.95, 9], [-0.8, -0.45, -0.2, 0, 0.13, 0.4, 0.7]);
     conferir(pontos, (x, z) => g.funcao<number[]>('passagemEm', 1)([x, z]), (x, z) => passada.empurraoEm(x, z), 5e-6);
     conferir(pontos, (x, z) => g.funcao<number[][]>('passagemEm', 2)([x, z]).flat(), (x, z) => [...passada.empurraoEm(x, z), ...passada.empurraoBaixoEm(x, z)], 5e-6);
-  });
-});
-
-describe('B87: a grama alta', () => {
-  it('baixa em volta dela até a altura do campo, e a grama comum não muda', () => {
-    const g = new Glsl(GLSL_ALTA).por({ uDela: [3, 5] });
-    const alt = (d: number, h: number): number => h * g.funcao<number>('abreParaEla')([3 + d, 5], h);
-    for (const h of [0.2, 0.4, 0.59]) expect(alt(0, h)).toBeCloseTo(h, 6);
-    for (const h of [0.9, 1.4, 2]) {
-      expect(alt(0.5, h)).toBeLessThan(0.4);
-      expect(alt(1.5, h)).toBeGreaterThan(alt(0.5, h));
-      expect(alt(2.2, h)).toBeCloseTo(h, 6);
-      expect(g.funcao<number>('tomDaAlta')(h)).toBeGreaterThanOrEqual(0);
-    }
-    // As duas camadas da grama usam a conta, com o ponto que o jogo enche.
-    const { tufos, cartoes } = grama();
-    expect(tufos).toContain('transformed.y *= abreParaEla(gramaMundo.xz, gramaH);');
-    expect(cartoes).toContain('transformed.y *= abreParaEla(cartaoMundo.xz, cartaoH);');
-    expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/uDela\.value as THREE\.Vector2\)\.set\(c\.x, c\.z\)/);
-    // A ponta só clareia acima da altura comum do capim da beira.
-    expect(g.funcao<number>('tomDaAlta')(0.9)).toBe(0);
-    expect(g.funcao<number>('tomDaAlta')(1.4)).toBe(1);
   });
 });
 

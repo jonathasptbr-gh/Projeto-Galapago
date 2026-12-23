@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista } from './controls';
+import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
+import { VISTA_LARGA } from './sim/vista_larga';
+import { ligarTelaGira } from './tela_gira';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
@@ -8,15 +10,14 @@ import { PathView } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
 import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, sombraGuardada, ultimoCorteSombra } from './sombra_tela';
 import { criarConferenciaSombra } from './sombra_conferencia';
-import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
-import { aplicarTeto, proximoTeto, rotuloTeto, tetoAtual, tetoInicial } from './sombra_teto';
+import { definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
 import { estadoSombraIndexada, ligarIndexadaNaTela } from './sombra_indexada';
 import { estadoSombraSimples } from './copa_sombra_simples';
 import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
-import { UNIFORME_DESTAQUE, arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
+import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
 import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -51,11 +52,12 @@ import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sinc
 import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, marcaValida, pontoVisto, resolverToque, seletorInicial,
 } from './sim/marca';
-import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
+import { type Comando as ComandoCorpo, Corpo, TRACO_JA_ANDADO, type Defs } from './sim/corpo';
+import { tracarDoDedo } from './sim/traco_dedo';
 import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
-import { BarraGiro, DoisDedos } from './sim/dois_dedos';
+import { BarraGiro, DedosNoGiro, DoisDedos } from './sim/dois_dedos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import { SUPERFICIE, type AguaDoCorpo, type Mundo, type Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
@@ -63,10 +65,13 @@ import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } fr
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
+import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
-import { CHAO_MATA } from './sim/chao_mata';
+import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
+import { pedraSoltaEm } from './sim/mapa/chao_pedras';
+import { PedrasSoltasView } from './chao_pedras_view';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
@@ -77,7 +82,7 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, type CaminhoAFrente } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, type CaminhoAFrente } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -98,7 +103,7 @@ import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lo
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
-import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
+import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
@@ -221,7 +226,7 @@ import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, estadoDosTestes, leitorDoEnsaio, ligarBotoesTestes, planoSolNaTroca, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
@@ -259,7 +264,7 @@ import { lugarDaCena, troncoDoEsquilo, type TroncoCena } from './sim/cenario_viv
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
-import { abrigoDePlantasEm, abrigoMaisPerto } from './sim/mapa/mancha_contato';
+import { abrigoMaisPerto, type PlantaChao } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
 
 const FIXED = 1 / 60;
@@ -281,9 +286,15 @@ const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
 /** AC21: a página é o mundo de ensaio do MAPA DE TESTES (sem ler nem gravar o save do jogador). */
 const ENSAIO = modoEnsaio();
-// Testes da versão (⚙ MEDIÇÃO E TESTES): nitidez, FXAA, lâmina, ordem, mediump.
-// AC21: no ensaio a configuração de teste é a fixa do mapa (`lerConfigTeste`), não a do jogador nem a da URL.
-aplicarTestesIniciais(pipeline, ENSAIO ? '' : location.search, lerConfigTeste);
+// Testes da versão (⚙ MEDIÇÃO E TESTES).
+// AC21: no ensaio vale o padrão do código e o sub-bosque do `mapa_testes.json`, não a escolha do jogador nem a URL.
+if (ENSAIO) {
+  aplicarTestesIniciais('', () => null);
+  definirFatorChaoMata(CONFIG_MAPA.sub_bosque);
+} else {
+  apagarChavesAposentadas();
+  aplicarTestesIniciais(location.search);
+}
 /**
  * M0, RT8 e B60: com a MONTANHA, o RELEVO NOVO, a MARGEM SEGUE O CHÃO ou a MARGEM FIRME ligados o chão é outro; as crateras e a vida salvas são do
  * mundo de sempre, então nada é lido, gravado nem apagado. É o valor do boot: o
@@ -305,6 +316,13 @@ const respingosAgua = new RespingosAguaView(scene);
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva (botão VENTO VISÍVEL). */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
+/** MA3b: as pedras soltas que ela empurra e as do deslizamento (só com a MONTANHA). */
+let pedrasSoltas: PedrasSoltasView | null = null;
+const chaoDasPedras = {
+  // O leito, não a lâmina: a pedra que cai na água afunda.
+  altura: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  solta: (x: number, z: number): number => (mapaJanela ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.altura) : 0),
+};
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
@@ -339,9 +357,6 @@ const hud = new Hud({
   onModo: () => cicloModo(),
   onPainelDebug: () => togglePainelDebug(),
   onDebugGpu: () => toggleDebugGpu(),
-  onSombraGrade: () => toggleSombraGrade(),
-  onSombraGuardada: () => cicloSombraGuardada(),
-  onTetoSombra: () => cicloTetoSombra(),
 });
 /** R15: o bioma onde ela está dá o tom da barra. */
 const tomDaBarra = criarTomDaBarra({
@@ -869,8 +884,8 @@ function estadoSombraRegistro(): Record<string, unknown> {
     folga_caixa_u: Number.isFinite(c.folgaCaixa) ? arred(c.folgaCaixa, 2) : null,
     folga_caixa_min_u: Number.isFinite(c.folgaCaixaMin) ? arred(c.folgaCaixaMin, 2) : null,
     faixa_y_u: c.faixaYMax.map((v) => (Number.isFinite(v) ? arred(v, 1) : null)),
-    // AC6b: o teto em uso (quadros; 0 = sem) e por que o mapa guardado foi redesenhado.
-    cache: { teto_quadros: tetoAtual(), redesenhos: c.redesenhos, remendos: c.remendos, inteiros: c.inteiros, motivos: { ...c.motivos } },
+    // AC6b: por que o mapa guardado foi redesenhado.
+    cache: { redesenhos: c.redesenhos, remendos: c.remendos, inteiros: c.inteiros, motivos: { ...c.motivos } },
   };
 }
 
@@ -979,39 +994,6 @@ function criarPainelDebug(forcar = false): void {
   painelDebug = el;
 }
 
-/**
- * SOMBRA (TESTE): o operador compara no aparelho o encaixe da sombra na grade
- * de texels (L3.4, P2) e o mapa de sombra guardado (L3.5, P1), ligando e
- * desligando no jogo. A escolha fica guardada; o padrão é o das chaves do
- * `otim.ts` (as duas ligadas, decisão do operador) e o do atraso, em
- * `sombra_cache` (`ATRASO_PADRAO_PX`).
- */
-const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
-{
-  const grade = lerConfigTeste('galapago-sombra-grade');
-  if (grade !== null) OTIM.encaixeTexel = grade === '1';
-  const guardada = Number(lerConfigTeste('galapago-sombra-guardada') ?? 'NaN');
-  if ((ATRASOS_SOMBRA_GUARDADA as readonly number[]).includes(guardada)) {
-    OTIM.cacheSombra = true;
-    AJUSTE_CACHE.atrasoMaxPx = guardada;
-  } else if (guardada === 0) {
-    OTIM.cacheSombra = false;
-  }
-  // AC6b: o teto da sombra guardada (`?tetoSombra=8|32|0` ou o botão).
-  aplicarTeto(tetoInicial(ENSAIO ? '' : location.search, lerConfigTeste('galapago-teto-sombra')));
-}
-
-/**
- * AC21: a configuração de teste (TESTES DA VERSÃO e SOMBRA (TESTE)) lida no
- * boot. No mundo de ensaio é a fixa do MAPA DE TESTES — o SUB-BOSQUE do
- * `mapa_testes.json` (3×) e o resto no padrão do código —, sem ler a
- * guardada pelo jogador (nada é gravado ali; na volta vale a dele).
- */
-function lerConfigTeste(chave: string): string | null {
-  if (!ENSAIO) return lerPreferencia(chave);
-  return leitorDoEnsaio(CONFIG_MAPA.sub_bosque)(chave);
-}
-
 /** AC21: a configuração de teste em uso, para o resultado do MAPA DE TESTES (duas medidas só se comparam com a mesma). */
 function configuracaoDeTeste(): Record<string, unknown> {
   return {
@@ -1021,42 +1003,11 @@ function configuracaoDeTeste(): Record<string, unknown> {
     esperar_gpu: sincronizarGpu,
     calib: !!painelCalib,
     sub_bosque: CHAO_MATA.fator,
-    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, destaque_maduro: UNIFORME_DESTAQUE.value > 0 },
-    // As escolhas visuais do jogador (HUD, caminho, destaque) que o ensaio deixou no padrão: chave → a dele.
+    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino },
+    // As escolhas visuais do jogador (HUD, caminho) que o ensaio deixou no padrão: chave → a dele.
     escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
-    ...estadoDosTestes(pipeline),
-    sombra: { grade: OTIM.encaixeTexel, guardada_px: OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : 0, teto: tetoAtual() },
+    testes: estadoDosTestes(),
   };
-}
-
-/** AC6b: SEM → 8 → 32 quadros (`sombra_teto`). */
-function cicloTetoSombra(): void {
-  const t = proximoTeto(tetoAtual());
-  aplicarTeto(t);
-  gravarPreferencia('galapago-teto-sombra', String(t));
-  hud.setTetoSombra(rotuloTeto(t));
-}
-
-function toggleSombraGrade(): void {
-  OTIM.encaixeTexel = !OTIM.encaixeTexel;
-  gravarPreferencia('galapago-sombra-grade', OTIM.encaixeTexel ? '1' : '0');
-  hud.setSombraGrade(OTIM.encaixeTexel);
-}
-
-/** OFF → 0,5 px → 1 px → OFF. */
-function cicloSombraGuardada(): void {
-  if (!OTIM.cacheSombra) {
-    OTIM.cacheSombra = true;
-    AJUSTE_CACHE.atrasoMaxPx = ATRASOS_SOMBRA_GUARDADA[0];
-  } else {
-    const i = ATRASOS_SOMBRA_GUARDADA.indexOf(AJUSTE_CACHE.atrasoMaxPx as (typeof ATRASOS_SOMBRA_GUARDADA)[number]);
-    if (i >= 0 && i + 1 < ATRASOS_SOMBRA_GUARDADA.length) AJUSTE_CACHE.atrasoMaxPx = ATRASOS_SOMBRA_GUARDADA[i + 1];
-    else OTIM.cacheSombra = false;
-  }
-  // O mapa guardado com o atraso velho não vale para o novo: redesenha.
-  invalidarSombra('botao');
-  gravarPreferencia('galapago-sombra-guardada', OTIM.cacheSombra ? String(AJUSTE_CACHE.atrasoMaxPx) : '0');
-  hud.setSombraGuardada(OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : null);
 }
 
 /** Linha do painel debug: o que o passe de sombra fez desde a abertura. */
@@ -1071,9 +1022,6 @@ function linhaSombra(): string {
 function sincronizarBotoesDebug(): void {
   hud.setPainelDebug(painelDebug !== null);
   hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
-  hud.setSombraGrade(OTIM.encaixeTexel);
-  hud.setSombraGuardada(OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : null);
-  hud.setTetoSombra(rotuloTeto(tetoAtual()));
 }
 
 /** Trabalho por quadro e fps potencial (sem o teto da tela): ver `medidor_trabalho`. */
@@ -1300,6 +1248,7 @@ let sensTraco = sensibilidadeTraco(lerPreferencia('galapago-sens-traco'));
 /** CAM1: os dedos no canvas — um dedo (gesto), pinça, giro de dois dedos e giro enquanto desenha (`sim/dois_dedos`). */
 const dedos = new DoisDedos();
 const giroDaBarra = new BarraGiro();
+const dedosNoGiro = new DedosNoGiro();
 
 function nowMs(): number {
   return performance.now();
@@ -1664,7 +1613,7 @@ function quadroDoPerigo(dt: number): void {
   perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   const l = localDe(corpo.pos);
   const golpe = perigoView.quadro(dt, {
-    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
+    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(), invencivel: corpo.invencivel(),
     // Sem dar pé para ELA (o filhote nada antes), e fundo demais para o carnívoro entrar.
     escondido: profundidadeAguaDela(l.x, l.y) >= Math.max(profNadoDela(), perigoDadosJson.cacadores.saidas.terreno.agua_m),
     // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.
@@ -1700,7 +1649,7 @@ const aguaMicro = consultasComSelos({
   prof: (x, z) => profundidadeAguaEm(x, z),
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
-  junco: (x, z, raio) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente) : null),
+  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => juncoDePe(p, fogo) !== null && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
@@ -2126,13 +2075,17 @@ function profundidadeAguaDela(x: number, z: number): number {
  * A consulta única de abrigo para esconder-se (E4b-2: o caçador só a vê de
  * perto; E3d: a microfauna não se assusta): a copa ou a caída (`abrigoEm`),
  * o arbusto e a moita (R14: o abrigo vem da planta, não do desenho da
- * sombra; `sim/mapa/mancha_contato`) e o junco da água (B40).
+ * sombra; `sim/mapa/mancha_contato`) e o junco da água (B40), menos os que o
+ * fogo levou.
  */
 function abrigoParaEsconder(x: number, z: number): boolean {
   if (abrigoEm(x, z) >= 0.5) return true;
-  if (abrigoDePlantasEm(cenaJanela?.abrigosPlantas() ?? [], x, z) >= 0.5) return true;
+  if (abrigoDePlantasDePe(cenaJanela?.abrigosPlantas() ?? [], fogo, x, z) >= 0.5) return true;
   return !!mundoMicro.junco(x, z, 1.2);
 }
+
+/** As plantas de abrigo que o fogo não levou (os botões LEVAR A UMA MOITA). */
+const abrigosDePe = (): PlantaChao[] => (cenaJanela?.abrigosPlantas() ?? []).filter((p) => !fogo || !plantaQueimada(fogo, p));
 
 /** R14: o nome da planta de abrigo no botão LEVAR A UMA MOITA. */
 const NOME_ABRIGO: Readonly<Record<string, string>> = {
@@ -2186,7 +2139,8 @@ function alturaCorpoSemPonte(l: { x: number; z: number }, profNado: number): num
  * buraco — `pontosMundo` filtra, o traço do gesto PULA o ponto.
  */
 function mundoDeTela(p: Vec2): Vec2 | null {
-  const rect = canvas.getBoundingClientRect();
+  // O canvas enche a tela; no giro, a que vale é a da câmera, e não a nova.
+  const rect = { left: 0, top: 0, width: telaLarga, height: telaAlta };
   const base = corpo ? localDe(corpo.pos) : null;
   const altura = base ? alturaChaoEm({ x: base.x, z: base.y }) : 0;
   const local = rig.screenToGround(p.x, p.y, rect, altura);
@@ -2390,8 +2344,10 @@ function processar(evs: EventoGesto[]): void {
       }
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
-        if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
-        corpo.tracar(pts, mundo, !tracoStarted, alvos);
+        const feito = tracarDoDedo(corpo, sobrevivencia, pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
+        tracoStarted = false;
+        // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
+        if (feito) continue;
         corpo.finalizarRota(alvos);
         // E3b: o instinto pode ignorar o traço que a afasta da comida; a afinidade baixa, largá-lo.
         sobrevivencia.aoTraco('fim', paraCena(pts[pts.length - 1]));
@@ -2657,7 +2613,7 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mundo) return;
   const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto(cenaJanela?.abrigosPlantas() ?? [], aqui.x, aqui.z, 30);
+  const p = abrigoMaisPerto(abrigosDePe(), aqui.x, aqui.z, 30);
   if (!p) {
     procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
     return;
@@ -2677,7 +2633,7 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo) return;
   const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto((cenaJanela?.abrigosPlantas() ?? []).filter((a) => a.especie === 'moita_beira' && !a.mata), aqui.x, aqui.z, Infinity);
+  const p = abrigoMaisPerto(abrigosDePe().filter((a) => a.especie === 'moita_beira' && !a.mata), aqui.x, aqui.z, Infinity);
   if (!p) {
     procuraLugar.alem(b, 'LEVAR A UMA MOITA DA BEIRA', naAguaAlem(null));
     return;
@@ -2771,7 +2727,9 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   const semente = mapaJanela.semente;
   const r = encontroRioLago((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
   if (!r) {
-    b.textContent = 'LEVAR AO RIACHO QUE ENCONTRA O LAGO: NENHUM ATÉ 120 M';
+    const agua = (x: number, z: number) => aguaFixaEm(x, z, semente);
+    // A grade da busca é larga: basta o encontro estar perto de um ponto com água.
+    procuraLugar.alem(b, 'LEVAR AO RIACHO QUE ENCONTRA O LAGO', (vistos) => pontoAlem(vistos, (x, z) => !!agua(x, z) && !!encontroRioLago(agua, x, z, 8)));
     return;
   }
   porNoPonto(r.lago[0], r.lago[1]);
@@ -2940,31 +2898,6 @@ document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => 
   porNoPonto(ao.x, ao.z);
   b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(ao.d)} M`;
 });
-// AC13 (teste): o sol baixo de antes do pôr (abaixo de 10°) e ela andando para
-// a borda da janela do lado do sol: a faixa nova entra entre ela e o sol, e a
-// sombra longa das árvores dela aparece aos poucos (SOMBRA DA FAIXA NOVA).
-document.getElementById('testeSolTroca')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!tempo || !corpo || !mundo) return;
-  const e = tempo.estado();
-  const dia = { estacao: e.estacao, diaDaEstacao: e.diaDaEstacao };
-  let hora = e.porDoSol - 0.6;
-  for (let h = e.porDoSol - 3; h < e.porDoSol; h += 0.1) {
-    tempo.pularPara({ ...dia, hora: h });
-    if (tempo.estado().elevacaoSol <= 10) {
-      hora = h;
-      break;
-    }
-  }
-  tempo.pularPara({ ...dia, hora });
-  atualizarHudTempo();
-  const local = { x: corpo.pos.x / PX, z: corpo.pos.y / PX };
-  const plano = planoSolNaTroca(tempo.estado().azimuteSol, local.x, local.z);
-  corpo.cancelarRota();
-  corpo.pos = { x: plano.de.x * PX, y: plano.de.z * PX };
-  moverPara([{ x: plano.para.x * PX, y: plano.para.z * PX }]);
-  b.textContent = `SOL BAIXO NA TROCA DE FAIXA: ${formatarHora(hora)}, ANDANDO PARA ${plano.lado.toUpperCase()}`;
-});
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
   CACADORES_TESTE.motivo = proximoMotivo(CACADORES_TESTE.motivo);
   (ev.currentTarget as HTMLElement).textContent = `MOTIVO (TESTE): ${rotuloMotivo(CACADORES_TESTE.motivo)}`;
@@ -3039,8 +2972,7 @@ function livePath(): void {
     const pts = pontosMundoGest();
     if (pts.length >= 2) {
       // E3b: com a afinidade baixa ela hesita um pouco antes de seguir.
-      if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
-      corpo.tracar(pts, mundo, !tracoStarted, alvos);
+      tracarDoDedo(corpo, sobrevivencia, pts, mundo, !tracoStarted, alvos);
       tracoStarted = true;
     }
   }
@@ -3227,8 +3159,7 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
 }
 
 /**
- * Um quadro do fogo: rastro da corrida rápida (TESTE), raio da tempestade
- * seca, o passo da grade (com a água) e o desenho. Com o jogo pausado só o
+ * Um quadro do fogo: raio da tempestade seca, o passo da grade (com a água) e o desenho. Com o jogo pausado só o
  * desenho anda: as chamas ondulam, nada queima nem rebrota e raio não cai.
  */
 function atualizarFogo(dt: number, pausa: boolean): void {
@@ -3437,6 +3368,8 @@ function novoWorkerPreparo(): Worker {
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // M0: o Worker gera o mesmo chão da thread principal.
   w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora, relevoNovo: RELEVO_NOVO.ligada, margemNoChao: MARGEM_NO_CHAO.ligada, margemFirme: MARGEM_FIRME.ligada });
+  // R37: e as mesmas árvores caídas (a grama abre a cova delas).
+  w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
   return w;
 }
 
@@ -3531,7 +3464,7 @@ function criarCoordenador(
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
     corpoAnterior: () => posAnterior,
-    margem: () => margemDaVista(rig.aspect),
+    margem: () => margemDaVista(rig.aspect, rig.escala),
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
     // Registro detalhado: as etapas da troca e do preparo no quadro corrente.
@@ -3924,14 +3857,14 @@ function girarNaMao(px: number): void {
 }
 
 /** Quanto a câmera é a de perto (R24): do meio da pinça para dentro, inteira; com CÂMERA NA FRENTE desligada, nada. */
-function vistaDePerto(): number {
-  return CAMERA_FRENTE.ligada ? Math.min(1, 2 * aproximacao(rig.height)) : 0;
+function pertoAgora(): number {
+  return CAMERA_FRENTE.ligada ? vistaDePerto(rig.height) : 0;
 }
 
 /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho. */
 function atualizarCameraAuto(dt: number): void {
   if (!cameraAuto.ligada || !corpo || !gestos) return;
-  const perto = vistaDePerto();
+  const perto = pertoAgora();
   const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
   let alvo: Vec2 | null = null;
   if (caminhoVale()) {
@@ -3966,14 +3899,37 @@ function virarVista(passo: number): void {
   rig.updatePosition();
 }
 
+/** O tamanho da tela (px de CSS) no último `resize`. */
+let telaLarga = 0;
+let telaAlta = 0;
+let telaAngulo = screen.orientation?.angle ?? 0;
+
 function resize(): void {
-  rig.setViewport(window.innerWidth, window.innerHeight);
+  telaLarga = window.innerWidth;
+  telaAlta = window.innerHeight;
+  rig.setViewport(window.innerWidth, window.innerHeight, matchMedia('(any-pointer: coarse)').matches);
+  VISTA_LARGA.aMais = vistaAMais(rig.aspect, rig.escala);
+  pipeline.celularDeitado = rig.escala < 1;
   // 720p no lado menor: a janela (PC) ou o giro do aparelho mudam o `dpr`.
   pipeline.dpr = dprDoPerfil();
   pipeline.resize(window.innerWidth, window.innerHeight);
   // Lote 12: a caixa da sombra segue o aspecto da tela (giro do aparelho, janela).
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
   refazerOutraFaixa();
+}
+
+/** O giro do aparelho avisa duas vezes (`resize` e `orientationchange`): os alvos só se refazem se o tamanho mudou. De deitado a deitado (180°), só o ângulo muda. */
+function telaMudou(): void {
+  const angulo = screen.orientation?.angle ?? 0;
+  const mudou = window.innerWidth !== telaLarga || window.innerHeight !== telaAlta;
+  if (angulo !== telaAngulo || (mudou && (window.innerWidth > window.innerHeight) !== (telaLarga > telaAlta))) {
+    telaAngulo = angulo;
+    // O que o dedo já desenhou vira chão com a tela em que foi desenhado (a câmera ainda é a dela).
+    if (gestos?.desenhando()) pontosMundoGest();
+    dedos.soltarPar();
+    dedosNoGiro.girou();
+  }
+  if (mudou) resize();
 }
 
 /**
@@ -3985,7 +3941,7 @@ function ajustarCaixaSombra(): boolean {
   const sombra = world?.sun.shadow;
   if (!sombra) return false;
   return aplicarCaixaSombra(sombra, rig.aspect, PERFIS[qualidade].sombraMapa, OTIM.caixaSombraPelaTela,
-    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[faixaSombra], [FAIXAS_SOMBRA[outraFaixa(faixaSombra)]]);
+    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[faixaSombra], [FAIXAS_SOMBRA[outraFaixa(faixaSombra)]], rig.escala);
 }
 
 function outraFaixa(f: FaixaSombra): FaixaSombra {
@@ -4002,7 +3958,7 @@ function alocarOutraFaixa(): void {
   const sol = world?.sun;
   if (!sol || !OTIM.caixaSombraPelaTela) return;
   if (!faltaMapaDaFaixa(sol.shadow, rig.aspect, PERFIS[qualidade].sombraMapa,
-    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[outraFaixa(faixaSombra)])) return;
+    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[outraFaixa(faixaSombra)], rig.escala)) return;
   const atual = faixaSombra;
   faixaSombra = outraFaixa(atual);
   if (ajustarCaixaSombra()) alocarMapaDaSombra(sol);
@@ -4146,17 +4102,17 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     }
   }
   // R24: perto, a vista vai para o lado do caminho; do meio da pinça para perto, só ela.
-  const perto = vistaDePerto();
-  const junto = frenteDaCorrida.junto(dtReal);
+  const perto = pertoAgora();
+  const vista = rig.vistaDaFrente();
+  const junto = frenteDaCorrida.junto(dtReal, vista);
   if (!pausa) frenteDaCorrida.rumo(aFrente, rig.height, dtReal);
   if (perto > 0) {
-    const f = frenteDaCorrida.foco({
-      altura: rig.height, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch,
-    });
+    const f = frenteDaCorrida.foco(vista);
+    const falta = frenteDaCorrida.falta;
     rig.focus.x += junto.x * perto;
     rig.focus.z += junto.z * perto;
-    fx = THREE.MathUtils.lerp(fx, local.x + f.x, perto);
-    fz = THREE.MathUtils.lerp(fz, local.y + f.z, perto);
+    fx = THREE.MathUtils.lerp(fx, local.x + f.x - falta.x, perto);
+    fz = THREE.MathUtils.lerp(fz, local.y + f.z - falta.z, perto);
     fy = THREE.MathUtils.lerp(fy, chaoY + 0.55, perto);
   }
   rig.elasticFollow(fx, fy, fz, dtReal, perto);
@@ -4183,7 +4139,10 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   rig.updatePosition();
   if (mapaJanela) rig.manterNaJanela(origemMundo, LARGURA_JANELA);
   // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
-  rig.manterNaVista(local.x, chaoY + 0.55, local.y);
+  // Com a vista girando, o adianto de lado não passa do dele; só o tranco dela (a falta) passa, macio.
+  const falta = frenteDaCorrida.falta;
+  rig.manterNaVista(local.x - falta.x * perto, chaoY + 0.55, local.y - falta.z * perto, 0, 0, 1 - perto * (1 - FRENTE_MAX));
+  rig.manterNaVista(local.x, chaoY + 0.55, local.y, dtReal, perto);
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
@@ -4195,8 +4154,8 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   );
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
-  // A sombra centra no centro da tela (na vista íntima ele fica à frente do
-  // animal: `CameraRig.centroTela`), como a caixa dela supõe.
+  // A sombra centra no centro da tela (`CameraRig.centroTela`; sem a CÂMERA NA
+  // FRENTE ele fica à frente do animal), como a caixa dela supõe.
   seguirFaixaSombra();
   if (!(tempo && clima && ceu)) world.updateSun(rig.centroTela);
 }
@@ -4625,9 +4584,14 @@ function loop(now: number): void {
     const c = paraCena(corpo.pos);
     passagem.atualizar(time, c.x, c.z, !corpo.noAr());
     (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
-    (world.grama.uniforms.uDela.value as THREE.Vector2).set(c.x, c.z);
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
+  }
+  // MA3b: a pedra miúda que ela empurra e a encosta solta que escorre sob o passo.
+  if (MONTANHA.ligada && world?.grama) {
+    pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
+    const c = paraCena(corpo.pos);
+    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && ponteEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0 }, chaoDasPedras);
   }
   atualizarPegadas(dt, dtJogo);
   desempenho.marca(F.pegadas);
@@ -4738,20 +4702,34 @@ function fecharQuadroDetalhado(preparando: boolean): void {
 }
 
 function onBarDown(e: PointerEvent): void {
+  dedosNoGiro.baixar(e.pointerId, { x: e.clientX, y: e.clientY });
   giroDaBarra.baixar(e.pointerId, e.clientX);
   bar.setPointerCapture(e.pointerId);
 }
+/** Onde o dedo está, sem salto se a tela girou com ele nela. */
+function pontoDoDedo(e: PointerEvent): Vec2 {
+  return dedosNoGiro.ponto(e.pointerId, { x: e.clientX, y: e.clientY });
+}
 function onBarMove(e: PointerEvent): void {
-  const px = giroDaBarra.mover(e.pointerId, e.clientX);
+  const px = giroDaBarra.mover(e.pointerId, pontoDoDedo(e).x);
   girarNaMao(px);
 }
 function onBarUp(e: PointerEvent): void {
+  dedosNoGiro.soltar(e.pointerId);
   giroDaBarra.soltar(e.pointerId);
 }
 
 function onDown(e: PointerEvent): void {
   if (!gestos || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
   canvas.setPointerCapture(e.pointerId);
+  if (!gestos.desenhando()) {
+    // Sem salto na barra: o dedo dela muda de lugar sem girar a vista.
+    for (const [id, p] of dedosNoGiro.naTela()) {
+      dedos.mover(id, p);
+      giroDaBarra.mover(id, p.x);
+    }
+  }
+  dedosNoGiro.baixar(e.pointerId, { x: e.clientX, y: e.clientY });
   const descida = dedos.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, gestos.desenhando(), rig.height);
   // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue);
   // um 3º dedo não faz nada.
@@ -4773,13 +4751,13 @@ function onDown(e: PointerEvent): void {
 
 function onMove(e: PointerEvent): void {
   if (!gestos) return;
-  const mov = dedos.mover(e.pointerId, { x: e.clientX, y: e.clientY });
+  const p = pontoDoDedo(e);
+  const mov = dedos.mover(e.pointerId, p);
   if (mov.altura !== null) rig.setHeight(mov.altura);
   girarNaMao(mov.girarPx);
   if (!mov.doGesto) return;
   if (gestos.ativo() && !gestos.desenhando() && gestos.segurando()) {
     const min = gestosJson.limiares.desenho_min_px;
-    const p = { x: e.clientX, y: e.clientY };
     if (Math.hypot(p.x - gestos.inicio().x, p.y - gestos.inicio().y) > min) {
       gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
       gestoPontosMundo = [];
@@ -4790,7 +4768,7 @@ function onMove(e: PointerEvent): void {
     }
   }
   const desenhava = gestos.desenhando();
-  gestos.mover(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
+  gestos.mover(e.pointerId, p, quandoFoi(e));
   if (!desenhava && gestos.desenhando()) comecouTraco();
   // Aqui NÃO se refaz a rota: o laço chama `livePath()` uma vez por quadro. Um
   // `livePath` por evento de ponteiro repetia Douglas-Peucker + limpeza +
@@ -4798,6 +4776,8 @@ function onMove(e: PointerEvent): void {
 }
 
 function onUp(e: PointerEvent): void {
+  const p = pontoDoDedo(e);
+  dedosNoGiro.soltar(e.pointerId);
   const doGesto = dedos.soltar(e.pointerId);
   if (!gestos || !doGesto) return;
   const t = quandoFoi(e);
@@ -4809,7 +4789,7 @@ function onUp(e: PointerEvent): void {
     const ponto = mundoDeTela({ x: e.clientX, y: e.clientY });
     toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), destino: corpo?.destinoDoTraco() ?? null, t: nowMs() };
   }
-  processar(gestos.soltar(e.pointerId, { x: e.clientX, y: e.clientY }, t));
+  processar(gestos.soltar(e.pointerId, p, t));
   // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
 }
 
@@ -4832,6 +4812,7 @@ function anularGesto(estado: GestoCancelado | null, ficaRota = false): void {
 }
 
 function onCancel(e: PointerEvent): void {
+  dedosNoGiro.soltar(e.pointerId);
   const doGesto = dedos.soltar(e.pointerId);
   if (!gestos || !doGesto) return;
   anularGesto(gestos.cancelar(e.pointerId, nowMs()));
@@ -4840,13 +4821,17 @@ function onCancel(e: PointerEvent): void {
 /** App/aba em segundo plano com o dedo na tela: o toque foi interrompido. */
 function cancelarToquesAtivos(): void {
   dedos.limpar();
+  dedosNoGiro.limpar();
   giroDaBarra.limpar();
   if (gestos) anularGesto(gestos.cancelarTudo(nowMs()));
 }
 
 function ligarEntradas(): void {
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  window.addEventListener('resize', telaMudou);
+  window.addEventListener('orientationchange', () => {
+    telaMudou();
+    setTimeout(telaMudou, 120);
+  });
   bar.addEventListener('pointerdown', onBarDown);
   bar.addEventListener('pointermove', onBarMove);
   bar.addEventListener('pointerup', onBarUp);
@@ -4888,7 +4873,9 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // o streaming troca a janela sem recriar o corpo nem religar a regra.
   corpo.terreno = {
     // Vau (2026-12-04): na água a marcha cai com a profundidade.
+    // MA3b: o deslizamento atrasa o passo por um instante.
     fatorVelocidade: (x, y) =>
+      (pedrasSoltas?.sim.fatorPasso() ?? 1) *
       (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
       (correSobreAgua() ? 1 : fatorVau(profundidadeAguaDela(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
     ganhoEnergia: (x, y) =>
@@ -4907,12 +4894,9 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       semente: gerente.semente, origemX: gerente.origem[0], origemZ: gerente.origem[1],
       ...paraCena(corpo.pos), olharX: corpo.olhar.x, olharZ: corpo.olhar.y,
     } : null,
-    nomeFase: () => String(sobrevivencia.estado().fase),
-    restaurada: vidaGuardada,
     urlNova: () => urlDoRecomeco(location.href),
     soLeitura: SAVE_INTOCADO,
     perdeuPosse: () => donoDoSave.perdeu(),
-    emEspera: () => vidaEmEspera && haVidaGuardada(),
   });
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
@@ -4944,6 +4928,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     som: () => som.resumo(),
     // R22: quantos véus, anéis do pulo, folhas e lâminas de grama no ar agora.
     arVento: () => ({ veus: arVento.veus.vivos, aneis: arVento.anel.vivos, pecasDoAnel: arVento.anel.pecas, folhas: arVento.soltas.quantas(FOLHA), grama: arVento.soltas.quantas(GRAMA) }),
+    // MA3b: pedras soltas no chão, as que ainda rolam e os deslizamentos até agora.
+    pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     imagem: modoImagem,
     // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
     estilo2,
@@ -5310,9 +5296,10 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
 async function boot(): Promise<void> {
   resize();
   ligarEntradas();
+  ligarTelaGira(document.getElementById('telaGira') as HTMLButtonElement | null, document.getElementById('telaGiraDica'));
   criarPainelDebug();
   sincronizarBotoesDebug();
-  ligarBotoesTestes(pipeline, () => invalidarSombra('botao'));
+  ligarBotoesTestes(() => invalidarSombra('botao'));
   // AC10: VIRADA DA ESTAÇÃO pula ao meio da próxima virada (grama, chão e copas a 50 %).
   const virada = document.getElementById('testeVirada');
   virada?.addEventListener('click', () => {

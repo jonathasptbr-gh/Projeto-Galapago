@@ -83,7 +83,7 @@ export interface DefsContato {
   esquece_lado_m?: number;
   /** Contornando este trecho (m) sem avançar no traço, ela passa a seguir a parede do obstáculo. */
   rodeia_m?: number;
-  /** Contornando este trecho (m) sem achar a saída, ela para, com a rota guardada. */
+  /** Contornando este trecho (m) sem achar a saída, ela procura o caminho até o traço; sem caminho, para, com a rota guardada. */
   desiste_volta_m?: number;
   /** Quanto à frente (m, além do raio do corpo) ela decide pular. */
   olhar_pulo_m?: number;
@@ -189,7 +189,7 @@ export function decidir(c: Colisor, dir: Vec2, lim: Limites, pxPorM: number): De
 }
 
 /** Distância (px) do ponto ao eixo do colisor. */
-export function distanciaAoEixo(p: Vec2, c: Colisor): number {
+export function distanciaAoEixo(p: Vec2, c: Pick<Colisor, 'a' | 'b'>): number {
   const a = c.a;
   const abx = c.b.x - a.x, aby = c.b.y - a.y;
   const l2 = abx * abx + aby * aby;

@@ -11,6 +11,7 @@
  * Puro em `(x, z, semente)`; quem desenha e quem põe pedra lê daqui.
  */
 import { sal } from './campo';
+import { chaveDoMundo } from './montanha';
 import { beiraDoAltoDoRelevo } from './relevo';
 import type { BeiraDoAlto } from './hidrografia';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
@@ -46,12 +47,13 @@ const S_MARGEM = 58101;
 
 /** A beira lida de 1 em 1 u; entre os nós, interpolada. */
 const memo = new Map<number, BeiraDoAlto>();
-let sementeDoMemo = Number.NaN;
+let mundoDoMemo = Number.NaN;
 
 function beiraNoNo(i: number, k: number, semente: number): BeiraDoAlto {
-  if (semente !== sementeDoMemo || memo.size > 40_000) {
+  const mundo = chaveDoMundo(semente);
+  if (mundo !== mundoDoMemo || memo.size > 40_000) {
     memo.clear();
-    sementeDoMemo = semente;
+    mundoDoMemo = mundo;
   }
   const chave = i * 1048576 + k;
   let b = memo.get(chave);

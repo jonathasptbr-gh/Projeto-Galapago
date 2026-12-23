@@ -23,12 +23,10 @@ import * as THREE from 'three';
  * O mapa é redesenhado quando (o primeiro motivo que valer conta):
  * - o cache foi invalidado (`invalidarSombra` sem objeto, troca de mapa, de
  *   luz, de chave, pulo noturno) ou um objeto avisado cai na região;
- * - o teto, se houver (`AJUSTE_CACHE.remendosMax` remendos seguidos; AC6b:
- *   padrão sem teto, opção de teste 8 ou 32 quadros);
  * - algum uniforme vigiado da profundidade cruzou um limiar (C3, `uQuedaT3`);
  * - o sol está baixo (amanhecer, entardecer) ou andou além da tolerância:
  *   a sombra do topo mais alto da região sobre o chão mais baixo visto andaria
- *   mais que `AJUSTE_CACHE.atrasoMaxPx` (px do buffer; P1);
+ *   mais que `ATRASO_MAX_PX` (px do buffer; P1);
  * - a vista saiu da região do cache (planos com folga, caixa do mapa) ou o
  *   chão visto desceu abaixo do chão do redesenho (L3.1);
  * - a assinatura da cena na região mudou (comparação exata, abaixo);
@@ -37,10 +35,8 @@ import * as THREE from 'three';
 
 /** Folga (u) da região do cache: o corte do redesenho usa raio + MARGEM + esta folga. */
 export const FOLGA_CACHE = 2;
-/** Atraso tolerado da sombra do sol no padrão do jogo (px do buffer da cena; escolha do operador). */
-export const ATRASO_PADRAO_PX = 1;
-/** O atraso tolerado em uso: o botão SOMBRA GUARDADA das opções escolhe 0,5 ou 1 px. */
-export const AJUSTE_CACHE = { atrasoMaxPx: ATRASO_PADRAO_PX, remendosMax: Infinity as number };
+/** Atraso tolerado da sombra do sol (px do buffer da cena; escolha do operador). */
+export const ATRASO_MAX_PX = 1;
 /** Com o sol rápido demais para o cache, a cada tantos quadros ele confere de novo (a altura muda com a vista). */
 export const SONDA_SOL = 30;
 /**

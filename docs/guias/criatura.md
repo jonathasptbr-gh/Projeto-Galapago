@@ -13,7 +13,7 @@ A criatura é o corpo que o jogador guia. O [corpo](../../web/src/sim/corpo.ts) 
 
 ## Gestos e traço
 
-Arquivos: `sim/gestos.ts`, `sim/dois_dedos.ts`, `sim/trajetoria.ts`, `sim/comandos.ts`, `sim/corpo.ts`
+Arquivos: `sim/gestos.ts`, `sim/dois_dedos.ts`, `sim/trajetoria.ts`, `sim/traco_dedo.ts`, `sim/comandos.ts`, `sim/corpo.ts`
 
 Dados: `gestos.json`, `acoes.json`
 
@@ -32,12 +32,13 @@ Dados: `gestos.json`, `acoes.json`
 | dois dedos | giro ou zoom |
 
 - **Rota:** o traço curto anda, o longo trota (`caminhada_max_px`). A saída tem rampa; no fim sobra um pouco de inércia. Depois de `auto_espera_s` sem comando, ela passeia sozinha, devagar: vira no ritmo da rota, segue a fase, a fraqueza e o chão, e não entra em chamas que a queimam.
-- **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada; se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
+- **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada, nem no meio da ida sozinha à comida. Se ele segue desenhando, a ida acaba (`tracarDoDedo`) e só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
+- **Fim em cima de um obstáculo:** ela para encostada nele, onde começaria a se afastar do fim (`_passouDoFimCoberto`).
 - **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.
 - **O chão freia:** neve funda, lama e vau tiram velocidade.
 - **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O traço sai igual em qualquer velocidade do dedo: não há teto por passo.
 - **O tempo do toque** é o do dedo (`timeStamp` do evento), não o do quadro que o tratou: com o jogo engasgado, um toque curto segue sendo toque. Depois de um quadro lento (`ENGASGO_MS`), o gesto só é decidido com a fila de toques vazia.
-- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, caçadores, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
+- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, caçadores, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`, sem contar o tremor, `TREMOR_PX`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
 - **Dois toques:** conta a hora em que o segundo dedo **desce** (`toque_duplo_janela_ms` depois do primeiro sair).
 - **Quem não obedece não desenha** (`Sobrevivencia.obedece`): morta, apagada (também a caminho da copa) ou com o relatório aberto, traço, toque e tecla não valem nem custam. Na pausa o gesto em curso acaba e o caminho já desenhado fica. Só o toque nela passa quando apagada.
 - **Cancelar:** `pointercancel` e aba escondida anulam o gesto inacabado, sem virar tiro.
@@ -64,29 +65,34 @@ Dados: `gestos.json`, `acoes.json`
 
 ## Câmera
 
-Arquivos: `controls.ts`, `sim/camera3d.ts`
+Arquivos: `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
 
 [`controls.ts`](../../web/src/controls.ts) guarda a câmera ortográfica (`CameraRig`): mola, giro e zoom. A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
 
 - **Zoom:** a altura vai de 6 a 18,75 e parte da máxima. A inclinação é uma reta da altura (`pitchDaAltura`): de cerca de −51° longe a −23° perto.
-- **Vista íntima:** ao aproximar, o quadro sobe na mesma reta e o animal desce para o terço de baixo da tela. A vista passa por cima dele e mostra o que vem à frente (`DESLOCA_TELA_INTIMO`).
-- **O deslocamento é do quadro, não da câmera:** ela segue no raio do foco. Sombra e céu se centram em `CameraRig.centroTela`, que é o centro da tela no plano do foco.
+- **No centro:** parada e sem caminho, ela fica no centro da tela em qualquer zoom. Só o movimento a desloca, pela câmera na frente (abaixo).
+- **Sem a CÂMERA NA FRENTE** o quadro sobe ao aproximar e ela desce para o terço de baixo (`DESLOCA_TELA_INTIMO`). É do quadro, não da câmera, que segue no raio do foco. Sombra e céu se centram em `CameraRig.centroTela`, que é o centro da tela no plano do foco.
 - **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`.
 - **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`).
 - **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para (de perto, aos poucos), mesmo com o dedo na tela.
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
 - **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.
-- **Câmera na frente** (`FrenteDaCorrida`): perto, a vista abre o lado do caminho já durante o traço. Caminho para a esquerda, ela fica à direita, com três quartos da tela à frente dela. Entra do meio da pinça para perto; longe, vale o meio-termo com o destino.
-- **O adianto** é fração da tela (`FRENTE_MAX`) e segue o rumo do caminho, não o comprimento nem a marcha: curto e a passo adianta igual, até o fim dele. Em S ou zigue-zague o rumo se anula e a vista fica no meio. Sem caminho (teclado), vale a velocidade.
-- **A vista anda com o passo dela**, e a mola de perto só leva o adianto: pela mola sozinha, na arrancada ela corria para a borda da frente. O traço é somado por deslocamento do dedo, então a vista pode andar durante o desenho sem entortar o caminho.
-- **Giro devagar de perto** (`calmaDoGiro`): deitada, a vista alcança mais longe e o mesmo grau varre mais tela. O teto vai de 45°/s longe a 16°/s na mínima: a imagem passa na mesma velocidade. O giro arranca e para aos poucos, sem o reforço da borda.
-- ⚙ › TESTES DA VERSÃO › **CÂMERA NA FRENTE** compara o adianto e o giro de perto com o jeito antigo. O giro com a mão é o mesmo nos dois.
+- **Câmera na frente** (`FrenteDaCorrida`): perto, a vista começa a abrir o lado do caminho já no traço e chega lá sem pressa (`ADIANTO_MAX`). Entra do meio da pinça; longe, vale o meio-termo com o destino.
+- **O adianto** é a mesma fração da tela para todo lado (`FRENTE_MAX`): caminho para a esquerda, ela fica à direita; para cima, abaixo do centro, com quase três quartos da tela à frente dela. Na tela deitada, baixa, para antes na vertical (`FOLGA_DO_TRANCO`).
+  - Segue o rumo do caminho, não o comprimento nem a marcha: curto e a passo adianta igual, até o fim dele. Em S ou zigue-zague o rumo se anula e a vista fica no meio. Sem caminho (teclado), vale a velocidade.
+- **De perto a vista é elástica** (`FrenteDaCorrida.junto`): segue o passo dela por uma mola sem balanço, mais dura quando ela se afasta (`PASSO_FOLGA`). Arrancada, freada, pulo e golpe chegam macios. A outra mola só leva o adianto. O traço soma o deslocamento do dedo: a vista anda sem o entortar.
+- **Giro devagar de perto** (`calmaDoGiro`): inclinada, a vista varre mais tela por grau. O teto vai de 45°/s longe a 24°/s na mínima: a imagem passa até `GIRO_PERTO` vezes mais depressa (1,85 no caminho para cima). A espera é a metade. Arranca e para aos poucos, sem o reforço da borda.
+- ⚙ › TESTES DA VERSÃO › **CÂMERA NA FRENTE** compara com o jeito antigo: ela no terço de baixo, o adianto e o giro de perto. O giro com a mão é o mesmo nos dois.
 - **Tremor** (`CameraRig.chacoalhar`): no esbarrão o quadro chacoalha e para em um terço de segundo. O foco não se move. ⚙ › TESTES DA VERSÃO › **CHACOALHAR NO ESBARRÃO** desliga.
-- **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `limitesDaVista`): o adianto da rota e a mola param onde o corpo chegaria à borda, em qualquer zoom.
+- **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `limitesDaVista`): o adianto da rota e a mola param onde o corpo chegaria à borda, em qualquer zoom. De perto, só o tranco dela passa (`FOLGA_ELASTICA`): num golpe forte parte do corpo sai por um instante.
 - **Entre dois passos** (`Corpo.vista`): o corpo anda em passos de 1/60 s, e o quadro a mostra no ponto entre os dois últimos. Sem isso ela treme quando a tela não anda a 60 exatos. Desenho segue `vista`; regra de jogo lê `pos`.
-- **Tela deitada:** a vista é larga, então a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
+- **Celular deitado** (`escalaDaTela`): o animal tem o mesmo tamanho e a mesma inclinação que em pé, em toda a pinça. `CameraRig.height` é a altura da pinça, igual nos dois, e manda em tudo o que depende do zoom. A tela mostra `alturaNaTela`, só a parte que cabe.
+  - Girar não muda nada disso. Só quem abre já deitado no navegador vê o tamanho se acertar no primeiro giro, por causa das barras dele. A regra pede tela de toque: a janela baixa do computador fica com a vista de sempre.
+- **Tela larga do computador, bordas:** a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
+- **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor, bicho miúdo e pegadas. Distância nova desse tipo soma também.
+- **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.
 
-**Conferir:** `rt2_camera.test.ts` e `camera3d.test.ts`.
+**Conferir:** `rt2_camera.test.ts`, `camera3d.test.ts`, `r43_paisagem.test.ts` e o e2e `paisagem`.
 
 **Armadilhas:**
 
@@ -177,7 +183,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
   - Pedido no ar, o bote espera o pouso (`buffer_s`).
 - **Trecho zerado barra a ação:** sem fome não há habilidade; sem sede não há bote nem corrida ([sobrevivência](#sobrevivência-e1)).
 - **Golpe do fim do traço** (no inimigo marcado): tem dano próprio (`criatura.dano.golpe`), sem fogo e sem gastar fome, com FOGO ligada ou não.
-- **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`).
+- **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`): o golpe de outro caçador erra.
 
 **Conferir:** ⚙ › SOBREVIVÊNCIA › **CHAMAR PREDADOR E PRESA** traz alvos na hora, com a sobrevivência ligada. Testes `e2b_controle.test.ts` e `b36_b37_bote.test.ts` e `cb1_decisoes.test.ts`.
 
@@ -188,7 +194,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
 ## Contato e pulo automático (R7)
 
-Arquivos: `sim/contato.ts`
+Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`
 
 Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados pela escala da fase, então a bola de pelo pula metade do que o adulto pula. Os do contorno e da ponte valem em metros para todos.
 
@@ -205,7 +211,8 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Pulo automático** (PULO AUTO, ligado; a escolha fica em `galapago-pulo-auto`): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira.
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o traço depois do obstáculo. Numa cunha onde nenhum passo cabe, começa na hora.
-- **Cercada:** se em `desiste_volta_m` não vê a saída nem avança no traço, para ali, com a rota guardada.
+- **Saída** (`acharSaida`): se em `desiste_volta_m` a parede não a levou ao traço, procura uma vez o caminho mais curto até ele, numa grade fina de 12 m para cada lado, e anda por ele. Se o traço logo depois está num bolso fechado, vai ao primeiro ponto adiante que alcança.
+- **Caminho perdido** (o pulo a tirou dele, algo o barrou): procura outro, até `SAIDAS_BARRADAS_MAX` vezes. **Cercada**, sem caminho, para ali, com a rota guardada, e só procura de novo se o traço crescer.
 - Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`).
 - **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, passa rente.
 - **Esbarrão:** na corrida, e no freio do fim dela, não há folga, e o corpo conta mais fino contra a árvore (`raio_corpo_correndo_m`): raspar não é bater (⚙ › TESTES DA VERSÃO › **CONTATO NA CORRIDA** compara).
@@ -215,7 +222,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Batida** num bicho: uma por traço, mesmo que ele ande e o dedo continue na tela.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts` e `b75_b76_contato.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts` e `saida_rota.test.ts`.
 
 **Armadilhas:**
 
@@ -303,7 +310,7 @@ Não há botão de comer. Parada um instante (`parado_para_agir`), ela age sozin
 - **Sobe** ao atender uma necessidade baixa e andando junto. **Desce** com trecho baixo (o que mais pesa), comandos demais seguidos e mandar comer o recusado. Com o sono em dia ela vale mais.
 - **Baixa**, ela hesita antes de sair e às vezes larga a rota no meio. Nunca trava.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **FOME A 20 % E SONO A 40 %** mostra o instinto; **AFINIDADE** a força alta ou baixa; **CONTADOR DO QUE COMEU** lista o que ela comeu desde que a página abriu. Teste `e3b_comer_dormir.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **FOME A 20 % E SONO A 40 %** mostra o instinto; **AFINIDADE** a força alta ou baixa. O COPIAR REGISTRO traz o que ela comeu desde que a página abriu. Teste `e3b_comer_dormir.test.ts`.
 
 **Armadilhas:**
 
@@ -341,7 +348,7 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 - **No chão:** fica bom uns dias, depois podre, e some. O podre repõe metade e envenena por pouco tempo; não vira recusa.
 - **Comidos e derrubados** ficam em `RegistroPorLugar`, só na sessão.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **FRUTOS: TODOS MADUROS**, **APODRECER FRUTOS DO CHÃO** e **DESTAQUE DO MADURO** (também `?destaqueMaduro=0|1`). ⚙ › TELEPORTE › **LEVAR A UMA ÁRVORE COM FRUTOS**. Teste `e3c_frutos.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **FRUTOS: TODOS MADUROS** e **APODRECER FRUTOS DO CHÃO**. ⚙ › TELEPORTE › **LEVAR A UMA ÁRVORE COM FRUTOS**. Teste `e3c_frutos.test.ts`.
 
 ## Fases e relatório (E5b)
 
@@ -384,9 +391,10 @@ Recarregar a página continua a mesma vida, com a SOBREVIVÊNCIA ligada. A chave
 - **Desligada:** o jogo abre no lugar do link, às 9 h, e a vida guardada fica intacta. Ligar a opção recarrega nela. Desligar na tela de morte cancela o recomeço: ela segue onde está, e religar dá uma vida nova.
 - **Save de outra versão ou corrompido:** vida nova, aviso `E5c:` no console e chave apagada. Campo estranho num save válido é preso à faixa.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **RECARREGAR E CONFERIR** mostra no topo o que voltou; **APAGAR VIDA SALVA** recomeça. Testes `salvar_vida.test.ts`, `vida_guardada.test.ts` e `dono_do_save.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **APAGAR VIDA SALVA** recomeça. Testes `salvar_vida.test.ts`, `vida_guardada.test.ts` e `dono_do_save.test.ts`.
 
 **Armadilhas:**
 
 - Campo novo na vida entra em `sim/salvar_vida.ts` com faixa e valor de começo, senão save antigo volta quebrado.
+- Uma versão antiga guardada no aparelho lê o mesmo save e apaga o que não entende: o que ela recusa vai em campo novo, como o relógio negativo (`relogioAntesS`).
 - A afinidade gravada é a de verdade, não a forçada pelo botão de teste.

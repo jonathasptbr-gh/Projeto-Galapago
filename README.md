@@ -1,8 +1,8 @@
 # Projeto Galápago
 
 Jogo mobile sobre uma criatura e o desenvolvimento dela num ecossistema vivo,
-para sobreviver e explorar. Hoje o trabalho está na construção do mundo:
-relevo, rios e lagos, biomas, clima e estações, flora e fogo.
+para sobreviver e explorar. Hoje o trabalho está no esqueleto jogável: o núcleo
+da criatura em versão crua, sobre o mundo que já existe.
 
 - **Jogar:** **https://jonathasptbr-gh.github.io/Projeto-Galapago/**
 - **Código:** [`web/`](web/) — TypeScript + three.js, PWA.

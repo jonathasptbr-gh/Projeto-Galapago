@@ -4,6 +4,7 @@ import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { BASE_DA_F1, ESPECIES_F1, escolherArvoreF1, type EspecieF1 } from '../src/sim/mapa/flora_f1';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { validarFlora, type FloraAsset } from '../src/flora_detalhada';
+import { troncoDaCaida } from '../src/sim/arvore_deitada';
 import { planejarFlora, variantesDaEspecie } from '../src/sim/flora_plano';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import floraJson from '../public/data/flora.json';
@@ -91,6 +92,6 @@ describe('F1 — oficial no jogo', () => {
 
     const semPrevia = planejarFlora(mapaJogo.mapa, veg, CONGELADA, { densidadeSubBosque: 0.5 });
     expect(semPrevia.arvores).toBe(veg.arvores.length);
-    expect(semPrevia.itens.every((i) => CONGELADA.meshes[i.malha])).toBe(true);
+    expect(semPrevia.itens.every((i) => CONGELADA.meshes[troncoDaCaida(i.malha) ?? i.malha])).toBe(true);
   });
 });

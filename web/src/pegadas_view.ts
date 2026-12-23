@@ -13,16 +13,17 @@
  * Custo: a textura só é repintada quando a lista muda (marca nova ou que sai),
  * quando a área anda, e a cada `CADENCIA_DESBOTA` s enquanto houver marcas
  * (o desbotar). Cada repintura é um quad por marca (no máximo `max` da regra)
- * num alvo de 2 MB; nenhum upload da CPU.
+ * num alvo de 2 MB (8 na tela larga); nenhum upload da CPU.
  */
 
 import * as THREE from 'three';
 import type { Pegada } from './sim/pegadas';
+import { VISTA_LARGA } from './sim/vista_larga';
 
-/** Lado da área pintada, em unidades de mundo. */
-export const AREA = 24;
-/** Texels por lado da textura. */
-export const TAM_TEX = 1024;
+/** Lado da área pintada, em unidades de mundo; na tela larga, o dobro (a mesma finura). */
+const AREA = 24;
+/** Texels por lado da textura (na tela larga, o dobro). */
+const TAM_TEX = 1024;
 /** Repinta o desbotar a cada tanto (s reais). */
 const CADENCIA_DESBOTA = 0.5;
 /** Teto de quads por repintura (a regra corta antes). */
@@ -201,6 +202,7 @@ export function criarPegadasView(): PegadasView {
   const limpa = new THREE.Color(0, 0, 0);
   const corAntes = new THREE.Color();
 
+  let area = AREA;
   let versaoPintada = -1;
   let ox = Number.NaN, oz = Number.NaN;
   let desde = 0;
@@ -209,8 +211,8 @@ export function criarPegadasView(): PegadasView {
 
   const pintar = (renderer: THREE.WebGLRenderer, marcas: readonly Pegada[]): void => {
     let n = 0;
-    const meia = AREA / 2 + 0.2;
-    const cx = ox + AREA / 2, cz = oz + AREA / 2;
+    const meia = area / 2 + 0.2;
+    const cx = ox + area / 2, cz = oz + area / 2;
     // Da mais nova para a mais velha: o teto corta as velhas.
     for (let i = marcas.length - 1; i >= 0 && n < MAX_QUADS; i--) {
       const m = marcas[i];
@@ -251,10 +253,21 @@ export function criarPegadasView(): PegadasView {
   return {
     atualizar(renderer, marcas, versao, cx, cz, dt) {
       desde += dt;
+      const vezes = VISTA_LARGA.aMais > 0 ? 2 : 1;
+      if (area !== AREA * vezes) {
+        // Girou o aparelho: o alvo novo nasce vazio e é pintado agora.
+        area = AREA * vezes;
+        alvo.setSize(TAM_TEX * vezes, TAM_TEX * vezes);
+        uTam.value = area;
+        UNIFORMS_PEGADAS.uPegadasTam.value = area;
+        versaoPintada = -1;
+        pintadaVazia = false;
+        ox = Number.NaN;
+      }
       // A área anda em degraus de ¼ do lado (não a cada quadro).
-      const passo = AREA / 4;
-      const nx = Math.round((cx - AREA / 2) / passo) * passo;
-      const nz = Math.round((cz - AREA / 2) / passo) * passo;
+      const passo = area / 4;
+      const nx = Math.round((cx - area / 2) / passo) * passo;
+      const nz = Math.round((cz - area / 2) / passo) * passo;
       const andou = nx !== ox || nz !== oz;
       if (andou) {
         ox = nx;

@@ -127,9 +127,10 @@ describe('R6 — o desenho: recente com torrão e copa deitada; antiga sem torr�
     for (const [s, x, z] of JANELAS) {
       for (const f of floras(s, x, z)) {
         for (const c of f.caidas.filter((k) => k.tipo === 'recente')) {
+          // RT5b: o meio da copa muda com a espécie; a ponta de longe dela, não.
           const L = Math.hypot(c.x1 - c.x0, c.z1 - c.z0);
           const d = Math.hypot(c.copa!.x - c.x0, c.copa!.z - c.z0);
-          expect(d / L).toBeCloseTo(RECENTE.centroCopa / RECENTE.comprimento, 2);
+          expect((d + c.copa!.a) / L).toBeCloseTo((RECENTE.centroCopa + COPA_CAIDA.meioComprimento) / RECENTE.comprimento, 2);
         }
       }
     }

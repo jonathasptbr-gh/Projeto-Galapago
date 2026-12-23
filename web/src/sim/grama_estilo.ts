@@ -152,7 +152,8 @@ export function estilizarCamada(
   matrizes: Float32Array,
   n: number,
   cortes: Uint32Array,
-  p: ParamsEstiloGrama
+  p: ParamsEstiloGrama,
+  salvos?: ReadonlySet<string>
 ): { matrizes: Float32Array; estilo: Float32Array; n: number; cortes: Uint32Array; sumiram: number } {
   const fica = new Uint8Array(n);
   const q = new Float32Array(n);
@@ -162,8 +163,9 @@ export function estilizarCamada(
     // A base em float32 é a do buffer (o que o `instanceMatrix[3]` dá na GPU).
     const x = matrizes[i * 16 + 12];
     const z = matrizes[i * 16 + 14];
-    const terra = estiloTerra(x, z, p);
-    if (estiloSome(x, z, terra)) continue;
+    const salvo = !!salvos?.has(`${x},${z}`);
+    const terra = salvo ? 0 : estiloTerra(x, z, p);
+    if (!salvo && estiloSome(x, z, terra)) continue;
     fica[i] = 1;
     q[i] = estiloQuente(x, z, p);
     t[i] = terra;
@@ -193,7 +195,7 @@ export function estilizarCamada(
  */
 export function estilizarLote(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
   const c = estilizarCamada(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p);
-  const t = estilizarCamada(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p);
+  const t = estilizarCamada(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p, lote.touceiras);
   lote.matrizesCartoes = c.matrizes;
   lote.cartoes = c.n;
   lote.baldes.cortesCartoes = c.cortes;

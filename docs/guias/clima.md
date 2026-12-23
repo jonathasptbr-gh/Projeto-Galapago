@@ -103,7 +103,7 @@ A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janel
 
 **No desenho:**
 
-- O chão pinta em camadas, nesta ordem: detalhe, umidade, serapilheira, neve, pegada, sombra da grama, tinta da estação ([`chao_view.ts`](../../web/src/chao_view.ts)).
+- O chão pinta em camadas, nesta ordem: detalhe, umidade, serapilheira, [queimada](#fogo), neve, pegada, sombra da grama, tinta da estação ([`chao_view.ts`](../../web/src/chao_view.ts)).
 - **Casca** ([`relevo_view.ts`](../../web/src/relevo_view.ts)): cópia da malha do chão, deslocada por vértice, dá volume à neve e à lama. É uma chamada de desenho por chunk.
 - **Pedras e troncos** recebem neve do mesmo splat, na face de cima ([`neve_objetos.ts`](../../web/src/neve_objetos.ts), números em `NEVE_PADRAO`).
 - As chaves `visual.grama` e `visual.flores` do JSON são da [flora](flora.md).
@@ -126,7 +126,7 @@ Arquivos: `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_view.ts`
 - **Trava da pata:** do pouso até subir, a pata fica presa no ponto, e a perna dobra até ela. O ritmo do clipe está na [criatura](criatura.md#a-pata-não-desliza-no-apoio-l17b30).
 - **Onde marca:** onde a casca desenha lama, pelo splat e pela beira da malha do chunk (`lamaNoPonto`). Lama mais mole, marca mais funda.
 - **Quanto dura:** meia-vida em horas de jogo, muito mais curta na chuva, que apaga a trilha em cerca de um minuto real. Passando do teto, sai a mais velha. Números em `PADRAO_PEGADAS`.
-- **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal, repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
+- **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal (na tela larga do computador, área e textura dobram), repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
 - **Outra espécie:** precisa de um leitor dos ossos dela, como `patas_lobo.ts`, e dá ao `ToquePatas` a altura de apoio e o tamanho da pata. Modelo sem ossos usa a `Passada`, uma marcha sintética pela distância andada.
 
 **Conferir:** `tools/captura.sh --local --pegadas [--galope]` anda o modelo pela lama mais perto. `pegadas_toque.test.ts` monta o `Lobo.glb` no Node e confere uma marca por pata por ciclo.
@@ -289,7 +289,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 - **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
 - **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
 - **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
-  - **Linhas:** nascem num anel afastado do corpo, repartidas em volta da linha do bote, e nunca se cruzam. Correm rentes ao chão; na borda sobem, enrolam para trás e se apagam antes do topo. É um gancho: não fecha.
+  - **Linhas:** poucas, curtas e ralas. Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): vão baixas para fora; só na borda o rolo as levanta e, quase no topo, as solta. Dali caem sozinhas, no próprio peso.
   - O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as linhas velhas somem logo.
 - **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA, menos as linhas do pulo), escondidas quando nada vive.
@@ -298,7 +298,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 
 ## Fogo
 
-Arquivos: `sim/fogo.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`
+Arquivos: `sim/fogo.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
 
 Dados: `fogo.json`
 
@@ -306,17 +306,21 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 
 - **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só no estado tempestade com pouca chuva, no começo dela ou quando neva. Com CLIMA: TEMPESTADE forçado ele não cai. Correr não deixa fogo: é a habilidade da água.
 - **Espalha** pelo calor às vizinhas, até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento. Queima um trecho e para: decisão do operador, a vegetação é verde.
-- **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro.
+- **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro (`Fogo.exposta`). A planta que fica de pé neles guarda o que o fogo deixou dela, e volta com a rebrota.
 - **Chuva e neve caindo:** a tempestade apaga em instantes; a chuva comum, devagar, e o fogo quase não passa adiante (`chuva_apaga`, `chuva_abafa`); a garoa não apaga. A neve caindo só enfraquece as chamas (`neve_enfraquece`). Decisão do operador.
 - **Estação:** o verão e o fim do outono secam; chuva recente desconta.
 - **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela.
 - **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
 - **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores sobre uma célula em chamas, no chão ou no bote que passa por cima ([presa e fogo](fauna.md#presa-e-fogo-e4)). A criatura com a habilidade FOGO [não se queima](criatura.md#sobrevivência-e1). A microfauna queima nela e foge do impacto do tiro.
-- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chão escurecido, chamas até `MAX_CHAMAS` perto do foco, grama que encurta até o toco (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
+- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco, grama que encurta e afunda no chão (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
+- **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe. Sem marca na janela, o fragmento não lê nada.
+- **Sobre a mancha:** a neve a cobre, a lama da chuva a escurece (`relevo_view`), e a brasa sem nada por cima brilha no escuro.
+- **Moita queimada** não [esconde](arte.md#sombra-e-abrigo-das-plantas-baixas) nem faz sombra, e volta com a rebrota: a de cartões com o capim do lugar (`capimQueimadoEm`, a conta do desenho), as outras com o arbusto da célula. O junco queimado também não esconde, nem o peixe (`juncoDePe`).
 
 Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).
 
 **Armadilhas:**
 
 - A malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
+- Um quadrado por célula deitado sobre o chão mostra a grade, e o relevo o fura.
