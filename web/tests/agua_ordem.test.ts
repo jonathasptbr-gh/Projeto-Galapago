@@ -39,9 +39,10 @@ describe('esquecerBacias', () => {
 });
 
 describe('água igual com cache frio, quente e em qualquer ordem', () => {
-  it.each([42, 7, 2024])('semente %i', (s) => {
+  // Metade da grade por caso: a grade inteira encostava no limite de tempo.
+  it.each([42, 7, 2024].flatMap((s) => [[s, 0], [s, 5000]]))('semente %i, a partir do ponto %i', (s, de) => {
     const pontos: Array<[number, number]> = [];
-    for (let i = 0; i < 10_000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
+    for (let i = de; i < de + 5000; i++) pontos.push([(i % 100) * 16 - 800, Math.floor(i / 100) * 16 - 800]);
     esquecerBacias();
     const frio = pontos.map(([x, z]) => valores(x, z, s));
     const quente = pontos.map(([x, z]) => valores(x, z, s));
