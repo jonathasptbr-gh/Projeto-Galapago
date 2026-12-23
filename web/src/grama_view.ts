@@ -1660,7 +1660,7 @@ export function criarSistemaGrama(
     ...UNIFORMES_QUEIMA,
     // DS10: a grama encurta na poça de chuva (`poca_grama`).
     ...UNIFORMES_POCA_GRAMA,
-    // R33: as ondas que mexem o que boia (`sim/boia_rastro`); raio < 0: nada reage.
+    // R33: as ondas que mexem o que boia (`sim/boia_rastro`).
     uBoiaOndas: { value: ondasBoia.dados },
     uBoiaCaixa: { value: ondasBoia.caixa },
     uBoiaToques: { value: ondasBoia.toques },
