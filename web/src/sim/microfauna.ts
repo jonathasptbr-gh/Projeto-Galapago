@@ -23,7 +23,7 @@
  *   depois de `volta_dias` dia de jogo.
  */
 
-import { VISTA_LARGA } from './vista_larga';
+import { VISTA_LARGA, tetoNaVista } from './vista_larga';
 import microJson from '../../../dados/microfauna.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01, smoothstep } from './rng';
@@ -512,6 +512,7 @@ export class Microfauna {
     const P = this.defs.populacao;
     const cel = P.celula_m;
     const r = P.raio_m + VISTA_LARGA.aMais;
+    const teto = tetoNaVista(P.max, P.raio_m);
     this.ela.x = x;
     this.ela.z = z;
     const outraHora: ContextoMicro = { ...ctx, noite: !ctx.noite };
@@ -558,7 +559,7 @@ export class Microfauna {
     this.leiturasQueSobram = leituras;
     desejados.sort((a, b) => a.d - b.d);
     const ficam = new Set<string>();
-    for (const { b } of desejados.slice(0, P.max)) ficam.add(b.id);
+    for (const { b } of desejados.slice(0, teto)) ficam.add(b.id);
     for (const [id, b] of this.bichos) {
       if (b.teste) {
         if (Math.hypot(b.x - x, b.z - z) > r) this.bichos.delete(id);
@@ -577,7 +578,7 @@ export class Microfauna {
     if (completo) this.relidas.clear();
     let n = this.bichos.size;
     for (const { b } of desejados) {
-      if (n >= P.max) break;
+      if (n >= teto) break;
       if (this.bichos.has(b.id)) continue;
       // R18c: quem o clima esconde agora já nasce abrigado (sai aos poucos quando o clima deixa).
       const chega = (seguiu || this.horas.conhece(celulaDoId(b.id))) && this.aVista(b.casaX, b.casaZ);

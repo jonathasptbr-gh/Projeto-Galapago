@@ -2127,7 +2127,8 @@ function alturaCorpoSemPonte(l: { x: number; z: number }, profNado: number): num
  * buraco — `pontosMundo` filtra, o traço do gesto PULA o ponto.
  */
 function mundoDeTela(p: Vec2): Vec2 | null {
-  const rect = canvas.getBoundingClientRect();
+  // O canvas enche a tela; no giro, a que vale é a da câmera, e não a nova.
+  const rect = { left: 0, top: 0, width: telaLarga, height: telaAlta };
   const base = corpo ? localDe(corpo.pos) : null;
   const altura = base ? alturaChaoEm({ x: base.x, z: base.y }) : 0;
   const local = rig.screenToGround(p.x, p.y, rect, altura);
@@ -3838,6 +3839,7 @@ function virarVista(passo: number): void {
 /** O tamanho da tela (px de CSS) no último `resize`. */
 let telaLarga = 0;
 let telaAlta = 0;
+let telaAngulo = screen.orientation?.angle ?? 0;
 
 function resize(): void {
   telaLarga = window.innerWidth;
@@ -3852,15 +3854,18 @@ function resize(): void {
   refazerOutraFaixa();
 }
 
-/** O giro do aparelho avisa duas vezes (`resize` e `orientationchange`): só refaz os alvos se o tamanho mudou. */
+/** O giro do aparelho avisa duas vezes (`resize` e `orientationchange`): os alvos só se refazem se o tamanho mudou. De deitado a deitado (180°), só o ângulo muda. */
 function telaMudou(): void {
-  if (window.innerWidth === telaLarga && window.innerHeight === telaAlta) return;
-  if ((window.innerWidth > window.innerHeight) !== (telaLarga > telaAlta)) {
-    // O que o dedo já desenhou vira chão com a tela em que foi desenhado.
+  const angulo = screen.orientation?.angle ?? 0;
+  const mudou = window.innerWidth !== telaLarga || window.innerHeight !== telaAlta;
+  if (angulo !== telaAngulo || (mudou && (window.innerWidth > window.innerHeight) !== (telaLarga > telaAlta))) {
+    telaAngulo = angulo;
+    // O que o dedo já desenhou vira chão com a tela em que foi desenhado (a câmera ainda é a dela).
     if (gestos?.desenhando()) pontosMundoGest();
+    dedos.soltarPar();
     dedosNoGiro.girou();
   }
-  resize();
+  if (mudou) resize();
 }
 
 /**
@@ -3888,6 +3893,8 @@ function outraFaixa(f: FaixaSombra): FaixaSombra {
 function alocarOutraFaixa(): void {
   const sol = world?.sun;
   if (!sol || !OTIM.caixaSombraPelaTela) return;
+  // Deitado, a vista nem chega à faixa de longe.
+  if (outraFaixa(faixaSombra) === 'longe' && rig.alturaMax < FAIXAS_SOMBRA.longe[0]) return;
   if (!faltaMapaDaFaixa(sol.shadow, rig.aspect, PERFIS[qualidade].sombraMapa,
     pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[outraFaixa(faixaSombra)])) return;
   const atual = faixaSombra;
@@ -4645,6 +4652,13 @@ function onBarUp(e: PointerEvent): void {
 function onDown(e: PointerEvent): void {
   if (!gestos || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
   canvas.setPointerCapture(e.pointerId);
+  if (!gestos.desenhando()) {
+    // Sem salto na barra: o dedo dela muda de lugar sem girar a vista.
+    for (const [id, p] of dedosNoGiro.naTela()) {
+      dedos.mover(id, p);
+      giroDaBarra.mover(id, p.x);
+    }
+  }
   dedosNoGiro.baixar(e.pointerId, { x: e.clientX, y: e.clientY });
   const descida = dedos.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, gestos.desenhando(), rig.height);
   // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue);
@@ -4744,7 +4758,10 @@ function cancelarToquesAtivos(): void {
 
 function ligarEntradas(): void {
   window.addEventListener('resize', telaMudou);
-  window.addEventListener('orientationchange', () => setTimeout(telaMudou, 120));
+  window.addEventListener('orientationchange', () => {
+    telaMudou();
+    setTimeout(telaMudou, 120);
+  });
   bar.addEventListener('pointerdown', onBarDown);
   bar.addEventListener('pointermove', onBarMove);
   bar.addEventListener('pointerup', onBarUp);
@@ -5204,6 +5221,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
 
 async function boot(): Promise<void> {
   resize();
+  faixaSombra = faixaDaSombra(rig.height, faixaSombra);
   ligarEntradas();
   ligarTelaGira(document.getElementById('telaGira') as HTMLButtonElement | null, document.getElementById('telaGiraDica'));
   criarPainelDebug();

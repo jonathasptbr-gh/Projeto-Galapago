@@ -110,3 +110,47 @@ test('girar com o dedo desenhando: o caminho segue sem salto, o zoom volta e nad
   await expect.poll(async () => (await ler()).altura).toBeCloseTo(12, 6);
   expect(await ler()).toMatchObject({ perdido: false, mesma: true, max: 18.75 });
 });
+
+for (const aceita of [true, false]) test(`TELA no app instalado, num aparelho que ${aceita ? 'trava' : 'não trava'} a tela`, async ({ page }) => {
+  // O navegador de teste não é um app instalado nem trava a tela: só essas duas respostas são de mentira.
+  await page.addInitScript((aceita) => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q) => (q === '(display-mode: standalone)' ? { matches: true } : real(q));
+    window.__travas = [];
+    ScreenOrientation.prototype.lock = (o) => {
+      window.__travas.push([o, document.fullscreenElement !== null]);
+      return aceita ? Promise.resolve() : Promise.reject(new DOMException('não trava', 'NotSupportedError'));
+    };
+  }, aceita);
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__GALAPAGO__ && document.querySelector('#loading')?.classList.contains('off'));
+  const tela = page.locator('#telaGira');
+  const cheia = () => page.evaluate(() => document.fullscreenElement !== null);
+  const guardada = () => page.evaluate(() => localStorage.getItem('galapago-tela-em-pe'));
+  const travas = () => page.evaluate(() => window.__travas);
+  await page.locator('#config').click();
+  await page.locator('#grupoControle > summary').click();
+  await expect(tela).toHaveText('TELA: GIRA COM O CELULAR');
+  expect(await cheia()).toBe(false);
+  await tela.click();
+  await expect.poll(travas).toEqual([['portrait', true]]);
+  if (!aceita) {
+    await expect(tela).toBeDisabled();
+    await expect.poll(cheia).toBe(false);
+    expect(await guardada()).toBeNull();
+    await page.locator('#configFechar').click();
+    expect(await travas()).toHaveLength(1);
+    return;
+  }
+  await expect(tela).toHaveText('TELA: EM PÉ');
+  expect(await guardada()).toBe('1');
+  // Saiu da tela cheia: o próximo toque trava de novo.
+  await page.evaluate(() => document.exitFullscreen());
+  await expect.poll(cheia).toBe(false);
+  await page.locator('#grupoControle > summary').click();
+  await expect.poll(travas).toHaveLength(2);
+  await page.locator('#grupoControle > summary').click();
+  await tela.click();
+  await expect.poll(async () => (await travas()).at(-1)).toEqual(['any', true]);
+  expect(await guardada()).toBeNull();
+});

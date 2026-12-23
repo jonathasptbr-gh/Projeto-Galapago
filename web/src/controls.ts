@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FRENTE_MAX } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
+import { A_MAIS_MAX } from './sim/vista_larga';
 
 const DEG = Math.PI / 180;
 /** A mola que leva o foco ao alvo: rigidez e freio. */
@@ -138,7 +139,8 @@ const ASPECTO_EM_PE = 0.46;
 
 /** Quanto a tela deitada alcança além da em pé (`VISTA_LARGA.aMais`). */
 export function vistaAMais(aspect: number, alturaMax: number): number {
-  return aspect > 1 ? Math.max(0, alcanceDaVista(aspect, alturaMax) - alcanceDaVista(ASPECTO_EM_PE, ALTURA_CAMERA_MAX)) : 0;
+  if (!(aspect > 1)) return 0;
+  return THREE.MathUtils.clamp(alcanceDaVista(aspect, alturaMax) - alcanceDaVista(ASPECTO_EM_PE, ALTURA_CAMERA_MAX), 0, A_MAIS_MAX);
 }
 
 /**
@@ -353,7 +355,7 @@ export class CameraRig {
    * mundo em chunks não está em y=0; o `main` passa o piso do corpo para o
    * traço do gesto cair na mesma encosta que a câmera vê).
    */
-  screenToGround(clientX: number, clientY: number, rect: DOMRect, altura = 0): THREE.Vector3 | null {
+  screenToGround(clientX: number, clientY: number, rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>, altura = 0): THREE.Vector3 | null {
     this.plane.constant = -altura;
     this.ndc.set(
       ((clientX - rect.left) / rect.width) * 2 - 1,

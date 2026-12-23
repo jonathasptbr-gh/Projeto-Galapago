@@ -148,6 +148,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'dono_do_save.ts: lerPreferencia(CHAVE_DONO)',
       // A última semente só aparece na tela de abertura, que o ensaio pula.
       'abertura.ts: lerPreferencia(CHAVE_ULTIMA_SEMENTE)',
+      // EM PÉ vale também no ensaio: a tela não vira no meio da medição.
+      'tela_gira.ts: lerPreferencia(CHAVE)',
       // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (no ensaio o main passa outro leitor).
       'audio/som_jogo.ts: = lerPreferencia,', 'testes_versao.ts: = lerPreferencia)',
     ]);

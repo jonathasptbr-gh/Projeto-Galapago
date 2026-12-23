@@ -1,4 +1,4 @@
-import { VISTA_LARGA } from './sim/vista_larga';
+import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import {
   DEFS_MICRO, Microfauna, alturaNoVoo, defsPeixeRio, type Bicho, type Comido, type ContextoMicro, type CorrenteMicro, type EspecieMicro, type ExtraMicro,
@@ -84,7 +84,7 @@ const FORMA: Record<EspecieMicro, { e: [number, number, number]; cor: number; al
   peixe: { e: [0.2, 0.055, 0.07], cor: 0xb8c2c8, alto: -0.07 },
 };
 
-const MAX = DEFS_MICRO.populacao.max;
+const MAX = tetoNaVista(DEFS_MICRO.populacao.max, DEFS_MICRO.populacao.raio_m, A_MAIS_MAX);
 const PONTOS_NUVEM = 7;
 const MAX_PONTOS = MAX * PONTOS_NUVEM;
 const MAX_BURACOS = 32;

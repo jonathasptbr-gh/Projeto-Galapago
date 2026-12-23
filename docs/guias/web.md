@@ -174,9 +174,8 @@ Arquivos: `versao.ts`
 
 Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/build/versao.ts). Aparece no título das opções, na abertura, no registro (`versao`) e no painel de debug.
 
-- **S** é a série, em [`web/versao.json`](../../web/versao.json). Subir é decisão do operador: trocar `serie`, zerar `patchInicial` e publicar.
+- **S** é a série, em [`web/versao.json`](../../web/versao.json). Subir é decisão do operador: trocar `serie`, zerar `patchInicial` e publicar. P acima de `PATCH_MAXIMO` falha o build e a pede.
 - **P** = `patchInicial` + commits que tocam o que entra no build (`dados/` e `web/`, menos `FORA_DO_BUILD`) desde o último commit que mudou `web/versao.json`. Commit de docs, ferramenta ou teste não muda o número, nem merge.
-- P acima de `PATCH_MAXIMO` falha o build e pede a série nova.
 - Servidor de desenvolvimento, fora do git ou clone raso sem o commit da série: `0.S.dev`. O CI baixa o histórico inteiro e falha se sair `.dev`.
 - O build publicado lê `version.json` 5 s depois de abrir, a cada 10 min e ao voltar ao app. Havendo versão mais nova, um ponto no ⚙ avisa e o painel ganha o botão **ATUALIZAR PARA …**, que recarrega.
 

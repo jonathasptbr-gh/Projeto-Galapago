@@ -613,7 +613,7 @@ export class Cacadores {
     const area = d[esp].raio_area_m;
     for (let k = 0; k < 14; k++) {
       const a = this.rng.range(0, Math.PI * 2);
-      const dist = this.rng.range(...d.lugar_m);
+      const dist = this.rng.range(d.lugar_m[0], Math.max(d.lugar_m[1], vistaM() + RODA_M + 4));
       const x = j.x + Math.cos(a) * dist, z = j.z + Math.sin(a) * dist;
       // (nunca à vista dela, nem ele nem o grupo)
       if (dist < Math.max(area + 6, vistaM() + RODA_M) || !q.livre(x, z)) continue;

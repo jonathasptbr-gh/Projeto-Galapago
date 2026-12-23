@@ -6,3 +6,10 @@ export const VISTA_LARGA = {
   /** Quanto (unidades) o canto da tela alcança além do da tela em pé; em pé, 0 (`vistaAMais`, em `controls.ts`). */
   aMais: 0,
 };
+/** Nem a tela mais larga soma mais que isto: a janela do mapa acaba, e o foco recua (`manterNaJanela`). */
+export const A_MAIS_MAX = 14;
+
+/** O teto de bichos que cabia no raio `raio`, no mesmo tanto por área, com o raio alongado de `aMais`. */
+export function tetoNaVista(max: number, raio: number, aMais = VISTA_LARGA.aMais): number {
+  return Math.round(max * ((raio + aMais) / raio) ** 2);
+}

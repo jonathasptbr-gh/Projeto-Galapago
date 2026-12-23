@@ -16,16 +16,17 @@ function instalado(): boolean {
 
 export function ligarTelaGira(botao: HTMLButtonElement | null, dica: HTMLElement | null): void {
   const orientacao = screen.orientation as Orientacao | undefined;
-  const pode = instalado() && typeof orientacao?.lock === 'function' && document.fullscreenEnabled;
+  let pode = instalado() && typeof orientacao?.lock === 'function' && document.fullscreenEnabled;
   let emPe = pode && lerPreferencia(CHAVE) === '1';
   let pedindo = false;
+  let travada = false;
 
   const pintar = (): void => {
     if (!botao) return;
     botao.textContent = emPe ? 'TELA: EM PÉ' : 'TELA: GIRA COM O CELULAR';
     botao.classList.toggle('on', emPe);
     botao.disabled = !pode;
-    if (dica) dica.textContent = pode ? 'Para girar, o giro automático do celular precisa estar ligado.' : 'No navegador, quem gira a tela é o celular.';
+    if (dica) dica.textContent = pode ? 'Para girar, o giro automático do celular precisa estar ligado.' : 'Aqui, quem gira a tela é o aparelho.';
   };
 
   /** Tela cheia e trava; só dentro de um toque. `any` também solta o app instalado antes de o manifesto girar. */
@@ -35,12 +36,22 @@ export function ligarTelaGira(botao: HTMLButtonElement | null, dica: HTMLElement
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
       await orientacao!.lock!(como);
-    } catch {
-      /* o aparelho recusou: a tela segue como estava */
+      travada = true;
+    } catch (e) {
+      // Fora de hora (o toque venceu), o próximo toque tenta de novo.
+      if (e instanceof DOMException && e.name === 'NotSupportedError') desistir();
     }
     pedindo = false;
     // O jogador trocou de ideia enquanto o Android respondia.
-    if (emPe !== (como === 'portrait')) void travar(emPe ? 'portrait' : 'any');
+    if (pode && travada && emPe !== (como === 'portrait')) void travar(emPe ? 'portrait' : 'any');
+  };
+
+  /** Este aparelho não trava (o app no computador): a tela cheia que não serviu sai, e a opção também. */
+  const desistir = (): void => {
+    pode = emPe = false;
+    apagarPreferencia(CHAVE);
+    pintar();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   };
 
   pintar();
@@ -52,7 +63,10 @@ export function ligarTelaGira(botao: HTMLButtonElement | null, dica: HTMLElement
     pintar();
     void travar(emPe ? 'portrait' : 'any');
   });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) travada = false; // sair da tela cheia solta a trava
+  });
   window.addEventListener('pointerup', (e) => {
-    if (emPe && !document.fullscreenElement && e.target !== botao) void travar('portrait');
+    if (pode && emPe && !travada && e.target !== botao) void travar('portrait');
   }, true);
 }

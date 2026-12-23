@@ -123,6 +123,18 @@ export class DedosNoGiro {
     for (const d of this.dedos.values()) d.girou = true;
   }
 
+  /** Esquece o desvio (o traço acabou) e devolve onde cada dedo está na tela de agora: a pinça mede a distância de verdade. */
+  naTela(): Array<[number, PontoTela]> {
+    return [...this.dedos].map(([id, d]) => {
+      if (!d.girou) {
+        d.x -= d.dx;
+        d.y -= d.dy;
+        d.dx = d.dy = 0;
+      }
+      return [id, { x: d.x, y: d.y }];
+    });
+  }
+
   soltar(id: number): void {
     this.dedos.delete(id);
   }
@@ -242,6 +254,13 @@ export class DoisDedos {
       this.mxUltimo = mx;
     }
     return r;
+  }
+
+  /** A tela girou: os dois dedos da pinça ou do giro param por aqui, até um sair e outro descer. Devolve se havia par. */
+  soltarPar(): boolean {
+    if (this.modo !== 'decidindo' && this.modo !== 'pinca' && this.modo !== 'giro') return false;
+    this.modo = 'resto';
+    return true;
   }
 
   /** Um dedo saiu (ou foi cancelado). Devolve se ele era o do gesto de um dedo. */

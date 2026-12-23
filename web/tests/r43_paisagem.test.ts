@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import perigoJson from '../../dados/perigo.json';
 import {
   ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, alturaMaximaDaTela, limitesDaVista, margemDaVista, vistaAMais,
 } from '../src/controls';
 import { FrenteDaCorrida } from '../src/sim/camera3d';
-import { DedosNoGiro } from '../src/sim/dois_dedos';
+import { Cacadores, type ConsultasCacador, type DefsCacadores, type JogadorCacador } from '../src/sim/cacadores';
+import { BarraGiro, DedosNoGiro, DoisDedos } from '../src/sim/dois_dedos';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
+import { DEFS_MICRO } from '../src/sim/microfauna';
+import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from '../src/sim/vista_larga';
 
 const DEITADAS: Array<[number, number]> = [[640, 320], [780, 360], [844, 340], [915, 412]];
 
@@ -66,7 +69,7 @@ describe('R43: a tela deitada mostra mais dos lados', () => {
   it('a distância a mais é 0 em pé e cobre o canto da tela deitada a partir dela, em todo zoom', () => {
     expect(vistaAMais(390 / 844, ALTURA_CAMERA_MAX)).toBe(0);
     expect(vistaAMais(1, ALTURA_CAMERA_MAX)).toBe(0);
-    const VISTA_EM_PE = JSON.parse(readFileSync('../dados/microfauna.json', 'utf8')).populacao.vista_m as number;
+    const VISTA_EM_PE = DEFS_MICRO.populacao.vista_m;
     for (const [w, h] of DEITADAS) {
       const rig = new CameraRig();
       rig.setViewport(w, h);
@@ -116,4 +119,62 @@ describe('R43: a tela gira com o dedo nela', () => {
     const a = d.ponto(1, { x: 500, y: 300 }), b = d.ponto(2, { x: 500, y: 200 });
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBe(100);
   });
+});
+
+describe('R43: pinça e giro da tela', () => {
+  it('um dedo na tela, ela gira, desce o segundo e os dois se afastam: aproxima pela distância de verdade', () => {
+    const giro = new DedosNoGiro(), dedos = new DoisDedos();
+    const mover = (id: number, p: { x: number; y: number }) => dedos.mover(id, giro.ponto(id, p));
+    giro.baixar(1, { x: 100, y: 500 });
+    dedos.baixar(1, { x: 100, y: 500 }, false, 10);
+    giro.girou();
+    mover(1, { x: 300, y: 200 });
+    for (const [id, p] of giro.naTela()) dedos.mover(id, p);
+    giro.baixar(2, { x: 400, y: 200 });
+    expect(dedos.baixar(2, { x: 400, y: 200 }, false, 10)).toBe('dois_dedos');
+    let altura = 10;
+    for (let x = 410; x <= 500; x += 10) altura = mover(2, { x, y: 200 }).altura ?? altura;
+    expect(altura).toBeLessThan(8);
+    expect(altura).toBeGreaterThan(5);
+  });
+  it('dois dedos na pinça quando a tela gira: ela acaba ali, sem mexer no zoom', () => {
+    const dedos = new DoisDedos();
+    dedos.baixar(1, { x: 100, y: 500 }, false, 10);
+    dedos.baixar(2, { x: 200, y: 500 }, false, 10);
+    expect(dedos.soltarPar()).toBe(true);
+    expect(dedos.mover(2, { x: 700, y: 100 })).toEqual({ girarPx: 0, altura: null, doGesto: false });
+    dedos.soltar(1);
+    expect(dedos.soltarPar()).toBe(false);
+  });
+});
+
+describe('R43: quem nasce e some por distância segue a tela larga', () => {
+  afterEach(() => { VISTA_LARGA.aMais = 0; });
+  const Q: ConsultasCacador = { livre: () => true, queimando: () => false, mata: () => 1, agua: () => true };
+  const DC = perigoJson.cacadores as unknown as DefsCacadores;
+  it.each([0, 8, 12.5, A_MAIS_MAX])('com %f a mais, o caçador nasce em toda semente, e sempre fora da vista', (aMais) => {
+    VISTA_LARGA.aMais = aMais;
+    for (let s = 1; s <= 20; s++) {
+      const cs = new Cacadores(DC, perigoJson.predador, s);
+      const j: JogadorCacador = { x: 0, z: 0, noAr: false, escondido: false, dieta: 'onivora', comida: null, corridaMax: 5.8 };
+      for (let t = 0; t < 600 && !cs.bichos.carnivoro; t += 0.5) cs.passo(0.5, 1, j, Q);
+      const c = cs.bichos.carnivoro;
+      expect(c, `semente ${s}`).toBeTruthy();
+      expect(Math.hypot(c!.lugar.x, c!.lugar.z)).toBeGreaterThan(DEFS_MICRO.populacao.vista_m + aMais);
+    }
+  });
+  it('o teto de bichos guarda o tanto por área', () => {
+    expect(tetoNaVista(64, 28, 0)).toBe(64);
+    expect(tetoNaVista(64, 28, 28)).toBe(256);
+  });
+});
+
+it('R43: dedo na barra, a tela gira e outro desce no jogo: a vista não dá tranco', () => {
+  const giro = new DedosNoGiro(), barra = new BarraGiro();
+  giro.baixar(1, { x: 100, y: 20 });
+  barra.baixar(1, 100);
+  giro.girou();
+  expect(barra.mover(1, giro.ponto(1, { x: 400, y: 20 }).x)).toBe(0);
+  for (const [id, p] of giro.naTela()) barra.mover(id, p.x);
+  expect(barra.mover(1, giro.ponto(1, { x: 401, y: 20 }).x)).toBe(1);
 });
