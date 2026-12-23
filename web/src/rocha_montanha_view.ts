@@ -67,7 +67,7 @@ ${laje ? '  // O topo da laje é uma camada só: sem faixa de tom.\n  mtTom = mi
   vec3 mtEst = mix(escura, clara, clamp(0.32 + 0.5 * mtTom + 0.75 * (mtG2 - 0.5) + 0.5 * (mtG1 - 0.5), 0.0, 1.0));
   mtEst = mix(mtEst, mtEst * vec3(1.1, 0.98, 0.84), fract(mtTom * 3.7));
   mtEst *= (1.0 - 0.5 * mtSulco) * (1.0 + 0.22 * mtQuina) * (1.0 - 0.45 * mtFenda) * mix(1.0, 1.12, mtParede);
-  granito = granitoEm(p.xz + (rb1 - 0.5) * 12.0, uDivisa, uDivisaFase);
+  granito = granitoEm(p.xz + (rb1 - 0.5) * 12.0, uDivisa, uDivisaFase);${solta ? '\n  if (vRochaAgua.z > 1.5) granito = 1.0 - step(2.5, vRochaAgua.z);' : ''}
   // Granito: cada placa entre duas fendas tem o seu tom; duas famílias de fendas, a comprida e a que a corta.
   float mtG4 = mtP.x * texture2D(tex, mtA * vec2(0.12, 0.025) + vec2(0.31, 0.47)).r + mtP.y * texture2D(tex, mtB * vec2(0.12, 0.025) + vec2(0.83, 0.67)).r;
 ${laje ? '  // Vista de cima: a leitura de lado esticaria o tom em listras de tábua.\n  mtG4 = mix(mtG4, texture2D(tex, p.xz * 0.045 + vec2(0.31, 0.47)).r, topo);' : ''}
@@ -88,21 +88,36 @@ export const ROCHA_MONTANHA_GLSL = glslDaRocha(false);
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
 
 /** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_malha.TOM_MEDIO`). */
-const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros|Lombos|Torres)_/;
+const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros|Lombos|Torres|Passos|Quebradas|Lavadas|Calhaus)_/;
 export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
+
+/** O azul da cor da instância que manda ler a tinta do vértice (`aTinta`): a malha é de várias pedras (`sim/pedras_fundidas`). */
+export const TINTA_NO_VERTICE = 9;
 
 /**
  * Pinta as rochas grandes como o paredão; aplique depois da neve, para rodar antes dela. `borda` é a escala do
  * ruído largo do chão (`terreno_relevo_view.BORDA_PADRAO`): com ela o estrato
  * da rocha é o da parede em volta. `daLaje`: de que normal.y a que outra a
  * face deixa os estratos e mostra o topo de uma camada só; dada, a peça é uma laje.
+ * PT1b: na que a água toca, a cor da instância leva o tipo
+ * de rocha, o nível e o limo (`pedra_malha.tintaDaPedraDaAgua`): até um palmo acima dela, a rocha é escura e verde.
  */
 export function aplicarRochaDaMontanha(mat: THREE.Material, detalhe: THREE.IUniform, borda: number, daLaje?: readonly [number, number]): void {
   const deitada = daLaje ?? [0.72, 0.92];
   encadearRemendo(mat, `rocha-montanha-${deitada[0]}`, (shader) => remendar(shader, {
     uniforms: { ...UNIFORMS_ROCHAS, tRocha: detalhe, uRochaEscura: { value: new THREE.Color(COR_LAJE_ESCURA) }, uRochaClara: { value: new THREE.Color(COR_LAJE) } },
-    verticeDecl: 'varying highp vec3 vRochaPos;\nvarying vec3 vRochaNormal;\n',
-    vertice: [['#include <begin_vertex>', `#include <begin_vertex>
+    verticeDecl: 'varying highp vec3 vRochaPos;\nvarying vec3 vRochaNormal;\nvarying highp vec3 vRochaAgua;\nattribute highp vec2 aTinta;\n',
+    vertice: [['#include <color_vertex>', `#include <color_vertex>
+      vRochaAgua = vec3(0.0);
+      #if defined(USE_INSTANCING_COLOR) && defined(USE_COLOR)
+        highp vec3 rochaTinta = instanceColor;
+        if (instanceColor.z > ${(TINTA_NO_VERTICE - 1).toFixed(1)}) {
+          float rochaTipo = floor(aTinta.y * 0.25);
+          rochaTinta = vec3(rochaTipo, aTinta.x, aTinta.y - 4.0 * rochaTipo);
+        }
+        vColor.rgb = color * (rochaTinta.x > 1.5 ? 1.0 : rochaTinta.x);
+        vRochaAgua = vec3(rochaTinta.y, rochaTinta.z - 1.0, rochaTinta.x);
+      #endif`], ['#include <begin_vertex>', `#include <begin_vertex>
       {
         mat4 rochaM = modelMatrix;
         #ifdef USE_INSTANCING
@@ -117,6 +132,7 @@ uniform vec3 uRochaEscura;
 uniform vec3 uRochaClara;
 varying highp vec3 vRochaPos;
 varying vec3 vRochaNormal;
+varying highp vec3 vRochaAgua;
 ${glslDaRocha(true, !!daLaje)}`,
     fragmento: [['#include <color_fragment>', `#include <color_fragment>
       {
@@ -126,6 +142,12 @@ ${glslDaRocha(true, !!daLaje)}`,
         vec3 rochaCor = rochaDaMontanha(tRocha, vRochaPos, rochaN, smoothstep(${deitada[0].toFixed(2)}, ${deitada[1].toFixed(2)}, rochaN.y), rochaRb, uRochaEscura, uRochaClara, rochaGranito) * rochaLuz;
         // A cor do vértice é o tom da face, da camada e da aresta gasta.
         diffuseColor.rgb = tomDoAltoDaMontanha(rochaCor, ${ALTO_DA_MONTANHA}vRochaPos.y)) * diffuseColor.rgb / ${TOM_MEDIO.toFixed(2)};
+        if (vRochaAgua.y > 0.1) {
+          float rochaBorda = texture2D(tRocha, vRochaPos.xz * 0.45 + vRochaPos.y * 0.2).r - 0.5, rochaAlto = vRochaPos.y - vRochaAgua.x + 0.22 * rochaBorda;
+          float rochaLimo = smoothstep(-0.55, -0.1, rochaAlto) * (1.0 - smoothstep(0.03, 0.13, rochaAlto)) * smoothstep(-0.18, 0.12, rochaBorda) * (vRochaAgua.y - 0.25) / 0.75;
+          diffuseColor.rgb *= mix(1.0, 0.5, 1.0 - smoothstep(0.08, 0.2, rochaAlto));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.1, 0.028), 0.75 * rochaLimo);
+        }
       }`]],
   }));
 }

@@ -278,7 +278,9 @@ describe('PT1: a travessia de pedras', () => {
 
   it.each(SEMENTES)('semente %i: com o dedo parado no fim do traço, em terra, ela atravessa e chega a ele', (s) => {
     for (const fase of FASES) for (const volta of [false, true]) for (const vel of [2, Infinity]) {
-      const k = cena(s, 0, fase.porte), pts = traco(k, volta, 4), c = criatura(fase, pts[0]), passo = distance(pts[0], pts[1]) / PX, fim = pts[pts.length - 1];
+      // O traço acaba no chão livre: dentro de uma pedra ela para na beira dela.
+      const k = cena(s, 0, fase.porte), livre = (p: Vec2[]): boolean => colisoresDe(k.m).perto(p[p.length - 1], p[p.length - 1], 4 * PX).every((q) => distance(q.a, p[p.length - 1]) > q.raio);
+      const pts = [4, 3, 2].map((fora) => traco(k, volta, fora)).find(livre)!, c = criatura(fase, pts[0]), passo = distance(pts[0], pts[1]) / PX, fim = pts[pts.length - 1];
       for (let t = 0; t < 25 && distance(c.pos, fim) > PX * 0.9; t += DT) {
         const n = Math.min(pts.length, 3 + Math.floor((vel * (t + DT)) / passo));
         c.tracar(pts.slice(0, n), k.m, t === 0, []);

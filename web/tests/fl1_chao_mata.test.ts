@@ -282,6 +282,7 @@ describe('FL1: custo por chunk (o caminho do jogo: preparo do Worker)', () => {
         plantas += (fl.flora.contagens.samambaia ?? 0) + (fl.flora.contagens.sub_bosque ?? 0) + (fl.flora.contagens.arbusto ?? 0);
         // Cada grupo é uma chamada na tela e, com sombra, outra no mapa de sombra.
         for (const g of fl.flora.grupos) chamadas += g.sombra ? 2 : 1;
+        if (fl.flora.pedras) chamadas += 2;
       }
     }
     definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);

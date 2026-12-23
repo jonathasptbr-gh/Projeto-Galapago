@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { craterasDoChunk, entradaFloraDoChunk, floraTipada, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
+import { seFunde } from '../src/sim/pedras_fundidas';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import { DENSIDADE_SUB_BOSQUE_JOGO, chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
@@ -45,7 +46,11 @@ describe('floraTipada: a sombra de cada item é a da regra dele', () => {
     for (const p of lista) {
       const t = floraTipada(p);
       const sombrasDaMalha = new Map<string, boolean[]>();
-      for (const it of p.itens) (sombrasDaMalha.get(it.malha) ?? sombrasDaMalha.set(it.malha, []).get(it.malha)!).push(it.sombra);
+      // PT1b: as pedras da água vão numa malha só, com sombra: nenhuma pode ser sem.
+      const daAgua = p.itens.filter((it) => seFunde(it.malha)), itensDoGrupo = p.itens.filter((it) => !seFunde(it.malha));
+      expect(t.pedras?.quantas ?? 0).toBe(daAgua.length);
+      expect(daAgua.every((it) => it.sombra)).toBe(true);
+      for (const it of itensDoGrupo) (sombrasDaMalha.get(it.malha) ?? sombrasDaMalha.set(it.malha, []).get(it.malha)!).push(it.sombra);
       let k = 0;
       for (const g of t.grupos) {
         expect(g.inicio).toBe(k);
@@ -56,7 +61,7 @@ describe('floraTipada: a sombra de cada item é a da regra dele', () => {
         const doGrupo = Array.from({ length: g.quantidade }, (_, i) => `${t.matrizes[(g.inicio + i) * 16 + 12]}|${t.matrizes[(g.inicio + i) * 16 + 14]}`).sort();
         expect(doGrupo).toEqual(itens.map((it) => `${Math.fround(it.x)}|${Math.fround(it.z)}`).sort());
       }
-      expect(k).toBe(p.itens.length);
+      expect(k).toBe(itensDoGrupo.length);
       let mista = false;
       for (const l of sombrasDaMalha.values()) {
         if (new Set(l).size > 1) { misturadas++; mista = true; }
@@ -82,7 +87,7 @@ describe('floraTipada: a sombra de cada item é a da regra dele', () => {
     const sistema = criarFloraDeTeste(ASSET);
     const cena = sistema.montarPreparada(floraTipada(p));
     const pedras = cena.grupo.children.filter((o) => o.userData.tipo === 'rocha') as THREE.InstancedMesh[];
-    const conta = (sombra: boolean): number => pedras.filter((o) => o.castShadow === sombra).reduce((n, o) => n + o.count, 0);
+    const conta = (sombra: boolean): number => pedras.filter((o) => o.castShadow === sombra).reduce((n, o) => n + ((o.userData.pedras as number | undefined) ?? o.count), 0);
     expect(conta(false)).toBe(p.itens.filter((it) => it.tipo === 'rocha' && !it.sombra).length);
     expect(conta(true)).toBe(p.itens.filter((it) => it.tipo === 'rocha' && it.sombra).length);
     cena.descartar();

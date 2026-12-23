@@ -98,7 +98,7 @@ import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
 import { malhasDePedra } from './sim/pedra_malha';
-import { aplicarRochaDaMontanha, ehRochaPintada, pintarSoCamadas } from './rocha_montanha_view';
+import { TINTA_NO_VERTICE, aplicarRochaDaMontanha, ehRochaPintada, pintarSoCamadas } from './rocha_montanha_view';
 import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
 import { URZE, malhasDeUrze } from './sim/urze';
@@ -185,7 +185,7 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
   // R6: os caídos, a recente e as copas deitadas. MA1: as pedras da montanha (`sim/pedra_malha`).
   // LC2: a urze e as pedras vêm também com a serra viva, que traz o zimbro (`sim/zimbro`) e os frutos dele.
-  return { ...asset, ...(SERRA_VIVA.ligada ? { ancoras: { ...asset.ancoras, ...ancorasDoZimbro() } } : {}), meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...(MONTANHA.ligada || SERRA_VIVA.ligada ? malhasDePedra() : {}), ...(MONTANHA.ligada || URZE.fora || SERRA_VIVA.ligada ? malhasDeUrze() : {}), ...(SERRA_VIVA.ligada ? malhaDoZimbro() : {}), ...engrossarTroncosF1(asset.meshes) } };
+  return { ...asset, ...(SERRA_VIVA.ligada ? { ancoras: { ...asset.ancoras, ...ancorasDoZimbro() } } : {}), meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...malhasDePedra(), ...(MONTANHA.ligada || URZE.fora || SERRA_VIVA.ligada ? malhasDeUrze() : {}), ...(SERRA_VIVA.ligada ? malhaDoZimbro() : {}), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /**
@@ -509,8 +509,8 @@ export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
   /** R37: a casca da bétula caída (as outras caídas usam a `casca`). */
   cascaBetulaCaida: THREE.MeshLambertMaterial;
-  /** MA4c: as rochas grandes da montanha, pintadas como o paredão e as da serra viva (só com uma delas ligada). */
-  rochaMontanha?: THREE.MeshLambertMaterial;
+  /** MA4c: as rochas grandes da montanha e da serra viva e as pedras da água, pintadas como o paredão. */
+  rochaMontanha: THREE.MeshLambertMaterial;
   /** L5: a casca do tronco das árvores, com a curva da beira. */
   cascaArvore: THREE.MeshLambertMaterial;
   /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
@@ -630,9 +630,9 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   // V3b: as copas, os troncos das árvores e os frutos também leem a brisa e o
   // vento forte em ondas, rígidos (`sim/vento_copa`).
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
-  // MA4c: a rocha grande da montanha, pintada como o paredão. LC2: e a da serra viva.
+  // MA4c: a rocha grande da montanha, pintada como o paredão. LC2: e a da serra viva. PT1b: e as pedras da água, dentro e fora dela.
   if (SERRA_VIVA.ligada && !MONTANHA.ligada) pintarSoCamadas();
-  const rochas = MONTANHA.ligada || SERRA_VIVA.ligada ? { rochaMontanha: criarRochaDaMontanha(opcoes.chao) } : {};
+  const rochas = { rochaMontanha: criarRochaDaMontanha(opcoes.chao) };
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
@@ -822,7 +822,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'copa_caida') return materiais.copaCaida;
   if (tipo === 'tronco_caido' && troncoDaCaida(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
   if (tipo === 'urze') return materiais.urze;
-  if (tipo === 'rocha' && materiais.rochaMontanha && ehRochaPintada(nome)) return materiais.rochaMontanha;
+  if (tipo === 'rocha' && ehRochaPintada(nome)) return materiais.rochaMontanha;
   return materiais.casca;
 }
 
@@ -1294,6 +1294,27 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       grupo.add(inst);
       desenhos++;
     }
+    // PT1b: as pedras da água, uma malha só e já no lugar: uma instância, com a matriz identidade, para o programa e a sombra serem os das outras rochas.
+    if (dados.pedras) {
+      const geo = new THREE.BufferGeometry(), p = dados.pedras;
+      geo.setIndex(new THREE.BufferAttribute(p.indices, 1));
+      geo.setAttribute('position', new THREE.BufferAttribute(p.posicoes, 3));
+      for (const [nome, a] of [['normal', p.normais], ['color', p.cores]] as const) geo.setAttribute(nome, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a, 4), 3, 0, true));
+      geo.setAttribute('aTinta', new THREE.BufferAttribute(p.tintas, 2));
+      const [ex, ey, ez, raio] = p.esfera;
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(ex, ey, ez), raio);
+      const inst = new THREE.InstancedMesh(geo, materiais.rochaMontanha, 1);
+      inst.name = 'flora:Pedras_da_agua';
+      inst.userData = { malha: 'Pedras_da_agua', tipo: 'rocha', quantidade: 1, fl1: 0, pedras: p.quantas };
+      inst.setMatrixAt(0, new THREE.Matrix4());
+      // Manda o shader ler `aTinta` (`rocha_montanha_view`).
+      inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([1, 0, TINTA_NO_VERTICE]), 3);
+      inst.castShadow = inst.receiveShadow = true;
+      inst.computeBoundingSphere();
+      registrarRecorteFlora(inst);
+      grupo.add(inst);
+      desenhos++;
+    }
     // Item 2: os frutos das árvores do chunk (uma instância; some sem fruto visível).
     // F2: e os cogumelos, noutra instância (a malha de chapéu e pé).
     const camadasFruto = criarCamadasFruto(dados.frutos, materialFruto, materialCogumelo);
@@ -1313,6 +1334,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         deitadasVivas.delete(inst);
         inst.dispose();
         if (inst.geometry.userData.envolta) soltarEnvolta(inst.geometry);
+        else if (inst.userData.pedras) inst.geometry.dispose();
       });
       grupo.clear();
     };

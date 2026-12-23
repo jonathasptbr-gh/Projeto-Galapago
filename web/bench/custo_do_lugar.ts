@@ -95,6 +95,12 @@ export function gradeDaJanela(ox: number, oz: number, semente: number, chunks?: 
       if (g.tipo === 'copa') daMatriz(f.matrizes, g.inicio, g.quantidade, 'arvores', 1);
       if (/^Folhas_Salgueiro/.test(g.malha)) daMatriz(f.matrizes, g.inicio, g.quantidade, 'salgueiros', 1);
     }
+    // As pedras da água, numa malha só: cada triângulo no lugar dele, todos com sombra.
+    const p = f.pedras;
+    for (let k = 0; p && k < p.indices.length; k += 3) {
+      const o = 3 * p.indices[k];
+      for (const m of ['rocha_tri', 'sombra_tri'] as const) soma(p.posicoes[o], p.posicoes[o + 2], m, 1);
+    }
     for (const c of colisores ?? []) for (const [x, z] of [[c.ax, c.az], [c.bx, c.bz], [(c.ax + c.bx) / 2, (c.az + c.bz) / 2]]) {
       const k = celula(x, z);
       if (k >= 0) livre[k] = 0;

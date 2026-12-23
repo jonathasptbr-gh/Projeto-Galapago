@@ -87,7 +87,7 @@ describe('MA3: a margem da água na montanha', () => {
   it('a mesma pedra sai de qualquer janela que a peça', () => {
     MONTANHA.ligada = true;
     const chao = (x: number, z: number): number => alturaJogoEm(x, z, 42), [p] = travessiasDaMontanha(42)[3].pedras, x = Math.floor(p.x) - 30, z = Math.floor(p.z) - 33;
-    const chave = (l: PedraDaMontanha[]): string[] => l.map((p) => [p.zona, p.x, p.z, p.escala, p.alto].map((v) => (typeof v === 'number' ? v.toFixed(3) : v)).join()).sort();
+    const chave = (l: PedraDaMontanha[]): string[] => l.map((p) => [p.zona, p.forma, p.x, p.z, p.escala, p.alto, p.giro, p.desenho].map((v) => (typeof v === 'number' ? v.toFixed(3) : v)).join()).sort();
     const inteira = pedrasDaMontanha(x, z, x + 64, z + 64, 42, chao), partes = [0, 32].flatMap((a) => [0, 32].flatMap((b) => pedrasDaMontanha(x + a, z + b, x + a + 32, z + b + 32, 42, chao)));
     expect(inteira.some((p) => p.zona === 'margem')).toBe(true);
     expect(chave(partes)).toEqual(chave(inteira));

@@ -414,6 +414,8 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
   }
   for (const f of dados.floras ?? []) {
     out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer, f.flora.curvas.buffer as ArrayBuffer, f.flora.frutos.buffer as ArrayBuffer);
+    const p = f.flora.pedras;
+    if (p) for (const a of [p.posicoes, p.normais, p.cores, p.tintas, p.indices]) out.push(a.buffer as ArrayBuffer);
     if (f.sombraMoitas) out.push(f.sombraMoitas.buffer as ArrayBuffer);
   }
   for (const c of dados.chunksMapa ?? []) {

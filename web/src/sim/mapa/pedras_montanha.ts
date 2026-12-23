@@ -8,13 +8,14 @@ import { coberturaDaMontanha, coberturaVazia, temAguaPerto } from './cobertura_m
 import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, formacoesDaMontanha, noPeDaFormacao } from './formacoes_montanha';
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
-import { aguaFixaEm, granitoDoRelevo, rampaDoRelevo } from './relevo';
+import { aguaFixaEm, beiraDoAltoDoRelevo, granitoDoRelevo, rampaDoRelevo } from './relevo';
+import { desenhoNaDisputa, grupoDePedras, type Disputa } from './grupo_pedras';
 import { LONGE_DO_PASSO, travessiasNaArea, type Travessia } from './travessias_montanha';
-import { AFLORAMENTO, FUNDO_DO_ROCHEDO, LAJE, TOPO_MATACAO, TOPO_PASSO, type FormaPedra } from '../pedra_malha';
+import { AFLORAMENTO, FUNDO_DO_ROCHEDO, ALTO_DO_DESENHO, LAJE, TOPO_DAGUA, TOPO_PASSO, type FormaPedra } from '../pedra_malha';
 import { distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
-export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope' | 'margem' | 'agua' | 'formacao' | 'queda';
+export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope' | 'margem' | 'agua' | 'miuda' | 'formacao' | 'queda';
 
 export interface PedraDaMontanha {
   forma: FormaPedra;
@@ -35,6 +36,8 @@ export interface PedraDaMontanha {
   barra: boolean;
   /** MA4: de granito (0) ou de rocha em camadas (1): a malha das formas que têm uma por rocha, e a cor de todas. */
   rocha: 0 | 1;
+  /** PT1b: qual dos desenhos da forma (0 a 3), quando o lugar o escolhe. */
+  desenho?: number;
   /** MA4: os círculos que barram, quando não são o da própria pedra (o arco tem dois). */
   pes?: ReadonlyArray<{ x: number; z: number; raio: number }>;
 }
@@ -153,7 +156,7 @@ function exposta(p: SemRocha, relevo: (x: number, z: number) => number): SemRoch
     falta = Math.max(falta, y - relevo(p.x + r * c, p.z + r * s) - tomba * r * (p.inclina ? c * p.inclina[1] + s * p.inclina[2] : 0));
   }
   const afunda = Math.max(p.afunda, falta + 0.08 - FUNDO_DO_ROCHEDO * p.escala * p.alto);
-  return afunda > AFUNDA_ATE * p.escala ? exposta({ ...p, escala: 0.8 * p.escala, afunda: 0.8 * p.afunda }, relevo) : { ...p, forma: 'rochedo', afunda };
+  return afunda > AFUNDA_ATE * p.escala ? exposta({ ...p, escala: 0.8 * p.escala, afunda: 0.8 * p.afunda }, relevo) : { ...p, forma: p.desenho === undefined ? 'rochedo' : p.forma, afunda };
 }
 
 /** A saliência da célula de 5 u: na parede alta, longe do pé e da borda; não barra, e passa-se por baixo. */
@@ -189,15 +192,31 @@ const CHANCE_NA_AGUA: readonly [number, number] = [0.03, 0.1];
 /** Quanto (u) o topo da rocha do meio da água passa dela; a rocha esticada além de `ESTICA` não nasce. */
 const FORA_DAGUA = 0.3;
 const ESTICA = 1.5;
-/** Escala da pedra da travessia e quanto (u) ela entra no leito. */
-const ESCALA_PASSO = 0.62;
+/** No lago a rocha fica perto da margem (u além da linha d'água), e só esta fração delas, mais longe. */
+const PERTO_NO_LAGO = 3;
+const LONGE_NO_LAGO = 0.04;
+/** Força da corrente que come a quina da rocha. */
+const LAVA = 0.45;
+/** Distância (u) em que duas que barram, e duas médias, não podem ter o mesmo desenho. */
+const PERTO_PARA_REPETIR = 3;
+const PERTO_MEDIA = 1;
+/** Quantas células em volta as pedras da água podem perguntar por candidatas. */
+const VOLTA = Math.max(VIZINHAS, 2 * PERTO_PARA_REPETIR);
+/** Escala da pedra da travessia, a menor e a maior, e quanto (u) ela entra no leito. */
+const ESCALA_PASSO: readonly [number, number] = [0.66, 0.76];
 const AFUNDA_PASSO = 0.15;
+
+/** A meia largura (u) do caminho das travessias em que nem pedra miúda nasce, e quanto (u) ela fica abaixo do topo do passo. */
+const CAMINHO = 0.8;
+const ABAIXO_DO_PASSO = 0.03;
+const foraDoCaminho = (passos: readonly Travessia[]) => (x: number, z: number, escala: number): boolean =>
+  passos.every((t) => distAoSegmento(x, z, ...t.margens[0], ...t.margens[1]) > CAMINHO + escala);
 
 /** A pedra deixa livres as travessias e o chegar às margens delas? */
 const longeDosPassos = (passos: readonly Travessia[], x: number, z: number, escala: number): boolean =>
   passos.every((t) => distAoSegmento(x, z, ...t.margens[0], ...t.margens[1]) > LONGE_DO_PASSO + FECHA * escala);
 
-interface CandidataMargem { x: number; z: number; escala: number; forca: number; naAgua: boolean; h: (q: number) => number }
+interface CandidataMargem extends Disputa { escala: number; forca: number; naAgua: boolean; h: (q: number) => number }
 
 /**
  * MA3: as pedras da margem e as rochas do meio da água. Cada célula dá no
@@ -205,10 +224,10 @@ interface CandidataMargem { x: number; z: number; escala: number; forca: number;
  * de sorteio maior a apertar: entre duas há sempre passagem até a água.
  */
 function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: number, relevo: (x: number, z: number) => number, chao: (x: number, z: number) => number, passos: readonly Travessia[], out: Array<Omit<PedraDaMontanha, 'rocha'>>): void {
-  const c = coberturaVazia(), lidas = new Map<number, CandidataMargem | null>(), n = x1 - x0 + 2 * VIZINHAS;
+  const c = coberturaVazia(), lidas = new Map<number, CandidataMargem | null>(), n = x1 - x0 + 2 * VOLTA;
   const margemEm = (x: number, z: number): MargemMontanha | null => (temAguaPerto(x, z, semente) && coberturaDaMontanha(x, z, semente, relevo, c).peso > 0 ? c.margem : null);
   const candidata = (cx: number, cz: number): CandidataMargem | null => {
-    const chave = (cz - z0 + VIZINHAS) * n + cx - x0 + VIZINHAS;
+    const chave = (cz - z0 + VOLTA) * n + cx - x0 + VOLTA;
     let p = lidas.get(chave);
     if (p !== undefined) return p;
     p = null;
@@ -216,18 +235,59 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
     const x = cx + 0.1 + 0.8 * h(0), z = cz + 0.1 + 0.8 * h(1), m = margemEm(x, z);
     if (m) {
       if (m.dist < -NO_MEIO) {
-        if (h(3) < CHANCE_NA_AGUA[0] + (CHANCE_NA_AGUA[1] - CHANCE_NA_AGUA[0]) * m.forca) p = { x, z, escala: 0.7 + 0.75 * h(4), forca: m.forca, naAgua: true, h };
+        if (h(3) < CHANCE_NA_AGUA[0] + (CHANCE_NA_AGUA[1] - CHANCE_NA_AGUA[0]) * m.forca) {
+          const parada = beiraDoAltoDoRelevo(x, z, 1, semente).parada > 0.5;
+          if (!parada || m.dist > -PERTO_NO_LAGO || h(11) < LONGE_NO_LAGO) p = { x, z, vez: h(3) + h(9), escala: 0.7 + 0.75 * h(4), forca: m.forca, naAgua: true, h };
+        }
       } else {
         const ha = pedrasNaMargem(m);
-        if (h(3) < ha.grande) p = { x, z, escala: Math.min(MAIOR, 0.5 + (0.5 + 0.75 * m.forca) * h(4) ** 1.5 * 1.1), forca: m.forca, naAgua: false, h };
+        if (h(3) < ha.grande) p = { x, z, vez: h(3) + h(9), escala: Math.min(MAIOR, 0.5 + (0.5 + 0.75 * m.forca) * h(4) ** 1.5 * 1.1), forca: m.forca, naAgua: false, h };
       }
     }
     lidas.set(chave, p);
     return p;
   };
-  for (const t of passos) for (const p of t.pedras) {
-    if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
-    out.push({ forma: 'passo', zona: 'agua', x: p.x, z: p.z, escala: ESCALA_PASSO, alto: (p.topo - chao(p.x, p.z) + AFUNDA_PASSO) / (TOPO_PASSO * ESCALA_PASSO), giro: hash2(Math.floor(p.x), Math.floor(p.z), S_PEDRA + 90) * Math.PI * 2, afunda: AFUNDA_PASSO, barra: true });
+  /** Os sorteios da média `q` da célula. */
+  const daMedia = (cx: number, cz: number, q: number) => (w: number): number => hash2(cx, cz, S_PEDRA + 120 + 10 * q + w);
+  /** As duas médias que cada célula pode dar. */
+  const duasMedias = new Map<number, Disputa[]>();
+  const mediasEm = (cx: number, cz: number): Disputa[] => {
+    const chave = (cz - z0 + VOLTA) * n + cx - x0 + VOLTA;
+    let l = duasMedias.get(chave);
+    if (!l) {
+      l = [];
+      for (let q = 0; q < 2; q++) {
+        const h = daMedia(cx, cz, q), x = cx + h(0), z = cz + h(1), m = margemEm(x, z);
+        if (m && h(3) < pedrasNaMargem(m).media) l.push({ x, z, vez: q + h(6) });
+      }
+      duasMedias.set(chave, l);
+    }
+    return l;
+  };
+  /** Quem está nas células a até `R` da pedra. */
+  const emVolta = <T extends Disputa>(R: number, em: (cx: number, cz: number) => readonly T[]) => (p: T): T[] => {
+    const l: T[] = [], cx = Math.floor(p.x), cz = Math.floor(p.z);
+    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) for (const v of em(cx + dx, cz + dz)) if (v !== p) l.push(v);
+    return l;
+  };
+  const grandesPerto = emVolta<CandidataMargem>(Math.ceil(PERTO_PARA_REPETIR), (cx, cz) => { const v = candidata(cx, cz); return v ? [v] : []; });
+  const mediasPerto = emVolta(PERTO_MEDIA, mediasEm);
+  const livreDoCaminho = foraDoCaminho(passos);
+  const miudas = (x: number, z: number, r: number, h: (q: number) => number, topo?: number): void => {
+    for (const m of grupoDePedras(x, z, r, semente, chao, h, topo, livreDoCaminho)) out.push({ ...m, forma: 'calhau', zona: 'miuda', barra: false });
+  };
+  for (const t of passos) {
+    const [um] = t.pedras, h = (q: number): number => hash2(Math.floor(um.x * 4), Math.floor(um.z * 4), S_PEDRA + 300 + q);
+    for (const [k, p] of t.pedras.entries()) {
+      if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
+      const escala = ESCALA_PASSO[0] + (ESCALA_PASSO[1] - ESCALA_PASSO[0]) * h(4 * k);
+      out.push({ forma: 'passo', zona: 'agua', x: p.x, z: p.z, escala, alto: (p.topo - chao(p.x, p.z) + AFUNDA_PASSO) / (TOPO_PASSO * escala), giro: h(4 * k + 1) * Math.PI * 2, afunda: AFUNDA_PASSO, barra: true, desenho: (k + Math.floor(4 * h(99))) % 4 });
+    }
+    // A primeira pedra responde pela travessia toda: uns ao lado de uma delas, uns na margem de onde se parte.
+    if (um.x < x0 || um.x >= x1 || um.z < z0 || um.z >= z1) continue;
+    const meio = t.pedras[Math.floor(h(98) * t.pedras.length)], topo = Math.min(...t.pedras.map((p) => p.topo)) - ABAIXO_DO_PASSO;
+    miudas(meio.x, meio.z, CAMINHO, (q) => h(100 + q), topo);
+    miudas(...t.margens[0], CAMINHO, (q) => h(400 + q));
   }
   for (let cz = z0; cz < z1; cz++) for (let cx = x0; cx < x1; cx++) {
     const p = candidata(cx, cz);
@@ -235,28 +295,27 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
       let livre = rampaDoRelevo(p.x, p.z, semente) <= 0 && longeDosPassos(passos, p.x, p.z, p.escala);
       for (let dz = -VIZINHAS; dz <= VIZINHAS && livre; dz++) for (let dx = -VIZINHAS; dx <= VIZINHAS && livre; dx++) {
         const v = dx || dz ? candidata(cx + dx, cz + dz) : null;
-        if (v && v.h(3) + v.h(9) > p.h(3) + p.h(9) && Math.hypot(v.x - p.x, v.z - p.z) < FECHA * (v.escala + p.escala) + VAO_LIVRE) livre = false;
+        if (v && v.vez > p.vez && Math.hypot(v.x - p.x, v.z - p.z) < FECHA * (v.escala + p.escala) + VAO_LIVRE) livre = false;
       }
-      let alto = 0.8 + 0.35 * p.h(5);
+      const desenho = desenhoNaDisputa(p, grandesPerto, PERTO_PARA_REPETIR, 1);
+      let alto = ALTO_DO_DESENHO[desenho] * (0.85 + 0.35 * p.h(5));
       if (livre && p.naAgua) {
         const agua = aguaFixaEm(p.x, p.z, semente);
-        alto = agua ? Math.max(alto, (agua.nivel - chao(p.x, p.z) + FORA_DAGUA + 0.2 * p.escala) / (TOPO_MATACAO * p.escala)) : Infinity;
+        alto = agua ? Math.max(alto, (agua.nivel - chao(p.x, p.z) + FORA_DAGUA + 0.2 * p.escala) / (TOPO_DAGUA * p.escala)) : Infinity;
         livre = alto <= ESTICA;
       }
       if (livre && !fechaPassagem(p.x, p.z, p.escala, relevo) && !noPeDaFormacao(p.x, p.z, semente, FECHA * p.escala + VAO_DA_FORMACAO)) {
-        // Na água, sempre a arredondada e tombada: a face plana do bloco cortaria a lâmina numa reta.
         const rumo = p.h(7) * Math.PI * 2;
-        const pedra: SemRocha = { forma: p.naAgua || p.h(6) < 0.75 ? 'matacao' : 'bloco', zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, ...(p.naAgua ? { inclina: [0.12 + 0.2 * p.h(8), Math.cos(rumo), Math.sin(rumo)] as [number, number, number] } : {}), barra: true };
+        const pedra: SemRocha = { forma: p.forca > LAVA ? 'lavada' : 'quebrada', desenho, zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, ...(p.naAgua ? { inclina: [0.04 + 0.12 * p.h(8), Math.cos(rumo), Math.sin(rumo)] as [number, number, number] } : {}), barra: true };
         out.push(p.naAgua ? pedra : exposta(pedra, relevo));
+        // A do meio da água tem sempre as dela; a da margem, só se está sozinha.
+        if (p.naAgua || grandesPerto(p).every((v) => Math.hypot(v.x - p.x, v.z - p.z) > PERTO_PARA_REPETIR)) miudas(p.x, p.z, 0.7 * p.escala, (q) => p.h(200 + q));
       }
     }
-    for (let q = 0; q < 2; q++) {
-      const h = (w: number): number => hash2(cx, cz, S_PEDRA + 120 + 10 * q + w);
-      const x = cx + h(0), z = cz + h(1), m = margemEm(x, z);
-      if (!m) continue;
-      if (h(3) >= pedrasNaMargem(m).media) continue;
+    for (const p of mediasEm(cx, cz)) {
+      const { x, z } = p, h = daMedia(cx, cz, Math.floor(p.vez));
       const escala = 0.2 + (BARRA_DE - 0.2) * h(4);
-      out.push({ forma: h(6) < 0.8 ? 'matacao' : 'bloco', zona: 'margem', x, z, escala, alto: 0.65 + 0.35 * h(5), giro: h(2) * Math.PI * 2, afunda: 0.25 * escala, barra: false });
+      out.push({ forma: 'calhau', desenho: desenhoNaDisputa(p, mediasPerto, PERTO_MEDIA, 2), zona: 'margem', x, z, escala, alto: 0.65 + 0.35 * h(5), giro: h(2) * Math.PI * 2, afunda: 0.25 * escala, barra: false });
     }
   }
 }

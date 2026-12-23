@@ -42,7 +42,7 @@ import acoesJson from '../../../dados/acoes.json';
 import { formaDaCaida } from './arvore_deitada';
 import { RAIZES_CAIDO, TOPOS_RECENTE, eixoDaCaida } from './caidas';
 import { PREFIXO_RECENTE } from './caidos_malha';
-import { PREFIXO_PEDRA } from './pedra_malha';
+import { DA_AGUA, PREFIXO_PEDRA, TOPO_DAGUA } from './pedra_malha';
 import { clamp01 } from './rng';
 
 /** `travessia` (PT1): não barra nem entra na grade; é a ponte de pedras, de margem a margem (`sim/travessia`). */
@@ -84,8 +84,7 @@ export interface ColisorMundo {
   ponte?: boolean;
   passo?: boolean;
   /** PT1: o centro das pedras da travessia e a altura (u) do topo delas. */
-  passos?: { x: number; z: number }[];
-  topo?: number;
+  passos?: { x: number; z: number; topo: number }[];
 }
 
 export interface DefsContato {
@@ -536,7 +535,7 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
     } else if (it.tipo === 'rocha') {
       const raio = PEDRA.raio * Math.max(sx, sz);
       if (!(raio > 0.03)) continue;
-      out.push({ tipo: 'pedra', ax: it.x, az: it.z, bx: it.x, bz: it.z, raio, altura: PEDRA.altura * sy, ...(it.malha.startsWith(PREFIXO_PEDRA.passo) ? { passo: true } : {}) });
+      out.push({ tipo: 'pedra', ax: it.x, az: it.z, bx: it.x, bz: it.z, raio, altura: (DA_AGUA.some((f) => it.malha.startsWith(PREFIXO_PEDRA[f])) ? TOPO_DAGUA : PEDRA.altura) * sy, ...(it.malha.startsWith(PREFIXO_PEDRA.passo) ? { passo: true } : {}) });
     } else if (it.tipo === 'tronco_caido') {
       // B44(a): da ponta da raiz à ponta, com o raio médio da malha — a
       // recente (5,4 u, fina) e as antigas. A copa deitada (`copa_caida`)

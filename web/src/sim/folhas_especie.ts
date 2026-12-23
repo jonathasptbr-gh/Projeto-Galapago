@@ -8,6 +8,7 @@
  */
 import registroFlora from '../../../dados/flora_especies.json';
 import { ehRegistro, fracao, registro, triplo } from './cfg';
+import { hexParaRgb01, paraLinear, type Rgb } from './cor';
 import { FORMAS_DE_FOLHA, type FormaDeFolha } from './folha_cartao';
 import { desfolhaGradual, paletaDaEstacao, type FolhagemCfg, type PaletaFolhagem } from './folhagem';
 import { hash2 } from './mapa/ruido';
@@ -43,11 +44,7 @@ export interface FolhagemDaEspecie {
 const ESTACOES = ['primavera', 'verao', 'outono', 'inverno'] as const;
 
 /** `#rrggbb` (sRGB) em linear. */
-function corLinear(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  const canal = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-  return [canal(((n >> 16) & 255) / 255), canal(((n >> 8) & 255) / 255), canal((n & 255) / 255)];
-}
+const corLinear = (hex: string): Rgb => hexParaRgb01(hex).map(paraLinear) as Rgb;
 
 function ler(especie: string, variante: number, indice: number, bruto: unknown): FolhagemDaEspecie {
   const r = registro(bruto) ?? {};

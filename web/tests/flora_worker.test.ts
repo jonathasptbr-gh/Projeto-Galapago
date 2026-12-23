@@ -70,7 +70,7 @@ function esperadoPeloThree(plano: PlanoFlora): Map<string, { m: Float32Array; c:
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.giro);
       matriz.compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(...it.escala));
       matriz.toArray(m, i * 16);
-      cor.setScalar(it.cor).toArray(c, i * 3);
+      c.set((it.tinta ?? [1, 1, 1]).map((q) => it.cor * q), i * 3);
     });
     out.set(malha, { m, c });
   }
@@ -118,6 +118,16 @@ function conferir(asset: FloraAsset, edicoes: EdicaoRelevo[], chunks: Array<[num
       expect(b.name).toBe(a.name);
       expect(b.userData).toEqual(a.userData);
       if (a.userData.tipo === 'fruto' || a.userData.tipo === 'cogumelo') continue;
+      if (a.userData.pedras) {
+        // PT1b: as pedras da água, uma malha só: a mesma dos dois lados, e transferida.
+        for (const [nome, l] of [['position', f.flora.pedras!.posicoes], ['normal', f.flora.pedras!.normais], ['color', f.flora.pedras!.cores], ['aTinta', f.flora.pedras!.tintas]] as const) {
+          expect(b.geometry.getAttribute(nome).array).toEqual(a.geometry.getAttribute(nome).array);
+          expect(transferidos.has(l.buffer as ArrayBuffer)).toBe(true);
+        }
+        expect(b.geometry.index!.array).toEqual(a.geometry.index!.array);
+        expect(transferidos.has(f.flora.pedras!.indices.buffer as ArrayBuffer)).toBe(true);
+        continue;
+      }
       expect(b.material).toBe(a.material);
       // L5: tronco e copa têm geometria própria por chunk, com os mesmos atributos.
       expect(b.geometry.getAttribute('position')).toBe(a.geometry.getAttribute('position'));

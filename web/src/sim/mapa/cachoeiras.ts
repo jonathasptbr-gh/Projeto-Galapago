@@ -6,11 +6,12 @@
  * altura e da largura da queda. Uma lista por rio, igual em qualquer janela.
  * Puro; vazio com a opção desligada.
  */
-import { SOLEIRA, TOPO_OMBRO, type FormaPedra } from '../pedra_malha';
+import { SOLEIRA, TOPO_DAGUA, TOPO_OMBRO, type FormaPedra } from '../pedra_malha';
 import { distAoSegmento } from '../rng';
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
 import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, noPeDaFormacao } from './formacoes_montanha';
+import { desenhoLivre } from './grupo_pedras';
 import { AGUA_NO_RAIO, MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha } from './montanha';
 import { aguaFixaEm, baseJogo, rampaDoRelevo } from './relevo';
@@ -38,6 +39,8 @@ export interface PedraDaQueda {
   topo: number;
   inclina?: [number, number, number];
   barra: boolean;
+  /** PT1b: qual dos desenhos da forma (0 a 3). */
+  desenho?: number;
 }
 
 /** Altura (u) da queda a partir da qual ela ganha ombros, e a da média: contrafortes ao longo da cortina. */
@@ -48,9 +51,9 @@ const FURA = 3;
 const FURA_DUAS = 4.3;
 /** Largura (u) que cada laje da soleira cobre. */
 const POR_LAJE = 0.95;
-const TOPO_DO_BLOCO = 1.05;
+const TOPO_DO_BLOCO = TOPO_DAGUA;
 /** Altura (u) do topo de cada forma na escala 1. */
-export const TOPO_DA_QUEDA: Partial<Record<FormaPedra, number>> = { soleira: 0, rochedo: TOPO_DO_BLOCO, ombro: TOPO_OMBRO };
+export const TOPO_DA_QUEDA: Partial<Record<FormaPedra, number>> = { soleira: 0, lavada: TOPO_DO_BLOCO, calhau: TOPO_DO_BLOCO, ombro: TOPO_OMBRO };
 /** Folga (u) entre duas pedras que barram: por ela se passa. */
 const VAO = 1.3;
 /** Inclinação (graus) em que o chão já é parede: a pedra ali não barra. */
@@ -206,8 +209,8 @@ function montar(q: Cachoeira, semente: number): PedraDaQueda[] {
   const naAgua = (u: number, lado: number, escala: number, fora: number): boolean => {
     const p = em(u, lado), agua = aguaFixaEm(p.x, p.z, semente);
     if (!agua || naTravessia(p.x, p.z, escala) || !cabe(p.x, p.z, escala)) return false;
-    const topo = agua.nivel + fora, alto = Math.max(0.75, Math.min(1.5, (topo - chao(p.x, p.z) + 0.35 * escala) / (TOPO_DO_BLOCO * escala))), rumo = h() * Math.PI * 2;
-    out.push({ forma: 'rochedo', x: p.x, z: p.z, escala, alto, giro: h() * Math.PI * 2, topo, inclina: [0.1 + 0.2 * h(), Math.cos(rumo), Math.sin(rumo)], barra: true });
+    const topo = agua.nivel + fora, alto = Math.max(0.75, Math.min(1.7, (topo - chao(p.x, p.z) + 0.35 * escala) / (TOPO_DO_BLOCO * escala))), rumo = h() * Math.PI * 2;
+    out.push({ forma: 'lavada', desenho: desenhoLivre(p.x, p.z, out, out.length % 4), x: p.x, z: p.z, escala, alto, giro: h() * Math.PI * 2, topo, inclina: [0.1 + 0.2 * h(), Math.cos(rumo), Math.sin(rumo)], barra: true });
     return true;
   };
   // As que furam a cortina larga.
@@ -254,7 +257,7 @@ function montar(q: Cachoeira, semente: number): PedraDaQueda[] {
     const u = n - 0.5 + 1.5 * h(), e = k % 2 ? 1 : -1, escala = 0.16 + 0.16 * h(), p = em(u, e * (beira(u, e) + 0.45 * (h() - 0.35)));
     if (naTravessia(p.x, p.z, 0) || rampaDoRelevo(p.x, p.z, semente) > 0) continue;
     const alto = 0.8 + 0.3 * h();
-    out.push({ forma: 'rochedo', x: p.x, z: p.z, escala, alto, giro: h() * Math.PI * 2, topo: chao(p.x, p.z) + escala * alto * 0.6, barra: false });
+    out.push({ forma: 'calhau', desenho: desenhoLivre(p.x, p.z, out.filter((o) => o.forma === 'calhau'), k % 4), x: p.x, z: p.z, escala, alto, giro: h() * Math.PI * 2, topo: chao(p.x, p.z) + escala * alto * 0.6, barra: false });
   }
   return out;
 }

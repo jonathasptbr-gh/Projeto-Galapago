@@ -1,6 +1,6 @@
 /**
- * MA3: as travessias dos rios da montanha — de 2 a 5 rochas de topo chato em
- * linha, de margem a margem, com vãos que o pulo dela alcança em qualquer
+ * MA3: as travessias dos rios da montanha — de 2 a 5 rochas de topo chato, de
+ * margem a margem, desalinhadas do eixo (PT1b), com vãos que o pulo dela alcança em qualquer
  * fase. Só a regra e o dado: quem põe as pedras é `pedras_montanha`, e quem
  * guiar os pulos lê daqui a ordem e as duas margens.
  */
@@ -33,8 +33,11 @@ export const RAIO_PASSO = 0.48;
 export const VAO_PASSO = 0.95;
 /** A distância (u) à travessia em que não nasce outra pedra que barre. */
 export const LONGE_DO_PASSO = 1.9;
-/** Quanto (u) o topo passa da água. */
-const FORA_DAGUA = 0.28;
+/** Quanto (u) o topo passa da água: o menor e o maior. */
+const FORA_DAGUA: readonly [number, number] = [0.22, 0.36];
+/** PT1b: quanto (u) a pedra pode sair do eixo, para os lados e ao longo dele, enquanto ficar na água e o vão couber em `VAO_PASSO`. */
+const DESVIO_LADO = 0.26;
+const DESVIO_AO_LONGO = 0.16;
 /** O rio que pede travessia: a menor altura (u) do maciço ali, a menor largura (u), a maior descida (u) da água ao longo de ±2 pontos e a maior encosta (graus) das margens. */
 const SOMA_MIN = 3;
 const LARGURA_MIN = 3.3;
@@ -60,15 +63,22 @@ function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
   if (!agua || largura < LARGURA_MIN) return null;
   const n = Math.max(2, Math.ceil((largura - VAO_PASSO) / (2 * RAIO_PASSO + VAO_PASSO)));
   if (n > 5) return null;
-  const vao = (largura - 2 * RAIO_PASSO * n) / (n + 1), topo = agua.nivel + FORA_DAGUA;
+  const vao = (largura - 2 * RAIO_PASSO * n) / (n + 1), topo = agua.nivel + (FORA_DAGUA[0] + FORA_DAGUA[1]) / 2;
   const em = (q: number): [number, number] => [x + nx * q, z + nz * q];
   const margens = [em(-a - 0.35), em(b + 0.35)] as const;
   if (margens.some(([p, q]) => inclinacaoJogoEm(p, q, semente) > MARGEM_GRAUS || Math.abs(alturaJogoEm(p, q, semente) - topo) > DEGRAU || aguaFixaEm(p, q, semente))) return null;
-  const pedras = Array.from({ length: n }, (_, k) => {
-    const [p, q] = em(-a + vao * (k + 1) + RAIO_PASSO * (2 * k + 1));
-    return { x: p, z: q, raio: RAIO_PASSO, topo };
-  });
-  return { margens, pedras };
+  const h = (q: number): number => hash2(Math.floor(x * 4), Math.floor(z * 4), S_TRAVESSIA + 10 + q), comeca = h(0) < 0.5 ? 1 : -1;
+  // Uma para cada lado do eixo, cada uma o seu tanto; se um vão passa do pulo, o desvio encolhe.
+  for (let quanto = 1; ; quanto = quanto > 0.1 ? quanto * 0.8 : 0) {
+    const pedras = Array.from({ length: n }, (_, k) => {
+      const [p, q] = em(-a + vao * (k + 1) + RAIO_PASSO * (2 * k + 1) + quanto * DESVIO_AO_LONGO * (2 * h(3 * k + 1) - 1));
+      const lado = quanto * DESVIO_LADO * (0.35 + 0.65 * h(3 * k + 2)) * (k % 2 ? -comeca : comeca);
+      return { x: p + (dx / l) * lado, z: q + (dz / l) * lado, raio: RAIO_PASSO, topo: agua.nivel + FORA_DAGUA[0] + (FORA_DAGUA[1] - FORA_DAGUA[0]) * h(3 * k + 3) };
+    });
+    const apoios = [margens[0], ...pedras.map((p) => [p.x, p.z] as const), margens[1]];
+    // Na margem, o apoio começa 0,35 u antes do ponto dela.
+    if (!quanto || pedras.every((p) => aguaFixaEm(p.x, p.z, semente)) && apoios.every(([p, q], k) => !k || Math.hypot(p - apoios[k - 1][0], q - apoios[k - 1][1]) - RAIO_PASSO - (k === 1 || k > n ? 0.35 : RAIO_PASSO) <= VAO_PASSO)) return { margens, pedras };
+  }
 }
 
 /** As de cada rio já descrito: o rio é da semente e da opção, e some com a memória das bacias. */
@@ -123,6 +133,6 @@ export function colisoresDasTravessias(x: number, z: number, lado: number, semen
   return travessiasNaArea(x, z, x + lado, z + lado, semente)
     .filter(({ pedras: [p] }) => p.x >= x && p.x < x + lado && p.z >= z && p.z < z + lado)
     .map(({ margens: [a, b], pedras }) => ({
-      tipo: 'travessia', ax: a[0], az: a[1], bx: b[0], bz: b[1], raio: RAIO_PASSO, altura: 0, passos: pedras.map((p) => ({ x: p.x, z: p.z })), topo: pedras[0].topo,
+      tipo: 'travessia', ax: a[0], az: a[1], bx: b[0], bz: b[1], raio: RAIO_PASSO, altura: 0, passos: pedras.map((p) => ({ x: p.x, z: p.z, topo: p.topo })),
     }));
 }

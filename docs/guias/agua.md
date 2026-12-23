@@ -312,7 +312,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 
 ## Margem na montanha
 
-Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`
+Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim/mapa/grupo_pedras.ts`, `sim/pedras_fundidas.ts`
 
 `margemDaMontanha` diz, em cada ponto, quanto ele é margem e de qual dos três casos, sem fronteira entre eles; quem quer saber lê o campo `margem` da [cobertura](mundo.md#montanha).
 
@@ -324,7 +324,13 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`
 
 - **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa, e não fazem espuma. As pedras comuns da beira não nascem ali, fora o anel da nascente; a moita da beira também não.
 - **Rochas no meio da água:** ocasionais, mais comuns na corrente. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
-- **Travessias** (`travessiasDaMontanha`): de 2 a 5 pedras de topo chato em linha, com vãos de até `VAO_PASSO`, que qualquer fase pula.
+- **A rocha na água,** dentro e fora da montanha: `quebrada` na água calma e na margem, `lavada` (quina comida) na corrente forte e no poço da cachoeira, e `calhau` na média, quatro desenhos por tipo de [rocha](mundo.md#montanha).
+  - Vizinhas não repetem o desenho, salvo entre uma queda e a margem ou outra queda: a de maior sorteio escolhe antes (`desenhoNaDisputa`).
+  - A cor da instância leva a rocha da malha e o nível da água (`tintaDaPedraDaAgua`): o shader da rocha escurece até um palmo acima dele e põe limo na linha, menos na corrente forte.
+  - Todas as de um chunk são uma malha só, montada no Worker (`fundirPedras`): uma chamada de desenho, com a tinta por vértice.
+  - **Miúdas** (`grupoDePedras`): de 3 a 8 em volta da pedra do meio da água, da grande sozinha na margem, da travessia e da margem de onde ela parte, mais rio acima; uma em quatro fica no fundo. Não barram, não fazem espuma e ficam fora do caminho dela.
+  - No lago, a rocha nasce a até `PERTO_NO_LAGO` da margem, quase sempre. Fora da montanha, o seixo da beira (até `PEDRA_MEDIA`) é o de sempre.
+- **Travessias** (`travessiasDaMontanha`): de 2 a 5 pedras de topo chato, com vãos de até `VAO_PASSO`, que qualquer fase pula. Cada uma sai do eixo para um lado e tem altura, tamanho, giro e desenho próprios; se um vão passa do pulo, o desvio encolhe.
   O dado traz as pedras em ordem e as duas margens, e nenhuma outra pedra que barre nasce perto delas. O corpo o recebe com os colisores do chunk (`colisoresDasTravessias`) e pula de uma a outra ([contato](criatura.md#contato-e-pulo-automático-r7)).
 
 **Conferir:** ⚙ › TELEPORTE › **MONTANHA**, até MARGEM DE PEDRA, ENTRADA SUAVE, MARGEM COMUM e TRAVESSIA.

@@ -99,7 +99,7 @@ export function atrair(rota: Vec2[], linhas: readonly Colisor[], naAgua: (p: Vec
   const folga = ATRAI_PONTA_M * px * (cortes.length || emCima ? SEGURA : 1);
   const perto = linhas.filter((t) => rota.some((p, i) => i > 0 && segmentoPerto(rota[i - 1], p, t, folga)));
   if (!perto.length) return out;
-  const molhado = (p: Vec2): boolean => naAgua(p) || perto.some((t) => distanciaAoEixo(p, t) <= t.raio);
+  const molhado = (p: Vec2): boolean => naAgua(p) || perto.some((t) => distanciaAoEixo(p, t) <= t.raio || (t.passos && pedraEm(p, t) > 0));
   const arcos = arcosPontos(rota), total = arcos[arcos.length - 1], passo = PASSO_M * px, n = Math.max(1, Math.ceil(total / passo));
   const ps: Vec2[] = [], ss: number[] = [];
   for (let k = 0; k <= n; k++) {

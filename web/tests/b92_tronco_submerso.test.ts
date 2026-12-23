@@ -98,9 +98,9 @@ describe('o corte é o da malha desenhada', () => {
   });
 
   it('FORMA_PEDRA tem a altura e a pegada de cada pedra que a água corta', () => {
-    for (const [prefixo, f] of Object.entries(FORMA_PEDRA)) for (let i = 0; i < (prefixo === 'Ombros' ? 2 : 3); i++) {
+    for (const [prefixo, f] of Object.entries(FORMA_PEDRA)) for (let i = 0; i < ({ Ombros: 2, Passos: 8, Quebradas: 8, Lavadas: 8, Calhaus: 8 }[prefixo] ?? 3); i++) {
       // A rocha partida varia mais de uma variante a outra.
-      const { v } = MALHAS[`${prefixo}_${i}`], mais = /^(Rochedos|Ombros)$/.test(prefixo) ? 0.04 : 0;
+      const { v } = MALHAS[`${prefixo}_${i}`], mais = prefixo === 'Calhaus' ? 0.09 : /^(Ombros|Passos|Quebradas|Lavadas)$/.test(prefixo) ? 0.05 : 0;
       let topo = 0;
       for (let k = 1; k < v.length; k += 3) topo = Math.max(topo, v[k]);
       expect(Math.abs(topo - f.alto), prefixo).toBeLessThan(0.08 + mais);
@@ -175,12 +175,12 @@ describe('a água só marca o trecho de fora', () => {
 
 describe('o nível de agora', () => {
   it('a pedra do barranco, com a malha toda acima da água, não marca; a que a molha pelo fundo, sim', () => {
-    const marca = (y: number, inclina?: number[]): number => obstaculosNoCorte(obstaculosNaAgua([{ tipo: 'rocha', malha: 'Matacoes_0', x: 0, z: 0, y, giro: 0, escala: [1, 1, 1], ...(inclina ? { inclina } : {}) }], lago)).length;
+    const marca = (y: number, inclina?: number[]): number => obstaculosNoCorte(obstaculosNaAgua([{ tipo: 'rocha', malha: 'Quebradas_0', x: 0, z: 0, y, giro: 0, escala: [1, 1, 1], ...(inclina ? { inclina } : {}) }], lago)).length;
     expect(marca(0.5)).toBe(0);
     expect(marca(0.3)).toBe(1);
     // Inclinada, o lado de baixo chega à água; a cheia traz a do barranco.
     expect(marca(0.5, [0.3, 1, 0])).toBe(1);
-    const alta = obstaculosNaAgua([{ tipo: 'rocha', malha: 'Matacoes_0', x: 0, z: 0, y: 0.5, giro: 0, escala: [1, 1, 1] }], lago);
+    const alta = obstaculosNaAgua([{ tipo: 'rocha', malha: 'Quebradas_0', x: 0, z: 0, y: 0.5, giro: 0, escala: [1, 1, 1] }], lago);
     expect(obstaculosNoCorte(alta, () => 0.2)).toHaveLength(1);
   });
 
@@ -213,10 +213,10 @@ describe('o nível de agora', () => {
   });
 
   it('a marca da pedra encolhe com o corte, e a submersa e o tronco-ponte não marcam', () => {
-    const raio = (y: number): number => obstaculosNoCorte(obstaculosNaAgua([{ tipo: 'rocha', malha: 'Matacoes_1', x: 0, z: 0, y, giro: 0, escala: [0.5, 0.5, 0.5] }], lago))[0]?.cap.r ?? 0;
+    const raio = (y: number): number => obstaculosNoCorte(obstaculosNaAgua([{ tipo: 'rocha', malha: 'Quebradas_1', x: 0, z: 0, y, giro: 0, escala: [0.5, 0.5, 0.5] }], lago))[0]?.cap.r ?? 0;
     expect(raio(-0.3)).toBeLessThan(raio(-0.05));
-    // O matacão tem 1,15 de altura: a 0,45 da base ele ainda aparece.
-    expect(raio(-0.45)).toBeGreaterThan(0);
+    // Na escala 0,5 ela tem 0,5 u de altura: a 0,38 da base ainda aparece.
+    expect(raio(-0.38)).toBeGreaterThan(0);
     expect(raio(-0.65)).toBe(0);
     for (const y of [0.4, -0.9]) expect(obstaculosNoCorte(obstaculosNaAgua([tronco('Troncos_caidos', y, 0)], lago))).toEqual([]);
   });

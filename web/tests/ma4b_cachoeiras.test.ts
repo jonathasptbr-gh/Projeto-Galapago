@@ -30,7 +30,7 @@ describe('MA4b: as cachoeiras com rocha', () => {
     MONTANHA.ligada = true;
     const quedas = todas(s), passos = travessiasDaMontanha(s);
     expect(quedas.length).toBeGreaterThan(40);
-    let comOmbro = 0, altas = 0, comBloco = 0;
+    let comOmbro = 0, altas = 0, comBloco = 0, vizinhas = 0, iguais = 0;
     for (const q of quedas) {
       const pedras = pedrasDaCachoeira(q, s), { x, z, nx, nz, a, b } = borda(q, s);
       const soleira = pedras.filter((p) => p.forma === 'soleira'), perto = passos.some((t) => distAoSegmento(x, z, ...t.margens[0], ...t.margens[1]) < 6);
@@ -43,7 +43,12 @@ describe('MA4b: as cachoeiras com rocha', () => {
         expect(p.barra).toBe(false);
         expect(p.topo - (aguaFixaEm(x, z, s)?.nivel ?? p.topo)).toBeLessThan(0.5);
       }
-      const ombros = pedras.filter((p) => p.forma === 'ombro'), blocos = pedras.filter((p) => p.forma === 'rochedo' && p.barra);
+      const ombros = pedras.filter((p) => p.forma === 'ombro'), blocos = pedras.filter((p) => p.forma === 'lavada' && p.barra);
+      // PT1b: a do poço é a rocha da água, e a vizinha mais próxima tem outro desenho.
+      for (const p of blocos) {
+        const [v] = blocos.filter((o) => o !== p).sort((i, j) => Math.hypot(i.x - p.x, i.z - p.z) - Math.hypot(j.x - p.x, j.z - p.z));
+        if (v && Math.hypot(v.x - p.x, v.z - p.z) < 3) { vizinhas++; if (v.desenho === p.desenho) iguais++; }
+      }
       if (blocos.length) comBloco++;
       if (q.alto >= COM_OMBROS) { altas++; if (ombros.length) comOmbro++; } else {
         expect(ombros).toEqual([]);
@@ -61,6 +66,7 @@ describe('MA4b: as cachoeiras com rocha', () => {
       }
       expect(rochaDaCachoeira(x + nx * (b + 0.3), z + nz * (b + 0.3), s)).toBeGreaterThan(0.5);
     }
+    expect(iguais / vizinhas).toBeLessThan(0.05);
     expect(comOmbro / altas).toBeGreaterThan(0.85);
     expect(comBloco / quedas.length).toBeGreaterThan(0.6);
   }, 60_000);

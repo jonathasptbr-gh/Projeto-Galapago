@@ -16,6 +16,9 @@ export function hexParaRgb01(hex: string): Rgb {
   return [r / 255, g / 255, b / 255];
 }
 
+/** O canal sRGB (0 a 1) em luz linear. */
+export const paraLinear = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
 /** De canais 0..255 (aparados e arredondados). */
 export function rgbParaHex([r, g, b]: Rgb): string {
   const c = (v: number): string => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0');

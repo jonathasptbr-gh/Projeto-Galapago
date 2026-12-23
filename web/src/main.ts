@@ -2201,7 +2201,7 @@ function ponteEm(x: number, z: number): number | null {
 
 /** PT1: o topo da pedra de travessia em (x, z), ou `null`. */
 function topoDaPedraEm(x: number, z: number): number | null {
-  for (const t of contatoSinc.travessias) if (t.passos!.some((p) => Math.hypot(p.x - x, p.z - z) <= t.raio)) return t.topo!;
+  for (const t of contatoSinc.travessias) for (const p of t.passos!) if (Math.hypot(p.x - x, p.z - z) <= t.raio) return p.topo;
   return null;
 }
 

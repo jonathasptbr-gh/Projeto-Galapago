@@ -266,7 +266,7 @@ describe('R6 — beira de mata e resto da F3', () => {
     let tri = 0, grupos = 0;
     for (const f of d.floras!) {
       tri += f.flora.triangulos;
-      grupos += f.flora.grupos.length;
+      grupos += f.flora.grupos.length + (f.flora.pedras ? 1 : 0);
     }
     let beira = 0, chunksBeira = 0;
     for (const { lote } of d.gramaChunks) {

@@ -48,13 +48,14 @@ export function chanfrar(planos: readonly Plano[], gasto: number, vista: (n: V3)
   return out;
 }
 
-/** A normal num vértice do chanfro virado para `chanfro`: a da face de origem em que ele está (de duas, a mais parecida); na quina, a mistura das mais perto. */
+/** A normal num vértice do chanfro virado para `chanfro`: a da face de origem em que ele está (de duas, a mais parecida); na quina, a mistura das mais perto. A face de costas para o chanfro (a do outro lado de uma lasca fina) não conta. */
 export function normalGasta(planos: readonly Plano[], p: V3, gasto: number, chanfro: V3): V3 {
   let n: V3 = [0, 0, 0], face: V3 | null = null;
   for (const q of planos) {
+    if (ponto(q.n, chanfro) < 0.05) continue;
     const falta = q.d - ponto(q.n, p);
     if (falta < NO_PLANO && (!face || ponto(q.n, chanfro) > ponto(face, chanfro))) face = q.n;
     n = soma(n, mul(q.n, Math.max(0, 1 - falta / (3 * gasto)) ** 2));
   }
-  return face ?? unit(n);
+  return face ?? (ponto(n, n) > 0 ? unit(n) : chanfro);
 }
