@@ -76,7 +76,15 @@ describe('B93: a orla não acaba em dentes', () => {
     expect(contaPraia).toBeDefined();
     expect(fonte).toContain('corPraia, naPraia * praiaNaBeira)');
     // Na montanha, o cascalho de pedra também vai até onde a pedra seca já entrou.
-    if (MONTANHA.ligada) expect(fonte).toContain('pesoFino.y * noMonte * praiaNaBeira');
+    const antesMontanha = MONTANHA.ligada;
+    MONTANHA.ligada = true;
+    try {
+      const comMontanha = new THREE.MeshLambertMaterial();
+      comBiomasRelevo(comMontanha);
+      expect(compilar(comMontanha).fragmentShader).toContain('pesoFino.y * noMonte * praiaNaBeira');
+    } finally {
+      MONTANHA.ligada = antesMontanha;
+    }
     const step = (b: number, x: number): number => (x < b ? 0 : 1);
     const smoothstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const peso = new Function('step', 'smoothstep', 'vBeiraAgua', 'distTerra', 'rb2', `return ${conta};`) as (...a: unknown[]) => number;
