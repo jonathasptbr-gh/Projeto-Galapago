@@ -62,7 +62,7 @@ Ganho em mil triângulos e em chamadas (ch), no campo / mata / rio, contado ante
 | C9 | folhas no vento e respingos em poucas pinceladas grandes, ou fora | somem na mancha | não contado |
 | C10 | copa da sombra com metade dos cartões | a sombra é uma mancha só | ~−30 / −56 / −65 mil |
 | C11 | mapa de sombra menor | a borda da sombra fica no texel de 1/3 | só pixel |
-| C12 | recorte mais justo de flora e grama fora da vista | a câmera é ortográfica, não há LOD por distância | não estimado |
+| C12 | recorte mais justo de flora e grama fora da vista | longe, a câmera é ortográfica: não há LOD por distância | não estimado |
 
 - **C1 a C5** não mudam forma e bastam no campo. Na mata faltam o C7 (triângulos) e o C8 (chamadas). No rio, os triângulos só chegam à meta com o C10, e ainda sobram ~25 chamadas: juntar desenhos (troncos, blocos da sombra) ou o C12.
 - **Pedem decisão do operador:** C7 (a densidade da grama não se reduz sem ele), C10 (muda a forma da sombra; recusado para o Natural) e C11 (o mapa menor também foi recusado no Natural).

@@ -206,8 +206,7 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, 
 test('sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho', async ({ page }) => {
   await relogio(false);
   const altura = (z) => window.__GALAPAGO__.rig.setHeight(z);
-  await page.evaluate(() => document.getElementById('testeCameraProxima').click());
-  // Ligada, a janela do mapa troca mais cedo; enquanto os chunks novos esmaecem, o mapa se refaz a cada nível do esmaecer.
+  // Perto, a janela do mapa troca mais cedo; enquanto os chunks novos esmaecem, o mapa se refaz a cada nível do esmaecer.
   const assentar = async () => {
     for (let calmos = 0, i = 0; calmos < 3 && i < 40; i++) {
       await quadros(10);

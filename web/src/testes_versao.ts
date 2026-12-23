@@ -1,6 +1,5 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
-import { CAMERA_PROXIMA } from './sim/camera_proxima';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
 import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
@@ -107,11 +106,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // R24/B85: perto, a vista abre o lado do caminho e o giro automático é devagar. Desligado = o meio-termo com o destino, o giro de longe e ela no terço de baixo.
     botao: 'testeCameraFrente', nome: 'CÂMERA NA FRENTE', param: 'cameraFrente', chave: 'galapago-teste-camera-frente-r24',
     ler: () => CAMERA_FRENTE.ligada, escrever: (on) => { CAMERA_FRENTE.ligada = on; },
-  },
-  {
-    // CP1: ao aproximar, a câmera chega perto com perspectiva leve, e copa e tronco diante dela somem. Desligada = a ortográfica de sempre.
-    botao: 'testeCameraProxima', nome: 'CÂMERA PRÓXIMA', param: 'cameraProxima', chave: 'galapago-teste-camera-proxima-cp1',
-    ler: () => CAMERA_PROXIMA.ligada, escrever: (on) => { CAMERA_PROXIMA.ligada = on; },
   },
   {
     // R29: o furo largo junto dela e estreito perto da câmera, contra o cone que só abre.

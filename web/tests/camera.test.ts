@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import * as THREE from 'three';
 import {
   ALTURA_CAMERA_MAX,
@@ -10,6 +10,7 @@ import {
   PITCH_PERTO_GRAUS,
 } from '../src/controls';
 import { CAMERA_FRENTE } from '../src/sim/camera3d';
+import { CAMERA_PROXIMA } from '../src/sim/camera_proxima';
 
 const DEG = Math.PI / 180;
 
@@ -87,6 +88,9 @@ describe('câmera ortográfica do port', () => {
   });
 
   it('sem a CÂMERA NA FRENTE, na vista íntima o foco fica no terço de baixo da tela; na de partida, no centro', () => {
+    // A conta exata é a da ortográfica; a de perto está em `cp1_camera_proxima`.
+    CAMERA_PROXIMA.ligada = false;
+    onTestFinished(() => { CAMERA_PROXIMA.ligada = true; });
     CAMERA_FRENTE.ligada = false;
     const rig = new CameraRig();
     rig.setViewport(411, 839);

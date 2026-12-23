@@ -323,7 +323,7 @@ export class CameraRig {
   }
 
   updatePosition(): void {
-    // CÂMERA NA FRENTE ou CÂMERA PRÓXIMA foi ligada ou desligada em ⚙.
+    // CÂMERA NA FRENTE mudou em ⚙, ou a CÂMERA PRÓXIMA, com o modo de imagem ou no TESTE DE GPU.
     if (this.desloca !== deslocamentoDaTela(this.height) || this.proxima !== cameraProxima()) return this.updateProjection();
     this.euler.set(this.pitch + this.ajustePitch, this.yaw, 0, 'YXZ');
     this.back.set(0, 0, 1).applyEuler(this.euler);

@@ -67,7 +67,7 @@ Dados: `gestos.json`, `acoes.json`
 
 Arquivos: `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
 
-[`controls.ts`](../../web/src/controls.ts) guarda a câmera ortográfica (`CameraRig`): mola, giro e zoom. A perspectiva de perto, em teste, é a [câmera próxima](render.md#câmera-próxima). A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
+[`controls.ts`](../../web/src/controls.ts) guarda a câmera (`CameraRig`): mola, giro e zoom. Ela parte ortográfica e, ao aproximar, vira a perspectiva da [câmera próxima](render.md#câmera-próxima). A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
 
 - **Zoom:** a altura vai de 6 a 18,75 e parte da máxima. A inclinação é uma reta da altura (`pitchDaAltura`): de cerca de −51° longe a −23° perto.
 - **No centro:** parada e sem caminho, ela fica no centro da tela em qualquer zoom. Só o movimento a desloca, pela câmera na frente (abaixo).

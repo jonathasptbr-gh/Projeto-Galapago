@@ -1,12 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import {
   ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, TREMOR, aproximacao, calmaDoGiro, deslocamentoDaTela, limitesDaVista, margemDaVista,
 } from '../src/controls';
 import { CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, GIRO_NA_MAO_PX, type QuadroCameraAuto } from '../src/sim/camera3d';
+import { CAMERA_PROXIMA, MARGEM_PROXIMA } from '../src/sim/camera_proxima';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { deslizarJanela, MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
+import { deslizarJanela } from '../src/sim/mapa/gerenciador';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { pontoEm } from '../src/sim/trajetoria';
@@ -16,6 +17,9 @@ const DT = 1 / 60;
 
 describe('CAM-1: ela não sai da tela', () => {
   it('com o foco longe dela, a vista anda só o que falta, em qualquer zoom, giro e tela', () => {
+    // A conta exata é a da ortográfica; a de perto está em `cp1_camera_proxima`.
+    CAMERA_PROXIMA.ligada = false;
+    onTestFinished(() => { CAMERA_PROXIMA.ligada = true; });
     const r = new Rng(3);
     for (let k = 0; k < 600; k++) {
       const rig = new CameraRig();
@@ -106,8 +110,8 @@ describe('CAM-2: o canto da vista fica dentro da janela', () => {
     }
   });
   it('no retrato a margem é a de sempre, e nenhuma faz a janela ir e voltar', () => {
-    expect(margemDaVista(360 / 780)).toBe(MARGEM_JANELA);
-    expect(margemDaVista(915 / 412)).toBeGreaterThan(MARGEM_JANELA);
+    expect(margemDaVista(360 / 780)).toBe(MARGEM_PROXIMA);
+    expect(margemDaVista(915 / 412)).toBeGreaterThan(MARGEM_PROXIMA);
     for (const aspecto of [0.4, 1, 1.8, 2.3, 4]) {
       const m = margemDaVista(aspecto);
       const d = deslizarJanela(0, 0, m - 0.01, 40, m);
@@ -232,6 +236,9 @@ describe('R24: perto, a vista abre o lado do caminho desde o traço', () => {
     rumo === 'esquerda' ? q.x : rumo === 'direita' ? -q.x : rumo === 'baixo' ? q.y : -q.y;
 
   it('no fim do traço ela já vai para o lado oposto, e chega lá sem pressa: a passo, no trote e na corrida, em pé e deitada', () => {
+    // A conta exata é a da ortográfica; a de perto está em `cp1_camera_proxima`.
+    CAMERA_PROXIMA.ligada = false;
+    onTestFinished(() => { CAMERA_PROXIMA.ligada = true; });
     for (const [w, h] of [[390, 844], [844, 390]]) for (const altura of [6, 9, 12]) for (const v of [1.2, 3.4, 5.8]) for (const [rumo, x, z] of RUMOS) {
       const tela = new CameraRig();
       tela.setViewport(w, h);
@@ -250,6 +257,9 @@ describe('R24: perto, a vista abre o lado do caminho desde o traço', () => {
     }
   });
   it('a mesma regra para todo lado: na tela em pé o adianto é a mesma fração para cima, para baixo e para os lados, e a diagonal, na proporção', () => {
+    // A conta exata é a da ortográfica; a de perto está em `cp1_camera_proxima`.
+    CAMERA_PROXIMA.ligada = false;
+    onTestFinished(() => { CAMERA_PROXIMA.ligada = true; });
     const rig = new CameraRig();
     rig.setViewport(390, 844);
     for (const altura of [6, 9, 12]) {
@@ -491,6 +501,9 @@ describe('CÂMERA AUTO de perto: gira devagar', () => {
     return Math.abs(p.x) / 2 * rig.aspect / 0.001;
   };
   it('a imagem passa no máximo uma vez e meia mais depressa que no giro calmo de longe', () => {
+    // A conta exata é a da ortográfica; a de perto está em `cp1_camera_proxima`.
+    CAMERA_PROXIMA.ligada = false;
+    onTestFinished(() => { CAMERA_PROXIMA.ligada = true; });
     const longe = naTela(ALTURA_CAMERA_MAX, 45);
     expect(longe).toBeLessThan(0.52);
     for (const altura of [6, 8, 10, 12]) {

@@ -1,13 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import perigoJson from '../../dados/perigo.json';
 import {
   ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, escalaDaTela, limitesDaVista, margemDaVista, vistaAMais,
 } from '../src/controls';
 import { ALTURA_ABAIXO, ALTURA_ACIMA, FAIXAS_SOMBRA, caixaDaSombra } from '../src/caixa_sombra';
+import { CAMERA_PROXIMA, MARGEM_PROXIMA } from '../src/sim/camera_proxima';
 import { FrenteDaCorrida } from '../src/sim/camera3d';
 import { Cacadores, type ConsultasCacador, type DefsCacadores, type JogadorCacador } from '../src/sim/cacadores';
 import { BarraGiro, DedosNoGiro, DoisDedos } from '../src/sim/dois_dedos';
-import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { CenarioVivo, DEFS_CENA } from '../src/sim/cenario_vivo';
 import { DEFS_MICRO } from '../src/sim/microfauna';
 import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from '../src/sim/vista_larga';
@@ -128,12 +128,17 @@ describe('R43: a tela deitada mostra mais dos lados', () => {
   it('no celular deitado nada muda de distância; no computador, sim', () => {
     for (const [w, h] of DEITADAS) {
       expect(vistaAMais(w / h, escalaDaTela(w, h))).toBe(0);
-      expect(margemDaVista(w / h, escalaDaTela(w, h))).toBe(MARGEM_JANELA);
+      expect(margemDaVista(w / h, escalaDaTela(w, h))).toBe(MARGEM_PROXIMA);
     }
     expect(vistaAMais(1280 / 720, 1)).toBeGreaterThan(5);
-    expect(margemDaVista(1280 / 720)).toBeGreaterThan(MARGEM_JANELA);
+    // A da câmera próxima já cobre 16:9; a tela mais larga pede mais.
+    expect(margemDaVista(1280 / 720)).toBe(MARGEM_PROXIMA);
+    expect(margemDaVista(2.3)).toBeGreaterThan(MARGEM_PROXIMA);
   });
   it('a caixa da sombra cobre o que a tela deitada mostra e não pede mapa maior que em pé', () => {
+    // A conta exata é a da ortográfica; a de perto está em `cp1_camera_proxima`.
+    CAMERA_PROXIMA.ligada = false;
+    onTestFinished(() => { CAMERA_PROXIMA.ligada = true; });
     for (const [w, h] of DEITADAS) for (const f of ['perto', 'longe'] as const) {
       const d = caixaDaSombra(w / h, 4096, 16384, FAIXAS_SOMBRA[f], escalaDaTela(w, h)), p = caixaDaSombra(h / w, 4096, 16384, FAIXAS_SOMBRA[f]);
       expect(d.mapaX * d.mapaY).toBeLessThanOrEqual(p.mapaX * p.mapaY);

@@ -40,7 +40,7 @@ describe('LC4: os pacotes à espera', () => {
 
   it('o quarto pacote e a sétima cena reprovam', () => {
     const p = (o: string) => ({ nome: o, opcoes: [o], cenas: [cena()] });
-    const tres = { semente: 1, pacotes: ['cameraProxima', 'urze', 'tremor'].map(p) };
+    const tres = { semente: 1, pacotes: ['boiaReage', 'urze', 'tremor'].map(p) };
     expect(errosDaRevisao(tres, jogo)).toEqual([]);
     expect(errosDaRevisao({ ...tres, pacotes: [...tres.pacotes, p('somAmbiente')] }, jogo)[0]).toMatch(/^4 pacotes à espera/);
     expect(errosDaRevisao(com(...Array.from({ length: 6 }, () => cena())), jogo)).toEqual([]);
