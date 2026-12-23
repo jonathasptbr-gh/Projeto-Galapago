@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { glslHash } from './glsl_comum';
+import { glslHash, glslRuido } from './glsl_comum';
 import { encadearRemendo, remendar } from './remendo';
 import { numero, positivo, registro } from './sim/cfg';
 
@@ -77,6 +77,8 @@ export interface UniformesOclusao {
   uOclusaoTroncoMinY: { value: number };
   /** Raio perto, raio longe, e as distâncias entre as quais ele muda. */
   uOclusaoFuro: { value: THREE.Vector4 };
+  /** CÂMERA PRÓXIMA: de quanto à frente dela (unidades, no rumo da câmera) copa e casca começam a sumir, e onde já sumiram (`faixaDoSumico`). */
+  uOclusaoSome: { value: THREE.Vector2 };
 }
 
 /**
@@ -132,6 +134,7 @@ export function criarOclusao(cfg?: unknown): UniformesOclusao {
     uOclusaoConeFolga: { value: c.cone_folga },
     uOclusaoTroncoMinY: { value: c.tronco_min_y },
     uOclusaoFuro: { value: new THREE.Vector4() },
+    uOclusaoSome: { value: new THREE.Vector2(1e6, 2e6) },
   };
   definirFuro(u, c);
   FURO_APLICADO.set(u, { c, novo: FURO_COPAS.novo });
@@ -204,8 +207,10 @@ uniform float uOclusaoConeRaioMin;
 uniform float uOclusaoConeFolga;
 uniform float uOclusaoTroncoMinY;
 uniform vec4 uOclusaoFuro;
+uniform vec2 uOclusaoSome;
 varying vec3 vOclusaoMundo;
 ${glslHash('hashOclusao')}
+${glslRuido('ruidoOclusao', 'hashRuidoOclusao')}
 `;
 
 /**
@@ -237,7 +242,10 @@ function fragmentoOclusao(tipo: TipoOclusao): string {
       float oclusaoCone = step(uOclusaoConeRaioMin, oclusaoDist)
         * (1.0 - smoothstep(oclusaoRaioCone * 0.7, oclusaoRaioCone, oclusaoPerp));
       float oclusaoForca = oclusaoCone${alta};
-      if (hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard;`;
+      if (hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard;
+      // CÂMERA PRÓXIMA: some por pedaços do tamanho de um punhado de folhas, presos ao mundo, e não por pontos da tela.
+      float oclusaoSome = smoothstep(uOclusaoSome.x, uOclusaoSome.y, oclusaoDist);
+      if (oclusaoSome > 0.0 && (oclusaoSome >= 1.0 || ruidoOclusao(vOclusaoMundo.xz * 3.0 + vOclusaoMundo.y * vec2(2.1, 3.7)) < oclusaoSome * 1.02)) discard;`;
 }
 
 export function aplicarOclusao(

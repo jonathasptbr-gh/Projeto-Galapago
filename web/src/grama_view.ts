@@ -859,7 +859,7 @@ const ESTILO_VERTICE = `
  * Depois do `begin_vertex` (o `instanceMatrix` só entra no `project_vertex`,
  * então aqui `transformed` ainda é espaço local).
  *
- * **UMA amostra de splat** fora da trilha (com capim queimado ou, na opção POÇA NO GRAMADO, com poça na janela, mais uma de cada): o carpete tem 8 vértices por
+ * **UMA amostra de splat** fora da trilha (com capim queimado ou com poça na janela, mais uma de cada): o carpete tem 8 vértices por
  * instância e ~52 mil instâncias. O gradiente de `A` (duas amostras a mais) só
  * é lido no ramo da pegada (`cartaoPegada > 0`), que é a fração pisada do
  * carpete; ali o cartão INCLINA como a cerda — na grama a pisada penteia, não

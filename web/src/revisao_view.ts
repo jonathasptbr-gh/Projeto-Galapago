@@ -224,7 +224,7 @@ export class Revisao {
         // A busca tem o teto dela (`procura_lugar.ts`): aqui se espera até ela dizer se achou.
         const rotulo = document.getElementById(c.lugar!)?.textContent ?? '';
         if (!livre || /PROCURANDO|…$/.test(rotulo)) return;
-        this.falhou = /NÃO ACHEI|NENHUM|INTERROMPIDA|SÓ DE DIA/.test(rotulo);
+        this.falhou = /NÃO ACHEI|NENHUM|INTERROMPIDA|SÓ DE DIA|LIGUE/.test(rotulo);
         this.entrarEm('chegar');
         return;
       }

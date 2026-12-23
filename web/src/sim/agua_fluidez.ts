@@ -46,19 +46,12 @@ export function corredeira(declive: number, tipo: 'lago' | 'rio' = 'rio'): numbe
 
 /**
  * Densidade dos anéis de chuva na água (0..1, fração das células do desenho
- * com gota caindo). Só com precipitação de chuva > 0; garoa já mostra alguns.
+ * com gota caindo). Só com pingo no ar (acima de `CHUVA_SEM_PINGO`), entrando
+ * aos poucos.
  */
 export function densidadeAneisChuva(chuva: number): number {
-  if (!(chuva > 0)) return 0;
-  return Math.min(1, 0.15 + 0.85 * chuva);
-}
-
-/**
- * ACERTOS DA ÁGUA: os anéis só onde há pingo no ar (acima de `CHUVA_SEM_PINGO`),
- * entrando aos poucos.
- */
-export function densidadeAneisComPingo(chuva: number): number {
-  return densidadeAneisChuva(chuva) * clamp01((chuva - CHUVA_SEM_PINGO) / 0.12);
+  if (!(chuva > CHUVA_SEM_PINGO)) return 0;
+  return Math.min(1, 0.15 + 0.85 * chuva) * clamp01((chuva - CHUVA_SEM_PINGO) / 0.12);
 }
 
 /** Pluma da foz (A5b): meio-ângulo do leque, faixa de mistura a montante, alcance. */

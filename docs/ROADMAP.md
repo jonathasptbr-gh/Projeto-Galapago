@@ -16,11 +16,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 5. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`. Cenas em ⚙ › [REVISÃO](guias/medicao.md#revisão).
-6. **ACERTOS DA ÁGUA:** (CB5) cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
-7. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
-8. **Retoques da água:** VITÓRIA-RÉGIA REAGE e POÇA NO GRAMADO, em TESTES DA VERSÃO, desligados ([guia](guias/agua.md#retoques-da-água)). Aprovados, ficam fixos.
-9. **CONTRASTE DA CRIATURA (LC3):** o dorso marfim com pontas escuras, desligado ([guia](guias/arte.md#aparência-da-criatura)). Ganha na mata, na margem, na chuva e no cume; na neve o contraste cai à metade, e à noite quase não muda (fica para o LC7). Cenas em ⚙ › REVISÃO; aprovado, fica fixo.
-10. **Relevo novo:** RELEVO NOVO e MARGEM SEGUE O CHÃO, desligados ([guia](guias/mundo.md#relevo-novo)). Fixar muda o mapa e perde as crateras salvas (sobe `VERSAO_GERADOR`); a vida continua. Fixado, corrige o B84. A MARGEM FIRME, à parte, tira a água do ar (B60) e muda o mapa do mesmo jeito ([guia](guias/agua.md#perfil-da-margem)).
+6. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL, CÂMERA PRÓXIMA (CP1) e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
+7. **Relevo novo e margens:** RELEVO NOVO, MARGEM SEGUE O CHÃO e MARGEM FIRME (B60) aprovados pelo operador (2026-12-23), ainda desligados ([relevo](guias/mundo.md#relevo-novo), [margem](guias/agua.md#perfil-da-margem)). Fixar muda o mapa, perde as crateras salvas (sobe `VERSAO_GERADOR`) e corrige o B84; a vida continua.
+8. **VITÓRIA-RÉGIA REAGE:** o operador recusou o movimento (2026-12-23); fica desligada até o movimento ser refeito ([guia](guias/agua.md#retoques-da-água)).
 
 ## Bugs
 
@@ -49,6 +47,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
+| CP1 | **Câmera próxima: o que falta** | depois do julgamento do botão: movimento, arbusto colado na câmera e custo ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |

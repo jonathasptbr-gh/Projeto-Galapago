@@ -181,12 +181,10 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Acertos da água
 
-⚙ › TESTES DA VERSÃO › **ACERTOS DA ÁGUA** (`OTIM.aguaAcertos`), desligado até o operador aprovar. Ligado:
-
 - a lâmina da grade é turva no pântano (`turbidezDoRelevo`): a cratera e a faixa alagada não ficam cristalinas;
 - na cheia, a corrente da foz segue no lago (as bocas entram no fluxo da grade);
 - na cheia, o recorte da malha cobre qualquer giro da câmera (`giro` em `regiaoDaCamera`): sem leito seco ao girar depressa;
-- os anéis de chuva só aparecem com pingo no ar (`densidadeAneisComPingo`).
+- os anéis de chuva só aparecem com pingo no ar (`densidadeAneisChuva`).
 
 **Conferir:** ⚙ › TELEPORTE › **LEVAR A UM PÂNTANO** e abrir uma cratera na água; teste `cb5_agua_desenho.test.ts`.
 
@@ -195,7 +193,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 [`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma a chave de `OTIM` em `#define`; no padrão nenhum entra no programa.
 
 - **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 3](../ROADMAP.md#decisões-pendentes).
-- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-pocas` e as dos [retoques](#retoques-da-água).
+- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu` e `agua-sem-pocas`.
 
 **Armadilhas:**
 
@@ -226,7 +224,6 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 - **Não recortar a lâmina fixa onde o nível encontra o chão.** O perfil deixa o chão abaixo do nível na beira e na praia submersa: a linha entraria 0,5–0,8 u terra adentro e os dentes da malha voltariam.
 - A suavização tem limite. Sem ele, um rio fundo ao lado empurrava a linha cerca de 1 u para a terra.
 - Enquanto a malha da grade é montada, a profundidade não pode mudar: o gerador copia fluxo, chão e cheia no começo. Editar o relevo recomeça a obra.
-- A grama não lê a água da grade: a poça no gramado fica quase toda escondida.
 - O teto do recuo e a margem saem do mesmo array com halo. Calcular depois do recorte dava um degrau na divisa dos chunks.
 
 ## Correnteza e espuma
@@ -270,14 +267,13 @@ Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agu
 
 Arquivos: `sim/boia_rastro.ts`, `poca_grama.ts`
 
-Duas opções de ⚙ › TESTES DA VERSÃO, desligadas até o operador aprovar. Nenhuma põe malha nem chamada a mais.
+Nenhum dos dois põe malha nem chamada a mais.
 
-- **VITÓRIA-RÉGIA REAGE** (`OTIM.boiaReage`): nenúfar, agrião e folhas caídas se afastam do corpo (`corpoNaBoia`) e sobem e descem com as ondas dos epicentros (`ondasDaBoia`), também as do peixe e do sapo. A passada que abre o junco não serve: a folha anda inteira e pularia com ele por cima.
-- **POÇA NO GRAMADO** (`OTIM.pocaNaGrama`): a grama e a flor encurtam onde há poça de chuva, até a água aparecer; a densidade não muda. A profundidade desenhada vai a uma textura de um byte por célula, que só sobe à GPU quando muda. Custa uma leitura por vértice da grama, e só com poça na janela.
+- **VITÓRIA-RÉGIA REAGE** (`OTIM.boiaReage`; ⚙ › TESTES DA VERSÃO, desligada): nenúfar, agrião e folhas caídas se afastam do corpo (`corpoNaBoia`) e sobem e descem com as ondas dos epicentros (`ondasDaBoia`), também as do peixe e do sapo.
+  A passada que abre o junco não serve: a folha anda inteira e pularia com ele por cima.
+- **Poça no gramado:** a grama e a flor encurtam onde há poça de chuva, até a água aparecer; a densidade não muda. A profundidade desenhada vai a uma textura de um byte por célula, que só sobe à GPU quando muda. Custa uma leitura por vértice da grama, e só com poça na janela.
 
 **Conferir:** ⚙ › TELEPORTE › LEVAR ÀS VITÓRIAS-RÉGIAS e LEVAR A UMA POÇA NO GRAMADO (se não há poça, chove na hora; o clima fica em CHUVA). Teste `rt7_agua_retoques.test.ts`.
-
-**Custo no aparelho:** etapa `agua-poca-na-grama` do [TESTE DE GPU](medicao.md#teste-de-gpu), com poça por perto.
 
 ## Respingos
 

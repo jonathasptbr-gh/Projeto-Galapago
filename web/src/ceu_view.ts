@@ -6,6 +6,7 @@ import { numero, texto } from './sim/cfg';
 import { clamp01, passoLcg, smoothstep, sorteio } from './sim/rng';
 import type { NuvensUniforms } from './nuvens';
 import type { EstiloCeu, EstiloLuz } from './estilo';
+import { DISTANCIA_LONGE } from './controls';
 import { alivioNevoa, empurraCenaComClima } from './nevoa_perto';
 import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
@@ -252,6 +253,8 @@ export class Ceu {
   tardeAgora = false;
   /** Quanto a pinça aproximou (0 na partida, 1 na mínima): empurra a névoa da cena (`nevoa_perto.ts`). */
   aproximacao = 0;
+  /** Da câmera ao foco: a névoa da cena é medida para `DISTANCIA_LONGE` e anda com ela. */
+  distanciaFoco = DISTANCIA_LONGE;
 
   constructor(
     scene: THREE.Scene,
@@ -573,8 +576,9 @@ export class Ceu {
       this.cena.fog.far = pal.nevoaLonge + (95 - pal.nevoaLonge) * bruma;
       // Câmera próxima: a névoa começa mais longe (menos quanto mais o clima fecha).
       const empurra = empurraCenaComClima(alivioNevoa(this.aproximacao).empurraCena, bruma);
-      this.cena.fog.near += empurra;
-      this.cena.fog.far += empurra;
+      const recuo = this.distanciaFoco - DISTANCIA_LONGE;
+      this.cena.fog.near += empurra + recuo;
+      this.cena.fog.far += empurra + recuo;
     }
     if (this.cena.background instanceof THREE.Color) this.cena.background.copy(this.corHorizonte);
 

@@ -22,6 +22,13 @@ describe('MA4: o relevo tapa o lobo?', () => {
     expect(chaoTapa(() => 0, p, 1, -60 * GRAU)).toBe(false);
   });
 
+  it('na CÂMERA PRÓXIMA só tapa o que está entre o lobo e a câmera, não o que fica atrás dela', () => {
+    const p = { x: 0, y: 0.5, z: 0 }, muro = (de: number) => (_x: number, z: number): number => (z > de && z < de + 4 ? 40 : 0);
+    const pedra = (z: number) => [{ x: 0, z, raio: 1, de: 0, ate: 40 }];
+    expect([chaoTapa(muro(5), p, 0, -30 * GRAU, 12), chaoTapa(muro(14), p, 0, -30 * GRAU, 12), chaoTapa(muro(14), p, 0, -30 * GRAU)]).toEqual([true, false, true]);
+    expect([pedraTapa(pedra(5), p, 0, -30 * GRAU, 12), pedraTapa(pedra(14), p, 0, -30 * GRAU, 12), pedraTapa(pedra(14), p, 0, -30 * GRAU)]).toEqual([true, false, true]);
+  });
+
   it.each([42, 7, 1234])('semente %i: a até 60 u de todo gigante que fica do lado da câmera, em qualquer zoom, ou ela se vê ou a silhueta acende', (s) => {
     MONTANHA.ligada = true;
     const chao = (x: number, z: number): number => alturaJogoEm(x, z, s);

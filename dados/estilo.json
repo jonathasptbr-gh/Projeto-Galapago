@@ -102,10 +102,9 @@
     "absorcao_turva": [7, 8, 11]
   },
   "criatura": {
-    "escuro": "#4d6569",
-    "claro": "#dfcba0",
+    "escuro": "#3a2418",
+    "claro": "#fff3df",
     "mancha": 0.16,
-    "rugosidade": 1,
-    "contraste": { "escuro": "#3a2418", "claro": "#fff3df", "manto": 1 }
+    "rugosidade": 1
   }
 }

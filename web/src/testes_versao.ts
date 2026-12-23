@@ -1,5 +1,6 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
+import { CAMERA_PROXIMA } from './sim/camera_proxima';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
 import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
@@ -9,7 +10,6 @@ import { URZE } from './sim/urze';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
 import { mostrarChaoPedras } from './chao_pedras_view';
-import { CONTRASTE_CRIATURA } from './criatura_estilo';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
 import { TREMOR } from './controls';
@@ -51,6 +51,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-atributos-compactos', 'galapago-teste-copa-caida', 'galapago-teste-sub-bosque',
   'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra', 'galapago-teste-destaque-maduro',
   'galapago-teste-contorno-linha-ag1b', 'galapago-teste-espuma-correnteza-rt7', 'galapago-teste-rastro-v-rt7',
+  'galapago-teste-contraste-criatura-lc3', 'galapago-teste-agua-acertos-cb5', 'galapago-teste-poca-grama-rt7',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -110,6 +111,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => CAMERA_FRENTE.ligada, escrever: (on) => { CAMERA_FRENTE.ligada = on; },
   },
   {
+    // CP1: ao aproximar, a câmera chega perto com perspectiva leve, e copa e tronco diante dela somem. Desligada = a ortográfica de sempre.
+    botao: 'testeCameraProxima', nome: 'CÂMERA PRÓXIMA', param: 'cameraProxima', chave: 'galapago-teste-camera-proxima-cp1',
+    ler: () => CAMERA_PROXIMA.ligada, escrever: (on) => { CAMERA_PROXIMA.ligada = on; },
+  },
+  {
     // R29: o furo largo junto dela e estreito perto da câmera, contra o cone que só abre.
     botao: 'testeFuroCopas', nome: 'FURO DAS COPAS', param: 'furoCopas', chave: 'galapago-teste-furo-copas-r29', sim: 'NOVO', nao: 'ANTIGO',
     ler: () => FURO_COPAS.novo, escrever: (on) => { FURO_COPAS.novo = on; },
@@ -125,19 +131,9 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => TREMOR.ligado, escrever: (on) => { TREMOR.ligado = on; },
   },
   {
-    // CB5: os defeitos da lista da caça que mudam como a água parece, num botão só.
-    botao: 'testeAguaAcertos', nome: 'ACERTOS DA ÁGUA', param: 'aguaAcertos', chave: 'galapago-teste-agua-acertos-cb5',
-    ler: () => OTIM.aguaAcertos, escrever: (on) => { OTIM.aguaAcertos = on; },
-  },
-  {
     // R33: o que boia se afasta do animal e balança com as ondas dele.
     botao: 'testeBoiaReage', nome: 'VITÓRIA-RÉGIA REAGE', param: 'boiaReage', chave: 'galapago-teste-boia-reage-rt7',
     ler: () => OTIM.boiaReage, escrever: (on) => { OTIM.boiaReage = on; },
-  },
-  {
-    // DS10: a grama encurta dentro da poça de chuva.
-    botao: 'testePocaGrama', nome: 'POÇA NO GRAMADO', param: 'pocaNaGrama', chave: 'galapago-teste-poca-grama-rt7',
-    ler: () => OTIM.pocaNaGrama, escrever: (on) => { OTIM.pocaNaGrama = on; },
   },
   {
     // M0 e MA1: a primeira montanha, longe do início; muda chão, água e flora em volta dela.
@@ -179,11 +175,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeMargemFirme', nome: 'MARGEM FIRME', param: 'margemFirme', chave: 'galapago-teste-margem-firme-b60',
     ler: () => MARGEM_FIRME.ligada, escrever: (on) => { MARGEM_FIRME.ligada = on; },
     recarrega: true,
-  },
-  {
-    // LC3: o pelo de dorso claro e pontas escuras. Troca ao vivo.
-    botao: 'testeContrasteCriatura', nome: 'CONTRASTE DA CRIATURA', param: 'contrasteCriatura', chave: 'galapago-teste-contraste-criatura-lc3',
-    ler: () => CONTRASTE_CRIATURA.ligado, escrever: (on) => { CONTRASTE_CRIATURA.ligado = on; },
   },
   {
     // R30: a água pela força dela e os bichos que há em volta, ou o ambiente de antes; troca ao vivo.

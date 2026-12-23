@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CONTRASTE_CRIATURA, criarEstiloCriatura } from '../src/criatura_estilo';
+import { criarEstiloCriatura } from '../src/criatura_estilo';
 import { ESTILO_PADRAO, lerEstilo } from '../src/estilo';
 import fonte from '../../dados/estilo.json';
 import { compilar } from './apoio/shader';
@@ -14,8 +14,6 @@ describe('E7 — material pintado da criatura', () => {
     expect(Object.keys(fonte.criatura)).toHaveLength(Object.keys(ESTILO_PADRAO.criatura).length);
     const e = lerEstilo({ criatura: { escuro: 'x', claro: '#ABCDEF', mancha: 9, rugosidade: -1 } }).criatura;
     expect(e).toEqual({ ...ESTILO_PADRAO.criatura, claro: '#abcdef', mancha: 0.5, rugosidade: 0.6 });
-    const c = lerEstilo({ criatura: { contraste: { escuro: 'x', claro: '#ABCDEF', manto: 2 } } }).criatura.contraste;
-    expect(c).toEqual({ escuro: ESTILO_PADRAO.criatura.contraste.escuro, claro: '#abcdef', manto: 1 });
     expect(lerEstilo({ criatura: { mancha: NaN } }).criatura).toEqual(ESTILO_PADRAO.criatura);
   });
 
@@ -66,35 +64,14 @@ describe('E7 — material pintado da criatura', () => {
       expect(s.vertexShader).toContain('(position - uCriaturaMin) * uCriaturaInvTam');
       expect(s.vertexShader).toContain('#include <skinning_vertex>');
       expect(s.fragmentShader).toContain('diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa)');
+      expect(s.fragmentShader).toContain('massa = manto * (0.92 + 0.08 * massa)'); // LC3: o claro só no dorso
+      expect(s.fragmentShader).not.toMatch(/totalEmissiveRadiance \+?= .*[Cc]riatura/);
       expect(s.fragmentShader).toContain('roughnessFactor = uCriaturaRugosidade');
       expect(s.fragmentShader).not.toContain('uCriaturaEstilo');
       expect(s.fragmentShader).toContain('#include <lights_fragment_begin>');
       expect(s.fragmentShader).toContain('#include <fog_fragment>');
       expect(s.fragmentShader).not.toContain('floor('); // cor contínua, não toon em faixas
     }
-  });
-
-  it('LC3: o contraste troca ao vivo no desenho, sem recompilar; desligado é o pelo de sempre', () => {
-    const [mat, outro] = ['Main', 'Main_Light'].map((name) => Object.assign(new THREE.MeshStandardMaterial(), { name }));
-    const geo = new THREE.BoxGeometry(), root = new THREE.Mesh(geo, [mat, outro]), e = ESTILO_PADRAO.criatura;
-    criarEstiloCriatura(root, e);
-    const s = compilar(mat, THREE.ShaderLib.standard), u = s.uniforms, versao = mat.version, chave = mat.customProgramCacheKey();
-    const vestido = (m = mat): unknown[] => {
-      (m.onBeforeRender as unknown as () => void)();
-      return [`#${u.uCriaturaEscuro.value.getHexString()}`, `#${u.uCriaturaClaro.value.getHexString()}`, u.uCriaturaManto.value];
-    };
-    const deSempre = [e.escuro, e.claro, 0];
-    expect(vestido()).toEqual(deSempre);
-    CONTRASTE_CRIATURA.ligado = true;
-    expect(vestido()).toEqual([e.contraste.escuro, e.contraste.claro, 1]);
-    CONTRASTE_CRIATURA.ligado = false;
-    // Qualquer um dos dois materiais que desenhe primeiro troca os dois.
-    expect(vestido(outro)).toEqual(deSempre);
-    expect([mat.version, mat.customProgramCacheKey()]).toEqual([versao, chave]);
-    // O manto só entra pelo peso, antes da luz: nada emite nem multiplica a luz que chega.
-    expect(s.fragmentShader).toContain('mix(massa, manto * (0.92 + 0.08 * massa), uCriaturaManto)');
-    expect(s.fragmentShader).not.toMatch(/totalEmissiveRadiance \+?= .*[Cc]riatura/);
-    geo.dispose(); mat.dispose(); outro.dispose();
   });
 
   it('encadeia hook anterior e não repete patch em material compartilhado', () => {

@@ -82,8 +82,9 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
       expect(shP.fragmentShader.slice(0, corte)).toBe(shC.fragmentShader.slice(0, corte));
       expect(shP.fragmentShader.slice(corte)).toBe('\n\tgl_FragColor = vec4( 0.0 );\n}\n');
       const main = shP.fragmentShader.slice(shP.fragmentShader.indexOf('void main()'));
-      // Os dois `discard` da copa: dither da oclusão e recorte do atlas.
-      expect(main.match(/discard/g)?.length).toBe(2);
+      // Os três `discard` da copa: dither da oclusão, sumiço da CÂMERA PRÓXIMA e recorte do atlas.
+      expect(main.match(/discard/g)?.length).toBe(3);
+      expect(main).toContain('oclusaoSome * 1.02)) discard;');
       expect(main).toContain('hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard');
       expect(main).toContain('if (t3Tex.g * (1.0 + t3Lod * 0.35) < 0.5) discard;');
       expect(main).not.toContain('lights_');
