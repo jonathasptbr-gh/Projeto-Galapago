@@ -12,8 +12,10 @@ import type { CampoNiveis } from '../niveis';
 import { alturaChao } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { matrizDeitada } from './cartao_deitado';
-import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
+import { fundoDeCratera, seloTocaArea, type EdicaoRelevo } from './edicao_relevo';
 import { coberturaDaMontanha, coberturaDoChao, coberturaVazia, type CoberturaMontanha } from './cobertura_montanha';
+import { malhaDasLajes, type LoteLajes } from './laje_malha';
+import { lajesNaArea, sobreALaje, type Laje } from './lajes_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha } from './montanha';
 import { PAREDE } from './pedras_montanha';
 import { aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
@@ -42,6 +44,8 @@ export interface LotePedras {
   tonsPedras: Float32Array;
   /** Menor e maior altura do chão onde há pedra, por trecho. */
   alturas: Float32Array;
+  /** MA4d: as lajes cujo meio cai no chunk. */
+  lajes?: LoteLajes;
 }
 
 /** Candidatos a cartão por célula de 1 u: uma grade de `VAGAS`×`VAGAS`. */
@@ -93,6 +97,17 @@ type Grade = (g: Float32Array, x: number, z: number) => number;
 /** Quanto (0..1) do ponto é chão de pedra, quanto é margem de seixo e quanto já tem as pedras da margem (`pedras_montanha.ts`), que dispensam as de malha daqui. */
 export interface CobrePedra { solo: number; seixo: number; feitas: number }
 
+/** Quanto (u) o cartão entra por baixo da beira da laje: a fresta não fica vazia. */
+const SOB_A_LAJE = 0.1;
+
+const naLaje = (lajes: readonly Laje[], x: number, z: number): boolean => lajes.some((l) => sobreALaje(l, x, z, -SOB_A_LAJE));
+
+/** As lajes que tocam o chunk, sem as que uma cratera alcança. */
+export function lajesDoChunk(cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[] = []): Laje[] {
+  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, l = lajesNaArea(x0, z0, x0 + TAMANHO_CHUNK, z0 + TAMANHO_CHUNK, semente);
+  return crateras.length ? l.filter((q) => !crateras.some((c) => seloTocaArea(c, q.x - q.raio, q.z - q.raio, 2 * q.raio, 2 * q.raio))) : l;
+}
+
 /** O que a cobertura da montanha (`coberturaDoChao`) dá para as pedras. Escreve em `saida`. */
 export function pedraDaCobertura(c: CoberturaMontanha, saida: CobrePedra): CobrePedra {
   const m = c.margem;
@@ -110,7 +125,7 @@ const daRegra: CoberturaMontanha = coberturaVazia();
  */
 export function pedrasDoChunk(
   cx: number, cz: number, semente: number, campo: CampoNiveis | null | undefined,
-  crateras: readonly EdicaoRelevo[] = [], cobre?: (x: number, z: number) => CobrePedra,
+  crateras: readonly EdicaoRelevo[] = [], cobre?: (x: number, z: number) => CobrePedra, lajes: readonly Laje[] = [],
 ): LotePedras | null {
   if (!MONTANHA.ligada) return null;
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
@@ -172,7 +187,7 @@ export function pedrasDoChunk(
       const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
       return { ...c, chance: c.chance * (1 - ler(feitas, px, pz)), g: ler(encosta, px, pz), pe: ler(pe, px, pz), rampa: ler(rampa, px, pz) };
     }, (lasca, raio, px, pz, h) => {
-      if ((crateras.length && fundoDeCratera(crateras, px, pz)) || ocupado(px, pz, raio)) return;
+      if ((crateras.length && fundoDeCratera(crateras, px, pz)) || ocupado(px, pz, raio) || (lajes.length && naLaje(lajes, px, pz))) return;
       (maiores[celula(px, pz)] ??= []).push(px, pz, raio);
       const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz);
       const alto = lasca ? 0.25 + 0.2 * h(5) : 0.6 + 0.4 * h(5);
@@ -197,6 +212,7 @@ export function pedrasDoChunk(
         const h = (s: number): number => hash2(x, z, S_CARTAO + q * 17 + s);
         // A grade tremida: as pedras não se amontoam nem deixam buraco grande.
         const px = x + ((q % VAGAS) - 0.25 + 1.5 * h(1)) / VAGAS, pz = z + (Math.floor(q / VAGAS) - 0.25 + 1.5 * h(2)) / VAGAS;
+        if (lajes.length && naLaje(lajes, px, pz)) continue;
         const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
         // Perto da lâmina a grade de 1 u não basta: vale a água no ponto.
         const naGrade = ler(seco, px, pz), agua = beira && naGrade > -MARGEM_FUNDO - 0.6 && naGrade < 1.2 ? aguaComBordaEm(px, pz, semente) : null;
@@ -231,8 +247,10 @@ export function pedrasDoChunk(
     }
     cortes[t + 1] = tons.length / 3;
   }
-  if (!cartoes.length && !pedras.length) return null;
+  const minhas = lajes.filter((l) => l.x >= x0 && l.x < x1 && l.z >= z0 && l.z < z1);
+  if (!cartoes.length && !pedras.length && !minhas.length) return null;
   return {
+    ...(minhas.length ? { lajes: malhaDasLajes(minhas, x0, z0) } : {}),
     matrizesCartoes: Float32Array.from(cartoes), tonsCartoes: Float32Array.from(tons), cortesCartoes: cortes,
     matrizesPedras: Float32Array.from(pedras), tonsPedras: Float32Array.from(tonsPedras), alturas,
   };
@@ -313,5 +331,6 @@ function trocarEixos(m: number[], qual: number): void {
 
 /** Os buffers que atravessam o Worker sem cópia. */
 export function buffersDasPedras(p: LotePedras): ArrayBuffer[] {
-  return [p.matrizesCartoes, p.tonsCartoes, p.cortesCartoes, p.matrizesPedras, p.tonsPedras, p.alturas].map((a) => a.buffer as ArrayBuffer);
+  const l = p.lajes;
+  return [p.matrizesCartoes, p.tonsCartoes, p.cortesCartoes, p.matrizesPedras, p.tonsPedras, p.alturas, ...(l ? [l.posicoes, l.normais, l.cores, l.indices] : [])].map((a) => a.buffer as ArrayBuffer);
 }

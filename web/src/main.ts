@@ -74,6 +74,7 @@ import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
+import { alturaDaLajeEm, lajeSob } from './sim/mapa/lajes_montanha';
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
@@ -331,7 +332,7 @@ let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
   altura: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
-  solta: (x: number, z: number): number => (mapaJanela ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.altura) : 0),
+  solta: (x: number, z: number): number => (mapaJanela && alturaDaLajeEm(x, z) === -Infinity ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.altura) : 0),
 };
 /** R32: a folha pousa no chão e para na beira da água. */
 const chaoDasFolhas = {
@@ -2232,7 +2233,8 @@ function alturaCorpoEm(l: { x: number; z: number }, profNado = PROF_NADO): numbe
   // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre); PT1: ou o da pedra.
   const ponte = apoioAltoEm(l.x, l.z);
   if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l, profNado));
-  return alturaCorpoSemPonte(l, profNado);
+  // MA4d: em cima da laje da montanha, o topo dela.
+  return Math.max(alturaDaLajeEm(l.x, l.z), alturaCorpoSemPonte(l, profNado));
 }
 
 function alturaCorpoSemPonte(l: { x: number; z: number }, profNado: number): number {
@@ -3095,7 +3097,7 @@ function alturaChaoGuardada(l: { x: number; z: number }): number {
   if (!col) c.m.set(l.x, (col = new Map()));
   let h = col.get(l.z);
   if (h === undefined) {
-    h = alturaChaoEm(l);
+    h = Math.max(alturaChaoEm(l), alturaDaLajeEm(l.x, l.z));
     col.set(l.z, h);
     c.n++;
   }
@@ -4225,7 +4227,8 @@ function alturaDoApoio(dt: number, x: number, z: number): number {
   const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : alturaCorpoEm({ x, z }, profNadoDela());
   // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
   const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
-  const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : 'chao';
+  const laje = lajeSob(x, z);
+  const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
 

@@ -75,6 +75,13 @@ interface Resolvido {
 /** A neve compactada, a mesma da casca (`superficie.json`, `volume.cor_trilha`). */
 const COR_TRILHA = [0.47, 0.54, 0.65] as const;
 
+/** O vento limpa pedaços do topo da laje: ali a rocha aparece no meio da neve. */
+const VARRIDA = 'neveSp.r *= 0.12 + 0.88 * smoothstep(0.36, 0.52, texture2D(tDetalhe, vNeveXZ * 0.11 + vec2(0.27, 0.61)).r);';
+
+/** O molhado na rocha: a umidade do splat escurece, como no cascalho em volta. */
+const MOLHADA = `diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.02, 0.35, neveSp.g);
+      `;
+
 /** Largura do `smoothstep` da neve em R (constante de shader, como o resto). */
 const RAMPA = 0.22;
 
@@ -159,7 +166,9 @@ const FRAGMENTO_CODIGO = `#include <color_fragment>
 export function aplicarNeveNoObjeto(
   mat: THREE.Material,
   chao: Record<string, THREE.IUniform>,
-  cfg?: unknown
+  cfg?: unknown,
+  /** As lajes da montanha: escurecem com a umidade do chão e têm trechos que o vento varre. */
+  laje = false,
 ): Record<string, THREE.IUniform> {
   const c = lerNeveObjetos(cfg);
 
@@ -177,12 +186,12 @@ export function aplicarNeveNoObjeto(
     uNeveTrilha: { value: new THREE.Vector3(...COR_TRILHA) },
   };
 
-  encadearRemendo(mat, 'neve-obj', (shader) => remendar(shader, {
+  encadearRemendo(mat, laje ? 'neve-obj-laje' : 'neve-obj', (shader) => remendar(shader, {
     uniforms,
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
     fragmentoDecl: FRAGMENTO_DECL,
-    fragmento: [['#include <color_fragment>', FRAGMENTO_CODIGO]],
+    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}vec3 neveCor =`).replace('float neveGrao =', `${VARRIDA}\n      float neveGrao =`) : FRAGMENTO_CODIGO]],
   }));
 
   return uniforms;
