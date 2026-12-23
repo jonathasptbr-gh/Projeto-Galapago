@@ -1,0 +1,18 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/caca/r4_chegar_vaivem.test.ts > o traço de ida e volta acaba
+arvore raio 0.2 m: 100 traços; sem fim em 15 s: 0 (ESPERADO 0; um desses andou 0 m e mirou 0 vezes um ponto DENTRO do sólido); com a mira passando para o outro lado do sólido: 0; com o avanço da rota (rotaT) proibido de voltar: 0; com os dois: 0. Traço só de ida: 0
+arvore raio 0.3 m: 100 traços; sem fim em 15 s: 0 (ESPERADO 0; um desses andou 0 m e mirou 0 vezes um ponto DENTRO do sólido); com a mira passando para o outro lado do sólido: 0; com o avanço da rota (rotaT) proibido de voltar: 0; com os dois: 0. Traço só de ida: 0
+arvore raio 0.45 m: 100 traços; sem fim em 15 s: 0 (ESPERADO 0; um desses andou 0 m e mirou 0 vezes um ponto DENTRO do sólido); com a mira passando para o outro lado do sólido: 0; com o avanço da rota (rotaT) proibido de voltar: 0; com os dois: 0. Traço só de ida: 0
+pedra raio 0.4 m: 100 traços; sem fim em 15 s: 0 (ESPERADO 0; um desses andou 0 m e mirou 0 vezes um ponto DENTRO do sólido); com a mira passando para o outro lado do sólido: 0; com o avanço da rota (rotaT) proibido de voltar: 0; com os dois: 0. Traço só de ida: 0
+pedra raio 0.55 m: 100 traços; sem fim em 15 s: 0 (ESPERADO 0; um desses andou 0 m e mirou 0 vezes um ponto DENTRO do sólido); com a mira passando para o outro lado do sólido: 0; com o avanço da rota (rotaT) proibido de voltar: 0; com os dois: 0. Traço só de ida: 0
+
+ ✓ tests/caca/r4_chegar_vaivem.test.ts (1 test) 29057ms
+   ✓ o traço de ida e volta acaba  29056ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  23:50:59
+   Duration  30.09s (transform 559ms, setup 25ms, collect 689ms, tests 29.06s, environment 0ms, prepare 83ms)
+

@@ -1,0 +1,27 @@
+apagada true abrigo null sono 0.224 rota false
+sem dedo, 1 s: {
+  corpo_m: 0,
+  pata_m: 0,
+  quadros_em_deslocamento: 0,
+  foco: [ '169.29', '-75.16' ]
+}
+dedo arrastado e na tela, 1 s: {
+  corpo_m: 0,
+  pata_m: 0,
+  quadros_em_deslocamento: 0,
+  foco: [ '169.29', '-75.16' ]
+}
+mais 1 s: {
+  corpo_m: 0,
+  pata_m: 0,
+  quadros_em_deslocamento: 0,
+  foco: [ '169.29', '-75.16' ]
+} aviso APAGADA
+solto: {
+  corpo_m: 0,
+  pata_m: 0,
+  quadros_em_deslocamento: 0,
+  foco: [ '169.29', '-75.16' ]
+} apagada true rota false
+[]
+saida=0

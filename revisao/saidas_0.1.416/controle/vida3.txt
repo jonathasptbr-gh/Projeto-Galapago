@@ -1,0 +1,43 @@
+NA BEIRA | cheia de água em 2.5 s; 1ª mordida em 2.5 s; "SEDE MATADA" sem comer até 0 s
+0.5s sede 0.64 pasto 0 "BEBENDO" anda false
+1s sede 0.74 pasto 0 "BEBENDO" anda false
+1.5s sede 0.839 pasto 0 "BEBENDO" anda false
+2s sede 0.939 pasto 0 "BEBENDO" anda false
+2.5s sede 1 pasto 1 "PASTANDO" anda false
+3s sede 1 pasto 1 "PASTANDO" anda false
+3.5s sede 1 pasto 2 "PASTANDO" anda false
+4s sede 0.999 pasto 3 "PASTANDO" anda false
+4.5s sede 0.999 pasto 3 "PASTANDO" anda false
+5s sede 0.999 pasto 4 "PASTANDO" anda false
+5.5s sede 0.999 pasto 4 "PASTANDO" anda false
+6s sede 0.999 pasto 5 "PASTANDO" anda false
+6.5s sede 0.998 pasto 6 "PASTANDO" anda false
+7s sede 0.998 pasto 6 "PASTANDO" anda false
+7.5s sede 0.998 pasto 7 "PASTANDO" anda false
+8s sede 0.998 pasto 8 "PASTANDO" anda false
+8.5s sede 0.998 pasto 8 "PASTANDO" anda false
+9s sede 0.997 pasto 9 "PASTANDO" anda false
+9.5s sede 0.997 pasto 9 "PASTANDO" anda false
+10s sede 0.997 pasto 10 "PASTANDO" anda false
+10.5s sede 0.997 pasto 11 "PASTANDO" anda false
+11s sede 0.997 pasto 11 "PASTANDO" anda false
+11.5s sede 0.996 pasto 12 "PASTANDO" anda false
+12s sede 0.996 pasto 13 "PASTANDO" anda false
+12.5s sede 0.996 pasto 13 "PASTANDO" anda false
+13s sede 0.996 pasto 14 "PASTANDO" anda false
+13.5s sede 0.996 pasto 14 "PASTANDO" anda false
+14s sede 0.995 pasto 15 "PASTANDO" anda false
+14.5s sede 0.995 pasto 16 "PASTANDO" anda false
+15s sede 0.995 pasto 16 "PASTANDO" anda false
+15.5s sede 0.995 pasto 17 "PASTANDO" anda false
+16s sede 0.995 pasto 18 "PASTANDO" anda false
+16.5s sede 0.994 pasto 18 "PASTANDO" anda false
+17s sede 0.994 pasto 19 "PASTANDO" anda false
+17.5s sede 0.994 pasto 19 "PASTANDO" anda false
+18s sede 0.994 pasto 20 "PASTANDO" anda false
+18.5s sede 0.994 pasto 21 "PASTANDO" anda false
+19s sede 0.994 pasto 21 "PASTANDO" anda false
+19.5s sede 0.993 pasto 22 "PASTANDO" anda false
+20s sede 0.993 pasto 23 "PASTANDO" anda false
+[]
+saida=0

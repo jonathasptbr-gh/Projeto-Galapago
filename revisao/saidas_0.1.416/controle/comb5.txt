@@ -1,0 +1,13 @@
+traço 0.7505063537747848 marca do toque reativo:1
+{
+ "quadrosComMarcaSemBicho": 1,
+ "emRota": 0,
+ "perseguindoNinguem": 1,
+ "metrosPerseguindoNinguem": 0.040104166666668085,
+ "out": [
+  "0.00s vivo=true rota:nova mira_final:reativo:1",
+  "5.80s vivo=true rota:fim",
+  "6.85s vivo=false mira_final:perde"
+ ]
+}
+saida=0

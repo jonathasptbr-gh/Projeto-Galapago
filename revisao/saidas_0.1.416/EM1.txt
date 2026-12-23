@@ -1,0 +1,46 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/topo/web
+
+stdout | tests/revisao_encontro_mundo_junco.test.ts > semente 42
+[33m42[39m {"fugas":40,"semJunco":24,"peAlagado":862,"pesNoFundo":862}
+
+stdout | tests/revisao_encontro_mundo_junco.test.ts > semente 7
+[33m7[39m {"fugas":100,"semJunco":56,"peAlagado":1896,"pesNoFundo":1896}
+
+stdout | tests/revisao_encontro_mundo_junco.test.ts > semente 1234
+[33m1234[39m {"fugas":100,"semJunco":56,"peAlagado":1896,"pesNoFundo":1896}
+
+stdout | tests/revisao_encontro_mundo_junco.test.ts > semente 5
+[33m5[39m {"fugas":200,"semJunco":109,"peAlagado":2984,"pesNoFundo":2992}
+
+stdout | tests/revisao_encontro_mundo_junco.test.ts > semente 9001
+[33m9001[39m {"fugas":256,"semJunco":136,"peAlagado":3974,"pesNoFundo":3987}
+
+ ❯ tests/revisao_encontro_mundo_junco.test.ts (5 tests | 1 failed) 13518ms
+   ✓ semente 42  4081ms
+   ✓ semente 7  3324ms
+   × semente 1234 368ms
+     → expected any number of assertion, but got none
+   ✓ semente 5  3380ms
+   ✓ semente 9001  2364ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_encontro_mundo_junco.test.ts > semente 1234
+Error: expected any number of assertion, but got none
+ ❯ tests/revisao_encontro_mundo_junco.test.ts:17:31
+     15| const ctx: any = { estacao: 0, noite: false, dias: 0, come: () => fals…
+     16| const total = { fugas: 0, semJunco: 0, peAlagado: 0, pesNoFundo: 0 };
+     17| it.each([42, 7, 1234, 5, 9001])('semente %i', (s) => {
+       |                               ^
+     18|   const [ox, oz] = origemDoSelo(s);
+     19|   const pes = pesDeJunco(cartoesDaBeira(juncosDaBeiraDoRelevo(ox + 20,…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  01:24:41
+   Duration  18.99s (transform 3.66s, setup 84ms, collect 4.92s, tests 13.52s, environment 0ms, prepare 138ms)
+

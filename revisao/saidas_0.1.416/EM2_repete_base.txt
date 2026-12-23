@@ -1,0 +1,4 @@
+base {"trocaMs":581,"quadrosFora":17,"peixe":4,"sapo":3,"pontosDeAgua":77} 0
+base {"trocaMs":687,"quadrosFora":17,"peixe":2,"sapo":2,"pontosDeAgua":77} 0
+base {"trocaMs":687,"quadrosFora":22,"peixe":0,"sapo":2,"pontosDeAgua":77} 0
+base {"trocaMs":602,"quadrosFora":20,"peixe":0,"sapo":2,"pontosDeAgua":77} 0

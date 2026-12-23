@@ -1,0 +1,12 @@
+lugares 58
+{"k":0,"cmd":"impacto a 4 m","celulas":23,"entrouNoFogoAos":null,"andouAte":15.9,"vida":[1,1]}
+{"k":1,"cmd":"impacto a 4 m","celulas":19,"entrouNoFogoAos":null,"andouAte":2.8,"vida":[1,1]}
+{"k":2,"cmd":"impacto a 4 m","celulas":18,"entrouNoFogoAos":12,"andouAte":4.6,"vida":[1,0.9]}
+{"k":3,"cmd":"impacto a 4 m","celulas":16,"entrouNoFogoAos":12,"andouAte":2.8,"vida":[0.901,0.808]}
+{"k":4,"cmd":"impacto a 4 m","celulas":12,"entrouNoFogoAos":null,"andouAte":3.1,"vida":[0.809,0.844]}
+{"k":5,"cmd":"impacto a 4 m","celulas":0,"entrouNoFogoAos":null,"andouAte":2.1,"vida":[0.845,0.881]}
+{"k":6,"cmd":"impacto a 4 m","celulas":24,"entrouNoFogoAos":null,"andouAte":5.9,"vida":[0.882,0.928]}
+{"k":7,"cmd":"impacto a 4 m","celulas":25,"entrouNoFogoAos":null,"andouAte":5.1,"vida":[0.929,0.974]}
+entrou sozinha no fogo em 2 de 7 (ESPERADO 0)
+[]
+saida=0

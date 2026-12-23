@@ -1,0 +1,25 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/base/web
+
+stdout | tests/revisao_controle_bote.test.ts > bote × tronco
+BOTE parada porte 0.5: 200 botes; centro dentro do tronco no voo 200, no pouso 26; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE parada porte 1: 200 botes; centro dentro do tronco no voo 200, no pouso 0; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE rota porte 0.5: 200 botes; centro dentro do tronco no voo 200, no pouso 24; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE rota porte 1: 200 botes; centro dentro do tronco no voo 200, no pouso 0; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE correndo porte 0.5: 200 botes; centro dentro do tronco no voo 200, no pouso 0; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE correndo porte 1: 200 botes; centro dentro do tronco no voo 200, no pouso 0; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE marcado porte 0.5: 200 botes; centro dentro do tronco no voo 200, no pouso 9; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE marcado porte 1: 200 botes; centro dentro do tronco no voo 200, no pouso 0; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE encostada porte 0.5: 200 botes; centro dentro do tronco no voo 200, no pouso 0; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE encostada porte 1: 200 botes; centro dentro do tronco no voo 200, no pouso 0; saiu do outro lado 200; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE encostada de costas porte 0.5: 200 botes; centro dentro do tronco no voo 0, no pouso 0; saiu do outro lado 0; não saiu do lugar 0; de costas curto (<1 m) 0
+BOTE encostada de costas porte 1: 200 botes; centro dentro do tronco no voo 0, no pouso 0; saiu do outro lado 0; não saiu do lugar 0; de costas curto (<1 m) 0
+
+ ✓ tests/revisao_controle_bote.test.ts (1 test) 2073ms
+   ✓ bote × tronco  2072ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  23:55:19
+   Duration  2.94s (transform 486ms, setup 29ms, collect 536ms, tests 2.07s, environment 0ms, prepare 80ms)
+

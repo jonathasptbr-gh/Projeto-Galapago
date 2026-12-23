@@ -1,0 +1,5 @@
+antes {"copa":[2.09,4.89],"tronco":[-0.02,4.89],"resta":1,"estado":"viva"}
+ardendo {"copa":[2.53,4.44],"tronco":[-0.02,4.89],"resta":0.68,"estado":"queimando"}
+ardendo {"copa":[2.98,4],"tronco":[-0.02,4.89],"resta":0.36,"estado":"queimando"}
+ardendo {"copa":[3.31,3.66],"tronco":[-0.02,4.89],"resta":0.12,"estado":"queimando"}
+[]

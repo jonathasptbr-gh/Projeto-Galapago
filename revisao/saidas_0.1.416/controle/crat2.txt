@@ -1,0 +1,9 @@
+início { selos: 0, fome: 1, aviso: '0 edições' }
+segurar 1: selos 0 -> 1; fome 1 -> 0.96 (-0.0400); 1 edição · cratera · 2 chunks · 0 ms
+segurar 2: selos 1 -> 2; fome 0.96 -> 0.919 (-0.0410); 2 edições · cratera · 2 chunks · 0 ms
+segurar 3: selos 2 -> 2; fome 0.919 -> 0.919 (0.0000); 2 edições · recusado: o chão já foi mexido demais aqui
+segurar 4: selos 2 -> 2; fome 0.918 -> 0.918 (0.0000); 2 edições · recusado: o chão já foi mexido demais aqui
+segurar 5: selos 2 -> 2; fome 0.918 -> 0.917 (-0.0010); 2 edições · recusado: o chão já foi mexido demais aqui
+controle 0,7 s parado: -0.0010
+[]
+saida=0

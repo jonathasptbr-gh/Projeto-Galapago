@@ -1,0 +1,9 @@
+FRUTOS: TODOS MADUROS (TESTE)
+PARADA  aviso="" toque na tela em 126,237, a 0.49 m da linha de troca; janela trocou não; marcou: comida:166.99,-107.58 (289 ms); 1 s depois a marca é "comida:166.99,-107.58" (comida em 166.99,-107.58; anel desenhado em 166.99,-107.58)
+ANDANDO aviso="" toque na tela em 129,660, a 0.41 m da linha de troca; janela trocou 187 ms depois do toque; marcou: não; 1 s depois a marca é "" (comida em 166.99,-107.58; anel desenhado em undefined)
+PARADA  aviso="" toque na tela em 100,386, a 0.48 m da linha de troca; janela trocou não; marcou: comida:182.24,-119.67 (289 ms); 1 s depois a marca é "comida:182.24,-119.67" (comida em 182.24,-119.67; anel desenhado em 182.24,-119.67)
+ANDANDO aviso="" toque na tela em 102,386, a 0.39 m da linha de troca; janela trocou 153 ms depois do toque; marcou: comida:182.24,-119.67 (289 ms); 1 s depois a marca é "comida:182.24,-119.67" (comida em 182.24,-119.67; anel desenhado em 182.24,-119.67)
+PARADA  aviso="" toque na tela em 82,212, a 0.47 m da linha de troca; janela trocou não; marcou: não; 1 s depois a marca é "" (comida em 197.39,-139.11; anel desenhado em undefined)
+ANDANDO aviso="" toque na tela em 84,211, a 0.37 m da linha de troca; janela trocou 85 ms depois do toque; marcou: não; 1 s depois a marca é "" (comida em 197.39,-139.11; anel desenhado em undefined)
+[]
+## rc=0 53s :: comida_troca.mjs

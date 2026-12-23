@@ -1,0 +1,38 @@
+caso 1 FOME 20 %: sede a 30 % em 2 s, vida 0.998
+    0.5s 0.0m sede 0.1 fome 0.199 "BEBENDO"
+    1s 0.0m sede 0.2 fome 0.199 "BEBENDO"
+    1.5s 0.0m sede 0.299 fome 0.199 "BEBENDO"
+    2s 0.0m sede 0.399 fome 0.199 "BEBENDO"
+caso 1 controle fome cheia: sede a 30 % em 2 s, vida 1
+caso 2 FOME 20 %: sede a 30 % em 2 s, vida 1
+    0.5s 0.0m sede 0.1 fome 0.2 "BEBENDO"
+    1s 0.0m sede 0.2 fome 0.2 "BEBENDO"
+    1.5s 0.0m sede 0.299 fome 0.199 "BEBENDO"
+    2s 0.0m sede 0.399 fome 0.199 "BEBENDO"
+caso 2 controle fome cheia: sede a 30 % em 2 s, vida 1
+caso 3 FOME 20 %: sede a 30 % em 2 s, vida 1
+    0.5s 0.0m sede 0.1 fome 0.2 "BEBENDO"
+    1s 0.0m sede 0.2 fome 0.2 "BEBENDO"
+    1.5s 0.0m sede 0.299 fome 0.199 "BEBENDO"
+    2s 0.0m sede 0.399 fome 0.199 "BEBENDO"
+caso 3 controle fome cheia: sede a 30 % em 2 s, vida 1
+caso 4 FOME 20 %: sede a 30 % em 2 s, vida 1
+    0.5s 0.0m sede 0.1 fome 0.2 "BEBENDO"
+    1s 0.0m sede 0.2 fome 0.2 "BEBENDO"
+    1.5s 0.0m sede 0.299 fome 0.199 "BEBENDO"
+    2s 0.0m sede 0.399 fome 0.199 "BEBENDO"
+caso 4 controle fome cheia: sede a 30 % em 2 s, vida 1
+caso 5 FOME 20 %: sede a 30 % em 2 s, vida 1
+    0.5s 0.0m sede 0.1 fome 0.2 "BEBENDO"
+    1s 0.0m sede 0.2 fome 0.2 "BEBENDO"
+    1.5s 0.0m sede 0.299 fome 0.199 "BEBENDO"
+    2s 0.0m sede 0.399 fome 0.199 "BEBENDO"
+caso 5 controle fome cheia: sede a 30 % em 2 s, vida 1
+caso 6 FOME 20 %: sede a 30 % em 2 s, vida 1
+    0.5s 0.0m sede 0.1 fome 0.2 "BEBENDO"
+    1s 0.0m sede 0.2 fome 0.2 "BEBENDO"
+    1.5s 0.0m sede 0.299 fome 0.199 "BEBENDO"
+    2s 0.0m sede 0.399 fome 0.199 "BEBENDO"
+caso 6 controle fome cheia: sede a 30 % em 2 s, vida 1
+largou a água sem beber em 0 de 6
+saida=0

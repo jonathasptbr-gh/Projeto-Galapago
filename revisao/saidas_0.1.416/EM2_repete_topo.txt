@@ -1,0 +1,4 @@
+topo {"trocaMs":813,"quadrosFora":19,"peixe":8,"sapo":4,"pontosDeAgua":77} 0
+topo {"trocaMs":826,"quadrosFora":19,"peixe":13,"sapo":4,"pontosDeAgua":77} 0
+topo {"trocaMs":859,"quadrosFora":19,"peixe":8,"sapo":4,"pontosDeAgua":77} 0
+topo {"trocaMs":695,"quadrosFora":22,"peixe":0,"sapo":2,"pontosDeAgua":77} 0

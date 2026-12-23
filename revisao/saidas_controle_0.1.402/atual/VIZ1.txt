@@ -1,0 +1,11 @@
+D2 desenhando 1 s: tempo do mundo 0.35 x; ela andou 0.97
+D2 dedo parado: tempo 1.00 x; ela 3.33
+D2 dedo parado tremendo ±0.6 px por 2 s: tempo 1.00 x rota false
+D2 dedo parado tremendo ±1.2 px por 2 s: tempo 0.36 x rota false
+D2 dedo parado tremendo ±2 px por 2 s: tempo 0.35 x rota false
+D2 traço parado, 2º dedo girando: tempo 0.98 yaw 1 -> 43
+D1 barra 200 px: antes 35.1 fim 105.1 +1,5 s 105.1 ; depois de um toque solto 105.1 rota true 112,-128
+D1 traço novo depois: yaw 128.4 (a automática volta)
+D1 pinça na rota: rota true true true yaw 121.5 121.5 121.5
+erros []
+## rc=0 46s :: ../../../revisao/revisao/controle/vizinhos_gesto.mjs

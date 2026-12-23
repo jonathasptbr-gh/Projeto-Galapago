@@ -1,0 +1,7 @@
+sem dedo | apagou aos 4.3 s EXAUSTA: PROCURA ABRIGO abrigo [ '170.8', '-74.6' ] a 3.0 m
+   distância da copa a cada 1 s: 2.0 0.8 | deitou aos 1 s a 0.8 m | andou 2.2 m
+   sono em 10 s dormindo: + 0.124 []
+com traço | apagou aos 4.3 s EXAUSTA: PROCURA ABRIGO abrigo [ '170.8', '-74.6' ] a 3.0 m
+   distância da copa a cada 1 s: 1.2 | deitou aos 0.5 s a 0.7 m | andou 2.3 m
+   sono em 10 s dormindo: + 0.126 []
+saida=0

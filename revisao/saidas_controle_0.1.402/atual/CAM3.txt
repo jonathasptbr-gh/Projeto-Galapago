@@ -1,0 +1,90 @@
+dois dedos na barra, cada um andou 4 px; esperado ~1,4 graus; yaw por passo 0 [ 0.35, 0.7, 1.05, 1.4 ]
+um saiu, o outro arrastou -40 px (esperado -14 graus): 1.4 1.4
+{
+  in: [ 360, 740 ],
+  rect: [ 360, 740 ],
+  asp: 0.486,
+  buf: [ 720, 1480 ],
+  alvo: [ 720, 1480 ],
+  caixa: {
+    meiaX: 35.0625,
+    meiaY: 40.96875,
+    mapaX: 4224,
+    mapaY: 3648,
+    aspecto: 0.4864864864864865
+  },
+  map: [ 4224, 3648 ],
+  tex: 31,
+  geo: 1348
+}
+{
+  in: [ 740, 360 ],
+  rect: [ 740, 360 ],
+  asp: 2.056,
+  buf: [ 1480, 720 ],
+  alvo: [ 1480, 720 ],
+  caixa: {
+    meiaX: 38.25,
+    meiaY: 43.125,
+    mapaX: 4608,
+    mapaY: 3840,
+    aspecto: 2.0555555555555554
+  },
+  map: [ 4608, 3840 ],
+  tex: 31,
+  geo: 1391
+}
+{
+  in: [ 360, 740 ],
+  rect: [ 360, 740 ],
+  asp: 0.486,
+  buf: [ 720, 1480 ],
+  alvo: [ 720, 1480 ],
+  caixa: {
+    meiaX: 35.0625,
+    meiaY: 40.96875,
+    mapaX: 4224,
+    mapaY: 3648,
+    aspecto: 0.4864864864864865
+  },
+  map: [ 4224, 3648 ],
+  tex: 31,
+  geo: 1391
+}
+{
+  in: [ 360, 740 ],
+  rect: [ 360, 740 ],
+  asp: 0.486,
+  buf: [ 720, 1480 ],
+  alvo: [ 720, 1480 ],
+  caixa: {
+    meiaX: 35.0625,
+    meiaY: 40.96875,
+    mapaX: 4224,
+    mapaY: 3648,
+    aspecto: 0.4864864864864865
+  },
+  map: [ 4224, 3648 ],
+  tex: 31,
+  geo: 1426
+}
+{
+  in: [ 360, 740 ],
+  rect: [ 360, 740 ],
+  asp: 0.486,
+  buf: [ 720, 1480 ],
+  alvo: [ 720, 1480 ],
+  caixa: {
+    meiaX: 35.0625,
+    meiaY: 40.96875,
+    mapaX: 4224,
+    mapaY: 3648,
+    aspecto: 0.4864864864864865
+  },
+  map: [ 4224, 3648 ],
+  tex: 31,
+  geo: 1426
+}
+giro manual de 260 px = 91 graus durante a rota: 73.43 -> 164.43 com o dedo parado na barra, a cada 0,5 s: [ 164.43, 164.43, 164.43, 164.43, 164.43, 164.43 ] rota true
+[]
+## rc=0 24s :: barra.mjs

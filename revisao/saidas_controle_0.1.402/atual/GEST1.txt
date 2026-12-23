@@ -1,0 +1,20 @@
+lado  24 eventos a 60 fps = 600 px/s, passo 10 px: traço 10.5 m, rota=true, pontos perdidos 0
+lado  6 eventos a 60 fps = 2400 px/s, passo 40 px: traço 10.5 m, rota=true, pontos perdidos 0
+lado  4 eventos a 60 fps = 3600 px/s, passo 60 px: traço 10.5 m, rota=true, pontos perdidos 0
+lado  4 eventos a 30 fps = 1800 px/s, passo 60 px: traço 10.5 m, rota=true, pontos perdidos 0
+lado  3 eventos a 30 fps = 2400 px/s, passo 80 px: traço 10.5 m, rota=true, pontos perdidos 0
+lado  2 eventos a 30 fps = 3600 px/s, passo 120 px: traço 10.5 m, rota=true, pontos perdidos 0
+baixo 24 eventos a 60 fps = 600 px/s, passo 10 px: traço 13.5 m, rota=true, pontos perdidos 0
+baixo 6 eventos a 60 fps = 2400 px/s, passo 40 px: traço 13.5 m, rota=true, pontos perdidos 0
+baixo 4 eventos a 60 fps = 3600 px/s, passo 60 px: traço 13.5 m, rota=true, pontos perdidos 0
+baixo 4 eventos a 30 fps = 1800 px/s, passo 60 px: traço 13.5 m, rota=true, pontos perdidos 0
+baixo 3 eventos a 30 fps = 2400 px/s, passo 80 px: traço 13.5 m, rota=true, pontos perdidos 0
+baixo 2 eventos a 30 fps = 3600 px/s, passo 120 px: traço 13.5 m, rota=true, pontos perdidos 0
+cima  24 eventos a 60 fps = 600 px/s, passo 10 px: traço 6.8 m, rota=true, pontos perdidos 0
+cima  6 eventos a 60 fps = 2400 px/s, passo 40 px: traço 6.8 m, rota=true, pontos perdidos 0
+cima  4 eventos a 60 fps = 3600 px/s, passo 60 px: traço 6.8 m, rota=true, pontos perdidos 0
+cima  4 eventos a 30 fps = 1800 px/s, passo 60 px: traço 6.8 m, rota=true, pontos perdidos 0
+cima  3 eventos a 30 fps = 2400 px/s, passo 80 px: traço 6.8 m, rota=true, pontos perdidos 0
+cima  2 eventos a 30 fps = 3600 px/s, passo 120 px: traço 6.8 m, rota=true, pontos perdidos 0
+[]
+## rc=0 36s :: traco_rapido.mjs

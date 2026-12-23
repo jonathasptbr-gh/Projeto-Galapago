@@ -1,0 +1,17 @@
+ correndo: true
+ SOLTO t=0.5s ela 3.9 m/s sprint=true | carnívoro {"estado":"rodear","motivo":"territorio","x":164.1,"z":-72.6,"lugar":[163.6,-72.3],"fome":0.38,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 1.1 dist 8.8 vida 1
+ SOLTO t=1s ela 3.6 m/s sprint=true | carnívoro {"estado":"rodear","motivo":"territorio","x":164.4,"z":-73.9,"lugar":[163.6,-72.3],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 2.7 dist 9.2 vida 1
+ SOLTO t=1.5s ela 4.1 m/s sprint=true | carnívoro {"estado":"vigiar","motivo":"territorio","x":164.5,"z":-74.6,"lugar":[163.6,-72.3],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 1.4 dist 10.3 vida 1
+ SOLTO t=2s ela 4.1 m/s sprint=true | carnívoro {"estado":"vigiar","motivo":"territorio","x":164.5,"z":-74.6,"lugar":[163.6,-72.3],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 0.0 dist 12.4 vida 1
+ SOLTO t=2.5s ela 4.1 m/s sprint=true | carnívoro {"estado":"vigiar","motivo":"territorio","x":164.5,"z":-74.6,"lugar":[163.6,-72.3],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 0.0 dist 14.2 vida 1
+ SOLTO t=3s ela 4.1 m/s sprint=true | carnívoro {"estado":"vigiar","motivo":"territorio","x":164.5,"z":-74.6,"lugar":[163.6,-72.3],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 0.0 dist 16.3 vida 1
+[]
+ correndo: true
+ NA TELA t=0.5s ela 3.1 m/s sprint=true | carnívoro {"estado":"rodear","motivo":"territorio","x":164,"z":-72.3,"lugar":[163.6,-72.2],"fome":0.38,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimidar vel 0.6 dist 8.7 vida 1
+ NA TELA t=1s ela 3.5 m/s sprint=true | carnívoro {"estado":"rodear","motivo":"territorio","x":164.3,"z":-73.6,"lugar":[163.6,-72.2],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 2.7 dist 9.1 vida 1
+ NA TELA t=1.5s ela 4.0 m/s sprint=true | carnívoro {"estado":"vigiar","motivo":"territorio","x":164.5,"z":-74.5,"lugar":[163.6,-72.2],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 1.8 dist 10.0 vida 1
+ NA TELA t=2s ela 4.0 m/s sprint=true | carnívoro {"estado":"vigiar","motivo":"territorio","x":164.5,"z":-74.5,"lugar":[163.6,-72.2],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 0.0 dist 12.0 vida 1
+ NA TELA t=2.5s ela 4.0 m/s sprint=true | carnívoro {"estado":"vigiar","motivo":"territorio","x":164.5,"z":-74.5,"lugar":[163.6,-72.2],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 0.0 dist 13.9 vida 1
+ NA TELA t=3s ela 4.0 m/s sprint=true | carnívoro {"estado":"vigiar","motivo":"territorio","x":164.5,"z":-74.5,"lugar":[163.6,-72.2],"fome":0.39,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimid vel 0.0 dist 15.9 vida 1
+[]
+## rc=0 65s :: lento_caca.mjs

@@ -1,0 +1,4 @@
+campo aberto {"d":17.593384858109314,"x":31.5,"z":151.5,"origemX":-16,"origemZ":96}
+passeios (s): [[3.1,11.4],[13.8,17.4],[18.7,20.6]]
+semente 11 sono 0.0066 {"ini":{"t":7.2,"autonomia":"vagar","aviso":"APAGOU DE SONO"},"moveu":0,"segundosApagada":128.7,"segundosWalk":0,"voltasDoClipe":38,"aviso":"DORMINDO","apagada":false}
+semente 11 sono 0.0141 {"ini":{"t":15.5,"autonomia":"vagar","aviso":"APAGOU DE SONO"},"moveu":0,"segundosApagada":128.7,"segundosWalk":0,"voltasDoClipe":38,"aviso":"DORMINDO","apagada":false}

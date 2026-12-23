@@ -1,0 +1,3 @@
+altura 6 rota de 30 u: {"cmd":"ok: rota de 960 px","rotaU":30,"quadros":360,"fora":0,"foraSegSeguidos":0,"menorY":-0.71,"maiorX":0.09,"serie":[-0.42,-0.57,-0.68,-0.71,-0.71,-0.71,-0.71,-0.71,-0.71,-0.71,-0.71,-0.71]}
+[]
+saida=0

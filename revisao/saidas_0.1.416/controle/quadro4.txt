@@ -1,0 +1,12 @@
+engasgo 0 ms: toque real 398 ms, medido pelo jogo 210 ms → aviso "" crateras 1 (antes |0)
+engasgo 0 ms: toque real 144 ms, medido pelo jogo 145 ms → aviso "SEM SONO" crateras 1 (antes |1)
+engasgo 0 ms: toque real 139 ms, medido pelo jogo 100 ms → aviso "SEM SONO" crateras 1 (antes SEM SONO|1)
+engasgo 350 ms: toque real 150 ms, medido pelo jogo 465 ms → aviso "SEM SONO" crateras 1 (antes SEM SONO|1)
+engasgo 350 ms: toque real 131 ms, medido pelo jogo 469 ms → aviso "SEM SONO" crateras 1 (antes |1)
+engasgo 350 ms: toque real 129 ms, medido pelo jogo 459 ms → aviso "SEM SONO" crateras 1 (antes |1)
+engasgo 600 ms: toque real 160 ms, medido pelo jogo 695 ms → aviso "SEM SONO" crateras 1 (antes |1)
+engasgo 600 ms: toque real 163 ms, medido pelo jogo 716 ms → aviso "SEM SONO" crateras 1 (antes |1)
+engasgo 600 ms: toque real 155 ms, medido pelo jogo 99 ms → aviso "SEM SONO" crateras 1 (antes |1)
+ESPERADO: aviso (DEITOU/ACORDOU/SEM SONO) nos nove. "-" = toque perdido.
+[]
+saida=0

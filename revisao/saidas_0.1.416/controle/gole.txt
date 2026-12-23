@@ -1,0 +1,14 @@
+som: {"ligado":true,"volume":0.7,"destravado":true,"contexto":"running","decodificados":15,"bytes":331946,"camadas":0,"golpes":0,"ultimoPasso":null,"passos":0,"rocares":0,"testando":null,"custoMs":0,"quadros":12,"custoMsQuadro":0}
+galapago-sobrevivencia galapago-semente-ultima galapago-save-dono galapago-som-ligado galapago-vida-v1
+margem {
+  x: 162.30407922675627,
+  z: -73.49959880713021,
+  aqui: { x: 167.5, z: -76.5 },
+  px: 1776
+} { x: 112, y: -128 }
+acordada na beira: aviso BEBENDO | goles em 1 s: 2
+depois do toque: aviso DORMINDO
+aviso DORMINDO | relatório aberto: false
+ESPERADO: 0 goles em 6 s dormindo | OBTIDO: 0
+ok []
+saida=0

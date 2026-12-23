@@ -1,0 +1,8 @@
+toque e espera | fome 1 -> 0.998 | tiros disparados 0 | cargas 0 | cratera:pedido
+nada (só o tempo) | fome 1 -> 0.998 | tiros disparados 0 | cargas 0 | 
+toque e traço 350 ms depois | fome 1 -> 0.998 | tiros disparados 0 | cargas 1 | carga:on rota:nova
+toque e traço 500 ms depois | fome 1 -> 0.998 | tiros disparados 0 | cargas 1 | rota:fim carga:on rota:nova
+toque e traço 650 ms depois | fome 1 -> 0.997 | tiros disparados 0 | cargas 1 | rota:fim carga:on rota:nova
+toque e segurar | fome 1 -> 0.999 | tiros disparados 0 | cargas 1 | rota:fim carga:on
+toque e espera (2) | fome 1 -> 0.969 | tiros disparados 1 | cargas 1 | carga:on tiro:disparo acerto:reativo:1
+saida=0

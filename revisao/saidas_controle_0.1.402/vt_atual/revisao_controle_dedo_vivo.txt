@@ -1,0 +1,60 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/revisao_controle_dedo_vivo.test.ts > 1: dedo devagar, ela alcança o dedo
+DEDO 0.4 m/s: quadros parada 10.7 %; rotas novas por traço 5.5; inversões 0.25; trancos (queda >40% da velocidade num quadro) 4.7; pior distância do fim 0.46 m
+DEDO 0.8 m/s: quadros parada 1.3 %; rotas novas por traço 8.8; inversões 0.00; trancos (queda >40% da velocidade num quadro) 8.7; pior distância do fim 0.41 m
+DEDO 1.2 m/s: quadros parada 0.0 %; rotas novas por traço 1.0; inversões 0.00; trancos (queda >40% da velocidade num quadro) 0.0; pior distância do fim 0.48 m
+DEDO 2 m/s: quadros parada 0.0 %; rotas novas por traço 1.0; inversões 0.00; trancos (queda >40% da velocidade num quadro) 0.0; pior distância do fim 0.47 m
+DEDO 4 m/s: quadros parada 0.0 %; rotas novas por traço 1.0; inversões 0.00; trancos (queda >40% da velocidade num quadro) 0.0; pior distância do fim 0.49 m
+
+stdout | tests/revisao_controle_dedo_vivo.test.ts > 2: bicho no caminho do dedo devagar: batidas por traço
+BATIDAS com o dedo a 0.4 m/s: 2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2
+BATIDAS com o dedo a 0.8 m/s: 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+BATIDAS com o dedo a 1.2 m/s: 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+BATIDAS com o dedo a 2 m/s: 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+BATIDAS com o dedo a 4 m/s: 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+
+stdout | tests/revisao_controle_dedo_vivo.test.ts > 3: sólidos em volta, dedo vivo, vários ritmos: rota sem fim em 20 s depois do dedo parar
+SÓLIDOS 10, dedo 1.5 m/s: 150 traços; sem fim 0 (); acabou a mais de 2 m do fim 0
+SÓLIDOS 10, dedo 6 m/s: 150 traços; sem fim 0 (); acabou a mais de 2 m do fim 0
+SÓLIDOS 25, dedo 1.5 m/s: 150 traços; sem fim 0 (); acabou a mais de 2 m do fim 0
+SÓLIDOS 25, dedo 6 m/s: 150 traços; sem fim 0 (); acabou a mais de 2 m do fim 0
+
+ ❯ tests/revisao_controle_dedo_vivo.test.ts (3 tests | 3 failed) 144860ms
+   × 1: dedo devagar, ela alcança o dedo 4788ms
+     → expected any number of assertion, but got none
+   × 2: bicho no caminho do dedo devagar: batidas por traço 2790ms
+     → expected any number of assertion, but got none
+   × 3: sólidos em volta, dedo vivo, vários ritmos: rota sem fim em 20 s depois do dedo parar 137280ms
+     → expected any number of assertion, but got none
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_controle_dedo_vivo.test.ts > 1: dedo devagar, ela alcança o dedo
+Error: expected any number of assertion, but got none
+ ❯ tests/revisao_controle_dedo_vivo.test.ts:33:1
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/revisao_controle_dedo_vivo.test.ts > 2: bicho no caminho do dedo devagar: batidas por traço
+Error: expected any number of assertion, but got none
+ ❯ tests/revisao_controle_dedo_vivo.test.ts:37:1
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/revisao_controle_dedo_vivo.test.ts > 3: sólidos em volta, dedo vivo, vários ritmos: rota sem fim em 20 s depois do dedo parar
+Error: expected any number of assertion, but got none
+ ❯ tests/revisao_controle_dedo_vivo.test.ts:40:1
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  23:55:50
+   Duration  145.88s (transform 540ms, setup 18ms, collect 688ms, tests 144.86s, environment 0ms, prepare 85ms)
+

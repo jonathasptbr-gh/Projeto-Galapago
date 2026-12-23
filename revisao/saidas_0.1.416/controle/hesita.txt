@@ -1,0 +1,2 @@
+dedo solto ao fim do traço { parada_s: 0.7, clipes: { Idle: 42 } } []
+saida=0

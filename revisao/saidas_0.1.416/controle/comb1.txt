@@ -1,0 +1,6 @@
+ANTES do rosnado | vida 1 -> 0.91 | estado ronda -> guardar | golpe:ataque acerto:reativo:1 golpe_final:reativo:1
+  eventos do toque: golpe:fim marca:reativo:1 carga:on rosnado:reativo:1 tiro:disparo
+DEPOIS do rosnado | vida 1 -> 0.82 | estado guardar -> guardar | mira_final:reativo:1 golpe:ataque acerto:reativo:1 golpe_final:reativo:1
+  eventos do toque: golpe:fim marca:
+sem golpe final true {"estado":"rodear","motivo":"territorio","x":-45.1,"z":-135,"lugar":[-43,-134.3],"fome":0.46,"folego":1,"vida":1,"cria":false,"ataque":null,"comida":null,"chanceIntimidar":0}
+saida=0

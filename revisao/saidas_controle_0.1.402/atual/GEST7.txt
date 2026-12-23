@@ -1,0 +1,8 @@
+{ x: 167.5, z: -76.5, rota: false, vida: 0.1, morte: false }
+andando { x: 168.44, z: -76.38, rota: true, vida: 0.1, morte: false }
+ferida de novo { x: 168.52, z: -76.4, rota: true, vida: 0.02, morte: false }
+morreu 20 { x: 170.69, z: -74.78, rota: false, vida: 0, morte: true }
+1,2 s depois { x: 170.69, z: -74.78, rota: false, vida: 0, morte: true }
+traço novo sobre a tela da morte { x: 170.69, z: -74.78, rota: false, vida: 0, morte: true }
+[]
+## rc=0 15s :: morte.mjs

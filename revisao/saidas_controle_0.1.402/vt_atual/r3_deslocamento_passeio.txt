@@ -1,0 +1,18 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/caca/r3_deslocamento_passeio.test.ts > passeando, ela vira no ritmo do traço (até 12 graus por passo)
+ESPERADO 0 viradas acima de 12.5 graus num passo; OBTIDO 0 em 10 min, a maior de 12 graus
+
+stdout | tests/caca/r3_deslocamento_passeio.test.ts > passeando, a neve funda e a fase freiam como na marcha
+bola de pelo: passeio 0.84 m/s (ESPERADO 0.84); caminhada pedida 0.61 (adulta, chão seco 0.88)
+bola de pelo com sede zerada: passeio 0.51 m/s (ESPERADO 0.51); caminhada pedida 0.37 (adulta, chão seco 0.88)
+chão a 0,5: passeio 0.60 m/s (ESPERADO 0.60); caminhada pedida 0.44 (adulta, chão seco 0.88)
+
+ ✓ tests/caca/r3_deslocamento_passeio.test.ts (2 tests) 197ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  23:54:07
+   Duration  1.03s (transform 442ms, setup 24ms, collect 532ms, tests 197ms, environment 0ms, prepare 78ms)
+

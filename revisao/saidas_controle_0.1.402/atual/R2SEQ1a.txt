@@ -1,0 +1,9 @@
+traço de 6.2 m
+dedo parado, +0 s          andou 0.00 m, deslocou 0.00 m, girou 0 graus, emRota 0 voltas ao começo da rota 0
+dedo parado, +1 s          andou 0.00 m, deslocou 0.00 m, girou 0 graus, emRota 0 voltas ao começo da rota 0
+dedo parado, +2 s          andou 0.00 m, deslocou 0.00 m, girou 0 graus, emRota 0 voltas ao começo da rota 0
+dedo parado, +3 s          andou 0.00 m, deslocou 0.00 m, girou 0 graus, emRota 0 voltas ao começo da rota 0
+no 1º s depois de soltar   andou 0.00 m, deslocou 0.00 m, girou 0 graus, emRota 0 voltas ao começo da rota 0
+no 2º s                    andou 0.00 m, deslocou 0.00 m, girou 0 graus, emRota 0 voltas ao começo da rota 0
+[]
+## rc=0 15s :: dedo_parado.mjs 42 0

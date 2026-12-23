@@ -1,0 +1,47 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/caca/r4_chegar_tronco.test.ts > para perto do fim do traço
+altura 0.3 m, fim a -0.25 m do eixo: 144 traços; parou a mais de 1,5 m do fim: 9 (ESPERADO 0); rota sem fim em 20 s: 0; mais de 4 s (reto: 1,7 s): 1; mais longe 4.1 m
+altura 0.3 m, fim a -0.1 m do eixo: 144 traços; parou a mais de 1,5 m do fim: 19 (ESPERADO 0); rota sem fim em 20 s: 0; mais de 4 s (reto: 1,7 s): 1; mais longe 4.1 m
+altura 0.3 m, fim a 0 m do eixo: 144 traços; parou a mais de 1,5 m do fim: 6 (ESPERADO 0); rota sem fim em 20 s: 0; mais de 4 s (reto: 1,7 s): 0; mais longe 4.0 m
+altura 0.3 m, fim a 0.1 m do eixo: 144 traços; parou a mais de 1,5 m do fim: 0 (ESPERADO 0); rota sem fim em 20 s: 0; mais de 4 s (reto: 1,7 s): 0; mais longe 0.9 m
+altura 0.6 m, fim a -0.25 m do eixo: 144 traços; parou a mais de 1,5 m do fim: 21 (ESPERADO 0); rota sem fim em 20 s: 0; mais de 4 s (reto: 1,7 s): 1; mais longe 4.3 m
+altura 0.6 m, fim a -0.1 m do eixo: 144 traços; parou a mais de 1,5 m do fim: 36 (ESPERADO 0); rota sem fim em 20 s: 0; mais de 4 s (reto: 1,7 s): 1; mais longe 4.2 m
+altura 0.6 m, fim a 0 m do eixo: 144 traços; parou a mais de 1,5 m do fim: 36 (ESPERADO 0); rota sem fim em 20 s: 0; mais de 4 s (reto: 1,7 s): 0; mais longe 4.2 m
+altura 0.6 m, fim a 0.1 m do eixo: 144 traços; parou a mais de 1,5 m do fim: 36 (ESPERADO 0); rota sem fim em 20 s: 0; mais de 4 s (reto: 1,7 s): 2; mais longe 4.1 m
+
+ ❯ tests/caca/r4_chegar_tronco.test.ts (1 test | 1 failed) 4365ms
+   × para perto do fim do traço 4362ms
+     → expected [ '0.3/-0.25', '0.3/-0.1', …(5) ] to deeply equal []
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/caca/r4_chegar_tronco.test.ts > para perto do fim do traço
+AssertionError: expected [ '0.3/-0.25', '0.3/-0.1', …(5) ] to deeply equal []
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "0.3/-0.25",[39m
+[31m+   "0.3/-0.1",[39m
+[31m+   "0.3/0",[39m
+[31m+   "0.6/-0.25",[39m
+[31m+   "0.6/-0.1",[39m
+[31m+   "0.6/0",[39m
+[31m+   "0.6/0.1",[39m
+[31m+ ][39m
+
+ ❯ tests/caca/r4_chegar_tronco.test.ts:28:17
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  00:20:25
+   Duration  5.12s (transform 399ms, setup 14ms, collect 474ms, tests 4.36s, environment 0ms, prepare 72ms)
+

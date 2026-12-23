@@ -1,0 +1,14 @@
+A) um dedo parado na barra (x=190), o outro (x=40) arrasta 20 px
+  giro acumulado: 0.3 0.7 1.0 1.4 1.8 2.1 2.5 2.8 3.2 3.5 (esperado 0.7 … 7.0)
+  o parado sai, o outro arrasta mais 20 px: giro 7.00 (esperado 7.0)
+B) dois dedos para o lado, 60 px, um deles na barra (y=60) e o outro no jogo (y=200)
+  antes { yaw: 10.5, alt: 18.75, rota: false }
+  depois { yaw: 31.5, alt: 18.75, rota: true } (guia: dois dedos em qualquer lugar = giro, sem rota)
+C) o dedo 1 desenha, o 2 gira, o 1 sai; com o 2 ainda na tela, desenha de novo
+  desenhando e girando { yaw: 31.5, alt: 18.75, rota: true }
+  traço novo nº 1: rota=true (esperado true)
+  traço novo nº 2: rota=true (esperado true)
+  traço novo nº 3: rota=true (esperado true)
+  controle, sem o dedo do giro: rota=true
+[]
+## rc=0 15s :: barra_dedos.mjs

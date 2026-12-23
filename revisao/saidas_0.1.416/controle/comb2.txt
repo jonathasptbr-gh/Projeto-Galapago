@@ -1,0 +1,5 @@
+rota com 0.9 m | ao descer o dedo: em rota true faltam 0.86 m | no segurar: sprint:on | velocidade dela 8.02 m/s inércia false persegue false autonomia  | crateras 0 -> 0
+rota com 0.5 m | ao descer o dedo: em rota true faltam 0.43 m | no segurar: null | velocidade dela undefined m/s inércia false persegue false autonomia  | crateras 0 -> 0
+rota com 0.25 m | ao descer o dedo: em rota true faltam 0.23 m | no segurar: null | velocidade dela undefined m/s inércia false persegue false autonomia  | crateras 0 -> 0
+perseguição do fim do traço | ao descer o dedo: em rota true faltam 1.70 m | no segurar: sprint:on | velocidade dela 8.02 m/s inércia false persegue false autonomia  | crateras 0 -> 0
+saida=0

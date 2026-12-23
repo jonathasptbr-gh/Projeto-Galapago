@@ -1,0 +1,10 @@
+0.1.397 instalada                      {"v":"VERSÃO 0.1.397","jogo":true,"carga":"off","copas":[80,0],"sw":[true,false,false],"caches":["galapago-web-arquivos"],"noCache":29,"t3":["flora_t3.bin?v=b92b"],"index":["index-CM1b3-JI.css","index-DHtERRNo.js","index.html?v=d520"],"luas":1,"crat":1,"pos":[171,-76]}
+atual aberta pelo worker velho         {"v":"VERSÃO 0.1.402","jogo":true,"carga":"off","copas":[80,0],"sw":[true,false,false],"caches":["galapago-web-arquivos"],"noCache":31,"t3":["flora_t3.bin?v=b92b"],"index":["index-CM1b3-JI.css","index-DHtERRNo.js","index.html?v=d520","index-W8XhfMX5.js"],"luas":1,"crat":1,"pos":[171,-76]}
+gravado na atual: luas 2 relógio -225129 gerador 3
+atual jogada                           {"v":"VERSÃO 0.1.402","jogo":true,"carga":"off","copas":[80,0],"sw":[true,false,false],"caches":["galapago-web-arquivos"],"noCache":31,"t3":["flora_t3.bin?v=b92b"],"index":["index-CM1b3-JI.css","index-DHtERRNo.js","index.html?v=d520","index-W8XhfMX5.js"],"luas":2,"crat":1,"pos":[171,-76]}
+sem rede: abre                         {"v":"VERSÃO 0.1.397","jogo":true,"carga":"off","copas":[98,0],"sw":[true,false,false],"caches":["galapago-web-arquivos"],"noCache":31,"t3":["flora_t3.bin?v=b92b"],"index":["index-CM1b3-JI.css","index-DHtERRNo.js","index.html?v=d520","index-W8XhfMX5.js"],"luas":0,"crat":1,"pos":[168,-76]}
+vida depois 0 luas [
+  'E5c: save corrompido (relógio) — começa uma vida nova (formato 1).'
+]
+rede voltou: atual                     {"v":"VERSÃO 0.1.402","jogo":true,"carga":"off","copas":[98,0],"sw":[true,true,false],"caches":["galapago-web-arquivos"],"noCache":32,"t3":["flora_t3.bin?v=b92b"],"index":["index-CM1b3-JI.css","index-DHtERRNo.js","index.html?v=d520","index-W8XhfMX5.js","index.html?v=f1af"],"luas":0,"crat":1,"pos":[168,-76]}
+erros [ 'Failed to load resource: net::ERR_INTERNET_DISCONNECTED' ]

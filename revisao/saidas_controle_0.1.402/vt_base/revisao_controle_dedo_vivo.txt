@@ -1,0 +1,46 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/base/web
+
+stdout | tests/revisao_controle_dedo_vivo.test.ts > 1: dedo devagar, ela alcança o dedo
+DEDO 0.4 m/s: quadros parada 11.9 %; rotas novas por traço 0.0; inversões 91.45; trancos (queda >40% da velocidade num quadro) 157.9; pior distância do fim 33.20 m
+DEDO 0.8 m/s: quadros parada 5.6 %; rotas novas por traço 0.0; inversões 94.40; trancos (queda >40% da velocidade num quadro) 37.4; pior distância do fim 32.50 m
+DEDO 1.2 m/s: quadros parada 0.0 %; rotas novas por traço 0.0; inversões 80.60; trancos (queda >40% da velocidade num quadro) 0.0; pior distância do fim 31.12 m
+DEDO 2 m/s: quadros parada 0.0 %; rotas novas por traço 0.0; inversões 78.90; trancos (queda >40% da velocidade num quadro) 0.0; pior distância do fim 30.04 m
+DEDO 4 m/s: quadros parada 0.0 %; rotas novas por traço 0.0; inversões 75.50; trancos (queda >40% da velocidade num quadro) 0.0; pior distância do fim 29.28 m
+
+stdout | tests/revisao_controle_dedo_vivo.test.ts > 2: bicho no caminho do dedo devagar: batidas por traço
+BATIDAS com o dedo a 0.4 m/s: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+BATIDAS com o dedo a 0.8 m/s: 24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24
+BATIDAS com o dedo a 1.2 m/s: 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+BATIDAS com o dedo a 2 m/s: 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+BATIDAS com o dedo a 4 m/s: 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+
+stdout | tests/revisao_controle_dedo_vivo.test.ts > 3: sólidos em volta, dedo vivo, vários ritmos: rota sem fim em 20 s depois do dedo parar
+SÓLIDOS 10, dedo 1.5 m/s: 150 traços; sem fim 150 (1,2,3,4,5,6); acabou a mais de 2 m do fim 0
+SÓLIDOS 10, dedo 6 m/s: 150 traços; sem fim 150 (1,2,3,4,5,6); acabou a mais de 2 m do fim 0
+SÓLIDOS 25, dedo 1.5 m/s: 150 traços; sem fim 150 (1,2,3,4,5,6); acabou a mais de 2 m do fim 0
+SÓLIDOS 25, dedo 6 m/s: 150 traços; sem fim 150 (1,2,3,4,5,6); acabou a mais de 2 m do fim 0
+
+ ❯ tests/revisao_controle_dedo_vivo.test.ts (3 tests | 1 failed) 464780ms
+   ✓ 1: dedo devagar, ela alcança o dedo  50264ms
+   ✓ 2: bicho no caminho do dedo devagar: batidas por traço  27685ms
+   × 3: sólidos em volta, dedo vivo, vários ritmos: rota sem fim em 20 s depois do dedo parar 386830ms
+     → Test timed out in 300000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_controle_dedo_vivo.test.ts > 3: sólidos em volta, dedo vivo, vários ritmos: rota sem fim em 20 s depois do dedo parar
+Error: Test timed out in 300000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/revisao_controle_dedo_vivo.test.ts:40:1
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  23:54:53
+   Duration  465.60s (transform 354ms, setup 26ms, collect 415ms, tests 464.78s, environment 0ms, prepare 96ms)
+

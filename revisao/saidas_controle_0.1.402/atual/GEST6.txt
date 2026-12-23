@@ -1,0 +1,61 @@
+ids reporNecessidades=REPOR FOME, SEDE E SONO (TESTE) | baixarFomeSono=FOME A 20 % E SONO A 40 % (TESTE) | ferirVida=FERIR A VIDA EM 30 % (TESTE) | zerarTrecho=ZERAR TRECHO (TESTE): FOME | relatorioAgora=ABRIR RELATÓRIO AGORA | vidaRecarregar=RECARREGAR E CONFERIR | frutosMaduros=FRUTOS: CALENDÁRIO (TESTE) | frutosApodrecer=APODRECER FRUTOS DO CHÃO (TESTE) | frutosDestaque=DESTAQUE DO MADURO: ON | testeArvoreFrutos=LEVAR A UMA ÁRVORE COM FRUTOS
+antes {
+  x: 167.5,
+  z: -76.5,
+  rota: false,
+  ed: 0,
+  yaw: 0,
+  rel: false,
+  fome: 1,
+  sono: 1,
+  vida: 1,
+  morta: false,
+  aviso: '',
+  morte: false
+}
+relatório {
+  x: 167.5,
+  z: -76.5,
+  rota: false,
+  ed: 0,
+  yaw: 0,
+  rel: true,
+  fome: 1,
+  sono: 1,
+  vida: 1,
+  morta: false,
+  aviso: '',
+  morte: false
+}
+[ 16, 47, 224, 433, 240, 480 ]
+canvas livre em y 476
+segurou fora do painel, pausado: {
+  x: 167.5,
+  z: -76.5,
+  rota: false,
+  ed: 0,
+  yaw: 0,
+  rel: true,
+  fome: 1,
+  sono: 1,
+  vida: 1,
+  morta: false,
+  aviso: '',
+  morte: false
+}
+traçou fora do painel, pausado: {
+  x: 167.5,
+  z: -76.5,
+  rota: false,
+  ed: 0,
+  yaw: 0,
+  rel: true,
+  fome: 1,
+  sono: 1,
+  vida: 1,
+  morta: false,
+  aviso: '',
+  morte: false
+}
+[]
+## rc=0 9s :: morte_pausa.mjs

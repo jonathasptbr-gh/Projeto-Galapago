@@ -1,0 +1,4 @@
+células molhadas por velocidade (água branca da grade começa em 1,2): {"molhadas":2046,"rapidas":126,"exemplos":[[114,-126,0.183,1.6],[133.5,-100,0.109,1.38],[129,-67,0.195,1.6],[118.5,-60,0.2,1.6]],"fundura":[0.058,0.159,0.261]}
+parada em (148,-82) mansa 0.2033; corredeira a cada 1 s: 0.1 0.106 0.122 0.125 0.127 0.134 0.139 0.147 0.149 0.149 0.223 0.252 0.24 0.22 0.204; soa em (147.6,-85.9) onde a água é [prof, v] 0.182 1.60
+parada em (144,-84) mansa 0.1995; corredeira a cada 1 s: 0.309 0.318 0.322 0.324 0.325 0.325 0.325 0.325 0.325 0.325 0.325 0.32 0.302 0.294 0.291; soa em (143.5,-87.0) onde a água é [prof, v] 0.183 1.60
+parada em (139,-103) mansa 0.0688; corredeira a cada 1 s: 0.066 0.069 0.072 0.073 0.076 0.081 0.086 0.091 0.092 0.091 0.088 0.085 0.082 0.079 0.076; soa em (133.0,-107.0) onde a água é [prof, v] 0.096 1.56

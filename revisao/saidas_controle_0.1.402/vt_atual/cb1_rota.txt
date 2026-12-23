@@ -1,0 +1,18 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+ ✓ tests/cb1_rota.test.ts (108 tests) 10432ms
+   ✓ toda rota acaba > ida e volta passando por arvore de raio 0.2 m, em 60 sementes, nos três portes  1060ms
+   ✓ toda rota acaba > ida e volta passando por arvore de raio 0.3 m, em 60 sementes, nos três portes  948ms
+   ✓ toda rota acaba > ida e volta passando por arvore de raio 0.45 m, em 60 sementes, nos três portes  1253ms
+   ✓ toda rota acaba > ida e volta passando por pedra de raio 0.4 m, em 60 sementes, nos três portes  969ms
+   ✓ toda rota acaba > ida e volta passando por pedra de raio 0.55 m, em 60 sementes, nos três portes  977ms
+   ✓ toda rota acaba > no tronco-ponte: vai e volta por cima, em 120 sementes  1610ms
+   ✓ toda rota acaba > no tronco-ponte: nasce em cima, torto, em 120 sementes  743ms
+   ✓ contato e alvos > com o dedo na tela, a passagem dá uma batida, ande o bicho ou não  410ms
+
+ Test Files  1 passed (1)
+      Tests  108 passed (108)
+   Start at  00:24:28
+   Duration  11.50s (transform 486ms, setup 27ms, collect 642ms, tests 10.43s, environment 0ms, prepare 112ms)
+

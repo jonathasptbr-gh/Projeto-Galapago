@@ -1,0 +1,18 @@
+ela intervalo 200 ms: bote SIM; dormindo ao soltar o 2o false -> depois false
+ela intervalo 260 ms: bote SIM; dormindo ao soltar o 2o false -> depois false
+ela intervalo 290 ms: bote SIM; dormindo ao soltar o 2o false -> depois false
+ela intervalo 320 ms: bote SIM; dormindo ao soltar o 2o false -> depois false
+ela intervalo 380 ms: bote NAO; dormindo ao soltar o 2o true -> depois false
+ela intervalo 450 ms: bote NAO; dormindo ao soltar o 2o true -> depois false
+vazio intervalo 200 ms: bote SIM; dormindo ao soltar o 2o false -> depois false
+vazio intervalo 260 ms: bote SIM; dormindo ao soltar o 2o false -> depois false
+vazio intervalo 290 ms: bote SIM; dormindo ao soltar o 2o false -> depois false
+vazio intervalo 320 ms: bote SIM; dormindo ao soltar o 2o false -> depois false
+vazio intervalo 380 ms: bote NAO; dormindo ao soltar o 2o false -> depois false
+vazio intervalo 450 ms: bote NAO; dormindo ao soltar o 2o false -> depois false
+tiro: 1 toque(s) a 0 ms -> disparos 1; fome 1 -> 0.969 (gasto 0.031) carga:on,tiro:disparo
+tiro: 2 toque(s) a 310 ms -> disparos 0; fome 1 -> 0.996 (gasto 0.004) pulo:on,bote:on,bote:pouso,pulo:off
+tiro: 3 toque(s) a 310 ms -> disparos 0; fome 1 -> 0.996 (gasto 0.004) pulo:on,bote:on,bote:pouso,pulo:off
+tiro: 1 toque(s) a 0 ms -> disparos 0; fome 1 -> 1 (gasto 0.000) 
+[]
+saida=0

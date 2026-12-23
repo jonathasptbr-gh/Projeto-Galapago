@@ -1,0 +1,4 @@
+vida inicial 1 {"sonoCheioEm":null,"acordouEm":38.5,"ate":38,"hora":10.4,"luz":1,"sono":0.995,"vida":1,"fome":0.893,"aviso":""}
+vida inicial 0.6 {"sonoCheioEm":null,"acordouEm":28,"ate":28,"hora":9.7,"luz":1,"sono":0.635,"vida":0.639,"fome":0.535,"aviso":""}
+ESPERADO: de dia, com o sono cheio, acorda sozinha nas duas. OBTIDO: inteira acorda em 38.5 s; ferida, sono cheio desde null s, acordou: 28
+saida=0

@@ -1,0 +1,3 @@
+semente 7 {"botes":1500,"dentro":{"arvore":1},"ex":[{"celulaAndavelNoMapa":false,"de":[-21.78,-144.44],"ang":4.76,"tipo":"arvore","raio":0.3,"alt":99,"distCentro":0.18}],"npedra":11,"narv":54}
+ESPERADO 0 pousos dentro de tronco/pedra; OBTIDO 1 de 1500 botes sorteados
+saida=1

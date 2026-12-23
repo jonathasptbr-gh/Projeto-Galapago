@@ -1,0 +1,7 @@
+dedo morreu após 401 {"x":167.8,"z":-88.76,"rota":true,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":9.905722279777336}
+  +0.7 s andou 0.79 {"x":167.08,"z":-89.08,"rota":true,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":9.9383958549068}
+  +1.4 s andou 1.52 {"x":168.43,"z":-89.78,"rota":true,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":9.971756476668848}
+  +2.0999999999999996 s andou 2.19 {"x":170.62,"z":-89.92,"rota":true,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":10.011583419673972}
+  +2.8 s andou 1.22 {"x":171.79,"z":-90.26,"rota":true,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":10.044944041435503}
+erros []
+## rc=0 56s :: ../../../revisao/revisao/controle/vizinhos_morte.mjs dedo

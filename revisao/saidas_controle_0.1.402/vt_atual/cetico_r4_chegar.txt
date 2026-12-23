@@ -1,0 +1,17 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/caca/cetico_r4_chegar.test.ts > chega e para
+árvore no fim n [33m150[39m ESPERADO 0 em tudo; OBTIDO (ctl = sem o sólido) {"mais4s":0,"sem":0,"longe":0,"ctlMais4s":0,"ctlSem":0,"ctlLonge":0}
+vai e volta por uma árvore n [33m150[39m ESPERADO 0 em tudo; OBTIDO (ctl = sem o sólido) {"mais4s":0,"sem":0,"longe":0,"ctlMais4s":0,"ctlSem":0,"ctlLonge":0}
+fim no tronco caído (0,45-0,6 m) n [33m150[39m ESPERADO 0 em tudo; OBTIDO (ctl = sem o sólido) {"mais4s":0,"sem":0,"longe":35,"ctlMais4s":0,"ctlSem":0,"ctlLonge":0}
+volta em cima da ponte n [33m150[39m ESPERADO 0 em tudo; OBTIDO (ctl = sem o sólido) {"mais4s":0,"sem":0,"longe":0,"ctlMais4s":0,"ctlSem":0,"ctlLonge":0}
+
+ ✓ tests/caca/cetico_r4_chegar.test.ts (1 test) 7017ms
+   ✓ chega e para  7016ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  23:51:51
+   Duration  7.95s (transform 511ms, setup 20ms, collect 601ms, tests 7.02s, environment 0ms, prepare 76ms)
+

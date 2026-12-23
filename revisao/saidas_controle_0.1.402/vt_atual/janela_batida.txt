@@ -1,0 +1,49 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/caca/janela_batida.test.ts > janela × batida > fora da área: caçador que anda (2 px/quadro) leva quantas batidas SEM troca?
+{"semTroca_andando":{"golpes":2,"ev":["64 batida:reativo:1"]}}
+
+stdout | tests/caca/janela_batida.test.ts > janela × batida > troca 1 quadros depois da batida: segue uma só
+{"n":1,"sem":{"golpes":1,"ev":["64 batida:reativo:1"]},"com":{"golpes":1,"ev":["64 batida:reativo:1"]}}
+
+stdout | tests/caca/janela_batida.test.ts > janela × batida > troca 3 quadros depois da batida: segue uma só
+{"n":3,"sem":{"golpes":1,"ev":["64 batida:reativo:1"]},"com":{"golpes":1,"ev":["64 batida:reativo:1"]}}
+
+stdout | tests/caca/janela_batida.test.ts > janela × batida > troca 6 quadros depois da batida: segue uma só
+{"n":6,"sem":{"golpes":1,"ev":["64 batida:reativo:1"]},"com":{"golpes":1,"ev":["64 batida:reativo:1"]}}
+
+ ❯ tests/caca/janela_batida.test.ts (4 tests | 1 failed) 359ms
+   × janela × batida > fora da área: caçador que anda (2 px/quadro) leva quantas batidas SEM troca? 129ms
+     → expected 2 to be 1 // Object.is equality
+   ✓ janela × batida > troca 1 quadros depois da batida: segue uma só 84ms
+   ✓ janela × batida > troca 3 quadros depois da batida: segue uma só 88ms
+   ✓ janela × batida > troca 6 quadros depois da batida: segue uma só 57ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/caca/janela_batida.test.ts > janela × batida > fora da área: caçador que anda (2 px/quadro) leva quantas batidas SEM troca?
+AssertionError: expected 2 to be 1 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 2[39m
+
+ ❯ tests/caca/janela_batida.test.ts:35:22
+     33|     const r = passagem(null, 2);
+     34|     console.log(JSON.stringify({ semTroca_andando: r }));
+     35|     expect(r.golpes).toBe(1);
+       |                      ^
+     36|   });
+     37|   it.each([1, 3, 6])('troca %s quadros depois da batida: segue uma só'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  23:52:06
+   Duration  1.46s (transform 629ms, setup 42ms, collect 714ms, tests 359ms, environment 0ms, prepare 114ms)
+

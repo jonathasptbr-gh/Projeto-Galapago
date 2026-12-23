@@ -1,0 +1,16 @@
+marcado: reativo:1
+0.0s dormindo true apagada false | caçador emboscada vida 1 atq null | fome 0.2 vida 1 sono 0.405 marca:reativo:1
+6.2s dormindo true apagada false | caçador emboscada vida 1 atq salto:emboscada | fome 0.198 vida 1 sono 0.46 
+6.8s dormindo false apagada false | caçador perseguir vida 1 atq null | fome 0.198 vida 0.85 sono 0.464 levou:golpe
+7.0s dormindo false apagada false | caçador perseguir vida 0.88 atq null | fome 0.178 vida 0.851 sono 0.462 
+7.8s dormindo false apagada false | caçador perseguir vida 0.76 atq null | fome 0.158 vida 0.852 sono 0.459 
+8.6s dormindo false apagada false | caçador perseguir vida 0.76 atq mordida | fome 0.157 vida 0.853 sono 0.459 
+8.8s dormindo false apagada false | caçador perseguir vida 0.64 atq null | fome 0.137 vida 0.853 sono 0.456 
+9.6s dormindo false apagada false | caçador perseguir vida 0.52 atq null | fome 0.117 vida 0.854 sono 0.453 
+10.4s dormindo false apagada false | caçador perseguir vida 0.52 atq mordida | fome 0.117 vida 0.855 sono 0.453 
+10.6s dormindo false apagada false | caçador perseguir vida 0.4 atq null | fome 0.097 vida 0.856 sono 0.45 
+11.2s dormindo false apagada false | caçador perseguir vida 0.4 atq mordida | fome 0.097 vida 0.857 sono 0.45 
+12.0s dormindo false apagada false | caçador perseguir vida 0.4 atq null | fome 0.096 vida 0.858 sono 0.449 
+13.0s dormindo false apagada false | caçador perseguir vida 0.4 atq mordida | fome 0.095 vida 0.859 sono 0.448 
+13.8s dormindo false apagada false | caçador perseguir vida 0.4 atq null | fome 0.095 vida 0.86 sono 0.447 
+saida=0

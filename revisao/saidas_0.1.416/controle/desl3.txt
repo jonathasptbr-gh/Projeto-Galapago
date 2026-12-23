@@ -1,0 +1,7 @@
+1º traço, para cima        andou 3.42 m; de costas (>90 graus) 0.00 m em 0 quadros; maior giro num quadro 12.0 graus
+traço para baixo, andando  andou 6.61 m; de costas (>90 graus) 0.00 m em 0 quadros; maior giro num quadro 10.9 graus
+ângulo por quadro: 6 5 4 3 10 0 0 18 0 0 25 0 0 31 36 40 43 46 48 50 52 53 54 55 54 51 49 45 41 37 33 29 25 21 16 12 7 3 1 5
+m/s: 5.7 5.8 5.8 5.8 5.8 0.0 0.0 5.8 0.0 0.0 5.8 0.0 0.0 5.8 5.8 5.7 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8 5.8
+até o fim                  andou 6.40 m; de costas (>90 graus) 0.00 m em 0 quadros; maior giro num quadro 8.5 graus
+[]
+saida=0

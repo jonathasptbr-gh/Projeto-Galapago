@@ -1,0 +1,43 @@
+inicio pos 55.50,51.50 rotaT 0.00/0.00 m fim - dist_fim - rota false yaw 0
+dedo parado 0.5s pos 55.50,50.06 rotaT 1.39/4.84 m fim 55.50,46.66 dist_fim 3.39 rota true yaw 0 andou 1.20
+dedo parado 1.0s pos 55.43,48.36 rotaT 3.09/4.84 m fim 55.50,46.66 dist_fim 1.70 rota true yaw -1 andou 1.70
+dedo parado 1.5s pos 55.56,46.78 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.13 rota false yaw -1 andou 1.58
+dedo parado 2.0s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.53
+dedo parado 2.5s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 3.0s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 3.5s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 4.0s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 4.5s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 5.0s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 5.5s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 6.0s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 6.5s pos 55.56,46.25 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.41 rota false yaw -1 andou 0.00
+dedo parado 7.0s pos 55.75,46.23 rotaT 0.00/0.00 m fim 55.50,46.66 dist_fim 0.50 rota false yaw -1 andou 0.19
+dedo parado 7.5s pos 40.33,46.16 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 0.97 rota false yaw -1 andou 15.42
+dedo parado 8.0s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.20
+dedo parado 8.5s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 9.0s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 9.5s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 10.0s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 10.5s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 11.0s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 11.5s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 12.0s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 12.5s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+dedo parado 13.0s pos 40.52,46.14 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.15 rota false yaw -1 andou 0.00
+soltou +0.4s pos 40.51,46.15 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.13 rota false yaw -1 andou 0.02
+soltou +0.8s pos 40.08,46.36 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 0.65 rota false yaw -1 andou 0.48
+soltou +1.2s pos 39.67,46.57 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 0.19 rota false yaw -1 andou 0.46
+soltou +1.6s pos 39.29,46.76 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 0.24 rota false yaw -1 andou 0.43
+soltou +2.0s pos 38.93,46.94 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 0.64 rota false yaw -1 andou 0.40
+soltou +2.4s pos 38.58,47.12 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.03 rota false yaw -1 andou 0.39
+soltou +2.8s pos 38.21,47.19 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.40 rota false yaw -1 andou 0.38
+soltou +3.2s pos 37.82,47.22 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 1.77 rota false yaw -1 andou 0.39
+soltou +3.6s pos 37.49,47.24 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 2.09 rota false yaw -1 andou 0.33
+soltou +4.0s pos 37.49,47.24 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 2.09 rota false yaw -1 andou 0.00
+soltou +4.4s pos 37.49,47.24 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 2.09 rota false yaw -1 andou 0.00
+soltou +4.8s pos 37.49,47.24 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 2.09 rota false yaw -1 andou 0.00
+soltou +5.2s pos 37.49,47.24 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 2.09 rota false yaw -1 andou 0.00
+soltou +5.6s pos 37.49,47.24 rotaT 0.00/0.00 m fim 39.50,46.66 dist_fim 2.09 rota false yaw -1 andou 0.00
+[]
+## rc=0 35s :: fim_dedo.mjs reta 1 13

@@ -1,0 +1,28 @@
+yaw 0 KeyW: tela (0.13, -0.99) esperado (0, -1) andou 1.27 m
+yaw 0 KeyD: tela (-1.00, -0.01) esperado (1, 0) andou 14.74 m
+yaw 0 KeyS: tela (0.13, 0.99) esperado (0, 1) andou 1.27 m
+yaw 0 KeyA: tela (-1.00, 0.01) esperado (-1, 0) andou 17.26 m
+yaw 1 KeyW: tela (-0.05, -1.00) esperado (0, -1) andou 1.30 m
+yaw 1 KeyD: tela (-0.48, -0.88) esperado (1, 0) andou 15.50 m
+yaw 1 KeyS: tela (0.13, 0.99) esperado (0, 1) andou 1.27 m
+yaw 1 KeyA: tela (-0.60, -0.80) esperado (-1, 0) andou 16.58 m
+yaw -2 KeyW: tela (0.15, -0.99) esperado (0, -1) andou 1.27 m
+yaw -2 KeyD: tela (0.99, -0.13) esperado (1, 0) andou 1.27 m
+yaw -2 KeyS: tela (0.13, 0.99) esperado (0, 1) andou 1.27 m
+yaw -2 KeyA: tela (0.34, 0.94) esperado (-1, 0) andou 15.68 m
+Shift+W 1s: 16.73 m/s corre true energia 0.55
+Shift+W 2s: 5.61 m/s corre true energia 0.1
+Shift+W 3s: 4.48 m/s corre false energia 0.17
+Shift+W 4s: 4.26 m/s corre true energia 0.12
+Shift+W 5s: 4.46 m/s corre false energia 0.16
+Shift+W 6s: 4.14 m/s corre true energia 0.14
+Shift+W 7s: 4.72 m/s corre false energia 0.15
+Shift+W 8s: 4.02 m/s corre true energia 0.17
+Shift+W 9s: 0.97 m/s corre false energia 0.14
+Shift+W 10s: 0.00 m/s corre true energia 0.19
+Shift+W 11s: 4.92 m/s corre false energia 0.12
+Shift+W 12s: 15.67 m/s corre true energia 0.21
+Shift+W 13s: 5.07 m/s corre false energia 0.11
+Shift+W 14s: 0.97 m/s corre true energia 0.23
+[]
+saida=0

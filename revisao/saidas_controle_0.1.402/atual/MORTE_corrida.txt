@@ -1,0 +1,7 @@
+corrida morreu após 401 {"x":169.41,"z":-84.75,"rota":false,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":11.553390673577992}
+  +0.7 s andou 0.71 {"x":169.68,"z":-84.09,"rota":false,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":11.596913989640049}
+  +1.4 s andou 0.84 {"x":169.44,"z":-83.28,"rota":false,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":11.640437305702104}
+  +2.0999999999999996 s andou 0.84 {"x":169.21,"z":-82.47,"rota":false,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":11.683960621764676}
+  +2.8 s andou 0.58 {"x":169.77,"z":-82.62,"rota":false,"ar":false,"corre":false,"desl":true,"vida":1,"morte":false,"hora":11.727483937826731}
+erros []
+## rc=0 49s :: ../../../revisao/revisao/controle/vizinhos_morte.mjs corrida
