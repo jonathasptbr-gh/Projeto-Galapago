@@ -17,7 +17,7 @@ const chunksDe = (s: number): Array<[number, number]> => {
   return [[60, 0], [0, 90], [-120, 30], [40, -150]].map(([a, b]) => [Math.floor((m.x + a) / TAMANHO_CHUNK), Math.floor((m.z + b) / TAMANHO_CHUNK)]);
 };
 /** Chão todo de pedra, sem margem. */
-const TUDO = (): CobrePedra => ({ solo: 1, seixo: 0 });
+const TUDO = (): CobrePedra => ({ solo: 1, seixo: 0, feitas: 0 });
 const posicoes = (m: Float32Array): Array<[number, number, number]> =>
   Array.from({ length: m.length / 16 }, (_, i) => [m[i * 16 + 12], m[i * 16 + 13], m[i * 16 + 14]]);
 
@@ -134,7 +134,7 @@ describe('MA3b: chão de pedras', () => {
     const { cx, cz } = lotes.get(42)![0], lote = gramaDoChunk(cx, cz, 42);
     expect(buffersDoLote(lote)).toContain(lote.pedras!.matrizesCartoes.buffer);
     const x = cx * TAMANHO_CHUNK, z = cz * TAMANHO_CHUNK, campo = campoDoJogo(x, z, TAMANHO_CHUNK, TAMANHO_CHUNK, 42);
-    expect(pedrasDoChunk(cx, cz, 42, campo, [], () => ({ solo: 0, seixo: 0 }))).toBeNull();
+    expect(pedrasDoChunk(cx, cz, 42, campo, [], () => ({ solo: 0, seixo: 0, feitas: 0 }))).toBeNull();
     const cratera = { x: x + 8, z: z + 8, raio: 4, altura: -2 };
     const noFundo = (p: LotePedras): number => posicoes(p.matrizesCartoes).filter(([a, , b]) => Math.hypot(a - cratera.x, b - cratera.z) < 1).length;
     expect(noFundo(pedrasDoChunk(cx, cz, 42, campo, [], TUDO)!)).toBeGreaterThan(5);
@@ -182,6 +182,40 @@ describe('MA3b: chão de pedras', () => {
     expect(por('pedra')).toBeLessThan(0.8 * por('suave'));
     // `comum` > 0,8 ainda tem até 0,2 das outras.
     expect(por('comum')).toBeLessThan(0.4 * por('suave'));
+  });
+
+  it('cada parte da cobertura vale o que diz: gramado sem pedra, seixo só de seixo, terra esparsa, e na margem de pedra nenhuma de malha', () => {
+    // Um plano seco: só a cobertura decide.
+    const [cx, cz] = chunksDe(42)[0], campo = campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, 42);
+    campo.base.fill(400);
+    const com = (q: CobrePedra): LotePedras | null => pedrasDoChunk(cx, cz, 42, campo, [], () => q), n = (p: LotePedras | null): number => (p ? p.tonsCartoes.length / 3 : 0);
+    const cheio = com({ solo: 1, seixo: 0, feitas: 0 }), seixo = com({ solo: 0, seixo: 1, feitas: 0 })!;
+    expect(n(cheio)).toBeGreaterThan(3000);
+    expect(n(com({ solo: 0.1, seixo: 0, feitas: 0 }))).toBeLessThan(0.02 * n(cheio));
+    for (let i = 0; i < n(seixo); i++) expect(Math.floor(seixo.tonsCartoes[i * 3] / VARIANTES_CARTAO_PEDRA)).toBe(CARTAO_PEDRA.seixo);
+    expect(n(seixo)).toBeGreaterThan(3000);
+    expect(seixo.matrizesPedras.length).toBe(0);
+    expect(cheio!.matrizesPedras.length / 16).toBeGreaterThan(20);
+    expect(com({ solo: 1, seixo: 0, feitas: 1 })!.matrizesPedras.length).toBe(0);
+    // Na montanha: terra pura contra pedra pura, e a borda dela, onde o peso acaba.
+    const terra = { n: 0, u: 0 }, pedra = { n: 0, u: 0 }, chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
+    let margem = 0;
+    const s = 42;
+    for (const lugar of lugaresDaMontanha(s)) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      const kx = Math.floor(lugar.x / TAMANHO_CHUNK) + a, kz = Math.floor(lugar.z / TAMANHO_CHUNK) + b;
+      const p = pedrasDoChunk(kx, kz, s, campoDoJogo(kx * TAMANHO_CHUNK - 8, kz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s));
+      const de = (x: number, z: number): typeof terra | null => {
+        const c = coberturaDaMontanha(x, z, s, chao);
+        if (c.margem && c.margem.suave > 0.8 && c.margem.zona > 0.9 && c.margem.dist > 0) margem = Math.max(margem, pedraSoltaEm(x, z, s, chao));
+        return c.margem || c.peso < 1 ? null : c.terra > 0.7 ? terra : c.pedra > 0.9 ? pedra : null;
+      };
+      for (let q = 0; q < 256; q++) { const k = de(kx * TAMANHO_CHUNK + (q % 16) + 0.5, kz * TAMANHO_CHUNK + Math.floor(q / 16) + 0.5); if (k) k.u++; }
+      if (p) for (const [x, , z] of posicoes(p.matrizesCartoes)) { const k = de(x, z); if (k) k.n++; }
+    }
+    expect(terra.u).toBeGreaterThan(20);
+    expect(terra.n / terra.u).toBeGreaterThan(0.05 * (pedra.n / pedra.u));
+    expect(terra.n / terra.u).toBeLessThan(0.6 * (pedra.n / pedra.u));
+    expect(margem).toBeGreaterThan(0.5);
   });
 
   it('empurra-se pedra no chão de pedra e no seixo; no gramado, fora da montanha, com o botão ou a MONTANHA desligada, não', () => {

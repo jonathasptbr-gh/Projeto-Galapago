@@ -139,7 +139,7 @@ export interface LoteGrama {
    */
   faixaJunco?: Float32Array;
   beira: number;
-  /** MA3b: a pedra solta do chão sem gramado da montanha (`sim/mapa/chao_pedras`). Ausente fora dela. */
+  /** MA3b: a pedra solta do chão da montanha (`sim/mapa/chao_pedras`). Ausente fora dela. */
   pedras?: LotePedras;
   baldes: BaldesGrama;
   /**

@@ -2018,7 +2018,7 @@ export function criarSistemaGrama(
       sombra.updateMatrix();
       grupo.add(sombra);
     }
-    // MA3b: a pedra solta do chão sem gramado.
+    // MA3b: a pedra solta do chão da montanha.
     const pedras = lote.pedras ? pedrasDaCena().malhas(lote.pedras, origemLote) : null;
     return {
       grupo,
