@@ -12,3 +12,11 @@ export const RELEVO_NOVO = { ligada: false };
  * (`hidrografia.fatorDaMargem`). Muda água e chão: também recarrega.
  */
 export const MARGEM_NO_CHAO = { ligada: false };
+
+/**
+ * B60: a opção MARGEM FIRME, desligada. Ligada, onde uma água fica perto de
+ * outra mais baixa o chão da margem da de cima segura o nível dela e desce em
+ * barranco até a de baixo (`hidrografia.margemFirme`). Muda o chão: também
+ * recarrega.
+ */
+export const MARGEM_FIRME = { ligada: false };

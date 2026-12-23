@@ -12,7 +12,7 @@
 
 import { baciaEm, sitioBacia, PASSO_BACIA } from './bacia';
 import { SERRA_DO_CLIMA, sal } from './campo';
-import { MARGEM_NO_CHAO, RELEVO_NOVO } from './relevo_opcao';
+import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, hash2, ruidoValor, smoothstep, fbm } from './ruido';
 
 /** A opção MONTANHA. Muda chão e água: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor. */
@@ -20,7 +20,7 @@ export const MONTANHA = { ligada: false };
 
 /** Chave das memórias por semente: os mundos com e sem montanha, com e sem o relevo novo e a margem que segue o chão não se misturam. */
 export function chaveDoMundo(semente: number): number {
-  return semente + 2 ** 32 * ((MONTANHA.ligada ? 1 : 0) + (RELEVO_NOVO.ligada ? 2 : 0) + (MARGEM_NO_CHAO.ligada ? 4 : 0));
+  return semente + 2 ** 32 * ((MONTANHA.ligada ? 1 : 0) + (RELEVO_NOVO.ligada ? 2 : 0) + (MARGEM_NO_CHAO.ligada ? 4 : 0) + (MARGEM_FIRME.ligada ? 8 : 0));
 }
 
 /** Raio (u) da influência: o pé do sopé. */

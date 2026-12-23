@@ -6,7 +6,7 @@ import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { MONTANHA } from './sim/mapa/montanha';
-import { MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
+import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { URZE } from './sim/urze';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
@@ -219,6 +219,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // DS11: a margem do rio recua onde o chão ao lado sobe e entra onde ele baixa.
     botao: 'testeMargemNoChao', nome: 'MARGEM SEGUE O CHÃO', param: 'margemNoChao', chave: 'galapago-teste-margem-no-chao-ds11',
     ler: () => MARGEM_NO_CHAO.ligada, escrever: (_a, on) => { MARGEM_NO_CHAO.ligada = on; },
+    recarrega: true,
+  },
+  {
+    // B60: a terra da beira segura o nível da água e desce depois em barranco.
+    botao: 'testeMargemFirme', nome: 'MARGEM FIRME', param: 'margemFirme', chave: 'galapago-teste-margem-firme-b60',
+    ler: () => MARGEM_FIRME.ligada, escrever: (_a, on) => { MARGEM_FIRME.ligada = on; },
     recarrega: true,
   },
   {

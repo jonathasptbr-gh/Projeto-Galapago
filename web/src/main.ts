@@ -68,8 +68,9 @@ import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
+import { lugarDaLamina } from './sim/mapa/lamina_beira';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
-import { MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
+import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
@@ -284,11 +285,11 @@ const ENSAIO = modoEnsaio();
 // AC21: no ensaio a configuração de teste é a fixa do mapa (`lerConfigTeste`), não a do jogador nem a da URL.
 aplicarTestesIniciais(pipeline, ENSAIO ? '' : location.search, lerConfigTeste);
 /**
- * M0 e RT8: com a MONTANHA, o RELEVO NOVO ou a MARGEM SEGUE O CHÃO ligados o chão é outro; as crateras e a vida salvas são do
+ * M0, RT8 e B60: com a MONTANHA, o RELEVO NOVO, a MARGEM SEGUE O CHÃO ou a MARGEM FIRME ligados o chão é outro; as crateras e a vida salvas são do
  * mundo de sempre, então nada é lido, gravado nem apagado. É o valor do boot: o
  * clique que troca a opção ainda grava a página que está saindo.
  */
-const SAVE_INTOCADO = MONTANHA.ligada || RELEVO_NOVO.ligada || MARGEM_NO_CHAO.ligada;
+const SAVE_INTOCADO = MONTANHA.ligada || RELEVO_NOVO.ligada || MARGEM_NO_CHAO.ligada || MARGEM_FIRME.ligada;
 /** Com o jogo em duas abas, só a última em que se jogou grava. */
 const donoDoSave = criarDonoDoSave(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 recarregarAoVoltar(donoDoSave, () => location.reload());
@@ -2900,6 +2901,29 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
+// B60 (TELEPORTE › LUGARES): onde a água fica no ar com a MARGEM FIRME desligada; cada toque, outro lugar.
+{
+  const nome = 'LEVAR À ÁGUA ACIMA DA TERRA', vistos: { x: number; z: number }[] = [];
+  document.getElementById('testeLaminaBeira')?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
+    if (!corpo || !mapaJanela) return;
+    b.textContent = `${nome}: PROCURANDO…`;
+    setTimeout(() => {
+      if (!corpo || !mapaJanela) return;
+      const p = lugarDaLamina(mapaJanela.semente, paraCena(corpo.pos), vistos);
+      if (!p) {
+        vistos.length = 0;
+        b.textContent = `${nome}: NENHUM PERTO, TOQUE DE NOVO`;
+        return;
+      }
+      vistos.push(p);
+      porNoPonto(p.x, p.z);
+      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+      rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
+      b.textContent = `${nome}: ${Math.round(p.alto * 100)} CM SEM A MARGEM FIRME`;
+    }, 60);
+  });
+}
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
 // os frutos do galho junto.
@@ -3412,7 +3436,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // M0: o Worker gera o mesmo chão da thread principal.
-  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora, relevoNovo: RELEVO_NOVO.ligada, margemNoChao: MARGEM_NO_CHAO.ligada });
+  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora, relevoNovo: RELEVO_NOVO.ligada, margemNoChao: MARGEM_NO_CHAO.ligada, margemFirme: MARGEM_FIRME.ligada });
   return w;
 }
 
