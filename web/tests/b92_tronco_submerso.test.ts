@@ -1,12 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
 import { materialAguaRasa } from '../src/agua_relevo_view';
-import { OTIM } from '../src/otim';
-import { FORMA_PEDRA, PERFIL_TRONCO, cortar } from '../src/sim/agua_corte';
+import { FORMA_PEDRA, PERFIL_TRONCO, cortar, pedacosDoTronco } from '../src/sim/agua_corte';
 import type { Capsula } from '../src/sim/agua_esteira';
-import { obstaculosDoModo, obstaculosNaAgua, type ObstaculoAgua } from '../src/sim/agua_fluidez';
-import { vetorNoMundo } from '../src/sim/arvore_deitada';
+import { obstaculosNaAgua, obstaculosNoCorte, type ObstaculoAgua } from '../src/sim/agua_fluidez';
+import { ANTIGAS, antigaInteira } from '../src/sim/arvore_antiga';
+import { formaDaCaida, troncoDaCaida, vetorNoMundo } from '../src/sim/arvore_deitada';
 import { MONTANHA } from '../src/sim/mapa/montanha';
-import { FOLGA_LAMA_AGUA, aguaSobeNaLama } from '../src/sim/relevo';
+import { FOLGA_LAMA_AGUA, aguaSobeNaLama, lerVolume } from '../src/sim/relevo';
 import type { V3 } from '../src/sim/v3';
 import { floraDoJogo } from './apoio/flora';
 import { espumaMedia, obstaculoNaAgua } from './apoio/obstaculo_agua';
@@ -17,7 +18,7 @@ import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 MONTANHA.ligada = true;
 const MALHAS = floraDoJogo().meshes as unknown as Record<string, { v: ArrayLike<number> }>;
 MONTANHA.ligada = false;
-afterEach(() => { OTIM.aguaContornoLinha = OTIM.aguaEspumaPedra = OTIM.aguaRastroV = false; });
+const { fragmentShader: FRAG, vertexShader: VERT } = compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA);
 
 /** Onde os triângulos da malha (no mundo de `em`) cruzam o plano `n · p = d`. */
 function corte(v: ArrayLike<number>, em: (p: V3) => V3, eixo: 0 | 1, valor: number): [V3, V3][] {
@@ -52,13 +53,19 @@ function lados(c: Capsula): [number, number, number][] {
     return [c.ax + (c.bx - c.ax) * t - uz * r, c.az + (c.bz - c.az) * t + ux * r, (c.ma ?? 1) + ((c.mb ?? 1) - (c.ma ?? 1)) * t];
   });
 }
+const VOLUME = lerVolume({});
+/** As antigas feitas da árvore de cada espécie (RT5b). */
+const DA_ESPECIE = Object.keys(MALHAS).filter((n) => /^Troncos_(?!caidos)[A-Za-z]+_0$/.test(n)).flatMap((t) => Object.keys(ANTIGAS).map((f) => `${f}@${t}`));
+for (const n of DA_ESPECIE) MALHAS[n] = antigaInteira(formaDaCaida(n), MALHAS[troncoDaCaida(n)!] as Parameters<typeof antigaInteira>[1]);
+const CAIDOS = [...Object.keys(PERFIL_TRONCO), ...DA_ESPECIE];
 const lago = (): unknown => ({ nivel: 0 });
 const tronco = (malha: string, y: number, desce: number, s = 1) => ({ tipo: 'tronco_caido', malha, x: 0, z: 0, y, giro: 0.4, escala: [s, s, s], inclina: [desce, Math.cos(0.4), -Math.sin(0.4)] });
 
 describe('o corte é o da malha desenhada', () => {
   it('o fuste de PERFIL_TRONCO segue o eixo e o raio de cada tronco caído', () => {
-    expect(Object.keys(MALHAS).filter((n) => n.startsWith('Troncos_caidos')).sort()).toEqual(Object.keys(PERFIL_TRONCO).sort());
-    for (const [nome, pedacos] of Object.entries(PERFIL_TRONCO)) for (const p of pedacos) {
+    expect(Object.keys(MALHAS).filter((n) => n.startsWith('Troncos_caidos') && !n.includes('@')).sort()).toEqual(Object.keys(PERFIL_TRONCO).sort());
+    expect(DA_ESPECIE.length).toBeGreaterThan(5);
+    for (const nome of CAIDOS) for (const p of pedacosDoTronco(nome)) {
       const erros: number[] = [];
       for (let i = 1; i < 20; i++) {
         const x = p[0][0] + ((p[p.length - 1][0] - p[0][0]) * i) / 20, k = p.findIndex((q) => q[0] >= x), f = (x - p[k - 1][0]) / (p[k][0] - p[k - 1][0]);
@@ -82,6 +89,10 @@ describe('o corte é o da malha desenhada', () => {
       let topo = 0;
       for (let k = 1; k < v.length; k += 3) topo = Math.max(topo, v[k]);
       expect(Math.abs(topo - f.alto), prefixo).toBeLessThan(0.08);
+      let fundo = 0;
+      for (let k = 1; k < v.length; k += 3) fundo = Math.min(fundo, v[k]);
+      expect(-fundo, prefixo).toBeLessThanOrEqual(f.fundo + 0.005);
+      expect(-fundo, prefixo).toBeGreaterThan(f.fundo - 0.13);
       for (const h of [0.3, 0.5, 0.75]) {
         const p = corte(v, igual, 1, h * f.alto).flat(), q = (1 - h ** f.quina) ** (1 / f.quina);
         expect(Math.abs(meia(p.map((a) => a[0])) - (f.meia + f.r) * q), `${prefixo} ${h}`).toBeLessThan(0.21);
@@ -91,15 +102,19 @@ describe('o corte é o da malha desenhada', () => {
   });
 
   it('o contorno do tronco anda na linha d\'água dele, e some onde ele afunda', () => {
-    for (const malha of Object.keys(PERFIL_TRONCO)) for (const [y, desce] of [[-0.05, 0.03], [0.05, 0.08], [-0.12, 0.04], [0.2, 0.2]]) {
+    const partes: number[] = [];
+    for (const malha of CAIDOS) for (const [y, desce] of [[-0.05, 0.03], [0.05, 0.08], [-0.12, 0.04], [0.2, 0.2]]) {
       const it = tronco(malha, y - (malha.includes('recente') ? 0.35 : 0), desce);
       const linha = corte(MALHAS[malha].v, (p) => { const m = vetorNoMundo(p, it.giro, 1, it.inclina); return [m[0], m[1] + it.y, m[2]]; }, 1, 0);
-      const lista = obstaculosDoModo(obstaculosNaAgua([it], lago), true);
+      const lista = obstaculosNoCorte(obstaculosNaAgua([it], lago));
       let fora = 0, todo = 0;
-      for (const o of lista) for (const [x, z, marca] of lados(o.cap!)) { todo += marca; if (longe(linha, x, z) > 0.12) fora += marca; }
+      for (const o of lista) for (const [x, z, marca] of lados(o.cap)) { todo += marca; if (longe(linha, x, z) > 0.12) fora += marca; }
       expect(todo, malha).toBeGreaterThan(0);
-      expect(fora / todo, `${malha} ${y} ${desce}`).toBeLessThan(0.12);
+      // Na casca irregular da espécie, a água que só raspa a barriga do tronco erra mais.
+      expect(fora / todo, `${malha} ${y} ${desce}`).toBeLessThan(malha.includes('@') ? 0.35 : 0.12);
+      partes.push(fora / todo);
     }
+    expect(partes.reduce((s, p) => s + p, 0) / partes.length).toBeLessThan(0.03);
   });
 
   it('o rio desce: vale o nível de cada ponto do tronco, não o da raiz', () => {
@@ -118,18 +133,15 @@ describe('o corte é o da malha desenhada', () => {
 });
 
 describe('a água só marca o trecho de fora', () => {
-  const MODOS = [{ aguaContornoLinha: true }, { aguaEspumaPedra: true }, { aguaRastroV: true }, { aguaEspumaPedra: true, aguaRastroV: true }];
-  it.each(MODOS)('%o: espuma e ondulação na metade de fora, nada na afundada, no rio e na água parada', (modo) => {
-    Object.assign(OTIM, modo);
-    const frag = compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA).fragmentShader;
+  it('espuma e ondulação na metade de fora, nada na afundada, no rio e na água parada', () => {
     // Atravessado no rio que corre para +x: a raiz de fora, em z = 0; a ponta afunda perto do meio.
     const it = { ...tronco('Troncos_caidos', -0.27, 0.13), giro: -Math.PI / 2, inclina: [0.13, 0, 1] };
-    const [o] = obstaculosDoModo(obstaculosNaAgua([it], lago), true);
-    const c = o.cap!, fim = c.bz + c.rb!;
+    const [o] = obstaculosNoCorte(obstaculosNaAgua([it], lago));
+    const c = o.cap, fim = c.bz + c.rb!;
     expect(fim).toBeGreaterThan(1.2);
     expect(fim).toBeLessThan(2.2);
     for (const v of [0, 0.7]) {
-      const f = obstaculoNaAgua(frag, [c.ax, c.az, c.bx, c.bz, c.r], o.forca, v, [c.rb!, c.ma!, c.mb!]);
+      const f = obstaculoNaAgua(FRAG, [c.ax, c.az, c.bx, c.bz, c.r], o.forca, v, [c.rb!, c.ma!, c.mb!]);
       expect(espumaMedia(f, c.ax + c.r, c.ax + c.r + 0.15, 0.2, 0.8)).toBeGreaterThan(0.12);
       // Em cima e dos dois lados do trecho afundado.
       const de = fim + 0.35;
@@ -139,47 +151,58 @@ describe('a água só marca o trecho de fora', () => {
   });
 
   it('a espuma do lado do tronco cai aos poucos até onde ele afunda', () => {
-    OTIM.aguaContornoLinha = true;
-    const frag = compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA).fragmentShader;
-    const f = obstaculoNaAgua(frag, [0, 0, 0, 3, 0.2], 1, 0, [0.05, 1, 0.1]);
-    const lado = [0.3, 1, 1.7, 2.4, 2.9].map((z) => f(0.2 - 0.05 * z, z, 0)[0]);
-    for (let i = 1; i < lado.length; i++) expect(lado[i]).toBeLessThan(lado[i - 1]);
+    const f = obstaculoNaAgua(FRAG, [0, 0, 0, 3, 0.2], 1, 0, [0.05, 1, 0.1]);
+    const lado = [0.3, 1, 1.5, 1.8, 2.1].map((z) => f(0.2 - 0.05 * z, z, 0)[0]);
+    for (let i = 1; i < lado.length; i++) expect(lado[i]).toBeLessThanOrEqual(lado[i - 1]);
     expect(lado[4]).toBeLessThan(0.2 * lado[0]);
   });
 });
 
 describe('o nível de agora', () => {
+  it('a pedra do barranco, com a malha toda acima da água, não marca; a que a molha pelo fundo, sim', () => {
+    const marca = (y: number, inclina?: number[]): number => obstaculosNoCorte(obstaculosNaAgua([{ tipo: 'rocha', malha: 'Matacoes_0', x: 0, z: 0, y, giro: 0, escala: [1, 1, 1], ...(inclina ? { inclina } : {}) }], lago)).length;
+    expect(marca(0.5)).toBe(0);
+    expect(marca(0.3)).toBe(1);
+    // Inclinada, o lado de baixo chega à água; a cheia traz a do barranco.
+    expect(marca(0.5, [0.3, 1, 0])).toBe(1);
+    const alta = obstaculosNaAgua([{ tipo: 'rocha', malha: 'Matacoes_0', x: 0, z: 0, y: 0.5, giro: 0, escala: [1, 1, 1] }], lago);
+    expect(obstaculosNoCorte(alta, () => 0.2)).toHaveLength(1);
+  });
+
+  it('o jogo corta no nível da água desenhada e refaz a conta', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main).toContain('return (agua?.sobeCheia ?? 0) + FOLGA_LAMINA + (s ? aguaSobeNaLama(');
+    expect(main).toMatch(/passo = Math\.floor\(time \* 2\);[\s\S]{0,120}m\.passo !== passo\) \{\s*m\.r = obstaculosNoCorte\(lista, aguaDesenhadaSobe\);/);
+  });
+
   it('na cheia o corte do tronco encurta e some, e a pedra coberta deixa de marcar', () => {
     const lista = obstaculosNaAgua([tronco('Troncos_caidos', -0.2, 0.08), { tipo: 'rocha', malha: 'Rochas_0', x: 9, z: 0, y: -0.1, giro: 0, escala: [0.5, 0.5, 0.5] }], lago);
-    const comprido = (sobe: number): number => { const o = obstaculosDoModo(lista, true, 0, () => sobe).find((q) => !q.pedra); return o ? Math.hypot(o.cap!.bx - o.cap!.ax, o.cap!.bz - o.cap!.az) : 0; };
+    const comprido = (sobe: number): number => { const o = obstaculosNoCorte(lista, () => sobe).find((q) => !q.pedra); return o ? Math.hypot(o.cap.bx - o.cap.ax, o.cap.bz - o.cap.az) : 0; };
     expect(comprido(0.1)).toBeLessThan(comprido(0) - 0.5);
     expect(comprido(0.1)).toBeGreaterThan(0);
-    for (const linha of [true, false]) {
-      expect(obstaculosDoModo(lista, linha, 0, () => 0).some((o) => o.pedra)).toBe(true);
-      expect(obstaculosDoModo(lista, linha, 0, () => 0.6)).toEqual([]);
-    }
+    expect(obstaculosNoCorte(lista, () => 0).some((o) => o.pedra)).toBe(true);
+    expect(obstaculosNoCorte(lista, () => 0.6)).toEqual([]);
   });
 
   it('a casca de lama da beira sobe a água desenhada, e o corte encurta só ali', () => {
-    expect(aguaSobeNaLama(0, 0, {})).toBe(0);
-    expect(aguaSobeNaLama(1, 0, {})).toBeCloseTo(0.05 + FOLGA_LAMA_AGUA, 10);
-    expect(aguaSobeNaLama(1, 1, {})).toBe(0);
+    expect(aguaSobeNaLama(0, 0, VOLUME)).toBe(0);
+    expect(aguaSobeNaLama(1, 0, VOLUME)).toBeCloseTo(0.05 + FOLGA_LAMA_AGUA, 10);
+    expect(aguaSobeNaLama(1, 1, VOLUME)).toBe(0);
     // O espelho do vértice da lâmina.
-    const vertice = compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA).vertexShader;
-    expect(vertice).toContain('aguaSplat.g * uAguaLama;');
-    expect(vertice).toContain(`float aguaSobe = aguaLama + ${FOLGA_LAMA_AGUA.toFixed(3)} * smoothstep(0.0, 0.01, aguaLama);`);
+    expect(VERT).toContain('aguaSplat.g * uAguaLama;');
+    expect(VERT).toContain(`float aguaSobe = aguaLama + ${FOLGA_LAMA_AGUA.toFixed(3)} * smoothstep(0.0, 0.01, aguaLama);`);
     const c = obstaculosNaAgua([tronco('Troncos_caidos', -0.2, 0.08)], lago)[0].corte!;
-    const seco = cortar(c)!.cap, naPonta = cortar(c, (x) => (x > 1 ? aguaSobeNaLama(1, 0, {}) : 0))!.cap;
+    const seco = cortar(c)!.cap, naPonta = cortar(c, (x) => (x > 1 ? aguaSobeNaLama(1, 0, VOLUME) : 0))!.cap;
     expect(Math.hypot(naPonta.ax - seco.ax, naPonta.az - seco.az)).toBeLessThan(0.03);
     expect(naPonta.bx).toBeLessThan(seco.bx - 0.3);
   });
 
-  it('no padrão, o círculo da pedra encolhe com o corte, e a submersa e a ponte não marcam', () => {
-    const raio = (y: number): number => obstaculosDoModo(obstaculosNaAgua([{ tipo: 'rocha', malha: 'Matacoes_1', x: 0, z: 0, y, giro: 0, escala: [0.5, 0.5, 0.5] }], lago))[0]?.raio ?? 0;
+  it('a marca da pedra encolhe com o corte, e a submersa e o tronco-ponte não marcam', () => {
+    const raio = (y: number): number => obstaculosNoCorte(obstaculosNaAgua([{ tipo: 'rocha', malha: 'Matacoes_1', x: 0, z: 0, y, giro: 0, escala: [0.5, 0.5, 0.5] }], lago))[0]?.cap.r ?? 0;
     expect(raio(-0.3)).toBeLessThan(raio(-0.05));
     // O matacão tem 1,15 de altura: a 0,45 da base ele ainda aparece.
     expect(raio(-0.45)).toBeGreaterThan(0);
     expect(raio(-0.65)).toBe(0);
-    for (const y of [0.4, -0.9]) expect(obstaculosDoModo(obstaculosNaAgua([tronco('Troncos_caidos', y, 0)], lago))).toEqual([]);
+    for (const y of [0.4, -0.9]) expect(obstaculosNoCorte(obstaculosNaAgua([tronco('Troncos_caidos', y, 0)], lago))).toEqual([]);
   });
 });

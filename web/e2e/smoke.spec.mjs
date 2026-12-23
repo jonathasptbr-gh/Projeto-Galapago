@@ -224,18 +224,18 @@ test('opções abrem pela HUD real', async ({ page }) => {
   await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
   // TESTES DA VERSÃO: o botão troca o rótulo, a chave e a preferência; dois cliques voltam.
   await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
-  await expect(page.locator('#testeContornoLinha')).toHaveText("CONTORNO NA LINHA D'ÁGUA: OFF");
+  await expect(page.locator('#testeAguaAcertos')).toHaveText('ACERTOS DA ÁGUA: OFF');
   const testes = await page.evaluate(() => {
     const g = window.__GALAPAGO__;
     const clicar = () => {
-      document.getElementById('testeContornoLinha').click();
+      document.getElementById('testeAguaAcertos').click();
       g.pipeline.render(g.world.group.parent, g.rig.camera);
-      return [document.getElementById('testeContornoLinha').textContent, g.otim.aguaContornoLinha, localStorage.getItem('galapago-teste-contorno-linha-ag1b')];
+      return [document.getElementById('testeAguaAcertos').textContent, g.otim.aguaAcertos, localStorage.getItem('galapago-teste-agua-acertos-cb5')];
     };
     return { ida: clicar(), volta: clicar(), perdido: g.pipeline.renderer.getContext().isContextLost() };
   });
-  expect(testes.ida).toEqual(["CONTORNO NA LINHA D'ÁGUA: ON", true, '1']);
-  expect(testes.volta).toEqual(["CONTORNO NA LINHA D'ÁGUA: OFF", false, '0']);
+  expect(testes.ida).toEqual(['ACERTOS DA ÁGUA: ON', true, '1']);
+  expect(testes.volta).toEqual(['ACERTOS DA ÁGUA: OFF', false, '0']);
   expect(testes.perdido).toBe(false);
   // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
   const modoCaminho = await page.evaluate(() => {

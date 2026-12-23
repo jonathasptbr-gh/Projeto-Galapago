@@ -40,7 +40,7 @@ describe('N1 — os obstáculos mais perto sem ordenar a lista inteira', () => {
       const lista: ObstaculoAgua[] = [];
       for (let i = 0; i < n; i++) {
         // Coordenadas em passo de 0,5: muitos empates exatos de distância.
-        lista.push({ x: Math.round(rng.next() * 40) / 2, z: Math.round(rng.next() * 40) / 2, raio: rng.next() });
+        lista.push({ x: Math.round(rng.next() * 40) / 2, z: Math.round(rng.next() * 40) / 2, forca: rng.next() });
         if (rng.next() < 0.1 && i > 0) lista.push(lista[Math.floor(rng.next() * i)]);
       }
       const x = Math.round(rng.next() * 40) / 2, z = Math.round(rng.next() * 40) / 2;

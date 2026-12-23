@@ -1,8 +1,7 @@
 /**
- * O V NA ÁGUA e o limiar da pedra — regras puras das opções ESPUMA NA
- * CORRENTEZA e V DO RASTRO (`OTIM.aguaEspumaPedra`, `OTIM.aguaRastroV`).
+ * O V DO ANIMAL NA ÁGUA — regras puras.
  *
- * O V do animal sai dos mesmos epicentros do rastro de hoje. Cada um abre um
+ * O V do animal sai dos epicentros do rastro (`sim/agua_fluidez`). Cada um abre um
  * círculo; a borda comum desses círculos (a envoltória) são dois braços. Aqui
  * se acha, por epicentro, o ponto em que o círculo toca cada braço; o shader
  * liga os pontos vizinhos e desenha neles a crista e a espuma. Por isso o
@@ -12,13 +11,6 @@ import {
   ANDOU_RASTRO, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, VIDA_EPICENTRO, velocidadeOndaRastro, type EpicentroAgua,
 } from './agua_fluidez';
 import { clamp01 } from './rng';
-
-/**
- * A parte de fora da pedra ou do tronco (a `forca` da seção, √ da fração da
- * altura fora d'água) abaixo da qual ele não marca a água, e a que marca por
- * inteiro: até ~12 % de fora, nada; de ~36 % em diante, tudo.
- */
-export const LIMIAR_AFUNDADO: readonly [number, number] = [0.35, 0.6];
 
 /** Meia largura do corpo na água: onde os braços nascem (u). */
 export const BRACO_NASCE = 0.13;

@@ -5,7 +5,7 @@ import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
 
 /**
  * B45/B45b (o que ficou): os botões do tronco, do nado e da pedra no rio, e a
- * seção do objeto na linha d'água (lida pelo contorno do AG1b e pelos botões).
+ * seção do objeto na linha d'água (lida pela espuma, pelo V e pelos botões).
  */
 describe('B45 — LOBO NO TRONCO NA ÁGUA e o nado', () => {
   it('LOBO NO TRONCO NA ÁGUA e o trecho de nado (rio acima no rio; água parada no lago)', () => {

@@ -133,8 +133,7 @@ export const FOLGA_LAMINA = 0.008;
  */
 export const FOLGA_LAMA_AGUA = 0.015;
 /** Quanto a lâmina d'água desenhada sobe com a casca de lama: espelho do vértice de `agua_relevo_view`. */
-export function aguaSobeNaLama(umidade: number, neve: number, cfg: VolumeCfg): number {
-  const v = lerVolume(cfg);
+export function aguaSobeNaLama(umidade: number, neve: number, v: Volume): number {
   const lama = (1 - cobertura(fracao(neve, 0), v.neve_borda)) * fracao(umidade, 0) * v.lama_altura;
   return lama + FOLGA_LAMA_AGUA * smoothstep(0, 0.01, lama);
 }

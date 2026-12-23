@@ -1,31 +1,32 @@
 /**
  * O OBJETO CORTADO PELA ÁGUA — lógica pura: onde a superfície de agora corta a
  * pedra e o tronco caído. A espuma, o contorno, o V e a ondulação nascem só
- * desse corte (`sim/agua_fluidez.obstaculosDoModo`).
+ * desse corte (`sim/agua_fluidez.obstaculosNoCorte`).
  *
  * As medidas são as das malhas (`tests/b92_tronco_submerso` as confere): a
  * altura e a pegada de cada pedra, e o eixo e o raio do tronco ao longo dele.
  * O tronco afina, entorta e se inclina, e o rio desce: o corte é ponto a ponto.
  */
 import type { V3 } from './v3';
-import { formaDaCaida, vetorNoMundo } from './arvore_deitada';
+import { ANTIGAS, fusteDaAntiga } from './arvore_antiga';
+import { formaDaCaida, troncoDaCaida, vetorNoMundo } from './arvore_deitada';
 import { fervuraSubmersa, secaoPedra, type Capsula, type SecaoNaAgua } from './agua_esteira';
 import { clamp01 } from './rng';
 
-/** Uma forma de pedra na escala 1: meio comprimento e raio da pegada, altura do topo e `quina` (2 = elipsoide; mais = topo chato). */
-export interface FormaDaPedra { meia: number; r: number; alto: number; quina: number }
+/** Uma forma de pedra na escala 1: meio comprimento e raio da pegada, altura do topo, `quina` (2 = elipsoide; mais = topo chato) e quanto a malha desce abaixo da base. */
+export interface FormaDaPedra { meia: number; r: number; alto: number; quina: number; fundo: number }
 export const FORMA_PEDRA: Readonly<Record<string, FormaDaPedra>> = {
-  Rochas: { meia: 0.25, r: 0.6, alto: 0.78, quina: 2 },
-  Matacoes: { meia: 0.02, r: 0.78, alto: 1.15, quina: 2.4 },
-  Blocos: { meia: 0.08, r: 0.82, alto: 1.29, quina: 3 },
-  Passos: { meia: 0, r: 0.76, alto: 0.79, quina: 8 },
+  Rochas: { meia: 0.25, r: 0.6, alto: 0.78, quina: 2, fundo: 0.07 },
+  Matacoes: { meia: 0.02, r: 0.78, alto: 1.15, quina: 2.4, fundo: 0.36 },
+  Blocos: { meia: 0.08, r: 0.82, alto: 1.29, quina: 3, fundo: 0.42 },
+  Passos: { meia: 0, r: 0.76, alto: 0.79, quina: 8, fundo: 0.34 },
 };
 export const formaDaPedra = (malha: string | undefined): FormaDaPedra =>
   FORMA_PEDRA[(malha ?? '').replace(/_\d+$/, '')] ?? FORMA_PEDRA.Rochas;
 
 /** Um ponto do eixo do fuste: `[x, y, z, raio]`. */
 type PontoDoFuste = readonly [number, number, number, number];
-/** O fuste de cada tronco caído na escala 1, sem os galhos: um pedaço, ou os dois do tronco partido. */
+/** O fuste de cada tronco caído de desenho próprio na escala 1, sem os galhos: um pedaço, ou os dois do tronco partido. */
 export const PERFIL_TRONCO: Readonly<Record<string, readonly (readonly PontoDoFuste[])[]>> = {
   Troncos_caidos: [[[0, 0.25, 0, 0.26], [1.4, 0.25, 0.05, 0.25], [3.7, 0.27, 0.13, 0.22]]],
   Troncos_caidos_1: [[[0, 0.15, 0, 0.15], [2.6, 0.13, 0.02, 0.11], [5.2, 0.08, 0.01, 0.07]]],
@@ -33,9 +34,13 @@ export const PERFIL_TRONCO: Readonly<Record<string, readonly (readonly PontoDoFu
   Troncos_caidos_3: [[[0, 0.17, 0, 0.17], [2.1, 0.16, 0.01, 0.16]], [[2.3, 0.14, 0.2, 0.14], [3, 0.14, 0.36, 0.12], [4, 0.1, 0.52, 0.1]]],
   Troncos_caidos_recente_0: [[[0, 0.57, 0.01, 0.19], [2.7, 0.42, 0.08, 0.13], [5.4, 0.17, 0.08, 0.04]]],
 };
-/** Os pedaços do fuste da malha. */
-export const pedacosDoTronco = (malha: string | undefined): readonly (readonly PontoDoFuste[])[] =>
-  PERFIL_TRONCO[formaDaCaida(malha ?? '')] ?? PERFIL_TRONCO.Troncos_caidos;
+const FUSTE_ANTIGA: Readonly<Record<string, readonly (readonly PontoDoFuste[])[]>> =
+  Object.fromEntries(Object.keys(ANTIGAS).map((f) => [f, fusteDaAntiga(f)]));
+/** Os pedaços do fuste da malha: a antiga feita da árvore da espécie tem o fuste dela. */
+export function pedacosDoTronco(malha = ''): readonly (readonly PontoDoFuste[])[] {
+  const forma = formaDaCaida(malha);
+  return (troncoDaCaida(malha) && FUSTE_ANTIGA[forma]) || PERFIL_TRONCO[forma] || PERFIL_TRONCO.Troncos_caidos;
+}
 
 /** Um ponto do eixo do tronco no mundo e o nível da água ali. */
 export interface EstacaoTronco { x: number; y: number; z: number; r: number; nivel: number }
@@ -45,8 +50,15 @@ export type SubidaDaAgua = (x: number, z: number) => number;
 
 /** O que basta para cortar o objeto de novo quando o nível muda. */
 export type CorteNaAgua =
-  | { pe: Capsula; y: number; alto: number; quina: number; nivel: number }
+  | { pe: Capsula; y: number; alto: number; quina: number; nivel: number; fundo: number }
   | { tronco: EstacaoTronco[] };
+
+/**
+ * A parte de fora da pedra ou do tronco (a `forca` da seção, √ da fração da
+ * altura fora d'água) abaixo da qual ele não marca a água, e a que marca por
+ * inteiro: até ~12 % de fora, nada; de ~36 % em diante, tudo.
+ */
+export const LIMIAR_AFUNDADO: readonly [number, number] = [0.35, 0.6];
 
 /** Pontos do eixo do tronco em que o corte é conferido. */
 const ESTACOES = 25;
@@ -125,6 +137,7 @@ export function secaoTronco(eixo: readonly EstacaoTronco[], sobe?: SubidaDaAgua)
 /** O corte no nível de sempre, ou no da água desenhada (`sobe`). */
 export function cortar(c: CorteNaAgua, sobe?: SubidaDaAgua): SecaoNaAgua | null {
   if ('tronco' in c) return secaoTronco(c.tronco, sobe);
-  const { pe } = c;
-  return secaoPedra(pe, c.y, c.alto, c.nivel + (sobe ? sobe((pe.ax + pe.bx) / 2, (pe.az + pe.bz) / 2) : 0), c.quina);
+  const { pe } = c, nivel = c.nivel + (sobe ? sobe((pe.ax + pe.bx) / 2, (pe.az + pe.bz) / 2) : 0);
+  // A pedra do barranco, com o fundo acima da água, não a toca.
+  return nivel < c.y - c.fundo ? null : secaoPedra(pe, c.y, c.alto, nivel, c.quina);
 }

@@ -3,11 +3,10 @@
  *
  * A pedra e o tronco como cápsula (raiz → ponta) com a correnteza amostrada
  * uma vez por objeto (`correntezaNoObstaculo`), a seção da pedra na linha d'água
- * (`secaoPedra`; a do tronco está em `sim/agua_corte`), o espelho do contorno do AG1b
- * (`contornoAntigoEm`) e os pontos dos botões de teste (pedra, tronco e nado).
- * O RASTRO NA ÁGUA desenhado é o ANTIGO (`agua_relevo_view`).
+ * (`secaoPedra`; a do tronco está em `sim/agua_corte`) e os pontos dos botões
+ * de teste (pedra, tronco e nado). O desenho é o de `agua_correnteza`.
  */
-import { clamp01, smoothstep } from './rng';
+import { smoothstep } from './rng';
 
 /**
  * Uma cápsula na água: segmento (ax, az) → (bx, bz) de raio `r`. O tronco
@@ -89,24 +88,6 @@ export function secaoPedra(cap: Capsula, base: number, altura: number, nivel: nu
   }
   const q = (1 - (h / altura) ** quina) ** (1 / quina);
   return { cap: escalarCapsula(cap, q), forca: Math.sqrt(1 - h / altura), fervura: 0 };
-}
-
-/**
- * AG1b: o contorno do ANTIGO com o CONTORNO NA LINHA D'ÁGUA ligado. Espelho do
- * GLSL de `LACO_ANTIGO_LINHA` (`agua_contorno_linha`), sem ruído nem tempo, na seção `c` do objeto na
- * linha d'água: a distância à casca (`d0`), a linha de contato,
- * exp(−(d0/0,05)²), e o teto dos anéis (0,45 × a força, até 0,9 u da casca), os dois vezes a marca dali.
- * A espuma e o anel nascem só aqui: fora da seção não há contorno.
- * @soTeste cópia em TS da conta do shader; `tests/glsl_agua.test.ts` a compara com ele.
- */
-export function contornoAntigoEm(x: number, z: number, c: Capsula, forca = 1): { d0: number; contato: number; aneis: number } {
-  const sx = c.bx - c.ax, sz = c.bz - c.az;
-  const l2 = sx * sx + sz * sz;
-  const t = l2 > 1e-9 ? clamp01(((x - c.ax) * sx + (z - c.az) * sz) / l2) : 0;
-  const ma = c.ma ?? 1, marca = ma + ((c.mb ?? 1) - ma) * t;
-  const d0 = Math.hypot(x - c.ax - sx * t, z - c.az - sz * t) - (c.r + ((c.rb ?? c.r) - c.r) * t);
-  const aneis = d0 >= 0 && d0 <= 0.9 ? 0.45 * clamp01(forca) * marca * (1 - d0 / 0.9) ** 2 : 0;
-  return { d0, contato: Math.exp(-((d0 / 0.05) ** 2)) * marca, aneis };
 }
 
 // ---------------------------------------------------------------------------

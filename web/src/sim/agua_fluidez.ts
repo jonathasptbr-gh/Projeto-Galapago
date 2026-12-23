@@ -13,7 +13,7 @@
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
 import { formaDaCaida } from './arvore_deitada';
 import { correntezaNoObstaculo, type Capsula, type Correnteza } from './agua_esteira';
-import { cortar, eixoDoTronco, formaDaPedra, pedacosDoTronco, type CorteNaAgua, type SubidaDaAgua } from './agua_corte';
+import { LIMIAR_AFUNDADO, cortar, eixoDoTronco, formaDaPedra, pedacosDoTronco, type CorteNaAgua, type SubidaDaAgua } from './agua_corte';
 import { CHUVA_SEM_PINGO } from './chuva_agua';
 import { clamp01, smoothstep } from './rng';
 
@@ -161,7 +161,7 @@ export interface EpicentroAgua {
   tipo: 'passo' | 'acao';
   /** Velocidade RELATIVA à água (u/s), não unitária; zero na ação isotrópica. */
   dx: number; dz: number;
-  /** A corrente (u/s) onde ele nasceu; ausente = água parada. Só o V DO RASTRO a lê. */
+  /** A corrente (u/s) onde ele nasceu; ausente = água parada. Só o V do rastro a lê. */
   correnteX?: number; correnteZ?: number;
 }
 export interface AmostraRastro {
@@ -179,7 +179,7 @@ export interface HistoricoRastro {
   percorrido: number;
   /** Anéis e esteira do corpo na última amostra (`rastroCriatura`). */
   contato: { aneis: number; esteira: number };
-  /** V DO RASTRO: o corpo na última amostra, como o epicentro que ele soltaria agora; `null` parado ou no seco. */
+  /** O corpo na última amostra, como o epicentro que ele soltaria agora; `null` parado ou no seco. */
   ponta?: EpicentroAgua | null;
 }
 export function criarRastroAgua(): HistoricoRastro {
@@ -260,58 +260,30 @@ export function adiarEpicentros(epicentros: readonly EpicentroAgua[], atraso: nu
   return atraso === 0 ? epicentros : epicentros.map((e) => ({ ...e, t0: e.t0 + atraso }));
 }
 
-/** Envelope estilizado, não dispersão Kelvin física. Cada emissão é circular;
- * só perto da tangência radial·Uhat = c/|U| fica forte. O histórico faz a curva. */
+/** O V é estilizado, não dispersão Kelvin física. Cada emissão é um círculo, e o
+ * braço passa na tangência dele (`sim/agua_rastro`). O histórico faz a curva. */
 export const RASTRO_FRENTE_CORPO = 0.45;
 export const RASTRO_ARRASTO = 1;
 export const RASTRO_VIDA_CORRENTE = 0.9;
 export const RASTRO_RAZAO_ONDA = 0.38;
 export const RASTRO_ONDA_MAX = 0.65;
-export const RASTRO_TANGENCIA = 0.24;
 /** Até esta velocidade (u/s) a emissão é uma ação parada: um anel inteiro, sem o V. */
 export const ANDOU_RASTRO = 0.1;
 /**
  * c adapta-se para até o rio mínimo deixar rastro, sem alegar limiar físico.
- * Espelho do GLSL de `agua_relevo_view` (o `c` do laço dos epicentros).
+ * `sim/agua_rastro` abre os braços por ela.
  */
 export function velocidadeOndaRastro(v: number): number {
   return v > ANDOU_RASTRO ? Math.min(RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA * v) : RASTRO_ONDA_MAX;
 }
-/**
- * O envelope angular, sem recorte lateral nem braços retos. Espelho do GLSL de
- * `agua_relevo_view` (o `angular` do laço dos epicentros).
- * @soTeste cópia em TS da conta do shader; `tests/glsl_agua.test.ts` a compara com ele.
- */
-export function pesoTangenciaRastro(cosseno: number, v: number, idade: number): number {
-  if (!(v > ANDOU_RASTRO)) return 1;
-  const largura = RASTRO_TANGENCIA + 0.2 * Math.exp(-Math.max(0, idade) / 0.22);
-  const faixa = (cosseno - velocidadeOndaRastro(v) / Math.max(v, 1e-4)) / largura;
-  return Math.exp(-faixa * faixa);
-}
-/**
- * Vida (s) do rastro na água que corre a `velocidade` u/s: parado 3,6 s.
- * Espelho do GLSL de `agua_relevo_view` (o `vidaMax` do laço dos epicentros).
- * @soTeste cópia em TS da conta do shader; `tests/glsl_agua.test.ts` a compara com ele.
- */
-export function vidaRastro(velocidade: number): number {
-  return VIDA_EPICENTRO / (1 + RASTRO_VIDA_CORRENTE * Math.max(0, velocidade));
-}
-
-/** Preserva vizinhos recentes (e tangências): BAIXA encurta, não pontilha a cauda. */
-export function selecionarEpicentros(lista: readonly EpicentroAgua[], teto: number): readonly EpicentroAgua[] {
-  const n = Math.max(0, Math.min(lista.length, Math.floor(teto)));
-  return n ? lista.slice(-n) : [];
-}
-
-/** Obstáculo parado na água (rocha, tronco caído): centro e raio em u. */
+/** Obstáculo parado na água (rocha, tronco caído). */
 export interface ObstaculoAgua {
   x: number;
   z: number;
-  raio: number;
   /**
    * R8: a forma de verdade (cápsula: a pedra pelo giro, o tronco da raiz à
-   * ponta) e a correnteza NO objeto, amostrada uma vez no chunk. Ausente =
-   * o círculo de `x, z, raio` parado (lago, teste antigo).
+   * ponta) e a correnteza NO objeto, amostrada uma vez no chunk. Sem `cap`,
+   * a água de sempre não o corta (só a cheia pode trazê-lo).
    */
   cap?: Capsula;
   corr?: Correnteza;
@@ -325,36 +297,23 @@ export interface ObstaculoAgua {
   fervura?: number;
   /** O corte, para refazer a seção na cheia; ausente = a seção não muda (item sem altura). */
   corte?: CorteNaAgua;
-  /** O tronco que só toca a água pela cápsula, não pela raiz: fora da lista do padrão, que desenha a raiz. */
-  foraDoAntigo?: boolean;
 }
+
+/** O obstáculo como a água o desenha: a seção e a força são certas, e (x, z) é o meio dela. */
+export type ObstaculoNoCorte = ObstaculoAgua & { cap: Capsula; forca: number };
 
 /**
  * Os obstáculos que o RASTRO NA ÁGUA desenha, no nível da água desenhada
- * (`sobe`: a cheia, a casca de lama): só quem a superfície corta. O que está inteiro
- * abaixo dela, ou acima, não marca a água.
- *
- * Com `linha` (o CONTORNO NA LINHA D'ÁGUA e os retoques da correnteza), a
- * seção inteira, e o ponto da escolha dos mais perto é o meio dela;
- * `forcaMinima` (ESPUMA NA CORRENTEZA) tira também quem está quase todo
- * afundado. No padrão, o círculo do pé: o da pedra encolhe com o corte, e o do
- * tronco só vale se o corte chega nele.
+ * (`sobe`: a cheia, a casca de lama): só quem a superfície corta. O que está
+ * abaixo dela, inteiro ou quase (`LIMIAR_AFUNDADO`), ou todo acima não marca.
  */
-export function obstaculosDoModo(lista: readonly ObstaculoAgua[], linha = false, forcaMinima = 0, sobe?: SubidaDaAgua): ObstaculoAgua[] {
-  const out: ObstaculoAgua[] = [];
+export function obstaculosNoCorte(lista: readonly ObstaculoAgua[], sobe?: SubidaDaAgua): ObstaculoNoCorte[] {
+  const out: ObstaculoNoCorte[] = [];
   for (const o of lista) {
     const secao = o.corte && sobe ? cortar(o.corte, sobe) : o.cap ? { cap: o.cap, forca: o.forca ?? 1, fervura: o.fervura ?? 0 } : null;
-    if (!secao || secao.fervura > 0) continue;
+    if (!secao || secao.fervura > 0 || secao.forca <= LIMIAR_AFUNDADO[0]) continue;
     const { cap, forca } = secao;
-    if (linha) {
-      if (forca > forcaMinima) out.push({ ...o, cap, forca, x: (cap.ax + cap.bx) / 2, z: (cap.az + cap.bz) / 2 });
-      continue;
-    }
-    if (o.foraDoAntigo) continue;
-    const c = o.corte;
-    if (!c) out.push(o);
-    else if ('pe' in c) out.push({ ...o, raio: o.raio * Math.min(1, cap.r / c.pe.r) });
-    else if (Math.min(Math.hypot(cap.ax - o.x, cap.az - o.z), Math.hypot(cap.bx - o.x, cap.bz - o.z)) < o.raio) out.push(o);
+    out.push({ ...o, cap, forca, x: (cap.ax + cap.bx) / 2, z: (cap.az + cap.bz) / 2 });
   }
   return out;
 }
@@ -407,13 +366,13 @@ export function obstaculosNaAgua(
       if (Number.isNaN(nivel)) nivel = nivelDe(a);
       return true;
     };
-    // B45c: `tocaAntigo` é o critério da 0.1.106 (o centro ou um dos quatro
-    // pontos da pegada); o RASTRO NA ÁGUA ANTIGO desenha só esses.
-    const tocaAntigo = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => molha(it.x + dx * raio, it.z + dz * raio)).some(Boolean);
-    const toca = tocaAntigo ||
-      [0.25, 0.5, 0.75, 1].map((t) => molha(pe.ax + (pe.bx - pe.ax) * t, pe.az + (pe.bz - pe.az) * t)).some(Boolean);
+    // O centro, os quatro pontos da pegada e o comprimento da cápsula.
+    const toca = [
+      ...[[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => molha(it.x + dx * raio, it.z + dz * raio)),
+      ...[0.25, 0.5, 0.75, 1].map((t) => molha(pe.ax + (pe.bx - pe.ax) * t, pe.az + (pe.bz - pe.az) * t)),
+    ].some(Boolean);
     if (!toca) continue;
-    cortesDoItem(it, pe, nivel, aguaEm).forEach((corte, i) => {
+    for (const corte of cortesDoItem(it, pe, nivel, aguaEm)) {
       const secao = corte ? cortar(corte) : { cap: pe, forca: 1, fervura: 0 };
       // Fora da água de agora: só a cheia pode trazê-lo.
       const cap = secao?.cap;
@@ -422,14 +381,13 @@ export function obstaculosNaAgua(
         const a = aguaEm(x, z);
         return eAguaFluxo(a) ? fluxoVisual(a, x, z, []) : null;
       });
-      const o: ObstaculoAgua = { x: it.x, z: it.z, raio, corr, pedra: it.tipo === 'rocha' };
+      const o: ObstaculoAgua = { x: it.x, z: it.z, corr, pedra: it.tipo === 'rocha' };
       if (cap) o.cap = cap;
       if (corte) o.corte = corte;
       if (secao && secao.forca < 1) o.forca = secao.forca;
       if (secao && secao.fervura > 0) o.fervura = secao.fervura;
-      if (!tocaAntigo || i > 0) o.foraDoAntigo = true;
       out.push(o);
-    });
+    }
   }
   return out;
 }
@@ -448,8 +406,9 @@ function cortesDoItem(it: ItemObstaculo, pe: Capsula, nivel: number, aguaEm: (x:
   const { y } = it;
   if (typeof y !== 'number' || !Number.isFinite(nivel)) return [null];
   if (it.tipo !== 'tronco_caido') {
-    const { alto, quina } = formaDaPedra(it.malha);
-    return [{ pe, y, alto: alto * Math.abs(it.escala[1] ?? it.escala[0] ?? 1), quina, nivel }];
+    const { alto, quina, fundo, r } = formaDaPedra(it.malha), s = Math.abs(it.escala[1] ?? it.escala[0] ?? 1), a = it.inclina?.[0] ?? 0;
+    // Inclinada, o lado de baixo desce mais.
+    return [{ pe, y, alto: alto * s, quina, nivel, fundo: (fundo * Math.cos(a) + r * Math.abs(Math.sin(a))) * s }];
   }
   return pedacosDoTronco(it.malha).map((p) => {
     const tronco = eixoDoTronco(p, { ...it, y }, it.inclina ?? it.assenta).map((e) => ({ ...e, nivel: nivelDe(aguaEm(e.x, e.z)) }));
@@ -488,7 +447,7 @@ export function capsulaDoItem(it: ItemObstaculo): Capsula {
  * Os `max` obstáculos mais perto de `(x, z)` (empate pela ordem da lista), em
  * ordem de distância — o shader recebe só esses, por quadro.
  */
-export function obstaculosPerto(lista: readonly ObstaculoAgua[], x: number, z: number, max: number): ObstaculoAgua[] {
+export function obstaculosPerto<O extends { x: number; z: number }>(lista: readonly O[], x: number, z: number, max: number): O[] {
   if (max <= 0) return [];
   return lista
     .map((o, i) => ({ o, i, d: Math.hypot(o.x - x, o.z - z) }))
@@ -503,12 +462,12 @@ export function obstaculosPerto(lista: readonly ObstaculoAgua[], x: number, z: n
  * índice) — o empate fica com o de menor índice, como no `sort` estável.
  * Distância NaN (coordenada inválida) cai na conta antiga.
  */
-export function obstaculosMaisPerto(lista: readonly ObstaculoAgua[], x: number, z: number, max: number): ObstaculoAgua[] {
+export function obstaculosMaisPerto<O extends { x: number; z: number }>(lista: readonly O[], x: number, z: number, max: number): O[] {
   if (max <= 0) return [];
   const n = Math.min(Math.floor(max), lista.length);
   if (!(n > 0)) return obstaculosPerto(lista, x, z, max);
   const ds: number[] = [];
-  const os: ObstaculoAgua[] = [];
+  const os: O[] = [];
   for (let i = 0; i < lista.length; i++) {
     const o = lista[i];
     const d = Math.hypot(o.x - x, o.z - z);

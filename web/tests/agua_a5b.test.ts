@@ -6,13 +6,9 @@ import {
   RASTRO_FRENTE_CORPO,
   RASTRO_ARRASTO,
   VIDA_EPICENTRO,
-  pesoTangenciaRastro,
-  velocidadeOndaRastro,
-  vidaRastro,
   avancarRastroAgua,
   criarRastroAgua,
   fluxoVisual,
-  selecionarEpicentros,
   velocidadeCorrenteza,
   type AmostraRastro,
   type HistoricoRastro,
@@ -48,20 +44,6 @@ describe('água A5b — epicentros presos ao mapa', () => {
     expect(pulo.epicentros[0]).toMatchObject({ dx: 0, dz: 0 });
   });
 
-  it('concentra na tangência positiva sem recorte lateral; corrente apaga mais rápido', () => {
-    for (const v of [0.3, 1, 4]) {
-      const c = velocidadeOndaRastro(v), cos = c / v;
-      expect(c).toBeLessThan(v); // até rio mínimo tem envelope estilizado
-      expect(pesoTangenciaRastro(cos, v, 1)).toBe(1);
-      expect(pesoTangenciaRastro(-cos, v, 1)).toBeLessThan(0.2);
-      expect(pesoTangenciaRastro(1, v, 1)).toBeLessThan(0.01);
-      expect(pesoTangenciaRastro(cos + 0.2, v, 1)).toBeGreaterThan(0.4);
-    }
-    expect(vidaRastro(0)).toBe(VIDA_EPICENTRO);
-    expect(vidaRastro(1)).toBeLessThan(vidaRastro(0.3));
-    expect(vidaRastro(1.6)).toBeGreaterThan(1);
-  });
-
   it('o epicentro não acompanha o animal e expira pela idade', () => {
     let h = andar([molhada(0, 0), molhada(0.7, 0.7)]);
     const antes = h.epicentros.map((e) => ({ ...e }));
@@ -86,20 +68,10 @@ describe('água A5b — epicentros presos ao mapa', () => {
     expect(andar([molhada(0, 0), molhada(1, 1), molhada(1.5, 0.2)]).epicentros).toEqual([]);
   });
 
-  it('teto fixo; perfis mantêm vizinhos recentes sem buracos de amostragem', () => {
-    const h = andar(Array.from({ length: 40 }, (_, i) => molhada(i * 0.4, i * 0.1)));
-    expect(h.epicentros.length).toBe(MAX_EPICENTROS_AGUA);
-    for (const teto of [6, 12, 24]) {
-      const sel = selecionarEpicentros(h.epicentros, teto);
-      expect(sel).toEqual(h.epicentros.slice(-teto));
-      for (let i = 1; i < sel.length; i++) {
-        expect(sel[i].x - sel[i - 1].x).toBeCloseTo(PASSO_EPICENTRO, 6);
-        // Tangências consecutivas: separação normal = expansão no intervalo.
-        const c = velocidadeOndaRastro(4), dt = sel[i].t0 - sel[i - 1].t0;
-        expect((sel[i].x - sel[i - 1].x) * c / 4).toBeCloseTo(c * dt, 6);
-      }
-    }
-    expect(selecionarEpicentros(h.epicentros, 0)).toEqual([]);
+  it('o histórico tem teto: ficam os mais novos', () => {
+    const { epicentros } = andar(Array.from({ length: 40 }, (_, i) => molhada(i * 0.4, i * 0.1)));
+    expect(epicentros).toHaveLength(MAX_EPICENTROS_AGUA);
+    expect(epicentros[MAX_EPICENTROS_AGUA - 1].t0).toBeGreaterThan(3.8);
   });
 
   it('parado no rio emite contra fluxo e deixa ondas a jusante; lago não', () => {
