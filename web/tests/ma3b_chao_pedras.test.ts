@@ -1,4 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import superficieJson from '../../dados/superficie.json';
+import { criarChao } from '../src/chao_view';
+import { comBiomasRelevo } from '../src/terreno_relevo_view';
+import { compilar } from './apoio/shader';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
@@ -8,6 +13,7 @@ import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
 import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { strideNiveis } from '../src/sim/niveis';
+import { LADO_LAJE, lajeDoChao } from '../src/sim/pedra_laje';
 import { CELULA_CARTAO, TOM_MINIMO, atlasDasPedras, malhaDoChao } from '../src/sim/pedra_cartao';
 
 const SEMENTES = [42, 7, 203];
@@ -28,6 +34,26 @@ describe('MA3b: chão de pedras', () => {
     for (const s of SEMENTES) lotes.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: gramaDoChunk(cx, cz, s).pedras })));
   });
   afterAll(() => { MONTANHA.ligada = false; });
+  /** O chunk com mais pedras destacadas. */
+  const maisPedras = (): LotePedras => SEMENTES.flatMap((s) => lotes.get(s)!.flatMap(({ p }) => p ?? [])).sort((a, b) => b.tonsPedras.length - a.tonsPedras.length)[0];
+
+  it('o cascalho miúdo cobre, e a pedra destacada é uma ou outra por tela, pequena', () => {
+    for (const s of SEMENTES) {
+      // Num chão todo de pedra, cerca de 250 u² de tela.
+      let cartoes = 0, telas = 0;
+      const raios: number[] = [];
+      for (const [cx, cz] of chunksDe(s)) {
+        const p = pedrasDoChunk(cx, cz, s, campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s), [], TUDO)!;
+        telas += TAMANHO_CHUNK ** 2 / 250;
+        cartoes += p.tonsCartoes.length / 3;
+        for (let i = 0; i < p.matrizesPedras.length; i += 16) raios.push(Math.max(...[0, 4, 8].map((k) => Math.hypot(...p.matrizesPedras.subarray(i + k, i + k + 3)))));
+      }
+      expect(raios.length / telas, `semente ${s}`).toBeGreaterThan(1);
+      expect(raios.length / telas, `semente ${s}`).toBeLessThan(12);
+      expect(Math.max(...raios)).toBeLessThan(0.26);
+      expect(cartoes / raios.length, `semente ${s}`).toBeGreaterThan(200);
+    }
+  });
 
   it('cobre a montanha em toda semente, e a mesma célula dá as mesmas pedras em qualquer pedido', () => {
     for (const s of SEMENTES) {
@@ -93,7 +119,7 @@ describe('MA3b: chão de pedras', () => {
   });
 
   it('nenhuma pedra de malha atravessa outra, e nenhum cartão brota do meio de uma', () => {
-    const p = lotes.get(42)!.find((l) => l.p && l.p.tonsPedras.length > 60)!.p!, ps = posicoes(p.matrizesPedras);
+    const p = maisPedras(), ps = posicoes(p.matrizesPedras);
     // O raio de cada pedra, por baixo: a lasca é 1,3 vez mais larga que ele.
     const raio = (i: number): number => Math.max(...[0, 4, 8].map((k) => Math.hypot(...p.matrizesPedras.subarray(i * 16 + k, i * 16 + k + 3)))) / 1.3;
     ps.forEach(([x, , z], i) => {
@@ -124,7 +150,8 @@ describe('MA3b: chão de pedras', () => {
   });
 
   it('varia o desenho e a posição das pedras maiores, sem virar nenhuma do avesso', () => {
-    const p = lotes.get(42)!.find((l) => l.p && l.p.tonsPedras.length > 60)!.p!;
+    const p = maisPedras();
+    expect(p.tonsPedras.length / 3).toBeGreaterThan(5);
     const desenhos = new Set(Array.from({ length: p.tonsCartoes.length / 3 }, (_, i) => p.tonsCartoes[i * 3]));
     expect(desenhos.size).toBeGreaterThan(2 * VARIANTES_CARTAO_PEDRA);
     expect(Math.max(...desenhos)).toBeLessThan(Object.keys(CARTAO_PEDRA).length * VARIANTES_CARTAO_PEDRA);
@@ -199,7 +226,7 @@ describe('MA3b: chão de pedras', () => {
     for (let i = 0; i < n(seixo); i++) expect(Math.floor(seixo.tonsCartoes[i * 3] / VARIANTES_CARTAO_PEDRA)).toBe(CARTAO_PEDRA.seixo);
     expect(n(seixo)).toBeGreaterThan(3000);
     expect(seixo.matrizesPedras.length).toBe(0);
-    expect(cheio!.matrizesPedras.length / 16).toBeGreaterThan(20);
+    expect(cheio!.matrizesPedras.length / 16).toBeGreaterThan(2);
     expect(com({ solo: 1, seixo: 0, feitas: 1 })!.matrizesPedras.length).toBe(0);
     // Na montanha: terra pura contra pedra pura, e a borda dela, onde o peso acaba.
     const terra = { n: 0, u: 0 }, pedra = { n: 0, u: 0 }, chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
@@ -252,6 +279,47 @@ describe('MA3b: chão de pedras', () => {
   });
 });
 
+describe('MA3b: o chão firme', () => {
+  it('a laje e a pisada de cascalho entram no shader do terreno só com a MONTANHA, e a neve cobre o relevo', () => {
+    const fonte = (ligada: boolean): string => {
+      MONTANHA.ligada = ligada;
+      const mat = new THREE.MeshLambertMaterial();
+      criarChao(mat, superficieJson);
+      comBiomasRelevo(mat);
+      const f = compilar(mat).fragmentShader;
+      MONTANHA.ligada = false;
+      return f;
+    };
+    const sem = fonte(false), com = fonte(true);
+    expect(sem).not.toContain('tLaje');
+    expect(sem).toContain('cor = mix(cor, corTerra, pisadoChao');
+    expect(com).toContain('texture2D(tLaje');
+    expect(com).toContain('cor = mix(cor, mix(corTerra, mtCascalho');
+    expect(com).not.toContain('cor = mix(cor, corTerra, pisadoChao');
+    const normal = com.split('\n').find((l) => l.includes('mtRelevo.x'))!;
+    expect(normal).toContain('(1.0 - neveChao)');
+    expect(com.indexOf('float neveChao')).toBeLessThan(com.indexOf(normal));
+  });
+
+  it('a laje repete sem emenda, é quase toda placa, com fenda fina, e o relevo dela pende para todos os lados', () => {
+    const d = lajeDoChao(), L = LADO_LAJE, em = (x: number, y: number, c: number): number => d[(y * L + x) * 4 + c];
+    let emenda = 0, dentro = 0, fenda = 0, sx = 0, sz = 0, torto = 0;
+    for (let i = 0; i < L; i++) {
+      emenda += Math.abs(em(0, i, 2) - em(L - 1, i, 2)) + Math.abs(em(i, 0, 2) - em(i, L - 1, 2));
+      dentro += Math.abs(em(200, i, 2) - em(201, i, 2)) + Math.abs(em(i, 200, 2) - em(i, 201, 2));
+    }
+    expect(emenda).toBeLessThan(2 * dentro);
+    for (let i = 0; i < L * L; i++) {
+      if (d[i * 4 + 3] < 128) fenda++;
+      sx += d[i * 4] / 255 - 0.5; sz += d[i * 4 + 1] / 255 - 0.5; torto += Math.abs(d[i * 4] / 255 - 0.5);
+    }
+    expect(fenda / (L * L)).toBeGreaterThan(0.005);
+    expect(fenda / (L * L)).toBeLessThan(0.1);
+    expect(Math.abs(sx) + Math.abs(sz)).toBeLessThan(0.02 * L * L);
+    expect(torto / (L * L)).toBeGreaterThan(0.02);
+  });
+});
+
 describe('MA3b: o atlas e a malha', () => {
   it('todo cartão tem pedra inteira (nenhuma chega à borda da célula), a normal é de face virada para a câmera, e o pé tem sombra', () => {
     const a = atlasDasPedras(), [cw, ch] = CELULA_CARTAO;
@@ -267,7 +335,8 @@ describe('MA3b: o atlas e a malha', () => {
         expect(x > 1 && y > 1 && x < cw - 2 && y < ch - 2, `cartão ${l},${c}: pedra cortada em ${x},${y}`).toBe(true);
         expect(Math.hypot(a.dados[k] / 127.5 - 1, a.dados[k + 1] / 127.5 - 1)).toBeLessThan(1.02);
       }
-      expect(cheios / (cw * ch), `cartão ${l},${c}`).toBeGreaterThan(0.1);
+      // A segunda metade dos desenhos é a rala.
+      expect(cheios / (cw * ch), `cartão ${l},${c}`).toBeGreaterThan(c < VARIANTES_CARTAO_PEDRA / 2 ? 0.15 : 0.05);
       expect(pe).toBeGreaterThan(20);
       expect(pe).toBeLessThan(cheios / 2);
     }

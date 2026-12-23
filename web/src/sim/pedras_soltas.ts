@@ -1,9 +1,10 @@
 /**
- * PEDRAS SOLTAS EM MOVIMENTO (MA3b): a pedra miúda que o corpo empurra ao
- * passar pelo chão de pedras (`sim/mapa/chao_pedras`), rola e assenta, e o
- * pequeno deslizamento da encosta solta, em que as pedras escorrem morro
- * abaixo e o passo atrasa um pouco. Puro e determinístico; só desenho e
- * ritmo do passo: nada aqui barra, prende ou derruba a criatura.
+ * PEDRAS SOLTAS EM MOVIMENTO (MA3b): o cascalho que a pata joga para trás ao
+ * pisar no chão de pedras (`sim/mapa/chao_pedras`) e o pequeno deslizamento
+ * da encosta solta, em que ele escorre morro abaixo e o passo atrasa um pouco.
+ * É um chute seco: a pedra sai rápido, dá um ou dois quiques, o atrito a para
+ * em cerca de um segundo e ela fica onde parou. Puro e determinístico; só
+ * desenho e ritmo do passo: nada aqui barra, prende ou derruba a criatura.
  *
  * Unidades de mundo (u, s). Um número fixo de pedras: a nova toma o lugar da
  * mais antiga. A que assentou fica um tempo e some encolhendo no meio das outras.
@@ -11,31 +12,48 @@
 import { Rng, clamp01, smoothstep } from './rng';
 
 /** Quantas pedras se movem ou descansam ao mesmo tempo. */
-export const MAX_SOLTAS = 72;
-/** Distância (u) andada entre dois empurrões. */
-const PASSO_EMPURRA = 0.24;
-/** Até onde (u) do meio do corpo a pedra que já está no chão é empurrada de novo. */
-const ALCANCE = 0.24;
+export const MAX_SOLTAS = 192;
+/** Quantas das mais antigas já estão encolhendo, para nenhuma sumir de uma vez quando a nova toma o lugar. */
+const FOLGA_SOLTAS = 64;
+/** Velocidade (u/s) do corpo em que a pata mal raspa e em que joga com toda a força. */
+const FORCA: readonly [number, number] = [0.4, 4.5];
+/** Pedras miúdas que uma pata joga, devagar e na corrida. */
+const POR_PATA: readonly [number, number] = [0.5, 4.5];
+/** Meia largura (u) da pedra miúda. */
+const MIUDA: readonly [number, number] = [0.016, 0.034];
+/** A pedra destacada: meia largura (u), a chance por pata devagar e na corrida, e quanto do chute ela leva. */
+const DESTACADA = { raio: [0.045, 0.07], chance: [0.02, 0.09], leva: 0.4 } as const;
+/** Velocidade (u/s) com que a miúda sai para trás, devagar e na corrida. */
+const CHUTE: readonly [number, number] = [0.6, 2.8];
+/** O quanto (rad) o chute abre para os lados, no máximo. */
+const ABRE = 0.6;
+/** Até onde (u) da pata a pedra que já estava no chão é jogada de novo. */
+const ALCANCE = 0.14;
 /** Tangente da encosta, no rumo do passo, em que ela começa a ceder (~24°) e em que cede por inteiro (~38°). */
 const CEDE: readonly [number, number] = [0.45, 0.78];
 /** Distância (u) de subida entre dois deslizamentos na encosta que cede por inteiro. */
 const ENTRE_DESLIZES: readonly [number, number] = [1.6, 3.2];
 /** Pedras de um deslizamento. */
-const PEDRAS_DESLIZE: readonly [number, number] = [11, 17];
+const PEDRAS_DESLIZE: readonly [number, number] = [5, 8];
 /** Quanto do passo o deslizamento tira no pior momento, e quanto (s) ele leva para passar. */
 export const ATRASO_DESLIZE = 0.35;
 export const DURA_DESLIZE = 0.7;
 const GRAVIDADE = 9.8;
-/** Freio (u/s²) da pedra que rola: cresce com a idade, então toda pedra assenta. */
-const FREIO = 2.4;
-const FREIO_IDADE = 4.5;
+/** Atrito (u/s²) da pedra no cascalho: maior que a queda da encosta mais íngreme em que se anda, então toda pedra para. */
+const ATRITO = 8;
+/** Quiques de uma pedra, quanto da queda cada um devolve e quanto do andar ele deixa. */
+const QUIQUES = 2;
+const DEVOLVE = 0.32;
+const DEIXA = 0.6;
+/** O quanto (u/s), no máximo, o chão que sobe sob a pedra a levanta: no degrau ela bate, não voa. */
+const LEVANTA = 1.2;
 /** Vida (s) no chão e tempo (s) de sumir. */
 export const VIDA_SOLTA = 16;
-const SOME = 1.5;
+const SOME = 0.8;
 /** Salto (u) da criatura entre dois passos que é teleporte, não passo. */
 const TELEPORTE = 2;
 
-export interface PassoDaCriatura { x: number; z: number; /** No ar, na água ou parada fora do chão: não mexe em nada. */ noChao: boolean }
+export interface PassoDaCriatura { x: number; z: number; /** No ar, na água ou parada fora do chão: não mexe em nada. */ noChao: boolean; /** As patas que tocaram o chão neste quadro. */ patas: ReadonlyArray<{ x: number; z: number }> }
 /** Altura do chão (u) e quanto dele é pedra solta (0..1). */
 export interface ChaoDasPedras { altura(x: number, z: number): number; solta(x: number, z: number): number }
 
@@ -45,7 +63,7 @@ interface Solta {
   piso: number;
   /** O canto de meia unidade em que está, e se ali o chão é de pedra solta. */
   onde: number; solta: boolean;
-  raio: number; idade: number; parada: boolean; viva: boolean;
+  raio: number; idade: number; quiques: number; parada: boolean; viva: boolean;
   /** Giro acumulado (quatérnio). */
   q: [number, number, number, number];
 }
@@ -57,12 +75,11 @@ export class PedrasSoltas {
   mudou = false;
   /** Deslizamentos até agora. */
   deslizes = 0;
-  private readonly pedras: Solta[] = Array.from({ length: MAX_SOLTAS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, piso: 0, onde: NaN, solta: true, raio: 0, idade: 0, parada: true, viva: false, q: [0, 0, 0, 1] }));
+  private readonly pedras: Solta[] = Array.from({ length: MAX_SOLTAS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, piso: 0, onde: NaN, solta: true, raio: 0, idade: 0, quiques: 0, parada: true, viva: false, q: [0, 0, 0, 1] }));
   private readonly rng: Rng;
   private proxima = 0;
   private vez = 0;
   private antes: { x: number; z: number } | null = null;
-  private andado = 0;
   private subida = 0;
   private limite: number;
   private desdeDeslize = Infinity;
@@ -90,7 +107,7 @@ export class PedrasSoltas {
     this.pisar(dt, c, chao);
     // Uma assentada por passo confere o chão: a cratera aberta embaixo a derruba.
     const conferida = this.pedras[(this.vez = (this.vez + 1) % MAX_SOLTAS)];
-    if (conferida.viva && conferida.parada && conferida.y - chao.altura(conferida.x, conferida.z) > conferida.raio + 0.05) this.chutar(conferida, 0, 0, 0);
+    if (conferida.viva && conferida.parada && conferida.y - chao.altura(conferida.x, conferida.z) > conferida.raio + 0.05) this.chutar(conferida, 0, 0, 0, 0);
     // Passos de no máximo 1/30 s: num quadro lento a pedra não atravessa a encosta.
     const n = Math.min(4, Math.ceil(dt * 30));
     for (let i = 0; i < MAX_SOLTAS; i++) {
@@ -113,31 +130,20 @@ export class PedrasSoltas {
     }
   }
 
-  /** O que o passo da criatura mexe: a pedra que está no caminho, as que o pé levanta e a encosta que cede. */
+  /** O que o passo da criatura mexe: o que cada pata joga para trás e a encosta que cede. */
   private pisar(dt: number, c: PassoDaCriatura, chao: ChaoDasPedras): void {
     const a = this.antes;
     this.antes = c.noChao ? { x: c.x, z: c.z } : null;
     if (!a || !c.noChao) return;
     const dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
     if (d < 1e-4 || d > TELEPORTE) return;
-    const fx = dx / d, fz = dz / d, v = Math.min(5, d / dt), r = this.rng;
-    for (const p of this.pedras) {
-      if (!p.viva || !p.parada) continue;
-      const px = p.x - c.x, pz = p.z - c.z, l = Math.hypot(px, pz);
-      if (l < ALCANCE) this.chutar(p, px / (l || 1) * 0.6 + fx * 0.5, pz / (l || 1) * 0.6 + fz * 0.5, 0.35 * v + 0.3);
-    }
+    const fx = dx / d, fz = dz / d, v = d / dt, r = this.rng;
+    const forca = smoothstep(FORCA[0], FORCA[1], v);
+    for (const pata of c.patas) this.raspar(pata, fx, fz, forca, chao);
     const solta = clamp01(chao.solta(c.x, c.z));
     if (solta <= 0) {
-      this.andado = 0;
       this.subida = 0;
       return;
-    }
-    this.andado += d * solta;
-    while (this.andado >= PASSO_EMPURRA) {
-      this.andado -= PASSO_EMPURRA;
-      const lado = r.chance(0.5) ? 1 : -1, fora = 0.08 + 0.12 * r.next();
-      const p = this.nova(c.x - fz * lado * fora + fx * 0.12, c.z + fx * lado * fora + fz * 0.12, 0.022 + 0.035 * r.next(), chao);
-      this.chutar(p, -fz * lado * (0.5 + 0.5 * r.next()) + fx * 0.55, fx * lado * (0.5 + 0.5 * r.next()) + fz * 0.55, 0.3 * v + 0.35 * r.next() + 0.2);
     }
     // A encosta cede sob quem sobe: conta a inclinação no rumo do passo.
     const sobe = (chao.altura(c.x + fx * 0.3, c.z + fz * 0.3) - chao.altura(c.x - fx * 0.3, c.z - fz * 0.3)) / 0.6;
@@ -148,15 +154,36 @@ export class PedrasSoltas {
     this.desdeDeslize = 0;
     this.deslizes++;
     for (let i = r.int(...PEDRAS_DESLIZE); i > 0; i--) {
-      const lado = (r.next() - 0.5) * 0.9, tras = 0.05 + 0.4 * r.next();
-      const p = this.nova(c.x - fz * lado - fx * tras, c.z + fx * lado - fz * tras, 0.03 + 0.06 * r.next() ** 1.5, chao);
-      this.chutar(p, -fx - fz * lado * 0.6, -fz + fx * lado * 0.6, 0.5 + 0.9 * r.next());
+      const lado = (r.next() - 0.5) * 0.7, tras = 0.05 + 0.4 * r.next();
+      const p = this.nova(c.x - fz * lado - fx * tras, c.z + fx * lado - fz * tras, MIUDA[0] + (DESTACADA.raio[0] - MIUDA[0]) * r.next(), chao);
+      this.chutar(p, -fx - fz * lado * 0.6, -fz + fx * lado * 0.6, 0.8 + 1.2 * r.next(), 0.3 + 0.4 * r.next());
     }
+  }
+
+  /** Uma pata toca o chão e joga cascalho para trás do passo `(fx, fz)`. */
+  private raspar(pata: { x: number; z: number }, fx: number, fz: number, forca: number, chao: ChaoDasPedras): void {
+    const r = this.rng, entre = (f: readonly [number, number], t: number): number => f[0] + (f[1] - f[0]) * t;
+    const joga = (p: Solta, leva: number): void => {
+      // A soma de dois sorteios: quase todas saem perto do rumo, poucas bem abertas.
+      const a = (r.next() + r.next() - 1) * ABRE, s = Math.sin(a), k = Math.cos(a);
+      const x = -fx * k + fz * s, z = -fz * k - fx * s, sai = entre(CHUTE, forca) * leva * (0.6 + 0.6 * r.next());
+      // Rente ao chão: na encosta o chute acompanha a ladeira, sem voar por cima dela.
+      const e = 0.15, ladeira = (chao.altura(pata.x + x * e, pata.z + z * e) - chao.altura(pata.x - x * e, pata.z - z * e)) / (2 * e);
+      this.chutar(p, x, z, sai, (0.35 + 1.6 * forca * r.next()) * leva, ladeira);
+    };
+    for (const p of this.pedras) if (p.viva && p.parada && p.idade < VIDA_SOLTA - SOME && Math.hypot(p.x - pata.x, p.z - pata.z) < ALCANCE) joga(p, p.raio < DESTACADA.raio[0] ? 1 : DESTACADA.leva);
+    const solta = clamp01(chao.solta(pata.x, pata.z));
+    if (solta <= 0) return;
+    const poe = (raio: number, leva: number): void => joga(this.nova(pata.x + (r.next() - 0.5) * 0.1, pata.z + (r.next() - 0.5) * 0.1, raio, chao), leva);
+    for (let n = Math.floor(entre(POR_PATA, forca) * solta + r.next()); n > 0; n--) poe(entre(MIUDA, r.next()), 1);
+    if (r.chance(entre(DESTACADA.chance, forca) * solta)) poe(entre(DESTACADA.raio, r.next()), DESTACADA.leva);
   }
 
   private nova(x: number, z: number, raio: number, chao: ChaoDasPedras): Solta {
     const p = this.pedras[this.proxima], r = this.rng;
     this.proxima = (this.proxima + 1) % MAX_SOLTAS;
+    const antiga = this.pedras[(this.proxima + FOLGA_SOLTAS) % MAX_SOLTAS];
+    if (antiga.viva) antiga.idade = Math.max(antiga.idade, VIDA_SOLTA - SOME);
     p.x = x; p.z = z; p.raio = raio; p.y = chao.altura(x, z) + raio * 0.5;
     p.vx = p.vy = p.vz = 0;
     p.idade = 0; p.viva = true;
@@ -165,28 +192,30 @@ export class PedrasSoltas {
     return p;
   }
 
-  private chutar(p: Solta, x: number, z: number, forca: number): void {
+  /** Põe a pedra em movimento no rumo `(x, z)`, a `forca` u/s, e `sobe` u/s acima do chão, que nesse rumo sobe `ladeira`. */
+  private chutar(p: Solta, x: number, z: number, forca: number, sobe: number, ladeira = 0): void {
     const l = Math.hypot(x, z) || 1;
-    p.vx = (x / l) * forca; p.vz = (z / l) * forca; p.vy = 0.35 + 0.45 * this.rng.next();
+    p.vx = (x / l) * forca; p.vz = (z / l) * forca; p.vy = sobe + Math.min(LEVANTA, ladeira * forca);
     p.parada = false;
     p.idade = 0;
+    p.quiques = 0;
   }
 
-  /** Um passo de física de uma pedra: cai, quica pouco, corre pela encosta e freia. */
+  /** Um passo de física de uma pedra: voa, quica no máximo `QUIQUES` vezes, raspa no chão e para. */
   private rolar(p: Solta, dt: number, gx: number, gz: number, chao: ChaoDasPedras): void {
-    const noChao = p.y <= p.piso + 0.01;
-    if (noChao) {
-      // A gravidade ao longo da encosta contra o atrito, que cresce com a idade.
-      const k = (GRAVIDADE * 0.55) / (1 + gx * gx + gz * gz), v = Math.hypot(p.vx, p.vz);
+    // O chão sobe ou desce sob ela a esta velocidade: o voo e o quique se medem em relação a ele.
+    const chaoSobe = p.vx * gx + p.vz * gz;
+    if (p.vy <= chaoSobe + 0.01 && p.y <= p.piso + 0.01) {
+      // A queda ao longo da encosta contra o atrito, que na água e no gramado é maior.
+      const k = GRAVIDADE / (1 + gx * gx + gz * gz);
       p.vx -= gx * k * dt; p.vz -= gz * k * dt;
-      const freio = (FREIO + FREIO_IDADE * p.idade) * (p.solta ? 1 : 2) * dt, agora = Math.hypot(p.vx, p.vz);
-      const sobra = agora > 0 ? Math.max(0, agora - freio) / agora : 0;
-      p.vx *= sobra; p.vz *= sobra;
-      if (p.vy <= 0 && p.idade > 0.15 && Math.min(v, agora * sobra) < 0.06) {
+      const agora = Math.hypot(p.vx, p.vz), sobra = agora - ATRITO * (p.solta ? 1 : 1.8) * dt;
+      if (sobra < 0.05) {
         p.parada = true;
         p.y = p.piso;
         return;
       }
+      p.vx *= sobra / agora; p.vz *= sobra / agora;
     }
     p.vy -= GRAVIDADE * dt;
     const dx = p.vx * dt, dz = p.vz * dt;
@@ -194,7 +223,9 @@ export class PedrasSoltas {
     p.piso = chao.altura(p.x, p.z) + p.raio * 0.5;
     if (p.y < p.piso) {
       p.y = p.piso;
-      p.vy = p.vy < -0.8 ? -0.25 * p.vy : 0;
+      const bate = p.vy - chaoSobe, quica = bate < -0.5 && p.quiques < QUIQUES;
+      if (quica) { p.quiques++; p.vx *= DEIXA; p.vz *= DEIXA; }
+      p.vy = Math.min(LEVANTA, p.vx * gx + p.vz * gz) - (quica ? DEVOLVE * bate : 0);
     }
     girar(p.q, dz, -dx, Math.hypot(dx, dz) / Math.max(p.raio, 0.02));
   }

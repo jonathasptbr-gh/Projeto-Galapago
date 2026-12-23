@@ -52,7 +52,7 @@ const CARTOES_POR_CELULA = VAGAS * VAGAS;
 /** Quanto do meio (fração da meia largura) de uma pedra de malha fica livre de cartão e de outra pedra. */
 const LIVRE = 0.75;
 /** Largura (u) do cartão, do menor ao maior. */
-const LARGURA_CARTAO: readonly [number, number] = [0.32, 0.66];
+const LARGURA_CARTAO: readonly [number, number] = [0.32, 0.6];
 /** Tangente da encosta em que a pedra solta começa a rarear (45°) e em que só sobra a que ficou presa (54°). */
 const ESCORRE: readonly [number, number] = [1, 1.38];
 /** Fração dos cartões que fica presa na rocha viva. */
@@ -66,10 +66,10 @@ const EM_VOLTA = PE + 1;
 /** Quanto cada parte da cobertura que não é pedra solta conta como chão de pedra: a terra tem pedra esparsa, e a rocha a que ficou presa. */
 const NA_TERRA = 0.45;
 const NA_ROCHA = 1;
-/** Pedras de malha por célula: no patamar, na encosta e a mais no pé do paredão. */
-const PEDRAS = { patamar: 0.3, encosta: 0.62, pe: 1.1 } as const;
+/** Pedras de malha por célula, no patamar, na encosta e a mais no pé do paredão: uma ou outra na tela, não um tapete. */
+const PEDRAS = { patamar: 0.022, encosta: 0.035, pe: 0.045 } as const;
 /** Meia largura (u) da pedra de malha. */
-const RAIO_PEDRA: readonly [number, number] = [0.09, 0.3];
+const RAIO_PEDRA: readonly [number, number] = [0.065, 0.14];
 
 /** Quanto (0..1) do cartão é seixo na margem cheia: na suave, que é pavimento, e na de pedra, entre as pedras. */
 const SEIXO = { suave: 0.95, pedra: 0.55 } as const;
@@ -223,7 +223,9 @@ export function pedrasDoChunk(
         const y = alturaChao(campo, px, pz, semente);
         const [gx, gz] = gradiente(px, pz);
         matrizDeitada(cartoes, px, y, pz, 0, largura, largura, largura, gx, gz);
-        tons.push(CARTAO_PEDRA[tipo] * VARIANTES_CARTAO_PEDRA + Math.floor(h(6) * VARIANTES_CARTAO_PEDRA) + (h(7) < 0.5 ? 0.5 : 0), h(8), 1 - c.borda * (0.55 + 0.45 * h(9)));
+        // Na mancha farta quase só desenhos cheios; na rala, os ralos.
+        const desenho = Math.floor(h(6) * (VARIANTES_CARTAO_PEDRA / 2)) + (h(11) < 0.15 + 0.85 * c.mancha ? 0 : VARIANTES_CARTAO_PEDRA / 2);
+        tons.push(CARTAO_PEDRA[tipo] * VARIANTES_CARTAO_PEDRA + desenho + (h(7) < 0.5 ? 0.5 : 0), h(8), 1 - c.borda * (0.55 + 0.45 * h(9)));
         anotar(y);
       }
     }
@@ -258,7 +260,7 @@ function cobertura(x: number, z: number, solo: number, encosta: number, seco: nu
   const borda = smoothstep(0.25, 0.8, solo + treme * 0.7);
   const mancha = smoothstep(0.25, 0.75, 0.65 * ruidoValor(x / 5.5, z / 5.5, S_BORDA + 1) + 0.35 * ruidoValor(x / 1.7, z / 1.7, S_BORDA + 2));
   const solta = Math.max(PRESA, 1 - smoothstep(ESCORRE[0], ESCORRE[1], encosta + treme * 0.4));
-  return { chance: borda * solta * (0.75 + 0.25 * mancha) * smoothstep(0.1, 0.7, seco + treme * 0.5), borda, mancha };
+  return { chance: borda * solta * (0.8 + 0.2 * mancha) * smoothstep(0.1, 0.7, seco + treme * 0.5), borda, mancha };
 }
 
 /** Quanto (0..1) do ponto é pedra solta que o corpo empurra: o chão de pedra e a margem de seixo. `chao`: a altura do chão. */
@@ -271,8 +273,8 @@ export function pedraSoltaEm(x: number, z: number, semente: number, chao: (x: nu
 }
 
 function tipoDoCartao(sorte: number, inclinado: number, pe: number): TipoCartaoPedra {
-  if (sorte < 0.12 + 0.12 * pe) return 'avulsa';
-  const resto = (sorte - 0.12) / 0.88;
+  if (sorte < 0.05 + 0.05 * pe) return 'avulsa';
+  const resto = (sorte - 0.05) / 0.95;
   if (resto < 0.7 * inclinado) return 'lasca';
   return resto < 0.7 * inclinado + (1 - 0.7 * inclinado) * (0.8 - 0.6 * pe) ? 'miudo' : 'cascalho';
 }

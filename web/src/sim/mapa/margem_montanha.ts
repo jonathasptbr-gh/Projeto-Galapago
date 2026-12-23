@@ -96,12 +96,11 @@ export function semGramaNaMargem(m: MargemMontanha): number {
   return m.zona * (TIRA.pedra * m.pedra + TIRA.suave * m.suave * smoothstep(0.35, 0.9, m.zona) + TIRA.comum * m.comum);
 }
 
-/** Chance (0..1) por célula de 1 u de cada tamanho de pedra na margem, da maior à miúda. */
-export function pedrasNaMargem(m: MargemMontanha): { grande: number; media: number; miuda: number } {
+/** Chance (0..1) por célula de 1 u de cada tamanho de pedra na margem; a miúda é o seixo e o cascalho de `chao_pedras`. */
+export function pedrasNaMargem(m: MargemMontanha): { grande: number; media: number } {
   const z = m.zona * smoothstep(-1.2, 0.1, m.dist);
   return {
     grande: z * m.pedra * (0.16 + 0.3 * m.forca),
     media: z * (0.42 * m.pedra + 0.05 * m.suave),
-    miuda: z * (0.5 * m.pedra + 0.22 * m.suave),
   };
 }
