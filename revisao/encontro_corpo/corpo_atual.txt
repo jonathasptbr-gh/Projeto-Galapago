@@ -1,0 +1,52 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/revisao_encontro_corpo_corpo.test.ts > T1 dedo parado no fim do traço x ida sozinha (fome)
+chegou 17.7 10.9 rota [33mfalse[39m feito [33mtrue[39m
+0s 17.7,10.9 rota=true | 2s 18.4,9.9 rota=false | 4s 18.4,9.9 rota=false | 6s 18.4,9.9 rota=false | 8s 18.4,9.9 rota=false | 10s 18.2,10.9 rota=false | 12s 18.4,10.5 rota=false | 14s 18.6,9.8 rota=false | 16s 17.7,9.0 rota=false | 18s 16.8,10.7 rota=false
+andou 9.5 m; x mínimo 16.7 (traço começava em 10, ela estava em 18); fim 16.9,11.2
+
+stdout | tests/revisao_encontro_corpo_corpo.test.ts > T2 carga do tiro x desmaio
+60 s apagada: carregando [33mtrue[39m eventos []
+1 s depois de acordar: eventos [ [32m'tiro:disparo'[39m ] tiros no ar [33m1[39m
+
+ ❯ tests/revisao_encontro_corpo_corpo.test.ts (2 tests | 2 failed) 135ms
+   × T1 dedo parado no fim do traço x ida sozinha (fome) 97ms
+     → expected 2.0923280605571666 to be less than 1
+   × T2 carga do tiro x desmaio 37ms
+     → expected 1 to be +0 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_encontro_corpo_corpo.test.ts > T1 dedo parado no fim do traço x ida sozinha (fome)
+AssertionError: expected 2.0923280605571666 to be less than 1
+ ❯ tests/revisao_encontro_corpo_corpo.test.ts:27:58
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/revisao_encontro_corpo_corpo.test.ts > T2 carga do tiro x desmaio
+AssertionError: expected 1 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 1[39m
+
+ ❯ tests/revisao_encontro_corpo_corpo.test.ts:42:28
+     40|   c.bloqueio.quieta = false; for (let t = 0; t < 1; t += DT) c.passo(D…
+     41|   console.log('1 s depois de acordar: eventos', c.drenarEventos(), 'ti…
+     42|   expect(c.efeitos.length).toBe(0); // acordar não atira sozinha
+       |                            ^
+     43| });
+     44| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  00:18:50
+   Duration  1.13s (transform 508ms, setup 32ms, collect 638ms, tests 135ms, environment 0ms, prepare 105ms)
+

@@ -1,0 +1,151 @@
+BOTAO	AGENTS.md:3	PROTOCOLO-AGENTES
+BOTAO	AGENTS.md:3	ROADMAP
+BOTAO	AGENTS.md:8	README
+ARQ	AGENTS.md:11	version.json
+BOTAO	AGENTS.md:30	PROTOCOLO-AGENTES
+BOTAO	AGENTS.md:34	PROTOCOLO-AGENTES
+BOTAO	AGENTS.md:40	PROTOCOLO-AGENTES
+NOME	AGENTS.md:45	edit   <- edit
+NOME	AGENTS.md:50	stash   <- stash
+NOME	AGENTS.md:50	clean   <- clean
+BOTAO	AGENTS.md:55	PROTOCOLO-AGENTES
+BOTAO	AGENTS.md:63	ROADMAP
+BOTAO	AGENTS.md:69	PROTOCOLO-AGENTES
+BOTAO	AGENTS.md:69	ROADMAP
+BOTAO	AGENTS.md:77	README
+BOTAO	AGENTS.md:81	README
+BOTAO	CLAUDE.md:3	AGENTS
+BOTAO	CLAUDE.md:5	AGENTS
+BOTAO	CLAUDE.md:7	PROTOCOLO-AGENTES
+BOTAO	README.md:9	README
+BOTAO	README.md:11	ROADMAP
+BOTAO	README.md:12	AGENTS
+BOTAO	README.md:12	AGENTS
+BOTAO	README.md:13	PROTOCOLO-AGENTES
+BOTAO	docs/AMBIENTE.md:3	AGENTS
+BOTAO	docs/AMBIENTE.md:3	PROTOCOLO-AGENTES
+ARQ	docs/AMBIENTE.md:12	version.json
+NOME	docs/AMBIENTE.md:14	node24   <- /opt/node24
+BOTAO	docs/AMBIENTE.md:15	PROTOCOLO-AGENTES
+NOME	docs/AMBIENTE.md:29	credential   <- credential.helper
+SO_TESTE	docs/AMBIENTE.md:29	helper   <- credential.helper
+NOME	docs/AMBIENTE.md:40	systemd   <- systemd
+NOME	docs/AMBIENTE.md:43	sdcard   <- /sdcard/Download/DSH-Go
+NOME	docs/AMBIENTE.md:43	Download   <- /sdcard/Download/DSH-Go
+NOME	docs/AMBIENTE.md:43	DSH-Go   <- /sdcard/Download/DSH-Go
+BOTAO	docs/PROTOCOLO-AGENTES.md:3	AGENTS
+BOTAO	docs/PROTOCOLO-AGENTES.md:8	ROADMAP
+SO_TESTE	docs/PROTOCOLO-AGENTES.md:38	run_id   <- node tools/ci-log.mjs <run_id>
+BOTAO	docs/PROTOCOLO-AGENTES.md:49	TESTE DE GPU, MAPA DE TESTES
+SO_TESTE	docs/PROTOCOLO-AGENTES.md:51	Arquivos   <- Arquivos:
+BOTAO	docs/PROTOCOLO-AGENTES.md:61	AGENTS
+BOTAO	docs/PROTOCOLO-AGENTES.md:69	AGENTS
+NOME	docs/PROTOCOLO-AGENTES.md:103	pull   <- git pull --rebase origin main
+NOME	docs/PROTOCOLO-AGENTES.md:103	pull   <- pull
+BOTAO	docs/PROTOCOLO-AGENTES.md:111	DECISÃO
+BOTAO	docs/PROTOCOLO-AGENTES.md:112	ENTREGA
+BOTAO	docs/PROTOCOLO-AGENTES.md:113	AVISO
+BOTAO	docs/PROTOCOLO-AGENTES.md:124	AGENTS
+NOME	docs/PROTOCOLO-AGENTES.md:159	--oneline   <- git log --oneline -- <arquivo>
+BOTAO	docs/ROADMAP.md:3	PROTOCOLO-AGENTES
+BOTAO	docs/ROADMAP.md:3	AGENTS
+BOTAO	docs/ROADMAP.md:13	README
+URL	docs/ROADMAP.md:36	https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/caca-bugs/caca/ACHADOS.md
+BOTAO	docs/ROADMAP.md:36	ACHADOS
+BOTAO	docs/ROADMAP.md:36	CF2, CAM-1, CAM-2
+BOTAO	docs/ROADMAP.md:36	QUADRO-1
+BOTAO	docs/ROADMAP.md:50	README
+BOTAO	docs/ROADMAP.md:54	R22, R30
+BOTAO	docs/ROADMAP.md:55	R2, R21, R23, R27, R39, R40, DS13, DS18
+BOTAO	docs/ROADMAP.md:56	R36, R37
+BOTAO	docs/ROADMAP.md:57	R32, R35
+BOTAO	docs/ROADMAP.md:58	R20, R33, DS9, DS10, DS11
+BOTAO	docs/ROADMAP.md:59	R38, DS12
+BOTAO	docs/ROADMAP.md:66	README
+BOTAO	docs/ROADMAP.md:99	GL6, GL7
+BOTAO	docs/ROADMAP.md:111	DS4, DS6, DS7
+BOTAO	docs/ROADMAP.md:115	README
+BOTAO	docs/conceito/README.md:3	ROADMAP
+BOTAO	docs/conceito/README.md:30	ROADMAP
+BOTAO	docs/conceito/ecossistema.md:5	ROADMAP
+BOTAO	docs/conceito/estilo.md:21	README
+BOTAO	docs/conceito/estilo.md:22	ALTA, MÉDIA
+BOTAO	docs/conceito/estilo.md:31	C5: 244
+BOTAO	docs/conceito/montanha.md:320	GL3, M3
+BOTAO	docs/conceito/montanha.md:321	GL2, GL4, M6
+BOTAO	docs/conceito/montanha.md:325	M3, M6
+BOTAO	docs/conceito/montanha.md:325	M8, M9
+BOTAO	docs/conceito/narrativa.md:5	ROADMAP
+BOTAO	docs/conceito/nucleo.md:5	ROADMAP
+BOTAO	docs/estudos/visibilidade/README.md:4	ROADMAP
+BOTAO	docs/estudos/visibilidade/README.md:26	P1, P2
+BOTAO	docs/estudos/visibilidade/README.md:111	ALTA, 720 × 1600
+SO_TESTE	docs/estudos/visibilidade/README.md:114	visibilidade_censo   <- node bench/visibilidade_censo.mjs --saida censo.json
+BOTAO	docs/guias/agua.md:30	ROADMAP
+SO_TESTE	docs/guias/agua.md:85	GRAVAR_HASH   <- GRAVAR_HASH=1
+BOTAO	docs/guias/agua.md:151	MÉDIA
+BOTAO	docs/guias/agua.md:163	MÉDIA
+BOTAO	docs/guias/agua.md:179	ROADMAP
+BOTAO	docs/guias/agua.md:242	LOBO NO RIO COM PEDRA, LOBO NO TRONCO NA ÁGUA, LEVAR À PEDRA MEIO AFUNDADA, LEVAR À PEDRA SUBMERSA, LOBO NADANDO NO RIO
+BOTAO	docs/guias/agua.md:244	ROADMAP
+NOME	docs/guias/arte.md:33	_nublado   <- *_nublado
+SO_TESTE	docs/guias/arte.md:94	FFB   <- FFB.L
+SO_TESTE	docs/guias/arte.md:94	FFB   <- FFB.R
+NOME	docs/guias/arte.md:95	IKFrontLeg   <- IKFrontLeg*
+NOME	docs/guias/arte.md:95	IKBackLeg   <- IKBackLeg*
+NOME	docs/guias/arte.md:95	FrontUpperLeg   <- FrontUpperLeg*
+NOME	docs/guias/arte.md:95	FrontLowerLeg   <- FrontLowerLeg*
+NOME	docs/guias/arte.md:95	BackUpperLeg   <- BackUpperLeg*
+NOME	docs/guias/arte.md:95	BackLowerLeg   <- BackLowerLeg*
+BOTAO	docs/guias/arte.md:111	CREDITOS
+SO_TESTE	docs/guias/arte.md:124	Nome   <- baixar <uid> ~/tmp/modelos/Nome.glb
+BOTAO	docs/guias/arte.md:127	CC0, CC-BY
+BOTAO	docs/guias/arte.md:127	NC, ND, SA
+SO_TESTE	docs/guias/arte.md:128	Nome   <- <Nome>.credito.txt
+BOTAO	docs/guias/clima.md:162	MÉDIA
+BOTAO	docs/guias/clima.md:298	CLIMA: TEMPESTADE
+BOTAO	docs/guias/criatura.md:126	L17/B30
+BOTAO	docs/guias/criatura.md:156	FOGO, CRATERA, ÁGUA
+BOTAO	docs/guias/criatura.md:341	FRUTOS: TODOS MADUROS
+NOME	docs/guias/fauna.md:100	raso_   <- raso_*
+BOTAO	docs/guias/fauna.md:233	DISPUTA
+BOTAO	docs/guias/flora.md:5	README
+BOTAO	docs/guias/flora.md:25	MÉDIA
+BOTAO	docs/guias/flora.md:120	MÉDIA
+BOTAO	docs/guias/flora.md:278	TEMPO E CLIMA, CLIMA
+BOTAO	docs/guias/medicao.md:82	SOMBRA NA GRADE, SOMBRA GUARDADA
+SO_TESTE	docs/guias/medicao.md:104	visibilidade_censo   <- node bench/visibilidade_censo.mjs
+BOTAO	docs/guias/medicao.md:106	README
+BOTAO	docs/guias/medicao.md:110	ROADMAP
+SO_TESTE	docs/guias/mundo.md:121	GALAPAGO_CORRIDA   <- GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts
+SO_TESTE	docs/guias/mundo.md:121	corrida_cpu   <- GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts
+SO_TESTE	docs/guias/mundo.md:122	GALAPAGO_OTIM_OFF   <- GALAPAGO_OTIM_OFF=chave,…
+NOME	docs/guias/mundo.md:126	boot_worker   <- boot_worker
+NOME	docs/guias/mundo.md:126	pesos_worker   <- pesos_worker
+SO_TESTE	docs/guias/mundo.md:126	memoria_worker   <- memoria_worker
+BOTAO	docs/guias/render.md:55	ALTA, MÉDIA
+BOTAO	docs/guias/render.md:67	FSR 1
+BOTAO	docs/guias/render.md:67	AMD, MIT
+SO_TESTE	docs/guias/render.md:146	invariant   <- invariant gl_Position
+SO_TESTE	docs/guias/render.md:151	contornoDoCartao   <- contornoDoCartao
+SO_TESTE	docs/guias/render.md:190	invariant   <- invariant
+BOTAO	docs/guias/render.md:195	README
+URL	docs/guias/render.md:197	https://github.com/mrdoob/three.js/issues/30560
+NOME	docs/guias/render.md:200	WEBGL_multi_draw   <- WEBGL_multi_draw
+NOME	docs/guias/web.md:13	_view   <- *_view.ts
+SO_TESTE	docs/guias/web.md:64	semMemoria   <- semMemoria
+SO_TESTE	docs/guias/web.md:76	GALAPAGO_CORRIDA   <- GALAPAGO_CORRIDA=1
+SO_TESTE	docs/guias/web.md:101	id_triangulos   <- node tools/captura/id_triangulos.mjs
+SO_TESTE	docs/guias/web.md:107	Timeout   <- Timeout calling "onTaskUpdate"
+SO_TESTE	docs/guias/web.md:107	calling   <- Timeout calling "onTaskUpdate"
+SO_TESTE	docs/guias/web.md:107	onTaskUpdate   <- Timeout calling "onTaskUpdate"
+ARQ	docs/guias/web.md:181	version.json
+SO_TESTE	docs/guias/web.md:194	run_id   <- node tools/ci-log.mjs <run_id>
+BOTAO	tools/flora/README.md:53	MÉDIA
+BOTAO	tools/flora/README.md:53	MÉDIA
+NOME	web/README.md:15	ip-do-host   <- http://<ip-do-host>:5173/
+BOTAO	web/README.md:23	ROADMAP
+BOTAO	web/public/audio/CREDITOS.md:3	CC0 1
+NOME	web/public/audio/CREDITOS.md:18	splash1   <- splash1.wav
+NOME	web/public/audio/CREDITOS.md:19	splash2   <- splash2.wav
+BOTAO	web/public/audio/CREDITOS.md:25	AMB R

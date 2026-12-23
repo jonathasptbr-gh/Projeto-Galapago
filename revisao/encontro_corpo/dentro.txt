@@ -1,0 +1,15 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/revisao_encontro_corpo_fuzz.test.ts > dentro do sólido
+fino [33mtrue[39m vidas com ela dentro do sólido: [33m1[39m s9:2q
+fino [33mfalse[39m vidas com ela dentro do sólido: [33m0[39m 
+
+ ✓ tests/revisao_encontro_corpo_fuzz.test.ts (2 tests | 1 skipped) 19642ms
+   ✓ dentro do sólido  19640ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
+   Start at  00:11:57
+   Duration  20.78s (transform 635ms, setup 24ms, collect 736ms, tests 19.64s, environment 0ms, prepare 88ms)
+

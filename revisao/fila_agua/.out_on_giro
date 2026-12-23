@@ -1,0 +1,14 @@
+obra inteira da malha nesta maquina (ms): 8.1 9.2 8.8 7.2 -0.3 5.2 11.6 10.8
+lugar [ 284, 167, -76 ] sobeCheia 0.022 parado {"vis":54,"falta":0}
+malha trocou nos quadros (giro continuo): 0 13 23
+conferencia da medida (gira sem dar quadro): [{"vis":63,"falta":0},{"vis":76,"falta":0},{"vis":57,"falta":0},{"vis":31,"falta":0},{"vis":16,"falta":0},{"vis":27,"falta":0},{"vis":43,"falta":0},{"vis":63,"falta":0}]
+giro yaw 0 sentido 1 quadros com falta 0 pior 0/45 no quadro 0
+giro yaw 0 sentido -1 quadros com falta 0 pior 0/57 no quadro 0
+giro yaw 1.57 sentido 1 quadros com falta 0 pior 0/54 no quadro 0
+giro yaw 3.14 sentido 1 quadros com falta 0 pior 0/43 no quadro 0
+giro yaw 3.14 sentido -1 quadros com falta 0 pior 0/61 no quadro 0
+giro yaw 4.71 sentido 1 quadros com falta 0 pior 0/43 no quadro 0
+afastar yaw 0 sentido 0 quadros com falta 0 pior 0/2 no quadro 0
+afastar yaw 3.14 sentido 0 quadros com falta 0 pior 0/17 no quadro 0
+[]
+exit 0

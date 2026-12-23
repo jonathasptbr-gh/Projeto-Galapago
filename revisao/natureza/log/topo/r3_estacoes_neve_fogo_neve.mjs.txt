@@ -1,0 +1,41 @@
+{
+ "R": [
+  {
+   "nome": "na neve",
+   "neveSobEla": 0.99,
+   "tiros": 12,
+   "celulasEmChamasLogoApos": 0,
+   "pico": 0,
+   "neveNasQueQueimam": 1
+  },
+  {
+   "nome": "com as patas na agua rasa",
+   "neveSobEla": 0,
+   "tiros": 12,
+   "celulasEmChamasLogoApos": 0,
+   "pico": 0,
+   "neveNasQueQueimam": 1
+  },
+  {
+   "nome": "na neve de novo",
+   "neveSobEla": 0.99,
+   "tiros": 12,
+   "celulasEmChamasLogoApos": 0,
+   "pico": 0,
+   "neveNasQueQueimam": 1
+  }
+ ],
+ "seco": {
+  "x": 149,
+  "z": -88,
+  "x1": 155,
+  "z1": -88
+ },
+ "raso": {
+  "x": 151.5,
+  "z": -85
+ },
+ "nAlvos": 372
+}
+[]
+saida=0

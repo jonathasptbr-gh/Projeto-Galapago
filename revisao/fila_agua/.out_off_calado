@@ -1,0 +1,12 @@
+som: {"ligado":true,"volume":0.7,"destravado":true,"contexto":"running","decodificados":15,"bytes":331946,"camadas":0,"golpes":0,"ultimoPasso":null,"passos":0,"rocares":0,"testando":null,"custoMs":0,"quadros":12,"custoMsQuadro":0}
+{ W: 80, H: 80, rio: 479, forte: 347, pontos: 51 }
+(142,-98) rio a 7.1 m | seco: vol 0.34 corte 16000 Hz | depois da chuva: vol 0.34 corte 16000 Hz, água no pé 0
+(148,-94) rio a 8 m | seco: vol 0.27 corte 16000 Hz | depois da chuva: vol 0.294 corte 16000 Hz, água no pé 0.018
+(148,-92) rio a 6 m | seco: vol 0.349 corte 16000 Hz | depois da chuva: vol 0.404 corte 16000 Hz, água no pé 0
+(144,-90) rio a 3 m | seco: vol 0.692 corte 16000 Hz | depois da chuva: vol 0.7 corte 16000 Hz, água no pé 0
+(156,-90) rio a 7.2 m | seco: vol 0.318 corte 16000 Hz | depois da chuva: vol 0.349 corte 16000 Hz, água no pé 0.025
+(158,-88) rio a 7.1 m | seco: vol 0.318 corte 16000 Hz | depois da chuva: vol 0.358 corte 16000 Hz, água no pé 0.018
+(156,-84) rio a 2.8 m | seco: vol 0.7 corte 16000 Hz | depois da chuva: vol 0.7 corte 16000 Hz, água no pé 0
+(158,-82) rio a 3.6 m | seco: vol 0.692 corte 16000 Hz | depois da chuva: vol 0.7 corte 16000 Hz, água no pé 0.044
+(150,-80) rio a 2.2 m | seco: vol 0.7 corte 16000 Hz | depois da chuva: vol 0.7 corte 16000 Hz, água no pé 0
+exit 0

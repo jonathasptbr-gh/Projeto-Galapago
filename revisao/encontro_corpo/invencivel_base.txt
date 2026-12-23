@@ -1,0 +1,4 @@
+[
+  { t: 0.1, perdeu: 0.2, jaInvencivel: false, empurroes: 1 },
+  { t: 0.38, perdeu: 0.2, jaInvencivel: true, empurroes: 1 }
+]

@@ -1,0 +1,10 @@
+base focos 0 0 {"marcadas":0,"queimando":0} percursos/s 0,0,0,0,0,0 CPU ms por s de jogo: com 489.6 sem 460.4; por refresco - ms
+base focos 5 5 {"marcadas":0,"queimando":0} percursos/s 3,0,0,0,0,0 CPU ms por s de jogo: com 507.4 sem 548.1; por refresco -13.57 ms
+base focos 25 20 {"marcadas":401,"queimando":0} percursos/s 3,3,3,3,3,2 CPU ms por s de jogo: com 622.3 sem 566.2; por refresco 18.70 ms
+base focos 25 rebrotou {"marcadas":0,"queimando":0} percursos/s 0,0,0,0,0,0 CPU ms por s de jogo: com 613.3 sem 623.4; por refresco - ms
+[]
+atual focos 0 0 {"marcadas":0,"queimando":0} percursos/s 0,0,0,0,0,0 CPU ms por s de jogo: com 531.4 sem 475.5; por refresco - ms
+atual focos 5 5 {"marcadas":0,"queimando":0} percursos/s 3,3,3,3,3,3 CPU ms por s de jogo: com 603.0 sem 629.4; por refresco -8.82 ms
+atual focos 25 20 {"marcadas":401,"queimando":0} percursos/s 3,3,3,3,3,3 CPU ms por s de jogo: com 627.2 sem 570.9; por refresco 18.77 ms
+atual focos 25 rebrotou {"marcadas":0,"queimando":0} percursos/s 3,3,3,3,3,2 CPU ms por s de jogo: com 626.0 sem 648.9; por refresco -7.64 ms
+[]

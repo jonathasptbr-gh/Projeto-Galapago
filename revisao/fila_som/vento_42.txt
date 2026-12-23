@@ -1,0 +1,12 @@
+antes da 1ª rajada { prog: 78, geo: 1353, tex: 31 } { veus: 0, folhas: 18, grama: 0 }
+1ª rajada { veus: 14, folhas: 47, grama: 77 } { prog: 78, geo: 1366, tex: 31 }
+sopro { veus: 12, folhas: 65, grama: 80 } { prog: 78, geo: 1366, tex: 31 }
+primavera 12h ensolarado parado { veus: 0, folhas: 35, grama: 0 } pico 3 s { veus: 0, folhas: 39, grama: 0 } na rajada { veus: 14, folhas: 58, grama: 71 } { prog: 78, geo: 1371, tex: 31 }
+verao 12h ensolarado parado { veus: 0, folhas: 12, grama: 0 } pico 3 s { veus: 0, folhas: 11, grama: 0 } na rajada { veus: 14, folhas: 18, grama: 80 } { prog: 78, geo: 1377, tex: 31 }
+outono 12h ensolarado parado { veus: 0, folhas: 132, grama: 13 } pico 3 s { veus: 0, folhas: 123, grama: 8 } na rajada { veus: 14, folhas: 205, grama: 76 } { prog: 78, geo: 1382, tex: 31 }
+outono 12h tempestade parado { veus: 0, folhas: 231, grama: 9 } pico 3 s { veus: 0, folhas: 228, grama: 6 } na rajada { veus: 14, folhas: 240, grama: 80 } { prog: 78, geo: 1384, tex: 31 }
+inverno 12h ensolarado parado { veus: 0, folhas: 4, grama: 2 } pico 3 s { veus: 0, folhas: 3, grama: 2 } na rajada { veus: 14, folhas: 0, grama: 80 } { prog: 78, geo: 1396, tex: 31 }
+inverno 12h tempestade parado { veus: 0, folhas: 0, grama: 0 } pico 3 s { veus: 0, folhas: 0, grama: 0 } na rajada { veus: 14, folhas: 0, grama: 80 } { prog: 78, geo: 1396, tex: 31 }
+outono 23h tempestade parado { veus: 6, folhas: 239, grama: 21 } pico 3 s { veus: 5, folhas: 239, grama: 18 } na rajada { veus: 14, folhas: 240, grama: 80 } { prog: 78, geo: 1398, tex: 32 }
+ANTES (botão) { veus: 0, folhas: 0, grama: 0 }
+erros []

@@ -1,0 +1,36 @@
+base pedidos 13 bytes 12099743 gzip 2714821
+assets/index-Bj074Uww.js 1243983 443091
+assets/three-hwKb-4_5.js 647991 160570
+assets/index-Dyk0MeKz.css 13516 3467
+data/flora_estilo.json 345287 77933
+data/flora_t3.json 6379662 845709
+data/flora.json 873073 98681
+data/flora_t3_atlas.png 414750 414750
+data/flora_f1.json 976838 105117
+icons/icon-192.png 2338 2338
+assets/prefetch_worker-9IUN6y03.js 213234 78945
+version.json 21 41
+models/Lobo.glb 986712 481841
+icons/icon-192.png 2338 2338
+{"links":74,"progs":74,"mem":{"geometries":1306,"textures":27},"heapMB":83.1,"ouvintes":166,"etapas":null}
+base Task mediana ms 1940 2191 1941 1788 1940 1819
+base Script mediana ms 156 174 206 149 155 154
+base Thread mediana ms 1955 2207 1957 1803 1954 1832
+atual pedidos 13 bytes 6438398 gzip 2381283
+assets/index-W8XhfMX5.js 1329256 475896
+assets/three-Jts5sxUf.js 647982 160563
+assets/index-CM1b3-JI.css 13626 3508
+data/flora_estilo.json 345287 77933
+data/flora_t3.bin 801919 801919
+data/flora.json 873073 98681
+icons/icon-192.png 2338 2338
+data/flora_f1.json 976838 105117
+assets/prefetch_worker-D20eo2ch.js 229504 85554
+version.json 21 41
+models/Lobo.glb 986712 481841
+icons/icon-192.png 2338 2338
+assets/prefetch_worker-D20eo2ch.js 229504 85554
+{"links":75,"progs":75,"mem":{"geometries":1325,"textures":29},"heapMB":78.9,"ouvintes":183,"etapas":null}
+atual Task mediana ms 2019 2016 1756 2041 2097 2018
+atual Script mediana ms 206 210 185 206 223 177
+atual Thread mediana ms 2031 2027 1771 2052 2115 2031

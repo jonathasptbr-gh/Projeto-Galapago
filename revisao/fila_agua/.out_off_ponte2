@@ -1,0 +1,10 @@
+traço de lado 1 s=1.4/5.4: maior Δy -0.05 m no q98 (chão)
+bote por cima 1 s=1.4: maior Δy 0.11 m no q1 (ar)
+traço de lado 1 s=2.7/5.4: maior Δy 0.05 m no q88 (ar)
+bote por cima 1 s=2.7: maior Δy 0.11 m no q1 (ar)
+traço de lado -1 s=1.4/5.4: maior Δy 0.06 m no q98 (chão)
+bote por cima -1 s=1.4: maior Δy 0.11 m no q1 (ar)
+traço de lado -1 s=2.7/5.4: maior Δy 0.05 m no q86 (ar)
+bote por cima -1 s=2.7: maior Δy -0.11 m no q24 (ar)
+[]
+exit 0

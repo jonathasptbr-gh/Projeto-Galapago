@@ -1,0 +1,16 @@
+ida {
+  x: 127.62317657470703,
+  z: -162.03623962402344,
+  por: 'instinto',
+  p: [ 125.25161703301352, -159.19569780787955 ],
+  av: 'FOME: VAI COMER',
+  fome: 0.2
+}
+0.3 {"ativos":0,"pertoDoFruto":0,"fome":0.199,"ida":true,"comeu":{},"av":"FOME: VAI COMER","e":"","d":"3.2"}
+0.9 {"ativos":9,"pertoDoFruto":1,"fome":0.169,"ida":true,"comeu":{},"av":"","e":"tiro:disparo","d":"3.2"}
+1.5 {"ativos":9,"pertoDoFruto":1,"fome":0.169,"ida":true,"comeu":{},"av":"","e":"","d":"1.8"}
+2.1 {"ativos":9,"pertoDoFruto":1,"fome":0.168,"ida":false,"comeu":{},"av":"","e":"rota:cancelada","d":"1.0"}
+2.7 {"ativos":1,"pertoDoFruto":0,"fome":0.318,"ida":false,"comeu":{"fruta":1},"av":"COMEU MAÇÃ","e":"","d":"1.0"}
+3.9 {"ativos":1,"pertoDoFruto":0,"fome":0.468,"ida":false,"comeu":{"fruta":2},"av":"COMEU MAÇÃ","e":"","d":"1.0"}
+5.1 {"ativos":1,"pertoDoFruto":0,"fome":0.467,"ida":false,"comeu":{"fruta":2},"av":"","e":"","d":"1.0"}
+[] fogo antes 0

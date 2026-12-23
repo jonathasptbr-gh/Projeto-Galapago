@@ -1,0 +1,117 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua-j/web
+
+ ✓ tests/cb1_toque.test.ts (31 tests) 493ms
+ ✓ tests/cb1_rota.test.ts (108 tests) 10136ms
+   ✓ toda rota acaba > ida e volta passando por arvore de raio 0.2 m, em 60 sementes, nos três portes  957ms
+   ✓ toda rota acaba > ida e volta passando por arvore de raio 0.3 m, em 60 sementes, nos três portes  878ms
+   ✓ toda rota acaba > ida e volta passando por arvore de raio 0.45 m, em 60 sementes, nos três portes  1056ms
+   ✓ toda rota acaba > ida e volta passando por pedra de raio 0.4 m, em 60 sementes, nos três portes  867ms
+   ✓ toda rota acaba > ida e volta passando por pedra de raio 0.55 m, em 60 sementes, nos três portes  897ms
+   ✓ toda rota acaba > no tronco-ponte: vai e volta por cima, em 120 sementes  1529ms
+   ✓ toda rota acaba > no tronco-ponte: nasce em cima, torto, em 120 sementes  996ms
+   ✓ toda rota acaba > atravessando reto, ela segue em cima do tronco  342ms
+FL1 chão da floresta (4 janelas): 1× 604 · 2× 1578 (2.61) · 3× 2535 (4.20)
+FL1 beira: moitas 1× 75 · 2× 169 · 3× 275
+FL1 rasteira na mata (anel de 36 m, verão): 1× 281 · 2× 640 · 3× 997
+ ✓ tests/som.test.ts (32 tests) 3400ms
+   ✓ AU1 — volume pela distância > a água que se ouve > ao longo do rio o som não pula nem vira lago  2958ms
+ ✓ tests/glsl_vento.test.ts (21 tests) 613ms
+FL1 custo (50 chunks, 42/96,144 e 99/160,-96, F1): 1× 12.3 plantas/chunk, 31679 tri/chunk, 36.44 chamadas/chunk
+  2×: +8.8 plantas/chunk · +1450 tri/chunk (+4.6 % da flora) · +1.96 chamadas/chunk
+  3×: +16.8 plantas/chunk · +2703 tri/chunk (+8.5 % da flora) · +2.90 chamadas/chunk
+ ✓ tests/fl1_chao_mata.test.ts (15 tests) 19227ms
+   ✓ FL1: a camada a mais da flora > semente 42 (96, 144): 1× é o chão de antes; 2× e 3× só somam por cima  2176ms
+   ✓ FL1: a camada a mais da flora > semente 7 (48, 48): 1× é o chão de antes; 2× e 3× só somam por cima  2388ms
+   ✓ FL1: a camada a mais da flora > semente 1234 (-64, 32): 1× é o chão de antes; 2× e 3× só somam por cima  1228ms
+   ✓ FL1: a camada a mais da flora > semente 99 (160, -96): 1× é o chão de antes; 2× e 3× só somam por cima  1893ms
+   ✓ FL1: a beira dos rios > 1× é a beira de antes; no 2× mais moitas, e menores; também na beira da mata  2618ms
+   ✓ FL1: custo por chunk (o caminho do jogo: preparo do Worker) > plantas, triângulos e chamadas a mais no 1×, 2× e 3×  8641ms
+FL1c camada a mais na floresta (2×, 4 janelas): moita da mata 482 · samambaia 45 · folha larga 56 · moitas F2 com mirtilo e morango 391 (moita = 49 %)
+FL1c samambaia + folha larga a mais (3×): 234 contra 910 moitas F2 → 0.22 da razão do FL1
+FL1c touceiras (2×): 129 grupos · 123 de 3 a 6 · 2 moitas sozinhas · maior 6
+FL1c semente 42: 142 blocos de 4 u na mata, 71 % vazios, variância/média 2.43
+FL1c semente 99: 195 blocos de 4 u na mata, 58 % vazios, variância/média 1.87
+FL1c tamanhos (3×, 1124 moitas): 0.45–1.25, 64 % com escala ≥ 0,8
+FL1c custo da moita da mata (chunks inteiros das janelas 42/96,144 e 99/160,-96):
+  2×: 7.6 moitas/chunk · 61 cartões (242 tri na tela) · 212 tri na sombra · 0 chamadas novas
+  3×: 15.3 moitas/chunk · 123 cartões (491 tri na tela) · 430 tri na sombra · 0 chamadas novas
+ ✓ tests/fl1c_moita_mata.test.ts (12 tests) 9545ms
+   ✓ FL1c: o 1× é o chão de antes > no 1× não há moita da mata, e o chunk tem só as moitas da beira  4968ms
+   ✓ FL1c: a moita da beira é a principal da camada nova da mata > no 2×, na floresta, há mais moitas de esconder que qualquer outra planta da camada (e que samambaia + folha larga juntas)  1941ms
+   ✓ FL1c: a moita da beira é a principal da camada nova da mata > samambaia e folha larga com menos de um quarto do que o FL1 somou (R27; pesos e contagem)  1279ms
+   ✓ FL1c: serve de esconderijo, como na beira > cada moita da mata entra no abrigo do chunk (espécie moita da beira, no fim) e esconde no miolo  505ms
+   ✓ FL1c: custo por chunk > moitas, cartões, triângulos (cartões na tela e na sombra) no 2× e 3×  661ms
+ ✓ tests/r30_som_ambiente.test.ts (15 tests) 326ms
+ ✓ tests/testes_versao.test.ts (9 tests) 77ms
+ ✓ tests/r22_ar_vento.test.ts (15 tests) 6323ms
+   ✓ R22 — o vento é vapor > na ladeira o véu acompanha o chão, e o teleporte não deixa véu para trás  4349ms
+   ✓ R22 — folhas pelas árvores em volta > nenhuma passa da altura da copa de onde saiu, nem do teto do pool, na ventania mais forte  600ms
+   ✓ R22 — folhas pelas árvores em volta > no morro abaixo da árvore a folha também não passa da altura da copa acima do chão  621ms
+ ✓ tests/agua_fluidez.test.ts (11 tests) 2333ms
+   ✓ água A5 — fluidez no mundo (semente 42) > a água fixa traz o declive: lago 0, rio finito, com corredeiras em algum ponto  955ms
+   ✓ água A5 — fluidez no mundo (semente 42) > o declive é contínuo ao longo do rio (degrau só onde dois rios se encontram)  1063ms
+ ✓ tests/glsl_formas.test.ts (9 tests) 134ms
+ ✓ tests/r14c_mancha_contato.test.ts (9 tests) 262ms
+ ✓ tests/cb1_decisoes.test.ts (123 tests) 933ms
+ ✓ tests/chuva_agua.test.ts (6 tests) 188ms
+N3b molhos de junco: 482, vizinhos a 1 u (mediana) 4
+N3b junco na beira do rio: 74
+N3b janela 131,190: 4526 cartões da beira (18104 tri) em 22 chunks, 36 nenúfares
+ ✓ tests/margem_n3b.test.ts (5 tests) 7263ms
+   ✓ N3b — beira de junco > o junco vem em molhos que fecham a área (várzea e beira do lago)  1348ms
+   ✓ N3b — beira de junco > custo: a camada da beira na grama do chunk, nenúfar no nível, cartão de 4 triângulos  3104ms
+   ✓ N3b — beira de junco > o atlas: quatro colunas, fundo transparente e cada coluna pintada  2480ms
+ ✓ tests/cb5_agua_corpo.test.ts (17 tests) 15087ms
+   ✓ CB5 — nadando, vale a superfície > semente 5: o leito íngreme não barra nem freia onde a água a sustenta  3205ms
+   ✓ CB5 — nadando, vale a superfície > semente 7: o leito íngreme não barra nem freia onde a água a sustenta  2493ms
+   ✓ CB5 — nadando, vale a superfície > semente 99: o leito íngreme não barra nem freia onde a água a sustenta  2734ms
+   ✓ CB5 — nadando, vale a superfície > semente 5: o bote dado nadando pousa onde caiu, sem ser puxado de volta  2099ms
+   ✓ CB5 — nadando, vale a superfície > semente 7: o bote dado nadando pousa onde caiu, sem ser puxado de volta  1457ms
+   ✓ CB5 — nadando, vale a superfície > semente 99: o bote dado nadando pousa onde caiu, sem ser puxado de volta  1745ms
+   ✓ CB5 — nadando, vale a superfície > em seco e sem água ligada, a regra do relevo é a de sempre  1281ms
+ ✓ tests/glsl_agua.test.ts (8 tests) 487ms
+ ✓ tests/cb5_agua_desenho.test.ts (9 tests) 12330ms
+   ✓ a água do pântano fica turva na lâmina da grade > semente 42: na cratera e na faixa alagada; desligado, é a de sempre  3499ms
+   ✓ a água do pântano fica turva na lâmina da grade > semente 7: na cratera e na faixa alagada; desligado, é a de sempre  2327ms
+   ✓ a água do pântano fica turva na lâmina da grade > semente 5: na cratera e na faixa alagada; desligado, é a de sempre  2264ms
+   ✓ na cheia o rio que entra no lago continua correndo > semente 42: a pluma da foz na lâmina da cheia é a da lâmina fixa  1252ms
+   ✓ na cheia o rio que entra no lago continua correndo > semente 5: a pluma da foz na lâmina da cheia é a da lâmina fixa  860ms
+   ✓ na cheia o rio que entra no lago continua correndo > semente 2024: a pluma da foz na lâmina da cheia é a da lâmina fixa  1500ms
+   ✓ trocar o botão refaz a lâmina na hora  586ms
+ ✓ tests/r27_grama_alta.test.ts (8 tests) 7426ms
+   ✓ R27: a grama alta > a mancha cabe na célula dela: nenhuma é cortada, e o campo é o da mancha inteira  3686ms
+   ✓ R27: a grama alta > a costura do chunk não muda a grama: a faixa de dois chunks e o chunk sozinho  438ms
+   ✓ R27: a grama alta > alta no miolo e na altura do campo na borda, sem degrau  998ms
+   ✓ R27: a grama alta > a grama desenhada cresce ali, e as flores leem o mesmo fator  661ms
+   ✓ R27: a grama alta > o TELEPORTE acha um monte na grama  1388ms
+ ✓ tests/agua_b1.test.ts (8 tests) 47ms
+ ✓ tests/r21_tomba_planta.test.ts (11 tests) 349ms
+ ✓ tests/virada_grama_chao.test.ts (5 tests) 113ms
+ ✓ tests/r21_betula.test.ts (4 tests) 52ms
+ ✓ tests/glsl_avaliador.test.ts (30 tests) 83ms
+ ✓ tests/cb5_agua_chuva.test.ts (11 tests) 11810ms
+   ✓ CB5 — o tempo nublado não é chuva > semente 42: no nublado o solo e as poças da tempestade secam como no dia limpo  2619ms
+   ✓ CB5 — o tempo nublado não é chuva > semente 7: no nublado o solo e as poças da tempestade secam como no dia limpo  965ms
+   ✓ CB5 — a troca de janela não mexe na água da parte comum > semente 42, troca (16, 0) depois da tempestade  1195ms
+   ✓ CB5 — a troca de janela não mexe na água da parte comum > semente 2024, troca (0, 16) depois da tempestade  1636ms
+   ✓ CB5 — a troca de janela não mexe na água da parte comum > semente 7, troca (16, 0) depois da tempestade  1626ms
+   ✓ CB5 — a troca de janela não mexe na água da parte comum > semente 99, troca (-16, 0) depois da tempestade  1718ms
+   ✓ CB5 — a cratera guarda as microdepressões do chão dela > semente 42: os bolsões depois do selo são os da janela refeita  582ms
+   ✓ CB5 — a cratera guarda as microdepressões do chão dela > semente 5: os bolsões depois do selo são os da janela refeita  1178ms
+ ✓ tests/altura_corpo.test.ts (3 tests) 23ms
+ ✓ tests/cb5_agua_cratera.test.ts (13 tests) 27159ms
+   ✓ CB5 — a cratera no riacho não o seca > semente 42: toda cratera em rio tem fonte e segue cheia  4729ms
+   ✓ CB5 — a cratera no riacho não o seca > semente 7: toda cratera em rio tem fonte e segue cheia  4704ms
+   ✓ CB5 — a cratera no riacho não o seca > semente 1: toda cratera em rio tem fonte e segue cheia  3922ms
+   ✓ CB5 — a cratera no riacho não o seca > semente 3: toda cratera em rio tem fonte e segue cheia  3196ms
+   ✓ CB5 — duas crateras e o começo do rio > semente 42: a segunda cratera, ao vivo, deixa as mesmas fontes que a recarga  3402ms
+   ✓ CB5 — duas crateras e o começo do rio > semente 7: a segunda cratera, ao vivo, deixa as mesmas fontes que a recarga  2985ms
+   ✓ CB5 — duas crateras e o começo do rio > semente 2024: a segunda cratera, ao vivo, deixa as mesmas fontes que a recarga  3222ms
+   ✓ CB5 — duas crateras e o começo do rio > semente 5, -164.5,33.5: o começo do rio não seca  570ms
+
+ Test Files  27 passed (27)
+      Tests  548 passed (548)
+   Start at  00:19:31
+   Duration  82.95s (transform 4.58s, setup 210ms, collect 12.81s, tests 136.22s, environment 5ms, prepare 2.34s)
+

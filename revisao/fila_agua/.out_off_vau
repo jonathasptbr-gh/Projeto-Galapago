@@ -1,0 +1,8 @@
+água desenhada com >10 cm: 305.375 u²; nela o corpo lê 0: 10.125 u² (3%)
+trechos retos >=1,5 u molhados na tela e secos para o corpo: 2
+trecho -68.125,126.125 -> -68.125,127.875 vista 0.17 u: 1.64 u em 54 quadros (1.82 u/s), profundidade lida até 0.00, ondas soltas 3
+   ao lado (1 u), corpo na água: 1.63 u em 61 quadros (1.60 u/s), profundidade lida até 0.24, ondas soltas 3
+trecho -70.125,119.125 -> -70.125,120.375 vista 0.18 u: 13.74 u em 300 quadros (2.75 u/s), profundidade lida até 0.25, ondas soltas 24
+   ao lado (1 u), corpo na água: 15.22 u em 300 quadros (3.04 u/s), profundidade lida até 0.24, ondas soltas 16
+[]
+exit 0

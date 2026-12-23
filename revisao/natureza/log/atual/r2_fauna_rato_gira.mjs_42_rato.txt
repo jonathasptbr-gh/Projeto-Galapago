@@ -1,0 +1,6 @@
+rato
+  assustou:fugindo
+  fugindo>escondido>livre
+  giros > 15° num quadro de 33 ms [t s, graus, m até a casa]: [[28.3,41,1.8],[28.4,31,1.77],[28.4,24,1.74],[28.4,18,1.71]]
+[]
+saida=0

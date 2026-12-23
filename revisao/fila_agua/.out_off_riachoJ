@@ -1,0 +1,15 @@
+{
+  antes: { centro: 0, 'riacho acima': 0.169, 'fixo mais acima': 0.178 },
+  '10 s': { centro: 0.713, 'riacho acima': 0.118, 'fixo mais acima': 0.178 },
+  '120 s': { centro: 0.787, 'riacho acima': 0.149, 'fixo mais acima': 0.178 },
+  '600 s': { centro: 0.787, 'riacho acima': 0.149, 'fixo mais acima': 0.178 },
+  alimentadores: 1,
+  selo: [ { x: 79.48, z: -19.41, raio: 3, altura: -0.8 } ]
+}
+{
+  'maior salto de altura dela por SEGUNDO de cheia': 0.00178758895135811,
+  'água onde ela está': 0.10405344516038895,
+  cheia: 0.15
+}
+[]
+exit 0

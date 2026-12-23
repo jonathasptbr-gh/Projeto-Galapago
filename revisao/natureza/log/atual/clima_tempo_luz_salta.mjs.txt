@@ -1,0 +1,11 @@
+quadro antes: {
+  hora: 20.45,
+  uLuz_chuva: 0.0112,
+  uBrumaCor: 0.0086,
+  uNevoaCor: 0.0089,
+  uNevoaForca: 0.113
+} 
+quadro depois: undefined
+luminância média da tela (0-255) por segundos de jogo em volta do salto: [[-30,1.37],[-4,1.36],[4,1.36],[30,1.36]]
+ESPERADO: 8 s de jogo (2 quadros) não mudam a tela. erros 0
+saida=0

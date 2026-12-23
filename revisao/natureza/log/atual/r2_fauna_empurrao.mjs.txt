@@ -1,0 +1,4 @@
+carnivoro: ok: bote, vida 1 -> 0.79, maior deslocamento desenhado num quadro de 16,7 ms: 0.14 m (a corrida dele dá 0.09 m)
+herbivoro: ok: bote, vida 1.4 -> 1.19, maior deslocamento desenhado num quadro de 16,7 ms: 0.14 m (a corrida dele dá 0.09 m)
+[]
+saida=0

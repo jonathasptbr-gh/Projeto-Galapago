@@ -1,0 +1,10 @@
+0 s: vento 0.8; pássaros 17; a até 12 m dela 3; longe de casa >8 m 0, >28 m 0, máx 0 m; voando 0
+15 s: vento 0.8; pássaros 16; a até 12 m dela 3; longe de casa >8 m 0, >28 m 0, máx 2 m; voando 0
+30 s: vento 0.77; pássaros 16; a até 12 m dela 3; longe de casa >8 m 0, >28 m 0, máx 1 m; voando 0
+45 s: vento 0.71; pássaros 16; a até 12 m dela 3; longe de casa >8 m 2, >28 m 0, máx 9 m; voando 1
+60 s: vento 0.65; pássaros 17; a até 12 m dela 3; longe de casa >8 m 1, >28 m 0, máx 9 m; voando 2
+75 s: vento 0.61; pássaros 13; a até 12 m dela 2; longe de casa >8 m 0, >28 m 0, máx 7 m; voando 0
+90 s: vento 0.6; pássaros 13; a até 12 m dela 2; longe de casa >8 m 0, >28 m 0, máx 7 m; voando 2
+{ n0: 17, out: undefined, voosMax: 6, pousaramNaAgua: 0, vistos: 21 }
+[]
+saida=0

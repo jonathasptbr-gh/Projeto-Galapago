@@ -1,0 +1,21 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua/web
+
+stdout | tests/revisao_fila_agua_custo.test.ts > custo
+semente 42 rios 340 EscutaDaAgua: água/busca med 1793; corrente/busca med 4 máx 17; ms med 0.25 máx 6.88
+  chão seco 5455, pede a consulta cara 4865 (89 %), CPU 30 us cada
+semente 7 rios 486 EscutaDaAgua: água/busca med 1793; corrente/busca med 6 máx 60; ms med 0.28 máx 5.41
+  chão seco 5310, pede a consulta cara 2667 (50 %), CPU 42 us cada
+semente 5 rios 375 EscutaDaAgua: água/busca med 1793; corrente/busca med 3 máx 24; ms med 0.09 máx 1.09
+  chão seco 5408, pede a consulta cara 34 (1 %), CPU 20 us cada
+semente 1 rios 524 EscutaDaAgua: água/busca med 1793; corrente/busca med 1 máx 60; ms med 0.25 máx 4.73
+  chão seco 5323, pede a consulta cara 3870 (73 %), CPU 19 us cada
+
+ ✓ tests/revisao_fila_agua_custo.test.ts (1 test) 11148ms
+   ✓ custo  11147ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:36:23
+   Duration  14.81s (transform 2.33s, setup 26ms, collect 3.23s, tests 11.15s, environment 0ms, prepare 99ms)
+

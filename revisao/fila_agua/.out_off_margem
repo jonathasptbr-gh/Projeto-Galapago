@@ -1,0 +1,31 @@
+som: {"ligado":true,"volume":0.7,"destravado":true,"contexto":"running","decodificados":15,"bytes":331946,"camadas":0,"golpes":0,"ultimoPasso":null,"passos":0,"rocares":0,"testando":null,"custoMs":0,"quadros":12,"custoMsQuadro":0}
+(139,-106) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(140,-106) margem 4.5 m, corrente 4.5 m: vol 0.521 corte 16000
+(140,-105) margem 4.5 m, corrente 4.5 m: vol 0.521 corte 16000
+(139,-105) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(139,-104) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(140,-104) margem 4.5 m, corrente 4.5 m: vol 0.521 corte 16000
+(140,-103) margem 4.5 m, corrente 4.5 m: vol 0.521 corte 16000
+(139,-103) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(139,-102) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(140,-102) margem 4.5 m, corrente 4.5 m: vol 0.521 corte 16000
+(140,-101) margem 4.5 m, corrente 4.5 m: vol 0.521 corte 16000
+(139,-101) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(139,-100) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(140,-100) margem 4.5 m, corrente 4.5 m: vol 0.521 corte 16000
+(140,-99) margem 4.5 m, corrente 4.6 m: vol 0.521 corte 16000
+(139,-99) margem 3.5 m, corrente 3.6 m: vol 0.692 corte 16000
+(139,-98) margem 3.5 m, corrente 4 m: vol 0.635 corte 16000
+(140,-98) margem 4.5 m, corrente 4.9 m: vol 0.495 corte 16000
+(139,-97) margem 3.8 m, corrente 4.3 m: vol 0.552 corte 16000
+(139,-96) margem 4.3 m, corrente 4.5 m: vol 0.521 corte 16000
+(138,-96) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(138,-95) margem 3.5 m, corrente 3.5 m: vol 0.692 corte 16000
+(139,-95) margem 4.5 m, corrente 4.5 m: vol 0.521 corte 16000
+(139,-94) margem 3.9 m, corrente 3.9 m: vol 0.521 corte 16000
+(140,-93) margem 3.9 m, corrente 3.9 m: vol 0.552 corte 16000
+(141,-93) margem 4.3 m, corrente 4.3 m: vol 0.495 corte 16000
+(142,-92) margem 3.9 m, corrente 3.9 m: vol 0.552 corte 16000
+(143,-92) margem 4.3 m, corrente 4.3 m: vol 0.495 corte 16000
+28 passos de 1 m: rio<->lagoa trocou 0 vezes; salto de volume > 3 dB 0 vezes. ESPERADO ~0
+exit 0

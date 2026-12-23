@@ -1,0 +1,10 @@
+== TROCA NA CHEIA
+origem -80,-192 eu -36 -136
+água no tronco 0.087
+janelas -80,-224 -64,-224 -80,-224 água 0.086
+depois da vazante: água 0 cheia 0
+s, lado, y do modelo [[-1.99,0,0.5],[-0.94,0.11,0.5],[0.81,0.08,0.72],[3.84,0.06,0.94],[6.28,0.08,0.56],[7.31,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56],[7.45,0.01,0.56]]
+quadros com os pés no chão DENTRO do tronco (lado<0,15 u do eixo, y<0,60; topo do tronco ~0,86). ESPERADO 0. OBTIDO 11 menor lado 0
+eventos 496 rota:nova, 524 pulo:on, 524 pulo:auto, 524 pulo:obstaculo:tronco, 550 pulo:off, 557 pulo:on, 557 pulo:auto, 557 pulo:obstaculo:tronco, 583 pulo:off, 612 rota:fim
+[]
+exit 0

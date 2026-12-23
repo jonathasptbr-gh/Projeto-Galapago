@@ -1,0 +1,289 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 42 (112, -128): aterro e beira de cratera junto da árvore queimada
+[33m42[39m aterro a 1 m: 5 árvores queimadas de pé, 5 voltam com a copa inteira
+   aterro a 2 m: 5 árvores queimadas de pé, 5 voltam com a copa inteira
+   aterro a 2.3 m: 5 árvores queimadas de pé, 2 voltam com a copa inteira
+   aterro a 2.8 m: 5 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.3 m: 0 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.45 m: 5 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.6 m: 5 árvores queimadas de pé, 0 voltam com a copa inteira
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 7 (48, 48): aterro e beira de cratera junto da árvore queimada
+[33m7[39m aterro a 1 m: 1 árvores queimadas de pé, 1 voltam com a copa inteira
+   aterro a 2 m: 1 árvores queimadas de pé, 1 voltam com a copa inteira
+   aterro a 2.3 m: 1 árvores queimadas de pé, 1 voltam com a copa inteira
+   aterro a 2.8 m: 1 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.3 m: 0 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.45 m: 1 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.6 m: 1 árvores queimadas de pé, 0 voltam com a copa inteira
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 1234 (-64, 32): aterro e beira de cratera junto da árvore queimada
+[33m1234[39m aterro a 1 m: 3 árvores queimadas de pé, 3 voltam com a copa inteira
+   aterro a 2 m: 3 árvores queimadas de pé, 2 voltam com a copa inteira
+   aterro a 2.3 m: 3 árvores queimadas de pé, 0 voltam com a copa inteira
+   aterro a 2.8 m: 3 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.3 m: 0 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.45 m: 3 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.6 m: 3 árvores queimadas de pé, 0 voltam com a copa inteira
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 5 (0, 0): aterro e beira de cratera junto da árvore queimada
+[33m5[39m aterro a 1 m: 8 árvores queimadas de pé, 8 voltam com a copa inteira
+   aterro a 2 m: 8 árvores queimadas de pé, 8 voltam com a copa inteira
+   aterro a 2.3 m: 8 árvores queimadas de pé, 3 voltam com a copa inteira
+   aterro a 2.8 m: 8 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.3 m: 0 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.45 m: 8 árvores queimadas de pé, 1 voltam com a copa inteira
+   cratera a 2.6 m: 8 árvores queimadas de pé, 1 voltam com a copa inteira
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 42 (112, -128): a troca de janela no fogo e na rebrota não muda a copa
+semente 42: 70 trocas, menor copa 0.00, pior degrau na troca 0.000, árvores diferentes da original no fim 0, células ainda ativas 0
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 7 (48, 48): a troca de janela no fogo e na rebrota não muda a copa
+semente 7: 70 trocas, menor copa 1.00, pior degrau na troca 0.000, árvores diferentes da original no fim 0, células ainda ativas 0
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 1234 (-64, 32): a troca de janela no fogo e na rebrota não muda a copa
+semente 1234: 70 trocas, menor copa 0.00, pior degrau na troca 0.000, árvores diferentes da original no fim 0, células ainda ativas 0
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 5 (0, 0): a troca de janela no fogo e na rebrota não muda a copa
+semente 5: 70 trocas, menor copa 0.00, pior degrau na troca 0.000, árvores diferentes da original no fim 0, células ainda ativas 0
+
+ ❯ tests/revisao_natureza_fogo.test.ts (8 tests | 5 failed) 7864ms
+   × semente 42 (112, -128): aterro e beira de cratera junto da árvore queimada 1543ms
+     → de 30: expected 12 to be +0 // Object.is equality
+   × semente 7 (48, 48): aterro e beira de cratera junto da árvore queimada 1605ms
+     → de 6: expected 3 to be +0 // Object.is equality
+   × semente 1234 (-64, 32): aterro e beira de cratera junto da árvore queimada 888ms
+     → de 18: expected 5 to be +0 // Object.is equality
+   × semente 5 (0, 0): aterro e beira de cratera junto da árvore queimada 1251ms
+     → de 48: expected 21 to be +0 // Object.is equality
+   ✓ semente 42 (112, -128): a troca de janela no fogo e na rebrota não muda a copa  466ms
+   × semente 7 (48, 48): a troca de janela no fogo e na rebrota não muda a copa 1053ms
+     → expected 1 to be less than 0.05
+   ✓ semente 1234 (-64, 32): a troca de janela no fogo e na rebrota não muda a copa  519ms
+   ✓ semente 5 (0, 0): a troca de janela no fogo e na rebrota não muda a copa  538ms
+stdout | tests/revisao_natureza_folhas.test.ts > o giro da folha não acelera com o tempo de sessão
+┌─────────┬────────────┬─────────────┬────────────┬──────────────────┬────────────────────────────────┬───────────────────────────────────┐
+│ (index) │ sessao_min │ media rad/s │ pior rad/s │ voltas/s no pior │ % quadros girando ao contrário │ % quadros > meia volta por quadro │
+├─────────┼────────────┼─────────────┼────────────┼──────────────────┼────────────────────────────────┼───────────────────────────────────┤
+│ 0       │ [32m'até 2'[39m    │ [33m2.9[39m         │ [33m3.3[39m        │ [33m0.5[39m              │ [33m0[39m                              │ [33m0[39m                                 │
+│ 1       │ [32m'até 10'[39m   │ [33m2.6[39m         │ [33m3.3[39m        │ [33m0.5[39m              │ [33m0[39m                              │ [33m0[39m                                 │
+│ 2       │ [32m'até 30'[39m   │ [33m1.7[39m         │ [33m3.3[39m        │ [33m0.5[39m              │ [33m0[39m                              │ [33m0[39m                                 │
+│ 3       │ [32m'até 60'[39m   │ [33m1.9[39m         │ [33m3.3[39m        │ [33m0.5[39m              │ [33m0[39m                              │ [33m0[39m                                 │
+│ 4       │ [32m'até 90'[39m   │ [33m1.9[39m         │ [33m3.3[39m        │ [33m0.5[39m              │ [33m0[39m                              │ [33m0[39m                                 │
+└─────────┴────────────┴─────────────┴────────────┴──────────────────┴────────────────────────────────┴───────────────────────────────────┘
+ESPERADO: no máximo giro*(1+uVentoForca max) = 3.25 rad/s, em qualquer minuto
+
+stdout | tests/revisao_natureza_folhas.test.ts > folha cai de copa que tem folha (fim do outono, começo da primavera)
+┌─────────┬───────┬─────────────────────┬────────────────────┬──────────────┐
+│ (index) │ dia   │ nome                │ copa caduca já sem │ folhas no ar │
+├─────────┼───────┼─────────────────────┼────────────────────┼──────────────┤
+│ 0       │ [33m55.9[39m  │ [32m'verão, último dia'[39m │ [32m'0%'[39m               │ [33m31[39m           │
+│ 1       │ [33m56.1[39m  │ [32m'outono, 1º dia'[39m    │ [32m'0%'[39m               │ [33m32[39m           │
+│ 2       │ [33m70[39m    │ [32m'outono, meio'[39m      │ [32m'47%'[39m              │ [33m393[39m          │
+│ 3       │ [33m82[39m    │ [32m'outono 27'[39m         │ [32m'100%'[39m             │ [33m4[39m            │
+│ 4       │ [33m83.1[39m  │ [32m'outono 28'[39m         │ [32m'100%'[39m             │ [33m0[39m            │
+│ 5       │ [33m83.9[39m  │ [32m'outono 28, noite'[39m  │ [32m'100%'[39m             │ [33m0[39m            │
+│ 6       │ [33m84.1[39m  │ [32m'inverno 1'[39m         │ [32m'100%'[39m             │ [33m0[39m            │
+│ 7       │ [33m111.9[39m │ [32m'inverno 28'[39m        │ [32m'100%'[39m             │ [33m0[39m            │
+│ 8       │ [33m112.1[39m │ [32m'primavera 1'[39m       │ [32m'100%'[39m             │ [33m0[39m            │
+│ 9       │ [33m113[39m   │ [32m'primavera 2'[39m       │ [32m'97%'[39m              │ [33m1[39m            │
+│ 10      │ [33m115[39m   │ [32m'primavera 4'[39m       │ [32m'74%'[39m              │ [33m40[39m           │
+│ 11      │ [33m121[39m   │ [32m'primavera 10'[39m      │ [32m'0%'[39m               │ [33m137[39m          │
+└─────────┴───────┴─────────────────────┴────────────────────┴──────────────┘
+
+ ❯ tests/revisao_natureza_folhas.test.ts (2 tests | 1 failed) 675ms
+   ✓ o giro da folha não acelera com o tempo de sessão  664ms
+   × folha cai de copa que tem folha (fim do outono, começo da primavera) 10ms
+     → ESPERADO: 0 momentos com copa >99% nua soltando folha: expected 1 to be +0 // Object.is equality
+stdout | tests/revisao_natureza_som_neve.test.ts > r3 > folhas no chão acompanham a virada
+dia 56.0: folhas no chão 0.15  copa caída 0.00  virada 0.00
+dia 56.5: folhas no chão 0.89  copa caída 0.00  virada 0.01
+dia 57.0: folhas no chão 1.00  copa caída 0.00  virada 0.06
+dia 57.5: folhas no chão 1.00  copa caída 0.00  virada 0.12
+dia 58.0: folhas no chão 1.00  copa caída 0.00  virada 0.20
+dia 58.5: folhas no chão 1.00  copa caída 0.00  virada 0.29
+dia 59.0: folhas no chão 1.00  copa caída 0.00  virada 0.39
+dia 59.5: folhas no chão 1.00  copa caída 0.01  virada 0.50
+dia 60.0: folhas no chão 1.00  copa caída 0.01  virada 0.61
+dia 60.5: folhas no chão 1.00  copa caída 0.02  virada 0.71
+dia 61.0: folhas no chão 1.00  copa caída 0.03  virada 0.80
+dia 61.5: folhas no chão 1.00  copa caída 0.05  virada 0.88
+dia 62.0: folhas no chão 1.00  copa caída 0.06  virada 0.94
+dia 62.5: folhas no chão 1.00  copa caída 0.08  virada 0.99
+dia 63.0: folhas no chão 1.00  copa caída 0.10  virada 1.00
+dia 63.5: folhas no chão 1.00  copa caída 0.12  virada 1.00
+dia 64.0: folhas no chão 1.00  copa caída 0.14  virada 1.00
+dia 64.5: folhas no chão 1.00  copa caída 0.16  virada 1.00
+dia 65.0: folhas no chão 1.00  copa caída 0.18  virada 1.00
+dia 65.5: folhas no chão 1.00  copa caída 0.21  virada 1.00
+dia 66.0: folhas no chão 1.00  copa caída 0.24  virada 1.00
+dia 66.5: folhas no chão 1.00  copa caída 0.26  virada 1.00
+dia 67.0: folhas no chão 1.00  copa caída 0.29  virada 1.00
+dia 67.5: folhas no chão 1.00  copa caída 0.32  virada 1.00
+dia 68.0: folhas no chão 1.00  copa caída 0.35  virada 1.00
+dia 68.5: folhas no chão 1.00  copa caída 0.38  virada 1.00
+dia 69.0: folhas no chão 1.00  copa caída 0.41  virada 1.00
+dia 69.5: folhas no chão 1.00  copa caída 0.44  virada 1.00
+dia 70.0: folhas no chão 1.00  copa caída 0.47  virada 1.00
+dia 70.5: folhas no chão 1.00  copa caída 0.50  virada 1.00
+dia 71.0: folhas no chão 1.00  copa caída 0.53  virada 1.00
+dia 71.5: folhas no chão 1.00  copa caída 0.56  virada 1.00
+1 dia depois da virada: folhas 1.00 (100 % do caminho) x virada 6 % x copa caída 0 %
+
+stdout | tests/revisao_natureza_som_neve.test.ts > r3 > pássaros cantam na nevasca
+[chuva neve vento | som passaros | passaros presentes | insetos presentes | som insetos à noite] {
+  chuva: [
+    [33m0.62[39m,    [33m0[39m, [33m1.14[39m,
+    [33m0.47[39m, [33m0.35[39m,  [33m0.3[39m,
+    [33m0.56[39m
+  ],
+  neve: [
+      [33m0[39m, [33m0.62[39m, [33m1.14[39m,
+    [33m0.5[39m,  [33m0.5[39m,    [33m0[39m,
+      [33m0[39m
+  ],
+  tempestade: [
+    [33m1[39m, [33m0[39m, [33m2.5[39m, [33m0[39m,
+    [33m0[39m, [33m0[39m,   [33m0[39m
+  ],
+  nevasca: [
+    [33m0[39m,    [33m1[39m, [33m2.5[39m,
+    [33m0[39m, [33m0.18[39m,   [33m0[39m,
+    [33m0[39m
+  ],
+  limpo: [
+    [33m0[39m, [33m0[39m, [33m0.57[39m, [33m1[39m,
+    [33m1[39m, [33m1[39m,    [33m1[39m
+  ]
+}
+
+ ❯ tests/revisao_natureza_som_neve.test.ts (2 tests | 1 failed) 65ms
+   × r3 > folhas no chão acompanham a virada 59ms
+     → expected 0.9988679324879366 to be less than 0.5
+   ✓ r3 > pássaros cantam na nevasca 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 42 (112, -128): aterro e beira de cratera junto da árvore queimada
+AssertionError: de 30: expected 12 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 12[39m
+
+ ❯ tests/revisao_natureza_fogo.test.ts:49:33
+     47|   }
+     48|   console.log(s, out.join('\n   '));
+     49|   expect(voltou, `de ${casos}`).toBe(0);
+       |                                 ^
+     50| });
+     51| it.each(JAN)('semente %i (%i, %i): a troca de janela no fogo e na rebr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 7 (48, 48): aterro e beira de cratera junto da árvore queimada
+AssertionError: de 6: expected 3 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 3[39m
+
+ ❯ tests/revisao_natureza_fogo.test.ts:49:33
+     47|   }
+     48|   console.log(s, out.join('\n   '));
+     49|   expect(voltou, `de ${casos}`).toBe(0);
+       |                                 ^
+     50| });
+     51| it.each(JAN)('semente %i (%i, %i): a troca de janela no fogo e na rebr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 1234 (-64, 32): aterro e beira de cratera junto da árvore queimada
+AssertionError: de 18: expected 5 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 5[39m
+
+ ❯ tests/revisao_natureza_fogo.test.ts:49:33
+     47|   }
+     48|   console.log(s, out.join('\n   '));
+     49|   expect(voltou, `de ${casos}`).toBe(0);
+       |                                 ^
+     50| });
+     51| it.each(JAN)('semente %i (%i, %i): a troca de janela no fogo e na rebr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 5 (0, 0): aterro e beira de cratera junto da árvore queimada
+AssertionError: de 48: expected 21 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 21[39m
+
+ ❯ tests/revisao_natureza_fogo.test.ts:49:33
+     47|   }
+     48|   console.log(s, out.join('\n   '));
+     49|   expect(voltou, `de ${casos}`).toBe(0);
+       |                                 ^
+     50| });
+     51| it.each(JAN)('semente %i (%i, %i): a troca de janela no fogo e na rebr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 7 (48, 48): a troca de janela no fogo e na rebrota não muda a copa
+AssertionError: expected 1 to be less than 0.05
+ ❯ tests/revisao_natureza_fogo.test.ts:67:17
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/revisao_natureza_folhas.test.ts > folha cai de copa que tem folha (fim do outono, começo da primavera)
+AssertionError: ESPERADO: 0 momentos com copa >99% nua soltando folha: expected 1 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 1[39m
+
+ ❯ tests/revisao_natureza_folhas.test.ts:61:73
+     59|   }
+     60|   console.table(linhas);
+     61|   expect(nuas, 'ESPERADO: 0 momentos com copa >99% nua soltando folha'…
+       |                                                                         ^
+     62| });
+     63| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/revisao_natureza_som_neve.test.ts > r3 > folhas no chão acompanham a virada
+AssertionError: expected 0.9988679324879366 to be less than 0.5
+ ❯ tests/revisao_natureza_som_neve.test.ts:33:19
+     31|     const parte = (b24 - 0.15) / 0.85;
+     32|     console.log(`1 dia depois da virada: folhas ${b24.toFixed(2)} (${(…
+     33|     expect(parte).toBeLessThan(0.5);
+       |                   ^
+     34|   });
+     35|   it('pássaros cantam na nevasca', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  7 failed | 5 passed (12)
+   Start at  00:14:41
+   Duration  12.50s (transform 2.09s, setup 36ms, collect 3.05s, tests 8.60s, environment 0ms, prepare 199ms)
+
+saida=1

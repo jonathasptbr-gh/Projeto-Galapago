@@ -1,0 +1,30 @@
+relevo_fogo/e_arvore_invisivel.mjs
+r2_boot_e_volta/neve.mjs
+relevo_fogo/b_fruta_e_flash.mjs
+relevo_fogo/c_inverno_fome.mjs
+relevo_fogo/g_chuva.mjs
+r4_fogo_raio/copa_e_chao.mjs
+r2_fauna/ave_vento.mjs 42 100
+r2_fauna/crepusculo.mjs 1234 18.7
+r2_fauna/crepusculo.mjs 42 18.7
+r2_fauna/crepusculo.mjs 42 4.7
+r2_fauna/treme.mjs
+r2_fauna/manada_some.mjs
+r2_fauna/empurrao.mjs
+r2_fauna/bote_na_copa.mjs
+r2_fauna/ave_agua.mjs
+r2_fauna/rato_gira.mjs 42 rato
+r2_fauna/corre_agua.mjs
+r3_codigo_novo/poca_troca_bicho.mjs 42 3 75
+clima_tempo/luz_salta.mjs
+clima_tempo/flor_folha.mjs
+desenho_buffers/frutos_derrubar.mjs
+r3_estacoes_neve/marcha_na_neve.mjs
+r3_estacoes_neve/fogo_neve.mjs
+r3_estacoes_neve/anel.mjs
+r3_estacoes_neve/no_ar.mjs
+r3_estacoes_neve/cratera_agua.mjs
+r3_enchente/sapo.mjs 42
+r5_habilidades/tronco_gesto.mjs 6 0
+r5_habilidades/tronco_gesto.mjs 6 1
+r5_habilidades/tronco_some.mjs 6

@@ -1,0 +1,9 @@
+(144,-84) melhor real 0.000 | parada por 3 s 0.000–0.000 | 6 s 0.000–0.000 | 15 s 0.000–0.000 | 60 s 0.000–0.000
+(148,-82) melhor real 0.000 | parada por 3 s 0.000–0.000 | 6 s 0.000–0.000 | 15 s 0.000–0.000 | 60 s 0.000–0.000
+(148,-80) melhor real 0.000 | parada por 3 s 0.000–0.000 | 6 s 0.000–0.000 | 15 s 0.000–0.000 | 60 s 0.000–0.000
+(150,-76) melhor real 0.000 | parada por 3 s 0.000–0.000 | 6 s 0.000–0.000 | 15 s 0.000–0.000 | 60 s 0.000–0.000
+(142,-96) melhor real 0.000 | parada por 3 s 0.000–0.000 | 6 s 0.000–0.000 | 15 s 0.000–0.000 | 60 s 0.000–0.000
+andando 1.5 m/s (139,-106)↔(139,-96): saltos >3 dB/s: jogo 0, melhor real 0; faixa jogo 0.00–0.00, real 0.00–0.00
+andando 1.5 m/s (144,-84)↔(150,-76): saltos >3 dB/s: jogo 0, melhor real 0; faixa jogo 0.00–0.00, real 0.00–0.00
+andando 5 m/s (139,-106)↔(139,-96): saltos >3 dB/s: jogo 0, melhor real 0; faixa jogo 0.00–0.00, real 0.00–0.00
+andando 5 m/s (144,-84)↔(150,-76): saltos >3 dB/s: jogo 0, melhor real 0; faixa jogo 0.00–0.00, real 0.00–0.00

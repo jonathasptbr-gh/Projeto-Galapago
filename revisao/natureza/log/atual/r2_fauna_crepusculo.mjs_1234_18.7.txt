@@ -1,0 +1,4 @@
+semente 1234
+na tela às 18.7 h: {"insetos":1,"passaro":1}
+[]
+saida=0

@@ -1,0 +1,60 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua/web
+
+stdout | tests/revisao_fila_agua_crateras.test.ts > custo da cratera
+CUSTO s42 32,-48 rios 127: CPU ms da cratera nº 1..24: 11 2 1 1 1 1 1 8 5 3 0 1 1 0 0 1 0 0 0 0 1 0 0 0
+
+stdout | tests/revisao_fila_agua_crateras.test.ts > troca com a cratera perto da borda
+BORDA 0 crateras: saltam >3 cm num quadro 0, secam 0
+
+
+ ❯ tests/revisao_fila_agua_crateras.test.ts (2 tests | 2 failed) 4576ms
+   × custo da cratera 2538ms
+     → expected any number of assertion, but got none
+   × troca com a cratera perto da borda 2037ms
+     → expected 0 to be greater than 0
+stdout | tests/revisao_fila_agua_pantano.test.ts > pantano
+PANTANO s42 -216,216: 5257 consultas, 1081 ms de CPU
+PANTANO s7 174,90: 3396 consultas, 558 ms de CPU
+PANTANO s1 126,-90: 1736 consultas, 429 ms de CPU
+PANTANO s3 102,156: 2800 consultas, 473 ms de CPU
+PANTANO s6 -168,282: 8950 consultas, 989 ms de CPU
+PANTANO s99 204,-78: 4600 consultas, 346 ms de CPU
+PANTANO s2024 -216,-378: 15653 consultas, 1122 ms de CPU
+PANTANO s123 96,-96: 994 consultas, 492 ms de CPU
+
+ ✓ tests/revisao_fila_agua_pantano.test.ts (1 test) 4801ms
+   ✓ pantano  4801ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_fila_agua_crateras.test.ts > custo da cratera
+Error: expected any number of assertion, but got none
+ ❯ tests/revisao_fila_agua_crateras.test.ts:9:1
+      7| import { chuva } from './apoio/agua';
+      8| const cpu = () => { const u = process.cpuUsage(); return (u.user + u.s…
+      9| test('custo da cratera', () => {
+       | ^
+     10|   for (const [s, ox, oz] of [[42, 112, 32], [42, 32, -48], [7, -48, -4…
+     11|     const m = gerarJanela(ox, oz, s), g = campoAguaDaJanela(m, aguaJso…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/revisao_fila_agua_crateras.test.ts > troca com a cratera perto da borda
+AssertionError: expected 0 to be greater than 0
+ ❯ tests/revisao_fila_agua_crateras.test.ts:42:13
+     40|   }
+     41|   console.log(`BORDA ${n} crateras: saltam >3 cm num quadro ${saltam},…
+     42|   expect(n).toBeGreaterThan(0);
+       |             ^
+     43| }, 160000);
+     44| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 1 passed (3)
+   Start at  00:30:33
+   Duration  12.89s (transform 2.00s, setup 36ms, collect 2.89s, tests 9.38s, environment 0ms, prepare 145ms)
+

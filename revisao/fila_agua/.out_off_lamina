@@ -1,0 +1,40 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua/web
+
+stdout | tests/caca/r3_enchente_lamina.test.ts > cheia: pluma, turvo e altura
+[33m42[39m centro [33m-400[39m [33m128[39m | pluma: vértices [33m389[39m parados na cheia [33m389[39m -403,136.5 fixa 0.66 u/s, cheia 0.00, semBocas 0.00 | alagada junto do pântano [33m0[39m com turvo<0,1 [33m0[39m fundas >8cm [33m0[39m  | altura cheia−esperada -0.17 -368,128 rio declive 0.15 | lâmina−corpo -0.13 -369,126.5
+[33m42[39m centro [33m-224[39m [33m216[39m | pluma: vértices [33m66[39m parados na cheia [33m66[39m -218.5,216 fixa 0.52 u/s, cheia 0.00, semBocas 0.00 | alagada junto do pântano [33m455[39m com turvo<0,1 [33m455[39m fundas >8cm [33m248[39m -224.5,212 prof 0.14 | altura cheia−esperada -0.01 -192,209 rio declive 0.01 | lâmina−corpo 0.02 -204.5,211
+[33m7[39m centro [33m-360[39m [33m-152[39m | pluma: vértices [33m404[39m parados na cheia [33m404[39m -355.5,-160.5 fixa 0.70 u/s, cheia 0.00, semBocas 0.00 | alagada junto do pântano [33m0[39m com turvo<0,1 [33m0[39m fundas >8cm [33m0[39m  | altura cheia−esperada -0.07 -400,-172 rio declive 0.04 | lâmina−corpo 0.04 -361,-163
+[33m7[39m centro [33m-192[39m [33m216[39m | pluma: vértices [33m41[39m parados na cheia [33m41[39m -196.5,209 fixa 0.30 u/s, cheia 0.00, semBocas 0.00 | alagada junto do pântano [33m481[39m com turvo<0,1 [33m481[39m fundas >8cm [33m428[39m -195.5,202 prof 0.21 | altura cheia−esperada -0.01 -225.5,233 lago declive 0.00 | lâmina−corpo 0.02 -226,233
+[33m1[39m centro [33m-400[39m [33m-160[39m | pluma: vértices [33m0[39m parados na cheia [33m0[39m  | alagada junto do pântano [33m0[39m com turvo<0,1 [33m0[39m fundas >8cm [33m0[39m  | altura cheia−esperada -0.07 -368,-136.5 rio declive 0.00 | lâmina−corpo 0.02 -421.5,-173
+[33m1[39m centro [33m-384[39m [33m208[39m | pluma: vértices [33m81[39m parados na cheia [33m81[39m -388,206 fixa 0.30 u/s, cheia 0.00, semBocas 0.00 | alagada junto do pântano [33m533[39m com turvo<0,1 [33m533[39m fundas >8cm [33m497[39m -392,202 prof 0.14 | altura cheia−esperada -0.01 -370.5,211 rio declive 0.00 | lâmina−corpo 0.01 -371,211
+[33m3[39m centro [33m-352[39m [33m-72[39m | pluma: vértices [33m175[39m parados na cheia [33m175[39m -344.5,-77.5 fixa 0.30 u/s, cheia 0.00, semBocas 0.00 | alagada junto do pântano [33m0[39m com turvo<0,1 [33m0[39m fundas >8cm [33m0[39m  | altura cheia−esperada -0.02 -383,-112 rio declive 0.01 | lâmina−corpo 0.02 -362,-87
+[33m3[39m centro [33m88[39m [33m376[39m | pluma: vértices [33m127[39m parados na cheia [33m127[39m 94,369.5 fixa 0.64 u/s, cheia 0.00, semBocas 0.00 | alagada junto do pântano [33m515[39m com turvo<0,1 [33m515[39m fundas >8cm [33m363[39m 94.5,362.5 prof 0.12 | altura cheia−esperada -0.17 116.5,336 rio declive 0.04 | lâmina−corpo -0.29 87,397
+[33m6[39m centro [33m-392[39m [33m-336[39m | pluma: vértices [33m0[39m parados na cheia [33m0[39m  | alagada junto do pântano [33m0[39m com turvo<0,1 [33m0[39m fundas >8cm [33m0[39m  | altura cheia−esperada 0.61 -352,-364 rio declive 0.17 | lâmina−corpo -0.19 -353.5,-358
+[33m6[39m centro [33m-400[39m [33m128[39m | pluma: vértices [33m57[39m parados na cheia [33m57[39m -405,129.5 fixa 0.30 u/s, cheia 0.00, semBocas 0.00 | alagada junto do pântano [33m639[39m com turvo<0,1 [33m639[39m fundas >8cm [33m634[39m -402.5,114 prof 0.13 | altura cheia−esperada -0.02 -419,136 rio declive 0.00 | lâmina−corpo 0.02 -415,139.5
+
+ ❯ tests/caca/r3_enchente_lamina.test.ts (1 test | 1 failed) 57326ms
+   × cheia: pluma, turvo e altura 57325ms
+     → pluma {"pluma":1340,"sumiu":1340,"alag":2623,"claras":2623,"alagFunda":2170}: expected 1340 to be less than 134
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/caca/r3_enchente_lamina.test.ts > cheia: pluma, turvo e altura
+AssertionError: pluma {"pluma":1340,"sumiu":1340,"alag":2623,"claras":2623,"alagFunda":2170}: expected 1340 to be less than 134
+ ❯ tests/caca/r3_enchente_lamina.test.ts:46:53
+     44|     }
+     45|   }
+     46|   expect(tot.sumiu, `pluma ${JSON.stringify(tot)}`).toBeLessThan(tot.p…
+       |                                                     ^
+     47| }, 160000);
+     48| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  00:01:01
+   Duration  61.39s (transform 2.66s, setup 28ms, collect 3.63s, tests 57.33s, environment 0ms, prepare 113ms)
+
+exit 1

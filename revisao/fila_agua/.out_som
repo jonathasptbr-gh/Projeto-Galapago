@@ -1,0 +1,18 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua-j/web
+
+stdout | tests/revisao_fila_agua_som_cratera.test.ts > som na cratera do rio
+SOM 4 crateras: velocidade difere >0,3 u/s em 2; corredeira falsa >0,1 em 1
+s42 95.5,-38.5 fundo 0.57: mapa v 1.23 branca 0.50 (vol corredeira 0.25, mansa 0.25) | grade v 0.20 branca 0.00 (corredeira 0.00, mansa 0.14)
+s7 180.5,88.5 fundo 0.99: mapa v 0.79 branca 0.00 (vol corredeira 0.00, mansa 0.22) | grade v 0.00 branca 0.00 (corredeira 0.00, mansa 0.09)
+s1 157.5,77.5 fundo 0.66: mapa v 0.30 branca 0.00 (vol corredeira 0.00, mansa 0.16) | grade v 0.00 branca 0.00 (corredeira 0.00, mansa 0.09)
+s5 176.5,91.5 fundo 0.91: mapa v 0.30 branca 0.00 (vol corredeira 0.00, mansa 0.16) | grade v 0.00 branca 0.00 (corredeira 0.00, mansa 0.09)
+
+ ✓ tests/revisao_fila_agua_som_cratera.test.ts (1 test) 4354ms
+   ✓ som na cratera do rio  4354ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:40:49
+   Duration  7.34s (transform 1.84s, setup 26ms, collect 2.59s, tests 4.35s, environment 0ms, prepare 75ms)
+

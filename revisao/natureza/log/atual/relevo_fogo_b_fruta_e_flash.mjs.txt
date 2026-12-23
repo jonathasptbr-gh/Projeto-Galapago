@@ -1,0 +1,38 @@
+candidatas 19
+árvore de fruto {
+  chave: '157.65,-93.15',
+  x: 157.6526336669922,
+  z: -93.1545639038086,
+  n: 12
+}
+10 s {
+  estado: 'queimando',
+  resta: 0.471998929977417,
+  copa: 0.1544987235973075,
+  frutos: { galho: 2, chao: 0 }
+}
+20 s {
+  estado: 'carbonizada',
+  resta: 0,
+  copa: 0,
+  frutos: { galho: 0, chao: 0 }
+}
+30 s {
+  estado: 'carbonizada',
+  resta: 0,
+  copa: 0,
+  frutos: { galho: 2, chao: 0 }
+}
+40 s {
+  estado: 'carbonizada',
+  resta: 0,
+  copa: 0,
+  frutos: { galho: 2, chao: 0 }
+}
+ANTES { copa: 0.3218730544900278, frutos: { galho: 12, chao: 0 } }
+árvore ainda listada como de fruto: true
+selo [ { x: 152.65, z: -93.15, raio: 3, altura: -0.8 } ]
+quadros até trocar 12 | copa por quadro em volta da troca 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00
+quadros com a copa verde de volta: 0 (esperado 0)
+[]
+saida=0

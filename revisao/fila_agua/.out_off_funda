@@ -1,0 +1,36 @@
+LOBO NADANDO NA ÁGUA PARADA
+{
+  fundo: [ 160.9175315040763, -58.818885663990294 ],
+  raso: [ 161.22649562669358, -59.76995935773613 ]
+}
+FUNDO
+  1s sede 0.119 vida 0.999 "BEBENDO" prof 0.97 desloca false
+  2s sede 0.316 vida 1 "BEBENDO" prof 0.97 desloca false
+  3s sede 0.514 vida 1 "BEBENDO" prof 0.96 desloca false
+  4s sede 0.712 vida 1 "BEBENDO" prof 0.96 desloca false
+  8s sede 0.994 vida 1 "MOLHADO" prof 0.96 desloca false
+  12s sede 0.985 vida 1 "MOLHADO" prof 0.94 desloca true
+  16s sede 0.998 vida 1 "MOLHADO" prof 0.94 desloca false
+  20s sede 0.989 vida 1 "MOLHADO" prof 0.94 desloca false
+  24s sede 1 vida 1 "SEDE MATADA" prof 0.94 desloca false
+  28s sede 0.99 vida 1 "MOLHADO" prof 1.38 desloca false
+  32s sede 0.981 vida 1 "MOLHADO" prof 1.38 desloca true
+  36s sede 0.997 vida 1 "MOLHADO" prof 0.94 desloca false
+  40s sede 0.987 vida 1 "MOLHADO" prof 0.45 desloca true
+RASO
+  1s sede 0.119 vida 0.999 "BEBENDO" prof 0.32 desloca false
+  2s sede 0.316 vida 1 "BEBENDO" prof 0.32 desloca false
+  3s sede 0.514 vida 1 "BEBENDO" prof 0.32 desloca false
+  4s sede 0.712 vida 1 "BEBENDO" prof 0.32 desloca false
+  8s sede 0.902 vida 1 "MOLHADO" prof 0.44 desloca true
+  12s sede 0.923 vida 1 "BEBENDO" prof 0.96 desloca false
+  16s sede 0.992 vida 1 "MOLHADO" prof 0.96 desloca false
+  20s sede 0.982 vida 1 "MOLHADO" prof 0.96 desloca false
+  24s sede 0.993 vida 1 "MOLHADO" prof 0.96 desloca true
+  28s sede 0.984 vida 1 "MOLHADO" prof 0.89 desloca true
+  32s sede 0.975 vida 1 "MOLHADO" prof 1.28 desloca true
+  36s sede 0.965 vida 1 "MOLHADO" prof 1.28 desloca true
+  40s sede 0.956 vida 1 "MOLHADO" prof 0.89 desloca true
+toque nela na água funda: AQUI NÃO DÁ PÉ/dormindo false/luz 1.0 > AQUI NÃO DÁ PÉ/dormindo false/luz 1.0 > MOLHADO/dormindo false/luz 1.0 > MOLHADO/dormindo false/luz 1.0 > MOLHADO/dormindo false/luz 1.0 > MOLHADO/dormindo false/luz 1.0
+[]
+exit 0

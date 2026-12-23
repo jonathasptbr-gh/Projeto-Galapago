@@ -1,0 +1,37 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua/web
+
+stdout | tests/caca/r4_agua_funda_max.test.ts > parede
+RES [33m30[39m [33m0[39m [33m22[39m 
+RES s1 jan -160,-80 cratera -149.5,-69.5 n2 pontos 8 max 48° em -149,-71.25 fundo 0.76
+RES s1 jan -160,-80 cratera -119.5,-69.5 n2 pontos 18 max 50° em -118.5,-70.75 fundo 0.77
+RES s1 jan -160,-80 cratera -114.5,-55.5 n2 pontos 29 max 54° em -113.5,-56.25 fundo 1.26
+RES s1 jan -160,-80 cratera -99.5,-41.5 n2 pontos 24 max 49° em -101,-40.5 fundo 0.55
+RES s7 jan 160,0 cratera 210.5,59.5 n2 pontos 3 max 48° em 211.5,58.75 fundo 1.23
+RES s7 jan 160,0 cratera 215.5,59.5 n2 pontos 42 max 50° em 217,60 fundo 1.09
+RES s7 jan 160,0 cratera 205.5,66.5 n2 pontos 29 max 51° em 204,67.5 fundo 0.71
+RES s7 jan 128,48 cratera 163.5,86.5 n2 pontos 47 max 51° em 164.5,85.25 fundo 0.98
+RES s7 jan 128,48 cratera 168.5,86.5 n2 pontos 44 max 52° em 169.5,85.25 fundo 0.96
+RES s7 jan 128,48 cratera 183.5,86.5 n2 pontos 16 max 50° em 182.25,85 fundo 0.68
+RES s7 jan 128,48 cratera 138.5,93.5 n2 pontos 32 max 48° em 136.5,92.75 fundo 0.56
+RES s7 jan 128,48 cratera 178.5,93.5 n2 pontos 3 max 45° em 177,94.5 fundo 0.87
+RES s7 jan 128,48 cratera 188.5,93.5 n2 pontos 35 max 54° em 190.5,93.25 fundo 0.65
+RES s99 jan -160,-80 cratera -99.5,-27.5 n2 pontos 6 max 46° em -101,-26.5 fundo 0.60
+RES s99 jan 0,80 cratera 45.5,90.5 n2 pontos 7 max 47° em 43.5,91 fundo 0.67
+RES s99 jan 128,48 cratera 138.5,86.5 n2 pontos 9 max 52° em 136.75,87.5 fundo 0.67
+RES s99 jan 128,48 cratera 143.5,86.5 n2 pontos 18 max 48° em 142,87.5 fundo 0.68
+RES s99 jan 128,48 cratera 153.5,86.5 n2 pontos 28 max 49° em 152.75,84.75 fundo 0.71
+RES s5 jan -160,-80 cratera -109.5,-62.5 n2 pontos 22 max 49° em -108,-62 fundo 1.15
+RES s5 jan 128,48 cratera 173.5,93.5 n2 pontos 32 max 52° em 174.5,91.75 fundo 0.66
+RES s5 jan 128,48 cratera 178.5,93.5 n2 pontos 7 max 49° em 178.5,91.25 fundo 0.48
+RES s5 jan 128,48 cratera 163.5,100.5 n2 pontos 3 max 46° em 162,101.5 fundo 0.78
+
+ ✓ tests/caca/r4_agua_funda_max.test.ts (1 test) 15171ms
+   ✓ parede  15170ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:02:37
+   Duration  18.79s (transform 2.33s, setup 42ms, collect 3.27s, tests 15.17s, environment 0ms, prepare 84ms)
+
+exit 0

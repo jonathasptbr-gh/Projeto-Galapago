@@ -1,0 +1,20 @@
+Galápago 0.1.413
+vite v8.4.0 building client environment for production...
+transforming...
+✓ 296 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                             20.57 kB │ gzip:   6.11 kB
+dist/assets/prefetch_worker-JRL0H1D2.js    232.88 kB
+dist/assets/index-CM1b3-JI.css              13.62 kB │ gzip:   3.52 kB
+dist/assets/fflate.module-DVTTPdyi.js        4.02 kB │ gzip:   2.10 kB
+dist/assets/three-Jts5sxUf.js              647.98 kB │ gzip: 162.43 kB
+dist/assets/index-CRWJEJJ5.js            1,369.32 kB │ gzip: 495.40 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.17s
+exit 0

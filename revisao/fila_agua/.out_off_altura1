@@ -1,0 +1,10 @@
+semente 42 ÁGUA true maior salto de altura num quadro (u):
+{"dy":-0.046,"k":41,"p":[153.11,-80.89],"prof":0.3,"sprint":false,"solto":40}
+{"dy":-0.024,"k":124,"p":[123.88,-87.7],"prof":0.03,"sprint":true,"solto":false}
+{"dy":-0.052,"k":35,"p":[138.44,-87.89],"prof":0.32,"sprint":false,"solto":34}
+{"dy":-0.015,"k":27,"p":[133.67,-89.52],"prof":0,"sprint":false,"solto":21}
+{"dy":-0.049,"k":22,"p":[152.51,-83.6],"prof":0.28,"sprint":false,"solto":21}
+{"dy":-0.017,"k":38,"p":[135.15,-88.46],"prof":0.31,"sprint":false,"solto":32}
+{"dy":-0.046,"k":26,"p":[139.14,-86.05],"prof":0.3,"sprint":false,"solto":26}
+{"dy":-0.026,"k":27,"p":[134.18,-90.37],"prof":0.32,"sprint":false,"solto":21}
+exit 0

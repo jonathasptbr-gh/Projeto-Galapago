@@ -1,0 +1,7 @@
+// A diferença de copas na beira d'água da semente 42: aberta direto ali × depois de passar por outros pontos. uso: node copa.mjs <S>
+import { abrir } from './lib.mjs'; const S = process.argv[2];
+for (const v of ['base', 'atual']) { const j = await abrir(`${S}/${v}`, { semente: 42 });
+  const med = () => j.ev(async () => { por(154, -72); await __c.passar(5000, 50); por(154, -72); await __c.passar(1500, 1000 / 60); __c.conta = {}; for (let k = 0; k < 20; k++) __c.quadro(1000 / 60); const c = __c.conta; __c.conta = null; const r = {}; let n = 0, t = 0; for (const [k, e] of Object.entries(c)) { n += e[0] / 20; t += e[1] / 20; if (/Folhas|prepasse/.test(k) && k.startsWith('d720')) r[k.slice(5)] = e.map((x) => x / 20); } const a = G.vegetacao.arvores.filter((a) => Math.hypot(a.x - 154, a.z + 72) < 22 && /salg|carv/.test(a.especie)).map((a) => `${a.especie} ${a.x.toFixed(1)},${a.z.toFixed(1)} h${a.altura.toFixed(2)}`); return { n, t, r, a, cam: [G.rig.focus.x, G.rig.focus.y, G.rig.focus.z, G.rig.height, G.rig.yaw].map((x) => +x.toFixed(3)), alto: [G.rig.camera.top, G.rig.camera.position.y].map((x) => +x.toFixed(2)) }; });
+  await j.ev(() => { G.tempo.pularPara({ estacao: 1, diaDaEstacao: 14, hora: 11 }); G.clima.forcar('limpo'); }); console.log(v, 'direto', JSON.stringify(await med()));
+  await j.ev(async () => { por(145, -88); await __c.passar(3000, 50); por(164, -108); await __c.passar(5000, 50); }); console.log(v, 'depois', JSON.stringify(await med())); await j.fechar(); }
+process.exit(0);

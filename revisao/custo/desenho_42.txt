@@ -1,0 +1,36 @@
+42 {"mata":{"x":164,"z":-108,"n":12},"agua":{"x":154,"z":-72,"w":34},"loc":false,"cor":{"x":145,"z":-88,"x1":159,"z1":-88},"eu":{"x":167.5,"z":-76.5},"ex":"{\"x\":117.47751843405422,\"z\":-128.6976586384466,\"nivel\":3,\"especie\":\"salgueiro\",\"altura\":1.0818416476249695,\"raio\":0.8877825540490449,\"giro\":2.63339925"}
+boot {"progs":74,"links":74,"mem":{"geometries":1306,"textures":27},"ouvintes":166,"heapMB":83.2,"objetos":1845,"o":{"x":112,"y":-128},"eu":{"x":167.5,"z":-76.5},"ms":9369} 
+     {"progs":75,"links":75,"mem":{"geometries":1325,"textures":29},"ouvintes":183,"heapMB":74.1,"objetos":1832,"o":{"x":112,"y":-128},"eu":{"x":167.5,"z":-76.5},"ms":9300} [] []
+
+parado: chamadas/tri/inst 223,448158,52049 -> 223,453115,52114 | max 322,589524 -> 322,594481 | progs 74->75 geo 1408->1413 tex 29->31 neve 0/0 andou 0/0 false/false foco 145,-88/145,-88
+   d720|cenario-formas: 1,8103,37 -> 1,12702,58
+
+correndo: chamadas/tri/inst 225,469833,52954 -> 226,473352,52968 | max 343,662211 -> 343,662543 | progs 74->75 geo 1422->1437 tex 29->31 neve 0/0 andou 8/8 true/true foco 153.09,-88/153.06,-88
+   d720|cenario-formas: 1,7397.33,33.78 -> 1,10346.53,47.24
+   d720|sombra-junco: 2.38,1087.91,2.38 -> 2.99,1520.52,2.99
+
+mata: chamadas/tri/inst 190,394743,33046 -> 189,392267,33010 | max 271,531475 -> 270,528999 | progs 74->75 geo 1450->1466 tex 29->31 neve 0/0 andou 0/0 false/false foco 164,-108/164,-108
+   d720|cenario-formas: 1,5256,24 -> 1,2628,12
+   d720|cenario-asas: 1,48,24 -> 0,0,0
+
+agua: chamadas/tri/inst 171,304397,32615 -> 176,326069,32695 | max 248,429607 -> 253,451279 | progs 74->75 geo 1467->1491 tex 29->31 neve 0/0 andou 0/0 false/false foco 154,-72/154,-72
+   d720|prepasse:flora: 4,11080,5 -> 6,18886,8
+   d720|cenario-formas: 1,6991.57,31.93 -> 1,12466.58,56.92
+   d720|flora:Folhas_Salgueiro: 2,9916,2 -> 3,14874,3
+   d720|flora:Folhas_Carvalho: 0,0,0 -> 1,2848,2
+   d720|sombra-junco: 4,2003,4 -> 5,2272,5
+
+noite: chamadas/tri/inst 225,441121,51961 -> 227,448702,52035 | max 324,590270 -> 326,598032 | progs 74->75 geo 1471->1491 tex 30->32 neve 0/0 andou 0/0 false/false foco 145,-88/145,-88
+   d720|cenario-formas: 0,0,0 -> 1,5080.8,23.2
+   d720|microfauna-formas: 1,4710,15 -> 1,7128,22
+   d720|cenario-asas: 0,0,0 -> 1,89.6,44.8
+
+chuva: chamadas/tri/inst 224,445621,51997 -> 225,446044,52023 | max 323,587177 -> 324,587394 | progs 74->75 geo 1471->1491 tex 30->32 neve 0/0 andou 0/0 false/false foco 145,-88/145,-88
+   d720|microfauna-formas: 1,6374.2,20.3 -> 1,5402.7,16.68
+   d720|cenario-formas: 1,4358.1,19.9 -> 1,5223.15,23.85
+   d720|cenario-vagalumes: 0,0,0 -> 1,0,1
+   d720|microfauna-agua: 1,2108,34 -> 1,2604,42
+
+neve: chamadas/tri/inst 161,354969,51646 -> 160,354173,51641 | max 161,354969 -> 160,354173 | progs 74->75 geo 1479->1497 tex 30->32 neve 1/1 andou 0/0 false/false foco 145,-88/145,-88
+   d720|cenario-formas: 1,1095,5 -> 1,219,1
+   d720|microfauna-pontos: 1,0,1 -> 0,0,0

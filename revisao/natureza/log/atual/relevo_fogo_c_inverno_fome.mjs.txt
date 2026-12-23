@@ -1,0 +1,8 @@
+verão acendeu true marcas { total: 20, naCratera: 0 }
+verão depois da cratera { total: 4, naCratera: 0 } esperado naCratera 0
+verão +20 s { total: 4, naCratera: 0 }
+inverno acendeu true marcas { total: 26, naCratera: 0 }
+inverno depois da cratera { total: 8, naCratera: 0 } esperado naCratera 0
+inverno +20 s { total: 8, naCratera: 0 }
+[]
+saida=0

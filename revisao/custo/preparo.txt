@@ -1,0 +1,36 @@
+base
+PREPARO s42: mediana 1641 ms CPU [2732 2439 1202 1503 2141 1028 1641] soma 12686 dados 9.57 MB
+PREPARO s7: mediana 1158 ms CPU [1216 742 1653 1152 1652 1158 821] soma 8394 dados 2.43 MB
+PREPARO s20261130: mediana 1046 ms CPU [1966 1026 1046 817 1125 1074 776] soma 7831 dados 4.34 MB
+atual
+PREPARO s42: mediana 1452 ms CPU [2704 2070 1010 1237 2145 1097 1452] soma 11715 dados 9.59 MB
+PREPARO s7: mediana 1484 ms CPU [1221 852 1484 1733 2047 1232 773] soma 9343 dados 2.43 MB
+PREPARO s20261130: mediana 1023 ms CPU [2113 824 1107 853 1287 1023 551] soma 7757 dados 4.34 MB
+Error: expected any number of assertion, but got none
+atual
+PREPARO s42: mediana 1610 ms CPU [3377 2299 1393 1610 2335 1050 1350] soma 13414 dados 9.59 MB
+PREPARO s7: mediana 1310 ms CPU [1118 827 1455 1310 1738 1190 629] soma 8266 dados 2.43 MB
+PREPARO s20261130: mediana 909 ms CPU [1945 903 844 909 1188 977 607] soma 7372 dados 4.34 MB
+Error: expected any number of assertion, but got none
+base
+PREPARO s42: mediana 1715 ms CPU [3394 2603 1542 1715 2301 1205 1630] soma 14390 dados 9.57 MB
+PREPARO s7: mediana 1204 ms CPU [1573 1027 1694 1204 1546 1069 807] soma 8921 dados 2.43 MB
+PREPARO s20261130: mediana 1098 ms CPU [1808 1098 1028 998 1139 1194 814] soma 8078 dados 4.34 MB
+base
+PREPARO s42: mediana 1594 ms CPU [3055 2370 1316 1337 2007 1140 1594] soma 12821 dados 9.57 MB
+PREPARO s7: mediana 1431 ms CPU [1571 869 1700 1431 1865 1317 722] soma 9475 dados 2.43 MB
+PREPARO s20261130: mediana 1072 ms CPU [2276 985 1304 1043 1362 1072 591] soma 8633 dados 4.34 MB
+atual
+PREPARO s42: mediana 1495 ms CPU [2519 2138 1207 1495 1810 956 1337] soma 11463 dados 9.59 MB
+PREPARO s7: mediana 1465 ms CPU [1372 737 1516 1401 1831 1465 730] soma 9052 dados 2.43 MB
+PREPARO s20261130: mediana 921 ms CPU [1856 1213 921 777 1217 824 705] soma 7511 dados 4.34 MB
+Error: expected any number of assertion, but got none
+atual
+PREPARO s42: mediana 1378 ms CPU [3137 2296 1142 1378 1860 1071 1365] soma 12249 dados 9.59 MB
+PREPARO s7: mediana 1490 ms CPU [1305 823 1603 1490 2159 1165 669] soma 9214 dados 2.43 MB
+PREPARO s20261130: mediana 970 ms CPU [1877 970 971 666 1285 836 470] soma 7076 dados 4.34 MB
+Error: expected any number of assertion, but got none
+base
+PREPARO s42: mediana 1489 ms CPU [2903 1866 1294 1489 2079 1129 1439] soma 12198 dados 9.57 MB
+PREPARO s7: mediana 1190 ms CPU [1758 1096 1788 1190 1731 1044 688] soma 9296 dados 2.43 MB
+PREPARO s20261130: mediana 918 ms CPU [1974 918 1140 719 1026 857 478] soma 7111 dados 4.34 MB

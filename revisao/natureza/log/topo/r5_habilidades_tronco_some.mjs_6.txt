@@ -1,0 +1,8 @@
+semente 6 troncos 3
+  antiga comprimento 4.8 m, pé a 2.60 m do centro (rebaixo no pé 0.049, limite 0,12): antes {"forma":true,"colisor":true,"desenho":1} depois {"forma":true,"colisor":true,"desenho":1} 
+  antiga comprimento 3.8 m, pé a 2.60 m do centro (rebaixo no pé 0.050, limite 0,12): antes {"forma":true,"colisor":true,"desenho":1} depois {"forma":true,"colisor":true,"desenho":1} 
+  antiga comprimento 3.4 m, pé a 2.60 m do centro (rebaixo no pé 0.051, limite 0,12): antes {"forma":true,"colisor":true,"desenho":1} depois {"forma":true,"colisor":true,"desenho":1} 
+  troncos na janela: no fim 6 | depois de recarregar 6 | origem {"x":-128,"y":-96}
+[]
+ESPERADO 0 sumidos; OBTIDO 0 de 3
+saida=0

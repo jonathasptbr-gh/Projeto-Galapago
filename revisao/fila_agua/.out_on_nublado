@@ -1,0 +1,27 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Target page, context or browser has been closed
+    at pronto (/tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua/caca/jogo.mjs:56:16)
+    at abrir (/tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua/caca/jogo.mjs:59:9)
+    at async file:///tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua/caca/r2_agua_desenho/nublado.mjs:3:11 {
+  log: []
+}
+
+Node.js v24.24.0
+──────────┼──────────────┼───────┼──────┼──────────────┼────────────────────┼───────────┤
+│ 0       │ 'limpo'   │ 'ensolarado' │ 0     │ 0    │ false        │ 0                  │ 0         │
+│ 1       │ 'nublado' │ 'nublado'    │ 0.045 │ 0    │ false        │ 0                  │ 0         │
+│ 2       │ 'neblina' │ 'neblina'    │ 0.057 │ 0    │ false        │ 0                  │ 0         │
+│ 3       │ 'chuva'   │ 'chuva'      │ 0.5   │ 0    │ true         │ 0.575              │ 0.049     │
+└─────────┴───────────┴──────────────┴───────┴──────┴──────────────┴────────────────────┴───────────┘
+sistemas de pingo 1
+┌─────────┬──────────────┬───────────────────────────────┬──────────────────┬─────────────────┐
+│ (index) │ chuva depois │ celulas com >1cm a cada 100 s │ seca tudo em (s) │ encharque final │
+├─────────┼──────────────┼───────────────────────────────┼──────────────────┼─────────────────┤
+│ 0       │ 0            │ '1291 338 17 0 0 0 0 0 0'     │ 260              │ 0               │
+│ 1       │ 0.05         │ '1291 338 17 0 0 0 0 0 0'     │ 260              │ 0               │
+└─────────┴──────────────┴───────────────────────────────┴──────────────────┴─────────────────┘
+[]
+exit 0

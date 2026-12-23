@@ -1,0 +1,4 @@
+semente 6: tronco antiga de 3.8 m, pé em -112.2/-60.8 {"tronco":true,"crateras":[]}
+depois (última coluna: distância do pé ao centro; o fundo sem planta vai a 2,35 m) {"tronco":true,"crateras":[[-114.18,-62.8,2.8]]}
+>>> ESPERADO tronco no lugar; OBTIDO no lugar []
+saida=0

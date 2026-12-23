@@ -1,0 +1,6 @@
+ESPERADO: a manada e os filhotes não somem nem surgem de estalo na tela.
+antes do tiro (aviso): herbívoro 1, manada 3/3, filhotes 2/2
+fugiu aos 0.8 s, sumiu aos 9.6 s (ausente, a 23.1 m); quadro anterior: herbívoro 0, manada 0/3, filhotes 0/2; quadro seguinte (33 ms): herbívoro 0, manada 0/3, filhotes 0/2
+volta (60 s), ela parada ali: quadro anterior: herbívoro 0, manada 0/3, filhotes 0/2; seguinte: herbívoro 0, manada 0/3, filhotes 0/2; herbívoro nasce a 27.0 m dela
+[]
+saida=0

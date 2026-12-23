@@ -1,0 +1,7 @@
+alturas acima do pé [de, até] m. antes {"copa":[2.09,4.89],"tronco":[-0.02,4.89],"resta":1,"estado":"viva"}
+ardendo {"copa":[1.43,3.34],"tronco":[-0.02,4.89],"resta":0.68,"estado":"queimando"}
+ardendo {"copa":[0.76,1.78],"tronco":[-0.02,4.89],"resta":0.36,"estado":"queimando"}
+ardendo {"copa":[0.26,0.61],"tronco":[-0.02,4.89],"resta":0.12,"estado":"queimando"}
+chão queimado: { quadrados: 20 } pixels que ele muda 13617 se nada o cobrisse 18171 ruído 1
+[]
+saida=0

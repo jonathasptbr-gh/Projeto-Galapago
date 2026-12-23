@@ -1,0 +1,32 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/base/web
+
+stdout | tests/revisao_encontro_corpo_corpo.test.ts > T2 carga do tiro x desmaio
+60 s apagada: carregando [33mfalse[39m eventos []
+1 s depois de acordar: eventos [] tiros no ar [33m0[39m
+
+ ❯ tests/revisao_encontro_corpo_corpo.test.ts (2 tests | 1 failed) 191ms
+   × T1 dedo parado no fim do traço x ida sozinha (fome) 160ms
+     → c.tracoFeito is not a function
+   ✓ T2 carga do tiro x desmaio 27ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_encontro_corpo_corpo.test.ts > T1 dedo parado no fim do traço x ida sozinha (fome)
+TypeError: c.tracoFeito is not a function
+ ❯ tests/revisao_encontro_corpo_corpo.test.ts:21:108
+     19|   let ini = true; const dedo = () => { c.tracar(pts, m, ini, []); ini …
+     20|   for (let t = 0; t < 15; t += DT) { c.passo(DT, m, []); dedo(); }
+     21|   console.log('chegou', (c.pos.x / P).toFixed(1), (c.pos.y / P).toFixe…
+       |                                                                                                            ^
+     22|   // a ida sozinha: comida 3 m ao lado
+     23|   c.comandar({ acao: 'mover', alvo: { x: 18 * P, y: 13 * P }, pontos: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  00:18:52
+   Duration  1.02s (transform 437ms, setup 54ms, collect 464ms, tests 191ms, environment 0ms, prepare 103ms)
+

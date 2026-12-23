@@ -1,0 +1,222 @@
+{
+ "42@-32,-32": {
+  "relevo": "7d45be9cff",
+  "alturas": "68ed01c3ce",
+  "arvores": "a56db732c5",
+  "grama": "3bbe3e0f23",
+  "margens": "4591c5a955",
+  "flora": "6bb788873c",
+  "colis": "2b571eec59",
+  "abrigos": "cefcdd9cc8",
+  "nplantas": "348"
+ },
+ "42@-256,-48": {
+  "relevo": "49b80bd25c",
+  "alturas": "df873112fc",
+  "arvores": "b6a6cacd58",
+  "grama": "e0b51efc28",
+  "margens": "06fedf9ef2",
+  "flora": "e5baee970b",
+  "colis": "a06dd45172",
+  "abrigos": "dafbfebf50",
+  "nplantas": "572"
+ },
+ "42@320,160": {
+  "relevo": "8fa43a37ac",
+  "alturas": "1b80847159",
+  "arvores": "9418c06d77",
+  "grama": "98cf9da24a",
+  "margens": "423cf3f9b7",
+  "flora": "6bfa396bc4",
+  "colis": "74491edbaf",
+  "abrigos": "a4f63cf1ce",
+  "nplantas": "1044"
+ },
+ "42@-640,480": {
+  "relevo": "62e1042875",
+  "alturas": "72f93dc36f",
+  "arvores": "729bd5cd3a",
+  "grama": "af1a0b9a97",
+  "margens": "1925129796",
+  "flora": "e29d0a9cc8",
+  "colis": "0d1c83692c",
+  "abrigos": "c82a73eeec",
+  "nplantas": "650"
+ },
+ "6@-32,-32": {
+  "relevo": "0d381d270c",
+  "alturas": "735041341c",
+  "arvores": "d17ba4b415",
+  "grama": "112baa425c",
+  "margens": "9dafbebb64",
+  "flora": "b4c7fed0ab",
+  "colis": "31470dd9a4",
+  "abrigos": "590bcc6f6e",
+  "nplantas": "677"
+ },
+ "6@-256,-48": {
+  "relevo": "3388de50e8",
+  "alturas": "9a41b5a0ed",
+  "arvores": "54c1887b42",
+  "grama": "a7080ab3d2",
+  "margens": "3553e440dc",
+  "flora": "38481c10ef",
+  "colis": "6848eaffa1",
+  "abrigos": "c566f75a8d",
+  "nplantas": "829"
+ },
+ "6@320,160": {
+  "relevo": "bfe925de55",
+  "alturas": "351ec80b35",
+  "arvores": "38568831a2",
+  "grama": "f75ac8a3ee",
+  "margens": "4c65fcfb54",
+  "flora": "1d52a5f8cb",
+  "colis": "4aa8b56ed4",
+  "abrigos": "a866b461a0",
+  "nplantas": "1455"
+ },
+ "6@-640,480": {
+  "relevo": "6924b97cb5",
+  "alturas": "c1144cb1b0",
+  "arvores": "713fee82bb",
+  "grama": "fdcb3020d1",
+  "margens": "57108c7b41",
+  "flora": "6456ea8dfb",
+  "colis": "ffcc521a7f",
+  "abrigos": "5e411c8dc9",
+  "nplantas": "1436"
+ },
+ "1@-32,-32": {
+  "relevo": "7d9c0ff556",
+  "alturas": "b87fbfecd6",
+  "arvores": "72b92d69cc",
+  "grama": "bb79f32d71",
+  "margens": "2839f9b8a1",
+  "flora": "a62cac1f89",
+  "colis": "b85c8ba507",
+  "abrigos": "91fa485a2b",
+  "nplantas": "1441"
+ },
+ "1@-256,-48": {
+  "relevo": "27f07c5b6d",
+  "alturas": "b29d61da3e",
+  "arvores": "b3e3fe4511",
+  "grama": "56da480edd",
+  "margens": "a32d3f958d",
+  "flora": "b88cd2b271",
+  "colis": "403658a67e",
+  "abrigos": "7af46aac70",
+  "nplantas": "1496"
+ },
+ "1@320,160": {
+  "relevo": "25f385895f",
+  "alturas": "097bf8d4d2",
+  "arvores": "fa11ddcc55",
+  "grama": "57fa1793e1",
+  "margens": "549d8df954",
+  "flora": "c2b8788576",
+  "colis": "ab2cc0e85a",
+  "abrigos": "23e856c7bc",
+  "nplantas": "1172"
+ },
+ "1@-640,480": {
+  "relevo": "efb4a88c03",
+  "alturas": "2cec565eab",
+  "arvores": "8ab24bc068",
+  "grama": "2f3177ddd7",
+  "margens": "4a814c1c41",
+  "flora": "8c2f2081bb",
+  "colis": "b9d7865261",
+  "abrigos": "554203ad9e",
+  "nplantas": "516"
+ },
+ "20261130@-32,-32": {
+  "relevo": "01b4370fe0",
+  "alturas": "bee84ba3f8",
+  "arvores": "d7f76ae30b",
+  "grama": "ce55eb2f19",
+  "margens": "e03c94eeb3",
+  "flora": "49c6da5fd3",
+  "colis": "8510be6ebb",
+  "abrigos": "34873d38ae",
+  "nplantas": "680"
+ },
+ "20261130@-256,-48": {
+  "relevo": "98f78814cf",
+  "alturas": "445093c6e4",
+  "arvores": "360fa49d9d",
+  "grama": "e508a8a10f",
+  "margens": "e992720093",
+  "flora": "0578977e80",
+  "colis": "72fe309117",
+  "abrigos": "c44ecfbe1b",
+  "nplantas": "1462"
+ },
+ "20261130@320,160": {
+  "relevo": "76a2b7d448",
+  "alturas": "5ef065b670",
+  "arvores": "1d19fa03d6",
+  "grama": "e72ae73616",
+  "margens": "bb444ed8f9",
+  "flora": "98fc6bb63f",
+  "colis": "6e6a9406e5",
+  "abrigos": "caef0531e7",
+  "nplantas": "452"
+ },
+ "20261130@-640,480": {
+  "relevo": "c006031633",
+  "alturas": "8ca16dfe06",
+  "arvores": "4797a0dac1",
+  "grama": "a938ac9372",
+  "margens": "31f8871aef",
+  "flora": "8b04010c70",
+  "colis": "a53937730a",
+  "abrigos": "71db7fe2cc",
+  "nplantas": "1377"
+ },
+ "77@-32,-32": {
+  "relevo": "8809e2799c",
+  "alturas": "7d1f940954",
+  "arvores": "49dc4bf45c",
+  "grama": "00ac8dd3df",
+  "margens": "03019c25bb",
+  "flora": "16c5f78b0b",
+  "colis": "677cd0244f",
+  "abrigos": "9f60c0470f",
+  "nplantas": "839"
+ },
+ "77@-256,-48": {
+  "relevo": "61ef76843a",
+  "alturas": "cdcc4be9fd",
+  "arvores": "ebbce1126f",
+  "grama": "a41286c7f3",
+  "margens": "5116d7e41b",
+  "flora": "65e92475b8",
+  "colis": "ec49f92d5e",
+  "abrigos": "b0abd4bbc2",
+  "nplantas": "1117"
+ },
+ "77@320,160": {
+  "relevo": "63bd36cd08",
+  "alturas": "15f496f0e7",
+  "arvores": "fc0a082290",
+  "grama": "6817b73bf7",
+  "margens": "670e9556fb",
+  "flora": "b6e2ff4efc",
+  "colis": "1f2f72a157",
+  "abrigos": "eeeb3f78bf",
+  "nplantas": "551"
+ },
+ "77@-640,480": {
+  "relevo": "26d7ba2c0a",
+  "alturas": "7d60af380e",
+  "arvores": "6db5692eca",
+  "grama": "425f470fd7",
+  "margens": "f4588487a9",
+  "flora": "1b73a59e5b",
+  "colis": "5227afa089",
+  "abrigos": "05845f43fe",
+  "nplantas": "757"
+ }
+}

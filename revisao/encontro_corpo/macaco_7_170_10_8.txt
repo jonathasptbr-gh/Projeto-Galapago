@@ -1,0 +1,1 @@
+semente 7 rel 10 ações 234 mortes 0 paineis 3 {} {"fase":"ADULTO","dia":19.683,"comeu":{"rato":1}}

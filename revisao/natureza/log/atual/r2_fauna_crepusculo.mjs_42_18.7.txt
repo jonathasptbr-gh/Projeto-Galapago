@@ -1,0 +1,4 @@
+semente 42
+na tela às 18.7 h: {"passaro":2,"peixe":5,"insetos":1,"esquilo":1}
+[]
+saida=0

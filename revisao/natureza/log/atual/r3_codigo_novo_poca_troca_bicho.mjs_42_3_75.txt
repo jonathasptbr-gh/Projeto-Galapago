@@ -1,0 +1,12 @@
+semente 42, 3 crateras. ESPERADO: ninguém some à vista. OBTIDO: {
+ "lugar": {
+  "d": 17.88854381999832,
+  "x": 160,
+  "z": -100
+ },
+ "crateras": 3,
+ "segundos": 75,
+ "seco": []
+}
+[]
+saida=0

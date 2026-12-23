@@ -1,0 +1,267 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/topo/web
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 42 > andar
+[33m42[39m andar  libelula,borboleta,esquilo,sapo,passaro,insetos,cigarra,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 42 > estacao
+[33m42[39m estacao  libelula,borboleta,esquilo,sapo,passaro,insetos,cigarra,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 42 > noite
+[33m42[39m noite  libelula,borboleta,esquilo,sapo,passaro,insetos,cigarra,rato,vagalume {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 42 > fogo
+[33m42[39m fogo  libelula,borboleta,esquilo,sapo,passaro,insetos,cigarra,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 42 > cratera
+[33m42[39m cratera  libelula,borboleta,esquilo,sapo,passaro,insetos,cigarra,rato {"borboleta surgiu":4} 
+t 49.3 c39,-17:borboleta:4 borboleta livre toca 0.0 surgiu a 20.9 m
+t 49.3 c39,-17:borboleta:0 borboleta livre toca 0.0 surgiu a 21.0 m
+t 49.3 c39,-17:borboleta:8 borboleta livre toca 0.0 surgiu a 21.1 m
+t 49.3 c39,-17:borboleta:7 borboleta livre toca 0.0 surgiu a 21.3 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 42 > chuva
+[33m42[39m chuva  libelula,borboleta,esquilo,sapo,passaro,insetos,cigarra,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 7 > andar
+[33m7[39m andar  libelula,borboleta,sapo,passaro,insetos,rato,cigarra {"borboleta surgiu":4} 
+t 17.1 c20,15:borboleta:3 borboleta livre toca 0.0 surgiu a 19.9 m
+t 17.1 c20,15:borboleta:0 borboleta livre toca 0.0 surgiu a 20.0 m
+t 17.1 c20,15:borboleta:7 borboleta livre toca 0.0 surgiu a 20.2 m
+t 17.1 c20,15:borboleta:6 borboleta livre toca 0.0 surgiu a 20.2 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 7 > estacao
+[33m7[39m estacao  libelula,borboleta,sapo,passaro,insetos,rato,cigarra {"borboleta surgiu":4} 
+t 17.1 c20,15:borboleta:3 borboleta livre toca 0.0 surgiu a 19.9 m
+t 17.1 c20,15:borboleta:0 borboleta livre toca 0.0 surgiu a 20.0 m
+t 17.1 c20,15:borboleta:7 borboleta livre toca 0.0 surgiu a 20.2 m
+t 17.1 c20,15:borboleta:6 borboleta livre toca 0.0 surgiu a 20.2 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 7 > noite
+[33m7[39m noite  libelula,borboleta,sapo,passaro,insetos,rato,cigarra,vagalume {"borboleta surgiu":4} 
+t 17.1 c20,15:borboleta:3 borboleta livre toca 0.0 surgiu a 19.9 m
+t 17.1 c20,15:borboleta:0 borboleta livre toca 0.0 surgiu a 20.0 m
+t 17.1 c20,15:borboleta:7 borboleta livre toca 0.0 surgiu a 20.2 m
+t 17.1 c20,15:borboleta:6 borboleta livre toca 0.0 surgiu a 20.2 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 7 > fogo
+[33m7[39m fogo  libelula,borboleta,sapo,passaro,insetos,rato,cigarra {"borboleta surgiu":4} 
+t 17.1 c20,15:borboleta:3 borboleta livre toca 0.0 surgiu a 19.9 m
+t 17.1 c20,15:borboleta:0 borboleta livre toca 0.0 surgiu a 20.0 m
+t 17.1 c20,15:borboleta:7 borboleta livre toca 0.0 surgiu a 20.2 m
+t 17.1 c20,15:borboleta:6 borboleta livre toca 0.0 surgiu a 20.2 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 7 > cratera
+[33m7[39m cratera  libelula,borboleta,sapo,passaro,insetos,rato,cigarra {"borboleta surgiu":5} 
+t 17.2 c20,15:borboleta:3 borboleta livre toca 0.0 surgiu a 19.6 m
+t 17.2 c20,15:borboleta:0 borboleta livre toca 0.0 surgiu a 19.7 m
+t 17.2 c20,15:borboleta:7 borboleta livre toca 0.0 surgiu a 19.8 m
+t 17.2 c20,15:borboleta:6 borboleta livre toca 0.0 surgiu a 19.9 m
+t 17.2 c20,15:borboleta:5 borboleta livre toca 0.0 surgiu a 21.4 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 7 > chuva
+[33m7[39m chuva  libelula,borboleta,sapo,passaro,insetos,rato,cigarra {"borboleta surgiu":4} 
+t 17.1 c20,15:borboleta:3 borboleta livre toca 0.0 surgiu a 19.9 m
+t 17.1 c20,15:borboleta:0 borboleta livre toca 0.0 surgiu a 20.0 m
+t 17.1 c20,15:borboleta:7 borboleta livre toca 0.0 surgiu a 20.2 m
+t 17.1 c20,15:borboleta:6 borboleta livre toca 0.0 surgiu a 20.2 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 1234 > andar
+[33m1234[39m andar  cigarra,esquilo,borboleta,libelula,passaro,insetos,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 1234 > estacao
+[33m1234[39m estacao  cigarra,esquilo,borboleta,libelula,passaro,insetos,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 1234 > noite
+[33m1234[39m noite  cigarra,esquilo,borboleta,libelula,passaro,insetos,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 1234 > fogo
+[33m1234[39m fogo  cigarra,esquilo,borboleta,libelula,passaro,insetos,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 1234 > cratera
+[33m1234[39m cratera  cigarra,esquilo,borboleta,libelula,passaro,insetos,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 1234 > chuva
+[33m1234[39m chuva  cigarra,esquilo,borboleta,libelula,passaro,insetos,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 5 > andar
+[33m5[39m andar  passaro,esquilo,libelula,borboleta,insetos,cigarra,rato {"borboleta surgiu":2} 
+t 48.3 c20,8:borboleta:1 borboleta livre toca 0.0 surgiu a 21.3 m
+t 48.3 c20,8:borboleta:5 borboleta livre toca 0.0 surgiu a 21.3 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 5 > estacao
+[33m5[39m estacao  passaro,esquilo,libelula,borboleta,insetos,cigarra,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 5 > noite
+[33m5[39m noite  passaro,esquilo,libelula,borboleta,insetos,cigarra,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 5 > fogo
+[33m5[39m fogo  passaro,esquilo,libelula,borboleta,insetos,cigarra,rato {"borboleta surgiu":2} 
+t 48.3 c20,8:borboleta:1 borboleta livre toca 0.0 surgiu a 21.3 m
+t 48.3 c20,8:borboleta:5 borboleta livre toca 0.0 surgiu a 21.3 m
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 5 > cratera
+[33m5[39m cratera  passaro,esquilo,libelula,borboleta,insetos,cigarra,rato {} 
+
+
+stdout | tests/revisao_natureza_bichos.test.ts > semente 5 > chuva
+[33m5[39m chuva  passaro,esquilo,libelula,borboleta,insetos,cigarra,rato {"borboleta surgiu":2} 
+t 48.3 c20,8:borboleta:1 borboleta livre toca 0.0 surgiu a 21.3 m
+t 48.3 c20,8:borboleta:5 borboleta livre toca 0.0 surgiu a 21.3 m
+
+ ❯ tests/revisao_natureza_bichos.test.ts (24 tests | 10 failed) 4936ms
+   ✓ semente 42 > andar  685ms
+   ✓ semente 42 > estacao 239ms
+   ✓ semente 42 > noite 277ms
+   ✓ semente 42 > fogo 243ms
+   × semente 42 > cratera 283ms
+     → expected [ …(4) ] to deeply equal []
+   ✓ semente 42 > chuva 228ms
+   × semente 7 > andar 497ms
+     → expected [ …(4) ] to deeply equal []
+   × semente 7 > estacao 287ms
+     → expected [ …(4) ] to deeply equal []
+   × semente 7 > noite 307ms
+     → expected [ …(4) ] to deeply equal []
+   × semente 7 > fogo 328ms
+     → expected [ …(4) ] to deeply equal []
+   × semente 7 > cratera 324ms
+     → expected [ …(5) ] to deeply equal []
+   × semente 7 > chuva 271ms
+     → expected [ …(4) ] to deeply equal []
+   ✓ semente 1234 > andar 76ms
+   ✓ semente 1234 > estacao 51ms
+   ✓ semente 1234 > noite 47ms
+   ✓ semente 1234 > fogo 79ms
+   ✓ semente 1234 > cratera 55ms
+   ✓ semente 1234 > chuva 58ms
+   × semente 5 > andar 110ms
+     → expected [ …(2) ] to deeply equal []
+   ✓ semente 5 > estacao 107ms
+   ✓ semente 5 > noite 85ms
+   × semente 5 > fogo 97ms
+     → expected [ …(2) ] to deeply equal []
+   ✓ semente 5 > cratera 100ms
+   × semente 5 > chuva 100ms
+     → expected [ …(2) ] to deeply equal []
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 42 > cratera
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 7 > andar
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 7 > estacao
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 7 > noite
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 7 > fogo
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 7 > chuva
+AssertionError: expected [ …(4) ] to deeply equal []
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "t 49.3 c39,-17:borboleta:4 borboleta livre toca 0.0 surgiu a 20.9 m",[39m
+[31m+   "t 49.3 c39,-17:borboleta:0 borboleta livre toca 0.0 surgiu a 21.0 m",[39m
+[31m+   "t 49.3 c39,-17:borboleta:8 borboleta livre toca 0.0 surgiu a 21.1 m",[39m
+[31m+   "t 49.3 c39,-17:borboleta:7 borboleta livre toca 0.0 surgiu a 21.3 m",[39m
+[31m+ ][39m
+
+ ❯ tests/revisao_natureza_bichos.test.ts:74:19
+     72|     }
+     73|     console.log(semente, caso, trocou ? '' : 'NÃO TROCOU', [...vistos]…
+     74|     expect(erros).toEqual([]);
+       |                   ^
+     75|   });
+     76| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 7 > cratera
+AssertionError: expected [ …(5) ] to deeply equal []
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "t 17.2 c20,15:borboleta:3 borboleta livre toca 0.0 surgiu a 19.6 m",[39m
+[31m+   "t 17.2 c20,15:borboleta:0 borboleta livre toca 0.0 surgiu a 19.7 m",[39m
+[31m+   "t 17.2 c20,15:borboleta:7 borboleta livre toca 0.0 surgiu a 19.8 m",[39m
+[31m+   "t 17.2 c20,15:borboleta:6 borboleta livre toca 0.0 surgiu a 19.9 m",[39m
+[31m+   "t 17.2 c20,15:borboleta:5 borboleta livre toca 0.0 surgiu a 21.4 m",[39m
+[31m+ ][39m
+
+ ❯ tests/revisao_natureza_bichos.test.ts:74:19
+     72|     }
+     73|     console.log(semente, caso, trocou ? '' : 'NÃO TROCOU', [...vistos]…
+     74|     expect(erros).toEqual([]);
+       |                   ^
+     75|   });
+     76| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 5 > andar
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 5 > fogo
+AssertionError: expected [ …(2) ] to deeply equal []
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "t 48.3 c20,8:borboleta:1 borboleta livre toca 0.0 surgiu a 21.3 m",[39m
+[31m+   "t 48.3 c20,8:borboleta:5 borboleta livre toca 0.0 surgiu a 21.3 m",[39m
+[31m+ ][39m
+
+ ❯ tests/revisao_natureza_bichos.test.ts:74:19
+     72|     }
+     73|     console.log(semente, caso, trocou ? '' : 'NÃO TROCOU', [...vistos]…
+     74|     expect(erros).toEqual([]);
+       |                   ^
+     75|   });
+     76| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tests/revisao_natureza_bichos.test.ts > semente 5 > chuva
+AssertionError: expected [ …(2) ] to deeply equal []
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "t 48.3 c20,8:borboleta:1 borboleta livre toca 0.0 surgiu a 21.3 m",[39m
+[31m+   "t 48.3 c20,8:borboleta:5 borboleta livre toca 0.0 surgiu a 21.3 m",[39m
+[31m+ ][39m
+
+ ❯ tests/revisao_natureza_bichos.test.ts:74:19
+     72|     }
+     73|     console.log(semente, caso, trocou ? '' : 'NÃO TROCOU', [...vistos]…
+     74|     expect(erros).toEqual([]);
+       |                   ^
+     75|   });
+     76| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 14 passed (24)
+   Start at  00:42:27
+   Duration  10.87s (transform 1.78s, setup 27ms, collect 5.66s, tests 4.94s, environment 0ms, prepare 60ms)
+

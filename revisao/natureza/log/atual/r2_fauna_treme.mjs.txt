@@ -1,0 +1,8 @@
+obst (171.7,-74.8) 8.33 ms: 209 quadros em 1.74 s, idas e voltas do rumo > 20°: 0, andou 6.8 m, ficou a 1.2 m dela, fim perseguir
+obst (171.7,-74.8) 33.3 ms: 49 quadros em 1.63 s, idas e voltas do rumo > 20°: 0, andou 6.3 m, ficou a 1.2 m dela, fim perseguir
+obst (169.8,-71.0) 8.33 ms: 208 quadros em 1.73 s, idas e voltas do rumo > 20°: 0, andou 6.7 m, ficou a 1.2 m dela, fim perseguir
+obst (169.8,-71.0) 33.3 ms: 51 quadros em 1.70 s, idas e voltas do rumo > 20°: 0, andou 6.6 m, ficou a 1.1 m dela, fim perseguir
+obst (153.5,-81.9) 8.33 ms: 301 quadros em 2.51 s, idas e voltas do rumo > 20°: 0, andou 9.7 m, ficou a 4.0 m dela, fim perseguir
+obst (153.5,-81.9) 33.3 ms: 76 quadros em 2.53 s, idas e voltas do rumo > 20°: 0, andou 9.8 m, ficou a 2.5 m dela, fim perseguir
+[]
+saida=0

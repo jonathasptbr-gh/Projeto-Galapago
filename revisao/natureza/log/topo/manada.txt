@@ -1,0 +1,27 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/topo/web
+
+ ✓ tests/cb4_clima.test.ts (12 tests) 1325ms
+   ✓ a luz da cena > não salta de um quadro para o outro no pôr e no nascer do sol e da lua (semente 42 do clima)  557ms
+stdout | tests/revisao_natureza_manada.test.ts > semente 42
+[33m42[39m [33m0[39m  membro·s dentro das chamas por caso 10 21 9 22 9 21 70 43 70 43 70 43 na água 0 0 0 0 0 0 0 0 0 0 0 0 quadros marchando parado [33m0[39m
+
+stdout | tests/revisao_natureza_manada.test.ts > semente 7
+[33m7[39m [33m0[39m  membro·s dentro das chamas por caso 10 21 9 22 9 21 70 43 70 43 70 43 na água 0 0 0 0 0 0 0 0 0 0 0 0 quadros marchando parado [33m0[39m
+
+stdout | tests/revisao_natureza_manada.test.ts > semente 1234
+[33m1234[39m [33m0[39m  membro·s dentro das chamas por caso 10 21 9 22 9 21 70 43 70 43 70 43 na água 0 0 0 0 0 0 0 0 0 0 0 0 quadros marchando parado [33m0[39m
+
+stdout | tests/revisao_natureza_manada.test.ts > semente 5
+[33m5[39m [33m0[39m  membro·s dentro das chamas por caso 10 21 9 22 9 21 70 43 70 43 70 43 na água 0 0 0 0 0 0 0 0 0 0 0 0 quadros marchando parado [33m0[39m
+
+stdout | tests/revisao_natureza_manada.test.ts > semente 9001
+[33m9001[39m [33m0[39m  membro·s dentro das chamas por caso 11 22 10 23 10 22 70 43 70 43 70 43 na água 0 0 0 0 0 0 0 0 0 0 0 0 quadros marchando parado [33m0[39m
+
+ ✓ tests/revisao_natureza_manada.test.ts (5 tests) 874ms
+
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+   Start at  00:42:21
+   Duration  4.64s (transform 1.36s, setup 22ms, collect 1.98s, tests 2.20s, environment 0ms, prepare 121ms)
+

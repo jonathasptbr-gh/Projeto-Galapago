@@ -1,0 +1,229 @@
+{
+  r: 'inicio',
+  t: 10.2,
+  dorm: true,
+  apag: false,
+  sono: 0.031,
+  fome: 0.9,
+  vida: 1,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'DORMINDO',
+  e: ''
+}
+botões [
+  'ferirVida:FERIR A VIDA EM 30 % (TESTE)',
+  'vidaRecarregar:RECARREGAR E CONFERIR'
+]
+{
+  r: 'golpe',
+  t: 10.2,
+  dorm: false,
+  apag: false,
+  sono: 0.031,
+  fome: 0.7,
+  vida: 0.7,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'ACORDOU: GOLPE',
+  e: ''
+}
+{
+  r: 'traço',
+  t: 10.6,
+  dorm: false,
+  apag: false,
+  sono: 0.028,
+  fome: 0.7,
+  vida: 0.7,
+  rota: true,
+  carga: false,
+  tiros: 0,
+  av: 'ACORDOU: GOLPE',
+  e: 'rota:nova'
+}
+{
+  r: 'tap+0.2',
+  t: 12.5,
+  dorm: false,
+  apag: false,
+  sono: 0.026,
+  fome: 0.698,
+  vida: 0.703,
+  rota: true,
+  carga: false,
+  tiros: 0,
+  av: 'QUASE SEM SONO: VAI DESMAIAR',
+  e: ''
+}
+{
+  r: 'tap+0.4',
+  t: 12.7,
+  dorm: false,
+  apag: false,
+  sono: 0.023,
+  fome: 0.698,
+  vida: 0.703,
+  rota: true,
+  carga: true,
+  tiros: 0,
+  av: 'QUASE SEM SONO: VAI DESMAIAR',
+  e: ''
+}
+{
+  r: 'tap+0.6',
+  t: 12.9,
+  dorm: false,
+  apag: false,
+  sono: 0.023,
+  fome: 0.698,
+  vida: 0.703,
+  rota: true,
+  carga: true,
+  tiros: 0,
+  av: 'QUASE SEM SONO: VAI DESMAIAR',
+  e: ''
+}
+{
+  r: 'tap+0.8',
+  t: 13.1,
+  dorm: false,
+  apag: false,
+  sono: 0.019,
+  fome: 0.668,
+  vida: 0.703,
+  rota: true,
+  carga: false,
+  tiros: 1,
+  av: 'QUASE SEM SONO: VAI DESMAIAR',
+  e: 'tiro:disparo'
+}
+{
+  r: 'tap+1.0',
+  t: 13.3,
+  dorm: false,
+  apag: false,
+  sono: 0.019,
+  fome: 0.668,
+  vida: 0.704,
+  rota: true,
+  carga: false,
+  tiros: 1,
+  av: 'QUASE SEM SONO: VAI DESMAIAR',
+  e: ''
+}
+{
+  r: 'tap+1.2',
+  t: 13.5,
+  dorm: true,
+  apag: true,
+  sono: 0.02,
+  fome: 0.668,
+  vida: 0.704,
+  rota: false,
+  carga: false,
+  tiros: 1,
+  av: 'DESMAIOU: QUASE SEM SONO',
+  e: 'rota:cancelada'
+}
+{
+  r: 'tap+1.4',
+  t: 13.7,
+  dorm: true,
+  apag: true,
+  sono: 0.022,
+  fome: 0.668,
+  vida: 0.704,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'DESMAIOU: QUASE SEM SONO',
+  e: ''
+}
+{
+  r: 'tap+1.6',
+  t: 13.9,
+  dorm: true,
+  apag: true,
+  sono: 0.023,
+  fome: 0.668,
+  vida: 0.704,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'DESMAIOU: QUASE SEM SONO',
+  e: ''
+}
+{
+  r: '20 s apagada',
+  t: 33.9,
+  dorm: true,
+  apag: true,
+  sono: 0.179,
+  fome: 0.664,
+  vida: 0.73,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'APAGADA',
+  e: ''
+}
+{
+  r: 'acordou+0.3',
+  t: 34.2,
+  dorm: false,
+  apag: false,
+  sono: 0.179,
+  fome: 0.429,
+  vida: 0.43,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'ACORDOU: GOLPE',
+  e: ''
+}
+{
+  r: 'acordou+0.6',
+  t: 34.5,
+  dorm: false,
+  apag: false,
+  sono: 0.178,
+  fome: 0.429,
+  vida: 0.43,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'ACORDOU: GOLPE',
+  e: ''
+}
+{
+  r: 'acordou+0.9',
+  t: 34.8,
+  dorm: false,
+  apag: false,
+  sono: 0.178,
+  fome: 0.429,
+  vida: 0.43,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'ACORDOU: GOLPE',
+  e: ''
+}
+{
+  r: 'acordou+1.2',
+  t: 35.1,
+  dorm: false,
+  apag: false,
+  sono: 0.178,
+  fome: 0.429,
+  vida: 0.431,
+  rota: false,
+  carga: false,
+  tiros: 0,
+  av: 'ACORDOU: GOLPE',
+  e: ''
+}
+[]

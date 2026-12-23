@@ -1,0 +1,28 @@
+20261130 {"mata":{"x":32,"z":-70,"n":7},"agua":{"x":42,"z":-76,"w":21},"loc":false,"cor":{"x":17,"z":-88,"x1":31,"z1":-88},"eu":{"x":38.5,"z":-84.5},"ex":"{\"x\":55.84735985451844,\"z\":-129.5780865964247,\"nivel\":2.75,\"especie\":\"arvoreta\",\"altura\":1.3948048079386353,\"raio\":0.6380569219589234,\"giro\":4.7736918"}
+boot {"progs":74,"links":74,"mem":{"geometries":942,"textures":27},"ouvintes":166,"heapMB":83,"objetos":1560,"o":{"x":-16,"y":-128},"eu":{"x":38.5,"z":-84.5},"ms":10023} 
+     {"progs":75,"links":75,"mem":{"geometries":962,"textures":29},"ouvintes":183,"heapMB":69.8,"objetos":1541,"o":{"x":-16,"y":-128},"eu":{"x":38.5,"z":-84.5},"ms":9504} [] []
+
+parado: chamadas/tri/inst 146,379599,47161 -> 146,377843,47136 | max 220,481534 -> 220,479761 | progs 74->75 geo 986->996 tex 29->31 neve 0/0 andou 0/0 false/false foco 17,-88/17,-88
+   d720|cenario-formas: 1,10714.58,48.92 -> 1,8760,40
+
+correndo: chamadas/tri/inst 150,384070,50410 -> 150,384008,50598 | max 233,512896 -> 233,513130 | progs 74->75 geo 990->1003 tex 29->31 neve 0/0 andou 8.6/8.6 true/true foco 25.73,-87.99/25.7,-87.99
+   d720|cartoes:: 41.16,157391.82,39347.96 -> 41.33,158251.56,39562.89
+   d720|cenario-formas: 1,12013.37,54.86 -> 1,11220.1,51.23
+
+mata: chamadas/tri/inst 194,494156,53319 -> 194,494094,53315 | max 268,618847 -> 268,618651 | progs 74->75 geo 1023->1037 tex 29->31 neve 0/0 andou 0/0 false/false foco 32,-70/32,-70
+   d720|cenario-formas: 1,12685.58,57.92 -> 1,12378.98,56.52
+
+agua: chamadas/tri/inst 151,309700,30393 -> 151,309221,30386 | max 230,433078 -> 230,434596 | progs 74->75 geo 1035->1053 tex 29->31 neve 0/0 andou 0/0 false/false foco 42,-76/42,-76
+   d720|cenario-formas: 1,11826,54 -> 1,11388,52
+
+noite: chamadas/tri/inst 151,373361,47026 -> 153,377223,47069 | max 222,476715 -> 224,481023 | progs 74->75 geo 1036->1054 tex 30->32 neve 0/0 andou 0/0 false/false foco 17,-88/17,-88
+   d720|cenario-formas: 0,0,0 -> 1,3066,14
+   d720|microfauna-formas: 1,3140,10 -> 1,3888,12
+   d720|cenario-asas: 0,0,0 -> 1,56,28
+
+chuva: chamadas/tri/inst 147,373207,47070 -> 147,368818,47024 | max 219,473445 -> 219,469074 | progs 74->75 geo 1036->1054 tex 30->32 neve 0/0 andou 0/0 false/false foco 17,-88/17,-88
+   d720|cenario-formas: 1,4390.95,20.05 -> 1,1264.72,5.78
+   d720|microfauna-formas: 1,4364.6,13.9 -> 1,3150.9,9.72
+
+neve: chamadas/tri/inst 116,334192,46764 -> 116,333946,46764 | max 116,334192 -> 116,333946 | progs 74->75 geo 1038->1055 tex 30->32 neve 1/1 andou 0/0 false/false foco 17,-88/17,-88
+

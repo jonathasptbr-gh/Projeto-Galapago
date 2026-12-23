@@ -1,0 +1,6 @@
+semente 42 dir 1,0: células comuns que mudam > 2 cm num quadro SEM troca: 0 (esperado também na troca)
+ troca {"x":112,"y":-128} -> {"x":128,"y":-128} OBTIDO 0 células, 0 na tela []
+ troca {"x":128,"y":-128} -> {"x":144,"y":-128} OBTIDO 0 células, 0 na tela []
+ troca {"x":144,"y":-128} -> {"x":160,"y":-128} OBTIDO 0 células, 0 na tela []
+[]
+exit 0

@@ -1,0 +1,17 @@
+hz|.|node caca/agua_corpo/rastro_hz.mjs 42
+atravessa|.|node caca/r4_agua_funda/filhote_atravessa.mjs
+bote|.|node caca/r4_agua_funda/bote_na_agua.mjs
+parede|.|node caca/r4_agua_funda/parede_submersa.mjs
+altura1|.|node caca/agua_corpo/altura.mjs 42 1 8
+ponte_alt|.|node caca/agua_corpo/ponte_altura.mjs 42,7
+ponte2|caca/r2_sequencias|node ponte2.mjs 123 'x=48&z=-160'
+nublado|.|node caca/r2_agua_desenho/nublado.mjs
+ponte_velha|.|node caca/r2_agua_desenho/ponte_velha.mjs cheia
+vau|.|node caca/r2_agua_desenho/vau_seco.mjs 1
+riachoJ|caca/r3_enchente|node riacho.mjs
+chuva|.|node caca/janela/t6_chuva.mjs 42 1 0 600 0
+corre|.|node caca/r2_fauna/corre_agua.mjs
+funda|caca|node r4_vida_real/agua_funda.mjs 42 testeNadaLago cratera=1
+calado|.|node caca/r3_interface_som/rio_calado.mjs
+margem|.|node caca/r3_interface_som/rio_margem.mjs
+giro|.|node caca/r4_imagem/giro_cheia.mjs 42 25 240 480 60 4 167 -76

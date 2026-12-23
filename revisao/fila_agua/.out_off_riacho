@@ -1,0 +1,16 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/wt-fila_agua/web
+
+stdout | tests/caca/r3_enchente_riacho.test.ts > o rio alimenta a cratera aberta no meio dele
+crateras em rio [33m40[39m | sem nenhuma célula de rio alimentando [33m0[39m | e secando [33m0[39m s42: 0/8 s7: 0/8 s1: 0/8 s3: 0/8 s6: 0/8 
+
+
+ ✓ tests/caca/r3_enchente_riacho.test.ts (1 test) 20255ms
+   ✓ o rio alimenta a cratera aberta no meio dele  20255ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:02:12
+   Duration  24.00s (transform 2.41s, setup 40ms, collect 3.30s, tests 20.26s, environment 0ms, prepare 93ms)
+
+exit 0

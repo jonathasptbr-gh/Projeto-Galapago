@@ -1,0 +1,21 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/revisao_fila_agua_custo.test.ts > custo
+semente 42 rios 340 aguaMaisPerta: água/busca med 25; corrente/busca med 1 máx 1; ms med 0.02 máx 6.16
+  chão seco 5455, pede a consulta cara 4865 (89 %), CPU 20 us cada
+semente 7 rios 486 aguaMaisPerta: água/busca med 9; corrente/busca med 1 máx 1; ms med 0.00 máx 0.12
+  chão seco 5310, pede a consulta cara 2667 (50 %), CPU 31 us cada
+semente 5 rios 375 aguaMaisPerta: água/busca med 1; corrente/busca med 1 máx 1; ms med 0.00 máx 0.06
+  chão seco 5408, pede a consulta cara 34 (1 %), CPU 84 us cada
+semente 1 rios 524 aguaMaisPerta: água/busca med 38; corrente/busca med 1 máx 1; ms med 0.02 máx 0.16
+  chão seco 5323, pede a consulta cara 3870 (73 %), CPU 24 us cada
+
+ ✓ tests/revisao_fila_agua_custo.test.ts (1 test) 9615ms
+   ✓ custo  9614ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:18:20
+   Duration  12.94s (transform 2.11s, setup 21ms, collect 2.92s, tests 9.62s, environment 0ms, prepare 96ms)
+

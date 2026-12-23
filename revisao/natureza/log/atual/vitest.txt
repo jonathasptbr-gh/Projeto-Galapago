@@ -1,0 +1,590 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/caca/r4_fogo_raio_custo.test.ts > fogo apagado e nada mudando: a flora não devia ser refeita
+5 focos, 102 células marcadas, fogo.versao parada: 100 percursos da cena em 100 refrescos (ESPERADO 0), CPU 2.08 ms cada um
+25 focos, 507 células marcadas, fogo.versao parada: 100 percursos da cena em 100 refrescos (ESPERADO 0), CPU 8.85 ms cada um
+50 focos, 1007 células marcadas, fogo.versao parada: 100 percursos da cena em 100 refrescos (ESPERADO 0), CPU 13.33 ms cada um
+
+ ❯ tests/caca/r4_fogo_raio_custo.test.ts (1 test | 1 failed) 3282ms
+   × fogo apagado e nada mudando: a flora não devia ser refeita 3281ms
+     → expected [ 100, 100, 100 ] to deeply equal [ +0, +0, +0 ]
+stdout | tests/caca/r2_fauna_treme.test.ts > perseguição contornando obstáculo
+30 fps: 180 perseguições com obstáculo na reta; 1 tremem (≥5 idas e voltas do rumo > 20°), 91 idas em 6130 quadros; 0 presas até cansar (9 s). 
+60 fps: 180 perseguições com obstáculo na reta; 1 tremem (≥5 idas e voltas do rumo > 20°), 127 idas em 12080 quadros; 0 presas até cansar (9 s). 
+120 fps: 180 perseguições com obstáculo na reta; 5 tremem (≥5 idas e voltas do rumo > 20°), 183 idas em 24304 quadros; 0 presas até cansar (9 s). 
+
+ ❯ tests/caca/r2_fauna_treme.test.ts (1 test | 1 failed) 3266ms
+   × perseguição contornando obstáculo 3265ms
+     → expected 1 to be +0 // Object.is equality
+stdout | tests/caca/cetico_r2_fauna_borda.test.ts > os pousos ficam dentro da lamina visivel?
+[33m42[39m 163.278 -70.918 borda 1.92 m (>0 = dentro da agua visivel) lago
+[33m7[39m -46.866 -134.277 borda 2.45 m (>0 = dentro da agua visivel) lago
+[33m7[39m -38.347 -112.979 borda 0.97 m (>0 = dentro da agua visivel) rio
+[33m1234[39m 138.121 -132.904 borda 0.87 m (>0 = dentro da agua visivel) rio
+[33m99[39m 172.322 134.651 borda 2.02 m (>0 = dentro da agua visivel) lago
+
+ ❯ tests/caca/cetico_r2_fauna_borda.test.ts (1 test | 1 failed) 1210ms
+   × os pousos ficam dentro da lamina visivel? 1209ms
+     → expected any number of assertion, but got none
+stdout | tests/caca/cetico_r2_longe_e_tempo.test.ts > rotina variada
+[{"luas":4,"horas":3,"vel":1.28,"pulo":1.19,"dano":1.15,"sedeCorrer":0.9},{"luas":12,"horas":9,"vel":1.49,"pulo":1.19,"dano":1.21,"sedeCorrer":0.729},{"luas":24,"horas":18,"vel":1.49,"pulo":1.54,"dano":1.32,"sedeCorrer":0.5},{"luas":48,"horas":36,"vel":1.49,"pulo":1.54,"dano":1.61,"sedeCorrer":0.5},{"luas":160,"horas":120.1,"vel":1.49,"pulo":1.54,"dano":1.72,"sedeCorrer":0.5}]
+[{"luas":4,"horas":3,"vel":1.13,"pulo":1.19,"dano":1.44,"sedeCorrer":1},{"luas":12,"horas":9,"vel":1.43,"pulo":1.36,"dano":1.49,"sedeCorrer":0.729},{"luas":24,"horas":18,"vel":1.49,"pulo":1.54,"dano":1.72,"sedeCorrer":0.59},{"luas":48,"horas":36,"vel":1.49,"pulo":1.54,"dano":1.72,"sedeCorrer":0.5},{"luas":160,"horas":120.1,"vel":1.49,"pulo":1.54,"dano":1.72,"sedeCorrer":0.5}]
+[{"luas":4,"horas":3,"vel":1.3,"pulo":1.19,"dano":1.26,"sedeCorrer":0.72},{"luas":12,"horas":9,"vel":1.49,"pulo":1.45,"dano":1.26,"sedeCorrer":0.583},{"luas":24,"horas":18,"vel":1.49,"pulo":1.54,"dano":1.49,"sedeCorrer":0.5},{"luas":48,"horas":36,"vel":1.49,"pulo":1.54,"dano":1.72,"sedeCorrer":0.5},{"luas":160,"horas":120.1,"vel":1.49,"pulo":1.54,"dano":1.72,"sedeCorrer":0.5}]
+[{"luas":4,"horas":3,"vel":1.28,"pulo":1.16,"dano":1.26,"sedeCorrer":0.81},{"luas":12,"horas":9,"vel":1.49,"pulo":1.24,"dano":1.61,"sedeCorrer":0.656},{"luas":24,"horas":18,"vel":1.49,"pulo":1.51,"dano":1.72,"sedeCorrer":0.5},{"luas":48,"horas":36,"vel":1.49,"pulo":1.54,"dano":1.72,"sedeCorrer":0.5},{"luas":160,"horas":120.1,"vel":1.49,"pulo":1.54,"dano":1.72,"sedeCorrer":0.5}]
+
+ ❯ tests/caca/cetico_r2_longe_e_tempo.test.ts (1 test | 1 failed) 980ms
+   × rotina variada 978ms
+     → expected 1.49 to be less than 1.4
+stdout | tests/caca/r2_longe_e_tempo_virada_folhas.test.ts > as folhas que caem viram com a copa, não à meia-noite
+verão → outono trocas de cor num quadro: [33m32[39m
+┌─────────┬────────────────────────┬───────────────────────────────────┬────────────────┬──────────────────────────────┐
+│ (index) │ s reais desde a virada │ folhas no ar (por árvore coberta) │ cor da folha 0 │ peso da estação nova na copa │
+├─────────┼────────────────────────┼───────────────────────────────────┼────────────────┼──────────────────────────────┤
+│ 0       │ [33m-60[39m                    │ [33m30[39m                                │ [32m'#9ec27a'[39m      │ [33m1[39m                            │
+│ 1       │ [33m-1[39m                     │ [33m32[39m                                │ [32m'#9ec27a'[39m      │ [33m1[39m                            │
+│ 2       │ [33m0.1[39m                    │ [33m32[39m                                │ [32m'#9ec27a'[39m      │ [33m0[39m                            │
+│ 3       │ [33m5[39m                      │ [33m33[39m                                │ [32m'#9ec27a'[39m      │ [33m0[39m                            │
+│ 4       │ [33m60[39m                     │ [33m32[39m                                │ [32m'#9ec27a'[39m      │ [33m0.001[39m                        │
+│ 5       │ [33m386[39m                    │ [33m50[39m                                │ [32m'#a2c077'[39m      │ [33m0.055[39m                        │
+│ 6       │ [33m772[39m                    │ [33m103[39m                               │ [32m'#abbc71'[39m      │ [33m0.198[39m                        │
+│ 7       │ [33m2702[39m                   │ [33m411[39m                               │ [32m'#d8a03c'[39m      │ [33m1[39m                            │
+└─────────┴────────────────────────┴───────────────────────────────────┴────────────────┴──────────────────────────────┘
+outono → inverno trocas de cor num quadro: [33m1[39m
+┌─────────┬────────────────────────┬───────────────────────────────────┬────────────────┬──────────────────────────────┐
+│ (index) │ s reais desde a virada │ folhas no ar (por árvore coberta) │ cor da folha 0 │ peso da estação nova na copa │
+├─────────┼────────────────────────┼───────────────────────────────────┼────────────────┼──────────────────────────────┤
+│ 0       │ [33m-60[39m                    │ [33m0[39m                                 │ [32m'#d8a03c'[39m      │ [33m1[39m                            │
+│ 1       │ [33m-1[39m                     │ [33m0[39m                                 │ [32m'#d8a03c'[39m      │ [33m1[39m                            │
+│ 2       │ [33m0.1[39m                    │ [33m0[39m                                 │ [32m'#d8a03c'[39m      │ [33m0[39m                            │
+│ 3       │ [33m5[39m                      │ [33m0[39m                                 │ [32m'#d8a03c'[39m      │ [33m0[39m                            │
+│ 4       │ [33m60[39m                     │ [33m0[39m                                 │ [32m'#d8a03c'[39m      │ [33m0.001[39m                        │
+│ 5       │ [33m386[39m                    │ [33m0[39m                                 │ [32m'#d8a03c'[39m      │ [33m0.055[39m                        │
+│ 6       │ [33m772[39m                    │ [33m0[39m                                 │ [32m'#d8a03c'[39m      │ [33m0.198[39m                        │
+│ 7       │ [33m2702[39m                   │ [33m0[39m                                 │ [32m'#ffffff'[39m      │ [33m1[39m                            │
+└─────────┴────────────────────────┴───────────────────────────────────┴────────────────┴──────────────────────────────┘
+
+ ❯ tests/caca/r2_longe_e_tempo_virada_folhas.test.ts (1 test | 1 failed) 812ms
+   × as folhas que caem viram com a copa, não à meia-noite 811ms
+     → expected '#a2c077' to be '#9ec27a' // Object.is equality
+stdout | tests/caca/r4_fogo_raio_raio.test.ts > raio × clarão ao longo de anos de jogo
+72 h reais: raios 13, que acendem na mata 5 (1 a cada 14.4 h) {
+  [32m'estação 0 chuva'[39m: [33m1[39m,
+  [32m'estação 3 neve'[39m: [33m1[39m,
+  [32m'estação 2 chuva'[39m: [33m2[39m,
+  [32m'estação 0 neve'[39m: [33m1[39m
+} | com clarão junto 0 de 13 (ESPERADO: todos) | h de clarão 5.0
+
+ ❯ tests/caca/r4_fogo_raio_raio.test.ts (1 test | 1 failed) 500ms
+   × raio × clarão ao longo de anos de jogo 499ms
+     → expected 0 to be greater than 0
+stdout | tests/caca/cetico_clima_tempo.test.ts > ondas do forte: rumo que gira × rumo fixo
+┌─────────┬──────┬───────────────────┬─────────────────────┬───────────┐
+│ (index) │ R    │ rumo              │ ritmo médio 8 rumos │ pior rumo │
+├─────────┼──────┼───────────────────┼─────────────────────┼───────────┤
+│ 0       │ [33m0[39m    │ [32m'do jogo'[39m         │ [33m0.35[39m                │ [33m0.35[39m      │
+│ 1       │ [33m0[39m    │ [32m'fixo (controle)'[39m │ [33m0.35[39m                │ [33m0.35[39m      │
+│ 2       │ [33m300[39m  │ [32m'do jogo'[39m         │ [33m0.41[39m                │ [33m0.46[39m      │
+│ 3       │ [33m300[39m  │ [32m'fixo (controle)'[39m │ [33m0.35[39m                │ [33m0.36[39m      │
+│ 4       │ [33m1000[39m │ [32m'do jogo'[39m         │ [33m0.92[39m                │ [33m1.21[39m      │
+│ 5       │ [33m1000[39m │ [32m'fixo (controle)'[39m │ [33m0.35[39m                │ [33m0.36[39m      │
+│ 6       │ [33m3000[39m │ [32m'do jogo'[39m         │ [33m2.47[39m                │ [33m3.22[39m      │
+│ 7       │ [33m3000[39m │ [32m'fixo (controle)'[39m │ [33m0.35[39m                │ [33m0.36[39m      │
+└─────────┴──────┴───────────────────┴─────────────────────┴───────────┘
+
+ ❯ tests/caca/cetico_clima_tempo.test.ts (1 test | 1 failed) 378ms
+   × ondas do forte: rumo que gira × rumo fixo 377ms
+     → expected 2.628571428571429 to be less than 1.3
+stdout | tests/caca/clima_tempo_flor.test.ts > mede: quantas vezes a flor da grama liga/desliga por ano (uFlor = estação 0 e neve < 0,15)
+ano 1: 6 0->1 dia 0 0.0h pos -1.000 neve 0.00; 1->0 dia 1 19.3h pos -0.835 neve 0.15; 0->1 dia 2 1.9h pos -0.788 neve 0.15; 1->0 dia 3 1.9h pos -0.590 neve 0.15; 0->1 dia 3 6.0h pos -0.553 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;
+ano 2: 6 0->1 dia 0 0.0h pos -1.000 neve 0.05; 1->0 dia 1 0.7h pos -0.941 neve 0.15; 0->1 dia 1 13.8h pos -0.871 neve 0.15; 1->0 dia 1 19.2h pos -0.835 neve 0.15; 0->1 dia 2 9.2h pos -0.731 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;
+ano 3: 6 0->1 dia 0 0.0h pos -1.000 neve 0.04; 1->0 dia 1 19.0h pos -0.837 neve 0.15; 0->1 dia 2 10.2h pos -0.723 neve 0.15; 1->0 dia 2 22.9h pos -0.616 neve 0.15; 0->1 dia 3 7.2h pos -0.543 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;
+ano 4: 4 0->1 dia 0 0.0h pos -1.000 neve 0.05; 1->0 dia 0 16.1h pos -0.974 neve 0.15; 0->1 dia 1 1.8h pos -0.936 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;
+ano 5: 2 0->1 dia 0 0.0h pos -1.000 neve 0.00; 1->0 dia 28 0.0h pos 0.000 neve 0.00;
+ano 6: 4 0->1 dia 0 1.8h pos -1.000 neve 0.15; 1->0 dia 3 1.5h pos -0.593 neve 0.16; 0->1 dia 3 7.3h pos -0.542 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;
+
+ ❯ tests/caca/clima_tempo_flor.test.ts (1 test | 1 failed) 380ms
+   × mede: quantas vezes a flor da grama liga/desliga por ano (uFlor = estação 0 e neve < 0,15) 379ms
+     → ESPERADO: no máximo abrir e fechar uma vez por primavera: expected [ …(5) ] to deeply equal []
+stdout | tests/caca/cetico_r4_fogo_versao.test.ts > a versão do fogo apagado anda na rebrota?
+crescimento 1: queimando 0, versão nova em 299 de 300 refrescos
+crescimento 0: queimando 0, versão nova em 0 de 300 refrescos
+
+ ❯ tests/caca/cetico_r4_fogo_versao.test.ts (1 test | 1 failed) 166ms
+   × a versão do fogo apagado anda na rebrota? 165ms
+     → expected any number of assertion, but got none
+stdout | tests/caca/relevo_fogo_chuva.test.ts > fogo × chuva do jogo > chuva apaga a árvore em chamas antes de ela queimar inteira
+seco 25.5 s (resta 0); chuva 0.55: 9.5 s, resta 0.62
+
+stdout | tests/caca/relevo_fogo_chuva.test.ts > fogo × chuva do jogo > neve apaga a árvore em chamas antes de ela queimar inteira
+seco 25.5 s (resta 0); neve 0.55: 25.3 s, resta 0.00
+
+stdout | tests/caca/relevo_fogo_chuva.test.ts > fogo × chuva do jogo > tempestade apaga a árvore em chamas antes de ela queimar inteira
+seco 25.5 s (resta 0); tempestade 0.95: 3 s, resta 0.88
+
+ ❯ tests/caca/relevo_fogo_chuva.test.ts (3 tests | 1 failed) 33ms
+   ✓ fogo × chuva do jogo > chuva apaga a árvore em chamas antes de ela queimar inteira 7ms
+   × fogo × chuva do jogo > neve apaga a árvore em chamas antes de ela queimar inteira 19ms
+     → expected 0 to be greater than 0.1
+   ✓ fogo × chuva do jogo > tempestade apaga a árvore em chamas antes de ela queimar inteira 6ms
+stdout | tests/caca/r3_estacoes_neve_regra.test.ts > r3 > folhas no chão acompanham a virada
+dia 56.0: folhas no chão 0.15  copa caída 0.00  virada 0.00
+dia 56.5: folhas no chão 0.89  copa caída 0.00  virada 0.01
+dia 57.0: folhas no chão 1.00  copa caída 0.00  virada 0.06
+dia 57.5: folhas no chão 1.00  copa caída 0.00  virada 0.12
+dia 58.0: folhas no chão 1.00  copa caída 0.00  virada 0.20
+dia 58.5: folhas no chão 1.00  copa caída 0.00  virada 0.29
+dia 59.0: folhas no chão 1.00  copa caída 0.00  virada 0.39
+dia 59.5: folhas no chão 1.00  copa caída 0.01  virada 0.50
+dia 60.0: folhas no chão 1.00  copa caída 0.01  virada 0.61
+dia 60.5: folhas no chão 1.00  copa caída 0.02  virada 0.71
+dia 61.0: folhas no chão 1.00  copa caída 0.03  virada 0.80
+dia 61.5: folhas no chão 1.00  copa caída 0.05  virada 0.88
+dia 62.0: folhas no chão 1.00  copa caída 0.06  virada 0.94
+dia 62.5: folhas no chão 1.00  copa caída 0.08  virada 0.99
+dia 63.0: folhas no chão 1.00  copa caída 0.10  virada 1.00
+dia 63.5: folhas no chão 1.00  copa caída 0.12  virada 1.00
+dia 64.0: folhas no chão 1.00  copa caída 0.14  virada 1.00
+dia 64.5: folhas no chão 1.00  copa caída 0.16  virada 1.00
+dia 65.0: folhas no chão 1.00  copa caída 0.18  virada 1.00
+dia 65.5: folhas no chão 1.00  copa caída 0.21  virada 1.00
+dia 66.0: folhas no chão 1.00  copa caída 0.24  virada 1.00
+dia 66.5: folhas no chão 1.00  copa caída 0.26  virada 1.00
+dia 67.0: folhas no chão 1.00  copa caída 0.29  virada 1.00
+dia 67.5: folhas no chão 1.00  copa caída 0.32  virada 1.00
+dia 68.0: folhas no chão 1.00  copa caída 0.35  virada 1.00
+dia 68.5: folhas no chão 1.00  copa caída 0.38  virada 1.00
+dia 69.0: folhas no chão 1.00  copa caída 0.41  virada 1.00
+dia 69.5: folhas no chão 1.00  copa caída 0.44  virada 1.00
+dia 70.0: folhas no chão 1.00  copa caída 0.47  virada 1.00
+dia 70.5: folhas no chão 1.00  copa caída 0.50  virada 1.00
+dia 71.0: folhas no chão 1.00  copa caída 0.53  virada 1.00
+dia 71.5: folhas no chão 1.00  copa caída 0.56  virada 1.00
+1 dia depois da virada: folhas 1.00 (100 % do caminho) x virada 6 % x copa caída 0 %
+
+ ❯ tests/caca/r3_estacoes_neve_regra.test.ts (2 tests | 2 failed) 60ms
+   × r3 > folhas no chão acompanham a virada 56ms
+     → expected 0.9988679324879366 to be less than 0.5
+   × r3 > pássaros cantam na nevasca 3ms
+     → expected NaN to be less than 0.8
+stdout | tests/caca/clima_tempo_folhas.test.ts > folha cai de copa que tem folha (fim do outono, começo da primavera)
+┌─────────┬───────┬─────────────────────┬────────────────────┬──────────────┐
+│ (index) │ dia   │ nome                │ copa caduca já sem │ folhas no ar │
+├─────────┼───────┼─────────────────────┼────────────────────┼──────────────┤
+│ 0       │ [33m55.9[39m  │ [32m'verão, último dia'[39m │ [32m'0%'[39m               │ [33m31[39m           │
+│ 1       │ [33m56.1[39m  │ [32m'outono, 1º dia'[39m    │ [32m'0%'[39m               │ [33m393[39m          │
+│ 2       │ [33m70[39m    │ [32m'outono, meio'[39m      │ [32m'47%'[39m              │ [33m393[39m          │
+│ 3       │ [33m82[39m    │ [32m'outono 27'[39m         │ [32m'100%'[39m             │ [33m393[39m          │
+│ 4       │ [33m83.1[39m  │ [32m'outono 28'[39m         │ [32m'100%'[39m             │ [33m393[39m          │
+│ 5       │ [33m83.9[39m  │ [32m'outono 28, noite'[39m  │ [32m'100%'[39m             │ [33m393[39m          │
+│ 6       │ [33m84.1[39m  │ [32m'inverno 1'[39m         │ [32m'100%'[39m             │ [33m0[39m            │
+│ 7       │ [33m111.9[39m │ [32m'inverno 28'[39m        │ [32m'100%'[39m             │ [33m0[39m            │
+│ 8       │ [33m112.1[39m │ [32m'primavera 1'[39m       │ [32m'100%'[39m             │ [33m137[39m          │
+│ 9       │ [33m113[39m   │ [32m'primavera 2'[39m       │ [32m'97%'[39m              │ [33m137[39m          │
+│ 10      │ [33m115[39m   │ [32m'primavera 4'[39m       │ [32m'74%'[39m              │ [33m137[39m          │
+│ 11      │ [33m121[39m   │ [32m'primavera 10'[39m      │ [32m'0%'[39m               │ [33m137[39m          │
+└─────────┴───────┴─────────────────────┴────────────────────┴──────────────┘
+
+ ❯ tests/caca/clima_tempo_folhas.test.ts (2 tests | 2 failed) 31ms
+   × o giro da folha não acelera com o tempo de sessão 22ms
+     → expected '\n        attribute float aAlto;\n   …' to contain 'vAng = uTempo * aGiro * (1.0 + uVento…'
+   × folha cai de copa que tem folha (fim do outono, começo da primavera) 8ms
+     → ESPERADO: 0 momentos com copa >99% nua soltando folha: expected 4 to be +0 // Object.is equality
+ ❯ tests/caca/clima_tempo_ondas.test.ts (1 test | 1 failed) 23ms
+   × na tempestade a grama ondula no mesmo ritmo longe e perto da origem 22ms
+     → Cannot read properties of undefined (reading '0')
+stdout | tests/caca/cetico_r3_codigo_novo_uma_cratera.test.ts > uma cratera em terra seca + chuva comum
+s11 (21,126) cratera+chuva: 0
+   
+s11 (21,126) cratera, sem chuva: 0
+   
+s11 (21,126) chuva, sem cratera: 0
+   
+s11 (21,133) cratera+chuva: 0
+   
+s11 (21,133) cratera, sem chuva: 0
+   
+s11 (21,133) chuva, sem cratera: 0
+   
+s11 (21,140) cratera+chuva: 0
+   
+s11 (21,140) cratera, sem chuva: 0
+   
+s11 (21,140) chuva, sem cratera: 0
+   
+s77 (21,-66) cratera+chuva: 0
+   
+s77 (21,-66) cratera, sem chuva: 0
+   
+s77 (21,-66) chuva, sem cratera: 0
+   
+s77 (14,-59) cratera+chuva: 0
+   
+s77 (14,-59) cratera, sem chuva: 0
+   
+s77 (14,-59) chuva, sem cratera: 0
+   
+s77 (28,-59) cratera+chuva: 0
+   
+s77 (28,-59) cratera, sem chuva: 0
+   
+s77 (28,-59) chuva, sem cratera: 0
+   
+ESPERADO 0 nos três casos. OBTIDO {
+  [32m'cratera+chuva'[39m: [33m0[39m,
+  [32m'cratera, sem chuva'[39m: [33m0[39m,
+  [32m'chuva, sem cratera'[39m: [33m0[39m
+} lugares com sumiço: 0/6
+
+ ✓ tests/caca/cetico_r3_codigo_novo_uma_cratera.test.ts (1 test) 13658ms
+   ✓ uma cratera em terra seca + chuva comum  13657ms
+stdout | tests/caca/r3_codigo_novo_poca.test.ts > cratera em terra seca: a poça da chuva não faz sumir da tela quem não é bicho da água
+semente 42 hoje: água a 18 m; sumiram a menos de 14 m: 0 na chuva, 0 depois
+semente 42 48c9d2cc (sem releitura): água a 18 m; sumiram a menos de 14 m: 0 na chuva, 0 depois
+semente 7 hoje: água a 22 m; sumiram a menos de 14 m: 0 na chuva, 0 depois
+semente 7 48c9d2cc (sem releitura): água a 22 m; sumiram a menos de 14 m: 0 na chuva, 0 depois
+semente 1234 hoje: água a 99 m; sumiram a menos de 14 m: 0 na chuva, 0 depois
+semente 1234 48c9d2cc (sem releitura): água a 99 m; sumiram a menos de 14 m: 0 na chuva, 0 depois
+semente 5 hoje: água a 19 m; sumiram a menos de 14 m: 0 na chuva, 0 depois
+semente 5 48c9d2cc (sem releitura): água a 19 m; sumiram a menos de 14 m: 0 na chuva, 0 depois
+
+ ✓ tests/caca/r3_codigo_novo_poca.test.ts (1 test) 11674ms
+   ✓ cratera em terra seca: a poça da chuva não faz sumir da tela quem não é bicho da água  11673ms
+stdout | tests/caca/clima_tempo_luz.test.ts > luz da cena não salta de um quadro para o outro (1×, 60 fps)
+maior degrau por canal num quadro: {
+  luzCena: {
+    d: [33m0.006056054535663269[39m,
+    txt: [32m'0.0988 -> 0.1049 dia 16 19.67h sol -10.3 limpo'[39m
+  },
+  hemi: {
+    d: [33m0.001110621654291516[39m,
+    txt: [32m'0.2477 -> 0.2488 dia 10 5.52h sol 0.4 nublado'[39m
+  },
+  sol: {
+    d: [33m0.0011671226347345076[39m,
+    txt: [32m'1.2815 -> 1.2827 dia 15 6.32h sol 13.0 ensolarado'[39m
+  },
+  ceu: {
+    d: [33m0.0008969035794999802[39m,
+    txt: [32m'0.2203 -> 0.2212 dia 11 5.24h sol -2.5 nublado'[39m
+  },
+  nevoaPerto: {
+    d: [33m0.00008588422820665631[39m,
+    txt: [32m'0.9206 -> 0.9205 dia 15 13.67h sol 64.5 tempestade'[39m
+  },
+  forcaLua: {
+    d: [33m0.17562175299065438[39m,
+    txt: [32m'0.1756 -> 0.0000 dia 15 5.15h sol -1.5 limpo'[39m
+  },
+  forcaSol: {
+    d: [33m0.002814554486792048[39m,
+    txt: [32m'0.2407 -> 0.2379 dia 9 18.35h sol 1.8 ensolarado'[39m
+  },
+  sombra: { d: [33m1[39m, txt: [32m'1.0000 -> 0.0000 dia 16 19.63h sol -9.8 limpo'[39m },
+  brilho: {
+    d: [33m0.001455831791068618[39m,
+    txt: [32m'0.4131 -> 0.4116 dia 20 12.34h sol 80.8 chuva'[39m
+  }
+}
+saltos de luzCena > 1,5x em 28 dias de jogo (~3 h reais): 0
+
+
+ ✓ tests/caca/clima_tempo_luz.test.ts (1 test) 1685ms
+   ✓ luz da cena não salta de um quadro para o outro (1×, 60 fps)  1684ms
+stdout | tests/caca/cetico_relevo_fogo_chuva.test.ts > chuva no pico apaga
+┌─────────────────────────────┬──────┬───────┬─────────┐
+│ (index)                     │ s    │ resta │ celulas │
+├─────────────────────────────┼──────┼───────┼─────────┤
+│ campo seco                  │ [33m25.7[39m │ [33m0[39m     │ [33m22[39m      │
+│ campo chuva 0,55            │ [33m11.6[39m │ [33m0.54[39m  │ [33m1[39m       │
+│ campo chuva pico 0,6325     │ [33m8.7[39m  │ [33m0.66[39m  │ [33m1[39m       │
+│ campo tempestade 0,95       │ [33m5.1[39m  │ [33m0.8[39m   │ [33m1[39m       │
+│ campo neve caindo 0,6325    │ [33m25.5[39m │ [33m0[39m     │ [33m22[39m      │
+│ campo neve no chão 1        │ [33m25.4[39m │ [33m0[39m     │ [33m1[39m       │
+│ floresta seco               │ [33m25.7[39m │ [33m0[39m     │ [33m22[39m      │
+│ floresta chuva 0,55         │ [33m11.6[39m │ [33m0.54[39m  │ [33m1[39m       │
+│ floresta chuva pico 0,6325  │ [33m8.7[39m  │ [33m0.66[39m  │ [33m1[39m       │
+│ floresta tempestade 0,95    │ [33m2.1[39m  │ [33m0.92[39m  │ [33m1[39m       │
+│ floresta neve caindo 0,6325 │ [33m25.5[39m │ [33m0[39m     │ [33m1[39m       │
+│ floresta neve no chão 1     │ [33m25.4[39m │ [33m0[39m     │ [33m1[39m       │
+└─────────────────────────────┴──────┴───────┴─────────┘
+
+ ✓ tests/caca/cetico_relevo_fogo_chuva.test.ts (1 test) 149ms
+stdout | tests/caca/cetico_desenho_buffers_fruto.test.ts > derrubar em vários atrasos desde o último passo do calendário
+{
+  [32m'atraso 0 dia'[39m: [32m'antes 45, caíram 3, desenhados 45'[39m,
+  [32m'atraso 0.0001 dia'[39m: [32m'antes 49, caíram 2, desenhados 49'[39m,
+  [32m'atraso 0.02 dia'[39m: [32m'antes 46, caíram 2, desenhados 46'[39m,
+  [32m'atraso 0.06 dia'[39m: [32m'antes 48, caíram 2, desenhados 48'[39m,
+  [32m'atraso 0.12 dia'[39m: [32m'antes 40, caíram 2, desenhados 40'[39m
+}
+
+ ✓ tests/caca/cetico_desenho_buffers_fruto.test.ts (1 test) 109ms
+stdout | tests/caca/desenho_buffers_fruto_derrubado.test.ts > fruto derrubado entre dois passos do calendário > o que sai do galho continua desenhado (caindo ou no chão)
+{
+  maduros: [33m31[39m,
+  antes: [33m31[39m,
+  caidos: [33m3[39m,
+  desenhadosLogoDepois: [33m31[39m,
+  desenhadosNoPassoSeguinte: [33m31[39m,
+  esperado: [33m31[39m
+}
+
+ ✓ tests/caca/desenho_buffers_fruto_derrubado.test.ts (1 test) 35ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 15 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/caca/cetico_clima_tempo.test.ts > ondas do forte: rumo que gira × rumo fixo
+AssertionError: expected 2.628571428571429 to be less than 1.3
+ ❯ tests/caca/cetico_clima_tempo.test.ts:19:102
+     17|     linhas.push({ R, rumo: fixo ? 'fixo (controle)' : 'do jogo', 'ritm…
+     18|   }
+     19|   console.table(linhas); expect(linhas[4]['ritmo médio 8 rumos'] / lin…
+       |                                                                                                      ^
+     20| }, 60000);
+     21| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯
+
+ FAIL  tests/caca/cetico_r2_fauna_borda.test.ts > os pousos ficam dentro da lamina visivel?
+Error: expected any number of assertion, but got none
+ ❯ tests/caca/cetico_r2_fauna_borda.test.ts:4:1
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯
+
+ FAIL  tests/caca/cetico_r2_longe_e_tempo.test.ts > rotina variada
+AssertionError: expected 1.49 to be less than 1.4
+ ❯ tests/caca/cetico_r2_longe_e_tempo.test.ts:25:24
+     23|   const g = viver(24, 12, misto).c;
+     24|   for (const L of [4, 24]) writeFileSync(`../caca/cetico_r2_longe_e_te…
+     25|   void g; expect(pior).toBeLessThan(1.4);
+       |                        ^
+     26| });
+     27| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯
+
+ FAIL  tests/caca/cetico_r4_fogo_versao.test.ts > a versão do fogo apagado anda na rebrota?
+Error: expected any number of assertion, but got none
+ ❯ tests/caca/cetico_r4_fogo_versao.test.ts:4:1
+      2| import fogoJson from '../../../dados/fogo.json';
+      3| import { Fogo } from '../../src/sim/fogo';
+      4| it('a versão do fogo apagado anda na rebrota?', () => {
+       | ^
+      5|   for (const cresc of [1, 0]) {
+      6|     const f = new Fogo(80, 80, [0, 0], 1, fogoJson);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯
+
+ FAIL  tests/caca/clima_tempo_flor.test.ts > mede: quantas vezes a flor da grama liga/desliga por ano (uFlor = estação 0 e neve < 0,15)
+AssertionError: ESPERADO: no máximo abrir e fechar uma vez por primavera: expected [ …(5) ] to deeply equal []
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "ano 1: 6 0->1 dia 0 0.0h pos -1.000 neve 0.00; 1->0 dia 1 19.3h pos -0.835 neve 0.15; 0->1 dia 2 1.9h pos -0.788 neve 0.15; 1->0 dia 3 1.9h pos -0.590 neve 0.15; 0->1 dia 3 6.0h pos -0.553 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;",[39m
+[31m+   "ano 2: 6 0->1 dia 0 0.0h pos -1.000 neve 0.05; 1->0 dia 1 0.7h pos -0.941 neve 0.15; 0->1 dia 1 13.8h pos -0.871 neve 0.15; 1->0 dia 1 19.2h pos -0.835 neve 0.15; 0->1 dia 2 9.2h pos -0.731 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;",[39m
+[31m+   "ano 3: 6 0->1 dia 0 0.0h pos -1.000 neve 0.04; 1->0 dia 1 19.0h pos -0.837 neve 0.15; 0->1 dia 2 10.2h pos -0.723 neve 0.15; 1->0 dia 2 22.9h pos -0.616 neve 0.15; 0->1 dia 3 7.2h pos -0.543 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;",[39m
+[31m+   "ano 4: 4 0->1 dia 0 0.0h pos -1.000 neve 0.05; 1->0 dia 0 16.1h pos -0.974 neve 0.15; 0->1 dia 1 1.8h pos -0.936 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;",[39m
+[31m+   "ano 6: 4 0->1 dia 0 1.8h pos -1.000 neve 0.15; 1->0 dia 3 1.5h pos -0.593 neve 0.16; 0->1 dia 3 7.3h pos -0.542 neve 0.15; 1->0 dia 28 0.0h pos 0.000 neve 0.00;",[39m
+[31m+ ][39m
+
+ ❯ tests/caca/clima_tempo_flor.test.ts:12:151
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯
+
+ FAIL  tests/caca/clima_tempo_folhas.test.ts > o giro da folha não acelera com o tempo de sessão
+AssertionError: expected '\n        attribute float aAlto;\n   …' to contain 'vAng = uTempo * aGiro * (1.0 + uVento…'
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- vAng = uTempo * aGiro * (1.0 + uVentoForca) + s;[39m
+[31m+[39m
+[31m+         attribute float aAlto;[39m
+[31m+         attribute float aFase;[39m
+[31m+         attribute vec3 aCor;[39m
+[31m+         attribute float aGiro;[39m
+[31m+         uniform float uTempo;[39m
+[31m+         uniform float uGiroFase;[39m
+[31m+         uniform float uQueda;[39m
+[31m+         uniform float uQuedaFase;[39m
+[31m+         uniform float uTamanho;[39m
+[31m+         uniform float uEscala;[39m
+[31m+         uniform float uOpacidade;[39m
+[31m+         uniform float uVentoForca;[39m
+[31m+         uniform vec2 uVento;[39m
+[31m+         uniform vec3 uLuz;[39m
+[31m+         uniform float uLuzForca;[39m
+[31m+         varying float vAng;[39m
+[31m+         varying vec3 vCorP;[39m
+[31m+         varying float vAlpha;[39m
+[31m+         void main() {[39m
+[31m+           // "position" é o pé (o chão da árvore); a queda vai de aAlto até ele.[39m
+[31m+           float ciclo = aAlto + 0.3;[39m
+[31m+           float y = aAlto - mod(aFase * ciclo + uQuedaFase, ciclo);[39m
+[31m+           float s = aFase * 6.2831853;[39m
+[31m+           float balanco = 0.55 + 0.7 * uVentoForca;[39m
+[31m+           vec3 voo = vec3([39m
+[31m+             sin(uTempo * 0.9 + s) * balanco + uVento.x * (0.25 + 0.45 * uVentoForca),[39m
+[31m+             y,[39m
+[31m+             cos(uTempo * 0.7 + s * 1.7) * balanco + uVento.y * (0.25 + 0.45 * uVentoForca)[39m
+[31m+           );[39m
+[31m+           vAng = uGiroFase * aGiro + s;[39m
+[31m+           vCorP = aCor * uLuz * (0.08 + 0.92 * uLuzForca * uLuzForca);[39m
+[31m+           float faseQueda = clamp(y / max(aAlto, 0.001), 0.0, 1.0);[39m
+[31m+           vAlpha = uOpacidade * smoothstep(0.0, 0.06, faseQueda) * (1.0 - smoothstep(0.95, 1.0, faseQueda));[39m
+[31m+           // O voo entra depois da vista: somado ao pé, longe da origem ele[39m
+[31m+           // andaria aos passos do float32 (1/128 u a 100 mil células).[39m
+[31m+           gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0) + modelViewMatrix * vec4(voo, 0.0));[39m
+[31m+           gl_PointSize = max(1.0, uTamanho * uEscala);[39m
+[31m+         }[39m
+[31m+       [39m
+
+ ❯ tests/caca/clima_tempo_folhas.test.ts:22:66
+     20|   const folhas = scene.getObjectByName('particulas_folhas') as THREE.P…
+     21|   const u = (folhas.material as THREE.ShaderMaterial).uniforms;
+     22|   expect((folhas.material as THREE.ShaderMaterial).vertexShader).toCon…
+       |                                                                  ^
+     23|   const tempo = new Tempo(calendario as never, { segundos: 58 * DIA + …
+     24|   const clima = new Clima(climaJson as never);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯
+
+ FAIL  tests/caca/clima_tempo_folhas.test.ts > folha cai de copa que tem folha (fim do outono, começo da primavera)
+AssertionError: ESPERADO: 0 momentos com copa >99% nua soltando folha: expected 4 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 4[39m
+
+ ❯ tests/caca/clima_tempo_folhas.test.ts:61:73
+     59|   }
+     60|   console.table(linhas);
+     61|   expect(nuas, 'ESPERADO: 0 momentos com copa >99% nua soltando folha'…
+       |                                                                         ^
+     62| });
+     63| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+ FAIL  tests/caca/clima_tempo_ondas.test.ts > na tempestade a grama ondula no mesmo ritmo longe e perto da origem
+TypeError: Cannot read properties of undefined (reading '0')
+ ❯ ondasDoForteEm src/sim/vento_forte.ts:140:54
+    138|     const c = o.camadas[i];
+    139|     const x = ao * c.cos + atravessa * c.sin;
+    140|     soma += c.peso * (0.5 + 0.5 * Math.sin(c.k * x + fases[i] + c.fase…
+       |                                                      ^
+    141|   }
+    142|   const v = FORTE_VARIA;
+ ❯ ondaDaCopa src/sim/vento_copa.ts:50:30
+ ❯ medir tests/caca/clima_tempo_ondas.test.ts:22:55
+ ❯ tests/caca/clima_tempo_ondas.test.ts:34:46
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/15]⎯
+
+ FAIL  tests/caca/r2_fauna_treme.test.ts > perseguição contornando obstáculo
+AssertionError: expected 1 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 1[39m
+
+ ❯ tests/caca/r2_fauna_treme.test.ts:40:25
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/15]⎯
+
+ FAIL  tests/caca/r2_longe_e_tempo_virada_folhas.test.ts > as folhas que caem viram com a copa, não à meia-noite
+AssertionError: expected '#a2c077' to be '#9ec27a' // Object.is equality
+
+Expected: [32m"#[7m9ec27a[27m"[39m
+Received: [31m"#[7ma2c077[27m"[39m
+
+ ❯ tests/caca/r2_longe_e_tempo_virada_folhas.test.ts:43:34
+     41|   const o = virada(56).linhas;
+     42|   // 1 dia depois da virada a copa ainda é ~96 % verão; a folha devia …
+     43|   expect(o[5]['cor da folha 0']).toBe(o[0]['cor da folha 0']);
+       |                                  ^
+     44| });
+     45| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯
+
+ FAIL  tests/caca/r3_estacoes_neve_regra.test.ts > r3 > folhas no chão acompanham a virada
+AssertionError: expected 0.9988679324879366 to be less than 0.5
+ ❯ tests/caca/r3_estacoes_neve_regra.test.ts:33:19
+     31|     const parte = (b24 - 0.15) / 0.85;
+     32|     console.log(`1 dia depois da virada: folhas ${b24.toFixed(2)} (${(…
+     33|     expect(parte).toBeLessThan(0.5);
+       |                   ^
+     34|   });
+     35|   it('pássaros cantam na nevasca', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/15]⎯
+
+ FAIL  tests/caca/r3_estacoes_neve_regra.test.ts > r3 > pássaros cantam na nevasca
+AssertionError: expected NaN to be less than 0.8
+ ❯ tests/caca/r3_estacoes_neve_regra.test.ts:43:25
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/15]⎯
+
+ FAIL  tests/caca/r4_fogo_raio_custo.test.ts > fogo apagado e nada mudando: a flora não devia ser refeita
+AssertionError: expected [ 100, 100, 100 ] to deeply equal [ +0, +0, +0 ]
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  [[22m
+[32m-   0,[39m
+[32m-   0,[39m
+[32m-   0,[39m
+[31m+   100,[39m
+[31m+   100,[39m
+[31m+   100,[39m
+[2m  ][22m
+
+ ❯ tests/caca/r4_fogo_raio_custo.test.ts:35:17
+     33|     saida.push(percursos);
+     34|   }
+     35|   expect(saida).toEqual([0, 0, 0]);
+       |                 ^
+     36| });
+     37| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/15]⎯
+
+ FAIL  tests/caca/r4_fogo_raio_raio.test.ts > raio × clarão ao longo de anos de jogo
+AssertionError: expected 0 to be greater than 0
+ ❯ tests/caca/r4_fogo_raio_raio.test.ts:35:21
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/15]⎯
+
+ FAIL  tests/caca/relevo_fogo_chuva.test.ts > fogo × chuva do jogo > neve apaga a árvore em chamas antes de ela queimar inteira
+AssertionError: expected 0 to be greater than 0.1
+ ❯ tests/caca/relevo_fogo_chuva.test.ts:23:23
+     21|       const r = duracao(c, n);
+     22|       console.log(`seco ${seco.s} s (resta ${seco.resta}); ${nome} ${M…
+     23|       expect(r.resta).toBeGreaterThan(0.1);
+       |                       ^
+     24|     });
+     25|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/15]⎯
+
+
+ Test Files  13 failed | 6 passed (19)
+      Tests  15 failed | 8 passed (23)
+   Start at  23:49:18
+   Duration  48.01s (transform 2.65s, setup 119ms, collect 5.15s, tests 38.43s, environment 3ms, prepare 1.21s)
+

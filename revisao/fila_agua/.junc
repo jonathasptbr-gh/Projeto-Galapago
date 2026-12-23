@@ -1,0 +1,2 @@
+tsc|web|pnpm exec tsc --noEmit -p . | grep -v tests/caca
+build|web|pnpm exec vite build

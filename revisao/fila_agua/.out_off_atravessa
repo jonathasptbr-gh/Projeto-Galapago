@@ -1,0 +1,5 @@
+porte 0.5: lago de 15 m, 14.7 s na água, 0.0 s com o corpo INTEIRO sob a lâmina, topo−lâmina mínimo 0.071 m, chegou true
+nadando em 0.92 m: topo do corpo − lâmina = 0.110 m
+porte 1: lago de 15 m, 7.5 s na água, 0.0 s com o corpo INTEIRO sob a lâmina, topo−lâmina mínimo 0.270 m, chegou true
+nadando em 0.92 m: topo do corpo − lâmina = 0.220 m
+exit 0

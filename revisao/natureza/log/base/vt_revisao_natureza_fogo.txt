@@ -1,0 +1,158 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/base/web
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 42 (112, -128): aterro e beira de cratera junto da árvore queimada
+[33m42[39m aterro a 1 m: 5 árvores queimadas de pé, 5 voltam com a copa inteira
+   aterro a 2 m: 5 árvores queimadas de pé, 5 voltam com a copa inteira
+   aterro a 2.3 m: 5 árvores queimadas de pé, 2 voltam com a copa inteira
+   aterro a 2.8 m: 5 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.3 m: 0 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.45 m: 5 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.6 m: 5 árvores queimadas de pé, 0 voltam com a copa inteira
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 7 (48, 48): aterro e beira de cratera junto da árvore queimada
+[33m7[39m aterro a 1 m: 1 árvores queimadas de pé, 1 voltam com a copa inteira
+   aterro a 2 m: 1 árvores queimadas de pé, 1 voltam com a copa inteira
+   aterro a 2.3 m: 1 árvores queimadas de pé, 1 voltam com a copa inteira
+   aterro a 2.8 m: 1 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.3 m: 0 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.45 m: 1 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.6 m: 1 árvores queimadas de pé, 0 voltam com a copa inteira
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 1234 (-64, 32): aterro e beira de cratera junto da árvore queimada
+[33m1234[39m aterro a 1 m: 3 árvores queimadas de pé, 3 voltam com a copa inteira
+   aterro a 2 m: 3 árvores queimadas de pé, 2 voltam com a copa inteira
+   aterro a 2.3 m: 3 árvores queimadas de pé, 0 voltam com a copa inteira
+   aterro a 2.8 m: 3 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.3 m: 0 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.45 m: 3 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.6 m: 3 árvores queimadas de pé, 0 voltam com a copa inteira
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 5 (0, 0): aterro e beira de cratera junto da árvore queimada
+[33m5[39m aterro a 1 m: 8 árvores queimadas de pé, 8 voltam com a copa inteira
+   aterro a 2 m: 8 árvores queimadas de pé, 8 voltam com a copa inteira
+   aterro a 2.3 m: 8 árvores queimadas de pé, 3 voltam com a copa inteira
+   aterro a 2.8 m: 8 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.3 m: 0 árvores queimadas de pé, 0 voltam com a copa inteira
+   cratera a 2.45 m: 8 árvores queimadas de pé, 1 voltam com a copa inteira
+   cratera a 2.6 m: 8 árvores queimadas de pé, 1 voltam com a copa inteira
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 42 (112, -128): a troca de janela no fogo e na rebrota não muda a copa
+semente 42: 70 trocas, menor copa 0.00, pior degrau na troca 0.000, árvores diferentes da original no fim 0, células ainda ativas 0
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 7 (48, 48): a troca de janela no fogo e na rebrota não muda a copa
+semente 7: 70 trocas, menor copa 1.00, pior degrau na troca 0.000, árvores diferentes da original no fim 0, células ainda ativas 0
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 1234 (-64, 32): a troca de janela no fogo e na rebrota não muda a copa
+semente 1234: 70 trocas, menor copa 0.00, pior degrau na troca 0.000, árvores diferentes da original no fim 0, células ainda ativas 0
+
+stdout | tests/revisao_natureza_fogo.test.ts > semente 5 (0, 0): a troca de janela no fogo e na rebrota não muda a copa
+semente 5: 70 trocas, menor copa 0.00, pior degrau na troca 0.000, árvores diferentes da original no fim 0, células ainda ativas 0
+
+ ❯ tests/revisao_natureza_fogo.test.ts (8 tests | 5 failed) 7609ms
+   × semente 42 (112, -128): aterro e beira de cratera junto da árvore queimada 1509ms
+     → de 30: expected 12 to be +0 // Object.is equality
+   × semente 7 (48, 48): aterro e beira de cratera junto da árvore queimada 1750ms
+     → de 6: expected 3 to be +0 // Object.is equality
+   × semente 1234 (-64, 32): aterro e beira de cratera junto da árvore queimada 968ms
+     → de 18: expected 5 to be +0 // Object.is equality
+   × semente 5 (0, 0): aterro e beira de cratera junto da árvore queimada 1253ms
+     → de 48: expected 21 to be +0 // Object.is equality
+   ✓ semente 42 (112, -128): a troca de janela no fogo e na rebrota não muda a copa  617ms
+   × semente 7 (48, 48): a troca de janela no fogo e na rebrota não muda a copa 712ms
+     → expected 1 to be less than 0.05
+   ✓ semente 1234 (-64, 32): a troca de janela no fogo e na rebrota não muda a copa  412ms
+   ✓ semente 5 (0, 0): a troca de janela no fogo e na rebrota não muda a copa  387ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 42 (112, -128): aterro e beira de cratera junto da árvore queimada
+AssertionError: de 30: expected 12 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 12[39m
+
+ ❯ tests/revisao_natureza_fogo.test.ts:49:33
+     47|   }
+     48|   console.log(s, out.join('\n   '));
+     49|   expect(voltou, `de ${casos}`).toBe(0);
+       |                                 ^
+     50| });
+     51| it.each(JAN)('semente %i (%i, %i): a troca de janela no fogo e na rebr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 7 (48, 48): aterro e beira de cratera junto da árvore queimada
+AssertionError: de 6: expected 3 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 3[39m
+
+ ❯ tests/revisao_natureza_fogo.test.ts:49:33
+     47|   }
+     48|   console.log(s, out.join('\n   '));
+     49|   expect(voltou, `de ${casos}`).toBe(0);
+       |                                 ^
+     50| });
+     51| it.each(JAN)('semente %i (%i, %i): a troca de janela no fogo e na rebr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 1234 (-64, 32): aterro e beira de cratera junto da árvore queimada
+AssertionError: de 18: expected 5 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 5[39m
+
+ ❯ tests/revisao_natureza_fogo.test.ts:49:33
+     47|   }
+     48|   console.log(s, out.join('\n   '));
+     49|   expect(voltou, `de ${casos}`).toBe(0);
+       |                                 ^
+     50| });
+     51| it.each(JAN)('semente %i (%i, %i): a troca de janela no fogo e na rebr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 5 (0, 0): aterro e beira de cratera junto da árvore queimada
+AssertionError: de 48: expected 21 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 21[39m
+
+ ❯ tests/revisao_natureza_fogo.test.ts:49:33
+     47|   }
+     48|   console.log(s, out.join('\n   '));
+     49|   expect(voltou, `de ${casos}`).toBe(0);
+       |                                 ^
+     50| });
+     51| it.each(JAN)('semente %i (%i, %i): a troca de janela no fogo e na rebr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/revisao_natureza_fogo.test.ts > semente 7 (48, 48): a troca de janela no fogo e na rebrota não muda a copa
+AssertionError: expected 1 to be less than 0.05
+ ❯ tests/revisao_natureza_fogo.test.ts:67:17
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 3 passed (8)
+   Start at  00:18:34
+   Duration  11.25s (transform 2.23s, setup 34ms, collect 3.15s, tests 7.61s, environment 0ms, prepare 130ms)
+
+saida=1

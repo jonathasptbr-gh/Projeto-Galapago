@@ -1,0 +1,4 @@
+ESPERADO: o pássaro do chão não pousa nem cisca em cima da água.
+ { n: 7, agua: 0, fundo: 0, out: [] }
+[]
+saida=0

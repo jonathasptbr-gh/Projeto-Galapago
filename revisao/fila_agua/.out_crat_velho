@@ -1,0 +1,48 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/atual/web
+
+stdout | tests/revisao_fila_agua_crateras.test.ts > custo da cratera
+CUSTO s42 32,-48 rios 127: CPU ms da cratera nº 1..24: 9 0 1 0 0 8 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 0
+
+stdout | tests/revisao_fila_agua_crateras.test.ts > troca com a cratera perto da borda
+BORDA 0 crateras: saltam >3 cm num quadro 0, secam 0
+
+
+ ❯ tests/revisao_fila_agua_crateras.test.ts (2 tests | 2 failed) 4178ms
+   × custo da cratera 2386ms
+     → expected any number of assertion, but got none
+   × troca com a cratera perto da borda 1791ms
+     → expected 0 to be greater than 0
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_fila_agua_crateras.test.ts > custo da cratera
+Error: expected any number of assertion, but got none
+ ❯ tests/revisao_fila_agua_crateras.test.ts:9:1
+      7| import { chuva } from './apoio/agua';
+      8| const cpu = () => { const u = process.cpuUsage(); return (u.user + u.s…
+      9| test('custo da cratera', () => {
+       | ^
+     10|   for (const [s, ox, oz] of [[42, 112, 32], [42, 32, -48], [7, -48, -4…
+     11|     const m = gerarJanela(ox, oz, s), g = campoAguaDaJanela(m, aguaJso…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/revisao_fila_agua_crateras.test.ts > troca com a cratera perto da borda
+AssertionError: expected 0 to be greater than 0
+ ❯ tests/revisao_fila_agua_crateras.test.ts:42:13
+     40|   }
+     41|   console.log(`BORDA ${n} crateras: saltam >3 cm num quadro ${saltam},…
+     42|   expect(n).toBeGreaterThan(0);
+       |             ^
+     43| }, 160000);
+     44| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  00:40:10
+   Duration  6.91s (transform 1.80s, setup 20ms, collect 2.44s, tests 4.18s, environment 0ms, prepare 83ms)
+

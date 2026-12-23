@@ -1,0 +1,6 @@
+ABERTO ALI  {"pos":{"x":167.62029472647927,"z":-76.49793204508673},"origem":{"x":112,"y":-128},"bichos":{"passaro":17,"insetos":13,"peixe":13,"rato":5,"sapo":4},"pontosDeAgua":77}
+LONGE       {"pos":{"x":568.5,"z":-71.5},"origem":{"x":528,"y":-112},"bichos":{"sapo":2,"peixe":2,"passaro":11,"insetos":1,"rato":1},"pontosDeAgua":19}
+TELEPORTADO {"pos":{"x":169.42983491668082,"z":-77.90767542415378},"origem":{"x":128,"y":-112},"bichos":{"cigarra":1,"insetos":12,"passaro":16,"rato":4,"sapo":3,"peixe":2},"pontosDeAgua":78} []
+BOTÕES {"testeAguaPeixes":"23.2 m; {\"cigarra\":2,\"insetos\":14,\"passaro\":14,\"sapo\":9,\"rato\":3,\"peixe\":9} LEVAR À ÁGUA COM PEIXES: 2 A 25 M","testePeixeRio":"20.8 m; {\"cigarra\":2,\"passaro\":15,\"insetos\":18,\"sapo\":6,\"peixe\":8,\"rato\":8} LEVAR AO PEIXE NO RIO: 2 A 20 M","testeSapoLama":"8.9 m; {\"insetos\":20,\"passaro\":14,\"sapo\":4,\"peixe\":8,\"cigarra\":2,\"rato\":9} LEVAR AO SAPO NA LAMA: A 9 M"}
+LONGE       {"pos":{"x":248.5,"z":-71.5},"origem":{"x":208,"y":-112},"bichos":{"rato":13,"insetos":15,"passaro":13,"cigarra":3},"pontosDeAgua":0}
+ANDANDO {"pos":{"x":167.62029472647927,"z":-76.49793204508673},"origem":{"x":128,"y":-112},"bichos":{"passaro":17,"insetos":13,"rato":5,"peixe":13,"sapo":4},"pontosDeAgua":77} []

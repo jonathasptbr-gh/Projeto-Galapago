@@ -1,0 +1,4 @@
+  Type 'void' is not assignable to type 'boolean'.
+  Property 'neve' is missing in type '{ luzSolar: number; vento: number; chuva: number; distAgua: number; }' but required in type 'Readonly<EntradaAmbiente>'.
+  Property 'neve' is missing in type '{ luzSolar: number; vento: number; chuva: number; distAgua: number; }' but required in type 'Readonly<EntradaAmbiente>'.
+exit 0

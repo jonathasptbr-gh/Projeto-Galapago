@@ -1,0 +1,19 @@
+selos [{"x":173.5,"z":93.5,"raio":3,"altura":-0.8},{"x":173.5,"z":93.5,"raio":3,"altura":-0.8}]
+0°: 4.1 s, parada 0.0 s, chegou a 5.90 m de 6; parou a 5.90 m, água 0.24, leito à frente 2°; vel mín nadando 1.16; rota:nova,rota:fim
+22.5°: 3.0 s, parada 0.0 s, chegou a 5.91 m de 6; parou a 5.91 m, água 0.00, leito à frente 1°; vel mín nadando 1.16; rota:nova,pulo:on,pulo:auto,pulo:obstaculo:pedra,pulo:off,rota:fim
+45°: 3.5 s, parada 0.0 s, chegou a 5.89 m de 6; parou a 5.89 m, água 0.00, leito à frente 5°; vel mín nadando 1.16; rota:nova,rota:fim
+67.5°: 3.4 s, parada 0.0 s, chegou a 5.88 m de 6; parou a 5.88 m, água 0.00, leito à frente 1°; vel mín nadando 1.16; rota:nova,rota:fim
+90°: 3.8 s, parada 0.0 s, chegou a 5.88 m de 6; parou a 5.88 m, água 0.13, leito à frente 5°; vel mín nadando 1.06; rota:nova,rota:fim
+112.5°: 3.8 s, parada 0.0 s, chegou a 5.90 m de 6; parou a 5.90 m, água 0.24, leito à frente 5°; vel mín nadando 1.16; rota:nova,rota:fim
+135°: 4.2 s, parada 0.0 s, chegou a 5.90 m de 6; parou a 5.90 m, água 0.32, leito à frente 0°; vel mín nadando 1.16; rota:nova,rota:fim
+157.5°: 4.3 s, parada 0.0 s, chegou a 5.89 m de 6; parou a 5.89 m, água 0.32, leito à frente 0°; vel mín nadando 1.16; rota:nova,rota:fim
+180°: 4.4 s, parada 0.0 s, chegou a 5.88 m de 6; parou a 5.88 m, água 0.32, leito à frente 0°; vel mín nadando 1.16; rota:nova,rota:fim
+202.5°: 4.4 s, parada 0.0 s, chegou a 5.89 m de 6; parou a 5.89 m, água 0.32, leito à frente 0°; vel mín nadando 1.16; rota:nova,rota:fim
+225°: 4.1 s, parada 0.0 s, chegou a 5.89 m de 6; parou a 5.89 m, água 0.31, leito à frente 1°; vel mín nadando 1.16; rota:nova,rota:fim
+247.5°: 3.8 s, parada 0.0 s, chegou a 5.89 m de 6; parou a 5.89 m, água 0.16, leito à frente 6°; vel mín nadando 1.16; rota:nova,rota:fim
+270°: 3.7 s, parada 0.0 s, chegou a 5.90 m de 6; parou a 5.90 m, água 0.00, leito à frente 8°; vel mín nadando 0.99; rota:nova,rota:fim
+292.5°: 3.7 s, parada 0.0 s, chegou a 5.90 m de 6; parou a 5.90 m, água 0.00, leito à frente 2°; vel mín nadando 1.16; rota:nova,rota:fim
+315°: 3.7 s, parada 0.0 s, chegou a 5.91 m de 6; parou a 5.91 m, água 0.00, leito à frente 1°; vel mín nadando 1.16; rota:nova,rota:fim
+337.5°: 4.4 s, parada 0.0 s, chegou a 5.90 m de 6; parou a 5.90 m, água 0.14, leito à frente 21°; vel mín nadando 1.16; rota:nova,rota:fim
+ESPERADO 0 paradas em água funda; OBTIDO 0 rumos travados, 0 com ela nadando
+exit 0

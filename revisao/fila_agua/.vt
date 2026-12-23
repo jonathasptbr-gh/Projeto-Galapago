@@ -1,0 +1,5 @@
+pantano|web|pnpm exec vitest run --maxWorkers=1 --testTimeout=120000 tests/caca/r2_agua_desenho_pantano.test.ts
+lamina|web|pnpm exec vitest run --maxWorkers=1 --testTimeout=120000 tests/caca/r3_enchente_lamina.test.ts
+cratera|web|pnpm exec vitest run --maxWorkers=1 --testTimeout=120000 tests/caca/r2agua_cratera.test.ts
+riacho|web|pnpm exec vitest run --maxWorkers=1 --testTimeout=120000 tests/caca/r3_enchente_riacho.test.ts
+max|web|pnpm exec vitest run --maxWorkers=1 --testTimeout=120000 tests/caca/r4_agua_funda_max.test.ts

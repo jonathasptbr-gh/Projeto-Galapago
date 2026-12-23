@@ -1,0 +1,20 @@
+chave: testeContornoLinha
+seca: molhado 0
+ok: rota de 448 px
+ok: sprint
+água 0.14 m, correndo true, pés 0.00 m em relação à lâmina, molhado 0
+água 0.10 m, correndo true, pés 0.00 m em relação à lâmina, molhado 0
+água 0.10 m, correndo true, pés 0.00 m em relação à lâmina, molhado 0
+água 0.10 m, correndo true, pés 0.00 m em relação à lâmina, molhado 0
+água 0.26 m, correndo true, pés 0.00 m em relação à lâmina, molhado 0
+água 0.26 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+água 0.32 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+água 0.32 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+água 0.32 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+água 0.32 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+água 0.32 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+água 0.32 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+água 0.32 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+água 0.32 m, correndo true, pés 0.00 m em relação à lâmina, molhado 1
+[]
+saida=0

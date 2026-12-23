@@ -1,0 +1,13 @@
+dedo  0.5 {"ida":{"x":173.9062042236328,"z":-80.38455963134766,"por":"instinto","s":0},"alvo":1,"p":[168.75877595561576,-79.34860298051711],"rota":true,"comeu":{},"av":"FOME: VAI COMER","novas":1}
+dedo  1 {"ida":null,"alvo":1,"p":[168.8559572371157,-79.55340622874395],"rota":false,"comeu":{},"av":"FOME: VAI COMER","novas":0}
+dedo  1.5 {"ida":null,"alvo":1,"p":[168.93098957692067,-79.71475739428249],"rota":false,"comeu":{},"av":"FOME: VAI COMER","novas":0}
+dedo  2 {"ida":null,"alvo":1,"p":[168.9631959326191,-79.78401463780177],"rota":false,"comeu":{},"av":"","novas":0}
+dedo  2.5 {"ida":null,"alvo":1,"p":[168.9641174739487,-79.78599634019847],"rota":false,"comeu":{},"av":"","novas":0}
+dedo  3 {"ida":null,"alvo":1,"p":[168.9641174739487,-79.78599634019847],"rota":false,"comeu":{},"av":"","novas":0}
+== DEDO NA TELA: comeu em null s; rotas novas 5; andou 11.9 m
+solto 0.5 {"ida":{"x":173.9062042236328,"z":-80.38455963134766,"por":"instinto","s":0.132},"alvo":1,"p":[168.85981822579288,-79.35329954869128],"rota":true,"comeu":{},"av":"FOME: VAI COMER","novas":1}
+solto 1 {"ida":{"x":173.9062042236328,"z":-80.38455963134766,"por":"instinto","s":0.6600000000000004},"alvo":1,"p":[170.04833048674257,-79.49776244482325],"rota":true,"comeu":{},"av":"FOME: VAI COMER","novas":0}
+solto 1.5 {"ida":{"x":173.9062042236328,"z":-80.38455963134766,"por":"instinto","s":1.1880000000000002},"alvo":1,"p":[171.23638303017873,-79.97039973431077],"rota":true,"comeu":{},"av":"","novas":0}
+solto 2 {"ida":{"x":173.9062042236328,"z":-80.38455963134766,"por":"instinto","s":1.7159999999999989},"alvo":1,"p":[172.45838113979832,-80.04194183636696],"rota":true,"comeu":{},"av":"","novas":0}
+solto 2.5 {"ida":null,"alvo":1,"p":[173.0154332310797,-80.0800105069317],"rota":false,"comeu":{},"av":"","novas":0}
+== SOLTOU: comeu em 3 s; rotas novas 2; andou 4.4 m

@@ -1,0 +1,6 @@
+42 testeNadaLago 60 Hz                    {"rot":"LOBO NADANDO NA ÁGUA PARADA","ondas":22,"naTela":19,"andou":8.03,"s":4.58,"vMedia":1.82,"prof":0.32}
+42 testeNadaLago 60 Hz com jitter ±1 ms   {"rot":"LOBO NADANDO NA ÁGUA PARADA","ondas":25,"naTela":20,"andou":8.03,"s":4.6,"vMedia":4.05,"prof":0.28}
+42 testeNadaLago 90 Hz                    {"rot":"LOBO NADANDO NA ÁGUA PARADA","ondas":25,"naTela":19,"andou":8,"s":4.57,"vMedia":6.46,"prof":0.32}
+42 testeNadaLago 120 Hz                   {"rot":"LOBO NADANDO NA ÁGUA PARADA","ondas":22,"naTela":19,"andou":8.01,"s":4.57,"vMedia":1.83,"prof":0.32}
+ok
+exit 0

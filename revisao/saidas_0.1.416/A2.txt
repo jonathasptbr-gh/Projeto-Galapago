@@ -1,0 +1,56 @@
+
+ RUN  v3.2.4 /tmp/claude-0/s/314014564716/scratchpad/topo/web
+
+stdout | tests/revisao_encontro_corpo_corpo.test.ts > T2 carga do tiro x desmaio
+60 s apagada: carregando [33mtrue[39m eventos []
+1 s depois de acordar: eventos [ [32m'tiro:disparo'[39m ] tiros no ar [33m1[39m
+
+stdout | tests/revisao_encontro_corpo_corpo.test.ts > T2b carga com inimigo marcado x apagar (vale na base)
+T2b ao acordar: [ [32m'tiro:disparo'[39m ]
+
+ ❯ tests/revisao_encontro_corpo_corpo.test.ts (3 tests | 2 failed | 1 skipped) 47ms
+   ↓ T1 dedo parado no fim do traço x ida sozinha (fome)
+   × T2 carga do tiro x desmaio 34ms
+     → expected 1 to be +0 // Object.is equality
+   × T2b carga com inimigo marcado x apagar (vale na base) 12ms
+     → expected [ 'tiro:disparo' ] to not include 'tiro:disparo'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/revisao_encontro_corpo_corpo.test.ts > T2 carga do tiro x desmaio
+AssertionError: expected 1 to be +0 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 1[39m
+
+ ❯ tests/revisao_encontro_corpo_corpo.test.ts:42:28
+     40|   c.bloqueio.quieta = false; for (let t = 0; t < 1; t += DT) c.passo(D…
+     41|   console.log('1 s depois de acordar: eventos', c.drenarEventos(), 'ti…
+     42|   expect(c.efeitos.length).toBe(0); // acordar não atira sozinha
+       |                            ^
+     43| });
+     44| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/revisao_encontro_corpo_corpo.test.ts > T2b carga com inimigo marcado x apagar (vale na base)
+AssertionError: expected [ 'tiro:disparo' ] to not include 'tiro:disparo'
+ ❯ tests/revisao_encontro_corpo_corpo.test.ts:52:81
+     50|   c.bloqueio.quieta = true; c.cancelarRota(); for (let t = 0; t < 60; …
+     51|   c.drenarEventos(); c.bloqueio.quieta = false; for (let t = 0; t < 0.…
+     52|   const e = c.drenarEventos(); console.log('T2b ao acordar:', e); expe…
+       |                                                                                 ^
+     53| });
+     54| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 skipped (3)
+   Start at  00:43:52
+   Duration  625ms (transform 325ms, setup 17ms, collect 368ms, tests 47ms, environment 0ms, prepare 63ms)
+

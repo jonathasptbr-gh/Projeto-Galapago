@@ -1,0 +1,1 @@
+S=$1; for k in 1 2; do for v in base atual atual base; do cd $S/$v/web; echo $v; timeout 200 pnpm exec vitest run --maxWorkers=1 --testTimeout=200000 tests/revisao_custo_preparo.test.ts 2>&1 | grep "PREPARO\|rror"; done; done
