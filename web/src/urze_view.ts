@@ -15,6 +15,7 @@ const AGULHAS = 17, ESPIGA = 0.5, SINOS = 8;
 
 const DECL = `uniform vec3 uUrzeAno;
 varying vec3 vUrze;
+varying float vUrzeTom;
 ${glslHash('hashUrze')}`;
 
 /**
@@ -43,11 +44,14 @@ export const RECORTE_URZE = `#include <color_fragment>
         uzVerde = mix(uzVerde, vec3(1.9, 0.85, 0.5) * dot(uzVerde, vec3(0.4)), 0.65 * uUrzeAno.z);
         vec3 uzLenho = mix(vec3(0.13, 0.065, 0.035), vec3(0.12, 0.10, 0.04), uzV);
         // A flor: clara na boca, botão pálido na ponta e uma ou outra já seca.
-        vec3 uzFlor = diffuseColor.rgb * mix(0.75, 1.25, uzSorte) * mix(0.8, 1.2, uzA);
-        uzFlor = mix(uzFlor, vec3(0.56, 0.38, 0.66), smoothstep(0.65, 1.0, uzT) * 0.6);
-        vec3 uzParda = vec3(0.20, 0.135, 0.085) * mix(0.7, 1.25, uzSorte);
-        uzFlor = mix(uzFlor, uzParda, max(step(0.9, uzSorte), uUrzeAno.y));
-        diffuseColor.rgb = uzSino > 0.5 ? uzFlor : (uzFolha > 0.5 ? uzVerde : uzLenho);
+        // Longe, o sorteio de cada sininho vira a média: um por pixel chuviscaria.
+        float uzTom = mix(uzSorte, 0.5, uzLonge);
+        vec3 uzFlor = diffuseColor.rgb * mix(0.75, 1.25, uzTom) * mix(0.8, 1.2, uzA);
+        uzFlor = mix(uzFlor, vec3(0.56, 0.38, 0.66) * vUrzeTom, smoothstep(0.65, 1.0, uzT) * 0.6);
+        vec3 uzParda = vec3(0.20, 0.135, 0.085) * mix(0.7, 1.25, uzTom) * vUrzeTom;
+        uzFlor = mix(uzFlor, uzParda, max(mix(step(0.9, uzSorte), 0.1, uzLonge), uUrzeAno.y));
+        // O tom da touceira (e o escuro do fogo) já está na cor da flor; aqui entra no resto.
+        diffuseColor.rgb = uzSino > 0.5 ? uzFlor : (uzFolha > 0.5 ? uzVerde : uzLenho) * vUrzeTom;
       }`;
 
 export function atualizarUrze(fracaoDoAno: number): void {
@@ -61,8 +65,13 @@ export function materialDaUrze(wind: Parameters<typeof makePlantaMaterial>[0], p
   // Depois da folhagem: o recorte e a cor entram antes da chuva e da neve.
   encadearRemendo(mat, 'urze', (shader) => remendar(shader, {
     uniforms: { uUrzeAno },
-    verticeDecl: 'attribute vec3 aUrze;\nvarying vec3 vUrze;\n',
-    vertice: [['#include <begin_vertex>', 'vUrze = aUrze;\n#include <begin_vertex>']],
+    verticeDecl: 'attribute vec3 aUrze;\nvarying vec3 vUrze;\nvarying float vUrzeTom;\n',
+    vertice: [['#include <begin_vertex>', `vUrze = aUrze;
+      vUrzeTom = 1.0;
+      #ifdef USE_INSTANCING_COLOR
+        vUrzeTom = instanceColor.g;
+      #endif
+      #include <begin_vertex>`]],
     fragmentoDecl: DECL,
     fragmento: [
       ['#include <color_fragment>', RECORTE_URZE],

@@ -100,7 +100,8 @@ describe('LC2: a cobertura', () => {
     expect(fora).toBeGreaterThan(1000);
   });
 
-  it.each(SEMENTES)('semente %i: a ilha pequena de serra no meio da mata ou do campo segue o vizinho: pouco exposta, com grama, e com árvore só onde a mata chega', (s) => {
+  const ilhasNaMata: number[] = [];
+  it.each(SEMENTES)('semente %i: a ilha pequena de serra segue o vizinho: pouco exposta, com grama, e no campo com pouca árvore', (s) => {
     const R = 300, n = 2 * R, r = gerarRegiao(-R, -R, n, n, s), visto = new Uint8Array(n * n), c = serraVazia(), chao = chaoDe(s), grama: number[] = [], exposto: number[] = [], naMata: number[] = [], noCampo: number[] = [];
     for (let q0 = 0; q0 < n * n; q0++) {
       if (visto[q0] || r.celulas[Math.floor(q0 / n)][q0 % n] !== '^') continue;
@@ -137,9 +138,15 @@ describe('LC2: a cobertura', () => {
     expect(media(grama)).toBeGreaterThan(0.8);
     expect(grama.filter((g) => g < 0.1).length / grama.length).toBeLessThan(0.12);
     expect(media(exposto)).toBeLessThan(0.3);
+    ilhasNaMata.push(...naMata);
     // 0,22 na mata e 0,035 no campo.
-    if (naMata.length > 20) expect(media(naMata)).toBeGreaterThan(0.12);
-    if (noCampo.length > 20) expect(media(noCampo)).toBeLessThan(0.09);
+    expect(noCampo.length).toBeGreaterThan(20);
+    expect(media(noCampo)).toBeLessThan(0.09);
+  });
+
+  it('no meio da mata, a ilha tem árvore como ela (as sementes acima somadas)', () => {
+    expect(ilhasNaMata.length).toBeGreaterThan(40);
+    expect(ilhasNaMata.reduce((a, b) => a + b, 0) / ilhasNaMata.length).toBeGreaterThan(0.12);
   });
 
   it('as árvores da serra pendem para sotavento, todas para o mesmo lado', () => {

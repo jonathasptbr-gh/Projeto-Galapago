@@ -254,7 +254,7 @@ const BOSQUETE = 0.2;
 /** A mesma chance no campo e na mata (`DENSIDADE_ARVORE`), para a ilha pequena de serra continuar o vizinho. */
 const NO_VIZINHO: readonly [number, number] = [0.035, 0.22];
 
-/** A chance de árvore da serra: nas dobras, e mais rala morro acima; nunca menor que a do bioma. */
+/** A chance de árvore da serra: nas dobras, e mais rala morro acima. Na serra larga nunca é menor que a do bioma; na ilha pequena é a do vizinho. */
 export function arvoreNaSerra(doBioma: number, x: number, z: number, semente: number): number {
   const serra = serraEm(x, z, semente);
   if (serra <= 0.3) return doBioma;
