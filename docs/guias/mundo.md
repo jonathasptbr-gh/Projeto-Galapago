@@ -90,7 +90,7 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
 - **Rocha da parede** (`rochaDaMontanha`, em `rocha_montanha_view.ts`), a mesma no chão e na rocha grande, sem costura: projetada de lado, em estratos ou, no granito, em placas claras. Com a altura, clareiam e esfriam. A soma dos pesos do vértice diz quanto é montanha (`SOMA_NA_MONTANHA`).
-  - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras). Com PAREDÕES NOVOS, trechos do pé da parede são patamares subíveis (`subidaEmEscada`).
+  - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras). Com PAREDÕES NOVOS, trechos do pé da parede são patamares (`subidaEmEscada`), em geral altos demais para o pulo.
 - **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: pé e borda do gigante, cume, rampa, água e margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`): cada gigante, um pináculo, um arco, uma laje e uma saliência; na outra volta, outros. Sem o plano do Worker, esperam.
 
 **Armadilhas:**
