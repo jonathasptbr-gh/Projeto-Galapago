@@ -2923,8 +2923,7 @@ document.getElementById('testeSolTroca')?.addEventListener('click', (ev) => {
   atualizarHudTempo();
   const local = { x: corpo.pos.x / PX, z: corpo.pos.y / PX };
   const plano = planoSolNaTroca(tempo.estado().azimuteSol, local.x, local.z);
-  corpo.cancelarRota();
-  corpo.pos = { x: plano.de.x * PX, y: plano.de.z * PX };
+  corpo.porEm({ x: plano.de.x * PX, y: plano.de.z * PX });
   moverPara([{ x: plano.para.x * PX, y: plano.para.z * PX }]);
   b.textContent = `SOL BAIXO NA TROCA DE FAIXA: ${formatarHora(hora)}, ANDANDO PARA ${plano.lado.toUpperCase()}`;
 });
@@ -5437,10 +5436,9 @@ async function boot(): Promise<void> {
       procuraLugar.alem(correrArvore, 'CORRER CONTRA ÁRVORE', naTerraAlem);
       return;
     }
-    corpo.cancelarRota();
+    corpo.porEm(r.de);
     corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, m, alvos);
     corpo._esbarradas.clear();
-    corpo.pos = { ...r.de };
     corpo.energia = Math.max(corpo.energia, 0.9);
     const pontos: Vec2[] = [];
     for (let i = 1; i <= 30; i++) pontos.push({ x: r.de.x + ((r.ate.x - r.de.x) * i) / 30, y: r.de.y + ((r.ate.y - r.de.y) * i) / 30 });

@@ -1974,6 +1974,12 @@ export class Corpo {
     return rumoNaTravessia(t, k, (s) => this._pontoEmRota(s), this.rotaT, this.totalRota, lateral, px);
   }
 
+  /** O dedo ainda na tela parou logo depois da margem `k`, para dentro do rio? */
+  _esperaNaMargem(t: Colisor, k: number): boolean {
+    const q = aoLongo(this.rota[this.rota.length - 1], t);
+    return this.dedoNoTraco && (k <= 0 ? q > 0 : q < distance(t.a, t.b));
+  }
+
   /** Perto da margem de uma travessia que o traço segue: daqui em diante ela é guiada pelas pedras. */
   _entrarTravessia(mundo: Mundo): boolean {
     const px = mundo.celulaPx, lista = this._mundoReal ? colisoresDe(this._mundoReal).travessias : [];
@@ -1981,7 +1987,7 @@ export class Corpo {
     for (const t of lista) for (const k of [0, apoios(t) - 1]) {
       if (distance(this.pos, apoio(t, k)) > ENTRADA_M * px || !this._naEntrada(t, px) || !this._adere(t, px)) continue;
       const { acao } = this._rumoNaTravessia(t, k, px);
-      if (!(acao === 'pula' || (acao === 'fica' && this.dedoNoTraco)) || !mundo.caminhoLivre(this.pos, apoio(t, k), SUPERFICIE)) continue;
+      if (!(acao === 'pula' || (acao === 'fica' && this._esperaNaMargem(t, k))) || !mundo.caminhoLivre(this.pos, apoio(t, k), SUPERFICIE)) continue;
       this._naPonte = t;
       this._apoioPedra = k;
       this._ponteSaida = null;
@@ -2081,7 +2087,7 @@ export class Corpo {
     }
     if (eMargem(t, k)) {
       // O dedo mal passou da margem: ela espera ali o resto do traço, que ainda pode seguir pelas pedras.
-      if (rumo.acao === 'fica' && this.dedoNoTraco) return distance(base, apoio(t, k)) > 1 ? andar(ate(apoio(t, k))) : base;
+      if (rumo.acao === 'fica' && this._esperaNaMargem(t, k)) return distance(base, apoio(t, k)) > 1 ? andar(ate(apoio(t, k))) : base;
       this._naPonte = null;
       return base;
     }

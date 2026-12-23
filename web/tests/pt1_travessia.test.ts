@@ -239,6 +239,19 @@ describe('PT1: a travessia de pedras', () => {
     expect(falhas).toEqual([]);
   }, 60_000);
 
+  it.each(SEMENTES)('semente %i: com o dedo parado no fim do traço, em terra, ela atravessa e chega a ele', (s) => {
+    for (const fase of FASES) for (const volta of [false, true]) for (const vel of [2, Infinity]) {
+      const k = cena(s, 0, fase.porte), pts = traco(k, volta, 4), c = criatura(fase, pts[0]), passo = distance(pts[0], pts[1]) / PX, fim = pts[pts.length - 1];
+      for (let t = 0; t < 25 && distance(c.pos, fim) > PX * 0.9; t += DT) {
+        const n = Math.min(pts.length, 3 + Math.floor((vel * (t + DT)) / passo));
+        c.tracar(pts.slice(0, n), k.m, t === 0, []);
+        c.passo(DT, k.m, []);
+      }
+      expect(distance(c.pos, fim), `${fase.nome} ${volta} ${vel}`).toBeLessThan(PX);
+      expect(c.drenarEventos().filter((v) => v === 'pulo:auto')).toEqual(['pulo:auto']);
+    }
+  }, 30_000);
+
   it('à espera na margem, solto o dedo ela vai até o fim do traço; desfeito o caminho, volta a passear; nada disso gasta o pulo', () => {
     const k = cena(42, 0), pts = traco(k, false, 1.5, 0, 0.28), fim = pts[pts.length - 1], margem = k.em(...k.t.margens[0]);
     const esperando = (): Corpo => {
