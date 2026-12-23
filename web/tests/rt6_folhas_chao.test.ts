@@ -2,15 +2,15 @@
  * R32: as folhas no chão. A regra em várias sementes e lugares: de que árvore
  * caem, quando, onde não caem, e que a grama do lote continua a mesma.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import superficieJson from '../../dados/superficie.json';
-import { atualizarFolhasDoChao } from '../src/folhas_chao_view';
+import { atualizarFolhasDoChao, moverFolhasDoChao } from '../src/folhas_chao_view';
 import { criarSistemaGrama } from '../src/grama_view';
 import { compilar } from './apoio/shader';
 import { FOLHAGENS, folhagemDaArvore } from '../src/sim/folhas_especie';
-import { FORMAS_DE_FOLHA, PUNHADOS, atlasDasFolhas } from '../src/sim/folha_cartao';
-import { ALCANCE_FOLHAS, FOLHAS_CHAO, coresDasFolhas, folhasDoChunk, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
+import { FORMAS_DE_FOLHA, GRUPINHOS, MEIA_NA_CELULA, PUNHADOS, atlasDasFolhas } from '../src/sim/folha_cartao';
+import { ALCANCE_FOLHAS, FOLHAS_CHAO, alcanceDaFolha, coresDasFolhas, folhasDoChunk, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
 import { COPA_NO_AR } from '../src/sim/mapa/estatico_janela';
 import { desfolhaGradual } from '../src/sim/folhagem';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -39,7 +39,7 @@ describe('R32: as árvores que cobrem um chunk', () => {
       const perto = arvoresNaArea(gerarRegiao(x0, z0, 32, 32, s), s, DENSIDADE_ARVORES_JOGO, { x0, z0, largura: 32, altura: 32 }, ALCANCE_FOLHAS);
       const dentro = (a: ArvoreMapa): boolean => a.x >= x0 && a.x < x0 + 32 && a.z >= z0 && a.z < z0 + 32;
       expect(perto.filter(dentro)).toEqual(veg.arvores.filter(dentro));
-      for (const a of perto) expect(a.raio * COPA_NO_AR * (a.largura ?? 1) * 1.75, 'alcance').toBeLessThan(ALCANCE_FOLHAS);
+      for (const a of perto) expect(alcanceDaFolha(a.raio * COPA_NO_AR * (a.largura ?? 1)), 'alcance').toBeLessThan(ALCANCE_FOLHAS);
     }
   });
 });
@@ -50,10 +50,49 @@ describe('R32: o lote de folhas', () => {
     const longe = Array.from(l.dados).flatMap((_, i) => (i % 3 ? [] : [Math.hypot(l.matrizes[(i / 3) * 16 + 12] - 8.5, l.matrizes[(i / 3) * 16 + 14] - 8.5)]));
     const r = 0.8 * COPA_NO_AR;
     const porArea = (a: number, b: number): number => longe.filter((d) => d >= a && d < b).length / (Math.PI * (b * b - a * a));
-    expect(porArea(0, r * 0.8)).toBeGreaterThan(3);
-    expect(porArea(r * 1.35, r * 1.75)).toBeLessThan(porArea(0, r * 0.8) * 0.4);
-    expect(Math.max(...longe)).toBeLessThan(r * 1.75);
-    for (let i = 0; i < l.dados.length; i += 3) expect(FOLHAGENS[l.dados[i]].especie).toBe('betula');
+    // Rareia aos poucos, sem beira: ainda há folha solta bem além da copa.
+    const [a, b, c] = [porArea(0, r * 0.8), porArea(r * 1.2, r * 1.7), porArea(r * 1.9, r * 2.5)];
+    expect(a).toBeGreaterThan(15);
+    expect(b).toBeLessThan(a * 0.7);
+    expect(c).toBeLessThan(b * 0.6);
+    expect(c).toBeGreaterThan(0);
+    expect(Math.max(...longe)).toBeLessThan(alcanceDaFolha(r));
+    for (let i = 0; i < l.dados.length; i += 3) expect(FOLHAGENS[Math.floor(l.dados[i] / PUNHADOS)].especie).toBe('betula');
+  });
+
+  it('são folhas soltas e grupinhos, de tamanhos variados, em manchas e amontoadas no tronco e na moita', () => {
+    let provou = 0;
+    for (const semente of [42, 7, 1234, 99]) {
+      const moita = { x: 11.2, z: 8.5 }, com = folhasDoChunk(0, 0, semente, null, [arvore({ raio: 2 })], [], undefined, [moita])!, sem = folhasDoChunk(0, 0, semente, null, [arvore({ raio: 2 })])!;
+      const pecas = Array.from({ length: com.dados.length / 3 }, (_, i) => {
+        const g = GRUPINHOS[com.dados[i * 3] % PUNHADOS], lado = Math.hypot(...com.matrizes.subarray(i * 16, i * 16 + 3));
+        return { g, folha: lado * 2 * MEIA_NA_CELULA[g] };
+      });
+      expect(Math.max(...pecas.map((p) => p.g))).toBeLessThanOrEqual(4);
+      expect(pecas.filter((p) => p.g === 1).length / pecas.length).toBeGreaterThan(0.3);
+      const medidas = pecas.map((p) => p.folha).sort((a, b) => a - b);
+      expect(medidas[0]).toBeGreaterThan(0.12);
+      expect(medidas[medidas.length - 1]).toBeLessThan(0.31);
+      expect(medidas[Math.floor(medidas.length * 0.9)]).toBeGreaterThan(medidas[Math.floor(medidas.length * 0.1)] * 1.4);
+      const em = (l: typeof com, x: number, z: number, de: number, ate: number): number => {
+        let n = 0;
+        for (let i = 0; i < l.dados.length / 3; i++) { const d = Math.hypot(l.matrizes[i * 16 + 12] - x, l.matrizes[i * 16 + 14] - z); if (d >= de && d < ate) n++; }
+        return n / (Math.PI * (ate * ate - de * de));
+      };
+      const perto = 0.2 * COPA_NO_AR;
+      expect(em(com, 8.5, 8.5, perto, perto + 0.35)).toBeGreaterThan(em(com, 8.5, 8.5, perto + 0.7, perto + 1.4) * 1.15);
+      expect(em(com, moita.x, moita.z, 0.2, 0.7)).toBeGreaterThan(em(sem, moita.x, moita.z, 0.2, 0.7) * 1.15);
+      // Manchas: sob a mesma copa, a meia unidade cheia tem bem mais que a rala.
+      const vagas = new Map<number, number>();
+      for (let i = 0; i < sem.dados.length / 3; i++) {
+        const x = sem.matrizes[i * 16 + 12], z = sem.matrizes[i * 16 + 14];
+        if (Math.hypot(x - 8.5, z - 8.5) < 3) { const k = Math.floor(x) * 100 + Math.floor(z); vagas.set(k, (vagas.get(k) ?? 0) + 1); }
+      }
+      const cheias = [...vagas.values()].filter((v) => v > 3).sort((a, b) => a - b);
+      expect(cheias[cheias.length - 1]).toBeGreaterThan(cheias[0] * 1.5);
+      provou++;
+    }
+    expect(provou).toBe(4);
   });
 
   it('da perene não cai, e da semiperene cai menos', () => {
@@ -107,7 +146,7 @@ describe('R32: o lote de folhas', () => {
       if (!l) continue;
       for (let t = 0; t + 1 < l.cortes.length; t++) for (let i = l.cortes[t]; i < l.cortes[t + 1]; i++) {
         total++;
-        const [e, quando, sobre] = l.dados.subarray(i * 3, i * 3 + 3), [px, py, pz] = l.matrizes.subarray(i * 16 + 12, i * 16 + 15);
+        const [desenho, quando, sobre] = l.dados.subarray(i * 3, i * 3 + 3), e = Math.floor(desenho / PUNHADOS), [px, py, pz] = l.matrizes.subarray(i * 16 + 12, i * 16 + 15);
         if (i > l.cortes[t]) expect(quando).toBeGreaterThanOrEqual(l.dados[i * 3 - 2]);
         const [de, ate] = FOLHAGENS[e].janela ?? [0.52, 0.74];
         expect(quando).toBeGreaterThanOrEqual(Math.fround(de));
@@ -177,16 +216,19 @@ describe('R32: o calendário', () => {
 });
 
 describe('R32: a vista', () => {
+  const feitas: { dispose(): void }[] = [];
+  afterEach(() => { for (const m of feitas.splice(0)) m.dispose(); });
   const montar = () => {
     const sis = criarSistemaGrama({}, superficieJson);
     const lote = { ...gramaDosChunks([[0, 0]], 42)[0].lote, folhas: folhasDoChunk(0, 0, 42, null, [arvore({})])! };
     const nova = () => {
       const m = sis.malhas(lote, [0, 0]);
+      feitas.push(m);
       const folhas: THREE.InstancedMesh[] = [];
       m.grupo.traverse((o) => { if (o.name.startsWith('folhas-chao:')) folhas.push(o as THREE.InstancedMesh); });
       return { m, folhas, n: () => folhas.reduce((t, f) => t + (f.visible ? f.count : 0), 0) };
     };
-    return { lote, nova };
+    return { lote, nova, sis };
   };
   const total = (l: { folhas: { dados: Float32Array } }): number => l.folhas.dados.length / 3;
 
@@ -220,6 +262,18 @@ describe('R32: a vista', () => {
     } finally { FOLHAS_CHAO.ligado = true; }
   });
 
+  it('compilar o programa no boot não cala as folhas do chunk (0, 0)', () => {
+    const { nova, sis } = montar();
+    atualizarFolhasDoChao(0.8);
+    const { m, folhas } = nova();
+    sis.folhasDeAquecer().soltar();
+    const versoes = (): number => folhas.reduce((n, f) => n + f.instanceMatrix.version, 0), antes = versoes();
+    const vento = null, mundo = { altura: () => 0, agua: () => false };
+    for (let x = 6; x < 11; x += 0.09) moverFolhasDoChao(1 / 60, { x, z: 8.2, noChao: true, solta: 1, vento }, mundo);
+    expect(versoes()).toBeGreaterThan(antes);
+    m.dispose();
+  });
+
   it('descartar o chunk solta cada malha, e a data não mexe mais nela', () => {
     const { nova } = montar();
     atualizarFolhasDoChao(0.8);
@@ -233,10 +287,11 @@ describe('R32: a vista', () => {
     expect(folhas.map((f) => f.count)).toEqual(antes);
   });
 
-  it('o programa leva o recorte, a cor da espécie, o vento, a passagem e a luz do chão', () => {
+  it('o programa leva o recorte, a cor da espécie, o vento e a luz do chão, sem a mola da grama', () => {
     const { nova } = montar();
     const s = compilar(nova().folhas[0].material as THREE.Material);
-    for (const t of ['uFolhaSeca[flQual * 2]', 'passagemEm(flMundo.xz)', 'ventoPorte(flMundo.xz', 'sobraDaQueima(flMundo.xz)', 'texture2D(tSplat, flUv)']) expect(s.vertexShader).toContain(t);
+    for (const t of ['uFolhaSeca[flQual * 2]', 'ventoPorte(flMundo.xz', 'sobraDaQueima(flMundo.xz)', 'texture2D(tSplat, flUv)']) expect(s.vertexShader).toContain(t);
+    expect(s.vertexShader).not.toContain('passagemEm');
     for (const t of ['texture2D(tFolhas, vFolhaUv', 'discard', 'viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)']) expect(s.fragmentShader).toContain(t);
     expect(s.fragmentShader).not.toContain('#include <normal_fragment_begin>');
     expect(s.fragmentShader).not.toContain('#include <shadowmap_pars_fragment>');
@@ -263,8 +318,8 @@ describe('R32: o desenho', () => {
       }
       return n / (lado * a.largura);
     });
-    // A fina cobre menos que a oval, e nenhuma vira um tapete sem vão.
+    // A fina cobre menos que a oval, e nenhuma enche a célula.
     expect(cobre[2]).toBeLessThan(cobre[0]);
-    for (const c of cobre) { expect(c).toBeGreaterThan(0.12); expect(c).toBeLessThan(0.75); }
+    for (const c of cobre) { expect(c).toBeGreaterThan(0.09); expect(c).toBeLessThan(0.5); }
   });
 });

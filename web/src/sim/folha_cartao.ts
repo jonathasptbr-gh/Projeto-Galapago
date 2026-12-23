@@ -1,6 +1,6 @@
 /**
  * O DESENHO DAS FOLHAS NO CHÃO (R32), pintado em código: um atlas com uma linha
- * por forma de folha e quatro punhados por linha. A cor é da espécie, e aqui
+ * por forma de folha e, nela, a folha sozinha em três poses e grupinhos de duas a quatro. A cor é da espécie, e aqui
  * só há o que não muda com ela. Puro: a mesma semente dá os mesmos bytes.
  */
 import { hash2 } from './mapa/ruido';
@@ -9,16 +9,16 @@ import { clamp01 } from './rng';
 /** As formas de folha, na ordem das linhas do atlas (`forma` em `flora_especies.json › folhagens`). */
 export const FORMAS_DE_FOLHA = ['oval', 'lobada', 'fina'] as const;
 export type FormaDeFolha = (typeof FORMAS_DE_FOLHA)[number];
-/** Punhados diferentes por forma. */
-export const PUNHADOS = 4;
+/** Folhas em cada desenho da linha: a maioria é uma folha só. */
+export const GRUPINHOS = [1, 1, 1, 2, 2, 3, 3, 4] as const;
+/** Desenhos por forma. */
+export const PUNHADOS = GRUPINHOS.length;
+/** Meio comprimento da folha, em lados da célula, por quantas há nela: o tamanho da folha no mundo é o mesmo. */
+export const MEIA_NA_CELULA = [0, 0.37, 0.27, 0.225, 0.2] as const;
 /** Lado (px) da célula. */
-const CELULA = 96;
-/** Folhas por punhado. */
-const FOLHAS = 24;
+const CELULA = 64;
 /** Largura (em meios comprimentos) e força da sombra que a folha de cima faz na de baixo. */
 const SOMBRA = { largura: 0.3, forca: 0.6 } as const;
-/** Meio comprimento da folha, em lados do cartão. */
-const MEIA: readonly [number, number] = [0.085, 0.135];
 /** Bordo livre da célula: nenhuma folha toca o vizinho do atlas. */
 const BORDO = 0.02;
 const S_PUNHADO = 74017;
@@ -38,11 +38,11 @@ export function atlasDasFolhas(): { dados: Uint8Array; largura: number; altura: 
   // Fora da folha a cor é a de uma folha média: a redução da textura não escurece o contorno.
   for (let i = 0; i < dados.length; i += 4) { dados[i] = 150; dados[i + 1] = 128; }
   FORMAS_DE_FOLHA.forEach((forma, linha) => {
-    for (let p = 0; p < PUNHADOS; p++) for (let n = 0; n < FOLHAS; n++) {
+    for (let p = 0; p < PUNHADOS; p++) for (let n = 0; n < GRUPINHOS[p]; n++) {
       const h = (s: number): number => hash2(linha * 97 + p, n, S_PUNHADO + s);
-      const meia = MEIA[0] + (MEIA[1] - MEIA[0]) * h(0);
-      // Do meio para fora, mais rala na borda do punhado.
-      const longe = (0.5 - BORDO - meia * 1.25) * Math.sqrt(h(1)), lado = h(2) * Math.PI * 2;
+      const quantas = GRUPINHOS[p], meia = MEIA_NA_CELULA[quantas] * (0.85 + 0.15 * h(0));
+      // As do grupinho em volta do meio, tocando-se de leve.
+      const longe = quantas === 1 ? 0 : (0.5 - BORDO - meia * 1.25) * (0.75 + 0.25 * h(1)), lado = ((n + 0.5 * h(2)) / quantas) * Math.PI * 2 + p;
       const mx = 0.5 + Math.cos(lado) * longe, my = 0.5 + Math.sin(lado) * longe;
       const giro = h(3) * Math.PI * 2, c = Math.cos(giro), s = Math.sin(giro);
       const tom = 0.38 + 0.52 * h(4), mistura = h(5), dobra = (h(6) - 0.5) * 0.5;

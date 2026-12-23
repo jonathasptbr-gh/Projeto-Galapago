@@ -830,8 +830,10 @@ export function gramaDosChunks(
     // A árvore que uma cratera levou não solta mais folha, nem no chunk vizinho (todas as crateras, não só as daqui).
     // O vizinho já montado que o selo não toca só muda quando for refeito.
     removerArvoresDasCrateras({ arvores }, (relevo as CampoEditavel | undefined)?.crateras ?? []);
+    // 1 u em volta: o monte da moita vizinha entra sem corte na divisa.
+    const moitas = [...longe, ...moitasDaMataDoRelevo(area[0] - 1, area[1] - 1, area[2] + 1, area[3] + 1, semente)].filter((p) => p.tipo === 'arbusto' && !p.naAgua && !dasCaidas?.tira(p.x, p.z, 0));
     for (const g of porChunk) {
-      const f = folhasDoChunk(g.cx, g.cz, semente, campoRelevo, arvores, crs, dasCaidas?.tira);
+      const f = folhasDoChunk(g.cx, g.cz, semente, campoRelevo, arvores, crs, dasCaidas?.tira, moitas);
       if (f) g.lote.folhas = f;
     }
   }

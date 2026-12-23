@@ -51,7 +51,7 @@ const LEVANTA = 1.2;
 export const VIDA_SOLTA = 16;
 const SOME = 0.8;
 /** Salto (u) da criatura entre dois passos que é teleporte, não passo. */
-const TELEPORTE = 2;
+export const TELEPORTE = 2;
 
 export interface PassoDaCriatura { x: number; z: number; /** No ar, na água ou parada fora do chão: não mexe em nada. */ noChao: boolean; /** As patas que tocaram o chão neste quadro. */ patas: ReadonlyArray<{ x: number; z: number }> }
 /** Altura do chão (u) e quanto dele é pedra solta (0..1). */

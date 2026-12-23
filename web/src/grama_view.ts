@@ -1369,6 +1369,8 @@ export interface SistemaGrama {
   pedrasDeAquecer(): { grupo: THREE.Group; soltar(): void };
   /** R32: um cartão degenerado das folhas no chão, para compilar no boot. */
   folhasDeAquecer: SistemaFolhas['aquecer'];
+  /** R32: a malha das folhas no ar, que a cena recebe uma vez. */
+  folhasNoAr: SistemaFolhas['noAr'];
   /** Paleta da estação e flores: os uniforms são do sistema inteiro. */
   atualizar(estacao: number, clima: EstadoClima | null): void;
   /** A textura R8 da máscara de grama (o chão a lê em `tMascaraGrama`). */
@@ -2048,6 +2050,7 @@ export function criarSistemaGrama(
     malhas,
     pedrasDeAquecer: () => pedrasDaCena().aquecer(),
     folhasDeAquecer: sistemaFolhas.aquecer,
+    folhasNoAr: sistemaFolhas.noAr,
     atualizar,
     mascara: (bytes, largura, altura) => texturaMascara(bytes, largura, altura),
     configurarEstilo,
