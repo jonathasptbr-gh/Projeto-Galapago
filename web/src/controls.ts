@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAMERA_FRENTE, FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { A_MAIS_MAX } from './sim/vista_larga';
+import { CAMERA_PROTO, CameraVista, modoCamera, olhoDaVista } from './camera_vista';
 
 const DEG = Math.PI / 180;
 /** A mola que leva o foco ao alvo: rigidez e freio. */
@@ -76,7 +77,7 @@ export function aproximacao(altura: number): number {
  * (operador, 2026-12-16: deitar gradativo, sem trecho que vire depressa).
  */
 export function pitchDaAltura(altura: number): number {
-  return (PITCH_LONGE_GRAUS + (PITCH_PERTO_GRAUS - PITCH_LONGE_GRAUS) * aproximacao(altura)) * DEG;
+  return (PITCH_LONGE_GRAUS + (modoCamera().pitchPerto - PITCH_LONGE_GRAUS) * aproximacao(altura)) * DEG;
 }
 
 /**
@@ -161,7 +162,8 @@ export function margemDaVista(aspect: number, escala = 1): number {
 }
 
 export class CameraRig {
-  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
+  readonly camera = new CameraVista(-1, 1, 1, -1, 1, 200);
+  private modoVisto = CAMERA_PROTO.modo;
   readonly focus = new THREE.Vector3();
   /**
    * O ponto do chão do foco (y = `focus.y`) no CENTRO da tela. É o foco,
@@ -240,13 +242,20 @@ export class CameraRig {
     this.camera.right = hh * this.aspect;
     this.camera.top = hh + s;
     this.camera.bottom = -hh + s;
-    this.camera.near = 1;
-    this.camera.far = 200;
+    const olho = olhoDaVista(aproximacao(this.height), ALTURA_CAMERA_MIN);
+    this.camera.olho = olho;
+    this.distance = Number.isFinite(olho) ? olho : 60;
+    this.camera.near = Math.max(0.4, this.distance - 59);
+    this.camera.far = this.distance + 140;
     this.camera.updateProjectionMatrix();
     this.updatePosition();
   }
 
   updatePosition(): void {
+    if (this.modoVisto !== CAMERA_PROTO.modo) {
+      this.modoVisto = CAMERA_PROTO.modo;
+      return this.setHeight(this.height);
+    }
     // CÂMERA NA FRENTE foi ligada ou desligada em ⚙.
     if (this.desloca !== deslocamentoDaTela(this.height)) return this.updateProjection();
     this.euler.set(this.pitch + this.ajustePitch, this.yaw, 0, 'YXZ');

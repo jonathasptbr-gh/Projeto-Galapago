@@ -72,12 +72,23 @@ const GLSL_ATMOSFERA = `
   uniform float uFoco;
   uniform float uTempo;
   uniform float uTilt;
+  uniform float uPersp;
 
   ${glslRuido('estiloRuido', 'estiloHash')}
   // Ponto do mundo visto no pixel uv à profundidade prof (câmera ortográfica).
   vec3 pontoMundo(vec2 uv, float prof) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return uCamPos + uCamDireita * (ndc.x * uMeiaTela.x) + uCamCima * (ndc.y * uMeiaTela.y) + uCamDir * prof;
+    float abre = uPersp > 0.5 ? prof / uFoco : 1.0;
+    return uCamPos + (uCamDireita * (ndc.x * uMeiaTela.x) + uCamCima * (ndc.y * uMeiaTela.y)) * abre + uCamDir * prof;
+  }
+  // Direção da vista no pixel, com 1 de avanço na profundidade.
+  vec3 raioVista(vec2 uv) {
+    if (uPersp < 0.5) return uCamDir;
+    vec2 ndc = uv * 2.0 - 1.0;
+    return uCamDir + (uCamDireita * (ndc.x * uMeiaTela.x) + uCamCima * (ndc.y * uMeiaTela.y)) / uFoco;
+  }
+  float profLinear(float d, float perto, float longe) {
+    return uPersp > 0.5 ? perto * longe / (longe - d * (longe - perto)) : perto + d * (longe - perto);
   }
 `;
 
@@ -139,15 +150,16 @@ const FRAG_MEIO = `
       saida.rgb = centro * 0.1 + anel * 0.1;
     }
     if (uFeixesAtivo > 0.5) {
-      float prof = min(uNear + texture2D(tDepth, vUv).x * (uFar - uNear), uFoco + 40.0);
+      float prof = min(profLinear(texture2D(tDepth, vUv).x, uNear, uFar), uFoco + 40.0);
       // Um pouco acima da superfície, na direção do sol: sem acne de sombra.
       vec3 p = pontoMundo(vUv, prof) + uSolDir * 0.3;
-      float trecho = min(prof - uNear, uFeixesAltura / max(0.2, -uCamDir.y));
+      vec3 rv = raioVista(vUv);
+      float trecho = min(prof - uNear, uFeixesAltura / max(0.2, -rv.y));
       float tremor = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       // D-L9: 4 passos de marcha (eram 8); o tremor por pixel cobre o vão.
       float ar = 0.0;
       for (int k = 0; k < 4; k++) {
-        ar += aceso(p - uCamDir * (trecho * (float(k) + tremor) / 4.0));
+        ar += aceso(p - rv * (trecho * (float(k) + tremor) / 4.0));
       }
       saida.a = ar / 4.0;
     }
@@ -277,6 +289,7 @@ export class Pipeline {
       uNevoaVar: { value: 0.5 },
       uNevoaEscala: { value: 0.07 },
       uTilt: { value: 0 },
+      uPersp: { value: 0 },
       uTiltIni: { value: 3 },
       uTiltFim: { value: 9 },
       uTiltRaio: { value: 3 },
@@ -338,7 +351,7 @@ export class Pipeline {
           return texture2D(tDepth, uv).x;
         }
         float lin(float d) {
-          return uNear + d * (uFar - uNear);
+          return profLinear(d, uNear, uFar);
         }
         vec3 lin2srgb(vec3 c) {
           return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
@@ -401,7 +414,7 @@ ${GLSL_NITIDEZ}
           if (uNevoaForca > 0.0 && dCru < 0.9999) {
             vec3 pm = pontoMundo(vUv, prof);
             // O seno da partida é o piso: a câmera deitada da pinça não engrossa a névoa.
-            float dentro = max(0.0, uNevoaTopo - pm.y) / max(uNevoaPiso, -uCamDir.y);
+            float dentro = max(0.0, uNevoaTopo - pm.y) / max(uNevoaPiso, -raioVista(vUv).y);
             // Acima do topo da névoa ela é zero e o mix não muda nada: o ruído
             // (o trecho caro) só roda onde há névoa de fato.
             if (dentro > 0.0) {
@@ -659,6 +672,9 @@ ${GLSL_NITIDEZ}
       (cam.top - cam.bottom) / (2 * cam.zoom)
     );
     u.uFoco.value = q.distanciaFoco;
+    u.uNear.value = cam.near;
+    u.uFar.value = cam.far;
+    u.uPersp.value = cam.isOrthographicCamera ? 0 : 1;
     u.uTempo.value = q.tempo;
 
     // Feixes: o ar aceso pelo mapa de sombra do sol e pelas nuvens.

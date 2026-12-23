@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CAMERA_PROTO, modoCamera } from './camera_vista';
 import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
@@ -34,7 +35,7 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, obstaculosPelaSecao,
-  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
+  definirPesoCheia, obstaculosDoPerfilAgua, raioDoCanto, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
@@ -3512,6 +3513,7 @@ function pegadaDaCamera(): Caixa | null {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const [sx, sy] of CANTOS_PEGADA) {
     PONTO_PEGADA.set(sx, sy, -1).unproject(camera);
+    raioDoCanto(camera, sx, sy, PONTO_PEGADA, DIR_PEGADA);
     for (const plano of PLANOS_PEGADA) {
       const y = rig.focus.y + plano;
       // Raios paralelos (ortográfica) até o plano do chão.
@@ -3646,6 +3648,11 @@ function atualizarEstiloDoQuadro(): void {
   q.sombra = world.sun.shadow;
   q.nuvens = world.nuvens;
   pipeline.atualizarEstilo(q);
+  // Protótipo: a névoa da cena conta do foco, não da câmera.
+  if (scene.fog instanceof THREE.Fog) {
+    scene.fog.near += rig.distance - 60;
+    scene.fog.far += rig.distance - 60;
+  }
 }
 
 const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
@@ -4098,6 +4105,12 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.camera.position,
     oclusaoAlvo.set(local.x, chaoY + 0.5, local.y)
   );
+  {
+    // Protótipo B: o pé do que está mais perto que isto já fica abaixo da tela.
+    const pe = (rig.height / 2) / Math.tan(-(rig.pitch + rig.ajustePitch));
+    const k = modoCamera().some ? aproximacao(rig.height) : 0;
+    world.oclusao.uOclusaoSome.value.set(k > 0.02 ? pe * 0.75 + (1 - k) * 60 : 1e6, k > 0.02 ? pe * 1.1 + (1 - k) * 60 : 2e6);
+  }
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
   // A sombra centra no centro da tela (`CameraRig.centroTela`; sem a CÂMERA NA
@@ -4954,6 +4967,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     // R14: a cena (capturas: ligar e desligar malhas).
     scene,
     rig,
+    cameraProto: CAMERA_PROTO,
+    mover: moverPara,
     pathView,
     passagem,
     // R7: captura da beira viva — o relógio da maré fixo num instante (null solta).

@@ -77,6 +77,8 @@ export interface UniformesOclusao {
   uOclusaoTroncoMinY: { value: number };
   /** Raio perto, raio longe, e as distâncias entre as quais ele muda. */
   uOclusaoFuro: { value: THREE.Vector4 };
+  /** Protótipo B: a profundidade à frente dela em que a planta começa a sumir e some. */
+  uOclusaoSome: { value: THREE.Vector2 };
 }
 
 /**
@@ -132,6 +134,7 @@ export function criarOclusao(cfg?: unknown): UniformesOclusao {
     uOclusaoConeFolga: { value: c.cone_folga },
     uOclusaoTroncoMinY: { value: c.tronco_min_y },
     uOclusaoFuro: { value: new THREE.Vector4() },
+    uOclusaoSome: { value: new THREE.Vector2(1e6, 2e6) },
   };
   definirFuro(u, c);
   FURO_APLICADO.set(u, { c, novo: FURO_COPAS.novo });
@@ -204,6 +207,7 @@ uniform float uOclusaoConeRaioMin;
 uniform float uOclusaoConeFolga;
 uniform float uOclusaoTroncoMinY;
 uniform vec4 uOclusaoFuro;
+uniform vec2 uOclusaoSome;
 varying vec3 vOclusaoMundo;
 ${glslHash('hashOclusao')}
 `;
@@ -236,7 +240,7 @@ function fragmentoOclusao(tipo: TipoOclusao): string {
         mix(uOclusaoFuro.x, uOclusaoFuro.y, smoothstep(uOclusaoFuro.z, uOclusaoFuro.w, oclusaoDist))));
       float oclusaoCone = step(uOclusaoConeRaioMin, oclusaoDist)
         * (1.0 - smoothstep(oclusaoRaioCone * 0.7, oclusaoRaioCone, oclusaoPerp));
-      float oclusaoForca = oclusaoCone${alta};
+      float oclusaoForca = max(oclusaoCone${alta}, smoothstep(uOclusaoSome.x, uOclusaoSome.y, oclusaoDist));
       if (hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard;`;
 }
 

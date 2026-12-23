@@ -290,6 +290,8 @@ export function verticesDaVista(
     if (!(py - ly > 1e-6)) return -1;
     s = Math.max(s, (yAlto - py) / (py - ly));
   }
+  // Protótipo: na perspectiva a vista acaba no olho; recuar o perto cruzaria os raios.
+  if (Math.hypot(cantos[0] - cantos[3], cantos[2] - cantos[5]) < 0.9 * Math.hypot(cantos[12] - cantos[15], cantos[14] - cantos[17])) s = 0;
   const c = _caixa;
   for (let k = 0; k < 4; k++) {
     for (let e = 0; e < 3; e++) {
