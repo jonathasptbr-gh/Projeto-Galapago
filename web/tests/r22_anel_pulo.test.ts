@@ -120,7 +120,7 @@ describe('R22 — as linhas do pulo saem num anel', () => {
     });
     expect(a.vivos).toBeGreaterThan(0);
     rodar(14, [PULO], (x, t) => {
-      if (t > 12) expect(x.vivos).toBe(0);
+      if (t > 13) expect(x.vivos).toBe(0);
     });
   });
 
@@ -255,11 +255,35 @@ describe('R22 — as folhas do pulo', () => {
           // Aos 3 s o rolo já largou todas e nenhuma mais é empurrada.
           if (q && t > 3) sobe = Math.max(sobe, p.y - q.y);
           if (q) expect(Math.abs(p.y - q.y)).toBeLessThan(0.2);
+          // Nem de lado: o paredão vale igual em todas as direções por que ela passa.
+          if (q) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(0.15);
           expect(p.y).toBeGreaterThan(Math.min(altura(p.x - 0.7), altura(p.x), altura(p.x + 0.7)) - 0.25);
           antes.set(i, p);
         });
       }, { altura });
       expect(sobe).toBeLessThan(1e-3);
+    }
+  });
+
+  it('junto do paredão nenhuma salta de lugar; além da beira nenhuma some no ar', () => {
+    const pos = new Float32Array(PECAS_ANEL * 3), cor = new Float32Array(PECAS_ANEL * 4), forma = pos.slice();
+    const alturas: ((x: number, z: number) => number)[] = [(x) => (x > 1.8 ? 4 : 0), (x, z) => (x + 0.6 * z > 2.2 ? 4 : 0), (x) => (x > 1.5 ? -4 : 0), (x) => (x > 1.5 ? -2 : 0)];
+    for (const altura of alturas) for (let semente = 1; semente <= 15; semente++) {
+      const a = new AnelDoPulo(semente), antes = new Map<number, Ponto>();
+      for (let i = 0; i < 780; i++) {
+        a.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ grama: false, cor: [1, 0, 0] }) }, (x, z) => ({ ...CAMPO, y: altura(x, z) }), altura);
+        const n = a.preencherPecas(O, pos, cor, forma);
+        for (let k = 0; k < n; k++) {
+          const p = { x: pos[k * 3], y: pos[k * 3 + 1], z: pos[k * 3 + 2] }, q = antes.get(forma[k * 3]);
+          if (q) {
+            const passo = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+            expect(passo).toBeLessThan(0.2);
+            // Sumindo, já está quase parada (caindo, ela desce a 0,42 m/s ou mais).
+            if (i > 120 && cor[k * 4 + 3] < 0.5) expect(passo * 60).toBeLessThan(0.35);
+          }
+          antes.set(forma[k * 3], p);
+        }
+      }
     }
   });
 

@@ -18,13 +18,13 @@
   "grama": {"max": 80, "candidatos_s": 40, "raio": 8, "campo_min": 0.3, "altura": [0.15, 0.45], "sobe": 1.5, "queda": [0.5, 0.8], "tamanho": [0.09, 0.15], "tom": [0.75, 1.05], "tom_rolo": 1.3}
  },
  "anel_pulo": {
-  "aneis": 10, "aneis_de_linhas": 3, "direcoes": 16, "linhas": 9, "desvio": 0.12, "nasce": 0.8, "borda": 2.6, "frente": 0.18,
+  "aneis": 12, "aneis_de_linhas": 3, "direcoes": 16, "linhas": 9, "desvio": 0.12, "nasce": 0.8, "borda": 2.6, "frente": 0.18,
   "altura": 0.3, "rolo": 0.55, "topo": 2.9, "some": [0.8, 0.94],
   "rabo_s": 0.34, "fina_cada": 3, "meia_largura": 0.03, "alfa": 0.2, "vapor_meia": 0.14, "vapor_alfa": 0.42, "atraso_s": 0.1, "parede": 1.3, "mergulha": 0.6, "sucede_s": 0.3,
   "pecas": {
    "por_anel": 48, "tamanho": [0.13, 0.23], "chao": 0.03, "rente": 0.12, "antes_s": 0.08, "corre_min": 0.7, "corre_cedo": 0.3,
    "punhados": 8, "no_punhado": 0.65, "punhado_rad": 0.28, "punhado_m": 0.08, "cedo": 0.35, "fica": [0.5, 0.95], "passa": [0.72, 1.25],
-   "pega_s": [0.03, 0.16], "vira": 0.35, "abre_s": 0.6, "salto": [0.03, 0.22],
+   "pega_s": [0.03, 0.16], "vira": 0.35, "abre_s": 0.6, "salto": [0.03, 0.12],
    "rolo": [0.45, 1.15], "larga": [1.2, 2.6], "peso": [0.42, 0.95], "freia": [1.8, 3.4], "encosta": 0.06, "balanco": 0.12, "ritmo": [3.5, 7], "repouso_s": [1.0, 1.8],
    "giro_m": 2.5, "giro_volta": 1.2, "giro_queda": 4, "roda": [0.4, 1.7]
   }
