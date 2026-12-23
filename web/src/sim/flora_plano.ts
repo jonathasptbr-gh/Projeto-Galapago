@@ -842,7 +842,7 @@ export function planejarFlora(
 
       const folhaLarga = Number.isFinite(mapa.semente) ? folhaLargaNoAlto(wx, wz, mapa.semente) : 1;
       for (const spec of SUB_BOSQUE) {
-        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * folhaLarga) continue;
+        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * (spec.tipo === 'rocha' ? 1 : folhaLarga)) continue;
         const lista = malhasSub.get(spec.tipo) ?? [];
         if (!lista.length) continue;
         if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(bioma)) continue;
@@ -1148,6 +1148,11 @@ export function planejarFlora(
     const samambaias = malhasSub.get('samambaia') ?? [];
     for (const d of decorDaMargemDoRelevo(x0, z0, x1, z1, mapa.semente)) {
       if (crs.length && fundoDeCratera(crs, d.x, d.z)) continue;
+      // MA3: na margem de pedra da montanha as pedras são as dela; aqui fica só o anel do olho d'água.
+      if (d.tipo === 'rocha' && MONTANHA.ligada && opcoes.alturaChao) {
+        const { margem: beira } = coberturaDaMontanha(d.x, d.z, mapa.semente, opcoes.alturaChao);
+        if (beira && beira.comum < 0.5 && margemVivaDoRelevo(d.x, d.z, mapa.semente).nascente <= 0) continue;
+      }
       const lista = d.tipo === 'rocha' ? rochas : d.tipo === 'planta' ? plantas : d.tipo === 'raiz' ? raizes : samambaias;
       if (!lista.length) continue;
       const qx = Math.floor(d.x * 16), qz = Math.floor(d.z * 16);

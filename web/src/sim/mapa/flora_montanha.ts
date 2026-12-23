@@ -5,6 +5,8 @@
  */
 import { LINHA_ARVORE_MONTANHA, MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
 import type { Inclinacao } from './beira_mata';
+import type { PlantaBeira } from './beira_plantas';
+import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
 /** Altura (u) em que a mata do pé abre e em que ela já é só bosquete. */
@@ -26,6 +28,7 @@ const TORTA: readonly [number, number] = [0.16, 0.5];
 
 const S_BOSQUETE = 59009;
 const S_TORTA = 59021;
+const S_BEIRA = 59033;
 
 /** A altura (u) que as plantas leem: a do maciço liso, sem os degraus dos paredões. */
 function alturaDaPlanta(x: number, z: number, semente: number): number {
@@ -72,6 +75,27 @@ export function folhaLargaNoAlto(x: number, z: number, semente: number): number 
 /** O bioma que as moitas leem: do meio da montanha para cima, sempre o da serra. */
 export function biomaDaMoita(bioma: string, x: number, z: number, semente: number): string {
   return MONTANHA.ligada && bioma !== 'oceano' && pesoDaMontanha(x, z, semente) >= 0.5 && alturaDaPlanta(x, z, semente) >= MOITA_DA_SERRA ? 'montanha' : bioma;
+}
+
+/** Altura (u) em que a moita da beira começa a faltar e em que mais falta, e a parte que falta ali. */
+const BEIRA_RALA: readonly [number, number] = [34, 80];
+const BEIRA_FALTA = 0.8;
+
+/**
+ * As plantas da beira na montanha: a moita não nasce entre as pedras da margem,
+ * e no alto rareia e encolhe como as outras. Fora dela, a mesma lista.
+ */
+export function beiraNoAlto(plantas: PlantaBeira[], semente: number, chao: (x: number, z: number) => number): PlantaBeira[] {
+  if (!MONTANHA.ligada) return plantas;
+  const c = coberturaVazia(), out: PlantaBeira[] = [];
+  for (const p of plantas) {
+    const peso = p.tipo === 'arbusto' ? pesoDaMontanha(p.x, p.z, semente) : 0;
+    if (peso <= 0) { out.push(p); continue; }
+    const { margem } = coberturaDaMontanha(p.x, p.z, semente, chao, c);
+    const fica = (1 - (margem ? margem.zona * margem.pedra : 0)) * (1 - BEIRA_FALTA * peso * smoothstep(BEIRA_RALA[0], BEIRA_RALA[1], alturaDaPlanta(p.x, p.z, semente)));
+    if (hash2(Math.floor(p.x * 16), Math.floor(p.z * 16), S_BEIRA) < fica) out.push({ ...p, escala: p.escala * moitaNoAlto(p.x, p.z, semente) });
+  }
+  return out;
 }
 
 /** Quanto do tamanho da moita sobra ali: baixa no alto (1 fora da montanha). */

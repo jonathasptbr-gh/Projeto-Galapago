@@ -3,13 +3,14 @@
  * parede, borda, patamar e sopé. Puro: hash da célula de mundo e o chão em
  * volta dela; a mesma célula dá a mesma pedra em qualquer janela.
  */
-import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
+import { coberturaDaMontanha, coberturaVazia, temAguaPerto } from './cobertura_montanha';
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { aguaFixaEm, rampaDoRelevo } from './relevo';
 import { travessiasNaArea } from './travessias_montanha';
 import type { FormaPedra } from '../pedra_malha';
-import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
+import { distAoSegmento } from '../rng';
+import { hash2, ruidoValor, smoothstep } from './ruido';
 
 export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope' | 'margem' | 'agua';
 
@@ -100,8 +101,8 @@ const VAO_LIVRE = 1.25;
 const MAIOR = 1.75;
 const VIZINHAS = Math.ceil(2 * FECHA * MAIOR + VAO_LIVRE);
 /** Lâmina (u) além da linha d'água em que nasce a rocha do meio da água, e a chance dela por célula, na água parada e na forte. */
-const NO_MEIO = 0.9;
-const CHANCE_NA_AGUA: readonly [number, number] = [0.012, 0.05];
+const NO_MEIO = 0.8;
+const CHANCE_NA_AGUA: readonly [number, number] = [0.03, 0.1];
 
 /** O topo da malha na escala 1 (u) e quanto o da rocha do meio da água passa dela; a rocha esticada além de `ESTICA` não nasce. */
 const TOPO_DA_MALHA = 1.08;
@@ -112,12 +113,6 @@ const ESCALA_PASSO = 0.7;
 const AFUNDA_PASSO = 0.15;
 const LONGE_DO_PASSO = 1.9;
 
-/** Distância (u) do ponto ao segmento `a`–`b`. */
-function aoSegmento(x: number, z: number, a: readonly [number, number], b: readonly [number, number]): number {
-  const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp01(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1));
-  return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
-}
-
 interface CandidataMargem { x: number; z: number; escala: number; forca: number; naAgua: boolean; h: (q: number) => number }
 
 /**
@@ -127,7 +122,7 @@ interface CandidataMargem { x: number; z: number; escala: number; forca: number;
  */
 function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: number, relevo: (x: number, z: number) => number, chao: (x: number, z: number) => number, out: PedraDaMontanha[]): void {
   const c = coberturaVazia(), lidas = new Map<number, CandidataMargem | null>(), n = x1 - x0 + 2 * VIZINHAS;
-  const margemEm = (x: number, z: number): MargemMontanha | null => (coberturaDaMontanha(x, z, semente, relevo, c).peso > 0 ? c.margem : null);
+  const margemEm = (x: number, z: number): MargemMontanha | null => (temAguaPerto(x, z, semente) && coberturaDaMontanha(x, z, semente, relevo, c).peso > 0 ? c.margem : null);
   const candidata = (cx: number, cz: number): CandidataMargem | null => {
     const chave = (cz - z0 + VIZINHAS) * n + cx - x0 + VIZINHAS;
     let p = lidas.get(chave);
@@ -154,7 +149,7 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
   for (let cz = z0; cz < z1; cz++) for (let cx = x0; cx < x1; cx++) {
     const p = candidata(cx, cz);
     if (p) {
-      let livre = rampaDoRelevo(p.x, p.z, semente) <= 0 && passos.every((t) => aoSegmento(p.x, p.z, ...t.margens) > LONGE_DO_PASSO + FECHA * p.escala);
+      let livre = rampaDoRelevo(p.x, p.z, semente) <= 0 && passos.every((t) => distAoSegmento(p.x, p.z, ...t.margens[0], ...t.margens[1]) > LONGE_DO_PASSO + FECHA * p.escala);
       for (let dz = -VIZINHAS; dz <= VIZINHAS && livre; dz++) for (let dx = -VIZINHAS; dx <= VIZINHAS && livre; dx++) {
         const v = dx || dz ? candidata(cx + dx, cz + dz) : null;
         if (v && v.h(3) + v.h(9) > p.h(3) + p.h(9) && Math.hypot(v.x - p.x, v.z - p.z) < FECHA * (v.escala + p.escala) + VAO_LIVRE) livre = false;

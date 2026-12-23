@@ -59,6 +59,11 @@ function beiraNoNo(i: number, k: number, semente: number): BeiraDoAlto {
   return b;
 }
 
+/** O nó mais perto diz se a zona pode chegar ao ponto: o ruído da borda e a distância ao nó somam menos de 1,5 u. */
+export function margemPodeChegar(x: number, z: number, semente: number): boolean {
+  return beiraNoNo(Math.round(x), Math.round(z), semente).dist < ALCANCE_MARGEM + 1.5;
+}
+
 /** A margem no ponto; `graus` é a inclinação do chão, `verde` (0..1) a grama que haveria ali e `altura` a do chão. Escreve em `saida`. */
 export function margemDaMontanha(x: number, z: number, semente: number, altura: number, graus: number, verde: number, saida: MargemMontanha): MargemMontanha {
   const i = Math.floor(x), k = Math.floor(z), fx = x - i, fz = z - k;

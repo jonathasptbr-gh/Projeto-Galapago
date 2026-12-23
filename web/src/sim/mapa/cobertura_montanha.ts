@@ -9,7 +9,7 @@
  * montanha, `peso` é 0 e nada muda.
  */
 import { sal } from './campo';
-import { ALCANCE_MARGEM, margemDaMontanha, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
+import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
@@ -87,10 +87,10 @@ function abrigo(x: number, z: number, semente: number): number {
 }
 
 /** A zona da margem (`ALCANCE_MARGEM`) pode chegar ao ponto? O nó da grade fica a menos de `PASSO` dele. */
-function temAguaPerto(x: number, z: number, semente: number): boolean {
+export function temAguaPerto(x: number, z: number, semente: number): boolean {
   const i = Math.round(x / PASSO), k = Math.round(z / PASSO);
   abrigoNoNo(i, k, semente);
-  return ALCANCE_MARGEM + PASSO < UMIDO[1] && molhados.has(i * 1048576 + k);
+  return ALCANCE_MARGEM + PASSO < UMIDO[1] && molhados.has(i * 1048576 + k) && margemPodeChegar(x, z, semente);
 }
 
 /** Quanto (0..1) se subiu entre o pé e o cume, para tudo o que rareia com a altura (u) do chão. */
@@ -117,13 +117,14 @@ export function coberturaDoChao(
   const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
   const torto = GRAUS_RUIDO * (0.6 * medio + 0.4 * fino - 0.5), fim = GRAMA_GRAUS[0] + (GRAMA_GRAUS[1] - GRAMA_GRAUS[0]) * u + torto;
   const rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
-  let grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha), lavada = 0;
+  let grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha), lavada = 0, barro = 0;
   if (temAguaPerto(x, z, semente)) {
     const m = margemDaMontanha(x, z, semente, altura, graus, grama, { zona: 0, dist: 0, forca: 0, pedra: 0, suave: 0, comum: 0 });
     if (m.zona > 0) {
       saida.margem = m;
       grama *= 1 - semGramaNaMargem(m);
       lavada = m.zona * (1 - m.comum);
+      barro = m.zona * m.comum;
     }
   }
   // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
@@ -131,8 +132,8 @@ export function coberturaDoChao(
   const resto = 1 - grama - rocha;
   saida.grama = grama;
   saida.rocha = rocha;
-  // A água lava a terra da margem: fica o cascalho.
-  saida.pedra = resto * (solta + (1 - solta) * lavada);
+  // A água lava a terra da margem e fica o cascalho; na margem comum fica o barro.
+  saida.pedra = resto * (solta * (1 - barro) + (1 - solta) * lavada);
   saida.terra = resto - saida.pedra;
   return saida;
 }

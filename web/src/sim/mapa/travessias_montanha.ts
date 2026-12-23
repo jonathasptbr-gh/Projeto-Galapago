@@ -41,10 +41,12 @@ const MARGEM_GRAUS = 30;
 const DEGRAU = 0.8;
 /** Pontos do rio (2 u cada) entre uma travessia e a seguinte, e a chance de cada lugar que serve. */
 const ENTRE = 14;
-const CHANCE = 0.35;
+const CHANCE = 0.7;
 const S_TRAVESSIA = 58207;
 /** Até onde (u) uma travessia fora do retângulo pedido ainda conta nele. */
-const ALCANCE = 4;
+const ALCANCE = 6;
+/** Duas travessias de rios que se juntam a menos que isto (u) uma da outra: fica a de sorteio maior. */
+const SEPARA = 6;
 
 function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
   const [x, z] = [r.pontos[i * 2], r.pontos[i * 2 + 1]], dx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], dz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = Math.hypot(dx, dz) || 1;
@@ -84,20 +86,27 @@ function travessiasDoRio(r: Rio, semente: number): Travessia[] {
   return lista;
 }
 
+function perto(a: Travessia, b: Travessia): boolean {
+  return a.pedras.some((p) => b.pedras.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < SEPARA));
+}
+
+function sorteio(t: Travessia): number {
+  return hash2(Math.floor(t.pedras[0].x * 16), Math.floor(t.pedras[0].z * 16), S_TRAVESSIA + 1);
+}
+
 /** As travessias com alguma parte a menos de `ALCANCE` do retângulo; vazia com a opção desligada. */
 export function travessiasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Travessia[] {
-  const out: Travessia[] = [];
-  if (!MONTANHA.ligada) return out;
+  if (!MONTANHA.ligada) return [];
   const m = primeiraMontanha(semente);
-  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return out;
-  for (const b of baciasDescritasNaArea(x0 - ALCANCE, z0 - ALCANCE, x1 + ALCANCE, z1 + ALCANCE, semente, baseJogo)) for (const r of b.rios) {
+  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return [];
+  // As vizinhas entram na busca além do alcance: a disputa sai igual em qualquer janela.
+  const longe = ALCANCE + SEPARA, achadas: Travessia[] = [];
+  for (const b of baciasDescritasNaArea(x0 - longe, z0 - longe, x1 + longe, z1 + longe, semente, baseJogo)) for (const r of b.rios) {
     const c = r.caixa;
-    if (!r.lago || c[0] > x1 + ALCANCE || c[2] < x0 - ALCANCE || c[1] > z1 + ALCANCE || c[3] < z0 - ALCANCE) continue;
-    for (const t of travessiasDoRio(r, semente)) {
-      if (t.pedras.some((p) => p.x > x0 - ALCANCE && p.x < x1 + ALCANCE && p.z > z0 - ALCANCE && p.z < z1 + ALCANCE)) out.push(t);
-    }
+    if (r.lago && c[0] <= x1 + longe && c[2] >= x0 - longe && c[1] <= z1 + longe && c[3] >= z0 - longe) achadas.push(...travessiasDoRio(r, semente));
   }
-  return out;
+  return achadas.filter((t) => t.pedras.some((p) => p.x > x0 - ALCANCE && p.x < x1 + ALCANCE && p.z > z0 - ALCANCE && p.z < z1 + ALCANCE)
+    && !achadas.some((v) => v !== t && sorteio(v) > sorteio(t) && perto(t, v)));
 }
 
 /** Todas as travessias da montanha da semente. */

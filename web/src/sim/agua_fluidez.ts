@@ -364,6 +364,8 @@ export interface ItemObstaculo {
   inclina?: readonly number[];
   /** Escombro de cratera: submerso quando ela enche, sem anel nem espuma (A7b). */
   escombro?: boolean;
+  /** O seixo que ela pisa (margem da montanha): miúdo demais para espuma, e tomaria a vaga da pedra grande. */
+  solta?: boolean;
 }
 
 /** Raio da pegada por tipo, por unidade de escala do item. */
@@ -382,7 +384,7 @@ export function obstaculosNaAgua(
   const out: ObstaculoAgua[] = [];
   for (const it of itens) {
     const k = RAIO_OBSTACULO[it.tipo];
-    if (k === undefined || it.escombro) continue;
+    if (k === undefined || it.escombro || it.solta) continue;
     const raio = k * Math.max(...it.escala.map((v) => Math.abs(v)), 0);
     if (!(raio > 0)) continue;
     const pe = capsulaDoItem(it);

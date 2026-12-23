@@ -37,6 +37,7 @@ import {
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
 import { plantasDaBeira, type PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
+import { beiraNoAlto } from './flora_montanha';
 import { chaveDoMundo, comMontanha } from './montanha';
 import { giganteDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, type Gigante, type LongeDaAgua } from './paredoes';
 export type { PlantaBeira } from './beira_plantas';
@@ -82,7 +83,7 @@ export function guardarPorLadrilho(
 const plantasDoLadrilho = guardarPorLadrilho((tx, tz, semente) => {
   const L = TAMANHO_CHUNK;
   const x0 = tx * L, z0 = tz * L;
-  return aguaPodeTocar(x0, z0, L, L, semente, baseJogo) ? plantasDaBeira(x0, z0, x0 + L, z0 + L, semente, baseJogo) : [];
+  return aguaPodeTocar(x0, z0, L, L, semente, baseJogo) ? beiraNoAlto(plantasDaBeira(x0, z0, x0 + L, z0 + L, semente, baseJogo), semente, (x, z) => alturaProcedural(x, z, semente)) : [];
 });
 
 /**
@@ -104,7 +105,7 @@ export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: n
       const ra = Math.max(ax, x0), rb = Math.min(ax + L, x1);
       const sa = Math.max(az, z0), sb = Math.min(az + L, z1);
       if (ra < rb && sa < sb && aguaPodeTocar(ra, sa, rb - ra, sb - sa, semente, baseJogo)) {
-        for (const p of plantasDaBeira(ra, sa, rb, sb, semente, baseJogo)) out.push(p);
+        for (const p of beiraNoAlto(plantasDaBeira(ra, sa, rb, sb, semente, baseJogo), semente, (x, z) => alturaProcedural(x, z, semente))) out.push(p);
       }
     }
   }

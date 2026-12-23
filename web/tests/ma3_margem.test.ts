@@ -3,12 +3,13 @@
  * comum —, as rochas do meio da água e as travessias.
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { coberturaDaMontanha, type CoberturaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
 import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
-import { aguaFixaEm, baseJogo } from '../src/sim/mapa/relevo';
+import { aguaFixaEm, baseJogo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
 import { travessiasDaMontanha, VAO_PASSO } from '../src/sim/mapa/travessias_montanha';
 
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
@@ -103,9 +104,27 @@ describe('MA3: a margem da água na montanha', () => {
       for (const [x, z] of t.margens) expect(aguaFixaEm(x, z, s)).toBeNull();
       for (const p of t.pedras) expect(p.topo).toBeGreaterThan(aguaFixaEm(p.x, p.z, s)!.nivel);
     }
+    // Onde dois rios se juntam, uma travessia não cai sobre a outra.
+    for (const [i, t] of lista.entries()) for (const v of lista.slice(i + 1)) for (const p of t.pedras) for (const q of v.pedras) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(4);
     const t = lista[0], [p] = t.pedras, x = Math.floor(p.x), z = Math.floor(p.z);
     const perto = pedrasDaMontanha(x - 6, z - 6, x + 6, z + 6, s, chao);
     for (const q of t.pedras) if (Math.hypot(q.x - p.x, q.z - p.z) < 4) expect(perto.some((o) => o.zona === 'agua' && Math.hypot(o.x - q.x, o.z - q.z) < 0.01)).toBe(true);
+  });
+
+  it.each([42, 7])('semente %i: nenhuma moita da beira nasce entre as pedras, e no alto elas são poucas e baixas', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
+    const moitas = plantasDaBeiraDoRelevo(Math.floor(m.x) - 160, Math.floor(m.z) - 160, Math.floor(m.x) + 160, Math.floor(m.z) + 160, s).filter((p) => p.tipo === 'arbusto' && somaDaMontanha(p.x, p.z, s) > 6);
+    expect(moitas.length).toBeGreaterThan(20);
+    const naPedra = moitas.filter((p) => { const g = coberturaDaMontanha(p.x, p.z, s, chao).margem; return g && g.zona * g.pedra > 0.8; });
+    expect(naPedra.length / moitas.length).toBeLessThan(0.1);
+    for (const p of moitas) if (somaDaMontanha(p.x, p.z, s) > 90) expect(p.escala).toBeLessThan(1);
+  });
+
+  it('o seixo solto não toma a vaga da pedra na espuma', () => {
+    const pedra = { tipo: 'rocha', x: 0, z: 0, escala: [0.2, 0.2, 0.2] }, agua = (): unknown => ({ nivel: 0 });
+    expect(obstaculosNaAgua([pedra], agua)).toHaveLength(1);
+    expect(obstaculosNaAgua([{ ...pedra, solta: true }], agua)).toHaveLength(0);
   });
 
   it('desligada, não há margem de pedra nem travessia', () => {
