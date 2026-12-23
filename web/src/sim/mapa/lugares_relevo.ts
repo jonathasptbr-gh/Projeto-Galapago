@@ -16,7 +16,7 @@ export interface LugarDoRelevo {
   z: number;
   /** Para onde ela e a câmera olham (unitário, no plano). */
   olhar: readonly [number, number];
-  /** Quanto (u) a forma sobe à frente (colina, barranco) ou dos lados (ravina) dela. */
+  /** A altura (u) da forma: o topo da colina sobre ela, a parede do barranco ou o menor lado da ravina. */
   alto: number;
 }
 
@@ -24,10 +24,12 @@ export interface LugarDoRelevo {
 const ANEIS = 14;
 const OUTRO = 12;
 /** A menor altura (u) que vale mostrar de cada forma. */
-export const ALTO_MIN: Record<FormaDoRelevo, number> = { colina: 3, barranco: 2, ravina: 1.5 };
+export const ALTO_MIN: Record<FormaDoRelevo, number> = { colina: 3, barranco: 1.5, ravina: 1.5 };
 /** O chão (graus) em que ela fica de pé à vontade e o da parede do barranco. */
 const MANSO = 25;
 const PAREDE = 52;
+/** Abaixo disto (graus) a parede acabou. */
+const FIM_DA_PAREDE = 38;
 /** Rumos em volta da colina; passo (u) da procura do pé; quanto (u) o barranco e a ravina se conferem. */
 const RUMOS = 16;
 const PASSO_DO_PE = 0.5;
@@ -62,7 +64,9 @@ function doBarranco(i: number, j: number, semente: number): LugarDoRelevo | null
   for (let d = pe + PERTO / 2; d < pe + PERTO * 1.5; d += PASSO_DO_PE) {
     const x = c.x + dx * d, z = c.z + dz * d;
     if (!serve(x, z, semente)) continue;
-    const alto = alturaJogoEm(c.x + dx * (pe - 2.5), c.z + dz * (pe - 2.5), semente) - alturaJogoEm(x, z, semente);
+    let topo = pe;
+    while (topo > 0 && inclinacaoJogoEm(c.x + dx * topo, c.z + dz * topo, semente) > FIM_DA_PAREDE) topo -= PASSO_DO_PE;
+    const alto = alturaJogoEm(c.x + dx * topo, c.z + dz * topo, semente) - alturaJogoEm(c.x + dx * (pe + PASSO_DO_PE), c.z + dz * (pe + PASSO_DO_PE), semente);
     return alto >= ALTO_MIN.barranco ? { x, z, olhar: [-dx, -dz], alto } : null;
   }
   return null;

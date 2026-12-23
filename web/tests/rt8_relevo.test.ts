@@ -81,7 +81,7 @@ describe('RT8: relevo novo', () => {
     for (const r of rs) {
       const n = r.fundo.length;
       expect(r.corte).toBeGreaterThanOrEqual(2);
-      expect(r.corte).toBeLessThanOrEqual(5);
+      expect(r.corte).toBeLessThanOrEqual(4);
       for (let k = 1; k < n; k++) expect(r.fundo[k]).toBeLessThan(r.fundo[k - 1]);
       // O chão do jogo passa no fundo dela: nunca acima.
       for (let k = 0; k < n; k++) expect(alturaProcedural(r.pontos[k * 2], r.pontos[k * 2 + 1], s)).toBeLessThan(r.fundo[k] + 0.05);

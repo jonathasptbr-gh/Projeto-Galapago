@@ -94,7 +94,7 @@ const RAVINA_LONGE: readonly [number, number] = [22, 36];
 const RAVINA_TRECHO = 1.5;
 const RAVINA_PONTOS = 40;
 /** O corte mais fundo (u) que a ravina abre para descer sempre: além dele ela não nasce. */
-const RAVINA_CORTE = 5;
+const RAVINA_CORTE = 4;
 /** Meia largura (u) do fundo, a subida (u por u) da parede mais mansa e da mais íngreme. */
 const RAVINA_MEIA = 1;
 const RAVINA_PAREDE: readonly [number, number] = [0.8, 1.7];

@@ -4,6 +4,7 @@
  * que no campo. A parede de terra é menos a prumo que a do rio: a raiz tomba
  * para fora até seguir a face. Puro em `(x, z, semente)`.
  */
+import { SERRA_DO_CLIMA, elevacao } from './campo';
 import { hash2, smoothstep } from './ruido';
 import { pesoDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
@@ -45,7 +46,8 @@ export function raizesDosBarrancos(
     const dx = -gx / g, dz = -gz / g, y = chao(x, z);
     if ((chao(x - dx * 0.8, z - dz * 0.8) - y) / 0.8 > TOPO || (y - chao(x + dx * 0.6, z + dz * 0.6)) / 0.6 < PAREDE) continue;
     const desce = y - chao(x + dx * ALCANCE, z + dz * ALCANCE);
-    if (desce < DESCE || hash2(i, j, s + 2) > CHANCE[mata(x, z) ? 1 : 0]) continue;
+    // Na serra a parede é de rocha.
+    if (desce < DESCE || elevacao(x, z, semente) > SERRA_DO_CLIMA[0] || hash2(i, j, s + 2) > CHANCE[mata(x, z) ? 1 : 0]) continue;
     const escala = 1.2 + 0.9 * hash2(i, j, s + 4) + 0.9 * smoothstep(DESCE, 2.4, desce);
     // O trecho mais deitado da face que ela cobre manda no quanto tomba: ela fica por fora da terra.
     let declive = Infinity;

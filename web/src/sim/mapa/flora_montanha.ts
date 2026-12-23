@@ -3,7 +3,8 @@
  * maciço — mata aberta no sopé, bosquetes de árvore baixa e torta na encosta,
  * depois só moita rasteira, urze e capim. Fora da montanha nada muda.
  */
-import { LINHA_ARVORE_MONTANHA, MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
+import { LINHA_ARVORE_MONTANHA, MONTANHA, encostaSemPlanta, pesoDaMontanha, somaDaMontanha } from './montanha';
+import { RELEVO_NOVO } from './relevo_opcao';
 import type { Inclinacao } from './beira_mata';
 import type { PlantaBeira } from './beira_plantas';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
@@ -90,17 +91,20 @@ const INGREME = 0.577;
  * As plantas da beira e as moitas da mata na montanha: a moita não nasce na
  * encosta íngreme nem entre as pedras da margem,
  * e no alto rareia e encolhe como as outras; na travessia não nasce nada. Fora
- * dela, a mesma lista.
+ * dela, a mesma lista, sem as moitas da parede dos barrancos do RELEVO NOVO.
  */
 export function beiraNoAlto(plantas: PlantaBeira[], semente: number): PlantaBeira[] {
-  if (!MONTANHA.ligada) return plantas;
   const chao = (x: number, z: number): number => alturaProcedural(x, z, semente);
+  if (!MONTANHA.ligada) return RELEVO_NOVO.ligada ? plantas.filter((p) => p.tipo !== 'arbusto' || !encostaSemPlanta(p.x, p.z, semente, chao)) : plantas;
   const c = coberturaVazia(), out: PlantaBeira[] = [];
   for (const p of plantas) {
     // Nada na frente da travessia: ela se lê como passagem.
     if (pesoDaMontanha(p.x, p.z, semente) > 0 && travessiasNaArea(p.x, p.z, p.x, p.z, semente).some((t) => distAoSegmento(p.x, p.z, ...t.margens[0], ...t.margens[1]) < 1.6)) continue;
     const peso = p.tipo === 'arbusto' ? pesoDaMontanha(p.x, p.z, semente) : 0;
-    if (peso <= 0) { out.push(p); continue; }
+    if (peso <= 0) {
+      if (p.tipo !== 'arbusto' || !encostaSemPlanta(p.x, p.z, semente, chao)) out.push(p);
+      continue;
+    }
     if (Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5)) > INGREME) continue;
     const { margem } = coberturaDaMontanha(p.x, p.z, semente, chao, c);
     const fica = (1 - (margem ? margem.zona * margem.pedra : 0)) * (1 - BEIRA_FALTA * peso * smoothstep(BEIRA_RALA[0], BEIRA_RALA[1], alturaDaPlanta(p.x, p.z, semente)));

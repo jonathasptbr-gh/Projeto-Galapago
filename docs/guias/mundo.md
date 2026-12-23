@@ -53,7 +53,7 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO
 
 - **Depois da água** (`formasDoRelevo`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina.
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
-- **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina e sem planta (`encostaSemPlanta`); a grama só falta na parede.
+- **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
 - **Conferir:** ⚙ › TELEPORTE › **LEVAR A UMA COLINA**, **A UM BARRANCO** e **A UMA RAVINA**; cada toque, outro lugar (`lugarDoRelevo`).
 
 ## Montanha

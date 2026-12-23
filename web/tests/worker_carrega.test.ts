@@ -2,7 +2,9 @@
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { build } from 'vite';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { MARGEM_NO_CHAO, RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 
 /**
  * B87: um ciclo de importação no preparo das janelas só aparece no pacote do
@@ -10,7 +12,8 @@ import { describe, expect, it } from 'vitest';
  * módulo no vitest não vê; por isso o teste empacota e roda.
  */
 describe('o Worker do preparo', () => {
-  it('o pacote carrega, sem ler constante de um módulo que ainda não rodou', async () => {
+  let codigo = '';
+  beforeAll(async () => {
     const saida = await build({
       configFile: false, logLevel: 'error', root: fileURLToPath(new URL('..', import.meta.url)),
       build: {
@@ -20,10 +23,34 @@ describe('o Worker do preparo', () => {
       },
     });
     const pacote = (Array.isArray(saida) ? saida[0] : saida) as { output: { type: string; code?: string }[] };
-    const codigo = pacote.output.find((o) => o.type === 'chunk')!.code!;
+    codigo = pacote.output.find((o) => o.type === 'chunk')!.code!;
+  }, 30_000);
+  afterEach(() => { RELEVO_NOVO.ligada = MARGEM_NO_CHAO.ligada = false; });
+
+  it('o pacote carrega, sem ler constante de um módulo que ainda não rodou', () => {
     const escopo: Record<string, unknown> = { console, performance, postMessage: () => {}, addEventListener: () => {} };
     escopo.self = escopo;
     expect(() => runInContext(codigo, createContext(escopo))).not.toThrow();
     expect(escopo.onmessage).toBeTypeOf('function');
-  }, 30_000);
+  });
+
+  it('RT8: cada opção que muda o chão chega ao Worker, que faz o mesmo chão da thread principal', () => {
+    const vistos = new Set<string>();
+    for (const [relevoNovo, margemNoChao] of [[false, false], [true, false], [false, true]]) {
+      // Um Worker por opção, como no jogo: ela chega uma vez, antes do primeiro pedido.
+      let base: Float32Array | undefined;
+      const escopo: { onmessage?: (ev: { data: unknown }) => void; postMessage: (m: { dados: { mapa: { relevo: { base: Float32Array } } } }) => void } = {
+        postMessage: (m) => { base = m.dados.mapa.relevo.base; },
+      };
+      new Function('self', codigo)(escopo);
+      escopo.onmessage!({ data: { montanhaLigada: false, urzeFora: false, relevoNovo, margemNoChao } });
+      escopo.onmessage!({ data: { id: 1, origemX: 160, origemZ: -112, semente: 42, chunks: [] } });
+      RELEVO_NOVO.ligada = relevoNovo;
+      MARGEM_NO_CHAO.ligada = margemNoChao;
+      const daqui = gerarJanela(160, -112, 42).relevo!.base;
+      expect(Buffer.compare(Buffer.from(base!.buffer, base!.byteOffset, base!.byteLength), Buffer.from(daqui.buffer, daqui.byteOffset, daqui.byteLength))).toBe(0);
+      vistos.add(base!.join());
+    }
+    expect(vistos.size).toBe(3);
+  });
 });

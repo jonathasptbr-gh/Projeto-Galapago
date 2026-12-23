@@ -1066,7 +1066,7 @@ export function planejarFlora(
           const z = wz + 0.08 + hash2(qx, qz, SAL_FL1 + 7) * 0.84;
           if (dentroDePoi(vegetacao.pois, x, z)) continue;
           if (crs.length && fundoDeCratera(crs, x, z)) continue;
-          if (aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA) continue;
+          if (aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(x, z)) continue;
           const sy = s * (ALTURA_EXTRA[0] + hash2(qx, qz, SAL_FL1 + 8) * (ALTURA_EXTRA[1] - ALTURA_EXTRA[0]));
           const y = (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02;
           const giro = hash2(qx, qz, SAL_FL1 + 9) * Math.PI * 2;
