@@ -308,6 +308,8 @@ const SAL_SUB_Z = 36007;
 const SAL_SUB_GIRO = 37003;
 const SAL_SUB_ESCALA = 38011;
 const SAL_SUB_COR = 39019;
+/** O tom da pedra molhada pela cachoeira. */
+const ROCHA_MOLHADA = 0.74;
 
 interface SpecSubBosque {
   tipo: TipoFlora;
@@ -1307,7 +1309,7 @@ export function planejarFlora(
         tipo: 'rocha', malha, x: p.x, y: chaoP(p.x, p.z) - p.afunda, z: p.z, giro: p.giro,
         escala: [p.largo ?? p.escala, p.escala * p.alto, p.escala],
         // A grande é pintada como o paredão, com a altitude dela: aqui, só o tom.
-        cor: porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
+        cor: p.molhada ? ROCHA_MOLHADA : porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
         sombra: p.forma !== 'cascalho' && p.escala > 0.15,
         ...(p.inclina ? { inclina: p.inclina } : {}),
         ...(p.barra ? {} : { solta: true }),

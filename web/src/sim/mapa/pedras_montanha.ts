@@ -33,6 +33,8 @@ export interface PedraDaMontanha {
   inclina?: [number, number, number];
   /** Barra a criatura (matacão e bloco); o cascalho e a pedra da parede, não. */
   barra: boolean;
+  /** MA4b: na água da cachoeira ou no respingo dela: mais escura. */
+  molhada?: boolean;
   /** MA4: de granito (0) ou de rocha em camadas (1): a malha das formas que têm uma por rocha, e a cor de todas. */
   rocha: 0 | 1;
   /** MA4: os círculos que barram, quando não são o da própria pedra (o arco tem dois). */
@@ -386,7 +388,7 @@ function comCachoeiras(lista: Array<Omit<PedraDaMontanha, 'rocha'>>, x0: number,
   const out = lista.filter((p) => p.forma === 'passo' || p.zona === 'formacao' || !naCachoeira(p.x, p.z, p.escala, p.barra, quedas, semente));
   for (const q of quedas) for (const p of pedrasDaCachoeira(q, semente)) {
     if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
-    const { topo, ...pedra } = p;
+    const { topo, espigao: _espigao, ...pedra } = p;
     out.push({ ...pedra, zona: 'queda', afunda: chao(p.x, p.z) - topo + (TOPO_DA_QUEDA[p.forma] ?? 0) * p.escala * p.alto });
   }
   return out;
