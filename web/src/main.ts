@@ -51,6 +51,7 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, marcaValida, pontoVisto, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, TRACO_JA_ANDADO, type Defs } from './sim/corpo';
+import { tracarDoDedo } from './sim/traco_dedo';
 import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
@@ -2389,8 +2390,7 @@ function processar(evs: EventoGesto[]): void {
       }
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
-        if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
-        const feito = corpo.tracar(pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
+        const feito = tracarDoDedo(corpo, sobrevivencia, pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
         tracoStarted = false;
         // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
         if (feito) continue;
@@ -2991,8 +2991,7 @@ function livePath(): void {
     const pts = pontosMundoGest();
     if (pts.length >= 2) {
       // E3b: com a afinidade baixa ela hesita um pouco antes de seguir.
-      if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
-      corpo.tracar(pts, mundo, !tracoStarted, alvos);
+      tracarDoDedo(corpo, sobrevivencia, pts, mundo, !tracoStarted, alvos);
       tracoStarted = true;
     }
   }
