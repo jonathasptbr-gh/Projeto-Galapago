@@ -100,7 +100,9 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
   - a gerência escolhe quem empurra; essa sessão põe os commits dos outros ramos sobre o `main`, roda o gate uma vez e publica;
   - cada commit fica com o seu lote, para reverter um sem os outros; se o CI cair, o dono do teste que falhou conserta, e sem dono claro sai o último lote que entrou.
 - Na sessão na nuvem o operador autorizou push direto em `main`; o branch `claude/*` da sessão não publica. Clone raso: `git fetch --unshallow` antes do build (senão a versão sai `.dev`).
-- Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`. No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
+- Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`.
+- O push vai num comando sozinho, exatamente assim: é o único que o operador liberou para todas as sessões (`.claude/settings.json`); forçar fica de fora.
+- No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
 - Conferir com `tools/estado.sh --ci` que o site serve o jogo do HEAD. Push só de documentação roda só o guardião e não publica: o site segue no último código aprovado.
 - Reverter: `git revert` do commit e novo push em `main` (republica o anterior).
 
