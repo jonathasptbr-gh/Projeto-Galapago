@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { CameraVista } from './camera_vista';
 
 /*
  * CACHE DO MAPA DE SOMBRA ESTÁTICO + REMENDO DOS DINÂMICOS (L3.5, P1, 2026-12-15).
@@ -259,12 +260,14 @@ export function alturaSobreOChao(
 /**
  * Pixels do buffer por unidade de mundo de uma câmera ortográfica desenhando
  * num alvo `w × h` (o maior dos dois eixos: vale para qualquer direção).
- * `NaN` para câmera não ortográfica.
+ * Na CÂMERA PRÓXIMA, a do chão mais perto da câmera, a maior da tela; `NaN` nas outras.
  */
 export function pxPorUnidade(camera: THREE.Camera, w: number, h: number): number {
-  if (!(camera as THREE.OrthographicCamera).isOrthographicCamera) return Number.NaN;
   const p = camera.projectionMatrix.elements;
-  return Math.max(Math.abs(p[0]) * w, Math.abs(p[5]) * h) / 2;
+  const px = Math.max(Math.abs(p[0]) * w, Math.abs(p[5]) * h) / 2;
+  if ((camera as THREE.OrthographicCamera).isOrthographicCamera) return px;
+  const perto = (camera as CameraVista).chaoPerto;
+  return perto > 0 ? px / perto : Number.NaN;
 }
 
 /**
