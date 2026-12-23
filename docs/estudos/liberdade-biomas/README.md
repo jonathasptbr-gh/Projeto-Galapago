@@ -1,9 +1,9 @@
 # Biomas: o que falta e do que cada um é feito
 
 Estado: aberto
-Destino: aprovado, cada seção vai ao conceito dos [biomas](../../conceito/biomas.md) e a uma linha do [roadmap](../../ROADMAP.md).
+Destino: aprovado como cardápio; cada ficha sai daqui para o [conceito](../../conceito/biomas.md) ou o guia quando o seu item LC do [roadmap](../../ROADMAP.md) entra.
 
-Apoio do estudo de [liberdade criativa](../liberdade/README.md). As faixas frias são as do conceito. Este texto as detalha, refaz dois lugares que já existem e propõe um novo, o vale cárstico.
+Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do estilo. Tundra, calota e estepe ficam para depois. As faixas frias são as do conceito. Este texto as detalha, refaz dois lugares que já existem e propõe um novo, o vale cárstico.
 
 ## Regras para todos
 
@@ -147,8 +147,7 @@ Apoio do estudo de [liberdade criativa](../liberdade/README.md). As faixas frias
 ## O que não recomendo agora
 
 - **Savana e deserto quente:** pedem árvores e bichos tropicais, e a palmeira já saiu por destoar do mundo temperado. A estepe cobre o papel de lugar seco.
-- **Montanha:** o [plano](../../conceito/montanha.md) já a cobre. A ela só somo a vida do cume, no estudo principal.
-- **Pergunta 1 do conceito** (conífera ou abeto): o git mostra que o operador já decidiu, a conífera fica ao lado do abeto. A pergunta pode sair.
+- **Montanha:** o [plano](../../conceito/montanha.md) já a cobre. A ela só somo a vida do cume (LC12).
 
 ## O que não verifiquei
 

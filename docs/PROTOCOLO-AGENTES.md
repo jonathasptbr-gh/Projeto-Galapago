@@ -118,8 +118,16 @@ Mensagens ao operador, em português, marcadas no início:
 Fora sempre: seção vazia, pedido óbvio ("teste no aparelho"), número que não muda decisão e repetição. O link do jogo vai sem debug; o PWA já está instalado, e o encaminhamento do link ao app depende do Android.
 
 Sessão aberta pela gerência manda o relatório inteiro por `send_message` (`@parent`) neste formato: **entregue** (uma ou duas frases), **commit e versão**, **como testar** (com o link), **sem verificar**, **descartado** (achado ou sobra, com o motivo; se houver), **decisão pendente** (ou "nenhuma").
-Lote que não cabe na sessão: o relatório diz o que está pronto, o que falta e traz preenchido o prompt de [§Abrir uma sessão](#abrir-uma-sessão) para a próxima.
-No chat da sessão, uma linha só. A gerência traduz para o operador.
+Lote que não cabe na sessão: o relatório diz o que está pronto, o que falta e traz preenchido o prompt de [§Abrir uma sessão](#abrir-uma-sessão) para a próxima. No chat da sessão, uma linha só. A gerência traduz para o operador.
+
+## Piloto da liberdade criativa
+
+Só nos lotes que a gerência marcar, por dois lotes de teste; o [contrato](../AGENTS.md) só muda depois do sim do operador. A peça cumpre os [princípios](conceito/estilo.md#princípios); na dúvida entre dois níveis, vale o mais restrito.
+- **Verde, faz e publica:** planta, pedra ou bicho pequeno em bioma que existe; variação, cor, posição ou reação; som CC0 no volume de hoje. Um elemento por commit e até 5% a mais de triângulos ou chamadas no lugar mais pesado.
+- **Amarelo, faz e deixa desligado** (uma opção por pacote em ⚙, com TELEPORTE): bioma, água, relevo, luz, noite, cor geral, aparência da criatura, árvore nova, regra nova de comida, abrigo ou perigo.
+- **Vermelho, pergunta antes:** gasto, remoção, densidade da grama, metas de desempenho, controles, câmera, premissa, narrativa, perda de save, algo já recusado, contrato.
+- **Revisão:** até 6 cenas numeradas, com antes e depois. Ele responde números ("1 3 sim, 2 não, 5 menos"); "menos" vale uma rodada, e o segundo vira conversa. Silêncio nunca é sim: o amarelo segue desligado.
+- **Desfazer e freio:** no verde, reverter o commit; no amarelo recusado, tirar o código e pôr o motivo nas Armadilhas. Com 3 pacotes amarelos à espera ou 10 verdes não olhados, só se corrige bug.
 
 ## Papéis
 

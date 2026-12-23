@@ -52,6 +52,16 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | RT8 | **Relevo do mapa todo** (R38, DS12) | colinas, barrancos, pequenas ravinas e desníveis na floresta, no campo e na serra, em opção desligada ([conceito](conceito/biomas.md#relevo-fora-da-montanha-rt8-aprovado)). Depois da MA3 e antes da MA4; cavernas, só com conceito próprio |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
+| LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
+| LC2 | **Encher a serra** | urze, pedra, capim e o castelo de pedra ([lugares](conceito/biomas.md#lugares-aprovados-lc2-lc6-lc9-e-lc13-a-lc16)); hoje é o lugar mais vazio |
+| LC3, LC4 | **Contraste da criatura; botão REVISÃO** | achá-la em 1 segundo na mata, no inverno e à noite; cenas com antes e depois em ⚙ |
+| LC8, LC10 | **Planta no lugar certo; terra exposta** | sub-bosque pelo bioma, sem flor na rocha nua; barranco, ravina e clareira sem listra nem mancha lisa |
+| LC5 | **Mata em zonas** | as mesmas árvores em bosque, borda e clareira |
+| LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
+| LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |
+| LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |
+| LC17 | **Cor da água por lugar** | rio, lago e pântano distintos; opção desligada |
+| LC13–LC16 | **Biomas novos** | nesta ordem: mata fria, taiga, turfeira e vale cárstico, este só com conceito antes |
 
 ## Músculo — depois do teste do esqueleto
 
