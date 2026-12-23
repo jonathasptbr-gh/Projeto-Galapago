@@ -18,9 +18,6 @@ const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.mjs',
-  // CI (job `e2e (resto)` de web.yml): os specs que têm job próprio, separados
-  // por vírgula. Vazio = todos.
-  testIgnore: (process.env.GALAPAGO_E2E_IGNORAR ?? '').split(',').filter(Boolean).map((nome) => `**/${nome.trim()}`),
   outputDir: './test-results',
   fullyParallel: false,
   workers: 1,
@@ -39,7 +36,9 @@ export default defineConfig({
   use: {
     baseURL,
     viewport: { width: 390, height: 844 },
-    trace: 'retain-on-failure',
+    // Só ações, console e rede, mais a captura final da falha: copiar a página a cada ação leva o teste que
+    // desenha de 31 para 49 s. Para ver a página passo a passo, repita o teste com `--trace on`.
+    trace: { mode: 'retain-on-failure', screenshots: false, snapshots: false },
     screenshot: 'only-on-failure',
     launchOptions: {
       // Chromium já instalado na máquina (ex.: sessão na nuvem, cuja revisão

@@ -1,5 +1,8 @@
 import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
+import { AvisoDeCasosLentos } from './tests/apoio/casos_lentos';
+
+const LIMITE_MS = 20_000;
 
 export default defineConfig({
   test: {
@@ -17,7 +20,8 @@ export default defineConfig({
     // Limite por caso. Caso que passa de ~10 s sozinho se divide ou
     // reaproveita a janela gerada (guia web, "Testes lentos"); subir o
     // limite não é a correção.
-    testTimeout: 20_000,
-    hookTimeout: 20_000,
+    testTimeout: LIMITE_MS,
+    hookTimeout: LIMITE_MS,
+    reporters: ['default', new AvisoDeCasosLentos(LIMITE_MS)],
   },
 });

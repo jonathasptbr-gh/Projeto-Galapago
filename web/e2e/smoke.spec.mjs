@@ -82,170 +82,169 @@ async function abrir(page) {
   });
 }
 
-test('boot e opções pelo main + Worker reais', async ({ page }) => {
-  await test.step('boot da seed 42 com assets e desenho reais', async () => {
-    const flora = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/data/flora.json'));
-    // Árvores F1 (oficiais desde 2026-12-04): somadas ao asset congelado.
-    const floraF1 = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/data/flora_f1.json'));
-    const lobo = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/models/Lobo.glb'));
-    await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
-    expect((await flora).status()).toBe(200);
-    expect((await floraF1).status()).toBe(200);
-    expect((await lobo).status()).toBe(200);
-    await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'));
-    await expect(page.locator('#loading')).not.toHaveClass(/err/);
-    await expect(page.locator('#loading')).toHaveClass(/off/);
-    // Versão 0.S.P no canto da HUD; o build do CI tem histórico, nunca `.dev`.
-    await expect(page.locator('#version')).toHaveText(/^v0\.\d+\.\d+$/);
-    const boot = await page.evaluate(() => {
-      const g = window.__GALAPAGO__;
-      // Pausa só a autonomia enquanto o Worker prepara a janela. O laço,
-      // renderização e streaming continuam rodando sem chamadas diretas.
-      g.corpo._autoEspera = 180;
-      g.corpo.autonomia = 'parado';
-      let wolfMeshes = 0;
-      g.world.wolf.root.traverse((object) => { if (object.isMesh) wolfMeshes++; });
-      const terrain = g.cenaJanela.grupoConteudo.getObjectByName('terreno_gerado');
-      return {
-        seed: g.semente,
-        origin: g.origem,
-        body: [g.corpo.pos.x, g.corpo.pos.y].every(Number.isFinite),
-        route: g.corpo.emRota(),
-        wolfMeshes,
-        terrainVertices: terrain?.geometry.getAttribute('position').count ?? 0,
-        grassTufts: g.grama.tufos,
-        grassInScene: g.grama.mesh.parent !== null,
-        detailedFlora: g.cenaJanela.flora !== null,
-      };
-    });
-    expect(boot.seed).toBe(42);
-    // S1: o link com semente tem prioridade — a tela de abertura não aparece.
-    await expect(page.locator('#abertura')).toBeHidden();
-    expect(boot.body).toBe(true);
-    expect(boot.route).toBe(false);
-    expect(boot.wolfMeshes).toBeGreaterThan(0);
-    expect(boot.terrainVertices).toBeGreaterThan(0);
-    expect(boot.grassTufts).toBeGreaterThan(0);
-    expect(boot.grassInScene).toBe(true);
-    expect(boot.detailedFlora).toBe(true);
-    await assertRendered();
-    await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
-    await expect(page.locator('#relogio')).not.toContainText('--:--');
-    await expect(page.locator('#fps')).toContainText(/\d+ fps/);
-    await expect(page.locator('#fpsPotencial')).toContainText(/potencial \d+ fps/);
+test('boot da seed 42 com assets e desenho reais', async ({ page }) => {
+  const flora = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/data/flora.json'));
+  // Árvores F1 (oficiais desde 2026-12-04): somadas ao asset congelado.
+  const floraF1 = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/data/flora_f1.json'));
+  const lobo = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/models/Lobo.glb'));
+  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  expect((await flora).status()).toBe(200);
+  expect((await floraF1).status()).toBe(200);
+  expect((await lobo).status()).toBe(200);
+  await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'));
+  await expect(page.locator('#loading')).not.toHaveClass(/err/);
+  await expect(page.locator('#loading')).toHaveClass(/off/);
+  // Versão 0.S.P no canto da HUD; o build do CI tem histórico, nunca `.dev`.
+  await expect(page.locator('#version')).toHaveText(/^v0\.\d+\.\d+$/);
+  const boot = await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    // Pausa só a autonomia enquanto o Worker prepara a janela. O laço,
+    // renderização e streaming continuam rodando sem chamadas diretas.
+    g.corpo._autoEspera = 180;
+    g.corpo.autonomia = 'parado';
+    let wolfMeshes = 0;
+    g.world.wolf.root.traverse((object) => { if (object.isMesh) wolfMeshes++; });
+    const terrain = g.cenaJanela.grupoConteudo.getObjectByName('terreno_gerado');
+    return {
+      seed: g.semente,
+      origin: g.origem,
+      body: [g.corpo.pos.x, g.corpo.pos.y].every(Number.isFinite),
+      route: g.corpo.emRota(),
+      wolfMeshes,
+      terrainVertices: terrain?.geometry.getAttribute('position').count ?? 0,
+      grassTufts: g.grama.tufos,
+      grassInScene: g.grama.mesh.parent !== null,
+      detailedFlora: g.cenaJanela.flora !== null,
+    };
   });
+  expect(boot.seed).toBe(42);
+  // S1: o link com semente tem prioridade — a tela de abertura não aparece.
+  await expect(page.locator('#abertura')).toBeHidden();
+  expect(boot.body).toBe(true);
+  expect(boot.route).toBe(false);
+  expect(boot.wolfMeshes).toBeGreaterThan(0);
+  expect(boot.terrainVertices).toBeGreaterThan(0);
+  expect(boot.grassTufts).toBeGreaterThan(0);
+  expect(boot.grassInScene).toBe(true);
+  expect(boot.detailedFlora).toBe(true);
+  await assertRendered();
+  await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
+  await expect(page.locator('#relogio')).not.toContainText('--:--');
+  await expect(page.locator('#fps')).toContainText(/\d+ fps/);
+  await expect(page.locator('#fpsPotencial')).toContainText(/potencial \d+ fps/);
+});
 
-  await test.step('opções abrem pela HUD real', async () => {
-    await page.getByRole('button', { name: 'Opções', exact: true }).click();
-    await expect(page.locator('#configPanel')).toBeVisible();
-    // Categorias recolhidas por padrão; a versão aparece sem abrir nada.
-    await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
-    await expect(page.locator('#versaoInfo')).toHaveText(/^VERSÃO 0\.\d+\.\d+$/);
-    await expect(page.locator('#habFogo')).toBeHidden();
-    for (const grupo of ['CONTROLE E CÂMERA', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
-      await page.locator('#configPanel summary', { hasText: grupo }).click();
-    }
-    await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(4);
-    // E2b: o seletor de habilidades (as 4 desligadas por padrão) substituiu HABILIDADES DE TESTE.
-    await expect(page.getByRole('button', { name: 'FOGO · TIRO: OFF', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'VENTO · BOTE: OFF', exact: true })).toBeVisible();
-    await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
-    await expect(page.locator('#sementeInfo')).toHaveText('SEMENTE 42');
-    await expect(page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true })).toBeVisible();
-    // O painel de debug abre e fecha pelas opções, sem mexer no link.
-    await page.getByRole('button', { name: 'PAINEL DEBUG: ON', exact: true }).click();
-    await expect(page.locator('#debug')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'ESPERAR GPU: OFF', exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: 'PAINEL DEBUG: OFF', exact: true }).click();
-    await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
-    // MODO: NATURAL ↔ ARTÍSTICO (o passe da pintura compila e desenha); a escolha fica gravada.
-    // O Pixel 1/3 saiu do menu, mas segue no código: trocado direto e desenhado.
-    // Uma avaliação só (o quadro do SwiftShader é lento): erro de shader vira console.error.
-    await expect(page.locator('#modo')).toHaveText('MODO: NATURAL');
-    await expect(page.locator('#imagem')).toHaveCount(0);
-    await expect(page.locator('#qualidade')).toHaveCount(0);
-    const imagem = await page.evaluate(() => {
-      const g = window.__GALAPAGO__;
-      const botao = document.getElementById('modo');
-      const cena = g.world.group.parent;
-      const medir = () => {
-        g.pipeline.render(cena, g.rig.camera);
-        return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-modo') };
-      };
-      const passo = () => { botao.click(); return medir(); };
-      const cheio = g.pipeline.getSize().w;
-      const r = { cheio, artistico: passo(), natural: passo() };
-      g.imagem.aplicar('pixel3', g.pipeline.dpr);
-      r.pixel = medir();
-      g.imagem.aplicar('normal', g.pipeline.dpr);
-      r.normal = medir();
-      r.perdido = g.pipeline.renderer.getContext().isContextLost();
-      return r;
-    });
-    expect(imagem.artistico).toMatchObject({ texto: 'MODO: ARTÍSTICO (EM CONSTRUÇÃO)', salvo: 'artistico' });
-    expect(imagem.artistico.w).toBeLessThan(imagem.cheio * 0.4);
-    expect(imagem.natural).toMatchObject({ texto: 'MODO: NATURAL', w: imagem.cheio, salvo: 'natural' });
-    expect(imagem.pixel.w).toBeLessThan(imagem.cheio * 0.4);
-    expect(imagem.normal.w).toBe(imagem.cheio);
-    for (const k of ['artistico', 'natural', 'pixel', 'normal']) expect(imagem[k].calls).toBeGreaterThan(0);
-    expect(imagem.perdido).toBe(false);
-    // Toque fora do painel fecha e não chega ao jogo (o lobo não ganha rota).
-    const caixa = await page.locator('#configPanel').boundingBox();
-    expect(caixa.x).toBeGreaterThan(12);
-    await page.mouse.click(6, page.viewportSize().height / 2);
-    await expect(page.locator('#configPanel')).toBeHidden();
-    await expect(page.locator('#configFundo')).toBeHidden();
-    expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(false);
-    // Reabrir: tudo recolhido de novo, nada guardado.
-    await page.getByRole('button', { name: 'Opções', exact: true }).click();
-    await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
-    // TESTES DA VERSÃO: cada botão troca o rótulo, a chave e a preferência; dois cliques voltam.
-    await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
-    // Padrões de visual do operador (2026-12-17): nitidez 1×, FXAA ligado, sombra guardada 1 px.
-    await expect(page.locator('#testeNitidez')).toHaveText('NITIDEZ: 1×');
-    await expect(page.locator('#testeFxaa')).toHaveText('FXAA NA ALTA: LIGADO');
-    await expect(page.locator('#sombraGrade')).toHaveText('SOMBRA NA GRADE: ON');
-    await expect(page.locator('#sombraGuardada')).toHaveText('SOMBRA GUARDADA: 1 px');
-    await expect(page.locator('#tetoSombra')).toHaveText('TETO DA SOMBRA: SEM');
-    const testes = await page.evaluate(() => {
-      const g = window.__GALAPAGO__;
-      const clicar = (id) => { document.getElementById(id).click(); return document.getElementById(id).textContent; };
-      const r = {
-        nitidez: [clicar('testeNitidez'), g.pipeline.nitidez, localStorage.getItem('galapago-teste-nitidez')],
-        fxaa: [clicar('testeFxaa'), g.pipeline.fxaaForcado, localStorage.getItem('galapago-teste-fxaa-alta')],
-        lamina: [clicar('testeLamina'), g.otim.laminaMinima, localStorage.getItem('galapago-teste-lamina-minima')],
-        ordem: [clicar('testeOrdemOpacos'), g.otim.ordemOpacos, localStorage.getItem('galapago-teste-ordem-opacos')],
-        mediump: [clicar('testeMediump'), g.otim.mediumpFragmento, localStorage.getItem('galapago-teste-mediump')],
-      };
-      g.pipeline.render(g.world.group.parent, g.rig.camera);
-      for (let i = 0; i < 4; i++) clicar('testeNitidez');
-      for (const id of ['testeFxaa', 'testeLamina', 'testeOrdemOpacos', 'testeMediump']) clicar(id);
-      g.pipeline.render(g.world.group.parent, g.rig.camera);
-      r.volta = [g.pipeline.nitidez, g.pipeline.fxaaForcado, g.otim.laminaMinima, g.otim.ordemOpacos, g.otim.mediumpFragmento];
-      r.perdido = g.pipeline.renderer.getContext().isContextLost();
-      return r;
-    });
-    expect(testes.nitidez).toEqual(['NITIDEZ: 0×', 0, '0']);
-    expect(testes.fxaa).toEqual(['FXAA NA ALTA: DESLIGADO', false, '0']);
-    expect(testes.lamina).toEqual(['LÂMINA MÍNIMA: OFF', false, '0']);
-    expect(testes.ordem).toEqual(['ORDEM DOS OPACOS: OFF', false, '0']);
-    expect(testes.mediump).toEqual(['MEDIUMP: OFF', false, '0']);
-    expect(testes.volta).toEqual([1, true, true, true, true]);
-    expect(testes.perdido).toBe(false);
-    // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
-    const modoCaminho = await page.evaluate(() => {
-      const b = document.getElementById('caminhoModo');
-      const r = [b.textContent];
-      b.click();
-      r.push(b.textContent, localStorage.getItem('galapago-caminho-so-destino'));
-      b.click();
-      r.push(b.textContent, localStorage.getItem('galapago-caminho-so-destino'));
-      return r;
-    });
-    expect(modoCaminho).toEqual(['CAMINHO: PONTILHADO', 'CAMINHO: SÓ DESTINO', '1', 'CAMINHO: PONTILHADO', '0']);
-    await page.mouse.click(6, page.viewportSize().height / 2);
-    await expect(page.locator('#configPanel')).toBeHidden();
+test('opções abrem pela HUD real', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Opções', exact: true }).click();
+  await expect(page.locator('#configPanel')).toBeVisible();
+  // Categorias recolhidas por padrão; a versão aparece sem abrir nada.
+  await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
+  await expect(page.locator('#versaoInfo')).toHaveText(/^VERSÃO 0\.\d+\.\d+$/);
+  await expect(page.locator('#habFogo')).toBeHidden();
+  for (const grupo of ['CONTROLE E CÂMERA', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
+    await page.locator('#configPanel summary', { hasText: grupo }).click();
+  }
+  await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(4);
+  // E2b: o seletor de habilidades (as 4 desligadas por padrão) substituiu HABILIDADES DE TESTE.
+  await expect(page.getByRole('button', { name: 'FOGO · TIRO: OFF', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'VENTO · BOTE: OFF', exact: true })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
+  await expect(page.locator('#sementeInfo')).toHaveText('SEMENTE 42');
+  await expect(page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true })).toBeVisible();
+  // O painel de debug abre e fecha pelas opções, sem mexer no link.
+  await page.getByRole('button', { name: 'PAINEL DEBUG: ON', exact: true }).click();
+  await expect(page.locator('#debug')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'ESPERAR GPU: OFF', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'PAINEL DEBUG: OFF', exact: true }).click();
+  await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
+  // MODO: NATURAL ↔ ARTÍSTICO (o passe da pintura compila e desenha); a escolha fica gravada.
+  // O Pixel 1/3 saiu do menu, mas segue no código: trocado direto e desenhado.
+  // Uma avaliação só (o quadro do SwiftShader é lento): erro de shader vira console.error.
+  await expect(page.locator('#modo')).toHaveText('MODO: NATURAL');
+  await expect(page.locator('#imagem')).toHaveCount(0);
+  await expect(page.locator('#qualidade')).toHaveCount(0);
+  const imagem = await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    const botao = document.getElementById('modo');
+    const cena = g.world.group.parent;
+    const medir = () => {
+      g.pipeline.render(cena, g.rig.camera);
+      return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-modo') };
+    };
+    const passo = () => { botao.click(); return medir(); };
+    const cheio = g.pipeline.getSize().w;
+    const r = { cheio, artistico: passo(), natural: passo() };
+    g.imagem.aplicar('pixel3', g.pipeline.dpr);
+    r.pixel = medir();
+    g.imagem.aplicar('normal', g.pipeline.dpr);
+    r.normal = medir();
+    r.perdido = g.pipeline.renderer.getContext().isContextLost();
+    return r;
   });
+  expect(imagem.artistico).toMatchObject({ texto: 'MODO: ARTÍSTICO (EM CONSTRUÇÃO)', salvo: 'artistico' });
+  expect(imagem.artistico.w).toBeLessThan(imagem.cheio * 0.4);
+  expect(imagem.natural).toMatchObject({ texto: 'MODO: NATURAL', w: imagem.cheio, salvo: 'natural' });
+  expect(imagem.pixel.w).toBeLessThan(imagem.cheio * 0.4);
+  expect(imagem.normal.w).toBe(imagem.cheio);
+  for (const k of ['artistico', 'natural', 'pixel', 'normal']) expect(imagem[k].calls).toBeGreaterThan(0);
+  expect(imagem.perdido).toBe(false);
+  // Toque fora do painel fecha e não chega ao jogo (o lobo não ganha rota).
+  const caixa = await page.locator('#configPanel').boundingBox();
+  expect(caixa.x).toBeGreaterThan(12);
+  await page.mouse.click(6, page.viewportSize().height / 2);
+  await expect(page.locator('#configPanel')).toBeHidden();
+  await expect(page.locator('#configFundo')).toBeHidden();
+  expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(false);
+  // Reabrir: tudo recolhido de novo, nada guardado.
+  await page.getByRole('button', { name: 'Opções', exact: true }).click();
+  await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
+  // TESTES DA VERSÃO: cada botão troca o rótulo, a chave e a preferência; dois cliques voltam.
+  await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
+  // Padrões de visual do operador (2026-12-17): nitidez 1×, FXAA ligado, sombra guardada 1 px.
+  await expect(page.locator('#testeNitidez')).toHaveText('NITIDEZ: 1×');
+  await expect(page.locator('#testeFxaa')).toHaveText('FXAA NA ALTA: LIGADO');
+  await expect(page.locator('#sombraGrade')).toHaveText('SOMBRA NA GRADE: ON');
+  await expect(page.locator('#sombraGuardada')).toHaveText('SOMBRA GUARDADA: 1 px');
+  await expect(page.locator('#tetoSombra')).toHaveText('TETO DA SOMBRA: SEM');
+  const testes = await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    const clicar = (id) => { document.getElementById(id).click(); return document.getElementById(id).textContent; };
+    const r = {
+      nitidez: [clicar('testeNitidez'), g.pipeline.nitidez, localStorage.getItem('galapago-teste-nitidez')],
+      fxaa: [clicar('testeFxaa'), g.pipeline.fxaaForcado, localStorage.getItem('galapago-teste-fxaa-alta')],
+      lamina: [clicar('testeLamina'), g.otim.laminaMinima, localStorage.getItem('galapago-teste-lamina-minima')],
+      ordem: [clicar('testeOrdemOpacos'), g.otim.ordemOpacos, localStorage.getItem('galapago-teste-ordem-opacos')],
+      mediump: [clicar('testeMediump'), g.otim.mediumpFragmento, localStorage.getItem('galapago-teste-mediump')],
+    };
+    g.pipeline.render(g.world.group.parent, g.rig.camera);
+    for (let i = 0; i < 4; i++) clicar('testeNitidez');
+    for (const id of ['testeFxaa', 'testeLamina', 'testeOrdemOpacos', 'testeMediump']) clicar(id);
+    g.pipeline.render(g.world.group.parent, g.rig.camera);
+    r.volta = [g.pipeline.nitidez, g.pipeline.fxaaForcado, g.otim.laminaMinima, g.otim.ordemOpacos, g.otim.mediumpFragmento];
+    r.perdido = g.pipeline.renderer.getContext().isContextLost();
+    return r;
+  });
+  expect(testes.nitidez).toEqual(['NITIDEZ: 0×', 0, '0']);
+  expect(testes.fxaa).toEqual(['FXAA NA ALTA: DESLIGADO', false, '0']);
+  expect(testes.lamina).toEqual(['LÂMINA MÍNIMA: OFF', false, '0']);
+  expect(testes.ordem).toEqual(['ORDEM DOS OPACOS: OFF', false, '0']);
+  expect(testes.mediump).toEqual(['MEDIUMP: OFF', false, '0']);
+  expect(testes.volta).toEqual([1, true, true, true, true]);
+  expect(testes.perdido).toBe(false);
+  // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
+  const modoCaminho = await page.evaluate(() => {
+    const b = document.getElementById('caminhoModo');
+    const r = [b.textContent];
+    b.click();
+    r.push(b.textContent, localStorage.getItem('galapago-caminho-so-destino'));
+    b.click();
+    r.push(b.textContent, localStorage.getItem('galapago-caminho-so-destino'));
+    return r;
+  });
+  expect(modoCaminho).toEqual(['CAMINHO: PONTILHADO', 'CAMINHO: SÓ DESTINO', '1', 'CAMINHO: PONTILHADO', '0']);
+  await page.mouse.click(6, page.viewportSize().height / 2);
+  await expect(page.locator('#configPanel')).toBeHidden();
 });
 
 test('cenário preparado cruza a borda pelo loop e consome o prefetch real', async ({ page }) => {

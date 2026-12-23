@@ -6,11 +6,11 @@ import { expect, test } from '@playwright/test';
 // o quadro de antes e o de depois são do mesmo instante. Com o relógio virtual os
 // tempos medidos são 0 (o `performance.now` não anda dentro do quadro): esta prova
 // confere sequência, restauração e imagem, não números.
-test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes de diferença)', async ({ page }) => {
-  // 15 min, como o resto (playwright.config.mjs): o run 521 cortou aos 7 min num
-  // runner lento (smoke a 7,3 min); localmente a prova leva ~2 min.
-  test.setTimeout(900_000);
-  const errors = [];
+// Três testes, cada um com o jogo aberto do zero: no CI eles se repartem entre os jobs.
+let errors, antes, tocar;
+
+test.beforeEach(async ({ page }) => {
+  errors = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
   page.on('console', (message) => {
@@ -76,8 +76,8 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
 
   // Com o relógio parado o clique do Playwright espera quadros de animação que não vêm:
   // o toque é o `click()` do próprio botão (o mesmo evento que o dedo gera).
-  const tocar = (id) => page.evaluate((i) => document.getElementById(i).click(), id);
-  const antes = await page.evaluate(() => {
+  tocar = (id) => page.evaluate((i) => document.getElementById(i).click(), id);
+  antes = await page.evaluate(() => {
     window.__A = window.__quadroParado();
     // O mesmo quadro duas vezes: o desenho parado é determinístico.
     const de_novo = window.__diferenca(window.__A, window.__quadroParado());
@@ -86,101 +86,106 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
   });
   expect(antes.naoVazio).toBe(true);
   expect(antes.de_novo).toBe(0);
+  await tocar('config');
+  await expect(page.locator('#configPanel')).toHaveClass(/on/);
+});
 
-  await test.step('o botão abre o teste e cancela; tudo volta', async () => {
-    await tocar('config');
-    await expect(page.locator('#configPanel')).toHaveClass(/on/);
-    // O botão mora em MEDIÇÃO E TESTES; abrir a categoria não mexe no teste.
-    await expect(page.locator('#grupoMedicao #testeGpu')).toHaveText('TESTE DE GPU');
-    await page.evaluate(() => { document.getElementById('grupoMedicao').open = true; });
-    // Opções curtas antes do clique (o botão usa as opções do teste).
-    await page.evaluate(() => Object.assign(window.__GALAPAGO__.testeGpu.teste.opcoes,
-      { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0 }));
-    await tocar('testeGpu');
-    await expect(page.locator('#testeGpu')).toHaveText(/CANCELAR TESTE/);
-    // Até a 3ª etapa estar aplicada (a 2ª pode trocar o mapa de sombra).
-    for (let k = 0; k < 80; k++) {
-      const p = await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.progresso.feito);
-      if (p >= 3) break;
-      await page.clock.runFor(16);
-    }
-    expect(await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.estado)).toBe('medindo');
-    await page.evaluate(() => {
-      window.__GALAPAGO__.testeGpu.aoFim = () => { window.__B = window.__quadroParado(); };
-    });
-    await tocar('testeGpu');
-    expect(await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.estado)).toBe('interrompido');
-    await expect(page.locator('#testeGpuResultado')).toContainText('interrompido (cancelado)');
-    await expect(page.locator('#testeGpu')).toHaveText('TESTE DE GPU');
-    const depois = await page.evaluate(() => ({ estado: window.__estadoGpu(), dif: window.__diferenca(window.__A, window.__B) }));
-    expect(depois.estado).toEqual(antes.estado);
-    expect(depois.dif).toBe(0);
+test.afterEach(() => expect(errors).toEqual([]));
+
+test('TESTE DE GPU: o botão abre o teste e cancela; tudo volta (0 bytes de diferença)', async ({ page }) => {
+  // O botão mora em MEDIÇÃO E TESTES; abrir a categoria não mexe no teste.
+  await expect(page.locator('#grupoMedicao #testeGpu')).toHaveText('TESTE DE GPU');
+  await page.evaluate(() => { document.getElementById('grupoMedicao').open = true; });
+  // Opções curtas antes do clique (o botão usa as opções do teste).
+  await page.evaluate(() => Object.assign(window.__GALAPAGO__.testeGpu.teste.opcoes,
+    { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0 }));
+  await tocar('testeGpu');
+  await expect(page.locator('#testeGpu')).toHaveText(/CANCELAR TESTE/);
+  // Até a 3ª etapa estar aplicada (a 2ª pode trocar o mapa de sombra).
+  for (let k = 0; k < 80; k++) {
+    const p = await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.progresso.feito);
+    if (p >= 3) break;
+    await page.clock.runFor(16);
+  }
+  expect(await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.estado)).toBe('medindo');
+  await page.evaluate(() => {
+    window.__GALAPAGO__.testeGpu.aoFim = () => { window.__B = window.__quadroParado(); };
   });
+  await tocar('testeGpu');
+  expect(await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.estado)).toBe('interrompido');
+  await expect(page.locator('#testeGpuResultado')).toContainText('interrompido (cancelado)');
+  await expect(page.locator('#testeGpu')).toHaveText('TESTE DE GPU');
+  const depois = await page.evaluate(() => ({ estado: window.__estadoGpu(), dif: window.__diferenca(window.__A, window.__B) }));
+  expect(depois.estado).toEqual(antes.estado);
+  expect(depois.dif).toBe(0);
+});
 
-  await test.step('o teste inteiro: todas as etapas, referência 3×, restaurado e o mesmo quadro', async () => {
-    // As etapas são as que o jogo pôs na fila (`etapasDoJogo`, pelo perfil e pela
-    // cena): etapa nova não mexe aqui. A prova é que cada uma roda, sai no
-    // resultado e devolve o jogo como estava.
-    const { total, etapas } = await page.evaluate(() => {
-      const g = window.__GALAPAGO__;
-      window.__B = null;
-      g.testeGpu.aoFim = () => { window.__B = window.__quadroParado(); window.__estadoFim = window.__estadoGpu(); };
-      g.testeGpu.iniciar({
-        aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0,
-        // 2 blocos (referência, etapa) de 1 quadro: o CI desenha ~1–2 s por quadro.
-        intercalado: { blocos: 2, quadros: 1, descartar: 0 },
-      });
-      const t = g.testeGpu.teste;
-      return { total: t.progresso.total, etapas: [...new Set(t.seq.flatMap((i) => (i.etapa ? [i.etapa.id] : [])))] };
+// Todas as etapas, metade em cada teste: uma sim, uma não, na ordem do jogo.
+for (const metade of [0, 1]) test(`TESTE DE GPU: a metade ${metade + 1} das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)`, async ({ page }) => {
+  // As etapas são as que o jogo pôs na fila (`etapasDoJogo`, pelo perfil e pela
+  // cena): etapa nova não mexe aqui. A prova é que cada uma roda, sai no
+  // resultado e devolve o jogo como estava.
+  const { total, todas, etapas } = await page.evaluate((metade) => {
+    const g = window.__GALAPAGO__;
+    // A fila inteira, lida sem rodar nenhuma etapa.
+    g.testeGpu.iniciar();
+    const ids = () => [...new Set(g.testeGpu.teste.seq.flatMap((i) => (i.etapa ? [i.etapa.id] : [])))];
+    const todas = ids();
+    g.testeGpu.interromper('lista lida');
+    window.__B = null;
+    g.testeGpu.aoFim = () => { window.__B = window.__quadroParado(); window.__estadoFim = window.__estadoGpu(); };
+    g.testeGpu.iniciar({
+      aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0,
+      // 2 blocos (referência, etapa) de 1 quadro: o CI desenha ~1–2 s por quadro.
+      intercalado: { blocos: 2, quadros: 1, descartar: 0 },
+    }, todas.filter((_, i) => i % 2 === metade));
+    return { total: g.testeGpu.teste.progresso.total, todas, etapas: ids() };
+  }, metade);
+  expect(etapas).toEqual(todas.filter((_, i) => i % 2 === metade));
+  // Uma de cada parte da lista; com céu limpo, as das poças ficam de fora.
+  expect(todas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'dpr-1', 'dpr-1.5']));
+  expect(todas).not.toContain('agua-caustica-nova');
+  expect(todas).not.toContain('agua-pocas-so-ceu');
+  expect(todas).not.toContain('agua-sem-pocas');
+  // Cada etapa em 2 blocos (referência, etapa), mais a referência longa.
+  expect(total).toBe(2 * etapas.length + 1);
+  const visto = new Set();
+  for (let k = 0; k < 900; k++) {
+    const s = await page.evaluate(() => {
+      const t = window.__GALAPAGO__.testeGpu.teste;
+      return { estado: t.estado, item: t.itemAtual?.etapa?.id ?? (t.itemAtual ? 'ref' : null) };
     });
-    // Uma de cada parte da lista; com céu limpo, as das poças ficam de fora.
-    expect(etapas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'dpr-1', 'dpr-1.5']));
-    expect(etapas).not.toContain('agua-caustica-nova');
-    expect(etapas).not.toContain('agua-pocas-so-ceu');
-    expect(etapas).not.toContain('agua-sem-pocas');
-    // Cada etapa em 2 blocos (referência, etapa), mais a referência longa.
-    expect(total).toBe(2 * etapas.length + 1);
-    const visto = new Set();
-    for (let k = 0; k < 900; k++) {
-      const s = await page.evaluate(() => {
-        const t = window.__GALAPAGO__.testeGpu.teste;
-        return { estado: t.estado, item: t.itemAtual?.etapa?.id ?? (t.itemAtual ? 'ref' : null) };
-      });
-      if (s.item) visto.add(s.item);
-      if (s.estado !== 'medindo' && s.estado !== 'esperando') break;
-      await page.clock.runFor(16);
-    }
-    const fim = await page.evaluate(() => {
-      const g = window.__GALAPAGO__;
-      return {
-        estado: g.testeGpu.teste.estado,
-        motivo: g.testeGpu.teste.motivo,
-        registro: JSON.parse(g.registro()).teste_gpu,
-        dif: window.__diferenca(window.__A, window.__B),
-        estadoFim: window.__estadoFim,
-      };
-    });
-    expect(fim.estado).toBe('fim');
-    expect(fim.motivo).toBeNull();
-    expect([...visto].sort()).toEqual([...etapas, 'ref'].sort());
-    expect(fim.estadoFim).toEqual(antes.estado);
-    expect(fim.dif).toBe(0);
-    const reg = fim.registro;
-    expect(reg).toMatchObject({ estado: 'fim', estavel: expect.any(Boolean), erros: [], qualidade: 'alta' });
-    expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
-    expect(reg.dispositivo).toBeTruthy();
-    expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas.map((e) => e.id)).toEqual(etapas);
-    for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
-    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(etapas.length + 2);
-    await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
+    if (s.item) visto.add(s.item);
+    if (s.estado !== 'medindo' && s.estado !== 'esperando') break;
+    await page.clock.runFor(16);
+  }
+  const fim = await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    return {
+      estado: g.testeGpu.teste.estado,
+      motivo: g.testeGpu.teste.motivo,
+      registro: JSON.parse(g.registro()).teste_gpu,
+      dif: window.__diferenca(window.__A, window.__B),
+      estadoFim: window.__estadoFim,
+    };
   });
+  expect(fim.estado).toBe('fim');
+  expect(fim.motivo).toBeNull();
+  expect([...visto].sort()).toEqual([...etapas, 'ref'].sort());
+  expect(fim.estadoFim).toEqual(antes.estado);
+  expect(fim.dif).toBe(0);
+  const reg = fim.registro;
+  expect(reg).toMatchObject({ estado: 'fim', estavel: expect.any(Boolean), erros: [], qualidade: 'alta' });
+  expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
+  expect(reg.dispositivo).toBeTruthy();
+  expect(reg.resultado.referencias).toHaveLength(3);
+  expect(reg.resultado.etapas.map((e) => e.id)).toEqual(etapas);
+  for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
+  await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(etapas.length + 2);
+  await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
 
-  await test.step('o jogo volta a andar depois do teste', async () => {
-    const t0 = await page.evaluate(() => window.__GALAPAGO__.tempo.segundos);
-    await page.clock.runFor(500);
-    expect(await page.evaluate(() => window.__GALAPAGO__.tempo.segundos)).toBeGreaterThan(t0);
-  });
-
-  expect(errors).toEqual([]);
+  // O jogo volta a andar depois do teste.
+  const t0 = await page.evaluate(() => window.__GALAPAGO__.tempo.segundos);
+  await page.clock.runFor(500);
+  expect(await page.evaluate(() => window.__GALAPAGO__.tempo.segundos)).toBeGreaterThan(t0);
 });

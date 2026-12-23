@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Gate do commit: guardiões dos docs e do código + testes das ferramentas e
-# da simulação + build.
+# da simulação + build. Sem argumento, tudo. O CI roda em jobs separados:
+#   tools/testes.sh base                 tudo menos a suíte do Vitest
+#   tools/testes.sh suite [--shard=1/2]  só a suíte (as opções vão ao Vitest)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Node do CI (.nvmrc): o último bit do Float64 das funções `Math.*` muda
@@ -21,6 +23,12 @@ if [ -n "$quer" ] && [ "$tem" != "$quer" ]; then
     echo "testes.sh: AVISO — Node $tem, mas o CI roda o Node $quer (.nvmrc); hashes podem divergir." >&2
   fi
 fi
+parte=${1:-tudo}
+case $parte in
+  tudo|base) ;;
+  suite) shift; cd web; exec pnpm test "$@" ;;
+  *) echo "uso: tools/testes.sh [base | suite [opções do Vitest]]" >&2; exit 2 ;;
+esac
 tools/docs.sh
 node tools/codigo.mjs
 # O docs.test.mjs já rodou no docs.sh.
@@ -30,5 +38,5 @@ for f in tools/*.test.mjs; do
 done
 node --test "${ferramentas[@]}" tools/flora/*.test.mjs
 cd web
-pnpm test
+if [ "$parte" = tudo ]; then pnpm test; fi
 pnpm build

@@ -9,13 +9,12 @@ import { expect, test } from '@playwright/test';
 // Qualquer mudança que a assinatura, a invalidação ou os uniformes vigiados
 // deixassem passar aparece aqui como texel diferente.
 //
-// No CI roda no seu próprio job (`e2e (sombra_teto)` de web.yml): no runner a
-// prova leva 5–10 min (1,7 min na sessão na nuvem). Sozinha:
-// `pnpm exec playwright test e2e/sombra_teto.spec.mjs`.
-test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera, aterro, estação, chuva, neve, streaming e porte', async ({ page }) => {
-  // 15 min, como o resto: no runner levou 8,9–9,2 min (2026-12-17).
-  test.setTimeout(900_000);
-  const errors = [];
+// Duas metades, cada uma com o jogo aberto do zero: no CI elas se repartem entre os jobs.
+let pagina, errors, resultados, quadros, conferir, passo, relogio;
+
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  pagina = page;
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
   page.on('console', (message) => {
@@ -37,13 +36,13 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
   }), { timeout: 180_000 }).toBe(true);
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5000);
 
-  const quadros = async (n) => {
+  quadros = async (n) => {
     for (let i = 0; i < n; i++) await page.clock.runFor(16);
   };
-  const resultados = [];
+  resultados = [];
   // O mapa do último quadro × o redesenho do mesmo instante na mesma pose.
   // Controle: o lobo escondido só no redesenho de referência (a conferência tem de ver a diferença).
-  const conferir = async (rotulo, controle = false) => {
+  conferir = async (rotulo, controle = false) => {
     const r = await page.evaluate(([rot, ctl]) => {
       const g = window.__GALAPAGO__;
       const conf = (window.__confSombra ??= g.conferenciaSombra());
@@ -89,22 +88,24 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
     console.log('AC6b', JSON.stringify(r));
     return r;
   };
-  const passo = async (rotulo, acao, n, arg) => {
+  passo = async (rotulo, acao, n, arg) => {
     if (acao) await page.evaluate(acao, arg);
     await quadros(n);
     return conferir(rotulo);
   };
 
-  // Nada acontece: só o sol andando (o redesenho pelo sol a cada poucos quadros) e o lobo respirando.
-  await passo('sol andando', null, 20);
-  // Daqui em diante o relógio do dia fica parado (o sol não redesenha): os
-  // remendos se acumulam e só os eventos mudam o mapa. O fogo, o Worker e o
-  // lobo seguem no tempo real do laço.
-  const relogio = (anda) => page.evaluate((a) => {
+  // O relógio do dia parado: o sol não redesenha, os remendos se acumulam e só os
+  // eventos mudam o mapa. O fogo, o Worker e o lobo seguem no tempo real do laço.
+  relogio = (anda) => page.evaluate((a) => {
     const t = window.__GALAPAGO__.tempo;
     t.__avancar ??= t.avancar;
     t.avancar = a ? t.__avancar : () => {};
   }, anda);
+});
+
+test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera, aterro, porte e queda das folhas', async () => {
+  // Nada acontece: só o sol andando (o redesenho pelo sol a cada poucos quadros) e o lobo respirando.
+  await passo('sol andando', null, 20);
   await relogio(false);
   await passo('parado', null, 16);
   // Fogo começando ao lado do lobo, alastrando, queimando a flora e apagando.
@@ -137,6 +138,14 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
   await passo('queda andando', () => window.__GALAPAGO__.tempo.definirVelocidade(60), 12);
   await relogio(false);
   await passo('queda parada', () => window.__GALAPAGO__.tempo.definirVelocidade(1), 12);
+  await provar({ conferidas: 8, remendos: 6 });
+});
+
+test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, caminhada e streaming', async ({ page }) => {
+  await relogio(false);
+  // Outono já com as folhas caindo, como a primeira metade o deixa.
+  await page.evaluate(() => window.__GALAPAGO__.tempo.pularPara({ estacao: 2, diaDaEstacao: 20, hora: 10 }));
+  await quadros(12);
   // Chuva e neve (clima forçado, como o botão).
   await passo('chuva', () => window.__GALAPAGO__.clima.forcar('chuva'), 10);
   await passo('neve', () => {
@@ -171,6 +180,11 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
   }, 30);
   await passo('streaming assentado', null, 20);
 
+  await provar({ conferidas: 5, remendos: 2 });
+});
+
+/** Todas as conferências da metade, e quantas ao menos ela tem de ter feito (as duas somadas pedem 13 e 8). */
+async function provar(minimo) {
   // Controle: a mesma conferência vê o lobo sumir do redesenho.
   await quadros(10);
   const controle = await conferir('controle: lobo escondido', true);
@@ -178,16 +192,16 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
   expect(controle.semCache).toBeUndefined();
   expect(controle.diferentes).toBeGreaterThan(0);
 
-  console.log('AC6b motivos', JSON.stringify(await page.evaluate(() => window.__GALAPAGO__.cacheSombra.motivos)));
+  console.log('AC6b motivos', JSON.stringify(await pagina.evaluate(() => window.__GALAPAGO__.cacheSombra.motivos)));
   const conferidas = resultados.filter((r) => !r.semCache);
   // A prova só vale com conferências de verdade: na mesma pose e depois de remendos.
-  expect(conferidas.length).toBeGreaterThanOrEqual(10);
+  expect(conferidas.length).toBeGreaterThanOrEqual(minimo.conferidas);
   for (const r of conferidas) {
     expect(r.mesmaPose, `${r.rotulo}: pose`).toBe(true);
     expect(r.redesenhoB, `${r.rotulo}: o redesenho de referência`).toBe('redesenho:conferir');
     expect(r.desenhados, `${r.rotulo}: texels com sombra desenhada`).toBeGreaterThan(10_000);
     expect(r.diferentes, `${r.rotulo}: texels diferentes (${JSON.stringify(r)})`).toBe(0);
   }
-  expect(conferidas.filter((r) => r.ultimo === 'remendo' && r.seguidos >= 8).length).toBeGreaterThanOrEqual(5);
+  expect(conferidas.filter((r) => r.ultimo === 'remendo' && r.seguidos >= 8).length).toBeGreaterThanOrEqual(minimo.remendos);
   expect(errors).toEqual([]);
-});
+}

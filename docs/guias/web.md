@@ -66,7 +66,7 @@ O Vitest ([config](../../web/vitest.config.ts)) usa um worker por núcleo e 20 s
 - Gerar só o necessário: `prepararJanela` com os chunks que o caso olha, e `semGrama` quando ele lê só flora ou margem (a grama é a maior parte do preparo).
 - Caso que precisa da janela inteira com grama: um por metade da janela, e a regra da janela num caso que lê as metades da memória.
 - Laço de milhares de pontos: contar os desvios e afirmar uma vez, com o primeiro desvio na mensagem. Buffer se compara byte a byte.
-- Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>` e ordenar por `duration`.
+- A suíte lista no fim, e o CI avisa na página do run, os casos acima de 60% do limite (`casos_lentos.ts`). Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>`.
 
 ### Tempo é no bench
 
@@ -78,19 +78,19 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 ### e2e e CI
 
 Os testes de navegador moram em `web/e2e/` e rodam sobre o build. No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
-Senão, `gate` (com o bench) e `build` correm lado a lado; o `build` carimba o SHA e sobe um artefato, que todos os e2e testam e o `publicar` manda ao Pages, só com tudo verde.
+Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a suíte em pedaços, `tools/testes.sh suite --shard`) e o `build`, que carimba o SHA e sobe um artefato: todos os e2e o testam e o `publicar` o manda ao Pages, só com tudo verde.
 
-| job | spec |
-|---|---|
-| `smoke` | `smoke.spec.mjs` |
-| `teste_gpu` | `teste_gpu.spec.mjs` |
-| `sombra_teto` | `sombra_teto.spec.mjs` |
-| `mapa_testes` | `mapa_testes.spec.mjs` |
-| `dois_dedos_1`, `dois_dedos_2` | `dois_dedos.spec.mjs`, metade dos testes em cada (`--shard`) |
-| `carregamento` | `carregamento_sem_engasgo.spec.mjs` |
-| `resto` | `abertura.spec.mjs`, `pwa.spec.mjs`, `vida_e_volta.spec.mjs` e todo spec novo |
+| spec | confere | desenha |
+|---|---|---|
+| `smoke.spec.mjs` | boot, opções, troca de janela, gestos e cratera | sim |
+| `teste_gpu.spec.mjs` | o TESTE DE GPU roda, cancela e devolve o jogo | sim |
+| `sombra_teto.spec.mjs` | a sombra guardada é igual ao redesenho | sim |
+| `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
+| `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs` | gestos, roteiro, abertura e save | não |
+| `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
-- Spec novo entra sozinho no `resto`; o pesado ganha linha na matriz e entra em `ignorar` do `resto`. O guardião exige todo spec e todo job da matriz nesta tabela.
+- **Repartição:** `tools/e2e_partes.mjs` divide os testes entre os jobs `e2e` pelos tempos de `web/e2e/tempos.json`. Teste novo entra sozinho; `--medir <run>` regrava os tempos. O teste longo se parte em testes que abrem o jogo do zero: um teste não se divide entre jobs.
+- **Sem desenho:** quadro por software leva 1–3 s. O spec que só confere estado chama `semDesenho` (`web/e2e/sem_desenho.mjs`): cena, sombra e programas rodam, só o desenho dos triângulos não. Quem lê pixel desenha.
 - Commit de código só vai ao ar pelo run dele, com os e2e dele verdes; run que falha se repete. Os deploys esperam em fila, e não publica quem já tem um descendente no ar (`tools/ordem_publicacao.mjs`): runs terminam fora de ordem.
 
 ### Captura de tela

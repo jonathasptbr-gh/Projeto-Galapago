@@ -4,8 +4,8 @@ name: Web
 # guardiões dos docs e do código + testes + build — roda UMA vez; o build que os e2e
 # aprovam é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
 # version.json. Substitui o par web.yml + pages.yml, que repetia teste/build e
-# não rodava o guardião. Jobs: gate ‖ build → e2e (um por spec pesado) →
-# publicar, que exige todos verdes. Push só de documentação roda só o guardião.
+# não rodava o guardião. Jobs: gate ‖ testes ‖ build → e2e → publicar, que exige
+# todos verdes. Push só de documentação roda só o guardião.
 on:
   push:
     branches: [main]
@@ -51,7 +51,7 @@ jobs:
   gate:
     needs: mudancas
     runs-on: ubuntu-24.04
-    # ~3–5 min (guardião + node --test + vitest + build).
+    # ~1 min (guardiões, node --test e build); a suíte do Vitest é o job `testes`.
     timeout-minutes: 20
     env:
       SO_DOCS: ${{ needs.mudancas.outputs.so_docs }}
@@ -76,15 +76,43 @@ jobs:
         if: env.SO_DOCS != 'true'
         working-directory: web
         run: pnpm install --frozen-lockfile
-      - name: Gate (guardiões + testes + build)
+      - name: Gate sem a suíte (guardiões, ferramentas e build)
         if: env.SO_DOCS != 'true'
-        run: tools/testes.sh
+        run: tools/testes.sh base
       # L16: o limite de tempo roda sozinho, depois do gate. Não bloqueia o
       # Pages: estourar aparece como aviso no passo, não derruba a publicação.
       - name: Bench de tempo (sozinho, fora do gate paralelo)
         if: env.SO_DOCS != 'true'
         continue-on-error: true
         run: tools/bench.sh
+
+  # A suíte do Vitest em pedaços iguais em arquivos: arquivo novo se reparte sozinho.
+  testes:
+    needs: mudancas
+    if: needs.mudancas.outputs.so_docs != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Instalar
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Suíte ${{ matrix.parte }}/${{ strategy.job-total }}
+        run: tools/testes.sh suite --shard=${{ matrix.parte }}/${{ strategy.job-total }}
 
   # O build que os e2e testam e o Pages publica (~1 min). O gate refaz o
   # `pnpm build` por conta própria (é parte do tools/testes.sh), mas o
@@ -129,40 +157,18 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # Um job por e2e pesado (SwiftShader: um quadro leva 1–3 s). Nos runs verdes
-  # de 2026-12-17 o smoke levou 5,4–8,5 min e o TESTE DE GPU 5,7–9,2 min; o
-  # Playwright corta cada teste em 15 min (playwright.config.mjs). `resto`
-  # roda todo spec sem job próprio: spec novo entra lá sem mexer aqui.
+  # Os e2e repartidos pelo tempo de cada teste (tools/e2e_partes.mjs), todos sobre o
+  # mesmo build: teste novo entra sozinho na parte mais leve. Com o gate e a suíte
+  # são 10 jobs por run, metade dos 20 que a conta roda ao mesmo tempo.
   e2e:
     needs: build
-    name: e2e (${{ matrix.nome }})
+    name: e2e (${{ matrix.parte }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - nome: smoke
-            specs: e2e/smoke.spec.mjs
-          - nome: teste_gpu
-            specs: e2e/teste_gpu.spec.mjs
-          # AC6b de volta ao CI, no seu job (5–10 min no runner).
-          - nome: sombra_teto
-            specs: e2e/sombra_teto.spec.mjs
-          # AC21: o MAPA DE TESTES curto duas vezes (~2 min local), fora do resto.
-          - nome: mapa_testes
-            specs: e2e/mapa_testes.spec.mjs
-          # Os gestos com dois dedos (14 min num job só), metade em cada: gesto novo se reparte sozinho.
-          - nome: dois_dedos_1
-            specs: e2e/dois_dedos.spec.mjs --shard=1/2
-          - nome: dois_dedos_2
-            specs: e2e/dois_dedos.spec.mjs --shard=2/2
-          # A abertura e a troca de janela sem compilar nada (5–8 min).
-          - nome: carregamento
-            specs: e2e/carregamento_sem_engasgo.spec.mjs
-          - nome: resto
-            specs: ''
-            ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs,mapa_testes.spec.mjs,dois_dedos.spec.mjs,carregamento_sem_engasgo.spec.mjs
+        parte: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
@@ -203,16 +209,16 @@ jobs:
         with:
           name: web-dist
           path: web/dist
-      - name: E2E ${{ matrix.nome }} (sobre o build do job build)
-        working-directory: web
-        env:
-          GALAPAGO_E2E_IGNORAR: ${{ matrix.ignorar }}
-        run: pnpm exec playwright test ${{ matrix.specs }}
+      - name: E2E ${{ matrix.parte }}/${{ strategy.job-total }} (sobre o build do job build)
+        run: |
+          node tools/e2e_partes.mjs ${{ matrix.parte }}/${{ strategy.job-total }} > "$RUNNER_TEMP/parte.txt"
+          cd web
+          pnpm exec playwright test --test-list "$RUNNER_TEMP/parte.txt"
       - name: Evidências do navegador em caso de falha
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-falha-${{ matrix.nome }}
+          name: playwright-falha-${{ matrix.parte }}
           path: |
             web/test-results/
             web/playwright-report/
@@ -220,7 +226,7 @@ jobs:
           if-no-files-found: ignore
 
   publicar:
-    needs: [gate, build, e2e]
+    needs: [gate, testes, build, e2e]
     # Job pulado ou vermelho antes deste (push só de docs, e2e que falhou) o pula.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
