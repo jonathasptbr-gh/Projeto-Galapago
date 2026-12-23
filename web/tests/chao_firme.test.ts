@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import terrenosJson from '../../dados/terrenos.json';
 import { chaoFirmePerto } from '../src/sim/chao_firme';
+import { LARGURA_JANELA, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { origemDaJanela } from '../src/sim/mapa/gerenciador';
 import { formacoesDaMontanha, noPeDaFormacao } from '../src/sim/mapa/formacoes_montanha';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -13,12 +14,15 @@ import { celulaInicial, mundoDaJanela, origemDoSelo } from '../src/mundo_chunks'
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 
 const PX = 32;
+/** O canto da janela com o ponto no meio dela. */
+const canto = (x: number, z: number): [number, number] =>
+  origemDaJanela(Math.floor((x - LARGURA_JANELA / 2) / TAMANHO_CHUNK) * TAMANHO_CHUNK, Math.floor((z - LARGURA_JANELA / 2) / TAMANHO_CHUNK) * TAMANHO_CHUNK);
 /** Uma vida como a gravou a versão 0.1.374, sem a versão do gerador. */
 const vidaAntiga = (semente: number, x: number, z: number): string => JSON.stringify({
   versao: 1, sobrevivencia: { necessidades: { fome: 0.2, sede: 0.9, sono: 0.4, vida: 1, venenoS: 0, queimaduraS: 0, apagada: false },
     ciclo: { idadeDias: 7, luas: 1, dia: {}, semana: {}, adulto: {}, pesos: {}, escolhas: [], mudancas: [], lembrar: [], viuDia: true, viuNoite: false, relatorioAberto: false, opcoes: [] },
     afinidade: 0.5, recusas: {}, dormindo: false, molhado: 0 },
-  relogioS: 810691.5, posicao: { semente, origemX: origemDaJanela(x - 56, z - 56)[0], origemZ: origemDaJanela(x - 56, z - 56)[1], x, z, olharX: 1, olharZ: 0 },
+  relogioS: 810691.5, posicao: { semente, origemX: canto(x, z)[0], origemZ: canto(x, z)[1], x, z, olharX: 1, olharZ: 0 },
 });
 
 /** O boot com o texto guardado: a janela em volta dela e onde ela volta. */

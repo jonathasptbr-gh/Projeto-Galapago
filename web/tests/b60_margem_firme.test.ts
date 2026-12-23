@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { aguaEm, baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
@@ -15,7 +15,7 @@ import { passagemAPe } from './apoio/passagem_a_pe';
  * B60: com a MARGEM FIRME ligada, a terra encostada na água segura o nível dela
  * e desce depois até o chão de sempre.
  */
-afterEach(() => { MONTANHA.ligada = MARGEM_FIRME.ligada = RELEVO_NOVO.ligada = MARGEM_NO_CHAO.ligada = false; });
+beforeEach(() => { MONTANHA.ligada = MARGEM_FIRME.ligada = RELEVO_NOVO.ligada = MARGEM_NO_CHAO.ligada = false; });
 
 /** Quantas beiras de rio há em volta do centro, e quantas têm a água mais de 0,15 u acima da terra. */
 function noAr(s: number): { beiras: number; altas: number } {

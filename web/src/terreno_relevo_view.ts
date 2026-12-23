@@ -485,7 +485,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       }`;
 
 /**
- * Rocha da montanha (só com a MONTANHA ligada): na parede, a de
+ * Rocha da montanha: na parede, a de
  * `rocha_montanha_view`. O patamar tem terra pedregosa, e no alto é quase só
  * pedra. Some perto da água, onde manda a beira.
  */

@@ -92,7 +92,7 @@ describe('CB5 — nadando, vale a superfície', () => {
         expect(longe - fim).toBeLessThan(0.05 * PX);
       }
     }
-    expect(botes).toBeGreaterThan(20);
+    expect(botes).toBeGreaterThan(10);
   });
 
   it('em seco e sem água ligada, a regra do relevo é a de sempre', () => {

@@ -24,7 +24,7 @@ export const REGRA_RELEVO = {
   puloSobe: relevoJson.regra.pulo_sobe,
 };
 
-/** MA1: o que a opção MONTANHA soma à regra do relevo; desligada, o pulo desce qualquer altura. */
+/** MA1: o que a montanha soma à regra do relevo. */
 export const REGRA_MONTANHA = {
   /** O pulo desce até esta altura (unidades); mais alto, para na borda. */
   puloDesce: 6,
@@ -317,7 +317,7 @@ export class Mundo {
     if (!this.andavel(c, camada)) return false;
     if (camada === SUBSOLO) return true;
     // Com relevo (D3): até `puloSobe` unidades acima; descer, qualquer altura
-    // (na opção MONTANHA, `desceDemais`).
+    // (`desceDemais`).
     // Na falésia não se pousa.
     if (this.relevo) {
       if (this.falesiaEm(destino) || this.desceDemais(origem, destino)) return false;
@@ -327,7 +327,7 @@ export class Mundo {
   }
 
   /**
-   * MA1 (só com a MONTANHA ligada): o salto de `origem` a `destino` desce mais
+   * MA1: o salto de `origem` a `destino` desce mais
    * que `puloDesce`, ou desce a um recanto de onde não se volta? Até
    * `puloSobe` o salto tem volta.
    */

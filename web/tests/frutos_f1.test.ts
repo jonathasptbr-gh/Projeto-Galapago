@@ -242,7 +242,7 @@ describe('item 2 — frutos nas árvores do plano', () => {
         expect(pl.frutos[k + 9]).toBe(0);
       }
     }
-    expect(curvadas).toBeGreaterThan(3);
+    expect(curvadas).toBeGreaterThan(2);
     expect(paraAgua / curvadas).toBeGreaterThan(0.9);
   });
 

@@ -4,6 +4,7 @@ import { prepararJanela } from '../src/sim/mapa/preparo';
 import { regiaoDoChunk, relevoDoChunkComRegiao } from '../src/sim/mapa/margem_chunk';
 import { SELO_RELEVO, aplicarEdicoes, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { trocarMemoriaHidro } from '../src/sim/mapa/hidrografia';
+import { chaveDoMundo } from '../src/sim/mapa/montanha';
 import type { ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import type { MemoChunks } from '../src/sim/mapa/regiao';
 import { HashTeste } from './apoio/hash';
@@ -25,7 +26,7 @@ function hash(c: ChunkRelevo): string {
 /** Bacias guardadas pela hidrografia desta "thread" na semente. */
 function bacias(semente: number): number {
   const m = trocarMemoriaHidro();
-  const n = m.caches.get(semente)?.size ?? 0;
+  const n = m.caches.get(chaveDoMundo(semente))?.size ?? 0;
   trocarMemoriaHidro(m);
   return n;
 }
