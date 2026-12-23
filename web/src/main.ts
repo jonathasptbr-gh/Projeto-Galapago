@@ -4530,7 +4530,6 @@ function loop(now: number): void {
     const c = paraCena(corpo.pos);
     passagem.atualizar(time, c.x, c.z, !corpo.noAr());
     (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
-    (world.grama.uniforms.uDela.value as THREE.Vector2).set(c.x, c.z);
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }

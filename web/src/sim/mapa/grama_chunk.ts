@@ -41,7 +41,7 @@ import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo
 import { moitasDaMataDoRelevo } from './moitas_mata';
 import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { chaoDoChunk } from './relevo_chunk';
-import { campoGramaAlta } from './grama_alta';
+import { CRESCE_MAX, campoGramaAlta, tomDosMontes } from './grama_alta';
 import { coberturaDaMontanha, coberturaVazia, porteDaGrama, tomDoAlto } from './cobertura_montanha';
 import { MONTANHA, pesoDaMontanha } from './montanha';
 import type { MapaGerado } from './janela';
@@ -121,7 +121,6 @@ const GRAMA_RENTE = 0.55;
  * grama cresce de ×1 a `CRESCE_LONGE` u da linha d'água até ×`CRESCE_MAX` a
  * `CRESCE_PERTO` u dela (rente à água a orla da N1 ainda a encurta um pouco).
  */
-export const CRESCE_MAX = 2.2;
 export const CRESCE_PERTO = 0.5;
 export const CRESCE_LONGE = 3.2;
 /**
@@ -802,7 +801,7 @@ export function gramaDosChunks(
       if (daqui.length) g.lote.touceiras = new Set(daqui.map((t) => `${Math.fround(t.x)},${Math.fround(t.z)}`));
     }
   }
-  if (estilo) for (const g of porChunk) secarNaMontanha(estilizarLote(g.lote, estilo), semente);
+  if (estilo) for (const g of porChunk) aquecerOTom(estilizarLote(g.lote, estilo), semente);
   // B40: a faixa do junco na água, com os pés até o alcance fora dos chunks
   // (a faixa do vizinho entra sem corte na divisa).
   const pes = pesDeJuncoNaArea(...area, semente, FAIXA_JUNCO.alcance, longe);
@@ -820,15 +819,21 @@ export function gramaDosChunks(
   return porChunk;
 }
 
-/** MA3: no alto da montanha a grama puxa para a mancha quente do estilo: o capim do alto é mais amarelo. */
-function secarNaMontanha(lote: LoteGrama, semente: number): void {
-  if (!MONTANHA.ligada) return;
+/** B87 e MA3: a grama do monte alto e a do alto da montanha puxam para a mancha quente do estilo: o capim é mais amarelo. */
+function aquecerOTom(lote: LoteGrama, semente: number): void {
+  const doMonte = tomDosMontes(semente);
   for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes], [lote.matrizesTufos, lote.estiloTufos]] as const) {
-    if (e) for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) e[i] += tomDoAlto(m[j + 12], m[j + 14], semente) * (TOM_DO_ALTO - e[i]);
+    if (e) for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) {
+      const x = m[j + 12], z = m[j + 14], monte = doMonte(x, z);
+      if (monte > 0) e[i] += monte * (TOM_DO_MONTE - e[i]);
+      if (MONTANHA.ligada) e[i] += tomDoAlto(x, z, semente) * (TOM_DO_ALTO - e[i]);
+    }
   }
 }
 /** O tom quente da grama no cume (1 é o da mancha mais quente do campo). */
 const TOM_DO_ALTO = 1.25;
+/** O tom quente da grama no miolo do monte alto. */
+const TOM_DO_MONTE = 1.05;
 
 /** Os pontos da forma de cada camada fixa (a largura da cerda vem do mesmo JSON da vista). */
 let formas: { cartao: number[]; cerda: number[]; flor: number[] } | null = null;

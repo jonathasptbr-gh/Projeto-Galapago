@@ -133,7 +133,7 @@ export const MOITA_MATA = {
   /** Lado da célula da grade das touceiras (u). */
   grade: 7,
   /** Chance de uma touceira por célula e por camada, na mata. */
-  chance: 0.95,
+  chance: 0.88,
   /** B87: a chance no campo, na borda da mata e no pântano aberto. */
   chanceAberto: 0.75,
   /** Folga do centro em cada lado da célula (fração): o centro cai em [folga, 1 − folga]. */

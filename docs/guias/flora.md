@@ -74,8 +74,8 @@ Dados: `flora_especies.json`
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque.
 - **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e faixa de escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs, das crateras e da faixa da água (`SUB_LONGE_AGUA`).
-- **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** largos, altos no miolo. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
-  - O monte tem a ponta mais clara (`tomDaAlta`), para aparecer de cima, e a grama alta **baixa em volta da criatura** (`abreParaEla`), para não a cobrir. Vale também para o capim alto da beira e para a flor e a folhagem rasteira do lugar.
+- **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** do porte da faixa alta da beira (mesmo `CRESCE_MAX`), em grupos de até quatro. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
+  - O monte aparece de cima pelo tom mais quente (`tomDosMontes`, na mancha do estilo) e pelo grupo, não pelo tamanho. Quando a criatura passa, **abre para os lados e volta** com a mesma passagem do capim da beira.
 - Galho caído só existe em floresta e margem, sem sombra. Cratera ganha escombros de rocha.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais.

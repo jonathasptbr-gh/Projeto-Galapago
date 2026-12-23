@@ -1,7 +1,6 @@
 import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
-import { GLSL_ALTA, UNIFORME_DELA } from './grama_view';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
 import { subirAte } from './subir_atributo';
@@ -403,9 +402,6 @@ export interface VentoDaRasteira {
   porte: UniformesVentoPorte;
 }
 
-/** B87: a grama em volta da planta, em vezes a altura dela (a planta fica a 0,4–0,8 da grama, `topoDaPlanta`). */
-const GRAMA_SOBRE_PLANTA = '1.4';
-
 /** R39: o raio do caule (m): mais grosso que o de verdade, para dar um pixel e meio na câmera de jogo. */
 const CAULE_RAIO = 0.012;
 
@@ -421,9 +417,7 @@ export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 rasteiraBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
         mat3 rasteiraRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-        // B87: no monte, a planta desce junto com a grama que baixa em volta dela.
-        float rasteiraTopo = max(aRasteira.x, 0.05);
-        float rasteiraH = rasteiraTopo * abreParaEla(rasteiraBase.xz, rasteiraTopo * ${GRAMA_SOBRE_PLANTA});
+        float rasteiraH = max(aRasteira.x, 0.05);
         // R39: o caule, da flor (a origem da instância) ao chão, rasteiraH abaixo.
         if (aParte > 1.5) {
           transformed.xz = position.xz * ${CAULE_RAIO.toFixed(4)} / max(length(rasteiraRot[0]), 1e-4);
@@ -433,7 +427,7 @@ export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
         vec2 rasteiraEmpurra = florEmpurra(rasteiraBase.xz, rasteiraH) * rasteiraPeso;
         // A haste não estica: a ponta desce o que a inclinação pede.
         float rasteiraK = min(0.95, length(rasteiraEmpurra) / rasteiraH);
-        vec3 rasteiraM = vec3(rasteiraEmpurra.x, rasteiraH - rasteiraTopo - rasteiraH * (1.0 - sqrt(max(1.0 - rasteiraK * rasteiraK, 0.0))), rasteiraEmpurra.y);
+        vec3 rasteiraM = vec3(rasteiraEmpurra.x, -rasteiraH * (1.0 - sqrt(max(1.0 - rasteiraK * rasteiraK, 0.0))), rasteiraEmpurra.y);
         transformed += vec3(
           dot(rasteiraRot[0], rasteiraM) / max(dot(rasteiraRot[0], rasteiraRot[0]), 1e-6),
           dot(rasteiraRot[1], rasteiraM) / max(dot(rasteiraRot[1], rasteiraRot[1]), 1e-6),
@@ -464,14 +458,13 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
   mat.onBeforeCompile = (sh) => {
     ligarVentoPorte(sh.uniforms, vento.wind, vento.porte);
     sh.uniforms.uFlorCartao = { value: cartao };
-    sh.uniforms.uDela = UNIFORME_DELA;
     sh.vertexShader =
-      `${GLSL_VENTO_TOPO}attribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}${GLSL_ALTA}` +
+      `${GLSL_VENTO_TOPO}attribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
       sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO + GLSL_RASTEIRA_PARTE);
     sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
       sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);
   };
-  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-b87';
+  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-r39';
 }
 
 export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira, opcoes: OpcoesCenarioView = {}): CenarioVivoView {
