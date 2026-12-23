@@ -3,7 +3,7 @@ import { CAMERA_FRENTE, FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { A_MAIS_MAX } from './sim/vista_larga';
 import { CameraVista } from './camera_vista';
-import { MARGEM_PROXIMA, cameraProxima, fimDoVeu, folgaDoLonge, olhoDaVista, type VistaProxima } from './sim/camera_proxima';
+import { MARGEM_PROXIMA, cameraProxima, fimDoVeu, chaoMaisPerto, folgaDoLonge, olhoDaVista, type VistaProxima } from './sim/camera_proxima';
 
 const DEG = Math.PI / 180;
 /** A mola que leva o foco ao alvo: rigidez e freio. */
@@ -58,6 +58,8 @@ export const DISTANCIA_LONGE = 60;
 const PERTO_MIN = 0.4;
 /** Quanto mais longe (unidades) o véu fecha no começo da pinça, onde a vista ainda é quase a ortográfica. */
 const VEU_LONGE = 106;
+/** Em que parte da pinça o véu acaba de chegar. */
+const VEU_FECHA = 0.25;
 
 /** O celular deitado: tela de toque, mais larga que alta e até esta altura (px de CSS; a mesma do bloco deitado do `style.css`). */
 const ALTURA_CELULAR_DEITADO = 540;
@@ -301,12 +303,18 @@ export class CameraRig {
 
   /**
    * O véu da CÂMERA PRÓXIMA: fecha o mundo antes da borda da janela do mapa (o quadrado de `lado` a partir da `origem`),
-   * e nada além dele é desenhado. Na primeira metade da pinça ele chega de longe.
+   * e nada além dele é desenhado. No começo da pinça ele chega de longe (`VEU_FECHA`).
    */
   fecharNoVeu(origem: { x: number; y: number }, lado: number): void {
     const v = this.vistaProxima();
-    this.veu = v ? fimDoVeu(this.focus, origem, lado, v) - this.distance + (1 - vistaDePerto(this.height)) * VEU_LONGE : Infinity;
+    this.veu = v ? fimDoVeu(this.focus, origem, lado, v) - this.distance + Math.max(0, 1 - aproximacao(this.height) / VEU_FECHA) * VEU_LONGE : Infinity;
     this.updatePosition();
+  }
+
+  /** Lê no relevo o chão mais perto da câmera (`CameraVista.chaoPerto`); depois do último `updatePosition` do quadro. */
+  lerChaoPerto(chaoEm: (x: number, z: number) => number): void {
+    const v = this.vistaProxima();
+    if (v) this.camera.chaoPerto = chaoMaisPerto(chaoEm, this.focus, v, this.camera.bottom, this.camera.chaoPerto);
   }
 
   /** A profundidade em que o véu fecha; infinita sem ele. */

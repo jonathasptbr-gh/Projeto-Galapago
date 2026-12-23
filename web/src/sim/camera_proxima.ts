@@ -70,6 +70,25 @@ export function fimDoVeu(foco: Vec3, origem: { x: number; y: number }, largura: 
   return Math.max(fim, v.distancia + VEU + 1);
 }
 
+/** O rumo (yaw e pitch) dela até a câmera, com o eixo da vista em `v.pitch`: fora do centro da tela, não é o do eixo. */
+export function linhaDaVista(ela: Vec3, foco: Vec3, v: VistaProxima): { yaw: number; pitch: number } {
+  const sen = Math.sin(v.yaw), cos = Math.cos(v.yaw), sobe = -Math.sin(v.pitch), deita = Math.cos(v.pitch);
+  const dx = ela.x - foco.x, dz = ela.z - foco.z;
+  // Dela ao foco: para trás (o lado da câmera) e para a direita.
+  const tras = dx * sen + dz * cos, lado = dx * cos - dz * sen;
+  const recua = v.olho * deita - tras * sobe * sobe;
+  const alto = v.olho * sobe + tras * sobe * deita + foco.y - ela.y;
+  return { yaw: v.yaw + Math.atan2(-lado, recua), pitch: -Math.atan2(alto, Math.hypot(recua, lado)) };
+}
+
+/** O pitch do eixo que põe a linha dela à câmera em `linha` (radianos), nunca mais deitado que `v.pitch`. */
+export function eixoDaLinha(linha: number, ela: Vec3, foco: Vec3, v: VistaProxima): number {
+  let p = v.pitch;
+  for (let i = 0; i < 8; i++) p = clamp(p + linha - linhaDaVista(ela, foco, { ...v, pitch: p }).pitch, EIXO_LIMITE, v.pitch);
+  return p;
+}
+const EIXO_LIMITE = (-82 * Math.PI) / 180;
+
 /** Quanto (radianos) a vista desce a mais para o alto da tela achar chão, e de quanto em quanto se procura. */
 export const DESCE_MAX = (14 * Math.PI) / 180;
 const DESCE_PASSO = Math.PI / 180;
@@ -97,15 +116,39 @@ export function pitchComChao(chaoEm: (x: number, z: number) => number, foco: Vec
 }
 
 /**
+ * A profundidade do chão mais perto que a tela mostra: onde os raios da beira de baixo (o meio e os cantos) batem no
+ * relevo. Tudo o que é visível está acima deles, logo nada do chão fica mais perto. No plano, `plano`.
+ */
+export function chaoMaisPerto(chaoEm: (x: number, z: number) => number, foco: Vec3, v: VistaProxima, baixo: number, plano: number): number {
+  const sen = Math.sin(v.yaw), cos = Math.cos(v.yaw), deita = Math.cos(v.pitch), desce = Math.sin(v.pitch);
+  const cx = foco.x + sen * deita * v.distancia, cy = foco.y - desce * v.distancia, cz = foco.z + cos * deita * v.distancia;
+  const sobe = baixo / v.olho;
+  const frente = deita - desce * sobe, dy = desce + deita * sobe;
+  let perto = plano;
+  for (const lado of [0, -v.lado, v.lado]) {
+    const dx = -sen * frente + (cos * lado) / v.olho, dz = -cos * frente - (sen * lado) / v.olho;
+    for (let p = PASSO_PERTO; p < perto + PASSO_PERTO; p += PASSO_PERTO)
+      if (chaoEm(cx + dx * p, cz + dz * p) >= cy + dy * p) perto = Math.max(PASSO_PERTO, Math.min(perto, p - PASSO_PERTO));
+  }
+  return perto;
+}
+const PASSO_PERTO = 0.5;
+
+/**
  * De que profundidade à frente dela (unidades, no rumo da câmera) copa e tronco começam a sumir, e onde já sumiram: o
  * pé deles saiu por baixo da tela. Entra na primeira metade da pinça; longe, fica atrás da câmera e nada some.
+ * `pitch`: o da pinça. Erguida além dele, a vista já passa por cima das copas, e a do lado dela fica mais perto da
+ * câmera pela altura: a faixa recua junto.
  */
-export function faixaDoSumico(aprox: number, v: VistaProxima | null): [number, number] {
+export function faixaDoSumico(aprox: number, v: VistaProxima | null, pitch: number): [number, number] {
   if (!v) return [1e6, 2e6];
-  const pe = v.cima / Math.tan(-v.pitch);
+  const pe = v.cima / Math.tan(-pitch) + COPA_ALTA * Math.max(0, Math.sin(pitch) - Math.sin(v.pitch));
   const longe = (1 - smoothstep(0, 0.5, aprox)) * 60;
   return [pe * 0.75 + longe, pe * 1.15 + longe];
 }
+
+/** A altura (unidades) da árvore mais alta. */
+const COPA_ALTA = 12.4;
 
 /** Além do alcance da vista de longe, quanto (unidades) a de perto mostra o bicho e a flor com forma. */
 const FORMA_A_MAIS = 10;

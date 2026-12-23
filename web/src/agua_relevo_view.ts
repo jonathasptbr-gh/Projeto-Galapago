@@ -1169,7 +1169,7 @@ const PONTO_REGIAO = new THREE.Vector3();
 const CANTOS_REGIAO = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
 
 /**
- * A7c: o recorte da tela (câmera ortográfica, qualquer yaw/pitch) projetado no
+ * A7c: o recorte da tela (qualquer yaw/pitch) projetado no
  * plano `y = yChao`, em células da janela de canto `origem`, com
  * `MARGEM_REGIAO_POCAS` de folga (morro e vale mudam um pouco o ponto) e
  * arredondado para fora em `PASSO_REGIAO_POCAS` — andar um pouco não muda o
