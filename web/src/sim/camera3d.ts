@@ -321,7 +321,7 @@ export interface OpcoesSemOclusao {
   passo: number;
   /** Pitch mais íngreme permitido (radianos, negativo = de cima). */
   limite: number;
-  /** CÂMERA PRÓXIMA: da câmera ao foco (unidades). O chão que fica atrás dela não tapa nada; sem ela, a câmera está longe de tudo. */
+  /** CÂMERA PRÓXIMA: da câmera a ela (unidades). O chão que fica atrás dela não tapa nada; sem ela, a câmera está longe de tudo. */
   distancia?: number;
 }
 
@@ -341,9 +341,10 @@ export const SEM_OCLUSAO_PADRAO: OpcoesSemOclusao = {
 };
 
 /**
- * O PITCH que deixa o foco à vista (T4, D4: "a câmera sobe"). A câmera é
- * ortográfica: o que pode tapar o foco é o chão AO LONGO do eixo de visão, do
- * foco para trás (para o lado da câmera). Com `pitch` negativo e `yaw`, o raio
+ * O PITCH que deixa o foco à vista (T4, D4: "a câmera sobe"). Na câmera
+ * ortográfica, o que pode tapar o foco é o chão AO LONGO do eixo de visão, do
+ * foco para trás (para o lado da câmera); na CÂMERA PRÓXIMA, na linha dela à
+ * câmera (`linhaDaVista`). Com `pitch` negativo e `yaw`, o raio
  * sobe `tan(−pitch)` por unidade andada no plano na direção (sen yaw, cos yaw).
  * Devolve o pitch mais suave (≤ `pitch`) cujo raio passa `margem` acima de todo
  * o chão examinado, ou o `limite`. Chão abaixo do raio: devolve o próprio

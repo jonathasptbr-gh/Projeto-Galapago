@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, aproximacao, limitesDaVista, margemDaVista, pitchDaAltura } from '../src/controls';
-import { ABERTURA_GRAUS, ALCANCE, CAMERA_PROXIMA, DESCE_MAX, faixaDoSumico, formaAMais, olhoDaVista, pitchComChao } from '../src/sim/camera_proxima';
+import { ABERTURA_GRAUS, ALCANCE, CAMERA_PROXIMA, DESCE_MAX, eixoDaLinha, faixaDoSumico, formaAMais, linhaDaVista, olhoDaVista, pitchComChao } from '../src/sim/camera_proxima';
+import { ateOPlano, raioDoCanto } from '../src/camera_vista';
 import { pxPorUnidade } from '../src/sombra_cache';
 import { SEM_OCLUSAO_PADRAO, pitchSemOclusao } from '../src/sim/camera3d';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
@@ -52,7 +53,7 @@ describe('CP1: desligada, a câmera é a de sempre', () => {
     }
     expect(margemDaVista(390 / 844)).toBe(MARGEM_JANELA);
     expect(formaAMais(1)).toBe(0);
-    expect(faixaDoSumico(1, null)[0]).toBeGreaterThan(1e5);
+    expect(faixaDoSumico(1, null, -0.4)[0]).toBeGreaterThan(1e5);
   });
   it('ligar e desligar vale na hora, e no Artístico nada muda', () => {
     const rig = vista(TELAS[0], 6);
@@ -178,7 +179,7 @@ describe('CP1: ligada', () => {
   it('nada além da borda da janela do mapa é desenhado, em qualquer giro, relevo e lugar', () => {
     const r = new Rng(21);
     for (let i = 0; i < 1500; i++) {
-      const rig = vista(TELAS[i % 2], r.range(ALTURA_CAMERA_MIN, 12), r.range(-3.14, 3.14));
+      const rig = vista(TELAS[i % 2], r.range(ALTURA_CAMERA_MIN, 15.5), r.range(-3.14, 3.14));
       const o = { x: 112, y: -48 };
       // perto da troca de janela, com o adianto e a troca atrasada
       const m = margemDaVista(rig.aspect, rig.escala) - 2;
@@ -226,7 +227,7 @@ describe('CP1: ligada', () => {
   it('copa e tronco somem antes de encostar na câmera em toda a segunda metade da pinça, e nada some junto dela', () => {
     for (let a = ALTURA_CAMERA_MIN; a <= ALTURA_CAMERA_MAX; a += 0.25) {
       const rig = vista(TELAS[0], a);
-      const [de, ate] = faixaDoSumico(aproximacao(a), rig.vistaProxima());
+      const [de, ate] = faixaDoSumico(aproximacao(a), rig.vistaProxima(), rig.pitch);
       expect(de).toBeGreaterThan(4);
       expect(ate).toBeGreaterThan(de);
       if (aproximacao(a) >= 0.5 && a < 12) expect(ate).toBeLessThan(rig.distance);
@@ -244,6 +245,85 @@ describe('CP1: ligada', () => {
     expect(13.5 * Math.cos(tapado)).toBeLessThanOrEqual(5 + 1e-9);
     // baixo: passa por cima
     expect(com(muro(5, 4))).toBeCloseTo(-Math.atan((4 + SEM_OCLUSAO_PADRAO.margem) / 5), 9);
+  });
+
+  it('com ela fora do centro, o degrau entre ela e a câmera também não a tapa', () => {
+    const r = new Rng(44);
+    let ergueu = 0;
+    for (let i = 0; i < 300; i++) {
+      const rig = vista(TELAS[i % 2], 6, r.range(-3, 3));
+      const ela = { x: 3 + r.range(-3, 3), y: 1 + r.range(-0.3, 0.3), z: -7 + r.range(-3, 3) };
+      rig.ela.set(ela.x, ela.y, ela.z);
+      rig.updatePosition();
+      const v = rig.vistaProxima(rig.pitch)!;
+      // a linha da conta é a da câmera de verdade
+      const linha = linhaDaVista(ela, rig.focus, v);
+      const real = rig.camera.position.clone().sub(rig.ela);
+      expect(linha.pitch).toBeCloseTo(-Math.asin(real.y / real.length()), 9);
+      expect(Math.cos(linha.yaw - Math.atan2(real.x, real.z))).toBeCloseTo(1, 12);
+      const de = r.range(4, 11), alto = r.range(1, 5);
+      const chao = (x: number, z: number): number => (Math.hypot(x - ela.x, z - ela.z) >= de ? alto : -5);
+      const livre = pitchSemOclusao(chao, ela, linha.yaw, linha.pitch, { ...SEM_OCLUSAO_PADRAO, distancia: v.olho });
+      if (livre >= linha.pitch) continue;
+      ergueu++;
+      rig.ajustePitch = eixoDaLinha(livre, ela, rig.focus, v) - rig.pitch;
+      expect(rig.ajustePitch).toBeLessThanOrEqual(0);
+      rig.updatePosition();
+      for (let k = 0.02; k < 1; k += 0.02) {
+        const p = rig.ela.clone().lerp(rig.camera.position, k);
+        // raspa a quina no máximo o que a conta pula entre duas amostras
+        expect(p.y).toBeGreaterThan(chao(p.x, p.z) - 0.2);
+      }
+    }
+    expect(ergueu).toBeGreaterThan(80);
+  });
+
+  it('o chão mais perto da câmera sai do relevo: na subida atrás dela, nenhum chão à vista fica mais perto', () => {
+    for (const tela of TELAS) for (const sobe of [0, 0.2, 0.3, 0.4]) {
+      const rig = vista(tela, 6, 0.5);
+      const chao = (x: number, z: number): number => 0.45 + sobe * Math.max(0, (x - 3) * Math.sin(0.5) + (z + 7) * Math.cos(0.5));
+      const plano = rig.camera.chaoPerto;
+      rig.lerChaoPerto(chao);
+      const lido = rig.camera.chaoPerto;
+      let real = Infinity;
+      for (const nx of [-1, 0, 1]) for (let ny = -1; ny <= 0; ny += 0.25) {
+        const p = new THREE.Vector3(nx, ny, -1).unproject(rig.camera);
+        const d = new THREE.Vector3(nx, ny, 0.5).unproject(rig.camera).sub(p).normalize().multiplyScalar(0.01);
+        for (let k = 0; k < 4000 && p.y > chao(p.x, p.z); k++) p.add(d);
+        real = Math.min(real, -p.applyMatrix4(rig.camera.matrixWorldInverse).z);
+      }
+      expect(lido).toBeLessThanOrEqual(real + 0.02);
+      expect(lido).toBeGreaterThan(real - 1.2);
+      if (sobe > 0.2) expect(lido).toBeLessThan(plano - 1);
+    }
+  });
+
+  it('o plano dos objetos altos, acima da câmera, não joga a pegada para trás dela', () => {
+    const p = new THREE.Vector3(), d = new THREE.Vector3();
+    const rig = vista(TELAS[0], 6);
+    for (const [sx, sy] of [[-1, -1], [1, 1]]) {
+      p.set(sx, sy, -1).unproject(rig.camera);
+      raioDoCanto(rig.camera, sx, sy, p, d);
+      expect(ateOPlano(rig.camera, p, d, rig.focus.y + 15)).toBe(0);
+      expect(p.y + d.y * ateOPlano(rig.camera, p, d, 0)).toBeCloseTo(0, 9);
+    }
+    ligar(false);
+    const orto = vista(TELAS[0], 6);
+    p.set(-1, -1, -1).unproject(orto.camera);
+    orto.camera.getWorldDirection(d);
+    expect(ateOPlano(orto.camera, p, d, 40)).toBe((40 - p.y) / d.y);
+  });
+
+  it('erguida sobre a encosta, a vista não apaga a copa ao lado dela', () => {
+    for (const tela of TELAS) {
+      const rig = vista(tela, 6);
+      for (const graus of [44, 56, 70, 82]) {
+        rig.ajustePitch = (-graus * Math.PI) / 180 - rig.pitch;
+        rig.updatePosition();
+        const [de] = faixaDoSumico(1, rig.vistaProxima(), rig.pitch);
+        expect(de).toBeGreaterThan(6 * Math.sin((graus * Math.PI) / 180) - 0.5);
+      }
+    }
   });
 
   it('a abertura cresce sempre com a pinça', () => {

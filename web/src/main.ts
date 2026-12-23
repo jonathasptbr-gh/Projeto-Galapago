@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { raioDoCanto } from './camera_vista';
-import { CAMERA_PROXIMA, faixaDoSumico, formaAMais, pitchComChao } from './sim/camera_proxima';
-import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
+import { ateOPlano, raioDoCanto } from './camera_vista';
+import { CAMERA_PROXIMA, eixoDaLinha, faixaDoSumico, formaAMais, linhaDaVista, pitchComChao } from './sim/camera_proxima';
+import { ALTURA_CAMERA_MAX, CameraRig, DISTANCIA_LONGE, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
@@ -3644,8 +3644,7 @@ function pegadaDaCamera(): Caixa | null {
     raioDoCanto(camera, sx, sy, PONTO_PEGADA, DIR_PEGADA);
     for (const plano of PLANOS_PEGADA) {
       const y = rig.focus.y + plano;
-      // Pelo raio do canto até o plano do chão.
-      const t = (y - PONTO_PEGADA.y) / DIR_PEGADA.y;
+      const t = ateOPlano(camera, PONTO_PEGADA, DIR_PEGADA, y);
       const x = PONTO_PEGADA.x + DIR_PEGADA.x * t;
       const z = PONTO_PEGADA.z + DIR_PEGADA.z * t;
       if (x < x0) x0 = x;
@@ -3959,7 +3958,7 @@ function atualizarCameraAuto(dt: number): void {
   // `lookAt` não atualiza a matriz inversa; sem isto o NDC usaria a câmera do
   // quadro anterior (e a borda errada no primeiro quadro).
   rig.camera.updateMatrixWorld();
-  ndcAlvo.set(alvoLocal.x, 0.0, alvoLocal.y).project(rig.camera);
+  ndcAlvo.set(alvoLocal.x, alturaChaoEm({ x: alvoLocal.x, z: alvoLocal.y }), alvoLocal.y).project(rig.camera);
   const passo = cameraAuto.giro(dt, {
     dx: alvo.x - corpo.pos.x,
     dz: alvo.y - corpo.pos.y,
@@ -4205,17 +4204,20 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   focoOclusao.x = local.x;
   focoOclusao.y = chaoY + 0.55;
   focoOclusao.z = local.y;
-  const pitchLivre = pitchOclusao.calcular(
+  // CÂMERA PRÓXIMA: o que tapa é o chão na linha dela à câmera, que só no centro da tela é o eixo.
+  const proxima = rig.vistaProxima(rig.pitch);
+  const linha = proxima ? linhaDaVista(focoOclusao, rig.focus, proxima) : rig;
+  const linhaLivre = pitchOclusao.calcular(
     mapaJanela ? alturasDaCamera : chaoDaCamera,
     focoOclusao,
-    rig.yaw,
-    rig.pitch,
+    linha.yaw,
+    linha.pitch,
     mapaJanela,
     (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0,
     semOclusaoDaqui()
   );
-  // CÂMERA PRÓXIMA: na descida a vista baixa um pouco, devagar, para o alto da tela achar chão.
-  const proxima = rig.vistaProxima(rig.pitch);
+  const pitchLivre = !proxima ? linhaLivre : linhaLivre < linha.pitch ? eixoDaLinha(linhaLivre, focoOclusao, rig.focus, proxima) : rig.pitch;
+  // Na descida a vista baixa um pouco, devagar, para o alto da tela achar chão.
   const descer = proxima && mapaJanela ? pitchComChao(alturasDaCamera.chao, rig.focus, proxima) - rig.pitch : 0;
   desceNoVazio += (descer - desceNoVazio) * (1 - Math.exp(-DESCE_RITMO * Math.max(0, dtReal)));
   const ajusteAlvo = Math.min(pitchLivre - rig.pitch, proxima ? desceNoVazio : 0);
@@ -4229,7 +4231,10 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const falta = frenteDaCorrida.falta;
   rig.manterNaVista(local.x - falta.x * perto, chaoY + 0.55, local.y - falta.z * perto, 0, 0, 1 - perto * (1 - FRENTE_MAX));
   rig.manterNaVista(local.x, chaoY + 0.55, local.y, dtReal, perto);
-  if (mapaJanela) rig.fecharNoVeu(origemMundo, LARGURA_JANELA);
+  if (mapaJanela) {
+    rig.fecharNoVeu(origemMundo, LARGURA_JANELA);
+    rig.lerChaoPerto(alturasDaCamera.chao);
+  }
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
@@ -4239,7 +4244,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.camera.position,
     oclusaoAlvo.set(local.x, chaoY + 0.5, local.y)
   );
-  world.oclusao.uOclusaoSome.value.set(...faixaDoSumico(aproximacao(rig.height), rig.vistaProxima()));
+  world.oclusao.uOclusaoSome.value.set(...faixaDoSumico(aproximacao(rig.height), rig.vistaProxima(), rig.pitch));
   VISTA_LARGA.forma = formaAMais(aproximacao(rig.height));
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
@@ -4281,6 +4286,7 @@ function tirarTela(): void {
  */
 const som = new SomJogo();
 ligarSomNaTela(som);
+const somPos = new THREE.Vector3();
 const somFrente = new THREE.Vector3();
 const somCima = new THREE.Vector3();
 const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0 };
@@ -4298,10 +4304,12 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
   const e = cam.matrixWorld.elements;
   somFrente.set(-e[8], -e[9], -e[10]).normalize();
   somCima.set(e[4], e[5], e[6]).normalize();
+  // O ouvinte fica à distância da ortográfica: o lado de cada som não muda com a CÂMERA PRÓXIMA.
+  somPos.copy(cam.position).addScaledVector(somFrente, rig.distance - DISTANCIA_LONGE);
   const r = world.wolf.root.position;
   som.quadro({
     dt, pausa, eventos,
-    camera: { pos: cam.position, frente: somFrente, cima: somCima },
+    camera: { pos: somPos, frente: somFrente, cima: somCima },
     criatura: r,
     escala: 1,
     correndo: corpo.correndo() && corpo.emDeslocamento(),

@@ -7,7 +7,7 @@ import * as THREE from 'three';
  */
 export class CameraVista extends THREE.OrthographicCamera {
   olho = Infinity;
-  /** A profundidade do chão na beira de baixo da tela, o mais perto e o maior dela; quem posiciona a câmera a escreve. */
+  /** A profundidade do chão mais perto da câmera, o maior da tela: no plano, até `CameraRig.lerChaoPerto` ler o relevo. */
   chaoPerto = 0;
   isPerspectiveCamera = false;
 
@@ -25,6 +25,12 @@ export class CameraVista extends THREE.OrthographicCamera {
     this.projectionMatrix.makePerspective(this.left * k, this.right * k, this.top * k, this.bottom * k, this.near, this.far, this.coordinateSystem);
     this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
   }
+}
+
+/** Quanto andar de `perto` por `dir` até a altura `y`. Na perspectiva, o plano acima da câmera só é visto dela para a frente: 0. */
+export function ateOPlano(camera: THREE.Camera, perto: THREE.Vector3, dir: THREE.Vector3, y: number): number {
+  const t = (y - perto.y) / dir.y;
+  return (camera as THREE.OrthographicCamera).isOrthographicCamera ? t : Math.max(0, t);
 }
 
 /** A direção do raio do canto (`sx`, `sy`) a partir de `perto`: na ortográfica fica a que já está em `dir`; o que não desce alcança ~60 u. */

@@ -240,6 +240,12 @@ describe('estilo E6 — água e céu', () => {
       const fog = scene.fog as THREE.Fog;
       expect(fog.color.equals(new THREE.Color(ESTILO_PADRAO.ceu.horizonteDia))).toBe(true);
       const distancias = [fog.near, fog.far];
+      // CÂMERA PRÓXIMA: a névoa se mede da criatura; a câmera mais longe ou mais perto a leva junto.
+      ceu.distanciaFoco = 400;
+      atualizar();
+      expect([fog.near, fog.far]).toEqual(distancias.map((d) => d + 340));
+      ceu.distanciaFoco = 60;
+      atualizar();
       expect((scene.background as THREE.Color).equals(fog.color)).toBe(true);
       expect((u.uZenite.value as THREE.Color).equals(new THREE.Color(ESTILO_PADRAO.ceu.zeniteDia))).toBe(true);
       expect([fog.near, fog.far]).toEqual(distancias);
