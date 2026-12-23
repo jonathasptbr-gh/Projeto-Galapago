@@ -32,7 +32,7 @@ import { clamp01, smoothstep } from './ruido';
 import { TAMANHO_CHUNK } from './campo';
 import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
 import { moitasDaMataDoRelevo } from './moitas_mata';
-import { plantasDaBeiraDoRelevo } from './relevo';
+import { plantasDaBeiraDoRelevo } from './plantas_beira';
 
 /** Os números da mancha (o padrão segue o junco do B43: força 0,6, alcance 0,9). */
 export const MANCHA_CONTATO = {

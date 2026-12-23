@@ -8,6 +8,7 @@
   "[chromium] › dois_dedos.spec.mjs › segurar com rota, arrastar e soltar: ela segue correndo; segurar de novo e soltar, para": 8,
   "[chromium] › dois_dedos.spec.mjs › um desenhando, o outro girando: o caminho continua": 10,
   "[chromium] › mapa_testes.spec.mjs › MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível": 21,
+  "[chromium] › montanha.spec.mjs › MONTANHA: o teleporte chega e a janela vem do Worker, sem erro": 13,
   "[chromium] › pwa.spec.mjs › PWA: instala, atualiza só o que mudou, não mistura versões e abre offline sob subpasta": 16,
   "[chromium] › pwa.spec.mjs › PWA: o que a primeira visita baixou antes do worker (copa, sons) fica guardado para abrir sem rede": 8,
   "[chromium] › smoke.spec.mjs › boot da seed 42 com assets e desenho reais": 35,

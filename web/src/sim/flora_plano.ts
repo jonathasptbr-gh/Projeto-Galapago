@@ -22,7 +22,8 @@ import {
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
 import { clamp01, hash2, smoothstep } from './mapa/ruido';
-import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
+import { plantasDaBeiraDoRelevo } from './mapa/plantas_beira';
+import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo } from './mapa/relevo';
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
 import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
 import { coberturaDaMontanha } from './mapa/cobertura_montanha';

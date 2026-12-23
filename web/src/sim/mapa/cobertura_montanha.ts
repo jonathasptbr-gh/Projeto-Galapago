@@ -180,8 +180,28 @@ export function tomDoAlto(x: number, z: number, semente: number): number {
   return peso > 0 ? peso * smoothstep(16, 90, somaDaMontanha(x, z, semente)) : 0;
 }
 
+/** O porte da grama nos nós de `PASSO`: cada fio o pergunta, e a conta do maciço por fio pesava mais que o resto do semeio. */
+const portes = new Map<number, number>();
+let sementeDosPortes = Number.NaN;
+
+function porteNoNo(i: number, k: number, semente: number): number {
+  if (semente !== sementeDosPortes || portes.size > 60_000) {
+    portes.clear();
+    sementeDosPortes = semente;
+  }
+  const chave = i * 1048576 + k;
+  let v = portes.get(chave);
+  if (v === undefined) {
+    const alto = tomDoAlto(i * PASSO, k * PASSO, semente);
+    portes.set(chave, v = alto > 0 ? 1 - 0.58 * alto * (1 - clamp01(1.6 * abrigoNoNo(i, k, semente))) : 1);
+  }
+  return v;
+}
+
 /** Quanto da altura da grama sobra no ponto: inteira embaixo, curta no alto, mas ainda alta no bolsão abrigado e junto da água. 1 fora da montanha. */
 export function porteDaGrama(x: number, z: number, semente: number): number {
-  const alto = tomDoAlto(x, z, semente);
-  return alto > 0 ? 1 - 0.58 * alto * (1 - clamp01(1.6 * abrigo(x, z, semente))) : 1;
+  if (!MONTANHA.ligada) return 1;
+  const u = x / PASSO, v = z / PASSO, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
+  return (porteNoNo(i, k, semente) * (1 - fx) + porteNoNo(i + 1, k, semente) * fx) * (1 - fz)
+    + (porteNoNo(i, k + 1, semente) * (1 - fx) + porteNoNo(i + 1, k + 1, semente) * fx) * fz;
 }

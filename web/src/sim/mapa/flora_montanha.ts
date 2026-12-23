@@ -8,6 +8,7 @@ import type { Inclinacao } from './beira_mata';
 import type { PlantaBeira } from './beira_plantas';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { distAoSegmento } from '../rng';
+import { alturaProcedural } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { travessiasNaArea } from './travessias_montanha';
 
@@ -82,20 +83,25 @@ export function biomaDaMoita(bioma: string, x: number, z: number, semente: numbe
 /** Altura (u) em que a moita da beira começa a faltar e em que mais falta, e a parte que falta ali. */
 const BEIRA_RALA: readonly [number, number] = [34, 80];
 const BEIRA_FALTA = 0.8;
+/** Tangente da encosta (30°) em que nenhuma moita se firma. */
+const INGREME = 0.577;
 
 /**
- * As plantas da beira na montanha: a moita não nasce entre as pedras da margem,
+ * As plantas da beira e as moitas da mata na montanha: a moita não nasce na
+ * encosta íngreme nem entre as pedras da margem,
  * e no alto rareia e encolhe como as outras; na travessia não nasce nada. Fora
  * dela, a mesma lista.
  */
-export function beiraNoAlto(plantas: PlantaBeira[], semente: number, chao: (x: number, z: number) => number): PlantaBeira[] {
+export function beiraNoAlto(plantas: PlantaBeira[], semente: number): PlantaBeira[] {
   if (!MONTANHA.ligada) return plantas;
+  const chao = (x: number, z: number): number => alturaProcedural(x, z, semente);
   const c = coberturaVazia(), out: PlantaBeira[] = [];
   for (const p of plantas) {
     // Nada na frente da travessia: ela se lê como passagem.
     if (pesoDaMontanha(p.x, p.z, semente) > 0 && travessiasNaArea(p.x, p.z, p.x, p.z, semente).some((t) => distAoSegmento(p.x, p.z, ...t.margens[0], ...t.margens[1]) < 1.6)) continue;
     const peso = p.tipo === 'arbusto' ? pesoDaMontanha(p.x, p.z, semente) : 0;
     if (peso <= 0) { out.push(p); continue; }
+    if (Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5)) > INGREME) continue;
     const { margem } = coberturaDaMontanha(p.x, p.z, semente, chao, c);
     const fica = (1 - (margem ? margem.zona * margem.pedra : 0)) * (1 - BEIRA_FALTA * peso * smoothstep(BEIRA_RALA[0], BEIRA_RALA[1], alturaDaPlanta(p.x, p.z, semente)));
     if (hash2(Math.floor(p.x * 16), Math.floor(p.z * 16), S_BEIRA) < fica) out.push({ ...p, escala: p.escala * moitaNoAlto(p.x, p.z, semente) });
