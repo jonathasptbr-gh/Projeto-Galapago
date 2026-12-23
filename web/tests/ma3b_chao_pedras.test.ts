@@ -29,9 +29,10 @@ const posicoes = (m: Float32Array): Array<[number, number, number]> =>
 
 describe('MA3b: chão de pedras', () => {
   const lotes = new Map<number, Array<{ cx: number; cz: number; p: LotePedras | undefined }>>();
-  beforeAll(() => {
+  // Um preparo por semente: o limite de tempo é de cada um.
+  for (const s of SEMENTES) beforeAll(() => {
     MONTANHA.ligada = true;
-    for (const s of SEMENTES) lotes.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: gramaDoChunk(cx, cz, s).pedras })));
+    lotes.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: gramaDoChunk(cx, cz, s).pedras })));
   });
   afterAll(() => { MONTANHA.ligada = false; });
   /** O chunk com mais pedras destacadas. */

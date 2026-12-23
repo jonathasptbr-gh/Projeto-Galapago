@@ -4,10 +4,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prontos, na fila de publicação, nesta ordem:** RT8 (com o DS11 e a MARGEM FIRME do B60) e PT1. **Em andamento:** CP1 (câmera próxima com perspectiva leve, em opção; operador) e LC8+LC10. **Depois da RT8:** LC2.
+- **Prontos, na fila de publicação, nesta ordem:** CP1 (câmera próxima, em opção), fixar contraste e água, PT1 e o mundo fixo (montanha, relevo e margens). **Em andamento:** folhas no chão, LC8+LC10, LC2, RT8b (barrancos com volume), CB7, neve no cume e lajes.
 - **Aprovado, depois da fila:** AC9b (mexe em todo desenho de instância). As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
+- A gerência abre até **8 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
 
 ## Decisões pendentes
 
