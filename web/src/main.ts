@@ -3474,7 +3474,12 @@ let formasProntas: MensagemFormas | null = null;
 const workersDoPreparo = new Set<Worker>();
 function prepararMontanha(semente: number): void {
   if (!MONTANHA.ligada) return;
-  const w = novoWorkerPreparo();
+  let w: Worker;
+  try {
+    w = novoWorkerPreparo();
+  } catch {
+    return; // Sem Worker, cada thread faz as suas quando precisar.
+  }
   w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
     formasProntas = ev.data;
     receberFormas(ev.data.semente, ev.data.formas);
@@ -3482,7 +3487,6 @@ function prepararMontanha(semente: number): void {
     w.terminate();
     console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length });
   };
-  // Sem ele, cada thread faz as suas quando precisar.
   w.onerror = () => w.terminate();
   w.postMessage({ formasDe: semente } satisfies PedidoFormas);
 }
