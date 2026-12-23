@@ -92,15 +92,46 @@ describe('R17 — texturas do desenho', () => {
 });
 
 describe('R17 — geometria e custo', () => {
-  it('rasteira: octaedro da moita (8), cartão (2) e caule (6) da flor numa malha só', () => {
+  it('rasteira: roseta da folhagem (16), cartão (2) e caule (6) da flor numa malha só', () => {
     const g = geometriaRasteira(DT.cartao_flor);
     const parte = g.getAttribute('aParte');
-    expect(g.getAttribute('position').count).toBe(48);
+    expect(g.getAttribute('position').count).toBe(72);
     const quantos = [0, 0, 0];
     for (let i = 0; i < parte.count; i++) quantos[parte.getX(i)]++;
-    expect(quantos).toEqual([24, 6, 18]);
+    expect(quantos).toEqual([48, 6, 18]);
     // O cartão deitado no y = 0 da instância (o topo da flor), com uv 0–1.
-    for (let i = 24; i < 30; i++) expect(g.getAttribute('position').getY(i)).toBeCloseTo(0, 9);
+    for (let i = 48; i < 54; i++) expect(g.getAttribute('position').getY(i)).toBeCloseTo(0, 9);
+  });
+
+  it('a folhagem rasteira é uma roseta de folhas soltas, vistas de cima, com o pé no chão', () => {
+    const p = geometriaRasteira(DT.cartao_flor).getAttribute('position');
+    const v = (i: number): THREE.Vector3 => new THREE.Vector3().fromBufferAttribute(p as THREE.BufferAttribute, i);
+    let area = 0;
+    for (let i = 0; i < 48; i += 3) {
+      const n = v(i + 1).sub(v(i)).cross(v(i + 2).sub(v(i)));
+      expect(n.y, `triângulo ${i / 3} de face para cima`).toBeGreaterThan(0);
+      area += n.y / 2;
+    }
+    // De cima há vãos entre as folhas: não é um corpo fechado.
+    expect(area).toBeLessThan(Math.PI * 0.6);
+    for (let f = 0; f < 48; f += 6) expect(p.getY(f)).toBeCloseTo(-1, 9);
+  });
+
+  it('a roseta sai do chão, com capim em volta ou sem', () => {
+    for (const crescer of [0, 0.4, 1]) {
+      const cena = new THREE.Scene(), v = criarCenarioVivoView(cena, 9, undefined, { orcamentoMs: Infinity });
+      const m = { ...mundo(), altura: () => 3, grama: () => crescer };
+      v.sim.refazer(-100, 0, m, dia);
+      v.quadro(0.016, jog({ x: -100 }), dia, m, []);
+      const ras = cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh, tipo = ras.geometry.getAttribute('aRasteira');
+      let folhagens = 0;
+      for (let i = 0; i < ras.count; i++) if (tipo.getY(i) === 0) {
+        const k = ras.instanceMatrix.array;
+        expect(k[i * 16 + 13] - k[i * 16 + 5]).toBeCloseTo(3, 5);
+        folhagens++;
+      }
+      expect(folhagens).toBeGreaterThan(5);
+    }
   });
 
   it('flor da grama: ainda 6 triângulos, agora com o cartão deitado de uv 0–1 no alto', () => {
