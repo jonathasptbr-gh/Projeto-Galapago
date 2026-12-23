@@ -1096,6 +1096,33 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect([fim.ultimo, fim.motivo]).toEqual(['redesenho', 'borda']);
   });
 
+  it('DO1: o passe vai em ordem de material de profundidade, cada malha uma vez, com o ramo dentro da raiz', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    const a = new THREE.MeshDepthMaterial(), b = new THREE.MeshDepthMaterial();
+    const por = (mat: THREE.Material, x: number): THREE.Mesh => {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial());
+      o.customDepthMaterial = mat;
+      o.castShadow = true;
+      o.position.set(x, 0, 1);
+      return o;
+    };
+    const raiz = por(a, 1), filho = por(b, 0.5), apagado = por(a, 2);
+    raiz.add(filho);
+    apagado.visible = false;
+    const soltos = [por(b, -1), por(a, -2), por(b, 2), por(a, 0)];
+    m.cena.add(raiz, apagado, ...soltos);
+    m.cena.updateMatrixWorld(true);
+    const { desenhados } = quadro(f, m).passes[0];
+    expect(new Set(desenhados).size).toBe(desenhados.length);
+    expect(desenhados).toEqual(expect.arrayContaining([m.chao, m.arvore, raiz, filho, ...soltos]));
+    expect(desenhados).not.toContain(apagado);
+    expect(desenhados.indexOf(filho)).toBe(desenhados.indexOf(raiz) + 1);
+    const ids = desenhados.filter((o) => o !== filho).map((o) => ((o as THREE.Mesh).customDepthMaterial ?? (o as THREE.Mesh).material as THREE.Material).id);
+    expect(ids).toEqual([...ids].sort((x, y) => x - y));
+  });
+
   it('DO1: a vista maior que o mapa, parada, não acusa a borda quando só o sol gira', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });

@@ -233,8 +233,10 @@ describe('envoltório: o passe usa o rastro até o chão', () => {
         autoUpdate: true,
         needsUpdate: false,
         render: (_l: THREE.Light[], cena: THREE.Scene) => {
-          cena.traverse((o) => {
-            if ((o as THREE.Mesh).isMesh) visto[o.name] = o.castShadow;
+          // O passe recebe só a lista de quem projeta.
+          visto.longe = visto.perto = false;
+          for (const raiz of cena.children) raiz.traverse((o) => {
+            if ((o as THREE.Mesh).isMesh && o.castShadow) visto[o.name] = true;
           });
         },
       },

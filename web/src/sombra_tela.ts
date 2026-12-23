@@ -762,14 +762,38 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * AC15 (fixa desde o RT2): a copa T3 desenha antes a forma simplificada
    * (`copa_sombra_simples`), e a gêmea indexada sai dela.
    */
+  /**
+   * DO1: o passe recebe quem projeta numa lista só, em ordem de material de
+   * profundidade. Na ordem da cena (chunk a chunk) quase toda chamada trocava
+   * de material; o mapa guarda a menor profundidade e não depende da ordem.
+   */
+  const _fila: THREE.Object3D[] = [];
+  const cenaDaFila = { visible: true, layers: new THREE.Layers(), isMesh: false, children: _fila } as unknown as THREE.Scene;
+  const materialNoPasse = (o: THREE.Object3D): number => {
+    const m = o as THREE.Mesh, mat = m.customDepthMaterial ?? m.material;
+    return Array.isArray(mat) ? -1 : mat.id;
+  };
+  const enfileirar = (o: THREE.Object3D, dentro: boolean): void => {
+    if (!o.visible) return;
+    trocarGemea(o);
+    // O three desce nos filhos de quem está na lista: o ramo entra uma vez, pela raiz.
+    const entra = !dentro && projeta(o);
+    if (entra) _fila.push(o);
+    const filhos = o.children;
+    for (let i = 0; i < filhos.length; i++) enfileirar(filhos[i], dentro || entra);
+  };
   const originalComGemeas = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
     simples = 0;
-    cena.traverseVisible(trocarGemea);
+    _fila.length = 0;
+    enfileirar(cena, false);
+    _fila.sort((a, b) => materialNoPasse(a) - materialNoPasse(b));
+    cenaDaFila.layers.mask = cena.layers.mask;
     estadoSombraSimples.trocadas = simples;
     estadoSombraIndexada.trocadas = _trocadas.length;
     try {
-      original(luzes, cena, camera);
+      original(luzes, cenaDaFila, camera);
     } finally {
+      _fila.length = 0;
       for (let i = 0; i < _trocadas.length; i++) _trocadas[i].geometry = _originais[i];
       _trocadas.length = 0;
       _originais.length = 0;
