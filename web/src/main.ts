@@ -1894,7 +1894,7 @@ document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   const n = microfauna.chamar(l.x, l.y, mundoMicro);
   (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
 });
-/** R25: o peixe tem um feixe de juncos para onde fugir? */
+/** R25: há um feixe de juncos na água do peixe? (se ele vai até lá, é o temperamento dele que diz) */
 const comFeixe = (p: Bicho): boolean => temFeixe(mundoMicro, p.casaX, p.casaZ);
 // B51 (TELEPORTE › LUGARES): o raso com peixe (pela regra do anel) mais perto, de preferência com juncos ao alcance dele;
 // ela fica parada no seco a 2,5 m.
@@ -1912,7 +1912,7 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
-// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com juncos ao alcance (onde ele se esconde),
+// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com juncos na mesma água,
 // mais perto; sem juncos, só a corrente forte. Ela fica no seco a 2,5 m.
 document.getElementById('testePeixeRio')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;

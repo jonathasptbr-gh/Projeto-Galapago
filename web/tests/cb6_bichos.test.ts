@@ -220,7 +220,7 @@ describe('CB6 — o peixe em seco', () => {
       let { x, z } = b;
       for (let k = 0; k < 240 && b.estado !== 'escondido'; k++) {
         passo();
-        expect(Math.hypot(b.x - x, b.z - z)).toBeLessThan(DEFS_MICRO.especies.peixe.fuga_ms * DT + 1e-6);
+        expect(Math.hypot(b.x - x, b.z - z)).toBeLessThan(DEFS_MICRO.especies.peixe.fuga_ms * DEFS_MICRO.peixe_rio.temperamento.velocidade_x[1] * DT + 1e-6);
         ({ x, z } = b);
       }
       expect(b.estado).toBe('escondido');

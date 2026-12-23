@@ -1,7 +1,8 @@
 /**
  * R25: a FUGA DO PEIXE. Assustado, ele nada pela água até um feixe de juncos
- * longe dela e some dentro dele; sem junco ao alcance, vai para o ponto mais
- * fundo e longe que a água permite. O caminho nunca cruza o seco.
+ * e some dentro dele; sem junco ao alcance, vai para o fundo ou para a sombra
+ * de uma copa. O caminho nunca cruza o seco. Até onde ele vai é do
+ * temperamento dele (`temperamentoDoPeixe`): a maioria se esconde perto.
  *
  * A água em volta da casa é lida uma vez, de dentro para fora e em partes
  * (`mapearFuga`): cada quadro lê um pouco, e o susto usa o que já houver.
@@ -10,6 +11,7 @@
  */
 import { MOLHADO } from './agua_editada';
 import { LADO_LADRILHO_BEIRA } from './mapa/abrigo_junco';
+import { hash2 } from './mapa/ruido';
 import { distAoSegmento } from './rng';
 
 /** O que a fuga lê do mundo (parte de `MundoMicro`). */
@@ -17,6 +19,7 @@ export interface AguaDaFuga {
   prof(x: number, z: number): number;
   borda?(x: number, z: number): number;
   junco(x: number, z: number, raio: number): { x: number; z: number } | null;
+  copa?(x: number, z: number, raio: number): { x: number; z: number; raio: number } | null;
 }
 interface Ponto { x: number; z: number }
 
@@ -26,6 +29,36 @@ export interface DefsFuga {
   esconde_m: number;
   /** A esta distância (m) dela o feixe já conta como longe. */
   longe_m: number;
+  temperamento: DefsTemperamento;
+}
+
+/** Faixas `[de, até]` que cada peixe sorteia uma vez, e o quanto muda de um susto a outro. */
+export interface DefsTemperamento {
+  /** Os que se escondem perto, no meio e longe: a parte de cada grupo e até onde (m) ele nada. */
+  grupos: { parte: number; m: [number, number] }[];
+  /** Quanto o alcance varia de um susto a outro (0,2: de 0,8 a 1,2 vez). */
+  susto_varia: number;
+  /** Vezes a distância do susto e a velocidade da espécie. */
+  susto_x: [number, number];
+  velocidade_x: [number, number];
+  /** Quanto (s) ele demora a sair do lugar. */
+  reacao_s: [number, number];
+}
+
+/** Como este peixe foge neste susto. */
+export interface Temperamento { alcance: number; susto: number; velocidade: number; reacao: number }
+
+const SAL_TEMPERAMENTO = 52711;
+
+/** O temperamento do peixe de sorteio `fase` (0–1), fixo, no susto de número `n`, que o muda só um pouco. */
+export function temperamentoDoPeixe(fase: number, n: number, D: DefsFuga): Temperamento {
+  const T = D.temperamento, dele = Math.floor(fase * 1e6);
+  const h = (k: number): number => hash2(dele, k, SAL_TEMPERAMENTO);
+  const em = ([a, b]: readonly [number, number], k: number): number => a + (b - a) * h(k);
+  let resta = h(0), g = 0;
+  while (g < T.grupos.length - 1 && resta >= T.grupos[g].parte) resta -= T.grupos[g++].parte;
+  const muda = 1 + T.susto_varia * (2 * h(100 + n) - 1);
+  return { alcance: Math.min(D.esconde_m, em(T.grupos[g].m, 1) * muda), susto: em(T.susto_x, 2), velocidade: em(T.velocidade_x, 3), reacao: em(T.reacao_s, 4) };
 }
 
 /** A água em volta de um ponto, em células de 1 m: por onde se chega a cada uma e os juncos que saem dela. */
@@ -224,39 +257,68 @@ export function rotaPelaAgua(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ate: Po
 /** Para onde o peixe foge: os pontos do caminho, o último o esconderijo; `junco` diz se é dentro de um feixe. */
 export interface Fuga { rota: Ponto[]; junco: boolean }
 
+/** O quanto (m de nota) vale a sombra de uma copa, e cada metro de caminho a menos ou a mais que o alcance dele. */
+const SOMBRA = 3, FORA_DO_ALCANCE = 0.5;
+/** Sem lugar no alcance, ele tenta mais longe, tantas vezes o alcance de cada vez. */
+const ALARGA = 1.6;
+
 /**
- * A fuga de quem está em `de` com ela em `ela`. O feixe melhor é longe dela,
- * cheio, em água funda e sem volta grande, e o caminho não passa por ela;
- * `fase` (0–1) espalha o cardume pelos pés do feixe. Sem feixe, o ponto mais
- * fundo e longe. Cercado, mergulha onde está.
+ * A fuga de quem está em `de` com ela em `ela`, até `alcance` m de caminho. O
+ * feixe melhor é longe dela, cheio, em água funda e perto do alcance dele, e
+ * o caminho não passa por ela; `fase` (0–1) espalha o cardume pelos pés do
+ * feixe. Sem feixe ali, o fundo ou a sombra; sem nada, o alcance se alarga.
+ * Cercado, mergulha onde está.
  */
-export function escolherFuga(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: number, D: DefsFuga): Fuga {
+export function escolherFuga(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: number, D: DefsFuga, alcance: number): Fuga {
+  for (let ate = alcance; ; ate *= ALARGA) {
+    const f = fugaAte(mapa, m, de, ela, fase, D, Math.min(ate, D.esconde_m));
+    if (f) return f;
+    if (ate >= D.esconde_m) return { rota: [{ x: de.x, z: de.z }], junco: false };
+  }
+}
+
+/** O caminho (m) de `de`, seguido de cada ponto da `rota`. */
+function comprimento(de: Ponto, rota: readonly Ponto[]): number {
+  return rota.reduce((s, p, k) => s + Math.hypot(p.x - (rota[k - 1] ?? de).x, p.z - (rota[k - 1] ?? de).z), 0);
+}
+
+function fugaAte(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: number, D: DefsFuga, alcance: number): Fuga | null {
   const a = celulaEm(mapa, de.x, de.z);
-  const parado: Fuga = { rota: [{ x: de.x, z: de.z }], junco: false };
-  if (a < 0) return parado;
+  if (a < 0) return null;
   const folga = folgaDela(Math.hypot(de.x - ela.x, de.z - ela.z));
-  const nota = (x: number, z: number, celula: number, fundo: number, pesoDoFundo: number): number => {
-    const d = Math.hypot(x - ela.x, z - ela.z);
-    if (d < LONGE_MIN) return -Infinity;
-    return Math.min(d, D.longe_m) + pesoDoFundo * Math.min(1, fundo) - 0.15 * Math.abs(mapa.anda[celula] - mapa.anda[a]);
+  const nota = (x: number, z: number, fundo: number, pesoDoFundo: number): number => {
+    const d = Math.hypot(x - ela.x, z - ela.z), reto = Math.hypot(x - de.x, z - de.z);
+    if (d < LONGE_MIN || reto > alcance) return -Infinity;
+    return Math.min(d, D.longe_m) + pesoDoFundo * Math.min(1, fundo) - FORA_DO_ALCANCE * (alcance - reto);
   };
-  const tentar = (lista: { x: number; z: number; nota: number }[]): { ponto: Ponto; rota: Ponto[] } | null => {
+  // (a volta em torno da terra conta: o caminho todo cabe no alcance, com a sobra das quinas)
+  const rotaAte = (p: Ponto): Ponto[] | null => {
+    const rota = rotaPelaAgua(mapa, m, de, p, ela, folga);
+    return rota && comprimento(de, rota) <= 1.25 * alcance ? rota : null;
+  };
+  const tentar = <T extends Ponto & { nota: number }>(lista: T[]): { ponto: T; rota: Ponto[] } | null => {
     lista.sort((p, q) => q.nota - p.nota);
     for (const p of lista.slice(0, 12)) {
       if (p.nota === -Infinity) return null;
-      const rota = rotaPelaAgua(mapa, m, de, p, ela, folga);
+      const rota = rotaAte(p);
       if (rota) return { ponto: p, rota };
     }
     return null;
   };
-  const feixe = tentar(mapa.juncos.map((j) => ({ x: j.x, z: j.z, nota: nota(j.x, j.z, j.celula, j.fundo, 4) + 3 * Math.min(1, j.pes / CHEIO) })));
+  const feixe = tentar(mapa.juncos.map((j) => ({ x: j.x, z: j.z, nota: nota(j.x, j.z, j.fundo, 4) + 3 * Math.min(1, j.pes / CHEIO) })));
   /** O cardume se espalha: a fase escolhe um dos pontos a até `raio` m do melhor. */
   const espalhar = (melhor: { ponto: Ponto; rota: Ponto[] }, pontos: Ponto[], raio: number): Ponto[] => {
     const perto = pontos.filter((q) => Math.hypot(q.x - melhor.ponto.x, q.z - melhor.ponto.z) <= raio);
     const dele = perto[Math.floor(fase * perto.length) % perto.length];
-    return (dele && rotaPelaAgua(mapa, m, de, dele, ela, folga)) || melhor.rota;
+    return (dele && rotaAte(dele)) || melhor.rota;
   };
   if (feixe) return { rota: espalhar(feixe, mapa.juncos, FEIXE_M), junco: true };
-  const fundo = tentar(mapa.ordem.map((c) => ({ ...centro(mapa, c), nota: nota(centro(mapa, c).x, centro(mapa, c).z, c, mapa.fundo[c], 8) })));
-  return fundo ? { rota: espalhar(fundo, mapa.ordem.map((c) => centro(mapa, c)), 1.5), junco: false } : parado;
+  const copa = m.copa?.(de.x, de.z, alcance);
+  const aguas = mapa.ordem.map((c) => {
+    const p = centro(mapa, c);
+    return { ...p, nota: nota(p.x, p.z, mapa.fundo[c], 8) + (copa && Math.hypot(p.x - copa.x, p.z - copa.z) < copa.raio ? SOMBRA : 0) };
+  });
+  const fundo = tentar(aguas);
+  // (o cardume se espalha no fundo ou na sombra, sem ir ao raso do lado)
+  return fundo && { rota: espalhar(fundo, aguas.filter((p) => p.nota > fundo.ponto.nota - 2), 1.5), junco: false };
 }
