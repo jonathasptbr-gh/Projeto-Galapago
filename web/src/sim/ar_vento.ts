@@ -21,7 +21,7 @@ import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { SOPRO_VELOCIDADE, soproEm } from './sopro';
 import { rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
-import { corDaFolha, pontoDoVento, ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
+import { corDaFolha, ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
 import type { CopaDaFolha } from './folhas_queda';
 import dados from '../../../dados/vento_visivel.json';
 
@@ -102,16 +102,18 @@ export class VeusDoVento {
 
   private candidato(foco: { x: number; z: number }, vento: VentoDoQuadro, altura: LeAltura, teto: number): void {
     const r = this.rng;
-    const { x, z } = pontoDoVento(r, vento.sopro, foco.x, foco.z, V.raio);
+    const a = r.next() * Math.PI * 2, d = V.raio * Math.sqrt(r.next());
+    const x = foco.x + Math.cos(a) * d, z = foco.z + Math.sin(a) * d;
     const v = ventoVisivelEm(vento, x, z);
-    if (!(v.i > 0) || r.next() >= v.i || this.veus.length >= teto) return;
+    // O sopro do pulo tem o desenho dele (`anel_pulo`).
+    if (v.sopro || !(v.i > 0) || r.next() >= v.i || this.veus.length >= teto) return;
     const solo = altura(x, z);
     if (solo === null || !Number.isFinite(solo)) return;
     const fina = r.chance(V.fina);
     const vida = r.range(V.vida[0], V.vida[1]);
-    const comp = r.range(V.comprimento[0], V.comprimento[1]) * (v.sopro ? V.no_sopro : 1);
+    const comp = r.range(V.comprimento[0], V.comprimento[1]);
     const alto = r.range(V.altura[0], V.altura[1]);
-    const vel = v.sopro ? SOPRO_VELOCIDADE * r.range(0.7, 1) : r.range(V.velocidade[0], V.velocidade[1]) * (0.7 + 0.3 * v.i);
+    const vel = r.range(V.velocidade[0], V.velocidade[1]) * (0.7 + 0.3 * v.i);
     // O trilho acompanha o relevo: em altura fixa a fita larga cortaria o morro.
     const y = Array.from({ length: ALTURAS_VEU }, (_v, k) => {
       const s = -comp + ((comp + vel * vida) * k) / (ALTURAS_VEU - 1);
@@ -120,7 +122,7 @@ export class VeusDoVento {
     this.veus.push({
       x, z, y, dx: v.dx, dz: v.dz, vel,
       nasc: this.tempo, vida, comp,
-      meia: fina ? V.fina_meia : r.range(V.meia_largura[0], V.meia_largura[1]) * (v.sopro ? V.no_sopro : 1),
+      meia: fina ? V.fina_meia : r.range(V.meia_largura[0], V.meia_largura[1]),
       alfa: (fina ? V.fina_alfa : r.range(V.alfa[0], V.alfa[1])) * (0.6 + 0.4 * v.i),
       onda: r.range(V.onda[0], V.onda[1]), ritmo: r.range(V.onda_ritmo[0], V.onda_ritmo[1]),
       fase: r.range(0, 100), fina,
@@ -266,7 +268,7 @@ export class SoltasNoVento {
     return tipo === undefined ? this.lista.length : this.lista.reduce((n, s) => n + (s.tipo === tipo ? 1 : 0), 0);
   }
 
-  /** A peça que o rolo do sopro do pulo levanta (`vento_visivel`): folha sob copa que solta folha, grama fora dela. */
+  /** A peça que o anel do pulo leva (`anel_pulo`): folha sob copa que solta folha, grama fora dela. */
   pecaDoRolo(posicaoEstacao: number, x: number, z: number, sorteio: number): { grama: boolean; cor: readonly number[] } {
     const grama = !this.perto.some(({ c }) => Math.hypot(x - c.x, z - c.z) < c.raio);
     // No inverno a folha é a do chão, seca: a cor do rolo de antes.
@@ -418,7 +420,7 @@ export class SoltasNoVento {
       const x = q.foco.x + Math.cos(a) * d;
       const z = q.foco.z + Math.sin(a) * d;
       const v = ventoVisivelEm(q.vento, x, z);
-      // O sopro do pulo levanta as folhas do chão no rolo dele (`vento_visivel`); aqui, só a rajada.
+      // O sopro do pulo leva as do chão no anel dele (`anel_pulo`); aqui, só a rajada.
       if (v.sopro || !(v.i > 0) || r.next() >= v.i) continue;
       const c = chao(x, z);
       if (!c || c.agua || !Number.isFinite(c.y) || c.campo < G.campo_min || c.neve > 0.3) continue;

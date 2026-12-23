@@ -72,20 +72,10 @@ describe('R22 — o vento é vapor', () => {
     }
   });
 
-  it('o pulo levanta vapor: três ou mais véus por pulo em média, e quase nunca nenhum', () => {
-    let nasc = 0, vazios = 0;
-    for (let semente = 1; semente <= 100; semente++) {
-      const v = new VeusDoVento(semente), sopro = Float32Array.from([-1, 0, 1, 0, 0, 1.2, 5, 0]);
-      for (let i = 0; i < 60; i++) {
-        sopro[4] = i / 60;
-        v.atualizar(1 / 60, { x: 0, z: 0 }, { ...CALMO, sopro }, plano);
-      }
-      nasc += v.nascidos;
-      if (!v.nascidos) vazios++;
-    }
-    expect(nasc / 100).toBeGreaterThanOrEqual(3);
-    expect(nasc / 100).toBeLessThan(9);
-    expect(vazios).toBeLessThan(5);
+  it('o vapor é da rajada: o sopro do pulo não faz nenhum nascer ao acaso', () => {
+    const v = new VeusDoVento(1);
+    for (let i = 0; i < 300; i++) v.atualizar(1 / 60, { x: 0, z: 0 }, SOPRO, plano);
+    expect(v.nascidos).toBe(0);
   });
 
   it('na ladeira o véu acompanha o chão, e o teleporte não deixa véu para trás', () => {
@@ -108,7 +98,7 @@ describe('R22 — o vento é vapor', () => {
     }
   });
 
-  it('com o novo, as linhas e as folhas soltas de antes somem; o rolo de folhas do pulo fica', () => {
+  it('com o novo, as linhas e as folhas de antes somem, na rajada e no pulo', () => {
     const conta = (vento: VentoDoQuadro, arNovo: boolean): VentoVisivel => {
       const v = new VentoVisivel(5);
       for (let i = 0; i < 40; i++) v.atualizar({ dt: 1 / 30, focoX: 0, focoZ: 0, vento, posicaoEstacao: 2, ligado: true, arNovo }, campo);
@@ -117,27 +107,21 @@ describe('R22 — o vento é vapor', () => {
     expect(conta(RAJADA, false).nascidasLinhas).toBeGreaterThan(0);
     expect(conta(RAJADA, true).nascidasLinhas).toBe(0);
     expect(conta(RAJADA, true).nascidasParticulas).toBe(0);
-    expect(conta(SOPRO, true).nascidasPorTipo[TIPO_FOLHA_SOPRO]).toBeGreaterThan(0);
+    expect(conta(SOPRO, false).nascidasPorTipo[TIPO_FOLHA_SOPRO]).toBeGreaterThan(0);
+    expect(conta(SOPRO, true).nascidasParticulas).toBe(0);
   });
 });
 
-describe('R22 — o rolo do pulo leva a mesma folha e a mesma grama', () => {
-  it('sob a copa que solta folha, folha; no campo ou sob conífera, lâmina na cor da grama; sem o novo, o retângulo de antes', () => {
-    const forma = (copas: CopaDaFolha[], novo: boolean): { formas: number[]; verde: boolean } => {
-      const s = rodar(novas(), 0.1, { copas });
-      const v = new VentoVisivel(5);
-      for (let i = 0; i < 20; i++) {
-        v.atualizar({ dt: 1 / 30, focoX: 0, focoZ: 0, vento: SOPRO, posicaoEstacao: 1, ligado: true, arNovo: novo, pecaDoRolo: novo ? (x, z, q) => s.pecaDoRolo(1, x, z, q) : undefined }, campo);
-      }
-      const f = new Float32Array(320), cor = new Float32Array(640), n = v.preencherParticulas(new Float32Array(480), cor, new Float32Array(160), f);
-      expect(n).toBeGreaterThan(3);
-      return { formas: [...new Set(Array.from({ length: n }, (_x, i) => f[i * 2 + 1]))], verde: GRAMAS[1].some((g) => Math.abs(g[0] / g[1] - cor[0] / cor[1]) < 1e-5) };
+describe('R22 — o anel do pulo leva a mesma folha e a mesma grama', () => {
+  it('sob a copa que solta folha, folha; no campo ou sob conífera, lâmina na cor da grama', () => {
+    const peca = (copas: CopaDaFolha[]): { grama: boolean; verde: boolean } => {
+      const { grama, cor } = rodar(novas(), 0.1, { copas }).pecaDoRolo(1, 0, 0, 0.3);
+      return { grama, verde: GRAMAS[1].some((g) => Math.abs(g[0] / g[1] - cor[0] / cor[1]) < 1e-5) };
     };
     const larga = { raio: 12 };
-    expect(forma([], true)).toEqual({ formas: [3], verde: true });
-    expect(forma(mata(1, 0, 0, { ...larga, perene: true }), true)).toEqual({ formas: [3], verde: true });
-    expect(forma(mata(1, 0, 0, larga), true)).toEqual({ formas: [2], verde: false });
-    expect(forma([], false).formas).toEqual([1]);
+    expect(peca([])).toEqual({ grama: true, verde: true });
+    expect(peca(mata(1, 0, 0, { ...larga, perene: true }))).toEqual({ grama: true, verde: true });
+    expect(peca(mata(1, 0, 0, larga))).toEqual({ grama: false, verde: false });
   });
 });
 
