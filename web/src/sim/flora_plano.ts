@@ -21,10 +21,13 @@ import {
   seloTocaArea,
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
-import { clamp01, hash2 } from './mapa/ruido';
+import { clamp01, hash2, smoothstep } from './mapa/ruido';
 import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
 import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
+import { coberturaDaMontanha } from './mapa/cobertura_montanha';
+import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
+import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { PREFIXO_PEDRA } from './pedra_malha';
 import { PREFIXO_BEIRA } from './beira_malha';
@@ -147,7 +150,7 @@ export function faixaYDaMalha(m: MalhaPlano | undefined): [number, number] | nul
 export type EspecieFlora = 'mata' | 'tilia' | 'betula' | 'arvoreta' | 'salgueiro' | EspecieF1;
 
 /** `arbusto`: as moitas e plantas de chão da F2 (item 3, `sim/flora_f2`). */
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto' | 'copa_caida';
+export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto' | 'copa_caida' | 'urze';
 
 /**
  * AC18: todos os tipos, em tempo de execução. O aquecimento dos programas da
@@ -155,7 +158,7 @@ export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha'
  * pedem. Tipo novo no `TipoFlora` sem entrar aqui não compila (abaixo).
  */
 export const TIPOS_FLORA = [
-  'tronco', 'copa', 'samambaia', 'sub_bosque', 'rocha', 'tronco_caido', 'galho', 'raiz', 'beira', 'arbusto', 'copa_caida',
+  'tronco', 'copa', 'samambaia', 'sub_bosque', 'rocha', 'tronco_caido', 'galho', 'raiz', 'beira', 'arbusto', 'copa_caida', 'urze',
 ] as const satisfies readonly TipoFlora[];
 const TIPOS_FLORA_COMPLETO: [Exclude<TipoFlora, (typeof TIPOS_FLORA)[number]>] extends [never] ? true : never = true;
 void TIPOS_FLORA_COMPLETO;
@@ -578,7 +581,7 @@ export function cascaDaArvore(
   let casca = cascasMedidas.get(malha);
   if (!casca) cascasMedidas.set(malha, (casca = cascaDaMalha(malha.v, encaixeDoTronco(malha) ?? 0)));
   const medida = casca;
-  const inc = inclinacaoDaArvore((x, z) => aguaComBordaEm(x, z, semente), a.x, a.z);
+  const inc = inclinacaoDaArvore((x, z) => aguaComBordaEm(x, z, semente), a.x, a.z) ?? tortaPeloVento(a.x, a.z, semente);
   const curva = inc ? curvaDoTronco(asset, esc.par, inc, a.giro) : null;
   const sy = esc.base * esc.fatorAltura, sx = esc.base * esc.fatorLargura;
   const pe = baseDoTronco(asset, esc, a, chaoEm) - chaoEm(a.x, a.z);
@@ -687,6 +690,7 @@ export function planejarFlora(
     beira: 0,
     arbusto: 0,
     copa_caida: 0,
+    urze: 0,
   };
   const usadas = new Set<string>();
 
@@ -723,8 +727,9 @@ export function planejarFlora(
     // A copa da árvore curvada só translada (fica de pé). A matriz é a da árvore de pé.
     let curva: [number, number, number, number] | undefined;
     let curvaCopa: [number, number, number, number] | undefined;
-    if (inc) {
-      curva = curvaDoTronco(asset, par, inc, a.giro);
+    const pende = inc ?? (Number.isFinite(mapa.semente) ? tortaPeloVento(a.x, a.z, mapa.semente) : null);
+    if (pende) {
+      curva = curvaDoTronco(asset, par, pende, a.giro);
       curvaCopa = [curva[0], curva[1], curva[2], -curva[3]];
     }
     if (inc && chao && raizes.length) {
@@ -815,6 +820,12 @@ export function planejarFlora(
   /** MA1: na montanha, nenhuma planta de chão na parede. */
   const noParedao = (x: number, z: number): boolean => MONTANHA.ligada && !!opcoes.alturaChao && Number.isFinite(mapa.semente)
     && encostaSemPlanta(x, z, mapa.semente, opcoes.alturaChao);
+  /** MA3: na montanha a moita pega onde há grama, e só de vez em quando na pedra. */
+  const semSolo = (x: number, z: number, sorte: number): boolean => {
+    if (!MONTANHA.ligada || !opcoes.alturaChao) return false;
+    const c = coberturaDaMontanha(x, z, mapa.semente, opcoes.alturaChao);
+    return sorte < c.peso * (1 - smoothstep(0, 0.35, c.grama + 0.05));
+  };
   for (let lz = margem; lz < mapa.altura - margem; lz++) {
     for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const nivel = mapa.alturas?.[lz]?.[lx];
@@ -829,8 +840,9 @@ export function planejarFlora(
       if (celulasDeArvore.has(`${wx},${wz}`)) continue;
       if (dentroDePoi(vegetacao.pois, wx + 0.5, wz + 0.5)) continue;
 
+      const folhaLarga = Number.isFinite(mapa.semente) ? folhaLargaNoAlto(wx, wz, mapa.semente) : 1;
       for (const spec of SUB_BOSQUE) {
-        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub) continue;
+        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * folhaLarga) continue;
         const lista = malhasSub.get(spec.tipo) ?? [];
         if (!lista.length) continue;
         if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(bioma)) continue;
@@ -920,11 +932,12 @@ export function planejarFlora(
         const nivel = mapa.alturas?.[lz]?.[lx];
         if (!Number.isFinite(nivel) || (nivel as number) <= 0) continue;
         if (mapa.celulas?.[lz]?.[lx] === '~') continue;
-        const bioma = mapa.biomas?.[lz]?.[lx];
-        if (!bioma) continue;
+        const doMapa = mapa.biomas?.[lz]?.[lx];
+        if (!doMapa) continue;
         const wx = mapa.origem[0] + lx;
         const wz = mapa.origem[1] + lz;
         if (celulasDeArvore.has(`${wx},${wz}`)) continue;
+        const bioma = biomaDaMoita(doMapa, wx, wz, mapa.semente);
         const daColonia = especieF2DaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
         const e = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
         if (!e) continue;
@@ -936,8 +949,8 @@ export function planejarFlora(
         if (dentroDePoi(vegetacao.pois, x, z)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
-        if (borda > -SUB_LONGE_AGUA || noParedao(x, z)) continue;
-        const s = (e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]))
+        if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2))) continue;
+        const s = moitaNoAlto(x, z, mapa.semente) * (e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]))
           * (daColonia ? 1 : ESCALA_MIUDO[0] + (ESCALA_MIUDO[1] - ESCALA_MIUDO[0]) * hash2(qx, qz, SAL_SUB_ESCALA + 2));
         const sy = s * (0.9 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA + 1));
         const y = (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02;
@@ -961,6 +974,26 @@ export function planejarFlora(
         contagens.arbusto++;
         subBosque++;
       }
+    }
+  }
+
+  // --- MA3: a urze (`sim/urze`), tapete baixo da serra e do campo alto -------
+  const urzes = malhasDoPrefixo(asset, PREFIXO_URZE);
+  if (urzes.length && densidadeSub > 0 && Number.isFinite(mapa.semente) && (MONTANHA.ligada || URZE.fora)) {
+    for (let lz = margem; lz < mapa.altura - margem; lz++) for (let lx = margem; lx < mapa.largura - margem; lx++) {
+      const bioma = mapa.biomas?.[lz]?.[lx], wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
+      if (!bioma || mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
+      const u = urzeDaCelula(wx, wz, bioma, mapa.semente);
+      if (!u || dentroDePoi(vegetacao.pois, u.x, u.z) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
+      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3))) continue;
+      const malha = urzes[u.variante % urzes.length];
+      itens.push({
+        tipo: 'urze', malha, x: u.x, y: (opcoes.alturaChao ? opcoes.alturaChao(u.x, u.z) : (mapa.alturas![lz][lx]) * ALTURA_NIVEL) - 0.03, z: u.z,
+        giro: u.giro, escala: [u.escala, u.escala * u.alto, u.escala], cor: 0.82 + 0.18 * hash2(wx, wz, SAL_SUB_COR), sombra: false,
+      });
+      usadas.add(malha);
+      contagens.urze++;
+      subBosque++;
     }
   }
 

@@ -25,6 +25,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 import { MONTANHA } from './sim/mapa/montanha';
+import { URZE } from './sim/urze';
 
 /**
  * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA
@@ -48,9 +49,10 @@ export interface MensagemChaoMata {
   fatorChaoMata: number;
 }
 
-/** M0: a opção MONTANHA da thread principal, mandada quando o Worker nasce. */
+/** M0 e MA3: as opções MONTANHA e URZE da thread principal, mandadas quando o Worker nasce. */
 export interface MensagemMontanha {
   montanhaLigada: boolean;
+  urzeFora: boolean;
 }
 
 /**
@@ -118,6 +120,7 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   }
   if ('montanhaLigada' in ev.data) {
     MONTANHA.ligada = ev.data.montanhaLigada;
+    URZE.fora = ev.data.urzeFora;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;

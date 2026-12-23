@@ -65,6 +65,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
+import { URZE } from './sim/urze';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
@@ -3379,7 +3380,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // M0: o Worker gera o mesmo chão da thread principal.
-  w.postMessage({ montanhaLigada: MONTANHA.ligada });
+  w.postMessage({ montanhaLigada: MONTANHA.ligada, urzeFora: URZE.fora });
   return w;
 }
 

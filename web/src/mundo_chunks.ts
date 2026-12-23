@@ -2113,7 +2113,7 @@ export async function construirCenaJanela(
 
     const floraJanela = (): CenaFlora | null => {
       if (!sistemaFlora) return null;
-      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0, galho: 0, raiz: 0, beira: 0, arbusto: 0, copa_caida: 0 };
+      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0, galho: 0, raiz: 0, beira: 0, arbusto: 0, copa_caida: 0, urze: 0 };
       let arvores = 0;
       let subBosque = 0;
       let triangulos = 0;

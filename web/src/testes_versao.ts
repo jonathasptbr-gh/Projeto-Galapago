@@ -6,6 +6,7 @@ import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { MONTANHA } from './sim/mapa/montanha';
+import { URZE } from './sim/urze';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
 import { TREMOR } from './controls';
@@ -199,6 +200,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // M0 e MA1: a primeira montanha, longe do início; muda chão, água e flora em volta dela.
     botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
     ler: () => MONTANHA.ligada, escrever: (_a, on) => { MONTANHA.ligada = on; },
+    recarrega: true,
+  },
+  {
+    // MA3: a urze também na serra e no campo alto fora da montanha (nela, a urze vem com a MONTANHA).
+    botao: 'testeUrze', nome: 'URZE FORA DA MONTANHA', param: 'urze', chave: 'galapago-teste-urze-ma3',
+    ler: () => URZE.fora, escrever: (_a, on) => { URZE.fora = on; },
     recarrega: true,
   },
   {

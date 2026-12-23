@@ -201,7 +201,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       tom = e.queimando ? 0.35 + 0.4 * e.copa : 1;
     } else if (tipo === 'tronco') {
       tom = e.carbonizado ? 0.16 : e.queimando ? 0.45 : 1;
-    } else if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'arbusto') {
+    } else if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'arbusto' || tipo === 'urze') {
       s = e.arbusto;
       tom = e.queimando ? 0.4 : 1;
     } else {

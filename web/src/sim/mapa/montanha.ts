@@ -268,8 +268,8 @@ export function pesoDaMontanha(x: number, z: number, semente: number): number {
   return 1 - smoothstep(RIO_DE_MONTANHA[0], RIO_DE_MONTANHA[1], Math.hypot(x - m.x, z - m.z));
 }
 
-/** Altura (u) do chão a partir da qual nenhuma árvore nasce na montanha. */
-export const LINHA_ARVORE_MONTANHA = 24;
+/** Altura (u) do chão a partir da qual nenhuma árvore nasce na montanha; antes dela já rareiam (`flora_montanha`). */
+export const LINHA_ARVORE_MONTANHA = 66;
 
 /** MA1: a inclinação (u por u) acima da qual nenhuma planta de chão nasce na montanha: 30°. */
 const ENCOSTA_SEM_PLANTA = Math.tan(Math.PI / 6);

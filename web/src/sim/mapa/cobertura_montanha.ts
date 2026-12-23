@@ -147,7 +147,8 @@ export function tomDoAlto(x: number, z: number, semente: number): number {
   return peso > 0 ? peso * smoothstep(16, 90, somaDaMontanha(x, z, semente)) : 0;
 }
 
-/** Quanto da altura da grama sobra no ponto: inteira embaixo, curta no alto. 1 fora da montanha. */
+/** Quanto da altura da grama sobra no ponto: inteira embaixo, curta no alto, mas ainda alta no bolsão abrigado e junto da água. 1 fora da montanha. */
 export function porteDaGrama(x: number, z: number, semente: number): number {
-  return 1 - 0.58 * tomDoAlto(x, z, semente);
+  const alto = tomDoAlto(x, z, semente);
+  return alto > 0 ? 1 - 0.58 * alto * (1 - clamp01(1.6 * abrigo(x, z, semente))) : 1;
 }
