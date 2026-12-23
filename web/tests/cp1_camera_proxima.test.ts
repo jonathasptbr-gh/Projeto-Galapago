@@ -298,6 +298,15 @@ describe('CP1: ligada', () => {
     }
   });
 
+  it('ler o chão mais perto custa poucas alturas em toda a pinça', () => {
+    for (let a = ALTURA_CAMERA_MIN; a <= ALTURA_CAMERA_MAX; a += 0.05) {
+      const rig = vista(TELAS[0], a);
+      let lidas = 0;
+      rig.lerChaoPerto(() => { lidas++; return -50; });
+      expect(lidas).toBeLessThanOrEqual(80);
+    }
+  });
+
   it('o plano dos objetos altos, acima da câmera, não joga a pegada para trás dela', () => {
     const p = new THREE.Vector3(), d = new THREE.Vector3();
     const rig = vista(TELAS[0], 6);
@@ -320,7 +329,9 @@ describe('CP1: ligada', () => {
       for (const graus of [44, 56, 70, 82]) {
         rig.ajustePitch = (-graus * Math.PI) / 180 - rig.pitch;
         rig.updatePosition();
-        const [de] = faixaDoSumico(1, rig.vistaProxima(), rig.pitch);
+        const [de, ate] = faixaDoSumico(1, rig.vistaProxima(), rig.pitch);
+        // e a encostada na câmera some inteira
+        expect(ate).toBeLessThan(rig.camera.olho - 1);
         expect(de).toBeGreaterThan(6 * Math.sin((graus * Math.PI) / 180) - 0.5);
       }
     }

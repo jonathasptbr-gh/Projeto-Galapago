@@ -127,12 +127,14 @@ export function chaoMaisPerto(chaoEm: (x: number, z: number) => number, foco: Ve
   let perto = plano;
   for (const lado of [0, -v.lado, v.lado]) {
     const dx = -sen * frente + (cos * lado) / v.olho, dz = -cos * frente - (sen * lado) / v.olho;
-    for (let p = PASSO_PERTO; p < perto + PASSO_PERTO; p += PASSO_PERTO)
+    for (let p = Math.max(PASSO_PERTO, plano - MORRO_PERTO); p < perto + PASSO_PERTO; p += PASSO_PERTO)
       if (chaoEm(cx + dx * p, cz + dz * p) >= cy + dy * p) perto = Math.max(PASSO_PERTO, Math.min(perto, p - PASSO_PERTO));
   }
   return perto;
 }
 const PASSO_PERTO = 0.5;
+/** De quanto (unidades) antes do chão plano se procura: no começo da pinça a câmera está a milhares de unidades. */
+const MORRO_PERTO = 12;
 
 /**
  * De que profundidade à frente dela (unidades, no rumo da câmera) copa e tronco começam a sumir, e onde já sumiram: o
@@ -142,7 +144,8 @@ const PASSO_PERTO = 0.5;
  */
 export function faixaDoSumico(aprox: number, v: VistaProxima | null, pitch: number): [number, number] {
   if (!v) return [1e6, 2e6];
-  const pe = v.cima / Math.tan(-pitch) + COPA_ALTA * Math.max(0, Math.sin(pitch) - Math.sin(v.pitch));
+  // Nunca até a câmera: a copa encostada nela some sempre inteira.
+  const pe = Math.min(0.78 * v.olho, v.cima / Math.tan(-pitch) + COPA_ALTA * Math.max(0, Math.sin(pitch) - Math.sin(v.pitch)));
   const longe = (1 - smoothstep(0, 0.5, aprox)) * 60;
   return [pe * 0.75 + longe, pe * 1.15 + longe];
 }
