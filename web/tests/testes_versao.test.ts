@@ -58,7 +58,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([
       'testeArvoreCaida', 'testeFolhaEspecie', 'testeFolhasChao', 'testeContornoLinha',
       'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor', 'testeAguaAcertos',
-      'testeEspumaCorrenteza', 'testeRastroV', 'testeBoiaReage', 'testePocaGrama', 'testeMontanha', 'testeUrze', 'testeChaoPedras', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
+      'testeEspumaCorrenteza', 'testeRastroV', 'testeBoiaReage', 'testePocaGrama', 'testeMontanha', 'testeUrze', 'testeChaoPedras', 'testeContrasteCriatura', 'testeAssustar', 'testeSomAmbiente', 'testeArVento',
     ]);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
@@ -100,6 +100,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(main).toMatch(/if \(ENSAIO\) \{\s*aplicarTestesIniciais\('', \(\) => null\);\s*definirFatorChaoMata\(CONFIG_MAPA\.sub_bosque\);/);
     expect(padrao.contornoLinha).toBe(false); // AG1b: desligado por padrão
     expect(padrao.aguaAcertos).toBe(false); // CB5: desligado até o operador aprovar
+    expect(padrao.contrasteCriatura).toBe(false); // LC3: idem
     for (const p of ['espumaCorrenteza', 'rastroV', 'boiaReage', 'pocaNaGrama']) expect([p, padrao[p]]).toEqual([p, false]); // RT7: idem
   });
 
