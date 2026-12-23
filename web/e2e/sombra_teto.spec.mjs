@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { desenhar } from './sem_desenho.mjs';
 
 // AC6b: SEM o teto de 8 quadros, o mapa de sombra guardado continua igual ao
 // redesenho completo depois de cada evento do jogo. A cada conferência, o mapa
@@ -11,6 +12,26 @@ import { expect, test } from '@playwright/test';
 //
 // Duas metades, cada uma com o jogo aberto do zero: no CI elas se repartem entre os jobs.
 let pagina, errors, resultados, quadros, conferir, passo, relogio;
+
+/** O que muda o mundo na primeira metade; a segunda repete tudo no preparo. */
+const ACOES = {
+  acender: () => {
+    const g = window.__GALAPAGO__;
+    const c = g.mundo.celulaDe(g.corpo.pos);
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      g.fogo.acender({ x: c.x + dx, y: c.y + dy });
+    }
+  },
+  fogo: (segundos) => {
+    const g = window.__GALAPAGO__;
+    for (let i = 0; i < segundos * 2; i++) g.fogo.passo(0.5);
+    return g.fogo.focosVivos();
+  },
+  relevo: (tipo) => window.__GALAPAGO__.editarRelevo(tipo),
+  porte: () => window.__GALAPAGO__.world.wolf.root.scale.multiplyScalar(1.25),
+  outono: () => window.__GALAPAGO__.tempo.pularPara({ estacao: 2, diaDaEstacao: 20, hora: 10 }),
+  velocidade: (v) => window.__GALAPAGO__.tempo.definirVelocidade(v),
+};
 
 test.beforeEach(async ({ page }) => {
   errors = [];
@@ -109,42 +130,40 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
   await relogio(false);
   await passo('parado', null, 16);
   // Fogo começando ao lado do lobo, alastrando, queimando a flora e apagando.
-  await passo('fogo aceso', () => {
-    const g = window.__GALAPAGO__;
-    const c = g.mundo.celulaDe(g.corpo.pos);
-    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-      g.fogo.acender({ x: c.x + dx, y: c.y + dy });
-    }
-  }, 12);
+  await passo('fogo aceso', ACOES.acender, 12);
   // O fogo anda em passos grandes da simulação (o laço só mostra): alastra e queima a flora.
-  const fogo = (segundos) => {
-    const g = window.__GALAPAGO__;
-    for (let i = 0; i < segundos * 2; i++) g.fogo.passo(0.5);
-    return g.fogo.focosVivos();
-  };
-  await passo('fogo alastrando', fogo, 12, 20);
-  await passo('fogo apagando', fogo, 12, 600);
+  await passo('fogo alastrando', ACOES.fogo, 12, 20);
+  await passo('fogo apagando', ACOES.fogo, 12, 600);
   // Cratera e aterro ao lado do lobo (chunks refeitos no Worker).
-  await passo('cratera', () => window.__GALAPAGO__.editarRelevo('cratera'), 16);
-  await passo('aterro', () => window.__GALAPAGO__.editarRelevo('aterro'), 16);
+  await passo('cratera', ACOES.relevo, 16, 'cratera');
+  await passo('aterro', ACOES.relevo, 16, 'aterro');
   // O lobo cresce de fase (E5: `aplicarPorte` muda a escala da raiz).
-  await passo('porte', () => window.__GALAPAGO__.world.wolf.root.scale.multiplyScalar(1.25), 10);
+  await passo('porte', ACOES.porte, 10);
   // Outono: a queda das folhas (T3, `uQuedaT3`) andando com o relógio rápido.
-  await passo('outono', () => {
-    const g = window.__GALAPAGO__;
-    g.tempo.pularPara({ estacao: 2, diaDaEstacao: 20, hora: 10 });
-  }, 12);
+  await passo('outono', ACOES.outono, 12);
   await relogio(true);
-  await passo('queda andando', () => window.__GALAPAGO__.tempo.definirVelocidade(60), 12);
+  await passo('queda andando', ACOES.velocidade, 12, 60);
   await relogio(false);
-  await passo('queda parada', () => window.__GALAPAGO__.tempo.definirVelocidade(1), 12);
+  await passo('queda parada', ACOES.velocidade, 12, 1);
   await provar({ conferidas: 8, remendos: 6 });
 });
 
 test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, caminhada e streaming', async ({ page }) => {
   await relogio(false);
-  // Outono já com as folhas caindo, como a primeira metade o deixa.
-  await page.evaluate(() => window.__GALAPAGO__.tempo.pularPara({ estacao: 2, diaDaEstacao: 20, hora: 10 }));
+  // O mundo como a primeira metade o deixa: flora queimada, chunks refeitos, lobo maior e folhas caindo.
+  // Sem desenhar; o mapa de sombra é refeito inteiro antes da primeira conferência.
+  await desenhar(page, false);
+  for (const [acao, n, arg] of [[ACOES.acender, 12], [ACOES.fogo, 12, 20], [ACOES.fogo, 12, 600], [ACOES.relevo, 16, 'cratera'], [ACOES.relevo, 16, 'aterro'], [ACOES.porte, 10], [ACOES.outono, 12]]) {
+    await page.evaluate(acao, arg);
+    await quadros(n);
+  }
+  await relogio(true);
+  await page.evaluate(ACOES.velocidade, 60);
+  await quadros(12);
+  await relogio(false);
+  await page.evaluate(ACOES.velocidade, 1);
+  await desenhar(page, true);
+  await page.evaluate(() => window.__GALAPAGO__.invalidarSombra('preparo'));
   await quadros(12);
   // Chuva e neve (clima forçado, como o botão).
   await passo('chuva', () => window.__GALAPAGO__.clima.forcar('chuva'), 10);

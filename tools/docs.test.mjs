@@ -314,11 +314,9 @@ aceita('ferramenta citada no guia web passa, mesmo depois de um bloco de código
   guia(a, 'docs/guias/web.md');
 });
 rejeita('spec de e2e fora do guia web reprova', 'FERRAMENTAS', (a, c) => c.add('web/e2e/novo.spec.mjs'));
-rejeita('job do CI fora do guia web reprova', 'FERRAMENTAS', (a, c, o) => o.codigo.set('.github/workflows/web.yml', 'matrix:\n  include:\n    - nome: novo\n'));
-aceita('spec e job em §e2e e CI passam', (a, c, o) => {
+aceita('spec em §e2e e CI passa', (a, c) => {
   c.add('web/e2e/novo.spec.mjs');
-  o.codigo.set('.github/workflows/web.yml', 'matrix:\n  include:\n    - nome: novo\n');
-  a.set('docs/guias/web.md', '# Web\n\n## Rodar\n\n### e2e e CI\n\n| `novo` | `novo.spec.mjs` |\n'); c.add('docs/guias/web.md');
+  a.set('docs/guias/web.md', '# Web\n\n## Rodar\n\n### e2e e CI\n\n| `novo.spec.mjs` |\n'); c.add('docs/guias/web.md');
   guia(a, 'docs/guias/web.md');
 });
 

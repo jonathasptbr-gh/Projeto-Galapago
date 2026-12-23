@@ -46,7 +46,7 @@ jobs:
 
   # Divisão de 2026-12-17: o job único (gate + bench + e2e em série) levava
   # 17–25 min de 35 e o sombra_teto tinha saído do CI. Agora o gate e o build
-  # correm lado a lado; cada e2e roda no seu job, todos sobre o MESMO build
+  # correm lado a lado; os e2e se repartem em jobs, todos sobre o MESMO build
   # (o artefato `web-dist`), que é o que vai para o Pages — só com tudo verde.
   gate:
     needs: mudancas

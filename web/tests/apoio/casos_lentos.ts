@@ -18,14 +18,19 @@ export class AvisoDeCasosLentos implements Reporter {
   }
 
   onTestRunEnd(modulos: readonly TestModule[]): void {
-    const lentos = casosLentos(modulos.flatMap((m) => [...m.children.allTests()].map((t) => ({
-      nome: `${m.relativeModuleId} > ${t.fullName}`,
-      ms: t.diagnostic()?.duration ?? 0,
-      limiteMs: t.options.timeout ?? this.limiteMs,
-    }))));
+    const lentos = casosLentos(modulos.flatMap((m) => {
+      const casos = [...m.children.allTests()].map((t) => ({
+        nome: `${m.relativeModuleId} > ${t.fullName}`,
+        ms: t.diagnostic()?.duration ?? 0,
+        limiteMs: t.options.timeout ?? this.limiteMs,
+      }));
+      // O que o arquivo gastou fora dos casos é dos `beforeAll` e afins, que têm o mesmo limite.
+      const ganchos = m.diagnostic().duration - casos.reduce((s, c) => s + c.ms, 0);
+      return [...casos, { nome: `${m.relativeModuleId} > beforeAll e outros ganchos`, ms: ganchos, limiteMs: this.limiteMs }];
+    }));
     if (!lentos.length) return;
-    const titulo = `${lentos.length} caso(s) perto do limite de tempo: dividir (guia web, "Testes lentos")`;
-    console.log(`\n${titulo}\n${lentos.join('\n')}`);
-    if (process.env.GITHUB_ACTIONS) console.log(`::warning title=${titulo}::${lentos.join('%0A')}`);
+    const titulo = `${lentos.length} caso(s) perto do limite de tempo`;
+    console.log(`\n${titulo}: dividir (guia web, "Testes lentos")\n${lentos.join('\n')}`);
+    if (process.env.GITHUB_ACTIONS) console.log(`::warning title=${titulo}::${lentos.join('\n').replaceAll('%', '%25').replaceAll('\n', '%0A')}`);
   }
 }

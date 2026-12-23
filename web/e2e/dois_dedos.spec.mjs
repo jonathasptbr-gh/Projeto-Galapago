@@ -5,7 +5,7 @@ import { semDesenho } from './sem_desenho.mjs';
 // `Input.dispatchTouchEvent` com dois pontos): os dois juntos para o lado
 // giram como a barra do topo (0,35°/px) sem mudar o zoom; um dedo desenhando e
 // o outro arrastando gira a câmera e o caminho do primeiro não se perde.
-// Cada gesto é um teste, com o jogo aberto do zero: no CI eles se dividem entre dois jobs.
+// Cada gesto é um teste, com o jogo aberto do zero: no CI eles se repartem entre os jobs.
 test.describe.configure({ mode: 'parallel' });
 
 const GRAU = Math.PI / 180;
@@ -59,7 +59,7 @@ test('um desenhando, o outro girando: o caminho continua', async ({ page }) => {
   await page.evaluate(() => {
     const c = window.__GALAPAGO__.corpo;
     c.cancelarRota();
-    // A um décimo do passo: sem GPU o quadro leva segundos, o dedo conta como parado (sem câmera lenta) e ela
+    // A um décimo do passo: se o quadro demora no CI, o dedo conta como parado (sem câmera lenta) e ela
     // chegaria ao fim do caminho curto no meio da prova.
     const passo = c.passo.bind(c);
     c.passo = (dt, m, alvos) => passo(dt / 10, m, alvos);
@@ -102,7 +102,7 @@ test('segurar com rota, arrastar e soltar: ela segue correndo; segurar de novo e
     // Só o gesto está em prova: nem a estamina nem uma árvore do caminho param a corrida.
     c._sprintCfg = { ...c._sprintCfg, gasto_s: 0 };
     c._checarEsbarrao = () => {};
-    // E a um décimo do passo: sem GPU o quadro leva segundos, e o caminho acabaria no meio da prova.
+    // E a um décimo do passo: se o quadro demora no CI, o caminho acabaria no meio da prova.
     const passo = c.passo.bind(c);
     c.passo = (dt, m, alvos) => passo(dt / 10, m, alvos);
   });

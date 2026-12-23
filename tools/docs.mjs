@@ -345,7 +345,7 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
     }
   }
 
-  // FERRAMENTAS: toda ferramenta, spec e job do CI aparece em crase no doc dono.
+  // FERRAMENTAS: toda ferramenta e spec aparece em crase no doc dono.
   const crases = texto => [...(texto ?? '').matchAll(/`([^`]+)`/g)].map(m => m[1]).join('\n');
   const verificarProtocolo = crases(secao(arquivos.get('docs/PROTOCOLO-AGENTES.md') ?? '', 'Verificar'));
   const guiaWeb = arquivos.get('docs/guias/web.md') ?? '';
@@ -358,9 +358,8 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
       erro('FERRAMENTAS', f, 1, 'ferramenta sem menção em crase no PROTOCOLO §Verificar nem no guia web');
     }
   }
-  const jobs = [...(codigo.get('.github/workflows/web.yml') ?? '').matchAll(/^\s*-\s*nome:\s*([\w-]+)/gm)].map(m => m[1]);
-  for (const nome of [...[...caminhos].filter(f => /^web\/e2e\/[^/]+\.spec\.mjs$/.test(f)).map(f => path.posix.basename(f)), ...jobs]) {
-    if (!emCrase(e2eWeb, nome)) erro('FERRAMENTAS', 'docs/guias/web.md', 1, `\`${nome}\` falta em §e2e e CI (spec ou job do CI)`);
+  for (const nome of [...caminhos].filter(f => /^web\/e2e\/[^/]+\.spec\.mjs$/.test(f)).map(f => path.posix.basename(f))) {
+    if (!emCrase(e2eWeb, nome)) erro('FERRAMENTAS', 'docs/guias/web.md', 1, `\`${nome}\` falta em §e2e e CI (spec sem linha na tabela)`);
   }
 
   // ROADMAP: H2 fixas, tamanho, §Agora curta, sem SHA, versão só onde se vê bug, linha sai ao publicar.

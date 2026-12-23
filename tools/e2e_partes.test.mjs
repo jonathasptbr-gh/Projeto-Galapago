@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { TEMPO_NOVO, lerLista, lerTempos, lerTemposSuite, medias, repartir } from './e2e_partes.mjs';
+import { TEMPO_NOVO, conferirTotal, lerLista, lerTempos, lerTemposSuite, medias, repartir } from './e2e_partes.mjs';
 
 const T = (nome) => `[chromium] › ${nome}`;
 
@@ -56,4 +56,10 @@ test('a ferramenta recusa parte que não existe ', () => {
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /uso:/);
   }
+});
+
+test('o teste que o Playwright não acha na lista reprova, em vez de sumir', () => {
+  conferirTotal('Listing tests:\nTotal: 1 test in 1 file\n', 1, 'a parte');
+  assert.throws(() => conferirTotal('Total: 6 tests in 2 files\n', 7, 'a parte 2/7'), /a parte 2\/7: o Playwright acha 6 testes, e a lista tem 7/);
+  assert.throws(() => conferirTotal('', 7, 'a parte'));
 });

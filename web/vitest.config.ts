@@ -25,6 +25,7 @@ export default defineConfig({
     // limite não é a correção.
     testTimeout: LIMITE_MS,
     hookTimeout: LIMITE_MS,
-    reporters: ['default', new AvisoDeCasosLentos(LIMITE_MS)],
+    // Dizer os `reporters` tira os do padrão: o do GitHub, que marca no run o caso que caiu, volta aqui.
+    reporters: ['default', ...(process.env.GITHUB_ACTIONS ? ['github-actions'] : []), new AvisoDeCasosLentos(LIMITE_MS)],
   },
 });

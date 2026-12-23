@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { desenhar } from './sem_desenho.mjs';
 
 // Sem mocks de rede, Worker, renderer ou simulação. O reposicionamento abaixo
 // prepara SOMENTE o cenário curto de streaming; não é um percurso humano completo.
@@ -80,6 +81,28 @@ async function abrir(page) {
     g.corpo._autoEspera = 180;
     g.corpo.autonomia = 'parado';
   });
+}
+
+/** Passa pela troca de janela real sem desenhar: o teste segue com a origem deslocada, como no jogo andado. */
+async function trocarJanela(page) {
+  await desenhar(page, false);
+  const antes = await page.evaluate(() => window.__GALAPAGO__.janela.origem);
+  await expect.poll(() => streaming.some((e) => e.tag === 'GALAPAGO_PREFETCH'), { timeout: 90_000 }).toBe(true);
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    // Chão seco e plano logo depois da faixa que dispara a troca (56 indo para +).
+    for (let y = 30; y <= 50; y++) {
+      const c = { x: 58, y };
+      const perto = [-2, -1, 0, 1, 2].flatMap((i) => [-2, -1, 0, 1, 2].map((j) => ({ x: c.x + i, y: c.y + j })));
+      if (!perto.every((p) => g.mundo.andavel(p, 'superficie') && g.mundo.altura(p) === g.mundo.altura(c) && g.mundo.celulas[p.y]?.[p.x] !== '~')) continue;
+      g.corpo.pos = g.mundo.centro(c);
+      return;
+    }
+    throw new Error('sem chão seco e plano depois da borda');
+  });
+  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.janela.origem), { timeout: 180_000 }).not.toEqual(antes);
+  await desenhar(page, true);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
 test('boot da seed 42 com assets e desenho reais', async ({ page }) => {
@@ -362,10 +385,16 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
   expect(pegada.janelaNova).toBe(true);
   expect(pegada.maior, 'pegadas da área comum atravessam a troca de janela').toBeGreaterThan(0);
   await assertRendered();
+  // A rota atravessa a troca e termina (~2,5 células, ~6 quadros; o runner já desenhou a 9 s/quadro).
+  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.emRota()), {
+    message: 'a rota do cenário do shift termina depois da troca',
+    timeout: 180_000,
+  }).toBe(false);
 });
 
 test('gestos: o mouse não desenha, o dedo desenha e o toque interrompido anula o caminho', async ({ page }, testInfo) => {
   await abrir(page);
+  await trocarJanela(page);
   await test.step('arrasto do mouse não desenha; arrasto real do dedo produz o traço do jogo', async () => {
     expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(false);
     const before = await page.evaluate(() => JSON.stringify(window.__GALAPAGO__.corpo.traco));
@@ -465,6 +494,7 @@ test('gestos: o mouse não desenha, o dedo desenha e o toque interrompido anula 
 
 test('cratera (gancho de teste) desce o chão, refaz o chunk e vai para o save', async ({ page }) => {
   await abrir(page);
+  await trocarJanela(page);
   // Põe o corpo parado numa célula seca com terra seca à volta, olhando
   // para +x: o selo nasce 3 células à frente, em terra (desde o rio
   // interativo o selo é aceito junto da água, mas a medida do chão aqui é
