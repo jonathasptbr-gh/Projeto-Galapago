@@ -32,7 +32,7 @@ import { coberturaDaMontanha } from './mapa/cobertura_montanha';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
-import { PREFIXO_PEDRA } from './pedra_malha';
+import { POR_ROCHA, PREFIXO_PEDRA } from './pedra_malha';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
@@ -187,6 +187,10 @@ export interface ItemFlora {
   escombro?: boolean;
   /** MA1: pedra que não barra a criatura (cascalho, pedra encravada na parede). */
   solta?: boolean;
+  /** MA4: multiplicador de cor por canal, sobre `cor`: a rocha de que a pedra da montanha é feita. */
+  tinta?: readonly [number, number, number];
+  /** MA4: os círculos que barram, quando não são o da própria pedra (os pés do arco). */
+  pes?: ReadonlyArray<{ x: number; z: number; raio: number }>;
   /** A8b: peça da margem viva (pedra da beira, olho d'água): nasce pela linha do rio, não pela célula. */
   margem?: boolean;
   /**
@@ -324,6 +328,8 @@ export const ESCALA_CAIDO: Readonly<Record<string, number>> = { Troncos_caidos: 
 export const BLOCO_VARIANTE = 16;
 export const VARIANTES_POR_BLOCO: Readonly<Partial<Record<TipoFlora, number>>> = { tronco_caido: 2, galho: 1 };
 const SAL_BLOCO = 46021;
+/** MA4: a pedra solta sobre o granito é mais clara e fria; sobre a rocha em camadas, mais quente. */
+const TINTA_DA_ROCHA: Readonly<Record<0 | 1, readonly [number, number, number]>> = { 0: [1.04, 1.02, 1.02], 1: [1, 0.93, 0.83] };
 function varianteNoBloco(lista: readonly string[], wx: number, wz: number, porBloco?: number): string {
   const sorte = hash2(wx, wz, SAL_SUB_VARIANTE);
   if (!porBloco || porBloco >= lista.length) return lista[Math.floor(sorte * lista.length) % lista.length];
@@ -1121,13 +1127,13 @@ export function planejarFlora(
     const x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem;
     for (const p of pedrasDaMontanha(x0, z0, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente, chaoP)) {
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
-      if (p.barra && celulasDeArvore.has(`${cx},${cz}`)) continue;
+      if (p.barra && !p.pes && celulasDeArvore.has(`${cx},${cz}`)) continue;
       if (dentroDePoi(vegetacao.pois, p.x, p.z) || (crs.length && fundoDeCratera(crs, p.x, p.z))) continue;
       const daAgua = p.zona === 'margem' || p.zona === 'agua';
       if (!daAgua && aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
       const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]);
       if (!lista.length) continue;
-      const malha = varianteNoBloco(lista, cx, cz, 1);
+      const malha = POR_ROCHA.has(p.forma) ? lista[p.rocha] : varianteNoBloco(lista, cx, cz, 1);
       itens.push({
         tipo: 'rocha', malha, x: p.x, y: chaoP(p.x, p.z) - p.afunda, z: p.z, giro: p.giro,
         escala: [p.escala, p.escala * p.alto, p.escala],
@@ -1135,6 +1141,8 @@ export function planejarFlora(
         sombra: p.forma !== 'cascalho' && p.escala > 0.15,
         ...(p.inclina ? { inclina: p.inclina } : {}),
         ...(p.barra ? {} : { solta: true }),
+        ...(POR_ROCHA.has(p.forma) ? {} : { tinta: TINTA_DA_ROCHA[p.rocha] }),
+        ...(p.pes ? { pes: p.pes } : {}),
       });
       usadas.add(malha);
       contagens.rocha++;
@@ -1421,9 +1429,7 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
       } else {
         comporGiroY(matrizes, k, item.x, item.y, item.z, item.giro, item.escala[0], item.escala[1], item.escala[2]);
       }
-      cores[k * 3] = item.cor;
-      cores[k * 3 + 1] = item.cor;
-      cores[k * 3 + 2] = item.cor;
+      for (let q = 0; q < 3; q++) cores[k * 3 + q] = item.cor * (item.tinta?.[q] ?? 1);
       if (item.curva) curvas.set(item.curva, k * 4);
       k++;
     }

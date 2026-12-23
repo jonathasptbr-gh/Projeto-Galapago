@@ -470,6 +470,8 @@ export interface ItemColisor {
   escombro?: boolean;
   /** MA1: cascalho e pedra encravada na parede: não barram. */
   solta?: boolean;
+  /** MA4: os círculos que barram, quando não são o da própria pedra (os pés do arco). */
+  pes?: ReadonlyArray<{ x: number; z: number; raio: number }>;
   /** Tronco do rio: [ângulo, dx, dz] da ponta que desce (o eixo no chão encurta). */
   inclina?: readonly [number, number, number] | number[];
 }
@@ -480,6 +482,8 @@ export interface ItemColisor {
  * de `eixoDaCaida` (`sim/caidas.ts`, B44a) — a mesma forma do abrigo e da ponte.
  */
 const PEDRA = { raio: 0.85, altura: 0.78 };
+/** Altura (u, × a escala) do pé de uma formação da montanha: não se pula por cima. */
+const ALTURA_DO_PE = 3;
 
 /**
  * Pedras e troncos caídos do plano da flora viram colisores de MUNDO. O
@@ -490,7 +494,9 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
   for (const it of itens) {
     if (it.escombro || it.solta) continue;
     const [sx, sy, sz] = [Math.abs(it.escala[0] ?? 1), Math.abs(it.escala[1] ?? 1), Math.abs(it.escala[2] ?? 1)];
-    if (it.tipo === 'rocha') {
+    if (it.pes) {
+      for (const p of it.pes) out.push({ tipo: 'pedra', ax: p.x, az: p.z, bx: p.x, bz: p.z, raio: p.raio, altura: ALTURA_DO_PE * sy });
+    } else if (it.tipo === 'rocha') {
       const raio = PEDRA.raio * Math.max(sx, sz);
       if (!(raio > 0.03)) continue;
       out.push({ tipo: 'pedra', ax: it.x, az: it.z, bx: it.x, bz: it.z, raio, altura: PEDRA.altura * sy });

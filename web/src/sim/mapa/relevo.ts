@@ -40,7 +40,8 @@ export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './
 import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { chaveDoMundo, comMontanha } from './montanha';
-import { giganteDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, type Gigante, type LongeDaAgua } from './paredoes';
+import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, type Gigante, type LongeDaAgua } from './paredoes';
+import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
 export type { PlantaBeira } from './beira_plantas';
 
@@ -193,8 +194,13 @@ export const rampaDoRelevo = (x: number, z: number, semente: number): number => 
 /** Os eixos das rampas da montanha (`paredoes.eixosDasRampas`). */
 export const rampasDoRelevo = (semente: number): Array<Array<readonly [number, number]>> => eixosDasRampas(semente, longeDaAgua);
 
-/** O paredão gigante da montanha da semente. */
-export const giganteDoRelevo = (semente: number): Gigante => giganteDaMontanha(semente, longeDaAgua);
+/** Os paredões gigantes da montanha da semente, e o primeiro (o mais alto) deles. */
+export const gigantesDoRelevo = (semente: number): readonly Gigante[] => gigantesDaMontanha(semente, longeDaAgua);
+export const giganteDoRelevo = (semente: number): Gigante => gigantesDoRelevo(semente)[0];
+
+/** MA4: a divisa das duas rochas da montanha da semente, e quanto (0..1) a rocha no ponto é granito. */
+export const divisaDoRelevo = (semente: number): DivisaDasRochas => divisaDaMontanha(semente, longeDaAgua);
+export const granitoDoRelevo = (x: number, z: number, semente: number): number => granitoEm(divisaDoRelevo(semente), x, z);
 
 /** O chão antes do relevo novo (RT8): cortado pela água, com os paredões da montanha. */
 const chaoSemFormas = (x: number, z: number, semente: number): number => chaoComAgua(x, z, semente) + paredaoEm(x, z, semente, longeDaAgua);

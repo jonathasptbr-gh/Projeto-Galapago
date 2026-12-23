@@ -8,6 +8,7 @@ import { RELEVO_NOVO } from './relevo_opcao';
 import type { Inclinacao } from './beira_mata';
 import type { PlantaBeira } from './beira_plantas';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
+import { noPeDaFormacao } from './formacoes_montanha';
 import { distAoSegmento } from '../rng';
 import { alturaProcedural } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
@@ -43,6 +44,7 @@ function alturaDaPlanta(x: number, z: number, semente: number): number {
 export function chanceDeArvore(doBioma: number, x: number, z: number, semente: number): number {
   const peso = pesoDaMontanha(x, z, semente);
   if (peso <= 0) return doBioma;
+  if (noPeDaFormacao(x, z, semente)) return 0;
   const h = alturaDaPlanta(x, z, semente), alto = peso * smoothstep(ABRE[0], ABRE[1], h);
   const miolo = smoothstep(0.52, 0.72, 0.7 * ruidoValor(x / 13, z / 13, S_BOSQUETE + semente) + 0.3 * ruidoValor(x / 4, z / 4, S_BOSQUETE + 1 + semente));
   const some = 1 - smoothstep(RALEIA[0], RALEIA[1], h);
