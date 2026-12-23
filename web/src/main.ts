@@ -65,6 +65,8 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
+import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
+import { PedrasSoltasView } from './chao_pedras_view';
 import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
@@ -300,6 +302,13 @@ const respingosAgua = new RespingosAguaView(scene);
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva (botão VENTO VISÍVEL). */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
+/** MA3b: as pedras soltas que ela empurra e as do deslizamento (só com a MONTANHA). */
+let pedrasSoltas: PedrasSoltasView | null = null;
+const chaoDasPedras = {
+  altura: (x: number, z: number): number => (mapaJanela ? alturaDoPonto(mapaJanela, x, z) : GROUND_Y),
+  solta: (x: number, z: number): number =>
+    CHAO_PEDRAS.ligado && mapaJanela?.celulas[Math.floor(z) - mapaJanela.origem[1]]?.[Math.floor(x) - mapaJanela.origem[0]] === '^' ? 1 : 0,
+};
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
@@ -4572,6 +4581,12 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }
+  // MA3b: a pedra miúda que ela empurra e a encosta solta que escorre sob o passo.
+  if (MONTANHA.ligada && world?.grama) {
+    pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
+    const c = paraCena(corpo.pos);
+    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && profundidadeAguaEm(c.x, c.z) <= 0 }, chaoDasPedras);
+  }
   atualizarPegadas(dt, dtJogo);
   desempenho.marca(F.pegadas);
   if (particulas && tempo && climaAgora && ceu && world) {
@@ -4831,7 +4846,9 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // o streaming troca a janela sem recriar o corpo nem religar a regra.
   corpo.terreno = {
     // Vau (2026-12-04): na água a marcha cai com a profundidade.
+    // MA3b: o deslizamento atrasa o passo por um instante.
     fatorVelocidade: (x, y) =>
+      (pedrasSoltas?.sim.fatorPasso() ?? 1) *
       (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
       (correSobreAgua() ? 1 : fatorVau(profundidadeAguaDela(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
     ganhoEnergia: (x, y) =>
@@ -4887,6 +4904,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     som: () => som.resumo(),
     // R22: quantos véus, anéis do pulo, folhas e lâminas de grama no ar agora.
     arVento: () => ({ veus: arVento.veus.vivos, aneis: arVento.anel.vivos, pecasDoAnel: arVento.anel.pecas, folhas: arVento.soltas.quantas(FOLHA), grama: arVento.soltas.quantas(GRAMA) }),
+    // MA3b: pedras soltas no chão, as que ainda rolam e os deslizamentos até agora.
+    pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     imagem: modoImagem,
     // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
     estilo2,

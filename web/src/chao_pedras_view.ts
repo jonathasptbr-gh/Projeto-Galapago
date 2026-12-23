@@ -6,6 +6,9 @@ import { encadearRemendo, remendar } from './remendo';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { invalidarSombra } from './sombra_cache';
 import { CARTAO_PEDRA, CHAO_PEDRAS, LADO_TRECHO, TRECHOS_PEDRAS, VARIANTES_CARTAO_PEDRA, type LotePedras } from './sim/mapa/chao_pedras';
+import { GLSL_PASSAGEM } from './sim/passagem';
+import { ABRE_TRILHA, PASSO_FORA } from './sim/trilha_baixa';
+import { MAX_SOLTAS, PedrasSoltas, type ChaoDasPedras, type PassoDaCriatura } from './sim/pedras_soltas';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { CELULA_CARTAO, PE_CARTAO, TOM_MINIMO, atlasDasPedras, malhaDoChao } from './sim/pedra_cartao';
 
@@ -61,10 +64,20 @@ uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
 varying vec3 vPedra;
 varying vec4 vPedraSolo;
+vec4 soloEm(vec2 q) { return texture2D(tSplat, (q - uChaoOrigem) / max(uChaoTam, vec2(0.001))); }
 `;
-const LER_SOLO = (mundo: string): string => `vPedraSolo = texture2D(tSplat, (${mundo}.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001)));`;
+const LER_SOLO = 'vPedraSolo = soloEm((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz);';
 
-const CARTAO_VERTICE_DECL = `${DECL}varying vec2 vPedraUv;
+/**
+ * O RASTRO: a pegada do splat (a mesma que penteia a grama) abre o pedrisco
+ * para fora do caminho (`ABRE` u) e o afunda (`AFUNDA` da largura), e a
+ * passagem do corpo o sacode na hora (`SACODE` u).
+ */
+const ABRE = 0.16;
+const AFUNDA = 0.42;
+const SACODE = 0.07;
+
+const CARTAO_VERTICE_DECL = `${DECL}${GLSL_PASSAGEM}varying vec2 vPedraUv;
 varying vec3 vPedraLado;
 `;
 const CARTAO_VERTICE = `#include <begin_vertex>
@@ -92,8 +105,20 @@ const CARTAO_VERTICE = `#include <begin_vertex>
         // Sobre o plano do chão, na linha da vista; o alto do cartão fica mais à frente dele.
         float pdChao = -dot(pdPonto, pdNormal) / max(dot(pdFrente, pdNormal), ${RASPAO.toFixed(2)});
         pdPonto += pdFrente * (pdChao * mix(1.0, ${(1 - DESTACA).toFixed(2)}, step(0.0, pdPlano.y)) + ${FRENTE.toFixed(2)});
+        ${LER_SOLO}
+        vec2 pdBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz, pdPassa;
+        passagemEm(pdBase, pdPassa);
+        vec2 pdMexe = pdPassa * ${SACODE.toFixed(2)};
+        float pdPisada = smoothstep(${ABRE_TRILHA[0].toFixed(2)}, ${ABRE_TRILHA[1].toFixed(2)}, vPedraSolo.a);
+        if (pdPisada > 0.0) {
+          vec2 pdFora = vec2(soloEm(pdBase - vec2(${PASSO_FORA.toFixed(2)}, 0.0)).a, soloEm(pdBase - vec2(0.0, ${PASSO_FORA.toFixed(2)})).a) - vPedraSolo.a;
+          pdMexe += normalize(pdFora + vec2(1e-3, 0.0)) * (${ABRE.toFixed(2)} * pdPisada);
+        }
+        // Sob o corpo e no caminho ela fica mais baixa: não cobre as patas.
+        pdPonto *= 1.0 - ${AFUNDA.toFixed(2)} * max(pdPisada, min(1.0, length(pdPassa)));
+        // Rente à encosta: o que anda no plano sobe ou desce com ela.
+        pdPonto += vec3(pdMexe.x, -dot(pdNormal.xz, pdMexe) / max(pdNormal.y, 0.2), pdMexe.y) / pdLargo;
         transformed = (pdPonto * pdRot) / pdLargo;
-        ${LER_SOLO('(modelMatrix * vec4(instanceMatrix[3].xyz, 1.0))')}
       }
       #endif`;
 
@@ -140,7 +165,7 @@ const MALHA_VERTICE = `#include <begin_vertex>
       #ifdef USE_INSTANCING
         // O pé escuro: a altura do vértice sobre o meio da pedra, já na posição em que ela caiu.
         vPedraTom *= mix(0.35, 1.0, smoothstep(-0.55, 0.3, (mat3(instanceMatrix) * position).y / max(length(vec3(instanceMatrix[0].y, instanceMatrix[1].y, instanceMatrix[2].y)), 1e-4)));
-        ${LER_SOLO('(modelMatrix * vec4(instanceMatrix[3].xyz, 1.0))')}
+        ${LER_SOLO}
       #endif`;
 const MALHA_FRAGMENTO_DECL = `varying float vPedraTom;
 ${FRAGMENTO_DECL}`;
@@ -167,21 +192,69 @@ function geometriaCartaoPedra(): THREE.BufferGeometry {
   return compactarGeometria(g);
 }
 
-/** O sistema: um material e uma geometria por camada, para todos os chunks. */
-export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms): SistemaPedras {
+/** Os uniforms comuns: os vivos da grama e as cores das pedras. */
+function uniformsDasPedras(daGrama: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> {
   const cor = (hex: string): THREE.IUniform => ({ value: new THREE.Color(hex) });
-  const uniforms: Record<string, THREE.IUniform> = {
+  return {
     tSplat: daGrama.tSplat, uChaoOrigem: daGrama.uChaoOrigem, uChaoTam: daGrama.uChaoTam,
+    uPassagem: daGrama.uPassagem, uPassagemCaixa: daGrama.uPassagemCaixa, uPassagemGrupos: daGrama.uPassagemGrupos,
     // As cores das pedras de `sim/pedra_malha` e a da terra ao pé delas.
     uPedraClara: cor('#bdb8ab'), uPedraEscura: cor('#4f4b48'), uPedraTerra: cor('#5a4a37'),
     uPedraQuente: { value: new THREE.Vector3(1.08, 0.97, 0.84) },
   };
+}
+
+/** O material e a geometria da pedra de malha (a do chão e a que rola). */
+function pedraDeMalha(uniforms: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms): { mat: THREE.Material; geo: THREE.BufferGeometry } {
+  const mat = new THREE.MeshLambertMaterial(), m = malhaDoChao(), geo = new THREE.BufferGeometry();
+  mat.name = 'chao-pedra-malha';
+  if (nuvens) comSombraDeNuvens(mat, nuvens);
+  encadearRemendo(mat, 'chao-pedra-malha', (shader) => remendar(shader, {
+    uniforms,
+    verticeDecl: MALHA_VERTICE_DECL,
+    vertice: [['#include <begin_vertex>', MALHA_VERTICE]],
+    fragmentoDecl: MALHA_FRAGMENTO_DECL,
+    fragmento: [['#include <color_fragment>', MALHA_FRAGMENTO]],
+  }));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(m.v, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.n, 3));
+  geo.setAttribute('aTomPedra', new THREE.Float32BufferAttribute(m.tom, 1));
+  return { mat, geo: compactarGeometria(geo) };
+}
+
+/** As pedras em movimento (`sim/pedras_soltas`): uma malha só, fora da cena quando não há nenhuma. */
+export class PedrasSoltasView {
+  readonly sim = new PedrasSoltas();
+  private readonly malha: THREE.InstancedMesh;
+
+  constructor(cena: THREE.Object3D, daGrama: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms) {
+    const { mat, geo } = pedraDeMalha(uniformsDasPedras(daGrama), nuvens);
+    const m = (this.malha = new THREE.InstancedMesh(geo, mat, 0));
+    m.name = 'pedra-chao-solta';
+    m.count = MAX_SOLTAS;
+    m.instanceMatrix = new THREE.InstancedBufferAttribute(this.sim.matrizes, 16).setUsage(THREE.DynamicDrawUsage);
+    // Tons espalhados, um por vaga: a mesma conta dos lotes (`tonsPedras`).
+    m.instanceColor = new THREE.InstancedBufferAttribute(Float32Array.from({ length: MAX_SOLTAS * 3 }, (_, i) => (i % 3 === 2 ? 0.1 : (i * 0.618034) % 1)), 3);
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    m.visible = false;
+    cena.add(m);
+  }
+
+  atualizar(dt: number, c: PassoDaCriatura, chao: ChaoDasPedras): void {
+    this.sim.passo(dt, c, chao);
+    if (this.sim.mudou) this.malha.instanceMatrix.needsUpdate = true;
+    this.malha.visible = CHAO_PEDRAS.ligado && this.sim.vivas > 0;
+  }
+}
+
+/** O sistema: um material e uma geometria por camada, para todos os chunks. */
+export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms): SistemaPedras {
+  const uniforms = uniformsDasPedras(daGrama);
   let atlas: THREE.DataTexture | null = null;
   const matCartao = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matCartao.name = 'chao-pedra-cartao';
-  const matPedra = new THREE.MeshLambertMaterial();
-  matPedra.name = 'chao-pedra-malha';
-  if (nuvens) for (const m of [matCartao, matPedra]) comSombraDeNuvens(m, nuvens);
+  if (nuvens) comSombraDeNuvens(matCartao, nuvens);
   encadearRemendo(matCartao, 'chao-pedra-cartao', (shader) => remendar(shader, {
     uniforms: { ...uniforms, tPedras: { value: (atlas ??= texturaDasPedras()) } },
     verticeDecl: CARTAO_VERTICE_DECL,
@@ -193,19 +266,7 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
       ['#include <shadowmap_pars_fragment>', SOMBRA_UMA_AMOSTRA],
     ],
   }));
-  encadearRemendo(matPedra, 'chao-pedra-malha', (shader) => remendar(shader, {
-    uniforms,
-    verticeDecl: MALHA_VERTICE_DECL,
-    vertice: [['#include <begin_vertex>', MALHA_VERTICE]],
-    fragmentoDecl: MALHA_FRAGMENTO_DECL,
-    fragmento: [['#include <color_fragment>', MALHA_FRAGMENTO]],
-  }));
-  const geoCartao = geometriaCartaoPedra();
-  const m = malhaDoChao(), geoPedra = new THREE.BufferGeometry();
-  geoPedra.setAttribute('position', new THREE.Float32BufferAttribute(m.v, 3));
-  geoPedra.setAttribute('normal', new THREE.Float32BufferAttribute(m.n, 3));
-  geoPedra.setAttribute('aTomPedra', new THREE.Float32BufferAttribute(m.tom, 1));
-  compactarGeometria(geoPedra);
+  const geoCartao = geometriaCartaoPedra(), { mat: matPedra, geo: geoPedra } = pedraDeMalha(uniforms, nuvens);
 
   const malha = (nome: string, geo: THREE.BufferGeometry, mat: THREE.Material, matrizes: Float32Array, tons: Float32Array, de: number, ate: number, caixa: THREE.Box3): THREE.InstancedMesh => {
     // Nasce com 0 e recebe a vista do buffer do lote, sem cópia (como a grama).

@@ -72,7 +72,7 @@ export function categoriaDe(o: THREE.Object3D): Categoria {
   if (n.startsWith('cartoes:')) return 'grama-cartao';
   if (n.startsWith('tufos:') || n.startsWith('flores:')) return 'grama-cerda';
   if (n.startsWith('beira:') || n === 'sombra-moita-beira') return 'moitas';
-  if (n.startsWith('pedrisco:') || n === 'pedra-chao') return 'chao-pedras';
+  if (n.startsWith('pedrisco:') || n.startsWith('pedra-chao')) return 'chao-pedras';
   if (n === 'terreno_gerado' || n === 'relevo') return 'chao';
   if (n === 'lago_rio' || n === 'pocas_relevo') return 'agua';
   // Desenhos por cima da lâmina: a faixa do junco (B40) e os bichos da água.
