@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prontos, na fila de publicação, nesta ordem:** RT2 (limpeza dos botões velhos de ⚙), R43 (modo paisagem), câmera de perto, MA3b, RT5b, RT6, RT8 (com o DS11), PT1 e MA4. **Em andamento:** câmera de perto (mais elástica e giro um pouco mais rápido; operador, 2026-12-23).
+- **Prontos, na fila de publicação, nesta ordem:** RT8 (com o DS11 e a MARGEM FIRME do B60), PT1 e MA4 (com rochas naturais e cachoeiras com rocha). **Em andamento:** CP1 (câmera próxima com perspectiva leve, em opção; operador) e LC8+LC10. **Depois da RT8:** LC2.
 - **Aprovado, depois da fila:** AC9b (mexe em todo desenho de instância). As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
