@@ -107,12 +107,16 @@ const CARTAO_VERTICE = `#include <begin_vertex>
         pdPonto += pdFrente * (pdChao * mix(1.0, ${(1 - DESTACA).toFixed(2)}, step(0.0, pdPlano.y)) + ${FRENTE.toFixed(2)});
         ${LER_SOLO}
         vec2 pdBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz, pdPassa;
-        passagemEm(pdBase, pdPassa);
+        vec2 pdLarga = passagemEm(pdBase, pdPassa);
         vec2 pdMexe = pdPassa * ${SACODE.toFixed(2)};
-        float pdPisada = smoothstep(${ABRE_TRILHA[0].toFixed(2)}, ${ABRE_TRILHA[1].toFixed(2)}, vPedraSolo.a);
+        // Enquanto o corpo está em cima a pegada espera, como na grama: o carimbo da pata não dá tranco.
+        float pdPisada = smoothstep(${ABRE_TRILHA[0].toFixed(2)}, ${ABRE_TRILHA[1].toFixed(2)}, vPedraSolo.a) * (1.0 - min(1.0, length(pdLarga)));
         if (pdPisada > 0.0) {
-          vec2 pdFora = vec2(soloEm(pdBase - vec2(${PASSO_FORA.toFixed(2)}, 0.0)).a, soloEm(pdBase - vec2(0.0, ${PASSO_FORA.toFixed(2)})).a) - vPedraSolo.a;
-          pdMexe += normalize(pdFora + vec2(1e-3, 0.0)) * (${ABRE.toFixed(2)} * pdPisada);
+          const vec2 pdD = vec2(${PASSO_FORA.toFixed(2)}, 0.0);
+          vec2 pdFora = vec2(soloEm(pdBase - pdD.xy).a - soloEm(pdBase + pdD.xy).a, soloEm(pdBase - pdD.yx).a - soloEm(pdBase + pdD.yx).a);
+          // No miolo, onde a pegada é plana, cada pedra vai para um lado.
+          float pdLadoFora = 6.2832 * fract(vPedra.y * 51.3);
+          pdMexe += normalize(pdFora + 0.04 * vec2(cos(pdLadoFora), sin(pdLadoFora)) + vec2(1e-4, 0.0)) * (${ABRE.toFixed(2)} * pdPisada);
         }
         // Sob o corpo e no caminho ela fica mais baixa: não cobre as patas.
         pdPonto *= 1.0 - ${AFUNDA.toFixed(2)} * max(pdPisada, min(1.0, length(pdPassa)));
