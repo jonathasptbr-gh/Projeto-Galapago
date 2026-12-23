@@ -88,7 +88,7 @@ Arquivos: `sim/lugar_a_vista.ts`, `procura_lugar.ts`
 
 Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
 
-- **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, corredeira, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago, pântano. O rótulo diz o achado e a distância, ou que não há.
+- **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, corredeira, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago, pântano, vitórias-régias, poça no gramado. O rótulo diz o achado e a distância, ou que não há.
 - Procura na janela montada. Sem o lugar nela, `ProcuraLugar` leva o animal ao próximo ponto em que a regra do mapa diz que pode haver um, espera a janela chegar e tenta de novo, até 8 vezes; o rótulo diz PROCURANDO.
 - Se não acha, ele volta e o botão avisa. Outro botão do TELEPORTE, um traço do jogador ou a morte encerram a busca.
 - **MONTANHA** alterna o pé do paredão gigante, a borda dele, o cume e a rampa por onde se sobe.
@@ -108,7 +108,7 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 ## Chaves de desempenho
 
 As chaves de [`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`) e a de `ATRIBUTOS_COMPACTOS` escolhem entre dois caminhos no mesmo build. Todas ficam como estão até o operador decidir ([decisão 3](../ROADMAP.md#decisões-pendentes)).
-A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[decisão: B55]`, com o número da linha do roadmap ou o título em §Decisões pendentes, ou `[reserva]`. Quando a linha sai do roadmap, o guardião dos docs reprova até a chave sair também.
+A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[decisão: Retoques da água]`, com o número da linha do roadmap ou o título em §Decisões pendentes, ou `[reserva]`. Quando a linha sai do roadmap, o guardião dos docs reprova até a chave sair também.
 
 | chaves | padrão | para que ficam |
 |---|---|---|
@@ -123,4 +123,4 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
 | `copaCaidaRala` | ligada | escolha visual (COPA CAÍDA) |
-| `aguaContornoLinha` | desligada | escolha visual na [água](agua.md) |
+| `aguaContornoLinha`, `aguaEspumaPedra`, `aguaRastroV`, `boiaReage`, `pocaNaGrama` | desligadas | escolhas visuais na [água](agua.md#retoques-da-água) |

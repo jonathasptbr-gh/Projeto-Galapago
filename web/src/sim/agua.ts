@@ -249,6 +249,10 @@ export class Agua {
   private readonly _viz: Int32Array;
   /** 1 nas células de `rios`: a consulta de quem percorre a grade a cada passo. */
   private readonly _rio: Uint8Array;
+  /** A célula é de rio ou lago (nível imposto)? */
+  ehFixa(i: number): boolean {
+    return this._rio[i] === 1;
+  }
   /** Conjunto ativo: 1 nas células de `_lista` e `_novos` (só estas são iteradas). */
   private readonly _ativos: Uint8Array;
   private readonly _lista: number[] = [];

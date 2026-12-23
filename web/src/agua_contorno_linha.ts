@@ -60,6 +60,9 @@ export const LACO_ANTIGO_HOJE = `        // ANTIGO: o círculo (x, z, raio) vem 
       }
 `;
 
+/** Meia largura (u) até a qual o rastro cresce com o objeto: a da pedra grande. */
+export const MEIA_RASTRO = 0.8;
+
 /** O mesmo laço com a seção na linha d'água (o AG1). */
 export const LACO_ANTIGO_LINHA = `        // ANTIGO com o CONTORNO NA LINHA D'ÁGUA (AG1b): a seção na linha d'água — a cápsula a→b de raio r
         // onde a superfície corta o objeto (sim/agua_esteira: secaoPedra,
@@ -83,12 +86,15 @@ export const LACO_ANTIGO_LINHA = `        // ANTIGO com o CONTORNO NA LINHA D'Á
         float corre = rio * clamp(vel, 0.0, 1.2);
         float aoLongo = dot(rel0, dirF) - longoO;
         float atravessa = dot(rel0, nF);
-        float compRastro = meiaO * (1.5 + 4.0 * corre);
+        // B55: o objeto largo (tronco atravessado) não espuma o rio inteiro atrás
+        // dele: além de MEIA_RASTRO, o rastro é o das duas pontas.
+        float meiaR = min(meiaO, ${MEIA_RASTRO.toFixed(2)});
+        float compRastro = meiaR * (1.5 + 4.0 * corre);
         float d0 = length(pq) - rO;
         float frente = dot(pq, dirF);
         // Rejeição antes das exponenciais: fora do anel (0,9 u) e fora da
         // faixa do rastro não há nada a desenhar.
-        bool noRastro = corre > 0.05 && aoLongo > 0.0 && aoLongo < compRastro + 0.4 && abs(atravessa) < meiaO * 2.2 + 0.3;
+        bool noRastro = corre > 0.05 && aoLongo > 0.0 && aoLongo < compRastro + 0.4 && abs(atravessa) < meiaO + meiaR * 1.2 + 0.3;
         if (d0 > 0.9 && !noRastro) continue;
         // Anéis (lago e remanso), achatados corrente abaixo no rio.
         vec2 rel = pq - dirF * max(frente, 0.0) * 0.65 * corre;
@@ -97,13 +103,13 @@ export const LACO_ANTIGO_LINHA = `        // ANTIGO com o CONTORNO NA LINHA D'Á
         float aneis = aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - 0.6 * clamp(corre, 0.0, 1.0)) * forcaO;
         // Almofada rio acima: a água sobe contra a pedra (mais larga com a correnteza).
         float larg = 0.05 + 0.12 * corre;
-        float almofada = exp(-(d0 / larg) * (d0 / larg)) * smoothstep(0.0, -rO, frente) * corre * forcaO;
+        float almofada = exp(-(d0 / larg) * (d0 / larg)) * (1.0 - smoothstep(-max(rO, 1e-3), 0.0, frente)) * corre * forcaO;
         float esp = max(contato * 0.75, max(aneis, almofada * 0.7));
         if (noRastro) {
           float q = aoLongo / compRastro;
           // Abre rio abaixo e as duas linhas de cisalhamento (bordas) espumam mais.
-          float meia = meiaO * (0.75 + 0.6 * q);
-          float lateral = abs(atravessa) / meia;
+          float meia = meiaR * (0.75 + 0.6 * q);
+          float lateral = (abs(atravessa) - meiaO + meiaR) / meia;
           float corpoRastro = exp(-lateral * lateral * 1.6);
           float cisalha = exp(-(lateral - 1.0) * (lateral - 1.0) * 9.0);
           // Espuma levada: o ruído corre com a água (material = ponto − v·t).

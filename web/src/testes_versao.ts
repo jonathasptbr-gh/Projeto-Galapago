@@ -176,6 +176,26 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.aguaAcertos, escrever: (_a, on) => { OTIM.aguaAcertos = on; },
   },
   {
+    // R20: a espuma da pedra e do tronco levada pela corrente, e nenhuma em quem está quase submerso.
+    botao: 'testeEspumaCorrenteza', nome: 'ESPUMA NA CORRENTEZA', param: 'espumaCorrenteza', chave: 'galapago-teste-espuma-correnteza-rt7',
+    ler: () => OTIM.aguaEspumaPedra, escrever: (_a, on) => { OTIM.aguaEspumaPedra = on; },
+  },
+  {
+    // DS9: o V da pedra, do tronco e do animal em dois braços contínuos.
+    botao: 'testeRastroV', nome: 'V DO RASTRO', param: 'rastroV', chave: 'galapago-teste-rastro-v-rt7',
+    ler: () => OTIM.aguaRastroV, escrever: (_a, on) => { OTIM.aguaRastroV = on; },
+  },
+  {
+    // R33: o que boia se afasta do animal e balança com as ondas dele.
+    botao: 'testeBoiaReage', nome: 'VITÓRIA-RÉGIA REAGE', param: 'boiaReage', chave: 'galapago-teste-boia-reage-rt7',
+    ler: () => OTIM.boiaReage, escrever: (_a, on) => { OTIM.boiaReage = on; },
+  },
+  {
+    // DS10: a grama encurta dentro da poça de chuva.
+    botao: 'testePocaGrama', nome: 'POÇA NO GRAMADO', param: 'pocaNaGrama', chave: 'galapago-teste-poca-grama-rt7',
+    ler: () => OTIM.pocaNaGrama, escrever: (_a, on) => { OTIM.pocaNaGrama = on; },
+  },
+  {
     // M0 e MA1: a primeira montanha, longe do início; muda chão, água e flora em volta dela.
     botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
     ler: () => MONTANHA.ligada, escrever: (_a, on) => { MONTANHA.ligada = on; },

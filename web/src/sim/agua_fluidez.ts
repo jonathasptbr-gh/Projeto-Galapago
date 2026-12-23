@@ -159,6 +159,8 @@ export interface EpicentroAgua {
   tipo: 'passo' | 'acao';
   /** Velocidade RELATIVA à água (u/s), não unitária; zero na ação isotrópica. */
   dx: number; dz: number;
+  /** A corrente (u/s) onde ele nasceu; ausente = água parada. Só o V DO RASTRO a lê. */
+  correnteX?: number; correnteZ?: number;
 }
 export interface AmostraRastro {
   x: number; z: number; tempo: number; profundidade: number;
@@ -175,6 +177,8 @@ export interface HistoricoRastro {
   percorrido: number;
   /** Anéis e esteira do corpo na última amostra (`rastroCriatura`). */
   contato: { aneis: number; esteira: number };
+  /** V DO RASTRO: o corpo na última amostra, como o epicentro que ele soltaria agora; `null` parado ou no seco. */
+  ponta?: EpicentroAgua | null;
 }
 export function criarRastroAgua(): HistoricoRastro {
   return { epicentros: [], anterior: null, percorrido: 0, contato: { aneis: 0, esteira: 0 } };
@@ -218,6 +222,8 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
   const molhado = contato.aneis > 0;
   const eraMolhado = p !== null && rastroCriatura(p.profundidade, 0).aneis > 0;
   let percorrido = h.percorrido;
+  let ponta: EpicentroAgua | null = null;
+  const correnteX = a.correnteX ?? 0, correnteZ = a.correnteZ ?? 0;
   const dt = p ? a.tempo - p.tempo : 0;
   const distancia = p ? Math.hypot(a.x - p.x, a.z - p.z) : 0;
   const salto = p !== null && distancia > Math.max(2, dt * 8);
@@ -233,8 +239,10 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
       const u = Math.min(1, d / relativa);
       epicentros.push({ x: p.x + (a.x - p.x) * u + fx * RASTRO_FRENTE_CORPO,
         z: p.z + (a.z - p.z) * u + fz * RASTRO_FRENTE_CORPO,
-        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz });
+        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ });
     }
+    ponta = { x: a.x + fx * RASTRO_FRENTE_CORPO, z: a.z + fz * RASTRO_FRENTE_CORPO, t0: a.tempo,
+      forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ };
     percorrido = (percorrido + relativa) % PASSO_EPICENTRO;
     if (percorrido < 1e-9 || PASSO_EPICENTRO - percorrido < 1e-9) percorrido = 0;
   }
@@ -242,7 +250,7 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
     epicentros.push({ x: a.x, z: a.z, t0: a.tempo, forca: contato.aneis, tipo: 'acao', dx: 0, dz: 0 });
   }
   if (epicentros.length > MAX_EPICENTROS_AGUA) epicentros.splice(0, epicentros.length - MAX_EPICENTROS_AGUA);
-  return { epicentros, anterior: { ...a }, percorrido, contato };
+  return { epicentros, anterior: { ...a }, percorrido, contato, ponta };
 }
 
 /** Os epicentros no relógio da água, que andou `atraso` s a mais que o do rastro (a pausa). */
@@ -327,13 +335,14 @@ export interface ObstaculoAgua {
  * 0.1.106). AG1b (`linha`, a escolha CONTORNO NA LINHA D'ÁGUA): no ANTIGO,
  * só quem a superfície corta — com seção (`cap`), sem estar inteiro debaixo
  * d'água (`fervura`) — e o ponto da escolha dos mais perto é o meio da seção,
- * não a raiz do tronco na margem.
+ * não a raiz do tronco na margem. `forcaMinima` (ESPUMA NA CORRENTEZA) tira
+ * também quem está quase inteiro debaixo d'água.
  */
-export function obstaculosDoModo(lista: readonly ObstaculoAgua[], antigo: boolean, linha = false): ObstaculoAgua[] {
+export function obstaculosDoModo(lista: readonly ObstaculoAgua[], antigo: boolean, linha = false, forcaMinima = 0): ObstaculoAgua[] {
   if (antigo && linha) {
     const out: ObstaculoAgua[] = [];
     for (const o of lista) {
-      if (!o.cap || (o.fervura ?? 0) > 0 || !((o.forca ?? 1) > 0)) continue;
+      if (!o.cap || (o.fervura ?? 0) > 0 || !((o.forca ?? 1) > forcaMinima)) continue;
       out.push({ ...o, x: (o.cap.ax + o.cap.bx) / 2, z: (o.cap.az + o.cap.bz) / 2 });
     }
     return out;

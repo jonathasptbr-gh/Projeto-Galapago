@@ -317,7 +317,7 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 **Armadilhas:**
 
 - Movimento novo no shader da grama pede somar o teto dele em `FOLGA_DINAMICA`; senão a planta some na borda da tela. Folga fixa não cobria o cartão grande da beira. O que só existe às vezes entra como o sopro do pulo (`folgaDoSopro`), só enquanto vive.
-- O carpete lê o splat uma vez por vértice fora da trilha. Leitura a mais multiplica por dezenas de milhares de instâncias.
+- O carpete lê o splat uma vez por vértice fora da trilha (com fogo ou, na opção [POÇA NO GRAMADO](agua.md#retoques-da-água), com poça na janela, mais uma). Leitura a mais multiplica por dezenas de milhares de instâncias.
 - Com a normal da face, metade dos cartões sairia escura.
 - Teto por janela fazia a mesma área ter grama diferente conforme a janela. Hoje não há corte.
 - As contas de `sim/grama_estilo.ts` repetem o GLSL do chão em float32: mudar um lado só separa a lâmina da mancha do piso.
@@ -357,7 +357,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **O que boia** (nenúfar, agrião, folhas):
 
-- Deitado no nível da água, sem vento; sobe com a cheia.
+- Deitado no nível da água, sem vento; sobe com a cheia. Reage ao animal só na opção [VITÓRIA-RÉGIA REAGE](agua.md#retoques-da-água).
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
 - `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina.
 - As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).

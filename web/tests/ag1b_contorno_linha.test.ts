@@ -8,7 +8,8 @@ import { TESTES_LIGA_DESLIGA, rotuloPedraFundura } from '../src/testes_versao';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { obstaculosDoModo, obstaculosNaAgua, type ObstaculoAgua } from '../src/sim/agua_fluidez';
 import { ALTURA_PEDRA, contornoAntigoEm, encontroRioLago, pedraPorFundura, secaoPedra, type Capsula } from '../src/sim/agua_esteira';
-import { compilar } from './apoio/shader';
+import { espumaDoTroncoAtravessado } from './apoio/obstaculo_agua';
+import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
 /**
  * AG1b — o CONTORNO NA LINHA D'ÁGUA (o AG1, revertido no acf498b) como
@@ -70,6 +71,14 @@ describe('AG1b — chave ligada: o contorno na linha d\'água real', () => {
     expect(laco).toContain('float contato = exp(-(d0 / 0.05) * (d0 / 0.05));');
     expect(laco).toContain('aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45');
     expect(laco).not.toContain('vec3 o = vec3(');
+  });
+
+  it('B55: o tronco atravessado não espuma o rio inteiro atrás dele, só o contato e as duas pontas', () => {
+    OTIM.aguaContornoLinha = true;
+    const { meio, longe, pontas } = espumaDoTroncoAtravessado(compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA).fragmentShader);
+    expect(meio).toBeLessThan(0.01);
+    expect(longe).toBe(0);
+    expect(pontas).toBeGreaterThan(0.03);
   });
 
   it('esfera afundando: o raio da seção é √(R² − h²) e o contorno sai nele, não no raio máximo', () => {

@@ -181,8 +181,23 @@ describe('AC16 — chaves de medição da água', () => {
     cena = new THREE.Scene();
     cena.add(pocas);
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu']);
-    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu', 'agua-poca-na-grama']);
+    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', 'agua-poca-na-grama']);
+    // Com pedra na água perto dela, a das opções da correnteza.
+    atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [{ x: 0, z: 0, raio: 0.3 }] });
+    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', 'agua-correnteza', 'agua-poca-na-grama']);
+    // O jogo está parado no teste: a etapa troca a opção e reenvia o que ela lê, na ida e na volta; já ligada, ela a desliga.
+    for (const [id, chaves] of [['agua-correnteza', ['aguaEspumaPedra', 'aguaRastroV']], ['agua-poca-na-grama', ['pocaNaGrama']]] as const) {
+      for (const ligada of [false, true]) {
+        for (const c of chaves) OTIM[c] = ligada;
+        const lidas: boolean[] = [];
+        const e = etapasDoJogo({ ...ctx(PERFIS.alta), reenviarAgua: () => void lidas.push(chaves.every((c) => OTIM[c] === !ligada)) }).find((x) => x.id === id)!;
+        expect(e.rotulo).toContain(ligada ? ': sem ' : ': com ');
+        e.aplicar()();
+        expect(lidas).toEqual([true, false]);
+        for (const c of chaves) { expect(OTIM[c]).toBe(ligada); OTIM[c] = false; }
+      }
+    }
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
     for (const fora of ['agua-sem-refracao', 'agua-sem-causticas', 'agua-reflexo-sem-desfoque', 'agua-reflexo-16-passos', 'agua-sem-r8-b45', 'agua-chuva-1-camada', 'agua-caustica-nova'])
       expect(etapasDoJogo(ctx(PERFIS.alta)).map((e) => e.id)).not.toContain(fora);

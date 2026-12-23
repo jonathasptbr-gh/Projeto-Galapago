@@ -32,13 +32,16 @@ import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
-  atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
+  atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, obstaculosPelaSecao,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, chuvaNaAgua, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, densidadeAneisComPingo, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
-import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { LIMIAR_AFUNDADO } from './sim/agua_rastro';
+import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
+import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';
 import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { beiraComReflexo } from './sim/beira_reflexo';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
@@ -1083,6 +1086,11 @@ const testeGpu = new TesteGpuJogo({
   lobo: () => world?.wolf.root ?? null,
   perfil: () => PERFIS[qualidade],
   prepararQuadro: () => atualizarEstiloDoQuadro(),
+  reenviarAgua: () => {
+    if (!world) return;
+    atualizarFluidez(0, true);
+    levarPocaAGrama();
+  },
   invalidarSombra,
   estavel: () =>
     !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto' && !corpo?.emRota() && !corpo?.emInercia(),
@@ -1539,16 +1547,20 @@ function obstaculosDoQuadro(lista: ObstaculoAgua[], x: number, z: number, n: num
  * B45c: a lista do RASTRO NA ÁGUA (o ANTIGO, a da 0.1.106), guardada por
  * lista e escolha para o memo de `obstaculosDoQuadro` (que compara a lista).
  */
-const memoModoObst = { lista: null as readonly ObstaculoAgua[] | null, linha: false, r: [] as ObstaculoAgua[] };
+const memoModoObst = { lista: null as readonly ObstaculoAgua[] | null, linha: false, minima: 0, r: [] as ObstaculoAgua[] };
 function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoAgua[] {
-  // AG1b: a escolha CONTORNO NA LINHA D'ÁGUA (desligada: a lista de hoje).
-  const linha = OTIM.aguaContornoLinha;
+  // AG1b: a escolha CONTORNO NA LINHA D'ÁGUA e as da correnteza (desligadas: a lista de hoje).
+  const linha = obstaculosPelaSecao(), minima = OTIM.aguaEspumaPedra ? LIMIAR_AFUNDADO[0] : 0;
   const m = memoModoObst;
-  if (m.lista !== lista || m.linha !== linha) {
-    m.r = obstaculosDoModo(lista, true, linha);
-    m.lista = lista; m.linha = linha;
+  if (m.lista !== lista || m.linha !== linha || m.minima !== minima) {
+    m.r = obstaculosDoModo(lista, true, linha, minima);
+    m.lista = lista; m.linha = linha; m.minima = minima;
   }
   return m.r;
+}
+/** DS10: a poça desenhada chega à textura que a grama lê (nada, com a opção desligada). */
+function levarPocaAGrama(): void {
+  pintarPocaNaGrama(OTIM.pocaNaGrama ? agua : null, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
 }
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
@@ -1595,10 +1607,20 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   // lista, como a ondulação ANTIGA do animal (no máximo 4, sobre o rastro mais velho dela).
   const ondasMicro = microfauna?.ondas(time) ?? [];
   const doRastro = adiarEpicentros(historicoAgua.epicentros, atrasoRastro);
-  const epicentros = ondasMicro.length
+  // O V DO RASTRO faz o próprio corte (`rastroNaTela`), aos poucos.
+  const epicentros = OTIM.aguaRastroV ? doRastro.concat(ondasMicro) : ondasMicro.length
     ? doRastro.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
     : doRastro;
-  atualizarFluidezAgua({ chuva: (OTIM.aguaAcertos ? densidadeAneisComPingo : densidadeAneisChuva)(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
+  if (world?.grama) {
+    const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, corpo: u.uBoiaCorpo.value as Float32Array };
+    ondasDaBoia(OTIM.boiaReage ? epicentros : null, time, boia);
+    if (OTIM.boiaReage && corpo) {
+      const { x, z } = paraCena(corpo.pos);
+      corpoNaBoia(boia, x, z, !corpo.noAr(), pausa ? 0 : dt);
+    }
+  }
+  const ponta = historicoAgua.ponta ? adiarEpicentros([historicoAgua.ponta], atrasoRastro)[0] : null;
+  atualizarFluidezAgua({ ponta, tempo: time, chuva: (OTIM.aguaAcertos ? densidadeAneisComPingo : densidadeAneisChuva)(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
   respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
@@ -2438,20 +2460,33 @@ function porNoPonto(x: number, z: number): void {
 
 /** B54: ela cabe ali (mundo), no seco, dentro da janela e fora de árvore, pedra e tronco? */
 function chaoLivre(x: number, z: number): boolean {
-  if (!mundo || !corpo || profundidadeAguaEm(x, z) >= 0.04) return false;
+  return profundidadeAguaEm(x, z) < 0.04 && cabeAli(x, z);
+}
+/** Idem, no seco ou na água. */
+function cabeAli(x: number, z: number): boolean {
+  if (!mundo || !corpo) return false;
   const p = simDeMundo(x, z), celula = mundo.celulaDe(p);
   if (!mundo.dentro(celula) || mundo.bloqueio(celula, SUPERFICIE) === 'terreno') return false;
   const corpoPx = corpo.limitesContato().raioCorpo * PX;
   return !colisoresDe(mundo).perto(p, p, 2 * PX).some((c) => distanciaAoEixo(p, c) < c.raio + corpoPx);
 }
 
-/** B54: o chão livre a `dist` m do alvo mais perto que tem um, no rumo `rumo` se der; `d` = a distância até o alvo. */
-function aoLadoDoMaisPerto(alvos: readonly { x: number; z: number }[], de: { x: number; z: number }, dist: number, rumo: number): { x: number; z: number; d: number } | null {
+/** B54: o chão `livre` a `dist` m do alvo mais perto que tem um, no rumo `rumo` se der; `d` = a distância até o alvo. */
+function aoLadoDoMaisPerto(alvos: readonly { x: number; z: number }[], de: { x: number; z: number }, dist: number, rumo: number, livre = chaoLivre): { x: number; z: number; d: number } | null {
   for (const { a, d } of alvos.map((a) => ({ a, d: Math.hypot(a.x - de.x, a.z - de.z) })).sort((p, q) => p.d - q.d)) {
-    const p = pontoAoLado(a, dist, rumo, chaoLivre);
+    const p = pontoAoLado(a, dist, rumo, livre);
     if (p) return { ...p, d };
   }
   return null;
+}
+
+/** Adianta `segundos` de chuva na água da janela, de uma vez. */
+function choverAgora(intensidade: number, segundos: number): void {
+  if (!agua) return;
+  for (let k = 0; k < Math.round(segundos * 30); k++) {
+    chover(agua, intensidade, 1 / 30, passoChuva++);
+    agua.passo(1 / 30);
+  }
 }
 
 /** B54: os lugares que a janela não tem são procurados nas seguintes. */
@@ -2771,6 +2806,43 @@ document.getElementById('testeCorredeira')?.addEventListener('click', (ev) => {
   }
   porNoPonto(ao.x, ao.z);
   b.textContent = `LEVAR A UMA CORREDEIRA: ${Math.round(Math.hypot(ao.x - aqui.x, ao.z - aqui.z))} M`;
+});
+// R33 (TELEPORTE › LUGARES): a vitória-régia mais perto, com ela na água ao lado.
+document.getElementById('testeVitoriaRegia')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement, nome = 'LEVAR ÀS VITÓRIAS-RÉGIAS';
+  if (!corpo || !mapaJanela) return;
+  const aqui = paraCena(corpo.pos), { origem: [ox, oz], largura, altura, semente } = mapaJanela;
+  const nenufares = plantasDaBeiraDoRelevo(ox, oz, ox + largura, oz + altura, semente).filter((p) => p.tipo === 'nenufar'
+    && Math.hypot(p.x - aqui.x, p.z - aqui.z) > 2 && Math.min(p.x - ox, p.z - oz, ox + largura - p.x, oz + altura - p.z) > 6);
+  // Na água: em terra não há onda, só o empurrão.
+  const ao = aoLadoDoMaisPerto(nenufares, aqui, 1.1, rig.yaw, (x, z) => profundidadeAguaEm(x, z) > 0.1 && cabeAli(x, z));
+  if (!ao) { procuraLugar.alem(b, nome, naAguaAlem('lago', 1)); return; }
+  porNoPonto(ao.x, ao.z);
+  b.textContent = `${nome}: ${Math.round(ao.d)} M`;
+});
+// DS10 (TELEPORTE › LUGARES): a poça de chuva no gramado mais perto; sem nenhuma, chove na hora até encher.
+// O clima fica em CHUVA, na estação dela (como no botão CLIMA): no tempo aberto a poça seca em menos de um minuto, e no inverno cairia neve.
+document.getElementById('testePocaGramado')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement, nome = 'LEVAR A UMA POÇA NO GRAMADO';
+  if (!corpo || !agua || !mapaJanela || !world?.grama) return;
+  const daJanela = agua, { origem } = mapaJanela, aqui = paraCena(corpo.pos), grama = world.grama.mascara.image.data as Uint8Array;
+  const pelado = (x: number, z: number): boolean => edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z);
+  const noGramado = (x: number, z: number): boolean => chaoLivre(x, z) && !pelado(x, z)
+    && grama[Math.floor(z - origem[1]) * daJanela.largura + Math.floor(x - origem[0])] > 0;
+  const achar = (): ReturnType<typeof aoLadoDoMaisPerto> => aoLadoDoMaisPerto(pocasNoGramado(daJanela, grama, origem, pelado), aqui, 1.5, rig.yaw, noGramado);
+  let ao = achar();
+  for (let k = 0; !ao && k < 4; k++) {
+    choverAgora(1, 10);
+    ao = achar();
+  }
+  if (!ao) { procuraLugar.alem(b, nome, naTerraAlem); return; }
+  const chuva = opcoesClima.findIndex((o) => o.estado === 'chuva');
+  if (chuva >= 0) {
+    climaForcado = chuva + 1;
+    porClimaForcado();
+  }
+  porNoPonto(ao.x, ao.z);
+  b.textContent = `${nome}: ${Math.round(ao.d)} M`;
 });
 // M0/B54/MA1 (TELEPORTE › LUGARES): o pé do paredão gigante, a borda dele, o cume e a rampa de subida, um por toque.
 const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME',
@@ -3712,6 +3784,11 @@ function cicloClima(): void {
     atualizarHudTempo();
     return;
   }
+  porClimaForcado();
+}
+/** Põe a opção `climaForcado` (> 0), na estação e na hora dela. */
+function porClimaForcado(): void {
+  if (!clima || !tempo) return;
   const op = opcoesClima[climaForcado - 1];
   clima.forcar(op.estado, op.frioC);
   tempo.pularPara({ estacao: op.estacao, diaDaEstacao: 14, hora: op.hora });
@@ -4327,6 +4404,7 @@ function loop(now: number): void {
     pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
       regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, OTIM.aguaAcertos && agua.sobeCheia > 0), bocasPerto);
   }
+  levarPocaAGrama();
   // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
   definirPesoCheia(agua ? pesoCheia(agua.sobeCheia) : 0);
   // N3b: o nenúfar (cartão da beira) boia na água subida.
@@ -4978,13 +5056,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     },
     editarRelevo: (tipo: TipoEdicaoRelevo) => editarRelevo(tipo),
     // A7d: capturas adiantam a chuva na água da janela (o headless roda a ~1 fps).
-    simularChuva: (intensidade: number, segundos: number) => {
-      if (!agua) return;
-      for (let k = 0; k < Math.round(segundos * 30); k++) {
-        chover(agua, intensidade, 1 / 30, passoChuva++);
-        agua.passo(1 / 30);
-      }
-    },
+    simularChuva: choverAgora,
   };
   // M-L3: o primeiro desenho (programas compilados e a janela inteira subindo
   // à GPU, ~0,7 s no S24 Ultra) acontece ainda atrás da tela de carregamento,

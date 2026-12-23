@@ -14,6 +14,8 @@ import { FAIXA_JUNCO, FLOATS_FAIXA, verticesSemCheia } from './sim/mapa/abrigo_j
 import { GLSL_PASSAGEM } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA } from './sim/trilha_baixa';
 import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
+import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
+import { BOIA_AFASTA, BOIA_ERGUE, BOIA_LEVA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
 import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
@@ -233,7 +235,7 @@ const f3 = (n: number): string => n.toFixed(3);
  * de um deslocamento de MUNDO para o espaço local da instância (matriz de
  * rotação × escala: colunas ortogonais).
  */
-const GLSL_COMUM = `${GLSL_QUEIMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_TRILHA_BAIXA}
+const GLSL_COMUM = `${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_TRILHA_BAIXA}
 vec2 paraLocalXZ(mat3 r, vec2 w) {
   vec3 m = vec3(w.x, 0.0, w.y);
   return vec2(dot(r[0], m) / max(dot(r[0], r[0]), 1e-6), dot(r[2], m) / max(dot(r[2], r[2]), 1e-6));
@@ -499,7 +501,7 @@ varying float vBeiraY;
 varying float vBeiraLado;
 varying float vBeiraJunco;
 varying vec3 vNormalCima;
-${GLSL_COMUM}`;
+${GLSL_COMUM}${GLSL_BOIA}`;
 
 /**
  * O `instanceColor` (que o three liga sozinho com `USE_INSTANCING_COLOR`)
@@ -570,6 +572,11 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
           vec3 beiraRepousoCopa = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
           beiraEmpurra += passagemEm(beiraRepousoCopa.xz) * beiraAbre;
           transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
+        } else if (uBoiaCaixa.z >= 0.0) {
+          // R33: a folha inteira se afasta do animal e da onda que passa; cada ponta sobe com a onda sob ela.
+          vec2 boiaVai = boiaCorpo(beiraBaseMundo.xz) * ${f3(BOIA_AFASTA)} + boiaOnda(beiraBaseMundo.xz).xy * ${f3(BOIA_LEVA)};
+          vec3 boiaPonta = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
+          transformed += inverse(beiraRot) * vec3(boiaVai.x, boiaOnda(boiaPonta.xz).z * ${f3(BOIA_ERGUE)}, boiaVai.y);
         }
       } else {
         // L7 (B15): o junco não é um par em X — o segundo quadrado é outro
@@ -857,7 +864,7 @@ const ESTILO_VERTICE = `
  * Depois do `begin_vertex` (o `instanceMatrix` só entra no `project_vertex`,
  * então aqui `transformed` ainda é espaço local).
  *
- * **UMA amostra de splat** fora da trilha (com capim queimado na janela, mais uma, da queima): o carpete tem 8 vértices por
+ * **UMA amostra de splat** fora da trilha (com capim queimado ou, na opção POÇA NO GRAMADO, com poça na janela, mais uma de cada): o carpete tem 8 vértices por
  * instância e ~52 mil instâncias. O gradiente de `A` (duas amostras a mais) só
  * é lido no ramo da pegada (`cartaoPegada > 0`), que é a fração pisada do
  * carpete; ali o cartão INCLINA como a cerda — na grama a pisada penteia, não
@@ -885,7 +892,7 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // 15% da altura e 60% da largura e abria um corredor de terra). O
       // gradiente de A (duas amostras a mais) só é lido onde há pegada — fora
       // da trilha, que é quase todo o carpete, continua UMA amostra por vértice.
-      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraDaQueima(cartaoMundo.xz);
+      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * sobraDaQueima(cartaoMundo.xz);
       // B16: a altura da planta no mundo decide se ela é "alta" (só abre na
       // passagem) ou baixa (abre na passagem e a pegada segura o caminho).
       float cartaoH = length(cartaoRot[1]) * uGramaAltura;
@@ -1130,7 +1137,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // passagem do animal (sim/passagem), e a pegada segura o caminho aberto
       // o mesmo tempo de antes (sim/trilha_baixa): a ponta anda o mesmo que
       // a dobra antiga e desce o que a inclinação pede (comprimento mantido).
-      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraDaQueima(gramaMundo.xz);
+      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * sobraDaQueima(gramaMundo.xz);
       // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
@@ -1215,7 +1222,7 @@ varying float vFlorCartao;
 varying vec2 vFlorUv;
 varying vec2 vFlorBase;
 varying vec3 vNormalCima;
-${GLSL_QUEIMA}${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}`;
+${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}`;
 
 const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       // Cabinhi (y < 1) x pétala (y >= 1.02): separa o verde da cor sorteada.
@@ -1233,7 +1240,7 @@ const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       vFlorBase = florMundo;
       // Fora da primavera uFlor é 0 e a flor inteira colapsa na base: os
       // triângulos ficam degenerados e não chegam a rasterizar.
-      transformed *= uFlor * sobraDaQueima(florMundo);
+      transformed *= uFlor * sobraNaPoca(florMundo) * sobraDaQueima(florMundo);
       vec3 ventoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
       vec3 ventoLocal = vec3(dot(florRot[0], ventoMundo), dot(florRot[1], ventoMundo), dot(florRot[2], ventoMundo));
       vec2 dirVento = length(ventoLocal.xz) > 1e-4 ? normalize(ventoLocal.xz) : vec2(0.0);
@@ -1591,6 +1598,7 @@ export function criarSistemaGrama(
 ): SistemaGrama {
   const g = lerGrama(cfg);
   const f = lerFlor(cfg);
+  const ondasBoia = criarOndasBoia();
 
   const uniforms: Record<string, THREE.IUniform> = {
     // Do chão, por REFERÊNCIA: o splat sobe em `chao.atualizar` e a grama vê.
@@ -1639,6 +1647,12 @@ export function criarSistemaGrama(
     ...UNIFORMES_FORTE,
     // O capim queimado encurta (`queima_grama`): o `fogo_view` pinta a textura.
     ...UNIFORMES_QUEIMA,
+    // DS10: a grama encurta na poça de chuva (`poca_grama`).
+    ...UNIFORMES_POCA_GRAMA,
+    // R33: as ondas que mexem o que boia (`sim/boia_rastro`); raio < 0: nada reage.
+    uBoiaOndas: { value: ondasBoia.dados },
+    uBoiaCaixa: { value: ondasBoia.caixa },
+    uBoiaCorpo: { value: ondasBoia.corpo },
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();

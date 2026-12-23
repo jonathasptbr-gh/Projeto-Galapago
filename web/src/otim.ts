@@ -228,7 +228,7 @@ export const OTIM = {
    */
   copaCaidaRala: true,
   /**
-   * AG1b [escolha, desligada] [decisão: B55]: CONTORNO NA LINHA D'ÁGUA — a espuma, o anel e o
+   * AG1b [escolha, desligada] [decisão: Retoques da água]: CONTORNO NA LINHA D'ÁGUA — a espuma, o anel e o
    * V do rastro (ANTIGO) nascem na seção do objeto na linha d'água (pedra =
    * domo cortado no nível, tronco = o trecho que cruza a água, objeto inteiro
    * submerso sem contorno), com a força pela parte de fora. Desligada, o
@@ -242,6 +242,28 @@ export const OTIM = {
    * na água. O botão em TESTES DA VERSÃO liga.
    */
   aguaAcertos: false,
+  /**
+   * R20 [escolha, desligada] [decisão: Retoques da água]: a espuma da pedra e do tronco
+   * alonga rio abaixo e quase some na face em que a corrente bate; quem está
+   * quase todo debaixo d'água não marca nada. Botão ESPUMA NA CORRENTEZA.
+   */
+  aguaEspumaPedra: false,
+  /**
+   * DS9 [escolha, desligada] [decisão: Retoques da água]: o V da pedra, do tronco e do
+   * animal em dois braços contínuos, com a espuma e a ondulação da própria
+   * lâmina. Botão V DO RASTRO.
+   */
+  aguaRastroV: false,
+  /**
+   * R33 [escolha, desligada] [decisão: Retoques da água]: o nenúfar, o agrião e as folhas
+   * caídas se afastam do animal e sobem e descem com as ondas dele. Botão VITÓRIA-RÉGIA REAGE.
+   */
+  boiaReage: false,
+  /**
+   * DS10 [escolha, desligada] [decisão: Retoques da água]: a grama encurta dentro da poça de
+   * chuva, e a poça aparece no gramado. Botão POÇA NO GRAMADO.
+   */
+  pocaNaGrama: false,
   /**
    * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
