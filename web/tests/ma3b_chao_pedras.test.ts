@@ -1,4 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import superficieJson from '../../dados/superficie.json';
+import { criarChao } from '../src/chao_view';
+import { comBiomasRelevo } from '../src/terreno_relevo_view';
+import { compilar } from './apoio/shader';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
@@ -44,7 +49,7 @@ describe('MA3b: chão de pedras', () => {
         for (let i = 0; i < p.matrizesPedras.length; i += 16) raios.push(Math.max(...[0, 4, 8].map((k) => Math.hypot(...p.matrizesPedras.subarray(i + k, i + k + 3)))));
       }
       expect(raios.length / telas, `semente ${s}`).toBeGreaterThan(1);
-      expect(raios.length / telas, `semente ${s}`).toBeLessThan(16);
+      expect(raios.length / telas, `semente ${s}`).toBeLessThan(12);
       expect(Math.max(...raios)).toBeLessThan(0.26);
       expect(cartoes / raios.length, `semente ${s}`).toBeGreaterThan(200);
     }
@@ -275,6 +280,27 @@ describe('MA3b: chão de pedras', () => {
 });
 
 describe('MA3b: o chão firme', () => {
+  it('a laje e a pisada de cascalho entram no shader do terreno só com a MONTANHA, e a neve cobre o relevo', () => {
+    const fonte = (ligada: boolean): string => {
+      MONTANHA.ligada = ligada;
+      const mat = new THREE.MeshLambertMaterial();
+      criarChao(mat, superficieJson);
+      comBiomasRelevo(mat);
+      const f = compilar(mat).fragmentShader;
+      MONTANHA.ligada = false;
+      return f;
+    };
+    const sem = fonte(false), com = fonte(true);
+    expect(sem).not.toContain('tLaje');
+    expect(sem).toContain('cor = mix(cor, corTerra, pisadoChao');
+    expect(com).toContain('texture2D(tLaje');
+    expect(com).toContain('cor = mix(cor, mix(corTerra, mtCascalho');
+    expect(com).not.toContain('cor = mix(cor, corTerra, pisadoChao');
+    const normal = com.split('\n').find((l) => l.includes('mtRelevo.x'))!;
+    expect(normal).toContain('(1.0 - neveChao)');
+    expect(com.indexOf('float neveChao')).toBeLessThan(com.indexOf(normal));
+  });
+
   it('a laje repete sem emenda, é quase toda placa, com fenda fina, e o relevo dela pende para todos os lados', () => {
     const d = lajeDoChao(), L = LADO_LAJE, em = (x: number, y: number, c: number): number => d[(y * L + x) * 4 + c];
     let emenda = 0, dentro = 0, fenda = 0, sx = 0, sz = 0, torto = 0;

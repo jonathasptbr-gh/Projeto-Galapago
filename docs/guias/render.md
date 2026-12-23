@@ -180,11 +180,11 @@ Só existe com **MONTANHA** ligada; **CHÃO DE PEDRAS**, em ⚙, esconde e mostr
 - **Cartão:** dois triângulos com um punhado de pedras. O atlas (`atlasDasPedras`) guarda a normal e o tom de cada pedra, não a luz: o sol da hora ilumina cada face, e a neve cai na de cima.
 - **Profundidade do cartão:** ele vira para a câmera, mas na profundidade segue a encosta, um pouco à frente dela: não afunda na subida nem flutua na descida.
 - **Pé:** o desenho traz a sombra de contato (tom 0), escura em toda hora. Cada cartão tomba um pouco (`TOMBA`), para o desenho não repetir a linha.
-- **Pedra destacada** (`PEDRAS`, `RAIO_PEDRA`): cerca de oito por tela no patamar, menos nos outros lugares.
+- **Pedra destacada** (`PEDRAS`, `RAIO_PEDRA`): menos de dez por tela, um pouco mais ao pé do paredão.
   - Uma malha só, em 24 posições (`trocarEixos`) e com largura e altura próprias; projeta sombra, que [esmaece](#sombra-do-sol) na troca de janela. O cartão só recebe. No mesmo chunk nenhuma atravessa outra, e o pedrisco se arruma em volta delas (`LIVRE`).
   - Na margem de pedra não há nenhuma: ali as maiores são as da [montanha](mundo.md#montanha).
-- **Rastro:** a marca da pata no cascalho, sem corredor. Cada cartão tem o seu limiar de pegada (`LIMIAR`): ao passar dele, encolhe de uma vez, no lugar, e a rocha aparece mais escura. Some com a pegada.
-- **Pedra jogada** (`PedrasSoltas`): cada pata que toca o chão joga cascalho para **trás** do passo, com pouca abertura (`ABRE`). É um chute seco: sai rápido, dá até `QUIQUES` quiques, o atrito (`ATRITO`) a para em menos de 1 s, e ela fica onde parou até sumir (`VIDA_SOLTA`).
+- **Rastro:** por onde ela passou o cascalho fica ralo e a rocha aparece mais escura; nada abre para os lados. Cada cartão tem o seu limiar de pegada (`LIMIAR`): ao passar dele, encolhe de uma vez, no lugar. Some com a pegada.
+- **Pedra jogada** (`PedrasSoltas`): cada pata que toca o chão joga cascalho para **trás** do passo, com pouca abertura (`ABRE`). É um chute seco: sai rápido, dá até `QUIQUES` quiques, o atrito (`ATRITO`) a para em menos de 1 s, na encosta também, e ela fica onde parou até sumir (`VIDA_SOLTA`).
   - Correndo, muitas e longe; andando, quase nenhuma; parada, nada. A destacada sai às vezes e anda pouco (`DESTACADA`). A que já estava no chão sob a pata é jogada de novo. No máximo `MAX_SOLTAS`, numa malha só.
 - **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos poucas pedras miúdas (`PEDRAS_DESLIZE`) escorrem morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
 - **Custo:** dois trechos de cartões e uma malha por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).

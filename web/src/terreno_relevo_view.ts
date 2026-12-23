@@ -558,9 +558,9 @@ const PISADA_NA_MONTANHA = [
   'cor = mix(cor, corTerra, pisadoChao * (1.0 - grama) * (1.0 - trilhaNeve));',
   'cor = mix(cor, mix(corTerra, mtCascalho * mtLimpa * 0.74, noMonte), pisadoChao * (1.0 - grama) * (1.0 - trilhaNeve));',
 ] as const;
-/** O relevo das placas na luz: a normal inclina, o chão continua plano. */
+/** O relevo das placas na luz: a normal inclina, o chão continua plano, e a neve o cobre. */
 const NORMAL_DA_LAJE = `#include <normal_fragment_begin>
-      normal = normalize(normal + (viewMatrix * vec4(mtRelevo.x, 0.0, mtRelevo.y, 0.0)).xyz * 0.75);`;
+      normal = normalize(normal + (viewMatrix * vec4(mtRelevo.x, 0.0, mtRelevo.y, 0.0)).xyz * 0.75 * (1.0 - neveChao));`;
 
 /** A margem de pedra: o cascalho da montanha desce até a água, escuro onde ela molha, e a laje e a terra dali perdem a tinta de gramado. */
 const MARGEM_NA_MONTANHA = [

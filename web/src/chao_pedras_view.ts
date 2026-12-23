@@ -67,7 +67,7 @@ vec4 soloEm(vec2 q) { return texture2D(tSplat, (q - uChaoOrigem) / max(uChaoTam,
 const LER_SOLO = 'vPedraSolo = soloEm((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz);';
 
 /**
- * O RASTRO: onde a pata pisou (a pegada do splat), parte do cascalho saiu e o
+ * O RASTRO: por onde ela passou (a pisada do splat), parte do cascalho saiu e o
  * chão firme aparece. Nada desliza: cada cartão tem o seu limiar de pegada e,
  * quando ela passa dele, encolhe de uma vez até `FICA` da largura, no lugar.
  * O que se move é a pedra que a pata joga (`sim/pedras_soltas`).
@@ -104,7 +104,7 @@ const CARTAO_VERTICE = `#include <begin_vertex>
         float pdChao = -dot(pdPonto, pdNormal) / max(dot(pdFrente, pdNormal), ${RASPAO.toFixed(2)});
         pdPonto += pdFrente * (pdChao * mix(1.0, ${(1 - DESTACA).toFixed(2)}, step(0.0, pdPlano.y)) + ${FRENTE.toFixed(2)});
         ${LER_SOLO}
-        // A marca da pata: este cartão ainda está ali ou já foi espalhado.
+        // O rastro: este cartão ainda está ali ou já foi espalhado.
         float pdLimiar = mix(${LIMIAR[0].toFixed(2)}, ${LIMIAR[1].toFixed(2)}, fract(vPedra.y * 51.3));
         pdPonto *= mix(1.0, ${FICA.toFixed(2)}, smoothstep(pdLimiar, pdLimiar + 0.04, vPedraSolo.a));
         transformed = (pdPonto * pdRot) / pdLargo;
