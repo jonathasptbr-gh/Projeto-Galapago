@@ -3,17 +3,18 @@
  * parede, borda, patamar e sopé. Puro: hash da célula de mundo e o chão em
  * volta dela; a mesma célula dá a mesma pedra em qualquer janela.
  */
+import { TOPO_DA_QUEDA, cachoeirasNaArea, naCachoeira, pedrasDaCachoeira } from './cachoeiras';
 import { coberturaDaMontanha, coberturaVazia, temAguaPerto } from './cobertura_montanha';
 import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, formacoesDaMontanha, noPeDaFormacao } from './formacoes_montanha';
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { aguaFixaEm, granitoDoRelevo, rampaDoRelevo } from './relevo';
-import { travessiasNaArea } from './travessias_montanha';
-import { AFLORAMENTO, FUNDO_DO_ROCHEDO, LAJE, TOPO_PASSO, type FormaPedra } from '../pedra_malha';
+import { LONGE_DO_PASSO, travessiasNaArea } from './travessias_montanha';
+import { AFLORAMENTO, FUNDO_DO_ROCHEDO, LAJE, TOPO_MATACAO, TOPO_PASSO, type FormaPedra } from '../pedra_malha';
 import { distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
-export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope' | 'margem' | 'agua' | 'formacao';
+export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope' | 'margem' | 'agua' | 'formacao' | 'queda';
 
 export interface PedraDaMontanha {
   forma: FormaPedra;
@@ -185,14 +186,12 @@ const VIZINHAS = Math.ceil(2 * FECHA * MAIOR + VAO_LIVRE);
 const NO_MEIO = 0.8;
 const CHANCE_NA_AGUA: readonly [number, number] = [0.03, 0.1];
 
-/** O topo da malha na escala 1 (u) e quanto o da rocha do meio da água passa dela; a rocha esticada além de `ESTICA` não nasce. */
-const TOPO_DA_MALHA = 1.08;
+/** Quanto (u) o topo da rocha do meio da água passa dela; a rocha esticada além de `ESTICA` não nasce. */
 const FORA_DAGUA = 0.3;
 const ESTICA = 1.5;
-/** Escala da pedra da travessia, quanto (u) ela entra no leito, e a distância (u) à travessia em que não nasce outra que barre. */
+/** Escala da pedra da travessia e quanto (u) ela entra no leito. */
 const ESCALA_PASSO = 0.62;
 const AFUNDA_PASSO = 0.15;
-const LONGE_DO_PASSO = 1.9;
 
 interface CandidataMargem { x: number; z: number; escala: number; forca: number; naAgua: boolean; h: (q: number) => number }
 
@@ -238,7 +237,7 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
       let alto = 0.8 + 0.35 * p.h(5);
       if (livre && p.naAgua) {
         const agua = aguaFixaEm(p.x, p.z, semente);
-        alto = agua ? Math.max(alto, (agua.nivel - chao(p.x, p.z) + FORA_DAGUA + 0.2 * p.escala) / (TOPO_DA_MALHA * p.escala)) : Infinity;
+        alto = agua ? Math.max(alto, (agua.nivel - chao(p.x, p.z) + FORA_DAGUA + 0.2 * p.escala) / (TOPO_MATACAO * p.escala)) : Infinity;
         livre = alto <= ESTICA;
       }
       if (livre && !fechaPassagem(p.x, p.z, p.escala, relevo) && !noPeDaFormacao(p.x, p.z, semente, FECHA * p.escala + VAO_DA_FORMACAO)) {
@@ -366,7 +365,21 @@ export function pedrasDaMontanha(
     if (f.x < x0 || f.x >= x1 || f.z < z0 || f.z >= z1) continue;
     out.push({ forma: f.tipo, zona: 'formacao', x: f.x, z: f.z, escala: f.escala, alto: f.alto, giro: f.giro, afunda: f.afunda, barra: true, pes: f.pes });
   }
-  return out.map((p) => ({ ...p, rocha: granitoDoRelevo(p.x, p.z, semente) > 0.5 ? 0 : 1 }));
+  return comCachoeiras(out, x0, z0, x1, z1, semente, chao).map((p) => ({ ...p, rocha: granitoDoRelevo(p.x, p.z, semente) > 0.5 ? 0 : 1 }));
+}
+
+
+/** MA4b: soma as pedras das cachoeiras e tira as que nasceriam em cima delas ou as apertariam; a travessia e as formações ficam. */
+function comCachoeiras(lista: Array<Omit<PedraDaMontanha, 'rocha'>>, x0: number, z0: number, x1: number, z1: number, semente: number, chao: (x: number, z: number) => number): Array<Omit<PedraDaMontanha, 'rocha'>> {
+  const quedas = cachoeirasNaArea(x0, z0, x1, z1, semente);
+  if (!quedas.length) return lista;
+  const out = lista.filter((p) => p.forma === 'passo' || p.zona === 'formacao' || !naCachoeira(p.x, p.z, p.escala, p.barra, quedas, semente));
+  for (const q of quedas) for (const p of pedrasDaCachoeira(q, semente)) {
+    if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
+    const { topo, ...pedra } = p;
+    out.push({ ...pedra, zona: 'queda', afunda: chao(p.x, p.z) - topo + (TOPO_DA_QUEDA[p.forma] ?? 0) * p.escala * p.alto });
+  }
+  return out;
 }
 
 /** Um punhado de cascalho deitado na encosta. */

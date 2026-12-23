@@ -58,8 +58,7 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, só com **RELEVO NOVO
 ## Montanha
 
 Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/passagens_montanha.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/lugares_montanha.ts`
-
-Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
+Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
 
 Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce desligada; trocar recarrega). Desligada, o mundo é bit a bit o de sempre. Ligada, crateras e vida salvas não são lidas, gravadas nem apagadas. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
 
@@ -72,6 +71,7 @@ Uma montanha por semente, de ~120 u, só com **MONTANHA** ligada em ⚙ (nasce d
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
   - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
   - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano. A cortina é branca e mais larga que o rio, com um poço ao pé.
+  - **Rocha da queda** (`pedrasDaCachoeira`): soleira de lajes de lado a lado na borda, sem barrar, e blocos no poço; na larga, pedras que dividem a cortina; de `COM_OMBROS` para cima, ombros. Em volta, laje rachada por 2 a 4 u (`rochaDaCachoeira`).
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
 - **Pedras** (`pedrasDaMontanha`), feitas em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé. Pequenas: matacão, bloco e cascalho. A partir de `GRANDE`, só com apoio: o rochedo, de peças de aresta gasta (`rocha_gasta.ts`).
 - **Afloramento:** na parede, a rocha grande é a própria parede que sobressai, com 80 a 90% do volume enterrado. No granito, costelas a prumo; na rocha em camadas, prateleiras deitadas. Onde a parede vira ou acaba, encolhe ou não nasce.

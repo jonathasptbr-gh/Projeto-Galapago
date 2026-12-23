@@ -17,12 +17,12 @@ import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
 export interface MalhaPedra { v: number[]; c: string[]; tri: number; n?: number[] }
 
-/** Matacão: arredondado, muitas faces. Bloco: caixa quebrada, quinas vivas. Cascalho: punhado de pedras miúdas numa malha só. Passo: o matacão de topo chato, da travessia. MA4: a laje rente ao chão e as formações: o pináculo, o arco e a saliência da parede. MA4c: a rocha grande: o rochedo (bloco exposto, com apoio) e o afloramento (a própria parede que sobressai, quase todo enterrado). */
-export const PREFIXO_PEDRA = { matacao: 'Matacoes', bloco: 'Blocos', cascalho: 'Cascalhos', passo: 'Passos', laje: 'Lajes', saliencia: 'Saliencias', pinaculo: 'Pinaculos', arco: 'Arcos', rochedo: 'Rochedos', afloramento: 'Afloramentos' } as const;
+/** Matacão: arredondado, muitas faces. Bloco: caixa quebrada, quinas vivas. Cascalho: punhado de pedras miúdas numa malha só. Passo: o matacão de topo chato, da travessia. MA4: a laje rente ao chão e as formações: o pináculo, o arco e a saliência da parede. MA4c: a rocha grande: o rochedo (bloco exposto, com apoio) e o afloramento (a própria parede que sobressai, quase todo enterrado). MA4b: a soleira de onde a cachoeira cai e o ombro que a emoldura. */
+export const PREFIXO_PEDRA = { matacao: 'Matacoes', bloco: 'Blocos', cascalho: 'Cascalhos', passo: 'Passos', laje: 'Lajes', saliencia: 'Saliencias', pinaculo: 'Pinaculos', arco: 'Arcos', rochedo: 'Rochedos', afloramento: 'Afloramentos', soleira: 'Soleiras', ombro: 'Ombros' } as const;
 export type FormaPedra = keyof typeof PREFIXO_PEDRA;
 /** Versões de cada forma; das grandes há uma (`POR_ROCHA`) ou mais por rocha: as pares, granito; as ímpares, em camadas. */
 export const VARIANTES_PEDRA = 3;
-export const POR_ROCHA: ReadonlyMap<FormaPedra, number> = new Map<FormaPedra, number>([['laje', 1], ['saliencia', 1], ['pinaculo', 1], ['arco', 1], ['rochedo', 2], ['afloramento', 2]]);
+export const POR_ROCHA: ReadonlyMap<FormaPedra, number> = new Map<FormaPedra, number>([['laje', 1], ['saliencia', 1], ['pinaculo', 1], ['arco', 1], ['rochedo', 2], ['afloramento', 2], ['soleira', 1], ['ombro', 1]]);
 /** Altura (u) do pináculo na escala 1. */
 export const TOPO_PINACULO = 5;
 /** O arco na escala 1: a distância (u) do centro a cada pé, o raio do pé e a altura do meio da curva. */
@@ -33,6 +33,11 @@ export const SALIENCIA = { largo: 2.5, sai: 1.6, entra: 2, grosso: 1.25 } as con
 export const AFLORAMENTO = { tangente: 1.75, largo: 1.05, alto: 0.95, entra: 0.75 } as const;
 /** A laje na escala 1: meia largura e o quanto o topo passa do chão (u). */
 export const LAJE = { largo: 0.85, topo: 0.07 } as const;
+/** MA4b. A soleira da cachoeira na escala 1: meia largura (u); o topo dela é y 0, e +Z é rio abaixo. */
+export const SOLEIRA = { largo: 0.85 } as const;
+/** Altura (u) do topo na escala 1: do matacão e do ombro da cachoeira. */
+export const TOPO_MATACAO = 1.08;
+export const TOPO_OMBRO = 1.5;
 
 const COR_TOPO = '#b9b5aa';
 const COR_LADO = '#8f8b84';
@@ -96,6 +101,8 @@ function porPedra(out: MalhaPedra, forma: FormaPedra, faces: number, centro: V3,
 /** O tom de cada camada da rocha em camadas e o do granito: multiplica a cor do paredão (1, a mesma). */
 const GRANITO = 1;
 const CAMADAS = [1, 0.86, 1.1, 0.93] as const;
+/** O tom da soleira, sempre molhada. */
+const MOLHADA = 0.72;
 /** O cinza linear que vale tom 1 na cor do vértice (sobra folga para clarear). */
 export const TOM_MEDIO = 0.5;
 /** A aresta gasta: a largura (u) dela em cada rocha e quanto clareia, virada para cima, ou escurece, para baixo. */
@@ -161,7 +168,7 @@ function pilar(lados: number, afina: number, topo: number, r: () => number): Pla
 function formacao(out: MalhaPedra, forma: FormaPedra, variante: number, r: () => number): void {
   const camadas = variante % 2 === 1;
   out.n = [];
-  const gasto = GASTO[camadas ? 1 : 0], some = forma === 'rochedo' ? NO_ROCHEDO : forma === 'afloramento' ? NA_PAREDE : forma === 'laje' ? NA_LAJE : forma === 'saliencia' ? NA_SALIENCIA : NADA_ESCONDIDO;
+  const gasto = GASTO[camadas ? 1 : 0], some = forma === 'rochedo' || forma === 'ombro' ? NO_ROCHEDO : forma === 'afloramento' ? NA_PAREDE : forma === 'laje' ? NA_LAJE : forma === 'saliencia' ? NA_SALIENCIA : NADA_ESCONDIDO;
   const peca = (planos: readonly Plano[], c: V3, e: V3, giro: number, tom: number): void => {
     const co = Math.cos(giro), s = Math.sin(giro);
     porPeca(out, planos, (p) => [c[0] + p[0] * e[0] * co - p[2] * e[2] * s, c[1] + p[1] * e[1], c[2] + p[0] * e[0] * s + p[2] * e[2] * co], tom, gasto, some);
@@ -178,6 +185,15 @@ function formacao(out: MalhaPedra, forma: FormaPedra, variante: number, r: () =>
     return q;
   };
   const placa = (c: V3, e: V3, giro: number, k: number): void => peca(pilar(7, 0.12 * (r() - 0.5), 0, r), c, e, giro, CAMADAS[k % CAMADAS.length]);
+  /** Um bloco de granito a prumo, de lados tortos e topo inclinado, do chão a `alto`. */
+  const corpo = (x: number, z: number, lx: number, lz: number, alto: number, giro: number): void => {
+    const q: Plano[] = [{ n: [0, -1, 0], d: 1 }, { n: unit([treme(0.7), 1, treme(0.7)]), d: 0.8 }];
+    for (let i = 0; i < 5; i++) {
+      const a = ((i + 0.45 * treme(1)) / 5) * Math.PI * 2;
+      q.push({ n: unit([Math.cos(a), 0.05 + 0.2 * r(), Math.sin(a)]), d: 0.84 + 0.16 * r() }, ...(i % 2 ? [] : [{ n: unit([Math.cos(a + 0.5), 0.55 + 0.5 * r(), Math.sin(a + 0.5)]), d: 0.92 + 0.16 * r() }]));
+    }
+    peca(q, [x, alto / 2 - 0.3, z], [lx, alto / 2 + 0.3, lz], giro, GRANITO + treme(0.2));
+  };
   if (forma === 'laje') {
     for (let i = 0; i < (camadas ? 2 : 1); i++) {
       const l = LAJE.largo * (1 - 0.3 * i);
@@ -196,14 +212,7 @@ function formacao(out: MalhaPedra, forma: FormaPedra, variante: number, r: () =>
       peca(caixa(0.4, 3), [-0.62 * Math.cos(rumo), -0.02, -0.62 * Math.sin(rumo)], [0.3, 0.26, 0.24], r() * 3, CAMADAS[2]);
     } else {
       // O bloco de granito partido por fendas a prumo: um corpo alto de topo inclinado, a metade que desceu e a lasca encostada.
-      const corpo = (x: number, z: number, lx: number, lz: number, alto: number, giro: number): void => {
-        const q: Plano[] = [{ n: [0, -1, 0], d: 1 }, { n: unit([treme(0.7), 1, treme(0.7)]), d: 0.8 }];
-        for (let i = 0; i < 5; i++) {
-          const a = ((i + 0.45 * treme(1)) / 5) * Math.PI * 2;
-          q.push({ n: unit([Math.cos(a), 0.05 + 0.2 * r(), Math.sin(a)]), d: 0.84 + 0.16 * r() }, ...(i % 2 ? [] : [{ n: unit([Math.cos(a + 0.5), 0.55 + 0.5 * r(), Math.sin(a + 0.5)]), d: 0.92 + 0.16 * r() }]));
-        }
-        peca(q, [x, alto / 2 - 0.3, z], [lx, alto / 2 + 0.3, lz], giro, GRANITO + treme(0.2));
-      };
+
       const vira = r() * 3;
       corpo(-0.2, -0.1, 0.66, 0.74, 1.1, vira);
       corpo(0.44, -0.12, 0.42, 0.6, 0.72, vira + 0.4);
@@ -251,6 +260,36 @@ function formacao(out: MalhaPedra, forma: FormaPedra, variante: number, r: () =>
       for (const [q, alto, l] of [[0, TOPO_PINACULO, 0.62], [0.42, 0.62 * TOPO_PINACULO, 0.42], [-0.4, 0.38 * TOPO_PINACULO, 0.45]] as const) {
         peca(pilar(8, 0.1, 4, r), [q, alto / 2 - 0.1, q * 0.6 * (r() - 0.2)], [l, alto / 2 / 0.95, l], r() * 3, GRANITO);
       }
+    }
+  } else if (forma === 'soleira') {
+    // Placas em degrau: cada uma mais baixa sai mais, rio abaixo. A quina da frente é quebrada e o topo, molhado, é escuro.
+    const n = camadas ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const alto = 1.1 / n, fim = 0.1 + (0.5 * i) / n + 0.3 * r(), tras = -0.85 + 0.12 * i;
+      const planos: Plano[] = [{ n: [0, 1, 0], d: 1 }, { n: [0, -1, 0], d: 1 }, { n: unit([1, 0, 0.3 * (r() - 0.5)]), d: 0.95 }, { n: unit([-1, 0, 0.3 * (r() - 0.5)]), d: 0.95 },
+        { n: [0, 0, -1], d: 1 }, { n: unit([0.7 * (r() - 0.5), 0.15, 1]), d: 0.95 }, { n: unit([0.9, 0.1, 0.7 + 0.5 * r()]), d: 0.98 }, { n: unit([-0.9, 0.1, 0.7 + 0.5 * r()]), d: 0.98 }];
+      peca(planos, [0.18 * (r() - 0.5), -alto * (i + 0.5), (fim + tras) / 2], [SOLEIRA.largo * (0.92 + 0.12 * r()), alto * 0.56, (fim - tras) / 2], 0.16 * (r() - 0.5),
+        MOLHADA * (camadas ? CAMADAS[(i + 1) % 4] : GRANITO));
+    }
+  } else if (forma === 'ombro') {
+    // Um contraforte em degraus: o corpo alto atrás e a rocha que desce, rio abaixo.
+    if (camadas) {
+      // Três colunas de bancos deitados, quebradas em caixa e de altura desigual: um pedaço de penhasco, não uma pilha.
+      for (const [x, z, bancos, l] of [[-0.42, -0.34, [0.75, 0.5, 0.45], 0.62], [0.42, -0.12, [0.95, 0.45], 0.55], [-0.08, 0.5, [0.6, 0.4], 0.6]] as const) {
+        let y = -0.4;
+        for (let i = 0; i < bancos.length; i++) {
+          const j = (q: number): number => q * (r() - 0.5), e = l * (1 - 0.1 * i) * (0.92 + 0.16 * r());
+          const planos: Plano[] = [{ n: unit([j(0.16), 1, j(0.16)]), d: 0.95 }, { n: [0, -1, 0], d: 1 }, { n: unit([1, 0.06, j(0.5)]), d: 0.95 }, { n: unit([-1, 0.06, j(0.5)]), d: 0.95 },
+            { n: unit([j(0.5), 0.06, 1]), d: 0.95 }, { n: unit([j(0.5), 0.06, -1]), d: 0.95 }, { n: unit([1, 0.2, 0.7 + j(0.6)]), d: 1.05 }, { n: unit([-1, 0.2, 0.8 + j(0.6)]), d: 1.1 }];
+          peca(planos, [x + j(0.2), y + bancos[i] / 2, z + j(0.2)], [e, bancos[i] * 0.53, e * (0.85 + 0.25 * r())], j(0.5), CAMADAS[(i + bancos.length) % 4]);
+          y += bancos[i];
+        }
+      }
+    } else {
+      const vira = 0.4 * r();
+      corpo(-0.16, -0.34, 0.68, 0.62, 1.55, vira);
+      corpo(0.4, 0.06, 0.5, 0.56, 1.05, vira + 0.2);
+      corpo(-0.3, 0.46, 0.56, 0.46, 0.62, vira - 0.2);
     }
   } else if (forma === 'arco') {
     const { pe, raio, alto } = ARCO;

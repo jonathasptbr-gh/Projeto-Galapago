@@ -1286,7 +1286,7 @@ export function planejarFlora(
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       if (p.barra && !p.pes && celulasDeArvore.has(`${cx},${cz}`)) continue;
       if (dentroDePoi(vegetacao.pois, p.x, p.z) || (crs.length && fundoDeCratera(crs, p.x, p.z))) continue;
-      const daAgua = p.zona === 'margem' || p.zona === 'agua';
+      const daAgua = p.zona === 'margem' || p.zona === 'agua' || p.zona === 'queda';
       if (!daAgua && aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
       const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]);
       if (!lista.length) continue;
