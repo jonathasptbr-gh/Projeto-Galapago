@@ -18,7 +18,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 5. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`. Cenas em ⚙ › [REVISÃO](guias/medicao.md#revisão).
 6. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
 7. **Relevo novo:** RELEVO NOVO aprovado pelo operador (2026-12-23), ainda desligado ([guia](guias/mundo.md#relevo-novo)). Fixar muda o mapa, perde as crateras salvas (sobe `VERSAO_GERADOR`) e corrige o B84; a vida continua. **Margens:** MARGEM SEGUE O CHÃO e MARGEM FIRME (B60) a julgar em ⚙ › REVISÃO ([guia](guias/agua.md#perfil-da-margem)).
-8. **VITÓRIA-RÉGIA REAGE:** o operador recusou o movimento (2026-12-23); fica desligada até a RT6 o refazer ([guia](guias/agua.md#retoques-da-água)).
+8. **VITÓRIA-RÉGIA REAGE:** o operador recusou o movimento (2026-12-23); fica desligada até o movimento ser refeito ([guia](guias/agua.md#retoques-da-água)).
 
 ## Bugs
 

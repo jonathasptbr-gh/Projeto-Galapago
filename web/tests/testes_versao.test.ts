@@ -98,6 +98,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // O main passa no ensaio um leitor que não devolve nada.
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toMatch(/if \(ENSAIO\) \{\s*aplicarTestesIniciais\('', \(\) => null\);\s*definirFatorChaoMata\(CONFIG_MAPA\.sub_bosque\);/);
+    expect(padrao.boiaReage).toBe(false); // R33: o movimento foi recusado e vai ser refeito
   });
 
   it('os aposentados: a escolha guardada some, não muda nada, e o save e as escolhas vivas ficam', () => {
