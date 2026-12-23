@@ -22,7 +22,7 @@ export interface LugarDoRelevo {
 
 /** Anéis de células que a procura olha antes de desistir, e a distância (u) de um lugar já visto. */
 const ANEIS = 14;
-const OUTRO = 12;
+export const OUTRO = 12;
 /** A menor altura (u) que vale mostrar de cada forma. */
 export const ALTO_MIN: Record<FormaDoRelevo, number> = { colina: 3, barranco: 1.5, ravina: 1.5 };
 /** O chão (graus) em que ela fica de pé à vontade e o da parede do barranco. */

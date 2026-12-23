@@ -14,7 +14,7 @@ import { aguaFixaEm, baseJogo, giganteDoRelevo, rampasDoRelevo } from './relevo'
 
 /** Inclinação (graus) da parede, e a maior do chão em que ela fica de pé à vontade. */
 const PAREDE = 45;
-const MANSO = 30;
+export const MANSO = 30;
 /** Vão (u) de chão andável que ainda é a mesma parede. */
 const VAO = 1.5;
 /** Quanto (u) o pé fica da parede e a borda, da quina; folga (u) até a pedra que barra; passo e alcance da procura. */

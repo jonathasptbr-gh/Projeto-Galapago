@@ -2901,7 +2901,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
-// B60 (TELEPORTE › LUGARES): onde a água fica no ar com a MARGEM FIRME desligada; cada toque, outro lugar.
+// B60 (TELEPORTE › LUGARES): onde a água fica mais alta no ar com a MARGEM FIRME desligada; cada toque, outro lugar.
 {
   const nome = 'LEVAR À ÁGUA ACIMA DA TERRA', vistos: { x: number; z: number }[] = [];
   document.getElementById('testeLaminaBeira')?.addEventListener('click', (ev) => {

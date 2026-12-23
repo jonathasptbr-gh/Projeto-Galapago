@@ -5,6 +5,8 @@
  */
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { baciasDescritasNaArea } from './hidrografia';
+import { MANSO } from './lugares_montanha';
+import { OUTRO } from './lugares_relevo';
 import { aguaFixaEm, baseJogo } from './relevo';
 import { MARGEM_FIRME } from './relevo_opcao';
 
@@ -53,17 +55,15 @@ export function* beirasDosRios(x0: number, z0: number, x1: number, z1: number, s
   }
 }
 
-/** A menor lâmina (u) que vale mostrar, até onde (u) se procura, e a distância (u) de um lugar já visto. */
+/** A menor lâmina (u) que vale mostrar, e até onde (u) se procura. */
 export const LAMINA_MIN = 0.15;
-const RAIOS: readonly number[] = [160, 420, 800];
-const OUTRO = 12;
-/** A que distância (u) da água ela para, e o chão (graus) em que fica de pé à vontade. */
+const RAIOS: readonly number[] = [420, 800];
+/** A que distância (u) da água ela para. */
 const RECUO = 2.5;
-const MANSO = 30;
 
 /**
- * O lugar mais perto de `de` em que a água fica no ar com a MARGEM FIRME
- * desligada, esteja ela como estiver: o mesmo lugar antes e depois. Ela fica em
+ * O lugar em volta de `de` em que a água fica mais alta no ar com a MARGEM
+ * FIRME desligada, esteja ela como estiver: o mesmo lugar antes e depois. Ela fica em
  * terra, de frente para a água; `null` se não há nenhum.
  */
 export function lugarDaLamina(
@@ -73,14 +73,13 @@ export function lugarDaLamina(
   MARGEM_FIRME.ligada = false;
   try {
     for (const raio of RAIOS) {
-      let melhor: ReturnType<typeof lugarDaLamina> = null, perto = raio;
+      let melhor: ReturnType<typeof lugarDaLamina> = null;
       for (const p of beirasDosRios(de.x - raio, de.z - raio, de.x + raio, de.z + raio, semente, 5)) {
-        if (p.alto < LAMINA_MIN) continue;
-        const x = p.x + p.fora[0] * RECUO, z = p.z + p.fora[1] * RECUO, d = Math.hypot(x - de.x, z - de.z);
-        if (d >= perto || vistos.some((v) => Math.hypot(v.x - x, v.z - z) < OUTRO)) continue;
+        if (p.alto <= (melhor?.alto ?? LAMINA_MIN)) continue;
+        const x = p.x + p.fora[0] * RECUO, z = p.z + p.fora[1] * RECUO;
+        if (vistos.some((v) => Math.hypot(v.x - x, v.z - z) < OUTRO)) continue;
         if (aguaFixaEm(x, z, semente) || inclinacaoJogoEm(x, z, semente) > MANSO) continue;
         melhor = { x, z, olhar: [-p.fora[0], -p.fora[1]], alto: p.alto };
-        perto = d;
       }
       if (melhor) return melhor;
     }
