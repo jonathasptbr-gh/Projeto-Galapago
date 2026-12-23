@@ -40,11 +40,11 @@
     "sapos": { "volume": 0.15, "perto_agua_m": 20, "coaxos_por_s": 0.7 },
     "fogo": { "arquivo": "fogo", "volume": 0.8, "raio": 30, "cheio_com": 8 }
   },
-  "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'agua' é a água mansa: volume e corte (Hz) do lago, do rio lento (v_lento, u/s: a menor correnteza do mapa) e do ligeiro (v_ligeiro: onde a água branca começa). 'corredeira' é a água branca: 'volume' no trecho mais íngreme, 'expoente' segura o começo; a procura olha 'pontos' lugares até 'raio' m, 'por_quadro' de cada vez. 'bichos': a soma dos bichos à mostra em volta (cada um pelo ganho da distância) em que o coro está a 63 %; 'segundo' é a cópia do canto que cobre as pausas da gravação. As rampas em segundos.",
+  "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'vento': 'piso' é a fração do volume na calmaria; o corte (Hz) abre da calmaria à ventania. 'agua': só soa a queda rápida com corrente; 'volume' é o teto, 'v' (u/s) onde a corrente passa a contar, e o corte (Hz) abre do trecho fraco ao cheio. 'escuta': o raio (u) olhado em volta, as células por quadro e quantas delas são lidas do mapa. 'bichos': a soma dos bichos à mostra em volta (cada um pelo ganho da distância) em que o coro está a 63 %; 'segundo' é a cópia do canto que cobre as pausas da gravação. As rampas em segundos.",
   "area": {
     "vento": { "volume": 0.8, "piso": 0.25, "corte_calmo_hz": 500, "corte_forte_hz": 6000 },
-    "agua": { "volume": 0.25, "v": [0.8, 1.1], "corte_fraco_hz": 1800, "corte_cheio_hz": 6000 },
-    "escuta": { "raio": 24, "por_quadro": 90, "leituras": 8 },
+    "agua": { "volume": 0.17, "v": [0.8, 1.1], "corte_fraco_hz": 1800, "corte_cheio_hz": 6000 },
+    "escuta": { "raio": 24, "por_quadro": 90, "leituras": 12 },
     "bichos": {
       "distancia": { "ref": 6, "max": 36, "queda": 0.6 },
       "passaros_soma": 5, "insetos_soma": 5, "sapos_soma": 0.8, "cigarra_dia": 0.35,

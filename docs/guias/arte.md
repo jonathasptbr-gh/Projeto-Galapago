@@ -117,7 +117,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto. O vento fraco sai grave (`corte_calmo_hz`): aberto, ele tem o timbre da água.
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça e pântano calam.
-  - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica no nível dos passos e das mordidas.
+  - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica abaixo dos passos e das mordidas.
   - **Bichos:** canto, grilos e coaxo vêm dos pássaros, insetos, cigarras e sapos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d) em volta; escondido ou fugindo, cala. O canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Rato e peixe não têm som. O coaxo é sintetizado.
   - **SOM AMBIENTE** nos [testes da versão](medicao.md#testes-da-versão) volta ao ambiente de antes, para comparar.
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.

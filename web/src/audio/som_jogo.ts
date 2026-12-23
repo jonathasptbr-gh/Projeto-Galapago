@@ -15,7 +15,7 @@ import {
   SEQUENCIA_TESTE,
   type AguaOuvida, type ChaoSom, type Distancia, type ItemTeste, type PontoPerto, type PrefsSom, type TipoPasso,
 } from '../sim/som';
-import { AmbienteDaArea, SALTO_M, SOM_AMBIENTE, type AguaQueSoa, type BichoQueSoa } from '../sim/som_ambiente';
+import { AmbienteDaArea, SALTO_M, SOM_AMBIENTE, type AguaEm, type BichoQueSoa } from '../sim/som_ambiente';
 import { MotorSom, type Ponto3 } from './motor_som';
 
 export const DEFS_SOM = defsJson;
@@ -61,7 +61,7 @@ export interface EntradaSom {
   aguaEm: (x: number, z: number) => number;
   correnteEm: (x: number, z: number) => number;
   /** R30: a água num ponto (velocidade e água branca), ou `null` no seco. */
-  aguaSom: (x: number, z: number) => AguaQueSoa | null;
+  aguaSom: AguaEm;
   /** R30: os bichos em volta. */
   bichos: () => Iterable<BichoQueSoa>;
   fogoPerto: (x: number, z: number, raio: number) => (PontoPerto & { n: number }) | null;

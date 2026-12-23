@@ -4,7 +4,7 @@
  *
  * - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio
  *   de qualquer largura. O resto cala: rio e riacho calmos, lago, lagoa, poça e
- *   pântano. O volume cheio fica no nível dos passos e das mordidas.
+ *   pântano. O volume cheio fica abaixo dos passos.
  * - **Bichos:** o canto e os grilos crescem com quantos pássaros, insetos e
  *   cigarras há em volta, à mostra; o coaxo sai de um sapo que existe.
  *   Escondido, fugindo ou abrigado do clima, o bicho cala.
@@ -30,6 +30,9 @@ export function aguaQueSoa(f: Readonly<AguaFixa> | null): AguaQueSoa | null {
   if (!(corre > 0)) return null;
   return { v: velocidadeCorrenteza(f.declive, f.tipo) * corre, branca: corredeira(f.declive, f.tipo) * corre, queda: (f.queda ?? 0) * corre };
 }
+
+/** A água num ponto: o rio, `null` na água parada e `undefined` sem água (ou sem mapa ainda). */
+export type AguaEm = (x: number, z: number) => AguaQueSoa | null | undefined;
 
 export interface BichoQueSoa { esp: string; x: number; z: number; estado: string; alfa: number }
 
@@ -106,7 +109,8 @@ export class EscutaDoRio {
     this.celulas = v.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2 || a[1] - b[1] || a[0] - b[0]);
   }
 
-  passo(x: number, z: number, em: (x: number, z: number) => AguaQueSoa | null): void {
+  /** `em` devolve `undefined` onde não há água ou o mapa ainda não chegou: não se guarda, para o teleporte não ficar mudo. */
+  passo(x: number, z: number, em: AguaEm): void {
     const { raio, por_quadro, leituras } = this.d.escuta;
     if (this.k === 0) {
       this.x = x;
@@ -121,7 +125,8 @@ export class EscutaDoRio {
       let c = this.guardadas.get(chave);
       if ((!c || this.voltas - c.em > VOLTAS_ATE_RELER) && novas < leituras) {
         const a = em(i + 0.5, j + 0.5);
-        if (a) novas++;
+        if (a === undefined) continue;
+        novas++;
         this.guardadas.set(chave, c = { forca: a ? forcaDoSom(a, this.d.agua) : 0, em: this.voltas });
       }
       if (!c?.forca) continue;
@@ -147,14 +152,15 @@ export const CORREDEIRA_LUGAR = 0.85;
 
 /** O ponto de corredeira cheia mais perto de (x, z) na janela `j`, numa grade de 1 m, que `serve`; `null` sem nenhum. */
 export function corredeiraMaisPerto(
-  j: Readonly<{ x: number; z: number; largura: number; altura: number }>, x: number, z: number, em: (x: number, z: number) => AguaQueSoa | null,
+  j: Readonly<{ x: number; z: number; largura: number; altura: number }>, x: number, z: number, em: AguaEm,
   serve: (p: { x: number; z: number }) => boolean = () => true,
 ): PontoPerto | null {
   let melhor: PontoPerto | null = null;
   for (let pz = j.z + 4.5; pz < j.z + j.altura - 4; pz++) for (let px = j.x + 4.5; px < j.x + j.largura - 4; px++) {
     const d = Math.hypot(px - x, pz - z);
     if (melhor && d >= melhor.d) continue;
-    if (Math.max(em(px, pz)?.branca ?? 0, em(px, pz)?.queda ?? 0) >= CORREDEIRA_LUGAR && serve({ x: px, z: pz })) melhor = { x: px, z: pz, d };
+    const a = em(px, pz);
+    if (a && Math.max(a.branca, a.queda) >= CORREDEIRA_LUGAR && serve({ x: px, z: pz })) melhor = { x: px, z: pz, d };
   }
   return melhor;
 }
@@ -200,7 +206,7 @@ export interface EntradaArea extends Omit<EntradaAmbiente, 'distAgua'> {
   dt: number;
   x: number;
   z: number;
-  aguaSom: (x: number, z: number) => AguaQueSoa | null;
+  aguaSom: AguaEm;
   bichos: () => Iterable<BichoQueSoa>;
   sorteio: () => number;
 }
