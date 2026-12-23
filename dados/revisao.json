@@ -1,0 +1,28 @@
+{
+  "_leia": "LC4 — REVISÃO (⚙ › MEDIÇÃO E TESTES). Cada pacote é o que espera o sim do operador: nome, `opcoes` (o `param` de TESTES_LIGA_DESLIGA, desligadas no ANTES e ligadas no DEPOIS), `fixas` (as ligadas dos dois lados, se ele precisa de outra) e até 6 cenas. O lugar da cena é um só: `estacao` (id do mapa_testes.json), `lugar` (id do botão de TELEPORTE › LUGARES) ou `montanha` (parada de lugares_montanha.ts). `clima` é um id de `forcar` do clima.json; `mes`, `dia` e `hora` trocam os dele (dia 14 = lua cheia, 0 = nova). `zoom` em metros de altura da vista; `poca`, `cratera` e `cheia` preparam a água. Julgado o pacote, ele sai daqui no mesmo commit que fixa ou tira a opção. No máximo 3 pacotes.",
+  "semente": 20261130,
+  "pacotes": [
+    {
+      "nome": "RETOQUES DA ÁGUA",
+      "opcoes": ["aguaAcertos", "boiaReage", "pocaNaGrama"],
+      "cenas": [
+        { "nome": "CRATERA NO PÂNTANO", "olhe": "a água da cratera fica turva como a do pântano", "lugar": "testePantano", "clima": "limpo", "cratera": true },
+        { "nome": "VITÓRIAS-RÉGIAS", "olhe": "ande entre as folhas: elas se afastam e balançam", "lugar": "testeVitoriaRegia", "clima": "limpo", "zoom": 11 },
+        { "nome": "POÇA NO GRAMADO", "olhe": "a grama encurta dentro da poça, e a água aparece", "lugar": "testePocaGramado", "clima": "chuva", "zoom": 11, "poca": true },
+        { "nome": "RIACHO CHEIO NO LAGO", "olhe": "na cheia, a corrente do riacho entra no lago", "lugar": "testeRiachoLago", "clima": "chuva", "cheia": true }
+      ]
+    },
+    {
+      "nome": "MONTANHA",
+      "opcoes": ["montanha"],
+      "cenas": [
+        { "nome": "PÉ DO PAREDÃO", "olhe": "a parede de rocha e o tamanho dela", "montanha": "pe", "clima": "limpo" },
+        { "nome": "SUBIDA", "olhe": "a rampa que leva ao cume", "montanha": "subida", "clima": "limpo" },
+        { "nome": "CUME", "olhe": "o alto: chão, plantas e vista", "montanha": "cume", "clima": "limpo" },
+        { "nome": "CACHOEIRA", "olhe": "a queda e a rocha em volta", "montanha": "cachoeira", "clima": "limpo" },
+        { "nome": "LAGO DO ALTO", "olhe": "a margem de pedra e de seixo", "montanha": "lago", "clima": "limpo" },
+        { "nome": "TRAVESSIA DE PEDRAS", "olhe": "ela cruza o rio pulando de pedra em pedra", "montanha": "travessia", "clima": "limpo" }
+      ]
+    }
+  ]
+}

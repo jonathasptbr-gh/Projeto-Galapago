@@ -69,10 +69,15 @@ export function urlDoEnsaio(href: string): string {
   return url.toString();
 }
 
+/** Guarda na aba o endereço de agora, a que `voltarDoEnsaio` volta. */
+export function guardarVolta(curto = false): void {
+  aba()?.setItem(CHAVE_PLANO, JSON.stringify({ volta: location.href, curto } satisfies Plano));
+}
+
 /** Botão: grava o save (`gravarSave`), guarda o plano e vai ao ensaio. */
 export function irAoEnsaio(gravarSave: () => void, curto = false): void {
   gravarSave();
-  aba()?.setItem(CHAVE_PLANO, JSON.stringify({ volta: location.href, curto } satisfies Plano));
+  guardarVolta(curto);
   aba()?.removeItem(CHAVE_RESULTADO);
   location.assign(urlDoEnsaio(location.href));
 }

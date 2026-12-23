@@ -37,3 +37,10 @@ export function neveDaCopaNaVolta(segundos: number, calendario: CalendarioConfig
   for (const h of horasAte(segundos, calendario, clima)) n = passoNeveCopa(n, h.dt, h.clima, folhagem);
   return n;
 }
+
+/** Põe em `superficie` o chão depois de `horas` do clima `c` sem mudar, e devolve a neve nas copas. */
+export function superficieDepoisDe(superficie: Superficie, c: HoraPassada['clima'], estacao: number, horas: number, folhagem: FolhagemCfg): number {
+  const passos: HoraPassada[] = Array.from({ length: horas }, () => ({ dt: HORA, clima: c, estacao }));
+  superficie.reconstituir(passos);
+  return passos.reduce((n, h) => passoNeveCopa(n, h.dt, h.clima, folhagem), 0);
+}

@@ -71,6 +71,23 @@ Dados: `mapa_testes.json`
 
 Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Estação nova ou mudada passa por `b54_lugares.test.ts`, que confere o lugar com o nome (do campo florido, só que é seco e sem árvore; as flores, não).
 
+## Revisão
+
+Arquivos: `sim/revisao.ts`, `revisao_view.ts`
+
+Dados: `revisao.json`
+
+**REVISÃO** (⚙ › MEDIÇÃO E TESTES) passa pelas cenas à espera do sim do operador, uma por toque, e troca ANTES e DEPOIS no mesmo ponto e na mesma câmera. Ele responde pelos números na tela: "A1 e A3 sim, B2 não".
+
+- **Mundo de ensaio:** abre com `?ensaio=1&revisao=1`, no caminho do [mapa de testes](#mapa-de-testes): o save não é lido nem gravado, a semente é a do JSON, e ✕ volta ao jogo do jogador. As outras opções ficam no padrão do código.
+- **Pacote** ([`revisao.json`](../../dados/revisao.json)): nome, as opções que ele julga e as cenas. A cena é um lugar (estação do mapa de testes, botão de LUGARES ou parada da MONTANHA), um clima e o que olhar; pode pedir hora, zoom, poça, cratera e cheia. Lote novo só acrescenta dados.
+- **Opção que depende de outra:** o pacote cita a outra em `fixas`, ligada dos dois lados.
+- **Teto:** 3 pacotes à espera, 6 cenas em cada. O teste `lc4_revisao` ([`apoio/revisao.ts`](../../web/tests/apoio/revisao.ts)) reprova o quarto e o que cita opção, lugar ou clima que não existe. Julgado, o pacote sai no commit que fixa ou tira a opção.
+- **Troca:** a cena abre no DEPOIS. A opção que recarrega volta ao ponto, com a janela já em volta dele; as outras trocam ao vivo. O jogador pode andar e girar: a troca fica onde ele a deixou, e a cratera da cena não se repete.
+- **Momento:** o relógio para e o chão já traz um dia do clima da cena (neve, molhado ou seco). A poça que a cena pede enche na hora se faltar; na volta, ela pode estar mais funda. A busca de um lugar parte do começo do mundo, então o ponto é sempre o mesmo.
+
+**Conferir:** `web/e2e/revisao.spec.mjs` passa por todas as cenas.
+
 ## Testes da versão
 
 Arquivos: `testes_versao.ts`
