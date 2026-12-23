@@ -313,7 +313,7 @@ export function prepararJanela(
       cz,
       margem,
       teto: mt?.teto ?? null,
-      viva: vivaDoCampo(relevo, margem),
+      viva: vivaDoCampo(relevo, margem, mt?.conta),
       lamina: laminaDoCampo(relevo, pesoSoltoDoChunk(edicoes, cx, cz)),
       pesos: relevo.pesos,
     };
