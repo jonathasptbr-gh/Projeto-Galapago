@@ -98,6 +98,65 @@ describe('MA3b: o deslizamento', () => {
     expect(mansa.deslizes).toBe(0);
   });
 
+  it.each([[1, 0], [0, 1], [-0.6, 0.8]])('em qualquer rumo (%f, %f) as do deslizamento param abaixo de onde estavam, e são um punhado', (rx, rz) => {
+    const s = new PedrasSoltas(), chao: ChaoDasPedras = { altura: (x, z) => 0.7 * (x * rx + z * rz), solta: () => 1 };
+    let u = 0, antes = 0;
+    const passo = (): void => { antes = s.vivas; u += 1.5 * DT; s.passo(DT, { x: u * rx, z: u * rz, noChao: true }, chao); };
+    while (!s.deslizes && u < 9) passo();
+    expect(s.deslizes).toBe(1);
+    expect(s.vivas - antes).toBeGreaterThanOrEqual(11);
+    const ao = (p: [number, number, number, number]): number => p[0] * rx + p[2] * rz;
+    const no = centros(s), ultimas = no.slice(-(s.vivas - antes));
+    for (let t = 0; t < 5; t += DT) s.passo(DT, { x: u * rx, z: u * rz, noChao: true }, chao);
+    const fim = centros(s).slice(-ultimas.length), media = (v: typeof fim): number => v.reduce((a, p) => a + ao(p), 0) / v.length;
+    expect(media(ultimas) - media(fim)).toBeGreaterThan(0.6);
+    expect(media(ultimas) - media(fim)).toBeLessThan(5);
+    // Rolando: o giro mudou.
+    expect(s.rolando).toBe(0);
+  });
+
+  it('a encosta sozinha puxa as pedras para baixo, e elas giram ao rolar', () => {
+    // A mesma caminhada de lado no plano e na encosta: os mesmos chutes, só a encosta muda.
+    const meioX = (t: number): number => {
+      const s = new PedrasSoltas(), chao = encosta(t);
+      for (let z = 0; z < 5; z += 0.025) s.passo(DT, { x: 0, z, noChao: true }, chao);
+      for (let q = 0; q < 4; q += DT) s.passo(DT, { x: 0, z: 5, noChao: true }, chao);
+      return centros(s).reduce((a, p) => a + p[0], 0) / s.vivas;
+    };
+    expect(meioX(0.7)).toBeLessThan(meioX(0) - 0.12);
+    const s = new PedrasSoltas(), chao = encosta(0), eixo = (): number[] => Array.from(s.matrizes.subarray(0, 3));
+    for (let z = 0; z < 0.26; z += 0.025) s.passo(DT, { x: 0, z, noChao: true }, chao);
+    const antes = eixo(), r = Math.hypot(...antes);
+    for (let q = 0; q < 2; q += DT) s.passo(DT, { x: 0, z: 0.26, noChao: true }, chao);
+    expect(antes.reduce((a, v, i) => a + v * eixo()[i], 0) / (r * r)).toBeLessThan(0.99);
+  });
+
+  it('com quadro lento a pedra não atravessa a encosta íngreme nem explode, e some encolhendo', () => {
+    const s = new PedrasSoltas(), chao = encosta(1);
+    for (let x = 0; x < 9; x += 0.15) {
+      s.passo(0.1, { x, z: 0, noChao: true }, chao);
+      for (const [px, py, , r] of centros(s)) expect(py).toBeGreaterThan(px + r * 0.5 - 0.02);
+    }
+    for (let t = 0; t < 8; t += 0.1) s.passo(0.1, { x: 9, z: 0, noChao: true }, chao);
+    expect(s.rolando).toBe(0);
+    const cheio = centros(s).reduce((a, p) => Math.max(a, p[3]), 0);
+    let meio = 0;
+    for (let t = 0; t < VIDA_SOLTA && s.vivas; t += 0.1) {
+      s.passo(0.1, { x: 9, z: 0, noChao: true }, chao);
+      const maior = centros(s).reduce((a, p) => Math.max(a, p[3]), 0);
+      if (maior > 0 && maior < 0.6 * cheio) meio++;
+    }
+    expect(meio).toBeGreaterThan(1);
+  });
+
+  it('a subida contada fora do chão de pedras não vale: o deslizamento recomeça do zero', () => {
+    const s = new PedrasSoltas();
+    // Trechos de 1,2 u de pedra (menos que o mínimo entre dois deslizamentos) separados por gramado.
+    const chao: ChaoDasPedras = { altura: (x) => x * 0.8, solta: (x) => (x % 1.6 < 1.2 ? 1 : 0) };
+    andar(s, chao, 20);
+    expect(s.deslizes).toBe(0);
+  });
+
   it('o passo atrasa pouco e por pouco tempo', () => {
     const s = new PedrasSoltas(), chao = encosta(0.8);
     const menor = andar(s, chao, 9);

@@ -316,7 +316,7 @@ const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores)
 /** MA3b: as pedras soltas que ela empurra e as do deslizamento (só com a MONTANHA). */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
-  altura: (x: number, z: number): number => (mapaJanela ? alturaDoPonto(mapaJanela, x, z) : GROUND_Y),
+  altura: (x: number, z: number): number => alturaChaoEm({ x, z }),
   solta: (x: number, z: number): number =>
     CHAO_PEDRAS.ligado && mapaJanela?.celulas[Math.floor(z) - mapaJanela.origem[1]]?.[Math.floor(x) - mapaJanela.origem[0]] === '^' ? 1 : 0,
 };
@@ -4536,7 +4536,7 @@ function loop(now: number): void {
   if (MONTANHA.ligada && world?.grama) {
     pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
     const c = paraCena(corpo.pos);
-    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && profundidadeAguaEm(c.x, c.z) <= 0 }, chaoDasPedras);
+    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && ponteEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0 }, chaoDasPedras);
   }
   atualizarPegadas(dt, dtJogo);
   desempenho.marca(F.pegadas);
