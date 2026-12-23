@@ -1487,16 +1487,17 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
   const orcamento = qualidade === 'baixa' ? 0.5 : 1;
   ventoVisivel.simulacao.atualizar({
     dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui, posicaoEstacao, ligado: true, orcamento, arNovo: AR_VENTO.novo,
-    pecaDoRolo: AR_VENTO.novo ? (x, z, s) => arVento.soltas.pecaDoRolo(posicaoEstacao, x, z, s) : undefined,
   }, amostraChaoVento);
   if (particulas) particulas.folhasDaqui = !AR_VENTO.novo;
   if (!AR_VENTO.novo) {
     arVento.veus.limpar();
     arVento.soltas.limpar();
+    arVento.anel.limpar();
     return;
   }
   const foco = rig.focus;
   arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr, orcamento);
+  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, orcamento, peca: (x, z, s) => arVento.soltas.pecaDoRolo(posicaoEstacao, x, z, s) }, amostraChaoVento, alturaDoAr);
   if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, orcamento, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
 }
 
@@ -4804,8 +4805,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     pipeline,
     // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).
     som: () => som.resumo(),
-    // R22: quantos véus, folhas e lâminas de grama no ar agora.
-    arVento: () => ({ veus: arVento.veus.vivos, folhas: arVento.soltas.quantas(FOLHA), grama: arVento.soltas.quantas(GRAMA) }),
+    // R22: quantos véus, anéis do pulo, folhas e lâminas de grama no ar agora.
+    arVento: () => ({ veus: arVento.veus.vivos, aneis: arVento.anel.vivos, pecasDoAnel: arVento.anel.pecas, folhas: arVento.soltas.quantas(FOLHA), grama: arVento.soltas.quantas(GRAMA) }),
     imagem: modoImagem,
     // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
     estilo2,

@@ -275,20 +275,23 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 
 ## Vento visível
 
-Arquivos: `sim/ar_vento.ts`, `ar_vento_view.ts` (vapor, folhas e grama); `sim/vento_visivel.ts`, `vento_visivel_view.ts` (limiar, poeira, gotículas e o rolo do sopro)
+Arquivos: `sim/ar_vento.ts`, `ar_vento_view.ts` (vapor, folhas e grama); `sim/anel_pulo.ts` (o vento do pulo); `sim/vento_visivel.ts`, `vento_visivel_view.ts` (limiar, poeira e gotículas)
 
 Dados: `vento_visivel.json`
 
 O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fica limpa (decisão do operador): no dia limpo a rajada comum não passa de `LIMIAR_RAJADA`.
 
-- **Vapor** (`VeusDoVento`): poucas fitas largas, em metros, desfiadas por um ruído no fragmento, que correm no rumo do vento, acompanham o relevo, alargam e somem. No sopro do pulo quase todas nascem na crista dele (`pontoDoVento`). Uma fração (`veus.fina`) sai como traço marcado.
+- **Vapor** (`VeusDoVento`): poucas fitas largas, em metros, desfiadas por um ruído no fragmento, que correm no rumo do vento, acompanham o relevo, alargam e somem. Uma fração (`veus.fina`) sai como traço marcado.
   - Nada de través, nem na água: linha a favor e crista de través juntas liam como espinha de peixe.
 - **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar no ponto (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com conífera ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
   - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor da grama da estação (`superficie.json`).
 - **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
 - **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
-- **Folhas do sopro** (sob copa que solta folha; no campo e sob conífera, lâminas de grama: `pecaDoRolo`): nascem paradas no chão, sobem pela frente de um rolo de ar, passam por cima andando para trás e pousam adiante (`trajetoDoRedemoinho`).
+- **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
+  - **Linhas:** nascem num anel afastado do corpo, repartidas em volta da linha do bote, e nunca se cruzam. Correm rentes ao chão; na borda sobem, enrolam para trás e se apagam antes do topo. É um gancho: não fecha.
+  - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): vão baixas para fora; só na borda o rolo as levanta e, quase no topo, as solta. Dali caem sozinhas, no próprio peso.
+  - O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as linhas velhas somem logo.
 - **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA), escondidas quando nada vive.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.arVento()` (quantos véus, folhas e grama).

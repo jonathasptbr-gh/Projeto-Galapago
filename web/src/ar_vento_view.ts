@@ -12,6 +12,11 @@
 import * as THREE from 'three';
 import { glslRuido } from './glsl_comum';
 import { MAX_SOLTAS, MAX_VEUS, PONTOS_VEU, SoltasNoVento, VeusDoVento, type CoresPorEstacao } from './sim/ar_vento';
+import { AnelDoPulo, LINHAS_ANEL, MAX_ANEIS, PECAS_ANEL } from './sim/anel_pulo';
+
+/** Os buffers levam o vapor da rajada e as linhas do pulo, as folhas do ar e as do pulo: as mesmas duas chamadas. */
+const MAX_FITAS = MAX_VEUS + MAX_ANEIS * LINHAS_ANEL;
+const MAX_PECAS = MAX_SOLTAS + MAX_ANEIS * PECAS_ANEL;
 
 const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
   new THREE.BufferAttribute(dados, n).setUsage(THREE.DynamicDrawUsage);
@@ -26,15 +31,16 @@ export class ArVentoView {
   readonly soltas: SoltasNoVento;
   readonly malhaVeus: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly pontos: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly pos = new Float32Array(MAX_VEUS * PONTOS_VEU * 3);
-  private readonly outro = new Float32Array(MAX_VEUS * PONTOS_VEU * 3);
-  private readonly fita = new Float32Array(MAX_VEUS * PONTOS_VEU * 4);
-  private readonly gPos = new Float32Array(MAX_VEUS * PONTOS_VEU * 2 * 3);
-  private readonly gOutro = new Float32Array(MAX_VEUS * PONTOS_VEU * 2 * 3);
-  private readonly gFita = new Float32Array(MAX_VEUS * PONTOS_VEU * 2 * 4);
-  private readonly sPos = new Float32Array(MAX_SOLTAS * 3);
-  private readonly sCor = new Float32Array(MAX_SOLTAS * 4);
-  private readonly sForma = new Float32Array(MAX_SOLTAS * 3);
+  readonly anel = new AnelDoPulo();
+  private readonly pos = new Float32Array(MAX_FITAS * PONTOS_VEU * 3);
+  private readonly outro = new Float32Array(MAX_FITAS * PONTOS_VEU * 3);
+  private readonly fita = new Float32Array(MAX_FITAS * PONTOS_VEU * 4);
+  private readonly gPos = new Float32Array(MAX_FITAS * PONTOS_VEU * 2 * 3);
+  private readonly gOutro = new Float32Array(MAX_FITAS * PONTOS_VEU * 2 * 3);
+  private readonly gFita = new Float32Array(MAX_FITAS * PONTOS_VEU * 2 * 4);
+  private readonly sPos = new Float32Array(MAX_PECAS * 3);
+  private readonly sCor = new Float32Array(MAX_PECAS * 4);
+  private readonly sForma = new Float32Array(MAX_PECAS * 3);
 
   constructor(scene: THREE.Scene, coresFolha: CoresPorEstacao, coresGrama: CoresPorEstacao) {
     this.soltas = new SoltasNoVento(coresFolha, coresGrama);
@@ -42,11 +48,11 @@ export class ArVentoView {
     geo.setAttribute('position', dinamico(this.gPos, 3));
     geo.setAttribute('outro', dinamico(this.gOutro, 3));
     geo.setAttribute('fita', dinamico(this.gFita, 4));
-    const lado = new Float32Array(MAX_VEUS * PONTOS_VEU * 2);
+    const lado = new Float32Array(MAX_FITAS * PONTOS_VEU * 2);
     for (let i = 0; i < lado.length; i++) lado[i] = i % 2 ? 1 : -1;
     geo.setAttribute('lado', new THREE.BufferAttribute(lado, 1));
     const indices: number[] = [];
-    for (let v = 0; v < MAX_VEUS; v++) {
+    for (let v = 0; v < MAX_FITAS; v++) {
       for (let j = 0; j < PONTOS_VEU - 1; j++) {
         const a = (v * PONTOS_VEU + j) * 2;
         indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -150,7 +156,8 @@ export class ArVentoView {
 
   /** Sobe os buffers do quadro; `largura`/`altura`/`dpr`: o alvo da cena, como no `VentoVisivelView`. */
   atualizar(origem: THREE.Vector3, largura: number, altura: number, dpr: number, luz: THREE.Color): void {
-    const nV = this.veus.preencher(origem, this.pos, this.outro, this.fita);
+    const so = this.veus.preencher(origem, this.pos, this.outro, this.fita), p0 = so * PONTOS_VEU;
+    const nV = so + this.anel.preencherLinhas(origem, this.pos.subarray(p0 * 3), this.outro.subarray(p0 * 3), this.fita.subarray(p0 * 4));
     this.malhaVeus.visible = nV > 0;
     if (nV > 0) {
       for (let p = 0; p < nV * PONTOS_VEU; p++) {
@@ -171,7 +178,8 @@ export class ArVentoView {
       (u.uMeiaTela.value as THREE.Vector2).set(Math.max(1, largura) / 2, Math.max(1, altura) / 2);
       (u.uLuz.value as THREE.Color).copy(luz);
     }
-    const nS = this.soltas.preencher(origem, this.sPos, this.sCor, this.sForma);
+    const s0 = this.soltas.preencher(origem, this.sPos, this.sCor, this.sForma);
+    const nS = s0 + this.anel.preencherPecas(origem, this.sPos.subarray(s0 * 3), this.sCor.subarray(s0 * 4), this.sForma.subarray(s0 * 3));
     this.pontos.visible = nS > 0;
     if (nS > 0) {
       const g = this.pontos.geometry;

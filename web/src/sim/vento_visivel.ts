@@ -235,7 +235,7 @@ export function ventoVisivelEm(v: VentoDoQuadro, x: number, z: number): { i: num
 }
 
 /** Um ponto a experimentar até `raio` do foco: com o sopro vivo, quase sempre na crista dele. */
-export function pontoDoVento(rng: Rng, s: ArrayLike<number>, focoX: number, focoZ: number, raio: number): { x: number; z: number } {
+function pontoDoVento(rng: Rng, s: ArrayLike<number>, focoX: number, focoZ: number, raio: number): { x: number; z: number } {
   // No sopro, parte dos candidatos cai NA CRISTA (o anel que sai da linha
   // do bote): ela é estreita e passaria quase sem candidato no disco todo.
   if (s[5] > 0 && s[4] < SOPRO_VIDA && rng.next() < FRACAO_NA_CRISTA) {
@@ -288,10 +288,8 @@ export interface QuadroVentoVisivel {
   ligado: boolean;
   /** Fração do orçamento (BAIXA usa metade); 1 por padrão. */
   orcamento?: number;
-  /** R22: os véus e as folhas do ar são de `sim/ar_vento`; aqui ficam a poeira, as gotas e o rolo do sopro. */
+  /** R22: o vapor e as folhas são de `sim/ar_vento` e `sim/anel_pulo`; aqui ficam a poeira e as gotas. */
   arNovo?: boolean;
-  /** R22: a peça que o rolo do sopro levanta neste ponto: folha ou lâmina de grama, e a cor dela; sem isto, a de antes. */
-  pecaDoRolo?: (x: number, z: number, sorteio: number) => { grama: boolean; cor: readonly number[] };
 }
 
 /** Campos de cada linha no pool. */
@@ -448,25 +446,24 @@ export class VentoVisivel {
     const c = chao(p.x, p.z);
     if (!c || !Number.isFinite(c.y)) return;
     const tipoChao = tipoDoChao(c);
-    if (tipoChao === 'nada' || (q.arNovo && tipoChao === 'planta' && !v.sopro)) return;
+    if (tipoChao === 'nada' || (q.arNovo && tipoChao === 'planta')) return;
     // A gota sai em punhados (2 a 4): microgotículas respingando.
     const n = tipoChao === 'agua' ? 2 + Math.floor(this.rng.next() * 3) : 1;
     for (let j = 0; j < n; j++) {
       const i = this.vagaParticula(teto);
       if (i < 0) return;
-      this.nascerParticula(i, tipoChao, p.x, p.z, c, v, q.posicaoEstacao, q.vento.sopro, q.pecaDoRolo);
+      this.nascerParticula(i, tipoChao, p.x, p.z, c, v, q.posicaoEstacao, q.vento.sopro);
     }
   }
 
   private nascerParticula(
     i: number, tipoChao: TipoChao, x: number, z: number, c: AmostraChao,
     v: { i: number; dx: number; dz: number; sopro: boolean }, posicaoEstacao: number, sopro: ArrayLike<number>,
-    peca?: QuadroVentoVisivel['pecaDoRolo'],
   ): void {
     const k = i * NP;
     const r = this.rng;
     if (v.sopro && tipoChao === 'planta') {
-      this.nascerFolhaDoSopro(k, x, z, c, v, posicaoEstacao, sopro, peca);
+      this.nascerFolhaDoSopro(k, x, z, c, v, posicaoEstacao, sopro);
       return;
     }
     const lado = r.range(-0.35, 0.35);
@@ -539,7 +536,7 @@ export class VentoVisivel {
    */
   private nascerFolhaDoSopro(
     k: number, x: number, z: number, c: AmostraChao,
-    v: { dx: number; dz: number }, posicaoEstacao: number, sopro: ArrayLike<number>, peca?: QuadroVentoVisivel['pecaDoRolo'],
+    v: { dx: number; dz: number }, posicaoEstacao: number, sopro: ArrayLike<number>,
   ): void {
     const r = this.rng;
     const F = FOLHA_SOPRO;
@@ -558,9 +555,7 @@ export class VentoVisivel {
     const lf = Math.hypot(fx, fz) || 1;
     const R = FOLHA_REDEMOINHO;
     const avanco = r.range(R.deriva[0], R.deriva[1]);
-    const sorte = r.next();
-    const nova = peca?.(x, z, sorte);
-    const cor = nova?.cor ?? corDaFolha(posicaoEstacao, sorte);
+    const cor = corDaFolha(posicaoEstacao, r.next());
     this.parts[k + P.x] = x;
     this.parts[k + P.y] = c.y + r.range(F.alturaNascer[0], F.alturaNascer[1]);
     this.parts[k + P.z] = z;
@@ -575,8 +570,7 @@ export class VentoVisivel {
     this.parts[k + P.b] = cor[2];
     this.parts[k + P.tam] = r.range(F.tamanho[0], F.tamanho[1]);
     this.parts[k + P.fase] = r.range(0, Math.PI * 2);
-    // Sem queda própria: aqui fica a forma dela no desenho (0: a de antes; 1: folha; 2: lâmina).
-    this.parts[k + P.g2] = nova ? (nova.grama ? 2 : 1) : 0;
+    this.parts[k + P.g2] = GRAVIDADE[TIPO_FOLHA_SOPRO];
     this.parts[k + P.alfa] = 1;
     this.parts[k + P.giro] = r.range(0, Math.PI * 2);
     this.nascidasParticulas++;
@@ -683,7 +677,7 @@ export class VentoVisivel {
 
   /**
    * As partículas para o desenho: `pos` (xyz), `cor` (rgba) e `tam` (m).
-   * `forma` (opcional, 2 por partícula): o giro (rad) e 1 (ou 2 e 3, `pecaDoRolo`) para a folha do
+   * `forma` (opcional, 2 por partícula): o giro (rad) e 1 para a folha do
    * sopro, que se desenha como um retângulo rolando; 0 para o pixel quadrado.
    * Morta: alfa 0. Devolve quantas vivas.
    */
@@ -721,7 +715,7 @@ export class VentoVisivel {
         tam[i] = this.parts[k + P.tam];
         if (forma) {
           forma[i * 2] = giro;
-          forma[i * 2 + 1] = 1 + g;
+          forma[i * 2 + 1] = 1;
         }
         continue;
       }
