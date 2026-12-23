@@ -71,7 +71,7 @@ test('TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulan
   const botao = page.locator('#testePeMontanha');
   for (let i = 0; i < 20 && !/TRAVESSIA/.test(await botao.textContent()); i++) {
     await page.evaluate(() => document.getElementById('testePeMontanha').click());
-    await expect(botao).not.toContainText('LEVANDO', { timeout: 60_000 });
+    await expect(botao).not.toContainText(/LEVANDO|PROCURANDO/, { timeout: 60_000 });
   }
   await expect(botao).toContainText('TRAVESSIA');
   // As travessias da janela chegam ao corpo com os colisores do chunk; a mais perto dela é a do teleporte.
