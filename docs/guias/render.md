@@ -37,7 +37,9 @@ Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): 
 
 Arquivos: `silhueta_lobo.ts`
 
-Só com a MONTANHA ligada: quando o relevo entra na frente do lobo (`chaoTapa`, três pontos do corpo), ele aparece por cima em cor clara e chapada, sem cortar o terreno. São as malhas dele no mesmo esqueleto, com `GreaterDepth`, trazidas 0,9 u para a câmera: sem isso o corpo se veria através de si mesmo.
+Só com a MONTANHA ligada: quando o relevo entra na frente do lobo (`chaoTapa`, três pontos do corpo), ele aparece por cima em cor clara e chapada, sem cortar o terreno.
+
+São as malhas dele no mesmo esqueleto, com `GreaterDepth`, trazidas 0,9 u para a câmera: sem isso o corpo se veria através de si mesmo.
 
 Apagada, não se desenha. Planta não a acende; rocha e tronco se abrem pelo cone de oclusão.
 

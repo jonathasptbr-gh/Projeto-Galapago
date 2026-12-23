@@ -14,7 +14,6 @@ export interface DivisaDasRochas { x: number; z: number; nx: number; nz: number;
 const ONDAS_DA_DIVISA = [[16, 31], [6, 11]] as const;
 const MEIA_DIVISA = 9;
 
-
 /** 0..1: quanto a rocha no ponto é granito; o resto é em camadas. */
 export function granitoEm(d: DivisaDasRochas, x: number, z: number): number {
   const dx = x - d.x, dz = z - d.z, a = dx * d.nx + dz * d.nz, l = dz * d.nx - dx * d.nz;
