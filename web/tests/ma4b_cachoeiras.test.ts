@@ -40,8 +40,7 @@ describe('MA4b: as cachoeiras com rocha', () => {
       for (const p of soleira) {
         // A água passa por cima: a laje não barra, e só a ponta dela sai.
         expect(p.barra).toBe(false);
-        expect(p.topo - q.rio.niveis[0]).toBeLessThan(0.2);
-        expect(p.topo - (aguaFixaEm(x, z, s)?.nivel ?? p.topo)).toBeLessThan(1.2);
+        expect(p.topo - (aguaFixaEm(x, z, s)?.nivel ?? p.topo)).toBeLessThan(0.5);
       }
       const ombros = pedras.filter((p) => p.forma === 'ombro'), blocos = pedras.filter((p) => p.forma === 'matacao');
       if (blocos.length) comBloco++;
@@ -49,7 +48,10 @@ describe('MA4b: as cachoeiras com rocha', () => {
         expect(ombros).toEqual([]);
         expect(blocos.length).toBeLessThanOrEqual(4);
       }
-      if (q.alto >= MEDIA) expect(ombros.length).toBeGreaterThanOrEqual(2);
+      if (q.alto >= MEDIA) {
+        expect(ombros.length).toBeGreaterThanOrEqual(2);
+        expect(blocos.length).toBeGreaterThanOrEqual(1);
+      }
       const barram = pedras.filter((p) => p.barra);
       for (const p of barram) {
         expect(rampaDoRelevo(p.x, p.z, s)).toBe(0);

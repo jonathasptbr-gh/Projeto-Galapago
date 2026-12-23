@@ -335,9 +335,9 @@ const SAL_BLOCO = 46021;
 const TINTA_DA_ROCHA: Readonly<Record<0 | 1, readonly [number, number, number]>> = { 0: [1.04, 1.02, 1.02], 1: [1, 0.93, 0.83] };
 /** O tom da altitude na pedra (1: o alto): mais clara e fria, como o chão (`terreno_relevo_view`). */
 const TINTA_DO_ALTO = [1.06, 1.12, 1.2] as const;
-/** A tinta da pedra da montanha; a formação já traz a cor da rocha na malha. */
-function tintaDaPedra(rocha: 0 | 1, formacao: boolean, alto: number): [number, number, number] {
-  return [0, 1, 2].map((q) => (formacao ? 1 : TINTA_DA_ROCHA[rocha][q]) * (1 + (TINTA_DO_ALTO[q] - 1) * alto)) as [number, number, number];
+/** A tinta da pedra pequena da montanha. */
+function tintaDaPedra(rocha: 0 | 1, alto: number): [number, number, number] {
+  return [0, 1, 2].map((q) => TINTA_DA_ROCHA[rocha][q] * (1 + (TINTA_DO_ALTO[q] - 1) * alto)) as [number, number, number];
 }
 function varianteNoBloco(lista: readonly string[], wx: number, wz: number, porBloco?: number): string {
   const sorte = hash2(wx, wz, SAL_SUB_VARIANTE);
@@ -1143,15 +1143,17 @@ export function planejarFlora(
       if (!daAgua && aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
       const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]);
       if (!lista.length) continue;
-      const malha = POR_ROCHA.has(p.forma) ? lista[p.rocha] : varianteNoBloco(lista, cx, cz, 1);
+      const porRocha = POR_ROCHA.has(p.forma);
+      const malha = varianteNoBloco(porRocha ? lista.filter((_, i) => i % 2 === p.rocha) : lista, cx, cz, 1);
       itens.push({
         tipo: 'rocha', malha, x: p.x, y: chaoP(p.x, p.z) - p.afunda, z: p.z, giro: p.giro,
-        escala: [p.escala, p.escala * p.alto, p.escala],
-        cor: 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
+        escala: [p.largo ?? p.escala, p.escala * p.alto, p.escala],
+        // A grande é pintada como o paredão, com a altitude dela: aqui, só o tom.
+        cor: porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
         sombra: p.forma !== 'cascalho' && p.escala > 0.15,
         ...(p.inclina ? { inclina: p.inclina } : {}),
         ...(p.barra ? {} : { solta: true }),
-        tinta: tintaDaPedra(p.rocha, POR_ROCHA.has(p.forma), tomDoAlto(p.x, p.z, mapa.semente)),
+        ...(porRocha ? {} : { tinta: tintaDaPedra(p.rocha, tomDoAlto(p.x, p.z, mapa.semente)) }),
         ...(p.pes ? { pes: p.pes } : {}),
       });
       usadas.add(malha);

@@ -3,29 +3,34 @@
  * (sem `three`, sem `Math.random`), somadas ao asset da flora só com a MONTANHA
  * ligada (`flora_detalhada.comRaizes`).
  *
- * Cada pedra é um poliedro convexo: a interseção de semiespaços sorteados. As
- * faces são planas e as quinas, vivas: é o que dá luz e sombra na câmera de
- * cima. Mesmo formato do asset (`v` em trios, `c` uma cor por vértice, frente
+ * A pedra pequena é um poliedro convexo: a interseção de semiespaços
+ * sorteados, de faces planas e quinas vivas. A grande é feita de várias peças
+ * de aresta gasta (`rocha_gasta`), com degraus e fendas entre elas, e a cor
+ * dela é só um tom: a rocha em si é a do paredão (`rocha_montanha_view`).
+ * Mesmo formato do asset (`v` em trios, `c` uma cor por vértice, frente
  * horária vista de fora, a convenção que `makeGeometry` inverte).
  */
 import { misturarHex } from './cor';
-import { smoothstep, sorteio } from './rng';
+import { clamp01, smoothstep, sorteio } from './rng';
+import { chanfrar, facesDoPoliedro, normalGasta, type Plano } from './rocha_gasta';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
-export interface MalhaPedra { v: number[]; c: string[]; tri: number }
+export interface MalhaPedra { v: number[]; c: string[]; tri: number; n?: number[] }
 
-/** Matacão: arredondado, muitas faces. Bloco: caixa quebrada, quinas vivas. Cascalho: punhado de pedras miúdas numa malha só. Passo: o matacão de topo chato, da travessia. MA4: a laje rente ao chão e as formações: o pináculo, o arco e a saliência da parede. MA4b: a soleira de onde a cachoeira cai e o ombro que a emoldura. */
-export const PREFIXO_PEDRA = { matacao: 'Matacoes', bloco: 'Blocos', cascalho: 'Cascalhos', passo: 'Passos', laje: 'Lajes', saliencia: 'Saliencias', pinaculo: 'Pinaculos', arco: 'Arcos', soleira: 'Soleiras', ombro: 'Ombros' } as const;
+/** Matacão: arredondado, muitas faces. Bloco: caixa quebrada, quinas vivas. Cascalho: punhado de pedras miúdas numa malha só. Passo: o matacão de topo chato, da travessia. MA4: a laje rente ao chão e as formações: o pináculo, o arco e a saliência da parede. MA4c: a rocha grande: o rochedo (bloco exposto, com apoio) e o afloramento (a própria parede que sobressai, quase todo enterrado). MA4b: a soleira de onde a cachoeira cai e o ombro que a emoldura. */
+export const PREFIXO_PEDRA = { matacao: 'Matacoes', bloco: 'Blocos', cascalho: 'Cascalhos', passo: 'Passos', laje: 'Lajes', saliencia: 'Saliencias', pinaculo: 'Pinaculos', arco: 'Arcos', rochedo: 'Rochedos', afloramento: 'Afloramentos', soleira: 'Soleiras', ombro: 'Ombros' } as const;
 export type FormaPedra = keyof typeof PREFIXO_PEDRA;
-/** Versões de cada forma; das da MA4 há uma por rocha: 0, granito; 1, em camadas. */
+/** Versões de cada forma; das grandes há uma (`POR_ROCHA`) ou mais por rocha: as pares, granito; as ímpares, em camadas. */
 export const VARIANTES_PEDRA = 3;
-export const POR_ROCHA: ReadonlySet<FormaPedra> = new Set<FormaPedra>(['laje', 'saliencia', 'pinaculo', 'arco', 'soleira', 'ombro']);
+export const POR_ROCHA: ReadonlyMap<FormaPedra, number> = new Map<FormaPedra, number>([['laje', 1], ['saliencia', 1], ['pinaculo', 1], ['arco', 1], ['rochedo', 2], ['afloramento', 2], ['soleira', 1], ['ombro', 1]]);
 /** Altura (u) do pináculo na escala 1. */
 export const TOPO_PINACULO = 5;
 /** O arco na escala 1: a distância (u) do centro a cada pé, o raio do pé e a altura do meio da curva. */
 export const ARCO = { pe: 2.3, raio: 1.05, alto: 4.1 } as const;
 /** A saliência na escala 1: meia largura, quanto sai da parede e quanto entra nela, e a grossura (u). */
-export const SALIENCIA = { largo: 2.5, sai: 1.9, entra: 1.6, grosso: 1.25 } as const;
+export const SALIENCIA = { largo: 2.5, sai: 1.6, entra: 2, grosso: 1.25 } as const;
+/** O afloramento na escala 1: a tangente da parede em que ele é modelado, a meia largura e o meio comprimento (u), e quanto entra. */
+export const AFLORAMENTO = { tangente: 1.75, largo: 1.05, alto: 0.95, entra: 0.75 } as const;
 /** A laje na escala 1: meia largura e o quanto o topo passa do chão (u). */
 export const LAJE = { largo: 0.85, topo: 0.07 } as const;
 /** MA4b. A soleira da cachoeira na escala 1: meia largura (u); o topo dela é y 0, e +Z é rio abaixo. */
@@ -45,30 +50,11 @@ const ALTO_PE = 1.1;
 const CORTE_PASSO = 0.5;
 export const TOPO_PASSO = 0.42 + CORTE_PASSO * 0.88 * 0.85;
 
-/** Um semiespaço: `n · p ≤ d`. */
-interface Plano { n: V3; d: number }
-
 /** O poliedro da interseção dos planos, em triângulos: cada face é um leque. */
-function poliedro(planos: readonly Plano[], tri: (a: V3, b: V3, c: V3, n: V3) => void): void {
-  for (let i = 0; i < planos.length; i++) {
-    const { n, d } = planos[i];
-    // Um quadrado grande no plano da face, cortado por todos os outros.
-    const u = unit(cruz(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = cruz(n, u);
-    const o = mul(n, d);
-    let face: V3[] = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => soma(o, soma(mul(u, a * 9), mul(w, b * 9))));
-    for (let k = 0; k < planos.length && face.length; k++) {
-      if (k === i) continue;
-      const q = planos[k], fora = face.map((p) => ponto(q.n, p) - q.d);
-      const nova: V3[] = [];
-      for (let j = 0; j < face.length; j++) {
-        const l = (j + 1) % face.length;
-        if (fora[j] <= 0) nova.push(face[j]);
-        if (fora[j] > 0 !== fora[l] > 0) nova.push(soma(face[j], mul(sub(face[l], face[j]), fora[j] / (fora[j] - fora[l]))));
-      }
-      face = nova;
-    }
-    for (let j = 1; j + 1 < face.length; j++) tri(face[0], face[j], face[j + 1], n);
-  }
+function poliedro(planos: readonly Plano[], tri: (a: V3, b: V3, c: V3, n: V3, i: number) => void): void {
+  facesDoPoliedro(planos).forEach((face, i) => {
+    for (let j = 1; j + 1 < face.length; j++) tri(face[0], face[j], face[j + 1], planos[i].n, i);
+  });
 }
 
 /** Direções espalhadas por igual na esfera (espiral áurea), com um tremor. */
@@ -112,20 +98,51 @@ function porPedra(out: MalhaPedra, forma: FormaPedra, faces: number, centro: V3,
   });
 }
 
-/** As cores das duas rochas: a de cima e a do lado do granito, e as camadas da outra. */
-const GRANITO = ['#c6beb4', '#978f88'] as const;
-const CAMADAS = ['#a3937d', '#84786a', '#b5a78f', '#948470'] as const;
+/** O tom de cada camada da rocha em camadas e o do granito: multiplica a cor do paredão (1, a mesma). */
+const GRANITO = 1;
+const CAMADAS = [1, 0.86, 1.1, 0.93] as const;
+/** O tom da soleira, sempre molhada. */
+const MOLHADA = 0.72;
+/** O cinza linear que vale tom 1 na cor do vértice (sobra folga para clarear). */
+export const TOM_MEDIO = 0.5;
+/** A aresta gasta: a largura (u) dela em cada rocha e quanto clareia, virada para cima, ou escurece, para baixo. */
+const GASTO = [0.045, 0.03] as const;
+const CLAREIA = 0.28;
+const ESCURECE = 0.4;
 
-/** Uma peça convexa de formação: `planos` no espaço dela, levados por `leva`; `cor` é a do lado, e o topo clareia. */
-function porPeca(out: MalhaPedra, planos: readonly Plano[], leva: (p: V3) => V3, cor: string): void {
-  const meio = leva([0, 0, 0]);
-  poliedro(planos, (a, b, d) => {
-    const [pa, pb, pd] = [leva(a), leva(b), leva(d)], n = cruz(sub(pb, pa), sub(pd, pa)), l = Math.hypot(...n);
-    if (l < 1e-6) return;
-    const fora = ponto(n, sub(mul(soma(soma(pa, pb), pd), 1 / 3), meio)) > 0, y = ((fora ? 1 : -1) * n[1]) / l;
-    out.v.push(...(fora ? [...pa, ...pd, ...pb] : [...pa, ...pb, ...pd]));
-    const face = misturarHex(y > 0 ? misturarHex(cor, GRANITO[0], 0.75 * y) : misturarHex(cor, COR_BASE, -0.7 * y), '#7d756a', 0.3 * Math.abs(((n[0] / l) * 7.3 + (n[2] / l) * 3.1) % 1));
-    for (let i = 0; i < 3; i++) out.c.push(face);
+function cinza(tom: number): string {
+  const l = clamp01(tom * TOM_MEDIO), s = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
+  const h = Math.round(s * 255).toString(16).padStart(2, '0');
+  return `#${h}${h}${h}`;
+}
+
+/** O que nunca se vê: a aresta que aponta para baixo do rochedo ou para dentro da parede, e a face que fica toda `enterrada`. */
+interface Escondida { aresta: (n: V3) => boolean; enterrada: (p: V3) => boolean }
+const NADA_ESCONDIDO: Escondida = { aresta: () => false, enterrada: () => false };
+const NO_ROCHEDO: Escondida = { aresta: (n) => n[1] < -0.3, enterrada: (p) => p[1] < -0.3 };
+const NA_LAJE: Escondida = { aresta: (n) => n[1] < 0.2, enterrada: (p) => p[1] < -0.08 };
+/** Na parede: a normal da face de referência é (0, 1, `tangente`) sobre a norma. */
+const FACE_DA_PAREDE: V3 = unit([0, 1, 1.75]);
+const NA_PAREDE: Escondida = { aresta: (n) => ponto(n, FACE_DA_PAREDE) < 0.05, enterrada: (p) => ponto(p, FACE_DA_PAREDE) < -0.28 };
+
+/** Uma peça convexa de rocha grande: `planos` no espaço dela, levados por `leva` (afim); as arestas saem gastas. */
+function porPeca(out: MalhaPedra, planos: readonly Plano[], leva: (p: V3) => V3, tom: number, gasto: number, some = NADA_ESCONDIDO): void {
+  const o = leva([0, 0, 0]), [ex, ey, ez] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map((e) => sub(leva(e), o));
+  // O chanfro é medido na peça já esticada: na direção mais fina ele não a come.
+  const g = Math.min(0.1, gasto / Math.min(Math.hypot(...ex), Math.hypot(...ey), Math.hypot(...ez)));
+  const [cx, cy, cz] = [cruz(ey, ez), cruz(ez, ex), cruz(ex, ey)], vira = ponto(ex, cx) < 0 ? -1 : 1;
+  const levaNormal = (n: V3): V3 => mul(unit(soma(soma(mul(cx, n[0]), mul(cy, n[1])), mul(cz, n[2]))), vira);
+  poliedro(chanfrar(planos, g, (n) => !some.aresta(levaNormal(n))), (a, b, d, n, i) => {
+    const pts = [a, b, d].map(leva) as [V3, V3, V3];
+    if (pts.every(some.enterrada)) return;
+    const nf = levaNormal(n), t = cruz(sub(pts[1], pts[0]), sub(pts[2], pts[0]));
+    // A lasca que não chega a um pixel não paga o triângulo.
+    if (Math.hypot(...t) < 6e-4) return;
+    const aresta = i >= planos.length, y = nf[1];
+    const ns = aresta ? [a, b, d].map((p) => levaNormal(normalGasta(planos, p, g, n))) : [nf, nf, nf];
+    const luz = (aresta ? (y > -0.15 ? 1 + CLAREIA : 1 - ESCURECE) : y > 0 ? 1 + 0.12 * y : 1 + ESCURECE * y) + 0.24 * (Math.abs((n[0] * 7.3 + n[2] * 3.1) % 1) - 0.5);
+    const cor = cinza(tom * luz), ordem = ponto(t, nf) > 0 ? [0, 2, 1] : [0, 1, 2];
+    for (const q of ordem) { out.v.push(...pts[q]); out.n!.push(...ns[q]); out.c.push(cor); }
     out.tri++;
   });
 }
@@ -145,16 +162,86 @@ function pilar(lados: number, afina: number, topo: number, r: () => number): Pla
 }
 
 /** MA4: as formações. `camadas`: de rocha em camadas (placas empilhadas); se não, de granito (peças inteiras e arredondadas). */
-function formacao(out: MalhaPedra, forma: FormaPedra, camadas: boolean, r: () => number): void {
-  const peca = (planos: readonly Plano[], c: V3, e: V3, giro: number, cor: string): void => {
+function formacao(out: MalhaPedra, forma: FormaPedra, variante: number, r: () => number): void {
+  const camadas = variante % 2 === 1;
+  out.n = [];
+  const gasto = GASTO[camadas ? 1 : 0], some = forma === 'rochedo' || forma === 'ombro' ? NO_ROCHEDO : forma === 'afloramento' ? NA_PAREDE : forma === 'laje' ? NA_LAJE : NADA_ESCONDIDO;
+  const peca = (planos: readonly Plano[], c: V3, e: V3, giro: number, tom: number): void => {
     const co = Math.cos(giro), s = Math.sin(giro);
-    porPeca(out, planos, (p) => [c[0] + p[0] * e[0] * co - p[2] * e[2] * s, c[1] + p[1] * e[1], c[2] + p[0] * e[0] * s + p[2] * e[2] * co], cor);
+    porPeca(out, planos, (p) => [c[0] + p[0] * e[0] * co - p[2] * e[2] * s, c[1] + p[1] * e[1], c[2] + p[0] * e[0] * s + p[2] * e[2] * co], tom, gasto, some);
+  };
+  const treme = (q: number): number => q * (r() - 0.5);
+  /** Uma caixa quebrada: seis lados tortos e `quinas` cantos partidos. */
+  const caixa = (torta: number, quinas: number): Plano[] => {
+    const lados: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const q: Plano[] = lados.map((n) => ({ n: unit([n[0] + treme(torta), n[1] + treme(torta), n[2] + treme(torta)]), d: 0.86 + 0.14 * r() }));
+    for (let i = 0; i < quinas; i++) {
+      const a = ((i + 0.5 * r()) / quinas) * Math.PI * 2 + 0.6;
+      q.push({ n: unit([Math.cos(a), 0.15 + 0.55 * r(), Math.sin(a)]), d: 0.98 + 0.14 * r() });
+    }
+    return q;
   };
   const placa = (c: V3, e: V3, giro: number, k: number): void => peca(pilar(7, 0.12 * (r() - 0.5), 0, r), c, e, giro, CAMADAS[k % CAMADAS.length]);
+  /** Um bloco de granito a prumo, de lados tortos e topo inclinado, do chão a `alto`. */
+  const corpo = (x: number, z: number, lx: number, lz: number, alto: number, giro: number): void => {
+    const q: Plano[] = [{ n: [0, -1, 0], d: 1 }, { n: unit([treme(0.7), 1, treme(0.7)]), d: 0.8 }];
+    for (let i = 0; i < 5; i++) {
+      const a = ((i + 0.45 * treme(1)) / 5) * Math.PI * 2;
+      q.push({ n: unit([Math.cos(a), 0.05 + 0.2 * r(), Math.sin(a)]), d: 0.84 + 0.16 * r() }, ...(i % 2 ? [] : [{ n: unit([Math.cos(a + 0.5), 0.55 + 0.5 * r(), Math.sin(a + 0.5)]), d: 0.92 + 0.16 * r() }]));
+    }
+    peca(q, [x, alto / 2 - 0.3, z], [lx, alto / 2 + 0.3, lz], giro, GRANITO + treme(0.2));
+  };
   if (forma === 'laje') {
     for (let i = 0; i < (camadas ? 2 : 1); i++) {
       const l = LAJE.largo * (1 - 0.3 * i);
-      peca(pilar(camadas ? 6 : 8, 0.25, 0, r), [i * 0.2, LAJE.topo - 0.16 + 0.05 * i, i * 0.15], [l, 0.17, l * (0.65 + 0.3 * r())], r() * 3, camadas ? CAMADAS[2 * i] : GRANITO[1]);
+      peca(pilar(camadas ? 6 : 8, 0.25, 0, r), [i * 0.2, LAJE.topo - 0.16 + 0.05 * i, i * 0.15], [l, 0.17, l * (0.65 + 0.3 * r())], r() * 3, camadas ? CAMADAS[2 * i] : GRANITO);
+    }
+  } else if (forma === 'rochedo') {
+    if (camadas) {
+      // Bancos deitados, de grossura desigual, cada um recuado para um lado: degraus; um canto solto ao pé.
+      const rumo = r() * Math.PI * 2;
+      let y = -0.5;
+      for (const [i, grosso] of [0.62, 0.36, 0.3, 0.24].entries()) {
+        const l = 0.84 - 0.13 * i, d = 0.09 * i;
+        peca(caixa(0.16, 3), [d * Math.cos(rumo) + treme(0.08), y + grosso / 2, d * Math.sin(rumo) + treme(0.08)], [l, grosso * 0.56, l * (0.78 + 0.16 * r())], 0.35 + treme(0.35), CAMADAS[(i + variante) % 4]);
+        y += grosso;
+      }
+      peca(caixa(0.4, 3), [-0.62 * Math.cos(rumo), -0.02, -0.62 * Math.sin(rumo)], [0.3, 0.26, 0.24], r() * 3, CAMADAS[2]);
+    } else {
+      // O bloco de granito partido por fendas a prumo: um corpo alto de topo inclinado, a metade que desceu e a lasca encostada.
+
+      const vira = r() * 3;
+      corpo(-0.2, -0.1, 0.66, 0.74, 1.1, vira);
+      corpo(0.44, -0.12, 0.42, 0.6, 0.72, vira + 0.4);
+      corpo(0.1, 0.52, 0.5, 0.36, 0.42, vira + 1.1);
+    }
+  } else if (forma === 'afloramento') {
+    // +Z sai da parede; a face dela passa pela origem com a tangente `AFLORAMENTO.tangente`.
+    const { tangente, largo, alto, entra } = AFLORAMENTO, naFace = (y: number): number => -y / tangente;
+    if (camadas) {
+      // Prateleiras deitadas, da largura do afloramento, cortadas por juntas a prumo; afinam nas pontas.
+      const bancos = [0.52, 0.34, 0.46, 0.3, 0.28];
+      let y = -alto;
+      for (const [i, grosso] of bancos.entries()) {
+        const meio = y + grosso / 2, junta = treme(0.9), sai = [0.2, 0.36, 0.14, 0.3, 0.12][(i + variante) % 5] + 0.08 * r(), l = largo * (1 - 0.32 * Math.abs(meio) / alto);
+        for (const [a, b] of [[-l, junta * l], [junta * l, l]]) {
+          const fora = naFace(meio) + sai * (0.8 + 0.4 * r()), tras = naFace(meio) - entra, ponta = a < -0.99 * l ? -1 : 1;
+          const planos: Plano[] = [{ n: [1, 0, 0], d: 0.98 }, { n: [-1, 0, 0], d: 0.98 }, { n: unit([treme(0.08), 1, 0.1]), d: 0.97 }, { n: [0, -1, 0], d: 0.98 }, { n: [0, 0, -1], d: 1 },
+            { n: unit([treme(0.3), 0.08, 1]), d: 0.95 }, { n: unit([ponta, 0.1, 0.55 + 0.3 * r()]), d: 0.82 }];
+          peca(planos, [(a + b) / 2 + treme(0.05), meio, (fora + tras) / 2], [(b - a) / 2, grosso * 0.52, (fora - tras) / 2], treme(0.06), CAMADAS[(i + variante) % 4] + treme(0.1));
+        }
+        y += grosso;
+      }
+    } else {
+      // Costelas a prumo entre fendas: compridas morro abaixo, somem na parede em cima e quebram embaixo.
+      const h = Math.hypot(tangente, 1), sobe: V3 = [0, tangente / h, -1 / h], fora: V3 = [0, 1 / h, tangente / h], n = 4;
+      for (let i = 0; i < n; i++) {
+        const x = ((i + 0.5) / n) * 2 - 1, meio = 1 - Math.abs(x), l = (largo / n) * (1.05 + 0.4 * r()), sai = 0.14 + 0.3 * meio * (0.6 + 0.8 * r()), c = alto * (0.75 + 0.4 * r());
+        const o: V3 = soma(soma([x * largo, 0, 0], mul(sobe, treme(0.5))), mul(fora, (sai - entra) / 2)), dy = mul(sobe, c), dz = mul(fora, (sai + entra) / 2);
+        const planos: Plano[] = [{ n: unit([1, 0, 0.18]), d: 0.95 }, { n: unit([-1, 0, 0.18]), d: 0.95 }, { n: [0, 0, -1], d: 1 }, { n: [0, -1, 0], d: 0.95 }, { n: [0, 1, 0], d: 1 },
+          { n: unit([treme(0.35), treme(0.12), 1]), d: 0.9 }, { n: unit([treme(0.4), 0.55, 1]), d: 0.98 }, { n: unit([treme(0.5), -0.8, 1]), d: 1.05 }, { n: unit([(r() < 0.5 ? -1 : 1) * 0.9, 0, 1]), d: 1.05 }];
+        porPeca(out, planos, (p) => soma(soma(soma(o, [p[0] * l, 0, 0]), mul(dy, p[1])), mul(dz, p[2])), GRANITO + treme(0.16), gasto, some);
+      }
     }
   } else if (forma === 'pinaculo') {
     if (camadas) {
@@ -168,7 +255,7 @@ function formacao(out: MalhaPedra, forma: FormaPedra, camadas: boolean, r: () =>
     } else {
       // Um dedo alto e dois menores encostados.
       for (const [q, alto, l] of [[0, TOPO_PINACULO, 0.62], [0.42, 0.62 * TOPO_PINACULO, 0.42], [-0.4, 0.38 * TOPO_PINACULO, 0.45]] as const) {
-        peca(pilar(8, 0.1, 4, r), [q, alto / 2 - 0.1, q * 0.6 * (r() - 0.2)], [l, alto / 2 / 0.95, l], r() * 3, GRANITO[1]);
+        peca(pilar(8, 0.1, 4, r), [q, alto / 2 - 0.1, q * 0.6 * (r() - 0.2)], [l, alto / 2 / 0.95, l], r() * 3, GRANITO);
       }
     }
   } else if (forma === 'soleira') {
@@ -179,7 +266,7 @@ function formacao(out: MalhaPedra, forma: FormaPedra, camadas: boolean, r: () =>
       const planos: Plano[] = [{ n: [0, 1, 0], d: 1 }, { n: [0, -1, 0], d: 1 }, { n: unit([1, 0, 0.3 * (r() - 0.5)]), d: 0.95 }, { n: unit([-1, 0, 0.3 * (r() - 0.5)]), d: 0.95 },
         { n: [0, 0, -1], d: 1 }, { n: unit([0.7 * (r() - 0.5), 0.15, 1]), d: 0.95 }, { n: unit([0.9, 0.1, 0.7 + 0.5 * r()]), d: 0.98 }, { n: unit([-0.9, 0.1, 0.7 + 0.5 * r()]), d: 0.98 }];
       peca(planos, [0.18 * (r() - 0.5), -alto * (i + 0.5), (fim + tras) / 2], [SOLEIRA.largo * (0.92 + 0.12 * r()), alto * 0.56, (fim - tras) / 2], 0.16 * (r() - 0.5),
-        misturarHex(camadas ? CAMADAS[(i + 1) % 4] : GRANITO[1], COR_BASE, 0.4));
+        MOLHADA * (camadas ? CAMADAS[(i + 1) % 4] : GRANITO));
     }
   } else if (forma === 'ombro') {
     // Um contraforte em degraus: o corpo alto atrás e a rocha que desce, rio abaixo.
@@ -196,9 +283,10 @@ function formacao(out: MalhaPedra, forma: FormaPedra, camadas: boolean, r: () =>
         }
       }
     } else {
-      for (const [x, z, alto, l] of [[-0.12, -0.3, 1.5, 0.66], [0.4, 0.1, 1.05, 0.52], [-0.3, 0.45, 0.62, 0.55]] as const) {
-        peca(pilar(7, 0.22, 4, r), [x, (alto - 0.4) / 2, z], [l, (alto + 0.4) / 2, l * (0.85 + 0.2 * r())], r() * 3, GRANITO[1]);
-      }
+      const vira = 0.4 * r();
+      corpo(-0.16, -0.34, 0.68, 0.62, 1.55, vira);
+      corpo(0.4, 0.06, 0.5, 0.56, 1.05, vira + 0.2);
+      corpo(-0.3, 0.46, 0.56, 0.46, 0.62, vira - 0.2);
     }
   } else if (forma === 'arco') {
     const { pe, raio, alto } = ARCO;
@@ -210,7 +298,7 @@ function formacao(out: MalhaPedra, forma: FormaPedra, camadas: boolean, r: () =>
       for (let i = 0; i <= 8; i++) {
         const t = (i / 8) * Math.PI, l = raio * (1 - 0.32 * Math.sin(t));
         const p: V3 = [pe * Math.cos(t), -0.3 + alto * Math.sin(t) ** 0.8, 0.12 * (r() - 0.5)];
-        peca(direcoes(13, 0.4, r).map((n) => ({ n, d: 0.85 + 0.15 * r() })), p, [l * 1.08, l * 1.12, l * 0.95], r() * 3, GRANITO[1]);
+        peca(direcoes(13, 0.4, r).map((n) => ({ n, d: 0.85 + 0.15 * r() })), p, [l * 1.08, l * 1.12, l * 0.95], r() * 3, GRANITO);
       }
     }
   } else {
@@ -224,7 +312,7 @@ function formacao(out: MalhaPedra, forma: FormaPedra, camadas: boolean, r: () =>
       if (camadas) {
         peca(planos, [c[0], c[1] + e[1] * 0.5, c[2]], [e[0], e[1] * 0.5, e[2]], 0.05 * (r() - 0.5), CAMADAS[i % 4]);
         peca(planos, [c[0], c[1] - e[1] * 0.45, c[2] - 0.25], [e[0], e[1] * 0.5, e[2] * 0.85], 0.05 * (r() - 0.5), CAMADAS[(i + 1) % 4]);
-      } else peca(planos, c, e, 0.12 * (r() - 0.5), GRANITO[1]);
+      } else peca(planos, c, e, 0.12 * (r() - 0.5), GRANITO);
     }
   }
 }
@@ -235,7 +323,7 @@ export function malhaPedra(forma: FormaPedra, variante: number): MalhaPedra {
   // A meia largura é a das `Rochas_*` (0,85 u na escala 1): o corpo que ela barra é o mesmo.
   if (forma === 'matacao' || forma === 'passo') porPedra(out, forma, 20, [0, 0.42, 0], 0.88, 0.85, r);
   else if (forma === 'bloco') porPedra(out, forma, 0, [0, 0.42, 0], 1.02, 0.95, r);
-  else if (POR_ROCHA.has(forma)) formacao(out, forma, variante === 1, r);
+  else if (POR_ROCHA.has(forma)) formacao(out, forma, variante, r);
   else {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + r(), d = i ? 0.25 + 0.6 * r() : 0.05, raio = 0.09 + 0.16 * r() ** 2;
@@ -249,7 +337,7 @@ export function malhaPedra(forma: FormaPedra, variante: number): MalhaPedra {
 export function malhasDePedra(): Record<string, MalhaPedra> {
   const out: Record<string, MalhaPedra> = {};
   for (const forma of Object.keys(PREFIXO_PEDRA) as FormaPedra[]) {
-    for (let i = 0; i < (POR_ROCHA.has(forma) ? 2 : VARIANTES_PEDRA); i++) out[`${PREFIXO_PEDRA[forma]}_${i}`] = malhaPedra(forma, i);
+    for (let i = 0; i < 2 * (POR_ROCHA.get(forma) ?? VARIANTES_PEDRA / 2); i++) out[`${PREFIXO_PEDRA[forma]}_${i}`] = malhaPedra(forma, i);
   }
   return out;
 }

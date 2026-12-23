@@ -112,9 +112,13 @@ function naCelula(i: number, k: number, semente: number): readonly Cachoeira[] {
 /** As quedas com alguma parte a menos de `FOLGA` u do retângulo. */
 export function cachoeirasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Cachoeira[] {
   if (!MONTANHA.ligada) return [];
-  const out = new Set<Cachoeira>();
-  for (let k = Math.floor(z0 / CELULA); k * CELULA < z1; k++) for (let i = Math.floor(x0 / CELULA); i * CELULA < x1; i++) for (const q of naCelula(i, k, semente)) out.add(q);
-  return [...out];
+  // Pela borda, não pelo objeto: a bacia que saiu da memória e voltou traz outro rio igual.
+  const out = new Map<string, Cachoeira>();
+  for (let k = Math.floor(z0 / CELULA); k * CELULA < z1; k++) for (let i = Math.floor(x0 / CELULA); i * CELULA < x1; i++) for (const q of naCelula(i, k, semente)) {
+    const chave = q.linha[0].join();
+    if (!out.has(chave)) out.set(chave, q);
+  }
+  return [...out.values()];
 }
 
 /** Distância (u) do ponto à água da queda, da borda ao pé (negativa dentro). */
@@ -140,6 +144,9 @@ export function rochaDaCachoeira(x: number, z: number, semente: number): number 
   }
   return clamp01(v);
 }
+
+/** Quantos lugares cada bloco do poço experimenta. */
+const TENTA = 6;
 
 const pedras = new WeakMap<Cachoeira, readonly PedraDaQueda[]>();
 
@@ -194,12 +201,13 @@ function montar(q: Cachoeira, semente: number): PedraDaQueda[] {
       topo: nivel + (sorte < 0.3 ? -0.2 : sorte > 0.8 ? 0.1 : -0.03 - 0.05 * h()), barra: false,
     });
   }
-  /** Uma pedra na água, com o alto `fora` u acima dela. */
-  const naAgua = (u: number, lado: number, escala: number, fora: number): void => {
+  /** Uma pedra na água, com o alto `fora` u acima dela, se couber. */
+  const naAgua = (u: number, lado: number, escala: number, fora: number): boolean => {
     const p = em(u, lado), agua = aguaFixaEm(p.x, p.z, semente);
-    if (!agua || naTravessia(p.x, p.z, escala) || !cabe(p.x, p.z, escala)) return;
+    if (!agua || naTravessia(p.x, p.z, escala) || !cabe(p.x, p.z, escala)) return false;
     const topo = agua.nivel + fora, alto = Math.max(0.75, Math.min(1.5, (topo - chao(p.x, p.z) + 0.2 * escala) / (TOPO_MATACAO * escala))), rumo = h() * Math.PI * 2;
     out.push({ forma: 'matacao', x: p.x, z: p.z, escala, alto, giro: h() * Math.PI * 2, topo, inclina: [0.1 + 0.2 * h(), Math.cos(rumo), Math.sin(rumo)], barra: true });
+    return true;
   };
   // As que furam a cortina larga.
   if (largura >= FURA) {
@@ -233,8 +241,11 @@ function montar(q: Cachoeira, semente: number): PedraDaQueda[] {
   // Os blocos caídos no poço, do maior ao menor, mais perto das beiras que do meio.
   const blocos = q.alto >= MEDIA ? 6 : q.alto >= COM_OMBROS ? 4 : 2, maior = Math.min(1.15, 0.38 + 0.1 * q.alto);
   for (let k = 0; k < blocos; k++) {
-    const u = n + 0.12 + 0.75 * h(), e = k % 2 ? 1 : -1;
-    naAgua(u, e * beira(u, e) * (0.45 + 0.5 * h()), Math.max(0.35, maior * (1 - 0.13 * k) * (0.75 + 0.35 * h())), 0.18 + 0.2 * h());
+    // O lugar que não serve cede a outro, para uma pedra menor.
+    for (let q = 0, tamanho = maior * (1 - 0.13 * k) * (0.75 + 0.35 * h()); q < TENTA; q++, tamanho *= 0.82) {
+      const u = n - 0.1 + (0.9 + 0.25 * q) * h(), e = (k + q) % 2 ? 1 : -1;
+      if (naAgua(u, e * beira(u, e) * (0.35 + 0.6 * h()), Math.max(0.3, tamanho), 0.18 + 0.2 * h())) break;
+    }
   }
   return out;
 }

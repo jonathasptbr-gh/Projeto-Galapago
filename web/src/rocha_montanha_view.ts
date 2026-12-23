@@ -1,0 +1,120 @@
+/**
+ * A ROCHA DA MONTANHA no shader (MA1, MA4, MA4c): a cor do paredão, por posição
+ * de mundo e normal, numa função só. O chão (`terreno_relevo_view`) e as rochas
+ * grandes (rochedo, afloramento, formações) a usam com os mesmos números:
+ * estrato, fenda e placa passam de um ao outro sem costura.
+ */
+import * as THREE from 'three';
+import { encadearRemendo, remendar } from './remendo';
+import { TOM_MEDIO } from './sim/pedra_malha';
+import { GRANITO_GLSL, type DivisaDasRochas } from './sim/mapa/rochas_montanha';
+
+/** O cosseno de um ângulo em graus, no formato do GLSL. */
+export const cosGraus = (g: number): string => Math.cos((g * Math.PI) / 180).toFixed(4);
+
+/** As duas cores da laje e a do granito. */
+export const COR_LAJE = '#a19f98';
+export const COR_LAJE_ESCURA = '#57565a';
+const COR_GRANITO = '#bcb4ab';
+
+/** MA4: a divisa das duas rochas: (x, z, nx, nz) e a fase (`rochas_montanha`), e o granito. Um só para todo material. */
+export const UNIFORMS_ROCHAS = { uDivisa: { value: new THREE.Vector4(0, 0, 1, 0) }, uDivisaFase: { value: 0 }, uGranito: { value: new THREE.Color(COR_GRANITO) } };
+
+/** Põe no shader a divisa das rochas da montanha. */
+export function pintarRochas(d: DivisaDasRochas): void {
+  UNIFORMS_ROCHAS.uDivisa.value.set(d.x, d.z, d.nx, d.nz);
+  UNIFORMS_ROCHAS.uDivisaFase.value = d.fase;
+}
+
+/**
+ * `rochaDaMontanha`: projetada DE LADO (triplanar), que de cima a textura
+ * esticaria; na face deitada da rocha solta (`topo`), de cima. Estratos de ~1 u
+ * que seguem a curva de nível, cada um com o seu tom, sulco escuro embaixo e
+ * quina clara em cima, cortados por fendas a prumo. Do lado do granito, sem
+ * estratos: claro, manchado, com placas compridas entre fendas a prumo.
+ * `rb1` é o ruído largo do chão no ponto. `tomDoAltoDaMontanha`: com a
+ * altura, tudo fica mais claro e frio.
+ */
+export const ROCHA_MONTANHA_GLSL = `uniform highp vec4 uDivisa;
+uniform highp float uDivisaFase;
+uniform vec3 uGranito;
+${GRANITO_GLSL}
+vec3 rochaDaMontanha(sampler2D tex, highp vec3 p, vec3 n, float topo, float rb1, vec3 escura, vec3 clara, out float granito) {
+  vec2 mtP = n.xz * n.xz;
+  mtP /= max(mtP.x + mtP.y, 1e-4);
+  highp vec2 mtA = vec2(p.z, p.y), mtB = vec2(p.x, p.y);
+  // Grão largo, grão fino e fendas (esticadas na altura), pelos dois lados.
+  float mtG1 = mtP.x * texture2D(tex, mtA * 0.21).r + mtP.y * texture2D(tex, mtB * 0.21 + vec2(0.37, 0.11)).r;
+  float mtG2 = mtP.x * texture2D(tex, mtA * 1.1).r + mtP.y * texture2D(tex, mtB * 1.1 + vec2(0.13, 0.59)).r;
+  float mtG3 = mtP.x * texture2D(tex, mtA * vec2(0.33, 0.05)).r + mtP.y * texture2D(tex, mtB * vec2(0.33, 0.05) + vec2(0.71, 0.23)).r;
+  mtG1 = mix(mtG1, texture2D(tex, p.xz * 0.21 + vec2(0.19, 0.43)).r, topo);
+  mtG2 = mix(mtG2, texture2D(tex, p.xz * 1.1 + vec2(0.57, 0.31)).r, topo);
+  float mtParede = 1.0 - smoothstep(${cosGraus(62)}, ${cosGraus(44)}, n.y);
+  highp float mtY = (p.y + (rb1 - 0.5) * 1.6 + (mtG1 - 0.5) * 0.35) / 1.15;
+  float mtK = floor(mtY), mtF = mtY - mtK;
+  float mtTom = fract(sin(mtK * 12.9898) * 43758.5453);
+  // O sulco sob cada estrato e a quina clara em cima dele; alguns estratos quase não os têm.
+  float mtForte = 0.35 + 0.65 * fract(mtTom * 7.31);
+  float mtSulco = (1.0 - smoothstep(0.0, 0.26, mtF)) * mtForte * (1.0 - topo);
+  float mtQuina = smoothstep(0.72, 0.95, mtF) * mtForte * (1.0 - topo);
+  float mtFenda = (1.0 - smoothstep(0.0, 0.045, abs(mtG3 - 0.5 + (mtTom - 0.5) * 0.12))) * (0.35 + 0.65 * mtParede) * (1.0 - topo);
+  vec3 cor = mix(escura, clara, clamp(0.32 + 0.5 * mtTom + 0.75 * (mtG2 - 0.5) + 0.5 * (mtG1 - 0.5), 0.0, 1.0));
+  cor = mix(cor, cor * vec3(1.1, 0.98, 0.84), fract(mtTom * 3.7));
+  cor *= (1.0 - 0.5 * mtSulco) * (1.0 + 0.22 * mtQuina) * (1.0 - 0.45 * mtFenda) * mix(1.0, 1.12, mtParede);
+  granito = granitoEm(p.xz + (rb1 - 0.5) * 12.0, uDivisa, uDivisaFase);
+  // Granito: cada placa entre duas fendas tem o seu tom; duas famílias de fendas, a comprida e a que a corta.
+  float mtG4 = mtP.x * texture2D(tex, mtA * vec2(0.12, 0.025) + vec2(0.31, 0.47)).r + mtP.y * texture2D(tex, mtB * vec2(0.12, 0.025) + vec2(0.83, 0.67)).r;
+  float mtPlaca = (mtG4 - 0.5) * 14.0 + (mtG1 - 0.5) * 1.2, mtPl = floor(mtPlaca), mtPf = mtPlaca - mtPl;
+  float mtRacha = (1.0 - smoothstep(0.0, 0.16, min(mtPf, 1.0 - mtPf))) * (1.0 - topo);
+  vec3 mtGra = mix(uGranito * 0.72, uGranito, clamp(0.5 + 0.8 * (fract(sin(mtPl * 12.9898) * 43758.5453) - 0.5) + 0.9 * (mtG1 - 0.5) + 0.5 * (mtG2 - 0.5), 0.0, 1.0));
+  mtGra *= (1.0 - 0.55 * mtRacha) * (1.0 - 0.35 * mtFenda * (1.0 - mtSulco)) * mix(1.0, 1.08, mtParede);
+  return mix(cor, mtGra, granito);
+}
+vec3 tomDoAltoDaMontanha(vec3 cor, float quanto) {
+  return mix(cor, dot(cor, vec3(0.3, 0.59, 0.11)) * vec3(0.95, 1.0, 1.09), 0.45 * quanto) * (1.0 + 0.16 * quanto);
+}
+`;
+
+/** Faixa de altura (u) em que o tom do alto entra. */
+export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
+
+/** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_malha.TOM_MEDIO`). */
+const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros)_/;
+export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
+
+/**
+ * Pinta as rochas grandes como o paredão, antes da neve. `borda` é a escala do
+ * ruído largo do chão (`terreno_relevo_view.BORDA_PADRAO`): com ela o estrato
+ * da rocha é o da parede em volta.
+ */
+export function aplicarRochaDaMontanha(mat: THREE.Material, detalhe: THREE.IUniform, borda: number): void {
+  encadearRemendo(mat, 'rocha-montanha', (shader) => remendar(shader, {
+    uniforms: { ...UNIFORMS_ROCHAS, tRocha: detalhe, uRochaEscura: { value: new THREE.Color(COR_LAJE_ESCURA) }, uRochaClara: { value: new THREE.Color(COR_LAJE) } },
+    verticeDecl: 'varying highp vec3 vRochaPos;\nvarying vec3 vRochaNormal;\n',
+    vertice: [['#include <begin_vertex>', `#include <begin_vertex>
+      {
+        mat4 rochaM = modelMatrix;
+        #ifdef USE_INSTANCING
+          rochaM = modelMatrix * instanceMatrix;
+        #endif
+        vRochaPos = (rochaM * vec4(position, 1.0)).xyz;
+        mat3 rochaG = mat3(rochaM);
+        vRochaNormal = rochaG * (objectNormal / vec3(dot(rochaG[0], rochaG[0]), dot(rochaG[1], rochaG[1]), dot(rochaG[2], rochaG[2])));
+      }`]],
+    fragmentoDecl: `uniform sampler2D tRocha;
+uniform vec3 uRochaEscura;
+uniform vec3 uRochaClara;
+varying highp vec3 vRochaPos;
+varying vec3 vRochaNormal;
+${ROCHA_MONTANHA_GLSL}`,
+    fragmento: [['#include <color_fragment>', `#include <color_fragment>
+      {
+        vec3 rochaN = normalize(vRochaNormal);
+        float rochaRb = texture2D(tRocha, vRochaPos.xz * ${borda.toFixed(4)}).r, rochaGranito;
+        float rochaLuz = 0.9 + 0.18 * texture2D(tRocha, vRochaPos.xz * 0.013 + vec2(0.11, 0.83)).r;
+        vec3 rochaCor = rochaDaMontanha(tRocha, vRochaPos, rochaN, smoothstep(0.72, 0.92, rochaN.y), rochaRb, uRochaEscura, uRochaClara, rochaGranito) * rochaLuz;
+        // A cor do vértice é o tom da face, da camada e da aresta gasta.
+        diffuseColor.rgb = tomDoAltoDaMontanha(rochaCor, ${ALTO_DA_MONTANHA}vRochaPos.y)) * diffuseColor.rgb / ${TOM_MEDIO.toFixed(2)};
+      }`]],
+  }));
+}

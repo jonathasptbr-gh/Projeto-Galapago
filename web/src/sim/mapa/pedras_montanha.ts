@@ -10,7 +10,7 @@ import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { aguaFixaEm, granitoDoRelevo, rampaDoRelevo } from './relevo';
 import { LONGE_DO_PASSO, travessiasNaArea } from './travessias_montanha';
-import { LAJE, TOPO_MATACAO, TOPO_PASSO, type FormaPedra } from '../pedra_malha';
+import { AFLORAMENTO, LAJE, TOPO_MATACAO, TOPO_PASSO, type FormaPedra } from '../pedra_malha';
 import { distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
@@ -25,6 +25,8 @@ export interface PedraDaMontanha {
   escala: number;
   alto: number;
   giro: number;
+  /** MA4c: a meia escala ao longo da parede, quando não é `escala`. */
+  largo?: number;
   /** Quanto (u) ela entra no chão. */
   afunda: number;
   /** Inclinação da pedra: [ângulo, dx, dz] (`ItemFlora.inclina`). */
@@ -53,7 +55,9 @@ const ALTO: readonly [number, number] = [60, 95];
 
 /** Chance por célula de 1 u de cada pedra em cada zona. */
 const CHANCE = {
-  parede: 0.24,
+  afloramento: 0.13,
+  /** A pedra miúda presa numa fenda da parede. */
+  parede: 0.06,
   blocoDoPe: 0.12,
   borda: 0.16,
   matacao: 0.012,
@@ -79,6 +83,12 @@ const SAL_SALIENCIA = 57331;
 /** Quanto a chance de sair bloco (não matacão) muda com a rocha: o granito arredonda, a de camadas quebra em caixa. */
 const BLOCO_DA_ROCHA = [-0.32, 0.18] as const;
 
+/** MA4c: a escala a partir da qual a pedra exposta é um rochedo. */
+export const GRANDE = 0.55;
+/** O afloramento: quanto (× a escala) o chão pode ficar para dentro da face dele, e a maior correção (rad) da inclinação. */
+const FACE_LISA = 0.3;
+const DEITA = 0.35;
+
 const S_PEDRA = 57041;
 
 /** O chão lido uma vez em cada canto de célula do retângulo e interpolado: a volta de cada pedra o lê dezenas de vezes. */
@@ -90,6 +100,36 @@ function chaoGuardado(x0: number, z0: number, x1: number, z1: number, chao: (x: 
     return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fz) + (h[k + n] * (1 - fx) + h[k + n + 1] * fx) * fz;
   };
 }
+
+type SemRocha = Omit<PedraDaMontanha, 'rocha'>;
+
+/**
+ * MA4c: o afloramento, a própria parede que sobressai: quase todo enterrado,
+ * virado para onde ela desce. No granito é comprido morro abaixo (as fendas
+ * são a prumo); na rocha em camadas, deitado e largo. Onde a parede vira ou
+ * acaba ele diminui e, se nem assim assenta, não nasce: exposto, seria uma
+ * pedra pendurada.
+ */
+function afloramento(x: number, z: number, y: number, g: number, dx: number, dz: number, granito: boolean, h: (q: number) => number, relevo: (x: number, z: number) => number): SemRocha | null {
+  const cheia = 0.9 + 1.5 * h(4) ** 1.4, estica = granito ? 0.75 + 0.3 * h(5) : 1.15 + 0.7 * h(5), alto = granito ? 1.15 + 0.6 * h(7) : 0.7 + 0.3 * h(7);
+  for (const escala of [cheia, 0.7 * cheia, 0.5 * cheia]) {
+    // A face dele contra o chão, nas beiras: positivo, o chão ficou para dentro.
+    const a = AFLORAMENTO.largo * escala * estica, b = (AFLORAMENTO.alto * escala * alto) / g;
+    let fora = 0;
+    for (const u of [-1, -0.5, 0.5, 1]) for (const v of [-1, 0, 1]) {
+      const px = x + dz * a * u + dx * b * v, pz = z - dx * a * u + dz * b * v;
+      fora = Math.max(fora, (y - g * b * v - relevo(px, pz)) / Math.hypot(1, g));
+    }
+    if (fora > FACE_LISA * escala) continue;
+    const deita = Math.max(-DEITA, Math.min(DEITA, Math.atan(AFLORAMENTO.tangente * alto) - Math.atan(g)));
+    // Afunda pela normal o que a parede fugiu: a beira solta não fica à mostra.
+    return { forma: 'afloramento', zona: 'parede', x, z, escala, largo: escala * estica, alto, giro: Math.atan2(dx, dz), afunda: 0.5 * fora * Math.hypot(1, g), inclina: [-deita, dx, dz], barra: false };
+  }
+  return null;
+}
+
+/** A pedra exposta de meia escala `escala`: a grande é o rochedo, a pequena é `pequena`. */
+const exposta = (escala: number, pequena: FormaPedra): FormaPedra => (escala >= GRANDE ? 'rochedo' : pequena);
 
 /** A saliência da célula de 5 u: na parede alta, longe do pé e da borda; não barra, e passa-se por baixo. */
 function saliencia(cx: number, cz: number, relevo: (x: number, z: number) => number): Omit<PedraDaMontanha, 'rocha'> | null {
@@ -178,7 +218,7 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
       if (livre && !fechaPassagem(p.x, p.z, p.escala, relevo) && !noPeDaFormacao(p.x, p.z, semente, FECHA * p.escala + VAO_DA_FORMACAO)) {
         // Na água, sempre a arredondada e tombada: a face plana do bloco cortaria a lâmina numa reta.
         const rumo = p.h(7) * Math.PI * 2;
-        out.push({ forma: p.naAgua || p.h(6) < 0.75 ? 'matacao' : 'bloco', zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, ...(p.naAgua ? { inclina: [0.12 + 0.2 * p.h(8), Math.cos(rumo), Math.sin(rumo)] as [number, number, number] } : {}), barra: true });
+        out.push({ forma: p.naAgua ? 'matacao' : exposta(p.escala, p.h(6) < 0.75 ? 'matacao' : 'bloco'), zona: p.naAgua ? 'agua' : 'margem', x: p.x, z: p.z, escala: p.escala, alto, giro: p.h(2) * Math.PI * 2, afunda: 0.2 * p.escala, ...(p.naAgua ? { inclina: [0.12 + 0.2 * p.h(8), Math.cos(rumo), Math.sin(rumo)] as [number, number, number] } : {}), barra: true });
       }
     }
     for (let q = 0; q < 2; q++) {
@@ -216,10 +256,13 @@ export function pedrasDaMontanha(
     // Rumo da descida.
     const dx = g > 0.02 ? -gx / g : Math.cos(giro), dz = g > 0.02 ? -gz / g : Math.sin(giro);
     if (g > PAREDE) {
-      // Encravada: metade dentro da rocha, deitada para fora — é ela que se sobrepõe à parede.
-      if (sorte >= CHANCE.parede) continue;
-      const escala = 0.7 + 1.2 * tam * tam;
-      out.push({ forma: h(6) < bloco(0.75, x, z) ? 'bloco' : 'matacao', zona: 'parede', x, z, escala, alto, giro, afunda: escala * (0.55 + 0.25 * h(7)), inclina: [0.25 + 0.5 * h(8), dx, dz], barra: false });
+      if (sorte < CHANCE.afloramento) {
+        const p = afloramento(x, z, y, g, dx, dz, granitoDoRelevo(x, z, semente) > 0.5, h, relevo);
+        if (p) out.push(p);
+      } else if (sorte < CHANCE.afloramento + CHANCE.parede) {
+        const escala = 0.22 + 0.3 * tam;
+        out.push({ forma: h(6) < bloco(0.75, x, z) ? 'bloco' : 'matacao', zona: 'parede', x, z, escala, alto, giro, afunda: escala * (0.55 + 0.25 * h(7)), inclina: [0.25 + 0.5 * h(8), dx, dz], barra: false });
+      }
       continue;
     }
     if (g > PLANO) {
@@ -245,14 +288,14 @@ export function pedrasDaMontanha(
       if (sorte < CHANCE.blocoDoPe) {
         const escala = 0.45 + 1.35 * tam ** 1.6;
         if (!cabe(escala)) continue;
-        out.push({ forma: h(6) < bloco(0.7, x, z) ? 'bloco' : 'matacao', zona: 'pe', x, z, escala, alto, giro, afunda: 0.22 * escala, inclina: [0.35 * h(8), dx, dz], barra: true });
+        out.push({ forma: exposta(escala, h(6) < bloco(0.7, x, z) ? 'bloco' : 'matacao'), zona: 'pe', x, z, escala, alto, giro, afunda: 0.22 * escala, inclina: [0.35 * h(8), dx, dz], barra: true });
       } else if (h(9) < (1.15 - 0.22 * pe) * (1 - 0.7 * rampa)) {
         out.push(punhado('pe', x, z, 0.95 + 0.75 * h(10), giro, g, dx, dz));
       }
       continue;
     }
     if (borda) {
-      if (sorte < CHANCE.borda && cabe(0.4 + 0.75 * tam)) out.push({ forma: h(6) < bloco(0.6, x, z) ? 'bloco' : 'matacao', zona: 'borda', x, z, escala: 0.4 + 0.75 * tam, alto, giro, afunda: 0.2, barra: true });
+      if (sorte < CHANCE.borda && cabe(0.4 + 0.75 * tam)) out.push({ forma: exposta(0.4 + 0.75 * tam, h(6) < bloco(0.6, x, z) ? 'bloco' : 'matacao'), zona: 'borda', x, z, escala: 0.4 + 0.75 * tam, alto, giro, afunda: 0.2, barra: true });
       continue;
     }
     const noSope = lisa < SOPE[1];
@@ -260,7 +303,7 @@ export function pedrasDaMontanha(
     if (sorte < chance) {
       const escala = 0.6 + 1.6 * tam ** 1.8;
       if (!cabe(escala)) continue;
-      out.push({ forma: h(6) < bloco(0.4, x, z) ? 'bloco' : 'matacao', zona: noSope ? 'sope' : 'patamar', x, z, escala, alto, giro, afunda: 0.2 * escala, barra: true });
+      out.push({ forma: exposta(escala, h(6) < bloco(0.4, x, z) ? 'bloco' : 'matacao'), zona: noSope ? 'sope' : 'patamar', x, z, escala, alto, giro, afunda: 0.2 * escala, barra: true });
       continue;
     }
     // MA4: a laje rente ao chão, em manchas, onde a rocha aflora entre o capim.
